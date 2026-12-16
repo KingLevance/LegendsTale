@@ -68,7 +68,7 @@ function GameCanvasInner({ runtime, look }: { runtime: WorldRuntime; look: Look 
 
   return (
     <>
-      <GLView style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} msaaSamples={0} />
+      <GLView style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} msaaSamples={4} />
       {loading && !error && (
         <View style={styles.error} pointerEvents="none">
           <Text style={styles.errorTitle}>Summoning…</Text>

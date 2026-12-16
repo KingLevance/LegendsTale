@@ -18,7 +18,18 @@ export interface Obstacle {
   s: number;
   /** Roof or cloth colour (hub buildings). */
   color?: string;
+  /** Battlefield cover can be destroyed: how much it can take (Magacia's buildings have none, and can't be). */
+  maxHp?: number;
+  hp?: number;
+  /** Destroyed: no longer blocks anything (the scene shows it toppled or in pieces). */
+  broken?: boolean;
+  /** When last hit (sim time), and which way the blow came from (it falls away from it). */
+  hitAt?: number;
+  fallYaw?: number;
 }
+
+/** How much each kind of cover can take before it breaks (times its size). */
+const COVER_HP: Partial<Record<ObstacleKind, number>> = { tree: 100, cactus: 55, rock: 190, wall: 150, pillar: 220, crystal: 60 };
 
 export type StationId = 'staffs' | 'spells' | 'robes' | 'contracts';
 
@@ -114,7 +125,8 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
     const kind = kinds[Math.floor(r() * kinds.length)];
     const s = 0.8 + r() * 0.6;
     const base = kind === 'tree' || kind === 'cactus' ? { r: 0.6, h: 5 } : kind === 'pillar' ? { r: 0.9, h: 5 } : kind === 'wall' ? { r: 1.8, h: 2 } : kind === 'crystal' ? { r: 0.9, h: 3 } : { r: 1.5, h: 1.8 };
-    obstacles.push({ kind, x, z, r: base.r * s, h: base.h * s, rot: r() * Math.PI * 2, s });
+    const hp = Math.round((COVER_HP[kind] ?? 200) * s);
+    obstacles.push({ kind, x, z, r: base.r * s, h: base.h * s, rot: r() * Math.PI * 2, s, maxHp: hp, hp });
   }
   return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, obstacles, spawns, points, stations: [] };
 }

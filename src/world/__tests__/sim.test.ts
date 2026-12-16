@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { battleStats, newGame } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
+import type { Obstacle } from '../arena';
 import { makeInput } from '../input';
 import { aimTarget, makeBattleSim, makeHubSim, Sim, SimEvent, step } from '../sim';
 
@@ -194,5 +195,41 @@ describe('obstacles', () => {
     for (const u of sim.units) Object.assign(u, { x: rock.x + 0.1, z: rock.z });
     run(sim, makeInput(), 1);
     for (const u of sim.units) if (u.state !== 'dead') expect(Math.hypot(u.x - rock.x, u.z - rock.z)).toBeGreaterThanOrEqual(rock.r);
+  });
+});
+
+describe('destructible cover', () => {
+  it('a tree in the way soaks up your missiles, then breaks and stops blocking', () => {
+    const { sim, foe } = duel();
+    sim.units = [];
+    const tree: Obstacle = { kind: 'tree', x: sim.player.x, z: sim.player.z - 6, r: 0.8, h: 5, rot: 0, s: 1, maxHp: 60, hp: 60 };
+    sim.arena.obstacles.push(tree);
+    void foe;
+    const input = makeInput();
+    input.cast = true;
+    run(sim, input, 3);
+    expect(tree.broken).toBe(true);
+    expect(tree.hp).toBe(0);
+    // Now you can walk straight through where it stood.
+    const input2 = makeInput();
+    input2.moveY = 1;
+    run(sim, input2, 1.5);
+    expect(sim.player.z).toBeLessThan(tree.z);
+  });
+
+  it("Magacia's buildings can't be broken", () => {
+    const sim = makeHubSim(stats);
+    expect(sim.arena.obstacles.every((o) => o.maxHp === undefined)).toBe(true);
+  });
+
+  it('a shattered crystal spills mana', () => {
+    const { sim } = duel();
+    const crystal: Obstacle = { kind: 'crystal', x: sim.player.x, z: sim.player.z - 6, r: 0.9, h: 3, rot: 0, s: 1, maxHp: 10, hp: 10 };
+    sim.arena.obstacles.push(crystal);
+    const input = makeInput();
+    input.cast = true;
+    run(sim, input, 1.5);
+    expect(crystal.broken).toBe(true);
+    expect(sim.pickups.filter((k) => k.kind === 'mana').length).toBeGreaterThanOrEqual(3);
   });
 });

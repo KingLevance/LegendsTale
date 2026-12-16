@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { ELEMENT_COLOR, SPELLS } from '../engine/content';
 import type { UnitKind } from '../engine/types';
-import { buildHubProps, buildObstacles, figureGeometry, glow, monsterRig, PALETTES, part, Rig, soldierRig, toon, wizardRig } from './art';
+import { buildHubProps, buildObstacles, figureGeometry, glow, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Character, CharacterKind, makeCharacter } from './characters';
 import type { Input } from './input';
 import type { Effect, Sim, Unit } from './sim';
+import { Rubble } from './rubble';
 import { Bolts, Particles } from './vfx';
 
 /** What the scene needs to know that the sim doesn't: colours. */
@@ -65,7 +66,7 @@ interface Body {
   root: THREE.Object3D;
   ch: Character | null;
   rig: Rig | null;
-  flash: THREE.MeshToonMaterial[];
+  flash: THREE.MeshPhongMaterial[];
 }
 
 interface UnitView {
@@ -82,7 +83,7 @@ interface UnitView {
 interface BannerView {
   cloth: THREE.Mesh;
   ring: THREE.Mesh;
-  mat: THREE.MeshToonMaterial;
+  mat: THREE.MeshPhongMaterial;
   ringMat: THREE.MeshBasicMaterial;
 }
 
@@ -129,13 +130,14 @@ export class WorldScene {
   private shotMats = new Map<string, THREE.MeshBasicMaterial>();
   private effects: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
   private pickups: THREE.Mesh[] = [];
-  private pickupMats = { gold: toon('#ffd24a', { emissive: '#c98a00', emissiveIntensity: 0.5 }), mana: glow('#6fb6ff'), health: glow('#ff6b8a') };
+  private pickupMats = { gold: paint('#ffd24a', { emissive: '#c98a00', emissiveIntensity: 0.5 }), mana: glow('#6fb6ff'), health: glow('#ff6b8a') };
   private banners: BannerView[] = [];
   private aimRing: THREE.Mesh;
   private spin: THREE.Object3D[] = [];
   private keepers: { body: Body; station: string; cheer: number }[] = [];
   private teamColors: [THREE.Color, THREE.Color];
   private particles = new Particles();
+  private rubble: Rubble | null = null;
   private bolts = new Bolts();
   private lastEffect = 0;
   private shake = 0;
@@ -152,7 +154,7 @@ export class WorldScene {
     mote: new THREE.OctahedronGeometry(0.34, 0),
     bar: new THREE.PlaneGeometry(1, 0.13),
   };
-  private rockMat = toon('#5a3a2e', { emissive: '#ff4a10', emissiveIntensity: 0.55 });
+  private rockMat = paint('#5a3a2e', { emissive: '#ff4a10', emissiveIntensity: 0.55 });
   private barBack = glow('#1c1c28', 0.7);
   private barMats = [glow('#5fe07a'), glow('#ff5a4a')];
   private clock = 0;
@@ -171,10 +173,14 @@ export class WorldScene {
 
     this.sun = new THREE.DirectionalLight(pal.sun, pal.sunPower);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
+    // A sharper, softer-edged shadow (no blocky stair-steps), and no speckles on curved surfaces.
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.radius = 3;
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.03;
     const sc = this.sun.shadow.camera;
-    sc.left = sc.bottom = -34;
-    sc.right = sc.top = 34;
+    sc.left = sc.bottom = -30;
+    sc.right = sc.top = 30;
     sc.far = 140;
     this.scene.add(this.sun, this.sun.target, new THREE.HemisphereLight('#ffffff', pal.groundA, pal.ambient));
 
@@ -182,7 +188,7 @@ export class WorldScene {
     if (arena.kind === 'hub') {
       const props = buildHubProps(arena.obstacles);
       this.spin = props.spin;
-      this.scene.add(props.group, buildObstacles(arena.obstacles, arena.heightAt, arena.biome));
+      this.scene.add(props.group, buildObstacles(arena.obstacles, arena.heightAt, arena.biome).group);
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {
         const body = this.makeBody('mage', { dye: s.color, tip: '#ffe27a', seed: i * 0.37 }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
@@ -192,7 +198,9 @@ export class WorldScene {
         this.scene.add(body.root);
       });
     } else {
-      this.scene.add(buildObstacles(arena.obstacles, arena.heightAt, arena.biome));
+      const cover = buildObstacles(arena.obstacles, arena.heightAt, arena.biome);
+      this.rubble = new Rubble(cover, arena, this.particles);
+      this.scene.add(cover.group, this.rubble.group);
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
     }
 
@@ -281,14 +289,14 @@ export class WorldScene {
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geo.computeVertexNormals();
     }
-    const ground = new THREE.Mesh(geo, toon('#ffffff', { vertexColors: true }));
+    const ground = new THREE.Mesh(geo, paint('#ffffff', { vertexColors: true }));
     ground.receiveShadow = true;
     const group = new THREE.Group();
     group.add(ground);
     if (arena.round) {
       // Coloured rings set into the plaza floor.
       [8, 15.5, 23].forEach((r, i) => {
-        const ring = part(new THREE.RingGeometry(r, r + 0.7, 64).rotateX(-Math.PI / 2), toon(['#e9c46a', '#c79bff', '#7ec8ff'][i]), 0, 0.02, 0);
+        const ring = part(new THREE.RingGeometry(r, r + 0.7, 64).rotateX(-Math.PI / 2), paint(['#e9c46a', '#c79bff', '#7ec8ff'][i]), 0, 0.02, 0);
         ring.receiveShadow = true;
         group.add(ring);
       });
@@ -299,12 +307,12 @@ export class WorldScene {
   private buildBanner(x: number, y: number, z: number): BannerView {
     const g = new THREE.Group();
     g.position.set(x, y, z);
-    const mat = toon('#f2f2f2', { side: THREE.DoubleSide });
+    const mat = paint('#f2f2f2', { side: THREE.DoubleSide });
     const ringMat = glow('#f2f2f2', 0.8);
     const cloth = part(new THREE.PlaneGeometry(2.4, 1.5), mat, 1.3, 5.6, 0, true);
     const ring = part(new THREE.RingGeometry(6.6, 7, 48).rotateX(-Math.PI / 2), ringMat, 0, 0.12, 0);
-    g.add(part(new THREE.CylinderGeometry(0.12, 0.16, 7, 8), toon('#8a5a34'), 0, 3.5, 0, true), part(new THREE.SphereGeometry(0.25, 8, 6), toon('#ffd24a'), 0, 7.1, 0), cloth, ring);
-    g.add(part(new THREE.CylinderGeometry(1.3, 1.5, 0.4, 12), toon('#cfc8ba'), 0, 0.2, 0, true));
+    g.add(part(new THREE.CylinderGeometry(0.12, 0.16, 7, 8), paint('#8a5a34'), 0, 3.5, 0, true), part(new THREE.SphereGeometry(0.25, 8, 6), paint('#ffd24a'), 0, 7.1, 0), cloth, ring);
+    g.add(part(new THREE.CylinderGeometry(1.3, 1.5, 0.4, 12), paint('#cfc8ba'), 0, 0.2, 0, true));
     this.scene.add(g);
     return { cloth, ring, mat, ringMat };
   }
@@ -408,6 +416,7 @@ export class WorldScene {
         } else if (e.element === 'storm') {
           P.burst(e.x, e.y, e.z, big ? 20 : 8, 14, { life: 0.18, size: 0.22, color: '#ffffff', fadeTo: col, drag: 6 });
         }
+        if (big && e.element !== 'spit') this.rubble?.scorch(e.x, e.z, e.radius * 0.55);
         if (big && near < 30) this.shake = Math.max(this.shake, Math.min(0.55, e.radius * 0.09) * (1 - near / 30));
         break;
       }
@@ -599,6 +608,7 @@ export class WorldScene {
       if (e) this.drawEffect(slot, e);
     });
     this.bolts.end();
+    this.rubble?.update(dt, this.clock, p, (a) => (this.shake = Math.max(this.shake, a)));
     this.particles.update(dt);
 
     // --- Coins and motes left on the field.
@@ -782,7 +792,7 @@ export class WorldScene {
     const p = sim.player;
     let best = max;
     for (const o of sim.arena.obstacles) {
-      if (o.h < 2.5) continue; // low cover doesn't block the view
+      if (o.h < 2.5 || o.broken) continue; // low cover (or what's been knocked down) doesn't block the view
       const ox = o.x - p.x;
       const oz = o.z - p.z;
       const r = (o.kind === 'tree' ? 1.5 * o.s : o.r) + 0.7;
@@ -820,6 +830,7 @@ export class WorldScene {
     Object.values(this.geo).forEach((g) => geos.add(g));
     Object.values(this.fx).forEach((g) => geos.add(g));
     this.particles.dispose();
+    this.rubble?.dispose();
     this.bolts.dispose();
     geos.forEach((g) => g.dispose());
     mats.forEach((m) => m.dispose());

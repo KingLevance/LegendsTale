@@ -5,7 +5,7 @@ import { CONTRACT_BY_ID, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { BattleStats } from '../engine/game';
 import { rng } from '../engine/rng';
 import type { ContractDef, ContractResult, Element, Loadout, SpellDef, UnitDef, UnitKind } from '../engine/types';
-import { Arena, makeBattlefield, makeHub, Station } from './arena';
+import { Arena, makeBattlefield, makeHub, Obstacle, Station } from './arena';
 import type { Input } from './input';
 
 const GRAVITY = 24;
@@ -209,6 +209,7 @@ export function makeHubSim(stats: BattleStats): Sim {
 
 function blocked(arena: Arena, x: number, z: number, radius: number): boolean {
   for (const o of arena.obstacles) {
+    if (o.broken) continue;
     const dx = o.x - x;
     const dz = o.z - z;
     const rr = o.r + radius;
@@ -331,6 +332,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
 function moveBody(arena: Arena, b: { x: number; z: number }, dx: number, dz: number, radius: number): number {
   // Anything that has ended up inside an obstacle (shoved there, say) is put back at its edge first.
   for (const o of arena.obstacles) {
+    if (o.broken) continue;
     const ox = b.x - o.x;
     const oz = b.z - o.z;
     const rr = o.r + radius;
@@ -428,6 +430,30 @@ function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, 
     if (d < radius + u.def.scale * 0.5) damageUnit(sim, u, damage * (1 - 0.4 * Math.min(1, d / radius)), fromPlayer, element);
   }
   if (team === 1 && Math.hypot(sim.player.x - x, sim.player.z - z) < radius) damagePlayer(sim, damage, stats);
+  for (const o of sim.arena.obstacles) {
+    const d = Math.hypot(o.x - x, o.z - z);
+    if (d < radius + o.r) damageObstacle(sim, o, damage * (1 - 0.4 * Math.min(1, d / radius)), x, z);
+  }
+}
+
+/** Knock a piece of cover about; enough and it breaks (falling away from the blow), and no longer blocks anything. */
+function damageObstacle(sim: Sim, o: Obstacle, amount: number, fromX: number, fromZ: number) {
+  if (o.broken || o.hp === undefined) return;
+  o.hp -= amount;
+  o.hitAt = sim.time;
+  o.fallYaw = Math.atan2(o.x - fromX, o.z - fromZ);
+  if (o.hp > 0) return;
+  o.hp = 0;
+  o.broken = true;
+  // A shattered crystal spills its mana.
+  if (o.kind === 'crystal') {
+    for (let i = 0; i < 3; i++) {
+      const a = sim.random() * Math.PI * 2;
+      const x = o.x + Math.cos(a) * 1.2;
+      const z = o.z + Math.sin(a) * 1.2;
+      sim.pickups.push({ id: sim.nextId++, kind: 'mana', x, y: sim.arena.heightAt(x, z), z, amount: 1, life: 25 });
+    }
+  }
 }
 
 /** The foe the camera is pointed at, if any: closest to the centre of view wins, nearer breaking ties. */
@@ -499,6 +525,7 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
     }
     case 'nova':
       effect(sim, 'nova', spell.element, p.x, p.y + 0.3, p.z, spell.radius, 0.5);
+      for (const o of sim.arena.obstacles) if (Math.hypot(o.x - p.x, o.z - p.z) < spell.radius + o.r) damageObstacle(sim, o, power, p.x, p.z);
       for (const u of sim.units) if (u.team === 1 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < spell.radius + u.def.scale * 0.5) damageUnit(sim, u, power, true, spell.element);
       return true;
     case 'chain': {
@@ -825,34 +852,39 @@ function separate(sim: Sim) {
   }
 }
 
-function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
+/** What a missile is touching where it is now: the ground, a piece of cover, a body, or you. */
+function missileHits(sim: Sim, m: Projectile): [Unit | 'player' | 'world' | null, Obstacle | null] {
   const p = sim.player;
+  if (m.y <= sim.arena.heightAt(m.x, m.z)) return ['world', null];
+  for (const o of sim.arena.obstacles) {
+    if (o.broken) continue;
+    // A tree's leafy crown is wider than its trunk.
+    const g = sim.arena.heightAt(o.x, o.z);
+    const reach = o.kind === 'tree' && m.y > g + 2.2 * o.s ? 1.5 * o.s : o.r * 0.85;
+    if (Math.abs(o.x - m.x) < reach && Math.abs(o.z - m.z) < reach && m.y < g + o.h && Math.hypot(o.x - m.x, o.z - m.z) < reach) return ['world', o];
+  }
+  for (const u of sim.units) {
+    if (u.team === m.team || u.state === 'dead') continue;
+    const r = u.def.scale * 0.6 + m.size;
+    if (Math.abs(u.x - m.x) < r && Math.abs(u.z - m.z) < r && m.y > u.y - 0.2 && m.y < u.y + u.def.scale * 2.1) return [u, null];
+  }
+  if (m.team === 1 && p.down === 0 && Math.hypot(p.x - m.x, p.z - m.z) < 0.6 + m.size && m.y > p.y - 0.2 && m.y < p.y + 2) return ['player', null];
+  return [null, null];
+}
+
+function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
   for (const m of sim.projectiles) {
     m.life -= dt;
-    m.x += m.vx * dt;
-    m.y += m.vy * dt;
-    m.z += m.vz * dt;
+    // In short hops (half a unit at most), so a fast missile can't skip through a thin trunk or a body on a slow frame.
+    const hops = Math.max(1, Math.ceil((Math.hypot(m.vx, m.vy, m.vz) * dt) / 0.5));
     let hit: Unit | 'player' | 'world' | null = null;
-    if (m.y <= sim.arena.heightAt(m.x, m.z)) hit = 'world';
-    if (!hit) {
-      for (const o of sim.arena.obstacles) {
-        if (Math.abs(o.x - m.x) < o.r && Math.abs(o.z - m.z) < o.r && m.y < sim.arena.heightAt(o.x, o.z) + o.h && Math.hypot(o.x - m.x, o.z - m.z) < o.r * 0.85) {
-          hit = 'world';
-          break;
-        }
-      }
+    let struck: Obstacle | null = null;
+    for (let hop = 0; hop < hops && !hit; hop++) {
+      m.x += (m.vx * dt) / hops;
+      m.y += (m.vy * dt) / hops;
+      m.z += (m.vz * dt) / hops;
+      [hit, struck] = missileHits(sim, m);
     }
-    if (!hit) {
-      for (const u of sim.units) {
-        if (u.team === m.team || u.state === 'dead') continue;
-        const r = u.def.scale * 0.6 + m.size;
-        if (Math.abs(u.x - m.x) < r && Math.abs(u.z - m.z) < r && m.y > u.y - 0.2 && m.y < u.y + u.def.scale * 2.1) {
-          hit = u;
-          break;
-        }
-      }
-    }
-    if (!hit && m.team === 1 && p.down === 0 && Math.hypot(p.x - m.x, p.z - m.z) < 0.6 + m.size && m.y > p.y - 0.2 && m.y < p.y + 2) hit = 'player';
     if (!hit && m.life > 0) continue;
     m.life = 0;
     if (!hit) continue;
@@ -861,6 +893,7 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
       if (m.element !== 'arrow') effect(sim, 'burst', m.element, m.x, m.y, m.z, 0.9, 0.25);
       if (hit === 'player') damagePlayer(sim, m.damage, stats);
       else if (hit !== 'world') damageUnit(sim, hit, m.damage, m.fromPlayer, m.element);
+      else if (struck && m.fromPlayer) damageObstacle(sim, struck, m.damage, m.x - m.vx, m.z - m.vz);
     }
   }
   sim.projectiles = sim.projectiles.filter((m) => m.life > 0);

@@ -3,9 +3,10 @@
    its hand. Its animation runs in two halves: the legs keep walking or running while the arms cast or swing, so the
    mage can fire on the move. */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { glow, toon, toonRamp } from './art';
+import { glow, paint, plastic } from './art';
 import { ModelName, modelNow } from './models';
 
 export type CharacterKind = 'mage' | 'knight' | 'archer' | 'champion' | 'minion' | 'boneMage' | 'warlord';
@@ -64,6 +65,11 @@ function prepare(name: ModelName): Prepared | null {
     const scene = gltf.scene;
     scene.updateMatrixWorld(true);
     mergeSkinnedParts(scene);
+    // Smooth shading: the low-poly facets blend into round, toy-like surfaces (only really sharp corners stay crisp).
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.geometry = toCreasedNormals(m.geometry, (80 * Math.PI) / 180);
+    });
     // The bones of the upper body: the spine and everything hung from it (arms, head).
     const upperBones = new Set<string>();
     scene.getObjectByName('spine')?.traverse((o) => upperBones.add(o.name));
@@ -153,22 +159,26 @@ function mergeSkinnedParts(scene: THREE.Group) {
 // ---------------------------------------------------------------------------------------------------------------
 // Materials
 
-function toonFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][]): THREE.MeshToonMaterial {
+function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][]): THREE.MeshPhongMaterial {
   const s = src as THREE.MeshStandardMaterial;
   const glowing = /glow/i.test(s.name);
-  const mat = new THREE.MeshToonMaterial({
+  const mat = new THREE.MeshPhongMaterial({
     color: glowing ? '#ffffff' : s.color,
     map: s.map,
-    gradientMap: toonRamp(),
+    shininess: 80,
+    specular: new THREE.Color('#404040'),
     emissive: glowing ? new THREE.Color('#7df9ff') : new THREE.Color('#000000'),
     emissiveIntensity: glowing ? 1.2 : 0,
   });
+  plastic(mat);
   if (dye && areas?.length && s.map) {
+    const gloss = mat.onBeforeCompile;
     // Recolour the cloth swatches, keeping their light-to-dark shading.
     const rects = [0, 1, 2, 3].map((i) => new THREE.Vector4(...(areas[i] ?? [-1, -1, -1, -1])));
     const uDye = { value: new THREE.Color(dye) };
     const uRects = { value: rects };
-    mat.onBeforeCompile = (shader) => {
+    mat.onBeforeCompile = (shader, renderer) => {
+      gloss.call(mat, shader, renderer);
       shader.uniforms.uDye = uDye;
       shader.uniforms.uRects = uRects;
       shader.fragmentShader = 'uniform vec3 uDye;\nuniform vec4 uRects[4];\n' + shader.fragmentShader.replace(
@@ -185,7 +195,7 @@ function toonFrom(src: THREE.Material, dye?: string, areas?: [number, number, nu
   }`,
       );
     };
-    mat.customProgramCacheKey = () => 'legendstale-dye';
+    mat.customProgramCacheKey = () => 'legendstale-plastic-dye';
   }
   return mat;
 }
@@ -240,7 +250,7 @@ export interface Character {
   /** False when the model wasn't there and the simple figure stands in. */
   animated: boolean;
   /** Materials to flash when hit (their emissive is free to set). */
-  flash: THREE.MeshToonMaterial[];
+  flash: THREE.MeshPhongMaterial[];
   /** The glowing end of a staff, if it holds one. */
   tip?: THREE.Mesh;
   tipHalo?: THREE.Mesh;
@@ -280,9 +290,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   root.add(body);
   root.scale.setScalar(opts.scale ?? 1);
 
-  const flash: THREE.MeshToonMaterial[] = [];
+  const flash: THREE.MeshPhongMaterial[] = [];
   const casters: THREE.Mesh[] = [];
-  const mats = new Map<THREE.Material, THREE.MeshToonMaterial>();
+  const mats = new Map<THREE.Material, THREE.MeshPhongMaterial>();
   const areas = DYE_AREAS[name];
   const meshes: THREE.Mesh[] = [];
   body.traverse((o) => {
@@ -292,7 +302,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     const src = m.material as THREE.Material;
     let mat = mats.get(src);
     if (!mat) {
-      mat = toonFrom(src, opts.dye, areas);
+      mat = plasticFrom(src, opts.dye, areas);
       mats.set(src, mat);
       if (!/glow/i.test(src.name)) flash.push(mat);
     }
@@ -397,10 +407,24 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
 // ---------------------------------------------------------------------------------------------------------------
 // Weapons, made of a few simple shapes, each built along +y from the grip (turned to fit the hand above).
 
-const wood = () => toon('#8a5a34');
-const steel = () => toon('#d5dde8');
-const gold = () => toon('#ffd24a');
-const dark = () => toon('#4a4058');
+// Shapes and paints are made once and shared by every character that holds them.
+const shapes = new Map<string, THREE.BufferGeometry>();
+const shape = (key: string, make: () => THREE.BufferGeometry) => {
+  let g = shapes.get(key);
+  if (!g) shapes.set(key, (g = make()));
+  return g;
+};
+const paints = new Map<string, THREE.MeshPhongMaterial>();
+const shared = (color: string, shiny = 80) => {
+  const key = color + shiny;
+  let m = paints.get(key);
+  if (!m) paints.set(key, (m = paint(color, { shininess: shiny, specular: shiny > 90 ? '#9a9a9a' : '#3a3a3a' })));
+  return m;
+};
+const wood = () => shared('#8a5a34', 40);
+const steel = () => shared('#dfe6ef', 120);
+const gold = () => shared('#ffd24a', 110);
+const dark = () => shared('#4a4058', 60);
 
 function piece(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
   const m = new THREE.Mesh(geo, mat);
@@ -411,13 +435,15 @@ function piece(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z =
 
 function staff(tipColor: string, crook = false) {
   const g = new THREE.Group();
-  g.add(piece(new THREE.CylinderGeometry(0.07, 0.09, 2.7, 7), wood(), 0, 0.7, 0));
-  g.add(piece(new THREE.TorusGeometry(0.11, 0.04, 5, 10).rotateX(Math.PI / 2), gold(), 0, 1.75, 0));
-  const head = crook ? piece(new THREE.TorusGeometry(0.28, 0.07, 6, 12, Math.PI * 1.3), wood(), 0.2, 2.25, 0) : piece(new THREE.ConeGeometry(0.22, 0.45, 6).rotateZ(Math.PI), gold(), 0, 2.0, 0);
+  g.add(piece(shape('staff-pole', () => new THREE.CylinderGeometry(0.07, 0.09, 2.7, 14)), wood(), 0, 0.7, 0));
+  g.add(piece(shape('staff-band', () => new THREE.TorusGeometry(0.11, 0.045, 10, 20).rotateX(Math.PI / 2)), gold(), 0, 1.75, 0));
+  const head = crook
+    ? piece(shape('staff-crook', () => new THREE.TorusGeometry(0.28, 0.07, 10, 24, Math.PI * 1.3)), wood(), 0.2, 2.25, 0)
+    : piece(shape('staff-cup', () => new THREE.SphereGeometry(0.24, 20, 12, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55)), gold(), 0, 2.2, 0);
   g.add(head);
-  const tip = piece(new THREE.IcosahedronGeometry(0.24, 1), glow(tipColor), 0, 2.35, 0);
+  const tip = piece(shape('staff-tip', () => new THREE.SphereGeometry(0.24, 24, 16)), glow(tipColor), 0, 2.35, 0);
   tip.castShadow = false;
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8), new THREE.MeshBasicMaterial({ color: tipColor, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const halo = new THREE.Mesh(shape('staff-halo', () => new THREE.SphereGeometry(0.36, 20, 14)), new THREE.MeshBasicMaterial({ color: tipColor, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
   halo.position.copy(tip.position);
   g.add(tip, halo);
   return { g, tip, halo };
@@ -426,45 +452,51 @@ function staff(tipColor: string, crook = false) {
 function sword(big = false) {
   const g = new THREE.Group();
   const len = big ? 2.0 : 1.4;
-  const blade = new THREE.BoxGeometry(big ? 0.28 : 0.2, len, 0.06);
-  g.add(piece(blade, steel(), 0, 0.35 + len / 2, 0));
-  g.add(piece(new THREE.ConeGeometry(big ? 0.2 : 0.14, 0.3, 4).rotateY(Math.PI / 4), steel(), 0, 0.5 + len, 0));
-  g.add(piece(new THREE.BoxGeometry(0.62, 0.12, 0.14), gold(), 0, 0.3, 0));
-  g.add(piece(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 6), dark(), 0, 0.02, 0));
-  g.add(piece(new THREE.SphereGeometry(0.1, 8, 6), gold(), 0, -0.26, 0));
+  const w = big ? 0.28 : 0.2;
+  g.add(piece(shape(`blade${len}`, () => new RoundedBoxGeometry(w, len, 0.07, 3, 0.03)), steel(), 0, 0.35 + len / 2, 0));
+  g.add(piece(shape(`point${len}`, () => new THREE.SphereGeometry(w / 2, 12, 8).scale(1, 2.2, 0.35)), steel(), 0, 0.35 + len, 0));
+  g.add(piece(shape('guard', () => new RoundedBoxGeometry(0.62, 0.12, 0.16, 3, 0.05)), gold(), 0, 0.3, 0));
+  g.add(piece(shape('grip', () => new THREE.CylinderGeometry(0.06, 0.06, 0.5, 12)), dark(), 0, 0.02, 0));
+  g.add(piece(shape('pommel', () => new THREE.SphereGeometry(0.1, 16, 12)), gold(), 0, -0.26, 0));
   return g;
 }
 
-function axe(big: boolean, color = '#d5dde8') {
+function axe(big: boolean, color = '#dfe6ef') {
   const g = new THREE.Group();
   const h = big ? 2.4 : 1.6;
-  g.add(piece(new THREE.CylinderGeometry(0.07, 0.08, h, 6), wood(), 0, h / 2 - 0.3, 0));
-  const blade = new THREE.CylinderGeometry(big ? 0.62 : 0.42, big ? 0.62 : 0.42, 0.08, 14, 1, false, -Math.PI / 2.4, Math.PI / 1.2).rotateX(Math.PI / 2).rotateY(Math.PI / 2);
-  const m = toon(color);
+  const r = big ? 0.62 : 0.42;
+  g.add(piece(shape(`haft${h}`, () => new THREE.CylinderGeometry(0.07, 0.08, h, 12)), wood(), 0, h / 2 - 0.3, 0));
+  // Each blade a thick rounded half-moon.
+  const blade = shape(`axe${r}`, () => {
+    const moon = new THREE.Shape();
+    moon.absarc(0, 0, r, -Math.PI / 2.4, Math.PI / 2.4, false);
+    moon.lineTo(0, 0);
+    const geo = new THREE.ExtrudeGeometry(moon, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 20 });
+    return geo.translate(0, 0, -0.03);
+  });
+  const m = shared(color, 120);
   const b1 = piece(blade, m, 0, h - 0.55, 0);
-  b1.position.z = 0;
-  b1.rotation.y = Math.PI / 2;
-  const b2 = b1.clone();
-  b2.rotation.y = -Math.PI / 2;
+  const b2 = piece(blade, m, 0, h - 0.55, 0);
+  b2.rotation.y = Math.PI;
   g.add(b1, b2);
   return g;
 }
 
 function shield(color: string) {
   const g = new THREE.Group();
-  const face = piece(new THREE.CylinderGeometry(0.62, 0.62, 0.12, 16).rotateZ(Math.PI / 2), toon(color), 0.15, 0.2, 0);
-  const rim = piece(new THREE.TorusGeometry(0.62, 0.06, 5, 18).rotateY(Math.PI / 2), gold(), 0.15, 0.2, 0);
-  const boss = piece(new THREE.SphereGeometry(0.18, 10, 8), gold(), 0.24, 0.2, 0);
+  const face = piece(shape('shield', () => new THREE.SphereGeometry(0.66, 28, 16).scale(0.22, 1, 1)), shared(color, 70), 0.15, 0.2, 0);
+  const rim = piece(shape('shield-rim', () => new THREE.TorusGeometry(0.62, 0.06, 10, 32).rotateY(Math.PI / 2)), gold(), 0.15, 0.2, 0);
+  const boss = piece(shape('shield-boss', () => new THREE.SphereGeometry(0.18, 16, 12)), gold(), 0.3, 0.2, 0);
   g.add(face, rim, boss);
   return g;
 }
 
 function crossbow() {
   const g = new THREE.Group();
-  g.add(piece(new THREE.BoxGeometry(0.14, 1.1, 0.16), wood(), 0, 0.35, 0));
-  const arms = piece(new THREE.TorusGeometry(0.6, 0.04, 5, 12, Math.PI * 0.8).rotateZ(Math.PI * 0.1), dark(), 0, 0.75, 0);
+  g.add(piece(shape('stock', () => new RoundedBoxGeometry(0.14, 1.1, 0.16, 3, 0.05)), wood(), 0, 0.35, 0));
+  const arms = piece(shape('bow-arms', () => new THREE.TorusGeometry(0.6, 0.045, 10, 24, Math.PI * 0.8).rotateZ(Math.PI * 0.1)), dark(), 0, 0.75, 0);
   arms.rotation.x = Math.PI / 2;
-  g.add(arms, piece(new THREE.BoxGeometry(0.06, 0.06, 1.1), steel(), 0, 0.75, 0));
+  g.add(arms, piece(shape('bolt', () => new THREE.CylinderGeometry(0.03, 0.03, 1.1, 10).rotateX(Math.PI / 2)), steel(), 0, 0.75, 0));
   return g;
 }
 

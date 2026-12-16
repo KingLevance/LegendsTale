@@ -57,9 +57,11 @@ function jpegTextures(parser: GLTFParser) {
         const tex = new THREE.DataTexture(raw.data as Uint8Array, raw.width, raw.height, THREE.RGBAFormat);
         tex.flipY = false; // glTF's texture coordinates start at the image's top row, as the decoded rows do
         tex.colorSpace = THREE.SRGBColorSpace;
-        // The KayKit textures are palettes of flat swatches: sharp sampling keeps the colours clean.
-        tex.magFilter = THREE.NearestFilter;
-        tex.minFilter = THREE.NearestFilter;
+        // Smooth sampling (and smaller copies for far away), so nothing looks pixelated.
+        tex.magFilter = THREE.LinearFilter;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps = true;
+        tex.anisotropy = 4;
         tex.needsUpdate = true;
         return tex;
       });
