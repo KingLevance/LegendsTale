@@ -14,7 +14,8 @@ the guild's ranks, and take harder contracts.
 | **Magacia (the hub)** | A walkable plaza. Orla sells wands and staves, Scribe Pell sells spells, Tailor Bim sells robes, and Guildmaster Venn keeps the contract board. |
 | **Army fronts** | Two nations' armies meet on a long field with three banners. Every soldier who falls costs their side a reinforcement, and holding more banners bleeds the other side. The side that runs out loses. Fallen soldiers (and you) come back at your side's forward-most banner. |
 | **Raids** | You and a small warband against waves of monsters, with a boss in the last wave. You have three lives. |
-| **Magic** | A free staff bolt (hold to fire), three spell slots with mana and cooldowns, and Blink, a short teleport that also dodges. Fire burns, frost slows, lightning leaps between foes. Aim with the camera: the ring under a foe shows who you'll hit. |
+| **Magic** | A free staff bolt (hold to fire), three spell slots with mana and cooldowns, and Blink, a short teleport that also dodges. Fire burns, frost slows, lightning leaps between foes. Aim with the camera: the ring under a foe shows who you'll hit. Or tap a foe to lock on: everything you cast goes to it, and the camera keeps it in view. |
+| **Foes that think** | Fighters spread across their foes and close in from the sides. Archers and bone mages keep their distance, back off from blades, and step out from behind cover for a clear shot. Most foes hop aside from a missile they see coming. On fronts, some soldiers guard banners under threat, and the badly hurt fall back to regroup. The Bone Warlord charges, and calls up the dead when half beaten. |
 | **Destructible cover** | On the battlefield, spells knock cover about: trees topple, rocks and walls shatter into rubble, and crystals burst and spill mana. Blasts leave scorch marks. Magacia's buildings are safe. |
 | **Gear** | Staffs set the power of everything you cast; robes add health, mana and protection; spells go in slots 1 to 3. |
 | **Rank and unlocks** | Contracts pay gold, renown and experience (a quarter for a defeat). Renown raises your rank from Novice to Archmage, which opens better gear and, with a win in the tier below, harder contracts. Foes drop gold, mana and health on the field, and a victory can turn up a piece of gear in the spoils. |
@@ -30,6 +31,7 @@ the guild's ranks, and take harder contracts.
 | Blink | ✨ | Shift |
 | Jump | ⤒ | Space |
 | Talk | Tap the prompt | F, or click the prompt |
+| Lock on | Tap a foe (tap empty ground to let go) | Click a foe, or T / Tab to cycle; X lets go |
 
 ## Running it
 

@@ -16,6 +16,7 @@ const BLINK_SAFE = 0.3; // seconds nothing can hit you after a blink
 const CAST_POSE = 0.3; // how long the casting pose is held
 const AIM_RANGE = 48;
 const AIM_CONE = 0.32; // radians either side of where the camera looks
+export const LOCK_RANGE = 60; // a lock lets go beyond this
 const POINT_RADIUS = 7;
 const RESPAWN = 5;
 const PLAYER_RADIUS = 0.45;
@@ -82,6 +83,18 @@ export interface Unit {
   sidestep: number;
   sideDir: number;
   moving: boolean;
+  /** A hop aside from an incoming missile: seconds left, which way, and how long before it can dodge again. */
+  dodge: number;
+  dodgeX: number;
+  dodgeZ: number;
+  dodgeCd: number;
+  /** Badly hurt: seconds left of falling back to regroup (once per life). */
+  retreat: number;
+  fled: boolean;
+  /** Bosses: seconds left of a charge, and before the next; and whether the dead have been called up yet. */
+  charge: number;
+  chargeCd: number;
+  summoned: boolean;
 }
 
 export interface Projectile {
@@ -169,6 +182,8 @@ export interface Sim {
   battle: Battle | null;
   /** Hub: the station close enough to talk to. */
   near: Station | null;
+  /** The foe you've locked on to (its uid), if any: spells go to it wherever the camera looks. */
+  lock: number | null;
   time: number;
   random: () => number;
   nextId: number;
@@ -204,7 +219,7 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
 /** Magacia: nobody to fight, four stations to visit. */
 export function makeHubSim(stats: BattleStats): Sim {
   const arena = makeHub();
-  return { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, time: 0, random: rng(1), nextId: 1 };
+  return { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, time: 0, random: rng(1), nextId: 1 };
 }
 
 function blocked(arena: Arena, x: number, z: number, radius: number): boolean {
@@ -262,6 +277,15 @@ function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, s
     sidestep: 0,
     sideDir: 1,
     moving: false,
+    dodge: 0,
+    dodgeX: 0,
+    dodgeZ: 0,
+    dodgeCd: 0,
+    retreat: 0,
+    fled: false,
+    charge: 0,
+    chargeCd: 2,
+    summoned: false,
   };
   sim.units.push(u);
   return u;
@@ -310,7 +334,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     loot: 0,
     feed: [],
   };
-  const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1 };
+  const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1 };
   // Your side is tougher on harder contracts too, but less so: the mage for hire should make the difference.
   const allyScale = Math.pow(contract.difficulty, 0.75);
   const [a, e] = arena.spawns;
@@ -456,8 +480,24 @@ function damageObstacle(sim: Sim, o: Obstacle, amount: number, fromX: number, fr
   }
 }
 
+/** The foe you're locked on to, while it's standing and within reach of your spells. */
+export function lockedUnit(sim: Sim): Unit | null {
+  if (sim.lock === null) return null;
+  const u = sim.units.find((o) => o.uid === sim.lock);
+  if (!u || u.state === 'dead' || u.team !== 1 || Math.hypot(u.x - sim.player.x, u.z - sim.player.z) > LOCK_RANGE) return null;
+  return u;
+}
+
+/** Lock on to a foe (or let go, with null). Only the other side can be locked on to. */
+export function setLock(sim: Sim, uid: number | null) {
+  const u = uid === null ? undefined : sim.units.find((o) => o.uid === uid);
+  sim.lock = u && u.team === 1 && u.state !== 'dead' ? u.uid : null;
+}
+
 /** The foe the camera is pointed at, if any: closest to the centre of view wins, nearer breaking ties. */
 export function aimTarget(sim: Sim, camYaw: number, cone = AIM_CONE): Unit | null {
+  const locked = lockedUnit(sim);
+  if (locked) return locked;
   const p = sim.player;
   const fx = -Math.sin(camYaw);
   const fz = -Math.cos(camYaw);
@@ -493,7 +533,11 @@ function shoot(sim: Sim, team: Team, fromPlayer: boolean, from: { x: number; y: 
 /** Where a player's missile leaves from, and where it's headed. */
 function aimPoints(sim: Sim, camYaw: number, target: Unit | null, speed: number) {
   const p = sim.player;
-  const from = { x: p.x - Math.sin(camYaw) * 0.6, y: p.y + 1.5, z: p.z - Math.cos(camYaw) * 0.6 };
+  // Missiles leave from the hand on the side you're throwing to (where the camera looks, or the target if there is one).
+  const tl = target ? Math.hypot(target.x - p.x, target.z - p.z) || 1 : 0;
+  const ox = target ? (target.x - p.x) / tl : -Math.sin(camYaw);
+  const oz = target ? (target.z - p.z) / tl : -Math.cos(camYaw);
+  const from = { x: p.x + ox * 0.6, y: p.y + 1.5, z: p.z + oz * 0.6 };
   if (!target) return { from, to: { x: p.x - Math.sin(camYaw) * 40, y: p.y + 1.2, z: p.z - Math.cos(camYaw) * 40 } };
   // Aim where the target will be when the missile gets there.
   const lead = Math.hypot(target.x - p.x, target.z - p.z) / speed;
@@ -667,7 +711,8 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
 
   // --- Casting. While casting you face where the camera looks.
   const face = (what: string) => {
-    p.yaw = Math.atan2(-sy, -cy);
+    const locked = lockedUnit(sim);
+    p.yaw = locked ? Math.atan2(locked.x - p.x, locked.z - p.z) : Math.atan2(-sy, -cy);
     p.casting = CAST_POSE;
     p.castWhat = what;
     p.casts++;
@@ -692,20 +737,214 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   }
 }
 
-function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number) {
+/** How likely each kind is to hop aside from a missile it sees coming (skeletons are nimble; champions and bosses don't bother). */
+const DODGE: Partial<Record<UnitKind, number>> = { soldier: 0.3, archer: 0.45, fiend: 0.4, spitter: 0.35, brute: 0.12 };
+/** Melee fighters spread out: past this many on one foe, the rest look for another. */
+const CROWD = 3;
+
+/** Is there a clear line between two spots? Missiles fly about chest high, so rocks and walls block them as well as trunks. */
+function clearShot(arena: Arena, x1: number, z1: number, x2: number, z2: number): boolean {
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  const len2 = dx * dx + dz * dz;
+  if (len2 < 1e-6) return true;
+  for (const o of arena.obstacles) {
+    if (o.broken || o.h < 1.2) continue;
+    const t = Math.max(0, Math.min(1, ((o.x - x1) * dx + (o.z - z1) * dz) / len2));
+    const px = x1 + dx * t - o.x;
+    const pz = z1 + dz * t - o.z;
+    const r = o.r * 0.85;
+    if (px * px + pz * pz < r * r) return false;
+  }
+  return true;
+}
+
+/** Which way to walk towards (dx, dz) without walking into cover: lean round whatever is ahead, on the side already nearer. */
+function steer(arena: Arena, u: Unit, dx: number, dz: number, radius: number): [number, number] {
+  const d = Math.hypot(dx, dz);
+  if (d < 1e-4) return [0, 0];
+  const fx = dx / d;
+  const fz = dz / d;
+  const probe = Math.min(d, 4.5);
+  let lean = 0;
+  let nearest = Infinity;
+  for (const o of arena.obstacles) {
+    if (o.broken) continue;
+    const ox = o.x - u.x;
+    const oz = o.z - u.z;
+    if (ox > 8 || ox < -8 || oz > 8 || oz < -8) continue;
+    const along = ox * fx + oz * fz;
+    if (along <= 0 || along > probe + o.r || along > nearest) continue;
+    // How far the obstacle sits to the right (+) or left (-) of the path, and how much room is needed to pass it.
+    const side = ox * fz - oz * fx;
+    const room = o.r + radius + 0.35;
+    if (Math.abs(side) >= room) continue;
+    nearest = along;
+    const away = side > 0.05 ? -1 : side < -0.05 ? 1 : u.uid % 2 ? 1 : -1;
+    lean = away * (1.8 - Math.abs(side) / room);
+  }
+  if (lean === 0) return [fx, fz];
+  // Right of the path is (fz, -fx).
+  const sx = fx + fz * lean;
+  const sz = fz - fx * lean;
+  const l = Math.hypot(sx, sz);
+  return [sx / l, sz / l];
+}
+
+/** Count the melee fighters already on each foe, so the next one can pick someone less mobbed. */
+function crowding(sim: Sim): Map<Unit | 'player', number> {
+  const m = new Map<Unit | 'player', number>();
+  for (const u of sim.units) if (u.state !== 'dead' && !u.def.ranged && u.target) m.set(u.target, (m.get(u.target) ?? 0) + 1);
+  return m;
+}
+
+/** Who to fight: nearby, wounded, and dangerous foes first; melee fighters avoid piling onto one; archers want a clear shot. */
+function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | 'player', number>): Unit | 'player' | null {
+  const p = sim.player;
+  const b = sim.battle!;
+  const sight = u.def.ranged ? 32 : b.contract.kind === 'raid' && u.team === 1 ? 200 : 22;
+  let best: Unit | 'player' | null = null;
+  let bs = Infinity;
+  const consider = (o: Unit | 'player', x: number, z: number, hurt: number, threat: number) => {
+    const d = Math.hypot(x - u.x, z - u.z);
+    if (d > sight) return;
+    let s = d - threat - hurt * 5;
+    if (o === u.target) s -= 3; // don't flit from foe to foe
+    if (!u.def.ranged) {
+      const n = (crowd.get(o) ?? 0) - (o === u.target ? 1 : 0);
+      if (n >= CROWD) s += (n - CROWD + 1) * 5;
+    } else if (!clearShot(sim.arena, u.x, u.z, x, z)) s += 8;
+    if (s < bs) {
+      bs = s;
+      best = o;
+    }
+  };
+  for (const o of sim.units) {
+    if (o.team === u.team || o.state === 'dead') continue;
+    consider(o, o.x, o.z, 1 - o.hp / o.maxHp, o.def.kind === 'boss' || o.def.kind === 'brute' ? 1.5 : 0);
+  }
+  // The hired mage is the one they most want dead.
+  if (u.team === 1 && p.down === 0) consider('player', p.x, p.z, 1 - p.hp / stats.maxHp, 3);
+  return best;
+}
+
+/** See a missile coming close and, sometimes, hop out of its way. */
+function dodgeMissiles(sim: Sim, u: Unit) {
+  const skill = DODGE[u.def.kind];
+  if (!skill || u.dodgeCd > 0 || u.state === 'windup') return;
+  for (const m of sim.projectiles) {
+    if (m.team === u.team) continue;
+    const rx = u.x - m.x;
+    const rz = u.z - m.z;
+    if (rx > 14 || rx < -14 || rz > 14 || rz < -14) continue;
+    const v2 = m.vx * m.vx + m.vz * m.vz;
+    if (v2 < 1) continue;
+    // When it passes closest, and how close.
+    const tt = (rx * m.vx + rz * m.vz) / v2;
+    if (tt <= 0 || tt > 0.55) continue;
+    const mx = rx - m.vx * tt;
+    const mz = rz - m.vz * tt;
+    if (Math.hypot(mx, mz) > u.def.scale * 0.6 + m.size + 0.5 + m.radius * 0.6) continue;
+    u.dodgeCd = 1.2;
+    if (sim.random() >= skill) return;
+    const vl = Math.sqrt(v2);
+    let sx = -m.vz / vl;
+    let sz = m.vx / vl;
+    if (sx * mx + sz * mz < 0) {
+      sx = -sx;
+      sz = -sz;
+    }
+    u.dodge = 0.3;
+    u.dodgeX = sx;
+    u.dodgeZ = sz;
+    u.dodgeCd = 2.5 + sim.random() * 1.5;
+    return;
+  }
+}
+
+/** Walk towards a spot (going round cover), stopping short of it. Returns whether it moved. */
+function walk(sim: Sim, u: Unit, gx: number, gz: number, stopAt: number, pace: number, dt: number): boolean {
+  const dx = gx - u.x;
+  const dz = gz - u.z;
+  const d = Math.hypot(dx, dz);
+  if (d <= stopAt) return false;
+  const radius = 0.45 * u.def.scale;
+  const v = u.def.speed * (u.slow > 0 ? 0.5 : 1) * pace * dt;
+  let [fx, fz] = steer(sim.arena, u, dx, dz, radius);
+  if (u.sidestep > 0) {
+    // Stuck a moment ago: go round.
+    u.sidestep -= dt;
+    [fx, fz] = [(-dz / d) * u.sideDir, (dx / d) * u.sideDir];
+  }
+  const got = moveBody(sim.arena, u, fx * v, fz * v, radius);
+  if (got < v * 0.4 && u.sidestep <= 0) {
+    u.sidestep = 0.5 + sim.random() * 0.4;
+    u.sideDir = sim.random() < 0.5 ? -1 : 1;
+  }
+  u.yaw = Math.atan2(fx, fz);
+  u.moving = true;
+  return true;
+}
+
+/** Where a unit heads with nobody to fight: with you on a raid; on a front, a banner to take or one of ours to hold. */
+function objective(sim: Sim, u: Unit): { x: number; z: number; stopAt: number } {
   const b = sim.battle!;
   const p = sim.player;
+  if (b.contract.kind === 'raid') return { x: p.x, z: p.z, stopAt: u.team === 0 ? 5 + (u.uid % 3) * 1.5 : 1 };
+  const sign = u.team === 0 ? 1 : -1;
+  // One in four guards: the nearest of our banners that's slipping or has foes about.
+  if (u.uid % 4 === 0) {
+    let bd = Infinity;
+    let guard: CapturePoint | null = null;
+    for (const pt of b.points) {
+      if (pt.owner !== u.team) continue;
+      const slipping = pt.progress * sign < 1 || sim.units.some((o) => o.team !== u.team && o.state !== 'dead' && Math.hypot(o.x - pt.x, o.z - pt.z) < 14);
+      const d = Math.hypot(pt.x - u.x, pt.z - u.z);
+      if (slipping && d < bd) {
+        bd = d;
+        guard = pt;
+      }
+    }
+    if (guard) return { x: guard.x + ((u.uid % 5) - 2) * 1.4, z: guard.z + ((u.uid % 3) - 1) * 1.6, stopAt: 1.5 };
+  }
+  // The nearest banner that isn't ours yet; when we hold them all, their base.
+  const base = sim.arena.spawns[u.team === 0 ? 1 : 0];
+  let goal = { x: base.x, z: base.z, stopAt: 1.5 };
+  let bd = Infinity;
+  for (const pt of b.points) {
+    if (pt.owner === u.team && Math.abs(pt.progress) >= 1) continue;
+    const d = Math.hypot(pt.x - u.x, pt.z - u.z);
+    if (d < bd) {
+      bd = d;
+      goal = { x: pt.x + ((u.uid % 5) - 2) * 1.2, z: pt.z + ((u.uid % 3) - 1) * 1.5, stopAt: 1.5 };
+    }
+  }
+  return goal;
+}
+
+function startAttack(u: Unit, tx: number, tz: number, windup: number) {
+  u.state = 'windup';
+  u.timer = windup;
+  u.yaw = Math.atan2(tx - u.x, tz - u.z);
+}
+
+function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<Unit | 'player', number>) {
+  const b = sim.battle!;
+  const p = sim.player;
+  const arena = sim.arena;
   u.flash = Math.max(0, u.flash - dt);
   u.slow = Math.max(0, u.slow - dt);
+  u.dodgeCd = Math.max(0, u.dodgeCd - dt);
+  u.chargeCd = Math.max(0, u.chargeCd - dt);
   u.moving = false;
   if (u.state === 'dead') {
     u.timer -= dt;
     // Fronts send in reinforcements while a side has any left.
     if (u.timer <= 0 && b.contract.kind === 'front' && b.tickets[u.team] > 0) {
       const m = musterPoint(sim, u.team);
-      const s = freeSpot(sim.arena, m.x + (sim.random() - 0.5) * 8, m.z + (sim.random() - 0.5) * 6, 0.5 * u.def.scale);
-      Object.assign(u, { x: s.x, z: s.z, hp: u.maxHp, state: 'move', timer: 0, slow: 0, burn: 0, target: null });
-      u.y = sim.arena.heightAt(u.x, u.z);
+      const s = freeSpot(arena, m.x + (sim.random() - 0.5) * 8, m.z + (sim.random() - 0.5) * 6, 0.5 * u.def.scale);
+      Object.assign(u, { x: s.x, z: s.z, hp: u.maxHp, state: 'move', timer: 0, slow: 0, burn: 0, target: null, dodge: 0, retreat: 0, fled: false, charge: 0 });
+      u.y = arena.heightAt(u.x, u.z);
     }
     return;
   }
@@ -715,46 +954,63 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number) {
     if ((u.state as UnitState) === 'dead') return;
   }
   const playerUp = p.down === 0;
+  const boss = u.def.kind === 'boss';
+  const radius = 0.45 * u.def.scale;
+  const done = () => (u.y = arena.heightAt(u.x, u.z));
 
-  // --- Choose who to fight: the nearest foe in sight, looked for a couple of times a second.
+  // --- Mid-dodge: a quick hop aside, and nothing else.
+  dodgeMissiles(sim, u);
+  if (u.dodge > 0) {
+    u.dodge -= dt;
+    if (u.state === 'recover') u.timer -= dt;
+    const v = u.def.speed * 2.4 * (u.slow > 0 ? 0.6 : 1) * dt;
+    moveBody(arena, u, u.dodgeX * v, u.dodgeZ * v, radius);
+    u.moving = true;
+    return done();
+  }
+
+  // --- The Warlord, half beaten on a raid, calls up the dead.
+  if (boss && !u.summoned && b.contract.kind === 'raid' && u.hp < u.maxHp * 0.5) {
+    u.summoned = true;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + u.yaw;
+      spawnUnit(sim, 1, 'fiend', u.x + Math.sin(a) * 4, u.z + Math.cos(a) * 4, b.contract.difficulty);
+    }
+    effect(sim, 'nova', 'arcane', u.x, u.y + 0.3, u.z, 6, 0.6);
+    feed(b, 'The Warlord calls up the dead!');
+  }
+
+  // --- Choose who to fight, a couple of times a second.
   u.retarget -= dt;
   const t0 = u.target;
   if (t0 === 'player' ? !playerUp : t0 && t0.state === 'dead') u.target = null;
   if (u.retarget <= 0) {
     u.retarget = 0.4 + sim.random() * 0.3;
-    const sight = u.def.ranged ? 30 : b.contract.kind === 'raid' && u.team === 1 ? 200 : 20;
-    let best: Unit | 'player' | null = null;
-    let bd = sight;
-    for (const o of sim.units) {
-      if (o.team === u.team || o.state === 'dead') continue;
-      const d = Math.hypot(o.x - u.x, o.z - u.z);
-      if (d < bd) {
-        bd = d;
-        best = o;
-      }
-    }
-    if (u.team === 1 && playerUp && Math.hypot(p.x - u.x, p.z - u.z) < bd) best = 'player';
-    u.target = best;
+    u.target = chooseTarget(sim, u, stats, crowd);
   }
 
   const t = u.target;
   const tx = t === 'player' ? p.x : t ? t.x : 0;
   const tz = t === 'player' ? p.z : t ? t.z : 0;
   const reach = u.def.range + (t && t !== 'player' ? t.def.scale * 0.4 : 0);
+  const td = t ? Math.hypot(tx - u.x, tz - u.z) : Infinity;
 
   if (u.state === 'windup') {
     u.timer -= dt;
     if (t) u.yaw = Math.atan2(tx - u.x, tz - u.z);
     if (u.timer <= 0) {
       if (t) {
-        const d = Math.hypot(tx - u.x, tz - u.z);
         if (u.def.ranged) {
+          // Lead a moving soldier a little; the shot is quick enough that you have to keep moving to slip it.
+          const lead = t === 'player' ? 0 : (td / 32) * 0.6;
+          const ax = tx + (t === 'player' ? 0 : t.vx * lead);
+          const az = tz + (t === 'player' ? 0 : t.vz * lead);
           const from = { x: u.x, y: u.y + 1.3 * u.def.scale, z: u.z };
-          const to = { x: tx, y: (t === 'player' ? p.y : t.y) + 1.1, z: tz };
+          const to = { x: ax, y: (t === 'player' ? p.y : t.y) + 1.1, z: az };
           shoot(sim, u.team, false, from, to, 32, u.damage, 0, u.def.kind === 'spitter' ? 'spit' : 'arrow', 0.16);
-        } else if (u.def.kind === 'boss') {
+        } else if (boss) {
           burst(sim, u.team, false, u.x, u.y + 0.3, u.z, 6, u.damage, 'fire', stats);
-        } else if (d < reach + 0.8) {
+        } else if (td < reach + 0.8) {
           if (t === 'player') damagePlayer(sim, u.damage, stats);
           else damageUnit(sim, t, u.damage, false, 'arrow');
         }
@@ -767,67 +1023,108 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number) {
   if (u.state === 'recover') {
     u.timer -= dt;
     if (u.timer <= 0) u.state = 'move';
-    // Archers hold their ground between shots; fighters keep pressing.
-    if (u.def.ranged) return;
+  }
+  const ready = u.state === 'move';
+
+  // --- A boss charge: barrel in, and slam on arrival.
+  if (u.charge > 0) {
+    u.charge -= dt;
+    if (!t || td <= reach + 0.3 || u.charge <= 0) {
+      u.charge = 0;
+      u.chargeCd = 6 + sim.random() * 3;
+      if (t && td <= reach + 1.5) startAttack(u, tx, tz, 0.45);
+    } else walk(sim, u, tx, tz, 0, 2.4, dt);
+    return done();
   }
 
-  // --- Where to go: at the foe, else at the objective.
-  let gx: number;
-  let gz: number;
-  let stopAt = 0.5;
-  if (t) {
-    gx = tx;
-    gz = tz;
-    stopAt = reach * (u.def.ranged ? 0.85 : 0.9);
-  } else if (b.contract.kind === 'raid') {
-    // Your warband stays close to you; monsters come for you.
-    gx = p.x;
-    gz = p.z;
-    stopAt = u.team === 0 ? 5 + (u.uid % 3) * 1.5 : 1;
-  } else {
-    // The nearest banner that isn't ours yet; when we hold them all, their base.
-    const base = sim.arena.spawns[u.team === 0 ? 1 : 0];
-    gx = base.x;
-    gz = base.z;
-    let bd = Infinity;
-    for (const pt of b.points) {
-      if (pt.owner === u.team && Math.abs(pt.progress) >= 1) continue;
-      const d = Math.hypot(pt.x - u.x, pt.z - u.z);
-      if (d < bd) {
-        bd = d;
-        gx = pt.x + ((u.uid % 5) - 2) * 1.2;
-        gz = pt.z + ((u.uid % 3) - 1) * 1.5;
+  // --- Clear out of a Warlord's slam.
+  for (const o of sim.units) {
+    if (o.team === u.team || o.def.kind !== 'boss' || o.state !== 'windup') continue;
+    const d = Math.hypot(u.x - o.x, u.z - o.z);
+    if (d < 7.5 && d > 0.01) {
+      walk(sim, u, u.x + ((u.x - o.x) / d) * 4, u.z + ((u.z - o.z) / d) * 4, 0, 1.2, dt);
+      return done();
+    }
+  }
+
+  // --- Badly hurt on a front: some fall back towards their lines to catch their breath, once.
+  if (b.contract.kind === 'front' && !boss && !u.fled && u.hp < u.maxHp * 0.3 && u.uid % 2 === 0 && td < 8) {
+    u.fled = true;
+    u.retreat = 3 + sim.random() * 1.5;
+  }
+  if (u.retreat > 0) {
+    u.retreat -= dt;
+    u.hp = Math.min(Math.max(u.hp, u.maxHp * 0.5), u.hp + u.maxHp * 0.06 * dt);
+    const m = musterPoint(sim, u.team);
+    walk(sim, u, m.x, m.z, 2, 1.1, dt);
+    return done();
+  }
+
+  if (!t) {
+    const g = objective(sim, u);
+    walk(sim, u, g.x, g.z, g.stopAt, 1, dt);
+    return done();
+  }
+
+  if (u.def.ranged) {
+    // --- Archers and bone mages: keep their distance, find a clear line, shoot, and shift about between shots.
+    const shot = td <= u.def.range && clearShot(arena, u.x, u.z, tx, tz);
+    if (ready && shot) {
+      startAttack(u, tx, tz, 0.7);
+      return done();
+    }
+    // Anyone with a blade close by? Back off.
+    let fx = 0;
+    let fz = 0;
+    let close = Infinity;
+    for (const o of sim.units) {
+      if (o.team === u.team || o.state === 'dead' || o.def.ranged) continue;
+      const d = Math.hypot(o.x - u.x, o.z - u.z);
+      if (d < close) {
+        close = d;
+        fx = o.x;
+        fz = o.z;
       }
     }
-    stopAt = 1.5;
-  }
-  const dx = gx - u.x;
-  const dz = gz - u.z;
-  const d = Math.hypot(dx, dz);
-  if (t && d <= reach && u.state === 'move') {
-    u.state = 'windup';
-    u.timer = u.def.kind === 'boss' ? 1.2 : u.def.ranged ? 0.7 : 0.5;
-    u.yaw = Math.atan2(dx, dz);
-    return;
-  }
-  if (d > stopAt) {
-    const v = u.def.speed * (u.slow > 0 ? 0.5 : 1) * dt;
-    let mx = (dx / d) * v;
-    let mz = (dz / d) * v;
-    if (u.sidestep > 0) {
-      // Stuck a moment ago: go round.
-      u.sidestep -= dt;
-      [mx, mz] = [(-dz / d) * v * u.sideDir, (dx / d) * v * u.sideDir];
+    if (u.team === 1 && playerUp && Math.hypot(p.x - u.x, p.z - u.z) < Math.min(close, 4)) {
+      close = Math.hypot(p.x - u.x, p.z - u.z);
+      fx = p.x;
+      fz = p.z;
     }
-    const got = moveBody(sim.arena, u, mx, mz, 0.45 * u.def.scale);
-    if (got < v * 0.4 && u.sidestep <= 0) {
-      u.sidestep = 0.5 + sim.random() * 0.4;
-      u.sideDir = sim.random() < 0.5 ? -1 : 1;
-    }
-    u.yaw = Math.atan2(dx, dz);
-    u.moving = true;
+    const side = Math.sin(sim.time * 0.7 + u.uid * 1.7) > 0 ? 1 : -1;
+    const px = (-(tz - u.z) / td) * side;
+    const pz = ((tx - u.x) / td) * side;
+    if (close < 5) {
+      const d = close || 1;
+      walk(sim, u, u.x + ((u.x - fx) / d) * 3 + px, u.z + ((u.z - fz) / d) * 3 + pz, 0, 1, dt);
+    } else if (td > u.def.range * 0.9) walk(sim, u, tx, tz, 0, 1, dt);
+    else if (!shot) walk(sim, u, u.x + px * 3, u.z + pz * 3, 0, 0.9, dt); // step out from behind cover
+    else if (td < u.def.range * 0.4) walk(sim, u, u.x - ((tx - u.x) / td) * 3, u.z - ((tz - u.z) / td) * 3, 0, 0.8, dt);
+    else walk(sim, u, u.x + px * 2, u.z + pz * 2, 0, 0.45, dt); // shuffle sideways while reloading
+    u.yaw = Math.atan2(tx - u.x, tz - u.z);
+    return done();
   }
-  u.y = sim.arena.heightAt(u.x, u.z);
+
+  // --- Fighters: close in from an angle so a crowd fans out round its foe, and strike when in reach.
+  if (ready && td <= reach) {
+    startAttack(u, tx, tz, boss ? 1.2 : 0.5);
+    return done();
+  }
+  if (boss && ready && td > 6 && td < 18 && u.chargeCd === 0) {
+    u.charge = 1.6;
+    return done();
+  }
+  // Aim a little ahead of a foe on the move.
+  const lead = Math.min(0.5, td / (u.def.speed * 2));
+  const ax = tx + (t === 'player' ? 0 : t.vx * lead);
+  const az = tz + (t === 'player' ? 0 : t.vz * lead);
+  if (td > reach + 4) walk(sim, u, ax, az, reach * 0.9, 1, dt);
+  else {
+    const bearing = Math.atan2(u.x - tx, u.z - tz) + ((u.uid % 5) - 2) * 0.35;
+    walk(sim, u, tx + Math.sin(bearing) * reach * 0.75, tz + Math.cos(bearing) * reach * 0.75, 0.2, 1, dt);
+    if (td <= reach + 1) u.yaw = Math.atan2(tx - u.x, tz - u.z);
+  }
+  done();
 }
 
 /** Bodies don't stand inside each other. */
@@ -974,15 +1271,19 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   stepPlayer(sim, input, stats, loadout, dt);
 
   if (b && !over) {
-    for (const u of sim.units) {
+    const crowd = crowding(sim);
+    // Units called up mid-step (a boss's summons) start moving next step.
+    for (const u of sim.units.slice()) {
       const x0 = u.x;
       const z0 = u.z;
-      stepUnit(sim, u, stats, dt);
+      stepUnit(sim, u, stats, dt, crowd);
       u.vx = u.state === 'dead' ? 0 : (u.x - x0) / dt;
       u.vz = u.state === 'dead' ? 0 : (u.z - z0) / dt;
     }
     separate(sim);
   }
+  // A lock lets go when its foe falls or gets too far away.
+  if (sim.lock !== null && !lockedUnit(sim)) sim.lock = null;
   stepProjectiles(sim, stats, dt);
   for (const e of sim.effects) e.age += dt;
   sim.effects = sim.effects.filter((e) => e.age < e.life);

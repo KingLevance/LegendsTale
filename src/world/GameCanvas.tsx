@@ -36,6 +36,8 @@ function GameCanvasInner({ runtime, look }: { runtime: WorldRuntime; look: Look 
       sceneRef.current = ws;
       let w = gl.drawingBufferWidth;
       let h = gl.drawingBufferHeight;
+      const project = (x: number, y: number, z: number) => ws.project(x, y, z);
+      runtime.setProjector(project, w / h);
       let last = Date.now();
       // Automated browser tests can reach the running game.
       const hook = globalThis as { __LEGENDSTALE_TEST__?: boolean; __runtime?: WorldRuntime };
@@ -51,6 +53,7 @@ function GameCanvasInner({ runtime, look }: { runtime: WorldRuntime; look: Look 
             h = gl.drawingBufferHeight;
             renderer.setSize(w, h, false);
             ws.resize(w, h);
+            runtime.setProjector(project, w / h);
           }
           ws.update(runtime.sim, runtime.input, runtime.aim, runtime.paused ? 0 : dt);
           ws.render(renderer);

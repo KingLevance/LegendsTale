@@ -1,13 +1,15 @@
 /* Keyboard and mouse on the web: WASD to move, hold the mouse (or J) to fire the staff while dragging to look, 1/2/3
-   (or Q/E/R) for spells, Shift to blink, Space to jump, F to talk, arrow keys to look, wheel to zoom. Returns a
-   function that removes the listeners. */
+   (or Q/E/R) for spells, Shift to blink, Space to jump, F to talk, arrow keys to look, wheel to zoom. Click a foe (or
+   press T or Tab) to lock on to it; X lets go. Returns a function that removes the listeners. */
 import { Platform } from 'react-native';
-import { clampCamera, Input } from './input';
+import { clampCamera } from './input';
+import type { WorldRuntime } from './runtime';
 
 const SPELL_KEYS: Record<string, 0 | 1 | 2> = { Digit1: 0, Digit2: 1, Digit3: 2, KeyQ: 0, KeyE: 1, KeyR: 2 };
 
-export function attachKeyboard(input: Input): () => void {
+export function attachKeyboard(runtime: WorldRuntime): () => void {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return () => {};
+  const input = runtime.input;
   const held = new Set<string>();
   const apply = () => {
     input.moveX = (held.has('KeyD') ? 1 : 0) - (held.has('KeyA') ? 1 : 0);
@@ -21,6 +23,11 @@ export function attachKeyboard(input: Input): () => void {
     if (e.code === 'Space') input.jump = true;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.blink = true;
     if (e.code === 'KeyF') input.interact = true;
+    if ((e.code === 'KeyT' || e.code === 'Tab') && !e.repeat) {
+      e.preventDefault();
+      runtime.cycleLock();
+    }
+    if (e.code === 'KeyX') runtime.unlock();
     if (e.code in SPELL_KEYS && !e.repeat) input.spells[SPELL_KEYS[e.code]] = true;
     apply();
   };
@@ -35,10 +42,17 @@ export function attachKeyboard(input: Input): () => void {
     clampCamera(input);
   }, 16);
   let dragging = false;
+  // Where and when the mouse went down: a click that hardly moves is a pick.
+  let press = { x: 0, y: 0, at: 0 };
+  // Phones fake a mouse click after each tap; the touch controls have already dealt with the tap itself.
+  let touched = 0;
+  const touch = () => (touched = Date.now());
   const mdown = (e: MouseEvent) => {
+    if (Date.now() - touched < 800) return;
     // Clicks on buttons and panels are theirs, not the world's.
     if ((e.target as HTMLElement | null)?.closest?.('[role="button"],input,[data-panel]')) return;
     dragging = true;
+    press = { x: e.clientX, y: e.clientY, at: Date.now() };
     if (e.button === 0) held.add('Mouse');
     apply();
   };
@@ -48,7 +62,9 @@ export function attachKeyboard(input: Input): () => void {
     input.camPitch += e.movementY * 0.004;
     clampCamera(input);
   };
-  const mup = () => {
+  const mup = (e: MouseEvent) => {
+    // A click on a foe locks on to it; a click on nothing keeps the lock (the same click also fires the staff).
+    if (dragging && Date.now() - press.at < 350 && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) runtime.tap(e.clientX / window.innerWidth, e.clientY / window.innerHeight, true);
     dragging = false;
     held.delete('Mouse');
     apply();
@@ -71,6 +87,7 @@ export function attachKeyboard(input: Input): () => void {
   window.addEventListener('mouseup', mup);
   window.addEventListener('wheel', wheel, { passive: true });
   window.addEventListener('blur', blur);
+  window.addEventListener('touchstart', touch, { passive: true });
   window.addEventListener('contextmenu', menu);
   return () => {
     clearInterval(turning);
@@ -81,6 +98,7 @@ export function attachKeyboard(input: Input): () => void {
     window.removeEventListener('mouseup', mup);
     window.removeEventListener('wheel', wheel);
     window.removeEventListener('blur', blur);
+    window.removeEventListener('touchstart', touch);
     window.removeEventListener('contextmenu', menu);
   };
 }

@@ -1,7 +1,7 @@
 /* On-screen controls for phones. React Native gives one touch responder at a time, so a single full-screen layer reads
    every finger itself: a touch that starts on the left half drives a floating joystick, one on a button presses it,
-   and any other drags the camera (so does a finger held on the staff button). The buttons are drawn underneath and
-   never take touches themselves. */
+   and any other drags the camera (so does a finger held on the staff button); a quick tap there locks on to the foe under
+   it, or lets go. The buttons are drawn underneath and never take touches themselves. */
 import React, { useRef, useState } from 'react';
 import { GestureResponderEvent, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +22,9 @@ const LOOK_YAW = 0.0042;
 const LOOK_PITCH = 0.003;
 /** Finger jitter smaller than this (in points) doesn't move the camera. */
 const LOOK_DEADZONE = 0.6;
+/** A touch that lifts this quickly without wandering this far (in points) is a tap. */
+const TAP_TIME = 300;
+const TAP_SLOP = 14;
 
 /** The staff button sits under the right thumb, with the spells fanned around it. */
 function layoutButtons(width: number, height: number, right: number, bottom: number): Btn[] {
@@ -39,9 +42,9 @@ function layoutButtons(width: number, height: number, right: number, bottom: num
 }
 
 /** A finger on the staff button also turns the camera as it slides, so you can aim while you fire. */
-type Touch = { kind: 'stick'; ox: number; oy: number } | { kind: 'button'; id: ButtonId; x: number; y: number } | { kind: 'look'; x: number; y: number };
+type Touch = { kind: 'stick'; ox: number; oy: number } | { kind: 'button'; id: ButtonId; x: number; y: number } | { kind: 'look'; x: number; y: number; sx: number; sy: number; at: number };
 
-export function TouchControls({ input, hud, spellIcons }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[] }) {
+export function TouchControls({ input, hud, spellIcons, onTap }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[]; onTap?: (nx: number, ny: number) => void }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const buttons = layoutButtons(width, height, insets.right, insets.bottom);
@@ -72,7 +75,7 @@ export function TouchControls({ input, hud, spellIcons }: { input: Input; hud: H
         touches.current.set(String(t.identifier), { kind: 'stick', ox: x, oy: y });
         setStick({ ox: x, oy: y, dx: 0, dy: 0 });
       } else {
-        touches.current.set(String(t.identifier), { kind: 'look', x, y });
+        touches.current.set(String(t.identifier), { kind: 'look', x, y, sx: x, sy: y, at: e.timeStamp });
       }
     }
     syncButtons();
@@ -107,7 +110,7 @@ export function TouchControls({ input, hud, spellIcons }: { input: Input; hud: H
     }
   };
 
-  const onEnd = (e: GestureResponderEvent) => {
+  const finish = (e: GestureResponderEvent, lifted: boolean) => {
     for (const t of e.nativeEvent.changedTouches) {
       const s = touches.current.get(String(t.identifier));
       touches.current.delete(String(t.identifier));
@@ -115,10 +118,15 @@ export function TouchControls({ input, hud, spellIcons }: { input: Input; hud: H
         inputRef.current.moveX = 0;
         inputRef.current.moveY = 0;
         setStick(null);
+      } else if (lifted && s?.kind === 'look' && e.timeStamp - s.at < TAP_TIME && Math.hypot(t.pageX - s.sx, t.pageY - s.sy) < TAP_SLOP) {
+        onTap?.(t.pageX / width, t.pageY / height);
       }
     }
     syncButtons();
   };
+
+  const onEnd = (e: GestureResponderEvent) => finish(e, true);
+  const onCancel = (e: GestureResponderEvent) => finish(e, false);
 
   const face = (b: Btn): { label: string; cooling: number; dim: boolean } => {
     if (b.id === 'cast') return { label: '🪄', cooling: 0, dim: false };
@@ -130,7 +138,7 @@ export function TouchControls({ input, hud, spellIcons }: { input: Input; hud: H
   };
 
   return (
-    <View style={StyleSheet.absoluteFill} onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onEnd}>
+    <View style={StyleSheet.absoluteFill} onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onCancel}>
       {buttons.map((b) => {
         const f = face(b);
         return (

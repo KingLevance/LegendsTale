@@ -1,6 +1,7 @@
 /* Cover breaking up. The sim says how hurt each tree, rock or wall is and when it breaks; this shows it: a shudder and
    flying chips when hit, then trees and pillars topple over and sink away, and stone and crystal burst into chunks that
-   bounce and roll. Big blasts leave scorch marks on the ground. */
+   bounce and roll. Big blasts leave scorch marks on the ground. Cover right in front of the camera shrinks out of the
+   way, so a tree behind you never fills the view. */
 import * as THREE from 'three';
 import type { Arena, Obstacle } from './arena';
 import { Cover, paint, pebble } from './art';
@@ -22,6 +23,8 @@ interface CoverState {
   brokeAt: number;
   landed: boolean;
   gone: boolean;
+  /** 0 standing as usual .. 1 shrunk away, because it's between the camera and you. */
+  ghost: number;
 }
 
 interface Chunk {
@@ -83,7 +86,7 @@ export class Rubble {
     private arena: Arena,
     private particles: Particles,
   ) {
-    for (const o of arena.obstacles) if (o.maxHp !== undefined) this.states.push({ o, hp: o.hp ?? o.maxHp, shake: 0, brokeAt: -1, landed: false, gone: false });
+    for (const o of arena.obstacles) if (o.maxHp !== undefined) this.states.push({ o, hp: o.hp ?? o.maxHp, shake: 0, brokeAt: -1, landed: false, gone: false, ghost: 0 });
     this.chunkMesh = new THREE.InstancedMesh(pebble(0.5), paint('#ffffff'), MAX_CHUNKS);
     this.chunkMesh.castShadow = true;
     this.chunkMesh.frustumCulled = false;
@@ -115,10 +118,28 @@ export class Rubble {
     sc.age = 0;
   }
 
-  update(dt: number, clock: number, near: { x: number; z: number }, shake: (amount: number) => void) {
+  update(dt: number, clock: number, near: { x: number; z: number }, shake: (amount: number) => void, eye?: { x: number; z: number }) {
+    const ex = eye ? near.x - eye.x : 0;
+    const ez = eye ? near.z - eye.z : 0;
+    const el = Math.hypot(ex, ez) || 1;
     for (const st of this.states) {
       const o = st.o;
       if (st.gone) continue;
+      // In the camera's way: close to it, or between it and you, not far out in front.
+      let ghost = 0;
+      if (eye) {
+        const ox = o.x - eye.x;
+        const oz = o.z - eye.z;
+        const reach = (o.kind === 'tree' ? 1.5 * o.s : o.r) + 0.6;
+        const along = (ox * ex + oz * ez) / el;
+        const side = Math.abs(ox * ez - oz * ex) / el;
+        // Tall things (trees, pillars) anywhere close to the camera loom over the view; low rocks and walls only matter in line.
+        const close = Math.hypot(ox, oz) < reach + (o.h >= 2.5 ? 3 : 0.8);
+        if (close || (along > -reach && along < Math.min(el - 1.2, 8) && side < reach + 0.6)) ghost = 1;
+      }
+      const was = st.ghost;
+      st.ghost += (ghost - st.ghost) * Math.min(1, dt * 10);
+      if (st.ghost < 0.01 && ghost === 0) st.ghost = 0;
       const hp = o.hp ?? 0;
       if (hp < st.hp) {
         // Hit: a shudder, and chips flying off.
@@ -130,7 +151,7 @@ export class Rubble {
         this.particles.burst(o.x, y, o.z, Math.min(12, 3 + Math.round(lost / 12)), 5, { life: 0.6, size: 0.22, color: cols[cols.length - 1], gravity: 14, drag: 1, glow: false });
       }
       if (o.broken && st.brokeAt < 0) this.breakApart(st, clock, near, shake);
-      if (st.shake > 0 || st.brokeAt >= 0) this.pose(st, dt, clock);
+      if (st.shake > 0 || st.brokeAt >= 0 || st.ghost > 0 || was > 0) this.pose(st, dt, clock);
     }
     this.stepChunks(dt);
     for (const sc of this.scorches) {
@@ -208,7 +229,8 @@ export class Rubble {
     // Turn about the foot, towards the fall: about the level axis across it.
     this.axis.set(dz, 0, -dx).normalize();
     this.q.setFromAxisAngle(this.axis, angle);
-    this.m2.compose(this.v.set(o.x, g - sink * (o.h + 1.5), o.z), this.q, this.s.set(1, 1, 1));
+    const k = Math.max(0.001, 1 - st.ghost);
+    this.m2.compose(this.v.set(o.x, g - sink * (o.h + 1.5), o.z), this.q, this.s.set(k, k, k));
     this.m.makeTranslation(-o.x, -g, -o.z);
     this.m2.multiply(this.m);
     for (const p of parts) {

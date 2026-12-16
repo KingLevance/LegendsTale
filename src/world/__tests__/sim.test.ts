@@ -3,7 +3,7 @@ import { battleStats, newGame } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
 import type { Obstacle } from '../arena';
 import { makeInput } from '../input';
-import { aimTarget, makeBattleSim, makeHubSim, Sim, SimEvent, step } from '../sim';
+import { aimTarget, lockedUnit, makeBattleSim, makeHubSim, setLock, Sim, SimEvent, step } from '../sim';
 
 const hero = newGame(1, 'Aria', 'fire').hero;
 const stats = battleStats(hero);
@@ -231,5 +231,87 @@ describe('destructible cover', () => {
     run(sim, input, 1.5);
     expect(crystal.broken).toBe(true);
     expect(sim.pickups.filter((k) => k.kind === 'mana').length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('locking on', () => {
+  it('sends your spells to the locked foe wherever the camera looks, and lets go when it falls', () => {
+    const { sim, foe } = duel();
+    setLock(sim, foe.uid);
+    expect(aimTarget(sim, Math.PI)).toBe(foe); // the camera looks the other way
+    const input = makeInput();
+    input.camYaw = Math.PI;
+    input.cast = true;
+    run(sim, input, 8);
+    expect(foe.state).toBe('dead');
+    expect(sim.lock).toBeNull();
+  });
+
+  it("won't lock on to your own side", () => {
+    const sim = makeBattleSim('border', 5, stats);
+    setLock(sim, sim.units.find((u) => u.team === 0)!.uid);
+    expect(sim.lock).toBeNull();
+    expect(lockedUnit(sim)).toBeNull();
+  });
+});
+
+describe('smarter foes', () => {
+  it('hop aside from a missile they see coming', () => {
+    const setup = (missile: boolean) => {
+      const { sim, foe } = duel();
+      Object.assign(foe, { state: 'move', timer: 0, retarget: 99, target: null });
+      sim.random = () => 0; // always quick enough
+      if (missile) sim.projectiles.push({ id: 999, team: 0, fromPlayer: true, x: foe.x, y: foe.y + 1, z: foe.z + 8, vx: 0, vy: 0, vz: -40, damage: 1, radius: 0, element: 'fire', size: 0.2, life: 2 });
+      run(sim, makeInput(), 0.5);
+      return foe;
+    };
+    const calm = setup(false);
+    const shot = setup(true);
+    // Compared with where it would have walked anyway, it has hopped a good way sideways, and the shot missed.
+    expect(Math.abs(shot.x - calm.x)).toBeGreaterThan(1.5);
+    expect(shot.hp).toBe(shot.maxHp);
+  });
+
+  it("archers don't waste arrows into a wall: they step out for a clear shot", () => {
+    const { sim } = duel();
+    sim.units = [];
+    const sim2 = makeBattleSim('border', 5, stats);
+    const archer = sim2.units.find((u) => u.team === 1 && u.def.ranged)!;
+    sim.units = [archer];
+    Object.assign(archer, { x: sim.player.x, z: sim.player.z - 14, state: 'move', timer: 0, retarget: 0 });
+    sim.arena.obstacles.push({ kind: 'wall', x: sim.player.x, z: sim.player.z - 7, r: 2.2, h: 2, rot: 0, s: 1 });
+    const shots: number[] = [];
+    for (let i = 0; i < 90; i++) {
+      step(sim, makeInput(), stats, loadout, 1 / 30);
+      for (const m of sim.projectiles) if (m.team === 1 && !shots.includes(m.id)) shots.push(m.id);
+    }
+    // It moved out from behind the wall before shooting.
+    expect(Math.abs(archer.x - sim.player.x)).toBeGreaterThan(1.5);
+    expect(shots.length).toBeGreaterThan(0);
+  });
+
+  it("melee fighters don't all pile onto one foe", () => {
+    const sim = makeBattleSim('border', 5, stats);
+    sim.arena.obstacles.length = 0;
+    const foes = sim.units.filter((u) => u.team === 1 && !u.def.ranged).slice(0, 6);
+    const allies = sim.units.filter((u) => u.team === 0 && !u.def.ranged).slice(0, 2);
+    sim.units = [...foes, ...allies];
+    sim.player.x = 30;
+    sim.player.z = 60;
+    allies.forEach((a, i) => Object.assign(a, { x: i * 3, z: 0, state: 'windup', timer: 999 }));
+    foes.forEach((f, i) => Object.assign(f, { x: (i - 2.5) * 1.5, z: -8, retarget: 0, target: null }));
+    run(sim, makeInput(), 0.2);
+    const on = allies.map((a) => foes.filter((f) => f.target === a).length);
+    expect(Math.min(...on)).toBeGreaterThanOrEqual(2);
+  });
+
+  it('the Warlord calls up the dead when half beaten', () => {
+    const sim = makeBattleSim('bog', 5, stats);
+    const boss = sim.units.find((u) => u.def.kind === 'boss') ?? sim.units.find((u) => u.team === 1)!;
+    Object.assign(boss, { def: { ...boss.def, kind: 'boss' }, hp: boss.maxHp * 0.4 });
+    const before = sim.units.filter((u) => u.team === 1).length;
+    run(sim, makeInput(), 0.1);
+    expect(sim.units.filter((u) => u.team === 1).length).toBe(before + 4);
+    expect(sim.battle!.feed[0]).toMatch(/calls up the dead/);
   });
 });

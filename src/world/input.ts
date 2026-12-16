@@ -17,10 +17,10 @@ export interface Input {
 }
 
 export function makeInput(): Input {
-  return { moveX: 0, moveY: 0, cast: false, spells: [false, false, false], jump: false, blink: false, interact: false, camYaw: 0, camPitch: 0.36, camDistance: 9 };
+  return { moveX: 0, moveY: 0, cast: false, spells: [false, false, false], jump: false, blink: false, interact: false, camYaw: 0, camPitch: 0.38, camDistance: 11.5 };
 }
 
 export function clampCamera(i: Input) {
   i.camPitch = Math.min(1.2, Math.max(0.05, i.camPitch));
-  i.camDistance = Math.min(18, Math.max(4, i.camDistance));
+  i.camDistance = Math.min(20, Math.max(5, i.camDistance));
 }

@@ -45,7 +45,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
 
   useEffect(() => runtime.setState(state, slotSpells(state)), [runtime, state]);
   useEffect(() => runtime.setPaused(!!panel || (mode.kind === 'hub' && !!payout)), [runtime, panel, payout, mode.kind]);
-  useEffect(() => attachKeyboard(runtime.input), [runtime]);
+  useEffect(() => attachKeyboard(runtime), [runtime]);
   useEffect(() => {
     const t = setInterval(() => setHud(runtime.hud()), 100);
     return () => clearInterval(t);
@@ -65,7 +65,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     <View style={styles.root}>
       {/* A new world, or new gear to wear in it, builds a fresh scene. */}
       <GameCanvas key={`${world.id}-${robe}-${staff}`} runtime={runtime} look={look} />
-      <TouchControls key={world.id} input={runtime.input} hud={hud} spellIcons={spellIcons} />
+      <TouchControls key={world.id} input={runtime.input} hud={hud} spellIcons={spellIcons} onTap={(x, y) => runtime.tap(x, y)} />
       {contract ? <BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /> : <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} />}
       {panel && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} />}
       {payout && <PayoutPanel payout={payout} onDone={home} />}

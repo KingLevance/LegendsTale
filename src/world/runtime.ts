@@ -4,7 +4,7 @@ import { battleStats, BattleStats } from '../engine/game';
 import type { Action, GameState, Loadout } from '../engine/types';
 import type { Station } from './arena';
 import { makeInput } from './input';
-import { aimTarget, makeBattleSim, makeHubSim, Sim, step, Unit } from './sim';
+import { aimTarget, lockedUnit, makeBattleSim, makeHubSim, setLock, Sim, step, Unit } from './sim';
 
 export type Mode = { kind: 'hub' } | { kind: 'battle'; contract: string; seed: number };
 
@@ -32,7 +32,19 @@ export interface HudSnapshot {
   feed: string[];
   near: Station | null;
   over: boolean;
+  /** The foe you're locked on to. */
+  lock: { name: string; hp: number; maxHp: number } | null;
 }
+
+/** Where a point in the world lands on screen (0..1 across and down), or null if it's behind the camera. */
+export type Projector = (x: number, y: number, z: number) => { x: number; y: number } | null;
+
+/** How far (as a share of the screen's height) a tap can land from a foe and still pick it. */
+const TAP_SLACK = 0.07;
+/** The camera turns to keep a locked foe within this many radians of straight ahead. */
+const LOCK_CONE = 0.3;
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class WorldRuntime {
   readonly sim: Sim;
@@ -45,6 +57,10 @@ export class WorldRuntime {
   private loadout: Loadout;
   private spellCooldowns: [number, number, number] = [1, 1, 1];
   private spellMana: [number, number, number] = [0, 0, 0];
+  private project: Projector | null = null;
+  private aspect = 1;
+  /** After a blink forward, the camera swings round behind the new heading. */
+  private swing: { yaw: number; time: number } | null = null;
 
   constructor(
     readonly mode: Mode,
@@ -66,6 +82,60 @@ export class WorldRuntime {
     this.setSpells(spells);
   }
 
+  /** The scene tells the runtime how to find things on screen, so a tap can pick a foe. */
+  setProjector(project: Projector | null, aspect: number) {
+    this.project = project;
+    this.aspect = aspect;
+  }
+
+  /** A tap on the world at (nx, ny), each 0..1 across the screen: lock on to the foe under it, or (unless `keep`) let go
+      if there's none. */
+  tap(nx: number, ny: number, keep = false): Unit | null {
+    const { sim, project } = this;
+    if (!sim.battle || !project || sim.player.down > 0) return null;
+    let best: Unit | null = null;
+    let bs = Infinity;
+    for (const u of sim.units) {
+      if (u.team !== 1 || u.state === 'dead') continue;
+      const dist = Math.hypot(u.x - sim.player.x, u.z - sim.player.z);
+      if (dist > 60) continue;
+      // Anywhere on the body counts: test its middle, and allow for how big it looks.
+      const mid = project(u.x, u.y + u.def.scale * 0.9, u.z);
+      const top = project(u.x, u.y + u.def.scale * 1.9, u.z);
+      if (!mid || !top) continue;
+      const half = Math.max(Math.abs(top.y - mid.y), 0.02);
+      const gap = Math.hypot((mid.x - nx) * this.aspect, mid.y - ny);
+      if (gap > half + TAP_SLACK) continue;
+      const score = gap + dist * 0.002;
+      if (score < bs) {
+        bs = score;
+        best = u;
+      }
+    }
+    if (best || !keep) setLock(sim, best ? best.uid : null);
+    return best;
+  }
+
+  unlock() {
+    setLock(this.sim, null);
+  }
+
+  /** Keyboard: lock on to the next foe across the view, nearest the middle first. */
+  cycleLock() {
+    const { sim } = this;
+    if (!sim.battle) return;
+    const p = sim.player;
+    const yaw = this.input.camYaw;
+    const foes = sim.units
+      .filter((u) => u.team === 1 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < 45)
+      .map((u) => ({ u, off: Math.abs(wrap(Math.atan2(-(u.x - p.x), -(u.z - p.z)) - yaw)) }))
+      .filter((f) => f.off < 1.2)
+      .sort((a, b) => a.off - b.off);
+    if (!foes.length) return setLock(sim, null);
+    const at = foes.findIndex((f) => f.u.uid === sim.lock);
+    setLock(sim, foes[(at + 1) % foes.length].u.uid);
+  }
+
   setPaused(paused: boolean) {
     this.paused = paused;
   }
@@ -85,11 +155,40 @@ export class WorldRuntime {
       i.spells.fill(false);
       return;
     }
+    const p = this.sim.player;
+    const x0 = p.x;
+    const z0 = p.z;
+    const blinkCd = p.blinkCd;
     for (const e of step(this.sim, i, this.stats, this.loadout, dt)) {
       if (e.type === 'interact') this.onInteract(e.station);
       else if (e.type === 'finished') this.dispatch({ type: 'contractFinished', result: e.result });
     }
+    this.steerCamera(x0, z0, blinkCd, dt);
     this.aim = this.sim.battle && this.sim.player.down === 0 ? aimTarget(this.sim, i.camYaw) : null;
+  }
+
+  /** Help the camera along: keep a locked foe in view, and swing round behind a blink that went roughly forward. */
+  private steerCamera(x0: number, z0: number, blinkCd: number, dt: number) {
+    const i = this.input;
+    const p = this.sim.player;
+    const locked = lockedUnit(this.sim);
+    if (locked && p.down === 0) {
+      this.swing = null;
+      const want = Math.atan2(-(locked.x - p.x), -(locked.z - p.z));
+      const off = wrap(want - i.camYaw);
+      if (Math.abs(off) > LOCK_CONE) i.camYaw += (off - Math.sign(off) * LOCK_CONE) * Math.min(1, 6 * dt);
+      return;
+    }
+    const moved = Math.hypot(p.x - x0, p.z - z0);
+    if (p.blinkCd > blinkCd && moved > 2) {
+      const heading = Math.atan2(-(p.x - x0), -(p.z - z0));
+      if (Math.abs(wrap(heading - i.camYaw)) < 1.2) this.swing = { yaw: heading, time: 0.45 };
+    }
+    if (this.swing) {
+      this.swing.time -= dt;
+      i.camYaw += wrap(this.swing.yaw - i.camYaw) * Math.min(1, 7 * dt);
+      if (this.swing.time <= 0) this.swing = null;
+    }
   }
 
   hud(): HudSnapshot {
@@ -117,6 +216,7 @@ export class WorldRuntime {
       feed: b ? b.feed.slice(0, 3) : [],
       near: this.sim.near,
       over: !!b?.result,
+      lock: ((u) => (u ? { name: u.def.name, hp: Math.ceil(u.hp), maxHp: u.maxHp } : null))(lockedUnit(this.sim)),
     };
   }
 }

@@ -133,6 +133,11 @@ export class WorldScene {
   private pickupMats = { gold: paint('#ffd24a', { emissive: '#c98a00', emissiveIntensity: 0.5 }), mana: glow('#6fb6ff'), health: glow('#ff6b8a') };
   private banners: BannerView[] = [];
   private aimRing: THREE.Mesh;
+  /** The lock-on marker: arrowheads closing round the foe, and a gem over its head. */
+  private lockMarks = new THREE.Group();
+  private lockGem: THREE.Mesh;
+  /** Where the camera follows: the hero, smoothed, so a blink or a respawn glides instead of jumping. */
+  private focus = new THREE.Vector3();
   private spin: THREE.Object3D[] = [];
   private keepers: { body: Body; station: string; cheer: number }[] = [];
   private teamColors: [THREE.Color, THREE.Color];
@@ -158,7 +163,7 @@ export class WorldScene {
   private barBack = glow('#1c1c28', 0.7);
   private barMats = [glow('#5fe07a'), glow('#ff5a4a')];
   private clock = 0;
-  private camDistance = 9;
+  private camDistance = 11.5;
   private tmp = new THREE.Vector3();
   private tmp2 = new THREE.Vector3();
 
@@ -216,6 +221,21 @@ export class WorldScene {
 
     this.aimRing = part(new THREE.TorusGeometry(1, 0.07, 6, 28).rotateX(Math.PI / 2), glow('#ffffff', 0.9));
     this.scene.add(this.aimRing);
+    const lockMat = glow('#ff6a4a', 0.95);
+    lockMat.depthTest = false;
+    const head = new THREE.ConeGeometry(0.22, 0.5, 3).rotateX(Math.PI / 2).rotateY(Math.PI);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const m = part(head, lockMat, Math.sin(a), 0, Math.cos(a));
+      m.rotation.y = a;
+      m.renderOrder = 9;
+      this.lockMarks.add(m);
+    }
+    this.lockGem = part(new THREE.OctahedronGeometry(0.24, 0).scale(1, 1.5, 1), lockMat);
+    this.lockGem.renderOrder = 9;
+    this.lockMarks.visible = this.lockGem.visible = false;
+    this.scene.add(this.lockMarks, this.lockGem);
+    this.focus.set(sim.player.x, sim.player.y, sim.player.z);
 
     for (let i = 0; i < MAX_SHOTS; i++) {
       const m = part(this.fx.shot, glow('#ffffff'));
@@ -507,7 +527,12 @@ export class WorldScene {
       } else if (k.body.rig) k.body.rig.body.position.y = Math.sin(this.clock * 2 + i) * 0.04;
     }
 
-    // --- Third-person camera, a little over the right shoulder so you can see what you're aiming at.
+    // --- Third-person camera, a little over the right shoulder so you can see what you're aiming at. It follows a
+    // smoothed point: snug while you walk, a quick glide after a blink, a cut when you're carried far (a respawn).
+    const gap = this.focus.distanceTo(this.tmp.set(p.x, p.y, p.z));
+    if (gap > 30) this.focus.copy(this.tmp);
+    else this.focus.lerp(this.tmp, 1 - Math.exp(-(gap > 2 ? 9 : 22) * dt));
+    const f = this.focus;
     const sy = Math.sin(input.camYaw);
     const cy = Math.cos(input.camYaw);
     // Pull the camera in (smoothly) rather than let a tree or a house come between it and you.
@@ -515,11 +540,11 @@ export class WorldScene {
     this.camDistance += (want - this.camDistance) * Math.min(1, (want < this.camDistance ? 14 : 4) * Math.max(dt, 0.016));
     const d = this.camDistance;
     const side = Math.min(1.4, d * 0.14);
-    const cx = p.x + sy * Math.cos(input.camPitch) * d + cy * side;
-    const cz = p.z + cy * Math.cos(input.camPitch) * d - sy * side;
-    const camY = Math.max(p.y + 1.7 + Math.sin(input.camPitch) * d, sim.arena.heightAt(cx, cz) + 0.8);
+    const cx = f.x + sy * Math.cos(input.camPitch) * d + cy * side;
+    const cz = f.z + cy * Math.cos(input.camPitch) * d - sy * side;
+    const camY = Math.max(f.y + 1.7 + Math.sin(input.camPitch) * d, sim.arena.heightAt(cx, cz) + 0.8);
     cam.position.set(cx, camY, cz);
-    cam.lookAt(p.x + cy * side - sy * 6, p.y + 1.7, p.z - sy * side - cy * 6);
+    cam.lookAt(f.x + cy * side - sy * 6, f.y + 1.7, f.z - sy * side - cy * 6);
     if (this.shake > 0.002) {
       const k = this.shake;
       cam.position.x += (Math.random() * 2 - 1) * k;
@@ -544,9 +569,18 @@ export class WorldScene {
       this.units.delete(uid);
     }
 
-    // --- The ring under whatever you're aiming at.
-    this.aimRing.visible = !!aim;
-    if (aim) {
+    // --- The ring under whatever you're aiming at; or, when you've locked on, the lock marker.
+    const locked = !!aim && aim.uid === sim.lock;
+    this.aimRing.visible = !!aim && !locked;
+    this.lockMarks.visible = this.lockGem.visible = locked;
+    if (aim && locked) {
+      const s = aim.def.scale * (1.05 + Math.sin(this.clock * 6) * 0.12);
+      this.lockMarks.position.set(aim.x, aim.y + aim.def.scale * 1.05, aim.z);
+      this.lockMarks.scale.setScalar(s);
+      this.lockMarks.rotation.y = this.clock * 1.6;
+      this.lockGem.position.set(aim.x, aim.y + aim.def.scale * 2.25 + 0.85 + Math.sin(this.clock * 4) * 0.1, aim.z);
+      this.lockGem.rotation.y = this.clock * 3;
+    } else if (aim) {
       const s = aim.def.scale * (0.8 + Math.sin(this.clock * 8) * 0.06);
       this.aimRing.position.set(aim.x, aim.y + 0.12, aim.z);
       this.aimRing.scale.set(s, 1, s);
@@ -608,7 +642,7 @@ export class WorldScene {
       if (e) this.drawEffect(slot, e);
     });
     this.bolts.end();
-    this.rubble?.update(dt, this.clock, p, (a) => (this.shake = Math.max(this.shake, a)));
+    this.rubble?.update(dt, this.clock, p, (a) => (this.shake = Math.max(this.shake, a)), this.camera.position);
     this.particles.update(dt);
 
     // --- Coins and motes left on the field.
@@ -789,6 +823,8 @@ export class WorldScene {
 
   /** How far back the camera can sit along its line from the hero before something tall gets in the way. */
   private clearDistance(sim: Sim, dx: number, dz: number, max: number): number {
+    // On a battlefield the cover is thin (trunks, pillars) or low, so the camera stays well back and looks past it.
+    if (sim.battle) return max;
     const p = sim.player;
     let best = max;
     for (const o of sim.arena.obstacles) {
@@ -798,7 +834,7 @@ export class WorldScene {
       const r = (o.kind === 'tree' ? 1.5 * o.s : o.r) + 0.7;
       const along = ox * dx + oz * dz;
       if (along <= 0 || along - r > best) continue;
-      if (Math.abs(ox * dz - oz * dx) < r) best = Math.min(best, Math.max(2.2, along - r));
+      if (Math.abs(ox * dz - oz * dx) < r) best = Math.min(best, Math.max(3.5, along - r));
     }
     return best;
   }

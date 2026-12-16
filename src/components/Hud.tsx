@@ -142,6 +142,14 @@ export function BattleHud({ hud, contract, onRetreat }: { hud: HudSnapshot; cont
               {line}
             </Text>
           ))}
+          {hud.lock && (
+            <View style={styles.lock}>
+              <Text style={styles.lockName} numberOfLines={1}>
+                ◆ {hud.lock.name}
+              </Text>
+              <Bar value={hud.lock.hp} max={hud.lock.maxHp} color={colors.hp} height={6} />
+            </View>
+          )}
         </View>
 
         <View style={{ alignItems: 'flex-end', gap: 4 }} pointerEvents="box-none">
@@ -183,6 +191,8 @@ const styles = StyleSheet.create({
   pips: { flexDirection: 'row', gap: 4 },
   pip: { width: 16, height: 20, borderRadius: 4, borderWidth: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
   feed: { color: colors.text, fontSize: 12, ...hudTheme.shadow },
+  lock: { width: 160, gap: 2, marginTop: 2, backgroundColor: hudTheme.panel, borderColor: 'rgba(255,106,74,0.7)', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 4 },
+  lockName: { color: '#ff8a6a', fontWeight: '800', fontSize: 12, textAlign: 'center' },
   down: { position: 'absolute', top: '40%', left: 0, right: 0, alignItems: 'center' },
   downTitle: { color: colors.hp, fontSize: 26, fontWeight: '900', ...hudTheme.shadow },
 });
