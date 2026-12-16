@@ -1,0 +1,55 @@
+This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+
+## Expo has changed — do not trust your training data
+
+Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+
+1. Read the major version of the `expo` package in `package.json`.
+2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
+3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+
+## Commands
+
+Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+
+```bash
+npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
+npx expo start              # start the dev server
+npx expo lint               # lint
+npx tsc --noEmit            # typecheck
+npx expo-doctor             # diagnose dependency and config issues
+npx expo install --fix      # fix incompatible package versions
+```
+
+Run lint and typecheck before declaring any task done.
+
+## Navigation & Routing
+
+- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
+- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
+- Docs: https://docs.expo.dev/router/introduction.md
+
+## Building with EAS
+
+Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
+Docs: https://docs.expo.dev/eas/index.md
+
+## Rules
+
+- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
+- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
+- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## This project
+
+LegendsTale is a landscape, real-time 3D action RPG (Expo SDK 57, Expo Router, three.js on expo-gl).
+
+- `src/engine/` is the game rules as a pure, deterministic reducer (`reduce(state, action)`). No React or React Native
+  imports here except `save.ts`, so everything else runs under Jest. Content (classes, creatures) lives in `content.ts`.
+- `src/world/` is the real-time world. `sim.ts` (movement, AI, combat) and `terrain.ts` are plain TypeScript and tested;
+  `scene.ts` draws them with three.js; `runtime.ts` turns sim events into reducer actions; `GameCanvas.tsx` runs the
+  frame loop. The sim never imports three.js, and the scene never changes the sim.
+- Touch input is a single full-screen layer (`src/components/TouchControls.tsx`) because React Native gives only one
+  responder at a time; keyboard and mouse on web are in `src/world/keyboard.ts`. Both write into the shared `Input`.
+- When `GameState` changes shape, bump `version` and migrate in `src/engine/saveFormat.ts`, or old saves are dropped.
+- Run `npm test`, `npx tsc --noEmit` and `npx expo lint` before declaring a task done.

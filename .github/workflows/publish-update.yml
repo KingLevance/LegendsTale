@@ -1,0 +1,41 @@
+# Publishes an over-the-air update (EAS Update): the current JavaScript and assets go to the "production" channel, and
+# the installed app picks them up. Only builds with
+# the same app version (app.json "version") receive it, so after a change to native code (a new native library,
+# app.json plugins, the icon) bump "version" and build a new .ipa instead. Needs the EXPO_TOKEN repository secret and
+# the one-time "Expo update setup" workflow.
+name: Publish update
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: What changed
+        required: true
+        default: Game update
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install node modules
+        run: npm ci
+
+      - name: Check the game
+        run: |
+          npx tsc --noEmit
+          npx expo lint
+          npm test
+
+      - name: Publish to the production channel
+        env:
+          MESSAGE: ${{ inputs.message }}
+        run: npx eas-cli@latest update --channel production --environment production --message "$MESSAGE" --non-interactive

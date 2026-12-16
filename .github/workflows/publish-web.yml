@@ -1,0 +1,29 @@
+# Publishes the web version of the game to EAS Hosting (Expo's own web hosting, free with the Expo account the app's
+# updates already use), so it can be played in any browser on a PC at its own address.
+# Needs the EXPO_TOKEN repository secret (the same one "Publish update" uses).
+name: Publish web
+
+on:
+  workflow_dispatch:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install node modules
+        run: npm ci
+
+      - name: Build the web version
+        run: npx expo export --platform web --output-dir dist
+
+      - name: Deploy to EAS Hosting
+        run: npx eas-cli@latest deploy --prod --non-interactive --export-dir dist
