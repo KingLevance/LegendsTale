@@ -35,7 +35,7 @@ function CornerButton({ label, onPress, text }: { label: string; onPress: () => 
   );
 }
 
-export function HubHud({ state, hud, onTalk, onMenu }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void }) {
+export function HubHud({ state, hud, onTalk, onMenu, onWardrobe }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void }) {
   const { hero } = state;
   const rank = rankOf(hero.renown);
   const next = RANKS[rank + 1];
@@ -57,7 +57,10 @@ export function HubHud({ state, hud, onTalk, onMenu }: { state: GameState; hud: 
           <Text style={styles.placeName}>MAGACIA</Text>
           <Text style={styles.small}>City of mages for hire</Text>
         </View>
-        <CornerButton label="Menu" onPress={onMenu} text="☰" />
+        <View style={styles.corners}>
+          <CornerButton label="Wardrobe" onPress={onWardrobe} text="🧙" />
+          <CornerButton label="Menu" onPress={onMenu} text="☰" />
+        </View>
       </View>
       <View pointerEvents="box-none" style={styles.bottomCenter}>
         {hud.near ? (
@@ -180,6 +183,7 @@ const styles = StyleSheet.create({
   placeName: { color: colors.trim, fontWeight: '900', fontSize: 18, letterSpacing: 4, ...hudTheme.shadow },
   corner: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   cornerText: { color: colors.text, fontSize: 20 },
+  corners: { flexDirection: 'row', gap: spacing.sm },
   bottomCenter: { position: 'absolute', left: 0, right: 0, bottom: 18, alignItems: 'center' },
   talk: { backgroundColor: 'rgba(138,106,31,0.92)', borderColor: colors.trim, borderWidth: 2, borderRadius: radius.lg, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, alignItems: 'center' },
   talkText: { color: colors.text, fontWeight: '800', fontSize: 15 },

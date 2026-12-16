@@ -4,8 +4,8 @@ import { router, useIsFocused } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ELEMENT_COLOR, RANKS, ROBES, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
-import { newGame, rankOf } from '../engine/game';
+import { ELEMENT_COLOR, RANKS, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
+import { appearanceOf, newGame, rankOf, robeColorOf } from '../engine/game';
 import type { GameState, School } from '../engine/types';
 import { useGame } from '../store/GameProvider';
 import { SPELL_ICON } from '../ui/icons';
@@ -19,8 +19,8 @@ const GOLD_DARK = '#a5781f';
 const INK = '#2a1d05';
 
 function lookOf(state: GameState): Look {
-  const { robe, staff } = state.hero.loadout;
-  return { robe: ROBES[robe].color, orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'], weapon: staff };
+  const { staff } = state.hero.loadout;
+  return { robe: robeColorOf(state.hero), appearance: appearanceOf(state.hero), orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'], weapon: staff };
 }
 
 export default function TitleScreen() {
@@ -81,7 +81,7 @@ function Title() {
 
   return (
     <View style={styles.fill}>
-      {focused && <GameCanvas key={`${look.robe}-${look.orb}-${look.weapon}`} runtime={runtime} look={look} backdrop shift={0.16} onReady={ready} />}
+      {focused && <GameCanvas key={`${look.robe}-${look.orb}-${look.weapon}-${JSON.stringify(look.appearance)}`} runtime={runtime} look={look} backdrop shift={0.16} onReady={ready} />}
       <Animated.View pointerEvents="none" style={[styles.curtain, { opacity: curtain }]} />
 
       {/* The name, top left, over the sky. */}

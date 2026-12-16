@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
-import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SPELLS, STAFFS } from '../content';
-import { battleStats, contractLock, newGame, rankOf, reduce } from '../game';
+import { CONTRACT_BY_ID, CONTRACTS, DYES, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SPELLS, STAFFS } from '../content';
+import { appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, rankOf, reduce, robeColorOf } from '../game';
 import { deserialize, serialize } from '../saveFormat';
 import type { GameState } from '../types';
 
@@ -24,6 +24,24 @@ describe('game rules', () => {
     expect(s.hero.staffs.length).toBe(Object.keys(STAFFS).length);
     expect(s.hero.robes.length).toBe(Object.keys(ROBES).length);
     expect(s.hero.spells.length).toBe(Object.keys(SPELLS).length);
+  });
+
+  it('dresses the mage as they like: hiding gear and dyeing the robe and hat, without touching what they wear', () => {
+    const fresh = newGame(1, 'Aria', 'fire');
+    // A save from before the wardrobe has no appearance: everything shows, in the robe's own colour.
+    expect(fresh.hero.appearance).toBeUndefined();
+    expect(appearanceOf(fresh.hero)).toEqual(DEFAULT_APPEARANCE);
+    expect(robeColorOf(fresh.hero)).toBe(ROBES[fresh.hero.loadout.robe].color);
+    let s = reduce(fresh, { type: 'setAppearance', appearance: { hat: false, robeColor: DYES[0].color } });
+    s = reduce(s, { type: 'setAppearance', appearance: { weapon: false, hatColor: DYES[4].color } });
+    expect(appearanceOf(s.hero)).toEqual({ hat: false, cape: true, weapon: false, robeColor: DYES[0].color, hatColor: DYES[4].color });
+    expect(robeColorOf(s.hero)).toBe(DYES[0].color);
+    expect(s.hero.loadout).toBe(fresh.hero.loadout);
+    expect(battleStats(s.hero)).toEqual(battleStats(fresh.hero));
+    // Back to the robe's own colour, and it all survives a save.
+    s = reduce(s, { type: 'setAppearance', appearance: { robeColor: null } });
+    expect(robeColorOf(s.hero)).toBe(ROBES[s.hero.loadout.robe].color);
+    expect(appearanceOf(deserialize(serialize(s))!.hero)).toEqual(appearanceOf(s.hero));
   });
 
   (FREE_GEAR ? it.skip : it)('buys gear only when affordable, unowned and of the right rank', () => {

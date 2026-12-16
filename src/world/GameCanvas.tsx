@@ -34,9 +34,11 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
     setLoading(false);
     try {
       const renderer = createRenderer(gl);
-      const ws = new WorldScene(runtime.sim, look, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      const ws = new WorldScene(runtime.sim, runtime.look ?? look, gl.drawingBufferWidth, gl.drawingBufferHeight);
       sceneRef.current = ws;
-      if (shift) ws.setShift(shift);
+      let lookVersion = runtime.lookVersion;
+      let shifted = runtime.shift ?? shift;
+      if (shifted) ws.setShift(shifted);
       let w = gl.drawingBufferWidth;
       let h = gl.drawingBufferHeight;
       const project = (x: number, y: number, z: number) => ws.project(x, y, z);
@@ -62,7 +64,17 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
             ws.resize(w, h);
             runtime.setProjector(project, w / h);
           }
-          ws.update(runtime.sim, runtime.input, runtime.aim, runtime.paused ? 0 : dt);
+          // A new look for the hero, or a new framing (the wardrobe), as the runtime asks.
+          if (runtime.lookVersion !== lookVersion) {
+            lookVersion = runtime.lookVersion;
+            if (runtime.look) ws.setLook(runtime.look);
+          }
+          const want = runtime.shift ?? shift;
+          if (want !== shifted) {
+            shifted = want;
+            ws.setShift(want);
+          }
+          ws.update(runtime.sim, runtime.input, runtime.aim, runtime.paused && !runtime.posing ? 0 : dt);
           ws.render(renderer);
           gl.endFrameEXP();
           if (first) {

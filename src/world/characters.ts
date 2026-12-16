@@ -65,7 +65,8 @@ function prepare(name: ModelName): Prepared | null {
   try {
     const scene = gltf.scene;
     scene.updateMatrixWorld(true);
-    mergeSkinnedParts(scene);
+    // The mage's hat and cape stay pieces of their own, so the wardrobe can take them off (or dye the hat apart).
+    mergeSkinnedParts(scene, name === 'mage' ? /_(Hat|Cape)$/ : null);
     // Smooth shading: the low-poly facets blend into round, toy-like surfaces (only really sharp corners stay crisp).
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -94,11 +95,11 @@ function prepare(name: ModelName): Prepared | null {
  * comes with its own inverse bind matrices (its compression is folded into them), so each part's vertices are first
  * moved into the frame of the first part's skin.
  */
-function mergeSkinnedParts(scene: THREE.Group) {
+function mergeSkinnedParts(scene: THREE.Group, keep: RegExp | null) {
   const byMat = new Map<THREE.Material, THREE.SkinnedMesh[]>();
   scene.traverse((o) => {
     const m = o as THREE.SkinnedMesh;
-    if (!m.isSkinnedMesh || Array.isArray(m.material)) return;
+    if (!m.isSkinnedMesh || Array.isArray(m.material) || keep?.test(m.name)) return;
     const list = byMat.get(m.material) ?? [];
     list.push(m);
     byMat.set(m.material, list);
@@ -281,6 +282,10 @@ export interface CharacterOpts {
   weapon?: 'staff' | 'none' | 'sword';
   /** The mana sword's blade colour. */
   blade?: string;
+  /** The mage's hat and cape (shown unless false), and a dye for the hat alone. */
+  hat?: boolean;
+  cape?: boolean;
+  hatDye?: string;
   /** Overall size (the sim's unit scale). */
   scale?: number;
   seed?: number;
@@ -308,13 +313,18 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   });
   for (const m of meshes) {
     const src = m.material as THREE.Material;
+    const hat = /_Hat$/.test(m.name);
     let mat = mats.get(src);
-    if (!mat) {
+    if (hat && opts.hatDye) {
+      mat = plasticFrom(src, opts.hatDye, areas);
+      flash.push(mat);
+    } else if (!mat) {
       mat = plasticFrom(src, opts.dye, areas);
       mats.set(src, mat);
       if (!/glow/i.test(src.name)) flash.push(mat);
     }
     m.material = mat;
+    if ((hat && opts.hat === false) || (/_Cape$/.test(m.name) && opts.cape === false)) m.visible = false;
     m.castShadow = true;
     m.receiveShadow = false;
     m.frustumCulled = false; // a skinned mesh's bounds are its rest pose: an arm swung out would wink out at the edge

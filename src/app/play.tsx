@@ -6,7 +6,9 @@ import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { BattleHud, HubHud } from '../components/Hud';
 import { PayoutPanel, StationPanel } from '../components/Panels';
 import { TouchControls } from '../components/TouchControls';
-import { CONTRACT_BY_ID, ELEMENT_COLOR, NATIONS, ROBES, SPELLS, STAFFS } from '../engine/content';
+import { Wardrobe } from '../components/Wardrobe';
+import { CONTRACT_BY_ID, ELEMENT_COLOR, NATIONS, SPELLS, STAFFS } from '../engine/content';
+import { appearanceOf, robeColorOf } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
 import { useGame } from '../store/GameProvider';
 import { SPELL_ICON } from '../ui/icons';
@@ -24,6 +26,7 @@ const slotSpells = (state: GameState) => state.hero.loadout.spells.map((id) => (
 
 function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
   const [panel, setPanel] = useState<Station | null>(null);
+  const [wardrobe, setWardrobe] = useState(false);
   const enter = (mode: Mode) => ({ id: Date.now() + Math.random(), runtime: new WorldRuntime(mode, state, dispatch, setPanel, slotSpells(state)) });
   // One world at a time. If the last contract's pay slip is still waiting (the app was closed on it), it shows in Magacia.
   const [world, setWorld] = useState(() => enter({ kind: 'hub' }));
@@ -32,13 +35,17 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const mode = runtime.mode;
   const contract = mode.kind === 'battle' ? CONTRACT_BY_ID[mode.contract] : null;
   const payout = state.lastPayout;
-  const { staff, robe } = state.hero.loadout;
+  const { staff } = state.hero.loadout;
+  const robe = robeColorOf(state.hero);
+  const saved = state.hero.appearance;
+  const appearance = useMemo(() => appearanceOf({ appearance: saved }), [saved]);
   // A white flash as the portal takes you, fading as you come out over the fight.
   const [whiteout] = useState(() => new Animated.Value(0));
 
   const go = (next: Mode) => {
     const w = enter(next);
     setPanel(null);
+    setWardrobe(false);
     setWorld(w);
     setHud(w.runtime.hud());
   };
@@ -60,7 +67,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   };
 
   useEffect(() => runtime.setState(state, slotSpells(state)), [runtime, state]);
-  useEffect(() => runtime.setPaused(!!panel || (mode.kind === 'hub' && !!payout)), [runtime, panel, payout, mode.kind]);
+  useEffect(() => runtime.setPaused(!!panel || wardrobe || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, payout, mode.kind]);
+  useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);
   useEffect(() => attachKeyboard(runtime), [runtime]);
   useEffect(() => {
     const t = setInterval(() => setHud(runtime.hud()), 100);
@@ -69,21 +77,25 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
 
   const look: Look = useMemo(
     () => ({
-      robe: ROBES[robe].color,
+      robe,
       orb: ELEMENT_COLOR[STAFFS[staff].element],
       weapon: staff,
+      appearance,
       teams: contract ? [NATIONS[contract.employer].color, contract.enemy ? NATIONS[contract.enemy].color : '#8e5bd6'] : ['#3f7fe0', '#d8433a'],
     }),
-    [robe, staff, contract],
+    [robe, staff, appearance, contract],
   );
+  // Gear changed (in a shop or the wardrobe): the hero is rebuilt in place, the world carries on.
+  useEffect(() => runtime.setLook(look), [runtime, look]);
   const spellIcons = state.hero.loadout.spells.map((id) => (id ? SPELL_ICON[id] : null));
 
   return (
     <View style={styles.root}>
-      {/* A new world, or new gear to wear in it, builds a fresh scene. */}
-      <GameCanvas key={`${world.id}-${robe}-${staff}`} runtime={runtime} look={look} />
-      <TouchControls key={world.id} input={runtime.input} hud={hud} spellIcons={spellIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} />
-      {contract ? <BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /> : !hud.travel && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} />}
+      {/* A new world builds a fresh scene. */}
+      <GameCanvas key={world.id} runtime={runtime} look={look} />
+      <TouchControls key={world.id} input={runtime.input} hud={hud} spellIcons={spellIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} lookOnly={wardrobe} />
+      {contract ? <BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /> : !hud.travel && !wardrobe && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} />}
+      {wardrobe && <Wardrobe state={state} dispatch={dispatch} onClose={() => setWardrobe(false)} />}
       {panel && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} />}
       {payout && <PayoutPanel payout={payout} onDone={home} />}
       <Animated.View pointerEvents="none" style={[styles.whiteout, { opacity: whiteout }]} />

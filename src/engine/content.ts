@@ -9,6 +9,22 @@ export const FREE_GEAR = true;
     back the rank and tier requirements. */
 export const OPEN_CONTRACTS = true;
 
+/** Dyes for the wardrobe: any of these for the robe or the hat. */
+export const DYES: { name: string; color: string }[] = [
+  { name: 'Midnight', color: '#2b3a8c' },
+  { name: 'Sky', color: '#5b9ae8' },
+  { name: 'Teal', color: '#2fa39a' },
+  { name: 'Moss', color: '#4f9a3a' },
+  { name: 'Sun', color: '#e8c14a' },
+  { name: 'Ember', color: '#e0762e' },
+  { name: 'Crimson', color: '#c0303a' },
+  { name: 'Rose', color: '#e06aa8' },
+  { name: 'Violet', color: '#7b4fd0' },
+  { name: 'Snow', color: '#eae6f2' },
+  { name: 'Ash', color: '#7a7a88' },
+  { name: 'Coal', color: '#2a2630' },
+];
+
 export const RANKS: RankDef[] = [
   { name: 'Novice', renown: 0 },
   { name: 'Apprentice', renown: 120 },

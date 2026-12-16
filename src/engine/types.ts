@@ -150,8 +150,20 @@ export interface Hero {
   robes: RobeId[];
   spells: SpellId[];
   loadout: Loadout;
+  /** How the mage looks, apart from what they have equipped (missing from older saves: the defaults then). */
+  appearance?: Appearance;
   /** How many times each contract has been won. */
   completed: Record<string, number>;
+}
+
+/** The wardrobe: show or hide the hat, the cape and the weapon, and dye the robe and hat any colour (null: the
+    equipped robe's own colour). Purely for looks: none of it changes what the gear does. */
+export interface Appearance {
+  hat: boolean;
+  cape: boolean;
+  weapon: boolean;
+  robeColor: string | null;
+  hatColor: string | null;
 }
 
 export interface ContractResult {
@@ -195,5 +207,6 @@ export type Action =
   | { type: 'equipStaff'; id: StaffId }
   | { type: 'equipRobe'; id: RobeId }
   | { type: 'setSpell'; slot: 0 | 1 | 2; id: SpellId | null }
+  | { type: 'setAppearance'; appearance: Partial<Appearance> }
   | { type: 'contractFinished'; result: ContractResult }
   | { type: 'dismissPayout' };

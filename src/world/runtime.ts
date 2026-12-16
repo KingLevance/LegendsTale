@@ -1,9 +1,11 @@
 /* Glue between the real-time world and the game rules: each frame it steps the simulation with the hero's current
    stats and loadout, and turns what happened into reducer actions or callbacks for the screen. */
+import { STAFFS } from '../engine/content';
 import { battleStats, BattleStats } from '../engine/game';
 import type { Action, GameState, Loadout } from '../engine/types';
 import type { Station } from './arena';
 import { makeInput } from './input';
+import type { Look } from './scene';
 import { aimTarget, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, setLock, Sim, step, Unit } from './sim';
 
 export type Mode = { kind: 'hub' } | { kind: 'battle'; contract: string; seed: number };
@@ -57,6 +59,14 @@ export class WorldRuntime {
   aim: Unit | null = null;
   /** While a shop or the board is open, the world holds still. */
   paused = false;
+  /** How the hero should look: the scene picks up a new one (by its version) on the next frame. */
+  look: Look | null = null;
+  lookVersion = 0;
+  /** In the wardrobe: the world holds still but the hero keeps moving, faced by the camera and framed to one side
+      (`shift`, a share of the screen) to make room for the panel. */
+  posing = false;
+  shift: number | null = null;
+  private savedCamera: { yaw: number; pitch: number; distance: number } | null = null;
   private stats: BattleStats;
   private loadout: Loadout;
   private spellCooldowns: [number, number, number] = [1, 1, 1];
@@ -96,9 +106,51 @@ export class WorldRuntime {
 
   /** The screen hands over each new game state so the world uses the hero's current gear. */
   setState(state: GameState, spells: { cooldown: number; mana: number }[]) {
+    const before = this.loadout;
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.setSpells(spells);
+    if (this.posing && before !== this.loadout) this.showOff(before);
+  }
+
+  setLook(look: Look) {
+    this.look = look;
+    this.lookVersion++;
+  }
+
+  /** The wardrobe opens (the camera comes round to face the hero) or closes (it goes back where it was). */
+  pose(open: boolean) {
+    const i = this.input;
+    const p = this.sim.player;
+    if (open && !this.savedCamera) {
+      this.savedCamera = { yaw: i.camYaw, pitch: i.camPitch, distance: i.camDistance };
+      Object.assign(i, { camYaw: p.yaw, camPitch: 0.1, camDistance: 5.4 });
+      this.posing = true;
+      this.shift = 0.2;
+      p.lit = STAFFS[this.loadout.staff].kind === 'sword';
+    } else if (!open && this.savedCamera) {
+      Object.assign(i, { camYaw: this.savedCamera.yaw, camPitch: this.savedCamera.pitch, camDistance: this.savedCamera.distance });
+      this.savedCamera = null;
+      this.posing = false;
+      this.shift = null;
+      p.lit = false;
+    }
+  }
+
+  /** Something new put on in the wardrobe: the hero tries it out (a swing, a page, a spell's gesture). */
+  private showOff(before: GameState['hero']['loadout']) {
+    const p = this.sim.player;
+    const kind = STAFFS[this.loadout.staff].kind;
+    p.lit = kind === 'sword';
+    let what: string | null = null;
+    if (before.staff !== this.loadout.staff) what = kind === 'sword' ? 'sword0' : kind === 'grimoire' ? 'page' : 'staff';
+    else {
+      const added = this.loadout.spells.find((s, k) => s && s !== before.spells[k]);
+      if (added) what = added;
+    }
+    if (!what) return;
+    p.castWhat = what;
+    p.casts++;
   }
 
   /** The scene tells the runtime how to find things on screen, so a tap can pick a foe. */

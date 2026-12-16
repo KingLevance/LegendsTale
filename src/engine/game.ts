@@ -1,11 +1,23 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
 import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SCHOOLS, SPELLS, STAFFS } from './content';
 import { rng } from './rng';
-import type { Action, ContractDef, GameState, Hero, Payout, School } from './types';
+import type { Action, Appearance, ContractDef, GameState, Hero, Payout, School } from './types';
 
 const LOG_LIMIT = 30;
 
 /** Experience needed to go from `level` to the next. */
+export const DEFAULT_APPEARANCE: Appearance = { hat: true, cape: true, weapon: true, robeColor: null, hatColor: null };
+
+/** How the hero looks (an older save without a wardrobe gets the defaults). */
+export function appearanceOf(hero: Pick<Hero, 'appearance'>): Appearance {
+  return { ...DEFAULT_APPEARANCE, ...hero.appearance };
+}
+
+/** The robe's colour as worn: a dye if one's chosen, else the equipped robe's own. */
+export function robeColorOf(hero: Pick<Hero, 'appearance' | 'loadout'>): string {
+  return appearanceOf(hero).robeColor ?? ROBES[hero.loadout.robe].color;
+}
+
 export function xpToNext(level: number): number {
   return Math.round(60 * Math.pow(level, 1.5));
 }
@@ -163,5 +175,7 @@ export function reduce(state: GameState, action: Action): GameState {
     }
     case 'dismissPayout':
       return { ...state, lastPayout: null };
+    case 'setAppearance':
+      return { ...state, hero: { ...hero, appearance: { ...appearanceOf(hero), ...action.appearance } } };
   }
 }

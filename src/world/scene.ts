@@ -2,7 +2,7 @@
    figures, missiles and effects are moved to match the sim. */
 import * as THREE from 'three';
 import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
-import type { StaffId, UnitKind, WeaponKind } from '../engine/types';
+import type { Appearance, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
 import { CAMERA_DISTANCE } from './input';
@@ -22,6 +22,8 @@ export interface Look {
   teams: [string, string];
   /** What the hero fights with: a staff, a grimoire or the mana sword (a staff if not given). */
   weapon?: StaffId;
+  /** The wardrobe: hat, cape and weapon shown or hidden, and a hat dye. */
+  appearance?: Appearance;
 }
 
 const SHOT_COLOR: Record<string, string> = { ...ELEMENT_COLOR, arrow: '#f4ead2', spit: '#9be35a' };
@@ -130,10 +132,11 @@ export class WorldScene {
   private light: Lighting;
   private glows: Glow[] = [];
   private geo = figureGeometry();
-  private hero: Body;
+  private hero!: Body;
   private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0 };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
+  private weaponShown = true;
   private bladeColor = new THREE.Color('#4fd8ff');
   private book: Book | null = null;
   private bookGlow = new THREE.Color();
@@ -149,7 +152,7 @@ export class WorldScene {
   private dropView = 0;
   private paperMat = pageMaterial();
   private slashGeo = new Map<number, THREE.BufferGeometry>();
-  private tipColor: THREE.Color;
+  private tipColor = new THREE.Color();
   private ward: THREE.Mesh;
   private wardMat: THREE.ShaderMaterial;
   private units = new Map<number, UnitView>();
@@ -228,27 +231,12 @@ export class WorldScene {
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
     }
 
-    this.tipColor = new THREE.Color(look.orb);
-    const gear = STAFFS[look.weapon ?? 'wand'];
-    this.weapon = gear.kind;
-    if (gear.color) this.bladeColor.set(gear.color);
-    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon: gear.kind === 'grimoire' ? 'none' : gear.kind, blade: gear.color }, () => wizardRig(this.geo, look.robe, look.orb));
-    this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
-    if (gear.kind === 'grimoire') {
-      this.bookGlow.set(ELEMENT_COLOR[gear.element]);
-      this.book = makeBook(gear.color ?? '#7a4e2c', gear.trim ?? '#d6a35c', ELEMENT_COLOR[gear.element]);
-      this.scene.add(this.book.group);
-    } else if (gear.kind === 'sword') {
-      this.swingTrail = new SwingTrail(gear.color ?? '#4fd8ff');
-      this.scene.add(this.swingTrail.mesh);
-    }
     this.wardMat = wardMaterial('#ffe27a');
     this.ward = new THREE.Mesh(this.fx.sphere, this.wardMat);
     this.ward.scale.set(1.5, 1.6, 1.5);
     this.ward.position.y = 1.1;
     this.ward.renderOrder = 5;
-    this.hero.root.add(this.ward);
-    this.scene.add(this.hero.root);
+    this.buildHero(look);
 
     this.aimRing = part(new THREE.TorusGeometry(1, 0.07, 6, 28).rotateX(Math.PI / 2), glow('#ffffff', 0.9));
     this.scene.add(this.aimRing);
@@ -292,6 +280,44 @@ export class WorldScene {
       this.scene.add(m);
     }
     this.scene.add(this.particles.smoke, this.particles.points, this.bolts.group);
+  }
+
+  /** The hero, dressed and armed as the look says: their robe and hat dyes, hat and cape on or off, and their weapon
+      (in hand, floating at their side, or hidden). */
+  private buildHero(look: Look) {
+    const app = look.appearance;
+    this.tipColor.set(look.orb);
+    const gear = STAFFS[look.weapon ?? 'wand'];
+    const shown = app?.weapon !== false;
+    this.weapon = gear.kind;
+    this.weaponShown = shown;
+    if (gear.color) this.bladeColor.set(gear.color);
+    const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
+    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined }, () => wizardRig(this.geo, look.robe, look.orb));
+    this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
+    this.book = null;
+    this.swingTrail = null;
+    if (shown && gear.kind === 'grimoire') {
+      this.bookGlow.set(ELEMENT_COLOR[gear.element]);
+      this.book = makeBook(gear.color ?? '#7a4e2c', gear.trim ?? '#d6a35c', ELEMENT_COLOR[gear.element]);
+      this.bookPlaced = false;
+      this.scene.add(this.book.group);
+    } else if (shown && gear.kind === 'sword') {
+      this.swingTrail = new SwingTrail(gear.color ?? '#4fd8ff');
+      this.scene.add(this.swingTrail.mesh);
+    }
+    this.hero.root.add(this.ward);
+    this.scene.add(this.hero.root);
+  }
+
+  /** Change how the hero looks (the wardrobe, new gear) without rebuilding the world. */
+  setLook(look: Look) {
+    this.scene.remove(this.hero.root);
+    if (this.book) this.scene.remove(this.book.group);
+    if (this.swingTrail) this.scene.remove(this.swingTrail.mesh);
+    this.heroState.lit = false;
+    this.heroState.blade = 0;
+    this.buildHero(look);
   }
 
   private makeBody(kind: CharacterKind, opts: Parameters<typeof makeCharacter>[1], fallback: () => Rig): Body {
@@ -749,7 +775,7 @@ export class WorldScene {
       if (this.book) glows.push({ x: this.bookPos.x, y: this.bookPos.y, z: this.bookPos.z, color: this.bookGlow, power: 3 + hs.castGlow * 10, reach: 5 });
       else if (this.weapon === 'sword') {
         if (hs.blade > 0.05) glows.push({ x: p.x + Math.sin(p.yaw) * 0.6, y: p.y + 1.4, z: p.z + Math.cos(p.yaw) * 0.6, color: this.bladeColor, power: (5 + hs.swing * 8) * hs.blade, reach: 6 });
-      } else glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + hs.castGlow * 9, reach: 5 });
+      } else if (this.weaponShown) glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + hs.castGlow * 9, reach: 5 });
     }
     const g = sim.gate;
     if (g && g.power > 0.02) glows.push({ x: g.x, y: g.y, z: g.z, color: '#a46bff', power: g.sky ? 40 * this.gateOpen : 4 + 36 * g.power, reach: g.sky ? 30 : 9 });

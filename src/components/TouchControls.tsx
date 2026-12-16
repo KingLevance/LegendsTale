@@ -46,10 +46,11 @@ function layoutButtons(width: number, height: number, right: number, bottom: num
 type Look = { kind: 'look'; x: number; y: number; sx: number; sy: number; at: number; pinched: boolean };
 type Touch = { kind: 'stick'; ox: number; oy: number } | { kind: 'button'; id: ButtonId; x: number; y: number } | Look;
 
-export function TouchControls({ input, hud, spellIcons, castIcon = '🪄', onTap }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void }) {
+export function TouchControls({ input, hud, spellIcons, castIcon = '🪄', onTap, lookOnly = false }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; lookOnly?: boolean }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const buttons = layoutButtons(width, height, insets.right, insets.bottom);
+  // With `lookOnly` (the wardrobe's open) there are no buttons and no stick: anywhere you drag turns the camera.
+  const buttons = lookOnly ? [] : layoutButtons(width, height, insets.right, insets.bottom);
   const touches = useRef(new Map<string, Touch>());
   const [stick, setStick] = useState<{ ox: number; oy: number; dx: number; dy: number } | null>(null);
   const [pressed, setPressed] = useState<Set<ButtonId>>(new Set());
@@ -73,7 +74,7 @@ export function TouchControls({ input, hud, spellIcons, castIcon = '🪄', onTap
         if (b.id === 'jump') i.jump = true;
         else if (b.id === 'blink') i.blink = true;
         else if (b.id !== 'cast') i.spells[Number(b.id.slice(5))] = true;
-      } else if (x < width * 0.42 && ![...touches.current.values()].some((v) => v.kind === 'stick')) {
+      } else if (!lookOnly && x < width * 0.42 && ![...touches.current.values()].some((v) => v.kind === 'stick')) {
         touches.current.set(String(t.identifier), { kind: 'stick', ox: x, oy: y });
         setStick({ ox: x, oy: y, dx: 0, dy: 0 });
       } else {
@@ -137,7 +138,7 @@ export function TouchControls({ input, hud, spellIcons, castIcon = '🪄', onTap
         inputRef.current.moveY = 0;
         setStick(null);
       } else if (lifted && s?.kind === 'look' && !s.pinched && e.timeStamp - s.at < TAP_TIME && Math.hypot(t.pageX - s.sx, t.pageY - s.sy) < TAP_SLOP) {
-        onTap?.(t.pageX / width, t.pageY / height);
+        if (!lookOnly) onTap?.(t.pageX / width, t.pageY / height);
       }
     }
     syncButtons();
