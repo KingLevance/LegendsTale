@@ -13,7 +13,8 @@
       "fallbackToCacheTimeout": 0,
       "requestHeaders": {
         "expo-channel-name": "production"
-      }
+      },
+      "url": "https://u.expo.dev/32562f99-5207-4df5-bae6-8435d71521ed"
     },
     "orientation": "landscape",
     "icon": "./assets/images/icon.png",
@@ -58,6 +59,12 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "32562f99-5207-4df5-bae6-8435d71521ed"
+      }
     }
   }
 }
