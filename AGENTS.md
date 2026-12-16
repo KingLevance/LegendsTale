@@ -66,3 +66,14 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   phone's GL view has no image decoder), loaded before the world starts. If one fails, `scene.ts` falls back to the
   simple figures in `art.ts`. Cloth colour comes from swatches in the texture (`DYE_AREAS` in `characters.ts`).
 - Run `npm test`, `npx tsc --noEmit` and `npx expo lint` before declaring a task done.
+
+## Standing permission: push and publish
+
+The owner has given standing permission (no need to ask each time) to, once tests, typecheck and lint pass:
+
+- commit and push to `main` on GitHub (KingLevance/LegendsTale), and
+- publish: run the **Publish update** workflow (over-the-air update for phones) and the **Publish web** workflow
+  (https://legendstale.expo.app), e.g. `gh api -X POST repos/KingLevance/LegendsTale/actions/workflows/<id>/dispatches -f ref=main`
+  (Publish update also takes `-f "inputs[message]=..."`).
+
+This does not cover building or releasing a new iOS IPA, force-pushing, or deleting anything: ask first for those.
