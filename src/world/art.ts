@@ -6,7 +6,7 @@ import type { Obstacle } from './arena';
 
 /** A three-step light ramp gives the flat, cartoon shading. */
 let ramp: THREE.DataTexture | null = null;
-function toonRamp(): THREE.DataTexture {
+export function toonRamp(): THREE.DataTexture {
   if (ramp) return ramp;
   const steps = [150, 205, 255];
   const data = new Uint8Array(steps.length * 4);

@@ -39,6 +39,9 @@ export interface Player {
   spellCd: [number, number, number];
   /** Seconds left of the casting pose. */
   casting: number;
+  /** What was cast last (the staff, or a spell's id), and how many casts so far: a new count is a new cast. */
+  castWhat: string;
+  casts: number;
   blinkCd: number;
   safe: number;
   speed: number;
@@ -187,6 +190,8 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
     staffCd: 0,
     spellCd: [0, 0, 0],
     casting: 0,
+    castWhat: '',
+    casts: 0,
     blinkCd: 0,
     safe: 0,
     speed: 0,
@@ -634,9 +639,11 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   }
 
   // --- Casting. While casting you face where the camera looks.
-  const face = () => {
+  const face = (what: string) => {
     p.yaw = Math.atan2(-sy, -cy);
     p.casting = CAST_POSE;
+    p.castWhat = what;
+    p.casts++;
   };
   for (let i = 0; i < 3; i++) {
     if (!input.spells[i]) continue;
@@ -648,13 +655,13 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     if (!castSpell(sim, spell, input.camYaw, stats)) continue;
     p.mana -= spell.mana;
     p.spellCd[i] = spell.cooldown;
-    face();
+    face(spell.id);
   }
   if (input.cast && p.staffCd === 0) {
     const { from, to } = aimPoints(sim, input.camYaw, aimTarget(sim, input.camYaw), 50);
     shoot(sim, 0, true, from, to, 50, stats.power, 0, STAFFS[loadout.staff].element, 0.2);
     p.staffCd = stats.rate;
-    face();
+    face('staff');
   }
 }
 

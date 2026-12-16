@@ -51,7 +51,8 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   imports here except `save.ts`, so everything else runs under Jest. All content (spells, staffs, robes, ranks, nations,
   unit kinds, contracts) lives in `content.ts`: adding a contract or a spell should mostly be a new row there.
 - `src/world/` is the real-time world. `sim.ts` (movement, casting, soldier AI, banners, waves) and `arena.ts` (the hub
-  and battlefields) are plain TypeScript and tested; `art.ts` and `scene.ts` draw them with three.js; `runtime.ts` turns
+  and battlefields) are plain TypeScript and tested; `art.ts`, `characters.ts`, `vfx.ts` and `scene.ts` draw them with
+  three.js; `runtime.ts` turns
   sim events into reducer actions; `GameCanvas.tsx` runs the frame loop. The sim never imports three.js, and the scene
   never changes the sim.
 - `src/world/__tests__/bot.test.ts` has a bot play every contract. If you change combat numbers, run it with
@@ -59,5 +60,9 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
 - Touch input is a single full-screen layer (`src/components/TouchControls.tsx`) because React Native gives only one
   responder at a time; keyboard and mouse on web are in `src/world/keyboard.ts`. Both write into the shared `Input`.
 - When `GameState` changes shape, bump `version` and migrate in `src/engine/saveFormat.ts`, or old saves are dropped.
-- Original characters, names and art only: the references are for genre and feel, not things to copy.
+- Original characters, names and art only: the references are for genre and feel, not things to copy. Third-party
+  assets must be CC0 or similarly free, and credited in `assets/models/CREDITS.md` and the README.
+- Characters are KayKit models (`assets/models/a_*.glb`): JPEG textures only (decoded in JS by `models.ts`, since a
+  phone's GL view has no image decoder), loaded before the world starts. If one fails, `scene.ts` falls back to the
+  simple figures in `art.ts`. Cloth colour comes from swatches in the texture (`DYE_AREAS` in `characters.ts`).
 - Run `npm test`, `npx tsc --noEmit` and `npx expo lint` before declaring a task done.

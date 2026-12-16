@@ -1,10 +1,13 @@
 /* Everything drawn. It reads the simulation each frame and never changes it: the ground and props are built once, the
    figures, missiles and effects are moved to match the sim. */
 import * as THREE from 'three';
-import { ELEMENT_COLOR } from '../engine/content';
+import { ELEMENT_COLOR, SPELLS } from '../engine/content';
+import type { UnitKind } from '../engine/types';
 import { buildHubProps, buildObstacles, figureGeometry, glow, monsterRig, PALETTES, part, Rig, soldierRig, toon, wizardRig } from './art';
+import { Character, CharacterKind, makeCharacter } from './characters';
 import type { Input } from './input';
 import type { Effect, Sim, Unit } from './sim';
+import { Bolts, Particles } from './vfx';
 
 /** What the scene needs to know that the sim doesn't: colours. */
 export interface Look {
@@ -16,16 +19,64 @@ export interface Look {
 }
 
 const SHOT_COLOR: Record<string, string> = { ...ELEMENT_COLOR, arrow: '#f4ead2', spit: '#9be35a' };
+/** The pale hot centre of each element's glow. */
+const CORE_COLOR: Record<string, string> = { fire: '#fff1a8', frost: '#f2fcff', storm: '#ffffff', arcane: '#fffbe6', arrow: '#ffffff', spit: '#e8ffc8' };
 const MAX_SHOTS = 80;
 const MAX_EFFECTS = 28;
 const MAX_PICKUPS = 40;
 const NEUTRAL = new THREE.Color('#f2f2f2');
 
+const CHARACTER_OF: Record<UnitKind, CharacterKind> = {
+  soldier: 'knight',
+  archer: 'archer',
+  brute: 'champion',
+  fiend: 'minion',
+  spitter: 'boneMage',
+  boss: 'warlord',
+};
+
+/** Each kind's attack: which clip, how long it plays, and whether the whole body swings (or only the arms). */
+const ATTACK: Record<UnitKind, { clip: string; hit: number; whole: boolean }> = {
+  soldier: { clip: '1H_Melee_Attack_Chop', hit: 0.45, whole: false },
+  archer: { clip: '2H_Ranged_Shoot', hit: 0.5, whole: false },
+  brute: { clip: '2H_Melee_Attack_Slice', hit: 0.45, whole: true },
+  fiend: { clip: '1H_Melee_Attack_Slice_Diagonal', hit: 0.45, whole: false },
+  spitter: { clip: 'Spellcast_Shoot', hit: 0.45, whole: false },
+  boss: { clip: '2H_Melee_Attack_Chop', hit: 0.55, whole: true },
+};
+const WINDUP: Record<UnitKind, number> = { soldier: 0.5, archer: 0.7, brute: 0.5, fiend: 0.5, spitter: 0.7, boss: 1.2 };
+
+/** The mage's casts: which clip, over how long. */
+const CAST: Record<string, { clip: string; time: number }> = {
+  staff: { clip: 'Spellcast_Shoot', time: 0.42 },
+  firebolt: { clip: 'Spellcast_Shoot', time: 0.5 },
+  frostshard: { clip: 'Spellcast_Shoot', time: 0.5 },
+  spark: { clip: 'Spellcast_Shoot', time: 0.45 },
+  fireball: { clip: 'Spellcast_Shoot', time: 0.6 },
+  meteor: { clip: 'Spellcast_Raise', time: 0.9 },
+  frostnova: { clip: 'Spellcast_Raise', time: 0.7 },
+  chainlightning: { clip: 'Spellcasting', time: 0.6 },
+  mend: { clip: 'Spellcast_Long', time: 1.0 },
+  ward: { clip: 'Spellcast_Long', time: 0.8 },
+};
+
+/** A figure on screen: an animated character, or (if its model didn't load) the simple stand-in. */
+interface Body {
+  root: THREE.Object3D;
+  ch: Character | null;
+  rig: Rig | null;
+  flash: THREE.MeshToonMaterial[];
+}
+
 interface UnitView {
-  rig: Rig;
+  body: Body;
   bar: THREE.Group;
   fill: THREE.Mesh;
-  base: THREE.Color;
+  state: string;
+  flash: number;
+  deadFor: number;
+  frameSkip: number;
+  pendingDt: number;
 }
 
 interface BannerView {
@@ -35,15 +86,46 @@ interface BannerView {
   ringMat: THREE.MeshBasicMaterial;
 }
 
+/** A soft glowing bubble, brightest at its rim. */
+function wardMaterial(color: string) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uAlpha: { value: 1 } },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vP = position;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor; uniform float uTime; uniform float uAlpha;
+      varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      void main() {
+        float rim = pow(1.0 - abs(dot(vN, vV)), 2.2);
+        float bands = 0.5 + 0.5 * sin(vP.y * 9.0 - uTime * 4.0);
+        float a = (rim * 0.85 + 0.08 + bands * 0.07) * uAlpha;
+        gl_FragColor = vec4(uColor * (0.7 + rim), a);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
 export class WorldScene {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   private sun: THREE.DirectionalLight;
   private geo = figureGeometry();
-  private hero: Rig;
+  private hero: Body;
+  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0 };
+  private tipColor: THREE.Color;
   private ward: THREE.Mesh;
+  private wardMat: THREE.ShaderMaterial;
   private units = new Map<number, UnitView>();
   private shots: THREE.Mesh[] = [];
+  private halos: THREE.Mesh[] = [];
+  private haloMats = new Map<string, THREE.MeshBasicMaterial>();
   private shotMats = new Map<string, THREE.MeshBasicMaterial>();
   private effects: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
   private pickups: THREE.Mesh[] = [];
@@ -51,29 +133,39 @@ export class WorldScene {
   private banners: BannerView[] = [];
   private aimRing: THREE.Mesh;
   private spin: THREE.Object3D[] = [];
-  private keepers: Rig[] = [];
+  private keepers: { body: Body; station: string; cheer: number }[] = [];
   private teamColors: [THREE.Color, THREE.Color];
+  private particles = new Particles();
+  private bolts = new Bolts();
+  private lastEffect = 0;
+  private shake = 0;
+  private emitCarry = 0;
   private fx = {
     sphere: new THREE.SphereGeometry(1, 14, 10),
     ring: new THREE.TorusGeometry(1, 0.06, 6, 32).rotateX(Math.PI / 2),
-    beam: new THREE.CylinderGeometry(0.09, 0.09, 1, 5).rotateX(Math.PI / 2),
+    disc: new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2),
     shot: new THREE.SphereGeometry(1, 10, 8),
+    shard: new THREE.OctahedronGeometry(1, 0).scale(0.6, 0.6, 1.9),
+    rock: new THREE.DodecahedronGeometry(1, 0),
     arrow: new THREE.BoxGeometry(0.5, 0.5, 5),
     coin: new THREE.CylinderGeometry(0.32, 0.32, 0.09, 12).rotateX(Math.PI / 2),
     mote: new THREE.OctahedronGeometry(0.34, 0),
     bar: new THREE.PlaneGeometry(1, 0.13),
   };
+  private rockMat = toon('#5a3a2e', { emissive: '#ff4a10', emissiveIntensity: 0.55 });
   private barBack = glow('#1c1c28', 0.7);
   private barMats = [glow('#5fe07a'), glow('#ff5a4a')];
   private clock = 0;
   private camDistance = 9;
   private tmp = new THREE.Vector3();
+  private tmp2 = new THREE.Vector3();
 
   constructor(sim: Sim, look: Look, width: number, height: number) {
     const arena = sim.arena;
     const pal = PALETTES[arena.biome];
     this.teamColors = [new THREE.Color(look.teams[0]), new THREE.Color(look.teams[1])];
     this.camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 400);
+    this.particles.setScale(height, this.camera.fov);
     this.scene.background = new THREE.Color(pal.sky);
     this.scene.fog = new THREE.Fog(pal.sky, pal.fog[0], pal.fog[1]);
 
@@ -93,21 +185,24 @@ export class WorldScene {
       this.scene.add(props.group, buildObstacles(arena.obstacles, arena.heightAt, arena.biome));
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {
-        const rig = wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]);
-        rig.root.position.set(s.x * 1.08, 0, s.z * 1.08);
-        rig.root.rotation.y = Math.atan2(-s.x, -s.z);
-        this.keepers.push(rig);
-        this.scene.add(rig.root);
+        const body = this.makeBody('mage', { dye: s.color, tip: '#ffe27a', seed: i * 0.37 }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
+        body.root.position.set(s.x * 1.08, 0, s.z * 1.08);
+        body.root.rotation.y = Math.atan2(-s.x, -s.z);
+        this.keepers.push({ body, station: s.id, cheer: 0 });
+        this.scene.add(body.root);
       });
     } else {
       this.scene.add(buildObstacles(arena.obstacles, arena.heightAt, arena.biome));
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
     }
 
-    this.hero = wizardRig(this.geo, look.robe, look.orb);
-    this.ward = part(this.fx.sphere, glow('#ffe27a', 0.25));
-    this.ward.scale.setScalar(1.5);
-    this.ward.position.y = 1;
+    this.tipColor = new THREE.Color(look.orb);
+    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb }, () => wizardRig(this.geo, look.robe, look.orb));
+    this.wardMat = wardMaterial('#ffe27a');
+    this.ward = new THREE.Mesh(this.fx.sphere, this.wardMat);
+    this.ward.scale.set(1.5, 1.6, 1.5);
+    this.ward.position.y = 1.1;
+    this.ward.renderOrder = 5;
     this.hero.root.add(this.ward);
     this.scene.add(this.hero.root);
 
@@ -118,7 +213,11 @@ export class WorldScene {
       const m = part(this.fx.shot, glow('#ffffff'));
       m.visible = false;
       this.shots.push(m);
-      this.scene.add(m);
+      const h = part(this.fx.sphere, glow('#ffffff'));
+      h.visible = false;
+      h.renderOrder = 3;
+      this.halos.push(h);
+      this.scene.add(m, h);
     }
     for (let i = 0; i < MAX_EFFECTS; i++) {
       const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -133,6 +232,15 @@ export class WorldScene {
       this.pickups.push(m);
       this.scene.add(m);
     }
+    this.scene.add(this.particles.smoke, this.particles.points, this.bolts.group);
+  }
+
+  private makeBody(kind: CharacterKind, opts: Parameters<typeof makeCharacter>[1], fallback: () => Rig): Body {
+    const ch = makeCharacter(kind, opts);
+    if (ch) return { root: ch.root, ch, rig: null, flash: ch.flash };
+    const rig = fallback();
+    if (opts?.scale) rig.root.scale.setScalar(opts.scale);
+    return { root: rig.root, ch: null, rig, flash: [rig.tint] };
   }
 
   private buildGround(sim: Sim) {
@@ -204,18 +312,31 @@ export class WorldScene {
   private viewOf(u: Unit): UnitView {
     let v = this.units.get(u.uid);
     if (v) return v;
-    const monster = u.def.kind === 'fiend' || u.def.kind === 'spitter' || u.def.kind === 'boss';
-    const rig = monster ? monsterRig(this.geo, u.def.kind) : soldierRig(this.geo, u.def.kind, '#' + this.teamColors[u.team].getHexString(), u.uid);
-    rig.root.scale.setScalar(u.def.scale);
+    const kind = u.def.kind;
+    const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
+    const team = '#' + this.teamColors[u.team].getHexString();
+    const body = this.makeBody(CHARACTER_OF[kind], { dye: monster ? undefined : team, scale: u.def.scale, seed: u.uid * 0.618 }, () =>
+      monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, u.uid),
+    );
+    if (body.rig) body.root.scale.setScalar(u.def.scale);
     const bar = new THREE.Group();
     const fill = part(this.fx.bar, this.barMats[u.team]);
     fill.position.z = 0.01;
     bar.add(part(this.fx.bar, this.barBack), fill);
-    bar.scale.setScalar(u.def.kind === 'boss' ? 3 : 1.1);
-    this.scene.add(rig.root, bar);
-    v = { rig, bar, fill, base: rig.tint.color.clone() };
+    bar.scale.setScalar(kind === 'boss' ? 3 : 1.1);
+    this.scene.add(body.root, bar);
+    v = { body, bar, fill, state: '', flash: 0, deadFor: 0, frameSkip: u.uid % 3, pendingDt: 0 };
     this.units.set(u.uid, v);
     return v;
+  }
+
+  private haloMat(element: string) {
+    let m = this.haloMats.get(element);
+    if (!m) {
+      m = new THREE.MeshBasicMaterial({ color: SHOT_COLOR[element] ?? '#ffffff', transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false });
+      this.haloMats.set(element, m);
+    }
+    return m;
   }
 
   private shotMat(element: string) {
@@ -227,32 +348,131 @@ export class WorldScene {
     return m;
   }
 
+  /** The lasting part of an effect: a flash, a shock ring, a column of light. (Lightning is drawn by the bolts.) */
   private drawEffect(slot: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }, e: Effect) {
     const { mesh, mat } = slot;
     const t = e.age / e.life;
     mat.color.set(SHOT_COLOR[e.element] ?? '#ffffff');
     mat.opacity = 0.75 * (1 - t);
     mesh.rotation.set(0, 0, 0);
+    mesh.visible = true;
     if (e.kind === 'zap') {
-      // A beam from one point to the other, flickering.
-      mesh.geometry = this.fx.beam;
-      const dx = e.x2 - e.x;
-      const dy = e.y2 - e.y;
-      const dz = e.z2 - e.z;
-      mesh.position.set(e.x + dx / 2, e.y + dy / 2, e.z + dz / 2);
-      mesh.lookAt(e.x2, e.y2, e.z2);
-      const w = 1 + Math.sin(this.clock * 90) * 0.6;
-      mesh.scale.set(w, w, Math.hypot(dx, dy, dz));
-      mat.opacity = 1 - t * 0.6;
+      mesh.visible = false;
+      const fade = 1 - t * 0.7;
+      const seed = e.id * 7919 + Math.floor(this.clock * 24) * 104729;
+      this.bolts.draw(e.x, e.y, e.z, e.x2, e.y2, e.z2, SHOT_COLOR[e.element] ?? '#c79bff', 0.07, (seed % 2147483646) + 1, fade);
+      this.bolts.draw(e.x, e.y, e.z, e.x2, e.y2, e.z2, SHOT_COLOR[e.element] ?? '#c79bff', 0.035, ((seed * 31) % 2147483646) + 1, fade * 0.6);
     } else if (e.kind === 'nova' || e.kind === 'heal') {
       mesh.geometry = this.fx.ring;
       mesh.position.set(e.x, e.y, e.z);
-      const r = e.radius * (0.15 + 0.85 * t);
-      mesh.scale.set(r, 1 + (e.kind === 'heal' ? 8 * t : 2), r);
+      const r = e.radius * (0.15 + 0.85 * Math.sqrt(t));
+      mesh.scale.set(r, 1 + (e.kind === 'heal' ? 8 * t : 3), r);
+      mat.opacity = 0.9 * (1 - t);
+    } else if (e.kind === 'burst' && e.radius > 1.5) {
+      // A big blast: a ground shock ring (the flash itself is particles).
+      mesh.geometry = this.fx.ring;
+      mesh.position.set(e.x, e.y - 0.4, e.z);
+      const r = e.radius * (0.3 + 0.9 * Math.sqrt(t));
+      mesh.scale.set(r, 2.5, r);
+      mat.opacity = 0.9 * (1 - t);
+    } else if (e.kind === 'ward') {
+      mesh.geometry = this.fx.sphere;
+      mesh.position.set(e.x, e.y, e.z);
+      mesh.scale.setScalar(1.6 + t * 1.2);
+      mat.opacity = 0.4 * (1 - t);
     } else {
       mesh.geometry = this.fx.sphere;
       mesh.position.set(e.x, e.y, e.z);
       mesh.scale.setScalar(e.radius * (0.3 + 0.7 * t));
+      mat.opacity = 0.55 * (1 - t);
+    }
+  }
+
+  /** The moment an effect begins: sparks, embers, frost, smoke; and a shake if it's big and close. */
+  private startEffect(e: Effect, sim: Sim) {
+    const P = this.particles;
+    const col = SHOT_COLOR[e.element] ?? '#ffffff';
+    const core = CORE_COLOR[e.element] ?? '#ffffff';
+    const near = Math.hypot(e.x - sim.player.x, e.z - sim.player.z);
+    switch (e.kind) {
+      case 'burst': {
+        const big = e.radius > 1.5;
+        P.emit({ x: e.x, y: e.y, z: e.z, life: big ? 0.3 : 0.16, size: big ? e.radius * 2.6 : 2.2, grow: 1.6, color: core, fadeTo: col });
+        P.burst(e.x, e.y, e.z, big ? 40 : 12, big ? 9 + e.radius : 6, { life: big ? 0.6 : 0.35, size: big ? 0.55 : 0.35, color: core, fadeTo: col, gravity: 6, drag: 2 });
+        if (e.element === 'fire') {
+          P.burst(e.x, e.y, e.z, big ? 26 : 6, big ? 6 : 3, { life: big ? 1.1 : 0.6, size: 0.4, color: '#ffb347', fadeTo: '#b8240c', gravity: -1.5, drag: 2.5 });
+          if (big) P.burst(e.x, e.y + 0.5, e.z, 16, 3, { life: 1.6, size: e.radius * 0.9, grow: 2.2, color: '#c9c0ba', fadeTo: '#f4f0ec', alpha: 0.3, gravity: -2, drag: 2, glow: false });
+        } else if (e.element === 'frost') {
+          P.burst(e.x, e.y, e.z, big ? 24 : 8, big ? 8 : 5, { life: 0.7, size: 0.28, color: '#ffffff', fadeTo: '#6fd3ff', gravity: 12, drag: 1 });
+          P.burst(e.x, e.y, e.z, 6, 1.5, { life: 0.9, size: big ? 2.4 : 1.2, grow: 2, color: '#cfefff', alpha: 0.35, gravity: -0.5, drag: 2, glow: false });
+        } else if (e.element === 'storm') {
+          P.burst(e.x, e.y, e.z, big ? 20 : 8, 14, { life: 0.18, size: 0.22, color: '#ffffff', fadeTo: col, drag: 6 });
+        }
+        if (big && near < 30) this.shake = Math.max(this.shake, Math.min(0.55, e.radius * 0.09) * (1 - near / 30));
+        break;
+      }
+      case 'nova':
+        P.ring(e.x, e.y, e.z, 48, e.radius * 2.4, { life: 0.45, size: 0.9, grow: 2.4, color: core, fadeTo: col, alpha: 0.8, drag: 3 });
+        P.ring(e.x, e.y + 0.2, e.z, 32, e.radius * 1.6, { life: 0.8, size: 0.3, vy: 5, color: '#ffffff', fadeTo: col, gravity: 12, drag: 1 });
+        P.burst(e.x, e.y + 0.5, e.z, 10, 2, { life: 1.1, size: 2.4, grow: 2, color: '#d9f4ff', alpha: 0.3, gravity: -0.6, drag: 2, glow: false });
+        if (near < 2) this.shake = Math.max(this.shake, 0.18);
+        break;
+      case 'zap':
+        P.burst(e.x2, e.y2, e.z2, 10, 10, { life: 0.2, size: 0.25, color: '#ffffff', fadeTo: col, drag: 5 });
+        P.emit({ x: e.x2, y: e.y2, z: e.z2, life: 0.2, size: 2.4, grow: 1.4, color: core, fadeTo: col });
+        break;
+      case 'heal':
+        for (let i = 0; i < 46; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.sqrt(Math.random()) * e.radius;
+          P.emit({ x: e.x + Math.cos(a) * r, y: e.y + Math.random() * 0.6, z: e.z + Math.sin(a) * r, vy: 2 + Math.random() * 3, life: 1.0, size: 0.35, color: '#ffffff', fadeTo: col, gravity: -1, drag: 1.2 });
+        }
+        P.emit({ x: e.x, y: e.y + 1, z: e.z, life: 0.5, size: 4, grow: 1.5, color: core, fadeTo: col, alpha: 0.6 });
+        break;
+      case 'ward':
+        P.burst(e.x, e.y, e.z, 30, 4, { life: 0.6, size: 0.3, color: '#ffffff', fadeTo: col, drag: 3, gravity: -1 });
+        break;
+      case 'blink':
+        P.burst(e.x, e.y, e.z, 26, 5, { life: 0.5, size: 0.45, color: '#ffffff', fadeTo: '#a46bff', drag: 4 });
+        P.emit({ x: e.x, y: e.y, z: e.z, life: 0.25, size: 3, grow: 0.3, color: '#e6d4ff', fadeTo: '#7b4fd0' });
+        break;
+    }
+  }
+
+  /** Missiles leave trails: embers, glitter, crackle, slime. */
+  private trail(s: Sim['projectiles'][number], dt: number) {
+    const P = this.particles;
+    const col = SHOT_COLOR[s.element] ?? '#ffffff';
+    const core = CORE_COLOR[s.element] ?? '#ffffff';
+    const big = s.size > 0.5;
+    const rate = (big ? 90 : 45) * dt + this.emitCarry;
+    const n = Math.floor(rate);
+    this.emitCarry = rate - n;
+    for (let i = 0; i < n; i++) {
+      const f = Math.random();
+      const x = s.x - s.vx * dt * f;
+      const y = s.y - s.vy * dt * f;
+      const z = s.z - s.vz * dt * f;
+      switch (s.element) {
+        case 'fire':
+          P.emit({ x, y, z, spread: big ? 1.6 : 0.8, life: big ? 0.6 : 0.32, size: s.size * (big ? 1.6 : 2.2), color: '#ffd27a', fadeTo: '#d8301a', gravity: -3, drag: 3 });
+          if (big && Math.random() < 0.35) P.emit({ x, y, z, spread: 0.8, life: 1.2, size: s.size * 2.5, grow: 2.2, color: '#c4bab4', fadeTo: '#f2eeea', alpha: 0.28, gravity: -1.5, drag: 2, glow: false });
+          break;
+        case 'frost':
+          P.emit({ x, y, z, spread: 0.7, life: 0.45, size: s.size * 0.9, color: '#ffffff', fadeTo: col, gravity: 3, drag: 2 });
+          break;
+        case 'storm':
+          P.emit({ x, y, z, spread: 4, life: 0.12, size: s.size * 0.9, color: '#ffffff', fadeTo: col, drag: 8 });
+          break;
+        case 'arcane':
+          P.emit({ x, y, z, spread: 0.6, life: 0.4, size: s.size * 1.2, color: core, fadeTo: col, drag: 2 });
+          break;
+        case 'spit':
+          if (Math.random() < 0.5) P.emit({ x, y, z, spread: 0.4, life: 0.4, size: s.size * 1.4, color: '#c8ff8a', fadeTo: '#3a7a2a', gravity: 9, glow: false });
+          break;
+        default:
+          break;
+      }
     }
   }
 
@@ -264,7 +484,19 @@ export class WorldScene {
     this.sun.position.set(p.x + 30, p.y + 55, p.z + 22);
     this.sun.target.position.set(p.x, p.y, p.z);
     for (const o of this.spin) o.rotation.z += dt * 0.8;
-    this.keepers.forEach((k, i) => (k.body.position.y = Math.sin(this.clock * 2 + i) * 0.04));
+    for (const [i, k] of this.keepers.entries()) {
+      if (k.body.ch) {
+        // A keeper greets you when you come over, and fidgets now and then.
+        const close = sim.near?.id === k.station;
+        k.cheer -= dt;
+        if (close && k.cheer < -4) {
+          k.body.ch.gesture('Interact', 1.3);
+          k.cheer = 1.3;
+        } else if (!k.body.ch.busy() && Math.random() < dt * 0.06) k.body.ch.gesture(i % 2 ? 'Cheer' : 'Spellcasting', i % 2 ? 1.7 : 1.4);
+        k.body.ch.locomote(0, false);
+        k.body.ch.update(dt);
+      } else if (k.body.rig) k.body.rig.body.position.y = Math.sin(this.clock * 2 + i) * 0.04;
+    }
 
     // --- Third-person camera, a little over the right shoulder so you can see what you're aiming at.
     const sy = Math.sin(input.camYaw);
@@ -279,61 +511,27 @@ export class WorldScene {
     const camY = Math.max(p.y + 1.7 + Math.sin(input.camPitch) * d, sim.arena.heightAt(cx, cz) + 0.8);
     cam.position.set(cx, camY, cz);
     cam.lookAt(p.x + cy * side - sy * 6, p.y + 1.7, p.z - sy * side - cy * 6);
+    if (this.shake > 0.002) {
+      const k = this.shake;
+      cam.position.x += (Math.random() * 2 - 1) * k;
+      cam.position.y += (Math.random() * 2 - 1) * k;
+      cam.position.z += (Math.random() * 2 - 1) * k;
+      this.shake *= Math.exp(-dt * 7);
+    } else this.shake = 0;
 
     // --- You.
-    const h = this.hero;
-    h.root.visible = true;
-    h.root.position.set(p.x, p.y, p.z);
-    h.root.rotation.y = p.yaw;
-    const down = p.down > 0;
-    const run = Math.min(1, p.speed / 6);
-    h.body.rotation.x = down ? -Math.PI / 2 : run * 0.14;
-    h.body.position.y = down ? 0.45 : Math.abs(Math.sin(this.clock * 11)) * 0.12 * run;
-    // Casting thrusts the staff forward.
-    h.arm.rotation.x = p.casting > 0 ? 1.25 : Math.sin(this.clock * 11) * 0.25 * run;
-    if (h.orb) h.orb.scale.setScalar(p.casting > 0 ? 1.7 : 1 + Math.sin(this.clock * 4) * 0.1);
-    h.tint.emissive.set(p.flash > 0 ? '#ff2020' : '#000000');
-    h.tint.emissiveIntensity = p.flash > 0 ? 0.9 : 0;
-    this.ward.visible = p.shield > 0 || p.safe > 0.3;
+    this.drawHero(sim, dt);
 
     // --- Soldiers and monsters.
     const seen = new Set<number>();
     for (const u of sim.units) {
       const v = this.viewOf(u);
       seen.add(u.uid);
-      const alive = u.state !== 'dead';
-      v.rig.root.visible = v.bar.visible = alive;
-      if (!alive) continue;
-      v.rig.root.position.set(u.x, u.y, u.z);
-      v.rig.root.rotation.y = u.yaw;
-      const step = u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) : 0;
-      v.rig.body.position.y = step * 0.14;
-      // A wind-up leans back with the weapon raised; the blow comes down in the recovery.
-      const wind = u.state === 'windup';
-      v.rig.body.rotation.x = wind ? -0.25 : u.state === 'recover' && u.timer > u.def.rate - 0.2 ? 0.35 : 0;
-      v.rig.arm.rotation.x = wind ? -2.2 : u.state === 'recover' && u.timer > u.def.rate - 0.25 ? 1.1 : u.moving ? Math.sin(this.clock * 10 + u.uid) * 0.4 : 0;
-      if (u.def.kind === 'boss') v.rig.body.scale.setScalar(wind ? 1.15 : 1);
-      const m = v.rig.tint;
-      if (u.flash > 0) m.emissive.set('#ff3030');
-      else if (wind && u.team === 1) m.emissive.set('#ff8a00');
-      else if (u.slow > 0) m.emissive.set('#3aa8ff');
-      else if (u.burn > 0) m.emissive.set('#ff5a10');
-      else m.emissive.set('#000000');
-      m.emissiveIntensity = u.flash > 0 ? 1 : 0.45;
-      // Health bar over the head, facing the camera; hidden far away so the field stays readable.
-      const far = Math.hypot(u.x - p.x, u.z - p.z) > 45;
-      v.bar.visible = !far && (u.hp < u.maxHp || u.team === 1);
-      if (v.bar.visible) {
-        v.bar.position.set(u.x, u.y + u.def.scale * 2.15 + 0.3, u.z);
-        v.bar.quaternion.copy(cam.quaternion);
-        const f = Math.max(0.02, u.hp / u.maxHp);
-        v.fill.scale.x = f;
-        v.fill.position.x = -(1 - f) / 2;
-      }
+      this.drawUnit(u, v, p, dt);
     }
     for (const [uid, v] of this.units) {
       if (seen.has(uid)) continue;
-      this.scene.remove(v.rig.root, v.bar);
+      this.scene.remove(v.body.root, v.bar);
       this.units.delete(uid);
     }
 
@@ -345,29 +543,63 @@ export class WorldScene {
       this.aimRing.scale.set(s, 1, s);
     }
 
-    // --- Missiles.
+    // --- Missiles, and their trails.
     this.shots.forEach((mesh, i) => {
       const s = sim.projectiles[i];
+      const halo = this.halos[i];
       mesh.visible = !!s;
+      halo.visible = !!s && s.element !== 'arrow';
       if (!s) return;
-      mesh.material = this.shotMat(s.element);
+      if (halo.visible) {
+        // A soft glow around the missile.
+        halo.material = this.haloMat(s.element);
+        halo.position.set(s.x, s.y, s.z);
+        halo.scale.setScalar(s.size * (s.size > 1 ? 1.35 : 2.4) * (1 + Math.sin(this.clock * 24 + s.id) * 0.08));
+      }
       mesh.position.set(s.x, s.y, s.z);
+      mesh.rotation.set(0, 0, 0);
       if (s.element === 'arrow') {
+        mesh.material = this.shotMat(s.element);
         mesh.geometry = this.fx.arrow;
         mesh.scale.setScalar(s.size);
         mesh.lookAt(s.x + s.vx, s.y + s.vy, s.z + s.vz);
+      } else if (s.size > 1) {
+        // A meteor: a glowing rock, tumbling.
+        mesh.material = this.rockMat;
+        mesh.geometry = this.fx.rock;
+        mesh.scale.setScalar(s.size * 0.85);
+        mesh.rotation.set(this.clock * 3, this.clock * 2, 0);
+      } else if (s.element === 'frost') {
+        mesh.material = this.shotMat('frostCore');
+        (mesh.material as THREE.MeshBasicMaterial).color.set('#e6f8ff');
+        mesh.geometry = this.fx.shard;
+        mesh.scale.setScalar(s.size * 0.9);
+        mesh.lookAt(s.x + s.vx, s.y + s.vy, s.z + s.vz);
+        mesh.rotateZ(this.clock * 12);
       } else {
+        mesh.material = this.shotMat(s.element === 'storm' || s.element === 'arcane' ? s.element + 'Core' : s.element);
+        if (s.element === 'storm' || s.element === 'arcane') (mesh.material as THREE.MeshBasicMaterial).color.set(CORE_COLOR[s.element]);
         mesh.geometry = this.fx.shot;
         mesh.scale.setScalar(s.size * (1 + Math.sin(this.clock * 30 + s.id) * 0.15));
       }
+      if (dt > 0) this.trail(s, dt);
     });
 
     // --- Bursts, rings and lightning.
+    for (const e of sim.effects) {
+      if (e.id > this.lastEffect) {
+        this.lastEffect = e.id;
+        if (dt > 0) this.startEffect(e, sim);
+      }
+    }
+    this.bolts.begin();
     this.effects.forEach((slot, i) => {
       const e = sim.effects[i];
       slot.mesh.visible = !!e;
       if (e) this.drawEffect(slot, e);
     });
+    this.bolts.end();
+    this.particles.update(dt);
 
     // --- Coins and motes left on the field.
     this.pickups.forEach((mesh, i) => {
@@ -391,6 +623,158 @@ export class WorldScene {
       b.cloth.position.y = 3.2 + 2.6 * Math.abs(pt.progress);
       b.cloth.rotation.y = Math.sin(this.clock * 2 + i) * 0.25;
     });
+  }
+
+  private drawHero(sim: Sim, dt: number) {
+    const p = sim.player;
+    const h = this.hero;
+    const hs = this.heroState;
+    h.root.visible = true;
+    h.root.position.set(p.x, p.y, p.z);
+    h.root.rotation.y = p.yaw;
+    const down = p.down > 0;
+    const ch = h.ch;
+    if (ch) {
+      if (down && !hs.down) ch.whole('Death_A', 0.8, true);
+      else if (!down && hs.down) ch.release();
+      else if (!down) {
+        if (p.casts !== hs.casts) {
+          const c = CAST[p.castWhat] ?? CAST.staff;
+          ch.gesture(c.clip, c.time);
+          const el = SPELLS[p.castWhat as keyof typeof SPELLS]?.element;
+          hs.castColor.set(el ? SHOT_COLOR[el] : this.tipColor);
+          hs.castGlow = 1;
+          this.castSparks(ch, hs.castColor);
+        } else if (p.blinkCd > hs.blinkCd + 0.5) ch.whole('Dodge_Forward', 0.35);
+        else if (p.flash > hs.flash + 0.05 && !ch.busy()) ch.gesture('Hit_A', 0.4);
+        ch.locomote(p.speed, !p.onGround);
+      }
+      ch.update(dt);
+      // The staff glows, brighter and in the spell's colour as you cast.
+      hs.castGlow = Math.max(0, hs.castGlow - dt * 3);
+      if (ch.tip && ch.tipHalo) {
+        const m = ch.tip.material as THREE.MeshBasicMaterial;
+        m.color.copy(this.tipColor).lerp(hs.castColor, hs.castGlow);
+        (ch.tipHalo.material as THREE.MeshBasicMaterial).color.copy(m.color);
+        ch.tipHalo.scale.setScalar(1 + Math.sin(this.clock * 5) * 0.12 + hs.castGlow * 1.6);
+        (ch.tipHalo.material as THREE.MeshBasicMaterial).opacity = 0.3 + hs.castGlow * 0.4;
+        if (dt > 0 && Math.random() < dt * 8) {
+          ch.tip.getWorldPosition(this.tmp);
+          this.particles.emit({ x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, vy: 0.8, spread: 0.3, life: 0.6, size: 0.18, color: '#ffffff', fadeTo: m.color, drag: 1 });
+        }
+      }
+    } else if (h.rig) {
+      const run = Math.min(1, p.speed / 6);
+      h.rig.body.rotation.x = down ? -Math.PI / 2 : run * 0.14;
+      h.rig.body.position.y = down ? 0.45 : Math.abs(Math.sin(this.clock * 11)) * 0.12 * run;
+      h.rig.arm.rotation.x = p.casting > 0 ? 1.25 : Math.sin(this.clock * 11) * 0.25 * run;
+      if (h.rig.orb) h.rig.orb.scale.setScalar(p.casting > 0 ? 1.7 : 1 + Math.sin(this.clock * 4) * 0.1);
+    }
+    hs.casts = p.casts;
+    hs.down = down;
+    hs.blinkCd = p.blinkCd;
+    hs.flash = p.flash;
+    for (const m of h.flash) {
+      m.emissive.set(p.flash > 0 ? '#ff2020' : '#000000');
+      m.emissiveIntensity = p.flash > 0 ? 0.3 : 0;
+    }
+    const warded = p.shield > 0 || p.safe > 0.3;
+    this.ward.visible = warded;
+    if (warded) {
+      this.wardMat.uniforms.uTime.value = this.clock;
+      this.wardMat.uniforms.uColor.value.set(p.shield > 0 ? '#ffe27a' : '#c79bff');
+      this.ward.scale.setScalar(1.55 + Math.sin(this.clock * 6) * 0.04);
+      this.ward.scale.y *= 1.1;
+    }
+  }
+
+  /** A puff of sparks from the staff as a spell goes off. */
+  private castSparks(ch: Character, color: THREE.Color) {
+    if (!ch.tip) return;
+    ch.root.updateMatrixWorld(true);
+    ch.tip.getWorldPosition(this.tmp);
+    this.particles.burst(this.tmp.x, this.tmp.y, this.tmp.z, 14, 4, { life: 0.35, size: 0.3, color: '#ffffff', fadeTo: color, drag: 4 });
+    this.particles.emit({ x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, life: 0.18, size: 2.2, grow: 1.6, color: '#ffffff', fadeTo: color });
+  }
+
+  private drawUnit(u: Unit, v: UnitView, p: Sim['player'], dt: number) {
+    const cam = this.camera;
+    const alive = u.state !== 'dead';
+    const dist = Math.hypot(u.x - p.x, u.z - p.z);
+    const { body } = v;
+    const ch = body.ch;
+    v.bar.visible = false;
+    if (!alive) {
+      v.deadFor += dt;
+      // The fallen lie a while, then sink away.
+      const gone = !ch || v.deadFor > 3.2;
+      body.root.visible = !gone;
+      if (ch && !gone) {
+        if (v.state !== 'dead') ch.whole('Death_A', 0.8, true);
+        body.root.position.y = u.y - Math.max(0, v.deadFor - 2.2) * 1.2 * u.def.scale;
+        ch.update(dt);
+      }
+      v.state = 'dead';
+      return;
+    }
+    body.root.visible = true;
+    body.root.position.set(u.x, u.y, u.z);
+    body.root.rotation.y = u.yaw;
+    if (ch) {
+      if (v.state === 'dead') {
+        v.deadFor = 0;
+        ch.release();
+      }
+      if (u.state === 'windup' && v.state !== 'windup') {
+        const a = ATTACK[u.def.kind];
+        const time = WINDUP[u.def.kind] / a.hit;
+        if (a.whole) ch.whole(a.clip, time);
+        else ch.gesture(a.clip, time);
+      } else if (u.flash > v.flash + 0.05 && !ch.busy()) ch.gesture('Hit_A', 0.4);
+      ch.locomote(u.moving ? Math.hypot(u.vx, u.vz) : 0, false);
+      // Far away, the animation is brought up to date only every third frame.
+      v.pendingDt += dt;
+      if (dist < 30 || ++v.frameSkip % 3 === 0) {
+        ch.update(v.pendingDt);
+        v.pendingDt = 0;
+      }
+      const shadows = dist < 28;
+      if (ch.casters[0]?.castShadow !== shadows) for (const m of ch.casters) m.castShadow = shadows;
+    } else if (body.rig) {
+      const rig = body.rig;
+      const step = u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) : 0;
+      rig.body.position.y = step * 0.14;
+      const wind = u.state === 'windup';
+      rig.body.rotation.x = wind ? -0.25 : u.state === 'recover' && u.timer > u.def.rate - 0.2 ? 0.35 : 0;
+      rig.arm.rotation.x = wind ? -2.2 : u.state === 'recover' && u.timer > u.def.rate - 0.25 ? 1.1 : u.moving ? Math.sin(this.clock * 10 + u.uid) * 0.4 : 0;
+    }
+    v.state = u.state;
+    v.flash = u.flash;
+    const wind = u.state === 'windup';
+    for (const m of body.flash) {
+      if (u.flash > 0) m.emissive.set('#ff3030');
+      else if (wind && u.team === 1) m.emissive.set('#ff8a00');
+      else if (u.slow > 0) m.emissive.set('#3aa8ff');
+      else if (u.burn > 0) m.emissive.set('#ff5a10');
+      else m.emissive.set('#000000');
+      m.emissiveIntensity = u.flash > 0 ? 0.5 : wind ? 0.3 + 0.2 * Math.sin(this.clock * 20) : 0.3;
+    }
+    // Burning and frozen foes show it.
+    if (dt > 0 && dist < 40) {
+      if (u.burn > 0 && Math.random() < dt * 14)
+        this.particles.emit({ x: u.x + (Math.random() - 0.5) * 0.8 * u.def.scale, y: u.y + Math.random() * 1.6 * u.def.scale, z: u.z + (Math.random() - 0.5) * 0.8 * u.def.scale, vy: 2, life: 0.5, size: 0.4, color: '#ffd27a', fadeTo: '#d8301a', gravity: -2 });
+      if (u.slow > 0 && Math.random() < dt * 6)
+        this.particles.emit({ x: u.x + (Math.random() - 0.5) * u.def.scale, y: u.y + Math.random() * 1.8 * u.def.scale, z: u.z + (Math.random() - 0.5) * u.def.scale, life: 0.7, size: 0.22, color: '#ffffff', fadeTo: '#6fd3ff', gravity: 1 });
+    }
+    // Health bar over the head, facing the camera; hidden far away so the field stays readable.
+    v.bar.visible = dist <= 45 && (u.hp < u.maxHp || u.team === 1);
+    if (v.bar.visible) {
+      v.bar.position.set(u.x, u.y + u.def.scale * 2.25 + 0.3, u.z);
+      v.bar.quaternion.copy(cam.quaternion);
+      const f = Math.max(0.02, u.hp / u.maxHp);
+      v.fill.scale.x = f;
+      v.fill.position.x = -(1 - f) / 2;
+    }
   }
 
   /** How far back the camera can sit along its line from the hero before something tall gets in the way. */
@@ -435,7 +819,10 @@ export class WorldScene {
     });
     Object.values(this.geo).forEach((g) => geos.add(g));
     Object.values(this.fx).forEach((g) => geos.add(g));
+    this.particles.dispose();
+    this.bolts.dispose();
     geos.forEach((g) => g.dispose());
     mats.forEach((m) => m.dispose());
+    this.haloMats.forEach((m) => m.dispose());
   }
 }

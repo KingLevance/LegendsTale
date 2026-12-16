@@ -61,7 +61,10 @@ src/engine/             Game rules as a pure reducer (no rendering)
 src/world/              The real-time 3D world
   arena.ts              Magacia and the battlefields: ground, cover, banners, stations
   sim.ts                Movement, casting, soldier and monster AI, banners, waves (no three.js)
-  art.ts                The cartoon look: figures, props, palettes
+  art.ts                The cartoon look: props, palettes, stand-in figures
+  models.ts             Loads the character models (.glb) on phones and the web
+  characters.ts         Animated characters: toon shading, dyed cloth, weapons, two-half animation
+  vfx.ts                Spell effects: glowing particles, lightning
   scene.ts              three.js scene: draws the sim, camera, effects
   runtime.ts            Turns simulation events into reducer actions; HUD snapshot
   GameCanvas.tsx        expo-gl view running the frame loop
@@ -83,9 +86,13 @@ GitHub Actions (Actions tab, "Run workflow"):
 - **Publish web** deploys the web version to EAS Hosting.
 - **Expo update setup** was the one-time link to the Expo project; it has been run.
 
+## Credits
+
+Characters: KayKit Character Packs (Adventurers, Skeletons) by Kay Lousberg, CC0. See `assets/models/CREDITS.md`.
+
 ## Where to go next
 
-- Real models for the figures and Magacia (`metro.config.js` already bundles `.glb` files; Godwars' model pipeline can be ported).
+- Real models for Magacia's buildings and props (the characters already use them).
 - Sound and music (`npx expo install expo-audio`).
 - More contracts, nations and biomes; enemy mages; sieges with gates and walls; named bosses with their own attacks.
 - More to do in Magacia: a training yard, rival mages, a guild hall that grows with your rank.

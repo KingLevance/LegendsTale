@@ -1,0 +1,492 @@
+/* The animated people and skeletons. Each is a KayKit character (see assets/models/CREDITS.md) with its own skeleton
+   and clips, shaded in the game's toon style, its cloth dyed, and a weapon made here put in
+   its hand. Its animation runs in two halves: the legs keep walking or running while the arms cast or swing, so the
+   mage can fire on the move. */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { glow, toon, toonRamp } from './art';
+import { ModelName, modelNow } from './models';
+
+export type CharacterKind = 'mage' | 'knight' | 'archer' | 'champion' | 'minion' | 'boneMage' | 'warlord';
+
+const MODEL_OF: Record<CharacterKind, ModelName> = {
+  mage: 'mage',
+  knight: 'knight',
+  archer: 'rogueHooded',
+  champion: 'barbarian',
+  minion: 'skeletonMinion',
+  boneMage: 'skeletonMage',
+  warlord: 'skeletonWarrior',
+};
+
+export const CHARACTER_MODELS: ModelName[] = [...new Set(Object.values(MODEL_OF))];
+
+/** The models are 2.6 units tall without hats; the game's figures about 2.1. */
+const MODEL_SCALE = 0.8;
+
+/**
+ * Where each model's cloth colour sits in its texture (a grid of colour swatches, 8 across and 4 down: u0, v0, u1, v1).
+ * Those swatches take the dye colour: a mage's robe and hat, a soldier's tabard and cape.
+ */
+const DYE_AREAS: Partial<Record<ModelName, [number, number, number, number][]>> = {
+  mage: [[0, 0.25, 0.25, 0.5]],
+  knight: [
+    [0, 0.25, 0.125, 0.5],
+    [0.25, 0.5, 0.375, 0.75],
+  ],
+  barbarian: [
+    [0, 0.25, 0.25, 0.5],
+    [0.25, 0.5, 0.375, 0.75],
+  ],
+  rogueHooded: [
+    [0, 0.25, 0.25, 0.5],
+    [0.125, 0.5, 0.25, 0.75],
+  ],
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+// Getting a model ready, once: body parts merged into one mesh, clips split into upper and lower halves.
+
+interface Prepared {
+  scene: THREE.Group;
+  upper: Map<string, THREE.AnimationClip>;
+  lower: Map<string, THREE.AnimationClip>;
+}
+const prepared = new Map<ModelName, Prepared | null>();
+
+function prepare(name: ModelName): Prepared | null {
+  if (prepared.has(name)) return prepared.get(name)!;
+  const gltf = modelNow(name);
+  if (!gltf) return null;
+  let out: Prepared | null = null;
+  try {
+    const scene = gltf.scene;
+    scene.updateMatrixWorld(true);
+    mergeSkinnedParts(scene);
+    // The bones of the upper body: the spine and everything hung from it (arms, head).
+    const upperBones = new Set<string>();
+    scene.getObjectByName('spine')?.traverse((o) => upperBones.add(o.name));
+    const upper = new Map<string, THREE.AnimationClip>();
+    const lower = new Map<string, THREE.AnimationClip>();
+    for (const clip of gltf.animations) {
+      const isUpper = (t: THREE.KeyframeTrack) => upperBones.has(t.name.slice(0, t.name.lastIndexOf('.')));
+      upper.set(clip.name, new THREE.AnimationClip(clip.name + '#up', clip.duration, clip.tracks.filter(isUpper)));
+      lower.set(clip.name, new THREE.AnimationClip(clip.name + '#low', clip.duration, clip.tracks.filter((t) => !isUpper(t))));
+    }
+    out = { scene, upper, lower };
+  } catch (e) {
+    console.warn(`could not prepare model ${name}`, e);
+  }
+  prepared.set(name, out);
+  return out;
+}
+
+/**
+ * The arms, legs, body and head are separate skinned meshes on one skeleton: one mesh draws them in one go. Each part
+ * comes with its own inverse bind matrices (its compression is folded into them), so each part's vertices are first
+ * moved into the frame of the first part's skin.
+ */
+function mergeSkinnedParts(scene: THREE.Group) {
+  const byMat = new Map<THREE.Material, THREE.SkinnedMesh[]>();
+  scene.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh || Array.isArray(m.material)) return;
+    const list = byMat.get(m.material) ?? [];
+    list.push(m);
+    byMat.set(m.material, list);
+  });
+  const toFloat = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => {
+    const out = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
+    return new THREE.BufferAttribute(out, a.itemSize);
+  };
+  const toUint16 = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => {
+    const out = new Uint16Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
+    return new THREE.BufferAttribute(out, a.itemSize);
+  };
+  for (const parts of byMat.values()) {
+    if (parts.length < 2) continue;
+    const first = parts[0];
+    const ref = first.skeleton;
+    const ok = parts.every(
+      (p) => p.parent === first.parent && p.matrix.equals(first.matrix) && p.bindMatrix.equals(first.bindMatrix) && p.skeleton.bones.length === ref.bones.length && p.skeleton.bones.every((b, i) => b === ref.bones[i]),
+    );
+    if (!ok) continue;
+    const refInv0 = ref.boneInverses[0].clone().invert();
+    const geos: THREE.BufferGeometry[] = [];
+    let consistent = true;
+    for (const p of parts) {
+      // ref.inverse[i] * M = p.inverse[i] for every bone: M carries this part's vertices into the reference's frame.
+      const M = refInv0.clone().multiply(p.skeleton.boneInverses[0]);
+      for (let i = 1; i < ref.bones.length && consistent; i++) {
+        const check = ref.boneInverses[i].clone().multiply(M);
+        consistent = check.elements.every((v, k) => Math.abs(v - p.skeleton.boneInverses[i].elements[k]) < 1e-3);
+      }
+      if (!consistent) break;
+      const src = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
+      const g = new THREE.BufferGeometry();
+      for (const k of ['position', 'normal', 'uv', 'skinWeight']) {
+        const a = src.getAttribute(k);
+        if (a) g.setAttribute(k, toFloat(a));
+      }
+      const si = src.getAttribute('skinIndex');
+      if (si) g.setAttribute('skinIndex', toUint16(si));
+      g.applyMatrix4(M);
+      geos.push(g);
+    }
+    if (!consistent) continue;
+    const merged = mergeGeometries(geos, false);
+    if (!merged) continue;
+    const mesh = new THREE.SkinnedMesh(merged, first.material);
+    mesh.name = first.name.replace(/_[A-Za-z]+$/, '') + '_Merged';
+    mesh.position.copy(first.position);
+    mesh.quaternion.copy(first.quaternion);
+    mesh.scale.copy(first.scale);
+    first.parent!.add(mesh);
+    mesh.bind(ref, first.bindMatrix);
+    for (const p of parts) p.removeFromParent();
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Materials
+
+function toonFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][]): THREE.MeshToonMaterial {
+  const s = src as THREE.MeshStandardMaterial;
+  const glowing = /glow/i.test(s.name);
+  const mat = new THREE.MeshToonMaterial({
+    color: glowing ? '#ffffff' : s.color,
+    map: s.map,
+    gradientMap: toonRamp(),
+    emissive: glowing ? new THREE.Color('#7df9ff') : new THREE.Color('#000000'),
+    emissiveIntensity: glowing ? 1.2 : 0,
+  });
+  if (dye && areas?.length && s.map) {
+    // Recolour the cloth swatches, keeping their light-to-dark shading.
+    const rects = [0, 1, 2, 3].map((i) => new THREE.Vector4(...(areas[i] ?? [-1, -1, -1, -1])));
+    const uDye = { value: new THREE.Color(dye) };
+    const uRects = { value: rects };
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uDye = uDye;
+      shader.uniforms.uRects = uRects;
+      shader.fragmentShader = 'uniform vec3 uDye;\nuniform vec4 uRects[4];\n' + shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+  {
+    float inDye = 0.0;
+    for (int i = 0; i < 4; i++) {
+      vec4 r = uRects[i];
+      inDye = max(inDye, step(r.x, vMapUv.x) * step(vMapUv.x, r.z) * step(r.y, vMapUv.y) * step(vMapUv.y, r.w));
+    }
+    float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+    diffuseColor.rgb = mix(diffuseColor.rgb, uDye * clamp(lum * 2.6 + 0.16, 0.0, 1.25), inDye);
+  }`,
+      );
+    };
+    mat.customProgramCacheKey = () => 'legendstale-dye';
+  }
+  return mat;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The halves of the animation
+
+class Layer {
+  cur: THREE.AnimationAction | null = null;
+  curName = '';
+  /** Seconds left of a one-off (a cast, a swing); while it runs, the feet don't take this half over. */
+  busy = 0;
+  /** A one-off that holds its last frame (a fall) until released. */
+  held = false;
+  constructor(private actions: Map<string, THREE.AnimationAction>) {}
+
+  has(name: string) {
+    return this.actions.has(name);
+  }
+
+  play(name: string, opts: { loop: boolean; duration?: number; fade?: number; at?: number; speed?: number }) {
+    const a = this.actions.get(name);
+    if (!a) return;
+    const clip = a.getClip();
+    const scale = opts.duration ? clip.duration / opts.duration : (opts.speed ?? 1);
+    if (a === this.cur && opts.loop) {
+      a.timeScale = scale;
+      return;
+    }
+    const fade = opts.fade ?? 0.18;
+    a.reset();
+    a.setLoop(opts.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+    a.clampWhenFinished = !opts.loop;
+    a.timeScale = scale;
+    if (opts.at !== undefined) a.time = opts.at;
+    a.play();
+    if (this.cur && this.cur !== a) this.cur.crossFadeTo(a, fade, false);
+    else if (fade > 0) a.fadeIn(fade);
+    this.cur = a;
+    this.curName = name;
+  }
+
+  time() {
+    return this.cur?.time ?? 0;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface Character {
+  root: THREE.Group;
+  /** False when the model wasn't there and the simple figure stands in. */
+  animated: boolean;
+  /** Materials to flash when hit (their emissive is free to set). */
+  flash: THREE.MeshToonMaterial[];
+  /** The glowing end of a staff, if it holds one. */
+  tip?: THREE.Mesh;
+  tipHalo?: THREE.Mesh;
+  /** The meshes that cast shadows (turned off far away). */
+  casters: THREE.Mesh[];
+  /** Feet: standing, walking, running or in the air (speed in units a second). */
+  locomote(speed: number, airborne: boolean): void;
+  /** The arms only: a cast or a swing, over this many seconds. */
+  gesture(clip: string, duration: number, opts?: { at?: number; fade?: number }): void;
+  /** The whole body: a dodge, a fall. `hold` keeps its last frame until release(). */
+  whole(clip: string, duration: number, hold?: boolean): void;
+  release(): void;
+  /** True while a gesture or whole-body move is playing. */
+  busy(): boolean;
+  update(dt: number): void;
+}
+
+export interface CharacterOpts {
+  /** Hat and cape colour (or the tabard of a nation's soldier). */
+  dye?: string;
+  /** Staff tip colour, for those who hold staffs. */
+  tip?: string;
+  /** Overall size (the sim's unit scale). */
+  scale?: number;
+  seed?: number;
+}
+
+const BASE_SPEED = { walk: 2.6, run: 5.6 };
+
+export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Character | null {
+  const name = MODEL_OF[kind];
+  const prep = prepare(name);
+  if (!prep) return null;
+  const root = new THREE.Group();
+  const body = cloneSkinned(prep.scene) as THREE.Group;
+  body.scale.setScalar(MODEL_SCALE);
+  root.add(body);
+  root.scale.setScalar(opts.scale ?? 1);
+
+  const flash: THREE.MeshToonMaterial[] = [];
+  const casters: THREE.Mesh[] = [];
+  const mats = new Map<THREE.Material, THREE.MeshToonMaterial>();
+  const areas = DYE_AREAS[name];
+  const meshes: THREE.Mesh[] = [];
+  body.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+  });
+  for (const m of meshes) {
+    const src = m.material as THREE.Material;
+    let mat = mats.get(src);
+    if (!mat) {
+      mat = toonFrom(src, opts.dye, areas);
+      mats.set(src, mat);
+      if (!/glow/i.test(src.name)) flash.push(mat);
+    }
+    m.material = mat;
+    m.castShadow = true;
+    m.receiveShadow = false;
+    m.frustumCulled = false; // a skinned mesh's bounds are its rest pose: an arm swung out would wink out at the edge
+    casters.push(m);
+  }
+
+  // Weapons in hand.
+  const right = body.getObjectByName('handslotr');
+  const left = body.getObjectByName('handslotl');
+  const held = weaponsFor(kind, opts);
+  for (const [slot, w, upright] of [
+    [right, held.right, held.upright],
+    [left, held.left, false],
+  ] as const) {
+    if (!slot || !w) continue;
+    // A hand slot's x axis runs the way the fist points (down at rest, forward in a swing): blades and crossbows go
+    // along +x; a staff is held the other way up, its head along -x.
+    const holder = new THREE.Group();
+    holder.rotation.z = upright ? Math.PI / 2 : -Math.PI / 2;
+    holder.add(w);
+    slot.add(holder);
+  }
+
+  // The animation, in two halves.
+  const mixer = new THREE.AnimationMixer(body);
+  const actionsOf = (clips: Map<string, THREE.AnimationClip>) => {
+    const out = new Map<string, THREE.AnimationAction>();
+    for (const [n, c] of clips) out.set(n, mixer.clipAction(c));
+    return out;
+  };
+  const upper = new Layer(actionsOf(prep.upper));
+  const lower = new Layer(actionsOf(prep.lower));
+  let base = '';
+  let baseSpeed = 1;
+
+  const ch: Character = {
+    root,
+    animated: true,
+    flash,
+    tip: held.tip,
+    tipHalo: held.tipHalo,
+    casters,
+    locomote(speed, airborne) {
+      let clip = 'Idle';
+      let rate = 1;
+      if (airborne) clip = 'Jump_Idle';
+      else if (speed > 3.2) {
+        clip = 'Running_A';
+        rate = Math.min(1.6, Math.max(0.7, speed / BASE_SPEED.run / (opts.scale ?? 1)));
+      } else if (speed > 0.4) {
+        clip = 'Walking_A';
+        rate = Math.min(1.5, Math.max(0.6, speed / BASE_SPEED.walk / (opts.scale ?? 1)));
+      }
+      base = clip;
+      baseSpeed = rate;
+      if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate });
+      if (upper.busy <= 0 && !upper.held) {
+        // Back in step with the legs.
+        const resync = upper.curName !== clip;
+        upper.play(clip, { loop: true, speed: rate, at: resync ? lower.time() : undefined });
+      }
+    },
+    gesture(clip, duration, o = {}) {
+      if (lower.held || !upper.has(clip)) return;
+      upper.play(clip, { loop: false, duration, fade: o.fade ?? 0.08, at: o.at });
+      upper.busy = duration * (1 - (o.at ?? 0) / Math.max(0.01, (upper.cur?.getClip().duration ?? 1)));
+    },
+    whole(clip, duration, hold = false) {
+      for (const l of [upper, lower]) {
+        l.play(clip, { loop: false, duration, fade: 0.1 });
+        l.busy = duration;
+        l.held = hold;
+      }
+    },
+    release() {
+      for (const l of [upper, lower]) {
+        l.held = false;
+        l.busy = 0;
+      }
+      lower.play(base || 'Idle', { loop: true, speed: baseSpeed, fade: 0.3 });
+      upper.play(base || 'Idle', { loop: true, speed: baseSpeed, fade: 0.3, at: lower.time() });
+    },
+    busy() {
+      return upper.busy > 0 || lower.busy > 0 || lower.held;
+    },
+    update(dt) {
+      upper.busy -= dt;
+      lower.busy -= dt;
+      mixer.update(dt);
+    },
+  };
+  // Not everyone in step.
+  ch.locomote(0, false);
+  mixer.update((opts.seed ?? 0) % 1.07);
+  return ch;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Weapons, made of a few simple shapes, each built along +y from the grip (turned to fit the hand above).
+
+const wood = () => toon('#8a5a34');
+const steel = () => toon('#d5dde8');
+const gold = () => toon('#ffd24a');
+const dark = () => toon('#4a4058');
+
+function piece(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  return m;
+}
+
+function staff(tipColor: string, crook = false) {
+  const g = new THREE.Group();
+  g.add(piece(new THREE.CylinderGeometry(0.07, 0.09, 2.7, 7), wood(), 0, 0.7, 0));
+  g.add(piece(new THREE.TorusGeometry(0.11, 0.04, 5, 10).rotateX(Math.PI / 2), gold(), 0, 1.75, 0));
+  const head = crook ? piece(new THREE.TorusGeometry(0.28, 0.07, 6, 12, Math.PI * 1.3), wood(), 0.2, 2.25, 0) : piece(new THREE.ConeGeometry(0.22, 0.45, 6).rotateZ(Math.PI), gold(), 0, 2.0, 0);
+  g.add(head);
+  const tip = piece(new THREE.IcosahedronGeometry(0.24, 1), glow(tipColor), 0, 2.35, 0);
+  tip.castShadow = false;
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8), new THREE.MeshBasicMaterial({ color: tipColor, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.position.copy(tip.position);
+  g.add(tip, halo);
+  return { g, tip, halo };
+}
+
+function sword(big = false) {
+  const g = new THREE.Group();
+  const len = big ? 2.0 : 1.4;
+  const blade = new THREE.BoxGeometry(big ? 0.28 : 0.2, len, 0.06);
+  g.add(piece(blade, steel(), 0, 0.35 + len / 2, 0));
+  g.add(piece(new THREE.ConeGeometry(big ? 0.2 : 0.14, 0.3, 4).rotateY(Math.PI / 4), steel(), 0, 0.5 + len, 0));
+  g.add(piece(new THREE.BoxGeometry(0.62, 0.12, 0.14), gold(), 0, 0.3, 0));
+  g.add(piece(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 6), dark(), 0, 0.02, 0));
+  g.add(piece(new THREE.SphereGeometry(0.1, 8, 6), gold(), 0, -0.26, 0));
+  return g;
+}
+
+function axe(big: boolean, color = '#d5dde8') {
+  const g = new THREE.Group();
+  const h = big ? 2.4 : 1.6;
+  g.add(piece(new THREE.CylinderGeometry(0.07, 0.08, h, 6), wood(), 0, h / 2 - 0.3, 0));
+  const blade = new THREE.CylinderGeometry(big ? 0.62 : 0.42, big ? 0.62 : 0.42, 0.08, 14, 1, false, -Math.PI / 2.4, Math.PI / 1.2).rotateX(Math.PI / 2).rotateY(Math.PI / 2);
+  const m = toon(color);
+  const b1 = piece(blade, m, 0, h - 0.55, 0);
+  b1.position.z = 0;
+  b1.rotation.y = Math.PI / 2;
+  const b2 = b1.clone();
+  b2.rotation.y = -Math.PI / 2;
+  g.add(b1, b2);
+  return g;
+}
+
+function shield(color: string) {
+  const g = new THREE.Group();
+  const face = piece(new THREE.CylinderGeometry(0.62, 0.62, 0.12, 16).rotateZ(Math.PI / 2), toon(color), 0.15, 0.2, 0);
+  const rim = piece(new THREE.TorusGeometry(0.62, 0.06, 5, 18).rotateY(Math.PI / 2), gold(), 0.15, 0.2, 0);
+  const boss = piece(new THREE.SphereGeometry(0.18, 10, 8), gold(), 0.24, 0.2, 0);
+  g.add(face, rim, boss);
+  return g;
+}
+
+function crossbow() {
+  const g = new THREE.Group();
+  g.add(piece(new THREE.BoxGeometry(0.14, 1.1, 0.16), wood(), 0, 0.35, 0));
+  const arms = piece(new THREE.TorusGeometry(0.6, 0.04, 5, 12, Math.PI * 0.8).rotateZ(Math.PI * 0.1), dark(), 0, 0.75, 0);
+  arms.rotation.x = Math.PI / 2;
+  g.add(arms, piece(new THREE.BoxGeometry(0.06, 0.06, 1.1), steel(), 0, 0.75, 0));
+  return g;
+}
+
+function weaponsFor(kind: CharacterKind, opts: CharacterOpts): { right?: THREE.Object3D; left?: THREE.Object3D; upright?: boolean; tip?: THREE.Mesh; tipHalo?: THREE.Mesh } {
+  switch (kind) {
+    case 'mage': {
+      const s = staff(opts.tip ?? '#9ad8ff');
+      return { right: s.g, upright: true, tip: s.tip, tipHalo: s.halo };
+    }
+    case 'boneMage': {
+      const s = staff('#7dff9a', true);
+      return { right: s.g, upright: true, tip: s.tip, tipHalo: s.halo };
+    }
+    case 'knight':
+      return { right: sword(), left: shield(opts.dye ?? '#3f7fe0') };
+    case 'champion':
+      return { right: axe(true) };
+    case 'archer':
+      return { right: crossbow() };
+    case 'minion':
+      return { right: sword() };
+    case 'warlord':
+      return { right: axe(true, '#9aa3b5'), left: shield('#3a3348') };
+  }
+}

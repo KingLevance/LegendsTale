@@ -3,6 +3,8 @@ import { ExpoWebGLRenderingContext, GLView } from 'expo-gl';
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '../ui/theme';
+import { CHARACTER_MODELS } from './characters';
+import { preloadModels } from './models';
 import { createRenderer } from './renderer';
 import type { WorldRuntime } from './runtime';
 import { Look, WorldScene } from './scene';
@@ -10,17 +12,24 @@ import { Look, WorldScene } from './scene';
 function GameCanvasInner({ runtime, look }: { runtime: WorldRuntime; look: Look }) {
   const raf = useRef<number | null>(null);
   const sceneRef = useRef<WorldScene | null>(null);
+  const alive = useRef(true);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
       if (raf.current !== null) cancelAnimationFrame(raf.current);
       sceneRef.current?.dispose();
-    },
-    [],
-  );
+    };
+  }, []);
 
-  const onContextCreate = (gl: ExpoWebGLRenderingContext) => {
+  const onContextCreate = async (gl: ExpoWebGLRenderingContext) => {
+    // The characters load first (quickly after the first time); if they take too long, the simple figures stand in.
+    await Promise.race([preloadModels(CHARACTER_MODELS), new Promise((r) => setTimeout(r, 20000))]);
+    if (!alive.current) return;
+    setLoading(false);
     try {
       const renderer = createRenderer(gl);
       const ws = new WorldScene(runtime.sim, look, gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -60,6 +69,11 @@ function GameCanvasInner({ runtime, look }: { runtime: WorldRuntime; look: Look 
   return (
     <>
       <GLView style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} msaaSamples={0} />
+      {loading && !error && (
+        <View style={styles.error} pointerEvents="none">
+          <Text style={styles.errorTitle}>Summoning…</Text>
+        </View>
+      )}
       {error && (
         <View style={styles.error} pointerEvents="none">
           <Text style={styles.errorTitle}>The 3D world couldn’t start</Text>

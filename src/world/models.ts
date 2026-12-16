@@ -1,0 +1,116 @@
+/* Loads the 3D characters (KayKit Adventurers and Skeletons by Kay Lousberg, CC0: see assets/models/CREDITS.md). Works
+   the same on a phone as on the web: the file's bytes are read straight from the bundle, and its texture (a JPEG) is
+   decoded here in JavaScript, because a phone's 3D view has no image decoder. Each model loads once and is shared. */
+import { Asset } from 'expo-asset';
+import { File } from 'expo-file-system';
+import { decode as decodeJpeg } from 'jpeg-js';
+import { Platform } from 'react-native';
+import * as THREE from 'three';
+import { GLTF, GLTFLoader, GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
+
+/* eslint-disable @typescript-eslint/no-require-imports */
+export const MODEL_FILES = {
+  mage: require('../../assets/models/a_mage.glb'),
+  knight: require('../../assets/models/a_knight.glb'),
+  barbarian: require('../../assets/models/a_barbarian.glb'),
+  rogueHooded: require('../../assets/models/a_rogue_hooded.glb'),
+  skeletonMinion: require('../../assets/models/a_skeleton_minion.glb'),
+  skeletonMage: require('../../assets/models/a_skeleton_mage.glb'),
+  skeletonWarrior: require('../../assets/models/a_skeleton_warrior.glb'),
+} as const;
+/* eslint-enable @typescript-eslint/no-require-imports */
+
+export type ModelName = keyof typeof MODEL_FILES;
+
+// GLTFLoader reads a GLB's JSON with TextDecoder, which not every JavaScript engine on a phone has.
+const g = globalThis as { TextDecoder?: unknown };
+if (typeof g.TextDecoder === 'undefined') {
+  g.TextDecoder = class {
+    decode(input?: ArrayBufferView | ArrayBuffer): string {
+      if (!input) return '';
+      const bytes = input instanceof ArrayBuffer ? new Uint8Array(input) : new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+      let out = '';
+      for (let i = 0; i < bytes.length; ) {
+        const b = bytes[i++];
+        let c = b;
+        if (b >= 0xf0) c = ((b & 7) << 18) | ((bytes[i++] & 63) << 12) | ((bytes[i++] & 63) << 6) | (bytes[i++] & 63);
+        else if (b >= 0xe0) c = ((b & 15) << 12) | ((bytes[i++] & 63) << 6) | (bytes[i++] & 63);
+        else if (b >= 0xc0) c = ((b & 31) << 6) | (bytes[i++] & 63);
+        out += String.fromCodePoint(c);
+      }
+      return out;
+    }
+  };
+}
+
+/** Decodes a model's JPEG texture into raw pixels the GPU takes as they are. */
+function jpegTextures(parser: GLTFParser) {
+  return {
+    name: 'LEGENDSTALE_jpeg_textures',
+    loadTexture(index: number): Promise<THREE.Texture> | null {
+      const json = parser.json as { textures: { source?: number }[]; images: { bufferView?: number; mimeType?: string }[] };
+      const def = json.textures[index];
+      const img = def.source !== undefined ? json.images[def.source] : undefined;
+      if (!img || img.bufferView === undefined || img.mimeType !== 'image/jpeg') return null;
+      return parser.getDependency('bufferView', img.bufferView).then((buf: ArrayBuffer) => {
+        const raw = decodeJpeg(new Uint8Array(buf), { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 256 });
+        const tex = new THREE.DataTexture(raw.data as Uint8Array, raw.width, raw.height, THREE.RGBAFormat);
+        tex.flipY = false; // glTF's texture coordinates start at the image's top row, as the decoded rows do
+        tex.colorSpace = THREE.SRGBColorSpace;
+        // The KayKit textures are palettes of flat swatches: sharp sampling keeps the colours clean.
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        tex.needsUpdate = true;
+        return tex;
+      });
+    },
+  };
+}
+
+const loader = new GLTFLoader();
+loader.register(jpegTextures);
+
+async function readBytes(source: number): Promise<ArrayBuffer> {
+  const asset = Asset.fromModule(source);
+  if (Platform.OS === 'web') return (await fetch(asset.uri)).arrayBuffer();
+  await asset.downloadAsync();
+  return new File(asset.localUri ?? asset.uri).arrayBuffer();
+}
+
+const loading = new Map<ModelName, Promise<GLTF>>();
+const ready = new Map<ModelName, GLTF>();
+
+export function loadModel(name: ModelName): Promise<GLTF> {
+  let p = loading.get(name);
+  if (!p) {
+    p = readBytes(MODEL_FILES[name])
+      .then((bytes) => loader.parseAsync(bytes, ''))
+      .then((gltf) => {
+        ready.set(name, gltf);
+        return gltf;
+      });
+    p.catch((e) => console.warn(`model ${name} failed to load`, e));
+    loading.set(name, p);
+  }
+  return p;
+}
+
+/** The model if it has loaded (null if not, or if it failed: the game then draws its simple figure instead). */
+export function modelNow(name: ModelName): GLTF | null {
+  return ready.get(name) ?? null;
+}
+
+/** Load models (a few at a time); resolves when all have finished or failed. */
+export async function preloadModels(names: ModelName[], onProgress?: (done: number, total: number) => void): Promise<void> {
+  const list = [...new Set(names)];
+  const total = list.length;
+  let done = 0;
+  const next = async (): Promise<void> => {
+    const n = list.shift();
+    if (!n) return;
+    await loadModel(n).catch(() => {});
+    onProgress?.(++done, total);
+    return next();
+  };
+  await Promise.all([next(), next(), next()]);
+}
