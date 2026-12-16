@@ -1,5 +1,5 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
-import { CONTRACT_BY_ID, CONTRACTS, RANKS, ROBES, SCHOOLS, SPELLS, STAFFS } from './content';
+import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, RANKS, ROBES, SCHOOLS, SPELLS, STAFFS } from './content';
 import { rng } from './rng';
 import type { Action, ContractDef, GameState, Hero, Payout, School } from './types';
 
@@ -80,8 +80,9 @@ function withLog(state: GameState, ...lines: string[]): GameState {
 /** Spend gold on something not yet owned, if the hero's rank allows it. */
 function buy<T extends string>(state: GameState, owned: T[], def: { id: T; name: string; price: number; rank: number }, add: (hero: Hero) => Hero): GameState {
   const { hero } = state;
-  if (owned.includes(def.id) || hero.gold < def.price || rankOf(hero.renown) < def.rank) return state;
-  return withLog({ ...state, hero: add({ ...hero, gold: hero.gold - def.price }) }, `Bought ${def.name}.`);
+  const price = FREE_GEAR ? 0 : def.price;
+  if (owned.includes(def.id) || hero.gold < price || (!FREE_GEAR && rankOf(hero.renown) < def.rank)) return state;
+  return withLog({ ...state, hero: add({ ...hero, gold: hero.gold - price }) }, FREE_GEAR ? `Took ${def.name}.` : `Bought ${def.name}.`);
 }
 
 /** Work out what a finished contract pays. Defeat still pays a little: you showed up. */

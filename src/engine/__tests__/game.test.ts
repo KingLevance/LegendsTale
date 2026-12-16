@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { CONTRACT_BY_ID, CONTRACTS, RANKS, SPELLS } from '../content';
+import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, RANKS, ROBES, SPELLS, STAFFS } from '../content';
 import { battleStats, contractLock, newGame, rankOf, reduce } from '../game';
 import { deserialize, serialize } from '../saveFormat';
 import type { GameState } from '../types';
@@ -14,7 +14,19 @@ describe('game rules', () => {
     expect(rankOf(s.hero.renown)).toBe(0);
   });
 
-  it('buys gear only when affordable, unowned and of the right rank', () => {
+  // While gear is free for playtesting, anything can be taken at no cost; otherwise it's bought with gold and rank.
+  (FREE_GEAR ? it : it.skip)('while gear is free, a new mage can take everything at no cost', () => {
+    let s = newGame(1, 'Aria', 'fire');
+    for (const w of Object.values(STAFFS)) s = reduce(s, { type: 'buyStaff', id: w.id });
+    for (const r of Object.values(ROBES)) s = reduce(s, { type: 'buyRobe', id: r.id });
+    for (const sp of Object.values(SPELLS)) s = reduce(s, { type: 'buySpell', id: sp.id });
+    expect(s.hero.gold).toBe(newGame(1, 'Aria', 'fire').hero.gold);
+    expect(s.hero.staffs.length).toBe(Object.keys(STAFFS).length);
+    expect(s.hero.robes.length).toBe(Object.keys(ROBES).length);
+    expect(s.hero.spells.length).toBe(Object.keys(SPELLS).length);
+  });
+
+  (FREE_GEAR ? it.skip : it)('buys gear only when affordable, unowned and of the right rank', () => {
     let s = newGame(1, 'Aria', 'fire');
     expect(reduce(s, { type: 'buyStaff', id: 'oakstaff' })).toBe(s); // 60 gold, costs 200
     s = { ...s, hero: { ...s.hero, gold: 5000 } };

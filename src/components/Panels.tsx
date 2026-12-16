@@ -3,7 +3,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, NATIONS, RANKS, ROBES, SPELLS, STAFFS } from '../engine/content';
+import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, FREE_GEAR, NATIONS, RANKS, ROBES, SPELLS, STAFFS } from '../engine/content';
 import { battleStats, contractLock, rankOf } from '../engine/game';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { SPELL_ICON, STATION_ICON } from '../ui/icons';
@@ -40,6 +40,8 @@ function Window({ title, subtitle, right, onClose, children }: { title: string; 
 
 /** Buy, or say plainly why not. */
 function BuyButton({ hero, price, rank, onBuy }: { hero: Hero; price: number; rank: number; onBuy: () => void }) {
+  // While gear is free (for playtesting), everything can simply be taken.
+  if (FREE_GEAR) return <Btn label="Take · free" kind="primary" onPress={onBuy} />;
   if (rankOf(hero.renown) < rank) return <Text style={styles.locked}>🔒 {RANKS[rank].name}</Text>;
   return <Btn label={`Buy · ${price}g`} kind="primary" disabled={hero.gold < price} onPress={onBuy} />;
 }

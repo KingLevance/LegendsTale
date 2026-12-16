@@ -2,6 +2,10 @@
    game reads from these tables. */
 import type { ContractDef, NationDef, NationId, RankDef, RobeDef, RobeId, School, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind } from './types';
 
+/** Playtesting: every staff, grimoire, sword, spell and robe is free and unlocked at any rank. Set to false to bring
+    back gold prices and rank locks (the prices and ranks below are kept as they are). */
+export const FREE_GEAR = true;
+
 export const RANKS: RankDef[] = [
   { name: 'Novice', renown: 0 },
   { name: 'Apprentice', renown: 120 },
