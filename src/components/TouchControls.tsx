@@ -17,6 +17,11 @@ interface Btn {
 }
 
 const STICK_RADIUS = 56;
+/** Radians of camera turn per point dragged: about a half turn across a phone held sideways. */
+const LOOK_YAW = 0.0042;
+const LOOK_PITCH = 0.003;
+/** Finger jitter smaller than this (in points) doesn't move the camera. */
+const LOOK_DEADZONE = 0.6;
 
 /** The staff button sits under the right thumb, with the spells fanned around it. */
 function layoutButtons(width: number, height: number, right: number, bottom: number): Btn[] {
@@ -90,8 +95,11 @@ export function TouchControls({ input, hud, spellIcons }: { input: Input; hud: H
         i.moveY = -dy / STICK_RADIUS;
         setStick({ ox: s.ox, oy: s.oy, dx, dy });
       } else if (s.kind === 'look' || s.id === 'cast') {
-        i.camYaw -= (t.pageX - s.x) * 0.008;
-        i.camPitch += (t.pageY - s.y) * 0.005;
+        const dx = t.pageX - s.x;
+        const dy = t.pageY - s.y;
+        if (Math.abs(dx) + Math.abs(dy) < LOOK_DEADZONE) continue;
+        i.camYaw -= dx * LOOK_YAW;
+        i.camPitch += dy * LOOK_PITCH;
         clampCamera(i);
         s.x = t.pageX;
         s.y = t.pageY;

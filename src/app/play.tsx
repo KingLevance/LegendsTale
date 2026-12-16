@@ -80,5 +80,5 @@ export default function PlayScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
+  root: { flex: 1, backgroundColor: colors.bg, overflow: 'hidden', touchAction: 'none' } as object,
 });

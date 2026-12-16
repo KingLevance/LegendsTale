@@ -3,11 +3,18 @@ import '../installErrors';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { dismissProblem, useProblem } from '../errors';
 import { GameProvider } from '../store/GameProvider';
 import { colors } from '../ui/theme';
 import { applyUpdate, useUpdateReady } from '../updates';
+
+// On the web, a drag on the game must never scroll the page, pull to refresh, select text or bounce.
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  const style = document.createElement('style');
+  style.textContent = 'html,body{overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow:hidden}input{-webkit-user-select:text;user-select:text}';
+  document.head.appendChild(style);
+}
 
 function ProblemBanner() {
   const p = useProblem();
@@ -36,7 +43,12 @@ export default function RootLayout() {
     <GameProvider>
       <View style={styles.root}>
         <StatusBar hidden />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade' }} />
+        {/* No swipe-back: on a phone held sideways, a camera drag that starts near the left edge would otherwise be read as
+            "go back" and pull the game off screen (and cancel the drag halfway). */}
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade', gestureEnabled: false, fullScreenGestureEnabled: false }}>
+          {/* While playing, iOS hides the home bar so it doesn't sit over the controls. */}
+          <Stack.Screen name="play" options={{ autoHideHomeIndicator: true }} />
+        </Stack>
         <UpdateBanner />
         <ProblemBanner />
       </View>
