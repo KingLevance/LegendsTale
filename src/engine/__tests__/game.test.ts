@@ -1,40 +1,97 @@
 import { describe, expect, it } from '@jest/globals';
-import { heroStats, newGame, reduce, xpToNext } from '../game';
+import { CONTRACT_BY_ID, CONTRACTS, RANKS, SPELLS } from '../content';
+import { battleStats, contractLock, newGame, rankOf, reduce } from '../game';
 import { deserialize, serialize } from '../saveFormat';
+import type { GameState } from '../types';
+
+const win = (s: GameState, contract: string, kills = 10) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills, loot: 0 } });
 
 describe('game rules', () => {
-  it('starts a hero at level 1 with full health', () => {
-    const s = newGame(1, ' Aria ', 'warrior');
+  it('starts a mage with their school’s spell in the first slot', () => {
+    const s = newGame(1, ' Aria ', 'frost');
     expect(s.hero.name).toBe('Aria');
-    expect(s.hero.level).toBe(1);
-    expect(s.hero.hp).toBe(heroStats(s.hero).maxHp);
+    expect(s.hero.loadout.spells).toEqual(['frostshard', null, null]);
+    expect(rankOf(s.hero.renown)).toBe(0);
   });
 
-  it('gives XP and gold for a kill, and levels up', () => {
-    let s = newGame(1, 'Aria', 'mage');
+  it('buys gear only when affordable, unowned and of the right rank', () => {
+    let s = newGame(1, 'Aria', 'fire');
+    expect(reduce(s, { type: 'buyStaff', id: 'oakstaff' })).toBe(s); // 60 gold, costs 200
+    s = { ...s, hero: { ...s.hero, gold: 5000 } };
+    expect(reduce(s, { type: 'buyStaff', id: 'archstaff' })).toBe(s); // needs Magus
     const before = s;
-    s = reduce(s, { type: 'enemyDefeated', enemy: 'bandit' });
-    expect(before.hero.kills).toBe(0); // never mutates
-    expect(s.hero.kills).toBe(1);
-    expect(s.hero.gold).toBe(15);
-    for (let i = 0; i < 5; i++) s = reduce(s, { type: 'enemyDefeated', enemy: 'bandit' });
-    expect(s.hero.level).toBeGreaterThan(1);
-    expect(s.hero.xp).toBeLessThan(xpToNext(s.hero.level));
+    s = reduce(s, { type: 'buyStaff', id: 'oakstaff' });
+    expect(before.hero.staffs).toEqual(['wand']); // never mutates
+    expect(s.hero.gold).toBe(4800);
+    expect(s.hero.loadout.staff).toBe('oakstaff');
+    expect(battleStats(s.hero).power).toBeGreaterThan(battleStats(before.hero).power);
+    expect(reduce(s, { type: 'buyStaff', id: 'oakstaff' })).toBe(s);
+    s = reduce(s, { type: 'buySpell', id: 'mend' });
+    expect(s.hero.loadout.spells).toEqual(['firebolt', 'mend', null]);
   });
 
-  it('falling costs half your gold and restores health', () => {
-    let s = newGame(1, 'Aria', 'ranger');
-    s = { ...s, hero: { ...s.hero, gold: 40 } };
-    s = reduce(s, { type: 'heroHit', damage: 9999 });
-    expect(s.hero.gold).toBe(20);
-    expect(s.hero.hp).toBe(heroStats(s.hero).maxHp);
+  it('keeps a spell in one slot only', () => {
+    let s = newGame(1, 'Aria', 'fire');
+    s = reduce(s, { type: 'setSpell', slot: 2, id: 'firebolt' });
+    expect(s.hero.loadout.spells).toEqual([null, null, 'firebolt']);
+    expect(reduce(s, { type: 'setSpell', slot: 0, id: 'meteor' })).toBe(s); // not owned
   });
 
-  it('round-trips a save and rejects junk', () => {
-    const s = reduce(newGame(7, 'Aria', 'warrior'), { type: 'newDay' });
+  it('pays for contracts, less for a defeat, and records wins', () => {
+    const s = newGame(1, 'Aria', 'storm');
+    const c = CONTRACT_BY_ID.border;
+    const won = win(s, 'border', 0);
+    expect(won.hero.gold).toBe(s.hero.gold + c.pay);
+    expect(won.hero.completed.border).toBe(1);
+    expect(won.lastPayout?.victory).toBe(true);
+    const lost = reduce(s, { type: 'contractFinished', result: { contract: 'border', victory: false, kills: 0, loot: 0 } });
+    expect(lost.hero.gold).toBe(s.hero.gold + Math.round(c.pay * 0.25));
+    expect(lost.hero.completed.border).toBeUndefined();
+    expect(reduce(won, { type: 'dismissPayout' }).lastPayout).toBeNull();
+  });
+
+  it('opens harder contracts through rank and earlier wins', () => {
+    let s = newGame(1, 'Aria', 'fire');
+    expect(contractLock(s.hero, CONTRACT_BY_ID.border)).toBeNull();
+    expect(contractLock(s.hero, CONTRACT_BY_ID.dunes)).toMatch(/Apprentice/);
+    for (let i = 0; i < 4 && rankOf(s.hero.renown) < 1; i++) s = win(s, 'border');
+    expect(RANKS[rankOf(s.hero.renown)].name).toBe('Apprentice');
+    expect(contractLock(s.hero, CONTRACT_BY_ID.dunes)).toBeNull();
+    expect(contractLock(s.hero, CONTRACT_BY_ID.pass)).not.toBeNull();
+  });
+
+  it('can be played through to the last contract', () => {
+    let s = newGame(3, 'Aria', 'fire');
+    for (const c of CONTRACTS) {
+      // Repeat the best open contract until this one opens (as a player would grind).
+      for (let i = 0; i < 60 && contractLock(s.hero, c); i++) {
+        const open = CONTRACTS.filter((o) => !contractLock(s.hero, o));
+        s = win(s, open[open.length - 1].id, 15);
+      }
+      expect(contractLock(s.hero, c)).toBeNull();
+      s = win(s, c.id, 15);
+    }
+    expect(s.hero.completed.sundering).toBe(1);
+    expect(s.hero.level).toBeGreaterThan(5);
+  });
+
+  it('only ever drops gear the hero’s rank could buy', () => {
+    let drops = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = win(newGame(seed, 'Aria', 'fire'), 'border');
+      if (!s.lastPayout?.drop) continue;
+      drops++;
+      const spell = Object.values(SPELLS).find((x) => x.name === s.lastPayout?.drop);
+      if (spell) expect(spell.rank).toBeLessThanOrEqual(1);
+    }
+    expect(drops).toBeGreaterThan(3);
+  });
+
+  it('round-trips a save and rejects junk and old versions', () => {
+    const s = win(newGame(7, 'Aria', 'frost'), 'bog');
     expect(deserialize(serialize(s))).toEqual(s);
     expect(deserialize('not json')).toBeNull();
-    expect(deserialize('{"version":99}')).toBeNull();
+    expect(deserialize('{"version":1,"hero":{"classId":"warrior"}}')).toBeNull();
     expect(deserialize(null)).toBeNull();
   });
 });

@@ -42,14 +42,22 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## This project
 
-LegendsTale is a landscape, real-time 3D action RPG (Expo SDK 57, Expo Router, three.js on expo-gl).
+LegendsTale is a landscape, real-time 3D game (Expo SDK 57, Expo Router, three.js on expo-gl). You are a mage for hire:
+in the hub city of Magacia you buy staffs, spells and robes and take contracts at the Guild Board; a contract teleports
+you into a battle (an army front with banners and reinforcements, or a raid of monster waves and a boss); pay, renown
+and spoils raise your rank and open harder contracts. The look is rounded, bright and cartoony: keep it light and fun.
 
 - `src/engine/` is the game rules as a pure, deterministic reducer (`reduce(state, action)`). No React or React Native
-  imports here except `save.ts`, so everything else runs under Jest. Content (classes, creatures) lives in `content.ts`.
-- `src/world/` is the real-time world. `sim.ts` (movement, AI, combat) and `terrain.ts` are plain TypeScript and tested;
-  `scene.ts` draws them with three.js; `runtime.ts` turns sim events into reducer actions; `GameCanvas.tsx` runs the
-  frame loop. The sim never imports three.js, and the scene never changes the sim.
+  imports here except `save.ts`, so everything else runs under Jest. All content (spells, staffs, robes, ranks, nations,
+  unit kinds, contracts) lives in `content.ts`: adding a contract or a spell should mostly be a new row there.
+- `src/world/` is the real-time world. `sim.ts` (movement, casting, soldier AI, banners, waves) and `arena.ts` (the hub
+  and battlefields) are plain TypeScript and tested; `art.ts` and `scene.ts` draw them with three.js; `runtime.ts` turns
+  sim events into reducer actions; `GameCanvas.tsx` runs the frame loop. The sim never imports three.js, and the scene
+  never changes the sim.
+- `src/world/__tests__/bot.test.ts` has a bot play every contract. If you change combat numbers, run it with
+  `BOT_REPORT=1 npx jest bot` to see how long battles take; it also catches battles that can never end.
 - Touch input is a single full-screen layer (`src/components/TouchControls.tsx`) because React Native gives only one
   responder at a time; keyboard and mouse on web are in `src/world/keyboard.ts`. Both write into the shared `Input`.
 - When `GameState` changes shape, bump `version` and migrate in `src/engine/saveFormat.ts`, or old saves are dropped.
+- Original characters, names and art only: the references are for genre and feel, not things to copy.
 - Run `npm test`, `npx tsc --noEmit` and `npx expo lint` before declaring a task done.

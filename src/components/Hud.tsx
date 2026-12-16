@@ -1,59 +1,188 @@
-/* The heads-up display over the world: health, level and experience, gold, the day, and the latest news. */
+/* The heads-up displays over the world: one for Magacia (who you are, what you can afford, who's nearby to talk to)
+   and one for battle (health and mana, how the fight is going, news from the field). */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CLASSES } from '../engine/content';
-import { heroStats, xpToNext } from '../engine/game';
-import type { GameState } from '../engine/types';
-import { colors, hud, radius, spacing } from '../ui/theme';
+import { NATIONS, RANKS } from '../engine/content';
+import { rankOf, xpToNext } from '../engine/game';
+import type { ContractDef, GameState } from '../engine/types';
+import { STATION_ICON } from '../ui/icons';
+import { colors, hud as hudTheme, radius, spacing } from '../ui/theme';
+import type { HudSnapshot } from '../world/runtime';
 
-function Bar({ value, max, color }: { value: number; max: number; color: string }) {
+function Bar({ value, max, color, height = 9 }: { value: number; max: number; color: string; height?: number }) {
   return (
-    <View style={styles.bar}>
+    <View style={[styles.bar, { height, borderRadius: height / 2 }]}>
       <View style={[styles.fill, { width: `${Math.max(0, Math.min(1, value / max)) * 100}%`, backgroundColor: color }]} />
     </View>
   );
 }
 
-export function Hud({ state, onMenu }: { state: GameState; onMenu: () => void }) {
+function Frame({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
-  const { hero } = state;
-  const stats = heroStats(hero);
   return (
-    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { paddingTop: insets.top + spacing.sm, paddingLeft: insets.left + spacing.md, paddingRight: insets.right + spacing.md }]}>
-      <View pointerEvents="box-none" style={styles.top}>
-        <View style={styles.panel} pointerEvents="none">
-          <Text style={styles.name}>
-            {hero.name} · Lv {hero.level} {CLASSES[hero.classId].name}
-          </Text>
-          <Bar value={hero.hp} max={stats.maxHp} color={colors.hp} />
-          <Text style={styles.small}>
-            HP {hero.hp}/{stats.maxHp}
-          </Text>
-          <Bar value={hero.xp} max={xpToNext(hero.level)} color={colors.xp} />
-          <Text style={styles.small}>
-            Gold {hero.gold} · Kills {hero.kills} · Day {state.day}
-          </Text>
-        </View>
-        <Pressable onPress={onMenu} style={styles.menu} accessibilityRole="button" accessibilityLabel="Menu">
-          <Text style={styles.menuText}>☰</Text>
-        </Pressable>
-      </View>
-      <Text style={styles.log} pointerEvents="none" numberOfLines={1}>
-        {state.log[0]}
-      </Text>
+    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { paddingTop: insets.top + spacing.sm, paddingLeft: insets.left + spacing.md, paddingRight: insets.right + spacing.md, paddingBottom: insets.bottom + spacing.sm }]}>
+      {children}
     </View>
   );
 }
 
+function CornerButton({ label, onPress, text }: { label: string; onPress: () => void; text: string }) {
+  return (
+    <Pressable onPress={onPress} style={styles.corner} accessibilityRole="button" accessibilityLabel={label}>
+      <Text style={styles.cornerText}>{text}</Text>
+    </Pressable>
+  );
+}
+
+export function HubHud({ state, hud, onTalk, onMenu }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void }) {
+  const { hero } = state;
+  const rank = rankOf(hero.renown);
+  const next = RANKS[rank + 1];
+  return (
+    <Frame>
+      <View pointerEvents="box-none" style={styles.top}>
+        <View style={styles.panel} pointerEvents="none">
+          <Text style={styles.name}>
+            {hero.name} · {RANKS[rank].name}
+          </Text>
+          <Bar value={hero.renown - RANKS[rank].renown} max={next ? next.renown - RANKS[rank].renown : 1} color={colors.trim} />
+          <Text style={styles.small}>{next ? `Renown ${hero.renown} / ${next.renown} to ${next.name}` : `Renown ${hero.renown} · the highest rank`}</Text>
+          <Bar value={hero.xp} max={xpToNext(hero.level)} color={colors.accent} height={6} />
+          <Text style={styles.small}>
+            Level {hero.level} · <Text style={{ color: colors.gold }}>{hero.gold} gold</Text>
+          </Text>
+        </View>
+        <View pointerEvents="none" style={styles.place}>
+          <Text style={styles.placeName}>MAGACIA</Text>
+          <Text style={styles.small}>City of mages for hire</Text>
+        </View>
+        <CornerButton label="Menu" onPress={onMenu} text="☰" />
+      </View>
+      <View pointerEvents="box-none" style={styles.bottomCenter}>
+        {hud.near ? (
+          <Pressable onPress={onTalk} style={styles.talk} accessibilityRole="button" accessibilityLabel={`Visit ${hud.near.name}`}>
+            <Text style={styles.talkText}>
+              {STATION_ICON[hud.near.id]} {hud.near.name}
+            </Text>
+            <Text style={styles.small}>Tap to talk to {hud.near.keeper}</Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.hint} pointerEvents="none">
+            Visit the shops, then take a contract at the Guild Board.
+          </Text>
+        )}
+      </View>
+    </Frame>
+  );
+}
+
+function Banner({ owner, progress, mine, theirs }: { owner: -1 | 0 | 1; progress: number; mine: string; theirs: string }) {
+  const side = progress >= 0 ? mine : theirs;
+  return (
+    <View style={[styles.pip, { borderColor: owner === 0 ? mine : owner === 1 ? theirs : '#ddd' }]}>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${Math.abs(progress) * 100}%`, backgroundColor: side }} />
+    </View>
+  );
+}
+
+export function BattleHud({ hud, contract, onRetreat }: { hud: HudSnapshot; contract: ContractDef; onRetreat: () => void }) {
+  const mine = NATIONS[contract.employer];
+  const theirs = contract.enemy ? NATIONS[contract.enemy] : null;
+  return (
+    <Frame>
+      <View pointerEvents="box-none" style={styles.top}>
+        <View style={[styles.panel, { width: 190 }]} pointerEvents="none">
+          <Bar value={hud.hp} max={hud.maxHp} color={colors.hp} height={11} />
+          <Text style={styles.small}>
+            Health {hud.hp}/{hud.maxHp}
+            {hud.shield > 0 ? `  🛡️ ${hud.shield}` : ''}
+          </Text>
+          <Bar value={hud.mana} max={hud.maxMana} color={colors.mana} />
+          <Text style={styles.small}>
+            Mana {hud.mana}/{hud.maxMana}
+          </Text>
+        </View>
+
+        <View pointerEvents="none" style={styles.score}>
+          {hud.tickets && theirs ? (
+            <>
+              <View style={styles.scoreRow}>
+                <Text style={[styles.side, { color: mine.color }]} numberOfLines={1}>
+                  {mine.name}
+                </Text>
+                <Text style={styles.count}>{hud.tickets[0]}</Text>
+                <View style={styles.pips}>
+                  {hud.points.map((p, i) => (
+                    <Banner key={i} owner={p.owner} progress={p.progress} mine={mine.color} theirs={theirs.color} />
+                  ))}
+                </View>
+                <Text style={styles.count}>{hud.tickets[1]}</Text>
+                <Text style={[styles.side, { color: theirs.color, textAlign: 'right' }]} numberOfLines={1}>
+                  {theirs.name}
+                </Text>
+              </View>
+              <View style={styles.scoreRow}>
+                <View style={{ flex: 1 }}>
+                  <Bar value={hud.tickets[0]} max={hud.reserves} color={mine.color} height={6} />
+                </View>
+                <View style={{ width: 8 }} />
+                <View style={{ flex: 1, transform: [{ scaleX: -1 }] }}>
+                  <Bar value={hud.tickets[1]} max={hud.reserves} color={theirs.color} height={6} />
+                </View>
+              </View>
+            </>
+          ) : (
+            <Text style={styles.count}>
+              Wave {hud.wave}/{hud.waves} · {hud.foesLeft} left · {'♥'.repeat(Math.max(0, hud.lives))}
+            </Text>
+          )}
+          {hud.feed.map((line, i) => (
+            <Text key={`${i}${line}`} style={[styles.feed, { opacity: 1 - i * 0.3 }]} numberOfLines={1}>
+              {line}
+            </Text>
+          ))}
+        </View>
+
+        <View style={{ alignItems: 'flex-end', gap: 4 }} pointerEvents="box-none">
+          <CornerButton label="Retreat" onPress={onRetreat} text="🏳️" />
+          <Text style={[styles.small, hudTheme.shadow]} pointerEvents="none">
+            ☠ {hud.kills} · <Text style={{ color: colors.gold }}>{hud.loot}g</Text>
+          </Text>
+        </View>
+      </View>
+      {hud.down > 0 && !hud.over && (
+        <View pointerEvents="none" style={styles.down}>
+          <Text style={styles.downTitle}>You’re down!</Text>
+          <Text style={styles.small}>{hud.tickets || hud.lives > 0 ? `Back on your feet in ${Math.ceil(hud.down)}…` : 'Out of lives.'}</Text>
+        </View>
+      )}
+    </Frame>
+  );
+}
+
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  panel: { backgroundColor: hud.panel, borderColor: hud.rim, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, width: 230, gap: 3 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
+  panel: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, width: 236, gap: 3 },
   name: { color: colors.text, fontWeight: '800', fontSize: 13 },
   small: { color: colors.muted, fontSize: 11 },
-  bar: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 4 },
-  menu: { backgroundColor: hud.panel, borderColor: hud.rim, borderWidth: 1, borderRadius: radius.md, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  menuText: { color: colors.text, fontSize: 20 },
-  log: { color: colors.text, fontSize: 13, marginTop: spacing.sm, alignSelf: 'center', ...hud.shadow },
+  bar: { backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' },
+  fill: { height: '100%' },
+  place: { alignItems: 'center' },
+  placeName: { color: colors.trim, fontWeight: '900', fontSize: 18, letterSpacing: 4, ...hudTheme.shadow },
+  corner: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  cornerText: { color: colors.text, fontSize: 20 },
+  bottomCenter: { position: 'absolute', left: 0, right: 0, bottom: 18, alignItems: 'center' },
+  talk: { backgroundColor: 'rgba(138,106,31,0.92)', borderColor: colors.trim, borderWidth: 2, borderRadius: radius.lg, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, alignItems: 'center' },
+  talkText: { color: colors.text, fontWeight: '800', fontSize: 15 },
+  hint: { color: colors.text, fontSize: 13, ...hudTheme.shadow },
+  score: { flex: 1, maxWidth: 420, alignItems: 'center', gap: 3 },
+  scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch' },
+  side: { flex: 1, fontWeight: '800', fontSize: 11, ...hudTheme.shadow },
+  count: { color: colors.text, fontWeight: '900', fontSize: 15, ...hudTheme.shadow },
+  pips: { flexDirection: 'row', gap: 4 },
+  pip: { width: 16, height: 20, borderRadius: 4, borderWidth: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
+  feed: { color: colors.text, fontSize: 12, ...hudTheme.shadow },
+  down: { position: 'absolute', top: '40%', left: 0, right: 0, alignItems: 'center' },
+  downTitle: { color: colors.hp, fontSize: 26, fontWeight: '900', ...hudTheme.shadow },
 });

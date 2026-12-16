@@ -1,67 +1,192 @@
 /* Every type the game rules use. The engine is plain TypeScript with no React Native imports, so it runs under Jest
    as-is and the real-time world (src/world) can report what happens to it as Actions. */
 
-export type ClassId = 'warrior' | 'mage' | 'ranger';
-export type EnemyId = 'mossling' | 'wolf' | 'bandit';
+export type School = 'fire' | 'frost' | 'storm';
+export type Element = School | 'arcane';
+export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'frostshard' | 'frostnova' | 'spark' | 'chainlightning' | 'mend' | 'ward';
+export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff';
+export type RobeId = 'traveler' | 'battlerobe' | 'runedmantle' | 'regalia';
+export type NationId = 'aurelia' | 'drakmoor' | 'verdane' | 'frostmark';
+export type Biome = 'plains' | 'desert' | 'snow' | 'ruins';
+export type UnitKind = 'soldier' | 'archer' | 'brute' | 'fiend' | 'spitter' | 'boss';
 
-export interface Stats {
-  maxHp: number;
-  atk: number;
-  def: number;
-  /** Run speed, world units a second. */
-  spd: number;
-}
+/** How a spell behaves when cast. */
+export type SpellKind =
+  | 'bolt' // one fast missile
+  | 'blast' // a missile that bursts, hurting everything nearby
+  | 'nova' // a burst around the caster
+  | 'chain' // strikes a target, then leaps to others close by
+  | 'heal' // mends the caster and nearby allies
+  | 'ward'; // a shield that soaks up damage for a while
 
-export interface ClassDef {
-  id: ClassId;
+export interface SpellDef {
+  id: SpellId;
   name: string;
   description: string;
-  base: Stats;
-  /** Added to the base stats at each level after the first. */
-  growth: Stats;
+  element: Element;
+  kind: SpellKind;
+  /** Damage (or healing, or shield strength) as a multiple of the caster's power. */
+  potency: number;
+  mana: number;
+  cooldown: number;
+  /** Burst or chain reach, in metres (0 for single-target). */
+  radius: number;
+  /** How many extra targets a chain leaps to. */
+  jumps: number;
+  price: number;
+  /** Rank (index into RANKS) needed to buy it. */
+  rank: number;
 }
 
-export interface EnemyDef {
-  id: EnemyId;
+export interface StaffDef {
+  id: StaffId;
   name: string;
-  maxHp: number;
-  atk: number;
-  def: number;
-  spd: number;
-  /** How far away it notices you. */
-  sight: number;
-  xp: number;
-  gold: number;
-  /** Body colour and size in the world. */
+  description: string;
+  element: Element;
+  /** Base damage of everything you cast. */
+  power: number;
+  /** Seconds between staff bolts (the free basic attack). */
+  rate: number;
+  price: number;
+  rank: number;
+}
+
+export interface RobeDef {
+  id: RobeId;
+  name: string;
+  description: string;
+  hp: number;
+  mana: number;
+  /** Damage taken is reduced by this much, flat. */
+  ward: number;
   color: string;
+  price: number;
+  rank: number;
+}
+
+export interface RankDef {
+  name: string;
+  /** Renown needed to hold this rank. */
+  renown: number;
+}
+
+export interface NationDef {
+  id: NationId;
+  name: string;
+  /** Banner colour: soldiers, flags and HUD. */
+  color: string;
+  motto: string;
+}
+
+export interface UnitDef {
+  kind: UnitKind;
+  name: string;
+  hp: number;
+  damage: number;
+  speed: number;
+  /** Attack reach: short for melee, long for those who shoot. */
+  range: number;
+  /** Seconds between attacks. */
+  rate: number;
+  ranged: boolean;
   scale: number;
+  /** Renown-worthy kill value (also gold per kill). */
+  bounty: number;
+}
+
+export type ContractKind =
+  | 'front' // join an army: two sides, reinforcements, banners to capture
+  | 'raid'; // a small warband against waves of monsters and a boss
+
+export interface ContractDef {
+  id: string;
+  name: string;
+  description: string;
+  kind: ContractKind;
+  tier: number;
+  /** Rank (index into RANKS) needed to take it. */
+  rank: number;
+  employer: NationId;
+  /** Fronts only: the army you face. */
+  enemy?: NationId;
+  biome: Biome;
+  /** Soldiers on the field per side (front), or allies in your warband (raid). */
+  allies: number;
+  enemies: number;
+  /** Fronts: reinforcements each side can spend. Raids: number of waves. */
+  reserves: number;
+  /** Multiplies enemy health and damage. */
+  difficulty: number;
+  pay: number;
+  renown: number;
+  xp: number;
+}
+
+export interface Loadout {
+  staff: StaffId;
+  robe: RobeId;
+  /** Three spell slots; null is an empty slot. */
+  spells: [SpellId | null, SpellId | null, SpellId | null];
 }
 
 export interface Hero {
   name: string;
-  classId: ClassId;
+  school: School;
   level: number;
   /** Experience towards the next level. */
   xp: number;
-  hp: number;
   gold: number;
+  /** Fame as a mage for hire: raises your rank. */
+  renown: number;
   kills: number;
+  staffs: StaffId[];
+  robes: RobeId[];
+  spells: SpellId[];
+  loadout: Loadout;
+  /** How many times each contract has been won. */
+  completed: Record<string, number>;
+}
+
+export interface ContractResult {
+  contract: string;
+  victory: boolean;
+  kills: number;
+  /** Gold picked up on the field. */
+  loot: number;
+}
+
+/** What the last contract paid, for the results screen. */
+export interface Payout {
+  contract: string;
+  victory: boolean;
+  gold: number;
+  renown: number;
+  xp: number;
+  kills: number;
+  /** A piece of gear found in the spoils, if any. */
+  drop: string | null;
+  levelsGained: number;
+  rankUp: string | null;
 }
 
 export interface GameState {
-  /** Bump when the save format changes (see save.ts). */
-  version: 1;
+  /** Bump when the save format changes (see saveFormat.ts). */
+  version: 2;
   seed: number;
   hero: Hero;
-  /** In-game days survived. */
-  day: number;
+  /** Contracts taken so far (also varies the spoils). */
+  outings: number;
+  lastPayout: Payout | null;
   /** Newest first, capped. */
   log: string[];
 }
 
 export type Action =
-  | { type: 'enemyDefeated'; enemy: EnemyId }
-  | { type: 'heroHit'; damage: number }
-  | { type: 'heal'; amount: number }
-  | { type: 'rest' }
-  | { type: 'newDay' };
+  | { type: 'buyStaff'; id: StaffId }
+  | { type: 'buyRobe'; id: RobeId }
+  | { type: 'buySpell'; id: SpellId }
+  | { type: 'equipStaff'; id: StaffId }
+  | { type: 'equipRobe'; id: RobeId }
+  | { type: 'setSpell'; slot: 0 | 1 | 2; id: SpellId | null }
+  | { type: 'contractFinished'; result: ContractResult }
+  | { type: 'dismissPayout' };

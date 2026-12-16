@@ -1,17 +1,19 @@
-/* Title screen: continue your adventure, or name a new hero and pick a class. */
+/* Title screen: continue your career, or name a new mage and pick a school of magic. */
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CLASSES } from '../engine/content';
-import type { ClassId } from '../engine/types';
+import { RANKS, SCHOOLS, SPELLS } from '../engine/content';
+import { rankOf } from '../engine/game';
+import type { School } from '../engine/types';
 import { useGame } from '../store/GameProvider';
+import { SPELL_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 
 export default function TitleScreen() {
   const { state, loading, startNewGame, abandonGame } = useGame();
   const [name, setName] = useState('');
-  const [classId, setClassId] = useState<ClassId>('warrior');
+  const [school, setSchool] = useState<School>('fire');
   const insets = useSafeAreaInsets();
 
   if (loading) {
@@ -23,26 +25,29 @@ export default function TitleScreen() {
   }
 
   const begin = () => {
-    startNewGame(name, classId);
+    startNewGame(name, school);
     router.push('/play');
   };
 
   return (
-    <ScrollView style={styles.bg} contentContainerStyle={[styles.scroll, { paddingTop: insets.top + spacing.xl, paddingLeft: insets.left + spacing.xl, paddingRight: insets.right + spacing.xl }]}>
+    <ScrollView style={styles.bg} contentContainerStyle={[styles.scroll, { paddingTop: insets.top + spacing.lg, paddingLeft: insets.left + spacing.xl, paddingRight: insets.right + spacing.xl }]}>
       <Text style={styles.title}>LEGENDSTALE</Text>
-      <Text style={styles.tagline}>Every legend starts somewhere.</Text>
+      <Text style={styles.tagline}>Mage for hire. Wars fought, fees negotiable.</Text>
 
       {state && (
         <View style={styles.card}>
           <Text style={styles.heading}>
-            Continue as {state.hero.name}, level {state.hero.level} {CLASSES[state.hero.classId].name}
+            {state.hero.name}, {RANKS[rankOf(state.hero.renown)].name} of the {SCHOOLS[state.hero.school].name}
+          </Text>
+          <Text style={styles.choiceText}>
+            Level {state.hero.level} · {state.hero.gold} gold · {state.hero.kills} foes felled
           </Text>
           <View style={styles.row}>
-            <Pressable style={[styles.button, styles.primary]} onPress={() => router.push('/play')}>
+            <Pressable style={[styles.button, styles.primary]} onPress={() => router.push('/play')} accessibilityRole="button">
               <Text style={styles.buttonText}>Continue</Text>
             </Pressable>
-            <Pressable style={styles.button} onPress={abandonGame}>
-              <Text style={styles.buttonText}>Abandon save</Text>
+            <Pressable style={styles.button} onPress={abandonGame} accessibilityRole="button">
+              <Text style={styles.buttonText}>Retire this mage</Text>
             </Pressable>
           </View>
         </View>
@@ -50,20 +55,23 @@ export default function TitleScreen() {
 
       {!state && (
         <View style={styles.card}>
-          <Text style={styles.heading}>A new legend</Text>
-          <TextInput value={name} onChangeText={setName} placeholder="Your hero's name" placeholderTextColor={colors.muted} style={styles.input} maxLength={20} />
+          <Text style={styles.heading}>A new mage arrives in Magacia</Text>
+          <TextInput value={name} onChangeText={setName} placeholder="Your mage's name" placeholderTextColor={colors.muted} style={styles.input} maxLength={20} />
           <View style={styles.row}>
-            {Object.values(CLASSES).map((c) => (
-              <Pressable key={c.id} onPress={() => setClassId(c.id)} style={[styles.choice, classId === c.id && styles.choiceActive]}>
-                <Text style={styles.choiceName}>{c.name}</Text>
-                <Text style={styles.choiceText}>{c.description}</Text>
-                <Text style={styles.choiceStats}>
-                  HP {c.base.maxHp} · ATK {c.base.atk} · DEF {c.base.def}
-                </Text>
-              </Pressable>
-            ))}
+            {(Object.keys(SCHOOLS) as School[]).map((id) => {
+              const s = SCHOOLS[id];
+              return (
+                <Pressable key={id} onPress={() => setSchool(id)} style={[styles.choice, school === id && { borderColor: s.color, backgroundColor: colors.border }]} accessibilityRole="button" accessibilityLabel={s.name}>
+                  <Text style={[styles.choiceName, { color: s.color }]}>
+                    {SPELL_ICON[s.spell]} {s.name}
+                  </Text>
+                  <Text style={styles.choiceText}>{s.description}</Text>
+                  <Text style={styles.choiceStats}>{SPELLS[s.spell].description}</Text>
+                </Pressable>
+              );
+            })}
           </View>
-          <Pressable style={[styles.button, styles.primary, { alignSelf: 'center' }]} onPress={begin}>
+          <Pressable style={[styles.button, styles.primary, { alignSelf: 'center' }]} onPress={begin} accessibilityRole="button">
             <Text style={styles.buttonText}>Begin</Text>
           </Pressable>
         </View>
@@ -77,17 +85,16 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   scroll: { paddingBottom: spacing.xl, alignItems: 'center' },
   title: { color: colors.trim, fontSize: 34, fontWeight: '900', letterSpacing: 6 },
-  tagline: { color: colors.muted, marginBottom: spacing.lg },
-  card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, width: '100%', maxWidth: 760 },
+  tagline: { color: colors.muted, marginBottom: spacing.md },
+  card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, width: '100%', maxWidth: 780 },
   heading: { color: colors.text, fontSize: 16, fontWeight: '700' },
   row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   input: { backgroundColor: colors.surfaceAlt, color: colors.text, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: 15 },
-  choice: { flex: 1, minWidth: 180, backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: 4 },
-  choiceActive: { borderColor: colors.trim },
-  choiceName: { color: colors.text, fontWeight: '800', fontSize: 15 },
+  choice: { flex: 1, minWidth: 180, backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderWidth: 2, borderRadius: radius.md, padding: spacing.md, gap: 4 },
+  choiceName: { fontWeight: '800', fontSize: 15 },
   choiceText: { color: colors.muted, fontSize: 12 },
   choiceStats: { color: colors.accent, fontSize: 11 },
   button: { backgroundColor: colors.surfaceAlt, borderRadius: radius.md, paddingHorizontal: spacing.xl, paddingVertical: spacing.md },
-  primary: { backgroundColor: '#8a6a1f' },
+  primary: { backgroundColor: '#9a7420' },
   buttonText: { color: colors.text, fontWeight: '700' },
 });

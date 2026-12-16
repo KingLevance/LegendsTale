@@ -2,13 +2,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { newGame, reduce } from '../engine/game';
 import { clearSave, loadGame, saveGame } from '../engine/save';
-import type { Action, ClassId, GameState } from '../engine/types';
+import type { Action, GameState, School } from '../engine/types';
 
 interface GameContextValue {
   state: GameState | null;
   loading: boolean;
   dispatch: (action: Action) => void;
-  startNewGame: (name: string, classId: ClassId) => void;
+  startNewGame: (name: string, school: School) => void;
   abandonGame: () => void;
 }
 
@@ -45,8 +45,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => (prev ? reduce(prev, action) : prev));
   }, []);
 
-  const startNewGame = useCallback((name: string, classId: ClassId) => {
-    setState(newGame(Date.now() % 2147483647, name, classId));
+  const startNewGame = useCallback((name: string, school: School) => {
+    setState(newGame(Date.now() % 2147483647, name, school));
   }, []);
 
   const abandonGame = useCallback(() => {

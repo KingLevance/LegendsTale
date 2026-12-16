@@ -1,57 +1,198 @@
 import { describe, expect, it } from '@jest/globals';
-import { heroStats } from '../../engine/game';
+import { battleStats, newGame } from '../../engine/game';
+import type { Loadout } from '../../engine/types';
 import { makeInput } from '../input';
-import { makeSim, step, SimEvent } from '../sim';
-import { CAMP, makeTerrain } from '../terrain';
+import { aimTarget, makeBattleSim, makeHubSim, Sim, SimEvent, step } from '../sim';
 
-const stats = heroStats({ classId: 'warrior', level: 1 });
+const hero = newGame(1, 'Aria', 'fire').hero;
+const stats = battleStats(hero);
+const loadout: Loadout = { staff: 'wand', robe: 'traveler', spells: ['firebolt', 'frostnova', 'spark'] };
+const run = (sim: Sim, input = makeInput(), seconds = 1, s = stats) => {
+  const events: SimEvent[] = [];
+  for (let i = 0; i < seconds * 30; i++) events.push(...step(sim, input, s, loadout, 1 / 30));
+  return events;
+};
+/** Stand one enemy right where the camera looks (camYaw 0 looks towards -z) and clear the rest away. */
+const duel = (contract = 'border') => {
+  const sim = makeBattleSim(contract, 5, stats);
+  const foe = sim.units.find((u) => u.team === 1)!;
+  sim.units = [foe];
+  sim.arena.obstacles.length = 0;
+  Object.assign(foe, { x: sim.player.x, z: sim.player.z - 10, state: 'windup', timer: 999 }); // holds still
+  foe.y = sim.arena.heightAt(foe.x, foe.z);
+  return { sim, foe };
+};
 
-describe('world simulation', () => {
-  it('is the same world for the same seed', () => {
-    const a = makeSim(makeTerrain(42));
-    const b = makeSim(makeTerrain(42));
-    expect(a.enemies.map((e) => [e.def.id, e.x, e.z])).toEqual(b.enemies.map((e) => [e.def.id, e.x, e.z]));
-    expect(a.enemies.length).toBeGreaterThan(10);
-    expect(a.enemies.every((e) => Math.hypot(e.x - CAMP.x, e.z - CAMP.z) > CAMP.radius)).toBe(true);
-  });
-
-  it('moves the hero forward, away from the camera', () => {
-    const sim = makeSim(makeTerrain(1), 0);
-    const input = makeInput(); // camYaw 0: the camera sits on +z looking towards -z
-    input.moveY = 1;
-    const z0 = sim.player.z;
-    for (let i = 0; i < 30; i++) step(sim, input, stats, 1 / 30);
-    expect(sim.player.z).toBeLessThan(z0 - 3);
-  });
-
-  it('kills a creature in front of the hero and reports it', () => {
-    const sim = makeSim(makeTerrain(1), 1);
-    const e = sim.enemies[0];
-    const p = sim.player;
-    Object.assign(e, { x: p.x + Math.sin(p.yaw) * 1.5, z: p.z + Math.cos(p.yaw) * 1.5, hp: 1, state: 'recover', timer: 5 });
+describe('Magacia', () => {
+  it('lets you walk up to a station and talk', () => {
+    const sim = makeHubSim(stats);
+    expect(sim.battle).toBeNull();
+    const board = sim.arena.stations.find((s) => s.id === 'contracts')!;
+    sim.player.x = board.x;
+    sim.player.z = board.z + 2;
     const input = makeInput();
-    input.attack = true;
-    const events: SimEvent[] = [];
-    for (let i = 0; i < 30; i++) events.push(...step(sim, input, stats, 1 / 30));
-    expect(events).toContainEqual({ type: 'killed', enemy: e.def.id });
-    expect(e.state).toBe('dead');
+    input.interact = true;
+    const events = step(sim, input, stats, loadout, 1 / 30);
+    expect(events).toEqual([{ type: 'interact', station: board }]);
+    expect(input.interact).toBe(false);
   });
 
-  it('a creature that winds up next to you lands its blow unless you dash', () => {
-    const run = (dash: boolean) => {
-      const sim = makeSim(makeTerrain(1), 1);
-      const e = sim.enemies[0];
-      sim.player.x = 40;
-      sim.player.z = 40;
-      Object.assign(e, { x: 41, z: 40, state: 'windup', timer: 0.1 });
-      const input = makeInput();
-      input.dash = dash;
-      input.moveX = dash ? -1 : 0;
-      const events: SimEvent[] = [];
-      for (let i = 0; i < 6; i++) events.push(...step(sim, input, stats, 1 / 30));
-      return events.some((ev) => ev.type === 'hurt');
-    };
-    expect(run(false)).toBe(true);
-    expect(run(true)).toBe(false);
+  it('keeps you inside the plaza and out of the fountain', () => {
+    const sim = makeHubSim(stats);
+    const input = makeInput();
+    input.moveY = 1; // towards -z, through the fountain at the centre
+    run(sim, input, 20);
+    expect(Math.hypot(sim.player.x, sim.player.z)).toBeLessThanOrEqual(sim.arena.halfX);
+    expect(sim.arena.obstacles.every((o) => Math.hypot(o.x - sim.player.x, o.z - sim.player.z) >= o.r)).toBe(true);
+  });
+});
+
+describe('battle', () => {
+  it('musters both sides and is the same battle for the same seed', () => {
+    const a = makeBattleSim('border', 9, stats);
+    const b = makeBattleSim('border', 9, stats);
+    expect(a.units.filter((u) => u.team === 0).length).toBe(8);
+    expect(a.units.filter((u) => u.team === 1).length).toBe(8);
+    expect(a.arena.obstacles).toEqual(b.arena.obstacles);
+    expect(a.battle!.points.map((p) => p.owner)).toEqual([0, -1, 1]);
+  });
+
+  it('aims at the foe in front of the camera and staff bolts kill it', () => {
+    const { sim, foe } = duel();
+    expect(aimTarget(sim, 0)).toBe(foe);
+    expect(aimTarget(sim, Math.PI)).toBeNull();
+    foe.hp = 15;
+    const input = makeInput();
+    input.cast = true;
+    run(sim, input, 2);
+    expect(foe.state).toBe('dead');
+    expect(sim.battle!.kills).toBe(1);
+    expect(sim.battle!.tickets[1]).toBe(54);
+  });
+
+  it('spells cost mana, go on cooldown and do their thing', () => {
+    const { sim, foe } = duel();
+    const input = makeInput();
+    input.spells[0] = true; // firebolt
+    run(sim, input, 0.5);
+    expect(sim.player.mana).toBeLessThan(stats.maxMana);
+    expect(sim.player.spellCd[0]).toBeGreaterThan(0);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+    expect(foe.burn).toBeGreaterThan(0);
+    // Frost Nova reaches only what's close, and slows it.
+    const hp = foe.hp;
+    input.spells[1] = true;
+    step(sim, input, stats, loadout, 1 / 30);
+    expect(foe.slow).toBe(0);
+    foe.z = sim.player.z - 4;
+    foe.y = sim.arena.heightAt(foe.x, foe.z);
+    sim.player.spellCd[1] = 0;
+    input.spells[1] = true;
+    step(sim, input, stats, loadout, 1 / 30);
+    expect(foe.hp).toBeLessThan(hp);
+    expect(foe.slow).toBeGreaterThan(0);
+  });
+
+  it('missiles lead a moving target', () => {
+    const { sim, foe } = duel();
+    Object.assign(foe, { z: sim.player.z - 25, state: 'move', target: null, retarget: 99, hp: 1e6, maxHp: 1e6 });
+    // March it sideways across the view for a moment so it has a velocity, then fire.
+    const goal = sim.battle!.points;
+    goal.forEach((pt) => Object.assign(pt, { x: 35, z: foe.z, owner: -1, progress: 0 }));
+    foe.x = -8;
+    run(sim, makeInput(), 0.5);
+    expect(Math.abs(foe.vx)).toBeGreaterThan(3);
+    const input = makeInput();
+    input.spells[0] = true;
+    run(sim, input, 1);
+    expect(foe.hp).toBeLessThan(1e6);
+  });
+
+  it('lightning fizzles for free with nothing to strike', () => {
+    const { sim, foe } = duel();
+    foe.state = 'dead';
+    const input = makeInput();
+    input.spells[2] = true;
+    step(sim, input, stats, loadout, 1 / 30);
+    expect(sim.player.mana).toBe(stats.maxMana);
+    expect(sim.player.spellCd[2]).toBe(0);
+  });
+
+  it('blink carries you forward and makes you untouchable for a moment', () => {
+    const { sim } = duel();
+    const z0 = sim.player.z;
+    const input = makeInput();
+    input.blink = true;
+    step(sim, input, stats, loadout, 1 / 30);
+    expect(sim.player.z).toBeLessThan(z0 - 7);
+    expect(sim.player.safe).toBeGreaterThan(0);
+  });
+
+  it('a fallen mage costs reinforcements and comes back', () => {
+    const { sim, foe } = duel();
+    Object.assign(foe, { x: sim.player.x + 1, z: sim.player.z, state: 'windup', timer: 0.05, target: 'player', damage: 9999, retarget: 99 });
+    run(sim, makeInput(), 0.2);
+    expect(sim.player.down).toBeGreaterThan(0);
+    expect(sim.battle!.tickets[0]).toBe(53);
+    foe.state = 'dead';
+    foe.timer = 99;
+    run(sim, makeInput(), 6);
+    expect(sim.player.down).toBe(0);
+    expect(sim.player.hp).toBe(stats.maxHp);
+  });
+
+  it('a front is won when the enemy runs out of reinforcements', () => {
+    const { sim } = duel();
+    sim.battle!.tickets[1] = 0;
+    const events = run(sim, makeInput(), 0.1);
+    expect(events).toContainEqual({ type: 'finished', result: { contract: 'border', victory: true, kills: 0, loot: 0 } });
+    expect(events.filter((e) => e.type === 'finished').length).toBe(1); // reported once
+  });
+
+  it('armies fight it out on their own and someone wins', () => {
+    const sim = makeBattleSim('border', 3, stats);
+    sim.player.x = 38; // stand aside
+    sim.player.z = 70;
+    let result: SimEvent | undefined;
+    for (let i = 0; i < 900 && !result; i++) result = run(sim, makeInput(), 1).find((e) => e.type === 'finished');
+    expect(result).toBeDefined();
+    expect(sim.battle!.tickets[0] + sim.battle!.tickets[1]).toBeLessThan(110);
+  });
+
+  it('a raid sends waves, ends with a boss, and is won by clearing them', () => {
+    const sim = makeBattleSim('bog', 4, stats);
+    const b = sim.battle!;
+    expect(b.wave).toBe(1);
+    expect(sim.units.some((u) => u.def.kind === 'boss')).toBe(false);
+    const strong = { ...stats, maxHp: 1e6 };
+    sim.player.hp = 1e6;
+    let done: SimEvent | undefined;
+    for (let i = 0; i < 200 && !done; i++) {
+      for (const u of sim.units) if (u.team === 1 && u.state !== 'dead') Object.assign(u, { hp: 1, burn: 1, burnDps: 100 }); // they burn away
+      if (b.wave === b.waves) expect(sim.units.some((u) => u.def.kind === 'boss')).toBe(true);
+      done = run(sim, makeInput(), 1, strong).find((e) => e.type === 'finished');
+    }
+    expect(b.wave).toBe(3);
+    expect(b.kills).toBeGreaterThan(15); // burning counts as yours
+    expect(done).toMatchObject({ type: 'finished', result: { victory: true } });
+  });
+
+  it('a raid is lost when your lives run out', () => {
+    const sim = makeBattleSim('bog', 4, stats);
+    sim.player.lives = 1;
+    sim.units = sim.units.filter((u) => u.team === 1);
+    for (const u of sim.units) Object.assign(u, { x: sim.player.x + 1, z: sim.player.z, damage: 9999 });
+    const events = run(sim, makeInput(), 4);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'finished', result: expect.objectContaining({ victory: false }) }));
+  });
+});
+
+describe('obstacles', () => {
+  it('nothing stays stuck inside a rock, however it got there', () => {
+    const sim = makeBattleSim('bog', 22, stats);
+    const rock = sim.arena.obstacles[0];
+    for (const u of sim.units) Object.assign(u, { x: rock.x + 0.1, z: rock.z });
+    run(sim, makeInput(), 1);
+    for (const u of sim.units) if (u.state !== 'dead') expect(Math.hypot(u.x - rock.x, u.z - rock.z)).toBeGreaterThanOrEqual(rock.r);
   });
 });

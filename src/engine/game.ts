@@ -1,69 +1,165 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
-import { CLASSES, ENEMIES } from './content';
-import type { Action, ClassId, GameState, Hero, Stats } from './types';
+import { CONTRACT_BY_ID, CONTRACTS, RANKS, ROBES, SCHOOLS, SPELLS, STAFFS } from './content';
+import { rng } from './rng';
+import type { Action, ContractDef, GameState, Hero, Payout, School } from './types';
 
 const LOG_LIMIT = 30;
 
 /** Experience needed to go from `level` to the next. */
 export function xpToNext(level: number): number {
-  return Math.round(40 * Math.pow(level, 1.5));
+  return Math.round(60 * Math.pow(level, 1.5));
 }
 
-/** The hero's stats at their current level. */
-export function heroStats(hero: Pick<Hero, 'classId' | 'level'>): Stats {
-  const { base, growth } = CLASSES[hero.classId];
+/** Index into RANKS for an amount of renown. */
+export function rankOf(renown: number): number {
+  let r = 0;
+  for (let i = 0; i < RANKS.length; i++) if (renown >= RANKS[i].renown) r = i;
+  return r;
+}
+
+export interface BattleStats {
+  maxHp: number;
+  maxMana: number;
+  /** Mana regained each second. */
+  manaRegen: number;
+  /** Base damage of everything cast. */
+  power: number;
+  /** Flat reduction of damage taken. */
+  ward: number;
+  /** Seconds between staff bolts. */
+  rate: number;
+  speed: number;
+}
+
+/** What the hero brings to a fight: level, staff and robe together. */
+export function battleStats(hero: Pick<Hero, 'level' | 'loadout'>): BattleStats {
+  const staff = STAFFS[hero.loadout.staff];
+  const robe = ROBES[hero.loadout.robe];
   const n = hero.level - 1;
   return {
-    maxHp: base.maxHp + growth.maxHp * n,
-    atk: base.atk + growth.atk * n,
-    def: base.def + growth.def * n,
-    spd: base.spd + growth.spd * n,
+    maxHp: 100 + 14 * n + robe.hp,
+    maxMana: 100 + 6 * n + robe.mana,
+    manaRegen: 6 + 0.4 * n,
+    power: Math.round(staff.power * (1 + 0.07 * n) * 10) / 10,
+    ward: robe.ward,
+    rate: staff.rate,
+    speed: 7,
   };
 }
 
-/** Damage after defence; always at least 1. */
-export function damageAfterDefence(atk: number, def: number): number {
-  return Math.max(1, Math.round(atk - def * 0.5));
+/** Why a contract can't be taken yet, or null if it can. */
+export function contractLock(hero: Pick<Hero, 'renown' | 'completed'>, c: ContractDef): string | null {
+  if (rankOf(hero.renown) < c.rank) return `Requires the rank of ${RANKS[c.rank].name}`;
+  if (c.tier > 1 && !CONTRACTS.some((o) => o.tier === c.tier - 1 && (hero.completed[o.id] ?? 0) > 0)) return `Win a tier ${c.tier - 1} contract first`;
+  return null;
 }
 
-export function newGame(seed: number, name: string, classId: ClassId): GameState {
-  const hero: Hero = { name: name.trim() || 'Wanderer', classId, level: 1, xp: 0, hp: 0, gold: 0, kills: 0 };
-  hero.hp = heroStats(hero).maxHp;
-  return { version: 1, seed, hero, day: 1, log: [`${hero.name} the ${CLASSES[classId].name} sets out.`] };
+export function newGame(seed: number, name: string, school: School): GameState {
+  const first = SCHOOLS[school].spell;
+  const hero: Hero = {
+    name: name.trim() || 'Wanderer',
+    school,
+    level: 1,
+    xp: 0,
+    gold: 60,
+    renown: 0,
+    kills: 0,
+    staffs: ['wand'],
+    robes: ['traveler'],
+    spells: [first],
+    loadout: { staff: 'wand', robe: 'traveler', spells: [first, null, null] },
+    completed: {},
+  };
+  return { version: 2, seed, hero, outings: 0, lastPayout: null, log: [`${hero.name} arrives in Magacia, wand for hire.`] };
 }
 
 function withLog(state: GameState, ...lines: string[]): GameState {
   return { ...state, log: [...lines.reverse(), ...state.log].slice(0, LOG_LIMIT) };
 }
 
-export function reduce(state: GameState, action: Action): GameState {
-  switch (action.type) {
-    case 'enemyDefeated': {
-      const e = ENEMIES[action.enemy];
-      let hero: Hero = { ...state.hero, xp: state.hero.xp + e.xp, gold: state.hero.gold + e.gold, kills: state.hero.kills + 1 };
-      const lines = [`Defeated a ${e.name}: +${e.xp} XP, +${e.gold} gold.`];
-      while (hero.xp >= xpToNext(hero.level)) {
-        hero = { ...hero, xp: hero.xp - xpToNext(hero.level), level: hero.level + 1 };
-        hero.hp = heroStats(hero).maxHp; // a level up heals fully
-        lines.push(`Level up! ${hero.name} is now level ${hero.level}.`);
+/** Spend gold on something not yet owned, if the hero's rank allows it. */
+function buy<T extends string>(state: GameState, owned: T[], def: { id: T; name: string; price: number; rank: number }, add: (hero: Hero) => Hero): GameState {
+  const { hero } = state;
+  if (owned.includes(def.id) || hero.gold < def.price || rankOf(hero.renown) < def.rank) return state;
+  return withLog({ ...state, hero: add({ ...hero, gold: hero.gold - def.price }) }, `Bought ${def.name}.`);
+}
+
+/** Work out what a finished contract pays. Defeat still pays a little: you showed up. */
+function settle(state: GameState, c: ContractDef, victory: boolean, kills: number, loot: number): { hero: Hero; payout: Payout } {
+  const share = victory ? 1 : 0.25;
+  // Repeat work pays less renown: fame comes from new deeds.
+  const repeat = victory && (state.hero.completed[c.id] ?? 0) > 0 ? 0.5 : 1;
+  const gold = Math.round(c.pay * share) + loot;
+  const renown = Math.round(c.renown * share * repeat) + kills * c.tier;
+  const xp = Math.round(c.xp * share) + kills * 4 * c.tier;
+  let hero: Hero = { ...state.hero, gold: state.hero.gold + gold, renown: state.hero.renown + renown, xp: state.hero.xp + xp, kills: state.hero.kills + kills };
+  const rankBefore = rankOf(state.hero.renown);
+  let levelsGained = 0;
+  while (hero.xp >= xpToNext(hero.level)) {
+    hero = { ...hero, xp: hero.xp - xpToNext(hero.level), level: hero.level + 1 };
+    levelsGained++;
+  }
+  // Spoils: a win may turn up a piece of gear you don't own yet, never above what your new rank could buy.
+  let drop: string | null = null;
+  if (victory) {
+    hero = { ...hero, completed: { ...hero.completed, [c.id]: (hero.completed[c.id] ?? 0) + 1 } };
+    const random = rng(state.seed + state.outings * 7919);
+    const rank = rankOf(hero.renown);
+    if (random() < 0.3 + 0.05 * c.tier) {
+      const pool = [
+        ...Object.values(STAFFS).filter((s) => !hero.staffs.includes(s.id) && s.rank <= rank && s.rank <= c.tier),
+        ...Object.values(ROBES).filter((r) => !hero.robes.includes(r.id) && r.rank <= rank && r.rank <= c.tier),
+        ...Object.values(SPELLS).filter((s) => !hero.spells.includes(s.id) && s.rank <= rank && s.rank <= c.tier && s.price > 0),
+      ];
+      const found = pool[Math.floor(random() * pool.length)];
+      if (found) {
+        drop = found.name;
+        if (found.id in STAFFS) hero = { ...hero, staffs: [...hero.staffs, found.id as Hero['staffs'][number]] };
+        else if (found.id in ROBES) hero = { ...hero, robes: [...hero.robes, found.id as Hero['robes'][number]] };
+        else hero = { ...hero, spells: [...hero.spells, found.id as Hero['spells'][number]] };
       }
-      return withLog({ ...state, hero }, ...lines);
     }
-    case 'heroHit': {
-      const hp = Math.max(0, state.hero.hp - Math.max(0, action.damage));
-      if (hp > 0) return { ...state, hero: { ...state.hero, hp } };
-      // Falling in battle costs half your gold, and you wake at full health.
-      const lost = Math.floor(state.hero.gold / 2);
-      const hero = { ...state.hero, hp: heroStats(state.hero).maxHp, gold: state.hero.gold - lost };
-      return withLog({ ...state, hero }, `${state.hero.name} fell and lost ${lost} gold.`);
+  }
+  const rankAfter = rankOf(hero.renown);
+  return { hero, payout: { contract: c.id, victory, gold, renown, xp, kills, drop, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null } };
+}
+
+export function reduce(state: GameState, action: Action): GameState {
+  const { hero } = state;
+  switch (action.type) {
+    case 'buyStaff':
+      return buy(state, hero.staffs, STAFFS[action.id], (h) => ({ ...h, staffs: [...h.staffs, action.id], loadout: { ...h.loadout, staff: action.id } }));
+    case 'buyRobe':
+      return buy(state, hero.robes, ROBES[action.id], (h) => ({ ...h, robes: [...h.robes, action.id], loadout: { ...h.loadout, robe: action.id } }));
+    case 'buySpell':
+      return buy(state, hero.spells, SPELLS[action.id], (h) => {
+        // A new spell goes straight into the first empty slot.
+        const spells = [...h.loadout.spells] as Hero['loadout']['spells'];
+        const empty = spells.indexOf(null);
+        if (empty >= 0) spells[empty] = action.id;
+        return { ...h, spells: [...h.spells, action.id], loadout: { ...h.loadout, spells } };
+      });
+    case 'equipStaff':
+      return hero.staffs.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, staff: action.id } } } : state;
+    case 'equipRobe':
+      return hero.robes.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, robe: action.id } } } : state;
+    case 'setSpell': {
+      if (action.id && !hero.spells.includes(action.id)) return state;
+      // A spell sits in one slot only: moving it empties where it was.
+      const spells = hero.loadout.spells.map((s) => (s === action.id ? null : s)) as Hero['loadout']['spells'];
+      spells[action.slot] = action.id;
+      return { ...state, hero: { ...hero, loadout: { ...hero.loadout, spells } } };
     }
-    case 'heal': {
-      const hp = Math.min(heroStats(state.hero).maxHp, state.hero.hp + Math.max(0, action.amount));
-      return { ...state, hero: { ...state.hero, hp } };
+    case 'contractFinished': {
+      const c = CONTRACT_BY_ID[action.result.contract];
+      if (!c) return state;
+      const { hero: paid, payout } = settle(state, c, action.result.victory, Math.max(0, action.result.kills), Math.max(0, action.result.loot));
+      const lines = [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
+      if (payout.drop) lines.push(`Found in the spoils: ${payout.drop}.`);
+      if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);
+      return withLog({ ...state, hero: paid, outings: state.outings + 1, lastPayout: payout }, ...lines);
     }
-    case 'rest':
-      return withLog({ ...state, hero: { ...state.hero, hp: heroStats(state.hero).maxHp } }, 'You rest and recover.');
-    case 'newDay':
-      return withLog({ ...state, day: state.day + 1 }, `Day ${state.day + 1} dawns.`);
+    case 'dismissPayout':
+      return { ...state, lastPayout: null };
   }
 }

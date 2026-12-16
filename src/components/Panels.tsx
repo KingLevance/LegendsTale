@@ -1,0 +1,196 @@
+/* The windows that open over the world: the three shops, the guild's contract board, and the pay slip after a
+   contract. */
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, NATIONS, RANKS, ROBES, SPELLS, STAFFS } from '../engine/content';
+import { battleStats, contractLock, rankOf } from '../engine/game';
+import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
+import { SPELL_ICON, STATION_ICON } from '../ui/icons';
+import { colors, radius, spacing } from '../ui/theme';
+import type { Station } from '../world/arena';
+
+function Btn({ label, onPress, kind = 'plain', disabled }: { label: string; onPress?: () => void; kind?: 'plain' | 'primary' | 'on'; disabled?: boolean }) {
+  return (
+    <Pressable onPress={disabled ? undefined : onPress} style={[styles.btn, kind === 'primary' && styles.btnPrimary, kind === 'on' && styles.btnOn, disabled && styles.btnOff]} accessibilityRole="button" accessibilityLabel={label}>
+      <Text style={styles.btnText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Window({ title, subtitle, right, onClose, children }: { title: string; subtitle: string; right?: string; onClose: () => void; children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    // `data-panel` tells the web mouse controls that clicks in here aren't for the world.
+    <View style={[styles.scrim, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 10, paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }]} {...{ dataSet: { panel: '1' } }}>
+      <View style={styles.window}>
+        <View style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.muted}>{subtitle}</Text>
+          </View>
+          {right && <Text style={styles.gold}>{right}</Text>}
+          <Btn label="Close" onPress={onClose} />
+        </View>
+        <ScrollView contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.sm }}>{children}</ScrollView>
+      </View>
+    </View>
+  );
+}
+
+/** Buy, or say plainly why not. */
+function BuyButton({ hero, price, rank, onBuy }: { hero: Hero; price: number; rank: number; onBuy: () => void }) {
+  if (rankOf(hero.renown) < rank) return <Text style={styles.locked}>🔒 {RANKS[rank].name}</Text>;
+  return <Btn label={`Buy · ${price}g`} kind="primary" disabled={hero.gold < price} onPress={onBuy} />;
+}
+
+function Row({ icon, name, detail, description, children, active }: { icon: string; name: string; detail: string; description: string; children: React.ReactNode; active?: boolean }) {
+  return (
+    <View style={[styles.row, active && styles.rowActive]}>
+      <Text style={styles.icon}>{icon}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.rowName}>{name}</Text>
+        <Text style={styles.detail}>{detail}</Text>
+        <Text style={styles.muted}>{description}</Text>
+      </View>
+      <View style={styles.rowActions}>{children}</View>
+    </View>
+  );
+}
+
+function spellDetail(s: SpellDef, power: number): string {
+  const amount = Math.round(s.potency * power);
+  const what = s.kind === 'heal' ? `Heals ${amount}` : s.kind === 'ward' ? `Absorbs ${amount}` : `${amount} damage`;
+  const extra = s.kind === 'chain' ? ` · leaps ×${s.jumps}` : s.radius > 0 ? ` · ${s.radius}m burst` : '';
+  return `${what}${extra} · ${s.mana} mana · ${s.cooldown}s`;
+}
+
+export function StationPanel({ station, state, dispatch, onClose, onAccept }: { station: Station; state: GameState; dispatch: (a: Action) => void; onClose: () => void; onAccept: (c: ContractDef) => void }) {
+  const { hero } = state;
+  const gold = `${hero.gold} gold`;
+  const title = `${STATION_ICON[station.id]} ${station.name}`;
+  const power = battleStats(hero).power;
+
+  if (station.id === 'staffs') {
+    return (
+      <Window title={title} subtitle={`${station.keeper}: “A staff sets the strength of everything you cast.”`} right={gold} onClose={onClose}>
+        {Object.values(STAFFS).map((s) => {
+          const owned = hero.staffs.includes(s.id);
+          const equipped = hero.loadout.staff === s.id;
+          return (
+            <Row key={s.id} icon="🪄" name={s.name} detail={`Power ${s.power} · a bolt every ${s.rate}s · ${s.element}`} description={s.description} active={equipped}>
+              {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Equip" onPress={() => dispatch({ type: 'equipStaff', id: s.id })} /> : <BuyButton hero={hero} price={s.price} rank={s.rank} onBuy={() => dispatch({ type: 'buyStaff', id: s.id })} />}
+            </Row>
+          );
+        })}
+      </Window>
+    );
+  }
+
+  if (station.id === 'robes') {
+    return (
+      <Window title={title} subtitle={`${station.keeper}: “Robes keep you alive. Good ones keep you casting.”`} right={gold} onClose={onClose}>
+        {Object.values(ROBES).map((r) => {
+          const owned = hero.robes.includes(r.id);
+          const equipped = hero.loadout.robe === r.id;
+          return (
+            <Row key={r.id} icon="🧥" name={r.name} detail={`+${r.hp} health · +${r.mana} mana · blocks ${r.ward}`} description={r.description} active={equipped}>
+              {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Wear" onPress={() => dispatch({ type: 'equipRobe', id: r.id })} /> : <BuyButton hero={hero} price={r.price} rank={r.rank} onBuy={() => dispatch({ type: 'buyRobe', id: r.id })} />}
+            </Row>
+          );
+        })}
+      </Window>
+    );
+  }
+
+  if (station.id === 'spells') {
+    return (
+      <Window title={title} subtitle={`${station.keeper}: “You carry three spells into battle. Choose the slots: 1, 2, 3.”`} right={gold} onClose={onClose}>
+        {Object.values(SPELLS).map((s) => {
+          const owned = hero.spells.includes(s.id);
+          const slot = hero.loadout.spells.indexOf(s.id);
+          return (
+            <Row key={s.id} icon={SPELL_ICON[s.id]} name={s.name} detail={spellDetail(s, power)} description={s.description} active={slot >= 0}>
+              {owned ? (
+                ([0, 1, 2] as const).map((i) => <Btn key={i} label={`${i + 1}`} kind={slot === i ? 'on' : 'plain'} onPress={() => dispatch({ type: 'setSpell', slot: i, id: slot === i ? null : s.id })} />)
+              ) : (
+                <BuyButton hero={hero} price={s.price} rank={s.rank} onBuy={() => dispatch({ type: 'buySpell', id: s.id })} />
+              )}
+            </Row>
+          );
+        })}
+      </Window>
+    );
+  }
+
+  return (
+    <Window title={title} subtitle={`${station.keeper}: “The nations pay well for a good mage. Pick your war.”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} onClose={onClose}>
+      {CONTRACTS.map((c) => {
+        const lock = contractLock(hero, c);
+        const wins = hero.completed[c.id] ?? 0;
+        const who = c.enemy ? `${NATIONS[c.employer].name} vs ${NATIONS[c.enemy].name}` : `For the ${NATIONS[c.employer].name}`;
+        return (
+          <Row
+            key={c.id}
+            icon={c.kind === 'front' ? '⚔️' : '🐉'}
+            name={`${c.name}  ${'★'.repeat(c.tier)}`}
+            detail={`${c.kind === 'front' ? 'Army front' : 'Raid'} · ${who} · ${c.pay}g · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}`}
+            description={c.description}
+          >
+            {lock ? <Text style={styles.locked}>🔒 {lock}</Text> : <Btn label="Accept" kind="primary" onPress={() => onAccept(c)} />}
+          </Row>
+        );
+      })}
+    </Window>
+  );
+}
+
+/** The pay slip after a contract. */
+export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => void }) {
+  const c = CONTRACT_BY_ID[payout.contract];
+  return (
+    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
+      <View style={styles.slip}>
+        <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
+        <Text style={styles.muted}>{c?.name}</Text>
+        <View style={styles.pay}>
+          <Text style={styles.payLine}>
+            <Text style={{ color: colors.gold }}>+{payout.gold} gold</Text> · +{payout.renown} renown · +{payout.xp} XP
+          </Text>
+          <Text style={styles.muted}>
+            {payout.kills} {payout.kills === 1 ? 'foe' : 'foes'} felled{payout.victory ? '' : ' · a quarter fee for showing up'}
+          </Text>
+          {payout.drop && <Text style={[styles.payLine, { color: ELEMENT_COLOR.storm }]}>Found in the spoils: {payout.drop}!</Text>}
+          {payout.levelsGained > 0 && <Text style={[styles.payLine, { color: colors.accent }]}>Level up!</Text>}
+          {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}!</Text>}
+        </View>
+        <Btn label="Return to Magacia" kind="primary" onPress={onDone} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8,6,24,0.62)' },
+  window: { flex: 1, alignSelf: 'center', width: '100%', maxWidth: 820, backgroundColor: colors.surface, borderColor: colors.trim, borderWidth: 2, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  title: { color: colors.text, fontSize: 17, fontWeight: '900' },
+  muted: { color: colors.muted, fontSize: 11.5 },
+  gold: { color: colors.gold, fontWeight: '800', fontSize: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm },
+  rowActive: { borderColor: colors.trim },
+  icon: { fontSize: 24, width: 34, textAlign: 'center' },
+  rowName: { color: colors.text, fontWeight: '800', fontSize: 14 },
+  detail: { color: colors.accent, fontSize: 11.5 },
+  rowActions: { flexDirection: 'row', gap: 6, alignItems: 'center', maxWidth: 190, justifyContent: 'flex-end' },
+  locked: { color: colors.muted, fontSize: 11.5, textAlign: 'right', maxWidth: 170 },
+  btn: { backgroundColor: colors.border, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: 8, minWidth: 36, alignItems: 'center' },
+  btnPrimary: { backgroundColor: '#9a7420' },
+  btnOn: { backgroundColor: '#2f8a4a' },
+  btnOff: { opacity: 0.4 },
+  btnText: { color: colors.text, fontWeight: '800', fontSize: 13 },
+  slip: { backgroundColor: colors.surface, borderColor: colors.trim, borderWidth: 2, borderRadius: radius.lg, padding: spacing.xl, alignItems: 'center', gap: spacing.sm, minWidth: 340 },
+  result: { fontSize: 34, fontWeight: '900', letterSpacing: 5 },
+  pay: { alignItems: 'center', gap: 4, marginVertical: spacing.sm },
+  payLine: { color: colors.text, fontSize: 15, fontWeight: '700' },
+});

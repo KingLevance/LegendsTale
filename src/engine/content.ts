@@ -1,32 +1,79 @@
-/* The game's data: classes and creatures. Add new ones here; the rest of the game reads from these tables. */
-import type { ClassDef, ClassId, EnemyDef, EnemyId } from './types';
+/* The game's data: spells, staffs, robes, ranks, nations, soldiers and contracts. Add new ones here; the rest of the
+   game reads from these tables. */
+import type { ContractDef, NationDef, NationId, RankDef, RobeDef, RobeId, School, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind } from './types';
 
-export const CLASSES: Record<ClassId, ClassDef> = {
-  warrior: {
-    id: 'warrior',
-    name: 'Warrior',
-    description: 'Heavy armour and a heavy blade. Takes a beating and hands one back.',
-    base: { maxHp: 120, atk: 14, def: 6, spd: 6.5 },
-    growth: { maxHp: 18, atk: 3, def: 2, spd: 0 },
-  },
-  mage: {
-    id: 'mage',
-    name: 'Mage',
-    description: 'Fragile, but every strike lands like a thunderclap.',
-    base: { maxHp: 80, atk: 20, def: 2, spd: 6.5 },
-    growth: { maxHp: 10, atk: 5, def: 1, spd: 0 },
-  },
-  ranger: {
-    id: 'ranger',
-    name: 'Ranger',
-    description: 'Light on their feet: the fastest runner in the land.',
-    base: { maxHp: 95, atk: 15, def: 4, spd: 8 },
-    growth: { maxHp: 13, atk: 3, def: 1, spd: 0.1 },
-  },
+export const RANKS: RankDef[] = [
+  { name: 'Novice', renown: 0 },
+  { name: 'Apprentice', renown: 120 },
+  { name: 'Journeyman', renown: 400 },
+  { name: 'Adept', renown: 1000 },
+  { name: 'Magus', renown: 2200 },
+  { name: 'Archmage', renown: 4500 },
+];
+
+export const SCHOOLS: Record<School, { name: string; description: string; spell: SpellId; color: string }> = {
+  fire: { name: 'School of Embers', description: 'Burns hot and hits hard. Starts with Firebolt.', spell: 'firebolt', color: '#ff7a3d' },
+  frost: { name: 'School of Rime', description: 'Slows whatever it touches. Starts with Frost Shard.', spell: 'frostshard', color: '#6fd3ff' },
+  storm: { name: 'School of Tempests', description: 'Lightning that leaps between foes. Starts with Spark.', spell: 'spark', color: '#c79bff' },
 };
 
-export const ENEMIES: Record<EnemyId, EnemyDef> = {
-  mossling: { id: 'mossling', name: 'Mossling', maxHp: 30, atk: 6, def: 0, spd: 3, sight: 9, xp: 8, gold: 2, color: '#7bc96f', scale: 0.7 },
-  wolf: { id: 'wolf', name: 'Grey Wolf', maxHp: 55, atk: 11, def: 2, spd: 6, sight: 14, xp: 18, gold: 4, color: '#8d8f99', scale: 0.9 },
-  bandit: { id: 'bandit', name: 'Bandit', maxHp: 90, atk: 16, def: 4, spd: 4.5, sight: 12, xp: 35, gold: 15, color: '#b0563f', scale: 1.1 },
+export const ELEMENT_COLOR = { fire: '#ff7a3d', frost: '#6fd3ff', storm: '#c79bff', arcane: '#ffe27a' } as const;
+
+const spell = (s: SpellDef) => s;
+export const SPELLS: Record<SpellId, SpellDef> = {
+  firebolt: spell({ id: 'firebolt', name: 'Firebolt', description: 'A fast, searing missile.', element: 'fire', kind: 'bolt', potency: 2.2, mana: 12, cooldown: 1.2, radius: 0, jumps: 0, price: 0, rank: 0 }),
+  fireball: spell({ id: 'fireball', name: 'Fireball', description: 'Bursts on impact, scorching everyone near it.', element: 'fire', kind: 'blast', potency: 2.6, mana: 28, cooldown: 5, radius: 5, jumps: 0, price: 180, rank: 1 }),
+  meteor: spell({ id: 'meteor', name: 'Meteor', description: 'A huge burning rock. Clears a whole banner.', element: 'fire', kind: 'blast', potency: 6, mana: 60, cooldown: 18, radius: 9, jumps: 0, price: 1500, rank: 3 }),
+  frostshard: spell({ id: 'frostshard', name: 'Frost Shard', description: 'An icy dart that slows its target.', element: 'frost', kind: 'bolt', potency: 1.8, mana: 12, cooldown: 1.2, radius: 0, jumps: 0, price: 0, rank: 0 }),
+  frostnova: spell({ id: 'frostnova', name: 'Frost Nova', description: 'A ring of ice around you: hurts and slows all it reaches.', element: 'frost', kind: 'nova', potency: 2, mana: 30, cooldown: 8, radius: 8, jumps: 0, price: 220, rank: 1 }),
+  spark: spell({ id: 'spark', name: 'Spark', description: 'A jolt that leaps to one more foe.', element: 'storm', kind: 'chain', potency: 1.7, mana: 12, cooldown: 1.2, radius: 7, jumps: 1, price: 0, rank: 0 }),
+  chainlightning: spell({ id: 'chainlightning', name: 'Chain Lightning', description: 'Lightning that leaps through five foes.', element: 'storm', kind: 'chain', potency: 2.4, mana: 34, cooldown: 7, radius: 9, jumps: 5, price: 650, rank: 2 }),
+  mend: spell({ id: 'mend', name: 'Mend', description: 'Heals you and allies standing close.', element: 'arcane', kind: 'heal', potency: 4, mana: 30, cooldown: 10, radius: 7, jumps: 0, price: 150, rank: 0 }),
+  ward: spell({ id: 'ward', name: 'Arcane Ward', description: 'A shield that soaks up damage for six seconds.', element: 'arcane', kind: 'ward', potency: 5, mana: 25, cooldown: 14, radius: 0, jumps: 0, price: 300, rank: 1 }),
 };
+
+export const STAFFS: Record<StaffId, StaffDef> = {
+  wand: { id: 'wand', name: 'Apprentice Wand', description: 'Standard issue. Everyone starts somewhere.', element: 'arcane', power: 10, rate: 0.45, price: 0, rank: 0 },
+  oakstaff: { id: 'oakstaff', name: 'Oak Battle-Staff', description: 'Sturdy and reliable, with more punch.', element: 'arcane', power: 14, rate: 0.42, price: 200, rank: 0 },
+  emberrod: { id: 'emberrod', name: 'Ember Rod', description: 'Spits fire quickly.', element: 'fire', power: 18, rate: 0.34, price: 600, rank: 1 },
+  stormcaller: { id: 'stormcaller', name: 'Stormcaller', description: 'Crackles with barely held lightning.', element: 'storm', power: 26, rate: 0.36, price: 1600, rank: 2 },
+  archstaff: { id: 'archstaff', name: "Archmage's Staff", description: 'The mark of a legend.', element: 'frost', power: 38, rate: 0.3, price: 4200, rank: 4 },
+};
+
+export const ROBES: Record<RobeId, RobeDef> = {
+  traveler: { id: 'traveler', name: "Traveler's Robe", description: 'Comfortable. Not much else.', hp: 0, mana: 0, ward: 0, color: '#5b6fd8', price: 0, rank: 0 },
+  battlerobe: { id: 'battlerobe', name: 'Battle Robe', description: 'Padded where it counts.', hp: 40, mana: 10, ward: 2, color: '#c0503a', price: 250, rank: 0 },
+  runedmantle: { id: 'runedmantle', name: 'Runed Mantle', description: 'Woven runes deepen your reserves.', hp: 80, mana: 40, ward: 4, color: '#7b4fd0', price: 1100, rank: 2 },
+  regalia: { id: 'regalia', name: 'Archmage Regalia', description: 'Robes fit for the council itself.', hp: 160, mana: 80, ward: 8, color: '#e8c14a', price: 3600, rank: 4 },
+};
+
+export const NATIONS: Record<NationId, NationDef> = {
+  aurelia: { id: 'aurelia', name: 'Kingdom of Aurelia', color: '#3f7fe0', motto: 'By sun and shield.' },
+  drakmoor: { id: 'drakmoor', name: 'Drakmoor Empire', color: '#d8433a', motto: 'Iron remembers.' },
+  verdane: { id: 'verdane', name: 'Verdane League', color: '#3fae5a', motto: 'Many roots, one tree.' },
+  frostmark: { id: 'frostmark', name: 'Frostmark Clans', color: '#8fd6e8', motto: 'Winter keeps its own.' },
+};
+
+export const UNITS: Record<UnitKind, UnitDef> = {
+  soldier: { kind: 'soldier', name: 'Soldier', hp: 95, damage: 11, speed: 5, range: 1.9, rate: 1.3, ranged: false, scale: 1, bounty: 4 },
+  archer: { kind: 'archer', name: 'Archer', hp: 62, damage: 10, speed: 4.6, range: 22, rate: 2.2, ranged: true, scale: 0.95, bounty: 5 },
+  brute: { kind: 'brute', name: 'Champion', hp: 280, damage: 22, speed: 3.8, range: 2.4, rate: 1.9, ranged: false, scale: 1.35, bounty: 14 },
+  fiend: { kind: 'fiend', name: 'Fiend', hp: 64, damage: 9, speed: 5.6, range: 1.8, rate: 1.2, ranged: false, scale: 0.85, bounty: 4 },
+  spitter: { kind: 'spitter', name: 'Spitter', hp: 52, damage: 10, speed: 4, range: 18, rate: 2.4, ranged: true, scale: 0.9, bounty: 5 },
+  boss: { kind: 'boss', name: 'Warlord', hp: 1500, damage: 32, speed: 3.6, range: 3.4, rate: 2.2, ranged: false, scale: 2.4, bounty: 80 },
+};
+
+const c = (x: ContractDef) => x;
+/** In the order the board shows them. A contract opens once you hold its rank and have won any contract a tier below. */
+export const CONTRACTS: ContractDef[] = [
+  c({ id: 'border', name: 'Border Skirmish', description: 'Aurelia needs a spare wand on the Drakmoor border. Hold the banners until their line breaks.', kind: 'front', tier: 1, rank: 0, employer: 'aurelia', enemy: 'drakmoor', biome: 'plains', allies: 8, enemies: 8, reserves: 55, difficulty: 1, pay: 120, renown: 60, xp: 80 }),
+  c({ id: 'bog', name: 'Bogfiend Cull', description: 'The Verdane League pays by the head. Clear the fiends out of the old marsh road with a small warband.', kind: 'raid', tier: 1, rank: 0, employer: 'verdane', biome: 'plains', allies: 3, enemies: 6, reserves: 3, difficulty: 1, pay: 100, renown: 50, xp: 70 }),
+  c({ id: 'dunes', name: 'The Dune Line', description: 'Drakmoor hires its mages too. March with the Empire against the League in the red sands.', kind: 'front', tier: 2, rank: 1, employer: 'drakmoor', enemy: 'verdane', biome: 'desert', allies: 10, enemies: 11, reserves: 70, difficulty: 1.35, pay: 300, renown: 140, xp: 180 }),
+  c({ id: 'crypt', name: 'Crypt of the Hollow King', description: 'Aurelia wants the ruins quiet again. Four waves, and something large at the bottom.', kind: 'raid', tier: 2, rank: 1, employer: 'aurelia', biome: 'ruins', allies: 4, enemies: 8, reserves: 4, difficulty: 1.4, pay: 280, renown: 130, xp: 170 }),
+  c({ id: 'pass', name: 'Frostmark Pass', description: 'The Clans will pay well to throw Aurelia back down the mountain.', kind: 'front', tier: 3, rank: 2, employer: 'frostmark', enemy: 'aurelia', biome: 'snow', allies: 12, enemies: 13, reserves: 85, difficulty: 2.3, pay: 700, renown: 320, xp: 400 }),
+  c({ id: 'nest', name: 'The Wyrm Nest', description: 'Something in the ice has been eating Frostmark patrols. Bring friends.', kind: 'raid', tier: 3, rank: 2, employer: 'frostmark', biome: 'snow', allies: 5, enemies: 10, reserves: 5, difficulty: 2.4, pay: 650, renown: 300, xp: 380 }),
+  c({ id: 'gate', name: 'Siege of Drakmoor Gate', description: 'The League and its allies storm the Empire’s gate. Every mage for hire in Magacia is going.', kind: 'front', tier: 4, rank: 3, employer: 'verdane', enemy: 'drakmoor', biome: 'ruins', allies: 14, enemies: 15, reserves: 100, difficulty: 3.6, pay: 1600, renown: 700, xp: 900 }),
+  c({ id: 'sundering', name: 'The Sundering', description: 'The last front of the war, and the fee to match. Only a Magus need apply.', kind: 'front', tier: 5, rank: 4, employer: 'aurelia', enemy: 'frostmark', biome: 'desert', allies: 15, enemies: 17, reserves: 120, difficulty: 5.2, pay: 3600, renown: 1500, xp: 2000 }),
+];
+
+export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries(CONTRACTS.map((x) => [x.id, x]));

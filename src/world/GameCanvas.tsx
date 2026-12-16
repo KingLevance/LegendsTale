@@ -2,13 +2,12 @@
 import { ExpoWebGLRenderingContext, GLView } from 'expo-gl';
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { ClassId } from '../engine/types';
 import { colors } from '../ui/theme';
 import { createRenderer } from './renderer';
 import type { WorldRuntime } from './runtime';
-import { WorldScene } from './scene';
+import { Look, WorldScene } from './scene';
 
-function GameCanvasInner({ runtime, classId }: { runtime: WorldRuntime; classId: ClassId }) {
+function GameCanvasInner({ runtime, look }: { runtime: WorldRuntime; look: Look }) {
   const raf = useRef<number | null>(null);
   const sceneRef = useRef<WorldScene | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,11 +23,14 @@ function GameCanvasInner({ runtime, classId }: { runtime: WorldRuntime; classId:
   const onContextCreate = (gl: ExpoWebGLRenderingContext) => {
     try {
       const renderer = createRenderer(gl);
-      const ws = new WorldScene(runtime.sim, classId, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      const ws = new WorldScene(runtime.sim, look, gl.drawingBufferWidth, gl.drawingBufferHeight);
       sceneRef.current = ws;
       let w = gl.drawingBufferWidth;
       let h = gl.drawingBufferHeight;
       let last = Date.now();
+      // Automated browser tests can reach the running game.
+      const hook = globalThis as { __LEGENDSTALE_TEST__?: boolean; __runtime?: WorldRuntime };
+      if (hook.__LEGENDSTALE_TEST__) hook.__runtime = runtime;
       const frame = () => {
         try {
           const now = Date.now();
@@ -41,7 +43,7 @@ function GameCanvasInner({ runtime, classId }: { runtime: WorldRuntime; classId:
             renderer.setSize(w, h, false);
             ws.resize(w, h);
           }
-          ws.update(runtime.sim, runtime.input, dt);
+          ws.update(runtime.sim, runtime.input, runtime.aim, runtime.paused ? 0 : dt);
           ws.render(renderer);
           gl.endFrameEXP();
           raf.current = requestAnimationFrame(frame);
@@ -74,5 +76,5 @@ const styles = StyleSheet.create({
   errorText: { color: colors.muted, fontSize: 13, textAlign: 'center' },
 });
 
-/** Never re-renders from its parent: the runtime drives every frame. */
+/** Never re-renders from its parent: the runtime drives every frame. (Give it a new `key` for a new world.) */
 export const GameCanvas = memo(GameCanvasInner, () => true);

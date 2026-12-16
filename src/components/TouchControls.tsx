@@ -1,15 +1,16 @@
 /* On-screen controls for phones. React Native gives one touch responder at a time, so a single full-screen layer reads
    every finger itself: a touch that starts on the left half drives a floating joystick, one on a button presses it,
-   and any other drags the camera. The buttons are drawn underneath and never take touches themselves. */
+   and any other drags the camera (so does a finger held on the staff button). The buttons are drawn underneath and
+   never take touches themselves. */
 import React, { useRef, useState } from 'react';
 import { GestureResponderEvent, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clampCamera, Input } from '../world/input';
+import type { HudSnapshot } from '../world/runtime';
 
-type ButtonId = 'attack' | 'jump' | 'dash';
+type ButtonId = 'cast' | 'spell0' | 'spell1' | 'spell2' | 'blink' | 'jump';
 interface Btn {
   id: ButtonId;
-  label: string;
   x: number;
   y: number;
   r: number;
@@ -17,19 +18,25 @@ interface Btn {
 
 const STICK_RADIUS = 56;
 
+/** The staff button sits under the right thumb, with the spells fanned around it. */
 function layoutButtons(width: number, height: number, right: number, bottom: number): Btn[] {
-  const ax = width - right - 90;
-  const ay = height - bottom - 90;
+  const ax = width - right - 78;
+  const ay = height - bottom - 74;
+  const fan = (deg: number, dist: number) => ({ x: ax - Math.cos((deg * Math.PI) / 180) * dist, y: ay - Math.sin((deg * Math.PI) / 180) * dist });
   return [
-    { id: 'attack', label: '⚔️', x: ax, y: ay, r: 46 },
-    { id: 'jump', label: '⤒', x: ax - 100, y: ay + 22, r: 32 },
-    { id: 'dash', label: '💨', x: ax - 12, y: ay - 100, r: 32 },
+    { id: 'cast', x: ax, y: ay, r: 44 },
+    { id: 'spell0', ...fan(-8, 96), r: 30 },
+    { id: 'spell1', ...fan(40, 100), r: 30 },
+    { id: 'spell2', ...fan(88, 96), r: 30 },
+    { id: 'blink', ...fan(18, 172), r: 26 },
+    { id: 'jump', ...fan(60, 176), r: 26 },
   ];
 }
 
-type Touch = { kind: 'stick'; ox: number; oy: number } | { kind: 'button'; id: ButtonId } | { kind: 'look'; x: number; y: number };
+/** A finger on the staff button also turns the camera as it slides, so you can aim while you fire. */
+type Touch = { kind: 'stick'; ox: number; oy: number } | { kind: 'button'; id: ButtonId; x: number; y: number } | { kind: 'look'; x: number; y: number };
 
-export function TouchControls({ input }: { input: Input }) {
+export function TouchControls({ input, hud, spellIcons }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[] }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const buttons = layoutButtons(width, height, insets.right, insets.bottom);
@@ -42,19 +49,21 @@ export function TouchControls({ input }: { input: Input }) {
   const syncButtons = () => {
     const held = new Set<ButtonId>();
     touches.current.forEach((t) => t.kind === 'button' && held.add(t.id));
-    inputRef.current.attack = held.has('attack');
+    inputRef.current.cast = held.has('cast');
     setPressed(held);
   };
 
   const onStart = (e: GestureResponderEvent) => {
+    const i = inputRef.current;
     for (const t of e.nativeEvent.changedTouches) {
       const { pageX: x, pageY: y } = t;
-      const b = buttons.find((b) => Math.hypot(b.x - x, b.y - y) < b.r + 12);
+      const b = buttons.find((b) => Math.hypot(b.x - x, b.y - y) < b.r + 8);
       if (b) {
-        touches.current.set(String(t.identifier), { kind: 'button', id: b.id });
-        if (b.id === 'jump') inputRef.current.jump = true;
-        if (b.id === 'dash') inputRef.current.dash = true;
-      } else if (x < width * 0.45 && ![...touches.current.values()].some((v) => v.kind === 'stick')) {
+        touches.current.set(String(t.identifier), { kind: 'button', id: b.id, x, y });
+        if (b.id === 'jump') i.jump = true;
+        else if (b.id === 'blink') i.blink = true;
+        else if (b.id !== 'cast') i.spells[Number(b.id.slice(5))] = true;
+      } else if (x < width * 0.42 && ![...touches.current.values()].some((v) => v.kind === 'stick')) {
         touches.current.set(String(t.identifier), { kind: 'stick', ox: x, oy: y });
         setStick({ ox: x, oy: y, dx: 0, dy: 0 });
       } else {
@@ -65,6 +74,7 @@ export function TouchControls({ input }: { input: Input }) {
   };
 
   const onMove = (e: GestureResponderEvent) => {
+    const i = inputRef.current;
     for (const t of e.nativeEvent.changedTouches) {
       const s = touches.current.get(String(t.identifier));
       if (!s) continue;
@@ -76,13 +86,13 @@ export function TouchControls({ input }: { input: Input }) {
           dx = (dx / d) * STICK_RADIUS;
           dy = (dy / d) * STICK_RADIUS;
         }
-        inputRef.current.moveX = dx / STICK_RADIUS;
-        inputRef.current.moveY = -dy / STICK_RADIUS;
+        i.moveX = dx / STICK_RADIUS;
+        i.moveY = -dy / STICK_RADIUS;
         setStick({ ox: s.ox, oy: s.oy, dx, dy });
-      } else if (s.kind === 'look') {
-        inputRef.current.camYaw -= (t.pageX - s.x) * 0.008;
-        inputRef.current.camPitch += (t.pageY - s.y) * 0.005;
-        clampCamera(inputRef.current);
+      } else if (s.kind === 'look' || s.id === 'cast') {
+        i.camYaw -= (t.pageX - s.x) * 0.008;
+        i.camPitch += (t.pageY - s.y) * 0.005;
+        clampCamera(i);
         s.x = t.pageX;
         s.y = t.pageY;
       }
@@ -102,17 +112,31 @@ export function TouchControls({ input }: { input: Input }) {
     syncButtons();
   };
 
+  const face = (b: Btn): { label: string; cooling: number; dim: boolean } => {
+    if (b.id === 'cast') return { label: '🪄', cooling: 0, dim: false };
+    if (b.id === 'jump') return { label: '⤒', cooling: 0, dim: false };
+    if (b.id === 'blink') return { label: '✨', cooling: hud.blinkCd, dim: hud.blinkCd > 0 };
+    const slot = Number(b.id.slice(5));
+    const icon = spellIcons[slot];
+    return { label: icon ?? '', cooling: icon ? hud.spellCd[slot] : 0, dim: !icon || !hud.spellReady[slot] };
+  };
+
   return (
     <View style={StyleSheet.absoluteFill} onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onEnd}>
-      {buttons.map((b) => (
-        <View
-          key={b.id}
-          pointerEvents="none"
-          style={[styles.button, { left: b.x - b.r, top: b.y - b.r, width: b.r * 2, height: b.r * 2, borderRadius: b.r }, pressed.has(b.id) && styles.buttonDown]}
-        >
-          <Text style={{ fontSize: b.r * 0.75, color: '#fff' }}>{b.label}</Text>
-        </View>
-      ))}
+      {buttons.map((b) => {
+        const f = face(b);
+        return (
+          <View
+            key={b.id}
+            pointerEvents="none"
+            style={[styles.button, { left: b.x - b.r, top: b.y - b.r, width: b.r * 2, height: b.r * 2, borderRadius: b.r }, b.id === 'cast' && styles.cast, pressed.has(b.id) && styles.buttonDown, f.dim && styles.dim]}
+          >
+            {/* The cooldown drains away from the top. */}
+            {f.cooling > 0 && <View style={[styles.cooling, { height: `${f.cooling * 100}%` }]} />}
+            <Text style={{ fontSize: b.r * 0.72, color: '#fff' }}>{f.label}</Text>
+          </View>
+        );
+      })}
       {stick && (
         <View pointerEvents="none" style={[styles.stickBase, { left: stick.ox - STICK_RADIUS, top: stick.oy - STICK_RADIUS }]}>
           <View style={[styles.stickKnob, { transform: [{ translateX: stick.dx }, { translateY: stick.dy }] }]} />
@@ -123,8 +147,11 @@ export function TouchControls({ input }: { input: Input }) {
 }
 
 const styles = StyleSheet.create({
-  button: { position: 'absolute', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(10,14,24,0.45)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)' },
-  buttonDown: { backgroundColor: 'rgba(233,196,106,0.45)', borderColor: '#e9c46a' },
+  button: { position: 'absolute', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(24,20,56,0.5)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.4)' },
+  cast: { borderColor: 'rgba(233,196,106,0.8)', borderWidth: 3 },
+  buttonDown: { backgroundColor: 'rgba(233,196,106,0.5)', borderColor: '#e9c46a' },
+  dim: { opacity: 0.55 },
+  cooling: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.6)' },
   stickBase: {
     position: 'absolute',
     width: STICK_RADIUS * 2,
