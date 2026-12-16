@@ -58,14 +58,19 @@ export interface Arena {
   /** Fronts: banners to capture, from your end to theirs. */
   points: { x: number; z: number }[];
   stations: Station[];
+  /** Magacia: the guild's portal beside the contract board (its middle, and which way it faces). */
+  portal?: { x: number; y: number; z: number; yaw: number };
 }
+
+/** Where the portal stands beside the contract board, in the board's own frame (art.ts builds it there). */
+export const PORTAL_AT = { x: 5.2, y: 2.1, z: 1.2 };
 
 /** Magacia: a round plaza with the three shops and the guild's contract board around a fountain. */
 export function makeHub(): Arena {
   const R = 34;
   const stations: Station[] = [
     { id: 'contracts', name: 'Guild Contract Board', keeper: 'Guildmaster Venn', x: 0, z: -19, rot: 0, color: '#e9c46a' },
-    { id: 'staffs', name: 'Orla’s Wands & Staves', keeper: 'Orla', x: -19, z: -3, rot: Math.PI / 2, color: '#d8433a' },
+    { id: 'staffs', name: 'Orla’s Arcane Arms', keeper: 'Orla', x: -19, z: -3, rot: Math.PI / 2, color: '#d8433a' },
     { id: 'spells', name: 'The Gilded Grimoire', keeper: 'Scribe Pell', x: 19, z: -3, rot: -Math.PI / 2, color: '#7b4fd0' },
     { id: 'robes', name: 'Threadbare & Fine', keeper: 'Tailor Bim', x: 0, z: 19, rot: Math.PI, color: '#3fae5a' },
   ];
@@ -89,7 +94,11 @@ export function makeHub(): Arena {
     const d = 26 + r() * 3;
     obstacles.push({ kind: i % 2 ? 'tree' : 'crystal', x: Math.sin(a) * d, z: Math.cos(a) * d, r: 0.7, h: 4, rot: r() * 6, s: 0.8 + r() * 0.4 });
   }
-  return { kind: 'hub', biome: 'city', halfX: R, halfZ: R, round: true, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 8 }, { x: 0, z: 8 }], points: [], stations };
+  const board = obstacles.find((o) => o.kind === 'board')!;
+  const c = Math.cos(board.rot);
+  const sn = Math.sin(board.rot);
+  const portal = { x: board.x + PORTAL_AT.x * c + PORTAL_AT.z * sn, y: PORTAL_AT.y, z: board.z - PORTAL_AT.x * sn + PORTAL_AT.z * c, yaw: board.rot };
+  return { kind: 'hub', biome: 'city', halfX: R, halfZ: R, round: true, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 8 }, { x: 0, z: 8 }], points: [], stations, portal };
 }
 
 const COVER: Record<Biome, ObstacleKind[]> = {

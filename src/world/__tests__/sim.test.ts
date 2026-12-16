@@ -3,14 +3,14 @@ import { battleStats, newGame } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
 import type { Obstacle } from '../arena';
 import { makeInput } from '../input';
-import { aimTarget, lockedUnit, makeBattleSim, makeHubSim, setLock, Sim, SimEvent, step } from '../sim';
+import { aimTarget, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, PULL_TIME, setLock, Sim, SimEvent, step } from '../sim';
 
 const hero = newGame(1, 'Aria', 'fire').hero;
 const stats = battleStats(hero);
 const loadout: Loadout = { staff: 'wand', robe: 'traveler', spells: ['firebolt', 'frostnova', 'spark'] };
-const run = (sim: Sim, input = makeInput(), seconds = 1, s = stats) => {
+const run = (sim: Sim, input = makeInput(), seconds = 1, s = stats, l = loadout) => {
   const events: SimEvent[] = [];
-  for (let i = 0; i < seconds * 30; i++) events.push(...step(sim, input, s, loadout, 1 / 30));
+  for (let i = 0; i < seconds * 30; i++) events.push(...step(sim, input, s, l, 1 / 30));
   return events;
 };
 /** Stand one enemy right where the camera looks (camYaw 0 looks towards -z) and clear the rest away. */
@@ -313,5 +313,180 @@ describe('smarter foes', () => {
     run(sim, makeInput(), 0.1);
     expect(sim.units.filter((u) => u.team === 1).length).toBe(before + 4);
     expect(sim.battle!.feed[0]).toMatch(/calls up the dead/);
+  });
+});
+
+describe('grimoires', () => {
+  const book: Loadout = { ...loadout, staff: 'wornbook' };
+  const bookStats = battleStats({ level: 1, loadout: book });
+
+  it('throw pages from beside you: two, then a fan of three, then a storm all round', () => {
+    const { sim, foe } = duel();
+    foe.hp = foe.maxHp = 1e6;
+    const input = makeInput();
+    const counts: number[] = [];
+    for (let cast = 0; cast < 4; cast++) {
+      const before = sim.projectiles.length;
+      sim.player.staffCd = 0;
+      input.cast = true;
+      step(sim, input, bookStats, book, 1 / 30);
+      input.cast = false;
+      counts.push(sim.projectiles.length - before);
+    }
+    expect(counts).toEqual([1, 1, 3, 12]);
+    expect(sim.projectiles.every((m) => m.page)).toBe(true);
+    expect(sim.projectiles.filter((m) => m.pierce).length).toBe(12);
+    // The storm can't come round again straight away.
+    expect(sim.player.stormCd).toBeGreaterThan(5);
+  });
+
+  it('pages home in on the foe even when the camera looks away', () => {
+    const { sim, foe } = duel();
+    setLock(sim, foe.uid);
+    const input = makeInput();
+    input.camYaw = Math.PI / 2; // looking off to the side
+    input.cast = true;
+    step(sim, input, bookStats, book, 1 / 30);
+    input.cast = false;
+    const hp = foe.hp;
+    run(sim, input, 1.5, bookStats, book);
+    expect(foe.hp).toBeLessThan(hp);
+  });
+
+  it('a page storm cuts through everything close around you', () => {
+    const sim = makeBattleSim('border', 5, stats);
+    const foes = sim.units.filter((u) => u.team === 1).slice(0, 4);
+    sim.units = foes;
+    sim.arena.obstacles.length = 0;
+    foes.forEach((u, i) => {
+      const a = (i / 4) * Math.PI * 2;
+      Object.assign(u, { x: sim.player.x + Math.sin(a) * 3, z: sim.player.z + Math.cos(a) * 3, state: 'windup', timer: 999, hp: 1e5, maxHp: 1e5 });
+      u.y = sim.arena.heightAt(u.x, u.z);
+    });
+    sim.player.pages = 3;
+    const input = makeInput();
+    input.cast = true;
+    step(sim, input, bookStats, book, 1 / 30);
+    input.cast = false;
+    run(sim, input, 1, bookStats, book);
+    expect(foes.every((u) => u.hp < 1e5)).toBe(true);
+  });
+});
+
+describe('the mana sword', () => {
+  const blade: Loadout = { ...loadout, staff: 'manasword' };
+  const bladeStats = battleStats({ level: 1, loadout: blade });
+
+  it('lights up when you swing, cuts down a foe in reach, and dashes in to one a few steps off', () => {
+    const { sim, foe } = duel();
+    Object.assign(foe, { z: sim.player.z - 5 });
+    const input = makeInput();
+    input.cast = true;
+    run(sim, input, 3, bladeStats, blade);
+    expect(sim.player.lit).toBe(true);
+    expect(foe.state).toBe('dead');
+    expect(Math.hypot(sim.player.x - foe.x, sim.player.z - foe.z)).toBeLessThan(3.5);
+  });
+
+  it('drinks mana while lit, goes out when you run dry, and mana only comes back once it is out', () => {
+    const sim = makeBattleSim('border', 5, bladeStats);
+    sim.units = [];
+    const input = makeInput();
+    input.cast = true;
+    step(sim, input, bladeStats, blade, 1 / 30);
+    input.cast = false;
+    expect(sim.player.lit).toBe(true);
+    const mana = sim.player.mana;
+    run(sim, input, 1, bladeStats, blade);
+    expect(sim.player.mana).toBeLessThan(mana - 3);
+    // Left idle, it goes out on its own, and then mana comes back.
+    run(sim, input, 5, bladeStats, blade);
+    expect(sim.player.lit).toBe(false);
+    const low = sim.player.mana;
+    run(sim, input, 1, bladeStats, blade);
+    expect(sim.player.mana).toBeGreaterThan(low);
+    // Swinging with nothing left: it gutters out and won't light again for a moment.
+    sim.player.mana = 12;
+    input.cast = true;
+    let guttered = false;
+    for (let i = 0; i < 30 * 3; i++) {
+      step(sim, input, bladeStats, blade, 1 / 30);
+      if (!sim.player.lit && sim.player.sputter > 0) guttered = true;
+    }
+    expect(guttered).toBe(true);
+  });
+
+  it('turns an arrow from the front back at the archer, but not one from behind', () => {
+    const { sim, foe } = duel();
+    foe.hp = foe.maxHp = 1e6;
+    sim.player.lit = true;
+    sim.player.yaw = Math.PI; // facing the foe, at -z
+    const p = sim.player;
+    const shot = (fromZ: number) => {
+      sim.projectiles = [];
+      sim.projectiles.push({ id: 999, team: 1, fromPlayer: false, x: p.x, y: p.y + 1.2, z: p.z + fromZ, vx: 0, vy: 0, vz: -Math.sign(fromZ) * 32, damage: 10, radius: 0, element: 'arrow', size: 0.16, life: 3, owner: foe.uid });
+    };
+    shot(-3);
+    const hp = p.hp;
+    const fh = foe.hp;
+    run(sim, makeInput(), 1, bladeStats, blade);
+    expect(p.hp).toBe(hp);
+    expect(p.deflects).toBe(1);
+    expect(foe.hp).toBeLessThan(fh);
+    p.lit = true;
+    p.safe = 0;
+    shot(3);
+    run(sim, makeInput(), 0.5, bladeStats, blade);
+    expect(p.hp).toBeLessThan(hp);
+  });
+});
+
+describe('travel by portal', () => {
+  it("Magacia's portal pulls you in, then you're gone", () => {
+    const sim = makeHubSim(stats);
+    expect(sim.gate?.sky).toBe(false);
+    expect(depart(sim)).toBe(true);
+    const events = run(sim, makeInput(), PULL_TIME + 0.2);
+    expect(events).toContainEqual({ type: 'departed' });
+    const g = sim.gate!;
+    expect(Math.hypot(sim.player.x - g.x, sim.player.z - g.z)).toBeLessThan(0.5);
+  });
+
+  it('you drop into a fight already under way, out of reach until you land, and land hard', () => {
+    const sim = makeBattleSim('border', 5, stats);
+    deploy(sim, stats, loadout);
+    expect(sim.time).toBeGreaterThan(6);
+    const p = sim.player;
+    expect(p.travel?.kind).toBe('drop');
+    expect(p.y - sim.arena.heightAt(p.x, p.z)).toBeGreaterThan(30);
+    expect(sim.gate?.sky).toBe(true);
+    // Nobody can target you in the air.
+    run(sim, makeInput(), 1);
+    expect(sim.units.some((u) => u.target === 'player')).toBe(false);
+    expect(p.hp).toBe(stats.maxHp);
+    // Put a foe under you: the landing hurts it and knocks it flat.
+    const foe = sim.units.find((u) => u.team === 1 && u.state !== 'dead')!;
+    Object.assign(foe, { x: p.x + 2, z: p.z, hp: 1e5, maxHp: 1e5 });
+    let landed = false;
+    for (let i = 0; i < 30 * 6 && !landed; i++) {
+      step(sim, makeInput(), stats, loadout, 1 / 30);
+      landed = p.travel?.kind === 'land';
+    }
+    expect(landed).toBe(true);
+    expect(foe.hp).toBeLessThan(1e5);
+    expect(foe.stun).toBeGreaterThan(0);
+    expect(Math.hypot(foe.x - p.x, foe.z - p.z)).toBeGreaterThan(4);
+    run(sim, makeInput(), 1);
+    expect(p.travel).toBeNull();
+    run(sim, makeInput(), 2);
+    expect(sim.gate).toBeNull();
+  });
+
+  it('lands you near where your side is fighting', () => {
+    const sim = makeBattleSim('border', 7, stats);
+    deploy(sim, stats, loadout);
+    const p = sim.player;
+    const near = sim.units.filter((u) => u.team === 0 && u.state !== 'dead').some((u) => Math.hypot(u.x - p.x, u.z - p.z) < 14);
+    expect(near).toBe(true);
   });
 });

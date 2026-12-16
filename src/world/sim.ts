@@ -6,7 +6,7 @@ import type { BattleStats } from '../engine/game';
 import { rng } from '../engine/rng';
 import type { ContractDef, ContractResult, Element, Loadout, SpellDef, UnitDef, UnitKind } from '../engine/types';
 import { Arena, makeBattlefield, makeHub, Obstacle, Station } from './arena';
-import type { Input } from './input';
+import { Input, makeInput } from './input';
 
 const GRAVITY = 24;
 const JUMP_SPEED = 9;
@@ -21,6 +21,29 @@ const POINT_RADIUS = 7;
 const RESPAWN = 5;
 const PLAYER_RADIUS = 0.45;
 export const WARD_TIME = 6;
+// Grimoires: pages home in on foes; every fourth cast (when it's ready) lets loose a storm of them.
+const PAGE_SPEED = 22;
+const PAGE_TURN = 7;
+const STORM_EVERY = 4;
+const STORM_COOLDOWN = 6;
+// The mana sword: lighting it costs a little, keeping it lit drains mana (and stops it coming back), each swing and
+// each missile turned aside costs a bit more. It goes out when you leave it idle or run dry.
+const IGNITE_MANA = 10;
+const BLADE_DRAIN = 4;
+const SWING_MANA = 2;
+const DEFLECT_MANA = 4;
+const BLADE_IDLE = 4;
+const SWINGS = [
+  { damage: 1.5, reach: 2.9, arc: 1.3, delay: 0.12, rate: 1 },
+  { damage: 1.6, reach: 2.9, arc: 1.3, delay: 0.12, rate: 1 },
+  { damage: 2.4, reach: 3.5, arc: Math.PI, delay: 0.22, rate: 1.6 },
+];
+// Travel by portal: how long Magacia's portal takes to pull you in, how long the fight runs before you arrive, how high
+// the portal over the field opens, and how hard you land.
+export const PULL_TIME = 2.6;
+const HEAD_START = 7;
+const DROP_HEIGHT = 38;
+const LAND_RADIUS = 6;
 
 export type Team = 0 | 1;
 
@@ -52,6 +75,46 @@ export interface Player {
   lives: number;
   /** Seconds of the red flash after being hit. */
   flash: number;
+  /** Grimoire pages and sword swings come in chains: the step you're on, and how long before it starts over. */
+  combo: number;
+  comboTime: number;
+  /** Grimoires: casts towards the next page storm, and seconds until a storm can come again. */
+  pages: number;
+  stormCd: number;
+  /** The mana sword: lit or not, seconds since it was last used, seconds until a swing lands, a short dash at the foe,
+      seconds before it can be lit again after guttering out, and missiles turned aside so far. */
+  lit: boolean;
+  litIdle: number;
+  swingHit: number;
+  lunge: number;
+  lungeX: number;
+  lungeZ: number;
+  sputter: number;
+  deflects: number;
+  /** Arriving or leaving by portal (nothing can touch you, and you can't fight, meanwhile). */
+  travel: Travel | null;
+}
+
+/** Leaving Magacia ('out': pulled into the portal), not on the field yet ('away'), falling from the portal over the
+    fight ('drop'), and the moment after hitting the ground ('land'). `amount` is how far along it is, 0..1. */
+export interface Travel {
+  kind: 'out' | 'away' | 'drop' | 'land';
+  t: number;
+  amount: number;
+  x0: number;
+  z0: number;
+}
+
+/** A portal: Magacia's beside the board (upright), or one torn open in the sky over a fight. `power` 0..1 is how
+    awake it is. */
+export interface Gate {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  sky: boolean;
+  power: number;
+  closing: boolean;
 }
 
 export type UnitState = 'move' | 'windup' | 'recover' | 'dead';
@@ -95,6 +158,8 @@ export interface Unit {
   charge: number;
   chargeCd: number;
   summoned: boolean;
+  /** Seconds left reeling from a blow (a landing): it can't do anything. */
+  stun: number;
 }
 
 export interface Projectile {
@@ -113,9 +178,15 @@ export interface Projectile {
   element: Element | 'arrow' | 'spit';
   size: number;
   life: number;
+  /** A grimoire's page (drawn as paper), the foe it's homing in on, and (for those that go through foes) who it's hit. */
+  page?: boolean;
+  seek?: number;
+  pierce?: number[];
+  /** Who shot it, so a deflected one can go back to them. */
+  owner?: number;
 }
 
-export type EffectKind = 'burst' | 'nova' | 'zap' | 'heal' | 'blink' | 'ward';
+export type EffectKind = 'burst' | 'nova' | 'zap' | 'heal' | 'blink' | 'ward' | 'slash' | 'land' | 'deflect';
 
 /** Something to draw for a moment: a burst, a ring, a lightning arc. */
 export interface Effect {
@@ -132,6 +203,9 @@ export interface Effect {
   radius: number;
   age: number;
   life: number;
+  /** Slashes: which way it faces, and how wide it sweeps (radians). */
+  yaw?: number;
+  arc?: number;
 }
 
 export interface Pickup {
@@ -170,7 +244,7 @@ export interface Battle {
   feed: string[];
 }
 
-export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult };
+export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' };
 
 export interface Sim {
   arena: Arena;
@@ -184,6 +258,8 @@ export interface Sim {
   near: Station | null;
   /** The foe you've locked on to (its uid), if any: spells go to it wherever the camera looks. */
   lock: number | null;
+  /** The portal you're travelling by, if there is one. */
+  gate: Gate | null;
   time: number;
   random: () => number;
   nextId: number;
@@ -213,13 +289,30 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
     down: 0,
     lives,
     flash: 0,
+    combo: 0,
+    comboTime: 0,
+    pages: 0,
+    stormCd: 0,
+    lit: false,
+    litIdle: 0,
+    swingHit: 0,
+    lunge: 0,
+    lungeX: 0,
+    lungeZ: 0,
+    sputter: 0,
+    deflects: 0,
+    travel: null,
   };
 }
+
+/** On the field and on your feet: something the other side can see, aim at and hit. */
+const present = (p: Player) => p.down === 0 && !p.travel;
 
 /** Magacia: nobody to fight, four stations to visit. */
 export function makeHubSim(stats: BattleStats): Sim {
   const arena = makeHub();
-  return { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, time: 0, random: rng(1), nextId: 1 };
+  const gate: Gate | null = arena.portal ? { ...arena.portal, sky: false, power: 0, closing: false } : null;
+  return { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, time: 0, random: rng(1), nextId: 1 };
 }
 
 function blocked(arena: Arena, x: number, z: number, radius: number): boolean {
@@ -286,6 +379,7 @@ function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, s
     charge: 0,
     chargeCd: 2,
     summoned: false,
+    stun: 0,
   };
   sim.units.push(u);
   return u;
@@ -334,7 +428,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     loot: 0,
     feed: [],
   };
-  const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1 };
+  const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1 };
   // Your side is tougher on harder contracts too, but less so: the mage for hire should make the difference.
   const allyScale = Math.pow(contract.difficulty, 0.75);
   const [a, e] = arena.spawns;
@@ -421,7 +515,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
 
 function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
   const p = sim.player;
-  if (p.down > 0 || p.safe > 0 || sim.battle?.result) return;
+  if (p.down > 0 || p.safe > 0 || p.travel || sim.battle?.result) return;
   let left = Math.max(1, amount - stats.ward);
   if (p.shield > 0) {
     const soaked = Math.min(p.shield, left);
@@ -522,12 +616,14 @@ export function aimTarget(sim: Sim, camYaw: number, cone = AIM_CONE): Unit | nul
   return best;
 }
 
-function shoot(sim: Sim, team: Team, fromPlayer: boolean, from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, speed: number, damage: number, radius: number, element: Projectile['element'], size: number) {
+function shoot(sim: Sim, team: Team, fromPlayer: boolean, from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, speed: number, damage: number, radius: number, element: Projectile['element'], size: number): Projectile {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const dz = to.z - from.z;
   const d = Math.hypot(dx, dy, dz) || 1;
-  sim.projectiles.push({ id: sim.nextId++, team, fromPlayer, x: from.x, y: from.y, z: from.z, vx: (dx / d) * speed, vy: (dy / d) * speed, vz: (dz / d) * speed, damage, radius, element, size, life: Math.min(4, 70 / speed + 0.3) });
+  const m: Projectile = { id: sim.nextId++, team, fromPlayer, x: from.x, y: from.y, z: from.z, vx: (dx / d) * speed, vy: (dy / d) * speed, vz: (dz / d) * speed, damage, radius, element, size, life: Math.min(4, 70 / speed + 0.3) };
+  sim.projectiles.push(m);
+  return m;
 }
 
 /** Where a player's missile leaves from, and where it's headed. */
@@ -628,7 +724,7 @@ function musterPoint(sim: Sim, team: Team): { x: number; z: number } {
   return best;
 }
 
-function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number) {
+function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
   const p = sim.player;
   const arena = sim.arena;
   p.flash = Math.max(0, p.flash - dt);
@@ -636,6 +732,15 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   p.casting = Math.max(0, p.casting - dt);
   p.staffCd = Math.max(0, p.staffCd - dt);
   p.blinkCd = Math.max(0, p.blinkCd - dt);
+  p.stormCd = Math.max(0, p.stormCd - dt);
+  p.comboTime = Math.max(0, p.comboTime - dt);
+  if (p.comboTime === 0) p.combo = 0;
+  stepGate(sim, dt);
+  if (p.travel) {
+    p.lit = false;
+    const events = stepTravel(sim, input, stats, dt);
+    if (p.travel) return events;
+  }
   for (let i = 0; i < 3; i++) p.spellCd[i] = Math.max(0, p.spellCd[i] - dt);
   if (p.shieldTime > 0) {
     p.shieldTime = Math.max(0, p.shieldTime - dt);
@@ -656,10 +761,25 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
         Object.assign(p, { x: s.x, z: s.z, y: arena.heightAt(s.x, s.z), hp: stats.maxHp, mana: stats.maxMana, down: 0, safe: 2, vy: 0 });
       } else p.down = 0.01; // stay down until the battle is called
     }
-    return;
+    p.lit = false;
+    return [];
   }
 
-  p.mana = Math.min(stats.maxMana, p.mana + stats.manaRegen * dt);
+  // Mana comes back on its own, except while the sword's lit: that drinks it instead.
+  const weapon = STAFFS[loadout.staff];
+  if (weapon.kind !== 'sword') p.lit = false;
+  if (p.lit) {
+    p.mana -= BLADE_DRAIN * dt;
+    p.litIdle += dt;
+    if (p.mana <= 0) {
+      p.mana = 0;
+      p.lit = false;
+      p.sputter = 1.2;
+    } else if (p.litIdle > BLADE_IDLE && p.swingHit <= 0) p.lit = false;
+  } else {
+    p.sputter = Math.max(0, p.sputter - dt);
+    p.mana = Math.min(stats.maxMana, p.mana + stats.manaRegen * dt);
+  }
 
   // --- Movement, relative to where the camera looks.
   const sy = Math.sin(input.camYaw);
@@ -685,6 +805,11 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       p.blinkCd = BLINK_COOLDOWN;
       p.safe = BLINK_SAFE;
     }
+  }
+  if (p.lunge > 0) {
+    // A sword swing's dash at the foe.
+    const step = Math.min(p.lunge, 22 * dt);
+    p.lunge = moveBody(arena, p, p.lungeX * step, p.lungeZ * step, PLAYER_RADIUS) < step * 0.5 ? 0 : p.lunge - step;
   }
   if (mag > 0.05) {
     const v = stats.speed * mag * (p.casting > 0 ? 0.7 : 1);
@@ -730,11 +855,320 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     face(spell.id);
   }
   if (input.cast && p.staffCd === 0) {
-    const { from, to } = aimPoints(sim, input.camYaw, aimTarget(sim, input.camYaw), 50);
-    shoot(sim, 0, true, from, to, 50, stats.power, 0, STAFFS[loadout.staff].element, 0.2);
-    p.staffCd = stats.rate;
-    face('staff');
+    if (weapon.kind === 'grimoire') face(castPages(sim, input.camYaw, stats, weapon.element));
+    else if (weapon.kind === 'sword') {
+      const what = swing(sim, input.camYaw, stats);
+      if (what) {
+        face(what);
+        // Swing at the foe you dashed for, not where the camera happens to look.
+        if (p.lunge > 0) p.yaw = Math.atan2(p.lungeX, p.lungeZ);
+      }
+    } else {
+      const { from, to } = aimPoints(sim, input.camYaw, aimTarget(sim, input.camYaw), 50);
+      shoot(sim, 0, true, from, to, 50, stats.power, 0, weapon.element, 0.2);
+      p.staffCd = stats.rate;
+      face('staff');
+    }
   }
+  if (p.swingHit > 0) {
+    p.swingHit -= dt;
+    if (p.swingHit <= 0) landSwing(sim, stats);
+  }
+  return [];
+}
+
+/** Where a grimoire floats: at your left shoulder. */
+function bookAt(p: Player, yaw: number) {
+  return { x: p.x + Math.cos(yaw) * 0.75 + Math.sin(yaw) * 0.2, y: p.y + 1.75, z: p.z - Math.sin(yaw) * 0.75 + Math.cos(yaw) * 0.2 };
+}
+
+function page(sim: Sim, from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, damage: number, element: Element, seek: Unit | null, speed = PAGE_SPEED) {
+  const m = shoot(sim, 0, true, from, to, speed, damage, 0, element, 0.3);
+  m.page = true;
+  m.seek = seek?.uid ?? 0;
+  return m;
+}
+
+/** A grimoire's cast: a page, another, then a fan of three that each seek a different foe; every fourth, a storm of
+    them all around you. Returns what was cast, for the scene. */
+function castPages(sim: Sim, camYaw: number, stats: BattleStats, element: Element): string {
+  const p = sim.player;
+  const target = aimTarget(sim, camYaw);
+  const yaw = target ? Math.atan2(target.x - p.x, target.z - p.z) : Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
+  const from = bookAt(p, yaw);
+  p.pages++;
+  if (p.pages >= STORM_EVERY && p.stormCd === 0) {
+    // Page Storm: the book bursts open and its pages fly out in a ring, slicing through everything close.
+    p.pages = 0;
+    p.stormCd = STORM_COOLDOWN;
+    p.staffCd = stats.rate * 1.6;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const c = { x: p.x, y: p.y + 1.2, z: p.z };
+      const m = page(sim, c, { x: c.x + Math.sin(a), y: c.y, z: c.z + Math.cos(a) }, stats.power * 1.2, element, null, i % 2 ? 16 : 13);
+      m.pierce = [];
+      m.life = 0.55;
+    }
+    effect(sim, 'nova', element, p.x, p.y + 0.3, p.z, 8, 0.5);
+    for (const o of sim.arena.obstacles) if (Math.hypot(o.x - p.x, o.z - p.z) < 7 + o.r) damageObstacle(sim, o, stats.power, p.x, p.z);
+    return 'storm';
+  }
+  const step = p.combo;
+  p.combo = (p.combo + 1) % 3;
+  p.comboTime = 1.2;
+  const { to } = aimPoints(sim, camYaw, target, PAGE_SPEED);
+  if (step < 2) {
+    page(sim, from, to, stats.power, element, target);
+    p.staffCd = stats.rate;
+    return 'page';
+  }
+  // The third: three at once, splayed, each after its own foe (the nearest others to your target).
+  const others = target
+    ? sim.units
+        .filter((u) => u.team === 1 && u.state !== 'dead' && u !== target && Math.hypot(u.x - target.x, u.z - target.z) < 14)
+        .sort((a, b) => Math.hypot(a.x - target.x, a.z - target.z) - Math.hypot(b.x - target.x, b.z - target.z))
+    : [];
+  const seeks = [others[0] ?? target, target, others[1] ?? target];
+  for (let k = -1; k <= 1; k++) {
+    const a = yaw + k * 0.32;
+    const d = Math.hypot(to.x - from.x, to.z - from.z);
+    page(sim, from, { x: from.x + Math.sin(a) * d, y: to.y + 1, z: from.z + Math.cos(a) * d }, stats.power * 0.8, element, seeks[k + 1]);
+  }
+  p.staffCd = stats.rate * 1.4;
+  return 'fan';
+}
+
+/** A swing of the mana sword (lighting it first if need be). Returns which swing, or null if it can't be lit. */
+function swing(sim: Sim, camYaw: number, stats: BattleStats): string | null {
+  const p = sim.player;
+  if (!p.lit) {
+    if (p.sputter > 0 || p.mana < IGNITE_MANA) return null;
+    p.lit = true;
+  }
+  const step = p.combo;
+  const sw = SWINGS[step];
+  p.combo = (p.combo + 1) % 3;
+  p.comboTime = 1.1;
+  p.mana = Math.max(0, p.mana - SWING_MANA);
+  p.litIdle = 0;
+  p.swingHit = sw.delay;
+  p.staffCd = stats.rate * sw.rate;
+  // Close the gap on a foe a few steps off.
+  const target = lockedUnit(sim) ?? aimTarget(sim, camYaw, 0.7);
+  p.lunge = 0;
+  if (target) {
+    const dx = target.x - p.x;
+    const dz = target.z - p.z;
+    const d = Math.hypot(dx, dz);
+    const gap = d - target.def.scale * 0.5 - 1.6;
+    if (gap > 0.3 && d < 8) {
+      p.lunge = Math.min(gap, 4);
+      p.lungeX = dx / d;
+      p.lungeZ = dz / d;
+    }
+  }
+  return `sword${step}`;
+}
+
+/** The moment a swing connects: everything of theirs in the arc is cut (and so is cover: the blade goes through it). */
+function landSwing(sim: Sim, stats: BattleStats) {
+  const p = sim.player;
+  const sw = SWINGS[(p.combo + 2) % 3];
+  const fx = Math.sin(p.yaw);
+  const fz = Math.cos(p.yaw);
+  const inArc = (x: number, z: number, r: number) => {
+    const dx = x - p.x;
+    const dz = z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d > sw.reach + r) return false;
+    return d < r + 0.6 || Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / (d || 1)))) <= sw.arc;
+  };
+  const damage = stats.power * sw.damage;
+  for (const u of sim.units) {
+    if (u.team !== 1 || u.state === 'dead' || !inArc(u.x, u.z, u.def.scale * 0.5)) continue;
+    damageUnit(sim, u, damage, true, 'arcane');
+    if (sw.arc > 3 && u.def.kind !== 'boss' && (u.state as UnitState) !== 'dead') {
+      // The spinning cut throws them back.
+      const d = Math.hypot(u.x - p.x, u.z - p.z) || 1;
+      moveBody(sim.arena, u, ((u.x - p.x) / d) * 1.5, ((u.z - p.z) / d) * 1.5, 0.45 * u.def.scale);
+    }
+  }
+  for (const o of sim.arena.obstacles) if (!o.broken && inArc(o.x, o.z, o.r)) damageObstacle(sim, o, damage * 1.5, p.x, p.z);
+  sim.effects.push({ id: sim.nextId++, kind: 'slash', element: 'arcane', x: p.x, y: p.y + 1.1, z: p.z, x2: p.x, y2: p.y, z2: p.z, radius: sw.reach, age: 0, life: 0.22, yaw: p.yaw, arc: sw.arc });
+}
+
+/** A portal wakes up while someone's travelling by it, and (once they're through) fades away. */
+function stepGate(sim: Sim, dt: number) {
+  const g = sim.gate;
+  if (!g) return;
+  if (g.closing) {
+    g.power = Math.max(0, g.power - dt * 0.7);
+    if (g.power === 0) {
+      if (g.sky) sim.gate = null;
+      else g.closing = false;
+    }
+  } else if (sim.player.travel) g.power = Math.min(1, g.power + dt * 1.6);
+}
+
+const smooth = (k: number) => k * k * (3 - 2 * k);
+
+/** Leaving Magacia through its portal, and arriving over a fight. */
+function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEvent[] {
+  const p = sim.player;
+  const tr = p.travel!;
+  const g = sim.gate;
+  const arena = sim.arena;
+  tr.t += dt;
+  input.cast = input.jump = input.blink = false;
+  input.spells.fill(false);
+  p.speed = 0;
+  p.casting = 0;
+  p.swingHit = p.lunge = 0;
+  switch (tr.kind) {
+    case 'away':
+      return [];
+    case 'out': {
+      if (!g) {
+        p.travel = null;
+        return [];
+      }
+      // The portal wakes, then pulls you off your feet and in along a tightening spiral, shrinking as you go.
+      const k = smooth(Math.min(1, Math.max(0, (tr.t - 0.5) / (PULL_TIME - 0.8))));
+      tr.amount = k;
+      const spiral = (1 - k) * 1.4 * Math.min(1, tr.t * 2);
+      const a = k * Math.PI * 4;
+      const hx = g.x - tr.x0;
+      const hz = g.z - tr.z0;
+      p.x = tr.x0 + hx * k + Math.cos(a) * spiral * Math.min(1, k * 4);
+      p.z = tr.z0 + hz * k + Math.sin(a) * spiral * Math.min(1, k * 4);
+      p.y = (g.y - 0.9) * Math.sqrt(k);
+      p.yaw = Math.atan2(hx, hz) + k * k * Math.PI * 6;
+      p.onGround = false;
+      if (tr.t >= PULL_TIME && tr.t - dt < PULL_TIME) {
+        g.closing = true;
+        return [{ type: 'departed' }];
+      }
+      return [];
+    }
+    case 'drop': {
+      // Out of the portal and falling, steered with the stick (skydiving), then diving for the ground.
+      const ground = arena.heightAt(p.x, p.z);
+      tr.amount = Math.min(1, Math.max(0, 1 - (p.y - ground) / DROP_HEIGHT));
+      if (tr.t < 0.45) p.vy = -3;
+      else {
+        const sy = Math.sin(input.camYaw);
+        const cy = Math.cos(input.camYaw);
+        const wx = cy * input.moveX - sy * input.moveY;
+        const wz = -sy * input.moveX - cy * input.moveY;
+        const wl = Math.hypot(wx, wz);
+        if (wl > 0.05) {
+          const v = 9 * Math.min(1, wl) * dt;
+          moveBody(arena, p, (wx / wl) * v, (wz / wl) * v, PLAYER_RADIUS);
+          p.yaw += Math.atan2(Math.sin(Math.atan2(wx, wz) - p.yaw), Math.cos(Math.atan2(wx, wz) - p.yaw)) * Math.min(1, 5 * dt);
+        }
+        p.vy = p.y - ground < 7 ? Math.min(p.vy, -32) : Math.max(-17, p.vy - GRAVITY * 0.6 * dt);
+      }
+      p.y += p.vy * dt;
+      if (p.y <= ground) {
+        p.y = ground;
+        p.vy = 0;
+        p.onGround = true;
+        land(sim, stats);
+      }
+      return [];
+    }
+    case 'land':
+      tr.amount = Math.min(1, tr.t / 0.6);
+      if (tr.t >= 0.6) p.travel = null;
+      return [];
+  }
+}
+
+/** Hitting the ground from the sky: a shockwave that hurts and flattens everything of theirs close by. */
+function land(sim: Sim, stats: BattleStats) {
+  const p = sim.player;
+  const damage = stats.power * 4;
+  p.travel = { kind: 'land', t: 0, amount: 0, x0: p.x, z0: p.z };
+  p.safe = 0.3; // and the landing itself (0.6s) can't be touched
+  if (sim.gate) sim.gate.closing = true;
+  effect(sim, 'land', 'storm', p.x, p.y + 0.5, p.z, LAND_RADIUS, 0.9);
+  effect(sim, 'nova', 'storm', p.x, p.y + 0.3, p.z, LAND_RADIUS + 1.5, 0.6);
+  for (const u of sim.units) {
+    if (u.team !== 1 || u.state === 'dead') continue;
+    const dx = u.x - p.x;
+    const dz = u.z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d > LAND_RADIUS + u.def.scale * 0.5) continue;
+    damageUnit(sim, u, damage * (1 - 0.5 * Math.min(1, d / LAND_RADIUS)), true, 'arcane');
+    if ((u.state as UnitState) === 'dead' || u.def.kind === 'boss') continue;
+    const push = LAND_RADIUS + 1.5 - d;
+    moveBody(sim.arena, u, (dx / (d || 1)) * push, (dz / (d || 1)) * push, 0.45 * u.def.scale);
+    u.y = sim.arena.heightAt(u.x, u.z);
+    u.stun = 1.1;
+    u.state = 'move';
+    u.charge = 0;
+  }
+  for (const o of sim.arena.obstacles) if (Math.hypot(o.x - p.x, o.z - p.z) < LAND_RADIUS + o.r) damageObstacle(sim, o, damage, p.x, p.z);
+  if (sim.battle) feed(sim.battle, 'A mage for hire drops in from the sky!');
+}
+
+/** Magacia: step into the guild's portal. It pulls you in, and a 'departed' event follows once you're through. */
+export function depart(sim: Sim): boolean {
+  const p = sim.player;
+  if (!sim.gate || p.travel) return false;
+  p.travel = { kind: 'out', t: 0, amount: 0, x0: p.x, z0: p.z };
+  return true;
+}
+
+/** Where the fighting is thickest on your side: beside the ally with the most foes about them (or among the allies, if
+    nobody's met yet). */
+function hotSpot(sim: Sim): { x: number; z: number } {
+  let best: Unit | null = null;
+  let most = 0;
+  for (const a of sim.units) {
+    if (a.team !== 0 || a.state === 'dead') continue;
+    let n = 0;
+    for (const e of sim.units) if (e.team === 1 && e.state !== 'dead' && Math.hypot(e.x - a.x, e.z - a.z) < 12) n++;
+    if (n > most) {
+      most = n;
+      best = a;
+    }
+  }
+  if (best) {
+    // Between them and the nearest of their foes.
+    let near: Unit | null = null;
+    let nd = Infinity;
+    for (const e of sim.units) {
+      if (e.team !== 1 || e.state === 'dead') continue;
+      const d = Math.hypot(e.x - best.x, e.z - best.z);
+      if (d < nd) {
+        nd = d;
+        near = e;
+      }
+    }
+    if (near) return { x: (best.x + near.x) / 2, z: (best.z + near.z) / 2 };
+  }
+  const allies = sim.units.filter((u) => u.team === 0 && u.state !== 'dead');
+  if (!allies.length) return sim.arena.spawns[0];
+  const x = allies.reduce((s, u) => s + u.x, 0) / allies.length;
+  const z = allies.reduce((s, u) => s + u.z, 0) / allies.length;
+  return { x, z: z - 6 };
+}
+
+/** Arriving on a contract: the fight starts without you, and a few seconds in a portal tears open in the sky over the
+    thick of it and drops you in. */
+export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
+  const p = sim.player;
+  p.travel = { kind: 'away', t: 0, amount: 0, x0: p.x, z0: p.z };
+  const idle = makeInput();
+  for (let t = 0; t < HEAD_START; t += 1 / 30) step(sim, idle, stats, loadout, 1 / 30);
+  sim.effects = [];
+  const hot = hotSpot(sim);
+  const at = freeSpot(sim.arena, hot.x, hot.z, PLAYER_RADIUS);
+  const ground = sim.arena.heightAt(at.x, at.z);
+  Object.assign(p, { x: at.x, z: at.z, y: ground + DROP_HEIGHT, vy: 0, onGround: false, yaw: Math.PI });
+  p.travel = { kind: 'drop', t: 0, amount: 0, x0: at.x, z0: at.z };
+  sim.gate = { x: at.x, y: ground + DROP_HEIGHT + 2, z: at.z, yaw: 0, sky: true, power: 1, closing: false };
 }
 
 /** How likely each kind is to hop aside from a missile it sees coming (skeletons are nimble; champions and bosses don't bother). */
@@ -824,7 +1258,7 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
     consider(o, o.x, o.z, 1 - o.hp / o.maxHp, o.def.kind === 'boss' || o.def.kind === 'brute' ? 1.5 : 0);
   }
   // The hired mage is the one they most want dead.
-  if (u.team === 1 && p.down === 0) consider('player', p.x, p.z, 1 - p.hp / stats.maxHp, 3);
+  if (u.team === 1 && present(p)) consider('player', p.x, p.z, 1 - p.hp / stats.maxHp, 3);
   return best;
 }
 
@@ -953,10 +1387,16 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     damageUnit(sim, u, u.burnDps * dt, true, 'arcane');
     if ((u.state as UnitState) === 'dead') return;
   }
-  const playerUp = p.down === 0;
+  const playerUp = present(p);
   const boss = u.def.kind === 'boss';
   const radius = 0.45 * u.def.scale;
   const done = () => (u.y = arena.heightAt(u.x, u.z));
+
+  // --- Knocked reeling: nothing at all until it passes.
+  if (u.stun > 0) {
+    u.stun -= dt;
+    return done();
+  }
 
   // --- Mid-dodge: a quick hop aside, and nothing else.
   dodgeMissiles(sim, u);
@@ -1007,7 +1447,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
           const az = tz + (t === 'player' ? 0 : t.vz * lead);
           const from = { x: u.x, y: u.y + 1.3 * u.def.scale, z: u.z };
           const to = { x: ax, y: (t === 'player' ? p.y : t.y) + 1.1, z: az };
-          shoot(sim, u.team, false, from, to, 32, u.damage, 0, u.def.kind === 'spitter' ? 'spit' : 'arrow', 0.16);
+          shoot(sim, u.team, false, from, to, 32, u.damage, 0, u.def.kind === 'spitter' ? 'spit' : 'arrow', 0.16).owner = u.uid;
         } else if (boss) {
           burst(sim, u.team, false, u.x, u.y + 0.3, u.z, 6, u.damage, 'fire', stats);
         } else if (td < reach + 0.8) {
@@ -1161,17 +1601,18 @@ function missileHits(sim: Sim, m: Projectile): [Unit | 'player' | 'world' | null
     if (Math.abs(o.x - m.x) < reach && Math.abs(o.z - m.z) < reach && m.y < g + o.h && Math.hypot(o.x - m.x, o.z - m.z) < reach) return ['world', o];
   }
   for (const u of sim.units) {
-    if (u.team === m.team || u.state === 'dead') continue;
+    if (u.team === m.team || u.state === 'dead' || m.pierce?.includes(u.uid)) continue;
     const r = u.def.scale * 0.6 + m.size;
     if (Math.abs(u.x - m.x) < r && Math.abs(u.z - m.z) < r && m.y > u.y - 0.2 && m.y < u.y + u.def.scale * 2.1) return [u, null];
   }
-  if (m.team === 1 && p.down === 0 && Math.hypot(p.x - m.x, p.z - m.z) < 0.6 + m.size && m.y > p.y - 0.2 && m.y < p.y + 2) return ['player', null];
+  if (m.team === 1 && present(p) && Math.hypot(p.x - m.x, p.z - m.z) < 0.6 + m.size && m.y > p.y - 0.2 && m.y < p.y + 2) return ['player', null];
   return [null, null];
 }
 
 function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
   for (const m of sim.projectiles) {
     m.life -= dt;
+    if (m.seek) home(sim, m, dt);
     // In short hops (half a unit at most), so a fast missile can't skip through a thin trunk or a body on a slow frame.
     const hops = Math.max(1, Math.ceil((Math.hypot(m.vx, m.vy, m.vz) * dt) / 0.5));
     let hit: Unit | 'player' | 'world' | null = null;
@@ -1181,7 +1622,15 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
       m.y += (m.vy * dt) / hops;
       m.z += (m.vz * dt) / hops;
       [hit, struck] = missileHits(sim, m);
+      if (hit === 'player' && deflect(sim, m)) break;
+      if (hit && hit !== 'player' && hit !== 'world' && m.pierce) {
+        // Goes straight through, marking each foe it cuts.
+        damageUnit(sim, hit, m.damage, m.fromPlayer, m.element);
+        m.pierce.push(hit.uid);
+        hit = null;
+      }
     }
+    if (hit === 'player' && m.team === 0) hit = null; // just turned aside
     if (!hit && m.life > 0) continue;
     m.life = 0;
     if (!hit) continue;
@@ -1196,6 +1645,50 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
   sim.projectiles = sim.projectiles.filter((m) => m.life > 0);
 }
 
+/** A page bends towards the foe it was sent after. */
+function home(sim: Sim, m: Projectile, dt: number) {
+  const u = sim.units.find((o) => o.uid === m.seek);
+  if (!u || u.state === 'dead') {
+    m.seek = 0;
+    return;
+  }
+  const sp = Math.hypot(m.vx, m.vy, m.vz) || 1;
+  const dx = u.x - m.x;
+  const dy = u.y + u.def.scale * 0.9 - m.y;
+  const dz = u.z - m.z;
+  const d = Math.hypot(dx, dy, dz) || 1;
+  const k = Math.min(1, PAGE_TURN * dt);
+  m.vx += ((dx / d) * sp - m.vx) * k;
+  m.vy += ((dy / d) * sp - m.vy) * k;
+  m.vz += ((dz / d) * sp - m.vz) * k;
+  const n = Math.hypot(m.vx, m.vy, m.vz) || 1;
+  m.vx *= sp / n;
+  m.vy *= sp / n;
+  m.vz *= sp / n;
+}
+
+/** A lit mana sword turns aside a missile coming at you from the front, back at whoever loosed it. */
+function deflect(sim: Sim, m: Projectile): boolean {
+  const p = sim.player;
+  if (!p.lit || p.mana < DEFLECT_MANA || m.radius > 0) return false;
+  const sp = Math.hypot(m.vx, m.vz) || 1;
+  // Coming from in front: against the way you face.
+  if (-(m.vx * Math.sin(p.yaw) + m.vz * Math.cos(p.yaw)) / sp < -0.17) return false;
+  p.mana -= DEFLECT_MANA;
+  p.litIdle = 0;
+  p.deflects++;
+  const owner = sim.units.find((u) => u.uid === m.owner && u.state !== 'dead');
+  const speed = Math.hypot(m.vx, m.vy, m.vz) * 1.3;
+  const to = owner ? { x: owner.x, y: owner.y + owner.def.scale * 0.9, z: owner.z } : { x: m.x - m.vx, y: m.y, z: m.z - m.vz };
+  const dx = to.x - m.x;
+  const dy = to.y - m.y;
+  const dz = to.z - m.z;
+  const d = Math.hypot(dx, dy, dz) || 1;
+  Object.assign(m, { team: 0, fromPlayer: true, damage: m.damage * 1.5, vx: (dx / d) * speed, vy: (dy / d) * speed, vz: (dz / d) * speed, life: 2.5, seek: owner?.uid ?? 0 });
+  effect(sim, 'deflect', 'arcane', m.x, m.y, m.z, 0.8, 0.25);
+  return true;
+}
+
 function stepBattle(sim: Sim, b: Battle, dt: number): SimEvent[] {
   const p = sim.player;
   if (b.contract.kind === 'front') {
@@ -1203,7 +1696,7 @@ function stepBattle(sim: Sim, b: Battle, dt: number): SimEvent[] {
     let held0 = 0;
     let held1 = 0;
     for (const pt of b.points) {
-      let n = p.down === 0 && Math.hypot(p.x - pt.x, p.z - pt.z) < POINT_RADIUS ? 1.5 : 0; // a mage counts for more
+      let n = present(p) && Math.hypot(p.x - pt.x, p.z - pt.z) < POINT_RADIUS ? 1.5 : 0; // a mage counts for more
       for (const u of sim.units) if (u.state !== 'dead' && Math.hypot(u.x - pt.x, u.z - pt.z) < POINT_RADIUS) n += u.team === 0 ? 1 : -1;
       if (n !== 0) {
         const before = pt.progress;
@@ -1268,7 +1761,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     input.cast = false;
     input.spells.fill(false);
   }
-  stepPlayer(sim, input, stats, loadout, dt);
+  events.push(...stepPlayer(sim, input, stats, loadout, dt));
 
   if (b && !over) {
     const crowd = crowding(sim);
@@ -1291,7 +1784,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   // --- Things left on the field: walk over them.
   for (const k of sim.pickups) {
     k.life -= dt;
-    if (p.down > 0 || Math.hypot(k.x - p.x, k.z - p.z) > 2.2) continue;
+    if (!present(p) || Math.hypot(k.x - p.x, k.z - p.z) > 2.2) continue;
     k.life = 0;
     if (k.kind === 'gold' && b) b.loot += k.amount;
     else if (k.kind === 'mana') p.mana = Math.min(stats.maxMana, p.mana + stats.maxMana * 0.3);
@@ -1305,7 +1798,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   if (sim.arena.kind === 'hub') {
     sim.near = null;
     for (const s of sim.arena.stations) if (Math.hypot(s.x - p.x, s.z - p.z) < 5) sim.near = s;
-    if (input.interact && sim.near) events.push({ type: 'interact', station: sim.near });
+    if (input.interact && sim.near && !p.travel) events.push({ type: 'interact', station: sim.near });
   }
   input.interact = false;
   return events;

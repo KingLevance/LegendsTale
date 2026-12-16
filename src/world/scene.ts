@@ -1,13 +1,15 @@
 /* Everything drawn. It reads the simulation each frame and never changes it: the ground and props are built once, the
    figures, missiles and effects are moved to match the sim. */
 import * as THREE from 'three';
-import { ELEMENT_COLOR, SPELLS } from '../engine/content';
-import type { UnitKind } from '../engine/types';
-import { buildHubProps, buildObstacles, figureGeometry, glow, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
+import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
+import type { StaffId, UnitKind, WeaponKind } from '../engine/types';
+import { buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
+import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
+import { CAMERA_DISTANCE } from './input';
 import { Character, CharacterKind, makeCharacter } from './characters';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
-import type { Effect, Sim, Unit } from './sim';
+import { Effect, PULL_TIME, Sim, Unit } from './sim';
 import { Rubble } from './rubble';
 import { Bolts, Particles } from './vfx';
 
@@ -18,6 +20,8 @@ export interface Look {
   orb: string;
   /** Banner colours of your side and theirs. */
   teams: [string, string];
+  /** What the hero fights with: a staff, a grimoire or the mana sword (a staff if not given). */
+  weapon?: StaffId;
 }
 
 const SHOT_COLOR: Record<string, string> = { ...ELEMENT_COLOR, arrow: '#f4ead2', spit: '#9be35a' };
@@ -49,8 +53,14 @@ const ATTACK: Record<UnitKind, { clip: string; hit: number; whole: boolean }> = 
 const WINDUP: Record<UnitKind, number> = { soldier: 0.5, archer: 0.7, brute: 0.5, fiend: 0.5, spitter: 0.7, boss: 1.2 };
 
 /** The mage's casts: which clip, over how long. */
-const CAST: Record<string, { clip: string; time: number }> = {
+const CAST: Record<string, { clip: string; time: number; whole?: boolean }> = {
   staff: { clip: 'Spellcast_Shoot', time: 0.42 },
+  page: { clip: 'Spellcast_Shoot', time: 0.4 },
+  fan: { clip: 'Spellcast_Shoot', time: 0.5 },
+  storm: { clip: 'Spellcast_Raise', time: 0.65 },
+  sword0: { clip: '1H_Melee_Attack_Slice_Diagonal', time: 0.42 },
+  sword1: { clip: '1H_Melee_Attack_Slice_Horizontal', time: 0.42 },
+  sword2: { clip: '2H_Melee_Attack_Spin', time: 0.62, whole: true },
   firebolt: { clip: 'Spellcast_Shoot', time: 0.5 },
   frostshard: { clip: 'Spellcast_Shoot', time: 0.5 },
   spark: { clip: 'Spellcast_Shoot', time: 0.45 },
@@ -121,7 +131,24 @@ export class WorldScene {
   private glows: Glow[] = [];
   private geo = figureGeometry();
   private hero: Body;
-  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0 };
+  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0 };
+  /** What the hero fights with, and its colours. */
+  private weapon: WeaponKind = 'staff';
+  private bladeColor = new THREE.Color('#4fd8ff');
+  private book: Book | null = null;
+  private bookGlow = new THREE.Color();
+  private bookPos = new THREE.Vector3();
+  private bookVel = new THREE.Vector3();
+  private bookPlaced = false;
+  private swingTrail: SwingTrail | null = null;
+  /** Magacia's portal, and the one torn open over a fight. */
+  private hubPortal: HubPortal | null = null;
+  private skyGate: ReturnType<typeof makeSkyPortal> | null = null;
+  private gateOpen = 0;
+  /** 0..1: how far the camera has pulled back and up to watch you fall. */
+  private dropView = 0;
+  private paperMat = pageMaterial();
+  private slashGeo = new Map<number, THREE.BufferGeometry>();
   private tipColor: THREE.Color;
   private ward: THREE.Mesh;
   private wardMat: THREE.ShaderMaterial;
@@ -165,7 +192,7 @@ export class WorldScene {
   private barBack = glow('#1c1c28', 0.7);
   private barMats = [glow('#5fe07a'), glow('#ff5a4a')];
   private clock = 0;
-  private camDistance = 11.5;
+  private camDistance = CAMERA_DISTANCE;
   private size: [number, number] = [1, 1];
   private shift = 0;
   private tmp = new THREE.Vector3();
@@ -184,6 +211,7 @@ export class WorldScene {
     if (arena.kind === 'hub') {
       const props = buildHubProps(arena.obstacles);
       this.spin = props.spin;
+      this.hubPortal = props.portal;
       this.scene.add(props.group, buildObstacles(arena.obstacles, arena.heightAt, arena.biome).group);
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {
@@ -201,7 +229,19 @@ export class WorldScene {
     }
 
     this.tipColor = new THREE.Color(look.orb);
-    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb }, () => wizardRig(this.geo, look.robe, look.orb));
+    const gear = STAFFS[look.weapon ?? 'wand'];
+    this.weapon = gear.kind;
+    if (gear.color) this.bladeColor.set(gear.color);
+    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon: gear.kind === 'grimoire' ? 'none' : gear.kind, blade: gear.color }, () => wizardRig(this.geo, look.robe, look.orb));
+    this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
+    if (gear.kind === 'grimoire') {
+      this.bookGlow.set(ELEMENT_COLOR[gear.element]);
+      this.book = makeBook(gear.color ?? '#7a4e2c', gear.trim ?? '#d6a35c', ELEMENT_COLOR[gear.element]);
+      this.scene.add(this.book.group);
+    } else if (gear.kind === 'sword') {
+      this.swingTrail = new SwingTrail(gear.color ?? '#4fd8ff');
+      this.scene.add(this.swingTrail.mesh);
+    }
     this.wardMat = wardMaterial('#ffe27a');
     this.ward = new THREE.Mesh(this.fx.sphere, this.wardMat);
     this.ward.scale.set(1.5, 1.6, 1.5);
@@ -399,7 +439,20 @@ export class WorldScene {
       const r = e.radius * (0.15 + 0.85 * Math.sqrt(t));
       mesh.scale.set(r, 1 + (e.kind === 'heal' ? 8 * t : 3), r);
       mat.opacity = 0.9 * (1 - t);
-    } else if (e.kind === 'burst' && e.radius > 1.5) {
+    } else if (e.kind === 'slash') {
+      // A crescent of light along the cut (a whole ring for the spin).
+      const arc = e.arc ?? 1.3;
+      const key = Math.round(arc * 100);
+      let geo = this.slashGeo.get(key);
+      if (!geo) this.slashGeo.set(key, (geo = new THREE.TorusGeometry(1, 0.045, 4, 40, Math.min(Math.PI * 2, arc * 2)).rotateZ(Math.PI / 2 - Math.min(Math.PI, arc)).rotateX(Math.PI / 2)));
+      mesh.geometry = geo;
+      mesh.position.set(e.x, e.y, e.z);
+      mesh.rotation.set(0, e.yaw ?? 0, 0);
+      const r = e.radius * (0.7 + 0.4 * t);
+      mesh.scale.set(r, 1 + 4 * (1 - t), r);
+      mat.color.copy(this.bladeColor);
+      mat.opacity = 0.95 * (1 - t);
+    } else if ((e.kind === 'burst' && e.radius > 1.5) || e.kind === 'land') {
       // A big blast: a ground shock ring (the flash itself is particles).
       mesh.geometry = this.fx.ring;
       mesh.position.set(e.x, e.y - 0.4, e.z);
@@ -468,6 +521,25 @@ export class WorldScene {
         break;
       case 'ward':
         P.burst(e.x, e.y, e.z, 30, 4, { life: 0.6, size: 0.3, color: '#ffffff', fadeTo: col, drag: 3, gravity: -1 });
+        break;
+      case 'land': {
+        // Hitting the ground from the sky: a flash, a ring of dust and light, a crater, and a hard shake.
+        L.flash(e.x, e.y + 1, e.z, '#c9a8ff', 70, e.radius * 4, 0.7);
+        P.emit({ x: e.x, y: e.y + 0.5, z: e.z, life: 0.3, size: e.radius * 2.4, grow: 1.6, color: '#ffffff', fadeTo: '#a46bff' });
+        P.ring(e.x, e.y + 0.2, e.z, 56, e.radius * 2.6, { life: 0.55, size: 0.9, grow: 2.2, color: '#f2e6ff', fadeTo: '#7b4fd0', alpha: 0.8, drag: 3 });
+        P.ring(e.x, e.y + 0.3, e.z, 30, e.radius * 1.4, { life: 1.6, size: 1.6, grow: 2.6, color: '#b8a690', fadeTo: '#e8e0d4', alpha: 0.4, gravity: -0.6, drag: 2.5, glow: false });
+        P.burst(e.x, e.y + 0.3, e.z, 30, 9, { life: 0.8, size: 0.3, color: '#ffffff', fadeTo: '#c79bff', gravity: 14, drag: 1 });
+        P.burst(e.x, e.y + 0.2, e.z, 18, 7, { life: 1.1, size: 0.35, color: '#7a6a58', fadeTo: '#4a3e32', gravity: 18, drag: 0.6, glow: false });
+        this.rubble?.scorch(e.x, e.z, e.radius * 0.5);
+        this.shake = Math.max(this.shake, 0.75);
+        break;
+      }
+      case 'deflect':
+        L.flash(e.x, e.y, e.z, '#fff2a8', 14, 5, 0.18);
+        P.burst(e.x, e.y, e.z, 16, 9, { life: 0.25, size: 0.2, color: '#ffffff', fadeTo: '#ffd23a', gravity: 10, drag: 3 });
+        P.emit({ x: e.x, y: e.y, z: e.z, life: 0.12, size: 1.6, grow: 1.4, color: '#ffffff', fadeTo: this.bladeColor });
+        break;
+      case 'slash':
         break;
       case 'blink':
         L.flash(e.x, e.y, e.z, '#b48cff', 9, 5, 0.3);
@@ -545,11 +617,14 @@ export class WorldScene {
     // Pull the camera in (smoothly) rather than let a tree or a house come between it and you.
     const want = this.clearDistance(sim, sy * Math.cos(input.camPitch), cy * Math.cos(input.camPitch), input.camDistance);
     this.camDistance += (want - this.camDistance) * Math.min(1, (want < this.camDistance ? 14 : 4) * Math.max(dt, 0.016));
-    const d = this.camDistance;
-    const side = Math.min(1.4, d * 0.14);
-    const cx = f.x + sy * Math.cos(input.camPitch) * d + cy * side;
-    const cz = f.z + cy * Math.cos(input.camPitch) * d - sy * side;
-    const camY = Math.max(f.y + 1.7 + Math.sin(input.camPitch) * d, sim.arena.heightAt(cx, cz) + 0.8);
+    // Falling in from the sky, the camera hangs back and above, looking down on where you'll land.
+    this.dropView += ((p.travel?.kind === 'drop' ? 1 : 0) - this.dropView) * Math.min(1, 2.5 * dt);
+    const pitch = input.camPitch + (0.95 - input.camPitch) * this.dropView;
+    const d = this.camDistance + (13 - this.camDistance) * this.dropView;
+    const side = Math.min(1.4, d * 0.14) * (1 - this.dropView);
+    const cx = f.x + sy * Math.cos(pitch) * d + cy * side;
+    const cz = f.z + cy * Math.cos(pitch) * d - sy * side;
+    const camY = Math.max(f.y + 1.7 + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8);
     cam.position.set(cx, camY, cz);
     cam.lookAt(f.x + cy * side - sy * 6, f.y + 1.7, f.z - sy * side - cy * 6);
     if (this.shake > 0.002) {
@@ -608,7 +683,15 @@ export class WorldScene {
       }
       mesh.position.set(s.x, s.y, s.z);
       mesh.rotation.set(0, 0, 0);
-      if (s.element === 'arrow') {
+      if (s.page) {
+        // A page, fluttering end over end.
+        mesh.material = this.paperMat;
+        mesh.geometry = PAGE_GEOMETRY;
+        mesh.scale.setScalar(0.85);
+        const t = this.clock;
+        mesh.rotation.set(Math.sin(t * 9 + s.id) * 0.9, Math.atan2(s.vx, s.vz) + Math.sin(t * 6 + s.id * 2) * 0.6, t * 7 + s.id);
+        halo.scale.setScalar(1);
+      } else if (s.element === 'arrow') {
         mesh.material = this.shotMat(s.element);
         mesh.geometry = this.fx.arrow;
         mesh.scale.setScalar(s.size);
@@ -650,6 +733,7 @@ export class WorldScene {
     });
     this.bolts.end();
     this.rubble?.update(dt, this.clock, p, (a) => (this.shake = Math.max(this.shake, a)), this.camera.position);
+    this.drawGates(sim, dt);
     this.particles.update(dt);
 
     // --- Light from magic: missiles in flight, and the glow of your staff (brighter as you cast).
@@ -660,7 +744,15 @@ export class WorldScene {
       const big = m.radius > 0;
       glows.push({ x: m.x, y: m.y, z: m.z, color: SHOT_COLOR[m.element], power: big ? 28 + m.size * 20 : 9, reach: big ? 11 : 6 });
     }
-    if (p.down === 0) glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + this.heroState.castGlow * 9, reach: 5 });
+    const hs = this.heroState;
+    if (p.down === 0 && this.hero.root.visible) {
+      if (this.book) glows.push({ x: this.bookPos.x, y: this.bookPos.y, z: this.bookPos.z, color: this.bookGlow, power: 3 + hs.castGlow * 10, reach: 5 });
+      else if (this.weapon === 'sword') {
+        if (hs.blade > 0.05) glows.push({ x: p.x + Math.sin(p.yaw) * 0.6, y: p.y + 1.4, z: p.z + Math.cos(p.yaw) * 0.6, color: this.bladeColor, power: (5 + hs.swing * 8) * hs.blade, reach: 6 });
+      } else glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + hs.castGlow * 9, reach: 5 });
+    }
+    const g = sim.gate;
+    if (g && g.power > 0.02) glows.push({ x: g.x, y: g.y, z: g.z, color: '#a46bff', power: g.sky ? 40 * this.gateOpen : 4 + 36 * g.power, reach: g.sky ? 30 : 9 });
     this.light.update(dt, this.focus, cam.position, glows);
 
     // --- Coins and motes left on the field.
@@ -691,27 +783,49 @@ export class WorldScene {
     const p = sim.player;
     const h = this.hero;
     const hs = this.heroState;
-    h.root.visible = true;
+    const tr = p.travel;
+    // Travelling by portal: shrinking into Magacia's, gone while away, skydiving (tipped forward) out of the one over the
+    // fight, then squashed flat for a moment by the landing.
+    h.root.visible = !(tr && (tr.kind === 'away' || (tr.kind === 'out' && tr.t >= PULL_TIME)));
     h.root.position.set(p.x, p.y, p.z);
     h.root.rotation.y = p.yaw;
+    const shrink = tr?.kind === 'out' ? 1 - 0.92 * tr.amount * tr.amount : 1;
+    if (tr?.kind === 'land' && hs.travel === 'drop') hs.squash = 1;
+    hs.squash *= Math.exp(-7 * dt);
+    h.root.scale.set(shrink * (1 + 0.18 * hs.squash), shrink * (1 - 0.32 * hs.squash), shrink * (1 + 0.18 * hs.squash));
+    const height = p.y - sim.arena.heightAt(p.x, p.z);
+    const dive = tr?.kind === 'drop' && tr.t > 0.3 ? Math.min(1, Math.max(0, (height - 5) / 5)) * 1.3 : 0;
+    h.root.rotation.x += (dive - h.root.rotation.x) * Math.min(1, 8 * dt);
+    if (tr?.kind !== 'drop') hs.slam = false;
     const down = p.down > 0;
     const ch = h.ch;
     if (ch) {
+      if (tr?.kind === 'drop' && !hs.slam && tr.t > 0.5 && height < -p.vy * 0.3) {
+        // Coming down weapon first.
+        hs.slam = true;
+        ch.whole('2H_Melee_Attack_Chop', 0.7);
+      }
       if (down && !hs.down) ch.whole('Death_A', 0.8, true);
       else if (!down && hs.down) ch.release();
       else if (!down) {
         if (p.casts !== hs.casts) {
           const c = CAST[p.castWhat] ?? CAST.staff;
-          ch.gesture(c.clip, c.time);
+          if (c.whole) ch.whole(c.clip, c.time);
+          else ch.gesture(c.clip, c.time);
           const el = SPELLS[p.castWhat as keyof typeof SPELLS]?.element;
           hs.castColor.set(el ? SHOT_COLOR[el] : this.tipColor);
           hs.castGlow = 1;
+          if (p.castWhat.startsWith('sword')) hs.swing = 1;
+          if (p.castWhat === 'page' || p.castWhat === 'fan' || p.castWhat === 'storm') hs.flip = 0;
+          if (p.castWhat === 'storm') hs.spin = 1;
           this.castSparks(ch, hs.castColor);
-        } else if (p.blinkCd > hs.blinkCd + 0.5) ch.whole('Dodge_Forward', 0.35);
+        } else if (p.deflects !== hs.deflects && !ch.busy()) ch.gesture('Block', 0.3);
+        else if (p.blinkCd > hs.blinkCd + 0.5) ch.whole('Dodge_Forward', 0.35);
         else if (p.flash > hs.flash + 0.05 && !ch.busy()) ch.gesture('Hit_A', 0.4);
         ch.locomote(p.speed, !p.onGround);
       }
       ch.update(dt);
+      if (ch.blade) this.drawBlade(p, ch, dt);
       // The staff glows, brighter and in the spell's colour as you cast.
       hs.castGlow = Math.max(0, hs.castGlow - dt * 3);
       if (ch.tip && ch.tipHalo) {
@@ -732,7 +846,10 @@ export class WorldScene {
       h.rig.arm.rotation.x = p.casting > 0 ? 1.25 : Math.sin(this.clock * 11) * 0.25 * run;
       if (h.rig.orb) h.rig.orb.scale.setScalar(p.casting > 0 ? 1.7 : 1 + Math.sin(this.clock * 4) * 0.1);
     }
+    if (this.book) this.drawBook(sim, shrink, dt);
     hs.casts = p.casts;
+    hs.deflects = p.deflects;
+    hs.travel = tr?.kind ?? '';
     hs.down = down;
     hs.blinkCd = p.blinkCd;
     hs.flash = p.flash;
@@ -750,8 +867,146 @@ export class WorldScene {
     }
   }
 
-  /** A puff of sparks from the staff as a spell goes off. */
+  /** The mana sword: the blade grows out of the hilt when lit (and gutters when it runs dry), hums, and leaves a ribbon
+      of light behind a swing. */
+  private drawBlade(p: Sim['player'], ch: Character, dt: number) {
+    const hs = this.heroState;
+    const blade = ch.blade!;
+    const lit = p.lit && p.down === 0;
+    hs.blade += ((lit ? 1 : 0) - hs.blade) * Math.min(1, (lit ? 16 : 10) * dt);
+    if (lit && !hs.lit) {
+      ch.root.updateMatrixWorld(true);
+      blade.getWorldPosition(this.tmp);
+      this.particles.burst(this.tmp.x, this.tmp.y, this.tmp.z, 14, 3, { life: 0.3, size: 0.2, color: '#ffffff', fadeTo: this.bladeColor, drag: 4 });
+    }
+    hs.lit = lit;
+    hs.swing = Math.max(0, hs.swing - dt * 2.6);
+    // Running dry, it splutters as it dies.
+    const flicker = !lit && p.sputter > 0.5 ? (Math.random() < 0.45 ? 0.15 : 1) : 1;
+    const hum = 1 + Math.sin(this.clock * 47) * 0.05 + hs.swing * 0.35;
+    blade.visible = hs.blade > 0.02;
+    blade.scale.set(hum, Math.max(0.001, hs.blade * flicker), hum);
+    if (!this.swingTrail) return;
+    ch.root.updateMatrixWorld(true);
+    const base = blade.localToWorld(this.tmp.set(0, 0.15, 0));
+    const tip = blade.localToWorld(this.tmp2.set(0, BLADE_LENGTH, 0));
+    this.swingTrail.push(base, tip, hs.blade > 0.3 ? Math.min(1, hs.swing * 1.6) : 0);
+  }
+
+  /** The grimoire floats at your left shoulder on a spring: open in a fight, shut and tucked behind you in town, swung
+      out in front as you cast. Its page turns with each cast, and it whirls round for a page storm. */
+  private bookOpen = 0;
+  private drawBook(sim: Sim, scale: number, dt: number) {
+    const b = this.book!;
+    const p = sim.player;
+    const hs = this.heroState;
+    b.group.visible = this.hero.root.visible && p.down === 0;
+    const fx = Math.sin(p.yaw);
+    const fz = Math.cos(p.yaw);
+    const lx = Math.cos(p.yaw);
+    const lz = -Math.sin(p.yaw);
+    const fighting = !!sim.battle;
+    const casting = p.casting > 0;
+    const bob = Math.sin(this.clock * 2.1) * 0.08;
+    const [side, fwd, up] = casting ? [0.5, 0.85, 1.5] : fighting ? [0.95, 0.1, 2.05 + bob] : [0.7, -0.1, 1.6 + bob * 0.5];
+    const want = this.tmp.set(p.x + (lx * side + fx * fwd) * scale, p.y + up * scale, p.z + (lz * side + fz * fwd) * scale);
+    const step = Math.min(dt, 0.05);
+    if (!this.bookPlaced || this.bookPos.distanceTo(want) > 6 || p.travel) {
+      this.bookPos.copy(want);
+      this.bookVel.set(0, 0, 0);
+      this.bookPlaced = true;
+    } else {
+      this.bookVel.addScaledVector(this.tmp2.copy(want).sub(this.bookPos), 81 * step).multiplyScalar(Math.max(0, 1 - 9 * step));
+      this.bookPos.addScaledVector(this.bookVel, step);
+    }
+    b.group.position.copy(this.bookPos);
+    b.group.scale.setScalar(scale * 1.25);
+    hs.spin = Math.max(0, hs.spin - dt * 2);
+    const whirl = hs.spin > 0 ? (1 - hs.spin) * (1 - hs.spin) * Math.PI * 4 : 0;
+    b.group.rotation.order = 'YXZ';
+    b.group.rotation.set(-0.5 + Math.sin(this.clock * 1.3) * 0.05, p.yaw + whirl + Math.sin(this.clock * 0.9) * 0.12, Math.sin(this.clock * 1.7) * 0.08);
+    this.bookOpen += ((fighting || casting ? 1 : 0.4) - this.bookOpen) * Math.min(1, 5 * dt);
+    hs.flip = Math.min(1, hs.flip + dt / 0.3);
+    b.setOpen(this.bookOpen, hs.flip * hs.flip * (3 - 2 * hs.flip));
+    b.rings[0].rotation.y += dt * 1.5;
+    b.rings[1].rotation.y -= dt * 2.3;
+    for (const r of b.rings) r.visible = this.bookOpen > 0.4;
+    b.ringMat.opacity = 0.25 + 0.45 * this.bookOpen + hs.castGlow * 0.3;
+    // A glittering of loose magic about it.
+    if (dt > 0 && this.bookOpen > 0.5 && Math.random() < dt * 6) this.particles.emit({ x: this.bookPos.x, y: this.bookPos.y + 0.1, z: this.bookPos.z, vy: 0.6, spread: 0.35, life: 0.7, size: 0.14, color: '#ffffff', fadeTo: this.bookGlow, drag: 1 });
+  }
+
+  /** Magacia's portal wakes as you step through it (spinning faster, burning brighter, drawing everything in); over a
+      fight, the one you drop out of tears open in the sky and closes again once you've landed. */
+  private drawGates(sim: Sim, dt: number) {
+    const g = sim.gate;
+    const P = this.particles;
+    const hp = this.hubPortal;
+    if (hp) {
+      const power = g && !g.sky ? g.power : 0;
+      hp.face.uniforms.uTime.value = this.clock;
+      hp.face.uniforms.uPower.value = power;
+      hp.disc.scale.setScalar(1 + power * 0.22 + Math.sin(this.clock * 3) * 0.015);
+      hp.ring.emissiveIntensity = 0.9 + power * 2.5;
+      if (g && power > 0.05 && dt > 0) {
+        const c = Math.cos(g.yaw);
+        const sn = Math.sin(g.yaw);
+        const n = Math.floor(power * 70 * dt + Math.random());
+        for (let i = 0; i < n; i++) {
+          // Motes spiral in across its face.
+          const a = Math.random() * Math.PI * 2;
+          const r = 2.4 + Math.random() * 1.6;
+          const lx = Math.cos(a) * r;
+          const ly = Math.sin(a) * r;
+          const k = 1 / 0.5;
+          const ux = -lx * k - ly * 0.9;
+          const uy = -ly * k + lx * 0.9;
+          P.emit({ x: g.x + lx * c, y: g.y + ly, z: g.z - lx * sn, vx: ux * c, vy: uy, vz: -ux * sn, life: 0.5, size: 0.24, color: '#ffffff', fadeTo: '#9b6bff' });
+        }
+        const p = sim.player;
+        if (p.travel?.kind === 'out' && p.travel.t < PULL_TIME) {
+          // And you come apart into sparkles as it draws you in.
+          const hx = p.x;
+          const hy = p.y + 1;
+          const hz = p.z;
+          for (let i = 0; i < 3; i++) P.emit({ x: hx, y: hy, z: hz, vx: (g.x - hx) * 2, vy: (g.y - hy) * 2, vz: (g.z - hz) * 2, spread: 1.2, life: 0.45, size: 0.3, color: '#ffffff', fadeTo: this.tipColor });
+        }
+      }
+    }
+    if (g && g.sky) {
+      if (!this.skyGate) {
+        this.skyGate = makeSkyPortal('#9b6bff');
+        this.scene.add(this.skyGate.group);
+        this.light.flash(g.x, g.y - 2, g.z, '#c9a8ff', 60, 40, 0.8);
+        P.burst(g.x, g.y, g.z, 40, 10, { life: 0.8, size: 0.6, color: '#ffffff', fadeTo: '#9b6bff', drag: 2 });
+      }
+      this.gateOpen = g.closing ? Math.min(this.gateOpen, g.power) : Math.min(1, this.gateOpen + dt * 2.2);
+      const k = this.gateOpen * this.gateOpen * (3 - 2 * this.gateOpen);
+      const sg = this.skyGate;
+      sg.group.visible = k > 0.01;
+      sg.group.position.set(g.x, g.y, g.z);
+      sg.group.scale.setScalar(0.05 + k);
+      sg.group.rotation.y = this.clock * 0.4;
+      sg.face.uniforms.uTime.value = this.clock;
+      sg.face.uniforms.uPower.value = 0.5 + 0.5 * k;
+      sg.face.uniforms.uOpacity.value = k;
+      sg.ring.opacity = 0.95 * k;
+      if (dt > 0 && k > 0.2 && Math.random() < dt * 30) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * 2.8 * k;
+        P.emit({ x: g.x + Math.cos(a) * r, y: g.y - 0.2, z: g.z + Math.sin(a) * r, vy: -5, spread: 0.5, life: 1.2, size: 0.3, color: '#ffffff', fadeTo: '#9b6bff', drag: 0.5 });
+      }
+    } else if (this.skyGate) this.skyGate.group.visible = false;
+  }
+
+  /** A puff of sparks from the staff (or the grimoire) as a spell goes off. */
   private castSparks(ch: Character, color: THREE.Color) {
+    if (this.book) {
+      const b = this.bookPos;
+      this.particles.burst(b.x, b.y, b.z, 16, 4, { life: 0.4, size: 0.28, color: '#ffffff', fadeTo: color, drag: 4 });
+      this.particles.emit({ x: b.x, y: b.y, z: b.z, life: 0.2, size: 2, grow: 1.6, color: '#ffffff', fadeTo: color });
+      return;
+    }
     if (!ch.tip) return;
     ch.root.updateMatrixWorld(true);
     ch.tip.getWorldPosition(this.tmp);

@@ -7,6 +7,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { glow, paint, plastic } from './art';
+import { makeHilt } from './gear';
 import { ModelName, modelNow } from './models';
 
 export type CharacterKind = 'mage' | 'knight' | 'archer' | 'champion' | 'minion' | 'boneMage' | 'warlord';
@@ -257,6 +258,8 @@ export interface Character {
   tipHalo?: THREE.Mesh;
   /** The meshes that cast shadows (turned off far away). */
   casters: THREE.Mesh[];
+  /** The mana sword's blade (scaled along y to light it), if it holds one. */
+  blade?: THREE.Group;
   /** Feet: standing, walking, running or in the air (speed in units a second). */
   locomote(speed: number, airborne: boolean): void;
   /** The arms only: a cast or a swing, over this many seconds. */
@@ -274,6 +277,10 @@ export interface CharacterOpts {
   dye?: string;
   /** Staff tip colour, for those who hold staffs. */
   tip?: string;
+  /** The hero's weapon: a staff (the default), nothing in hand (a grimoire floats beside), or the mana sword's hilt. */
+  weapon?: 'staff' | 'none' | 'sword';
+  /** The mana sword's blade colour. */
+  blade?: string;
   /** Overall size (the sim's unit scale). */
   scale?: number;
   seed?: number;
@@ -350,6 +357,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     tip: held.tip,
     tipHalo: held.tipHalo,
     casters,
+    blade: held.blade,
     locomote(speed, airborne) {
       let clip = 'Idle';
       let rate = 1;
@@ -501,9 +509,14 @@ function crossbow() {
   return g;
 }
 
-function weaponsFor(kind: CharacterKind, opts: CharacterOpts): { right?: THREE.Object3D; left?: THREE.Object3D; upright?: boolean; tip?: THREE.Mesh; tipHalo?: THREE.Mesh } {
+function weaponsFor(kind: CharacterKind, opts: CharacterOpts): { right?: THREE.Object3D; left?: THREE.Object3D; upright?: boolean; tip?: THREE.Mesh; tipHalo?: THREE.Mesh; blade?: THREE.Group } {
   switch (kind) {
     case 'mage': {
+      if (opts.weapon === 'none') return {};
+      if (opts.weapon === 'sword') {
+        const { hilt, blade } = makeHilt(opts.blade ?? '#4fd8ff');
+        return { right: hilt, blade };
+      }
       const s = staff(opts.tip ?? '#9ad8ff');
       return { right: s.g, upright: true, tip: s.tip, tipHalo: s.halo };
     }

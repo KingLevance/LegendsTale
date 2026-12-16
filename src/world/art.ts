@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Biome, UnitKind } from '../engine/types';
-import type { Obstacle } from './arena';
+import { Obstacle, PORTAL_AT } from './arena';
 
 /**
  * The game's paint: smooth and glossy, like a polished plastic toy. A soft highlight from the sun and a faint sheen at
@@ -279,10 +279,44 @@ export function buildObstacles(obstacles: Obstacle[], heightAt: (x: number, z: n
   return { group, parts, colors };
 }
 
+// A portal's face: a disc of slowly turning spiral light that spins faster (and burns brighter) as `uPower` rises.
+
+export function portalMaterial(color: string, core = '#ffffff'): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uPower: { value: 0 }, uColor: { value: new THREE.Color(color) }, uCore: { value: new THREE.Color(core) }, uOpacity: { value: 1 } },
+    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform float uTime, uPower, uOpacity;
+      uniform vec3 uColor, uCore;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+        float a = atan(p.y, p.x);
+        float spiral = sin(a * 3.0 + r * 11.0 - uTime * (2.5 + uPower * 10.0));
+        float band = smoothstep(0.1, 1.0, spiral);
+        vec3 col = mix(uColor, uCore, clamp((1.0 - r) * (0.5 + uPower * 0.6) + band * 0.3, 0.0, 1.0));
+        float alpha = (0.5 + 0.35 * band) * smoothstep(1.0, 0.82, r) + (1.0 - r) * uPower * 0.5;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0) * uOpacity);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+}
+
 /** Magacia's buildings: stalls with striped tents, the guild board and its portal, the fountain, crooked houses. */
-export function buildHubProps(obstacles: Obstacle[]): { group: THREE.Group; spin: THREE.Object3D[] } {
+export interface HubPortal {
+  ring: THREE.MeshPhongMaterial;
+  face: THREE.ShaderMaterial;
+  disc: THREE.Mesh;
+}
+
+export function buildHubProps(obstacles: Obstacle[]): { group: THREE.Group; spin: THREE.Object3D[]; portal: HubPortal | null } {
   const group = new THREE.Group();
   const spin: THREE.Object3D[] = [];
+  let portal: HubPortal | null = null;
   const wood = paint('#9a6a3c');
   const stone = paint('#e9e2d2');
   for (const o of obstacles) {
@@ -304,11 +338,14 @@ export function buildHubProps(obstacles: Obstacle[]): { group: THREE.Group; spin
       const paper = paint('#fff3d0');
       [-1.8, -0.6, 0.6, 1.8].forEach((px, i) => g.add(part(new THREE.BoxGeometry(0.9, 1.2, 0.05), paper, px, 2.7 + (i % 2) * 0.3, 0.16)));
       g.add(part(new THREE.ConeGeometry(3.4, 0.9, 4).rotateY(Math.PI / 4), roof, 0, 4.5, 0));
-      // The portal that carries hired mages to the front.
-      const ring = part(new THREE.TorusGeometry(1.7, 0.22, 16, 48), paint('#7b4fd0', { emissive: '#7b4fd0', emissiveIntensity: 0.9 }), 5.2, 2.1, 1.2);
-      const disc = part(new THREE.CircleGeometry(1.55, 48), new THREE.MeshBasicMaterial({ color: '#b98cff', transparent: true, opacity: 0.65, side: THREE.DoubleSide }), 5.2, 2.1, 1.2);
-      g.add(ring, disc, part(new RoundedBoxGeometry(3.2, 0.3, 1.2, 3, 0.1), stone, 5.2, 0.15, 1.2));
-      spin.push(disc);
+      // The portal that carries hired mages to the front (it wakes up when one steps through: see the scene).
+      const ringMat = paint('#7b4fd0', { emissive: '#7b4fd0', emissiveIntensity: 0.9 });
+      const face = portalMaterial('#9b6bff', '#f3e8ff');
+      const ring = part(new THREE.TorusGeometry(1.7, 0.22, 16, 48), ringMat, PORTAL_AT.x, PORTAL_AT.y, PORTAL_AT.z);
+      const disc = part(new THREE.CircleGeometry(1.55, 48), face, PORTAL_AT.x, PORTAL_AT.y, PORTAL_AT.z);
+      disc.renderOrder = 2;
+      g.add(ring, disc, part(new RoundedBoxGeometry(3.2, 0.3, 1.2, 3, 0.1), stone, PORTAL_AT.x, 0.15, PORTAL_AT.z));
+      portal = { ring: ringMat, face, disc };
     } else if (o.kind === 'fountain') {
       g.add(part(new THREE.CylinderGeometry(3.6, 3.9, 0.9, 48), stone, 0, 0.45, 0, true), part(new THREE.CylinderGeometry(3.2, 3.2, 0.1, 48), glow('#6fd3ff', 0.85), 0, 0.92, 0));
       g.add(part(new THREE.CylinderGeometry(0.5, 0.8, 2.2, 24), stone, 0, 1.4, 0, true));
@@ -331,5 +368,5 @@ export function buildHubProps(obstacles: Obstacle[]): { group: THREE.Group; spin
     } else continue;
     group.add(g);
   }
-  return { group, spin };
+  return { group, spin, portal };
 }

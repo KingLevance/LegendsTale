@@ -1,7 +1,8 @@
 /* On-screen controls for phones. React Native gives one touch responder at a time, so a single full-screen layer reads
    every finger itself: a touch that starts on the left half drives a floating joystick, one on a button presses it,
    and any other drags the camera (so does a finger held on the staff button); a quick tap there locks on to the foe under
-   it, or lets go. The buttons are drawn underneath and never take touches themselves. */
+   it, or lets go, and two fingers pinch the camera in and out. The buttons are drawn underneath and never take touches
+   themselves. */
 import React, { useRef, useState } from 'react';
 import { GestureResponderEvent, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,9 +43,10 @@ function layoutButtons(width: number, height: number, right: number, bottom: num
 }
 
 /** A finger on the staff button also turns the camera as it slides, so you can aim while you fire. */
-type Touch = { kind: 'stick'; ox: number; oy: number } | { kind: 'button'; id: ButtonId; x: number; y: number } | { kind: 'look'; x: number; y: number; sx: number; sy: number; at: number };
+type Look = { kind: 'look'; x: number; y: number; sx: number; sy: number; at: number; pinched: boolean };
+type Touch = { kind: 'stick'; ox: number; oy: number } | { kind: 'button'; id: ButtonId; x: number; y: number } | Look;
 
-export function TouchControls({ input, hud, spellIcons, onTap }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[]; onTap?: (nx: number, ny: number) => void }) {
+export function TouchControls({ input, hud, spellIcons, castIcon = '🪄', onTap }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const buttons = layoutButtons(width, height, insets.right, insets.bottom);
@@ -75,7 +77,7 @@ export function TouchControls({ input, hud, spellIcons, onTap }: { input: Input;
         touches.current.set(String(t.identifier), { kind: 'stick', ox: x, oy: y });
         setStick({ ox: x, oy: y, dx: 0, dy: 0 });
       } else {
-        touches.current.set(String(t.identifier), { kind: 'look', x, y, sx: x, sy: y, at: e.timeStamp });
+        touches.current.set(String(t.identifier), { kind: 'look', x, y, sx: x, sy: y, at: e.timeStamp, pinched: false });
       }
     }
     syncButtons();
@@ -83,6 +85,10 @@ export function TouchControls({ input, hud, spellIcons, onTap }: { input: Input;
 
   const onMove = (e: GestureResponderEvent) => {
     const i = inputRef.current;
+    // Two fingers on the world pinch the camera nearer or farther (and don't turn it meanwhile).
+    const looks = [...touches.current.values()].filter((v): v is Look => v.kind === 'look');
+    const pinch = looks.length >= 2 ? looks.slice(0, 2) : null;
+    const apart = pinch ? Math.hypot(pinch[0].x - pinch[1].x, pinch[0].y - pinch[1].y) : 0;
     for (const t of e.nativeEvent.changedTouches) {
       const s = touches.current.get(String(t.identifier));
       if (!s) continue;
@@ -97,6 +103,10 @@ export function TouchControls({ input, hud, spellIcons, onTap }: { input: Input;
         i.moveX = dx / STICK_RADIUS;
         i.moveY = -dy / STICK_RADIUS;
         setStick({ ox: s.ox, oy: s.oy, dx, dy });
+      } else if (pinch && s.kind === 'look') {
+        s.x = t.pageX;
+        s.y = t.pageY;
+        s.pinched = true;
       } else if (s.kind === 'look' || s.id === 'cast') {
         const dx = t.pageX - s.x;
         const dy = t.pageY - s.y;
@@ -108,6 +118,14 @@ export function TouchControls({ input, hud, spellIcons, onTap }: { input: Input;
         s.y = t.pageY;
       }
     }
+    if (pinch) {
+      const now = Math.hypot(pinch[0].x - pinch[1].x, pinch[0].y - pinch[1].y);
+      if (apart > 24 && now > 24) {
+        i.camDistance *= apart / now;
+        clampCamera(i);
+      }
+      pinch[0].pinched = pinch[1].pinched = true;
+    }
   };
 
   const finish = (e: GestureResponderEvent, lifted: boolean) => {
@@ -118,7 +136,7 @@ export function TouchControls({ input, hud, spellIcons, onTap }: { input: Input;
         inputRef.current.moveX = 0;
         inputRef.current.moveY = 0;
         setStick(null);
-      } else if (lifted && s?.kind === 'look' && e.timeStamp - s.at < TAP_TIME && Math.hypot(t.pageX - s.sx, t.pageY - s.sy) < TAP_SLOP) {
+      } else if (lifted && s?.kind === 'look' && !s.pinched && e.timeStamp - s.at < TAP_TIME && Math.hypot(t.pageX - s.sx, t.pageY - s.sy) < TAP_SLOP) {
         onTap?.(t.pageX / width, t.pageY / height);
       }
     }
@@ -129,7 +147,7 @@ export function TouchControls({ input, hud, spellIcons, onTap }: { input: Input;
   const onCancel = (e: GestureResponderEvent) => finish(e, false);
 
   const face = (b: Btn): { label: string; cooling: number; dim: boolean } => {
-    if (b.id === 'cast') return { label: '🪄', cooling: 0, dim: false };
+    if (b.id === 'cast') return { label: castIcon, cooling: 0, dim: false };
     if (b.id === 'jump') return { label: '⤒', cooling: 0, dim: false };
     if (b.id === 'blink') return { label: '✨', cooling: hud.blinkCd, dim: hud.blinkCd > 0 };
     const slot = Number(b.id.slice(5));
@@ -137,9 +155,11 @@ export function TouchControls({ input, hud, spellIcons, onTap }: { input: Input;
     return { label: icon ?? '', cooling: icon ? hud.spellCd[slot] : 0, dim: !icon || !hud.spellReady[slot] };
   };
 
+  // Arriving or leaving by portal, there's nothing to press: only the stick, to steer your fall.
+  const away = hud.travel !== null;
   return (
     <View style={StyleSheet.absoluteFill} onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onCancel}>
-      {buttons.map((b) => {
+      {!away && buttons.map((b) => {
         const f = face(b);
         return (
           <View

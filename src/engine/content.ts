@@ -33,11 +33,21 @@ export const SPELLS: Record<SpellId, SpellDef> = {
 };
 
 export const STAFFS: Record<StaffId, StaffDef> = {
-  wand: { id: 'wand', name: 'Apprentice Wand', description: 'Standard issue. Everyone starts somewhere.', element: 'arcane', power: 10, rate: 0.45, price: 0, rank: 0 },
-  oakstaff: { id: 'oakstaff', name: 'Oak Battle-Staff', description: 'Sturdy and reliable, with more punch.', element: 'arcane', power: 14, rate: 0.42, price: 200, rank: 0 },
-  emberrod: { id: 'emberrod', name: 'Ember Rod', description: 'Spits fire quickly.', element: 'fire', power: 18, rate: 0.34, price: 600, rank: 1 },
-  stormcaller: { id: 'stormcaller', name: 'Stormcaller', description: 'Crackles with barely held lightning.', element: 'storm', power: 26, rate: 0.36, price: 1600, rank: 2 },
-  archstaff: { id: 'archstaff', name: "Archmage's Staff", description: 'The mark of a legend.', element: 'frost', power: 38, rate: 0.3, price: 4200, rank: 4 },
+  wand: { id: 'wand', name: 'Apprentice Wand', description: 'Standard issue. Everyone starts somewhere.', kind: 'staff', element: 'arcane', power: 10, rate: 0.45, price: 0, rank: 0 },
+  oakstaff: { id: 'oakstaff', name: 'Oak Battle-Staff', description: 'Sturdy and reliable, with more punch.', kind: 'staff', element: 'arcane', power: 14, rate: 0.42, price: 200, rank: 0 },
+  emberrod: { id: 'emberrod', name: 'Ember Rod', description: 'Spits fire quickly.', kind: 'staff', element: 'fire', power: 18, rate: 0.34, price: 600, rank: 1 },
+  stormcaller: { id: 'stormcaller', name: 'Stormcaller', description: 'Crackles with barely held lightning.', kind: 'staff', element: 'storm', power: 26, rate: 0.36, price: 1600, rank: 2 },
+  archstaff: { id: 'archstaff', name: "Archmage's Staff", description: 'The mark of a legend.', kind: 'staff', element: 'frost', power: 38, rate: 0.3, price: 4200, rank: 4 },
+  // Grimoires float at your side and throw their pages, which seek out foes on their own; every fourth cast tears loose
+  // a storm of them.
+  wornbook: { id: 'wornbook', name: 'Worn Grimoire', description: "Somebody's first spellbook: the margins are full of corrections.", kind: 'grimoire', element: 'arcane', power: 12, rate: 0.46, price: 150, rank: 0, color: '#7a4e2c', trim: '#d6a35c' },
+  hearthbook: { id: 'hearthbook', name: 'Hearthfire Grimoire', description: 'Its pages are warm, and smell faintly of woodsmoke.', kind: 'grimoire', element: 'fire', power: 17, rate: 0.42, price: 700, rank: 1, color: '#a63a24', trim: '#ffcf33' },
+  runecodex: { id: 'runecodex', name: 'Runebound Codex', description: "Bound in iron runes, to keep what's written in it from getting out.", kind: 'grimoire', element: 'storm', power: 24, rate: 0.4, price: 1500, rank: 2, color: '#2f4a7a', trim: '#ffe14d' },
+  moonbook: { id: 'moonbook', name: 'Moonlit Grimoire', description: 'Its ink shines silver, and can only be read by moonlight.', kind: 'grimoire', element: 'frost', power: 30, rate: 0.38, price: 2800, rank: 3, color: '#3d5a80', trim: '#cfe8ff' },
+  abyssbook: { id: 'abyssbook', name: 'Abyssal Grimoire', description: "Written by no one. It turns its own pages, and they're never the same twice.", kind: 'grimoire', element: 'arcane', power: 36, rate: 0.34, price: 4800, rank: 4, color: '#2b2140', trim: '#b388ff' },
+  // A blade of pure mana: it hums, it cuts through anything, and it turns missiles back on whoever threw them. It drinks
+  // your mana while it's lit, and gutters out when you run dry.
+  manasword: { id: 'manasword', name: 'Mana Sword', description: 'A blade of living mana. Deflects missiles; burns mana while lit.', kind: 'sword', element: 'arcane', power: 26, rate: 0.36, price: 1200, rank: 1, color: '#4fd8ff' },
 };
 
 export const ROBES: Record<RobeId, RobeDef> = {

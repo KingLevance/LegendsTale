@@ -2,7 +2,7 @@
    Each is its own world; accepting a contract or returning from one swaps the world out. */
 import { Redirect, router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { BattleHud, HubHud } from '../components/Hud';
 import { PayoutPanel, StationPanel } from '../components/Panels';
 import { TouchControls } from '../components/TouchControls';
@@ -17,6 +17,9 @@ import { attachKeyboard } from '../world/keyboard';
 import { Mode, WorldRuntime } from '../world/runtime';
 import type { Look } from '../world/scene';
 
+const NATIVE = Platform.OS !== 'web';
+const WEAPON_ICON = { staff: '🪄', grimoire: '📖', sword: '⚔️' } as const;
+
 const slotSpells = (state: GameState) => state.hero.loadout.spells.map((id) => (id ? SPELLS[id] : { cooldown: 0, mana: Infinity }));
 
 function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
@@ -30,6 +33,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const contract = mode.kind === 'battle' ? CONTRACT_BY_ID[mode.contract] : null;
   const payout = state.lastPayout;
   const { staff, robe } = state.hero.loadout;
+  // A white flash as the portal takes you, fading as you come out over the fight.
+  const [whiteout] = useState(() => new Animated.Value(0));
 
   const go = (next: Mode) => {
     const w = enter(next);
@@ -37,7 +42,18 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     setWorld(w);
     setHud(w.runtime.hud());
   };
-  const accept = (c: ContractDef) => go({ kind: 'battle', contract: c.id, seed: (state.seed + state.outings * 7919 + c.tier * 101) % 2147483647 });
+  const accept = (c: ContractDef) => {
+    const next: Mode = { kind: 'battle', contract: c.id, seed: (state.seed + state.outings * 7919 + c.tier * 101) % 2147483647 };
+    setPanel(null);
+    // Into the guild's portal (it pulls you in), then out of one over the fight.
+    const pulled = runtime.depart(() => {
+      go(next);
+      Animated.timing(whiteout, { toValue: 0, duration: 1000, delay: 120, useNativeDriver: NATIVE }).start();
+    });
+    if (!pulled) return go(next);
+    setHud(runtime.hud());
+    Animated.timing(whiteout, { toValue: 1, duration: 450, delay: 2150, useNativeDriver: NATIVE }).start();
+  };
   const home = () => {
     dispatch({ type: 'dismissPayout' });
     go({ kind: 'hub' });
@@ -55,6 +71,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     () => ({
       robe: ROBES[robe].color,
       orb: ELEMENT_COLOR[STAFFS[staff].element],
+      weapon: staff,
       teams: contract ? [NATIONS[contract.employer].color, contract.enemy ? NATIONS[contract.enemy].color : '#8e5bd6'] : ['#3f7fe0', '#d8433a'],
     }),
     [robe, staff, contract],
@@ -65,10 +82,11 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     <View style={styles.root}>
       {/* A new world, or new gear to wear in it, builds a fresh scene. */}
       <GameCanvas key={`${world.id}-${robe}-${staff}`} runtime={runtime} look={look} />
-      <TouchControls key={world.id} input={runtime.input} hud={hud} spellIcons={spellIcons} onTap={(x, y) => runtime.tap(x, y)} />
-      {contract ? <BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /> : <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} />}
+      <TouchControls key={world.id} input={runtime.input} hud={hud} spellIcons={spellIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} />
+      {contract ? <BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /> : !hud.travel && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} />}
       {panel && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} />}
       {payout && <PayoutPanel payout={payout} onDone={home} />}
+      <Animated.View pointerEvents="none" style={[styles.whiteout, { opacity: whiteout }]} />
     </View>
   );
 }
@@ -81,4 +99,5 @@ export default function PlayScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg, overflow: 'hidden', touchAction: 'none' } as object,
+  whiteout: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: '#f4ecff' },
 });

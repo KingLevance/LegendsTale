@@ -4,7 +4,10 @@
 export type School = 'fire' | 'frost' | 'storm';
 export type Element = School | 'arcane';
 export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'frostshard' | 'frostnova' | 'spark' | 'chainlightning' | 'mend' | 'ward';
-export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff';
+export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword';
+/** What a weapon is: a staff (fires bolts), a grimoire (floats beside you and throws homing pages), or the mana sword (a
+    blade of light that burns mana while it's lit). */
+export type WeaponKind = 'staff' | 'grimoire' | 'sword';
 export type RobeId = 'traveler' | 'battlerobe' | 'runedmantle' | 'regalia';
 export type NationId = 'aurelia' | 'drakmoor' | 'verdane' | 'frostmark';
 export type Biome = 'plains' | 'desert' | 'snow' | 'ruins';
@@ -42,11 +45,15 @@ export interface StaffDef {
   id: StaffId;
   name: string;
   description: string;
+  kind: WeaponKind;
   element: Element;
   /** Base damage of everything you cast. */
   power: number;
-  /** Seconds between staff bolts (the free basic attack). */
+  /** Seconds between basic attacks (staff bolts, grimoire pages, sword swings). */
   rate: number;
+  /** Grimoires: cover and trim. The sword: its blade. */
+  color?: string;
+  trim?: string;
   price: number;
   rank: number;
 }

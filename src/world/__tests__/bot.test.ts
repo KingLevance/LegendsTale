@@ -5,7 +5,7 @@ import { CONTRACTS } from '../../engine/content';
 import { battleStats, newGame } from '../../engine/game';
 import type { Hero } from '../../engine/types';
 import { makeInput } from '../input';
-import { makeBattleSim, step, Unit } from '../sim';
+import { deploy, makeBattleSim, step, Unit } from '../sim';
 
 const GEAR: Record<number, Partial<Hero>> = {
   1: {},
@@ -19,6 +19,7 @@ const GEAR: Record<number, Partial<Hero>> = {
 function play(contract: string, hero: Hero, seed: number) {
   const stats = battleStats(hero);
   const sim = makeBattleSim(contract, seed, stats);
+  deploy(sim, stats, hero.loadout); // dropped in by portal, as in the game
   const input = makeInput();
   let t = 0;
   let falls = 0;

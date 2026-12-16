@@ -58,6 +58,8 @@ function Row({ icon, name, detail, description, children, active }: { icon: stri
   );
 }
 
+const WEAPON_ICON = { staff: '🪄', grimoire: '📖', sword: '⚔️' } as const;
+
 function spellDetail(s: SpellDef, power: number): string {
   const amount = Math.round(s.potency * power);
   const what = s.kind === 'heal' ? `Heals ${amount}` : s.kind === 'ward' ? `Absorbs ${amount}` : `${amount} damage`;
@@ -73,12 +75,18 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept }: { 
 
   if (station.id === 'staffs') {
     return (
-      <Window title={title} subtitle={`${station.keeper}: “A staff sets the strength of everything you cast.”`} right={gold} onClose={onClose}>
+      <Window title={title} subtitle={`${station.keeper}: “Staff, grimoire or blade: your weapon sets the strength of everything you cast.”`} right={gold} onClose={onClose}>
         {Object.values(STAFFS).map((s) => {
           const owned = hero.staffs.includes(s.id);
           const equipped = hero.loadout.staff === s.id;
+          const detail =
+            s.kind === 'grimoire'
+              ? `Power ${s.power} · homing pages every ${s.rate}s · a page storm every 4th · ${s.element}`
+              : s.kind === 'sword'
+                ? `Power ${s.power} · a swing every ${s.rate}s · turns missiles back · drinks mana while lit`
+                : `Power ${s.power} · a bolt every ${s.rate}s · ${s.element}`;
           return (
-            <Row key={s.id} icon="🪄" name={s.name} detail={`Power ${s.power} · a bolt every ${s.rate}s · ${s.element}`} description={s.description} active={equipped}>
+            <Row key={s.id} icon={WEAPON_ICON[s.kind]} name={s.name} detail={detail} description={s.description} active={equipped}>
               {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Equip" onPress={() => dispatch({ type: 'equipStaff', id: s.id })} /> : <BuyButton hero={hero} price={s.price} rank={s.rank} onBuy={() => dispatch({ type: 'buyStaff', id: s.id })} />}
             </Row>
           );

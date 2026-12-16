@@ -20,7 +20,7 @@ const INK = '#2a1d05';
 
 function lookOf(state: GameState): Look {
   const { robe, staff } = state.hero.loadout;
-  return { robe: ROBES[robe].color, orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'] };
+  return { robe: ROBES[robe].color, orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'], weapon: staff };
 }
 
 export default function TitleScreen() {
@@ -81,7 +81,7 @@ function Title() {
 
   return (
     <View style={styles.fill}>
-      {focused && <GameCanvas key={`${look.robe}-${look.orb}`} runtime={runtime} look={look} backdrop shift={0.16} onReady={ready} />}
+      {focused && <GameCanvas key={`${look.robe}-${look.orb}-${look.weapon}`} runtime={runtime} look={look} backdrop shift={0.16} onReady={ready} />}
       <Animated.View pointerEvents="none" style={[styles.curtain, { opacity: curtain }]} />
 
       {/* The name, top left, over the sky. */}

@@ -4,7 +4,7 @@ import { battleStats, BattleStats } from '../engine/game';
 import type { Action, GameState, Loadout } from '../engine/types';
 import type { Station } from './arena';
 import { makeInput } from './input';
-import { aimTarget, lockedUnit, makeBattleSim, makeHubSim, setLock, Sim, step, Unit } from './sim';
+import { aimTarget, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, setLock, Sim, step, Unit } from './sim';
 
 export type Mode = { kind: 'hub' } | { kind: 'battle'; contract: string; seed: number };
 
@@ -34,6 +34,10 @@ export interface HudSnapshot {
   over: boolean;
   /** The foe you're locked on to. */
   lock: { name: string; hp: number; maxHp: number } | null;
+  /** Travelling by portal: no fighting (and the controls step aside) until you've landed. */
+  travel: 'out' | 'drop' | null;
+  /** The mana sword's blade is lit (and drinking mana). */
+  lit: boolean;
 }
 
 /** Where a point in the world lands on screen (0..1 across and down), or null if it's behind the camera. */
@@ -61,6 +65,8 @@ export class WorldRuntime {
   private aspect = 1;
   /** After a blink forward, the camera swings round behind the new heading. */
   private swing: { yaw: number; time: number } | null = null;
+  /** Called once you're through Magacia's portal. */
+  private onDeparted: (() => void) | null = null;
 
   constructor(
     readonly mode: Mode,
@@ -72,7 +78,20 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.sim = mode.kind === 'hub' ? makeHubSim(this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats);
+    // You arrive by portal over a fight that's already started.
+    if (mode.kind === 'battle') deploy(this.sim, this.stats, this.loadout);
     this.setSpells(spells);
+  }
+
+  /** Magacia: into the guild's portal, then `then` once it has you. */
+  depart(then: () => void): boolean {
+    if (!depart(this.sim)) return false;
+    this.onDeparted = then;
+    // Turn the camera to watch from behind as you're pulled in.
+    const g = this.sim.gate!;
+    const p = this.sim.player;
+    this.swing = { yaw: Math.atan2(-(g.x - p.x), -(g.z - p.z)), time: 1.5 };
+    return true;
   }
 
   /** The screen hands over each new game state so the world uses the hero's current gear. */
@@ -162,9 +181,14 @@ export class WorldRuntime {
     for (const e of step(this.sim, i, this.stats, this.loadout, dt)) {
       if (e.type === 'interact') this.onInteract(e.station);
       else if (e.type === 'finished') this.dispatch({ type: 'contractFinished', result: e.result });
+      else if (e.type === 'departed') {
+        const then = this.onDeparted;
+        this.onDeparted = null;
+        then?.();
+      }
     }
     this.steerCamera(x0, z0, blinkCd, dt);
-    this.aim = this.sim.battle && this.sim.player.down === 0 ? aimTarget(this.sim, i.camYaw) : null;
+    this.aim = this.sim.battle && this.sim.player.down === 0 && !this.sim.player.travel ? aimTarget(this.sim, i.camYaw) : null;
   }
 
   /** Help the camera along: keep a locked foe in view, and swing round behind a blink that went roughly forward. */
@@ -217,6 +241,8 @@ export class WorldRuntime {
       near: this.sim.near,
       over: !!b?.result,
       lock: ((u) => (u ? { name: u.def.name, hp: Math.ceil(u.hp), maxHp: u.maxHp } : null))(lockedUnit(this.sim)),
+      travel: p.travel?.kind === 'out' || p.travel?.kind === 'away' ? 'out' : p.travel?.kind === 'drop' ? 'drop' : null,
+      lit: p.lit,
     };
   }
 }

@@ -1,14 +1,17 @@
 /* The title screen's world: Magacia in the afternoon light, your mage standing in the plaza, and the camera drifting
    slowly round in front of them. Picking a school of magic makes the mage show it off. */
-import { SPELLS } from '../engine/content';
+import { SPELLS, STAFFS } from '../engine/content';
 import type { GameState, SpellId } from '../engine/types';
 import { WorldRuntime } from './runtime';
 
 export class ShowcaseRuntime extends WorldRuntime {
   private t = 0;
+  /** A mana sword is shown lit. */
+  private blade: boolean;
 
   constructor(state: GameState) {
     super({ kind: 'hub' }, state, () => {}, () => {}, []);
+    this.blade = STAFFS[state.hero.loadout.staff].kind === 'sword';
     // Face the camera, which starts in front of the mage and close in, with the sun behind it and the fountain beyond.
     this.sim.player.yaw = 0;
     this.input.camDistance = 5.6;
@@ -20,6 +23,7 @@ export class ShowcaseRuntime extends WorldRuntime {
     this.t += dt;
     // Sway from one side of the mage to the other, never round behind them.
     this.input.camYaw = 0.42 * Math.sin(this.t * 0.13);
+    if (this.blade) Object.assign(this.sim.player, { lit: true, litIdle: 0, mana: 100 });
     super.frame(dt);
   }
 

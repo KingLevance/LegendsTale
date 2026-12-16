@@ -16,11 +16,16 @@ export interface Input {
   camDistance: number;
 }
 
+/** How far behind you the camera sits to begin with; a pinch (or the mouse wheel) moves it between these. */
+export const CAMERA_DISTANCE = 8.5;
+export const CAMERA_NEAREST = 3.5;
+export const CAMERA_FARTHEST = 18;
+
 export function makeInput(): Input {
-  return { moveX: 0, moveY: 0, cast: false, spells: [false, false, false], jump: false, blink: false, interact: false, camYaw: 0, camPitch: 0.38, camDistance: 11.5 };
+  return { moveX: 0, moveY: 0, cast: false, spells: [false, false, false], jump: false, blink: false, interact: false, camYaw: 0, camPitch: 0.32, camDistance: CAMERA_DISTANCE };
 }
 
 export function clampCamera(i: Input) {
   i.camPitch = Math.min(1.2, Math.max(0.05, i.camPitch));
-  i.camDistance = Math.min(20, Math.max(5, i.camDistance));
+  i.camDistance = Math.min(CAMERA_FARTHEST, Math.max(CAMERA_NEAREST, i.camDistance));
 }

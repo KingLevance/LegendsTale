@@ -2,8 +2,8 @@
 
 A mage-for-hire action game for iOS, Android and the web, built with React Native, Expo (SDK 57) and three.js.
 
-You arrive in **Magacia**, the city of mages for hire, with a wand and sixty gold. Buy staffs, spells and robes from
-the shops around the plaza, then take a contract at the Guild Board. The portal drops you into someone else's war:
+You arrive in **Magacia**, the city of mages for hire, with a wand and sixty gold. Buy staffs, grimoires, a mana sword, spells and robes from
+the shops around the plaza, then take a contract at the Guild Board. Step into the guild's portal and it pulls you in, then drops you out of the sky into someone else's war:
 you fight as one soldier among many, on whichever side is paying. Win, collect your fee and the spoils, rise through
 the guild's ranks, and take harder contracts.
 
@@ -11,14 +11,16 @@ the guild's ranks, and take harder contracts.
 
 | | |
 | --- | --- |
-| **Magacia (the hub)** | A walkable plaza. Orla sells wands and staves, Scribe Pell sells spells, Tailor Bim sells robes, and Guildmaster Venn keeps the contract board. |
+| **Magacia (the hub)** | A walkable plaza. Orla sells staves, grimoires and the mana sword, Scribe Pell sells spells, Tailor Bim sells robes, and Guildmaster Venn keeps the contract board. |
 | **Army fronts** | Two nations' armies meet on a long field with three banners. Every soldier who falls costs their side a reinforcement, and holding more banners bleeds the other side. The side that runs out loses. Fallen soldiers (and you) come back at your side's forward-most banner. |
 | **Raids** | You and a small warband against waves of monsters, with a boss in the last wave. You have three lives. |
 | **Magic** | A free staff bolt (hold to fire), three spell slots with mana and cooldowns, and Blink, a short teleport that also dodges. Fire burns, frost slows, lightning leaps between foes. Aim with the camera: the ring under a foe shows who you'll hit. Or tap a foe to lock on: everything you cast goes to it, and the camera keeps it in view. |
+| **Weapons** | **Staffs** fire a free bolt. **Grimoires** float at your shoulder and throw pages that home in on foes: two, then a fan of three that each seek a different foe, and every fourth cast a Page Storm that slices through everything around you. The **Mana Sword** is a blade of light that runs on your mana: it lights when you swing, drinks mana while lit (none comes back until it's out), costs a little more per swing, and gutters out when you run dry. Three-swing combos end in a spin, it dashes you in to a foe a few steps off, cuts through cover, and turns missiles from the front back at whoever loosed them. |
+| **Portal drop** | Accepting a contract wakes Magacia's portal: it pulls you in. The fight starts without you; a few seconds in, a portal tears open in the sky over the thick of it and you fall out, steering with the stick, and land with a shockwave that flattens the foes around you. |
 | **Foes that think** | Fighters spread across their foes and close in from the sides. Archers and bone mages keep their distance, back off from blades, and step out from behind cover for a clear shot. Most foes hop aside from a missile they see coming. On fronts, some soldiers guard banners under threat, and the badly hurt fall back to regroup. The Bone Warlord charges, and calls up the dead when half beaten. |
 | **Light** | Each place has its own time of day: a golden afternoon in Magacia, clear day on the plains, a hot low sun in the desert, a crisp pink morning in the snow, and dusk in the ruins. Gradient skies with the sun in them, warm light with cool sky-coloured shadows, and spells that light up what's round them. |
 | **Destructible cover** | On the battlefield, spells knock cover about: trees topple, rocks and walls shatter into rubble, and crystals burst and spill mana. Blasts leave scorch marks. Magacia's buildings are safe. |
-| **Gear** | Staffs set the power of everything you cast; robes add health, mana and protection; spells go in slots 1 to 3. |
+| **Gear** | Your weapon (staff, grimoire or sword) sets the power of everything you cast; robes add health, mana and protection; spells go in slots 1 to 3. |
 | **Rank and unlocks** | Contracts pay gold, renown and experience (a quarter for a defeat). Renown raises your rank from Novice to Archmage, which opens better gear and, with a win in the tier below, harder contracts. Foes drop gold, mana and health on the field, and a victory can turn up a piece of gear in the spoils. |
 
 ### Controls
@@ -26,8 +28,9 @@ the guild's ranks, and take harder contracts.
 | | Phone | Computer |
 | --- | --- | --- |
 | Move | Left thumb joystick | WASD |
-| Look / aim | Drag anywhere else (also while holding the staff button) | Drag with the mouse, arrow keys, wheel to zoom |
-| Staff bolt | 🪄 (hold) | Hold the mouse button, or J |
+| Look / aim | Drag anywhere else (also while holding the staff button) | Drag with the mouse, arrow keys |
+| Zoom | Pinch with two fingers | Mouse wheel |
+| Attack (staff bolt, grimoire pages, sword swing) | 🪄 / 📖 / ⚔️ (hold) | Hold the mouse button, or J |
 | Spells | The three buttons around it | 1 2 3, or Q E R |
 | Blink | ✨ | Shift |
 | Jump | ⤒ | Space |
@@ -64,10 +67,11 @@ src/engine/             Game rules as a pure reducer (no rendering)
   saveFormat.ts / save.ts   Save format (tested) and on-device storage
 src/world/              The real-time 3D world
   arena.ts              Magacia and the battlefields: ground, cover, banners, stations
-  sim.ts                Movement, casting, soldier and monster AI, banners, waves (no three.js)
+  sim.ts                Movement, casting, weapons, portal travel, soldier and monster AI, banners, waves (no three.js)
   art.ts                The cartoon look: props, palettes, stand-in figures
   models.ts             Loads the character models (.glb) on phones and the web
   characters.ts         Animated characters: toon shading, dyed cloth, weapons, two-half animation
+  gear.ts               The floating grimoire, the mana sword's hilt, blade and swing trail, portals
   vfx.ts                Spell effects: glowing particles, lightning
   rubble.ts             Breaking cover: shudders, toppling trees, flying chunks, scorch marks
   scene.ts              three.js scene: draws the sim, camera, effects
