@@ -9,7 +9,9 @@ import { createRenderer } from './renderer';
 import type { WorldRuntime } from './runtime';
 import { Look, WorldScene } from './scene';
 
-function GameCanvasInner({ runtime, look }: { runtime: WorldRuntime; look: Look }) {
+/** `backdrop`: a world shown behind a menu, so no "Summoning…" while it loads, and tests aren't handed it; `shift` slides
+    the picture sideways to make room for the menu; `onReady` is called once the first frame is drawn. */
+function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }: { runtime: WorldRuntime; look: Look; backdrop?: boolean; shift?: number; onReady?: () => void }) {
   const raf = useRef<number | null>(null);
   const sceneRef = useRef<WorldScene | null>(null);
   const alive = useRef(true);
@@ -34,14 +36,19 @@ function GameCanvasInner({ runtime, look }: { runtime: WorldRuntime; look: Look 
       const renderer = createRenderer(gl);
       const ws = new WorldScene(runtime.sim, look, gl.drawingBufferWidth, gl.drawingBufferHeight);
       sceneRef.current = ws;
+      if (shift) ws.setShift(shift);
       let w = gl.drawingBufferWidth;
       let h = gl.drawingBufferHeight;
       const project = (x: number, y: number, z: number) => ws.project(x, y, z);
       runtime.setProjector(project, w / h);
       let last = Date.now();
       // Automated browser tests can reach the running game.
-      const hook = globalThis as { __LEGENDSTALE_TEST__?: boolean; __runtime?: WorldRuntime };
-      if (hook.__LEGENDSTALE_TEST__) hook.__runtime = runtime;
+      const hook = globalThis as { __LEGENDSTALE_TEST__?: boolean; __runtime?: WorldRuntime; __backdrop?: WorldRuntime };
+      if (hook.__LEGENDSTALE_TEST__) {
+        if (backdrop) hook.__backdrop = runtime;
+        else hook.__runtime = runtime;
+      }
+      let first = true;
       const frame = () => {
         try {
           const now = Date.now();
@@ -58,6 +65,10 @@ function GameCanvasInner({ runtime, look }: { runtime: WorldRuntime; look: Look 
           ws.update(runtime.sim, runtime.input, runtime.aim, runtime.paused ? 0 : dt);
           ws.render(renderer);
           gl.endFrameEXP();
+          if (first) {
+            first = false;
+            onReady?.();
+          }
           raf.current = requestAnimationFrame(frame);
         } catch (e) {
           setError(e instanceof Error ? e.message : String(e));
@@ -72,7 +83,7 @@ function GameCanvasInner({ runtime, look }: { runtime: WorldRuntime; look: Look 
   return (
     <>
       <GLView style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} msaaSamples={4} />
-      {loading && !error && (
+      {loading && !error && !backdrop && (
         <View style={styles.error} pointerEvents="none">
           <Text style={styles.errorTitle}>Summoning…</Text>
         </View>

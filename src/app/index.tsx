@@ -1,100 +1,237 @@
-/* Title screen: continue your career, or name a new mage and pick a school of magic. */
-import { router } from 'expo-router';
-import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+/* Title screen: Magacia lives behind it, with your mage in the plaza. Continue your career, or name a new mage and pick
+   a school of magic (the mage shows each one off as you pick it). */
+import { router, useIsFocused } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RANKS, SCHOOLS, SPELLS } from '../engine/content';
-import { rankOf } from '../engine/game';
-import type { School } from '../engine/types';
+import { ELEMENT_COLOR, RANKS, ROBES, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
+import { newGame, rankOf } from '../engine/game';
+import type { GameState, School } from '../engine/types';
 import { useGame } from '../store/GameProvider';
 import { SPELL_ICON } from '../ui/icons';
-import { colors, radius, spacing } from '../ui/theme';
+import { colors } from '../ui/theme';
+import { GameCanvas } from '../world/GameCanvas';
+import type { Look } from '../world/scene';
+import { ShowcaseRuntime } from '../world/showcase';
+
+const NATIVE = Platform.OS !== 'web';
+const GOLD_DARK = '#a5781f';
+const INK = '#2a1d05';
+
+function lookOf(state: GameState): Look {
+  const { robe, staff } = state.hero.loadout;
+  return { robe: ROBES[robe].color, orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'] };
+}
 
 export default function TitleScreen() {
-  const { state, loading, startNewGame, abandonGame } = useGame();
-  const [name, setName] = useState('');
-  const [school, setSchool] = useState<School>('fire');
-  const insets = useSafeAreaInsets();
-
+  const { state, loading } = useGame();
   if (loading) {
     return (
-      <View style={[styles.bg, styles.center]}>
+      <View style={[styles.fill, styles.center]}>
         <ActivityIndicator color={colors.trim} />
       </View>
     );
   }
+  // A new mage, or a returning one, gets a fresh world behind the menu.
+  return <Title key={state ? `hero-${state.hero.name}` : 'new'} />;
+}
 
+function Title() {
+  const { state, startNewGame, abandonGame } = useGame();
+  const [name, setName] = useState('');
+  const [school, setSchool] = useState<School>('fire');
+  const [retiring, setRetiring] = useState(false);
+  const [runtime] = useState(() => new ShowcaseRuntime(state ?? newGame(1, '', 'fire')));
+  const [curtain] = useState(() => new Animated.Value(1));
+  const [enter] = useState(() => new Animated.Value(0));
+  const focused = useIsFocused();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const look = lookOf(state ?? newGame(1, '', 'fire'));
+  const panelWidth = Math.min(400, Math.max(300, width * 0.44));
+
+  // The panel and the name slide in as the screen opens.
+  useEffect(() => {
+    Animated.timing(enter, { toValue: 1, duration: 550, delay: 150, useNativeDriver: NATIVE }).start();
+  }, [enter]);
+
+  // The world fades up from the dark once it's drawn, and the mage shows off their school.
+  const ready = () => {
+    Animated.timing(curtain, { toValue: 0, duration: 900, useNativeDriver: NATIVE }).start();
+    setTimeout(() => runtime.flourish(SCHOOLS[state?.hero.school ?? 'fire'].spell), 700);
+  };
+
+  const pick = (id: School) => {
+    setSchool(id);
+    runtime.flourish(SCHOOLS[id].spell);
+  };
   const begin = () => {
     startNewGame(name, school);
     router.push('/play');
   };
+  const retire = () => {
+    if (retiring) abandonGame();
+    else setRetiring(true);
+  };
+
+  const slide = { opacity: enter, transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] };
+  const drop = { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }] };
+  const hero = state?.hero;
+  const wins = hero ? Object.values(hero.completed).reduce((n, k) => n + k, 0) : 0;
 
   return (
-    <ScrollView style={styles.bg} contentContainerStyle={[styles.scroll, { paddingTop: insets.top + spacing.lg, paddingLeft: insets.left + spacing.xl, paddingRight: insets.right + spacing.xl }]}>
-      <Text style={styles.title}>LEGENDSTALE</Text>
-      <Text style={styles.tagline}>Mage for hire. Wars fought, fees negotiable.</Text>
+    <View style={styles.fill}>
+      {focused && <GameCanvas key={`${look.robe}-${look.orb}`} runtime={runtime} look={look} backdrop shift={0.16} onReady={ready} />}
+      <Animated.View pointerEvents="none" style={[styles.curtain, { opacity: curtain }]} />
 
-      {state && (
-        <View style={styles.card}>
-          <Text style={styles.heading}>
-            {state.hero.name}, {RANKS[rankOf(state.hero.renown)].name} of the {SCHOOLS[state.hero.school].name}
-          </Text>
-          <Text style={styles.choiceText}>
-            Level {state.hero.level} · {state.hero.gold} gold · {state.hero.kills} foes felled
-          </Text>
-          <View style={styles.row}>
-            <Pressable style={[styles.button, styles.primary]} onPress={() => router.push('/play')} accessibilityRole="button">
-              <Text style={styles.buttonText}>Continue</Text>
-            </Pressable>
-            <Pressable style={styles.button} onPress={abandonGame} accessibilityRole="button">
-              <Text style={styles.buttonText}>Retire this mage</Text>
-            </Pressable>
-          </View>
+      {/* The name, top left, over the sky. */}
+      <Animated.View pointerEvents="none" style={[styles.logo, { top: insets.top + 18, left: insets.left + 28 }, drop]}>
+        <Text style={styles.title}>LEGENDSTALE</Text>
+        <View style={styles.taglineChip}>
+          <Text style={styles.tagline}>Mage for hire · Wars fought · Fees negotiable</Text>
         </View>
-      )}
+      </Animated.View>
 
-      {!state && (
-        <View style={styles.card}>
-          <Text style={styles.heading}>A new mage arrives in Magacia</Text>
-          <TextInput value={name} onChangeText={setName} placeholder="Your mage's name" placeholderTextColor={colors.muted} style={styles.input} maxLength={20} />
-          <View style={styles.row}>
-            {(Object.keys(SCHOOLS) as School[]).map((id) => {
-              const s = SCHOOLS[id];
-              return (
-                <Pressable key={id} onPress={() => setSchool(id)} style={[styles.choice, school === id && { borderColor: s.color, backgroundColor: colors.border }]} accessibilityRole="button" accessibilityLabel={s.name}>
-                  <Text style={[styles.choiceName, { color: s.color }]}>
-                    {SPELL_ICON[s.spell]} {s.name}
-                  </Text>
-                  <Text style={styles.choiceText}>{s.description}</Text>
-                  <Text style={styles.choiceStats}>{SPELLS[s.spell].description}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Pressable style={[styles.button, styles.primary, { alignSelf: 'center' }]} onPress={begin} accessibilityRole="button">
-            <Text style={styles.buttonText}>Begin</Text>
-          </Pressable>
-        </View>
-      )}
-    </ScrollView>
+      <Text pointerEvents="none" style={[styles.credits, { left: insets.left + 28, bottom: insets.bottom + 12 }]}>
+        Characters by Kay Lousberg (KayKit, CC0)
+      </Text>
+
+      {/* The panel, on the right. */}
+      <Animated.View style={[styles.panel, { width: panelWidth, top: insets.top + 14, bottom: insets.bottom + 14, right: insets.right + 18 }, slide]}>
+        <ScrollView contentContainerStyle={styles.panelBody} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          {hero ? (
+            <>
+              <Text style={styles.kicker}>WELCOME BACK</Text>
+              <Text style={styles.heroName} numberOfLines={1}>
+                {hero.name}
+              </Text>
+              <Text style={[styles.heroRank, { color: SCHOOLS[hero.school].color }]}>
+                {SPELL_ICON[SCHOOLS[hero.school].spell]} {RANKS[rankOf(hero.renown)].name} of the {SCHOOLS[hero.school].name}
+              </Text>
+              <View style={styles.stats}>
+                <Stat label="Level" value={hero.level} />
+                <Stat label="Gold" value={hero.gold} tint={colors.gold} />
+                <Stat label="Foes felled" value={hero.kills} />
+                <Stat label="Contracts won" value={wins} />
+              </View>
+              <BigButton label="Continue" onPress={() => router.push('/play')} />
+              <Pressable onPress={retire} accessibilityRole="button" style={styles.textButton}>
+                <Text style={[styles.textButtonLabel, retiring && { color: colors.danger }]}>{retiring ? 'Tap again to retire this mage for good' : 'Retire this mage'}</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text style={styles.kicker}>A NEW MAGE ARRIVES IN MAGACIA</Text>
+              <TextInput
+                value={name}
+                onChangeText={setName}
+                placeholder="Your mage's name"
+                placeholderTextColor="rgba(243,245,250,0.4)"
+                selectionColor={colors.trim}
+                style={styles.input}
+                maxLength={20}
+                returnKeyType="done"
+                onSubmitEditing={begin}
+              />
+              <Text style={styles.label}>Choose your school</Text>
+              {(Object.keys(SCHOOLS) as School[]).map((id) => {
+                const s = SCHOOLS[id];
+                const on = school === id;
+                return (
+                  <Pressable key={id} onPress={() => pick(id)} style={[styles.school, on && { borderColor: s.color, backgroundColor: `${s.color}26` }]} accessibilityRole="button" accessibilityLabel={s.name} accessibilityState={{ selected: on }}>
+                    <View style={[styles.badge, { borderColor: s.color, backgroundColor: on ? `${s.color}55` : `${s.color}22` }]}>
+                      <Text style={styles.badgeIcon}>{SPELL_ICON[s.spell]}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.schoolName, { color: on ? s.color : colors.text }]}>{s.name}</Text>
+                      {on ? (
+                        <>
+                          <Text style={styles.schoolText} numberOfLines={1}>
+                            {s.description.split('. ')[0]}.
+                          </Text>
+                          <Text style={[styles.schoolSpell, { color: s.color }]} numberOfLines={1}>
+                            {SPELLS[s.spell].name}: {SPELLS[s.spell].description}
+                          </Text>
+                        </>
+                      ) : (
+                        <Text style={styles.schoolText} numberOfLines={1}>
+                          {SPELLS[s.spell].name}: {SPELLS[s.spell].description}
+                        </Text>
+                      )}
+                    </View>
+                  </Pressable>
+                );
+              })}
+              <BigButton label="Begin" onPress={begin} />
+            </>
+          )}
+        </ScrollView>
+      </Animated.View>
+    </View>
   );
 }
 
+function Stat({ label, value, tint }: { label: string; value: number; tint?: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={[styles.statValue, tint ? { color: tint } : null]}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+/** The big gold button, with a raised edge that presses in. */
+function BigButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.big, pressed && styles.bigDown]}>
+      <Text style={styles.bigLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const shadow = { textShadowColor: 'rgba(20,10,40,0.85)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 2 } };
+
 const styles = StyleSheet.create({
-  bg: { flex: 1, backgroundColor: colors.bg },
+  fill: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
-  scroll: { paddingBottom: spacing.xl, alignItems: 'center' },
-  title: { color: colors.trim, fontSize: 34, fontWeight: '900', letterSpacing: 6 },
-  tagline: { color: colors.muted, marginBottom: spacing.md },
-  card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, width: '100%', maxWidth: 780 },
-  heading: { color: colors.text, fontSize: 16, fontWeight: '700' },
-  row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  input: { backgroundColor: colors.surfaceAlt, color: colors.text, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: 15 },
-  choice: { flex: 1, minWidth: 180, backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderWidth: 2, borderRadius: radius.md, padding: spacing.md, gap: 4 },
-  choiceName: { fontWeight: '800', fontSize: 15 },
-  choiceText: { color: colors.muted, fontSize: 12 },
-  choiceStats: { color: colors.accent, fontSize: 11 },
-  button: { backgroundColor: colors.surfaceAlt, borderRadius: radius.md, paddingHorizontal: spacing.xl, paddingVertical: spacing.md },
-  primary: { backgroundColor: '#9a7420' },
-  buttonText: { color: colors.text, fontWeight: '700' },
+  curtain: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.bg },
+  logo: { position: 'absolute', alignItems: 'flex-start', gap: 6 },
+  title: { color: colors.trim, fontSize: 44, fontWeight: '900', letterSpacing: 6, ...shadow },
+  taglineChip: { backgroundColor: 'rgba(20,16,48,0.6)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 1, borderColor: 'rgba(233,196,106,0.35)' },
+  tagline: { color: colors.text, fontSize: 12, fontWeight: '600', letterSpacing: 0.5 },
+  credits: { position: 'absolute', color: 'rgba(255,255,255,0.75)', fontSize: 10, ...shadow },
+  panel: {
+    position: 'absolute',
+    backgroundColor: 'rgba(22,18,52,0.84)',
+    borderColor: 'rgba(233,196,106,0.45)',
+    borderWidth: 1.5,
+    borderRadius: 22,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOpacity: 0.45,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
+  },
+  panelBody: { padding: 16, gap: 8, flexGrow: 1, justifyContent: 'center' },
+  kicker: { color: colors.trim, fontSize: 11, fontWeight: '900', letterSpacing: 2 },
+  label: { color: colors.muted, fontSize: 11, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase', marginTop: 2 },
+  input: { backgroundColor: 'rgba(255,255,255,0.07)', borderColor: 'rgba(255,255,255,0.16)', borderWidth: 1, color: colors.text, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9, fontSize: 16, fontWeight: '600' },
+  school: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 7, paddingHorizontal: 9, borderRadius: 14, borderWidth: 2, borderColor: 'rgba(255,255,255,0.08)', backgroundColor: 'rgba(255,255,255,0.04)' },
+  badge: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  badgeIcon: { fontSize: 19 },
+  schoolName: { fontWeight: '900', fontSize: 15 },
+  schoolText: { color: colors.muted, fontSize: 12 },
+  schoolSpell: { fontSize: 11, fontWeight: '700', marginTop: 2 },
+  heroName: { color: colors.text, fontSize: 30, fontWeight: '900' },
+  heroRank: { fontSize: 14, fontWeight: '800', marginTop: -4 },
+  stats: { flexDirection: 'row', gap: 8, marginVertical: 4 },
+  stat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 12, paddingVertical: 8, alignItems: 'center' },
+  statValue: { color: colors.text, fontSize: 18, fontWeight: '900' },
+  statLabel: { color: colors.muted, fontSize: 10, fontWeight: '700', textAlign: 'center' },
+  big: { backgroundColor: colors.trim, borderRadius: 14, paddingVertical: 11, alignItems: 'center', borderBottomWidth: 4, borderColor: GOLD_DARK, marginTop: 4 },
+  bigDown: { borderBottomWidth: 1, marginTop: 7 },
+  bigLabel: { color: INK, fontSize: 18, fontWeight: '900', letterSpacing: 1 },
+  textButton: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 10 },
+  textButtonLabel: { color: colors.muted, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
 });

@@ -166,6 +166,8 @@ export class WorldScene {
   private barMats = [glow('#5fe07a'), glow('#ff5a4a')];
   private clock = 0;
   private camDistance = 11.5;
+  private size: [number, number] = [1, 1];
+  private shift = 0;
   private tmp = new THREE.Vector3();
   private tmp2 = new THREE.Vector3();
 
@@ -174,6 +176,7 @@ export class WorldScene {
     const pal = PALETTES[arena.biome];
     this.teamColors = [new THREE.Color(look.teams[0]), new THREE.Color(look.teams[1])];
     this.camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 400);
+    this.size = [width, height];
     this.particles.setScale(height, this.camera.fov);
     this.light = new Lighting(this.scene, pal);
 
@@ -860,8 +863,17 @@ export class WorldScene {
   }
 
   resize(width: number, height: number) {
+    this.size = [width, height];
     this.camera.aspect = width / height;
+    if (this.shift) this.camera.setViewOffset(width, height, this.shift * width, 0, width, height);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Slide the picture sideways by a share of its width (positive: the subject moves left), to leave room for a menu. */
+  setShift(shift: number) {
+    this.shift = shift;
+    this.resize(this.size[0], this.size[1]);
   }
 
   /** Where a point in the world lands on screen (0..1 each way), or null if it's behind the camera. */
