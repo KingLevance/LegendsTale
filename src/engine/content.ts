@@ -5,6 +5,9 @@ import type { ContractDef, NationDef, NationId, RankDef, RobeDef, RobeId, School
 /** Playtesting: every staff, grimoire, sword, spell and robe is free and unlocked at any rank. Set to false to bring
     back gold prices and rank locks (the prices and ranks below are kept as they are). */
 export const FREE_GEAR = true;
+/** Playtesting: every contract can be taken from the start, whatever your rank or past wins. Set to false to bring
+    back the rank and tier requirements. */
+export const OPEN_CONTRACTS = true;
 
 export const RANKS: RankDef[] = [
   { name: 'Novice', renown: 0 },

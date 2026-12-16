@@ -1,5 +1,5 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
-import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, RANKS, ROBES, SCHOOLS, SPELLS, STAFFS } from './content';
+import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SCHOOLS, SPELLS, STAFFS } from './content';
 import { rng } from './rng';
 import type { Action, ContractDef, GameState, Hero, Payout, School } from './types';
 
@@ -49,6 +49,7 @@ export function battleStats(hero: Pick<Hero, 'level' | 'loadout'>): BattleStats 
 
 /** Why a contract can't be taken yet, or null if it can. */
 export function contractLock(hero: Pick<Hero, 'renown' | 'completed'>, c: ContractDef): string | null {
+  if (OPEN_CONTRACTS) return null;
   if (rankOf(hero.renown) < c.rank) return `Requires the rank of ${RANKS[c.rank].name}`;
   if (c.tier > 1 && !CONTRACTS.some((o) => o.tier === c.tier - 1 && (hero.completed[o.id] ?? 0) > 0)) return `Win a tier ${c.tier - 1} contract first`;
   return null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, RANKS, ROBES, SPELLS, STAFFS } from '../content';
+import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SPELLS, STAFFS } from '../content';
 import { battleStats, contractLock, newGame, rankOf, reduce } from '../game';
 import { deserialize, serialize } from '../saveFormat';
 import type { GameState } from '../types';
@@ -62,7 +62,12 @@ describe('game rules', () => {
     expect(reduce(won, { type: 'dismissPayout' }).lastPayout).toBeNull();
   });
 
-  it('opens harder contracts through rank and earlier wins', () => {
+  (OPEN_CONTRACTS ? it : it.skip)('while contracts are open, a new mage can take any of them', () => {
+    const s = newGame(1, 'Aria', 'fire');
+    expect(CONTRACTS.every((c) => contractLock(s.hero, c) === null)).toBe(true);
+  });
+
+  (OPEN_CONTRACTS ? it.skip : it)('opens harder contracts through rank and earlier wins', () => {
     let s = newGame(1, 'Aria', 'fire');
     expect(contractLock(s.hero, CONTRACT_BY_ID.border)).toBeNull();
     expect(contractLock(s.hero, CONTRACT_BY_ID.dunes)).toMatch(/Apprentice/);
