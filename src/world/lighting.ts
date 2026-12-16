@@ -67,7 +67,7 @@ export class Lighting {
 
     scene.background = new THREE.Color(pal.horizon);
     scene.fog = new THREE.Fog(pal.horizon, pal.fog[0], pal.fog[1]);
-    RIM_LIGHT.value.set(pal.rim);
+    RIM_LIGHT.value.set(pal.rim).multiplyScalar(0.5);
 
     this.sun = new THREE.DirectionalLight(pal.sun, pal.sunPower);
     this.sun.castShadow = true;

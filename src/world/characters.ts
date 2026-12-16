@@ -165,8 +165,9 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
   const mat = new THREE.MeshPhongMaterial({
     color: glowing ? '#ffffff' : s.color,
     map: s.map,
-    shininess: 80,
-    specular: new THREE.Color('#404040'),
+    // A soft satin sheen, like a vinyl toy: smooth, but not wet.
+    shininess: 22,
+    specular: new THREE.Color('#111111'),
     emissive: glowing ? new THREE.Color('#7df9ff') : new THREE.Color('#000000'),
     emissiveIntensity: glowing ? 1.2 : 0,
   });
@@ -418,7 +419,7 @@ const paints = new Map<string, THREE.MeshPhongMaterial>();
 const shared = (color: string, shiny = 80) => {
   const key = color + shiny;
   let m = paints.get(key);
-  if (!m) paints.set(key, (m = paint(color, { shininess: shiny, specular: shiny > 90 ? '#9a9a9a' : '#3a3a3a' })));
+  if (!m) paints.set(key, (m = paint(color, { shininess: shiny, specular: shiny > 90 ? '#6a6a6a' : '#1a1a1a' })));
   return m;
 };
 const wood = () => shared('#8a5a34', 40);

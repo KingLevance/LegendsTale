@@ -11,7 +11,7 @@ import type { Obstacle } from './arena';
  * the edges; no banding.
  */
 export function paint(color: THREE.ColorRepresentation, extra: THREE.MeshPhongMaterialParameters = {}): THREE.MeshPhongMaterial {
-  const m = new THREE.MeshPhongMaterial({ color, shininess: 70, specular: '#3a3a3a', ...extra });
+  const m = new THREE.MeshPhongMaterial({ color, shininess: 18, specular: '#141414', ...extra });
   plastic(m);
   return m;
 }
@@ -19,14 +19,14 @@ export function paint(color: THREE.ColorRepresentation, extra: THREE.MeshPhongMa
 /** The colour of the glossy rim light, shared by every material: the scene tints it with the sky it's under. */
 export const RIM_LIGHT = { value: new THREE.Color(0.18, 0.18, 0.18) };
 
-/** A gentle bright rim where a surface turns away from you, tinted by the sky, which reads as gloss. */
+/** A faint rim of light where a surface turns away from you, tinted by the sky: it rounds things off. */
 export function plastic(m: THREE.MeshPhongMaterial) {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRim = RIM_LIGHT;
     shader.fragmentShader = 'uniform vec3 uRim;\n' + shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `{
-  float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
+  float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.5);
   outgoingLight += uRim * rim;
 }
 #include <opaque_fragment>`,
