@@ -33,7 +33,8 @@ export function createRenderer(gl: ExpoWebGLRenderingContext): THREE.WebGLRender
     const renderer = new THREE.WebGLRenderer({ canvas, context: gl as unknown as WebGL2RenderingContext, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(1);
     renderer.setSize(w, h, false);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    // Neutral keeps the bright cartoon colours true where ACES would wash them out.
+    renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     return renderer;

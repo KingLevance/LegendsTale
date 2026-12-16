@@ -111,7 +111,9 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   });
   const heightAt = (x: number, z: number) => {
     const edge = Math.max(0, Math.abs(x) - (halfX - 6), Math.abs(z) - (halfZ - 6));
-    return waves.reduce((h, w) => h + Math.sin(x * w.dx + z * w.dz + w.p) * w.amp, 0) + edge * edge * 0.18;
+    // The field curves up at its edges into a ring of hills (that level off, so the sky still shows over them).
+    const rise = edge * edge * 0.18;
+    return waves.reduce((h, w) => h + Math.sin(x * w.dx + z * w.dz + w.p) * w.amp, 0) + (rise < 8 ? rise : 8 + 9 * (1 - Math.exp(-(rise - 8) / 9)));
   };
   const spawns: Arena['spawns'] = [{ x: 0, z: halfZ - 14 }, { x: 0, z: -(halfZ - 14) }];
   const points = contract.kind === 'front' ? [30, 0, -30].map((z) => ({ x: (r() - 0.5) * 30, z })) : [];

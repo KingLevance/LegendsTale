@@ -16,14 +16,18 @@ export function paint(color: THREE.ColorRepresentation, extra: THREE.MeshPhongMa
   return m;
 }
 
-/** A gentle bright rim where a surface turns away from you, which reads as gloss. */
+/** The colour of the glossy rim light, shared by every material: the scene tints it with the sky it's under. */
+export const RIM_LIGHT = { value: new THREE.Color(0.18, 0.18, 0.18) };
+
+/** A gentle bright rim where a surface turns away from you, tinted by the sky, which reads as gloss. */
 export function plastic(m: THREE.MeshPhongMaterial) {
   m.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.uniforms.uRim = RIM_LIGHT;
+    shader.fragmentShader = 'uniform vec3 uRim;\n' + shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `{
   float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
-  outgoingLight += vec3(0.18) * rim;
+  outgoingLight += uRim * rim;
 }
 #include <opaque_fragment>`,
     );
@@ -43,22 +47,41 @@ export function part(geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0,
   return o;
 }
 
+/** How a place looks and is lit: its ground, its sky, and the time of day. */
 export interface Palette {
-  sky: string;
+  /** The sky straight up, and at the horizon (distant ground fades into this too). */
+  skyTop: string;
+  horizon: string;
   fog: [number, number];
   groundA: string;
   groundB: string;
   sun: string;
   sunPower: number;
+  /** Where the sun is: compass degrees (0 is behind where you start, looking out over the field) and height in degrees. */
+  sunAt: [number, number];
+  /** Light from the sky above and bounced off the ground below: this is the colour shadows take. */
+  skyLight: string;
+  groundLight: string;
   ambient: number;
+  /** A soft second light from the other side, so the shaded side of things still has shape. */
+  fill: string;
+  fillPower: number;
+  /** The rim of gloss on everything, picked up from the sky. */
+  rim: string;
+  exposure: number;
 }
 
 export const PALETTES: Record<Biome | 'city', Palette> = {
-  city: { sky: '#86cdfd', fog: [70, 190], groundA: '#efe2c0', groundB: '#d9c6f0', sun: '#fff3d6', sunPower: 2.3, ambient: 1.25 },
-  plains: { sky: '#8ed3ff', fog: [60, 170], groundA: '#86d65f', groundB: '#b4e36c', sun: '#fff6dc', sunPower: 2.4, ambient: 1.2 },
-  desert: { sky: '#ffdca6', fog: [55, 160], groundA: '#f3c77c', groundB: '#e8a25e', sun: '#ffe9c0', sunPower: 2.6, ambient: 1.25 },
-  snow: { sky: '#d5ecff', fog: [50, 150], groundA: '#f4f9ff', groundB: '#cfe4f6', sun: '#ffffff', sunPower: 2.1, ambient: 1.4 },
-  ruins: { sky: '#bdb6e6', fog: [50, 150], groundA: '#a3ad8e', groundB: '#8794a0', sun: '#ffe6d0', sunPower: 2.0, ambient: 1.15 },
+  // Magacia: a warm, golden afternoon.
+  city: { skyTop: '#3d86ea', horizon: '#ffe2bd', fog: [90, 260], groundA: '#efdcb4', groundB: '#d4c0ec', sun: '#ffd49a', sunPower: 3.5, sunAt: [55, 36], skyLight: '#c8d3ee', groundLight: '#c9a77a', ambient: 0.8, fill: '#b0c4f5', fillPower: 0.3, rim: '#3e3a3a', exposure: 1.0 },
+  // The plains: a bright, clear day.
+  plains: { skyTop: '#2f80e4', horizon: '#d6ecff', fog: [60, 200], groundA: '#7fc25a', groundB: '#a8d468', sun: '#fff0d4', sunPower: 3.0, sunAt: [40, 47], skyLight: '#a8ccf5', groundLight: '#6f9a44', ambient: 0.85, fill: '#a4c4ff', fillPower: 0.3, rim: '#34404c', exposure: 0.97 },
+  // The desert: hot, low, orange sun.
+  desert: { skyTop: '#4a8ed8', horizon: '#ffe0b8', fog: [60, 200], groundA: '#efcb8f', groundB: '#e0aa70', sun: '#ffe4bd', sunPower: 3.1, sunAt: [70, 38], skyLight: '#bcd4ff', groundLight: '#c79c6c', ambient: 0.85, fill: '#a7b6ff', fillPower: 0.3, rim: '#4a3a30', exposure: 0.95 },
+  // The snow: a crisp morning with a low pink sun and blue shadows.
+  snow: { skyTop: '#4d86d4', horizon: '#f2e2ec', fog: [55, 190], groundA: '#eef4fb', groundB: '#c7dbef', sun: '#ffdcc2', sunPower: 2.9, sunAt: [30, 22], skyLight: '#98bdf0', groundLight: '#d6e2f2', ambient: 0.75, fill: '#7ea4e6', fillPower: 0.4, rim: '#3c4a64', exposure: 0.95 },
+  // The ruins: dusk, a red sun low across the stones, and a violet sky.
+  ruins: { skyTop: '#3a3a86', horizon: '#ffb08c', fog: [50, 180], groundA: '#a7b08c', groundB: '#86929f', sun: '#ffb98a', sunPower: 3.0, sunAt: [100, 21], skyLight: '#a69ee0', groundLight: '#77725a', ambient: 1.05, fill: '#8f98ff', fillPower: 0.45, rim: '#4a3c66', exposure: 1.08 },
 };
 
 /** Geometry shared by every figure, made once per scene. */

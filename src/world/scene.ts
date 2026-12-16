@@ -5,6 +5,7 @@ import { ELEMENT_COLOR, SPELLS } from '../engine/content';
 import type { UnitKind } from '../engine/types';
 import { buildHubProps, buildObstacles, figureGeometry, glow, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Character, CharacterKind, makeCharacter } from './characters';
+import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
 import type { Effect, Sim, Unit } from './sim';
 import { Rubble } from './rubble';
@@ -116,7 +117,8 @@ function wardMaterial(color: string) {
 export class WorldScene {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
-  private sun: THREE.DirectionalLight;
+  private light: Lighting;
+  private glows: Glow[] = [];
   private geo = figureGeometry();
   private hero: Body;
   private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0 };
@@ -173,21 +175,7 @@ export class WorldScene {
     this.teamColors = [new THREE.Color(look.teams[0]), new THREE.Color(look.teams[1])];
     this.camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 400);
     this.particles.setScale(height, this.camera.fov);
-    this.scene.background = new THREE.Color(pal.sky);
-    this.scene.fog = new THREE.Fog(pal.sky, pal.fog[0], pal.fog[1]);
-
-    this.sun = new THREE.DirectionalLight(pal.sun, pal.sunPower);
-    this.sun.castShadow = true;
-    // A sharper, softer-edged shadow (no blocky stair-steps), and no speckles on curved surfaces.
-    this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.radius = 3;
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.03;
-    const sc = this.sun.shadow.camera;
-    sc.left = sc.bottom = -30;
-    sc.right = sc.top = 30;
-    sc.far = 140;
-    this.scene.add(this.sun, this.sun.target, new THREE.HemisphereLight('#ffffff', pal.groundA, pal.ambient));
+    this.light = new Lighting(this.scene, pal);
 
     this.scene.add(this.buildGround(sim));
     if (arena.kind === 'hub') {
@@ -304,6 +292,18 @@ export class WorldScene {
         // Broad soft patches of the second ground colour.
         const t = 0.5 + 0.5 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.06 + x * 0.03);
         c.copy(a).lerp(b, t);
+        // Soft shade pooled round the foot of cover (a crown's width for trees) and in hollows, so things sit on the
+        // ground rather than float over it.
+        let ao = 0.9 + 0.1 * Math.min(1, Math.max(0, (arena.heightAt(x, z) + 1.5) / 3));
+        for (const o of arena.obstacles) {
+          const reach = (o.kind === 'tree' ? 1.6 * o.s : o.r) + 1.8;
+          const dx = x - o.x;
+          const dz = z - o.z;
+          if (dx > reach || dx < -reach || dz > reach || dz < -reach) continue;
+          const d = Math.hypot(dx, dz) / reach;
+          if (d < 1) ao = Math.min(ao, 0.62 + 0.38 * d * d * (3 - 2 * d));
+        }
+        c.multiplyScalar(ao);
         colors.set([c.r, c.g, c.b], i * 3);
       }
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -422,9 +422,11 @@ export class WorldScene {
     const col = SHOT_COLOR[e.element] ?? '#ffffff';
     const core = CORE_COLOR[e.element] ?? '#ffffff';
     const near = Math.hypot(e.x - sim.player.x, e.z - sim.player.z);
+    const L = this.light;
     switch (e.kind) {
       case 'burst': {
         const big = e.radius > 1.5;
+        if (e.element !== 'arrow') L.flash(e.x, e.y + 0.8, e.z, col, big ? 45 + e.radius * 10 : 12, big ? e.radius * 4 : 6, big ? 0.6 : 0.25);
         P.emit({ x: e.x, y: e.y, z: e.z, life: big ? 0.3 : 0.16, size: big ? e.radius * 2.6 : 2.2, grow: 1.6, color: core, fadeTo: col });
         P.burst(e.x, e.y, e.z, big ? 40 : 12, big ? 9 + e.radius : 6, { life: big ? 0.6 : 0.35, size: big ? 0.55 : 0.35, color: core, fadeTo: col, gravity: 6, drag: 2 });
         if (e.element === 'fire') {
@@ -441,16 +443,19 @@ export class WorldScene {
         break;
       }
       case 'nova':
+        L.flash(e.x, e.y + 0.8, e.z, col, 28, e.radius * 2.5, 0.5);
         P.ring(e.x, e.y, e.z, 48, e.radius * 2.4, { life: 0.45, size: 0.9, grow: 2.4, color: core, fadeTo: col, alpha: 0.8, drag: 3 });
         P.ring(e.x, e.y + 0.2, e.z, 32, e.radius * 1.6, { life: 0.8, size: 0.3, vy: 5, color: '#ffffff', fadeTo: col, gravity: 12, drag: 1 });
         P.burst(e.x, e.y + 0.5, e.z, 10, 2, { life: 1.1, size: 2.4, grow: 2, color: '#d9f4ff', alpha: 0.3, gravity: -0.6, drag: 2, glow: false });
         if (near < 2) this.shake = Math.max(this.shake, 0.18);
         break;
       case 'zap':
+        L.flash(e.x2, e.y2, e.z2, col, 18, 7, 0.25);
         P.burst(e.x2, e.y2, e.z2, 10, 10, { life: 0.2, size: 0.25, color: '#ffffff', fadeTo: col, drag: 5 });
         P.emit({ x: e.x2, y: e.y2, z: e.z2, life: 0.2, size: 2.4, grow: 1.4, color: core, fadeTo: col });
         break;
       case 'heal':
+        L.flash(e.x, e.y + 1, e.z, col, 12, 6, 0.7);
         for (let i = 0; i < 46; i++) {
           const a = Math.random() * Math.PI * 2;
           const r = Math.sqrt(Math.random()) * e.radius;
@@ -462,6 +467,7 @@ export class WorldScene {
         P.burst(e.x, e.y, e.z, 30, 4, { life: 0.6, size: 0.3, color: '#ffffff', fadeTo: col, drag: 3, gravity: -1 });
         break;
       case 'blink':
+        L.flash(e.x, e.y, e.z, '#b48cff', 9, 5, 0.3);
         P.burst(e.x, e.y, e.z, 26, 5, { life: 0.5, size: 0.45, color: '#ffffff', fadeTo: '#a46bff', drag: 4 });
         P.emit({ x: e.x, y: e.y, z: e.z, life: 0.25, size: 3, grow: 0.3, color: '#e6d4ff', fadeTo: '#7b4fd0' });
         break;
@@ -510,8 +516,6 @@ export class WorldScene {
     const p = sim.player;
     const cam = this.camera;
 
-    this.sun.position.set(p.x + 30, p.y + 55, p.z + 22);
-    this.sun.target.position.set(p.x, p.y, p.z);
     for (const o of this.spin) o.rotation.z += dt * 0.8;
     for (const [i, k] of this.keepers.entries()) {
       if (k.body.ch) {
@@ -644,6 +648,17 @@ export class WorldScene {
     this.bolts.end();
     this.rubble?.update(dt, this.clock, p, (a) => (this.shake = Math.max(this.shake, a)), this.camera.position);
     this.particles.update(dt);
+
+    // --- Light from magic: missiles in flight, and the glow of your staff (brighter as you cast).
+    const glows = this.glows;
+    glows.length = 0;
+    for (const m of sim.projectiles) {
+      if (m.element === 'arrow' || m.element === 'spit') continue;
+      const big = m.radius > 0;
+      glows.push({ x: m.x, y: m.y, z: m.z, color: SHOT_COLOR[m.element], power: big ? 28 + m.size * 20 : 9, reach: big ? 11 : 6 });
+    }
+    if (p.down === 0) glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + this.heroState.castGlow * 9, reach: 5 });
+    this.light.update(dt, this.focus, cam.position, glows);
 
     // --- Coins and motes left on the field.
     this.pickups.forEach((mesh, i) => {
@@ -840,6 +855,7 @@ export class WorldScene {
   }
 
   render(renderer: THREE.WebGLRenderer) {
+    this.light.render(renderer);
     renderer.render(this.scene, this.camera);
   }
 
@@ -866,6 +882,7 @@ export class WorldScene {
     Object.values(this.geo).forEach((g) => geos.add(g));
     Object.values(this.fx).forEach((g) => geos.add(g));
     this.particles.dispose();
+    this.light.dispose();
     this.rubble?.dispose();
     this.bolts.dispose();
     geos.forEach((g) => g.dispose());
