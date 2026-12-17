@@ -54,6 +54,11 @@ function texture(key: string, jpeg: string): THREE.DataTexture {
 const atlas = () => texture('atlas', FX_ATLAS_JPEG);
 const book = (b: Flipbook) => texture(b, BOOKS[b].jpeg);
 
+/** Decode every effect picture now (while a fight loads) rather than in the middle of the first special move. */
+export function warmFx(): THREE.Texture[] {
+  return [atlas(), ...(Object.keys(BOOKS) as Flipbook[]).map(book)];
+}
+
 /** Where a tile (or a flipbook's frame) sits in its texture: u, v of its top-left corner and its width and height. */
 function rectOf(tile: FxTile | undefined, b: Flipbook | undefined, frame: number, out: THREE.Vector4) {
   if (b) {

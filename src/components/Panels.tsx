@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, FREE_GEAR, NATIONS, RANKS, ROBES, SPELLS, STAFFS } from '../engine/content';
 import { battleStats, contractLock, rankOf } from '../engine/game';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
-import { SPELL_ICON, STATION_ICON } from '../ui/icons';
+import { Icon } from '../ui/Icon';
+import { SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 import type { Station } from '../world/arena';
 
@@ -18,13 +19,14 @@ function Btn({ label, onPress, kind = 'plain', disabled }: { label: string; onPr
   );
 }
 
-function Window({ title, subtitle, right, onClose, children }: { title: string; subtitle: string; right?: string; onClose: () => void; children: React.ReactNode }) {
+function Window({ title, icon, subtitle, right, onClose, children }: { title: string; icon?: string; subtitle: string; right?: string; onClose: () => void; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     // `data-panel` tells the web mouse controls that clicks in here aren't for the world.
     <View style={[styles.scrim, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 10, paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }]} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.window}>
         <View style={styles.header}>
+          <Icon name={icon} size={40} />
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>{title}</Text>
             <Text style={styles.muted}>{subtitle}</Text>
@@ -49,7 +51,7 @@ function BuyButton({ hero, price, rank, onBuy }: { hero: Hero; price: number; ra
 function Row({ icon, name, detail, description, children, active }: { icon: string; name: string; detail: string; description: string; children: React.ReactNode; active?: boolean }) {
   return (
     <View style={[styles.row, active && styles.rowActive]}>
-      <Text style={styles.icon}>{icon}</Text>
+      <Icon name={icon} size={38} />
       <View style={{ flex: 1 }}>
         <Text style={styles.rowName}>{name}</Text>
         <Text style={styles.detail}>{detail}</Text>
@@ -60,7 +62,6 @@ function Row({ icon, name, detail, description, children, active }: { icon: stri
   );
 }
 
-const WEAPON_ICON = { staff: '🪄', grimoire: '📖', sword: '⚔️' } as const;
 
 function spellDetail(s: SpellDef, power: number): string {
   const amount = Math.round(s.potency * power);
@@ -72,12 +73,13 @@ function spellDetail(s: SpellDef, power: number): string {
 export function StationPanel({ station, state, dispatch, onClose, onAccept }: { station: Station; state: GameState; dispatch: (a: Action) => void; onClose: () => void; onAccept: (c: ContractDef) => void }) {
   const { hero } = state;
   const gold = `${hero.gold} gold`;
-  const title = `${STATION_ICON[station.id]} ${station.name}`;
+  const title = station.name;
+  const badge = STATION_ICON[station.id];
   const power = battleStats(hero).power;
 
   if (station.id === 'staffs') {
     return (
-      <Window title={title} subtitle={`${station.keeper}: “Staff, grimoire or blade: your weapon sets the strength of everything you cast.”`} right={gold} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Staff, grimoire or blade: your weapon sets the strength of everything you cast.”`} right={gold} onClose={onClose}>
         {Object.values(STAFFS).map((s) => {
           const owned = hero.staffs.includes(s.id);
           const equipped = hero.loadout.staff === s.id;
@@ -99,12 +101,12 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept }: { 
 
   if (station.id === 'robes') {
     return (
-      <Window title={title} subtitle={`${station.keeper}: “Robes keep you alive. Good ones keep you casting.”`} right={gold} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Robes keep you alive. Good ones keep you casting.”`} right={gold} onClose={onClose}>
         {Object.values(ROBES).map((r) => {
           const owned = hero.robes.includes(r.id);
           const equipped = hero.loadout.robe === r.id;
           return (
-            <Row key={r.id} icon="🧥" name={r.name} detail={`+${r.hp} health · +${r.mana} mana · blocks ${r.ward}`} description={r.description} active={equipped}>
+            <Row key={r.id} icon="robes" name={r.name} detail={`+${r.hp} health · +${r.mana} mana · blocks ${r.ward}`} description={r.description} active={equipped}>
               {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Wear" onPress={() => dispatch({ type: 'equipRobe', id: r.id })} /> : <BuyButton hero={hero} price={r.price} rank={r.rank} onBuy={() => dispatch({ type: 'buyRobe', id: r.id })} />}
             </Row>
           );
@@ -115,12 +117,12 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept }: { 
 
   if (station.id === 'spells') {
     return (
-      <Window title={title} subtitle={`${station.keeper}: “You carry three spells into battle. Choose the slots: 1, 2, 3.”`} right={gold} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “You carry three spells into battle. Choose the slots: 1, 2, 3.”`} right={gold} onClose={onClose}>
         {Object.values(SPELLS).map((s) => {
           const owned = hero.spells.includes(s.id);
           const slot = hero.loadout.spells.indexOf(s.id);
           return (
-            <Row key={s.id} icon={SPELL_ICON[s.id]} name={s.name} detail={spellDetail(s, power)} description={s.description} active={slot >= 0}>
+            <Row key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={spellDetail(s, power)} description={s.description} active={slot >= 0}>
               {owned ? (
                 ([0, 1, 2] as const).map((i) => <Btn key={i} label={`${i + 1}`} kind={slot === i ? 'on' : 'plain'} onPress={() => dispatch({ type: 'setSpell', slot: i, id: slot === i ? null : s.id })} />)
               ) : (
@@ -134,7 +136,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept }: { 
   }
 
   return (
-    <Window title={title} subtitle={`${station.keeper}: “The nations pay well for a good mage. Pick your war.”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} onClose={onClose}>
+    <Window title={title} icon={badge} subtitle={`${station.keeper}: “The nations pay well for a good mage. Pick your war.”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} onClose={onClose}>
       {CONTRACTS.map((c) => {
         const lock = contractLock(hero, c);
         const wins = hero.completed[c.id] ?? 0;
@@ -189,7 +191,6 @@ const styles = StyleSheet.create({
   gold: { color: colors.gold, fontWeight: '800', fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm },
   rowActive: { borderColor: colors.trim },
-  icon: { fontSize: 24, width: 34, textAlign: 'center' },
   rowName: { color: colors.text, fontWeight: '800', fontSize: 14 },
   detail: { color: colors.accent, fontSize: 11.5 },
   rowActions: { flexDirection: 'row', gap: 6, alignItems: 'center', maxWidth: 190, justifyContent: 'flex-end' },

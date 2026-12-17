@@ -8,6 +8,7 @@ import { ELEMENT_COLOR, RANKS, SCHOOLS, SPELLS, STAFFS } from '../engine/content
 import { appearanceOf, newGame, rankOf, robeColorOf } from '../engine/game';
 import type { GameState, School } from '../engine/types';
 import { useGame } from '../store/GameProvider';
+import { Icon } from '../ui/Icon';
 import { SPELL_ICON } from '../ui/icons';
 import { colors } from '../ui/theme';
 import { GameCanvas } from '../world/GameCanvas';
@@ -106,7 +107,7 @@ function Title() {
                 {hero.name}
               </Text>
               <Text style={[styles.heroRank, { color: SCHOOLS[hero.school].color }]}>
-                {SPELL_ICON[SCHOOLS[hero.school].spell]} {RANKS[rankOf(hero.renown)].name} of the {SCHOOLS[hero.school].name}
+                {RANKS[rankOf(hero.renown)].name} of the {SCHOOLS[hero.school].name}
               </Text>
               <View style={styles.stats}>
                 <Stat label="Level" value={hero.level} />
@@ -140,7 +141,7 @@ function Title() {
                 return (
                   <Pressable key={id} onPress={() => pick(id)} style={[styles.school, on && { borderColor: s.color, backgroundColor: `${s.color}26` }]} accessibilityRole="button" accessibilityLabel={s.name} accessibilityState={{ selected: on }}>
                     <View style={[styles.badge, { borderColor: s.color, backgroundColor: on ? `${s.color}55` : `${s.color}22` }]}>
-                      <Text style={styles.badgeIcon}>{SPELL_ICON[s.spell]}</Text>
+                      <Icon name={SPELL_ICON(s.spell)} size={32} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.schoolName, { color: on ? s.color : colors.text }]}>{s.name}</Text>
@@ -219,7 +220,6 @@ const styles = StyleSheet.create({
   input: { backgroundColor: 'rgba(255,255,255,0.07)', borderColor: 'rgba(255,255,255,0.16)', borderWidth: 1, color: colors.text, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9, fontSize: 16, fontWeight: '600' },
   school: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 7, paddingHorizontal: 9, borderRadius: 14, borderWidth: 2, borderColor: 'rgba(255,255,255,0.08)', backgroundColor: 'rgba(255,255,255,0.04)' },
   badge: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  badgeIcon: { fontSize: 19 },
   schoolName: { fontWeight: '900', fontSize: 15 },
   schoolText: { color: colors.muted, fontSize: 12 },
   schoolSpell: { fontSize: 11, fontWeight: '700', marginTop: 2 },

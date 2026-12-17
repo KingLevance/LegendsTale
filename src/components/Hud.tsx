@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NATIONS, RANKS } from '../engine/content';
 import { rankOf, xpToNext } from '../engine/game';
 import type { ContractDef, GameState } from '../engine/types';
+import { Icon } from '../ui/Icon';
 import { STATION_ICON } from '../ui/icons';
 import { colors, hud as hudTheme, radius, spacing } from '../ui/theme';
 import type { HudSnapshot } from '../world/runtime';
@@ -65,9 +66,10 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe }: { state: Game
       <View pointerEvents="box-none" style={styles.bottomCenter}>
         {hud.near ? (
           <Pressable onPress={onTalk} style={styles.talk} accessibilityRole="button" accessibilityLabel={`Visit ${hud.near.name}`}>
-            <Text style={styles.talkText}>
-              {STATION_ICON[hud.near.id]} {hud.near.name}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icon name={STATION_ICON[hud.near.id]} size={26} />
+              <Text style={styles.talkText}>{hud.near.name}</Text>
+            </View>
             <Text style={styles.small}>Tap to talk to {hud.near.keeper}</Text>
           </Pressable>
         ) : (

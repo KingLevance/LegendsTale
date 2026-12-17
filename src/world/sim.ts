@@ -17,6 +17,10 @@ const BLINK_COOLDOWN = 2.5;
 const BLINK_SAFE = 0.3; // seconds nothing can hit you after a blink
 const CAST_POSE = 0.3; // how long the casting pose is held
 const AIM_RANGE = 48;
+const NEAR_AIM_RANGE = 16;
+const NEAR_AIM_COS = 0.42; // within about 65 degrees of straight ahead
+/** When the foe you're locked on to falls, the lock passes to the nearest other within this of it. */
+const RELOCK_RANGE = 18;
 const AIM_CONE = 0.32; // radians either side of where the camera looks
 export const LOCK_RANGE = 60; // a lock lets go beyond this
 const POINT_RADIUS = 7;
@@ -44,7 +48,12 @@ const SWINGS = [
 // the portal over the field opens, and how hard you land.
 export const PULL_TIME = 2.6;
 const HEAD_START = 7;
-const DROP_HEIGHT = 38;
+export const DROP_HEIGHT = 90;
+// Part-way down the first drop, time all but stops while the camera circles you (SPIN_TIME seconds, from SPIN_AT above
+// the ground), then you dive the rest of the way at full tilt.
+export const SPIN_TIME = 3.0;
+const SPIN_AT = 46;
+const SPIN_PACE = 0.12;
 const LAND_RADIUS = 6;
 // Falling in battle: you come apart into light and are drawn up a beam into a portal overhead (BEAM_TIME), wait out the
 // rest of RESPAWN up there, then drop back in through a portal over your side's muster point, from lower down.
@@ -119,6 +128,8 @@ export interface Travel {
   z0: number;
   back?: boolean;
   height?: number;
+  /** The first drop's slow turn in mid-air: how far through it (0..1), once it's begun. */
+  spin?: number;
 }
 
 /** A portal: Magacia's beside the board (upright), or one torn open in the sky over a fight. `power` 0..1 is how
@@ -420,6 +431,11 @@ function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, s
 }
 
 /** A side's line-up: mostly soldiers, some archers, a champion or two in bigger armies. */
+/** A war, not a skirmish: each side fields this many times the contract's count (up to a limit a phone can draw). */
+const ARMY_SCALE = 2.2;
+const ARMY_MAX = 30;
+export const armySize = (n: number) => Math.min(ARMY_MAX, Math.round(n * ARMY_SCALE));
+
 function armyKinds(n: number): UnitKind[] {
   return Array.from({ length: n }, (_, i) => (i % 9 === 8 ? 'brute' : i % 3 === 2 ? 'archer' : 'soldier'));
 }
@@ -431,14 +447,14 @@ function feed(b: Battle, line: string) {
 
 function spawnWave(sim: Sim, b: Battle) {
   const c = b.contract;
-  const n = c.enemies + (b.wave - 1) * 2;
+  const n = Math.round((c.enemies + (b.wave - 1) * 2) * 1.6);
   const s = sim.arena.spawns[1];
   for (let i = 0; i < n; i++) {
     const kind: UnitKind = i % 3 === 2 ? 'spitter' : 'fiend';
-    spawnUnit(sim, 1, kind, s.x + (sim.random() - 0.5) * 50, s.z + sim.random() * 14 + 30, c.difficulty * (1 + 0.08 * (b.wave - 1)));
+    spawnUnit(sim, 1, kind, s.x + (sim.random() - 0.5) * 80, s.z + sim.random() * 20 + 44, c.difficulty * (1 + 0.08 * (b.wave - 1)));
   }
   if (b.wave === b.waves) {
-    spawnUnit(sim, 1, 'boss', s.x, s.z + 34, c.difficulty);
+    spawnUnit(sim, 1, 'boss', s.x, s.z + 48, c.difficulty);
     feed(b, 'Something huge is coming!');
   } else feed(b, `Wave ${b.wave} of ${b.waves}!`);
 }
@@ -451,7 +467,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   const last = arena.points.length - 1;
   const battle: Battle = {
     contract,
-    tickets: [contract.reserves, contract.reserves],
+    tickets: front ? [contract.reserves * 2, contract.reserves * 2] : [contract.reserves, contract.reserves],
     points: arena.points.map((p, i) => ({ ...p, owner: i === 0 ? 0 : i === last ? 1 : -1, progress: i === 0 ? 1 : i === last ? -1 : 0 })),
     wave: front ? 0 : 1,
     waves: front ? 0 : contract.reserves,
@@ -468,14 +484,16 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   const allyScale = Math.pow(contract.difficulty, 0.75);
   const [a, e] = arena.spawns;
   if (front) {
-    armyKinds(contract.allies).forEach((k, i) => spawnUnit(sim, 0, k, a.x + ((i % 6) - 2.5) * 2.5, a.z - 3 - Math.floor(i / 6) * 2.5, allyScale));
-    armyKinds(contract.enemies).forEach((k, i) => spawnUnit(sim, 1, k, e.x + ((i % 6) - 2.5) * 2.5, e.z + 3 + Math.floor(i / 6) * 2.5, contract.difficulty));
+    // Drawn up in ranks, ten abreast.
+    armyKinds(armySize(contract.allies)).forEach((k, i) => spawnUnit(sim, 0, k, a.x + ((i % 10) - 4.5) * 2.8, a.z - 3 - Math.floor(i / 10) * 2.8, allyScale));
+    armyKinds(armySize(contract.enemies)).forEach((k, i) => spawnUnit(sim, 1, k, e.x + ((i % 10) - 4.5) * 2.8, e.z + 3 + Math.floor(i / 10) * 2.8, contract.difficulty));
     feed(battle, 'Take the banners. Break their line!');
   } else {
     // A raid starts with your warband already well down the field.
     Object.assign(sim.player, freeSpot(arena, 0, 20, PLAYER_RADIUS));
     sim.player.y = arena.heightAt(sim.player.x, sim.player.z);
-    armyKinds(contract.allies).forEach((k, i) => spawnUnit(sim, 0, k, (i - (contract.allies - 1) / 2) * 3, 23, allyScale * 1.3));
+    const band = contract.allies * 2;
+    armyKinds(band).forEach((k, i) => spawnUnit(sim, 0, k, (i - (band - 1) / 2) * 3, 23, allyScale * 1.3));
     spawnWave(sim, battle);
   }
   return sim;
@@ -655,6 +673,20 @@ export function aimTarget(sim: Sim, camYaw: number, cone = AIM_CONE): Unit | nul
       best = u;
     }
   }
+  if (best || cone !== AIM_CONE) return best;
+  // Nobody in the middle of the view: whoever's closest and roughly ahead will do, so a foe on top of you is never
+  // ignored for want of careful aim.
+  for (const u of sim.units) {
+    if (u.team !== 1 || u.state === 'dead') continue;
+    const dx = u.x - p.x;
+    const dz = u.z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d > NEAR_AIM_RANGE || d < 0.01 || (dx * fx + dz * fz) / d < NEAR_AIM_COS) continue;
+    if (d < bestScore) {
+      bestScore = d;
+      best = u;
+    }
+  }
   return best;
 }
 
@@ -696,13 +728,24 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
     }
     case 'blast': {
       const { from, to } = aimPoints(sim, camYaw, target, 30);
-      if (spell.id === 'meteor') {
+      if (spell.sky) {
         // Falls from the sky onto the target (or a spot ahead).
         const ax = p.x - Math.sin(camYaw) * 20;
         const az = p.z - Math.cos(camYaw) * 20;
         const at = target ? to : { x: ax, y: sim.arena.heightAt(ax, az), z: az };
         shoot(sim, 0, true, { x: at.x + Math.sin(camYaw) * 10, y: at.y + 30, z: at.z + Math.cos(camYaw) * 10 }, at, 34, power, spell.radius, spell.element, 1.3);
       } else shoot(sim, 0, true, from, to, 30, power, spell.radius, spell.element, 0.55);
+      return true;
+    }
+    case 'volley': {
+      // A fan of missiles, the middle one dead on.
+      const { from, to } = aimPoints(sim, camYaw, target, 42);
+      const yaw = Math.atan2(to.x - from.x, to.z - from.z);
+      const reach = Math.hypot(to.x - from.x, to.z - from.z);
+      for (let i = 0; i < spell.jumps; i++) {
+        const a = yaw + (i - (spell.jumps - 1) / 2) * 0.09;
+        shoot(sim, 0, true, from, { x: from.x + Math.sin(a) * reach, y: to.y, z: from.z + Math.cos(a) * reach }, 42, power, 0, spell.element, 0.26);
+      }
       return true;
     }
     case 'nova':
@@ -1116,7 +1159,13 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
       // Out of the portal and falling, steered with the stick (skydiving), then diving for the ground.
       const ground = arena.heightAt(p.x, p.z);
       tr.amount = Math.min(1, Math.max(0, 1 - (p.y - ground) / (tr.height ?? DROP_HEIGHT)));
-      if (tr.t < 0.45) p.vy = -3;
+      const spinning = tr.spin !== undefined && tr.spin < 1;
+      if (!tr.back && tr.spin === undefined && p.y - ground < SPIN_AT) tr.spin = 0;
+      if (spinning) {
+        // Hanging in the air while the world crawls below.
+        tr.spin = Math.min(1, tr.spin! + dt / SPIN_TIME);
+        p.vy += (-2.2 - p.vy) * Math.min(1, 6 * dt);
+      } else if (tr.t < 0.45) p.vy = -3;
       else {
         const sy = Math.sin(input.camYaw);
         const cy = Math.cos(input.camYaw);
@@ -1128,7 +1177,8 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
           moveBody(arena, p, (wx / wl) * v, (wz / wl) * v, PLAYER_RADIUS);
           p.yaw += Math.atan2(Math.sin(Math.atan2(wx, wz) - p.yaw), Math.cos(Math.atan2(wx, wz) - p.yaw)) * Math.min(1, 5 * dt);
         }
-        p.vy = p.y - ground < 7 ? Math.min(p.vy, -32) : Math.max(-17, p.vy - GRAVITY * 0.6 * dt);
+        // After the turn: straight down, faster and faster.
+        p.vy = tr.spin === 1 ? Math.max(-70, p.vy - 90 * dt) : p.y - ground < 7 ? Math.min(p.vy, -32) : Math.max(-24, p.vy - GRAVITY * 0.6 * dt);
       }
       p.y += p.vy * dt;
       if (p.y <= ground) {
@@ -1860,6 +1910,9 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     input.spells.fill(false);
   }
   events.push(...stepPlayer(sim, input, stats, loadout, dt));
+  // While you hang in the air on the way in, the fight below all but stops.
+  const hang = p.travel?.kind === 'drop' && p.travel.spin !== undefined && p.travel.spin < 1;
+  if (hang) dt *= SPIN_PACE;
 
   if (b && !over) {
     const crowd = crowding(sim);
@@ -1874,7 +1927,23 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     separate(sim);
   }
   // A lock lets go when its foe falls or gets too far away.
-  if (sim.lock !== null && !lockedUnit(sim)) sim.lock = null;
+  if (sim.lock !== null && !lockedUnit(sim)) {
+    // ...and when it falls, the lock passes straight on to the nearest foe beside it.
+    const was = sim.units.find((o) => o.uid === sim.lock);
+    let next: Unit | null = null;
+    if (was && was.state === 'dead' && present(p)) {
+      let nd = RELOCK_RANGE;
+      for (const u of sim.units) {
+        if (u.team !== 1 || u.state === 'dead' || Math.hypot(u.x - p.x, u.z - p.z) > LOCK_RANGE) continue;
+        const d = Math.hypot(u.x - was.x, u.z - was.z);
+        if (d < nd) {
+          nd = d;
+          next = u;
+        }
+      }
+    }
+    sim.lock = next ? next.uid : null;
+  }
   stepProjectiles(sim, stats, dt);
   for (const e of sim.effects) e.age += dt;
   sim.effects = sim.effects.filter((e) => e.age < e.life);

@@ -1,13 +1,17 @@
 /* The 3D view: an expo-gl surface that three.js draws into, with a frame loop driven by requestAnimationFrame. */
 import { ExpoWebGLRenderingContext, GLView } from 'expo-gl';
 import React, { memo, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../ui/theme';
 import { CHARACTER_MODELS } from './characters';
 import { preloadModels } from './models';
 import { createRenderer } from './renderer';
 import type { WorldRuntime } from './runtime';
 import { Look, WorldScene } from './scene';
+
+/** Phones with more than this many pixels to the point draw the world at this density instead (the menus stay sharp). */
+const MAX_DENSITY = 2;
+const DRAW_SCALE = Platform.OS === 'web' ? 1 : Math.max(1, PixelRatio.get() / MAX_DENSITY);
 
 /** `backdrop`: a world shown behind a menu, so no "Summoning…" while it loads, and tests aren't handed it; `shift` slides
     the picture sideways to make room for the menu; `onReady` is called once the first frame is drawn. */
@@ -17,6 +21,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
   const alive = useRef(true);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
 
   useEffect(() => {
     alive.current = true;
@@ -36,6 +41,8 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       const renderer = createRenderer(gl);
       const ws = new WorldScene(runtime.sim, runtime.look ?? look, gl.drawingBufferWidth, gl.drawingBufferHeight);
       sceneRef.current = ws;
+      // Nothing should stall the first time it's shown (least of all in the middle of a special move).
+      if (!backdrop) ws.prewarm(renderer, !!runtime.sim.battle);
       let lookVersion = runtime.lookVersion;
       let shifted = runtime.shift ?? shift;
       if (shifted) ws.setShift(shifted);
@@ -97,7 +104,11 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
 
   return (
     <>
-      <GLView style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} msaaSamples={4} />
+      <View style={StyleSheet.absoluteFill} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+        {/* Drawn a little smaller on the sharpest screens and stretched to fit: over a million fewer pixels a frame, and
+            nothing the eye can tell apart at arm's length. (Scaled about its middle, so it's set in by half the saving.) */}
+        {box && <GLView style={DRAW_SCALE === 1 ? StyleSheet.absoluteFill : { position: 'absolute', left: (box.w - box.w / DRAW_SCALE) / 2, top: (box.h - box.h / DRAW_SCALE) / 2, width: box.w / DRAW_SCALE, height: box.h / DRAW_SCALE, transform: [{ scale: DRAW_SCALE }] }} onContextCreate={onContextCreate} msaaSamples={4} />}
+      </View>
       {loading && !error && !backdrop && (
         <View style={styles.error} pointerEvents="none">
           <Text style={styles.errorTitle}>Summoning…</Text>

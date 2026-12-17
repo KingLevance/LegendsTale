@@ -12,7 +12,7 @@ import { CONTRACT_BY_ID, ELEMENT_COLOR, NATIONS, SPELLS, STAFFS } from '../engin
 import { appearanceOf, robeColorOf } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
 import { useGame } from '../store/GameProvider';
-import { SPELL_ICON } from '../ui/icons';
+import { SPELL_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors } from '../ui/theme';
 import type { Station } from '../world/arena';
 import { GameCanvas } from '../world/GameCanvas';
@@ -21,7 +21,6 @@ import { Mode, WorldRuntime } from '../world/runtime';
 import type { Look } from '../world/scene';
 
 const NATIVE = Platform.OS !== 'web';
-const WEAPON_ICON = { staff: '🪄', grimoire: '📖', sword: '⚔️' } as const;
 
 const slotSpells = (state: GameState) => state.hero.loadout.spells.map((id) => (id ? SPELLS[id] : { cooldown: 0, mana: Infinity }));
 
@@ -88,13 +87,13 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   );
   // Gear changed (in a shop or the wardrobe): the hero is rebuilt in place, the world carries on.
   useEffect(() => runtime.setLook(look), [runtime, look]);
-  const spellIcons = state.hero.loadout.spells.map((id) => (id ? SPELL_ICON[id] : null));
+  const spellIcons = state.hero.loadout.spells.map((id) => (id ? SPELL_ICON(id) : null));
 
   return (
     <View style={styles.root}>
       {/* A new world builds a fresh scene. */}
       <GameCanvas key={world.id} runtime={runtime} look={look} />
-      <TouchControls key={world.id} input={runtime.input} hud={hud} spellIcons={spellIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} lookOnly={wardrobe} />
+      <TouchControls key={world.id} input={runtime.input} hud={hud} spellIcons={spellIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.cycleLock()} lookOnly={wardrobe} />
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {contract ? !hud.cut && <BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /> : !hud.travel && !wardrobe && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} />}
       {wardrobe && <Wardrobe state={state} dispatch={dispatch} onClose={() => setWardrobe(false)} />}

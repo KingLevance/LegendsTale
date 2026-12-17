@@ -4,10 +4,11 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DYES, ELEMENT_COLOR, FREE_GEAR, ROBES, SPELLS, STAFFS } from '../engine/content';
+import { DYES, ELEMENT_COLOR, FREE_GEAR, OUTFITS, ROBES, SPELLS, STAFFS } from '../engine/content';
 import { appearanceOf, battleStats } from '../engine/game';
 import type { Action, Appearance, GameState, SpellId } from '../engine/types';
-import { SPELL_ICON } from '../ui/icons';
+import { Icon } from '../ui/Icon';
+import { SPELL_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 
 type Tab = 'weapon' | 'robe' | 'spells' | 'look';
@@ -17,13 +18,12 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'spells', label: 'Spells' },
   { id: 'look', label: 'Look' },
 ];
-const WEAPON_ICON = { staff: '🪄', grimoire: '📖', sword: '⚔️' } as const;
 const KIND_NAME = { staff: 'Staff', grimoire: 'Grimoire', sword: 'Sword' } as const;
 
 function Item({ icon, swatch, name, detail, active, onPress, children }: { icon?: string; swatch?: string; name: string; detail: string; active: boolean; onPress?: () => void; children?: React.ReactNode }) {
   return (
     <Pressable onPress={onPress} style={[styles.item, active && styles.itemOn]} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: active }}>
-      {swatch ? <View style={[styles.swatchIcon, { backgroundColor: swatch }]} /> : <Text style={styles.icon}>{icon}</Text>}
+      {swatch ? <View style={[styles.swatchIcon, { backgroundColor: swatch }]} /> : <Icon name={icon} size={32} />}
       <View style={{ flex: 1 }}>
         <Text style={styles.name}>{name}</Text>
         <Text style={styles.detail}>{detail}</Text>
@@ -138,7 +138,7 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
                 const slot = loadout.spells.indexOf(s.id);
                 const amount = Math.round(s.potency * power);
                 return (
-                  <Item key={s.id} icon={SPELL_ICON[s.id]} name={s.name} detail={`${s.kind === 'heal' ? `heals ${amount}` : s.kind === 'ward' ? `absorbs ${amount}` : `${amount} damage`} · ${s.mana} mana · ${s.cooldown}s`} active={slot >= 0}>
+                  <Item key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={`${s.kind === 'heal' ? `heals ${amount}` : s.kind === 'ward' ? `absorbs ${amount}` : `${amount} damage`} · ${s.mana} mana · ${s.cooldown}s`} active={slot >= 0}>
                     <View style={styles.slots}>
                       {([0, 1, 2] as const).map((i) => (
                         <Pressable key={i} onPress={() => putInSlot(s.id, i)} style={[styles.slot, slot === i && { backgroundColor: ELEMENT_COLOR[s.element], borderColor: '#fff' }]} accessibilityRole="button" accessibilityLabel={`${s.name} in slot ${i + 1}`}>
@@ -154,7 +154,12 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
         {tab === 'look' && (
           <>
             <Text style={styles.muted}>Only for looks: hidden gear still does its job.</Text>
-            <Toggle label="Hat" on={look.hat} onChange={(hat) => style({ hat })} />
+            <Text style={styles.section}>Outfit</Text>
+            {Object.values(OUTFITS).map((o) => (
+              <Item key={o.id} icon={o.icon} name={o.name} detail={o.dyes ? o.description : `${o.description} (Can't be dyed.)`} active={look.outfit === o.id} onPress={() => style({ outfit: o.id })} />
+            ))}
+            <Text style={styles.section}>Show</Text>
+            <Toggle label="Hat or helm" on={look.hat} onChange={(hat) => style({ hat })} />
             <Toggle label="Cape" on={look.cape} onChange={(cape) => style({ cape })} />
             <Toggle label="Weapon" on={look.weapon} onChange={(weapon) => style({ weapon })} />
             <Text style={styles.section}>Robe colour</Text>
@@ -181,7 +186,6 @@ const styles = StyleSheet.create({
   list: { gap: 6, paddingBottom: spacing.sm },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, paddingVertical: 7, paddingHorizontal: spacing.sm },
   itemOn: { borderColor: colors.trim, backgroundColor: '#3b3478' },
-  icon: { fontSize: 20, width: 28, textAlign: 'center' },
   swatchIcon: { width: 22, height: 22, borderRadius: 11, marginHorizontal: 3, borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)' },
   name: { color: colors.text, fontWeight: '800', fontSize: 13.5 },
   detail: { color: colors.accent, fontSize: 11 },

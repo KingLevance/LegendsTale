@@ -1,17 +1,10 @@
-/* Emoji stand in for icon art until the game has its own. */
-import type { SpellId } from '../engine/types';
+/* Which icon stands for what: names of the badges in Icon.tsx. */
+import type { SpellId, WeaponKind } from '../engine/types';
 import type { StationId } from '../world/arena';
 
-export const SPELL_ICON: Record<SpellId, string> = {
-  firebolt: '🔥',
-  fireball: '💥',
-  meteor: '☄️',
-  frostshard: '❄️',
-  frostnova: '🌀',
-  spark: '⚡',
-  chainlightning: '🌩️',
-  mend: '💚',
-  ward: '🛡️',
-};
+/** Every spell has a badge of its own, under its id. */
+export const SPELL_ICON = (id: SpellId): string => id;
 
-export const STATION_ICON: Record<StationId, string> = { contracts: '📜', staffs: '🪄', spells: '📖', robes: '🧥' };
+export const WEAPON_ICON: Record<WeaponKind, string> = { staff: 'staff', grimoire: 'grimoire', sword: 'sword' };
+
+export const STATION_ICON: Record<StationId, string> = { contracts: 'contracts', staffs: 'staff', spells: 'grimoire', robes: 'robes' };

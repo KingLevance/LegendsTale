@@ -2,7 +2,10 @@
    figures, missiles and effects are moved to match the sim. */
 import * as THREE from 'three';
 import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
-import type { Appearance, StaffId, UnitKind, WeaponKind } from '../engine/types';
+import type { Appearance, Biome, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
+import { SEA_LEVEL } from './arena';
+import { warmFx } from './fxkit';
+import type { ModelName } from './models';
 import { buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
 import { CAMERA_DISTANCE } from './input';
@@ -16,6 +19,13 @@ import { CutStage } from './cutscene';
 import { Bolts, Particles } from './vfx';
 
 /** What the scene needs to know that the sim doesn't: colours. */
+/** Which figure each outfit puts on the hero. */
+const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior' };
+
+/** Each battlefield is an island: the colour of its beach, and of the sea round it. */
+const SHORE: Record<Biome, string> = { plains: '#e6d59a', desert: '#f0d7a0', snow: '#dfeaf2', ruins: '#b8b39a' };
+const SEA: Record<Biome, string> = { plains: '#2b8fd6', desert: '#22b3b0', snow: '#3f7aa6', ruins: '#2f8f86' };
+
 export interface Look {
   robe: string;
   /** Staff tip colour. */
@@ -205,6 +215,8 @@ export class WorldScene {
   private upLook = 0;
   /** 0..1: how far the camera has pulled back and up to watch you fall. */
   private dropView = 0;
+  private spinView = 0;
+  private water: THREE.Mesh | null = null;
   private paperMat = pageMaterial();
   private slashGeo = new Map<number, THREE.BufferGeometry>();
   private tipColor = new THREE.Color();
@@ -354,7 +366,7 @@ export class WorldScene {
     this.weaponShown = shown;
     if (gear.color) this.bladeColor.set(gear.color);
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
-    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined }, () => wizardRig(this.geo, look.robe, look.orb));
+    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'] }, () => wizardRig(this.geo, look.robe, look.orb));
     this.heroHead = undefined;
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
     this.book = null;
@@ -410,9 +422,11 @@ export class WorldScene {
       }
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     } else {
-      const sx = 60;
-      const sz = 110;
-      geo = new THREE.PlaneGeometry(arena.halfX * 2 + 60, arena.halfZ * 2 + 60, sx, sz);
+      // The island and the sea bed round it (the sea itself is laid over them below).
+      const sx = Math.round((arena.halfX * 2 + 44) / 2.4);
+      const sz = Math.round((arena.halfZ * 2 + 44) / 2.4);
+      const sand = new THREE.Color(SHORE[arena.biome as Biome]);
+      geo = new THREE.PlaneGeometry(arena.halfX * 2 + 44, arena.halfZ * 2 + 44, sx, sz);
       geo.rotateX(-Math.PI / 2);
       const pos = geo.attributes.position;
       const colors = new Float32Array(pos.count * 3);
@@ -423,6 +437,9 @@ export class WorldScene {
         // Broad soft patches of the second ground colour.
         const t = 0.5 + 0.5 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.06 + x * 0.03);
         c.copy(a).lerp(b, t);
+        // Down by the water, a beach.
+        const y = pos.getY(i);
+        if (y < 1.6) c.lerp(sand, Math.min(1, (1.6 - y) / 1.2));
         // Soft shade pooled round the foot of cover (a crown's width for trees) and in hollows, so things sit on the
         // ground rather than float over it.
         let ao = 0.9 + 0.1 * Math.min(1, Math.max(0, (arena.heightAt(x, z) + 1.5) / 3));
@@ -444,6 +461,14 @@ export class WorldScene {
     ground.receiveShadow = true;
     const group = new THREE.Group();
     group.add(ground);
+    if (!arena.round) {
+      // The sea, out to the horizon.
+      const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), new THREE.MeshPhongMaterial({ color: SEA[arena.biome as Biome], specular: '#ffffff', shininess: 120, transparent: true, opacity: 0.86 }));
+      water.position.y = SEA_LEVEL;
+      water.receiveShadow = true;
+      this.water = water;
+      group.add(water);
+    }
     if (arena.round) {
       // Coloured rings set into the plaza floor.
       [8, 15.5, 23].forEach((r, i) => {
@@ -677,6 +702,8 @@ export class WorldScene {
 
   update(sim: Sim, input: Input, aim: Unit | null, dt: number) {
     this.clock += dt;
+    // The sea breathes.
+    if (this.water) this.water.position.y = SEA_LEVEL + Math.sin(this.clock * 0.7) * 0.07;
     const p = sim.player;
     const cam = this.camera;
     // A special move: what its script asked for this frame, and the moment it's over.
@@ -706,8 +733,14 @@ export class WorldScene {
     if (gap > 30) this.focus.copy(this.tmp);
     else this.focus.lerp(this.tmp, 1 - Math.exp(-(gap > 2 ? 9 : 22) * dt));
     const f = this.focus;
-    const sy = Math.sin(input.camYaw);
-    const cy = Math.cos(input.camYaw);
+    // Part-way down the drop the world slows and the camera swings once right round you, close in and level.
+    const tr0 = p.travel;
+    const spin = tr0?.kind === 'drop' && tr0.spin !== undefined ? tr0.spin : -1;
+    const hanging = spin >= 0 && spin < 1;
+    this.spinView += ((hanging ? 1 : 0) - this.spinView) * Math.min(1, (hanging ? 3.5 : 6) * dt);
+    const camYaw = input.camYaw + (spin >= 0 ? smooth01(spin) * Math.PI * 2 : 0);
+    const sy = Math.sin(camYaw);
+    const cy = Math.cos(camYaw);
     // Pull the camera in (smoothly) rather than let a tree or a house come between it and you.
     const want = this.clearDistance(sim, sy * Math.cos(input.camPitch), cy * Math.cos(input.camPitch), input.camDistance);
     this.camDistance += (want - this.camDistance) * Math.min(1, (want < this.camDistance ? 14 : 4) * Math.max(dt, 0.016));
@@ -715,20 +748,21 @@ export class WorldScene {
     this.dropView += ((p.travel?.kind === 'drop' ? 1 : 0) - this.dropView) * Math.min(1, 2.5 * dt);
     // Drawn up into a portal after falling, it stands back and looks up the beam after you.
     // First on you as you come apart, then following the sparks up to the portal.
-    const tr0 = p.travel;
     const goingUp = tr0?.kind === 'up' || (tr0?.kind === 'away' && !!tr0.back);
     const gone = tr0?.kind === 'up' ? smooth01((tr0.t - 0.6) / 1.0) : goingUp ? 1 : 0;
     this.upView += ((goingUp ? 1 : 0) - this.upView) * Math.min(1, 3 * dt);
     this.upLook += (gone - this.upLook) * Math.min(1, 4 * dt);
     const up = this.upView;
-    const pitch = input.camPitch + (0.95 - input.camPitch) * this.dropView + (0.2 - input.camPitch) * up;
-    const d = this.camDistance + (13 - this.camDistance) * this.dropView;
+    const sv = this.spinView;
+    const pitch = (input.camPitch + (0.95 - input.camPitch) * this.dropView + (0.2 - input.camPitch) * up) * (1 - sv) + 0.06 * sv;
+    const d = (this.camDistance + (13 - this.camDistance) * this.dropView) * (1 - sv) + 6.5 * sv;
     const side = Math.min(1.4, d * 0.14) * (1 - this.dropView) * (1 - up);
     const cx = f.x + sy * Math.cos(pitch) * d + cy * side;
     const cz = f.z + cy * Math.cos(pitch) * d - sy * side;
     const camY = Math.max(f.y + 1.7 + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8);
     cam.position.set(cx, camY, cz);
-    cam.lookAt(f.x + cy * side - sy * 6 * (1 - up), f.y + 1.7 + (1 + 5 * this.upLook) * up, f.z - sy * side - cy * 6 * (1 - up));
+    const ahead = 6 * (1 - up) * (1 - sv);
+    cam.lookAt(f.x + cy * side - sy * ahead, f.y + 1.7 + (1 + 5 * this.upLook) * up - 0.5 * sv, f.z - sy * side - cy * ahead);
     // During a special move the script places the camera (and it glides back after).
     const fov = this.stage.aim(sim, cam, dt);
     if (Math.abs(fov - this.fov) > 0.05) {
@@ -753,7 +787,7 @@ export class WorldScene {
       seen.add(u.uid);
       // In a cutaway the world all but stops; those caught in it move as it says.
       const caught = cut?.victims.find((c) => c.u === u);
-      this.drawUnit(u, v, p, cut && !caught ? dt * cut.scale : dt, caught, !!cut);
+      this.drawUnit(u, v, p, cut && !caught ? dt * cut.scale : hanging ? dt * 0.12 : dt, caught, !!cut);
     }
     for (const [uid, v] of this.units) {
       if (seen.has(uid)) continue;
@@ -916,7 +950,8 @@ export class WorldScene {
     h.root.scale.set(shrink * thin * (1 + 0.18 * hs.squash), shrink * (1 + 0.6 * fade) * (1 - 0.32 * hs.squash), shrink * thin * (1 + 0.18 * hs.squash));
     this.drawBeam(sim, dt, fade);
     const height = p.y - sim.arena.heightAt(p.x, p.z);
-    const dive = tr?.kind === 'drop' && tr.t > 0.3 ? Math.min(1, Math.max(0, (height - 5) / 5)) * 1.3 : 0;
+    // (Hanging in the slow turn you float upright, arms out; then tip over into the dive.)
+    const dive = tr?.kind === 'drop' && tr.t > 0.3 ? Math.min(1, Math.max(0, (height - 5) / 5)) * (1.3 - 1.1 * this.spinView) : 0;
     h.root.rotation.x += (dive - h.root.rotation.x) * Math.min(1, 8 * dt);
     if (tr?.kind !== 'drop') hs.slam = false;
     const down = p.down > 0;
@@ -1274,13 +1309,13 @@ export class WorldScene {
         else ch.gesture(a.clip, time);
       } else if (u.flash > v.flash + 0.05 && !ch.busy()) ch.gesture('Hit_A', 0.4);
       ch.locomote(u.moving ? Math.hypot(u.vx, u.vz) : 0, false);
-      // Far away, the animation is brought up to date only every third frame.
+      // Far away, the animation is brought up to date only every third frame; across the field, every sixth.
       v.pendingDt += dt;
-      if (dist < 30 || ++v.frameSkip % 3 === 0) {
+      if (dist < 26 || ++v.frameSkip % (dist < 60 ? 3 : 6) === 0) {
         ch.update(v.pendingDt);
         v.pendingDt = 0;
       }
-      const shadows = dist < 28;
+      const shadows = dist < 24;
       if (ch.casters[0]?.castShadow !== shadows) for (const m of ch.casters) m.castShadow = shadows;
     } else if (body.rig) {
       const rig = body.rig;
@@ -1362,6 +1397,32 @@ export class WorldScene {
       if (Math.abs(ox * dz - oz * dx) < r) best = Math.min(best, Math.max(3.5, along - r));
     }
     return best;
+  }
+
+  /** Before the first frame: everything a fight shows later (the special moves' props and effects, and their pictures)
+      is built for the graphics chip now, behind the loading screen, rather than stalling the frame that first needs it. */
+  prewarm(renderer: THREE.WebGLRenderer, battle: boolean) {
+    const textures = new Set<THREE.Texture>(battle ? warmFx() : []);
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (!o.visible) {
+        hidden.push(o);
+        o.visible = true;
+      }
+      const m = (o as THREE.Mesh).material;
+      for (const x of Array.isArray(m) ? m : m ? [m] : []) {
+        const map = (x as THREE.MeshBasicMaterial).map;
+        if (map) textures.add(map);
+        const uniforms = (x as THREE.ShaderMaterial).uniforms;
+        if (uniforms) for (const u of Object.values(uniforms)) if ((u.value as THREE.Texture | null)?.isTexture) textures.add(u.value as THREE.Texture);
+      }
+    });
+    try {
+      renderer.compile(this.scene, this.camera);
+      for (const t of textures) renderer.initTexture(t);
+    } finally {
+      for (const o of hidden) o.visible = false;
+    }
   }
 
   render(renderer: THREE.WebGLRenderer) {

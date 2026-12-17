@@ -3,7 +3,10 @@
 
 export type School = 'fire' | 'frost' | 'storm';
 export type Element = School | 'arcane';
-export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'frostshard' | 'frostnova' | 'spark' | 'chainlightning' | 'mend' | 'ward';
+export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frostshard' | 'icelance' | 'frostnova' | 'blizzard' | 'spark' | 'chainlightning' | 'thunderclap' | 'volley' | 'arcaneorb' | 'mend' | 'ward';
+
+/** What the mage is dressed as: purely for looks (the robe you've equipped still does its job underneath). */
+export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread';
 export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword';
 /** What a weapon is: a staff (fires bolts), a grimoire (floats beside you and throws homing pages), or the mana sword (a
     blade of light that burns mana while it's lit). */
@@ -18,6 +21,7 @@ export type SpellKind =
   | 'bolt' // one fast missile
   | 'blast' // a missile that bursts, hurting everything nearby
   | 'nova' // a burst around the caster
+  | 'volley' // a fan of missiles (`jumps` of them)
   | 'chain' // strikes a target, then leaps to others close by
   | 'heal' // mends the caster and nearby allies
   | 'ward'; // a shield that soaks up damage for a while
@@ -34,8 +38,10 @@ export interface SpellDef {
   cooldown: number;
   /** Burst or chain reach, in metres (0 for single-target). */
   radius: number;
-  /** How many extra targets a chain leaps to. */
+  /** How many extra targets a chain leaps to (or missiles in a volley). */
   jumps: number;
+  /** A blast that falls from the sky onto its target. */
+  sky?: boolean;
   price: number;
   /** Rank (index into RANKS) needed to buy it. */
   rank: number;
@@ -165,6 +171,7 @@ export interface Appearance {
   robeColor: string | null;
   hatColor: string | null;
   capeColor: string | null;
+  outfit: OutfitId;
 }
 
 export interface ContractResult {

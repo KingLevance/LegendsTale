@@ -110,18 +110,25 @@ interface Prepared {
   upper: Map<string, THREE.AnimationClip>;
   lower: Map<string, THREE.AnimationClip>;
 }
-const prepared = new Map<ModelName, Prepared | null>();
+const WHOLE: [number, number, number, number][] = [[0, 0, 1, 1]];
+const HEADGEAR = /_(Hat|Helmet)$/;
+const CAPE = /_(Cape|Cloak)$/;
+const HEADGEAR_OR_CAPE = /_(Hat|Helmet|Cape|Cloak)$/;
+const prepared = new Map<string, Prepared | null>();
 
-function prepare(name: ModelName): Prepared | null {
-  if (prepared.has(name)) return prepared.get(name)!;
+/** `hero`: the hat (or helm) and cape (or cloak) stay pieces of their own, so the wardrobe can take them off or dye them
+    apart; everyone else's are merged into the body, to draw a whole army cheaply. */
+function prepare(name: ModelName, hero = false): Prepared | null {
+  const key = hero ? `${name}:hero` : name;
+  if (prepared.has(key)) return prepared.get(key)!;
   const gltf = modelNow(name);
   if (!gltf) return null;
   let out: Prepared | null = null;
   try {
-    const scene = gltf.scene;
+    // (A copy: the two ways of preparing a model mustn't share one.)
+    const scene = cloneSkinned(gltf.scene) as THREE.Group;
     scene.updateMatrixWorld(true);
-    // The mage's hat and cape stay pieces of their own, so the wardrobe can take them off (or dye the hat apart).
-    mergeSkinnedParts(scene, name === 'mage' ? /_(Hat|Cape)$/ : null);
+    mergeSkinnedParts(scene, hero ? HEADGEAR_OR_CAPE : null);
     // Smooth shading: the low-poly facets blend into round, toy-like surfaces (only really sharp corners stay crisp).
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -141,7 +148,7 @@ function prepare(name: ModelName): Prepared | null {
   } catch (e) {
     console.warn(`could not prepare model ${name}`, e);
   }
-  prepared.set(name, out);
+  prepared.set(key, out);
   return out;
 }
 
@@ -342,6 +349,8 @@ export interface CharacterOpts {
   cape?: boolean;
   hatDye?: string;
   capeDye?: string;
+  /** The hero only: wear another figure altogether (a knight's plate, a skeleton's bones) in place of the mage's. */
+  outfit?: ModelName;
   /** Overall size (the sim's unit scale). */
   scale?: number;
   seed?: number;
@@ -350,8 +359,8 @@ export interface CharacterOpts {
 const BASE_SPEED = { walk: 2.6, run: 5.6 };
 
 export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Character | null {
-  const name = MODEL_OF[kind];
-  const prep = prepare(name);
+  const name = opts.outfit ?? MODEL_OF[kind];
+  const prep = prepare(name, kind === 'mage');
   if (!prep) return null;
   const root = new THREE.Group();
   const body = cloneSkinned(prep.scene) as THREE.Group;
@@ -370,13 +379,14 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   });
   for (const m of meshes) {
     const src = m.material as THREE.Material;
-    const hat = /_Hat$/.test(m.name);
-    const cape = /_Cape$/.test(m.name);
+    const hat = HEADGEAR.test(m.name);
+    const cape = CAPE.test(m.name);
     // The hat and cape share the body's material (and so its dye) unless they're given their own.
     const own = hat ? opts.hatDye : cape ? opts.capeDye : undefined;
     let mat = mats.get(src);
     if (own) {
-      mat = plasticFrom(src, own, areas);
+      // (A cape is dyed whole, whatever cloth or fur the model gave it; a hat keeps its band and buckle.)
+      mat = plasticFrom(src, own, cape ? WHOLE : areas);
       flash.push(mat);
     } else if (!mat) {
       mat = plasticFrom(src, opts.dye, areas);

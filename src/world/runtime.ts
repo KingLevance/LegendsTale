@@ -196,19 +196,20 @@ export class WorldRuntime {
     setLock(this.sim, null);
   }
 
-  /** Keyboard: lock on to the next foe across the view, nearest the middle first. */
+  /** The lock-on button (or key): lock on to the foe nearest the middle of the view (or, with nobody in view, the
+      nearest of all); again, and it passes to the next one; with nobody else to pass to, it lets go. */
   cycleLock() {
     const { sim } = this;
-    if (!sim.battle) return;
+    if (!sim.battle || sim.player.down > 0 || sim.player.travel) return;
     const p = sim.player;
     const yaw = this.input.camYaw;
-    const foes = sim.units
-      .filter((u) => u.team === 1 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < 45)
-      .map((u) => ({ u, off: Math.abs(wrap(Math.atan2(-(u.x - p.x), -(u.z - p.z)) - yaw)) }))
-      .filter((f) => f.off < 1.2)
-      .sort((a, b) => a.off - b.off);
-    if (!foes.length) return setLock(sim, null);
+    const all = sim.units
+      .filter((u) => u.team === 1 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < 50)
+      .map((u) => ({ u, d: Math.hypot(u.x - p.x, u.z - p.z), off: Math.abs(wrap(Math.atan2(-(u.x - p.x), -(u.z - p.z)) - yaw)) }));
+    let foes = all.filter((f) => f.off < 1.1).sort((a, b) => a.off + a.d * 0.012 - (b.off + b.d * 0.012));
+    if (!foes.length) foes = all.filter((f) => f.d < 30).sort((a, b) => a.d - b.d).slice(0, 1);
     const at = foes.findIndex((f) => f.u.uid === sim.lock);
+    if (!foes.length || (at >= 0 && foes.length === 1)) return setLock(sim, null);
     setLock(sim, foes[(at + 1) % foes.length].u.uid);
   }
 

@@ -52,8 +52,9 @@ describe('battle', () => {
   it('musters both sides and is the same battle for the same seed', () => {
     const a = makeBattleSim('border', 9, stats);
     const b = makeBattleSim('border', 9, stats);
-    expect(a.units.filter((u) => u.team === 0).length).toBe(8);
-    expect(a.units.filter((u) => u.team === 1).length).toBe(8);
+    // (Each side fields a good many more than the contract's count: it's a war.)
+    expect(a.units.filter((u) => u.team === 0).length).toBe(18);
+    expect(a.units.filter((u) => u.team === 1).length).toBe(18);
     expect(a.arena.obstacles).toEqual(b.arena.obstacles);
     expect(a.battle!.points.map((p) => p.owner)).toEqual([0, -1, 1]);
   });
@@ -68,7 +69,7 @@ describe('battle', () => {
     run(sim, input, 2);
     expect(foe.state).toBe('dead');
     expect(sim.battle!.kills).toBe(1);
-    expect(sim.battle!.tickets[1]).toBe(54);
+    expect(sim.battle!.tickets[1]).toBe(109);
   });
 
   it('spells cost mana, go on cooldown and do their thing', () => {
@@ -134,7 +135,7 @@ describe('battle', () => {
     Object.assign(foe, { x: sim.player.x + 1, z: sim.player.z, state: 'windup', timer: 0.05, target: 'player', damage: 9999, retarget: 99 });
     run(sim, makeInput(), 0.2);
     expect(sim.player.down).toBeGreaterThan(0);
-    expect(sim.battle!.tickets[0]).toBe(53);
+    expect(sim.battle!.tickets[0]).toBe(108);
     foe.state = 'dead';
     foe.timer = 99;
     run(sim, makeInput(), 6);
@@ -467,12 +468,23 @@ describe('travel by portal', () => {
     // Put a foe under you: the landing hurts it and knocks it flat.
     const foe = sim.units.find((u) => u.team === 1 && u.state !== 'dead')!;
     Object.assign(foe, { x: p.x + 2, z: p.z, hp: 1e5, maxHp: 1e5 });
+    // Part-way down, time all but stops for a slow turn in the air (the fight below crawls), then you dive.
     let landed = false;
-    for (let i = 0; i < 30 * 6 && !landed; i++) {
+    let slowest = Infinity;
+    let hung = 0;
+    for (let i = 0; i < 30 * 14 && !landed; i++) {
+      Object.assign(foe, { x: p.x + 2, z: p.z });
+      const y0 = p.y;
       step(sim, makeInput(), stats, loadout, 1 / 30);
+      if (p.travel?.kind === 'drop' && p.travel.spin !== undefined && p.travel.spin < 1) {
+        hung++;
+        slowest = Math.min(slowest, y0 - p.y);
+      }
       landed = p.travel?.kind === 'land';
     }
     expect(landed).toBe(true);
+    expect(hung).toBeGreaterThan(60);
+    expect(slowest).toBeLessThan(0.15);
     expect(foe.hp).toBeLessThan(1e5);
     expect(foe.stun).toBeGreaterThan(0);
     expect(Math.hypot(foe.x - p.x, foe.z - p.z)).toBeGreaterThan(4);

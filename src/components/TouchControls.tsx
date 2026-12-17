@@ -4,12 +4,13 @@
    it, or lets go, and two fingers pinch the camera in and out. The buttons are drawn underneath and never take touches
    themselves. */
 import React, { useRef, useState } from 'react';
-import { GestureResponderEvent, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { GestureResponderEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clampCamera, Input } from '../world/input';
+import { Icon } from '../ui/Icon';
 import type { HudSnapshot } from '../world/runtime';
 
-type ButtonId = 'cast' | 'spell0' | 'spell1' | 'spell2' | 'blink' | 'jump' | 'special';
+type ButtonId = 'cast' | 'spell0' | 'spell1' | 'spell2' | 'blink' | 'jump' | 'special' | 'target';
 interface Btn {
   id: ButtonId;
   x: number;
@@ -37,9 +38,10 @@ function layoutButtons(width: number, height: number, right: number, bottom: num
     { id: 'spell0', ...fan(-8, 96), r: 30 },
     { id: 'spell1', ...fan(40, 100), r: 30 },
     { id: 'spell2', ...fan(88, 96), r: 30 },
-    { id: 'blink', ...fan(18, 172), r: 26 },
-    { id: 'jump', ...fan(60, 176), r: 26 },
-    { id: 'special', ...fan(97, 196), r: 34 },
+    { id: 'blink', ...fan(6, 170), r: 26 },
+    { id: 'jump', ...fan(36, 178), r: 26 },
+    { id: 'target', ...fan(66, 180), r: 27 },
+    { id: 'special', ...fan(98, 198), r: 34 },
   ];
 }
 
@@ -47,7 +49,7 @@ function layoutButtons(width: number, height: number, right: number, bottom: num
 type Look = { kind: 'look'; x: number; y: number; sx: number; sy: number; at: number; pinched: boolean };
 type Touch = { kind: 'stick'; ox: number; oy: number } | { kind: 'button'; id: ButtonId; x: number; y: number } | Look;
 
-export function TouchControls({ input, hud, spellIcons, castIcon = '🪄', onTap, lookOnly = false }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; lookOnly?: boolean }) {
+export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTap, onLock, lookOnly = false }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => void; lookOnly?: boolean }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // With `lookOnly` (the wardrobe's open) there are no buttons and no stick: anywhere you drag turns the camera.
@@ -75,6 +77,7 @@ export function TouchControls({ input, hud, spellIcons, castIcon = '🪄', onTap
         if (b.id === 'jump') i.jump = true;
         else if (b.id === 'blink') i.blink = true;
         else if (b.id === 'special') i.special = true;
+        else if (b.id === 'target') onLock?.();
         else if (b.id !== 'cast') i.spells[Number(b.id.slice(5))] = true;
       } else if (!lookOnly && x < width * 0.42 && ![...touches.current.values()].some((v) => v.kind === 'stick')) {
         touches.current.set(String(t.identifier), { kind: 'stick', ox: x, oy: y });
@@ -151,9 +154,10 @@ export function TouchControls({ input, hud, spellIcons, castIcon = '🪄', onTap
 
   const face = (b: Btn): { label: string; cooling: number; dim: boolean } => {
     if (b.id === 'cast') return { label: castIcon, cooling: 0, dim: false };
-    if (b.id === 'jump') return { label: '⤒', cooling: 0, dim: false };
-    if (b.id === 'blink') return { label: '✨', cooling: hud.blinkCd, dim: hud.blinkCd > 0 };
-    if (b.id === 'special') return { label: '💥', cooling: 1 - hud.surge, dim: hud.surge < 1 };
+    if (b.id === 'jump') return { label: 'jump', cooling: 0, dim: false };
+    if (b.id === 'target') return { label: 'target', cooling: 0, dim: false };
+    if (b.id === 'blink') return { label: 'blink', cooling: hud.blinkCd, dim: hud.blinkCd > 0 };
+    if (b.id === 'special') return { label: 'special', cooling: 1 - hud.surge, dim: hud.surge < 1 };
     const slot = Number(b.id.slice(5));
     const icon = spellIcons[slot];
     return { label: icon ?? '', cooling: icon ? hud.spellCd[slot] : 0, dim: !icon || !hud.spellReady[slot] };
@@ -165,18 +169,20 @@ export function TouchControls({ input, hud, spellIcons, castIcon = '🪄', onTap
   return (
     <View style={StyleSheet.absoluteFill} onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onCancel}>
       {!away && buttons.map((b) => {
-        if (b.id === 'special' && !hud.special) return null;
+        // The special move and the lock-on are for battle only.
+        if ((b.id === 'special' || b.id === 'target') && !hud.special) return null;
         const f = face(b);
-        const ready = b.id === 'special' && hud.surge >= 1;
+        const ready = (b.id === 'special' && hud.surge >= 1) || (b.id === 'target' && !!hud.lock);
+        const down = pressed.has(b.id);
         return (
           <View
             key={b.id}
             pointerEvents="none"
-            style={[styles.button, { left: b.x - b.r, top: b.y - b.r, width: b.r * 2, height: b.r * 2, borderRadius: b.r }, b.id === 'cast' && styles.cast, b.id === 'special' && styles.special, ready && styles.ready, pressed.has(b.id) && styles.buttonDown, f.dim && styles.dim]}
+            style={[styles.button, { left: b.x - b.r, top: b.y - b.r, width: b.r * 2, height: b.r * 2, borderRadius: b.r }, b.id === 'cast' && styles.cast, ready && styles.ready, down && styles.buttonDown, f.dim && styles.dim, { transform: [{ scale: down ? 0.92 : 1 }] }]}
           >
+            <Icon name={f.label} size={b.r * 2 - 6} />
             {/* The cooldown drains away from the top. */}
             {f.cooling > 0 && <View style={[styles.cooling, { height: `${f.cooling * 100}%` }]} />}
-            <Text style={{ fontSize: b.r * 0.72, color: '#fff' }}>{f.label}</Text>
           </View>
         );
       })}
@@ -190,13 +196,12 @@ export function TouchControls({ input, hud, spellIcons, castIcon = '🪄', onTap
 }
 
 const styles = StyleSheet.create({
-  button: { position: 'absolute', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(24,20,56,0.5)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.4)' },
-  cast: { borderColor: 'rgba(233,196,106,0.8)', borderWidth: 3 },
-  buttonDown: { backgroundColor: 'rgba(233,196,106,0.5)', borderColor: '#e9c46a' },
-  dim: { opacity: 0.55 },
-  special: { borderColor: 'rgba(199,155,255,0.7)', borderWidth: 3 },
-  ready: { borderColor: '#ffe27a', borderWidth: 4, backgroundColor: 'rgba(120,60,200,0.65)', shadowColor: '#ffe27a', shadowOpacity: 0.9, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
-  cooling: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.6)' },
+  button: { position: 'absolute', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(14,11,36,0.72)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.28)' },
+  cast: { borderColor: 'rgba(233,196,106,0.85)' },
+  buttonDown: { borderColor: '#ffe27a' },
+  dim: { opacity: 0.6 },
+  ready: { borderColor: '#ffe27a', borderWidth: 3, shadowColor: '#ffe27a', shadowOpacity: 0.9, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
+  cooling: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(6,4,20,0.72)' },
   stickBase: {
     position: 'absolute',
     width: STICK_RADIUS * 2,

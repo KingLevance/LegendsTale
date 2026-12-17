@@ -108,27 +108,35 @@ const COVER: Record<Biome, ObstacleKind[]> = {
   ruins: ['pillar', 'pillar', 'wall', 'rock'],
 };
 
+/** Battlefields are islands: the sea lies at this height, and the ground beyond the field's edge slopes down under it. */
+export const SEA_LEVEL = 0;
+const SEA_BED = -5;
+
 /** A battlefield for a contract: a long field with your side at +z, theirs at -z, and cover scattered between. */
 export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   const r = rng(seed ^ 0x51ed27);
-  const halfX = 40;
-  const halfZ = 76;
+  const halfX = 64;
+  const halfZ = 104;
   const waves = Array.from({ length: 5 }, (_, i) => {
     const a = r() * Math.PI * 2;
     const f = 0.035 * Math.pow(1.8, i) * (0.8 + r() * 0.4);
     return { dx: Math.cos(a) * f, dz: Math.sin(a) * f, p: r() * 10, amp: 2.2 / Math.pow(2, i) };
   });
   const heightAt = (x: number, z: number) => {
-    const edge = Math.max(0, Math.abs(x) - (halfX - 6), Math.abs(z) - (halfZ - 6));
-    // The field curves up at its edges into a ring of hills (that level off, so the sky still shows over them).
-    const rise = edge * edge * 0.18;
-    return waves.reduce((h, w) => h + Math.sin(x * w.dx + z * w.dz + w.p) * w.amp, 0) + (rise < 8 ? rise : 8 + 9 * (1 - Math.exp(-(rise - 8) / 9)));
+    // An island: rolling ground well clear of the water, a beach at the edge of the field (where an unseen wall stops
+    // everyone), then the sea bed.
+    const land = Math.max(0.5, waves.reduce((h, w) => h + Math.sin(x * w.dx + z * w.dz + w.p) * w.amp, 0) + 3.4);
+    const out = Math.max(Math.abs(x) - (halfX - 3), Math.abs(z) - (halfZ - 3));
+    if (out <= 0) return land;
+    const k = Math.min(1, out / 13);
+    const shore = k * k * (3 - 2 * k);
+    return land * (1 - shore) + SEA_BED * shore;
   };
   const spawns: Arena['spawns'] = [{ x: 0, z: halfZ - 14 }, { x: 0, z: -(halfZ - 14) }];
-  const points = contract.kind === 'front' ? [30, 0, -30].map((z) => ({ x: (r() - 0.5) * 30, z })) : [];
+  const points = contract.kind === 'front' ? [48, 0, -48].map((z) => ({ x: (r() - 0.5) * 50, z })) : [];
   const obstacles: Obstacle[] = [];
   const kinds = COVER[contract.biome];
-  for (let tries = 0; obstacles.length < 70 && tries < 3000; tries++) {
+  for (let tries = 0; obstacles.length < 135 && tries < 6000; tries++) {
     const x = (r() - 0.5) * (halfX * 2 - 8);
     const z = (r() - 0.5) * (halfZ * 2 - 8);
     if (spawns.some((s) => Math.hypot(s.x - x, s.z - z) < 12) || points.some((p) => Math.hypot(p.x - x, p.z - z) < 7)) continue;

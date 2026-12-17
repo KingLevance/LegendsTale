@@ -1,6 +1,6 @@
 /* The game's data: spells, staffs, robes, ranks, nations, soldiers and contracts. Add new ones here; the rest of the
    game reads from these tables. */
-import type { ContractDef, NationDef, NationId, RankDef, RobeDef, RobeId, School, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind } from './types';
+import type { OutfitId, ContractDef, NationDef, NationId, RankDef, RobeDef, RobeId, School, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind } from './types';
 
 /** Playtesting: every staff, grimoire, sword, spell and robe is free and unlocked at any rank. Set to false to bring
     back gold prices and rank locks (the prices and ranks below are kept as they are). */
@@ -49,11 +49,17 @@ const spell = (s: SpellDef) => s;
 export const SPELLS: Record<SpellId, SpellDef> = {
   firebolt: spell({ id: 'firebolt', name: 'Firebolt', description: 'A fast, searing missile.', element: 'fire', kind: 'bolt', potency: 2.2, mana: 12, cooldown: 1.2, radius: 0, jumps: 0, price: 0, rank: 0 }),
   fireball: spell({ id: 'fireball', name: 'Fireball', description: 'Bursts on impact, scorching everyone near it.', element: 'fire', kind: 'blast', potency: 2.6, mana: 28, cooldown: 5, radius: 5, jumps: 0, price: 180, rank: 1 }),
-  meteor: spell({ id: 'meteor', name: 'Meteor', description: 'A huge burning rock. Clears a whole banner.', element: 'fire', kind: 'blast', potency: 6, mana: 60, cooldown: 18, radius: 9, jumps: 0, price: 1500, rank: 3 }),
+  meteor: spell({ id: 'meteor', name: 'Meteor', description: 'A huge burning rock. Clears a whole banner.', element: 'fire', kind: 'blast', potency: 6, mana: 60, cooldown: 18, radius: 9, jumps: 0, price: 1500, rank: 3, sky: true }),
+  flamewave: spell({ id: 'flamewave', name: 'Flame Wave', description: 'A ring of fire rolls out from where you stand.', element: 'fire', kind: 'nova', potency: 2.6, mana: 34, cooldown: 9, radius: 9, jumps: 0, price: 500, rank: 1 }),
   frostshard: spell({ id: 'frostshard', name: 'Frost Shard', description: 'An icy dart that slows its target.', element: 'frost', kind: 'bolt', potency: 1.8, mana: 12, cooldown: 1.2, radius: 0, jumps: 0, price: 0, rank: 0 }),
+  icelance: spell({ id: 'icelance', name: 'Ice Lance', description: 'One heavy spear of ice: slow to ready, hard to shrug off.', element: 'frost', kind: 'bolt', potency: 4.6, mana: 26, cooldown: 5, radius: 0, jumps: 0, price: 420, rank: 1 }),
   frostnova: spell({ id: 'frostnova', name: 'Frost Nova', description: 'A ring of ice around you: hurts and slows all it reaches.', element: 'frost', kind: 'nova', potency: 2, mana: 30, cooldown: 8, radius: 8, jumps: 0, price: 220, rank: 1 }),
+  blizzard: spell({ id: 'blizzard', name: 'Blizzard', description: 'A mass of ice drops out of the sky, freezing a whole banner.', element: 'frost', kind: 'blast', potency: 4.4, mana: 52, cooldown: 16, radius: 10, jumps: 0, price: 1400, rank: 3, sky: true }),
   spark: spell({ id: 'spark', name: 'Spark', description: 'A jolt that leaps to one more foe.', element: 'storm', kind: 'chain', potency: 1.7, mana: 12, cooldown: 1.2, radius: 7, jumps: 1, price: 0, rank: 0 }),
   chainlightning: spell({ id: 'chainlightning', name: 'Chain Lightning', description: 'Lightning that leaps through five foes.', element: 'storm', kind: 'chain', potency: 2.4, mana: 34, cooldown: 7, radius: 9, jumps: 5, price: 650, rank: 2 }),
+  thunderclap: spell({ id: 'thunderclap', name: 'Thunderclap', description: 'Lightning bursts from you in every direction.', element: 'storm', kind: 'nova', potency: 2.8, mana: 36, cooldown: 9, radius: 8, jumps: 0, price: 800, rank: 2 }),
+  volley: spell({ id: 'volley', name: 'Arcane Volley', description: 'Five missiles in a fan: all of them, if the foe is close.', element: 'arcane', kind: 'volley', potency: 1.3, mana: 24, cooldown: 4, radius: 0, jumps: 5, price: 350, rank: 1 }),
+  arcaneorb: spell({ id: 'arcaneorb', name: 'Arcane Orb', description: 'A slow ball of raw mana that bursts wide.', element: 'arcane', kind: 'blast', potency: 3.4, mana: 38, cooldown: 8, radius: 7, jumps: 0, price: 900, rank: 2 }),
   mend: spell({ id: 'mend', name: 'Mend', description: 'Heals you and allies standing close.', element: 'arcane', kind: 'heal', potency: 4, mana: 30, cooldown: 10, radius: 7, jumps: 0, price: 150, rank: 0 }),
   ward: spell({ id: 'ward', name: 'Arcane Ward', description: 'A shield that soaks up damage for six seconds.', element: 'arcane', kind: 'ward', potency: 5, mana: 25, cooldown: 14, radius: 0, jumps: 0, price: 300, rank: 1 }),
 };
@@ -81,6 +87,16 @@ export const ROBES: Record<RobeId, RobeDef> = {
   battlerobe: { id: 'battlerobe', name: 'Battle Robe', description: 'Padded where it counts.', hp: 40, mana: 10, ward: 2, color: '#c0503a', price: 250, rank: 0 },
   runedmantle: { id: 'runedmantle', name: 'Runed Mantle', description: 'Woven runes deepen your reserves.', hp: 80, mana: 40, ward: 4, color: '#7b4fd0', price: 1100, rank: 2 },
   regalia: { id: 'regalia', name: 'Archmage Regalia', description: 'Robes fit for the council itself.', hp: 160, mana: 80, ward: 8, color: '#e8c14a', price: 3600, rank: 4 },
+};
+
+/** Outfits change the whole figure, not what it can do: wear your robe's protection under any of them. */
+export const OUTFITS: Record<OutfitId, { id: OutfitId; name: string; description: string; icon: string; dyes: boolean }> = {
+  wizard: { id: 'wizard', name: 'Wizard', description: 'Pointed hat, long robe: the classic.', icon: 'outfitWizard', dyes: true },
+  knight: { id: 'knight', name: 'Spellblade Plate', description: 'Full plate and a plumed helm, for mages who like the front line.', icon: 'outfitKnight', dyes: true },
+  ranger: { id: 'ranger', name: 'Nightcloak', description: 'A hooded cloak and soft boots. Nobody hears you coming.', icon: 'outfitRanger', dyes: true },
+  wildheart: { id: 'wildheart', name: 'Wildheart Furs', description: 'Furs, horns and a great cloak, from the far north.', icon: 'outfitWild', dyes: true },
+  lich: { id: 'lich', name: 'Bonecaller', description: 'An illusion of bare bones under a ragged hat. Unsettles the allies.', icon: 'outfitLich', dyes: false },
+  dread: { id: 'dread', name: 'Dread Knight', description: 'The look of a fallen champion, helm and all.', icon: 'outfitDread', dyes: false },
 };
 
 export const NATIONS: Record<NationId, NationDef> = {
