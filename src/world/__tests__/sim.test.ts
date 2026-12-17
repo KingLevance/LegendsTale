@@ -4,7 +4,7 @@ import { battleStats, newGame } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
 import type { Obstacle } from '../arena';
 import { makeInput } from '../input';
-import { aimTarget, BEAM_GATE, BEAM_TIME, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, PULL_TIME, setLock, Sim, SimEvent, step } from '../sim';
+import { aimTarget, tactics, BEAM_GATE, BEAM_TIME, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, PULL_TIME, setLock, Sim, SimEvent, step } from '../sim';
 
 const hero = newGame(1, 'Aria', 'fire').hero;
 const stats = battleStats(hero);
@@ -576,3 +576,57 @@ describe('travel by portal', () => {
     expect(near).toBe(true);
   });
 });
+
+describe('fighting as an army', () => {
+  it('reinforcements wait at the muster point for company, then go forward together', () => {
+    const sim = makeBattleSim('border', 3, stats);
+    sim.player.travel = { kind: 'away', t: 0, amount: 0, x0: 0, z0: 0 };
+    const mine = sim.units.filter((u) => u.team === 0);
+    // Everyone of yours falls but one: it comes back alone, and waits.
+    const lone = mine[0];
+    for (const u of mine) Object.assign(u, { state: 'dead', timer: u === lone ? 0.01 : 999 });
+    run(sim, makeInput(), 0.2);
+    expect(lone.state).toBe('move');
+    expect(lone.rally).toBeGreaterThan(0);
+    const m = { x: lone.x, z: lone.z };
+    run(sim, makeInput(), 2);
+    expect(Math.hypot(lone.x - m.x, lone.z - m.z)).toBeLessThan(6);
+    // Three more arrive: now they go.
+    for (const u of mine.slice(1, 4)) u.timer = 0.01;
+    run(sim, makeInput(), 1);
+    expect(lone.rally).toBe(0);
+  });
+
+  it('a soldier with nobody to fight keeps to its line instead of running on ahead alone', () => {
+    const sim = makeBattleSim('border', 4, stats);
+    sim.player.travel = { kind: 'away', t: 0, amount: 0, x0: 0, z0: 0 };
+    for (const u of sim.units) if (u.team === 1) Object.assign(u, { state: 'dead', timer: 999 });
+    const [scout, other] = sim.units.filter((u) => u.team === 0);
+    // One far out in front of the rest, one with them: the one in front goes much slower.
+    Object.assign(scout, { z: tactics(sim).line[0] - 30 });
+    const z0 = [scout.z, other.z];
+    run(sim, makeInput(), 1);
+    expect(z0[0] - scout.z).toBeLessThan((z0[1] - other.z) * 0.5);
+  });
+
+  it('the more harm you do, the more of them come after you', () => {
+    const hunting = (menace: number) => {
+      const sim = makeBattleSim('border', 6, stats);
+      const p = sim.player;
+      // You stand in the middle of their army.
+      const foes = sim.units.filter((u) => u.team === 1);
+      Object.assign(p, { x: foes[0].x, z: foes[0].z + 6, travel: null, safe: 999 });
+      p.y = sim.arena.heightAt(p.x, p.z);
+      // ...and so does your side: each of theirs has one of yours close by to fight instead.
+      sim.units.filter((u) => u.team === 0).forEach((u, i) => Object.assign(u, { x: foes[i % foes.length].x + 2, z: foes[i % foes.length].z - 2 }));
+      sim.menace = menace;
+      run(sim, makeInput(), 0.8);
+      return sim.units.filter((u) => u.team === 1 && u.state !== 'dead' && !u.def.ranged && u.target === 'player').length;
+    };
+    const calm = hunting(0);
+    const feared = hunting(6);
+    expect(calm).toBeLessThanOrEqual(4);
+    expect(feared).toBeGreaterThan(calm);
+  });
+});
+

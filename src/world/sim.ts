@@ -191,6 +191,10 @@ export interface Unit {
   /** Badly hurt: seconds left of falling back to regroup (once per life). */
   retreat: number;
   fled: boolean;
+  /** Just come back in as a reinforcement: seconds left of waiting for a few more to go forward with. */
+  rally: number;
+  /** Cut off and outnumbered: seconds before it can pull back to its friends again. */
+  regroupCd: number;
   /** Bosses: seconds left of a charge, and before the next; and whether the dead have been called up yet. */
   charge: number;
   chargeCd: number;
@@ -312,6 +316,8 @@ export interface Sim {
   time: number;
   random: () => number;
   nextId: number;
+  /** How much harm you've been doing lately (it fades): the more, the more of them come after you. */
+  menace: number;
 }
 
 function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
@@ -362,7 +368,7 @@ const present = (p: Player) => p.down === 0 && !p.travel;
 export function makeHubSim(stats: BattleStats): Sim {
   const arena = makeHub();
   const gate: Gate | null = arena.portal ? { ...arena.portal, sky: false, power: 0, closing: false } : null;
-  return { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(1), nextId: 1 };
+  return { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(1), nextId: 1, menace: 0 };
 }
 
 function blocked(arena: Arena, x: number, z: number, radius: number): boolean {
@@ -426,6 +432,8 @@ function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, s
     dodgeCd: 0,
     retreat: 0,
     fled: false,
+    rally: 0,
+    regroupCd: 0,
     charge: 0,
     chargeCd: 2,
     summoned: false,
@@ -488,7 +496,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     loot: 0,
     feed: [],
   };
-  const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1 };
+  const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1, menace: 0 };
   if (SPECIALS_READY) sim.player.surge = 1;
   // Your side is tougher on harder contracts too, but less so: the mage for hire should make the difference.
   const allyScale = Math.pow(contract.difficulty, 0.75);
@@ -551,6 +559,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   if (u.state === 'dead') return;
   u.hp -= amount;
   // The harm you do fills your special move's meter (not the move's own, though).
+  if (fromPlayer && u.team === 1) sim.menace += Math.min(amount, u.hp + amount) / u.maxHp;
   if (fromPlayer && u.team === 1 && !sim.cut) sim.player.surge = Math.min(1, sim.player.surge + Math.min(amount, u.hp + amount) * surgeRate + (u.hp <= 0 ? SURGE_KILL : 0));
   u.flash = 0.18;
   if (element === 'frost') u.slow = 3.5;
@@ -1381,6 +1390,87 @@ function steer(arena: Arena, u: Unit, dx: number, dz: number, radius: number): [
   return [sx / l, sz / l];
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Tactics: what each side knows about the whole fight, worked out once a step, so every soldier can act as part of an
+// army rather than alone. Where the bulk of each side stands, a rough count of who is where, and how hard you're hitting.
+
+/** A coarse census of the field: how many of each side stand in each square of this size. */
+const CELL = 8;
+/** Seconds a reinforcement waits at its muster point for company (unless a foe comes close). */
+const RALLY_TIME = 6;
+/** How many must gather before reinforcements go forward together. */
+const RALLY_SIZE = 3;
+/** On a front, nobody pushes more than this far ahead of the middle of their own side's line without a foe in reach. */
+const LINE_SLACK = 9;
+/** Raids: no skeleton runs this far ahead of the pack. */
+const PACK_SLACK = 10;
+
+export interface Tactics {
+  /** Each side's line: the middle (median) of how far forward its fighters stand, along the field. */
+  line: [number, number];
+  /** Raids: how far the pack (the middle of them) is from you. */
+  pack: number;
+  /** Where the bulk of each side is. */
+  centre: [{ x: number; z: number }, { x: number; z: number }];
+  cells: Map<number, [number, number]>;
+  /** How many of them are after you (and how many may be at once). */
+  hunters: number;
+  huntCap: number;
+}
+
+const cellKey = (x: number, z: number) => (Math.floor(x / CELL) + 512) * 2048 + Math.floor(z / CELL) + 512;
+
+function median(xs: number[]): number {
+  if (!xs.length) return 0;
+  xs.sort((a, b) => a - b);
+  return xs[xs.length >> 1];
+}
+
+export function tactics(sim: Sim): Tactics {
+  const cells = new Map<number, [number, number]>();
+  const zs: [number[], number[]] = [[], []];
+  const sum = [
+    { x: 0, z: 0, n: 0 },
+    { x: 0, z: 0, n: 0 },
+  ];
+  const dists: number[] = [];
+  const p = sim.player;
+  let hunters = 0;
+  for (const u of sim.units) {
+    if (u.state === 'dead') continue;
+    const k = cellKey(u.x, u.z);
+    const c = cells.get(k) ?? [0, 0];
+    c[u.team]++;
+    cells.set(k, c);
+    if (u.rally > 0 || u.retreat > 0) continue;
+    zs[u.team].push(u.z);
+    const m = sum[u.team];
+    m.x += u.x;
+    m.z += u.z;
+    m.n++;
+    if (u.team === 1) {
+      dists.push(Math.hypot(u.x - p.x, u.z - p.z));
+      if (u.target === 'player' && !u.def.ranged) hunters++;
+    }
+  }
+  const centre = sum.map((m) => (m.n ? { x: m.x / m.n, z: m.z / m.n } : { x: 0, z: 0 })) as Tactics['centre'];
+  // The more harm you do, the more come for you: three at first, up to eight when you're tearing through them.
+  const huntCap = Math.min(8, 3 + Math.floor(sim.menace * 1.2));
+  return { line: [median(zs[0]), median(zs[1])], pack: median(dists), centre, cells, hunters, huntCap };
+}
+
+/** Roughly how many of a side stand within about a dozen metres of a spot. */
+function around(tac: Tactics, team: Team, x: number, z: number): number {
+  const cx = Math.floor(x / CELL) + 512;
+  const cz = Math.floor(z / CELL) + 512;
+  let n = 0;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += tac.cells.get((cx + i) * 2048 + cz + j)?.[team] ?? 0;
+  return n;
+}
+
+/** How far ahead of its own side's line a soldier stands (forward is -z for yours, +z for theirs). */
+const aheadOfLine = (tac: Tactics, u: Unit) => (u.team === 0 ? tac.line[0] - u.z : u.z - tac.line[1]);
+
 /** Count the melee fighters already on each foe, so the next one can pick someone less mobbed. */
 function crowding(sim: Sim): Map<Unit | 'player', number> {
   const m = new Map<Unit | 'player', number>();
@@ -1389,20 +1479,30 @@ function crowding(sim: Sim): Map<Unit | 'player', number> {
 }
 
 /** Who to fight: nearby, wounded, and dangerous foes first; melee fighters avoid piling onto one; archers want a clear shot. */
-function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | 'player', number>): Unit | 'player' | null {
+function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | 'player', number>, tac: Tactics): Unit | 'player' | null {
   const p = sim.player;
   const b = sim.battle!;
   const sight = u.def.ranged ? 32 : b.contract.kind === 'raid' && u.team === 1 ? 200 : 22;
+  // You're noticed from further off the more harm you're doing.
+  const menace = Math.min(12, sim.menace * 2.5);
   let best: Unit | 'player' | null = null;
   let bs = Infinity;
   const consider = (o: Unit | 'player', x: number, z: number, hurt: number, threat: number) => {
     const d = Math.hypot(x - u.x, z - u.z);
-    if (d > sight) return;
-    let s = d - threat - hurt * 5;
+    if (d > sight + (o === 'player' ? menace * 2 : 0)) return;
+    let s = d - threat - Math.max(0, hurt) * 5;
     if (o === u.target) s -= 3; // don't flit from foe to foe
     if (!u.def.ranged) {
       const n = (crowd.get(o) ?? 0) - (o === u.target ? 1 : 0);
-      if (n >= CROWD) s += (n - CROWD + 1) * 5;
+      // (You can be mobbed by more of them at once when you've made yourself the biggest threat on the field.)
+      const cap = o === 'player' ? tac.huntCap : CROWD;
+      if (n >= cap) s += (n - cap + 1) * 5;
+      // Don't wade alone into a knot of them: weigh how many of each side stand round a foe before going for it.
+      // (Except you: the hired mage is worth the risk.)
+      if (o !== 'player') {
+        const odds = around(tac, o.team, x, z) - around(tac, u.team, x, z);
+        if (odds > 1) s += (odds - 1) * 2.5;
+      }
     } else if (!clearShot(sim.arena, u.x, u.z, x, z)) s += 8;
     if (s < bs) {
       bs = s;
@@ -1414,7 +1514,7 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
     consider(o, o.x, o.z, 1 - o.hp / o.maxHp, o.def.kind === 'boss' || o.def.kind === 'brute' ? 1.5 : 0);
   }
   // The hired mage is the one they most want dead.
-  if (u.team === 1 && present(p)) consider('player', p.x, p.z, 1 - p.hp / stats.maxHp, 3);
+  if (u.team === 1 && present(p)) consider('player', p.x, p.z, 1 - p.hp / stats.maxHp, 3 + menace);
   return best;
 }
 
@@ -1518,7 +1618,7 @@ function startAttack(u: Unit, tx: number, tz: number, windup: number) {
   u.yaw = Math.atan2(tx - u.x, tz - u.z);
 }
 
-function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<Unit | 'player', number>) {
+function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<Unit | 'player', number>, tac: Tactics) {
   const b = sim.battle!;
   const p = sim.player;
   const arena = sim.arena;
@@ -1526,6 +1626,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   u.slow = Math.max(0, u.slow - dt);
   u.dodgeCd = Math.max(0, u.dodgeCd - dt);
   u.chargeCd = Math.max(0, u.chargeCd - dt);
+  u.regroupCd = Math.max(0, u.regroupCd - dt);
   u.moving = false;
   // Thrown by a special move: up, hanging at the top, and down, carried along; then reeling for a moment.
   if (u.air > 0 || u.vy > 0) {
@@ -1551,7 +1652,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     if (u.timer <= 0 && b.contract.kind === 'front' && b.tickets[u.team] > 0) {
       const m = musterPoint(sim, u.team);
       const s = freeSpot(arena, m.x + (sim.random() - 0.5) * 8, m.z + (sim.random() - 0.5) * 6, 0.5 * u.def.scale);
-      Object.assign(u, { x: s.x, z: s.z, hp: u.maxHp, state: 'move', timer: 0, slow: 0, burn: 0, target: null, dodge: 0, retreat: 0, fled: false, charge: 0 });
+      Object.assign(u, { x: s.x, z: s.z, hp: u.maxHp, state: 'move', timer: 0, slow: 0, burn: 0, target: null, dodge: 0, retreat: 0, fled: false, charge: 0, rally: RALLY_TIME });
       u.y = arena.heightAt(u.x, u.z);
     }
     return;
@@ -1600,7 +1701,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   if (t0 === 'player' ? !playerUp : t0 && t0.state === 'dead') u.target = null;
   if (u.retarget <= 0) {
     u.retarget = 0.4 + sim.random() * 0.3;
-    u.target = chooseTarget(sim, u, stats, crowd);
+    u.target = chooseTarget(sim, u, stats, crowd, tac);
   }
 
   const t = u.target;
@@ -1669,14 +1770,34 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   if (u.retreat > 0) {
     u.retreat -= dt;
     u.hp = Math.min(Math.max(u.hp, u.maxHp * 0.5), u.hp + u.maxHp * 0.06 * dt);
-    const m = musterPoint(sim, u.team);
+    // (Falling back to catch their breath: to the muster point. Cut off: to the thick of their own side.)
+    const m = u.regroupCd > 0 && b.contract.kind === 'front' ? tac.centre[u.team] : musterPoint(sim, u.team);
     walk(sim, u, m.x, m.z, 2, 1.1, dt);
     return done();
   }
 
+  // --- Fresh reinforcements wait at the muster point for a few more, then go forward together (unless a foe comes close).
+  if (u.rally > 0) {
+    u.rally -= dt;
+    if ((t && td < 10) || around(tac, u.team, u.x, u.z) >= RALLY_SIZE + 1) u.rally = 0;
+    else {
+      const m = musterPoint(sim, u.team);
+      walk(sim, u, m.x + ((u.uid % 5) - 2) * 1.6, m.z + ((u.uid % 3) - 1) * 1.6, 1.2, 0.8, dt);
+      return done();
+    }
+  }
+
+  // --- Cut off: hurt, with foes all round and no friends near? Pull back to the bulk of its side before it's swamped.
+  if (!boss && u.regroupCd === 0 && u.hp < u.maxHp * 0.6 && around(tac, u.team, u.x, u.z) <= 1 && around(tac, u.team === 0 ? 1 : 0, u.x, u.z) + (u.team === 1 && playerUp && Math.hypot(p.x - u.x, p.z - u.z) < 12 ? 1 : 0) >= 3) {
+    u.regroupCd = 8;
+    u.retreat = 1.8;
+  }
+
   if (!t) {
     const g = objective(sim, u);
-    walk(sim, u, g.x, g.z, g.stopAt, 1, dt);
+    // Keep the line: well ahead of the rest of its side, with nobody to fight, it eases off and lets them catch up.
+    const pace = b.contract.kind === 'front' && aheadOfLine(tac, u) > LINE_SLACK ? 0.3 : 1;
+    walk(sim, u, g.x, g.z, g.stopAt, pace, dt);
     return done();
   }
 
@@ -1708,6 +1829,13 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     const side = Math.sin(sim.time * 0.7 + u.uid * 1.7) > 0 ? 1 : -1;
     const px = (-(tz - u.z) / (td || 1)) * side;
     const pz = ((tx - u.x) / (td || 1)) * side;
+    // Archers keep behind their own fighters: too far out in front with a foe in range, they drop back.
+    const exposed = b.contract.kind === 'front' && aheadOfLine(tac, u) > 2 && close < 14;
+    if (exposed && !shot) {
+      walk(sim, u, u.x, u.z + (u.team === 0 ? 4 : -4), 0, 0.9, dt);
+      u.yaw = Math.atan2(tx - u.x, tz - u.z);
+      return done();
+    }
     if (close < 5) {
       const d = close || 1;
       walk(sim, u, u.x + ((u.x - fx) / d) * 3 + px, u.z + ((u.z - fz) / d) * 3 + pz, 0, 1, dt);
@@ -1732,8 +1860,11 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   const lead = Math.min(0.5, td / (u.def.speed * 2));
   const ax = tx + (t === 'player' ? 0 : t.vx * lead);
   const az = tz + (t === 'player' ? 0 : t.vz * lead);
-  if (td > reach + 4) walk(sim, u, ax, az, reach * 0.9, 1, dt);
-  else {
+  if (td > reach + 4) {
+    // Raids: the dead come as a pack, not one at a time (the quickest wait for the rest).
+    const runaway = b.contract.kind === 'raid' && u.team === 1 && t === 'player' && td > 14 && tac.pack - td > PACK_SLACK;
+    walk(sim, u, ax, az, reach * 0.9, runaway ? 0.35 : 1, dt);
+  } else {
     const bearing = Math.atan2(u.x - tx, u.z - tz) + ((u.uid % 5) - 2) * 0.35;
     walk(sim, u, tx + Math.sin(bearing) * reach * 0.75, tz + Math.cos(bearing) * reach * 0.75, 0.2, 1, dt);
     if (td <= reach + 1) u.yaw = Math.atan2(tx - u.x, tz - u.z);
@@ -1945,13 +2076,15 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     dt *= SPIN_PACE + (1 - SPIN_PACE) * k;
   }
 
+  sim.menace *= Math.exp(-dt / 8);
   if (b && !over) {
     const crowd = crowding(sim);
+    const tac = tactics(sim);
     // Units called up mid-step (a boss's summons) start moving next step.
     for (const u of sim.units.slice()) {
       const x0 = u.x;
       const z0 = u.z;
-      stepUnit(sim, u, stats, dt, crowd);
+      stepUnit(sim, u, stats, dt, crowd, tac);
       u.vx = u.state === 'dead' ? 0 : (u.x - x0) / dt;
       u.vz = u.state === 'dead' ? 0 : (u.z - z0) / dt;
     }
@@ -2133,9 +2266,10 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
   if (b && w > 0) {
     const held = new Set(c.victims.filter((v) => v.held).map((v) => v.u));
     const crowd = crowding(sim);
+    const tac = tactics(sim);
     for (const u of sim.units.slice()) {
       if (held.has(u)) continue;
-      stepUnit(sim, u, stats, w, crowd);
+      stepUnit(sim, u, stats, w, crowd, tac);
     }
     stepProjectiles(sim, stats, w);
   }
