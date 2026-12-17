@@ -23,7 +23,7 @@ the guild's ranks, and take harder contracts.
 | **Light** | Each place has its own time of day: a golden afternoon in Magacia, clear day on the plains, a hot low sun in the desert, a crisp pink morning in the snow, and dusk in the ruins. Gradient skies with the sun in them, warm light with cool sky-coloured shadows, and spells that light up what's round them. |
 | **Destructible cover** | On the battlefield, spells knock cover about: trees topple, rocks and walls shatter into rubble, and crystals burst and spill mana. Blasts leave scorch marks. Magacia's buildings are safe. |
 | **Gear** | Your weapon (staff, grimoire or sword) sets the power of everything you cast; robes add health, mana and protection; spells go in slots 1 to 3. |
-| **Wardrobe** | The 🧙 button in Magacia turns the camera round to face your mage and opens the wardrobe: swap weapon, robe and the spells in each slot, and see them on at once. Under Look, hide the hat, cape or weapon (hidden gear still works) and dye the robe and hat. Drag the world to turn your mage round. |
+| **Wardrobe** | The 🧙 button in Magacia turns the camera round to face your mage and opens the wardrobe: swap weapon, robe and the spells in each slot, and see them on at once. Under Look, hide the hat, cape or weapon (hidden gear still works) and dye the robe, hat and cape. Drag the world to turn your mage round. |
 | **Rank and unlocks** | Contracts pay gold, renown and experience (a quarter for a defeat). Renown raises your rank from Novice to Archmage, which opens better gear and, with a win in the tier below, harder contracts. Foes drop gold, mana and health on the field, and a victory can turn up a piece of gear in the spoils. |
 
 ### Controls

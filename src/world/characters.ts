@@ -337,10 +337,11 @@ export interface CharacterOpts {
   weapon?: 'staff' | 'none' | 'sword';
   /** The mana sword's blade colour. */
   blade?: string;
-  /** The mage's hat and cape (shown unless false), and a dye for the hat alone. */
+  /** The mage's hat and cape (shown unless false), and a dye for each alone. */
   hat?: boolean;
   cape?: boolean;
   hatDye?: string;
+  capeDye?: string;
   /** Overall size (the sim's unit scale). */
   scale?: number;
   seed?: number;
@@ -370,9 +371,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   for (const m of meshes) {
     const src = m.material as THREE.Material;
     const hat = /_Hat$/.test(m.name);
+    const cape = /_Cape$/.test(m.name);
+    // The hat and cape share the body's material (and so its dye) unless they're given their own.
+    const own = hat ? opts.hatDye : cape ? opts.capeDye : undefined;
     let mat = mats.get(src);
-    if (hat && opts.hatDye) {
-      mat = plasticFrom(src, opts.hatDye, areas);
+    if (own) {
+      mat = plasticFrom(src, own, areas);
       flash.push(mat);
     } else if (!mat) {
       mat = plasticFrom(src, opts.dye, areas);
@@ -380,7 +384,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (!/glow/i.test(src.name)) flash.push(mat);
     }
     m.material = mat;
-    if ((hat && opts.hat === false) || (/_Cape$/.test(m.name) && opts.cape === false)) m.visible = false;
+    if ((hat && opts.hat === false) || (cape && opts.cape === false)) m.visible = false;
     m.castShadow = true;
     m.receiveShadow = false;
     m.frustumCulled = false; // a skinned mesh's bounds are its rest pose: an arm swung out would wink out at the edge

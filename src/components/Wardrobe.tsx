@@ -161,6 +161,8 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
             <Dyes value={look.robeColor} own={ROBES[loadout.robe].color} ownLabel="Robe’s own" onPick={(robeColor) => style({ robeColor })} />
             <Text style={styles.section}>Hat colour</Text>
             <Dyes value={look.hatColor} own={look.robeColor ?? ROBES[loadout.robe].color} ownLabel="Match robe" onPick={(hatColor) => style({ hatColor })} />
+            <Text style={styles.section}>Cape colour</Text>
+            <Dyes value={look.capeColor} own={look.robeColor ?? ROBES[loadout.robe].color} ownLabel="Match robe" onPick={(capeColor) => style({ capeColor })} />
           </>
         )}
       </ScrollView>

@@ -156,7 +156,7 @@ export interface Hero {
   completed: Record<string, number>;
 }
 
-/** The wardrobe: show or hide the hat, the cape and the weapon, and dye the robe and hat any colour (null: the
+/** The wardrobe: show or hide the hat, the cape and the weapon, and dye the robe, hat and cape any colour (null: the
     equipped robe's own colour). Purely for looks: none of it changes what the gear does. */
 export interface Appearance {
   hat: boolean;
@@ -164,6 +164,7 @@ export interface Appearance {
   weapon: boolean;
   robeColor: string | null;
   hatColor: string | null;
+  capeColor: string | null;
 }
 
 export interface ContractResult {

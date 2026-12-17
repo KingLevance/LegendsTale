@@ -26,7 +26,7 @@ describe('game rules', () => {
     expect(s.hero.spells.length).toBe(Object.keys(SPELLS).length);
   });
 
-  it('dresses the mage as they like: hiding gear and dyeing the robe and hat, without touching what they wear', () => {
+  it('dresses the mage as they like: hiding gear and dyeing the robe, hat and cape, without touching what they wear', () => {
     const fresh = newGame(1, 'Aria', 'fire');
     // A save from before the wardrobe has no appearance: everything shows, in the robe's own colour.
     expect(fresh.hero.appearance).toBeUndefined();
@@ -34,7 +34,11 @@ describe('game rules', () => {
     expect(robeColorOf(fresh.hero)).toBe(ROBES[fresh.hero.loadout.robe].color);
     let s = reduce(fresh, { type: 'setAppearance', appearance: { hat: false, robeColor: DYES[0].color } });
     s = reduce(s, { type: 'setAppearance', appearance: { weapon: false, hatColor: DYES[4].color } });
-    expect(appearanceOf(s.hero)).toEqual({ hat: false, cape: true, weapon: false, robeColor: DYES[0].color, hatColor: DYES[4].color });
+    s = reduce(s, { type: 'setAppearance', appearance: { capeColor: DYES[2].color } });
+    expect(appearanceOf(s.hero)).toEqual({ hat: false, cape: true, weapon: false, robeColor: DYES[0].color, hatColor: DYES[4].color, capeColor: DYES[2].color });
+    // A wardrobe saved before capes could be dyed keeps the cape in the robe's colour.
+    const { capeColor: _, ...older } = s.hero.appearance!;
+    expect(appearanceOf({ appearance: older as never }).capeColor).toBeNull();
     expect(robeColorOf(s.hero)).toBe(DYES[0].color);
     expect(s.hero.loadout).toBe(fresh.hero.loadout);
     expect(battleStats(s.hero)).toEqual(battleStats(fresh.hero));

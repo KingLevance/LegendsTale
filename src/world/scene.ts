@@ -188,6 +188,8 @@ export class WorldScene {
   private bookPos = new THREE.Vector3();
   private bookVel = new THREE.Vector3();
   private bookPlaced = false;
+  /** The hero's head bone (null if the stand-in figure has none; undefined until looked for). */
+  private heroHead: THREE.Object3D | null | undefined = undefined;
   private swingTrail: SwingTrail | null = null;
   /** Magacia's portal, and the one torn open over a fight. */
   private hubPortal: HubPortal | null = null;
@@ -352,7 +354,8 @@ export class WorldScene {
     this.weaponShown = shown;
     if (gear.color) this.bladeColor.set(gear.color);
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
-    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined }, () => wizardRig(this.geo, look.robe, look.orb));
+    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined }, () => wizardRig(this.geo, look.robe, look.orb));
+    this.heroHead = undefined;
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
     this.book = null;
     this.swingTrail = null;
@@ -1039,7 +1042,8 @@ export class WorldScene {
     const fighting = !!sim.battle;
     const casting = p.casting > 0;
     const bob = Math.sin(this.clock * 2.1) * 0.08;
-    const [side, fwd, up] = casting ? [0.5, 0.85, 1.5] : fighting ? [0.95, 0.1, 2.05 + bob] : [0.7, -0.1, 1.6 + bob * 0.5];
+    // Out past the shoulder: the open book is wider than the head, and its pages spread toward it.
+    const [side, fwd, up] = casting ? [0.55, 1.0, 1.5] : fighting ? [1.35, 0.2, 1.9 + bob] : [1.1, 0, 1.6 + bob * 0.5];
     const want = this.tmp.set(p.x + (lx * side + fx * fwd) * scale, p.y + up * scale, p.z + (lz * side + fz * fwd) * scale);
     const step = Math.min(dt, 0.05);
     if (!this.bookPlaced || this.bookPos.distanceTo(want) > 6 || p.travel) {
@@ -1049,6 +1053,30 @@ export class WorldScene {
     } else {
       this.bookVel.addScaledVector(this.tmp2.copy(want).sub(this.bookPos), 81 * step).multiplyScalar(Math.max(0, 1 - 9 * step));
       this.bookPos.addScaledVector(this.bookVel, step);
+      // The spring lags as you walk, and turning swings it across from one side to the other: keep it out of a ring
+      // around the head and hat (from the shoulders up), so it goes round them, never through.
+      const head = this.heroHead === undefined ? (this.heroHead = this.hero.root.getObjectByName('head') ?? null) : this.heroHead;
+      const hx = head ? head.getWorldPosition(this.tmp2).x : p.x;
+      const hz = head ? this.tmp2.z : p.z;
+      if (this.bookPos.y > p.y + 1.0 * scale) {
+        const clear = 1.05 * scale;
+        let dx = this.bookPos.x - hx;
+        let dz = this.bookPos.z - hz;
+        let d = Math.hypot(dx, dz);
+        if (d < clear) {
+          if (d < 1e-3) [dx, dz, d] = [want.x - hx, want.z - hz, Math.max(1e-3, Math.hypot(want.x - hx, want.z - hz))];
+          const nx = dx / d;
+          const nz = dz / d;
+          this.bookPos.x = hx + nx * clear;
+          this.bookPos.z = hz + nz * clear;
+          // Lose the push inward, keep the slide around.
+          const inward = this.bookVel.x * nx + this.bookVel.z * nz;
+          if (inward < 0) {
+            this.bookVel.x -= inward * nx;
+            this.bookVel.z -= inward * nz;
+          }
+        }
+      }
     }
     b.group.position.copy(this.bookPos);
     b.group.scale.setScalar(scale * 1.25);
