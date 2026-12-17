@@ -47,7 +47,13 @@ const SWINGS = [
 // Travel by portal: how long Magacia's portal takes to pull you in, how long the fight runs before you arrive, how high
 // the portal over the field opens, and how hard you land.
 export const PULL_TIME = 2.6;
-const HEAD_START = 7;
+// You arrive once the fight is properly joined: at least HEAD_START seconds in, then as soon as a good knot of them are
+// at each other's throats (CLASH foes round one of yours), or by HEAD_START_MAX whatever happens.
+const HEAD_START = 5;
+const HEAD_START_MAX = 30;
+const CLASH = 4;
+/** The armies muster this far either side of the middle of the field (well forward of their camps), so they meet soon. */
+const MUSTER = 24;
 export const DROP_HEIGHT = 90;
 // Part-way down the first drop, time all but stops while the camera circles you (SPIN_TIME seconds, from SPIN_AT above
 // the ground), then you dive the rest of the way at full tilt.
@@ -455,7 +461,7 @@ function spawnWave(sim: Sim, b: Battle) {
   const s = sim.arena.spawns[1];
   for (let i = 0; i < n; i++) {
     const kind: UnitKind = i % 3 === 2 ? 'spitter' : 'fiend';
-    spawnUnit(sim, 1, kind, s.x + (sim.random() - 0.5) * 80, s.z + sim.random() * 20 + 44, c.difficulty * (1 + 0.08 * (b.wave - 1)));
+    spawnUnit(sim, 1, kind, s.x + (sim.random() - 0.5) * 60, s.z + sim.random() * 16 + 54, c.difficulty * (1 + 0.08 * (b.wave - 1)));
   }
   if (b.wave === b.waves) {
     spawnUnit(sim, 1, 'boss', s.x, s.z + 48, c.difficulty);
@@ -489,15 +495,15 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   const [a, e] = arena.spawns;
   if (front) {
     // Drawn up in ranks, ten abreast.
-    armyKinds(armySize(contract.allies)).forEach((k, i) => spawnUnit(sim, 0, k, a.x + ((i % 10) - 4.5) * 2.8, a.z - 3 - Math.floor(i / 10) * 2.8, allyScale));
-    armyKinds(armySize(contract.enemies)).forEach((k, i) => spawnUnit(sim, 1, k, e.x + ((i % 10) - 4.5) * 2.8, e.z + 3 + Math.floor(i / 10) * 2.8, contract.difficulty));
+    armyKinds(armySize(contract.allies)).forEach((k, i) => spawnUnit(sim, 0, k, a.x + ((i % 10) - 4.5) * 2.8, MUSTER + Math.floor(i / 10) * 2.8, allyScale));
+    armyKinds(armySize(contract.enemies)).forEach((k, i) => spawnUnit(sim, 1, k, e.x + ((i % 10) - 4.5) * 2.8, -MUSTER - Math.floor(i / 10) * 2.8, contract.difficulty));
     feed(battle, 'Take the banners. Break their line!');
   } else {
     // A raid starts with your warband already well down the field.
     Object.assign(sim.player, freeSpot(arena, 0, 20, PLAYER_RADIUS));
     sim.player.y = arena.heightAt(sim.player.x, sim.player.z);
     const band = contract.allies * 2;
-    armyKinds(band).forEach((k, i) => spawnUnit(sim, 0, k, (i - (band - 1) / 2) * 3, 23, allyScale * 1.3));
+    armyKinds(band).forEach((k, i) => spawnUnit(sim, 0, k, (i - (band - 1) / 2) * 3, 10, allyScale * 1.3));
     spawnWave(sim, battle);
   }
   return sim;
@@ -1257,6 +1263,18 @@ export function depart(sim: Sim): boolean {
 
 /** Where the fighting is thickest on your side: beside the ally with the most foes about them (or among the allies, if
     nobody's met yet). */
+/** How many foes crowd round the most beset of your side (within 12 m). */
+function clash(sim: Sim): number {
+  let most = 0;
+  for (const a of sim.units) {
+    if (a.team !== 0 || a.state === 'dead') continue;
+    let n = 0;
+    for (const e of sim.units) if (e.team === 1 && e.state !== 'dead' && Math.abs(e.x - a.x) < 12 && Math.abs(e.z - a.z) < 12 && Math.hypot(e.x - a.x, e.z - a.z) < 12) n++;
+    most = Math.max(most, n);
+  }
+  return most;
+}
+
 function hotSpot(sim: Sim): { x: number; z: number } {
   let best: Unit | null = null;
   let most = 0;
@@ -1296,7 +1314,10 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
   const p = sim.player;
   p.travel = { kind: 'away', t: 0, amount: 0, x0: p.x, z0: p.z };
   const idle = makeInput();
-  for (let t = 0; t < HEAD_START; t += 1 / 30) step(sim, idle, stats, loadout, 1 / 30);
+  for (let t = 0; t < HEAD_START_MAX; t += 1 / 30) {
+    step(sim, idle, stats, loadout, 1 / 30);
+    if (t >= HEAD_START && Math.round(t * 30) % 15 === 0 && clash(sim) >= CLASH) break;
+  }
   sim.effects = [];
   const hot = hotSpot(sim);
   const at = freeSpot(sim.arena, hot.x, hot.z, PLAYER_RADIUS);

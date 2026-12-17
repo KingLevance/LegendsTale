@@ -1,3 +1,4 @@
+import { CONTRACTS } from '../../engine/content';
 import { describe, expect, it } from '@jest/globals';
 import { battleStats, newGame } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
@@ -453,10 +454,26 @@ describe('travel by portal', () => {
     expect(Math.hypot(sim.player.x - g.x, sim.player.z - g.z)).toBeLessThan(0.5);
   });
 
+  it('every contract is already a melee when you drop in, and you come down into the thick of it', () => {
+    for (const c of CONTRACTS) {
+      const sim = makeBattleSim(c.id, 11, stats);
+      deploy(sim, stats, loadout);
+      const p = sim.player;
+      const up = sim.units.filter((u) => u.state !== 'dead');
+      // Someone of yours has a knot of foes round them...
+      const beset = Math.max(...up.filter((u) => u.team === 0).map((a) => up.filter((e) => e.team === 1 && Math.hypot(e.x - a.x, e.z - a.z) < 12).length));
+      expect(beset).toBeGreaterThanOrEqual(3);
+      // ...and that's where you're falling: plenty of both sides close to where you'll land.
+      const near = (team: number) => up.filter((u) => u.team === team && Math.hypot(u.x - p.x, u.z - p.z) < 18).length;
+      expect(near(0)).toBeGreaterThanOrEqual(2);
+      expect(near(1)).toBeGreaterThanOrEqual(2);
+    }
+  });
+
   it('you drop into a fight already under way, out of reach until you land, and land hard', () => {
     const sim = makeBattleSim('border', 5, stats);
     deploy(sim, stats, loadout);
-    expect(sim.time).toBeGreaterThan(6);
+    expect(sim.time).toBeGreaterThan(5);
     const p = sim.player;
     expect(p.travel?.kind).toBe('drop');
     expect(p.y - sim.arena.heightAt(p.x, p.z)).toBeGreaterThan(30);
