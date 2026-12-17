@@ -8,6 +8,9 @@ export const FREE_GEAR = true;
 /** Playtesting: every contract can be taken from the start, whatever your rank or past wins. Set to false to bring
     back the rank and tier requirements. */
 export const OPEN_CONTRACTS = true;
+/** Playtesting: every contract starts with your special move ready, and the meter fills three times as fast. Set to
+    false for the meter to fill only from the fighting, from empty. */
+export const SPECIALS_READY = true;
 
 /** Dyes for the wardrobe: any of these for the robe or the hat. */
 export const DYES: { name: string; color: string }[] = [

@@ -1,0 +1,492 @@
+/* Special moves: each plays as a cutaway, a short scripted scene from the moment it's cast (after Godwars' great
+   moves). The world all but stops; the camera is placed shot by shot; the caster gathers power, the move does what
+   it is (a sun pulled down out of the sky, a field frozen and shattered, a storm's verdict), and its blows land
+   inside it, a chip at a time and then the finisher, so nothing falls before the last beat.
+
+   A script is a function run every frame of its cutaway with the clock (real seconds): it stands the caster, holds
+   or throws whoever is caught, places the props and the camera, and asks for effects and damage as its beats pass.
+   Scripts are plain functions of time, so the same cast always plays the same way.
+
+   This file is the stage they play on and the words they're written in (`on`, `seg`, `beats`, `cam`, `card`, `chip`,
+   `finish`, `hold`, `prop`...). The scripts themselves are in moves.ts. Nothing here touches three.js: what's to be
+   seen goes out as cues (cards, sparks, lights, bolts, animations) that the scene picks up. */
+import type { Element } from '../engine/types';
+import type { Card } from './fxkit';
+import type { Emit } from './vfx';
+import type { Sim, Unit } from './sim';
+
+/** What a script can put in the world besides effects: things that last and move as it says. */
+export type PropKind =
+  // A ball of power (a bright heart in a halo), `r` across.
+  | 'orb'
+  // A black heart that swallows light, ringed by matter spinning into it.
+  | 'void'
+  // A shaft of light from (x,y,z) to (tx,ty,tz), `r` across.
+  | 'beam'
+  // A falling star: a burning head, its tail streaming back from where it's going (toward tx,ty,tz).
+  | 'comet'
+  // A magic circle drawn flat (on the ground, or in the sky), `r` across, turning.
+  | 'circle'
+  // A great blade of light from its hilt at (x,y,z) to its point at (tx,ty,tz), `r` wide.
+  | 'blade'
+  // A spike of ice out of the ground, `h` tall, `r` wide, leaning toward (tx,tz).
+  | 'spire'
+  // A shell of light, `r` across.
+  | 'dome'
+  // A dark thunderhead, `r` across.
+  | 'cloud'
+  // An open book, `r` across, its pages turning (shut when `h` is 0).
+  | 'tome'
+  // A swarm of pages whirling round (x,y,z): `r` out, `h` tall, `a` of them shown.
+  | 'pages';
+
+export interface CutProp {
+  on: boolean;
+  kind: PropKind;
+  x: number;
+  y: number;
+  z: number;
+  tx: number;
+  ty: number;
+  tz: number;
+  r: number;
+  h: number;
+  /** How strongly it shows (0..1). */
+  a: number;
+  color: string;
+}
+
+/** Where the camera is put: looking at a point from `d` away, round it at `yaw` (where the camera stands from the
+ *  point), `pitch` above the level, the lens widened by `fov` degrees (narrowed when negative), tipped by `roll`. */
+export interface CutShot {
+  x: number;
+  y: number;
+  z: number;
+  d: number;
+  yaw: number;
+  pitch: number;
+  fov: number;
+  roll: number;
+}
+
+/** Someone caught in the move: what the whole of it is worth against them, how much has landed, where they stood, and
+ *  (while the script holds them) where it has put them, turned and laid out. */
+export interface CutVictim {
+  u: Unit;
+  full: number;
+  dealt: number;
+  hx: number;
+  hy: number;
+  hz: number;
+  /** Too great to be thrown about (the Warlord): struck where it stands. */
+  big: boolean;
+  held: boolean;
+  x: number;
+  y: number;
+  z: number;
+  /** Turned head over heels (radians), laid flat, shrunk (a share of their size). */
+  spin: number;
+  flat: boolean;
+  scale: number;
+  /** Frozen solid (drawn in ice). */
+  iced: boolean;
+}
+
+/** Things for the scene to show, queued by scripts and taken by the scene each frame. */
+export type Cue =
+  | { type: 'card'; card: Card }
+  | { type: 'sparks'; x: number; y: number; z: number; count: number; speed: number; emit: Omit<Emit, 'x' | 'y' | 'z'>; ring?: boolean }
+  | { type: 'light'; x: number; y: number; z: number; color: string; power: number; reach: number; life: number }
+  | { type: 'bolt'; x: number; y: number; z: number; x2: number; y2: number; z2: number; color: string; width: number; life: number }
+  | { type: 'anim'; who: 'hero' | number; clip: string; dur: number; hold: boolean }
+  | { type: 'scorch'; x: number; z: number; r: number }
+  | { type: 'streak'; x: number; y: number; z: number; x2: number; y2: number; z2: number; color: string; width: number; life: number };
+
+export interface Cut {
+  /** The move, its name on the banner, its element and colours. */
+  id: string;
+  name: string;
+  element: Element;
+  color: string;
+  core: string;
+  /** Different every cast (varies the little things). */
+  key: number;
+  /** Real seconds in, the frame before, and the whole length. */
+  t: number;
+  prev: number;
+  dur: number;
+  /** How fast the world runs this frame (1: as ever; near 0: held). */
+  scale: number;
+  /** The caster when it began, and how tall they stand. */
+  px: number;
+  py: number;
+  pz: number;
+  ph: number;
+  /** The line of the move: from the caster toward its heart (the main foe's feet, or the spot ahead). */
+  yaw: number;
+  ax: number;
+  ay: number;
+  az: number;
+  dist: number;
+  victims: CutVictim[];
+  shot: CutShot;
+  props: CutProp[];
+  /** The caster: raised off the ground by `lift`, out of sight when `hidden` (moving too fast to see), their weapon
+   *  blazing (0..1). */
+  lift: number;
+  hidden: boolean;
+  blaze: number;
+  /** The light going out of the world (0..1) and the colour it turns. */
+  dark: number;
+  tint: string;
+  /** Blows landed and damage done so far; `total` once the finisher has landed (the count's card comes up). */
+  hits: number;
+  dealt: number;
+  total: boolean;
+  /** Scratch for scripts. */
+  mem: number[];
+}
+
+/** The feel of the moment, for the scene to show: shake, a white flash, a frame of pure tone, speed lines, the lens
+ *  punching in. Each is raised by scripts and dies away in the scene. */
+export interface Feel {
+  shake: number;
+  flash: number;
+  frame: number;
+  frameTint: string;
+  lines: number;
+  punch: number;
+}
+
+/** What a script may ask of the world (the sim gives these). */
+export interface CutKit {
+  /** Strike someone; `spare`: never the blow that fells them. Returns what it took. */
+  hurt(u: Unit, amount: number, spare: boolean): number;
+  /** Throw someone: up at `vy` (hanging `hang` seconds at the top), along the ground at (kx, kz). */
+  launch(u: Unit, vy: number, hang: number, kx: number, kz: number): void;
+  ground(x: number, z: number): number;
+}
+
+/** A move's cutaway: the script, how long it runs, how far off its foe may be, and how wide it catches others round
+ *  its heart. `around`: those caught are measured from the caster, not the foe. */
+export interface CutDef {
+  name: string;
+  run: () => void;
+  dur: number;
+  reach: number;
+  area: number;
+  around?: boolean;
+  /** What it's worth against each one caught, in the caster's power. */
+  worth: number;
+}
+
+// ---------------------------------------------------------------------------
+// The stage: what the script running now is working on.
+
+let S: Sim;
+let C: Cut;
+let K: CutKit;
+let Q: Cue[];
+let F: Feel;
+let T = 0;
+let T0 = 0;
+let DT = 0;
+
+export function emptyShot(): CutShot {
+  return { x: 0, y: 0, z: 0, d: 6, yaw: 0, pitch: 0.2, fov: 0, roll: 0 };
+}
+
+const PROPS = 16;
+export function emptyProps(): CutProp[] {
+  const out: CutProp[] = [];
+  for (let i = 0; i < PROPS; i++) out.push({ on: false, kind: 'orb', x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, r: 1, h: 1, a: 1, color: '#ffffff' });
+  return out;
+}
+
+export function emptyFeel(): Feel {
+  return { shake: 0, flash: 0, frame: 0, frameTint: '#ffffff', lines: 0, punch: 0 };
+}
+
+/** Play one frame of the cutaway under way. */
+export function runCut(sim: Sim, kit: CutKit, cues: Cue[], feel: Feel, def: CutDef, real: number) {
+  const c = sim.cut!;
+  S = sim;
+  C = c;
+  K = kit;
+  Q = cues;
+  F = feel;
+  c.prev = c.t;
+  c.t += real;
+  T = c.t;
+  T0 = c.prev;
+  DT = real;
+  // Each frame starts from rest: the script says what is so now.
+  c.scale = 0.04;
+  c.hidden = false;
+  c.lift = 0;
+  for (const pr of c.props) pr.on = false;
+  for (const v of c.victims) v.held = false;
+  def.run();
+}
+
+// ---------------------------------------------------------------------------
+// The words scripts are written in.
+
+export const st = {
+  get sim() {
+    return S;
+  },
+  get c() {
+    return C;
+  },
+  get p() {
+    return S.player;
+  },
+  get t() {
+    return T;
+  },
+  get dt() {
+    return DT;
+  },
+};
+
+/** True on the one frame the clock passes `at`. */
+export function on(at: number): boolean {
+  return T0 < at && T >= at;
+}
+/** True from `a` until `b`. */
+export function during(a: number, b: number): boolean {
+  return T >= a && T < b;
+}
+/** How far the clock is from `a` to `b`, 0..1. */
+export function seg(a: number, b: number): number {
+  return T <= a ? 0 : T >= b ? 1 : (T - a) / (b - a);
+}
+const segAt = (t: number, a: number, b: number) => (t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a));
+/** `n` beats from `a` to `b` (bunching toward the end when `pow` is under 1): calls `f` with each beat the clock passed
+ *  this frame. */
+export function beats(a: number, b: number, n: number, f: (i: number) => void, pow = 1) {
+  const at = (t: number) => (t < a ? 0 : Math.min(n, Math.floor(n * Math.pow(segAt(t, a, b), pow) + 1e-6) + 1));
+  for (let i = at(T0); i < at(T); i++) f(i);
+}
+
+export const sm = (k: number) => k * k * (3 - 2 * k);
+export const easeOut = (k: number) => 1 - (1 - k) * (1 - k);
+export const easeIn = (k: number) => k * k;
+export const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+export const clamp01 = (k: number) => (k < 0 ? 0 : k > 1 ? 1 : k);
+/** Past 1 and back (a snap that overshoots). */
+export const back = (k: number) => 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
+/** A number 0..1, always the same for the same `i` and `salt` in this cast. */
+export function rnd(i: number, salt = 0): number {
+  const x = Math.sin(i * 12.9898 + salt * 78.233 + C.key * 0.37) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/** A point `d` along the move's line from where the caster began, `s` to its right; the same from its heart. */
+export const X = (d: number, s = 0) => C.px + Math.sin(C.yaw) * d + Math.cos(C.yaw) * s;
+export const Z = (d: number, s = 0) => C.pz + Math.cos(C.yaw) * d - Math.sin(C.yaw) * s;
+export const AX = (d: number, s = 0) => C.ax + Math.sin(C.yaw) * d + Math.cos(C.yaw) * s;
+export const AZ = (d: number, s = 0) => C.az + Math.cos(C.yaw) * d - Math.sin(C.yaw) * s;
+export const ground = (x: number, z: number) => K.ground(x, z);
+
+/** Put the camera: looking at a point from `d` away, standing `yawOff` round from the move's line (0: beyond the
+ *  point, looking back down the line at the caster; π: behind the caster, looking the way the move goes). */
+export function cam(x: number, y: number, z: number, yawOff: number, d: number, pitch: number, fov = 0, roll = 0) {
+  const s = C.shot;
+  s.x = x;
+  s.y = y;
+  s.z = z;
+  s.yaw = C.yaw + yawOff;
+  s.d = d;
+  s.pitch = pitch;
+  s.fov = fov;
+  s.roll = roll;
+}
+/** Put the camera at a spot of its own, looking at a point. */
+export function camAt(ex: number, ey: number, ez: number, x: number, y: number, z: number, fov = 0, roll = 0) {
+  const s = C.shot;
+  const dx = ex - x;
+  const dy = ey - y;
+  const dz = ez - z;
+  const d = Math.hypot(dx, dy, dz) || 0.01;
+  s.x = x;
+  s.y = y;
+  s.z = z;
+  s.yaw = Math.atan2(dx, dz);
+  s.d = d;
+  s.pitch = Math.asin(dy / d);
+  s.fov = fov;
+  s.roll = roll;
+}
+
+// The caster.
+
+/** How high up the caster a thing is (0: feet, 1: the top of their hat). */
+export const up = (k: number) => S.player.y + C.lift + C.ph * k;
+/** Stand the caster somewhere (on the ground there), facing `yaw`, raised `lift` off it. */
+export function stand(x: number, z: number, yaw = C.yaw, lift = 0) {
+  const p = S.player;
+  p.x = x;
+  p.z = z;
+  p.y = K.ground(x, z);
+  p.yaw = yaw;
+  C.lift = lift;
+}
+/** Play one of the caster's animations (on the beat this is called). `hold`: stay in its last pose. */
+export function act(clip: string, dur: number, hold = false) {
+  Q.push({ type: 'anim', who: 'hero', clip, dur, hold });
+}
+/** Play an animation on someone caught. */
+export function actOn(v: CutVictim, clip: string, dur: number, hold = false) {
+  Q.push({ type: 'anim', who: v.u.uid, clip, dur, hold });
+}
+/** The caster's weapon blazes with power (0..1). */
+export const blaze = (k: number) => (C.blaze = clamp01(k));
+/** Too fast to see. */
+export const vanish = () => (C.hidden = true);
+
+// Effects and feel.
+
+/** A card of the effects atlas (see fxkit.Card): in the move's colour unless given. */
+export function card(c: Omit<Card, 'color'> & { color?: string }) {
+  Q.push({ type: 'card', card: { ...c, color: c.color ?? C.color } });
+}
+export function sparks(x: number, y: number, z: number, count: number, speed: number, emit: Omit<Emit, 'x' | 'y' | 'z'>, ring = false) {
+  Q.push({ type: 'sparks', x, y, z, count, speed, emit, ring });
+}
+export function light(x: number, y: number, z: number, power: number, reach: number, life: number, color = C.color) {
+  Q.push({ type: 'light', x, y, z, color, power, reach, life });
+}
+export function bolt(x: number, y: number, z: number, x2: number, y2: number, z2: number, width: number, life: number, color = C.core) {
+  Q.push({ type: 'bolt', x, y, z, x2, y2, z2, color, width, life });
+}
+/** A clean straight line of light from one point to another (a blade's cut), thinning away over its life. */
+export function streak(x: number, y: number, z: number, x2: number, y2: number, z2: number, width: number, life: number, color = C.core) {
+  Q.push({ type: 'streak', x, y, z, x2, y2, z2, color, width, life });
+}
+/** The ground burnt (or frosted) black where something great came down. */
+export function scorch(x: number, z: number, r: number) {
+  Q.push({ type: 'scorch', x, z, r });
+}
+export const shake = (k: number) => (F.shake = Math.max(F.shake, k));
+export const flash = (k: number) => (F.flash = Math.max(F.flash, k));
+export const lines = (k: number) => (F.lines = Math.max(F.lines, k));
+export const punch = (k: number) => (F.punch = Math.max(F.punch, k));
+/** A frame (or two) of pure tone, the instant a great blow lands. */
+export function frame(len = 0.05, tint = '#ffffff') {
+  F.frame = Math.max(F.frame, len);
+  F.frameTint = tint;
+}
+/** The light goes out of the world (0..1), toward a colour. */
+export function dark(k: number, tint = '#07050f') {
+  C.dark = clamp01(k);
+  C.tint = tint;
+}
+/** The world runs this slow for the frame (it's all but held by default). */
+export const slow = (k: number) => (C.scale = k);
+
+// Props.
+
+export function prop(i: number, kind: PropKind, x: number, y: number, z: number, r: number, a = 1, color = C.color): CutProp {
+  const pr = C.props[i];
+  pr.on = true;
+  pr.kind = kind;
+  pr.x = pr.tx = x;
+  pr.y = pr.ty = y;
+  pr.z = pr.tz = z;
+  pr.r = pr.h = r;
+  pr.a = a;
+  pr.color = color;
+  return pr;
+}
+/** A prop that runs from one point to another (a beam, a blade), or points at one (a comet, a leaning spire). */
+export function propTo(i: number, kind: PropKind, x: number, y: number, z: number, tx: number, ty: number, tz: number, r: number, a = 1, color = C.color): CutProp {
+  const pr = prop(i, kind, x, y, z, r, a, color);
+  pr.tx = tx;
+  pr.ty = ty;
+  pr.tz = tz;
+  return pr;
+}
+
+// Those caught in it.
+
+/** Everyone caught, with their place in the line. */
+export function each(f: (v: CutVictim, i: number) => void) {
+  for (let i = 0; i < C.victims.length; i++) f(C.victims[i], i);
+}
+/** The one the move is thrown at. */
+export const foe = (): CutVictim | undefined => C.victims[0];
+/** The middle of someone. */
+export const midY = (v: CutVictim) => (v.held ? v.y : v.u.y) + v.u.def.scale * 1.1;
+export const vx = (v: CutVictim) => (v.held ? v.x : v.u.x);
+export const vz = (v: CutVictim) => (v.held ? v.z : v.u.z);
+
+/** Land part of the move on someone: `frac` of what it's worth against them. Never the blow that fells them. */
+export function chip(v: CutVictim, frac: number) {
+  if (v.u.state === 'dead') return;
+  C.hits++;
+  const took = K.hurt(v.u, Math.max(1, Math.round(v.full * frac)), true);
+  v.dealt += took;
+  C.dealt += took;
+}
+export const chipAll = (frac: number) => each((v) => chip(v, frac));
+/** The finisher, and this one may fell them: `frac` of the move's worth, or all that's still owed of it if that's more
+ *  (so a move is worth the same against everyone it catches, however its chips fell). */
+export function finish(v: CutVictim, frac: number) {
+  C.total = true;
+  if (v.u.state === 'dead') return;
+  C.hits++;
+  const took = K.hurt(v.u, Math.max(1, Math.round(Math.max(v.full * frac, v.full - v.dealt))), false);
+  v.dealt += took;
+  C.dealt += took;
+}
+export const finishAll = (frac: number) => each((v) => finish(v, frac));
+/** Hold someone where the script says this frame (laid out in the air when `flat`). The great are not moved. */
+export function hold(v: CutVictim, x: number, y: number, z: number, flat = false, spin = 0, scale = 1) {
+  v.spin = spin;
+  v.scale = scale;
+  if (v.big) return;
+  v.held = true;
+  v.flat = flat;
+  v.x = x;
+  v.y = y;
+  v.z = z;
+}
+/** Everyone stays where they stood. */
+export const pin = () => each((v) => hold(v, v.hx, v.hy, v.hz));
+/** Let someone go, thrown out from a point: along the ground at `speed`, up at `vy`. */
+export function fling(v: CutVictim, x: number, z: number, speed: number, vy: number, hang = 0) {
+  const u = v.u;
+  if (v.held) u.y = v.y;
+  v.held = false;
+  v.spin = 0;
+  v.scale = 1;
+  v.iced = false;
+  if (v.big) return;
+  const dx = u.x - x;
+  const dz = u.z - z;
+  const a = dx * dx + dz * dz < 0.01 ? C.yaw : Math.atan2(dx, dz);
+  K.launch(u, vy, hang, Math.sin(a) * speed, Math.cos(a) * speed);
+}
+/** The finisher on everyone caught, thrown out from a point. */
+export function blast(x: number, z: number, frac: number, speed: number, vy: number, hang = 0) {
+  each((v) => {
+    finish(v, frac);
+    fling(v, x, z, speed, vy, hang);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The register: each move's cutaway by its id (filled by moves.ts).
+
+const DEFS: Record<string, CutDef> = {};
+export function defineCut(id: string, def: CutDef) {
+  DEFS[id] = def;
+}
+export function cutDef(id: string): CutDef | undefined {
+  return DEFS[id];
+}
+export function cutIds(): string[] {
+  return Object.keys(DEFS);
+}

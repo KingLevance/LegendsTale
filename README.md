@@ -18,6 +18,7 @@ the guild's ranks, and take harder contracts.
 | **Weapons** | **Staffs** fire a free bolt. **Grimoires** float at your shoulder and throw pages that home in on foes: two, then a fan of three that each seek a different foe, and every fourth cast a Page Storm that slices through everything around you. The **Mana Sword** is a blade of light that runs on your mana: it lights when you swing, drinks mana while lit (none comes back until it's out), costs a little more per swing, and gutters out when you run dry. Three-swing combos end in a spin, it dashes you in to a foe a few steps off, cuts through cover, and turns missiles from the front back at whoever loosed them. |
 | **Portal drop** | Accepting a contract wakes Magacia's portal: it pulls you in. The fight starts without you; a few seconds in, a portal tears open in the sky over the thick of it and you fall out, steering with the stick, and land with a shockwave that flattens the foes around you. |
 | **Falling** | Nobody dies on a contract: struck down, you come apart into light and are drawn up a beam into a portal overhead. Five seconds later another opens over your side's muster point and you drop back in, landing with a smaller shockwave and two seconds' grace. On a front each fall costs your side two reinforcements; on a raid it costs one of your three lives, and on the last the portal takes you home in defeat. |
+| **Special moves** | Hurting foes charges the 💥 meter; when it's full, unleash your weapon's special move. The world all but stops and it plays as a short cinematic: black bars, the move's name, a camera placed shot by shot, the light going out of the world, speed lines, a white impact frame and slow motion as it lands, with its hits counted and the damage totalled at the side. Everyone near your target (or the foe you're locked on to) is caught, nothing falls until the finisher, and you can't be hurt while it plays. Fire staffs call **Sunfall** (a sun drawn out of the sky and brought down), frost **Absolute Zero** (a field frozen in ice spires, then shattered), storm **Thunderking's Verdict** (a thunderhead's strikes, then one great bolt), arcane **Void Collapse** (a black hole drags them in, then bursts as light), grimoires **Thousand Pages** (a storm of cutting pages, and a giant book clapping shut), and the mana sword **Mana Severance** (too-fast-to-see cuts, then a blade as tall as a tower). For playtesting, `SPECIALS_READY` in `src/engine/content.ts` starts every contract with the meter full and fills it three times as fast. |
 | **Foes that think** | Fighters spread across their foes and close in from the sides. Archers and bone mages keep their distance, back off from blades, and step out from behind cover for a clear shot. Most foes hop aside from a missile they see coming. On fronts, some soldiers guard banners under threat, and the badly hurt fall back to regroup. The Bone Warlord charges, and calls up the dead when half beaten. |
 | **Light** | Each place has its own time of day: a golden afternoon in Magacia, clear day on the plains, a hot low sun in the desert, a crisp pink morning in the snow, and dusk in the ruins. Gradient skies with the sun in them, warm light with cool sky-coloured shadows, and spells that light up what's round them. |
 | **Destructible cover** | On the battlefield, spells knock cover about: trees topple, rocks and walls shatter into rubble, and crystals burst and spill mana. Blasts leave scorch marks. Magacia's buildings are safe. |
@@ -39,6 +40,7 @@ the guild's ranks, and take harder contracts.
 | Talk | Tap the prompt | F, or click the prompt |
 | Wardrobe | 🧙, top right in Magacia | Click 🧙 |
 | Lock on | Tap a foe (tap empty ground to let go) | Click a foe, or T / Tab to cycle; X lets go |
+| Special move (when charged) | 💥, top of the button fan | G or V |
 
 ## Running it
 
@@ -76,6 +78,9 @@ src/world/              The real-time 3D world
   characters.ts         Animated characters: toon shading, dyed cloth, weapons, two-half animation
   gear.ts               The floating grimoire, the mana sword's hilt, blade and swing trail, portals
   vfx.ts                Spell effects: glowing particles, lightning
+  cutaway.ts / moves.ts Special moves: the cutaway stage and its vocabulary; the six moves' scripts (no three.js)
+  cutscene.ts           Shows a cutaway: its camera, darkness, flash, speed lines and props
+  fxkit.ts / fxAtlas.ts Textured effect cards: the effects atlas and flipbooks (hit sparks, explosions)
   rubble.ts             Breaking cover: shudders, toppling trees, flying chunks, scorch marks
   scene.ts              three.js scene: draws the sim, camera, effects
   runtime.ts            Turns simulation events into reducer actions; HUD snapshot
@@ -101,6 +106,8 @@ GitHub Actions (Actions tab, "Run workflow"):
 ## Credits
 
 Characters: KayKit Character Packs (Adventurers, Skeletons) by Kay Lousberg, CC0. See `assets/models/CREDITS.md`.
+
+Effects: Kenney's Particle Pack (CC0), and Sinestesia's "Hit Animation" and "2D Explosion Animations #2" from OpenGameArt (CC0), packed into `src/world/fxAtlas.ts`.
 
 ## Where to go next
 

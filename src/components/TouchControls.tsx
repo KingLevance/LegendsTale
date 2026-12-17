@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clampCamera, Input } from '../world/input';
 import type { HudSnapshot } from '../world/runtime';
 
-type ButtonId = 'cast' | 'spell0' | 'spell1' | 'spell2' | 'blink' | 'jump';
+type ButtonId = 'cast' | 'spell0' | 'spell1' | 'spell2' | 'blink' | 'jump' | 'special';
 interface Btn {
   id: ButtonId;
   x: number;
@@ -39,6 +39,7 @@ function layoutButtons(width: number, height: number, right: number, bottom: num
     { id: 'spell2', ...fan(88, 96), r: 30 },
     { id: 'blink', ...fan(18, 172), r: 26 },
     { id: 'jump', ...fan(60, 176), r: 26 },
+    { id: 'special', ...fan(97, 196), r: 34 },
   ];
 }
 
@@ -73,6 +74,7 @@ export function TouchControls({ input, hud, spellIcons, castIcon = '🪄', onTap
         touches.current.set(String(t.identifier), { kind: 'button', id: b.id, x, y });
         if (b.id === 'jump') i.jump = true;
         else if (b.id === 'blink') i.blink = true;
+        else if (b.id === 'special') i.special = true;
         else if (b.id !== 'cast') i.spells[Number(b.id.slice(5))] = true;
       } else if (!lookOnly && x < width * 0.42 && ![...touches.current.values()].some((v) => v.kind === 'stick')) {
         touches.current.set(String(t.identifier), { kind: 'stick', ox: x, oy: y });
@@ -151,22 +153,26 @@ export function TouchControls({ input, hud, spellIcons, castIcon = '🪄', onTap
     if (b.id === 'cast') return { label: castIcon, cooling: 0, dim: false };
     if (b.id === 'jump') return { label: '⤒', cooling: 0, dim: false };
     if (b.id === 'blink') return { label: '✨', cooling: hud.blinkCd, dim: hud.blinkCd > 0 };
+    if (b.id === 'special') return { label: '💥', cooling: 1 - hud.surge, dim: hud.surge < 1 };
     const slot = Number(b.id.slice(5));
     const icon = spellIcons[slot];
     return { label: icon ?? '', cooling: icon ? hud.spellCd[slot] : 0, dim: !icon || !hud.spellReady[slot] };
   };
 
   // Arriving or leaving by portal, there's nothing to press: only the stick, to steer your fall.
-  const away = hud.travel !== null;
+  // In the middle of a special move there's nothing to press either.
+  const away = hud.travel !== null || hud.cut !== null;
   return (
     <View style={StyleSheet.absoluteFill} onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onCancel}>
       {!away && buttons.map((b) => {
+        if (b.id === 'special' && !hud.special) return null;
         const f = face(b);
+        const ready = b.id === 'special' && hud.surge >= 1;
         return (
           <View
             key={b.id}
             pointerEvents="none"
-            style={[styles.button, { left: b.x - b.r, top: b.y - b.r, width: b.r * 2, height: b.r * 2, borderRadius: b.r }, b.id === 'cast' && styles.cast, pressed.has(b.id) && styles.buttonDown, f.dim && styles.dim]}
+            style={[styles.button, { left: b.x - b.r, top: b.y - b.r, width: b.r * 2, height: b.r * 2, borderRadius: b.r }, b.id === 'cast' && styles.cast, b.id === 'special' && styles.special, ready && styles.ready, pressed.has(b.id) && styles.buttonDown, f.dim && styles.dim]}
           >
             {/* The cooldown drains away from the top. */}
             {f.cooling > 0 && <View style={[styles.cooling, { height: `${f.cooling * 100}%` }]} />}
@@ -188,6 +194,8 @@ const styles = StyleSheet.create({
   cast: { borderColor: 'rgba(233,196,106,0.8)', borderWidth: 3 },
   buttonDown: { backgroundColor: 'rgba(233,196,106,0.5)', borderColor: '#e9c46a' },
   dim: { opacity: 0.55 },
+  special: { borderColor: 'rgba(199,155,255,0.7)', borderWidth: 3 },
+  ready: { borderColor: '#ffe27a', borderWidth: 4, backgroundColor: 'rgba(120,60,200,0.65)', shadowColor: '#ffe27a', shadowOpacity: 0.9, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
   cooling: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.6)' },
   stickBase: {
     position: 'absolute',

@@ -6,7 +6,8 @@ import type { Action, GameState, Loadout } from '../engine/types';
 import type { Station } from './arena';
 import { makeInput } from './input';
 import type { Look } from './scene';
-import { aimTarget, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, setLock, Sim, step, Unit } from './sim';
+import { cutDef } from './cutaway';
+import { aimTarget, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, setLock, Sim, specialFor, step, Unit } from './sim';
 
 export type Mode = { kind: 'hub' } | { kind: 'battle'; contract: string; seed: number };
 
@@ -40,6 +41,10 @@ export interface HudSnapshot {
   travel: 'out' | 'drop' | null;
   /** The mana sword's blade is lit (and drinking mana). */
   lit: boolean;
+  /** The special move: how full its meter is (ready at 1), its name, and while it plays, its cutaway's count. */
+  surge: number;
+  special: string;
+  cut: { key: number; name: string; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
 }
 
 /** Where a point in the world lands on screen (0..1 across and down), or null if it's behind the camera. */
@@ -295,6 +300,9 @@ export class WorldRuntime {
       lock: ((u) => (u ? { name: u.def.name, hp: Math.ceil(u.hp), maxHp: u.maxHp } : null))(lockedUnit(this.sim)),
       travel: p.travel?.kind === 'out' || p.travel?.kind === 'away' ? 'out' : p.travel?.kind === 'drop' ? 'drop' : null,
       lit: p.lit,
+      surge: p.surge,
+      special: b ? (cutDef(specialFor(this.loadout))?.name ?? '') : '',
+      cut: ((c) => (c ? { key: c.key, name: c.name, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }
 }

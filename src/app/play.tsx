@@ -4,6 +4,7 @@ import { Redirect, router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { BattleHud, HubHud } from '../components/Hud';
+import { MoveBanner } from '../components/MoveBanner';
 import { PayoutPanel, StationPanel } from '../components/Panels';
 import { TouchControls } from '../components/TouchControls';
 import { Wardrobe } from '../components/Wardrobe';
@@ -94,7 +95,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {/* A new world builds a fresh scene. */}
       <GameCanvas key={world.id} runtime={runtime} look={look} />
       <TouchControls key={world.id} input={runtime.input} hud={hud} spellIcons={spellIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} lookOnly={wardrobe} />
-      {contract ? <BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /> : !hud.travel && !wardrobe && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} />}
+      {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
+      {contract ? !hud.cut && <BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /> : !hud.travel && !wardrobe && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} />}
       {wardrobe && <Wardrobe state={state} dispatch={dispatch} onClose={() => setWardrobe(false)} />}
       {panel && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} />}
       {payout && <PayoutPanel payout={payout} onDone={home} />}

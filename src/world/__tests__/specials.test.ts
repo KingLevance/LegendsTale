@@ -1,0 +1,106 @@
+import { describe, expect, it } from '@jest/globals';
+import { battleStats, newGame } from '../../engine/game';
+import type { Loadout, StaffId } from '../../engine/types';
+import { cutDef } from '../cutaway';
+import { makeInput } from '../input';
+import { makeBattleSim, Sim, specialFor, step, Unit } from '../sim';
+
+const hero = newGame(1, 'Aria', 'fire').hero;
+const stats = battleStats(hero);
+const withStaff = (staff: StaffId): Loadout => ({ staff, robe: 'traveler', spells: ['firebolt', 'frostnova', 'spark'] });
+
+/** A knot of enemies standing still just ahead (camYaw 0 looks towards -z), everyone else sent away. */
+function crowd(count = 4) {
+  const sim = makeBattleSim('border', 5, stats);
+  const foes = sim.units.filter((u) => u.team === 1).slice(0, count);
+  sim.units = foes;
+  sim.arena.obstacles.length = 0;
+  foes.forEach((u, i) => {
+    Object.assign(u, { x: sim.player.x + (i - count / 2) * 1.5, z: sim.player.z - 9 - (i % 2), state: 'windup', timer: 999 });
+    u.y = sim.arena.heightAt(u.x, u.z);
+  });
+  return { sim, foes };
+}
+
+const special = () => {
+  const input = makeInput();
+  input.special = true;
+  return input;
+};
+
+/** Play a whole cutaway, watching who falls and when. */
+function play(sim: Sim, l: Loadout, foes: Unit[]) {
+  const input = special();
+  step(sim, input, stats, l, 1 / 30);
+  const cut = sim.cut!;
+  expect(cut).toBeTruthy();
+  let frames = 0;
+  let fellEarly = false;
+  const hp0 = sim.player.hp;
+  while (sim.cut && frames < 400) {
+    step(sim, makeInput(), stats, l, 1 / 30);
+    if (!cut.total && foes.some((u) => u.state === 'dead')) fellEarly = true;
+    frames++;
+  }
+  return { cut, frames, fellEarly, hurt: hp0 - sim.player.hp };
+}
+
+describe('special moves', () => {
+  const staffs: [StaffId, string][] = [
+    ['emberrod', 'sunfall'],
+    ['archstaff', 'zero'],
+    ['stormcaller', 'verdict'],
+    ['wand', 'collapse'],
+    ['wornbook', 'pages'],
+    ['manasword', 'severance'],
+  ];
+
+  it.each(staffs)('%s unleashes %s: the world holds, blows land inside it, only the finisher fells', (staff, id) => {
+    const l = withStaff(staff);
+    expect(specialFor(l)).toBe(id);
+    const { sim, foes } = crowd(4);
+    for (const u of foes) u.hp = 1e5; // tough enough to live through it, so the damage can be counted
+    const { cut, frames, fellEarly, hurt } = play(sim, l, foes);
+    expect(cut.id).toBe(id);
+    expect(sim.cut).toBeNull(); // it ends
+    expect(frames / 30).toBeCloseTo(cutDef(id)!.dur, 0);
+    expect(fellEarly).toBe(false);
+    expect(hurt).toBe(0);
+    expect(cut.total).toBe(true);
+    expect(cut.victims.length).toBe(4);
+    // Each one caught took about what the move is worth (chips and the finisher together).
+    for (const v of cut.victims) expect(v.dealt / v.full).toBeGreaterThan(0.95);
+    expect(sim.player.surge).toBe(0);
+  });
+
+  it('fells what it hits, but only at the end', () => {
+    const l = withStaff('emberrod');
+    const { sim, foes } = crowd(5);
+    const { cut, fellEarly } = play(sim, l, foes);
+    expect(fellEarly).toBe(false);
+    expect(cut.victims.every((v) => v.u.state === 'dead')).toBe(true);
+  });
+
+  it('needs a full meter, and the meter fills by fighting', () => {
+    const l = withStaff('emberrod');
+    const { sim } = crowd(3);
+    sim.player.surge = 0.5;
+    step(sim, special(), stats, l, 1 / 30);
+    expect(sim.cut).toBeNull();
+    // Firing at them fills it.
+    const input = makeInput();
+    input.cast = true;
+    for (let i = 0; i < 90; i++) step(sim, input, stats, l, 1 / 30);
+    expect(sim.player.surge).toBeGreaterThan(0.5);
+  });
+
+  it('still plays (at the empty ground ahead) with no one in reach', () => {
+    const l = withStaff('stormcaller');
+    const { sim } = crowd(1);
+    sim.units = [];
+    step(sim, special(), stats, l, 1 / 30);
+    expect(sim.cut?.victims.length).toBe(0);
+    for (let i = 0; i < 200 && sim.cut; i++) step(sim, makeInput(), stats, l, 1 / 30);
+    expect(sim.cut).toBeNull();
+  });
+});

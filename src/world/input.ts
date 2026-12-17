@@ -10,6 +10,8 @@ export interface Input {
   jump: boolean;
   blink: boolean;
   interact: boolean;
+  /** One-shot: unleash your special move (when its meter is full). */
+  special: boolean;
   /** Camera orbit around the hero. */
   camYaw: number;
   camPitch: number;
@@ -22,7 +24,7 @@ export const CAMERA_NEAREST = 3.5;
 export const CAMERA_FARTHEST = 18;
 
 export function makeInput(): Input {
-  return { moveX: 0, moveY: 0, cast: false, spells: [false, false, false], jump: false, blink: false, interact: false, camYaw: 0, camPitch: 0.32, camDistance: CAMERA_DISTANCE };
+  return { moveX: 0, moveY: 0, cast: false, spells: [false, false, false], jump: false, blink: false, interact: false, special: false, camYaw: 0, camPitch: 0.32, camDistance: CAMERA_DISTANCE };
 }
 
 export function clampCamera(i: Input) {

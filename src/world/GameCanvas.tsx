@@ -45,10 +45,13 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       runtime.setProjector(project, w / h);
       let last = Date.now();
       // Automated browser tests can reach the running game.
-      const hook = globalThis as { __LEGENDSTALE_TEST__?: boolean; __runtime?: WorldRuntime; __backdrop?: WorldRuntime };
+      const hook = globalThis as { __LEGENDSTALE_TEST__?: boolean; __runtime?: WorldRuntime; __backdrop?: WorldRuntime; __scene?: WorldScene };
       if (hook.__LEGENDSTALE_TEST__) {
         if (backdrop) hook.__backdrop = runtime;
-        else hook.__runtime = runtime;
+        else {
+          hook.__runtime = runtime;
+          hook.__scene = ws;
+        }
       }
       let first = true;
       const frame = () => {

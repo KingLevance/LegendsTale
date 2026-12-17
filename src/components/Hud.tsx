@@ -105,6 +105,12 @@ export function BattleHud({ hud, contract, onRetreat }: { hud: HudSnapshot; cont
           <Text style={styles.small}>
             Mana {hud.mana}/{hud.maxMana}
           </Text>
+          {hud.special ? (
+            <>
+              <Bar value={hud.surge} max={1} color={hud.surge >= 1 ? '#ffe27a' : '#b388ff'} />
+              <Text style={[styles.small, hud.surge >= 1 && { color: '#ffe27a', fontWeight: '800' }]}>{hud.surge >= 1 ? `💥 ${hud.special} ready!` : `💥 ${hud.special} ${Math.floor(hud.surge * 100)}%`}</Text>
+            </>
+          ) : null}
         </View>
 
         <View pointerEvents="none" style={styles.score}>

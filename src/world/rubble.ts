@@ -118,7 +118,8 @@ export class Rubble {
     sc.age = 0;
   }
 
-  update(dt: number, clock: number, near: { x: number; z: number }, shake: (amount: number) => void, eye?: { x: number; z: number }) {
+  /** `wide`: in a special move's cutaway, cover right up to (and round) what the camera looks at steps aside too. */
+  update(dt: number, clock: number, near: { x: number; z: number }, shake: (amount: number) => void, eye?: { x: number; z: number }, wide = false) {
     const ex = eye ? near.x - eye.x : 0;
     const ez = eye ? near.z - eye.z : 0;
     const el = Math.hypot(ex, ez) || 1;
@@ -135,7 +136,7 @@ export class Rubble {
         const side = Math.abs(ox * ez - oz * ex) / el;
         // Tall things (trees, pillars) anywhere close to the camera loom over the view; low rocks and walls only matter in line.
         const close = Math.hypot(ox, oz) < reach + (o.h >= 2.5 ? 3 : 0.8);
-        if (close || (along > -reach && along < Math.min(el - 1.2, 8) && side < reach + 0.6)) ghost = 1;
+        if (close || (along > -reach && along < (wide ? el + reach : Math.min(el - 1.2, 8)) && side < reach + 0.6)) ghost = 1;
       }
       const was = st.ghost;
       st.ghost += (ghost - st.ghost) * Math.min(1, dt * 10);

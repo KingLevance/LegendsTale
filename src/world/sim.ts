@@ -1,12 +1,14 @@
 /* The real-time world: the mage, the armies, spells in flight. It knows nothing about three.js or React, so it can be
    tested. In Magacia (the hub) there is no battle, only walking and talking; on a contract, `battle` holds the fight.
    Each step returns events for the runtime to act on (a station talked to, a contract finished). */
-import { CONTRACT_BY_ID, SPELLS, STAFFS, UNITS } from '../engine/content';
+import { CONTRACT_BY_ID, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { BattleStats } from '../engine/game';
 import { rng } from '../engine/rng';
 import type { ContractDef, ContractResult, Element, Loadout, SpellDef, UnitDef, UnitKind } from '../engine/types';
 import { Arena, makeBattlefield, makeHub, Obstacle, Station } from './arena';
+import { Cue, Cut, cutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runCut } from './cutaway';
 import { Input, makeInput } from './input';
+import { MOVE_OF } from './moves';
 
 const GRAVITY = 24;
 const JUMP_SPEED = 9;
@@ -49,6 +51,10 @@ const LAND_RADIUS = 6;
 export const BEAM_TIME = 1.9;
 export const BEAM_GATE = 12;
 const RETURN_HEIGHT = 22;
+// The special move's meter fills by this many times your power in harm done (and a little more for each foe felled).
+const SURGE_DAMAGE = 45;
+const SURGE_KILL = 0.03;
+let surgeRate = 1 / (10 * SURGE_DAMAGE);
 
 export type Team = 0 | 1;
 
@@ -98,6 +104,8 @@ export interface Player {
   deflects: number;
   /** Arriving or leaving by portal (nothing can touch you, and you can't fight, meanwhile). */
   travel: Travel | null;
+  /** The special move's meter (0..1: ready at 1), filled by the harm you do. */
+  surge: number;
 }
 
 /** Leaving Magacia ('out': pulled into the portal), beamed up off the field after falling ('up'), not on the field
@@ -168,6 +176,13 @@ export interface Unit {
   summoned: boolean;
   /** Seconds left reeling from a blow (a landing): it can't do anything. */
   stun: number;
+  /** Thrown through the air by a special move: how high off the ground, rising (or falling) how fast, seconds left
+      hanging at the top, and how fast it's carried along the ground. */
+  air: number;
+  vy: number;
+  hang: number;
+  kvx: number;
+  kvz: number;
 }
 
 export interface Projectile {
@@ -268,6 +283,11 @@ export interface Sim {
   lock: number | null;
   /** The portal you're travelling by, if there is one. */
   gate: Gate | null;
+  /** A special move playing (the world all but held while it does), what it has for the scene to show, and the
+      moment's feel (shake, flash...). */
+  cut: Cut | null;
+  cues: Cue[];
+  feel: Feel;
   time: number;
   random: () => number;
   nextId: number;
@@ -310,6 +330,7 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
     sputter: 0,
     deflects: 0,
     travel: null,
+    surge: 0,
   };
 }
 
@@ -320,7 +341,7 @@ const present = (p: Player) => p.down === 0 && !p.travel;
 export function makeHubSim(stats: BattleStats): Sim {
   const arena = makeHub();
   const gate: Gate | null = arena.portal ? { ...arena.portal, sky: false, power: 0, closing: false } : null;
-  return { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, time: 0, random: rng(1), nextId: 1 };
+  return { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(1), nextId: 1 };
 }
 
 function blocked(arena: Arena, x: number, z: number, radius: number): boolean {
@@ -388,6 +409,11 @@ function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, s
     chargeCd: 2,
     summoned: false,
     stun: 0,
+    air: 0,
+    vy: 0,
+    hang: 0,
+    kvx: 0,
+    kvz: 0,
   };
   sim.units.push(u);
   return u;
@@ -436,7 +462,8 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     loot: 0,
     feed: [],
   };
-  const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1 };
+  const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1 };
+  if (SPECIALS_READY) sim.player.surge = 1;
   // Your side is tougher on harder contracts too, but less so: the mage for hire should make the difference.
   const allyScale = Math.pow(contract.difficulty, 0.75);
   const [a, e] = arena.spawns;
@@ -495,6 +522,8 @@ function effect(sim: Sim, kind: EffectKind, element: Effect['element'], x: numbe
 function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, element: Effect['element']) {
   if (u.state === 'dead') return;
   u.hp -= amount;
+  // The harm you do fills your special move's meter (not the move's own, though).
+  if (fromPlayer && u.team === 1 && !sim.cut) sim.player.surge = Math.min(1, sim.player.surge + Math.min(amount, u.hp + amount) * surgeRate + (u.hp <= 0 ? SURGE_KILL : 0));
   u.flash = 0.18;
   if (element === 'frost') u.slow = 3.5;
   if (element === 'fire') {
@@ -523,7 +552,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
 
 function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
   const p = sim.player;
-  if (p.down > 0 || p.safe > 0 || p.travel || sim.battle?.result) return;
+  if (p.down > 0 || p.safe > 0 || p.travel || sim.battle?.result || sim.cut) return;
   let left = Math.max(1, amount - stats.ward);
   if (p.shield > 0) {
     const soaked = Math.min(p.shield, left);
@@ -776,6 +805,13 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     }
     p.lit = false;
     return [];
+  }
+
+  // The special move: once its meter is full, a press unleashes it.
+  surgeRate = (SPECIALS_READY ? 3 : 1) / (stats.power * SURGE_DAMAGE);
+  if (input.special) {
+    input.special = false;
+    if (sim.battle && !sim.battle.result && p.surge >= 1 && startCut(sim, stats, loadout, input.camYaw)) return [];
   }
 
   // Mana comes back on its own, except while the sword's lit: that drinks it instead.
@@ -1414,6 +1450,24 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   u.dodgeCd = Math.max(0, u.dodgeCd - dt);
   u.chargeCd = Math.max(0, u.chargeCd - dt);
   u.moving = false;
+  // Thrown by a special move: up, hanging at the top, and down, carried along; then reeling for a moment.
+  if (u.air > 0 || u.vy > 0) {
+    if (u.hang > 0 && u.vy <= 0) {
+      u.hang -= dt;
+      u.vy = 0;
+    } else u.vy -= GRAVITY * dt;
+    u.air = Math.max(0, u.air + u.vy * dt);
+    if (u.kvx || u.kvz) moveBody(arena, u, u.kvx * dt, u.kvz * dt, 0.45 * u.def.scale);
+    const drag = Math.exp(-1.2 * dt);
+    u.kvx *= drag;
+    u.kvz *= drag;
+    u.y = arena.heightAt(u.x, u.z) + u.air;
+    if (u.air === 0) {
+      u.vy = u.kvx = u.kvz = u.hang = 0;
+      if (u.state !== 'dead') u.stun = Math.max(u.stun, 0.6);
+    }
+    return;
+  }
   if (u.state === 'dead') {
     u.timer -= dt;
     // Fronts send in reinforcements while a side has any left.
@@ -1575,8 +1629,8 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
       fz = p.z;
     }
     const side = Math.sin(sim.time * 0.7 + u.uid * 1.7) > 0 ? 1 : -1;
-    const px = (-(tz - u.z) / td) * side;
-    const pz = ((tx - u.x) / td) * side;
+    const px = (-(tz - u.z) / (td || 1)) * side;
+    const pz = ((tx - u.x) / (td || 1)) * side;
     if (close < 5) {
       const d = close || 1;
       walk(sim, u, u.x + ((u.x - fx) / d) * 3 + px, u.z + ((u.z - fz) / d) * 3 + pz, 0, 1, dt);
@@ -1793,6 +1847,7 @@ function stepBattle(sim: Sim, b: Battle, dt: number): SimEvent[] {
 }
 
 export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
+  if (sim.cut) return stepCut(sim, input, stats, dt);
   const events: SimEvent[] = [];
   sim.time += dt;
   const p = sim.player;
@@ -1845,4 +1900,152 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   }
   input.interact = false;
   return events;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Special moves (see cutaway.ts and moves.ts).
+
+/** The special move your weapon gives you: the sword's, the grimoire's, or a staff's by its element. */
+export function specialFor(loadout: Loadout): string {
+  const w = STAFFS[loadout.staff];
+  return w.kind === 'sword' ? MOVE_OF.sword : w.kind === 'grimoire' ? MOVE_OF.grimoire : MOVE_OF[w.element];
+}
+
+const HERO_HEIGHT = 2.3;
+const MAX_CAUGHT = 12;
+
+/** Unleash your special move at the foe you're locked on to (or the one you're looking at, or the nearest in reach,
+    or the spot ahead if there's none). */
+export function startCut(sim: Sim, stats: BattleStats, loadout: Loadout, camYaw: number): boolean {
+  const p = sim.player;
+  const id = specialFor(loadout);
+  const def = cutDef(id);
+  if (!def || !present(p) || sim.cut) return false;
+  const foes = sim.units.filter((u) => u.team === 1 && u.state !== 'dead');
+  const dist = (u: Unit) => Math.hypot(u.x - p.x, u.z - p.z);
+  let target = lockedUnit(sim) ?? aimTarget(sim, camYaw, 0.6);
+  if (target && dist(target) > def.reach) target = null;
+  if (!target) target = foes.filter((u) => dist(u) <= def.reach).sort((a, b) => dist(a) - dist(b))[0] ?? null;
+  const ahead = { x: p.x - Math.sin(camYaw) * 8, z: p.z - Math.cos(camYaw) * 8 };
+  const ax = target ? target.x : ahead.x;
+  const az = target ? target.z : ahead.z;
+  const yaw = Math.atan2(ax - p.x, az - p.z);
+  const cx = def.around ? p.x : ax;
+  const cz = def.around ? p.z : az;
+  const caught = foes
+    .filter((u) => u === target || Math.hypot(u.x - cx, u.z - cz) <= def.area + 0.45 * u.def.scale)
+    .sort((a, b) => (a === target ? -1 : b === target ? 1 : Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz)))
+    .slice(0, MAX_CAUGHT);
+  const full = stats.power * def.worth;
+  const color = ELEMENT_COLOR_OF[STAFFS[loadout.staff].element];
+  sim.cut = {
+    id,
+    name: def.name,
+    element: STAFFS[loadout.staff].element,
+    color: STAFFS[loadout.staff].kind === 'sword' ? (STAFFS[loadout.staff].color ?? color) : color,
+    core: CORE_OF[STAFFS[loadout.staff].element],
+    key: sim.nextId++,
+    t: 0,
+    prev: 0,
+    dur: def.dur,
+    scale: 0.04,
+    px: p.x,
+    py: p.y,
+    pz: p.z,
+    ph: HERO_HEIGHT,
+    yaw,
+    ax,
+    ay: sim.arena.heightAt(ax, az),
+    az,
+    dist: Math.hypot(ax - p.x, az - p.z),
+    victims: caught.map((u) => ({ u, full, dealt: 0, hx: u.x, hy: u.y, hz: u.z, big: u.def.kind === 'boss', held: false, x: u.x, y: u.y, z: u.z, spin: 0, flat: false, scale: 1, iced: false })),
+    shot: emptyShot(),
+    props: emptyProps(),
+    lift: 0,
+    hidden: false,
+    blaze: 0,
+    dark: 0,
+    tint: '#07050f',
+    hits: 0,
+    dealt: 0,
+    total: false,
+    mem: [],
+  };
+  p.surge = 0;
+  p.casting = 0;
+  p.speed = 0;
+  p.vy = 0;
+  p.lunge = p.swingHit = 0;
+  p.yaw = yaw;
+  sim.projectiles = sim.projectiles.filter((m) => m.team !== 1); // what was coming at you is swept away
+  if (sim.battle) feed(sim.battle, `${def.name}!`);
+  return true;
+}
+
+const ELEMENT_COLOR_OF: Record<Element, string> = { fire: '#ff7a3d', frost: '#6fd3ff', storm: '#c79bff', arcane: '#ffe27a' };
+const CORE_OF: Record<Element, string> = { fire: '#fff1a8', frost: '#f2fcff', storm: '#ffffff', arcane: '#fffbe6' };
+
+/** A frame of a special move: the script runs on real time, the rest of the world at its pace (all but held). */
+function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEvent[] {
+  const c = sim.cut!;
+  const def = cutDef(c.id)!;
+  const p = sim.player;
+  input.cast = input.jump = input.blink = input.special = false;
+  input.spells.fill(false);
+  input.moveX = input.moveY = 0;
+  const kit: CutKit = {
+    hurt(u, amount, spare) {
+      if (u.state === 'dead') return 0;
+      const take = spare ? Math.min(amount, Math.max(0, Math.floor(u.hp) - 1)) : amount;
+      if (take <= 0) {
+        u.flash = 0.18;
+        return 0;
+      }
+      damageUnit(sim, u, take, true, c.element);
+      return take;
+    },
+    launch(u, vy, hang, kx, kz) {
+      u.vy = vy;
+      u.hang = hang;
+      u.kvx = kx;
+      u.kvz = kz;
+      u.air = Math.max(u.y - sim.arena.heightAt(u.x, u.z), 0.01);
+    },
+    ground: (x, z) => sim.arena.heightAt(x, z),
+  };
+  runCut(sim, kit, sim.cues, sim.feel, def, dt);
+  // A blow's flash on those caught passes in real time (the world's own clock is all but stopped).
+  for (const v of c.victims) v.u.flash = Math.max(0, v.u.flash - dt);
+  p.speed = 0;
+  p.onGround = true;
+  // Those it holds are where it says; everything else runs on, at its pace.
+  const w = dt * c.scale;
+  sim.time += w;
+  for (const v of c.victims) {
+    if (!v.held) continue;
+    v.u.x = v.x;
+    v.u.y = v.y;
+    v.u.z = v.z;
+    v.u.air = 0;
+    v.u.vy = 0;
+  }
+  const b = sim.battle;
+  if (b && w > 0) {
+    const held = new Set(c.victims.filter((v) => v.held).map((v) => v.u));
+    const crowd = crowding(sim);
+    for (const u of sim.units.slice()) {
+      if (held.has(u)) continue;
+      stepUnit(sim, u, stats, w, crowd);
+    }
+    stepProjectiles(sim, stats, w);
+  }
+  for (const e of sim.effects) e.age += w;
+  sim.effects = sim.effects.filter((e) => e.age < e.life);
+  if (c.t < c.dur) return [];
+  // Over: the world takes up where it was, and you're given a moment.
+  sim.cut = null;
+  p.y = sim.arena.heightAt(p.x, p.z);
+  p.safe = Math.max(p.safe, 0.8);
+  for (const v of c.victims) if (v.u.state !== 'dead' && v.u.air === 0) v.u.y = sim.arena.heightAt(v.u.x, v.u.z);
+  return [];
 }

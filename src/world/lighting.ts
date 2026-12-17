@@ -7,6 +7,7 @@ import { Palette, RIM_LIGHT } from './art';
 /** How many spell lights can shine at once. Fixed, so materials never need rebuilding as spells come and go. */
 const SPELL_LIGHTS = 3;
 const SUN_DISTANCE = 90;
+const TINT = new THREE.Color();
 
 /** A light to place this frame: where, what colour, how strong, and how far it reaches. */
 export interface Glow {
@@ -59,6 +60,9 @@ export class Lighting {
   private spells: THREE.PointLight[] = [];
   private flashes: Flash[] = [];
   private picks: Glow[] = [];
+  /** The day as it is, for the dark of a special move to fall over and lift from. */
+  private base: { lights: [THREE.Light, number][]; horizon: THREE.Color; top: THREE.Color; sun: THREE.Color; fog: THREE.Fog; bg: THREE.Color };
+  private dimmed = 0;
 
   constructor(scene: THREE.Scene, pal: Palette) {
     const [az, el] = pal.sunAt.map((d) => (d * Math.PI) / 180);
@@ -85,6 +89,7 @@ export class Lighting {
     fill.position.set(-this.sunDir.x, 0.6, -this.sunDir.z);
     const ambient = new THREE.HemisphereLight(pal.skyLight, pal.groundLight, pal.ambient);
     scene.add(this.sun, this.sun.target, fill, ambient);
+    const bg = scene.background as THREE.Color;
 
     for (let i = 0; i < SPELL_LIGHTS; i++) {
       const l = new THREE.PointLight('#ffffff', 0, 10, 2);
@@ -113,6 +118,36 @@ export class Lighting {
     this.sky.frustumCulled = false;
     this.sky.renderOrder = -10;
     scene.add(this.sky);
+    this.base = {
+      lights: [
+        [this.sun, this.sun.intensity],
+        [fill, fill.intensity],
+        [ambient, ambient.intensity],
+      ],
+      horizon: new THREE.Color(pal.horizon),
+      top: new THREE.Color(pal.skyTop),
+      sun: new THREE.Color(pal.sun),
+      fog: scene.fog as THREE.Fog,
+      bg,
+    };
+  }
+
+  /** The light going out of the world (0..1), the sky and the haze turning toward `tint`: only magic still shines. */
+  dim(k: number, tint: THREE.ColorRepresentation) {
+    if (k < 0.001 && this.dimmed < 0.001) return;
+    this.dimmed = k;
+    const b = this.base;
+    const [sun, fill, amb] = b.lights;
+    // (Deep enough at 0.8 or so that the light of the move itself is most of what there is.)
+    sun[0].intensity = sun[1] * Math.max(0.03, 1 - 1.15 * k);
+    fill[0].intensity = fill[1] * Math.max(0.15, 1 - 1.05 * k);
+    amb[0].intensity = amb[1] * Math.max(0.1, 1 - 1.1 * k);
+    const u = (this.sky.material as THREE.ShaderMaterial).uniforms;
+    (u.uHorizon.value as THREE.Color).copy(b.horizon).lerp(TINT.set(tint), k);
+    (u.uTop.value as THREE.Color).copy(b.top).lerp(TINT, k);
+    (u.uSun.value as THREE.Color).copy(b.sun).multiplyScalar(1 - k);
+    b.fog.color.copy(u.uHorizon.value as THREE.Color);
+    b.bg.copy(b.fog.color);
   }
 
   /** A burst of light that fades over `life` seconds. */

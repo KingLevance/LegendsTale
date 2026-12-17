@@ -11,6 +11,8 @@ import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
 import { BEAM_GATE, BEAM_TIME, Effect, PULL_TIME, Sim, Unit } from './sim';
 import { Rubble } from './rubble';
+import type { CutVictim } from './cutaway';
+import { CutStage } from './cutscene';
 import { Bolts, Particles } from './vfx';
 
 /** What the scene needs to know that the sim doesn't: colours. */
@@ -91,6 +93,8 @@ interface UnitView {
   deadFor: number;
   frameSkip: number;
   pendingDt: number;
+  /** Its size as built (a special move can shrink it). */
+  size: number;
 }
 
 interface BannerView {
@@ -249,6 +253,11 @@ export class WorldScene {
   private shift = 0;
   private tmp = new THREE.Vector3();
   private tmp2 = new THREE.Vector3();
+  /** Special moves: their cutaways, shown. */
+  private stage: CutStage;
+  private hooks = { anim: (who: 'hero' | number, clip: string, dur: number, hold: boolean) => this.cueAnim(who, clip, dur, hold), scorch: (x: number, z: number, r: number) => this.rubble?.scorch(x, z, r) };
+  private inCut = false;
+  private fov = 62;
 
   constructor(sim: Sim, look: Look, width: number, height: number) {
     const arena = sim.arena;
@@ -258,6 +267,7 @@ export class WorldScene {
     this.size = [width, height];
     this.particles.setScale(height, this.camera.fov);
     this.light = new Lighting(this.scene, pal);
+    this.stage = new CutStage(this.scene, this.camera);
 
     this.scene.add(this.buildGround(sim));
     if (arena.kind === 'hub') {
@@ -465,13 +475,14 @@ export class WorldScene {
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, u.uid),
     );
     if (body.rig) body.root.scale.setScalar(u.def.scale);
+    body.root.rotation.order = 'YXZ'; // (turned head over heels about its own side, by a special move)
     const bar = new THREE.Group();
     const fill = part(this.fx.bar, this.barMats[u.team]);
     fill.position.z = 0.01;
     bar.add(part(this.fx.bar, this.barBack), fill);
     bar.scale.setScalar(kind === 'boss' ? 3 : 1.1);
     this.scene.add(body.root, bar);
-    v = { body, bar, fill, state: '', flash: 0, deadFor: 0, frameSkip: u.uid % 3, pendingDt: 0 };
+    v = { body, bar, fill, state: '', flash: 0, deadFor: 0, frameSkip: u.uid % 3, pendingDt: 0, size: body.root.scale.x };
     this.units.set(u.uid, v);
     return v;
   }
@@ -665,6 +676,11 @@ export class WorldScene {
     this.clock += dt;
     const p = sim.player;
     const cam = this.camera;
+    // A special move: what its script asked for this frame, and the moment it's over.
+    const cut = sim.cut;
+    this.shake = Math.max(this.shake, this.stage.take(sim, dt, this.particles, this.light, this.hooks) * 0.75);
+    if (!cut && this.inCut) this.endCut();
+    this.inCut = !!cut;
 
     for (const o of this.spin) o.rotation.z += dt * 0.8;
     for (const [i, k] of this.keepers.entries()) {
@@ -710,6 +726,12 @@ export class WorldScene {
     const camY = Math.max(f.y + 1.7 + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8);
     cam.position.set(cx, camY, cz);
     cam.lookAt(f.x + cy * side - sy * 6 * (1 - up), f.y + 1.7 + (1 + 5 * this.upLook) * up, f.z - sy * side - cy * 6 * (1 - up));
+    // During a special move the script places the camera (and it glides back after).
+    const fov = this.stage.aim(sim, cam, dt);
+    if (Math.abs(fov - this.fov) > 0.05) {
+      this.fov = fov;
+      this.particles.setScale(this.size[1], fov);
+    }
     if (this.shake > 0.002) {
       const k = this.shake;
       cam.position.x += (Math.random() * 2 - 1) * k;
@@ -726,7 +748,9 @@ export class WorldScene {
     for (const u of sim.units) {
       const v = this.viewOf(u);
       seen.add(u.uid);
-      this.drawUnit(u, v, p, dt);
+      // In a cutaway the world all but stops; those caught in it move as it says.
+      const caught = cut?.victims.find((c) => c.u === u);
+      this.drawUnit(u, v, p, cut && !caught ? dt * cut.scale : dt, caught, !!cut);
     }
     for (const [uid, v] of this.units) {
       if (seen.has(uid)) continue;
@@ -735,8 +759,8 @@ export class WorldScene {
     }
 
     // --- The ring under whatever you're aiming at; or, when you've locked on, the lock marker.
-    const locked = !!aim && aim.uid === sim.lock;
-    this.aimRing.visible = !!aim && !locked;
+    const locked = !!aim && aim.uid === sim.lock && !cut;
+    this.aimRing.visible = !!aim && !locked && !cut;
     this.lockMarks.visible = this.lockGem.visible = locked;
     if (aim && locked) {
       const s = aim.def.scale * (1.05 + Math.sin(this.clock * 6) * 0.12);
@@ -814,8 +838,10 @@ export class WorldScene {
       slot.mesh.visible = !!e;
       if (e) this.drawEffect(slot, e);
     });
+    const cutGlows = this.stage.update(sim, cam, this.bolts, this.particles, dt, this.clock);
     this.bolts.end();
-    this.rubble?.update(dt, this.clock, p, (a) => (this.shake = Math.max(this.shake, a)), this.camera.position);
+    // (In a special move, whatever stands between the camera and what it's looking at steps aside.)
+    this.rubble?.update(dt, this.clock, cut ? { x: cut.shot.x, z: cut.shot.z } : p, (a) => (this.shake = Math.max(this.shake, a)), this.camera.position, !!cut);
     this.drawGates(sim, dt);
     this.particles.update(dt);
 
@@ -837,7 +863,10 @@ export class WorldScene {
     if (this.beamGlow > 0.02) glows.push({ x: p.x, y: p.y + 2, z: p.z, color: '#c9a8ff', power: 30 * this.beamGlow, reach: 10 });
     const g = sim.gate;
     if (g && g.power > 0.02) glows.push({ x: g.x, y: g.y, z: g.z, color: '#a46bff', power: g.sky ? 40 * this.gateOpen : 4 + 36 * g.power, reach: g.sky ? 30 : 9 });
-    this.light.update(dt, this.focus, cam.position, glows);
+    glows.push(...cutGlows);
+    const night = this.stage.darkness();
+    this.light.dim(night.k, night.tint);
+    this.light.update(dt, cut ? this.tmp2.set(cut.ax, cut.ay, cut.az) : this.focus, cam.position, glows);
 
     // --- Coins and motes left on the field.
     this.pickups.forEach((mesh, i) => {
@@ -872,8 +901,10 @@ export class WorldScene {
     // fight, then squashed flat for a moment by the landing.
     // After a fall: lifted off your feet, then drawn thin and up into the beam as you come apart into light.
     const fade = tr?.kind === 'up' ? smooth01((tr.t - 0.35) / 1.0) : 0;
-    h.root.visible = !(tr && (tr.kind === 'away' || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99));
-    h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0), p.z);
+    // In a special move: raised as it says, and gone when moving too fast to see.
+    const cut = sim.cut;
+    h.root.visible = !(tr && (tr.kind === 'away' || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden;
+    h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0), p.z);
     h.root.rotation.y = p.yaw + fade * fade * 5;
     const shrink = tr?.kind === 'out' ? 1 - 0.92 * tr.amount * tr.amount : 1;
     if (tr?.kind === 'land' && hs.travel === 'drop') hs.squash = 1;
@@ -919,9 +950,14 @@ export class WorldScene {
         ch.locomote(p.speed, !p.onGround);
       }
       ch.update(dt);
-      if (ch.blade) this.drawBlade(p, ch, dt);
-      // The staff glows, brighter and in the spell's colour as you cast.
+      if (ch.blade) this.drawBlade(p, ch, dt, cut?.blaze ?? 0);
+      // The staff glows, brighter and in the spell's colour as you cast (and blazes in a special move).
       hs.castGlow = Math.max(0, hs.castGlow - dt * 3);
+      if (cut && cut.blaze * 0.4 > hs.castGlow) {
+        hs.castGlow = cut.blaze * 0.4;
+        hs.castColor.set(cut.color);
+      }
+      if (ch.tipHalo) ch.tipHalo.visible = !cut; // (close up in a special move, its flat halo would show)
       if (ch.tip && ch.tipHalo) {
         const m = ch.tip.material as THREE.MeshBasicMaterial;
         m.color.copy(this.tipColor).lerp(hs.castColor, hs.castGlow);
@@ -952,7 +988,7 @@ export class WorldScene {
       m.emissive.set(shine > 0 ? '#e6d6ff' : p.flash > 0 ? '#ff2020' : '#000000');
       m.emissiveIntensity = shine > 0 ? shine : p.flash > 0 ? 0.3 : 0;
     }
-    const warded = p.shield > 0 || p.safe > 0.3;
+    const warded = (p.shield > 0 || p.safe > 0.3) && !sim.cut;
     this.ward.visible = warded;
     if (warded) {
       this.wardMat.uniforms.uTime.value = this.clock;
@@ -964,10 +1000,10 @@ export class WorldScene {
 
   /** The mana sword: the blade grows out of the hilt when lit (and gutters when it runs dry), hums, and leaves a ribbon
       of light behind a swing. */
-  private drawBlade(p: Sim['player'], ch: Character, dt: number) {
+  private drawBlade(p: Sim['player'], ch: Character, dt: number, blaze = 0) {
     const hs = this.heroState;
     const blade = ch.blade!;
-    const lit = p.lit && p.down === 0;
+    const lit = (p.lit || blaze > 0.05) && p.down === 0;
     hs.blade += ((lit ? 1 : 0) - hs.blade) * Math.min(1, (lit ? 16 : 10) * dt);
     if (lit && !hs.lit) {
       ch.root.updateMatrixWorld(true);
@@ -1169,7 +1205,7 @@ export class WorldScene {
     this.particles.emit({ x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, life: 0.18, size: 2.2, grow: 1.6, color: '#ffffff', fadeTo: color });
   }
 
-  private drawUnit(u: Unit, v: UnitView, p: Sim['player'], dt: number) {
+  private drawUnit(u: Unit, v: UnitView, p: Sim['player'], dt: number, caught?: CutVictim, cutting = false) {
     const cam = this.camera;
     const alive = u.state !== 'dead';
     const dist = Math.hypot(u.x - p.x, u.z - p.z);
@@ -1183,7 +1219,10 @@ export class WorldScene {
       body.root.visible = !gone;
       if (ch && !gone) {
         if (v.state !== 'dead') ch.whole('Death_A', 0.8, true);
-        body.root.position.y = u.y - Math.max(0, v.deadFor - 2.2) * 1.2 * u.def.scale;
+        // (Thrown by a special move, they fly before they lie.)
+        body.root.position.set(u.x, u.y - Math.max(0, v.deadFor - 2.2) * 1.2 * u.def.scale, u.z);
+        body.root.rotation.x = u.air > 0 ? -Math.min(1.2, u.air * 0.25) : 0;
+        body.root.scale.setScalar(v.size);
         ch.update(dt);
       }
       v.state = 'dead';
@@ -1192,6 +1231,9 @@ export class WorldScene {
     body.root.visible = true;
     body.root.position.set(u.x, u.y, u.z);
     body.root.rotation.y = u.yaw;
+    body.root.rotation.x = 0;
+    body.root.scale.setScalar(v.size);
+    if (caught) this.poseCaught(u, v, caught);
     if (ch) {
       if (v.state === 'dead') {
         v.deadFor = 0;
@@ -1224,12 +1266,13 @@ export class WorldScene {
     v.flash = u.flash;
     const wind = u.state === 'windup';
     for (const m of body.flash) {
-      if (u.flash > 0) m.emissive.set('#ff3030');
+      if (caught?.iced) m.emissive.set('#7fdcff');
+      else if (u.flash > 0) m.emissive.set('#ff3030');
       else if (wind && u.team === 1) m.emissive.set('#ff8a00');
       else if (u.slow > 0) m.emissive.set('#3aa8ff');
       else if (u.burn > 0) m.emissive.set('#ff5a10');
       else m.emissive.set('#000000');
-      m.emissiveIntensity = u.flash > 0 ? 0.5 : wind ? 0.3 + 0.2 * Math.sin(this.clock * 20) : 0.3;
+      m.emissiveIntensity = caught?.iced ? 0.8 : u.flash > 0 ? 0.5 : wind ? 0.3 + 0.2 * Math.sin(this.clock * 20) : 0.3;
     }
     // Burning and frozen foes show it.
     if (dt > 0 && dist < 40) {
@@ -1239,7 +1282,7 @@ export class WorldScene {
         this.particles.emit({ x: u.x + (Math.random() - 0.5) * u.def.scale, y: u.y + Math.random() * 1.8 * u.def.scale, z: u.z + (Math.random() - 0.5) * u.def.scale, life: 0.7, size: 0.22, color: '#ffffff', fadeTo: '#6fd3ff', gravity: 1 });
     }
     // Health bar over the head, facing the camera; hidden far away so the field stays readable.
-    v.bar.visible = dist <= 45 && (u.hp < u.maxHp || u.team === 1);
+    v.bar.visible = dist <= 45 && (u.hp < u.maxHp || u.team === 1) && !cutting;
     if (v.bar.visible) {
       v.bar.position.set(u.x, u.y + u.def.scale * 2.25 + 0.3, u.z);
       v.bar.quaternion.copy(cam.quaternion);
@@ -1247,6 +1290,32 @@ export class WorldScene {
       v.fill.scale.x = f;
       v.fill.position.x = -(1 - f) / 2;
     }
+  }
+
+  /** Someone caught in a special move: laid out, turned head over heels (about their middle), shrunk, as it says. */
+  private poseCaught(u: Unit, v: UnitView, c: CutVictim) {
+    const root = v.body.root;
+    root.scale.setScalar(v.size * c.scale);
+    const turn = c.spin + (c.flat ? -Math.PI / 2 : 0);
+    if (Math.abs(turn) < 1e-3) return;
+    root.rotation.x = turn;
+    // Turn about the middle, not the feet.
+    const m = u.def.scale * 1.1 * c.scale;
+    root.position.y += m - m * Math.cos(turn);
+    root.position.x -= Math.sin(u.yaw) * m * Math.sin(turn);
+    root.position.z -= Math.cos(u.yaw) * m * Math.sin(turn);
+  }
+
+  /** An animation a special move's script asked for, on the caster or someone caught. */
+  private cueAnim(who: 'hero' | number, clip: string, dur: number, hold: boolean) {
+    const ch = who === 'hero' ? this.hero.ch : this.units.get(who)?.body.ch;
+    ch?.whole(clip, dur, hold);
+  }
+
+  /** A special move is over: everyone comes out of the poses it held them in. */
+  private endCut() {
+    this.hero.ch?.release();
+    for (const v of this.units.values()) if (v.state !== 'dead') v.body.ch?.release();
   }
 
   /** How far back the camera can sit along its line from the hero before something tall gets in the way. */
@@ -1304,6 +1373,7 @@ export class WorldScene {
     Object.values(this.geo).forEach((g) => geos.add(g));
     Object.values(this.fx).forEach((g) => geos.add(g));
     this.particles.dispose();
+    this.stage.dispose();
     this.light.dispose();
     this.rubble?.dispose();
     this.bolts.dispose();

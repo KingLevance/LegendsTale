@@ -1,5 +1,5 @@
 /* Keyboard and mouse on the web: WASD to move, hold the mouse (or J) to fire the staff while dragging to look, 1/2/3
-   (or Q/E/R) for spells, Shift to blink, Space to jump, F to talk, arrow keys to look, wheel to zoom. Click a foe (or
+   (or Q/E/R) for spells, G (or V) for your special move once it's charged, Shift to blink, Space to jump, F to talk, arrow keys to look, wheel to zoom. Click a foe (or
    press T or Tab) to lock on to it; X lets go. Returns a function that removes the listeners. */
 import { Platform } from 'react-native';
 import { clampCamera } from './input';
@@ -23,6 +23,7 @@ export function attachKeyboard(runtime: WorldRuntime): () => void {
     if (e.code === 'Space') input.jump = true;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.blink = true;
     if (e.code === 'KeyF') input.interact = true;
+    if ((e.code === 'KeyG' || e.code === 'KeyV') && !e.repeat) input.special = true;
     if ((e.code === 'KeyT' || e.code === 'Tab') && !e.repeat) {
       e.preventDefault();
       runtime.cycleLock();
