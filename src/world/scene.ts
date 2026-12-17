@@ -13,7 +13,7 @@ import { CAMERA_DISTANCE } from './input';
 import { Character, CharacterKind, makeCharacter } from './characters';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
-import { BEAM_GATE, BEAM_TIME, Effect, PULL_TIME, Sim, Unit } from './sim';
+import { BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LOOK_UP, PULL_TIME, Sim, Unit } from './sim';
 import { Rubble } from './rubble';
 import type { CutVictim } from './cutaway';
 import { CutStage } from './cutscene';
@@ -217,6 +217,14 @@ export class WorldScene {
   /** 0..1: how far the camera has pulled back and up to watch you fall. */
   private dropView = 0;
   private spinView = 0;
+  /** The opening shot of a first drop: how much of the view is his (1) rather than the game's own camera (0), and how
+      far it's turned up at the sky (for the mist to part). */
+  private introWeight = 0;
+  private introSky = 0;
+  private introEye = new THREE.Vector3();
+  private introLook = new THREE.Vector3();
+  private tmp3 = new THREE.Vector3();
+  private introUp = 0;
   private mist: Mist | null = null;
   private water: THREE.Mesh | null = null;
   private paperMat = pageMaterial();
@@ -741,7 +749,9 @@ export class WorldScene {
     const f = this.focus;
     // Part-way down the drop the world slows and the camera swings once right round you, close in and level.
     const tr0 = p.travel;
-    const spin = tr0?.kind === 'drop' && tr0.spin !== undefined ? tr0.spin : -1;
+    // (On the first drop the camera waits below you for the turn: the opening shot hands over to it there.)
+    const introDrop = tr0?.kind === 'drop' && tr0.intro !== undefined;
+    const spin = tr0?.kind === 'drop' && tr0.spin !== undefined ? tr0.spin : introDrop ? 0 : -1;
     const hanging = spin >= 0 && spin < 1;
     this.spinView += ((hanging ? 1 : 0) - this.spinView) * Math.min(1, (hanging ? 3.5 : 6) * dt);
     const camYaw = input.camYaw + (spin >= 0 ? smooth01(spin) * Math.PI * 2 : 0);
@@ -761,7 +771,7 @@ export class WorldScene {
     const up = this.upView;
     const sv = this.spinView;
     // (Not a flat circle: on the way round it sinks below you and looks up, then climbs to look down as you dive.)
-    const spinPitch = spin >= 0 ? 0.1 - 0.5 * Math.sin(Math.PI * Math.min(1, spin / 0.8)) + 0.55 * smooth01((spin - 0.62) / 0.38) : 0.1;
+    const spinPitch = spin >= 0 ? -0.8 + 1.4 * smooth01((spin - 0.45) / 0.55) : 0.1;
     const pitch = (input.camPitch + (0.95 - input.camPitch) * this.dropView + (0.2 - input.camPitch) * up) * (1 - sv) + spinPitch * sv;
     const d = (this.camDistance + (13 - this.camDistance) * this.dropView) * (1 - sv) + 6.5 * sv;
     const side = Math.min(1.4, d * 0.14) * (1 - this.dropView) * (1 - up);
@@ -772,7 +782,13 @@ export class WorldScene {
     const ahead = 6 * (1 - up) * (1 - sv);
     cam.lookAt(f.x + cy * side - sy * ahead, f.y + 1.7 + (1 + 5 * this.upLook) * up - 0.5 * sv, f.z - sy * side - cy * ahead);
     // During a special move the script places the camera (and it glides back after).
-    const fov = this.stage.aim(sim, cam, dt);
+    let fov = this.stage.aim(sim, cam, dt);
+    // (The opening shot of the first drop takes the camera over, lens and all.)
+    const shot = this.introShot(sim, cam, fov);
+    if (shot !== fov || this.introWeight > 0) {
+      fov = cam.fov = shot;
+      cam.updateProjectionMatrix();
+    }
     if (Math.abs(fov - this.fov) > 0.05) {
       this.fov = fov;
       this.particles.setScale(this.size[1], fov);
@@ -801,6 +817,16 @@ export class WorldScene {
       if (seen.has(uid)) continue;
       this.scene.remove(v.body.root, v.bar);
       this.units.delete(uid);
+    }
+    // (No health bars in the opening shot: through the long lens they'd fill the sky.)
+    if (this.introWeight > 0.15) for (const v of this.units.values()) v.bar.visible = false;
+    if (this.introWeight > 0.15 && sim.witness !== null) {
+      const v = this.units.get(sim.witness);
+      if (v) {
+        // ...and he tips his head back to stare up at the sky.
+        const head = v.body.root.getObjectByName('head');
+        if (head && this.introUp > 0) head.rotation.x -= 0.75 * this.introUp;
+      }
     }
 
     // --- The ring under whatever you're aiming at; or, when you've locked on, the lock marker.
@@ -911,9 +937,10 @@ export class WorldScene {
     glows.push(...cutGlows);
     const night = this.stage.darkness();
     this.light.dim(night.k, night.tint);
-    this.light.update(dt, cut ? this.tmp2.set(cut.ax, cut.ay, cut.az) : this.focus, cam.position, glows);
+    this.light.update(dt, cut ? this.tmp2.set(cut.ax, cut.ay, cut.az) : this.introWeight > 0.5 ? this.introEye : this.focus, cam.position, glows);
     // The haze closes the view in (thinning as the camera goes up); nothing past it is drawn at all.
-    const seeing = this.light.reach(cam.position.y - sim.arena.heightAt(cam.position.x, cam.position.z));
+    // (Looking up from the ground at the portal, the mist parts enough to see it and you come out of it.)
+    const seeing = this.light.reach(cam.position.y - sim.arena.heightAt(cam.position.x, cam.position.z), 140 * this.introSky);
     const far = Math.min(400, seeing + 25);
     if (Math.abs(cam.far - far) > 1) {
       cam.far = far;
@@ -956,7 +983,8 @@ export class WorldScene {
     const fade = tr?.kind === 'up' ? smooth01((tr.t - 0.35) / 1.0) : 0;
     // In a special move: raised as it says, and gone when moving too fast to see.
     const cut = sim.cut;
-    h.root.visible = !(tr && (tr.kind === 'away' || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden;
+    const waiting = tr?.kind === 'drop' && tr.intro !== undefined && tr.intro < INTRO_TIME;
+    h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden;
     h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0), p.z);
     h.root.rotation.y = p.yaw + fade * fade * 5;
     const shrink = tr?.kind === 'out' ? 1 - 0.92 * tr.amount * tr.amount : 1;
@@ -1199,7 +1227,8 @@ export class WorldScene {
       const sg = this.skyGate;
       sg.group.visible = k > 0.01;
       sg.group.position.set(g.x, g.y, g.z);
-      sg.group.scale.setScalar(0.05 + k);
+      // (The first arrival's portal is a great tear in the sky, to be seen from the ground.)
+      sg.group.scale.setScalar((0.05 + k) * (sim.player.travel?.intro !== undefined ? 3 : 1));
       sg.group.rotation.y = this.clock * 0.4;
       sg.face.uniforms.uTime.value = this.clock;
       sg.face.uniforms.uPower.value = 0.5 + 0.5 * k;
@@ -1413,6 +1442,66 @@ export class WorldScene {
       if (Math.abs(ox * dz - oz * dx) < r) best = Math.min(best, Math.max(3.5, along - r));
     }
     return best;
+  }
+
+  /** The first drop, seen first through the eyes of one of your soldiers: he's fighting; he stops and looks up; the
+      portal tears open far overhead and you fall out of it; the view zooms in on you as you come down, then flies up
+      to meet you, underneath, for the slow turn in the air. Returns the field of view. */
+  private introShot(sim: Sim, cam: THREE.PerspectiveCamera, fov: number): number {
+    const p = sim.player;
+    const tr = p.travel;
+    const intro = tr?.kind === 'drop' ? tr.intro : undefined;
+    if (intro === undefined) {
+      this.introWeight = this.introSky = this.introUp = 0;
+      return fov;
+    }
+    const ground = sim.arena.heightAt(p.x, p.z);
+    const falling = intro >= INTRO_TIME;
+    const height = p.y - ground;
+    // Through his eyes until you're well on your way down; then the view rises to meet you as the turn begins.
+    const w = falling ? 1 - smooth01((DROP_HEIGHT - 26 - height) / 16) : 1;
+    this.introWeight = w;
+    if (w <= 0) {
+      this.introSky = 0;
+      return fov;
+    }
+    // Over his shoulder (kept where it was if he falls): behind, a little to the right, at head height. As he looks up
+    // it sinks to his back and tips up with him.
+    const u = sim.witness !== null ? sim.units.find((o) => o.uid === sim.witness) : undefined;
+    const upK = smooth01((intro - LOOK_UP) / 1.3);
+    if (u && u.state !== 'dead') {
+      const s = u.def.scale;
+      const fx = Math.sin(u.yaw);
+      const fz = Math.cos(u.yaw);
+      const back = (1.6 - 0.6 * upK) * s;
+      const right = (0.6 + 0.7 * upK) * s;
+      this.introEye.set(u.x - fx * back + fz * right, u.y + (2.25 - 0.6 * upK) * s, u.z - fz * back - fx * right);
+    } else if (intro < 0.05) this.introEye.set(p.x + 7, ground + 1.8, p.z + 7);
+    // What he's looking at: his foe, then (stopping, looking up) the sky where the portal opens, then you.
+    const foe = u?.target && u.target !== 'player' ? u.target : null;
+    const fight = foe ? this.tmp.set(foe.x, foe.y + 1.3 * foe.def.scale, foe.z) : this.tmp.set(this.introEye.x + Math.sin(u?.yaw ?? 0) * 4, this.introEye.y - 0.2, this.introEye.z + Math.cos(u?.yaw ?? 0) * 4);
+    const sky = this.tmp2.set(p.x, ground + DROP_HEIGHT + 1, p.z);
+    const look = this.introLook.copy(fight).lerp(sky, upK);
+    if (falling) look.set(p.x, p.y + 1, p.z);
+    // A hand-held sway in the thick of it, stilling as he stares.
+    const sway = (1 - upK) * 0.06;
+    const eye = this.tmp3.copy(this.introEye);
+    eye.x += Math.sin(this.clock * 7.3) * sway;
+    eye.y += Math.sin(this.clock * 9.1) * sway;
+    this.introSky = falling ? w : upK;
+    this.introUp = falling ? 1 : upK;
+    // Zoom: a wide lens on the fight, a long one as he looks up, longer still on you as you fall.
+    const zoomed = falling ? 15 : 58 - 40 * upK;
+    if (w >= 1) {
+      cam.position.copy(eye);
+      cam.lookAt(look);
+      return zoomed;
+    }
+    // Rising to meet you: from his eyes to the camera's place below you, looking at you all the way.
+    const k = smooth01(1 - w);
+    cam.position.lerpVectors(eye, cam.position, k);
+    cam.lookAt(look);
+    return zoomed + (fov - zoomed) * k;
   }
 
   /** Before the first frame: everything a fight shows later (the special moves' props and effects, and their pictures)

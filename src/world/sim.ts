@@ -58,6 +58,11 @@ export const DROP_HEIGHT = 90;
 // Part-way down the first drop, time all but stops while the camera circles you (SPIN_TIME seconds, from SPIN_AT above
 // the ground), then you dive the rest of the way at full tilt.
 export const SPIN_TIME = 3.0;
+// The arrival, first seen through one of your soldiers' eyes: he fights on a moment, stops and looks up (LOOK_UP in),
+// the portal tears open overhead (GATE_OPEN in), and you fall out of it (INTRO_TIME in).
+export const LOOK_UP = 1.4;
+export const GATE_OPEN = 2.0;
+export const INTRO_TIME = 3.6;
 const SPIN_AT = 46;
 const SPIN_PACE = 0.12;
 /** Seconds over which the dive (and the world's clock) gets back up to speed afterwards. */
@@ -140,6 +145,8 @@ export interface Travel {
   spin?: number;
   /** Seconds since the turn ended and the dive began. */
   dive?: number;
+  /** The first drop opens on the fight from one of your soldiers' eyes: seconds into that, before you fall. */
+  intro?: number;
 }
 
 /** A portal: Magacia's beside the board (upright), or one torn open in the sky over a fight. `power` 0..1 is how
@@ -318,6 +325,8 @@ export interface Sim {
   nextId: number;
   /** How much harm you've been doing lately (it fades): the more, the more of them come after you. */
   menace: number;
+  /** The soldier of yours whose eyes the arrival is first seen through (he stops fighting to look up). */
+  witness: number | null;
 }
 
 function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
@@ -368,7 +377,7 @@ const present = (p: Player) => p.down === 0 && !p.travel;
 export function makeHubSim(stats: BattleStats): Sim {
   const arena = makeHub();
   const gate: Gate | null = arena.portal ? { ...arena.portal, sky: false, power: 0, closing: false } : null;
-  return { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(1), nextId: 1, menace: 0 };
+  return { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(1), nextId: 1, menace: 0, witness: null };
 }
 
 function blocked(arena: Arena, x: number, z: number, radius: number): boolean {
@@ -496,7 +505,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     loot: 0,
     feed: [],
   };
-  const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1, menace: 0 };
+  const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1, menace: 0, witness: null };
   if (SPECIALS_READY) sim.player.surge = 1;
   // Your side is tougher on harder contracts too, but less so: the mage for hire should make the difference.
   const allyScale = Math.pow(contract.difficulty, 0.75);
@@ -1135,6 +1144,17 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
   p.speed = 0;
   p.casting = 0;
   p.swingHit = p.lunge = 0;
+  if (tr.kind === 'drop' && tr.intro !== undefined && tr.intro < INTRO_TIME) {
+    // Held in the sky, unseen, while the scene sets: the portal opens a moment before you come through.
+    tr.intro += dt;
+    tr.t = 0;
+    p.vy = 0;
+    if (!sim.gate && tr.intro >= GATE_OPEN) {
+      const ground = arena.heightAt(p.x, p.z);
+      sim.gate = { x: p.x, y: ground + DROP_HEIGHT + 2, z: p.z, yaw: 0, sky: true, power: 1, closing: false };
+    }
+    return [];
+  }
   switch (tr.kind) {
     case 'up': {
       // Up the beam and gone: the portal shuts behind you, and you wait out the rest of being down.
@@ -1223,6 +1243,7 @@ function land(sim: Sim, stats: BattleStats, back = false) {
   const p = sim.player;
   const damage = stats.power * (back ? 2 : 4);
   p.travel = { kind: 'land', t: 0, amount: 0, x0: p.x, z0: p.z };
+  sim.witness = null;
   p.safe = back ? 2 : 0.3; // and the landing itself (0.6s) can't be touched
   if (sim.gate) sim.gate.closing = true;
   effect(sim, 'land', 'storm', p.x, p.y + 0.5, p.z, LAND_RADIUS, 0.9);
@@ -1332,8 +1353,24 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
   const at = freeSpot(sim.arena, hot.x, hot.z, PLAYER_RADIUS);
   const ground = sim.arena.heightAt(at.x, at.z);
   Object.assign(p, { x: at.x, z: at.z, y: ground + DROP_HEIGHT, vy: 0, onGround: false, yaw: Math.PI });
-  p.travel = { kind: 'drop', t: 0, amount: 0, x0: at.x, z0: at.z };
-  sim.gate = { x: at.x, y: ground + DROP_HEIGHT + 2, z: at.z, yaw: 0, sky: true, power: 1, closing: false };
+  p.travel = { kind: 'drop', t: 0, amount: 0, x0: at.x, z0: at.z, intro: 0 };
+  // (The portal opens part-way through the opening shot.)
+  sim.gate = null;
+  // Whose eyes it's seen through: one of yours in the thick of it, as near where you'll land as can be.
+  let best: Unit | null = null;
+  let bd = Infinity;
+  for (const u of sim.units) {
+    if (u.team !== 0 || u.state === 'dead' || u.def.ranged || !u.target || u.target === 'player') continue;
+    // (Not right under a banner: its pole would cut across the view up at the sky.)
+    // Nor under a tree: looking almost straight up, its crown would fill the view.
+    const overhead = sim.arena.obstacles.some((o) => !o.broken && o.h >= 2.5 && Math.hypot(o.x - u.x, o.z - u.z) < (o.kind === 'tree' ? 1.5 * o.s : o.r) + 2.5);
+    const d = Math.hypot(u.x - at.x, u.z - at.z) + (sim.battle?.points.some((pt) => Math.hypot(pt.x - u.x, pt.z - u.z) < 6) ? 20 : 0) + (overhead ? 40 : 0);
+    if (d < bd && d > 3) {
+      bd = d;
+      best = u;
+    }
+  }
+  sim.witness = best ? best.uid : null;
 }
 
 /** How likely each kind is to hop aside from a missile it sees coming (skeletons are nimble; champions and bosses don't bother). */
@@ -1666,6 +1703,14 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   const boss = u.def.kind === 'boss';
   const radius = 0.45 * u.def.scale;
   const done = () => (u.y = arena.heightAt(u.x, u.z));
+
+  // --- The soldier you arrive through: once he's seen the portal he stands and stares until you're down.
+  const intro = p.travel?.kind === 'drop' ? p.travel.intro : undefined;
+  if (sim.witness === u.uid && intro !== undefined && intro >= LOOK_UP) {
+    if (u.state !== 'move') u.state = 'move'; // (the swing he was in the middle of is forgotten)
+    u.yaw = Math.atan2(p.x - u.x, p.z - u.z);
+    return done();
+  }
 
   // --- Knocked reeling: nothing at all until it passes.
   if (u.stun > 0) {

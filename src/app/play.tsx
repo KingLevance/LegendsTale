@@ -2,7 +2,7 @@
    Each is its own world; accepting a contract or returning from one swaps the world out. */
 import { Redirect, router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Animated, Platform, StyleSheet, View } from 'react-native';
+import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { BattleHud, HubHud } from '../components/Hud';
 import { MoveBanner } from '../components/MoveBanner';
 import { PayoutPanel, StationPanel } from '../components/Panels';
@@ -21,6 +21,23 @@ import { Mode, WorldRuntime } from '../world/runtime';
 import type { Look } from '../world/scene';
 
 const NATIVE = Platform.OS !== 'web';
+
+/** Black bars top and bottom while the arrival's opening shot plays. */
+function Letterbox({ on }: { on: boolean }) {
+  const { height } = useWindowDimensions();
+  const [k] = useState(() => new Animated.Value(on ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(k, { toValue: on ? 1 : 0, duration: on ? 300 : 600, useNativeDriver: NATIVE }).start();
+  }, [k, on]);
+  const bar = Math.round(height * 0.1);
+  const slide = (from: number) => ({ transform: [{ translateY: k.interpolate({ inputRange: [0, 1], outputRange: [from, 0] }) }] });
+  return (
+    <>
+      <Animated.View pointerEvents="none" style={[styles.bar, { top: 0, height: bar }, slide(-bar)]} />
+      <Animated.View pointerEvents="none" style={[styles.bar, { bottom: 0, height: bar }, slide(bar)]} />
+    </>
+  );
+}
 
 const slotSpells = (state: GameState) => state.hero.loadout.spells.map((id) => (id ? SPELLS[id] : { cooldown: 0, mana: Infinity }));
 
@@ -95,10 +112,11 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       <GameCanvas key={world.id} runtime={runtime} look={look} />
       <TouchControls key={world.id} input={runtime.input} hud={hud} spellIcons={spellIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.cycleLock()} lookOnly={wardrobe} />
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
-      {contract ? !hud.cut && <BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /> : !hud.travel && !wardrobe && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} />}
+      {contract ? !hud.cut && !hud.intro && <BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /> : !hud.travel && !wardrobe && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} />}
       {wardrobe && <Wardrobe state={state} dispatch={dispatch} onClose={() => setWardrobe(false)} />}
       {panel && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} />}
       {payout && <PayoutPanel payout={payout} onDone={home} />}
+      {contract && <Letterbox on={hud.intro} />}
       <Animated.View pointerEvents="none" style={[styles.whiteout, { opacity: whiteout }]} />
     </View>
   );
@@ -112,5 +130,6 @@ export default function PlayScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg, overflow: 'hidden', touchAction: 'none' } as object,
+  bar: { position: 'absolute', left: 0, right: 0, backgroundColor: '#000' },
   whiteout: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: '#f4ecff' },
 });

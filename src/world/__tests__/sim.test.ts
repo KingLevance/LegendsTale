@@ -477,7 +477,20 @@ describe('travel by portal', () => {
     const p = sim.player;
     expect(p.travel?.kind).toBe('drop');
     expect(p.y - sim.arena.heightAt(p.x, p.z)).toBeGreaterThan(30);
+    // First it's seen through one of your soldiers' eyes: he's fighting, then stops to look up as the portal opens.
+    expect(p.travel?.intro).toBe(0);
+    const witness = sim.units.find((u) => u.uid === sim.witness)!;
+    expect(witness.team).toBe(0);
+    expect(witness.target).not.toBeNull();
+    expect(sim.gate).toBeNull();
+    run(sim, makeInput(), 2.5);
     expect(sim.gate?.sky).toBe(true);
+    run(sim, makeInput(), 1.2);
+    // (Standing and staring up at you: not walking, not swinging; facing you, give or take the crowd shoving him.)
+    expect(witness.moving).toBe(false);
+    expect(witness.state).not.toBe('windup');
+    expect(Math.abs(Math.atan2(Math.sin(witness.yaw - Math.atan2(p.x - witness.x, p.z - witness.z)), 1))).toBeLessThan(0.05);
+    // And you come through.
     // Nobody can target you in the air.
     run(sim, makeInput(), 1);
     expect(sim.units.some((u) => u.target === 'player')).toBe(false);
@@ -489,7 +502,7 @@ describe('travel by portal', () => {
     let landed = false;
     let slowest = Infinity;
     let hung = 0;
-    for (let i = 0; i < 30 * 14 && !landed; i++) {
+    for (let i = 0; i < 30 * 20 && !landed; i++) {
       Object.assign(foe, { x: p.x + 2, z: p.z });
       const y0 = p.y;
       step(sim, makeInput(), stats, loadout, 1 / 30);

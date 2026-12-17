@@ -41,6 +41,8 @@ export interface HudSnapshot {
   travel: 'out' | 'drop' | null;
   /** The mana sword's blade is lit (and drinking mana). */
   lit: boolean;
+  /** The opening shot of a first drop and the slow turn after it are playing (letterboxed, no HUD). */
+  intro: boolean;
   /** The special move: how full its meter is (ready at 1), its name, and while it plays, its cutaway's count. */
   surge: number;
   special: string;
@@ -301,6 +303,7 @@ export class WorldRuntime {
       lock: ((u) => (u ? { name: u.def.name, hp: Math.ceil(u.hp), maxHp: u.maxHp } : null))(lockedUnit(this.sim)),
       travel: p.travel?.kind === 'out' || p.travel?.kind === 'away' ? 'out' : p.travel?.kind === 'drop' ? 'drop' : null,
       lit: p.lit,
+      intro: p.travel?.kind === 'drop' && p.travel.intro !== undefined && (p.travel.spin === undefined || p.travel.spin < 1),
       surge: p.surge,
       special: b ? (cutDef(specialFor(this.loadout))?.name ?? '') : '',
       cut: ((c) => (c ? { key: c.key, name: c.name, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
