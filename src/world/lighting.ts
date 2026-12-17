@@ -157,13 +157,14 @@ export class Lighting {
     b.bg.copy(b.fog.color);
   }
 
-  /** The haze thins the higher the camera is off the ground (falling in from the sky, you see the field below come up
-      out of the mist). Returns how far anything can be seen. */
+  /** The haze thins a little the higher the camera is off the ground (so falling in, the field below comes up out of the
+      mist), but never so far that the shores show: from any height the island seems to go on into the mist. Returns how
+      far anything can be seen. */
   reach(height: number): number {
     const fog = this.base.fog;
     const lift = Math.max(0, height - 8);
-    fog.near = this.reachOf[0] + lift * 0.8;
-    fog.far = this.reachOf[1] + lift * 1.7;
+    fog.near = this.reachOf[0] + Math.min(10, lift * 0.3);
+    fog.far = this.reachOf[1] + Math.min(22, lift * 0.45);
     return fog.far;
   }
 
