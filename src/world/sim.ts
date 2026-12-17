@@ -54,6 +54,8 @@ export const DROP_HEIGHT = 90;
 export const SPIN_TIME = 3.0;
 const SPIN_AT = 46;
 const SPIN_PACE = 0.12;
+/** Seconds over which the dive (and the world's clock) gets back up to speed afterwards. */
+const DIVE_EASE = 1.1;
 const LAND_RADIUS = 6;
 // Falling in battle: you come apart into light and are drawn up a beam into a portal overhead (BEAM_TIME), wait out the
 // rest of RESPAWN up there, then drop back in through a portal over your side's muster point, from lower down.
@@ -130,6 +132,8 @@ export interface Travel {
   height?: number;
   /** The first drop's slow turn in mid-air: how far through it (0..1), once it's begun. */
   spin?: number;
+  /** Seconds since the turn ended and the dive began. */
+  dive?: number;
 }
 
 /** A portal: Magacia's beside the board (upright), or one torn open in the sky over a fight. `power` 0..1 is how
@@ -1178,7 +1182,9 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
           p.yaw += Math.atan2(Math.sin(Math.atan2(wx, wz) - p.yaw), Math.cos(Math.atan2(wx, wz) - p.yaw)) * Math.min(1, 5 * dt);
         }
         // After the turn: straight down, faster and faster.
-        p.vy = tr.spin === 1 ? Math.max(-70, p.vy - 90 * dt) : p.y - ground < 7 ? Math.min(p.vy, -32) : Math.max(-24, p.vy - GRAVITY * 0.6 * dt);
+        if (tr.spin === 1) tr.dive = (tr.dive ?? 0) + dt;
+        // (Gathering speed gently at first, then harder: no lurch out of the hang.)
+        p.vy = tr.spin === 1 ? Math.max(-70, p.vy - (6 + 110 * smooth(Math.min(1, tr.dive! / DIVE_EASE))) * dt) : p.y - ground < 7 ? Math.min(p.vy, -32) : Math.max(-24, p.vy - GRAVITY * 0.6 * dt);
       }
       p.y += p.vy * dt;
       if (p.y <= ground) {
@@ -1911,8 +1917,12 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   }
   events.push(...stepPlayer(sim, input, stats, loadout, dt));
   // While you hang in the air on the way in, the fight below all but stops.
-  const hang = p.travel?.kind === 'drop' && p.travel.spin !== undefined && p.travel.spin < 1;
-  if (hang) dt *= SPIN_PACE;
+  // (It slows into the hang over a moment, and picks up again as you dive, rather than snapping either way.)
+  const tr = p.travel;
+  if (tr?.kind === 'drop' && tr.spin !== undefined) {
+    const k = tr.spin < 1 ? 1 - smooth(Math.min(1, (tr.spin * SPIN_TIME) / 0.5)) : smooth(Math.min(1, (tr.dive ?? 0) / DIVE_EASE));
+    dt *= SPIN_PACE + (1 - SPIN_PACE) * k;
+  }
 
   if (b && !over) {
     const crowd = crowding(sim);

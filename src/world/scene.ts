@@ -760,7 +760,9 @@ export class WorldScene {
     this.upLook += (gone - this.upLook) * Math.min(1, 4 * dt);
     const up = this.upView;
     const sv = this.spinView;
-    const pitch = (input.camPitch + (0.95 - input.camPitch) * this.dropView + (0.2 - input.camPitch) * up) * (1 - sv) + 0.06 * sv;
+    // (Not a flat circle: on the way round it sinks below you and looks up, then climbs to look down as you dive.)
+    const spinPitch = spin >= 0 ? 0.1 - 0.5 * Math.sin(Math.PI * Math.min(1, spin / 0.8)) + 0.55 * smooth01((spin - 0.62) / 0.38) : 0.1;
+    const pitch = (input.camPitch + (0.95 - input.camPitch) * this.dropView + (0.2 - input.camPitch) * up) * (1 - sv) + spinPitch * sv;
     const d = (this.camDistance + (13 - this.camDistance) * this.dropView) * (1 - sv) + 6.5 * sv;
     const side = Math.min(1.4, d * 0.14) * (1 - this.dropView) * (1 - up);
     const cx = f.x + sy * Math.cos(pitch) * d + cy * side;
