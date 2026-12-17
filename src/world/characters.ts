@@ -24,8 +24,63 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 
 export const CHARACTER_MODELS: ModelName[] = [...new Set(Object.values(MODEL_OF))];
 
-/** The models are 2.6 units tall without hats; the game's figures about 2.1. */
+/** The models are 2.6 units tall without hats; the game's figures about 2.1 (a little more once stretched, below). */
 const MODEL_SCALE = 0.8;
+
+/** How the bodies are stretched from the models' own chibi build: legs and torso longer, head smaller (1 = as made). */
+export interface Proportions {
+  legs: number;
+  torso: number;
+  head: number;
+}
+export const PROPORTIONS: Proportions = { legs: 1.5, torso: 1.15, head: 0.85 };
+// Tests and previews can try other proportions without a rebuild.
+const proportions = (): Proportions => (globalThis as { __PROPORTIONS?: Proportions }).__PROPORTIONS ?? PROPORTIONS;
+
+interface Stretch {
+  hips: THREE.Object3D;
+  /** Each leg's thigh, shin and foot. */
+  legs: [THREE.Object3D, THREE.Object3D, THREE.Object3D][];
+  /** The part of a leg's reach that the stretch added. */
+  extra: number;
+}
+
+/** Stretch a body's bones (the clips only turn and move them, never scale them). */
+function reshape(body: THREE.Object3D, pr: Proportions): Stretch | null {
+  if (pr.legs === 1 && pr.torso === 1 && pr.head === 1) return null;
+  const bone = (n: string) => body.getObjectByName(n);
+  const hips = bone('hips');
+  const legs: Stretch['legs'] = [];
+  for (const side of ['l', 'r']) {
+    const [thigh, shin, foot] = [bone(`upperleg${side}`), bone(`lowerleg${side}`), bone(`foot${side}`)];
+    if (!thigh || !shin || !foot) return null;
+    // The thigh's stretch carries down the shin; the foot is put back to its own size.
+    thigh.scale.set(1, pr.legs, 1);
+    foot.scale.set(1, 1 / pr.legs, 1);
+    legs.push([thigh, shin, foot]);
+  }
+  if (!hips) return null;
+  bone('spine')?.scale.set(1, pr.torso, 1);
+  bone('head')?.scale.set(pr.head, pr.head / pr.torso, pr.head);
+  return { hips, legs, extra: 1 - 1 / pr.legs };
+}
+
+const top = new THREE.Vector3();
+const ankle = new THREE.Vector3();
+/** How far to raise the hips this frame so the longer legs stand where the clip put the feet: the extra reach of the
+    leg that hangs lowest. Standing, that's the whole of it; crouched or lying down, little or none. */
+function liftFor(s: Stretch): number {
+  s.hips.updateMatrix();
+  let drop = 0;
+  for (const [thigh, shin, foot] of s.legs) {
+    thigh.updateMatrix();
+    shin.updateMatrix();
+    top.copy(thigh.position).applyMatrix4(s.hips.matrix);
+    ankle.copy(foot.position).applyMatrix4(shin.matrix).applyMatrix4(thigh.matrix).applyMatrix4(s.hips.matrix);
+    drop = Math.max(drop, top.y - ankle.y);
+  }
+  return drop * s.extra;
+}
 
 /**
  * Where each model's cloth colour sits in its texture (a grid of colour swatches, 8 across and 4 down: u0, v0, u1, v1).
@@ -300,6 +355,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const root = new THREE.Group();
   const body = cloneSkinned(prep.scene) as THREE.Group;
   body.scale.setScalar(MODEL_SCALE);
+  const stretch = reshape(body, proportions());
   root.add(body);
   root.scale.setScalar(opts.scale ?? 1);
 
@@ -359,6 +415,13 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const lower = new Layer(actionsOf(prep.lower));
   let base = '';
   let baseSpeed = 1;
+  // The clips set the hips' height each frame (or leave it): take off our lift, let them, then put it back.
+  let lifted = 0;
+  const tick = (dt: number) => {
+    if (stretch) stretch.hips.position.y -= lifted;
+    mixer.update(dt);
+    if (stretch) stretch.hips.position.y += (lifted = liftFor(stretch));
+  };
 
   const ch: Character = {
     root,
@@ -414,12 +477,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     update(dt) {
       upper.busy -= dt;
       lower.busy -= dt;
-      mixer.update(dt);
+      tick(dt);
     },
   };
   // Not everyone in step.
   ch.locomote(0, false);
-  mixer.update((opts.seed ?? 0) % 1.07);
+  tick((opts.seed ?? 0) % 1.07);
   return ch;
 }
 
