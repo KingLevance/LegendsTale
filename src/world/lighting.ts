@@ -63,14 +63,21 @@ export class Lighting {
   /** The day as it is, for the dark of a special move to fall over and lift from. */
   private base: { lights: [THREE.Light, number][]; horizon: THREE.Color; top: THREE.Color; sun: THREE.Color; fog: THREE.Fog; bg: THREE.Color };
   private dimmed = 0;
+  /** Where the haze starts and where it's thickest, at ground level. */
+  private reachOf: [number, number];
 
   constructor(scene: THREE.Scene, pal: Palette) {
     const [az, el] = pal.sunAt.map((d) => (d * Math.PI) / 180);
     this.sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     this.exposure = pal.exposure;
 
-    scene.background = new THREE.Color(pal.horizon);
-    scene.fog = new THREE.Fog(pal.horizon, pal.fog[0], pal.fog[1]);
+    // A misty battlefield: the haze comes in close, and the sky fades into the same mist at the horizon.
+    const horizon = pal.mist?.color ?? pal.horizon;
+    const top = pal.mist ? new THREE.Color(pal.skyTop).lerp(new THREE.Color(pal.mist.color), 0.3) : new THREE.Color(pal.skyTop);
+    const [near, far] = pal.mist ? [pal.mist.near, pal.mist.far] : pal.fog;
+    this.reachOf = [near, far];
+    scene.background = new THREE.Color(horizon);
+    scene.fog = new THREE.Fog(horizon, near, far);
     RIM_LIGHT.value.set(pal.rim).multiplyScalar(0.5);
 
     this.sun = new THREE.DirectionalLight(pal.sun, pal.sunPower);
@@ -103,8 +110,8 @@ export class Lighting {
         vertexShader: skyVertex,
         fragmentShader: skyFragment,
         uniforms: {
-          uTop: { value: new THREE.Color(pal.skyTop) },
-          uHorizon: { value: new THREE.Color(pal.horizon) },
+          uTop: { value: top.clone() },
+          uHorizon: { value: new THREE.Color(horizon) },
           uSunDir: { value: this.sunDir },
           uSun: { value: new THREE.Color(pal.sun) },
         },
@@ -124,8 +131,8 @@ export class Lighting {
         [fill, fill.intensity],
         [ambient, ambient.intensity],
       ],
-      horizon: new THREE.Color(pal.horizon),
-      top: new THREE.Color(pal.skyTop),
+      horizon: new THREE.Color(horizon),
+      top,
       sun: new THREE.Color(pal.sun),
       fog: scene.fog as THREE.Fog,
       bg,
@@ -148,6 +155,16 @@ export class Lighting {
     (u.uSun.value as THREE.Color).copy(b.sun).multiplyScalar(1 - k);
     b.fog.color.copy(u.uHorizon.value as THREE.Color);
     b.bg.copy(b.fog.color);
+  }
+
+  /** The haze thins the higher the camera is off the ground (falling in from the sky, you see the field below come up
+      out of the mist). Returns how far anything can be seen. */
+  reach(height: number): number {
+    const fog = this.base.fog;
+    const lift = Math.max(0, height - 8);
+    fog.near = this.reachOf[0] + lift * 0.8;
+    fog.far = this.reachOf[1] + lift * 1.7;
+    return fog.far;
   }
 
   /** A burst of light that fades over `life` seconds. */

@@ -16,7 +16,7 @@ const BLINK_DISTANCE = 9;
 const BLINK_COOLDOWN = 2.5;
 const BLINK_SAFE = 0.3; // seconds nothing can hit you after a blink
 const CAST_POSE = 0.3; // how long the casting pose is held
-const AIM_RANGE = 48;
+const AIM_RANGE = 42; // about as far as you can see through the mist
 const NEAR_AIM_RANGE = 16;
 const NEAR_AIM_COS = 0.42; // within about 65 degrees of straight ahead
 /** When the foe you're locked on to falls, the lock passes to the nearest other within this of it. */

@@ -5,6 +5,7 @@ import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { SEA_LEVEL } from './arena';
 import { warmFx } from './fxkit';
+import { Mist } from './mist';
 import type { ModelName } from './models';
 import { buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
@@ -216,6 +217,7 @@ export class WorldScene {
   /** 0..1: how far the camera has pulled back and up to watch you fall. */
   private dropView = 0;
   private spinView = 0;
+  private mist: Mist | null = null;
   private water: THREE.Mesh | null = null;
   private paperMat = pageMaterial();
   private slashGeo = new Map<number, THREE.BufferGeometry>();
@@ -284,6 +286,10 @@ export class WorldScene {
     this.stage = new CutStage(this.scene, this.camera);
 
     this.scene.add(this.buildGround(sim));
+    if (pal.mist) {
+      this.mist = new Mist(pal.mist.color);
+      this.scene.add(this.mist.group);
+    }
     if (arena.kind === 'hub') {
       const props = buildHubProps(arena.obstacles);
       this.spin = props.spin;
@@ -904,6 +910,14 @@ export class WorldScene {
     const night = this.stage.darkness();
     this.light.dim(night.k, night.tint);
     this.light.update(dt, cut ? this.tmp2.set(cut.ax, cut.ay, cut.az) : this.focus, cam.position, glows);
+    // The haze closes the view in (thinning as the camera goes up); nothing past it is drawn at all.
+    const seeing = this.light.reach(cam.position.y - sim.arena.heightAt(cam.position.x, cam.position.z));
+    const far = Math.min(400, seeing + 25);
+    if (Math.abs(cam.far - far) > 1) {
+      cam.far = far;
+      cam.updateProjectionMatrix();
+    }
+    this.mist?.update(dt, this.focus, cam.position, sim.arena.heightAt, night.k, this.clock);
 
     // --- Coins and motes left on the field.
     this.pickups.forEach((mesh, i) => {
@@ -1465,6 +1479,7 @@ export class WorldScene {
     this.stage.dispose();
     this.light.dispose();
     this.rubble?.dispose();
+    this.mist?.dispose();
     this.bolts.dispose();
     geos.forEach((g) => g.dispose());
     mats.forEach((m) => m.dispose());

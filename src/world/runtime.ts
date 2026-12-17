@@ -204,7 +204,7 @@ export class WorldRuntime {
     const p = sim.player;
     const yaw = this.input.camYaw;
     const all = sim.units
-      .filter((u) => u.team === 1 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < 50)
+      .filter((u) => u.team === 1 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < 44)
       .map((u) => ({ u, d: Math.hypot(u.x - p.x, u.z - p.z), off: Math.abs(wrap(Math.atan2(-(u.x - p.x), -(u.z - p.z)) - yaw)) }));
     let foes = all.filter((f) => f.off < 1.1).sort((a, b) => a.off + a.d * 0.012 - (b.off + b.d * 0.012));
     if (!foes.length) foes = all.filter((f) => f.d < 30).sort((a, b) => a.d - b.d).slice(0, 1);
