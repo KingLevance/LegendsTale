@@ -3,7 +3,7 @@ import { battleStats, newGame } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
 import type { Obstacle } from '../arena';
 import { makeInput } from '../input';
-import { aimTarget, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, PULL_TIME, setLock, Sim, SimEvent, step } from '../sim';
+import { aimTarget, BEAM_GATE, BEAM_TIME, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, PULL_TIME, setLock, Sim, SimEvent, step } from '../sim';
 
 const hero = newGame(1, 'Aria', 'fire').hero;
 const stats = battleStats(hero);
@@ -480,6 +480,63 @@ describe('travel by portal', () => {
     expect(p.travel).toBeNull();
     run(sim, makeInput(), 2);
     expect(sim.gate).toBeNull();
+  });
+
+  it('falling, you are beamed up into a portal overhead, then drop back in through one over the muster point', () => {
+    const { sim, foe } = duel();
+    const p = sim.player;
+    Object.assign(foe, { x: p.x + 1, z: p.z, state: 'windup', timer: 0.05, target: 'player', damage: 9999, retarget: 99 });
+    run(sim, makeInput(), 0.2);
+    const [x0, z0] = [p.x, p.z];
+    expect(p.down).toBeGreaterThan(0);
+    expect(p.travel?.kind).toBe('up');
+    expect(sim.gate).toMatchObject({ sky: true, x: x0, z: z0 });
+    expect(sim.gate!.y - sim.arena.heightAt(x0, z0)).toBeCloseTo(BEAM_GATE, 0);
+    foe.state = 'dead';
+    foe.timer = 99;
+    // Up the beam, then gone (the portal shutting behind you) while you wait.
+    run(sim, makeInput(), BEAM_TIME + 0.2);
+    expect(p.travel?.kind).toBe('away');
+    expect(sim.gate?.closing).toBe(true);
+    expect(p.down).toBeGreaterThan(0);
+    // Then out of a new portal, high over your side's muster point, falling with full health.
+    let dropped = false;
+    for (let i = 0; i < 30 * 5 && !dropped; i++) {
+      step(sim, makeInput(), stats, loadout, 1 / 30);
+      dropped = p.travel?.kind === 'drop';
+    }
+    expect(dropped).toBe(true);
+    expect(p.down).toBe(0);
+    expect(p.hp).toBe(stats.maxHp);
+    expect(Math.hypot(p.x - x0, p.z - z0)).toBeGreaterThan(5);
+    expect(p.y - sim.arena.heightAt(p.x, p.z)).toBeGreaterThan(15);
+    expect(sim.gate).toMatchObject({ sky: true, closing: false });
+    let landed = false;
+    for (let i = 0; i < 30 * 5 && !landed; i++) {
+      step(sim, makeInput(), stats, loadout, 1 / 30);
+      landed = p.travel?.kind === 'land';
+    }
+    expect(landed).toBe(true);
+    expect(p.safe).toBeGreaterThan(1.5); // a moment's grace to get your bearings
+    expect(sim.battle!.feed[0]).toBe('Back through the portal!');
+  });
+
+  it('on your last raid life the portal takes you home: the defeat comes once the beam has you', () => {
+    const sim = makeBattleSim('bog', 4, stats);
+    sim.player.lives = 1;
+    sim.units = sim.units.filter((u) => u.team === 1);
+    for (const u of sim.units) Object.assign(u, { x: sim.player.x + 1, z: sim.player.z, damage: 9999 });
+    let fellAt = -1;
+    let endedAt = -1;
+    for (let i = 0; i < 30 * 8 && endedAt < 0; i++) {
+      const events = step(sim, makeInput(), stats, loadout, 1 / 30);
+      if (fellAt < 0 && sim.player.travel?.kind === 'up') fellAt = sim.time;
+      if (events.some((e) => e.type === 'finished')) endedAt = sim.time;
+    }
+    expect(fellAt).toBeGreaterThan(0);
+    expect(endedAt - fellAt).toBeGreaterThanOrEqual(BEAM_TIME - 0.05);
+    expect(sim.battle!.result).toBe('defeat');
+    expect(sim.player.travel?.kind).toBe('away');
   });
 
   it('lands you near where your side is fighting', () => {

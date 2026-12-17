@@ -44,6 +44,11 @@ export const PULL_TIME = 2.6;
 const HEAD_START = 7;
 const DROP_HEIGHT = 38;
 const LAND_RADIUS = 6;
+// Falling in battle: you come apart into light and are drawn up a beam into a portal overhead (BEAM_TIME), wait out the
+// rest of RESPAWN up there, then drop back in through a portal over your side's muster point, from lower down.
+export const BEAM_TIME = 1.9;
+export const BEAM_GATE = 12;
+const RETURN_HEIGHT = 22;
 
 export type Team = 0 | 1;
 
@@ -95,14 +100,17 @@ export interface Player {
   travel: Travel | null;
 }
 
-/** Leaving Magacia ('out': pulled into the portal), not on the field yet ('away'), falling from the portal over the
-    fight ('drop'), and the moment after hitting the ground ('land'). `amount` is how far along it is, 0..1. */
+/** Leaving Magacia ('out': pulled into the portal), beamed up off the field after falling ('up'), not on the field
+    ('away'), falling from a portal over the fight ('drop'), and the moment after hitting the ground ('land'). `amount`
+    is how far along it is, 0..1. `back` marks a return after falling, from `height` up. */
 export interface Travel {
-  kind: 'out' | 'away' | 'drop' | 'land';
+  kind: 'out' | 'up' | 'away' | 'drop' | 'land';
   t: number;
   amount: number;
   x0: number;
   z0: number;
+  back?: boolean;
+  height?: number;
 }
 
 /** A portal: Magacia's beside the board (upright), or one torn open in the sky over a fight. `power` 0..1 is how
@@ -530,12 +538,17 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
   p.down = RESPAWN;
   const b = sim.battle;
   if (!b) return;
+  // Not a body on the ground: you come apart into light and are drawn up into a portal that opens overhead.
+  p.travel = { kind: 'up', t: 0, amount: 0, x0: p.x, z0: p.z };
+  p.lit = false;
+  p.casting = 0;
+  sim.gate = { x: p.x, y: p.y + BEAM_GATE, z: p.z, yaw: 0, sky: true, power: 0, closing: false };
   if (b.contract.kind === 'front') {
     b.tickets[0] = Math.max(0, b.tickets[0] - 2);
-    feed(b, 'You fell! The healers are dragging you back...');
+    feed(b, 'You fell! The portal draws you back to the muster...');
   } else {
     p.lives--;
-    feed(b, p.lives > 0 ? `You fell! ${p.lives} ${p.lives === 1 ? 'life' : 'lives'} left.` : 'You fell...');
+    feed(b, p.lives > 0 ? `You fell! ${p.lives} ${p.lives === 1 ? 'life' : 'lives'} left.` : 'You fell, and the portal takes you home...');
   }
 }
 
@@ -1025,7 +1038,20 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
   p.casting = 0;
   p.swingHit = p.lunge = 0;
   switch (tr.kind) {
+    case 'up': {
+      // Up the beam and gone: the portal shuts behind you, and you wait out the rest of being down.
+      tr.amount = Math.min(1, tr.t / BEAM_TIME);
+      p.down = Math.max(0.01, p.down - dt);
+      p.y = arena.heightAt(p.x, p.z);
+      p.onGround = true;
+      if (tr.t >= BEAM_TIME) {
+        if (g) g.closing = true;
+        p.travel = { kind: 'away', t: 0, amount: 0, x0: p.x, z0: p.z, back: true };
+      }
+      return [];
+    }
     case 'away':
+      if (tr.back) comeBack(sim, stats, dt);
       return [];
     case 'out': {
       if (!g) {
@@ -1053,7 +1079,7 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
     case 'drop': {
       // Out of the portal and falling, steered with the stick (skydiving), then diving for the ground.
       const ground = arena.heightAt(p.x, p.z);
-      tr.amount = Math.min(1, Math.max(0, 1 - (p.y - ground) / DROP_HEIGHT));
+      tr.amount = Math.min(1, Math.max(0, 1 - (p.y - ground) / (tr.height ?? DROP_HEIGHT)));
       if (tr.t < 0.45) p.vy = -3;
       else {
         const sy = Math.sin(input.camYaw);
@@ -1073,7 +1099,7 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
         p.y = ground;
         p.vy = 0;
         p.onGround = true;
-        land(sim, stats);
+        land(sim, stats, tr.back);
       }
       return [];
     }
@@ -1084,12 +1110,13 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
   }
 }
 
-/** Hitting the ground from the sky: a shockwave that hurts and flattens everything of theirs close by. */
-function land(sim: Sim, stats: BattleStats) {
+/** Hitting the ground from the sky: a shockwave that hurts and flattens everything of theirs close by (half as hard
+    coming back after a fall, but with a couple of seconds' grace to get your bearings). */
+function land(sim: Sim, stats: BattleStats, back = false) {
   const p = sim.player;
-  const damage = stats.power * 4;
+  const damage = stats.power * (back ? 2 : 4);
   p.travel = { kind: 'land', t: 0, amount: 0, x0: p.x, z0: p.z };
-  p.safe = 0.3; // and the landing itself (0.6s) can't be touched
+  p.safe = back ? 2 : 0.3; // and the landing itself (0.6s) can't be touched
   if (sim.gate) sim.gate.closing = true;
   effect(sim, 'land', 'storm', p.x, p.y + 0.5, p.z, LAND_RADIUS, 0.9);
   effect(sim, 'nova', 'storm', p.x, p.y + 0.3, p.z, LAND_RADIUS + 1.5, 0.6);
@@ -1109,7 +1136,23 @@ function land(sim: Sim, stats: BattleStats) {
     u.charge = 0;
   }
   for (const o of sim.arena.obstacles) if (Math.hypot(o.x - p.x, o.z - p.z) < LAND_RADIUS + o.r) damageObstacle(sim, o, damage, p.x, p.z);
-  if (sim.battle) feed(sim.battle, 'A mage for hire drops in from the sky!');
+  if (sim.battle) feed(sim.battle, back ? 'Back through the portal!' : 'A mage for hire drops in from the sky!');
+}
+
+/** Waiting in the portal after a fall. Once the time's up (if the fight's still on, and on a raid you've a life left), a
+    portal opens over your side's muster point and you drop back in. */
+function comeBack(sim: Sim, stats: BattleStats, dt: number) {
+  const p = sim.player;
+  const b = sim.battle;
+  p.down = Math.max(0.01, p.down - dt);
+  if (p.down > 0.01 || !b || b.result || (b.contract.kind !== 'front' && p.lives <= 0)) return;
+  const arena = sim.arena;
+  const m = musterPoint(sim, 0);
+  const s = freeSpot(arena, m.x, m.z + 2, PLAYER_RADIUS);
+  const ground = arena.heightAt(s.x, s.z);
+  Object.assign(p, { x: s.x, z: s.z, y: ground + RETURN_HEIGHT, vy: 0, onGround: false, hp: stats.maxHp, mana: stats.maxMana, down: 0 });
+  p.travel = { kind: 'drop', t: 0, amount: 0, x0: s.x, z0: s.z, back: true, height: RETURN_HEIGHT };
+  sim.gate = { x: s.x, y: ground + RETURN_HEIGHT + 2, z: s.z, yaw: 0, sky: true, power: 1, closing: false };
 }
 
 /** Magacia: step into the guild's portal. It pulls you in, and a 'departed' event follows once you're through. */
@@ -1722,7 +1765,7 @@ function stepBattle(sim: Sim, b: Battle, dt: number): SimEvent[] {
     if (b.tickets[1] <= 0) b.result = 'victory';
     else if (b.tickets[0] <= 0) b.result = 'defeat';
   } else {
-    if (p.lives <= 0 && p.hp <= 0) b.result = 'defeat';
+    if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat'; // once the portal has you
     else if (!sim.units.some((u) => u.team === 1 && u.state !== 'dead')) {
       if (b.wave >= b.waves) b.result = 'victory';
       else if (b.waveTimer <= 0) {

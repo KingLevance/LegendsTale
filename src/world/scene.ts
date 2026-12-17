@@ -9,7 +9,7 @@ import { CAMERA_DISTANCE } from './input';
 import { Character, CharacterKind, makeCharacter } from './characters';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
-import { Effect, PULL_TIME, Sim, Unit } from './sim';
+import { BEAM_GATE, BEAM_TIME, Effect, PULL_TIME, Sim, Unit } from './sim';
 import { Rubble } from './rubble';
 import { Bolts, Particles } from './vfx';
 
@@ -126,6 +126,47 @@ function wardMaterial(color: string) {
   });
 }
 
+/** A shaft of light: bright down its middle and soft at the edges (not a glowing tube), faint at its foot, with
+    streaks running up it. */
+function beamMaterial(color: string) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: 0 }, uTime: { value: 0 } },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vView;
+      varying vec2 vUv;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vView = -mv.xyz;
+        vUv = uv;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      uniform float uTime;
+      varying vec3 vNormal;
+      varying vec3 vView;
+      varying vec2 vUv;
+      void main() {
+        float facing = abs(dot(normalize(vNormal), normalize(vView)));
+        float streak = 0.7 + 0.3 * sin(vUv.y * 55.0 - uTime * 16.0 + sin(vUv.x * 31.4) * 2.0);
+        float a = pow(facing, 2.2) * streak * smoothstep(0.0, 0.12, vUv.y) * uOpacity;
+        gl_FragColor = vec4(uColor, a);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+}
+
+const smooth01 = (k: number) => {
+  const c = Math.min(1, Math.max(0, k));
+  return c * c * (3 - 2 * c);
+};
+
 export class WorldScene {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
@@ -133,7 +174,7 @@ export class WorldScene {
   private glows: Glow[] = [];
   private geo = figureGeometry();
   private hero!: Body;
-  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0 };
+  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
   private weaponShown = true;
@@ -148,6 +189,14 @@ export class WorldScene {
   private hubPortal: HubPortal | null = null;
   private skyGate: ReturnType<typeof makeSkyPortal> | null = null;
   private gateOpen = 0;
+  /** Whether a sky portal is open now (each new one opens with a flash). */
+  private gateLive = false;
+  /** Falling in battle: the column of light that draws you up into the portal, and how bright it is. */
+  private beam: { group: THREE.Group; core: THREE.ShaderMaterial; haze: THREE.ShaderMaterial } | null = null;
+  private beamGlow = 0;
+  /** How far the camera has come round to watch you go up the beam, and how far it has looked up it after you. */
+  private upView = 0;
+  private upLook = 0;
   /** 0..1: how far the camera has pulled back and up to watch you fall. */
   private dropView = 0;
   private paperMat = pageMaterial();
@@ -645,14 +694,22 @@ export class WorldScene {
     this.camDistance += (want - this.camDistance) * Math.min(1, (want < this.camDistance ? 14 : 4) * Math.max(dt, 0.016));
     // Falling in from the sky, the camera hangs back and above, looking down on where you'll land.
     this.dropView += ((p.travel?.kind === 'drop' ? 1 : 0) - this.dropView) * Math.min(1, 2.5 * dt);
-    const pitch = input.camPitch + (0.95 - input.camPitch) * this.dropView;
+    // Drawn up into a portal after falling, it stands back and looks up the beam after you.
+    // First on you as you come apart, then following the sparks up to the portal.
+    const tr0 = p.travel;
+    const goingUp = tr0?.kind === 'up' || (tr0?.kind === 'away' && !!tr0.back);
+    const gone = tr0?.kind === 'up' ? smooth01((tr0.t - 0.6) / 1.0) : goingUp ? 1 : 0;
+    this.upView += ((goingUp ? 1 : 0) - this.upView) * Math.min(1, 3 * dt);
+    this.upLook += (gone - this.upLook) * Math.min(1, 4 * dt);
+    const up = this.upView;
+    const pitch = input.camPitch + (0.95 - input.camPitch) * this.dropView + (0.2 - input.camPitch) * up;
     const d = this.camDistance + (13 - this.camDistance) * this.dropView;
-    const side = Math.min(1.4, d * 0.14) * (1 - this.dropView);
+    const side = Math.min(1.4, d * 0.14) * (1 - this.dropView) * (1 - up);
     const cx = f.x + sy * Math.cos(pitch) * d + cy * side;
     const cz = f.z + cy * Math.cos(pitch) * d - sy * side;
     const camY = Math.max(f.y + 1.7 + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8);
     cam.position.set(cx, camY, cz);
-    cam.lookAt(f.x + cy * side - sy * 6, f.y + 1.7, f.z - sy * side - cy * 6);
+    cam.lookAt(f.x + cy * side - sy * 6 * (1 - up), f.y + 1.7 + (1 + 5 * this.upLook) * up, f.z - sy * side - cy * 6 * (1 - up));
     if (this.shake > 0.002) {
       const k = this.shake;
       cam.position.x += (Math.random() * 2 - 1) * k;
@@ -777,6 +834,7 @@ export class WorldScene {
         if (hs.blade > 0.05) glows.push({ x: p.x + Math.sin(p.yaw) * 0.6, y: p.y + 1.4, z: p.z + Math.cos(p.yaw) * 0.6, color: this.bladeColor, power: (5 + hs.swing * 8) * hs.blade, reach: 6 });
       } else if (this.weaponShown) glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + hs.castGlow * 9, reach: 5 });
     }
+    if (this.beamGlow > 0.02) glows.push({ x: p.x, y: p.y + 2, z: p.z, color: '#c9a8ff', power: 30 * this.beamGlow, reach: 10 });
     const g = sim.gate;
     if (g && g.power > 0.02) glows.push({ x: g.x, y: g.y, z: g.z, color: '#a46bff', power: g.sky ? 40 * this.gateOpen : 4 + 36 * g.power, reach: g.sky ? 30 : 9 });
     this.light.update(dt, this.focus, cam.position, glows);
@@ -812,13 +870,17 @@ export class WorldScene {
     const tr = p.travel;
     // Travelling by portal: shrinking into Magacia's, gone while away, skydiving (tipped forward) out of the one over the
     // fight, then squashed flat for a moment by the landing.
-    h.root.visible = !(tr && (tr.kind === 'away' || (tr.kind === 'out' && tr.t >= PULL_TIME)));
-    h.root.position.set(p.x, p.y, p.z);
-    h.root.rotation.y = p.yaw;
+    // After a fall: lifted off your feet, then drawn thin and up into the beam as you come apart into light.
+    const fade = tr?.kind === 'up' ? smooth01((tr.t - 0.35) / 1.0) : 0;
+    h.root.visible = !(tr && (tr.kind === 'away' || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99));
+    h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0), p.z);
+    h.root.rotation.y = p.yaw + fade * fade * 5;
     const shrink = tr?.kind === 'out' ? 1 - 0.92 * tr.amount * tr.amount : 1;
     if (tr?.kind === 'land' && hs.travel === 'drop') hs.squash = 1;
     hs.squash *= Math.exp(-7 * dt);
-    h.root.scale.set(shrink * (1 + 0.18 * hs.squash), shrink * (1 - 0.32 * hs.squash), shrink * (1 + 0.18 * hs.squash));
+    const thin = 1 - 0.9 * fade;
+    h.root.scale.set(shrink * thin * (1 + 0.18 * hs.squash), shrink * (1 + 0.6 * fade) * (1 - 0.32 * hs.squash), shrink * thin * (1 + 0.18 * hs.squash));
+    this.drawBeam(sim, dt, fade);
     const height = p.y - sim.arena.heightAt(p.x, p.z);
     const dive = tr?.kind === 'drop' && tr.t > 0.3 ? Math.min(1, Math.max(0, (height - 5) / 5)) * 1.3 : 0;
     h.root.rotation.x += (dive - h.root.rotation.x) * Math.min(1, 8 * dt);
@@ -831,8 +893,14 @@ export class WorldScene {
         hs.slam = true;
         ch.whole('2H_Melee_Attack_Chop', 0.7);
       }
-      if (down && !hs.down) ch.whole('Death_A', 0.8, true);
-      else if (!down && hs.down) ch.release();
+      // Struck, then floating limp as the beam takes you.
+      const floating = tr?.kind === 'up' && tr.t > 0.32;
+      if (floating && !hs.floating) ch.whole('Jump_Idle', 3, true);
+      hs.floating = floating;
+      if (down && !hs.down) {
+        if (tr?.kind === 'up') ch.whole('Hit_A', 0.35);
+        else ch.whole('Death_A', 0.8, true);
+      } else if (!down && hs.down) ch.release();
       else if (!down) {
         if (p.casts !== hs.casts) {
           const c = CAST[p.castWhat] ?? CAST.staff;
@@ -879,9 +947,10 @@ export class WorldScene {
     hs.down = down;
     hs.blinkCd = p.blinkCd;
     hs.flash = p.flash;
+    const shine = tr?.kind === 'up' ? Math.min(1.4, tr.t * 2.4) : 0;
     for (const m of h.flash) {
-      m.emissive.set(p.flash > 0 ? '#ff2020' : '#000000');
-      m.emissiveIntensity = p.flash > 0 ? 0.3 : 0;
+      m.emissive.set(shine > 0 ? '#e6d6ff' : p.flash > 0 ? '#ff2020' : '#000000');
+      m.emissiveIntensity = shine > 0 ? shine : p.flash > 0 ? 0.3 : 0;
     }
     const warded = p.shield > 0 || p.safe > 0.3;
     this.ward.visible = warded;
@@ -1003,6 +1072,10 @@ export class WorldScene {
       if (!this.skyGate) {
         this.skyGate = makeSkyPortal('#9b6bff');
         this.scene.add(this.skyGate.group);
+      }
+      if (!this.gateLive) {
+        // Each one tears open with a flash.
+        this.gateLive = true;
         this.light.flash(g.x, g.y - 2, g.z, '#c9a8ff', 60, 40, 0.8);
         P.burst(g.x, g.y, g.z, 40, 10, { life: 0.8, size: 0.6, color: '#ffffff', fadeTo: '#9b6bff', drag: 2 });
       }
@@ -1017,12 +1090,68 @@ export class WorldScene {
       sg.face.uniforms.uPower.value = 0.5 + 0.5 * k;
       sg.face.uniforms.uOpacity.value = k;
       sg.ring.opacity = 0.95 * k;
-      if (dt > 0 && k > 0.2 && Math.random() < dt * 30) {
+      if (dt > 0 && k > 0.2 && sim.player.travel?.kind !== 'up' && Math.random() < dt * 30) {
         const a = Math.random() * Math.PI * 2;
         const r = Math.sqrt(Math.random()) * 2.8 * k;
         P.emit({ x: g.x + Math.cos(a) * r, y: g.y - 0.2, z: g.z + Math.sin(a) * r, vy: -5, spread: 0.5, life: 1.2, size: 0.3, color: '#ffffff', fadeTo: '#9b6bff', drag: 0.5 });
       }
-    } else if (this.skyGate) this.skyGate.group.visible = false;
+    } else {
+      this.gateLive = false;
+      if (this.skyGate) this.skyGate.group.visible = false;
+    }
+  }
+
+  /** The column of light that draws you up after a fall, and the sparks you come apart into, streaming up it. */
+  private drawBeam(sim: Sim, dt: number, fade: number) {
+    const p = sim.player;
+    const tr = p.travel;
+    const on = tr?.kind === 'up';
+    // Up fast, held while you go, and gone as the portal shuts.
+    const want = on ? Math.min(1, tr.t / 0.3) * (1 - smooth01((tr.t - (BEAM_TIME - 0.5)) / 0.5)) : 0;
+    this.beamGlow += (want - this.beamGlow) * Math.min(1, 12 * dt);
+    if (!this.beam && want > 0) {
+      const group = new THREE.Group();
+      const core = beamMaterial('#f4ecff');
+      const haze = beamMaterial('#a97bff');
+      const tube = (r0: number, r1: number) => new THREE.CylinderGeometry(r1, r0, 1, 28, 1, true).translate(0, 0.5, 0);
+      const coreMesh = new THREE.Mesh(tube(0.3, 0.55), core);
+      const hazeMesh = new THREE.Mesh(tube(1.1, 2.4), haze);
+      coreMesh.renderOrder = hazeMesh.renderOrder = 3;
+      group.add(hazeMesh, coreMesh);
+      this.scene.add(group);
+      this.beam = { group, core, haze };
+    }
+    const beam = this.beam;
+    if (!beam) return;
+    beam.group.visible = this.beamGlow > 0.01;
+    if (!beam.group.visible || !tr) return;
+    const ground = sim.arena.heightAt(tr.x0, tr.z0);
+    beam.group.position.set(tr.x0, ground, tr.z0);
+    beam.group.scale.set(1 + Math.sin(this.clock * 9) * 0.06, BEAM_GATE + 0.5, 1 + Math.sin(this.clock * 9) * 0.06);
+    for (const [m, o] of [
+      [beam.core, 0.8],
+      [beam.haze, 0.4],
+    ] as const) {
+      m.uniforms.uOpacity.value = o * this.beamGlow;
+      m.uniforms.uTime.value = this.clock;
+    }
+    if (!on || dt <= 0) return;
+    // You come apart from the feet up into sparks that rise into the portal; a few still trail after you're gone.
+    const P = this.particles;
+    const n = Math.floor((fade < 0.99 ? 30 + 170 * fade : 25) * dt + Math.random());
+    const top = ground + BEAM_GATE;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * 0.55 * (1 - 0.6 * fade);
+      const y = ground + 0.5 + fade * 1.6 + Math.random() * 2.2;
+      const vy = 9 + Math.random() * 7;
+      P.emit({ x: tr.x0 + Math.cos(a) * r, y, z: tr.z0 + Math.sin(a) * r, vx: -Math.cos(a) * r * 0.6, vy, vz: -Math.sin(a) * r * 0.6, life: Math.max(0.3, (top - y) / vy), size: 0.18 + Math.random() * 0.2, color: '#ffffff', fadeTo: i % 3 ? '#b48cff' : this.tipColor, drag: 0 });
+    }
+    if (tr.t - dt < 0.02) {
+      // The blow that fells you: a burst of light where you stood.
+      P.burst(p.x, ground + 1.2, p.z, 30, 6, { life: 0.5, size: 0.35, color: '#ffffff', fadeTo: '#b48cff', drag: 3 });
+      this.light.flash(p.x, ground + 2, p.z, '#d9c2ff', 40, 14, 0.5);
+    }
   }
 
   /** A puff of sparks from the staff (or the grimoire) as a spell goes off. */

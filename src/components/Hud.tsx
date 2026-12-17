@@ -164,8 +164,8 @@ export function BattleHud({ hud, contract, onRetreat }: { hud: HudSnapshot; cont
       </View>
       {hud.down > 0 && !hud.over && (
         <View pointerEvents="none" style={styles.down}>
-          <Text style={styles.downTitle}>You’re down!</Text>
-          <Text style={styles.small}>{hud.tickets || hud.lives > 0 ? `Back on your feet in ${Math.ceil(hud.down)}…` : 'Out of lives.'}</Text>
+          <Text style={styles.downTitle}>The portal has you!</Text>
+          <Text style={styles.small}>{hud.tickets || hud.lives > 0 ? `Back through it in ${Math.ceil(hud.down)}…` : 'Out of lives: it’s taking you home.'}</Text>
         </View>
       )}
     </Frame>
@@ -197,6 +197,7 @@ const styles = StyleSheet.create({
   feed: { color: colors.text, fontSize: 12, ...hudTheme.shadow },
   lock: { width: 160, gap: 2, marginTop: 2, backgroundColor: hudTheme.panel, borderColor: 'rgba(255,106,74,0.7)', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 4 },
   lockName: { color: '#ff8a6a', fontWeight: '800', fontSize: 12, textAlign: 'center' },
-  down: { position: 'absolute', top: '40%', left: 0, right: 0, alignItems: 'center' },
-  downTitle: { color: colors.hp, fontSize: 26, fontWeight: '900', ...hudTheme.shadow },
+  // Low on the screen, out of the way of the beam and the portal above.
+  down: { position: 'absolute', bottom: 22, left: 0, right: 0, alignItems: 'center' },
+  downTitle: { color: '#e6d6ff', fontSize: 22, fontWeight: '900', ...hudTheme.shadow },
 });
