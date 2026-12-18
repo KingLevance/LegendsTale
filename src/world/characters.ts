@@ -410,10 +410,14 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     [left, held.left, false],
   ] as const) {
     if (!slot || !w) continue;
-    // A hand slot's x axis runs the way the fist points (down at rest, forward in a swing): blades and crossbows go
-    // along +x; a staff is held the other way up, its head along -x.
+    // A hand slot's x axis runs the way the fist points (down at rest, forward in a swing) and its y axis out of the
+    // thumb. A soldier's sword or axe comes out of the thumb, as a real grip holds it (along the fist it would point at
+    // the ground whenever the arm hangs), and a shield's face looks out from the back of the hand. A crossbow and the
+    // mage's mana sword lie along the fist; a staff the other way up, its head along -x.
     const holder = new THREE.Group();
-    holder.rotation.z = upright ? Math.PI / 2 : -Math.PI / 2;
+    if (upright) holder.rotation.z = Math.PI / 2;
+    else if (kind === 'mage' || kind === 'archer') holder.rotation.z = -Math.PI / 2;
+    else if (slot === left) holder.rotation.y = -Math.PI / 2;
     holder.add(w);
     slot.add(holder);
   }
