@@ -50,6 +50,15 @@ export interface HudSnapshot {
 }
 
 /** Where a point in the world lands on screen (0..1 across and down), or null if it's behind the camera. */
+/** A damage number, where it shows on the screen. */
+export interface ScreenPop {
+  x: number;
+  y: number;
+  amount: number;
+  kind: 'dealt' | 'kill' | 'taken' | 'soak';
+  element: string;
+}
+
 export type Projector = (x: number, y: number, z: number) => { x: number; y: number } | null;
 
 /** How far (as a share of the screen's height) a tap can land from a foe and still pick it. */
@@ -273,6 +282,23 @@ export class WorldRuntime {
       i.camYaw += wrap(this.swing.yaw - i.camYaw) * Math.min(1, 7 * dt);
       if (this.swing.time <= 0) this.swing = null;
     }
+  }
+
+  /** The damage numbers that have come up since last asked, placed on the screen (0 to 1 across and down). Those
+      off screen are dropped. */
+  takePops(): ScreenPop[] {
+    const list = this.sim.pops;
+    if (!list?.length) return [];
+    this.sim.pops = [];
+    const project = this.project;
+    if (!project) return [];
+    const out: ScreenPop[] = [];
+    for (const n of list) {
+      const at = project(n.x, n.y, n.z);
+      if (!at || at.x < -0.05 || at.x > 1.05 || at.y < -0.05 || at.y > 1.05) continue;
+      out.push({ x: at.x, y: at.y, amount: n.amount, kind: n.kind, element: n.element });
+    }
+    return out;
   }
 
   hud(): HudSnapshot {

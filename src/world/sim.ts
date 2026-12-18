@@ -80,6 +80,17 @@ let surgeRate = 1 / (10 * SURGE_DAMAGE);
 
 export type Team = 0 | 1;
 
+/** A number to pop up over someone: the harm you did (`dealt`, the finishing blow `kill`), the harm done to you
+    (`taken`), or what your ward soaked up (`soak`). */
+export interface Pop {
+  x: number;
+  y: number;
+  z: number;
+  amount: number;
+  kind: 'dealt' | 'kill' | 'taken' | 'soak';
+  element: string;
+}
+
 export interface Player {
   x: number;
   y: number;
@@ -202,6 +213,12 @@ export interface Unit {
   rally: number;
   /** Fronts: which company it marches with, and so where across the field (x) it fights. */
   lane: number;
+  /** The harm you've done it that hasn't been shown yet: a burst of hits close together shows as one number. */
+  popAmt?: number;
+  popAt?: number;
+  popEl?: string;
+  /** Only burning (a slow trickle, shown every so often). */
+  popTick?: boolean;
   /** The step this one last took a turn in, and how many steps apart its turns are just now (see LOD_MID). */
   stepped?: number;
   every?: number;
@@ -334,6 +351,11 @@ export interface Sim {
   menace: number;
   /** The soldier of yours whose eyes the arrival is first seen through (he stops fighting to look up). */
   witness: number | null;
+  /** Damage numbers waiting to be shown (see Pop), and the foes whose numbers are still adding up. */
+  pops?: Pop[];
+  popWait?: Unit[];
+  /** Seconds passed, not slowed by a special move or the drop (the numbers keep their own time). */
+  clock?: number;
   /** Who stands where, as of the last step (see Tactics.grid): for missiles looking for whoever they've hit. */
   grid?: Map<number, Unit[]>;
   /** Steps taken (far-off soldiers take turns to think: see LOD_EVERY). */
@@ -651,9 +673,23 @@ function effect(sim: Sim, kind: EffectKind, element: Effect['element'], x: numbe
   sim.effects.push({ id: sim.nextId++, kind, element, x, y, z, x2: to?.x ?? x, y2: to?.y ?? y, z2: to?.z ?? z, radius, age: 0, life });
 }
 
-function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, element: Effect['element']) {
+function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, element: Effect['element'], tick = false) {
   if (u.state === 'dead') return;
   u.hp -= amount;
+  if (fromPlayer && u.team === 1 && amount > 0) {
+    if (!u.popAmt) {
+      u.popAmt = 0;
+      u.popAt = sim.clock ?? 0;
+      u.popTick = tick;
+      (sim.popWait ??= []).push(u);
+    }
+    if (!tick) {
+      u.popTick = false;
+      u.popEl = element;
+    } else if (!u.popEl) u.popEl = 'fire';
+    // (No more than it had left.)
+    u.popAmt += Math.min(amount, u.hp + amount);
+  }
   if (u.hp <= 0 && duelling(sim, u)) u.hp = 1; // (the fight the opening shot is about doesn't end before it's seen)
   // The harm you do fills your special move's meter (not the move's own, though).
   if (fromPlayer && u.team === 1) sim.menace += Math.min(amount, u.hp + amount) / u.maxHp;
@@ -692,8 +728,10 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
     const soaked = Math.min(p.shield, left);
     p.shield -= soaked;
     left -= soaked;
+    if (soaked >= 1 && left <= 0) pop(sim, { x: p.x, y: p.y + 2.3, z: p.z, amount: soaked, kind: 'soak', element: 'frost' });
   }
   if (left <= 0) return;
+  pop(sim, { x: p.x, y: p.y + 2.3, z: p.z, amount: left, kind: 'taken', element: '' });
   p.hp -= left;
   p.flash = 0.25;
   if (p.hp > 0) return;
@@ -716,6 +754,31 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
 }
 
 /** Hurt everything of the other side within a radius. */
+function pop(sim: Sim, n: Pop) {
+  const list = (sim.pops ??= []);
+  n.amount = Math.max(1, Math.round(n.amount));
+  list.push(n);
+  if (list.length > 40) list.splice(0, list.length - 40);
+}
+
+/** A burst of hits on one foe within this long shows as one number; burning, a number this often. */
+const POP_GATHER = 0.1;
+const POP_BURN = 0.6;
+/** Show the numbers whose hits have finished adding up. */
+function flushPops(sim: Sim, dt: number) {
+  sim.clock = (sim.clock ?? 0) + dt;
+  const wait = sim.popWait;
+  if (!wait?.length) return;
+  sim.popWait = wait.filter((u) => {
+    const dead = u.state === 'dead';
+    if (!dead && sim.clock! - (u.popAt ?? 0) < (u.popTick ? POP_BURN : POP_GATHER)) return true;
+    if ((u.popAmt ?? 0) >= 0.5) pop(sim, { x: u.x, y: u.y + u.def.scale * 2.25, z: u.z, amount: u.popAmt!, kind: dead ? 'kill' : 'dealt', element: u.popEl ?? '' });
+    u.popAmt = 0;
+    u.popEl = undefined;
+    return false;
+  });
+}
+
 /** Blasts at least this wide (a fireball, a meteor: not a bolt) throw people about. */
 const BLAST_MIN = 1.5;
 function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, z: number, radius: number, damage: number, element: Effect['element'], stats: BattleStats) {
@@ -2006,7 +2069,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   }
   if (u.burn > 0) {
     u.burn -= dt;
-    damageUnit(sim, u, u.burnDps * dt, true, 'arcane');
+    damageUnit(sim, u, u.burnDps * dt, true, 'arcane', true);
     if ((u.state as UnitState) === 'dead') return;
   }
   const playerUp = present(p);
@@ -2466,6 +2529,7 @@ function stepBattle(sim: Sim, b: Battle, dt: number): SimEvent[] {
 }
 
 export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
+  flushPops(sim, dt);
   if (sim.cut) return stepCut(sim, input, stats, dt);
   const events: SimEvent[] = [];
   sim.time += dt;

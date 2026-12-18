@@ -804,3 +804,28 @@ describe('swordplay', () => {
     expect(both / either).toBeLessThan(0.15);
   });
 });
+
+describe('damage numbers', () => {
+  it('shows what you hit for over the foe, and what you take over you', () => {
+    const { sim, foe } = duel();
+    Object.assign(foe, { hp: 1e5, maxHp: 1e5, dodgeCd: 999 });
+    setLock(sim, foe.uid);
+    const input = makeInput();
+    input.cast = true;
+    const before = foe.hp;
+    for (let i = 0; i < 45; i++) step(sim, input, stats, loadout, 1 / 30);
+    run(sim, makeInput(), 0.3);
+    const dealt = (sim.pops ?? []).filter((n) => n.kind === 'dealt');
+    expect(dealt.length).toBeGreaterThan(0);
+    expect(dealt.reduce((a, n) => a + n.amount, 0)).toBeCloseTo(before - foe.hp, -1);
+    expect(Math.hypot(dealt[0].x - foe.x, dealt[0].z - foe.z)).toBeLessThan(3);
+    // Struck by it in turn.
+    sim.pops = [];
+    Object.assign(foe, { x: sim.player.x, z: sim.player.z - 1.5, state: 'move', timer: 0, target: 'player', retarget: 5 });
+    sim.player.safe = 0;
+    run(sim, makeInput(), 2);
+    const taken = (sim.pops ?? []).filter((n) => n.kind === 'taken');
+    expect(taken.length).toBeGreaterThan(0);
+    expect(taken[0].amount).toBeGreaterThan(0);
+  });
+});

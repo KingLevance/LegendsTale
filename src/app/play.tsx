@@ -7,6 +7,7 @@ import { loadSoundSettings, playSfx, preloadSfx, setMusic } from '../audio/sound
 import { BattleHud, HubHud } from '../components/Hud';
 import { MoveBanner } from '../components/MoveBanner';
 import { PayoutPanel, StationPanel } from '../components/Panels';
+import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Wardrobe } from '../components/Wardrobe';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
@@ -131,6 +132,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     <View style={styles.root}>
       {/* A new world builds a fresh scene. */}
       <GameCanvas key={world.id} runtime={runtime} look={look} />
+      <DamageNumbers key={`n${world.id}`} runtime={runtime} />
       <TouchControls key={world.id} input={runtime.input} hud={hud} spellIcons={spellIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.cycleLock()} lookOnly={wardrobe} />
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {contract ? !hud.cut && !hud.intro && <BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /> : !hud.travel && !wardrobe && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} />}

@@ -1,0 +1,86 @@
+/* Damage numbers: what you hit for pops up over the foe and floats away (coloured by the spell's element, bigger the
+   harder the hit, with a burst for a finishing blow); what you take pops up red over you. Drawn on top of the world,
+   never taking touches. The numbers come from the runtime (see WorldRuntime.takePops), asked for twenty times a second;
+   each then rises and fades on its own. */
+import React, { useCallback, useEffect, useState } from 'react';
+import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
+import type { ScreenPop, WorldRuntime } from '../world/runtime';
+
+const ELEMENT: Record<string, string> = { fire: '#ffb347', frost: '#9be8ff', storm: '#fff06b', arcane: '#dcb8ff', light: '#fff4c2', dark: '#c79bff' };
+/** At most this many on screen at once (a special move can land dozens of hits a second). */
+const MOST = 28;
+const LIFE = 900;
+
+interface Shown extends ScreenPop {
+  id: number;
+  dx: number;
+}
+
+let next = 1;
+
+export function DamageNumbers({ runtime }: { runtime: WorldRuntime }) {
+  const [shown, setShown] = useState<Shown[]>([]);
+  useEffect(() => {
+    const t = setInterval(() => {
+      const fresh = runtime.takePops();
+      if (!fresh.length) return;
+      setShown((list) => {
+        const more = fresh.map((p) => ({ ...p, id: next++, dx: (Math.random() - 0.5) * 36 }));
+        const all = [...list, ...more];
+        return all.length > MOST ? all.slice(all.length - MOST) : all;
+      });
+    }, 50);
+    return () => clearInterval(t);
+  }, [runtime]);
+  const done = useCallback((id: number) => setShown((list) => list.filter((p) => p.id !== id)), []);
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {shown.map((p) => (
+        <PopText key={p.id} pop={p} onDone={done} />
+      ))}
+    </View>
+  );
+}
+
+function PopText({ pop, onDone }: { pop: Shown; onDone: (id: number) => void }) {
+  const { width, height } = useWindowDimensions();
+  const [k] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(k, { toValue: 1, duration: pop.kind === 'kill' ? LIFE + 200 : LIFE, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => onDone(pop.id));
+  }, [k, pop.id, pop.kind, onDone]);
+  const taken = pop.kind === 'taken';
+  const soak = pop.kind === 'soak';
+  const kill = pop.kind === 'kill';
+  // Bigger the harder the hit: about 20 points for a scratch, up to 40 for a meteor.
+  const size = taken ? 26 : soak ? 20 : Math.min(40, 20 + Math.log10(Math.max(1, pop.amount)) * 7) + (kill ? 5 : 0);
+  const color = taken ? '#ff4b4b' : soak ? '#8fd0ff' : kill ? '#ffffff' : ELEMENT[pop.element] ?? '#ffffff';
+  const text = taken ? `-${pop.amount}` : soak ? `(${pop.amount})` : `${pop.amount}`;
+  const rise = taken ? -60 : -52;
+  return (
+    <Animated.Text
+      style={[
+        styles.n,
+        {
+          left: pop.x * width - 60 + pop.dx,
+          top: pop.y * height - size,
+          fontSize: size,
+          color,
+          textShadowColor: kill ? '#ff7a1a' : 'rgba(0,0,0,0.85)',
+          opacity: k.interpolate({ inputRange: [0, 0.75, 1], outputRange: [1, 1, 0] }),
+          transform: [
+            { translateY: k.interpolate({ inputRange: [0, 1], outputRange: [0, rise] }) },
+            { translateX: k.interpolate({ inputRange: [0, 1], outputRange: [0, pop.dx * 0.6] }) },
+            // A pop: in big, settle, then shrink a little as it fades.
+            { scale: k.interpolate({ inputRange: [0, 0.1, 0.25, 1], outputRange: [0.4, kill ? 1.6 : 1.35, 1, 0.85] }) },
+          ],
+        },
+      ]}
+    >
+      {text}
+    </Animated.Text>
+  );
+}
+
+const styles = StyleSheet.create({
+  n: { position: 'absolute', width: 120, textAlign: 'center', fontWeight: '900', textShadowOffset: { width: 0, height: 1.5 }, textShadowRadius: 3 },
+});
