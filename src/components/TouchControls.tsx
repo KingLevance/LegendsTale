@@ -1,10 +1,15 @@
 /* On-screen controls for phones. React Native gives one touch responder at a time, so a single full-screen layer reads
    every finger itself: a touch that starts on the left half drives a floating joystick, one on a button presses it,
-   and any other drags the camera (so does a finger held on the staff button); a quick tap there locks on to the foe under
-   it, or lets go, and two fingers pinch the camera in and out. The buttons are drawn underneath and never take touches
-   themselves. */
-import React, { useRef, useState } from 'react';
-import { GestureResponderEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
+   and any other drags the camera; a quick tap there locks on to the foe under it, or lets go, and two fingers pinch the
+   camera in and out. The buttons are drawn underneath and never take touches themselves.
+
+   Left thumb: the stick, with jump and dash at the edge of the screen. Right thumb: the staff (hold to keep casting),
+   with your spells round it. Slide your thumb off the staff onto a spell and it goes off as you reach it (with a click
+   in the hand, a sound, and a flash), and on to the next one; slide back onto the staff to keep casting. */
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, GestureResponderEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { playSfx } from '../audio/sound';
+import { nope, thump, tick } from '../ui/haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clampCamera, Input } from '../world/input';
 import { Icon } from '../ui/Icon';
@@ -28,8 +33,10 @@ const LOOK_DEADZONE = 0.6;
 const TAP_TIME = 300;
 const TAP_SLOP = 14;
 
-/** The staff button sits under the right thumb, with the spells fanned around it. */
-function layoutButtons(width: number, height: number, right: number, bottom: number): Btn[] {
+/** The staff button sits under the right thumb, with the spells fanned around it; jump and dash sit at the left edge,
+    by the left thumb. */
+function layoutButtons(width: number, height: number, right: number, bottom: number, left: number): Btn[] {
+  const lx = left + 50;
   const ax = width - right - 78;
   const ay = height - bottom - 74;
   const fan = (deg: number, dist: number) => ({ x: ax - Math.cos((deg * Math.PI) / 180) * dist, y: ay - Math.sin((deg * Math.PI) / 180) * dist });
@@ -38,33 +45,71 @@ function layoutButtons(width: number, height: number, right: number, bottom: num
     { id: 'spell0', ...fan(-8, 96), r: 30 },
     { id: 'spell1', ...fan(40, 100), r: 30 },
     { id: 'spell2', ...fan(88, 96), r: 30 },
-    { id: 'blink', ...fan(6, 170), r: 26 },
-    { id: 'jump', ...fan(36, 178), r: 26 },
-    { id: 'target', ...fan(66, 180), r: 27 },
-    { id: 'special', ...fan(98, 198), r: 34 },
+    { id: 'target', ...fan(24, 182), r: 27 },
+    { id: 'special', ...fan(78, 196), r: 34 },
+    { id: 'jump', x: lx, y: height * 0.54, r: 30 },
+    { id: 'blink', x: lx, y: Math.min(height - bottom - 44, height * 0.54 + 92), r: 30 },
   ];
 }
 
-/** A finger on the staff button also turns the camera as it slides, so you can aim while you fire. */
 type Look = { kind: 'look'; x: number; y: number; sx: number; sy: number; at: number; pinched: boolean };
-type Touch = { kind: 'stick'; ox: number; oy: number } | { kind: 'button'; id: ButtonId; x: number; y: number } | Look;
+/** A finger on a button. On the staff it may slide off: `sliding` once it's left the staff, `over` the button it's on. */
+type Press = { kind: 'button'; id: ButtonId; x: number; y: number; sliding?: boolean; over?: ButtonId | null };
+type Touch = { kind: 'stick'; ox: number; oy: number } | Press | Look;
+/** What a slide off the staff can set off. */
+const SLIDE_TO: ButtonId[] = ['spell0', 'spell1', 'spell2', 'special'];
+/** A slide starts once the thumb is this far past the staff's rim; a button is reached this far outside its own. */
+const SLIDE_START = 6;
+const SLIDE_REACH = 14;
 
 export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTap, onLock, lookOnly = false }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => void; lookOnly?: boolean }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // With `lookOnly` (the wardrobe's open) there are no buttons and no stick: anywhere you drag turns the camera.
-  const buttons = lookOnly ? [] : layoutButtons(width, height, insets.right, insets.bottom);
+  const buttons = lookOnly ? [] : layoutButtons(width, height, insets.right, insets.bottom, insets.left);
   const touches = useRef(new Map<string, Touch>());
   const [stick, setStick] = useState<{ ox: number; oy: number; dx: number; dy: number } | null>(null);
   const [pressed, setPressed] = useState<Set<ButtonId>>(new Set());
+  // A slide off the staff, as drawn: where the thumb is, and a flash on whatever it last set off.
+  const [slide, setSlide] = useState<{ x: number; y: number } | null>(null);
+  const [burst, setBurst] = useState<{ id: ButtonId; n: number; ok: boolean } | null>(null);
   // The shared Input (one per world, never replaced) is written to from touch handlers on purpose: the frame loop reads it.
   const inputRef = useRef(input);
 
   const syncButtons = () => {
     const held = new Set<ButtonId>();
-    touches.current.forEach((t) => t.kind === 'button' && held.add(t.id));
-    inputRef.current.cast = held.has('cast');
+    let casting = false;
+    touches.current.forEach((t) => {
+      if (t.kind !== 'button') return;
+      if (t.id === 'cast' && t.sliding) {
+        if (t.over) held.add(t.over);
+      } else {
+        held.add(t.id);
+        if (t.id === 'cast') casting = true;
+      }
+    });
+    // (Sliding off the staff stops its stream of bolts: the thumb is on its way to something else.)
+    inputRef.current.cast = casting;
     setPressed(held);
+  };
+
+  /** A button reached by sliding off the staff: set it off, or say why not. */
+  const fire = (id: ButtonId) => {
+    const i = inputRef.current;
+    const ready = id === 'special' ? hud.surge >= 1 : !!spellIcons[Number(id.slice(5))] && hud.spellReady[Number(id.slice(5))];
+    setBurst((b) => ({ id, n: (b?.n ?? 0) + 1, ok: ready }));
+    if (!ready) {
+      nope();
+      return;
+    }
+    if (id === 'special') {
+      i.special = true;
+      thump(true);
+    } else {
+      i.spells[Number(id.slice(5))] = true;
+      thump();
+    }
+    playSfx('tap', 0.9);
   };
 
   const onStart = (e: GestureResponderEvent) => {
@@ -113,7 +158,26 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
         s.x = t.pageX;
         s.y = t.pageY;
         s.pinched = true;
-      } else if (s.kind === 'look' || s.id === 'cast') {
+      } else if (s.kind === 'button' && s.id === 'cast') {
+        // Off the staff and on to a spell?
+        const home = buttons.find((b) => b.id === 'cast')!;
+        const out = Math.hypot(t.pageX - home.x, t.pageY - home.y) > home.r + SLIDE_START;
+        if (out !== !!s.sliding) {
+          s.sliding = out;
+          s.over = null;
+          if (out) tick();
+          syncButtons();
+        }
+        if (out) {
+          const on = buttons.find((b) => SLIDE_TO.includes(b.id) && Math.hypot(b.x - t.pageX, b.y - t.pageY) < b.r + SLIDE_REACH);
+          if ((on?.id ?? null) !== s.over) {
+            s.over = on?.id ?? null;
+            if (on && (on.id !== 'special' || hud.special)) fire(on.id);
+            syncButtons();
+          }
+        }
+        setSlide(out ? { x: t.pageX, y: t.pageY } : null);
+      } else if (s.kind === 'look') {
         const dx = t.pageX - s.x;
         const dy = t.pageY - s.y;
         if (Math.abs(dx) + Math.abs(dy) < LOOK_DEADZONE) continue;
@@ -138,6 +202,7 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
     for (const t of e.nativeEvent.changedTouches) {
       const s = touches.current.get(String(t.identifier));
       touches.current.delete(String(t.identifier));
+      if (s?.kind === 'button' && s.id === 'cast') setSlide(null);
       if (s?.kind === 'stick') {
         inputRef.current.moveX = 0;
         inputRef.current.moveY = 0;
@@ -174,11 +239,13 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
         const f = face(b);
         const ready = (b.id === 'special' && hud.surge >= 1) || (b.id === 'target' && !!hud.lock);
         const down = pressed.has(b.id);
+        // (A spell the thumb is sliding over swells up under it.)
+        const lifted = down && b.id !== 'cast' && slide !== null;
         return (
           <View
             key={b.id}
             pointerEvents="none"
-            style={[styles.button, { left: b.x - b.r, top: b.y - b.r, width: b.r * 2, height: b.r * 2, borderRadius: b.r }, b.id === 'cast' && styles.cast, ready && styles.ready, down && styles.buttonDown, f.dim && styles.dim, { transform: [{ scale: down ? 0.92 : 1 }] }]}
+            style={[styles.button, { left: b.x - b.r, top: b.y - b.r, width: b.r * 2, height: b.r * 2, borderRadius: b.r }, b.id === 'cast' && styles.cast, ready && styles.ready, down && styles.buttonDown, f.dim && styles.dim, { transform: [{ scale: lifted ? 1.22 : down ? 0.92 : 1 }] }]}
           >
             <Icon name={f.label} size={b.r * 2 - 6} />
             {/* The cooldown drains away from the top. */}
@@ -186,6 +253,8 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
           </View>
         );
       })}
+      {slide && !away && <Trail from={buttons.find((b) => b.id === 'cast')} to={slide} />}
+      {burst && !away && <Burst key={burst.n} at={buttons.find((b) => b.id === burst.id)} ok={burst.ok} />}
       {stick && (
         <View pointerEvents="none" style={[styles.stickBase, { left: stick.ox - STICK_RADIUS, top: stick.oy - STICK_RADIUS }]}>
           <View style={[styles.stickKnob, { transform: [{ translateX: stick.dx }, { translateY: stick.dy }] }]} />
@@ -195,7 +264,47 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
   );
 }
 
+/** The line of light from the staff to the thumb as it slides. */
+function Trail({ from, to }: { from?: Btn; to: { x: number; y: number } }) {
+  if (!from) return null;
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy);
+  return (
+    <>
+      <View pointerEvents="none" style={[styles.trail, { left: (from.x + to.x) / 2 - len / 2, top: (from.y + to.y) / 2 - 4, width: len, transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }]} />
+      <View pointerEvents="none" style={[styles.thumb, { left: to.x - 22, top: to.y - 22 }]} />
+    </>
+  );
+}
+
+/** A ring of light bursting out of a button set off by a slide (red, and a shake, if it wasn't ready). */
+function Burst({ at, ok }: { at?: Btn; ok: boolean }) {
+  const [k] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(k, { toValue: 1, duration: ok ? 380 : 300, useNativeDriver: true }).start();
+  }, [k, ok]);
+  if (!at) return null;
+  const size = at.r * 2;
+  const shake = k.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -6, 6, -4, 0] });
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.burst,
+        { left: at.x - at.r, top: at.y - at.r, width: size, height: size, borderRadius: at.r, borderColor: ok ? '#ffe9a8' : '#ff5a4a' },
+        ok
+          ? { opacity: k.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ scale: k.interpolate({ inputRange: [0, 1], outputRange: [1, 1.9] }) }] }
+          : { opacity: k.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }), transform: [{ translateX: shake }] },
+      ]}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
+  trail: { position: 'absolute', height: 8, borderRadius: 4, backgroundColor: 'rgba(255,226,122,0.55)', shadowColor: '#ffe27a', shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
+  thumb: { position: 'absolute', width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: 'rgba(255,233,168,0.9)', backgroundColor: 'rgba(255,226,122,0.18)' },
+  burst: { position: 'absolute', borderWidth: 4, backgroundColor: 'rgba(255,240,200,0.12)' },
   button: { position: 'absolute', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(14,11,36,0.72)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.28)' },
   cast: { borderColor: 'rgba(233,196,106,0.85)' },
   buttonDown: { borderColor: '#ffe27a' },
