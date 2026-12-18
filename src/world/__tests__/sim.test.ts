@@ -54,8 +54,8 @@ describe('battle', () => {
     const a = makeBattleSim('border', 9, stats);
     const b = makeBattleSim('border', 9, stats);
     // (Each side fields a good many more than the contract's count: it's a war.)
-    expect(a.units.filter((u) => u.team === 0).length).toBe(18);
-    expect(a.units.filter((u) => u.team === 1).length).toBe(18);
+    expect(a.units.filter((u) => u.team === 0).length).toBe(112);
+    expect(a.units.filter((u) => u.team === 1).length).toBe(112);
     expect(a.arena.obstacles).toEqual(b.arena.obstacles);
     expect(a.battle!.points.map((p) => p.owner)).toEqual([0, -1, 1]);
   });
@@ -70,7 +70,7 @@ describe('battle', () => {
     run(sim, input, 2);
     expect(foe.state).toBe('dead');
     expect(sim.battle!.kills).toBe(1);
-    expect(sim.battle!.tickets[1]).toBe(109);
+    expect(sim.battle!.tickets[1]).toBe(439);
   });
 
   it('spells cost mana, go on cooldown and do their thing', () => {
@@ -136,7 +136,7 @@ describe('battle', () => {
     Object.assign(foe, { x: sim.player.x + 1, z: sim.player.z, state: 'windup', timer: 0.05, target: 'player', damage: 9999, retarget: 99 });
     run(sim, makeInput(), 0.2);
     expect(sim.player.down).toBeGreaterThan(0);
-    expect(sim.battle!.tickets[0]).toBe(108);
+    expect(sim.battle!.tickets[0]).toBe(438);
     foe.state = 'dead';
     foe.timer = 99;
     run(sim, makeInput(), 6);
@@ -486,7 +486,16 @@ describe('travel by portal', () => {
     // He and the foe in front of him stay on each other, and both stand, while the shot is on them.
     const duel = witness.target as Unit;
     expect(duel.def.ranged).toBe(false);
-    run(sim, makeInput(), 1.3);
+    // The shot opens mid-exchange: he swings at once, his foe answers, and each blow is caught (sparks fly).
+    expect(witness.state).toBe('windup');
+    let caught = 0;
+    for (let i = 0; i < 30 * 1.8; i++) {
+      const was = [witness.guard, duel.guard];
+      step(sim, makeInput(), stats, loadout, 1 / 30);
+      if (witness.guard > was[0]) caught++;
+      if (duel.guard > was[1]) caught++;
+    }
+    expect(caught).toBeGreaterThanOrEqual(3);
     expect(witness.target).toBe(duel);
     expect(duel.target).toBe(witness);
     expect(witness.state).not.toBe('dead');
@@ -720,3 +729,42 @@ describe('fighting as an army', () => {
   });
 });
 
+
+describe('a war of hundreds', () => {
+  it('fields over a hundred a side, and only those near you think every step', () => {
+    const sim = makeBattleSim('sundering', 4, stats);
+    expect(sim.units.filter((u) => u.team === 0).length).toBeGreaterThanOrEqual(200);
+    expect(sim.units.filter((u) => u.team === 1).length).toBeGreaterThanOrEqual(200);
+    deploy(sim, stats, loadout);
+    run(sim, makeInput(), 1);
+    const alive = sim.units.filter((u) => u.state !== 'dead');
+    const p = sim.player;
+    const far = alive.filter((u) => Math.hypot(u.x - p.x, u.z - p.z) > 36);
+    const near = alive.filter((u) => Math.hypot(u.x - p.x, u.z - p.z) < 25);
+    expect(far.length).toBeGreaterThan(20);
+    expect(near.length).toBeGreaterThan(5);
+    expect(far.every((u) => (u.every ?? 1) > 1)).toBe(true);
+    expect(near.every((u) => (u.every ?? 1) === 1)).toBe(true);
+    // Far off or not, the war goes on: they still march and fight.
+    const was = new Map(far.map((u) => [u.uid, { x: u.x, z: u.z }]));
+    run(sim, makeInput(), 4);
+    const moved = far.filter((u) => Math.hypot(u.x - was.get(u.uid)!.x, u.z - was.get(u.uid)!.z) > 0.5);
+    expect(moved.length).toBeGreaterThan(far.length * 0.3);
+  });
+
+  it('a fireball throws those it catches off their feet', () => {
+    const { sim, foe } = duel();
+    Object.assign(foe, { hp: 1e5, maxHp: 1e5, state: 'recover' });
+    const input = makeInput();
+    input.spells[0] = true;
+    const blast: Loadout = { ...loadout, spells: ['fireball', 'frostnova', 'spark'] };
+    let height = 0;
+    const z0 = foe.z;
+    for (let i = 0; i < 60; i++) {
+      step(sim, input, stats, blast, 1 / 30);
+      height = Math.max(height, foe.air);
+    }
+    expect(height).toBeGreaterThan(0.3);
+    expect(Math.abs(foe.z - z0)).toBeGreaterThan(0.5);
+  });
+});

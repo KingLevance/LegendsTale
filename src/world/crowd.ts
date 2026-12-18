@@ -1,0 +1,224 @@
+/* A war of hundreds, drawn for a phone. Only the fighters nearest you are whole animated figures. The next ring out are
+   "stamps": the same models, but frozen in one of a few poses (standing, two halves of a stride, mid-blow) worked out
+   once when the battle loads, and every soldier in the same pose drawn together in one go; swapping between the poses
+   reads as movement from that far off. Beyond them, out to where the mist swallows everything, plain shapes. */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Character } from './characters';
+
+/** The poses a stamp comes in. */
+export const POSE = { stand: 0, strideA: 1, strideB: 2, strike: 3 } as const;
+const POSES = 4;
+/** No more than this many of one kind and side in one pose at once (any more are drawn as plain shapes). */
+const STAMP_MAX = 48;
+const PAWN_MAX = 512;
+
+interface Stamp {
+  meshes: THREE.InstancedMesh[];
+  n: number;
+}
+
+/** A figure as it stands right now, as plain unmoving geometry: its skin worked out here, once, instead of by the phone
+    for every soldier every frame. Parts with a painted skin keep it; the plain-coloured parts are folded into one. */
+function freeze(ch: Character, plain: THREE.Material): [THREE.BufferGeometry, THREE.Material][] {
+  ch.root.position.set(0, 0, 0);
+  ch.root.rotation.set(0, 0, 0);
+  ch.root.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  const w = new THREE.Vector3();
+  const painted = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const flat: THREE.BufferGeometry[] = [];
+  ch.root.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isMesh || !m.visible) return;
+    const mat = m.material as THREE.MeshPhongMaterial;
+    if (!mat.color || mat.transparent) return; // (glows and the like: not from this far off)
+    const src = m.geometry;
+    const pos = src.attributes.position;
+    const nor = src.attributes.normal;
+    const p = new Float32Array(pos.count * 3);
+    const n = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      // (Where a point a little way along the normal ends up says which way the normal now points.)
+      w.fromBufferAttribute(nor, i).multiplyScalar(0.01).add(v);
+      if (m.isSkinnedMesh) {
+        m.applyBoneTransform(i, v);
+        m.applyBoneTransform(i, w);
+      }
+      v.applyMatrix4(m.matrixWorld);
+      w.applyMatrix4(m.matrixWorld).sub(v).normalize();
+      p.set([v.x, v.y, v.z], i * 3);
+      n.set([w.x, w.y, w.z], i * 3);
+    }
+    let g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+    // (Models store these in whatever form is smallest: all in one form here, so the parts can be joined.)
+    const uv = new Float32Array(pos.count * 2);
+    const suv = src.attributes.uv;
+    if (suv) for (let i = 0; i < pos.count; i++) uv.set([suv.getX(i), suv.getY(i)], i * 2);
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (src.index) {
+      g.setIndex(src.index.clone());
+      const flatG = g.toNonIndexed();
+      g.dispose();
+      g = flatG;
+    }
+    if (mat.map) {
+      const list = painted.get(mat);
+      if (list) list.push(g);
+      else painted.set(mat, [g]);
+    } else {
+      const c = new Float32Array(g.attributes.position.count * 3);
+      for (let i = 0; i < c.length; i += 3) c.set([mat.color.r, mat.color.g, mat.color.b], i);
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      flat.push(g);
+    }
+  });
+  const out: [THREE.BufferGeometry, THREE.Material][] = [];
+  const join = (list: THREE.BufferGeometry[], mat: THREE.Material) => {
+    const g = list.length > 1 ? mergeGeometries(list, false) : list[0];
+    if (list.length > 1) list.forEach((x) => x.dispose());
+    if (g) out.push([g, mat]);
+  };
+  for (const [mat, list] of painted) join(list, mat);
+  if (flat.length) join(flat, plain);
+  return out;
+}
+
+export interface CrowdPose {
+  /** The clip a blow is struck with, and how far through it (0 to 1) the blow lands. */
+  clip: string;
+  at: number;
+}
+
+export class Crowd {
+  private stamps = new Map<string, Stamp[] | null>();
+  private pawns: THREE.InstancedMesh;
+  private pawnCount = 0;
+  private plain = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8 });
+  private dummy = new THREE.Object3D();
+  private tries = 0;
+
+  constructor(
+    private scene: THREE.Scene,
+    private tints: [THREE.Color, THREE.Color],
+    /** A figure of this kind and side to take the poses from (null while its model isn't there yet). */
+    private make: (kind: string, team: number) => Character | null,
+    private blow: (kind: string) => CrowdPose,
+  ) {
+    const body = new THREE.CapsuleGeometry(0.36, 0.42, 3, 8).translate(0, 0.72, 0);
+    const head = new THREE.SphereGeometry(0.4, 10, 8).translate(0, 1.52, 0);
+    const held = new THREE.BoxGeometry(0.09, 1.25, 0.09).rotateX(0.5).translate(0.46, 1.15, 0.28);
+    const geo = mergeGeometries([body, head, held], false)!;
+    [body, head, held].forEach((g) => g.dispose());
+    this.pawns = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: '#ffffff' }), PAWN_MAX);
+    this.pawns.count = 0;
+    this.pawns.frustumCulled = false;
+    this.pawns.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(this.pawns);
+  }
+
+  /** The four poses of one kind and side, made the first time one is wanted. */
+  private stampsOf(kind: string, team: number): Stamp[] | null {
+    const key = `${kind}:${team}`;
+    const have = this.stamps.get(key);
+    if (have !== undefined) return have;
+    // (Its model may still be on its way: ask again now and then, but not for ever.)
+    if (this.tries > 600) return null;
+    const ch = this.make(kind, team);
+    if (!ch || !ch.animated) {
+      this.tries++;
+      return null;
+    }
+    let made: Stamp[] | null = null;
+    try {
+      const shots: [THREE.BufferGeometry, THREE.Material][][] = [];
+      ch.locomote(0, false);
+      ch.update(0.4);
+      shots.push(freeze(ch, this.plain));
+      ch.locomote(4, false);
+      ch.update(0.5);
+      shots.push(freeze(ch, this.plain));
+      ch.update(0.36);
+      shots.push(freeze(ch, this.plain));
+      const b = this.blow(kind);
+      ch.locomote(0, false);
+      ch.whole(b.clip, 1, true);
+      ch.update(Math.min(0.95, b.at + 0.06));
+      shots.push(freeze(ch, this.plain));
+      made = shots.map((parts) => ({
+        n: 0,
+        meshes: parts.map(([g, mat]) => {
+          const mesh = new THREE.InstancedMesh(g, mat, STAMP_MAX);
+          mesh.count = 0;
+          mesh.frustumCulled = false;
+          mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          this.scene.add(mesh);
+          return mesh;
+        }),
+      }));
+    } catch {
+      made = null; // (a model built some way this can't read: plain shapes will do)
+    }
+    this.stamps.set(key, made);
+    return made;
+  }
+
+  begin() {
+    this.pawnCount = 0;
+    for (const list of this.stamps.values()) if (list) for (const s of list) s.n = 0;
+  }
+
+  private place(x: number, y: number, z: number, yaw: number, lean: number, scale: number) {
+    const d = this.dummy;
+    d.position.set(x, y, z);
+    d.rotation.set(lean, yaw, 0, 'YXZ');
+    d.scale.setScalar(scale);
+    d.updateMatrix();
+    return d.matrix;
+  }
+
+  /** One of the middle ring, as a frozen copy of its model. False if there's none to be had (draw a plain shape). */
+  stamp(kind: string, team: number, pose: number, x: number, y: number, z: number, yaw: number, lean: number, scale: number): boolean {
+    const s = this.stampsOf(kind, team)?.[pose % POSES];
+    if (!s || s.n >= STAMP_MAX) return false;
+    const m = this.place(x, y, z, yaw, lean, scale);
+    for (const mesh of s.meshes) mesh.setMatrixAt(s.n, m);
+    s.n++;
+    return true;
+  }
+
+  /** One of those deep in the mist: a plain shape in its side's colour. */
+  pawn(team: number, x: number, y: number, z: number, yaw: number, lean: number, scale: number) {
+    if (this.pawnCount >= PAWN_MAX) return;
+    this.pawns.setMatrixAt(this.pawnCount, this.place(x, y, z, yaw, lean, scale * 1.12));
+    this.pawns.setColorAt(this.pawnCount, this.tints[team]);
+    this.pawnCount++;
+  }
+
+  end() {
+    this.pawns.count = this.pawnCount;
+    this.pawns.instanceMatrix.needsUpdate = true;
+    if (this.pawns.instanceColor) this.pawns.instanceColor.needsUpdate = true;
+    for (const list of this.stamps.values())
+      if (list)
+        for (const s of list)
+          for (const mesh of s.meshes) {
+            mesh.count = s.n;
+            mesh.instanceMatrix.needsUpdate = true;
+          }
+  }
+
+  /** How many are drawn each way just now (for checking). */
+  counts() {
+    let stamps = 0;
+    for (const list of this.stamps.values()) if (list) for (const s of list) stamps += s.n;
+    return { stamps, pawns: this.pawnCount };
+  }
+
+  dispose() {
+    this.plain.dispose();
+  }
+}

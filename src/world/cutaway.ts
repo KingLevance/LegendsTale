@@ -252,7 +252,8 @@ export const st = {
 
 /** True on the one frame the clock passes `at`. */
 export function on(at: number): boolean {
-  return T0 < at && T >= at;
+  // (The clock starts at exactly 0, so the very first frame counts as passing 0: that's when the windups start.)
+  return (T0 < at || (at === 0 && T0 === 0)) && T >= at;
 }
 /** True from `a` until `b`. */
 export function during(a: number, b: number): boolean {

@@ -3,6 +3,7 @@
 import { Redirect, router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { loadSoundSettings, playSfx, preloadSfx, setMusic } from '../audio/sound';
 import { BattleHud, HubHud } from '../components/Hud';
 import { MoveBanner } from '../components/MoveBanner';
 import { PayoutPanel, StationPanel } from '../components/Panels';
@@ -83,6 +84,25 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     go({ kind: 'hub' });
   };
 
+  // Sound: the town's song in Magacia, the battle's on a contract (the boss's when it comes), and the small sounds of
+  // coin, panels and how a contract ended.
+  useEffect(() => {
+    void loadSoundSettings();
+    preloadSfx();
+    return () => setMusic(null);
+  }, []);
+  const bossFight = !!contract && contract.kind === 'raid' && hud.waves > 0 && hud.wave >= hud.waves;
+  useEffect(() => setMusic(contract ? (bossFight ? 'boss' : 'battle') : 'town'), [contract, bossFight]);
+  const loot = hud.loot;
+  useEffect(() => {
+    if (loot > 0) playSfx('coin');
+  }, [loot]);
+  useEffect(() => {
+    if (payout) playSfx(payout.victory ? 'victory' : 'defeat');
+  }, [payout]);
+  useEffect(() => {
+    if (panel || wardrobe) playSfx('open');
+  }, [panel, wardrobe]);
   useEffect(() => runtime.setState(state, slotSpells(state)), [runtime, state]);
   useEffect(() => runtime.setPaused(!!panel || wardrobe || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, payout, mode.kind]);
   useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);

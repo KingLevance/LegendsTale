@@ -2,6 +2,7 @@
    a school of magic (the mage shows each one off as you pick it). */
 import { router, useIsFocused } from 'expo-router';
 import React, { useEffect, useState } from 'react';
+import { playSfx, setSoundSettings, soundAvailable, useSoundSettings } from '../audio/sound';
 import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ELEMENT_COLOR, RANKS, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
@@ -166,8 +167,25 @@ function Title() {
               <BigButton label="Begin" onPress={begin} />
             </>
           )}
+          <SoundRow />
         </ScrollView>
       </Animated.View>
+    </View>
+  );
+}
+
+/** Sound and music, each on or off (kept on the device). Says so if this copy of the app was built before sound. */
+function SoundRow() {
+  const s = useSoundSettings();
+  if (!soundAvailable()) return <Text style={styles.textButtonLabel}>Sound arrives with the next app build</Text>;
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+      <Pressable onPress={() => setSoundSettings({ sfx: s.sfx > 0 ? 0 : 1 })} accessibilityRole="switch" accessibilityState={{ checked: s.sfx > 0 }} style={styles.textButton}>
+        <Text style={styles.textButtonLabel}>Sound: {s.sfx > 0 ? 'On' : 'Off'}</Text>
+      </Pressable>
+      <Pressable onPress={() => setSoundSettings({ music: s.music > 0 ? 0 : 0.75 })} accessibilityRole="switch" accessibilityState={{ checked: s.music > 0 }} style={styles.textButton}>
+        <Text style={styles.textButtonLabel}>Music: {s.music > 0 ? 'On' : 'Off'}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -183,8 +201,12 @@ function Stat({ label, value, tint }: { label: string; value: number; tint?: str
 
 /** The big gold button, with a raised edge that presses in. */
 function BigButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const press = () => {
+    playSfx('open');
+    onPress();
+  };
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.big, pressed && styles.bigDown]}>
+    <Pressable onPress={press} accessibilityRole="button" style={({ pressed }) => [styles.big, pressed && styles.bigDown]}>
       <Text style={styles.bigLabel}>{label}</Text>
     </Pressable>
   );

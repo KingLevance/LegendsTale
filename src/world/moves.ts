@@ -741,8 +741,9 @@ function severance() {
   } else if (t < T4 + 0.1) stand(hx, hz, c.yaw, HIGH * (t < T3 ? easeOut(seg(T2, T2 + 0.2)) : 1 - 0.25 * easeIn(seg(T3, T4))));
   else stand(hx, hz, c.yaw, HIGH * 0.75 * (1 - easeIn(seg(T4 + 0.1, T4 + 0.45))));
   if (on(0)) act('Spellcast_Raise', T1, true);
-  if (on(T2)) act('2H_Melee_Attack_Spin', 0.35, false);
-  if (on(T3 - 0.15)) act('2H_Melee_Attack_Chop', 0.6, true);
+  // (Blade held high in both hands as it grows; then the chop, timed so the arms come down with the stroke.)
+  if (on(T2)) act('Spellcast_Raise', T3 - T2, true);
+  if (on(T3 - 0.12)) act('2H_Melee_Attack_Chop', 0.55, true);
   if (on(T1)) {
     flash(0.4);
     lines(1);
@@ -793,7 +794,7 @@ function severance() {
     const tx = bx + Math.sin(c.yaw) * Math.sin(swing) * L;
     const ty = by + Math.cos(swing) * L;
     const tz = bz + Math.cos(c.yaw) * Math.sin(swing) * L;
-    propTo(0, 'blade', bx, by, bz, tx, ty, tz, 2.4, 1 - seg(T4 + 0.1, T4 + 0.35));
+    propTo(0, 'blade', bx, by, bz, tx, ty, tz, 1.5, 1 - seg(T4 + 0.1, T4 + 0.35));
     if (on(T2 + 0.05)) {
       flare(bx, by + 4, bz, 6, 0.5);
       shake(0.3);

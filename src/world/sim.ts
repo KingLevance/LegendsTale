@@ -60,9 +60,9 @@ export const DROP_HEIGHT = 90;
 export const SPIN_TIME = 3.0;
 // The arrival, first seen through one of your soldiers' eyes: he fights on a moment, stops and looks up (LOOK_UP in),
 // the portal tears open overhead (GATE_OPEN in), and you fall out of it (INTRO_TIME in).
-export const LOOK_UP = 1.4;
-export const GATE_OPEN = 2.0;
-export const INTRO_TIME = 3.6;
+export const LOOK_UP = 1.9;
+export const GATE_OPEN = 2.5;
+export const INTRO_TIME = 4.1;
 const SPIN_AT = 46;
 const SPIN_PACE = 0.12;
 /** Seconds over which the dive (and the world's clock) gets back up to speed afterwards. */
@@ -202,6 +202,9 @@ export interface Unit {
   rally: number;
   /** Fronts: which company it marches with, and so where across the field (x) it fights. */
   lane: number;
+  /** The step this one last took a turn in, and how many steps apart its turns are just now (see LOD_MID). */
+  stepped?: number;
+  every?: number;
   /** Seconds left of a blow just caught on its shield or blade (a parry): what the scene shows as a block. */
   guard: number;
   /** Cut off and outnumbered: seconds before it can pull back to its friends again. */
@@ -331,6 +334,10 @@ export interface Sim {
   menace: number;
   /** The soldier of yours whose eyes the arrival is first seen through (he stops fighting to look up). */
   witness: number | null;
+  /** Who stands where, as of the last step (see Tactics.grid): for missiles looking for whoever they've hit. */
+  grid?: Map<number, Unit[]>;
+  /** Steps taken (far-off soldiers take turns to think: see LOD_EVERY). */
+  tick?: number;
 }
 
 function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
@@ -384,8 +391,54 @@ export function makeHubSim(stats: BattleStats): Sim {
   return { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(1), nextId: 1, menace: 0, witness: null };
 }
 
-function blocked(arena: Arena, x: number, z: number, radius: number): boolean {
-  for (const o of arena.obstacles) {
+/** The cover near a spot, looked up rather than searched for: with hundreds on the field, checking every soldier
+    against every rock on it, every step, is most of what a battle costs. Each square of the field lists the cover
+    within COVER_REACH of it (so anything asking about cover closer than that need only look in its own square). */
+const COVER_CELL = 8;
+const COVER_REACH = 6;
+interface CoverGrid {
+  n: number;
+  cols: number;
+  rows: number;
+  x0: number;
+  z0: number;
+  cells: Obstacle[][];
+}
+const coverGrids = new WeakMap<Obstacle[], CoverGrid>();
+let lastCover: CoverGrid | null = null;
+let lastCoverOf: Obstacle[] | null = null;
+function coverNear(arena: Arena, x: number, z: number): Obstacle[] {
+  const all = arena.obstacles;
+  // (Nearly always the same field as last time.)
+  let g = lastCover && lastCoverOf === all ? lastCover : coverGrids.get(all);
+  if (!g || g.n !== all.length) {
+    const hx = arena.halfX + 24;
+    const hz = (arena.round ? arena.halfX : arena.halfZ) + 24;
+    const cols = Math.ceil((hx * 2) / COVER_CELL);
+    const rows = Math.ceil((hz * 2) / COVER_CELL);
+    g = { n: all.length, cols, rows, x0: -hx, z0: -hz, cells: Array.from({ length: cols * rows }, () => []) };
+    for (const o of all) {
+      // (A tree's crown is wider than its trunk.)
+      const reach = Math.max(o.r, 1.5 * o.s) + COVER_REACH;
+      const c0 = Math.max(0, Math.floor((o.x - reach - g.x0) / COVER_CELL));
+      const c1 = Math.min(cols - 1, Math.floor((o.x + reach - g.x0) / COVER_CELL));
+      const r0 = Math.max(0, Math.floor((o.z - reach - g.z0) / COVER_CELL));
+      const r1 = Math.min(rows - 1, Math.floor((o.z + reach - g.z0) / COVER_CELL));
+      for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) g.cells[c * rows + r].push(o);
+    }
+    coverGrids.set(all, g);
+  }
+  lastCover = g;
+  lastCoverOf = all;
+  const c = Math.floor((x - g.x0) / COVER_CELL);
+  const r = Math.floor((z - g.z0) / COVER_CELL);
+  // (Off the edge of the map, somehow: the long way.)
+  if (c < 0 || r < 0 || c >= g.cols || r >= g.rows) return all;
+  return g.cells[c * g.rows + r];
+}
+
+function blocked(arena: Arena, x: number, z: number, radius: number, cover = coverNear(arena, x, z)): boolean {
+  for (const o of cover) {
     if (o.broken) continue;
     const dx = o.x - x;
     const dz = o.z - z;
@@ -465,15 +518,25 @@ function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, s
 
 /** A side's line-up: mostly soldiers, some archers, a champion or two in bigger armies. */
 /** A war, not a skirmish: each side fields this many times the contract's count (up to a limit a phone can draw). */
-const ARMY_SCALE = 2.2;
-const ARMY_MAX = 30;
+const ARMY_SCALE = 14;
+const ARMY_MAX = 220;
+/** With more than this many on the field, those further off think less often (and make up the time in one go): one
+    step in three for the shapes in the mist beyond LOD_MID metres of you, one in eight for those past LOD_FAR, whom
+    the mist hides altogether (it closes in at about 56). */
+const LOD_ARMY = 80;
+const LOD_MID = 32;
+const LOD_MID_EVERY = 3;
+const LOD_FAR = 60;
+const LOD_FAR_EVERY = 8;
 export const armySize = (n: number) => Math.min(ARMY_MAX, Math.round(n * ARMY_SCALE));
 
 /** A front is fought by companies spread across the field, each up its own stretch of it, not one block in the middle:
     where across the field (x) each marches. */
 export const LANES = [-39, -13, 13, 39];
+/** A front's reserves: this many soldiers for each one the contract counts (armies are that much bigger too). */
+const TICKETS = 8;
 /** Each company drawn up this many abreast. */
-const COMPANY_FILE = 4;
+const COMPANY_FILE = 6;
 
 function armyKinds(n: number): UnitKind[] {
   return Array.from({ length: n }, (_, i) => (i % 9 === 8 ? 'brute' : i % 3 === 2 ? 'archer' : 'soldier'));
@@ -506,7 +569,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   const last = arena.points.length - 1;
   const battle: Battle = {
     contract,
-    tickets: front ? [contract.reserves * 2, contract.reserves * 2] : [contract.reserves, contract.reserves],
+    tickets: front ? [contract.reserves * TICKETS, contract.reserves * TICKETS] : [contract.reserves, contract.reserves],
     points: arena.points.map((p, i) => ({ ...p, owner: i === 0 ? 0 : i === last ? 1 : -1, progress: i === 0 ? 1 : i === last ? -1 : 0 })),
     wave: front ? 0 : 1,
     waves: front ? 0 : contract.reserves,
@@ -520,7 +583,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1, menace: 0, witness: null };
   if (SPECIALS_READY) sim.player.surge = 1;
   // Your side is tougher on harder contracts too, but less so: the mage for hire should make the difference.
-  const allyScale = Math.pow(contract.difficulty, 0.75);
+  const allyScale = Math.pow(contract.difficulty, 0.96) * 1.05;
   const [a, e] = arena.spawns;
   if (front) {
     // Drawn up in companies across the width of the field, each in a few short ranks (dealt out in turn, so every
@@ -550,7 +613,10 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
 /** Move by (dx, dz), sliding along obstacles and staying inside the arena. Returns how far it actually got. */
 function moveBody(arena: Arena, b: { x: number; z: number }, dx: number, dz: number, radius: number): number {
   // Anything that has ended up inside an obstacle (shoved there, say) is put back at its edge first.
-  for (const o of arena.obstacles) {
+  // (One look-up does for the whole move: nobody goes further in a step than the squares' lists reach.)
+  const cover = coverNear(arena, b.x, b.z);
+  const short = dx < 3 && dx > -3 && dz < 3 && dz > -3 ? cover : undefined;
+  for (const o of cover) {
     if (o.broken) continue;
     const ox = b.x - o.x;
     const oz = b.z - o.z;
@@ -576,8 +642,8 @@ function moveBody(arena: Arena, b: { x: number; z: number }, dx: number, dz: num
     nx = Math.min(arena.halfX - 2, Math.max(-arena.halfX + 2, nx));
     nz = Math.min(arena.halfZ - 2, Math.max(-arena.halfZ + 2, nz));
   }
-  if (!blocked(arena, nx, b.z, radius)) b.x = nx;
-  if (!blocked(arena, b.x, nz, radius)) b.z = nz;
+  if (!blocked(arena, nx, b.z, radius, short)) b.x = nx;
+  if (!blocked(arena, b.x, nz, radius, short)) b.z = nz;
   return Math.hypot(b.x - x0, b.z - z0);
 }
 
@@ -650,12 +716,26 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
 }
 
 /** Hurt everything of the other side within a radius. */
+/** Blasts at least this wide (a fireball, a meteor: not a bolt) throw people about. */
+const BLAST_MIN = 1.5;
 function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, z: number, radius: number, damage: number, element: Effect['element'], stats: BattleStats) {
   effect(sim, 'burst', element, x, y, z, radius, 0.45);
   for (const u of sim.units) {
     if (u.team === team || u.state === 'dead') continue;
     const d = Math.hypot(u.x - x, u.z - z);
-    if (d < radius + u.def.scale * 0.5) damageUnit(sim, u, damage * (1 - 0.4 * Math.min(1, d / radius)), fromPlayer, element);
+    if (d >= radius + u.def.scale * 0.5) continue;
+    damageUnit(sim, u, damage * (1 - 0.4 * Math.min(1, d / radius)), fromPlayer, element);
+    // Your blasts have weight: whoever is caught in one is thrown off their feet, away from it (the dead, further).
+    // (Not the pair the opening shot is on, nor a Warlord; a champion only staggers.)
+    if (!fromPlayer || radius < BLAST_MIN || sim.cut || u.def.kind === 'boss' || duelling(sim, u)) continue;
+    const k = (1 - 0.6 * Math.min(1, d / radius)) * (u.def.kind === 'brute' ? 0.45 : 1) * Math.min(1.5, 0.6 + radius * 0.2);
+    const dead = (u.state as UnitState) === 'dead';
+    const nx = d > 0.05 ? (u.x - x) / d : Math.sin(u.uid);
+    const nz = d > 0.05 ? (u.z - z) / d : Math.cos(u.uid);
+    u.vy = Math.max(u.vy, (dead ? 8.5 : 5.5) * k);
+    u.kvx = nx * (dead ? 9 : 5) * k;
+    u.kvz = nz * (dead ? 9 : 5) * k;
+    if (!dead && u.state === 'windup') u.state = 'move'; // (the blow it was about to strike is knocked out of it)
   }
   if (team === 1 && Math.hypot(sim.player.x - x, sim.player.z - z) < radius) damagePlayer(sim, damage, stats);
   for (const o of sim.arena.obstacles) {
@@ -845,6 +925,24 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
 }
 
 /** Where a side's fallen come back: its forward-most banner that isn't under attack, else its base. */
+/** Is anyone of the other side within `reach` of a banner? (Asked by every soldier with nobody to fight, every step:
+    with the field's squares to hand, only those standing round the banner are looked at.) */
+function foesBy(sim: Sim, pt: { x: number; z: number }, team: Team, reach: number): boolean {
+  const near = (u: Unit) => u.team !== team && u.state !== 'dead' && Math.hypot(u.x - pt.x, u.z - pt.z) < reach;
+  const grid = sim.grid;
+  if (!grid) return sim.units.some(near);
+  // (A square further than it need be: the squares are as of the start of the step.)
+  const n = Math.ceil(reach / CELL) + 1;
+  const cx = Math.floor(pt.x / CELL) + 512;
+  const cz = Math.floor(pt.z / CELL) + 512;
+  for (let i = -n; i <= n; i++)
+    for (let j = -n; j <= n; j++) {
+      const cell = grid.get((cx + i) * 2048 + cz + j);
+      if (cell) for (const u of cell) if (near(u)) return true;
+    }
+  return false;
+}
+
 function musterPoint(sim: Sim, team: Team): { x: number; z: number } {
   const b = sim.battle;
   const base = sim.arena.spawns[team];
@@ -852,7 +950,7 @@ function musterPoint(sim: Sim, team: Team): { x: number; z: number } {
   let best = base;
   for (const pt of b.points) {
     if (pt.owner !== team || Math.abs(pt.progress) < 1) continue;
-    if (sim.units.some((u) => u.team !== team && u.state !== 'dead' && Math.hypot(u.x - pt.x, u.z - pt.z) < 16)) continue;
+    if (foesBy(sim, pt, team, 16)) continue;
     // Forward means towards the other side's base: -z for you, +z for them.
     if (team === 0 ? pt.z < best.z : pt.z > best.z) best = pt;
   }
@@ -1432,6 +1530,17 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
     }
   }
   sim.witness = best ? best.uid : null;
+  // The shot opens mid-exchange, toe to toe: he's already swinging, his foe's answer follows, then his again (each
+  // caught on shield or blade, so sparks fly), all inside the time the shot is on them.
+  const foe = best?.target;
+  if (best && foe && foe !== 'player') {
+    const d = Math.hypot(foe.x - best.x, foe.z - best.z) || 1;
+    const gap = 1.7;
+    const s = freeSpot(sim.arena, best.x + ((foe.x - best.x) / d) * gap, best.z + ((foe.z - best.z) / d) * gap, 0.45 * foe.def.scale);
+    Object.assign(foe, { x: s.x, z: s.z, y: sim.arena.heightAt(s.x, s.z), yaw: Math.atan2(best.x - s.x, best.z - s.z), target: best, state: 'recover', timer: 0.55, stun: 0, dodge: 0, retreat: 0, rally: 0 });
+    Object.assign(best, { yaw: Math.atan2(s.x - best.x, s.z - best.z), state: 'windup', timer: 0.45, stun: 0, dodge: 0, retreat: 0, rally: 0 });
+    keepClear(sim, [best, foe], 0, true);
+  }
 }
 
 /** How likely each kind is to hop aside from a missile it sees coming (skeletons are nimble; champions and bosses don't bother). */
@@ -1445,8 +1554,14 @@ function clearShot(arena: Arena, x1: number, z1: number, x2: number, z2: number)
   const dz = z2 - z1;
   const len2 = dx * dx + dz * dz;
   if (len2 < 1e-6) return true;
+  const minX = Math.min(x1, x2);
+  const maxX = Math.max(x1, x2);
+  const minZ = Math.min(z1, z2);
+  const maxZ = Math.max(z1, z2);
   for (const o of arena.obstacles) {
     if (o.broken || o.h < 1.2) continue;
+    // (Nowhere near the line: skip the sums.)
+    if (o.x < minX - o.r || o.x > maxX + o.r || o.z < minZ - o.r || o.z > maxZ + o.r) continue;
     const t = Math.max(0, Math.min(1, ((o.x - x1) * dx + (o.z - z1) * dz) / len2));
     const px = x1 + dx * t - o.x;
     const pz = z1 + dz * t - o.z;
@@ -1465,11 +1580,10 @@ function steer(arena: Arena, u: Unit, dx: number, dz: number, radius: number): [
   const probe = Math.min(d, 4.5);
   let lean = 0;
   let nearest = Infinity;
-  for (const o of arena.obstacles) {
+  for (const o of coverNear(arena, u.x, u.z)) {
     if (o.broken) continue;
     const ox = o.x - u.x;
     const oz = o.z - u.z;
-    if (ox > 8 || ox < -8 || oz > 8 || oz < -8) continue;
     const along = ox * fx + oz * fz;
     if (along <= 0 || along > probe + o.r || along > nearest) continue;
     // How far the obstacle sits to the right (+) or left (-) of the path, and how much room is needed to pass it.
@@ -1511,6 +1625,12 @@ export interface Tactics {
   /** Where the bulk of each side is. */
   centre: [{ x: number; z: number }, { x: number; z: number }];
   cells: Map<number, [number, number]>;
+  /** Each square's count with the eight round it added in (filled in as it's asked for). */
+  about: Map<number, [number, number]>;
+  /** Who stands in each of those squares (as of the start of the step), for finding whoever is near a spot. */
+  grid: Map<number, Unit[]>;
+  /** Warlords in the middle of winding up a slam (everyone near gets clear). */
+  slams: Unit[];
   /** How many of them are after you (and how many may be at once). */
   hunters: number;
   huntCap: number;
@@ -1528,6 +1648,8 @@ function median(xs: number[]): number {
 
 export function tactics(sim: Sim): Tactics {
   const cells = new Map<number, [number, number]>();
+  const grid = new Map<number, Unit[]>();
+  const slams: Unit[] = [];
   const zs: [number[], number[]] = [[], []];
   const sum = [
     { x: 0, z: 0, n: 0 },
@@ -1542,6 +1664,10 @@ export function tactics(sim: Sim): Tactics {
     const c = cells.get(k) ?? [0, 0];
     c[u.team]++;
     cells.set(k, c);
+    const g = grid.get(k);
+    if (g) g.push(u);
+    else grid.set(k, [u]);
+    if (u.def.kind === 'boss' && u.state === 'windup') slams.push(u);
     if (u.rally > 0 || u.retreat > 0) continue;
     zs[u.team].push(u.z);
     const m = sum[u.team];
@@ -1556,16 +1682,29 @@ export function tactics(sim: Sim): Tactics {
   const centre = sum.map((m) => (m.n ? { x: m.x / m.n, z: m.z / m.n } : { x: 0, z: 0 })) as Tactics['centre'];
   // The more harm you do, the more come for you: three at first, up to eight when you're tearing through them.
   const huntCap = Math.min(8, 3 + Math.floor(sim.menace * 1.2));
-  return { line: [median(zs[0]), median(zs[1])], pack: median(dists), centre, cells, hunters, huntCap, duel: duel(sim) };
+  return { line: [median(zs[0]), median(zs[1])], pack: median(dists), centre, cells, about: new Map(), grid, slams, hunters, huntCap, duel: duel(sim) };
 }
 
 /** Roughly how many of a side stand within about a dozen metres of a spot. */
 function around(tac: Tactics, team: Team, x: number, z: number): number {
   const cx = Math.floor(x / CELL) + 512;
   const cz = Math.floor(z / CELL) + 512;
-  let n = 0;
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += tac.cells.get((cx + i) * 2048 + cz + j)?.[team] ?? 0;
-  return n;
+  // (Counted once for each square, each step: every soldier weighing up every foe asks this.)
+  const key = cx * 2048 + cz;
+  let n = tac.about.get(key);
+  if (!n) {
+    n = [0, 0];
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++) {
+        const c = tac.cells.get((cx + i) * 2048 + cz + j);
+        if (c) {
+          n[0] += c[0];
+          n[1] += c[1];
+        }
+      }
+    tac.about.set(key, n);
+  }
+  return n[team];
 }
 
 /** How far ahead of its own side's line a soldier stands (forward is -z for yours, +z for theirs). */
@@ -1594,6 +1733,8 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
     // (Leave the pair in the opening shot to their own fight.)
     if (tac.duel && o !== 'player' && (o === tac.duel[0] || o === tac.duel[1]) && u !== tac.duel[0] && u !== tac.duel[1]) s += 40;
     if (o === u.target) s -= 3; // don't flit from foe to foe
+    // (Everything below only ever counts against a foe: one already no better than the best so far is out.)
+    if (s >= bs) return;
     if (!u.def.ranged) {
       const n = (crowd.get(o) ?? 0) - (o === u.target ? 1 : 0);
       // (You can be mobbed by more of them at once when you've made yourself the biggest threat on the field.)
@@ -1611,10 +1752,25 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
       best = o;
     }
   };
-  for (const o of sim.units) {
-    if (o.team === u.team || o.state === 'dead') continue;
+  const weigh = (o: Unit) => {
+    if (o.team === u.team || o.state === 'dead') return;
+    // (Out of sight: no need for the sums.)
+    const dx = o.x - u.x;
+    const dz = o.z - u.z;
+    if (dx > sight || dx < -sight || dz > sight || dz < -sight) return;
     consider(o, o.x, o.z, 1 - o.hp / o.maxHp, o.def.kind === 'boss' || o.def.kind === 'brute' ? 1.5 : 0);
-  }
+  };
+  if (sight <= 40) {
+    // Only the squares of the field within sight.
+    const reach = Math.ceil(sight / CELL);
+    const ux = Math.floor(u.x / CELL) + 512;
+    const uz = Math.floor(u.z / CELL) + 512;
+    for (let i = -reach; i <= reach; i++)
+      for (let j = -reach; j <= reach; j++) {
+        const cell = tac.grid.get((ux + i) * 2048 + uz + j);
+        if (cell) for (const o of cell) weigh(o);
+      }
+  } else for (const o of sim.units) weigh(o);
   // The hired mage is the one they most want dead.
   if (u.team === 1 && present(p)) consider('player', p.x, p.z, 1 - p.hp / stats.maxHp, 3 + menace);
   return best;
@@ -1623,7 +1779,8 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
 /** See a missile coming close and, sometimes, hop out of its way. */
 function dodgeMissiles(sim: Sim, u: Unit) {
   const skill = DODGE[u.def.kind];
-  if (!skill || u.dodgeCd > 0 || u.state === 'windup') return;
+  // (Nor does anyone too far off for you to see it bother.)
+  if (!skill || u.dodgeCd > 0 || u.state === 'windup' || (u.every ?? 1) > 1) return;
   for (const m of sim.projectiles) {
     if (m.team === u.team) continue;
     const rx = u.x - m.x;
@@ -1690,7 +1847,7 @@ function objective(sim: Sim, u: Unit): { x: number; z: number; stopAt: number } 
     let guard: CapturePoint | null = null;
     for (const pt of b.points) {
       if (pt.owner !== u.team) continue;
-      const slipping = pt.progress * sign < 1 || sim.units.some((o) => o.team !== u.team && o.state !== 'dead' && Math.hypot(o.x - pt.x, o.z - pt.z) < 14);
+      const slipping = pt.progress * sign < 1 || foesBy(sim, pt, u.team, 14);
       const d = Math.hypot(pt.x - u.x, pt.z - u.z);
       if (slipping && d < bd) {
         bd = d;
@@ -1729,7 +1886,9 @@ function strike(sim: Sim, u: Unit, t: Unit, td: number) {
   const dz = (t.z - u.z) / d;
   if (td > u.def.range * 0.6) moveBody(sim.arena, u, dx * 0.3, dz * 0.3, 0.45 * u.def.scale);
   const facing = Math.cos(t.yaw - Math.atan2(u.x - t.x, u.z - t.z)) > 0.5;
-  if (facing && t.state !== 'windup' && t.stun <= 0 && sim.random() < (PARRY[t.def.kind] ?? 0)) {
+  // (The pair in the opening shot catch every blow: that fight is for show.)
+  const staged = duelling(sim, u) === t;
+  if (staged || (facing && t.state !== 'windup' && t.stun <= 0 && sim.random() < (PARRY[t.def.kind] ?? 0))) {
     t.guard = 0.45;
     damageUnit(sim, t, u.damage * 0.2, false, 'arrow');
     moveBody(sim.arena, t, dx * 0.15, dz * 0.15, 0.45 * t.def.scale);
@@ -1747,12 +1906,37 @@ function duelling(sim: Sim, u: Unit, pair = duel(sim)): Unit | null {
 }
 
 /** That pair (the soldier, then his foe), while the shot is on them. */
-export function duel(sim: Sim): [Unit, Unit] | null {
+export function duel(sim: Sim, until = LOOK_UP): [Unit, Unit] | null {
   const tr = sim.player.travel;
-  if (sim.witness === null || tr?.kind !== 'drop' || tr.intro === undefined || tr.intro >= LOOK_UP) return null;
+  if (sim.witness === null || tr?.kind !== 'drop' || tr.intro === undefined || tr.intro >= until) return null;
   const w = sim.units.find((o) => o.uid === sim.witness);
   if (!w || w.state === 'dead' || !w.target || w.target === 'player' || w.target.state === 'dead') return null;
   return [w, w.target];
+}
+
+/** The pair in the opening shot fight in a clearing of this radius: in a war of hundreds, the shot would otherwise be
+    a wall of backs. Everyone else is kept out of it until the view has gone up to the sky. */
+const DUEL_RING = 6.5;
+function keepClear(sim: Sim, pair: [Unit, Unit], dt: number, at = false) {
+  const cx = (pair[0].x + pair[1].x) / 2;
+  const cz = (pair[0].z + pair[1].z) / 2;
+  for (const u of sim.units) {
+    if (u === pair[0] || u === pair[1] || u.state === 'dead') continue;
+    const dx = u.x - cx;
+    const dz = u.z - cz;
+    if (dx > DUEL_RING || dx < -DUEL_RING || dz > DUEL_RING || dz < -DUEL_RING) continue;
+    const d = Math.hypot(dx, dz);
+    if (d >= DUEL_RING) continue;
+    const nx = d > 0.01 ? dx / d : 1;
+    const nz = d > 0.01 ? dz / d : 0;
+    if (at) {
+      // (As the shot opens: stood back at once, wherever there's room.)
+      const s = freeSpot(sim.arena, cx + nx * (DUEL_RING + 0.5 + sim.random() * 2.5), cz + nz * (DUEL_RING + 0.5 + sim.random() * 2.5), 0.45 * u.def.scale);
+      u.x = s.x;
+      u.z = s.z;
+      u.y = sim.arena.heightAt(u.x, u.z);
+    } else moveBody(sim.arena, u, nx * Math.min(DUEL_RING - d, 7 * dt), nz * Math.min(DUEL_RING - d, 7 * dt), 0.45 * u.def.scale);
+  }
 }
 
 function startAttack(u: Unit, tx: number, tz: number, windup: number) {
@@ -1856,7 +2040,8 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   const foe = duelling(sim, u, tac.duel);
   if (foe) u.target = foe;
   else if (u.retarget <= 0) {
-    u.retarget = 0.4 + sim.random() * 0.3;
+    // (Those too far off to see look round less often.)
+    u.retarget = (0.4 + sim.random() * 0.3) * ((u.every ?? 1) > 1 ? 3 : 1);
     u.target = chooseTarget(sim, u, stats, crowd, tac);
   }
 
@@ -1889,6 +2074,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
       u.state = 'recover';
       // (Give or take a little, so a fight isn't two fighters swinging in time with each other.)
       u.timer = u.def.rate * (u.slow > 0 ? 1.5 : 1) * (0.6 + sim.random() * 0.8);
+      if (duelling(sim, u, tac.duel)) u.timer = 0.75; // (blow and answer, briskly, while the opening shot is on them)
     }
     return;
   }
@@ -1910,8 +2096,8 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   }
 
   // --- Clear out of a Warlord's slam.
-  for (const o of sim.units) {
-    if (o.team === u.team || o.def.kind !== 'boss' || o.state !== 'windup') continue;
+  for (const o of tac.slams) {
+    if (o.team === u.team || o.state !== 'windup') continue;
     const d = Math.hypot(u.x - o.x, u.z - o.z);
     if (d < 7.5 && d > 0.01) {
       walk(sim, u, u.x + ((u.x - o.x) / d) * 4, u.z + ((u.z - o.z) / d) * 4, 0, 1.2, dt);
@@ -1970,15 +2156,23 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     let fx = 0;
     let fz = 0;
     let close = Infinity;
-    for (const o of sim.units) {
-      if (o.team === u.team || o.state === 'dead' || o.def.ranged) continue;
-      const d = Math.hypot(o.x - u.x, o.z - u.z);
-      if (d < close) {
-        close = d;
-        fx = o.x;
-        fz = o.z;
+    // (Only those within a couple of squares matter: further off than that, a blade is no worry yet.)
+    const ux = Math.floor(u.x / CELL) + 512;
+    const uz = Math.floor(u.z / CELL) + 512;
+    for (let i = -2; i <= 2; i++)
+      for (let j = -2; j <= 2; j++) {
+        const cell = tac.grid.get((ux + i) * 2048 + uz + j);
+        if (!cell) continue;
+        for (const o of cell) {
+          if (o.team === u.team || o.state === 'dead' || o.def.ranged) continue;
+          const d = Math.hypot(o.x - u.x, o.z - u.z);
+          if (d < close) {
+            close = d;
+            fx = o.x;
+            fz = o.z;
+          }
+        }
       }
-    }
     if (u.team === 1 && playerUp && Math.hypot(p.x - u.x, p.z - u.z) < Math.min(close, 4)) {
       close = Math.hypot(p.x - u.x, p.z - u.z);
       fx = p.x;
@@ -2036,24 +2230,32 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
 }
 
 /** Bodies don't stand inside each other. */
-function separate(sim: Sim) {
-  const us = sim.units;
-  for (let i = 0; i < us.length; i++) {
-    const a = us[i];
-    if (a.state === 'dead') continue;
-    for (let j = i + 1; j < us.length; j++) {
-      const c = us[j];
-      if (c.state === 'dead') continue;
-      const dx = c.x - a.x;
-      const dz = c.z - a.z;
-      const min = (a.def.scale + c.def.scale) * 0.5;
-      if (dx > min || dx < -min || dz > min || dz < -min) continue;
-      const d = Math.hypot(dx, dz);
-      if (d >= min || d < 1e-4) continue;
-      const push = (min - d) * 0.5;
-      moveBody(sim.arena, a, (-dx / d) * push, (-dz / d) * push, 0.45 * a.def.scale);
-      moveBody(sim.arena, c, (dx / d) * push, (dz / d) * push, 0.45 * c.def.scale);
-    }
+function separate(sim: Sim, grid: Map<number, Unit[]>) {
+  // Each against those in its own square of the field and the ones round it (not against everyone on it).
+  const tick = sim.tick;
+  for (const a of sim.units) {
+    // (Those who sat this step out haven't moved: nothing to untangle, unless a neighbour walked into them.)
+    if (a.state === 'dead' || a.stepped !== tick) continue;
+    const ax = Math.floor(a.x / CELL) + 512;
+    const az = Math.floor(a.z / CELL) + 512;
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++) {
+        const cell = grid.get((ax + i) * 2048 + az + j);
+        if (!cell) continue;
+        for (const c of cell) {
+          // (Each pair once.)
+          if (c === a || c.state === 'dead' || (c.uid < a.uid && c.stepped === tick)) continue;
+          const dx = c.x - a.x;
+          const dz = c.z - a.z;
+          const min = (a.def.scale + c.def.scale) * 0.58; // (elbow room: a battle line, not a scrum)
+          if (dx > min || dx < -min || dz > min || dz < -min) continue;
+          const d = Math.hypot(dx, dz);
+          if (d >= min || d < 1e-4) continue;
+          const push = (min - d) * 0.5;
+          moveBody(sim.arena, a, (-dx / d) * push, (-dz / d) * push, 0.45 * a.def.scale);
+          moveBody(sim.arena, c, (dx / d) * push, (dz / d) * push, 0.45 * c.def.scale);
+        }
+      }
   }
 }
 
@@ -2061,18 +2263,33 @@ function separate(sim: Sim) {
 function missileHits(sim: Sim, m: Projectile): [Unit | 'player' | 'world' | null, Obstacle | null] {
   const p = sim.player;
   if (m.y <= sim.arena.heightAt(m.x, m.z)) return ['world', null];
-  for (const o of sim.arena.obstacles) {
+  for (const o of coverNear(sim.arena, m.x, m.z)) {
     if (o.broken) continue;
+    // (Nowhere near it: skip the sums. Working out the ground's height under every piece of cover for every missile,
+    // every step, was most of what a battle cost.)
+    const far = o.kind === 'tree' ? 1.5 * o.s : o.r;
+    if (o.x - m.x > far || m.x - o.x > far || o.z - m.z > far || m.z - o.z > far) continue;
     // A tree's leafy crown is wider than its trunk.
     const g = sim.arena.heightAt(o.x, o.z);
     const reach = o.kind === 'tree' && m.y > g + 2.2 * o.s ? 1.5 * o.s : o.r * 0.85;
     if (Math.abs(o.x - m.x) < reach && Math.abs(o.z - m.z) < reach && m.y < g + o.h && Math.hypot(o.x - m.x, o.z - m.z) < reach) return ['world', o];
   }
-  for (const u of sim.units) {
-    if (u.team === m.team || u.state === 'dead' || m.pierce?.includes(u.uid)) continue;
+  const touches = (u: Unit) => {
+    if (u.team === m.team || u.state === 'dead' || m.pierce?.includes(u.uid)) return false;
     const r = u.def.scale * 0.6 + m.size;
-    if (Math.abs(u.x - m.x) < r && Math.abs(u.z - m.z) < r && m.y > u.y - 0.2 && m.y < u.y + u.def.scale * 2.1) return [u, null];
-  }
+    return Math.abs(u.x - m.x) < r && Math.abs(u.z - m.z) < r && m.y > u.y - 0.2 && m.y < u.y + u.def.scale * 2.1;
+  };
+  const grid = sim.grid;
+  if (grid) {
+    // (Only whoever stands in the squares round it.)
+    const mx = Math.floor(m.x / CELL) + 512;
+    const mz = Math.floor(m.z / CELL) + 512;
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++) {
+        const cell = grid.get((mx + i) * 2048 + mz + j);
+        if (cell) for (const u of cell) if (touches(u)) return [u, null];
+      }
+  } else for (const u of sim.units) if (touches(u)) return [u, null];
   if (m.team === 1 && present(p) && Math.hypot(p.x - m.x, p.z - m.z) < 0.6 + m.size && m.y > p.y - 0.2 && m.y < p.y + 2) return ['player', null];
   return [null, null];
 }
@@ -2106,7 +2323,12 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
     else {
       if (m.element !== 'arrow') effect(sim, 'burst', m.element, m.x, m.y, m.z, 0.9, 0.25);
       if (hit === 'player') damagePlayer(sim, m.damage, stats);
-      else if (hit !== 'world') damageUnit(sim, hit, m.damage, m.fromPlayer, m.element);
+      else if (hit !== 'world') {
+        damageUnit(sim, hit, m.damage, m.fromPlayer, m.element);
+        // A bolt of yours shoves whoever it hits back half a step.
+        const v = Math.hypot(m.vx, m.vz);
+        if (m.fromPlayer && v > 1 && hit.def.kind !== 'boss' && !duelling(sim, hit)) moveBody(sim.arena, hit, (m.vx / v) * 0.4, (m.vz / v) * 0.4, 0.45 * hit.def.scale);
+      }
       else if (struck && m.fromPlayer) damageObstacle(sim, struck, m.damage, m.x - m.vx, m.z - m.vz);
     }
   }
@@ -2165,7 +2387,12 @@ function stepBattle(sim: Sim, b: Battle, dt: number): SimEvent[] {
     let held1 = 0;
     for (const pt of b.points) {
       let n = present(p) && Math.hypot(p.x - pt.x, p.z - pt.z) < POINT_RADIUS ? 1.5 : 0; // a mage counts for more
-      for (const u of sim.units) if (u.state !== 'dead' && Math.hypot(u.x - pt.x, u.z - pt.z) < POINT_RADIUS) n += u.team === 0 ? 1 : -1;
+      for (const u of sim.units) {
+        if (u.state === 'dead') continue;
+        const dx = u.x - pt.x;
+        const dz = u.z - pt.z;
+        if (dx * dx + dz * dz < POINT_RADIUS * POINT_RADIUS) n += u.team === 0 ? 1 : -1;
+      }
       if (n !== 0) {
         const before = pt.progress;
         pt.progress = Math.max(-1, Math.min(1, pt.progress + Math.sign(n) * Math.min(3, Math.abs(n)) * 0.07 * dt));
@@ -2243,16 +2470,37 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   if (b && !over) {
     const crowd = crowding(sim);
     const tac = tactics(sim);
+    sim.grid = tac.grid;
+    sim.tick = (sim.tick ?? 0) + 1;
+    // A big war: only the fighting round you is worked out every step. Further off than the mist lets you see, each
+    // soldier takes a turn every few steps (and makes up the time in one go), which nobody can tell from here.
+    const thin = sim.units.length > LOD_ARMY;
     // Units called up mid-step (a boss's summons) start moving next step.
     for (const u of sim.units.slice()) {
+      let udt = dt;
+      u.every = 1;
+      if (thin && u.state !== 'dead' && u.air === 0 && u.vy === 0 && u !== tac.duel?.[0] && u !== tac.duel?.[1]) {
+        const ux = u.x - p.x;
+        const uz = u.z - p.z;
+        const d2 = ux * ux + uz * uz;
+        const every = d2 > LOD_FAR * LOD_FAR ? LOD_FAR_EVERY : d2 > LOD_MID * LOD_MID ? LOD_MID_EVERY : 1;
+        u.every = every;
+        if (every > 1) {
+          if ((sim.tick + u.uid) % every) continue;
+          udt = dt * every;
+        }
+      }
       const x0 = u.x;
       const z0 = u.z;
-      stepUnit(sim, u, stats, dt, crowd, tac);
-      u.vx = u.state === 'dead' ? 0 : (u.x - x0) / dt;
-      u.vz = u.state === 'dead' ? 0 : (u.z - z0) / dt;
+      u.stepped = sim.tick;
+      stepUnit(sim, u, stats, udt, crowd, tac);
+      u.vx = u.state === 'dead' ? 0 : (u.x - x0) / udt;
+      u.vz = u.state === 'dead' ? 0 : (u.z - z0) / udt;
     }
-    separate(sim);
-  }
+    separate(sim, tac.grid);
+    const staged = duel(sim, GATE_OPEN + 0.6);
+    if (staged) keepClear(sim, staged, dt);
+  } else sim.grid = undefined;
   // A lock lets go when its foe falls or gets too far away.
   if (sim.lock !== null && !lockedUnit(sim)) {
     // ...and when it falls, the lock passes straight on to the nearest foe beside it.

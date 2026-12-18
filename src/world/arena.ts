@@ -125,7 +125,12 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   const heightAt = (x: number, z: number) => {
     // An island: rolling ground well clear of the water, a beach at the edge of the field (where an unseen wall stops
     // everyone), then the sea bed.
-    const land = Math.max(0.5, waves.reduce((h, w) => h + Math.sin(x * w.dx + z * w.dz + w.p) * w.amp, 0) + 3.4);
+    let h = 3.4;
+    for (let i = 0; i < waves.length; i++) {
+      const w = waves[i];
+      h += Math.sin(x * w.dx + z * w.dz + w.p) * w.amp;
+    }
+    const land = Math.max(0.5, h);
     const out = Math.max(Math.abs(x) - (halfX - 3), Math.abs(z) - (halfZ - 3));
     if (out <= 0) return land;
     const k = Math.min(1, out / 13);

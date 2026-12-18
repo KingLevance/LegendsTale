@@ -55,6 +55,17 @@ describe('special moves', () => {
     ['manasword', 'severance'],
   ];
 
+  it.each(staffs)('%s: the hero winds up as %s begins (an animation is called for on its very first frame)', (staff) => {
+    const { sim } = crowd();
+    sim.player.surge = 1;
+    const l = withStaff(staff);
+    sim.cues.length = 0;
+    step(sim, special(), stats, l, 1 / 30);
+    step(sim, makeInput(), stats, l, 1 / 30);
+    expect(sim.cut).toBeTruthy();
+    expect(sim.cues.some((c) => c.type === 'anim' && c.who === 'hero')).toBe(true);
+  });
+
   it.each(staffs)('%s unleashes %s: the world holds, blows land inside it, only the finisher fells', (staff, id) => {
     const l = withStaff(staff);
     expect(specialFor(l)).toBe(id);

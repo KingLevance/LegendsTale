@@ -5,12 +5,14 @@ import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { SEA_LEVEL } from './arena';
 import { warmFx } from './fxkit';
+import { playSfx, SfxId } from '../audio/sound';
 import { CloudDeck, DECK_REACH, Mist } from './mist';
 import type { ModelName } from './models';
 import { buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
 import { CAMERA_DISTANCE } from './input';
 import { Character, CharacterKind, makeCharacter } from './characters';
+import { Crowd, POSE } from './crowd';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
 import { BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LOOK_UP, PULL_TIME, Sim, Unit } from './sim';
@@ -97,6 +99,18 @@ interface Body {
   rig: Rig | null;
   flash: THREE.MeshPhongMaterial[];
 }
+
+/** A war of hundreds, drawn for a phone (see crowd.ts): at most this many whole animated figures, the nearest, within
+    FULL_RANGE metres; the next STAMP_MAX out are frozen copies of the models; everyone else in sight, plain shapes in
+    the mist (which closes in at about 52 metres). Figures are handed on from whoever falls back out of range to
+    whoever comes in, rather than made anew. */
+const FULL_MAX = 34;
+const FULL_RANGE = 34;
+const STAMP_MAX = 80;
+const STAMP_RANGE = 46;
+const SEEN_RANGE = 56;
+/** No more new figures than this are built in one frame (each takes a moment: a stutter if a company arrives at once). */
+const BUILD_PER_FRAME = 3;
 
 interface UnitView {
   body: Body;
@@ -247,6 +261,17 @@ export class WorldScene {
   private ward: THREE.Mesh;
   private wardMat: THREE.ShaderMaterial;
   private units = new Map<number, UnitView>();
+  /** Figures nobody is using just now, by kind and side. */
+  private spare = new Map<string, UnitView[]>();
+  /** Who gets a whole figure (chosen every few frames). */
+  private full = new Set<number>();
+  private fullAge = 0;
+  private fullCut = false;
+  private built = 0;
+  /** Everyone else in sight (see crowd.ts), and which of them are near enough to be copies of the models. */
+  private crowd: Crowd;
+  private mid = new Set<number>();
+  private crowdAt = new WeakMap<Unit, { x: number; z: number }>();
   private shots: THREE.Mesh[] = [];
   private halos: THREE.Mesh[] = [];
   private haloMats = new Map<string, THREE.MeshBasicMaterial>();
@@ -268,6 +293,8 @@ export class WorldScene {
   private rubble: Rubble | null = null;
   private bolts = new Bolts();
   private lastEffect = 0;
+  /** What was so last frame, for the sounds that mark a change (a portal opening, a special move beginning...). */
+  private heard = { travel: '', gate: false, intro: 0, spin: -1, cut: false, hits: 0, total: false, flash: 0, casts: 0 };
   private shake = 0;
   private emitCarry = 0;
   private fx = {
@@ -301,6 +328,17 @@ export class WorldScene {
     const arena = sim.arena;
     const pal = PALETTES[arena.biome];
     this.teamColors = [new THREE.Color(look.teams[0]), new THREE.Color(look.teams[1])];
+    const haze = new THREE.Color('#8b8f9a');
+    this.crowd = new Crowd(
+      this.scene,
+      [this.teamColors[0].clone().lerp(haze, 0.35), this.teamColors[1].clone().lerp(haze, 0.35)],
+      (kind, team) => {
+        const k = kind as UnitKind;
+        const monster = k === 'fiend' || k === 'spitter' || k === 'boss';
+        return makeCharacter(CHARACTER_OF[k], { dye: monster ? undefined : '#' + this.teamColors[team].getHexString() });
+      },
+      (kind) => ({ clip: ATTACK[kind as UnitKind].clip, at: ATTACK[kind as UnitKind].hit }),
+    );
     this.camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 400);
     this.size = [width, height];
     this.particles.setScale(height, this.camera.fov);
@@ -526,10 +564,61 @@ export class WorldScene {
     return { cloth, ring, mat, ringMat };
   }
 
+  /** Who is drawn as a whole figure for the next few frames: the nearest to you (or to the camera, when it's off
+      somewhere else), and anyone a shot or a special move is about. */
+  private chooseFull(sim: Sim, victims?: CutVictim[]) {
+    this.fullAge = 5;
+    const p = sim.player;
+    const cam = this.camera.position;
+    const near: [number, number][] = [];
+    for (const u of sim.units) {
+      const has = this.units.has(u.uid);
+      if (u.state === 'dead' && !has) continue;
+      // (Whoever has one already keeps it a little longer, so nobody flickers at the edge.)
+      const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) - (has ? 3 : 0) - (u.def.kind === 'boss' ? 100 : 0);
+      if (d < STAMP_RANGE) near.push([d, u.uid]);
+    }
+    near.sort((a, b) => a[0] - b[0]);
+    this.full.clear();
+    this.mid.clear();
+    let i = 0;
+    for (; i < near.length && i < FULL_MAX && near[i][0] < FULL_RANGE; i++) this.full.add(near[i][1]);
+    for (let n = 0; i < near.length && n < STAMP_MAX; i++, n++) this.mid.add(near[i][1]);
+    if (sim.lock !== null) this.full.add(sim.lock);
+    if (sim.witness !== null && sim.player.travel?.kind === 'drop') {
+      this.full.add(sim.witness);
+      const foe = sim.units.find((o) => o.uid === sim.witness)?.target;
+      if (foe && foe !== 'player') this.full.add(foe.uid);
+    }
+    if (victims) for (const c of victims) this.full.add(c.u.uid);
+  }
+
+  /** Put a figure away for the next soldier of its kind and side who needs one. */
+  private shelve(uid: number, v: UnitView, u?: Unit) {
+    this.scene.remove(v.body.root, v.bar);
+    this.units.delete(uid);
+    if (!u) return;
+    const key = `${u.def.kind}:${u.team}`;
+    const spare = this.spare.get(key);
+    if (spare) spare.push(v);
+    else this.spare.set(key, [v]);
+  }
+
   private viewOf(u: Unit): UnitView {
     let v = this.units.get(u.uid);
     if (v) return v;
     const kind = u.def.kind;
+    // One somebody else has finished with, if there is one.
+    v = this.spare.get(`${kind}:${u.team}`)?.pop();
+    if (v) {
+      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard });
+      v.body.ch?.release();
+      v.body.root.rotation.set(0, u.yaw, 0);
+      this.scene.add(v.body.root, v.bar);
+      this.units.set(u.uid, v);
+      return v;
+    }
+    this.built++;
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[u.team].getHexString();
     const body = this.makeBody(CHARACTER_OF[kind], { dye: monster ? undefined : team, scale: u.def.scale, seed: u.uid * 0.618 }, () =>
@@ -620,7 +709,89 @@ export class WorldScene {
   }
 
   /** The moment an effect begins: sparks, embers, frost, smoke; and a shake if it's big and close. */
+  /** A sound from somewhere on the field: quieter the further it is from the camera, silent past `reach` metres. */
+  private sound(id: SfxId, x: number, z: number, reach = 26, vol = 1) {
+    const d = Math.hypot(x - this.camera.position.x, z - this.camera.position.z);
+    if (d < reach) playSfx(id, vol * (1 - d / reach) * (1 - d / reach * 0.5));
+  }
+
+  /** The sounds that go with what just changed: your casts and hurts, the portals, the drop, a special move's beats. */
+  private hear(sim: Sim) {
+    const p = sim.player;
+    const h = this.heard;
+    const tr = p.travel;
+    const kind = tr?.kind ?? '';
+    // Your own casting: the element's voice for a spell, a whoosh for the staff, steel for the mana sword, paper for a
+    // grimoire.
+    if (p.casts !== h.casts && !sim.cut) {
+      const what = p.castWhat;
+      const el = SPELLS[what as keyof typeof SPELLS]?.element;
+      if (what.startsWith('sword')) playSfx(what === 'sword2' ? 'swing_heavy' : 'swing', 1);
+      else if (what === 'page' || what === 'fan' || what === 'storm') playSfx('page', 1);
+      else if (el === 'fire') playSfx('cast_fire');
+      else if (el === 'frost') playSfx('cast_ice');
+      else if (el === 'storm') playSfx('cast_lightning');
+      else if (el === 'arcane') playSfx('cast_light');
+      else playSfx('cast_whoosh', 0.8);
+    }
+    h.casts = p.casts;
+    if (p.flash > h.flash + 0.05) playSfx('hurt', 0.9);
+    h.flash = p.flash;
+    // Portals and the drop.
+    if (kind !== h.travel) {
+      if (kind === 'out') playSfx('portal_open');
+      else if (kind === 'up') playSfx('shimmer');
+      else if (kind === 'drop' && tr?.intro === undefined) playSfx('appear');
+    }
+    const intro = tr?.kind === 'drop' && tr.intro !== undefined ? tr.intro : 0;
+    if (intro > 0) {
+      // (The light that stops the fight; the sky tearing open; you coming through.)
+      if (h.intro < LOOK_UP - 0.15 && intro >= LOOK_UP - 0.15) playSfx('rumble');
+      if (h.intro < INTRO_TIME && intro >= INTRO_TIME) playSfx('appear');
+    }
+    h.intro = intro;
+    const gate = !!sim.gate?.sky;
+    if (gate && !h.gate) playSfx('portal_open');
+    h.gate = gate;
+    const spin = tr?.kind === 'drop' && tr.spin !== undefined ? tr.spin : -1;
+    if (h.spin < 0 && spin >= 0) playSfx('gather');
+    if (h.spin < 1 && spin >= 1) playSfx('dive');
+    h.spin = spin;
+    h.travel = kind;
+    // A special move: power gathering, each blow inside it, and the finisher.
+    const cut = sim.cut;
+    if (cut && !h.cut) {
+      playSfx('charge');
+      h.hits = 0;
+      h.total = false;
+    }
+    if (cut) {
+      if (cut.hits > h.hits) playSfx('hit_spell', 0.8);
+      h.hits = cut.hits;
+      if (cut.total && !h.total) {
+        playSfx('finisher');
+        if (cut.element === 'storm') playSfx('thunder');
+        else if (cut.element === 'fire') playSfx('explosion');
+      }
+      h.total = !!cut.total;
+    }
+    h.cut = !!cut;
+  }
+
   private startEffect(e: Effect, sim: Sim) {
+    // What it sounds like.
+    if (!sim.cut) {
+      if (e.kind === 'burst') {
+        if (e.element === 'arrow') this.sound('hit', e.x, e.z, 18, 0.6);
+        else if (e.radius > 2.5) this.sound(e.element === 'fire' ? 'explosion' : 'boom', e.x, e.z, 60);
+        else this.sound('hit_spell', e.x, e.z, 40);
+      } else if (e.kind === 'nova') this.sound(e.element === 'frost' ? 'cast_ice' : 'boom', e.x, e.z, 50, 0.8);
+      else if (e.kind === 'zap') this.sound('cast_lightning', e.x, e.z, 50);
+      else if (e.kind === 'heal' || e.kind === 'ward') this.sound('shimmer', e.x, e.z, 40);
+      else if (e.kind === 'blink') this.sound('blink', e.x, e.z, 40);
+      else if (e.kind === 'land') this.sound('slam', e.x, e.z, 80);
+      else if (e.kind === 'deflect') this.sound('block', e.x, e.z, 40);
+    }
     const P = this.particles;
     const col = SHOT_COLOR[e.element] ?? '#ffffff';
     const core = CORE_COLOR[e.element] ?? '#ffffff';
@@ -823,21 +994,50 @@ export class WorldScene {
 
     // --- You.
     this.drawHero(sim, dt);
+    if (dt > 0) this.hear(sim);
 
-    // --- Soldiers and monsters.
+    // --- Soldiers and monsters: the nearest as whole figures, the rest of those in sight as shapes in the mist.
+    if (--this.fullAge <= 0 || !!cut !== this.fullCut) this.chooseFull(sim, cut?.victims);
+    this.fullCut = !!cut;
+    this.built = 0;
     const seen = new Set<number>();
+    const crowd = this.crowd;
+    crowd.begin();
     for (const u of sim.units) {
-      const v = this.viewOf(u);
       seen.add(u.uid);
-      // In a cutaway the world all but stops; those caught in it move as it says.
-      const caught = cut?.victims.find((c) => c.u === u);
-      this.drawUnit(u, v, p, cut && !caught ? dt * cut.scale : hanging ? dt * 0.12 : dt, caught, !!cut);
+      const dead = u.state === 'dead';
+      let v = this.units.get(u.uid);
+      if (v && (!this.full.has(u.uid) || (dead && v.deadFor > 3.4))) {
+        this.shelve(u.uid, v, u);
+        v = undefined;
+      }
+      if (!v && !dead && this.full.has(u.uid) && (this.built < BUILD_PER_FRAME || this.units.size < 8 || this.spare.get(`${u.def.kind}:${u.team}`)?.length)) v = this.viewOf(u);
+      if (v) {
+        // In a cutaway the world all but stops; those caught in it move as it says.
+        const caught = cut?.victims.find((c) => c.u === u);
+        this.drawUnit(u, v, p, cut && !caught ? dt * cut.scale : hanging ? dt * 0.12 : dt, caught, !!cut);
+        continue;
+      }
+      if (dead) continue;
+      const far = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.position.x, u.z - cam.position.z));
+      if (far > SEEN_RANGE) continue;
+      // (In the opening shot, nobody right up against the lens or across the view of the two of them.)
+      if (this.introWeight > 0.15 && (Math.hypot(u.x - cam.position.x, u.z - cam.position.z) < 2.2 || (this.introSky < 0.5 && this.inShot(cam.position, this.introPair, this.tmp.set(u.x, u.y, u.z))))) continue;
+      // (Those further off take a step only every few frames: glide between, rather than hop.)
+      let at = this.crowdAt.get(u);
+      if (!at || Math.abs(at.x - u.x) > 4 || Math.abs(at.z - u.z) > 4) this.crowdAt.set(u, (at = { x: u.x, z: u.z }));
+      const k = Math.min(1, dt * 9);
+      at.x += (u.x - at.x) * k;
+      at.z += (u.z - at.z) * k;
+      const s = u.def.scale;
+      const striking = u.state === 'windup' || (u.state === 'recover' && u.timer > u.def.rate * 0.6);
+      // Mid-stride, the two halves of a step turn about (each soldier in his own time).
+      const pose = striking ? POSE.strike : u.moving ? (Math.floor(this.clock * 3.2 + u.uid * 0.37) % 2 ? POSE.strideA : POSE.strideB) : POSE.stand;
+      const y = u.y + (u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) * 0.1 * s : 0);
+      if (!this.mid.has(u.uid) || !crowd.stamp(u.def.kind, u.team, pose, at.x, y, at.z, u.yaw, 0, s)) crowd.pawn(u.team, at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
     }
-    for (const [uid, v] of this.units) {
-      if (seen.has(uid)) continue;
-      this.scene.remove(v.body.root, v.bar);
-      this.units.delete(uid);
-    }
+    crowd.end();
+    for (const [uid, v] of this.units) if (!seen.has(uid)) this.shelve(uid, v);
     // (No health bars in the opening shot: through the long lens they'd fill the sky.)
     const pairFoe = sim.witness !== null ? sim.units.find((o) => o.uid === sim.witness)?.target : undefined;
     const foeUid = pairFoe && pairFoe !== 'player' ? pairFoe.uid : -1;
@@ -848,7 +1048,7 @@ export class WorldScene {
         // backs of your own side would be all you saw).
         const r = v.body.root.position;
         if (uid === sim.witness || uid === foeUid) continue;
-        if (Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < 1.8 || (this.introUp < 0.5 && this.inShot(cam.position, this.introPair, r))) v.body.root.visible = false;
+        if (Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < 1.8 || (this.introSky < 0.5 && this.inShot(cam.position, this.introPair, r))) v.body.root.visible = false;
       }
     if (this.introWeight > 0.15 && sim.witness !== null) {
       const v = this.units.get(sim.witness);
@@ -969,6 +1169,11 @@ export class WorldScene {
     if (this.beamGlow > 0.02) glows.push({ x: p.x, y: p.y + 2, z: p.z, color: '#c9a8ff', power: 30 * this.beamGlow, reach: 10 });
     const g = sim.gate;
     if (g && g.power > 0.02) glows.push({ x: g.x, y: g.y, z: g.z, color: '#a46bff', power: g.sky ? 40 * this.gateOpen : 4 + 36 * g.power, reach: g.sky ? 30 : 9 });
+    // The opening shot: a violet light falls on the two fighters from above a moment before the sky opens (what stops
+    // them mid-fight).
+    const trI = p.travel;
+    if (trI?.kind === 'drop' && trI.intro !== undefined && trI.intro < INTRO_TIME && trI.intro > LOOK_UP - 0.15 && sim.witness !== null)
+      glows.push({ x: this.introPair.x, y: sim.arena.heightAt(this.introPair.x, this.introPair.z) + 5, z: this.introPair.z, color: '#b48cff', power: 26 * smooth01((trI.intro - (LOOK_UP - 0.15)) / 0.3), reach: 13 });
     glows.push(...cutGlows);
     const night = this.stage.darkness();
     this.light.dim(night.k, night.tint);
@@ -1398,6 +1603,7 @@ export class WorldScene {
         // Feet planted, the whole body goes into the blow; on the move, just the arms.
         if (a.whole || !u.moving) ch.whole(clip, time);
         else ch.gesture(clip, time);
+        if (dt > 0) this.sound(u.def.ranged ? (u.def.kind === 'archer' ? 'bow' : 'cast_whoosh') : a.whole ? 'swing_heavy' : 'swing', u.x, u.z, 18, 0.7);
       } else if (u.guard > v.guard + 0.05) {
         // Caught it: shield (or blade) up, and a clang of sparks where the blow met it.
         ch.whole('Block', 0.45);
@@ -1427,15 +1633,17 @@ export class WorldScene {
     v.state = u.state;
     v.flash = u.flash;
     v.guard = u.guard;
-    const wind = u.state === 'windup';
+    // One of theirs winding up a blow at you glows a warning (the rest of the war doesn't flicker with it).
+    const warn = u.state === 'windup' && u.team === 1 && (u.target === 'player' || u.def.kind === 'boss');
     for (const m of body.flash) {
       if (caught?.iced) m.emissive.set('#7fdcff');
-      else if (u.flash > 0) m.emissive.set('#ff3030');
-      else if (wind && u.team === 1) m.emissive.set('#ff8a00');
+      else if (u.flash > 0) m.emissive.set('#ffe9d6');
+      else if (warn) m.emissive.set('#ff8a00');
       else if (u.slow > 0) m.emissive.set('#3aa8ff');
       else if (u.burn > 0) m.emissive.set('#ff5a10');
       else m.emissive.set('#000000');
-      m.emissiveIntensity = caught?.iced ? 0.8 : u.flash > 0 ? 0.5 : wind ? 0.3 + 0.2 * Math.sin(this.clock * 20) : 0.3;
+      // (A blow landing is a quick pale flash that dies away, not a body gone red.)
+      m.emissiveIntensity = caught?.iced ? 0.8 : u.flash > 0 ? 0.42 * Math.min(1, u.flash / 0.12) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : 0.3;
     }
     // Burning and frozen foes show it.
     if (dt > 0 && dist < 40) {
@@ -1473,6 +1681,7 @@ export class WorldScene {
     const x = u.x + Math.sin(u.yaw) * 0.5 * s;
     const y = u.y + 1.25 * s;
     const z = u.z + Math.cos(u.yaw) * 0.5 * s;
+    this.sound(parried ? 'block' : 'hit', u.x, u.z, parried ? 24 : 18, parried ? 1 : 0.7);
     if (parried) {
       this.particles.burst(x, y, z, 12, 6, { life: 0.28, size: 0.12, color: '#fffbe0', fadeTo: '#ffa828', drag: 2, gravity: 6 });
       this.particles.emit({ x, y, z, life: 0.1, size: 1.1, grow: 1.4, color: '#fff3c4', fadeTo: '#ffb040' });
@@ -1550,7 +1759,9 @@ export class WorldScene {
     // Over his shoulder (kept where it was if he falls): behind, a little to the right, at head height. As he looks up
     // it sinks to his back and tips up with him.
     const u = sim.witness !== null ? sim.units.find((o) => o.uid === sim.witness) : undefined;
-    const upK = smooth01((intro - LOOK_UP) / 1.3);
+    // (He stops and tips his head back first; a beat later the view follows his eyes up.)
+    const headK = smooth01((intro - LOOK_UP) / 0.45);
+    const upK = smooth01((intro - LOOK_UP - 0.35) / 1.15);
     const foe = u?.target && u.target !== 'player' ? u.target : null;
     if (u && u.state !== 'dead') {
       const s = u.def.scale;
@@ -1561,9 +1772,11 @@ export class WorldScene {
       else this.introYaw += Math.atan2(Math.sin(want - this.introYaw), Math.cos(want - this.introYaw)) * Math.min(1, 3 * this.introDt);
       const fx = Math.sin(this.introYaw);
       const fz = Math.cos(this.introYaw);
-      const back = (1.9 - 0.7 * upK) * s;
-      const right = (1.0 + 0.4 * upK) * s;
-      this.introEye.set(u.x - fx * back + fz * right, u.y + (2.15 - 0.5 * upK) * s, u.z - fz * back - fx * right);
+      // The fight, from the side and a little behind him, far enough off to take in both of them head to foot; then,
+      // as he looks up, in to his shoulder to look where he's looking.
+      const back = (1.5 - 0.3 * upK) * s;
+      const right = (4.2 - 2.8 * upK) * s;
+      this.introEye.set(u.x - fx * back + fz * right, u.y + (1.45 + 0.2 * upK) * s, u.z - fz * back - fx * right);
     } else if (intro < 0.05) this.introEye.set(p.x + 7, ground + 1.8, p.z + 7);
     // What he's looking at: the two of them fighting, then (stopping, looking up) the sky where the portal opens, then
     // you.
@@ -1578,9 +1791,9 @@ export class WorldScene {
     eye.x += Math.sin(this.clock * 7.3) * sway;
     eye.y += Math.sin(this.clock * 9.1) * sway;
     this.introSky = falling ? w : upK;
-    this.introUp = falling ? 1 : upK;
+    this.introUp = falling ? 1 : headK;
     // Zoom: a wide lens on the fight, a long one as he looks up, longer still on you as you fall.
-    const zoomed = falling ? 15 : 58 - 40 * upK;
+    const zoomed = falling ? 15 : 46 - 28 * upK;
     if (w >= 1) {
       cam.position.copy(eye);
       cam.lookAt(look);
@@ -1655,7 +1868,16 @@ export class WorldScene {
     });
     Object.values(this.geo).forEach((g) => geos.add(g));
     Object.values(this.fx).forEach((g) => geos.add(g));
+    // (Figures put away aren't in the scene to be found.)
+    for (const list of this.spare.values())
+      for (const v of list)
+        v.body.root.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.geometry) geos.add(m.geometry);
+          for (const x of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) mats.add(x);
+        });
     this.particles.dispose();
+    this.crowd.dispose();
     this.stage.dispose();
     this.light.dispose();
     this.rubble?.dispose();

@@ -81,6 +81,14 @@ const BLADE = (() => {
   g.computeVertexNormals();
   return g;
 })();
+/** Its crossguard: a short bar across the hilt, pointed at both ends. */
+const GUARD = (() => {
+  const g = new THREE.OctahedronGeometry(1, 0);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setXYZ(i, pos.getX(i) * 1.5, 0.08 + pos.getY(i) * 0.035, pos.getZ(i) * 0.16);
+  g.computeVertexNormals();
+  return g;
+})();
 const PAGE = new THREE.PlaneGeometry(0.42, 0.56);
 const PAGES = 110;
 
@@ -570,30 +578,40 @@ function circle(): Look {
 function blade(): Look {
   const g = new THREE.Group();
   const coreMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
+  const edgeMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
   const glowMat = softMat(0, 0.8);
+  // A sword, not a glow: a white-hot spine inside a coloured blade with a crossguard, and only a thin halo round it.
+  const edge = new THREE.Mesh(BLADE, edgeMat);
   const core = new THREE.Mesh(BLADE, coreMat);
+  const guard = new THREE.Mesh(GUARD, edgeMat);
   const halo = new THREE.Mesh(BLADE, glowMat);
   halo.renderOrder = 5;
-  const glints = [new CardSprite(), new CardSprite(), new CardSprite(), new CardSprite()];
-  g.add(core, halo, ...glints.map((s) => s.mesh));
+  const glints = [new CardSprite(), new CardSprite()];
+  g.add(edge, core, guard, halo, ...glints.map((s) => s.mesh));
   const c = new THREE.Color();
   return {
     obj: g,
     pose(pr, t, camera) {
       const L = Math.hypot(pr.tx - pr.x, pr.ty - pr.y, pr.tz - pr.z);
-      span(core, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r);
-      core.scale.z = pr.r;
-      span(halo, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r * 2.2);
-      halo.scale.y = L * 1.08;
-      coreMat.color.set(pr.color).lerp(WHITE, 0.7);
+      span(edge, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r);
+      span(core, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r * 0.42);
+      core.scale.z = pr.r * 1.3;
+      span(guard, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r);
+      guard.scale.y = Math.min(L, pr.r * 6);
+      span(halo, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r * 1.45);
+      halo.scale.y = L * 1.04;
+      edgeMat.color.set(pr.color).lerp(WHITE, 0.25);
+      edgeMat.opacity = pr.a;
+      coreMat.color.set(pr.color).lerp(WHITE, 0.92);
       coreMat.opacity = pr.a;
-      setSoft(glowMat, pr.color, pr.a * 0.8);
+      setSoft(glowMat, pr.color, pr.a * 0.45);
       c.set(pr.color);
+      // A glint at the hilt and one running up the blade.
+      const run = (t * 1.6) % 1;
       glints.forEach((s, i) => {
-        const k = (i + 0.5) / glints.length;
-        s.show('light', pr.x + (pr.tx - pr.x) * k, pr.y + (pr.ty - pr.y) * k, pr.z + (pr.tz - pr.z) * k, pr.r * 4.5, c, pr.a * 0.55, camera, { hot: 0.6 });
+        const k = i === 0 ? 0.02 : 0.15 + run * 0.85;
+        s.show('light', pr.x + (pr.tx - pr.x) * k, pr.y + (pr.ty - pr.y) * k, pr.z + (pr.tz - pr.z) * k, pr.r * (i === 0 ? 3.2 : 2.2), c, pr.a * (i === 0 ? 0.6 : 0.5 * (1 - run)), camera, { hot: 0.8 });
       });
-      void t;
     },
   };
 }
