@@ -1692,6 +1692,8 @@ export interface Tactics {
   about: Map<number, [number, number]>;
   /** Who stands in each of those squares (as of the start of the step), for finding whoever is near a spot. */
   grid: Map<number, Unit[]>;
+  /** How many fighters are already toe to toe with each foe (in reach of it): the rest wait their turn round it. */
+  engaged: Map<Unit, number>;
   /** Warlords in the middle of winding up a slam (everyone near gets clear). */
   slams: Unit[];
   /** How many of them are after you (and how many may be at once). */
@@ -1713,6 +1715,7 @@ export function tactics(sim: Sim): Tactics {
   const cells = new Map<number, [number, number]>();
   const grid = new Map<number, Unit[]>();
   const slams: Unit[] = [];
+  const engaged = new Map<Unit, number>();
   const zs: [number[], number[]] = [[], []];
   const sum = [
     { x: 0, z: 0, n: 0 },
@@ -1731,6 +1734,13 @@ export function tactics(sim: Sim): Tactics {
     if (g) g.push(u);
     else grid.set(k, [u]);
     if (u.def.kind === 'boss' && u.state === 'windup') slams.push(u);
+    const t = u.target;
+    if (t && t !== 'player' && !u.def.ranged && t.state !== 'dead') {
+      const r = u.def.range + t.def.scale * 0.4 + 0.6;
+      const dx = t.x - u.x;
+      const dz = t.z - u.z;
+      if (dx * dx + dz * dz <= r * r) engaged.set(t, (engaged.get(t) ?? 0) + 1);
+    }
     if (u.rally > 0 || u.retreat > 0) continue;
     zs[u.team].push(u.z);
     const m = sum[u.team];
@@ -1745,7 +1755,7 @@ export function tactics(sim: Sim): Tactics {
   const centre = sum.map((m) => (m.n ? { x: m.x / m.n, z: m.z / m.n } : { x: 0, z: 0 })) as Tactics['centre'];
   // The more harm you do, the more come for you: three at first, up to eight when you're tearing through them.
   const huntCap = Math.min(8, 3 + Math.floor(sim.menace * 1.2));
-  return { line: [median(zs[0]), median(zs[1])], pack: median(dists), centre, cells, about: new Map(), grid, slams, hunters, huntCap, duel: duel(sim) };
+  return { line: [median(zs[0]), median(zs[1])], pack: median(dists), centre, cells, about: new Map(), grid, engaged, slams, hunters, huntCap, duel: duel(sim) };
 }
 
 /** Roughly how many of a side stand within about a dozen metres of a spot. */
@@ -1803,6 +1813,8 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
       // (You can be mobbed by more of them at once when you've made yourself the biggest threat on the field.)
       const cap = o === 'player' ? tac.huntCap : CROWD;
       if (n >= cap) s += (n - cap + 1) * 5;
+      // (And rather one nobody is fighting yet than one with no room left round it.)
+      if (o !== 'player' && o !== u.target && (tac.engaged.get(o) ?? 0) >= 2) s += 4;
       // Don't wade alone into a knot of them: weigh how many of each side stand round a foe before going for it.
       // (Except you: the hired mage is worth the risk.)
       if (o !== 'player') {
@@ -2292,6 +2304,20 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     u.charge = 1.6;
     return done();
   }
+  // Already as many on that foe as can get at it: wait a step back, round it, for a turn (rather than shoving into a
+  // scrum), squared up to it; looking round meanwhile for someone else to fight.
+  if (t && t !== 'player' && !boss && td > reach + 0.3) {
+    const room = t.def.kind === 'brute' || t.def.kind === 'boss' ? 3 : 2;
+    if ((tac.engaged.get(t) ?? 0) >= room) {
+      const ring = reach + 2.2;
+      const bearing = Math.atan2(u.x - tx, u.z - tz) + ((u.uid % 7) - 3) * 0.12;
+      if (td < ring - 0.4) walk(sim, u, u.x + ((u.x - tx) / td) * 2, u.z + ((u.z - tz) / td) * 2, 0, 0.5, dt);
+      else if (td > ring + 1.5) walk(sim, u, tx + Math.sin(bearing) * ring, tz + Math.cos(bearing) * ring, 0.4, 1, dt);
+      u.yaw = Math.atan2(tx - u.x, tz - u.z);
+      if (u.retarget > 0.25) u.retarget = 0.25;
+      return done();
+    }
+  }
   // Aim a little ahead of a foe on the move.
   const lead = Math.min(0.5, td / (u.def.speed * 2));
   const ax = tx + (t === 'player' ? 0 : t.vx * lead);
@@ -2331,7 +2357,7 @@ function separate(sim: Sim, grid: Map<number, Unit[]>) {
           if (c === a || c.state === 'dead' || (c.uid < a.uid && c.stepped === tick)) continue;
           const dx = c.x - a.x;
           const dz = c.z - a.z;
-          const min = (a.def.scale + c.def.scale) * 0.58; // (elbow room: a battle line, not a scrum)
+          const min = (a.def.scale + c.def.scale) * 0.72; // (elbow room: a battle line, not a scrum)
           if (dx > min || dx < -min || dz > min || dz < -min) continue;
           const d = Math.hypot(dx, dz);
           if (d >= min || d < 1e-4) continue;

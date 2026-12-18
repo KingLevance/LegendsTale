@@ -104,8 +104,8 @@ interface Body {
     FULL_RANGE metres; the next STAMP_MAX out are frozen copies of the models; everyone else in sight, plain shapes in
     the mist (which closes in at about 52 metres). Figures are handed on from whoever falls back out of range to
     whoever comes in, rather than made anew. */
-const FULL_MAX = 12;
-const FULL_RANGE = 22;
+const FULL_MAX = 20;
+const FULL_RANGE = 18;
 const STAMP_MAX = 30;
 const STAMP_RANGE = 40;
 const SEEN_RANGE = 56;
@@ -1108,7 +1108,7 @@ export class WorldScene {
     this.aimRing.visible = !!aim && !locked && !cut;
     this.lockMarks.visible = this.lockGem.visible = locked;
     if (aim && locked) {
-      const s = aim.def.scale * (1.05 + Math.sin(this.clock * 6) * 0.12);
+      const s = aim.def.scale * (0.7 + Math.sin(this.clock * 6) * 0.08);
       this.lockMarks.position.set(aim.x, aim.y + aim.def.scale * 1.05, aim.z);
       this.lockMarks.scale.setScalar(s);
       this.lockMarks.rotation.y = this.clock * 1.6;

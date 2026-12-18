@@ -418,6 +418,22 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     slot.add(holder);
   }
 
+  // A soldier or a monster (one of a crowd): everything held or worn rigidly (sword, shield, helmet, cape) folded into
+  // its skinned body, so the phone draws each figure in two or three goes rather than a dozen.
+  if (kind !== 'mage') {
+    try {
+      const keep = new Set<THREE.Object3D>([held.tip, held.tipHalo, held.blade].filter((o): o is THREE.Mesh | THREE.Group => !!o));
+      const baked = bakeRigid(body, keep);
+      if (baked) {
+        flash.push(baked.material as THREE.MeshPhongMaterial);
+        casters.push(baked);
+      }
+      for (let i = casters.length - 1; i >= 0; i--) if (!casters[i].parent) casters.splice(i, 1);
+    } catch {
+      // (Some model this can't read: it's drawn as it was, only dearer.)
+    }
+  }
+
   // The animation, in two halves.
   const mixer = new THREE.AnimationMixer(body);
   const actionsOf = (clips: Map<string, THREE.AnimationClip>) => {
@@ -502,6 +518,127 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
 
 // ---------------------------------------------------------------------------------------------------------------
 // Weapons, made of a few simple shapes, each built along +y from the grip (turned to fit the hand above).
+
+/** Fold every rigid piece hung from a skinned figure's bones into skinned meshes of its own: the pieces sharing the
+    body's painted material into the body itself, the plain-coloured ones (most of what's held) into one new mesh
+    coloured by its vertices. Each vertex is tied wholly to the bone its piece hung from, so it moves just as it did.
+    Returns the new plain-coloured mesh, if any. */
+function bakeRigid(body: THREE.Object3D, keep: Set<THREE.Object3D>): THREE.SkinnedMesh | null {
+  body.updateMatrixWorld(true);
+  let skin: THREE.SkinnedMesh | null = null;
+  body.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (m.isSkinnedMesh && (!skin || m.skeleton.bones.length > skin.skeleton.bones.length)) skin = m;
+  });
+  const S = skin as THREE.SkinnedMesh | null;
+  if (!S) return null;
+  const bones = S.skeleton.bones;
+  const boneIndex = new Map<THREE.Object3D, number>(bones.map((b, i) => [b, i]));
+  const kept = (o: THREE.Object3D) => {
+    for (let p: THREE.Object3D | null = o; p; p = p.parent) if (keep.has(p)) return true;
+    return false;
+  };
+  const bodyParts: THREE.BufferGeometry[] = [];
+  const colorParts: THREE.BufferGeometry[] = [];
+  const gone: THREE.Mesh[] = [];
+  const bmInv = S.bindMatrix.clone().invert();
+  const v = new THREE.Vector3();
+  const nrm = new THREE.Vector3();
+  const nm = new THREE.Matrix3();
+  body.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || !m.visible || kept(m)) return;
+    const mat = m.material as THREE.MeshPhongMaterial;
+    if (Array.isArray(m.material) || mat.transparent || !mat.color) return;
+    const onBody = mat === S.material;
+    if (!onBody && mat.map) return; // (a painted piece of some other material: left as it is)
+    let bone: THREE.Object3D | null = m.parent;
+    while (bone && !boneIndex.has(bone)) bone = bone.parent;
+    if (!bone) return;
+    const bi = boneIndex.get(bone)!;
+    // Where the piece sits on its bone, carried into the body's bind pose for that bone.
+    const L = bone.matrixWorld.clone().invert().multiply(m.matrixWorld);
+    const T = bmInv.clone().multiply(S.skeleton.boneInverses[bi].clone().invert()).multiply(L);
+    nm.getNormalMatrix(T);
+    const src = m.geometry;
+    const pos = src.attributes.position;
+    const n = pos.count;
+    const like = onBody ? S.geometry : null;
+    const g = new THREE.BufferGeometry();
+    const attr = (name: string, size: number, from?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => {
+      const proto = like?.attributes[name] as THREE.BufferAttribute | undefined;
+      const Arr = (proto ? proto.array.constructor : Float32Array) as new (n: number) => THREE.TypedArray;
+      const a = new THREE.BufferAttribute(new Arr(n * size), size, proto?.normalized ?? false);
+      if (from) for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) a.setComponent(i, k, from.getComponent(i, k));
+      g.setAttribute(name, a);
+      return a;
+    };
+    const P = attr('position', 3);
+    const N = attr('normal', 3);
+    for (let i = 0; i < n; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(T);
+      P.setXYZ(i, v.x, v.y, v.z);
+      if (src.attributes.normal) nrm.fromBufferAttribute(src.attributes.normal, i).applyMatrix3(nm).normalize();
+      else nrm.set(0, 1, 0);
+      N.setXYZ(i, nrm.x, nrm.y, nrm.z);
+    }
+    const si = attr('skinIndex', 4);
+    const sw = attr('skinWeight', 4);
+    for (let i = 0; i < n; i++) {
+      si.setXYZW(i, bi, 0, 0, 0);
+      sw.setXYZW(i, 1, 0, 0, 0);
+    }
+    if (onBody) {
+      // Whatever else the body carries, the piece gets too (its own where it has them).
+      for (const name of Object.keys(S.geometry.attributes)) {
+        if (g.attributes[name]) continue;
+        const proto = S.geometry.attributes[name] as THREE.BufferAttribute;
+        const own = src.attributes[name] as THREE.BufferAttribute | undefined;
+        const a = attr(name, proto.itemSize, own && own.itemSize === proto.itemSize ? own : undefined);
+        if (!own) for (let i = 0; i < n; i++) for (let k = 0; k < proto.itemSize; k++) a.setComponent(i, k, name === 'color' ? 1 : 0);
+      }
+    } else {
+      const c = attr('color', 3);
+      for (let i = 0; i < n; i++) c.setXYZ(i, mat.color.r, mat.color.g, mat.color.b);
+    }
+    g.setIndex(src.index ? Array.from(src.index.array as ArrayLike<number>) : Array.from({ length: n }, (_, i) => i));
+    (onBody ? bodyParts : colorParts).push(g);
+    gone.push(m);
+  });
+  if (!gone.length) return null;
+  if (bodyParts.length) {
+    // (All joined with a list of corners, or all without.)
+    const parts = S.geometry.index ? bodyParts : bodyParts.map((g) => g.toNonIndexed());
+    const merged = mergeGeometries([S.geometry, ...parts], false);
+    if (merged) {
+      S.geometry = merged; // (the old one is the model's, shared with every other figure: left alone)
+    } else {
+      // (Couldn't be joined: these pieces stay as they were.)
+      for (const g of bodyParts) g.dispose();
+      const back = new Set(bodyParts);
+      for (let i = gone.length - 1; i >= 0; i--) if ((gone[i].material as THREE.Material) === S.material && back.size) gone.splice(i, 1);
+    }
+  }
+  let out: THREE.SkinnedMesh | null = null;
+  if (colorParts.length) {
+    const geo = colorParts.length > 1 ? mergeGeometries(colorParts, false) : colorParts[0];
+    colorParts.forEach((g) => g !== geo && g.dispose());
+    if (geo) {
+      const mat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: new THREE.Color('#2a2a2a') });
+      out = new THREE.SkinnedMesh(geo, mat);
+      out.position.copy(S.position);
+      out.quaternion.copy(S.quaternion);
+      out.scale.copy(S.scale);
+      out.frustumCulled = false;
+      out.castShadow = true;
+      S.parent!.add(out);
+      out.updateMatrixWorld(true);
+      out.bind(S.skeleton, S.bindMatrix);
+    } else for (let i = gone.length - 1; i >= 0; i--) if ((gone[i].material as THREE.Material) !== S.material) gone.splice(i, 1);
+  }
+  for (const m of gone) m.removeFromParent();
+  return out;
+}
 
 // Shapes and paints are made once and shared by every character that holds them.
 const shapes = new Map<string, THREE.BufferGeometry>();
