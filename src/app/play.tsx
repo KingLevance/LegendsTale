@@ -19,6 +19,7 @@ import { colors } from '../ui/theme';
 import type { Station } from '../world/arena';
 import { GameCanvas } from '../world/GameCanvas';
 import { attachKeyboard } from '../world/keyboard';
+import { mark } from '../ui/marks';
 import { Mode, WorldRuntime } from '../world/runtime';
 import type { Look } from '../world/scene';
 
@@ -107,6 +108,15 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   useEffect(() => runtime.setState(state, slotSpells(state)), [runtime, state]);
   useEffect(() => runtime.setPaused(!!panel || wardrobe || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, payout, mode.kind]);
   useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);
+  // (For the stall log: what the interface has just done.)
+  const cutting = !!hud.cut;
+  const travelling = hud.travel;
+  const opening = hud.intro;
+  useEffect(() => mark(cutting ? 'move-start' : 'move-end'), [cutting]);
+  useEffect(() => mark(`travel-${travelling ?? 'none'}`), [travelling]);
+  useEffect(() => mark(opening ? 'bars-on' : 'bars-off'), [opening]);
+  useEffect(() => mark('new-world'), [world.id]);
+  useEffect(() => mark(panel ? 'panel-open' : 'panel-shut'), [panel]);
   useEffect(() => attachKeyboard(runtime), [runtime]);
   useEffect(() => {
     // (Only redrawn when something on it has changed: ten redraws a second of the whole screen is the game's time.)
@@ -145,7 +155,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
       <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.cycleLock()} lookOnly={wardrobe} />
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
-      {contract ? !hud.cut && !hud.intro && <BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /> : !hud.travel && !wardrobe && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} />}
+      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /></View> : !hud.travel && !wardrobe && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} />}
       {wardrobe && <Wardrobe state={state} dispatch={dispatch} onClose={() => setWardrobe(false)} />}
       {panel && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} />}
       {payout && <PayoutPanel payout={payout} onDone={home} />}
@@ -164,5 +174,6 @@ export default function PlayScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg, overflow: 'hidden', touchAction: 'none' } as object,
   bar: { position: 'absolute', left: 0, right: 0, backgroundColor: '#000' },
+  unseen: { opacity: 0 },
   whiteout: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: '#f4ecff' },
 });

@@ -10,6 +10,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, GestureResponderEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { playSfx } from '../audio/sound';
 import { nope, thump, tick } from '../ui/haptics';
+import { mark } from '../ui/marks';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clampCamera, Input } from '../world/input';
 import { Icon } from '../ui/Icon';
@@ -104,7 +105,7 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
     }
     if (id === 'special') {
       i.special = true;
-      thump(true);
+      mark('special');
     } else {
       i.spells[Number(id.slice(5))] = true;
       thump();
@@ -230,7 +231,10 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
 
   // Arriving or leaving by portal, there's nothing to press: only the stick, to steer your fall.
   // In the middle of a special move there's nothing to press either.
-  const away = hud.travel !== null || hud.cut !== null;
+  // (During a special move they stay where they are, only unseen: taking a dozen views off the screen and putting
+  // them back is work for the screen's own thread at the very moment the move should start.)
+  const away = hud.travel !== null;
+  const unseen = hud.cut !== null;
   return (
     <View style={StyleSheet.absoluteFill} onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onCancel}>
       {!away && buttons.map((b) => {
@@ -245,7 +249,7 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
           <View
             key={b.id}
             pointerEvents="none"
-            style={[styles.button, { left: b.x - b.r, top: b.y - b.r, width: b.r * 2, height: b.r * 2, borderRadius: b.r }, b.id === 'cast' && styles.cast, ready && styles.ready, down && styles.buttonDown, f.dim && styles.dim, { transform: [{ scale: lifted ? 1.22 : down ? 0.92 : 1 }] }]}
+            style={[styles.button, { left: b.x - b.r, top: b.y - b.r, width: b.r * 2, height: b.r * 2, borderRadius: b.r }, b.id === 'cast' && styles.cast, ready && !unseen && styles.ready, down && styles.buttonDown, f.dim && styles.dim, { transform: [{ scale: lifted ? 1.22 : down ? 0.92 : 1 }] }, unseen && styles.unseen]}
           >
             <Icon name={f.label} size={b.r * 2 - 6} />
             {/* The cooldown drains away from the top. */}
@@ -253,8 +257,8 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
           </View>
         );
       })}
-      {slide && !away && <Trail from={buttons.find((b) => b.id === 'cast')} to={slide} />}
-      {burst && !away && <Burst key={burst.n} at={buttons.find((b) => b.id === burst.id)} ok={burst.ok} />}
+      {slide && !away && !unseen && <Trail from={buttons.find((b) => b.id === 'cast')} to={slide} />}
+      {burst && !away && !unseen && <Burst key={burst.n} at={buttons.find((b) => b.id === burst.id)} ok={burst.ok} />}
       {stick && (
         <View pointerEvents="none" style={[styles.stickBase, { left: stick.ox - STICK_RADIUS, top: stick.oy - STICK_RADIUS }]}>
           <View style={[styles.stickKnob, { transform: [{ translateX: stick.dx }, { translateY: stick.dy }] }]} />
@@ -309,6 +313,7 @@ const styles = StyleSheet.create({
   cast: { borderColor: 'rgba(233,196,106,0.85)' },
   buttonDown: { borderColor: '#ffe27a' },
   dim: { opacity: 0.6 },
+  unseen: { opacity: 0 },
   ready: { borderColor: '#ffe27a', borderWidth: 3, shadowColor: '#ffe27a', shadowOpacity: 0.9, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
   cooling: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(6,4,20,0.72)' },
   stickBase: {

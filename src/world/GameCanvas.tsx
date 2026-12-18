@@ -3,6 +3,7 @@ import { ExpoWebGLRenderingContext, GLView } from 'expo-gl';
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { Animated, PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
 import { soundCost } from '../audio/sound';
+import { mark, marksBetween } from '../ui/marks';
 import { colors } from '../ui/theme';
 import { CHARACTER_MODELS } from './characters';
 import { preloadModels } from './models';
@@ -29,12 +30,14 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
     return () => {
       alive.current = false;
       if (raf.current !== null) cancelAnimationFrame(raf.current);
+      mark('3d-closed');
       sceneRef.current?.dispose();
     };
   }, []);
 
   const onContextCreate = async (gl: ExpoWebGLRenderingContext) => {
     const born = (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
+    if (!backdrop) mark('3d-opened');
     // The characters load first (quickly after the first time); if they take too long, the simple figures stand in.
     await Promise.race([preloadModels(CHARACTER_MODELS), new Promise((r) => setTimeout(r, 20000))]);
     if (!alive.current) return;
@@ -47,7 +50,9 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       // (A phone's graphics run on a thread of their own, a queue behind the game: `wait` holds the game until that
       // thread has done all it was handed. Without it nothing here could tell how long the graphics really took.)
       const flushEXP = (gl as unknown as { flushEXP?: () => void }).flushEXP;
-      const wait = Platform.OS !== 'web' && typeof flushEXP === 'function' ? () => flushEXP.call(gl) : null;
+      // (While the last stalls are run down, it waits for the graphics chip itself to finish too, so `gpu` on the
+      // readout is the whole cost of drawing a frame.)
+      const wait = Platform.OS !== 'web' && typeof flushEXP === 'function' ? () => gl.finish() : null;
       if (!backdrop) {
         ws.prewarm(renderer, !!runtime.sim.battle, runtime.sim);
         wait?.();
@@ -82,6 +87,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       const stalls: { ms: number; at: number; why: string }[] = [];
       const done = { sim: 0, scene: 0, draw: 0, gpu: 0 };
       let jsStallAt = 0;
+      let frames = 0;
       const stalled = (ms: number, why: string, at: number) => {
         stalls.push({ ms, at, why });
         while (stalls.length > 12 || (stalls.length && at - stalls[0].at > 45000)) stalls.shift();
@@ -97,10 +103,15 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
           const began = clock();
           try {
             pulse.setValue(0);
+            const ran = frames;
             Animated.timing(pulse, { toValue: 1, duration: 100, useNativeDriver: true }).start(() => {
               const now = clock();
               const late = now - began - 100;
-              if (late >= 125 && late < 20000 && now - jsStallAt > late + 250) stalled(late, 'screen', now);
+              // (With how many pictures the game drew meanwhile, and what the interface had just done.)
+              if (late >= 125 && late < 20000 && now - jsStallAt > late + 250) {
+                const why = marksBetween(began - 400, began + 250);
+                stalled(late, `screen ${frames - ran}f${why.length ? ' ←' + why.join(',') : ''}`, now);
+              }
               beat();
             });
           } catch {
@@ -138,6 +149,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
           if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h) {
             w = gl.drawingBufferWidth;
             h = gl.drawingBufferHeight;
+            mark('3d-resized');
             renderer.setSize(w, h, false);
             ws.resize(w, h);
             runtime.setProjector(project, w / h);
@@ -158,6 +170,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
           gl.endFrameEXP();
           const t3 = clock();
           wait?.();
+          frames++;
           const t4 = clock();
           cost.sim += done.sim = t1 - t0;
           cost.scene += done.scene = t2 - t1;
@@ -185,7 +198,10 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
 
   return (
     <>
-      <View style={StyleSheet.absoluteFill} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      <View style={StyleSheet.absoluteFill} onLayout={(e) => {
+        mark('3d-layout');
+        setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
+      }}>
         {/* Drawn a little smaller on the sharpest screens and stretched to fit: over a million fewer pixels a frame, and
             nothing the eye can tell apart at arm's length. (Scaled about its middle, so it's set in by half the saving.) */}
         {box && <GLView style={DRAW_SCALE === 1 ? StyleSheet.absoluteFill : { position: 'absolute', left: (box.w - box.w / DRAW_SCALE) / 2, top: (box.h - box.h / DRAW_SCALE) / 2, width: box.w / DRAW_SCALE, height: box.h / DRAW_SCALE, transform: [{ scale: DRAW_SCALE }] }} onContextCreate={onContextCreate} msaaSamples={4} />}
