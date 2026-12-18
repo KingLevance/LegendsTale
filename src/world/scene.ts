@@ -5,7 +5,7 @@ import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { SEA_LEVEL } from './arena';
 import { warmFx } from './fxkit';
-import { Mist } from './mist';
+import { CloudDeck, DECK_REACH, Mist } from './mist';
 import type { ModelName } from './models';
 import { buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
@@ -237,6 +237,9 @@ export class WorldScene {
   private tmp3 = new THREE.Vector3();
   private introUp = 0;
   private mist: Mist | null = null;
+  /** The cloud you fall in through (hiding the edges of the field), and how much of it there is just now. */
+  private deck: CloudDeck | null = null;
+  private deckK = 0;
   private water: THREE.Mesh | null = null;
   private paperMat = pageMaterial();
   private slashGeo = new Map<number, THREE.BufferGeometry>();
@@ -308,6 +311,11 @@ export class WorldScene {
     if (pal.mist) {
       this.mist = new Mist(pal.mist.color);
       this.scene.add(this.mist.group);
+    }
+    if (arena.kind === 'battle') {
+      // (Sunlit white, with a little of the field's haze in it.)
+      this.deck = new CloudDeck(new THREE.Color('#ffffff').lerp(new THREE.Color(pal.mist?.color ?? '#dbe7ee'), 0.3));
+      this.scene.add(this.deck.group);
     }
     if (arena.kind === 'hub') {
       const props = buildHubProps(arena.obstacles);
@@ -968,7 +976,16 @@ export class WorldScene {
     // The haze closes the view in (thinning as the camera goes up); nothing past it is drawn at all.
     // (Looking up from the ground at the portal, the mist parts enough to see it and you come out of it.)
     const seeing = this.light.reach(cam.position.y - sim.arena.heightAt(cam.position.x, cam.position.z), 140 * this.introSky);
-    const far = Math.min(400, seeing + 25);
+    // Coming down from on high, you fall through a hole in a deck of cloud that hides the edges of the field: it gathers
+    // as the soldier looks up at the portal, and clears once you're down. (Not for the short drop back in after a
+    // fall: that starts below it.)
+    const trD = p.travel;
+    const deckOn = trD?.kind === 'drop' && (trD.height ?? DROP_HEIGHT) > 40 && (trD.intro === undefined || trD.intro > LOOK_UP);
+    this.deckK += ((deckOn ? 1 : 0) - this.deckK) * Math.min(1, (deckOn ? 2.5 : 1.2) * dt);
+    if (this.deckK < 0.005) this.deckK = 0;
+    this.deck?.update(dt, this.deckK, p.x, p.z, sim.arena.heightAt(p.x, p.z), this.clock);
+    // (While it's there the view reaches out to its far edge, so it runs on to the horizon.)
+    const far = Math.min(400, Math.max(seeing + 25, this.deckK > 0 ? DECK_REACH + 40 : 0));
     if (Math.abs(cam.far - far) > 1) {
       cam.far = far;
       cam.updateProjectionMatrix();
@@ -1643,6 +1660,7 @@ export class WorldScene {
     this.light.dispose();
     this.rubble?.dispose();
     this.mist?.dispose();
+    this.deck?.dispose();
     this.bolts.dispose();
     geos.forEach((g) => g.dispose());
     mats.forEach((m) => m.dispose());
