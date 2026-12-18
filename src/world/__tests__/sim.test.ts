@@ -4,7 +4,7 @@ import { battleStats, newGame } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
 import type { Obstacle } from '../arena';
 import { makeInput } from '../input';
-import { aimTarget, tactics, LANES, BEAM_GATE, BEAM_TIME, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, PULL_TIME, setLock, Sim, SimEvent, step } from '../sim';
+import { aimTarget, tactics, LANES, BEAM_GATE, BEAM_TIME, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, PULL_TIME, setLock, Sim, SimEvent, step, Unit } from '../sim';
 
 const hero = newGame(1, 'Aria', 'fire').hero;
 const stats = battleStats(hero);
@@ -483,9 +483,20 @@ describe('travel by portal', () => {
     expect(witness.team).toBe(0);
     expect(witness.target).not.toBeNull();
     expect(sim.gate).toBeNull();
-    run(sim, makeInput(), 2.5);
+    // He and the foe in front of him stay on each other, and both stand, while the shot is on them.
+    const duel = witness.target as Unit;
+    expect(duel.def.ranged).toBe(false);
+    run(sim, makeInput(), 1.3);
+    expect(witness.target).toBe(duel);
+    expect(duel.target).toBe(witness);
+    expect(witness.state).not.toBe('dead');
+    expect(duel.state).not.toBe('dead');
+    run(sim, makeInput(), 1.2);
     expect(sim.gate?.sky).toBe(true);
     run(sim, makeInput(), 1.2);
+    // (His foe has stopped to stare too.)
+    expect(duel.moving).toBe(false);
+    expect(duel.state).not.toBe('windup');
     // (Standing and staring up at you: not walking, not swinging; facing you, give or take the crowd shoving him.)
     expect(witness.moving).toBe(false);
     expect(witness.state).not.toBe('windup');
@@ -640,6 +651,40 @@ describe('fighting as an army', () => {
       const mean = xs.reduce((t, x) => t + x, 0) / xs.length;
       expect(Math.sqrt(xs.reduce((t, x) => t + (x - mean) ** 2, 0) / xs.length)).toBeGreaterThan(20);
     }
+  });
+
+  it('two soldiers toe to toe stand and trade blows (and parry some) instead of circling each other', () => {
+    const sim = makeBattleSim('border', 8, stats);
+    sim.player.travel = { kind: 'away', t: 0, amount: 0, x0: 0, z0: 0 };
+    const a = sim.units.find((u) => u.team === 0 && u.def.kind === 'soldier')!;
+    const e = sim.units.find((u) => u.team === 1 && u.def.kind === 'soldier')!;
+    for (const u of sim.units) if (u !== a && u !== e) Object.assign(u, { state: 'dead', timer: 999 });
+    // Toughened so the duel lasts.
+    for (const u of [a, e]) Object.assign(u, { hp: 1e5, maxHp: 1e5 });
+    Object.assign(a, { x: 0, z: 0, yaw: Math.PI });
+    Object.assign(e, { x: 0, z: -1.6, yaw: 0 });
+    let between = 0;
+    let shuffling = 0;
+    let parries = 0;
+    let swings = 0;
+    for (let i = 0; i < 30 * 12; i++) {
+      const was = [a.guard, e.guard, a.state, e.state];
+      step(sim, makeInput(), stats, loadout, 1 / 30);
+      for (const [j, u] of [a, e].entries()) {
+        if (u.guard > (was[j] as number)) parries++;
+        if (u.state === 'windup' && was[j + 2] !== 'windup') swings++;
+        if (u.state === 'recover' && Math.hypot(a.x - e.x, a.z - e.z) <= u.def.range + 0.4) {
+          between++;
+          if (u.moving) shuffling++;
+        }
+      }
+    }
+    expect(swings).toBeGreaterThan(8);
+    expect(between).toBeGreaterThan(100);
+    // Between blows they hold their ground (bar the odd step back when pressed too close).
+    expect(shuffling / between).toBeLessThan(0.1);
+    expect(parries).toBeGreaterThan(0);
+    expect(parries).toBeLessThan(swings);
   });
 
   it('a soldier with nobody to fight keeps to its line instead of running on ahead alone', () => {

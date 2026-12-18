@@ -202,6 +202,8 @@ export interface Unit {
   rally: number;
   /** Fronts: which company it marches with, and so where across the field (x) it fights. */
   lane: number;
+  /** Seconds left of a blow just caught on its shield or blade (a parry): what the scene shows as a block. */
+  guard: number;
   /** Cut off and outnumbered: seconds before it can pull back to its friends again. */
   regroupCd: number;
   /** Bosses: seconds left of a charge, and before the next; and whether the dead have been called up yet. */
@@ -445,6 +447,7 @@ function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, s
     fled: false,
     rally: 0,
     lane: 0,
+    guard: 0,
     regroupCd: 0,
     charge: 0,
     chargeCd: 2,
@@ -585,6 +588,7 @@ function effect(sim: Sim, kind: EffectKind, element: Effect['element'], x: numbe
 function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, element: Effect['element']) {
   if (u.state === 'dead') return;
   u.hp -= amount;
+  if (u.hp <= 0 && duelling(sim, u)) u.hp = 1; // (the fight the opening shot is about doesn't end before it's seen)
   // The harm you do fills your special move's meter (not the move's own, though).
   if (fromPlayer && u.team === 1) sim.menace += Math.min(amount, u.hp + amount) / u.maxHp;
   if (fromPlayer && u.team === 1 && !sim.cut) sim.player.surge = Math.min(1, sim.player.surge + Math.min(amount, u.hp + amount) * surgeRate + (u.hp <= 0 ? SURGE_KILL : 0));
@@ -1416,11 +1420,12 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
   let best: Unit | null = null;
   let bd = Infinity;
   for (const u of sim.units) {
-    if (u.team !== 0 || u.state === 'dead' || u.def.ranged || !u.target || u.target === 'player') continue;
+    if (u.team !== 0 || u.state === 'dead' || u.def.ranged || !u.target || u.target === 'player' || u.target.def.ranged) continue;
     // (Not right under a banner: its pole would cut across the view up at the sky.)
     // Nor under a tree: looking almost straight up, its crown would fill the view.
     const overhead = sim.arena.obstacles.some((o) => !o.broken && o.h >= 2.5 && Math.hypot(o.x - u.x, o.z - u.z) < (o.kind === 'tree' ? 1.5 * o.s : o.r) + 2.5);
-    const d = Math.hypot(u.x - at.x, u.z - at.z) + (sim.battle?.points.some((pt) => Math.hypot(pt.x - u.x, pt.z - u.z) < 6) ? 20 : 0) + (overhead ? 40 : 0);
+    // (And an ordinary soldier, eye to eye with his foe, rather than a towering champion.)
+    const d = Math.hypot(u.x - at.x, u.z - at.z) + (sim.battle?.points.some((pt) => Math.hypot(pt.x - u.x, pt.z - u.z) < 6) ? 20 : 0) + (overhead ? 40 : 0) + (u.def.kind === 'soldier' ? 0 : 12);
     if (d < bd && d > 3) {
       bd = d;
       best = u;
@@ -1509,6 +1514,8 @@ export interface Tactics {
   /** How many of them are after you (and how many may be at once). */
   hunters: number;
   huntCap: number;
+  /** The fight the first drop's opening shot is on (nobody else joins in). */
+  duel: [Unit, Unit] | null;
 }
 
 const cellKey = (x: number, z: number) => (Math.floor(x / CELL) + 512) * 2048 + Math.floor(z / CELL) + 512;
@@ -1549,7 +1556,7 @@ export function tactics(sim: Sim): Tactics {
   const centre = sum.map((m) => (m.n ? { x: m.x / m.n, z: m.z / m.n } : { x: 0, z: 0 })) as Tactics['centre'];
   // The more harm you do, the more come for you: three at first, up to eight when you're tearing through them.
   const huntCap = Math.min(8, 3 + Math.floor(sim.menace * 1.2));
-  return { line: [median(zs[0]), median(zs[1])], pack: median(dists), centre, cells, hunters, huntCap };
+  return { line: [median(zs[0]), median(zs[1])], pack: median(dists), centre, cells, hunters, huntCap, duel: duel(sim) };
 }
 
 /** Roughly how many of a side stand within about a dozen metres of a spot. */
@@ -1584,6 +1591,8 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
     const d = Math.hypot(x - u.x, z - u.z);
     if (d > sight + (o === 'player' ? menace * 2 : 0)) return;
     let s = d - threat - Math.max(0, hurt) * 5;
+    // (Leave the pair in the opening shot to their own fight.)
+    if (tac.duel && o !== 'player' && (o === tac.duel[0] || o === tac.duel[1]) && u !== tac.duel[0] && u !== tac.duel[1]) s += 40;
     if (o === u.target) s -= 3; // don't flit from foe to foe
     if (!u.def.ranged) {
       const n = (crowd.get(o) ?? 0) - (o === u.target ? 1 : 0);
@@ -1709,6 +1718,43 @@ function objective(sim: Sim, u: Unit): { x: number; z: number; stopAt: number } 
   return goal;
 }
 
+/** How often each kind catches a blow from in front on its shield or blade. */
+const PARRY: Partial<Record<UnitKind, number>> = { soldier: 0.35, brute: 0.25, fiend: 0.2 };
+
+/** One fighter's blow landing on another. The striker steps into it; the one struck either catches it (a parry, for
+    little harm, and is barely moved) or is rocked back a step. */
+function strike(sim: Sim, u: Unit, t: Unit, td: number) {
+  const d = td || 1;
+  const dx = (t.x - u.x) / d;
+  const dz = (t.z - u.z) / d;
+  if (td > u.def.range * 0.6) moveBody(sim.arena, u, dx * 0.3, dz * 0.3, 0.45 * u.def.scale);
+  const facing = Math.cos(t.yaw - Math.atan2(u.x - t.x, u.z - t.z)) > 0.5;
+  if (facing && t.state !== 'windup' && t.stun <= 0 && sim.random() < (PARRY[t.def.kind] ?? 0)) {
+    t.guard = 0.45;
+    damageUnit(sim, t, u.damage * 0.2, false, 'arrow');
+    moveBody(sim.arena, t, dx * 0.15, dz * 0.15, 0.45 * t.def.scale);
+    return;
+  }
+  damageUnit(sim, t, u.damage, false, 'arrow');
+  if (t.state !== 'dead' && t.def.kind !== 'boss') moveBody(sim.arena, t, dx * 0.45, dz * 0.45, 0.45 * t.def.scale);
+}
+
+/** The opening shot of the first drop is about one fight: the soldier it's seen through and the foe in front of him.
+    Until he looks up they stay on each other, and neither falls. Returns the other one of the pair, if u is in it. */
+function duelling(sim: Sim, u: Unit, pair = duel(sim)): Unit | null {
+  if (!pair) return null;
+  return u === pair[0] ? pair[1] : u === pair[1] ? pair[0] : null;
+}
+
+/** That pair (the soldier, then his foe), while the shot is on them. */
+export function duel(sim: Sim): [Unit, Unit] | null {
+  const tr = sim.player.travel;
+  if (sim.witness === null || tr?.kind !== 'drop' || tr.intro === undefined || tr.intro >= LOOK_UP) return null;
+  const w = sim.units.find((o) => o.uid === sim.witness);
+  if (!w || w.state === 'dead' || !w.target || w.target === 'player' || w.target.state === 'dead') return null;
+  return [w, w.target];
+}
+
 function startAttack(u: Unit, tx: number, tz: number, windup: number) {
   u.state = 'windup';
   u.timer = windup;
@@ -1724,6 +1770,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   u.dodgeCd = Math.max(0, u.dodgeCd - dt);
   u.chargeCd = Math.max(0, u.chargeCd - dt);
   u.regroupCd = Math.max(0, u.regroupCd - dt);
+  u.guard = Math.max(0, u.guard - dt);
   u.moving = false;
   // Thrown by a special move: up, hanging at the top, and down, carried along; then reeling for a moment.
   if (u.air > 0 || u.vy > 0) {
@@ -1766,7 +1813,9 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
 
   // --- The soldier you arrive through: once he's seen the portal he stands and stares until you're down.
   const intro = p.travel?.kind === 'drop' ? p.travel.intro : undefined;
-  if (sim.witness === u.uid && intro !== undefined && intro >= LOOK_UP) {
+  // (And so does the foe he was fighting: whatever that is in the sky, it's not a moment for swordplay.)
+  const witness = sim.witness !== null && intro !== undefined && intro >= LOOK_UP ? sim.units.find((o) => o.uid === sim.witness) : undefined;
+  if (witness && (witness === u || (witness.target === u && !u.def.ranged))) {
     if (u.state !== 'move') u.state = 'move'; // (the swing he was in the middle of is forgotten)
     u.yaw = Math.atan2(p.x - u.x, p.z - u.z);
     return done();
@@ -1804,7 +1853,9 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   u.retarget -= dt;
   const t0 = u.target;
   if (t0 === 'player' ? !playerUp : t0 && t0.state === 'dead') u.target = null;
-  if (u.retarget <= 0) {
+  const foe = duelling(sim, u, tac.duel);
+  if (foe) u.target = foe;
+  else if (u.retarget <= 0) {
     u.retarget = 0.4 + sim.random() * 0.3;
     u.target = chooseTarget(sim, u, stats, crowd, tac);
   }
@@ -1832,11 +1883,12 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
           burst(sim, u.team, false, u.x, u.y + 0.3, u.z, 6, u.damage, 'fire', stats);
         } else if (td < reach + 0.8) {
           if (t === 'player') damagePlayer(sim, u.damage, stats);
-          else damageUnit(sim, t, u.damage, false, 'arrow');
+          else strike(sim, u, t, td);
         }
       }
       u.state = 'recover';
-      u.timer = u.def.rate * (u.slow > 0 ? 1.5 : 1);
+      // (Give or take a little, so a fight isn't two fighters swinging in time with each other.)
+      u.timer = u.def.rate * (u.slow > 0 ? 1.5 : 1) * (0.6 + sim.random() * 0.8);
     }
     return;
   }
@@ -1970,6 +2022,11 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     // Raids: the dead come as a pack, not one at a time (the quickest wait for the rest).
     const runaway = b.contract.kind === 'raid' && u.team === 1 && t === 'player' && td > 14 && tac.pack - td > PACK_SLACK;
     walk(sim, u, ax, az, reach * 0.9, runaway ? 0.35 : 1, dt);
+  } else if (td <= reach) {
+    // In reach, between blows: feet planted, squared up to them, waiting for the next opening (a step back if they're
+    // right on top of it). No jogging round each other mid-fight.
+    if (td < reach * 0.45) walk(sim, u, u.x - ((tx - u.x) / (td || 1)) * 2, u.z - ((tz - u.z) / (td || 1)) * 2, 0, 0.4, dt);
+    u.yaw = Math.atan2(tx - u.x, tz - u.z);
   } else {
     const bearing = Math.atan2(u.x - tx, u.z - tz) + ((u.uid % 5) - 2) * 0.35;
     walk(sim, u, tx + Math.sin(bearing) * reach * 0.75, tz + Math.cos(bearing) * reach * 0.75, 0.2, 1, dt);

@@ -65,6 +65,9 @@ const ATTACK: Record<UnitKind, { clip: string; hit: number; whole: boolean }> = 
   spitter: { clip: 'Spellcast_Shoot', hit: 0.45, whole: false },
   boss: { clip: '2H_Melee_Attack_Chop', hit: 0.55, whole: true },
 };
+/** Swordsmen don't throw the same blow every time: chop, slash, cut across, thrust. */
+const SWINGS = ['1H_Melee_Attack_Chop', '1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Stab'];
+const VARIED: Partial<Record<UnitKind, boolean>> = { soldier: true, fiend: true };
 const WINDUP: Record<UnitKind, number> = { soldier: 0.5, archer: 0.7, brute: 0.5, fiend: 0.5, spitter: 0.7, boss: 1.2 };
 
 /** The mage's casts: which clip, over how long. */
@@ -104,6 +107,9 @@ interface UnitView {
   deadFor: number;
   frameSkip: number;
   pendingDt: number;
+  /** How many blows it has thrown (so a soldier varies its swings), and its guard last frame (a new parry shows). */
+  swings: number;
+  guard: number;
   /** Its size as built (a special move can shrink it). */
   size: number;
 }
@@ -222,6 +228,11 @@ export class WorldScene {
   private introWeight = 0;
   private introSky = 0;
   private introEye = new THREE.Vector3();
+  /** Which way the opening shot looks across the fight, and the frame's time step (for easing it). */
+  private introYaw = 0;
+  /** The middle of the fight it's on. */
+  private introPair = new THREE.Vector3();
+  private introDt = 0;
   private introLook = new THREE.Vector3();
   private tmp3 = new THREE.Vector3();
   private introUp = 0;
@@ -524,7 +535,7 @@ export class WorldScene {
     bar.add(part(this.fx.bar, this.barBack), fill);
     bar.scale.setScalar(kind === 'boss' ? 3 : 1.1);
     this.scene.add(body.root, bar);
-    v = { body, bar, fill, state: '', flash: 0, deadFor: 0, frameSkip: u.uid % 3, pendingDt: 0, size: body.root.scale.x };
+    v = { body, bar, fill, state: '', flash: 0, deadFor: 0, frameSkip: u.uid % 3, pendingDt: 0, swings: 0, guard: 0, size: body.root.scale.x };
     this.units.set(u.uid, v);
     return v;
   }
@@ -784,6 +795,7 @@ export class WorldScene {
     // During a special move the script places the camera (and it glides back after).
     let fov = this.stage.aim(sim, cam, dt);
     // (The opening shot of the first drop takes the camera over, lens and all.)
+    this.introDt = dt;
     const shot = this.introShot(sim, cam, fov);
     if (shot !== fov || this.introWeight > 0) {
       fov = cam.fov = shot;
@@ -819,13 +831,28 @@ export class WorldScene {
       this.units.delete(uid);
     }
     // (No health bars in the opening shot: through the long lens they'd fill the sky.)
-    if (this.introWeight > 0.15) for (const v of this.units.values()) v.bar.visible = false;
+    const pairFoe = sim.witness !== null ? sim.units.find((o) => o.uid === sim.witness)?.target : undefined;
+    const foeUid = pairFoe && pairFoe !== 'player' ? pairFoe.uid : -1;
+    if (this.introWeight > 0.15)
+      for (const [uid, v] of this.units) {
+        v.bar.visible = false;
+        // Nor anyone right up against the lens, or standing between it and the two of them (in the thick of it, the
+        // backs of your own side would be all you saw).
+        const r = v.body.root.position;
+        if (uid === sim.witness || uid === foeUid) continue;
+        if (Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < 1.8 || (this.introUp < 0.5 && this.inShot(cam.position, this.introPair, r))) v.body.root.visible = false;
+      }
     if (this.introWeight > 0.15 && sim.witness !== null) {
       const v = this.units.get(sim.witness);
       if (v) {
         // ...and he tips his head back to stare up at the sky.
         const head = v.body.root.getObjectByName('head');
         if (head && this.introUp > 0) head.rotation.x -= 0.75 * this.introUp;
+        // (His foe stares up too.)
+        const w = sim.units.find((o) => o.uid === sim.witness);
+        const foe = w && w.target && w.target !== 'player' ? this.units.get(w.target.uid) : undefined;
+        const fhead = foe?.body.root.getObjectByName('head');
+        if (fhead && this.introUp > 0) fhead.rotation.x -= 0.6 * this.introUp;
       }
     }
 
@@ -1350,9 +1377,19 @@ export class WorldScene {
       if (u.state === 'windup' && v.state !== 'windup') {
         const a = ATTACK[u.def.kind];
         const time = WINDUP[u.def.kind] / a.hit;
-        if (a.whole) ch.whole(a.clip, time);
-        else ch.gesture(a.clip, time);
-      } else if (u.flash > v.flash + 0.05 && !ch.busy()) ch.gesture('Hit_A', 0.4);
+        const clip = VARIED[u.def.kind] ? SWINGS[(v.swings++ + u.uid) % SWINGS.length] : a.clip;
+        // Feet planted, the whole body goes into the blow; on the move, just the arms.
+        if (a.whole || !u.moving) ch.whole(clip, time);
+        else ch.gesture(clip, time);
+      } else if (u.guard > v.guard + 0.05) {
+        // Caught it: shield (or blade) up, and a clang of sparks where the blow met it.
+        ch.whole('Block', 0.45);
+        if (dt > 0 && dist < 40) this.clash(u, true);
+      } else if (u.flash > v.flash + 0.05 && u.state !== 'windup') {
+        // Struck: rocked back.
+        ch.whole('Hit_A', 0.35);
+        if (dt > 0 && dist < 40) this.clash(u, false);
+      }
       ch.locomote(u.moving ? Math.hypot(u.vx, u.vz) : 0, false);
       // Far away, the animation is brought up to date only every third frame; across the field, every sixth.
       v.pendingDt += dt;
@@ -1372,6 +1409,7 @@ export class WorldScene {
     }
     v.state = u.state;
     v.flash = u.flash;
+    v.guard = u.guard;
     const wind = u.state === 'windup';
     for (const m of body.flash) {
       if (caught?.iced) m.emissive.set('#7fdcff');
@@ -1397,6 +1435,33 @@ export class WorldScene {
       const f = Math.max(0.02, u.hp / u.maxHp);
       v.fill.scale.x = f;
       v.fill.position.x = -(1 - f) / 2;
+    }
+  }
+
+  /** Whether something stands in the way of the opening shot: near the line from the lens to the fight it's on, and
+      short of it. */
+  private inShot(eye: THREE.Vector3, at: THREE.Vector3, r: THREE.Vector3): boolean {
+    const dx = at.x - eye.x;
+    const dz = at.z - eye.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const along = ((r.x - eye.x) * dx + (r.z - eye.z) * dz) / len;
+    if (along < 0 || along > len - 0.6) return false;
+    return Math.abs((r.x - eye.x) * dz - (r.z - eye.z) * dx) / len < 1.1;
+  }
+
+  /** Where a blow lands on someone (just in front of their chest, where they face): sparks off a parry, or a puff and a
+      flicker of red off a hit. */
+  private clash(u: Unit, parried: boolean) {
+    const s = u.def.scale;
+    const x = u.x + Math.sin(u.yaw) * 0.5 * s;
+    const y = u.y + 1.25 * s;
+    const z = u.z + Math.cos(u.yaw) * 0.5 * s;
+    if (parried) {
+      this.particles.burst(x, y, z, 12, 6, { life: 0.28, size: 0.12, color: '#fffbe0', fadeTo: '#ffa828', drag: 2, gravity: 6 });
+      this.particles.emit({ x, y, z, life: 0.1, size: 1.1, grow: 1.4, color: '#fff3c4', fadeTo: '#ffb040' });
+      if (Math.hypot(x - this.camera.position.x, z - this.camera.position.z) < 22) this.light.flash(x, y, z, '#ffd27a', 8, 4, 0.12);
+    } else {
+      this.particles.burst(x, y, z, 7, 3, { life: 0.3, size: 0.2, color: '#ffffff', fadeTo: '#d8483a', drag: 4 });
     }
   }
 
@@ -1469,17 +1534,24 @@ export class WorldScene {
     // it sinks to his back and tips up with him.
     const u = sim.witness !== null ? sim.units.find((o) => o.uid === sim.witness) : undefined;
     const upK = smooth01((intro - LOOK_UP) / 1.3);
+    const foe = u?.target && u.target !== 'player' ? u.target : null;
     if (u && u.state !== 'dead') {
       const s = u.def.scale;
-      const fx = Math.sin(u.yaw);
-      const fz = Math.cos(u.yaw);
-      const back = (1.6 - 0.6 * upK) * s;
-      const right = (0.6 + 0.7 * upK) * s;
-      this.introEye.set(u.x - fx * back + fz * right, u.y + (2.25 - 0.6 * upK) * s, u.z - fz * back - fx * right);
+      // Framed along the line from him to his foe (eased, so the picture doesn't jerk as they shift about): he fills
+      // the left of it, his foe faces us on the right.
+      const want = foe && !falling ? Math.atan2(foe.x - u.x, foe.z - u.z) : u.yaw;
+      if (intro < 0.05) this.introYaw = want;
+      else this.introYaw += Math.atan2(Math.sin(want - this.introYaw), Math.cos(want - this.introYaw)) * Math.min(1, 3 * this.introDt);
+      const fx = Math.sin(this.introYaw);
+      const fz = Math.cos(this.introYaw);
+      const back = (1.9 - 0.7 * upK) * s;
+      const right = (1.0 + 0.4 * upK) * s;
+      this.introEye.set(u.x - fx * back + fz * right, u.y + (2.15 - 0.5 * upK) * s, u.z - fz * back - fx * right);
     } else if (intro < 0.05) this.introEye.set(p.x + 7, ground + 1.8, p.z + 7);
-    // What he's looking at: his foe, then (stopping, looking up) the sky where the portal opens, then you.
-    const foe = u?.target && u.target !== 'player' ? u.target : null;
-    const fight = foe ? this.tmp.set(foe.x, foe.y + 1.3 * foe.def.scale, foe.z) : this.tmp.set(this.introEye.x + Math.sin(u?.yaw ?? 0) * 4, this.introEye.y - 0.2, this.introEye.z + Math.cos(u?.yaw ?? 0) * 4);
+    // What he's looking at: the two of them fighting, then (stopping, looking up) the sky where the portal opens, then
+    // you.
+    if (foe && u) this.introPair.set((u.x + foe.x) / 2, 0, (u.z + foe.z) / 2);
+    const fight = foe && u ? this.tmp.set((u.x + foe.x) / 2, (u.y + foe.y) / 2 + 1.1 * foe.def.scale, (u.z + foe.z) / 2) : this.tmp.set(this.introEye.x + Math.sin(u?.yaw ?? 0) * 4, this.introEye.y - 0.2, this.introEye.z + Math.cos(u?.yaw ?? 0) * 4);
     const sky = this.tmp2.set(p.x, ground + DROP_HEIGHT + 1, p.z);
     const look = this.introLook.copy(fight).lerp(sky, upK);
     if (falling) look.set(p.x, p.y + 1, p.z);
