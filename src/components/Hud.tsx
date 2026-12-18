@@ -9,7 +9,7 @@ import type { ContractDef, GameState } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { STATION_ICON } from '../ui/icons';
 import { colors, hud as hudTheme, radius, spacing } from '../ui/theme';
-import type { HudSnapshot } from '../world/runtime';
+import { togglePerf, type HudSnapshot } from '../world/runtime';
 
 function Bar({ value, max, color, height = 9 }: { value: number; max: number; color: string; height?: number }) {
   return (
@@ -97,7 +97,7 @@ export function BattleHud({ hud, contract, onRetreat }: { hud: HudSnapshot; cont
   return (
     <Frame>
       <View pointerEvents="box-none" style={styles.top}>
-        <View style={[styles.panel, { width: 190 }]} pointerEvents="none">
+        <Pressable style={[styles.panel, { width: 190 }]} onPress={togglePerf} accessibilityLabel="Health and mana">
           <Bar value={hud.hp} max={hud.maxHp} color={colors.hp} height={11} />
           <Text style={styles.small}>
             Health {hud.hp}/{hud.maxHp}
@@ -113,7 +113,8 @@ export function BattleHud({ hud, contract, onRetreat }: { hud: HudSnapshot; cont
               <Text style={[styles.small, hud.surge >= 1 && { color: '#ffe27a', fontWeight: '800' }]}>{hud.surge >= 1 ? `💥 ${hud.special} ready!` : `💥 ${hud.special} ${Math.floor(hud.surge * 100)}%`}</Text>
             </>
           ) : null}
-        </View>
+          {hud.perf ? <Text style={styles.small}>{hud.perf}</Text> : null}
+        </Pressable>
 
         <View pointerEvents="none" style={styles.score}>
           {hud.tickets && theirs ? (

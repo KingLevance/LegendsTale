@@ -45,8 +45,6 @@ function cloudTexture(): THREE.DataTexture {
 }
 
 interface Bank {
-  sprite: THREE.Sprite;
-  mat: THREE.SpriteMaterial;
   x: number;
   z: number;
   w: number;
@@ -62,21 +60,45 @@ export class Mist {
   private color: THREE.Color;
   private placed = false;
   private seed = 1;
+  /** All the banks drawn at once: one card each, turned to the camera, with a thickness of its own. */
+  private mesh: THREE.InstancedMesh;
+  private mat: THREE.MeshBasicMaterial;
+  private alphas: THREE.InstancedBufferAttribute;
+  private m = new THREE.Matrix4();
+  private at = new THREE.Vector3();
+  private size = new THREE.Vector3();
+  /** How many of the banks are out (fewer on a phone that's struggling: each is a screenful of see-through cloud). */
+  private count = BANKS;
 
   constructor(color: THREE.ColorRepresentation) {
     this.color = new THREE.Color(color);
-    for (let i = 0; i < BANKS; i++) {
-      const mat = new THREE.SpriteMaterial({ map: this.texture, color: this.color, transparent: true, depthWrite: false, opacity: 0 });
-      const sprite = new THREE.Sprite(mat);
-      sprite.renderOrder = 2;
-      this.group.add(sprite);
-      this.banks.push({ sprite, mat, x: 0, z: 0, w: 16 + this.random() * 14, h: 6 + this.random() * 4, alpha: 0.6 + this.random() * 0.3, phase: this.random() * 6 });
-    }
+    for (let i = 0; i < BANKS; i++) this.banks.push({ x: 0, z: 0, w: 16 + this.random() * 14, h: 6 + this.random() * 4, alpha: 0.6 + this.random() * 0.3, phase: this.random() * 6 });
+    const geo = new THREE.PlaneGeometry(1, 1);
+    this.alphas = new THREE.InstancedBufferAttribute(new Float32Array(BANKS), 1);
+    this.alphas.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aAlpha', this.alphas);
+    this.mat = new THREE.MeshBasicMaterial({ map: this.texture, color: this.color, transparent: true, depthWrite: false });
+    this.mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aAlpha;\nvarying float vAlpha;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpha = aAlpha;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAlpha;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vAlpha;');
+    };
+    this.mat.customProgramCacheKey = () => 'legendstale-mist';
+    this.mesh = new THREE.InstancedMesh(geo, this.mat, BANKS);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 2;
+    this.mesh.count = 0;
+    this.group.add(this.mesh);
   }
 
   private random() {
     this.seed = (this.seed * 16807) % 2147483647;
     return this.seed / 2147483647;
+  }
+
+  /** How much of the mist is out, 0..1. */
+  setDensity(k: number) {
+    this.count = Math.max(6, Math.min(BANKS, Math.round(BANKS * k)));
   }
 
   /** Scatter a bank somewhere in the ring round (x, z); `far` puts it out at the rim (coming back in on the wind). */
@@ -87,33 +109,39 @@ export class Mist {
     b.z = z + Math.sin(a) * r;
   }
 
-  /** `dark`: how far a special move has put the lights out (the mist goes dim with the rest of the world). */
-  update(dt: number, focus: THREE.Vector3, eye: THREE.Vector3, heightAt: (x: number, z: number) => number, dark: number, clock: number) {
+  /** `facing`: the camera's turn (each card faces it). `dark`: how far a special move has put the lights out (the mist
+      goes dim with the rest of the world). */
+  update(dt: number, focus: THREE.Vector3, eye: THREE.Vector3, facing: THREE.Quaternion, heightAt: (x: number, z: number) => number, dark: number, clock: number) {
     if (!this.placed) {
       for (const b of this.banks) this.place(b, focus.x, focus.z, false);
       this.placed = true;
     }
-    const shade = 1 - 0.85 * dark;
-    for (const b of this.banks) {
+    this.mat.color.copy(this.color).multiplyScalar(1 - 0.85 * dark);
+    let n = 0;
+    for (let i = 0; i < this.count; i++) {
+      const b = this.banks[i];
       b.x += WIND.x * dt;
       b.z += WIND.z * dt;
       if (Math.hypot(b.x - focus.x, b.z - focus.z) > OUTER) this.place(b, focus.x, focus.z, true);
-      const swell = 1 + Math.sin(clock * 0.3 + b.phase) * 0.08;
-      b.sprite.scale.set(b.w * swell, b.h * swell, 1);
-      b.sprite.position.set(b.x, heightAt(b.x, b.z) + b.h * 0.32, b.z);
       // Thin to nothing near the camera (it never comes between you and the fight), and fade in at the rim.
       const near = Math.hypot(b.x - eye.x, b.z - eye.z);
       const fromFocus = Math.hypot(b.x - focus.x, b.z - focus.z);
       const k = Math.min(1, Math.max(0, (near - INNER) / 12)) * Math.min(1, Math.max(0, (OUTER - fromFocus) / 10));
-      b.mat.opacity = b.alpha * k;
-      b.mat.color.copy(this.color).multiplyScalar(shade);
-      b.sprite.visible = b.mat.opacity > 0.01;
+      const alpha = b.alpha * k;
+      if (alpha <= 0.01) continue;
+      const swell = 1 + Math.sin(clock * 0.3 + b.phase) * 0.08;
+      this.mesh.setMatrixAt(n, this.m.compose(this.at.set(b.x, heightAt(b.x, b.z) + b.h * 0.32, b.z), facing, this.size.set(b.w * swell, b.h * swell, 1)));
+      this.alphas.setX(n++, alpha);
     }
+    this.mesh.count = n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.alphas.needsUpdate = true;
   }
 
   dispose() {
     this.texture.dispose();
-    for (const b of this.banks) b.mat.dispose();
+    this.mesh.geometry.dispose();
+    this.mat.dispose();
   }
 }
 

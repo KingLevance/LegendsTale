@@ -62,12 +62,22 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
         }
       }
       let first = true;
+      // How the phone is keeping up: what each part of a frame costs, and (in battle) less drawn if it can't.
+      const clock = (): number => (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
+      const governed = !backdrop && (!hook.__LEGENDSTALE_TEST__ || !!(hook as { __GOVERN?: boolean }).__GOVERN);
+      const cost = { n: 0, sim: 0, scene: 0, draw: 0, since: clock() };
+      let lastTick = clock();
       const frame = () => {
         try {
           const now = Date.now();
           const dt = Math.min(0.1, (now - last) / 1000); // a long stall shouldn't teleport anyone
           last = now;
+          const t0 = clock();
+          const took = t0 - lastTick;
+          lastTick = t0;
+          if (governed) ws.pace(took, !!runtime.sim.battle && !runtime.paused && !runtime.sim.player.travel);
           runtime.frame(dt);
+          const t1 = clock();
           if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h) {
             w = gl.drawingBufferWidth;
             h = gl.drawingBufferHeight;
@@ -86,8 +96,18 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
             ws.setShift(want);
           }
           ws.update(runtime.sim, runtime.input, runtime.aim, runtime.paused && !runtime.posing ? 0 : dt);
+          const t2 = clock();
           ws.render(renderer);
           gl.endFrameEXP();
+          const t3 = clock();
+          cost.sim += t1 - t0;
+          cost.scene += t2 - t1;
+          cost.draw += t3 - t2;
+          if (++cost.n >= 30) {
+            if (!backdrop) runtime.perf = { fps: Math.round((cost.n * 1000) / Math.max(1, t3 - cost.since)), sim: cost.sim / cost.n, scene: cost.scene / cost.n, draw: cost.draw / cost.n, quality: ws.qualityLevel };
+            cost.n = cost.sim = cost.scene = cost.draw = 0;
+            cost.since = t3;
+          }
           if (first) {
             first = false;
             onReady?.();

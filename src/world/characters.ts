@@ -357,6 +357,8 @@ export interface CharacterOpts {
 }
 
 const BASE_SPEED = { walk: 2.6, run: 5.6 };
+/** Roughly where a figure is, in its own mesh's space (see where it's used). */
+const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 2);
 
 export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Character | null {
   const name = opts.outfit ?? MODEL_OF[kind];
@@ -398,6 +400,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     m.castShadow = true;
     m.receiveShadow = false;
     m.frustumCulled = false; // a skinned mesh's bounds are its rest pose: an arm swung out would wink out at the edge
+    // (Its bounds are only wanted to sort what's drawn by distance: given, so three.js doesn't work them out from every
+    // vertex and bone the first time each figure is shown, which is a stutter as a company comes into view.)
+    (m as THREE.SkinnedMesh).boundingSphere = BOUNDS.clone();
     casters.push(m);
   }
 
@@ -427,12 +432,24 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   if (kind !== 'mage') {
     try {
       const keep = new Set<THREE.Object3D>([held.tip, held.tipHalo, held.blade].filter((o): o is THREE.Mesh | THREE.Group => !!o));
-      const baked = bakeRigid(body, keep);
+      const baked = bakeRigid(body, keep, WHITE[name]);
       if (baked) {
+        baked.frustumCulled = false; // (as the body's: its bounds are its rest pose)
+        baked.boundingSphere = BOUNDS.clone();
         flash.push(baked.material as THREE.MeshPhongMaterial);
         casters.push(baked);
       }
       for (let i = casters.length - 1; i >= 0; i--) if (!casters[i].parent) casters.splice(i, 1);
+      // With nothing left to draw on its bones, they're hidden from the drawing (which would otherwise walk all forty
+      // of them, every figure, every frame); they move as before (see sweep() in scene.ts).
+      body.traverse((o) => {
+        if (!(o as THREE.Bone).isBone || (o.parent as THREE.Bone | null)?.isBone) return;
+        let drawn = false;
+        o.traverse((c) => {
+          if ((c as THREE.Mesh).isMesh || (c as THREE.Points).isPoints || (c as THREE.Light).isLight) drawn = true;
+        });
+        if (!drawn) o.visible = false;
+      });
     } catch {
       // (Some model this can't read: it's drawn as it was, only dearer.)
     }
@@ -527,7 +544,26 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     body's painted material into the body itself, the plain-coloured ones (most of what's held) into one new mesh
     coloured by its vertices. Each vertex is tied wholly to the bone its piece hung from, so it moves just as it did.
     Returns the new plain-coloured mesh, if any. */
-function bakeRigid(body: THREE.Object3D, keep: Set<THREE.Object3D>): THREE.SkinnedMesh | null {
+/** A pale patch in each model's texture (u, v), clear of the swatches that take dye: where a plain-coloured piece (a
+    sword, a shield) points when it's folded into the painted body, so that its own colour shows as it is. */
+const WHITE: Partial<Record<ModelName, [number, number]>> = {
+  knight: [0.1353, 0.2603],
+  barbarian: [0.2661, 0.2661],
+  rogueHooded: [0.0083, 0.5083],
+  skeletonMinion: [0.0083, 0.2583],
+  skeletonMage: [0.0083, 0.2583],
+  skeletonWarrior: [0.0083, 0.2583],
+};
+
+/** Whether the texture really is pale there (if its picture can be read). */
+function paleAt(map: THREE.Texture | null, uv: [number, number]): boolean {
+  const img = map?.image as { data?: ArrayLike<number>; width: number; height: number } | undefined;
+  if (!img?.data || !img.width) return false;
+  const i = (Math.floor(uv[1] * img.height) * img.width + Math.floor(uv[0] * img.width)) * 4;
+  return Math.min(img.data[i], img.data[i + 1], img.data[i + 2]) >= 236;
+}
+
+function bakeRigid(body: THREE.Object3D, keep: Set<THREE.Object3D>, white?: [number, number]): THREE.SkinnedMesh | null {
   body.updateMatrixWorld(true);
   let skin: THREE.SkinnedMesh | null = null;
   body.traverse((o) => {
@@ -542,6 +578,15 @@ function bakeRigid(body: THREE.Object3D, keep: Set<THREE.Object3D>): THREE.Skinn
     for (let p: THREE.Object3D | null = o; p; p = p.parent) if (keep.has(p)) return true;
     return false;
   };
+  // One draw for the whole figure, where it can be had: the plain-coloured pieces coloured by their corners and
+  // pointed at a pale patch of the body's own texture, and the body's corners white.
+  const skinMat = S.material as THREE.MeshPhongMaterial;
+  const unify = !!white && !Array.isArray(S.material) && !!S.geometry.attributes.uv && paleAt(skinMat.map, white);
+  let base = S.geometry;
+  if (unify && !base.attributes.color) {
+    base = base.clone();
+    base.setAttribute('color', new THREE.BufferAttribute(new Float32Array(base.attributes.position.count * 3).fill(1), 3));
+  }
   const bodyParts: THREE.BufferGeometry[] = [];
   const colorParts: THREE.BufferGeometry[] = [];
   const gone: THREE.Mesh[] = [];
@@ -567,7 +612,8 @@ function bakeRigid(body: THREE.Object3D, keep: Set<THREE.Object3D>): THREE.Skinn
     const src = m.geometry;
     const pos = src.attributes.position;
     const n = pos.count;
-    const like = onBody ? S.geometry : null;
+    const fold = onBody || unify;
+    const like = fold ? base : null;
     const g = new THREE.BufferGeometry();
     const attr = (name: string, size: number, from?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => {
       const proto = like?.attributes[name] as THREE.BufferAttribute | undefined;
@@ -592,11 +638,20 @@ function bakeRigid(body: THREE.Object3D, keep: Set<THREE.Object3D>): THREE.Skinn
       si.setXYZW(i, bi, 0, 0, 0);
       sw.setXYZW(i, 1, 0, 0, 0);
     }
-    if (onBody) {
+    if (fold) {
       // Whatever else the body carries, the piece gets too (its own where it has them).
-      for (const name of Object.keys(S.geometry.attributes)) {
+      for (const name of Object.keys(base.attributes)) {
         if (g.attributes[name]) continue;
-        const proto = S.geometry.attributes[name] as THREE.BufferAttribute;
+        const proto = base.attributes[name] as THREE.BufferAttribute;
+        if (!onBody && (name === 'uv' || name === 'color')) {
+          // (A plain-coloured piece: its colour at every corner, over the pale patch.)
+          const a = attr(name, proto.itemSize);
+          for (let i = 0; i < n; i++) {
+            if (name === 'uv') a.setXY(i, white![0], white![1]);
+            else a.setXYZ(i, mat.color.r, mat.color.g, mat.color.b);
+          }
+          continue;
+        }
         const own = src.attributes[name] as THREE.BufferAttribute | undefined;
         const a = attr(name, proto.itemSize, own && own.itemSize === proto.itemSize ? own : undefined);
         if (!own) for (let i = 0; i < n; i++) for (let k = 0; k < proto.itemSize; k++) a.setComponent(i, k, name === 'color' ? 1 : 0);
@@ -606,16 +661,27 @@ function bakeRigid(body: THREE.Object3D, keep: Set<THREE.Object3D>): THREE.Skinn
       for (let i = 0; i < n; i++) c.setXYZ(i, mat.color.r, mat.color.g, mat.color.b);
     }
     g.setIndex(src.index ? Array.from(src.index.array as ArrayLike<number>) : Array.from({ length: n }, (_, i) => i));
-    (onBody ? bodyParts : colorParts).push(g);
+    (fold ? bodyParts : colorParts).push(g);
     gone.push(m);
   });
   if (!gone.length) return null;
   if (bodyParts.length) {
     // (All joined with a list of corners, or all without.)
-    const parts = S.geometry.index ? bodyParts : bodyParts.map((g) => g.toNonIndexed());
-    const merged = mergeGeometries([S.geometry, ...parts], false);
+    const parts = base.index ? bodyParts : bodyParts.map((g) => g.toNonIndexed());
+    const merged = mergeGeometries([base, ...parts], false);
+    if (base !== S.geometry) base.dispose();
     if (merged) {
       S.geometry = merged; // (the old one is the model's, shared with every other figure: left alone)
+      if (unify && !skinMat.vertexColors) {
+        skinMat.vertexColors = true;
+        skinMat.needsUpdate = true;
+        // (Anything else in this paint has corners to colour by, too: white.)
+        body.traverse((o) => {
+          const other = o as THREE.Mesh;
+          if (other.isMesh && other !== S && other.material === skinMat && !other.geometry.attributes.color)
+            other.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(other.geometry.attributes.position.count * 3).fill(1), 3));
+        });
+      }
     } else {
       // (Couldn't be joined: these pieces stay as they were.)
       for (const g of bodyParts) g.dispose();
@@ -690,11 +756,11 @@ function sword(big = false) {
   const g = new THREE.Group();
   const len = big ? 2.0 : 1.4;
   const w = big ? 0.28 : 0.2;
-  g.add(piece(shape(`blade${len}`, () => new RoundedBoxGeometry(w, len, 0.07, 3, 0.03)), steel(), 0, 0.35 + len / 2, 0));
-  g.add(piece(shape(`point${len}`, () => new THREE.SphereGeometry(w / 2, 12, 8).scale(1, 2.2, 0.35)), steel(), 0, 0.35 + len, 0));
-  g.add(piece(shape('guard', () => new RoundedBoxGeometry(0.62, 0.12, 0.16, 3, 0.05)), gold(), 0, 0.3, 0));
-  g.add(piece(shape('grip', () => new THREE.CylinderGeometry(0.06, 0.06, 0.5, 12)), dark(), 0, 0.02, 0));
-  g.add(piece(shape('pommel', () => new THREE.SphereGeometry(0.1, 16, 12)), gold(), 0, -0.26, 0));
+  g.add(piece(shape(`blade${len}`, () => new RoundedBoxGeometry(w, len, 0.07, 2, 0.03)), steel(), 0, 0.35 + len / 2, 0));
+  g.add(piece(shape(`point${len}`, () => new THREE.SphereGeometry(w / 2, 8, 6).scale(1, 2.2, 0.35)), steel(), 0, 0.35 + len, 0));
+  g.add(piece(shape('guard', () => new RoundedBoxGeometry(0.62, 0.12, 0.16, 2, 0.05)), gold(), 0, 0.3, 0));
+  g.add(piece(shape('grip', () => new THREE.CylinderGeometry(0.06, 0.06, 0.5, 8)), dark(), 0, 0.02, 0));
+  g.add(piece(shape('pommel', () => new THREE.SphereGeometry(0.1, 10, 8)), gold(), 0, -0.26, 0));
   return g;
 }
 
@@ -702,13 +768,13 @@ function axe(big: boolean, color = '#dfe6ef') {
   const g = new THREE.Group();
   const h = big ? 2.4 : 1.6;
   const r = big ? 0.62 : 0.42;
-  g.add(piece(shape(`haft${h}`, () => new THREE.CylinderGeometry(0.07, 0.08, h, 12)), wood(), 0, h / 2 - 0.3, 0));
+  g.add(piece(shape(`haft${h}`, () => new THREE.CylinderGeometry(0.07, 0.08, h, 8)), wood(), 0, h / 2 - 0.3, 0));
   // Each blade a thick rounded half-moon.
   const blade = shape(`axe${r}`, () => {
     const moon = new THREE.Shape();
     moon.absarc(0, 0, r, -Math.PI / 2.4, Math.PI / 2.4, false);
     moon.lineTo(0, 0);
-    const geo = new THREE.ExtrudeGeometry(moon, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 20 });
+    const geo = new THREE.ExtrudeGeometry(moon, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 12 });
     return geo.translate(0, 0, -0.03);
   });
   const m = shared(color, 120);
@@ -721,9 +787,9 @@ function axe(big: boolean, color = '#dfe6ef') {
 
 function shield(color: string) {
   const g = new THREE.Group();
-  const face = piece(shape('shield', () => new THREE.SphereGeometry(0.66, 28, 16).scale(0.22, 1, 1)), shared(color, 70), 0.15, 0.2, 0);
-  const rim = piece(shape('shield-rim', () => new THREE.TorusGeometry(0.62, 0.06, 10, 32).rotateY(Math.PI / 2)), gold(), 0.15, 0.2, 0);
-  const boss = piece(shape('shield-boss', () => new THREE.SphereGeometry(0.18, 16, 12)), gold(), 0.3, 0.2, 0);
+  const face = piece(shape('shield', () => new THREE.SphereGeometry(0.66, 18, 10).scale(0.22, 1, 1)), shared(color, 70), 0.15, 0.2, 0);
+  const rim = piece(shape('shield-rim', () => new THREE.TorusGeometry(0.62, 0.06, 6, 20).rotateY(Math.PI / 2)), gold(), 0.15, 0.2, 0);
+  const boss = piece(shape('shield-boss', () => new THREE.SphereGeometry(0.18, 10, 8)), gold(), 0.3, 0.2, 0);
   g.add(face, rim, boss);
   return g;
 }

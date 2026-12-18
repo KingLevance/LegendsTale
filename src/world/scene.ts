@@ -104,10 +104,19 @@ interface Body {
     FULL_RANGE metres; the next STAMP_MAX out are frozen copies of the models; everyone else in sight, plain shapes in
     the mist (which closes in at about 52 metres). Figures are handed on from whoever falls back out of range to
     whoever comes in, rather than made anew. */
-const FULL_MAX = 20;
 const FULL_RANGE = 18;
-const STAMP_MAX = 30;
 const STAMP_RANGE = 40;
+/** How much is drawn, from everything (0) down: stepped down by itself on a phone that can't keep up (see pace()).
+    `full` whole figures and `stamps` frozen copies at most; the `near` nearest figures move every frame and the rest
+    every other one; the shadows are redrawn every `shadows` frames. */
+const QUALITY = [
+  { full: 20, stamps: 30, near: 6, shadows: 2 },
+  { full: 14, stamps: 22, near: 5, shadows: 2 },
+  { full: 10, stamps: 14, near: 4, shadows: 3 },
+  { full: 6, stamps: 8, near: 3, shadows: 4 },
+];
+/** Health bars drawn at once, at most. */
+const BARS_MAX = 48;
 const SEEN_RANGE = 56;
 /** No more new figures than this are built in one frame (each takes a moment: a stutter if a company arrives at once). */
 const BUILD_PER_FRAME = 3;
@@ -116,8 +125,8 @@ const TEAM_HUE = 0.12;
 
 interface UnitView {
   body: Body;
-  bar: THREE.Group;
-  fill: THREE.Mesh;
+  /** Just brought into the scene: placed this frame whatever its turn. */
+  fresh: boolean;
   state: string;
   flash: number;
   deadFor: number;
@@ -204,6 +213,30 @@ const smooth01 = (k: number) => {
   return c * c * (3 - 2 * c);
 };
 
+/** Bring the scene's matrices up to date for drawing, as three.js would itself, but passing over whatever is hidden
+    (pools of spare shots, rings and sparks: most of the scene, most of the time) and any figure that isn't moving
+    this frame (see drawUnit). Bones are hidden only from the drawing, so they're still followed. */
+function sweep(o: THREE.Object3D, force: boolean) {
+  if ((!o.visible && !(o as THREE.Bone).isBone) || o.userData.rest) {
+    o.matrixWorldNeedsUpdate = true; // (all of it, when it's next looked at)
+    return;
+  }
+  if (o.matrixAutoUpdate) o.updateMatrix();
+  if (o.matrixWorldNeedsUpdate || force) {
+    if (o.matrixWorldAutoUpdate) {
+      if (o.parent === null) o.matrixWorld.copy(o.matrix);
+      else o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);
+    }
+    o.matrixWorldNeedsUpdate = false;
+    force = true;
+  }
+  const skinned = o as THREE.SkinnedMesh;
+  if (skinned.isSkinnedMesh) skinned.bindMatrixInverse.copy(skinned.bindMode === THREE.DetachedBindMode ? skinned.bindMatrix : skinned.matrixWorld).invert();
+  else if ((o as THREE.Camera).isCamera) (o as THREE.Camera).matrixWorldInverse.copy(o.matrixWorld).invert();
+  const children = o.children;
+  for (let i = 0, n = children.length; i < n; i++) sweep(children[i], force);
+}
+
 export class WorldScene {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
@@ -267,6 +300,7 @@ export class WorldScene {
   private spare = new Map<string, UnitView[]>();
   /** Who gets a whole figure (chosen every few frames). */
   private full = new Set<number>();
+  private nearest = new Set<number>();
   private fullAge = 0;
   private fullCut = false;
   private built = 0;
@@ -316,6 +350,19 @@ export class WorldScene {
   private rockMat = paint('#5a3a2e', { emissive: '#ff4a10', emissiveIntensity: 0.55 });
   private barBack = glow('#1c1c28', 0.7);
   private barMats = [glow('#5fe07a'), glow('#ff5a4a')];
+  /** Everyone's health bars, drawn in three goes: the dark backs, and each side's fill. */
+  private bars!: { back: THREE.InstancedMesh; fill: [THREE.InstancedMesh, THREE.InstancedMesh]; n: number; fills: [number, number] };
+  private barM = new THREE.Matrix4();
+  private barS = new THREE.Vector3();
+  private barP = new THREE.Vector3();
+  /** Frames drawn, and how much is being drawn (an index into QUALITY). */
+  private frameNo = 0;
+  private quality = 0;
+  /** The phone's pace: its frame time lately (ms), and how long it has run slow or easily. */
+  private paceMs = 16.7;
+  private slowFor = 0;
+  private easyFor = 0;
+  private holdFor = 0;
   private clock = 0;
   private camDistance = CAMERA_DISTANCE;
   private size: [number, number] = [1, 1];
@@ -356,6 +403,18 @@ export class WorldScene {
     this.particles.setScale(height, this.camera.fov);
     this.light = new Lighting(this.scene, pal);
     this.stage = new CutStage(this.scene, this.camera);
+
+    // (The scene's matrices are brought up to date by sweep(), below, which passes over whatever is hidden.)
+    this.scene.matrixWorldAutoUpdate = false;
+    const barMesh = (mat: THREE.Material) => {
+      const m = new THREE.InstancedMesh(this.fx.bar, mat, BARS_MAX);
+      m.frustumCulled = false;
+      m.count = 0;
+      return m;
+    };
+    this.bars = { back: barMesh(this.barBack), fill: [barMesh(this.barMats[0]), barMesh(this.barMats[1])], n: 0, fills: [0, 0] };
+    this.bars.fill[0].renderOrder = this.bars.fill[1].renderOrder = 1;
+    this.scene.add(this.bars.back, ...this.bars.fill);
 
     this.scene.add(this.buildGround(sim));
     if (pal.mist) {
@@ -594,9 +653,18 @@ export class WorldScene {
     this.full.clear();
     this.mid.clear();
     let i = 0;
-    for (; i < near.length && i < FULL_MAX && near[i][0] < FULL_RANGE; i++) this.full.add(near[i][1]);
-    for (let n = 0; i < near.length && n < STAMP_MAX; i++, n++) this.mid.add(near[i][1]);
-    if (sim.lock !== null) this.full.add(sim.lock);
+    const q = QUALITY[this.quality];
+    // (The few nearest move every frame; the rest of the whole figures, every other one.)
+    this.nearest.clear();
+    for (; i < near.length && i < q.full && near[i][0] < FULL_RANGE; i++) {
+      this.full.add(near[i][1]);
+      if (i < q.near) this.nearest.add(near[i][1]);
+    }
+    for (let n = 0; i < near.length && n < q.stamps; i++, n++) this.mid.add(near[i][1]);
+    if (sim.lock !== null) {
+      this.full.add(sim.lock);
+      this.nearest.add(sim.lock);
+    }
     if (sim.witness !== null && sim.player.travel?.kind === 'drop') {
       this.full.add(sim.witness);
       const foe = sim.units.find((o) => o.uid === sim.witness)?.target;
@@ -607,7 +675,7 @@ export class WorldScene {
 
   /** Put a figure away for the next soldier of its kind and side who needs one. */
   private shelve(uid: number, v: UnitView, u?: Unit) {
-    this.scene.remove(v.body.root, v.bar);
+    this.scene.remove(v.body.root);
     this.units.delete(uid);
     if (!u) return;
     const key = `${u.def.kind}:${u.team}`;
@@ -623,16 +691,16 @@ export class WorldScene {
     // One somebody else has finished with, if there is one.
     v = this.spare.get(`${kind}:${u.team}`)?.pop();
     if (v) {
-      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard });
+      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, fresh: true });
       v.body.ch?.release();
       v.body.root.rotation.set(0, u.yaw, 0);
-      this.scene.add(v.body.root, v.bar);
+      this.scene.add(v.body.root);
       this.units.set(u.uid, v);
       return v;
     }
     this.built++;
     v = this.buildView(kind, u.team, u.def.scale, u.uid);
-    this.scene.add(v.body.root, v.bar);
+    this.scene.add(v.body.root);
     this.units.set(u.uid, v);
     return v;
   }
@@ -645,12 +713,20 @@ export class WorldScene {
     );
     if (body.rig) body.root.scale.setScalar(scale);
     body.root.rotation.order = 'YXZ'; // (turned head over heels about its own side, by a special move)
-    const bar = new THREE.Group();
-    const fill = part(this.fx.bar, this.barMats[side]);
-    fill.position.z = 0.01;
-    bar.add(part(this.fx.bar, this.barBack), fill);
-    bar.scale.setScalar(kind === 'boss' ? 3 : 1.1);
-    return { body, bar, fill, state: '', flash: 0, deadFor: 0, frameSkip: seed % 3, pendingDt: 0, swings: 0, guard: 0, size: body.root.scale.x };
+    // On a frame that isn't its turn to move (see drawUnit), its bones aren't worked out again either.
+    const root = body.root;
+    const skeletons = new Set<THREE.Skeleton>();
+    root.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (m.isSkinnedMesh) skeletons.add(m.skeleton);
+    });
+    for (const sk of skeletons) {
+      const update = sk.update.bind(sk);
+      sk.update = () => {
+        if (!root.userData.rest) update();
+      };
+    }
+    return { body, fresh: true, state: '', flash: 0, deadFor: 0, frameSkip: seed % 3, pendingDt: 0, swings: 0, guard: 0, size: body.root.scale.x };
   }
 
   /** A battle: every figure it will need near you made now, while the loading screen is up, and the far ranks' poses
@@ -666,7 +742,7 @@ export class WorldScene {
     const total = sim.units.length || 1;
     let seed = 1;
     for (const [key, c] of count) {
-      const want = Math.min(c.n, Math.ceil((FULL_MAX * c.n) / total) + 4);
+      const want = Math.min(c.n, Math.ceil((QUALITY[0].full * c.n) / total) + 4);
       const list: UnitView[] = [];
       for (let i = 0; i < want; i++) list.push(this.buildView(c.kind, c.team, c.scale, seed++));
       this.spare.set(key, list);
@@ -1040,6 +1116,7 @@ export class WorldScene {
     const seen = new Set<number>();
     const crowd = this.crowd;
     crowd.begin();
+    this.bars.n = this.bars.fills[0] = this.bars.fills[1] = 0;
     for (const u of sim.units) {
       seen.add(u.uid);
       const dead = u.state === 'dead';
@@ -1077,12 +1154,18 @@ export class WorldScene {
     }
     crowd.end();
     for (const [uid, v] of this.units) if (!seen.has(uid)) this.shelve(uid, v);
-    // (No health bars in the opening shot: through the long lens they'd fill the sky.)
     const pairFoe = sim.witness !== null ? sim.units.find((o) => o.uid === sim.witness)?.target : undefined;
     const foeUid = pairFoe && pairFoe !== 'player' ? pairFoe.uid : -1;
+    // (No health bars in the opening shot: through the long lens they'd fill the sky.)
+    if (this.introWeight > 0.15) this.bars.n = this.bars.fills[0] = this.bars.fills[1] = 0;
+    this.bars.back.count = this.bars.n;
+    this.bars.back.instanceMatrix.needsUpdate = true;
+    this.bars.fill.forEach((m, i) => {
+      m.count = this.bars.fills[i];
+      m.instanceMatrix.needsUpdate = true;
+    });
     if (this.introWeight > 0.15)
       for (const [uid, v] of this.units) {
-        v.bar.visible = false;
         // Nor anyone right up against the lens, or standing between it and the two of them (in the thick of it, the
         // backs of your own side would be all you saw).
         const r = v.body.root.position;
@@ -1234,7 +1317,7 @@ export class WorldScene {
       cam.far = far;
       cam.updateProjectionMatrix();
     }
-    this.mist?.update(dt, this.focus, cam.position, sim.arena.heightAt, night.k, this.clock);
+    this.mist?.update(dt, this.focus, cam.position, cam.quaternion, sim.arena.heightAt, night.k, this.clock);
 
     // --- Coins and motes left on the field.
     this.pickups.forEach((mesh, i) => {
@@ -1607,7 +1690,7 @@ export class WorldScene {
     const dist = Math.hypot(u.x - p.x, u.z - p.z);
     const { body } = v;
     const ch = body.ch;
-    v.bar.visible = false;
+    body.root.userData.rest = false;
     if (!alive) {
       v.deadFor += dt;
       // The fallen lie a while, then sink away.
@@ -1653,12 +1736,16 @@ export class WorldScene {
         if (dt > 0 && dist < 40) this.clash(u, false);
       }
       ch.locomote(u.moving ? Math.hypot(u.vx, u.vz) : 0, false);
-      // Far away, the animation is brought up to date only every third frame; across the field, every sixth.
+      // Only the nearest few move every frame: the rest of those close by every other one (half on each frame), and
+      // on the frame between a figure is left just as it was: not animated, and not placed. Further off, every third
+      // frame; across the field, every sixth.
       v.pendingDt += dt;
-      if (dist < 26 || ++v.frameSkip % (dist < 60 ? 3 : 6) === 0) {
+      const every = caught || cutting || v.fresh || this.nearest.has(u.uid) || this.introWeight > 0 ? 1 : dist < 26 ? 2 : dist < 60 ? 3 : 6;
+      v.fresh = false;
+      if ((this.frameNo + u.uid) % every === 0) {
         ch.update(v.pendingDt);
         v.pendingDt = 0;
-      }
+      } else body.root.userData.rest = true;
       // (Soldiers' shadows are the soft spots drawn under them all at once: see crowd.ts.)
       if (ch.casters[0]?.castShadow) for (const m of ch.casters) m.castShadow = false;
     } else if (body.rig) {
@@ -1692,13 +1779,15 @@ export class WorldScene {
         this.particles.emit({ x: u.x + (Math.random() - 0.5) * u.def.scale, y: u.y + Math.random() * 1.8 * u.def.scale, z: u.z + (Math.random() - 0.5) * u.def.scale, life: 0.7, size: 0.22, color: '#ffffff', fadeTo: '#6fd3ff', gravity: 1 });
     }
     // Health bar over the head, facing the camera; hidden far away so the field stays readable.
-    v.bar.visible = dist <= 26 && u.hp < u.maxHp && !cutting;
-    if (v.bar.visible) {
-      v.bar.position.set(u.x, u.y + u.def.scale * 2.25 + 0.3, u.z);
-      v.bar.quaternion.copy(cam.quaternion);
+    if (dist <= 26 && u.hp < u.maxHp && !cutting && this.bars.n < BARS_MAX) {
+      const b = this.bars;
+      const size = u.def.kind === 'boss' ? 3 : 1.1;
       const f = Math.max(0.02, u.hp / u.maxHp);
-      v.fill.scale.x = f;
-      v.fill.position.x = -(1 - f) / 2;
+      const at = this.barP.set(u.x, u.y + u.def.scale * 2.25 + 0.3, u.z);
+      b.back.setMatrixAt(b.n++, this.barM.compose(at, cam.quaternion, this.barS.set(size, size, size)));
+      // (The fill: a touch nearer the eye than its back, and shrunk towards its left end.)
+      this.tmp2.set((-(1 - f) / 2) * size, 0, 0.01 * size).applyQuaternion(cam.quaternion).add(at);
+      b.fill[u.team].setMatrixAt(b.fills[u.team]++, this.barM.compose(this.tmp2, cam.quaternion, this.barS.set(size * f, size, size)));
     }
   }
 
@@ -1882,7 +1971,44 @@ export class WorldScene {
 
   render(renderer: THREE.WebGLRenderer) {
     this.light.render(renderer);
+    // The shadows are redrawn every other frame or so (every frame while the camera is close in on a special move).
+    renderer.shadowMap.autoUpdate = false;
+    if (this.inCut || this.introWeight > 0 || this.frameNo % QUALITY[this.quality].shadows === 0) renderer.shadowMap.needsUpdate = true;
+    this.frameNo++;
+    sweep(this.scene, false);
     renderer.render(this.scene, this.camera);
+  }
+
+  /** How much is being drawn: 0 everything, up to 3 the least (see QUALITY). */
+  get qualityLevel(): number {
+    return this.quality;
+  }
+  setQuality(level: number) {
+    this.quality = Math.max(0, Math.min(QUALITY.length - 1, Math.round(level)));
+    this.fullAge = 0;
+    this.mist?.setDensity(1 - this.quality * 0.22);
+  }
+
+  /** Told how long each frame really took: when the phone can't keep up for a second or two, less is drawn (fewer
+      whole figures, shadows redrawn less often); when it has run easily for a good while, a little more again. */
+  pace(ms: number, steady: boolean) {
+    if (!steady || ms > 250) return; // (a stall, a loading screen, a special move's close-up: not the phone's pace)
+    this.paceMs += (ms - this.paceMs) * 0.06;
+    const dt = ms / 1000;
+    this.holdFor = Math.max(0, this.holdFor - dt);
+    this.slowFor = this.paceMs > 21 ? this.slowFor + dt : 0;
+    this.easyFor = this.paceMs < 17.6 ? this.easyFor + dt : 0;
+    if (this.slowFor > 1.5 && this.quality < QUALITY.length - 1) {
+      // (Slow again soon after a step back up: it stays down a long while.)
+      this.holdFor = this.holdFor > 0 ? 120 : 20;
+      this.setQuality(this.quality + 1);
+      this.slowFor = this.easyFor = 0;
+      this.paceMs = 17;
+    } else if (this.easyFor > 10 && this.holdFor === 0 && this.quality > 0) {
+      this.setQuality(this.quality - 1);
+      this.slowFor = this.easyFor = 0;
+      this.holdFor = 15;
+    }
   }
 
   resize(width: number, height: number) {

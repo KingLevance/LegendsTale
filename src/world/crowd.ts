@@ -67,6 +67,15 @@ function freeze(ch: Character, plain: THREE.Material): [THREE.BufferGeometry, TH
       g = flatG;
     }
     if (mat.map) {
+      if (mat.vertexColors) {
+        // (Coloured by its corners as well as painted: a soldier with his sword and shield folded in.)
+        const own = src.attributes.color;
+        const order = src.index ? (src.index.array as ArrayLike<number>) : null;
+        const count = g.attributes.position.count;
+        const c = new Float32Array(count * 3).fill(1);
+        if (own) for (let i = 0; i < count; i++) { const j = order ? order[i] : i; c.set([own.getX(j), own.getY(j), own.getZ(j)], i * 3); }
+        g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      }
       const list = painted.get(mat);
       if (list) list.push(g);
       else painted.set(mat, [g]);

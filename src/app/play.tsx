@@ -109,7 +109,16 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);
   useEffect(() => attachKeyboard(runtime), [runtime]);
   useEffect(() => {
-    const t = setInterval(() => setHud(runtime.hud()), 100);
+    // (Only redrawn when something on it has changed: ten redraws a second of the whole screen is the game's time.)
+    let was = '';
+    const t = setInterval(() => {
+      const next = runtime.hud();
+      const is = JSON.stringify(next);
+      if (is !== was) {
+        was = is;
+        setHud(next);
+      }
+    }, 100);
     return () => clearInterval(t);
   }, [runtime]);
 

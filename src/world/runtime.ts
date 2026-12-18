@@ -12,7 +12,15 @@ import { aimTarget, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, setLo
 export type Mode = { kind: 'hub' } | { kind: 'battle'; contract: string; seed: number };
 
 /** What the HUD shows, read a few times a second. */
+/** Whether the frame-rate readout is showing (tap the health panel in battle). */
+let perfShown = false;
+export function togglePerf() {
+  perfShown = !perfShown;
+}
+
 export interface HudSnapshot {
+  /** The frame-rate readout, when it's switched on. */
+  perf: string | null;
   hp: number;
   maxHp: number;
   mana: number;
@@ -301,9 +309,15 @@ export class WorldRuntime {
     return out;
   }
 
+  /** What a frame has been costing lately (see GameCanvas): frames a second, and the milliseconds the battle, the
+      scene and the drawing each take; and how much is being drawn (0 everything .. 3 the least). */
+  perf = { fps: 0, sim: 0, scene: 0, draw: 0, quality: 0 };
+
   hud(): HudSnapshot {
     const { player: p, battle: b } = this.sim;
-    const cd = p.spellCd.map((c, i) => Math.min(1, c / this.spellCooldowns[i])) as [number, number, number];
+    // (In steps, so the display is only redrawn when something on it has changed.)
+    const steps = (x: number) => Math.round(x * 25) / 25;
+    const cd = p.spellCd.map((c, i) => steps(Math.min(1, c / this.spellCooldowns[i]))) as [number, number, number];
     return {
       hp: Math.ceil(p.hp),
       maxHp: this.stats.maxHp,
@@ -312,12 +326,13 @@ export class WorldRuntime {
       shield: Math.ceil(p.shield),
       spellCd: cd,
       spellReady: p.spellCd.map((c, i) => c === 0 && p.mana >= this.spellMana[i]) as [boolean, boolean, boolean],
-      blinkCd: Math.min(1, p.blinkCd / 2.5),
+      blinkCd: steps(Math.min(1, p.blinkCd / 2.5)),
+      perf: perfShown ? `${this.perf.fps} fps · battle ${this.perf.sim.toFixed(1)} · scene ${this.perf.scene.toFixed(1)} · draw ${this.perf.draw.toFixed(1)} ms · detail ${4 - this.perf.quality}/4` : null,
       down: p.down,
       lives: p.lives,
       tickets: b && b.contract.kind === 'front' ? [b.tickets[0], b.tickets[1]] : null,
       reserves: b?.contract.reserves ?? 0,
-      points: b ? b.points.map((pt) => ({ owner: pt.owner, progress: pt.progress })) : [],
+      points: b ? b.points.map((pt) => ({ owner: pt.owner, progress: steps(pt.progress) })) : [],
       wave: b?.wave ?? 0,
       waves: b?.waves ?? 0,
       foesLeft: this.sim.units.reduce((n, u) => n + (u.team === 1 && u.state !== 'dead' ? 1 : 0), 0),
@@ -330,7 +345,7 @@ export class WorldRuntime {
       travel: p.travel?.kind === 'out' || p.travel?.kind === 'away' ? 'out' : p.travel?.kind === 'drop' ? 'drop' : null,
       lit: p.lit,
       intro: p.travel?.kind === 'drop' && p.travel.intro !== undefined && (p.travel.spin === undefined || p.travel.spin < 1),
-      surge: p.surge,
+      surge: Math.floor(p.surge * 50) / 50,
       special: b ? (cutDef(specialFor(this.loadout))?.name ?? '') : '',
       cut: ((c) => (c ? { key: c.key, name: c.name, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
