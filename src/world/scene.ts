@@ -1937,7 +1937,7 @@ export class WorldScene {
 
   /** Before the first frame: everything a fight shows later (every soldier put by, the special moves' props and
       effects, the portal overhead, and their pictures) is handed to the graphics chip now, behind the loading screen,
-      and drawn once for real into a corner of it: a phone only truly readies a shader, a mesh or a texture the first
+      and drawn for real: a phone only truly readies a shader, a mesh or a texture the first
       time it's drawn with, and that is a stall of up to a second if it happens in the middle of the opening shot. */
   prewarm(renderer: THREE.WebGLRenderer, battle: boolean, sim?: Sim) {
     if (battle && sim) this.stock(sim);
@@ -1979,19 +1979,35 @@ export class WorldScene {
         if (uniforms) for (const u of Object.values(uniforms)) if ((u.value as THREE.Texture | null)?.isTexture) textures.add(u.value as THREE.Texture);
       }
     });
-    const view = renderer.getViewport(new THREE.Vector4());
+    // (A crowd drawn in one go with nobody in it yet, or sparks with none alight, isn't drawn at all: one of each.)
+    const empty: THREE.InstancedMesh[] = [];
+    const unlit: THREE.BufferGeometry[] = [];
+    this.scene.traverse((o) => {
+      const m = o as THREE.InstancedMesh;
+      if (m.isInstancedMesh && m.count === 0) {
+        empty.push(m);
+        m.count = 1;
+      }
+      const g = (o as THREE.Points).geometry as THREE.BufferGeometry | undefined;
+      if (g?.drawRange && g.drawRange.count === 0) {
+        unlit.push(g);
+        g.setDrawRange(0, 3);
+      }
+    });
     try {
       renderer.compile(this.scene, this.camera);
       for (const t of textures) renderer.initTexture(t);
-      // Drawn (shadows and all), small, where the first real frame will paint over it.
-      renderer.setViewport(0, 0, 16, 16);
+      // Drawn (shadows and all) just as a real frame is, twice: the first real frame paints over it.
       sweep(this.scene, true);
-      this.frameNo = 0;
-      this.render(renderer);
+      for (let i = 0; i < 2; i++) {
+        this.frameNo = 0;
+        this.render(renderer);
+      }
     } catch {
       // (Whatever wouldn't draw like this is readied when it's first shown, as before.)
     } finally {
-      renderer.setViewport(view);
+      for (const m of empty) m.count = 0;
+      for (const g of unlit) g.setDrawRange(0, 0);
       for (const o of hidden) o.visible = false;
       for (const o of culled) o.frustumCulled = true;
       for (const o of stocked) this.scene.remove(o);

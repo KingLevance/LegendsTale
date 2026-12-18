@@ -1,7 +1,7 @@
 /* The 3D view: an expo-gl surface that three.js draws into, with a frame loop driven by requestAnimationFrame. */
 import { ExpoWebGLRenderingContext, GLView } from 'expo-gl';
 import React, { memo, useEffect, useRef, useState } from 'react';
-import { PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
+import { Animated, PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
 import { soundCost } from '../audio/sound';
 import { colors } from '../ui/theme';
 import { CHARACTER_MODELS } from './characters';
@@ -44,7 +44,14 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       const ws = new WorldScene(runtime.sim, runtime.look ?? look, gl.drawingBufferWidth, gl.drawingBufferHeight);
       sceneRef.current = ws;
       // Nothing should stall the first time it's shown (least of all in the middle of a special move).
-      if (!backdrop) ws.prewarm(renderer, !!runtime.sim.battle, runtime.sim);
+      // (A phone's graphics run on a thread of their own, a queue behind the game: `wait` holds the game until that
+      // thread has done all it was handed. Without it nothing here could tell how long the graphics really took.)
+      const flushEXP = (gl as unknown as { flushEXP?: () => void }).flushEXP;
+      const wait = Platform.OS !== 'web' && typeof flushEXP === 'function' ? () => flushEXP.call(gl) : null;
+      if (!backdrop) {
+        ws.prewarm(renderer, !!runtime.sim.battle, runtime.sim);
+        wait?.();
+      }
       let lookVersion = runtime.lookVersion;
       let shifted = runtime.shift ?? shift;
       if (shifted) ws.setShift(shifted);
@@ -67,33 +74,63 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       // How the phone is keeping up: what each part of a frame costs, and (in battle) less drawn if it can't.
       const clock = (): number => (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
       const governed = !backdrop && (!hook.__LEGENDSTALE_TEST__ || !!(hook as { __GOVERN?: boolean }).__GOVERN);
-      const cost = { n: 0, sim: 0, scene: 0, draw: 0, since: clock() };
+      const cost = { n: 0, sim: 0, scene: 0, draw: 0, gpu: 0, since: clock() };
       let lastTick = clock();
       // The stall log: every time the picture stood still for an eighth of a second or more, how long and what the game
       // was doing (its own battle, scene or drawing step, the sound player, or something outside the frame: loading,
       // the screen's own redraw). The worst few of the last while show on the readout.
       const stalls: { ms: number; at: number; why: string }[] = [];
-      const done = { sim: 0, scene: 0, draw: 0 };
+      const done = { sim: 0, scene: 0, draw: 0, gpu: 0 };
+      let jsStallAt = 0;
       const stalled = (ms: number, why: string, at: number) => {
         stalls.push({ ms, at, why });
         while (stalls.length > 12 || (stalls.length && at - stalls[0].at > 45000)) stalls.shift();
       };
       soundCost();
+      // The screen's own thread (which shows each finished picture) can stall too, with the game none the wiser. Its
+      // pulse: a tenth-of-a-second animation run entirely on that thread, over and over; one that comes back late was
+      // held up there.
+      if (!backdrop && Platform.OS !== 'web') {
+        const pulse = new Animated.Value(0);
+        const beat = () => {
+          if (!alive.current || sceneRef.current !== ws) return;
+          const began = clock();
+          try {
+            pulse.setValue(0);
+            Animated.timing(pulse, { toValue: 1, duration: 100, useNativeDriver: true }).start(() => {
+              const now = clock();
+              const late = now - began - 100;
+              if (late >= 125 && late < 20000 && now - jsStallAt > late + 250) stalled(late, 'screen', now);
+              beat();
+            });
+          } catch {
+            // (No such animation on this device: the pulse isn't taken.)
+          }
+        };
+        beat();
+      }
       const frame = () => {
         try {
+          const t0 = clock();
+          const took = t0 - lastTick;
+          // Sixty pictures a second, evenly, on a screen that asks for a hundred and twenty: every other one. (Twice
+          // the drawing is twice the heat, and the first thing to stutter when the fight gets thick.)
+          if (!first && took < 12) {
+            raf.current = requestAnimationFrame(frame);
+            return;
+          }
           const now = Date.now();
           const dt = Math.min(0.1, (now - last) / 1000); // a long stall shouldn't teleport anyone
           last = now;
-          const t0 = clock();
-          const took = t0 - lastTick;
           lastTick = t0;
           const sound = soundCost();
           if (first) stalled(t0 - born, 'load', t0);
           else if (took >= 125 && took < 20000) {
-            const other = took - done.sim - done.scene - done.draw;
-            const parts: [string, number][] = [['battle', done.sim], ['scene', done.scene], ['draw', done.draw], ['other', other]];
+            const other = took - done.sim - done.scene - done.draw - done.gpu;
+            const parts: [string, number][] = [['battle', done.sim], ['scene', done.scene], ['draw', done.draw], ['gpu', done.gpu], ['other', other]];
             parts.sort((a, b) => b[1] - a[1]);
             stalled(took, sound > took * 0.4 ? 'sound' : parts[0][0], t0);
+            jsStallAt = t0;
           }
           if (governed) ws.pace(took, !!runtime.sim.battle && !runtime.paused && !runtime.sim.player.travel);
           runtime.frame(dt);
@@ -120,13 +157,16 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
           ws.render(renderer);
           gl.endFrameEXP();
           const t3 = clock();
+          wait?.();
+          const t4 = clock();
           cost.sim += done.sim = t1 - t0;
           cost.scene += done.scene = t2 - t1;
           cost.draw += done.draw = t3 - t2;
+          cost.gpu += done.gpu = t4 - t3;
           if (++cost.n >= 30) {
-            if (!backdrop) runtime.perf = { fps: Math.round((cost.n * 1000) / Math.max(1, t3 - cost.since)), sim: cost.sim / cost.n, scene: cost.scene / cost.n, draw: cost.draw / cost.n, quality: ws.qualityLevel, stalls: [...stalls].sort((a, b) => b.ms - a.ms).slice(0, 4).map((x) => `${Math.round(x.ms)} ${x.why}`).join(' · ') };
-            cost.n = cost.sim = cost.scene = cost.draw = 0;
-            cost.since = t3;
+            if (!backdrop) runtime.perf = { fps: Math.round((cost.n * 1000) / Math.max(1, t4 - cost.since)), sim: cost.sim / cost.n, scene: cost.scene / cost.n, draw: cost.draw / cost.n, gpu: cost.gpu / cost.n, quality: ws.qualityLevel, stalls: [...stalls].sort((a, b) => b.ms - a.ms).slice(0, 4).map((x) => `${Math.round(x.ms)} ${x.why}`).join(' · ') };
+            cost.n = cost.sim = cost.scene = cost.draw = cost.gpu = 0;
+            cost.since = t4;
           }
           if (first) {
             first = false;
