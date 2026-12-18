@@ -12,8 +12,9 @@ import { aimTarget, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, setLo
 export type Mode = { kind: 'hub' } | { kind: 'battle'; contract: string; seed: number };
 
 /** What the HUD shows, read a few times a second. */
-/** Whether the frame-rate readout is showing (tap the health panel in battle). */
-let perfShown = false;
+/** Whether the frame-rate readout is showing (tap the health panel in battle to hide it or bring it back). On to begin
+    with for now, while the last of the stalls on a phone are run down: a screen recording then carries the numbers. */
+let perfShown = true;
 export function togglePerf() {
   perfShown = !perfShown;
 }
@@ -311,7 +312,7 @@ export class WorldRuntime {
 
   /** What a frame has been costing lately (see GameCanvas): frames a second, and the milliseconds the battle, the
       scene and the drawing each take; and how much is being drawn (0 everything .. 3 the least). */
-  perf = { fps: 0, sim: 0, scene: 0, draw: 0, quality: 0 };
+  perf = { fps: 0, sim: 0, scene: 0, draw: 0, quality: 0, stalls: '' };
 
   hud(): HudSnapshot {
     const { player: p, battle: b } = this.sim;
@@ -327,7 +328,7 @@ export class WorldRuntime {
       spellCd: cd,
       spellReady: p.spellCd.map((c, i) => c === 0 && p.mana >= this.spellMana[i]) as [boolean, boolean, boolean],
       blinkCd: steps(Math.min(1, p.blinkCd / 2.5)),
-      perf: perfShown ? `${this.perf.fps} fps · battle ${this.perf.sim.toFixed(1)} · scene ${this.perf.scene.toFixed(1)} · draw ${this.perf.draw.toFixed(1)} ms · detail ${4 - this.perf.quality}/4` : null,
+      perf: perfShown ? `${this.perf.fps} fps · battle ${this.perf.sim.toFixed(1)} · scene ${this.perf.scene.toFixed(1)} · draw ${this.perf.draw.toFixed(1)} ms · detail ${4 - this.perf.quality}/4${this.perf.stalls ? `\nstalls ${this.perf.stalls}` : ''}` : null,
       down: p.down,
       lives: p.lives,
       tickets: b && b.contract.kind === 'front' ? [b.tickets[0], b.tickets[1]] : null,

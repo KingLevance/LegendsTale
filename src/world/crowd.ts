@@ -25,8 +25,6 @@ function freeze(ch: Character, plain: THREE.Material): [THREE.BufferGeometry, TH
   ch.root.position.set(0, 0, 0);
   ch.root.rotation.set(0, 0, 0);
   ch.root.updateMatrixWorld(true);
-  const v = new THREE.Vector3();
-  const w = new THREE.Vector3();
   const painted = new Map<THREE.Material, THREE.BufferGeometry[]>();
   const flat: THREE.BufferGeometry[] = [];
   ch.root.traverse((o) => {
@@ -37,28 +35,66 @@ function freeze(ch: Character, plain: THREE.Material): [THREE.BufferGeometry, TH
     const src = m.geometry;
     const pos = src.attributes.position;
     const nor = src.attributes.normal;
-    const p = new Float32Array(pos.count * 3);
-    const n = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i);
-      // (Where a point a little way along the normal ends up says which way the normal now points.)
-      w.fromBufferAttribute(nor, i).multiplyScalar(0.01).add(v);
-      if (m.isSkinnedMesh) {
-        m.applyBoneTransform(i, v);
-        m.applyBoneTransform(i, w);
+    const count = pos.count;
+    const p = new Float32Array(count * 3);
+    const n = new Float32Array(count * 3);
+    // Where each bone carries a point of the model to, all the way out into the world, worked out once a bone (not
+    // four times a point, which is seconds of a phone's time for a company of soldiers).
+    let bones: Float64Array | null = null;
+    if (m.isSkinnedMesh) {
+      const sk = m.skeleton;
+      bones = new Float64Array(sk.bones.length * 16);
+      const out = new THREE.Matrix4().multiplyMatrices(m.matrixWorld, m.bindMatrixInverse);
+      const t = new THREE.Matrix4();
+      for (let k = 0; k < sk.bones.length; k++) {
+        t.multiplyMatrices(out, sk.bones[k].matrixWorld).multiply(sk.boneInverses[k]).multiply(m.bindMatrix);
+        bones.set(t.elements, k * 16);
       }
-      v.applyMatrix4(m.matrixWorld);
-      w.applyMatrix4(m.matrixWorld).sub(v).normalize();
-      p.set([v.x, v.y, v.z], i * 3);
-      n.set([w.x, w.y, w.z], i * 3);
+    }
+    const si = src.attributes.skinIndex;
+    const sw = src.attributes.skinWeight;
+    const e = new Float64Array(16);
+    if (!bones) e.set(m.matrixWorld.elements);
+    for (let i = 0; i < count; i++) {
+      if (bones) {
+        // (A point follows up to four bones, each by its share.)
+        e.fill(0);
+        for (let k = 0; k < 4; k++) {
+          const share = sw.getComponent(i, k);
+          if (share === 0) continue;
+          const o = si.getComponent(i, k) * 16;
+          for (let j = 0; j < 15; j++) e[j] += share * bones[o + j];
+        }
+      }
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const o = i * 3;
+      p[o] = e[0] * x + e[4] * y + e[8] * z + e[12];
+      p[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+      p[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      const nx = nor.getX(i);
+      const ny = nor.getY(i);
+      const nz = nor.getZ(i);
+      const ax = e[0] * nx + e[4] * ny + e[8] * nz;
+      const ay = e[1] * nx + e[5] * ny + e[9] * nz;
+      const az = e[2] * nx + e[6] * ny + e[10] * nz;
+      const len = Math.hypot(ax, ay, az) || 1;
+      n[o] = ax / len;
+      n[o + 1] = ay / len;
+      n[o + 2] = az / len;
     }
     let g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
     // (Models store these in whatever form is smallest: all in one form here, so the parts can be joined.)
-    const uv = new Float32Array(pos.count * 2);
+    const uv = new Float32Array(count * 2);
     const suv = src.attributes.uv;
-    if (suv) for (let i = 0; i < pos.count; i++) uv.set([suv.getX(i), suv.getY(i)], i * 2);
+    if (suv)
+      for (let i = 0; i < count; i++) {
+        uv[i * 2] = suv.getX(i);
+        uv[i * 2 + 1] = suv.getY(i);
+      }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     if (src.index) {
       g.setIndex(src.index.clone());
@@ -219,6 +255,8 @@ export class Crowd {
       made = shots.map((parts) => ({
         n: 0,
         meshes: parts.map(([g, mat]) => {
+          // (Its bounds given, not measured from every corner: they're only wanted to sort what's drawn.)
+          g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 2.5);
           const mesh = new THREE.InstancedMesh(g, mat, STAMP_MAX);
           mesh.count = 0;
           mesh.frustumCulled = false;

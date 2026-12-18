@@ -35,6 +35,8 @@ export function createRenderer(gl: ExpoWebGLRenderingContext): THREE.WebGLRender
     renderer.setSize(w, h, false);
     // Neutral keeps the bright cartoon colours true where ACES would wash them out.
     renderer.toneMapping = THREE.NeutralToneMapping;
+    // (Asking the graphics chip whether each shader compiled holds the game still until it answers: left to development.)
+    renderer.debug.checkShaderErrors = typeof __DEV__ !== 'undefined' && __DEV__;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     return renderer;

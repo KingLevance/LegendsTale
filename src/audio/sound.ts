@@ -19,7 +19,7 @@ interface Player {
   isLoaded?: boolean;
 }
 interface AudioLib {
-  createAudioPlayer(source: number, options?: { updateInterval?: number; downloadFirst?: boolean }): Player;
+  createAudioPlayer(source: number, options?: { updateInterval?: number; downloadFirst?: boolean; keepAudioSessionActive?: boolean }): Player;
   setAudioModeAsync(mode: { playsInSilentMode?: boolean; interruptionMode?: string; shouldPlayInBackground?: boolean }): Promise<void>;
 }
 
@@ -51,8 +51,22 @@ export function soundAvailable(): boolean {
 /**
  * Each sound file is made ready (its type known, copied somewhere local) before it plays: iOS's player won't load a
  * file it can't tell the type of.
+ *
+ * And the phone's sound session is kept open between sounds. Left to itself the player closes it whenever nothing is
+ * playing and opens it again for the next sound, and iOS holds the whole game still while it does either (up to a
+ * second or two at a time: the freezes as a fight began and as a special move started).
  */
-const PLAYER_OPTIONS = { updateInterval: 1000, downloadFirst: true };
+const PLAYER_OPTIONS = { updateInterval: 1000, downloadFirst: true, keepAudioSessionActive: true };
+
+// How long the game has been held up asking for sounds, since it was last asked (see the stall log in GameCanvas).
+let spent = 0;
+const clock = (): number => (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
+/** Milliseconds spent inside the sound player since the last call. */
+export function soundCost(): number {
+  const s = spent;
+  spent = 0;
+  return s;
+}
 
 let lastError: string | null = null;
 
@@ -178,7 +192,7 @@ const VOICES: Partial<Record<SfxId, number>> = { swing: 2, hit: 3, hit_spell: 2,
 /** The shortest gap before the same effect plays again, in ms: a burst of hits in one frame sounds as one. */
 const GAP_MS = 45;
 /** At most this many effects start within a tenth of a second. */
-const BURST = 6;
+const BURST = 4;
 
 interface Pool {
   players: Player[];
@@ -218,6 +232,7 @@ export function playSfx(id: SfxId, vol = 1) {
   if (recent.length >= BURST) return;
   lastPlayed.set(id, now);
   recent.push(now);
+  const began = clock();
   try {
     const takes = SFX_FILES[id] as readonly number[];
     const p = pool(id, takes[Math.floor(Math.random() * takes.length)], a);
@@ -230,6 +245,7 @@ export function playSfx(id: SfxId, vol = 1) {
     // A sound that won't play is never worth a crash (but say so on the Settings page).
     lastError = e instanceof Error ? e.message : String(e);
   }
+  spent += clock() - began;
 }
 
 /** Load the effects ahead of time, so the first swing (or the first cast of a move) isn’t held up while its file opens. */
@@ -242,6 +258,7 @@ export function preloadSfx() {
   let k = 0;
   // A few at a time, so the world's first frames aren't held up.
   const tick = () => {
+    const began = clock();
     for (let i = 0; i < 3 && k < ids.length; i++, k++) {
       const id = ids[k];
       try {
@@ -250,6 +267,7 @@ export function preloadSfx() {
         return;
       }
     }
+    spent += clock() - began;
     if (k < ids.length) setTimeout(tick, 120);
   };
   setTimeout(tick, 300);
@@ -282,6 +300,7 @@ export function setMusic(id: MusicId | null) {
   current = id;
   const a = audio();
   if (!a) return;
+  const began = clock();
   try {
     for (const t of tracks.values()) t.target = 0;
     if (id) {
@@ -302,6 +321,7 @@ export function setMusic(id: MusicId | null) {
   } catch {
     return;
   }
+  spent += clock() - began;
   if (!fader) fader = setInterval(fade, 50);
   unlockWeb();
 }
@@ -326,6 +346,7 @@ function unlockWeb() {
 }
 
 function fade() {
+  const began = clock();
   let busy = false;
   for (const t of tracks.values()) {
     // Every change moves at the pace of the song coming in: a fight cuts in fast, the calm drifts back slowly.
@@ -357,6 +378,7 @@ function fade() {
     clearInterval(fader);
     fader = null;
   }
+  spent += clock() - began;
 }
 
 function applyMusicVolume() {

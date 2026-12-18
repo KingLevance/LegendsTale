@@ -2,6 +2,7 @@
 import { ExpoWebGLRenderingContext, GLView } from 'expo-gl';
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
+import { soundCost } from '../audio/sound';
 import { colors } from '../ui/theme';
 import { CHARACTER_MODELS } from './characters';
 import { preloadModels } from './models';
@@ -33,6 +34,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
   }, []);
 
   const onContextCreate = async (gl: ExpoWebGLRenderingContext) => {
+    const born = (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
     // The characters load first (quickly after the first time); if they take too long, the simple figures stand in.
     await Promise.race([preloadModels(CHARACTER_MODELS), new Promise((r) => setTimeout(r, 20000))]);
     if (!alive.current) return;
@@ -67,6 +69,16 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       const governed = !backdrop && (!hook.__LEGENDSTALE_TEST__ || !!(hook as { __GOVERN?: boolean }).__GOVERN);
       const cost = { n: 0, sim: 0, scene: 0, draw: 0, since: clock() };
       let lastTick = clock();
+      // The stall log: every time the picture stood still for an eighth of a second or more, how long and what the game
+      // was doing (its own battle, scene or drawing step, the sound player, or something outside the frame: loading,
+      // the screen's own redraw). The worst few of the last while show on the readout.
+      const stalls: { ms: number; at: number; why: string }[] = [];
+      const done = { sim: 0, scene: 0, draw: 0 };
+      const stalled = (ms: number, why: string, at: number) => {
+        stalls.push({ ms, at, why });
+        while (stalls.length > 12 || (stalls.length && at - stalls[0].at > 45000)) stalls.shift();
+      };
+      soundCost();
       const frame = () => {
         try {
           const now = Date.now();
@@ -75,6 +87,14 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
           const t0 = clock();
           const took = t0 - lastTick;
           lastTick = t0;
+          const sound = soundCost();
+          if (first) stalled(t0 - born, 'load', t0);
+          else if (took >= 125 && took < 20000) {
+            const other = took - done.sim - done.scene - done.draw;
+            const parts: [string, number][] = [['battle', done.sim], ['scene', done.scene], ['draw', done.draw], ['other', other]];
+            parts.sort((a, b) => b[1] - a[1]);
+            stalled(took, sound > took * 0.4 ? 'sound' : parts[0][0], t0);
+          }
           if (governed) ws.pace(took, !!runtime.sim.battle && !runtime.paused && !runtime.sim.player.travel);
           runtime.frame(dt);
           const t1 = clock();
@@ -100,11 +120,11 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
           ws.render(renderer);
           gl.endFrameEXP();
           const t3 = clock();
-          cost.sim += t1 - t0;
-          cost.scene += t2 - t1;
-          cost.draw += t3 - t2;
+          cost.sim += done.sim = t1 - t0;
+          cost.scene += done.scene = t2 - t1;
+          cost.draw += done.draw = t3 - t2;
           if (++cost.n >= 30) {
-            if (!backdrop) runtime.perf = { fps: Math.round((cost.n * 1000) / Math.max(1, t3 - cost.since)), sim: cost.sim / cost.n, scene: cost.scene / cost.n, draw: cost.draw / cost.n, quality: ws.qualityLevel };
+            if (!backdrop) runtime.perf = { fps: Math.round((cost.n * 1000) / Math.max(1, t3 - cost.since)), sim: cost.sim / cost.n, scene: cost.scene / cost.n, draw: cost.draw / cost.n, quality: ws.qualityLevel, stalls: [...stalls].sort((a, b) => b.ms - a.ms).slice(0, 4).map((x) => `${Math.round(x.ms)} ${x.why}`).join(' · ') };
             cost.n = cost.sim = cost.scene = cost.draw = 0;
             cost.since = t3;
           }
