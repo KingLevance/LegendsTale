@@ -207,63 +207,10 @@ function pool(id: SfxId, src: number, a: AudioLib): Pool {
   if (!p) {
     p = { players: [], next: 0 };
     const n = VOICES[id] ?? 1;
-    for (let i = 0; i < n; i++) {
-      const player = a.createAudioPlayer(src, PLAYER_OPTIONS);
-      p.players.push(player);
-      if (Platform.OS !== 'web') toPrime.push({ player, tries: 0 });
-    }
+    for (let i = 0; i < n; i++) p.players.push(a.createAudioPlayer(src, PLAYER_OPTIONS));
     pools.set(src, p);
-    if (toPrime.length && !primer) primer = setTimeout(prime, 150);
   }
   return p;
-}
-
-// A phone only truly makes a sound ready the first time it plays, and holds the picture still a moment while it does.
-// So each one is played once, silently, as soon as it has loaded (a couple at a time, while you're still in town),
-// and the first real swing of a fight costs nothing.
-const toPrime: { player: Player; tries: number }[] = [];
-const used = new WeakSet<Player>();
-let primer: ReturnType<typeof setTimeout> | null = null;
-function prime() {
-  const began = clock();
-  let started = 0;
-  for (let i = 0; i < toPrime.length && started < 2 && !suspended; ) {
-    const x = toPrime[i];
-    if (used.has(x.player) || ++x.tries > 80) {
-      toPrime.splice(i, 1);
-      continue;
-    }
-    let ready = false;
-    try {
-      ready = x.player.isLoaded === true;
-    } catch {
-      // ignore
-    }
-    if (!ready) {
-      i++;
-      continue;
-    }
-    toPrime.splice(i, 1);
-    started++;
-    const player = x.player;
-    try {
-      player.volume = 0;
-      player.play();
-      setTimeout(() => {
-        if (used.has(player)) return; // (wanted for real in the meantime: let it ring)
-        try {
-          player.pause();
-          void player.seekTo(0).catch(() => {});
-        } catch {
-          // ignore
-        }
-      }, 90);
-    } catch {
-      // ignore
-    }
-  }
-  spent += clock() - began;
-  primer = toPrime.length ? setTimeout(prime, 150) : null;
 }
 
 // On the web, a sound cut short as it starts (the next one of its kind comes along, or the music changes) is reported by
@@ -291,7 +238,6 @@ export function playSfx(id: SfxId, vol = 1) {
     const p = pool(id, takes[Math.floor(Math.random() * takes.length)], a);
     const player = p.players[p.next];
     p.next = (p.next + 1) % p.players.length;
-    used.add(player);
     player.volume = Math.min(1, GAIN[id] * vol * settings.sfx);
     void player.seekTo(0).catch(() => {});
     player.play();
@@ -381,7 +327,7 @@ export function setMusic(id: MusicId | null) {
         tracks.set(id, t);
       }
       t.target = 1;
-      if (!t.player.playing && !suspended) {
+      if (!t.player.playing && !suspended && settings.music > 0) {
         if (RESTART[id] && t.level <= 0.01) void t.player.seekTo(0).catch(() => {});
         t.player.play();
       }
@@ -423,7 +369,7 @@ function fade() {
     else if (t.level > t.target) t.level = Math.max(t.target, t.level - rate);
     if (t.level !== t.target) busy = true;
     // A song still being made ready when it was asked for starts once it's loaded (tried once a second).
-    if (t.target > 0 && !t.player.playing && !suspended) {
+    if (t.target > 0 && !t.player.playing && !suspended && settings.music > 0) {
       busy = true;
       const now = Date.now();
       if (now >= (t.retryAt ?? 0)) {
@@ -453,6 +399,9 @@ function applyMusicVolume() {
   for (const t of tracks.values()) {
     try {
       t.player.volume = t.level * MUSIC_GAIN[t.id] * settings.music;
+      // (Music switched off isn't played at all, rather than played silently; switched back on, the song picks up.)
+      if (settings.music <= 0 && t.player.playing) t.player.pause();
+      else if (settings.music > 0 && t.id === current && !t.player.playing && !suspended) t.player.play();
     } catch {
       // ignore
     }
