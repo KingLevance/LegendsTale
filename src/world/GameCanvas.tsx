@@ -50,9 +50,12 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       // (A phone's graphics run on a thread of their own, a queue behind the game: `wait` holds the game until that
       // thread has done all it was handed. Without it nothing here could tell how long the graphics really took.)
       const flushEXP = (gl as unknown as { flushEXP?: () => void }).flushEXP;
-      // (While the last stalls are run down, it waits for the graphics chip itself to finish too, so `gpu` on the
-      // readout is the whole cost of drawing a frame.)
-      const wait = Platform.OS !== 'web' && typeof flushEXP === 'function' ? () => gl.finish() : null;
+      // On a phone, gl.finish() only queues the request: it's flushEXP that holds the game until the graphics thread
+      // has got that far, by which time the chip has finished everything before it. Nothing else ever waits on the
+      // chip, so without this the game would hand over frames faster than a heavy shot (the opening scene, a special
+      // move) can be drawn, they'd queue up hundreds of milliseconds deep, and the screen would sit on an old picture
+      // while the game thought it was at sixty frames a second.
+      const wait = Platform.OS !== 'web' && typeof flushEXP === 'function' ? () => { gl.finish(); flushEXP.call(gl); } : null;
       if (!backdrop) {
         ws.prewarm(renderer, !!runtime.sim.battle, runtime.sim);
         wait?.();
@@ -165,17 +168,19 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
             ws.setShift(want);
           }
           ws.update(runtime.sim, runtime.input, runtime.aim, runtime.paused && !runtime.posing ? 0 : dt);
+          // The last frame finished on the chip before this one is handed over: at most one ever waiting, so what's on
+          // the screen is never more than a frame behind. (The world was moved on meanwhile, while the chip drew.)
           const t2 = clock();
+          wait?.();
+          const t3 = clock();
           ws.render(renderer);
           gl.endFrameEXP();
-          const t3 = clock();
-          wait?.();
           frames++;
           const t4 = clock();
           cost.sim += done.sim = t1 - t0;
           cost.scene += done.scene = t2 - t1;
-          cost.draw += done.draw = t3 - t2;
-          cost.gpu += done.gpu = t4 - t3;
+          cost.gpu += done.gpu = t3 - t2;
+          cost.draw += done.draw = t4 - t3;
           if (++cost.n >= 30) {
             if (!backdrop) runtime.perf = { fps: Math.round((cost.n * 1000) / Math.max(1, t4 - cost.since)), sim: cost.sim / cost.n, scene: cost.scene / cost.n, draw: cost.draw / cost.n, gpu: cost.gpu / cost.n, quality: ws.qualityLevel, stalls: [...stalls].sort((a, b) => b.ms - a.ms).slice(0, 4).map((x) => `${Math.round(x.ms)} ${x.why}`).join(' · ') };
             cost.n = cost.sim = cost.scene = cost.draw = cost.gpu = 0;

@@ -2018,9 +2018,10 @@ export class WorldScene {
 
   render(renderer: THREE.WebGLRenderer) {
     this.light.render(renderer);
-    // The shadows are redrawn every other frame or so (every frame while the camera is close in on a special move).
+    // The shadows are redrawn every other frame or so (the close shots, the opening scene and a special move, included:
+    // redrawn every frame there, they were what tipped the graphics chip over).
     renderer.shadowMap.autoUpdate = false;
-    if (this.inCut || this.introWeight > 0 || this.frameNo % QUALITY[this.quality].shadows === 0) renderer.shadowMap.needsUpdate = true;
+    if (this.frameNo % QUALITY[this.quality].shadows === 0) renderer.shadowMap.needsUpdate = true;
     this.frameNo++;
     sweep(this.scene, false);
     renderer.render(this.scene, this.camera);
