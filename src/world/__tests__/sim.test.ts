@@ -4,7 +4,7 @@ import { battleStats, newGame } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
 import type { Obstacle } from '../arena';
 import { makeInput } from '../input';
-import { aimTarget, tactics, BEAM_GATE, BEAM_TIME, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, PULL_TIME, setLock, Sim, SimEvent, step } from '../sim';
+import { aimTarget, tactics, LANES, BEAM_GATE, BEAM_TIME, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, PULL_TIME, setLock, Sim, SimEvent, step } from '../sim';
 
 const hero = newGame(1, 'Aria', 'fire').hero;
 const stats = battleStats(hero);
@@ -98,8 +98,8 @@ describe('battle', () => {
 
   it('missiles lead a moving target', () => {
     const { sim, foe } = duel();
-    Object.assign(foe, { z: sim.player.z - 25, state: 'move', target: null, retarget: 99, hp: 1e6, maxHp: 1e6 });
-    // March it sideways across the view for a moment so it has a velocity, then fire.
+    Object.assign(foe, { z: sim.player.z - 25, state: 'move', target: null, retarget: 99, hp: 1e6, maxHp: 1e6, lane: 35 });
+    // March it sideways across the view (to a banner on its company's stretch) for a moment so it has a velocity, then fire.
     const goal = sim.battle!.points;
     goal.forEach((pt) => Object.assign(pt, { x: 35, z: foe.z, owner: -1, progress: 0 }));
     foe.x = -8;
@@ -588,6 +588,19 @@ describe('travel by portal', () => {
     const near = sim.units.filter((u) => u.team === 0 && u.state !== 'dead').some((u) => Math.hypot(u.x - p.x, u.z - p.z) < 14);
     expect(near).toBe(true);
   });
+
+  it('the fall carries you on to where blows are being traded, even once the fight has moved', () => {
+    for (const [id, seed] of [['border', 2], ['pass', 2], ['sundering', 1]] as const) {
+      const sim = makeBattleSim(id, seed, stats);
+      deploy(sim, stats, loadout);
+      const p = sim.player;
+      // Just before touching down (the landing itself throws everyone back), a clash is right there beside you.
+      while (p.travel?.kind === 'drop' && p.y - sim.arena.heightAt(p.x, p.z) > 3) step(sim, makeInput(), stats, loadout, 1 / 30);
+      const live = sim.units.filter((u) => u.state !== 'dead');
+      const clash = live.some((a) => a.team === 0 && live.some((e) => e.team === 1 && Math.hypot(e.x - a.x, e.z - a.z) < 6 && Math.hypot((a.x + e.x) / 2 - p.x, (a.z + e.z) / 2 - p.z) < 8));
+      expect(clash).toBe(true);
+    }
+  });
 });
 
 describe('fighting as an army', () => {
@@ -605,9 +618,28 @@ describe('fighting as an army', () => {
     run(sim, makeInput(), 2);
     expect(Math.hypot(lone.x - m.x, lone.z - m.z)).toBeLessThan(6);
     // Three more arrive: now they go.
-    for (const u of mine.slice(1, 4)) u.timer = 0.01;
+    // (Its own company's: reinforcements gather with the company they march with.)
+    for (const u of mine.filter((o) => o !== lone && o.lane === lone.lane).slice(0, 3)) u.timer = 0.01;
     run(sim, makeInput(), 1);
     expect(lone.rally).toBe(0);
+  });
+
+  it('the war is fought across the whole field, not in one knot in the middle', () => {
+    for (const id of ['border', 'sundering']) {
+      const sim = makeBattleSim(id, 2, stats);
+      deploy(sim, stats, loadout);
+      const live = sim.units.filter((u) => u.state !== 'dead');
+      // When you drop in, every company has a fight on its stretch of the field...
+      for (const lane of LANES) {
+        const fighting = live.some((a) => a.team === 0 && Math.abs(a.x - lane) < 14 && live.some((e) => e.team === 1 && Math.hypot(e.x - a.x, e.z - a.z) < 12));
+        expect(fighting).toBe(true);
+      }
+      // ...and they're still spread across it well into the battle.
+      run(sim, makeInput(), 30);
+      const xs = sim.units.filter((u) => u.state !== 'dead').map((u) => u.x);
+      const mean = xs.reduce((t, x) => t + x, 0) / xs.length;
+      expect(Math.sqrt(xs.reduce((t, x) => t + (x - mean) ** 2, 0) / xs.length)).toBeGreaterThan(20);
+    }
   });
 
   it('a soldier with nobody to fight keeps to its line instead of running on ahead alone', () => {

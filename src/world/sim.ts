@@ -200,6 +200,8 @@ export interface Unit {
   fled: boolean;
   /** Just come back in as a reinforcement: seconds left of waiting for a few more to go forward with. */
   rally: number;
+  /** Fronts: which company it marches with, and so where across the field (x) it fights. */
+  lane: number;
   /** Cut off and outnumbered: seconds before it can pull back to its friends again. */
   regroupCd: number;
   /** Bosses: seconds left of a charge, and before the next; and whether the dead have been called up yet. */
@@ -442,6 +444,7 @@ function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, s
     retreat: 0,
     fled: false,
     rally: 0,
+    lane: 0,
     regroupCd: 0,
     charge: 0,
     chargeCd: 2,
@@ -462,6 +465,12 @@ function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, s
 const ARMY_SCALE = 2.2;
 const ARMY_MAX = 30;
 export const armySize = (n: number) => Math.min(ARMY_MAX, Math.round(n * ARMY_SCALE));
+
+/** A front is fought by companies spread across the field, each up its own stretch of it, not one block in the middle:
+    where across the field (x) each marches. */
+export const LANES = [-39, -13, 13, 39];
+/** Each company drawn up this many abreast. */
+const COMPANY_FILE = 4;
 
 function armyKinds(n: number): UnitKind[] {
   return Array.from({ length: n }, (_, i) => (i % 9 === 8 ? 'brute' : i % 3 === 2 ? 'archer' : 'soldier'));
@@ -511,9 +520,18 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   const allyScale = Math.pow(contract.difficulty, 0.75);
   const [a, e] = arena.spawns;
   if (front) {
-    // Drawn up in ranks, ten abreast.
-    armyKinds(armySize(contract.allies)).forEach((k, i) => spawnUnit(sim, 0, k, a.x + ((i % 10) - 4.5) * 2.8, MUSTER + Math.floor(i / 10) * 2.8, allyScale));
-    armyKinds(armySize(contract.enemies)).forEach((k, i) => spawnUnit(sim, 1, k, e.x + ((i % 10) - 4.5) * 2.8, -MUSTER - Math.floor(i / 10) * 2.8, contract.difficulty));
+    // Drawn up in companies across the width of the field, each in a few short ranks (dealt out in turn, so every
+    // company gets its share of archers and champions).
+    const muster = (team: Team, kinds: UnitKind[], z: number, dir: number, scale: number) =>
+      kinds.forEach((k, i) => {
+        const c = i % LANES.length;
+        const j = Math.floor(i / LANES.length);
+        const lane = LANES[c] + (team === 0 ? a.x : e.x);
+        const u = spawnUnit(sim, team, k, lane + ((j % COMPANY_FILE) - (COMPANY_FILE - 1) / 2) * 2.8, z + dir * Math.floor(j / COMPANY_FILE) * 2.8, scale);
+        u.lane = lane;
+      });
+    muster(0, armyKinds(armySize(contract.allies)), MUSTER, 1, allyScale);
+    muster(1, armyKinds(armySize(contract.enemies)), -MUSTER, -1, contract.difficulty);
     feed(battle, 'Take the banners. Break their line!');
   } else {
     // A raid starts with your warband already well down the field.
@@ -837,6 +855,14 @@ function musterPoint(sim: Sim, team: Team): { x: number; z: number } {
   return best;
 }
 
+/** Where a unit's reinforcements gather: level with its side's muster point, but up its own company's stretch of the
+    field (a held banner's company musters on it). */
+function laneMuster(sim: Sim, u: Unit): { x: number; z: number } {
+  const m = musterPoint(sim, u.team);
+  if (sim.battle?.contract.kind !== 'front' || Math.abs(m.x - u.lane) < 16) return m;
+  return { x: u.lane, z: m.z };
+}
+
 function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
   const p = sim.player;
   const arena = sim.arena;
@@ -1133,6 +1159,33 @@ function stepGate(sim: Sim, dt: number) {
 const smooth = (k: number) => k * k * (3 - 2 * k);
 
 /** Leaving Magacia through its portal, and arriving over a fight. */
+/** Left to fall, you drift towards the nearest place where your side and theirs are actually trading blows (the fight
+    you were dropped over moves on in the time it takes to come down). */
+const DRIFT_REACH = 32;
+const DRIFT_SPEED = 7;
+function drift(sim: Sim, dt: number) {
+  const p = sim.player;
+  let best: { x: number; z: number } | null = null;
+  let bd = DRIFT_REACH;
+  for (const a of sim.units) {
+    if (a.team !== 0 || a.state === 'dead' || Math.abs(a.x - p.x) > DRIFT_REACH + 6 || Math.abs(a.z - p.z) > DRIFT_REACH + 6) continue;
+    for (const e of sim.units) {
+      if (e.team !== 1 || e.state === 'dead' || Math.abs(e.x - a.x) > 6 || Math.abs(e.z - a.z) > 6) continue;
+      const x = (a.x + e.x) / 2;
+      const z = (a.z + e.z) / 2;
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d < bd) {
+        bd = d;
+        best = { x, z };
+      }
+    }
+  }
+  // (Not right on top of them: alongside.)
+  if (!best || bd < 2.5) return;
+  const v = Math.min(DRIFT_SPEED * dt, bd - 2.5);
+  moveBody(sim.arena, p, ((best.x - p.x) / bd) * v, ((best.z - p.z) / bd) * v, PLAYER_RADIUS);
+}
+
 function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEvent[] {
   const p = sim.player;
   const tr = p.travel!;
@@ -1215,7 +1268,7 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
           const v = 9 * Math.min(1, wl) * dt;
           moveBody(arena, p, (wx / wl) * v, (wz / wl) * v, PLAYER_RADIUS);
           p.yaw += Math.atan2(Math.sin(Math.atan2(wx, wz) - p.yaw), Math.cos(Math.atan2(wx, wz) - p.yaw)) * Math.min(1, 5 * dt);
-        }
+        } else if (!tr.back) drift(sim, dt);
         // After the turn: straight down, faster and faster.
         if (tr.spin === 1) tr.dive = (tr.dive ?? 0) + dt;
         // (Gathering speed gently at first, then harder: no lurch out of the hang.)
@@ -1312,7 +1365,10 @@ function hotSpot(sim: Sim): { x: number; z: number } {
     if (a.team !== 0 || a.state === 'dead') continue;
     let n = 0;
     for (const e of sim.units) if (e.team === 1 && e.state !== 'dead' && Math.hypot(e.x - a.x, e.z - a.z) < 12) n++;
-    if (n > most) {
+    // (Rather the middle of the field than out on a flank by the shore: you land with the war going on either side.)
+    if (n === 0) continue;
+    n -= Math.abs(a.x) / 12;
+    if (best === null || n > most) {
       most = n;
       best = a;
     }
@@ -1640,12 +1696,16 @@ function objective(sim: Sim, u: Unit): { x: number; z: number; stopAt: number } 
   let bd = Infinity;
   for (const pt of b.points) {
     if (pt.owner === u.team && Math.abs(pt.progress) >= 1) continue;
-    const d = Math.hypot(pt.x - u.x, pt.z - u.z);
+    // (Measured mostly along the field, so a company out on a flank goes for the banner that's next up the field.)
+    const d = Math.abs(pt.z - u.z) + Math.abs(pt.x - u.x) * 0.3;
     if (d < bd) {
       bd = d;
       goal = { x: pt.x + ((u.uid % 5) - 2) * 1.2, z: pt.z + ((u.uid % 3) - 1) * 1.5, stopAt: 1.5 };
     }
   }
+  // Only the company whose stretch of the field the banner stands in goes to take it; the others push up their own
+  // stretch level with it, fighting whoever comes up theirs (and so the war is spread across the whole field).
+  if (Math.abs(goal.x - u.lane) > 16) goal = { x: u.lane + ((u.uid % 5) - 2) * 1.6, z: goal.z + ((u.uid % 3) - 1) * 2, stopAt: 1.5 };
   return goal;
 }
 
@@ -1687,7 +1747,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     u.timer -= dt;
     // Fronts send in reinforcements while a side has any left.
     if (u.timer <= 0 && b.contract.kind === 'front' && b.tickets[u.team] > 0) {
-      const m = musterPoint(sim, u.team);
+      const m = laneMuster(sim, u);
       const s = freeSpot(arena, m.x + (sim.random() - 0.5) * 8, m.z + (sim.random() - 0.5) * 6, 0.5 * u.def.scale);
       Object.assign(u, { x: s.x, z: s.z, hp: u.maxHp, state: 'move', timer: 0, slow: 0, burn: 0, target: null, dodge: 0, retreat: 0, fled: false, charge: 0, rally: RALLY_TIME });
       u.y = arena.heightAt(u.x, u.z);
@@ -1816,7 +1876,8 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     u.retreat -= dt;
     u.hp = Math.min(Math.max(u.hp, u.maxHp * 0.5), u.hp + u.maxHp * 0.06 * dt);
     // (Falling back to catch their breath: to the muster point. Cut off: to the thick of their own side.)
-    const m = u.regroupCd > 0 && b.contract.kind === 'front' ? tac.centre[u.team] : musterPoint(sim, u.team);
+    // (On a front, the line in its own company's stretch of the field.)
+    const m = u.regroupCd > 0 && b.contract.kind === 'front' ? { x: u.lane, z: tac.line[u.team] } : laneMuster(sim, u);
     walk(sim, u, m.x, m.z, 2, 1.1, dt);
     return done();
   }
@@ -1826,7 +1887,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     u.rally -= dt;
     if ((t && td < 10) || around(tac, u.team, u.x, u.z) >= RALLY_SIZE + 1) u.rally = 0;
     else {
-      const m = musterPoint(sim, u.team);
+      const m = laneMuster(sim, u);
       walk(sim, u, m.x + ((u.uid % 5) - 2) * 1.6, m.z + ((u.uid % 3) - 1) * 1.6, 1.2, 0.8, dt);
       return done();
     }
