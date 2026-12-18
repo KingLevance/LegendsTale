@@ -57,21 +57,23 @@ jobs:
           APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -n 1)
           echo "Packaging $APP"
           rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
-          zip -qry ../LegendsTale-unsigned.ipa Payload
-          ls -la ../LegendsTale-unsigned.ipa
+          # (Each build's file named for its number: a phone that already holds an older one would otherwise save
+          # this as "LegendsTale-unsigned.ipa 4", which no longer ends in .ipa and which LiveContainer then refuses.)
+          zip -qry "../LegendsTale-${{ github.run_number }}.ipa" Payload
+          ls -la "../LegendsTale-${{ github.run_number }}.ipa"
 
       - name: Keep it as a run artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LegendsTale-unsigned-ipa
-          path: LegendsTale-unsigned.ipa
+          name: LegendsTale-${{ github.run_number }}-ipa
+          path: LegendsTale-${{ github.run_number }}.ipa
           retention-days: 30
 
       - name: Attach it to a release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "ipa-${{ github.run_number }}" LegendsTale-unsigned.ipa \
+          gh release create "ipa-${{ github.run_number }}" "LegendsTale-${{ github.run_number }}.ipa" \
             --title "Sideload IPA #${{ github.run_number }}" \
             --notes "Unsigned build of ${{ github.sha }} for Sideloadly / AltStore." \
             --target "${{ github.sha }}"
