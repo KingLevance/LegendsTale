@@ -54,8 +54,8 @@ describe('battle', () => {
     const a = makeBattleSim('border', 9, stats);
     const b = makeBattleSim('border', 9, stats);
     // (Each side fields a good many more than the contract's count: it's a war.)
-    expect(a.units.filter((u) => u.team === 0).length).toBe(112);
-    expect(a.units.filter((u) => u.team === 1).length).toBe(112);
+    expect(a.units.filter((u) => u.team === 0).length).toBe(48);
+    expect(a.units.filter((u) => u.team === 1).length).toBe(48);
     expect(a.arena.obstacles).toEqual(b.arena.obstacles);
     expect(a.battle!.points.map((p) => p.owner)).toEqual([0, -1, 1]);
   });
@@ -283,12 +283,14 @@ describe('smarter foes', () => {
     Object.assign(archer, { x: sim.player.x, z: sim.player.z - 14, state: 'move', timer: 0, retarget: 0 });
     sim.arena.obstacles.push({ kind: 'wall', x: sim.player.x, z: sim.player.z - 7, r: 2.2, h: 2, rot: 0, s: 1 });
     const shots: number[] = [];
+    let out = 0;
     for (let i = 0; i < 90; i++) {
       step(sim, makeInput(), stats, loadout, 1 / 30);
+      if (!shots.length) out = Math.max(out, Math.abs(archer.x - sim.player.x));
       for (const m of sim.projectiles) if (m.team === 1 && !shots.includes(m.id)) shots.push(m.id);
     }
     // It moved out from behind the wall before shooting.
-    expect(Math.abs(archer.x - sim.player.x)).toBeGreaterThan(1.5);
+    expect(out).toBeGreaterThan(1.5);
     expect(shots.length).toBeGreaterThan(0);
   });
 
@@ -731,10 +733,10 @@ describe('fighting as an army', () => {
 
 
 describe('a war of hundreds', () => {
-  it('fields over a hundred a side, and only those near you think every step', () => {
+  it('fields scores a side, and only those near you think every step', () => {
     const sim = makeBattleSim('sundering', 4, stats);
-    expect(sim.units.filter((u) => u.team === 0).length).toBeGreaterThanOrEqual(200);
-    expect(sim.units.filter((u) => u.team === 1).length).toBeGreaterThanOrEqual(200);
+    expect(sim.units.filter((u) => u.team === 0).length).toBeGreaterThanOrEqual(80);
+    expect(sim.units.filter((u) => u.team === 1).length).toBeGreaterThanOrEqual(80);
     deploy(sim, stats, loadout);
     run(sim, makeInput(), 1);
     const alive = sim.units.filter((u) => u.state !== 'dead');
@@ -754,7 +756,8 @@ describe('a war of hundreds', () => {
 
   it('a fireball throws those it catches off their feet', () => {
     const { sim, foe } = duel();
-    Object.assign(foe, { hp: 1e5, maxHp: 1e5, state: 'recover' });
+    Object.assign(foe, { hp: 1e5, maxHp: 1e5, dodgeCd: 999 });
+    setLock(sim, foe.uid);
     const input = makeInput();
     input.spells[0] = true;
     const blast: Loadout = { ...loadout, spells: ['fireball', 'frostnova', 'spark'] };
@@ -766,5 +769,38 @@ describe('a war of hundreds', () => {
     }
     expect(height).toBeGreaterThan(0.3);
     expect(Math.abs(foe.z - z0)).toBeGreaterThan(0.5);
+  });
+});
+
+describe('swordplay', () => {
+  it('two fighters trade blows in turn rather than swinging at once', () => {
+    const sim = makeBattleSim('border', 5, stats);
+    sim.arena.obstacles.length = 0;
+    const a = sim.units.find((u) => u.team === 0 && u.def.kind === 'soldier')!;
+    const b = sim.units.find((u) => u.team === 1 && u.def.kind === 'soldier')!;
+    sim.units = [a, b];
+    Object.assign(a, { x: 0, z: 0, hp: 1e5, maxHp: 1e5, dodgeCd: 999 });
+    Object.assign(b, { x: 0, z: -1.7, hp: 1e5, maxHp: 1e5, dodgeCd: 999 });
+    a.y = sim.arena.heightAt(0, 0);
+    b.y = sim.arena.heightAt(0, -1.7);
+    Object.assign(sim.player, { x: 40, z: 60 });
+    let both = 0;
+    let either = 0;
+    const blows = [0, 0];
+    const was = ['', ''];
+    for (let i = 0; i < 30 * 12; i++) {
+      step(sim, makeInput(), stats, loadout, 1 / 30);
+      const wa = a.state === 'windup';
+      const wb = b.state === 'windup';
+      if (wa && wb) both++;
+      if (wa || wb) either++;
+      [a, b].forEach((u, k) => {
+        if (u.state === 'windup' && was[k] !== 'windup') blows[k]++;
+        was[k] = u.state;
+      });
+    }
+    // Both fight (several blows each), and they rarely draw back at the same moment.
+    expect(Math.min(...blows)).toBeGreaterThanOrEqual(3);
+    expect(both / either).toBeLessThan(0.15);
   });
 });

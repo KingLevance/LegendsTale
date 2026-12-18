@@ -518,8 +518,8 @@ function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, s
 
 /** A side's line-up: mostly soldiers, some archers, a champion or two in bigger armies. */
 /** A war, not a skirmish: each side fields this many times the contract's count (up to a limit a phone can draw). */
-const ARMY_SCALE = 14;
-const ARMY_MAX = 220;
+const ARMY_SCALE = 6;
+const ARMY_MAX = 80;
 /** With more than this many on the field, those further off think less often (and make up the time in one go): one
     step in three for the shapes in the mist beyond LOD_MID metres of you, one in eight for those past LOD_FAR, whom
     the mist hides altogether (it closes in at about 56). */
@@ -1880,7 +1880,22 @@ const PARRY: Partial<Record<UnitKind, number>> = { soldier: 0.35, brute: 0.25, f
 
 /** One fighter's blow landing on another. The striker steps into it; the one struck either catches it (a parry, for
     little harm, and is barely moved) or is rocked back a step. */
-function strike(sim: Sim, u: Unit, t: Unit, td: number) {
+/** How long a fighter draws back before a blow. */
+const WINDUP_TIME = 0.5;
+/** Swordplay as an exchange rather than two fighters hacking at once: the one struck answers after a beat (sooner if
+    it caught the blow, later if it reels), and the striker holds off, guard up, until that answer has come. Returns how
+    long the striker should wait before its next blow (0: no exchange, as when the foe was busy with someone else). */
+function answer(sim: Sim, u: Unit, t: Unit, parried: boolean): number {
+  if (t.state === 'dead' || t.def.ranged || (t.target !== u && t.target !== null) || t.state === 'windup' || duelling(sim, u)) return 0;
+  const beat = parried ? 0.3 + sim.random() * 0.2 : 0.55 + sim.random() * 0.25;
+  t.state = 'recover';
+  t.timer = beat;
+  t.target = u;
+  // (The answer: its windup, the blow landing, then a moment to see it land.)
+  return beat + WINDUP_TIME + 0.35 + sim.random() * 0.3;
+}
+
+function strike(sim: Sim, u: Unit, t: Unit, td: number): number {
   const d = td || 1;
   const dx = (t.x - u.x) / d;
   const dz = (t.z - u.z) / d;
@@ -1892,10 +1907,14 @@ function strike(sim: Sim, u: Unit, t: Unit, td: number) {
     t.guard = 0.45;
     damageUnit(sim, t, u.damage * 0.2, false, 'arrow');
     moveBody(sim.arena, t, dx * 0.15, dz * 0.15, 0.45 * t.def.scale);
-    return;
+    return answer(sim, u, t, true);
   }
   damageUnit(sim, t, u.damage, false, 'arrow');
-  if (t.state !== 'dead' && t.def.kind !== 'boss') moveBody(sim.arena, t, dx * 0.45, dz * 0.45, 0.45 * t.def.scale);
+  if (t.state === 'dead') return 0;
+  if (t.def.kind !== 'boss') moveBody(sim.arena, t, dx * 0.45, dz * 0.45, 0.45 * t.def.scale);
+  // (Rocked back a moment by it: a champion barely, a Warlord not at all.)
+  if (t.def.kind !== 'boss' && !duelling(sim, t)) t.stun = Math.max(t.stun, t.def.kind === 'brute' ? 0.12 : 0.28);
+  return answer(sim, u, t, false);
 }
 
 /** The opening shot of the first drop is about one fight: the soldier it's seen through and the foe in front of him.
@@ -2051,6 +2070,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   const reach = u.def.range + (t && t !== 'player' ? t.def.scale * 0.4 : 0);
   const td = t ? Math.hypot(tx - u.x, tz - u.z) : Infinity;
 
+  let hold = 0;
   if (u.state === 'windup') {
     u.timer -= dt;
     if (t) u.yaw = Math.atan2(tx - u.x, tz - u.z);
@@ -2068,12 +2088,13 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
           burst(sim, u.team, false, u.x, u.y + 0.3, u.z, 6, u.damage, 'fire', stats);
         } else if (td < reach + 0.8) {
           if (t === 'player') damagePlayer(sim, u.damage, stats);
-          else strike(sim, u, t, td);
+          else hold = strike(sim, u, t, td);
         }
       }
       u.state = 'recover';
       // (Give or take a little, so a fight isn't two fighters swinging in time with each other.)
       u.timer = u.def.rate * (u.slow > 0 ? 1.5 : 1) * (0.6 + sim.random() * 0.8);
+      if (hold) u.timer = Math.max(u.timer * 0.6, hold);
       if (duelling(sim, u, tac.duel)) u.timer = 0.75; // (blow and answer, briskly, while the opening shot is on them)
     }
     return;
@@ -2201,7 +2222,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
 
   // --- Fighters: close in from an angle so a crowd fans out round its foe, and strike when in reach.
   if (ready && td <= reach) {
-    startAttack(u, tx, tz, boss ? 1.2 : 0.5);
+    startAttack(u, tx, tz, boss ? 1.2 : WINDUP_TIME);
     return done();
   }
   if (boss && ready && td > 6 && td < 18 && u.chargeCd === 0) {

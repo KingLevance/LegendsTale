@@ -15,7 +15,7 @@ import { Character, CharacterKind, makeCharacter } from './characters';
 import { Crowd, POSE } from './crowd';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
-import { BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LOOK_UP, PULL_TIME, Sim, Unit } from './sim';
+import { BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LOOK_UP, PULL_TIME, Sim, Team, Unit } from './sim';
 import { Rubble } from './rubble';
 import type { CutVictim } from './cutaway';
 import { CutStage } from './cutscene';
@@ -104,13 +104,15 @@ interface Body {
     FULL_RANGE metres; the next STAMP_MAX out are frozen copies of the models; everyone else in sight, plain shapes in
     the mist (which closes in at about 52 metres). Figures are handed on from whoever falls back out of range to
     whoever comes in, rather than made anew. */
-const FULL_MAX = 34;
-const FULL_RANGE = 34;
-const STAMP_MAX = 80;
-const STAMP_RANGE = 46;
+const FULL_MAX = 12;
+const FULL_RANGE = 22;
+const STAMP_MAX = 30;
+const STAMP_RANGE = 40;
 const SEEN_RANGE = 56;
 /** No more new figures than this are built in one frame (each takes a moment: a stutter if a company arrives at once). */
 const BUILD_PER_FRAME = 3;
+/** How strongly each figure glows its side's colour. */
+const TEAM_HUE = 0.12;
 
 interface UnitView {
   body: Body;
@@ -289,6 +291,8 @@ export class WorldScene {
   private spin: THREE.Object3D[] = [];
   private keepers: { body: Body; station: string; cheer: number }[] = [];
   private teamColors: [THREE.Color, THREE.Color];
+  /** The glow each side's figures carry, so you can tell them apart at a glance (see TEAM_HUE). */
+  private teamHue: [THREE.Color, THREE.Color];
   private particles = new Particles();
   private rubble: Rubble | null = null;
   private bolts = new Bolts();
@@ -328,6 +332,7 @@ export class WorldScene {
     const arena = sim.arena;
     const pal = PALETTES[arena.biome];
     this.teamColors = [new THREE.Color(look.teams[0]), new THREE.Color(look.teams[1])];
+    this.teamHue = [new THREE.Color('#2a5cff'), new THREE.Color('#ff2a1a')];
     const haze = new THREE.Color('#8b8f9a');
     this.crowd = new Crowd(
       this.scene,
@@ -335,9 +340,16 @@ export class WorldScene {
       (kind, team) => {
         const k = kind as UnitKind;
         const monster = k === 'fiend' || k === 'spitter' || k === 'boss';
-        return makeCharacter(CHARACTER_OF[k], { dye: monster ? undefined : '#' + this.teamColors[team].getHexString() });
+        const ch = makeCharacter(CHARACTER_OF[k], { dye: monster ? undefined : '#' + this.teamColors[team].getHexString() });
+        for (const m of ch?.flash ?? []) {
+          m.emissive.copy(this.teamHue[team]);
+          m.emissiveIntensity = TEAM_HUE;
+        }
+        return ch;
       },
       (kind) => ({ clip: ATTACK[kind as UnitKind].clip, at: ATTACK[kind as UnitKind].hit }),
+      this.teamHue,
+      TEAM_HUE,
     );
     this.camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 400);
     this.size = [width, height];
@@ -619,22 +631,47 @@ export class WorldScene {
       return v;
     }
     this.built++;
+    v = this.buildView(kind, u.team, u.def.scale, u.uid);
+    this.scene.add(v.body.root, v.bar);
+    this.units.set(u.uid, v);
+    return v;
+  }
+
+  private buildView(kind: UnitKind, side: Team, scale: number, seed: number): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
-    const team = '#' + this.teamColors[u.team].getHexString();
-    const body = this.makeBody(CHARACTER_OF[kind], { dye: monster ? undefined : team, scale: u.def.scale, seed: u.uid * 0.618 }, () =>
-      monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, u.uid),
+    const team = '#' + this.teamColors[side].getHexString();
+    const body = this.makeBody(CHARACTER_OF[kind], { dye: monster ? undefined : team, scale, seed: seed * 0.618 }, () =>
+      monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
-    if (body.rig) body.root.scale.setScalar(u.def.scale);
+    if (body.rig) body.root.scale.setScalar(scale);
     body.root.rotation.order = 'YXZ'; // (turned head over heels about its own side, by a special move)
     const bar = new THREE.Group();
-    const fill = part(this.fx.bar, this.barMats[u.team]);
+    const fill = part(this.fx.bar, this.barMats[side]);
     fill.position.z = 0.01;
     bar.add(part(this.fx.bar, this.barBack), fill);
     bar.scale.setScalar(kind === 'boss' ? 3 : 1.1);
-    this.scene.add(body.root, bar);
-    v = { body, bar, fill, state: '', flash: 0, deadFor: 0, frameSkip: u.uid % 3, pendingDt: 0, swings: 0, guard: 0, size: body.root.scale.x };
-    this.units.set(u.uid, v);
-    return v;
+    return { body, bar, fill, state: '', flash: 0, deadFor: 0, frameSkip: seed % 3, pendingDt: 0, swings: 0, guard: 0, size: body.root.scale.x };
+  }
+
+  /** A battle: every figure it will need near you made now, while the loading screen is up, and the far ranks' poses
+      worked out; so the opening shot is whole from its first frame and nothing stalls while a company comes into view. */
+  private stock(sim: Sim) {
+    const count = new Map<string, { kind: UnitKind; team: Team; scale: number; n: number }>();
+    for (const u of sim.units) {
+      const key = `${u.def.kind}:${u.team}`;
+      const c = count.get(key);
+      if (c) c.n++;
+      else count.set(key, { kind: u.def.kind, team: u.team, scale: u.def.scale, n: 1 });
+    }
+    const total = sim.units.length || 1;
+    let seed = 1;
+    for (const [key, c] of count) {
+      const want = Math.min(c.n, Math.ceil((FULL_MAX * c.n) / total) + 4);
+      const list: UnitView[] = [];
+      for (let i = 0; i < want; i++) list.push(this.buildView(c.kind, c.team, c.scale, seed++));
+      this.spare.set(key, list);
+      this.crowd.prepare(c.kind, c.team);
+    }
   }
 
   private haloMat(element: string) {
@@ -1011,11 +1048,12 @@ export class WorldScene {
         this.shelve(u.uid, v, u);
         v = undefined;
       }
-      if (!v && !dead && this.full.has(u.uid) && (this.built < BUILD_PER_FRAME || this.units.size < 8 || this.spare.get(`${u.def.kind}:${u.team}`)?.length)) v = this.viewOf(u);
+      if (!v && !dead && this.full.has(u.uid) && (this.built < BUILD_PER_FRAME || this.units.size < 8 || this.introWeight > 0 || this.spare.get(`${u.def.kind}:${u.team}`)?.length)) v = this.viewOf(u);
       if (v) {
         // In a cutaway the world all but stops; those caught in it move as it says.
         const caught = cut?.victims.find((c) => c.u === u);
         this.drawUnit(u, v, p, cut && !caught ? dt * cut.scale : hanging ? dt * 0.12 : dt, caught, !!cut);
+        if (!dead && v.body.root.visible) crowd.blob(u.x, u.y - u.air, u.z, 1.25 * u.def.scale * Math.max(0.4, 1 - u.air * 0.15));
         continue;
       }
       if (dead) continue;
@@ -1034,6 +1072,7 @@ export class WorldScene {
       // Mid-stride, the two halves of a step turn about (each soldier in his own time).
       const pose = striking ? POSE.strike : u.moving ? (Math.floor(this.clock * 3.2 + u.uid * 0.37) % 2 ? POSE.strideA : POSE.strideB) : POSE.stand;
       const y = u.y + (u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) * 0.1 * s : 0);
+      crowd.blob(at.x, u.y, at.z, 1.25 * s);
       if (!this.mid.has(u.uid) || !crowd.stamp(u.def.kind, u.team, pose, at.x, y, at.z, u.yaw, 0, s)) crowd.pawn(u.team, at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
     }
     crowd.end();
@@ -1620,8 +1659,8 @@ export class WorldScene {
         ch.update(v.pendingDt);
         v.pendingDt = 0;
       }
-      const shadows = dist < 24;
-      if (ch.casters[0]?.castShadow !== shadows) for (const m of ch.casters) m.castShadow = shadows;
+      // (Soldiers' shadows are the soft spots drawn under them all at once: see crowd.ts.)
+      if (ch.casters[0]?.castShadow) for (const m of ch.casters) m.castShadow = false;
     } else if (body.rig) {
       const rig = body.rig;
       const step = u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) : 0;
@@ -1641,9 +1680,9 @@ export class WorldScene {
       else if (warn) m.emissive.set('#ff8a00');
       else if (u.slow > 0) m.emissive.set('#3aa8ff');
       else if (u.burn > 0) m.emissive.set('#ff5a10');
-      else m.emissive.set('#000000');
+      else m.emissive.copy(this.teamHue[u.team]); // (a wash of its side's colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
-      m.emissiveIntensity = caught?.iced ? 0.8 : u.flash > 0 ? 0.42 * Math.min(1, u.flash / 0.12) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : 0.3;
+      m.emissiveIntensity = caught?.iced ? 0.8 : u.flash > 0 ? 0.28 * Math.min(1, u.flash / 0.12) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.slow > 0 || u.burn > 0 ? 0.3 : TEAM_HUE;
     }
     // Burning and frozen foes show it.
     if (dt > 0 && dist < 40) {
@@ -1653,7 +1692,7 @@ export class WorldScene {
         this.particles.emit({ x: u.x + (Math.random() - 0.5) * u.def.scale, y: u.y + Math.random() * 1.8 * u.def.scale, z: u.z + (Math.random() - 0.5) * u.def.scale, life: 0.7, size: 0.22, color: '#ffffff', fadeTo: '#6fd3ff', gravity: 1 });
     }
     // Health bar over the head, facing the camera; hidden far away so the field stays readable.
-    v.bar.visible = dist <= 45 && (u.hp < u.maxHp || u.team === 1) && !cutting;
+    v.bar.visible = dist <= 26 && u.hp < u.maxHp && !cutting;
     if (v.bar.visible) {
       v.bar.position.set(u.x, u.y + u.def.scale * 2.25 + 0.3, u.z);
       v.bar.quaternion.copy(cam.quaternion);
@@ -1808,7 +1847,15 @@ export class WorldScene {
 
   /** Before the first frame: everything a fight shows later (the special moves' props and effects, and their pictures)
       is built for the graphics chip now, behind the loading screen, rather than stalling the frame that first needs it. */
-  prewarm(renderer: THREE.WebGLRenderer, battle: boolean) {
+  prewarm(renderer: THREE.WebGLRenderer, battle: boolean, sim?: Sim) {
+    if (battle && sim) this.stock(sim);
+    // (The figures in stock aren't in the scene: in for a moment, so their shaders are ready too.)
+    const stocked: THREE.Object3D[] = [];
+    for (const list of this.spare.values())
+      if (list[0]) {
+        stocked.push(list[0].body.root);
+        this.scene.add(list[0].body.root);
+      }
     const textures = new Set<THREE.Texture>(battle ? warmFx() : []);
     const hidden: THREE.Object3D[] = [];
     this.scene.traverse((o) => {
@@ -1829,6 +1876,7 @@ export class WorldScene {
       for (const t of textures) renderer.initTexture(t);
     } finally {
       for (const o of hidden) o.visible = false;
+      for (const o of stocked) this.scene.remove(o);
     }
   }
 

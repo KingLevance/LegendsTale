@@ -12,6 +12,7 @@ const POSES = 4;
 /** No more than this many of one kind and side in one pose at once (any more are drawn as plain shapes). */
 const STAMP_MAX = 48;
 const PAWN_MAX = 512;
+const BLOB_MAX = 400;
 
 interface Stamp {
   meshes: THREE.InstancedMesh[];
@@ -87,6 +88,23 @@ function freeze(ch: Character, plain: THREE.Material): [THREE.BufferGeometry, TH
   return out;
 }
 
+/** A round soft-edged spot, dark in the middle. */
+function blobTexture(): THREE.DataTexture {
+  const n = 32;
+  const data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const d = Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2);
+      const a = Math.max(0, 1 - d);
+      const i = (y * n + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = 255;
+      data[i + 3] = Math.round(255 * Math.min(1, a * a * 1.6));
+    }
+  const t = new THREE.DataTexture(data, n, n);
+  t.needsUpdate = true;
+  return t;
+}
+
 export interface CrowdPose {
   /** The clip a blow is struck with, and how far through it (0 to 1) the blow lands. */
   clip: string;
@@ -97,7 +115,11 @@ export class Crowd {
   private stamps = new Map<string, Stamp[] | null>();
   private pawns: THREE.InstancedMesh;
   private pawnCount = 0;
-  private plain = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8 });
+  /** A soft dark spot under every soldier: a shadow for each of them, drawn in one go (a real one each would cost the
+      phone a second drawing of every figure). */
+  private blobs: THREE.InstancedMesh;
+  private blobCount = 0;
+  private plains: THREE.Material[] = [];
   private dummy = new THREE.Object3D();
   private tries = 0;
 
@@ -107,6 +129,8 @@ export class Crowd {
     /** A figure of this kind and side to take the poses from (null while its model isn't there yet). */
     private make: (kind: string, team: number) => Character | null,
     private blow: (kind: string) => CrowdPose,
+    private hues: [THREE.Color, THREE.Color],
+    private hueLevel: number,
   ) {
     const body = new THREE.CapsuleGeometry(0.36, 0.42, 3, 8).translate(0, 0.72, 0);
     const head = new THREE.SphereGeometry(0.4, 10, 8).translate(0, 1.52, 0);
@@ -118,6 +142,30 @@ export class Crowd {
     this.pawns.frustumCulled = false;
     this.pawns.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(this.pawns);
+    const tex = blobTexture();
+    const blob = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.blobs = new THREE.InstancedMesh(blob, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, color: '#000000', opacity: 0.38, polygonOffset: true, polygonOffsetFactor: -2 }), BLOB_MAX);
+    this.blobs.count = 0;
+    this.blobs.frustumCulled = false;
+    this.blobs.renderOrder = -1;
+    this.blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(this.blobs);
+  }
+
+  /** A shadow under someone standing at (x, y, z), this wide. */
+  blob(x: number, y: number, z: number, size: number) {
+    if (this.blobCount >= BLOB_MAX) return;
+    const d = this.dummy;
+    d.position.set(x, y + 0.04, z);
+    d.rotation.set(0, 0, 0);
+    d.scale.setScalar(size);
+    d.updateMatrix();
+    this.blobs.setMatrixAt(this.blobCount++, d.matrix);
+  }
+
+  /** Work out a kind and side's poses now (rather than the first time one is wanted, mid-battle). */
+  prepare(kind: string, team: number) {
+    this.stampsOf(kind, team);
   }
 
   /** The four poses of one kind and side, made the first time one is wanted. */
@@ -134,20 +182,23 @@ export class Crowd {
     }
     let made: Stamp[] | null = null;
     try {
+      // (The plain-coloured parts glow their side's colour, as the whole figures do.)
+      const plain = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8, emissive: this.hues[team], emissiveIntensity: this.hueLevel });
+      this.plains.push(plain);
       const shots: [THREE.BufferGeometry, THREE.Material][][] = [];
       ch.locomote(0, false);
       ch.update(0.4);
-      shots.push(freeze(ch, this.plain));
+      shots.push(freeze(ch, plain));
       ch.locomote(4, false);
       ch.update(0.5);
-      shots.push(freeze(ch, this.plain));
+      shots.push(freeze(ch, plain));
       ch.update(0.36);
-      shots.push(freeze(ch, this.plain));
+      shots.push(freeze(ch, plain));
       const b = this.blow(kind);
       ch.locomote(0, false);
       ch.whole(b.clip, 1, true);
       ch.update(Math.min(0.95, b.at + 0.06));
-      shots.push(freeze(ch, this.plain));
+      shots.push(freeze(ch, plain));
       made = shots.map((parts) => ({
         n: 0,
         meshes: parts.map(([g, mat]) => {
@@ -168,6 +219,7 @@ export class Crowd {
 
   begin() {
     this.pawnCount = 0;
+    this.blobCount = 0;
     for (const list of this.stamps.values()) if (list) for (const s of list) s.n = 0;
   }
 
@@ -200,6 +252,10 @@ export class Crowd {
 
   end() {
     this.pawns.count = this.pawnCount;
+    this.pawns.visible = this.pawnCount > 0;
+    this.blobs.count = this.blobCount;
+    this.blobs.visible = this.blobCount > 0;
+    if (this.blobCount) this.blobs.instanceMatrix.needsUpdate = true;
     this.pawns.instanceMatrix.needsUpdate = true;
     if (this.pawns.instanceColor) this.pawns.instanceColor.needsUpdate = true;
     for (const list of this.stamps.values())
@@ -207,7 +263,8 @@ export class Crowd {
         for (const s of list)
           for (const mesh of s.meshes) {
             mesh.count = s.n;
-            mesh.instanceMatrix.needsUpdate = true;
+            mesh.visible = s.n > 0; // (no draw at all for a pose nobody is in)
+            if (s.n) mesh.instanceMatrix.needsUpdate = true;
           }
   }
 
@@ -219,6 +276,6 @@ export class Crowd {
   }
 
   dispose() {
-    this.plain.dispose();
+    this.plains.forEach((m) => m.dispose());
   }
 }

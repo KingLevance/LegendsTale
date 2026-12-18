@@ -42,7 +42,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       const ws = new WorldScene(runtime.sim, runtime.look ?? look, gl.drawingBufferWidth, gl.drawingBufferHeight);
       sceneRef.current = ws;
       // Nothing should stall the first time it's shown (least of all in the middle of a special move).
-      if (!backdrop) ws.prewarm(renderer, !!runtime.sim.battle);
+      if (!backdrop) ws.prewarm(renderer, !!runtime.sim.battle, runtime.sim);
       let lookVersion = runtime.lookVersion;
       let shifted = runtime.shift ?? shift;
       if (shifted) ws.setShift(shifted);
@@ -58,6 +58,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
         else {
           hook.__runtime = runtime;
           hook.__scene = ws;
+          (hook as { __renderer?: unknown }).__renderer = renderer;
         }
       }
       let first = true;

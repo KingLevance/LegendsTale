@@ -9,7 +9,7 @@ import { MoveBanner } from '../components/MoveBanner';
 import { PayoutPanel, StationPanel } from '../components/Panels';
 import { TouchControls } from '../components/TouchControls';
 import { Wardrobe } from '../components/Wardrobe';
-import { CONTRACT_BY_ID, ELEMENT_COLOR, NATIONS, SPELLS, STAFFS } from '../engine/content';
+import { CONTRACT_BY_ID, ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
 import { appearanceOf, robeColorOf } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
 import { useGame } from '../store/GameProvider';
@@ -118,9 +118,10 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       orb: ELEMENT_COLOR[STAFFS[staff].element],
       weapon: staff,
       appearance,
-      teams: contract ? [NATIONS[contract.employer].color, contract.enemy ? NATIONS[contract.enemy].color : '#8e5bd6'] : ['#3f7fe0', '#d8433a'],
+      // (Your side is always blue and theirs red, whoever's flag they march under: who's who at a glance.)
+      teams: ['#3f7fe0', '#d8433a'],
     }),
-    [robe, staff, appearance, contract],
+    [robe, staff, appearance],
   );
   // Gear changed (in a shop or the wardrobe): the hero is rebuilt in place, the world carries on.
   useEffect(() => runtime.setLook(look), [runtime, look]);
