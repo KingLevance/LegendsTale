@@ -18,7 +18,7 @@ import type { Input } from './input';
 import { BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LOOK_UP, PULL_TIME, Sim, Team, Unit } from './sim';
 import { Rubble } from './rubble';
 import type { CutVictim } from './cutaway';
-import { CutStage } from './cutscene';
+import { CutStage, warmCutMaterials } from './cutscene';
 import { Bolts, Particles } from './vfx';
 
 /** What the scene needs to know that the sim doesn't: colours. */
@@ -275,6 +275,7 @@ export class WorldScene {
   /** The opening shot of a first drop: how much of the view is his (1) rather than the game's own camera (0), and how
       far it's turned up at the sky (for the mist to part). */
   private introWeight = 0;
+  private warm: THREE.Group | null = null;
   private introSky = 0;
   private introEye = new THREE.Vector3();
   /** Which way the opening shot looks across the fight, and the frame's time step (for easing it). */
@@ -1934,23 +1935,41 @@ export class WorldScene {
     return zoomed + (fov - zoomed) * k;
   }
 
-  /** Before the first frame: everything a fight shows later (the special moves' props and effects, and their pictures)
-      is built for the graphics chip now, behind the loading screen, rather than stalling the frame that first needs it. */
+  /** Before the first frame: everything a fight shows later (every soldier put by, the special moves' props and
+      effects, the portal overhead, and their pictures) is handed to the graphics chip now, behind the loading screen,
+      and drawn once for real into a corner of it: a phone only truly readies a shader, a mesh or a texture the first
+      time it's drawn with, and that is a stall of up to a second if it happens in the middle of the opening shot. */
   prewarm(renderer: THREE.WebGLRenderer, battle: boolean, sim?: Sim) {
     if (battle && sim) this.stock(sim);
-    // (The figures in stock aren't in the scene: in for a moment, so their shaders are ready too.)
+    // (The figures in stock aren't in the scene: in for a moment, every one, so their meshes and bones are ready too.)
     const stocked: THREE.Object3D[] = [];
     for (const list of this.spare.values())
-      if (list[0]) {
-        stocked.push(list[0].body.root);
-        this.scene.add(list[0].body.root);
+      for (const v of list) {
+        stocked.push(v.body.root);
+        this.scene.add(v.body.root);
       }
+    // What's only made when it's first wanted: one of each kind of paint, on a speck. (Kept, never thrown away, so the
+    // shaders stay ready for the real ones.)
+    if (!this.warm) {
+      this.warm = new THREE.Group();
+      const speck = new THREE.PlaneGeometry(0.01, 0.01);
+      for (const m of warmCutMaterials()) this.warm.add(new THREE.Mesh(speck, m));
+      this.warm.add(makeSkyPortal('#ffffff').group);
+      this.warm.position.set(0, -50, 0);
+      this.warm.scale.setScalar(0.01);
+    }
+    this.scene.add(this.warm);
     const textures = new Set<THREE.Texture>(battle ? warmFx() : []);
     const hidden: THREE.Object3D[] = [];
+    const culled: THREE.Object3D[] = [];
     this.scene.traverse((o) => {
       if (!o.visible) {
         hidden.push(o);
         o.visible = true;
+      }
+      if (o.frustumCulled && ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine)) {
+        culled.push(o);
+        o.frustumCulled = false;
       }
       const m = (o as THREE.Mesh).material;
       for (const x of Array.isArray(m) ? m : m ? [m] : []) {
@@ -1960,12 +1979,24 @@ export class WorldScene {
         if (uniforms) for (const u of Object.values(uniforms)) if ((u.value as THREE.Texture | null)?.isTexture) textures.add(u.value as THREE.Texture);
       }
     });
+    const view = renderer.getViewport(new THREE.Vector4());
     try {
       renderer.compile(this.scene, this.camera);
       for (const t of textures) renderer.initTexture(t);
+      // Drawn (shadows and all), small, where the first real frame will paint over it.
+      renderer.setViewport(0, 0, 16, 16);
+      sweep(this.scene, true);
+      this.frameNo = 0;
+      this.render(renderer);
+    } catch {
+      // (Whatever wouldn't draw like this is readied when it's first shown, as before.)
     } finally {
+      renderer.setViewport(view);
       for (const o of hidden) o.visible = false;
+      for (const o of culled) o.frustumCulled = true;
       for (const o of stocked) this.scene.remove(o);
+      this.scene.remove(this.warm);
+      this.frameNo = 0;
     }
   }
 

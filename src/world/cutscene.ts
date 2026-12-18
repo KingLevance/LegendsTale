@@ -55,6 +55,8 @@ function softMat(rim: number, pow = 1.4) {
     fog: false,
   });
 }
+/** One of each kind of glow a special move is drawn with, for the scene to ready before a fight (see prewarm). */
+export const warmCutMaterials = (): THREE.Material[] => [softMat(0), softMat(1)];
 const setSoft = (m: THREE.ShaderMaterial, color: THREE.ColorRepresentation, alpha: number) => {
   (m.uniforms.uColor.value as THREE.Color).set(color);
   m.uniforms.uAlpha.value = alpha;
