@@ -406,6 +406,26 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     casters.push(m);
   }
 
+  // A cape left a piece of its own (a mage's) hangs stiff from the chest, and a runner's heels kick back through it. It's
+  // hung instead from a hinge along its top edge, and streams out behind as he moves (see update below).
+  let hinge: THREE.Group | null = null;
+  const cloth = meshes.find((m) => CAPE.test(m.name) && m.visible && !(m as THREE.SkinnedMesh).isSkinnedMesh);
+  if (cloth?.parent) {
+    cloth.geometry.computeBoundingBox();
+    const bb = cloth.geometry.boundingBox;
+    if (bb) {
+      // (The chest bone's y runs up the spine and its z out of the front: the top edge, on the side nearest the back.)
+      const top = new THREE.Vector3(0, bb.max.y, bb.max.z).multiply(cloth.scale).add(cloth.position);
+      hinge = new THREE.Group();
+      hinge.position.copy(top);
+      cloth.parent.add(hinge);
+      cloth.position.sub(top);
+      hinge.add(cloth);
+    }
+  }
+  let lift = 0;
+  let flutter = (opts.seed ?? 0) % 6.28;
+
   // Weapons in hand.
   const right = body.getObjectByName('handslotr');
   const left = body.getObjectByName('handslotl');
@@ -529,6 +549,13 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       upper.busy -= dt;
       lower.busy -= dt;
       tick(dt);
+      if (hinge) {
+        // Walking it lifts a little, running it streams, falling it flies up behind him: eased, and never quite still.
+        const want = base === 'Jump_Idle' ? 1.1 : base === 'Running_A' ? 0.36 : base === 'Walking_A' ? 0.15 : 0;
+        lift += (want - lift) * Math.min(1, dt * (want > lift ? 7 : 3.5));
+        flutter += dt * (3 + lift * 13);
+        hinge.rotation.x = lift * (1 + 0.16 * Math.sin(flutter) + 0.07 * Math.sin(flutter * 2.3));
+      }
     },
   };
   // Not everyone in step.
