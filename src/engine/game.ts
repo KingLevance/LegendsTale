@@ -1,7 +1,8 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
 import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SCHOOLS, SPELLS, STAFFS } from './content';
+import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
-import type { Action, Appearance, ContractDef, GameState, Hero, Payout, School } from './types';
+import type { Action, Appearance, BattleReport, ContractDef, GameState, Hero, Payout, School } from './types';
 
 const LOG_LIMIT = 30;
 
@@ -99,7 +100,7 @@ function buy<T extends string>(state: GameState, owned: T[], def: { id: T; name:
 }
 
 /** Work out what a finished contract pays. Defeat still pays a little: you showed up. */
-function settle(state: GameState, c: ContractDef, victory: boolean, kills: number, loot: number): { hero: Hero; payout: Payout } {
+function settle(state: GameState, c: ContractDef, victory: boolean, kills: number, loot: number, report?: BattleReport): { hero: Hero; payout: Payout } {
   const share = victory ? 1 : 0.25;
   // Repeat work pays less renown: fame comes from new deeds.
   const repeat = victory && (state.hero.completed[c.id] ?? 0) > 0 ? 0.5 : 1;
@@ -135,7 +136,16 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
     }
   }
   const rankAfter = rankOf(hero.renown);
-  return { hero, payout: { contract: c.id, victory, gold, renown, xp, kills, drop, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null } };
+  const payout: Payout = { contract: c.id, victory, gold, renown, xp, kills, drop, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null };
+  // The grade: for how you fought with what you went in with.
+  if (report) {
+    const g = gradeOf(c, report, victory, battleStats(state.hero).maxHp);
+    const before = state.hero.grades?.[c.id];
+    const best = betterGrade(before, g.grade)!;
+    Object.assign(payout, { report, grade: g.grade, score: g.score, perMinute: g.perMinute, newBest: best !== before });
+    hero = { ...hero, grades: { ...hero.grades, [c.id]: best } };
+  }
+  return { hero, payout };
 }
 
 export function reduce(state: GameState, action: Action): GameState {
@@ -167,7 +177,7 @@ export function reduce(state: GameState, action: Action): GameState {
     case 'contractFinished': {
       const c = CONTRACT_BY_ID[action.result.contract];
       if (!c) return state;
-      const { hero: paid, payout } = settle(state, c, action.result.victory, Math.max(0, action.result.kills), Math.max(0, action.result.loot));
+      const { hero: paid, payout } = settle(state, c, action.result.victory, Math.max(0, action.result.kills), Math.max(0, action.result.loot), action.result.report);
       const lines = [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
       if (payout.drop) lines.push(`Found in the spoils: ${payout.drop}.`);
       if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);

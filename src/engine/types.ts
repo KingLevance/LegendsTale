@@ -160,6 +160,8 @@ export interface Hero {
   appearance?: Appearance;
   /** How many times each contract has been won. */
   completed: Record<string, number>;
+  /** The best grade earned on each contract (missing from older saves). */
+  grades?: Record<string, Grade>;
 }
 
 /** The wardrobe: show or hide the hat, the cape and the weapon, and dye the robe, hat and cape any colour (null: the
@@ -180,7 +182,22 @@ export interface ContractResult {
   kills: number;
   /** Gold picked up on the field. */
   loot: number;
+  /** How you fought (missing: no grade is given). */
+  report?: BattleReport;
 }
+
+/** How a contract was fought: the harm you did (and the most in one blow), the harm you took, how often you fell, and
+    the seconds you fought (from landing to the end, special moves aside). */
+export interface BattleReport {
+  dealt: number;
+  best: number;
+  taken: number;
+  falls: number;
+  time: number;
+}
+
+/** The mark a contract ends with (see grade.ts). */
+export type Grade = 'S' | 'A' | 'B' | 'C' | 'D';
 
 /** What the last contract paid, for the results screen. */
 export interface Payout {
@@ -194,6 +211,12 @@ export interface Payout {
   drop: string | null;
   levelsGained: number;
   rankUp: string | null;
+  /** How it was fought and the grade it earned (missing from older saves), and whether that's your best there yet. */
+  report?: BattleReport;
+  grade?: Grade;
+  score?: number;
+  perMinute?: number;
+  newBest?: boolean;
 }
 
 export interface GameState {

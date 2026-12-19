@@ -148,7 +148,7 @@ describe('battle', () => {
     const { sim } = duel();
     sim.battle!.tickets[1] = 0;
     const events = run(sim, makeInput(), 0.1);
-    expect(events).toContainEqual({ type: 'finished', result: { contract: 'border', victory: true, kills: 0, loot: 0 } });
+    expect(events).toContainEqual({ type: 'finished', result: expect.objectContaining({ contract: 'border', victory: true, kills: 0, loot: 0, report: expect.objectContaining({ dealt: 0, falls: 0 }) }) });
     expect(events.filter((e) => e.type === 'finished').length).toBe(1); // reported once
   });
 
@@ -808,6 +808,23 @@ describe('a war of hundreds', () => {
     expect(sim.acts!.length).toBeGreaterThan(0);
     run(sim, makeInput(), 3, stats, sky);
     expect(sim.acts!.length).toBe(0);
+  });
+
+  it('keeps count of the harm you do and take, for the grade', () => {
+    const { sim, foe } = duel();
+    Object.assign(foe, { hp: 15, maxHp: 15, dodgeCd: 999 });
+    setLock(sim, foe.uid);
+    const r = sim.battle!.report;
+    const input = makeInput();
+    input.spells[0] = true;
+    run(sim, input, 1);
+    // No more than the foe had left to lose, however hard the blow.
+    expect(foe.state).toBe('dead');
+    expect(r.dealt).toBeCloseTo(15, 5);
+    expect(r.best).toBeGreaterThan(0);
+    expect(r.best).toBeLessThanOrEqual(15);
+    expect(r.time).toBeGreaterThan(0.9);
+    expect(r.taken).toBe(0);
   });
 
   it('the world all but stops for an instant when a great blow lands', () => {

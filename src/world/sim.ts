@@ -4,7 +4,7 @@
 import { CONTRACT_BY_ID, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { BattleStats } from '../engine/game';
 import { rng } from '../engine/rng';
-import type { ContractDef, ContractResult, Element, Loadout, SpellDef, UnitDef, UnitKind } from '../engine/types';
+import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, UnitDef, UnitKind } from '../engine/types';
 import { Arena, makeBattlefield, makeHub, Obstacle, Station } from './arena';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { Input, makeInput } from './input';
@@ -329,7 +329,10 @@ export interface Battle {
   loot: number;
   /** News from the field, newest first. */
   feed: string[];
+  /** How you fought, for the grade at the end (see engine/grade.ts). */
+  report: BattleReport;
 }
+
 
 export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' };
 
@@ -615,6 +618,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     kills: 0,
     loot: 0,
     feed: [],
+    report: { dealt: 0, best: 0, taken: 0, falls: 0, time: 0 },
   };
   const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1, menace: 0, witness: null };
   if (SPECIALS_READY) sim.player.surge = 1;
@@ -702,7 +706,13 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
       u.popEl = element;
     } else if (!u.popEl) u.popEl = 'fire';
     // (No more than it had left.)
-    u.popAmt += Math.min(amount, u.hp + amount);
+    const real = Math.min(amount, u.hp + amount);
+    u.popAmt += real;
+    const r = sim.battle?.report;
+    if (r) {
+      r.dealt += real;
+      r.best = Math.max(r.best, real);
+    }
   }
   if (u.hp <= 0 && duelling(sim, u)) u.hp = 1; // (the fight the opening shot is about doesn't end before it's seen)
   // The harm you do fills your special move's meter (not the move's own, though).
@@ -746,6 +756,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
   }
   if (left <= 0) return;
   pop(sim, { x: p.x, y: p.y + 2.3, z: p.z, amount: left, kind: 'taken', element: '' });
+  if (sim.battle) sim.battle.report.taken += Math.min(left, p.hp);
   p.hp -= left;
   p.flash = 0.25;
   if (p.hp > 0) return;
@@ -753,6 +764,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
   p.down = RESPAWN;
   const b = sim.battle;
   if (!b) return;
+  b.report.falls++;
   // Not a body on the ground: you come apart into light and are drawn up into a portal that opens overhead.
   p.travel = { kind: 'up', t: 0, amount: 0, x0: p.x, z0: p.z };
   p.lit = false;
@@ -2642,6 +2654,7 @@ function deflect(sim: Sim, m: Projectile): boolean {
 
 function stepBattle(sim: Sim, b: Battle, dt: number): SimEvent[] {
   const p = sim.player;
+  if (!b.result && p.travel?.kind !== 'drop') b.report.time += dt;
   if (b.contract.kind === 'front') {
     // Banners swing towards whichever side has more bodies standing by them.
     let held0 = 0;
@@ -2702,7 +2715,7 @@ function stepBattle(sim: Sim, b: Battle, dt: number): SimEvent[] {
   }
   if (!b.result) return [];
   feed(b, b.result === 'victory' ? 'Victory!' : 'Defeat.');
-  return [{ type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot } }];
+  return [{ type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, report: { ...b.report } } }];
 }
 
 export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {

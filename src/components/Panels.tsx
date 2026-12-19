@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, FREE_GEAR, NATIONS, RANKS, ROBES, SPELLS, STAFFS } from '../engine/content';
 import { battleStats, contractLock, rankOf } from '../engine/game';
+import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
@@ -140,13 +141,14 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept }: { 
       {CONTRACTS.map((c) => {
         const lock = contractLock(hero, c);
         const wins = hero.completed[c.id] ?? 0;
+        const best = hero.grades?.[c.id];
         const who = c.enemy ? `${NATIONS[c.employer].name} vs ${NATIONS[c.enemy].name}` : `For the ${NATIONS[c.employer].name}`;
         return (
           <Row
             key={c.id}
             icon={c.kind === 'front' ? '⚔️' : '🐉'}
             name={`${c.name}  ${'★'.repeat(c.tier)}`}
-            detail={`${c.kind === 'front' ? 'Army front' : 'Raid'} · ${who} · ${c.pay}g · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}`}
+            detail={`${c.kind === 'front' ? 'Army front' : 'Raid'} · ${who} · ${c.pay}g · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}`}
             description={c.description}
           >
             {lock ? <Text style={styles.locked}>🔒 {lock}</Text> : <Btn label="Accept" kind="primary" onPress={() => onAccept(c)} />}
@@ -158,6 +160,38 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept }: { 
 }
 
 /** The pay slip after a contract. */
+const num = (n: number) => Math.round(n).toLocaleString('en-US');
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** How the contract was fought: the grade in a seal, and the figures behind it. */
+function ReportCard({ payout }: { payout: Payout }) {
+  const { report: r, grade } = payout;
+  if (!r || !grade) return null;
+  const tint = GRADE_COLOR[grade];
+  return (
+    <View style={styles.card}>
+      <View style={[styles.seal, { borderColor: tint, backgroundColor: `${tint}22` }]} accessibilityLabel={`Grade ${grade}`}>
+        <Text style={[styles.sealLetter, { color: tint }]}>{grade}</Text>
+      </View>
+      <View style={{ gap: 2 }}>
+        <Text style={[styles.cardWord, { color: tint }]}>
+          {GRADE_WORD[grade]}
+          {payout.newBest ? '  ·  New best!' : ''}
+        </Text>
+        <Text style={styles.cardBig}>
+          {num(r.dealt)} <Text style={styles.cardUnit}>damage done</Text>
+        </Text>
+        <Text style={styles.cardLine}>
+          {num(payout.perMinute ?? 0)} a minute · biggest hit {num(r.best)}
+        </Text>
+        <Text style={styles.cardLine}>
+          {num(r.taken)} taken · {r.falls === 0 ? 'never fell' : r.falls === 1 ? 'fell once' : `fell ${r.falls} times`} · {clock(r.time)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => void }) {
   const c = CONTRACT_BY_ID[payout.contract];
   return (
@@ -165,6 +199,7 @@ export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => 
       <View style={styles.slip}>
         <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
         <Text style={styles.muted}>{c?.name}</Text>
+        <ReportCard payout={payout} />
         <View style={styles.pay}>
           <Text style={styles.payLine}>
             <Text style={{ color: colors.gold }}>+{payout.gold} gold</Text> · +{payout.renown} renown · +{payout.xp} XP
@@ -200,8 +235,15 @@ const styles = StyleSheet.create({
   btnOn: { backgroundColor: '#2f8a4a' },
   btnOff: { opacity: 0.4 },
   btnText: { color: colors.text, fontWeight: '800', fontSize: 13 },
-  slip: { backgroundColor: colors.surface, borderColor: colors.trim, borderWidth: 2, borderRadius: radius.lg, padding: spacing.xl, alignItems: 'center', gap: spacing.sm, minWidth: 340 },
-  result: { fontSize: 34, fontWeight: '900', letterSpacing: 5 },
-  pay: { alignItems: 'center', gap: 4, marginVertical: spacing.sm },
+  slip: { backgroundColor: colors.surface, borderColor: colors.trim, borderWidth: 2, borderRadius: radius.lg, paddingVertical: spacing.md, paddingHorizontal: spacing.xl, alignItems: 'center', gap: 6, minWidth: 340 },
+  result: { fontSize: 30, fontWeight: '900', letterSpacing: 5 },
+  pay: { alignItems: 'center', gap: 3, marginVertical: 2 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, paddingVertical: 8, paddingHorizontal: spacing.md, marginTop: 2 },
+  seal: { width: 74, height: 74, borderRadius: 37, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },
+  sealLetter: { fontSize: 46, fontWeight: '900', lineHeight: 52 },
+  cardWord: { fontSize: 12, fontWeight: '900', letterSpacing: 1.5, textTransform: 'uppercase' },
+  cardBig: { color: colors.text, fontSize: 20, fontWeight: '900' },
+  cardUnit: { color: colors.muted, fontSize: 12, fontWeight: '700' },
+  cardLine: { color: colors.muted, fontSize: 12, fontWeight: '600' },
   payLine: { color: colors.text, fontSize: 15, fontWeight: '700' },
 });

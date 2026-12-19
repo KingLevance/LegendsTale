@@ -41,6 +41,8 @@ export interface HudSnapshot {
   foesLeft: number;
   kills: number;
   loot: number;
+  /** The harm you've done this contract (brought up to date twice a second, not at every blow). */
+  dealt: number;
   feed: string[];
   near: Station | null;
   over: boolean;
@@ -314,6 +316,21 @@ export class WorldRuntime {
       scene and the drawing each take; and how much is being drawn (0 everything .. 3 the least). */
   perf = { fps: 0, sim: 0, scene: 0, draw: 0, gpu: 0, quality: 0, stalls: '' };
 
+  private dealtWas = 0;
+  private dealtAt = -1;
+  /** Your harm done so far, as the display shows it: a running count that redraws the display at every blow would cost
+      the fight its frames, so it's read off twice a second (and at once when the fight is decided). */
+  private dealtShown() {
+    const b = this.sim.battle;
+    if (!b) return 0;
+    const t = this.sim.clock ?? 0;
+    if (b.result || t < this.dealtAt || t - this.dealtAt >= 0.5) {
+      this.dealtAt = t;
+      this.dealtWas = Math.round(b.report.dealt);
+    }
+    return this.dealtWas;
+  }
+
   hud(): HudSnapshot {
     const { player: p, battle: b } = this.sim;
     // (In steps, so the display is only redrawn when something on it has changed.)
@@ -339,6 +356,7 @@ export class WorldRuntime {
       foesLeft: this.sim.units.reduce((n, u) => n + (u.team === 1 && u.state !== 'dead' ? 1 : 0), 0),
       kills: b?.kills ?? 0,
       loot: b?.loot ?? 0,
+      dealt: this.dealtShown(),
       feed: b ? b.feed.slice(0, 3) : [],
       near: this.sim.near,
       over: !!b?.result,

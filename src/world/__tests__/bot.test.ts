@@ -3,6 +3,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACTS } from '../../engine/content';
 import { battleStats, newGame } from '../../engine/game';
+import { gradeOf, parDps } from '../../engine/grade';
 import type { Hero } from '../../engine/types';
 import { makeInput } from '../input';
 import { deploy, makeBattleSim, step, Unit } from '../sim';
@@ -49,7 +50,8 @@ function play(contract: string, hero: Hero, seed: number) {
     step(sim, input, stats, hero.loadout, 1 / 30);
   }
   const b = sim.battle!;
-  return { result: b.result, seconds: Math.round(t), kills: b.kills, falls, tickets: b.tickets };
+  const g = gradeOf(b.contract, b.report, b.result === 'victory', stats.maxHp);
+  return { result: b.result, seconds: Math.round(t), kills: b.kills, falls, tickets: b.tickets, dealt: Math.round(b.report.dealt), taken: Math.round(b.report.taken), ofPar: +(b.report.dealt / b.report.time / parDps(b.contract)).toFixed(2), grade: g.grade, score: g.score };
 }
 
 describe('a bot with fitting gear', () => {
@@ -59,6 +61,8 @@ describe('a bot with fitting gear', () => {
       const r = play(c.id, { ...base, ...GEAR[c.tier] } as Hero, 11);
       if (process.env.BOT_REPORT) console.log(c.id, JSON.stringify(r));
       expect(r.result).toBe('victory');
+      // The grade's par is set by what this bot does (see engine/grade.ts): it should earn a B or better everywhere.
+      expect(['S', 'A', 'B']).toContain(r.grade);
     });
   }
 });

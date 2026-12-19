@@ -57,6 +57,9 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   never changes the sim.
 - `src/world/__tests__/bot.test.ts` has a bot play every contract. If you change combat numbers, run it with
   `BOT_REPORT=1 npx jest bot` to see how long battles take; it also catches battles that can never end.
+- Every contract ends with a grade (S to D) from the harm you did a second against a par for the contract, the harm
+  you took, falls, and the result: `src/engine/grade.ts`. The sim keeps the figures in `battle.report`. The bot must
+  earn a B or better on every contract, so if combat numbers change and that test fails, retune `parDps` there.
 - Touch input is a single full-screen layer (`src/components/TouchControls.tsx`) because React Native gives only one
   responder at a time; keyboard and mouse on web are in `src/world/keyboard.ts`. Both write into the shared `Input`.
 - When `GameState` changes shape, bump `version` and migrate in `src/engine/saveFormat.ts`, or old saves are dropped.

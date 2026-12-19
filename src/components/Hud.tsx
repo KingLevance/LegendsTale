@@ -169,6 +169,10 @@ export function BattleHud({ hud, contract, onRetreat }: { hud: HudSnapshot; cont
           <Text style={[styles.small, hudTheme.shadow]} pointerEvents="none">
             ☠ {hud.kills} · <Text style={{ color: colors.gold }}>{hud.loot}g</Text>
           </Text>
+          <View pointerEvents="none" style={styles.dealt} accessibilityLabel={`Damage done: ${hud.dealt}`}>
+            <Text style={styles.dealtLabel}>DAMAGE</Text>
+            <Text style={styles.dealtValue}>{hud.dealt.toLocaleString('en-US')}</Text>
+          </View>
         </View>
       </View>
       {hud.down > 0 && !hud.over && (
@@ -186,6 +190,9 @@ const styles = StyleSheet.create({
   panel: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, width: 236, gap: 3 },
   name: { color: colors.text, fontWeight: '800', fontSize: 13 },
   small: { color: colors.muted, fontSize: 11 },
+  dealt: { alignItems: 'flex-end', backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 3 },
+  dealtLabel: { color: colors.muted, fontSize: 8, fontWeight: '900', letterSpacing: 1.5 },
+  dealtValue: { color: colors.text, fontSize: 15, fontWeight: '900', fontVariant: ['tabular-nums'] },
   bar: { backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' },
   fill: { height: '100%' },
   place: { alignItems: 'center' },
