@@ -8,7 +8,7 @@ import type { ScreenPop, WorldRuntime } from '../world/runtime';
 
 const ELEMENT: Record<string, string> = { fire: '#ffb347', frost: '#9be8ff', storm: '#fff06b', arcane: '#dcb8ff', light: '#fff4c2', dark: '#c79bff' };
 /** At most this many on screen at once (a special move can land dozens of hits a second). */
-const MOST = 28;
+const MOST = 12;
 const LIFE = 900;
 
 interface Shown extends ScreenPop {

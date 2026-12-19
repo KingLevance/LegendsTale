@@ -50,12 +50,11 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       // (A phone's graphics run on a thread of their own, a queue behind the game: `wait` holds the game until that
       // thread has done all it was handed. Without it nothing here could tell how long the graphics really took.)
       const flushEXP = (gl as unknown as { flushEXP?: () => void }).flushEXP;
-      // On a phone, gl.finish() only queues the request: it's flushEXP that holds the game until the graphics thread
-      // has got that far, by which time the chip has finished everything before it. Nothing else ever waits on the
-      // chip, so without this the game would hand over frames faster than a heavy shot (the opening scene, a special
-      // move) can be drawn, they'd queue up hundreds of milliseconds deep, and the screen would sit on an old picture
-      // while the game thought it was at sixty frames a second.
-      const wait = Platform.OS !== 'web' && typeof flushEXP === 'function' ? () => { gl.finish(); flushEXP.call(gl); } : null;
+      // On a phone the drawing runs on a graphics thread of its own; flushEXP holds the game until that thread has
+      // taken in everything handed to it, so the game never runs more than a frame ahead of it. (Not glFinish: waiting
+      // for the chip itself as well, as tried, stops the game and the chip working at the same time, and every frame
+      // then came within a whisker of missing the screen's refresh.)
+      const wait = Platform.OS !== 'web' && typeof flushEXP === 'function' ? () => flushEXP.call(gl) : null;
       if (!backdrop) {
         ws.prewarm(renderer, !!runtime.sim.battle, runtime.sim);
         wait?.();
@@ -127,9 +126,9 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
         try {
           const t0 = clock();
           const took = t0 - lastTick;
-          // Sixty pictures a second, evenly, on a screen that asks for a hundred and twenty: every other one. (Twice
-          // the drawing is twice the heat, and the first thing to stutter when the fight gets thick.)
-          if (!first && took < 12) {
+          // Sixty pictures a second on a screen that asks for a hundred and twenty: every other one. (Only a tick that
+          // comes far too soon is passed over: one a little early, after a late one, is drawn, or it would be a stutter.)
+          if (!first && took < 9) {
             raf.current = requestAnimationFrame(frame);
             return;
           }

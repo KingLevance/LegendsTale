@@ -61,7 +61,7 @@ const CHARACTER_OF: Record<UnitKind, CharacterKind> = {
 /** Each kind's attack: which clip, how long it plays, and whether the whole body swings (or only the arms). */
 const ATTACK: Record<UnitKind, { clip: string; hit: number; whole: boolean }> = {
   soldier: { clip: '1H_Melee_Attack_Chop', hit: 0.45, whole: false },
-  archer: { clip: '2H_Ranged_Shoot', hit: 0.5, whole: false },
+  archer: { clip: '1H_Ranged_Shoot', hit: 0.5, whole: false },
   brute: { clip: '2H_Melee_Attack_Slice', hit: 0.45, whole: true },
   fiend: { clip: '1H_Melee_Attack_Slice_Diagonal', hit: 0.45, whole: false },
   spitter: { clip: 'Spellcast_Shoot', hit: 0.45, whole: false },

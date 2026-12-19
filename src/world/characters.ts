@@ -795,11 +795,16 @@ function shield(color: string) {
 }
 
 function crossbow() {
+  // Built along +y, the way it shoots: the stock, the bolt lying along its top (-x, which is up as it's held), and the
+  // bow across its front, lying flat (in the y-z plane), its tips swept back toward the archer.
   const g = new THREE.Group();
   g.add(piece(shape('stock', () => new RoundedBoxGeometry(0.14, 1.1, 0.16, 3, 0.05)), wood(), 0, 0.35, 0));
-  const arms = piece(shape('bow-arms', () => new THREE.TorusGeometry(0.6, 0.045, 10, 24, Math.PI * 0.8).rotateZ(Math.PI * 0.1)), dark(), 0, 0.75, 0);
-  arms.rotation.x = Math.PI / 2;
-  g.add(arms, piece(shape('bolt', () => new THREE.CylinderGeometry(0.03, 0.03, 1.1, 10).rotateX(Math.PI / 2)), steel(), 0, 0.75, 0));
+  const arms = piece(shape('xbow-prod', () => new THREE.TorusGeometry(0.5, 0.045, 10, 24, Math.PI * 0.8).rotateZ(Math.PI * 0.1)), dark(), 0, 0.42, 0);
+  arms.rotation.y = Math.PI / 2;
+  g.add(arms, piece(shape('xbow-bolt', () => new THREE.CylinderGeometry(0.03, 0.03, 0.95, 10)), steel(), -0.1, 0.5, 0));
+  // (Held at the middle of the stock, where a crossbow's grip is, and a size that clears the ground at the archer's side.)
+  for (const c of g.children) c.position.y -= 0.2;
+  g.scale.setScalar(0.8);
   return g;
 }
 
