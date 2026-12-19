@@ -330,7 +330,9 @@ export interface Character {
   /** The mana sword's blade (scaled along y to light it), if it holds one. */
   blade?: THREE.Group;
   /** Feet: standing, walking, running or in the air (speed in units a second). */
-  locomote(speed: number, airborne: boolean): void;
+  /** The legs' gait for this speed. `how.dir`: going backwards or sideways while facing ahead; `how.idle`: the clip to
+      stand in when still (on guard, say) in place of the usual one. */
+  locomote(speed: number, airborne: boolean, how?: { dir?: 'back' | 'left' | 'right'; idle?: string }): void;
   /** The arms only: a cast or a swing, over this many seconds. */
   gesture(clip: string, duration: number, opts?: { at?: number; fade?: number }): void;
   /** The whole body: a dodge, a fall. `hold` keeps its last frame until release(). */
@@ -520,11 +522,15 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     tipHalo: held.tipHalo,
     casters,
     blade: held.blade,
-    locomote(speed, airborne) {
-      let clip = stance?.idle ?? 'Idle';
+    locomote(speed, airborne, how) {
+      let clip = how?.idle && upper.has(how.idle) ? how.idle : stance?.idle ?? 'Idle';
       let rate = 1;
       if (airborne) clip = 'Jump_Idle';
-      else if (speed > 3.2) {
+      else if (how?.dir && speed > 0.4) {
+        // (Facing one way and going another: a shuffle, whatever the pace.)
+        clip = how.dir === 'back' ? 'Walking_Backwards' : how.dir === 'left' ? 'Running_Strafe_Left' : 'Running_Strafe_Right';
+        rate = Math.min(1.4, Math.max(0.55, speed / (how.dir === 'back' ? BASE_SPEED.walk : BASE_SPEED.run * 0.6) / (opts.scale ?? 1)));
+      } else if (speed > 3.2) {
         clip = 'Running_A';
         rate = Math.min(1.6, Math.max(0.7, speed / BASE_SPEED.run / (opts.scale ?? 1)));
       } else if (speed > 0.4) {

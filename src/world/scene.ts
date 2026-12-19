@@ -94,7 +94,14 @@ const ATTACK: Record<UnitKind, { clip: string; hit: number; whole: boolean }> = 
 /** Swordsmen don't throw the same blow every time: chop, slash, cut across, thrust. */
 const SWINGS = ['1H_Melee_Attack_Chop', '1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Stab'];
 const VARIED: Partial<Record<UnitKind, boolean>> = { soldier: true, fiend: true };
-const WINDUP: Record<UnitKind, number> = { soldier: 0.5, archer: 0.7, brute: 0.5, fiend: 0.5, spitter: 0.7, boss: 1.2 };
+/** The other blows of a fight (see `swing` in sim.ts): the quick second of a pair, the heavy one that ends three, and
+    the answer out of a parry. */
+const SECOND: Partial<Record<UnitKind, string>> = { brute: '2H_Melee_Attack_Chop' };
+const HEAVY: Partial<Record<UnitKind, string>> = { soldier: 'Melee_1H_Attack_Jump_Chop', fiend: 'Melee_1H_Attack_Jump_Chop', brute: '2H_Melee_Attack_Spin' };
+const RIPOSTE: Partial<Record<UnitKind, string>> = { soldier: 'Block_Attack', fiend: '1H_Melee_Attack_Stab', brute: '2H_Melee_Attack_Stab' };
+/** How a fighter stands with a foe in front of him and no blow in hand: on guard, not at ease. (Not a champion:
+    his long axe held out at the ready would be through the man in front of him.) */
+const ON_GUARD: Partial<Record<UnitKind, string>> = { soldier: 'Unarmed_Idle', fiend: 'Unarmed_Idle' };
 
 /** The mage's casts: which clip, over how long. */
 const CAST: Record<string, { clip: string; time: number; whole?: boolean }> = {
@@ -232,6 +239,15 @@ interface UnitView {
   /** How many blows it has thrown (so a soldier varies its swings), and its guard last frame (a new parry shows). */
   swings: number;
   guard: number;
+  /** As it was last frame, to see what's new: the blows it had thrown, its guard raised for one coming, a hop aside, a
+      cheer; how many times it has been struck; and where it has got to in being knocked flat (0 on its feet, 1 down,
+      2 getting up). */
+  blows: number;
+  brace: number;
+  dodge: number;
+  cheer: number;
+  hits: number;
+  floored: number;
   /** Its size as built (a special move can shrink it). */
   size: number;
 }
@@ -799,7 +815,7 @@ export class WorldScene {
     // One somebody else has finished with, if there is one.
     v = this.spare.get(`${kind}:${u.team}`)?.pop();
     if (v) {
-      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, fresh: true });
+      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, blows: u.blows, brace: 0, dodge: 0, cheer: 0, floored: 0, fresh: true });
       v.body.ch?.release();
       v.body.root.rotation.set(0, u.yaw, 0);
       this.scene.add(v.body.root);
@@ -834,7 +850,7 @@ export class WorldScene {
         if (!root.userData.rest) update();
       };
     }
-    return { body, fresh: true, state: '', flash: 0, deadFor: 0, frameSkip: seed % 3, pendingDt: 0, swings: 0, guard: 0, size: body.root.scale.x };
+    return { body, fresh: true, state: '', flash: 0, deadFor: 0, frameSkip: seed % 3, pendingDt: 0, swings: 0, guard: 0, blows: 0, brace: 0, dodge: 0, cheer: 0, hits: 0, floored: 0, size: body.root.scale.x };
   }
 
   /** A battle: every figure it will need near you made now, while the loading screen is up, and the far ranks' poses
@@ -1837,7 +1853,7 @@ export class WorldScene {
       const gone = !ch || v.deadFor > 3.2;
       body.root.visible = !gone;
       if (ch && !gone) {
-        if (v.state !== 'dead') ch.whole('Death_A', 0.8, true);
+        if (v.state !== 'dead') ch.whole(u.uid % 2 ? 'Death_B' : 'Death_A', 0.8, true);
         // (Thrown by a special move, they fly before they lie.)
         body.root.position.set(u.x, u.y - Math.max(0, v.deadFor - 2.2) * 1.2 * u.def.scale, u.z);
         body.root.rotation.x = u.air > 0 ? -Math.min(1.2, u.air * 0.25) : 0;
@@ -1856,26 +1872,66 @@ export class WorldScene {
     if (ch) {
       if (v.state === 'dead') {
         v.deadFor = 0;
+        v.floored = 0;
         ch.release();
       }
-      if (u.state === 'windup' && v.state !== 'windup') {
-        const a = ATTACK[u.def.kind];
-        const time = WINDUP[u.def.kind] / a.hit;
-        const clip = VARIED[u.def.kind] ? SWINGS[(v.swings++ + u.uid) % SWINGS.length] : a.clip;
-        // Feet planted, the whole body goes into the blow; on the move, just the arms.
-        if (a.whole || !u.moving) ch.whole(clip, time);
+      const kind = u.def.kind;
+      // Knocked flat (or thrown, and down in a heap): on its back, then up again.
+      const flat = u.down > 0 || u.air > 0.5;
+      if (flat && v.floored === 0) {
+        // (Off its feet where it stood, it goes down; out of the air, it's down already.)
+        if (u.air > 0.5 || v.state === '') ch.whole('Lie_Idle', 1, true);
+        else ch.whole('Lie_Down', 0.4, true);
+        v.floored = 1;
+      } else if (v.floored === 1 && u.air <= 0 && u.down < 0.62) {
+        ch.whole('Lie_StandUp', Math.max(0.3, u.down), false);
+        v.floored = 2;
+      } else if (v.floored === 2 && u.down <= 0) v.floored = 0;
+      if (v.floored) {
+        // (Nothing else shows while it's down.)
+      } else if (u.state === 'windup' && (u.blows !== v.blows || v.state !== 'windup')) {
+        const a = ATTACK[kind];
+        // (From now to the blow landing: a quick one is quicker, a heavy one slower.)
+        const time = Math.max(0.2, Math.min(u.timer, 2)) / a.hit;
+        let clip = VARIED[kind] ? SWINGS[(v.swings++ + u.uid) % SWINGS.length] : a.clip;
+        if (u.swing === 1) clip = SECOND[kind] ?? clip;
+        else if (u.swing === 2) clip = HEAVY[kind] ?? clip;
+        else if (u.swing === 3) clip = RIPOSTE[kind] ?? clip;
+        // Feet planted (or the whole of him in it, for a heavy one), the body goes into the blow; stepping in, just the arms.
+        if (a.whole || u.swing === 2 || !u.moving) ch.whole(clip, time);
         else ch.gesture(clip, time);
-        if (dt > 0) this.sound(u.def.ranged ? (u.def.kind === 'archer' ? 'bow' : 'cast_whoosh') : a.whole ? 'swing_heavy' : 'swing', u.x, u.z, 18, 0.7);
+        if (dt > 0) this.sound(u.def.ranged ? (kind === 'archer' ? 'bow' : 'cast_whoosh') : a.whole || u.swing === 2 ? 'swing_heavy' : 'swing', u.x, u.z, 18, 0.7);
       } else if (u.guard > v.guard + 0.05) {
-        // Caught it: shield (or blade) up, and a clang of sparks where the blow met it.
-        ch.whole('Block', 0.45);
+        // Caught it: the blow lands on shield (or blade), and a clang of sparks where it met.
+        ch.whole('Block_Hit', 0.4);
         if (dt > 0 && dist < 40) this.clash(u, true);
+      } else if (u.dodge > 0 && v.dodge <= 0) {
+        // A hop out of the way: back, or to one side, as it's going.
+        const fwd = u.dodgeX * Math.sin(u.yaw) + u.dodgeZ * Math.cos(u.yaw);
+        const left = u.dodgeX * Math.cos(u.yaw) - u.dodgeZ * Math.sin(u.yaw);
+        ch.whole(Math.abs(fwd) >= Math.abs(left) ? (fwd < 0 ? 'Dodge_Backward' : 'Dodge_Forward') : left > 0 ? 'Dodge_Left' : 'Dodge_Right', 0.4);
       } else if (u.flash > v.flash + 0.05 && u.state !== 'windup') {
-        // Struck: rocked back.
-        ch.whole('Hit_A', 0.35);
+        // Struck: rocked back (not the same way every time).
+        ch.whole(v.hits++ % 2 ? 'Hit_B' : 'Hit_A', 0.35);
         if (dt > 0 && dist < 40) this.clash(u, false);
+      } else if (u.brace > 0 && v.brace <= 0) {
+        // Sees it coming: guard up, and held there until it lands.
+        ch.whole('Blocking', u.brace + 0.2, true);
+      } else if (u.brace <= 0 && v.brace > 0 && u.guard <= 0) ch.release();
+      else if (u.cheer > 0 && v.cheer <= 0 && !ch.busy()) ch.gesture('Cheer', 0.9);
+      // Its feet: forward as a rule; but squared up to a foe and stepping round him, or giving ground, it goes sideways
+      // or backwards without turning its back.
+      const speed = u.moving ? Math.hypot(u.vx, u.vz) : 0;
+      let dir: 'back' | 'left' | 'right' | undefined;
+      if (speed > 0.4) {
+        const fwd = (u.vx * Math.sin(u.yaw) + u.vz * Math.cos(u.yaw)) / speed;
+        const left = (u.vx * Math.cos(u.yaw) - u.vz * Math.sin(u.yaw)) / speed;
+        if (fwd < -0.5) dir = 'back';
+        else if (Math.abs(left) > 0.75) dir = left > 0 ? 'left' : 'right';
       }
-      ch.locomote(u.moving ? Math.hypot(u.vx, u.vz) : 0, false);
+      const foe = u.target;
+      const engaged = !u.def.ranged && foe && (foe === 'player' ? dist < 9 : (foe.x - u.x) * (foe.x - u.x) + (foe.z - u.z) * (foe.z - u.z) < 64);
+      ch.locomote(speed, false, { dir, idle: engaged ? ON_GUARD[kind] : undefined });
       // Only the nearest few move every frame: the rest of those close by every other one (half on each frame), and
       // on the frame between a figure is left just as it was: not animated, and not placed. Further off, every third
       // frame; across the field, every sixth.
@@ -1899,6 +1955,10 @@ export class WorldScene {
     v.state = u.state;
     v.flash = u.flash;
     v.guard = u.guard;
+    v.blows = u.blows;
+    v.brace = u.brace;
+    v.dodge = u.dodge;
+    v.cheer = u.cheer;
     // One of theirs winding up a blow at you glows a warning (the rest of the war doesn't flicker with it).
     const warn = u.state === 'windup' && u.team === 1 && (u.target === 'player' || u.def.kind === 'boss');
     for (const m of body.flash) {

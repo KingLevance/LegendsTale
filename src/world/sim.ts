@@ -265,6 +265,27 @@ export interface Unit {
   hang: number;
   kvx: number;
   kvz: number;
+  /** Swordplay (see stepUnit). Which blow the one it's winding up is: 0 a plain one, 1 the quick second of a pair, 2 a
+      heavy one that puts a man on his back, 3 the answer out of a parry. `blows` counts them (so the scene can tell a
+      new one from the last), and `chain` is how many more are to follow this one without a pause. */
+  swing: number;
+  blows: number;
+  chain: number;
+  /** What the foe it's striking at will do about it, settled as the blow starts so both can play their part: 0 take
+      it (or not be there), 1 catch it on shield or blade, 2 hop back out of its way (3 once he has, and it cuts air). */
+  fate: number;
+  /** Seconds left with its guard up, waiting for a blow it has seen coming. */
+  brace: number;
+  /** Seconds left on its back (knocked flat, or landed from a throw) before it's on its feet again. */
+  down: number;
+  /** Footwork between blows: seconds left of a step to the side of its foe (-2 once it has had this pause's), and
+      which way (-1, 1). */
+  shift: number;
+  shiftDir: number;
+  /** Its next blow answers one it has just caught (a riposte). */
+  riposte: boolean;
+  /** Seconds left of crowing over a foe it has just cut down. */
+  cheer: number;
 }
 
 export interface Projectile {
@@ -568,6 +589,16 @@ function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, s
     chargeCd: 2,
     summoned: false,
     stun: 0,
+    swing: 0,
+    blows: 0,
+    chain: 0,
+    fate: 0,
+    brace: 0,
+    down: 0,
+    shift: 0,
+    shiftDir: 1,
+    riposte: false,
+    cheer: 0,
     air: 0,
     vy: 0,
     hang: 0,
@@ -1702,7 +1733,8 @@ function land(sim: Sim, stats: BattleStats, back = false) {
     damageUnit(sim, u, damage * (1 - 0.5 * Math.min(1, d / LAND_RADIUS)), true, 'arcane');
     if ((u.state as UnitState) === 'dead' || u.def.kind === 'boss') continue;
     const push = LAND_RADIUS + 1.5 - d;
-    moveBody(sim.arena, u, (dx / (d || 1)) * push, (dz / (d || 1)) * push, 0.45 * u.def.scale);
+    // (In short steps, so a rock in the way stops it there instead of holding it where it stood.)
+    for (let k = 0; k < 4; k++) moveBody(sim.arena, u, ((dx / (d || 1)) * push) / 4, ((dz / (d || 1)) * push) / 4, 0.45 * u.def.scale);
     u.y = sim.arena.heightAt(u.x, u.z);
     u.stun = 1.1;
     u.state = 'move';
@@ -2184,41 +2216,80 @@ const PARRY: Partial<Record<UnitKind, number>> = { soldier: 0.35, brute: 0.25, f
     little harm, and is barely moved) or is rocked back a step. */
 /** How long a fighter draws back before a blow. */
 const WINDUP_TIME = 0.5;
+/** A fight between two soldiers is more than swing, wait, swing. A blow may be the first of two or three (`COMBO`: the
+    chance of each further one), the last of three a heavy one that floors whoever it lands on. The one struck at sees
+    it coming: he may catch it (PARRY), or hop back so it cuts air (`EVADE`), and either leaves him the opening. And
+    between blows they shift round each other rather than stand and wait. */
+const COMBO: Partial<Record<UnitKind, number>> = { soldier: 0.38, fiend: 0.3, brute: 0.3 };
+const EVADE: Partial<Record<UnitKind, number>> = { soldier: 0.14, fiend: 0.22, archer: 0.3, spitter: 0.2 };
+/** How long each blow takes to land from its start, as a share of the kind's usual windup: plain, quick, heavy, riposte. */
+const SWING_TIME = [1, 0.66, 1.3, 0.6];
+/** Flat on its back for this long (the last part of it getting up). */
+const DOWN_TIME = 1.5;
+/** Blows between soldiers come thick and fast, so each counts for less than its figure (the same harm over time as
+    when they took turns at a walk). */
+const MELEE_PACE = 0.72;
+/** How far apart two fighters stand to trade blows, as a share of the striker's reach: room to swing a sword in. */
+const FIGHT_AT = 0.76;
+/** Who can be knocked flat. */
+const floors = (u: Unit) => u.def.kind !== 'boss' && u.def.kind !== 'brute';
 /** Swordplay as an exchange rather than two fighters hacking at once: the one struck answers after a beat (sooner if
     it caught the blow, later if it reels), and the striker holds off, guard up, until that answer has come. Returns how
     long the striker should wait before its next blow (0: no exchange, as when the foe was busy with someone else). */
 function answer(sim: Sim, u: Unit, t: Unit, parried: boolean): number {
-  if (t.state === 'dead' || t.def.ranged || (t.target !== u && t.target !== null) || t.state === 'windup' || duelling(sim, u)) return 0;
-  const beat = parried ? 0.3 + sim.random() * 0.2 : 0.55 + sim.random() * 0.25;
+  if (t.state === 'dead' || t.def.ranged || (t.target !== u && t.target !== null) || t.state === 'windup' || t.down > 0 || duelling(sim, u)) return 0;
+  // (A blow that lands rocks him back first, see strike: this is the wait after that.)
+  const beat = parried ? 0.06 + sim.random() * 0.14 : 0.04 + sim.random() * 0.16;
   t.state = 'recover';
   t.timer = beat;
   t.target = u;
+  t.riposte = parried;
   // (The answer: its windup, the blow landing, then a moment to see it land.)
-  return beat + WINDUP_TIME + 0.35 + sim.random() * 0.3;
+  return beat + (parried ? WINDUP_TIME * SWING_TIME[3] : 0.28 + WINDUP_TIME) + 0.12 + sim.random() * 0.2;
 }
 
 function strike(sim: Sim, u: Unit, t: Unit, td: number): number {
   const d = td || 1;
   const dx = (t.x - u.x) / d;
   const dz = (t.z - u.z) / d;
-  if (td > u.def.range * 0.6) moveBody(sim.arena, u, dx * 0.3, dz * 0.3, 0.45 * u.def.scale);
+  // (A last half-step into it, if he's at the end of his reach: never so close they're on top of each other.)
+  if (td > u.def.range * 0.9) moveBody(sim.arena, u, dx * Math.min(0.3, td - u.def.range * 0.8), dz * Math.min(0.3, td - u.def.range * 0.8), 0.45 * u.def.scale);
   const facing = Math.cos(t.yaw - Math.atan2(u.x - t.x, u.z - t.z)) > 0.5;
   // (The pair in the opening shot: that fight is for show. Two blows caught, shield or blade, then one that lands and
   // rocks him back; neither falls, see damageUnit.)
   const staged = duelling(sim, u) === t;
-  const caught = staged ? (sim.duelBlows = (sim.duelBlows ?? 0) + 1) % 3 !== 0 : facing && t.state !== 'windup' && t.stun <= 0 && sim.random() < (PARRY[t.def.kind] ?? 0);
+  // (Whether it's caught was settled as the blow began, see startAttack: he has had his guard up for it since.)
+  const caught = staged ? (sim.duelBlows = (sim.duelBlows ?? 0) + 1) % 3 !== 0 : u.fate === 1 && facing && t.state !== 'windup' && t.stun <= 0 && t.down <= 0;
+  const heavy = u.swing === 2;
+  const last = u.chain <= 0;
+  t.brace = 0;
   if (caught) {
     t.guard = 0.45;
-    damageUnit(sim, t, u.damage * 0.2, false, 'arrow');
-    moveBody(sim.arena, t, dx * 0.15, dz * 0.15, 0.45 * t.def.scale);
+    damageUnit(sim, t, u.damage * MELEE_PACE * (heavy ? 0.35 : 0.2), false, 'arrow');
+    moveBody(sim.arena, t, dx * (heavy ? 0.5 : 0.15), dz * (heavy ? 0.5 : 0.15), 0.45 * t.def.scale);
+    // (Caught, the rest of what was coming is off: it's the other one's turn.)
+    u.chain = 0;
     return answer(sim, u, t, true);
   }
-  damageUnit(sim, t, u.damage, false, 'arrow');
-  if (t.state === 'dead') return 0;
-  if (t.def.kind !== 'boss') moveBody(sim.arena, t, dx * 0.45, dz * 0.45, 0.45 * t.def.scale);
+  damageUnit(sim, t, u.damage * MELEE_PACE * (heavy ? 1.5 : u.swing === 1 ? 0.8 : 1), false, 'arrow');
+  if (t.state === 'dead') {
+    // (Cut down: a moment to crow about it, now and then.)
+    u.chain = 0;
+    if (!staged && sim.random() < 0.4) u.cheer = 0.9;
+    return 0;
+  }
+  if (t.def.kind !== 'boss') moveBody(sim.arena, t, dx * (heavy ? 1.3 : 0.45), dz * (heavy ? 1.3 : 0.45), 0.45 * t.def.scale);
+  if (heavy && floors(t) && !duelling(sim, t)) {
+    // A heavy one home: flat on his back, and a while getting up.
+    t.down = DOWN_TIME;
+    t.state = 'move';
+    // (And the one who threw it has put everything into it: he's a while gathering himself too, so it's no free kill.)
+    return DOWN_TIME - WINDUP_TIME + 0.1;
+  }
   // (Rocked back a moment by it: a champion barely, a Warlord not at all.)
   if (t.def.kind !== 'boss' && !duelling(sim, t)) t.stun = Math.max(t.stun, t.def.kind === 'brute' ? 0.12 : 0.28);
-  return answer(sim, u, t, false);
+  // (More to come: he gets no answer in until it has.)
+  return last ? answer(sim, u, t, false) : 0;
 }
 
 /** The opening shot of the first drop is about one fight: the soldier it's seen through and the foe in front of him.
@@ -2262,10 +2333,41 @@ function keepClear(sim: Sim, pair: [Unit, Unit], dt: number, at = false) {
   }
 }
 
-function startAttack(u: Unit, tx: number, tz: number, windup: number) {
+function startAttack(u: Unit, tx: number, tz: number, windup: number, swing = 0) {
   u.state = 'windup';
-  u.timer = windup;
+  u.swing = swing;
+  u.timer = windup * SWING_TIME[swing];
+  u.blows++;
+  u.fate = 0;
+  u.shift = 0;
   u.yaw = Math.atan2(tx - u.x, tz - u.z);
+}
+
+/** A soldier's blow at another: which it is (and what's to follow), and what the other will do about it. */
+function openAttack(sim: Sim, u: Unit, t: Unit | 'player', tx: number, tz: number) {
+  const more = COMBO[u.def.kind] ?? 0;
+  // (An answer out of a parry is one quick blow. Otherwise: one, or two, or two and a heavy one to finish.)
+  const riposte = u.riposte;
+  u.riposte = false;
+  u.chain = riposte ? 0 : sim.random() < more ? (sim.random() < 0.45 ? 2 : 1) : 0;
+  // (And now and then, from those who throw them, the heavy one on its own: everything behind one great swing.)
+  const lone = !riposte && u.chain === 0 && more > 0 && sim.random() < 0.12;
+  startAttack(u, tx, tz, WINDUP_TIME, riposte ? 3 : lone ? 2 : 0);
+  if (t !== 'player') foresee(sim, u, t);
+}
+
+/** The one struck at sees it coming and makes up his mind: guard up to catch it, a hop back out of reach, or neither. */
+function foresee(sim: Sim, u: Unit, t: Unit) {
+  u.fate = 0;
+  if (duelling(sim, u) || t.state === 'dead' || t.state === 'windup' || t.stun > 0 || t.down > 0 || t.air > 0 || (t.frozen ?? 0) > 0) return;
+  // (Only one who's looking his way; and a heavy blow is harder to turn, a quick second one harder to see.)
+  if (Math.cos(t.yaw - Math.atan2(u.x - t.x, u.z - t.z)) <= 0.5) return;
+  const r = sim.random();
+  const parry = (PARRY[t.def.kind] ?? 0) * (u.swing === 2 ? 0.6 : u.swing === 1 ? 0.7 : 1);
+  if (r < parry) {
+    u.fate = 1;
+    t.brace = u.timer + 0.12;
+  } else if (r < parry + (EVADE[t.def.kind] ?? 0) && t.dodgeCd <= 0) u.fate = 2;
 }
 
 function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<Unit | 'player', number>, tac: Tactics) {
@@ -2279,6 +2381,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   u.chargeCd = Math.max(0, u.chargeCd - dt);
   u.regroupCd = Math.max(0, u.regroupCd - dt);
   u.guard = Math.max(0, u.guard - dt);
+  u.cheer = Math.max(0, u.cheer - dt);
   u.moving = false;
   // Thrown by a special move: up, hanging at the top, and down, carried along; then reeling for a moment.
   if (u.air > 0 || u.vy > 0) {
@@ -2294,7 +2397,13 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     u.y = arena.heightAt(u.x, u.z) + u.air;
     if (u.air === 0) {
       u.vy = u.kvx = u.kvz = u.hang = 0;
-      if (u.state !== 'dead') u.stun = Math.max(u.stun, 0.6);
+      // (Down in a heap, and a moment getting up: a champion or a Warlord only staggers.)
+      if (u.state !== 'dead') {
+        if (floors(u) && !duelling(sim, u)) {
+          u.down = Math.max(u.down, DOWN_TIME * 0.8);
+          u.state = 'move';
+        } else u.stun = Math.max(u.stun, 0.6);
+      }
     }
     return;
   }
@@ -2329,18 +2438,36 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     return done();
   }
 
-  // --- Knocked reeling: nothing at all until it passes.
+  // --- Knocked reeling, or flat on its back: nothing at all until it passes.
+  if (u.down > 0) {
+    u.down -= dt;
+    u.brace = u.chain = 0;
+    return done();
+  }
   if (u.stun > 0) {
     u.stun -= dt;
+    u.brace = u.chain = 0;
+    return done();
+  }
+
+  // --- Guard up for a blow it has seen coming: squared up to whoever is throwing it, and nothing else.
+  if (u.brace > 0 && u.state !== 'windup') {
+    u.brace -= dt;
+    const at = u.target;
+    if (at && at !== 'player' && at.state === 'windup') u.yaw = Math.atan2(at.x - u.x, at.z - u.z);
+    else if (!at || at === 'player' || at.state === 'dead') u.brace = 0;
+    if (u.state === 'recover') u.timer -= dt;
     return done();
   }
 
   // --- Mid-dodge: a quick hop aside, and nothing else.
   dodgeMissiles(sim, u);
   if (u.dodge > 0) {
+    // (No further than the hop is long, however coarsely a far-off soldier's time is counted.)
+    const hop = Math.min(dt, u.dodge);
     u.dodge -= dt;
     if (u.state === 'recover') u.timer -= dt;
-    const v = u.def.speed * 2.4 * (u.slow > 0 ? 0.6 : 1) * dt;
+    const v = u.def.speed * 2.4 * (u.slow > 0 ? 0.6 : 1) * hop;
     moveBody(arena, u, u.dodgeX * v, u.dodgeZ * v, radius);
     u.moving = true;
     return done();
@@ -2379,6 +2506,30 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   if (u.state === 'windup') {
     u.timer -= dt;
     if (t) u.yaw = Math.atan2(tx - u.x, tz - u.z);
+    if (t && !u.def.ranged && !boss && t !== 'player') {
+      // A blow is thrown stepping in, not from where one happened to be standing.
+      if (td > reach * FIGHT_AT) {
+        const v = Math.min(td - reach * FIGHT_AT, u.def.speed * 0.7 * (u.slow > 0 ? 0.5 : 1) * dt);
+        moveBody(arena, u, ((tx - u.x) / td) * v, ((tz - u.z) / td) * v, radius);
+        u.moving = true;
+      }
+      // (And the one who means to slip it goes just as it comes in.)
+      if (u.fate === 2 && u.timer < 0.17 && t.dodge <= 0 && t.state !== 'windup' && t.stun <= 0 && t.down <= 0) {
+        u.fate = 3;
+        const side = (t.uid + t.blows) % 3 === 0 ? (t.uid % 2 ? 0.8 : -0.8) : 0;
+        const bx = (t.x - u.x) / (td || 1);
+        const bz = (t.z - u.z) / (td || 1);
+        const n = Math.hypot(bx - bz * side, bz + bx * side) || 1;
+        t.dodge = 0.11;
+        t.dodgeX = (bx - bz * side) / n;
+        t.dodgeZ = (bz + bx * side) / n;
+        t.dodgeCd = 2.2 + sim.random() * 1.5;
+        t.yaw = Math.atan2(u.x - t.x, u.z - t.z);
+        // (Slipped: the opening is his.)
+        if (t.state === 'recover') t.timer = Math.min(t.timer, 0.35);
+        u.chain = 0;
+      }
+    }
     if (u.timer <= 0) {
       if (t) {
         if (u.def.ranged) {
@@ -2391,11 +2542,19 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
           shoot(sim, u.team, false, from, to, 32, u.damage, 0, u.def.kind === 'spitter' ? 'spit' : 'arrow', 0.16).owner = u.uid;
         } else if (boss) {
           burst(sim, u.team, false, u.x, u.y + 0.3, u.z, 6, u.damage, 'fire', stats);
-        } else if (td < reach + 0.8) {
+        } else if (td < reach + 0.8 && u.fate !== 3) {
           if (t === 'player') damagePlayer(sim, u.damage, stats);
           else hold = strike(sim, u, t, td);
+        } else u.chain = 0; // (cut air: out of reach by now, or slipped)
+        // One blow into the next, while there's more to come and somebody still there to take it.
+        if (u.chain > 0 && t !== 'player' && t.state !== 'dead' && !duelling(sim, u, tac.duel)) {
+          u.chain--;
+          startAttack(u, tx, tz, WINDUP_TIME, u.chain === 0 && u.swing === 1 ? 2 : 1);
+          foresee(sim, u, t);
+          return;
         }
       }
+      u.chain = 0;
       u.state = 'recover';
       // (Give or take a little, so a fight isn't two fighters swinging in time with each other.)
       u.timer = u.def.rate * (u.slow > 0 ? 1.5 : 1) * (0.6 + sim.random() * 0.8);
@@ -2542,8 +2701,12 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   }
 
   // --- Fighters: close in from an angle so a crowd fans out round its foe, and strike when in reach.
-  if (ready && td <= reach) {
-    startAttack(u, tx, tz, boss ? 1.2 : WINDUP_TIME);
+  // (But not into a blow that's already on its way to him: he sees that one out first, and then it's his turn. It's
+  // two fighters hacking at each other at the same moment that makes a fight look like nobody's in it.)
+  const theirs = !boss && t !== null && t !== 'player' && t.state === 'windup' && t.target === u && !t.def.ranged && (u.every ?? 1) === 1;
+  if (ready && td <= reach && !theirs) {
+    if (boss) startAttack(u, tx, tz, 1.2);
+    else openAttack(sim, u, t, tx, tz);
     return done();
   }
   if (boss && ready && td > 6 && td < 18 && u.chargeCd === 0) {
@@ -2573,9 +2736,31 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     const runaway = b.contract.kind === 'raid' && u.team === 1 && t === 'player' && td > 14 && tac.pack - td > PACK_SLACK;
     walk(sim, u, ax, az, reach * 0.9, runaway ? 0.35 : 1, dt);
   } else if (td <= reach) {
-    // In reach, between blows: feet planted, squared up to them, waiting for the next opening (a step back if they're
-    // right on top of it). No jogging round each other mid-fight.
-    if (td < reach * 0.45) walk(sim, u, u.x - ((tx - u.x) / (td || 1)) * 2, u.z - ((tz - u.z) / (td || 1)) * 2, 0, 0.4, dt);
+    // In reach, between blows: squared up to them, waiting for the next opening. A step back if they're right on top
+    // of it; and now and then one quick step to the side, eyes on the foe, looking for a way in (a single step, feet
+    // planted again after it: not jogging round each other).
+    const nx = (tx - u.x) / (td || 1);
+    const nz = (tz - u.z) / (td || 1);
+    if (td < reach * (FIGHT_AT - 0.14)) {
+      moveBody(arena, u, -nx * u.def.speed * 0.4 * dt, -nz * u.def.speed * 0.4 * dt, radius);
+      u.moving = true;
+    } else if (!boss && t !== 'player' && (u.every ?? 1) === 1) {
+      if (u.shift > 0) {
+        u.shift -= dt;
+        if (u.shift <= 0) u.shift = -2;
+        // (Round them, and easing out towards arm's length if it has got in close.)
+        const out = td < reach * FIGHT_AT ? -0.5 : 0;
+        const v = u.def.speed * 0.42 * (u.slow > 0 ? 0.5 : 1) * dt;
+        const got = moveBody(arena, u, (-nz * u.shiftDir + nx * out) * v, (nx * u.shiftDir + nz * out) * v, radius);
+        if (got < v * 0.4) u.shiftDir = -u.shiftDir;
+        u.moving = true;
+      } else if (u.shift > -1 && u.state === 'recover' && u.timer > 0.45) {
+        // (Once in a pause, perhaps; then feet planted until the next.)
+        u.shift = sim.random() < 0.4 ? Math.min(u.timer - 0.25, 0.22 + sim.random() * 0.16) : 0;
+        if (u.shift > 0 && sim.random() < 0.4) u.shiftDir = -u.shiftDir;
+        if (u.shift <= 0) u.shift = -2;
+      } else if (u.state !== 'recover') u.shift = 0;
+    }
     u.yaw = Math.atan2(tx - u.x, tz - u.z);
   } else {
     const bearing = Math.atan2(u.x - tx, u.z - tz) + ((u.uid % 5) - 2) * 0.35;

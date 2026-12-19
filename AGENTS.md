@@ -77,6 +77,12 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   and strikes shared out over a crowd (`share`). A new spell needs: its id in `SpellId`, a row in `SPELLS`, an Act of
   that id, a `CAST` clip in `scene.ts`, and an icon (`scripts/make-icons.cjs`, registered in `src/ui/Icon.tsx`).
   `spells.test.ts` holds each one to roughly its listed worth, so a retune that doubles a spell fails there.
+- Soldiers' fights are exchanges (see `openAttack`, `foresee`, `strike` and `answer` in `sim.ts`): what the one struck
+  at will do (take it, parry, hop back) is settled as the blow starts (`fate`), so both can act it out; blows chain
+  (`chain`, `swing`), a heavy one floors (`down`), and nobody starts a swing into one already coming at him. The
+  scene picks clips from those fields in `drawUnit` (`HEAVY`, `RIPOSTE`, `ON_GUARD`...). `MELEE_PACE` scales the harm
+  so armies still wear each other down at the old rate: if the rhythm changes, check an unattended battle and the bot
+  test still come out about the same. To judge a change, film a pair in the browser and look at the frames.
 - Characters are KayKit models (`assets/models/a_*.glb`): JPEG textures only (decoded in JS by `models.ts`, since a
   phone's GL view has no image decoder), loaded before the world starts. If one fails, `scene.ts` falls back to the
   simple figures in `art.ts`. Cloth colour comes from swatches in the texture (`DYE_AREAS` in `characters.ts`).

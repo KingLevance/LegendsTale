@@ -683,16 +683,22 @@ describe('fighting as an army', () => {
     for (const u of [a, e]) Object.assign(u, { hp: 1e5, maxHp: 1e5 });
     Object.assign(a, { x: 0, z: 0, yaw: Math.PI });
     Object.assign(e, { x: 0, z: -1.6, yaw: 0 });
+    // (Seen from close by: far-off fights are worked out more coarsely.)
+    Object.assign(sim.player, { x: 0, z: 8 });
     let between = 0;
     let shuffling = 0;
     let parries = 0;
     let swings = 0;
+    let turned = 0;
     for (let i = 0; i < 30 * 12; i++) {
-      const was = [a.guard, e.guard, a.state, e.state];
+      const was = [a.guard, e.guard, a.blows, e.blows];
+      const bearing = Math.atan2(a.x - e.x, a.z - e.z);
       step(sim, makeInput(), stats, loadout, 1 / 30);
+      const by = Math.atan2(a.x - e.x, a.z - e.z) - bearing;
+      turned += Math.abs(Math.atan2(Math.sin(by), Math.cos(by)));
       for (const [j, u] of [a, e].entries()) {
         if (u.guard > (was[j] as number)) parries++;
-        if (u.state === 'windup' && was[j + 2] !== 'windup') swings++;
+        if (u.blows !== was[j + 2]) swings++;
         if (u.state === 'recover' && Math.hypot(a.x - e.x, a.z - e.z) <= u.def.range + 0.4) {
           between++;
           if (u.moving) shuffling++;
@@ -701,10 +707,98 @@ describe('fighting as an army', () => {
     }
     expect(swings).toBeGreaterThan(8);
     expect(between).toBeGreaterThan(100);
-    // Between blows they hold their ground (bar the odd step back when pressed too close).
-    expect(shuffling / between).toBeLessThan(0.1);
+    // Between blows they hold their ground (bar the odd step to the side, or back when pressed too close): on their
+    // feet a fifth of the time at most, and the pair of them come round by well under a full turn in all that time.
+    expect(shuffling / between).toBeLessThan(0.2);
+    expect(turned).toBeLessThan(Math.PI);
     expect(parries).toBeGreaterThan(0);
     expect(parries).toBeLessThan(swings);
+  });
+
+  /** A soldier of ours and one of theirs face to face, everyone else out of it, and close enough to you that their
+      fight is worked out in full. */
+  const pairUp = (theirs: Unit['def']['kind'] = 'soldier') => {
+    const sim = makeBattleSim('border', 8, stats);
+    sim.player.travel = { kind: 'away', t: 0, amount: 0, x0: 0, z0: 0 };
+    const a = sim.units.find((u) => u.team === 0 && u.def.kind === 'soldier')!;
+    const e = sim.units.find((u) => u.team === 1 && u.def.kind === theirs)!;
+    for (const u of sim.units) if (u !== a && u !== e) Object.assign(u, { state: 'dead', timer: 999 });
+    for (const u of [a, e]) Object.assign(u, { hp: 1e5, maxHp: 1e5 });
+    Object.assign(a, { x: 0, z: 0, yaw: Math.PI, target: e, retarget: 9 });
+    Object.assign(e, { x: 0, z: -1.7, yaw: 0, target: a, retarget: 9 });
+    Object.assign(sim.player, { x: 0, z: 8 });
+    return { sim, a, e };
+  };
+  /** `a` a moment from landing a blow on `e`, who stands waiting: which blow (see `swing`), how many are to follow it,
+      and what `e` has made up his mind to do about it (see `fate`). */
+  const blow = (a: Unit, e: Unit, swing: number, fate: number, chain = 0, timer = 0.05) => {
+    Object.assign(a, { state: 'windup', timer, swing, fate, chain });
+    Object.assign(e, { state: 'recover', timer: 3, brace: fate === 1 ? timer + 0.12 : 0, dodgeCd: 0 });
+  };
+
+  it('a heavy blow puts a soldier on his back for a moment (no free kill for whoever threw it); a champion keeps his feet', () => {
+    const { sim, a, e } = pairUp();
+    blow(a, e, 2, 0);
+    run(sim, makeInput(), 0.2);
+    expect(e.hp).toBeLessThan(1e5 - a.damage);
+    expect(e.down).toBeGreaterThan(1);
+    // Down, he does nothing; and he's getting up before the next blow can land.
+    const hp = e.hp;
+    for (let i = 0; i < 39; i++) {
+      step(sim, makeInput(), stats, loadout, 1 / 30);
+      expect(e.state).not.toBe('windup');
+    }
+    expect(e.hp).toBe(hp);
+    run(sim, makeInput(), 0.3);
+    expect(e.down).toBeLessThanOrEqual(0);
+    // Thrown in the air, he lands in a heap as well.
+    Object.assign(e, { air: 2, vy: 0, down: 0, stun: 0 });
+    run(sim, makeInput(), 1.5);
+    expect(e.air).toBe(0);
+    expect(e.down).toBeGreaterThan(0);
+
+    const big = pairUp('brute');
+    blow(big.a, big.e, 2, 0);
+    run(big.sim, makeInput(), 0.2);
+    expect(big.e.hp).toBeLessThan(1e5);
+    expect(big.e.down).toBe(0);
+  });
+
+  it('a blow seen coming is caught on the shield and answered at once; or slipped, and it cuts air', () => {
+    const { sim, a, e } = pairUp();
+    blow(a, e, 0, 1);
+    run(sim, makeInput(), 0.2);
+    expect(e.guard).toBeGreaterThan(0);
+    expect(1e5 - e.hp).toBeLessThan(a.damage * 0.3);
+    let answered = false;
+    for (let i = 0; i < 15; i++) {
+      step(sim, makeInput(), stats, loadout, 1 / 30);
+      if (e.state === 'windup' && e.swing === 3) answered = true;
+    }
+    expect(answered).toBe(true);
+
+    const slip = pairUp();
+    blow(slip.a, slip.e, 0, 2, 0, 0.16);
+    run(slip.sim, makeInput(), 0.3);
+    expect(slip.e.hp).toBe(1e5);
+    expect(Math.hypot(slip.a.x - slip.e.x, slip.a.z - slip.e.z)).toBeGreaterThan(1.9);
+  });
+
+  it('blows come in twos and threes, each hard on the last, and the third is the heavy one', () => {
+    const { sim, a, e } = pairUp();
+    blow(a, e, 0, 0, 2);
+    e.stun = 9; // (reeling: he neither catches nor slips any of it)
+    const landed: number[] = [];
+    for (let i = 0; i < 45; i++) {
+      const hp = e.hp;
+      step(sim, makeInput(), stats, loadout, 1 / 30);
+      if (e.hp < hp) landed.push(i / 30);
+    }
+    expect(landed.length).toBe(3);
+    expect(landed[1] - landed[0]).toBeLessThan(0.45);
+    expect(landed[2] - landed[1]).toBeGreaterThan(landed[1] - landed[0]);
+    expect(a.swing).toBe(2);
+    expect(e.down).toBeGreaterThan(0);
   });
 
   it('a soldier with nobody to fight keeps to its line instead of running on ahead alone', () => {
