@@ -12,12 +12,12 @@ import { aimTarget, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, setLo
 export type Mode = { kind: 'hub' } | { kind: 'battle'; contract: string; seed: number };
 
 /** What the HUD shows, read a few times a second. */
-/** Whether the frame-rate readout is showing (tap the health panel in battle to hide it or bring it back). On to begin
-    with for now, while the last of the stalls on a phone are run down: a screen recording then carries the numbers. */
-let perfShown = true;
+/** Whether the frame-rate readout is showing: tap the health panel in battle to bring it up or put it away. */
+let perfShown = false;
 export function togglePerf() {
   perfShown = !perfShown;
 }
+export const perfOn = () => perfShown;
 
 export interface HudSnapshot {
   /** The frame-rate readout, when it's switched on. */

@@ -77,3 +77,24 @@ The owner has given standing permission (no need to ask each time) to, once test
   (Publish update also takes `-f "inputs[message]=..."`).
 
 This does not cover building or releasing a new iOS IPA, force-pushing, or deleting anything: ask first for those.
+
+## Standing rule: stay within the owner's Fable budget
+
+The owner pays for this work out of a fixed usage budget ("the Fable budget" / "Fable cap") and has asked, more than
+once, that every task stay inside it. Treat it as a hard constraint on how the work is done:
+
+- Find the cause before changing code. No guess-and-ship rounds: each one costs the owner a publish, a test on the
+  phone and another message. If the evidence doesn't settle it, say what is known and what isn't rather than guessing.
+- Do the smallest thing that settles the question: read the source (ours and the library's in `node_modules`) before
+  building experiments; re-use the scratch scripts and earlier findings instead of re-deriving them.
+- Don't ask the owner for another recording or screenshot unless nothing already in hand can answer the question.
+- One build, one browser check and one publish per change, not several. Keep replies short.
+- If a task can't be finished well inside the budget, say so up front and offer the cheaper cut, instead of spending it.
+
+## The 3D view on iPhone (expo-gl) is patched
+
+`scripts/patch-expo-gl.cjs` runs on `postinstall` and changes `node_modules/expo-gl/ios/GLView.swift` so each finished
+frame is put on the screen by the graphics thread itself, not by a timer on the app's main thread (which stalls for a
+second or two at a time on the phone, freezing the picture while the game runs on). It is native code: it only reaches
+the phone through a new IPA build, never through an over-the-air update. If expo-gl is upgraded and the script reports
+that it no longer fits, update the script; don't just delete it.

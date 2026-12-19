@@ -8,7 +8,7 @@ import { colors } from '../ui/theme';
 import { CHARACTER_MODELS } from './characters';
 import { preloadModels } from './models';
 import { createRenderer } from './renderer';
-import type { WorldRuntime } from './runtime';
+import { perfOn, type WorldRuntime } from './runtime';
 import { Look, WorldScene } from './scene';
 
 /** Phones with more than this many pixels to the point draw the world at this density instead (the menus stay sharp). */
@@ -66,7 +66,6 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       let h = gl.drawingBufferHeight;
       const project = (x: number, y: number, z: number) => ws.project(x, y, z);
       runtime.setProjector(project, w / h);
-      let last = Date.now();
       // Automated browser tests can reach the running game.
       const hook = globalThis as { __LEGENDSTALE_TEST__?: boolean; __runtime?: WorldRuntime; __backdrop?: WorldRuntime; __scene?: WorldScene };
       if (hook.__LEGENDSTALE_TEST__) {
@@ -83,6 +82,15 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       const governed = !backdrop && (!hook.__LEGENDSTALE_TEST__ || !!(hook as { __GOVERN?: boolean }).__GOVERN);
       const cost = { n: 0, sim: 0, scene: 0, draw: 0, gpu: 0, since: clock() };
       let lastTick = clock();
+      // Frame pacing. `lastTick` is when the last picture was due (on the screen's own beat, not when its turn
+      // happened to come); `lastReal` is when it was actually begun; `pace` is the usual time between pictures, lately.
+      let lastReal = lastTick;
+      let pace = 1 / 60;
+      let odd = 0;
+      // A picture drawn but not yet handed over, and when a screen tick last fell between two pictures (a 120-a-second
+      // screen, drawn to at sixty).
+      let pending = false;
+      let between = -1e9;
       // The stall log: every time the picture stood still for an eighth of a second or more, how long and what the game
       // was doing (its own battle, scene or drawing step, the sound player, or something outside the frame: loading,
       // the screen's own redraw). The worst few of the last while show on the readout.
@@ -102,6 +110,11 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
         const pulse = new Animated.Value(0);
         const beat = () => {
           if (!alive.current || sceneRef.current !== ws) return;
+          // (Only while the readout is up: it's a measuring tool, and costs a little itself.)
+          if (!perfOn()) {
+            setTimeout(beat, 500);
+            return;
+          }
           const began = clock();
           try {
             pulse.setValue(0);
@@ -125,17 +138,39 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       const frame = () => {
         try {
           const t0 = clock();
-          const took = t0 - lastTick;
-          // Sixty pictures a second on a screen that asks for a hundred and twenty: every other one. (Only a tick that
-          // comes far too soon is passed over: one a little early, after a late one, is drawn, or it would be a stutter.)
-          if (!first && took < 9) {
+          // The picture drawn last tick is handed to the screen now (see below).
+          if (pending) {
+            pending = false;
+            gl.endFrameEXP();
+          }
+          // Sixty pictures a second on a screen that asks for a hundred and twenty: every other tick. A tick counts as
+          // the one in between by when the last picture was due, so one that arrives late (the game was still busy)
+          // isn't mistaken for the next picture's.
+          if (!first && t0 - lastTick < 13) {
+            between = t0;
             raf.current = requestAnimationFrame(frame);
             return;
           }
-          const now = Date.now();
-          const dt = Math.min(0.1, (now - last) / 1000); // a long stall shouldn't teleport anyone
-          last = now;
-          lastTick = t0;
+          const took = t0 - lastReal;
+          lastReal = t0;
+          // The world moves on by the usual gap between pictures, not by each gap as measured: the screen shows them
+          // evenly spaced, and a millisecond of wobble in the measuring would show as a shudder in everything moving.
+          // (A gap well off the usual, a dropped picture or a stall, counts as itself; never more than a tenth of a second.)
+          const raw = Math.min(0.1, took / 1000);
+          let dt = raw;
+          if (Math.abs(raw - pace) <= pace * 0.25) {
+            pace += (raw - pace) * 0.1;
+            dt = pace;
+            odd = 0;
+            const due = lastTick + pace * 1000;
+            lastTick = due + (t0 - due) * 0.1;
+          } else {
+            if (++odd >= 4) {
+              pace = raw;
+              odd = 0;
+            }
+            lastTick = t0;
+          }
           const sound = soundCost();
           if (first) stalled(t0 - born, 'load', t0);
           else if (took >= 125 && took < 20000) {
@@ -173,7 +208,13 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
           wait?.();
           const t3 = clock();
           ws.render(renderer);
-          gl.endFrameEXP();
+          // On a 120-a-second screen the picture is handed over on the tick in between, not the moment it's drawn. The
+          // screen takes whatever is finished at each of its ticks; a picture that finishes right about on one (as a
+          // light scene's does: the town) lands just before it one time and just after the next, and is shown a tick
+          // early, then a tick late: a judder at a perfect sixty a second. Handed over on the in-between tick, it
+          // finishes mid-way to the next and always makes the same one.
+          if (t0 - between < 250) pending = true;
+          else gl.endFrameEXP();
           frames++;
           const t4 = clock();
           cost.sim += done.sim = t1 - t0;

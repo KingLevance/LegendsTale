@@ -10,7 +10,8 @@
     "web": "expo start --web",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "postinstall": "node scripts/patch-expo-gl.cjs"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

@@ -11,14 +11,8 @@ export function MoveBanner({ name, color, seconds, hits, dealt, total }: { name:
   const { width, height } = useWindowDimensions();
   const [bars] = useState(() => new Animated.Value(0));
   const [title] = useState(() => new Animated.Value(0));
-  const [pop] = useState(() => new Animated.Value(1));
   const [card] = useState(() => new Animated.Value(0));
-  // Each blow knocks the count up a size and it settles; the total lands once.
-  useEffect(() => {
-    if (!hits) return;
-    pop.setValue(1.5);
-    Animated.timing(pop, { toValue: 1, duration: 150, easing: Easing.out(Easing.quad), useNativeDriver: native }).start();
-  }, [hits, pop]);
+  // The total lands once. (The count of blows just changes: nothing is set moving on every hit.)
   useEffect(() => {
     if (total) Animated.timing(card, { toValue: 1, duration: 280, easing: Easing.out(Easing.back(2)), useNativeDriver: native }).start();
   }, [total, card]);
@@ -61,10 +55,10 @@ export function MoveBanner({ name, color, seconds, hits, dealt, total }: { name:
       {hits >= 2 || total ? (
         <View style={[styles.count, { right: side, top: bar + height * 0.16 }]}>
           {hits >= 2 ? (
-            <Animated.View style={[styles.countRow, { transform: [{ scale: pop }] }]}>
+            <View style={styles.countRow}>
               <Text style={[styles.countN, { textShadowColor: color }]}>{hits}</Text>
               <Text style={styles.countWord}> HITS</Text>
-            </Animated.View>
+            </View>
           ) : null}
           {total ? (
             <Animated.View style={{ alignItems: 'flex-end', opacity: card, transform: [{ scale: card.interpolate({ inputRange: [0, 1], outputRange: [1.9, 1] }) }] }}>
