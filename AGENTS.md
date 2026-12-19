@@ -103,6 +103,9 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   (`MOVE_OF` in `moves.ts` says which). Their stage props (chains, great weapons of light, crescents, seals,
   whirlwinds, crags) are in `src/world/props2.ts`. The camera sits behind the hero, so an effect in front of them
   has to be big or set wide to be seen at all.
+  The spirit chains in hand aren't a model but alive (`liveChains` in `characters.ts`): a string of points drawn each
+  frame toward a slithering curve, raised like a snake at rest and streaming out behind on the move. To change how
+  they're carried, change `CHAIN_REST` or the wave there, and film the hero standing, running and stopping.
 - Run `npm test`, `npx tsc --noEmit` and `npx expo lint` before declaring a task done.
 
 ## Standing permission: push and publish

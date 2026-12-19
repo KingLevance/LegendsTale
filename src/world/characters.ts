@@ -485,6 +485,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     holder.add(w);
     slot.add(holder);
   }
+  const chains = held.chains && right && left ? liveChains(root, [right, left], held.chains) : null;
+  if (chains) casters.push(...chains.meshes);
 
   // A soldier or a monster (one of a crowd): everything held or worn rigidly (sword, shield, helmet, cape) folded into
   // its skinned body, so the phone draws each figure in two or three goes rather than a dozen.
@@ -604,11 +606,13 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         flutter += dt * (3 + lift * 13);
         hinge.rotation.x = lift * (1 + 0.16 * Math.sin(flutter) + 0.07 * Math.sin(flutter * 2.3));
       }
+      chains?.update(dt);
     },
   };
   // Not everyone in step.
   ch.locomote(0, false);
   tick((opts.seed ?? 0) % 1.07);
+  chains?.update(0);
   return ch;
 }
 
@@ -921,18 +925,159 @@ const lit = (color: string) => {
   return m;
 };
 
-/** A length of chain hanging from the fist, a barbed weight at its end. */
-function chain(color: string) {
+/** The cuff a spirit chain hangs from, at the wrist (the chain itself is alive: see liveChains). */
+function cuff() {
   const g = new THREE.Group();
-  const link = shape('chain-link', () => new THREE.TorusGeometry(0.085, 0.03, 6, 12).scale(1, 1.35, 1));
-  for (let i = 0; i < 6; i++) {
-    const l = piece(link, lit(color), 0, 0.12 + i * 0.15, 0);
-    l.rotation.y = i % 2 ? Math.PI / 2 : 0;
-    g.add(l);
-  }
   g.add(piece(shape('chain-cuff', () => new THREE.TorusGeometry(0.15, 0.05, 8, 16).rotateX(Math.PI / 2)), gold(), 0, -0.05, 0));
-  g.add(piece(shape('chain-barb', () => new THREE.ConeGeometry(0.1, 0.36, 4)), steel(), 0, 1.2, 0));
   return g;
+}
+
+const CHAIN_LINKS = 14;
+/** A link's length along the chain, in the hand's own units. */
+const CHAIN_SEG = 0.15;
+/** How a chain is carried at rest, as a curve from the wrist (out to its side, up, forward): down to the ground beside
+    you, round, and up again in front, its head raised like a snake's. */
+const CHAIN_REST = [
+  [0.18, -1.0, -0.08],
+  [0.95, -1.05, 0.6],
+  [0.5, 0.15, 0.78],
+];
+const cX = new THREE.Vector3();
+const cY = new THREE.Vector3();
+const cZ = new THREE.Vector3();
+const cO = new THREE.Vector3();
+const cH = new THREE.Vector3();
+const cT = new THREE.Vector3();
+const cD = new THREE.Vector3();
+const cPrev = new THREE.Vector3();
+const cV = new THREE.Vector3();
+const cW = new THREE.Vector3();
+const cS = new THREE.Vector3();
+const cQ = new THREE.Quaternion();
+const cQ2 = new THREE.Quaternion();
+const cTurn = new THREE.Quaternion();
+const cQuarter = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+const cM = new THREE.Matrix4();
+const cInv = new THREE.Matrix4();
+
+/** The spirit chains, alive. Each is a string of points in the world, the first at its wrist: every frame each point
+    is drawn toward its place on a curve that slithers (a wave running down it to the head), the far ones more slowly
+    than the near, and then set a link's length from the one before. Standing, the curve is the one above; on the move
+    it gives way to a line streaming out behind (above you, in a fall). So a chain sways where you stand, swims after
+    you as you run, and whips after a swung hand. All the links of both are one drawing, and the two heads another. */
+function liveChains(root: THREE.Group, hands: THREE.Object3D[], color: string) {
+  const n = CHAIN_LINKS;
+  const links = new THREE.InstancedMesh(shape('chain-link', () => new THREE.TorusGeometry(0.085, 0.03, 6, 12).scale(1, 1.35, 1)), lit(color), hands.length * n);
+  const heads = new THREE.InstancedMesh(shape('chain-head', () => new THREE.ConeGeometry(0.1, 0.36, 4).translate(0, 0.2, 0)), steel(), hands.length);
+  for (const m of [links, heads]) {
+    m.frustumCulled = false;
+    m.castShadow = true;
+    root.add(m);
+  }
+  const pts = hands.map(() => Array.from({ length: n + 1 }, () => new THREE.Vector3()));
+  let clock = 0;
+  let fresh = true;
+  const was = new THREE.Vector3();
+  const vel = new THREE.Vector3();
+  return {
+    meshes: [links, heads] as THREE.Mesh[],
+    update(dt: number) {
+      clock += dt;
+      root.updateWorldMatrix(true, false);
+      const e = root.matrixWorld.elements;
+      cX.set(e[0], e[1], e[2]).normalize();
+      cY.set(e[4], e[5], e[6]).normalize();
+      cZ.set(e[8], e[9], e[10]).normalize();
+      cO.setFromMatrixPosition(root.matrixWorld);
+      cInv.copy(root.matrixWorld).invert();
+      // How fast you're going, and which way (eased: a stride isn't a change of course).
+      if (fresh || was.distanceToSquared(cO) > 16) vel.set(0, 0, 0);
+      else if (dt > 1e-4) vel.lerp(cV.subVectors(cO, was).divideScalar(dt), 1 - Math.exp(-dt * 7));
+      was.copy(cO);
+      const speed = vel.length();
+      const go = Math.min(1, Math.max(0, (speed - 1.2) / 3.3));
+      const stream = go * go * (3 - 2 * go);
+      // (Behind you, and across that, level: what a streaming chain waves along.)
+      if (speed > 0.01) cV.copy(vel).divideScalar(-speed);
+      else cV.copy(cZ).negate();
+      cW.set(cV.z, 0, -cV.x);
+      if (cW.lengthSq() < 0.01) cW.copy(cX);
+      cW.normalize();
+      for (let c = 0; c < hands.length; c++) {
+        const hand = hands[c];
+        hand.updateWorldMatrix(true, false);
+        cH.setFromMatrixPosition(hand.matrixWorld);
+        const unit = hand.matrixWorld.getMaxScaleOnAxis();
+        const seg = CHAIN_SEG * unit;
+        // (Each to its own side: whichever side of you its hand is on.)
+        const side = cT.subVectors(cH, cO).dot(cX) >= 0 ? 1 : -1;
+        const p = pts[c];
+        // (New, or you've been carried somewhere else in one go: laid out afresh, not dragged across the map.)
+        const snap = fresh || p[0].distanceToSquared(cH) > 16 * unit * unit;
+        // (Standing, it never lies under the ground; tipped over in a dive there's no ground to mind.)
+        const floor = cY.y > 0.9 ? cO.y + 0.07 * unit : -Infinity;
+        // (The curve dips to just clear of the ground, however high or low the hand is; no further than it can reach.)
+        const dip = floor > -Infinity ? Math.min(-0.2, Math.max(-1.3, (-((cH.y - floor) / unit - 0.1) - 0.125 * CHAIN_REST[2][1]) / 0.75)) : CHAIN_REST[0][1];
+        p[0].copy(cH);
+        for (let i = 1; i <= n; i++) {
+          const k = i / n;
+          const a = 3 * (1 - k) * (1 - k) * k;
+          const b = 3 * (1 - k) * k * k;
+          const d = k * k * k;
+          // The slither: a wave that runs down the chain to its head, wider the further along, and the head's slow sway.
+          const ph = clock * 2.3 - k * 8.5 + c * 1.9;
+          const w = 0.2 * Math.pow(k, 0.9);
+          const out = a * CHAIN_REST[0][0] + b * CHAIN_REST[1][0] + d * CHAIN_REST[2][0] + w * Math.sin(ph);
+          const up = (a + b) * dip + d * CHAIN_REST[2][1] + 0.08 * k * Math.sin(ph * 0.5 + 1.3) + 0.08 * k * k * Math.sin(clock * 1.1 + c * 2.4);
+          const fwd = a * CHAIN_REST[0][2] + b * CHAIN_REST[1][2] + d * CHAIN_REST[2][2] + w * 0.6 * Math.cos(ph + 0.8);
+          cT.copy(cH).addScaledVector(cX, side * out * unit).addScaledVector(cY, up * unit).addScaledVector(cZ, fwd * unit);
+          if (stream > 0) {
+            // Streaming: straight out behind, sagging a little, the wave across it quicker and wider.
+            const far = k * n * seg * 0.92;
+            const sway = 0.3 * k * unit * Math.sin(clock * 9 - k * 9 + c * 1.9);
+            cD.copy(cH).addScaledVector(cV, far).addScaledVector(cW, sway + side * 0.25 * k * unit);
+            cD.y -= far * 0.28 * (1 - Math.abs(cV.y));
+            cT.lerp(cD, stream);
+          }
+          if (snap) p[i].copy(cT);
+          else p[i].lerp(cT, 1 - Math.exp(-dt * (26 - 19 * k)));
+          cD.subVectors(p[i], p[i - 1]);
+          const len = cD.length();
+          if (len > 1e-6) p[i].copy(p[i - 1]).addScaledVector(cD, seg / len);
+          else p[i].copy(p[i - 1]).addScaledVector(cY, -seg);
+          if (p[i].y < floor) {
+            // On the ground it lies along it, still a link's length from the last (not bunched up where it came down).
+            const dy = floor - p[i - 1].y;
+            const flat = Math.sqrt(Math.max(0, seg * seg - dy * dy));
+            const h = Math.hypot(cD.x, cD.z);
+            if (h > 1e-6) p[i].set(p[i - 1].x + (cD.x / h) * flat, floor, p[i - 1].z + (cD.z / h) * flat);
+            else p[i].set(p[i - 1].x + cZ.x * flat, floor, p[i - 1].z + cZ.z * flat);
+          }
+        }
+        // The links, each turned to lie along its stretch of the chain and every other one a quarter turn about it. (The
+        // turn is carried from link to link, each from the last, so none of them spins on the spot as the chain moves.)
+        cS.setScalar(unit);
+        for (let i = 0; i < n; i++) {
+          cD.subVectors(p[i + 1], p[i]).normalize();
+          if (i === 0) {
+            const ref = Math.abs(cD.dot(cZ)) < 0.9 ? cZ : cX;
+            cT.crossVectors(ref, cD).normalize();
+            cM.makeBasis(cT, cD, cPrev.crossVectors(cT, cD));
+            cQ.setFromRotationMatrix(cM);
+          } else cQ.premultiply(cTurn.setFromUnitVectors(cPrev, cD));
+          cPrev.copy(cD);
+          cT.addVectors(p[i], p[i + 1]).multiplyScalar(0.5);
+          cM.compose(cT, i % 2 ? cQ2.copy(cQ).multiply(cQuarter) : cQ, cS).premultiply(cInv);
+          links.setMatrixAt(c * n + i, cM);
+        }
+        cM.compose(p[n], cQ, cS).premultiply(cInv);
+        heads.setMatrixAt(c, cM);
+      }
+      links.instanceMatrix.needsUpdate = true;
+      heads.instanceMatrix.needsUpdate = true;
+      if (dt > 0) fresh = false;
+    },
+  };
 }
 
 /** A war fan, open: paper leaves on dark ribs, a band of colour along its edge. Built up from its pivot. */
@@ -993,6 +1138,8 @@ interface Held {
   tip?: THREE.Mesh;
   tipHalo?: THREE.Mesh;
   blade?: THREE.Group;
+  /** Spirit chains: the colour of the live chain that hangs from each hand. */
+  chains?: string;
 }
 
 function armsFor(opts: CharacterOpts): Held | null {
@@ -1011,7 +1158,7 @@ function armsFor(opts: CharacterOpts): Held | null {
     case 'hammer':
       return { right: packed('hammerGreat', tint, 1.3), packed: true };
     case 'chains':
-      return { right: chain(opts.blade ?? tint), left: chain(opts.blade ?? tint) };
+      return { right: cuff(), left: cuff(), chains: opts.blade ?? tint };
     case 'fans':
       return { right: fan(opts.blade ?? '#e9fff6', opts.trim ?? tint), left: fan(opts.blade ?? '#e9fff6', opts.trim ?? tint), packed: true };
     case 'talismans':
