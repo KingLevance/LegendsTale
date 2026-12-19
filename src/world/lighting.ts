@@ -83,7 +83,8 @@ export class Lighting {
     this.sun = new THREE.DirectionalLight(pal.sun, pal.sunPower);
     this.sun.castShadow = true;
     // A sharp shadow with a soft edge (no blocky stair-steps), and no speckles on curved surfaces.
-    this.sun.shadow.mapSize.set(2048, 2048);
+    // (A quarter of the size it was: the soft edge hides the difference, and it's drawn every other frame.)
+    this.sun.shadow.mapSize.set(1024, 1024);
     this.sun.shadow.radius = 3;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;

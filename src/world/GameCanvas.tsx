@@ -208,7 +208,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       }}>
         {/* Drawn a little smaller on the sharpest screens and stretched to fit: over a million fewer pixels a frame, and
             nothing the eye can tell apart at arm's length. (Scaled about its middle, so it's set in by half the saving.) */}
-        {box && <GLView style={DRAW_SCALE === 1 ? StyleSheet.absoluteFill : { position: 'absolute', left: (box.w - box.w / DRAW_SCALE) / 2, top: (box.h - box.h / DRAW_SCALE) / 2, width: box.w / DRAW_SCALE, height: box.h / DRAW_SCALE, transform: [{ scale: DRAW_SCALE }] }} onContextCreate={onContextCreate} msaaSamples={4} />}
+        {box && <GLView style={DRAW_SCALE === 1 ? StyleSheet.absoluteFill : { position: 'absolute', left: (box.w - box.w / DRAW_SCALE) / 2, top: (box.h - box.h / DRAW_SCALE) / 2, width: box.w / DRAW_SCALE, height: box.h / DRAW_SCALE, transform: [{ scale: DRAW_SCALE }] }} onContextCreate={onContextCreate} msaaSamples={2} />}
       </View>
       {loading && !error && !backdrop && (
         <View style={styles.error} pointerEvents="none">

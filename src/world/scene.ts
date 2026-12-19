@@ -110,11 +110,13 @@ const STAMP_RANGE = 40;
     `full` whole figures and `stamps` frozen copies at most; the `near` nearest figures move every frame and the rest
     every other one; the shadows are redrawn every `shadows` frames. */
 const QUALITY = [
-  { full: 20, stamps: 30, near: 6, shadows: 2 },
-  { full: 14, stamps: 22, near: 5, shadows: 2 },
-  { full: 10, stamps: 14, near: 4, shadows: 3 },
-  { full: 6, stamps: 8, near: 3, shadows: 4 },
+  { full: 10, stamps: 30, near: 4, shadows: 2 },
+  { full: 8, stamps: 22, near: 3, shadows: 2 },
+  { full: 6, stamps: 14, near: 3, shadows: 3 },
+  { full: 4, stamps: 8, near: 2, shadows: 4 },
 ];
+/** How thick the mist is (a share of its banks) at full detail; less as the detail steps down. */
+const MIST = 0.7;
 /** Health bars drawn at once, at most. */
 const BARS_MAX = 48;
 const SEEN_RANGE = 56;
@@ -420,6 +422,7 @@ export class WorldScene {
     this.scene.add(this.buildGround(sim));
     if (pal.mist) {
       this.mist = new Mist(pal.mist.color);
+      this.mist.setDensity(MIST);
       this.scene.add(this.mist.group);
     }
     if (arena.kind === 'battle') {
@@ -2034,7 +2037,7 @@ export class WorldScene {
   setQuality(level: number) {
     this.quality = Math.max(0, Math.min(QUALITY.length - 1, Math.round(level)));
     this.fullAge = 0;
-    this.mist?.setDensity(1 - this.quality * 0.22);
+    this.mist?.setDensity(MIST - this.quality * 0.15);
   }
 
   /** Told how long each frame really took: when the phone can't keep up for a second or two, less is drawn (fewer
