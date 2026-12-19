@@ -4,6 +4,13 @@ The characters (`a_*.glb`) are from **KayKit Character Pack: Adventurers** and *
 Kay Lousberg (https://kaylousberg.com), released under CC0 1.0 (public domain). They were trimmed for the game (only the
 animations it plays are kept, held items removed, textures converted to JPEG) by the Godwars model pipeline.
 
+The nations' own soldiers are from "The Complete KayKit Collection" by Kay Lousberg, CC0 1.0, packed by
+`scripts/pack-models.mjs` (animations dropped, one material each, textures converted to JPEG): the Ranger and Rogue
+(`a_ranger.glb`, `a_rogue.glb`) from **KayKit Character Pack: Adventurers 2.0**; the Skeleton Rogue and Necromancer
+(`a_skeleton_rogue.glb`, `a_necromancer.glb`) from **KayKit Character Pack: Skeletons 1.1**; and the Paladin, Black
+Knight and Orc Brute (`a_paladin.glb`, `a_black_knight.glb`, `a_orc_brute.glb`) from the **KayKit Mystery Monthly**
+series (April 2024, September 2024 and August 2025).
+
 The animations (`anims.glb`, one library shared by every character) are from the same Adventurers pack and from
 **KayKit Character Animations** by Kay Lousberg, CC0 1.0. The hero's weapons (`w_weapons.glb`: scythe, gauntlets, bow,
 arrow, spear, halberd, daggers, hammers) are from **KayKit Fantasy Weapons Bits** by Kay Lousberg, CC0 1.0 (part of

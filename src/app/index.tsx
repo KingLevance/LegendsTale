@@ -202,6 +202,7 @@ function SoundRow({ onCredits }: { onCredits: () => void }) {
     CREDITS.md files and the README). */
 const CREDITS: { what: string; who: string; license?: string }[] = [
   { what: 'Characters', who: 'KayKit Character Packs: Adventurers and Skeletons, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
+  { what: 'Nation armies', who: 'Paladin, Black Knight and Orc Brute from KayKit Mystery Monthly; Ranger, Rogue, Skeleton Rogue and Necromancer from the KayKit Character Packs, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Animations', who: 'KayKit Character Animations, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Weapons', who: 'KayKit Fantasy Weapons Bits, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Spell effects', who: 'Particle Pack by Kenney (kenney.nl)', license: 'CC0 1.0' },

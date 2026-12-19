@@ -26,8 +26,26 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
 export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', ...new Set(Object.values(MODEL_OF))];
 
+/** Each nation fields soldiers of its own, and each haunt its own dead: the model for a kind of figure there, where it
+    isn't the usual one. By nation for an army (see NATIONS in content.ts), by contract for a raid's monsters. */
+const ROSTERS: Record<string, Partial<Record<CharacterKind, ModelName>>> = {
+  aurelia: { champion: 'paladin' },
+  drakmoor: { knight: 'blackKnight', champion: 'orcBrute' },
+  verdane: { knight: 'rogue', archer: 'ranger' },
+  frostmark: { knight: 'barbarian', archer: 'ranger' },
+  crypt: { minion: 'skeletonRogue', boneMage: 'necromancer' },
+  nest: { minion: 'skeletonRogue' },
+};
+/** The model `who` (a nation, or a raid's contract) fields for that kind of figure. */
+export const rosterModel = (who: string | undefined, kind: CharacterKind): ModelName => (who ? ROSTERS[who]?.[kind] : undefined) ?? MODEL_OF[kind];
+/** The models a battle needs beyond the usual ones (which are always loaded): those of the two sides and the haunt. */
+export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [...new Set(who.flatMap((w) => Object.values(ROSTERS[w ?? ''] ?? {})))];
+
 /** The models are 2.6 units tall without hats; the game's figures about 2.1 (a little more once stretched, below). */
 const MODEL_SCALE = 0.8;
+/** Some of the collection's characters are built on its larger skeleton (the same bones, near twice the size): brought
+    down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
+const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, orcBrute: 0.62 };
 
 /** How the bodies are stretched from the models' own chibi build: legs and torso longer, head smaller (1 = as made). */
 export interface Proportions {
@@ -383,7 +401,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   if (!prep) return null;
   const root = new THREE.Group();
   const body = cloneSkinned(prep.scene) as THREE.Group;
-  body.scale.setScalar(MODEL_SCALE);
+  const fit = MODEL_FIT[name] ?? 1;
+  body.scale.setScalar(MODEL_SCALE * fit);
   const stretch = reshape(body, proportions());
   root.add(body);
   root.scale.setScalar(opts.scale ?? 1);
@@ -462,6 +481,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     else if (upright) holder.rotation.z = Math.PI / 2;
     else if (kind === 'mage' || kind === 'archer') holder.rotation.z = -Math.PI / 2;
     else if (slot === left) holder.rotation.y = -Math.PI / 2;
+    holder.scale.setScalar(1 / fit);
     holder.add(w);
     slot.add(holder);
   }
@@ -608,6 +628,13 @@ const WHITE: Partial<Record<ModelName, [number, number]>> = {
   skeletonMinion: [0.0083, 0.2583],
   skeletonMage: [0.0083, 0.2583],
   skeletonWarrior: [0.0083, 0.2583],
+  blackKnight: [0.5078, 0.0078],
+  orcBrute: [0.0078, 0.2578],
+  paladin: [0.8828, 0.0078],
+  ranger: [0.2578, 0.2578],
+  rogue: [0.0078, 0.5078],
+  skeletonRogue: [0.0078, 0.0078],
+  necromancer: [0.0078, 0.0078],
 };
 
 /** Whether the texture really is pale there (if its picture can be read). */
@@ -623,7 +650,10 @@ function bakeRigid(body: THREE.Object3D, keep: Set<THREE.Object3D>, white?: [num
   let skin: THREE.SkinnedMesh | null = null;
   body.traverse((o) => {
     const m = o as THREE.SkinnedMesh;
-    if (m.isSkinnedMesh && (!skin || m.skeleton.bones.length > skin.skeleton.bones.length)) skin = m;
+    if (!m.isSkinnedMesh) return;
+    // (The body is the skinned mesh with the most to it: not a skeleton's glowing eyes, which come first in some models.)
+    const more = (a: THREE.SkinnedMesh, b: THREE.SkinnedMesh) => a.skeleton.bones.length - b.skeleton.bones.length || a.geometry.attributes.position.count - b.geometry.attributes.position.count;
+    if (!skin || more(m, skin) > 0) skin = m;
   });
   const S = skin as THREE.SkinnedMesh | null;
   if (!S) return null;

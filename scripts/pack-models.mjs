@@ -7,16 +7,20 @@
      KAYKIT_ADVENTURERS  KayKit Adventurers 1.0 (github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0)
      KAYKIT_ANIMATIONS   KayKit Character Animations 1.1: the Animations/gltf/Rig_Medium folder
      KAYKIT_WEAPONS      KayKit Fantasy Weapons Bits 1.0: the Assets/gltf folder
+     KAYKIT_COLLECTION   The Complete KayKit Collection's characters (its assets/kaykit folder): the armies' other
+                         soldiers, see RECRUITS
      node scripts/pack-models.mjs */
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, mergeDocuments, prune, quantize, resample, unpartition } from '@gltf-transform/functions';
+import { dedup, joinPrimitives, mergeDocuments, prune, quantize, resample, simplify, unpartition, weld } from '@gltf-transform/functions';
+import { MeshoptSimplifier } from 'meshoptimizer';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import sharp from 'sharp';
 
 const ADV = process.env.KAYKIT_ADVENTURERS ?? '/home/user/kaykit-game-assets/kaykit-character-pack-adventures-1.0/addons/kaykit_character_pack_adventures/Characters/gltf';
 const ANIM = process.env.KAYKIT_ANIMATIONS ?? '/home/user/georgeqle/assets-kaykit-3d-characters/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Medium';
 const WEAPONS = process.env.KAYKIT_WEAPONS ?? '/home/user/georgeqle/assets-kaykit-3d-props/assets/kaykit/fantasy-weapons-bits-1.0/Assets/gltf';
+const COLLECTION = process.env.KAYKIT_COLLECTION ?? '/home/user/georgeqle/assets-kaykit-3d-characters/assets/kaykit';
 const OUT = 'assets/models';
 
 // The clips the game plays, by the names the Adventurers pack gives them.
@@ -48,6 +52,17 @@ const BONES = ['root', 'hips', 'spine', 'chest', 'head', ...['upperarm', 'lowera
 const HELD = {
   scythe: 'scythe', fistA: 'fistweapon_A', fistL: 'fistweapon_C_left', fistR: 'fistweapon_C_right', bow: 'bow_A_withString', bowGreat: 'bow_C_withString', arrow: 'arrow_A',
   spear: 'spear_A', halberd: 'halberd', dagger: 'dagger_A', daggerFine: 'dagger_C', hammer: 'hammer_B', hammerGreat: 'hammer_D',
+};
+
+// More characters on the same skeleton, from the Complete KayKit Collection: the file the game loads, and the pack's.
+const RECRUITS = {
+  a_black_knight: 'mystery-monthly-series-5/3 - September 2024 - Black Knight/characters/BlackKnight.glb',
+  a_orc_brute: 'mystery-monthly-series-6/2 - August 2025 - Orc Brute/characters/OrcBrute.glb',
+  a_paladin: 'mystery-monthly-series-4/10 - April 2024 - Paladin/characters/gltf/Paladin_with_Helmet.glb',
+  a_ranger: 'adventurers-2.0/Characters/gltf/Ranger.glb',
+  a_rogue: 'adventurers-2.0/Characters/gltf/Rogue.glb',
+  a_skeleton_rogue: 'skeletons-1.1/characters/gltf/Skeleton_Rogue.glb',
+  a_necromancer: 'skeletons-1.1/characters/gltf/Necromancer.glb',
 };
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -169,6 +184,63 @@ async function characters() {
 }
 
 // ---- The weapons.
+/** The armies' other soldiers: as the pack made them, but with the texture a JPEG (all a phone's 3D view is given the
+    means to read, see models.ts) and the numbers packed small. */
+/** About what one of an army's figures should weigh, in triangles. */
+const LEAN = 5600;
+
+async function recruits() {
+  if (!existsSync(COLLECTION)) return console.log('recruits: collection not found, skipped');
+  for (const [name, file] of Object.entries(RECRUITS)) {
+    const doc = await io.read(`${COLLECTION}/${file}`);
+    const root = doc.getRoot();
+    for (const a of root.listAnimations()) dropAnimation(a);
+    for (const t of root.listTextures()) {
+      if (t.getMimeType() !== 'image/png') continue;
+      t.setImage(new Uint8Array(await sharp(Buffer.from(t.getImage())).flatten({ background: '#ffffff' }).jpeg({ quality: 95, chromaSubsampling: '4:4:4' }).toBuffer()));
+      t.setMimeType('image/jpeg');
+      t.setURI(`${name}.jpg`);
+    }
+    if (!root.listTextures().length) throw new Error(`${name}: no texture in the pack's file`);
+    // Materials that differ only in their shine (which the game replaces with its own) become one, and each part one
+    // piece of it: the game folds a figure's parts into a single mesh to draw it in one go, and can't otherwise.
+    const paint = root.listMaterials().filter((m) => !/glow/i.test(m.getName()));
+    for (const m of root.listMeshes()) {
+      const same = m.listPrimitives().filter((p) => paint.includes(p.getMaterial()));
+      for (const p of same) p.setMaterial(paint[0]);
+      if (same.length < 2) continue;
+      const one = joinPrimitives(same);
+      for (const p of same) m.removePrimitive(p);
+      m.addPrimitive(one);
+    }
+    // A part still in two materials (a skull with glowing eyes) becomes two parts side by side: the loader would
+    // otherwise wrap the pair in a group of its own, and parts under different parents can't be folded together.
+    for (const n of root.listNodes()) {
+      const m = n.getMesh();
+      if (!m) continue;
+      for (const p of m.listPrimitives().slice(1)) {
+        m.removePrimitive(p);
+        const part = doc.createNode(`${n.getName()}_${p.getMaterial().getName()}`).setMesh(doc.createMesh(`${m.getName()}_${p.getMaterial().getName()}`).addPrimitive(p)).setSkin(n.getSkin());
+        part.setTranslation(n.getTranslation()).setRotation(n.getRotation()).setScale(n.getScale());
+        (n.getParentNode() ?? root.listScenes()[0]).addChild(part);
+      }
+    }
+    // The newer packs' figures are finer than the first ones (up to 12,000 triangles to their 4,700), and an army is
+    // drawn hundreds at a time: thinned to about the same weight as the rest.
+    const count = () => root.listMeshes().reduce((s, m) => s + m.listPrimitives().reduce((t, p) => t + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0), 0);
+    const full = count();
+    if (full > LEAN * 1.1) {
+      await MeshoptSimplifier.ready;
+      await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: LEAN / full, error: 0.02 }));
+    }
+    await doc.transform(prune({ keepLeaves: true }), dedup(), quantize({ cleanup: true }), unpartition());
+    sweep(root);
+    await io.write(`${OUT}/${name}.glb`, doc);
+    const tris = root.listMeshes().reduce((s, m) => s + m.listPrimitives().reduce((t, p) => t + (p.getIndices()?.getCount() ?? 0) / 3, 0), 0);
+    console.log(`${name}.glb: ${root.listMeshes().length} parts in ${root.listMeshes().reduce((n, m) => n + m.listPrimitives().length, 0)} pieces, ${Math.round(tris)} tris, ${kb(`${OUT}/${name}.glb`)}`);
+  }
+}
+
 async function weapons() {
   if (!existsSync(WEAPONS)) return console.log('weapons: pack not found, skipped');
   let doc = null;
@@ -204,5 +276,6 @@ async function weapons() {
 }
 
 await anims();
+await recruits();
 await characters();
 await weapons();

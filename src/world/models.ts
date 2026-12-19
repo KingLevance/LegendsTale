@@ -17,6 +17,14 @@ export const MODEL_FILES = {
   skeletonMinion: require('../../assets/models/a_skeleton_minion.glb'),
   skeletonMage: require('../../assets/models/a_skeleton_mage.glb'),
   skeletonWarrior: require('../../assets/models/a_skeleton_warrior.glb'),
+  // The other nations' soldiers, and more of the dead (see ROSTERS in characters.ts): loaded only for a battle they're in.
+  blackKnight: require('../../assets/models/a_black_knight.glb'),
+  orcBrute: require('../../assets/models/a_orc_brute.glb'),
+  paladin: require('../../assets/models/a_paladin.glb'),
+  ranger: require('../../assets/models/a_ranger.glb'),
+  rogue: require('../../assets/models/a_rogue.glb'),
+  skeletonRogue: require('../../assets/models/a_skeleton_rogue.glb'),
+  necromancer: require('../../assets/models/a_necromancer.glb'),
   // Every character stands on the same skeleton, so their animation clips are kept once, here.
   anims: require('../../assets/models/anims.glb'),
   // The weapons the hero carries (KayKit Fantasy Weapons Bits): one named piece each.

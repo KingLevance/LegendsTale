@@ -2,7 +2,7 @@
    figures, missiles and effects are moved to match the sim. */
 import * as THREE from 'three';
 import { ELEMENT_COLOR, ELEMENT_CORE, SPELLS, STAFFS } from '../engine/content';
-import type { Appearance, Biome, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
+import type { Appearance, Biome, ContractDef, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { SEA_LEVEL } from './arena';
 import { warmFx } from './fxkit';
 import { playSfx, SfxId } from '../audio/sound';
@@ -11,7 +11,7 @@ import type { ModelName } from './models';
 import { buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
 import { CAMERA_DISTANCE } from './input';
-import { Character, CharacterKind, makeCharacter } from './characters';
+import { Character, CharacterKind, makeCharacter, rosterModel } from './characters';
 import { Crowd, POSE } from './crowd';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
@@ -423,6 +423,8 @@ export class WorldScene {
   private built = 0;
   /** Everyone else in sight (see crowd.ts), and which of them are near enough to be copies of the models. */
   private crowd: Crowd;
+  /** The battle's contract (none in Magacia): whose soldiers these are, and so what they look like. */
+  private contract?: ContractDef;
   private mid = new Set<number>();
   private crowdAt = new WeakMap<Unit, { x: number; z: number }>();
   private shots: THREE.Mesh[] = [];
@@ -500,6 +502,7 @@ export class WorldScene {
 
   constructor(sim: Sim, look: Look, width: number, height: number) {
     const arena = sim.arena;
+    this.contract = sim.battle?.contract;
     const pal = PALETTES[arena.biome];
     this.teamColors = [new THREE.Color(look.teams[0]), new THREE.Color(look.teams[1])];
     this.teamHue = [new THREE.Color('#2a5cff'), new THREE.Color('#ff2a1a')];
@@ -510,7 +513,7 @@ export class WorldScene {
       (kind, team) => {
         const k = kind as UnitKind;
         const monster = k === 'fiend' || k === 'spitter' || k === 'boss';
-        const ch = makeCharacter(CHARACTER_OF[k], { dye: monster ? undefined : '#' + this.teamColors[team].getHexString() });
+        const ch = makeCharacter(CHARACTER_OF[k], { dye: monster ? undefined : '#' + this.teamColors[team].getHexString(), outfit: this.modelOf(k, team as Team) });
         for (const m of ch?.flash ?? []) {
           m.emissive.copy(this.teamHue[team]);
           m.emissiveIntensity = TEAM_HUE;
@@ -829,10 +832,17 @@ export class WorldScene {
     return v;
   }
 
+  /** Whose soldier it is decides what it looks like: each nation has its own, and each haunt its own dead. */
+  private modelOf(kind: UnitKind, side: Team) {
+    const c = this.contract;
+    const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
+    return rosterModel(monster ? c?.id : side === 0 ? c?.employer : c?.enemy, CHARACTER_OF[kind]);
+  }
+
   private buildView(kind: UnitKind, side: Team, scale: number, seed: number): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = this.makeBody(CHARACTER_OF[kind], { dye: monster ? undefined : team, scale, seed: seed * 0.618 }, () =>
+    const body = this.makeBody(CHARACTER_OF[kind], { dye: monster ? undefined : team, scale, seed: seed * 0.618, outfit: this.modelOf(kind, side) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);

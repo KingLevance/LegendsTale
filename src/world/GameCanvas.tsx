@@ -5,7 +5,7 @@ import { Animated, PixelRatio, Platform, StyleSheet, Text, View } from 'react-na
 import { soundCost } from '../audio/sound';
 import { mark, marksBetween } from '../ui/marks';
 import { colors } from '../ui/theme';
-import { CHARACTER_MODELS } from './characters';
+import { CHARACTER_MODELS, rosterModels } from './characters';
 import { preloadModels } from './models';
 import { createRenderer } from './renderer';
 import { perfOn, type WorldRuntime } from './runtime';
@@ -39,7 +39,9 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
     const born = (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
     if (!backdrop) mark('3d-opened');
     // The characters load first (quickly after the first time); if they take too long, the simple figures stand in.
-    await Promise.race([preloadModels(CHARACTER_MODELS), new Promise((r) => setTimeout(r, 20000))]);
+    // (With them, the soldiers of whichever nations are fighting this battle, and the dead of wherever a raid is.)
+    const c = runtime.sim.battle?.contract;
+    await Promise.race([preloadModels([...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.id)]), new Promise((r) => setTimeout(r, 20000))]);
     if (!alive.current) return;
     setLoading(false);
     try {

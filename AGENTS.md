@@ -90,6 +90,13 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   (the packs share a skeleton), and the hero's weapon models are in `w_weapons.glb`. Both are built by
   `node scripts/pack-models.mjs` from the KayKit packs (paths at the top of the script): to add a clip or a weapon, add
   its name there and re-run it. Don't quantize the weapons (the game takes their geometry as it is).
+- Each nation fields its own army: `ROSTERS` in `characters.ts` says which model a nation (or a raid's monsters, by
+  contract id) uses for a soldier, archer or champion, and `scene.ts` asks `rosterModel` for both the near figures and
+  the crowd's stamps (`GameCanvas` preloads just the battle's rosters). To add one: put its file in `RECRUITS` in the
+  pack script (it gives the model one material, so the game can fold the whole figure into a single draw: check with a
+  capture that a new figure is one mesh, or two with glowing eyes), name it in `MODEL_FILES`, give it a `WHITE` texel
+  (a near-white spot of its texture, for folding in what it holds) and, if it is built on the pack's larger rig, a
+  `MODEL_FIT` scale.
 - The ten weapons that aren't a staff ("the arms": chains, scythe, gauntlets, bow, spear, daggers, hammer, fans,
   talismans, cannon) each have a chain of basic blows, scripted in `src/world/arms.ts` as Acts named
   `arm.<kind><step>` (the sim's `ARMS` keeps only timing and footwork), and a special move in `src/world/moves2.ts`
