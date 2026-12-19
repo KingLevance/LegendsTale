@@ -13,6 +13,10 @@ const BG = {
   royal: ['#ffd9f4', '#b04ad8', '#3a0f66'],
   bone: ['#d8e0d0', '#6a8a78', '#1c2c2a'],
   dark: ['#8a80a8', '#3a3058', '#0e0a1c'],
+  earth: ['#ffe0a0', '#c07a2a', '#4a2a0a'],
+  wind: ['#c8ffe8', '#2fb88a', '#0a4a3a'],
+  shadow: ['#e8b0ff', '#8a2ac8', '#2a0a4a'],
+  light: ['#fff8d8', '#e8b040', '#7a4a08'],
 };
 
 const FLAME = 'M50 12 C58 28 76 38 74 60 C73 76 61 88 50 88 C39 88 27 76 26 60 C25 47 35 42 37 29 C44 35 46 40 46 47 C52 38 53 25 50 12 Z';
@@ -45,6 +49,17 @@ const ICONS = {
   staff: ['steel', `<path d="M26 92 L20 86 L62 34 L70 40 Z"/><circle cx="72" cy="26" r="17"/><circle cx="72" cy="26" r="8" fill="#7fe0ff"/>`],
   grimoire: ['steel', `<path d="M50 28 C40 18 24 16 10 20 V78 C24 74 40 76 50 86 C60 76 76 74 90 78 V20 C76 16 60 18 50 28 Z"/><path d="M50 30 V84" stroke="#4a45a8" stroke-width="4"/><path d="M20 36 h20 M20 48 h20 M20 60 h20 M60 36 h20 M60 48 h20 M60 60 h20" stroke="#4a45a8" stroke-width="4" stroke-linecap="round" opacity=".6"/>`],
   sword: ['steel', `<path d="M86 8 L90 14 L44 66 L34 56 Z" fill="#7fe0ff"/><path d="M86 8 L40 60 L34 56 Z"/><path d="M22 52 L48 78 L42 84 L16 58 Z"/><path d="M30 70 L16 84 L22 90 L36 76 Z"/>`],
+  // --- The arms
+  chains: ['arcane', `<g fill="none" stroke="#fff" stroke-width="8">${[20, 40, 60, 80].map((c, i) => `<ellipse cx="${c}" cy="${c}" rx="15" ry="${i % 2 ? 7 : 10}" transform="rotate(45 ${c} ${c})"/>`).join('')}</g><path d="M4 4 L26 10 L10 26 Z"/>`],
+  scythe: ['shadow', `<path d="M20 94 L14 90 L58 12 L64 16 Z"/><path d="M56 10 C82 6 98 26 96 54 C86 36 72 28 50 28 Z"/>`],
+  gauntlets: ['fire', `<circle cx="32" cy="34" r="9"/><circle cx="46" cy="29" r="9"/><circle cx="60" cy="29" r="9"/><circle cx="73" cy="35" r="8"/><path d="M23 36 H80 V58 C80 70 70 78 58 78 H38 C28 78 23 70 23 60 Z"/><path d="M18 48 C8 50 8 66 20 68 L34 62 V50 Z"/><path d="M34 80 H68 V96 H34 Z"/><path d="M32 46 H72" stroke="#e2441c" stroke-width="4" opacity=".6"/>`],
+  bow: ['light', `<path d="M30 8 C84 26 84 74 30 92" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/><path d="M30 8 V92" stroke="#fff" stroke-width="3"/><path d="M12 50 H76" stroke="#fff" stroke-width="5"/><path d="M94 50 L72 38 V62 Z"/>`],
+  spear: ['storm', `<path d="M10 94 L4 88 L64 28 L70 34 Z"/><path d="M96 4 L84 46 L52 14 Z"/><path d="M48 40 l-14 2 l10 10 z" opacity=".8"/>`],
+  daggers: ['frost', [-34, 34].map((a) => `<g transform="rotate(${a} 50 58)"><path d="M50 2 L59 54 H41 Z"/><path d="M32 54 H68 V62 H32 Z"/><path d="M45 62 H55 V84 H45 Z"/><circle cx="50" cy="89" r="6"/></g>`).join('')],
+  hammer: ['earth', `<g transform="rotate(-28 50 50)"><path d="M14 10 H86 V50 H14 Z"/><path d="M43 50 H57 V98 H43 Z"/><path d="M26 10 V50 M74 10 V50" stroke="#c07a2a" stroke-width="5"/></g>`],
+  fans: ['wind', `<path d="M50 92 L4 54 A60 60 0 0 1 96 54 Z"/><g stroke="#2fb88a" stroke-width="4">${[-36, -18, 0, 18, 36].map((a) => `<path d="M50 92 V34" transform="rotate(${a} 50 92)"/>`).join('')}</g><circle cx="50" cy="90" r="7"/>`],
+  talismans: ['shadow', `<g transform="rotate(-14 50 50)"><path d="M26 4 H62 V92 H26 Z" opacity=".55"/></g><g transform="rotate(10 50 50)"><path d="M34 6 H72 V96 H34 Z"/><g fill="none" stroke="#8a2ac8" stroke-width="5" stroke-linecap="round"><circle cx="53" cy="30" r="10"/><path d="M53 46 V80 M42 56 H64 M44 70 H62"/></g></g>`],
+  cannon: ['arcane', `<path d="M8 38 L66 30 V72 L8 64 Z"/><path d="M66 22 H80 V80 H66 Z"/><path d="M22 36 V66 M40 33 V69" stroke="#e0a02c" stroke-width="5"/><path d="M92 30 l3 14 l-9 7 l9 7 l-3 14 l-8 -12 v-18 z"/><path d="M20 66 l-6 26 h14 l4 -24 z"/>`],
   jump: ['steel', `<path d="M50 12 L84 46 H64 L50 32 L36 46 H16 Z M50 48 L84 82 H64 L50 68 L36 82 H16 Z"/>`],
   blink: ['steel', `<path d="M56 14 L92 50 L56 86 V62 H44 V38 H56 Z"/><path d="M34 38 V62 M22 42 V58 M10 46 V54" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".75"/>`],
   special: ['royal', `<path d="M50 4 L59 34 L88 20 L70 46 L98 56 L68 62 L78 92 L52 72 L34 96 L34 66 L4 64 L28 48 L10 24 L40 34 Z"/><circle cx="51" cy="52" r="11" fill="#ffd24a"/>`],

@@ -1,14 +1,16 @@
 /* The real-time world: the mage, the armies, spells in flight. It knows nothing about three.js or React, so it can be
    tested. In Magacia (the hub) there is no battle, only walking and talking; on a contract, `battle` holds the fight.
    Each step returns events for the runtime to act on (a station talked to, a contract finished). */
-import { CONTRACT_BY_ID, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
+import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { BattleStats } from '../engine/game';
 import { rng } from '../engine/rng';
-import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, UnitDef, UnitKind } from '../engine/types';
+import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
 import { Arena, makeBattlefield, makeHub, Obstacle, Station } from './arena';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { Input, makeInput } from './input';
+import './arms';
 import { MOVE_OF } from './moves';
+import './moves2';
 import './spells';
 
 const GRAVITY = 24;
@@ -45,6 +47,26 @@ const SWINGS = [
   { damage: 1.6, reach: 2.9, arc: 1.3, delay: 0.12, rate: 1 },
   { damage: 2.4, reach: 3.5, arc: Math.PI, delay: 0.22, rate: 1.6 },
 ];
+/** The arms: each fights in a chain of blows of its own. A blow is a script (`arm.<kind><step>`, in arms.ts) that both
+    shows it and lands it; here is only its timing (as a multiple of the weapon's rate) and its footwork: `dash` closes
+    on a foe a few steps off, stopping that far short; `behind` steps through space to stand at their back. */
+interface ArmStep {
+  rate: number;
+  dash?: number;
+  behind?: boolean;
+}
+export const ARMS: Partial<Record<WeaponKind, ArmStep[]>> = {
+  gauntlets: [{ rate: 1, dash: 1.3 }, { rate: 1, dash: 1.3 }, { rate: 1.1, dash: 1.3 }, { rate: 2.2, dash: 1.5 }],
+  daggers: [{ rate: 1, dash: 1.4 }, { rate: 1, dash: 1.4 }, { rate: 2, behind: true }],
+  fans: [{ rate: 1 }, { rate: 1 }, { rate: 1.8 }],
+  chains: [{ rate: 1 }, { rate: 1 }, { rate: 1.7 }],
+  bow: [{ rate: 1 }, { rate: 1 }, { rate: 1.5 }],
+  talismans: [{ rate: 1 }, { rate: 1 }, { rate: 1.6 }],
+  spear: [{ rate: 1, dash: 3.4 }, { rate: 1, dash: 3.4 }, { rate: 1.6, dash: 2.6 }],
+  scythe: [{ rate: 1, dash: 2.4 }, { rate: 1, dash: 2.4 }, { rate: 1.7, dash: 2.4 }],
+  hammer: [{ rate: 1, dash: 2.2 }, { rate: 1, dash: 2.2 }, { rate: 1.6, dash: 2.6 }],
+  cannon: [{ rate: 1 }, { rate: 1 }, { rate: 1.5 }],
+};
 // Travel by portal: how long Magacia's portal takes to pull you in, how long the fight runs before you arrive, how high
 // the portal over the field opens, and how hard you land.
 export const PULL_TIME = 2.6;
@@ -1087,6 +1109,31 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       const k = Math.min(by, d - 0.5) * (u.def.kind === 'brute' ? 0.4 : 1);
       moveBody(sim.arena, u, (dx / d) * k, (dz / d) * k, 0.45 * u.def.scale);
     },
+    sweep(x, z, yaw, reach, arc, damage) {
+      const fx = Math.sin(yaw);
+      const fz = Math.cos(yaw);
+      const inArc = (ux: number, uz: number, r: number) => {
+        const dx = ux - x;
+        const dz = uz - z;
+        const d = Math.hypot(dx, dz);
+        if (d > reach + r) return false;
+        return d < r + 0.6 || Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / (d || 1)))) <= arc;
+      };
+      const caught: Unit[] = [];
+      for (const u of sim.units) {
+        if (u.team !== 1 || u.state === 'dead' || !inArc(u.x, u.z, u.def.scale * 0.5)) continue;
+        damageUnit(sim, u, damage, true, el);
+        caught.push(u);
+      }
+      for (const o of sim.arena.obstacles) if (!o.broken && inArc(o.x, o.z, o.r)) damageObstacle(sim, o, damage * 1.5, x, z);
+      return caught;
+    },
+    shove(u, x, z, by) {
+      if (u.state === 'dead' || !movable(u)) return;
+      const d = Math.hypot(u.x - x, u.z - z) || 1;
+      const k = by * (u.def.kind === 'brute' ? 0.4 : 1);
+      moveBody(sim.arena, u, ((u.x - x) / d) * k, ((u.z - z) / d) * k, 0.45 * u.def.scale);
+    },
     mend(amount, r) {
       p.hp = Math.min(stats.maxHp, p.hp + amount);
       const healed = sim.units.filter((u) => u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < r);
@@ -1296,6 +1343,11 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
         // Swing at the foe you dashed for, not where the camera happens to look.
         if (p.lunge > 0) p.yaw = Math.atan2(p.lungeX, p.lungeZ);
       }
+    } else if (ARMS[weapon.kind]) {
+      const blow = armAttack(sim, weapon, input.camYaw, stats);
+      face(blow.what);
+      // (At the foe you struck at, not where the camera happens to look.)
+      p.yaw = blow.yaw;
     } else {
       const { from, to } = aimPoints(sim, input.camYaw, aimTarget(sim, input.camYaw), 50);
       shoot(sim, 0, true, from, to, 50, stats.power, 0, weapon.element, 0.2).spell = 'staff';
@@ -1401,6 +1453,47 @@ function swing(sim: Sim, camYaw: number, stats: BattleStats): string | null {
     }
   }
   return `sword${step}`;
+}
+
+/** A blow with one of the arms: the next in its chain. Says which (for the scene) and which way it was struck. */
+function armAttack(sim: Sim, weapon: StaffDef, camYaw: number, stats: BattleStats): { what: string; yaw: number } {
+  const p = sim.player;
+  const steps = ARMS[weapon.kind]!;
+  const step = p.combo % steps.length;
+  const s = steps[step];
+  p.combo = (step + 1) % steps.length;
+  p.comboTime = 1.4;
+  p.staffCd = stats.rate * s.rate;
+  const close = s.dash !== undefined || s.behind;
+  const target = lockedUnit(sim) ?? aimTarget(sim, camYaw, close ? 0.7 : undefined);
+  let yaw = Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
+  p.lunge = 0;
+  if (target) {
+    const dx = target.x - p.x;
+    const dz = target.z - p.z;
+    const d = Math.hypot(dx, dz) || 1;
+    yaw = Math.atan2(dx, dz);
+    if (s.behind && d < 11) {
+      // Gone from in front of them, there at their back.
+      const r = target.def.scale * 0.5 + 1.3;
+      const spot = freeSpot(sim.arena, target.x + (dx / d) * r, target.z + (dz / d) * r, PLAYER_RADIUS);
+      effect(sim, 'blink', weapon.element, p.x, p.y + 1, p.z, 1.2, 0.35);
+      p.x = spot.x;
+      p.z = spot.z;
+      p.y = Math.max(p.y, sim.arena.heightAt(p.x, p.z));
+      p.safe = Math.max(p.safe, 0.4);
+      yaw = Math.atan2(target.x - p.x, target.z - p.z);
+    } else if (s.dash !== undefined) {
+      const gap = d - target.def.scale * 0.5 - s.dash;
+      if (gap > 0.3 && d < 9) {
+        p.lunge = Math.min(gap, 5);
+        p.lungeX = dx / d;
+        p.lungeZ = dz / d;
+      }
+    }
+  }
+  startAct(sim, `arm.${weapon.kind}${step}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow: stats.power, targets: target ? [target] : [] });
+  return { what: `${weapon.kind}${step}`, yaw };
 }
 
 /** The moment a swing connects: everything of theirs in the arc is cut (and so is cover: the blade goes through it). */
@@ -2833,7 +2926,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
 /** The special move your weapon gives you: the sword's, the grimoire's, or a staff's by its element. */
 export function specialFor(loadout: Loadout): string {
   const w = STAFFS[loadout.staff];
-  return w.kind === 'sword' ? MOVE_OF.sword : w.kind === 'grimoire' ? MOVE_OF.grimoire : MOVE_OF[w.element];
+  return w.kind === 'staff' ? MOVE_OF[w.element] : MOVE_OF[w.kind];
 }
 
 const HERO_HEIGHT = 2.3;
@@ -2907,8 +3000,8 @@ export function startCut(sim: Sim, stats: BattleStats, loadout: Loadout, camYaw:
   return true;
 }
 
-const ELEMENT_COLOR_OF: Record<Element, string> = { fire: '#ff7a3d', frost: '#6fd3ff', storm: '#c79bff', arcane: '#ffe27a' };
-const CORE_OF: Record<Element, string> = { fire: '#fff1a8', frost: '#f2fcff', storm: '#ffffff', arcane: '#fffbe6' };
+const ELEMENT_COLOR_OF: Record<Element, string> = ELEMENT_COLOR;
+const CORE_OF: Record<Element, string> = ELEMENT_CORE;
 
 /** A frame of a special move: the script runs on real time, the rest of the world at its pace (all but held). */
 function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEvent[] {

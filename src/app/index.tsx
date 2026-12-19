@@ -202,6 +202,8 @@ function SoundRow({ onCredits }: { onCredits: () => void }) {
     CREDITS.md files and the README). */
 const CREDITS: { what: string; who: string; license?: string }[] = [
   { what: 'Characters', who: 'KayKit Character Packs: Adventurers and Skeletons, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
+  { what: 'Animations', who: 'KayKit Character Animations, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
+  { what: 'Weapons', who: 'KayKit Fantasy Weapons Bits, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Spell effects', who: 'Particle Pack by Kenney (kenney.nl)', license: 'CC0 1.0' },
   { what: 'Fire and blast effects', who: '"FlameBlast" and "Fire" sprite sheets from Babylon.js Assets by the Babylon.js team (github.com/BabylonJS/Assets). Changed: turned to greyscale and resized.', license: 'CC BY 4.0 (creativecommons.org/licenses/by/4.0)' },
   { what: 'Hit and explosion animations', who: '"Hit Animation" and "2D Explosion Animations #2" by Sinestesia (OpenGameArt)', license: 'CC0 1.0' },

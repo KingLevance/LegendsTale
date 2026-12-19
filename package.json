@@ -50,6 +50,7 @@
     "eslint": "^9.39.5",
     "eslint-config-expo": "~57.0.2",
     "jest": "^30.5.2",
+    "sharp": "^0.35.6",
     "ts-jest": "^29.4.15",
     "typescript": "~6.0.3"
   }

@@ -43,7 +43,9 @@ export const SCHOOLS: Record<School, { name: string; description: string; spell:
   storm: { name: 'School of Tempests', description: 'Lightning that leaps between foes. Starts with Spark.', spell: 'spark', color: '#c79bff' },
 };
 
-export const ELEMENT_COLOR = { fire: '#ff7a3d', frost: '#6fd3ff', storm: '#c79bff', arcane: '#ffe27a' } as const;
+export const ELEMENT_COLOR = { fire: '#ff7a3d', frost: '#6fd3ff', storm: '#c79bff', arcane: '#ffe27a', earth: '#d9a24a', wind: '#7df2c2', shadow: '#c44dff', light: '#fff3c4' } as const;
+/** The white-hot heart of each. */
+export const ELEMENT_CORE = { fire: '#fff1a8', frost: '#f2fcff', storm: '#ffffff', arcane: '#fffbe6', earth: '#fff0c8', wind: '#f0fff8', shadow: '#ffd9ff', light: '#ffffff' } as const;
 
 const spell = (s: SpellDef) => s;
 export const SPELLS: Record<SpellId, SpellDef> = {
@@ -80,6 +82,17 @@ export const STAFFS: Record<StaffId, StaffDef> = {
   // A blade of pure mana: it hums, it cuts through anything, and it turns missiles back on whoever threw them. It drinks
   // your mana while it's lit, and gutters out when you run dry.
   manasword: { id: 'manasword', name: 'Mana Sword', description: 'A blade of living mana. Deflects missiles; burns mana while lit.', kind: 'sword', element: 'arcane', power: 26, rate: 0.36, price: 1200, rank: 1, color: '#4fd8ff' },
+  // The arms: ten ways to fight that aren't a staff. Each has its own combo (ARMS in sim.ts) and its own special move.
+  titanfists: { id: 'titanfists', name: 'Titan Gauntlets', description: 'Stone fists wreathed in flame. Fast, close and relentless: the fourth blow is a kick that sends them flying.', kind: 'gauntlets', element: 'fire', power: 15, rate: 0.24, price: 800, rank: 1 },
+  twinfangs: { id: 'twinfangs', name: 'Twin Fangs', description: 'Two knives of black ice. Quick cuts, and the third puts you behind your mark.', kind: 'daggers', element: 'frost', power: 15, rate: 0.22, price: 700, rank: 1 },
+  galefans: { id: 'galefans', name: 'Gale Fans', description: 'Each sweep throws a blade of wind through a whole line; the third raises a whirlwind.', kind: 'fans', element: 'wind', power: 17, rate: 0.36, price: 900, rank: 1, color: '#e9fff6', trim: '#2fa37c' },
+  spiritchains: { id: 'spiritchains', name: 'Spirit Chains', description: 'Chains of light out of your sleeves. They lash from a long way off, and the third drags everyone it catches to your feet.', kind: 'chains', element: 'arcane', power: 20, rate: 0.4, price: 900, rank: 1, color: '#ffd966' },
+  dawnbow: { id: 'dawnbow', name: 'Dawnstring Bow', description: 'Looses arrows of light, fast and far. Every third splits into five.', kind: 'bow', element: 'light', power: 22, rate: 0.4, price: 1000, rank: 1 },
+  sealtags: { id: 'sealtags', name: 'Sealing Tags', description: 'Paper seals that stick where they land, then burst. The third throw is a whole fan of them.', kind: 'talismans', element: 'shadow', power: 20, rate: 0.42, price: 1200, rank: 2, color: '#f3ead2', trim: '#c44dff' },
+  skypiercer: { id: 'skypiercer', name: 'Skypiercer', description: 'A lance that thrusts through a whole rank at a time, and sweeps wide on the third.', kind: 'spear', element: 'storm', power: 25, rate: 0.4, price: 1400, rank: 2 },
+  reaper: { id: 'reaper', name: 'Gravewind Scythe', description: "A reaper's blade. Wide, slow arcs, and a crescent of shadow thrown off the last.", kind: 'scythe', element: 'shadow', power: 30, rate: 0.5, price: 1800, rank: 2 },
+  worldbreaker: { id: 'worldbreaker', name: 'Worldbreaker', description: 'A hammer too heavy to swing twice quickly. The ground breaks where it lands, and everyone near with it.', kind: 'hammer', element: 'earth', power: 40, rate: 0.7, price: 2000, rank: 2 },
+  aethercannon: { id: 'aethercannon', name: 'Aether Cannon', description: 'A cannon worn on the arm. Slow, heavy shells of raw mana that burst among them.', kind: 'cannon', element: 'arcane', power: 34, rate: 0.8, price: 2400, rank: 3, color: '#3a4a6a', trim: '#ffe27a' },
 };
 
 export const ROBES: Record<RobeId, RobeDef> = {

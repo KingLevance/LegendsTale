@@ -1,0 +1,299 @@
+/* More props for the stage (see cutscene.ts): what the arms and the newer spells are drawn with. A chain of light, an
+   arrow of it, a blade of force, a paper seal, a whirlwind, and the weapons themselves grown huge and made of light
+   (the meshes are the hero's own, from the weapons pack). Each is posed afresh every frame from its CutProp. */
+import * as THREE from 'three';
+import type { CutProp, PropKind } from './cutaway';
+import { CardSprite } from './fxkit';
+import { modelNow } from './models';
+
+export interface Look {
+  obj: THREE.Object3D;
+  pose(pr: CutProp, t: number, camera: THREE.Camera, cut: { yaw: number }): void;
+}
+/** What cutscene.ts lends: its soft glowing material, and a way to stretch a mesh from one point to another. */
+export interface Lent {
+  softMat(rim: number, pow?: number): THREE.ShaderMaterial;
+  setSoft(m: THREE.ShaderMaterial, color: THREE.ColorRepresentation, alpha: number): void;
+  span(o: THREE.Object3D, x: number, y: number, z: number, tx: number, ty: number, tz: number, w: number): void;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+const WHITE = new THREE.Color('#ffffff');
+const v1 = new THREE.Vector3();
+const v2 = new THREE.Vector3();
+const v3 = new THREE.Vector3();
+const q1 = new THREE.Quaternion();
+const q2 = new THREE.Quaternion();
+const m4 = new THREE.Matrix4();
+const one = new THREE.Vector3(1, 1, 1);
+
+const LINKS = 56;
+const LINK = new THREE.TorusGeometry(0.5, 0.15, 6, 12).scale(0.72, 1, 1);
+const SHAFT = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, 0.5, 0);
+const HEAD = new THREE.ConeGeometry(1, 1, 4).translate(0, 0.5, 0);
+const VANE = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+/** A crescent lying in the x-y plane, its horns back along -y, its belly forward along +y. */
+const MOON = (() => {
+  const s = new THREE.Shape();
+  s.absarc(0, 0, 1, Math.PI * 0.08, Math.PI * 0.92, false);
+  s.absarc(0, -0.62, 1.18, Math.PI * 0.82, Math.PI * 0.18, true);
+  return new THREE.ShapeGeometry(s, 20);
+})();
+const SLIP = new THREE.PlaneGeometry(0.42, 1);
+const INK = new THREE.PlaneGeometry(0.14, 0.72);
+const FUNNEL = new THREE.CylinderGeometry(1, 0.16, 1, 20, 6, true).translate(0, 0.5, 0);
+
+const isArm = (k: PropKind): k is 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagger' => k === 'scythe' || k === 'fist' || k === 'spear' || k === 'hammer' || k === 'dagger';
+/** Which piece of the weapons pack each great weapon is, and how long it is as modelled (so `r` can be its length). */
+const PIECE = { scythe: 'scythe', fist: 'fistR', spear: 'spear', hammer: 'hammerGreat', dagger: 'dagger' } as const;
+
+export function lookFor(kind: PropKind, lent: Lent): Look | null {
+  if (kind === 'chain') return chain(lent);
+  if (kind === 'arrow') return arrow(lent);
+  if (kind === 'crescent') return crescent(lent);
+  if (kind === 'seal') return seal();
+  if (kind === 'twister') return twister(lent);
+  if (kind === 'crag') return crag();
+  if (isArm(kind)) return great(kind, lent);
+  return null;
+}
+
+/** A chain from (x,y,z) to (tx,ty,tz): links `r` long, alternately turned, hanging slack by `h` and never quite still. */
+function chain(lent: Lent): Look {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
+  const links = new THREE.InstancedMesh(LINK, mat, LINKS);
+  links.frustumCulled = false;
+  const haloMat = lent.softMat(0, 0.7);
+  const halo = new THREE.Mesh(SHAFT, haloMat);
+  halo.renderOrder = 5;
+  const glint = new CardSprite();
+  g.add(links, halo, glint.mesh);
+  const c = new THREE.Color();
+  return {
+    obj: g,
+    pose(pr, t, camera) {
+      const L = Math.hypot(pr.tx - pr.x, pr.ty - pr.y, pr.tz - pr.z);
+      const n = Math.max(2, Math.min(LINKS, Math.round(L / (pr.r * 0.78))));
+      const at = (k: number, out: THREE.Vector3) => {
+        const sag = Math.sin(k * Math.PI) * pr.h;
+        return out.set(pr.x + (pr.tx - pr.x) * k + Math.sin(t * 9 + k * 11) * sag * 0.25, pr.y + (pr.ty - pr.y) * k - sag + Math.sin(t * 13 + k * 7) * sag * 0.15, pr.z + (pr.tz - pr.z) * k + Math.cos(t * 8 + k * 9) * sag * 0.25);
+      };
+      for (let i = 0; i < n; i++) {
+        at(i / n, v1);
+        at((i + 1) / n, v2);
+        v3.subVectors(v2, v1).normalize();
+        q1.setFromUnitVectors(UP, v3);
+        if (i % 2) q1.multiply(q2.setFromAxisAngle(UP, Math.PI / 2));
+        m4.compose(v1.add(v2).multiplyScalar(0.5), q1, one.set(pr.r, pr.r, pr.r));
+        links.setMatrixAt(i, m4);
+      }
+      links.count = n;
+      links.instanceMatrix.needsUpdate = true;
+      mat.color.set(pr.color).lerp(WHITE, 0.45);
+      mat.opacity = pr.a;
+      lent.span(halo, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r * 0.9);
+      lent.setSoft(haloMat, pr.color, pr.a * 0.5);
+      c.set(pr.color);
+      glint.show('glint', pr.tx, pr.ty, pr.tz, pr.r * 5, c, pr.a * 0.9, camera, { rot: t * 4, hot: 1 });
+    },
+  };
+}
+
+/** An arrow of light: its point at (x,y,z), flying toward (tx,ty,tz), `h` long and `r` thick. */
+function arrow(lent: Lent): Look {
+  const g = new THREE.Group();
+  const coreMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
+  const core = new THREE.Mesh(SHAFT, coreMat);
+  const head = new THREE.Mesh(HEAD, coreMat);
+  const tailMat = lent.softMat(0, 1.1);
+  const tail = new THREE.Mesh(SHAFT, tailMat);
+  tail.renderOrder = 5;
+  const vaneMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  const vanes = [new THREE.Mesh(VANE, vaneMat), new THREE.Mesh(VANE, vaneMat)];
+  const glint = new CardSprite();
+  g.add(core, head, tail, ...vanes, glint.mesh);
+  return {
+    obj: g,
+    pose(pr, t, camera) {
+      const d = v1.set(pr.tx - pr.x, pr.ty - pr.y, pr.tz - pr.z);
+      if (d.lengthSq() < 1e-6) d.set(0, 0, 1);
+      d.normalize();
+      const L = Math.max(0.05, pr.h);
+      const bx = pr.x - d.x * L;
+      const by = pr.y - d.y * L;
+      const bz = pr.z - d.z * L;
+      lent.span(core, bx, by, bz, pr.x, pr.y, pr.z, pr.r * 0.35);
+      lent.span(head, pr.x - d.x * pr.r * 3, pr.y - d.y * pr.r * 3, pr.z - d.z * pr.r * 3, pr.x + d.x * pr.r, pr.y + d.y * pr.r, pr.z + d.z * pr.r, pr.r * 1.3);
+      lent.span(tail, bx - d.x * L * 1.6, by - d.y * L * 1.6, bz - d.z * L * 1.6, pr.x, pr.y, pr.z, pr.r * 1.5);
+      vanes.forEach((vn, i) => {
+        lent.span(vn, bx, by, bz, bx + d.x * L * 0.3, by + d.y * L * 0.3, bz + d.z * L * 0.3, pr.r * 4);
+        vn.rotateY(i * Math.PI * 0.5 + t * 14);
+      });
+      coreMat.color.set(pr.color).lerp(WHITE, 0.8);
+      coreMat.opacity = pr.a;
+      vaneMat.color.set(pr.color);
+      vaneMat.opacity = pr.a * 0.7;
+      lent.setSoft(tailMat, pr.color, pr.a * 0.6);
+      glint.show('glint', pr.x, pr.y, pr.z, pr.r * 9, pr.color, pr.a * (0.7 + 0.3 * Math.sin(t * 40)), camera, { rot: t * 5, hot: 1 });
+    },
+  };
+}
+
+/** A blade of force flying belly-first toward (tx,ty,tz): `r` from horn to horn, standing upright by `h` (0: lying
+    flat, as a sweep throws it; 1: on edge, as a downstroke does). */
+function crescent(lent: Lent): Look {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false, side: THREE.DoubleSide, depthWrite: false });
+  const edge = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const moon = new THREE.Mesh(MOON, mat);
+  const glow = new THREE.Mesh(MOON, edge);
+  glow.renderOrder = 5;
+  moon.renderOrder = 4;
+  const wash = new CardSprite();
+  g.add(moon, glow, wash.mesh);
+  return {
+    obj: g,
+    pose(pr, t, camera) {
+      const d = v1.set(pr.tx - pr.x, 0, pr.tz - pr.z);
+      if (d.lengthSq() < 1e-6) d.set(0, 0, 1);
+      d.normalize();
+      // The shape lies in x-y with its belly along +y: laid flat with the belly along the way it flies, then stood up.
+      q1.setFromAxisAngle(UP, Math.atan2(d.x, d.z));
+      q2.setFromAxisAngle(v2.set(1, 0, 0), Math.PI / 2);
+      q1.multiply(q2);
+      q1.multiply(q2.setFromAxisAngle(v2.set(0, 1, 0), pr.h * Math.PI * 0.5));
+      for (const m of [moon, glow]) {
+        m.position.set(pr.x, pr.y, pr.z);
+        m.quaternion.copy(q1);
+      }
+      moon.scale.setScalar(pr.r * 0.5);
+      glow.scale.setScalar(pr.r * 0.5 * (1.14 + 0.05 * Math.sin(t * 30)));
+      mat.color.set(pr.color).lerp(WHITE, 0.7);
+      mat.opacity = pr.a * 0.95;
+      edge.color.set(pr.color);
+      edge.opacity = pr.a * 0.55;
+      wash.show('light', pr.x, pr.y, pr.z, pr.r * 1.8, pr.color, pr.a * 0.45, camera, { hot: 0.4 });
+    },
+  };
+}
+
+/** A paper seal hanging in the air (or stuck on someone) at (x,y,z): `r` tall, turned to (tx,tz), its ink lit by `h`. */
+function seal(): Look {
+  const g = new THREE.Group();
+  const paper = new THREE.MeshBasicMaterial({ color: '#f3ead2', transparent: true, side: THREE.DoubleSide, fog: false });
+  const ink = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, side: THREE.DoubleSide, fog: false });
+  const slip = new THREE.Mesh(SLIP, paper);
+  const front = new THREE.Mesh(INK, ink);
+  const back = new THREE.Mesh(INK, ink);
+  front.position.z = 0.01;
+  back.position.z = -0.01;
+  const tag = new THREE.Group();
+  tag.add(slip, front, back);
+  const halo = new CardSprite();
+  g.add(tag, halo.mesh);
+  return {
+    obj: g,
+    pose(pr, t, camera) {
+      tag.position.set(pr.x, pr.y, pr.z);
+      tag.scale.setScalar(pr.r);
+      const dx = pr.tx - pr.x;
+      const dz = pr.tz - pr.z;
+      tag.rotation.set(Math.sin(t * 5 + pr.x) * 0.12, Math.abs(dx) + Math.abs(dz) > 1e-3 ? Math.atan2(dx, dz) : t * 2 + pr.x, Math.sin(t * 4 + pr.z) * 0.1);
+      paper.opacity = pr.a;
+      ink.color.set(pr.color).lerp(WHITE, 0.5 * pr.h);
+      ink.opacity = pr.a;
+      halo.show('light', pr.x, pr.y, pr.z, pr.r * (1.6 + pr.h * 2.4), pr.color, pr.a * (0.25 + pr.h * 0.6), camera, { hot: 0.5 });
+    },
+  };
+}
+
+/** A whirlwind standing on (x,y,z): `r` across at its top, `h` tall, turning. */
+function twister(lent: Lent): Look {
+  const g = new THREE.Group();
+  const mats = [lent.softMat(1, 1), lent.softMat(1, 1)];
+  const cones = mats.map((m) => new THREE.Mesh(FUNNEL, m));
+  cones.forEach((c) => (c.renderOrder = 4));
+  const swirls = [0, 1, 2, 3, 4].map(() => new CardSprite(false, 5));
+  g.add(...cones, ...swirls.map((s) => s.mesh));
+  return {
+    obj: g,
+    pose(pr, t, camera) {
+      cones.forEach((c, i) => {
+        const lean = 0.12 * Math.sin(t * 2.2 + i * 2);
+        c.position.set(pr.x + lean * pr.r, pr.y, pr.z + 0.1 * Math.cos(t * 1.7 + i) * pr.r);
+        c.scale.set(pr.r * (i ? 0.62 : 1), pr.h * (i ? 0.92 : 1), pr.r * (i ? 0.62 : 1));
+        c.rotation.set(lean * 0.5, t * (i ? -9 : 6), 0);
+        lent.setSoft(mats[i], pr.color, pr.a * (i ? 0.75 : 0.55));
+      });
+      swirls.forEach((s, i) => {
+        const k = (i + 0.5) / swirls.length;
+        s.show('swirl', pr.x, pr.y + pr.h * k, pr.z, pr.r * 2.3 * (0.25 + 0.75 * k), pr.color, pr.a * 0.8, camera, { face: 'ground', rot: t * (7 - i) + i * 1.3, hot: 0.7 });
+      });
+    },
+  };
+}
+
+const STONE = new THREE.ConeGeometry(1, 1, 5, 2).translate(0, 0.5, 0);
+/** A spike of rock: dark stone, faceted, lit a little from within by what raised it. */
+function crag(): Look {
+  const mat = new THREE.MeshPhongMaterial({ color: '#6b5642', emissive: '#000000', emissiveIntensity: 0.35, specular: '#222222', shininess: 12, flatShading: true, transparent: true });
+  const rock = new THREE.Mesh(STONE, mat);
+  const g = new THREE.Group();
+  g.add(rock);
+  return {
+    obj: g,
+    pose(pr) {
+      const dx = pr.tx - pr.x;
+      const dz = pr.tz - pr.z;
+      const lean = Math.hypot(dx, dz);
+      v1.set(lean > 1e-3 ? (dx / lean) * 0.35 : 0, 1, lean > 1e-3 ? (dz / lean) * 0.35 : 0).normalize();
+      rock.position.set(pr.x, pr.y - 0.2, pr.z);
+      rock.quaternion.setFromUnitVectors(UP, v1).multiply(q2.setFromAxisAngle(UP, pr.x * 1.7 + pr.z));
+      rock.scale.set(pr.r, Math.max(0.01, pr.h), pr.r);
+      mat.emissive.set(pr.color);
+      mat.opacity = pr.a;
+    },
+  };
+}
+
+/** One of the weapons, grown huge and made of light: its grip at (x,y,z), its length toward (tx,ty,tz), `r` long,
+    turned about its own length by `h`. */
+function great(kind: 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagger', lent: Lent): Look {
+  const g = new THREE.Group();
+  const src = modelNow('weapons')?.scene.getObjectByName(PIECE[kind]) as THREE.Mesh | undefined;
+  const geo = src?.isMesh ? src.geometry : new THREE.BoxGeometry(0.3, 2, 0.3).translate(0, 0.6, 0);
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox!;
+  // (A fist is thrown knuckles first, along its own x; the rest run up their y.)
+  const long = kind === 'fist' ? bb.max.x - bb.min.x : bb.max.y - bb.min.y;
+  const bodyMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
+  const rimMat = lent.softMat(1, 1);
+  const body = new THREE.Mesh(geo, bodyMat);
+  const rim = new THREE.Mesh(geo, rimMat);
+  rim.renderOrder = 5;
+  const hold = new THREE.Group();
+  hold.add(body, rim);
+  if (kind === 'fist') hold.rotation.z = Math.PI / 2; // its knuckles along +y, as the others' points are
+  const wash = new CardSprite();
+  const turn = new THREE.Group();
+  turn.add(hold);
+  g.add(turn, wash.mesh);
+  return {
+    obj: g,
+    pose(pr, t, camera) {
+      const d = v1.set(pr.tx - pr.x, pr.ty - pr.y, pr.tz - pr.z);
+      if (d.lengthSq() < 1e-6) d.set(0, 1, 0);
+      d.normalize();
+      turn.position.set(pr.x, pr.y, pr.z);
+      turn.quaternion.setFromUnitVectors(UP, d).multiply(q2.setFromAxisAngle(UP, pr.h));
+      const s = pr.r / long;
+      turn.scale.setScalar(s);
+      rim.scale.setScalar(1.05);
+      bodyMat.color.set(pr.color).lerp(WHITE, 0.55 + 0.1 * Math.sin(t * 20));
+      bodyMat.opacity = pr.a * 0.92;
+      lent.setSoft(rimMat, pr.color, pr.a * 0.9);
+      wash.show('light', pr.x + d.x * pr.r * 0.5, pr.y + d.y * pr.r * 0.5, pr.z + d.z * pr.r * 0.5, pr.r * 1.6, pr.color, pr.a * 0.4, camera, { hot: 0.4 });
+    },
+  };
+}

@@ -4,7 +4,7 @@
 
    Every script below reads the same way: the beats (T1, T2...), the caster, the props, what lands when, and last the
    camera, shot by shot. Times are real seconds from the cast. */
-import type { Element } from '../engine/types';
+import type { Element, WeaponKind } from '../engine/types';
 import {
   act,
   actOn,
@@ -61,41 +61,56 @@ import {
 } from './cutaway';
 import type { FxTile } from './fxkit';
 
-/** The move each weapon gives: a staff's by its element, the grimoires' and the mana sword's their own. */
-export const MOVE_OF: Record<'sword' | 'grimoire' | Element, string> = {
+/** The move each weapon gives: a staff's by its element (the newer elements borrow the nearest of the four), and every
+    other kind of weapon its own (the arms' are in moves2.ts). */
+export const MOVE_OF: Record<Exclude<WeaponKind, 'staff'> | Element, string> = {
   fire: 'sunfall',
   frost: 'zero',
   storm: 'verdict',
   arcane: 'collapse',
+  earth: 'sunfall',
+  wind: 'verdict',
+  shadow: 'collapse',
+  light: 'collapse',
   grimoire: 'pages',
   sword: 'severance',
+  chains: 'fetters',
+  scythe: 'harvest',
+  gauntlets: 'barrage',
+  bow: 'dawnrain',
+  spear: 'heavenfall',
+  daggers: 'stillness',
+  hammer: 'mountainfall',
+  fans: 'tempest',
+  talismans: 'ninefold',
+  cannon: 'starbreaker',
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Phrases the moves share.
 
 /** What the world's light turns to while a move of each element is thrown. */
-const NIGHT: Record<Element, string> = { fire: '#1c0805', frost: '#03101e', storm: '#08081c', arcane: '#0f0818' };
+export const NIGHT: Record<Element, string> = { fire: '#1c0805', frost: '#03101e', storm: '#08081c', arcane: '#0f0818', earth: '#140c04', wind: '#04140e', shadow: '#0a0312', light: '#14120a' };
 
 /** The light goes out over `inT`, holds at `k`, and comes back from `outAt`. */
-function dusk(k: number, outAt: number, inT = 0.4, tint = NIGHT[st.c.element]) {
+export function dusk(k: number, outAt: number, inT = 0.4, tint = NIGHT[st.c.element]) {
   dark(sm(seg(0, inT)) * k * (1 - seg(outAt, outAt + 0.7)), tint);
 }
 
 /** The shot on the caster where they stand: `yawOff` round them (0: from the foe's side, looking back at them). */
-function onMe(yawOff: number, d: number, pitch = 0, fov = 0, roll = 0, h = 0.55) {
+export function onMe(yawOff: number, d: number, pitch = 0, fov = 0, roll = 0, h = 0.55) {
   cam(st.p.x, up(h), st.p.z, yawOff, d, pitch, fov, roll);
 }
 
 /** From behind the caster's shoulder (`side` to their right, `back` behind, eye at `h` of their height), at a point. */
-function shoulder(side: number, behind: number, h: number, tx: number, ty: number, tz: number, fov = 0, roll = 0) {
+export function shoulder(side: number, behind: number, h: number, tx: number, ty: number, tz: number, fov = 0, roll = 0) {
   const sx = Math.sin(st.c.yaw);
   const cx = Math.cos(st.c.yaw);
   camAt(st.p.x - sx * behind + cx * side, up(h), st.p.z - cx * behind - sx * side, tx, ty, tz, fov, roll);
 }
 
 /** The moment a great blow lands: a frame of pure light, the flash, the shake, the lens, the lines. */
-function wham(k = 1, tint = '#ffffff') {
+export function wham(k = 1, tint = '#ffffff') {
   frame(0.06, tint);
   flash(0.55 * k);
   shake(0.9 * k);
@@ -104,27 +119,27 @@ function wham(k = 1, tint = '#ffffff') {
 }
 
 /** The ground under the move's heart. */
-const gy = () => ground(st.c.ax, st.c.az);
+export const gy = () => ground(st.c.ax, st.c.az);
 /** How tall someone caught stands. */
-const tall = (v: CutVictim) => v.u.def.scale * 2.2;
+export const tall = (v: CutVictim) => v.u.def.scale * 2.2;
 
 // Effects, built from the atlas cards and the particles.
 
 /** A soft glow and a star: light itself. */
-function flare(x: number, y: number, z: number, size: number, life = 0.5, color = st.c.color) {
+export function flare(x: number, y: number, z: number, size: number, life = 0.5, color = st.c.color) {
   card({ tile: 'light', x, y, z, size, grow: 1.5, life, color, hot: 1 });
   card({ tile: 'star', x, y, z, size: size * 0.7, grow: 1.9, life: life * 0.8, color, hot: 0.9, rot: rnd(x * 7 + z) * 6, spin: 1.2 });
 }
 
 /** A hit: the flipbook spark, a burst and a few glints thrown. */
-function hitFx(x: number, y: number, z: number, size = 1.6, color = st.c.color) {
+export function hitFx(x: number, y: number, z: number, size = 1.6, color = st.c.color) {
   card({ book: 'hit', x, y, z, size, life: 0.32, color, hot: 0.8, rot: rnd(x + y * 3 + z * 5) * 6 });
   card({ tile: 'spikes', x, y, z, size: size * 0.5, grow: 2, life: 0.22, color, hot: 1, rot: rnd(x * 3 + z) * 6 });
   sparks(x, y, z, 10, 7, { life: 0.3, size: 0.22, color: st.c.core, fadeTo: color, drag: 5 });
 }
 
 /** A great explosion: the flipbook fireball, a burst, a white heart, smoke rolling up and embers flung out. */
-function boom(x: number, y: number, z: number, size: number, color = st.c.color, smoke = '#2a1d22') {
+export function boom(x: number, y: number, z: number, size: number, color = st.c.color, smoke = '#2a1d22') {
   card({ book: 'boom', x, y: y + size * 0.25, z, size: size * 1.25, life: 1.0, color, hot: 0.55 });
   card({ tile: 'burst', x, y, z, size: size * 0.6, grow: 2.2, life: 0.4, color, hot: 1, rot: rnd(x + z) * 6 });
   card({ tile: 'light', x, y, z, size: size * 1.4, grow: 1.3, life: 0.35, color: st.c.core, hot: 1, hold: 0.3 });
@@ -138,19 +153,19 @@ function boom(x: number, y: number, z: number, size: number, color = st.c.color,
 }
 
 /** A shock ring racing out along the ground. */
-function shock(x: number, z: number, size: number, life = 0.5, delay = 0, color = st.c.color, tile: FxTile = 'thickRing') {
+export function shock(x: number, z: number, size: number, life = 0.5, delay = 0, color = st.c.color, tile: FxTile = 'thickRing') {
   card({ tile, x, y: ground(x, z) + 0.12, z, size: size * 0.15, grow: 1 / 0.15, life, delay, color, face: 'ground', hot: 0.7 });
 }
 
 /** A column of light standing up out of the ground, `w` across, `h` tall. */
-function pillar(x: number, z: number, w: number, h: number, life = 0.8, color = st.c.color, delay = 0) {
+export function pillar(x: number, z: number, w: number, h: number, life = 0.8, color = st.c.color, delay = 0) {
   const y = ground(x, z) + h / 2;
   for (let i = 0; i < 2; i++) card({ tile: 'light', x, y, z, size: h, stretch: w / h, grow: 1.05, life, delay, color, face: 'yaw', yaw: st.c.yaw + i * Math.PI * 0.5, hot: 0.9 });
   card({ tile: 'light', x, y, z, size: h * 1.1, stretch: (w * 0.35) / h, life: life * 0.7, delay, color: st.c.core, hot: 1, hold: 0.3 });
 }
 
 /** Streaks of light drawn in toward a point from all round it (power gathering). */
-function gather(x: number, y: number, z: number, r: number, n: number, life: number, salt: number, color = st.c.color) {
+export function gather(x: number, y: number, z: number, r: number, n: number, life: number, salt: number, color = st.c.color) {
   for (let i = 0; i < n; i++) {
     const a = rnd(i, salt) * Math.PI * 2;
     const b = (rnd(i, salt + 1) - 0.5) * 2;
@@ -162,18 +177,18 @@ function gather(x: number, y: number, z: number, r: number, n: number, life: num
 }
 
 /** A slash of light across someone, at an angle. */
-function slashAt(x: number, y: number, z: number, size: number, rot: number, color = st.c.color) {
+export function slashAt(x: number, y: number, z: number, size: number, rot: number, color = st.c.color) {
   card({ tile: 'crescent', x, y, z, size, stretch: 1.9, grow: 1.25, life: 0.22, color, hot: 1, rot, hold: 0.2 });
   card({ tile: 'trace', x, y, z, size: size * 0.5, stretch: 4, grow: 1.6, life: 0.16, color: st.c.core, hot: 1, rot });
 }
 
 /** Where someone held aloft is put: lifted `h` off where they stood, swaying a little. */
-function aloft(v: CutVictim, i: number, h: number, sway = 0.12) {
+export function aloft(v: CutVictim, i: number, h: number, sway = 0.12) {
   const t = st.t;
   hold(v, v.hx + Math.sin(t * 2.3 + i) * sway, v.hy + h + Math.sin(t * 3.1 + i * 1.7) * sway, v.hz + Math.cos(t * 2.7 + i) * sway);
 }
 
-const defineMove = (id: string, name: string, run: () => void, dur: number, reach = 16, area = 6.5, worth = 24, around = false) => defineCut(id, { name, run, dur, reach, area, worth, around });
+export const defineMove = (id: string, name: string, run: () => void, dur: number, reach = 16, area = 6.5, worth = 24, around = false) => defineCut(id, { name, run, dur, reach, area, worth, around });
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Fire: Sunfall.

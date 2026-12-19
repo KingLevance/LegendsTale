@@ -53,6 +53,16 @@ describe('special moves', () => {
     ['wand', 'collapse'],
     ['wornbook', 'pages'],
     ['manasword', 'severance'],
+    ['spiritchains', 'fetters'],
+    ['reaper', 'harvest'],
+    ['titanfists', 'barrage'],
+    ['dawnbow', 'dawnrain'],
+    ['skypiercer', 'heavenfall'],
+    ['twinfangs', 'stillness'],
+    ['worldbreaker', 'mountainfall'],
+    ['galefans', 'tempest'],
+    ['sealtags', 'ninefold'],
+    ['aethercannon', 'starbreaker'],
   ];
 
   it.each(staffs)('%s: the hero winds up as %s begins (an animation is called for on its very first frame)', (staff) => {

@@ -1,7 +1,7 @@
 /* Everything drawn. It reads the simulation each frame and never changes it: the ground and props are built once, the
    figures, missiles and effects are moved to match the sim. */
 import * as THREE from 'three';
-import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
+import { ELEMENT_COLOR, ELEMENT_CORE, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { SEA_LEVEL } from './arena';
 import { warmFx } from './fxkit';
@@ -15,9 +15,9 @@ import { Character, CharacterKind, makeCharacter } from './characters';
 import { Crowd, POSE } from './crowd';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
-import { BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LOOK_UP, PULL_TIME, Sim, Team, Unit } from './sim';
+import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LOOK_UP, PULL_TIME, Sim, Team, Unit } from './sim';
 import { Rubble } from './rubble';
-import type { CutProp, CutVictim } from './cutaway';
+import type { CutProp, CutVictim, PropKind } from './cutaway';
 import { CutStage, warmCutMaterials } from './cutscene';
 import { Bolts, Particles } from './vfx';
 
@@ -43,10 +43,10 @@ export interface Look {
 
 const SHOT_COLOR: Record<string, string> = { ...ELEMENT_COLOR, arrow: '#f4ead2', spit: '#9be35a' };
 /** The pale hot centre of each element's glow. */
-const CORE_COLOR: Record<string, string> = { fire: '#fff1a8', frost: '#f2fcff', storm: '#ffffff', arcane: '#fffbe6', arrow: '#ffffff', spit: '#e8ffc8' };
+const CORE_COLOR: Record<string, string> = { ...ELEMENT_CORE, arrow: '#ffffff', spit: '#e8ffc8' };
 /** How a spell's missile is drawn in flight (see the missiles in update): which prop, how big (and how long), and how
     far it swells and shrinks. A staff's own shot goes by its element. */
-const SHOT_LOOK: Record<string, { kind: 'comet' | 'shard' | 'orb'; r: number; h?: number; pulse?: number }> = {
+const SHOT_LOOK: Record<string, { kind: PropKind; r: number; h?: number; pulse?: number }> = {
   'staff.fire': { kind: 'comet', r: 0.2 },
   'staff.frost': { kind: 'shard', r: 0.15, h: 0.9 },
   'staff.storm': { kind: 'orb', r: 0.2, pulse: 0.25 },
@@ -58,6 +58,14 @@ const SHOT_LOOK: Record<string, { kind: 'comet' | 'shard' | 'orb'; r: number; h?
   icelance: { kind: 'shard', r: 0.7, h: 5.5 },
   volley: { kind: 'orb', r: 0.27, pulse: 0.2 },
   arcaneorb: { kind: 'orb', r: 1.2, pulse: 0.12 },
+  // What the arms throw (arms.ts).
+  arrow: { kind: 'arrow', r: 0.09, h: 1.8 },
+  gale: { kind: 'crescent', r: 3, h: 0 },
+  'gale.up': { kind: 'crescent', r: 3, h: 0.9 },
+  reap: { kind: 'crescent', r: 5.5, h: 0 },
+  seal: { kind: 'seal', r: 1.25, h: 0.6 },
+  shell: { kind: 'orb', r: 0.5, pulse: 0.15 },
+  'shell.big': { kind: 'orb', r: 0.9, pulse: 0.12 },
 };
 const MAX_SHOTS = 80;
 const MAX_EFFECTS = 28;
@@ -96,6 +104,38 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean }> = {
   sword0: { clip: '1H_Melee_Attack_Slice_Diagonal', time: 0.42 },
   sword1: { clip: '1H_Melee_Attack_Slice_Horizontal', time: 0.42 },
   sword2: { clip: '2H_Melee_Attack_Spin', time: 0.62, whole: true },
+  // The arms: each blow of each chain (see ARMS in sim.ts, and arms.ts for what it does).
+  gauntlets0: { clip: 'Unarmed_Melee_Attack_Punch_A', time: 0.26 },
+  gauntlets1: { clip: 'Unarmed_Melee_Attack_Punch_B', time: 0.26 },
+  gauntlets2: { clip: 'Unarmed_Melee_Attack_Punch_A', time: 0.3 },
+  gauntlets3: { clip: 'Unarmed_Melee_Attack_Kick', time: 0.5, whole: true },
+  daggers0: { clip: 'Dualwield_Melee_Attack_Slice', time: 0.3 },
+  daggers1: { clip: 'Dualwield_Melee_Attack_Stab', time: 0.3 },
+  daggers2: { clip: 'Dualwield_Melee_Attack_Chop', time: 0.45, whole: true },
+  fans0: { clip: '1H_Melee_Attack_Slice_Horizontal', time: 0.36 },
+  fans1: { clip: '1H_Melee_Attack_Slice_Diagonal', time: 0.36 },
+  fans2: { clip: '2H_Melee_Attack_Spin', time: 0.6, whole: true },
+  chains0: { clip: '1H_Melee_Attack_Slice_Diagonal', time: 0.4 },
+  chains1: { clip: '1H_Melee_Attack_Slice_Horizontal', time: 0.4 },
+  chains2: { clip: '2H_Melee_Attack_Spin', time: 0.62, whole: true },
+  bow0: { clip: 'Ranged_Bow_Release', time: 0.4 },
+  bow1: { clip: 'Ranged_Bow_Release', time: 0.4 },
+  bow2: { clip: 'Ranged_Bow_Release', time: 0.55 },
+  talismans0: { clip: 'Throw', time: 0.4 },
+  talismans1: { clip: 'Throw', time: 0.4 },
+  talismans2: { clip: 'Throw', time: 0.55 },
+  spear0: { clip: '2H_Melee_Attack_Stab', time: 0.4 },
+  spear1: { clip: '2H_Melee_Attack_Stab', time: 0.4 },
+  spear2: { clip: '2H_Melee_Attack_Spin', time: 0.6, whole: true },
+  scythe0: { clip: '2H_Melee_Attack_Slice', time: 0.5 },
+  scythe1: { clip: '2H_Melee_Attack_Chop', time: 0.5 },
+  scythe2: { clip: '2H_Melee_Attack_Spin', time: 0.75, whole: true },
+  hammer0: { clip: '2H_Melee_Attack_Chop', time: 0.6 },
+  hammer1: { clip: '2H_Melee_Attack_Slice', time: 0.55 },
+  hammer2: { clip: 'Melee_1H_Attack_Jump_Chop', time: 0.85, whole: true },
+  cannon0: { clip: '2H_Ranged_Shoot', time: 0.4 },
+  cannon1: { clip: '2H_Ranged_Shoot', time: 0.4 },
+  cannon2: { clip: '2H_Ranged_Shoot', time: 0.6 },
   firebolt: { clip: 'Spellcast_Shoot', time: 0.5 },
   frostshard: { clip: 'Spellcast_Shoot', time: 0.5 },
   spark: { clip: 'Spellcast_Shoot', time: 0.45 },
@@ -542,7 +582,7 @@ export class WorldScene {
     this.weaponShown = shown;
     if (gear.color) this.bladeColor.set(gear.color);
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
-    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'] }, () => wizardRig(this.geo, look.robe, look.orb));
+    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, trim: gear.trim, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'] }, () => wizardRig(this.geo, look.robe, look.orb));
     this.heroHead = undefined;
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
     this.book = null;
@@ -874,11 +914,15 @@ export class WorldScene {
       const what = p.castWhat;
       const el = SPELLS[what as keyof typeof SPELLS]?.element;
       if (what.startsWith('sword')) playSfx(what === 'sword2' ? 'swing_heavy' : 'swing', 1);
+      else if (ARMS[this.weapon] && !el) void 0; // (a blow with one of the arms: its script makes its own sounds)
       else if (what === 'page' || what === 'fan' || what === 'storm') playSfx('page', 1);
       else if (el === 'fire') playSfx('cast_fire');
       else if (el === 'frost') playSfx('cast_ice');
       else if (el === 'storm') playSfx('cast_lightning');
-      else if (el === 'arcane') playSfx('cast_light');
+      else if (el === 'arcane' || el === 'light') playSfx('cast_light');
+      else if (el === 'wind') playSfx('cast_wind');
+      else if (el === 'shadow') playSfx('cast_dark');
+      else if (el === 'earth') playSfx('rumble', 0.7);
       else playSfx('cast_whoosh', 0.8);
     }
     h.casts = p.casts;

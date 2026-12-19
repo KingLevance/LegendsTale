@@ -2,15 +2,16 @@
    as-is and the real-time world (src/world) can report what happens to it as Actions. */
 
 export type School = 'fire' | 'frost' | 'storm';
-export type Element = School | 'arcane';
+/** What a spell or a weapon is made of: the three schools, raw mana, and the four you meet later. */
+export type Element = School | 'arcane' | 'earth' | 'wind' | 'shadow' | 'light';
 export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frostshard' | 'icelance' | 'frostnova' | 'blizzard' | 'spark' | 'chainlightning' | 'thunderclap' | 'volley' | 'arcaneorb' | 'mend' | 'ward';
 
 /** What the mage is dressed as: purely for looks (the robe you've equipped still does its job underneath). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread';
-export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword';
-/** What a weapon is: a staff (fires bolts), a grimoire (floats beside you and throws homing pages), or the mana sword (a
-    blade of light that burns mana while it's lit). */
-export type WeaponKind = 'staff' | 'grimoire' | 'sword';
+export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword' | 'spiritchains' | 'reaper' | 'titanfists' | 'dawnbow' | 'skypiercer' | 'twinfangs' | 'worldbreaker' | 'galefans' | 'sealtags' | 'aethercannon';
+/** What a weapon is: a staff (fires bolts), a grimoire (floats beside you and throws homing pages), the mana sword (a
+    blade of light that burns mana while it's lit), or one of the arms (each fights its own way: see ARMS in sim.ts). */
+export type WeaponKind = 'staff' | 'grimoire' | 'sword' | 'chains' | 'scythe' | 'gauntlets' | 'bow' | 'spear' | 'daggers' | 'hammer' | 'fans' | 'talismans' | 'cannon';
 export type RobeId = 'traveler' | 'battlerobe' | 'runedmantle' | 'regalia';
 export type NationId = 'aurelia' | 'drakmoor' | 'verdane' | 'frostmark';
 export type Biome = 'plains' | 'desert' | 'snow' | 'ruins';

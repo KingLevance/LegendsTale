@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DYES, ELEMENT_COLOR, FREE_GEAR, OUTFITS, ROBES, SPELLS, STAFFS } from '../engine/content';
 import { appearanceOf, battleStats } from '../engine/game';
-import type { Action, Appearance, GameState, SpellId } from '../engine/types';
+import type { Action, Appearance, GameState, SpellId, WeaponKind } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { SPELL_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
@@ -18,7 +18,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'spells', label: 'Spells' },
   { id: 'look', label: 'Look' },
 ];
-const KIND_NAME = { staff: 'Staff', grimoire: 'Grimoire', sword: 'Sword' } as const;
+const KIND_NAME: Record<WeaponKind, string> = { staff: 'Staff', grimoire: 'Grimoire', sword: 'Sword', chains: 'Chains', scythe: 'Scythe', gauntlets: 'Gauntlets', bow: 'Bow', spear: 'Spear', daggers: 'Daggers', hammer: 'Hammer', fans: 'War fans', talismans: 'Seals', cannon: 'Cannon' };
 
 function Item({ icon, swatch, name, detail, active, onPress, children }: { icon?: string; swatch?: string; name: string; detail: string; active: boolean; onPress?: () => void; children?: React.ReactNode }) {
   return (

@@ -1,4 +1,4 @@
-/* Loads the 3D characters (KayKit Adventurers and Skeletons by Kay Lousberg, CC0: see assets/models/CREDITS.md). Works
+/* Loads the 3D models (KayKit by Kay Lousberg, CC0: see assets/models/CREDITS.md; packed by scripts/pack-models.mjs). Works
    the same on a phone as on the web: the file's bytes are read straight from the bundle, and its texture (a JPEG) is
    decoded here in JavaScript, because a phone's 3D view has no image decoder. Each model loads once and is shared. */
 import { Asset } from 'expo-asset';
@@ -17,6 +17,10 @@ export const MODEL_FILES = {
   skeletonMinion: require('../../assets/models/a_skeleton_minion.glb'),
   skeletonMage: require('../../assets/models/a_skeleton_mage.glb'),
   skeletonWarrior: require('../../assets/models/a_skeleton_warrior.glb'),
+  // Every character stands on the same skeleton, so their animation clips are kept once, here.
+  anims: require('../../assets/models/anims.glb'),
+  // The weapons the hero carries (KayKit Fantasy Weapons Bits): one named piece each.
+  weapons: require('../../assets/models/w_weapons.glb'),
 } as const;
 /* eslint-enable @typescript-eslint/no-require-imports */
 

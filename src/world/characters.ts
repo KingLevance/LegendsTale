@@ -8,6 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { glow, paint, plastic } from './art';
 import { makeHilt } from './gear';
+import type { WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
 
 export type CharacterKind = 'mage' | 'knight' | 'archer' | 'champion' | 'minion' | 'boneMage' | 'warlord';
@@ -22,7 +23,8 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
   warlord: 'skeletonWarrior',
 };
 
-export const CHARACTER_MODELS: ModelName[] = [...new Set(Object.values(MODEL_OF))];
+/** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
+export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', ...new Set(Object.values(MODEL_OF))];
 
 /** The models are 2.6 units tall without hats; the game's figures about 2.1 (a little more once stretched, below). */
 const MODEL_SCALE = 0.8;
@@ -122,7 +124,8 @@ function prepare(name: ModelName, hero = false): Prepared | null {
   const key = hero ? `${name}:hero` : name;
   if (prepared.has(key)) return prepared.get(key)!;
   const gltf = modelNow(name);
-  if (!gltf) return null;
+  // (Not without the clips: a figure prepared before they've loaded would stand frozen for good.)
+  if (!gltf || !modelNow('anims')) return null;
   let out: Prepared | null = null;
   try {
     // (A copy: the two ways of preparing a model mustn't share one.)
@@ -139,10 +142,13 @@ function prepare(name: ModelName, hero = false): Prepared | null {
     scene.getObjectByName('spine')?.traverse((o) => upperBones.add(o.name));
     const upper = new Map<string, THREE.AnimationClip>();
     const lower = new Map<string, THREE.AnimationClip>();
-    for (const clip of gltf.animations) {
+    // (The clips come from the shared library: every character has the same bones, by name.)
+    const bones = new Set<string>();
+    scene.traverse((o) => bones.add(o.name));
+    for (const clip of modelNow('anims')?.animations ?? gltf.animations) {
       const isUpper = (t: THREE.KeyframeTrack) => upperBones.has(t.name.slice(0, t.name.lastIndexOf('.')));
       upper.set(clip.name, new THREE.AnimationClip(clip.name + '#up', clip.duration, clip.tracks.filter(isUpper)));
-      lower.set(clip.name, new THREE.AnimationClip(clip.name + '#low', clip.duration, clip.tracks.filter((t) => !isUpper(t))));
+      lower.set(clip.name, new THREE.AnimationClip(clip.name + '#low', clip.duration, clip.tracks.filter((t) => !isUpper(t) && bones.has(t.name.slice(0, t.name.lastIndexOf('.'))))));
     }
     out = { scene, upper, lower };
   } catch (e) {
@@ -340,10 +346,12 @@ export interface CharacterOpts {
   dye?: string;
   /** Staff tip colour, for those who hold staffs. */
   tip?: string;
-  /** The hero's weapon: a staff (the default), nothing in hand (a grimoire floats beside), or the mana sword's hilt. */
-  weapon?: 'staff' | 'none' | 'sword';
-  /** The mana sword's blade colour. */
+  /** The hero's weapon: a staff (the default), nothing in hand (a grimoire floats beside), the mana sword's hilt, or one
+      of the arms. */
+  weapon?: Exclude<WeaponKind, 'grimoire'> | 'none';
+  /** The mana sword's blade colour (or the main colour of a fan, a tag, a cannon), and a second for its trim. */
   blade?: string;
+  trim?: string;
   /** The mage's hat and cape (shown unless false), and a dye for each alone. */
   hat?: boolean;
   cape?: boolean;
@@ -357,6 +365,13 @@ export interface CharacterOpts {
 }
 
 const BASE_SPEED = { walk: 2.6, run: 5.6 };
+/** How the hero stands with a weapon that isn't simply let hang: the clip, and whether it's carried so on the move. */
+const STANCE: Partial<Record<NonNullable<CharacterOpts['weapon']>, { idle: string; carry?: boolean }>> = {
+  scythe: { idle: '2H_Melee_Idle', carry: true },
+  spear: { idle: '2H_Melee_Idle', carry: true },
+  hammer: { idle: '2H_Melee_Idle', carry: true },
+  gauntlets: { idle: 'Unarmed_Idle' },
+};
 /** Roughly where a figure is, in its own mesh's space (see where it's used). */
 const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 2);
 
@@ -440,7 +455,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     // the ground whenever the arm hangs), and a shield's face looks out from the back of the hand. A crossbow and the
     // mage's mana sword lie along the fist; a staff the other way up, its head along -x.
     const holder = new THREE.Group();
-    if (upright) holder.rotation.z = Math.PI / 2;
+    // (A piece from the weapons pack is made for these hands: as its maker hangs them, the right one turned about.)
+    if (held.packed) holder.rotation.y = slot === right ? Math.PI : 0;
+    else if (upright) holder.rotation.z = Math.PI / 2;
     else if (kind === 'mage' || kind === 'archer') holder.rotation.z = -Math.PI / 2;
     else if (slot === left) holder.rotation.y = -Math.PI / 2;
     holder.add(w);
@@ -486,6 +503,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const lower = new Layer(actionsOf(prep.lower));
   let base = '';
   let baseSpeed = 1;
+  const stance = kind === 'mage' && opts.weapon ? STANCE[opts.weapon] : undefined;
   // The clips set the hips' height each frame (or leave it): take off our lift, let them, then put it back.
   let lifted = 0;
   const tick = (dt: number) => {
@@ -503,7 +521,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     casters,
     blade: held.blade,
     locomote(speed, airborne) {
-      let clip = 'Idle';
+      let clip = stance?.idle ?? 'Idle';
       let rate = 1;
       if (airborne) clip = 'Jump_Idle';
       else if (speed > 3.2) {
@@ -517,9 +535,13 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       baseSpeed = rate;
       if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate });
       if (upper.busy <= 0 && !upper.held) {
-        // Back in step with the legs.
-        const resync = upper.curName !== clip;
-        upper.play(clip, { loop: true, speed: rate, at: resync ? lower.time() : undefined });
+        // A long weapon is carried in both hands while the legs run under it; anything else swings with the stride.
+        if (stance?.carry && !airborne && upper.has(stance.idle)) upper.play(stance.idle, { loop: true, fade: 0.25 });
+        else {
+          // Back in step with the legs.
+          const resync = upper.curName !== clip;
+          upper.play(clip, { loop: true, speed: rate, at: resync ? lower.time() : undefined });
+        }
       }
     },
     gesture(clip, duration, o = {}) {
@@ -835,7 +857,136 @@ function crossbow() {
   return g;
 }
 
-function weaponsFor(kind: CharacterKind, opts: CharacterOpts): { right?: THREE.Object3D; left?: THREE.Object3D; upright?: boolean; tip?: THREE.Mesh; tipHalo?: THREE.Mesh; blade?: THREE.Group } {
+// ---------------------------------------------------------------------------------------------------------------
+// The arms: the hero's weapons that aren't a staff. Those from the weapons pack (KayKit Fantasy Weapons Bits) are
+// painted like the figures and lit a little from inside with the weapon's colour; the rest are made here.
+
+/** A piece of the weapons pack, by the name scripts/pack-models.mjs gave it. */
+function packed(name: string, tint: string, scale = 1): THREE.Object3D | undefined {
+  const src = modelNow('weapons')?.scene.getObjectByName(name) as THREE.Mesh | undefined;
+  if (!src?.isMesh) return undefined;
+  const key = `packed:${name}:${tint}`;
+  let mat = paints.get(key);
+  if (!mat) {
+    mat = plasticFrom(src.material as THREE.Material);
+    mat.emissive.set(tint);
+    mat.emissiveIntensity = 0.07;
+    paints.set(key, mat);
+  }
+  const m = new THREE.Mesh(shape(`packed:${name}`, () => toCreasedNormals(src.geometry, (60 * Math.PI) / 180)), mat);
+  m.scale.setScalar(scale);
+  m.castShadow = true;
+  return m;
+}
+const lit = (color: string) => {
+  const key = 'lit' + color;
+  let m = paints.get(key);
+  if (!m) paints.set(key, (m = paint(color, { shininess: 90, specular: '#555555', emissive: color, emissiveIntensity: 0.75 })));
+  return m;
+};
+
+/** A length of chain hanging from the fist, a barbed weight at its end. */
+function chain(color: string) {
+  const g = new THREE.Group();
+  const link = shape('chain-link', () => new THREE.TorusGeometry(0.085, 0.03, 6, 12).scale(1, 1.35, 1));
+  for (let i = 0; i < 6; i++) {
+    const l = piece(link, lit(color), 0, 0.12 + i * 0.15, 0);
+    l.rotation.y = i % 2 ? Math.PI / 2 : 0;
+    g.add(l);
+  }
+  g.add(piece(shape('chain-cuff', () => new THREE.TorusGeometry(0.15, 0.05, 8, 16).rotateX(Math.PI / 2)), gold(), 0, -0.05, 0));
+  g.add(piece(shape('chain-barb', () => new THREE.ConeGeometry(0.1, 0.36, 4)), steel(), 0, 1.2, 0));
+  return g;
+}
+
+/** A war fan, open: paper leaves on dark ribs, a band of colour along its edge. Built up from its pivot. */
+function fan(paper: string, band: string) {
+  const g = new THREE.Group();
+  const spread = 2.3;
+  const leaf = new THREE.Mesh(shape('fan-leaf', () => new THREE.RingGeometry(0.22, 0.78, 18, 1, Math.PI / 2 - spread / 2, spread)), paint(paper, { side: THREE.DoubleSide, shininess: 20 }));
+  const edge = new THREE.Mesh(shape('fan-edge', () => new THREE.RingGeometry(0.78, 0.9, 18, 1, Math.PI / 2 - spread / 2, spread)), paint(band, { side: THREE.DoubleSide, emissive: band, emissiveIntensity: 0.5 }));
+  leaf.castShadow = edge.castShadow = true;
+  g.add(leaf, edge);
+  for (let i = 0; i < 6; i++) {
+    const a = -spread / 2 + (i / 5) * spread;
+    const rib = piece(shape('fan-rib', () => new THREE.BoxGeometry(0.03, 0.9, 0.03).translate(0, 0.45, 0)), dark());
+    rib.rotation.z = -a;
+    g.add(rib);
+  }
+  g.add(piece(shape('fan-pin', () => new THREE.SphereGeometry(0.06, 8, 6)), gold()));
+  return g;
+}
+
+/** A hand of paper seals, fanned like cards: each a slip of paper with a mark inked down it. */
+function tags(paper: string, ink: string) {
+  const g = new THREE.Group();
+  const slip = shape('tag-slip', () => new THREE.PlaneGeometry(0.2, 0.56).translate(0, 0.36, 0));
+  const mark = shape('tag-mark', () => new THREE.PlaneGeometry(0.07, 0.4).translate(0, 0.36, 0.004));
+  const paperMat = paint(paper, { side: THREE.DoubleSide, shininess: 10 });
+  const inkMat = paint(ink, { side: THREE.DoubleSide, emissive: ink, emissiveIntensity: 0.9 });
+  for (let i = -1; i <= 1; i++) {
+    const t = new THREE.Group();
+    const back = new THREE.Mesh(mark, inkMat);
+    back.rotation.y = Math.PI;
+    t.add(new THREE.Mesh(slip, paperMat), new THREE.Mesh(mark, inkMat), back);
+    t.rotation.z = -i * 0.36;
+    t.position.z = i * 0.012;
+    g.add(t);
+  }
+  return g;
+}
+
+/** A cannon worn over the forearm: a fat barrel, banded, its bore lit. Built along +y, the way it shoots. */
+function cannon(body: string, trim: string, glowColor: string) {
+  const g = new THREE.Group();
+  g.add(piece(shape('cannon-barrel', () => new THREE.CylinderGeometry(0.2, 0.26, 1.15, 16)), shared(body, 100), 0, 0.15, 0));
+  for (const y of [-0.3, 0.1, 0.62]) g.add(piece(shape('cannon-band', () => new THREE.TorusGeometry(0.25, 0.05, 8, 20).rotateX(Math.PI / 2)), shared(trim, 110), 0, y, 0));
+  g.add(piece(shape('cannon-muzzle', () => new THREE.CylinderGeometry(0.29, 0.24, 0.2, 16)), shared(trim, 110), 0, 0.8, 0));
+  const bore = piece(shape('cannon-bore', () => new THREE.CylinderGeometry(0.17, 0.17, 0.04, 14)), glow(glowColor), 0, 0.91, 0);
+  bore.castShadow = false;
+  g.add(bore, piece(shape('cannon-cell', () => new THREE.SphereGeometry(0.13, 12, 8)), lit(glowColor), 0.24, -0.05, 0));
+  return g;
+}
+
+interface Held {
+  right?: THREE.Object3D;
+  left?: THREE.Object3D;
+  upright?: boolean;
+  /** From the weapons pack: hung on the hand as its maker meant. */
+  packed?: boolean;
+  tip?: THREE.Mesh;
+  tipHalo?: THREE.Mesh;
+  blade?: THREE.Group;
+}
+
+function armsFor(opts: CharacterOpts): Held | null {
+  const tint = opts.tip ?? '#ffffff';
+  switch (opts.weapon) {
+    case 'scythe':
+      return { right: packed('scythe', tint, 1.25), packed: true };
+    case 'gauntlets':
+      return { right: packed('fistR', tint, 1.5), left: packed('fistL', tint, 1.5), packed: true };
+    case 'bow':
+      return { left: packed('bow', tint, 1.3), packed: true };
+    case 'spear':
+      return { right: packed('spear', tint, 1.15), packed: true };
+    case 'daggers':
+      return { right: packed('dagger', tint, 1.1), left: packed('dagger', tint, 1.1), packed: true };
+    case 'hammer':
+      return { right: packed('hammerGreat', tint, 1.3), packed: true };
+    case 'chains':
+      return { right: chain(opts.blade ?? tint), left: chain(opts.blade ?? tint) };
+    case 'fans':
+      return { right: fan(opts.blade ?? '#e9fff6', opts.trim ?? tint), left: fan(opts.blade ?? '#e9fff6', opts.trim ?? tint), packed: true };
+    case 'talismans':
+      return { right: tags(opts.blade ?? '#f3ead2', opts.trim ?? tint), packed: true };
+    case 'cannon':
+      return { right: cannon(opts.blade ?? '#3a4a6a', opts.trim ?? '#ffe27a', tint) };
+  }
+  return null;
+}
+
+function weaponsFor(kind: CharacterKind, opts: CharacterOpts): Held {
   switch (kind) {
     case 'mage': {
       if (opts.weapon === 'none') return {};
@@ -843,6 +994,8 @@ function weaponsFor(kind: CharacterKind, opts: CharacterOpts): { right?: THREE.O
         const { hilt, blade } = makeHilt(opts.blade ?? '#4fd8ff');
         return { right: hilt, blade };
       }
+      const arms = armsFor(opts);
+      if (arms) return arms;
       const s = staff(opts.tip ?? '#9ad8ff');
       return { right: s.g, upright: true, tip: s.tip, tipHalo: s.halo };
     }

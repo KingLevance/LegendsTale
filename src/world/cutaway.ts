@@ -44,7 +44,26 @@ export type PropKind =
   // A spear of ice, `r` thick and `h` long, its point toward (tx,ty,tz).
   | 'shard'
   // A column of fire (or light) standing on (x,y,z): `r` across, `h` tall.
-  | 'pillar';
+  | 'pillar'
+  // (These are in props2.ts.) A chain of light from (x,y,z) to (tx,ty,tz): links `r` long, hanging slack by `h`.
+  | 'chain'
+  // An arrow of light, its point at (x,y,z), flying toward (tx,ty,tz): `h` long, `r` thick.
+  | 'arrow'
+  // A blade of force flying toward (tx,ty,tz): `r` from horn to horn, lying flat (`h` 0) or on edge (`h` 1).
+  | 'crescent'
+  // A paper seal: `r` tall, turned to face (tx,tz), its ink lit by `h` (0..1).
+  | 'seal'
+  // A whirlwind standing on (x,y,z): `r` across at the top, `h` tall.
+  | 'twister'
+  // A spike of rock out of the ground at (x,y,z): `h` tall, `r` wide, leaning toward (tx,tz).
+  | 'crag'
+  // A weapon grown huge and made of light: its grip at (x,y,z), its length toward (tx,ty,tz), `r` long, turned about
+  // its own length by `h` radians.
+  | 'scythe'
+  | 'fist'
+  | 'spear'
+  | 'hammer'
+  | 'dagger';
 
 export interface CutProp {
   on: boolean;
@@ -195,8 +214,12 @@ export interface ActKit extends CutKit {
   freeze(u: Unit, sec: number): void;
   /** Jolted: unable to act for this long. */
   stun(u: Unit, sec: number): void;
-  /** Drawn toward a point by this many steps. */
+  /** Drawn toward a point by this many steps; or thrown back from it. */
   pull(u: Unit, x: number, z: number, by: number): void;
+  shove(u: Unit, x: number, z: number, by: number): void;
+  /** A blow swung from a point: everyone of theirs within `reach` of it and within `arc` (radians) either side of the
+   *  way it faces is struck, and cover with them. Returns who was caught. */
+  sweep(x: number, z: number, yaw: number, reach: number, arc: number, damage: number): Unit[];
   /** You and your side within `r` of you are healed. Returns the allies healed. */
   mend(amount: number, r: number): Unit[];
   ward(amount: number): void;

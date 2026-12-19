@@ -19,24 +19,24 @@ const TAU = Math.PI * 2;
 // Phrases the spells share.
 
 /** A card lying on the ground (just above it). */
-function floor(tile: FxTile, x: number, z: number, size: number, life: number, o: Partial<Card> = {}) {
+export function floor(tile: FxTile, x: number, z: number, size: number, life: number, o: Partial<Card> = {}) {
   card({ tile, x, y: ground(x, z) + 0.09, z, size, life, face: 'ground', hot: 0.6, ...o });
 }
 /** A ring racing out over the ground, from `from` across to `to`. */
-function ringOut(x: number, z: number, from: number, to: number, life: number, o: Partial<Card> = {}) {
+export function ringOut(x: number, z: number, from: number, to: number, life: number, o: Partial<Card> = {}) {
   floor('shock', x, z, from, life, { grow: to / from, alpha: 0.9, hot: 0.8, ...o });
 }
 
 /** Where the caster's hand is now (what's thrown leaves from it). */
-const hand = () => ({ x: st.p.x + Math.sin(st.p.yaw) * 0.6, y: st.p.y + 1.5, z: st.p.z + Math.cos(st.p.yaw) * 0.6 });
+export const hand = () => ({ x: st.p.x + Math.sin(st.p.yaw) * 0.6, y: st.p.y + 1.5, z: st.p.z + Math.cos(st.p.yaw) * 0.6 });
 /** The one a spell was thrown at, if they still stand. */
-const mark = (): Unit | null => {
+export const mark = (): Unit | null => {
   const u = st.c.victims[0]?.u;
   return u && u.state !== 'dead' ? u : null;
 };
 /** Where a missile thrown now at `speed` should be sent: at the one aimed at (led, if they're moving), else straight
  *  ahead. */
-function aim(speed: number) {
+export function aim(speed: number) {
   const p = st.p;
   const from = hand();
   const u = mark();
@@ -49,10 +49,10 @@ function aim(speed: number) {
   return { from, to: { x: p.x + Math.sin(st.c.yaw) * 40, y: p.y + 1.2, z: p.z + Math.cos(st.c.yaw) * 40 } };
 }
 /** How much of a far-off blow is felt here (1 beside you, 0 a long way off). */
-const felt = (x: number, z: number) => clamp01(1.15 - Math.hypot(x - st.p.x, z - st.p.z) / 42);
+export const felt = (x: number, z: number) => clamp01(1.15 - Math.hypot(x - st.p.x, z - st.p.z) / 42);
 
 /** The cast itself: a circle under the caster, a flare at the hand, a ring thrown back off it. */
-function casting(k = 1, tile: FxTile = 'compass') {
+export function casting(k = 1, tile: FxTile = 'compass') {
   const p = st.p;
   const h = hand();
   floor(tile, p.x, p.z, 3 * k, 0.5, { grow: 1.3, spin: 3.5, alpha: 0.85, hot: 0.7 });
@@ -61,14 +61,14 @@ function casting(k = 1, tile: FxTile = 'compass') {
   light(h.x, h.y, h.z, 2.5 * k, 8, 0.25);
 }
 /** The kick as something leaves the hand: a ring standing across the way it went, and a spike of light. */
-function kick(k = 1) {
+export function kick(k = 1) {
   const h = hand();
   card({ tile: 'ripples', x: h.x, y: h.y, z: h.z, size: 0.7 * k, grow: 3.4, life: 0.26, face: 'yaw', yaw: st.c.yaw, hot: 0.9 });
   card({ tile: 'cross', x: h.x, y: h.y, z: h.z, size: 2.2 * k, grow: 1.4, life: 0.16, hot: 1, color: st.c.core });
 }
 
 /** The moment a great blow lands (as much as is felt from here). */
-function wham(k: number) {
+export function wham(k: number) {
   shake(0.8 * k);
   punch(0.75 * k);
   flash(0.12 * k);
@@ -76,7 +76,7 @@ function wham(k: number) {
 }
 
 /** A blast of flame: flipbooks piled on each other, a flare, embers and smoke. */
-function fireburst(x: number, y: number, z: number, size: number, salt = 0) {
+export function fireburst(x: number, y: number, z: number, size: number, salt = 0) {
   const c = st.c;
   card({ book: 'blast', x, y: y + size * 0.2, z, size: size * 1.2, grow: 1.4, life: 0.62, rot: rnd(1, salt) * TAU, hot: 0.9 });
   card({ book: 'blast', x, y: y + size * 0.34, z, size: size * 0.85, grow: 1.6, life: 0.8, delay: 0.05, rot: rnd(2, salt) * TAU, hot: 1, color: '#ffd27a' });
@@ -87,7 +87,7 @@ function fireburst(x: number, y: number, z: number, size: number, salt = 0) {
   sparks(x, y + 0.5, z, Math.round(6 + size * 2), 2 + size * 0.5, { life: 1.3, size: 0.5, color: '#ff9a4d', fadeTo: '#3a1a10', gravity: -1.6, drag: 2 });
 }
 /** Smoke rolling up off a place. */
-function smoke(x: number, y: number, z: number, size: number, n: number, life: number, salt = 0, color = '#3b3331') {
+export function smoke(x: number, y: number, z: number, size: number, n: number, life: number, salt = 0, color = '#3b3331') {
   for (let i = 0; i < n; i++) {
     const a = rnd(i, salt + 40) * TAU;
     const d = rnd(i, salt + 41) * size * 0.5;
@@ -95,7 +95,7 @@ function smoke(x: number, y: number, z: number, size: number, n: number, life: n
   }
 }
 /** Fires burning on the ground round a point: flames standing up out of it. */
-function fires(x: number, z: number, r: number, n: number, salt: number, size = 1.7, life = 0.9, color = '#ff8a3d') {
+export function fires(x: number, z: number, r: number, n: number, salt: number, size = 1.7, life = 0.9, color = '#ff8a3d') {
   for (let i = 0; i < n; i++) {
     const a = rnd(i, salt) * TAU;
     const d = Math.sqrt(rnd(i, salt + 1)) * r;
@@ -105,7 +105,7 @@ function fires(x: number, z: number, r: number, n: number, salt: number, size = 
   }
 }
 /** Ice bursting: glitter flung out and falling, a cold mist, a glint. */
-function shatter(x: number, y: number, z: number, size: number) {
+export function shatter(x: number, y: number, z: number, size: number) {
   const c = st.c;
   sparks(x, y, z, Math.round(10 + size * 8), 4 + size * 2, { life: 0.75, size: 0.26, color: '#ffffff', fadeTo: c.color, gravity: 13, drag: 0.8 });
   sparks(x, y, z, Math.round(4 + size * 2), 1.5 + size * 0.4, { life: 1.0, size: 1.2 + size * 0.5, grow: 2, color: '#dff4ff', alpha: 0.3, gravity: -0.5, drag: 2, glow: false });
@@ -113,17 +113,17 @@ function shatter(x: number, y: number, z: number, size: number) {
   card({ tile: 'cross', x, y, z, size: size * 2.4, grow: 1.3, life: 0.2, hot: 1, color: '#ffffff' });
 }
 /** Lightning's own colour: what glows round the white of the bolt (deep, so it stays violet against a bright sky). */
-const STORM = '#8a56ff';
-const BOLT = '#cdb0ff';
+export const STORM = '#8a56ff';
+export const BOLT = '#cdb0ff';
 /** Lightning coming down out of the sky onto a point. */
-function strike(x: number, y: number, z: number, h: number, w: number, life = 0.2, salt = 0) {
+export function strike(x: number, y: number, z: number, h: number, w: number, life = 0.2, salt = 0) {
   const lean = (rnd(11, salt) - 0.5) * h * 0.25;
   bolt(x + lean, y + h, z + (rnd(12, salt) - 0.5) * h * 0.2, x, y, z, w, life);
   card({ tile: 'column', x, y: y - 0.2, z, size: w * 9, tall: h / (w * 9), life: life * 0.9, face: 'stand', hot: 1, hold: 0.5, color: STORM, body: 0.45 });
   card({ tile: 'light', x, y: y - 0.2, z, size: w * 16, tall: h / (w * 16), life, face: 'stand', hot: 0.3, alpha: 0.6, color: STORM, body: 0.3 });
 }
 /** Where lightning meets something: a fork of arcs, a glint, sparks. */
-function jolt(x: number, y: number, z: number, size: number, salt = 0) {
+export function jolt(x: number, y: number, z: number, size: number, salt = 0) {
   const c = st.c;
   card({ tile: 'arcs', x, y, z, size: size * 2.6, grow: 1.5, life: 0.3, rot: rnd(13, salt) * TAU, hot: 1, color: STORM, body: 0.35 });
   card({ tile: 'crackle', x, y, z, size: size * 2, grow: 1.9, life: 0.24, rot: rnd(14, salt) * TAU, hot: 0.9, color: STORM });
@@ -132,7 +132,7 @@ function jolt(x: number, y: number, z: number, size: number, salt = 0) {
   light(x, y, z, 3 + size * 2, 6 + size * 3, 0.25);
 }
 /** Motes of light rising off the ground over a circle. */
-function motes(x: number, z: number, r: number, n: number, salt: number, color = st.c.color, speed = 3) {
+export function motes(x: number, z: number, r: number, n: number, salt: number, color = st.c.color, speed = 3) {
   for (let i = 0; i < n; i++) {
     const a = rnd(i, salt + 60) * TAU;
     const d = Math.sqrt(rnd(i, salt + 61)) * r;

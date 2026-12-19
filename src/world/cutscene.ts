@@ -8,6 +8,7 @@ import type { Cue, CutProp, Cut, Feel, PropKind } from './cutaway';
 import { emptyFeel } from './cutaway';
 import { CardSprite, FxCards } from './fxkit';
 import type { Glow, Lighting } from './lighting';
+import { lookFor } from './props2';
 import type { Sim } from './sim';
 import type { Bolts, Particles } from './vfx';
 
@@ -512,6 +513,8 @@ const STOCK: Partial<Record<PropKind, number>> = { orb: 3, comet: 6, rock: 5, sh
 const FLAT = { yaw: 0 };
 
 function build(kind: PropKind): Look {
+  const more = lookFor(kind, { softMat, setSoft, span });
+  if (more) return more;
   switch (kind) {
     case 'rock':
       return rock();
@@ -541,6 +544,8 @@ function build(kind: PropKind): Look {
       return tome();
     case 'pages':
       return pages();
+    default:
+      return orb();
   }
 }
 

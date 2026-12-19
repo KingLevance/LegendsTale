@@ -75,6 +75,16 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
 - Characters are KayKit models (`assets/models/a_*.glb`): JPEG textures only (decoded in JS by `models.ts`, since a
   phone's GL view has no image decoder), loaded before the world starts. If one fails, `scene.ts` falls back to the
   simple figures in `art.ts`. Cloth colour comes from swatches in the texture (`DYE_AREAS` in `characters.ts`).
+  The bodies carry no animation of their own: every clip is in `assets/models/anims.glb`, one library for all of them
+  (the packs share a skeleton), and the hero's weapon models are in `w_weapons.glb`. Both are built by
+  `node scripts/pack-models.mjs` from the KayKit packs (paths at the top of the script): to add a clip or a weapon, add
+  its name there and re-run it. Don't quantize the weapons (the game takes their geometry as it is).
+- The ten weapons that aren't a staff ("the arms": chains, scythe, gauntlets, bow, spear, daggers, hammer, fans,
+  talismans, cannon) each have a chain of basic blows, scripted in `src/world/arms.ts` as Acts named
+  `arm.<kind><step>` (the sim's `ARMS` keeps only timing and footwork), and a special move in `src/world/moves2.ts`
+  (`MOVE_OF` in `moves.ts` says which). Their stage props (chains, great weapons of light, crescents, seals,
+  whirlwinds, crags) are in `src/world/props2.ts`. The camera sits behind the hero, so an effect in front of them
+  has to be big or set wide to be seen at all.
 - Run `npm test`, `npx tsc --noEmit` and `npx expo lint` before declaring a task done.
 
 ## Standing permission: push and publish
