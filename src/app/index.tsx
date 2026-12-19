@@ -43,6 +43,7 @@ function Title() {
   const [name, setName] = useState('');
   const [school, setSchool] = useState<School>('fire');
   const [retiring, setRetiring] = useState(false);
+  const [credits, setCredits] = useState(false);
   const [runtime] = useState(() => new ShowcaseRuntime(state ?? newGame(1, '', 'fire')));
   const [curtain] = useState(() => new Animated.Value(1));
   const [enter] = useState(() => new Animated.Value(0));
@@ -94,14 +95,12 @@ function Title() {
         </View>
       </Animated.View>
 
-      <Text pointerEvents="none" style={[styles.credits, { left: insets.left + 28, bottom: insets.bottom + 12 }]}>
-        Characters by Kay Lousberg (KayKit, CC0){'\n'}Effects by Kenney (CC0) and Babylon.js Assets (CC BY 4.0)
-      </Text>
-
       {/* The panel, on the right. */}
       <Animated.View style={[styles.panel, { width: panelWidth, top: insets.top + 14, bottom: insets.bottom + 14, right: insets.right + 18 }, slide]}>
         <ScrollView contentContainerStyle={styles.panelBody} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          {hero ? (
+          {credits ? (
+            <Credits onBack={() => setCredits(false)} />
+          ) : hero ? (
             <>
               <Text style={styles.kicker}>WELCOME BACK</Text>
               <Text style={styles.heroName} numberOfLines={1}>
@@ -167,26 +166,63 @@ function Title() {
               <BigButton label="Begin" onPress={begin} />
             </>
           )}
-          <SoundRow />
+          {!credits && <SoundRow onCredits={() => setCredits(true)} />}
         </ScrollView>
       </Animated.View>
     </View>
   );
 }
 
-/** Sound and music, each on or off (kept on the device). Says so if this copy of the app was built before sound. */
-function SoundRow() {
+/** The settings under the panel: sound and music, each on or off (kept on the device), and the credits. Says so if
+    this copy of the app was built before sound. */
+function SoundRow({ onCredits }: { onCredits: () => void }) {
   const s = useSoundSettings();
-  if (!soundAvailable()) return <Text style={styles.textButtonLabel}>Sound arrives with the next app build</Text>;
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
-      <Pressable onPress={() => setSoundSettings({ sfx: s.sfx > 0 ? 0 : 1 })} accessibilityRole="switch" accessibilityState={{ checked: s.sfx > 0 }} style={styles.textButton}>
-        <Text style={styles.textButtonLabel}>Sound: {s.sfx > 0 ? 'On' : 'Off'}</Text>
-      </Pressable>
-      <Pressable onPress={() => setSoundSettings({ music: s.music > 0 ? 0 : 0.75 })} accessibilityRole="switch" accessibilityState={{ checked: s.music > 0 }} style={styles.textButton}>
-        <Text style={styles.textButtonLabel}>Music: {s.music > 0 ? 'On' : 'Off'}</Text>
+    <View style={styles.settings}>
+      {soundAvailable() ? (
+        <>
+          <Pressable onPress={() => setSoundSettings({ sfx: s.sfx > 0 ? 0 : 1 })} accessibilityRole="switch" accessibilityState={{ checked: s.sfx > 0 }} style={styles.textButton}>
+            <Text style={styles.textButtonLabel}>Sound: {s.sfx > 0 ? 'On' : 'Off'}</Text>
+          </Pressable>
+          <Pressable onPress={() => setSoundSettings({ music: s.music > 0 ? 0 : 0.75 })} accessibilityRole="switch" accessibilityState={{ checked: s.music > 0 }} style={styles.textButton}>
+            <Text style={styles.textButtonLabel}>Music: {s.music > 0 ? 'On' : 'Off'}</Text>
+          </Pressable>
+        </>
+      ) : (
+        <Text style={[styles.textButtonLabel, styles.textButton]}>Sound arrives with the next app build</Text>
+      )}
+      <Pressable onPress={onCredits} accessibilityRole="button" style={styles.textButton}>
+        <Text style={styles.textButtonLabel}>Credits</Text>
       </Pressable>
     </View>
+  );
+}
+
+/** Who made the art and sound the game is built from (every third-party asset belongs here, as well as in the
+    CREDITS.md files and the README). */
+const CREDITS: { what: string; who: string; license?: string }[] = [
+  { what: 'Characters', who: 'KayKit Character Packs: Adventurers and Skeletons, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
+  { what: 'Spell effects', who: 'Particle Pack by Kenney (kenney.nl)', license: 'CC0 1.0' },
+  { what: 'Fire and blast effects', who: '"FlameBlast" and "Fire" sprite sheets from Babylon.js Assets by the Babylon.js team (github.com/BabylonJS/Assets). Changed: turned to greyscale and resized.', license: 'CC BY 4.0 (creativecommons.org/licenses/by/4.0)' },
+  { what: 'Hit and explosion animations', who: '"Hit Animation" and "2D Explosion Animations #2" by Sinestesia (OpenGameArt)', license: 'CC0 1.0' },
+  { what: 'Sound effects', who: 'SFX Kit by Wyzowl', license: 'CC0 1.0' },
+  { what: 'Spell sounds and music', who: 'Made for the game' },
+];
+
+function Credits({ onBack }: { onBack: () => void }) {
+  return (
+    <>
+      <Text style={styles.kicker}>CREDITS</Text>
+      <Text style={styles.schoolText}>LegendsTale is built with art and sound shared freely by these creators. Thank you!</Text>
+      {CREDITS.map((c) => (
+        <View key={c.what} style={styles.credit}>
+          <Text style={styles.creditWhat}>{c.what}</Text>
+          <Text style={styles.creditWho}>{c.who}</Text>
+          {c.license ? <Text style={styles.creditLicense}>{c.license}</Text> : null}
+        </View>
+      ))}
+      <BigButton label="Back" onPress={onBack} />
+    </>
   );
 }
 
@@ -222,7 +258,6 @@ const styles = StyleSheet.create({
   title: { color: colors.trim, fontSize: 44, fontWeight: '900', letterSpacing: 6, ...shadow },
   taglineChip: { backgroundColor: 'rgba(20,16,48,0.6)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 1, borderColor: 'rgba(233,196,106,0.35)' },
   tagline: { color: colors.text, fontSize: 12, fontWeight: '600', letterSpacing: 0.5 },
-  credits: { position: 'absolute', color: 'rgba(255,255,255,0.75)', fontSize: 10, ...shadow },
   panel: {
     position: 'absolute',
     backgroundColor: 'rgba(22,18,52,0.84)',
@@ -254,6 +289,11 @@ const styles = StyleSheet.create({
   big: { backgroundColor: colors.trim, borderRadius: 14, paddingVertical: 11, alignItems: 'center', borderBottomWidth: 4, borderColor: GOLD_DARK, marginTop: 4 },
   bigDown: { borderBottomWidth: 1, marginTop: 7 },
   bigLabel: { color: INK, fontSize: 18, fontWeight: '900', letterSpacing: 1 },
-  textButton: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 10 },
+  textButton: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 8 },
+  settings: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 2 },
+  credit: { backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 12, paddingVertical: 7, paddingHorizontal: 10, gap: 2 },
+  creditWhat: { color: colors.trim, fontSize: 11, fontWeight: '900', letterSpacing: 1, textTransform: 'uppercase' },
+  creditWho: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  creditLicense: { color: colors.muted, fontSize: 11, fontWeight: '700' },
   textButtonLabel: { color: colors.muted, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
 });
