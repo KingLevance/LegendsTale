@@ -4,7 +4,9 @@
 export type School = 'fire' | 'frost' | 'storm';
 /** What a spell or a weapon is made of: the three schools, raw mana, and the four you meet later. */
 export type Element = School | 'arcane' | 'earth' | 'wind' | 'shadow' | 'light';
-export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frostshard' | 'icelance' | 'frostnova' | 'blizzard' | 'spark' | 'chainlightning' | 'thunderclap' | 'volley' | 'arcaneorb' | 'mend' | 'ward';
+export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frostshard' | 'icelance' | 'frostnova' | 'blizzard' | 'spark' | 'chainlightning' | 'thunderclap' | 'volley' | 'arcaneorb' | 'mend' | 'ward'
+  // The second book (spells2.ts): four to each of the eight elements.
+  | 'phoenix' | 'hellgate' | 'dragonbreath' | 'supernova' | 'glacierpath' | 'absolutezero' | 'frozencoffin' | 'winterspears' | 'judgment' | 'lightningstep' | 'tempestorb' | 'stormwrath' | 'singularity' | 'prismray' | 'thousandblades' | 'chronolock' | 'earthenfangs' | 'titansthrow' | 'worldshaker' | 'bulwark' | 'vacuumblades' | 'cyclone' | 'downburst' | 'eyeofstorm' | 'graspingdark' | 'nightpiercer' | 'eclipse' | 'reaperstoll' | 'dawnlances' | 'sanctuary' | 'starfall' | 'halo';
 
 /** What the mage is dressed as: purely for looks (the robe you've equipped still does its job underneath). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread';

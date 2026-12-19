@@ -225,6 +225,9 @@ export interface ActKit extends CutKit {
   ward(amount: number): void;
   /** The world hangs for an instant (a great blow landing). */
   stop(sec: number): void;
+  /** The caster is gone from where they stand and is at (x,z) instead (or the nearest clear ground to it), and can't be
+   *  touched for a moment. */
+  leap(x: number, z: number): void;
 }
 
 /** The feel of the moment, for the scene to show: shake, a white flash, a frame of pure tone, speed lines, the lens

@@ -66,6 +66,7 @@ const SHOT_LOOK: Record<string, { kind: PropKind; r: number; h?: number; pulse?:
   seal: { kind: 'seal', r: 1.25, h: 0.6 },
   shell: { kind: 'orb', r: 0.5, pulse: 0.15 },
   'shell.big': { kind: 'orb', r: 0.9, pulse: 0.12 },
+  winterspear: { kind: 'shard', r: 0.36, h: 3.4 },
 };
 const MAX_SHOTS = 80;
 const MAX_EFFECTS = 28;
@@ -151,6 +152,39 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean }> = {
   chainlightning: { clip: 'Spellcasting', time: 0.6 },
   mend: { clip: 'Spellcast_Long', time: 1.0 },
   ward: { clip: 'Spellcast_Long', time: 0.8 },
+  // The second book (spells2.ts).
+  phoenix: { clip: 'Spellcast_Shoot', time: 0.6 },
+  hellgate: { clip: 'Spellcast_Raise', time: 0.9 },
+  dragonbreath: { clip: 'Spellcast_Long', time: 1.7 },
+  supernova: { clip: 'Spellcast_Raise', time: 1.6 },
+  glacierpath: { clip: 'Spellcast_Raise', time: 0.6 },
+  absolutezero: { clip: 'Spellcast_Raise', time: 1.2 },
+  frozencoffin: { clip: 'Spellcast_Long', time: 1.4 },
+  winterspears: { clip: 'Spellcasting', time: 0.9 },
+  judgment: { clip: 'Spellcast_Raise', time: 0.9 },
+  lightningstep: { clip: 'Spellcast_Shoot', time: 0.4 },
+  tempestorb: { clip: 'Spellcast_Shoot', time: 0.6 },
+  stormwrath: { clip: 'Spellcast_Raise', time: 1.2 },
+  singularity: { clip: 'Spellcast_Long', time: 1.2 },
+  prismray: { clip: 'Spellcast_Long', time: 2 },
+  thousandblades: { clip: 'Spellcast_Raise', time: 1.1 },
+  chronolock: { clip: 'Spellcast_Long', time: 1.2 },
+  earthenfangs: { clip: 'Spellcast_Raise', time: 0.6 },
+  titansthrow: { clip: 'Throw', time: 1 },
+  worldshaker: { clip: 'Spellcast_Raise', time: 1.5 },
+  bulwark: { clip: 'Spellcast_Raise', time: 0.7 },
+  vacuumblades: { clip: 'Spellcast_Shoot', time: 0.6 },
+  cyclone: { clip: 'Spellcast_Long', time: 1.2 },
+  downburst: { clip: 'Spellcast_Raise', time: 0.9 },
+  eyeofstorm: { clip: 'Spellcast_Long', time: 1.4 },
+  graspingdark: { clip: 'Spellcast_Long', time: 1.2 },
+  nightpiercer: { clip: 'Throw', time: 0.7 },
+  eclipse: { clip: 'Spellcast_Raise', time: 1.6 },
+  reaperstoll: { clip: 'Spellcast_Raise', time: 1 },
+  dawnlances: { clip: 'Spellcast_Raise', time: 1.1 },
+  sanctuary: { clip: 'Spellcast_Long', time: 1.4 },
+  starfall: { clip: 'Spellcast_Raise', time: 1.4 },
+  halo: { clip: 'Spellcast_Raise', time: 1 },
 };
 
 /** A figure on screen: an animated character, or (if its model didn't load) the simple stand-in. */

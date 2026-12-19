@@ -72,6 +72,11 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   (`blast`, `freeze`, `stun`, `pull`, `stop` for hit-stop). Effect pictures are tiles and flipbooks in `fxAtlas.ts` and
   `fxAtlas2.ts`, all drawn instanced by `fxkit.ts` (one draw call a sheet). To check a spell's look, cast it in the
   browser and capture frames; don't judge it from the code.
+  The first fifteen spells are in `spells.ts`; the second book (thirty-two more, four to each of the eight elements)
+  is in `src/world/spells2.ts`, which also has the helpers for spikes out of the ground, things that fall and stand,
+  and strikes shared out over a crowd (`share`). A new spell needs: its id in `SpellId`, a row in `SPELLS`, an Act of
+  that id, a `CAST` clip in `scene.ts`, and an icon (`scripts/make-icons.cjs`, registered in `src/ui/Icon.tsx`).
+  `spells.test.ts` holds each one to roughly its listed worth, so a retune that doubles a spell fails there.
 - Characters are KayKit models (`assets/models/a_*.glb`): JPEG textures only (decoded in JS by `models.ts`, since a
   phone's GL view has no image decoder), loaded before the world starts. If one fails, `scene.ts` falls back to the
   simple figures in `art.ts`. Cloth colour comes from swatches in the texture (`DYE_AREAS` in `characters.ts`).

@@ -1,0 +1,98 @@
+import { describe, expect, it } from '@jest/globals';
+import { SPELLS } from '../../engine/content';
+import { battleStats } from '../../engine/game';
+import type { Loadout, SpellId } from '../../engine/types';
+import { actDef } from '../cutaway';
+import { makeInput } from '../input';
+import { makeBattleSim, Sim, step } from '../sim';
+
+const ALL = Object.keys(SPELLS) as SpellId[];
+/** The second book (spells2.ts): everything after the first fifteen. */
+const BOOK2 = ALL.slice(15);
+const knows = (id: SpellId): Loadout => ({ staff: 'wand', robe: 'traveler', spells: [id, 'frostnova', 'spark'] });
+const stats = battleStats({ level: 1, loadout: knows('firebolt') });
+
+/** A knot of tough enemies standing still where the camera looks (camYaw 0 looks towards -z), everyone else sent away. */
+function knot(dist: number, n = 5) {
+  const sim = makeBattleSim('border', 5, stats);
+  const foes = sim.units.filter((u) => u.team === 1).slice(0, n);
+  sim.units = foes;
+  sim.arena.obstacles.length = 0;
+  foes.forEach((foe, i) => {
+    Object.assign(foe, { x: sim.player.x + [0, -2.4, 2.4, -1.2, 1.2][i % 5], z: sim.player.z - dist - (i > 0 ? 1.5 : 0) - (i > 2 ? 1.5 : 0), state: 'windup', timer: 999, hp: 1e5, maxHp: 1e5 });
+    foe.y = sim.arena.heightAt(foe.x, foe.z);
+  });
+  return { sim, foes };
+}
+/** Cast the spell in the first slot once and let it play out. */
+function cast(sim: Sim, id: SpellId, seconds = (actDef(id)?.dur ?? 1) + 2.5, each?: () => void) {
+  const input = makeInput();
+  sim.player.mana = 999;
+  input.spells[0] = true;
+  for (let i = 0; i < seconds * 30; i++) {
+    step(sim, input, stats, knows(id), 1 / 30);
+    each?.();
+  }
+}
+const taken = (foes: { hp: number }[]) => foes.reduce((s, u) => s + (1e5 - u.hp), 0);
+
+describe('the spells', () => {
+  it('every spell is a show of its own', () => {
+    for (const id of ALL) expect(actDef(id)).toBeTruthy();
+    expect(new Set(ALL.map((id) => SPELLS[id].name)).size).toBe(ALL.length);
+  });
+
+  it('the second book holds thirty-two, four to each of the eight elements', () => {
+    expect(BOOK2.length).toBe(32);
+    const by: Record<string, number> = {};
+    for (const id of BOOK2) by[SPELLS[id].element] = (by[SPELLS[id].element] ?? 0) + 1;
+    expect(Object.keys(by).length).toBe(8);
+    for (const n of Object.values(by)) expect(n).toBe(4);
+  });
+
+  it.each(BOOK2.filter((id) => SPELLS[id].kind !== 'heal' && SPELLS[id].kind !== 'ward'))('%s: hurts the foes it is thrown at, about as much as it says', (id) => {
+    const { sim, foes } = knot(8);
+    cast(sim, id);
+    // (A volley's worth is each missile's, and they may all find the same mark.)
+    const worth = stats.power * SPELLS[id].potency * (SPELLS[id].kind === 'volley' ? SPELLS[id].jumps * 0.6 : 1);
+    // The one aimed at takes something like the spell's worth (some spells share theirs out, some pile it all on one).
+    const most = Math.max(...foes.map((u) => 1e5 - u.hp));
+    expect(most).toBeGreaterThan(worth * 0.45);
+    expect(most).toBeLessThan(worth * 2.2);
+    expect(taken(foes)).toBeGreaterThan(worth * 0.9);
+    expect(sim.acts?.length ?? 0).toBe(0);
+  });
+
+  it('Lightning Step puts you on the far side of them', () => {
+    const { sim, foes } = knot(8, 1);
+    const z0 = sim.player.z;
+    cast(sim, 'lightningstep', 1.5);
+    expect(sim.player.z).toBeLessThan(foes[0].z);
+    expect(z0 - sim.player.z).toBeGreaterThan(8);
+    expect(taken(foes)).toBeGreaterThan(0);
+  });
+
+  it('Sanctuary mends you while you stand in it, and burns them', () => {
+    const { sim, foes } = knot(4);
+    sim.player.hp = 1;
+    sim.player.safe = 99;
+    cast(sim, 'sanctuary');
+    expect(sim.player.hp).toBeGreaterThan(stats.power * SPELLS.sanctuary.potency * 0.6);
+    expect(taken(foes)).toBeGreaterThan(0);
+  });
+
+  it('Stone Bulwark shields you and throws back whoever was close', () => {
+    const { sim, foes } = knot(3);
+    cast(sim, 'bulwark', 0.5);
+    expect(sim.player.shield).toBeGreaterThan(0);
+    expect(taken(foes)).toBeGreaterThan(0);
+  });
+
+  it('Grasping Dark gives you back some of what it takes', () => {
+    const { sim } = knot(8);
+    sim.player.hp = 1;
+    sim.player.safe = 99;
+    cast(sim, 'graspingdark');
+    expect(sim.player.hp).toBeGreaterThan(1);
+  });
+});

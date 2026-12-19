@@ -12,6 +12,7 @@ import './arms';
 import { MOVE_OF } from './moves';
 import './moves2';
 import './spells';
+import './spells2';
 
 const GRAVITY = 24;
 const JUMP_SPEED = 9;
@@ -1146,6 +1147,17 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
     },
     stop(sec) {
       sim.hitstop = Math.max(sim.hitstop ?? 0, sec);
+    },
+    leap(x, z) {
+      if (p.down > 0 || p.travel) return;
+      x = Math.max(-sim.arena.halfX + 2, Math.min(sim.arena.halfX - 2, x));
+      z = Math.max(-sim.arena.halfZ + 2, Math.min(sim.arena.halfZ - 2, z));
+      const spot = freeSpot(sim.arena, x, z, PLAYER_RADIUS);
+      p.x = spot.x;
+      p.z = spot.z;
+      p.y = sim.arena.heightAt(p.x, p.z);
+      p.vy = 0;
+      p.safe = Math.max(p.safe, 0.5);
     },
   };
   // (A script may start another: it plays from the next step.)

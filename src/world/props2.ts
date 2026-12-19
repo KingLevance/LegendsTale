@@ -293,7 +293,9 @@ function great(kind: 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagger', lent: Le
       bodyMat.color.set(pr.color).lerp(WHITE, 0.55 + 0.1 * Math.sin(t * 20));
       bodyMat.opacity = pr.a * 0.92;
       lent.setSoft(rimMat, pr.color, pr.a * 0.9);
-      wash.show('light', pr.x + d.x * pr.r * 0.5, pr.y + d.y * pr.r * 0.5, pr.z + d.z * pr.r * 0.5, pr.r * 1.6, pr.color, pr.a * 0.4, camera, { hot: 0.4 });
+      // (The light it stands in: less of it round the thin ones, which come by the half dozen.)
+      const thin = kind === 'spear' || kind === 'dagger' ? 0.55 : 1;
+      wash.show('light', pr.x + d.x * pr.r * 0.5, pr.y + d.y * pr.r * 0.5, pr.z + d.z * pr.r * 0.5, pr.r * 1.6 * thin, pr.color, pr.a * 0.4 * thin, camera, { hot: 0.4 });
     },
   };
 }

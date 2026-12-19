@@ -23,13 +23,17 @@ export interface Hooks {
 /** Seconds to glide back to the game's camera when it's over. */
 const RETURN = 0.75;
 
-// A soft shell: bright where it faces you (a beam's core) or at its rim (a dome, a halo's edge).
+// A soft shell: bright where it faces you (a beam's core) or at its rim (a dome, a halo's edge). A beam is a tube, and
+// looked at from one end (as you see your own, from behind your shoulder) no part of a tube faces you: `uAxial` is how
+// bright it stays all the same when you look along it.
 const SOFT_VERT = `
 varying vec3 vN;
 varying vec3 vV;
+varying vec3 vA;
 void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vN = normalize(normalMatrix * normal);
+  vA = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));
   vV = normalize(-mv.xyz);
   gl_Position = projectionMatrix * mv;
 }`;
@@ -38,16 +42,20 @@ uniform vec3 uColor;
 uniform float uAlpha;
 uniform float uPow;
 uniform float uRim;
+uniform float uAxial;
 varying vec3 vN;
 varying vec3 vV;
+varying vec3 vA;
 void main() {
-  float f = abs(dot(normalize(vN), normalize(vV)));
+  vec3 v = normalize(vV);
+  float f = abs(dot(normalize(vN), v));
   float a = mix(pow(f, uPow), pow(1.0 - f, 2.2) * 1.4, uRim);
+  a = max(a, uAxial * smoothstep(0.6, 0.95, abs(dot(normalize(vA), v))));
   gl_FragColor = vec4(uColor * 1.5, a * uAlpha);
 }`;
-function softMat(rim: number, pow = 1.4) {
+function softMat(rim: number, pow = 1.4, axial = 0) {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color() }, uAlpha: { value: 1 }, uPow: { value: pow }, uRim: { value: rim } },
+    uniforms: { uColor: { value: new THREE.Color() }, uAlpha: { value: 1 }, uPow: { value: pow }, uRim: { value: rim }, uAxial: { value: axial } },
     vertexShader: SOFT_VERT,
     fragmentShader: SOFT_FRAG,
     transparent: true,
@@ -611,8 +619,8 @@ function voidHeart(): Look {
 
 function beam(): Look {
   const g = new THREE.Group();
-  const outerMat = softMat(0, 1.2);
-  const innerMat = softMat(0, 2.5);
+  const outerMat = softMat(0, 1.2, 0.45);
+  const innerMat = softMat(0, 2.5, 0.85);
   const outer = new THREE.Mesh(TUBE, outerMat);
   const inner = new THREE.Mesh(TUBE, innerMat);
   outer.renderOrder = inner.renderOrder = 5;

@@ -237,41 +237,43 @@ class ParticleSet {
   }
 }
 
-/** Lightning: a chain of thin bright boxes between two points, kinked at random and re-kinked every few frames. */
+/** Lightning: a chain of thin bright boxes between two points, kinked at random and re-kinked every few frames. Every
+    piece of every bolt is one instance of two meshes (the white core, the coloured glow round it), so a sky full of
+    lightning is two draw calls, not two for every piece. */
 export class Bolts {
   readonly group = new THREE.Group();
-  private core: THREE.Mesh[] = [];
-  private halo: THREE.Mesh[] = [];
+  private core: THREE.InstancedMesh;
+  private halo: THREE.InstancedMesh;
   private used = 0;
+  private size: number;
   private geo = new THREE.BoxGeometry(1, 1, 1);
-  private coreMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-  private haloMats = new Map<string, THREE.MeshBasicMaterial>();
+  private mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   private a = new THREE.Vector3();
   private b = new THREE.Vector3();
+  private at = new THREE.Object3D();
+  private tint = new THREE.Color();
+  private tints = new Map<string, THREE.Color>();
 
-  constructor(size = 120) {
-    for (let i = 0; i < size; i++) {
-      const c = new THREE.Mesh(this.geo, this.coreMat);
-      const h = new THREE.Mesh(this.geo, this.coreMat);
-      c.visible = h.visible = false;
-      c.renderOrder = h.renderOrder = 4;
-      this.core.push(c);
-      this.halo.push(h);
-      this.group.add(c, h);
-    }
+  constructor(size = 320) {
+    this.size = size;
+    const make = () => {
+      const m = new THREE.InstancedMesh(this.geo, this.mat, size);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.frustumCulled = false;
+      m.renderOrder = 4;
+      m.count = 0;
+      // (Each piece's colour, faded by hand: the light is added to what's behind it, so darker is fainter.)
+      m.setColorAt(0, this.tint.set('#ffffff'));
+      m.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+      return m;
+    };
+    this.core = make();
+    this.halo = make();
+    this.group.add(this.core, this.halo);
   }
 
   begin() {
     this.used = 0;
-  }
-
-  private haloMat(color: string) {
-    let m = this.haloMats.get(color);
-    if (!m) {
-      m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
-      this.haloMats.set(color, m);
-    }
-    return m;
   }
 
   /** One crooked bolt from (x,y,z) to (x2,y2,z2). `seed` picks the kinks; change it to re-kink. */
@@ -287,32 +289,31 @@ export class Bolts {
       s = (s * 16807) % 2147483647;
       return (s / 2147483647) * 2 - 1;
     };
-    const halo = this.haloMat(color);
-    halo.opacity = 0.55 * fade;
+    let glow = this.tints.get(color);
+    if (!glow) this.tints.set(color, (glow = new THREE.Color(color)));
+    const f = Math.max(0, Math.min(1, fade));
     for (let i = 1; i <= segs; i++) {
       const t = i / segs;
       const off = i === segs ? 0 : jag;
       const nx = x + (x2 - x) * t + rnd() * off;
       const ny = y + (y2 - y) * t + rnd() * off;
       const nz = z + (z2 - z) * t + rnd() * off;
-      if (this.used >= this.core.length) return;
-      const c = this.core[this.used];
-      const h = this.halo[this.used];
-      this.used++;
+      if (this.used >= this.size) return;
+      const n = this.used++;
       this.a.set(px, py, pz);
       this.b.set(nx, ny, nz);
       const d = this.a.distanceTo(this.b);
-      for (const [m, w] of [
-        [c, width],
-        [h, width * 4],
-      ] as const) {
-        m.visible = true;
-        m.position.copy(this.a).add(this.b).multiplyScalar(0.5);
-        m.lookAt(this.b);
-        m.scale.set(w, w, d + w * 0.5);
-      }
-      h.material = halo;
-      this.coreMat.opacity = fade;
+      const at = this.at;
+      at.position.copy(this.a).add(this.b).multiplyScalar(0.5);
+      at.lookAt(this.b);
+      at.scale.set(width, width, d + width * 0.5);
+      at.updateMatrix();
+      this.core.setMatrixAt(n, at.matrix);
+      this.core.setColorAt(n, this.tint.setScalar(f));
+      at.scale.set(width * 4, width * 4, d + width * 2);
+      at.updateMatrix();
+      this.halo.setMatrixAt(n, at.matrix);
+      this.halo.setColorAt(n, this.tint.copy(glow).multiplyScalar(0.55 * f));
       px = nx;
       py = ny;
       pz = nz;
@@ -320,12 +321,19 @@ export class Bolts {
   }
 
   end() {
-    for (let i = this.used; i < this.core.length; i++) this.core[i].visible = this.halo[i].visible = false;
+    for (const m of [this.core, this.halo]) {
+      m.count = this.used;
+      m.visible = this.used > 0;
+      if (!this.used) continue;
+      m.instanceMatrix.needsUpdate = true;
+      m.instanceColor!.needsUpdate = true;
+    }
   }
 
   dispose() {
     this.geo.dispose();
-    this.coreMat.dispose();
-    this.haloMats.forEach((m) => m.dispose());
+    this.mat.dispose();
+    this.core.dispose();
+    this.halo.dispose();
   }
 }
