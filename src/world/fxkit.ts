@@ -1,14 +1,22 @@
-/* Textured effects for the special moves: flat cards showing a tile of the effects atlas (a ring, a magic circle, a
-   crescent, a flare...) or playing a flipbook (a hit spark, an explosion), tinted, growing, turning and fading. Each
-   faces the camera, lies flat on the ground, or stands upright facing a heading. Added as light (or, for smoke, laid
-   over), so a burst of them reads as one great flare. A pool of cards, reused. */
+/* Textured effects, for every spell and special move: flat cards showing a tile of an effects atlas (a ring, a magic
+   circle, a crescent, a flare, a fork of lightning...) or playing a flipbook (a hit spark, an explosion, a blast of
+   flame, a flame burning), tinted, growing, turning and fading. Each faces the camera, lies flat on the ground, stands
+   upright facing a heading, or stands on its base turned to the camera. Added as light (or, for smoke, laid over), so
+   a burst of them reads as one great flare. A pool of cards, reused, and drawn all together: every card showing the
+   same sheet goes to the phone in one go, however many there are. */
 import { decode as decodeJpeg } from 'jpeg-js';
 import * as THREE from 'three';
-import { FX_ATLAS_JPEG, FX_BOOM, FX_HIT, FX_TILE, FxTile } from './fxAtlas';
+import { FX_ATLAS_JPEG, FX_BOOM, FX_HIT, FX_TILE } from './fxAtlas';
+import { FX2_ATLAS_JPEG, FX2_COLS, FX2_ROWS, FX2_TILE, FX_BLAST, FX_FIRE } from './fxAtlas2';
 
-export type { FxTile };
-export type Flipbook = 'hit' | 'boom';
-const BOOKS = { hit: FX_HIT, boom: FX_BOOM };
+export type FxTile = keyof typeof FX_TILE | keyof typeof FX2_TILE;
+export type Flipbook = 'hit' | 'boom' | 'blast' | 'fire';
+const BOOKS = { hit: FX_HIT, boom: FX_BOOM, blast: FX_BLAST, fire: FX_FIRE };
+/** The pictures: the two atlases and the flipbooks. */
+type Sheet = 'atlas' | 'atlas2' | Flipbook;
+const SHEETS: Sheet[] = ['atlas', 'atlas2', 'hit', 'boom', 'blast', 'fire'];
+const JPEG: Record<Sheet, string> = { atlas: FX_ATLAS_JPEG, atlas2: FX2_ATLAS_JPEG, hit: FX_HIT.jpeg, boom: FX_BOOM.jpeg, blast: FX_BLAST.jpeg, fire: FX_FIRE.jpeg };
+const sheetOf = (tile: FxTile | undefined, b: Flipbook | undefined): Sheet => b ?? (tile !== undefined && tile in FX2_TILE ? 'atlas2' : 'atlas');
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 function fromBase64(text: string): Uint8Array {
@@ -51,12 +59,11 @@ function texture(key: string, jpeg: string): THREE.DataTexture {
   decoded.set(key, t);
   return t;
 }
-const atlas = () => texture('atlas', FX_ATLAS_JPEG);
-const book = (b: Flipbook) => texture(b, BOOKS[b].jpeg);
+const sheet = (s: Sheet) => texture(s, JPEG[s]);
 
-/** Decode every effect picture now (while a fight loads) rather than in the middle of the first special move. */
+/** Decode every effect picture now (while a fight loads) rather than in the middle of the first spell. */
 export function warmFx(): THREE.Texture[] {
-  return [atlas(), ...(Object.keys(BOOKS) as Flipbook[]).map(book)];
+  return SHEETS.map(sheet);
 }
 
 /** Where a tile (or a flipbook's frame) sits in its texture: u, v of its top-left corner and its width and height. */
@@ -66,7 +73,12 @@ function rectOf(tile: FxTile | undefined, b: Flipbook | undefined, frame: number
     const i = Math.max(0, Math.min(f.frames - 1, Math.floor(frame)));
     return out.set((i % f.cols) / f.cols, Math.floor(i / f.cols) / f.rows, 1 / f.cols, 1 / f.rows);
   }
-  const i = FX_TILE[tile ?? 'light'];
+  const t = tile ?? 'light';
+  if (t in FX2_TILE) {
+    const i = FX2_TILE[t as keyof typeof FX2_TILE];
+    return out.set((i % FX2_COLS) / FX2_COLS, Math.floor(i / FX2_COLS) / FX2_ROWS, 1 / FX2_COLS, 1 / FX2_ROWS);
+  }
+  const i = FX_TILE[t as keyof typeof FX_TILE];
   return out.set((i % 4) / 4, Math.floor(i / 4) / 4, 0.25, 0.25);
 }
 
@@ -76,6 +88,18 @@ void main() {
   vUv = uv;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
+// What a card puts on the screen. As light alone it is added to what's behind (a glow, a spark); with `body` it also
+// covers what's behind, with a dark edge and a bright heart of its own: a flame that stays its own colour against a
+// bright sky instead of washing out to white. (Drawn premultiplied, so the one material does both.)
+const LIT = `
+vec4 lit(float c, vec3 tint, vec3 col, float alpha, float body) {
+  vec3 add = col * 1.6 * c * alpha;
+  vec3 deep = tint * tint * 0.85;
+  vec3 ramp = mix(deep, tint * 1.15, smoothstep(0.12, 0.5, c));
+  ramp = mix(ramp, mix(tint, vec3(1.0), 0.8) * 1.35, smoothstep(0.55, 0.95, c));
+  float cover = smoothstep(0.03, 0.4, c) * alpha;
+  return vec4(mix(add, ramp * cover, body), cover * body);
+}`;
 // Grey on black: the grey is how much light (or smoke) there is. Bright parts burn toward white.
 const FRAG = `
 uniform sampler2D map;
@@ -83,37 +107,76 @@ uniform vec4 uRect;
 uniform vec3 uColor;
 uniform float uAlpha;
 uniform float uHot;
+uniform float uBody;
 uniform float uSmoke;
 varying vec2 vUv;
+${LIT}
 void main() {
   vec2 uv = vec2(uRect.x + vUv.x * uRect.z, uRect.y + (1.0 - vUv.y) * uRect.w);
   float c = texture2D(map, uv).r;
   vec3 col = mix(uColor, vec3(1.0), clamp(pow(c, 3.0) * uHot, 0.0, 1.0));
   float a = c * uAlpha;
   if (uSmoke > 0.5) gl_FragColor = vec4(uColor * (0.55 + 0.45 * c), a);
-  else gl_FragColor = vec4(col * 1.6, a);
+  else gl_FragColor = lit(c, uColor, col, uAlpha, uBody);
+}`;
+// The same, for many cards drawn at once: each card's place, tile, colour and heat come with it.
+const MANY_VERT = `
+attribute vec4 aRect;
+attribute vec4 aColor;
+attribute vec2 aHot;
+varying vec2 vUv;
+varying vec4 vRect;
+varying vec4 vColor;
+varying vec2 vHot;
+void main() {
+  vUv = uv;
+  vRect = aRect;
+  vColor = aColor;
+  vHot = aHot;
+  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+}`;
+const MANY_FRAG = `
+uniform sampler2D map;
+uniform float uSmoke;
+varying vec2 vUv;
+varying vec4 vRect;
+varying vec4 vColor;
+varying vec2 vHot;
+${LIT}
+void main() {
+  vec2 uv = vec2(vRect.x + vUv.x * vRect.z, vRect.y + (1.0 - vUv.y) * vRect.w);
+  float c = texture2D(map, uv).r;
+  vec3 col = mix(vColor.rgb, vec3(1.0), clamp(pow(c, 3.0) * vHot.x, 0.0, 1.0));
+  float a = c * vColor.a;
+  if (uSmoke > 0.5) gl_FragColor = vec4(vColor.rgb * (0.55 + 0.45 * c), a);
+  else gl_FragColor = lit(c, vColor.rgb, col, vColor.a, vHot.y);
 }`;
 
 export interface Card {
-  /** A tile of the atlas, or a flipbook played once over its life. */
+  /** A tile of an atlas, or a flipbook (played once over its life, or round and round: see `loop`). */
   tile?: FxTile;
   book?: Flipbook;
   x: number;
   y: number;
   z: number;
-  /** Across, at the start; and at the end, as a share of that (eased out: fast then settling). */
+  /** Across, at the start; and at the end, as a share of that (eased out: fast then settling; steadily, if `even`). */
   size: number;
   grow?: number;
-  /** Wider than tall (a slash), as a share. */
+  even?: boolean;
+  /** Wider than tall (a slash), as a share; taller than wide (a pillar). */
   stretch?: number;
+  tall?: number;
   life: number;
   delay?: number;
   color: string;
   /** How strong at its height (fading in over the first tenth, then out), and how far its bright parts go white. */
   alpha?: number;
   hot?: number;
-  /** Faces the camera (the default), lies flat on the ground, or stands upright facing `yaw`. */
-  face?: 'camera' | 'ground' | 'yaw';
+  /** How much it covers what's behind as well as lighting it, 0 to 1 (see LIT): fire and blasts do by default. */
+  body?: number;
+  /** Faces the camera (the default), lies flat on the ground, stands upright facing `yaw`, or stands on its base at
+      (x, y, z) turned toward the camera (a flame, a pillar). */
+  face?: 'camera' | 'ground' | 'yaw' | 'stand';
   yaw?: number;
   /** Turned (radians), and turning (radians a second). */
   rot?: number;
@@ -126,22 +189,76 @@ export interface Card {
   smoke?: boolean;
   /** Held at full strength till this share of its life, then gone (a flash that cuts out rather than fading). */
   hold?: number;
-}
-
-interface Slot {
-  mesh: THREE.Mesh;
-  mat: THREE.ShaderMaterial;
-  card: Card | null;
-  t: number;
+  /** A flipbook played round and round at this many frames a second (a fire that burns as long as the card lasts),
+      starting `phase` frames in. */
+  loop?: number;
+  phase?: number;
 }
 
 const QUAD = new THREE.PlaneGeometry(1, 1);
+/** Smoke is laid over the world; light is drawn premultiplied (added, or covering, as each card asks). */
+const blend = (smoke: boolean): THREE.ShaderMaterialParameters =>
+  smoke ? { blending: THREE.NormalBlending } : { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
+/** Flames and blasts have a body of their own unless told otherwise. */
+const bodyOf = (book?: Flipbook) => (book === 'fire' || book === 'blast' ? 0.85 : 0);
+/** How many cards showing one sheet can be drawn at once (more than that are not seen). */
+const BATCH = 200;
+
+interface Batch {
+  mesh: THREE.InstancedMesh;
+  rect: THREE.InstancedBufferAttribute;
+  color: THREE.InstancedBufferAttribute;
+  hot: THREE.InstancedBufferAttribute;
+  n: number;
+}
+
+function batch(s: Sheet, smoke: boolean): Batch {
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.index = QUAD.index;
+  geo.setAttribute('position', QUAD.attributes.position);
+  geo.setAttribute('uv', QUAD.attributes.uv);
+  const attr = (size: number) => {
+    const a = new THREE.InstancedBufferAttribute(new Float32Array(BATCH * size), size);
+    a.setUsage(THREE.DynamicDrawUsage);
+    return a;
+  };
+  const rect = attr(4);
+  const color = attr(4);
+  const hot = attr(2);
+  geo.setAttribute('aRect', rect);
+  geo.setAttribute('aColor', color);
+  geo.setAttribute('aHot', hot);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: sheet(s) }, uSmoke: { value: smoke ? 1 : 0 } },
+    vertexShader: MANY_VERT,
+    fragmentShader: MANY_FRAG,
+    transparent: true,
+    depthWrite: false,
+    ...blend(smoke),
+    side: THREE.DoubleSide,
+    fog: false,
+  });
+  const mesh = new THREE.InstancedMesh(geo, mat, BATCH);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = smoke ? 3 : 5;
+  mesh.count = 0;
+  mesh.visible = false;
+  return { mesh, rect, color, hot, n: 0 };
+}
 
 export class FxCards {
   readonly group = new THREE.Group();
-  private slots: Slot[] = [];
+  private cards: (Card | null)[] = [];
+  private ages: Float32Array;
   private next = 0;
+  private live = 0;
+  private batches = new Map<string, Batch>();
   private rect = new THREE.Vector4();
+  private m = new THREE.Matrix4();
+  private pos = new THREE.Vector3();
+  private scale = new THREE.Vector3();
+  private col = new THREE.Color();
   private q = new THREE.Quaternion();
   private spinQ = new THREE.Quaternion();
   private zAxis = new THREE.Vector3(0, 0, 1);
@@ -149,89 +266,126 @@ export class FxCards {
   private up = new THREE.Vector3(0, 1, 0);
 
   constructor(size = 140) {
-    for (let i = 0; i < size; i++) {
-      const mat = new THREE.ShaderMaterial({
-        uniforms: { map: { value: null }, uRect: { value: new THREE.Vector4() }, uColor: { value: new THREE.Color() }, uAlpha: { value: 0 }, uHot: { value: 0.6 }, uSmoke: { value: 0 } },
-        vertexShader: VERT,
-        fragmentShader: FRAG,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        fog: false,
-      });
-      const mesh = new THREE.Mesh(QUAD, mat);
-      mesh.visible = false;
-      mesh.frustumCulled = false;
-      mesh.renderOrder = 5;
-      this.group.add(mesh);
-      this.slots.push({ mesh, mat, card: null, t: 0 });
-    }
-    // Decoded now, while the world loads, rather than in the middle of a move.
-    atlas();
-    book('hit');
-    book('boom');
+    for (let i = 0; i < size; i++) this.cards.push(null);
+    this.ages = new Float32Array(size);
+    // Every sheet's batch made (and its picture decoded) now, while the world loads, rather than in the middle of a
+    // spell. Smoke is only ever a tile.
+    for (const s of SHEETS) this.batches.set(`${s}:0`, batch(s, false));
+    this.batches.set('atlas:1', batch('atlas', true));
+    this.batches.set('atlas2:1', batch('atlas2', true));
+    for (const b of this.batches.values()) this.group.add(b.mesh);
+  }
+
+  /** How many cards are showing (for the readout). */
+  get count() {
+    return this.live;
   }
 
   add(card: Card) {
-    // The oldest goes if they're all in use.
-    let slot = this.slots.find((s) => !s.card);
-    if (!slot) {
-      slot = this.slots[this.next];
-      this.next = (this.next + 1) % this.slots.length;
+    // A free place, looking on from the last one filled; the oldest goes if they're all in use.
+    const n = this.cards.length;
+    let at = -1;
+    for (let i = 0; i < n; i++) {
+      const j = (this.next + i) % n;
+      if (!this.cards[j]) {
+        at = j;
+        break;
+      }
     }
-    slot.card = card;
-    slot.t = 0;
-    const m = slot.mat;
-    m.uniforms.map.value = card.book ? book(card.book) : atlas();
-    (m.uniforms.uColor.value as THREE.Color).set(card.color);
-    m.uniforms.uHot.value = card.hot ?? 0.6;
-    m.uniforms.uSmoke.value = card.smoke ? 1 : 0;
-    m.blending = card.smoke ? THREE.NormalBlending : THREE.AdditiveBlending;
-    // A card on the ground sits just above it, and is drawn after what's on it.
-    slot.mesh.renderOrder = card.face === 'ground' ? 4 : card.smoke ? 3 : 5;
+    if (at < 0) at = this.next;
+    this.next = (at + 1) % n;
+    this.cards[at] = card;
+    this.ages[at] = 0;
   }
 
   update(dt: number, camera: THREE.Camera) {
-    for (const s of this.slots) {
-      const c = s.card;
+    for (const b of this.batches.values()) b.n = 0;
+    let live = 0;
+    for (let i = 0; i < this.cards.length; i++) {
+      const c = this.cards[i];
       if (!c) continue;
-      s.t += dt;
-      const t = s.t - (c.delay ?? 0);
+      const age = (this.ages[i] += dt);
+      const t = age - (c.delay ?? 0);
       if (t >= c.life) {
-        s.card = null;
-        s.mesh.visible = false;
+        this.cards[i] = null;
         continue;
       }
-      s.mesh.visible = t >= 0;
+      live++;
       if (t < 0) continue;
+      const b = this.batches.get(`${sheetOf(c.tile, c.book)}:${c.smoke && !c.book ? 1 : 0}`)!;
+      if (b.n >= BATCH) continue;
       const k = t / c.life;
-      const ease = 1 - (1 - k) * (1 - k) * (1 - k);
+      const ease = c.even ? k : 1 - (1 - k) * (1 - k) * (1 - k);
       const size = c.size * (1 + ((c.grow ?? 1) - 1) * ease);
       const hold = c.hold ?? 0;
-      const fade = k < 0.08 && !c.book ? k / 0.08 : k < hold ? 1 : Math.pow(1 - (k - hold) / (1 - hold), 1.4);
-      s.mat.uniforms.uAlpha.value = (c.alpha ?? 1) * fade;
-      s.mat.uniforms.uRect.value.copy(rectOf(c.tile, c.book, c.book ? k * BOOKS[c.book].frames : 0, this.rect));
-      const m = s.mesh;
-      m.position.set(c.x + (c.vx ?? 0) * t, c.y + (c.vy ?? 0) * t, c.z + (c.vz ?? 0) * t);
-      m.scale.set(size * (c.stretch ?? 1), size, 1);
+      const fade = k < 0.08 && (!c.book || c.loop) ? k / 0.08 : k < hold ? 1 : Math.pow(1 - (k - hold) / (1 - hold), 1.4);
+      const w = size * (c.stretch ?? 1);
+      const h = size * (c.tall ?? 1);
+      const x = c.x + (c.vx ?? 0) * t;
+      let y = c.y + (c.vy ?? 0) * t;
+      const z = c.z + (c.vz ?? 0) * t;
       const turn = (c.rot ?? 0) + (c.spin ?? 0) * t;
       if (c.face === 'ground') this.q.copy(this.flat);
       else if (c.face === 'yaw') this.q.setFromAxisAngle(this.up, c.yaw ?? 0);
-      else this.q.copy(camera.quaternion);
-      m.quaternion.copy(this.q).multiply(this.spinQ.setFromAxisAngle(this.zAxis, turn));
+      else if (c.face === 'stand') {
+        this.q.setFromAxisAngle(this.up, Math.atan2(camera.position.x - x, camera.position.z - z));
+        y += h / 2;
+      } else this.q.copy(camera.quaternion);
+      if (turn) this.q.multiply(this.spinQ.setFromAxisAngle(this.zAxis, turn));
+      this.m.compose(this.pos.set(x, y, z), this.q, this.scale.set(w, h, 1));
+      const n = b.n++;
+      this.m.toArray(b.mesh.instanceMatrix.array, n * 16);
+      const frame = c.book ? (c.loop ? ((c.phase ?? 0) + t * c.loop) % BOOKS[c.book].frames : k * BOOKS[c.book].frames) : 0;
+      rectOf(c.tile, c.book, frame, this.rect).toArray(b.rect.array, n * 4);
+      this.col.set(c.color);
+      const ca = b.color.array;
+      ca[n * 4] = this.col.r;
+      ca[n * 4 + 1] = this.col.g;
+      ca[n * 4 + 2] = this.col.b;
+      ca[n * 4 + 3] = (c.alpha ?? 1) * fade;
+      b.hot.array[n * 2] = c.hot ?? 0.6;
+      b.hot.array[n * 2 + 1] = c.body ?? bodyOf(c.book);
+    }
+    this.live = live;
+    for (const b of this.batches.values()) {
+      b.mesh.visible = b.n > 0;
+      b.mesh.count = b.n;
+      if (!b.n) continue;
+      // (Only as much as is in use is sent to the phone.)
+      for (const [a, size] of [
+        [b.mesh.instanceMatrix, 16],
+        [b.rect, 4],
+        [b.color, 4],
+        [b.hot, 2],
+      ] as const) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, b.n * size);
+        a.needsUpdate = true;
+      }
     }
   }
 
   clear() {
-    for (const s of this.slots) {
-      s.card = null;
-      s.mesh.visible = false;
+    this.cards.fill(null);
+    this.live = 0;
+    for (const b of this.batches.values()) {
+      b.n = 0;
+      b.mesh.count = 0;
+      b.mesh.visible = false;
     }
   }
 
+  /** One of the materials the cards are drawn with (they're all the one program), for the scene to ready before a
+      fight. */
+  warm(): THREE.Material[] {
+    return [this.batches.get('atlas:0')!.mesh.material as THREE.Material, this.batches.get('atlas:1')!.mesh.material as THREE.Material];
+  }
+
   dispose() {
-    for (const s of this.slots) s.mat.dispose();
+    for (const b of this.batches.values()) {
+      (b.mesh.material as THREE.Material).dispose();
+      b.mesh.geometry.dispose();
+    }
   }
 }
 
@@ -249,12 +403,12 @@ export class CardSprite {
 
   constructor(smoke = false, renderOrder = 5) {
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: atlas() }, uRect: { value: new THREE.Vector4() }, uColor: { value: new THREE.Color() }, uAlpha: { value: 0 }, uHot: { value: 0.6 }, uSmoke: { value: smoke ? 1 : 0 } },
+      uniforms: { map: { value: sheet('atlas') }, uRect: { value: new THREE.Vector4() }, uColor: { value: new THREE.Color() }, uAlpha: { value: 0 }, uHot: { value: 0.6 }, uBody: { value: 0 }, uSmoke: { value: smoke ? 1 : 0 } },
       vertexShader: VERT,
       fragmentShader: FRAG,
       transparent: true,
       depthWrite: false,
-      blending: smoke ? THREE.NormalBlending : THREE.AdditiveBlending,
+      ...blend(smoke),
       side: THREE.DoubleSide,
       fog: false,
     });
@@ -273,19 +427,20 @@ export class CardSprite {
     color: THREE.ColorRepresentation,
     alpha: number,
     camera: THREE.Camera,
-    o: { hot?: number; face?: 'camera' | 'ground' | 'yaw'; yaw?: number; rot?: number; stretch?: number; book?: Flipbook; frame?: number } = {},
+    o: { hot?: number; body?: number; face?: 'camera' | 'ground' | 'yaw'; yaw?: number; rot?: number; stretch?: number; tall?: number; book?: Flipbook; frame?: number } = {},
   ) {
     const m = this.mesh;
     m.visible = alpha > 0.003 && size > 0.001;
     if (!m.visible) return;
     const u = this.mat.uniforms;
-    u.map.value = o.book ? book(o.book) : atlas();
+    u.map.value = sheet(sheetOf(tile, o.book));
     (u.uColor.value as THREE.Color).set(color);
     u.uAlpha.value = alpha;
     u.uHot.value = o.hot ?? 0.6;
+    u.uBody.value = o.body ?? bodyOf(o.book);
     (u.uRect.value as THREE.Vector4).copy(rectOf(tile, o.book, o.frame ?? 0, this.rect));
     m.position.set(x, y, z);
-    m.scale.set(size * (o.stretch ?? 1), size, 1);
+    m.scale.set(size * (o.stretch ?? 1), size * (o.tall ?? 1), 1);
     const q = CardSprite.q;
     if (o.face === 'ground') q.copy(CardSprite.flat);
     else if (o.face === 'yaw') q.setFromAxisAngle(CardSprite.yAxis, o.yaw ?? 0);

@@ -4,7 +4,7 @@
    sparks, lights and lightning the script asks for. The scene calls this each frame; the script (moves.ts) only says
    what is so, and this makes it seen. */
 import * as THREE from 'three';
-import type { Cue, Cut, CutProp, Feel, PropKind } from './cutaway';
+import type { Cue, CutProp, Cut, Feel, PropKind } from './cutaway';
 import { emptyFeel } from './cutaway';
 import { CardSprite, FxCards } from './fxkit';
 import type { Glow, Lighting } from './lighting';
@@ -13,10 +13,11 @@ import type { Bolts, Particles } from './vfx';
 
 export const BASE_FOV = 62;
 
-/** What the scene does for a script: animate someone, burn the ground. */
+/** What the scene does for a script: animate someone, burn the ground, make a sound. */
 export interface Hooks {
   anim(who: 'hero' | number, clip: string, dur: number, hold: boolean): void;
   scorch(x: number, z: number, r: number): void;
+  sound(id: string, x: number, z: number, reach: number, vol: number): void;
 }
 /** Seconds to glide back to the game's camera when it's over. */
 const RETURN = 0.75;
@@ -91,21 +92,56 @@ const GUARD = (() => {
   g.computeVertexNormals();
   return g;
 })();
+/** A rock: a lump, no two faces alike. */
+const ROCK = (() => {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    // (The same push for the same corner, whichever face it's on.)
+    const n = Math.sin(Math.round(x * 7) * 12.9898 + Math.round(y * 7) * 78.233 + Math.round(z * 7) * 37.719) * 43758.5453;
+    const k = 0.78 + 0.4 * (n - Math.floor(n));
+    pos.setXYZ(i, x * k, y * k, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+})();
+/** A crystal: six-sided, from its blunt end at 0 to its point at 1 along +y, widest a quarter of the way up. */
+const CRYSTAL = (() => {
+  const v: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const b = ((i + 1) / 6) * Math.PI * 2;
+    const ax = Math.cos(a);
+    const az = Math.sin(a);
+    const bx = Math.cos(b);
+    const bz = Math.sin(b);
+    v.push(0, 1, 0, bx, 0.25, bz, ax, 0.25, az, 0, 0, 0, ax, 0.25, az, bx, 0.25, bz);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+})();
 const PAGE = new THREE.PlaneGeometry(0.42, 0.56);
 const PAGES = 110;
 
 /** The view of one prop slot: whatever it was last asked to be (each kind built the first time it's needed). */
 interface Look {
   obj: THREE.Object3D;
-  pose(pr: CutProp, t: number, camera: THREE.Camera, cut: Cut): void;
+  pose(pr: CutProp, t: number, camera: THREE.Camera, cut: { yaw: number }): void;
 }
 
 const FLAT_ICE = new THREE.MeshPhongMaterial({ color: '#d8f6ff', emissive: '#6fd3ff', emissiveIntensity: 0.35, specular: '#ffffff', shininess: 90, flatShading: true, transparent: true, opacity: 0.9 });
 
 export class CutStage {
   readonly group = new THREE.Group();
-  private cards = new FxCards(220);
-  private slots: Map<PropKind, Look>[] = [];
+  private cards = new FxCards(440);
+  /** The props' looks, by kind: as many of each as have ever been wanted at once (see STOCK). */
+  private pool = new Map<PropKind, Look[]>();
+  private used = new Map<PropKind, number>();
   private shells: THREE.Mesh[] = [];
   private shellMat = new THREE.MeshPhongMaterial({ color: '#cff4ff', emissive: '#7fdcff', emissiveIntensity: 0.45, specular: '#ffffff', shininess: 100, flatShading: true, transparent: true, opacity: 0.5, depthWrite: false });
   /** Lightning the script asked for, each kept crackling for its life. */
@@ -132,8 +168,19 @@ export class CutStage {
 
   constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
     scene.add(this.group, this.cards.group, camera);
-    for (let i = 0; i < 16; i++) this.slots.push(new Map());
-    for (let i = 0; i < 12; i++) {
+    // What the spells show all the time is made now (and so readied with everything else, behind the loading screen),
+    // not the first time a spell wants it.
+    for (const [kind, n] of Object.entries(STOCK) as [PropKind, number][]) {
+      const list: Look[] = [];
+      for (let i = 0; i < n; i++) {
+        const look = build(kind);
+        look.obj.visible = false;
+        this.group.add(look.obj);
+        list.push(look);
+      }
+      this.pool.set(kind, list);
+    }
+    for (let i = 0; i < 24; i++) {
       const m = new THREE.Mesh(ICE, this.shellMat);
       m.visible = false;
       m.renderOrder = 3;
@@ -188,6 +235,9 @@ export class CutStage {
     }
     f.lines = Math.max(f.lines, s.lines);
     f.punch = Math.max(f.punch, s.punch);
+    // (A spell's dusk is asked for every frame it lasts: it comes on and goes off gently.)
+    f.dusk += (s.dusk - f.dusk) * Math.min(1, dt * (s.dusk > f.dusk ? 6 : 2.5));
+    if (s.dusk > 0) f.duskTint = s.duskTint;
     Object.assign(s, emptyFeel());
     // The moment's feel dies away (in real time).
     f.flash *= Math.exp(-dt * 7);
@@ -221,6 +271,9 @@ export class CutStage {
       case 'scorch':
         hooks.scorch(q.x, q.z, q.r);
         break;
+      case 'sound':
+        hooks.sound(q.id, q.x, q.z, q.reach, q.vol);
+        break;
       case 'streak': {
         const s = this.streaks[this.nextStreak];
         this.nextStreak = (this.nextStreak + 1) % this.streaks.length;
@@ -232,32 +285,41 @@ export class CutStage {
 
   /** Each frame, before the camera's light is placed: the props, the frozen, the lightning, the cards. Returns lights
       for the scene to shine. */
-  update(sim: Sim, camera: THREE.PerspectiveCamera, bolts: Bolts, P: Particles, dt: number, clock: number): Glow[] {
+  update(sim: Sim, camera: THREE.PerspectiveCamera, bolts: Bolts, P: Particles, dt: number, clock: number, extra: CutProp[] = []): Glow[] {
     const c = sim.cut;
     const glows: Glow[] = [];
     if (c) this.cut = c;
-    // Props.
-    for (let i = 0; i < this.slots.length; i++) {
-      const pr = c?.props[i];
-      for (const [kind, look] of this.slots[i]) look.obj.visible = !!pr?.on && pr.kind === kind;
-      if (!c || !pr?.on) continue;
-      let look = this.slots[i].get(pr.kind);
+    // Props: the special move's, every spell's, and the spells' missiles in flight (`extra`).
+    for (const list of this.pool.values()) for (const look of list) look.obj.visible = false;
+    this.used.clear();
+    const place = (pr: CutProp, owner: { yaw: number }) => {
+      if (!pr.on) return;
+      const n = this.used.get(pr.kind) ?? 0;
+      let list = this.pool.get(pr.kind);
+      if (!list) this.pool.set(pr.kind, (list = []));
+      let look = list[n];
       if (!look) {
         look = build(pr.kind);
-        this.slots[i].set(pr.kind, look);
+        list.push(look);
         this.group.add(look.obj);
       }
+      this.used.set(pr.kind, n + 1);
       look.obj.visible = true;
-      look.pose(pr, clock, camera, c);
-      if (pr.kind === 'orb' || pr.kind === 'comet') glows.push({ x: pr.x, y: pr.y, z: pr.z, color: pr.color, power: 40 * pr.a * Math.min(2, pr.r), reach: 12 + pr.r * 8 });
+      look.pose(pr, clock, camera, owner);
+      if (pr.kind === 'orb' || pr.kind === 'comet' || pr.kind === 'rock') glows.push({ x: pr.x, y: pr.y, z: pr.z, color: pr.color, power: 40 * pr.a * Math.min(2, pr.r), reach: 12 + pr.r * 8 });
       else if (pr.kind === 'beam' || pr.kind === 'blade') glows.push({ x: (pr.x + pr.tx) / 2, y: (pr.y + pr.ty) / 2, z: (pr.z + pr.tz) / 2, color: pr.color, power: 30 * pr.a, reach: 18 });
       else if (pr.kind === 'void') glows.push({ x: pr.x, y: pr.y, z: pr.z, color: pr.color, power: 14 * pr.a, reach: 12 });
-      // A falling star sheds embers.
-      if (pr.kind === 'comet' && dt > 0) {
-        for (let k = 0; k < 6; k++)
+      else if (pr.kind === 'pillar') glows.push({ x: pr.x, y: pr.y + pr.h * 0.4, z: pr.z, color: pr.color, power: 34 * pr.a, reach: 10 + pr.h });
+      // A falling star sheds embers (the bigger, the more).
+      if ((pr.kind === 'comet' || pr.kind === 'rock') && dt > 0) {
+        const n2 = Math.min(6, Math.ceil(pr.r * 3));
+        for (let k = 0; k < n2; k++)
           P.emit({ x: pr.x, y: pr.y, z: pr.z, spread: pr.r * 1.4, life: 0.7, size: pr.r * 0.5, grow: 1.8, color: k % 2 ? '#ffffff' : pr.color, fadeTo: '#4a1a10', alpha: 0.9, drag: 2 });
       }
-    }
+    };
+    if (c) for (const pr of c.props) place(pr, c);
+    if (sim.acts) for (const a of sim.acts) for (const pr of a.c.props) place(pr, a.c);
+    for (const pr of extra) place(pr, FLAT);
     // The frozen, in ice.
     let n = 0;
     if (c) {
@@ -270,6 +332,16 @@ export class CutStage {
         m.scale.set(0.85 * s, 1.35 * s, 0.85 * s);
         m.rotation.y = v.u.uid;
       }
+    }
+    // And whoever a spell has frozen solid (the ice thinning as they thaw).
+    for (const u of sim.units) {
+      if (!u.frozen || u.state === 'dead' || n >= this.shells.length) continue;
+      const m = this.shells[n++];
+      const sc = u.def.scale * Math.min(1, 0.5 + u.frozen * 2);
+      m.visible = true;
+      m.position.set(u.x, u.y + u.def.scale * 1.05, u.z);
+      m.scale.set(0.85 * sc, 1.35 * sc, 0.85 * sc);
+      m.rotation.y = u.uid;
     }
     for (let i = n; i < this.shells.length; i++) this.shells[i].visible = false;
     // The caster stays lit in the dark.
@@ -373,8 +445,14 @@ export class CutStage {
   /** How dark the world should be (0..1) and toward what colour. */
   darkness(): { k: number; tint: string } {
     const c = this.cut;
-    if (!c) return { k: 0, tint: '#000000' };
+    // (A spell's own dusk, when no special move is playing.)
+    if (!c) return this.feel.dusk > 0.01 ? { k: this.feel.dusk, tint: this.feel.duskTint } : { k: 0, tint: '#000000' };
     return { k: c.dark * (this.back < 1 && this.last ? 1 - this.back : 1), tint: c.tint };
+  }
+
+  /** How many cards are showing (for the readout). */
+  get cardCount() {
+    return this.cards.count;
   }
 
   clear() {
@@ -428,8 +506,19 @@ function span(o: THREE.Object3D, x: number, y: number, z: number, tx: number, ty
 // ---------------------------------------------------------------------------------------------------------------------
 // Each kind of prop.
 
+/** How many of each are made before a fight (what the spells show all the time: more are made if ever wanted). */
+const STOCK: Partial<Record<PropKind, number>> = { orb: 3, comet: 6, rock: 5, shard: 8, pillar: 3, spire: 16, dome: 2, circle: 3, beam: 2, cloud: 1 };
+/** (For a prop nobody's script owns: a missile in flight.) */
+const FLAT = { yaw: 0 };
+
 function build(kind: PropKind): Look {
   switch (kind) {
+    case 'rock':
+      return rock();
+    case 'shard':
+      return shard();
+    case 'pillar':
+      return pillar();
     case 'orb':
       return orb();
     case 'void':
@@ -557,6 +646,106 @@ function comet(): Look {
       span(coreTail, pr.x, pr.y, pr.z, pr.x + d.x * L * 0.7, pr.y + d.y * L * 0.7, pr.z + d.z * L * 0.7, pr.r * 0.5);
       setSoft(tailMat, pr.color, pr.a * 0.9);
       setSoft(coreTailMat, '#fff4d8', pr.a);
+    },
+  };
+}
+
+const back3 = new THREE.Vector3();
+function rock(): Look {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshPhongMaterial({ color: '#2a1a14', emissive: '#ff5a1c', emissiveIntensity: 0.2, flatShading: true, shininess: 6 });
+  const stone = new THREE.Mesh(ROCK, mat);
+  const tailMat = softMat(0, 1);
+  const coreTailMat = softMat(0, 2.2);
+  const tail = new THREE.Mesh(TAIL, tailMat);
+  const coreTail = new THREE.Mesh(TAIL, coreTailMat);
+  tail.renderOrder = coreTail.renderOrder = 4;
+  const glowS = new CardSprite();
+  const flame = new CardSprite();
+  const blaze = new CardSprite();
+  g.add(stone, tail, coreTail, glowS.mesh, flame.mesh, blaze.mesh);
+  return {
+    obj: g,
+    pose(pr, t, camera) {
+      stone.position.set(pr.x, pr.y, pr.z);
+      stone.scale.setScalar(pr.r);
+      stone.rotation.set(t * 3.1, t * 2.3, t * 1.7);
+      mat.emissive.set(pr.color);
+      // Its fire streams back, away from where it's going.
+      const d = back3.set(pr.x - pr.tx, pr.y - pr.ty, pr.z - pr.tz).normalize();
+      const L = pr.r * 11;
+      span(tail, pr.x, pr.y, pr.z, pr.x + d.x * L, pr.y + d.y * L, pr.z + d.z * L, pr.r * 1.3);
+      span(coreTail, pr.x, pr.y, pr.z, pr.x + d.x * L * 0.6, pr.y + d.y * L * 0.6, pr.z + d.z * L * 0.6, pr.r * 0.62);
+      setSoft(tailMat, pr.color, pr.a * 0.85);
+      setSoft(coreTailMat, '#fff0c0', pr.a);
+      glowS.show('light', pr.x, pr.y, pr.z, pr.r * 5.5, pr.color, pr.a * 0.9, camera, { hot: 0.6 });
+      flame.show('flame', pr.x + d.x * pr.r * 0.6, pr.y + d.y * pr.r * 0.6, pr.z + d.z * pr.r * 0.6, pr.r * 3.6, pr.color, pr.a * 0.9, camera, { rot: t * 5, hot: 0.8 });
+      blaze.show('light', pr.x + d.x * pr.r * 1.8, pr.y + d.y * pr.r * 1.8, pr.z + d.z * pr.r * 1.8, pr.r * 4.4, pr.color, pr.a * 0.9, camera, { book: 'blast', frame: (t * 22) % 9, rot: t * 2, hot: 0.9 });
+    },
+  };
+}
+
+function shard(): Look {
+  const g = new THREE.Group();
+  const mat = FLAT_ICE.clone();
+  mat.emissiveIntensity = 0.8;
+  const ice = new THREE.Mesh(CRYSTAL, mat);
+  const tailMat = softMat(0, 1.2);
+  const tail = new THREE.Mesh(TAIL, tailMat);
+  tail.renderOrder = 4;
+  const glowS = new CardSprite();
+  const glint = new CardSprite();
+  g.add(ice, tail, glowS.mesh, glint.mesh);
+  return {
+    obj: g,
+    pose(pr, t, camera) {
+      // From its blunt end, a quarter of its length behind (x,y,z), to its point ahead.
+      const d = back3.set(pr.tx - pr.x, pr.ty - pr.y, pr.tz - pr.z).normalize();
+      const L = Math.max(0.01, pr.h);
+      const bx = pr.x - d.x * L * 0.25;
+      const by = pr.y - d.y * L * 0.25;
+      const bz = pr.z - d.z * L * 0.25;
+      const px = pr.x + d.x * L * 0.75;
+      const py = pr.y + d.y * L * 0.75;
+      const pz = pr.z + d.z * L * 0.75;
+      span(ice, bx, by, bz, px, py, pz, pr.r);
+      mat.emissive.set(pr.color);
+      mat.opacity = 0.92 * pr.a;
+      span(tail, bx, by, bz, bx - d.x * L * 2.2, by - d.y * L * 2.2, bz - d.z * L * 2.2, pr.r * 0.9);
+      setSoft(tailMat, pr.color, pr.a * 0.55);
+      glowS.show('light', pr.x, pr.y, pr.z, pr.r * 5 + L * 0.6, pr.color, pr.a * 0.55, camera, { hot: 0.5 });
+      glint.show('glint', px, py, pz, pr.r * 3.2, '#ffffff', pr.a * (0.6 + 0.4 * Math.sin(t * 31)), camera, { rot: t * 3, hot: 1 });
+    },
+  };
+}
+
+function pillar(): Look {
+  const g = new THREE.Group();
+  const outerMat = softMat(0, 1.3);
+  const innerMat = softMat(0, 2.6);
+  const outer = new THREE.Mesh(TUBE, outerMat);
+  const inner = new THREE.Mesh(TUBE, innerMat);
+  outer.renderOrder = inner.renderOrder = 4;
+  const fires = [new CardSprite(), new CardSprite(), new CardSprite(), new CardSprite()];
+  const base = new CardSprite(false, 4);
+  const ring = new CardSprite(false, 4);
+  g.add(outer, inner, base.mesh, ring.mesh, ...fires.map((f) => f.mesh));
+  return {
+    obj: g,
+    pose(pr, t, camera) {
+      const h = Math.max(0.01, pr.h);
+      span(outer, pr.x, pr.y, pr.z, pr.x, pr.y + h, pr.z, pr.r);
+      span(inner, pr.x, pr.y, pr.z, pr.x, pr.y + h, pr.z, pr.r * 0.42);
+      setSoft(outerMat, pr.color, pr.a * (0.5 + 0.08 * Math.sin(t * 37)));
+      setSoft(innerMat, '#fff6d8', pr.a * 0.85);
+      // Flames up its length, turned to the camera.
+      const yaw = Math.atan2(camera.position.x - pr.x, camera.position.z - pr.z);
+      fires.forEach((f, i) => {
+        const k = (i + 0.5) / fires.length;
+        f.show('light', pr.x, pr.y + h * (0.1 + 0.8 * k), pr.z, pr.r * 3.4, pr.color, pr.a * (1 - 0.25 * k), camera, { book: 'fire', frame: (t * 26 + i * 9) % 32, face: 'yaw', yaw, tall: Math.max(1, (h / fires.length / pr.r) * 0.55), hot: 0.85 });
+      });
+      base.show('light', pr.x, pr.y + 0.1, pr.z, pr.r * 6, pr.color, pr.a * 0.8, camera, { face: 'ground', hot: 0.7 });
+      ring.show('thickRing', pr.x, pr.y + 0.12, pr.z, pr.r * 3.2, pr.color, pr.a, camera, { face: 'ground', rot: t * 3, hot: 0.9 });
     },
   };
 }

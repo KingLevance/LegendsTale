@@ -62,6 +62,12 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
 - When `GameState` changes shape, bump `version` and migrate in `src/engine/saveFormat.ts`, or old saves are dropped.
 - Original characters, names and art only: the references are for genre and feel, not things to copy. Third-party
   assets must be CC0 or similarly free, and credited in `assets/models/CREDITS.md` and the README.
+- Every spell is a staged script in `src/world/spells.ts` (an "Act": see `cutaway.ts`), run by the sim each step while
+  the fight goes on: a cast script, and for missiles a `<spell>.hit` script played where it lands. They share the
+  special moves' vocabulary (`card`, `prop`, `bolt`, `sparks`, `shake`...) and deal their damage through the `ActKit`
+  (`blast`, `freeze`, `stun`, `pull`, `stop` for hit-stop). Effect pictures are tiles and flipbooks in `fxAtlas.ts` and
+  `fxAtlas2.ts`, all drawn instanced by `fxkit.ts` (one draw call a sheet). To check a spell's look, cast it in the
+  browser and capture frames; don't judge it from the code.
 - Characters are KayKit models (`assets/models/a_*.glb`): JPEG textures only (decoded in JS by `models.ts`, since a
   phone's GL view has no image decoder), loaded before the world starts. If one fails, `scene.ts` falls back to the
   simple figures in `art.ts`. Cloth colour comes from swatches in the texture (`DYE_AREAS` in `characters.ts`).

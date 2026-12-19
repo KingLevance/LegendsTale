@@ -17,7 +17,7 @@ import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
 import { BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LOOK_UP, PULL_TIME, Sim, Team, Unit } from './sim';
 import { Rubble } from './rubble';
-import type { CutVictim } from './cutaway';
+import type { CutProp, CutVictim } from './cutaway';
 import { CutStage, warmCutMaterials } from './cutscene';
 import { Bolts, Particles } from './vfx';
 
@@ -44,6 +44,21 @@ export interface Look {
 const SHOT_COLOR: Record<string, string> = { ...ELEMENT_COLOR, arrow: '#f4ead2', spit: '#9be35a' };
 /** The pale hot centre of each element's glow. */
 const CORE_COLOR: Record<string, string> = { fire: '#fff1a8', frost: '#f2fcff', storm: '#ffffff', arcane: '#fffbe6', arrow: '#ffffff', spit: '#e8ffc8' };
+/** How a spell's missile is drawn in flight (see the missiles in update): which prop, how big (and how long), and how
+    far it swells and shrinks. A staff's own shot goes by its element. */
+const SHOT_LOOK: Record<string, { kind: 'comet' | 'shard' | 'orb'; r: number; h?: number; pulse?: number }> = {
+  'staff.fire': { kind: 'comet', r: 0.2 },
+  'staff.frost': { kind: 'shard', r: 0.15, h: 0.9 },
+  'staff.storm': { kind: 'orb', r: 0.2, pulse: 0.25 },
+  'staff.arcane': { kind: 'orb', r: 0.2, pulse: 0.12 },
+  staff: { kind: 'orb', r: 0.2 },
+  firebolt: { kind: 'comet', r: 0.4 },
+  fireball: { kind: 'comet', r: 1.0, pulse: 0.08 },
+  frostshard: { kind: 'shard', r: 0.24, h: 1.6 },
+  icelance: { kind: 'shard', r: 0.7, h: 5.5 },
+  volley: { kind: 'orb', r: 0.27, pulse: 0.2 },
+  arcaneorb: { kind: 'orb', r: 1.2, pulse: 0.12 },
+};
 const MAX_SHOTS = 80;
 const MAX_EFFECTS = 28;
 const MAX_PICKUPS = 40;
@@ -86,6 +101,12 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean }> = {
   spark: { clip: 'Spellcast_Shoot', time: 0.45 },
   fireball: { clip: 'Spellcast_Shoot', time: 0.6 },
   meteor: { clip: 'Spellcast_Raise', time: 0.9 },
+  flamewave: { clip: 'Spellcast_Raise', time: 0.6 },
+  icelance: { clip: 'Spellcast_Raise', time: 0.55 },
+  blizzard: { clip: 'Spellcast_Raise', time: 0.9 },
+  thunderclap: { clip: 'Spellcast_Raise', time: 0.6 },
+  volley: { clip: 'Spellcasting', time: 0.7 },
+  arcaneorb: { clip: 'Spellcast_Long', time: 0.7 },
   frostnova: { clip: 'Spellcast_Raise', time: 0.7 },
   chainlightning: { clip: 'Spellcasting', time: 0.6 },
   mend: { clip: 'Spellcast_Long', time: 1.0 },
@@ -377,7 +398,13 @@ export class WorldScene {
   private tmp2 = new THREE.Vector3();
   /** Special moves: their cutaways, shown. */
   private stage: CutStage;
-  private hooks = { anim: (who: 'hero' | number, clip: string, dur: number, hold: boolean) => this.cueAnim(who, clip, dur, hold), scorch: (x: number, z: number, r: number) => this.rubble?.scorch(x, z, r) };
+  private hooks = {
+    anim: (who: 'hero' | number, clip: string, dur: number, hold: boolean) => this.cueAnim(who, clip, dur, hold),
+    scorch: (x: number, z: number, r: number) => this.rubble?.scorch(x, z, r),
+    sound: (id: string, x: number, z: number, reach: number, vol: number) => this.sound(id as SfxId, x, z, reach, vol),
+  };
+  /** How each spell's missile in flight is shown: as a prop of the special moves' kind (see cutscene.ts). */
+  private shotProps: CutProp[] = [];
   private inCut = false;
   private fov = 62;
 
@@ -906,7 +933,10 @@ export class WorldScene {
         else if (e.radius > 2.5) this.sound(e.element === 'fire' ? 'explosion' : 'boom', e.x, e.z, 60);
         else this.sound('hit_spell', e.x, e.z, 40);
       } else if (e.kind === 'nova') this.sound(e.element === 'frost' ? 'cast_ice' : 'boom', e.x, e.z, 50, 0.8);
-      else if (e.kind === 'zap') this.sound('cast_lightning', e.x, e.z, 50);
+      else if (e.kind === 'zap') {
+        // (An Arcane Orb's lashes are many and quick: quiet.)
+        if (e.element !== 'arcane') this.sound('cast_lightning', e.x, e.z, 50);
+      }
       else if (e.kind === 'heal' || e.kind === 'ward') this.sound('shimmer', e.x, e.z, 40);
       else if (e.kind === 'blink') this.sound('blink', e.x, e.z, 40);
       else if (e.kind === 'land') this.sound('slam', e.x, e.z, 80);
@@ -1211,12 +1241,36 @@ export class WorldScene {
     }
 
     // --- Missiles, and their trails.
+    let shown = 0;
     this.shots.forEach((mesh, i) => {
       const s = sim.projectiles[i];
       const halo = this.halos[i];
       mesh.visible = !!s;
       halo.visible = !!s && s.element !== 'arrow';
       if (!s) return;
+      const look = s.spell ? SHOT_LOOK[s.spell] ?? SHOT_LOOK[`staff.${s.element}`] : undefined;
+      if (look && s.spell) {
+        // A spell's missile: a falling star, a spear of ice, a ball of power (not the plain shot).
+        mesh.visible = halo.visible = false;
+        let pr = this.shotProps[shown];
+        if (!pr) this.shotProps.push((pr = { on: false, kind: 'orb', x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, r: 1, h: 1, a: 1, color: '#ffffff' }));
+        shown++;
+        const lk = s.spell === 'staff' ? SHOT_LOOK[`staff.${s.element}`] : look;
+        pr.on = true;
+        pr.kind = lk.kind;
+        pr.x = s.x;
+        pr.y = s.y;
+        pr.z = s.z;
+        pr.tx = s.x + s.vx;
+        pr.ty = s.y + s.vy;
+        pr.tz = s.z + s.vz;
+        pr.r = lk.r * (lk.pulse ? 1 + Math.sin(this.clock * 9 + s.id) * lk.pulse : 1);
+        pr.h = lk.h ?? lk.r;
+        pr.a = 1;
+        pr.color = SHOT_COLOR[s.element] ?? '#ffffff';
+        if (dt > 0) this.trail(s, dt);
+        return;
+      }
       if (halo.visible) {
         // A soft glow around the missile.
         halo.material = this.haloMat(s.element);
@@ -1273,7 +1327,8 @@ export class WorldScene {
       slot.mesh.visible = !!e;
       if (e) this.drawEffect(slot, e);
     });
-    const cutGlows = this.stage.update(sim, cam, this.bolts, this.particles, dt, this.clock);
+    for (let i = shown; i < this.shotProps.length; i++) this.shotProps[i].on = false;
+    const cutGlows = this.stage.update(sim, cam, this.bolts, this.particles, dt, this.clock, this.shotProps);
     this.bolts.end();
     // (In a special move, whatever stands between the camera and what it's looking at steps aside.)
     this.rubble?.update(dt, this.clock, cut ? { x: cut.shot.x, z: cut.shot.z } : p, (a) => (this.shake = Math.max(this.shake, a)), this.camera.position, !!cut);

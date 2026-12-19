@@ -779,6 +779,52 @@ describe('a war of hundreds', () => {
     expect(height).toBeGreaterThan(0.3);
     expect(Math.abs(foe.z - z0)).toBeGreaterThan(0.5);
   });
+
+  it('a frost nova freezes those it reaches where they stand', () => {
+    const { sim, foe } = duel();
+    Object.assign(foe, { hp: 1e5, maxHp: 1e5, z: sim.player.z - 4 });
+    const input = makeInput();
+    input.spells[1] = true;
+    step(sim, input, stats, loadout, 1 / 30);
+    expect(foe.frozen).toBeGreaterThan(1);
+    run(sim, makeInput(), 3);
+    expect(foe.frozen ?? 0).toBe(0);
+  });
+
+  it('a meteor is called, falls, and only then lands (and leaves the ground burning)', () => {
+    const { sim, foe } = duel();
+    Object.assign(foe, { hp: 1e5, maxHp: 1e5, dodgeCd: 999 });
+    setLock(sim, foe.uid);
+    const input = makeInput();
+    input.spells[0] = true;
+    const sky: Loadout = { ...loadout, spells: ['meteor', 'frostnova', 'spark'] };
+    run(sim, input, 0.8, stats, sky);
+    expect(foe.hp).toBe(foe.maxHp);
+    run(sim, makeInput(), 0.8, stats, sky);
+    const landed = foe.maxHp - foe.hp;
+    expect(landed).toBeGreaterThan(0);
+    run(sim, makeInput(), 3, stats, sky);
+    expect(foe.maxHp - foe.hp).toBeGreaterThan(landed);
+    expect(sim.acts!.length).toBeGreaterThan(0);
+    run(sim, makeInput(), 3, stats, sky);
+    expect(sim.acts!.length).toBe(0);
+  });
+
+  it('the world all but stops for an instant when a great blow lands', () => {
+    const { sim, foe } = duel();
+    Object.assign(foe, { hp: 1e5, maxHp: 1e5, dodgeCd: 999 });
+    setLock(sim, foe.uid);
+    const input = makeInput();
+    input.spells[0] = true;
+    const blast: Loadout = { ...loadout, spells: ['fireball', 'frostnova', 'spark'] };
+    let stopped = 0;
+    for (let i = 0; i < 60; i++) {
+      step(sim, input, stats, blast, 1 / 30);
+      stopped = Math.max(stopped, sim.hitstop ?? 0);
+    }
+    expect(stopped).toBeGreaterThan(0);
+    expect(sim.hitstop ?? 0).toBeLessThanOrEqual(0);
+  });
 });
 
 describe('swordplay', () => {

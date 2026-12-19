@@ -107,7 +107,7 @@ GitHub Actions (Actions tab, "Run workflow"):
 
 Characters: KayKit Character Packs (Adventurers, Skeletons) by Kay Lousberg, CC0. See `assets/models/CREDITS.md`.
 
-Effects: Kenney's Particle Pack (CC0), and Sinestesia's "Hit Animation" and "2D Explosion Animations #2" from OpenGameArt (CC0), packed into `src/world/fxAtlas.ts`.
+Effects: Kenney's Particle Pack (CC0), and Sinestesia's "Hit Animation" and "2D Explosion Animations #2" from OpenGameArt (CC0), packed into `src/world/fxAtlas.ts`. More of Kenney's Particle Pack (CC0), and the "FlameBlast" and "Fire" sprite sheets from [Babylon.js Assets](https://github.com/BabylonJS/Assets) (CC BY 4.0; turned to greyscale and resized), packed into `src/world/fxAtlas2.ts` by `scripts/pack-fx.py`.
 
 ## Where to go next
 

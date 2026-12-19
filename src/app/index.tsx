@@ -95,7 +95,7 @@ function Title() {
       </Animated.View>
 
       <Text pointerEvents="none" style={[styles.credits, { left: insets.left + 28, bottom: insets.bottom + 12 }]}>
-        Characters by Kay Lousberg (KayKit, CC0)
+        Characters by Kay Lousberg (KayKit, CC0){'\n'}Effects by Kenney (CC0) and Babylon.js Assets (CC BY 4.0)
       </Text>
 
       {/* The panel, on the right. */}

@@ -6,9 +6,10 @@ import type { BattleStats } from '../engine/game';
 import { rng } from '../engine/rng';
 import type { ContractDef, ContractResult, Element, Loadout, SpellDef, UnitDef, UnitKind } from '../engine/types';
 import { Arena, makeBattlefield, makeHub, Obstacle, Station } from './arena';
-import { Cue, Cut, cutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runCut } from './cutaway';
+import { Act, actDef, ActKit, Cue, Cut, cutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { Input, makeInput } from './input';
 import { MOVE_OF } from './moves';
+import './spells';
 
 const GRAVITY = 24;
 const JUMP_SPEED = 9;
@@ -197,6 +198,8 @@ export interface Unit {
   burn: number;
   burnDps: number;
   flash: number;
+  /** Seconds left frozen solid (drawn in ice; it does nothing till it thaws). */
+  frozen?: number;
   /** When stuck on something, step sideways for a moment. */
   sidestep: number;
   sideDir: number;
@@ -263,6 +266,11 @@ export interface Projectile {
   pierce?: number[];
   /** Who shot it, so a deflected one can go back to them. */
   owner?: number;
+  /** A spell's missile: which spell (how it's drawn in flight, and the script `<spell>.hit` played where it lands),
+      whether the landing is all the script's doing (`inert`), and (an Arcane Orb) how long till it next lashes out. */
+  spell?: string;
+  inert?: boolean;
+  lash?: number;
 }
 
 export type EffectKind = 'burst' | 'nova' | 'zap' | 'heal' | 'blink' | 'ward' | 'slash' | 'land' | 'deflect';
@@ -362,6 +370,10 @@ export interface Sim {
   grid?: Map<number, Unit[]>;
   /** Steps taken (far-off soldiers take turns to think: see LOD_EVERY). */
   tick?: number;
+  /** Spells under way (each a script: see cutaway.ts and spells.ts), and seconds for which the world hangs because a
+      great blow has just landed. */
+  acts?: Act[];
+  hitstop?: number;
 }
 
 function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
@@ -783,17 +795,22 @@ function flushPops(sim: Sim, dt: number) {
 
 /** Blasts at least this wide (a fireball, a meteor: not a bolt) throw people about. */
 const BLAST_MIN = 1.5;
-function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, z: number, radius: number, damage: number, element: Effect['element'], stats: BattleStats) {
-  effect(sim, 'burst', element, x, y, z, radius, 0.45);
+function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, z: number, radius: number, damage: number, element: Effect['element'], stats: BattleStats, o: { show?: boolean; toss?: number; flat?: boolean; inner?: number } = {}): Unit[] {
+  // (A spell's own script shows its blast: see spells.ts.)
+  if (o.show !== false) effect(sim, 'burst', element, x, y, z, radius, 0.45);
+  const toss = o.toss ?? (radius >= BLAST_MIN ? 1 : 0);
+  const inner = o.inner ?? 0;
+  const caught: Unit[] = [];
   for (const u of sim.units) {
     if (u.team === team || u.state === 'dead') continue;
     const d = Math.hypot(u.x - x, u.z - z);
-    if (d >= radius + u.def.scale * 0.5) continue;
-    damageUnit(sim, u, damage * (1 - 0.4 * Math.min(1, d / radius)), fromPlayer, element);
+    if (d >= radius + u.def.scale * 0.5 || d < inner) continue;
+    damageUnit(sim, u, damage * (o.flat ? 1 : 1 - 0.4 * Math.min(1, d / radius)), fromPlayer, element);
+    caught.push(u);
     // Your blasts have weight: whoever is caught in one is thrown off their feet, away from it (the dead, further).
     // (Not the pair the opening shot is on, nor a Warlord; a champion only staggers.)
-    if (!fromPlayer || radius < BLAST_MIN || sim.cut || u.def.kind === 'boss' || duelling(sim, u)) continue;
-    const k = (1 - 0.6 * Math.min(1, d / radius)) * (u.def.kind === 'brute' ? 0.45 : 1) * Math.min(1.5, 0.6 + radius * 0.2);
+    if (!fromPlayer || toss <= 0 || sim.cut || u.def.kind === 'boss' || duelling(sim, u)) continue;
+    const k = toss * (1 - 0.6 * Math.min(1, d / radius)) * (u.def.kind === 'brute' ? 0.45 : 1) * Math.min(1.5, 0.6 + radius * 0.2);
     const dead = (u.state as UnitState) === 'dead';
     const nx = d > 0.05 ? (u.x - x) / d : Math.sin(u.uid);
     const nz = d > 0.05 ? (u.z - z) / d : Math.cos(u.uid);
@@ -803,10 +820,11 @@ function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, 
     if (!dead && u.state === 'windup') u.state = 'move'; // (the blow it was about to strike is knocked out of it)
   }
   if (team === 1 && Math.hypot(sim.player.x - x, sim.player.z - z) < radius) damagePlayer(sim, damage, stats);
-  for (const o of sim.arena.obstacles) {
-    const d = Math.hypot(o.x - x, o.z - z);
-    if (d < radius + o.r) damageObstacle(sim, o, damage * (1 - 0.4 * Math.min(1, d / radius)), x, z);
+  for (const o2 of sim.arena.obstacles) {
+    const d = Math.hypot(o2.x - x, o2.z - z);
+    if (d < radius + o2.r && d >= inner) damageObstacle(sim, o2, damage * (1 - 0.4 * Math.min(1, d / radius)), x, z);
   }
+  return caught;
 }
 
 /** Knock a piece of cover about; enough and it breaks (falling away from the blow), and no longer blocks anything. */
@@ -912,81 +930,171 @@ function aimPoints(sim: Sim, camYaw: number, target: Unit | null, speed: number)
 }
 
 function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats): boolean {
+  // Every spell is a script (spells.ts): this only says where it's aimed, at whom, and what it's worth.
   const p = sim.player;
-  const power = stats.power * spell.potency;
+  const pow = stats.power * spell.potency;
   const target = aimTarget(sim, camYaw);
-  switch (spell.kind) {
-    case 'bolt': {
-      const { from, to } = aimPoints(sim, camYaw, target, 46);
-      shoot(sim, 0, true, from, to, 46, power, 0, spell.element, 0.32);
-      return true;
-    }
-    case 'blast': {
-      const { from, to } = aimPoints(sim, camYaw, target, 30);
-      if (spell.sky) {
-        // Falls from the sky onto the target (or a spot ahead).
-        const ax = p.x - Math.sin(camYaw) * 20;
-        const az = p.z - Math.cos(camYaw) * 20;
-        const at = target ? to : { x: ax, y: sim.arena.heightAt(ax, az), z: az };
-        shoot(sim, 0, true, { x: at.x + Math.sin(camYaw) * 10, y: at.y + 30, z: at.z + Math.cos(camYaw) * 10 }, at, 34, power, spell.radius, spell.element, 1.3);
-      } else shoot(sim, 0, true, from, to, 30, power, spell.radius, spell.element, 0.55);
-      return true;
-    }
-    case 'volley': {
-      // A fan of missiles, the middle one dead on.
-      const { from, to } = aimPoints(sim, camYaw, target, 42);
-      const yaw = Math.atan2(to.x - from.x, to.z - from.z);
-      const reach = Math.hypot(to.x - from.x, to.z - from.z);
-      for (let i = 0; i < spell.jumps; i++) {
-        const a = yaw + (i - (spell.jumps - 1) / 2) * 0.09;
-        shoot(sim, 0, true, from, { x: from.x + Math.sin(a) * reach, y: to.y, z: from.z + Math.cos(a) * reach }, 42, power, 0, spell.element, 0.26);
-      }
-      return true;
-    }
-    case 'nova':
-      effect(sim, 'nova', spell.element, p.x, p.y + 0.3, p.z, spell.radius, 0.5);
-      for (const o of sim.arena.obstacles) if (Math.hypot(o.x - p.x, o.z - p.z) < spell.radius + o.r) damageObstacle(sim, o, power, p.x, p.z);
-      for (const u of sim.units) if (u.team === 1 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < spell.radius + u.def.scale * 0.5) damageUnit(sim, u, power, true, spell.element);
-      return true;
-    case 'chain': {
-      // Lightning needs something to strike: a wider look around than a missile gets.
-      let at = target ?? aimTarget(sim, camYaw, 0.9);
-      if (!at || Math.hypot(at.x - p.x, at.z - p.z) > 34) return false;
-      let from = { x: p.x, y: p.y + 1.5, z: p.z };
-      const hit = new Set<Unit>();
-      let dmg = power;
-      for (let i = 0; i <= spell.jumps && at; i++) {
-        const to = { x: at.x, y: at.y + at.def.scale * 0.9, z: at.z };
-        effect(sim, 'zap', spell.element, from.x, from.y, from.z, 0, 0.22, to);
-        damageUnit(sim, at, dmg, true, spell.element);
-        hit.add(at);
-        from = to;
-        dmg *= 0.8;
-        let next: Unit | null = null;
-        let nd = spell.radius;
-        for (const u of sim.units) {
-          if (u.team !== 1 || u.state === 'dead' || hit.has(u)) continue;
-          const d = Math.hypot(u.x - to.x, u.z - to.z);
-          if (d < nd) {
-            nd = d;
-            next = u;
-          }
+  const reach = spell.sky ? 20 : 14;
+  const ax = p.x - Math.sin(camYaw) * reach;
+  const az = p.z - Math.cos(camYaw) * reach;
+  let at = target ? { x: target.x, y: target.y, z: target.z } : { x: ax, y: sim.arena.heightAt(ax, az), z: az };
+  let targets: Unit[] = target ? [target] : [];
+  const yaw = target ? Math.atan2(target.x - p.x, target.z - p.z) : Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
+  const living = (u: Unit) => u.team === 1 && u.state !== 'dead';
+  if (spell.kind === 'nova' || spell.kind === 'heal' || spell.kind === 'ward') at = { x: p.x, y: p.y, z: p.z };
+  else if (spell.kind === 'chain') {
+    // Lightning needs something to strike (a wider look around than a missile gets), then leaps to whoever is nearest
+    // the one it last struck.
+    const first = target ?? aimTarget(sim, camYaw, 0.9);
+    if (!first || Math.hypot(first.x - p.x, first.z - p.z) > 34) return false;
+    targets = [first];
+    for (let i = 0; i < spell.jumps; i++) {
+      const last = targets[targets.length - 1];
+      let next: Unit | null = null;
+      let nd = spell.radius;
+      for (const u of sim.units) {
+        if (!living(u) || targets.includes(u)) continue;
+        const d = Math.hypot(u.x - last.x, u.z - last.z);
+        if (d < nd) {
+          nd = d;
+          next = u;
         }
-        at = next;
       }
-      return true;
+      if (!next) break;
+      targets.push(next);
     }
-    case 'heal':
-      effect(sim, 'heal', spell.element, p.x, p.y + 0.2, p.z, spell.radius, 0.7);
-      p.hp = Math.min(stats.maxHp, p.hp + power);
-      for (const u of sim.units) if (u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < spell.radius) u.hp = Math.min(u.maxHp, u.hp + power);
-      return true;
-    case 'ward':
-      effect(sim, 'ward', spell.element, p.x, p.y + 1, p.z, 1.6, 0.5);
-      p.shield = power;
-      p.shieldTime = WARD_TIME;
-      return true;
+    at = { x: first.x, y: first.y, z: first.z };
+  } else if (spell.kind === 'volley' && target) {
+    // Its missiles each seek their own: the one aimed at, and those nearest it.
+    const near = sim.units.filter((u) => living(u) && u !== target && Math.hypot(u.x - target.x, u.z - target.z) < 12).sort((a, b) => Math.hypot(a.x - target.x, a.z - target.z) - Math.hypot(b.x - target.x, b.z - target.z));
+    targets = [target, ...near.slice(0, 3)];
   }
+  return startAct(sim, spell.id, spell.element, { ...at, yaw, pow, rad: spell.radius, count: spell.jumps, targets });
+}
+
+/** Begin a spell's script (see cutaway.ts: Act). Its heart is where it's aimed, or where its missile landed. */
+function startAct(sim: Sim, id: string, element: Element, o: { x: number; y: number; z: number; yaw?: number; pow: number; rad?: number; count?: number; targets?: Unit[] }): boolean {
+  const def = actDef(id);
+  if (!def) return false;
+  const p = sim.player;
+  const dist = Math.hypot(o.x - p.x, o.z - p.z);
+  const c: Cut = {
+    id,
+    name: id,
+    element,
+    color: ELEMENT_COLOR_OF[element],
+    core: CORE_OF[element],
+    key: sim.nextId++,
+    t: 0,
+    prev: 0,
+    dur: def.dur,
+    scale: 1,
+    px: p.x,
+    py: p.y,
+    pz: p.z,
+    ph: HERO_HEIGHT,
+    yaw: o.yaw ?? (dist > 0.05 ? Math.atan2(o.x - p.x, o.z - p.z) : p.yaw),
+    ax: o.x,
+    ay: o.y,
+    az: o.z,
+    dist,
+    victims: (o.targets ?? []).map((u) => ({ u, full: o.pow, dealt: 0, hx: u.x, hy: u.y, hz: u.z, big: u.def.kind === 'boss', held: false, x: u.x, y: u.y, z: u.z, spin: 0, flat: false, scale: 1, iced: false })),
+    shot: emptyShot(),
+    props: emptyProps(),
+    lift: 0,
+    hidden: false,
+    blaze: 0,
+    dark: 0,
+    tint: '#07050f',
+    hits: 0,
+    dealt: 0,
+    total: false,
+    mem: [],
+    pow: o.pow,
+    rad: o.rad ?? 0,
+    count: o.count ?? 0,
+  };
+  (sim.acts ??= []).push({ id, c });
+  return true;
+}
+
+/** A frame of every spell under way. */
+function stepActs(sim: Sim, stats: BattleStats, dt: number) {
+  const acts = sim.acts;
+  if (!acts?.length) return;
+  const p = sim.player;
+  let el: Element = 'arcane';
+  const movable = (u: Unit) => u.def.kind !== 'boss' && !duelling(sim, u);
+  const kit: ActKit = {
+    hurt(u, amount) {
+      if (u.state === 'dead') return 0;
+      damageUnit(sim, u, amount, true, el);
+      return amount;
+    },
+    launch(u, vy, hang, kx, kz) {
+      if (!movable(u)) return;
+      u.vy = vy;
+      u.hang = hang;
+      u.kvx = kx;
+      u.kvz = kz;
+      u.air = Math.max(u.y - sim.arena.heightAt(u.x, u.z), 0.01);
+    },
+    ground: (x, z) => sim.arena.heightAt(x, z),
+    blast: (x, y, z, r, damage, toss = 0, flat = false, inner = 0) => burst(sim, 0, true, x, y, z, r, damage, el, stats, { show: false, toss, flat, inner }),
+    shoot(from, to, speed, damage, radius, size, o = {}) {
+      const m = shoot(sim, 0, true, from, to, speed, damage, radius, el, size);
+      m.spell = o.spell;
+      m.inert = o.inert;
+      if (o.seek) m.seek = o.seek.uid;
+      if (o.pierce) m.pierce = [];
+      if (o.life) m.life = o.life;
+    },
+    foes: (x, z, r) =>
+      sim.units
+        .filter((u) => u.team === 1 && u.state !== 'dead' && Math.hypot(u.x - x, u.z - z) < r + u.def.scale * 0.5)
+        .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)),
+    freeze(u, sec) {
+      if (u.state === 'dead') return;
+      u.slow = Math.max(u.slow, sec + 2);
+      if (!movable(u)) return;
+      u.frozen = Math.max(u.frozen ?? 0, sec);
+      u.stun = Math.max(u.stun, sec);
+      if (u.state === 'windup') u.state = 'move';
+    },
+    stun(u, sec) {
+      if (u.state === 'dead' || !movable(u)) return;
+      u.stun = Math.max(u.stun, sec);
+      if (u.state === 'windup') u.state = 'move';
+    },
+    pull(u, x, z, by) {
+      if (u.state === 'dead' || !movable(u)) return;
+      const dx = x - u.x;
+      const dz = z - u.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.6) return;
+      const k = Math.min(by, d - 0.5) * (u.def.kind === 'brute' ? 0.4 : 1);
+      moveBody(sim.arena, u, (dx / d) * k, (dz / d) * k, 0.45 * u.def.scale);
+    },
+    mend(amount, r) {
+      p.hp = Math.min(stats.maxHp, p.hp + amount);
+      const healed = sim.units.filter((u) => u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < r);
+      for (const u of healed) u.hp = Math.min(u.maxHp, u.hp + amount);
+      return healed;
+    },
+    ward(amount) {
+      p.shield = amount;
+      p.shieldTime = WARD_TIME;
+    },
+    stop(sec) {
+      sim.hitstop = Math.max(sim.hitstop ?? 0, sec);
+    },
+  };
+  // (A script may start another: it plays from the next step.)
+  for (const a of acts.slice()) {
+    el = a.c.element;
+    runAct(sim, kit, sim.cues, sim.feel, a, actDef(a.id)!, dt);
+  }
+  sim.acts = acts.filter((a) => a.c.t < a.c.dur);
 }
 
 /** Where a side's fallen come back: its forward-most banner that isn't under attack, else its base. */
@@ -1178,7 +1286,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       }
     } else {
       const { from, to } = aimPoints(sim, input.camYaw, aimTarget(sim, input.camYaw), 50);
-      shoot(sim, 0, true, from, to, 50, stats.power, 0, weapon.element, 0.2);
+      shoot(sim, 0, true, from, to, 50, stats.power, 0, weapon.element, 0.2).spell = 'staff';
       p.staffCd = stats.rate;
       face('staff');
     }
@@ -2049,6 +2157,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   const arena = sim.arena;
   u.flash = Math.max(0, u.flash - dt);
   u.slow = Math.max(0, u.slow - dt);
+  if (u.frozen) u.frozen = Math.max(0, u.frozen - dt);
   u.dodgeCd = Math.max(0, u.dodgeCd - dt);
   u.chargeCd = Math.max(0, u.chargeCd - dt);
   u.regroupCd = Math.max(0, u.regroupCd - dt);
@@ -2428,6 +2537,7 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
   for (const m of sim.projectiles) {
     m.life -= dt;
     if (m.seek) home(sim, m, dt);
+    if (m.spell === 'arcaneorb') lash(sim, m, dt);
     // In short hops (half a unit at most), so a fast missile can't skip through a thin trunk or a body on a slow frame.
     const hops = Math.max(1, Math.ceil((Math.hypot(m.vx, m.vy, m.vz) * dt) / 0.5));
     let hit: Unit | 'player' | 'world' | null = null;
@@ -2442,16 +2552,22 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
         // Goes straight through, marking each foe it cuts.
         damageUnit(sim, hit, m.damage, m.fromPlayer, m.element);
         m.pierce.push(hit.uid);
+        if (m.spell) startAct(sim, `${m.spell}.hit`, m.element as Element, { x: hit.x, y: m.y, z: hit.z, yaw: Math.atan2(m.vx, m.vz), pow: m.damage, targets: [hit] });
         hit = null;
       }
     }
     if (hit === 'player' && m.team === 0) hit = null; // just turned aside
     if (!hit && m.life > 0) continue;
     m.life = 0;
-    if (!hit) continue;
-    if (m.radius > 0) burst(sim, m.team, m.fromPlayer, m.x, Math.max(m.y, sim.arena.heightAt(m.x, m.z) + 0.3), m.z, m.radius, m.damage, m.element, stats);
+    // (An orb that has gone as far as it can goes off where it is.)
+    if (!hit && !(m.inert && m.spell)) continue;
+    const my = Math.max(m.y, sim.arena.heightAt(m.x, m.z) + 0.3);
+    // A spell's missile: its script shows the landing (and, if the missile is inert, does all of it).
+    if (m.spell) startAct(sim, `${m.spell}.hit`, m.element as Element, { x: m.x, y: m.radius > 0 ? my : m.y, z: m.z, yaw: Math.atan2(m.vx, m.vz), pow: m.damage, rad: m.radius, targets: hit && hit !== 'player' && hit !== 'world' ? [hit] : [] });
+    if (m.inert || !hit) continue;
+    if (m.radius > 0) burst(sim, m.team, m.fromPlayer, m.x, my, m.z, m.radius, m.damage, m.element, stats, { show: !m.spell });
     else {
-      if (m.element !== 'arrow') effect(sim, 'burst', m.element, m.x, m.y, m.z, 0.9, 0.25);
+      if (m.element !== 'arrow' && !m.spell) effect(sim, 'burst', m.element, m.x, m.y, m.z, 0.9, 0.25);
       if (hit === 'player') damagePlayer(sim, m.damage, stats);
       else if (hit !== 'world') {
         damageUnit(sim, hit, m.damage, m.fromPlayer, m.element);
@@ -2463,6 +2579,21 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
     }
   }
   sim.projectiles = sim.projectiles.filter((m) => m.life > 0);
+}
+
+/** An Arcane Orb in flight lashes out at those it passes, and draws them in after it. */
+function lash(sim: Sim, m: Projectile, dt: number) {
+  m.lash = (m.lash ?? 0.12) - dt;
+  if (m.lash > 0) return;
+  m.lash = 0.22;
+  const near = sim.units.filter((u) => u.team === 1 && u.state !== 'dead' && Math.hypot(u.x - m.x, u.z - m.z) < 6.5).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z));
+  for (const u of near.slice(0, 3)) {
+    effect(sim, 'zap', m.element, m.x, m.y, m.z, 0, 0.18, { x: u.x, y: u.y + u.def.scale * 0.9, z: u.z });
+    damageUnit(sim, u, m.damage * 0.09, true, m.element);
+    if (u.def.kind === 'boss' || duelling(sim, u)) continue;
+    const d = Math.hypot(m.x - u.x, m.z - u.z);
+    if (d > 1.2) moveBody(sim.arena, u, ((m.x - u.x) / d) * 0.5, ((m.z - u.z) / d) * 0.5, 0.45 * u.def.scale);
+  }
 }
 
 /** A page bends towards the foe it was sent after. */
@@ -2577,6 +2708,11 @@ function stepBattle(sim: Sim, b: Battle, dt: number): SimEvent[] {
 export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
   flushPops(sim, dt);
   if (sim.cut) return stepCut(sim, input, stats, dt);
+  // A great blow has just landed: for an instant the world all but hangs.
+  if ((sim.hitstop ?? 0) > 0) {
+    sim.hitstop = Math.max(0, sim.hitstop! - dt);
+    dt *= 0.06;
+  }
   const events: SimEvent[] = [];
   sim.time += dt;
   const p = sim.player;
@@ -2589,6 +2725,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     input.spells.fill(false);
   }
   events.push(...stepPlayer(sim, input, stats, loadout, dt));
+  stepActs(sim, stats, dt);
   // While you hang in the air on the way in, the fight below all but stops.
   // (It slows into the hang over a moment, and picks up again as you dive, rather than snapping either way.)
   const tr = p.travel;

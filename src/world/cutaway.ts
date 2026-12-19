@@ -38,7 +38,13 @@ export type PropKind =
   // An open book, `r` across, its pages turning (shut when `h` is 0).
   | 'tome'
   // A swarm of pages whirling round (x,y,z): `r` out, `h` tall, `a` of them shown.
-  | 'pages';
+  | 'pages'
+  // A burning rock, `r` across, tumbling, its fire streaming back from where it's going (toward tx,ty,tz).
+  | 'rock'
+  // A spear of ice, `r` thick and `h` long, its point toward (tx,ty,tz).
+  | 'shard'
+  // A column of fire (or light) standing on (x,y,z): `r` across, `h` tall.
+  | 'pillar';
 
 export interface CutProp {
   on: boolean;
@@ -100,7 +106,8 @@ export type Cue =
   | { type: 'bolt'; x: number; y: number; z: number; x2: number; y2: number; z2: number; color: string; width: number; life: number }
   | { type: 'anim'; who: 'hero' | number; clip: string; dur: number; hold: boolean }
   | { type: 'scorch'; x: number; z: number; r: number }
-  | { type: 'streak'; x: number; y: number; z: number; x2: number; y2: number; z2: number; color: string; width: number; life: number };
+  | { type: 'streak'; x: number; y: number; z: number; x2: number; y2: number; z2: number; color: string; width: number; life: number }
+  | { type: 'sound'; id: string; x: number; z: number; reach: number; vol: number };
 
 export interface Cut {
   /** The move, its name on the banner, its element and colours. */
@@ -145,6 +152,56 @@ export interface Cut {
   total: boolean;
   /** Scratch for scripts. */
   mem: number[];
+  /** A spell (see Act): what it's worth in damage, how wide it reaches, and how many it leaps to or looses. */
+  pow?: number;
+  rad?: number;
+  count?: number;
+}
+
+/** A spell under way: a script like a special move's, but the fight goes on round it (it places no camera, holds
+ *  nobody and stops nothing). It has the caster's place when it began, a heart (where it's aimed or where it landed),
+ *  those it's thrown at, its props and its clock. The scripts are in spells.ts. */
+export interface Act {
+  id: string;
+  c: Cut;
+}
+export interface ActDef {
+  run: () => void;
+  dur: number;
+}
+
+/** A missile a spell looses. */
+export interface ShotOpts {
+  /** The spell it belongs to: how it's drawn in flight, and the script (`<spell>.hit`) played where it lands. */
+  spell?: string;
+  /** Bends toward this one; goes through everyone it meets; lasts this long; does nothing itself where it lands (the
+   *  script does it all). */
+  seek?: Unit;
+  pierce?: boolean;
+  life?: number;
+  inert?: boolean;
+}
+
+/** What a spell's script may ask of the world. */
+export interface ActKit extends CutKit {
+  /** Everyone of theirs within `r` of a point is hurt (less toward the edge, unless `flat`), and cover with them;
+   *  with `toss`, thrown off their feet away from it (1: as a fireball throws). Only those further than `inner`.
+   *  Returns who was caught. */
+  blast(x: number, y: number, z: number, r: number, damage: number, toss?: number, flat?: boolean, inner?: number): Unit[];
+  shoot(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, speed: number, damage: number, radius: number, size: number, o?: ShotOpts): void;
+  /** Their living within `r` of a point, nearest first. */
+  foes(x: number, z: number, r: number): Unit[];
+  /** Frozen solid (or, the great, only slowed) for this long. */
+  freeze(u: Unit, sec: number): void;
+  /** Jolted: unable to act for this long. */
+  stun(u: Unit, sec: number): void;
+  /** Drawn toward a point by this many steps. */
+  pull(u: Unit, x: number, z: number, by: number): void;
+  /** You and your side within `r` of you are healed. Returns the allies healed. */
+  mend(amount: number, r: number): Unit[];
+  ward(amount: number): void;
+  /** The world hangs for an instant (a great blow landing). */
+  stop(sec: number): void;
 }
 
 /** The feel of the moment, for the scene to show: shake, a white flash, a frame of pure tone, speed lines, the lens
@@ -156,6 +213,9 @@ export interface Feel {
   frameTint: string;
   lines: number;
   punch: number;
+  /** The light going out of the world for a spell (0..1) and the colour it turns: asked for each frame it lasts. */
+  dusk: number;
+  duskTint: string;
 }
 
 /** What a script may ask of the world (the sim gives these). */
@@ -186,6 +246,7 @@ export interface CutDef {
 let S: Sim;
 let C: Cut;
 let K: CutKit;
+let A: ActKit;
 let Q: Cue[];
 let F: Feel;
 let T = 0;
@@ -197,14 +258,14 @@ export function emptyShot(): CutShot {
 }
 
 const PROPS = 16;
-export function emptyProps(): CutProp[] {
+export function emptyProps(n = PROPS): CutProp[] {
   const out: CutProp[] = [];
-  for (let i = 0; i < PROPS; i++) out.push({ on: false, kind: 'orb', x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, r: 1, h: 1, a: 1, color: '#ffffff' });
+  for (let i = 0; i < n; i++) out.push({ on: false, kind: 'orb', x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, r: 1, h: 1, a: 1, color: '#ffffff' });
   return out;
 }
 
 export function emptyFeel(): Feel {
-  return { shake: 0, flash: 0, frame: 0, frameTint: '#ffffff', lines: 0, punch: 0 };
+  return { shake: 0, flash: 0, frame: 0, frameTint: '#ffffff', lines: 0, punch: 0, dusk: 0, duskTint: '#07050f' };
 }
 
 /** Play one frame of the cutaway under way. */
@@ -229,6 +290,24 @@ export function runCut(sim: Sim, kit: CutKit, cues: Cue[], feel: Feel, def: CutD
   def.run();
 }
 
+/** Play one frame of a spell under way (on the world's own clock: it hangs when the world does). */
+export function runAct(sim: Sim, kit: ActKit, cues: Cue[], feel: Feel, a: Act, def: ActDef, dt: number) {
+  const c = a.c;
+  S = sim;
+  C = c;
+  K = kit;
+  A = kit;
+  Q = cues;
+  F = feel;
+  c.prev = c.t;
+  c.t += dt;
+  T = c.t;
+  T0 = c.prev;
+  DT = dt;
+  for (const pr of c.props) pr.on = false;
+  def.run();
+}
+
 // ---------------------------------------------------------------------------
 // The words scripts are written in.
 
@@ -247,6 +326,10 @@ export const st = {
   },
   get dt() {
     return DT;
+  },
+  /** (Spells only.) */
+  get kit() {
+    return A;
   },
 };
 
@@ -370,6 +453,17 @@ export function streak(x: number, y: number, z: number, x2: number, y2: number, 
 export function scorch(x: number, z: number, r: number) {
   Q.push({ type: 'scorch', x, z, r });
 }
+/** Something heard, from where it happens. */
+export function sound(id: string, x: number, z: number, reach = 60, vol = 1) {
+  Q.push({ type: 'sound', id, x, z, reach, vol });
+}
+/** The light goes out of the world a little for a spell (0..1), toward a colour: say so every frame it should. */
+export function dusk(k: number, tint: string) {
+  if (k > F.dusk) {
+    F.dusk = k;
+    F.duskTint = tint;
+  }
+}
 export const shake = (k: number) => (F.shake = Math.max(F.shake, k));
 export const flash = (k: number) => (F.flash = Math.max(F.flash, k));
 export const lines = (k: number) => (F.lines = Math.max(F.lines, k));
@@ -490,4 +584,16 @@ export function cutDef(id: string): CutDef | undefined {
 }
 export function cutIds(): string[] {
   return Object.keys(DEFS);
+}
+
+// The spells' scripts, by spell (and `<spell>.hit` for where its missile lands): filled by spells.ts.
+const ACTS: Record<string, ActDef> = {};
+export function defineAct(id: string, dur: number, run: () => void) {
+  ACTS[id] = { run, dur };
+}
+export function actDef(id: string): ActDef | undefined {
+  return ACTS[id];
+}
+export function actIds(): string[] {
+  return Object.keys(ACTS);
 }
