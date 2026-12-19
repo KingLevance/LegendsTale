@@ -1,7 +1,7 @@
 /* The game itself. You're either in Magacia (the hub: shops and the contract board) or on a contract (a battle).
    Each is its own world; accepting a contract or returning from one swaps the world out. */
 import { Redirect, router } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { loadSoundSettings, playSfx, preloadSfx, setMusic } from '../audio/sound';
 import { BattleHud, HubHud } from '../components/Hud';
@@ -26,21 +26,26 @@ import type { Look } from '../world/scene';
 const NATIVE = Platform.OS !== 'web';
 
 /** Black bars top and bottom while the arrival's opening shot plays. */
-function Letterbox({ on }: { on: boolean }) {
+const Letterbox = memo(function Letterbox({ on }: { on: boolean }) {
   const { height } = useWindowDimensions();
   const [k] = useState(() => new Animated.Value(on ? 1 : 0));
   useEffect(() => {
     Animated.timing(k, { toValue: on ? 1 : 0, duration: on ? 300 : 600, useNativeDriver: NATIVE }).start();
   }, [k, on]);
   const bar = Math.round(height * 0.1);
-  const slide = (from: number) => ({ transform: [{ translateY: k.interpolate({ inputRange: [0, 1], outputRange: [from, 0] }) }] });
+  // (Made once, and the bars left alone when the screen around them re-renders, ten times a second in a fight: built
+  // afresh each time, every re-render tore down and set up their animation on the phone's screen thread.)
+  const [top, bottom] = useMemo(() => {
+    const slide = (from: number) => ({ transform: [{ translateY: k.interpolate({ inputRange: [0, 1], outputRange: [from, 0] }) }] });
+    return [[styles.bar, { top: 0, height: bar }, slide(-bar)], [styles.bar, { bottom: 0, height: bar }, slide(bar)]];
+  }, [k, bar]);
   return (
     <>
-      <Animated.View pointerEvents="none" style={[styles.bar, { top: 0, height: bar }, slide(-bar)]} />
-      <Animated.View pointerEvents="none" style={[styles.bar, { bottom: 0, height: bar }, slide(bar)]} />
+      <Animated.View pointerEvents="none" style={top} />
+      <Animated.View pointerEvents="none" style={bottom} />
     </>
   );
-}
+});
 
 const slotSpells = (state: GameState) => state.hero.loadout.spells.map((id) => (id ? SPELLS[id] : { cooldown: 0, mana: Infinity }));
 
@@ -75,7 +80,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     // Into the guild's portal (it pulls you in), then out of one over the fight.
     const pulled = runtime.depart(() => {
       go(next);
-      Animated.timing(whiteout, { toValue: 0, duration: 1000, delay: 120, useNativeDriver: NATIVE }).start();
+      Animated.timing(whiteout, { toValue: 0, duration: 450, delay: 80, useNativeDriver: NATIVE }).start();
     });
     if (!pulled) return go(next);
     setHud(runtime.hud());

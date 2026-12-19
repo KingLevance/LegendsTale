@@ -1,7 +1,7 @@
 /* Over a special move's cutaway (after Godwars' ultimate banner): black bars close in top and bottom, the move's name
    comes in on a slash of its colour and goes again, its blows are counted at the side, and what they came to lands at
    the end. It runs on its own clock once shown (it's keyed to the cast); the count comes from the HUD. */
-import React, { useEffect, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 const native = Platform.OS !== 'web';
@@ -9,13 +9,31 @@ const commas = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d)
 
 export function MoveBanner({ name, color, seconds, hits, dealt, total }: { name: string; color: string; seconds: number; hits: number; dealt: number; total: boolean }) {
   const { width, height } = useWindowDimensions();
+  const bar = Math.round(height * 0.085);
+  const side = Math.max(20, width * 0.06);
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Frame name={name} color={color} seconds={seconds} width={width} height={height} />
+      {hits >= 2 || total ? (
+        <View style={[styles.count, { right: side, top: bar + height * 0.16 }]}>
+          {hits >= 2 ? (
+            <View style={styles.countRow}>
+              <Text style={[styles.countN, { textShadowColor: color }]}>{hits}</Text>
+              <Text style={styles.countWord}> HITS</Text>
+            </View>
+          ) : null}
+          {total ? <Total dealt={dealt} color={color} /> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The bars and the move's name: set going once, and left alone while the count beside them changes. (Re-rendered with
+    every blow, they rebuilt their animations on the phone's screen thread each time, in the middle of running them.) */
+const Frame = memo(function Frame({ name, color, seconds, width, height }: { name: string; color: string; seconds: number; width: number; height: number }) {
   const [bars] = useState(() => new Animated.Value(0));
   const [title] = useState(() => new Animated.Value(0));
-  const [card] = useState(() => new Animated.Value(0));
-  // The total lands once. (The count of blows just changes: nothing is set moving on every hit.)
-  useEffect(() => {
-    if (total) Animated.timing(card, { toValue: 1, duration: 280, easing: Easing.out(Easing.back(2)), useNativeDriver: native }).start();
-  }, [total, card]);
   useEffect(() => {
     const ms = seconds * 1000;
     Animated.sequence([
@@ -32,46 +50,51 @@ export function MoveBanner({ name, color, seconds, hits, dealt, total }: { name:
   }, [bars, title, seconds]);
   const bar = Math.round(height * 0.085);
   const side = Math.max(20, width * 0.06);
+  const [top, bottom, card] = useMemo(
+    () => [
+      [styles.bar, { top: 0, height: bar, transform: [{ translateY: bars.interpolate({ inputRange: [0, 1], outputRange: [-bar, 0] }) }] }],
+      [styles.bar, { bottom: 0, height: bar, transform: [{ translateY: bars.interpolate({ inputRange: [0, 1], outputRange: [bar, 0] }) }] }],
+      [
+        styles.card,
+        {
+          left: side,
+          bottom: bar + height * 0.06,
+          opacity: title.interpolate({ inputRange: [0, 1, 1.15, 2], outputRange: [0, 1, 1, 0] }),
+          transform: [{ translateX: title.interpolate({ inputRange: [0, 1, 1.15, 2], outputRange: [-width * 0.35, 0, 12, 80] }) }],
+        },
+      ],
+    ],
+    [bars, title, bar, side, width, height],
+  );
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Animated.View style={[styles.bar, { top: 0, height: bar, transform: [{ translateY: bars.interpolate({ inputRange: [0, 1], outputRange: [-bar, 0] }) }] }]} />
-      <Animated.View style={[styles.bar, { bottom: 0, height: bar, transform: [{ translateY: bars.interpolate({ inputRange: [0, 1], outputRange: [bar, 0] }) }] }]} />
-      <Animated.View
-        style={[
-          styles.card,
-          {
-            left: side,
-            bottom: bar + height * 0.06,
-            opacity: title.interpolate({ inputRange: [0, 1, 1.15, 2], outputRange: [0, 1, 1, 0] }),
-            transform: [{ translateX: title.interpolate({ inputRange: [0, 1, 1.15, 2], outputRange: [-width * 0.35, 0, 12, 80] }) }],
-          },
-        ]}
-      >
+    <>
+      <Animated.View style={top} />
+      <Animated.View style={bottom} />
+      <Animated.View style={card}>
         <View style={[styles.stripe, { backgroundColor: color }]} />
         <View style={[styles.stripeThin, { backgroundColor: '#ffffff' }]} />
         <Text style={styles.sub}>SPECIAL MOVE</Text>
         <Text style={[styles.name, { textShadowColor: color }]}>{name.toUpperCase()}</Text>
       </Animated.View>
-      {hits >= 2 || total ? (
-        <View style={[styles.count, { right: side, top: bar + height * 0.16 }]}>
-          {hits >= 2 ? (
-            <View style={styles.countRow}>
-              <Text style={[styles.countN, { textShadowColor: color }]}>{hits}</Text>
-              <Text style={styles.countWord}> HITS</Text>
-            </View>
-          ) : null}
-          {total ? (
-            <Animated.View style={{ alignItems: 'flex-end', opacity: card, transform: [{ scale: card.interpolate({ inputRange: [0, 1], outputRange: [1.9, 1] }) }] }}>
-              <View style={[styles.rule, { backgroundColor: color }]} />
-              <Text style={styles.totalN}>{commas(dealt)}</Text>
-              <Text style={styles.totalWord}>DAMAGE</Text>
-            </Animated.View>
-          ) : null}
-        </View>
-      ) : null}
-    </View>
+    </>
   );
-}
+});
+
+/** What the blows came to, landing once at the end. */
+const Total = memo(function Total({ dealt, color }: { dealt: number; color: string }) {
+  const [card] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(card, { toValue: 1, duration: 280, easing: Easing.out(Easing.back(2)), useNativeDriver: native }).start();
+  }, [card]);
+  const style = useMemo(() => ({ alignItems: 'flex-end' as const, opacity: card, transform: [{ scale: card.interpolate({ inputRange: [0, 1], outputRange: [1.9, 1] }) }] }), [card]);
+  return (
+    <Animated.View style={style}>
+      <View style={[styles.rule, { backgroundColor: color }]} />
+      <Text style={styles.totalN}>{commas(dealt)}</Text>
+      <Text style={styles.totalWord}>DAMAGE</Text>
+    </Animated.View>
+  );
+});
 
 const shadow = { textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } };
 const styles = StyleSheet.create({

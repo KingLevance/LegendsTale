@@ -488,16 +488,25 @@ describe('travel by portal', () => {
     // He and the foe in front of him stay on each other, and both stand, while the shot is on them.
     const duel = witness.target as Unit;
     expect(duel.def.ranged).toBe(false);
-    // The shot opens mid-exchange: he swings at once, his foe answers, and each blow is caught (sparks fly).
+    // The shot opens mid-exchange: he swings at once, and for a good three seconds they trade blows in turn (never
+    // both winding up together): most caught on shield or blade (sparks fly), now and then one landing.
     expect(witness.state).toBe('windup');
     let caught = 0;
-    for (let i = 0; i < 30 * 1.8; i++) {
-      const was = [witness.guard, duel.guard];
+    let landed1 = 0;
+    let together = 0;
+    for (let i = 0; i < 30 * 3.2; i++) {
+      const was = [witness.guard, duel.guard, witness.hp, duel.hp];
       step(sim, makeInput(), stats, loadout, 1 / 30);
-      if (witness.guard > was[0]) caught++;
-      if (duel.guard > was[1]) caught++;
+      for (const [f, g, h] of [[witness, was[0], was[2]], [duel, was[1], was[3]]] as [Unit, number, number][]) {
+        if (f.guard > g) caught++;
+        else if (f.hp < h) landed1++;
+      }
+      if (i > 3 && witness.state === 'windup' && duel.state === 'windup') together++;
     }
     expect(caught).toBeGreaterThanOrEqual(3);
+    expect(landed1).toBeGreaterThanOrEqual(1);
+    expect(caught + landed1).toBeGreaterThanOrEqual(5);
+    expect(together).toBe(0);
     expect(witness.target).toBe(duel);
     expect(duel.target).toBe(witness);
     expect(witness.state).not.toBe('dead');

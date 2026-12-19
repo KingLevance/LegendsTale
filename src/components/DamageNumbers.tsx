@@ -2,7 +2,7 @@
    harder the hit, with a burst for a finishing blow); what you take pops up red over you. Drawn on top of the world,
    never taking touches. The numbers come from the runtime (see WorldRuntime.takePops), asked for twenty times a second;
    each then rises and fades on its own. */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { memo, useCallback, useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ScreenPop, WorldRuntime } from '../world/runtime';
 
@@ -44,7 +44,9 @@ export function DamageNumbers({ runtime }: { runtime: WorldRuntime }) {
   );
 }
 
-function PopText({ pop, onDone }: { pop: Shown; onDone: (id: number) => void }) {
+// (Each number is left alone once it's up: re-rendered with every new arrival, all of them rebuilt their animations on
+// the phone's screen thread each time one more appeared.)
+const PopText = memo(function PopText({ pop, onDone }: { pop: Shown; onDone: (id: number) => void }) {
   const { width, height } = useWindowDimensions();
   const [k] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -81,7 +83,7 @@ function PopText({ pop, onDone }: { pop: Shown; onDone: (id: number) => void }) 
       {text}
     </Animated.Text>
   );
-}
+});
 
 const styles = StyleSheet.create({
   n: { position: 'absolute', width: 120, textAlign: 'center', fontWeight: '900', textShadowOffset: { width: 0, height: 1.5 }, textShadowRadius: 3 },

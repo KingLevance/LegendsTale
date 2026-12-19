@@ -60,9 +60,9 @@ export const DROP_HEIGHT = 90;
 export const SPIN_TIME = 3.0;
 // The arrival, first seen through one of your soldiers' eyes: he fights on a moment, stops and looks up (LOOK_UP in),
 // the portal tears open overhead (GATE_OPEN in), and you fall out of it (INTRO_TIME in).
-export const LOOK_UP = 1.9;
-export const GATE_OPEN = 2.5;
-export const INTRO_TIME = 4.1;
+export const LOOK_UP = 3.4;
+export const GATE_OPEN = 4.0;
+export const INTRO_TIME = 5.6;
 const SPIN_AT = 46;
 const SPIN_PACE = 0.12;
 /** Seconds over which the dive (and the world's clock) gets back up to speed afterwards. */
@@ -351,6 +351,8 @@ export interface Sim {
   menace: number;
   /** The soldier of yours whose eyes the arrival is first seen through (he stops fighting to look up). */
   witness: number | null;
+  /** Blows traded so far by the pair in the opening shot (every third one lands; the rest are caught). */
+  duelBlows?: number;
   /** Damage numbers waiting to be shown (see Pop), and the foes whose numbers are still adding up. */
   pops?: Pop[];
   popWait?: Unit[];
@@ -1976,9 +1978,11 @@ function strike(sim: Sim, u: Unit, t: Unit, td: number): number {
   const dz = (t.z - u.z) / d;
   if (td > u.def.range * 0.6) moveBody(sim.arena, u, dx * 0.3, dz * 0.3, 0.45 * u.def.scale);
   const facing = Math.cos(t.yaw - Math.atan2(u.x - t.x, u.z - t.z)) > 0.5;
-  // (The pair in the opening shot catch every blow: that fight is for show.)
+  // (The pair in the opening shot: that fight is for show. Two blows caught, shield or blade, then one that lands and
+  // rocks him back; neither falls, see damageUnit.)
   const staged = duelling(sim, u) === t;
-  if (staged || (facing && t.state !== 'windup' && t.stun <= 0 && sim.random() < (PARRY[t.def.kind] ?? 0))) {
+  const caught = staged ? (sim.duelBlows = (sim.duelBlows ?? 0) + 1) % 3 !== 0 : facing && t.state !== 'windup' && t.stun <= 0 && sim.random() < (PARRY[t.def.kind] ?? 0);
+  if (caught) {
     t.guard = 0.45;
     damageUnit(sim, t, u.damage * 0.2, false, 'arrow');
     moveBody(sim.arena, t, dx * 0.15, dz * 0.15, 0.45 * t.def.scale);
@@ -2170,13 +2174,29 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
       // (Give or take a little, so a fight isn't two fighters swinging in time with each other.)
       u.timer = u.def.rate * (u.slow > 0 ? 1.5 : 1) * (0.6 + sim.random() * 0.8);
       if (hold) u.timer = Math.max(u.timer * 0.6, hold);
-      if (duelling(sim, u, tac.duel)) u.timer = 0.75; // (blow and answer, briskly, while the opening shot is on them)
+      // The pair in the opening shot trade blows in turn, briskly: the one struck comes straight back (a beat later
+      // if it landed), and the one who struck holds until that answer has come.
+      const partner = duelling(sim, u, tac.duel);
+      if (partner) {
+        u.timer = WINDUP_TIME + 0.4;
+        if (partner.state !== 'windup') {
+          partner.state = 'recover';
+          partner.timer = partner.guard > 0.3 ? 0.04 : 0.2;
+        }
+      }
     }
     return;
   }
   if (u.state === 'recover') {
     u.timer -= dt;
     if (u.timer <= 0) u.state = 'move';
+  }
+  // The pair in the opening shot: a set piece. They close on each other and strike in turn, never both at once.
+  if (foe && u.state === 'move' && !u.def.ranged) {
+    u.yaw = Math.atan2(tx - u.x, tz - u.z);
+    if (td > reach) walk(sim, u, tx, tz, 0, 1, dt);
+    else if (foe.state !== 'windup') startAttack(u, tx, tz, WINDUP_TIME);
+    return done();
   }
   const ready = u.state === 'move';
 

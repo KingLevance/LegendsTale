@@ -218,6 +218,7 @@ const smooth01 = (k: number) => {
 /** Bring the scene's matrices up to date for drawing, as three.js would itself, but passing over whatever is hidden
     (pools of spare shots, rings and sparks: most of the scene, most of the time) and any figure that isn't moving
     this frame (see drawUnit). Bones are hidden only from the drawing, so they're still followed. */
+const casters = new Set<THREE.Skeleton>();
 function sweep(o: THREE.Object3D, force: boolean) {
   if ((!o.visible && !(o as THREE.Bone).isBone) || o.userData.rest) {
     o.matrixWorldNeedsUpdate = true; // (all of it, when it's next looked at)
@@ -233,8 +234,10 @@ function sweep(o: THREE.Object3D, force: boolean) {
     force = true;
   }
   const skinned = o as THREE.SkinnedMesh;
-  if (skinned.isSkinnedMesh) skinned.bindMatrixInverse.copy(skinned.bindMode === THREE.DetachedBindMode ? skinned.bindMatrix : skinned.matrixWorld).invert();
-  else if ((o as THREE.Camera).isCamera) (o as THREE.Camera).matrixWorldInverse.copy(o.matrixWorld).invert();
+  if (skinned.isSkinnedMesh) {
+    skinned.bindMatrixInverse.copy(skinned.bindMode === THREE.DetachedBindMode ? skinned.bindMatrix : skinned.matrixWorld).invert();
+    if (skinned.castShadow) casters.add(skinned.skeleton); // (see render)
+  } else if ((o as THREE.Camera).isCamera) (o as THREE.Camera).matrixWorldInverse.copy(o.matrixWorld).invert();
   const children = o.children;
   for (let i = 0, n = children.length; i < n; i++) sweep(children[i], force);
 }
@@ -2027,6 +2030,14 @@ export class WorldScene {
     if (this.frameNo % QUALITY[this.quality].shadows === 0) renderer.shadowMap.needsUpdate = true;
     this.frameNo++;
     sweep(this.scene, false);
+    // A figure that casts a real shadow (the hero) has its bones worked out here, every frame. Left to three.js they
+    // are worked out once "per frame", but it counts a new frame from the shadow pass on: so with the shadows redrawn
+    // only every other frame, a shadow-caster's bones were done on those frames alone, and on the frames between it was
+    // drawn where it stood a frame ago. Walking, the hero shuddered a step back and forth sixty times a second against
+    // a smoothly moving world, and whatever is fastened to him and placed afresh each frame (cape, hat, staff) cut into
+    // him. (Soldiers cast no real shadows, and were never caught by it.)
+    for (const sk of casters) sk.update();
+    casters.clear();
     renderer.render(this.scene, this.camera);
   }
 
