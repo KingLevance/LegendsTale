@@ -1,11 +1,12 @@
 /* The great spells, second telling: Tidewyrm and Black Pyre as long scenes of their own making, with the caster in
    them from first to last (see spellcuts.ts for how a spell cut reads). Nothing here follows anyone else's scene: the
    beats, the creatures and the shots are this game's. */
-import { act, apart, AX, AZ, beats, camAt, card, chip, clamp01, crater, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, punch, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, up, vx, vz, X, Z } from './cutaway';
+import { act, apart, AX, AZ, beats, camAt, card, chip, clamp01, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, punch, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, vx, vz, X, Z } from './cutaway';
 import { defineMove, gather, gy, hitFx, onMe, shock, shoulder, wham } from './moves';
 import { floor } from './spells';
 
 const TAU = Math.PI * 2;
+const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Tidewyrm (frost, in water's blue).
@@ -243,11 +244,14 @@ function blackFlame(x: number, y: number, z: number, size: number, life: number,
 const cinders = (x: number, y: number, z: number, n: number, spread = 1) => sparks(x, y, z, n, 3, { life: 1.2, size: 0.24, color: PYRE_CORE, fadeTo: PYRE, gravity: -2.5, drag: 1, spread });
 
 /**
- * Black Pyre. The light goes; a single black flame stands on the caster's open hand. They tip the hand and let it
- * fall. Where it lands it runs: a line of black fire along the ground to the foe, where it parts and closes round
- * them in a ring. The caster walks the burning line, unhurried, a tongue of it standing up at every step. At the ring
- * they raise both hands and the ring climbs into a pyre taller than the trees, those inside lifted in it. They close
- * a fist. The pyre folds down into one point of dark, and the point goes off.
+ * Black Pyre, cut to its reference beat for beat (15.7 s). The caster's aura goes up and a wall of violet fire
+ * breaks out round them and runs at the foe; a jet of it takes them in the face (close, white), an impact frame, a
+ * black slash, and they go up into a grey sky. A long look up at them, tiny, the specks of black fire rising after
+ * them, a glint. A spike of fire climbs to them; two close looks as they tumble. Then the field erupts: pillars of
+ * pink fire across it. A low wave of black fire rolls over the ground, streaked violet, and a dark mass gathers. The
+ * caster's eyes, close. A lance of fire thrown up; a black cone climbs to the foe and folds into a dome with the light
+ * inside it. Whiteout. Violet fire turns round a black blot in the sky; then the wide shot from behind the caster,
+ * black pillars standing on the field and dying out, and the foe drops out of the sky.
  */
 function blackpyre() {
   const c = st.c;
@@ -255,166 +259,270 @@ function blackpyre() {
   const g = gy();
   c.color = PYRE;
   c.core = PYRE_CORE;
-  const P1 = 1.1; // the flame let fall
-  const P2 = 1.4; // it lands, and runs
-  const P3 = 2.5; // the ring closes
-  const P4 = 3.0; // the walk
-  const P5 = 5.2; // hands up: the pyre
-  const P6 = 6.7; // the fist: it folds in
-  const P7 = 7.3; // the point goes off
-  const RING = 6;
+  const B1 = 1.3; // the jet hits
+  const B2 = 1.67; // impact frame
+  const B3 = 2.0; // the black slash
+  const B4 = 2.33; // up they go
+  const B5 = 2.67; // the long look up
+  const B6 = 4.6; // the spike climbs
+  const B7 = 5.0; // close on them, tumbling
+  const B8 = 6.0; // the field erupts
+  const B9 = 8.0; // the low black wave
+  const B10 = 10.3; // the eyes
+  const B11 = 11.3; // empty sky
+  const B12 = 11.6; // the lance
+  const B13 = 12.0; // the cone
+  const B14 = 12.33; // the dome
+  const B15 = 12.67; // whiteout
+  const B16 = 13.0; // the turning fire
+  const B17 = 14.3; // the wide shot
+  const B18 = 15.1; // they fall
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
-  const D = Math.hypot(c.ax - c.px, c.az - c.pz);
-  const WALK = Math.max(0, D - RING - 2.2);
-  dark(t < P7 ? 0.82 * sm(seg(0, 0.5)) : 0.82 * (1 - seg(P7 + 0.4, P7 + 1.2)), SOOT);
-  if (t > 0.25 && t < c.dur - 0.4) apart();
-  const w = sm(seg(P4, P5 - 0.2)) * WALK;
-  stand(X(w), Z(w), c.yaw);
-  const hand = { x: st.p.x + sx * 0.45 + cz * 0.42, y: up(0.66), z: st.p.z + cz * 0.45 - sx * 0.42 };
+  const qx = cz; // the caster's left
+  const qz = -sx;
+  const f0 = V(0);
+  const fx = f0 ? f0.hx : c.ax;
+  const fz = f0 ? f0.hz : c.az;
+  const gF = ground(fx, fz);
+  const D = Math.max(4, Math.hypot(fx - c.px, fz - c.pz));
+  const AH = 20; // how high they're thrown
+  const lifted = t < B4 ? 0 : AH * easeOut(seg(B4, B5 + 0.5));
+  const fy = gF + lifted;
+  dark(t < B17 ? lerp(0.3, t < B9 ? 0.7 : 0.82, sm(seg(0, B1))) : 0.82 * (1 - seg(B17 + 0.3, c.dur)), t > 9.2 && t < B10 ? '#1c0410' : SOOT);
+  if (t > 0.2 && t < c.dur - 0.3) apart();
+  solo(f0);
+  slow(t < B17 ? 0.04 : 0.3);
+  stand(c.px, c.pz, c.yaw);
+  const px = st.p.x;
+  const pz = st.p.z;
+  // Those caught: the foe thrown up and held high; the rest stand in it until the end.
+  each((v, i) => {
+    if (t >= B18) return;
+    if (i === 0) hold(v, fx, fy + (t > B4 ? 0.4 * Math.sin(t * 3) : 0), fz, t > B4 && t < B17, t > B4 ? 3 : 0);
+    else hold(v, v.hx, v.hy, v.hz);
+  });
   if (on(0)) {
-    act('Spellcast_Raise', P1, true);
-    sound('cast_dark', c.px, c.pz, 70, 1);
+    act('Spellcast_Raise', B1, true);
+    sound('cast_dark', px, pz, 28, 1);
   }
-  // The flame on the hand.
-  if (t < P1) {
-    if (Math.floor(t * 20) % 3 === 0) blackFlame(hand.x, hand.y, hand.z, 0.5 + 0.25 * seg(0, P1), 0.3, Math.floor(t * 20));
-    if (Math.floor(t * 30) % 4 === 0) cinders(hand.x, hand.y + 0.3, hand.z, 2, 0.3);
-    light(hand.x, hand.y + 0.3, hand.z, 2.5, 4, 0.08, PYRE);
+  // 0–1.3: the aura, then the wall of fire round the caster, running at the foe.
+  if (t < B1 + 0.3) {
+    light(px, up(0.6), pz, 3, 6, 0.08, PYRE);
+    if (t < 0.35) sparks(px, up(0.5), pz, 3, 3, { life: 0.6, size: 0.3, color: PYRE_CORE, fadeTo: PYRE, gravity: -4, drag: 1, spread: 0.6 });
+    beats(0.3, B1 + 0.2, 70, (i) => {
+      const run = rnd(i, 1) * Math.min(D, 1.5 + D * seg(0.3, B1));
+      const s = (rnd(i, 2) - 0.5) * (3.6 - run * 0.15);
+      blackFlame(X(run, s), ground(X(run, s), Z(run, s)), Z(run, s), 2.4 + rnd(i, 3) * 2, 0.8, i);
+    });
   }
-  if (on(P1)) act('Throw', 0.5, true);
-  // It falls.
-  if (t >= P1 && t < P2) prop(0, 'orb', X(0.9), lerp(hand.y, ground(c.px, c.pz) + 0.2, easeIn(seg(P1, P2))), Z(0.9), 0.35, 1, PYRE);
-  if (on(P2)) {
-    floor('ripples', X(0.9), Z(0.9), 1.5, 0.5, { grow: 4, color: PYRE, hot: 0.7 });
-    blackFlame(X(0.9), ground(c.px, c.pz), Z(0.9), 1.6, 0.7, 3);
+  if (on(0.3)) {
     shake(0.3);
-    sound('cast_fire', c.px, c.pz, 80, 1);
+    sound('cast_fire', px, pz, 28, 1);
   }
-  // The line runs to them; it burns until the pyre takes it.
-  const head = lerp(0.9, D - RING, easeIn(seg(P2, P3 - 0.25)));
-  if (t > P2 && t < P6) beats(P2, P6, 110, (i) => {
-    const d = 0.9 + rnd(i, 5) * (head - 0.9);
-    const s = (rnd(i, 6) - 0.5) * 0.7;
-    blackFlame(X(d, s), ground(X(d, s), Z(d, s)), Z(d, s), 1 + rnd(i, 7) * 0.7, 0.55, i);
-  });
-  if (t > P2 && t < P3 - 0.25 && Math.floor(t * 30) % 2 === 0) {
-    blackFlame(X(head), ground(X(head), Z(head)), Z(head), 1.8, 0.4, Math.floor(t * 30));
-    cinders(X(head), ground(X(head), Z(head)) + 0.5, Z(head), 3, 0.5);
-  }
-  // The ring: two arms of it, round them from the near side and meeting behind.
-  const closed = seg(P3 - 0.25, P3 + 0.3);
-  if (t > P3 - 0.25 && t < P6) beats(P3 - 0.25, P6, 120, (i) => {
-    const a = c.yaw + Math.PI + (rnd(i, 8) * 2 - 1) * Math.PI * closed;
-    const x = c.ax + Math.sin(a) * RING;
-    const z = c.az + Math.cos(a) * RING;
-    blackFlame(x, ground(x, z), z, 1.3 + rnd(i, 9) * 1.2 + 2.5 * seg(P5, P5 + 0.6), 0.6, i);
-    if (i % 4 === 0) each((v) => chip(v, 0.008));
-  });
-  if (on(P3 + 0.3)) {
-    shock(c.ax, c.az, RING * 2.4, 0.5, 0, PYRE, 'ring');
-    floor('heptagram', c.ax, c.az, RING * 2.2, P6 - P3, { color: PYRE, hot: 0.5, alpha: 0.7, spin: 0.3 });
-    sound('shimmer', c.ax, c.az, 100, 1);
-    shake(0.4);
-  }
-  // The walk: a tongue of it at every step.
-  if (on(P4)) act('Walking_A', P5 - P4, true);
-  if (t > P4 && t < P5 - 0.2) beats(P4, P5 - 0.2, 7, (i) => {
-    const side = i % 2 ? 1.3 : -1.3;
-    const x = st.p.x + cz * side;
-    const z = st.p.z - sx * side;
-    card({ tile: 'column', x, y: ground(x, z), z, size: 1.6, tall: 3.2, grow: 1.2, life: 0.6, face: 'stand', color: PYRE, hot: 0.6 });
-    blackFlame(x, ground(x, z), z, 2.2, 0.6, i);
-    cinders(x, ground(x, z) + 1, z, 6, 0.5);
-    sound('poof', st.p.x, st.p.z, 60, 0.6);
-  });
-  // The pyre.
-  if (on(P5)) {
-    act('Spellcast_Raise', P6 - P5, true);
-    shock(c.ax, c.az, 30, 0.6, 0, PYRE, 'puffRing');
-    shake(0.9);
-    punch(0.5);
-    sound('rumble', c.ax, c.az, 120, 1);
-    sound('boom', c.ax, c.az, 120, 0.7);
-    each((v) => chip(v, 0.08));
-  }
-  const rise = easeOut(seg(P5, P5 + 0.8));
-  const fold = easeIn(seg(P6, P7));
-  if (t >= P5 && t < P7) {
-    prop(1, 'pillar', c.ax, g, c.az, RING * 2 * (1 - 0.94 * fold), 0.9, PYRE).h = 26 * rise * (1 - 0.8 * fold);
-    prop(2, 'pillar', c.ax, g, c.az, RING * 1.1 * (1 - 0.94 * fold), 0.95, SOOT).h = 30 * rise * (1 - 0.8 * fold);
-    if (t < P6) beats(P5, P6, 26, (i) => {
-      const a = rnd(i, 11) * TAU;
-      const d = rnd(i, 12) * RING;
-      blackFlame(c.ax + Math.sin(a) * d, g + rnd(i, 13) * 14 * rise, c.az + Math.cos(a) * d, 4 + rnd(i, 14) * 3, 0.7, i);
-      cinders(c.ax + Math.sin(a) * d, g + 8 + rnd(i, 15) * 12, c.az + Math.cos(a) * d, 5, 2);
-      each((v) => chip(v, 0.012));
-    });
-  }
-  // Those inside: held, then lifted and turned in it, then drawn to the point.
-  if (t < P5) pin();
-  else if (t < P7) each((v, i) => {
-    const k = sm(seg(P5, P5 + 1));
-    const a = (i / Math.max(1, c.victims.length)) * TAU + (t - P5) * 1.6;
-    const d = lerp(Math.hypot(v.hx - c.ax, v.hz - c.az), 2.4, k) * (1 - fold);
-    hold(v, c.ax + Math.sin(a) * d, lerp(v.hy, lerp(g + 5 + (i % 3) * 1.6, g + 4.5, fold), k), c.az + Math.cos(a) * d, false, (t - P5) * 3 + i, 1 - 0.45 * fold);
-  });
-  // The fist.
-  if (on(P6)) {
+  // 1.3: the jet takes them.
+  if (on(B1)) {
     act('Spellcast_Shoot', 0.6, true);
-    lines(0.4);
-    sound('charge', c.ax, c.az, 120, 1);
+    flash(0.5);
+    hitFx(fx, gF + 1.2, fz, 2.4, PYRE);
+    if (f0) chip(f0, 0.12);
+    sound('hit_spell', fx, fz, 28, 1);
   }
-  if (t >= P6 && t < P7 + 0.1) prop(3, 'void', c.ax, g + 4.5, c.az, lerp(7, 1.2, fold), 1, PYRE);
-  if (t >= P6 && t < P7) gather(c.ax, g + 4.5, c.az, 12, 3, 0.25, Math.floor(t * 30), PYRE);
-  if (on(P7)) {
-    wham(1.7, PYRE_CORE);
-    flash(1);
-    crater(c.ax, c.az, 8);
-    each((v, i) => {
-      finish(v, 0.7);
-      hitFx(vx(v), midY(v), vz(v), 3, PYRE_CORE);
-      fling(v, c.ax, c.az, 7 + (i % 3) * 1.5, 9 + (i % 2) * 3, 0.1);
-    });
-    card({ tile: 'flare', x: c.ax, y: g + 4.5, z: c.az, size: 50, grow: 1.4, life: 0.5, hot: 1, color: PYRE_CORE, hold: 0.4 });
-    card({ book: 'blast', x: c.ax, y: g + 5, z: c.az, size: 26, life: 0.8, hot: 1, color: PYRE });
-    shock(c.ax, c.az, 44, 0.7, 0, PYRE_CORE);
-    shock(c.ax, c.az, 58, 1, 0.08, PYRE, 'puffRing');
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * TAU;
-      const d = 3 + (i % 3) * 3;
-      blackFlame(c.ax + Math.sin(a) * d, ground(c.ax + Math.sin(a) * d, c.az + Math.cos(a) * d), c.az + Math.cos(a) * d, 2.2 + (i % 3) * 0.6, 1.5, i);
-    }
-    cinders(c.ax, g + 4, c.az, 120, 9);
-    light(c.ax, g + 5, c.az, 16, 55, 1.2, PYRE);
-    sound('explosion', c.ax, c.az, 130, 1);
-    sound('finisher', c.ax, c.az, 130, 1);
+  if (t > B1 && t < B2) {
+    card({ tile: 'flare', x: fx - sx * 0.8, y: gF + 1.2, z: fz - cz * 0.8, size: 5, grow: 1.3, life: 0.15, face: 'camera', color: PYRE_CORE, hot: 1 });
+    blackFlame(fx - sx * 1.4, gF + 0.6, fz - cz * 1.4, 2.4, 0.4, Math.floor(t * 30));
   }
-  if (t > P7 && t < P7 + 1.1) prop(4, 'dome', c.ax, g, c.az, 12 + 12 * easeOut(seg(P7, P7 + 1.1)), 1 - seg(P7, P7 + 1.1), PYRE);
-  if (t > P7 + 0.2) beats(P7 + 0.2, c.dur, 10, (i) => {
-    const a = rnd(i, 21) * TAU;
-    const d = 2 + rnd(i, 22) * 9;
-    blackFlame(c.ax + Math.sin(a) * d, ground(c.ax + Math.sin(a) * d, c.az + Math.cos(a) * d), c.az + Math.cos(a) * d, 2 + rnd(i, 23) * 2, 0.9, i);
+  if (on(B2)) frame(0.12, '#ffffff');
+  // 2.0: the black slash.
+  if (t > B3 && t < B4 + 0.2) ribbon(13, fx, gF + 1.3, fz, fx + qx * 2.4, gF + 3.2, fz + qz * 2.4, 3.4 * easeOut(seg(B3, B3 + 0.12)), 0.9, 1 - seg(B4, B4 + 0.2), SOOT, sx, 0.2, cz);
+  if (on(B3)) {
+    wham(1, PYRE);
+    if (f0) chip(f0, 0.08);
+    sound('slam', fx, fz, 28, 1);
+  }
+  // 2.33: up into the sky, a violet trail after them.
+  if (t > B4 && t < B5 + 0.5) {
+    streak(fx, gF + 1, fz, fx, fy + 1, fz, 0.8, 0.25, PYRE);
+    if (Math.floor(t * 30) % 2 === 0) blackFlame(fx, fy - 0.5, fz, 1.2, 0.4, Math.floor(t * 30));
+  }
+  if (on(B4)) sound('cast_wind', fx, fz, 28, 1);
+  // The black specks going up after them, and the glint.
+  if (t > B5 && t < B8) beats(B5, B8, 90, (i) => {
+    const a = rnd(i, 4) * TAU;
+    const r = 1 + rnd(i, 5) * 7;
+    sparks(fx + Math.cos(a) * r, fy - 6 - rnd(i, 6) * 6, fz + Math.sin(a) * r, 1, 1.5, { life: 2.2, size: 0.45, color: SOOT, fadeTo: PYRE, gravity: -3, drag: 0.4 });
   });
-  slow(t < P7 ? 0.03 : lerp(0.12, 0.6, seg(P7 + 0.3, c.dur)));
-
-  // Close on the hand and the face over it; at the ground, running ahead of the fire; from above as the ring closes;
-  // ahead of the caster as they walk it, drawing back; behind them, low, as the pyre climbs; the fist; and wide.
-  if (t < P1) {
-    camAt(st.p.x + sx * 2.3 + cz * 1.2, up(0.72), st.p.z + cz * 2.3 - sx * 1.2, hand.x, up(0.7), hand.z, 2, 0.04);
-    key(3.5, '#e6d2ff');
-  } else if (t < P2) {
-    camAt(st.p.x + sx * 3.2 + cz * 1.6, ground(c.px, c.pz) + 0.35, st.p.z + cz * 3.2 - sx * 1.6, X(0.9), ground(c.px, c.pz) + 0.7, Z(0.9), 6, -0.04);
-    key(3, '#e6d2ff');
-  } else if (t < P3 - 0.25) camAt(X(head - 1.5, 3.6), ground(X(head), Z(head)) + 0.6, Z(head - 1.5, 3.6), X(head + 5), ground(X(head), Z(head)) + 1, Z(head + 5), 12, 0.05);
-  else if (t < P4) camAt(c.ax - sx * 13 + cz * 5, g + 7.5, c.az - cz * 13 - sx * 5, c.ax, g + 1, c.az, 8, 0.04 + (t - P3) * 0.1);
-  else if (t < P5) {
-    camAt(X(w + 4.2 + (t - P4) * 0.5, -1.1), up(0.3), Z(w + 4.2 + (t - P4) * 0.5, -1.1), st.p.x, up(0.62), st.p.z, 4, 0.05);
-    key(4, '#e6d2ff');
-  } else if (t < P6) shoulder(-1.6, 4 + (t - P5) * 0.8, 0.25, c.ax, g + 3 + 9 * rise, c.az, 14, -0.05);
-  else if (t < P7) {
-    camAt(st.p.x + sx * 2.1 - cz * 1.1, up(0.78), st.p.z + cz * 2.1 + sx * 1.1, st.p.x, up(0.7), st.p.z, 2, -0.06);
-    key(4.5, '#e6d2ff');
-  } else camAt(AX(-RING - 9, 9), g + 2.2, AZ(-RING - 9, 9), c.ax, g + 5, c.az, 12, 0.04);
+  if (on(3.0)) card({ tile: 'glint', x: fx, y: fy + 1, z: fz, size: 2.6, grow: 1.4, life: 0.3, face: 'camera', color: '#ffffff', hot: 1 });
+  // 4.6: a spike of fire climbs to them.
+  if (t > B6 && t < B8) {
+    const k = easeIn(seg(B6, B7));
+    const top = lerp(gF, fy - 0.4, k);
+    propTo(2, 'beam', fx + qx * 0.5, gF, fz + qz * 0.5, fx, top, fz, 0.9 * (1 - seg(B7 + 0.3, B8)), 1 - seg(B7 + 0.5, B8), PYRE);
+    if (Math.floor(t * 30) % 2 === 0) blackFlame(fx, top - 1, fz, 2, 0.35, Math.floor(t * 30));
+  }
+  if (on(B7)) {
+    hitFx(fx, fy + 0.8, fz, 2, PYRE);
+    if (f0) chip(f0, 0.08);
+    sound('hit_heavy', fx, fz, 28, 1);
+  }
+  // 6.0: the field erupts, pillar after pillar of pink fire.
+  const PIL = 8;
+  if (t > B8 && t < B9 + 0.6) {
+    for (let i = 0; i < PIL; i++) {
+      const at = B8 + rnd(i, 7) * 1.1;
+      if (t < at) continue;
+      const k = easeOut(seg(at, at + 0.3));
+      const a = rnd(i, 8) * TAU;
+      const r = 2 + rnd(i, 9) * 10;
+      const x = fx + Math.cos(a) * r - sx * 3;
+      const z = fz + Math.sin(a) * r - cz * 3;
+      const p = prop(3 + i, 'pillar', x, ground(x, z), z, 2.6 + rnd(i, 10) * 2, 0.8 * (1 - seg(B9, B9 + 0.6)), PYRE);
+      p.h = 34 * k;
+    }
+    beats(B8, B9, 40, (i) => {
+      const a = rnd(i, 11) * TAU;
+      const r = 2 + rnd(i, 12) * 11;
+      const x = fx + Math.cos(a) * r - sx * 3;
+      const z = fz + Math.sin(a) * r - cz * 3;
+      card({ tile: 'column', x, y: ground(x, z), z, size: 2.6, tall: 7, grow: 1.4, life: 0.8, face: 'stand', color: PYRE, hot: 0.5 });
+      blackFlame(x, ground(x, z), z, 2.2, 0.8, i);
+    });
+  }
+  if (on(B8)) {
+    act('Spellcasting', 2, true);
+    shake(0.7);
+    wham(1.2, PYRE);
+    sound('explosion', fx, fz, 58, 1);
+  }
+  if (on(B8 + 0.4)) {
+    each((v) => chip(v, 0.15));
+    sound('boom', fx, fz, 58, 1);
+  }
+  // 8.0: the low black wave rolling over the ground, streaked violet; a dark mass gathers where the foe stood.
+  if (t > B9 && t < B10) {
+    const head = lerp(0, D + 6, seg(B9, B9 + 1.6));
+    beats(B9, B10, 70, (i) => {
+      const d = head - rnd(i, 13) * 4;
+      const s = (rnd(i, 14) - 0.5) * 14;
+      blackFlame(X(d, s), ground(X(d, s), Z(d, s)), Z(d, s), 1.6 + rnd(i, 15), 0.6, i);
+    });
+    beats(B9, B10, 24, (i) => {
+      const s = (rnd(i, 16) - 0.5) * 12;
+      const d = head - 2 - rnd(i, 17) * 3;
+      streak(X(d - 3, s), ground(X(d, s), Z(d, s)) + 0.4, Z(d - 3, s), X(d + 2, s), ground(X(d, s), Z(d, s)) + 0.5, Z(d + 2, s), 0.25, 0.35, i % 2 ? PYRE : PYRE_CORE);
+    });
+    if (t > 9.0) prop(11, 'dome', fx, gF, fz, 7 * easeOut(seg(9.0, B10)), 0.95, SOOT);
+  }
+  if (on(B9)) sound('rumble', fx, fz, 58, 1);
+  // 11.3–12.67: the lance thrown up; the cone climbs to the foe; folds into a dome with the light inside.
+  if (on(B11)) act('Spellcast_Raise', 0.35, true);
+  if (on(B12)) {
+    act('Spellcast_Shoot', 0.6, true);
+    sound('cast_fire', px, pz, 38, 1);
+  }
+  if (t > B12 && t < B13 + 0.1) {
+    const k = easeIn(seg(B12, B13));
+    const hx = px + sx * 0.6;
+    const hz = pz + cz * 0.6;
+    propTo(2, 'beam', lerp(hx, fx, k * 0.7), lerp(up(0.7), fy, k * 0.7), lerp(hz, fz, k * 0.7), lerp(hx, fx, k), lerp(up(0.7), fy, k), lerp(hz, fz, k), 1.2, 1, PYRE_CORE);
+    if (Math.floor(t * 30) % 2 === 0) blackFlame(lerp(hx, fx, k), lerp(up(0.7), fy, k), lerp(hz, fz, k), 2.4, 0.3, Math.floor(t * 30));
+  }
+  if (t > B13 && t < B15) {
+    const k = easeOut(seg(B13, B14));
+    const fold = seg(B14, B15);
+    propTo(11, 'crag', fx, gF, fz, fx, gF, fz, 9 * (1 - 0.5 * fold), 1, '#14061e').h = (fy - gF + 2) * k * (1 - 0.85 * fold);
+    if (t > B14) {
+      prop(12, 'dome', fx, gF, fz, 10 * (1 - 0.4 * fold), 1, SOOT);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * TAU + 0.4;
+        streak(fx + Math.cos(a) * 3, gF, fz + Math.sin(a) * 3, fx + Math.cos(a) * 3, gF + 18, fz + Math.sin(a) * 3, 0.5, 0.12, PYRE_CORE);
+      }
+      light(fx, gF + 4, fz, 8, 20, 0.08, PYRE);
+    }
+    card({ tile: 'flare', x: fx, y: fy, z: fz, size: 5 + 4 * fold, life: 0.1, face: 'camera', color: PYRE, hot: 0.9 });
+  }
+  if (on(B13)) {
+    shake(0.5);
+    sound('portal_open', fx, fz, 58, 1);
+  }
+  if (on(B15)) {
+    flash(1);
+    shake(1.2);
+    each((v) => chip(v, 0.12));
+    sound('explosion', fx, fz, 78, 1);
+    sound('finisher', fx, fz, 78, 1);
+  }
+  // 13.0–14.3: violet fire turning round a black blot in the sky.
+  if (t > B16 && t < B17 + 0.4) {
+    const a = 1 - seg(B17, B17 + 0.4);
+    prop(12, 'void', fx, fy + 1, fz, 3.4, a, SOOT);
+    for (let i = 0; i < 3; i++) {
+      const s = t * 2.4 + (i * TAU) / 3;
+      const r = 5 + i * 1.5;
+      ribbon(13 + i, fx, fy + 1 + (i - 1) * 1.2, fz, fx + Math.cos(s) * r, fy + 1 + (i - 1) * 1.2, fz + Math.sin(s) * r, -4, 0.7, a, i === 1 ? PYRE_CORE : PYRE, 0.15 * (i - 1), 1, 0.1);
+    }
+    if (Math.floor(t * 20) % 2 === 0) blackFlame(fx + (rnd(Math.floor(t * 20), 18) - 0.5) * 4, fy - 1, fz + (rnd(Math.floor(t * 20), 19) - 0.5) * 4, 2.6, 0.5, Math.floor(t * 20));
+  }
+  // 14.3: black pillars stand on the field and die out; the foe drops out of the sky.
+  if (t > B17) {
+    const k = 1 - seg(B17 + 0.3, c.dur);
+    for (let i = 0; i < 7; i++) {
+      const s = (i - 3) * 2.2 + (rnd(i, 20) - 0.5);
+      const d = D + (rnd(i, 21) - 0.5) * 3;
+      const x = X(d, s);
+      const z = Z(d, s);
+      prop(3 + i, 'pillar', x, ground(x, z), z, 0.9 + rnd(i, 22) * 0.6, 0.95 * k, SOOT).h = (9 + rnd(i, 23) * 7) * (0.3 + 0.7 * k);
+    }
+    if (Math.floor(t * 12) % 2 === 0) cinders(fx, gF + 3, fz, 3, 4);
+  }
+  if (on(B18)) {
+    each((v) => {
+      finish(v, 0.5);
+      fling(v, px, pz, 1.5, -2, 0);
+    });
+    sound('hit_heavy', fx, fz, 28, 1);
+  }
+  // The shots.
+  const mx = (px + fx) / 2;
+  const mz = (pz + fz) / 2;
+  if (t < B1) {
+    const k = t / B1;
+    camAt(X(-1.5 + k, 6.5), g + 2, Z(-1.5 + k, 6.5), mx, g + 1.6, mz, -12);
+  } else if (t < B4) {
+    // Close on the foe as the jet, the frame and the slash land.
+    camAt(fx - sx * 3.4 + qx * 1.2, gF + 1.4, fz - cz * 3.4 + qz * 1.2, fx, gF + 1.3, fz, 46, t > B3 ? -0.15 : 0);
+  } else if (t < B5) {
+    camAt(fx - sx * 5 + qx * 3, gF + 0.6, fz - cz * 5 + qz * 3, fx, fy, fz, -7);
+  } else if (t < B6) {
+    // The long look up: the foe tiny in a grey sky.
+    const k = (t - B5) / (B6 - B5);
+    camAt(fx - sx * 4 + qx * 3, gF + 1.5, fz - cz * 4 + qz * 3, fx, fy + 1 + k, fz, -20);
+  } else if (t < B7) {
+    camAt(fx - sx * 6 + qx * 2, fy - 4, fz - cz * 6 + qz * 2, fx, fy - 2, fz, -7);
+  } else if (t < B8) {
+    // Two close looks as they tumble.
+    const side = t < 5.5 ? 1 : -1;
+    camAt(fx + qx * 3.4 * side - sx * 1.5, fy + 1.6, fz + qz * 3.4 * side - cz * 1.5, fx, fy + 0.8, fz, 45, 0.2 * side);
+  } else if (t < B9) {
+    // The field erupting, from low on it.
+    camAt(X(D * 0.3, 4), g + 1.2, Z(D * 0.3, 4), X(D + 1), g + 7, Z(D + 1), -4);
+  } else if (t < B10) {
+    // The wave from low beside it, tracking.
+    const k = seg(B9, B10);
+    camAt(X(lerp(-1, D, k), -7), g + 1.1, Z(lerp(-1, D, k), -7), X(lerp(2, D + 3, k), 1), g + 1.3, Z(lerp(2, D + 3, k), 1), -10, 0.06);
+  } else if (t < B11) {
+    // The eyes.
+    camAt(px + sx * 1.7, up(0.74), pz + cz * 1.7, px, up(0.74), pz, -22);
+  } else if (t < B12) {
+    camAt(px - sx * 2, up(0.5), pz - cz * 2, fx, fy + 4, fz, -7);
+  } else if (t < B13) {
+    camAt(px - qx * 5 - sx * 3, up(0.8), pz - qz * 5 - cz * 3, X(D * 0.6), g + AH * 0.6, Z(D * 0.6), -2);
+  } else if (t < B16) {
+    camAt(X(D * 0.15, 5), g + 2, Z(D * 0.15, 5), fx, gF + AH * 0.5, fz, 0);
+  } else if (t < B17) {
+    camAt(px - sx * 3.5 - qx * 1.4, up(0.6), pz - cz * 3.5 - qz * 1.4, fx, fy, fz, -7);
+  } else {
+    camAt(X(-5, 0.8), up(1.4), Z(-5, 0.8), X(D), g + 4, Z(D), -10);
+  }
 }
-defineMove('blackpyre', 'Black Pyre', blackpyre, 8.9, 22, 8);
+defineMove('blackpyre', 'Black Pyre', blackpyre, 15.7, 22, 8);
