@@ -1,6 +1,7 @@
 /* Pyre Beast and Hundredfold Palms, each cut to the timing, choreography and camera of its reference clip, with this
    game's own characters, creatures and effects. */
-import { act, apart, beats, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, up, vx, vz, X, Z } from './cutaway';
+import { act, apart,
+  beside, beats, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, up, vx, vz, X, Z } from './cutaway';
 import { boom, defineMove, gather, hitFx, shock, wham } from './moves';
 import { fires, floor } from './spells';
 
@@ -80,7 +81,6 @@ function pyrebeast() {
   const mY = lY + R * 0.5;
   dark(t < P8 ? 0.35 * seg(0, P2) : t < P19 ? 0.55 : 0.4 * (1 - seg(P22, c.dur)), ASH);
   if (t > 0.25 && t < c.dur - 0.3) apart();
-  solo(f0);
   slow(t < P18 ? 0.03 : lerp(0.08, 0.4, seg(P18, c.dur)));
   // The caster: the dash; the blow; set; up, and on the phoenix's back.
   const lift = t < P6 ? 0 : RIDE * easeOut(seg(P6, P8));
@@ -100,8 +100,9 @@ function pyrebeast() {
   each((v, i) => {
     if (t >= P18 && i === 0) return;
     if (t >= P21 + 0.15) return;
-    if (i === 0) hold(v, fx, ground(fx, fz) + (t > P2 && t < P2 + 0.5 ? 0.6 * Math.sin(thrown * Math.PI) : 0), fz, false, t > P2 && t < P2 + 0.5 ? 2 : 0);
-    else hold(v, v.hx, v.hy, v.hz);
+    const fy = ground(fx, fz) + (t > P2 && t < P2 + 0.5 ? 0.6 * Math.sin(thrown * Math.PI) : 0);
+    if (i === 0) hold(v, fx, fy, fz, false, t > P2 && t < P2 + 0.5 ? 2 : 0);
+    else beside(v, fx, fy, fz, 3.2, false, t > P2 && t < P2 + 0.5 ? 2 : 0);
   });
   if (on(0)) {
     act('Running_B', P1, true);
@@ -113,7 +114,7 @@ function pyrebeast() {
   }
   if (on(P2 - 0.1)) act('Unarmed_Melee_Attack_Punch_B', 0.4, true);
   if (on(P2)) {
-    if (f0) chip(f0, 0.06);
+    each((v) => chip(v, 0.06));
     hitFx(fx0, gA + 1.2, fz0, 3, GOLD_CORE);
     card({ tile: 'burst', x: fx0, y: gA + 1.2, z: fz0, size: 5, grow: 1.6, life: 0.3, hot: 1, color: EMBER });
     wham(0.8, GOLD_CORE);
@@ -287,7 +288,7 @@ function pyrebeast() {
     camAt(fbX - sx * (52 + 6 * k) + qx * 18, gF + 16, fbZ - cz * (52 + 6 * k) + qz * 18, fbX, gF + 8, fbZ, 16, 0);
   }
 }
-defineMove('pyrebeast', 'Pyre Beast', pyrebeast, 14.2, 20, 9);
+defineMove('pyrebeast', 'Pyre Beast', pyrebeast, 14.2, 20, 13);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Hundredfold Palms (arcane).
@@ -332,7 +333,6 @@ function hundredpalms() {
   const gF = ground(fx0, fz0);
   dark(0.4 * seg(0, H1), HUSH);
   if (t > 0.25 && t < c.dur - 0.3) apart();
-  solo(f0);
   slow(t < H13 ? 0.03 : lerp(0.1, 0.5, seg(H13, c.dur)));
   // How far the foe has been driven back, and how high they're lifted.
   const push = 0.3 * seg(H3, H5) + 0.5 * seg(H5, H6) + 0.4 * seg(H7, H8) + 1.2 * easeOut(seg(H8, H8 + 0.25));
@@ -364,7 +364,7 @@ function hundredpalms() {
     if (i === 0) {
       const jolt = t > H3 && t < H8 ? (rnd(Math.floor(t * 24), 3) - 0.5) * 0.12 : 0;
       hold(v, fx + jolt * qx, gF + fLift + (t > H4 && t < H4 + 0.2 ? 0.15 : 0), fz + jolt * qz, false, t > H7 && t < H8 ? 0.5 : 0);
-    } else hold(v, v.hx, v.hy, v.hz);
+    } else beside(v, fx, gF + fLift * 0.8, fz, 2.4, false, t > H7 && t < H8 ? 0.5 : 0);
   });
   // A palm: a flash of blue where it lands, a hit counted.
   const palm = (k: number, size = 1.4, right = 1) => {
@@ -524,4 +524,4 @@ function hundredpalms() {
   else if (t < H14 + 0.4) camAt(px + qx * 2 + sx * 1, g + 0.4, pz + qz * 2 + cz * 1, crashX, ground(crashX, crashZ) + 0.6, crashZ, 16, 0.12);
   else camAt(px - sx * 4 + qx * 3, g + 3, pz - cz * 4 + qz * 3, lerp(px, crashX, 0.6), g + 0.6, lerp(pz, crashZ, 0.6), 16, 0);
 }
-defineMove('hundredpalms', 'Hundredfold Palms', hundredpalms, 10.0, 14, 6);
+defineMove('hundredpalms', 'Hundredfold Palms', hundredpalms, 10.0, 14, 9);

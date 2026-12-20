@@ -349,6 +349,8 @@ export interface CutDef {
   around?: boolean;
   /** What it's worth against each one caught, in the caster's power. */
   worth: number;
+  /** How fast its script plays (1 as written; `dur` is in the script's own seconds). */
+  speed?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -387,11 +389,12 @@ export function runCut(sim: Sim, kit: CutKit, cues: Cue[], feel: Feel, def: CutD
   K = kit;
   Q = cues;
   F = feel;
+  const step = real * (def.speed ?? 1);
   c.prev = c.t;
-  c.t += real;
+  c.t += step;
   T = c.t;
   T0 = c.prev;
-  DT = real;
+  DT = step;
   // Each frame starts from rest: the script says what is so now.
   c.scale = 0.04;
   c.hidden = false;
@@ -692,6 +695,23 @@ export function finish(v: CutVictim, frac: number) {
   C.dealt += took;
 }
 export const finishAll = (frac: number) => each((v) => finish(v, frac));
+/** Hold one of those caught along with the mark, wherever the mark is held this frame (x,y,z): placed round it as
+ *  they stood round it, drawn in to within `spread` of it, so the whole crowd is taken up in the move together. */
+export function beside(v: CutVictim, x: number, y: number, z: number, spread = 2.6, flat = false, spin = 0, scale = 1) {
+  const m = C.victims[0];
+  let ox = v.hx - m.hx;
+  let oz = v.hz - m.hz;
+  const d = Math.hypot(ox, oz);
+  if (d < 0.6) {
+    const a = C.victims.indexOf(v) * 2.4;
+    ox = Math.sin(a) * 1.2;
+    oz = Math.cos(a) * 1.2;
+  } else if (d > spread) {
+    ox *= spread / d;
+    oz *= spread / d;
+  }
+  hold(v, x + ox, y + 0.15 * (C.victims.indexOf(v) % 3), z + oz, flat, spin, scale);
+}
 /** Hold someone where the script says this frame (laid out in the air when `flat`). The great are not moved. */
 export function hold(v: CutVictim, x: number, y: number, z: number, flat = false, spin = 0, scale = 1) {
   v.spin = spin;

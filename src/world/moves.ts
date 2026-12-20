@@ -189,7 +189,7 @@ export function aloft(v: CutVictim, i: number, h: number, sway = 0.12) {
   hold(v, v.hx + Math.sin(t * 2.3 + i) * sway, v.hy + h + Math.sin(t * 3.1 + i * 1.7) * sway, v.hz + Math.cos(t * 2.7 + i) * sway);
 }
 
-export const defineMove = (id: string, name: string, run: () => void, dur: number, reach = 16, area = 6.5, worth = 24, around = false) => defineCut(id, { name, run, dur, reach, area, worth, around });
+export const defineMove = (id: string, name: string, run: () => void, dur: number, reach = 16, area = 6.5, worth = 24, around = false, speed = 1) => defineCut(id, { name, run, dur, reach, area, worth, around, speed });
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Fire: Sunfall.
@@ -665,9 +665,11 @@ function pages() {
     beats(0.1, T1, 6, (i) => card({ tile: 'glint', x: X(0.9), y: up(0.7), z: Z(0.9), size: 0.5, life: 0.6, color: '#ffffff', hot: 1, vx: Math.sin(c.yaw + (rnd(i, 1) - 0.5)) * 9, vy: 1 + rnd(i, 2) * 2, vz: Math.cos(c.yaw + (rnd(i, 1) - 0.5)) * 9 }));
   } else if (t >= T2 - 0.3 && t < T3 + 0.25) {
     const open = t < T3 - 0.2 ? easeOut(seg(T2 - 0.3, T2 + 0.2)) : 1 - easeIn(seg(T3 - 0.2, T3));
-    const y = t < T3 - 0.2 ? lerp(g + 12, g + 8, easeOut(seg(T2 - 0.3, T2 + 0.2))) : lerp(g + 8, g + 1.5, easeIn(seg(T3 - 0.2, T3)));
+    // (Face down over them: its covers swing down round them as it shuts, the spine coming to rest above them.)
+    const y = t < T3 - 0.2 ? lerp(g + 13, g + 8.5, easeOut(seg(T2 - 0.3, T2 + 0.2))) : lerp(g + 8.5, g + 7.6, easeIn(seg(T3 - 0.2, T3)));
     const tb = prop(0, 'tome', c.ax, y, c.az, lerp(2, 7, easeOut(seg(T2 - 0.3, T2 + 0.2))), 1 - seg(T3 + 0.05, T3 + 0.25));
     tb.h = open;
+    tb.k = 1;
     if (on(T2 - 0.3)) {
       flare(c.ax, g + 10, c.az, 10, 0.5);
       shake(0.3);

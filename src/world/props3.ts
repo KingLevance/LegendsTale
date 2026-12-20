@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { makeCharacter } from './characters';
 import type { PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
+import { leafGeometry, sweptGeometry, Tube } from './organic';
 import type { Lent, Look } from './props2';
 import { lookFor4 } from './props4';
 
@@ -28,7 +29,7 @@ export function lookFor3(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'giant') return giant();
   if (kind === 'eye') return skyEye();
   if (kind === 'behemoth') return behemoth(lent);
-  if (kind === 'serpent') return dragon();
+  if (kind === 'serpent') return dragon(lent);
   if (kind === 'pool') return pool();
   return lookFor4(kind, lent);
 }
@@ -273,55 +274,121 @@ function behemoth(lent: Lent): Look {
 // The dragon (the 'serpent' prop).
 
 const SEGS = 40;
-const SEG = new THREE.SphereGeometry(1, 10, 7);
-const FIN = new THREE.ConeGeometry(0.5, 1, 4).translate(0, 0.5, 0);
-const put = (geo: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => geo.scale(sx, sy, sz).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz))).translate(x, y, z).toNonIndexed();
-/** Its head, looking along +z, about one unit to the back of the skull: the skull and upper jaw... */
-const HEAD_SOLID = mergeGeometries([
-  put(new THREE.SphereGeometry(1, 10, 8), 0, 0, 0, 0, 0, 1, 0.85, 1.25),
-  put(new THREE.ConeGeometry(0.66, 2.3, 6), 0, 0.02, 1.7, Math.PI / 2, 0, 1, 1, 0.55),
-  put(new THREE.SphereGeometry(0.34, 6, 5), 0.5, 0.5, 0.6, 0, 0, 1, 0.7, 1.5),
-  put(new THREE.SphereGeometry(0.34, 6, 5), -0.5, 0.5, 0.6, 0, 0, 1, 0.7, 1.5),
-])!;
+const BODY_SIDES = 12;
+/** Only a shape's position and normals, unindexed (so shapes made different ways can be merged). */
+const plain = (geo: THREE.BufferGeometry) => {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+  if (!g.attributes.normal) g.computeVertexNormals();
+  return g;
+};
+const put = (geo: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
+  plain(geo.scale(sx, sy, sz).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz))).translate(x, y, z));
+/** A sail of a fin on its back: flat in its own y-z plane after laying (1 along, `tall` up). */
+const FIN = leafGeometry(1, 5, 0);
+/** A sphere pulled out into a long head, looking along +z: a broad skull behind, a long snout tapering ahead, flat on
+    top, with brows standing over the eyes. */
+const sculpt = (geo: THREE.BufferGeometry, snout: number, taper: number, top: number) => {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i);
+    let y = p.getY(i);
+    let z = p.getZ(i);
+    if (z > 0) {
+      z *= snout;
+      const k = Math.min(1, z / snout);
+      x *= 1 - taper * k;
+      y *= 1 - taper * 0.8 * k;
+    }
+    if (y > 0) y *= top;
+    // (Brows: a ridge over each eye.)
+    const brow = Math.exp(-((Math.abs(x) - 0.5) ** 2) / 0.04 - ((z - 0.55) ** 2) / 0.12);
+    if (y > 0) y += 0.22 * brow;
+    p.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+};
+const HEAD_SOLID = put(sculpt(new THREE.SphereGeometry(1, 26, 18), 2.5, 0.62, 0.78), 0, 0, 0);
 /** ...the lower jaw (hinged, so apart)... */
-const HEAD_JAW = put(new THREE.ConeGeometry(0.56, 2.0, 6), 0, -0.1, 1.05, Math.PI / 2, 0, 1, 1, 0.42);
-/** ...horns swept back, a mane of fins down the neck, and whiskers trailing from the snout... */
+const HEAD_JAW = put(sculpt(new THREE.SphereGeometry(0.8, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 2.7, 0.6, 1), 0, 0, 0.05, 0, 0, 1, 0.5, 1);
+const horn = (s: number) =>
+  put(
+    sweptGeometry(
+      [
+        [0, 0, 0],
+        [s * 0.15, 0.45, -0.35],
+        [s * 0.3, 0.62, -1.15],
+        [s * 0.25, 0.5, -2.1],
+      ],
+      [0.19, 0.14, 0.08, 0.01],
+      18,
+      8,
+    ),
+    s * 0.48,
+    0.48,
+    -0.15,
+  );
+const whisker = (s: number) =>
+  put(
+    sweptGeometry(
+      [
+        [0, 0, 0],
+        [s * 0.35, -0.15, 0.4],
+        [s * 0.8, -0.55, 0.5],
+        [s * 1.25, -1.15, 0.2],
+        [s * 1.5, -1.8, -0.3],
+      ],
+      [0.06, 0.05, 0.035, 0.02, 0.004],
+      20,
+      6,
+    ),
+    s * 0.32,
+    -0.05,
+    2.05,
+  );
+/** ...horns swept back, a crest of fins down the neck, and whiskers trailing from the snout... */
 const HEAD_TRIM = mergeGeometries([
-  ...[1, -1].flatMap((s) => [
-    put(new THREE.ConeGeometry(0.17, 2.6, 5).translate(0, 1.3, 0), s * 0.5, 0.55, -0.2, -1.2, -s * 0.3),
-    put(new THREE.ConeGeometry(0.11, 1.2, 5).translate(0, 0.6, 0), s * 0.72, 0.3, 0.1, -1.0, -s * 0.9),
-    put(new THREE.ConeGeometry(0.05, 2.6, 4).translate(0, 1.3, 0), s * 0.5, -0.05, 2.3, -1.9, -s * 0.7),
-  ]),
-  ...[0, 1, 2, 3].map((i) => put(new THREE.ConeGeometry(0.3, 1.3 - i * 0.12, 4).translate(0, 0.6, 0), 0, 0.7 - i * 0.05, -0.5 - i * 0.42, -0.95, 0, 0.35, 1, 1)),
+  horn(1),
+  horn(-1),
+  whisker(1),
+  whisker(-1),
+  ...[0, 1, 2, 3].map((i) => put(FIN.clone().rotateY(Math.PI / 2), 0, 0.62 - i * 0.06, -0.35 - i * 0.45, -0.5, 0, 1, 1.0 - i * 0.14, 0.9)),
 ])!;
 /** ...and what shines: its eyes and its teeth. */
 const HEAD_BRIGHT = mergeGeometries([
   ...[1, -1].flatMap((s) => [
-    put(new THREE.SphereGeometry(0.19, 7, 5), s * 0.56, 0.36, 0.78, 0, 0, 1, 0.7, 1.4),
-    put(new THREE.ConeGeometry(0.1, 0.62, 4), s * 0.3, -0.5, 2.45, Math.PI, 0),
-    put(new THREE.ConeGeometry(0.07, 0.4, 4), s * 0.4, -0.4, 1.9, Math.PI, 0),
-    put(new THREE.ConeGeometry(0.07, 0.36, 4), s * 0.46, -0.36, 1.4, Math.PI, 0),
+    put(new THREE.SphereGeometry(0.16, 10, 7), s * 0.52, 0.32, 0.72, 0, 0, 1, 0.55, 1.5),
+    put(new THREE.ConeGeometry(0.08, 0.45, 6), s * 0.24, -0.22, 2.2, Math.PI, 0),
+    put(new THREE.ConeGeometry(0.06, 0.32, 6), s * 0.32, -0.2, 1.75, Math.PI, 0),
+    put(new THREE.ConeGeometry(0.06, 0.3, 6), s * 0.4, -0.18, 1.3, Math.PI, 0),
   ]),
 ])!;
 
 /** A dragon, of water or of lightning: its tail at (x,y,z), its head at (tx,ty,tz), its body thrown up `h` in the
     middle and winding like a corkscrew along the way; `r` is how thick it is at the shoulders. */
-function dragon(): Look {
+function dragon(lent: Lent): Look {
   const g = new THREE.Group();
   const bodyMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#000000', transparent: true, fog: false });
-  const trimMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#000000', transparent: true, fog: false, flatShading: true });
+  const trimMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#000000', transparent: true, fog: false, side: THREE.DoubleSide });
   const brightMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
-  const body = new THREE.InstancedMesh(SEG, bodyMat, SEGS);
+  const rimMat = lent.softMat(1, 1.6);
+  const tube = new Tube(SEGS + 1, BODY_SIDES);
+  const body = new THREE.Mesh(tube.geo, bodyMat);
+  const bodyRim = new THREE.Mesh(tube.geo, rimMat);
   const fins = new THREE.InstancedMesh(FIN, trimMat, SEGS);
-  body.frustumCulled = fins.frustumCulled = false;
+  body.frustumCulled = bodyRim.frustumCulled = fins.frustumCulled = false;
+  bodyRim.renderOrder = 4;
   const head = new THREE.Group();
   const hinge = new THREE.Group();
-  hinge.position.set(0, -0.3, 0.25);
+  hinge.position.set(0, -0.28, 0.25);
   hinge.add(new THREE.Mesh(HEAD_JAW, bodyMat));
-  head.add(new THREE.Mesh(HEAD_SOLID, bodyMat), new THREE.Mesh(HEAD_TRIM, trimMat), new THREE.Mesh(HEAD_BRIGHT, brightMat), hinge);
+  const headRim = new THREE.Mesh(HEAD_SOLID, rimMat);
+  headRim.scale.setScalar(1.04);
+  head.add(new THREE.Mesh(HEAD_SOLID, bodyMat), headRim, new THREE.Mesh(HEAD_TRIM, trimMat), new THREE.Mesh(HEAD_BRIGHT, brightMat), hinge);
   head.traverse((o) => (o.frustumCulled = false));
   const wash = new CardSprite();
-  g.add(body, fins, head, wash.mesh);
+  g.add(body, bodyRim, fins, head, wash.mesh);
   const pts: THREE.Vector3[] = Array.from({ length: SEGS + 1 }, () => new THREE.Vector3());
   const tint = new THREE.Color();
   return {
@@ -347,27 +414,30 @@ function dragon(): Look {
         const ph = k * 8.5 - t * 6;
         p.addScaledVector(v2, Math.sin(ph) * a).addScaledVector(v3, Math.cos(ph) * a * 0.7);
       }
+      // One smooth body along it: from a fine tail, swelling to the shoulders, a little narrower at the neck.
+      const thick = (i: number) => {
+        const k = i / SEGS;
+        return pr.r * (0.05 + 0.95 * Math.sin(Math.min(1, k * 1.5) * Math.PI * 0.5)) * (k > 0.88 ? 1 - (k - 0.88) * 1.6 : 1);
+      };
+      tube.set(pts, thick, 0.85);
       for (let i = 0; i < SEGS; i++) {
         const k = i / (SEGS - 1);
         v1.subVectors(pts[i + 1], pts[i]);
         const gap = v1.length();
         v1.divideScalar(gap || 1);
-        const w = pr.r * (0.22 + 0.78 * Math.sin(Math.min(1, k * 1.3) * Math.PI * 0.5)) * (k > 0.9 ? 0.82 : 1);
-        q1.setFromUnitVectors(Z1, v1);
-        m4.compose(pts[i], q1, one.set(w, w, Math.max(w, gap * 1.05)));
-        body.setMatrixAt(i, m4);
-        // A fin on its back: `up` as near as its own way lets it be.
+        const w = thick(i);
+        // A sail of a fin on its back: `up` as near as its own way lets it be.
         v2.copy(UP).addScaledVector(v1, -v1.y);
         if (v2.lengthSq() < 0.02) v2.set(1, 0, 0);
         v2.normalize();
         v3.crossVectors(v2, v1);
-        m4.makeBasis(v3, v2, v1);
-        v4.copy(pts[i]).addScaledVector(v2, w * 0.8);
-        const tall = i % 2 || k > 0.94 ? 0.001 : w * (1.1 + 0.5 * Math.sin(i * 1.7));
-        m4.scale(v5.set(w * 0.22, tall, w * 1.4)).setPosition(v4);
+        m4.makeBasis(v1, v2, v3);
+        v4.copy(pts[i]).addScaledVector(v2, w * 0.7);
+        const tall = i % 2 || k > 0.9 || k < 0.08 ? 0.001 : w * (0.45 + 0.2 * Math.sin(i * 1.7));
+        m4.scale(v5.set(Math.max(gap * 1.6, w * 0.9), tall, 1)).setPosition(v4);
         fins.setMatrixAt(i, m4);
       }
-      body.instanceMatrix.needsUpdate = fins.instanceMatrix.needsUpdate = true;
+      fins.instanceMatrix.needsUpdate = true;
       // The head: on the end of it, looking the way it goes, the right way up.
       v1.subVectors(pts[SEGS], pts[SEGS - 2]).normalize();
       v2.copy(UP).addScaledVector(v1, -v1.y);
@@ -376,15 +446,17 @@ function dragon(): Look {
       v3.crossVectors(v2, v1);
       m4.makeBasis(v3, v2, v1);
       head.quaternion.setFromRotationMatrix(m4);
-      head.position.copy(pts[SEGS]);
-      head.scale.setScalar(pr.r * 1.75);
+      head.position.copy(pts[SEGS - 1]);
+      head.scale.setScalar(pr.r * 1.45);
       hinge.rotation.x = 0.38 + 0.2 * Math.sin(t * 6.5);
-      bodyMat.color.set(pr.color);
-      bodyMat.emissive.set(pr.color).multiplyScalar(0.55);
+      bodyMat.color.set(pr.color).multiplyScalar(0.8);
+      bodyMat.emissive.set(pr.color).multiplyScalar(0.5);
       trimMat.color.set(pr.color).lerp(WHITE, 0.55);
       trimMat.emissive.copy(trimMat.color).multiplyScalar(0.6);
       brightMat.color.set(tint.set(pr.color).lerp(WHITE, 0.85));
-      bodyMat.opacity = trimMat.opacity = brightMat.opacity = pr.a;
+      bodyMat.opacity = brightMat.opacity = pr.a;
+      trimMat.opacity = pr.a * 0.75;
+      lent.setSoft(rimMat, tint.set(pr.color).lerp(WHITE, 0.4), pr.a * 0.8);
       wash.show('light', pts[SEGS].x, pts[SEGS].y, pts[SEGS].z, pr.r * 9, pr.color, pr.a * 0.3, camera, { hot: 0.3 });
     },
   };

@@ -1,7 +1,8 @@
 /* The great spells, second telling: Tidewyrm and Black Pyre as long scenes of their own making, with the caster in
    them from first to last (see spellcuts.ts for how a spell cut reads). Nothing here follows anyone else's scene: the
    beats, the creatures and the shots are this game's. */
-import { act, apart, beats, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, lerp, light, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
+import { act, apart,
+  beside, beats, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, lerp, light, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
 import { defineMove, gy, hitFx, wham } from './moves';
 import { floor } from './spells';
 
@@ -63,14 +64,14 @@ function tidewyrm() {
   const fy = gF + lifted;
   dark(t < W14 ? 0.3 + 0.35 * seg(W4, W4 + 0.4) : 0.65 * (1 - seg(W14, c.dur)), DEEP);
   if (t > 0.2 && t < c.dur - 0.3) apart();
-  solo(f0);
   slow(t < W14 ? 0.04 : 0.3);
   stand(c.px, c.pz, c.yaw);
   const px = st.p.x;
   const pz = st.p.z;
   each((v, i) => {
     if (t >= W13) return;
-    hold(v, v.hx, i === 0 ? fy : v.hy + (t > W4 ? 1.2 * easeOut(seg(W4, W4 + 0.5)) : 0), v.hz, i === 0 && t > W4, t > W4 ? 2 : 0);
+    if (i === 0) hold(v, v.hx, fy, v.hz, t > W4, t > W4 ? 2 : 0);
+    else beside(v, f0!.hx, fy - 0.4, f0!.hz, 3, t > W4, t > W4 ? 2 : 0);
   });
   // 0–1.3: water rising round the caster.
   if (on(0)) {
@@ -100,7 +101,7 @@ function tidewyrm() {
   if (on(W3)) sound('cast_ice', px, pz, 110, 1);
   if (on(W4)) {
     flash(0.8);
-    if (f0) chip(f0, 0.12);
+    each((v) => chip(v, 0.12));
     sound('explosion', fx, fz, 110, 0.8);
   }
   // A geyser under them on the way up.
@@ -120,7 +121,7 @@ function tidewyrm() {
     const oz = fz + Math.sin(a) * 9;
     streak(ox, fy - e * 6, oz, fx - Math.cos(a) * 4, fy + e * 3, fz - Math.sin(a) * 4, 0.05, 0.25, FOAM);
     spray(fx, fy + 0.8, fz, 6, 5);
-    if (f0) chip(f0, 0.015);
+    each((v) => chip(v, 0.015));
   });
   if (on(W6)) sound('hit_spell', fx, fz, 110, 1);
   // 6.0: two signs, close.
@@ -134,7 +135,7 @@ function tidewyrm() {
   if (on(W9)) {
     card({ tile: 'burst', x: fx, y: fy + 0.8, z: fz, size: 3.5, grow: 1.5, life: 0.5, face: 'camera', color: FOAM, hot: 0.3 });
     spray(fx, fy + 0.8, fz, 30, 8);
-    if (f0) chip(f0, 0.1);
+    each((v) => chip(v, 0.1));
     sound('hit_heavy', fx, fz, 110, 1);
   }
   // 8.0: the wyrm winds round them, takes them; 8.67 it dives.
@@ -162,7 +163,7 @@ function tidewyrm() {
   }
   if (on(W10)) sound('cast_ice', fx, fz, 120, 1);
   if (on(W11)) {
-    if (f0) chip(f0, 0.1);
+    each((v) => chip(v, 0.1));
     sound('hit_heavy', fx, fz, 110, 1);
   }
   if (on(W12)) sound('dive', fx, fz, 120, 1);
@@ -219,7 +220,7 @@ function tidewyrm() {
     camAt(px - sx * 3 + qx * 2, up(1.3), pz - cz * 3 + qz * 2, fx, gF + 3, fz, -4);
   }
 }
-defineMove('tidewyrm', 'Tidewyrm', tidewyrm, 11.0, 22, 8);
+defineMove('tidewyrm', 'Tidewyrm', tidewyrm, 11.0, 22, 12);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Black Pyre (shadow).
@@ -284,7 +285,6 @@ function blackpyre() {
   const fy = gF + lifted;
   dark(t < B17 ? lerp(0.3, t < B9 ? 0.7 : 0.82, sm(seg(0, B1))) : 0.82 * (1 - seg(B17 + 0.3, c.dur)), t > 9.2 && t < B10 ? '#1c0410' : SOOT);
   if (t > 0.2 && t < c.dur - 0.3) apart();
-  solo(f0);
   slow(t < B17 ? 0.04 : 0.3);
   stand(c.px, c.pz, c.yaw);
   const px = st.p.x;
@@ -293,7 +293,7 @@ function blackpyre() {
   each((v, i) => {
     if (t >= B18) return;
     if (i === 0) hold(v, fx, fy + (t > B4 ? 0.4 * Math.sin(t * 3) : 0), fz, t > B4 && t < B17, t > B4 ? 3 : 0);
-    else hold(v, v.hx, v.hy, v.hz);
+    else beside(v, fx, fy + (t > B4 ? 0.4 * Math.sin(t * 3 + i) : 0), fz, 3, t > B4 && t < B17, t > B4 ? 3 : 0);
   });
   if (on(0)) {
     act('Spellcast_Raise', B1, true);
@@ -318,7 +318,7 @@ function blackpyre() {
     act('Spellcast_Shoot', 0.6, true);
     flash(0.5);
     hitFx(fx, gF + 1.2, fz, 2.4, PYRE);
-    if (f0) chip(f0, 0.12);
+    each((v) => chip(v, 0.12));
     sound('hit_spell', fx, fz, 28, 1);
   }
   if (t > B1 && t < B2) {
@@ -330,7 +330,7 @@ function blackpyre() {
   if (t > B3 && t < B4 + 0.2) ribbon(13, fx, gF + 1.3, fz, fx + qx * 2.4, gF + 3.2, fz + qz * 2.4, 3.4 * easeOut(seg(B3, B3 + 0.12)), 0.9, 1 - seg(B4, B4 + 0.2), SOOT, sx, 0.2, cz);
   if (on(B3)) {
     wham(1, PYRE);
-    if (f0) chip(f0, 0.08);
+    each((v) => chip(v, 0.08));
     sound('slam', fx, fz, 28, 1);
   }
   // 2.33: up into the sky, a violet trail after them.
@@ -355,7 +355,7 @@ function blackpyre() {
   }
   if (on(B7)) {
     hitFx(fx, fy + 0.8, fz, 2, PYRE);
-    if (f0) chip(f0, 0.08);
+    each((v) => chip(v, 0.08));
     sound('hit_heavy', fx, fz, 28, 1);
   }
   // 6.0: the field erupts, pillar after pillar of pink fire.
@@ -518,4 +518,4 @@ function blackpyre() {
     camAt(X(-5, 0.8), up(1.4), Z(-5, 0.8), X(D), g + 4, Z(D), -10);
   }
 }
-defineMove('blackpyre', 'Black Pyre', blackpyre, 15.7, 22, 8);
+defineMove('blackpyre', 'Black Pyre', blackpyre, 15.7, 22, 12);

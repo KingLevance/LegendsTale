@@ -1,6 +1,7 @@
 /* The scythe's Crimson Requiem and the Demon Sword's three moves (Blood Eclipse, Rend Reality, Heavenbreak), each a
    scene of this game's own making with the caster in it throughout. See moves.ts for how a move reads. */
-import { act, apart, AX, AZ, beats, blaze, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, streak, stand, tumble, up, vx, vz, X, Z } from './cutaway';
+import { act, apart,
+  beside, AX, AZ, beats, blaze, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, streak, stand, tumble, up, vx, vz, X, Z } from './cutaway';
 import { defineMove, gather, gy, hitFx, shock, wham } from './moves';
 import { floor } from './spells';
 
@@ -76,7 +77,6 @@ function harvest() {
     t >= H10 && t < H16 ? '#05081a' : WINE,
   );
   if (t > 0.25 && t < c.dur - 0.4) apart();
-  solo(f0);
   blaze(1);
   slow(t < H16 ? 0.03 : lerp(0.12, 0.6, seg(H16 + 0.3, c.dur)));
 
@@ -113,8 +113,8 @@ function harvest() {
     if (i === 0) {
       const jolt = t > H15 ? (rnd(Math.floor(t * 20), 4) - 0.5) * 0.3 : 0;
       hold(v, fx + jolt, fy, fz, t > 0.45 && t < H2, t > H2 ? 0.6 + (t > H13 ? 3 : 0) : 0);
-    } else if (t < H9) hold(v, v.hx, v.hy, v.hz);
-    else hold(v, v.hx, v.hy + 1.5 * easeOut(seg(H9, H9 + 0.3)), v.hz, false, 0.5 + i * 0.2);
+    } else if (t < H9) beside(v, fx, fy, fz, 3);
+    else beside(v, fx, fy + 1.5 * easeOut(seg(H9, H9 + 0.3)), fz, 3, false, 0.5 + i * 0.2);
   });
   const hitFoe = (k: number, size = 2) => {
     if (f0) chip(f0, k);
@@ -362,7 +362,7 @@ function harvest() {
     key(4.5, '#ffe0e6');
   }
 }
-defineMove('harvest', 'Crimson Requiem', harvest, 10.0, 16, 7);
+defineMove('harvest', 'Crimson Requiem', harvest, 10.0, 16, 10);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The Demon Sword.

@@ -1,6 +1,7 @@
 /* The great spells, second telling (see spellcuts3.ts): Gravemoon, Skyfang Drake and Abyss Orbs, each a long scene of
    this game's own making with the caster in it throughout. */
-import { act, apart, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
+import { act, apart,
+  beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
 import { defineMove, gy, hitFx, wham } from './moves';
 import { fires, floor, jolt } from './spells';
 
@@ -71,7 +72,6 @@ function gravemoon() {
   const fy = t < G2 ? ground(fx0, fz0) : t < G5 ? gF + 0.6 : t < G20 ? mY : gF + 20 * (1 - easeIn(seg(G20, G21 + 0.3)));
   dark(t < G19 ? (t > G6 && t < G7 ? 0.97 : 0.35 + 0.3 * seg(G5, G8)) : 0.5 * (1 - seg(G20, c.dur)), DUSK);
   if (t > 0.2 && t < c.dur - 0.3) apart();
-  solo(f0);
   slow(t < G19 ? 0.04 : 0.3);
   // The caster: crouch; the dash; stand; the leap up to the moon; down.
   const aX = fx0 - sx * 1.5;
@@ -87,7 +87,7 @@ function gravemoon() {
   each((v, i) => {
     if (t >= G21) return;
     if (i === 0) hold(v, lerp(fx0, fx, t < G5 ? thrown : 1), fy, lerp(fz0, fz, t < G5 ? thrown : 1), t > G2, t > G2 ? 1 : 0, t > G7 && t < G20 ? 0 : 1);
-    else hold(v, v.hx, v.hy, v.hz);
+    else beside(v, lerp(fx0, fx, t < G5 ? thrown : 1), fy, lerp(fz0, fz, t < G5 ? thrown : 1), 2.5, t > G2, t > G2 ? 1 : 0, t > G7 && t < G20 ? 0 : 1);
   });
   const hand = { x: px + sx * 0.45 + qx * 0.3, y: up(0.55), z: pz + cz * 0.45 + qz * 0.3 };
   // 0–1.33: crouched, lightning at the hand; the dash strike.
@@ -111,7 +111,7 @@ function gravemoon() {
     act('1H_Melee_Attack_Stab', 0.6, true);
     flash(0.8);
     jolt(fx0, ground(fx0, fz0) + 1.2, fz0, 1.6, 1);
-    if (f0) chip(f0, 0.12);
+    each((v) => chip(v, 0.12));
     sound('hit_spell', fx0, fz0, 100, 1);
   }
   // 1.67: stones lift off the ground round them, a white crescent through it; they float until the rush.
@@ -196,7 +196,7 @@ function gravemoon() {
     flash(0.8);
     wham(1.4, BLUE);
     card({ tile: 'burst', x: fx, y: mY - MR, z: fz, size: 10, grow: 1.5, life: 0.5, face: 'camera', color: '#ffffff', hot: 1 });
-    if (f0) chip(f0, 0.12);
+    each((v) => chip(v, 0.12));
     sound('hit_heavy', fx, fz, 150, 1);
     sound('thunder', fx, fz, 150, 1);
   }
@@ -283,7 +283,7 @@ function gravemoon() {
     camAt(px - sx * 4 + qx * 3, ground(px, pz) + 1.8, pz - cz * 4 + qz * 3, lerp(px, fx, 0.5), gF + 0.8, lerp(pz, fz, 0.5), -4);
   }
 }
-defineMove('gravemoon', 'Gravemoon', gravemoon, 17.5, 22, 8);
+defineMove('gravemoon', 'Gravemoon', gravemoon, 17.5, 22, 12);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Skyfang Drake (storm).
@@ -346,7 +346,6 @@ function stormdrake() {
   const bY = gR + 24;
   dark(t < S4 ? 0.45 * seg(0, S1) : t < S5 ? 0.97 : t < S15 ? 0.72 : 0.6 * (1 - seg(S17, c.dur)), STORMY);
   if (t > 0.2 && t < c.dur - 0.3) apart();
-  solo(f0);
   slow(t < S15 ? 0.04 : 0.3);
   // The caster: a step in, the dash, then they stay where it ended.
   const step = t < S1 ? 1.2 * sm(seg(0.4, S1)) : 0;
@@ -365,7 +364,7 @@ function stormdrake() {
   each((v, i) => {
     if (t >= S17) return;
     if (i === 0) hold(v, fx, fy, fz, t > S3, t > S2 && t < S3 ? 3 : 0);
-    else hold(v, v.hx, v.hy, v.hz);
+    else beside(v, fx, fy, fz, 2.6, t > S3, t > S2 && t < S3 ? 3 : 0);
   });
   // 0–1.33: the aura flares; a step in.
   if (on(0)) {
@@ -390,7 +389,7 @@ function stormdrake() {
     card({ tile: 'burst', x: fx0, y: ground(fx0, fz0) + 1.2, z: fz0, size: 4, grow: 1.4, life: 0.3, face: 'camera', color: STORMY, smoke: true });
     hitFx(fx0, ground(fx0, fz0) + 1.2, fz0, 2, SKY_BLUE);
     wham(1, STORMY);
-    if (f0) chip(f0, 0.12);
+    each((v) => chip(v, 0.12));
     sound('hit_heavy', fx0, fz0, 28, 1);
   }
   // The crag they land on.
@@ -578,7 +577,7 @@ function stormdrake() {
     camAt(X(-5, 1), up(1.4), Z(-5, 1), X(D + 2), g + 4, Z(D + 2), -7);
   }
 }
-defineMove('stormdrake', 'Skyfang Drake', stormdrake, 18.0, 22, 8);
+defineMove('stormdrake', 'Skyfang Drake', stormdrake, 18.0, 22, 12);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Abyss Orbs (storm).
@@ -630,7 +629,6 @@ function abyssorbs() {
   const D = Math.max(4, Math.hypot(fx - c.px, fz - c.pz));
   dark(t < O14 ? (t < O8 ? 0.55 : 0.8) * sm(seg(0, 0.4)) : 0.5 * (1 - seg(O16, c.dur)), INK);
   if (t > 0.2 && t < c.dur - 0.3) apart();
-  solo(f0);
   slow(t < O15 ? 0.04 : 0.3);
   stand(c.px, c.pz, c.yaw);
   const px = st.p.x;
@@ -639,7 +637,8 @@ function abyssorbs() {
   const lift = t < O6 + 0.3 ? 0 : 2.2 * easeOut(seg(O6 + 0.3, O6 + 0.5));
   each((v, i) => {
     if (t >= O14) return;
-    hold(v, v.hx, v.hy + lift * (i === 0 ? 1 : 0.6), v.hz, false, t > O9 && t < O14 ? 0.4 : 0);
+    if (i === 0) hold(v, v.hx, v.hy + lift, v.hz, false, t > O9 && t < O14 ? 0.4 : 0);
+    else beside(v, V(0)!.hx, v.hy + lift * 0.8, V(0)!.hz, 4, false, t > O9 && t < O14 ? 0.4 : 0);
   });
   // The orbs: round the caster, out in a spinning ring to the foe, back round the caster.
   const N = 6;
@@ -846,4 +845,4 @@ function abyssorbs() {
     camAt(px + sx * 6 + qx * 1.5, up(1.2), pz + cz * 6 + qz * 1.5, px, up(0.6), pz, -12);
   }
 }
-defineMove('abyssorbs', 'Abyss Orbs', abyssorbs, 14.5, 20, 7.5);
+defineMove('abyssorbs', 'Abyss Orbs', abyssorbs, 14.5, 20, 12);

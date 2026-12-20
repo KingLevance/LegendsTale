@@ -1,7 +1,7 @@
 /* Stormfang (the Twin Fangs) told again at length, as a scene of this game's own making: the knives thrown up to
    catch the lightning, six cuts through the foe faster than sight that draw a star on the ground, and the star paid
    out all at once when the blades are crossed. See moves.ts for how a move reads. */
-import { act, apart, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up } from './cutaway';
+import { act, apart, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up } from './cutaway';
 import { defineMove, hitFx, wham } from './moves';
 import { jolt } from './spells';
 
@@ -57,7 +57,6 @@ function stormfang() {
   const D = Math.max(4, Math.hypot(fx - c.px, fz - c.pz));
   dark(t < F18 ? 0.72 * sm(seg(0, 0.5)) + 0.15 * seg(F5, F6) : 0.5 * (1 - seg(F19, F20)), GLOOM);
   if (t > 0.15 && t < c.dur - 0.3) apart();
-  solo(f0);
   slow(t < F19 ? 0.04 : 0.3);
   // The caster: in place; the first dash to the foe's side; back; the last dash and thrust; stands past them.
   const aX = fx - sx * 1.3 + qx * 1.2;
@@ -79,7 +78,7 @@ function stormfang() {
   const pz = st.p.z;
   each((v, i) => {
     if (t >= F18) return;
-    hold(v, v.hx, v.hy + (i === 0 && t > F16 ? 1.2 * easeOut(seg(F16, F17)) : 0), v.hz, false, t > F12 ? 0.6 : 0);
+    hold(v, v.hx, v.hy + (t > F16 ? (i === 0 ? 1.2 : 0.8) * easeOut(seg(F16, F17)) : 0), v.hz, false, t > F12 ? 0.6 : 0);
   });
   const hand = { x: px + sx * 0.5 + qx * 0.35, y: up(0.62), z: pz + cz * 0.5 + qz * 0.35 };
   if (on(0)) {
@@ -105,7 +104,7 @@ function stormfang() {
   }
   if (on(F2)) act('Throw', 1, true);
   if (on(F2 + 0.4)) {
-    if (f0) chip(f0, 0.08);
+    each((v) => chip(v, 0.08));
     jolt(fx, gF + 1.2, fz, 1.2, 1);
   }
   // 2.0: the face; 2.6: the eye, lit.
@@ -183,14 +182,14 @@ function stormfang() {
     streak(s0X, ground(s0X, s0Z) + 0.3, s0Z, px, ground(px, pz) + 0.3, pz, 0.3, 0.2, '#ff9040');
   }
   if (on(F11 + 0.4)) {
-    if (f0) chip(f0, 0.08);
+    each((v) => chip(v, 0.08));
     hitFx(fx, gF + 1.2, fz, 1.6, FANG);
     sound('hit', fx, fz, 90, 1);
   }
   if (on(F12)) {
     act('Dualwield_Melee_Attack_Chop', 0.6, true);
     for (let i = 0; i < 4; i++) streak(fx - qx * 3 + sx * (i - 1.5) * 0.4, gF + 3 - i * 0.3, fz - qz * 3 + cz * (i - 1.5) * 0.4, fx + qx * 3, gF - 0.2 + i * 0.4, fz + qz * 3, 0.15, 0.3, '#ffffff');
-    if (f0) chip(f0, 0.08);
+    each((v) => chip(v, 0.08));
     sound('swing_heavy', fx, fz, 90, 1);
   }
   if (t > F13 && t < F14) for (let i = 0; i < 4; i++) {
@@ -221,7 +220,7 @@ function stormfang() {
   if (on(F16)) {
     flash(0.6);
     wham(1.3, FANG);
-    if (f0) chip(f0, 0.1);
+    each((v) => chip(v, 0.1));
     sound('hit_spell', fx, fz, 120, 1);
   }
   if (t > F16 && t < F19) {
@@ -292,4 +291,4 @@ function stormfang() {
     camAt(px + sx * 6 + qx * 4, up(1.4), pz + cz * 6 + qz * 4, lerp(px, fx, 0.5), gF + 1, lerp(pz, fz, 0.5), -4);
   }
 }
-defineMove('stormfang', 'Stormfang', stormfang, 14.8, 16, 7);
+defineMove('stormfang', 'Stormfang', stormfang, 14.8, 16, 10);

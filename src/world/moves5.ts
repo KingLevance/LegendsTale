@@ -2,7 +2,8 @@
    which the caster rides a titan's brow up out of the earth and brings a fist of rock down with a swing of the staff;
    and Heavenpiercer (the Dawnstring Bow), in which one arrow opens three rings in the sky and a second is sent
    through them. See moves.ts for how a move reads. */
-import { act, apart, beats, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
+import { act, apart,
+  beside, beats, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
 import { defineMove, gy, hitFx } from './moves';
 
 const TAU = Math.PI * 2;
@@ -70,7 +71,6 @@ function colossus() {
   const rise = t < K13 ? easeOut(seg(K4 - 0.3, K5 + 0.3)) : 1 - sm(seg(K13, K14));
   dark(t < K12 ? 0.35 + 0.35 * seg(K3, K4) : 0.5 * (1 - seg(K13, c.dur)), LOAM);
   if (t > 0.2 && t < c.dur - 0.3) apart();
-  solo(f0);
   slow(t < K13 ? 0.04 : 0.3);
   // The caster: the lunge, then up on the titan's brow, and down again at the end.
   const lunge = t < K2 ? 1.2 * easeOut(seg(0, K1)) : 1.2;
@@ -80,7 +80,7 @@ function colossus() {
   each((v, i) => {
     if (t >= K13) return;
     if (i === 0) hold(v, fx, fy, fz, t > K2, t > K2 ? 1.5 : 0);
-    else hold(v, v.hx, v.hy, v.hz);
+    else beside(v, fx, fy, fz, 3, t > K2, t > K2 ? 1.5 : 0);
   });
   // The titan under the caster's feet, facing the foe.
   const tx0 = X(lunge) - sx * R * 0.2;
@@ -98,7 +98,7 @@ function colossus() {
   if (on(K1)) {
     flash(0.7);
     hitFx(fx0, ground(fx0, fz0) + 1.2, fz0, 2, AMBER_CORE);
-    if (f0) chip(f0, 0.1);
+    each((v) => chip(v, 0.1));
     sound('hit_heavy', fx0, fz0, 100, 1);
   }
   if (on(K2)) sound('cast_wind', fx, fz, 100, 1);
@@ -217,7 +217,7 @@ function colossus() {
     camAt(px - sx * 5 + qx * 1.5, g0 + 2, pz - cz * 5 + qz * 1.5, fx, gF + 4, fz, -4);
   }
 }
-defineMove('colossus', 'Colossus', colossus, 15.3, 20, 8);
+defineMove('colossus', 'Colossus', colossus, 15.3, 20, 11);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Dawnstring Bow: Heavenpiercer.
@@ -269,7 +269,6 @@ function heavenpiercer() {
   const D = Math.max(4, Math.hypot(fx - c.px, fz - c.pz));
   dark(t < A12 ? 0.3 + 0.45 * seg(A2, A4) : 0.6 * (1 - seg(A13, c.dur)), NIGHT);
   if (t > 0.2 && t < c.dur - 0.3) apart();
-  solo(f0);
   slow(t < A13 ? 0.04 : 0.3);
   stand(c.px, c.pz, c.yaw);
   const px = st.p.x;
@@ -296,7 +295,7 @@ function heavenpiercer() {
   // 2.0: dark fire on the foe.
   if (on(A2)) {
     act('Ranged_Bow_Draw', 0.5, true);
-    if (f0) chip(f0, 0.1);
+    each((v) => chip(v, 0.1));
     sound('cast_dark', fx, fz, 100, 1);
   }
   if (t > A2 && t < A5 && Math.floor(t * 30) % 2 === 0) {
@@ -403,4 +402,4 @@ function heavenpiercer() {
     camAt(px - sx * 4 + qx * 2.5, up(1.2), pz - cz * 4 + qz * 2.5, fx, gF + 2, fz, -4);
   }
 }
-defineMove('heavenpiercer', 'Heavenpiercer', heavenpiercer, 10.1, 24, 8);
+defineMove('heavenpiercer', 'Heavenpiercer', heavenpiercer, 10.1, 24, 11);

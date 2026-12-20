@@ -27,11 +27,15 @@ const RETURN = 0.75;
 // A soft shell: bright where it faces you (a beam's core) or at its rim (a dome, a halo's edge). A beam is a tube, and
 // looked at from one end (as you see your own, from behind your shoulder) no part of a tube faces you: `uAxial` is how
 // bright it stays all the same when you look along it.
+// It isn't still: energy runs through it, a flowing grain of brighter and darker, with white-hot veins where the
+// flow folds (noise in the shape's own space, so it's as coarse on a dome as on an orb).
 const SOFT_VERT = `
 varying vec3 vN;
 varying vec3 vV;
 varying vec3 vA;
+varying vec3 vP;
 void main() {
+  vP = position;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vN = normalize(normalMatrix * normal);
   vA = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));
@@ -44,19 +48,41 @@ uniform float uAlpha;
 uniform float uPow;
 uniform float uRim;
 uniform float uAxial;
+uniform float uTime;
+uniform float uFlow;
 varying vec3 vN;
 varying vec3 vV;
 varying vec3 vA;
+varying vec3 vP;
+float hash3(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float noise3(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash3(i + vec3(0.0, 1.0, 0.0)), hash3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+             mix(mix(hash3(i + vec3(0.0, 0.0, 1.0)), hash3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash3(i + vec3(0.0, 1.0, 1.0)), hash3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
 void main() {
   vec3 v = normalize(vV);
   float f = abs(dot(normalize(vN), v));
   float a = mix(pow(f, uPow), pow(1.0 - f, 2.2) * 1.4, uRim);
   a = max(a, uAxial * smoothstep(0.6, 0.95, abs(dot(normalize(vA), v))));
-  gl_FragColor = vec4(uColor * 1.5, a * uAlpha);
+  vec3 q = vP * 2.6 + vec3(0.0, -uTime * 1.3, uTime * 0.4);
+  float n = noise3(q) * 0.65 + noise3(q * 2.3 + vec3(uTime * 0.7, 0.0, 0.0)) * 0.35;
+  float vein = 1.0 - smoothstep(0.0, 0.07, abs(n - 0.5));
+  a *= mix(1.0, 0.45 + 1.1 * n + 0.9 * vein, uFlow);
+  vec3 col = mix(uColor * 1.5, vec3(1.6), vein * 0.55 * uFlow);
+  gl_FragColor = vec4(col, a * uAlpha);
 }`;
+/** The clock every soft shell's flow runs on (shared: set once a frame, wherever one is coloured). */
+const SOFT_TIME = { value: 0 };
 function softMat(rim: number, pow = 1.4, axial = 0) {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color() }, uAlpha: { value: 1 }, uPow: { value: pow }, uRim: { value: rim }, uAxial: { value: axial } },
+    uniforms: { uColor: { value: new THREE.Color() }, uAlpha: { value: 1 }, uPow: { value: pow }, uRim: { value: rim }, uAxial: { value: axial }, uTime: SOFT_TIME, uFlow: { value: 1 } },
     vertexShader: SOFT_VERT,
     fragmentShader: SOFT_FRAG,
     transparent: true,
@@ -69,6 +95,7 @@ function softMat(rim: number, pow = 1.4, axial = 0) {
 /** One of each kind of glow a special move is drawn with, for the scene to ready before a fight (see prewarm). */
 export const warmCutMaterials = (): THREE.Material[] => [softMat(0), softMat(1)];
 const setSoft = (m: THREE.ShaderMaterial, color: THREE.ColorRepresentation, alpha: number) => {
+  SOFT_TIME.value = (performance.now() * 0.001) % 1000;
   (m.uniforms.uColor.value as THREE.Color).set(color);
   m.uniforms.uAlpha.value = alpha;
 };
@@ -574,8 +601,10 @@ function build(kind: PropKind): Look {
 
 function orb(): Look {
   const g = new THREE.Group();
-  const coreMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
+  // (Its heart is light, not a ball: bright through and soft at the edge, and seething.)
+  const coreMat = softMat(0, 0.35);
   const core = new THREE.Mesh(SPHERE, coreMat);
+  core.renderOrder = 5;
   const haloMat = softMat(0, 1.1);
   const halo = new THREE.Mesh(SPHERE, haloMat);
   halo.renderOrder = 4;
@@ -589,8 +618,7 @@ function orb(): Look {
     pose(pr, t, camera) {
       core.position.set(pr.x, pr.y, pr.z);
       core.scale.setScalar(pr.r * 0.55);
-      coreMat.color.set(pr.color).lerp(WHITE, 0.75);
-      coreMat.opacity = pr.a;
+      setSoft(coreMat, c.set(pr.color).lerp(WHITE, 0.7), pr.a);
       halo.position.copy(core.position);
       halo.scale.setScalar(pr.r);
       setSoft(haloMat, pr.color, pr.a);
@@ -920,7 +948,8 @@ function tome(): Look {
     pose(pr, t, camera, cut) {
       book.position.set(pr.x, pr.y, pr.z);
       book.scale.setScalar(pr.r);
-      book.rotation.set(0, cut.yaw + Math.PI / 2, 0);
+      // (`k` set: hung face down over those below it, so it shuts down on them like a pair of jaws.)
+      book.rotation.set(pr.k > 0.5 ? Math.PI : 0, cut.yaw + Math.PI / 2, 0);
       const shut = (1 - pr.h) * (Math.PI / 2) * 0.98;
       left.rotation.z = -shut;
       right.rotation.z = shut;

@@ -1,6 +1,7 @@
 /* The great spells, second telling (see spellcuts3.ts): Skyfall Spiral, Twin Thunderfangs and Genesis, each a scene
    of this game's own making with the caster in it throughout. */
-import { act, apart, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
+import { act, apart,
+  beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
 import { defineMove, gy, hitFx, wham } from './moves';
 import { floor, jolt } from './spells';
 
@@ -90,7 +91,6 @@ function skyspiral() {
   const cZ = fz1 - cz * 1.5;
   dark(t < W19 ? 0.45 * sm(seg(0, W1)) + 0.15 * seg(W4, W5) : 0.6 * (1 - seg(W21, c.dur)), HAZE);
   if (t > 0.2 && t < c.dur - 0.3) apart();
-  solo(f0);
   slow(t < W20 ? 0.04 : 0.3);
   // The caster: stand; the strike; the drill flies; stands for the sphere; and after.
   const carry = easeIn(seg(W5, W6));
@@ -121,7 +121,7 @@ function skyspiral() {
   each((v, i) => {
     if (t >= W19) return;
     if (i === 0) hold(v, fx, fy, fz, t > W4, t > W15 ? 4 : t > W4 ? 1 : 0);
-    else hold(v, v.hx, v.hy, v.hz);
+    else beside(v, fx, fy, fz, 2.2, t > W4, t > W15 ? 4 : t > W4 ? 1 : 0);
   });
   // 0–0.85: the aura; 0.85: the cloak bursts out round them, and stays.
   if (on(0)) {
@@ -148,12 +148,12 @@ function skyspiral() {
   if (t > W2 && t < W3 + 0.2) ribbon(13, px, up(0.5), pz, px + qx * 1.6, up(0.4), pz + qz * 1.6, -5.5 * easeOut(seg(W2, W2 + 0.4)), 0.6, 1 - seg(W3, W3 + 0.2), SKY_CORE);
   if (on(W2 + 0.3)) {
     hitFx(fx0, ground(fx0, fz0) + 1.2, fz0, 1.6, SKY);
-    if (f0) chip(f0, 0.08);
+    each((v) => chip(v, 0.08));
     sound('hit', fx0, fz0, 90, 1);
   }
   if (on(W3)) {
     flash(0.7);
-    if (f0) chip(f0, 0.06);
+    each((v) => chip(v, 0.06));
     sound('hit_heavy', fx0, fz0, 90, 1);
   }
   // 3.5: the drill; it goes through them and carries them off in a white wake.
@@ -172,7 +172,7 @@ function skyspiral() {
   if (on(W5)) {
     wham(1, SKY);
     hitFx(fx0, ground(fx0, fz0) + 1.2, fz0, 2.2, CLOAK);
-    if (f0) chip(f0, 0.1);
+    each((v) => chip(v, 0.1));
     sound('slam', fx0, fz0, 100, 1);
   }
   // The crag they're driven into.
@@ -183,13 +183,13 @@ function skyspiral() {
     shake(0.9);
     card({ tile: 'puff', x: crX, y: g1 + 2, z: crZ, size: 7, grow: 1.5, life: 1.2, face: 'camera', color: '#a09890', smoke: true });
     sparks(crX, g1 + 2, crZ, 24, 8, { life: 1, size: 0.6, color: '#8a8070', fadeTo: '#4a4440', gravity: 8, drag: 1 });
-    if (f0) chip(f0, 0.1);
+    each((v) => chip(v, 0.1));
     sound('explosion', crX, crZ, 110, 1);
   }
   // 7.5: hit lines; 7.8: the sphere forms; 8.15 flash; it stays in the hand until it goes in.
   if (on(W7 + 1)) {
     hitFx(fx, fy + 0.4, fz, 1.6, SKY_CORE);
-    if (f0) chip(f0, 0.06);
+    each((v) => chip(v, 0.06));
   }
   const hand = { x: px + sx * 0.55 + qx * 0.3, y: up(0.72), z: pz + cz * 0.55 + qz * 0.3 };
   if (on(W8)) {
@@ -232,7 +232,7 @@ function skyspiral() {
     act('Unarmed_Melee_Attack_Punch_A', 0.6, true);
     flash(0.8);
     wham(1.3, SKY);
-    if (f0) chip(f0, 0.12);
+    each((v) => chip(v, 0.12));
     sound('hit_spell', fx, fz, 120, 1);
     sound('cast_wind', fx, fz, 120, 1);
   }
@@ -248,7 +248,7 @@ function skyspiral() {
     floor('ripples', fx, fz, 6, 1.2, { grow: 2.5, color: '#b0a898', hot: 0.2 });
     floor('ring', fx, fz, 4, 0.9, { grow: 3, color: SKY_CORE, hot: 0.6 });
     shake(1.2);
-    if (f0) chip(f0, 0.1);
+    each((v) => chip(v, 0.1));
     sound('slam', fx, fz, 140, 1);
   }
   if (t > W19 && t < W20 + 0.5) {
@@ -319,7 +319,7 @@ function skyspiral() {
     camAt(px - qx * 7 - sx * 2, g1 + 1.6, pz - qz * 7 - cz * 2, lerp(px, fx, 0.5), g1 + 1, lerp(pz, fz, 0.5), -6);
   }
 }
-defineMove('skyspiral', 'Skyfall Spiral', skyspiral, 17.8, 20, 8);
+defineMove('skyspiral', 'Skyfall Spiral', skyspiral, 17.8, 20, 12);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Twin Thunderfangs (storm).
@@ -366,7 +366,6 @@ function thunderfang() {
   const D = Math.max(4, Math.hypot(fx - c.px, fz - c.pz));
   dark(t < T2 ? 0.3 : t < T10 ? 0.88 : 0.88 * (1 - seg(T10, c.dur)), MURK);
   if (t > 0.15 && t < c.dur - 0.3) apart();
-  solo(f0);
   slow(t < T10 ? 0.04 : 0.3);
   // The caster: the dash; at the foe; the leap and dive; lands beyond.
   const aX = fx - sx * 1.4;
@@ -387,7 +386,7 @@ function thunderfang() {
   // The foe: held in the storm, then out of the smoke at T10.
   each((v, i) => {
     if (t >= T10) return;
-    hold(v, v.hx, v.hy + (i === 0 && t > T3 ? 0.4 + 0.15 * Math.sin(t * 40) : 0), v.hz, false, 0);
+    hold(v, v.hx, v.hy + (t > T3 ? 0.4 + 0.15 * Math.sin(t * 40 + i) : 0), v.hz, false, 0);
   });
   // The blades in both hands, all the way through.
   const hands = [-1, 1].map((s) => ({ x: px + sx * 0.35 + qx * 0.4 * s, y: up(0.55), z: pz + cz * 0.35 + qz * 0.4 * s }));
@@ -404,7 +403,7 @@ function thunderfang() {
     act('Dualwield_Melee_Attack_Stab', 0.6, true);
     flash(0.9);
     jolt(fx, gF + 1.2, fz, 2, 1);
-    if (f0) chip(f0, 0.12);
+    each((v) => chip(v, 0.12));
     sound('hit_spell', fx, fz, 100, 1);
   }
   // 1.0: the storm of lines round the foe.
@@ -415,7 +414,7 @@ function thunderfang() {
     bolt(fx + Math.cos(a) * r, gF + rnd(i, 4) * 4, fz + Math.sin(a) * r, fx + Math.cos(b) * r, gF + rnd(i, 5) * 4, fz + Math.sin(b) * r, 0.05, 0.25, i % 3 ? '#ffffff' : BOLT_BLUE);
   });
   if (t > T3 && t < T4 && Math.floor(t * 10) % 2 === 0) {
-    if (f0) chip(f0, 0.03);
+    each((v) => chip(v, 0.03));
   }
   if (on(T3)) {
     act('Dualwield_Melee_Attack_Chop', 0.8, true);
@@ -518,7 +517,7 @@ function thunderfang() {
     camAt(lX - sx * 4 - qx * 3, gF + 1.6, lZ - cz * 4 - qz * 3, lerp(lX, fx, 0.5), gF + 0.8, lerp(lZ, fz, 0.5), -6);
   }
 }
-defineMove('thunderfang', 'Twin Thunderfangs', thunderfang, 7.9, 20, 7);
+defineMove('thunderfang', 'Twin Thunderfangs', thunderfang, 7.9, 20, 11);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Genesis (light).
@@ -571,7 +570,6 @@ function genesis() {
   const STAR = gF + 70; // where the foe ends up
   dark(t < N15 ? 0.85 * sm(seg(0, 1)) : 0.85 * (1 - seg(N15, c.dur)), BEFORE);
   if (t > 0.2 && t < c.dur - 0.3) apart();
-  solo(f0);
   slow(0.03);
   stand(c.px, c.pz, c.yaw);
   const px = st.p.x;
@@ -580,7 +578,7 @@ function genesis() {
   each((v, i) => {
     if (t >= N14) return;
     if (i === 0) hold(v, fx, fy, fz, t > N8, t > N8 ? 2 : 0, t > N10 + 0.4 && t < N14 ? 0 : 1);
-    else hold(v, v.hx, v.hy, v.hz);
+    else beside(v, fx, fy, fz, 3, t > N8, t > N8 ? 2 : 0, t > N10 + 0.4 && t < N14 ? 0 : 1);
   });
   // 0–1.9: violet flares whip round the caster.
   if (on(0)) {
@@ -726,4 +724,5 @@ function genesis() {
     camAt(px - sx * 3.5 + qx * 1.2, up(0.5), pz - cz * 3.5 + qz * 1.2, px + sx * 4, up(4), pz + cz * 4, 6);
   }
 }
-defineMove('genesis', 'Genesis', genesis, 36.0, 22, 9);
+// (Played at 1.25 times its reference's pace: 28.8 s.)
+defineMove('genesis', 'Genesis', genesis, 36.0, 22, 14, 24, false, 1.25);
