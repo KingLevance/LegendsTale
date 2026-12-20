@@ -87,15 +87,15 @@ function skyspiral() {
   slow(t < W20 ? 0.04 : 0.3);
   // The caster: stand; the strike; the drill flies; stands for the sphere; and after.
   const carry = easeIn(seg(W5, W6));
-  if (t < W2) stand(c.px, c.pz, c.yaw);
-  else if (t < W4) {
-    const k = easeOut(seg(W2, W2 + 0.3));
-    stand(lerp(c.px, fx0 - sx * 1.4, k), lerp(c.pz, fz0 - cz * 1.4, k), c.yaw);
+  // Dash in, strike, punch the drill into them, then sprint after them across the field.
+  const sX = fx0 - sx * 1.4;
+  const sZ = fz0 - cz * 1.4;
+  if (t < W5 + 0.15) {
+    const k = sm(seg(W1 + 0.25, W2));
+    stand(lerp(c.px, sX, k), lerp(c.pz, sZ, k), c.yaw);
   } else if (t < W8) {
-    const d = t < W5 ? -1.4 - 3 * (1 - easeIn(seg(W4, W5))) : -1.2;
-    const bx = lerp(fx0, fx1, carry) + sx * d;
-    const bz = lerp(fz0, fz1, carry) + cz * d;
-    stand(bx, bz, c.yaw, 0.9);
+    const k = sm(seg(W5 + 0.15, W7));
+    stand(lerp(sX, cX, k), lerp(sZ, cZ, k), c.yaw);
   } else stand(cX, cZ, c.yaw);
   const px = st.p.x;
   const pz = st.p.z;
@@ -141,9 +141,9 @@ function skyspiral() {
   }
   if (t > W1 && t < W21) {
     const burst = t < W1 + 0.4 ? 1 + 0.8 * (1 - seg(W1, W1 + 0.4)) : 1;
-    const drilling = t > W4 && t < W8;
-    prop(4, 'twister', px, st.p.y + (drilling ? 0.2 : 0), pz, 1.3 * burst, (drilling ? 0.35 : 0.7) * (1 - seg(W21 - 0.4, W21)), CLOAK).h = 2.8;
+    prop(4, 'twister', px, st.p.y, pz, 1.3 * burst, 0.6 * (1 - seg(W21 - 0.4, W21)), CLOAK).h = 2.8;
   }
+  if (on(W1 + 0.25)) act('Running_B', W2 - W1 - 0.25);
   // 2.15: the spinning strike; 3.15 white.
   if (on(W2)) {
     act('2H_Melee_Attack_Spin', 0.9, true);
@@ -160,19 +160,20 @@ function skyspiral() {
     each((v) => chip(v, 0.06));
     sound('hit_heavy', fx0, fz0, 90, 1);
   }
-  // 3.5: the drill; it goes through them and carries them off in a white wake.
+  // 3.5: a punch drives a drill of wind into them; it carries them off in a white wake, the caster sprinting after.
   if (on(W4)) {
-    act('Jump_Idle', 3, true);
+    act('Unarmed_Melee_Attack_Punch_B', 0.8, true);
     lines(0.8);
     sound('dive', px, pz, 100, 1);
   }
-  if (t > W4 && t < W8) {
-    drill(px + sx * 0.6, up(0.4), pz + cz * 0.6, sx, cz, 1 + 0.3 * Math.sin(t * 9), 0.9);
-    if (t > W5) {
+  if (on(W5 + 0.15)) act('Running_B', W7 - W5 - 0.15);
+  if (t > W4 && t < W7) {
+    const grow = easeOut(seg(W4, W4 + 0.3)) * (1 - seg(W7 - 0.3, W7));
+    drill(fx - sx * 0.5, fy, fz - cz * 0.5, sx, cz, (0.8 + 0.2 * Math.sin(t * 9)) * grow, 0.9 * grow);
+    if (t > W5 && t < W6) {
       if (Math.floor(t * 30) % 2 === 0) {
         const j = Math.floor(t * 30);
         card({ tile: 'puff', x: fx + qx * (rnd(j, 31) - 0.5) * 2, y: ground(fx, fz) + 0.5, z: fz + qz * (rnd(j, 31) - 0.5) * 2, size: 2.2, grow: 2.2, life: 1.1, vy: 1.5, face: 'camera', color: '#b8ae9c', smoke: true, alpha: 0.7 });
-        card({ tile: 'ring', x: px, y: st.p.y + 0.8, z: pz, size: 1.6, grow: 2.4, life: 0.3, face: 'camera', color: SKY_CORE, hot: 0.6, alpha: 0.6 });
       }
       if (Math.floor(t * 20) % 2 === 0) sparks(fx, ground(fx, fz) + 0.2, fz, 4, 5, { life: 0.6, size: 0.4, color: '#c8c0b0', fadeTo: '#7a7060', gravity: 4, drag: 2 });
     }
@@ -196,7 +197,9 @@ function skyspiral() {
     sound('explosion', fx1, fz1, 110, 1);
   }
   // 7.5: hit lines; 7.8: the sphere forms; 8.15 flash; it stays in the hand until it goes in.
-  if (on(W7 + 1)) {
+  if (on(W7 + 0.1)) act('Unarmed_Melee_Attack_Punch_A', 0.7, true);
+  if (on(W7 + 0.35)) {
+    shake(0.5);
     hitFx(fx, fy + 0.4, fz, 1.6, SKY_CORE);
     each((v) => chip(v, 0.06));
   }
@@ -302,14 +305,15 @@ function skyspiral() {
   } else if (t < W4) {
     camAt(px - qx * 4.5 - sx * 1.5, up(0.9), pz - qz * 4.5 - cz * 1.5, lerp(px, fx0, 0.5), up(0.5), lerp(pz, fz0, 0.5), -8);
   } else if (t < W5) {
-    // From behind the drill, down the line it flies.
-    camAt(px - sx * 3.2, up(0.7), pz - cz * 3.2, fx0, ground(fx0, fz0) + 1, fz0, 4);
+    // Over the caster's shoulder: the punch, the drill boring into them.
+    camAt(px - sx * 3.2 + qx * 1.4, up(1), pz - cz * 3.2 + qz * 1.4, fx0, ground(fx0, fz0) + 1, fz0, 0);
   } else if (t < W6 - 0.4) {
     // Running alongside: the drill driving them across the field, the dust boiling up behind.
-    camAt(fx - sx * 2.5 + qx * 6.5, fy + 1.4, fz - cz * 2.5 + qz * 6.5, fx - sx * 0.8, fy, fz - cz * 0.8, -2);
+    camAt(fx - sx * 3 + qx * 4.5, fy + 1.2, fz - cz * 3 + qz * 4.5, fx - sx * 1.5, fy, fz - cz * 1.5, -4);
   } else if (t < W7) {
     camAt(fx1 + sx * 6 - qx * 7, g1 + 2.5, fz1 + cz * 6 - qz * 7, fx1, g1 + 1, fz1, -6);
   } else if (t < W8) {
+    // The caster arrives and puts them into the ground.
     camAt(lerp(px, fx, 0.5) + qx * 5, fy + 1.4, lerp(pz, fz, 0.5) + qz * 5, lerp(px, fx, 0.5), fy + 0.3, lerp(pz, fz, 0.5), -6);
   } else if (t < W10) {
     // The sphere forming, over the caster's shoulder (the foe beyond, not in the lens).

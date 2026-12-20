@@ -318,7 +318,6 @@ function stormdrake() {
   const S7 = 6.0; // the arm up: lightning into it
   const S8 = 7.67; // the drake's head
   const S9 = 9.0; // two drakes round the ball
-  const S10 = 12.0; // the face
   const S11 = 13.0; // the arm comes down
   const S12 = 13.67; // they dive
   const S13 = 14.93; // whiteout
@@ -566,11 +565,12 @@ function stormdrake() {
     const hx = bX + Math.cos(s) * BALL * 1.5;
     const hz = bZ + Math.sin(s) * BALL * 1.5;
     camAt(hx + Math.cos(s) * 7, bY + 3, hz + Math.sin(s) * 7, hx, bY + 1, hz, -12);
-  } else if (t < S10) {
-    // The two of them round the ball.
-    camAt(bX - sx * 34 + qx * 4, bY - 4, bZ - cz * 34 + qz * 4, bX, bY, bZ, -7);
   } else if (t < S11) {
-    camAt(px + sx * 1.7, up(0.74), pz + cz * 1.7, px, up(0.74), pz, -22);
+    // The two of them round the ball, the camera drifting round with them.
+    const a = (seg(S9, S11) - 0.5) * 0.5;
+    const ox = sx * Math.cos(a) - qx * Math.sin(a);
+    const oz = cz * Math.cos(a) - qz * Math.sin(a);
+    camAt(bX - ox * 34 + qx * 4, bY - 4, bZ - oz * 34 + qz * 4, bX, bY, bZ, -7);
   } else if (t < S12) {
     // Pulled out behind the caster: the arm coming down, the ball and both drakes over the field ahead.
     camAt(px - sx * 7 - qx * 4, up(0.2) + 0.6, pz - cz * 7 - qz * 4, lerp(px, bX, 0.6), lerp(up(1), bY, 0.55), lerp(pz, bZ, 0.6), 4);
@@ -625,12 +625,12 @@ function abyssorbs() {
   const O4 = 2.33; // an orb draws out into a staff
   const O5 = 3.0; // the ridge of rock rises
   const O6 = 4.0; // its spikes run at the foe
-  const O7 = 5.0; // the face, an orb beside it
+  const O7 = 5.0; // the caught foes on the spikes, the caster beyond
   const O8 = 6.0; // the staff goes up
   const O9 = 6.67; // lightning leaves it
   const O10 = 7.33; // white
-  const O11 = 7.67; // close: face, hand, face
-  const O12 = 9.67; // the burst from the hand
+  const O11 = 7.67; // lightning winds round the caster as they gather it
+  const O12 = 9.67; // they throw it up into the sky over the foe
   const O13 = 10.67; // from above: it closes on one point
   const O14 = 11.33; // whiteout
   const O15 = 12.0; // the cracked ground from above
@@ -764,6 +764,7 @@ function abyssorbs() {
     sound('thunder', fx, fz, 78, 1);
   }
   if (on(O10)) flash(0.8);
+  if (on(O11)) act('Spellcasting', O12 - O11, true);
   // 7.67–10.33: the lightning winding round the caster, close; the burst from the hand.
   if (t > O11 && t < O13) {
     if (Math.floor(t * 20) % 2 === 0) {
@@ -778,13 +779,15 @@ function abyssorbs() {
     act('Spellcast_Shoot', 0.8, true);
     sound('cast_lightning', px, pz, 58, 1);
   }
-  if (t > O12 && t < O13) {
-    card({ tile: 'flare', x: palm.x, y: palm.y, z: palm.z, size: 2 + 3 * seg(O12, O13), life: 0.1, face: 'camera', color: '#7fd4ff', hot: 1 });
-    if (Math.floor(t * 30) % 2 === 0) {
-      const i = Math.floor(t * 30);
-      const a = rnd(i, 7) * TAU;
-      bolt(palm.x, palm.y, palm.z, palm.x + Math.cos(a) * 3 + sx * 2, palm.y + Math.sin(a) * 2, palm.z + Math.sin(a) * 3 + cz * 2, 0.12, 0.1, '#ffffff');
-    }
+  // 9.67: it leaves the hand in one thick bolt, arcing up to a point high over the foe, where it gathers.
+  const skyY = gF + 16;
+  if (t > O12 && t < O13 + 0.2) {
+    const k = easeOut(seg(O12, O12 + 0.3));
+    const i = Math.floor(t * 30);
+    bolt(palm.x, palm.y, palm.z, lerp(palm.x, fx, k), lerp(palm.y, skyY, k), lerp(palm.z, fz, k), 0.3, 0.08, i % 2 ? '#ffffff' : '#7fd4ff');
+    card({ tile: 'flare', x: palm.x, y: palm.y, z: palm.z, size: 1.6, life: 0.1, face: 'camera', color: '#7fd4ff', hot: 1 });
+    card({ tile: 'flare', x: fx, y: skyY, z: fz, size: 4 + 6 * seg(O12, O13), life: 0.1, face: 'camera', color: '#7fd4ff', hot: 1 });
+    light(fx, skyY, fz, 4, 30, 0.08, '#7fd4ff');
   }
   // 10.67: from above, the lightning closes on one point.
   if (t > O13 && t < O14) {
@@ -827,7 +830,7 @@ function abyssorbs() {
   if (on(O16)) act('Idle', 1, true);
   // The shots.
   if (t < O1) {
-    camAt(px + sx * 2.2 + qx * 0.6, up(0.85), pz + cz * 2.2 + qz * 0.6, px, up(0.75), pz, -14);
+    camAt(px + sx * 3.4 + qx * 1.4, up(1), pz + cz * 3.4 + qz * 1.4, px, up(0.7), pz, -8);
   } else if (t < O2) {
     camAt(px - sx * 3 + qx * 2.2, up(0.7), pz - cz * 3 + qz * 2.2, lerp(px, fx, 0.4), up(0.5), lerp(pz, fz, 0.4), -10);
   } else if (t < O3) {
@@ -843,18 +846,19 @@ function abyssorbs() {
     // Down the line of the spikes, from low.
     camAt(X(-5, -2), g + 2.4, Z(-5, -2), X(D), g + 1.4, Z(D), -7);
   } else if (t < O8) {
-    camAt(px + sx * 1.8 - qx * 0.5, up(0.76), pz + cz * 1.8 - qz * 0.5, px, up(0.74), pz, -22);
+    // Past the foes held up on the spikes, back to the caster with the staff.
+    camAt(fx + sx * 3 - qx * 4, gF + 2.2, fz + cz * 3 - qz * 4, lerp(fx, px, 0.5), gF + 1.8, lerp(fz, pz, 0.5), -4);
   } else if (t < O10) {
     camAt(X(2, -7), g + 0.9, Z(2, -7), X(D * 0.45, 0), g + 2.4, Z(D * 0.45, 0), -4);
   } else if (t < O11) {
     camAt(px - sx * 2.5 + qx * 2, up(1), pz - cz * 2.5 + qz * 2, fx, gF + 1.4, fz, -7);
   } else if (t < O12) {
-    // Face from the side; the hand; face from the front.
-    if (t < 8.33) camAt(px + qx * 1.8 + sx * 0.8, up(0.76), pz + qz * 1.8 + cz * 0.8, px, up(0.72), pz, -20, 0.1);
-    else if (t < 8.67) camAt(palm.x + sx * 1.1 - qx * 0.6, palm.y + 0.3, palm.z + cz * 1.1 - qz * 0.6, palm.x, palm.y, palm.z, -17);
-    else camAt(px + sx * 1.6, up(0.75), pz + cz * 1.6, px, up(0.73), pz, -24, -0.08);
+    // Full figure, circling slowly: the lightning winding round them as they gather it.
+    const a = -0.6 - seg(O11, O12) * 1.2;
+    camAt(px + (sx * Math.cos(a) + qx * Math.sin(a)) * 5, up(1.1), pz + (cz * Math.cos(a) + qz * Math.sin(a)) * 5, px, up(0.7), pz, -6);
   } else if (t < O13) {
-    camAt(px + sx * 2.6 + qx * 0.5, up(0.7), pz + cz * 2.6 + qz * 0.5, px, up(0.7), pz, -12);
+    // Behind them, low: the bolt going up and over to the point above the foe.
+    camAt(px - sx * 4.5 - qx * 2.5, up(0.4), pz - cz * 4.5 - qz * 2.5, lerp(px, fx, 0.45), lerp(up(1), skyY, 0.3), lerp(pz, fz, 0.45), 6);
   } else if (t < O16) {
     // From high above.
     camAt(fx - sx * 1.5, gF + 26, fz - cz * 1.5, fx, gF, fz, -7);
