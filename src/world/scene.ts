@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
-import { SEA_LEVEL } from './arena';
+import { HUB_LANE, SEA_LEVEL } from './arena';
 import type { Arena, Crater } from './arena';
 import { warmFx } from './fxkit';
 import { playSfx, SfxId } from '../audio/sound';
@@ -669,12 +669,19 @@ export class WorldScene {
       this.hubPortal = props.portal;
       this.scene.add(props.group, buildObstacles(arena.obstacles, arena.heightAt, arena.biome).group);
       if (arena.yard) {
-        // The training yard's sanded floor.
+        // The training yard outside town: the ground it stands on, the lane out to it, and its sanded floor.
         const y = arena.yard;
-        const sand = new THREE.Mesh(new THREE.CircleGeometry(y.r + 0.7, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#d8bf8c', roughness: 1 }));
-        sand.position.set(y.x, 0.03, y.z);
-        sand.receiveShadow = true;
-        this.scene.add(sand);
+        const flat = (geo: THREE.BufferGeometry, color: string, x: number, h: number, z: number, rot = 0) => {
+          const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness: 1 }));
+          m.position.set(x, h, z);
+          m.rotation.y = rot;
+          m.receiveShadow = true;
+          this.scene.add(m);
+        };
+        flat(new THREE.CircleGeometry(y.r + 9, 48), pal.groundB, y.x, 0.005, y.z);
+        const L = Math.hypot(y.x, y.z);
+        flat(new THREE.PlaneGeometry(HUB_LANE * 2, L - arena.halfX + 6), pal.groundA, (y.x / L) * (L + arena.halfX - 6) * 0.5, 0.015, (y.z / L) * (L + arena.halfX - 6) * 0.5, Math.atan2(y.x, y.z));
+        flat(new THREE.CircleGeometry(y.r + 0.7, 64), '#d8bf8c', y.x, 0.03, y.z);
       }
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {

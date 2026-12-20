@@ -5,7 +5,7 @@ import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, SPECIALS_READY, SPELLS, ST
 import type { BattleStats } from '../engine/game';
 import { rng } from '../engine/rng';
 import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
-import { Arena, crater, makeBattlefield, makeHub, Obstacle, Station } from './arena';
+import { Arena, crater, keepInHub, makeBattlefield, makeHub, Obstacle, Station } from './arena';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { Input, makeInput } from './input';
 import './arms';
@@ -494,10 +494,10 @@ export function makeHubSim(stats: BattleStats): Sim {
   // The training yard's dummies: a Champion in the middle, soldiers and an archer round it.
   const y = arena.yard;
   if (y) {
-    const kinds: UnitKind[] = ['brute', 'soldier', 'soldier', 'archer', 'soldier'];
+    const kinds: UnitKind[] = ['brute', 'soldier', 'soldier', 'archer', 'soldier', 'soldier', 'archer'];
     kinds.forEach((kind, i) => {
-      const a = i === 0 ? 0 : (i / 4) * Math.PI * 2 + 0.4;
-      const d = i === 0 ? 0 : 3.4;
+      const a = i === 0 ? 0 : (i / 6) * Math.PI * 2 + 0.4;
+      const d = i === 0 ? 0 : 6;
       const u = spawnUnit(sim, 1, kind, y.x + Math.sin(a) * d, y.z + Math.cos(a) * d, 1);
       u.home = { x: u.x, z: u.z };
       u.yaw = Math.atan2(-y.x, -y.z);
@@ -570,8 +570,8 @@ function coverNear(arena: Arena, x: number, z: number): Obstacle[] {
   // (Nearly always the same field as last time.)
   let g = lastCover && lastCoverOf === all ? lastCover : coverGrids.get(all);
   if (!g || g.n !== all.length) {
-    const hx = arena.halfX + 24;
-    const hz = (arena.round ? arena.halfX : arena.halfZ) + 24;
+    const hx = arena.halfX + (arena.yard ? 40 : 24);
+    const hz = (arena.round ? arena.halfX : arena.halfZ) + (arena.yard ? 40 : 24);
     const cols = Math.ceil((hx * 2) / COVER_CELL);
     const rows = Math.ceil((hz * 2) / COVER_CELL);
     g = { n: all.length, cols, rows, x0: -hx, z0: -hz, cells: Array.from({ length: cols * rows }, () => []) };
@@ -608,8 +608,11 @@ function blocked(arena: Arena, x: number, z: number, radius: number, cover = cov
 
 /** The nearest clear ground to (x, z): nothing should ever be placed inside a rock, where it could neither move nor be hit. */
 function freeSpot(arena: Arena, x: number, z: number, radius: number): { x: number; z: number } {
-  x = Math.min(arena.halfX - 3, Math.max(-arena.halfX + 3, x));
-  z = Math.min(arena.halfZ - 3, Math.max(-arena.halfZ + 3, z));
+  if (arena.round) ({ x, z } = keepInHub(arena, x, z, 3));
+  else {
+    x = Math.min(arena.halfX - 3, Math.max(-arena.halfX + 3, x));
+    z = Math.min(arena.halfZ - 3, Math.max(-arena.halfZ + 3, z));
+  }
   for (let ring = 0; ring < 12; ring++) {
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2 + ring;
@@ -814,14 +817,8 @@ function moveBody(arena: Arena, b: { x: number; z: number }, dx: number, dz: num
   const z0 = b.z;
   let nx = b.x + dx;
   let nz = b.z + dz;
-  if (arena.round) {
-    const d = Math.hypot(nx, nz);
-    const lim = arena.halfX - 2;
-    if (d > lim) {
-      nx *= lim / d;
-      nz *= lim / d;
-    }
-  } else {
+  if (arena.round) ({ x: nx, z: nz } = keepInHub(arena, nx, nz, 2));
+  else {
     nx = Math.min(arena.halfX - 2, Math.max(-arena.halfX + 2, nx));
     nz = Math.min(arena.halfZ - 2, Math.max(-arena.halfZ + 2, nz));
   }
@@ -1317,8 +1314,11 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
     },
     leap(x, z) {
       if (p.down > 0 || p.travel) return;
-      x = Math.max(-sim.arena.halfX + 2, Math.min(sim.arena.halfX - 2, x));
-      z = Math.max(-sim.arena.halfZ + 2, Math.min(sim.arena.halfZ - 2, z));
+      if (sim.arena.round) ({ x, z } = keepInHub(sim.arena, x, z, 2));
+      else {
+        x = Math.max(-sim.arena.halfX + 2, Math.min(sim.arena.halfX - 2, x));
+        z = Math.max(-sim.arena.halfZ + 2, Math.min(sim.arena.halfZ - 2, z));
+      }
       const spot = freeSpot(sim.arena, x, z, PLAYER_RADIUS);
       p.x = spot.x;
       p.z = spot.z;

@@ -100,6 +100,45 @@ export interface Arena {
 /** Where the portal stands beside the contract board, in the board's own frame (art.ts builds it there). */
 export const PORTAL_AT = { x: 5.2, y: 2.1, z: 1.2 };
 
+const HUB_YARD_AT = 52;
+const HUB_YARD_R = 14;
+/** Half the width of the lane out to the yard. */
+export const HUB_LANE = 3.2;
+
+/** Where something may stand in Magacia: in the plaza, down the lane, or in the yard (`m` in from their edges). */
+export function keepInHub(a: Arena, x: number, z: number, m: number): { x: number; z: number } {
+  const R = a.halfX - m;
+  const d = Math.hypot(x, z);
+  if (d <= R) return { x, z };
+  const out = { x: d > 0 ? (x * R) / d : R, z: d > 0 ? (z * R) / d : 0 };
+  const y = a.yard;
+  if (!y) return out;
+  const yr = y.r - Math.min(m, 1);
+  const dy = Math.hypot(x - y.x, z - y.z);
+  if (dy <= yr) return { x, z };
+  const L = Math.hypot(y.x, y.z);
+  const ux = y.x / L;
+  const uz = y.z / L;
+  const along = x * ux + z * uz;
+  const side = -x * uz + z * ux;
+  const W = HUB_LANE - 0.6;
+  if (along >= 0 && along <= L && Math.abs(side) <= W) return { x, z };
+  // (Outside all three: the nearest point of any of them.)
+  const al = Math.max(0, Math.min(L, along));
+  const sd = Math.max(-W, Math.min(W, side));
+  const cands = [out, { x: y.x + ((x - y.x) * yr) / dy, z: y.z + ((z - y.z) * yr) / dy }, { x: ux * al - uz * sd, z: uz * al + ux * sd }];
+  let best = out;
+  let bd = Infinity;
+  for (const c of cands) {
+    const e = Math.hypot(c.x - x, c.z - z);
+    if (e < bd) {
+      bd = e;
+      best = c;
+    }
+  }
+  return best;
+}
+
 /** Magacia: a round plaza with the three shops and the guild's contract board around a fountain. */
 export function makeHub(): Arena {
   const R = 34;
@@ -118,23 +157,28 @@ export function makeHub(): Arena {
   }
   // A ring of crooked wizard houses and towers closes the plaza in.
   const r = rng(7);
+  // The training yard lies just outside town, through a gap in the houses (where the 16th would stand), down a lane.
+  const YA = (15 / 18) * Math.PI * 2 + 0.17;
+  const gap = (a: number) => Math.abs(Math.atan2(Math.sin(a - YA), Math.cos(a - YA)));
   const roofs = ['#d8433a', '#3f7fe0', '#7b4fd0', '#3fae5a', '#e9a23a', '#d85a9a'];
   for (let i = 0; i < 18; i++) {
     const a = (i / 18) * Math.PI * 2 + 0.17;
+    if (i === 15) continue;
     const tower = i % 3 === 0;
     obstacles.push({ kind: tower ? 'tower' : 'house', x: Math.sin(a) * (R + 2.5), z: Math.cos(a) * (R + 2.5), r: 4.2, h: 10, rot: a + Math.PI, s: 0.9 + r() * 0.5, color: roofs[i % roofs.length] });
   }
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + 0.5;
     const d = 26 + r() * 3;
+    if (gap(a) < 0.3) continue;
     obstacles.push({ kind: i % 2 ? 'tree' : 'crystal', x: Math.sin(a) * d, z: Math.cos(a) * d, r: 0.7, h: 4, rot: r() * 6, s: 0.8 + r() * 0.4 });
   }
-  // The training yard, between the arms shop and the tailor's: a sanded ring fenced with posts, open to the plaza.
-  const yard = { x: -13, z: 13, r: 6.5 };
+  // The yard itself: a wide sanded ring fenced with posts, open on the side the lane comes in.
+  const yard = { x: Math.sin(YA) * HUB_YARD_AT, z: Math.cos(YA) * HUB_YARD_AT, r: HUB_YARD_R };
   const open = Math.atan2(-yard.x, -yard.z);
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2;
-    if (Math.abs(Math.atan2(Math.sin(a - open), Math.cos(a - open))) < 0.55) continue;
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    if (Math.abs(Math.atan2(Math.sin(a - open), Math.cos(a - open))) < 0.3) continue;
     obstacles.push({ kind: 'pillar', x: yard.x + Math.sin(a) * (yard.r + 0.4), z: yard.z + Math.cos(a) * (yard.r + 0.4), r: 0.3, h: 1.3, rot: a, s: 0.26 });
   }
   const board = obstacles.find((o) => o.kind === 'board')!;
