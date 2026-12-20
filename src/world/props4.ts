@@ -1,6 +1,6 @@
 // Props for moves that are choreography first: the stroke a blade leaves behind it (a ribbon that follows the path of
-// the swing rather than a card stamped in the air), afterimages of the one moving too fast to follow, and the Pyre
-// Lion. See cutaway.ts for what each kind's numbers mean.
+// the swing rather than a card stamped in the air), afterimages of the one moving too fast to follow, the Pyre
+// Lion and the Pyre Phoenix. See cutaway.ts for what each kind's numbers mean.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -24,6 +24,7 @@ export function lookFor4(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'ribbon') return ribbonLook();
   if (kind === 'echo') return echo();
   if (kind === 'lion') return lion(lent);
+  if (kind === 'phoenix') return phoenix(lent);
   if (kind === 'moon') return moon(lent);
   return lookFor5(kind, lent);
 }
@@ -353,6 +354,167 @@ function lion(lent: Lent): Look {
     },
   };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The Pyre Phoenix.
+
+/** Its body, 1 long from tail root to breast, looking along +z: a long body, a full breast, a neck leaning forward. */
+const PHX_BODY = mergeGeometries([
+  put(ball(0.3), 0, 0, 0, 0, 0, 0, 0.85, 0.8, 1.7),
+  put(ball(0.27), 0, 0.06, 0.32),
+  put(ball(0.14), 0, 0.3, 0.52, 0.5, 0, 0, 1, 1.9, 1),
+])!;
+/** Its head, about the top of the neck: a narrow skull, brows drawn down, and the upper beak, hooked. */
+const PHX_SKULL = mergeGeometries([
+  put(ball(0.14), 0, 0, 0, 0, 0, 0, 0.85, 0.85, 1.15),
+  put(cone(0.065, 0.34, 4), 0, -0.01, 0.1, FWD + 0.28, 0, 0, 1, 1, 0.7),
+  ...[1, -1].map((s) => put(ball(0.06), s * 0.08, 0.07, 0.08, 0, 0, s * 0.4, 1.5, 0.5, 1.7)),
+])!;
+const PHX_JAW = mergeGeometries([put(cone(0.05, 0.24, 4), 0, 0, 0.04, FWD + 0.4, 0, 0, 1, 1, 0.6)])!;
+const PHX_EYES = mergeGeometries([1, -1].map((s) => put(ball(0.035), s * 0.085, 0.03, 0.09, 0, s * 0.4, 0, 1.6, 0.7, 0.8)))!;
+/** One wing, out along +x from the shoulder: two bones and the burning web between them. */
+const PHX_WING = mergeGeometries([
+  put(wedge(0.08, 0.04, 0.8), 0, 0, 0, 0, 0, -FWD),
+  put(wedge(0.04, 0.015, 0.85), 0.78, 0, 0, 0, 0, -FWD - 0.15),
+  put(ball(0.5), 0.62, -0.02, -0.22, 0, 0, 0, 1.3, 0.06, 0.55),
+  put(ball(0.45), 1.22, -0.08, -0.3, 0, 0, -0.12, 0.85, 0.05, 0.65),
+])!;
+const WING_F = 16;
+const PHX_TAIL = 18;
+const PHX_BACK = 12;
+const CREST = 6;
+
+function phoenix(lent: Lent): Look {
+  const g = new THREE.Group();
+  const hide = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#000000', transparent: true, fog: false, side: THREE.DoubleSide });
+  const rimMat = lent.softMat(1.1, 1.6);
+  const hot = new THREE.MeshBasicMaterial({ color: '#fff6d0', transparent: true, fog: false });
+  const fireMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
+  const fireGlow = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.5 });
+  const root = new THREE.Group();
+  const body = new THREE.Mesh(PHX_BODY, hide);
+  const bodyRim = new THREE.Mesh(PHX_BODY, rimMat);
+  bodyRim.scale.setScalar(1.05);
+  const head = new THREE.Group();
+  head.position.set(0, 0.56, 0.66);
+  const hinge = new THREE.Group();
+  hinge.position.set(0, -0.05, 0.05);
+  hinge.add(new THREE.Mesh(PHX_JAW, hide));
+  const crest = new THREE.InstancedMesh(FLAME, fireMat, CREST);
+  head.add(new THREE.Mesh(PHX_SKULL, hide), new THREE.Mesh(PHX_SKULL, rimMat), new THREE.Mesh(PHX_EYES, hot), hinge, crest);
+  const wings: THREE.Group[] = [];
+  const feathers: THREE.InstancedMesh[] = [];
+  const featherGlow: THREE.InstancedMesh[] = [];
+  for (const s of [1, -1]) {
+    const w = new THREE.Group();
+    w.position.set(s * 0.2, 0.14, 0.16);
+    w.scale.x = s;
+    const f = new THREE.InstancedMesh(FLAME, fireMat, WING_F);
+    const fg = new THREE.InstancedMesh(FLAME, fireGlow, WING_F);
+    w.add(new THREE.Mesh(PHX_WING, hide), new THREE.Mesh(PHX_WING, rimMat), f, fg);
+    wings.push(w);
+    feathers.push(f);
+    featherGlow.push(fg);
+    root.add(w);
+  }
+  const tail = new THREE.InstancedMesh(FLAME, fireMat, PHX_TAIL);
+  const tailGlow = new THREE.InstancedMesh(FLAME, fireGlow, PHX_TAIL);
+  const back = new THREE.InstancedMesh(FLAME, fireMat, PHX_BACK);
+  root.add(body, bodyRim, head, tail, tailGlow, back);
+  for (const m of [crest, tail, tailGlow, back, ...feathers, ...featherGlow]) m.frustumCulled = false;
+  root.traverse((o) => (o.renderOrder = 4));
+  const glint = [new CardSprite(), new CardSprite()];
+  const wash = new CardSprite();
+  g.add(root, wash.mesh, glint[0].mesh, glint[1].mesh);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const sc = new THREE.Vector3();
+  const at = new THREE.Vector3();
+  const out = new THREE.Vector3();
+  const tint = new THREE.Color();
+  const flame = (mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, wd: number, len: number) => {
+    at.set(x, y, z);
+    out.set(dx, dy, dz).normalize();
+    q.setFromUnitVectors(UP, out);
+    sc.set(wd, len, wd);
+    m4.compose(at, q, sc);
+    mesh.setMatrixAt(i, m4);
+  };
+  return {
+    obj: g,
+    pose(pr, t, camera, cut) {
+      const dx = pr.tx - pr.x;
+      const dz = pr.tz - pr.z;
+      const yaw = dx * dx + dz * dz > 1e-4 ? Math.atan2(dx, dz) : cut.yaw;
+      const beat = Math.sin(t * 3.4);
+      root.position.set(pr.x, pr.y - beat * 0.05 * pr.r, pr.z);
+      root.rotation.set(-0.08, yaw, 0);
+      root.scale.setScalar(pr.r);
+      // The wings: raised and spread by `k`, beating slow and deep.
+      const lift = 0.12 + 0.45 * pr.k + beat * 0.38 * (1 - 0.5 * pr.k);
+      wings[0].rotation.z = lift;
+      wings[1].rotation.z = lift;
+      head.rotation.set(-0.35 * pr.k + 0.04 * Math.sin(t * 1.9), 0.05 * Math.sin(t * 1.3), 0);
+      hinge.rotation.x = 0.7 * pr.h;
+      tint.set(pr.color);
+      hide.color.copy(tint).multiplyScalar(0.55);
+      hide.emissive.copy(tint).multiplyScalar(0.7);
+      hide.opacity = hot.opacity = pr.a;
+      lent.setSoft(rimMat, c1.set(pr.color).lerp(c2.set('#fff0b0'), 0.45), pr.a * 0.85);
+      fireMat.color.copy(tint).lerp(c2.set('#ffe070'), 0.35 + 0.15 * Math.sin(t * 9));
+      fireMat.opacity = pr.a;
+      fireGlow.color.copy(tint);
+      fireGlow.opacity = pr.a * 0.45;
+      // The feathers of the wings: tongues of flame streaming back from the bones, longest at the tips.
+      for (let i = 0; i < WING_F; i++) {
+        const u2 = i / (WING_F - 1);
+        const lick = 0.82 + 0.18 * Math.sin(t * (8 + (i % 4)) + i * 1.9);
+        const len = (0.45 + 0.8 * u2) * lick;
+        for (let s = 0; s < 2; s++) {
+          flame(feathers[s], i, 0.12 + u2 * 1.5, -0.04 - 0.12 * u2, -0.08, u2 * 0.8, -0.1, -1, 0.2 - 0.06 * u2, len);
+          flame(featherGlow[s], i, 0.12 + u2 * 1.5, -0.04 - 0.12 * u2, -0.08, u2 * 0.8, -0.1, -1, 0.27, len * 1.2);
+        }
+      }
+      for (const f of [...feathers, ...featherGlow]) f.instanceMatrix.needsUpdate = true;
+      // The tail: three long streamers of fire, fanning out behind, swaying.
+      for (let i = 0; i < PHX_TAIL; i++) {
+        const lane = (i % 3) - 1;
+        const k = Math.floor(i / 3) / (PHX_TAIL / 3 - 1);
+        const sway = Math.sin(t * 2.2 + k * 3 + lane) * 0.12 * k;
+        const x = lane * 0.06 * (1 + k * 4) + sway;
+        const y = -0.04 - k * 0.32 + k * k * 0.12;
+        const z = -0.42 - k * 1.5;
+        const len = (0.5 + 0.25 * Math.sin(t * 8 + i)) * (1 - 0.25 * k);
+        flame(tail, i, x, y, z, lane * 0.25 + sway, -0.25 + k * 0.2, -1, 0.22 - 0.08 * k, len);
+        flame(tailGlow, i, x, y, z, lane * 0.25 + sway, -0.25 + k * 0.2, -1, 0.3, len * 1.25);
+      }
+      tail.instanceMatrix.needsUpdate = tailGlow.instanceMatrix.needsUpdate = true;
+      // Its plumage burns: flames standing off its back, and a crest thrown back from its head.
+      for (let i = 0; i < PHX_BACK; i++) {
+        const k = i / (PHX_BACK - 1);
+        flame(back, i, (hash4(i) - 0.5) * 0.3, 0.14 + 0.05 * Math.sin(k * 3), -0.05 - k * 0.45, (hash4(i + 9) - 0.5) * 0.6, 0.6, -1, 0.1, (0.14 + 0.06 * Math.sin(t * 10 + i * 2.1)) * (1 + hash4(i + 3) * 0.5));
+      }
+      back.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < CREST; i++) {
+        const a = (i / (CREST - 1) - 0.5) * 1.1;
+        flame(crest, i, Math.sin(a) * 0.05, 0.08, -0.03, Math.sin(a) * 0.6, 0.8, -1, 0.09, (0.3 + 0.1 * i) * (0.85 + 0.15 * Math.sin(t * 11 + i)));
+      }
+      crest.instanceMatrix.needsUpdate = true;
+      // Its eyes burn through everything.
+      g.updateMatrixWorld(true);
+      for (let i = 0; i < 2; i++) {
+        v1.set((i ? 1 : -1) * 0.085, 0.03, 0.12);
+        head.localToWorld(v1);
+        glint[i].show('light', v1.x, v1.y, v1.z, pr.r * 0.12, '#ffe890', pr.a * 0.4, camera, { hot: 0.6 });
+      }
+      wash.show('light', pr.x, pr.y, pr.z, pr.r * 4.5, pr.color, pr.a * 0.22, camera, { hot: 0.3 });
+    },
+  };
+}
+const hash4 = (i: number) => {
+  const s = Math.sin(i * 127.1 + 74.7) * 43758.5453;
+  return s - Math.floor(s);
+};
 
 // ---------------------------------------------------------------------------------------------------------------------
 // A burning moon.

@@ -464,15 +464,13 @@ function bloodeclipse() {
   if (t > E6) L = 7 + 9 * easeOut(seg(E6, E6 + 1.1));
   if (t > E4 && t < E5) lean = Math.PI / 2;
   else if (t >= E5 && t < E6) lean = lerp(Math.PI / 2, 0, sm(seg(E5, E5 + 0.3)));
-  else if (t >= E6 && t < E7) lean = 0.62 * sm(seg(E6, E6 + 0.8)) + 0.03 * Math.sin(t * 3);
-  else if (t >= E7) lean = lerp(0.62, 1.75, easeIn(seg(E7, E8)));
+  else if (t >= E6 && t < E7) lean = 0.08 * sm(seg(E6, E6 + 0.8)) + 0.02 * Math.sin(t * 3);
+  else if (t >= E7) lean = lerp(0.08, 1.75, easeIn(seg(E7, E8)));
   const baseY = t >= E5 ? up(1.05) : hy;
-  // Leaning forward and, once raised, out to the right too.
-  const right = t > E6 && t < E7 ? 0.8 * sm(seg(E6, E6 + 0.8)) : t >= E7 ? 0.8 * (1 - easeIn(seg(E7, E8))) : 0;
+  // Straight up over the head once raised, then brought down straight ahead.
   const tipNow = () => {
     const fx = Math.sin(lean) * L;
-    const fr = right * L * 0.85;
-    return { x: hx + sx * fx * (1 - right * 0.5) - qx * fr, y: baseY + Math.cos(lean) * L * (1 - right * 0.25), z: hz + cz * fx * (1 - right * 0.5) - qz * fr };
+    return { x: hx + sx * fx, y: baseY + Math.cos(lean) * L, z: hz + cz * fx };
   };
   if (t > E2 + 0.35 && t < E8 + 0.25) {
     let tipX: number, tipY: number, tipZ: number;
@@ -605,10 +603,10 @@ function bloodeclipse() {
 defineMove('bloodeclipse', 'Blood Eclipse', bloodeclipse, 12.3, 18, 8);
 
 /**
- * Rend Reality (a spell), cut to its reference clip's timing. A cut is left hanging in the air ahead. Two great hands
- * of shadow reach past the caster, take it by its edges and pull it open, and it tears wide on a black sun. Then
- * there's nothing but the sun over a still sea and a line of horizon, the caster standing on the water and those
- * caught standing far off on the horizon, coming apart into red one by one. The caster walks out over the water
+ * Rend Reality (a spell), cut to its reference clip's timing. A cut is left hanging in the air ahead. Two demon hands
+ * push out through it from the other side, hook its lips and pull it open, and it tears wide on a black sun. Then
+ * the world is gone: another one, closed all round, the black sun over a still black sea under a burning sky, the
+ * caster standing on the water and those caught standing far off on the horizon, coming apart into red one by one. The caster walks out over the water
  * toward the sun's reflection, and the world tears back in round them and the rip closes to a line and is gone.
  */
 function riftrend() {
@@ -635,51 +633,75 @@ function riftrend() {
   const cutX = X(4.2);
   const cutZ = Z(4.2);
   const cutY = ground(cutX, cutZ) + 2.2;
-  const away = t > R5 && t < R9 + 0.3;
-  dark(t < R4 ? 0.55 * sm(seg(0, R2)) : away ? 0.96 : lerp(0.96, 0.25, seg(R10, c.dur)), away ? '#140004' : SOOT);
+  const away = t > R5 && t < R9;
+  // (The other world is far above this one, closed all round, so nothing of this one shows there.)
+  const RY = g0 + 140;
+  dark(t < R4 ? 0.55 * sm(seg(0, R2)) : away ? 0.9 : lerp(0.96, 0.25, seg(R10, c.dur)), away ? '#140004' : SOOT);
   if (t > 0.25 && t < c.dur - 0.4) apart();
   blaze(1);
   slow(0.03);
   // The caster: a cut; stood with a hand out while the hands pull; still on the water; walking out over it.
   const walk = t < R8 ? 0 : 1.9 * (Math.min(t, R9) - R8);
-  stand(X(walk), Z(walk), c.yaw);
+  stand(X(walk), Z(walk), c.yaw, away ? RY - ground(X(walk), Z(walk)) : 0);
   const px = st.p.x;
   const pz = st.p.z;
-  const g = ground(px, pz);
+  const g = away ? RY : ground(px, pz);
+  if (away) prop(10, 'realm', c.px, RY, c.pz, 90, 1, BLOOD);
   if (on(0)) {
     act('1H_Melee_Attack_Slice_Horizontal', 0.6, true);
     sound('swing_heavy', px, pz, 100, 1);
     sound('cast_dark', px, pz, 80, 0.8);
   }
   if (on(0.6)) act('Spellcasting', R5 - 0.6, true);
-  // The cut, the hands, the tear.
+  // The cut, the hands, the tear: the fingers push it open a little, then they pull it apart.
+  const open = t < R2 + 0.3 ? 0 : t < R3 ? 0.15 * easeOut(seg(R2 + 0.3, R3)) : t < R4 ? 0.15 + 0.4 * easeOut(seg(R3, R4)) : lerp(0.55, 1, seg(R4, R5));
+  const len = 4.5 * easeOut(seg(0.15, 0.7)) * (t < R4 ? 1 : 1 + 5 * easeIn(seg(R4, R5)));
   if (t > 0.15 && t < R5) {
-    const open = t < R3 ? 0 : t < R4 ? 0.55 * easeOut(seg(R3, R4)) : lerp(0.55, 1, seg(R4, R5));
-    const len = 4.5 * easeOut(seg(0.15, 0.7)) * (t < R4 ? 1 : 1 + 5 * easeIn(seg(R4, R5)));
     const pr = prop(3, 'tear', cutX, cutY, cutZ, len, 1, BLOOD);
     pr.h = open;
     pr.k = 1.05;
     pr.m = 0.8 * seg(R3, R4);
     if (t > R3 && Math.floor(t * 30) % 2 === 0) cinders(cutX, cutY, cutZ, 5, 4);
   }
-  if (t > R2 && t < R4 + 0.15) {
-    const reach = easeOut(seg(R2, R3));
-    const pull = sm(seg(R3, R4));
+  if (t > R2 && t < R4 + 0.3) {
+    // The way the shot looks at the cut, and so which way its lips lie (the tear is turned to the camera, leaning).
+    let fx = cutX - X(-2.9, 2);
+    let fy = cutY - up(1.15);
+    let fz = cutZ - Z(-2.9, 2);
+    const fl = Math.hypot(fx, fy, fz) || 1;
+    fx /= fl;
+    fy /= fl;
+    fz /= fl;
+    const rl = Math.hypot(fz, fx) || 1;
+    const rx = -fz / rl;
+    const rz = fx / rl;
+    const ux = -rz * fy;
+    const uy = rz * fx - rx * fz;
+    const uz = rx * fy;
+    const lx = rx * Math.cos(1.05) - ux * Math.sin(1.05);
+    const ly = -uy * Math.sin(1.05);
+    const lz = rz * Math.cos(1.05) - uz * Math.sin(1.05);
+    const W = len * (0.006 + 0.3 * open);
+    const reach = easeOut(seg(R2, R2 + 0.5));
+    const H = 1.3;
     for (let j = 0; j < 2; j++) {
       const side = j ? 1 : -1;
-      // The cut leans: its two ends, up-and-right and down-and-left of its middle.
-      const ex = cutX + qx * side * (1.4 + 1.2 * pull);
-      const ey = cutY + side * (1.2 + 0.6 * pull);
-      const ez = cutZ + qz * side * (1.4 + 1.2 * pull);
-      const rx = px - sx * 0.4 + qx * side * 0.6;
-      const rz = pz - cz * 0.4 + qz * side * 0.6;
-      const cl = propTo(6 + j, 'claw', rx, up(0.85), rz, lerp(rx, ex, reach), lerp(up(0.85), ey, reach), lerp(rz, ez, reach), 1.6, 1 - seg(R4, R4 + 0.15), SOOT);
-      cl.h = 1.6;
-      cl.m = side;
-      cl.k = seg(R3, R4);
-      cl.nx = -qx * side;
-      cl.ny = 0;
-      cl.nz = -qz * side;
+      // From the dark behind the cut, across from the other side, out through it and over its lip, the fingers
+      // curled back round it.
+      const out = Math.max(W * 0.85, 0.2);
+      const back = lerp(2.4, 0.15, reach);
+      const wx = cutX + lx * side * out + fx * back;
+      const wy = cutY + ly * side * out + fy * back;
+      const wz = cutZ + lz * side * out + fz * back;
+      const hand = prop(6 + j, 'demonhand', cutX - lx * side * 1.1 + fx * 2.2, cutY - ly * side * 1.1 + fy * 2.2, cutZ - lz * side * 1.1 + fz * 2.2, H, 1, BLOOD);
+      hand.tx = wx;
+      hand.ty = wy;
+      hand.tz = wz;
+      hand.nx = lx * side + fx * 0.8;
+      hand.ny = ly * side + fy * 0.8;
+      hand.nz = lz * side + fz * 0.8;
+      hand.m = side;
+      hand.k = 0.4 + 0.6 * seg(R3, R4);
     }
   }
   if (on(R2)) sound('appear', px, pz, 100, 1);
@@ -705,13 +727,13 @@ function riftrend() {
   const sunX = X(36);
   const sunZ = Z(36);
   if (away) {
-    const sun = prop(9, 'eclipse', sunX, g0 + 10, sunZ, 13, sm(seg(R5, R5 + 0.4)) * (1 - seg(R9, R9 + 0.3)), BLOOD);
+    const sun = prop(9, 'eclipse', sunX, RY + 10, sunZ, 13, sm(seg(R5, R5 + 0.4)), BLOOD);
     sun.k = 5;
     sun.h = 9.6;
-    if (Math.floor(t * 4) !== Math.floor((t - st.dt) * 4)) floor('ring', X(16), Z(16), 9, 0.6, { color: BLOOD, hot: 0.9, grow: 1.1, alpha: 0.7 });
-    if (t > R8 && Math.floor((t - R8) * 2.6) !== Math.floor((t - st.dt - R8) * 2.6)) floor('ripples', px, pz, 2.2, 1, { color: BLOOD, grow: 2.2, hot: 0.7 });
+    if (Math.floor(t * 4) !== Math.floor((t - st.dt) * 4)) floor('ring', X(16), Z(16), 9, 0.6, { y: RY + 0.06, color: BLOOD, hot: 0.9, grow: 1.1, alpha: 0.7 });
+    if (t > R8 && Math.floor((t - R8) * 2.6) !== Math.floor((t - st.dt - R8) * 2.6)) floor('ripples', px, pz, 2.2, 1, { y: RY + 0.06, color: BLOOD, grow: 2.2, hot: 0.7 });
   }
-  if (on(R7)) floor('ripples', X(9), Z(9), 3, 1.4, { color: BLOOD, grow: 3, hot: 0.9 });
+  if (on(R7)) floor('ripples', X(9), Z(9), 3, 1.4, { y: RY + 0.06, color: BLOOD, grow: 3, hot: 0.9 });
   if (on(R8)) {
     act('Walking_A', R9 - R8, true);
     sound('shimmer', px, pz, 90, 0.8);
@@ -723,11 +745,11 @@ function riftrend() {
     const lz = sunZ - cz * 18 + qz * (i - (n - 1) / 2) * 2.2;
     const t0 = R6 + (i / n) * 0.9;
     if (t < R5) hold(v, v.hx, v.hy, v.hz);
-    else if (t < R10) hold(v, lx, ground(lx, lz), lz, false, 0, t < t0 ? 1 : 1 - easeIn(seg(t0, t0 + 0.4)));
+    else if (t < R10) hold(v, lx, RY, lz, false, 0, t < t0 ? 1 : 1 - easeIn(seg(t0, t0 + 0.4)));
     if (on(t0)) {
       finish(v, 0.7);
-      cinders(lx, ground(lx, lz) + 1, lz, 40, 3);
-      card({ tile: 'flare', x: lx, y: ground(lx, lz) + 1, z: lz, size: 3, life: 0.3, hot: 1, color: BLOOD_CORE });
+      cinders(lx, RY + 1, lz, 40, 3);
+      card({ tile: 'flare', x: lx, y: RY + 1, z: lz, size: 3, life: 0.3, hot: 1, color: BLOOD_CORE });
       sound('poof', lx, lz, 120, 0.7);
     }
     if (on(R10)) fling(v, v.hx, v.hz, 0, 1, 0);
@@ -772,9 +794,9 @@ function riftrend() {
     camAt(lerp(X(-2.6, 2), cutX - sx * 1.2, k), lerp(up(1.15), cutY, k), lerp(Z(-2.6, 2), cutZ - cz * 1.2, k), cutX + sx * 4, cutY, cutZ + cz * 4, 10, 0);
   } else if (t < R7) {
     const k = seg(R5, R7);
-    camAt(px - sx * (5.5 + k) + qx * lerp(0.6, 2.8, sm(seg(R5 + 1.6, R7))), g + 2.2, pz - cz * (5.5 + k) + qz * lerp(0.6, 2.8, sm(seg(R5 + 1.6, R7))), X(14), g0 + 3.5, Z(14), 16, 0);
+    camAt(px - sx * (5.5 + k) + qx * lerp(0.6, 2.8, sm(seg(R5 + 1.6, R7))), g + 2.2, pz - cz * (5.5 + k) + qz * lerp(0.6, 2.8, sm(seg(R5 + 1.6, R7))), X(14), g + 3.5, Z(14), 16, 0);
     key(3, '#ffb0b8', 8);
-  } else if (t < R8) camAt(X(3.5, 1.2), g0 + 0.35, Z(3.5, 1.2), X(9), g0 + 0.6, Z(9), 14, 0.03);
+  } else if (t < R8) camAt(X(3.5, 1.2), g + 0.35, Z(3.5, 1.2), X(9), g + 0.6, Z(9), 14, 0.03);
   else if (t < R10) {
     camAt(px - sx * 6 + qx * 1.5, g + 4.5, pz - cz * 6 + qz * 1.5, px + sx * 6, g + 1, pz + cz * 6, 16, 0);
     key(3, '#ffb0b8', 10);
@@ -870,9 +892,12 @@ function heavenbreak() {
     sound('cast_whoosh', px, pz, 90, 1);
   }
   // The spark, thrown up, climbing in a spiral; the sigil in the sky.
+  // (The sigil opens round the moon, centred on it; it comes down on the field.)
+  const sigX = moonX;
+  const sigZ = moonZ;
+  const sigY = g + 22;
   const skyX = AX(4);
   const skyZ = AZ(4);
-  const skyY = g + 24;
   if (on(B4)) {
     act('Throw', 0.6, true);
     sound('cast_fire', px, pz, 100, 1);
@@ -881,24 +906,26 @@ function heavenbreak() {
     const k = easeOut(seg(B4 + 0.25, B5));
     const a = k * TAU * 3;
     const r = 1.6 * (1 - k * 0.6);
-    const ox = lerp(px + sx * 0.6, skyX, k) + qx * Math.cos(a) * r;
-    const oy = lerp(up(1.1), skyY, k) + Math.sin(a) * r * 0.3;
-    const oz = lerp(pz + cz * 0.6, skyZ, k) + qz * Math.cos(a) * r;
+    const ox = lerp(px + sx * 0.6, sigX, k) + qx * Math.cos(a) * r;
+    const oy = lerp(up(1.1), sigY, k) + Math.sin(a) * r * 0.3;
+    const oz = lerp(pz + cz * 0.6, sigZ, k) + qz * Math.cos(a) * r;
     prop(11, 'orb', ox, oy, oz, 0.9, 1, BLOOD);
     if (Math.floor(t * 30) % 2 === 0) cinders(ox, oy, oz, 4, 1);
-    ribbon(12, lerp(px + sx * 0.6, skyX, k), oy, lerp(pz + cz * 0.6, skyZ, k), ox, oy, oz, -3.5, 0.25, 0.8, BLOOD_CORE, sx, 0.6, cz);
+    ribbon(12, lerp(px + sx * 0.6, sigX, k), oy, lerp(pz + cz * 0.6, sigZ, k), ox, oy, oz, -3.5, 0.25, 0.8, BLOOD_CORE, sx, 0.6, cz);
   }
   if (t > B5 && t < B9) {
     const fall = easeIn(seg(B7, B8));
-    const y = lerp(skyY, g + 0.4, fall);
-    const pr = prop(13, 'circle', skyX, y, skyZ, 3 + 24 * easeOut(seg(B5, B5 + 1)), 1, BLOOD_CORE);
+    const y = lerp(sigY, g + 0.4, fall);
+    const cx = lerp(sigX, skyX, fall);
+    const cz2 = lerp(sigZ, skyZ, fall);
+    const pr = prop(13, 'circle', cx, y, cz2, 3 + 24 * easeOut(seg(B5, B5 + 1)), 1, BLOOD_CORE);
     pr.h = -0.5;
-    if (t < B7) card({ tile: 'heptagram', x: skyX, y, z: skyZ, size: 2 + 30 * easeOut(seg(B5, B5 + 1)), life: 0.05, hot: 0.8, alpha: 0.6, spin: 0.4, color: BLOOD });
+    if (t < B7) card({ tile: 'heptagram', x: sigX, y: sigY, z: sigZ, size: 2 + 48 * easeOut(seg(B5, B5 + 1)), life: 0.05, hot: 0.8, alpha: 0.6, spin: 0.4, color: BLOOD });
   }
   if (on(B5)) {
     wham(0.7, BLOOD_CORE);
-    sound('portal_open', skyX, skyZ, 140, 1);
-    sound('rumble', skyX, skyZ, 140, 1);
+    sound('portal_open', sigX, sigZ, 140, 1);
+    sound('rumble', sigX, sigZ, 140, 1);
   }
   if (on(B6)) {
     frame(0.08, BLOOD);
@@ -958,8 +985,13 @@ function heavenbreak() {
   } else if (t < B4 + 0.7) {
     camAt(X(-3.2, 1.2), g0 + 0.6, Z(-3.2, 1.2), X(4), g0 + 3, Z(4), 14, 0.02);
     key(4, '#ffd8dc', 8);
-  } else if (t < B6) camAt(X(-5, 1.5), g0 + 0.8, Z(-5, 1.5), skyX, lerp(up(1), skyY, t < B5 ? easeOut(seg(B4 + 0.25, B5)) * 0.85 : 0.8), skyZ, 20, 0);
-  else if (t < B8 + 0.3) camAt(X(-8, 3), g0 + 2, Z(-8, 3), skyX, g + 4 + 10 * (1 - seg(B7, B8)), skyZ, 18, 0.02);
+  } else if (t < B6) {
+    const k = t < B5 ? easeOut(seg(B4 + 0.25, B5)) : 1;
+    camAt(X(-5, 1.5), g0 + 0.8, Z(-5, 1.5), lerp(skyX, sigX, k), lerp(up(1), sigY, k), lerp(skyZ, sigZ, k), 20, 0);
+  } else if (t < B8 + 0.3) {
+    const k = sm(seg(B7, B8));
+    camAt(X(-8, 3), g0 + 2, Z(-8, 3), lerp(sigX, skyX, k), lerp(sigY, g + 4, k), lerp(sigZ, skyZ, k), 18, 0.02);
+  }
   else if (t < B10) {
     camAt(px + qx * 4 - sx * 3, g + 1.5, pz + qz * 4 - cz * 3, skyX, g + 3, skyZ, 16, 0.03);
     key(4, '#ffb0b8', 10);

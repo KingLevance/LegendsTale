@@ -101,6 +101,9 @@ export type PropKind =
   // A great maned beast of fire on all fours, `r` tall at the shoulder, standing on (x,y,z) and looking toward
   // (tx,tz); its jaws open by `h` (0..1), `k` rears its head back (0..1).
   | 'lion'
+  // A great bird of fire, `r` long from tail root to breast (its wings each half again as long), its middle at
+  // (x,y,z), flying toward (tx,tz); its beak opens by `h` (0..1), `k` raises and spreads its wings (0..1).
+  | 'phoenix'
   // A burning moon, `r` across: mottled, cracked with dark, a corona round it. `h` is its heat: 0 a dull red, 1
   // white-hot. `k`: how much of it is still black (1: a ball of night with fire only at its heart; 0: all fire).
   | 'moon'
@@ -115,6 +118,12 @@ export type PropKind =
   // hand `r` long, the arm arched `h` high, its palm toward (nx,ny,nz); `m`: which hand (1 or -1); `k`: how the grip
   // glows.
   | 'claw'
+  // A demon's hand on a thick arm: the elbow at (x,y,z), the wrist at (tx,ty,tz), the palm turned to (nx,ny,nz), the
+  // hand `r` long; `m` below zero for a left hand; `k` how bright it burns where it grips.
+  | 'demonhand'
+  // Another world, closed all round: a still black sea `r` across from its middle (x,y,z), under a sky burning red
+  // at the horizon. Shown while `a` is over a half.
+  | 'realm'
   // A great barbed blade of crystal from its pommel at (x,y,z) to its point at (tx,ty,tz): `r` how broad for its
   // length (1: as made), turned about its length by `h` radians.
   | 'greatblade'

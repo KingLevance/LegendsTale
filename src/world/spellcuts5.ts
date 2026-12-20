@@ -19,8 +19,9 @@ const embers = (x: number, y: number, z: number, n: number, speed = 4) => sparks
 
 /**
  * Pyre Beast. A dash in on a trail of fire and a blow that throws the foe back across the field; a ring of light. The
- * caster turns, set, and goes up in a column of flame, and a lion of fire stands up under them with the caster on
- * its brow, roaring. Hands raised: a spark between them, a ball of black, growing out in front of the beast, then
+ * caster turns, set, and goes up in a column of flame, and a phoenix of fire spreads its wings under them high over
+ * the field, the caster on its back, and it screams. Hands raised: a spark between them, a ball of black, growing
+ * out in front of the beast, then
  * lit from within until it's a sun. A look between the two of them. The beast looses it; it crosses the field low and
  * fast, and the foe sees it come. Then from high above, a speck of fire on the plain, a shaft of light, and a dome of
  * fire swelling over everything until the world goes white.
@@ -37,7 +38,7 @@ function pyrebeast() {
   const P5 = 2.1; // the face
   const P6 = 2.45; // up in a column of flame
   const P7 = 2.75; // a wall of fire
-  const P8 = 3.0; // the lion, roaring
+  const P8 = 3.0; // the phoenix, screaming
   const P9 = 4.1; // hands raised
   const P10 = 4.4; // a spark between them
   const P11 = 4.9; // a ball of black
@@ -63,23 +64,25 @@ function pyrebeast() {
   const aX = fx0 - sx * 1.8; // where the dash ends
   const aZ = fz0 - cz * 1.8;
   const gA = ground(aX, aZ);
-  const fbX = fx0 + sx * 8; // where the blow throws the foe
-  const fbZ = fz0 + cz * 8;
+  const fbX = fx0 + sx * 12; // where the blow throws the foe
+  const fbZ = fz0 + cz * 12;
   const gF = ground(fbX, fbZ);
-  const R = 6; // the lion
-  const lX = aX - sx * 2.6;
-  const lZ = aZ - cz * 2.6;
-  const RIDE = R * 1.36; // on its brow
-  const browX = aX + sx * 1.8;
-  const browZ = aZ + cz * 1.8;
-  const mX = aX + sx * 5.8; // the ball, before the beast's jaws
-  const mZ = aZ + cz * 5.8;
-  const mY = gA + R * 0.95;
+  const R = 6; // the phoenix
+  const FLY = 16; // how high it flies
+  const lX = aX - sx * 6;
+  const lZ = aZ - cz * 6;
+  const lY = gA + FLY;
+  const RIDE = FLY + R * 0.27; // on its back
+  const browX = lX + sx * R * 0.12;
+  const browZ = lZ + cz * R * 0.12;
+  const mX = aX + sx * 4; // the ball, out before its beak
+  const mZ = aZ + cz * 4;
+  const mY = lY + R * 0.5;
   dark(t < P8 ? 0.35 * seg(0, P2) : t < P19 ? 0.55 : 0.4 * (1 - seg(P22, c.dur)), ASH);
   if (t > 0.25 && t < c.dur - 0.3) apart();
   solo(f0);
   slow(t < P18 ? 0.03 : lerp(0.08, 0.4, seg(P18, c.dur)));
-  // The caster: the dash; the blow; set; up, and on the lion's brow.
+  // The caster: the dash; the blow; set; up, and on the phoenix's back.
   const lift = t < P6 ? 0 : RIDE * easeOut(seg(P6, P8));
   if (t < P1) {
     const k = easeIn(seg(0, P1));
@@ -123,10 +126,10 @@ function pyrebeast() {
     sound('cast_whoosh', aX, aZ, 100, 1);
   }
   if (on(P4)) act('Blocking', P6 - P4, true);
-  // Up in a column of flame; a wall of fire; the lion.
+  // Up in a column of flame; a wall of fire; the phoenix.
   if (on(P6)) {
     act('Jump_Idle', P9 - P6, true);
-    card({ tile: 'column', x: aX, y: gA, z: aZ, size: 2.4, tall: 10, life: 0.7, face: 'stand', hot: 1, color: GOLD_CORE });
+    card({ tile: 'column', x: aX, y: gA, z: aZ, size: 2.6, tall: 20, life: 0.8, face: 'stand', hot: 1, color: GOLD_CORE });
     sound('charge', aX, aZ, 110, 1);
   }
   if (t > P6 && t < P8) embers(px, up(0.4), pz, 3, 3);
@@ -139,14 +142,15 @@ function pyrebeast() {
   const shown = t < P8 ? 0 : t < P19 ? sm(seg(P8 - 0.05, P8 + 0.25)) : 0;
   if (shown > 0) {
     const roar = t < P9 ? 0.4 + 0.6 * sm(seg(P8 + 0.2, P8 + 0.5)) : t > P16 && t < P16 + 0.6 ? 1 : 0.25;
-    const pr = propTo(0, 'lion', lX, gA, lZ, fbX, gA, fbZ, R, shown, GOLD);
+    const pr = propTo(0, 'phoenix', lX, lY, lZ, fbX, lY, fbZ, R, shown, GOLD);
     pr.h = roar;
-    pr.k = t < P9 ? 0.5 * sm(seg(P8 + 0.2, P8 + 0.5)) : 0.15;
-    if (Math.floor(t * 30) % 2 === 0) embers(lX + (rnd(Math.floor(t * 30), 1) - 0.5) * R, gA + rnd(Math.floor(t * 30), 2) * R * 1.2, lZ + (rnd(Math.floor(t * 30), 3) - 0.5) * R, 3, 3);
+    pr.k = t < P9 ? sm(seg(P8 - 0.05, P8 + 0.5)) : t > P16 && t < P16 + 0.6 ? 0.8 : 0.2;
+    if (Math.floor(t * 30) % 2 === 0) embers(lX + (rnd(Math.floor(t * 30), 1) - 0.5) * R * 3, lY + (rnd(Math.floor(t * 30), 2) - 0.5) * R, lZ + (rnd(Math.floor(t * 30), 3) - 0.5) * R * 2, 3, 3);
   }
   if (on(P8 + 0.2)) {
     shake(0.8);
-    shock(lX, lZ, 26, 0.7, 0, GOLD, 'puffRing');
+    card({ tile: 'ring', x: lX, y: lY, z: lZ, size: 8, grow: 4, life: 0.6, hot: 1, color: GOLD_CORE });
+    shock(aX, aZ, 26, 0.7, 0, GOLD, 'puffRing');
     sound('rumble', lX, lZ, 130, 1);
     sound('boom', lX, lZ, 130, 0.8);
   }
@@ -235,7 +239,7 @@ function pyrebeast() {
   if (t > P22) flash(1 - seg(P22 + 0.3, c.dur));
 
   // Wide beside the dash; on the foe, waiting; the blow; the ring; close beside the caster; the face; under the
-  // climb; into the fire; before the lion's face, low; close on the raised hands; the spark; wide, the caster small
+  // climb; into the fire; wide on the phoenix; close on the raised hands; the spark; wide, the caster small
   // beside the ball; the foe's eyes; the caster's; beside the ball as it crosses; behind the foe as it comes; the
   // blast; high above; and wide on the dome.
   if (t < P1) camAt(X(1.5, 6), g0 + 1.4, Z(1.5, 6), lerp(px, fx0, 0.4), gA + 1, lerp(pz, fz0, 0.4), 14, 0.02);
@@ -251,26 +255,26 @@ function pyrebeast() {
     camAt(aX + sx * 1.7 + qx * 0.4, up(0.74), aZ + cz * 1.7 + qz * 0.4, aX, up(0.72), aZ, 4, 0);
     key(5, '#ffe6c0');
   } else if (t < P7) camAt(aX + sx * 3 + qx * 1.5, gA + 0.4, aZ + cz * 3 + qz * 1.5, px, up(0.5), pz, 14, 0.04);
-  else if (t < P8) camAt(aX + sx * 6, gA + 2, aZ + cz * 6, aX, gA + 3, aZ, 16, 0);
+  else if (t < P8) camAt(aX + sx * 6, gA + 2, aZ + cz * 6, px, up(0.5), pz, 16, 0);
   else if (t < P9) {
     const k = seg(P8, P9);
-    camAt(aX + sx * (13 - 2 * k) + qx * 1.5, gA + 2.5, aZ + cz * (13 - 2 * k) + qz * 1.5, lX, gA + R * 0.95, lZ, 18, 0.02);
+    camAt(aX + sx * (16 - 2 * k) + qx * 4, gA + 4 + 2 * k, aZ + cz * (16 - 2 * k) + qz * 4, lX, lY + R * 0.2, lZ, 18, 0.02);
     key(4, '#ffe6c0', 14);
   } else if (t < P10) {
-    camAt(px + sx * 2.8 + qx * 0.6, up(0.9), pz + cz * 2.8 + qz * 0.6, px, up(1.05), pz, 8, 0);
+    camAt(px + sx * 1.2 + qx * 2.6, up(0.95), pz + cz * 1.2 + qz * 2.6, px, up(1.05), pz, 8, 0);
     key(5, '#ffe6c0');
   } else if (t < P12) {
-    camAt(px + sx * 1.8 + qx * 0.9, up(1.2), pz + cz * 1.8 + qz * 0.9, hX, hY - 0.1, hZ, 6, -0.03);
+    camAt(px + sx * 1.0 + qx * 1.8, up(1.25), pz + cz * 1.0 + qz * 1.8, hX, hY - 0.1, hZ, 6, -0.03);
     key(5, '#ffe6c0');
   } else if (t < P14) {
     const k = seg(P12, P14);
-    camAt(px + qx * (9 + 2 * k) + sx * 3, up(0.4), pz + qz * (9 + 2 * k) + cz * 3, lerp(px, mX, 0.6), lerp(up(0.6), mY, 0.6), lerp(pz, mZ, 0.6), 16, 0.03);
+    camAt(px + qx * (17 + 2 * k) + sx * 6, up(1.6), pz + qz * (17 + 2 * k) + cz * 6, lerp(px, mX, 0.5), lerp(up(0.6), mY, 0.5), lerp(pz, mZ, 0.5), 16, 0.03);
     key(3.5, '#ffe6c0', 14);
   } else if (t < P15) {
     camAt(fbX - sx * 1.3, gF + 1.55, fbZ - cz * 1.3, fbX, gF + 1.5, fbZ, 2, 0);
     key(5, '#ffd0a0', 6);
   } else if (t < P16) {
-    camAt(px + sx * 1.7 + qx * 0.3, up(0.74), pz + cz * 1.7 + qz * 0.3, px, up(0.72), pz, 2, 0);
+    camAt(px + sx * 1.2 + qx * 1.2, up(0.74), pz + cz * 1.2 + qz * 1.2, px, up(0.72), pz, 2, 0);
     key(5, '#ffd0a0', 6);
   } else if (t < P17) camAt(oX + qx * 5 - sx * 3, ground(oX, oZ) + 1.2, oZ + qz * 5 - cz * 3, oX, oY, oZ, 14, 0.05);
   else if (t < P18) {

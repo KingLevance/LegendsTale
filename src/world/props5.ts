@@ -30,6 +30,8 @@ export function lookFor5(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'tear') return tear();
   if (kind === 'eclipse') return eclipse();
   if (kind === 'claw') return claw();
+  if (kind === 'demonhand') return demonhand(lent);
+  if (kind === 'realm') return realm();
   if (kind === 'greatblade') return greatblade(lent);
   if (kind === 'shards') return shards();
   return null;
@@ -322,6 +324,144 @@ function claw(): Look {
       hand.scale.set(size * side, size, size);
       dark.opacity = pr.a;
       grip.show('light', pr.tx, pr.ty, pr.tz, size * 1.5, pr.color, pr.a * pr.k * 0.8, camera, { hot: 0.6 });
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A demon's hand on a thick arm, reaching out of the dark.
+
+/** The forearm, 1 long along +y from elbow to wrist: thick at the elbow, ridged, a row of spurs down its back (+z). */
+const FOREARM = mergeGeometries([
+  bit(new THREE.CylinderGeometry(0.3, 0.42, 1, 7), 0, 0.5, 0),
+  bit(new THREE.SphereGeometry(0.44, 8, 6), 0, 0.02, 0, 0, 0, 0, 1, 0.8, 1),
+  ...[0.2, 0.42, 0.64].map((y, i) => bit(new THREE.ConeGeometry(0.09, 0.42 - i * 0.08, 4), 0, y, -0.36 + y * 0.06, -0.9, 0, 0)),
+])!;
+
+/** A demon's hand, 1 long from wrist to the knuckles' far end, reaching along +y, its palm toward +z: a broad heavy
+    palm, four thick fingers held close and hooked hard, each with a short talon, and a thumb. */
+const DEMON_HAND = (() => {
+  const parts: THREE.BufferGeometry[] = [bit(new THREE.SphereGeometry(0.25, 8, 6), 0, 0.22, 0, 0, 0, 0, 1.15, 1.1, 0.55)];
+  const finger = (x: number, y: number, splay: number, len: number, bend: number, step: number, r: number) => {
+    let px = x;
+    let py = y;
+    let pz = 0;
+    for (let j = 0; j < 3; j++) {
+      const l = len * [0.4, 0.33, 0.27][j];
+      const r0 = r * (1 - j * 0.18);
+      const geo = j === 2 ? new THREE.ConeGeometry(r0, l * 1.25, 5).translate(0, (l * 1.25) / 2, 0) : new THREE.CylinderGeometry(r0 * 0.88, r0, l, 6).translate(0, l / 2, 0);
+      parts.push(bit(geo, px, py, pz, bend, 0, -splay));
+      parts.push(bit(new THREE.SphereGeometry(r0 * 1.05, 6, 4), px, py, pz));
+      const dy = Math.cos(bend) * l;
+      const dz = Math.sin(bend) * l;
+      px += Math.sin(splay) * dy;
+      py += Math.cos(splay) * dy;
+      pz += dz;
+      bend += step;
+    }
+  };
+  finger(-0.19, 0.42, -0.1, 0.5, 0.35, 0.6, 0.065);
+  finger(-0.065, 0.46, -0.03, 0.6, 0.35, 0.6, 0.072);
+  finger(0.065, 0.46, 0.03, 0.58, 0.35, 0.6, 0.072);
+  finger(0.19, 0.42, 0.1, 0.48, 0.35, 0.6, 0.065);
+  finger(0.27, 0.14, 0.95, 0.42, 0.4, 0.4, 0.075);
+  return mergeGeometries(parts)!;
+})();
+
+function demonhand(lent: Lent): Look {
+  const g = new THREE.Group();
+  const skin = new THREE.MeshLambertMaterial({ color: '#1a0508', emissive: '#120204', fog: false });
+  const rim = lent.softMat(1.3, 1.5);
+  const arm = new THREE.Mesh(FOREARM, skin);
+  const armRim = new THREE.Mesh(FOREARM, rim);
+  const hand = new THREE.Mesh(DEMON_HAND, skin);
+  const handRim = new THREE.Mesh(DEMON_HAND, rim);
+  const tips = [new CardSprite(false, 6), new CardSprite(false, 6)];
+  g.add(arm, armRim, hand, handRim, ...tips.map((s) => s.mesh));
+  return {
+    obj: g,
+    pose(pr, t, camera) {
+      const size = pr.r;
+      g.visible = pr.a > 0.01;
+      // The arm: from the elbow (x,y,z) to the wrist (tx,ty,tz), as thick as the hand is long, about a third.
+      lent.span(arm, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, size * 0.55);
+      lent.span(armRim, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, size * 0.6);
+      // The hand: on along the arm from the wrist, its palm turned to n; fingers hooked round what it holds.
+      fw.set(pr.tx - pr.x, pr.ty - pr.y, pr.tz - pr.z).normalize();
+      nm.set(pr.nx, pr.ny, pr.nz);
+      if (nm.lengthSq() < 1e-4) nm.set(0, -1, 0);
+      nm.addScaledVector(fw, -nm.dot(fw)).normalize();
+      sd.crossVectors(fw, nm);
+      m4.makeBasis(sd, fw, nm);
+      hand.quaternion.setFromRotationMatrix(m4);
+      hand.position.set(pr.tx, pr.ty, pr.tz);
+      const side = pr.m < 0 ? -1 : 1;
+      hand.scale.set(size * 1.3 * side, size * 1.3, size * 1.3);
+      handRim.quaternion.copy(hand.quaternion);
+      handRim.position.copy(hand.position);
+      handRim.scale.copy(hand.scale).multiplyScalar(1.06);
+      lent.setSoft(rim, pr.color, 0.9 * pr.a);
+      // (Where it grips, it burns.)
+      for (let i = 0; i < 2; i++) {
+        const d = size * (0.95 + 0.25 * i);
+        tips[i].show('light', pr.tx + fw.x * d + nm.x * size * 0.35, pr.ty + fw.y * d + nm.y * size * 0.35, pr.tz + fw.z * d + nm.z * size * 0.35, size * (1.1 - 0.3 * i), pr.color, pr.a * pr.k * (0.7 + 0.3 * Math.sin(t * 17 + i)), camera, { hot: 0.7 });
+      }
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Another world: a still black sea under a sky that burns red at the horizon, closed all round.
+
+const REALM_SKY = (() => {
+  const geo = new THREE.SphereGeometry(1, 32, 16);
+  const pos = geo.attributes.position;
+  const col = new Float32Array(pos.count * 3);
+  const lo = new THREE.Color('#ff3a2a');
+  const mid = new THREE.Color('#5a0410');
+  const hi = new THREE.Color('#060001');
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (y < 0.12) c1.copy(lo).lerp(mid, clamp(y / 0.12));
+    else c1.copy(mid).lerp(hi, clamp((y - 0.12) / 0.5));
+    if (y < 0) c1.copy(lo).multiplyScalar(0.4);
+    col[i * 3] = c1.r;
+    col[i * 3 + 1] = c1.g;
+    col[i * 3 + 2] = c1.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+})();
+const REALM_SEA = (() => {
+  const geo = new THREE.CircleGeometry(1, 48, 0, Math.PI * 2).rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const col = new Float32Array(pos.count * 3);
+  const near = new THREE.Color('#050001');
+  const far = new THREE.Color('#5a0a10');
+  for (let i = 0; i < pos.count; i++) {
+    c1.copy(near).lerp(far, clamp(Math.hypot(pos.getX(i), pos.getZ(i)) ** 3));
+    col[i * 3] = c1.r;
+    col[i * 3 + 1] = c1.g;
+    col[i * 3 + 2] = c1.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+})();
+
+function realm(): Look {
+  const g = new THREE.Group();
+  const sky = new THREE.Mesh(REALM_SKY, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }));
+  const sea = new THREE.Mesh(REALM_SEA, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  sky.frustumCulled = sea.frustumCulled = false;
+  g.add(sky, sea);
+  return {
+    obj: g,
+    pose(pr) {
+      g.visible = pr.a > 0.5;
+      sky.position.set(pr.x, pr.y, pr.z);
+      sky.scale.setScalar(pr.r);
+      sea.position.set(pr.x, pr.y, pr.z);
+      sea.scale.setScalar(pr.r * 0.999);
     },
   };
 }
