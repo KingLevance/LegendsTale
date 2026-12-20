@@ -269,6 +269,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   gravemoon: { clip: 'Spellcast_Raise', time: 1.4 },
   stormdrake: { clip: 'Spellcast_Raise', time: 1.4 },
   abyssorbs: { clip: 'Spellcast_Shoot', time: 0.6 },
+  heavenbreak: { clip: 'Spellcast_Raise', time: 0.6 },
   reaperstoll: { clip: 'Spellcast_Raise', time: 1 },
   dawnlances: { clip: 'Spellcast_Raise', time: 1.1 },
   sanctuary: { clip: 'Spellcast_Long', time: 1.4 },
@@ -1580,6 +1581,7 @@ export class WorldScene {
       if (far > SEEN_RANGE) continue;
       // (In the opening shot, nobody right up against the lens or across the view of the two of them.)
       if (this.introWeight > 0.15 && (Math.hypot(u.x - cam.position.x, u.z - cam.position.z) < 2.2 || (this.introSky < 0.5 && this.inShot(cam.position, this.introPair, this.tmp.set(u.x, u.y, u.z))))) continue;
+      if (cut && (cut.alone || Math.hypot(u.x - cam.position.x, u.z - cam.position.z) < 3 || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), this.tmp.set(u.x, u.y, u.z)))) continue;
       // (Those further off take a step only every few frames: glide between, rather than hop.)
       let at = this.crowdAt.get(u);
       if (!at || Math.abs(at.x - u.x) > 4 || Math.abs(at.z - u.z) > 4) this.crowdAt.set(u, (at = { x: u.x, z: u.z }));
@@ -1618,9 +1620,9 @@ export class WorldScene {
       for (const [uid, v] of this.units) {
         // Likewise in a special move: nobody but those caught in it right up against the lens or between it and what
         // it's on (in a crowd the close shots would be all shoulders).
-        if (cut.victims.some((c) => c.u.uid === uid)) continue;
+        if (cut.star < 0 ? cut.victims.some((c) => c.u.uid === uid) : uid === cut.star) continue;
         const r = v.body.root.position;
-        if (Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < 2.2 || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), r)) v.body.root.visible = false;
+        if (cut.alone || Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < (cut.star < 0 ? 2.2 : 3) || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), r)) v.body.root.visible = false;
       }
     if (this.introWeight > 0.15 && sim.witness !== null) {
       const v = this.units.get(sim.witness);
@@ -1666,7 +1668,7 @@ export class WorldScene {
         // A spell's missile: a falling star, a spear of ice, a ball of power (not the plain shot).
         mesh.visible = halo.visible = false;
         let pr = this.shotProps[shown];
-        if (!pr) this.shotProps.push((pr = { on: false, kind: 'orb', x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, r: 1, h: 1, a: 1, color: '#ffffff' }));
+        if (!pr) this.shotProps.push((pr = { on: false, kind: 'orb', x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, r: 1, h: 1, a: 1, color: '#ffffff', nx: 0, ny: 1, nz: 0, k: 0, m: 0 }));
         shown++;
         const lk = s.spell === 'staff' ? SHOT_LOOK[`staff.${s.element}`] : look;
         pr.on = true;
@@ -1848,6 +1850,15 @@ export class WorldScene {
     // (Hanging in the slow turn you float upright, arms out; then tip over into the dive.)
     const dive = tr?.kind === 'drop' && tr.t > 0.3 ? Math.min(1, Math.max(0, (height - 5) / 5)) * (1.3 - 1.1 * this.spinView) : 0;
     h.root.rotation.x += (dive - h.root.rotation.x) * Math.min(1, 8 * dt);
+    if (cut && (cut.tilt || cut.roll)) {
+      // In a special move the script may turn them head over heels: about their middle, not their feet.
+      const mid = cut.ph * 0.5;
+      h.root.rotation.set(cut.tilt, p.yaw, cut.roll, 'YXZ');
+      this.tmp.set(0, mid, 0).applyEuler(h.root.rotation);
+      h.root.position.x -= this.tmp.x;
+      h.root.position.y += mid - this.tmp.y;
+      h.root.position.z -= this.tmp.z;
+    } else if (h.root.rotation.order !== 'XYZ') h.root.rotation.set(0, p.yaw, 0, 'XYZ');
     if (tr?.kind !== 'drop') hs.slam = false;
     const down = p.down > 0;
     const ch = h.ch;

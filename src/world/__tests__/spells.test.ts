@@ -65,7 +65,7 @@ describe('the spells', () => {
   });
 
   it('the third book holds the spells after the reference clips', () => {
-    expect(BOOK3).toEqual(['riftrend', 'genesis', 'galecrescent', 'pyrebeast', 'skyspiral', 'thunderfang', 'hundredpalms', 'tidewyrm', 'blackpyre', 'gravemoon', 'stormdrake', 'abyssorbs']);
+    expect(BOOK3).toEqual(['riftrend', 'genesis', 'galecrescent', 'pyrebeast', 'skyspiral', 'thunderfang', 'hundredpalms', 'tidewyrm', 'blackpyre', 'gravemoon', 'stormdrake', 'abyssorbs', 'heavenbreak']);
   });
 
   it('Lightning Step puts you on the far side of them', () => {

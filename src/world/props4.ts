@@ -1,0 +1,424 @@
+// Props for moves that are choreography first: the stroke a blade leaves behind it (a ribbon that follows the path of
+// the swing rather than a card stamped in the air), afterimages of the one moving too fast to follow, and the Pyre
+// Lion. See cutaway.ts for what each kind's numbers mean.
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { makeCharacter } from './characters';
+import type { PropKind } from './cutaway';
+import { CardSprite } from './fxkit';
+import type { Lent, Look } from './props2';
+import { ghostMat } from './props3';
+import { lookFor5 } from './props5';
+
+const v1 = new THREE.Vector3();
+const u = new THREE.Vector3();
+const n = new THREE.Vector3();
+const w = new THREE.Vector3();
+const rd = new THREE.Vector3();
+const c1 = new THREE.Color();
+const c2 = new THREE.Color();
+const UP = new THREE.Vector3(0, 1, 0);
+
+export function lookFor4(kind: PropKind, lent: Lent): Look | null {
+  if (kind === 'ribbon') return ribbonLook();
+  if (kind === 'echo') return echo();
+  if (kind === 'lion') return lion(lent);
+  if (kind === 'moon') return moon(lent);
+  return lookFor5(kind, lent);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The stroke of a blade.
+
+const R_SEGS = 56;
+/** Across the stroke, flat in its plane: from its soft inner edge out to its hard outer one (how far in, how bright,
+    how white). Then a second, narrower band standing on it, so it has body seen edge on. */
+const FLAT: [number, number, number][] = [
+  [1, 0, 0],
+  [0.62, 0.7, 0],
+  [0.2, 1, 1],
+  [0, 0.95, 0.35],
+];
+const EDGE: [number, number, number][] = [
+  [-1, 0, 0],
+  [0, 0.75, 1],
+  [1, 0, 0],
+];
+const PER = FLAT.length + EDGE.length;
+
+function ribbonLook(): Look {
+  const count = (R_SEGS + 1) * PER;
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 4);
+  const idx: number[] = [];
+  for (let i = 0; i < R_SEGS; i++) {
+    const a = i * PER;
+    const b = a + PER;
+    for (let j = 0; j < FLAT.length - 1; j++) idx.push(a + j, b + j, a + j + 1, a + j + 1, b + j, b + j + 1);
+    for (let j = FLAT.length; j < PER - 1; j++) idx.push(a + j, b + j, a + j + 1, a + j + 1, b + j, b + j + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  geo.setIndex(idx);
+  // (Its light, added; and under that its body, laid over the world, so it still reads against a bright sky.)
+  const lit = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const bodyMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const body = new THREE.Mesh(geo, bodyMat);
+  const glow = new THREE.Mesh(geo, lit);
+  body.frustumCulled = glow.frustumCulled = false;
+  body.renderOrder = 5;
+  glow.renderOrder = 6;
+  const g = new THREE.Group();
+  g.add(body, glow);
+  return {
+    obj: g,
+    pose(pr) {
+      u.set(pr.tx - pr.x, pr.ty - pr.y, pr.tz - pr.z);
+      const R0 = u.length() || 1;
+      u.divideScalar(R0);
+      n.set(pr.nx, pr.ny, pr.nz);
+      n.addScaledVector(u, -n.dot(u));
+      if (n.lengthSq() < 1e-4) n.copy(Math.abs(u.y) < 0.9 ? UP : v1.set(1, 0, 0)).addScaledVector(u, -(Math.abs(u.y) < 0.9 ? u.y : u.x));
+      n.normalize();
+      w.crossVectors(n, u);
+      const dir = pr.h < 0 ? -1 : 1;
+      const sweep = Math.abs(pr.h);
+      c1.set(pr.color);
+      c2.set(pr.color).lerp(c1.clone().set('#ffffff'), 0.85);
+      let o = 0;
+      let q = 0;
+      for (let i = 0; i <= R_SEGS; i++) {
+        const t = i / R_SEGS;
+        const th = sweep * t;
+        const ang = -dir * th;
+        const R = Math.max(0.05, R0 * (1 + pr.m * th));
+        rd.copy(u).multiplyScalar(Math.cos(ang)).addScaledVector(w, Math.sin(ang));
+        const cx = pr.x + rd.x * R - n.x * pr.k * th;
+        const cy = pr.y + rd.y * R - n.y * pr.k * th;
+        const cz = pr.z + rd.z * R - n.z * pr.k * th;
+        // (A point at its head, thinning toward the tail, its inner edge ragged like a brush's.)
+        const W = pr.r * Math.min(1, t / 0.05 + 0.15) * (1 - 0.7 * t) * (0.82 + 0.18 * Math.sin(t * 33 + pr.x));
+        const fade = Math.pow(1 - t, 1.25) * pr.a;
+        for (const [inn, a, hot] of FLAT) {
+          pos[o++] = cx - rd.x * W * inn;
+          pos[o++] = cy - rd.y * W * inn;
+          pos[o++] = cz - rd.z * W * inn;
+          col[q++] = c1.r + (c2.r - c1.r) * hot;
+          col[q++] = c1.g + (c2.g - c1.g) * hot;
+          col[q++] = c1.b + (c2.b - c1.b) * hot;
+          col[q++] = a * fade;
+        }
+        for (const [side, a, hot] of EDGE) {
+          pos[o++] = cx - rd.x * W * 0.2 + n.x * W * 0.3 * side;
+          pos[o++] = cy - rd.y * W * 0.2 + n.y * W * 0.3 * side;
+          pos[o++] = cz - rd.z * W * 0.2 + n.z * W * 0.3 * side;
+          col[q++] = c1.r + (c2.r - c1.r) * hot;
+          col[q++] = c1.g + (c2.g - c1.g) * hot;
+          col[q++] = c1.b + (c2.b - c1.b) * hot;
+          col[q++] = a * fade;
+        }
+      }
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.color.needsUpdate = true;
+      bodyMat.color.set(pr.color).multiplyScalar(0.55);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// An afterimage.
+
+/** What the afterimage is caught doing, by the prop's `h`. */
+const POSES: ([string, number] | null)[] = [null, ['Unarmed_Melee_Attack_Punch_A', 0.3], ['Unarmed_Melee_Attack_Punch_B', 0.3], ['Unarmed_Melee_Attack_Kick', 0.36], ['2H_Melee_Attack_Spin', 0.4], ['Dodge_Forward', 0.3]];
+const FIGURE_TALL = 2.3;
+
+function echo(): Look {
+  const g = new THREE.Group();
+  const { mat, uCol, uA } = ghostMat();
+  const ch = makeCharacter('mage', { weapon: 'none' });
+  if (ch) {
+    ch.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) {
+        m.material = mat;
+        m.castShadow = m.receiveShadow = false;
+        m.frustumCulled = false;
+        m.renderOrder = 4;
+      } else if ((o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Light).isLight) o.visible = false;
+    });
+    g.add(ch.root);
+  }
+  let pose = -1;
+  let last = -1;
+  return {
+    obj: g,
+    pose(pr, t, _camera, cut) {
+      if (!ch) return;
+      const dx = pr.tx - pr.x;
+      const dz = pr.tz - pr.z;
+      const yaw = Math.hypot(dx, dz) > 1e-2 ? Math.atan2(dx, dz) : cut.yaw;
+      uCol.value.set(pr.color);
+      uA.value = pr.a;
+      const fresh = last < 0 || t < last || t - last > 0.25;
+      const dt = fresh ? 0 : t - last;
+      if (fresh) pose = -1;
+      const want = Math.round(pr.h);
+      if (want !== pose) {
+        pose = want;
+        const d = POSES[want];
+        if (d) ch.whole(d[0], d[1], true);
+        else ch.release();
+      }
+      ch.root.position.set(pr.x, pr.y, pr.z);
+      ch.root.rotation.y = yaw;
+      ch.root.scale.setScalar(pr.r / FIGURE_TALL);
+      ch.locomote(0, false);
+      ch.update(dt);
+      last = t;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The Pyre Lion.
+
+const put = (geo: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+  const g = geo.scale(sx, sy, sz).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz))).translate(x, y, z);
+  return g.index ? g.toNonIndexed() : g;
+};
+const ball = (r: number) => new THREE.SphereGeometry(r, 12, 9);
+const cone = (r: number, h: number, sides = 6) => new THREE.ConeGeometry(r, h, sides).translate(0, h / 2, 0);
+
+/** Its body, standing 1 tall at the shoulder and looking along +z: a deep chest, a lean belly, haunches, four legs
+    planted wide, the forelegs out ahead of it. */
+const LION_BODY = mergeGeometries([
+  put(ball(0.5), 0, 0.72, 0.38, 0, 0, 0, 1, 1.02, 1.15),
+  put(ball(0.4), 0, 0.66, -0.35, 0, 0, 0, 0.9, 0.9, 1.5),
+  put(ball(0.42), 0, 0.68, -0.95, 0, 0, 0, 1, 1, 1),
+  ...[1, -1].flatMap((s) => [
+    put(ball(0.2), s * 0.42, 0.52, 0.62, 0, 0, 0, 1, 1.9, 1.1),
+    put(ball(0.15), s * 0.46, 0.2, 0.78, 0.25, 0, 0, 1, 1.9, 1),
+    put(ball(0.2), s * 0.47, 0.06, 0.95, 0, 0, 0, 1, 0.55, 1.5),
+    put(ball(0.24), s * 0.4, 0.5, -1.02, 0, 0, 0, 1, 1.7, 1.2),
+    put(ball(0.15), s * 0.43, 0.2, -1.12, -0.3, 0, 0, 1, 1.9, 1),
+    put(ball(0.19), s * 0.44, 0.06, -1.0, 0, 0, 0, 1, 0.55, 1.5),
+  ]),
+])!;
+/** A four-sided wedge along +y: `r0` across at its root, `r1` at its tip, `len` long (a ridge along its top once it's
+    laid forward). */
+const wedge = (r0: number, r1: number, len: number) => new THREE.CylinderGeometry(r1, r0, len, 4).translate(0, len / 2, 0);
+const FWD = Math.PI / 2;
+/** Its head, about the neck's end: a low skull, a long ridged muzzle, brows drawn down over the eyes, ears laid back,
+    the upper jaw. */
+const LION_SKULL = mergeGeometries([
+  put(ball(0.36), 0, 0, 0, 0, 0, 0, 1.05, 0.9, 1),
+  put(wedge(0.27, 0.085, 0.56), 0, -0.03, 0.18, FWD, 0, 0, 1, 1, 0.62),
+  ...[1, -1].flatMap((s) => [
+    put(ball(0.13), s * 0.21, 0.2, 0.2, 0.25, 0, s * 0.5, 1.7, 0.5, 1.25),
+    put(ball(0.12), s * 0.24, -0.1, 0.14, 0, 0, 0, 1, 0.8, 1.4),
+    put(cone(0.12, 0.62, 4), s * 0.26, 0.2, -0.08, -0.55, 0, -s * 0.32),
+    put(cone(0.09, 0.36, 4), s * 0.36, -0.08, -0.02, -0.5, 0, -s * 1.35),
+  ]),
+])!;
+const LION_JAW = mergeGeometries([put(wedge(0.2, 0.06, 0.52), 0, 0.02, 0.06, FWD, 0, 0, 1, 1, 0.4)])!;
+/** What's white-hot in its face: the teeth (upper and lower) and the eyes. */
+const LION_TEETH_UP = mergeGeometries([
+  ...[1, -1].flatMap((s) => [
+    put(cone(0.045, 0.25, 4), s * 0.075, -0.06, 0.66, Math.PI, 0, 0),
+    put(cone(0.026, 0.13, 4), s * 0.11, -0.09, 0.53, Math.PI, 0, 0),
+    put(cone(0.026, 0.12, 4), s * 0.14, -0.11, 0.42, Math.PI, 0, 0),
+    put(cone(0.024, 0.1, 4), s * 0.16, -0.13, 0.31, Math.PI, 0, 0),
+  ]),
+])!;
+const LION_TEETH_DOWN = mergeGeometries([
+  ...[1, -1].flatMap((s) => [put(cone(0.04, 0.19, 4), s * 0.06, 0.03, 0.5), put(cone(0.024, 0.1, 4), s * 0.09, 0.05, 0.38), put(cone(0.024, 0.09, 4), s * 0.11, 0.06, 0.27)]),
+])!;
+const LION_EYES = mergeGeometries([1, -1].map((s) => put(ball(0.075), s * 0.2, 0.09, 0.29, 0, s * 0.5, s * 0.45, 1.8, 0.6, 0.6)))!;
+/** The dark of its face: round each eye and the slit in it, a stripe down the brow, the nose, the roof of its mouth,
+    and the marks swept back along each cheek. */
+const LION_MARKS = mergeGeometries([
+  put(ball(0.06), 0, 0.03, 0.74, 0, 0, 0, 1.2, 0.8, 0.8),
+  put(ball(0.05), 0, 0.22, 0.22, 0, 0, 0, 0.7, 1, 2.6),
+  put(ball(0.15), 0, -0.17, 0.4, 0, 0, 0, 0.85, 0.3, 1.7),
+  ...[1, -1].flatMap((s) => [
+    put(ball(0.1), s * 0.21, 0.08, 0.255, 0, s * 0.5, s * 0.45, 1.9, 0.8, 0.6),
+    put(ball(0.03), s * 0.185, 0.09, 0.335, 0, 0, s * 0.2, 0.45, 1.5, 0.5),
+    put(ball(0.04), s * 0.31, 0.0, 0.14, 0, 0, s * 0.6, 2.6, 0.5, 1),
+    put(ball(0.035), s * 0.32, -0.1, 0.1, 0, 0, s * 0.75, 2.4, 0.5, 1),
+  ]),
+])!;
+const MANE = 46;
+const TAIL_FLAMES = 14;
+const FLAME = new THREE.ConeGeometry(0.5, 1, 5).translate(0, 0.5, 0);
+
+function lion(lent: Lent): Look {
+  const g = new THREE.Group();
+  // (Fire with a hide: lit from within, its edges burning brighter, so the shape of it reads in the dark.)
+  const hide = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#000000', transparent: true, fog: false });
+  const rimMat = lent.softMat(1.1, 1.6);
+  const hot = new THREE.MeshBasicMaterial({ color: '#fff6d0', transparent: true, fog: false });
+  const inkMat = new THREE.MeshBasicMaterial({ color: '#2a0600', transparent: true, fog: false });
+  const maneMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
+  const maneGlow = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.5 });
+  const root = new THREE.Group();
+  const body = new THREE.Mesh(LION_BODY, hide);
+  const bodyRim = new THREE.Mesh(LION_BODY, rimMat);
+  bodyRim.scale.setScalar(1.03);
+  const neck = new THREE.Group();
+  neck.position.set(0, 1.0, 0.78);
+  const skull = new THREE.Mesh(LION_SKULL, hide);
+  const skullRim = new THREE.Mesh(LION_SKULL, rimMat);
+  skullRim.scale.setScalar(1.04);
+  const hinge = new THREE.Group();
+  hinge.position.set(0, -0.2, 0.08);
+  hinge.add(new THREE.Mesh(LION_JAW, hide), new THREE.Mesh(LION_TEETH_DOWN, hot));
+  const mane = new THREE.InstancedMesh(FLAME, maneMat, MANE);
+  const maneLit = new THREE.InstancedMesh(FLAME, maneGlow, MANE);
+  const tail = new THREE.InstancedMesh(FLAME, maneMat, TAIL_FLAMES);
+  mane.frustumCulled = maneLit.frustumCulled = tail.frustumCulled = false;
+  neck.add(skull, skullRim, new THREE.Mesh(LION_TEETH_UP, hot), new THREE.Mesh(LION_EYES, hot), new THREE.Mesh(LION_MARKS, inkMat), hinge, mane, maneLit);
+  root.add(body, bodyRim, neck, tail);
+  for (const m of [body, bodyRim, skull, skullRim, mane, maneLit, tail]) m.renderOrder = 4;
+  const glint = [new CardSprite(), new CardSprite()];
+  const wash = new CardSprite();
+  g.add(root, wash.mesh, glint[0].mesh, glint[1].mesh);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const sc = new THREE.Vector3();
+  const at = new THREE.Vector3();
+  const out = new THREE.Vector3();
+  const tint = new THREE.Color();
+  return {
+    obj: g,
+    pose(pr, t, camera, cut) {
+      const dx = pr.tx - pr.x;
+      const dz = pr.tz - pr.z;
+      const yaw = dx * dx + dz * dz > 1e-4 ? Math.atan2(dx, dz) : cut.yaw;
+      const breathe = 1 + 0.025 * Math.sin(t * 2.6);
+      root.position.set(pr.x, pr.y, pr.z);
+      root.rotation.set(0, yaw, 0);
+      root.scale.set(pr.r * breathe, pr.r * (2 - breathe), pr.r);
+      neck.rotation.set(-0.55 * pr.k + 0.03 * Math.sin(t * 1.9), 0.04 * Math.sin(t * 1.3), 0);
+      hinge.rotation.x = 0.85 * pr.h;
+      tint.set(pr.color);
+      hide.color.copy(tint).multiplyScalar(0.5);
+      hide.emissive.copy(tint).multiplyScalar(0.62);
+      hide.opacity = hot.opacity = inkMat.opacity = pr.a;
+      lent.setSoft(rimMat, c1.set(pr.color).lerp(c2.set('#fff0b0'), 0.4), pr.a * 0.8);
+      maneMat.color.copy(tint).lerp(c2.set('#ffe070'), 0.35 + 0.15 * Math.sin(t * 9));
+      maneMat.opacity = pr.a;
+      maneGlow.color.copy(tint);
+      maneGlow.opacity = pr.a * 0.45;
+      // The mane: tongues of flame standing out all round the head, in three rings, each licking on its own beat.
+      for (let i = 0; i < MANE; i++) {
+        const ring = i % 3;
+        const a = (i / MANE) * Math.PI * 2 + ring * 0.21;
+        // (None across the face: the ring is open at the bottom, under the jaw.)
+        const lick = 0.75 + 0.25 * Math.sin(t * (7 + (i % 5)) + i * 1.7);
+        const len = (0.5 + ring * 0.22 + 0.16 * Math.sin(i * 2.3)) * lick * (Math.cos(a) < -0.75 ? 0.55 : 1);
+        out.set(Math.sin(a), Math.cos(a), -0.42 - ring * 0.2).normalize();
+        at.set(Math.sin(a) * 0.3, Math.cos(a) * 0.28, -0.05 - ring * 0.13);
+        q.setFromUnitVectors(UP, out);
+        sc.set(0.2 - ring * 0.03, len, 0.2 - ring * 0.03);
+        m4.compose(at, q, sc);
+        mane.setMatrixAt(i, m4);
+        sc.multiplyScalar(1.25);
+        m4.compose(at, q, sc);
+        maneLit.setMatrixAt(i, m4);
+      }
+      mane.instanceMatrix.needsUpdate = maneLit.instanceMatrix.needsUpdate = true;
+      // The tail: a whip of fire thrown up behind it, swaying.
+      for (let i = 0; i < TAIL_FLAMES; i++) {
+        const k = i / (TAIL_FLAMES - 1);
+        const sway = Math.sin(t * 2.2 + k * 3) * 0.3 * k;
+        at.set(sway, 0.85 + k * 1.25 - k * k * 0.3, -1.25 - k * 1.2 + k * k * 0.5);
+        out.set(sway * 0.5, 0.75 - k * 0.2, -0.6 + k * 0.9).normalize();
+        q.setFromUnitVectors(UP, out);
+        const s = 0.22 + 0.34 * Math.sin(k * Math.PI) + (i === TAIL_FLAMES - 1 ? 0.12 : 0);
+        sc.set(s, 0.7 + 0.3 * Math.sin(t * 8 + i), s);
+        m4.compose(at, q, sc);
+        tail.setMatrixAt(i, m4);
+      }
+      tail.instanceMatrix.needsUpdate = true;
+      // Its eyes burn through everything.
+      g.updateMatrixWorld(true);
+      for (let i = 0; i < 2; i++) {
+        v1.set((i ? 1 : -1) * 0.2, 0.09, 0.36);
+        neck.localToWorld(v1);
+        glint[i].show('light', v1.x, v1.y, v1.z, pr.r * 0.22, '#ffe890', pr.a * 0.35, camera, { hot: 0.6 });
+      }
+      wash.show('light', pr.x, pr.y + pr.r * 0.8, pr.z, pr.r * 4, pr.color, pr.a * 0.2, camera, { hot: 0.3 });
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A burning moon.
+
+/** A ball whose every facet has its own brightness (so tinted, it's mottled like a coal), a fifth of them near black. */
+const COAL = (() => {
+  const geo = new THREE.IcosahedronGeometry(1, 3).toNonIndexed();
+  const n = geo.attributes.position.count;
+  const col = new Float32Array(n * 3);
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) & 0xffff) / 0xffff;
+  for (let i = 0; i < n; i += 3) {
+    const r = rand();
+    const b = r < 0.2 ? 0.12 : 0.55 + 0.45 * rand();
+    for (let k = 0; k < 3; k++) col[(i + k) * 3] = col[(i + k) * 3 + 1] = col[(i + k) * 3 + 2] = b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+})();
+const NIGHT_BALL = new THREE.SphereGeometry(1, 24, 16);
+
+function moon(lent: Lent): Look {
+  const g = new THREE.Group();
+  const coalMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false });
+  const coal = new THREE.Mesh(COAL, coalMat);
+  const nightMat = new THREE.MeshBasicMaterial({ color: '#0a0406', transparent: true, fog: false });
+  const night = new THREE.Mesh(NIGHT_BALL, nightMat);
+  const haloMat = lent.softMat(1, 1.8);
+  const halo = new THREE.Mesh(NIGHT_BALL, haloMat);
+  const glowMat = new THREE.MeshBasicMaterial({ color: '#fff6d2', transparent: true, depthWrite: false, fog: false });
+  const hotBall = new THREE.Mesh(NIGHT_BALL, glowMat);
+  hotBall.renderOrder = 3.5;
+  coal.renderOrder = 3;
+  night.renderOrder = 4;
+  halo.renderOrder = 5;
+  const glow = new CardSprite();
+  const corona = new CardSprite();
+  g.add(glow.mesh, corona.mesh, coal, hotBall, night, halo);
+  const hotC = new THREE.Color('#fff0b8');
+  return {
+    obj: g,
+    pose(pr, t, camera) {
+      const R = pr.r * 0.5;
+      coal.position.set(pr.x, pr.y, pr.z);
+      coal.rotation.set(t * 0.13, t * 0.21, 0);
+      // (While it's a ball of night the fire is only its heart, growing till it fills it.)
+      coal.scale.setScalar(R * (1 - 0.82 * pr.k));
+      coalMat.color.set(pr.color).lerp(hotC, clamp(pr.h)).multiplyScalar(1 + 0.25 * pr.h);
+      coalMat.opacity = pr.a;
+      // (White-hot, its mottling is lost in the glare.)
+      const glare = clamp((pr.h - 0.3) / 0.6);
+      hotBall.visible = glare > 0.01;
+      hotBall.position.copy(coal.position);
+      hotBall.scale.setScalar(R * (1 - 0.82 * pr.k) * 1.01);
+      glowMat.opacity = pr.a * glare * 0.93;
+      night.visible = pr.k > 0.02;
+      night.position.copy(coal.position);
+      night.scale.setScalar(R);
+      nightMat.opacity = pr.a * Math.min(1, pr.k * 1.6) * 0.92;
+      halo.position.copy(coal.position);
+      halo.scale.setScalar(R * 1.06);
+      lent.setSoft(haloMat, c1.set(pr.color).lerp(hotC, pr.h * 0.6), pr.a * (0.35 + 0.5 * (1 - pr.k)));
+      c1.set(pr.color);
+      glow.show('light', pr.x, pr.y, pr.z, pr.r * 2.6, c1, pr.a * (1 - pr.k) * 0.75, camera, { hot: 0.3 + 0.5 * pr.h });
+      corona.show('ragged', pr.x, pr.y, pr.z, pr.r * 1.7, c1, pr.a * (1 - pr.k) * 0.6, camera, { rot: t * 0.5, hot: 0.5 });
+    },
+  };
+}
+const clamp = (k: number) => (k < 0 ? 0 : k > 1 ? 1 : k);

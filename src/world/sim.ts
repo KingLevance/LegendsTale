@@ -12,6 +12,9 @@ import './arms';
 import { MOVE_OF } from './moves';
 import './moves2';
 import './spellcuts';
+import './moves3';
+import './moves4';
+import './spellcuts2';
 import './spells';
 import './spells2';
 import './spells3';
@@ -1131,6 +1134,10 @@ function startAct(sim: Sim, id: string, element: Element, o: { x: number; y: num
     shot: emptyShot(),
     props: emptyProps(),
     lift: 0,
+    tilt: 0,
+    star: -1,
+    alone: false,
+    roll: 0,
     hidden: false,
     blaze: 0,
     dark: 0,
@@ -3286,6 +3293,10 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
     shot: emptyShot(),
     props: emptyProps(),
     lift: 0,
+    tilt: 0,
+    star: -1,
+    alone: false,
+    roll: 0,
     hidden: false,
     blaze: 0,
     dark: 0,

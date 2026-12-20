@@ -89,7 +89,38 @@ export type PropKind =
   // `h` fans its tails (0 folded, 1 thrown wide).
   | 'behemoth'
   // Water (or fire) turning on the ground round (x,z), `r` out, following the land. `h`: how fast (negative: inward).
-  | 'pool';
+  | 'pool'
+  // (These are in props4.ts.) The stroke a blade leaves: an arc round (x,y,z) whose head is at (tx,ty,tz), trailing
+  // back `h` radians (its sign: which way it's going), `r` wide, in the plane whose normal is (nx,ny,nz). `k`: how far
+  // the tail drops along that normal for each radian (a helix); `m`: how much the arc widens (or, negative, winds in)
+  // for each radian back.
+  | 'ribbon'
+  // An afterimage: a figure of light `r` tall standing on (x,y,z), facing (tx,tz). `h` is its pose: 0 stands, 1 and 2
+  // strike with a palm, 3 kicks, 4 spins, 5 lunges.
+  | 'echo'
+  // A great maned beast of fire on all fours, `r` tall at the shoulder, standing on (x,y,z) and looking toward
+  // (tx,tz); its jaws open by `h` (0..1), `k` rears its head back (0..1).
+  | 'lion'
+  // A burning moon, `r` across: mottled, cracked with dark, a corona round it. `h` is its heat: 0 a dull red, 1
+  // white-hot. `k`: how much of it is still black (1: a ball of night with fire only at its heart; 0: all fire).
+  | 'moon'
+  // (These are in props5.ts.) A rip in the air at (x,y,z), turned to the camera: `r` long, a slit of light at `h` 0 and
+  // torn wide at 1, leaning `k` radians to the right; `m`: how ragged its edge is (0 a clean eye, 1 all teeth). A black
+  // sun shows through it once it's open.
+  | 'tear'
+  // A black sun ringed in red, `r` across, turned to the camera. `k`: a line of horizon under it, `k` times as wide as
+  // the sun, `h` below its middle. `m` set: no sun, only that line.
+  | 'eclipse'
+  // A hand of shadow on an arm of black strands, from its root at (x,y,z) to what it takes hold of at (tx,ty,tz): the
+  // hand `r` long, the arm arched `h` high, its palm toward (nx,ny,nz); `m`: which hand (1 or -1); `k`: how the grip
+  // glows.
+  | 'claw'
+  // A great barbed blade of crystal from its pommel at (x,y,z) to its point at (tx,ty,tz): `r` how broad for its
+  // length (1: as made), turned about its length by `h` radians.
+  | 'greatblade'
+  // The world breaking like glass: shards thrown out from (x,y,z), `r` the size of the break, `h` how far they've
+  // flown (0..1).
+  | 'shards';
 
 export interface CutProp {
   on: boolean;
@@ -105,6 +136,12 @@ export interface CutProp {
   /** How strongly it shows (0..1). */
   a: number;
   color: string;
+  /** A second direction (a ribbon's plane), and two more numbers, for the kinds that say they use them. */
+  nx: number;
+  ny: number;
+  nz: number;
+  k: number;
+  m: number;
 }
 
 /** Where the camera is put: looking at a point from `d` away, round it at `yaw` (where the camera stands from the
@@ -190,6 +227,15 @@ export interface Cut {
   lift: number;
   hidden: boolean;
   blaze: number;
+  /** The caster tipped forward (`tilt`, radians: a whole turn is a somersault) and over to the side (`roll`), about
+   *  their middle. */
+  tilt: number;
+  roll: number;
+  /** The one the shots are about (a uid; -1 for none): the others caught in the move are kept out of the lens's way
+   *  like any bystander. */
+  star: number;
+  /** Nobody in the world but the caster and those caught (a place apart from the battle). */
+  alone: boolean;
   /** The light going out of the world (0..1) and the colour it turns. */
   dark: number;
   tint: string;
@@ -316,7 +362,7 @@ export function emptyShot(): CutShot {
 const PROPS = 16;
 export function emptyProps(n = PROPS): CutProp[] {
   const out: CutProp[] = [];
-  for (let i = 0; i < n; i++) out.push({ on: false, kind: 'orb', x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, r: 1, h: 1, a: 1, color: '#ffffff' });
+  for (let i = 0; i < n; i++) out.push({ on: false, kind: 'orb', x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, r: 1, h: 1, a: 1, color: '#ffffff', nx: 0, ny: 1, nz: 0, k: 0, m: 0 });
   return out;
 }
 
@@ -341,6 +387,9 @@ export function runCut(sim: Sim, kit: CutKit, cues: Cue[], feel: Feel, def: CutD
   c.scale = 0.04;
   c.hidden = false;
   c.lift = 0;
+  c.tilt = c.roll = 0;
+  c.star = -1;
+  c.alone = false;
   for (const pr of c.props) pr.on = false;
   for (const v of c.victims) v.held = false;
   def.run();
@@ -487,8 +536,27 @@ export function actOn(v: CutVictim, clip: string, dur: number, hold = false) {
 }
 /** The caster's weapon blazes with power (0..1). */
 export const blaze = (k: number) => (C.blaze = clamp01(k));
+/** Tip the caster forward (a somersault as it runs up) and over to the side, about their middle. */
+export function tumble(tilt: number, roll = 0) {
+  C.tilt = tilt;
+  C.roll = roll;
+}
 /** Too fast to see. */
 export const vanish = () => (C.hidden = true);
+/** The shots are about this one: anyone else, caught in the move or not, is kept from standing in front of the lens. */
+export const solo = (v: CutVictim | undefined) => {
+  if (v) C.star = v.u.uid;
+};
+/** Nobody is to be seen but the caster and those caught: the move has taken them somewhere apart from the battle. */
+export const apart = () => (C.alone = true);
+/** A key light from the lens's side on what the shot is on (call it after the shot is set): what keeps a face from
+ *  going black in a close-up once the world has been darkened. */
+export function key(power = 5, color = '#fff2dc', reach = 10) {
+  const s = C.shot;
+  const k = Math.min(s.d * 0.7, 3.2);
+  const cp = Math.cos(s.pitch);
+  light(s.x + Math.sin(s.yaw) * cp * k, s.y + Math.sin(s.pitch) * k + 0.7, s.z + Math.cos(s.yaw) * cp * k, power, reach, 0.08, color);
+}
 
 // Effects and feel.
 
@@ -559,6 +627,18 @@ export function prop(i: number, kind: PropKind, x: number, y: number, z: number,
   pr.r = pr.h = r;
   pr.a = a;
   pr.color = color;
+  pr.nx = pr.nz = pr.k = pr.m = 0;
+  pr.ny = 1;
+  return pr;
+}
+/** The stroke of a blade: an arc round (cx,cy,cz) with its head at (hx,hy,hz), trailing `sweep` radians behind it
+ *  (negative: going the other way round), `w` wide, lying in the plane with normal (nx,ny,nz). */
+export function ribbon(i: number, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, sweep: number, w: number, a = 1, color = C.color, nx = 0, ny = 1, nz = 0): CutProp {
+  const pr = propTo(i, 'ribbon', cx, cy, cz, hx, hy, hz, w, a, color);
+  pr.h = sweep;
+  pr.nx = nx;
+  pr.ny = ny;
+  pr.nz = nz;
   return pr;
 }
 /** A prop that runs from one point to another (a beam, a blade), or points at one (a comet, a leaning spire). */

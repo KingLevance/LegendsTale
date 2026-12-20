@@ -7,6 +7,7 @@ import { makeCharacter } from './characters';
 import type { PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
 import type { Lent, Look } from './props2';
+import { lookFor4 } from './props4';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const WHITE = new THREE.Color('#ffffff');
@@ -29,14 +30,14 @@ export function lookFor3(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'behemoth') return behemoth(lent);
   if (kind === 'serpent') return dragon();
   if (kind === 'pool') return pool();
-  return null;
+  return lookFor4(kind, lent);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The spirit warrior.
 
 /** Light with a body: faint where it faces you, bright at its edges, so a figure reads as a shell of fire. */
-function ghostMat() {
+export function ghostMat() {
   const uCol = { value: new THREE.Color('#b06aff') };
   const uA = { value: 1 };
   const mat = new THREE.MeshPhongMaterial({ transparent: true, depthWrite: false, fog: false });

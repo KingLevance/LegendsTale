@@ -78,13 +78,32 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   that id, a `CAST` clip in `scene.ts`, and an icon (`scripts/make-icons.cjs`, registered in `src/ui/Icon.tsx`).
   `spells.test.ts` holds each one to roughly its listed worth, so a retune that doubles a spell fails there.
   A third book (Rend Reality, Genesis, Crescent Gale, Pyre Beast, Skyfall Spiral, Twin Thunderfangs, Hundredfold
-  Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs) is in `src/world/spells3.ts`; add new spells there, after the
+  Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs, Heavenbreak) is in `src/world/spells3.ts`; add new spells there, after the
   second book's thirty-two (the test slices the books by position).
-- Great spells (the last five above) aren't Acts: each is a cutaway in `src/world/spellcuts.ts`, registered with
+- Great spells (the last five of the older list, and Rend Reality, Pyre Beast, Hundredfold Palms and Heavenbreak) aren't Acts: each is a cutaway (`src/world/spellcuts.ts`, `spellcuts2.ts`, `moves4.ts`), registered with
   `defineMove` under the spell's id. `castSpell` looks for `cutDef(spell.id)` first and, finding one, plays it through
   `beginCut(..., spell = true)` like a special move (the banner says GREAT SPELL; the surge meter is untouched). A big
   spell copied from a reference clip belongs here: seen from the gameplay camera, behind the caster, it reads as small
   and cheap however much is drawn. Watch a reference at 2 frames a second or better before scripting it, shot by shot.
+- Moves copied from a reference clip are choreography first, and scripted to the clip's own clock: extract its frames
+  (`ffmpeg -vf fps=8`), make contact sheets with the time on each frame, list the beats with their times, and write
+  the script as those beats (same order, same lengths, a camera cut wherever the clip cuts). Then capture ours at the
+  same times and compare sheet against sheet before shipping. These live in `src/world/moves3.ts` (Crimson Requiem),
+  `moves4.ts` (the Demon Sword's Blood Eclipse, Rend Reality, Heavenbreak) and `spellcuts2.ts` (Hundredfold Palms, Pyre
+  Beast). Names, creatures and art stay our own; what's matched is the staging.
+- What those scripts lean on (cutaway.ts): the caster is moved every frame with `stand` and can be tipped with
+  `tumble(tilt, roll)` (a somersault); `ribbon(...)` is the stroke a blade leaves, an arc that follows the swing (flat
+  ring, helix with `k`, coil with `m`); `solo(v)` keeps everyone but one victim from standing in front of the lens;
+  `apart()` hides everybody but the caster and those caught (call it for the middle of the move, not the first and
+  last quarter second); `key()` after the shot is set puts a light on the lens's side, without which a face in a
+  darkened world is a black shape (a `light` at the caster's own middle lights nothing that faces the lens).
+- Their props are in `props4.ts` and `props5.ts`: `ribbon`, `echo` (an afterimage figure; `.h` its pose), `lion`
+  (Pyre Beast's maned beast on all fours; `.h` jaws, `.k` rears its head), `moon` (a cracked burning ball; `.h` heat,
+  `.k` how much is still black), `tear` (a rip in the air facing the lens: `.h` shut to open, `.k` lean, `.m` ragged;
+  made enormous and set behind everything, it's a black backdrop for a place outside the world), `eclipse` (a black
+  sun and a horizon line; `.m` hides the sun), `claw` (a hand of shadow on a rope of strands; `.n*` its palm's
+  facing), `greatblade` (`.h` its roll: yaw for flat-on to a lens behind the caster, yaw + π/2 seen from the side) and
+  `shards`. The camera's far plane is short: something 80 away isn't drawn, so keep a sky object within about 50.
 - A cutaway's camera is lifted (`CutStage.aim`) until its line to what it's on clears the ground between, so low
   shots on rolling ground aren't all hillside. Flat `floor` cards still get buried in dips: for anything wide on the
   ground use the `pool` prop (it follows `terrain.at`, set each frame in `cutscene.ts`) or many small cards. A `bolt`
