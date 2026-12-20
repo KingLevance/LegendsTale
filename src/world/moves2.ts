@@ -271,6 +271,14 @@ defineMove('barrage', 'Titanfall Barrage', barrage, 4.1, 14, 6);
  * Heavenfall. The caster goes straight up and is gone. Above the cloud the lance grows as long as a ship's mast, with
  * the storm wound round it; and then caster and lance come back down together, on the foe's head, as one bolt.
  */
+/** The spear model is held at its grip, a third of the way up from its butt: to lay it from butt to point exactly,
+ *  set it there and give it the whole length. */
+const SPEAR_GRIP = 1.03 / 3.14;
+function lance(i: number, bx: number, by: number, bz: number, px: number, py: number, pz: number, a: number, spin: number) {
+  const L = Math.hypot(px - bx, py - by, pz - bz);
+  propTo(i, 'spear', lerp(bx, px, SPEAR_GRIP), lerp(by, py, SPEAR_GRIP), lerp(bz, pz, SPEAR_GRIP), px, py, pz, L, a).h = spin;
+}
+
 function heavenfall() {
   const c = st.c;
   const t = st.t;
@@ -318,7 +326,10 @@ function heavenfall() {
     const pz = st.p.z + Math.cos(c.yaw) * 0.6;
     const py = up(1.2) + 4 * (1 - fall);
     // (Its point down at the foe, its butt up and back.)
-    propTo(0, 'spear', px - Math.sin(c.yaw) * 4 * (1 - fall), py + L * 0.5, pz - Math.cos(c.yaw) * 4 * (1 - fall), lerp(px, c.ax, 0.5 + fall * 0.5), py - L * 0.5, lerp(pz, c.az, 0.5 + fall * 0.5), L, 1).h = t * 2;
+    const tipX = lerp(px, c.ax, 0.5 + fall * 0.5);
+    const tipY = py - L * 0.5;
+    const tipZ = lerp(pz, c.az, 0.5 + fall * 0.5);
+    lance(0, px - Math.sin(c.yaw) * 4 * (1 - fall), py + L * 0.5, pz - Math.cos(c.yaw) * 4 * (1 - fall), tipX, tipY, tipZ, 1, t * 2);
     if (t < T3) {
       prop(1, 'cloud', hx, g + SKY + 11, hz, 26, 0.7 * grow).h = 0.25; // (overhead: under them it would hide the whole field)
       beats(T2 + 0.1, T3 - 0.1, 9, (i) => {
@@ -330,7 +341,9 @@ function heavenfall() {
         const v = V(i);
         if (v) {
           // The storm reaches down for them while they wait.
-          bolt(px, py - 6, pz, v.hx, v.hy + 1.5, v.hz, 0.16, 0.16);
+          // (Off the lance's point.)
+          bolt(tipX, tipY, tipZ, v.hx, v.hy + 1.5, v.hz, 0.16, 0.16);
+          card({ tile: 'flare', x: tipX, y: tipY, z: tipZ, size: 2, life: 0.16, face: 'camera', hot: 1 });
           chip(v, 0.03);
           hitFx(v.hx, v.hy + 1.5, v.hz, 1.5);
           actOn(v, 'Hit_A', 0.25);
@@ -369,7 +382,7 @@ function heavenfall() {
     const out = 1 - seg(c.dur - 0.5, c.dur);
     const bx = c.ax - Math.sin(c.yaw) * 2.2;
     const bz = c.az - Math.cos(c.yaw) * 2.2;
-    propTo(0, 'spear', bx, g + 14, bz, c.ax, g - 2, c.az, 20, out).h = T4 * 2;
+    lance(0, bx, g + 14, bz, c.ax, g - 2, c.az, out, T4 * 2);
     if (Math.floor(t * 20) % 2 === 0) {
       const i = Math.floor(t * 20);
       const k = 0.2 + rnd(i, 11) * 0.7;
