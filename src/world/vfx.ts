@@ -237,53 +237,129 @@ class ParticleSet {
   }
 }
 
-/** Lightning: a chain of thin bright boxes between two points, kinked at random and re-kinked every few frames. Every
-    piece of every bolt is one instance of two meshes (the white core, the coloured glow round it), so a sky full of
-    lightning is two draw calls, not two for every piece. */
+/** Lightning: a forked channel of soft glowing tubes between two points. The main channel is midpoint-displaced
+    sideways (never along its length), so it reads as one crooked line, not a scribble; two or three thinner forks
+    split off it and die out. Each piece is an instance of two tubes, a thin white-hot core and a wide soft glow whose
+    edges fade with the view angle, so a sky full of lightning is still two draw calls. */
+const WHITE = new THREE.Color('#ffffff');
+const BOLT_VERT = `
+varying vec3 vColor;
+varying float vEdge;
+void main() {
+  vec4 p = vec4(position, 1.0);
+  vec3 nr = normal;
+  #ifdef USE_INSTANCING
+  p = instanceMatrix * p;
+  nr = mat3(instanceMatrix) * nr;
+  #endif
+  vColor = vec3(1.0);
+  #ifdef USE_INSTANCING_COLOR
+  vColor = instanceColor;
+  #endif
+  vec4 mv = modelViewMatrix * p;
+  vec3 n = normalize(normalMatrix * nr);
+  vEdge = abs(dot(n, normalize(-mv.xyz)));
+  gl_Position = projectionMatrix * mv;
+}`;
+const BOLT_FRAG = `
+uniform float uPow;
+varying vec3 vColor;
+varying float vEdge;
+void main() {
+  gl_FragColor = vec4(vColor * pow(vEdge, uPow), 1.0);
+}`;
+
 export class Bolts {
   readonly group = new THREE.Group();
   private core: THREE.InstancedMesh;
   private halo: THREE.InstancedMesh;
   private used = 0;
   private size: number;
-  private geo = new THREE.BoxGeometry(1, 1, 1);
-  private mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  private geo = new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true).rotateX(Math.PI / 2);
+  private coreMat = new THREE.ShaderMaterial({ vertexShader: BOLT_VERT, fragmentShader: BOLT_FRAG, uniforms: { uPow: { value: 0.6 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  private haloMat = new THREE.ShaderMaterial({ vertexShader: BOLT_VERT, fragmentShader: BOLT_FRAG, uniforms: { uPow: { value: 2.2 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   private a = new THREE.Vector3();
   private b = new THREE.Vector3();
   private at = new THREE.Object3D();
   private tint = new THREE.Color();
   private tints = new Map<string, THREE.Color>();
+  private pts: number[] = [];
+  private tmp: number[] = [];
 
-  constructor(size = 320) {
+  constructor(size = 1400) {
     this.size = size;
-    const make = () => {
-      const m = new THREE.InstancedMesh(this.geo, this.mat, size);
+    const make = (mat: THREE.Material) => {
+      const m = new THREE.InstancedMesh(this.geo, mat, size);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.frustumCulled = false;
       m.renderOrder = 4;
       m.count = 0;
-      // (Each piece's colour, faded by hand: the light is added to what's behind it, so darker is fainter.)
       m.setColorAt(0, this.tint.set('#ffffff'));
       m.instanceColor!.setUsage(THREE.DynamicDrawUsage);
       return m;
     };
-    this.core = make();
-    this.halo = make();
-    this.group.add(this.core, this.halo);
+    this.core = make(this.coreMat);
+    this.halo = make(this.haloMat);
+    this.group.add(this.halo, this.core);
   }
 
   begin() {
     this.used = 0;
   }
 
-  /** One crooked bolt from (x,y,z) to (x2,y2,z2). `seed` picks the kinks; change it to re-kink. */
+  private seg(ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, glow: THREE.Color, f: number) {
+    if (this.used >= this.size) return;
+    const n = this.used++;
+    this.a.set(ax, ay, az);
+    this.b.set(bx, by, bz);
+    const d = this.a.distanceTo(this.b);
+    const at = this.at;
+    at.position.copy(this.a).add(this.b).multiplyScalar(0.5);
+    at.lookAt(this.b);
+    at.scale.set(w, w, d + w * 0.3);
+    at.updateMatrix();
+    this.core.setMatrixAt(n, at.matrix);
+    // The core is white-hot with a breath of the colour.
+    this.core.setColorAt(n, this.tint.copy(glow).lerp(WHITE, 0.75).multiplyScalar(1.3 * f));
+    at.scale.set(w * 7, w * 7, d + w * 3);
+    at.updateMatrix();
+    this.halo.setMatrixAt(n, at.matrix);
+    this.halo.setColorAt(n, this.tint.copy(glow).multiplyScalar(0.7 * f));
+  }
+
+  /** Fill this.pts with a crooked path from a to b: midpoint displacement, sideways only, halving each level. */
+  private path(x: number, y: number, z: number, x2: number, y2: number, z2: number, levels: number, rough: number, rnd: () => number) {
+    let pts = this.pts;
+    pts.length = 0;
+    pts.push(x, y, z, x2, y2, z2);
+    const dx = x2 - x, dy = y2 - y, dz = z2 - z;
+    const len = Math.hypot(dx, dy, dz) || 1;
+    const ux = dx / len, uy = dy / len, uz = dz / len;
+    // Two sideways axes.
+    let px = -uz, py = 0, pz = ux;
+    if (Math.abs(uy) > 0.9) { px = 1; py = 0; pz = 0; }
+    const pl = Math.hypot(px, py, pz) || 1;
+    px /= pl; py /= pl; pz /= pl;
+    const qx = uy * pz - uz * py, qy = uz * px - ux * pz, qz = ux * py - uy * px;
+    let amp = len * rough;
+    for (let l = 0; l < levels; l++) {
+      const out = this.tmp;
+      out.length = 0;
+      for (let i = 0; i + 3 < pts.length; i += 3) {
+        out.push(pts[i], pts[i + 1], pts[i + 2]);
+        const r1 = rnd() * amp, r2 = rnd() * amp;
+        out.push((pts[i] + pts[i + 3]) / 2 + px * r1 + qx * r2, (pts[i + 1] + pts[i + 4]) / 2 + py * r1 + qy * r2, (pts[i + 2] + pts[i + 5]) / 2 + pz * r1 + qz * r2);
+      }
+      out.push(pts[pts.length - 3], pts[pts.length - 2], pts[pts.length - 1]);
+      this.tmp = pts;
+      this.pts = pts = out;
+      amp *= 0.5;
+    }
+    return pts;
+  }
+
+  /** One forked bolt from (x,y,z) to (x2,y2,z2). `seed` picks the shape; change it to re-strike. */
   draw(x: number, y: number, z: number, x2: number, y2: number, z2: number, color: string, width: number, seed: number, fade: number) {
-    const segs = 7;
-    let px = x;
-    let py = y;
-    let pz = z;
-    const len = Math.hypot(x2 - x, y2 - y, z2 - z);
-    const jag = Math.min(1.4, len * 0.09);
     let s = seed;
     const rnd = () => {
       s = (s * 16807) % 2147483647;
@@ -292,31 +368,28 @@ export class Bolts {
     let glow = this.tints.get(color);
     if (!glow) this.tints.set(color, (glow = new THREE.Color(color)));
     const f = Math.max(0, Math.min(1, fade));
-    for (let i = 1; i <= segs; i++) {
-      const t = i / segs;
-      const off = i === segs ? 0 : jag;
-      const nx = x + (x2 - x) * t + rnd() * off;
-      const ny = y + (y2 - y) * t + rnd() * off;
-      const nz = z + (z2 - z) * t + rnd() * off;
-      if (this.used >= this.size) return;
-      const n = this.used++;
-      this.a.set(px, py, pz);
-      this.b.set(nx, ny, nz);
-      const d = this.a.distanceTo(this.b);
-      const at = this.at;
-      at.position.copy(this.a).add(this.b).multiplyScalar(0.5);
-      at.lookAt(this.b);
-      at.scale.set(width, width, d + width * 0.5);
-      at.updateMatrix();
-      this.core.setMatrixAt(n, at.matrix);
-      this.core.setColorAt(n, this.tint.setScalar(f));
-      at.scale.set(width * 4, width * 4, d + width * 2);
-      at.updateMatrix();
-      this.halo.setMatrixAt(n, at.matrix);
-      this.halo.setColorAt(n, this.tint.copy(glow).multiplyScalar(0.55 * f));
-      px = nx;
-      py = ny;
-      pz = nz;
+    if (f <= 0.01) return;
+    const len = Math.hypot(x2 - x, y2 - y, z2 - z);
+    const w = Math.max(0.018, width * 0.45);
+    const levels = len > 6 ? 4 : len > 2 ? 3 : 2;
+    const main = this.path(x, y, z, x2, y2, z2, levels, 0.16, rnd).slice();
+    const count = main.length / 3;
+    for (let i = 0; i + 3 < main.length; i += 3) this.seg(main[i], main[i + 1], main[i + 2], main[i + 3], main[i + 4], main[i + 5], w, glow, f);
+    // Forks: off a point on the main channel, out at an angle, a third to half as long, thinner and dimmer.
+    if (len < 1.5) return;
+    const forks = 1 + Math.floor((rnd() * 0.5 + 0.5) * 2.5);
+    for (let k = 0; k < forks; k++) {
+      const at = 1 + Math.floor((rnd() * 0.5 + 0.5) * (count - 3));
+      const ox = main[at * 3], oy = main[at * 3 + 1], oz = main[at * 3 + 2];
+      const fl = len * (0.22 + 0.2 * (rnd() * 0.5 + 0.5));
+      const dirx = (x2 - x) / len + rnd() * 0.9, diry = (y2 - y) / len + rnd() * 0.9, dirz = (z2 - z) / len + rnd() * 0.9;
+      const dl = Math.hypot(dirx, diry, dirz) || 1;
+      const br = this.path(ox, oy, oz, ox + (dirx / dl) * fl, oy + (diry / dl) * fl, oz + (dirz / dl) * fl, 3, 0.2, rnd);
+      const nb = br.length / 3 - 1;
+      for (let i = 0, j = 0; i + 3 < br.length; i += 3, j++) {
+        const taper = 1 - j / nb;
+        this.seg(br[i], br[i + 1], br[i + 2], br[i + 3], br[i + 4], br[i + 5], w * (0.25 + 0.4 * taper), glow, f * (0.35 + 0.4 * taper));
+      }
     }
   }
 
@@ -332,7 +405,8 @@ export class Bolts {
 
   dispose() {
     this.geo.dispose();
-    this.mat.dispose();
+    this.coreMat.dispose();
+    this.haloMat.dispose();
     this.core.dispose();
     this.halo.dispose();
   }

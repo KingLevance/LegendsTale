@@ -121,6 +121,13 @@ function skyspiral() {
   each((v, i) => {
     if (t >= W19) return;
     if (i === 0) hold(v, fx, fy, fz, t > W4, t > W15 ? 4 : t > W4 ? 1 : 0);
+    // The rest go with them, packed tight on the far side of the mark from the caster (out of the close shots).
+    else if (t > W4 && t < W15) {
+      const j = st.c.victims.indexOf(v) - 1;
+      const row = 1.3 + 0.55 * Math.floor(j / 2);
+      const side = (j % 2 ? 0.35 : -0.35) * Math.min(1, row / 2);
+      hold(v, fx + sx * row + qx * side, fy + 0.2 * (j % 3), fz + cz * row + qz * side, true, 1);
+    } else if (t > W15) beside(v, fx, fy, fz, 1.2, true, 4);
     else beside(v, fx, fy, fz, 2.2, t > W4, t > W15 ? 4 : t > W4 ? 1 : 0);
   });
   // 0–0.85: the aura; 0.85: the cloak bursts out round them, and stays.
@@ -278,7 +285,7 @@ function skyspiral() {
   if (t < W2) {
     camAt(X(-3, 3), g + 1.6, Z(-3, 3), X(D_(c) * 0.45), g + 1.2, Z(D_(c) * 0.45), -8);
   } else if (t < W3) {
-    camAt(px + qx * 2.6 + sx * 1.2, up(0.6), pz + qz * 2.6 + cz * 1.2, lerp(px, fx0, 0.5), up(0.6), lerp(pz, fz0, 0.5), -10, 0.15);
+    camAt(px - qx * 4.2 - sx * 1.2, up(1), pz - qz * 4.2 - cz * 1.2, lerp(px, fx0, 0.5), up(0.5), lerp(pz, fz0, 0.5), -6, 0.1);
   } else if (t < W4) {
     camAt(px - qx * 2.4 - sx * 0.5, up(0.5), pz - qz * 2.4 - cz * 0.5, fx0, ground(fx0, fz0) + 1, fz0, -12);
   } else if (t < W5) {
@@ -291,7 +298,7 @@ function skyspiral() {
   } else if (t < W8) {
     camAt(fx + qx * 4.2 - sx * 1.5, fy + 1.2, fz + qz * 4.2 - cz * 1.5, lerp(px, fx, 0.6), fy + 0.4, lerp(pz, fz, 0.6), -14, 0.12);
   } else if (t < W10) {
-    camAt(px + sx * 2.4 + qx * 1.4, up(0.8), pz + cz * 2.4 + qz * 1.4, hand.x, hand.y, hand.z, -12);
+    camAt(px + sx * 2 - qx * 2.4, up(0.8), pz + cz * 2 - qz * 2.4, hand.x, hand.y, hand.z, -12);
   } else if (t < W11) {
     camAt(hand.x + sx * 1.3 - qx * 0.6, hand.y + 0.4, hand.z + cz * 1.3 - qz * 0.6, hand.x, hand.y + 0.2, hand.z, -18);
   } else if (t < W12) {
@@ -407,11 +414,15 @@ function thunderfang() {
     sound('hit_spell', fx, fz, 100, 1);
   }
   // 1.0: the storm of lines round the foe.
-  if (t > T3 && t < T4) beats(T3, T4, 40, (i) => {
-    const a = rnd(i, 1) * TAU;
-    const b = a + 2 + rnd(i, 2) * 2;
-    const r = 2.5 + rnd(i, 3) * 2;
-    bolt(fx + Math.cos(a) * r, gF + rnd(i, 4) * 4, fz + Math.sin(a) * r, fx + Math.cos(b) * r, gF + rnd(i, 5) * 4, fz + Math.sin(b) * r, 0.05, 0.25, i % 3 ? '#ffffff' : BOLT_BLUE);
+  // (Strikes from above onto them and the ground round them, on the far side from the lens: no lines across it.)
+  if (t > T3 && t < T4) beats(T3, T4, 18, (i) => {
+    const v = V(i % Math.max(1, st.c.victims.length));
+    const a = Math.atan2(sx, cz) + (rnd(i, 1) - 0.5) * 2.4;
+    const r = 1.2 + rnd(i, 3) * 2.5;
+    const tx = (v ? v.x : fx) + Math.sin(a) * r * (i % 2);
+    const tz = (v ? v.z : fz) + Math.cos(a) * r * (i % 2);
+    bolt(tx + (rnd(i, 4) - 0.5) * 3, gF + 7 + rnd(i, 5) * 3, tz + (rnd(i, 2) - 0.5) * 3, tx, ground(tx, tz) + (i % 2 ? 0 : 1), tz, 0.12, 0.14, i % 3 ? '#ffffff' : BOLT_BLUE);
+    if (i % 2 === 0) card({ tile: 'flare', x: tx, y: ground(tx, tz) + 1, z: tz, size: 1.6, life: 0.12, face: 'camera', color: '#cfe4ff', hot: 1 });
   });
   if (t > T3 && t < T4 && Math.floor(t * 10) % 2 === 0) {
     each((v) => chip(v, 0.03));
@@ -430,8 +441,8 @@ function thunderfang() {
   if (t > T4 && t < T5 + 0.2) {
     const k = easeOut(seg(T4, T5));
     const hy = gF + 2 + 14 * k;
-    bolt(fx + qx * 2, gF + 1, fz + qz * 2, fx + qx * 2.5, hy, fz + qz * 2.5, 0.25, 0.08, '#ffffff');
-    card({ tile: 'flare', x: fx + qx * 2.5, y: hy, z: fz + qz * 2.5, size: 2.2, life: 0.08, face: 'camera', color: '#ffffff', hot: 1 });
+    if (Math.floor(t * 20) % 2 === 0) bolt(fx + qx * 2, gF + 1, fz + qz * 2, fx + qx * 2.5, hy, fz + qz * 2.5, 0.12, 0.1, '#ffffff');
+    card({ tile: 'flare', x: fx + qx * 2.5, y: hy, z: fz + qz * 2.5, size: 1.2, life: 0.06, face: 'camera', color: '#cfe4ff', hot: 1 });
   }
   if (on(T4)) sound('cast_lightning', fx, fz, 120, 1);
   if (on(T5)) {
@@ -453,7 +464,7 @@ function thunderfang() {
       const k1 = (i + 1) / 6;
       const y0 = gF + 1 + (i % 2) * 7;
       const y1 = gF + 1 + ((i + 1) % 2) * 7;
-      if (Math.floor(t * 20) % 2 === i % 2) bolt(cxw - sx * 6 + sx * 12 * k0, y0, czw - cz * 6 + cz * 12 * k0, cxw - sx * 6 + sx * 12 * k1, y1, czw - cz * 6 + cz * 12 * k1, 0.05, 0.1, '#ffffff');
+      if (Math.floor(t * 15) % 3 === i % 3) bolt(cxw - sx * 6 + sx * 12 * k0, y0, czw - cz * 6 + cz * 12 * k0, cxw - sx * 6 + sx * 12 * k1, y1, czw - cz * 6 + cz * 12 * k1, 0.05, 0.1, '#ffffff');
     }
   }
   if (on(T7)) {
@@ -470,13 +481,16 @@ function thunderfang() {
   }
   if (t > T8 && t < T10) {
     const a = 1 - seg(T9 + 0.8, T10);
-    if (Math.floor(t * 30) % 2 === 0) {
-      const i = Math.floor(t * 30);
-      bolt(fx + (rnd(i, 8) - 0.5), gF + 26, fz + (rnd(i, 9) - 0.5), fx, gF, fz, 0.4 * a + 0.05, 0.08, '#ffffff');
-      const yb = gF + 8 + rnd(i, 10) * 10;
-      bolt(fx, yb, fz, fx + qx * 4 * (rnd(i, 11) - 0.5) * 2, yb - 3, fz + qz * 4 * (rnd(i, 11) - 0.5) * 2, 0.15, 0.08, BOLT_BLUE);
+    // One great channel, re-struck every few frames, and a bolt onto each of the others; no solid column.
+    if (Math.floor(t * 20) % 2 === 0) {
+      const i = Math.floor(t * 20);
+      bolt(fx + (rnd(i, 8) - 0.5) * 2, gF + 26, fz + (rnd(i, 9) - 0.5) * 2, fx, gF, fz, 0.3 * a + 0.08, 0.1, '#ffffff');
+      each((v, j) => {
+        if (j === 0 || (i + j) % 3) return;
+        bolt(fx + (rnd(i + j, 10) - 0.5) * 6, gF + 18, fz + (rnd(i + j, 11) - 0.5) * 6, v.x, v.y + 1, v.z, 0.14 * a + 0.04, 0.1, BOLT_BLUE);
+      });
     }
-    prop(0, 'pillar', fx, gF, fz, 1.6, 0.6 * a, BOLT_BLUE).h = 26;
+    card({ tile: 'flare', x: fx, y: gF + 0.6, z: fz, size: 6 * a + 1, life: 0.06, face: 'camera', color: '#bcd8ff', hot: 1 });
     light(fx, gF + 3, fz, 8 * a, 24, 0.08, STORM_BLUE);
   }
   if (t > T8 && t < T10 + 0.4) beats(T8, T10, 30, (i) => {
@@ -488,7 +502,7 @@ function thunderfang() {
   if (on(T10)) {
     each((v) => {
       finish(v, 0.5);
-      fling(v, fx - sx * 2, fz - cz * 2, 6, 5, 0.1);
+      fling(v, fx + qx * 2, fz + qz * 2, 6, 5, 0.1);
     });
     sparks(fx, gF + 0.6, fz, 20, 6, { life: 1, size: 0.4, color: '#ffb060', fadeTo: '#ff5020', gravity: 6, drag: 1 });
     sound('hit_heavy', fx, fz, 100, 1);
@@ -505,7 +519,7 @@ function thunderfang() {
   } else if (t < T3) {
     camAt(px - sx * 2.6 - qx * 1.8, up(1.1), pz - cz * 2.6 - qz * 1.8, fx, gF + 1.3, fz, -12);
   } else if (t < T4) {
-    camAt(fx - sx * 3 + qx * 1.5, gF + 1.6, fz - cz * 3 + qz * 1.5, fx, gF + 1.4, fz, -12, 0.08);
+    camAt(fx - sx * 1.5 + qx * 6, gF + 2.2, fz - cz * 1.5 + qz * 6, fx, gF + 1.4, fz, -6, 0.08);
   } else if (t < T6) {
     camAt(fx - sx * 10 - qx * 4, gF + 2, fz - cz * 10 - qz * 4, fx + qx * 2, gF + 8, fz + qz * 2, 0);
   } else if (t < T8) {
@@ -514,7 +528,7 @@ function thunderfang() {
   } else if (t < T10) {
     camAt(fx - sx * 16 + qx * 4, gF + 3, fz - cz * 16 + qz * 4, fx, gF + 6, fz, -4);
   } else {
-    camAt(lX - sx * 4 - qx * 3, gF + 1.6, lZ - cz * 4 - qz * 3, lerp(lX, fx, 0.5), gF + 0.8, lerp(lZ, fz, 0.5), -6);
+    camAt(lX + qx * 6 - sx * 2, gF + 1.8, lZ + qz * 6 - cz * 2, lerp(lX, fx, 0.5), gF + 0.8, lerp(lZ, fz, 0.5), -6);
   }
 }
 defineMove('thunderfang', 'Twin Thunderfangs', thunderfang, 7.9, 20, 11);

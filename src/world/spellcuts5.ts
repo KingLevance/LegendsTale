@@ -1,7 +1,7 @@
 /* Pyre Beast and Hundredfold Palms, each cut to the timing, choreography and camera of its reference clip, with this
    game's own characters, creatures and effects. */
 import { act, apart,
-  beside, beats, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, up, vx, vz, X, Z } from './cutaway';
+  beside, beats, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, up, vx, vz, X, Z } from './cutaway';
 import { boom, defineMove, gather, hitFx, shock, wham } from './moves';
 import { fires, floor } from './spells';
 
@@ -327,6 +327,7 @@ function hundredpalms() {
   const H12 = 6.25; // the last palm
   const H13 = 7.2; // driven along the ground
   const H14 = 8.0; // they hit
+  const H15 = 8.55; // the final blow, on them where they lie
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
   const qx = cz;
@@ -336,6 +337,9 @@ function hundredpalms() {
   const fx0 = f0 ? f0.hx : c.ax;
   const fz0 = f0 ? f0.hz : c.az;
   const gF = ground(fx0, fz0);
+  const crashX = fx0 + sx * 13;
+  const crashZ = fz0 + cz * 13;
+  const gC = ground(crashX, crashZ);
   dark(0.4 * seg(0, H1), HUSH);
   if (t > 0.25 && t < c.dur - 0.3) apart();
   slow(t < H13 ? 0.03 : lerp(0.1, 0.5, seg(H13, c.dur)));
@@ -357,15 +361,29 @@ function hundredpalms() {
     stand(fx + Math.sin(a) * 1.15, fz + Math.cos(a) * 1.15, a + Math.PI);
   } else if (t < H8) stand(fx - sx * 1.15, fz - cz * 1.15, c.yaw);
   else {
+    // A step back; then, once they've hit, in after them in a flash for the final blow.
     const b = 0.6 * easeOut(seg(H8, H8 + 0.3));
-    stand(fx0 + sx * 0.6 - sx * (1.15 + b), fz0 + cz * 0.6 - cz * (1.15 + b), c.yaw);
+    const bx = fx0 + sx * 0.6 - sx * (1.15 + b);
+    const bz = fz0 + cz * 0.6 - cz * (1.15 + b);
+    const k = easeIn(seg(H14 + 0.15, H14 + 0.4));
+    stand(lerp(bx, crashX - sx * 1.3, k), lerp(bz, crashZ - cz * 1.3, k), c.yaw);
   }
   const px = st.p.x;
   const pz = st.p.z;
   const g = ground(px, pz);
   // The foe, until the last palm takes them.
   each((v, i) => {
-    if (t >= H12 + 0.1) return;
+    if (t >= H15) return;
+    if (t >= H12 + 0.1) {
+      // Driven along the ground, and down where they hit, until the final blow.
+      const k = easeOut(seg(H12 + 0.1, H14));
+      const x = lerp(fx, crashX, k);
+      const z = lerp(fz, crashZ, k);
+      const y = ground(x, z) + 0.1 + 0.7 * Math.sin(k * Math.PI);
+      if (i === 0) hold(v, x, y, z, true, t < H14 ? 2 : 0);
+      else beside(v, x, y, z, 2.4, true, t < H14 ? 2 : 0);
+      return;
+    }
     if (i === 0) {
       const jolt = t > H3 && t < H8 ? (rnd(Math.floor(t * 24), 3) - 0.5) * 0.12 : 0;
       hold(v, fx + jolt * qx, gF + fLift + (t > H4 && t < H4 + 0.2 ? 0.15 : 0), fz + jolt * qz, false, t > H7 && t < H8 ? 0.5 : 0);
@@ -463,15 +481,9 @@ function hundredpalms() {
     }
   }
   if (on(H12 + 0.1)) {
-    each((v, i) => {
-      if (i === 0) {
-        finish(v, 0.7);
-        hitFx(vx(v), midY(v), vz(v), 3, PALM_CORE);
-        fling(v, px, pz, 16, 3, 0.05);
-      } else {
-        chip(v, 0.25);
-        fling(v, px, pz, 9, 4, 0.05);
-      }
+    each((v) => {
+      chip(v, 0.2);
+      hitFx(vx(v), midY(v), vz(v), 2.4, PALM_CORE);
     });
     card({ tile: 'swirl', x: fx, y: gF + 1, z: fz, size: 6, grow: 1.8, life: 0.5, hot: 1, spin: 8, color: PALM });
   }
@@ -481,15 +493,35 @@ function hundredpalms() {
     const z = pz + cz * d;
     card({ tile: 'puff', smoke: true, x, y: ground(x, z) + 0.4, z, size: 2.6, grow: 2.2, life: 1.4, vy: 0.8, alpha: 0.6, color: '#b5a58c' });
   });
-  const crashX = fx0 + sx * 13;
-  const crashZ = fz0 + cz * 13;
   if (on(H14)) {
     const gc = ground(crashX, crashZ);
     card({ tile: 'puff', smoke: true, x: crashX, y: gc + 1, z: crashZ, size: 7, grow: 1.8, life: 2, vy: 1, alpha: 0.7, color: '#b5a58c' });
     shock(crashX, crashZ, 14, 0.6, 0, '#d8ccb4', 'puffRing');
     sound('slam', crashX, crashZ, 110, 1);
   }
-  if (on(H13 + 0.6)) act('Idle', c.dur - H13, true);
+  // The final blow: in after them, and one palm driven down on them where they lie.
+  if (on(H14 + 0.15)) {
+    act('Unarmed_Melee_Attack_Punch_B', 0.7, true);
+    card({ tile: 'lance', x: lerp(px, crashX, 0.5), y: gC + 1, z: lerp(pz, crashZ, 0.5), size: 0.6, tall: 6, life: 0.25, hot: 1, color: PALM_CORE, rot: Math.PI / 2 });
+    sound('cast_wind', crashX, crashZ, 110, 1);
+  }
+  if (on(H15)) {
+    wham(1.1, PALM_CORE);
+    shake(1.2);
+    crater(crashX, crashZ, 3.5);
+    card({ tile: 'swirl', x: crashX, y: gC + 1, z: crashZ, size: 7, grow: 2, life: 0.5, hot: 1, spin: 9, color: PALM });
+    card({ tile: 'burst', x: crashX, y: gC + 1, z: crashZ, size: 6, grow: 1.8, life: 0.4, hot: 1, color: PALM_CORE });
+    shock(crashX, crashZ, 16, 0.6, 0, PALM_CORE, 'ring');
+    sparks(crashX, gC + 1, crashZ, 50, 10, { life: 0.8, size: 0.3, color: PALM_CORE, fadeTo: PALM, gravity: 2, drag: 1.5 });
+    each((v) => {
+      finish(v, 0.7);
+      hitFx(vx(v), midY(v), vz(v), 3, PALM_CORE);
+      fling(v, crashX - sx * 2, crashZ - cz * 2, 7, 6, 0.1);
+    });
+    sound('hit_heavy', crashX, crashZ, 130, 1);
+    sound('slam', crashX, crashZ, 130, 1);
+  }
+  if (on(H15 + 0.7)) act('Idle', c.dur - H15, true);
 
   // Squared up, wide; low behind on the rush; low before the first palm; close beside for two and four; on the foe's
   // face; beside for eight; drawn back, round them, for sixteen; close for thirty-two; behind the caster; the hand,
@@ -526,7 +558,14 @@ function hundredpalms() {
     camAt(px + sx * 1.5 - qx * 1, up(0.5), pz + cz * 1.5 - qz * 1, px + sx * 0.4, up(0.5), pz + cz * 0.4, 4, -0.05);
     key(5, '#ffe8c8', 4);
   } else if (t < H13) camAt(px - sx * 2 + qx * 5, g + 2.2, pz - cz * 2 + qz * 5, px + sx * 3, g + 1, pz + cz * 3, 16, 0.02);
-  else if (t < H14 + 0.4) camAt(px + qx * 2 + sx * 1, g + 0.4, pz + qz * 2 + cz * 1, crashX, ground(crashX, crashZ) + 0.6, crashZ, 16, 0.12);
-  else camAt(px - sx * 4 + qx * 3, g + 3, pz - cz * 4 + qz * 3, lerp(px, crashX, 0.6), g + 0.6, lerp(pz, crashZ, 0.6), 16, 0);
+  else if (t < H14 + 0.15) camAt(fx0 + sx * 2 + qx * 2, gF + 0.4, fz0 + cz * 2 + qz * 2, crashX, gC + 0.6, crashZ, 16, 0.12);
+  else if (t < H15 + 0.3) {
+    camAt(crashX + qx * 4.6 - sx * 1.2, gC + 1.2, crashZ + qz * 4.6 - cz * 1.2, crashX - sx * 0.5, gC + 0.9, crashZ - cz * 0.5, 8, 0.05);
+    key(4.5, '#e8f4ff', 6);
+  } else {
+    const k = sm(seg(H15 + 0.3, c.dur));
+    camAt(crashX + qx * (3.6 + 2 * k) - sx * (2 + 2 * k), gC + 1 + 1.5 * k, crashZ + qz * (3.6 + 2 * k) - cz * (2 + 2 * k), crashX - sx * 0.6, gC + 0.9, crashZ - cz * 0.6, 14, 0);
+    key(4, '#e8f4ff', 8);
+  }
 }
 defineMove('hundredpalms', 'Hundredfold Palms', hundredpalms, 10.0, 14, 9);

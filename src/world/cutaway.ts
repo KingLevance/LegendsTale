@@ -720,7 +720,8 @@ export function hold(v: CutVictim, x: number, y: number, z: number, flat = false
   v.held = true;
   v.flat = flat;
   v.x = x;
-  v.y = y;
+  // Never under the land (a script's height is for flat ground; slopes would bury the feet).
+  v.y = Math.max(y, K.ground(x, z));
   v.z = z;
 }
 /** Everyone stays where they stood. */

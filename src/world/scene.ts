@@ -1211,8 +1211,7 @@ export class WorldScene {
       mesh.visible = false;
       const fade = 1 - t * 0.7;
       const seed = e.id * 7919 + Math.floor(this.clock * 24) * 104729;
-      this.bolts.draw(e.x, e.y, e.z, e.x2, e.y2, e.z2, SHOT_COLOR[e.element] ?? '#c79bff', 0.07, (seed % 2147483646) + 1, fade);
-      this.bolts.draw(e.x, e.y, e.z, e.x2, e.y2, e.z2, SHOT_COLOR[e.element] ?? '#c79bff', 0.035, ((seed * 31) % 2147483646) + 1, fade * 0.6);
+      this.bolts.draw(e.x, e.y, e.z, e.x2, e.y2, e.z2, SHOT_COLOR[e.element] ?? '#c79bff', 0.09, (seed % 2147483646) + 1, fade);
     } else if (e.kind === 'nova' || e.kind === 'heal') {
       mesh.geometry = this.fx.ring;
       mesh.position.set(e.x, e.y, e.z);
@@ -1620,8 +1619,20 @@ export class WorldScene {
       for (const [uid, v] of this.units) {
         // Likewise in a special move: nobody but those caught in it right up against the lens or between it and what
         // it's on (in a crowd the close shots would be all shoulders).
-        if (cut.star < 0 ? cut.victims.some((c) => c.u.uid === uid) : uid === cut.star) continue;
         const r = v.body.root.position;
+        if (cut.star < 0 ? cut.victims.some((c) => c.u.uid === uid) : uid === cut.star) {
+          // Those caught are kept in, but not one pressed to the lens or well in front of the mark, blocking it.
+          if (cut.star >= 0 || cut.victims[0]?.u.uid === uid) continue;
+          const eye = cam.position;
+          const sh = cut.shot;
+          const dx = sh.x - eye.x;
+          const dz = sh.z - eye.z;
+          const len = Math.hypot(dx, dz) || 1;
+          const along = ((r.x - eye.x) * dx + (r.z - eye.z) * dz) / len;
+          const side = Math.abs((r.x - eye.x) * dz - (r.z - eye.z) * dx) / len;
+          if (Math.hypot(r.x - eye.x, r.y + 1 - eye.y, r.z - eye.z) < 2.6 || (along > 0 && along < len - 1.2 && side < 1.3)) v.body.root.visible = false;
+          continue;
+        }
         if (cut.alone || Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < (cut.star < 0 ? 2.2 : 3) || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), r)) v.body.root.visible = false;
       }
     if (this.introWeight > 0.15 && sim.witness !== null) {

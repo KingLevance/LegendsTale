@@ -396,9 +396,11 @@ export class CutStage {
     for (const b of this.bolts) {
       b.age += dt;
       const k = b.age / b.life;
-      const seed = (b.seed * 7919 + Math.floor(clock * 30) * 104729) % 2147483646;
-      bolts.draw(b.x, b.y, b.z, b.x2, b.y2, b.z2, b.color, b.width * 0.6, seed + 1, 1 - k * k);
-      bolts.draw(b.x, b.y, b.z, b.x2, b.y2, b.z2, '#ffffff', b.width * 0.22, ((seed * 31) % 2147483646) + 1, 1 - k);
+      const frame = Math.floor(clock * 20);
+      const seed = (b.seed * 7919 + frame * 104729) % 2147483646;
+      // A strike flashes: full bright on most frames, a dim flicker on some, and gone as it dies.
+      const flick = ((seed * 48271) % 2147483646) / 2147483646 > 0.3 ? 1 : 0.35;
+      bolts.draw(b.x, b.y, b.z, b.x2, b.y2, b.z2, b.color, Math.min(b.width, 0.35), seed + 1, (1 - k * k) * flick);
     }
     this.bolts = this.bolts.filter((b) => b.age < b.life);
     for (const s of this.streaks) {
