@@ -80,7 +80,7 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   A third book (Rend Reality, Genesis, Crescent Gale, Pyre Beast, Skyfall Spiral, Twin Thunderfangs, Hundredfold
   Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs, Heavenbreak) is in `src/world/spells3.ts`; add new spells there, after the
   second book's thirty-two (the test slices the books by position).
-- Great spells (the last five of the older list, and Rend Reality, Pyre Beast, Hundredfold Palms and Heavenbreak) aren't Acts: each is a cutaway (`src/world/spellcuts.ts`, `spellcuts2.ts`, `moves4.ts`), registered with
+- Great spells (the last five of the older list, and Rend Reality, Pyre Beast, Hundredfold Palms and Heavenbreak) aren't Acts: each is a cutaway (`src/world/spellcuts2.ts`, `spellcuts3.ts`, `spellcuts4.ts`, `moves4.ts`), registered with
   `defineMove` under the spell's id. `castSpell` looks for `cutDef(spell.id)` first and, finding one, plays it through
   `beginCut(..., spell = true)` like a special move (the banner says GREAT SPELL; the surge meter is untouched). A big
   spell copied from a reference clip belongs here: seen from the gameplay camera, behind the caster, it reads as small
@@ -119,8 +119,8 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   chest bone; a +x half is swept back by a positive turn about y. A dark chain prop (lightness under 0.2) is drawn as a
   claw of shadow in a glow of its own hue, not paled to white. The `beast` prop (props2.ts) is Pyre Beast's flame
   creature; a spell's camera is the player's, behind them, so anything big a spell raises beside the caster should
-  stand well out to the side and a little ahead, or only its back is seen. Other big props: `planet` (Gravemoon's
-  rock moon assembling as h goes 0 to 1); `titan` and `bow` are no longer used by any script. Each prop is its own draw calls: keep a spell under ~130 at its peak.
+  stand well out to the side and a little ahead, or only its back is seen. Other big props: `titan` (Colossus) and `bow`
+  (Heavenpiercer); `planet`, `giant`, `behemoth` and `eye` are no longer used by any script. Each prop is its own draw calls: keep a spell under ~130 at its peak.
 - Soldiers' fights are exchanges (see `openAttack`, `foresee`, `strike` and `answer` in `sim.ts`): what the one struck
   at will do (take it, parry, hop back) is settled as the blow starts (`fate`), so both can act it out; blows chain
   (`chain`, `swing`), a heavy one floors (`down`), and nobody starts a swing into one already coming at him. The

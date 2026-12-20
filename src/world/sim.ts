@@ -11,10 +11,13 @@ import { Input, makeInput } from './input';
 import './arms';
 import { MOVE_OF } from './moves';
 import './moves2';
-import './spellcuts';
 import './moves3';
 import './moves4';
+import './moves5';
+import './moves6';
 import './spellcuts2';
+import './spellcuts3';
+import './spellcuts4';
 import './spells';
 import './spells2';
 import './spells3';
@@ -3170,6 +3173,8 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
       const z0 = u.z;
       u.stepped = sim.tick;
       stepUnit(sim, u, stats, udt, crowd, tac);
+      // (A frame of no length tells nothing about how fast anyone is going.)
+      if (udt <= 0) continue;
       u.vx = u.state === 'dead' ? 0 : (u.x - x0) / udt;
       u.vz = u.state === 'dead' ? 0 : (u.z - z0) / udt;
     }
