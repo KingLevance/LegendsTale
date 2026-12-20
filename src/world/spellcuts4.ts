@@ -359,11 +359,30 @@ function stormdrake() {
   const thrown = easeOut(seg(S2, S3));
   const fx = lerp(fx0, rX, thrown);
   const fz = lerp(fz0, rZ, thrown);
-  const fy = lerp(ground(fx0, fz0), gR + CRAG, thrown) + 2.5 * Math.sin(thrown * Math.PI);
+  // (The crag is a broad mound of rock with spikes on top: each of them comes down on its slope, not in the air.)
+  const MOUND_R = 4.8;
+  const MOUND_H = CRAG + 0.4;
+  const onRock = (x: number, z: number) => gR - 0.2 + MOUND_H * Math.max(0, 1 - Math.hypot(x - rX, z - rZ) / (MOUND_R * 0.8));
+  const arc = 2.5 * Math.sin(thrown * Math.PI);
+  const fy = lerp(ground(fx0, fz0), onRock(rX, rZ) - 0.3, thrown) + arc;
+  const m0 = V(0);
   each((v, i) => {
     if (t >= S17) return;
-    if (i === 0) hold(v, fx, fy, fz, t > S3, t > S2 && t < S3 ? 3 : 0);
-    else beside(v, fx, fy, fz, 2.6, t > S3, t > S2 && t < S3 ? 3 : 0);
+    const spin = t > S2 && t < S3 ? 3 : 0;
+    if (i === 0 || !m0) return hold(v, fx, fy, fz, t > S3, spin);
+    let ox = v.hx - m0.hx;
+    let oz = v.hz - m0.hz;
+    const d = Math.hypot(ox, oz);
+    if (d < 0.6) {
+      ox = Math.sin(i * 2.4) * 1.6;
+      oz = Math.cos(i * 2.4) * 1.6;
+    } else if (d > 2.6) {
+      ox *= 2.6 / d;
+      oz *= 2.6 / d;
+    }
+    const x = fx + ox;
+    const z = fz + oz;
+    hold(v, x, lerp(ground(v.hx, v.hz), onRock(rX + ox, rZ + oz) + 0.1, thrown) + arc, z, t > S3, spin);
   });
   // 0–1.33: the aura flares; a step in.
   if (on(0)) {
@@ -398,6 +417,7 @@ function stormdrake() {
     const z = rZ + Math.sin(a) * 1.4;
     propTo(2 + i, 'crag', x, ground(x, z), z, rX, gR, rZ, 2.2, 1, '#4a4652').h = (CRAG + 0.4 + i * 0.6) * (t < S14 ? 1 : 1 - seg(S14, S14 + 0.3));
   }
+  if (t > S2 && t < S17) propTo(12, 'crag', rX, gR, rZ, rX, gR, rZ, MOUND_R, 1, '#4a4652').h = MOUND_H * (t < S14 ? 1 : 1 - seg(S14, S14 + 0.3));
   if (on(S3)) {
     shake(0.5);
     sparks(rX, gR + CRAG, rZ, 14, 4, { life: 1, size: 0.6, color: '#8a8070', fadeTo: '#3a3640', gravity: 3, drag: 1.5 });
