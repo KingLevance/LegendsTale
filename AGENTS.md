@@ -106,6 +106,14 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   The spirit chains in hand aren't a model but alive (`liveChains` in `characters.ts`): a string of points drawn each
   frame toward a slithering curve, raised like a snake at rest and streaming out behind on the move. To change how
   they're carried, change `CHAIN_REST` or the wave there, and film the hero standing, running and stopping.
+  A blow with a long weapon has to be played on the whole body (`whole: true` in the scene's `CAST`): the arms alone
+  drop the hips' turn and the lunge, and the weapon hardly moves. `from` joins a clip part-way (skipping a slow
+  wind-up) and `then` follows one gesture with another (the bow: draw, then release).
+  The scythe at rest isn't in the fists: `backCarry` in `characters.ts` lays it across the back of the shoulders and
+  bends the right arm to its shaft after the clips have run (`CARRY_GRIP`, `CARRY_RUN`, `CARRY_SLIP`), brings it down
+  into the hands while a blow or cast plays, and the scene lights flame along its blade (`Character.aura`). The bow
+  is turned in the hand between `BOW_REST` and `BOW_AIM` while a bow clip plays, and a thrown seal is the `'tag'`
+  prop (flat, lengthwise), not the standing `'seal'`.
 - Run `npm test`, `npx tsc --noEmit` and `npx expo lint` before declaring a task done.
 
 ## Standing permission: push and publish

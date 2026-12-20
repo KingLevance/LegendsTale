@@ -46,6 +46,7 @@ const SHOT_COLOR: Record<string, string> = { ...ELEMENT_COLOR, arrow: '#f4ead2',
 const CORE_COLOR: Record<string, string> = { ...ELEMENT_CORE, arrow: '#ffffff', spit: '#e8ffc8' };
 /** How a spell's missile is drawn in flight (see the missiles in update): which prop, how big (and how long), and how
     far it swells and shrinks. A staff's own shot goes by its element. */
+const VIOLET = new THREE.Color('#a44dff');
 const SHOT_LOOK: Record<string, { kind: PropKind; r: number; h?: number; pulse?: number }> = {
   'staff.fire': { kind: 'comet', r: 0.2 },
   'staff.frost': { kind: 'shard', r: 0.15, h: 0.9 },
@@ -63,7 +64,7 @@ const SHOT_LOOK: Record<string, { kind: PropKind; r: number; h?: number; pulse?:
   gale: { kind: 'crescent', r: 3, h: 0 },
   'gale.up': { kind: 'crescent', r: 3, h: 0.9 },
   reap: { kind: 'crescent', r: 5.5, h: 0 },
-  seal: { kind: 'seal', r: 1.25, h: 0.6 },
+  seal: { kind: 'tag', r: 1.45, h: 0.6 },
   shell: { kind: 'orb', r: 0.5, pulse: 0.15 },
   'shell.big': { kind: 'orb', r: 0.9, pulse: 0.12 },
   winterspear: { kind: 'shard', r: 0.36, h: 3.4 },
@@ -104,7 +105,8 @@ const RIPOSTE: Partial<Record<UnitKind, string>> = { soldier: 'Block_Attack', fi
 const ON_GUARD: Partial<Record<UnitKind, string>> = { soldier: 'Unarmed_Idle', fiend: 'Unarmed_Idle' };
 
 /** The mage's casts: which clip, over how long. */
-const CAST: Record<string, { clip: string; time: number; whole?: boolean }> = {
+/** (`from`: the clip is joined part-way through, this share of it already gone; `then`: another follows it at once.) */
+const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?: number; then?: { clip: string; time: number } }> = {
   staff: { clip: 'Spellcast_Shoot', time: 0.42 },
   page: { clip: 'Spellcast_Shoot', time: 0.4 },
   fan: { clip: 'Spellcast_Shoot', time: 0.5 },
@@ -126,17 +128,19 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean }> = {
   chains0: { clip: '1H_Melee_Attack_Slice_Diagonal', time: 0.4 },
   chains1: { clip: '1H_Melee_Attack_Slice_Horizontal', time: 0.4 },
   chains2: { clip: '2H_Melee_Attack_Spin', time: 0.62, whole: true },
-  bow0: { clip: 'Ranged_Bow_Release', time: 0.4 },
-  bow1: { clip: 'Ranged_Bow_Release', time: 0.4 },
-  bow2: { clip: 'Ranged_Bow_Release', time: 0.55 },
+  // (The bow is brought up and drawn, quickly, and then let go: the arrow leaves as the string does.)
+  bow0: { clip: 'Ranged_Bow_Draw', time: 0.11, from: 0.45, then: { clip: 'Ranged_Bow_Release', time: 0.4 } },
+  bow1: { clip: 'Ranged_Bow_Draw', time: 0.11, from: 0.45, then: { clip: 'Ranged_Bow_Release', time: 0.4 } },
+  bow2: { clip: 'Ranged_Bow_Draw', time: 0.15, from: 0.35, then: { clip: 'Ranged_Bow_Release', time: 0.5 } },
   talismans0: { clip: 'Throw', time: 0.4 },
   talismans1: { clip: 'Throw', time: 0.4 },
   talismans2: { clip: 'Throw', time: 0.55 },
-  spear0: { clip: '2H_Melee_Attack_Stab', time: 0.4 },
-  spear1: { clip: '2H_Melee_Attack_Stab', time: 0.4 },
+  // (A thrust or a sweep of a long weapon is the whole body's: the hips turn and the legs lunge, or it's hardly a blow.)
+  spear0: { clip: '2H_Melee_Attack_Stab', time: 0.45, whole: true, from: 0.15 },
+  spear1: { clip: '2H_Melee_Attack_Stab', time: 0.45, whole: true, from: 0.15 },
   spear2: { clip: '2H_Melee_Attack_Spin', time: 0.6, whole: true },
-  scythe0: { clip: '2H_Melee_Attack_Slice', time: 0.5 },
-  scythe1: { clip: '2H_Melee_Attack_Chop', time: 0.5 },
+  scythe0: { clip: '2H_Melee_Attack_Slice', time: 0.58, whole: true },
+  scythe1: { clip: '2H_Melee_Attack_Chop', time: 0.5, whole: true, from: 0.2 },
   scythe2: { clip: '2H_Melee_Attack_Spin', time: 0.75, whole: true },
   hammer0: { clip: '2H_Melee_Attack_Chop', time: 0.6 },
   hammer1: { clip: '2H_Melee_Attack_Slice', time: 0.55 },
@@ -410,6 +414,8 @@ export class WorldScene {
   private paperMat = pageMaterial();
   private slashGeo = new Map<number, THREE.BufferGeometry>();
   private tipColor = new THREE.Color();
+  /** What a burning weapon's flame cools to: its own colour, toward violet. */
+  private auraColor = new THREE.Color();
   private ward: THREE.Mesh;
   private wardMat: THREE.ShaderMaterial;
   private units = new Map<number, UnitView>();
@@ -629,6 +635,7 @@ export class WorldScene {
   private buildHero(look: Look) {
     const app = look.appearance;
     this.tipColor.set(look.orb);
+    this.auraColor.set(look.orb).lerp(VIOLET, 0.5);
     const gear = STAFFS[look.weapon ?? 'wand'];
     const shown = app?.weapon !== false;
     this.weapon = gear.kind;
@@ -1554,8 +1561,8 @@ export class WorldScene {
       else if (!down) {
         if (p.casts !== hs.casts) {
           const c = CAST[p.castWhat] ?? CAST.staff;
-          if (c.whole) ch.whole(c.clip, c.time);
-          else ch.gesture(c.clip, c.time);
+          if (c.whole) ch.whole(c.clip, c.time, false, c.from);
+          else ch.gesture(c.clip, c.time, { from: c.from, then: c.then });
           const el = SPELLS[p.castWhat as keyof typeof SPELLS]?.element;
           hs.castColor.set(el ? SHOT_COLOR[el] : this.tipColor);
           hs.castGlow = 1;
@@ -1586,6 +1593,16 @@ export class WorldScene {
         if (dt > 0 && Math.random() < dt * 8) {
           ch.tip.getWorldPosition(this.tmp);
           this.particles.emit({ x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, vy: 0.8, spread: 0.3, life: 0.6, size: 0.18, color: '#ffffff', fadeTo: m.color, drag: 1 });
+        }
+      }
+      // A scythe burns: flame licking up off the blade, more of it while it's being swung.
+      if (ch.aura && dt > 0 && !down) {
+        const hot = ch.busy() ? 34 : 17;
+        for (const at of ch.aura) {
+          if (Math.random() > dt * hot) continue;
+          at.getWorldPosition(this.tmp);
+          const big = Math.random() < 0.3;
+          this.particles.emit({ x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, vy: big ? 0.7 : 1.3, spread: 0.3, life: 0.45 + Math.random() * 0.35, size: big ? 0.75 : 0.3 + Math.random() * 0.2, grow: 0.1, color: big ? this.auraColor : '#f6e4ff', fadeTo: this.auraColor, alpha: big ? 0.35 : 0.85, drag: 1.5 });
         }
       }
     } else if (h.rig) {

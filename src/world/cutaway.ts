@@ -53,6 +53,8 @@ export type PropKind =
   | 'crescent'
   // A paper seal: `r` tall, turned to face (tx,tz), its ink lit by `h` (0..1).
   | 'seal'
+  // The same seal thrown: lying flat, its length along the way it flies (toward (tx,ty,tz)).
+  | 'tag'
   // A whirlwind standing on (x,y,z): `r` across at the top, `h` tall.
   | 'twister'
   // A spike of rock out of the ground at (x,y,z): `h` tall, `r` wide, leaning toward (tx,tz).

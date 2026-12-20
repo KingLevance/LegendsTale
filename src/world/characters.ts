@@ -330,6 +330,11 @@ class Layer {
   time() {
     return this.cur?.time ?? 0;
   }
+
+  /** How long a clip is, played as it was made. */
+  length(name: string) {
+    return this.actions.get(name)?.getClip().duration ?? 0;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -347,14 +352,17 @@ export interface Character {
   casters: THREE.Mesh[];
   /** The mana sword's blade (scaled along y to light it), if it holds one. */
   blade?: THREE.Group;
+  /** Places on a weapon that burns (along a scythe's blade): the scene lights wisps of flame at them. */
+  aura?: THREE.Object3D[];
   /** Feet: standing, walking, running or in the air (speed in units a second). */
   /** The legs' gait for this speed. `how.dir`: going backwards or sideways while facing ahead; `how.idle`: the clip to
       stand in when still (on guard, say) in place of the usual one. */
   locomote(speed: number, airborne: boolean, how?: { dir?: 'back' | 'left' | 'right'; idle?: string }): void;
-  /** The arms only: a cast or a swing, over this many seconds. */
-  gesture(clip: string, duration: number, opts?: { at?: number; fade?: number }): void;
-  /** The whole body: a dodge, a fall. `hold` keeps its last frame until release(). */
-  whole(clip: string, duration: number, hold?: boolean): void;
+  /** The arms only: a cast or a swing, over this many seconds. `from`: joined part-way through (that share of the
+      clip already gone, the rest played over the time given); `then`: another to follow it at once. */
+  gesture(clip: string, duration: number, opts?: { at?: number; fade?: number; from?: number; then?: { clip: string; time: number } }): void;
+  /** The whole body: a dodge, a fall. `hold` keeps its last frame until release(). `from`: as for a gesture. */
+  whole(clip: string, duration: number, hold?: boolean, from?: number): void;
   release(): void;
   /** True while a gesture or whole-body move is playing. */
   busy(): boolean;
@@ -387,7 +395,6 @@ export interface CharacterOpts {
 const BASE_SPEED = { walk: 2.6, run: 5.6 };
 /** How the hero stands with a weapon that isn't simply let hang: the clip, and whether it's carried so on the move. */
 const STANCE: Partial<Record<NonNullable<CharacterOpts['weapon']>, { idle: string; carry?: boolean }>> = {
-  scythe: { idle: '2H_Melee_Idle', carry: true },
   spear: { idle: '2H_Melee_Idle', carry: true },
   hammer: { idle: '2H_Melee_Idle', carry: true },
   gauntlets: { idle: 'Unarmed_Idle' },
@@ -466,6 +473,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const right = body.getObjectByName('handslotr');
   const left = body.getObjectByName('handslotl');
   const held = weaponsFor(kind, opts);
+  let bowHold: THREE.Group | null = null;
+  let aim = 0;
+  let acrossHold: THREE.Group | null = null;
   for (const [slot, w, upright] of [
     [right, held.right, held.upright],
     [left, held.left, false],
@@ -481,11 +491,17 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     else if (upright) holder.rotation.z = Math.PI / 2;
     else if (kind === 'mage' || kind === 'archer') holder.rotation.z = -Math.PI / 2;
     else if (slot === left) holder.rotation.y = -Math.PI / 2;
+    if (slot === left && held.leftTurn) {
+      holder.quaternion.copy(held.leftTurn);
+      if (held.leftAim) bowHold = holder;
+    }
+    if (slot === right && held.across) acrossHold = holder;
     holder.scale.setScalar(1 / fit);
     holder.add(w);
     slot.add(holder);
   }
   const chains = held.chains && right && left ? liveChains(root, [right, left], held.chains) : null;
+  const carry = acrossHold && right ? backCarry(root, body, acrossHold, right) : null;
   if (chains) casters.push(...chains.meshes);
 
   // A soldier or a monster (one of a crowd): everything held or worn rigidly (sword, shield, helmet, cape) folded into
@@ -536,6 +552,19 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     if (stretch) stretch.hips.position.y += (lifted = liftFor(stretch));
   };
 
+  // A gesture to follow the one that's playing, as soon as it's done.
+  let next: { clip: string; time: number } | null = null;
+  // A spear thrust: besides what the body does, the spear is driven forward through the hands and drawn back.
+  const lance = held.thrust ?? null;
+  let stab = 0;
+  let stabFor = 0;
+  const struck = (clip: string, time: number) => {
+    if (lance && clip.includes('Stab')) {
+      stab = 0;
+      stabFor = time;
+    }
+  };
+
   const ch: Character = {
     root,
     animated: true,
@@ -544,6 +573,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     tipHalo: held.tipHalo,
     casters,
     blade: held.blade,
+    aura: held.aura,
     locomote(speed, airborne, how) {
       let clip = how?.idle && upper.has(how.idle) ? how.idle : stance?.idle ?? 'Idle';
       let rate = 1;
@@ -574,15 +604,24 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     },
     gesture(clip, duration, o = {}) {
       if (lower.held || !upper.has(clip)) return;
-      upper.play(clip, { loop: false, duration, fade: o.fade ?? 0.08, at: o.at });
-      upper.busy = duration * (1 - (o.at ?? 0) / Math.max(0.01, (upper.cur?.getClip().duration ?? 1)));
+      next = o.then ?? null;
+      if (o.from) {
+        upper.play(clip, { loop: false, duration: duration / (1 - o.from), fade: o.fade ?? 0.08, at: o.from * upper.length(clip) });
+        upper.busy = duration;
+      } else {
+        upper.play(clip, { loop: false, duration, fade: o.fade ?? 0.08, at: o.at });
+        upper.busy = duration * (1 - (o.at ?? 0) / Math.max(0.01, (upper.cur?.getClip().duration ?? 1)));
+      }
+      struck(clip, upper.busy);
     },
-    whole(clip, duration, hold = false) {
+    whole(clip, duration, hold = false, from = 0) {
+      next = null;
       for (const l of [upper, lower]) {
-        l.play(clip, { loop: false, duration, fade: 0.1 });
+        l.play(clip, { loop: false, duration: duration / (1 - from), fade: 0.1, at: from ? from * l.length(clip) : undefined });
         l.busy = duration;
         l.held = hold;
       }
+      struck(clip, duration);
     },
     release() {
       for (const l of [upper, lower]) {
@@ -598,7 +637,30 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     update(dt) {
       upper.busy -= dt;
       lower.busy -= dt;
+      if (next && upper.busy <= 0 && !lower.held) {
+        const n = next;
+        ch.gesture(n.clip, n.time, { fade: 0.05 });
+      }
+      if (lance && stabFor > 0) {
+        stab += dt;
+        const u = stab / stabFor;
+        const out = Math.min(1, u / 0.3);
+        const back = Math.min(1, Math.max(0, (u - 0.55) / 0.4));
+        lance.position.y = u >= 1 ? 0 : 0.75 * out * out * (3 - 2 * out) * (1 - back * back * (3 - 2 * back));
+        if (u >= 1) stabFor = 0;
+      }
       tick(dt);
+      if (bowHold) {
+        // (Turned upright in the hand as it comes up to shoot, and level again as it's lowered.)
+        const up = upper.curName.startsWith('Ranged_Bow') && (upper.busy > 0 || lower.held);
+        aim += ((up ? 1 : 0) - aim) * Math.min(1, dt * 18);
+        bowHold.quaternion.slerpQuaternions(held.leftTurn!, held.leftAim!, aim);
+      }
+      if (carry) {
+        // (Down into the hands for a blow or a cast, and for anything the whole body is held in; not for a flinch.)
+        const cur = upper.curName;
+        carry.update(dt, lower.held || ((upper.busy > 0 || lower.busy > 0) && cur !== 'Hit_A' && cur !== 'Block' && !cur.startsWith('Dodge')));
+      }
       if (hinge) {
         // Walking it lifts a little, running it streams, falling it flies up behind him: eased, and never quite still.
         const want = base === 'Jump_Idle' ? 1.1 : base === 'Running_A' ? 0.36 : base === 'Walking_A' ? 0.15 : 0;
@@ -1129,6 +1191,132 @@ function cannon(body: string, trim: string, glowColor: string) {
   return g;
 }
 
+/** A bow in the left hand. Hanging at your side it lies level along the leg, limbs fore and aft (along the thumb);
+    held out to shoot, when the fist is palm-down, it is turned in the hand to stand upright, its belly the way the fist
+    points and its string back toward the archer. As the pack hangs it, it would lie along the arm like a lance. (A left
+    hand's own x runs back up the arm, its y out of the thumb, its z out of the back of the hand.) */
+const BOW_REST = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0)));
+const BOW_AIM = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0)));
+
+const kS = new THREE.Vector3();
+const kE = new THREE.Vector3();
+const kW = new THREE.Vector3();
+const kG = new THREE.Vector3();
+const kD = new THREE.Vector3();
+const kP = new THREE.Vector3();
+const kA = new THREE.Vector3();
+const kB = new THREE.Vector3();
+const kX = new THREE.Vector3();
+const kY = new THREE.Vector3();
+const kZ = new THREE.Vector3();
+const kDir = new THREE.Vector3();
+const kQ = new THREE.Quaternion();
+const kQw = new THREE.Quaternion();
+const kQp = new THREE.Quaternion();
+const kM = new THREE.Matrix4();
+
+/** Turn a bone (about its own joint, at `from`) so that what was toward `cur` is toward `want`: all in the world. */
+function aimBone(bone: THREE.Object3D, from: THREE.Vector3, cur: THREE.Vector3, want: THREE.Vector3) {
+  kA.subVectors(cur, from).normalize();
+  kB.subVectors(want, from).normalize();
+  kQ.setFromUnitVectors(kA, kB);
+  bone.getWorldQuaternion(kQw).premultiply(kQ);
+  bone.parent!.getWorldQuaternion(kQp);
+  bone.quaternion.copy(kQp.invert().multiply(kQw));
+}
+
+/** Where the right hand takes the shaft of a scythe carried across the shoulders, from the right shoulder's joint
+    (toward the other shoulder, up, forward), and the way the shaft runs from there (the same three). */
+const CARRY_GRIP = [-0.2, 0.07, -0.13];
+const CARRY_RUN = [1, 0.3, -0.16];
+/** And how far the shaft is let slip through that hand toward its foot, so that most of it and all of the blade stand
+    out past the other shoulder. */
+const CARRY_SLIP = 0.42;
+
+/** A scythe at rest, carried the way a reaper carries one: across the back of the shoulders, the right hand up on its
+    shaft, the blade hanging down past the other shoulder. It rides on the shoulders whatever the body is doing (the
+    right arm is bent to it after the clips have had their say), comes down into the hands for a blow or a cast, and
+    goes back up a moment after the last one. */
+function backCarry(root: THREE.Group, body: THREE.Object3D, holder: THREE.Group, slot: THREE.Object3D) {
+  const upper = body.getObjectByName('upperarmr');
+  const lower = body.getObjectByName('lowerarmr');
+  const hand = body.getObjectByName('handr');
+  const other = body.getObjectByName('upperarml');
+  if (!upper || !lower || !hand || !other) return null;
+  const inHand = holder.quaternion.clone();
+  const scythe = holder.children[0];
+  const was = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
+  const bones = [upper, lower, hand];
+  let on = 1;
+  let idle = 1;
+  return {
+    update(dt: number, acting: boolean) {
+      idle = acting ? 0 : idle + dt;
+      const want = idle > 0.3 ? 1 : 0;
+      on += (want - on) * Math.min(1, dt * (want ? 8 : 26));
+      const k = on * on * (3 - 2 * on);
+      scythe.position.y = CARRY_SLIP * k;
+      if (on < 0.002) {
+        holder.quaternion.copy(inHand);
+        return;
+      }
+      root.updateWorldMatrix(true, false);
+      upper.updateWorldMatrix(true, true);
+      other.updateWorldMatrix(true, false);
+      for (let i = 0; i < 3; i++) was[i].copy(bones[i].quaternion);
+      const e = root.matrixWorld.elements;
+      kY.set(e[4], e[5], e[6]);
+      const unit = kY.length();
+      kY.divideScalar(unit);
+      kZ.set(e[8], e[9], e[10]).normalize();
+      // (Across the shoulders, right to left, as they are this moment: it turns and tips with them.)
+      kS.setFromMatrixPosition(upper.matrixWorld);
+      kX.setFromMatrixPosition(other.matrixWorld).sub(kS).normalize();
+      kDir.set(0, 0, 0).addScaledVector(kX, CARRY_RUN[0]).addScaledVector(kY, CARRY_RUN[1]).addScaledVector(kZ, CARRY_RUN[2]).normalize();
+      kG.copy(kS).addScaledVector(kX, CARRY_GRIP[0] * unit).addScaledVector(kY, CARRY_GRIP[1] * unit).addScaledVector(kZ, CARRY_GRIP[2] * unit);
+      // The arm: shoulder to elbow to hand, the hand at that place on the shaft and the elbow down and out.
+      kE.setFromMatrixPosition(lower.matrixWorld);
+      kW.setFromMatrixPosition(slot.matrixWorld);
+      const l1 = kE.distanceTo(kS);
+      const l2 = kW.distanceTo(kE);
+      kD.subVectors(kG, kS);
+      const far = kD.length();
+      if (far > 1e-5 && l1 > 1e-5 && l2 > 1e-5) {
+        kD.divideScalar(far);
+        const d = Math.min(l1 + l2 - 1e-3, Math.max(Math.abs(l1 - l2) + 1e-3, far));
+        const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+        const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+        kP.set(0, 0, 0).addScaledVector(kY, -1).addScaledVector(kX, -0.6).addScaledVector(kZ, 0.25);
+        kP.addScaledVector(kD, -kP.dot(kD)).normalize();
+        kP.multiplyScalar(h).addScaledVector(kD, a).add(kS); // (the elbow)
+        aimBone(upper, kS, kE, kP);
+        upper.updateWorldMatrix(false, true);
+        kE.setFromMatrixPosition(lower.matrixWorld);
+        kW.setFromMatrixPosition(slot.matrixWorld);
+        aimBone(lower, kE, kW, kG);
+        lower.updateWorldMatrix(false, true);
+        // (And the fist closed about the shaft: the thumb's way along it.)
+        kE.setFromMatrixPosition(hand.matrixWorld);
+        kW.setFromMatrixColumn(slot.matrixWorld, 1).normalize().add(kE);
+        aimBone(hand, kE, kW, kP.copy(kE).add(kDir));
+      }
+      for (let i = 0; i < 3; i++) {
+        kQ.copy(bones[i].quaternion);
+        bones[i].quaternion.copy(was[i]).slerp(kQ, k);
+      }
+      upper.updateWorldMatrix(false, true);
+      // The scythe: its shaft along that line through the hand, its blade turned to hang down.
+      kB.copy(kY).multiplyScalar(-1).addScaledVector(kZ, -0.25);
+      kB.addScaledVector(kDir, -kB.dot(kDir)).normalize();
+      kA.copy(kB).multiplyScalar(-1);
+      kM.makeBasis(kA, kDir, kP.crossVectors(kA, kDir));
+      kQ.setFromRotationMatrix(kM);
+      slot.getWorldQuaternion(kQp);
+      holder.quaternion.copy(inHand).slerp(kQp.invert().multiply(kQ), k);
+    },
+  };
+}
+
 interface Held {
   right?: THREE.Object3D;
   left?: THREE.Object3D;
@@ -1140,19 +1328,36 @@ interface Held {
   blade?: THREE.Group;
   /** Spirit chains: the colour of the live chain that hangs from each hand. */
   chains?: string;
+  /** A spear: the piece that's driven through the hands in a thrust. */
+  thrust?: THREE.Object3D;
+  /** How what's in the left hand is turned there, if not as its maker hung it, and how while it's shot (a bow). */
+  leftTurn?: THREE.Quaternion;
+  leftAim?: THREE.Quaternion;
+  /** A scythe: carried across the back of the shoulders when it isn't being swung (see backCarry). */
+  across?: boolean;
+  /** Where it burns (see Character.aura). */
+  aura?: THREE.Object3D[];
 }
 
 function armsFor(opts: CharacterOpts): Held | null {
   const tint = opts.tip ?? '#ffffff';
   switch (opts.weapon) {
     case 'scythe':
-      return { right: packed('scythe', tint, 1.25), packed: true };
+    {
+      const scythe = packed('scythe', tint, 1.25);
+      // (It burns along the blade's edge, out to its point.)
+      const aura = [[-0.2, 1.2], [-0.5, 1.22], [-0.8, 1.15], [-1.08, 1.03], [-1.33, 0.91], [0.05, 0.75], [0.05, 0.2]].map(([x, y]) => new THREE.Object3D().translateX(x).translateY(y));
+      scythe?.add(...aura);
+      return { right: scythe, packed: true, across: true, aura: scythe ? aura : undefined };
+    }
     case 'gauntlets':
       return { right: packed('fistR', tint, 1.5), left: packed('fistL', tint, 1.5), packed: true };
     case 'bow':
-      return { left: packed('bow', tint, 1.3), packed: true };
-    case 'spear':
-      return { right: packed('spear', tint, 1.15), packed: true };
+      return { left: packed('bow', tint, 1.3), packed: true, leftTurn: BOW_REST, leftAim: BOW_AIM };
+    case 'spear': {
+      const spear = packed('spear', tint, 1.15);
+      return { right: spear, thrust: spear, packed: true };
+    }
     case 'daggers':
       return { right: packed('dagger', tint, 1.1), left: packed('dagger', tint, 1.1), packed: true };
     case 'hammer':

@@ -51,7 +51,8 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'chain') return chain(lent);
   if (kind === 'arrow') return arrow(lent);
   if (kind === 'crescent') return crescent(lent);
-  if (kind === 'seal') return seal();
+  if (kind === 'seal') return seal(false);
+  if (kind === 'tag') return seal(true);
   if (kind === 'twister') return twister(lent);
   if (kind === 'crag') return crag();
   if (isArm(kind)) return great(kind, lent);
@@ -179,7 +180,7 @@ function crescent(lent: Lent): Look {
 }
 
 /** A paper seal hanging in the air (or stuck on someone) at (x,y,z): `r` tall, turned to (tx,tz), its ink lit by `h`. */
-function seal(): Look {
+function seal(thrown: boolean): Look {
   const g = new THREE.Group();
   const paper = new THREE.MeshBasicMaterial({ color: '#f3ead2', transparent: true, side: THREE.DoubleSide, fog: false });
   const ink = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, side: THREE.DoubleSide, fog: false });
@@ -189,7 +190,10 @@ function seal(): Look {
   front.position.z = 0.01;
   back.position.z = -0.01;
   const tag = new THREE.Group();
-  tag.add(slip, front, back);
+  const leaf = new THREE.Group();
+  leaf.add(slip, front, back);
+  tag.add(leaf);
+  tag.rotation.order = 'YXZ';
   const halo = new CardSprite();
   g.add(tag, halo.mesh);
   return {
@@ -199,7 +203,13 @@ function seal(): Look {
       tag.scale.setScalar(pr.r);
       const dx = pr.tx - pr.x;
       const dz = pr.tz - pr.z;
-      tag.rotation.set(Math.sin(t * 5 + pr.x) * 0.12, Math.abs(dx) + Math.abs(dz) > 1e-3 ? Math.atan2(dx, dz) : t * 2 + pr.x, Math.sin(t * 4 + pr.z) * 0.1);
+      const yaw = Math.abs(dx) + Math.abs(dz) > 1e-3 ? Math.atan2(dx, dz) : t * 2 + pr.x;
+      if (thrown) {
+        // Thrown, it flies as a card does: flat, its top end leading and riding a little high (so whoever threw it sees
+        // its face and not only its edge), rocking about its length.
+        tag.rotation.set(Math.PI / 2 - Math.atan2(pr.ty - pr.y, Math.hypot(dx, dz)) - 0.4, yaw, 0);
+        leaf.rotation.y = Math.sin(t * 11 + pr.x) * 0.4;
+      } else tag.rotation.set(Math.sin(t * 5 + pr.x) * 0.12, yaw, Math.sin(t * 4 + pr.z) * 0.1);
       paper.opacity = pr.a;
       ink.color.set(pr.color).lerp(WHITE, 0.5 * pr.h);
       ink.opacity = pr.a;
