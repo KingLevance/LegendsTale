@@ -17,6 +17,8 @@ const TIPS = [
   'Tap a foe to lock on to them. Tap again to let go.',
   'Your side wears blue. Theirs wears red.',
   'What a battle breaks stays broken until the battle is over.',
+  'The greatest spells break the ground itself. The craters stay.',
+  'Each time you fall, your army loses more of its reserves than the last time.',
   'The more damage you deal, the better your grade when the contract is done.',
   'Pinch with two fingers to pull the camera in or out.',
 ];

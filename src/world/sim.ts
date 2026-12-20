@@ -5,7 +5,7 @@ import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, SPECIALS_READY, SPELLS, ST
 import type { BattleStats } from '../engine/game';
 import { rng } from '../engine/rng';
 import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
-import { Arena, makeBattlefield, makeHub, Obstacle, Station } from './arena';
+import { Arena, crater, makeBattlefield, makeHub, Obstacle, Station } from './arena';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { Input, makeInput } from './input';
 import './arms';
@@ -812,6 +812,9 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   }
 }
 
+/** What your side's reserves pay when you fall on a front, the `nth` time (from 1). */
+export const fallCost = (c: ContractDef, nth: number) => Math.round(c.reserves * TICKETS * (0.1 + 0.05 * (nth - 1)));
+
 function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
   const p = sim.player;
   if (p.down > 0 || p.safe > 0 || p.travel || sim.battle?.result || sim.cut) return;
@@ -839,8 +842,11 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
   p.casting = 0;
   sim.gate = { x: p.x, y: p.y + BEAM_GATE, z: p.z, yaw: 0, sky: true, power: 0, closing: false };
   if (b.contract.kind === 'front') {
-    b.tickets[0] = Math.max(0, b.tickets[0] - 2);
-    feed(b, 'You fell! The portal draws you back to the muster...');
+    // An army that sees its mage go down loses heart, and more of it each time: a tenth of the reserves it came
+    // with for the first fall, and a twentieth more for every one after (so the fifth, at the latest, is the battle).
+    const cost = fallCost(b.contract, b.report.falls);
+    b.tickets[0] = Math.max(0, b.tickets[0] - cost);
+    feed(b, b.tickets[0] > 0 ? `You fell! Your army loses heart: ${cost} reserves gone.` : 'You fell, and your army breaks...');
   } else {
     p.lives--;
     feed(b, p.lives > 0 ? `You fell! ${p.lives} ${p.lives === 1 ? 'life' : 'lives'} left.` : 'You fell, and the portal takes you home...');
@@ -873,8 +879,10 @@ function flushPops(sim: Sim, dt: number) {
   });
 }
 
-/** Blasts at least this wide (a fireball, a meteor: not a bolt) throw people about. */
+/** Blasts at least this wide (a fireball, a meteor: not a bolt) throw people about; the widest, this many times as
+    hard as the least. */
 const BLAST_MIN = 1.5;
+const TOSS_MOST = 2.5;
 function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, z: number, radius: number, damage: number, element: Effect['element'], stats: BattleStats, o: { show?: boolean; toss?: number; flat?: boolean; inner?: number } = {}): Unit[] {
   // (A spell's own script shows its blast: see spells.ts.)
   if (o.show !== false) effect(sim, 'burst', element, x, y, z, radius, 0.45);
@@ -890,7 +898,8 @@ function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, 
     // Your blasts have weight: whoever is caught in one is thrown off their feet, away from it (the dead, further).
     // (Not the pair the opening shot is on, nor a Warlord; a champion only staggers.)
     if (!fromPlayer || toss <= 0 || sim.cut || u.def.kind === 'boss' || duelling(sim, u)) continue;
-    const k = toss * (1 - 0.6 * Math.min(1, d / radius)) * (u.def.kind === 'brute' ? 0.45 : 1) * Math.min(1.5, 0.6 + radius * 0.2);
+    // (The greater the blast, the further: a fireball knocks them down, a meteor sends them over the treetops.)
+    const k = toss * (1 - 0.6 * Math.min(1, d / radius)) * (u.def.kind === 'brute' ? 0.45 : 1) * Math.min(TOSS_MOST, 0.6 + radius * 0.2);
     const dead = (u.state as UnitState) === 'dead';
     const nx = d > 0.05 ? (u.x - x) / d : Math.sin(u.uid);
     const nz = d > 0.05 ? (u.z - z) / d : Math.cos(u.uid);
@@ -925,6 +934,31 @@ function damageObstacle(sim: Sim, o: Obstacle, amount: number, fromX: number, fr
       sim.pickups.push({ id: sim.nextId++, kind: 'mana', x, y: sim.arena.heightAt(x, z), z, amount: 1, life: 25 });
     }
   }
+}
+
+/** Blows this wide and wider break the ground itself. */
+const DIG_MIN = 3;
+/** A great blow leaves a crater (see `crater` in arena.ts): the ground is dug out, cover standing in the bowl goes to
+    pieces whatever it had left, and whoever and whatever lay there finds the new floor. Not in the camps, nor under
+    what can't be broken. The scene is told through `arena.dug`. Says whether the ground gave. */
+export function dig(sim: Sim, x: number, z: number, r: number): boolean {
+  const arena = sim.arena;
+  if (!arena.grid || r < DIG_MIN) return false;
+  const keep = arena.spawns.map((q) => ({ x: q.x, z: q.z, r: 12 }));
+  for (const o of arena.obstacles) if (o.maxHp === undefined) keep.push({ x: o.x, z: o.z, r: o.r + 1.5 });
+  if (crater(arena, x, z, r, keep) < 0.2) return false;
+  for (const o of arena.obstacles) {
+    if (o.maxHp === undefined || Math.hypot(o.x - x, o.z - z) > r * 0.95 + o.r * 0.5) continue;
+    if (!o.broken) damageObstacle(sim, o, Infinity, x, z);
+    o.blown = true;
+  }
+  const reach = r * 1.5 + 2;
+  for (const u of sim.units) if (u.air === 0 && u.vy <= 0 && Math.hypot(u.x - x, u.z - z) < reach) u.y = arena.heightAt(u.x, u.z);
+  for (const q of sim.pickups) if (Math.hypot(q.x - x, q.z - z) < reach) q.y = arena.heightAt(q.x, q.z);
+  const dug = (arena.dug ??= []);
+  dug.push({ x, z, r });
+  if (dug.length > 24) dug.shift();
+  return true;
 }
 
 /** The foe you're locked on to, while it's standing and within reach of your spells. */
@@ -1120,6 +1154,7 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       u.air = Math.max(u.y - sim.arena.heightAt(u.x, u.z), 0.01);
     },
     ground: (x, z) => sim.arena.heightAt(x, z),
+    dig: (x, z, r) => dig(sim, x, z, r),
     blast: (x, y, z, r, damage, toss = 0, flat = false, inner = 0) => burst(sim, 0, true, x, y, z, r, damage, el, stats, { show: false, toss, flat, inner }),
     shoot(from, to, speed, damage, radius, size, o = {}) {
       const m = shoot(sim, 0, true, from, to, speed, damage, radius, el, size);
@@ -3266,6 +3301,29 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
       u.air = Math.max(u.y - sim.arena.heightAt(u.x, u.z), 0.01);
     },
     ground: (x, z) => sim.arena.heightAt(x, z),
+    dig(x, z, r) {
+      // A special move's finishing blow goes half as wide again, and takes more than the ground: everyone near who
+      // wasn't its mark is thrown clear of it and hurt, and the move and those it holds stand on the new floor.
+      const wide = r * 1.5;
+      if (!dig(sim, x, z, wide)) return false;
+      const held = new Set(c.victims.map((v) => v.u));
+      const full = c.victims[0]?.full ?? stats.power * def.worth;
+      for (const u of sim.units) {
+        if (u.team !== 1 || u.state === 'dead' || held.has(u) || u.def.kind === 'boss') continue;
+        const d = Math.hypot(u.x - x, u.z - z);
+        if (d > wide * 1.4) continue;
+        damageUnit(sim, u, full * 0.3 * (1 - 0.5 * (d / (wide * 1.4))), true, c.element);
+        const k = (1.5 - d / (wide * 1.4)) * (u.def.kind === 'brute' ? 0.45 : 1);
+        const dead = (u.state as UnitState) === 'dead';
+        u.vy = Math.max(u.vy, (dead ? 17 : 11) * k);
+        u.kvx = ((u.x - x) / (d || 1)) * 9 * k;
+        u.kvz = ((u.z - z) / (d || 1)) * 9 * k;
+        u.air = Math.max(u.air, 0.01);
+      }
+      c.ay = sim.arena.heightAt(c.ax, c.az);
+      c.py = sim.arena.heightAt(c.px, c.pz);
+      return true;
+    },
   };
   runCut(sim, kit, sim.cues, sim.feel, def, dt);
   // A blow's flash on those caught passes in real time (the world's own clock is all but stopped).

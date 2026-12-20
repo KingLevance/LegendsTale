@@ -253,6 +253,8 @@ export interface CutKit {
   /** Throw someone: up at `vy` (hanging `hang` seconds at the top), along the ground at (kx, kz). */
   launch(u: Unit, vy: number, hang: number, kx: number, kz: number): void;
   ground(x: number, z: number): number;
+  /** Break the ground open in a crater `r` wide (nothing under that is wide enough). Says whether it gave. */
+  dig(x: number, z: number, r: number): boolean;
 }
 
 /** A move's cutaway: the script, how long it runs, how far off its foe may be, and how wide it catches others round
@@ -481,9 +483,15 @@ export function bolt(x: number, y: number, z: number, x2: number, y2: number, z2
 export function streak(x: number, y: number, z: number, x2: number, y2: number, z2: number, width: number, life: number, color = C.core) {
   Q.push({ type: 'streak', x, y, z, x2, y2, z2, color, width, life });
 }
-/** The ground burnt (or frosted) black where something great came down. */
+/** The ground burnt (or frosted) black where something great came down: and where it was great enough, broken open
+    (the crater is burnt as it's dug, so no mark is laid over it). */
 export function scorch(x: number, z: number, r: number) {
+  if (r >= 2.4 && K.dig(x, z, r * 1.25)) return;
   Q.push({ type: 'scorch', x, z, r });
+}
+/** A crater where a blow lands that burns nothing (ice, wind, light): `r` wide at the lip. */
+export function crater(x: number, z: number, r: number) {
+  K.dig(x, z, r);
 }
 /** Something heard, from where it happens. */
 export function sound(id: string, x: number, z: number, reach = 60, vol = 1) {

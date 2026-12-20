@@ -5,7 +5,7 @@
 
    Each reads the same way: the beats (T1, T2...), the caster, those caught, the props, what lands when, and last the
    camera, shot by shot. Times are real seconds from the cast. */
-import { act, actOn, AX, AZ, beats, blaze, bolt, cam, camAt, card, chip, chipAll, clamp01, CutVictim, each, easeIn, easeOut, finish, flash, fling, frame, ground, GUN_SIDE, hold, lerp, light, lines, midY, on, pin, prop, propTo, rnd, scorch, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, vanish, vx, vz, X, Z } from './cutaway';
+import { act, actOn, AX, AZ, beats, blaze, bolt, cam, camAt, card, chip, chipAll, clamp01, crater, CutVictim, each, easeIn, easeOut, finish, flash, fling, frame, ground, GUN_SIDE, hold, lerp, light, lines, midY, on, pin, prop, propTo, rnd, scorch, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, vanish, vx, vz, X, Z } from './cutaway';
 import { aloft, boom, defineMove, dusk, flare, gather, gy, hitFx, onMe, pillar, shock, slashAt, wham } from './moves';
 
 const TAU = Math.PI * 2;
@@ -212,6 +212,7 @@ function harvest() {
   if (t >= T2 && t < T3) pin();
   if (t >= T2 + 0.2 && t < T3) beats(T2 + 0.2, T3 - 0.1, 6, (i) => each((v, j) => card({ tile: 'wisp', x: v.hx + (rnd(i, j) - 0.5), y: v.hy + 1, z: v.hz + (rnd(i, j + 9) - 0.5), size: 1.2, grow: 1.6, life: 0.8, vy: 2.5, body: 0.7, hot: 0.3, alpha: 0.7 })));
   if (on(T3)) {
+    crater(c.ax, c.az, 7.5);
     wham(1.3, c.color);
     each((v, i) => {
       finish(v, 0.8);
@@ -633,6 +634,7 @@ function stillness() {
     if (i % 2 === 0) sound('swing', x, z, 80, 0.6);
   }, 0.8);
   if (on(T3)) {
+    crater(c.ax, c.az, 7.5);
     wham(1.3, '#dff4ff');
     each((v, i) => {
       finish(v, 0.67);
@@ -866,6 +868,7 @@ function tempest() {
     if (i % 2 === 0) sound('swing', v.x, v.z, 80, 0.7);
   });
   if (on(T3)) {
+    crater(c.ax, c.az, 7.5);
     wham(1.4, c.core);
     each((v, i) => {
       finish(v, 0.58);

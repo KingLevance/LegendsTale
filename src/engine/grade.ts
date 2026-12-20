@@ -37,7 +37,7 @@ export function gradeOf(c: Pick<ContractDef, 'kind' | 'difficulty'>, r: BattleRe
   // Par earns four fifths of the marks for harm; a quarter more than par, all of them.
   const damage = 60 * clamp01(dps / parDps(c) / 1.25);
   // Taking four times your health over the fight (healed and shielded back each time) leaves nothing here.
-  const survival = Math.max(0, 25 * clamp01(1 - r.taken / Math.max(1, maxHp) / 4) - 8 * r.falls);
+  const survival = Math.max(0, 25 * clamp01(1 - r.taken / Math.max(1, maxHp) / 4) - 10 * r.falls);
   const outcome = victory ? 15 : 0;
   const score = Math.round(damage + survival + outcome);
   let grade = GRADES.find((g) => score >= FROM[g]) ?? 'D';

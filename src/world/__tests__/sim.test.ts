@@ -4,7 +4,7 @@ import { battleStats, newGame } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
 import type { Obstacle } from '../arena';
 import { makeInput } from '../input';
-import { aimTarget, tactics, LANES, BEAM_GATE, BEAM_TIME, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, PULL_TIME, setLock, Sim, SimEvent, step, Unit } from '../sim';
+import { aimTarget, tactics, LANES, BEAM_GATE, BEAM_TIME, depart, deploy, dig, fallCost, lockedUnit, makeBattleSim, makeHubSim, PULL_TIME, setLock, Sim, SimEvent, step, Unit } from '../sim';
 
 const hero = newGame(1, 'Aria', 'fire').hero;
 const stats = battleStats(hero);
@@ -85,6 +85,7 @@ describe('battle', () => {
     expect(foe.burn).toBeGreaterThan(0);
     // Frost Nova reaches only what's close, and slows it.
     const hp = foe.hp;
+    foe.z = sim.player.z - 14;
     input.spells[1] = true;
     step(sim, input, stats, loadout, 1 / 30);
     expect(foe.slow).toBe(0);
@@ -133,17 +134,53 @@ describe('battle', () => {
     expect(sim.player.safe).toBeGreaterThan(0);
   });
 
-  it('a fallen mage costs reinforcements and comes back', () => {
+  it('a fallen mage costs their army dear, more each time, and comes back', () => {
     const { sim, foe } = duel();
-    Object.assign(foe, { x: sim.player.x + 1, z: sim.player.z, state: 'windup', timer: 0.05, target: 'player', damage: 9999, retarget: 99 });
-    run(sim, makeInput(), 0.2);
-    expect(sim.player.down).toBeGreaterThan(0);
-    expect(sim.battle!.tickets[0]).toBe(438);
-    foe.state = 'dead';
-    foe.timer = 99;
-    run(sim, makeInput(), 6);
+    const fell = () => {
+      Object.assign(foe, { x: sim.player.x + 1, z: sim.player.z, hp: foe.maxHp, state: 'windup', timer: 0.05, target: 'player', damage: 9999, retarget: 99 });
+      sim.player.safe = 0;
+      run(sim, makeInput(), 0.2);
+      expect(sim.player.down).toBeGreaterThan(0);
+      foe.state = 'dead';
+      foe.timer = 99;
+    };
+    // A tenth of the reserves the army came with (440 on the border) the first time...
+    fell();
+    expect(sim.battle!.tickets[0]).toBe(396);
+    run(sim, makeInput(), 12);
     expect(sim.player.down).toBe(0);
+    expect(sim.player.travel).toBeNull();
     expect(sim.player.hp).toBe(stats.maxHp);
+    // ...and half as much again the second.
+    fell();
+    expect(sim.battle!.tickets[0]).toBe(330);
+    // (The fifth, at the latest, is the battle.)
+    expect([1, 2, 3, 4, 5].reduce((sum, n) => sum + fallCost(sim.battle!.contract, n), 0)).toBe(440);
+  });
+
+  it('a great blow leaves a crater: the ground dug out, what stood in it in pieces, the camps left alone', () => {
+    const { sim } = duel();
+    const arena = sim.arena;
+    const at = { x: 6, z: 20 };
+    const tree: Obstacle = { kind: 'tree', x: at.x + 3, z: at.z, r: 0.6, h: 5, rot: 0, s: 1, maxHp: 100, hp: 100 };
+    arena.obstacles.push(tree);
+    const was = arena.heightAt(at.x, at.z);
+    const far = arena.heightAt(at.x + 30, at.z);
+    expect(dig(sim, at.x, at.z, 2)).toBe(false); // (too small a blow)
+    expect(dig(sim, at.x, at.z, 10)).toBe(true);
+    expect(arena.heightAt(at.x, at.z)).toBeLessThan(was - 1.5);
+    expect(arena.heightAt(at.x + 30, at.z)).toBe(far);
+    expect(tree.broken).toBe(true);
+    expect(tree.blown).toBe(true);
+    expect(arena.dug).toEqual([{ x: at.x, z: at.z, r: 10 }]);
+    // Blow after blow, it only goes so deep; and never under the sea.
+    for (let i = 0; i < 12; i++) dig(sim, at.x, at.z, 10);
+    expect(arena.heightAt(at.x, at.z)).toBeGreaterThan(Math.min(was - 6, -0.5));
+    // Your own camp's ground is left as it was.
+    const camp = arena.spawns[0];
+    const floor = arena.heightAt(camp.x, camp.z);
+    dig(sim, camp.x, camp.z, 10);
+    expect(arena.heightAt(camp.x, camp.z)).toBe(floor);
   });
 
   it('a front is won when the enemy runs out of reinforcements', () => {

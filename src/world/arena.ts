@@ -29,6 +29,8 @@ export interface Obstacle {
   fallYaw?: number;
   /** A camp's tent: whose (0 yours, 1 theirs). */
   side?: 0 | 1;
+  /** Broken by a blast that dug the ground out from under it: it goes to pieces, whatever it was (no trunk left lying). */
+  blown?: boolean;
 }
 
 /** The ground of a battlefield, as it is drawn and stood on: heights at the corners of a mesh of squares, row by row
@@ -40,6 +42,15 @@ export interface Grid {
   cols: number;
   rows: number;
   h: Float32Array;
+  /** The heights it was made with (kept from the first crater on: the ground is only ever dug so far below them). */
+  h0?: Float32Array;
+}
+
+/** A crater blown in a battlefield: where, and how wide the bowl. */
+export interface Crater {
+  x: number;
+  z: number;
+  r: number;
 }
 
 /** How much each kind of cover can take before it breaks (times its size). */
@@ -70,6 +81,8 @@ export interface Arena {
   slopeAt?(x: number, z: number, out: [number, number]): [number, number];
   /** Battle: the ground's mesh, the lie of the land it was made to, and the seed it was made from. */
   grid?: Grid;
+  /** Battle: craters dug since the scene last looked (it redraws the ground there, and empties this). */
+  dug?: Crater[];
   land?: Land;
   seed?: number;
   obstacles: Obstacle[];
@@ -197,6 +210,56 @@ const LANDS: Record<string, Partial<Land>> = {
 };
 
 const smooth = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+
+/** How deep one blast digs at most, how far below where it started the ground can be dug in all, and how high the
+    earth thrown up round a crater's lip can stand above it. */
+const DIG_DEEP = 3.4;
+const DIG_CAP = 5.5;
+const DIG_LIP = 0.9;
+
+/** Blow a crater in a battlefield: a bowl `r` across at its lip (deeper the wider it is), with the earth thrown up
+    round it. The mesh that's stood on is the mesh that's dug, so everyone and everything finds the new ground at
+    once. Ground low enough floods: the bowl goes down to a pool's bed and no further. `keep`: places the ground is
+    left alone (the camps, the banners, whatever can't be broken), each out to its radius and easing in over a few
+    paces beyond. Returns how far the ground went down at its deepest. */
+export function crater(arena: Arena, x: number, z: number, r: number, keep: Crater[]): number {
+  const grid = arena.grid;
+  if (!grid || r <= 0) return 0;
+  const { cell, cols, rows, h } = grid;
+  const h0 = (grid.h0 ??= h.slice());
+  const wide = cols + 1;
+  const deep = Math.min(DIG_DEEP, 0.32 * r);
+  const reach = r * 1.5;
+  const i0 = Math.max(0, Math.floor((x - reach - grid.x0) / cell));
+  const i1 = Math.min(cols, Math.ceil((x + reach - grid.x0) / cell));
+  const j0 = Math.max(0, Math.floor((z - reach - grid.z0) / cell));
+  const j1 = Math.min(rows, Math.ceil((z + reach - grid.z0) / cell));
+  let most = 0;
+  for (let j = j0; j <= j1; j++) {
+    for (let i = i0; i <= i1; i++) {
+      const vx = grid.x0 + i * cell;
+      const vz = grid.z0 + j * cell;
+      const k = Math.hypot(vx - x, vz - z) / r;
+      if (k >= 1.5) continue;
+      // (Not the beach, nor the sea bed beyond it.)
+      let g = smooth(Math.min(arena.halfX - 3 - Math.abs(vx), arena.halfZ - 3 - Math.abs(vz)) / 4);
+      for (let q = 0; q < keep.length && g > 0; q++) g *= smooth((Math.hypot(vx - keep[q].x, vz - keep[q].z) - keep[q].r) / 5);
+      if (g <= 0) continue;
+      const n = j * wide + i;
+      // (No two corners dug quite alike: a blast's work, not a bowl turned on a wheel.)
+      const rough = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
+      const by = deep * g * (0.8 + 0.4 * (rough - Math.floor(rough)));
+      const was = h[n];
+      const bowl = k < 1 ? Math.pow(1 - k * k, 1.3) : 0;
+      let to = Math.max(Math.min(was, POOL_BED), h0[n] - DIG_CAP, was - by * bowl);
+      const lip = Math.exp(-(((k - 1.12) / 0.2) ** 2));
+      if (lip > 0.02 && to > SEA_LEVEL + 0.2) to = Math.max(to, Math.min(h0[n] + DIG_LIP, to + by * 0.24 * lip));
+      h[n] = to;
+      most = Math.max(most, was - to);
+    }
+  }
+  return most;
+}
 
 /** A battlefield for a contract: a long field with your side at +z, theirs at -z, and cover scattered between. */
 export function makeBattlefield(contract: ContractDef, seed: number): Arena {

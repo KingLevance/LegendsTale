@@ -9,7 +9,7 @@
 
    Times are seconds from the cast (or the landing). The pictures are tiles and flipbooks of the effects atlases
    (fxkit.ts), the props the special moves' (cutscene.ts), with a burning rock, a spear of ice and a pillar of fire. */
-import { beats, bolt, card, clamp01, defineAct, during, dusk, easeIn, easeOut, flash, frame, ground, lerp, light, lines, on, prop, propTo, punch, rnd, scorch, seg, shake, sm, sound, sparks, st, streak } from './cutaway';
+import { beats, bolt, card, clamp01, crater, defineAct, during, dusk, easeIn, easeOut, flash, frame, ground, lerp, light, lines, on, prop, propTo, punch, rnd, scorch, seg, shake, sm, sound, sparks, st, streak } from './cutaway';
 import type { Card, FxTile } from './fxkit';
 import type { Unit } from './sim';
 
@@ -283,7 +283,7 @@ defineAct('meteor', 5.6, () => {
   if (st.t < METEOR_LAND) {
     const k = easeOut(seg(0, 0.45));
     prop(0, 'circle', x, y + 0.1, z, r * 0.95 * k, 0.9 * k, '#ff5a2a');
-    prop(1, 'circle', sx, sy, sz, 7 * k, k, '#ffb347');
+    prop(1, 'circle', sx, sy, sz, r * 0.78 * k, k, '#ffb347');
     light(x, y + 1, z, 3 + 3 * Math.sin(st.t * 30), r * 2, 0.1, '#ff5a2a');
   }
   beats(0, METEOR_LAND, 9, (i) => {
@@ -293,7 +293,7 @@ defineAct('meteor', 5.6, () => {
   // It falls: slowly at first, then all at once.
   if (during(METEOR_FALL, METEOR_LAND)) {
     const k = easeIn(seg(METEOR_FALL, METEOR_LAND));
-    propTo(2, 'rock', lerp(sx, x, k), lerp(sy, y + 1.5, k), lerp(sz, z, k), x, y, z, 2.7, 1, '#ff6a2a');
+    propTo(2, 'rock', lerp(sx, x, k), lerp(sy, y + 1.5, k), lerp(sz, z, k), x, y, z, r * 0.3, 1, '#ff6a2a');
     lines(0.35 * k);
     shake(0.12 + 0.25 * k);
   }
@@ -348,7 +348,7 @@ defineAct('meteor', 5.6, () => {
       st.kit.blast(fx, fy + 0.4, fz, 3.6, c.pow! * 0.22, 0.9);
       fireburst(fx, fy, fz, 4.6, 30 + i);
       ringOut(fx, fz, 1.2, 10, 0.4);
-      scorch(fx, fz, 1.8);
+      scorch(fx, fz, 2.6);
       light(fx, fy + 1, fz, 5, 14, 0.4);
       shake(0.3 * felt(fx, fz));
       sound('explosion', fx, fz, 70, 0.6);
@@ -673,6 +673,7 @@ defineAct('blizzard', 5.4, () => {
   if (on(GLACIER)) {
     const k = felt(x, z);
     for (const v of st.kit.blast(x, y + 0.5, z, r, c.pow! * 0.7, 1.2)) st.kit.freeze(v, 2.6);
+    crater(x, z, r * 0.6);
     st.kit.stop(0.08);
     wham(0.95 * k);
     frame(0.04, '#e8f8ff');
@@ -823,7 +824,7 @@ defineAct('thunderclap', 1.8, () => {
       jolt(ex, ground(ex, ez) + 0.5, ez, 0.8, i);
     }
     sparks(x, y + 0.5, z, 50, r * 2.6, { life: 0.4, size: 0.28, color: '#ffffff', fadeTo: c.color, drag: 3 }, true);
-    scorch(x, z, 1.6);
+    scorch(x, z, r * 0.45);
     light(x, y + 2, z, 14, r * 5, 0.6);
     sound('thunder', x, z, 110, 1);
     sound('slam', x, z, 90, 0.9);

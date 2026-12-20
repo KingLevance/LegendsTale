@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { SEA_LEVEL } from './arena';
+import type { Arena, Crater } from './arena';
 import { warmFx } from './fxkit';
 import { playSfx, SfxId } from '../audio/sound';
 import { CloudDeck, DECK_REACH, Mist } from './mist';
@@ -327,6 +328,9 @@ interface UnitView {
 }
 
 interface BannerView {
+  group: THREE.Group;
+  x: number;
+  z: number;
   cloth: THREE.Mesh;
   ring: THREE.Mesh;
   mat: THREE.MeshPhongMaterial;
@@ -536,6 +540,10 @@ export class WorldScene {
   private teamHue: [THREE.Color, THREE.Color];
   private particles = new Particles();
   private rubble: Rubble | null = null;
+  /** The battlefield's ground as drawn (craters are dug into it: see `redig`), its colours as first painted, how
+      burnt each corner of it is, and the grass and stones strewn over it. */
+  private land: { geo: THREE.BufferGeometry; base: Float32Array; burn: Float32Array; burnt: THREE.Color; earth: string } | null = null;
+  private dressing: THREE.Group | null = null;
   private bolts = new Bolts();
   private lastEffect = 0;
   /** What was so last frame, for the sounds that mark a change (a portal opening, a special move beginning...). */
@@ -657,7 +665,8 @@ export class WorldScene {
     } else {
       const cover = buildObstacles(arena.obstacles, arena.heightAt, arena.biome, look.teams);
       this.rubble = new Rubble(cover, arena, this.particles);
-      this.scene.add(cover.group, this.rubble.group, buildDressing(arena));
+      this.dressing = buildDressing(arena);
+      this.scene.add(cover.group, this.rubble.group, this.dressing);
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
     }
 
@@ -905,6 +914,7 @@ export class WorldScene {
       geo.setIndex(new THREE.BufferAttribute(index, 1));
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geo.computeVertexNormals();
+      this.land = { geo, base: colors.slice(), burn: new Float32Array(count), burnt: bank.clone().multiplyScalar(0.42), earth: BANK[biome] };
     }
     const ground = new THREE.Mesh(geo, paint('#ffffff', { vertexColors: true }));
     ground.receiveShadow = true;
@@ -939,7 +949,100 @@ export class WorldScene {
     g.add(part(new THREE.CylinderGeometry(0.12, 0.16, 7, 8), paint('#8a5a34'), 0, 3.5, 0, true), part(new THREE.SphereGeometry(0.25, 8, 6), paint('#ffd24a'), 0, 7.1, 0), cloth, ring);
     g.add(part(new THREE.CylinderGeometry(1.3, 1.5, 0.4, 12), paint('#cfc8ba'), 0, 0.2, 0, true));
     this.scene.add(g);
-    return { cloth, ring, mat, ringMat };
+    return { cloth, ring, mat, ringMat, group: g, x, z };
+  }
+
+  /** A crater has been blown in the field (see `dig` in sim.ts): the ground there is drawn again as it now lies,
+      burnt bare, what grew on it is gone, and the rubble has its say. A banner caught in one keeps its footing, its
+      ring laid over the broken ground. */
+  private redig(arena: Arena, d: Crater) {
+    const land = this.land;
+    const grid = arena.grid;
+    if (!land || !grid) return;
+    const wide = grid.cols + 1;
+    const reach = d.r * 1.5 + grid.cell;
+    const i0 = Math.max(0, Math.floor((d.x - reach - grid.x0) / grid.cell));
+    const i1 = Math.min(grid.cols, Math.ceil((d.x + reach - grid.x0) / grid.cell));
+    const j0 = Math.max(0, Math.floor((d.z - reach - grid.z0) / grid.cell));
+    const j1 = Math.min(grid.rows, Math.ceil((d.z + reach - grid.z0) / grid.cell));
+    const pos = land.geo.attributes.position as THREE.BufferAttribute;
+    const col = land.geo.attributes.color as THREE.BufferAttribute;
+    const nor = land.geo.attributes.normal as THREE.BufferAttribute;
+    const P = pos.array as Float32Array;
+    const C = col.array as Float32Array;
+    const N = nor.array as Float32Array;
+    const h0 = grid.h0 ?? grid.h;
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const n = j * wide + i;
+        P[n * 3 + 1] = grid.h[n];
+        // Burnt where it was dug (and a little way out over the lip), and where it's been dug before.
+        const k = Math.hypot(grid.x0 + i * grid.cell - d.x, grid.z0 + j * grid.cell - d.z) / d.r;
+        const moved = Math.min(1, Math.abs(h0[n] - grid.h[n]) / 0.5);
+        const burn = (land.burn[n] = Math.max(land.burn[n], moved * (1 - smooth01((k - 0.85) / 0.5))));
+        const shade = 0.82 * burn;
+        C[n * 3] = land.base[n * 3] * (1 - shade) + land.burnt.r * shade;
+        C[n * 3 + 1] = land.base[n * 3 + 1] * (1 - shade) + land.burnt.g * shade;
+        C[n * 3 + 2] = land.base[n * 3 + 2] * (1 - shade) + land.burnt.b * shade;
+        N[n * 3] = N[n * 3 + 1] = N[n * 3 + 2] = 0;
+      }
+    }
+    // The lie of each corner again, from the faces that meet at it (as the whole mesh's were worked out).
+    const inside = (i: number, j: number) => i >= i0 && i <= i1 && j >= j0 && j <= j1;
+    const face = (a: number, b: number, c: number) => {
+      const ux = P[b * 3] - P[a * 3];
+      const uy = P[b * 3 + 1] - P[a * 3 + 1];
+      const uz = P[b * 3 + 2] - P[a * 3 + 2];
+      const vx = P[c * 3] - P[a * 3];
+      const vy = P[c * 3 + 1] - P[a * 3 + 1];
+      const vz = P[c * 3 + 2] - P[a * 3 + 2];
+      const nx = uy * vz - uz * vy;
+      const ny = uz * vx - ux * vz;
+      const nz = ux * vy - uy * vx;
+      for (const n of [a, b, c]) {
+        if (!inside(n % wide, Math.floor(n / wide))) continue;
+        N[n * 3] += nx;
+        N[n * 3 + 1] += ny;
+        N[n * 3 + 2] += nz;
+      }
+    };
+    for (let j = Math.max(0, j0 - 1); j <= Math.min(grid.rows - 1, j1); j++) {
+      for (let i = Math.max(0, i0 - 1); i <= Math.min(grid.cols - 1, i1); i++) {
+        const n = j * wide + i;
+        face(n, n + wide, n + 1);
+        face(n + 1, n + wide, n + wide + 1);
+      }
+    }
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const n = (j * wide + i) * 3;
+        const l = Math.hypot(N[n], N[n + 1], N[n + 2]) || 1;
+        N[n] /= l;
+        N[n + 1] /= l;
+        N[n + 2] /= l;
+      }
+    }
+    pos.needsUpdate = col.needsUpdate = nor.needsUpdate = true;
+    // What grew there, and the stones that lay there, are gone.
+    for (const im of (this.dressing?.children ?? []) as THREE.InstancedMesh[]) {
+      const M = im.instanceMatrix.array as Float32Array;
+      let touched = false;
+      for (let k = 0; k < im.count; k++) {
+        if (M[k * 16] === 0 || Math.hypot(M[k * 16 + 12] - d.x, M[k * 16 + 14] - d.z) > d.r * 1.2) continue;
+        M[k * 16] = M[k * 16 + 5] = M[k * 16 + 10] = 0;
+        touched = true;
+      }
+      if (touched) im.instanceMatrix.needsUpdate = true;
+    }
+    for (const b of this.banners) {
+      if (Math.hypot(b.x - d.x, b.z - d.z) > reach + 8) continue;
+      const y = arena.heightAt(b.x, b.z);
+      b.group.position.y = y;
+      const ring = b.ring.geometry.attributes.position as THREE.BufferAttribute;
+      for (let k = 0; k < ring.count; k++) ring.setY(k, arena.heightAt(b.x + ring.getX(k), b.z + ring.getZ(k)) - y);
+      ring.needsUpdate = true;
+    }
+    this.rubble?.dig(d.x, d.z, d.r, land.earth);
   }
 
   /** Who is drawn as a whole figure for the next few frames: the nearest to you (or to the camera, when it's off
@@ -1620,6 +1723,11 @@ export class WorldScene {
     const cutGlows = this.stage.update(sim, cam, this.bolts, this.particles, dt, this.clock, this.shotProps);
     this.bolts.end();
     // (In a special move, whatever stands between the camera and what it's looking at steps aside.)
+    const dug = sim.arena.dug;
+    if (dug?.length) {
+      for (const d of dug) this.redig(sim.arena, d);
+      dug.length = 0;
+    }
     this.rubble?.update(dt, this.clock, cut ? { x: cut.shot.x, z: cut.shot.z } : p, (a) => (this.shake = Math.max(this.shake, a)), this.camera.position, !!cut);
     this.drawGates(sim, dt);
     this.particles.update(dt);

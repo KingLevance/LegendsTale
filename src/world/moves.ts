@@ -44,6 +44,7 @@ import {
   propTo,
   rnd,
   scorch,
+  crater,
   seg,
   shake,
   slow,
@@ -403,6 +404,7 @@ function zero() {
     sparks(c.ax, g + 0.3, c.az, 50, 14, { life: 1.4, size: 1.6, grow: 2.5, color: '#dff6ff', alpha: 0.35, gravity: -0.5, drag: 3, glow: false }, true);
     light(c.ax, g + 3, c.az, 8, 40, 1.4, c.core);
     blast(c.ax, c.az, 0.84, 5, 8, 0.1);
+    crater(c.ax, c.az, 7.5);
   }
   if (t >= T3) slow(lerp(0.12, 0.55, seg(T3 + 0.3, c.dur)));
 
@@ -614,6 +616,7 @@ function collapse() {
       v.u.y = cy - tall(v) * 0.5;
     });
     blast(c.ax, c.az, 0.72, 9, 7, 0.1);
+    crater(c.ax, c.az, 7.5);
   }
   if (t >= T3) {
     slow(lerp(0.12, 0.6, seg(T3 + 0.3, c.dur)));
@@ -714,6 +717,7 @@ function pages() {
     sparks(c.ax, g + 1, c.az, 60, 12, { life: 0.8, size: 0.3, color: c.core, fadeTo: c.color, drag: 2 });
     light(c.ax, g + 2, c.az, 8, 40, 1.3, c.core);
     blast(c.ax, c.az, 0.6, 6, 8, 0.1);
+    crater(c.ax, c.az, 7.5);
   }
   if (t >= T3) slow(lerp(0.12, 0.55, seg(T3 + 0.3, c.dur)));
 

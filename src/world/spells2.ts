@@ -7,7 +7,7 @@
    what the spell is worth (`pow`), so that someone who stands in the whole of it takes about one `pow`: a spell that
    strikes many times scales each strike by how many there are to strike (`share`), so that it is neither wasted on a
    crowd nor a death sentence for one. */
-import { beats, bolt, card, clamp01, defineAct, during, dusk, easeIn, easeOut, flash, frame, ground, lerp, light, lines, on, prop, propTo, punch, rnd, scorch, seg, shake, sm, sound, sparks, st, streak } from './cutaway';
+import { beats, bolt, card, clamp01, crater, defineAct, during, dusk, easeIn, easeOut, flash, frame, ground, lerp, light, lines, on, prop, propTo, punch, rnd, scorch, seg, shake, sm, sound, sparks, st, streak } from './cutaway';
 import type { PropKind } from './cutaway';
 import type { Unit } from './sim';
 import { BOLT, casting, felt, fireburst, fires, floor, hand, jolt, kick, mark, motes, ringOut, shatter, smoke, STORM, strike, wham } from './spells';
@@ -404,6 +404,7 @@ defineAct('absolutezero', 3.1, () => {
   }
   if (on(T2)) {
     const caught = st.kit.blast(x, y + 0.5, z, r + 1, pw() * 0.7, 0.5, true);
+    crater(x, z, r * 0.55);
     for (const u of caught.slice(0, 14)) shatter(u.x, chest(u), u.z, 1.6);
     st.kit.stop(0.07);
     wham(1);
@@ -728,7 +729,7 @@ defineAct('stormwrath', 4.3, () => {
     jolt(s.x, s.y + 0.6, s.z, 1.5, i);
     floor('crackle', s.x, s.z, 4, 1.2, { grow: 1.3, rot: rnd(i, 8) * TAU, alpha: 0.8, color: STORM, body: 0.4 });
     ringOut(s.x, s.z, 1, 9, 0.35, { color: STORM });
-    scorch(s.x, s.z, 1);
+    scorch(s.x, s.z, 2.4);
     light(s.x, s.y + 2, s.z, 9, 26, 0.3, STORM);
     shake(0.35 * felt(s.x, s.z));
     if (i % 2 === 0) flash(0.1 * felt(s.x, s.z));
@@ -789,7 +790,7 @@ defineAct('singularity', 3.3, () => {
     ringOut(x, z, 2, r * 3.6, 0.5, { hot: 1 });
     ringOut(x, z, 1.5, r * 2.8, 0.7, { tile: 'ripples', delay: 0.05, color: '#b98cff' });
     sparks(x, y, z, 70, 22, { life: 1, size: 0.34, color: c.core, fadeTo: '#7a4dff', gravity: 6, drag: 1 });
-    scorch(x, z, r * 0.35);
+    scorch(x, z, r * 0.55);
     light(x, y, z, 14, r * 6, 0.8, '#b98cff');
     sound('explosion', x, z, 110, 1);
     sound('boom', x, z, 110, 1);
@@ -899,6 +900,7 @@ defineAct('thousandblades', 3.1, () => {
   }
   if (on(T2)) {
     st.kit.blast(x, y + 0.5, z, r, pw() * 0.3, 0.9, true);
+    crater(x, z, r * 0.6);
     for (let i = 0; i < N; i++) {
       const bx = c.mem[2 + i * 2];
       const bz = c.mem[3 + i * 2];
@@ -1100,6 +1102,7 @@ defineAct('worldshaker', 2.7, () => {
     }
     if (!on(t0)) return;
     for (const u of st.kit.blast(x, y + 0.5, z, r, pw() * 0.34, 0.9, true)) st.kit.stun(u, 0.9);
+    crater(x, z, ring * 0.7);
     st.kit.stop(0.04);
     wham(0.6 + k * 0.2);
     ringOut(x, z, 2, r * (1.6 + k * 0.8), 0.45, { hot: 0.9 });
@@ -1271,6 +1274,7 @@ defineAct('downburst', 2, () => {
   if (on(T1)) {
     const k = felt(x, z);
     for (const u of st.kit.blast(x, y + 0.5, z, r, pw(), 0.25)) st.kit.stun(u, 1.9);
+    crater(x, z, r * 0.7);
     st.kit.stop(0.08);
     card({ tile: 'column', x, y, z, size: r * 1.7, tall: SKY / (r * 1.7), life: 0.4, face: 'stand', hot: 0.9, hold: 0.5, alpha: 0.85 });
     card({ tile: 'light', x, y, z, size: r * 2.4, tall: SKY / (r * 2.4), life: 0.5, face: 'stand', hot: 0.3, alpha: 0.6 });
@@ -1672,6 +1676,7 @@ defineAct('dawnlances', 2.9, () => {
   if (on(T2)) {
     const k = felt(x, z);
     st.kit.blast(x, y + 0.5, z, r, pw() * 0.8, 1.4);
+    crater(x, z, r * 0.6);
     st.kit.stop(0.08);
     frame(0.05, '#ffffff');
     flash(0.45 * k);
@@ -1802,7 +1807,7 @@ defineAct('starfall', 3.9, () => {
     ringOut(x, z, 2, r * 3.4, 0.8, { tile: 'ripples', delay: 0.05 });
     sparks(x, y + 1, z, 80, 24, { life: 1.3, size: 0.34, color: '#ffffff', fadeTo: c.color, gravity: 9, drag: 0.7 });
     motes(x, z, r, 24, c.key, '#ffffff', 6);
-    scorch(x, z, r * 0.4);
+    scorch(x, z, r * 0.55);
     light(x, y + 3, z, 16, r * 6, 1, '#ffffff');
     sound('explosion', x, z, 120, 1);
     sound('slam', x, z, 120, 0.8);

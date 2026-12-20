@@ -173,32 +173,76 @@ export class Rubble {
     const cols = this.cover.colors.get(o) ?? ['#999999'];
     const g = this.arena.heightAt(o.x, o.z);
     const close = Math.hypot(o.x - near.x, o.z - near.z) < 25;
-    if (TOPPLE.has(o.kind)) {
+    if (TOPPLE.has(o.kind) && !o.blown) {
       // It tips over (see pose); a crack of splinters at the base as it goes.
       this.particles.burst(o.x, g + 0.6, o.z, 14, 4, { life: 0.7, size: 0.25, color: cols[0], gravity: 12, drag: 1, glow: false });
       return;
     }
-    // Stone and crystal burst into chunks.
+    // Stone and crystal burst into chunks (and so does anything a crater is blown under: thrown further, and higher).
+    this.shatter(st, g, cols, o.blown ? 1.9 : 1);
+    const crystal = o.kind === 'crystal';
+    this.particles.burst(o.x, g + 0.8, o.z, crystal ? 30 : 16, crystal ? 8 : 3, crystal ? { life: 0.9, size: 0.4, color: '#ffffff', fadeTo: cols[0], drag: 2 } : { life: 1.6, size: 1.6 * o.s, grow: 2.2, color: '#d9d2c4', alpha: 0.5, gravity: -0.8, drag: 2, glow: false });
+    if (close) shake(0.12);
+  }
+
+  /** Nothing of it is left but pieces, flying. */
+  private shatter(st: CoverState, g: number, cols: string[], hard: number) {
+    const o = st.o;
     this.hide(o);
     st.gone = true;
     const n = Math.round(Math.min(26, 8 + o.r * 7));
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      const sp = 3 + Math.random() * 6;
+      const sp = (3 + Math.random() * 6) * hard;
       this.addChunk(
         o.x + Math.cos(a) * o.r * 0.5,
         g + Math.random() * Math.max(0.6, o.h * 0.8),
         o.z + Math.sin(a) * o.r * 0.5,
         Math.cos(a) * sp,
-        4 + Math.random() * 7,
+        (4 + Math.random() * 7) * hard,
         Math.sin(a) * sp,
         (0.35 + Math.random() * 0.5) * Math.min(1.6, o.s * (o.kind === 'wall' ? 1.2 : 1)),
         cols[i % cols.length],
       );
     }
-    const crystal = o.kind === 'crystal';
-    this.particles.burst(o.x, g + 0.8, o.z, crystal ? 30 : 16, crystal ? 8 : 3, crystal ? { life: 0.9, size: 0.4, color: '#ffffff', fadeTo: cols[0], drag: 2 } : { life: 1.6, size: 1.6 * o.s, grow: 2.2, color: '#d9d2c4', alpha: 0.5, gravity: -0.8, drag: 2, glow: false });
-    if (close) shake(0.12);
+  }
+
+  /** A crater has been blown here (the ground is already dug): clods of earth go up out of it, what had fallen there
+      goes to pieces, the rubble lying in it is thrown out again, and the burns that were on that ground go with it. */
+  dig(x: number, z: number, r: number, earth: string) {
+    const h = this.arena.heightAt;
+    for (const st of this.states) {
+      const o = st.o;
+      if (st.gone || st.brokeAt < 0 || Math.hypot(o.x - x, o.z - z) > r + o.r) continue;
+      this.shatter(st, h(o.x, o.z), this.cover.colors.get(o) ?? ['#999999'], 1.9);
+    }
+    for (const c of this.chunks) {
+      const d = Math.hypot(c.x - x, c.z - z);
+      if (!c.still || d > r * 1.2) continue;
+      const k = 4 + Math.random() * 7;
+      c.still = false;
+      c.vx = ((c.x - x) / (d || 1)) * k;
+      c.vz = ((c.z - z) / (d || 1)) * k;
+      c.vy = 7 + Math.random() * 9;
+      c.spin = 4 + Math.random() * 8;
+    }
+    let cleared = false;
+    for (let i = 0; i < this.scorches.count; i++) {
+      this.scorches.getMatrixAt(i, this.m);
+      if (Math.hypot(this.m.elements[12] - x, this.m.elements[14] - z) > r * 1.3) continue;
+      this.scorches.setMatrixAt(i, this.m.makeScale(0, 0, 0));
+      cleared = true;
+    }
+    if (cleared) this.scorches.instanceMatrix.needsUpdate = true;
+    const n = Math.round(Math.min(24, 6 + r * 1.5));
+    const dark = '#' + this.color.set(earth).multiplyScalar(0.6).getHexString();
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const from = Math.random() * r * 0.6;
+      const sp = 3 + Math.random() * (4 + r * 0.9);
+      this.addChunk(x + Math.cos(a) * from, h(x + Math.cos(a) * from, z + Math.sin(a) * from) + 0.4, z + Math.sin(a) * from, Math.cos(a) * sp, 9 + Math.random() * (6 + r), Math.sin(a) * sp, (0.3 + Math.random() * 0.6) * Math.min(1.7, 0.6 + r * 0.08), i % 3 ? dark : earth);
+    }
+    this.particles.burst(x, h(x, z) + 1, z, 12, r * 0.9, { life: 1.9, size: Math.min(7, r * 0.55), grow: 2.2, color: '#b8ab98', alpha: 0.42, gravity: -0.5, drag: 2, glow: false });
   }
 
   /** Where each piece of an obstacle is now: shuddering, falling, or lying where it fell. */

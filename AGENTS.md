@@ -147,6 +147,18 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
 - What's destroyed in a fight stays destroyed (`rubble.ts`): felled trunks, rubble and scorch marks lie where they
   fell until the fight ends. They are each one instanced drawing with a cap (the oldest gives way), so the wreckage
   costs three draw calls however much of it there is. Keep it that way.
+- Craters: `dig(sim, x, z, r)` in `sim.ts` lowers the battlefield's own height grid (`crater` in `arena.ts`; the
+  grid is what's stood on and what's drawn), breaks all cover in the bowl (`blown`: it bursts, no trunk left) and
+  queues the spot in `arena.dug`; `scene.ts` `redig` then updates only that patch of the ground mesh (heights,
+  burnt colours, normals), hides the grass there, re-seats banners, and `rubble.dig` throws the debris. No new
+  draw calls. Scripts reach it through `scorch()` (2.4 and wider digs, at 1.25 times the width) or `crater()` in
+  `cutaway.ts`; a special move's kit digs half as wide again and hurls and hurts bystanders. Camps and unbreakable
+  things are left alone; one blast digs at most 3.4 deep and the ground never goes more than 5.5 below where it
+  began, nor under a pool's bed. Spell `radius` in `content.ts` is the size of everything a spell shows and hits:
+  the rank 3 and 4 spells are meant to be enormous (16 to 22), so keep new great spells in that range.
+- Falling on a front costs your army `fallCost` reserves (`sim.ts`): a tenth of what it came with, plus a twentieth
+  more for each earlier fall, so five falls lose the battle. Raids keep their three lives. A fall is also ten marks
+  off the grade.
 - The camera is the player's first: `Input.lookAge` is zeroed by any drag, and nothing else steers the camera (lock
   on, the swing after a dash) until `LOOK_HOLD` seconds after. Drag feel is `LOOK_YAW`, `LOOK_PITCH` and
   `LOOK_FLICK` in `TouchControls.tsx`.
