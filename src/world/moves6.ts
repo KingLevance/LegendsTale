@@ -123,7 +123,6 @@ function stormfang() {
   }
   if (t > F3 && t < F4) {
     if (Math.floor(t * 30) % 4 === 0) arcs(px, up(0.7), pz, 3, 3);
-    light(px, up(0.8), pz, 2 + 3 * seg(F3, F4), 6, 0.08, FANG);
   }
   if (on(F4)) {
     wham(1.9, FANG_CORE);

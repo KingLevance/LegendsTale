@@ -78,19 +78,22 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   that id, a `CAST` clip in `scene.ts`, and an icon (`scripts/make-icons.cjs`, registered in `src/ui/Icon.tsx`).
   `spells.test.ts` holds each one to roughly its listed worth, so a retune that doubles a spell fails there.
   A third book (Rend Reality, Genesis, Crescent Gale, Pyre Beast, Skyfall Spiral, Twin Thunderfangs, Hundredfold
-  Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs, Heavenbreak) is in `src/world/spells3.ts`; add new spells there, after the
+  Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs, Heavenbreak) follows; only Crescent Gale is an Act (`src/world/spells3.ts`). Add new spells after the
   second book's thirty-two (the test slices the books by position).
-- Great spells (the last five of the older list, and Rend Reality, Pyre Beast, Hundredfold Palms and Heavenbreak) aren't Acts: each is a cutaway (`src/world/spellcuts2.ts`, `spellcuts3.ts`, `spellcuts4.ts`, `moves4.ts`), registered with
+- Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts3.ts` to `spellcuts6.ts`, `moves4.ts`), registered with
   `defineMove` under the spell's id. `castSpell` looks for `cutDef(spell.id)` first and, finding one, plays it through
   `beginCut(..., spell = true)` like a special move (the banner says GREAT SPELL; the surge meter is untouched). A big
-  spell copied from a reference clip belongs here: seen from the gameplay camera, behind the caster, it reads as small
-  and cheap however much is drawn. Watch a reference at 2 frames a second or better before scripting it, shot by shot.
-- Moves copied from a reference clip are choreography first, and scripted to the clip's own clock: extract its frames
-  (`ffmpeg -vf fps=8`), make contact sheets with the time on each frame, list the beats with their times, and write
-  the script as those beats (same order, same lengths, a camera cut wherever the clip cuts). Then capture ours at the
-  same times and compare sheet against sheet before shipping. These live in `src/world/moves3.ts` (Crimson Requiem),
-  `moves4.ts` (the Demon Sword's Blood Eclipse, Rend Reality, Heavenbreak) and `spellcuts2.ts` (Hundredfold Palms, Pyre
-  Beast). Names, creatures and art stay our own; what's matched is the staging.
+  spell belongs here: seen from the gameplay camera, behind the caster, it reads as small and cheap however much is
+  drawn. A quick, cheap spell cast every few seconds (Crescent Gale) stays an Act so it never stops the world.
+- Reference clips set the bar, not the script. Take from one how long it runs, how often it cuts, how much the caster
+  moves and how much happens before the payoff; then write a scene of this game's own: its own creature or device, its
+  own beats, its own shots. Don't track another work's scene shot for shot with our characters swapped in, and don't
+  rebuild a known character's signature attack under another name. What makes a move read as expensive: the caster in
+  it from first to last and moving (`stand` every frame: a run, a leap, a ride, a walk away), a camera cut for every
+  beat, at least two close shots with `key`, the foe thrown about rather than standing, and `apart()` so nothing
+  wanders through. Eight or nine seconds is right for a great move. Capture every new scene (see below) and look at
+  the sheet before shipping: props near the lens fill the frame, and every per-frame `light` competes with `key`.
+  The scenes live in `moves3.ts` to `moves6.ts` (weapons) and `spellcuts3.ts` to `spellcuts6.ts` (spells).
 - What those scripts lean on (cutaway.ts): the caster is moved every frame with `stand` and can be tipped with
   `tumble(tilt, roll)` (a somersault); `ribbon(...)` is the stroke a blade leaves, an arc that follows the swing (flat
   ring, helix with `k`, coil with `m`); `solo(v)` keeps everyone but one victim from standing in front of the lens;
