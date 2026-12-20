@@ -68,7 +68,18 @@ export type PropKind =
   | 'dagger'
   // A great beast of flame risen out of the ground at (x,y,z) to the waist: `r` tall, looking toward (tx,tz), its jaws
   // open by `h` (0..1).
-  | 'beast';
+  | 'beast'
+  // The same shape in stone: a titan risen out of the earth, its eyes and cracks lit by `color`. It leans to look down
+  // at (tx,ty,tz).
+  | 'titan'
+  // A serpent dragon of water or lightning: its tail at (x,y,z), its head at (tx,ty,tz), its body thrown up in an arc
+  // `h` high and `r` thick, never quite still.
+  | 'serpent'
+  // A bow grown huge and made of light: its grip at (x,y,z), standing upright, its belly toward (tx,tz), `r` tall.
+  | 'bow'
+  // A moon of rock being pulled together round (x,y,z), `r` across: `h` of it gathered (0..1), its pieces flying up
+  // from the ground at height `ty`; its cracks lit by `color`.
+  | 'planet';
 
 export interface CutProp {
   on: boolean;

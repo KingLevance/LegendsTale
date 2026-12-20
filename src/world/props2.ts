@@ -59,6 +59,10 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'crag') return crag();
   if (isArm(kind)) return great(kind, lent);
   if (kind === 'beast') return beast(lent);
+  if (kind === 'titan') return titan();
+  if (kind === 'serpent') return serpent();
+  if (kind === 'bow') return bigBow(lent);
+  if (kind === 'planet') return planet();
   return null;
 }
 
@@ -400,6 +404,234 @@ function beast(lent: Lent): Look {
       eyeMat.transparent = pr.a < 1;
       eyeMat.opacity = pr.a;
       wash.show('light', pr.x, pr.y + pr.r * 0.55, pr.z, pr.r * 1.3, pr.color, pr.a * 0.18, camera, { hot: 0.3 });
+    },
+  };
+}
+
+/** The flame beast's shape in stone: a titan of rock, dark and faceted, its eyes burning and a glow in the cracks of it.
+    It leans forward to look down at what it's looking at (toward (tx,ty,tz)). */
+function titan(): Look {
+  const g = new THREE.Group();
+  const stone = new THREE.MeshLambertMaterial({ color: '#7a6a58', emissive: '#000000', flatShading: true, transparent: true });
+  const glowMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.BackSide });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: '#fff2c0', fog: false, transparent: true });
+  const body = new THREE.Group();
+  const shell = new THREE.Mesh(BEAST, stone);
+  const rim = new THREE.Mesh(BEAST, glowMat);
+  rim.scale.setScalar(1.04);
+  rim.renderOrder = 4;
+  const hinge = new THREE.Group();
+  hinge.position.set(0, 0.71, 0.16);
+  hinge.add(new THREE.Mesh(JAW, stone));
+  const eyes = [1, -1].map((s) => {
+    const e = new THREE.Mesh(EYE, eyeMat);
+    e.position.set(s * 0.08, 0.845, 0.29);
+    e.scale.setScalar(1.3);
+    return e;
+  });
+  body.add(shell, rim, hinge, ...eyes);
+  g.add(body);
+  return {
+    obj: g,
+    pose(pr, t, _camera, cut) {
+      const dx = pr.tx - pr.x;
+      const dz = pr.tz - pr.z;
+      const flat = Math.hypot(dx, dz);
+      const yaw = flat > 1e-2 ? Math.atan2(dx, dz) : cut.yaw;
+      const lean = flat > 1e-2 ? Math.max(0, Math.min(0.7, Math.atan2(pr.y + pr.r * 0.8 - pr.ty, flat) - 0.25)) : 0;
+      body.position.set(pr.x, pr.y, pr.z);
+      body.rotation.set(lean + 0.015 * Math.sin(t * 1.3), yaw, 0, 'YXZ');
+      body.scale.setScalar(pr.r);
+      hinge.rotation.x = 0.7 * pr.h;
+      stone.emissive.set(pr.color).multiplyScalar(0.18 + 0.06 * Math.sin(t * 3));
+      stone.opacity = pr.a;
+      glowMat.color.set(pr.color);
+      glowMat.opacity = pr.a * 0.35;
+      eyeMat.opacity = pr.a;
+    },
+  };
+}
+
+const COILS = 30;
+const BALL = new THREE.SphereGeometry(1, 10, 7);
+const SNOUT = new THREE.ConeGeometry(0.55, 1.5, 6).rotateX(Math.PI / 2).translate(0, 0, 0.9);
+const HORN = new THREE.ConeGeometry(0.16, 1.4, 5).translate(0, 0.7, 0);
+/** A serpent dragon: a string of balls along an arc from tail to head, fattest just behind the head, and a head with a
+    snout, horns swept back and eyes, all of it a deep heart in a bright skin. */
+function serpent(): Look {
+  const g = new THREE.Group();
+  const heartMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false, fog: false });
+  const skinMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const hearts = new THREE.InstancedMesh(BALL, heartMat, COILS);
+  const skins = new THREE.InstancedMesh(BALL, skinMat, COILS);
+  hearts.frustumCulled = skins.frustumCulled = false;
+  skins.renderOrder = 5;
+  const head = new THREE.Group();
+  const skull = new THREE.Mesh(BALL, heartMat);
+  skull.scale.set(1, 0.8, 1.2);
+  const snout = new THREE.Mesh(SNOUT, heartMat);
+  const glow = new THREE.Mesh(BALL, skinMat);
+  glow.scale.set(1.5, 1.2, 2.2);
+  glow.position.z = 0.5;
+  const horns = [1, -1].map((s) => {
+    const h = new THREE.Mesh(HORN, skinMat);
+    h.position.set(s * 0.45, 0.5, -0.2);
+    h.rotation.set(-1.1, 0, -s * 0.4);
+    return h;
+  });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false, transparent: true });
+  const eyes = [1, -1].map((s) => {
+    const e = new THREE.Mesh(BALL, eyeMat);
+    e.scale.setScalar(0.16);
+    e.position.set(s * 0.42, 0.28, 0.55);
+    return e;
+  });
+  head.add(skull, snout, glow, ...horns, ...eyes);
+  g.add(hearts, skins, head);
+  const at = (k: number, pr: CutProp, t: number, out: THREE.Vector3) => {
+    // (A curve from tail to head thrown up `h` in the middle, and a wave running down it.)
+    const u = 1 - k;
+    const mx = (pr.x + pr.tx) / 2;
+    const mz = (pr.z + pr.tz) / 2;
+    const my = Math.max(pr.y, pr.ty) + pr.h;
+    out.set(u * u * pr.x + 2 * u * k * mx + k * k * pr.tx, u * u * pr.y + 2 * u * k * my + k * k * pr.ty, u * u * pr.z + 2 * u * k * mz + k * k * pr.tz);
+    const dx = pr.tx - pr.x;
+    const dz = pr.tz - pr.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const wave = Math.sin(k * 9 - t * 7) * pr.r * 1.4 * Math.sin(k * Math.PI);
+    out.x += (dz / len) * wave;
+    out.z -= (dx / len) * wave;
+    out.y += Math.cos(k * 7 - t * 5) * pr.r * 0.6 * Math.sin(k * Math.PI);
+    return out;
+  };
+  return {
+    obj: g,
+    pose(pr, t) {
+      for (let i = 0; i < COILS; i++) {
+        const k = i / (COILS - 1);
+        at(k, pr, t, v1);
+        const w = pr.r * (0.3 + 0.75 * Math.sin(Math.min(1, k * 1.15) * Math.PI * 0.5)) * (k > 0.93 ? 0.85 : 1);
+        m4.compose(v1, q1.identity(), one.set(w, w, w));
+        hearts.setMatrixAt(i, m4);
+        m4.compose(v1, q1, one.set(w * 1.3, w * 1.3, w * 1.3));
+        skins.setMatrixAt(i, m4);
+      }
+      hearts.instanceMatrix.needsUpdate = skins.instanceMatrix.needsUpdate = true;
+      at(1, pr, t, v1);
+      at(0.97, pr, t, v2);
+      v3.subVectors(v1, v2).normalize();
+      head.position.copy(v1);
+      head.quaternion.setFromUnitVectors(v4.set(0, 0, 1), v3);
+      head.scale.setScalar(pr.r * 1.35);
+      heartMat.color.set(pr.color).lerp(WHITE, 0.2 + 0.1 * Math.sin(t * 13));
+      heartMat.opacity = pr.a * 0.75;
+      skinMat.color.set(pr.color).lerp(WHITE, 0.5);
+      skinMat.opacity = pr.a * 0.4;
+      eyeMat.opacity = pr.a;
+    },
+  };
+}
+
+/** The bow from the weapons pack grown huge and made of light: standing on end with its grip at (x,y,z), its belly
+    toward (tx,tz). (As modelled it lies along x, its limbs swept back toward -z.) */
+function bigBow(lent: Lent): Look {
+  const g = new THREE.Group();
+  const src = modelNow('weapons')?.scene.getObjectByName('bow') as THREE.Mesh | undefined;
+  const geo = src?.isMesh ? src.geometry : new THREE.BoxGeometry(2, 0.1, 0.3);
+  geo.computeBoundingBox();
+  const long = geo.boundingBox!.max.x - geo.boundingBox!.min.x;
+  const bodyMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
+  const rimMat = lent.softMat(1, 1);
+  const body = new THREE.Mesh(geo, bodyMat);
+  const rim = new THREE.Mesh(geo, rimMat);
+  rim.scale.setScalar(1.06);
+  rim.renderOrder = 5;
+  const turn = new THREE.Group();
+  turn.add(body, rim);
+  const wash = new CardSprite();
+  g.add(turn, wash.mesh);
+  return {
+    obj: g,
+    pose(pr, t, camera, cut) {
+      const dx = pr.tx - pr.x;
+      const dz = pr.tz - pr.z;
+      const flat = Math.hypot(dx, dz);
+      v1.set(flat > 1e-3 ? dx / flat : Math.sin(cut.yaw), 0, flat > 1e-3 ? dz / flat : Math.cos(cut.yaw));
+      v2.crossVectors(v1, UP);
+      m4.makeBasis(UP, v2, v1);
+      turn.quaternion.setFromRotationMatrix(m4);
+      turn.position.set(pr.x, pr.y, pr.z);
+      turn.scale.setScalar(pr.r / long);
+      bodyMat.color.set(pr.color).lerp(WHITE, 0.5 + 0.1 * Math.sin(t * 20));
+      bodyMat.opacity = pr.a * 0.9;
+      lent.setSoft(rimMat, pr.color, pr.a * 0.9);
+      wash.show('light', pr.x, pr.y, pr.z, pr.r * 1.2, pr.color, pr.a * 0.3, camera, { hot: 0.4 });
+    },
+  };
+}
+
+const CHUNKS = 44;
+const CHUNK = new THREE.DodecahedronGeometry(1, 0);
+/** A lumpy ball of rock, its surface pushed in and out a little. */
+const MOON_CORE = (() => {
+  const geo = new THREE.IcosahedronGeometry(1, 2);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    v1.fromBufferAttribute(p, i);
+    const n = Math.sin(v1.x * 7.1 + v1.y * 3.3) * Math.cos(v1.z * 5.7 - v1.y * 2.1);
+    v1.multiplyScalar(1 + 0.12 * n);
+    p.setXYZ(i, v1.x, v1.y, v1.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+})();
+/** Where each chunk sits on the moon (spread evenly over it), and how big it is. */
+const SPOTS = Array.from({ length: CHUNKS }, (_, i) => {
+  const y = 1 - (2 * (i + 0.5)) / CHUNKS;
+  const rr = Math.sqrt(1 - y * y);
+  const a = i * 2.39996;
+  return { d: new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr), s: 0.22 + 0.2 * ((i * 7) % 5) / 4 };
+});
+
+/** A moon of rock pulled together out of the ground: a core that swells and chunks that fly up from below to settle on
+    it, all of it turning slowly, light in the cracks. */
+function planet(): Look {
+  const g = new THREE.Group();
+  const stone = new THREE.MeshLambertMaterial({ color: '#6e5e4c', emissive: '#000000', flatShading: true, transparent: true });
+  const core = new THREE.Mesh(MOON_CORE, stone);
+  const chunks = new THREE.InstancedMesh(CHUNK, stone, CHUNKS);
+  chunks.frustumCulled = false;
+  const glowMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.BackSide });
+  const glow = new THREE.Mesh(MOON_CORE, glowMat);
+  g.add(core, chunks, glow);
+  const spin = new THREE.Quaternion();
+  return {
+    obj: g,
+    pose(pr, t) {
+      const h = Math.max(0, Math.min(1, pr.h));
+      spin.setFromAxisAngle(v4.set(0.2, 1, 0.1).normalize(), t * 0.35);
+      core.position.set(pr.x, pr.y, pr.z);
+      core.quaternion.copy(spin);
+      core.scale.setScalar(pr.r * (0.25 + 0.65 * h));
+      glow.position.copy(core.position);
+      glow.scale.setScalar(pr.r * (0.3 + 0.75 * h));
+      SPOTS.forEach((sp, i) => {
+        // (Each comes up from the ground below its place in its own time, and settles.)
+        const k = Math.max(0, Math.min(1, (h - (i / CHUNKS) * 0.75) / 0.25));
+        v2.copy(sp.d).applyQuaternion(spin);
+        v1.set(pr.x + v2.x * pr.r, pr.y + v2.y * pr.r, pr.z + v2.z * pr.r);
+        const e = 1 - (1 - k) * (1 - k);
+        v3.set(pr.x + v2.x * pr.r * 2.5, pr.ty, pr.z + v2.z * pr.r * 2.5).lerp(v1, e);
+        q1.setFromAxisAngle(v4.set(sp.d.z, sp.d.x, sp.d.y).normalize(), t * (k < 1 ? 4 : 0.35) + i);
+        const s = k > 0 ? sp.s * pr.r : 0.0001;
+        m4.compose(v3, q1, one.set(s, s * 0.8, s));
+        chunks.setMatrixAt(i, m4);
+      });
+      chunks.instanceMatrix.needsUpdate = true;
+      stone.emissive.set(pr.color).multiplyScalar(0.12 + 0.08 * Math.sin(t * 2.6));
+      stone.opacity = pr.a;
+      glowMat.color.set(pr.color);
+      glowMat.opacity = pr.a * 0.3 * h;
     },
   };
 }

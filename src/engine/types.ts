@@ -8,13 +8,13 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   // The second book (spells2.ts): four to each of the eight elements.
   | 'phoenix' | 'hellgate' | 'dragonbreath' | 'supernova' | 'glacierpath' | 'absolutezero' | 'frozencoffin' | 'winterspears' | 'judgment' | 'lightningstep' | 'tempestorb' | 'stormwrath' | 'singularity' | 'prismray' | 'thousandblades' | 'chronolock' | 'earthenfangs' | 'titansthrow' | 'worldshaker' | 'bulwark' | 'vacuumblades' | 'cyclone' | 'downburst' | 'eyeofstorm' | 'graspingdark' | 'nightpiercer' | 'eclipse' | 'reaperstoll' | 'dawnlances' | 'sanctuary' | 'starfall' | 'halo'
   // The third book (spells3.ts).
-  | 'riftrend' | 'genesis' | 'galecrescent' | 'pyrebeast' | 'skyspiral' | 'thunderfang' | 'hundredpalms';
+  | 'riftrend' | 'genesis' | 'galecrescent' | 'pyrebeast' | 'skyspiral' | 'thunderfang' | 'hundredpalms' | 'tidewyrm' | 'blackpyre' | 'gravemoon' | 'stormdrake' | 'abyssorbs';
 
 /** What the mage is dressed as: purely for looks (the robe you've equipped still does its job underneath). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief';
 /** What's on your head: the outfit's own hat, or one of the others. */
 export type HatId = 'own' | 'wizard' | 'helm' | 'furs' | 'hood' | 'ragged' | 'horned' | 'crown' | 'straw';
-export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword' | 'demonblade' | 'spiritchains' | 'reaper' | 'titanfists' | 'dawnbow' | 'skypiercer' | 'twinfangs' | 'worldbreaker' | 'galefans' | 'sealtags' | 'aethercannon';
+export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword' | 'demonblade' | 'stoneheart' | 'spiritchains' | 'reaper' | 'titanfists' | 'dawnbow' | 'skypiercer' | 'twinfangs' | 'worldbreaker' | 'galefans' | 'sealtags' | 'aethercannon';
 /** What a weapon is: a staff (fires bolts), a grimoire (floats beside you and throws homing pages), the mana sword (a
     blade of light that burns mana while it's lit), or one of the arms (each fights its own way: see ARMS in sim.ts). */
 export type WeaponKind = 'staff' | 'grimoire' | 'sword' | 'chains' | 'scythe' | 'gauntlets' | 'bow' | 'spear' | 'daggers' | 'hammer' | 'fans' | 'talismans' | 'cannon';

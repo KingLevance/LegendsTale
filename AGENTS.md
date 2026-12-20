@@ -78,14 +78,16 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   that id, a `CAST` clip in `scene.ts`, and an icon (`scripts/make-icons.cjs`, registered in `src/ui/Icon.tsx`).
   `spells.test.ts` holds each one to roughly its listed worth, so a retune that doubles a spell fails there.
   A third book (Rend Reality, Genesis, Crescent Gale, Pyre Beast, Skyfall Spiral, Twin Thunderfangs, Hundredfold
-  Palms) is in `src/world/spells3.ts`; add new spells there, after the
+  Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs) is in `src/world/spells3.ts`; add new spells there, after the
   second book's thirty-two (the test slices the books by position).
 - A weapon can name its own special move with `StaffDef.special` (the Demon Sword's `bloodeclipse`), over the one its
   kind and element would give. The Demon Sword's wings are `crystalWings` in `characters.ts` (`opts.demon`), on the
   chest bone; a +x half is swept back by a positive turn about y. A dark chain prop (lightness under 0.2) is drawn as a
   claw of shadow in a glow of its own hue, not paled to white. The `beast` prop (props2.ts) is Pyre Beast's flame
   creature; a spell's camera is the player's, behind them, so anything big a spell raises beside the caster should
-  stand well out to the side and a little ahead, or only its back is seen.
+  stand well out to the side and a little ahead, or only its back is seen. Other big props: `titan` (Colossus), `serpent`
+  (a Bezier chain of balls with a head: Tidewyrm, Skyfang Drake), `bow` (Heavenpiercer's giant bow) and `planet` (Gravemoon's
+  rock moon assembling as h goes 0 to 1). Each prop is its own draw calls: keep a spell under ~130 at its peak.
 - Soldiers' fights are exchanges (see `openAttack`, `foresee`, `strike` and `answer` in `sim.ts`): what the one struck
   at will do (take it, parry, hop back) is settled as the blow starts (`fate`), so both can act it out; blows chain
   (`chain`, `swing`), a heavy one floors (`down`), and nobody starts a swing into one already coming at him. The

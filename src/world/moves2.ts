@@ -13,6 +13,10 @@ const TAU = Math.PI * 2;
 const CRIMSON = '#ff2a4a';
 const CRIMSON_CORE = '#ffd6de';
 const FANG = '#3fd0ff';
+const PIERCE = '#b06aff';
+const PIERCE_CORE = '#f3e6ff';
+const AMBER = '#ffb040';
+const AMBER_CORE = '#fff2c8';
 const FANG_CORE = '#e8fbff';
 /** Things done one after another from `a`, `step` apart, each lasting `len`: `f(i, k)` for each one under way (k: how
     far through it, 0..1). */
@@ -595,119 +599,138 @@ function barrage() {
 defineMove('barrage', 'Titanfall Barrage', barrage, 4.1, 14, 6);
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Dawnstring Bow: Rain of Dawn.
+// Dawnstring Bow: Heavenpiercer.
 
 /**
- * Rain of Dawn. One arrow, drawn a long time and let go straight up. Where it stops, the sky opens: a wheel of light
- * over the whole fight, and out of it arrows without number. The last one down is the first one, come back.
+ * Heavenpiercer. Violet fire goes up round the archer like a robe; lightning comes down out of a clear sky all round
+ * the foe, again and again, pinning them where they stand. A bow as tall as a tower stands up out of the light over the
+ * archer, an arrow as long as a house is laid to it and drawn, crackling; then it's loosed, and where it lands the
+ * whole of it goes up in a dome of violet light.
  */
-function dawnrain() {
+function heavenpiercer() {
   const c = st.c;
   const t = st.t;
   const g = gy();
-  const T1 = 0.95; // loosed
-  const T2 = 1.4; // the sky opens
-  const T3 = 1.75; // the rain
-  const T4 = 3.3; // the last arrow
-  const T5 = 3.55; // lands
-  const SKY = 24;
-  const R = 7.5;
-  const N = 34;
-  dusk(0.7, T5 + 0.4);
-  blaze(clamp01(seg(0, 0.6)) * (1 - seg(T1, T1 + 0.3)));
-  stand(c.px, c.pz);
+  c.color = PIERCE;
+  c.core = PIERCE_CORE;
+  const T1 = 0.7; // the bow stands up
+  const T2 = 1.35; // the arrow is laid on and drawn
+  const T3 = 2.55; // loosed
+  const T4 = 2.8; // lands
+  const L = 13;
+  dusk(0.85, T4 + 0.5, 0.35, '#0e0420');
+  blaze(clamp01(seg(0, 0.4)));
+  stand(c.px, c.pz, c.yaw);
   if (on(0)) {
-    act('Ranged_Bow_Draw', T1, true);
-    sound('charge', c.px, c.pz, 60, 0.8);
+    act('Ranged_Bow_Draw', T2, true);
+    sound('cast_dark', c.px, c.pz, 70, 1);
   }
-  if (on(T1)) act('Ranged_Bow_Release', 0.5, true);
-  if (t < T1) {
-    prop(14, 'circle', st.p.x, ground(st.p.x, st.p.z) + 0.08, st.p.z, 2.6 * easeOut(seg(0, 0.4)), 0.9);
-    beats(0.1, T1 - 0.05, 7, (i) => gather(X(0.8), up(0.95), Z(0.8), 3, 5, 0.3, i * 5));
-  }
-  // The one arrow, up; and the wheel it opens.
-  if (t >= T1 && t < T2) {
-    const k = easeOut(seg(T1, T2));
-    propTo(0, 'arrow', lerp(X(0.8), c.ax, k), lerp(up(0.95), g + SKY, k), lerp(Z(0.8), c.az, k), c.ax, g + SKY + 6, c.az, 0.22, 1).h = 4.5;
+  if (on(T3 - 0.05)) act('Ranged_Bow_Release', 0.5, true);
+  // The robe of fire.
+  if (t < T4 + 0.3) beats(0, T4, 10, (i) => {
+    const a = (i / 10) * TAU;
+    card({ tile: 'flame', x: c.px + Math.sin(a) * 1.1, y: ground(c.px, c.pz), z: c.pz + Math.cos(a) * 1.1, size: 2.4, tall: 3, life: 0.5, face: 'stand', hot: 0.9, color: i % 2 ? PIERCE : '#5a1aa8' });
+  }, 0.4);
+  // The bow, out of the light: above and before the archer, facing the foe.
+  const bx = X(2.4);
+  const bz = Z(2.4);
+  const by = up(0.5) + L * 0.32;
+  const showBow = easeOut(seg(T1, T1 + 0.4)) * (1 - seg(T4 + 0.2, T4 + 0.7));
+  const draw = easeOut(seg(T2, T3 - 0.2)) * (t < T3 ? 1 : 0);
+  if (showBow > 0) {
+    prop(0, 'bow', bx, by, bz, L * (0.7 + 0.3 * showBow), showBow, PIERCE).tx = c.ax;
+    st.c.props[0].tz = c.az;
+    // The string: from each tip back to the nock, pulled back as it's drawn.
+    const back = 0.18 * L + draw * 0.32 * L;
+    const nx = bx - Math.sin(c.yaw) * back;
+    const nz = bz - Math.cos(c.yaw) * back;
+    const tipBack = 0.18 * L;
+    for (const s of [1, -1]) {
+      const tx = bx - Math.sin(c.yaw) * tipBack;
+      const tz = bz - Math.cos(c.yaw) * tipBack;
+      propTo(s > 0 ? 1 : 2, 'beam', tx, by + s * L * 0.48, tz, nx, by, nz, 0.12, showBow, PIERCE_CORE);
+    }
+    // The arrow, laid along the line to the foe, its point past the grip.
+    if (t >= T2 && t < T3) {
+      const px = nx + Math.sin(c.yaw) * L * 0.85;
+      const pz = nz + Math.cos(c.yaw) * L * 0.85;
+      propTo(3, 'arrow', px, by, pz, px + Math.sin(c.yaw), by, pz + Math.cos(c.yaw), 0.45, clamp01(seg(T2, T2 + 0.2) * 2), PIERCE_CORE).h = L * 0.85;
+      if (Math.floor(t * 20) % 2 === 0) jolt(lerp(nx, px, rnd(Math.floor(t * 20), 3)), by, lerp(nz, pz, rnd(Math.floor(t * 20), 4)), 0.8, Math.floor(t * 20));
+    }
   }
   if (on(T1)) {
-    flash(0.25);
-    shake(0.4);
-    streak(X(0.8), up(0.95), Z(0.8), c.ax, g + SKY, c.az, 0.3, 0.5, c.core);
-    sound('bow', c.px, c.pz, 60, 1);
+    flare(bx, by, bz, 10, 0.4, PIERCE);
+    sound('appear', bx, bz, 80, 1);
   }
-  if (t >= T2 && t < T5 + 0.3) {
-    const a = easeOut(seg(T2, T2 + 0.3)) * (1 - seg(T5, T5 + 0.3));
-    prop(15, 'circle', c.ax, g + SKY, c.az, 11 * easeOut(seg(T2, T2 + 0.35)), a);
-  }
-  if (on(T2)) {
-    flare(c.ax, g + SKY, c.az, 14, 0.7, c.core);
-    card({ tile: 'ring', x: c.ax, y: g + SKY, z: c.az, size: 2, grow: 12, life: 0.6, face: 'ground', hot: 1, color: c.core });
-    light(c.ax, g + SKY - 3, c.az, 10, 50, 1.8, c.core);
-    sound('shimmer', c.ax, c.az, 80, 1);
-  }
-  // The rain: each arrow from the wheel to the ground, somewhere in the fight (as often as not on somebody).
-  const step = (T4 - T3) / N;
-  const spot = (i: number) => {
-    const v = i % 2 === 0 ? V(i >> 1) : undefined;
-    const a = rnd(i, 3) * TAU;
-    const r = Math.sqrt(rnd(i, 4)) * R;
-    const x = v ? v.hx : c.ax + Math.sin(a) * r;
-    const z = v ? v.hz : c.az + Math.cos(a) * r;
-    return { v, x, z, y: ground(x, z) };
-  };
-  run(T3, step, N, 0.2, (i, k) => {
-    const s = spot(i);
-    const sxk = lerp(c.ax + (s.x - c.ax) * 0.7, s.x, k);
-    const szk = lerp(c.az + (s.z - c.az) * 0.7, s.z, k);
-    propTo(1 + (i % 12), 'arrow', sxk, lerp(g + SKY, s.y + 0.4, k), szk, s.x, s.y - 4, s.z, 0.34, 1).h = 6;
-  });
-  beats(T3 + 0.2, T4 + 0.2, N, (i) => {
-    const s = spot(i);
-    card({ tile: 'light', x: s.x, y: s.y + 5, z: s.z, size: 10, stretch: 0.2, life: 0.35, color: c.core, hot: 1, hold: 0.4 });
-    card({ tile: 'cross', x: s.x, y: s.y + 0.6, z: s.z, size: 3.4, grow: 1.5, life: 0.22, color: c.core, hot: 1 });
-    card({ book: 'blast', x: s.x, y: s.y + 0.9, z: s.z, size: 3, grow: 1.4, life: 0.35, hot: 0.9, rot: rnd(i, 5) * TAU });
-    card({ tile: 'ring', x: s.x, y: s.y + 0.1, z: s.z, size: 0.8, grow: 6, life: 0.35, face: 'ground', hot: 0.9 });
-    sparks(s.x, s.y + 0.3, s.z, 6, 6, { life: 0.4, size: 0.22, color: c.core, fadeTo: c.color, gravity: 6, drag: 2 });
-    if (s.v) {
-      chip(s.v, 0.028);
-      actOn(s.v, i % 4 ? 'Hit_A' : 'Hit_B', 0.25);
+  if (on(T2)) sound('bow', c.px, c.pz, 70, 1);
+  // Lightning out of the sky round the foe, pinning them.
+  if (t < T4) pin();
+  beats(0.4, T3, 9, (i) => {
+    const v = V(i);
+    const a = rnd(i, 91) * TAU;
+    const x = v ? vx(v) : c.ax + Math.sin(a) * 4;
+    const z = v ? vz(v) : c.az + Math.cos(a) * 4;
+    strike(x, ground(x, z), z, 26, 0.9, 0.3, i);
+    floor('crackle', x, z, 3.4, 0.6, { rot: a, hot: 1, color: PIERCE });
+    if (v) {
+      chip(v, 0.04);
+      hitFx(vx(v), midY(v), vz(v), 1.6, PIERCE_CORE);
     }
-    shake(0.16);
-    if (i % 3 === 0) sound('hit_spell', s.x, s.z, 80, 0.5);
+    shake(0.2);
+    sound('thunder', x, z, 90, 0.6);
   });
-  if (t >= T3 && t < T5) pin();
-  // The first one, come back: as wide as a tree.
-  if (t >= T4 && t < T5 + 0.15) {
-    const k = easeIn(seg(T4, T5));
-    propTo(13, 'arrow', c.ax, lerp(g + SKY, g + 0.5, k), c.az, c.ax, g - 5, c.az, 0.9, 1 - seg(T5, T5 + 0.15)).h = 15;
-    lines(0.8);
+  // Loosed: the arrow flies, a beam behind it.
+  if (during(T3, T4)) {
+    const k = easeIn(seg(T3, T4));
+    const sx = bx + Math.sin(c.yaw) * L * 0.5;
+    const sz = bz + Math.cos(c.yaw) * L * 0.5;
+    const px = lerp(sx, c.ax, k);
+    const pz = lerp(sz, c.az, k);
+    const py = lerp(by, g + 1.2, k);
+    propTo(3, 'arrow', px, py, pz, c.ax, g + 1.2, c.az, 0.55, 1, PIERCE_CORE).h = L * 0.85;
+    propTo(4, 'beam', sx, by, sz, px, py, pz, 1.4 * (1 - k * 0.3), 0.8, PIERCE);
   }
-  if (on(T5)) {
-    wham(1.5, c.core);
-    each((v) => {
-      finish(v, 0.5);
-      hitFx(vx(v), midY(v), vz(v), 3);
-      fling(v, c.ax, c.az, 7, 6, 0.05);
+  if (on(T3)) {
+    frame(0.05, '#ffffff');
+    lines(1);
+    punch(0.6);
+    sound('dive', c.ax, c.az, 100, 1);
+  }
+  if (on(T4)) {
+    crater(c.ax, c.az, 8);
+    wham(1.6, PIERCE_CORE);
+    flash(0.9);
+    each((v, i) => {
+      finish(v, 0.78);
+      hitFx(vx(v), midY(v), vz(v), 3, PIERCE_CORE);
+      fling(v, c.ax, c.az, 4 + (i % 3) * 1.5, 7 + (i % 2) * 3, 0.06);
     });
-    boom(c.ax, g, c.az, 8, c.color, '#3a3424');
-    pillar(c.ax, c.az, 4.5, 30, 0.8, c.core);
-    shock(c.ax, c.az, 24, 0.5, 0, c.core);
-    shock(c.ax, c.az, 34, 0.8, 0.08, c.color, 'ring');
-    scorch(c.ax, c.az, 5);
-    light(c.ax, g + 3, c.az, 11, 46, 1.4, c.core);
-    sound('explosion', c.ax, c.az, 80, 1);
+    prop(5, 'dome', c.ax, g, c.az, 18, 1, PIERCE);
+    card({ tile: 'flare', x: c.ax, y: g + 3, z: c.az, size: 40, grow: 1.3, life: 0.5, hot: 1, color: '#ffffff', hold: 0.4 });
+    card({ tile: 'cross', x: c.ax, y: g + 3, z: c.az, size: 26, grow: 1.3, life: 0.35, hot: 1, color: PIERCE_CORE });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      strike(c.ax + Math.sin(a) * 9, g, c.az + Math.cos(a) * 9, 30, 1.2, 0.6, i + 20);
+    }
+    shock(c.ax, c.az, 36, 0.7, 0, PIERCE);
+    shock(c.ax, c.az, 44, 1, 0.06, PIERCE_CORE, 'ring');
+    sparks(c.ax, g + 2, c.az, 60, 18, { life: 1.1, size: 0.34, color: '#ffffff', fadeTo: PIERCE, gravity: 6, drag: 0.6 });
+    light(c.ax, g + 4, c.az, 16, 50, 1.3, PIERCE);
+    sound('explosion', c.ax, c.az, 120, 1);
+    sound('finisher', c.ax, c.az, 120, 1);
   }
-  held(T5);
+  if (during(T4 + 0.05, T4 + 1.2)) prop(5, 'dome', c.ax, g, c.az, 18 + 6 * seg(T4, T4 + 1.2), 1 - seg(T4 + 0.3, T4 + 1.2), PIERCE);
+  slow(t < T4 ? 0.03 : lerp(0.12, 0.55, seg(T4 + 0.3, c.dur)));
 
-  // Low by the caster, the bow bent at the sky; up the arrow's road; high over the fight as it rains; and wide for the
-  // last.
-  if (t < T1) camAt(X(-2.2, 1.9), up(0.25), Z(-2.2, 1.9), X(0.6), up(1.05), Z(0.6), lerp(4, -4, seg(0, T1)), 0.07);
-  else if (t < T3 - 0.05) camAt(X(-5, 3), g + 1.2, Z(-5, 3), c.ax, g + lerp(8, SKY, easeOut(seg(T1, T2))), c.az, 16, 0.04);
-  else if (t < T4 + 0.05) cam(c.ax, g + 3, c.az, 2.5 + 0.7 * seg(T3, T4), lerp(19, 16, seg(T3, T4)), 0.5, 12, 0.03);
-  else cam(c.ax, g + 4, c.az, 0.9, lerp(17, 19, easeOut(seg(T5, c.dur))), 0.12, 14, -0.04);
+  // In front of the archer, low, in the fire; behind and below the bow as it stands up, looking up at it; along the
+  // arrow from behind the archer as it's drawn; chasing it in; and wide as it lands.
+  if (t < T1) onMe(0.4 - t * 0.3, lerp(4, 5, seg(0, T1)), 0.05, 6, 0.04, 0.55);
+  else if (t < T2) camAt(X(-3, 3.5), up(0.3), Z(-3, 3.5), bx, by, bz, 14, 0.05);
+  else if (t < T3) shoulder(2.2, 4.5, 2.2, c.ax, g + 2, c.az, 4, 0.04);
+  else if (t < T4) cam(c.ax, g + 1.5, c.az, Math.PI - 0.35, lerp(16, 9, seg(T3, T4)), 0.15, 10, 0.08);
+  else cam(c.ax, g + 2, c.az, Math.PI * 0.7, lerp(16, 24, easeOut(seg(T4, c.dur))), 0.25, 8, -0.04);
 }
-defineMove('dawnrain', 'Rain of Dawn', dawnrain, 4.7, 22, 8);
+defineMove('heavenpiercer', 'Heavenpiercer', heavenpiercer, 4.4, 24, 8);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Skypiercer: Heavenfall.
@@ -1438,3 +1461,134 @@ function starbreaker() {
   else cam(c.ax + Math.sin(c.yaw) * 7, g + 2, c.az + Math.cos(c.yaw) * 7, Math.PI * 0.5 + 0.4, lerp(14, 20, easeOut(seg(T4, c.dur))), 0.2, 8, -0.04);
 }
 defineMove('starbreaker', 'Starbreaker', starbreaker, 4.6, 24, 5.5);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Earth staffs: Colossus.
+
+/**
+ * Colossus. The ground cracks open round the caster and stones lift off it. Out of the earth behind them rises a titan
+ * of rock as tall as a hill, its eyes and every crack in it burning; it roars and the field is thrown flat. It leans
+ * down over the foe, a sun of amber light wound up in its jaws, and spits it into the ground: everything goes white.
+ * When the light clears the titan is falling to pieces.
+ */
+function colossus() {
+  const c = st.c;
+  const t = st.t;
+  const g = gy();
+  c.color = AMBER;
+  c.core = AMBER_CORE;
+  const T1 = 0.6; // it rises
+  const T2 = 1.6; // the roar
+  const T3 = 1.9; // the sun is wound up
+  const T4 = 2.85; // spat
+  const T5 = 3.05; // white
+  const H = 17;
+  dusk(0.8, T5 + 0.6, 0.35, '#140c04');
+  blaze(clamp01(seg(0, 0.4)));
+  stand(c.px, c.pz, c.yaw);
+  if (on(0)) {
+    act('Spellcast_Raise', T2, true);
+    sound('rumble', c.px, c.pz, 100, 1);
+  }
+  if (on(T3)) act('Spellcast_Long', T4 - T3, true);
+  if (on(T4)) act('Spellcast_Shoot', 0.5, true);
+  // It stands behind the caster and to one side, looking at the foe.
+  const tx = X(-5, 6);
+  const tz = Z(-5, 6);
+  const rise = easeOut(seg(T1, T2));
+  const crumble = seg(T5 + 0.4, c.dur);
+  const ty = ground(tx, tz) - 1 - H * 0.55 * (1 - rise) - 4 * easeIn(crumble);
+  const look = t < T3 ? 0 : easeOut(seg(T3, T4));
+  // (Where it's looking: at the foe, and down at them as it leans in.)
+  const lx = c.ax;
+  const lz = c.az;
+  const ly = lerp(g + H * 0.6, g, look);
+  const jaw = t < T2 - 0.25 ? 0 : t < T2 + 0.3 ? 1 : t < T4 ? 0.65 : 1 - seg(T4, T5) * 0.5;
+  if (t >= T1) propTo(0, 'titan', tx, ty, tz, lx, ly, lz, H, 1 - crumble, AMBER).h = jaw;
+  // Its mouth.
+  const lk = Math.atan2(lx - tx, lz - tz);
+  const mx = tx + Math.sin(lk) * H * (0.38 + 0.12 * look);
+  const mz = tz + Math.cos(lk) * H * (0.38 + 0.12 * look);
+  const my = ty + H * (0.76 - 0.12 * look);
+  // The ground cracking and stones lifting.
+  if (t < T2) beats(0, T2, 8, (i) => {
+    const a = rnd(i, 101) * TAU;
+    const d = 2 + rnd(i, 102) * 9;
+    floor('crackle', c.px + Math.sin(a) * d, c.pz + Math.cos(a) * d, 5, 1.4, { rot: a, hot: 0.9, color: AMBER });
+    sparks(c.px + Math.sin(a) * d, ground(c.px, c.pz) + 0.3, c.pz + Math.cos(a) * d, 5, 2, { life: 1.6, size: 0.45, color: '#8a7058', fadeTo: '#4a3a2a', gravity: -1.5, drag: 0.8, glow: false });
+    shake(0.15 + i * 0.03);
+  });
+  if (on(T1)) {
+    shock(tx, tz, 24, 0.8, 0, '#8a7058', 'puffRing');
+    sparks(tx, ground(tx, tz) + 1, tz, 60, 12, { life: 1.4, size: 0.5, color: '#8a7058', fadeTo: '#3a2a1a', gravity: 10, drag: 0.6, glow: false });
+    sound('slam', tx, tz, 120, 1);
+  }
+  if (on(T2)) {
+    card({ tile: 'ripples', x: mx, y: my, z: mz, size: 6, grow: 6, life: 0.6, face: 'yaw', yaw: lk, hot: 0.8 });
+    shock(c.px, c.pz, 40, 0.8, 0, '#a08868', 'puffRing');
+    each((v) => {
+      chip(v, 0.08);
+      actOn(v, 'Hit_A', 0.4);
+    });
+    wham(1.2, AMBER_CORE);
+    sound('boom', tx, tz, 120, 1);
+    sound('explosion', tx, tz, 120, 0.6);
+  }
+  if (t < T5) pin();
+  // The sun in its jaws: light and stone drawn in round and round.
+  if (during(T3, T4)) {
+    const k = easeOut(seg(T3, T4 - 0.1));
+    prop(1, 'orb', mx, my, mz, 0.8 + 3 * k, 1, AMBER);
+    beats(T3, T4, 10, (i) => {
+      const a = rnd(i, 111) * TAU;
+      const d = 7 + rnd(i, 112) * 5;
+      card({ tile: 'glint', x: mx + Math.sin(a) * d, y: my + (rnd(i, 113) - 0.5) * d, z: mz + Math.cos(a) * d, size: 1.4, grow: 0.3, life: 0.35, hot: 1, vx: -Math.sin(a) * d / 0.35, vz: -Math.cos(a) * d / 0.35 });
+    });
+  }
+  if (on(T3)) sound('charge', mx, mz, 100, 1);
+  // Spat into the ground: a beam from its jaws to the foe.
+  if (during(T4, T5)) {
+    const k = easeIn(seg(T4, T5));
+    const bx = lerp(mx, c.ax, k);
+    const by = lerp(my, g + 1, k);
+    const bz = lerp(mz, c.az, k);
+    prop(1, 'orb', bx, by, bz, 3, 1, AMBER);
+    propTo(2, 'beam', mx, my, mz, bx, by, bz, 2.2, 0.9, AMBER_CORE);
+  }
+  if (on(T4)) {
+    lines(1);
+    sound('dive', mx, mz, 120, 1);
+  }
+  if (on(T5)) {
+    crater(c.ax, c.az, 8);
+    frame(0.1, '#ffffff');
+    wham(1.7, '#ffffff');
+    flash(1);
+    each((v, i) => {
+      finish(v, 0.75);
+      hitFx(vx(v), midY(v), vz(v), 3);
+      fling(v, c.ax, c.az, 4 + (i % 3) * 1.5, 8 + (i % 2) * 3, 0.06);
+    });
+    prop(3, 'dome', c.ax, g, c.az, 22, 1, AMBER_CORE);
+    card({ tile: 'flare', x: c.ax, y: g + 4, z: c.az, size: 60, grow: 1.2, life: 0.7, hot: 1, color: '#ffffff', hold: 0.55 });
+    boom(c.ax, g, c.az, 12, AMBER, '#3a2a1a');
+    shock(c.ax, c.az, 44, 0.8, 0, AMBER);
+    shock(c.ax, c.az, 54, 1.1, 0.08, '#a08868', 'puffRing');
+    sparks(c.ax, g + 2, c.az, 70, 20, { life: 1.4, size: 0.5, color: '#8a7058', fadeTo: '#3a2a1a', gravity: 12, drag: 0.5, glow: false });
+    light(c.ax, g + 4, c.az, 20, 60, 1.4, AMBER);
+    sound('explosion', c.ax, c.az, 140, 1);
+    sound('finisher', c.ax, c.az, 140, 1);
+  }
+  if (during(T5 + 0.05, T5 + 1.3)) prop(3, 'dome', c.ax, g, c.az, 22 + 6 * seg(T5, T5 + 1.3), 1 - seg(T5 + 0.4, T5 + 1.3), AMBER_CORE);
+  // Falling to pieces.
+  if (t > T5 + 0.4) beats(T5 + 0.4, c.dur, 6, (i) => sparks(tx, ty + H * (0.3 + 0.5 * rnd(i, 121)), tz, 10, 4, { life: 1.4, size: 0.6, color: '#7a6a58', fadeTo: '#3a2a1a', gravity: 14, drag: 0.4, glow: false }));
+  slow(t < T5 ? 0.03 : lerp(0.12, 0.55, seg(T5 + 0.3, c.dur)));
+
+  // Low on the caster as the ground cracks; low and back, looking up past the caster at it as it rises and roars; from
+  // beside the foe looking up into its jaws; wide as it lands.
+  if (t < T1) onMe(0.5, 4.5, 0.08, 6, 0.04, 0.4);
+  else if (t < T3) camAt(X(5, -6), g + 1.2, Z(5, -6), tx, ty + H * 0.7, tz, 18, 0.05);
+  else if (t < T5) camAt(AX(-2, -7), g + 1.5, AZ(-2, -7), lerp(tx, c.ax, 0.35), lerp(ty + H * 0.7, g + 2, 0.35), lerp(tz, c.az, 0.35), 18, -0.05);
+  else cam(c.ax, g + 3, c.az, Math.PI * 0.65, lerp(20, 30, easeOut(seg(T5, c.dur))), 0.3, 10, -0.04);
+}
+defineMove('colossus', 'Colossus', colossus, 4.6, 20, 8);

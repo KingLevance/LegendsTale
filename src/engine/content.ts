@@ -105,6 +105,11 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   skyspiral: spell({ id: 'skyspiral', name: 'Skyfall Spiral', description: 'A drilling kick throws your mark into the sky; a sphere of wind as big as a house is wound up over them and brought down.', element: 'wind', kind: 'blast', potency: 6.4, mana: 66, cooldown: 22, radius: 16, jumps: 0, price: 4200, rank: 4 }),
   thunderfang: spell({ id: 'thunderfang', name: 'Twin Thunderfangs', description: 'Lightning in both hands: a zigzag through all of them faster than sight, then a bolt down through the middle.', element: 'storm', kind: 'blast', potency: 4.4, mana: 42, cooldown: 12, radius: 11, jumps: 0, price: 2200, rank: 3 }),
   hundredpalms: spell({ id: 'hundredpalms', name: 'Hundredfold Palms', description: 'In on your mark with a flurry of open-hand strikes, twice as many each beat; a double palm sends them flying and a spinning dome throws the rest back.', element: 'arcane', kind: 'blast', potency: 4, mana: 38, cooldown: 11, radius: 8, jumps: 0, price: 1900, rank: 2 }),
+  tidewyrm: spell({ id: 'tidewyrm', name: 'Tidewyrm', description: 'A whirlpool opens before you, the water stands up, and a dragon of it climbs into the sky and comes down on them.', element: 'frost', kind: 'blast', potency: 6.4, mana: 64, cooldown: 22, radius: 15, jumps: 0, price: 4200, rank: 4 }),
+  blackpyre: spell({ id: 'blackpyre', name: 'Black Pyre', description: 'Black flame catches on them, is drawn up into a prism of violet crystal that holds them, throws blades of black fire across the ground, and shatters.', element: 'shadow', kind: 'blast', potency: 6.6, mana: 68, cooldown: 24, radius: 14, jumps: 0, price: 4400, rank: 4 }),
+  gravemoon: spell({ id: 'gravemoon', name: 'Gravemoon', description: 'A black core thrown into the sky tears the ground up into a moon of rock round it, and the moon comes down.', element: 'earth', kind: 'blast', potency: 7, mana: 76, cooldown: 28, radius: 16, jumps: 0, price: 4800, rank: 4 }),
+  stormdrake: spell({ id: 'stormdrake', name: 'Skyfang Drake', description: 'A ball of lightning wound up in the sky lashes the ground, unwinds into a dragon of lightning, and the dragon dives.', element: 'storm', kind: 'blast', potency: 6.8, mana: 72, cooldown: 26, radius: 16, jumps: 0, price: 4600, rank: 4 }),
+  abyssorbs: spell({ id: 'abyssorbs', name: 'Abyss Orbs', description: 'Six black orbs about you are thrown one by one, a cut of blue lightning runs across them all, and the orbs fall into one another and implode.', element: 'storm', kind: 'blast', potency: 5.2, mana: 52, cooldown: 16, radius: 10, jumps: 0, price: 3200, rank: 3 }),
 };
 
 export const STAFFS: Record<StaffId, StaffDef> = {
@@ -113,6 +118,7 @@ export const STAFFS: Record<StaffId, StaffDef> = {
   emberrod: { id: 'emberrod', name: 'Ember Rod', description: 'Spits fire quickly.', kind: 'staff', element: 'fire', power: 18, rate: 0.34, price: 600, rank: 1 },
   stormcaller: { id: 'stormcaller', name: 'Stormcaller', description: 'Crackles with barely held lightning.', kind: 'staff', element: 'storm', power: 26, rate: 0.36, price: 1600, rank: 2 },
   archstaff: { id: 'archstaff', name: "Archmage's Staff", description: 'The mark of a legend.', kind: 'staff', element: 'frost', power: 38, rate: 0.3, price: 4200, rank: 4 },
+  stoneheart: { id: 'stoneheart', name: 'Stoneheart Staff', description: 'A staff of living rock with a coal burning in its head. Its special move wakes a titan out of the earth.', kind: 'staff', element: 'earth', power: 30, rate: 0.36, price: 3000, rank: 3, special: 'colossus' },
   // Grimoires float at your side and throw their pages, which seek out foes on their own; every fourth cast tears loose
   // a storm of them.
   wornbook: { id: 'wornbook', name: 'Worn Grimoire', description: "Somebody's first spellbook: the margins are full of corrections.", kind: 'grimoire', element: 'arcane', power: 12, rate: 0.46, price: 150, rank: 0, color: '#7a4e2c', trim: '#d6a35c' },

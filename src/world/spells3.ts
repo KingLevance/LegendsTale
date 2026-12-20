@@ -12,7 +12,17 @@
    - Twin Thunderfangs: lightning in both hands, a path zigzagged through all of them faster than sight, and a bolt
      down through the middle.
    - Hundredfold Palms: in on the mark with a flurry of open-hand strikes, twice as many each beat, a last double palm
-     that sends them flying, and a spinning dome of force that throws back everyone else. */
+     that sends them flying, and a spinning dome of force that throws back everyone else.
+   - Tidewyrm: a whirlpool opens before the caster, the water stands up in a column, and a dragon of it climbs into
+     the sky and comes down on them.
+   - Black Pyre: black flame catches on them, is drawn up into a prism of violet crystal that holds them, throws blades
+     of black fire out across the ground, and shatters.
+   - Gravemoon: a black core thrown into the sky tears the ground up into itself, a moon of rock round it, and the moon
+     comes down.
+   - Skyfang Drake: a ball of lightning wound up in the sky over them lashes the ground, unwinds into a dragon of
+     lightning, and the dragon dives.
+   - Abyss Orbs: six black orbs about the caster are thrown one by one, a cut of blue lightning across them all, and
+     the orbs fall into one another and implode, leaving the ground cracked and glowing. */
 import { beats, bolt, card, clamp01, crater, defineAct, during, dusk, easeIn, easeOut, flash, frame, ground, lerp, light, lines, on, prop, propTo, punch, rnd, seg, shake, sm, sound, sparks, st, streak } from './cutaway';
 import type { Unit } from './sim';
 import { casting, felt, fires, floor, hand, jolt, kick, mark, motes, ringOut, smoke, strike, wham } from './spells';
@@ -680,5 +690,471 @@ defineAct('hundredpalms', 3.0, () => {
     wham(0.9 * kk);
     sound('cast_wind', st.p.x, st.p.z, 90, 1);
     sound('explosion', st.p.x, st.p.z, 90, 0.5);
+  }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Tidewyrm (frost, in water's blue).
+
+const WATER = '#2fa8ff';
+const WATER_CORE = '#e8f8ff';
+
+defineAct('tidewyrm', 4.2, () => {
+  const c = st.c;
+  c.color = WATER;
+  c.core = WATER_CORE;
+  follow(1.9);
+  const r = c.rad || 15;
+  const T1 = 0.9; // the water stands up
+  const T2 = 1.3; // the dragon climbs out of it
+  const T3 = 1.9; // at the top
+  const T4 = 2.6; // down on them
+  const x = c.ax;
+  const z = c.az;
+  const y = c.ay;
+  // The pool: before the caster, off to one side so the camera behind them sees it.
+  const px = c.px + Math.sin(c.yaw) * 4 + Math.cos(c.yaw) * 3;
+  const pz = c.pz + Math.cos(c.yaw) * 4 - Math.sin(c.yaw) * 3;
+  const py = ground(px, pz);
+  if (on(0)) {
+    casting(1.3, 'compass');
+    sound('cast_ice', st.p.x, st.p.z, 70, 1);
+  }
+  if (during(0, T4)) {
+    const k = easeOut(seg(0, T1));
+    floor('swirl', px, pz, 2 + 7 * k, 0.1, { rot: -st.t * 6, hot: 0.6, alpha: 0.85, color: WATER });
+    floor('ripples', px, pz, 3 + 8 * k, 0.1, { rot: st.t * 2, hot: 0.4, alpha: 0.6, color: WATER_CORE });
+  }
+  beats(0.1, T1, 6, (i) => sparks(px, py + 0.3, pz, 10, 4, { life: 0.8, size: 0.3, color: WATER_CORE, fadeTo: WATER, gravity: 9, drag: 0.6, spread: 2 + i * 0.6 }));
+  // The column.
+  if (during(T1 - 0.2, T3 + 0.3)) {
+    const k = easeOut(seg(T1 - 0.2, T1 + 0.3)) * (1 - seg(T3, T3 + 0.3));
+    prop(0, 'twister', px, py, pz, 3.2, k, WATER).h = 11 * k;
+  }
+  if (on(T1)) sound('rumble', px, pz, 90, 0.8);
+  // The dragon: its head up out of the column to the top, then over and down on them; its tail follows it in.
+  if (during(T2, T4 + 0.5)) {
+    const up = easeOut(seg(T2, T3));
+    const down = easeIn(seg(T3, T4));
+    const ax = px + Math.sin(c.yaw) * 3;
+    const az = pz + Math.cos(c.yaw) * 3;
+    const ay = py + 15;
+    const hx = lerp(lerp(px, ax, up), x, down);
+    const hy = lerp(lerp(py + 1, ay, up), y + 0.5, down);
+    const hz = lerp(lerp(pz, az, up), z, down);
+    const tail = seg(T4 - 0.2, T4 + 0.5);
+    propTo(1, 'serpent', lerp(px, x, tail), lerp(py, y, tail), lerp(pz, z, tail), hx, hy, hz, 1.3, 1 - seg(T4 + 0.2, T4 + 0.5), WATER).h = 4 + 5 * (1 - down);
+    sparks(hx, hy, hz, 3, 3, { life: 0.6, size: 0.3, color: WATER_CORE, fadeTo: WATER, gravity: 8, drag: 0.8 });
+    glow(hx, hy, hz, 8, 16, WATER);
+  }
+  if (on(T2)) {
+    card({ tile: 'puffRing', x: px, y: py + 11, z: pz, size: 4, grow: 3, life: 0.6, face: 'ground', smoke: true, color: '#d8f0ff', alpha: 0.7 });
+    sound('dive', px, pz, 100, 1);
+  }
+  if (on(T3)) lines(0.6);
+  // The crash: water thrown up and out every way, and the ground left flooded.
+  if (on(T4)) {
+    const k = felt(x, z);
+    st.kit.blast(x, y + 0.5, z, r, pw() * 0.8, 2);
+    st.kit.stop(0.1);
+    crater(x, z, r * 0.45);
+    frame(0.06, '#ffffff');
+    flash(0.6 * k);
+    wham(1.5 * k);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      card({ tile: 'puff', x: x + Math.sin(a) * 3, y: y + 1.5, z: z + Math.cos(a) * 3, size: 8, grow: 1.7, life: 1.4, delay: i * 0.02, color: '#e0f4ff', alpha: 0.85, smoke: true, vx: Math.sin(a) * 7, vz: Math.cos(a) * 7, vy: 4 });
+    }
+    card({ tile: 'jet', x, y, z, size: 8, tall: 3, life: 0.8, face: 'stand', hot: 0.8 });
+    for (let i = 0; i < 3; i++) sparks(x, y + 1, z, 50, 12 + i * 6, { life: 1.4, size: 0.4 - i * 0.08, color: WATER_CORE, fadeTo: WATER, gravity: 16, drag: 0.4, spread: 2 });
+    ringOut(x, z, 3, r * 3.5, 0.7, { hot: 1, color: WATER });
+    ringOut(x, z, 3, r * 3, 1.1, { tile: 'puffRing', smoke: true, delay: 0.08, color: '#d8f0ff', alpha: 0.7 });
+    floor('ripples', x, z, r * 1.8, 2.2, { hot: 0.5, alpha: 0.8, grow: 1.2, color: WATER });
+    light(x, y + 3, z, 12, r * 5, 1, WATER);
+    sound('explosion', x, z, 120, 1);
+    sound('finisher', x, z, 120, 0.8);
+  }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Black Pyre (shadow).
+
+const PYRE = '#a64dff';
+const PYRE_CORE = '#f0dcff';
+const PYRE_BLACK = '#1a0428';
+
+defineAct('blackpyre', 3.8, () => {
+  const c = st.c;
+  c.color = PYRE;
+  c.core = PYRE_CORE;
+  follow(1.0);
+  const r = c.rad || 14;
+  const T1 = 0.35; // it catches
+  const T2 = 1.0; // drawn up into a prism
+  const T3 = 1.75; // blades of it out across the ground
+  const T4 = 2.5; // it shatters
+  const x = c.ax;
+  const z = c.az;
+  const y = c.ay;
+  const N = 8;
+  if (on(0)) {
+    casting(1.2, 'heptagram');
+    card({ tile: 'glint', x: st.p.x + Math.sin(c.yaw) * 0.3, y: st.p.y + 1.9, z: st.p.z + Math.cos(c.yaw) * 0.3, size: 1.6, grow: 0.4, life: 0.4, hot: 1, color: '#ff3040', spin: 6 });
+    sound('cast_dark', st.p.x, st.p.z, 70, 1);
+  }
+  dusk(0.7 * sm(seg(0, T2)) * (1 - seg(T4 + 0.3, T4 + 1)), '#0c0014');
+  // Black flame on them: dark smoke rising, violet at its edges.
+  if (during(T1, T4)) beats(T1, T4, 10, (i) => {
+    const a = rnd(i, 131) * TAU;
+    const d = rnd(i, 132) * 2.5;
+    card({ book: 'fire', x: x + Math.sin(a) * d, y: y + 1.2, z: z + Math.cos(a) * d, size: 3.2, life: 0.7, hot: 0.5, color: PYRE, alpha: 0.8 });
+    card({ tile: 'smoke', x: x + Math.sin(a) * d, y: y + 1.5, z: z + Math.cos(a) * d, size: 3, grow: 1.8, life: 1, color: PYRE_BLACK, alpha: 0.75, smoke: true, vy: 3 });
+  });
+  if (on(T1)) {
+    sound('cast_fire', x, z, 90, 0.8);
+    for (const u of st.kit.foes(x, z, r * 0.4)) st.kit.hurt(u, pw() * 0.08, false);
+  }
+  // The prism: crystal standing up round them, leaning in, and a great one in the middle.
+  if (during(T2, T4)) {
+    const k = easeOut(seg(T2, T2 + 0.4));
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU;
+      const sx = x + Math.sin(a) * 2.6;
+      const sz = z + Math.cos(a) * 2.6;
+      const sp = propTo(i, 'spire', sx, ground(sx, sz), sz, x, y, z, 1.1, 0.9, PYRE);
+      sp.h = (7 + (i % 3)) * k;
+    }
+    prop(N, 'spire', x, y, z, 2, 0.6, PYRE).h = 11 * k;
+    if (st.t < T3) for (const u of st.kit.foes(x, z, r * 0.6)) {
+      st.kit.pull(u, x, z, 0.08);
+      st.kit.stun(u, 0.3);
+    }
+    glow(x, y + 4, z, 8 * k, 20, PYRE);
+  }
+  if (on(T2)) {
+    sound('appear', x, z, 90, 1);
+    shake(0.4);
+  }
+  // Blades of black fire out across the ground, crystal behind each, six ways.
+  beats(T3, T4 - 0.1, 6, (i) => {
+    const a = (i / 6) * TAU + 0.4;
+    for (let j = 0; j < 3; j++) {
+      const d = 4 + j * 3;
+      const sx = x + Math.sin(a) * d;
+      const sz = z + Math.cos(a) * d;
+      card({ tile: 'crescent', x: sx, y: ground(sx, sz) + 0.4, z: sz, size: 5, stretch: 1.6, grow: 1.2, life: 0.35, delay: j * 0.05, face: 'ground', rot: a + Math.PI / 2, hot: 1, color: PYRE });
+      card({ tile: 'smoke', x: sx, y: ground(sx, sz) + 1, z: sz, size: 3, grow: 2, life: 0.9, delay: j * 0.05, color: PYRE_BLACK, alpha: 0.7, smoke: true, vy: 2 });
+    }
+    const ex = x + Math.sin(a) * 9;
+    const ez = z + Math.cos(a) * 9;
+    if (i < 7) propTo(N + 1 + (i % 6), 'spire', ex, ground(ex, ez), ez, ex + Math.sin(a), ground(ex, ez), ez + Math.cos(a), 1.3, 0.9, PYRE).h = 5;
+    st.kit.sweep(x, z, a, r, 0.5, pw() * 0.05);
+    shake(0.25);
+    sound('swing_heavy', x, z, 90, 0.6);
+  });
+  if (during(T3 + 0.5, T4)) for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU + 0.4;
+    const ex = x + Math.sin(a) * 9;
+    const ez = z + Math.cos(a) * 9;
+    propTo(N + 1 + i, 'spire', ex, ground(ex, ez), ez, ex + Math.sin(a), ground(ex, ez), ez + Math.cos(a), 1.3, 0.9, PYRE).h = 5;
+  }
+  // It shatters.
+  if (on(T4)) {
+    const k = felt(x, z);
+    st.kit.blast(x, y + 0.5, z, r, pw() * 0.62, 1.8);
+    st.kit.stop(0.1);
+    crater(x, z, r * 0.5);
+    frame(0.07, '#000000');
+    flash(0.5 * k);
+    wham(1.5 * k);
+    card({ tile: 'flare', x, y: y + 4, z, size: r * 3.5, grow: 1.4, life: 0.4, hot: 1, color: PYRE_CORE });
+    card({ tile: 'impact', x, y: y + 4, z, size: r * 2, grow: 1.6, life: 0.45, hot: 1, color: PYRE });
+    for (let i = 0; i < 3; i++) sparks(x, y + 4, z, 40, 12 + i * 6, { life: 1.2, size: 0.45 - i * 0.1, color: i ? PYRE : '#ffffff', fadeTo: PYRE_BLACK, gravity: 12, drag: 0.6, spread: 3 });
+    ringOut(x, z, 3, r * 4, 0.7, { hot: 1, color: PYRE });
+    ringOut(x, z, 3, r * 3.2, 1.1, { tile: 'puffRing', smoke: true, delay: 0.08, color: PYRE_BLACK, alpha: 0.8 });
+    smoke(x, y + 2, z, r, 10, 3, 17, PYRE_BLACK);
+    light(x, y + 4, z, 14, r * 6, 1, PYRE);
+    sound('explosion', x, z, 120, 1);
+    sound('finisher', x, z, 120, 1);
+  }
+  // And burns on where it stood.
+  beats(T4 + 0.2, T4 + 1.2, 4, (i) => {
+    st.kit.blast(x, y + 0.5, z, r * 0.5, pw() * 0.03, 0, true);
+    card({ book: 'fire', x: x + (rnd(i, 141) - 0.5) * 6, y: y + 1, z: z + (rnd(i, 142) - 0.5) * 6, size: 3, life: 0.8, hot: 0.5, color: PYRE, alpha: 0.7 });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Gravemoon (earth).
+
+const MOONLIGHT = '#ffb050';
+
+defineAct('gravemoon', 4.6, () => {
+  const c = st.c;
+  c.color = MOONLIGHT;
+  follow(0.6);
+  const r = c.rad || 16;
+  const T1 = 0.6; // the core stops in the sky
+  const T2 = 2.4; // the moon is whole
+  const T3 = 2.9; // it falls
+  const T4 = 3.35; // and lands
+  const x = c.ax;
+  const z = c.az;
+  const y = c.ay;
+  const SKY = 11;
+  const R = 6;
+  if (on(0)) {
+    casting(1.3, 'heptagram');
+    kick(1.4);
+    sound('cast_dark', st.p.x, st.p.z, 70, 1);
+  }
+  // The core: out of the hand and up into the sky over them.
+  if (st.t < T1) {
+    const h = hand();
+    const k = easeOut(seg(0, T1));
+    prop(0, 'void', lerp(h.x, x, k), lerp(h.y, y + SKY, k), lerp(h.z, z, k), 0.8, 1, MOONLIGHT);
+  }
+  const fall = easeIn(seg(T3, T4));
+  const my = lerp(y + SKY, y + R * 0.6, fall);
+  if (during(T1, T4)) {
+    const k = seg(T1, T2);
+    prop(1, 'planet', x, my, z, R, 1, MOONLIGHT).h = k;
+    st.c.props[1].ty = y;
+    if (st.t < T2) prop(0, 'void', x, my, z, 0.8 + 1.6 * k, 1 - seg(T2 - 0.4, T2), MOONLIGHT);
+    // The ground torn up toward it: stones and dust rising.
+    if (st.t < T2) {
+      motes(x, z, r * 0.8, 2, Math.floor(st.t * 20), '#c8a070', 9);
+      for (const u of st.kit.foes(x, z, r)) {
+        st.kit.pull(u, x, z, 0.05);
+        st.kit.stun(u, 0.3);
+      }
+    }
+    glow(x, my, z, 6 + 6 * k, 24, MOONLIGHT);
+  }
+  if (on(T1)) {
+    ringOut(x, z, 2, r * 2.2, 0.8, { tile: 'puffRing', smoke: true, color: '#8a7058', alpha: 0.7 });
+    sound('portal_open', x, z, 120, 0.8);
+    sound('rumble', x, z, 120, 1);
+  }
+  beats(T1, T2, 6, (i) => {
+    const a = rnd(i, 151) * TAU;
+    const d = rnd(i, 152) * r * 0.7;
+    floor('crackle', x + Math.sin(a) * d, z + Math.cos(a) * d, 5, 1.6, { rot: a, hot: 0.8, color: MOONLIGHT });
+    card({ tile: 'smoke', x: x + Math.sin(a) * d, y: y + 0.6, z: z + Math.cos(a) * d, size: 3, grow: 2, life: 1.4, color: '#8a7058', alpha: 0.6, smoke: true, vy: 5 });
+    // (Those under it are shaken as the ground is torn up; not thrown, or they'd be clear of it when it lands.)
+    if (i === 1) st.kit.blast(x, y + 0.5, z, r * 0.7, pw() * 0.1, 0, true);
+    shake(0.15 + i * 0.04);
+  });
+  if (on(T3)) {
+    lines(0.8);
+    sound('dive', x, z, 120, 1);
+  }
+  if (on(T4)) {
+    const k = felt(x, z);
+    st.kit.blast(x, y + 0.5, z, r, pw() * 0.75, 2.4);
+    st.kit.stop(0.14);
+    crater(x, z, r * 0.65);
+    frame(0.08, '#ffffff');
+    flash(0.6 * k);
+    wham(1.7 * k);
+    card({ book: 'boom', x, y: y + r * 0.3, z, size: r * 1.5, life: 1.2, hot: 0.5, color: MOONLIGHT });
+    for (let i = 0; i < 3; i++) sparks(x, y + 2, z, 50, 14 + i * 7, { life: 1.6, size: 0.6 - i * 0.12, color: '#8a7058', fadeTo: '#3a2a1a', gravity: 14, drag: 0.4, glow: false, spread: 3 });
+    ringOut(x, z, 4, r * 4.5, 0.8, { hot: 0.9, color: MOONLIGHT });
+    ringOut(x, z, 3, r * 3.8, 1.3, { tile: 'puffRing', smoke: true, delay: 0.1, color: '#8a7058', alpha: 0.8 });
+    smoke(x, y + 3, z, r * 1.1, 10, 3.4, 19, '#6e5e4c');
+    light(x, y + 4, z, 14, r * 6, 1.2, MOONLIGHT);
+    sound('explosion', x, z, 140, 1);
+    sound('slam', x, z, 140, 1);
+  }
+  if (during(T4, T4 + 0.6)) prop(1, 'planet', x, my - seg(T4, T4 + 0.6) * R, z, R, 1 - seg(T4, T4 + 0.6), MOONLIGHT).h = 1;
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Skyfang Drake (storm).
+
+defineAct('stormdrake', 4.4, () => {
+  const c = st.c;
+  c.color = STORM_BLUE;
+  c.core = '#ffffff';
+  follow(2.2);
+  const r = c.rad || 16;
+  const T1 = 0.8; // the ball swells
+  const T2 = 1.8; // it unwinds into a dragon
+  const T3 = 2.35; // the dive
+  const T4 = 2.75; // it lands
+  const x = c.ax;
+  const z = c.az;
+  const y = c.ay;
+  const sx = x;
+  const sz = z;
+  const sy = y + 13;
+  if (on(0)) {
+    casting(1.3, 'compass');
+    sound('cast_lightning', st.p.x, st.p.z, 70, 1);
+  }
+  dusk(0.75 * sm(seg(0, T1)) * (1 - seg(T4 + 0.4, T4 + 1.2)), '#040a18');
+  if (during(0, T4 + 0.6)) prop(0, 'cloud', sx, sy + 5, sz, 14 * easeOut(seg(0, 0.6)), 1 - seg(T4, T4 + 0.6));
+  // The ball: wound up in the sky, lashing the ground.
+  const ballK = easeOut(seg(0.2, T2)) * (1 - seg(T2, T3));
+  if (ballK > 0.01) {
+    prop(1, 'orb', sx, sy, sz, 0.8 + 3 * ballK, 1, STORM_BLUE);
+    if (Math.floor(st.t * 18) % 2 === 0) jolt(sx + (rnd(Math.floor(st.t * 18), 1) - 0.5) * 4, sy + (rnd(Math.floor(st.t * 18), 2) - 0.5) * 4, sz, 1.4, Math.floor(st.t * 18));
+    glow(sx, sy, sz, 8 + 8 * ballK, 24, STORM_BLUE);
+  }
+  beats(T1, T2, 6, (i) => {
+    const foes = st.kit.foes(x, z, r);
+    const u = foes[i % Math.max(1, foes.length)];
+    const a = rnd(i, 161) * TAU;
+    const tx = u ? u.x : x + Math.sin(a) * 5;
+    const tz = u ? u.z : z + Math.cos(a) * 5;
+    bolt(sx, sy, sz, tx, ground(tx, tz), tz, 0.5, 0.3, '#ffffff');
+    jolt(tx, ground(tx, tz) + 0.5, tz, 1.2, i);
+    if (u) {
+      st.kit.hurt(u, pw() * 0.05, false);
+      st.kit.stun(u, 0.8);
+    }
+    sound('thunder', tx, tz, 100, 0.6);
+  });
+  // The dragon: out of the ball, once round it, and down.
+  if (during(T2, T4 + 0.4)) {
+    const k = seg(T2, T3);
+    const dive = easeIn(seg(T3, T4));
+    const a = c.yaw + k * TAU * 0.9;
+    const cx = sx + Math.sin(a) * 6 * (1 - dive);
+    const cz = sz + Math.cos(a) * 6 * (1 - dive);
+    const hx = lerp(cx, x, dive);
+    const hy = lerp(sy - 1 + 2 * Math.sin(k * Math.PI), y + 0.5, dive);
+    const hz = lerp(cz, z, dive);
+    const tail = seg(T4 - 0.15, T4 + 0.4);
+    propTo(2, 'serpent', lerp(sx, x, tail), lerp(sy, y, tail), lerp(sz, z, tail), hx, hy, hz, 1.2, 1 - seg(T4 + 0.1, T4 + 0.4), STORM_BLUE).h = 3 * (1 - dive);
+    if (Math.floor(st.t * 24) % 3 === 0) jolt(hx, hy, hz, 1, Math.floor(st.t * 24));
+  }
+  if (on(T2)) {
+    sound('boom', sx, sz, 120, 0.8);
+    lines(0.5);
+  }
+  if (on(T3)) sound('dive', x, z, 120, 1);
+  if (on(T4)) {
+    const k = felt(x, z);
+    st.kit.blast(x, y + 0.5, z, r, pw() * 0.72, 2);
+    st.kit.stop(0.12);
+    crater(x, z, r * 0.5);
+    frame(0.08, '#ffffff');
+    flash(0.9 * k);
+    wham(1.6 * k);
+    prop(3, 'dome', x, y, z, r * 1.1, 1, BOLT_BLUE);
+    card({ tile: 'flare', x, y: y + 3, z, size: r * 4, grow: 1.3, life: 0.45, hot: 1, color: '#ffffff', hold: 0.35 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      strike(x + Math.sin(a) * r * 0.7, y, z + Math.cos(a) * r * 0.7, 26, 1.1, 0.6, i + 40);
+    }
+    strike(x, y, z, 30, 2, 0.5, 47);
+    ringOut(x, z, 3, r * 4, 0.6, { hot: 1, color: STORM_BLUE });
+    floor('crackle', x, z, r * 1.8, 1.4, { hot: 1, color: STORM_BLUE });
+    sparks(x, y + 2, z, 60, 18, { life: 0.8, size: 0.3, color: '#ffffff', fadeTo: STORM_BLUE, gravity: 6, drag: 0.8 });
+    light(x, y + 5, z, 18, r * 6, 1, STORM_BLUE);
+    sound('thunder', x, z, 140, 1);
+    sound('finisher', x, z, 140, 1);
+  }
+  if (during(T4 + 0.05, T4 + 1)) prop(3, 'dome', x, y, z, r * (1.1 + 0.3 * seg(T4, T4 + 1)), 1 - seg(T4 + 0.25, T4 + 1), BOLT_BLUE);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Abyss Orbs (storm: black orbs and blue lightning).
+
+defineAct('abyssorbs', 3.6, () => {
+  const c = st.c;
+  c.color = STORM_BLUE;
+  c.core = '#ffffff';
+  follow(1.9);
+  const r = c.rad || 10;
+  const N = 6;
+  const T1 = 0.5; // the first is thrown
+  const T2 = 1.4; // the cut
+  const T3 = 1.75; // they fall into one another
+  const T4 = 2.45; // implosion
+  const x = c.ax;
+  const z = c.az;
+  const y = c.ay;
+  if (on(0)) {
+    casting(1.1, 'heptagram');
+    sound('cast_dark', st.p.x, st.p.z, 70, 1);
+  }
+  // Each orb: in its place behind the caster's shoulders, then thrown at them, then drawn in to the middle.
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI - Math.PI / 2;
+    const ox = st.p.x - Math.sin(c.yaw) * 0.8 + Math.cos(c.yaw) * Math.sin(a) * 1.8;
+    const oz = st.p.z - Math.cos(c.yaw) * 0.8 - Math.sin(c.yaw) * Math.sin(a) * 1.8;
+    const oy = st.p.y + 1.6 + Math.cos(a) * 1.2;
+    const t0 = T1 + i * 0.08;
+    const land = t0 + 0.25;
+    const ang = rnd(i, 171) * TAU;
+    const lx = x + Math.sin(ang) * (1.5 + rnd(i, 172) * 3);
+    const lz = z + Math.cos(ang) * (1.5 + rnd(i, 172) * 3);
+    const ly = ground(lx, lz) + 0.8;
+    let px = ox;
+    let py = oy;
+    let pz = oz;
+    if (st.t >= t0) {
+      const k = easeIn(seg(t0, land));
+      px = lerp(ox, lx, k);
+      py = lerp(oy, ly, k) + Math.sin(k * Math.PI) * 1.5;
+      pz = lerp(oz, lz, k);
+    }
+    if (st.t >= T3) {
+      const k = easeIn(seg(T3, T4));
+      px = lerp(lx, x, k);
+      py = lerp(ly, y + 2.5, k);
+      pz = lerp(lz, z, k);
+    }
+    if (st.t < T4) prop(i, 'void', px, py, pz, 0.55, 1, STORM_BLUE);
+    if (on(land)) {
+      st.kit.blast(lx, ly, lz, 3, pw() * 0.05, 0.6);
+      card({ tile: 'thickRing', x: lx, y: ly, z: lz, size: 1, grow: 4, life: 0.3, hot: 0.8, color: '#3a2a5a' });
+      sound('hit_spell', lx, lz, 70, 0.6);
+    }
+  }
+  // The cut: a line of blue lightning laid across all of them.
+  if (on(T2)) {
+    const across = c.yaw + Math.PI / 2;
+    const L = r * 1.1;
+    const ex = Math.sin(across) * L;
+    const ez = Math.cos(across) * L;
+    for (let k = 0; k < 3; k++) bolt(x - ex, y + 1.2 + k * 0.2, z - ez, x + ex, y + 1.4 + k * 0.2, z + ez, 0.5 - k * 0.12, 0.4, k ? '#ffffff' : STORM_BLUE);
+    streak(x - ex, y + 1.3, z - ez, x + ex, y + 1.3, z + ez, 0.8, 0.3, BOLT_BLUE);
+    for (const u of st.kit.foes(x, z, r)) {
+      st.kit.hurt(u, pw() * 0.2, false);
+      st.kit.stun(u, 1);
+    }
+    frame(0.05, '#000000');
+    lines(0.8);
+    shake(0.5);
+    sound('thunder', x, z, 100, 1);
+  }
+  // One orb: swelling, everything drawn into it, lightning round it.
+  if (during(T3 + 0.3, T4)) {
+    const k = easeIn(seg(T3 + 0.3, T4));
+    prop(N, 'void', x, y + 2.5, z, 0.8 + 2.6 * k, 1, STORM_BLUE);
+    for (const u of st.kit.foes(x, z, r)) st.kit.pull(u, x, z, 0.1);
+    if (Math.floor(st.t * 20) % 2 === 0) jolt(x + (rnd(Math.floor(st.t * 20), 5) - 0.5) * 5, y + 2.5 + (rnd(Math.floor(st.t * 20), 6) - 0.5) * 4, z, 1.1, Math.floor(st.t * 20));
+  }
+  if (on(T4)) {
+    const k = felt(x, z);
+    st.kit.blast(x, y + 0.5, z, r, pw() * 0.55, 1.6);
+    st.kit.stop(0.1);
+    crater(x, z, r * 0.5);
+    frame(0.07, '#000000');
+    flash(0.5 * k);
+    wham(1.4 * k);
+    card({ tile: 'flare', x, y: y + 2.5, z, size: r * 3, grow: 1.4, life: 0.35, hot: 1, color: BOLT_BLUE });
+    card({ tile: 'impact', x, y: y + 2.5, z, size: r * 2, grow: 1.5, life: 0.4, hot: 1, color: '#3a2a5a' });
+    floor('crackle', x, z, r * 1.6, 2.4, { hot: 1, color: '#ff4a2a', hold: 0.7 });
+    floor('crackle', x, z, r * 1.1, 2.4, { hot: 1, rot: 1.3, color: '#ff8a3a', hold: 0.7 });
+    ringOut(x, z, 3, r * 3.5, 0.6, { hot: 1, color: STORM_BLUE });
+    smoke(x, y + 2, z, r * 0.9, 8, 2.6, 23, '#2a2438');
+    sparks(x, y + 2.5, z, 50, 14, { life: 0.9, size: 0.3, color: '#ffffff', fadeTo: STORM_BLUE, gravity: 6, drag: 0.8 });
+    light(x, y + 3, z, 14, r * 6, 1, STORM_BLUE);
+    sound('explosion', x, z, 120, 1);
+    sound('finisher', x, z, 120, 0.8);
   }
 });

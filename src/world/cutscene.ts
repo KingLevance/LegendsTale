@@ -319,6 +319,9 @@ export class CutStage {
       else if (pr.kind === 'beam' || pr.kind === 'blade') glows.push({ x: (pr.x + pr.tx) / 2, y: (pr.y + pr.ty) / 2, z: (pr.z + pr.tz) / 2, color: pr.color, power: 30 * pr.a, reach: 18 });
       else if (pr.kind === 'void') glows.push({ x: pr.x, y: pr.y, z: pr.z, color: pr.color, power: 14 * pr.a, reach: 12 });
       else if (pr.kind === 'beast') glows.push({ x: pr.x, y: pr.y + pr.r * 0.6, z: pr.z, color: pr.color, power: 40 * pr.a, reach: 14 + pr.r * 1.5 });
+      else if (pr.kind === 'titan') glows.push({ x: pr.x, y: pr.y + pr.r * 0.8, z: pr.z, color: pr.color, power: 16 * pr.a, reach: 10 + pr.r });
+      else if (pr.kind === 'planet') glows.push({ x: pr.x, y: pr.y, z: pr.z, color: pr.color, power: 18 * pr.a * pr.h, reach: 12 + pr.r * 2 });
+      else if (pr.kind === 'serpent' || pr.kind === 'bow') glows.push({ x: pr.tx, y: pr.ty, z: pr.tz, color: pr.color, power: 34 * pr.a, reach: 16 + pr.r * 3 });
       else if (pr.kind === 'pillar') glows.push({ x: pr.x, y: pr.y + pr.h * 0.4, z: pr.z, color: pr.color, power: 34 * pr.a, reach: 10 + pr.h });
       // A falling star sheds embers (the bigger, the more).
       if ((pr.kind === 'comet' || pr.kind === 'rock') && dt > 0) {
