@@ -3,6 +3,7 @@
    (a fireball lights the ground it flies over; a blast lights up everything round it for a moment). */
 import * as THREE from 'three';
 import { Palette, RIM_LIGHT } from './art';
+import { HAZE_FOCUS, HAZE_GLOW, installLook } from './look';
 
 /** How many spell lights can shine at once. Fixed, so materials never need rebuilding as spells come and go. */
 const SPELL_LIGHTS = 3;
@@ -32,7 +33,7 @@ void main() {
   gl_Position = p.xyww; // always at the very back
 }`;
 
-const skyFragment = `
+const skyFragment = /* glsl */ `
 uniform vec3 uTop;
 uniform vec3 uHorizon;
 uniform vec3 uSunDir;
@@ -46,7 +47,8 @@ void main() {
   col = mix(col, uHorizon * 0.92, clamp(-h * 4.0, 0.0, 1.0));
   // The sun: a soft disc, a halo round it, and a warm glow along the horizon on its side of the sky.
   float s = max(dot(d, uSunDir), 0.0);
-  col += uSun * (smoothstep(0.9975, 0.9988, s) * 1.6 + pow(s, 64.0) * 0.45 + pow(s, 6.0) * 0.16 * (1.0 - clamp(h * 2.0, 0.0, 1.0)));
+  // (That glow is the haze's too: see look.ts. The far ground and the sky behind it are one colour.)
+  col += uSun * (smoothstep(0.9975, 0.9988, s) * 1.6 + pow(s, 64.0) * 0.45 + pow(s, ${HAZE_FOCUS.toFixed(1)}) * ${HAZE_GLOW.toFixed(3)} * (1.0 - clamp(h * 2.0, 0.0, 1.0)));
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -63,6 +65,14 @@ export class Lighting {
   /** The day as it is, for the dark of a special move to fall over and lift from. */
   private base: { lights: [THREE.Light, number][]; horizon: THREE.Color; top: THREE.Color; sun: THREE.Color; fog: THREE.Fog; bg: THREE.Color };
   private dimmed = 0;
+  /** Two "lights" that light nothing: every lit material's shader reads numbers off them (see look.ts). The first
+      carries where the clouds have drifted to and how deep their shade is; the second, the colour the haze glows
+      toward the sun. */
+  private cloud = new THREE.DirectionalLight('#000000', 1);
+  private haze = new THREE.DirectionalLight('#000000', 1);
+  private drift = 0;
+  private shade: number;
+  private looked = installLook();
   /** Where the haze starts and where it's thickest, at ground level. */
   private reachOf: [number, number];
 
@@ -78,6 +88,8 @@ export class Lighting {
     this.reachOf = [near, far];
     scene.background = new THREE.Color(horizon);
     scene.fog = new THREE.Fog(horizon, near, far);
+    this.hazeTo(scene.fog as THREE.Fog, scene.background as THREE.Color);
+    this.shade = pal.clouds;
     RIM_LIGHT.value.set(pal.rim).multiplyScalar(0.5);
 
     this.sun = new THREE.DirectionalLight(pal.sun, pal.sunPower);
@@ -96,7 +108,12 @@ export class Lighting {
     const fill = new THREE.DirectionalLight(pal.fill, pal.fillPower);
     fill.position.set(-this.sunDir.x, 0.6, -this.sunDir.z);
     const ambient = new THREE.HemisphereLight(pal.skyLight, pal.groundLight, pal.ambient);
+    // (In this order: the shaders know the sun as the first of these, the fill as the second, then the two that carry
+    // numbers. Only the sun casts shadows, and three puts those that do first.)
     scene.add(this.sun, this.sun.target, fill, ambient);
+    if (this.looked) scene.add(this.cloud, this.haze);
+    this.haze.color.set(pal.sun).multiplyScalar(HAZE_GLOW);
+    this.cloud.color.setRGB(0, 0, this.shade);
     const bg = scene.background as THREE.Color;
 
     for (let i = 0; i < SPELL_LIGHTS; i++) {
@@ -154,8 +171,17 @@ export class Lighting {
     (u.uHorizon.value as THREE.Color).copy(b.horizon).lerp(TINT.set(tint), k);
     (u.uTop.value as THREE.Color).copy(b.top).lerp(TINT, k);
     (u.uSun.value as THREE.Color).copy(b.sun).multiplyScalar(1 - k);
-    b.fog.color.copy(u.uHorizon.value as THREE.Color);
-    b.bg.copy(b.fog.color);
+    this.hazeTo(b.fog, u.uHorizon.value as THREE.Color);
+    b.bg.copy(u.uHorizon.value as THREE.Color);
+    this.haze.color.copy(u.uSun.value as THREE.Color).multiplyScalar(HAZE_GLOW);
+  }
+
+  /** The haze's colour. With our look in, haze is mixed into the picture before it's graded, in the same light the sky
+      is worked in: three hands a fog's colour to the shaders made ready for the screen, so it's given one that comes
+      out of that as the plain number. */
+  private hazeTo(fog: THREE.Fog, c: THREE.Color) {
+    if (this.looked) fog.color.setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace);
+    else fog.color.copy(c);
   }
 
   /** The haze thins a little the higher the camera is off the ground (so falling in, the field below comes up out of the
@@ -180,6 +206,9 @@ export class Lighting {
     this.sun.position.copy(focus).addScaledVector(this.sunDir, SUN_DISTANCE);
     this.sun.target.position.copy(focus);
     this.sky.position.copy(eye);
+    // The clouds drift on, a walking pace, always the same way.
+    this.drift += dt;
+    this.cloud.color.setRGB(this.drift * 0.21, this.drift * 0.12, this.shade);
 
     for (const f of this.flashes) f.age += dt;
     this.flashes = this.flashes.filter((f) => f.age < f.life);

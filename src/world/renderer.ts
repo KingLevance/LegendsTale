@@ -2,6 +2,7 @@
    it is proven on iOS, Android and browsers.) */
 import type { ExpoWebGLRenderingContext } from 'expo-gl';
 import * as THREE from 'three';
+import { installLook } from './look';
 
 export function createRenderer(gl: ExpoWebGLRenderingContext): THREE.WebGLRenderer {
   const w = gl.drawingBufferWidth;
@@ -33,8 +34,9 @@ export function createRenderer(gl: ExpoWebGLRenderingContext): THREE.WebGLRender
     const renderer = new THREE.WebGLRenderer({ canvas, context: gl as unknown as WebGL2RenderingContext, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(1);
     renderer.setSize(w, h, false);
-    // Neutral keeps the bright cartoon colours true where ACES would wash them out.
-    renderer.toneMapping = THREE.NeutralToneMapping;
+    // Neutral keeps the bright cartoon colours true where ACES would wash them out; and over it, our own grade (see
+    // look.ts), if this three takes it.
+    renderer.toneMapping = installLook() ? THREE.CustomToneMapping : THREE.NeutralToneMapping;
     // (Asking the graphics chip whether each shader compiled holds the game still until it answers: left to development.)
     renderer.debug.checkShaderErrors = typeof __DEV__ !== 'undefined' && __DEV__;
     renderer.shadowMap.enabled = true;

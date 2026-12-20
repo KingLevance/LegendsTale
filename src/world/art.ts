@@ -73,19 +73,21 @@ export interface Palette {
   /** The rim of gloss on everything, picked up from the sky. */
   rim: string;
   exposure: number;
+  /** How deep the shade of the clouds that drift over is (0: a clear sky; 1: their shadows have no sun in them at all). */
+  clouds: number;
 }
 
 export const PALETTES: Record<Biome | 'city', Palette> = {
   // Magacia: a warm, golden afternoon.
-  city: { skyTop: '#3d86ea', horizon: '#ffe2bd', fog: [90, 260], groundA: '#efdcb4', groundB: '#d4c0ec', sun: '#ffd49a', sunPower: 3.5, sunAt: [55, 36], skyLight: '#c8d3ee', groundLight: '#c9a77a', ambient: 0.8, fill: '#b0c4f5', fillPower: 0.3, rim: '#3e3a3a', exposure: 1.0 },
+  city: { skyTop: '#3d86ea', horizon: '#ffe2bd', fog: [90, 260], groundA: '#efdcb4', groundB: '#d4c0ec', sun: '#ffd49a', sunPower: 3.9, sunAt: [55, 36], skyLight: '#b4c6f2', groundLight: '#c9a77a', ambient: 0.8, fill: '#b0c4f5', fillPower: 0.38, rim: '#3e3a3a', exposure: 1.0, clouds: 0.25 },
   // The plains: a bright, clear day.
-  plains: { skyTop: '#2f80e4', horizon: '#d6ecff', fog: [60, 200], mist: { color: '#dbe7ee', near: 6, far: 56 }, groundA: '#7fc25a', groundB: '#a8d468', sun: '#fff0d4', sunPower: 3.0, sunAt: [40, 47], skyLight: '#a8ccf5', groundLight: '#6f9a44', ambient: 0.85, fill: '#a4c4ff', fillPower: 0.3, rim: '#34404c', exposure: 0.97 },
+  plains: { skyTop: '#2f80e4', horizon: '#d6ecff', fog: [60, 200], mist: { color: '#cfe2f1', near: 15, far: 58 }, groundA: '#7fc25a', groundB: '#a8d468', sun: '#fff0d4', sunPower: 3.6, sunAt: [40, 40], skyLight: '#8fbcf8', groundLight: '#6f9a44', ambient: 0.66, fill: '#a4c4ff', fillPower: 0.24, rim: '#34404c', exposure: 0.96, clouds: 0.45 },
   // The desert: hot, low, orange sun.
-  desert: { skyTop: '#4a8ed8', horizon: '#ffe0b8', fog: [60, 200], mist: { color: '#efdcc6', near: 8, far: 62 }, groundA: '#efcb8f', groundB: '#e0aa70', sun: '#ffe4bd', sunPower: 3.1, sunAt: [70, 38], skyLight: '#bcd4ff', groundLight: '#c79c6c', ambient: 0.85, fill: '#a7b6ff', fillPower: 0.3, rim: '#4a3a30', exposure: 0.95 },
+  desert: { skyTop: '#4a8ed8', horizon: '#ffe0b8', fog: [60, 200], mist: { color: '#f0d9bd', near: 16, far: 64 }, groundA: '#efcb8f', groundB: '#e0aa70', sun: '#ffe4bd', sunPower: 3.6, sunAt: [70, 38], skyLight: '#a6c4ff', groundLight: '#c79c6c', ambient: 0.68, fill: '#a7b6ff', fillPower: 0.3, rim: '#4a3a30', exposure: 0.95, clouds: 0.3 },
   // The snow: a crisp morning with a low pink sun and blue shadows.
-  snow: { skyTop: '#4d86d4', horizon: '#f2e2ec', fog: [55, 190], mist: { color: '#e6ecf5', near: 4, far: 48 }, groundA: '#eef4fb', groundB: '#c7dbef', sun: '#ffdcc2', sunPower: 2.9, sunAt: [30, 22], skyLight: '#98bdf0', groundLight: '#d6e2f2', ambient: 0.75, fill: '#7ea4e6', fillPower: 0.4, rim: '#3c4a64', exposure: 0.95 },
+  snow: { skyTop: '#4d86d4', horizon: '#f2e2ec', fog: [55, 190], mist: { color: '#d3e0f3', near: 13, far: 50 }, groundA: '#eef4fb', groundB: '#c7dbef', sun: '#ffdcc2', sunPower: 3.5, sunAt: [30, 22], skyLight: '#7fabf2', groundLight: '#d6e2f2', ambient: 0.7, fill: '#7ea4e6', fillPower: 0.4, rim: '#3c4a64', exposure: 0.93, clouds: 0.38 },
   // The ruins: dusk, a red sun low across the stones, and a violet sky.
-  ruins: { skyTop: '#3a3a86', horizon: '#ffb08c', fog: [50, 180], mist: { color: '#cdb6c4', near: 5, far: 52 }, groundA: '#a7b08c', groundB: '#86929f', sun: '#ffb98a', sunPower: 3.0, sunAt: [100, 21], skyLight: '#a69ee0', groundLight: '#77725a', ambient: 1.05, fill: '#8f98ff', fillPower: 0.45, rim: '#4a3c66', exposure: 1.08 },
+  ruins: { skyTop: '#3a3a86', horizon: '#ffb08c', fog: [50, 180], mist: { color: '#c9aec4', near: 14, far: 54 }, groundA: '#a7b08c', groundB: '#86929f', sun: '#ffb98a', sunPower: 3.6, sunAt: [100, 21], skyLight: '#8f88e2', groundLight: '#77725a', ambient: 0.96, fill: '#8f98ff', fillPower: 0.45, rim: '#4a3c66', exposure: 1.12, clouds: 0.4 },
 };
 
 /** Geometry shared by every figure, made once per scene. */

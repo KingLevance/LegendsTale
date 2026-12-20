@@ -196,3 +196,13 @@ that it no longer fits, update the script; don't just delete it.
 - The Aether Cannon is not in a hand: it lies on the right shoulder (`shoulderGun` in characters.ts, parented to the
   figure's root and following the shoulder joint), level and pointing the way he faces, with the right arm bent to its
   grip every frame. Its mouth, for effects and shots, is at `GUN_SIDE`/`GUN_UP` (cutaway.ts).
+- The look of the light is in `src/world/look.ts`: it rewrites three's shared shader text once (`installLook`, called
+  when the renderer is made), so there is no pass over the screen. It gives every lit material drifting cloud shadows
+  on the sun, haze mixed in before tone mapping (so far ground and the sky's horizon are one colour) that glows warm
+  toward the sun, and a grade (contrast, colour, cool shadows). Things to know before touching lights:
+  the shaders take directional lights by their order: sun, fill, then two in `Lighting` that light nothing and only
+  carry numbers (cloud drift and shade; haze glow). Don't add a `DirectionalLight` to the scene ahead of them. The
+  fog's colour is stored so that the shader receives the plain working-space number (`hazeTo`): set it through that.
+  Per place, the light is the `PALETTES` entry in art.ts (`clouds` is how deep the cloud shade is; `mist.near` is
+  where the haze begins: close in, it flattens everything). If three is upgraded and its shader text no longer
+  matches, `installLook` returns false and the game falls back to the old plain look: check that it still returns true.
