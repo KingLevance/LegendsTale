@@ -357,6 +357,7 @@ const BEAST = (() => {
 })();
 const JAW = new THREE.CylinderGeometry(0.05, 0.085, 0.24, 5).rotateX(Math.PI / 2).translate(0, -0.035, 0.14);
 const EYE = new THREE.SphereGeometry(0.038, 6, 4);
+const BALL = new THREE.SphereGeometry(1, 16, 12);
 
 /** A beast of flame: a glow at its edges, a hotter heart, eyes like coals, and a wash of light round it. */
 function beast(lent: Lent): Look {
@@ -412,9 +413,11 @@ function beast(lent: Lent): Look {
     It leans forward to look down at what it's looking at (toward (tx,ty,tz)). */
 function titan(): Look {
   const g = new THREE.Group();
-  const stone = new THREE.MeshLambertMaterial({ color: '#7a6a58', emissive: '#000000', flatShading: true, transparent: true });
-  const glowMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.BackSide });
-  const eyeMat = new THREE.MeshBasicMaterial({ color: '#fff2c0', fog: false, transparent: true });
+  const stone = new THREE.MeshLambertMaterial({ color: '#6e6255', emissive: '#000000', flatShading: true, transparent: true });
+  const glowMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.BackSide });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: '#ffe6a8', fog: false, transparent: true });
+  const pupilMat = new THREE.MeshBasicMaterial({ color: '#1a0604', fog: false, transparent: true });
+  const haloMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const body = new THREE.Group();
   const shell = new THREE.Mesh(BEAST, stone);
   const rim = new THREE.Mesh(BEAST, glowMat);
@@ -423,13 +426,15 @@ function titan(): Look {
   const hinge = new THREE.Group();
   hinge.position.set(0, 0.71, 0.16);
   hinge.add(new THREE.Mesh(JAW, stone));
-  const eyes = [1, -1].map((s) => {
-    const e = new THREE.Mesh(EYE, eyeMat);
-    e.position.set(s * 0.08, 0.845, 0.29);
-    e.scale.setScalar(1.3);
-    return e;
-  });
-  body.add(shell, rim, hinge, ...eyes);
+  // One great eye in the middle of its brow: a glowing slit while shut, opening wide and round, a dark slit pupil.
+  const eye = new THREE.Mesh(BALL, eyeMat);
+  eye.position.set(0, 0.87, 0.29);
+  const pupil = new THREE.Mesh(BALL, pupilMat);
+  pupil.position.set(0, 0.87, 0.352);
+  const halo = new THREE.Mesh(BALL, haloMat);
+  halo.position.set(0, 0.87, 0.3);
+  halo.renderOrder = 5;
+  body.add(shell, rim, hinge, eye, pupil, halo);
   g.add(body);
   return {
     obj: g,
@@ -443,11 +448,19 @@ function titan(): Look {
       body.rotation.set(lean + 0.015 * Math.sin(t * 1.3), yaw, 0, 'YXZ');
       body.scale.setScalar(pr.r);
       hinge.rotation.x = 0.7 * pr.h;
-      stone.emissive.set(pr.color).multiplyScalar(0.18 + 0.06 * Math.sin(t * 3));
+      stone.emissive.set(pr.color).multiplyScalar(0.05 + 0.02 * Math.sin(t * 3));
       stone.opacity = pr.a;
       glowMat.color.set(pr.color);
       glowMat.opacity = pr.a * 0.35;
+      // pr.k: how open the eye is (0 shut, 1 wide).
+      const open = Math.max(0.04, Math.min(1, pr.k));
+      eye.scale.set(0.085, 0.075 * open, 0.065);
+      pupil.scale.set(0.014, 0.06 * open, 0.008);
+      halo.scale.set(0.1, 0.02 + 0.085 * open, 0.03);
       eyeMat.opacity = pr.a;
+      pupilMat.opacity = pr.a * Math.min(1, open * 2);
+      haloMat.color.set(pr.color);
+      haloMat.opacity = pr.a * (0.15 + 0.25 * open) * (0.9 + 0.1 * Math.sin(t * 9));
     },
   };
 }

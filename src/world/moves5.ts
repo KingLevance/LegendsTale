@@ -27,7 +27,7 @@ function rocks(x: number, y: number, z: number, n: number, speed: number, salt: 
 /**
  * Colossus, cut to its reference beat for beat (15.3 s). The caster lunges and the foe is struck white and thrown up
  * into a grey sky over the slope. Tendrils of rock break out of the earth, light raking down past them; a dark mass
- * climbs past the lens: a titan of stone, the foe tiny beyond it. One great eye opens in its brow. Close on the
+ * climbs past the lens: a titan of stone, the foe tiny beyond it. Its one great eye opens in its brow. Close on the
  * caster, risen on that brow, a hand raised; then the wide shot of the titan with its spines of rock behind it, a red
  * light gathering in its jaws. Spikes of light rain down round it; the jaws loose; the caster stands on the ridge in
  * front of a storm of fire, the foe burning in the middle of it. White; dust and falling rock; and the field, the
@@ -86,9 +86,15 @@ function colossus() {
   const tx0 = X(lunge) - sx * R * 0.2;
   const tz0 = Z(lunge) - cz * R * 0.2;
   const ty = g0 - R * (1 - rise);
-  if (t > K4 - 0.3 && t < K14) propTo(0, 'titan', tx0, ty, tz0, fx, fy, fz, R, 1, RED).h = t > K7 && t < K9 + 0.6 ? 0.3 + 0.5 * seg(K7, K9) : 0;
+  if (t > K4 - 0.3 && t < K14) {
+    const ti = propTo(0, 'titan', tx0, ty, tz0, fx, fy, fz, R, 1, RED);
+    ti.h = t > K7 && t < K9 + 0.6 ? 0.3 + 0.5 * seg(K7, K9) : 0;
+    ti.k = t < K5 ? 0 : easeOut(seg(K5, K5 + 0.7));
+  }
+  const eyeX = tx0 + sx * R * 0.3;
+  const eyeY = ty + R * 0.87;
+  const eyeZ = tz0 + cz * R * 0.3;
   const mouth = { x: tx0 + sx * R * 0.55, y: ty + R * 0.62, z: tz0 + cz * R * 0.55 };
-  const brow = { x: X(lunge) + sx * 2.4, y: g0 + R * 0.78 * rise, z: Z(lunge) + cz * 2.4 };
   // 0: the lunge; 0.33 struck white; 0.67 up into the sky.
   if (on(0)) {
     act('Unarmed_Melee_Attack_Punch_A', 0.6, true);
@@ -125,9 +131,9 @@ function colossus() {
     sound('explosion', tx0, tz0, 140, 0.7);
   }
   if (on(K4)) sound('rumble', tx0, tz0, 150, 1);
-  // 3.33: the eye opens in its brow.
-  if (t > K5 && t < K6 + 0.2) prop(8, 'eye', brow.x + sx * 1.5, brow.y - 1, brow.z + cz * 1.5, 4.5, 1, RED).h = easeOut(seg(K5, K5 + 0.6));
-  if (on(K5)) sound('portal_open', brow.x, brow.z, 140, 1);
+  // 3.33: its one eye opens.
+  if (t > K5 && t < K6) light(eyeX + sx * 2, eyeY, eyeZ + cz * 2, 4 * easeOut(seg(K5, K5 + 0.7)), 12, 0.08, RED);
+  if (on(K5)) sound('portal_open', eyeX, eyeZ, 140, 1);
   // 4.33: the caster on the brow, a hand raised.
   if (on(K6)) act('Spellcast_Raise', 2, true);
   // 6.33: light gathers in its jaws.
@@ -200,19 +206,19 @@ function colossus() {
     // The titan climbing past the lens, the foe tiny beyond.
     camAt(mouth.x + sx * 9 + qx * 6, g0 + 3, mouth.z + cz * 9 + qz * 6, mouth.x, mouth.y, mouth.z, -2);
   } else if (t < K6) {
-    camAt(fx - sx * 2 + qx * 1.5, fy + 1, fz - cz * 2 + qz * 1.5, brow.x, brow.y - 1, brow.z, -6);
+    camAt(eyeX + sx * 6.5 + qx * 1.2, eyeY + 0.2, eyeZ + cz * 6.5 + qz * 1.2, eyeX, eyeY, eyeZ, -4);
   } else if (t < 6.0) {
     camAt(px + sx * 1.8 + qx * 0.5, up(0.75), pz + cz * 1.8 + qz * 0.5, px, up(0.72), pz, -18);
   } else if (t < K7) {
     camAt(px + sx * 5 + qx * 3, up(1.2), pz + cz * 5 + qz * 3, px, up(0.6), pz, -8);
   } else if (t < K9) {
-    camAt(tx0 + sx * 26 + qx * 12, g0 + 5, tz0 + cz * 26 + qz * 12, tx0, g0 + R * 0.55, tz0, -4);
+    camAt(tx0 + sx * 22 - qx * 11, g0 + 9, tz0 + cz * 22 - qz * 11, tx0, g0 + R * 0.6, tz0, -2);
   } else if (t < K11) {
-    camAt(px - sx * 4 - qx * 3, up(0.9), pz - cz * 4 - qz * 3, fx, fy, fz, -4);
+    camAt(px - sx * 5 - qx * 2, up(2.4), pz - cz * 5 - qz * 2, fx, fy, fz, -4);
   } else if (t < K12) {
-    camAt(fx - sx * 9 + qx * 3, fy + 1, fz - cz * 9 + qz * 3, fx, fy, fz, -6);
+    camAt(fx - sx * 4 + qx * 9, fy + 3, fz - cz * 4 + qz * 9, fx, fy, fz, -4);
   } else if (t < K14) {
-    camAt(fx + qx * 26, gF + 6, fz + qz * 26, fx, gF + 8, fz, 0);
+    camAt(fx + qx * 24 - sx * 4, gF + 14, fz + qz * 24 - cz * 4, fx, gF + 6, fz, 0);
   } else {
     camAt(px - sx * 5 + qx * 1.5, g0 + 2, pz - cz * 5 + qz * 1.5, fx, gF + 4, fz, -4);
   }
