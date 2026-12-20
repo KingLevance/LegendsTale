@@ -3,7 +3,8 @@
 import { rng } from '../engine/rng';
 import type { Biome, ContractDef } from '../engine/types';
 
-export type ObstacleKind = 'rock' | 'tree' | 'wall' | 'pillar' | 'stall' | 'house' | 'tower' | 'fountain' | 'board' | 'cactus' | 'crystal';
+/** (`crag`: a great standing rock, a battlefield's landmark; `tent`: one of an army's camp. Neither breaks.) */
+export type ObstacleKind = 'rock' | 'tree' | 'wall' | 'pillar' | 'stall' | 'house' | 'tower' | 'fountain' | 'board' | 'cactus' | 'crystal' | 'crag' | 'tent';
 
 export interface Obstacle {
   kind: ObstacleKind;
@@ -26,6 +27,19 @@ export interface Obstacle {
   /** When last hit (sim time), and which way the blow came from (it falls away from it). */
   hitAt?: number;
   fallYaw?: number;
+  /** A camp's tent: whose (0 yours, 1 theirs). */
+  side?: 0 | 1;
+}
+
+/** The ground of a battlefield, as it is drawn and stood on: heights at the corners of a mesh of squares, row by row
+    (along x, then on in z), each square cut in two from its +x corner to its +z corner. */
+export interface Grid {
+  x0: number;
+  z0: number;
+  cell: number;
+  cols: number;
+  rows: number;
+  h: Float32Array;
 }
 
 /** How much each kind of cover can take before it breaks (times its size). */
@@ -52,6 +66,12 @@ export interface Arena {
   halfZ: number;
   round: boolean;
   heightAt(x: number, z: number): number;
+  /** Battle: which way the ground runs there (its rise per unit along x and along z), into `out`. */
+  slopeAt?(x: number, z: number, out: [number, number]): [number, number];
+  /** Battle: the ground's mesh, the lie of the land it was made to, and the seed it was made from. */
+  grid?: Grid;
+  land?: Land;
+  seed?: number;
   obstacles: Obstacle[];
   /** Battle: where each side musters (0 is yours). */
   spawns: [{ x: number; z: number }, { x: number; z: number }];
@@ -111,46 +131,263 @@ const COVER: Record<Biome, ObstacleKind[]> = {
 /** Battlefields are islands: the sea lies at this height, and the ground beyond the field's edge slopes down under it. */
 export const SEA_LEVEL = 0;
 const SEA_BED = -5;
+/** Where the ground dips under the water inside the field it goes no deeper than this: a pool to wade, not to swim. */
+const POOL_BED = -0.42;
+/** The ground is a mesh of squares this wide (each cut corner to corner): what's drawn and what's stood on are the
+    same surface. It runs this far past the field's edge, down the beach and under the sea. */
+const CELL = 2;
+const APRON = 22;
+
+/** The lie of the land on a battlefield. No two contracts are fought over the same country. */
+export interface Land {
+  /** How far above the sea the low ground lies. */
+  base: number;
+  /** Shelves: the ground lies at this many levels, each `step` above the last and each covering country about
+      `span` across, and the bank between two is a long slope (`crisp` 0) or a short steep one (1). */
+  levels: number;
+  step: number;
+  span: number;
+  crisp: number;
+  /** Swells on top of that: their height and how far apart they come. */
+  roll: number;
+  rollSpan: number;
+  /** Dunes: long ridges across the field, their height and spacing (none if 0). */
+  dune?: number;
+  duneSpan?: number;
+  /** A valley: how much the ground climbs toward the long sides. */
+  valley?: number;
+  /** How much it climbs from your end to theirs. */
+  climb?: number;
+  /** Knolls: how many, how high, and how long for their width (1: round). */
+  mounds: number;
+  moundH: number;
+  moundLong?: number;
+  /** Hollows, the same (deep enough for the low ground and they hold water). */
+  hollows: number;
+  hollowD: number;
+  hollowLong?: number;
+  /** Wet country: its hollows are cut down to the water, whatever height the ground they're in. */
+  wet?: boolean;
+  /** Crags: great standing rocks, which nothing breaks. */
+  crags: number;
+  /** Cover: how much of it stands in groves and fields of its own kind (the rest is scattered). */
+  gathered: number;
+}
+
+const LAND_OF: Record<Biome, Land> = {
+  // Downs: long soft slopes, a few knolls, a dell or two.
+  plains: { base: 3, levels: 3, step: 2.3, span: 150, crisp: 0.3, roll: 0.45, rollSpan: 36, mounds: 6, moundH: 4.2, moundLong: 1.5, hollows: 2, hollowD: 2, crags: 4, gathered: 0.72 },
+  // Dune country, with a table of rock here and there.
+  desert: { base: 3, levels: 2, step: 1.8, span: 170, crisp: 0.25, roll: 0.25, rollSpan: 30, dune: 1.9, duneSpan: 31, mounds: 3, moundH: 5, hollows: 0, hollowD: 0, crags: 6, gathered: 0.6 },
+  // A pass: the ground climbs to either side, in shelves, with drifts on it and a tarn or two in the bottom.
+  snow: { base: 2.6, levels: 3, step: 2, span: 130, crisp: 0.5, roll: 0.4, rollSpan: 34, valley: 7.5, mounds: 4, moundH: 3.4, moundLong: 1.8, hollows: 2, hollowD: 3.4, crags: 5, gathered: 0.65 },
+  // Built ground: terraces with sharp banks, and sunken courts.
+  ruins: { base: 3, levels: 3, step: 2.5, span: 125, crisp: 0.82, roll: 0.18, rollSpan: 30, mounds: 2, moundH: 3, hollows: 3, hollowD: 2.4, crags: 5, gathered: 0.75 },
+};
+/** A contract's own country, where it has one (by its id). */
+const LANDS: Record<string, Partial<Land>> = {
+  // The marsh road: low, wet ground, all hummocks and pools.
+  bog: { base: 1.05, levels: 2, step: 1, span: 110, crisp: 0.3, roll: 0.3, mounds: 7, moundH: 2.3, hollows: 14, hollowD: 2.4, hollowLong: 1.8, wet: true, crags: 2, gathered: 0.8 },
+  // The barrow: a field of grave mounds.
+  nest: { valley: 3, levels: 2, step: 1.5, crisp: 0.3, mounds: 11, moundH: 4.4, moundLong: 1.3, hollows: 1, crags: 4 },
+  // The gate stands on high ground: you storm it uphill, terrace by terrace.
+  gate: { climb: 8, levels: 3, step: 2.2, span: 105, crisp: 0.9, hollows: 2, crags: 7 },
+  // The Sundering: the land has split, and the sea has come into the cracks.
+  sundering: { dune: 0, levels: 3, step: 2.2, span: 115, crisp: 0.85, roll: 0.3, mounds: 4, moundH: 4.5, hollows: 8, hollowD: 4.4, hollowLong: 4.2, wet: true, crags: 8, gathered: 0.55 },
+};
+
+const smooth = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 
 /** A battlefield for a contract: a long field with your side at +z, theirs at -z, and cover scattered between. */
 export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   const r = rng(seed ^ 0x51ed27);
   const halfX = 64;
   const halfZ = 104;
-  const waves = Array.from({ length: 5 }, (_, i) => {
-    const a = r() * Math.PI * 2;
-    const f = 0.035 * Math.pow(1.8, i) * (0.8 + r() * 0.4);
-    return { dx: Math.cos(a) * f, dz: Math.sin(a) * f, p: r() * 10, amp: 2.2 / Math.pow(2, i) };
-  });
-  const heightAt = (x: number, z: number) => {
-    // An island: rolling ground well clear of the water, a beach at the edge of the field (where an unseen wall stops
-    // everyone), then the sea bed.
-    let h = 3.4;
-    for (let i = 0; i < waves.length; i++) {
-      const w = waves[i];
-      h += Math.sin(x * w.dx + z * w.dz + w.p) * w.amp;
-    }
-    const land = Math.max(0.5, h);
-    const out = Math.max(Math.abs(x) - (halfX - 3), Math.abs(z) - (halfZ - 3));
-    if (out <= 0) return land;
-    const k = Math.min(1, out / 13);
-    const shore = k * k * (3 - 2 * k);
-    return land * (1 - shore) + SEA_BED * shore;
-  };
+  const land: Land = { ...LAND_OF[contract.biome], ...LANDS[contract.id] };
+  const TAU = Math.PI * 2;
   const spawns: Arena['spawns'] = [{ x: 0, z: halfZ - 14 }, { x: 0, z: -(halfZ - 14) }];
   const points = contract.kind === 'front' ? [48, 0, -48].map((z) => ({ x: (r() - 0.5) * 50, z })) : [];
+
+  // --- The ground.
+  const wave = (span: number) => {
+    const a = r() * TAU;
+    const f = TAU / (span * (0.85 + r() * 0.3));
+    return { dx: Math.cos(a) * f, dz: Math.sin(a) * f, p: r() * TAU };
+  };
+  const broad = [wave(land.span), wave(land.span * 0.62), wave(land.span * 1.7)];
+  const swell = [wave(land.rollSpan), wave(land.rollSpan * 0.53)];
+  const dune = land.dune ? { ...wave(land.duneSpan ?? 30), bend: wave(90) } : null;
+  // Knolls and hollows: each a soft hump (or dip), often longer one way than the other, clear of where the armies
+  // muster and of the banners.
+  interface Lump {
+    x: number;
+    z: number;
+    c: number;
+    s: number;
+    ra: number;
+    rb: number;
+    h: number;
+  }
+  const lumps: Lump[] = [];
+  const lump = (h: number, long: number, wide: [number, number]) => {
+    for (let tries = 0; tries < 60; tries++) {
+      const x = (r() - 0.5) * (halfX * 2 - 18);
+      const z = (r() - 0.5) * (halfZ * 2 - 30);
+      const rb = wide[0] + r() * (wide[1] - wide[0]);
+      const ra = rb * (1 + r() * (long - 1));
+      if (spawns.some((q) => Math.hypot(q.x - x, q.z - z) < 17 + ra) || points.some((q) => Math.hypot(q.x - x, q.z - z) < 11 + ra)) continue;
+      if (lumps.some((o) => Math.hypot(o.x - x, o.z - z) < (o.ra + ra) * 0.8)) continue;
+      const a = r() * TAU;
+      lumps.push({ x, z, c: Math.cos(a), s: Math.sin(a), ra, rb, h: h * (0.75 + r() * 0.5) });
+      return;
+    }
+  };
+  for (let i = 0; i < land.mounds; i++) lump(land.moundH, land.moundLong ?? 1, [7.5, 12]);
+  // (Cracks are narrow; pools are smaller than dry dells, since all of a pool is water.)
+  for (let i = 0; i < land.hollows; i++) lump(-land.hollowD, land.hollowLong ?? 1.3, land.hollowLong && land.hollowLong > 3 ? [4.4, 5.8] : land.wet ? [4.5, 8] : [6.5, 10.5]);
+  const raw = (x: number, z: number) => {
+    const n = (Math.sin(x * broad[0].dx + z * broad[0].dz + broad[0].p) + 0.6 * Math.sin(x * broad[1].dx + z * broad[1].dz + broad[1].p) + 0.5 * Math.sin(x * broad[2].dx + z * broad[2].dz + broad[2].p)) / 2.1;
+    const v = (0.5 + 0.5 * n) * land.levels;
+    const i = Math.min(land.levels - 1, Math.floor(v));
+    const w = 1 - 0.8 * land.crisp;
+    let h = land.base + (i + smooth((v - i - (1 - w)) / w)) * land.step;
+    h += (land.roll * (Math.sin(x * swell[0].dx + z * swell[0].dz + swell[0].p) + 0.5 * Math.sin(x * swell[1].dx + z * swell[1].dz + swell[1].p))) / 1.5;
+    if (dune && land.dune) h += land.dune * Math.pow(0.5 + 0.5 * Math.sin(x * dune.dx + z * dune.dz + dune.p + 1.3 * Math.sin(x * dune.bend.dx + z * dune.bend.dz + dune.bend.p)), 1.6);
+    if (land.valley) {
+      const k = smooth((Math.abs(x) - halfX * 0.36) / (halfX * 0.64));
+      h += land.valley * k * k;
+    }
+    if (land.climb) h += land.climb * smooth((halfZ * 0.8 - z) / (halfZ * 1.6));
+    for (const o of lumps) {
+      const dx = x - o.x;
+      const dz = z - o.z;
+      const far = o.ra * 2.6;
+      if (dx > far || dx < -far || dz > far || dz < -far) continue;
+      const a = (dx * o.c + dz * o.s) / o.ra;
+      const b = (dz * o.c - dx * o.s) / o.rb;
+      const e = Math.exp(-(a * a + b * b));
+      // (A wet hollow goes down to the water and under it, though no further below the ground about it than this.)
+      if (o.h < 0 && land.wet) h += (Math.max(POOL_BED - 0.6, h + o.h * 1.7) - h) * Math.min(1, 1.3 * e);
+      else h += o.h * e;
+    }
+    return h;
+  };
+  // Level ground where each army musters and round each banner: fights are made there, and a ring of light and a
+  // rank of soldiers both want a floor.
+  const pads = [...spawns.map((q) => ({ x: q.x, z: q.z, r: 11 })), ...points.map((q) => ({ x: q.x, z: q.z, r: 9 }))].map((q) => ({ ...q, y: Math.max(0.9, raw(q.x, q.z)) }));
+  const shaped = (x: number, z: number) => {
+    let h = raw(x, z);
+    for (const q of pads) {
+      const dx = x - q.x;
+      const dz = z - q.z;
+      const far = q.r + 8;
+      if (dx > far || dx < -far || dz > far || dz < -far) continue;
+      h += (q.y - h) * (1 - smooth((Math.hypot(dx, dz) - q.r) / 8));
+    }
+    // An island: the land (pools and all), a beach at the edge of the field (where an unseen wall stops everyone),
+    // then the sea bed.
+    const inland = Math.max(POOL_BED, h);
+    const out = Math.max(Math.abs(x) - (halfX - 3), Math.abs(z) - (halfZ - 3));
+    if (out <= 0) return inland;
+    const shore = smooth(out / 13);
+    return Math.max(0.5, inland) * (1 - shore) + SEA_BED * shore;
+  };
+  // Measured once, at the corners of the mesh; everything after reads the mesh.
+  const cols = Math.round((halfX * 2 + APRON * 2) / CELL);
+  const rows = Math.round((halfZ * 2 + APRON * 2) / CELL);
+  const x0 = -(halfX + APRON);
+  const z0 = -(halfZ + APRON);
+  const hs = new Float32Array((cols + 1) * (rows + 1));
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) hs[j * (cols + 1) + i] = shaped(x0 + i * CELL, z0 + j * CELL);
+  const grid: Grid = { x0, z0, cell: CELL, cols, rows, h: hs };
+  const heightAt = (x: number, z: number) => {
+    const u = (x - x0) / CELL;
+    const v = (z - z0) / CELL;
+    if (!(u >= 0 && v >= 0 && u < cols && v < rows)) return SEA_BED;
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const fu = u - i;
+    const fv = v - j;
+    const at = j * (cols + 1) + i;
+    // (Each square is two triangles, cut from its +x corner to its +z corner: as the scene draws it.)
+    if (fu + fv <= 1) return hs[at] + fu * (hs[at + 1] - hs[at]) + fv * (hs[at + cols + 1] - hs[at]);
+    const far = hs[at + cols + 2];
+    return far + (1 - fu) * (hs[at + cols + 1] - far) + (1 - fv) * (hs[at + 1] - far);
+  };
+  const slopeAt = (x: number, z: number, out: [number, number]) => {
+    const u = (x - x0) / CELL;
+    const v = (z - z0) / CELL;
+    out[0] = out[1] = 0;
+    if (!(u >= 0 && v >= 0 && u < cols && v < rows)) return out;
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const at = j * (cols + 1) + i;
+    if (u - i + (v - j) <= 1) {
+      out[0] = (hs[at + 1] - hs[at]) / CELL;
+      out[1] = (hs[at + cols + 1] - hs[at]) / CELL;
+    } else {
+      out[0] = (hs[at + cols + 2] - hs[at + cols + 1]) / CELL;
+      out[1] = (hs[at + cols + 2] - hs[at + 1]) / CELL;
+    }
+    return out;
+  };
+
+  // --- What stands on it.
   const obstacles: Obstacle[] = [];
   const kinds = COVER[contract.biome];
-  for (let tries = 0; obstacles.length < 135 && tries < 6000; tries++) {
-    const x = (r() - 0.5) * (halfX * 2 - 8);
-    const z = (r() - 0.5) * (halfZ * 2 - 8);
-    if (spawns.some((s) => Math.hypot(s.x - x, s.z - z) < 12) || points.some((p) => Math.hypot(p.x - x, p.z - z) < 7)) continue;
-    if (obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < 6)) continue;
-    const kind = kinds[Math.floor(r() * kinds.length)];
+  const free = (x: number, z: number, gap: number, muster = 12, banner = 7) =>
+    Math.abs(x) < halfX - 4 && Math.abs(z) < halfZ - 4 && heightAt(x, z) > 0.3 && !spawns.some((q) => Math.hypot(q.x - x, q.z - z) < muster) && !points.some((q) => Math.hypot(q.x - x, q.z - z) < banner) && !obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < gap + (o.kind === 'crag' ? o.r : 0));
+  // Each army's camp, behind where it musters: a few tents in its colours.
+  if (contract.kind === 'front') {
+    spawns.forEach((q, side) => {
+      const back = Math.sign(q.z);
+      for (let i = 0; i < 5; i++) {
+        const x = (i - 2) * 6.4 + (r() - 0.5) * 2;
+        const z = q.z + back * (7.5 + Math.abs(i - 2) * -1.6 + r() * 1.2);
+        obstacles.push({ kind: 'tent', x, z, r: 1.9, h: 3.2, rot: Math.atan2(-x * 0.4, -back) + (r() - 0.5) * 0.5, s: 0.9 + r() * 0.25, side: side as 0 | 1 });
+      }
+    });
+  }
+  // Crags: landmarks, well apart, out of the way of the muster and the banners.
+  for (let tries = 0, n = 0; n < land.crags && tries < 400; tries++) {
+    const x = (r() - 0.5) * (halfX * 2 - 14);
+    const z = (r() - 0.5) * (halfZ * 2 - 44);
+    if (!free(x, z, 5, 20, 13) || obstacles.some((o) => o.kind === 'crag' && Math.hypot(o.x - x, o.z - z) < 30)) continue;
+    const s = 0.8 + r() * 0.55;
+    obstacles.push({ kind: 'crag', x, z, r: 2.3 * s, h: 10 * s, rot: r() * TAU, s });
+    n++;
+  }
+  const COVER_COUNT = 135;
+  const start = obstacles.length;
+  const place = (kind: ObstacleKind, x: number, z: number) => {
     const s = 0.8 + r() * 0.6;
     const base = kind === 'tree' || kind === 'cactus' ? { r: 0.6, h: 5 } : kind === 'pillar' ? { r: 0.9, h: 5 } : kind === 'wall' ? { r: 1.8, h: 2 } : kind === 'crystal' ? { r: 0.9, h: 3 } : { r: 1.5, h: 1.8 };
     const hp = Math.round((COVER_HP[kind] ?? 200) * s);
-    obstacles.push({ kind, x, z, r: base.r * s, h: base.h * s, rot: r() * Math.PI * 2, s, maxHp: hp, hp });
+    obstacles.push({ kind, x, z, r: base.r * s, h: base.h * s, rot: r() * TAU, s, maxHp: hp, hp });
+  };
+  // Cover comes in places: a wood, a field of boulders, a row of old stones, each mostly of one kind, with open
+  // ground between them.
+  const gathered = Math.round(COVER_COUNT * land.gathered);
+  const places: { x: number; z: number; r: number; kind: ObstacleKind }[] = [];
+  for (let tries = 0; places.length < 11 && tries < 400; tries++) {
+    const x = (r() - 0.5) * (halfX * 2 - 20);
+    const z = (r() - 0.5) * (halfZ * 2 - 36);
+    if (places.some((q) => Math.hypot(q.x - x, q.z - z) < 24) || spawns.some((q) => Math.hypot(q.x - x, q.z - z) < 22)) continue;
+    places.push({ x, z, r: 8 + r() * 6, kind: kinds[places.length % kinds.length] });
   }
-  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, obstacles, spawns, points, stations: [] };
+  for (let tries = 0; places.length > 0 && obstacles.length - start < gathered && tries < 6000; tries++) {
+    const q = places[tries % places.length];
+    const a = r() * TAU;
+    const d = Math.sqrt(r()) * q.r;
+    const x = q.x + Math.sin(a) * d;
+    const z = q.z + Math.cos(a) * d;
+    const kind = r() < 0.78 ? q.kind : kinds[Math.floor(r() * kinds.length)];
+    if (free(x, z, kind === 'tree' || kind === 'cactus' || kind === 'pillar' ? 3.4 : 4.4)) place(kind, x, z);
+  }
+  for (let tries = 0; obstacles.length - start < COVER_COUNT && tries < 6000; tries++) {
+    const x = (r() - 0.5) * (halfX * 2 - 8);
+    const z = (r() - 0.5) * (halfZ * 2 - 8);
+    if (free(x, z, 6.5)) place(kinds[Math.floor(r() * kinds.length)], x, z);
+  }
+  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, obstacles, spawns, points, stations: [] };
 }

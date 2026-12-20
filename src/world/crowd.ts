@@ -206,11 +206,13 @@ export class Crowd {
   }
 
   /** A shadow under someone standing at (x, y, z), this wide. */
-  blob(x: number, y: number, z: number, size: number) {
+  blob(x: number, y: number, z: number, size: number, slope?: [number, number]) {
     if (this.blobCount >= BLOB_MAX) return;
     const d = this.dummy;
-    d.position.set(x, y + 0.04, z);
-    d.rotation.set(0, 0, 0);
+    d.position.set(x, y + 0.05, z);
+    // (Laid to the ground's own slope there, so it doesn't cut into a bank.)
+    if (slope) d.rotation.set(-Math.atan(slope[1]), 0, Math.atan(slope[0]));
+    else d.rotation.set(0, 0, 0);
     d.scale.setScalar(size);
     d.updateMatrix();
     this.blobs.setMatrixAt(this.blobCount++, d.matrix);

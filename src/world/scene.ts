@@ -8,7 +8,7 @@ import { warmFx } from './fxkit';
 import { playSfx, SfxId } from '../audio/sound';
 import { CloudDeck, DECK_REACH, Mist } from './mist';
 import type { ModelName } from './models';
-import { buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
+import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
 import { CAMERA_DISTANCE } from './input';
 import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel } from './characters';
@@ -28,6 +28,10 @@ const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'kni
 /** Each battlefield is an island: the colour of its beach, and of the sea round it. */
 const SHORE: Record<Biome, string> = { plains: '#e6d59a', desert: '#f0d7a0', snow: '#dfeaf2', ruins: '#b8b39a' };
 const SEA: Record<Biome, string> = { plains: '#2b8fd6', desert: '#22b3b0', snow: '#3f7aa6', ruins: '#2f8f86' };
+/** Bare ground: what shows where a bank is too steep to hold grass (or sand, or snow), and along the trodden way from
+    one camp to the other. */
+const BANK: Record<Biome, string> = { plains: '#8f7448', desert: '#c1844f', snow: '#9db0c9', ruins: '#6f6a70' };
+const ROAD: Record<Biome, string> = { plains: '#c2a468', desert: '#f6dcae', snow: '#cfd9e8', ruins: '#b0a794' };
 
 export interface Look {
   robe: string;
@@ -477,6 +481,8 @@ export class WorldScene {
   private resColor = new THREE.Color();
   private resCore = new THREE.Color();
   private resBeat = 0;
+  /** (Somewhere to put the ground's slope under a figure.) */
+  private slope: [number, number] = [0, 0];
   private ward: THREE.Mesh;
   private wardMat: THREE.ShaderMaterial;
   private units = new Map<number, UnitView>();
@@ -634,9 +640,9 @@ export class WorldScene {
         this.scene.add(body.root);
       });
     } else {
-      const cover = buildObstacles(arena.obstacles, arena.heightAt, arena.biome);
+      const cover = buildObstacles(arena.obstacles, arena.heightAt, arena.biome, look.teams);
       this.rubble = new Rubble(cover, arena, this.particles);
-      this.scene.add(cover.group, this.rubble.group);
+      this.scene.add(cover.group, this.rubble.group, buildDressing(arena));
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
     }
 
@@ -813,38 +819,75 @@ export class WorldScene {
       }
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     } else {
-      // The island and the sea bed round it (the sea itself is laid over them below).
-      const sx = Math.round((arena.halfX * 2 + 44) / 2.4);
-      const sz = Math.round((arena.halfZ * 2 + 44) / 2.4);
-      const sand = new THREE.Color(SHORE[arena.biome as Biome]);
-      geo = new THREE.PlaneGeometry(arena.halfX * 2 + 44, arena.halfZ * 2 + 44, sx, sz);
-      geo.rotateX(-Math.PI / 2);
-      const pos = geo.attributes.position;
-      const colors = new Float32Array(pos.count * 3);
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i);
-        const z = pos.getZ(i);
-        pos.setY(i, arena.heightAt(x, z));
-        // Broad soft patches of the second ground colour.
-        const t = 0.5 + 0.5 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.06 + x * 0.03);
-        c.copy(a).lerp(b, t);
-        // Down by the water, a beach.
-        const y = pos.getY(i);
-        if (y < 1.6) c.lerp(sand, Math.min(1, (1.6 - y) / 1.2));
-        // Soft shade pooled round the foot of cover (a crown's width for trees) and in hollows, so things sit on the
-        // ground rather than float over it.
-        let ao = 0.9 + 0.1 * Math.min(1, Math.max(0, (arena.heightAt(x, z) + 1.5) / 3));
-        for (const o of arena.obstacles) {
-          const reach = (o.kind === 'tree' ? 1.6 * o.s : o.r) + 1.8;
-          const dx = x - o.x;
-          const dz = z - o.z;
-          if (dx > reach || dx < -reach || dz > reach || dz < -reach) continue;
-          const d = Math.hypot(dx, dz) / reach;
-          if (d < 1) ao = Math.min(ao, 0.62 + 0.38 * d * d * (3 - 2 * d));
+      // The island and the sea bed round it (the sea itself is laid over them below): the arena's own mesh, corner
+      // for corner, so that what's stood on is what's seen.
+      const grid = arena.grid!;
+      const biome = arena.biome as Biome;
+      const wide = grid.cols + 1;
+      const count = wide * (grid.rows + 1);
+      const sand = new THREE.Color(SHORE[biome]);
+      const bank = new THREE.Color(BANK[biome]);
+      const road = new THREE.Color(ROAD[biome]);
+      const way = [arena.spawns[0], ...arena.points, arena.spawns[1]];
+      const at = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const hAt = (i: number, j: number) => grid.h[Math.min(grid.rows, Math.max(0, j)) * wide + Math.min(grid.cols, Math.max(0, i))];
+      for (let j = 0; j <= grid.rows; j++) {
+        for (let i = 0; i <= grid.cols; i++) {
+          const n = j * wide + i;
+          const x = grid.x0 + i * grid.cell;
+          const z = grid.z0 + j * grid.cell;
+          const y = grid.h[n];
+          at.set([x, y, z], n * 3);
+          const inside = Math.abs(x) < arena.halfX - 2 && Math.abs(z) < arena.halfZ - 2;
+          // Broad soft patches of the second ground colour.
+          const t = 0.5 + 0.5 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.06 + x * 0.03);
+          c.copy(a).lerp(b, t);
+          // The way worn between the camps, by the banners.
+          if (inside) {
+            let near = 99;
+            for (let w = 0; w + 1 < way.length; w++) {
+              const ax = way[w].x;
+              const az = way[w].z;
+              const bx = way[w + 1].x - ax;
+              const bz = way[w + 1].z - az;
+              const k = Math.min(1, Math.max(0, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
+              near = Math.min(near, Math.hypot(x - ax - bx * k, z - az - bz * k) + 1.1 * Math.sin(x * 0.31 + z * 0.23));
+            }
+            if (near < 4.2) c.lerp(road, 0.62 * (1 - smooth01((near - 1.6) / 2.6)));
+          }
+          // Banks: bare earth or rock where it's steep.
+          const steep = Math.hypot(hAt(i + 1, j) - hAt(i - 1, j), hAt(i, j + 1) - hAt(i, j - 1)) / (2 * grid.cell);
+          if (inside && steep > 0.2) c.lerp(bank, 0.8 * smooth01((steep - 0.2) / 0.28));
+          // Down by the water (the sea's, or a pool's), a beach.
+          const wet = inside ? 0.75 : 1.6;
+          if (y < wet) c.lerp(sand, Math.min(1, (wet - y) / (inside ? 0.6 : 1.2)));
+          // Soft shade pooled round the foot of cover (a crown's width for trees) and in hollows, so things sit on
+          // the ground rather than float over it.
+          let ao = 0.9 + 0.1 * Math.min(1, Math.max(0, (y + 1.5) / 3));
+          for (const o of arena.obstacles) {
+            const reach = (o.kind === 'tree' ? 1.6 * o.s : o.r) + 1.8;
+            const dx = x - o.x;
+            const dz = z - o.z;
+            if (dx > reach || dx < -reach || dz > reach || dz < -reach) continue;
+            const d = Math.hypot(dx, dz) / reach;
+            if (d < 1) ao = Math.min(ao, 0.62 + 0.38 * d * d * (3 - 2 * d));
+          }
+          c.multiplyScalar(ao);
+          colors.set([c.r, c.g, c.b], n * 3);
         }
-        c.multiplyScalar(ao);
-        colors.set([c.r, c.g, c.b], i * 3);
       }
+      const index = new Uint16Array(grid.cols * grid.rows * 6);
+      for (let j = 0, k = 0; j < grid.rows; j++) {
+        for (let i = 0; i < grid.cols; i++) {
+          const n = j * wide + i;
+          index.set([n, n + wide, n + 1, n + 1, n + wide, n + wide + 1], k);
+          k += 6;
+        }
+      }
+      geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(at, 3));
+      geo.setIndex(new THREE.BufferAttribute(index, 1));
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geo.computeVertexNormals();
     }
@@ -1356,6 +1399,8 @@ export class WorldScene {
       fov = cam.fov = shot;
       cam.updateProjectionMatrix();
     }
+    // (Wherever a script or the opening shot has put it, it stays above the ground: the land isn't flat.)
+    if (sim.battle) cam.position.y = Math.max(cam.position.y, sim.arena.heightAt(cam.position.x, cam.position.z) + 0.45);
     if (Math.abs(fov - this.fov) > 0.05) {
       this.fov = fov;
       this.particles.setScale(this.size[1], fov);
@@ -1393,7 +1438,7 @@ export class WorldScene {
         // In a cutaway the world all but stops; those caught in it move as it says.
         const caught = cut?.victims.find((c) => c.u === u);
         this.drawUnit(u, v, p, cut && !caught ? dt * cut.scale : hanging ? dt * 0.12 : dt, caught, !!cut);
-        if (!dead && v.body.root.visible) crowd.blob(u.x, u.y - u.air, u.z, 1.25 * u.def.scale * Math.max(0.4, 1 - u.air * 0.15));
+        if (!dead && v.body.root.visible) crowd.blob(u.x, u.y - u.air, u.z, 1.25 * u.def.scale * Math.max(0.4, 1 - u.air * 0.15), sim.arena.slopeAt?.(u.x, u.z, this.slope));
         continue;
       }
       if (dead) continue;
@@ -1412,7 +1457,7 @@ export class WorldScene {
       // Mid-stride, the two halves of a step turn about (each soldier in his own time).
       const pose = striking ? POSE.strike : u.moving ? (Math.floor(this.clock * 3.2 + u.uid * 0.37) % 2 ? POSE.strideA : POSE.strideB) : POSE.stand;
       const y = u.y + (u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) * 0.1 * s : 0);
-      crowd.blob(at.x, u.y, at.z, 1.25 * s);
+      crowd.blob(at.x, u.y, at.z, 1.25 * s, sim.arena.slopeAt?.(at.x, at.z, this.slope));
       if (!this.mid.has(u.uid) || !crowd.stamp(u.def.kind, u.team, pose, at.x, y, at.z, u.yaw, 0, s)) crowd.pawn(u.team, at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
     }
     crowd.end();

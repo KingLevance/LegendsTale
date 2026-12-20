@@ -2,9 +2,10 @@
    built from smooth simple shapes so it stays light on a phone; swap any builder for a GLB model as real art arrives. */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Biome, UnitKind } from '../engine/types';
-import { Obstacle, PORTAL_AT } from './arena';
+import { rng } from '../engine/rng';
+import { Arena, Obstacle, PORTAL_AT } from './arena';
 
 /**
  * The game's paint: smooth and glossy, like a polished plastic toy. A soft highlight from the sun and a faint sheen at
@@ -243,14 +244,23 @@ export interface Cover {
 }
 
 /** One mesh per kind of cover, drawn many times over (instanced), so seventy rocks and trees cost a few draw calls. */
-export function buildObstacles(obstacles: Obstacle[], heightAt: (x: number, z: number) => number, biome: Biome | 'city'): Cover {
+export function buildObstacles(obstacles: Obstacle[], heightAt: (x: number, z: number) => number, biome: Biome | 'city', teams: [string, string] = ['#3f7fe0', '#d8433a']): Cover {
   const group = new THREE.Group();
   const parts = new Map<Obstacle, CoverPart[]>();
   const colors = new Map<Obstacle, string[]>();
   const snow = biome === 'snow';
+  // Where a thing stands: on the lowest ground under it, so that on a slope none of it hangs in the air. (A trunk
+  // is too slight to matter, and a crag is sunk deep as it is.)
+  const footing = (o: Obstacle) => {
+    const here = heightAt(o.x, o.z);
+    if (o.kind === 'tree' || o.kind === 'cactus' || o.kind === 'crag') return here;
+    const dx = Math.cos(o.rot) * o.r * 0.9;
+    const dz = -Math.sin(o.rot) * o.r * 0.9;
+    return Math.min(here, heightAt(o.x + dx, o.z + dz), heightAt(o.x - dx, o.z - dz), heightAt(o.x - dz, o.z + dx), heightAt(o.x + dz, o.z - dx));
+  };
   const add = (kind: Obstacle['kind'], geo: THREE.BufferGeometry, m: THREE.MeshPhongMaterial, y: number, squash: [number, number, number] = [1, 1, 1]) => {
     const list = obstacles.filter((o) => o.kind === kind);
-    if (!list.length) return;
+    if (!list.length) return null;
     const im = new THREE.InstancedMesh(geo, m, list.length);
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
@@ -258,7 +268,7 @@ export function buildObstacles(obstacles: Obstacle[], heightAt: (x: number, z: n
     list.forEach((o, i) => {
       const mat = new THREE.Matrix4();
       q.setFromAxisAngle(up, o.rot);
-      mat.compose(new THREE.Vector3(o.x, heightAt(o.x, o.z) + y * o.s, o.z), q, new THREE.Vector3(o.s * squash[0], o.s * squash[1], o.s * squash[2]));
+      mat.compose(new THREE.Vector3(o.x, footing(o) + y * o.s, o.z), q, new THREE.Vector3(o.s * squash[0], o.s * squash[1], o.s * squash[2]));
       im.setMatrixAt(i, mat);
       parts.set(o, [...(parts.get(o) ?? []), { mesh: im, index: i, base: mat }]);
       colors.set(o, [...(colors.get(o) ?? []), color]);
@@ -267,11 +277,31 @@ export function buildObstacles(obstacles: Obstacle[], heightAt: (x: number, z: n
     im.receiveShadow = true;
     im.frustumCulled = false; // its pieces move (wobble, topple), so its first bounds don't hold
     group.add(im);
+    return im;
   };
-  // Trees are a trunk and two stacked puffs of leaves.
+  // Trees are a trunk and two stacked puffs of leaves; in the snow, firs: two skirts of needles, the upper one white.
   add('tree', new THREE.CylinderGeometry(0.25, 0.38, 2.2, 16), paint('#8a5a34', { shininess: 30 }), 1.1);
-  add('tree', new THREE.SphereGeometry(1.7, 32, 20), paint(snow ? '#e8f4ff' : '#4fb35a'), 3.3, [1, 0.85, 1]);
-  add('tree', new THREE.SphereGeometry(1.15, 28, 18), paint(snow ? '#ffffff' : '#6fcf6a'), 4.7);
+  if (snow) {
+    add('tree', new THREE.ConeGeometry(1.75, 3, 14), paint('#5f9c80'), 3.1);
+    add('tree', new THREE.ConeGeometry(1.2, 2.6, 14), paint('#f1f8ff'), 4.9);
+  } else {
+    add('tree', new THREE.SphereGeometry(1.7, 32, 20), paint('#4fb35a'), 3.3, [1, 0.85, 1]);
+    add('tree', new THREE.SphereGeometry(1.15, 28, 18), paint('#6fcf6a'), 4.7);
+  }
+  // Crags: a great standing rock with a lesser one leaning on it, sunk well into the ground (so it sits on a slope).
+  const stone = CRAG[biome === 'city' ? 'plains' : biome];
+  add('crag', pebble(1.6, 3), paint(stone[0], { flatShading: true }), 4.6, [1.45, 4.2, 1.45]);
+  add('crag', pebble(1.3, 2).translate(1.7, 0, 0.6), paint(stone[1], { flatShading: true }), 1.6, [1.25, 2.6, 1.25]);
+  if (stone[2]) add('crag', pebble(1.25, 2).translate(0, 5.5, 0), paint(stone[2]), 4.6, [1.3, 1.45, 1.3]);
+  // A camp's tents: canvas in the army's colour, a pole through the top with a pennant.
+  const canvas = add('tent', new THREE.ConeGeometry(2.3, 3.2, 7), paint('#ffffff'), 1.6);
+  if (canvas) {
+    const c = new THREE.Color();
+    obstacles.filter((o) => o.kind === 'tent').forEach((o, i) => canvas.setColorAt(i, c.set(teams[o.side ?? 0]).lerp(WHITE_CANVAS, 0.35)));
+    add('tent', mergeGeometries([new THREE.CylinderGeometry(0.07, 0.07, 1.5, 6).translate(0, 0.75, 0), new THREE.BoxGeometry(0.9, 0.42, 0.04).translate(0.5, 1.25, 0)])!, paint('#f4ead2'), 3.1);
+    // (Its door: a dark flap on the face that looks down the field, leaning as the canvas does.)
+    add('tent', new THREE.CircleGeometry(0.8, 3, Math.PI / 2).translate(0, 0.4, 0).rotateX(-0.62).translate(0, 0, 2.3 * Math.cos(Math.PI / 7) + 0.03).rotateY(Math.PI / 7), paint('#2a2233'), 0);
+  }
   add('rock', pebble(1.5), paint(biome === 'desert' ? '#c98a5e' : snow ? '#b9c6d6' : '#9aa1ad'), 0.6, [1, 0.75, 1]);
   add('wall', new RoundedBoxGeometry(3.6, 2, 0.9, 4, 0.28), paint(biome === 'desert' ? '#d9a877' : '#b3aca0'), 1);
   add('pillar', new THREE.CylinderGeometry(0.75, 0.9, 5, 24), paint('#cfc8ba'), 2.5);
@@ -280,6 +310,62 @@ export function buildObstacles(obstacles: Obstacle[], heightAt: (x: number, z: n
   add('cactus', new THREE.CapsuleGeometry(0.28, 1, 8, 16).rotateZ(Math.PI / 2).translate(0.75, 0, 0), paint('#5fbe78'), 2.4);
   add('crystal', new THREE.OctahedronGeometry(1.1, 0), paint(snow ? '#9be4ff' : '#c79bff', { emissive: snow ? '#3aa8d8' : '#7a3fd0', emissiveIntensity: 0.7 }), 1.5, [0.8, 1.9, 0.8]);
   return { group, parts, colors };
+}
+
+const WHITE_CANVAS = new THREE.Color('#fff6e0');
+/** A crag's stone, its lesser rock's, and (where it lies) the snow or moss on its head. */
+const CRAG: Record<Biome, [string, string, string?]> = { plains: ['#8f978a', '#7d8a78', '#6fae5c'], desert: ['#cf8a55', '#b9713f'], snow: ['#a9bbd0', '#93a8c2', '#f4faff'], ruins: ['#8d8898', '#777284'] };
+
+/** What grows and lies about on a battlefield between the cover: grass and flowers, dry scrub and bones, frost and
+    drifts, weeds and broken stone. Nothing stops at it and nothing breaks it: it's two meshes, drawn many times over. */
+const DRESSING: Record<Biome, { tufts: string[]; bits: string[]; bright?: string[] }> = {
+  plains: { tufts: ['#5fae4a', '#8fd06a', '#4c9a44', '#a7dd72'], bits: ['#a9adb6', '#8f959f'], bright: ['#fff1a8', '#ffffff', '#ff9ad5', '#b5a8ff'] },
+  desert: { tufts: ['#c9b27a', '#b89a5e', '#9aa565'], bits: ['#c98a5e', '#b6764a', '#f2ead8'] },
+  snow: { tufts: ['#cfe6f5', '#a9cfe8', '#7fb39a'], bits: ['#ffffff', '#e4eef8', '#b9c6d6'] },
+  ruins: { tufts: ['#7f9468', '#93a37c', '#6b8060'], bits: ['#b8b0a2', '#9c9488', '#c9c1b3'], bright: ['#d9c7ff'] },
+};
+
+export function buildDressing(arena: Arena): THREE.Group {
+  const group = new THREE.Group();
+  if (arena.kind !== 'battle' || arena.biome === 'city') return group;
+  const look = DRESSING[arena.biome];
+  const r = rng((arena.seed ?? 1) ^ 0x2f6b1d);
+  const blade = (lean: number, turn: number, h: number) => new THREE.ConeGeometry(0.07, h, 3).translate(0, h / 2, 0).rotateZ(lean).rotateY(turn);
+  const tuft = mergeGeometries([blade(0.1, 0, 0.6), blade(0.42, 2.1, 0.5), blade(-0.38, 4.2, 0.46), blade(0.3, 5.3, 0.36)])!;
+  const bit = pebble(0.22, 1);
+  const dummy = new THREE.Object3D();
+  const c = new THREE.Color();
+  const lay = (geo: THREE.BufferGeometry, n: number, patch: number, colors: string[], size: [number, number], squash: number, sink: number) => {
+    const im = new THREE.InstancedMesh(geo, paint('#ffffff'), n);
+    let k = 0;
+    for (let tries = 0; k < n && tries < n * 6; tries++) {
+      // (In patches: a handful close together, then open ground.)
+      const px = (r() - 0.5) * (arena.halfX * 2 - 6);
+      const pz = (r() - 0.5) * (arena.halfZ * 2 - 6);
+      const color = colors[Math.floor(r() * colors.length)];
+      for (let i = 0; i < patch && k < n; i++) {
+        const x = px + (r() - 0.5) * patch * 0.9;
+        const z = pz + (r() - 0.5) * patch * 0.9;
+        const y = arena.heightAt(x, z);
+        if (y < 0.12 || Math.abs(x) > arena.halfX - 1 || Math.abs(z) > arena.halfZ - 1) continue;
+        const s = size[0] + r() * (size[1] - size[0]);
+        dummy.position.set(x, y - sink * s, z);
+        dummy.rotation.set(0, r() * Math.PI * 2, 0);
+        dummy.scale.set(s, s * squash, s);
+        dummy.updateMatrix();
+        im.setMatrixAt(k, dummy.matrix);
+        im.setColorAt(k, c.set(r() < 0.75 ? color : colors[Math.floor(r() * colors.length)]).multiplyScalar(0.85 + r() * 0.3));
+        k++;
+      }
+    }
+    im.count = k;
+    im.receiveShadow = true;
+    group.add(im);
+  };
+  lay(tuft, 560, 7, look.tufts, [0.8, 1.7], 1, 0.05);
+  lay(bit, look.bright ? 190 : 300, 3, look.bits, [0.6, 2.2], 0.7, 0.25);
+  if (look.bright) lay(bit, 150, 6, look.bright, [0.45, 0.8], 1, -0.35); // (flowers: low heads in the grass)
+  return group;
 }
 
 // A portal's face: a disc of slowly turning spiral light that spins faster (and burns brighter) as `uPower` rises.

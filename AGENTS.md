@@ -117,6 +117,16 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   moves the palm): solved once, the shaft sat forward of its mark, through the back of the neck.
   A giant weapon of light (`great()` in `props2.ts`) is turned about its own length by the prop's `.h`, which is a
   heading in the world: add the caster's `c.yaw` to it, or the blade faces wherever the map happens to point.
+- Battlefields aren't flat (`makeBattlefield` in `arena.ts`). Each contract has its own lie of the land (`LAND_OF`
+  by biome, `LANDS` by contract id: shelves and banks, swells, dunes, a valley, a climb, knolls, hollows that hold
+  water), with level ground kept round each muster and banner. The heights are measured once into `arena.grid` (2-unit
+  squares) and `heightAt` reads that mesh, the same one `buildGround` draws, so what's stood on is what's seen;
+  `slopeAt` gives the tilt (blob shadows lie to it). Don't assume level ground anywhere: put things at
+  `heightAt(x, z)`, keep a camera above it (the scene does, after the cutaway and the opening shot have placed it),
+  and remember a flat ring on a bank is half buried, which is why the banners and musters have pads. Cover is
+  gathered into places of one kind, `crag`s are unbreakable landmarks, `tent`s are the camps, and `buildDressing` in
+  `art.ts` scatters grass, stones and flowers that nothing collides with (three instanced meshes). To see a map:
+  the overhead-and-ground captures with the mist off. A new contract needs a `LANDS` entry or it gets its biome's.
 - Resonance (`resonanceOf` in `engine/game.ts`): each of the three carried spells that is of the weapon's own element
   is a level. `battleStats` multiplies the weapon's power by `RESONANCE_POWER[level]` (so everything cast is
   stronger), and the screens hand the level to the scene in `Look.resonance`: `resonate()` in `scene.ts` hangs a haze
