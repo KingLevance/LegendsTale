@@ -321,11 +321,11 @@ function stormdrake() {
   const S10 = 12.0; // the face
   const S11 = 13.0; // the arm comes down
   const S12 = 13.67; // they dive
-  const S13 = 14.33; // whiteout
-  const S14 = 14.67; // the burst
-  const S15 = 15.0; // the dome on the horizon
-  const S16 = 16.33; // arcs across the field
-  const S17 = 17.33; // the pillars; the foe falls
+  const S13 = 14.93; // whiteout
+  const S14 = 15.27; // the burst
+  const S15 = 15.6; // the dome on the horizon
+  const S16 = 16.93; // arcs across the field
+  const S17 = 17.93; // the pillars; the foe falls
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
   const qx = cz;
@@ -462,7 +462,8 @@ function stormdrake() {
     sound('cast_whoosh', px, pz, 28, 1);
   }
   if (t > S11 && t < S12) {
-    if (Math.floor(t * 30) % 2 === 0) bolt(hand.x, hand.y, hand.z, px + sx * 0.6, up(0.4), pz + cz * 0.6, 0.1, 0.1, SKY_CORE);
+    // (Down out of the ball into the hand that calls them.)
+    if (Math.floor(t * 30) % 2 === 0) bolt(bX + (rnd(Math.floor(t * 30), 14) - 0.5) * 6, bY - BALL * 0.7, bZ + (rnd(Math.floor(t * 30), 15) - 0.5) * 6, hand.x, hand.y, hand.z, 0.14, 0.1, SKY_CORE);
     arcs(px + sx * 0.4, up(0.6), pz + cz * 0.4, 2, 4);
   }
   if (t > S12 && t < S13) for (let i = 0; i < 2; i++) {
@@ -561,11 +562,15 @@ function stormdrake() {
   } else if (t < S11) {
     camAt(px + sx * 1.7, up(0.74), pz + cz * 1.7, px, up(0.74), pz, -22);
   } else if (t < S12) {
-    camAt(px + sx * 1.6 + qx * 2, up(1.1), pz + cz * 1.6 + qz * 2, px, up(0.7), pz, -10);
+    // Pulled out behind the caster: the arm coming down, the ball and both drakes over the field ahead.
+    camAt(px - sx * 7 - qx * 4, up(0.2) + 0.6, pz - cz * 7 - qz * 4, lerp(px, bX, 0.6), lerp(up(1), bY, 0.55), lerp(pz, bZ, 0.6), 4);
   } else if (t < S13) {
-    // The dive, one side then the other.
-    const side = t < S12 + 0.33 ? 1 : -1;
-    camAt(fx - sx * 10 + qx * side * 10, fy + 12, fz - cz * 10 + qz * side * 10, lerp(bX, fx, 0.5), lerp(bY, fy, 0.6), lerp(bZ, fz, 0.5), -2);
+    // Wide: both drakes diving from the sky onto the foe, the caster small below.
+    const mx = lerp(bX, fx, 0.5);
+    const mz = lerp(bZ, fz, 0.5);
+    const my = lerp(bY, fy, 0.5);
+    const k = sm(seg(S12, S13));
+    camAt(mx - sx * lerp(30, 24, k) + qx * 18, my + 2, mz - cz * lerp(30, 24, k) + qz * 18, mx, my - 2 * k, mz, 4);
   } else if (t < S15) {
     camAt(fx - sx * 7 + qx * 3, fy + 2, fz - cz * 7 + qz * 3, fx, fy + 1, fz, -7);
   } else if (t < S16) {
@@ -577,7 +582,7 @@ function stormdrake() {
     camAt(X(-5, 1), up(1.4), Z(-5, 1), X(D + 2), g + 4, Z(D + 2), -7);
   }
 }
-defineMove('stormdrake', 'Skyfang Drake', stormdrake, 18.0, 22, 12);
+defineMove('stormdrake', 'Skyfang Drake', stormdrake, 18.6, 22, 12);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Abyss Orbs (storm).

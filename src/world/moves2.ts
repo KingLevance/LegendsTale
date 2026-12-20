@@ -302,7 +302,12 @@ function heavenfall() {
   }
   if (on(T2)) act('Spellcast_Raise', T3 - T2, true);
   if (on(T3 - 0.1)) act('2H_Melee_Attack_Stab', 0.5, true);
-  if (t < T1) beats(0.05, T1, 5, (i) => bolt(st.p.x + (rnd(i, 1) - 0.5) * 3, up(1.6), st.p.z + (rnd(i, 2) - 0.5) * 3, st.p.x, up(0.1), st.p.z, 0.12, 0.14));
+  // (Crackling off the caster into the ground round them.)
+  if (t < T1) beats(0.05, T1, 5, (i) => {
+    const x = st.p.x + (rnd(i, 1) - 0.5) * 4;
+    const z = st.p.z + (rnd(i, 2) - 0.5) * 4;
+    bolt(st.p.x, up(1.2), st.p.z, x, ground(x, z), z, 0.12, 0.14);
+  });
 
   // The lance: grown over the caster's head, the storm round it; then down with them.
   if (t >= T2 && t < T4) {
@@ -318,7 +323,8 @@ function heavenfall() {
       prop(1, 'cloud', hx, g + SKY + 11, hz, 26, 0.7 * grow).h = 0.25; // (overhead: under them it would hide the whole field)
       beats(T2 + 0.1, T3 - 0.1, 9, (i) => {
         const a = rnd(i, 7) * TAU;
-        bolt(px + Math.sin(a) * 6, py + (rnd(i, 8) - 0.3) * 12, pz + Math.cos(a) * 6, px, py + (rnd(i, 9) - 0.5) * 8, pz, 0.2, 0.18);
+        // (Out of the cloud overhead into the lance.)
+        bolt(hx + Math.sin(a) * 9, g + SKY + 10, hz + Math.cos(a) * 9, px, py + (rnd(i, 9) - 0.2) * 8, pz, 0.2, 0.18);
         light(px, py, pz, 6, 30, 0.15);
         if (i % 3 === 0) sound('thunder', hx, hz, 80, 0.5);
         const v = V(i);

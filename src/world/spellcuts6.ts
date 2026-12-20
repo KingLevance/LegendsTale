@@ -430,7 +430,7 @@ function thunderfang() {
     const r = 1.2 + rnd(i, 3) * 2.5;
     const tx = (v ? v.x : fx) + Math.sin(a) * r * (i % 2);
     const tz = (v ? v.z : fz) + Math.cos(a) * r * (i % 2);
-    bolt(tx + (rnd(i, 4) - 0.5) * 3, gF + 7 + rnd(i, 5) * 3, tz + (rnd(i, 2) - 0.5) * 3, tx, ground(tx, tz) + (i % 2 ? 0 : 1), tz, 0.12, 0.14, i % 3 ? '#ffffff' : BOLT_BLUE);
+    bolt(tx + (rnd(i, 4) - 0.5) * 8, gF + 23, tz + (rnd(i, 2) - 0.5) * 8, tx, ground(tx, tz) + (i % 2 ? 0 : 1), tz, 0.12, 0.14, i % 3 ? '#ffffff' : BOLT_BLUE);
     if (i % 2 === 0) card({ tile: 'flare', x: tx, y: ground(tx, tz) + 1, z: tz, size: 1.6, life: 0.12, face: 'camera', color: '#cfe4ff', hot: 1 });
   });
   if (t > T3 && t < T4 && Math.floor(t * 10) % 2 === 0) {
@@ -455,7 +455,7 @@ function thunderfang() {
   // 2.0: a bolt goes up like something alive; 2.3: the diagonal strike.
   if (t > T4 && t < T5 + 0.2) {
     const k = easeOut(seg(T4, T5));
-    const hy = gF + 2 + 14 * k;
+    const hy = gF + 2 + 21 * k; // (up into the cloud)
     if (Math.floor(t * 20) % 2 === 0) bolt(fx + qx * 2, gF + 1, fz + qz * 2, fx + qx * 2.5, hy, fz + qz * 2.5, 0.12, 0.1, '#ffffff');
     card({ tile: 'flare', x: fx + qx * 2.5, y: hy, z: fz + qz * 2.5, size: 1.2, life: 0.06, face: 'camera', color: '#cfe4ff', hot: 1 });
   }
@@ -474,12 +474,15 @@ function thunderfang() {
   if (t > T6 && t < T8) {
     const cxw = fx + qx * 3;
     const czw = fz + qz * 3;
+    // (A row of strikes out of the cloud into the ground: every one of them comes from somewhere and lands somewhere.)
+    const j = Math.floor(t * 15);
     for (let i = 0; i < 6; i++) {
-      const k0 = i / 6;
-      const k1 = (i + 1) / 6;
-      const y0 = gF + 1 + (i % 2) * 7;
-      const y1 = gF + 1 + ((i + 1) % 2) * 7;
-      if (Math.floor(t * 15) % 3 === i % 3) bolt(cxw - sx * 6 + sx * 12 * k0, y0, czw - cz * 6 + cz * 12 * k0, cxw - sx * 6 + sx * 12 * k1, y1, czw - cz * 6 + cz * 12 * k1, 0.05, 0.1, '#ffffff');
+      if (j % 3 !== i % 3) continue;
+      const k = (i + 0.5) / 6;
+      const x = cxw - sx * 6 + sx * 12 * k;
+      const z = czw - cz * 6 + cz * 12 * k;
+      bolt(x + (rnd(i + j, 16) - 0.5) * 6, gF + 23, z + (rnd(i + j, 17) - 0.5) * 6, x, ground(x, z), z, 0.1, 0.1, '#ffffff');
+      card({ tile: 'flare', x, y: ground(x, z) + 0.4, z, size: 1.4, life: 0.08, face: 'camera', color: '#cfe4ff', hot: 1 });
     }
   }
   if (on(T7)) {
