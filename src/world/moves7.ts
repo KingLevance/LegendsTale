@@ -501,7 +501,26 @@ function bloodeclipse() {
     const pr = prop(4, 'circle', px, g + 0.1, pz, 2 + 6 * easeOut(seg(E5 + 0.3, E6 + 0.6)), 1 - seg(E8, E8 + 0.6), BLOOD);
     pr.h = 0.6;
   }
-  if (t > E6 && t < E8) prop(5, 'pillar', px - qx * 1.6, g, pz - qz * 1.6, 0.9 * easeOut(seg(E6, E6 + 0.3)), 0.9, BLOOD).h = 16;
+  // Powering up: the blade itself burns, light running up it, lightning crawling over it, embers streaming off.
+  if (t > E6 && t < E8) {
+    const tp = tipNow();
+    const pulse = 0.75 + 0.25 * Math.sin(t * 13);
+    const on1 = easeOut(seg(E6, E6 + 0.4));
+    for (let i = 0; i < 5; i++) {
+      const k = (t * 0.8 + i / 5) % 1;
+      card({ tile: 'light', x: lerp(hx, tp.x, k), y: lerp(baseY, tp.y, k), z: lerp(hz, tp.z, k), size: (2 + 2.5 * (1 - k)) * pulse * on1, life: 0.06, hot: 0.9, color: BLOOD_CORE, alpha: 0.8 });
+    }
+    const f = Math.floor(t * 30);
+    if (f % 2 === 0) {
+      const a = rnd(f, 41);
+      const b = Math.min(1, a + 0.15 + rnd(f, 42) * 0.25);
+      const j = (rnd(f, 43) - 0.5) * 0.35;
+      bolt(lerp(hx, tp.x, a) + qx * j, lerp(baseY, tp.y, a), lerp(hz, tp.z, a) + qz * j, lerp(hx, tp.x, b) - qx * j, lerp(baseY, tp.y, b), lerp(hz, tp.z, b) - qz * j, 0.05, 0.08, BLOOD_CORE);
+      const e = rnd(f, 44);
+      cinders(lerp(hx, tp.x, e), lerp(baseY, tp.y, e), lerp(hz, tp.z, e), 3, 2.5);
+    }
+    light(lerp(hx, tp.x, 0.5), lerp(baseY, tp.y, 0.5), lerp(hz, tp.z, 0.5), 8 * pulse * on1, 18, 0.08, BLOOD);
+  }
   if (on(E6)) {
     wham(0.8, BLOOD_CORE);
     floor('ragged', px, pz, 4, E8 - E6 + 1, { grow: 2.2, color: BLOOD, hot: 0.9 });

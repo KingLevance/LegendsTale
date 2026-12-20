@@ -48,8 +48,8 @@ function pyrebeast() {
   const P14 = 7.0; // the foe's eyes
   const P15 = 7.25; // the caster's eyes
   const P16 = 7.5; // loosed
-  const P17 = 8.5; // the foe sees it come
-  const P18 = 9.6; // it takes them
+  const P17 = 8.0; // the foe sees it come
+  const P18 = 8.6; // it takes them
   const P19 = 10.2; // from high above
   const P20 = 10.7; // a shaft of light
   const P21 = 11.0; // the dome
@@ -76,9 +76,13 @@ function pyrebeast() {
   const RIDE = FLY + R * 0.27; // on its back
   const browX = lX + sx * R * 0.12;
   const browZ = lZ + cz * R * 0.12;
-  const mX = aX + sx * 4; // the ball, out before its beak
-  const mZ = aZ + cz * 4;
-  const mY = lY + R * 0.5;
+  // Its beak, and the ball held just off it (as big as it grows).
+  const beakX = lX + sx * R * 1.02;
+  const beakZ = lZ + cz * R * 1.02;
+  const beakY = lY + R * 0.52;
+  const mX = beakX + sx * 4.2;
+  const mZ = beakZ + cz * 4.2;
+  const mY = beakY;
   dark(t < P8 ? 0.35 * seg(0, P2) : t < P19 ? 0.55 : 0.4 * (1 - seg(P22, c.dur)), ASH);
   if (t > 0.25 && t < c.dur - 0.3) apart();
   slow(t < P18 ? 0.03 : lerp(0.08, 0.4, seg(P18, c.dur)));
@@ -170,12 +174,13 @@ function pyrebeast() {
   }
   if (on(P10)) card({ tile: 'star', x: hX, y: hY, z: hZ, size: 2.5, life: 0.3, hot: 1, color: '#ffffff' });
   // The ball: from the hands out before the jaws, black, then lit from within, then loosed across the field.
-  const fly = easeOut(seg(P16, P18));
-  const oX = t < P16 ? lerp(hX, mX, sm(seg(P11, P12 + 0.3))) : lerp(mX, fbX, fly);
-  const oZ = t < P16 ? lerp(hZ, mZ, sm(seg(P11, P12 + 0.3))) : lerp(mZ, fbZ, fly);
-  const oY = t < P16 ? lerp(hY, mY, sm(seg(P11, P12 + 0.3))) : lerp(mY, gF + 2.4, fly);
+  // (It forms at the beak, sitting just off it as it grows; loosed, it goes straight at them, faster and faster.)
+  const fly = Math.pow(seg(P16, P18), 1.6);
+  const r = t < P12 ? 0.6 : t < P16 ? 0.6 + 3.4 * easeOut(seg(P12, P13 + 0.6)) : lerp(4, 2.6, seg(P16, P16 + 0.2));
+  const oX = t < P16 ? beakX + sx * (r + 0.2) : lerp(mX, fbX, fly);
+  const oZ = t < P16 ? beakZ + cz * (r + 0.2) : lerp(mZ, fbZ, fly);
+  const oY = t < P16 ? beakY : lerp(mY, gF + 1.6, fly);
   if (t > P11 && t < P18) {
-    const r = t < P12 ? 0.6 : t < P16 ? 0.6 + 3.4 * easeOut(seg(P12, P13 + 0.6)) : lerp(4, 2.6, seg(P16, P16 + 0.2));
     if (t < P13) prop(2, 'void', oX, oY, oZ, r, 1);
     else {
       const m = prop(2, 'moon', oX, oY, oZ, t < P17 ? r : r * (1 + 0.5 * seg(P17, P18)), 1, EMBER);
