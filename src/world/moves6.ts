@@ -1,7 +1,7 @@
 /* Stormfang (the Twin Fangs) told again at length, as a scene of this game's own making: the knives thrown up to
    catch the lightning, six cuts through the foe faster than sight that draw a star on the ground, and the star paid
    out all at once when the blades are crossed. See moves.ts for how a move reads. */
-import { act, apart, beats, camAt, card, chip, crater, CutVictim, dark, each, easeOut, finish, flash, fling, ground, key, lerp, light, lines, midY, on, pin, prop, propTo, rnd, seg, shake, slow, sm, sound, sparks, st, stand, up, vx, vz } from './cutaway';
+import { act, apart, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, vx, vz } from './cutaway';
 import { defineMove, gy, hitFx, shock, wham } from './moves';
 import { floor, jolt, strike } from './spells';
 
@@ -13,10 +13,13 @@ const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.
 const arcs = (x: number, y: number, z: number, n: number, speed = 7) => sparks(x, y, z, n, speed, { life: 0.3, size: 0.22, color: '#ffffff', fadeTo: FANG, drag: 4 });
 
 /**
- * Stormfang. Both knives go up, turning, and the sky finds them: two bolts, and they come back down into the hands
- * lit. Then six cuts, each from one side of the foe to the other too fast to follow: an afterimage left where each
- * began, a line of light left where it went, until the lines make a star with the foe at its heart. The fighter stops
- * outside it with their back turned and crosses the blades. That's when the star goes off.
+ * Stormfang, cut to its reference beat for beat (14.8 s). Close, a knife readied; thrown, lightning running off it;
+ * the caster leaning into the throw, knives of lightning flying. Their face; their eye, close, lit; a dark vortex
+ * opens and lightning shards break out of it; a volley of them across the dark sky; a burst. The caster crouched;
+ * then giant knives of lightning stand out of the ground all round them. A dash, fire and sparks off the ground, the
+ * blades crossing in white lines, grey crescents of cuts turning in the dark. Lightning gathered in the hand, close
+ * at the face; the dash with it; the thrust, and the light swells into a white cloud, rays through it, a blast across
+ * the land. White; and the field again, the caster standing, the foe down.
  */
 function stormfang() {
   const c = st.c;
@@ -24,162 +27,270 @@ function stormfang() {
   const g = gy();
   c.color = FANG;
   c.core = FANG_CORE;
-  const F1 = 0.75; // caught, lit
-  const F2 = 1.0; // the first cut
-  const STEP = 0.4;
-  const F3 = F2 + 6 * STEP; // out of it, back turned
-  const F4 = F3 + 1.0; // the blades crossed: the star goes off
-  const R = 6;
-  const g0 = ground(c.px, c.pz);
-  dark(t < F4 ? 0.7 * sm(seg(0.1, 0.6)) : 0.7 * (1 - seg(F4 + 0.4, F4 + 1.2)), GLOOM);
-  if (t > 0.25 && t < c.dur - 0.4) apart();
-  // The star's points: each cut goes from one to the next, across the middle.
-  const a0 = Math.atan2(c.px - c.ax, c.pz - c.az);
-  const pt = (i: number) => {
-    const a = a0 + i * (TAU * 5) / 12;
-    return { x: c.ax + Math.sin(a) * R, z: c.az + Math.cos(a) * R };
-  };
-  const n = Math.max(0, Math.min(5, Math.floor((t - F2) / STEP)));
-  const kc = easeOut(seg(F2 + n * STEP, F2 + n * STEP + 0.16));
-  const A = pt(n);
-  const B = pt(n + 1);
-  const end = pt(6);
-  if (t < F2) stand(lerp(c.px, pt(0).x, sm(seg(F1, F2))), lerp(c.pz, pt(0).z, sm(seg(F1, F2))), c.yaw);
-  else if (t < F3) stand(lerp(A.x, B.x, kc), lerp(A.z, B.z, kc), Math.atan2(B.x - A.x, B.z - A.z));
-  else stand(end.x, end.z, Math.atan2(end.x - c.ax, end.z - c.az));
+  const F1 = 0.6; // thrown
+  const F2 = 1.0; // the volley
+  const F3 = 2.0; // the face
+  const F4 = 2.6; // the eye
+  const F5 = 3.0; // the vortex
+  const F6 = 3.3; // shards out of it
+  const F7 = 4.0; // across the sky
+  const F8 = 4.6; // a burst
+  const F9 = 5.3; // crouched
+  const F10 = 5.6; // the giant knives stand up
+  const F11 = 7.3; // the dash
+  const F12 = 8.3; // the blades cross
+  const F13 = 8.6; // crescents in the dark
+  const F14 = 9.3; // lightning in the hand
+  const F15 = 10.3; // the dash with it
+  const F16 = 10.7; // the thrust: the light swells
+  const F17 = 11.3; // rays
+  const F18 = 12.0; // the blast across the land
+  const F19 = 13.0; // white
+  const F20 = 13.7; // the field again
+  const sx = Math.sin(c.yaw);
+  const cz = Math.cos(c.yaw);
+  const qx = cz;
+  const qz = -sx;
+  const f0 = st.c.victims[0] as CutVictim | undefined;
+  const fx = f0 ? f0.hx : c.ax;
+  const fz = f0 ? f0.hz : c.az;
+  const gF = ground(fx, fz);
+  const D = Math.max(4, Math.hypot(fx - c.px, fz - c.pz));
+  dark(t < F18 ? 0.72 * sm(seg(0, 0.5)) + 0.15 * seg(F5, F6) : 0.5 * (1 - seg(F19, F20)), GLOOM);
+  if (t > 0.15 && t < c.dur - 0.3) apart();
+  solo(f0);
+  slow(t < F19 ? 0.04 : 0.3);
+  // The caster: in place; the first dash to the foe's side; back; the last dash and thrust; stands past them.
+  const aX = fx - sx * 1.3 + qx * 1.2;
+  const aZ = fz - cz * 1.3 + qz * 1.2;
+  const bX = fx - sx * 1.1;
+  const bZ = fz - cz * 1.1;
+  const s0X = c.px + sx * Math.max(0, D - 7);
+  const s0Z = c.pz + cz * Math.max(0, D - 7);
+  if (t < F11) stand(s0X, s0Z, c.yaw);
+  else if (t < F14) {
+    const k = easeOut(seg(F11, F11 + 0.35));
+    stand(lerp(s0X, aX, k), lerp(s0Z, aZ, k), c.yaw);
+  } else if (t < F15) stand(aX - sx * 1.5, aZ - cz * 1.5, c.yaw);
+  else if (t < F20) {
+    const k = easeIn(seg(F15, F16));
+    stand(lerp(aX - sx * 1.5, bX, k), lerp(aZ - cz * 1.5, bZ, k), c.yaw);
+  } else stand(fx + sx * 4, fz + cz * 4, c.yaw + Math.PI);
   const px = st.p.x;
   const pz = st.p.z;
-  // The knives, up and back.
-  if (on(0)) {
-    act('Throw', 0.4, true);
-    sound('swing', c.px, c.pz, 60, 1);
-  }
-  if (t < F1) {
-    const k = seg(0.1, F1);
-    const y = up(0.7) + 6 * Math.sin(k * Math.PI);
-    for (let s = -1; s <= 1; s += 2) {
-      const x = c.px + Math.cos(c.yaw) * s * 0.5;
-      const z = c.pz - Math.sin(c.yaw) * s * 0.5;
-      const a = t * 22 * s;
-      propTo(14 + (s > 0 ? 1 : 0), 'dagger', x, y, z, x + Math.sin(c.yaw) * Math.sin(a), y + Math.cos(a), z + Math.cos(c.yaw) * Math.sin(a), 1.1, 1, t > 0.38 ? FANG_CORE : '#9fb4c8');
-      if (t > 0.4) arcs(x, y, z, 2, 4);
-    }
-  }
-  for (let s = 0; s < 2; s++) if (on(0.36 + s * 0.1)) {
-    const x = c.px + Math.cos(c.yaw) * (s ? 0.5 : -0.5);
-    const z = c.pz - Math.sin(c.yaw) * (s ? 0.5 : -0.5);
-    strike(x, up(0.7) + 5.4, z, 20, 0.35, 0.22, s);
-    jolt(x, up(0.7) + 5.4, z, 1.2, s);
-    flash(0.5);
-    shake(0.5);
-    sound('thunder', c.px, c.pz, 110, 0.9);
-  }
-  if (on(F1)) {
-    act('Dualwield_Melee_Attack_Chop', 0.3, true);
-    arcs(c.px, up(0.7), c.pz, 30, 8);
-    shock(c.px, c.pz, 10, 0.4, 0, FANG, 'ring');
-    sound('cast_lightning', c.px, c.pz, 90, 1);
-  }
-  // The cuts.
-  for (let i = 0; i < 6; i++) {
-    const at = F2 + i * STEP;
-    if (t < at) continue;
-    const p = pt(i);
-    const q = pt(i + 1);
-    const drawn = t < F4 ? easeOut(seg(at, at + 0.16)) : 1;
-    const hot = t < F4 ? 0.55 + 0.25 * Math.sin(t * 30 + i) + 0.6 * seg(F3 + 0.4, F4) : 1 - seg(F4, F4 + 0.5);
-    if (hot > 0) propTo(i, 'beam', p.x, ground(p.x, p.z) + 1.1, p.z, lerp(p.x, q.x, drawn), ground(q.x, q.z) + 1.1, lerp(p.z, q.z, drawn), t < F4 ? 0.1 + 0.12 * seg(F3 + 0.4, F4) : 0.9, Math.min(1, hot), FANG_CORE);
-    // The afterimage where it began.
-    if (t < at + 0.55) {
-      const e = propTo(6 + i, 'echo', p.x, ground(p.x, p.z), p.z, q.x, 0, q.z, c.ph, 0.8 * (1 - seg(at + 0.1, at + 0.55)), FANG);
-      e.h = 5;
-    }
-    if (on(at)) {
-      act(i % 2 ? 'Dualwield_Melee_Attack_Stab' : 'Dualwield_Melee_Attack_Chop', STEP, true);
-      lines(0.7);
-      sound('swing_heavy', p.x, p.z, 90, 0.9);
-      arcs(p.x, ground(p.x, p.z) + 1, p.z, 12, 6);
-    }
-    if (on(at + 0.08)) {
-      // Whoever's nearest the line takes it.
-      const v = V(i);
-      if (v) {
-        chip(v, 0.07);
-        hitFx(vx(v), midY(v), vz(v), 1.8, FANG_CORE);
-        jolt(vx(v), midY(v), vz(v), 0.9, i);
-      }
-      const mx = (p.x + q.x) / 2;
-      const mz = (p.z + q.z) / 2;
-      card({ tile: 'crescent', x: mx, y: g + 1.2, z: mz, size: 6, stretch: 2, life: 0.25, face: 'ground', rot: -Math.atan2(q.x - p.x, q.z - p.z) + Math.PI / 2, hot: 1, color: FANG_CORE });
-      shake(0.35);
-      sound('hit', mx, mz, 90, 1);
-    }
-  }
-  if (t < F4) pin();
-  if (on(F3)) {
-    act('Blocking', F4 - F3 + 0.3, true);
-    floor('star', c.ax, c.az, R * 2.3, F4 - F3, { color: FANG, hot: 0.8 });
-    sound('shimmer', c.ax, c.az, 100, 1);
-  }
-  if (t > F3 && t < F4) {
-    if (Math.floor(t * 30) % 4 === 0) arcs(px, up(0.7), pz, 3, 3);
-  }
-  if (on(F4)) {
-    wham(1.9, FANG_CORE);
-    flash(1);
-    crater(c.ax, c.az, 7);
-    card({ tile: 'glint', x: px, y: up(0.75), z: pz, size: 3, life: 0.3, hot: 1, color: '#ffffff' });
-    for (let i = 0; i < 6; i++) {
-      const p = pt(i);
-      strike(p.x, ground(p.x, p.z), p.z, 24, 0.4, 0.3, i);
-      jolt(p.x, ground(p.x, p.z) + 0.6, p.z, 1.4, i);
-    }
-    strike(c.ax, g, c.az, 30, 0.9, 0.4, 9);
-    each((v, i) => {
-      finish(v, 0.7);
-      hitFx(vx(v), midY(v), vz(v), 3, FANG_CORE);
-      fling(v, c.ax, c.az, 6 + (i % 3) * 1.5, 11 + (i % 2) * 3, 0.1);
-    });
-    card({ tile: 'flare', x: c.ax, y: g + 3, z: c.az, size: 46, grow: 1.3, life: 0.5, hot: 1, color: '#ffffff', hold: 0.4 });
-    card({ book: 'blast', x: c.ax, y: g + 3, z: c.az, size: 22, life: 0.8, hot: 1, color: FANG });
-    shock(c.ax, c.az, 40, 0.7, 0, FANG_CORE);
-    shock(c.ax, c.az, 54, 1, 0.08, FANG, 'puffRing');
-    floor('crackle', c.ax, c.az, 18, 1.5, { color: FANG, hot: 1, grow: 1.4 });
-    arcs(c.ax, g + 2, c.az, 120, 20);
-    light(c.ax, g + 4, c.az, 18, 55, 1.2, FANG);
-    sound('clang_big', px, pz, 90, 1);
-    sound('explosion', c.ax, c.az, 130, 1);
-    sound('thunder', c.ax, c.az, 130, 1);
-    sound('finisher', c.ax, c.az, 130, 1);
-  }
-  if (t > F4 && t < F4 + 1.1) prop(12, 'dome', c.ax, g, c.az, 9 + 11 * easeOut(seg(F4, F4 + 1.1)), 1 - seg(F4, F4 + 1.1), FANG);
-  if (t > F4 + 0.15) beats(F4 + 0.15, c.dur - 0.3, 7, (i) => {
-    const a = rnd(i, 61) * TAU;
-    const d = 2 + rnd(i, 62) * 8;
-    strike(c.ax + Math.sin(a) * d, ground(c.ax + Math.sin(a) * d, c.az + Math.cos(a) * d), c.az + Math.cos(a) * d, 18, 0.28, 0.2, i);
+  each((v, i) => {
+    if (t >= F18) return;
+    hold(v, v.hx, v.hy + (i === 0 && t > F16 ? 1.2 * easeOut(seg(F16, F17)) : 0), v.hz, false, t > F12 ? 0.6 : 0);
   });
-  if (on(F4 + 0.5)) act('Idle', 1.5, true);
-  slow(t < F4 ? 0.03 : lerp(0.12, 0.6, seg(F4 + 0.3, c.dur)));
-
-  // Under the knives as they go up and the sky finds them; then a cut to each cut: at its far end, looking back up
-  // the line; from above, the star being drawn; beside it; and round again. The face over the crossed blades. Wide.
-  if (t < F2) {
-    camAt(px + Math.sin(c.yaw) * 2.4 + Math.cos(c.yaw) * 1.2, g0 + 0.4, pz + Math.cos(c.yaw) * 2.4 - Math.sin(c.yaw) * 1.2, px, up(0.9) + 2.2 * Math.sin(seg(0.1, F1) * Math.PI), pz, 16, 0.06);
-    key(4, '#e4f8ff');
+  const hand = { x: px + sx * 0.5 + qx * 0.35, y: up(0.62), z: pz + cz * 0.5 + qz * 0.35 };
+  if (on(0)) {
+    act('Throw', 1.2, true);
+    sound('cast_lightning', px, pz, 90, 1);
+  }
+  // 0.6–2.0: knives thrown, lightning off them.
+  if (t > F1 && t < F3) beats(F1, F3, 9, (i) => {
+    const s = (rnd(i, 1) - 0.5) * 3;
+    const y = 0.4 + rnd(i, 2) * 1.6;
+    propTo(i % 6, 'dagger', hand.x, hand.y, hand.z, fx + qx * s, gF + y, fz + qz * s, 0.5, 1, FANG_CORE);
+    streak(hand.x, hand.y, hand.z, fx + qx * s, gF + y, fz + qz * s, 0.05, 0.3, FANG);
+    sound('swing', px, pz, 60, 0.6);
+  });
+  if (t > F1 && t < F3) for (let i = 0; i < 6; i++) {
+    const k = ((t - F1) * 3 + i * 0.17) % 1;
+    const s = (rnd(i, 3) - 0.5) * 3;
+    const x = lerp(hand.x, fx + qx * s, k);
+    const z = lerp(hand.z, fz + qz * s, k);
+    const y = lerp(hand.y, gF + 0.8 + rnd(i, 4), k);
+    propTo(i, 'dagger', x, y, z, x + sx, y, z + cz, 0.45, 1, FANG_CORE);
+    if (Math.floor(t * 30) % 3 === i % 3) bolt(x, y, z, x - sx * 1.2, y + 0.2, z - cz * 1.2, 0.08, 0.06, '#ffffff');
+  }
+  if (on(F2)) act('Throw', 1, true);
+  if (on(F2 + 0.4)) {
+    if (f0) chip(f0, 0.08);
+    jolt(fx, gF + 1.2, fz, 1.2, 1);
+  }
+  // 2.0: the face; 2.6: the eye, lit.
+  const eye = { x: px + sx * 0.3 + qx * 0.09, y: up(0.75), z: pz + cz * 0.3 + qz * 0.09 };
+  if (t > F3 && t < F5) {
+    card({ tile: 'glint', x: eye.x, y: eye.y, z: eye.z, size: t > F4 ? 0.3 : 0.15, life: 0.06, face: 'camera', color: FANG, hot: 1 });
+    light(eye.x, eye.y, eye.z, 1.5, 2, 0.08, FANG);
+  }
+  if (on(F4)) sound('shimmer', px, pz, 80, 1);
+  // 3.0: the vortex; 3.3: shards break out of it; 4.0 across the sky; 4.6 a burst.
+  const vX = fx - sx * 2 + qx * 2;
+  const vZ = fz - cz * 2 + qz * 2;
+  const vY = gF + 4;
+  if (t > F5 && t < F7) {
+    prop(6, 'void', vX, vY, vZ, 1.6 * easeOut(seg(F5, F6)), 1, FANG);
+    card({ tile: 'swirl', x: vX, y: vY, z: vZ, size: 6, life: 0.08, spin: 6, face: 'camera', color: '#5a6070', smoke: true });
+  }
+  if (on(F5)) sound('portal_open', vX, vZ, 100, 1);
+  if (t > F6 && t < F8) beats(F6, F8, 30, (i) => {
+    const a = rnd(i, 5) * TAU;
+    const e = (rnd(i, 6) - 0.4) * 1.4;
+    const ox = t < F7 ? vX : vX - sx * 6 + qx * (rnd(i, 7) - 0.5) * 14;
+    const oz = t < F7 ? vZ : vZ - cz * 6 + qz * (rnd(i, 7) - 0.5) * 14;
+    const oy = t < F7 ? vY : vY + 6 + rnd(i, 8) * 4;
+    const tx = t < F7 ? ox + Math.cos(a) * 7 : fx + qx * (rnd(i, 9) - 0.5) * 6;
+    const tz = t < F7 ? oz + Math.sin(a) * 7 : fz + qz * (rnd(i, 9) - 0.5) * 6;
+    const ty = t < F7 ? oy + e * 6 : gF + rnd(i, 10) * 2;
+    card({ tile: 'lance', x: (ox + tx) / 2, y: (oy + ty) / 2, z: (oz + tz) / 2, size: 1.6, stretch: 4, life: 0.25, face: 'camera', rot: Math.atan2(ty - oy, Math.hypot(tx - ox, tz - oz)), color: FANG, hot: 1 });
+    streak(ox, oy, oz, tx, ty, tz, 0.15, 0.25, FANG);
+  });
+  if (on(F7)) sound('cast_lightning', fx, fz, 110, 1);
+  if (on(F8)) {
+    flash(0.4);
+    card({ tile: 'burst', x: fx, y: gF + 1.4, z: fz, size: 6, grow: 1.4, life: 0.5, face: 'camera', color: FANG, hot: 0.9 });
+    jolt(fx, gF + 1.4, fz, 2.4, 2);
+    each((v) => chip(v, 0.1));
+    sound('thunder', fx, fz, 120, 1);
+  }
+  // 5.3: crouched; 5.6: giant knives of lightning stand out of the ground round them.
+  if (on(F9)) act('Blocking', 0.4, true);
+  if (t > F9 && t < F10 && Math.floor(t * 30) % 3 === 0) arcs(hand.x, hand.y, hand.z, 3, 4);
+  if (on(F10)) {
+    act('2H_Melee_Attack_Stab', 0.6, true);
+    shake(1);
+    sound('explosion', px, pz, 110, 1);
+  }
+  if (t > F10 && t < F11 + 0.4) {
+    const a = 1 - seg(F11, F11 + 0.4);
+    for (let i = 0; i < 6; i++) {
+      const at = F10 + i * 0.05;
+      if (t < at) continue;
+      const ang = c.yaw + Math.PI * 0.5 + (i - 2.5) * 0.5;
+      const r = 3.5 + (i % 2) * 2;
+      const x = px + Math.sin(ang) * r - sx * 1.5;
+      const z = pz + Math.cos(ang) * r - cz * 1.5;
+      const gx = ground(x, z);
+      const len = 6 * easeOut(seg(at, at + 0.15));
+      propTo(7 + i, 'dagger', x, gx + len, z, x + (x - px) * 0.3, gx - 1, z + (z - pz) * 0.3, 2.4 * a, a, FANG);
+    }
+    beats(F10, F11, 24, (i) => {
+      const ang = rnd(i, 11) * TAU;
+      const r = 1 + rnd(i, 12) * 5;
+      bolt(px, ground(px, pz) + 0.2, pz, px + Math.cos(ang) * r, ground(px, pz) + 0.2 + rnd(i, 13), pz + Math.sin(ang) * r, 0.08, 0.15, i % 2 ? FANG : '#ffffff');
+    });
+    light(px, up(0.5), pz, 4, 10, 0.08, FANG);
+  }
+  // 7.3: the dash, fire off the ground; 8.3 white lines; 8.6 grey crescents turning in the dark.
+  if (on(F11)) {
+    act('Dualwield_Melee_Attack_Stab', 0.6, true);
+    lines(0.6);
+    sound('dive', px, pz, 100, 1);
+  }
+  if (t > F11 && t < F12) {
+    if (Math.floor(t * 30) % 2 === 0) sparks(px, ground(px, pz) + 0.2, pz, 4, 5, { life: 0.6, size: 0.3, color: '#ffb060', fadeTo: '#ff5020', gravity: 4, drag: 1 });
+    streak(s0X, ground(s0X, s0Z) + 0.3, s0Z, px, ground(px, pz) + 0.3, pz, 0.3, 0.2, '#ff9040');
+  }
+  if (on(F11 + 0.4)) {
+    if (f0) chip(f0, 0.08);
+    hitFx(fx, gF + 1.2, fz, 1.6, FANG);
+    sound('hit', fx, fz, 90, 1);
+  }
+  if (on(F12)) {
+    act('Dualwield_Melee_Attack_Chop', 0.6, true);
+    for (let i = 0; i < 4; i++) streak(fx - qx * 3 + sx * (i - 1.5) * 0.4, gF + 3 - i * 0.3, fz - qz * 3 + cz * (i - 1.5) * 0.4, fx + qx * 3, gF - 0.2 + i * 0.4, fz + qz * 3, 0.15, 0.3, '#ffffff');
+    if (f0) chip(f0, 0.08);
+    sound('swing_heavy', fx, fz, 90, 1);
+  }
+  if (t > F13 && t < F14) for (let i = 0; i < 4; i++) {
+    const s = t * 5 + (i * TAU) / 4;
+    ribbon(12 + i, fx, gF + 1.2, fz, fx + Math.cos(s) * 2.6, gF + 1.2 + Math.sin(s * 0.7), fz + Math.sin(s) * 2.6, 1.4, 0.35, 0.8 * (1 - seg(F14 - 0.2, F14)), '#9aa0aa', 0.2 * i - 0.3, 1, 0.1);
+  }
+  if (on(F13)) sound('swing', fx, fz, 90, 1);
+  // 9.3: lightning gathered in the hand; 10.3 the dash with it; 10.7 the thrust.
+  if (on(F14)) {
+    act('Spellcast_Raise', 1, true);
+    sound('charge', px, pz, 100, 1);
+  }
+  if (t > F14 && t < F17) {
+    const k = seg(F14, F15);
+    if (Math.floor(t * 30) % 2 === 0) {
+      const i = Math.floor(t * 30);
+      const a = rnd(i, 14) * TAU;
+      bolt(hand.x, hand.y, hand.z, hand.x + Math.cos(a) * (0.8 + k), hand.y + (rnd(i, 15) - 0.5) * 1.4, hand.z + Math.sin(a) * (0.8 + k), 0.06, 0.08, '#ffffff');
+    }
+    card({ tile: 'flare', x: hand.x, y: hand.y, z: hand.z, size: 0.4 + 0.4 * k, life: 0.06, face: 'camera', color: FANG_CORE, hot: 0.7 });
+    light(hand.x, hand.y, hand.z, 3, 4, 0.08, FANG);
+  }
+  if (on(F15)) {
+    act('1H_Melee_Attack_Stab', 0.6, true);
+    lines(0.8);
+    sound('cast_lightning', px, pz, 110, 1);
+  }
+  if (on(F16)) {
+    flash(0.6);
+    wham(1.3, FANG);
+    if (f0) chip(f0, 0.1);
+    sound('hit_spell', fx, fz, 120, 1);
+  }
+  if (t > F16 && t < F19) {
+    const k = easeOut(seg(F16, F18));
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU + 0.3;
+      const r = 1.5 + 3 * k;
+      card({ tile: 'puff', x: fx + Math.cos(a) * r, y: gF + 1 + k * 3, z: fz + Math.sin(a) * r, size: 3 + 6 * k, life: 0.06, face: 'camera', color: '#dff4ff', hot: 0.6 });
+    }
+    if (t > F17) card({ tile: 'flare', x: fx, y: gF + 3, z: fz, size: 14 * seg(F17, F18) + 4, life: 0.06, face: 'camera', color: '#fff2a0', hot: 1 });
+    light(fx, gF + 3, fz, 8, 30, 0.08, FANG_CORE);
+  }
+  if (on(F17)) sound('rumble', fx, fz, 140, 1);
+  if (on(F18)) {
+    flash(0.9);
+    shake(1.6);
+    crater(fx, fz, 4);
+    each((v) => {
+      finish(v, 0.5);
+      fling(v, fx - sx, fz - cz, 10, 8, 0.2);
+    });
+    sound('explosion', fx, fz, 150, 1);
+    sound('finisher', fx, fz, 150, 1);
+  }
+  if (t > F18 && t < F19 + 0.3) beats(F18, F19, 16, (i) => {
+    const a = rnd(i, 16) * TAU;
+    const r = 6 + (t - F18) * 20;
+    const x = fx + Math.cos(a) * r;
+    const z = fz + Math.sin(a) * r;
+    card({ tile: 'puff', x, y: ground(x, z) + 1, z, size: 8, grow: 1.5, life: 0.8, face: 'camera', color: '#eef8ff', hot: 0.4 });
+  });
+  if (on(F19)) flash(1);
+  if (on(F20)) act('Idle', 1, true);
+  // The shots.
+  if (t < F1) {
+    camAt(px + sx * 2 + qx * 0.6, up(0.75), pz + cz * 2 + qz * 0.6, px, up(0.62), pz, -16);
+  } else if (t < F2) {
+    camAt(hand.x + sx * 1.4 + qx * 1.6, hand.y + 0.3, hand.z + cz * 1.4 + qz * 1.6, hand.x, hand.y, hand.z, -12);
   } else if (t < F3) {
-    const dx = B.x - A.x;
-    const dz = B.z - A.z;
-    const len = Math.hypot(dx, dz) || 1;
-    if (n % 3 === 0) {
-      camAt(B.x + (dx / len) * 3.2 + (dz / len) * 1.1, g + 0.9, B.z + (dz / len) * 3.2 - (dx / len) * 1.1, c.ax, g + 1.2, c.az, 12, n ? -0.06 : 0.06);
-      key(4, '#e4f8ff', 12);
-    } else if (n % 3 === 1) camAt(c.ax + Math.sin(a0) * 4, g + 17, c.az + Math.cos(a0) * 4, c.ax, g, c.az, 8, n * 0.2);
-    else camAt(c.ax + (dz / len) * 11, g + 1.6, c.az - (dx / len) * 11, c.ax, g + 1.4, c.az, 10, 0.05);
+    camAt(px - sx * 1.6 + qx * 2.2, up(0.7), pz - cz * 1.6 + qz * 2.2, px + sx * 2, up(0.6), pz + cz * 2, -6, 0.1);
   } else if (t < F4) {
-    const ox = Math.sin(st.p.yaw);
-    const oz = Math.cos(st.p.yaw);
-    camAt(px + ox * 2.6 + oz * 0.8, up(0.7), pz + oz * 2.6 - ox * 0.8, px, up(0.7), pz, lerp(8, 3, sm(seg(F3, F4))), 0.04);
-    key(4.5, '#e4f8ff');
-  } else camAt(end.x + Math.sin(st.p.yaw) * 5 + Math.cos(st.p.yaw) * 2, g + 0.7, end.z + Math.cos(st.p.yaw) * 5 - Math.sin(st.p.yaw) * 2, lerp(px, c.ax, 0.5), g + 4, lerp(pz, c.az, 0.5), 16, -0.04);
+    camAt(px + sx * 1.8, up(0.76), pz + cz * 1.8, px, up(0.73), pz, -22);
+  } else if (t < F5) {
+    camAt(px + sx * 1.5, up(0.74), pz + cz * 1.5, eye.x, eye.y, eye.z, -32);
+  } else if (t < F7) {
+    camAt(vX - sx * 5, vY, vZ - cz * 5, vX, vY, vZ, -8, 0.2);
+  } else if (t < F8) {
+    camAt(fx - sx * 8 - qx * 6, gF + 3, fz - cz * 8 - qz * 6, fx, gF + 6, fz, 0, -0.15);
+  } else if (t < F9) {
+    camAt(fx - sx * 5 + qx * 2, gF + 1.6, fz - cz * 5 + qz * 2, fx, gF + 1.4, fz, -8);
+  } else if (t < F10) {
+    camAt(px + sx * 3 + qx * 1.5, up(0.4), pz + cz * 3 + qz * 1.5, px, up(0.45), pz, -10);
+  } else if (t < F11) {
+    camAt(px + sx * 7 - qx * 3, up(0.8), pz + cz * 7 - qz * 3, px, up(0.6), pz, -2);
+  } else if (t < F13) {
+    camAt(fx - qx * 6 - sx * 2, gF + 1.4, fz - qz * 6 - cz * 2, lerp(px, fx, 0.5), gF + 1, lerp(pz, fz, 0.5), -6);
+  } else if (t < F14) {
+    camAt(fx - sx * 4, gF + 1.6, fz - cz * 4, fx, gF + 1.3, fz, -6);
+  } else if (t < F15) {
+    camAt(px + sx * 1.9 + qx * 0.9, up(0.72), pz + cz * 1.9 + qz * 0.9, lerp(px, hand.x, 0.5), up(0.68), lerp(pz, hand.z, 0.5), -18);
+  } else if (t < F16) {
+    camAt(px - qx * 3 + sx * 1, up(0.6), pz - qz * 3 + cz * 1, px + sx * 1.5, up(0.6), pz + cz * 1.5, -6, 0.1);
+  } else if (t < F18) {
+    camAt(fx - sx * 9 + qx * 4, gF + 2.5, fz - cz * 9 + qz * 4, fx, gF + 2.5, fz, -2);
+  } else if (t < F20) {
+    camAt(fx - sx * 30, gF + 4, fz - cz * 30, fx, gF + 4, fz, 0);
+  } else {
+    camAt(px + sx * 6 + qx * 4, up(1.4), pz + cz * 6 + qz * 4, lerp(px, fx, 0.5), gF + 1, lerp(pz, fz, 0.5), -4);
+  }
 }
-defineMove('stormfang', 'Stormfang', stormfang, 6.4, 16, 7);
+defineMove('stormfang', 'Stormfang', stormfang, 14.8, 16, 7);
