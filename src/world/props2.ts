@@ -22,6 +22,7 @@ const WHITE = new THREE.Color('#ffffff');
 const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
 const v3 = new THREE.Vector3();
+const v4 = new THREE.Vector3();
 const q1 = new THREE.Quaternion();
 const q2 = new THREE.Quaternion();
 const m4 = new THREE.Matrix4();
@@ -275,7 +276,7 @@ function great(kind: 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagger', lent: Le
   const geo = src?.isMesh ? src.geometry : new THREE.BoxGeometry(0.3, 2, 0.3).translate(0, 0.6, 0);
   geo.computeBoundingBox();
   const bb = geo.boundingBox!;
-  // (A fist is thrown knuckles first, along its own x; the rest run up their y.)
+  // (A fist is thrown knuckles first: they're at the far end of its own -x. The rest run up their y.)
   const long = kind === 'fist' ? bb.max.x - bb.min.x : bb.max.y - bb.min.y;
   const bodyMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
   const rimMat = lent.softMat(1, 1);
@@ -284,7 +285,8 @@ function great(kind: 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagger', lent: Le
   rim.renderOrder = 5;
   const hold = new THREE.Group();
   hold.add(body, rim);
-  if (kind === 'fist') hold.rotation.z = Math.PI / 2; // its knuckles along +y, as the others' points are
+  // (A fist is turned in pose, below; set back along its length so it spans the same stretch, knuckles foremost.)
+  if (kind === 'fist') hold.position.x = -(bb.min.x + bb.max.x);
   const wash = new CardSprite();
   const turn = new THREE.Group();
   turn.add(hold);
@@ -296,7 +298,18 @@ function great(kind: 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagger', lent: Le
       if (d.lengthSq() < 1e-6) d.set(0, 1, 0);
       d.normalize();
       turn.position.set(pr.x, pr.y, pr.z);
-      turn.quaternion.setFromUnitVectors(UP, d).multiply(q2.setFromAxisAngle(UP, pr.h));
+      if (kind === 'fist') {
+        // A fist flies as it was thrown: knuckles first, the back of the hand up (the way up, however it's going), fingers
+        // curled under. (The model's -x is its knuckles, its y the back of its hand, as it's worn.) Steeply down, as
+        // in a blow from above, the back of the hand faces the way it's going across the ground.
+        const steep = Math.abs(d.y);
+        v2.set(d.x, 0, d.z);
+        if (v2.lengthSq() < 1e-6) v2.set(0, 0, 1);
+        v2.normalize().multiplyScalar(steep).addScaledVector(UP, 1 - steep);
+        v2.addScaledVector(d, -v2.dot(d)).normalize();
+        m4.makeBasis(v3.copy(d).negate(), v2, v4.crossVectors(v2, d));
+        turn.quaternion.setFromRotationMatrix(m4);
+      } else turn.quaternion.setFromUnitVectors(UP, d).multiply(q2.setFromAxisAngle(UP, pr.h));
       const s = pr.r / long;
       turn.scale.setScalar(s);
       rim.scale.setScalar(1.05);
