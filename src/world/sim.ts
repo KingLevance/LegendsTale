@@ -13,6 +13,7 @@ import { MOVE_OF } from './moves';
 import './moves2';
 import './spells';
 import './spells2';
+import './spells3';
 
 const GRAVITY = 24;
 const JUMP_SPEED = 9;
@@ -3197,7 +3198,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
 /** The special move your weapon gives you: the sword's, the grimoire's, or a staff's by its element. */
 export function specialFor(loadout: Loadout): string {
   const w = STAFFS[loadout.staff];
-  return w.kind === 'staff' ? MOVE_OF[w.element] : MOVE_OF[w.kind];
+  return w.special ?? (w.kind === 'staff' ? MOVE_OF[w.element] : MOVE_OF[w.kind]);
 }
 
 const HERO_HEIGHT = 2.3;

@@ -97,6 +97,10 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   sanctuary: spell({ id: 'sanctuary', name: 'Sanctuary', description: 'A circle of morning where you stand. Inside it you and yours are mended with every pulse, and theirs are burnt.', element: 'light', kind: 'heal', potency: 6, mana: 44, cooldown: 16, radius: 9, jumps: 0, price: 1200, rank: 2 }),
   starfall: spell({ id: 'starfall', name: 'Starfall', description: 'Night over one field, and the stars come down out of it one after another. The last is the largest.', element: 'light', kind: 'blast', potency: 5.6, mana: 60, cooldown: 18, radius: 19, jumps: 0, price: 3800, rank: 4, sky: true }),
   halo: spell({ id: 'halo', name: 'Halo of Judgment', description: 'A ring of light drops from over your head and goes out across the field. Everyone it passes is blinded, and a shaft comes down on each.', element: 'light', kind: 'nova', potency: 4.8, mana: 46, cooldown: 14, radius: 18, jumps: 0, price: 2400, rank: 3 }),
+  // The third book (spells3.ts).
+  riftrend: spell({ id: 'riftrend', name: 'Rend Reality', description: 'One cut that hangs in the air and opens. The world round it cracks like glass, and then it shatters.', element: 'shadow', kind: 'blast', potency: 6.6, mana: 66, cooldown: 20, radius: 15, jumps: 0, price: 4300, rank: 4 }),
+  genesis: spell({ id: 'genesis', name: 'Genesis', description: 'Two motes over a well of gravity fall into each other. Violet turns to gold, a star stands in the sky and bursts, and gold rains down over the whole field.', element: 'light', kind: 'blast', potency: 6.8, mana: 72, cooldown: 24, radius: 18, jumps: 0, price: 4600, rank: 4, sky: true }),
+  galecrescent: spell({ id: 'galecrescent', name: 'Crescent Gale', description: 'One clean cut of wind that wraps round its mark, and round again.', element: 'wind', kind: 'blast', potency: 3, mana: 20, cooldown: 4, radius: 4.5, jumps: 0, price: 450, rank: 1 }),
 };
 
 export const STAFFS: Record<StaffId, StaffDef> = {
@@ -115,6 +119,9 @@ export const STAFFS: Record<StaffId, StaffDef> = {
   // A blade of pure mana: it hums, it cuts through anything, and it turns missiles back on whoever threw them. It drinks
   // your mana while it's lit, and gutters out when you run dry.
   manasword: { id: 'manasword', name: 'Mana Sword', description: 'A blade of living mana. Deflects missiles; burns mana while lit.', kind: 'sword', element: 'arcane', power: 26, rate: 0.36, price: 1200, rank: 1, color: '#4fd8ff' },
+  // A demon's sword: a black blade in a crimson glow, and wings of red crystal at your back while it's lit. Its special
+  // move is its own (Blood Eclipse, in moves2.ts).
+  demonblade: { id: 'demonblade', name: 'Demon Sword', description: 'A black blade in a crimson glow; wings of red crystal open at your back while it burns. Its special move turns out the sun.', kind: 'sword', element: 'shadow', power: 32, rate: 0.36, price: 2600, rank: 3, color: '#ff2438', special: 'bloodeclipse' },
   // The arms: ten ways to fight that aren't a staff. Each has its own combo (ARMS in sim.ts) and its own special move.
   titanfists: { id: 'titanfists', name: 'Titan Gauntlets', description: 'Stone fists wreathed in flame. Fast, close and relentless: the fourth blow is a kick that sends them flying.', kind: 'gauntlets', element: 'fire', power: 15, rate: 0.24, price: 800, rank: 1 },
   twinfangs: { id: 'twinfangs', name: 'Twin Fangs', description: 'Two knives of black ice. Quick cuts, and the third puts you behind your mark.', kind: 'daggers', element: 'frost', power: 15, rate: 0.22, price: 700, rank: 1 },

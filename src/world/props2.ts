@@ -72,6 +72,7 @@ function chain(lent: Lent): Look {
   const glint = new CardSprite();
   g.add(links, halo, glint.mesh);
   const c = new THREE.Color();
+  const hsl = { h: 0, s: 0, l: 0 };
   return {
     obj: g,
     pose(pr, t, camera) {
@@ -92,11 +93,14 @@ function chain(lent: Lent): Look {
       }
       links.count = n;
       links.instanceMatrix.needsUpdate = true;
-      mat.color.set(pr.color).lerp(WHITE, 0.45);
+      // (A chain of light is paled toward white; a dark one, a claw of shadow, stays dark in a glow of its own hue.)
+      c.set(pr.color).getHSL(hsl);
+      const dark = hsl.l < 0.2;
+      mat.color.set(pr.color).lerp(WHITE, dark ? 0 : 0.45);
       mat.opacity = pr.a;
-      lent.span(halo, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r * 0.9);
-      lent.setSoft(haloMat, pr.color, pr.a * 0.5);
-      c.set(pr.color);
+      if (dark) c.setHSL(hsl.h, 1, 0.45);
+      lent.span(halo, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r * (dark ? 1.6 : 0.9));
+      lent.setSoft(haloMat, c, pr.a * (dark ? 0.8 : 0.5));
       glint.show('glint', pr.tx, pr.ty, pr.tz, pr.r * 5, c, pr.a * 0.9, camera, { rot: t * 4, hot: 1 });
     },
   };

@@ -2,6 +2,7 @@
    trail a swing leaves), the paper pages a grimoire throws, and the swirling face of a portal. */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, portalMaterial } from './art';
 
 const part = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0) => {
@@ -78,10 +79,11 @@ export function makeBook(cover: string, trim: string, glow: string): Book {
 
 export const BLADE_LENGTH = 1.75;
 
-export function makeHilt(color: string): { hilt: THREE.Group; blade: THREE.Group; core: THREE.MeshBasicMaterial; aura: THREE.MeshBasicMaterial } {
+export function makeHilt(color: string, demon = false): { hilt: THREE.Group; blade: THREE.Group; core: THREE.MeshBasicMaterial; aura: THREE.MeshBasicMaterial } {
   const hilt = new THREE.Group();
-  const metal = paint('#c9ced8', { shininess: 90, specular: '#5a5a5a' });
-  const dark = paint('#2c2a36', { shininess: 30 });
+  // (A demon's: blackened iron, a blade black at its heart, and teeth of red crystal down its edge.)
+  const metal = demon ? paint('#3a2a30', { shininess: 70, specular: '#5a3038' }) : paint('#c9ced8', { shininess: 90, specular: '#5a5a5a' });
+  const dark = paint(demon ? '#14080c' : '#2c2a36', { shininess: 30 });
   hilt.add(part(new THREE.CylinderGeometry(0.05, 0.055, 0.34, 14), dark, 0, 0.02, 0));
   for (const y of [-0.08, 0.04]) hilt.add(part(new THREE.TorusGeometry(0.056, 0.012, 6, 16).rotateX(Math.PI / 2), metal, 0, y, 0));
   hilt.add(part(new THREE.CylinderGeometry(0.068, 0.058, 0.11, 14), metal, 0, 0.2, 0));
@@ -92,8 +94,19 @@ export function makeHilt(color: string): { hilt: THREE.Group; blade: THREE.Group
   // The blade: a white-hot core in a coloured glow, each with a rounded tip. Scaled along y to ignite.
   const blade = new THREE.Group();
   blade.position.y = 0.25;
-  const core = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-  const aura = additive(color, 0.55);
+  const core = new THREE.MeshBasicMaterial({ color: demon ? '#1a0207' : '#ffffff' });
+  const aura = additive(color, demon ? 0.7 : 0.55);
+  if (demon) {
+    const tooth = new THREE.ConeGeometry(0.045, 0.2, 4);
+    const teeth: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 6; i++) {
+      const y = BLADE_LENGTH * (0.16 + i * 0.13);
+      teeth.push(tooth.clone().rotateZ(-0.9).translate(0.09, y, 0));
+    }
+    const edge = part(mergeGeometries(teeth)!, additive('#ff6a74', 0.9));
+    edge.renderOrder = 4;
+    blade.add(edge);
+  }
   blade.add(part(new THREE.CylinderGeometry(0.032, 0.036, BLADE_LENGTH, 10).translate(0, BLADE_LENGTH / 2, 0), core));
   blade.add(part(new THREE.SphereGeometry(0.032, 10, 6), core, 0, BLADE_LENGTH, 0));
   const outer = part(new THREE.CylinderGeometry(0.1, 0.11, BLADE_LENGTH + 0.06, 12, 1, true).translate(0, BLADE_LENGTH / 2, 0), aura);

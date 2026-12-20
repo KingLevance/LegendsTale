@@ -8,7 +8,8 @@ import { makeBattleSim, Sim, step } from '../sim';
 
 const ALL = Object.keys(SPELLS) as SpellId[];
 /** The second book (spells2.ts): everything after the first fifteen. */
-const BOOK2 = ALL.slice(15);
+const BOOK2 = ALL.slice(15, 47);
+const BOOK3 = ALL.slice(47);
 const knows = (id: SpellId): Loadout => ({ staff: 'wand', robe: 'traveler', spells: [id, 'frostnova', 'spark'] });
 const stats = battleStats({ level: 1, loadout: knows('firebolt') });
 
@@ -50,7 +51,7 @@ describe('the spells', () => {
     for (const n of Object.values(by)) expect(n).toBe(4);
   });
 
-  it.each(BOOK2.filter((id) => SPELLS[id].kind !== 'heal' && SPELLS[id].kind !== 'ward'))('%s: hurts the foes it is thrown at, about as much as it says', (id) => {
+  it.each([...BOOK2, ...BOOK3].filter((id) => SPELLS[id].kind !== 'heal' && SPELLS[id].kind !== 'ward'))('%s: hurts the foes it is thrown at, about as much as it says', (id) => {
     const { sim, foes } = knot(8);
     cast(sim, id);
     // (A volley's worth is each missile's, and they may all find the same mark.)
@@ -61,6 +62,10 @@ describe('the spells', () => {
     expect(most).toBeLessThan(worth * 2.2);
     expect(taken(foes)).toBeGreaterThan(worth * 0.9);
     expect(sim.acts?.length ?? 0).toBe(0);
+  });
+
+  it('the third book holds Rend Reality, Genesis and Crescent Gale', () => {
+    expect(BOOK3).toEqual(['riftrend', 'genesis', 'galecrescent']);
   });
 
   it('Lightning Step puts you on the far side of them', () => {

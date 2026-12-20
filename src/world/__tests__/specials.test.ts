@@ -55,6 +55,7 @@ describe('special moves', () => {
     ['manasword', 'severance'],
     ['spiritchains', 'fetters'],
     ['reaper', 'harvest'],
+    ['demonblade', 'bloodeclipse'],
     ['titanfists', 'barrage'],
     ['dawnbow', 'dawnrain'],
     ['skypiercer', 'heavenfall'],

@@ -257,6 +257,9 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   graspingdark: { clip: 'Spellcast_Long', time: 1.2 },
   nightpiercer: { clip: 'Throw', time: 0.7 },
   eclipse: { clip: 'Spellcast_Raise', time: 1.6 },
+  riftrend: { clip: '1H_Melee_Attack_Slice_Diagonal', time: 0.5 },
+  genesis: { clip: 'Spellcast_Raise', time: 1.4 },
+  galecrescent: { clip: 'Spellcast_Shoot', time: 0.35 },
   reaperstoll: { clip: 'Spellcast_Raise', time: 1 },
   dawnlances: { clip: 'Spellcast_Raise', time: 1.1 },
   sanctuary: { clip: 'Spellcast_Long', time: 1.4 },
@@ -478,6 +481,7 @@ export class WorldScene {
   private introYaw = 0;
   /** The middle of the fight it's on. */
   private introPair = new THREE.Vector3();
+  private cutLook = new THREE.Vector3();
   private introDt = 0;
   private introLook = new THREE.Vector3();
   private tmp3 = new THREE.Vector3();
@@ -733,7 +737,7 @@ export class WorldScene {
     this.weaponShown = shown;
     if (gear.color) this.bladeColor.set(gear.color);
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
-    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, trim: gear.trim, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) }, () => wizardRig(this.geo, look.robe, look.orb));
+    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) }, () => wizardRig(this.geo, look.robe, look.orb));
     this.heroHead = undefined;
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
     this.book = null;
@@ -1600,6 +1604,14 @@ export class WorldScene {
         const r = v.body.root.position;
         if (uid === sim.witness || uid === foeUid) continue;
         if (Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < 1.8 || (this.introSky < 0.5 && this.inShot(cam.position, this.introPair, r))) v.body.root.visible = false;
+      }
+    if (cut)
+      for (const [uid, v] of this.units) {
+        // Likewise in a special move: nobody but those caught in it right up against the lens or between it and what
+        // it's on (in a crowd the close shots would be all shoulders).
+        if (cut.victims.some((c) => c.u.uid === uid)) continue;
+        const r = v.body.root.position;
+        if (Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < 2.2 || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), r)) v.body.root.visible = false;
       }
     if (this.introWeight > 0.15 && sim.witness !== null) {
       const v = this.units.get(sim.witness);

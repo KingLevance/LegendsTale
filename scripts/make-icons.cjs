@@ -17,6 +17,8 @@ const BG = {
   wind: ['#c8ffe8', '#2fb88a', '#0a4a3a'],
   shadow: ['#e8b0ff', '#8a2ac8', '#2a0a4a'],
   light: ['#fff8d8', '#e8b040', '#7a4a08'],
+  blood: ['#ffb0b8', '#d81a30', '#3a0208'],
+  genesis: ['#fff0c0', '#9a5aff', '#1c0a4a'],
 };
 
 const FLAME = 'M50 12 C58 28 76 38 74 60 C73 76 61 88 50 88 C39 88 27 76 26 60 C25 47 35 42 37 29 C44 35 46 40 46 47 C52 38 53 25 50 12 Z';
@@ -79,6 +81,9 @@ const ICONS = {
   starfall: ['light', `<path d="M34 42 L41 59 L59 61 L45 73 L49 91 L34 81 L19 91 L23 73 L9 61 L27 59 Z"/><path d="M50 44 L92 4 M62 62 L98 30 M36 32 L66 4" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/><path d="M82 60 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/>`],
   halo: ['light', `<ellipse cx="50" cy="16" rx="24" ry="8" fill="none" stroke="#fff" stroke-width="7"/>${['', 'translate(100 0) scale(-1 1)'].map((tf) => `<path transform="${tf}" d="M47 42 C36 30 16 30 2 44 C12 46 17 52 19 60 C25 58 30 62 32 70 C38 66 44 68 47 78 Z"/>`).join('')}<circle cx="50" cy="40" r="8"/><path d="M44 50 H56 L60 92 H40 Z"/>`],
   // --- Controls
+  riftrend: ['blood', `<path d="M10 78 L90 22 L94 28 L16 84 Z"/><path d="M50 50 C40 38 30 36 22 40 M50 50 C62 62 72 64 80 60 M50 50 L40 74 M50 50 L62 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/><path d="M38 60 C44 46 56 40 64 40 C58 54 46 60 38 60 Z" fill="#3a0208"/>`],
+  genesis: ['genesis', `<path d="M50 4 L57 43 L96 50 L57 57 L50 96 L43 57 L4 50 L43 43 Z"/><circle cx="50" cy="50" r="10" fill="#9a5aff"/>${[...Array(5).keys()].map((i) => `<path d="M${18 + i * 16} 70 l-6 22" stroke="#ffd66a" stroke-width="5" stroke-linecap="round"/>`).join('')}`],
+  galecrescent: ['wind', `<path d="M14 50 C14 26 34 10 58 12 C40 18 28 32 28 50 C28 68 42 82 62 86 C36 92 14 74 14 50 Z"/><path d="M86 50 C86 66 74 78 58 80 C68 74 74 64 74 52 C74 38 64 26 50 24 C70 22 86 34 86 50 Z" opacity=".8"/>`],
   staff: ['steel', `<path d="M26 92 L20 86 L62 34 L70 40 Z"/><circle cx="72" cy="26" r="17"/><circle cx="72" cy="26" r="8" fill="#7fe0ff"/>`],
   grimoire: ['steel', `<path d="M50 28 C40 18 24 16 10 20 V78 C24 74 40 76 50 86 C60 76 76 74 90 78 V20 C76 16 60 18 50 28 Z"/><path d="M50 30 V84" stroke="#4a45a8" stroke-width="4"/><path d="M20 36 h20 M20 48 h20 M20 60 h20 M60 36 h20 M60 48 h20 M60 60 h20" stroke="#4a45a8" stroke-width="4" stroke-linecap="round" opacity=".6"/>`],
   sword: ['steel', `<path d="M86 8 L90 14 L44 66 L34 56 Z" fill="#7fe0ff"/><path d="M86 8 L40 60 L34 56 Z"/><path d="M22 52 L48 78 L42 84 L16 58 Z"/><path d="M30 70 L16 84 L22 90 L36 76 Z"/>`],

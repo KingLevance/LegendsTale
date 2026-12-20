@@ -77,6 +77,12 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   and strikes shared out over a crowd (`share`). A new spell needs: its id in `SpellId`, a row in `SPELLS`, an Act of
   that id, a `CAST` clip in `scene.ts`, and an icon (`scripts/make-icons.cjs`, registered in `src/ui/Icon.tsx`).
   `spells.test.ts` holds each one to roughly its listed worth, so a retune that doubles a spell fails there.
+  A third book (Rend Reality, Genesis, Crescent Gale) is in `src/world/spells3.ts`; add new spells there, after the
+  second book's thirty-two (the test slices the books by position).
+- A weapon can name its own special move with `StaffDef.special` (the Demon Sword's `bloodeclipse`), over the one its
+  kind and element would give. The Demon Sword's wings are `crystalWings` in `characters.ts` (`opts.demon`), on the
+  chest bone; a +x half is swept back by a positive turn about y. A dark chain prop (lightness under 0.2) is drawn as a
+  claw of shadow in a glow of its own hue, not paled to white.
 - Soldiers' fights are exchanges (see `openAttack`, `foresee`, `strike` and `answer` in `sim.ts`): what the one struck
   at will do (take it, parry, hop back) is settled as the blow starts (`fate`), so both can act it out; blows chain
   (`chain`, `swing`), a heavy one floors (`down`), and nobody starts a swing into one already coming at him. The

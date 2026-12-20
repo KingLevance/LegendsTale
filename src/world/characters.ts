@@ -415,6 +415,47 @@ export interface CharacterOpts {
   /** Overall size (the sim's unit scale). */
   scale?: number;
   seed?: number;
+  /** The hero only: a demon's sword (a black blade with teeth of crystal) and wings of red crystal at the back. */
+  demon?: boolean;
+}
+
+/** Wings of red crystal: on each side a fan of long shards out of the shoulder blades, each a glowing core in a
+    softer glow. One drawing for both glows and one for both cores; they're turned by the caller (a slow beat). */
+function crystalWings(color: string): { group: THREE.Group; left: THREE.Group; right: THREE.Group } {
+  const group = new THREE.Group();
+  const shard = new THREE.OctahedronGeometry(1, 0);
+  const halves: THREE.Group[] = [];
+  const glowMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+  const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.45) });
+  for (const side of [1, -1]) {
+    const half = new THREE.Group();
+    const glows: THREE.BufferGeometry[] = [];
+    const cores: THREE.BufferGeometry[] = [];
+    // (A leading spar goes up and out from the shoulder blade; seven blades hang off it like a bat's fingers, the first
+    // swept up along it and the last pointing down and out, the middle ones longest, so the half reads as a wing from
+    // in front as well as behind.)
+    const add = (rx: number, ry: number, a: number, len: number, w: number, back: number) => {
+      const m = new THREE.Matrix4().makeTranslation(rx, ry, 0).multiply(new THREE.Matrix4().makeRotationZ(-side * a)).multiply(new THREE.Matrix4().makeRotationX(-back)).multiply(new THREE.Matrix4().makeTranslation(0, len * 0.5, 0));
+      glows.push(shard.clone().scale(w, len * 0.5, w * 0.45).applyMatrix4(m));
+      cores.push(shard.clone().scale(w * 0.4, len * 0.46, w * 0.2).applyMatrix4(m));
+    };
+    const spar = 0.95;
+    const sa = 0.95;
+    add(0, 0, sa, spar * 1.25, 0.09, 0.25);
+    for (let i = 0; i < 7; i++) {
+      const k = i / 6;
+      const along = spar * (0.25 + 0.75 * k);
+      add(side * Math.sin(sa) * along, Math.cos(sa) * along, 1.05 + k * 1.35, 0.55 + 0.6 * Math.sin(Math.PI * (0.15 + 0.7 * k)), 0.085, 0.3 + 0.1 * k);
+    }
+    const g = new THREE.Mesh(mergeGeometries(glows)!, glowMat);
+    const c = new THREE.Mesh(mergeGeometries(cores)!, coreMat);
+    g.renderOrder = 4;
+    half.add(g, c);
+    half.position.x = side * 0.08;
+    halves.push(half);
+    group.add(half);
+  }
+  return { group, left: halves[0], right: halves[1] };
 }
 
 const BASE_SPEED = { walk: 2.6, run: 5.6 };
@@ -557,6 +598,24 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   }
   let lift = 0;
   let flutter = (opts.seed ?? 0) % 6.28;
+  // A demon's wings, out of the back of the chest (whose y runs up the spine and z out of the front), at the figure's
+  // own size whatever the bone's.
+  let wings: ReturnType<typeof crystalWings> | null = null;
+  const chest = opts.demon ? body.getObjectByName('chest') : undefined;
+  if (chest) {
+    wings = crystalWings(opts.blade ?? '#ff2438');
+    root.updateMatrixWorld(true);
+    const ws = new THREE.Vector3();
+    const rs = new THREE.Vector3();
+    chest.getWorldScale(ws);
+    root.getWorldScale(rs);
+    const f = rs.x / (ws.x || 1);
+    wings.group.scale.setScalar(f);
+    wings.group.scale.multiplyScalar(1.15);
+    wings.group.position.set(0, 0.02 * f, -0.24 * f);
+    chest.add(wings.group);
+  }
+  let beat = 0;
 
   // Weapons in hand.
   const right = body.getObjectByName('handslotr');
@@ -777,6 +836,14 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       chains?.update(dt);
       gun?.update(dt);
+      if (wings) {
+        // A slow beat, quicker and wider in the air.
+        beat += dt * (base === 'Jump_Idle' ? 6 : 1.6);
+        const open = (base === 'Jump_Idle' ? 0.32 : 0.1) * Math.sin(beat);
+        // (The +x half is swept back by turning it positively about y, the -x half negatively.)
+        wings.left.rotation.y = 0.35 + open;
+        wings.right.rotation.y = -0.35 - open;
+      }
     },
     kick(delay) {
       gun?.kick(delay);
@@ -1589,7 +1656,7 @@ function weaponsFor(kind: CharacterKind, opts: CharacterOpts): Held {
     case 'mage': {
       if (opts.weapon === 'none') return {};
       if (opts.weapon === 'sword') {
-        const { hilt, blade } = makeHilt(opts.blade ?? '#4fd8ff');
+        const { hilt, blade } = makeHilt(opts.blade ?? '#4fd8ff', opts.demon);
         return { right: hilt, blade };
       }
       const arms = armsFor(opts);
