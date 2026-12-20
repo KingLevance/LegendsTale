@@ -85,13 +85,11 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   `beginCut(..., spell = true)` like a special move (the banner says GREAT SPELL; the surge meter is untouched). A big
   spell belongs here: seen from the gameplay camera, behind the caster, it reads as small and cheap however much is
   drawn. A quick, cheap spell cast every few seconds (Crescent Gale) stays an Act so it never stops the world.
-- Reference clips set the bar, not the script. Take from one how long it runs, how often it cuts, how much the caster
-  moves and how much happens before the payoff; then write a scene of this game's own: its own creature or device, its
-  own beats, its own shots. Don't track another work's scene shot for shot with our characters swapped in, and don't
-  rebuild a known character's signature attack under another name. What makes a move read as expensive: the caster in
-  it from first to last and moving (`stand` every frame: a run, a leap, a ride, a walk away), a camera cut for every
-  beat, at least two close shots with `key`, the foe thrown about rather than standing, and `apart()` so nothing
-  wanders through. Eight or nine seconds is right for a great move. Capture every new scene (see below) and look at
+- Reference clips are the script. When the user gives a clip for a move, match it frame by frame: the same length, the
+  same beats in the same order and timing, the same choreography and camera cuts. Pull a 3–4 fps sheet of the clip, write
+  the beat list with times, and code to it. Use this game's own characters, creatures, effects and names: never a
+  borrowed name, and no copied characters (no fox beast or anything like it; use the lion, titan, giant, serpent and
+  other props here). `camAt`'s 7th argument is a field-of-view offset added to the base 62°, not degrees. Capture every new scene (see below) and look at
   the sheet before shipping: props near the lens fill the frame, and every per-frame `light` competes with `key`.
   The scenes live in `moves5.ts` to `moves7.ts` (weapons) and `spellcuts3.ts` to `spellcuts6.ts` (spells).
 - What those scripts lean on (cutaway.ts): the caster is moved every frame with `stand` and can be tipped with

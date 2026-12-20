@@ -1,8 +1,8 @@
 /* The great spells, second telling (see spellcuts3.ts): Gravemoon, Skyfang Drake and Abyss Orbs, each a long scene of
    this game's own making with the caster in it throughout. */
-import { act, apart, AX, AZ, beats, bolt, camAt, card, chip, clamp01, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, punch, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, vx, vz, X, Z } from './cutaway';
-import { boom, defineMove, gather, gy, hitFx, onMe, shock, shoulder, wham } from './moves';
-import { fires, floor, jolt, strike } from './spells';
+import { act, apart, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
+import { defineMove, gy, hitFx, wham } from './moves';
+import { fires, floor, jolt } from './spells';
 
 const TAU = Math.PI * 2;
 const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];

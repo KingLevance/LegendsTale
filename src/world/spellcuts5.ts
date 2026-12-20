@@ -370,7 +370,7 @@ function hundredpalms() {
     card({ tile: 'flare', x: hx - sx * 0.3, y, z: hz - cz * 0.3, size, life: 0.12, hot: 1, color: PALM_CORE });
     card({ tile: 'ring', x: hx - sx * 0.3, y, z: hz - cz * 0.3, size: size * 0.5, grow: 2.2, life: 0.18, hot: 1, color: PALM });
     sparks(hx, y, hz, 5, 4, { life: 0.3, size: 0.18, color: PALM_CORE, fadeTo: PALM, gravity: 0, drag: 2 });
-    if (f0) chip(f0, 0.012);
+    if (f0 && k % 4 === 0) chip(f0, 0.04);
     sound(k % 3 ? 'hit' : 'hit_spell', fx, fz, 90, 0.8);
   };
   if (on(0)) {

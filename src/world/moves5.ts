@@ -2,9 +2,8 @@
    which the caster rides a titan's brow up out of the earth and brings a fist of rock down with a swing of the staff;
    and Heavenpiercer (the Dawnstring Bow), in which one arrow opens three rings in the sky and a second is sent
    through them. See moves.ts for how a move reads. */
-import { act, apart, AX, AZ, beats, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, punch, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, vx, vz, X, Z } from './cutaway';
-import { boom, defineMove, gather, gy, hitFx, onMe, shock, shoulder, wham } from './moves';
-import { floor } from './spells';
+import { act, apart, beats, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
+import { defineMove, gy, hitFx } from './moves';
 
 const TAU = Math.PI * 2;
 const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];
@@ -16,8 +15,6 @@ const AMBER = '#ffb347';
 const AMBER_CORE = '#fff0c8';
 const LOAM = '#140c04';
 
-/** Dust and grit thrown up. */
-const grit = (x: number, y: number, z: number, n: number, speed: number) => sparks(x, y, z, n, speed, { life: 1, size: 0.3, color: '#c9b08a', fadeTo: '#5a4630', gravity: 14, drag: 0.6 });
 /** Rocks thrown out of a point. */
 function rocks(x: number, y: number, z: number, n: number, speed: number, salt: number) {
   for (let i = 0; i < n; i++) {
@@ -50,7 +47,6 @@ function colossus() {
   const K7 = 6.33; // the wide shot: light gathers in its jaws
   const K8 = 8.67; // spikes of light rain down
   const K9 = 10.0; // the jaws loose
-  const K10 = 10.33; // the caster before the firestorm
   const K11 = 12.0; // the foe in it
   const K12 = 13.33; // white
   const K13 = 14.0; // dust and falling rock
@@ -226,12 +222,8 @@ defineMove('colossus', 'Colossus', colossus, 15.3, 20, 8);
 // ---------------------------------------------------------------------------------------------------------------------
 // Dawnstring Bow: Heavenpiercer.
 
-const DAWN = '#ffd76a';
-const DAWN_CORE = '#fff6d8';
 const NIGHT = '#0c0a14';
 
-/** Motes of light shaken loose. */
-const motes = (x: number, y: number, z: number, n: number, speed = 3) => sparks(x, y, z, n, speed, { life: 0.9, size: 0.24, color: DAWN_CORE, fadeTo: DAWN, gravity: 2, drag: 1 });
 
 const VIOLET_A = '#b06aff';
 const VIOLET_A_CORE = '#f2e4ff';

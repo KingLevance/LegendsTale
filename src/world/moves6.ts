@@ -1,9 +1,9 @@
 /* Stormfang (the Twin Fangs) told again at length, as a scene of this game's own making: the knives thrown up to
    catch the lightning, six cuts through the foe faster than sight that draw a star on the ground, and the star paid
    out all at once when the blades are crossed. See moves.ts for how a move reads. */
-import { act, apart, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, vx, vz } from './cutaway';
-import { defineMove, gy, hitFx, shock, wham } from './moves';
-import { floor, jolt, strike } from './spells';
+import { act, apart, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up } from './cutaway';
+import { defineMove, hitFx, wham } from './moves';
+import { jolt } from './spells';
 
 const TAU = Math.PI * 2;
 const FANG = '#3fd0ff';
@@ -24,7 +24,6 @@ const arcs = (x: number, y: number, z: number, n: number, speed = 7) => sparks(x
 function stormfang() {
   const c = st.c;
   const t = st.t;
-  const g = gy();
   c.color = FANG;
   c.core = FANG_CORE;
   const F1 = 0.6; // thrown
@@ -51,7 +50,7 @@ function stormfang() {
   const cz = Math.cos(c.yaw);
   const qx = cz;
   const qz = -sx;
-  const f0 = st.c.victims[0] as CutVictim | undefined;
+  const f0 = V(0);
   const fx = f0 ? f0.hx : c.ax;
   const fz = f0 ? f0.hz : c.az;
   const gF = ground(fx, fz);

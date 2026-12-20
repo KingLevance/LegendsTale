@@ -37,7 +37,7 @@ function play(sim: Sim, l: Loadout, foes: Unit[]) {
   let frames = 0;
   let fellEarly = false;
   const hp0 = sim.player.hp;
-  while (sim.cut && frames < 400) {
+  while (sim.cut && frames < 1200) {
     step(sim, makeInput(), stats, l, 1 / 30);
     if (!cut.total && foes.some((u) => u.state === 'dead')) fellEarly = true;
     frames++;

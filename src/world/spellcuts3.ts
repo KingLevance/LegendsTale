@@ -1,8 +1,8 @@
 /* The great spells, second telling: Tidewyrm and Black Pyre as long scenes of their own making, with the caster in
    them from first to last (see spellcuts.ts for how a spell cut reads). Nothing here follows anyone else's scene: the
    beats, the creatures and the shots are this game's. */
-import { act, apart, AX, AZ, beats, camAt, card, chip, clamp01, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, punch, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, vx, vz, X, Z } from './cutaway';
-import { defineMove, gather, gy, hitFx, onMe, shock, shoulder, wham } from './moves';
+import { act, apart, beats, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, lerp, light, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
+import { defineMove, gy, hitFx, wham } from './moves';
 import { floor } from './spells';
 
 const TAU = Math.PI * 2;

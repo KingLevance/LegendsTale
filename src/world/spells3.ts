@@ -25,7 +25,7 @@ function follow(until: number) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Crescent Gale (wind).
 
-defineAct('galecrescent', 1.1, () => {
+defineAct('galecrescent', 2.0, () => {
   const c = st.c;
   follow(0.15);
   const x = c.ax;
@@ -36,9 +36,11 @@ defineAct('galecrescent', 1.1, () => {
     kick(1);
     sound('swing', st.p.x, st.p.z, 60, 1);
   }
-  // Twice round: a crescent of wind laid round them, turning fast, dust thrown off it, and a cut.
+  // Timed to its reference: a glint on the mark, a crescent wrapped round at 0.45 s, dust; the second, with a star
+  // glint, at 0.95 s; dust and sparks, and it's gone by 1.7 s.
+  if (on(0.05)) card({ tile: 'glint', x, y: y + 1.2, z, size: 1.2, grow: 1.3, life: 0.3, face: 'camera', hot: 1, color: c.core });
   for (let i = 0; i < 2; i++) {
-    const t0 = 0.12 + i * 0.36;
+    const t0 = 0.45 + i * 0.5;
     if (!on(t0)) continue;
     const rot = rnd(i, c.key) * TAU;
     st.kit.blast(x, y + 0.5, z, r, pw() * 0.5, 0.6, true);
@@ -48,7 +50,8 @@ defineAct('galecrescent', 1.1, () => {
     card({ tile: 'twirl', x, y: y + 1.1, z, size: r * 1.5, grow: 1.3, life: 0.3, rot, spin: -10, hot: 0.9 });
     card({ tile: 'crescent', x, y: y + 1.1, z, size: r * 1.4, stretch: 1.5, grow: 1.2, life: 0.22, face: 'yaw', yaw: c.yaw + Math.PI / 2, rot: i ? -0.5 : 0.5, hot: 1, hold: 0.3 });
     card({ tile: 'puffRing', x, y: y + 0.15, z, size: r * 0.6, grow: 3, life: 0.6, face: 'ground', smoke: true, color: '#b9c4b0', alpha: 0.6 });
-    sparks(x, y + 1, z, 16, 9, { life: 0.4, size: 0.24, color: c.core, fadeTo: c.color, drag: 3 }, true);
+    sparks(x, y + 1, z, 16, 9, { life: 0.6, size: 0.24, color: c.core, fadeTo: c.color, drag: 3 }, true);
+    if (i) card({ tile: 'star', x, y: y + 1.3, z, size: r * 0.9, grow: 1.4, life: 0.25, face: 'camera', hot: 1, color: '#ffffff' });
     shake(0.25 * felt(x, z));
     sound(i ? 'swing_heavy' : 'swing', x, z, 60, 0.9);
     sound('hit_magic', x, z, 60, 0.6);

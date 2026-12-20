@@ -1,8 +1,8 @@
 /* The great spells, second telling (see spellcuts3.ts): Skyfall Spiral, Twin Thunderfangs and Genesis, each a scene
    of this game's own making with the caster in it throughout. */
-import { act, apart, AX, AZ, beats, bolt, camAt, card, chip, clamp01, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, punch, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, vx, vz, X, Z } from './cutaway';
-import { defineMove, gather, gy, hitFx, onMe, shock, shoulder, wham } from './moves';
-import { floor, jolt, strike } from './spells';
+import { act, apart, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
+import { defineMove, gy, hitFx, wham } from './moves';
+import { floor, jolt } from './spells';
 
 const TAU = Math.PI * 2;
 const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];
@@ -530,161 +530,200 @@ const GOLD_CORE = '#fff4c8';
 const BEFORE = '#04030c';
 
 /**
- * Genesis. In one open hand, a mote of night; in the other, a mote of day. The caster lets them go. They rise turning
- * about each other, faster and closer, over the foe's heads, and the sky goes out round them until there is nothing
- * lit but the two of them and the caster watching. They touch. A held breath of nothing; a seed of white. Then the
- * first morning: a line of light opens at the edge of the field and crosses it like a tide, and where it has passed
- * the ground is green and gold and those it caught are carried up in it. The caster stands in it with a hand out.
+ * Genesis, cut to its reference beat for beat (36 s). Violet flares whip round the caster; an orb leaves them and
+ * climbs, a sigil turning on the ground below it, and hangs over the horizon. Two rings cross through it and it goes
+ * off white across the sky; the white draws in to a violet cloud of stars that hangs there; it turns to gold, burning,
+ * and lets a column of gold down onto the foe: a great four-pointed star bursts on the ground with them in it. They're
+ * thrown up through the sky; far up in the dark they're a star themselves. The star bursts; gold streamers open out
+ * of it, wider and wider, and come down: a rain of golden meteors over the whole field. The caster stands under it,
+ * the star above them.
  */
 function genesis() {
   const c = st.c;
   const t = st.t;
-  const g = gy();
-  c.color = GOLD;
-  c.core = GOLD_CORE;
-  const E1 = 1.1; // let go
-  const E2 = 3.6; // they touch
-  const E3 = 4.3; // the seed
-  const E4 = 4.7; // the first morning: the line opens
-  const E5 = 6.1; // it has crossed
+  c.color = VIOLET;
+  c.core = VIOLET_CORE;
+  const N1 = 1.9; // the orb climbs
+  const N2 = 3.4; // it hangs over the horizon
+  const N3 = 6.4; // two rings cross through it
+  const N4 = 7.0; // white across the sky
+  const N5 = 9.5; // drawn in to a violet cloud
+  const N6 = 13.5; // it turns gold
+  const N7 = 15.5; // the column comes down
+  const N8 = 16.0; // the star bursts on the ground
+  const N9 = 20.0; // the foe thrown up
+  const N10 = 21.0; // far up, a star
+  const N11 = 24.0; // the star bursts
+  const N12 = 25.0; // streamers open out
+  const N13 = 30.0; // the meteor rain
+  const N14 = 34.5; // the foe drops
+  const N15 = 35.0; // the caster under it
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
+  const qx = cz;
+  const qz = -sx;
+  const f0 = V(0);
+  const fx = f0 ? f0.hx : c.ax;
+  const fz = f0 ? f0.hz : c.az;
+  const gF = ground(fx, fz);
   const g0 = ground(c.px, c.pz);
-  const HI = g + 11;
-  dark(t < E4 ? lerp(0.5, 0.96, sm(seg(E1, E2))) * sm(seg(0, 0.5)) : 0.96 * (1 - seg(E4, E5 + 0.4)), BEFORE);
-  if (t > 0.25 && t < c.dur - 0.4) apart();
+  const SY = gF + 22; // the orb's height
+  const STAR = gF + 70; // where the foe ends up
+  dark(t < N15 ? 0.85 * sm(seg(0, 1)) : 0.85 * (1 - seg(N15, c.dur)), BEFORE);
+  if (t > 0.2 && t < c.dur - 0.3) apart();
+  solo(f0);
+  slow(0.03);
   stand(c.px, c.pz, c.yaw);
-  const hand = (s: number) => ({ x: c.px + cz * s * 0.55 + sx * 0.4, y: up(0.66), z: c.pz - sx * s * 0.55 + cz * 0.4 });
-  // The two motes: in the hands; then up and over, turning about each other, closer and faster.
-  const k = sm(seg(E1, E2 - 0.5));
-  const spin = seg(E1, E2);
-  const ang = spin * spin * 26;
-  const gap = lerp(1.1, 3.6, Math.sin(clamp01(k * 1.4) * Math.PI)) * (1 - easeIn(seg(E2 - 1, E2)));
-  const mx = lerp(c.px + sx * 0.4, c.ax, k);
-  const mz = lerp(c.pz + cz * 0.4, c.az, k);
-  const my = lerp(up(0.66), HI, k);
-  const mote = (s: number) => (t < E1 ? hand(s) : { x: mx + Math.sin(ang) * gap * s * 0.5 * cz + Math.cos(ang) * 0, y: my + Math.cos(ang) * gap * s * 0.35, z: mz - Math.sin(ang) * gap * s * 0.5 * sx });
-  if (t < E2) {
-    const a = mote(1);
-    const b = mote(-1);
-    prop(0, 'void', a.x, a.y, a.z, t < E1 ? 0.2 : 0.2 + 0.5 * k, clamp01(seg(0.15, 0.45)), VIOLET);
-    prop(1, 'orb', b.x, b.y, b.z, t < E1 ? 0.22 : 0.22 + 0.55 * k, clamp01(seg(0.3, 0.6)), GOLD);
-    light(b.x, b.y, b.z, 3, 8, 0.08, GOLD);
-    if (t > E1 && Math.floor(t * 30) % 2 === 0) {
-      sparks(a.x, a.y, a.z, 1, 0.5, { life: 0.7, size: 0.2, color: VIOLET_CORE, fadeTo: VIOLET, drag: 2 });
-      sparks(b.x, b.y, b.z, 1, 0.5, { life: 0.7, size: 0.2, color: GOLD_CORE, fadeTo: GOLD, drag: 2 });
-    }
-  }
-  if (on(0)) {
-    act('Spellcasting', E1, true);
-    sound('gather', c.px, c.pz, 70, 1);
-  }
-  if (on(E1)) {
-    act('Spellcast_Raise', E2 - E1, true);
-    sound('shimmer', c.px, c.pz, 80, 1);
-  }
-  // Stars come out as the sky goes.
-  if (t > E1 + 0.6 && t < E2) beats(E1 + 0.6, E2, 40, (i) => {
-    const a = rnd(i, 1) * TAU;
-    const d = 8 + rnd(i, 2) * 26;
-    card({ tile: 'star', x: c.ax + Math.sin(a) * d, y: g + 10 + rnd(i, 3) * 20, z: c.az + Math.cos(a) * d, size: 0.5 + rnd(i, 4) * 0.7, life: E3 - st.t, hot: 1, color: i % 3 ? VIOLET_CORE : GOLD_CORE, alpha: 0.9 });
-  });
-  if (t > E2 - 1 && t < E2) {
-    gather(c.ax, HI, c.az, 10, 2, 0.25, Math.floor(t * 30), VIOLET);
-    shake(0.2 * seg(E2 - 1, E2));
-  }
-  if (on(E2)) {
-    flash(0.25);
-    sound('blink', c.ax, c.az, 120, 1);
-    act('Idle', 1, true);
-  }
-  // The seed.
-  if (t >= E3 && t < E4 + 0.3) prop(2, 'orb', c.ax, HI, c.az, 0.3 + 1.4 * easeOut(seg(E3, E4)) + 20 * easeIn(seg(E4, E4 + 0.3)), 1 - seg(E4 + 0.1, E4 + 0.3), '#ffffff');
-  if (on(E3)) {
-    card({ tile: 'flare', x: c.ax, y: HI, z: c.az, size: 6, life: 0.5, hot: 1, color: '#ffffff' });
-    each((v) => chip(v, 0.1));
-    sound('charge', c.ax, c.az, 120, 1);
-  }
-  // The first morning: a line of light across the field, from beyond the foe to past the caster.
-  const FAR = 16;
-  const tide = lerp(FAR, -Math.max(8, Math.hypot(c.ax - c.px, c.az - c.pz) + 5), sm(seg(E4, E5)));
-  if (on(E4)) {
-    wham(1.2, GOLD_CORE);
-    act('Spellcast_Shoot', 1.2, true);
-    sound('cast_light', c.ax, c.az, 130, 1);
-    sound('rumble', c.ax, c.az, 130, 0.8);
-  }
-  if (t > E4 && t < E5) {
-    const lx = AX(tide);
-    const lz = AZ(tide);
-    prop(3, 'beam', lx + cz * 30, ground(lx, lz) + 0.6, lz - sx * 30, 1.4, 1, GOLD_CORE).tx = lx - cz * 30;
-    const b = st.c.props[3];
-    b.ty = ground(lx, lz) + 0.6;
-    b.tz = lz + sx * 30;
-    beats(E4, E5, 44, (i) => {
-      const o = (rnd(i, 5) - 0.5) * 34;
-      const x = lx + cz * o;
-      const z = lz - sx * o;
-      card({ tile: 'column', x, y: ground(x, z), z, size: 2.6, tall: 3.5 + rnd(i, 6) * 3, grow: 1.2, life: 0.6, face: 'stand', hot: 1, color: i % 2 ? GOLD : GOLD_CORE });
-      floor('flare', x, z, 7, 1.4, { color: i % 3 ? '#b8ff8a' : GOLD, hot: 0.6, alpha: 0.6 });
-      sparks(x, ground(x, z) + 0.3, z, 6, 3, { life: 1.4, size: 0.24, color: i % 2 ? '#c8ff9a' : GOLD_CORE, fadeTo: GOLD, gravity: -3, drag: 1 });
-    });
-    light(lx, ground(lx, lz) + 3, lz, 14, 40, 0.08, GOLD);
-    shake(0.35);
-  }
-  // Those caught: held; taken up as it reaches them; set down hard when it's gone by.
+  const px = st.p.x;
+  const pz = st.p.z;
+  const fy = t < N9 ? gF + (t > N8 ? 1.4 : 0) : t < N14 ? lerp(gF + 1.4, STAR, easeOut(seg(N9, N10))) : lerp(STAR, gF, easeIn(seg(N14, c.dur)));
   each((v, i) => {
-    const d = (v.hx - c.ax) * sx + (v.hz - c.az) * cz;
-    const reach = E4 + (E5 - E4) * clamp01((FAR - d) / (FAR + 13));
-    if (t < reach) hold(v, v.hx, v.hy, v.hz);
-    else if (t < E5 + 0.25) {
-      const k2 = easeOut(seg(reach, reach + 0.5));
-      hold(v, v.hx - sx * 2 * k2, v.hy + 4.5 * k2 + 0.4 * Math.sin(t * 5 + i), v.hz - cz * 2 * k2, false, (t - reach) * 4);
-    }
-    if (on(reach)) {
-      chip(v, 0.3);
-      hitFx(vx(v), midY(v), vz(v), 2.2, GOLD_CORE);
-      sound('hit_spell', vx(v), vz(v), 110, 0.9);
-    }
+    if (t >= N14) return;
+    if (i === 0) hold(v, fx, fy, fz, t > N8, t > N8 ? 2 : 0, t > N10 + 0.4 && t < N14 ? 0 : 1);
+    else hold(v, v.hx, v.hy, v.hz);
   });
-  if (on(E5 + 0.25)) {
-    wham(1.5, GOLD_CORE);
-    each((v, i) => {
-      finish(v, 0.7);
-      hitFx(vx(v), midY(v), vz(v), 3, GOLD_CORE);
-      fling(v, vx(v) + sx * 3, vz(v) + cz * 3, 5 + (i % 3) * 1.5, 7 + (i % 2) * 3, 0.1);
-    });
-    shock(c.ax, c.az, 44, 0.8, 0, GOLD_CORE);
-    shock(c.ax, c.az, 58, 1.1, 0.08, GOLD, 'puffRing');
-    crater(c.ax, c.az, 6);
-    sound('explosion', c.ax, c.az, 130, 0.9);
-    sound('finisher', c.ax, c.az, 130, 1);
+  // 0–1.9: violet flares whip round the caster.
+  if (on(0)) {
+    act('Spellcasting', N1, true);
+    sound('cast_dark', px, pz, 90, 1);
   }
-  // After: motes of gold rising off the whole field.
-  if (t > E5) beats(E5, c.dur, 18, (i) => {
-    const a = rnd(i, 21) * TAU;
-    const d = rnd(i, 22) * 16;
-    sparks(c.ax + Math.sin(a) * d, g + 0.3, c.az + Math.cos(a) * d, 8, 2, { life: 1.6, size: 0.24, color: GOLD_CORE, fadeTo: '#b8ff8a', gravity: -3, drag: 1 });
+  if (t < N1) for (let i = 0; i < 3; i++) {
+    const s = t * (5 + i) + i * 2.1;
+    ribbon(10 + i, px, up(0.6 + i * 0.3), pz, px + Math.cos(s) * (1.4 + i * 0.4), up(0.6 + i * 0.3), pz + Math.sin(s) * (1.4 + i * 0.4), 2.6, 0.35, 0.9 * (1 - seg(N1 - 0.3, N1)), i === 1 ? VIOLET_CORE : VIOLET, 0.3 * (i - 1), 1, 0.2);
+  }
+  // 1.9: the orb climbs; a sigil turns on the ground under where it hangs, until the column.
+  const orbK = easeOut(seg(N1, N2 + 0.6));
+  if (t > N1 && t < N3 + 0.3) {
+    const ox = lerp(px, fx, orbK);
+    const oz = lerp(pz, fz, orbK);
+    const oy = lerp(up(1.2), SY, orbK);
+    prop(0, 'orb', ox, oy, oz, 0.5 + 0.3 * orbK, 1, VIOLET);
+    card({ tile: 'flare', x: ox, y: oy, z: oz, size: 2.4, life: 0.06, face: 'camera', color: VIOLET_CORE, hot: 0.8 });
+  }
+  if (on(N1)) {
+    act('Spellcast_Shoot', 0.8, true);
+    sound('cast_whoosh', px, pz, 100, 1);
+  }
+  if (t > N1 && t < N8) prop(1, 'circle', fx, gF + 0.1, fz, 5, 0.8, t > N6 ? GOLD : VIOLET).h = 0;
+  // 6.4: two rings cross through it; 7.0 white across the sky; 9.5 drawn in to a violet cloud of stars.
+  if (t > N3 && t < N4 + 0.2) for (let i = 0; i < 2; i++) {
+    const a = (i ? 1 : -1) * 0.7 + t * 2;
+    ribbon(10 + i, fx, SY, fz, fx + qx * 4, SY, fz + qz * 4, TAU, 0.4, 1, VIOLET_CORE, Math.sin(a) * sx, Math.cos(a), Math.sin(a) * cz);
+  }
+  if (on(N3)) sound('shimmer', fx, fz, 160, 1);
+  if (on(N4)) {
+    flash(0.8);
+    shake(1);
+    sound('explosion', fx, fz, 170, 1);
+  }
+  if (t > N4 && t < N5 + 0.5) {
+    const shrink = seg(N5 - 0.5, N5 + 0.5);
+    for (let i = 0; i < 5; i++) card({ tile: 'puff', x: fx + qx * (i - 2) * 9 * (1 - 0.6 * shrink), y: SY, z: fz + qz * (i - 2) * 9 * (1 - 0.6 * shrink), size: 30 * (1 - 0.6 * shrink), life: 0.06, face: 'camera', color: '#ffffff', hot: 0.9 });
+    light(fx, SY, fz, 10, 60, 0.08, VIOLET_CORE);
+  }
+  // The violet (then golden) cloud, held.
+  if (t > N5 && t < N7 + 0.4) {
+    const gold = seg(N6, N6 + 0.4);
+    const a = 1 - seg(N7, N7 + 0.4);
+    if (Math.floor(t * 20) % 2 === 0) for (let i = 0; i < 3; i++) {
+      const j = Math.floor(t * 20) * 3 + i;
+      card({ tile: 'puff', x: fx + qx * (rnd(j, 1) - 0.5) * 20, y: SY + (rnd(j, 2) - 0.5) * 5, z: fz + qz * (rnd(j, 1) - 0.5) * 20, size: 9, life: 0.5, face: 'camera', color: gold > 0.5 ? '#3a2008' : '#120820', smoke: true, alpha: 0.9 * a });
+    }
+    card({ tile: 'flare', x: fx, y: SY, z: fz, size: 20, stretch: 2.2, life: 0.06, face: 'camera', color: gold > 0.5 ? GOLD : VIOLET, hot: 0.8, alpha: a });
+    if (Math.floor(t * 20) % 3 === 0) sparks(fx + qx * (rnd(Math.floor(t * 20), 3) - 0.5) * 8, SY, fz + qz * (rnd(Math.floor(t * 20), 3) - 0.5) * 8, 3, 1, { life: 0.8, size: 0.4, color: gold > 0.5 ? GOLD_CORE : '#ff9ae8', drag: 1 });
+    if (t > N6 && t < N6 + 0.5) card({ tile: 'star', x: fx, y: SY, z: fz, size: 14, life: 0.1, face: 'camera', color: GOLD_CORE, hot: 1 });
+    light(fx, SY, fz, 6, 50, 0.08, gold > 0.5 ? GOLD : VIOLET);
+  }
+  if (on(N6)) {
+    flash(0.4);
+    sound('cast_fire', fx, fz, 170, 1);
+  }
+  // 15.5: the column comes down; 16.0 a great star bursts on the ground, the foe in it.
+  if (t > N7 && t < N8 + 0.3) {
+    const k = easeIn(seg(N7, N8));
+    propTo(2, 'beam', fx, SY, fz, fx, lerp(SY, gF, k), fz, 2, 1, GOLD_CORE);
+  }
+  if (on(N8)) {
+    flash(0.8);
+    shake(1.6);
+    crater(fx, fz, 4);
+    each((v) => chip(v, 0.15));
+    sound('explosion', fx, fz, 170, 1);
+    sound('boom', fx, fz, 170, 1);
+  }
+  if (t > N8 && t < N9 + 0.3) {
+    const k = 1 - 0.5 * seg(N8 + 0.8, N9);
+    card({ tile: 'star', x: fx, y: gF + 1.5, z: fz, size: 18 * k, life: 0.06, face: 'camera', color: GOLD_CORE, hot: 1 });
+    card({ tile: 'flare', x: fx, y: gF + 1.5, z: fz, size: 8 * k, life: 0.06, face: 'camera', color: GOLD, hot: 0.9 });
+    if (Math.floor(t * 20) % 2 === 0) sparks(fx, gF + 1.5, fz, 6, 8, { life: 1.2, size: 0.4, color: GOLD_CORE, fadeTo: GOLD, gravity: 3, drag: 0.6 });
+    light(fx, gF + 2, fz, 8, 30, 0.08, GOLD);
+  }
+  if (t > N8 && t < N9 && Math.floor(t * 4) !== Math.floor((t - st.dt) * 4)) each((v) => chip(v, 0.02));
+  // 20.0: thrown up through the sky; 21.0 far up, a star; 24.0 it bursts.
+  if (on(N9)) {
+    lines(0.9);
+    sound('cast_light', fx, fz, 170, 1);
+  }
+  if (t > N9 && t < N10) {
+    streak(fx, fy - 8, fz, fx, fy, fz, 0.4, 0.15, GOLD_CORE);
+    if (Math.floor(t * 30) % 2 === 0) card({ tile: 'glint', x: fx + (rnd(Math.floor(t * 30), 4) - 0.5) * 8, y: fy - 4, z: fz + (rnd(Math.floor(t * 30), 5) - 0.5) * 8, size: 0.8, vy: -30, life: 0.3, face: 'camera', color: '#ffffff', hot: 1 });
+  }
+  if (t > N10 && t < N11) card({ tile: 'glint', x: fx, y: STAR, z: fz, size: 2.6 + 0.6 * Math.sin(t * 7), life: 0.06, face: 'camera', color: GOLD_CORE, hot: 1 });
+  if (on(N11)) {
+    sparks(fx, STAR, fz, 90, 18, { life: 1.2, size: 0.6, color: '#ffffff', fadeTo: GOLD, drag: 1.5 });
+    card({ tile: 'ring', x: fx, y: STAR, z: fz, size: 6, grow: 3, life: 0.8, face: 'camera', color: GOLD_CORE, hot: 1 });
+    each((v) => chip(v, 0.12));
+    sound('explosion', fx, fz, 170, 0.8);
+  }
+  if (t > N11 && t < N13) card({ tile: 'star', x: fx, y: STAR, z: fz, size: 4, life: 0.06, face: 'camera', color: GOLD_CORE, hot: 1 });
+  // 25.0: gold streamers open out of it, wider and wider, then come down.
+  if (t > N12 && t < N13 + 0.5) beats(N12, N13, 140, (i) => {
+    const spread = 6 + 60 * seg(N12, N13);
+    const a = rnd(i, 6) * TAU;
+    const r = spread * (0.5 + rnd(i, 7) * 0.5);
+    streak(fx, STAR, fz, fx + Math.cos(a) * r, STAR - r * 0.5, fz + Math.sin(a) * r, 0.5, 1.2, i % 3 ? GOLD : GOLD_CORE);
   });
-  slow(t < E5 + 0.25 ? 0.03 : lerp(0.12, 0.6, seg(E5 + 0.5, c.dur)));
-
-  // Close on the two hands; following the motes up, the caster below; under them, the stars coming out; the caster's
-  // face, lit by them, watching; the two of them alone as they touch; then low behind the foe as the line comes; and
-  // beside the caster, standing in the morning.
-  if (t < E1) {
-    camAt(X(2.4, 0.5), up(0.72), Z(2.4, 0.5), c.px + sx * 0.4, up(0.68), c.pz + cz * 0.4, 2, 0.03);
-    key(3.5, '#f4ecff');
-  } else if (t < E1 + 1) camAt(X(-3.2, 2), g0 + 0.9, Z(-3.2, 2), mx, my, mz, 12, -0.04);
-  else if (t < E2 - 0.9) camAt(AX(-5, 3), g + 0.7, AZ(-5, 3), mx, my, mz, 18, 0.06 + (t - E1) * 0.04);
-  else if (t < E2 - 0.35) {
-    camAt(X(2.3, -0.9), up(0.74), Z(2.3, -0.9), c.px, up(0.74), c.pz, 2, -0.04);
-    key(6.5, '#ffe8b0');
-  } else if (t < E4) camAt(c.ax - sx * 7 + cz * 2, HI - 1, c.az - cz * 7 - sx * 2, c.ax, HI, c.az, 6, (t - E2) * 0.1);
-  else if (t < E4 + 0.8) camAt(AX(-9, 4), g + 0.8, AZ(-9, 4), AX(8), g + 2.5, AZ(8), 18, 0.05);
-  else if (t < E5 + 0.25) camAt(AX(3, -14), g + 9, AZ(3, -14), AX(tide * 0.5), g + 1, AZ(tide * 0.5), 14, -0.04);
-  else {
-    camAt(X(-3.6, 2.2), g0 + 0.8, Z(-3.6, 2.2), lerp(c.px, c.ax, 0.4), g + 2.5, lerp(c.pz, c.az, 0.4), 14, 0.03);
-    key(3.5, '#fff0c0', 14);
+  if (on(N12)) sound('cast_light', fx, fz, 170, 1);
+  // 30.0: the meteor rain over the field, on until the end.
+  if (t > N13) beats(N13, c.dur, 110, (i) => {
+    const x = fx + (rnd(i, 8) - 0.5) * 50 - sx * 8;
+    const z = fz + (rnd(i, 9) - 0.5) * 50 - cz * 8;
+    const gy0 = ground(x, z);
+    streak(x + sx * 4, gy0 + 40, z + cz * 4, x, gy0, z, 0.3, 0.5, i % 3 ? GOLD : GOLD_CORE);
+    card({ tile: 'burst', x, y: gy0 + 0.5, z, size: 2.6, grow: 1.5, life: 0.5, delay: 0.25, face: 'camera', color: GOLD, hot: 0.8 });
+    if (i % 6 === 0) sound('boom', x, z, 120, 0.4);
+  });
+  if (t > N13 && t < N14 && Math.floor(t * 2) !== Math.floor((t - st.dt) * 2)) each((v) => chip(v, 0.04));
+  if (on(N14)) {
+    each((v) => {
+      finish(v, 0.5);
+      fling(v, fx, fz, 1, -4, 0);
+    });
+  }
+  if (on(N15)) act('Idle', 1, true);
+  // The shots.
+  if (t < N1) {
+    camAt(px + sx * 3 + qx * 1.5, up(0.4), pz + cz * 3 + qz * 1.5, px, up(0.8), pz, -8);
+  } else if (t < N2) {
+    camAt(px - sx * 3 - qx * 1.2, up(0.3), pz - cz * 3 - qz * 1.2, lerp(px, fx, orbK), lerp(up(1.2), SY, orbK), lerp(pz, fz, orbK), 0);
+  } else if (t < N3) {
+    camAt(px - sx * 10, g0 + 1.4, pz - cz * 10, fx, SY - 6, fz, -6);
+  } else if (t < N4) {
+    camAt(fx - sx * 14, SY - 2, fz - cz * 14, fx, SY, fz, -10);
+  } else if (t < N7) {
+    camAt(px - sx * 10, g0 + 1.4, pz - cz * 10, fx, SY - 6, fz, -6);
+  } else if (t < N8) {
+    camAt(fx - sx * 24 + qx * 6, gF + 3, fz - cz * 24 + qz * 6, fx, gF + 10, fz, -4);
+  } else if (t < N9) {
+    camAt(fx - sx * 12 + qx * 4, gF + 3, fz - cz * 12 + qz * 4, fx, gF + 2, fz, -4);
+  } else if (t < N10) {
+    camAt(fx - sx * 5 + qx * 2, fy - 3, fz - cz * 5 + qz * 2, fx, fy, fz, -4, 0.2);
+  } else if (t < N13) {
+    camAt(fx - sx * 14, gF + 10, fz - cz * 14, fx, STAR, fz, t > N12 ? 8 : -4);
+  } else if (t < N15) {
+    camAt(fx - sx * 34 + qx * 8, gF + 4, fz - cz * 34 + qz * 8, fx, gF + 10, fz, 4);
+  } else {
+    camAt(px - sx * 3.5 + qx * 1.2, up(0.5), pz - cz * 3.5 + qz * 1.2, px + sx * 4, up(4), pz + cz * 4, 6);
   }
 }
-defineMove('genesis', 'Genesis', genesis, 8.0, 22, 9);
+defineMove('genesis', 'Genesis', genesis, 36.0, 22, 9);
