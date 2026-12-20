@@ -65,7 +65,10 @@ export type PropKind =
   | 'fist'
   | 'spear'
   | 'hammer'
-  | 'dagger';
+  | 'dagger'
+  // A great beast of flame risen out of the ground at (x,y,z) to the waist: `r` tall, looking toward (tx,tz), its jaws
+  // open by `h` (0..1).
+  | 'beast';
 
 export interface CutProp {
   on: boolean;

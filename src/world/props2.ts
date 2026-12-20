@@ -2,6 +2,7 @@
    arrow of it, a blade of force, a paper seal, a whirlwind, and the weapons themselves grown huge and made of light
    (the meshes are the hero's own, from the weapons pack). Each is posed afresh every frame from its CutProp. */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CutProp, PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
 import { modelNow } from './models';
@@ -57,6 +58,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'twister') return twister(lent);
   if (kind === 'crag') return crag();
   if (isArm(kind)) return great(kind, lent);
+  if (kind === 'beast') return beast(lent);
   return null;
 }
 
@@ -323,6 +325,81 @@ function great(kind: 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagger', lent: Le
       // (The light it stands in: less of it round the thin ones, which come by the half dozen.)
       const thin = kind === 'spear' || kind === 'dagger' ? 0.55 : 1;
       wash.show('light', pr.x + d.x * pr.r * 0.5, pr.y + d.y * pr.r * 0.5, pr.z + d.z * pr.r * 0.5, pr.r * 1.6 * thin, pr.color, pr.a * 0.4 * thin, camera, { hot: 0.4 });
+    },
+  };
+}
+
+/** The flame beast's body, one unit tall, facing +z, risen to the waist out of y = 0: a broad chest, arms down to the
+    ground in front, a horned head with a mane of flame swept back off it. (Its lower jaw is apart, to open.) Built of
+    rough shapes on purpose: it's seen through its own fire. */
+const BEAST = (() => {
+  const parts: THREE.BufferGeometry[] = [];
+  const at = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => parts.push(g.scale(sx, sy, sz).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz))).translate(x, y, z));
+  at(new THREE.CylinderGeometry(0.24, 0.17, 0.42, 7).translate(0, 0.21, 0), 0, 0, 0);
+  at(new THREE.SphereGeometry(0.24, 9, 7), 0, 0.47, 0.02, 0, 0, 1.25, 0.95, 0.9);
+  at(new THREE.SphereGeometry(0.1, 7, 5), 0, 0.64, 0.08, 0, 0, 1, 1.1, 1);
+  at(new THREE.SphereGeometry(0.17, 9, 7), 0, 0.8, 0.13, 0, 0, 1, 0.88, 1.12);
+  at(new THREE.CylinderGeometry(0.07, 0.1, 0.24, 5), 0, 0.77, 0.33, Math.PI / 2 + 0.1);
+  for (const s of [1, -1]) {
+    // Horns, back and out; arms from the shoulder down to the ground, a little forward; three claws on each.
+    at(new THREE.ConeGeometry(0.04, 0.34, 5).translate(0, 0.17, 0), s * 0.1, 0.9, 0.08, -0.85, -s * 0.55);
+    at(new THREE.SphereGeometry(0.09, 7, 5), s * 0.27, 0.55, 0.04);
+    at(new THREE.CylinderGeometry(0.075, 0.055, 0.56, 6).translate(0, -0.28, 0), s * 0.29, 0.55, 0.04, 0.35, s * 0.18);
+    for (let k = -1; k <= 1; k++) at(new THREE.ConeGeometry(0.018, 0.09, 4).translate(0, 0.045, 0), s * 0.38 + k * 0.03, 0.05, 0.27, Math.PI / 2, 0);
+    at(new THREE.SphereGeometry(0.03, 6, 4), s * 0.08, 0.84, 0.27);
+  }
+  for (let i = 0; i < 6; i++) at(new THREE.ConeGeometry(0.05 - i * 0.004, 0.26, 5).translate(0, 0.13, 0), 0, 0.88 - i * 0.07, 0.02 - i * 0.05, -1.25 - i * 0.08, (i % 2 ? 1 : -1) * 0.2);
+  return mergeGeometries(parts.map((g) => g.toNonIndexed()))!;
+})();
+const JAW = new THREE.CylinderGeometry(0.05, 0.085, 0.24, 5).rotateX(Math.PI / 2).translate(0, -0.035, 0.14);
+const EYE = new THREE.SphereGeometry(0.038, 6, 4);
+
+/** A beast of flame: a glow at its edges, a hotter heart, eyes like coals, and a wash of light round it. */
+function beast(lent: Lent): Look {
+  const g = new THREE.Group();
+  const rimMat = lent.softMat(1, 0.8);
+  // (The heart is laid over the world, not added to it: against a bright sky an added glow is all but lost.)
+  const heartMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, depthWrite: false, fog: false });
+  const DEEP = new THREE.Color('#5a0e00');
+  const eyeMat = new THREE.MeshBasicMaterial({ color: '#fff6c8', fog: false });
+  const body = new THREE.Group();
+  const shell = new THREE.Mesh(BEAST, rimMat);
+  const heart = new THREE.Mesh(BEAST, heartMat);
+  heart.scale.setScalar(0.94);
+  heart.position.set(0, 0.02, 0.01);
+  shell.renderOrder = heart.renderOrder = 5;
+  const hinge = new THREE.Group();
+  hinge.position.set(0, 0.71, 0.16);
+  const jaw = new THREE.Mesh(JAW, rimMat);
+  jaw.renderOrder = 5;
+  hinge.add(jaw);
+  const eyes = [1, -1].map((s) => {
+    const e = new THREE.Mesh(EYE, eyeMat);
+    e.position.set(s * 0.08, 0.845, 0.285);
+    return e;
+  });
+  body.add(shell, heart, hinge, ...eyes);
+  const wash = new CardSprite();
+  g.add(body, wash.mesh);
+  return {
+    obj: g,
+    pose(pr, t, camera, cut) {
+      const dx = pr.tx - pr.x;
+      const dz = pr.tz - pr.z;
+      const yaw = dx * dx + dz * dz > 1e-4 ? Math.atan2(dx, dz) : cut.yaw;
+      // (It never quite holds still: it breathes, and its fire licks up it.)
+      const breathe = 1 + 0.03 * Math.sin(t * 3.1) + 0.015 * Math.sin(t * 11);
+      body.position.set(pr.x, pr.y, pr.z);
+      body.rotation.set(0.04 * Math.sin(t * 1.7), yaw, 0.03 * Math.sin(t * 2.3));
+      body.scale.set(pr.r * breathe, pr.r * (2 - breathe), pr.r * breathe);
+      hinge.rotation.x = 0.75 * pr.h;
+      heartMat.color.set(pr.color).lerp(DEEP, 0.3 + 0.08 * Math.sin(t * 17));
+      heartMat.opacity = pr.a * 0.72;
+      lent.setSoft(rimMat, pr.color, pr.a);
+      eyeMat.color.set('#fff6c8');
+      eyeMat.transparent = pr.a < 1;
+      eyeMat.opacity = pr.a;
+      wash.show('light', pr.x, pr.y + pr.r * 0.55, pr.z, pr.r * 1.3, pr.color, pr.a * 0.18, camera, { hot: 0.3 });
     },
   };
 }

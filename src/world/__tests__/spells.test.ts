@@ -64,8 +64,8 @@ describe('the spells', () => {
     expect(sim.acts?.length ?? 0).toBe(0);
   });
 
-  it('the third book holds Rend Reality, Genesis and Crescent Gale', () => {
-    expect(BOOK3).toEqual(['riftrend', 'genesis', 'galecrescent']);
+  it('the third book holds the spells after the reference clips', () => {
+    expect(BOOK3).toEqual(['riftrend', 'genesis', 'galecrescent', 'pyrebeast', 'skyspiral', 'thunderfang', 'hundredpalms']);
   });
 
   it('Lightning Step puts you on the far side of them', () => {

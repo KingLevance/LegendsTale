@@ -6,9 +6,14 @@
    Each reads the same way: the beats (T1, T2...), the caster, those caught, the props, what lands when, and last the
    camera, shot by shot. Times are real seconds from the cast. */
 import { act, actOn, AX, AZ, beats, blaze, bolt, cam, camAt, card, chip, chipAll, clamp01, crater, CutVictim, dark, during, each, easeIn, easeOut, finish, flash, fling, frame, ground, GUN_SIDE, hold, lerp, light, lines, midY, on, pin, prop, propTo, punch, rnd, scorch, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, vanish, vx, vz, X, Z } from './cutaway';
+import { floor, jolt, strike } from './spells';
 import { aloft, boom, defineMove, dusk, flare, gather, gy, hitFx, onMe, pillar, shock, shoulder, slashAt, wham } from './moves';
 
 const TAU = Math.PI * 2;
+const CRIMSON = '#ff2a4a';
+const CRIMSON_CORE = '#ffd6de';
+const FANG = '#3fd0ff';
+const FANG_CORE = '#e8fbff';
 /** Things done one after another from `a`, `step` apart, each lasting `len`: `f(i, k)` for each one under way (k: how
     far through it, 0..1). */
 function run(a: number, step: number, n: number, len: number, f: (i: number, k: number) => void) {
@@ -145,163 +150,177 @@ function fetters() {
 defineMove('fetters', "Heaven's Fetters", fetters, 3.9, 18, 7);
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Gravewind Scythe: Grim Waltz.
+// Gravewind Scythe: Crimson Requiem.
 
 /**
- * Grim Waltz. The scythe goes round over the caster's head, once, twice; then its blade is thrown out on a chain of
- * shadow, hooks the foe and hauls them in. An uppercut takes them off the ground and the caster goes up after them:
- * four turns of the scythe in the air, each cutting, each turning them over. Then the caster is above them, and the
- * last stroke brings them down into the ground hard enough to break it.
+ * Crimson Requiem. A column of crimson fire stands up behind the caster and petals of it lift off into the air. The
+ * scythe goes round, and round again, each turn a ring of red cut through everyone near; then the caster is gone, a
+ * blinding line drawn through all of them, and behind them it bursts in a cross of light that throws them up. The
+ * caster is over them: a rain of red cuts falls through them, and one last stroke, top to bottom, brings them down.
+ * The caster rises with the scythe up and the fire stands behind them again.
  */
 function harvest() {
   const c = st.c;
   const t = st.t;
   const g = gy();
-  const T1 = 0.55; // the hook flies
-  const T2 = 0.8; // it bites, and they're hauled in
-  const T3 = 1.25; // the uppercut
-  const T4 = 1.5; // in the air: four turns
-  const T5 = 2.75; // above them
-  const T6 = 3.05; // into the ground
-  const NEAR = 1.7;
-  const HIGH = 6.5;
-  dusk(0.8, T6 + 0.5, 0.35);
+  c.color = CRIMSON;
+  c.core = CRIMSON_CORE;
+  const T1 = 0.6; // the first turn
+  const T2 = 0.95; // the second
+  const T3 = 1.45; // through them
+  const T4 = 1.75; // the cross bursts
+  const T5 = 2.1; // above them: the rain of cuts
+  const T6 = 3.05; // the last stroke
+  const T7 = 3.45; // the pose
+  const HIGH = 5.5;
+  dusk(0.85, T7 + 0.4, 0.35, '#160208');
   blaze(clamp01(seg(0, 0.4)));
-  // Where they're put: the foe first, the rest in a knot round them (so the whole of it goes up together).
-  const inK = easeIn(seg(T2, T3 - 0.1));
-  const upK = easeOut(seg(T3, T4 + 0.1));
-  const downK = easeIn(seg(T5 + 0.05, T6));
-  const fx = lerp(AX(0), X(NEAR + 0.6), inK);
-  const fz = lerp(AZ(0), Z(NEAR + 0.6), inK);
-  const fy = ground(fx, fz) + (HIGH * upK + 0.4 * Math.sin(t * 9) * seg(T4, T5)) * (1 - downK);
-  // The caster: where they stand till the uppercut, then up beside them, then over them, then down with them.
-  const lift = t < T3 ? 0 : t < T5 ? HIGH * easeOut(seg(T3, T4)) - 0.9 : (HIGH + 1.4) * (1 - downK);
-  const orbit = t < T4 ? 0 : t < T5 ? seg(T4, T5) * TAU * 1.5 : TAU * 1.5;
-  const px = t < T4 ? c.px : fx - Math.sin(c.yaw + orbit) * NEAR;
-  const pz = t < T4 ? c.pz : fz - Math.cos(c.yaw + orbit) * NEAR;
-  stand(t >= T5 ? fx - Math.sin(c.yaw) * 0.6 : px, t >= T5 ? fz - Math.cos(c.yaw) * 0.6 : pz, c.yaw + orbit, Math.max(0, lift));
+  // The caster: where they stand; gone through them to the far side; over them; down; up on their feet facing back.
+  const far = t >= T3;
+  const lift = t < T5 - 0.15 ? 0 : t < T6 ? HIGH * easeOut(seg(T5 - 0.15, T5 + 0.1)) : HIGH * (1 - easeIn(seg(T6 - 0.05, T6 + 0.1)));
+  if (!far) stand(c.px, c.pz, c.yaw);
+  else if (t < T5 - 0.15) stand(AX(4.5), AZ(4.5), c.yaw + Math.PI);
+  else stand(AX(0.8), AZ(0.8), c.yaw + Math.PI, lift);
+  if (t >= T3 - 0.05 && t < T3 + 0.12) vanish();
   if (on(0)) {
-    act('2H_Melee_Attack_Spinning', T1, false);
-    sound('cast_dark', c.px, c.pz, 60, 1);
+    act('2H_Melee_Idle', T1 - 0.15, true);
+    sound('cast_fire', c.px, c.pz, 60, 1);
   }
-  if (on(T1 - 0.1)) {
-    act('2H_Melee_Attack_Stab', 0.35, true);
-    sound('swing_heavy', c.px, c.pz, 60, 0.8);
-  }
-  if (on(T2 + 0.15)) act('2H_Melee_Idle', 0.3, true);
-  if (on(T3 - 0.12)) act('2H_Melee_Attack_Slice', 0.35, true);
-  for (let i = 0; i < 4; i++) if (on(T4 + i * 0.3)) act(i % 2 ? '2H_Melee_Attack_Slice' : '2H_Melee_Attack_Spin', 0.32, true);
-  if (on(T5 - 0.05)) act('2H_Melee_Attack_Chop', 0.45, true);
+  if (on(T1 - 0.12)) act('2H_Melee_Attack_Spinning', 0.4, true);
+  if (on(T2 - 0.1)) act('2H_Melee_Attack_Spin', 0.4, true);
+  if (on(T3 + 0.1)) act('2H_Melee_Attack_Slice', 0.35, true);
+  for (let i = 0; i < 3; i++) if (on(T5 + i * 0.3)) act(i % 2 ? '2H_Melee_Attack_Slice' : '2H_Melee_Attack_Spin', 0.3, true);
+  if (on(T6 - 0.15)) act('2H_Melee_Attack_Chop', 0.4, true);
+  if (on(T7)) act('Spellcast_Raise', c.dur - T7, true);
 
-  // The twirl: a ring of shadow turning round the caster as the scythe goes round.
-  if (t < T1) beats(0, T1, 3, (i) => card({ tile: 'crescent', x: c.px, y: up(0.8), z: c.pz, size: 4.2, grow: 1.15, life: 0.22, face: 'ground', rot: i * 2.1, spin: 14, hot: 0.8 }));
-  // The hook: out on its chain to the foe, and back with them on it.
-  if (t >= T1 && t < T3) {
-    const out = easeOut(seg(T1, T2));
-    const tx = lerp(X(1), fx, out);
-    const tz = lerp(Z(1), fz, out);
-    propTo(0, 'chain', X(0.6), up(0.55), Z(0.6), tx, ground(tx, tz) + 1.2, tz, 0.4, 1, '#2a0a36').h = 0.4 * (1 - out);
-    prop(1, 'scythe', tx, ground(tx, tz) + 1.2, tz, 1.6, 1).h = c.yaw;
-  }
-  if (t >= T2 && t < T6 + 0.05) {
-    each((v, i) => {
-      const a = (i / Math.max(1, c.victims.length)) * TAU + 0.6;
-      const off = i === 0 ? 0 : 1.1 + (i % 3) * 0.35;
-      const x = lerp(i === 0 ? v.hx : v.hx, fx + Math.sin(a) * off, i === 0 ? 1 : clamp01(inK * 1.3));
-      const z = lerp(v.hz, fz + Math.cos(a) * off, i === 0 ? 1 : clamp01(inK * 1.3));
-      const y = i === 0 ? fy : lerp(v.hy, fy - 0.3 + Math.sin(i * 2.1) * 0.5, clamp01(inK * 1.3));
-      hold(v, i === 0 ? fx : x, y, i === 0 ? fz : z, false, t >= T4 ? (t - T4) * (7 + i) : 0);
-    });
-  } else if (t < T2) pin();
-  if (on(T2)) {
-    const v = V(0);
-    if (v) {
-      chip(v, 0.06);
-      hitFx(vx(v), midY(v), vz(v), 2.4);
-      actOn(v, 'Hit_A', 0.3);
-    }
-    shake(0.4);
-    lines(0.5);
-    sound('block', c.ax, c.az, 60, 0.9);
-  }
-  // The uppercut.
-  if (on(T3)) {
-    each((v) => chip(v, 0.08));
-    card({ tile: 'crescent', x: fx, y: ground(fx, fz) + 1.6, z: fz, size: 6.5, stretch: 1.5, grow: 1.3, life: 0.3, face: 'yaw', yaw: c.yaw + Math.PI / 2, rot: 1.35, hot: 1, hold: 0.2 });
-    card({ tile: 'trace', x: fx, y: ground(fx, fz) + 2.5, z: fz, size: 2.4, stretch: 5, life: 0.25, face: 'yaw', yaw: c.yaw + Math.PI / 2, rot: 1.45, color: c.core, hot: 1 });
-    card({ tile: 'puffRing', x: fx, y: ground(fx, fz) + 0.15, z: fz, size: 3, grow: 3, life: 0.6, face: 'ground', smoke: true, color: '#3a2a3a', alpha: 0.7 });
-    frame(0.05, '#000000');
-    shake(0.6);
-    punch(0.6);
-    lines(0.8);
-    sound('swing_heavy', fx, fz, 70, 1);
-  }
-  // The turns in the air: each a crescent laid round them at its own slant, a cut, and the dark torn off them.
-  for (let i = 0; i < 4; i++) {
-    const at = T4 + i * 0.3 + 0.12;
+  // The fire behind them, and petals lifting off it: at the start and again at the end.
+  const fire = (x: number, z: number, k: number) => {
+    if (k <= 0) return;
+    pillar(x, z, 2.6, 13, 0.12, CRIMSON);
+    card({ tile: 'flame', x, y: ground(x, z), z, size: 3.4, tall: 3.2, life: 0.12, face: 'stand', hot: 0.9, alpha: k, color: CRIMSON });
+  };
+  if (t < T1 + 0.2) fire(X(-1.4), Z(-1.4), 1 - seg(T1, T1 + 0.2));
+  if (t >= T7) fire(st.p.x - Math.sin(st.p.yaw) * 1.4, st.p.z - Math.cos(st.p.yaw) * 1.4, seg(T7, T7 + 0.2));
+  if (t < T1 || t >= T7) beats(t < T1 ? 0 : T7, t < T1 ? T1 : c.dur, 6, (i) => sparks(st.p.x, up(0.6), st.p.z, 6, 2.5, { life: 1.4, size: 0.22, color: '#ff4466', fadeTo: '#5a0010', gravity: -0.8, drag: 0.6, spread: 2 + (i % 3) }));
+
+  // Those caught: held where they stand, nudged up by each turn, thrown up by the cross, knotted in the air, then down.
+  const upK = easeOut(seg(T4, T4 + 0.3));
+  const downK = easeIn(seg(T6, T6 + 0.12));
+  if (t >= T1 && t < T6 + 0.12) each((v, i) => {
+    const a = (i / Math.max(1, c.victims.length)) * TAU;
+    const off = i === 0 ? 0 : 0.9 + (i % 3) * 0.4;
+    const kx = lerp(v.hx, c.ax + Math.sin(a) * off, upK);
+    const kz = lerp(v.hz, c.az + Math.cos(a) * off, upK);
+    const nudge = 0.5 * seg(T1, T1 + 0.15) + 0.4 * seg(T2, T2 + 0.15);
+    const y = v.hy + (nudge + (HIGH - 1.2 + Math.sin(t * 7 + i) * 0.25) * upK) * (1 - downK);
+    hold(v, kx, y, kz, false, t >= T4 ? (t - T4) * (5 + i) : 0);
+  });
+  else if (t < T1) pin();
+  // The two turns: a ring of red round the caster, reaching through all of them, and a cut on each.
+  for (const [i, at] of [T1, T2].entries()) {
     if (!on(at)) continue;
-    const rot = [0.4, -0.9, 2.2, -2.6][i];
-    const face = c.yaw + orbit + Math.PI / 2;
-    card({ tile: 'crescent', x: fx, y: fy + 1, z: fz, size: 5.5, stretch: 1.7, grow: 1.25, life: 0.26, face: 'yaw', yaw: face, rot, hot: 1, hold: 0.25 });
-    card({ tile: 'crescent', x: fx, y: fy + 1, z: fz, size: 7, stretch: 1.4, grow: 1.1, life: 0.2, face: 'yaw', yaw: face, rot: rot + 0.15, color: '#14020c', alpha: 0.7, smoke: true });
-    slashAt(fx, fy + 1, fz, 4.5, rot + 1.2, c.core);
+    const y = up(0.45);
+    card({ tile: 'crescent', x: c.px, y, z: c.pz, size: 15, grow: 1.25, life: 0.32, face: 'ground', rot: c.yaw + i * 2.4, spin: i ? -9 : 9, hot: 1, hold: 0.3 });
+    card({ tile: 'thickRing', x: c.px, y, z: c.pz, size: 6, grow: 2.6, life: 0.3, face: 'ground', hot: 1, color: CRIMSON_CORE });
+    card({ tile: 'crescent', x: c.px, y: y + 0.4, z: c.pz, size: 18, grow: 1.1, life: 0.25, face: 'ground', rot: c.yaw + i * 2.4 + 0.6, color: '#2a0008', alpha: 0.6, smoke: true });
     each((v) => {
-      chip(v, 0.07);
+      chip(v, 0.08);
       hitFx(vx(v), midY(v), vz(v), 1.8);
-      sparks(vx(v), midY(v), vz(v), 10, 7, { life: 0.5, size: 0.28, color: c.core, fadeTo: '#14020c', gravity: 6, drag: 2 });
+      sparks(vx(v), midY(v), vz(v), 8, 6, { life: 0.8, size: 0.22, color: '#ff4466', fadeTo: '#5a0010', gravity: 2, drag: 1.2 });
     });
-    shake(0.35);
+    shake(0.45);
     punch(0.4);
-    sound(i % 2 ? 'swing_heavy' : 'swing', fx, fz, 60, 0.9);
-    sound('hit_heavy', fx, fz, 60, 0.7);
+    lines(0.5);
+    sound('swing_heavy', c.px, c.pz, 70, 1);
+    sound('hit_heavy', c.ax, c.az, 70, 0.7);
   }
-  // Above them: the scythe up, and down.
-  if (during(T5 - 0.1, T6 + 0.15)) {
-    const k = sm(seg(T5, T6));
-    const hx = X(0.4);
-    const hz = Z(0.4);
-    const hy = up(0.9);
-    const L = 4.2;
-    const lean = lerp(-0.6, 2.4, k);
-    propTo(2, 'scythe', hx, hy, hz, hx + Math.sin(c.yaw) * Math.sin(lean) * L, hy + Math.cos(lean) * L, hz + Math.cos(c.yaw) * Math.sin(lean) * L, L, 1 - seg(T6 + 0.05, T6 + 0.15)).h = c.yaw + Math.PI * 0.5;
+  // Through them: one blinding line from where they stood to beyond them.
+  if (on(T3)) {
+    const y = up(0.5);
+    streak(c.px, y, c.pz, AX(4.5), y, AZ(4.5), 1.6, 0.35, '#ffffff');
+    card({ tile: 'trace', x: c.ax, y: g + 1.3, z: c.az, size: 4, stretch: 7, life: 0.35, face: 'yaw', yaw: c.yaw + Math.PI / 2, hot: 1, color: CRIMSON_CORE, hold: 0.4 });
+    card({ tile: 'crescent', x: c.ax, y: g + 1.3, z: c.az, size: 16, stretch: 1.8, grow: 1.3, life: 0.35, rot: 0.2, hot: 1, hold: 0.3 });
+    each((v) => chip(v, 0.08));
+    frame(0.06, '#000000');
+    flash(0.4);
+    lines(1);
+    sound('blink', c.px, c.pz, 70, 1);
+    sound('swing_heavy', c.ax, c.az, 80, 1);
   }
-  if (on(T5)) {
-    flare(fx, fy + 3, fz, 4, 0.35, c.core);
-    sound('dive', fx, fz, 80, 1);
+  // Behind them it bursts: a cross of light, the red torn loose, and up they go.
+  if (on(T4)) {
+    card({ tile: 'cross', x: c.ax, y: g + 1.6, z: c.az, size: 18, grow: 1.3, life: 0.4, hot: 1, color: '#ffffff', hold: 0.25 });
+    card({ tile: 'flare', x: c.ax, y: g + 1.6, z: c.az, size: 12, grow: 1.4, life: 0.4, hot: 1, color: CRIMSON });
+    card({ tile: 'impact', x: c.ax, y: g + 1.6, z: c.az, size: 9, grow: 1.6, life: 0.35, hot: 1, color: CRIMSON, rot: 0.4 });
+    for (let k = 0; k < 4; k++) slashAt(c.ax, g + 1.2 + k * 0.4, c.az, 7, rnd(k, 71) * Math.PI, k % 2 ? CRIMSON_CORE : CRIMSON);
+    each((v) => {
+      chip(v, 0.1);
+      hitFx(vx(v), midY(v), vz(v), 2.6);
+    });
+    sparks(c.ax, g + 1.6, c.az, 60, 14, { life: 1.2, size: 0.3, color: '#ff4466', fadeTo: '#3a0008', gravity: 3, drag: 0.8 });
+    wham(1.1, CRIMSON_CORE);
+    sound('explosion', c.ax, c.az, 90, 0.8);
+  }
+  // The rain of cuts: from above, at every slant, falling through the knot of them.
+  const ky = g + HIGH - 0.2;
+  beats(T5, T6 - 0.1, 12, (i) => {
+    const rot = (rnd(i, 81) - 0.5) * 1.6 + Math.PI / 2;
+    const sx = (rnd(i, 82) - 0.5) * 3;
+    card({ tile: 'crescent', x: c.ax + Math.cos(c.yaw) * sx, y: ky + (rnd(i, 83) - 0.5) * 1.6, z: c.az - Math.sin(c.yaw) * sx, size: 7, stretch: 1.7, grow: 1.25, life: 0.24, face: 'yaw', yaw: c.yaw + Math.PI / 2 + (rnd(i, 84) - 0.5), rot, hot: 1, hold: 0.25, color: i % 3 ? CRIMSON : CRIMSON_CORE });
+    streak(c.ax + Math.cos(c.yaw) * sx, ky + 4, c.az - Math.sin(c.yaw) * sx, c.ax - Math.cos(c.yaw) * sx, ky - 3, c.az + Math.sin(c.yaw) * sx, 0.3, 0.16, CRIMSON_CORE);
+    const v = V(i);
+    if (v) {
+      chip(v, 0.05);
+      hitFx(vx(v), midY(v), vz(v), 1.6);
+    }
+    sparks(c.ax, ky, c.az, 6, 6, { life: 1, size: 0.2, color: '#ff4466', fadeTo: '#3a0008', gravity: 2.5, drag: 1 });
+    shake(0.2);
+    if (i % 2 === 0) sound(i % 4 ? 'swing' : 'swing_heavy', c.ax, c.az, 70, 0.8);
+  });
+  // The last stroke: the scythe as tall as a tree, top to bottom, and the ground broken under them.
+  if (during(T6 - 0.2, T6 + 0.15)) {
+    const k = sm(seg(T6 - 0.2, T6));
+    const hx = AX(0.8);
+    const hz = AZ(0.8);
+    const hy = g + HIGH * (1 - k) + 1;
+    const L = 6;
+    const lean = lerp(-0.4, 2.6, k);
+    const yaw = c.yaw + Math.PI;
+    propTo(0, 'scythe', hx, hy, hz, hx + Math.sin(yaw) * Math.sin(lean) * L, hy + Math.cos(lean) * L, hz + Math.cos(yaw) * Math.sin(lean) * L, L, 1 - seg(T6 + 0.05, T6 + 0.15)).h = yaw + Math.PI * 0.5;
   }
   if (on(T6)) {
-    const hx = fx;
-    const hz = fz;
-    wham(1.4, c.color);
+    const hx = c.ax;
+    const hz = c.az;
+    wham(1.5, CRIMSON_CORE);
     crater(hx, hz, 7.5);
     each((v, i) => {
-      finish(v, 0.8);
+      finish(v, 0.75);
       hitFx(vx(v), midY(v), vz(v), 3);
       fling(v, hx, hz, 4 + (i % 3) * 1.5, 7 + (i % 2) * 3, 0.05);
     });
-    boom(hx, ground(hx, hz), hz, 8, c.color, '#1a0a1a');
-    card({ tile: 'crescent', x: hx, y: ground(hx, hz) + 0.3, z: hz, size: 12, stretch: 1.6, grow: 1.4, life: 0.4, face: 'ground', rot: c.yaw, hot: 1 });
-    shock(hx, hz, 26, 0.55, 0, c.color);
-    shock(hx, hz, 34, 0.8, 0.06, c.core, 'ring');
-    pillar(hx, hz, 2.5, 16, 0.5, c.core);
-    sparks(hx, ground(hx, hz) + 0.6, hz, 40, 14, { life: 1, size: 0.34, color: '#8a6a58', fadeTo: '#2a1a14', gravity: 18, drag: 0.6, glow: false });
-    light(hx, ground(hx, hz) + 2, hz, 10, 36, 1, c.color);
+    card({ tile: 'crescent', x: hx, y: g + 3, z: hz, size: 16, stretch: 1.5, grow: 1.3, life: 0.4, face: 'yaw', yaw: c.yaw + Math.PI / 2, rot: Math.PI / 2, hot: 1, hold: 0.3 });
+    boom(hx, g, hz, 8, CRIMSON, '#2a0810');
+    shock(hx, hz, 28, 0.55, 0, CRIMSON);
+    shock(hx, hz, 36, 0.8, 0.06, CRIMSON_CORE, 'ring');
+    pillar(hx, hz, 3, 18, 0.6, CRIMSON);
+    sparks(hx, g + 1, hz, 70, 12, { life: 1.6, size: 0.28, color: '#ff4466', fadeTo: '#3a0008', gravity: 1.5, drag: 0.7 });
+    light(hx, g + 2, hz, 10, 36, 1, CRIMSON);
     sound('slam', hx, hz, 80, 1);
     sound('finisher', hx, hz, 80, 1);
   }
   slow(t < T6 ? 0.03 : lerp(0.12, 0.55, seg(T6 + 0.3, c.dur)));
 
-  // Low and close on the twirl; down the chain as it bites; side on for the uppercut, looking up; round and round them
-  // in the air, tipped over; over the caster's shoulder looking down for the stroke; and low and wide as it lands.
-  if (t < T1) onMe(0.6 + t * 1.5, 3.2, -0.12, 6, 0.06, 0.6);
-  // (Well out to the side and above: low and right behind, the lens sits in the scythe's aura on his back.)
-  else if (t < T2 + 0.1) shoulder(1.8, 3.6, 2.3, AX(0), g + 1.1, AZ(0), -6, 0.03);
-  else if (t < T3 + 0.2) camAt(X(1.2, 6.5), g + 0.8, Z(1.2, 6.5), fx, fy + 1, fz, 10, -0.08);
-  else if (t < T5) cam(fx, fy + 0.8, fz, Math.PI * 0.5 + orbit * 0.6, 6.2, 0.12 + 0.1 * Math.sin(t * 2), 12, 0.22 * Math.sin(t * 3));
-  else if (t < T6) camAt(X(-1.6, 1.5), up(1.3), Z(-1.6, 1.5), fx, fy, fz, 8, 0.05);
-  else cam(fx, ground(fx, fz) + 1.4, fz, Math.PI * 0.35, lerp(9, 15, easeOut(seg(T6, c.dur))), 0.18, 8, -0.04);
+  // In front of the caster, low, with the fire behind them; high and wide for the turns; side on and low as the line
+  // goes through; close on the cross; under them looking up at the rain; wide as it lands; and in front again.
+  if (t < T1 - 0.1) onMe(0.35 - t * 0.4, lerp(4.2, 5.2, seg(0, T1)), 0.02, 6, 0.04, 0.55);
+  else if (t < T3) cam(lerp(c.px, c.ax, 0.4), g + 1, lerp(c.pz, c.az, 0.4), 2.1, 15, 0.45, 8, 0);
+  else if (t < T4) cam(c.ax, g + 1.2, c.az, Math.PI * 0.5, 10, 0.06, 12, 0.12);
+  else if (t < T5) cam(c.ax, g + 3, c.az, 0.9 + (t - T4), 9, 0.1, 6, -0.1);
+  else if (t < T6) camAt(AX(-3.5, 4), g + 0.8, AZ(-3.5, 4), c.ax, g + HIGH - 0.5, c.az, 12, 0.08 * Math.sin(t * 3));
+  else if (t < T7) cam(c.ax, g + 1.6, c.az, Math.PI * 0.35, lerp(10, 15, easeOut(seg(T6, T7))), 0.22, 8, -0.04);
+  else onMe(Math.PI + 0.25, lerp(6, 5, seg(T7, c.dur)), 0.04, 4, 0, 0.6);
 }
-defineMove('harvest', 'Grim Waltz', harvest, 3.9, 16, 7);
+defineMove('harvest', 'Crimson Requiem', harvest, 4.4, 16, 7);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Demon Sword: Blood Eclipse.
@@ -795,94 +814,148 @@ function heavenfall() {
 defineMove('heavenfall', 'Heavenfall', heavenfall, 3.7, 20, 6.5);
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Twin Fangs: Stillness.
+// Twin Fangs: Stormfang.
 
 /**
- * Stillness. The blades cross and the cold runs out along the ground: everyone it reaches stops, rimed white, between
- * one breath and the next. The caster is not there. Lines of light hang in the air where the knives went, more and
- * more of them, a web; then the caster is back where they began, the blades go away, and the breath is let out.
+ * Stormfang. The knives take the lightning, and the caster throws: a fan of them, and another, and another, each a
+ * blade of light trailing sparks, until they stand in the ground all round the foe. Lightning runs between them, a
+ * cage, and holds everyone inside. The caster goes in faster than sight with one hand full of thunder, through the
+ * foe; and everything goes white.
  */
-function stillness() {
+function stormfang() {
   const c = st.c;
   const t = st.t;
   const g = gy();
-  const T1 = 0.6; // the cold lands
-  const T2 = 2.25; // back
-  const T3 = 2.85; // let go
-  const N = 20;
-  dusk(0.75, T3 + 0.4, 0.4, '#03101e');
-  blaze(clamp01(seg(0, 0.4)) * (1 - seg(T2, T2 + 0.3)));
-  stand(c.px, c.pz, t >= T2 ? c.yaw + Math.PI : c.yaw);
-  if (t >= T1 + 0.05 && t < T2) vanish();
+  c.color = FANG;
+  c.core = FANG_CORE;
+  const T1 = 0.55; // the first fan
+  const T2 = 1.35; // all in: the cage
+  const T3 = 2.0; // in
+  const T4 = 2.3; // through
+  const T5 = 2.5; // white
+  const N = 10;
+  dusk(0.85, T5 + 0.5, 0.35, '#020c18');
+  blaze(clamp01(seg(0, 0.4)) * (1 - seg(T5, T5 + 0.3)));
+  // Where each knife lands: a ring round the foe.
+  const knife = (i: number) => {
+    const a = (i / N) * TAU + 0.3;
+    const d = 3.2 + (i % 2) * 1.4;
+    return { x: c.ax + Math.sin(a) * d, z: c.az + Math.cos(a) * d };
+  };
+  const dash = easeIn(seg(T3, T4));
+  if (t < T3) stand(c.px, c.pz, c.yaw);
+  else stand(lerp(c.px, AX(2.6), dash), lerp(c.pz, AZ(2.6), dash), c.yaw);
+  if (t >= T3 && t < T4) vanish();
   if (on(0)) {
-    act('Block', T1, true);
-    sound('cast_ice', c.px, c.pz, 60, 1);
+    act('Dualwield_Melee_Attack_Stab', T1, true);
+    sound('cast_lightning', c.px, c.pz, 60, 1);
   }
-  if (on(T2)) act('Dualwield_Melee_Attack_Slice', 0.35, true);
-  if (on(T3 - 0.15)) act('Interact', 0.5, true);
-  // The cold: a ring out along the ground from the caster through all of them.
-  if (on(0.15)) {
-    card({ tile: 'thickRing', x: c.px, y: ground(c.px, c.pz) + 0.1, z: c.pz, size: 2, grow: 22, life: T1, face: 'ground', hot: 0.8, color: c.core });
-    card({ tile: 'lattice', x: c.ax, y: g + 0.1, z: c.az, size: 20, grow: 1.05, life: T3 - 0.1, delay: T1 - 0.3, face: 'ground', hot: 0.3, alpha: 0.3, hold: 0.9 });
+  for (let i = 0; i < 3; i++) if (on(T1 - 0.1 + i * 0.25)) act(i % 2 ? 'Dualwield_Melee_Attack_Chop' : 'Dualwield_Melee_Attack_Slice', 0.25, true);
+  if (on(T4)) act('Unarmed_Melee_Attack_Punch_A', 0.4, true);
+  // Lightning crawling over the caster's hands while it gathers.
+  if (t < T1) beats(0, T1, 5, (i) => jolt(X(0.5, i % 2 ? 0.5 : -0.5), up(0.55), Z(0.5, i % 2 ? 0.5 : -0.5), 0.6, i));
+  // The knives, three fans of them: out of the caster's hands, across, and into the ground round the foe.
+  for (let i = 0; i < N; i++) {
+    const t0 = T1 + Math.floor(i / 4) * 0.25 + (i % 4) * 0.04;
+    const land = t0 + 0.3;
+    const p = knife(i);
+    if (t >= t0 && t < T5) {
+      const k = easeIn(seg(t0, land));
+      const sx = X(0.6, (i % 2 ? 1 : -1) * 0.4);
+      const sz = Z(0.6, (i % 2 ? 1 : -1) * 0.4);
+      const sy = up(0.6);
+      const x = lerp(sx, p.x, k);
+      const z = lerp(sz, p.z, k);
+      const y = lerp(sy, ground(p.x, p.z) + 0.5, k) + Math.sin(k * Math.PI) * 1.2;
+      // (Point first on the way; standing in the ground, point down, when it's there.)
+      if (k < 1) propTo(i, 'dagger', x, y, z, x - (p.x - sx) * 0.05, y + 0.1, z - (p.z - sz) * 0.05, 1.6, 1, FANG);
+      else propTo(i, 'dagger', p.x, ground(p.x, p.z) + 0.9, p.z, p.x, ground(p.x, p.z) + 3, p.z, 1.6, 1 - seg(T5, T5 + 0.1), FANG);
+    }
+    if (on(t0)) sound('swing', c.px, c.pz, 60, 0.5);
+    if (on(land)) {
+      jolt(p.x, ground(p.x, p.z) + 0.6, p.z, 0.9, i);
+      floor('crackle', p.x, p.z, 2.4, 0.5, { rot: i, hot: 1 });
+      const v = V(i);
+      if (v) {
+        chip(v, 0.03);
+        hitFx(vx(v), midY(v), vz(v), 1.4);
+      }
+      shake(0.12);
+      if (i % 2 === 0) sound('hit', p.x, p.z, 60, 0.6);
+    }
   }
-  if (on(T1)) {
-    frame(0.06, '#dff4ff');
-    flash(0.3);
+  if (t < T1) pin();
+  // The cage: lightning from knife to knife, and across.
+  if (during(T2, T5)) beats(T2, T5, 12, (i) => {
+    const a = knife(i % N);
+    const b = knife((i * 3 + 4) % N);
+    bolt(a.x, ground(a.x, a.z) + 1.2, a.z, b.x, ground(b.x, b.z) + 1.4 + (i % 3) * 0.4, b.z, 0.35, 0.18, i % 2 ? '#ffffff' : FANG);
+    if (i % 3 === 0) sound('thunder', c.ax, c.az, 80, 0.35);
+  });
+  if (t >= T1 && t < T5) each((v, i) => hold(v, v.hx, v.hy + 0.4 * seg(T2, T2 + 0.3) + 0.05 * Math.sin(t * 40 + i), v.hz, false, 0));
+  if (on(T2)) {
+    floor('crackle', c.ax, c.az, 12, T5 - T2, { hot: 1, alpha: 0.8, hold: 0.9, color: FANG });
     each((v) => {
-      v.iced = true;
-      chip(v, 0.05);
-      sparks(v.hx, v.hy + 1.2, v.hz, 8, 4, { life: 0.6, size: 0.25, color: '#ffffff', fadeTo: c.color, gravity: 4, drag: 2 });
+      chip(v, 0.06);
+      sparks(vx(v), midY(v), vz(v), 10, 6, { life: 0.4, size: 0.2, color: '#ffffff', fadeTo: FANG, drag: 4 });
     });
-    card({ tile: 'trace', x: st.p.x, y: up(0.5), z: st.p.z, size: 3, stretch: 4, life: 0.25, face: 'yaw', yaw: c.yaw + Math.PI / 2, hot: 1 });
-    sound('blink', c.px, c.pz, 60, 1);
+    lines(0.6);
+    sound('cast_lightning', c.ax, c.az, 80, 1);
   }
-  if (t >= T1 && t < T3) pin();
-  // The web: each cut a line of light from nowhere to nowhere through someone, and it stays.
-  beats(T1 + 0.1, T2 - 0.15, N, (i) => {
-    const v = V(i);
-    const x = v ? v.hx : c.ax;
-    const z = v ? v.hz : c.az;
-    const y = (v ? v.hy : g) + 0.6 + rnd(i, 4) * 1.6;
-    const a = rnd(i, 1) * Math.PI;
-    const tilt = (rnd(i, 2) - 0.5) * 0.9;
-    const L = 5 + rnd(i, 3) * 4;
-    const life = T3 - st.t;
-    // (Stood on edge across the line of sight of each cut: seen as a hair of light from anywhere.)
-    for (const turn of [0, Math.PI / 2]) card({ tile: 'trace', x, y, z, size: 0.5, stretch: L * 2.4, life, face: turn ? 'yaw' : 'ground', yaw: a, rot: turn ? tilt : a, color: i % 3 ? c.color : c.core, hot: 1, hold: 0.94 });
-    streak(x - Math.sin(a) * L, y - tilt * L, z - Math.cos(a) * L, x + Math.sin(a) * L, y + tilt * L, z + Math.cos(a) * L, 0.16, 0.25, c.core);
-    // Where the caster was, for an instant, at each end of it.
-    card({ tile: 'glint', x: x + Math.sin(a) * L, y: y + tilt * L, z: z + Math.cos(a) * L, size: 2.2, grow: 0.4, life: 0.25, hot: 1, color: c.core, spin: 9 });
-    if (v) chip(v, 0.014);
-    shake(0.12);
-    if (i % 2 === 0) sound('swing', x, z, 80, 0.6);
-  }, 0.8);
+  // In: a hand full of thunder.
+  if (during(T3 - 0.2, T4 + 0.1)) {
+    const hx = st.p.x + Math.sin(c.yaw) * 0.7;
+    const hz = st.p.z + Math.cos(c.yaw) * 0.7;
+    card({ tile: 'arcs', x: hx, y: up(0.55), z: hz, size: 2.6, life: 0.06, hot: 1, rot: t * 30 });
+    card({ tile: 'flare', x: hx, y: up(0.55), z: hz, size: 2.2, life: 0.06, hot: 1, color: '#ffffff' });
+  }
   if (on(T3)) {
-    crater(c.ax, c.az, 7.5);
-    wham(1.3, '#dff4ff');
-    each((v, i) => {
-      finish(v, 0.67);
-      const y = midY(v);
-      for (let k = 0; k < 4; k++) slashAt(vx(v), y + (rnd(k, i) - 0.5) * 1.4, vz(v), 3.6, rnd(k, i + 5) * Math.PI, k % 2 ? c.core : c.color);
-      hitFx(vx(v), y, vz(v), 3);
-      sparks(vx(v), y, vz(v), 22, 9, { life: 0.9, size: 0.3, color: '#ffffff', fadeTo: c.color, gravity: 12, drag: 0.8 });
-      fling(v, c.ax, c.az, 3 + (i % 3), 5, 0.08);
-    });
-    shock(c.ax, c.az, 26, 0.6, 0, c.core);
-    card({ tile: 'cross', x: c.ax, y: g + 2, z: c.az, size: 14, grow: 1.3, life: 0.3, hot: 1, color: '#ffffff' });
-    light(c.ax, g + 2, c.az, 9, 40, 1.2, c.core);
-    sound('finisher', c.ax, c.az, 80, 1);
-    sound('cast_ice', c.ax, c.az, 80, 1);
+    streak(c.px, up(0.55), c.pz, AX(2.6), g + 1.2, AZ(2.6), 1.2, 0.3, '#ffffff');
+    sound('blink', c.px, c.pz, 70, 1);
   }
-  slow(t < T1 ? 0.08 : t < T3 ? 0 : lerp(0.12, 0.55, seg(T3 + 0.3, c.dur)));
+  if (on(T4)) {
+    const v = V(0);
+    card({ tile: 'lance', x: c.ax, y: g + 1.3, z: c.az, size: 3, stretch: 4, life: 0.25, face: 'yaw', yaw: c.yaw + Math.PI / 2, hot: 1, color: '#ffffff' });
+    if (v) hitFx(vx(v), midY(v), vz(v), 3.4, '#ffffff');
+    frame(0.06, '#000000');
+    punch(0.8);
+    lines(1);
+    sound('slam', c.ax, c.az, 80, 1);
+  }
+  // White: a blast of cloud and light, and everyone thrown.
+  if (on(T5)) {
+    crater(c.ax, c.az, 7.5);
+    wham(1.5, '#ffffff');
+    flash(0.9);
+    each((v, i) => {
+      finish(v, 0.78);
+      hitFx(vx(v), midY(v), vz(v), 3, '#ffffff');
+      fling(v, c.ax, c.az, 4 + (i % 3) * 1.5, 6 + (i % 2) * 3, 0.06);
+    });
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU;
+      card({ tile: 'puff', x: c.ax + Math.sin(a) * 3, y: g + 1.5, z: c.az + Math.cos(a) * 3, size: 9, grow: 1.6, life: 1.3, delay: i * 0.02, color: '#eef8ff', alpha: 0.9, smoke: true, vx: Math.sin(a) * 6, vz: Math.cos(a) * 6, vy: 2 });
+    }
+    card({ tile: 'flare', x: c.ax, y: g + 2, z: c.az, size: 30, grow: 1.3, life: 0.5, hot: 1, color: '#ffffff', hold: 0.4 });
+    strike(c.ax, g, c.az, 26, 1.6, 0.5, 3);
+    shock(c.ax, c.az, 30, 0.6, 0, FANG);
+    shock(c.ax, c.az, 38, 0.9, 0.06, '#ffffff', 'ring');
+    sparks(c.ax, g + 1.5, c.az, 50, 16, { life: 0.8, size: 0.3, color: '#ffffff', fadeTo: FANG, gravity: 6, drag: 0.8 });
+    light(c.ax, g + 3, c.az, 14, 44, 1.2, FANG);
+    sound('thunder', c.ax, c.az, 100, 1);
+    sound('finisher', c.ax, c.az, 100, 1);
+  }
+  slow(t < T5 ? 0.04 : lerp(0.12, 0.55, seg(T5 + 0.3, c.dur)));
 
-  // Close on the crossed blades; high over the web as it's drawn, turning slowly; over the caster's shoulder, back to
-  // them all; and wide as it lets go.
-  if (t < T1) onMe(0.3, lerp(2.5, 2.1, seg(0, T1)), -0.04, -6, -0.05, 0.62);
-  else if (t < T2) cam(c.ax, g + 1.6, c.az, 2.4 + 1.1 * seg(T1, T2), lerp(15, 12.5, seg(T1, T2)), lerp(0.75, 0.5, seg(T1, T2)), 8, 0.05);
-  else if (t < T3) camAt(X(-2.4, 1.1), up(0.85), Z(-2.4, 1.1), c.ax, g + 1.2, c.az, lerp(-2, -7, seg(T2, T3)), 0.06);
-  else cam(c.ax, g + 1.6, c.az, 2.2, lerp(11, 16, easeOut(seg(T3, c.dur))), 0.2, 8, -0.04);
+  // Close in front on the hands; behind the shoulder as the knives go; high over the cage; low and side on for the
+  // thrust; wide as it goes white.
+  if (t < T1) onMe(0.3, lerp(2.6, 2.2, seg(0, T1)), -0.02, -4, -0.04, 0.6);
+  else if (t < T2) shoulder(1.4, 3.2, 1.4, AX(0), g + 1, AZ(0), 6, 0.04);
+  else if (t < T3) cam(c.ax, g + 1.2, c.az, 2.6 + 0.6 * seg(T2, T3), 13, 0.6, 6, 0.04);
+  else if (t < T5) cam(c.ax, g + 1.3, c.az, Math.PI * 0.55, 7.5, 0.05, 10, 0.1);
+  else cam(c.ax, g + 1.6, c.az, 2.2, lerp(11, 17, easeOut(seg(T5, c.dur))), 0.22, 8, -0.04);
 }
-defineMove('stillness', 'Stillness', stillness, 3.9, 16, 7);
+defineMove('stormfang', 'Stormfang', stormfang, 3.9, 16, 7);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Worldbreaker: Mountainfall.

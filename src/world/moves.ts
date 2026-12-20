@@ -80,7 +80,7 @@ export const MOVE_OF: Record<Exclude<WeaponKind, 'staff'> | Element, string> = {
   gauntlets: 'barrage',
   bow: 'dawnrain',
   spear: 'heavenfall',
-  daggers: 'stillness',
+  daggers: 'stormfang',
   hammer: 'mountainfall',
   fans: 'tempest',
   talismans: 'ninefold',

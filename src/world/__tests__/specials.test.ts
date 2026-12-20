@@ -59,7 +59,7 @@ describe('special moves', () => {
     ['titanfists', 'barrage'],
     ['dawnbow', 'dawnrain'],
     ['skypiercer', 'heavenfall'],
-    ['twinfangs', 'stillness'],
+    ['twinfangs', 'stormfang'],
     ['worldbreaker', 'mountainfall'],
     ['galefans', 'tempest'],
     ['sealtags', 'ninefold'],

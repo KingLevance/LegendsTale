@@ -318,6 +318,7 @@ export class CutStage {
       if (pr.kind === 'orb' || pr.kind === 'comet' || pr.kind === 'rock') glows.push({ x: pr.x, y: pr.y, z: pr.z, color: pr.color, power: 40 * pr.a * Math.min(2, pr.r), reach: 12 + pr.r * 8 });
       else if (pr.kind === 'beam' || pr.kind === 'blade') glows.push({ x: (pr.x + pr.tx) / 2, y: (pr.y + pr.ty) / 2, z: (pr.z + pr.tz) / 2, color: pr.color, power: 30 * pr.a, reach: 18 });
       else if (pr.kind === 'void') glows.push({ x: pr.x, y: pr.y, z: pr.z, color: pr.color, power: 14 * pr.a, reach: 12 });
+      else if (pr.kind === 'beast') glows.push({ x: pr.x, y: pr.y + pr.r * 0.6, z: pr.z, color: pr.color, power: 40 * pr.a, reach: 14 + pr.r * 1.5 });
       else if (pr.kind === 'pillar') glows.push({ x: pr.x, y: pr.y + pr.h * 0.4, z: pr.z, color: pr.color, power: 34 * pr.a, reach: 10 + pr.h });
       // A falling star sheds embers (the bigger, the more).
       if ((pr.kind === 'comet' || pr.kind === 'rock') && dt > 0) {
