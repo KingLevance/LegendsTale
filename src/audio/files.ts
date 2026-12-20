@@ -1,5 +1,6 @@
 /* Every sound in the game. Combat, portal and interface sounds are from the SFX Kit by Wyzowl (CC0); the elemental
-   casts, the block, the bow and the music are the ones made for Godwars. See assets/audio/CREDITS.md. */
+   casts, the block and the bow are the ones made for Godwars; the music is three CC0 pieces from OpenGameArt. See
+   assets/audio/CREDITS.md. */
 
 export const SFX_FILES = {
   swing: [require('../../assets/audio/sfx/swing_1.wav'), require('../../assets/audio/sfx/swing_2.wav'), require('../../assets/audio/sfx/swing_3.wav')],

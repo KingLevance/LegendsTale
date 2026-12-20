@@ -113,6 +113,8 @@ Characters, animations and weapons: KayKit Character Packs (Adventurers, Skeleto
 
 Effects: Kenney's Particle Pack (CC0), and Sinestesia's "Hit Animation" and "2D Explosion Animations #2" from OpenGameArt (CC0), packed into `src/world/fxAtlas.ts`. More of Kenney's Particle Pack (CC0), and the "FlameBlast" and "Fire" sprite sheets from [Babylon.js Assets](https://github.com/BabylonJS/Assets) (CC BY 4.0; turned to greyscale and resized), packed into `src/world/fxAtlas2.ts` by `scripts/pack-fx.py`.
 
+Music: "Battle Theme A" and "Town Theme RPG" by cynicmusic (cynicmusic.com, pixelsphere.org), and "The Final Battle" by skrjablin, all CC0, from OpenGameArt. Sound effects: SFX Kit by Wyzowl (CC0). Details in `assets/audio/CREDITS.md`.
+
 ## Where to go next
 
 - Real models for Magacia's buildings and props (the characters already use them).

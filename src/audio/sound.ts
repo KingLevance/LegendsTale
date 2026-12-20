@@ -303,7 +303,7 @@ let fader: ReturnType<typeof setInterval> | null = null;
 let suspended = false;
 
 /** How loud each song sits. */
-const MUSIC_GAIN: Record<MusicId, number> = { town: 0.5, battle: 0.5, boss: 0.6 };
+const MUSIC_GAIN: Record<MusicId, number> = { town: 0.55, battle: 0.5, boss: 0.55 };
 /** Songs that start from the top every time (the rest pick up where they left off). */
 const RESTART: Partial<Record<MusicId, boolean>> = { battle: true, boss: true };
 const FADE_SECONDS: Record<MusicId, number> = { town: 2.5, battle: 1.2, boss: 0.6 };
