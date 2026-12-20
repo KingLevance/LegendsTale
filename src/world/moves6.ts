@@ -69,10 +69,17 @@ function stormfang() {
   else if (t < F14) {
     const k = easeOut(seg(F11, F11 + 0.35));
     stand(lerp(s0X, aX, k), lerp(s0Z, aZ, k), c.yaw);
-  } else if (t < F15) stand(aX - sx * 1.5, aZ - cz * 1.5, c.yaw);
-  else if (t < F20) {
+  } else if (t < F15) {
+    // A hop back to gather it (not a jump cut).
+    const k = easeOut(seg(F14, F14 + 0.3));
+    stand(lerp(aX, aX - sx * 1.5, k), lerp(aZ, aZ - cz * 1.5, k), c.yaw);
+  } else if (t < F18) {
     const k = easeIn(seg(F15, F16));
     stand(lerp(aX - sx * 1.5, bX, k), lerp(aZ - cz * 1.5, bZ, k), c.yaw);
+  } else if (t < F20) {
+    // Through them in the blast, out the far side.
+    const k = easeOut(seg(F18, F18 + 0.35));
+    stand(lerp(bX, fx + sx * 4, k), lerp(bZ, fz + cz * 4, k), c.yaw);
   } else stand(fx + sx * 4, fz + cz * 4, c.yaw + Math.PI);
   const px = st.p.x;
   const pz = st.p.z;
@@ -89,7 +96,6 @@ function stormfang() {
   if (t > F1 && t < F3) beats(F1, F3, 9, (i) => {
     const s = (rnd(i, 1) - 0.5) * 3;
     const y = 0.4 + rnd(i, 2) * 1.6;
-    propTo(i % 6, 'dagger', hand.x, hand.y, hand.z, fx + qx * s, gF + y, fz + qz * s, 0.5, 1, FANG_CORE);
     streak(hand.x, hand.y, hand.z, fx + qx * s, gF + y, fz + qz * s, 0.05, 0.3, FANG);
     sound('swing', px, pz, 60, 0.6);
   });
@@ -161,8 +167,8 @@ function stormfang() {
       const x = px + Math.sin(ang) * r - sx * 1.5;
       const z = pz + Math.cos(ang) * r - cz * 1.5;
       const gx = ground(x, z);
-      const len = 6 * easeOut(seg(at, at + 0.15));
-      propTo(7 + i, 'dagger', x, gx + len, z, x + (x - px) * 0.3, gx - 1, z + (z - pz) * 0.3, 2.4 * a, a, FANG);
+      const len = 8 * easeOut(seg(at, at + 0.15));
+      propTo(7 + i, 'dagger', x, gx + len, z, x + (x - px) * 0.3, gx - 1, z + (z - pz) * 0.3, 3.6 * a, a, FANG);
     }
     beats(F10, F11, 24, (i) => {
       const ang = rnd(i, 11) * TAU;
@@ -254,41 +260,47 @@ function stormfang() {
   });
   if (on(F19)) flash(1);
   if (on(F20)) act('Idle', 1, true);
-  // The shots.
+  // The shots: each one drifts (a slow push in and a slide across) so nothing sits dead still between cuts.
+  const cam = (t0: number, t1: number, side: number, ex: number, ey: number, ez: number, x: number, y: number, z: number, fov = 0, roll = 0) => {
+    const k = sm(seg(t0, t1));
+    const push = 0.14 * k;
+    const slide = side * (k - 0.5);
+    camAt(lerp(ex, x, push) + qx * slide, ey + 0.1 * slide, lerp(ez, z, push) + qz * slide, x, y, z, fov, roll);
+  };
   if (t < F1) {
-    camAt(px + sx * 2 + qx * 0.6, up(0.75), pz + cz * 2 + qz * 0.6, px, up(0.62), pz, -16);
+    cam(0, F1, 0.3, px + sx * 2 + qx * 0.6, up(0.75), pz + cz * 2 + qz * 0.6, px, up(0.62), pz, -16);
   } else if (t < F2) {
-    camAt(hand.x + sx * 1.4 + qx * 1.6, hand.y + 0.3, hand.z + cz * 1.4 + qz * 1.6, hand.x, hand.y, hand.z, -12);
+    cam(F1, F2, -0.4, hand.x + sx * 1.4 + qx * 1.6, hand.y + 0.3, hand.z + cz * 1.4 + qz * 1.6, hand.x, hand.y, hand.z, -12);
   } else if (t < F3) {
-    camAt(px - sx * 1.6 + qx * 2.2, up(0.7), pz - cz * 1.6 + qz * 2.2, px + sx * 2, up(0.6), pz + cz * 2, -6, 0.1);
-  } else if (t < F4) {
-    camAt(px + sx * 1.8, up(0.76), pz + cz * 1.8, px, up(0.73), pz, -22);
+    cam(F2, F3, 1.2, px - sx * 1.6 + qx * 2.2, up(0.7), pz - cz * 1.6 + qz * 2.2, px + sx * 2, up(0.6), pz + cz * 2, -6, 0.1);
   } else if (t < F5) {
-    camAt(px + sx * 1.5, up(0.74), pz + cz * 1.5, eye.x, eye.y, eye.z, -32);
+    // The face, pushing in to the eye in one move (was two cuts).
+    const k = sm(seg(F3, F5));
+    camAt(px + sx * lerp(1.9, 1.4, k), up(0.75), pz + cz * lerp(1.9, 1.4, k), lerp(px, eye.x, k), lerp(up(0.73), eye.y, k), lerp(pz, eye.z, k), lerp(-20, -32, k));
   } else if (t < F7) {
-    camAt(vX - sx * 5, vY, vZ - cz * 5, vX, vY, vZ, -8, 0.2);
+    cam(F5, F7, 1, vX - sx * 5, vY, vZ - cz * 5, vX, vY, vZ, -8, 0.2);
   } else if (t < F8) {
-    camAt(fx - sx * 8 - qx * 6, gF + 3, fz - cz * 8 - qz * 6, fx, gF + 6, fz, 0, -0.15);
+    cam(F7, F8, -1.5, fx - sx * 8 - qx * 6, gF + 3, fz - cz * 8 - qz * 6, fx, gF + 6, fz, 0, -0.15);
   } else if (t < F9) {
-    camAt(fx - sx * 5 + qx * 2, gF + 1.6, fz - cz * 5 + qz * 2, fx, gF + 1.4, fz, -8);
-  } else if (t < F10) {
-    camAt(px + sx * 3 + qx * 1.5, up(0.4), pz + cz * 3 + qz * 1.5, px, up(0.45), pz, -10);
+    cam(F8, F9, 1, fx - sx * 5 + qx * 2, gF + 1.6, fz - cz * 5 + qz * 2, fx, gF + 1.4, fz, -8);
   } else if (t < F11) {
-    camAt(px + sx * 7 - qx * 3, up(0.8), pz + cz * 7 - qz * 3, px, up(0.6), pz, -2);
+    // Crouched, then pulling back as the knives stand up round them (was two cuts).
+    const k = sm(seg(F9, F11));
+    camAt(px + sx * lerp(3, 7, k) + qx * lerp(1.5, -3, k), up(lerp(0.4, 0.8, k)), pz + cz * lerp(3, 7, k) + qz * lerp(1.5, -3, k), px, up(lerp(0.45, 0.6, k)), pz, lerp(-10, -2, k));
   } else if (t < F13) {
-    camAt(fx - qx * 6 - sx * 2, gF + 1.4, fz - qz * 6 - cz * 2, lerp(px, fx, 0.5), gF + 1, lerp(pz, fz, 0.5), -6);
+    cam(F11, F13, 1.5, fx - qx * 6 - sx * 2, gF + 1.4, fz - qz * 6 - cz * 2, lerp(px, fx, 0.5), gF + 1, lerp(pz, fz, 0.5), -6);
   } else if (t < F14) {
-    camAt(fx - sx * 4, gF + 1.6, fz - cz * 4, fx, gF + 1.3, fz, -6);
+    cam(F13, F14, -1, fx - sx * 4, gF + 1.6, fz - cz * 4, fx, gF + 1.3, fz, -6);
   } else if (t < F15) {
-    camAt(px + sx * 1.9 + qx * 0.9, up(0.72), pz + cz * 1.9 + qz * 0.9, lerp(px, hand.x, 0.5), up(0.68), lerp(pz, hand.z, 0.5), -18);
+    cam(F14, F15, 0.5, px + sx * 1.9 + qx * 0.9, up(0.72), pz + cz * 1.9 + qz * 0.9, lerp(px, hand.x, 0.5), up(0.68), lerp(pz, hand.z, 0.5), -18);
   } else if (t < F16) {
-    camAt(px - qx * 3 + sx * 1, up(0.6), pz - qz * 3 + cz * 1, px + sx * 1.5, up(0.6), pz + cz * 1.5, -6, 0.1);
+    cam(F15, F16, 0.6, px - qx * 3 + sx * 1, up(0.6), pz - qz * 3 + cz * 1, px + sx * 1.5, up(0.6), pz + cz * 1.5, -6, 0.1);
   } else if (t < F18) {
-    camAt(fx - sx * 9 + qx * 4, gF + 2.5, fz - cz * 9 + qz * 4, fx, gF + 2.5, fz, -2);
+    cam(F16, F18, -1.5, fx - sx * 9 + qx * 4, gF + 2.5, fz - cz * 9 + qz * 4, fx, gF + 2.5, fz, -2);
   } else if (t < F20) {
-    camAt(fx - sx * 30, gF + 4, fz - cz * 30, fx, gF + 4, fz, 0);
+    cam(F18, F20, 3, fx - sx * 30, gF + 4, fz - cz * 30, fx, gF + 4, fz, 0);
   } else {
-    camAt(px + sx * 6 + qx * 4, up(1.4), pz + cz * 6 + qz * 4, lerp(px, fx, 0.5), gF + 1, lerp(pz, fz, 0.5), -4);
+    cam(F20, c.dur, -1, px + sx * 6 + qx * 4, up(1.4), pz + cz * 6 + qz * 4, lerp(px, fx, 0.5), gF + 1, lerp(pz, fz, 0.5), -4);
   }
 }
 defineMove('stormfang', 'Stormfang', stormfang, 14.8, 16, 10);

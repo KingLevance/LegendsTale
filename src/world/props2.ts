@@ -44,7 +44,6 @@ const MOON = (() => {
 })();
 const SLIP = new THREE.PlaneGeometry(0.42, 1);
 const INK = new THREE.PlaneGeometry(0.14, 0.72);
-const FUNNEL = new THREE.CylinderGeometry(1, 0.16, 1, 20, 6, true).translate(0, 0.5, 0);
 
 const isArm = (k: PropKind): k is 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagger' => k === 'scythe' || k === 'fist' || k === 'spear' || k === 'hammer' || k === 'dagger';
 /** Which piece of the weapons pack each great weapon is, and how long it is as modelled (so `r` can be its length). */
@@ -230,26 +229,126 @@ function seal(thrown: boolean): Look {
 }
 
 /** A whirlwind standing on (x,y,z): `r` across at its top, `h` tall, turning. */
-function twister(lent: Lent): Look {
+/** A whirlwind's funnel: an open tube, thin at the ground and flaring up in a curve (not a straight cone), many rings
+    tall so it can bend. */
+const TWIST = (() => {
+  const geo = new THREE.CylinderGeometry(1, 1, 1, 36, 40, true).translate(0, 0.5, 0);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    const r = 0.1 + 0.9 * Math.pow(y, 1.7);
+    p.setXYZ(i, p.getX(i) * r, y, p.getZ(i) * r);
+  }
+  geo.computeVertexNormals();
+  return geo;
+})();
+const TWIST_VERT = `
+uniform float uTime;
+uniform float uSway;
+varying vec2 vUv;
+varying float vY;
+varying float vEdge;
+void main() {
+  vec3 p = position;
+  float y = p.y;
+  // The spine wanders: the top swings round while the foot stays put.
+  float w = uSway * pow(y, 1.4);
+  p.x += w * sin(uTime * 1.3 + y * 3.0);
+  p.z += w * cos(uTime * 1.1 + y * 2.6);
+  vUv = uv;
+  vY = y;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vec3 n = normalize(normalMatrix * normal);
+  vEdge = abs(dot(n, normalize(-mv.xyz)));
+  gl_Position = projectionMatrix * mv;
+}`;
+const TWIST_FRAG = `
+uniform float uTime;
+uniform float uSpeed;
+uniform float uAlpha;
+uniform vec3 uColor;
+varying vec2 vUv;
+varying float vY;
+varying float vEdge;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void main() {
+  // Bands of wind wound round it in a spiral, racing round and climbing; broken up so it never reads as a solid.
+  float u = vUv.x * 6.0 + vY * 4.0 - uTime * uSpeed;
+  vec2 q = vec2(u, vY * 5.0 - uTime * 1.5);
+  float n = noise(q) * 0.6 + noise(q * 2.3 + 7.0) * 0.3 + noise(q * 5.1 + 3.0) * 0.1;
+  float band = smoothstep(0.3, 0.72, n);
+  // Thickest seen edge-on (the walls of it), thin through the middle; faded at the foot and the top.
+  float wall = mix(0.5, 1.0, pow(1.0 - vEdge, 1.2));
+  float fade = smoothstep(0.0, 0.08, vY) * (1.0 - smoothstep(0.75, 1.0, vY));
+  float a = (0.28 + 0.72 * band) * wall * fade * uAlpha;
+  vec3 col = mix(uColor, vec3(1.0), band * 0.45 + (1.0 - vEdge) * 0.2);
+  gl_FragColor = vec4(col * a, a);
+}`;
+const twistMat = (speed: number) =>
+  new THREE.ShaderMaterial({
+    vertexShader: TWIST_VERT,
+    fragmentShader: TWIST_FRAG,
+    uniforms: { uTime: { value: 0 }, uSpeed: { value: speed }, uSway: { value: 0.22 }, uAlpha: { value: 1 }, uColor: { value: new THREE.Color() } },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    fog: false,
+  });
+
+/** A whirlwind: three walls of spiralling wind (a wide pale outer one, a quicker inner one, a fast bright core), dust
+    churning round its foot, and bits of the ground carried up round it on a widening helix. */
+function twister(_lent: Lent): Look {
   const g = new THREE.Group();
-  const mats = [lent.softMat(1, 1), lent.softMat(1, 1)];
-  const cones = mats.map((m) => new THREE.Mesh(FUNNEL, m));
-  cones.forEach((c) => (c.renderOrder = 4));
-  const swirls = [0, 1, 2, 3, 4].map(() => new CardSprite(false, 5));
-  g.add(...cones, ...swirls.map((s) => s.mesh));
+  const layers = [
+    { m: twistMat(2.2), w: 1, h: 1, a: 0.62 },
+    { m: twistMat(3.6), w: 0.66, h: 0.94, a: 0.75 },
+    { m: twistMat(6), w: 0.3, h: 0.85, a: 0.7 },
+  ];
+  const walls = layers.map((l) => {
+    const m = new THREE.Mesh(TWIST, l.m);
+    m.renderOrder = 4;
+    return m;
+  });
+  const dust = [0, 1, 2, 3, 4, 5].map(() => new CardSprite(true, 4));
+  const bits = Array.from({ length: 10 }, () => new CardSprite(false, 5));
+  g.add(...walls, ...dust.map((s) => s.mesh), ...bits.map((s) => s.mesh));
   return {
     obj: g,
     pose(pr, t, camera) {
-      cones.forEach((c, i) => {
-        const lean = 0.12 * Math.sin(t * 2.2 + i * 2);
-        c.position.set(pr.x + lean * pr.r, pr.y, pr.z + 0.1 * Math.cos(t * 1.7 + i) * pr.r);
-        c.scale.set(pr.r * (i ? 0.62 : 1), pr.h * (i ? 0.92 : 1), pr.r * (i ? 0.62 : 1));
-        c.rotation.set(lean * 0.5, t * (i ? -9 : 6), 0);
-        lent.setSoft(mats[i], pr.color, pr.a * (i ? 0.75 : 0.55));
+      const r = pr.r;
+      const h = Math.max(0.01, pr.h);
+      walls.forEach((w, i) => {
+        const l = layers[i];
+        w.position.set(pr.x, pr.y, pr.z);
+        w.scale.set(r * l.w, h * l.h, r * l.w);
+        w.rotation.y = t * (i % 2 ? -0.6 : 0.4);
+        const u = l.m.uniforms;
+        u.uTime.value = t + i * 3.1;
+        u.uAlpha.value = pr.a * l.a;
+        u.uSway.value = 0.22 / l.w * Math.min(1, h / (r * 3));
+        (u.uColor.value as THREE.Color).set(pr.color);
       });
-      swirls.forEach((s, i) => {
-        const k = (i + 0.5) / swirls.length;
-        s.show('swirl', pr.x, pr.y + pr.h * k, pr.z, pr.r * 2.3 * (0.25 + 0.75 * k), pr.color, pr.a * 0.8, camera, { face: 'ground', rot: t * (7 - i) + i * 1.3, hot: 0.7 });
+      // Dust thrown round the foot, turning.
+      dust.forEach((s, i) => {
+        const a = t * 2.4 + (i / dust.length) * Math.PI * 2;
+        const d = r * (0.35 + 0.15 * Math.sin(t * 3 + i));
+        s.show('puff', pr.x + Math.cos(a) * d, pr.y + r * 0.15, pr.z + Math.sin(a) * d, r * 0.9, '#d8d2c4', pr.a * 0.45, camera, { face: 'camera', rot: t + i, hot: 0.1 });
+      });
+      // Bits of the ground carried up round it.
+      bits.forEach((s, i) => {
+        const k = (t * 0.35 + i / bits.length) % 1;
+        const a = t * (3 + (i % 3)) + i * 2.1;
+        const rad = r * (0.15 + 0.9 * Math.pow(k, 1.7)) * 1.05;
+        s.show('debris', pr.x + Math.cos(a) * rad, pr.y + h * k * 0.9, pr.z + Math.sin(a) * rad, 0.25 + 0.2 * (i % 3), '#5a4a3a', pr.a * Math.sin(k * Math.PI), camera, { face: 'camera', rot: t * 6 + i, hot: 0, body: 1 });
       });
     },
   };
