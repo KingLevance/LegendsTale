@@ -1683,7 +1683,7 @@ export class WorldScene {
         let pr = this.shotProps[shown];
         if (!pr) this.shotProps.push((pr = { on: false, kind: 'orb', x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, r: 1, h: 1, a: 1, color: '#ffffff', nx: 0, ny: 1, nz: 0, k: 0, m: 0 }));
         shown++;
-        const lk = s.spell === 'staff' ? SHOT_LOOK[`staff.${s.element}`] : look;
+        const lk = (s.spell === 'staff' ? SHOT_LOOK[`staff.${s.element}`] : undefined) ?? look; // (earth, wind... have no look of their own)
         pr.on = true;
         pr.kind = lk.kind;
         pr.x = s.x;
