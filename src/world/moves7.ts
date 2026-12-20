@@ -1,7 +1,7 @@
 /* The scythe's Crimson Requiem and the Demon Sword's three moves (Blood Eclipse, Rend Reality, Heavenbreak), each a
    scene of this game's own making with the caster in it throughout. See moves.ts for how a move reads. */
-import { act, apart, AX, AZ, beats, blaze, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, punch, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, tumble, up, vanish, vx, vz, X, Z } from './cutaway';
-import { defineMove, gather, gy, hitFx, onMe, shock, wham } from './moves';
+import { act, apart, AX, AZ, beats, blaze, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, streak, stand, tumble, up, vx, vz, X, Z } from './cutaway';
+import { defineMove, gather, gy, hitFx, shock, wham } from './moves';
 import { floor } from './spells';
 
 const TAU = Math.PI * 2;
@@ -18,171 +18,351 @@ const WINE = '#16020a';
 const petals = (x: number, y: number, z: number, n: number, speed: number, life = 1.2) => sparks(x, y, z, n, speed, { life, size: 0.28, color: CRIMSON_CORE, fadeTo: CRIMSON, gravity: 3, drag: 1.4 });
 
 /**
- * Crimson Requiem. The scythe's point is drawn along the ground, slowly, and stood upright; a toll goes out from it
- * like a bell's and the light turns to wine. Three more tolls: on each the reaper is simply somewhere else, beside
- * one of the foe, the stroke already made, a red arc hanging where it passed and whoever it passed through held still
- * in the air. Then up, high, turning over and over with the blade out, a wheel; and down through the middle of them.
- * Only when the scythe is in the ground do the three arcs open.
+ * Crimson Requiem, cut to the timing of its reference clip, beat for beat. A dash in with a low sweep that puts the
+ * foe down; the scythe stood upright in a swirl of petals; a rising cut, a cut all the way round them, two low cuts,
+ * a wide one, a dash through them and a cross on the way back. Red gathers on them and bursts. A blow from overhead
+ * and a shaft of light from the sky takes them up; the reaper goes after them, turning in the air, then drops back and
+ * sends a storm of cuts up into the sky until they break. A walk away, and a last look with a pillar of red behind.
  */
 function harvest() {
   const c = st.c;
   const t = st.t;
-  const g = gy();
   c.color = CRIMSON;
   c.core = CRIMSON_CORE;
-  const Q1 = 1.0; // the scythe stood upright: the first toll
-  const Q2 = 1.7; // three tolls, three strokes
-  const TOLL = 0.62;
-  const Q3 = Q2 + 3 * TOLL; // up: the wheel
-  const Q4 = Q3 + 1.2; // down through them
-  const Q5 = Q4 + 0.35; // the arcs open
+  const H1 = 0.55; // the dash ends beside them
+  const H2 = 1.4; // a rising cut
+  const H3 = 1.55; // a cut all the way round
+  const H4 = 1.9; // two low cuts
+  const H5 = 2.25; // a wide cut
+  const H6 = 2.4; // through them
+  const H7 = 2.75; // the cross, on the way back
+  const H8 = 3.3; // red gathers on them
+  const H9 = 3.65; // and bursts
+  const H10 = 4.0; // from overhead
+  const H11 = 4.4; // the light from the sky takes them up
+  const H12 = 4.75; // after them
+  const H13 = 5.3; // turning in the air
+  const H14 = 6.0; // back down
+  const H15 = 6.25; // the storm of cuts
+  const H16 = 7.15; // they break
+  const H17 = 7.6; // walking away
+  const H18 = 9.3; // the last look
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
   const g0 = ground(c.px, c.pz);
-  dark(t < Q5 ? 0.75 * sm(seg(Q1, Q1 + 0.4)) : 0.75 * (1 - seg(Q5 + 0.4, Q5 + 1.2)), WINE);
+  const f0 = V(0);
+  const fx = f0 ? f0.hx : c.ax;
+  const fz = f0 ? f0.hz : c.az;
+  const gf = ground(fx, fz);
+  const aX = fx - sx * 1.7; // where the dash ends
+  const aZ = fz - cz * 1.7;
+  const bX = fx + sx * 1.9; // the far side
+  const bZ = fz + cz * 1.9;
+  const a0 = Math.atan2(aX - fx, aZ - fz);
+  // How high the foe is.
+  const fy =
+    t < H2 ? gf + 0.15
+    : t < H6 ? gf + 1.3 * easeOut(seg(H2, H2 + 0.2))
+    : t < H11 ? gf + 1.3 + 0.9 * easeOut(seg(H6, H6 + 0.2))
+    : t < H13 ? gf + 2.2 + 8.8 * easeOut(seg(H11, H13))
+    : gf + 11 + 1.2 * seg(H13, H16);
+  const fly = Math.max(0, fy - gf);
+  dark(
+    t < H8 ? 0.82 * sm(seg(0, 0.4))
+    : t < H10 ? 0.78
+    : t < H16 ? 0.86
+    : t < H18 ? lerp(0.86, 0.45, seg(H16, H17 + 0.6))
+    : 0.7,
+    t >= H10 && t < H16 ? '#05081a' : WINE,
+  );
   if (t > 0.25 && t < c.dur - 0.4) apart();
-  // Where each stroke is made: beside one of those caught, a third of the way round from the last.
-  const a0 = Math.atan2(c.px - c.ax, c.pz - c.az);
-  const spot = (i: number) => {
-    const v = V(i);
-    const a = a0 + 1 + i * 2.1;
-    const x = v ? v.hx : c.ax;
-    const z = v ? v.hz : c.az;
-    return { x: x + Math.sin(a) * 1.7, z: z + Math.cos(a) * 1.7, vx: x, vz: z, a };
-  };
-  const n = Math.max(0, Math.min(2, Math.floor((t - Q2) / TOLL)));
-  const HIGH = 11;
-  if (t < Q2) stand(X(1.6 * sm(seg(0.1, Q1 - 0.1))), Z(1.6 * sm(seg(0.1, Q1 - 0.1))), c.yaw);
-  else if (t < Q3) {
-    const s = spot(n);
-    stand(s.x, s.z, s.a + Math.PI);
-    if (t - (Q2 + n * TOLL) < 0.05) vanish();
-  } else if (t < Q4) {
-    const k = seg(Q3, Q4);
-    const s = spot(2);
-    stand(lerp(s.x, c.ax, sm(k)), lerp(s.z, c.az, sm(k)), c.yaw, HIGH * Math.sin(Math.min(1, k * 1.25) * Math.PI * 0.5) * (1 - easeIn(seg(Q4 - 0.3, Q4))));
-    tumble(easeIn(seg(Q3 + 0.15, Q4)) * TAU * 4);
-  } else stand(c.ax, c.az, c.yaw);
+  solo(f0);
+  blaze(1);
+  slow(t < H16 ? 0.03 : lerp(0.12, 0.6, seg(H16 + 0.3, c.dur)));
+
+  // Where the reaper is.
+  let ang = a0;
+  if (t < H1) stand(lerp(c.px, aX, easeOut(seg(0.05, H1))), lerp(c.pz, aZ, easeOut(seg(0.05, H1))), c.yaw);
+  else if (t < H3) stand(aX, aZ, c.yaw);
+  else if (t < H3 + 0.34) {
+    ang = a0 + TAU * sm(seg(H3, H3 + 0.34));
+    stand(fx + Math.sin(ang) * 1.7, fz + Math.cos(ang) * 1.7, ang + Math.PI);
+  } else if (t < H6) stand(aX, aZ, c.yaw);
+  else if (t < H6 + 0.2) {
+    const k = easeOut(seg(H6, H6 + 0.2));
+    stand(lerp(aX, bX, k), lerp(aZ, bZ, k), c.yaw);
+  } else if (t < H12) stand(bX, bZ, t < H6 + 0.3 ? c.yaw : c.yaw + Math.PI);
+  else if (t < H14) {
+    const k = easeOut(seg(H12, H12 + 0.55));
+    stand(lerp(bX, fx + sx * 1.3, k), lerp(bZ, fz + cz * 1.3, k), c.yaw + Math.PI, Math.max(0, fly - 1.2) * k);
+    if (t > H13) tumble(easeIn(seg(H13, H14)) * TAU * 3);
+  } else if (t < H17) {
+    const k = easeIn(seg(H14, H14 + 0.14));
+    stand(lerp(fx + sx * 1.3, bX, k), lerp(fz + cz * 1.3, bZ, k), c.yaw + Math.PI, (fly - 1.2) * (1 - k));
+  } else {
+    const w = 1.3 * Math.min(t, H18) - 1.3 * H17;
+    stand(bX + sx * w, bZ + cz * w, c.yaw);
+  }
   const px = st.p.x;
   const pz = st.p.z;
-  blaze(t > Q1 ? 1 : seg(0, Q1));
-  if (on(0)) {
-    act('Walking_A', Q1 - 0.15, true);
-    sound('swing', c.px, c.pz, 60, 0.7);
-  }
-  // The point drawn along the ground.
-  if (t < Q1 - 0.1 && Math.floor(t * 30) % 2 === 0) {
-    sparks(px + sx * 0.9 + cz * 0.5, g0 + 0.1, pz + cz * 0.9 - sx * 0.5, 3, 3, { life: 0.4, size: 0.2, color: '#ffffff', fadeTo: CRIMSON, gravity: 8, drag: 1 });
-    floor('trace', px + sx * 0.9 + cz * 0.5, pz + cz * 0.9 - sx * 0.5, 0.9, Q5 - t, { color: CRIMSON, hot: 0.8, rot: -c.yaw });
-  }
-  const toll = (x: number, z: number, k: number) => {
-    shock(x, z, 30 * k, 0.9, 0, CRIMSON_CORE, 'ring');
-    shock(x, z, 44 * k, 1.2, 0.1, CRIMSON, 'ring');
-    shake(0.4 * k);
-    sound('clang_big', x, z, 120, 0.8 * k);
+  const g = ground(px, pz);
+
+  // The foe, and the rest of those caught.
+  each((v, i) => {
+    if (t >= H16) return;
+    if (i === 0) {
+      const jolt = t > H15 ? (rnd(Math.floor(t * 20), 4) - 0.5) * 0.3 : 0;
+      hold(v, fx + jolt, fy, fz, t > 0.45 && t < H2, t > H2 ? 0.6 + (t > H13 ? 3 : 0) : 0);
+    } else if (t < H9) hold(v, v.hx, v.hy, v.hz);
+    else hold(v, v.hx, v.hy + 1.5 * easeOut(seg(H9, H9 + 0.3)), v.hz, false, 0.5 + i * 0.2);
+  });
+  const hitFoe = (k: number, size = 2) => {
+    if (f0) chip(f0, k);
+    hitFx(fx, fy + 0.8, fz, size, CRIMSON_CORE);
+    petals(fx, fy + 0.8, fz, 18, 8);
+    sound('hit', fx, fz, 100, 1);
   };
-  if (on(Q1 - 0.1)) act('2H_Melee_Idle', Q2 - Q1 + 0.1, true);
-  if (on(Q1)) {
-    toll(px, pz, 1);
-    petals(px, up(0.6), pz, 40, 6);
-    sound('cast_dark', px, pz, 90, 1);
+
+  // A pillar of red far off behind them; behind the reaper at the end.
+  if (t < H8) prop(15, 'pillar', AX(30), ground(AX(30), AZ(30)), AZ(30), 4, 0.6, CRIMSON).h = 60;
+  else if (t > H18) prop(15, 'pillar', px - sx * 14, ground(px - sx * 14, pz - cz * 14), pz - cz * 14, 3.5, 0.75 * seg(H18, H18 + 0.3), CRIMSON).h = 60;
+
+  // The dash: a low sweep along the ground that puts them down.
+  if (on(0)) {
+    act('Running_B', 0.4, true);
+    sound('cast_whoosh', c.px, c.pz, 90, 1);
   }
-  // The three strokes.
-  for (let i = 0; i < 3; i++) {
-    const at = Q2 + i * TOLL;
-    if (t < at) continue;
-    const s = spot(i);
-    const open = seg(Q5, Q5 + 0.3);
-    const lay = i * 0.5 - 0.5;
-    ribbon(3 + i, s.vx, g + 1.4, s.vz, s.vx + Math.sin(s.a + 2.6) * 2.6, g + 1.4 + lay * 0.6, s.vz + Math.cos(s.a + 2.6) * 2.6, -4.6 * easeOut(seg(at, at + 0.14)), 0.5 + 1.6 * open, 1 - seg(Q5 + 0.15, Q5 + 0.45), i === 1 ? CRIMSON_CORE : CRIMSON, lay * 0.5, 1, 0);
-    if (on(at)) {
-      act(i % 2 ? '2H_Melee_Attack_Spin' : '2H_Melee_Attack_Slice', TOLL, true);
-      toll(s.x, s.z, 0.6);
-      petals(s.vx, g + 1.4, s.vz, 30, 9);
-      card({ tile: 'flare', x: s.vx, y: g + 1.4, z: s.vz, size: 5, life: 0.16, hot: 1, color: CRIMSON_CORE });
-      const v = V(i);
-      if (v && i < c.victims.length) chip(v, 0.12);
-      lines(0.6);
-      sound('swing_heavy', s.x, s.z, 100, 1);
-      sound('hit', s.vx, s.vz, 100, 1);
+  if (t < H1 && Math.floor(t * 30) % 2 === 0) sparks(px, g + 0.2, pz, 4, 3, { life: 0.5, size: 0.24, color: CRIMSON_CORE, fadeTo: CRIMSON, gravity: 2, drag: 1.2 });
+  if (on(0.3)) {
+    act('2H_Melee_Attack_Slice', 0.5, true);
+    streak(c.px, g0 + 0.35, c.pz, aX + sx * 1.2, gf + 0.35, aZ + cz * 1.2, 0.3, 0.8, CRIMSON);
+    sound('swing_heavy', aX, aZ, 100, 1);
+  }
+  if (t > 0.3 && t < H1 + 0.5) ribbon(3, aX, gf + 0.45, aZ, aX + sx * 2.1, gf + 0.45, aZ + cz * 2.1, -3.6 * easeOut(seg(0.3, 0.45)), 0.55, 1 - seg(H1, H1 + 0.5), CRIMSON_CORE);
+  if (on(0.45)) hitFoe(0.05);
+  // Stood upright, petals turning round.
+  if (on(H1)) act('2H_Melee_Idle', H2 - H1, true);
+  if (t > H1 && t < H2) beats(H1, H2, 10, (i) => {
+    const q = i * 1.3;
+    petals(aX + Math.sin(q) * 1.3, gf + 0.3 + i * 0.12, aZ + Math.cos(q) * 1.3, 8, 2.5, 1);
+  });
+  // The rising cut.
+  if (on(H2)) {
+    act('2H_Melee_Attack_Slice', 0.3, true);
+    hitFoe(0.05);
+    card({ tile: 'flare', x: fx, y: gf + 1.4, z: fz, size: 4, life: 0.16, hot: 1, color: CRIMSON_CORE });
+    sound('swing_heavy', aX, aZ, 100, 1);
+  }
+  if (t > H2 && t < H2 + 0.7) ribbon(4, fx, gf + 1.2, fz, fx - sx * 0.6, gf + 3.4, fz - cz * 0.6, -3.2 * easeOut(seg(H2, H2 + 0.12)), 0.7, 1 - seg(H2 + 0.3, H2 + 0.7), CRIMSON_CORE, cz, 0.3, -sx);
+  // All the way round.
+  if (on(H3)) {
+    act('2H_Melee_Attack_Spin', 0.36, true);
+    sound('cast_whoosh', fx, fz, 100, 1);
+  }
+  if (t > H3 && t < H4 + 0.4) {
+    const run = Math.min(TAU * 0.96, (t < H3 + 0.34 ? ang : a0 + TAU) - a0);
+    const hx = fx + Math.sin(a0 + run) * 1.9;
+    const hz = fz + Math.cos(a0 + run) * 1.9;
+    ribbon(5, fx, gf + 1.1, fz, hx, gf + 1.1, hz, run, 0.55, 1 - seg(H4, H4 + 0.4), CRIMSON);
+  }
+  if (on(H3 + 0.17)) hitFoe(0.05);
+  // Two low cuts, then a wide one.
+  for (let j = 0; j < 2; j++) {
+    if (on(H4 + j * 0.13)) {
+      act(j ? '2H_Melee_Attack_Slice' : '2H_Melee_Attack_Spin', 0.2, true);
+      const y = gf + 0.7 + j * 0.45;
+      streak(fx - cz * 3.2, y, fz + sx * 3.2, fx + cz * 3.2, y + 0.3, fz - sx * 3.2, 0.28, 0.45, j ? CRIMSON_CORE : CRIMSON);
+      hitFoe(0.04, 1.5);
+      sound('swing', fx, fz, 90, 1);
     }
   }
-  // Those caught: once the stroke's been through them, held still a little off the ground.
-  each((v, i) => {
-    const at = Q2 + (i % 3) * TOLL;
-    if (t < Q5) hold(v, v.hx, v.hy + (t > at ? 1.1 * easeOut(seg(at, at + 0.2)) : 0), v.hz, false, t > at ? 0.4 + i : 0);
-  });
-  // The wheel.
-  if (on(Q3)) {
-    act('2H_Melee_Attack_Spinning', Q4 - Q3, true);
-    shock(px, pz, 10, 0.4, 0, CRIMSON, 'ring');
-    sound('cast_whoosh', px, pz, 90, 1);
+  if (on(H5)) {
+    act('2H_Melee_Attack_Slice', 0.25, true);
+    hitFoe(0.05, 3);
+    card({ tile: 'flare', x: fx, y: gf + 1.3, z: fz, size: 6, life: 0.2, hot: 1, color: CRIMSON_CORE });
+    flash(0.25);
+    lines(0.6);
   }
-  if (t > Q3 + 0.15 && t < Q4) {
-    const spin = easeIn(seg(Q3 + 0.15, Q4)) * TAU * 4;
-    ribbon(6, px, up(0.5), pz, px + sx * 2.3 * Math.cos(spin), up(0.5) + 2.3 * Math.sin(spin), pz + cz * 2.3 * Math.cos(spin), -5.4, 0.9, 1, CRIMSON_CORE, cz, 0, -sx);
+  if (t > H5 && t < H5 + 0.55) ribbon(6, aX, gf + 1.1, aZ, aX + sx * 3.1 - cz * 1.2, gf + 1.3, aZ + cz * 3.1 + sx * 1.2, 2.8 * easeOut(seg(H5, H5 + 0.1)), 0.8, 1 - seg(H5 + 0.2, H5 + 0.55), CRIMSON_CORE);
+  // Through them; a spike of red goes up where they stand.
+  if (on(H6)) {
+    act('2H_Melee_Attack_Stab', 0.3, true);
+    streak(aX, gf + 0.9, aZ, bX, gf + 0.9, bZ, 0.35, 0.5, CRIMSON_CORE);
+    card({ tile: 'column', x: fx, y: gf, z: fz, size: 1.6, tall: 5, life: 0.5, face: 'stand', hot: 1, color: CRIMSON_CORE });
+    hitFoe(0.05);
+    sound('dive', fx, fz, 100, 1);
+  }
+  // The cross, on the way back.
+  if (on(H7)) {
+    act('2H_Melee_Attack_Chop', 0.4, true);
+    const y = fy + 0.9;
+    streak(fx - cz * 2.6, y + 2, fz + sx * 2.6, fx + cz * 2.6, y - 2, fz - sx * 2.6, 0.35, 0.6, CRIMSON_CORE);
+    streak(fx + cz * 2.6, y + 2, fz - sx * 2.6, fx - cz * 2.6, y - 2, fz + sx * 2.6, 0.35, 0.6, CRIMSON_CORE);
+    card({ tile: 'cross', x: fx, y, z: fz, size: 6, life: 0.4, hot: 1, color: CRIMSON_CORE });
+    card({ tile: 'flare', x: fx, y, z: fz, size: 9, life: 0.25, hot: 1, color: CRIMSON_CORE });
+    wham(0.7, CRIMSON_CORE);
+    hitFoe(0.06, 3);
+    sound('clang_big', fx, fz, 110, 1);
+  }
+  // Red gathers on them, and bursts.
+  if (t > H8 && t < H9) {
+    prop(7, 'void', fx, fy + 0.9, fz, 0.3 + 0.8 * seg(H8, H9), 1);
+    if (Math.floor(t * 30) % 3 === 0) gather(fx, fy + 0.9, fz, 3, 10, 0.3, Math.floor(t * 30), CRIMSON);
+  }
+  if (on(H8)) {
+    light(fx, fy + 1, fz, 6, 10, H9 - H8, '#6a8cff');
+    sound('charge', fx, fz, 100, 1);
+  }
+  if (t > H9 && t < H10 + 0.2) {
+    const k = seg(H9, H10 + 0.2);
+    const m = prop(8, 'moon', fx, fy + 0.9, fz, 1 + 7 * easeOut(Math.min(1, k * 2)), 1 - Math.max(0, (k - 0.6) / 0.4), CRIMSON);
+    m.h = 0.15;
+    m.k = 0;
+  }
+  if (on(H9)) {
+    for (let i = 0; i < 6; i++) {
+      const q = i * 1.05;
+      bolt(fx, fy + 0.9, fz, fx + Math.sin(q) * 6, fy + 0.9 + Math.cos(q * 1.7) * 3, fz + Math.cos(q) * 6, 0.5, 0.4, CRIMSON);
+    }
+    wham(1.2, CRIMSON_CORE);
+    flash(0.5);
+    each((v) => chip(v, 0.08));
+    hitFoe(0.04, 3);
+    sound('explosion', fx, fz, 120, 1);
+  }
+  // From overhead; the shaft of light.
+  if (on(H10)) {
+    act('2H_Melee_Attack_Chop', 0.6, true);
+    sound('swing_heavy', bX, bZ, 100, 1);
+  }
+  if (t > H10 + 0.15 && t < H11 + 0.3) ribbon(9, bX, gf + 1.3, bZ, bX - sx * 2.2, gf + 0.4, bZ - cz * 2.2, 3.6 * easeOut(seg(H10 + 0.15, H10 + 0.3)), 0.9, 1 - seg(H11, H11 + 0.3), CRIMSON_CORE, cz, 0, -sx);
+  if (t > H11 && t < H12 + 0.1) {
+    const k = seg(H11, H12 + 0.1);
+    propTo(10, 'beam', fx, gf, fz, fx, gf + 45, fz, 1.1 * (1 - k * 0.6), 1 - Math.max(0, (k - 0.7) / 0.3), '#e8eeff');
+    ribbon(11, fx, fy + 1, fz, fx + cz * 2.6, fy + 1, fz - sx * 2.6, -5.5 * easeOut(Math.min(1, k * 3)), 0.5, 1 - k, CRIMSON, sx, 0, cz);
+  }
+  if (on(H11)) {
+    hitFoe(0.06, 3);
+    card({ tile: 'flare', x: fx, y: gf + 2, z: fz, size: 12, life: 0.3, hot: 1, color: '#ffffff', delay: 0.12 });
+    shake(0.6);
+    sound('thunder', fx, fz, 130, 1);
+  }
+  // After them, and turning in the air.
+  if (on(H12)) {
+    act('Jump_Start', 0.25, true);
+    card({ tile: 'star', x: fx, y: gf + 10, z: fz, size: 7, life: 0.4, hot: 1, color: '#ffffff', delay: 0.15 });
+    shock(bX, bZ, 6, 0.4, 0, CRIMSON, 'ring');
+    sound('dive', bX, bZ, 100, 1);
+  }
+  if (on(H12 + 0.25)) act('Jump_Idle', H13 - H12 - 0.25, true);
+  if (on(H13)) act('2H_Melee_Attack_Spinning', H14 - H13, true);
+  if (t > H13 && t < H14 + 0.1) {
+    const spin = easeIn(seg(H13, H14)) * TAU * 3;
+    const r = 2.5;
+    ribbon(12, px, up(0.5), pz, px - sx * r * Math.cos(spin), up(0.5) + r * Math.sin(spin), pz - cz * r * Math.cos(spin), -4.8, 1, 1 - seg(H14 - 0.05, H14 + 0.1), CRIMSON_CORE, cz, 0, -sx);
     if (Math.floor(t * 30) % 2 === 0) petals(px, up(0.5), pz, 4, 5, 0.8);
   }
-  if (on(Q4 - 0.3)) {
-    lines(1);
-    sound('dive', c.ax, c.az, 120, 1);
+  for (let j = 0; j < 3; j++) if (on(H13 + 0.15 + j * 0.2)) {
+    hitFoe(0.05, 2.5);
+    card({ tile: 'crescent', x: fx, y: fy + 0.8, z: fz, size: 5, life: 0.25, hot: 1, color: CRIMSON_CORE, rot: j * 2 });
   }
-  if (on(Q4)) {
-    act('2H_Melee_Attack_Chop', 0.6, true);
-    wham(1.1, CRIMSON_CORE);
-    crater(c.ax, c.az, 5);
-    shock(c.ax, c.az, 22, 0.5, 0, CRIMSON_CORE, 'ring');
-    petals(c.ax, g + 0.5, c.az, 70, 12);
-    for (let i = -3; i <= 3; i++) card({ tile: 'column', x: c.ax + sx * i * 2, y: g, z: c.az + cz * i * 2, size: 2.2, tall: 3.5, life: 0.45, delay: Math.abs(i) * 0.04, face: 'stand', hot: 1, color: i % 2 ? CRIMSON : CRIMSON_CORE });
-    each((v) => chip(v, 0.12));
-    sound('slam', c.ax, c.az, 120, 1);
+  // Back down, and the storm of cuts up into the sky.
+  if (on(H14 + 0.12)) {
+    act('Jump_Land', 0.2, true);
+    shock(bX, bZ, 8, 0.4, 0, CRIMSON, 'ring');
+    shake(0.4);
+    sound('slam', bX, bZ, 100, 1);
   }
-  if (on(Q5)) {
-    wham(1.8, CRIMSON_CORE);
-    flash(0.9);
+  for (let j = 0; j < 4; j++) if (on(H15 + j * 0.22)) act(j % 2 ? '2H_Melee_Attack_Spin' : '2H_Melee_Attack_Slice', 0.22, true);
+  if (t > H15 && t < H15 + 0.4) propTo(13, 'beam', px, g + 0.8, pz, fx, fy + 0.8, fz, 0.7, 1 - seg(H15 + 0.15, H15 + 0.4), CRIMSON_CORE);
+  if (on(H15)) {
+    hitFoe(0.05, 3);
+    flash(0.3);
+    sound('swing_heavy', px, pz, 100, 1);
+  }
+  if (t > H15 && t < H16) {
+    lines(0.8);
+    shake(0.15);
+    const ux = fx - px;
+    const uy = fy + 0.8 - (g + 0.4);
+    const uz = fz - pz;
+    beats(H15 + 0.1, H16, 30, (i) => {
+      const s0 = -0.5 + rnd(i, 1) * 6;
+      const h0 = (rnd(i, 2) - 0.5) * 4;
+      const k0 = rnd(i, 3) * 0.5;
+      const x0 = px + cz * s0 + ux * k0;
+      const y0 = g + 0.4 + h0 + uy * k0;
+      const z0 = pz - sx * s0 + uz * k0;
+      const tx = x0 + ux * 1.1;
+      const ty = y0 + uy * 1.1;
+      const tz = z0 + uz * 1.1;
+      streak(x0, y0, z0, tx, ty, tz, 0.1 + rnd(i, 5) * 0.2, 0.35, i % 3 ? CRIMSON_CORE : CRIMSON);
+      if (i % 4 === 0) {
+        bolt(x0, y0, z0, tx, ty, tz, 0.1, 0.25, CRIMSON);
+        hitFoe(0.02, 1.6);
+      }
+      if (i % 5 === 0) sound('swing', px, pz, 90, 0.7);
+    });
+  }
+  // They break.
+  if (t > H16 && t < H17 + 1) prop(14, 'shards', fx, fy + 0.8, fz, 4, 1 - seg(H17, H17 + 1)).h = easeOut(seg(H16, H17 + 0.5));
+  if (on(H16)) {
+    wham(1.5, CRIMSON_CORE);
+    flash(0.7);
+    card({ tile: 'flare', x: fx, y: fy + 0.8, z: fz, size: 18, life: 0.4, hot: 1, color: CRIMSON_CORE });
+    petals(fx, fy + 0.8, fz, 90, 12, 2);
+    light(fx, fy, fz, 14, 40, 1, CRIMSON);
     each((v, i) => {
       finish(v, 0.7);
       hitFx(vx(v), midY(v), vz(v), 3, CRIMSON_CORE);
-      card({ tile: 'cross', x: vx(v), y: midY(v), z: vz(v), size: 7, life: 0.4, hot: 1, color: CRIMSON_CORE, rot: i });
-      fling(v, c.ax, c.az, 6 + (i % 3) * 1.5, 8 + (i % 2) * 3, 0.1);
+      fling(v, i === 0 ? fx + sx : c.ax, i === 0 ? fz + cz : c.az, 2 + (i % 3), 2 + (i % 2) * 2, 0.15);
     });
-    toll(c.ax, c.az, 1.2);
-    card({ tile: 'flare', x: c.ax, y: g + 2, z: c.az, size: 40, grow: 1.3, life: 0.45, hot: 1, color: CRIMSON_CORE, hold: 0.4 });
-    petals(c.ax, g + 2, c.az, 130, 16, 2.2);
-    light(c.ax, g + 3, c.az, 16, 45, 1.2, CRIMSON);
-    sound('explosion', c.ax, c.az, 130, 0.9);
-    sound('finisher', c.ax, c.az, 130, 1);
+    sound('explosion', fx, fz, 130, 0.9);
+    sound('finisher', fx, fz, 130, 1);
   }
-  if (on(Q5 + 0.7)) act('2H_Melee_Idle', 1.5, true);
-  // Petals, coming down like snow.
-  if (t > Q5 + 0.2) beats(Q5 + 0.2, c.dur, 12, (i) => sparks(c.ax + (rnd(i, 1) - 0.5) * 16, g + 7 + rnd(i, 2) * 4, c.az + (rnd(i, 3) - 0.5) * 16, 10, 1, { life: 2, size: 0.26, color: CRIMSON_CORE, fadeTo: CRIMSON, gravity: 2.5, drag: 1.5 }));
-  slow(t < Q5 ? 0.03 : lerp(0.12, 0.6, seg(Q5 + 0.3, c.dur)));
+  // Walking away; the last look.
+  if (on(H17)) act('Walking_A', H18 - H17, true);
+  if (on(H18)) {
+    act('2H_Melee_Idle', c.dur - H18, true);
+    sound('cast_dark', px, pz, 80, 0.8);
+  }
+  if (t > H16 + 0.2) beats(H16 + 0.2, c.dur, 16, (i) => sparks(px + (rnd(i, 1) - 0.5) * 12, g + 6 + rnd(i, 2) * 3, pz + (rnd(i, 3) - 0.5) * 12, 8, 1, { life: 2, size: 0.26, color: CRIMSON_CORE, fadeTo: CRIMSON, gravity: 2.5, drag: 1.5 }));
 
-  // At the ground, on the point as it's drawn; low before the reaper as the toll goes out; a cut to each stroke (beside
-  // it, before it, above it); under the wheel; beside the fall; and close, behind the scythe in the ground.
-  if (t < Q1 - 0.1) {
-    camAt(px + sx * 2.6 + cz * 2, g0 + 0.3, pz + cz * 2.6 - sx * 2, px + sx * 0.7, g0 + 0.5, pz + cz * 0.7, 6, 0.04);
-    key(3.5, '#ffe0e6');
-  } else if (t < Q2) {
-    onMe(0.25, 4.4 + (t - Q1) * 1.2, 0.02, 6, -0.03, 0.55);
-    key(4, '#ffe0e6');
-  } else if (t < Q3) {
-    const s = spot(n);
-    if (n === 0) camAt(s.vx + Math.sin(s.a + 1.6) * 5.5, g + 1.2, s.vz + Math.cos(s.a + 1.6) * 5.5, s.vx, g + 1.4, s.vz, 10, 0.06);
-    else if (n === 1) camAt(s.x + Math.sin(s.a) * 3.4, g + 0.6, s.z + Math.cos(s.a) * 3.4, s.vx, g + 1.6, s.vz, 12, -0.08);
-    else camAt(c.ax + sx * 3, g + 12, c.az + cz * 3, c.ax, g + 1, c.az, 12, 0.3);
+  // One long shot from behind for the fight on the ground; close on the burst; low beside the blow from overhead;
+  // wide and low up the shaft of light; under the leap; beside them in the air; low behind the reaper for the storm
+  // of cuts; high behind for the walk; and the last look, from the front.
+  if (t < H8) {
+    const k = easeOut(seg(0, H1 + 0.2));
+    const ex = lerp(X(-3.4, -1.6), AX(-4.6, -2.2), k);
+    const ez = lerp(Z(-3.4, -1.6), AZ(-4.6, -2.2), k);
+    camAt(ex, lerp(g0, gf, k) + 2.1, ez, lerp(px, fx, 0.5 + 0.5 * k), gf + 1.1, lerp(pz, fz, 0.5 + 0.5 * k), 12, 0.03);
+    key(3, '#ffd0da', 10);
+  } else if (t < H10) {
+    camAt(AX(-3.4, 1.8), gf + 1.1, AZ(-3.4, 1.8), fx, fy + 1, fz, 10, -0.05);
+    key(3.5, '#ffe0e6', 10);
+  } else if (t < H11) {
+    camAt(bX + cz * 3.4 - sx * 0.6, gf + 0.5, bZ - sx * 3.4 - cz * 0.6, bX, up(0.75), bZ, 8, 0.05);
+    key(4.5, '#ffe0e6');
+  } else if (t < H12 + 0.1) camAt(AX(-1.5, 8), gf + 0.7, AZ(-1.5, 8), fx, gf + 4.5, fz, 16, -0.04);
+  else if (t < H13) {
+    camAt(bX - cz * 3 + sx * 2, gf + 0.3, bZ + sx * 3 + cz * 2, px, up(0.5), pz, 14, 0.06);
     key(4, '#ffe0e6', 12);
-  } else if (t < Q4 - 0.3) {
-    camAt(AX(-7, 3.5), g + 0.7, AZ(-7, 3.5), px, up(0.5), pz, 14, 0.06);
-    key(4, '#ffe0e6', 16);
-  } else if (t < Q5) camAt(AX(-2, 11), g + 1.6, AZ(-2, 11), c.ax, g + 2.2, c.az, 14, -0.04);
-  else if (t < Q5 + 0.7) camAt(AX(-12, 8), g + 2, AZ(-12, 8), c.ax, g + 3, c.az, 14, 0.04);
-  else {
-    camAt(px + sx * 3 + cz * 1.6, g + 0.8, pz + cz * 3 - sx * 1.6, px, up(0.6), pz, 6, -0.03);
-    key(4, '#ffe0e6');
+  } else if (t < H14) {
+    camAt(px + cz * 5.5 + sx * 1.5, up(0.3) + 0.4, pz - sx * 5.5 + cz * 1.5, lerp(px, fx, 0.4), lerp(up(0.5), fy + 1, 0.4), lerp(pz, fz, 0.4), 12, -0.06);
+    key(4, '#ffe0e6', 12);
+  } else if (t < H17) {
+    const back = t < H16 ? 2.8 : lerp(2.8, 5, seg(H16, H17));
+    camAt(bX + sx * back - cz * 1.6, g + 0.35, bZ + cz * back + sx * 1.6, lerp(px, fx, 0.3), lerp(g + 0.9, fy, 0.3), lerp(pz, fz, 0.3), 20, 0.05);
+    key(4, '#ffe0e6', 12);
+  } else if (t < H18) {
+    camAt(bX - sx * 4.5 + cz * 1.5, g + 3.4, bZ - cz * 4.5 - sx * 1.5, px + sx * 2, g + 0.8, pz + cz * 2, 14, 0.02);
+    key(3, '#ffe0e6', 14);
+  } else {
+    camAt(px + sx * 3 + cz * 0.7, up(0.5), pz + cz * 3 - sx * 0.7, px, up(0.62), pz, 6, -0.03);
+    key(4.5, '#ffe0e6');
   }
 }
-defineMove('harvest', 'Crimson Requiem', harvest, 7.6, 16, 7);
+defineMove('harvest', 'Crimson Requiem', harvest, 10.0, 16, 7);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The Demon Sword.
@@ -194,436 +374,598 @@ const SOOT = '#0c0406';
 
 const cinders = (x: number, y: number, z: number, n: number, speed = 2.2) => sparks(x, y, z, n, speed, { life: 1.3, size: 0.26, color: BLOOD_CORE, fadeTo: BLOOD, gravity: -1.6, drag: 1.2 });
 
+/** Smoke, black, rolling up. */
+const smoke = (x: number, y: number, z: number, size: number, life: number, delay = 0) => card({ tile: 'puff', smoke: true, x, y, z, size, grow: 2, life, delay, vy: 1.4, alpha: 0.7, color: '#140a0c' });
+
 /**
- * Blood Eclipse (the sword's special move). The wings open and the caster goes up, straight, until they're a small
- * dark shape against a sun that has gone black behind them. The sword is raised into it and the black runs down into
- * the blade, which grows to meet it: a blade longer than a tower, held in two hands. They fold the wings and fall
- * with it point first. It stands in the ground with the caster crouched on its hilt, and for a breath nothing else
- * happens. Then it breaks.
+ * Blood Eclipse (the sword's special move), cut to its reference clip's timing. A walk forward as the wings open; a
+ * slit of red stands in the air ahead and opens into an eye with a black sun in it; the caster reaches in, takes hold
+ * and draws a great barbed blade of crystal out of it, and the eye shuts. The blade is raised over a sigil burning on
+ * the ground and grows, held high and leaning, under red lightning and rising smoke, until it comes down as a wall of
+ * red along the field. Then smoke, a burning trench, and the caster standing in it.
  */
 function bloodeclipse() {
   const c = st.c;
   const t = st.t;
-  const g = gy();
   c.color = BLOOD;
   c.core = BLOOD_CORE;
-  const D1 = 0.7; // the wings; up
-  const D2 = 2.3; // before the black sun: the blade raised
-  const D3 = 3.9; // the fall
-  const D4 = 4.5; // it stands in the ground
-  const D5 = 5.5; // it breaks
-  const HIGH = 17;
-  const LEN = 15;
+  const E1 = 1.5; // the slit
+  const E2 = 1.75; // it opens: an eye; the hand goes in
+  const E3 = 2.6; // drawn out
+  const E4 = 3.7; // the eye shuts
+  const E5 = 4.2; // raised
+  const E6 = 4.75; // the sigil; it grows
+  const E7 = 9.2; // brought down
+  const E8 = 9.45; // the wall of red
+  const E9 = 10.1; // smoke along the field
+  const E10 = 10.9; // after
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
+  const qx = cz; // to the caster's right
+  const qz = -sx;
   const g0 = ground(c.px, c.pz);
-  dark(t < D5 ? 0.85 * sm(seg(D1, D2)) : 0.85 * (1 - seg(D5 + 0.4, D5 + 1.2)), VOID);
+  const D = Math.hypot(c.ax - c.px, c.az - c.pz);
+  const P1x = X(1.4);
+  const P1z = Z(1.4);
+  const eyeX = P1x + sx * 1.7;
+  const eyeZ = P1z + cz * 1.7;
+  const eyeY = ground(eyeX, eyeZ) + 1.8;
+  dark(t < E5 ? 0.8 * sm(seg(0.3, E1)) : 0.86, VOID);
   if (t > 0.25 && t < c.dur - 0.4) apart();
   blaze(1);
-  const rise = easeOut(seg(D1, D2));
-  const fall = easeIn(seg(D3, D4));
-  const off = t < D5 ? 0 : sm(seg(D5, D5 + 0.9));
-  if (t < D3) stand(lerp(c.px, lerp(c.px, c.ax, 0.45), rise), lerp(c.pz, lerp(c.pz, c.az, 0.45), rise), c.yaw, HIGH * rise);
-  else if (t < D5) stand(lerp(lerp(c.px, c.ax, 0.45), c.ax, fall), lerp(lerp(c.pz, c.az, 0.45), c.az, fall), c.yaw, lerp(HIGH, LEN * 0.9, fall));
-  else stand(lerp(c.ax, c.ax - sx * 5, off), lerp(c.az, c.az - cz * 5, off), c.yaw, LEN * 0.9 * (1 - off) + 2.5 * Math.sin(off * Math.PI));
+  slow(t < E8 ? 0.03 : lerp(0.12, 0.5, seg(E8 + 0.3, c.dur)));
+  // Where the caster is: a walk forward; a step back as the blade is drawn.
+  const back = 0.8 * sm(seg(E3, E4));
+  if (t < 1.1) {
+    const k = sm(seg(0, 1.1));
+    stand(lerp(c.px, P1x, k), lerp(c.pz, P1z, k), c.yaw);
+  } else stand(P1x - sx * back, P1z - cz * back, c.yaw);
   const px = st.p.x;
   const pz = st.p.z;
+  const g = ground(px, pz);
   if (on(0)) {
-    act('2H_Melee_Idle', D1, true);
-    sound('cast_dark', c.px, c.pz, 70, 1);
+    act('Walking_A', 1.1, true);
+    sound('cast_dark', c.px, c.pz, 80, 1);
   }
-  if (t < D1) gather(c.px, up(0.6), c.pz, 3, 2, 0.3, Math.floor(t * 30), BLOOD);
-  if (on(D1)) {
-    act('Jump_Idle', D2 - D1, true);
-    shock(c.px, c.pz, 16, 0.5, 0, BLOOD, 'puffRing');
-    cinders(c.px, g0 + 0.5, c.pz, 40, 8);
-    shake(0.6);
-    lines(0.8);
-    sound('cast_whoosh', c.px, c.pz, 90, 1);
+  if (on(0.5)) {
+    shock(c.px, c.pz, 10, 0.5, 0, BLOOD, 'puffRing');
+    cinders(px, up(0.7), pz, 30, 5);
+    sound('cast_whoosh', px, pz, 90, 1);
   }
-  if (t > D1 && t < D2 && Math.floor(t * 30) % 2 === 0) cinders(px, up(0.2), pz, 3, 2);
-  // The black sun, behind them as seen from the field.
-  if (t > D1 + 0.5 && t < D5) prop(0, 'eclipse', px - sx * 16, g0 + HIGH + 3, pz - cz * 16, 15, sm(seg(D1 + 0.5, D2)) * (1 - seg(D4, D4 + 0.5)), BLOOD);
-  if (on(D2)) {
-    act('Spellcast_Raise', D3 - D2, true);
-    sound('charge', px, pz, 120, 1);
-    sound('rumble', px, pz, 120, 0.8);
+  if (on(1.1)) act('2H_Melee_Idle', E2 - 1.1, true);
+  // The slit, the eye, and the eye shutting.
+  if (t > E1 && t < E4 + 0.45) {
+    const open = t < E4 ? 0.75 * easeOut(seg(E2, E2 + 0.3)) : 0.75 * (1 - easeIn(seg(E4, E4 + 0.2)));
+    const pr = prop(3, 'tear', eyeX, eyeY, eyeZ, 3.6 * easeOut(seg(E1, E1 + 0.15)), 1 - seg(E4 + 0.25, E4 + 0.45), BLOOD);
+    pr.h = open;
+    pr.k = 0;
+    pr.m = 0.15;
+    if (Math.floor(t * 30) % 3 === 0) cinders(eyeX, eyeY, eyeZ, 4, 3);
   }
-  // The blade: grown up out of the sword toward the sun; then carried down point first; then standing in the ground.
-  const grown = sm(seg(D2 + 0.1, D3 - 0.3));
-  if (t > D2 + 0.1 && t < D5) {
-    if (t < D3) propTo(1, 'greatblade', px + sx * 0.5, up(0.9), pz + cz * 0.5, px + sx * 0.5, up(0.9) + LEN * grown, pz + cz * 0.5, 1, Math.min(1, grown * 4), BLOOD).h = c.yaw + Math.PI / 2;
-    else {
-      const tip = lerp(up(0.5) - 2, g - 1.5, fall);
-      propTo(1, 'greatblade', px, tip + LEN, pz, px, tip, pz, 1, 1, BLOOD).h = c.yaw + Math.PI / 2;
+  if (on(E1)) {
+    card({ tile: 'lance', x: eyeX, y: eyeY, z: eyeZ, size: 0.8, tall: 5, life: 0.25, hot: 1, color: BLOOD_CORE });
+    sound('swing_heavy', eyeX, eyeZ, 100, 1);
+  }
+  if (on(E2)) {
+    act('Interact', E3 - E2, true);
+    sound('portal_open', eyeX, eyeZ, 100, 1);
+  }
+  if (on(E4)) {
+    card({ tile: 'ring', x: eyeX, y: eyeY, z: eyeZ, size: 3, grow: 2.5, life: 0.5, hot: 1, color: BLOOD });
+    sound('poof', eyeX, eyeZ, 90, 1);
+  }
+  // The blade. Drawn: from the hand to the eye, longer as the caster steps back; then all of it out, held forward;
+  // raised upright; grown, leaning forward; brought down.
+  const hx = px + sx * 0.55;
+  const hz = pz + cz * 0.55;
+  const hy = up(0.72);
+  let L = 7;
+  let lean = Math.PI / 2; // from upright toward the foe
+  if (t > E6) L = 7 + 9 * easeOut(seg(E6, E6 + 1.1));
+  if (t > E4 && t < E5) lean = Math.PI / 2;
+  else if (t >= E5 && t < E6) lean = lerp(Math.PI / 2, 0, sm(seg(E5, E5 + 0.3)));
+  else if (t >= E6 && t < E7) lean = 0.62 * sm(seg(E6, E6 + 0.8)) + 0.03 * Math.sin(t * 3);
+  else if (t >= E7) lean = lerp(0.62, 1.75, easeIn(seg(E7, E8)));
+  const baseY = t >= E5 ? up(1.05) : hy;
+  // Leaning forward and, once raised, out to the right too.
+  const right = t > E6 && t < E7 ? 0.8 * sm(seg(E6, E6 + 0.8)) : t >= E7 ? 0.8 * (1 - easeIn(seg(E7, E8))) : 0;
+  const tipNow = () => {
+    const fx = Math.sin(lean) * L;
+    const fr = right * L * 0.85;
+    return { x: hx + sx * fx * (1 - right * 0.5) - qx * fr, y: baseY + Math.cos(lean) * L * (1 - right * 0.25), z: hz + cz * fx * (1 - right * 0.5) - qz * fr };
+  };
+  if (t > E2 + 0.35 && t < E8 + 0.25) {
+    let tipX: number, tipY: number, tipZ: number;
+    if (t < E4) {
+      tipX = eyeX;
+      tipY = eyeY;
+      tipZ = eyeZ;
+    } else {
+      const k = t < E4 + 0.15 ? easeOut(seg(E4, E4 + 0.15)) : 1;
+      const tp = tipNow();
+      tipX = lerp(eyeX, tp.x, k);
+      tipY = lerp(eyeY, tp.y, k);
+      tipZ = lerp(eyeZ, tp.z, k);
     }
-    if (t < D3 && Math.floor(t * 30) % 2 === 0) bolt(px - sx * 16 + (rnd(Math.floor(t * 30), 1) - 0.5) * 8, g0 + HIGH + 3 + (rnd(Math.floor(t * 30), 2) - 0.5) * 8, pz - cz * 16, px + sx * 0.5, up(0.9) + LEN * grown, pz + cz * 0.5, 0.18, 0.12, BLOOD_CORE);
+    propTo(1, 'greatblade', hx, baseY, hz, tipX, tipY, tipZ, 1, 1 - seg(E8, E8 + 0.25), BLOOD).h = c.yaw + Math.PI / 2;
+    if (t < E4 && Math.floor(t * 30) % 2 === 0) bolt(eyeX, eyeY, eyeZ, lerp(hx, eyeX, rnd(Math.floor(t * 30), 3)), baseY + (rnd(Math.floor(t * 30), 4) - 0.5), lerp(hz, eyeZ, rnd(Math.floor(t * 30), 3)), 0.12, 0.1, BLOOD_CORE);
   }
-  if (on(D3)) {
-    act('2H_Melee_Attack_Chop', D4 - D3 + 0.2, true);
+  if (on(E3)) {
+    act('2H_Melee_Idle', E5 - E3, true);
+    sound('charge', px, pz, 100, 1);
+  }
+  // Raised over a sigil; it grows; lightning and smoke.
+  if (on(E5)) {
+    act('Spellcast_Raise', E7 - E5, true);
+    sound('rumble', px, pz, 120, 1);
+  }
+  if (t > E5 + 0.3 && t < E8 + 0.6) {
+    const pr = prop(4, 'circle', px, g + 0.1, pz, 2 + 6 * easeOut(seg(E5 + 0.3, E6 + 0.6)), 1 - seg(E8, E8 + 0.6), BLOOD);
+    pr.h = 0.6;
+  }
+  if (t > E6 && t < E8) prop(5, 'pillar', px - qx * 1.6, g, pz - qz * 1.6, 0.9 * easeOut(seg(E6, E6 + 0.3)), 0.9, BLOOD).h = 16;
+  if (on(E6)) {
+    wham(0.8, BLOOD_CORE);
+    floor('ragged', px, pz, 4, E8 - E6 + 1, { grow: 2.2, color: BLOOD, hot: 0.9 });
+    shock(px, pz, 14, 0.6, 0, BLOOD, 'ring');
+    sound('appear', px, pz, 120, 1);
+  }
+  if (t > E6 + 0.5 && t < E7) {
+    shake(0.12 + 0.35 * seg(E6, E7));
+    beats(E6 + 0.5, E7, 16, (i) => {
+      const tp = tipNow();
+      const k = 0.3 + rnd(i, 1) * 0.7;
+      const a = rnd(i, 2) * TAU;
+      const v = i % 4 === 1 ? V(i) : undefined;
+      const ex = v ? vx(v) : px + Math.sin(a) * (3 + rnd(i, 3) * 5);
+      const ez = v ? vz(v) : pz + Math.cos(a) * (3 + rnd(i, 3) * 5);
+      bolt(lerp(hx, tp.x, k), lerp(baseY, tp.y, k), lerp(hz, tp.z, k), ex, ground(ex, ez) + (v ? 1 : 0.1), ez, 0.16, 0.14, BLOOD_CORE);
+      if (v) chip(v, 0.03);
+      if (i % 3 === 0) sound('cast_lightning', px, pz, 100, 0.6);
+    });
+    beats(E6 + 0.5, E7, 14, (i) => smoke(px + (rnd(i, 5) - 0.5) * 6, g + 0.5, pz + (rnd(i, 6) - 0.5) * 6, 3, 1.6));
+    if (Math.floor(t * 30) % 2 === 0) cinders(px + (rnd(Math.floor(t * 30), 7) - 0.5) * 5, g + 0.3, pz + (rnd(Math.floor(t * 30), 8) - 0.5) * 5, 3, 3);
+  }
+  // Brought down: a wall of red along the field.
+  if (on(E7)) {
+    act('2H_Melee_Attack_Chop', 0.8, true);
     lines(1);
-    punch(0.6);
-    sound('dive', c.ax, c.az, 130, 1);
+    sound('dive', px, pz, 130, 1);
   }
-  if (t < D4) pin();
-  else if (t < D5) each((v, i) => hold(v, v.hx, v.hy + 0.6 + 0.2 * Math.sin(t * 9 + i), v.hz, false, 0.3 * i));
-  if (on(D4)) {
-    act('Jump_Land', D5 - D4, true);
-    wham(1.3, BLOOD_CORE);
-    crater(c.ax, c.az, 6);
-    shock(c.ax, c.az, 34, 0.6, 0, BLOOD_CORE);
-    shock(c.ax, c.az, 46, 0.9, 0.08, BLOOD, 'puffRing');
-    floor('ragged', c.ax, c.az, 12, D5 - D4 + 1.5, { grow: 1.3, color: BLOOD, hot: 0.9 });
-    cinders(c.ax, g + 1, c.az, 80, 12);
-    each((v) => {
-      chip(v, 0.3);
-      hitFx(vx(v), midY(v), vz(v), 2, BLOOD_CORE);
-    });
-    sound('slam', c.ax, c.az, 130, 1);
-    sound('hit_heavy', c.ax, c.az, 130, 1);
-  }
-  if (t > D4 && t < D5) {
-    beats(D4 + 0.2, D5, 8, (i) => {
-      const a = rnd(i, 5) * TAU;
-      bolt(c.ax, g + 1 + rnd(i, 6) * 8, c.az, c.ax + Math.sin(a) * 7, g + 0.2, c.az + Math.cos(a) * 7, 0.16, 0.14, BLOOD_CORE);
-    });
-    shake(0.25 + 0.5 * seg(D4, D5));
-  }
-  if (on(D5)) {
-    act('Jump_Idle', 0.9, true);
-    wham(1.9, BLOOD_CORE);
-    flash(1);
+  if (t < E8) pin();
+  const far = Math.max(D + 6, 12);
+  if (on(E8)) {
+    wham(1.2, BLOOD_CORE);
+    flash(0.35);
+    shake(1);
+    for (let i = 0; i <= 10; i++) {
+      const d = 1.5 + (far - 1.5) * (i / 10);
+      const wx = px + sx * d;
+      const wz = pz + cz * d;
+      card({ tile: 'column', x: wx, y: ground(wx, wz), z: wz, size: 3, tall: 6, life: 0.7, delay: i * 0.025, face: 'stand', hot: 1, color: i % 2 ? BLOOD : BLOOD_CORE });
+      card({ book: 'blast', x: wx, y: ground(wx, wz) + 1.5, z: wz, size: 6, life: 0.8, delay: i * 0.03, hot: 1, color: BLOOD });
+      crater(wx, wz, 2.2);
+    }
+    for (let i = 0; i < 8; i++) {
+      const d = 2 + (far - 2) * (i / 7);
+      floor('ragged', px + sx * d, pz + cz * d, 3.4, c.dur - E8, { color: BLOOD, hot: 1, rot: i });
+    }
     each((v, i) => {
       finish(v, 0.7);
       hitFx(vx(v), midY(v), vz(v), 3, BLOOD_CORE);
-      fling(v, c.ax, c.az, 8 + (i % 3) * 1.5, 9 + (i % 2) * 3, 0.1);
+      fling(v, px + sx * Math.min(D, far), pz + cz * Math.min(D, far), 6 + (i % 3) * 2, 8 + (i % 2) * 3, 0.1);
     });
-    card({ tile: 'flare', x: c.ax, y: g + 6, z: c.az, size: 50, grow: 1.4, life: 0.5, hot: 1, color: BLOOD_CORE, hold: 0.4 });
-    card({ book: 'blast', x: c.ax, y: g + 4, z: c.az, size: 26, life: 0.8, hot: 1, color: BLOOD });
-    shock(c.ax, c.az, 48, 0.7, 0, BLOOD_CORE);
-    shock(c.ax, c.az, 62, 1, 0.08, BLOOD, 'puffRing');
-    cinders(c.ax, g + 6, c.az, 130, 14);
-    light(c.ax, g + 6, c.az, 18, 60, 1.2, BLOOD);
+    light(px + sx * far * 0.5, g + 3, pz + cz * far * 0.5, 18, 60, 1.4, BLOOD);
+    sound('slam', c.ax, c.az, 130, 1);
     sound('explosion', c.ax, c.az, 130, 1);
     sound('finisher', c.ax, c.az, 130, 1);
   }
-  if (t >= D5 && t < D5 + 1.1) prop(2, 'shards', c.ax, g + 6, c.az, 9, 1 - seg(D5 + 0.6, D5 + 1.1), BLOOD).h = easeOut(seg(D5, D5 + 1.1));
-  if (on(D5 + 0.9)) act('Jump_Land', 0.6, true);
-  slow(t < D5 ? 0.03 : lerp(0.12, 0.6, seg(D5 + 0.3, c.dur)));
+  if (on(E8 + 0.3)) act('2H_Melee_Idle', c.dur - E8, true);
+  // Smoke and dust along it; then embers.
+  if (on(E9)) {
+    for (let i = 0; i <= 12; i++) {
+      const d = 1.5 + (far - 1.5) * (i / 12);
+      const wx = px + sx * d + qx * (rnd(i, 9) - 0.5) * 3;
+      const wz = pz + cz * d + qz * (rnd(i, 9) - 0.5) * 3;
+      smoke(wx, ground(wx, wz) + 1, wz, 5 + rnd(i, 10) * 3, 2.4, i * 0.03);
+      card({ tile: 'puff', smoke: true, x: wx + qx * 3, y: ground(wx, wz) + 0.6, z: wz + qz * 3, size: 4, grow: 2.5, life: 1.6, delay: i * 0.03, vy: 0.6, alpha: 0.5, color: '#b8946a' });
+    }
+    sound('rumble', c.ax, c.az, 120, 0.8);
+  }
+  if (t > E9) beats(E9, c.dur, 20, (i) => cinders(px + sx * rnd(i, 11) * far, g + 0.3, pz + cz * rnd(i, 11) * far, 6, 2));
 
-  // Low before them as the wings open; from the field as they go up and the sun goes black; close, the raised sword;
-  // from under the blade as it grows; beside the fall; the caster on the hilt, close; and wide as it breaks.
-  if (t < D1) {
-    onMe(0.3, 3.8, 0.05, 2, 0.03, 0.5);
-    key(4, '#ffd8dc');
-  } else if (t < D2) camAt(X(3, 8.5), g0 + 0.7, Z(3, 8.5), px, up(0.4), pz, 16, 0.05);
-  else if (t < D2 + 0.7) {
-    camAt(px + sx * 3.4 + cz * 1.4, up(0.4), pz + cz * 3.4 - sx * 1.4, px, up(0.75), pz, 4, -0.04);
-    key(4.5, '#ffd8dc');
-  } else if (t < D3) camAt(px + sx * 10 + cz * 4, up(0) - 6, pz + cz * 10 - sx * 4, px, up(0.9) + LEN * 0.45 * grown, pz, 18, 0.06);
-  else if (t < D4) camAt(AX(-3, 17), g + 2, AZ(-3, 17), px, lerp(up(0.5) + 3, g + 6, fall), pz, 16, -0.05);
-  else if (t < D5) {
-    camAt(c.ax + sx * 5 + cz * 2.5, g + LEN * 0.9 + 1.5, c.az + cz * 5 - sx * 2.5, c.ax, g + LEN * 0.9 + 0.9, c.az, 6, 0.04);
-    key(5, '#ffd8dc', 14);
-  } else camAt(AX(-15, 9), g + 2, AZ(-15, 9), c.ax, g + 6, c.az, 14, 0.04);
+  // Wide and high behind as they walk out; closer; over the left shoulder for the eye and the drawing; high behind as
+  // it's raised; further back as it grows; beside the line as it comes down; close in the red light; high behind on
+  // the smoke; and in front, drawing back, after.
+  if (t < 1.25) {
+    const k = sm(seg(0, 1.25));
+    camAt(lerp(X(-6, 1.5), X(-4.2, 1.2), k), g0 + lerp(3.2, 2.4, k), lerp(Z(-6, 1.5), Z(-4.2, 1.2), k), X(3), g0 + 1.2, Z(3), 14, 0.02);
+  } else if (t < E1) camAt(px - sx * 2.8 - qx * 0.6, up(0.9), pz - cz * 2.8 - qz * 0.6, px + sx * 2, up(0.6), pz + cz * 2, 10, 0);
+  else if (t < E5) {
+    camAt(px - sx * 2.6 + qx * 1.5, up(1.05), pz - cz * 2.6 + qz * 1.5, lerp(px, eyeX, 0.6), eyeY - 0.2, lerp(pz, eyeZ, 0.6), 12, -0.03);
+    key(4, '#ffd8dc', 8);
+  } else if (t < E6) {
+    camAt(px - sx * 5 + qx * 1.2, g + 3, pz - cz * 5 + qz * 1.2, px, up(0.9) + 1.5, pz, 12, 0.02);
+    key(4, '#ffd8dc', 10);
+  } else if (t < E7) {
+    const k = sm(seg(E6, E6 + 1.2));
+    const d = lerp(6, 9.5, k) - 1.2 * seg(E6 + 1.2, E7);
+    camAt(px - sx * d - qx * lerp(1.5, 4, k), g + lerp(2.6, 2.2, k), pz - cz * d - qz * lerp(1.5, 4, k), px + sx * 2.5, g + lerp(3, 6.5, k), pz + cz * 2.5, 14, -0.03);
+    key(4, '#ffd8dc', 14);
+  } else if (t < E8 + 0.05) camAt(px + qx * 13 + sx * 4, g + 3.5, pz + qz * 13 + cz * 4, px + sx * 6, g + 4, pz + cz * 6, 16, 0.03);
+  else if (t < E9) {
+    camAt(px + qx * 3 - sx * 0.6, up(0.6), pz + qz * 3 - cz * 0.6, px, up(0.65), pz, 6, -0.04);
+    key(4, '#ffb8c0');
+  } else if (t < E10) camAt(px - sx * 7 + qx * 2, g + 5, pz - cz * 7 + qz * 2, px + sx * 8, g, pz + cz * 8, 16, 0.02);
+  else {
+    const k = sm(seg(E10, c.dur));
+    camAt(px + sx * lerp(5, 7.5, k) + qx * lerp(3.5, 5, k), g + lerp(1.8, 2.6, k), pz + cz * lerp(5, 7.5, k) + qz * lerp(3.5, 5, k), px, up(0.5), pz, 12, 0.02);
+  }
 }
-defineMove('bloodeclipse', 'Blood Eclipse', bloodeclipse, 7.3, 18, 8);
+defineMove('bloodeclipse', 'Blood Eclipse', bloodeclipse, 12.3, 18, 8);
 
 /**
- * Rend Reality (a spell). Three cuts, the caster stepping round the foe between them, each left hanging in the air as
- * a slit of red. The sword is turned point down and let go; it stops a hand above the ground. The slits open. Out of
- * each comes a hand of shadow, and each takes hold of whoever's nearest and begins to draw them in. The caster takes
- * the sword out of the air. The slits shut.
+ * Rend Reality (a spell), cut to its reference clip's timing. A cut is left hanging in the air ahead. Two great hands
+ * of shadow reach past the caster, take it by its edges and pull it open, and it tears wide on a black sun. Then
+ * there's nothing but the sun over a still sea and a line of horizon, the caster standing on the water and those
+ * caught standing far off on the horizon, coming apart into red one by one. The caster walks out over the water
+ * toward the sun's reflection, and the world tears back in round them and the rip closes to a line and is gone.
  */
 function riftrend() {
   const c = st.c;
   const t = st.t;
-  const g = gy();
   c.color = BLOOD;
   c.core = BLOOD_CORE;
-  const R1 = 0.5; // three cuts
-  const CUT = 0.5;
-  const R2 = R1 + 3 * CUT; // the sword let go
-  const R3 = R2 + 0.8; // the slits open; the hands
-  const R4 = R3 + 2.0; // the sword taken back: they shut
-  const RING = 6.5;
-  const a0 = Math.atan2(c.px - c.ax, c.pz - c.az);
-  dark(t < R4 ? 0.8 * sm(seg(0.1, R1 + 0.5)) : 0.8 * (1 - seg(R4 + 0.4, R4 + 1.2)), SOOT);
+  const R1 = 0.75; // close behind: the cut hangs there
+  const R2 = 1.0; // the hands reach
+  const R3 = 1.8; // they pull it open
+  const R4 = 3.0; // torn wide
+  const R5 = 3.3; // the other side
+  const R6 = 4.7; // they come apart
+  const R7 = 6.7; // low on the water
+  const R8 = 7.1; // the walk
+  const R9 = 9.2; // the world tears back in
+  const R10 = 9.5; // the rip, beside them
+  const R11 = 10.0; // shut to a line
+  const sx = Math.sin(c.yaw);
+  const cz = Math.cos(c.yaw);
+  const qx = cz;
+  const qz = -sx;
+  const g0 = ground(c.px, c.pz);
+  const cutX = X(4.2);
+  const cutZ = Z(4.2);
+  const cutY = ground(cutX, cutZ) + 2.2;
+  const away = t > R5 && t < R9 + 0.3;
+  dark(t < R4 ? 0.55 * sm(seg(0, R2)) : away ? 0.96 : lerp(0.96, 0.25, seg(R10, c.dur)), away ? '#140004' : SOOT);
   if (t > 0.25 && t < c.dur - 0.4) apart();
   blaze(1);
-  // Where each cut is made, and where its slit hangs.
-  const at = (i: number) => {
-    const a = a0 + i * (TAU / 3);
-    return { x: c.ax + Math.sin(a) * (RING + 1.8), z: c.az + Math.cos(a) * (RING + 1.8), sx: c.ax + Math.sin(a + 0.5) * RING, sz: c.az + Math.cos(a + 0.5) * RING, a };
-  };
-  const n = Math.max(0, Math.min(2, Math.floor((t - R1) / CUT)));
-  const home = at(3);
-  if (t < R1) stand(lerp(c.px, at(0).x, sm(seg(0, R1))), lerp(c.pz, at(0).z, sm(seg(0, R1))), c.yaw);
-  else if (t < R2) {
-    const k = easeOut(seg(R1 + n * CUT, R1 + n * CUT + 0.14));
-    const p = at(Math.max(0, n - 1));
-    const q = at(n);
-    stand(n ? lerp(p.x, q.x, k) : q.x, n ? lerp(p.z, q.z, k) : q.z, Math.atan2(q.sx - q.x, q.sz - q.z));
-  } else {
-    const k = sm(seg(R2, R2 + 0.5));
-    const p = at(2);
-    stand(lerp(p.x, home.x, k), lerp(p.z, home.z, k), Math.atan2(c.ax - home.x, c.az - home.z));
-  }
+  slow(0.03);
+  // The caster: a cut; stood with a hand out while the hands pull; still on the water; walking out over it.
+  const walk = t < R8 ? 0 : 1.9 * (Math.min(t, R9) - R8);
+  stand(X(walk), Z(walk), c.yaw);
   const px = st.p.x;
   const pz = st.p.z;
+  const g = ground(px, pz);
   if (on(0)) {
-    act('Running_B', R1, true);
-    sound('cast_dark', c.px, c.pz, 70, 1);
+    act('1H_Melee_Attack_Slice_Horizontal', 0.6, true);
+    sound('swing_heavy', px, pz, 100, 1);
+    sound('cast_dark', px, pz, 80, 0.8);
   }
-  const open = t < R4 ? easeOut(seg(R3, R3 + 0.5)) : 1 - easeIn(seg(R4, R4 + 0.16));
-  for (let i = 0; i < 3; i++) {
-    const t0 = R1 + i * CUT;
-    if (t < t0 + 0.08 || t > R4 + 0.3) continue;
-    const s = at(i);
-    const y = g + 3.2;
-    const pr = prop(3 + i, 'tear', s.sx, y, s.sz, 5.2 * easeOut(seg(t0 + 0.08, t0 + 0.22)), 1 - seg(R4 + 0.16, R4 + 0.3), BLOOD);
+  if (on(0.6)) act('Spellcasting', R5 - 0.6, true);
+  // The cut, the hands, the tear.
+  if (t > 0.15 && t < R5) {
+    const open = t < R3 ? 0 : t < R4 ? 0.55 * easeOut(seg(R3, R4)) : lerp(0.55, 1, seg(R4, R5));
+    const len = 4.5 * easeOut(seg(0.15, 0.7)) * (t < R4 ? 1 : 1 + 5 * easeIn(seg(R4, R5)));
+    const pr = prop(3, 'tear', cutX, cutY, cutZ, len, 1, BLOOD);
     pr.h = open;
-    pr.k = (i - 1) * 0.5;
-    pr.m = 0.5 * open;
-    if (on(t0 + 0.08)) {
-      card({ tile: 'crescent', x: s.sx, y, z: s.sz, size: 6, stretch: 2, life: 0.2, hot: 1, color: BLOOD_CORE, rot: (i - 1) * 0.5 + Math.PI / 2 });
-      cinders(s.sx, y, s.sz, 20, 5);
-      shake(0.35);
-      sound('swing_heavy', s.sx, s.sz, 100, 1);
+    pr.k = 1.05;
+    pr.m = 0.8 * seg(R3, R4);
+    if (t > R3 && Math.floor(t * 30) % 2 === 0) cinders(cutX, cutY, cutZ, 5, 4);
+  }
+  if (t > R2 && t < R4 + 0.15) {
+    const reach = easeOut(seg(R2, R3));
+    const pull = sm(seg(R3, R4));
+    for (let j = 0; j < 2; j++) {
+      const side = j ? 1 : -1;
+      // The cut leans: its two ends, up-and-right and down-and-left of its middle.
+      const ex = cutX + qx * side * (1.4 + 1.2 * pull);
+      const ey = cutY + side * (1.2 + 0.6 * pull);
+      const ez = cutZ + qz * side * (1.4 + 1.2 * pull);
+      const rx = px - sx * 0.4 + qx * side * 0.6;
+      const rz = pz - cz * 0.4 + qz * side * 0.6;
+      const cl = propTo(6 + j, 'claw', rx, up(0.85), rz, lerp(rx, ex, reach), lerp(up(0.85), ey, reach), lerp(rz, ez, reach), 1.6, 1 - seg(R4, R4 + 0.15), SOOT);
+      cl.h = 1.6;
+      cl.m = side;
+      cl.k = seg(R3, R4);
+      cl.nx = -qx * side;
+      cl.ny = 0;
+      cl.nz = -qz * side;
     }
-    // The hand out of it, and whoever it takes.
-    if (t > R3 + 0.2 && t < R4 + 0.16) {
-      const v = V(i);
-      const reach = easeOut(seg(R3 + 0.2, R3 + 0.7));
-      const hx = v && i < c.victims.length ? vx(v) : c.ax;
-      const hz = v && i < c.victims.length ? vz(v) : c.az;
-      const hy = v && i < c.victims.length ? midY(v) : g + 1.5;
-      const cl = propTo(6 + i, 'claw', s.sx, y, s.sz, lerp(s.sx, hx, reach), lerp(y, hy, reach), lerp(s.sz, hz, reach), 2.2, 1, SOOT);
-      cl.h = 2.2;
-      cl.m = i % 2 ? 1 : -1;
-      cl.k = seg(R3 + 0.7, R4);
-      cl.nx = 0;
-      cl.ny = -1;
-      cl.nz = 0;
-    }
-    if (on(t0)) act(i % 2 ? '1H_Melee_Attack_Slice_Horizontal' : '1H_Melee_Attack_Stab', CUT, true);
   }
-  if (on(R2)) {
-    act('Idle', R3 - R2, true);
-    sound('shimmer', px, pz, 90, 1);
-  }
-  // The sword, let go: point down, a hand over the ground (a short blade of light stands in for it).
-  if (t > R2 + 0.3 && t < R4) {
-    const bx = px + Math.sin(st.p.yaw) * 1.1;
-    const bz = pz + Math.cos(st.p.yaw) * 1.1;
-    propTo(9, 'blade', bx, ground(bx, bz) + 1.9 + 0.06 * Math.sin(t * 4), bz, bx, ground(bx, bz) + 0.25, bz, 0.3, 1, BLOOD);
-    floor('ring', bx, bz, 1.4 + 0.3 * Math.sin(t * 6), 0.1, { color: BLOOD, hot: 0.8 });
-  }
+  if (on(R2)) sound('appear', px, pz, 100, 1);
   if (on(R3)) {
-    wham(0.7, BLOOD_CORE);
-    act('Spellcast_Raise', R4 - R3 - 0.3, true);
-    shock(c.ax, c.az, 30, 0.7, 0, BLOOD, 'ring');
-    sound('appear', c.ax, c.az, 120, 1);
-    sound('rumble', c.ax, c.az, 120, 0.9);
+    shake(0.4);
+    sound('rumble', cutX, cutZ, 110, 1);
   }
-  // Those caught: held; then drawn, each toward the slit whose hand has them.
-  each((v, i) => {
-    if (t < R3 + 0.7) hold(v, v.hx, v.hy, v.hz);
-    else if (t < R4 + 0.16) {
-      const s = at(i % 3);
-      const k = easeIn(seg(R3 + 0.7, R4)) * 0.75;
-      hold(v, lerp(v.hx, s.sx, k), lerp(v.hy, g + 2.2, k), lerp(v.hz, s.sz, k), false, k * 2, 1 - 0.3 * k);
-    }
-  });
-  if (t > R3 + 0.7 && t < R4) {
-    beats(R3 + 0.7, R4, 12, (i) => {
-      each((v) => chip(v, 0.02));
-      const v = V(i);
-      if (v) cinders(vx(v), midY(v), vz(v), 6, 3);
-    });
-    shake(0.2 + 0.3 * seg(R3 + 0.7, R4));
-  }
-  if (on(R4 - 0.3)) act('Interact', 0.5, true);
+  if (t > R3 && t < R4) shake(0.15 + 0.3 * seg(R3, R4));
   if (on(R4)) {
+    wham(0.9, BLOOD_CORE);
     lines(1);
+    sound('portal_open', cutX, cutZ, 130, 1);
+  }
+  if (on(R5)) {
+    flash(0.6);
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.05 + 0.3;
+      bolt(px + sx * 6, g + 3, pz + cz * 6, px + sx * 6 + qx * Math.sin(a) * 12, g + 3 + Math.cos(a) * 6, pz + cz * 6 + qz * Math.sin(a) * 12, 0.3, 0.5, BLOOD_CORE);
+    }
+    sound('explosion', px, pz, 120, 0.8);
+  }
+  // The other side: the black sun over the line of the horizon, its ring on the water; ripples where the caster steps.
+  const sunX = X(36);
+  const sunZ = Z(36);
+  if (away) {
+    const sun = prop(9, 'eclipse', sunX, g0 + 10, sunZ, 13, sm(seg(R5, R5 + 0.4)) * (1 - seg(R9, R9 + 0.3)), BLOOD);
+    sun.k = 5;
+    sun.h = 9.6;
+    if (Math.floor(t * 4) !== Math.floor((t - st.dt) * 4)) floor('ring', X(16), Z(16), 9, 0.6, { color: BLOOD, hot: 0.9, grow: 1.1, alpha: 0.7 });
+    if (t > R8 && Math.floor((t - R8) * 2.6) !== Math.floor((t - st.dt - R8) * 2.6)) floor('ripples', px, pz, 2.2, 1, { color: BLOOD, grow: 2.2, hot: 0.7 });
+  }
+  if (on(R7)) floor('ripples', X(9), Z(9), 3, 1.4, { color: BLOOD, grow: 3, hot: 0.9 });
+  if (on(R8)) {
+    act('Walking_A', R9 - R8, true);
+    sound('shimmer', px, pz, 90, 0.8);
+  }
+  // Those caught: far off on the horizon in a line; then, one by one, gone into red.
+  const n = Math.max(1, c.victims.length);
+  each((v, i) => {
+    const lx = sunX - sx * 18 + qx * (i - (n - 1) / 2) * 2.2;
+    const lz = sunZ - cz * 18 + qz * (i - (n - 1) / 2) * 2.2;
+    const t0 = R6 + (i / n) * 0.9;
+    if (t < R5) hold(v, v.hx, v.hy, v.hz);
+    else if (t < R10) hold(v, lx, ground(lx, lz), lz, false, 0, t < t0 ? 1 : 1 - easeIn(seg(t0, t0 + 0.4)));
+    if (on(t0)) {
+      finish(v, 0.7);
+      cinders(lx, ground(lx, lz) + 1, lz, 40, 3);
+      card({ tile: 'flare', x: lx, y: ground(lx, lz) + 1, z: lz, size: 3, life: 0.3, hot: 1, color: BLOOD_CORE });
+      sound('poof', lx, lz, 120, 0.7);
+    }
+    if (on(R10)) fling(v, v.hx, v.hz, 0, 1, 0);
+  });
+  // Back: the world tears in round them; a rip beside them, shutting to a line.
+  if (t > R9 && t < R10) {
+    const pr = prop(3, 'tear', px + sx * 3, g + 1.8, pz + cz * 3, 30 * (1 - 0.85 * easeIn(seg(R9, R10))), 1, BLOOD);
+    pr.h = 1;
+    pr.k = 0.2;
+    pr.m = 1;
+  } else if (t >= R10 && t < c.dur - 0.2) {
+    const pr = prop(3, 'tear', px + qx * 1.8 + sx * 0.6, g + 1.5, pz + qz * 1.8 + cz * 0.6, 3.6, 1 - seg(R11 + 0.6, R11 + 0.9), BLOOD);
+    pr.h = 0.9 * (1 - easeIn(seg(R10 + 0.2, R11 + 0.3)));
+    pr.k = 0.5;
+    pr.m = 0.9 * (1 - seg(R10, R11));
+  }
+  if (on(R9)) {
+    wham(0.8, BLOOD_CORE);
+    sound('portal_open', px, pz, 120, 1);
+  }
+  if (on(R10)) {
+    act('Idle', c.dur - R10, true);
+    shock(px, pz, 12, 0.5, 0, BLOOD, 'ring');
+  }
+  if (on(R11 + 0.3)) {
+    card({ tile: 'lance', x: px + qx * 1.8 + sx * 0.6, y: g + 1.5, z: pz + qz * 1.8 + cz * 0.6, size: 0.5, tall: 4, life: 0.4, hot: 1, color: BLOOD_CORE, rot: 0.5 });
     sound('block', px, pz, 90, 1);
   }
-  if (on(R4 + 0.16)) {
-    wham(1.9, BLOOD_CORE);
-    flash(1);
-    each((v, i) => {
-      finish(v, 0.7);
-      hitFx(vx(v), midY(v), vz(v), 3, BLOOD_CORE);
-      fling(v, at(i % 3).sx, at(i % 3).sz, 9 + (i % 3) * 1.5, 7 + (i % 2) * 3, 0.1);
-    });
-    for (let i = 0; i < 3; i++) {
-      const s = at(i);
-      card({ tile: 'flare', x: s.sx, y: g + 3.2, z: s.sz, size: 20, grow: 1.3, life: 0.4, hot: 1, color: BLOOD_CORE });
-      card({ tile: 'lance', x: s.sx, y: g + 3.2, z: s.sz, size: 1.2, tall: 9, life: 0.35, hot: 1, color: BLOOD_CORE, rot: (i - 1) * 0.5 });
-      cinders(s.sx, g + 3.2, s.sz, 50, 10);
-    }
-    shock(c.ax, c.az, 44, 0.7, 0, BLOOD_CORE);
-    shock(c.ax, c.az, 58, 1, 0.08, BLOOD, 'puffRing');
-    crater(c.ax, c.az, 6);
-    light(c.ax, g + 3, c.az, 16, 50, 1.2, BLOOD);
-    sound('clang_big', c.ax, c.az, 130, 1);
-    sound('explosion', c.ax, c.az, 130, 0.9);
-    sound('finisher', c.ax, c.az, 130, 1);
-    act('Idle', 1.5, true);
-  }
-  slow(t < R4 + 0.16 ? 0.03 : lerp(0.12, 0.6, seg(R4 + 0.5, c.dur)));
 
-  // Beside the first cut; beside the second, from the other hand; above the third; close on the sword hanging; wide as they open; on a
-  // hand as it takes hold; the caster's hand going to the hilt; and wide as they shut.
-  const s = at(n);
-  if (t < R2) {
-    if (n === 0) camAt(s.sx + Math.sin(s.a + 1.9) * 6, g + 1.2, s.sz + Math.cos(s.a + 1.9) * 6, s.sx, g + 2.6, s.sz, 12, 0.06);
-    else if (n === 1) camAt(s.sx + Math.sin(s.a - 1.9) * 6, g + 2, s.sz + Math.cos(s.a - 1.9) * 6, s.sx, g + 2.6, s.sz, 12, -0.06);
-    else camAt(c.ax + Math.sin(a0) * 4, g + 15, c.az + Math.cos(a0) * 4, c.ax, g + 1, c.az, 12, 0.2);
-    key(3.5, '#ffd8dc', 12);
-  } else if (t < R3) {
-    camAt(px + Math.sin(st.p.yaw + 0.9) * 3.4, g + 0.6, pz + Math.cos(st.p.yaw + 0.9) * 3.4, px + Math.sin(st.p.yaw) * 0.8, g + 1.2, pz + Math.cos(st.p.yaw) * 0.8, 6, 0.04);
-    key(4, '#ffd8dc');
-  } else if (t < R3 + 0.7) camAt(home.x + Math.sin(a0) * 7 + Math.cos(a0) * 3, g + 1.4, home.z + Math.cos(a0) * 7 - Math.sin(a0) * 3, c.ax, g + 3, c.az, 16, -0.04);
-  else if (t < R4 - 0.6) {
-    const q = at(1);
-    camAt(c.ax + Math.sin(q.a - 1.2) * 5, g + 1, c.az + Math.cos(q.a - 1.2) * 5, lerp(q.sx, c.ax, 0.5), g + 2.6, lerp(q.sz, c.az, 0.5), 14, 0.07);
-  } else if (t < R4 + 0.16) {
-    camAt(px + Math.sin(st.p.yaw + 0.7) * 2.8, up(0.7), pz + Math.cos(st.p.yaw + 0.7) * 2.8, px + Math.sin(st.p.yaw) * 0.6, up(0.6), pz + Math.cos(st.p.yaw) * 0.6, 3, -0.04);
-    key(4.5, '#ffd8dc');
-  } else camAt(home.x + Math.sin(a0) * 7 - Math.cos(a0) * 4, g + 1.2, home.z + Math.cos(a0) * 7 + Math.sin(a0) * 4, c.ax, g + 3, c.az, 16, 0.04);
+  // Wide behind, pushing in; close over the shoulder for the hands; into the tear; behind them on the water before
+  // the sun; drifting; low on the water; high behind for the walk; and in front of them as the world comes back.
+  if (t < R1) {
+    const k = sm(seg(0, R1));
+    camAt(lerp(X(-6, 3), X(-3.2, 2), k), g0 + lerp(2.4, 2.1, k), lerp(Z(-6, 3), Z(-3.2, 2), k), cutX, cutY - 0.4, cutZ, 14, 0.02);
+    key(3.5, '#ffd8dc', 10);
+  } else if (t < R4) {
+    const k = seg(R1, R4);
+    camAt(X(-3.2 + 0.6 * k, 2), up(1.15), Z(-3.2 + 0.6 * k, 2), cutX, cutY - 0.2, cutZ, 12, 0.02);
+    key(4, '#ffd8dc', 8);
+  } else if (t < R5) {
+    const k = easeIn(seg(R4, R5));
+    camAt(lerp(X(-2.6, 2), cutX - sx * 1.2, k), lerp(up(1.15), cutY, k), lerp(Z(-2.6, 2), cutZ - cz * 1.2, k), cutX + sx * 4, cutY, cutZ + cz * 4, 10, 0);
+  } else if (t < R7) {
+    const k = seg(R5, R7);
+    camAt(px - sx * (5.5 + k) + qx * lerp(0.6, 2.8, sm(seg(R5 + 1.6, R7))), g + 2.2, pz - cz * (5.5 + k) + qz * lerp(0.6, 2.8, sm(seg(R5 + 1.6, R7))), X(14), g0 + 3.5, Z(14), 16, 0);
+    key(3, '#ffb0b8', 8);
+  } else if (t < R8) camAt(X(3.5, 1.2), g0 + 0.35, Z(3.5, 1.2), X(9), g0 + 0.6, Z(9), 14, 0.03);
+  else if (t < R10) {
+    camAt(px - sx * 6 + qx * 1.5, g + 4.5, pz - cz * 6 + qz * 1.5, px + sx * 6, g + 1, pz + cz * 6, 16, 0);
+    key(3, '#ffb0b8', 10);
+  } else {
+    camAt(px + sx * 5.5 - qx * 1.6, g + 1.5, pz + cz * 5.5 - qz * 1.6, px + qx * 0.9, up(0.55), pz + qz * 0.9, 14, -0.02);
+    key(3.5, '#ffd8dc', 10);
+  }
 }
-defineMove('riftrend', 'Rend Reality', riftrend, 7.4, 20, 8);
+defineMove('riftrend', 'Rend Reality', riftrend, 11.0, 20, 8);
 
 /**
- * Heavenbreak (a spell). The sword goes into the ground to the hilt. Red runs out from it along the ground in cracks,
- * under the foe and past them, and then up: the air over them cracks too, as if the whole view were a pane. The
- * caster pulls the blade free and the pane lets go a little, every piece of it tilting its own way with someone in
- * it. They walk in among the hanging pieces, unhurried, and at the far side reach back and touch one with the point.
+ * Heavenbreak (a spell), cut to its reference clip's timing. A sigil draws itself on the ground round the caster;
+ * the sword is raised and a red moon stands up in the sky; red lightning runs from the blade along the ground and
+ * comes down out of the sky among those caught. A spark is thrown up into the sky, climbing in a spiral, and there
+ * it opens into a vast sigil over the whole field. It comes down. Everything goes red, and the world breaks like
+ * glass; after, the caster stands alone on a red plain under a red sky, pieces of it still coming down.
  */
 function heavenbreak() {
   const c = st.c;
   const t = st.t;
-  const g = gy();
   c.color = BLOOD;
   c.core = BLOOD_CORE;
-  const B1 = 0.8; // the sword in the ground
-  const B2 = 2.0; // the cracks reach them; the air cracks
-  const B3 = 2.9; // pulled free: the pane lets go
-  const B4 = 3.5; // the walk through it
-  const B5 = 5.7; // the touch
-  const B6 = 6.0; // it falls
+  const B1 = 0.6; // closer: the sword raised
+  const B2 = 1.0; // the moon; the lightning
+  const B3 = 3.3; // the wings flare
+  const B4 = 4.0; // a spark thrown up
+  const B5 = 6.0; // it opens into the sigil in the sky
+  const B6 = 7.4; // the line frame
+  const B7 = 7.6; // the sigil comes down
+  const B8 = 8.7; // the red flood
+  const B9 = 9.0; // the world breaks
+  const B10 = 10.2; // the red plain
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
+  const qx = cz;
+  const qz = -sx;
   const g0 = ground(c.px, c.pz);
-  const D = Math.hypot(c.ax - c.px, c.az - c.pz);
-  dark(t < B6 ? 0.8 * sm(seg(0.1, B1 + 0.3)) : 0.8 * (1 - seg(B6 + 0.5, B6 + 1.3)), SOOT);
+  const g = gy();
+  dark(t < B2 ? 0.7 * sm(seg(0, B1)) : t < B9 ? 0.85 : 0.92, t < B9 ? VOID : '#6a0012');
   if (t > 0.25 && t < c.dur - 0.4) apart();
   blaze(1);
-  const w = sm(seg(B4, B5 - 0.3)) * (D + 4.5);
-  const side = Math.sin(sm(seg(B4, B5 - 0.3)) * Math.PI) * 2.2;
-  stand(X(w, side), Z(w, side), t < B5 - 0.3 ? c.yaw : c.yaw + Math.PI * sm(seg(B5 - 0.3, B5)));
+  slow(t < B9 ? 0.03 : 0.12);
+  stand(c.px, c.pz, c.yaw);
   const px = st.p.x;
   const pz = st.p.z;
   if (on(0)) {
-    act('2H_Melee_Attack_Chop', B1 + 0.2, true);
-    sound('cast_dark', c.px, c.pz, 70, 1);
+    act('2H_Melee_Idle', B1, true);
+    sound('cast_dark', px, pz, 80, 1);
   }
+  // The sigil on the ground.
+  if (t > 0.15 && t < B9) {
+    const pr = prop(4, 'circle', px, g0 + 0.1, pz, 7 * easeOut(seg(0.15, 0.7)), 1, BLOOD);
+    pr.h = 0.4;
+  }
+  if (on(0.15)) sound('appear', px, pz, 90, 1);
   if (on(B1)) {
-    wham(0.6, BLOOD_CORE);
-    floor('ragged', X(0.9), Z(0.9), 3, B6 - B1, { grow: 1.5, color: BLOOD, hot: 0.9 });
-    shock(c.px, c.pz, 14, 0.5, 0, BLOOD, 'ring');
-    cinders(X(0.9), g0 + 0.3, Z(0.9), 30, 6);
-    sound('slam', c.px, c.pz, 90, 1);
+    act('Spellcast_Raise', B2 - B1 + 0.2, true);
+    sound('charge', px, pz, 100, 1);
   }
-  // The cracks: out along the ground, forking, to them and past.
-  if (t > B1 && t < B2) beats(B1, B2, 26, (i) => {
-    const k = (i + 1) / 26;
-    const d = k * (D + 8);
-    const o = (rnd(i, 1) - 0.5) * (2 + k * 14);
-    const x = X(d, o);
-    const z = Z(d, o);
-    floor('crackle', x, z, 3 + rnd(i, 2) * 3, B6 - st.t, { color: BLOOD, hot: 1, rot: rnd(i, 3) * TAU });
-    bolt(X(d - 2, o * 0.8), ground(X(d - 2, o * 0.8), Z(d - 2, o * 0.8)) + 0.15, Z(d - 2, o * 0.8), x, ground(x, z) + 0.15, z, 0.12, 0.25, BLOOD_CORE);
-    if (i % 4 === 0) sound('hit', x, z, 90, 0.5);
-  });
-  // The air cracks: the pane, and then it lets go a little; then all the way.
-  const loose = t < B6 ? 0.04 * seg(B2, B2 + 0.3) + 0.14 * easeOut(seg(B3, B3 + 0.5)) : lerp(0.18, 1, easeIn(seg(B6, B6 + 0.9)));
-  if (t > B2 && t < B6 + 0.9) prop(0, 'shards', c.ax, g + 4, c.az, 11, 1 - seg(B6 + 0.5, B6 + 0.9), BLOOD).h = loose;
+  // The moon.
+  const moonX = AX(26);
+  const moonZ = AZ(26);
+  if (t > B2 && t < B9) {
+    prop(10, 'orb', moonX, g + 22, moonZ, 20, 0.85 * sm(seg(B2, B2 + 0.5)), BLOOD);
+  }
   if (on(B2)) {
-    wham(0.9, BLOOD_CORE);
-    each((v) => chip(v, 0.12));
-    card({ tile: 'flare', x: c.ax, y: g + 4, z: c.az, size: 18, life: 0.25, hot: 1, color: BLOOD_CORE });
-    sound('clang_big', c.ax, c.az, 120, 1);
+    act('1H_Melee_Attack_Stab', 0.4, true);
+    wham(0.6, BLOOD_CORE);
+    sound('thunder', px, pz, 130, 1);
   }
-  if (on(B3 - 0.4)) act('2H_Melee_Attack_Spin', 0.8, true);
+  if (on(B2 + 0.4)) act('Blocking', B3 - B2 - 0.4, true);
+  // Lightning: from the blade along the ground to them, and down out of the sky among them.
+  if (t > B2 && t < B4) {
+    beats(B2, B4, 22, (i) => {
+      const v = V(i);
+      const tx = v ? vx(v) : c.ax + (rnd(i, 1) - 0.5) * 8;
+      const tz = v ? vz(v) : c.az + (rnd(i, 2) - 0.5) * 8;
+      const bx = px + sx * 1.2 + qx * 0.4;
+      const bz = pz + cz * 1.2 + qz * 0.4;
+      if (i % 2 === 0) bolt(bx, ground(bx, bz) + 0.3, bz, tx, ground(tx, tz) + 0.2, tz, 0.22, 0.2, BLOOD_CORE);
+      else bolt(tx + (rnd(i, 3) - 0.5) * 3, g + 26, tz + (rnd(i, 4) - 0.5) * 3, tx, ground(tx, tz), tz, 0.3, 0.2, BLOOD_CORE);
+      if (v) {
+        chip(v, 0.025);
+        hitFx(tx, midY(v), tz, 1.6, BLOOD_CORE);
+      }
+      if (i % 3 === 0) sound('cast_lightning', tx, tz, 110, 0.7);
+    });
+    shake(0.12);
+  }
   if (on(B3)) {
-    shake(0.7);
-    lines(0.6);
-    each((v) => chip(v, 0.08));
-    sound('block', c.px, c.pz, 100, 1);
-    sound('rumble', c.ax, c.az, 120, 0.7);
+    cinders(px, up(0.8), pz, 40, 6);
+    shock(px, pz, 10, 0.4, 0, BLOOD, 'puffRing');
+    sound('cast_whoosh', px, pz, 90, 1);
   }
-  // Those caught: held; then each tilted its own way in its piece; then let fall.
-  each((v, i) => {
-    if (t < B3) hold(v, v.hx, v.hy, v.hz);
-    else if (t < B6 + 0.25) {
-      const k = easeOut(seg(B3, B3 + 0.5));
-      hold(v, v.hx + (rnd(i, 7) - 0.5) * 1.6 * k, v.hy + (0.6 + rnd(i, 8) * 2.4) * k, v.hz + (rnd(i, 9) - 0.5) * 1.6 * k, i % 2 === 0, (rnd(i, 10) - 0.5) * 2.4 * k, 1);
-    }
-  });
-  if (on(B4)) act('Walking_A', B5 - B4 - 0.3, true);
-  if (t > B4 && t < B5 && Math.floor(t * 30) % 5 === 0) cinders(px, g0 + 0.2, pz, 2, 1);
-  if (on(B5 - 0.3)) act('1H_Melee_Attack_Stab', 0.6, true);
+  // The spark, thrown up, climbing in a spiral; the sigil in the sky.
+  const skyX = AX(4);
+  const skyZ = AZ(4);
+  const skyY = g + 24;
+  if (on(B4)) {
+    act('Throw', 0.6, true);
+    sound('cast_fire', px, pz, 100, 1);
+  }
+  if (t > B4 + 0.25 && t < B5 + 0.1) {
+    const k = easeOut(seg(B4 + 0.25, B5));
+    const a = k * TAU * 3;
+    const r = 1.6 * (1 - k * 0.6);
+    const ox = lerp(px + sx * 0.6, skyX, k) + qx * Math.cos(a) * r;
+    const oy = lerp(up(1.1), skyY, k) + Math.sin(a) * r * 0.3;
+    const oz = lerp(pz + cz * 0.6, skyZ, k) + qz * Math.cos(a) * r;
+    prop(11, 'orb', ox, oy, oz, 0.9, 1, BLOOD);
+    if (Math.floor(t * 30) % 2 === 0) cinders(ox, oy, oz, 4, 1);
+    ribbon(12, lerp(px + sx * 0.6, skyX, k), oy, lerp(pz + cz * 0.6, skyZ, k), ox, oy, oz, -3.5, 0.25, 0.8, BLOOD_CORE, sx, 0.6, cz);
+  }
+  if (t > B5 && t < B9) {
+    const fall = easeIn(seg(B7, B8));
+    const y = lerp(skyY, g + 0.4, fall);
+    const pr = prop(13, 'circle', skyX, y, skyZ, 3 + 24 * easeOut(seg(B5, B5 + 1)), 1, BLOOD_CORE);
+    pr.h = -0.5;
+    if (t < B7) card({ tile: 'heptagram', x: skyX, y, z: skyZ, size: 2 + 30 * easeOut(seg(B5, B5 + 1)), life: 0.05, hot: 0.8, alpha: 0.6, spin: 0.4, color: BLOOD });
+  }
   if (on(B5)) {
-    card({ tile: 'glint', x: px + Math.sin(st.p.yaw) * 1.3, y: up(0.7), z: pz + Math.cos(st.p.yaw) * 1.3, size: 2.4, life: 0.3, hot: 1, color: '#ffffff' });
-    sound('pickup', px, pz, 90, 1);
+    wham(0.7, BLOOD_CORE);
+    sound('portal_open', skyX, skyZ, 140, 1);
+    sound('rumble', skyX, skyZ, 140, 1);
   }
   if (on(B6)) {
-    wham(1.9, BLOOD_CORE);
-    flash(0.9);
-    act('Idle', 1.5, true);
-    sound('explosion', c.ax, c.az, 130, 0.9);
-    sound('finisher', c.ax, c.az, 130, 1);
+    frame(0.08, BLOOD);
+    sound('finisher', px, pz, 130, 0.6);
   }
-  if (on(B6 + 0.25)) {
-    crater(c.ax, c.az, 8);
+  // It comes down: the red flood; those caught lifted, arms flung out.
+  if (on(B7)) {
+    lines(1);
+    sound('dive', skyX, skyZ, 140, 1);
+  }
+  each((v, i) => {
+    if (t < B7) hold(v, v.hx, v.hy, v.hz);
+    else if (t < B9) hold(v, v.hx, v.hy + 1.6 * easeOut(seg(B7, B8)), v.hz, false, 0.2 * i);
+  });
+  if (t > B7 && t < B9) {
+    beats(B7, B9, 10, (i) => bolt(skyX + (rnd(i, 5) - 0.5) * 20, g + 20, skyZ + (rnd(i, 6) - 0.5) * 20, skyX + (rnd(i, 7) - 0.5) * 16, g, skyZ + (rnd(i, 8) - 0.5) * 16, 0.35, 0.2, BLOOD_CORE));
+    shake(0.3);
+  }
+  if (on(B8)) {
+    wham(1.2, BLOOD_CORE);
+    floor('ragged', skyX, skyZ, 26, c.dur - B8, { grow: 1.2, color: BLOOD, hot: 1 });
+    card({ tile: 'flare', x: skyX, y: g + 1, z: skyZ, size: 40, life: 0.4, face: 'ground', hot: 1, color: '#ff7a3a' });
+    light(skyX, g + 4, skyZ, 18, 60, 1, '#ff5a3a');
+    sound('explosion', skyX, skyZ, 140, 1);
+  }
+  // The world breaks.
+  if (t > B9 && t < c.dur) prop(14, 'shards', px + sx * 3, g + 4, pz + cz * 3, 14, 1 - seg(B10 + 2, c.dur), BLOOD).h = easeOut(seg(B9, B10 + 2.5));
+  if (on(B9)) {
+    wham(2, BLOOD_CORE);
+    flash(1);
     shake(1);
     each((v, i) => {
       finish(v, 0.7);
       hitFx(vx(v), midY(v), vz(v), 3, BLOOD_CORE);
-      fling(v, c.ax, c.az, 5 + (i % 3) * 1.5, 3 + (i % 2) * 2, 0.08);
+      fling(v, skyX, skyZ, 6 + (i % 3) * 2, 6 + (i % 2) * 3, 0.15);
     });
-    shock(c.ax, c.az, 46, 0.7, 0, BLOOD_CORE);
-    shock(c.ax, c.az, 60, 1, 0.08, BLOOD, 'puffRing');
-    cinders(c.ax, g + 3, c.az, 130, 12);
-    light(c.ax, g + 4, c.az, 16, 55, 1.2, BLOOD);
-    sound('slam', c.ax, c.az, 130, 1);
+    act('Idle', c.dur - B9, true);
+    sound('clang_big', px, pz, 140, 1);
+    sound('finisher', px, pz, 140, 1);
   }
-  slow(t < B6 ? 0.03 : lerp(0.12, 0.6, seg(B6 + 0.4, c.dur)));
+  if (t > B9) {
+    beats(B9, c.dur, 26, (i) => card({ tile: 'glint', x: px + (rnd(i, 9) - 0.5) * 16, y: g + 6 + rnd(i, 10) * 6, z: pz + (rnd(i, 11) - 0.5) * 16, size: 0.6 + rnd(i, 12) * 0.8, life: 2, vy: -3, spin: 3, hot: 1, color: BLOOD_CORE }));
+    if (Math.floor(t * 30) % 3 === 0) cinders(px + (rnd(Math.floor(t * 30), 13) - 0.5) * 10, g + 0.3, pz + (rnd(Math.floor(t * 30), 14) - 0.5) * 10, 3, 1.5);
+  }
 
-  // Low on the blade going in; at the ground ahead of the cracks; before the foe as the air cracks; the blade pulled
-  // free, close; then alongside the caster through the hanging pieces; the point's touch;
-  // and wide as it all comes down behind them.
-  if (t < B1 + 0.15) {
-    onMe(0.5 - t * 0.2, 3.4, 0.04, 2, 0.03, 0.35);
-    key(4, '#ffd8dc');
-  } else if (t < B2) {
-    const d = seg(B1, B2) * (D + 4);
-    camAt(X(d + 4, 2.4), ground(X(d + 4), Z(d + 4)) + 0.5, Z(d + 4, 2.4), X(d - 3), g0 + 0.3, Z(d - 3), 14, 0.06);
-  } else if (t < B3 - 0.4) camAt(AX(-10, 3), g + 1.2, AZ(-10, 3), c.ax, g + 4, c.az, 16, -0.04);
-  else if (t < B4) {
-    camAt(X(2.6, -1.3), g0 + 0.5, Z(2.6, -1.3), c.px, up(0.6), c.pz, 6, 0.05);
-    key(4.5, '#ffd8dc');
-  } else if (t < B5 - 0.3) {
-    camAt(X(w + 2.2, side + 5.5), up(0.5), Z(w + 2.2, side + 5.5), px, up(0.62), pz, 10, 0.04);
-    key(4, '#ffd8dc', 12);
-  } else if (t < B6) {
-    camAt(px + sx * 2.8 + cz * 1.6, up(0.75), pz + cz * 2.8 - sx * 1.6, px - sx * 0.6, up(0.65), pz - cz * 0.6, 6, -0.05);
-    key(4.5, '#ffd8dc');
+  // Wide behind as the sigil draws; low beside for the raised sword; low behind and to the left under the moon and
+  // the lightning; low behind for the throw; up after the spark and the sigil; wide as it comes down; beside as it
+  // breaks; and drawing back over the red plain.
+  if (t < B1) camAt(X(-5, 0.6), g0 + 3.4, Z(-5, 0.6), X(1), g0 + 0.4, Z(1), 14, 0);
+  else if (t < B2) {
+    camAt(X(-2.6, 2.6), g0 + 0.8, Z(-2.6, 2.6), px, up(0.8), pz, 10, 0.03);
+    key(4, '#ffd8dc', 8);
+  } else if (t < B4) {
+    const k = seg(B2, B4);
+    camAt(X(-5 + 0.8 * k, -3), g0 + 1, Z(-5 + 0.8 * k, -3), X(6), g0 + 3, Z(6), 16, -0.02);
+    key(3.5, '#ffd8dc', 10);
+  } else if (t < B4 + 0.7) {
+    camAt(X(-3.2, 1.2), g0 + 0.6, Z(-3.2, 1.2), X(4), g0 + 3, Z(4), 14, 0.02);
+    key(4, '#ffd8dc', 8);
+  } else if (t < B6) camAt(X(-5, 1.5), g0 + 0.8, Z(-5, 1.5), skyX, lerp(up(1), skyY, t < B5 ? easeOut(seg(B4 + 0.25, B5)) * 0.85 : 0.8), skyZ, 20, 0);
+  else if (t < B8 + 0.3) camAt(X(-8, 3), g0 + 2, Z(-8, 3), skyX, g + 4 + 10 * (1 - seg(B7, B8)), skyZ, 18, 0.02);
+  else if (t < B10) {
+    camAt(px + qx * 4 - sx * 3, g + 1.5, pz + qz * 4 - cz * 3, skyX, g + 3, skyZ, 16, 0.03);
+    key(4, '#ffb0b8', 10);
   } else {
-    camAt(X(D + 11, -2.5), g + 0.8, Z(D + 11, -2.5), lerp(px, c.ax, 0.6), g + 3.5, lerp(pz, c.az, 0.6), 16, 0.04);
-    key(3.5, '#ffd8dc', 14);
+    const k = sm(seg(B10, c.dur));
+    camAt(X(-6 - 6 * k, 2), g0 + 1.2 + 2 * k, Z(-6 - 6 * k, 2), px, g0 + 1, pz, 14, 0);
   }
 }
-defineMove('heavenbreak', 'Heavenbreak', heavenbreak, 7.8, 22, 9);
+defineMove('heavenbreak', 'Heavenbreak', heavenbreak, 13.3, 22, 9);
