@@ -371,7 +371,6 @@ function thunderfang() {
   const T8 = 4.6; // the great bolt
   const T9 = 5.0; // it stands; the dust rolls out
   const T10 = 6.6; // the foe tumbles out
-  const T11 = 7.0; // the caster lands
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
   const qx = cz;
@@ -384,20 +383,22 @@ function thunderfang() {
   dark(t < T2 ? 0.3 : t < T10 ? 0.88 : 0.88 * (1 - seg(T10, c.dur)), MURK);
   if (t > 0.15 && t < c.dur - 0.3) apart();
   slow(t < T10 ? 0.04 : 0.3);
-  // The caster: the dash; at the foe; the leap and dive; lands beyond.
+  // The caster: the dash and the stab; arms up, calling the storm down; a leap straight up over the foe; and down out
+  // of the sky with the great bolt, landing in it beside them.
   const aX = fx - sx * 1.4;
   const aZ = fz - cz * 1.4;
-  const lX = fx + sx * 3 - qx * 2; // where they land
-  const lZ = fz + cz * 3 - qz * 2;
+  const lX = fx - sx * 0.8; // where they come down
+  const lZ = fz - cz * 0.8;
+  const PEAK = 9;
   if (t < T1) {
     const k = easeIn(seg(0, T1));
     stand(lerp(c.px + sx * Math.max(0, D - 6), aX, k), lerp(c.pz + cz * Math.max(0, D - 6), aZ, k), c.yaw);
   } else if (t < T6) stand(aX, aZ, c.yaw);
-  else if (t < T11) {
-    const k = seg(T6, T11);
-    const lift = 7 * Math.sin(Math.min(1, k * 1.15) * Math.PI);
-    stand(lerp(aX, lX, k), lerp(aZ, lZ, k), c.yaw, Math.max(0, lift));
-  } else stand(lX, lZ, c.yaw);
+  else if (t < T7) {
+    const k = easeOut(seg(T6, T7));
+    stand(lerp(aX, lX, k), lerp(aZ, lZ, k), c.yaw, PEAK * k);
+  } else if (t < T8) stand(lX, lZ, c.yaw, PEAK * (1 - easeIn(seg(T7, T8))));
+  else stand(lX, lZ, c.yaw);
   const px = st.p.x;
   const pz = st.p.z;
   // The foe: held in the storm, then out of the smoke at T10.
@@ -437,10 +438,9 @@ function thunderfang() {
   if (t > T3 && t < T4 && Math.floor(t * 10) % 2 === 0) {
     each((v) => chip(v, 0.03));
   }
-  if (on(T3)) {
-    act('Dualwield_Melee_Attack_Chop', 0.8, true);
-    sound('thunder', fx, fz, 120, 1);
-  }
+  // Arms up: they call it down.
+  if (on(T2)) act('Spellcast_Raise', T6 - T2, true);
+  if (on(T3)) sound('thunder', fx, fz, 120, 1);
   // A storm cloud over the field from the rain on: every bolt comes out of it, and lights it from inside.
   if (t > T3 && t < T10 + 0.6) {
     const a = sm(seg(T3, T4)) * (1 - seg(T10, T10 + 0.6));
@@ -457,8 +457,10 @@ function thunderfang() {
   if (t > T4 && t < T5 + 0.2) {
     const k = easeOut(seg(T4, T5));
     const hy = gF + 2 + 21 * k; // (up into the cloud)
-    if (Math.floor(t * 20) % 2 === 0) bolt(fx + qx * 2, gF + 1, fz + qz * 2, fx + qx * 2.5, hy, fz + qz * 2.5, 0.12, 0.1, '#ffffff');
-    card({ tile: 'flare', x: fx + qx * 2.5, y: hy, z: fz + qz * 2.5, size: 1.2, life: 0.06, face: 'camera', color: '#cfe4ff', hot: 1 });
+    // (Out of the caster's raised hands, up into the cloud.)
+    if (Math.floor(t * 20) % 2 === 0) bolt(px, up(1.05), pz, px + qx * 0.5, Math.max(up(1.3), hy), pz + qz * 0.5, 0.12, 0.1, '#ffffff');
+    card({ tile: 'flare', x: px + qx * 0.5, y: Math.max(up(1.3), hy), z: pz + qz * 0.5, size: 1.2, life: 0.06, face: 'camera', color: '#cfe4ff', hot: 1 });
+    card({ tile: 'flare', x: px, y: up(1.05), z: pz, size: 1, life: 0.06, face: 'camera', color: '#ffffff', hot: 1 });
   }
   if (on(T4)) sound('cast_lightning', fx, fz, 120, 1);
   if (on(T5)) {
@@ -526,10 +528,11 @@ function thunderfang() {
     sparks(fx, gF + 0.6, fz, 20, 6, { life: 1, size: 0.4, color: '#ffb060', fadeTo: '#ff5020', gravity: 6, drag: 1 });
     sound('hit_heavy', fx, fz, 100, 1);
   }
-  if (on(T11)) {
-    act('Jump_Land', 0.5, true);
-    sound('slam', px, pz, 80, 0.7);
+  if (on(T8)) {
+    act('Jump_Land', 0.6, true);
+    sound('slam', px, pz, 80, 0.8);
   }
+  if (on(T10 + 0.2)) act('Idle', 1, true);
   // The shots.
   if (t < T1) {
     camAt(X(-2, 4), g + 2.2, Z(-2, 4), X(D * 0.6), g + 1.2, Z(D * 0.6), -6);
@@ -541,9 +544,12 @@ function thunderfang() {
     camAt(fx - sx * 1.5 + qx * 6, gF + 2.2, fz - cz * 1.5 + qz * 6, fx, gF + 1.4, fz, -6, 0.08);
   } else if (t < T6) {
     camAt(fx - sx * 10 - qx * 4, gF + 2, fz - cz * 10 - qz * 4, fx + qx * 2, gF + 8, fz + qz * 2, 0);
+  } else if (t < T7) {
+    // Beside the caster as they go up, the web of strikes behind them.
+    camAt(px - qx * 4.5 - sx * 1.5, up(0.6), pz - qz * 4.5 - cz * 1.5, px + qx * 2, up(0.4), pz + qz * 2, -6);
   } else if (t < T8) {
-    // Beside the caster in the air, the web behind them.
-    camAt(px - qx * 4.5 - sx * 1.5, up(0.6), pz - qz * 4.5 - cz * 1.5, px + qx * 2, up(0.4), pz + qz * 2, -6, t > T7 ? 0.2 : 0);
+    // From the ground, looking up: they come down out of the storm, fangs first.
+    camAt(fx - sx * 7 + qx * 5, gF + 1.2, fz - cz * 7 + qz * 5, px, up(0.4), pz, 6, 0.1);
   } else if (t < T10) {
     camAt(fx - sx * 16 + qx * 4, gF + 3, fz - cz * 16 + qz * 4, fx, gF + 6, fz, -4);
   } else {
