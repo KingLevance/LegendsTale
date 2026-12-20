@@ -107,6 +107,75 @@ const WHITE = new THREE.Color('#ffffff');
 const SPHERE = new THREE.SphereGeometry(1, 28, 18);
 const HALF_SPHERE = new THREE.SphereGeometry(1, 36, 14, 0, Math.PI * 2, 0, Math.PI / 2);
 const TUBE = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0);
+/** A column or beam of raw energy: many rings tall so its walls can boil, tapered at both ends. */
+const FLOW_TUBE = new THREE.CylinderGeometry(1, 1, 1, 24, 48, true).translate(0, 0.5, 0);
+const FLOW_VERT = `
+uniform float uTime;
+uniform float uLen;
+uniform float uWobble;
+uniform float uTaper;
+varying vec2 vUv;
+varying float vEdge;
+void main() {
+  vec3 p = position;
+  float y = p.y;
+  float a = atan(p.z, p.x);
+  float L = y * uLen;
+  // Its walls boil: bulges running along it and round it, never a clean tube.
+  float w = 1.0 + uWobble * (0.22 * sin(L * 1.7 - uTime * 9.0 + a * 3.0) + 0.14 * sin(L * 4.3 + uTime * 6.0 - a * 5.0) + 0.08 * sin(L * 9.0 - uTime * 17.0));
+  // Pinched at the ends, flared just off the foot.
+  float ends = mix(1.0, smoothstep(0.0, 0.06, y) * (1.0 - smoothstep(1.0 - uTaper, 1.0, y)) * (1.0 + 0.4 * (1.0 - smoothstep(0.0, 0.18, y))), step(0.001, uTaper));
+  p.xz *= w * max(ends, 0.05);
+  vUv = vec2(a / 6.2832 + 0.5, L);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vEdge = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz)));
+  gl_Position = projectionMatrix * mv;
+}`;
+const FLOW_FRAG = `
+uniform float uTime;
+uniform float uSpeed;
+uniform float uAlpha;
+uniform float uCore;
+uniform vec3 uColor;
+varying vec2 vUv;
+varying float vEdge;
+float fh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float fn(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(fh(i), fh(i + vec2(1.0, 0.0)), f.x), mix(fh(i + vec2(0.0, 1.0)), fh(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void main() {
+  // Tongues of it racing along its length, twisting a little as they go.
+  vec2 q = vec2(vUv.x * 7.0 + vUv.y * 0.35, vUv.y * 1.3 - uTime * uSpeed);
+  float n = fn(q) * 0.55 + fn(q * 2.1 + 5.0) * 0.3 + fn(q * 4.7 + 2.0) * 0.15;
+  float tongue = smoothstep(0.35, 0.8, n);
+  // The core faces you white-hot; the edges are the colour, ragged where the tongues thin out.
+  float face = pow(vEdge, 1.6);
+  vec3 col = mix(uColor, vec3(1.0), clamp(face * uCore + tongue * 0.3, 0.0, 1.0));
+  float a = (0.25 + 0.75 * tongue) * mix(0.55, 1.0, face) * uAlpha;
+  gl_FragColor = vec4(col * a, a);
+}`;
+function flowMat(speed: number, core: number, wobble: number, taper: number) {
+  return new THREE.ShaderMaterial({
+    vertexShader: FLOW_VERT,
+    fragmentShader: FLOW_FRAG,
+    uniforms: { uTime: SOFT_TIME, uLen: { value: 1 }, uWobble: { value: wobble }, uTaper: { value: taper }, uSpeed: { value: speed }, uAlpha: { value: 1 }, uCore: { value: core }, uColor: { value: new THREE.Color() } },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    fog: false,
+  });
+}
+function setFlow(m: THREE.ShaderMaterial, color: THREE.ColorRepresentation, alpha: number, len: number) {
+  (m.uniforms.uColor.value as THREE.Color).set(color);
+  m.uniforms.uAlpha.value = alpha;
+  m.uniforms.uLen.value = len;
+}
 const TAIL = new THREE.ConeGeometry(1, 1, 20, 1, true).rotateX(Math.PI).translate(0, 0.5, 0); // wide at its base, to a point
 const SPIKE = new THREE.ConeGeometry(1, 1, 6, 1).translate(0, 0.5, 0);
 const ICE = new THREE.IcosahedronGeometry(1, 1);
@@ -664,21 +733,25 @@ function voidHeart(): Look {
 
 function beam(): Look {
   const g = new THREE.Group();
-  const outerMat = softMat(0, 1.2, 0.45);
-  const innerMat = softMat(0, 2.5, 0.85);
-  const outer = new THREE.Mesh(TUBE, outerMat);
-  const inner = new THREE.Mesh(TUBE, innerMat);
+  const outerMat = flowMat(6, 0.6, 1, 0.08);
+  const innerMat = flowMat(10, 1, 0.5, 0.05);
+  const outer = new THREE.Mesh(FLOW_TUBE, outerMat);
+  const inner = new THREE.Mesh(FLOW_TUBE, innerMat);
   outer.renderOrder = inner.renderOrder = 5;
   const end = new CardSprite();
-  g.add(outer, inner, end.mesh);
+  const start = new CardSprite();
+  g.add(outer, inner, end.mesh, start.mesh);
   return {
     obj: g,
     pose(pr, t, camera) {
       span(outer, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r);
       span(inner, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r * 0.4);
-      setSoft(outerMat, pr.color, pr.a * (0.85 + 0.15 * Math.sin(t * 40)));
-      setSoft(innerMat, '#ffffff', pr.a);
+      const len = outer.scale.y / Math.max(0.05, pr.r);
+      setFlow(outerMat, pr.color, pr.a * 0.9, len);
+      setFlow(innerMat, '#ffffff', pr.a, len * 2.5);
+      // Each end is somewhere: a burst of light where it starts and where it lands.
       end.show('light', pr.tx, pr.ty, pr.tz, pr.r * 6 + 1, pr.color, pr.a, camera, { hot: 1 });
+      start.show('light', pr.x, pr.y, pr.z, pr.r * 4 + 0.6, pr.color, pr.a * 0.8, camera, { hot: 0.9 });
     },
   };
 }
@@ -779,10 +852,10 @@ function shard(): Look {
 
 function pillar(): Look {
   const g = new THREE.Group();
-  const outerMat = softMat(0, 1.3);
-  const innerMat = softMat(0, 2.6);
-  const outer = new THREE.Mesh(TUBE, outerMat);
-  const inner = new THREE.Mesh(TUBE, innerMat);
+  const outerMat = flowMat(3, 0.5, 1, 0.35);
+  const innerMat = flowMat(5, 1, 0.6, 0.3);
+  const outer = new THREE.Mesh(FLOW_TUBE, outerMat);
+  const inner = new THREE.Mesh(FLOW_TUBE, innerMat);
   outer.renderOrder = inner.renderOrder = 4;
   const fires = [new CardSprite(), new CardSprite(), new CardSprite(), new CardSprite()];
   const base = new CardSprite(false, 4);
@@ -794,8 +867,9 @@ function pillar(): Look {
       const h = Math.max(0.01, pr.h);
       span(outer, pr.x, pr.y, pr.z, pr.x, pr.y + h, pr.z, pr.r);
       span(inner, pr.x, pr.y, pr.z, pr.x, pr.y + h, pr.z, pr.r * 0.42);
-      setSoft(outerMat, pr.color, pr.a * (0.5 + 0.08 * Math.sin(t * 37)));
-      setSoft(innerMat, '#fff6d8', pr.a * 0.85);
+      // (It thins away into the air at the top rather than ending in a flat lid.)
+      setFlow(outerMat, pr.color, pr.a * 0.75, h / Math.max(0.05, pr.r));
+      setFlow(innerMat, '#fff6d8', pr.a * 0.8, (h / Math.max(0.05, pr.r)) * 2);
       // Flames up its length, turned to the camera.
       const yaw = Math.atan2(camera.position.x - pr.x, camera.position.z - pr.z);
       fires.forEach((f, i) => {

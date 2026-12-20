@@ -305,7 +305,7 @@ function heavenfall() {
   if (t < T1) beats(0.05, T1, 5, (i) => bolt(st.p.x + (rnd(i, 1) - 0.5) * 3, up(1.6), st.p.z + (rnd(i, 2) - 0.5) * 3, st.p.x, up(0.1), st.p.z, 0.12, 0.14));
 
   // The lance: grown over the caster's head, the storm round it; then down with them.
-  if (t >= T2 && t < T4 + 0.3) {
+  if (t >= T2 && t < T4) {
     const grow = easeOut(seg(T2, T2 + 0.5));
     const fall = easeIn(seg(T3, T4));
     const L = 20 * grow;
@@ -313,7 +313,7 @@ function heavenfall() {
     const pz = st.p.z + Math.cos(c.yaw) * 0.6;
     const py = up(1.2) + 4 * (1 - fall);
     // (Its point down at the foe, its butt up and back.)
-    propTo(0, 'spear', px - Math.sin(c.yaw) * 4 * (1 - fall), py + L * 0.5, pz - Math.cos(c.yaw) * 4 * (1 - fall), lerp(px, c.ax, 0.5 + fall * 0.5), py - L * 0.5, lerp(pz, c.az, 0.5 + fall * 0.5), L, 1 - seg(T4 + 0.1, T4 + 0.3)).h = t * 2;
+    propTo(0, 'spear', px - Math.sin(c.yaw) * 4 * (1 - fall), py + L * 0.5, pz - Math.cos(c.yaw) * 4 * (1 - fall), lerp(px, c.ax, 0.5 + fall * 0.5), py - L * 0.5, lerp(pz, c.az, 0.5 + fall * 0.5), L, 1).h = t * 2;
     if (t < T3) {
       prop(1, 'cloud', hx, g + SKY + 11, hz, 26, 0.7 * grow).h = 0.25; // (overhead: under them it would hide the whole field)
       beats(T2 + 0.1, T3 - 0.1, 9, (i) => {
@@ -342,11 +342,11 @@ function heavenfall() {
       fling(v, c.ax, c.az, 10, 7, 0.05);
     });
     boom(c.ax, g, c.az, 8);
-    pillar(c.ax, c.az, 4, 34, 0.7, c.core);
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * TAU + 0.3;
       const r = 6 + rnd(i, 2) * 5;
-      bolt(c.ax, g + 10 + rnd(i, 4) * 8, c.az, c.ax + Math.sin(a) * r, g + 0.2, c.az + Math.cos(a) * r, 0.3, 0.3);
+      // (Out of the planted lance itself, from all along its length.)
+      bolt(c.ax - Math.sin(c.yaw) * 0.12 * (4 + rnd(i, 4) * 10), g + 4 + rnd(i, 4) * 10, c.az - Math.cos(c.yaw) * 0.12 * (4 + rnd(i, 4) * 10), c.ax + Math.sin(a) * r, g + 0.2, c.az + Math.cos(a) * r, 0.3, 0.3);
       card({ tile: 'crackle', x: c.ax + Math.sin(a) * r, y: g + 0.12, z: c.az + Math.cos(a) * r, size: 3.5, grow: 1.5, life: 0.5, face: 'ground', hot: 1, rot: a });
     }
     shock(c.ax, c.az, 26, 0.5, 0, c.core);
@@ -357,6 +357,20 @@ function heavenfall() {
     sound('slam', c.ax, c.az, 80, 1);
   }
   held(T4);
+  // After: the lance stands where it struck, driven deep, the storm still running down it into the ground; the light
+  // comes off something, not out of an empty sky.
+  if (t >= T4) {
+    const out = 1 - seg(c.dur - 0.5, c.dur);
+    const bx = c.ax - Math.sin(c.yaw) * 2.2;
+    const bz = c.az - Math.cos(c.yaw) * 2.2;
+    propTo(0, 'spear', bx, g + 14, bz, c.ax, g - 2, c.az, 20, out).h = T4 * 2;
+    if (Math.floor(t * 20) % 2 === 0) {
+      const i = Math.floor(t * 20);
+      const k = 0.2 + rnd(i, 11) * 0.7;
+      bolt(lerp(bx, c.ax, k), g + 14 * (1 - k), lerp(bz, c.az, k), c.ax + (rnd(i, 12) - 0.5) * 6, g + 0.1, c.az + (rnd(i, 13) - 0.5) * 6, 0.12, 0.1);
+    }
+    light(c.ax, g + 4, c.az, 5 * out, 20, 0.08, c.core);
+  }
 
   // Close as the storm gathers on the caster; under them as they go; beside them in the sky, the field far below; down
   // with the lance; and out.

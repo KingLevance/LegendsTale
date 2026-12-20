@@ -31,23 +31,23 @@ function harvest() {
   c.color = CRIMSON;
   c.core = CRIMSON_CORE;
   const H1 = 0.55; // the dash ends beside them
-  const H2 = 1.4; // a rising cut
-  const H3 = 1.55; // a cut all the way round
-  const H4 = 1.9; // two low cuts
-  const H5 = 2.25; // a wide cut
-  const H6 = 2.4; // through them
-  const H7 = 2.75; // the cross, on the way back
-  const H8 = 3.3; // red gathers on them
-  const H9 = 3.65; // and bursts
-  const H10 = 4.0; // from overhead
-  const H11 = 4.4; // the light from the sky takes them up
-  const H12 = 4.75; // after them
-  const H13 = 5.3; // turning in the air
-  const H14 = 6.0; // back down
-  const H15 = 6.25; // the storm of cuts
-  const H16 = 7.15; // they break
-  const H17 = 7.6; // walking away
-  const H18 = 9.3; // the last look
+  const H2 = 0.95; // a rising cut
+  const H3 = 1.1; // a cut all the way round
+  const H4 = 1.45; // two low cuts
+  const H5 = 1.8; // a wide cut
+  const H6 = 1.95; // through them
+  const H7 = 2.3; // the cross, on the way back
+  const H8 = 2.85; // red gathers on them
+  const H9 = 3.2; // and bursts
+  const H10 = 3.55; // from overhead
+  const H11 = 3.95; // the light from the sky takes them up
+  const H12 = 4.3; // after them
+  const H13 = 4.85; // turning in the air
+  const H14 = 5.55; // back down
+  const H15 = 5.8; // the storm of cuts
+  const H16 = 6.7; // they break
+  const H17 = 7.15; // walking away
+  const H18 = 8.85; // the last look
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
   const g0 = ground(c.px, c.pz);
@@ -140,8 +140,12 @@ function harvest() {
   }
   if (t > 0.3 && t < H1 + 0.5) ribbon(3, aX, gf + 0.45, aZ, aX + sx * 2.1, gf + 0.45, aZ + cz * 2.1, -3.6 * easeOut(seg(0.3, 0.45)), 0.55, 1 - seg(H1, H1 + 0.5), CRIMSON_CORE);
   if (on(0.45)) hitFoe(0.05);
-  // Stood upright, petals turning round.
-  if (on(H1)) act('2H_Melee_Idle', H2 - H1, true);
+  // Straight on: the scythe twirled round once to wind up the next cut, petals turning off it (no dead stop).
+  if (on(H1)) {
+    act('2H_Melee_Attack_Spin', H2 - H1, true);
+    sound('swing', aX, aZ, 80, 0.8);
+  }
+  if (t > H1 && t < H2 + 0.2) ribbon(7, aX, gf + 1, aZ, aX + sx * 1.8, gf + 1.1, aZ + cz * 1.8, -TAU * easeOut(seg(H1, H2)), 0.5, 1 - seg(H2, H2 + 0.2), CRIMSON);
   if (t > H1 && t < H2) beats(H1, H2, 10, (i) => {
     const q = i * 1.3;
     petals(aX + Math.sin(q) * 1.3, gf + 0.3 + i * 0.12, aZ + Math.cos(q) * 1.3, 8, 2.5, 1);
@@ -362,7 +366,7 @@ function harvest() {
     key(4.5, '#ffe0e6');
   }
 }
-defineMove('harvest', 'Crimson Requiem', harvest, 10.0, 16, 10);
+defineMove('harvest', 'Crimson Requiem', harvest, 9.55, 16, 10);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The Demon Sword.

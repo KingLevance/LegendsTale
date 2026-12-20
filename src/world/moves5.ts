@@ -286,7 +286,8 @@ function heavenpiercer() {
   // The spirit stands behind the archer, facing the foe.
   const gx = px - sx * 3;
   const gz = pz - cz * 3;
-  const eyeY = g0 + R * 0.88;
+  const gG = ground(gx, gz);
+  const eyeY = gG + R * 0.88;
   if (on(0)) {
     act('Idle', A1, true);
     sound('charge', px, pz, 90, 1);
@@ -310,17 +311,23 @@ function heavenpiercer() {
     sparks(fx, gF + 1.2, fz, 2, 2, { life: 0.8, size: 0.25, color: '#2a1030', gravity: -2, drag: 1, spread: 1 });
   }
   // 3.0: violet flame climbs round the archer; 3.33 the spirit takes shape and stays.
-  if (t > A4 && t < A5 + 0.5) beats(A4, A5 + 0.5, 30, (i) => {
+  // (Every flame stands on the ground under it, and they climb: the fire the spirit rises out of.)
+  if (t > A4 && t < A6 + 0.4) beats(A4, A6 + 0.4, 44, (i) => {
     const a = rnd(i, 3) * TAU;
-    const r = 1 + rnd(i, 4) * 4;
-    card({ tile: 'flame', x: gx + Math.cos(a) * r, y: g0, z: gz + Math.sin(a) * r, size: 3 + rnd(i, 5) * 2, tall: 2.2, grow: 1.3, life: 0.7, face: 'stand', color: i % 3 ? VIOLET_A : VIOLET_A_CORE, hot: 0.8 });
+    const r = 1 + rnd(i, 4) * 3.5;
+    const x = gx + Math.cos(a) * r;
+    const z = gz + Math.sin(a) * r;
+    const k = seg(A4, A6);
+    card({ tile: 'flame', x, y: ground(x, z), z, size: 2.4 + rnd(i, 5) * 2, tall: 1.6 + 3 * k, grow: 1.3, life: 0.7, vy: 2 + 4 * k, face: 'stand', color: i % 3 ? VIOLET_A : VIOLET_A_CORE, hot: 0.8 });
   });
+  if (t > A4 && t < A6 + 0.6) prop(5, 'pillar', gx, gG, gz, 3.2, 0.8 * sm(seg(A4, A4 + 0.3)) * (1 - seg(A6, A6 + 0.6)), VIOLET_A).h = R * 1.1 * easeOut(seg(A4, A5));
   if (on(A4)) {
     shake(0.6);
     sound('cast_fire', px, pz, 120, 1);
   }
   const pose = t < A7 ? 0 : t < A9 ? 1 : 2;
-  if (t > A5 && t < A12) propTo(0, 'giant', gx, g0, gz, fx, gF, fz, R * easeOut(seg(A5, A6)), 0.85, VIOLET_A).h = pose;
+  const rise = easeOut(seg(A4 + 0.2, A6));
+  if (t > A4 + 0.2 && t < A12) propTo(0, 'giant', gx, gG - R * 0.95 * (1 - rise), gz, fx, gF, fz, R, 0.85 * sm(seg(A4 + 0.2, A4 + 0.6)), VIOLET_A).h = pose;
   if (on(A5)) sound('appear', gx, gz, 140, 1);
   if (t > A6 && t < A7) for (const s of [-1, 1]) card({ tile: 'flare', x: gx + sx * 1.4 + qx * s * 0.9, y: eyeY, z: gz + cz * 1.4 + qz * s * 0.9, size: 1.6, life: 0.06, face: 'camera', color: '#fff0a0', hot: 1 });
   // 4.33: it draws a bow as tall as a tower; 5.0 the arrow nocked, a ring of light at the bow.

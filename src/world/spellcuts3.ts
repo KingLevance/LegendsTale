@@ -335,7 +335,7 @@ function blackpyre() {
   }
   // 2.33: up into the sky, a violet trail after them.
   if (t > B4 && t < B5 + 0.5) {
-    streak(fx, gF + 1, fz, fx, fy + 1, fz, 0.8, 0.25, PYRE);
+    streak(fx, gF + 1, fz, fx, fy + 1, fz, 0.25, 0.25, PYRE);
     if (Math.floor(t * 30) % 2 === 0) blackFlame(fx, fy - 0.5, fz, 1.2, 0.4, Math.floor(t * 30));
   }
   if (on(B4)) sound('cast_wind', fx, fz, 28, 1);
@@ -428,7 +428,7 @@ function blackpyre() {
       prop(12, 'dome', fx, gF, fz, 10 * (1 - 0.4 * fold), 1, SOOT);
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * TAU + 0.4;
-        streak(fx + Math.cos(a) * 3, gF, fz + Math.sin(a) * 3, fx + Math.cos(a) * 3, gF + 18, fz + Math.sin(a) * 3, 0.5, 0.12, PYRE_CORE);
+        streak(fx + Math.cos(a) * 3, gF, fz + Math.sin(a) * 3, fx + Math.cos(a) * 3, gF + 18, fz + Math.sin(a) * 3, 0.18, 0.12, PYRE_CORE);
       }
       light(fx, gF + 4, fz, 8, 20, 0.08, PYRE);
     }

@@ -1630,7 +1630,9 @@ export class WorldScene {
           const len = Math.hypot(dx, dz) || 1;
           const along = ((r.x - eye.x) * dx + (r.z - eye.z) * dz) / len;
           const side = Math.abs((r.x - eye.x) * dz - (r.z - eye.z) * dx) / len;
-          if (Math.hypot(r.x - eye.x, r.y + 1 - eye.y, r.z - eye.z) < 2.6 || (along > 0 && along < len - 1.2 && side < 1.3)) v.body.root.visible = false;
+          // (A big one fills the lens from much further off: measured by its size.)
+          const sz = Math.max(1, v.body.root.scale.y);
+          if (Math.hypot(r.x - eye.x, r.y + sz - eye.y, r.z - eye.z) < 2.6 * sz || (along > 0 && along < len - 1.2 * sz && side < 1.3 * sz)) v.body.root.visible = false;
           continue;
         }
         if (cut.alone || Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < (cut.star < 0 ? 2.2 : 3) || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), r)) v.body.root.visible = false;
@@ -1852,15 +1854,23 @@ export class WorldScene {
     h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0), p.z);
     h.root.rotation.y = p.yaw + fade * fade * 5;
     const shrink = tr?.kind === 'out' ? 1 - 0.92 * tr.amount * tr.amount : 1;
-    if (tr?.kind === 'land' && hs.travel === 'drop') hs.squash = 1;
+    if (tr?.kind === 'land' && hs.travel === 'drop') {
+      hs.squash = 1;
+      // Stuck: down into a crouch on impact, then up.
+      h.ch?.whole('Jump_Land', 0.6);
+    }
     hs.squash *= Math.exp(-7 * dt);
     const thin = 1 - 0.9 * fade;
     h.root.scale.set(shrink * thin * (1 + 0.18 * hs.squash), shrink * (1 + 0.6 * fade) * (1 - 0.32 * hs.squash), shrink * thin * (1 + 0.18 * hs.squash));
     this.drawBeam(sim, dt, fade);
     const height = p.y - sim.arena.heightAt(p.x, p.z);
     // (Hanging in the slow turn you float upright, arms out; then tip over into the dive.)
-    const dive = tr?.kind === 'drop' && tr.t > 0.3 ? Math.min(1, Math.max(0, (height - 5) / 5)) * (1.3 - 1.1 * this.spinView) : 0;
-    h.root.rotation.x += (dive - h.root.rotation.x) * Math.min(1, 8 * dt);
+    // (Upright again by the time-to-impact, not a height: at full dive speed 5m goes by in a blink, and they'd land
+    // still head first and tip up after. On the ground they're square at once.)
+    const ttg = tr?.kind === 'drop' && p.vy < -1 ? height / -p.vy : 9;
+    const dive = tr?.kind === 'drop' && tr.t > 0.3 ? Math.min(1, Math.max(0, (height - 5) / 5)) * Math.min(1, Math.max(0, (ttg - 0.35) / 0.3)) * (1.3 - 1.1 * this.spinView) : 0;
+    if (tr?.kind === 'drop') h.root.rotation.x += (dive - h.root.rotation.x) * Math.min(1, 14 * dt);
+    else h.root.rotation.x = 0;
     if (cut && (cut.tilt || cut.roll)) {
       // In a special move the script may turn them head over heels: about their middle, not their feet.
       const mid = cut.ph * 0.5;
@@ -1874,7 +1884,7 @@ export class WorldScene {
     const down = p.down > 0;
     const ch = h.ch;
     if (ch) {
-      if (tr?.kind === 'drop' && !hs.slam && tr.t > 0.5 && height < -p.vy * 0.3) {
+      if (tr?.kind === 'drop' && !hs.slam && tr.t > 0.5 && height < -p.vy * 0.22) {
         // Coming down weapon first.
         hs.slam = true;
         ch.whole('2H_Melee_Attack_Chop', 0.7);

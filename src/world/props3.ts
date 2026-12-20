@@ -64,16 +64,27 @@ function giant(): Look {
   const g = new THREE.Group();
   const { mat, uCol, uA } = ghostMat();
   const ch = makeCharacter('mage', { weapon: 'bow', outfit: 'knight' });
+  // (A depth pass first, drawing nothing: then the light shell shows only its outer skin, not every part inside it
+  // and the back of it through the front, which read as a jumble.)
+  const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true });
   if (ch) {
+    const meshes: THREE.Mesh[] = [];
     ch.root.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh) {
-        m.material = mat;
-        m.castShadow = m.receiveShadow = false;
-        m.frustumCulled = false;
-        m.renderOrder = 4;
-      } else if ((o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Light).isLight) o.visible = false;
+      if (m.isMesh) meshes.push(m);
+      else if ((o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Light).isLight) o.visible = false;
     });
+    for (const m of meshes) {
+      m.material = mat;
+      m.castShadow = m.receiveShadow = false;
+      m.frustumCulled = false;
+      m.renderOrder = 4;
+      const d = m.clone(false) as THREE.Mesh;
+      d.material = depthOnly;
+      d.renderOrder = 3;
+      d.frustumCulled = false;
+      m.parent?.add(d);
+    }
     g.add(ch.root);
   }
   const head = ch?.root.getObjectByName('head');

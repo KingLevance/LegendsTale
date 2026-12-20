@@ -21,12 +21,6 @@ const gust = (x: number, y: number, z: number, n: number, speed = 6) => sparks(x
 const CLOAK = '#ff8a4a';
 const CLOAK_CORE = '#ffe2b0';
 
-/** The cloak of fire-coloured wind round the caster, spiked like flame. */
-function cloak(x: number, y: number, z: number, k: number) {
-  if (Math.floor(st.t * 30) % 2) return;
-  const i = Math.floor(st.t * 30);
-  card({ tile: 'flame', x, y, z, size: 1.9 * k, tall: 1.5, life: 0.22, face: 'stand', color: i % 4 ? CLOAK : CLOAK_CORE, hot: 0.8, alpha: 0.85 });
-}
 /** Three ribbons of wind turning round an axis: the drill. */
 function drill(x: number, y: number, z: number, ax: number, az: number, r: number, a: number) {
   const px = az;
@@ -136,17 +130,21 @@ function skyspiral() {
     sound('charge', px, pz, 90, 1);
   }
   if (t < W1) {
-    if (Math.floor(t * 30) % 2 === 0) card({ tile: 'flame', x: px, y: ground(px, pz), z: pz, size: 1.5, tall: 1.8, life: 0.3, face: 'stand', color: SKY, hot: 0.8, alpha: 0.8 });
+    prop(4, 'twister', px, ground(px, pz), pz, 0.9 + 0.4 * seg(0, W1), 0.7 * sm(seg(0, 0.4)), SKY).h = 2.6;
     gust(px, up(0.4), pz, 1, 3);
   }
   if (on(W1)) {
     flash(0.3);
-    card({ tile: 'burst', x: px, y: up(0.6), z: pz, size: 5, grow: 1.5, life: 0.5, face: 'camera', color: CLOAK, hot: 0.9 });
+    card({ tile: 'ring', x: px, y: up(0.5), z: pz, size: 3, grow: 3, life: 0.4, face: 'camera', color: CLOAK_CORE, hot: 0.9 });
     sparks(px, up(0.6), pz, 30, 9, { life: 0.7, size: 0.3, color: CLOAK_CORE, fadeTo: CLOAK, drag: 2 });
     shake(0.5);
     sound('cast_fire', px, pz, 100, 1);
   }
-  if (t > W1 && t < W21) cloak(px, ground(px, pz) + (t > W4 && t < W8 ? 0.6 : 0), pz, t < W1 + 0.4 ? 1 + 1.2 * (1 - seg(W1, W1 + 0.4)) : 1);
+  if (t > W1 && t < W21) {
+    const burst = t < W1 + 0.4 ? 1 + 0.8 * (1 - seg(W1, W1 + 0.4)) : 1;
+    const drilling = t > W4 && t < W8;
+    prop(4, 'twister', px, st.p.y + (drilling ? 0.2 : 0), pz, 1.3 * burst, (drilling ? 0.35 : 0.7) * (1 - seg(W21 - 0.4, W21)), CLOAK).h = 2.8;
+  }
   // 2.15: the spinning strike; 3.15 white.
   if (on(W2)) {
     act('2H_Melee_Attack_Spin', 0.9, true);
@@ -159,7 +157,7 @@ function skyspiral() {
     sound('hit', fx0, fz0, 90, 1);
   }
   if (on(W3)) {
-    flash(0.7);
+    flash(0.3);
     each((v) => chip(v, 0.06));
     sound('hit_heavy', fx0, fz0, 90, 1);
   }
@@ -172,7 +170,11 @@ function skyspiral() {
   if (t > W4 && t < W8) {
     drill(px + sx * 0.6, up(0.4), pz + cz * 0.6, sx, cz, 1 + 0.3 * Math.sin(t * 9), 0.9);
     if (t > W5) {
-      streak(lerp(fx0, fx, 0.2), ground(fx, fz) + 1, lerp(fz0, fz, 0.2), fx, fy, fz, 0.35, 0.3, SKY_CORE);
+      if (Math.floor(t * 30) % 2 === 0) {
+        const j = Math.floor(t * 30);
+        card({ tile: 'puff', x: fx + qx * (rnd(j, 31) - 0.5) * 2, y: ground(fx, fz) + 0.5, z: fz + qz * (rnd(j, 31) - 0.5) * 2, size: 2.2, grow: 2.2, life: 1.1, vy: 1.5, face: 'camera', color: '#b8ae9c', smoke: true, alpha: 0.7 });
+        card({ tile: 'ring', x: px, y: st.p.y + 0.8, z: pz, size: 1.6, grow: 2.4, life: 0.3, face: 'camera', color: SKY_CORE, hot: 0.6, alpha: 0.6 });
+      }
       if (Math.floor(t * 20) % 2 === 0) sparks(fx, ground(fx, fz) + 0.2, fz, 4, 5, { life: 0.6, size: 0.4, color: '#c8c0b0', fadeTo: '#7a7060', gravity: 4, drag: 2 });
     }
   }
@@ -182,16 +184,17 @@ function skyspiral() {
     each((v) => chip(v, 0.1));
     sound('slam', fx0, fz0, 100, 1);
   }
-  // The crag they're driven into.
-  const crX = fx1 + sx * 3;
-  const crZ = fz1 + cz * 3;
-  if (t > W4 && t < W8) propTo(6, 'crag', crX, ground(crX, crZ), crZ, fx1, g1, fz1, 3.5, 1, '#5a5460').h = t < W6 ? 7 : 7 * (1 - 0.6 * seg(W6, W6 + 0.3));
+  // Driven into the ground itself, which breaks open under them.
   if (on(W6)) {
     shake(0.9);
-    card({ tile: 'puff', x: crX, y: g1 + 2, z: crZ, size: 7, grow: 1.5, life: 1.2, face: 'camera', color: '#a09890', smoke: true });
-    sparks(crX, g1 + 2, crZ, 24, 8, { life: 1, size: 0.6, color: '#8a8070', fadeTo: '#4a4440', gravity: 8, drag: 1 });
+    crater(fx1, fz1, 3);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      card({ tile: 'puff', x: fx1 + Math.cos(a) * 1.5, y: g1 + 1, z: fz1 + Math.sin(a) * 1.5, size: 4, grow: 2, life: 1.4, vx: Math.cos(a) * 4, vy: 2, vz: Math.sin(a) * 4, face: 'camera', color: '#a09890', smoke: true, alpha: 0.8 });
+    }
+    sparks(fx1, g1 + 0.5, fz1, 24, 8, { life: 1, size: 0.6, color: '#8a8070', fadeTo: '#4a4440', gravity: 8, drag: 1 });
     each((v) => chip(v, 0.1));
-    sound('explosion', crX, crZ, 110, 1);
+    sound('explosion', fx1, fz1, 110, 1);
   }
   // 7.5: hit lines; 7.8: the sphere forms; 8.15 flash; it stays in the hand until it goes in.
   if (on(W7 + 1)) {
@@ -261,9 +264,14 @@ function skyspiral() {
   if (t > W19 && t < W20 + 0.5) {
     const k = easeOut(seg(W19, W19 + 0.8));
     const a = 1 - seg(W20, W20 + 0.5);
-    prop(2, 'dome', fx, g1, fz, 14 * k, 0.9 * a, CLOAK);
-    prop(3, 'dome', fx, g1, fz, 9 * k, 0.8 * a, CLOAK_CORE);
-    light(fx, g1 + 4, fz, 9, 30, 0.08, CLOAK);
+    prop(5, 'twister', fx, g1, fz, 3 + 6 * k, a, SKY).h = 6 + 34 * k;
+    prop(2, 'twister', fx, g1, fz, 1.5 + 3 * k, 0.8 * a, CLOAK).h = 4 + 26 * k;
+    if (Math.floor(t * 15) % 2 === 0) {
+      const j = Math.floor(t * 15);
+      const ang = rnd(j, 41) * TAU;
+      card({ tile: 'puff', x: fx + Math.cos(ang) * 6 * k, y: g1 + 1, z: fz + Math.sin(ang) * 6 * k, size: 6, grow: 1.8, life: 1.2, vx: Math.cos(ang) * 8, vz: Math.sin(ang) * 8, face: 'camera', color: '#c8c0b0', smoke: true, alpha: 0.7 });
+    }
+    light(fx, g1 + 6, fz, 7, 30, 0.08, SKY);
   }
   if (on(W19)) {
     flash(0.6);
@@ -272,7 +280,8 @@ function skyspiral() {
       finish(v, 0.5);
       fling(v, fx, fz, 2, 14, 0.4);
     });
-    sound('explosion', fx, fz, 150, 1);
+    floor('ring', fx, fz, 6, 0.8, { grow: 4, color: SKY_CORE, hot: 0.6 });
+    sound('cast_wind', fx, fz, 150, 1);
     sound('finisher', fx, fz, 150, 1);
   }
   // The smoke round the caster after, black specks in it.
@@ -294,7 +303,7 @@ function skyspiral() {
   } else if (t < W6 - 0.4) {
     camAt(fx0 - sx * 3 + qx * 18, g + 7, fz0 - cz * 3 + qz * 18, lerp(fx0, fx1, 0.5), g1 + 1, lerp(fz0, fz1, 0.5), -10);
   } else if (t < W7) {
-    camAt(fx1 + sx * 10 - qx * 12, g1 + 4, fz1 + cz * 10 - qz * 12, crX, g1 + 2, crZ, -12);
+    camAt(fx1 + sx * 8 - qx * 10, g1 + 3, fz1 + cz * 8 - qz * 10, fx1, g1 + 1, fz1, -8);
   } else if (t < W8) {
     camAt(fx + qx * 4.2 - sx * 1.5, fy + 1.2, fz + qz * 4.2 - cz * 1.5, lerp(px, fx, 0.6), fy + 0.4, lerp(pz, fz, 0.6), -14, 0.12);
   } else if (t < W10) {
@@ -319,7 +328,7 @@ function skyspiral() {
   } else if (t < W19) {
     camAt(fx - sx * 1, g1 + 22, fz - cz * 1, fx, g1, fz, -4);
   } else if (t < W20) {
-    camAt(fx - sx * 26 + qx * 6, g1 + 3, fz - cz * 26 + qz * 6, fx, g1 + 6, fz, -6);
+    camAt(fx - sx * 34 + qx * 8, g1 + 3, fz - cz * 34 + qz * 8, fx, g1 + 14, fz, 0);
   } else if (t < W21) {
     camAt(px - sx * 4 + qx * 2, up(1), pz - cz * 4 + qz * 2, fx, g1 + 4, fz, -6);
   } else {
@@ -431,6 +440,12 @@ function thunderfang() {
     act('Dualwield_Melee_Attack_Chop', 0.8, true);
     sound('thunder', fx, fz, 120, 1);
   }
+  // A storm cloud over the field from the rain on: every bolt comes out of it, and lights it from inside.
+  if (t > T3 && t < T10 + 0.6) {
+    const a = sm(seg(T3, T4)) * (1 - seg(T10, T10 + 0.6));
+    const lit = (t > T8 && t < T10) || (t > T5 && t < T5 + 0.3) || (t > T3 && t < T4) ? (Math.floor(t * 20) % 3 ? 0.9 : 0.2) : 0.08;
+    prop(2, 'cloud', fx, gF + 24, fz, 30, a, '#28303e').h = lit;
+  }
   // Rain in the dark from here to the dust.
   if (t > T4 && t < T10) beats(T4, T10, 160, (i) => {
     const x = fx + (rnd(i, 6) - 0.5) * 24;
@@ -446,7 +461,7 @@ function thunderfang() {
   }
   if (on(T4)) sound('cast_lightning', fx, fz, 120, 1);
   if (on(T5)) {
-    bolt(fx - qx * 14, gF + 18, fz - qz * 14, fx + qx * 6, gF + 2, fz + qz * 6, 0.35, 0.4, '#ffffff');
+    bolt(fx - qx * 10, gF + 23, fz - qz * 10, fx + qx * 6, gF + 2, fz + qz * 6, 0.3, 0.4, '#ffffff');
     flash(0.3);
     sound('thunder', fx, fz, 140, 1);
   }
@@ -484,10 +499,10 @@ function thunderfang() {
     // One great channel, re-struck every few frames, and a bolt onto each of the others; no solid column.
     if (Math.floor(t * 20) % 2 === 0) {
       const i = Math.floor(t * 20);
-      bolt(fx + (rnd(i, 8) - 0.5) * 2, gF + 26, fz + (rnd(i, 9) - 0.5) * 2, fx, gF, fz, 0.3 * a + 0.08, 0.1, '#ffffff');
+      bolt(fx + (rnd(i, 8) - 0.5) * 2, gF + 23, fz + (rnd(i, 9) - 0.5) * 2, fx, gF, fz, 0.3 * a + 0.08, 0.1, '#ffffff');
       each((v, j) => {
         if (j === 0 || (i + j) % 3) return;
-        bolt(fx + (rnd(i + j, 10) - 0.5) * 6, gF + 18, fz + (rnd(i + j, 11) - 0.5) * 6, v.x, v.y + 1, v.z, 0.14 * a + 0.04, 0.1, BOLT_BLUE);
+        bolt(fx + (rnd(i + j, 10) - 0.5) * 10, gF + 23, fz + (rnd(i + j, 11) - 0.5) * 10, v.x, v.y + 1, v.z, 0.14 * a + 0.04, 0.1, BOLT_BLUE);
       });
     }
     card({ tile: 'flare', x: fx, y: gF + 0.6, z: fz, size: 6 * a + 1, life: 0.06, face: 'camera', color: '#bcd8ff', hot: 1 });
@@ -612,8 +627,9 @@ function genesis() {
       return;
     }
     const scale = t > N10 + 0.4 ? 0 : 1;
-    if (i === 0) hold(v, fx, fy, fz, t > N9, t > N9 ? 2 : 0, scale);
-    else beside(v, fx, fy, fz, 3, t > N9, t > N9 ? 2 : 0, scale);
+    // Each is struck where they stand and goes up from there, drawing in toward the one star as they climb.
+    const up_ = easeOut(seg(N9 + i * 0.04, N10 + i * 0.04));
+    hold(v, lerp(v.hx, fx, up_ * 0.85), t < N9 ? v.hy : lerp(v.hy + 1.4, STAR, up_), lerp(v.hz, fz, up_ * 0.85), t > N9, t > N9 ? 2 : 0, scale);
   });
   // 0–1.9: violet flares whip round the caster.
   if (on(0)) {
@@ -730,6 +746,15 @@ function genesis() {
     const oz = lerp(pz, fz, k);
     prop(3, 'orb', ox, oy, oz, 0.9, 1, GOLD);
     card({ tile: 'star', x: ox, y: oy, z: oz, size: 4, life: 0.06, face: 'camera', color: GOLD_CORE, hot: 1 });
+    // It splits as it goes: a star for every one of them.
+    each((v, i) => {
+      if (i === 0) return;
+      const sx_ = lerp(px, v.hx, k);
+      const sy_ = lerp(handY + 0.7, v.hy + 1, k);
+      const sz_ = lerp(pz, v.hz, k);
+      card({ tile: 'star', x: sx_, y: sy_, z: sz_, size: 2.4, life: 0.06, face: 'camera', color: GOLD_CORE, hot: 1 });
+      if (Math.floor(t * 30) % 2 === 0) sparks(sx_, sy_, sz_, 2, 1, { life: 0.4, size: 0.3, color: GOLD_CORE, fadeTo: GOLD, drag: 2 });
+    });
     streak(lerp(px, fx, Math.max(0, k - 0.25)), lerp(handY + 0.7, gF + 1, Math.max(0, k - 0.25)), lerp(pz, fz, Math.max(0, k - 0.25)), ox, oy, oz, 0.4, 0.2, GOLD_CORE);
   }
   if (on(N9)) {
@@ -742,14 +767,19 @@ function genesis() {
     each((v) => {
       chip(v, 0.15);
       hitFx(vx(v), midY(v), vz(v), 2.4, GOLD_CORE);
+      card({ tile: 'star', x: v.hx, y: v.hy + 1.2, z: v.hz, size: 7, grow: 1.4, life: 0.4, face: 'camera', color: GOLD_CORE, hot: 1 });
+      floor('ring', v.hx, v.hz, 1.5, 0.5, { color: GOLD, grow: 2.5, hot: 0.9 });
     });
     sound('explosion', fx, fz, 170, 1);
     sound('boom', fx, fz, 170, 1);
   }
   // 20.0: thrown up through the sky; 21.0 far up, a star; 24.0 it bursts.
   if (on(N9)) lines(0.9);
-  if (t > N9 && t < N10) {
-    streak(fx, fy - 8, fz, fx, fy, fz, 0.4, 0.15, GOLD_CORE);
+  if (t > N9 && t < N10 + 0.4) {
+    each((v) => {
+      card({ tile: 'star', x: v.x, y: v.y + 0.8, z: v.z, size: 2.2, life: 0.06, face: 'camera', color: GOLD_CORE, hot: 1 });
+      sparks(v.x, v.y + 0.6, v.z, 3, 1.5, { life: 0.7, size: 0.35, color: '#ffffff', fadeTo: GOLD, gravity: 3, drag: 2 });
+    });
     if (Math.floor(t * 30) % 2 === 0) card({ tile: 'glint', x: fx + (rnd(Math.floor(t * 30), 4) - 0.5) * 8, y: fy - 4, z: fz + (rnd(Math.floor(t * 30), 5) - 0.5) * 8, size: 0.8, vy: -30, life: 0.3, face: 'camera', color: '#ffffff', hot: 1 });
   }
   if (t > N10 && t < N11) card({ tile: 'glint', x: fx, y: STAR, z: fz, size: 2.6 + 0.6 * Math.sin(t * 7), life: 0.06, face: 'camera', color: GOLD_CORE, hot: 1 });

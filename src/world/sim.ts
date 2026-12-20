@@ -23,6 +23,10 @@ import './spells2';
 import './spells3';
 
 const GRAVITY = 24;
+/** Thrown by a blow, they come down harder than they went up (and hang at the top only a beat): struck, not floating
+    down like a leaf, even with the moment slowed round them. */
+const FALL_PULL = 2.6;
+const MAX_HANG = 0.08;
 const JUMP_SPEED = 9;
 /** Wings (the Demon Sword's): holding jump in the air climbs at this speed, up to this high over the ground, and hovers. */
 const FLY_RISE = 8;
@@ -1173,7 +1177,7 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
     launch(u, vy, hang, kx, kz) {
       if (!movable(u)) return;
       u.vy = vy;
-      u.hang = hang;
+      u.hang = Math.min(hang, MAX_HANG);
       u.kvx = kx;
       u.kvz = kz;
       u.air = Math.max(u.y - sim.arena.heightAt(u.x, u.z), 0.01);
@@ -2492,7 +2496,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     if (u.hang > 0 && u.vy <= 0) {
       u.hang -= dt;
       u.vy = 0;
-    } else u.vy -= GRAVITY * dt;
+    } else u.vy -= GRAVITY * (u.vy > 0 ? 1 : FALL_PULL) * dt;
     u.air = Math.max(0, u.air + u.vy * dt);
     if (u.kvx || u.kvz) moveBody(arena, u, u.kvx * dt, u.kvz * dt, 0.45 * u.def.scale);
     const drag = Math.exp(-1.2 * dt);
@@ -3343,7 +3347,7 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
     },
     launch(u, vy, hang, kx, kz) {
       u.vy = vy;
-      u.hang = hang;
+      u.hang = Math.min(hang, MAX_HANG);
       u.kvx = kx;
       u.kvz = kz;
       u.air = Math.max(u.y - sim.arena.heightAt(u.x, u.z), 0.01);

@@ -102,8 +102,7 @@ function pyrebeast() {
   const fx = lerp(fx0, fbX, thrown);
   const fz = lerp(fz0, fbZ, thrown);
   each((v, i) => {
-    if (t >= P18 && i === 0) return;
-    if (t >= P21 + 0.15) return;
+    if (t >= P18) return;
     const fy = ground(fx, fz) + (t > P2 && t < P2 + 0.5 ? 0.6 * Math.sin(thrown * Math.PI) : 0);
     if (i === 0) hold(v, fx, fy, fz, false, t > P2 && t < P2 + 0.5 ? 2 : 0);
     else beside(v, fx, fy, fz, 3.2, false, t > P2 && t < P2 + 0.5 ? 2 : 0);
@@ -148,8 +147,10 @@ function pyrebeast() {
   if (shown > 0) {
     const roar = t < P9 ? 0.4 + 0.6 * sm(seg(P8 + 0.2, P8 + 0.5)) : t > P16 && t < P16 + 0.6 ? 1 : 0.25;
     const pr = propTo(0, 'phoenix', lX, lY, lZ, fbX, lY, fbZ, R, shown, GOLD);
-    pr.h = roar;
-    pr.k = t < P9 ? sm(seg(P8 - 0.05, P8 + 0.5)) : t > P16 && t < P16 + 0.6 ? 0.8 : 0.2;
+    // (Beak wide and burning bright while it makes the bomb.)
+    const making = t > P11 && t < P16;
+    pr.h = making ? 0.75 + 0.15 * Math.sin(t * 9) : roar;
+    pr.k = t < P9 ? sm(seg(P8 - 0.05, P8 + 0.5)) : t > P16 && t < P16 + 0.6 ? 0.8 : making ? 0.4 + 0.5 * seg(P11, P16) : 0.2;
     if (Math.floor(t * 30) % 2 === 0) embers(lX + (rnd(Math.floor(t * 30), 1) - 0.5) * R * 3, lY + (rnd(Math.floor(t * 30), 2) - 0.5) * R, lZ + (rnd(Math.floor(t * 30), 3) - 0.5) * R * 2, 3, 3);
   }
   if (on(P8 + 0.2)) {
@@ -188,6 +189,22 @@ function pyrebeast() {
       m.k = t < P16 ? 1 - 0.7 * seg(P13, P14) : 0.1;
     }
     if (t < P16 && Math.floor(t * 30) % 2 === 0) gather(oX, oY, oZ, r * 2, 8, 0.3, Math.floor(t * 30), GOLD);
+    if (t < P16) {
+      // The phoenix pours itself into it: fire streams off its wings and breast into the ball, and rings of heat
+      // crush down onto it, faster and faster.
+      const j = Math.floor(t * 30);
+      for (let w = 0; w < 3; w++) {
+        const side = w - 1;
+        const wx = lX + qx * side * R * 1.5 - sx * R * 0.1 * Math.abs(side);
+        const wy = lY + R * (side ? 0.45 : 0.1) + (rnd(j, w + 40) - 0.5) * R * 0.3;
+        const wz = lZ + qz * side * R * 1.5 - cz * R * 0.1 * Math.abs(side);
+        const life = 0.35;
+        card({ tile: 'flame', x: wx, y: wy, z: wz, size: 1.6, grow: 0.35, life, vx: (oX - wx) / life, vy: (oY - wy) / life, vz: (oZ - wz) / life, hot: 0.9, color: w === 1 ? GOLD_CORE : GOLD });
+      }
+      const pace = t < P13 ? 4 : 8;
+      if (Math.floor(t * pace) !== Math.floor((t - st.dt) * pace)) card({ tile: 'ring', x: oX, y: oY, z: oZ, size: r * 4, grow: 0.25, life: 1 / pace, hot: 1, color: GOLD_CORE, alpha: 0.8 });
+      light(oX, oY, oZ, 6 + 6 * Math.sin(t * 18) ** 2, 18, 0.08, EMBER);
+    }
     if (t > P16 && Math.floor(t * 30) % 2 === 0) {
       embers(oX, oY, oZ, 6, 5);
       card({ tile: 'puff', smoke: true, x: oX, y: ground(oX, oZ) + 0.6, z: oZ, size: 2.5, grow: 2, life: 0.8, vy: 1, alpha: 0.5, color: '#6a5444' });
@@ -207,35 +224,24 @@ function pyrebeast() {
     sound('dive', mX, mZ, 130, 1);
   }
   // It takes them; from high above; a shaft of light; the dome.
-  if (on(P18)) {
-    wham(1.4, GOLD_CORE);
-    fires(fbX, fbZ, 3, 20, 11, 5, 0.8, GOLD);
-    if (f0) {
-      finish(f0, 0.7);
-      hitFx(vx(f0), midY(f0), vz(f0), 4, GOLD_CORE);
-      fling(f0, fbX - sx, fbZ - cz, 9, 7, 0.1);
-    }
-    sound('explosion', fbX, fbZ, 130, 1);
-  }
-  if (on(P20)) sound('thunder', fbX, fbZ, 140, 0.8);
-  if (t > P20 && t < P21 + 0.5) prop(3, 'pillar', fbX, gF, fbZ, 0.8 * (1 - seg(P21, P21 + 0.5)), 1, GOLD_CORE).h = 70;
-  if (t > P19 && t < P20) card({ tile: 'flare', x: fbX, y: gF + 0.5, z: fbZ, size: 3, life: 0.06, hot: 1, color: EMBER });
-  if (t > P21 && t < c.dur) {
-    const k = seg(P21, P22);
+  // 8.6: it lands, and it goes off right there: the fireball swells out of the point it struck, one blast.
+  if (t > P18 && t < c.dur) {
+    const k = seg(P18, P22);
     prop(4, 'dome', fbX, gF, fbZ, 4 + 30 * easeOut(k), 1 - seg(P22 + 0.3, c.dur), GOLD);
     if (Math.floor(t * 10) !== Math.floor((t - st.dt) * 10)) fires(fbX, fbZ, 4 + 30 * easeOut(k), 18, Math.floor(t * 10), 3, 0.6, GOLD_CORE);
     shake(0.3 + 0.4 * k);
   }
-  if (on(P21)) {
+  if (on(P18)) {
     wham(1.6, GOLD_CORE);
+    fires(fbX, fbZ, 3, 20, 11, 5, 0.8, GOLD);
+    card({ tile: 'burst', x: fbX, y: gF + 1.5, z: fbZ, size: 10, grow: 2.2, life: 0.5, hot: 1, color: GOLD_CORE });
     boom(fbX, gF + 2, fbZ, 18, GOLD);
     shock(fbX, fbZ, 60, 1.6, 0, GOLD_CORE);
     floor('ragged', fbX, fbZ, 30, c.dur - P21, { color: EMBER, hot: 1, grow: 1.2 });
     each((v, i) => {
-      if (i === 0) return;
       finish(v, 0.7);
       hitFx(vx(v), midY(v), vz(v), 3, GOLD_CORE);
-      fling(v, fbX, fbZ, 10 + (i % 3) * 2, 9 + (i % 2) * 3, 0.1);
+      fling(v, fbX - sx * (i ? 0 : 1), fbZ - cz * (i ? 0 : 1), 10 + (i % 3) * 2, 9 + (i % 2) * 3, 0.1);
     });
     light(fbX, gF + 6, fbZ, 20, 80, 2.4, GOLD);
     sound('explosion', fbX, fbZ, 140, 1);
@@ -277,7 +283,8 @@ function pyrebeast() {
     camAt(px + qx * (17 + 2 * k) + sx * 6, up(1.6), pz + qz * (17 + 2 * k) + cz * 6, lerp(px, mX, 0.5), lerp(up(0.6), mY, 0.5), lerp(pz, mZ, 0.5), 16, 0.03);
     key(3.5, '#ffe6c0', 14);
   } else if (t < P15) {
-    camAt(fbX - sx * 1.3, gF + 1.55, fbZ - cz * 1.3, fbX, gF + 1.5, fbZ, 2, 0);
+    const fs = Math.max(1, f0 ? f0.u.def.scale : 1); // a brute's eyes sit higher, and further in
+    camAt(fbX - sx * 1.3 * fs, gF + 1.55 * fs, fbZ - cz * 1.3 * fs, fbX, gF + 1.5 * fs, fbZ, 2, 0);
     key(5, '#ffd0a0', 6);
   } else if (t < P16) {
     camAt(px + sx * 1.2 + qx * 1.2, up(0.74), pz + cz * 1.2 + qz * 1.2, px, up(0.72), pz, 2, 0);
@@ -286,10 +293,12 @@ function pyrebeast() {
   else if (t < P18) {
     camAt(fbX + sx * 3 + qx * 1.5, gF + 1, fbZ + cz * 3 + qz * 1.5, oX, oY, oZ, 14, -0.03);
     key(3, '#ffd0a0', 8);
-  } else if (t < P19) camAt(fbX + qx * 5 + sx * 2, gF + 1.5, fbZ + qz * 5 + cz * 2, fbX, gF + 1.5, fbZ, 14, 0.04);
-  else if (t < P21) camAt(fbX - sx * 16 + qx * 8, gF + 32, fbZ - cz * 16 + qz * 8, fbX, gF, fbZ, 14, 0);
+  } else if (t < P20) {
+    const k = sm(seg(P18, P20));
+    camAt(fbX + qx * lerp(14, 22, k) + sx * 4, gF + lerp(3, 7, k), fbZ + qz * lerp(14, 22, k) + cz * 4, fbX, gF + lerp(2, 6, k), fbZ, 14, 0.03);
+  } else if (t < P21 + 0.6) camAt(fbX - sx * 16 + qx * 8, gF + 32, fbZ - cz * 16 + qz * 8, fbX, gF, fbZ, 14, 0);
   else {
-    const k = seg(P21, c.dur);
+    const k = seg(P21 + 0.6, c.dur);
     camAt(fbX - sx * (52 + 6 * k) + qx * 18, gF + 16, fbZ - cz * (52 + 6 * k) + qz * 18, fbX, gF + 8, fbZ, 16, 0);
   }
 }

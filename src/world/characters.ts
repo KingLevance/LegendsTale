@@ -87,19 +87,27 @@ function reshape(body: THREE.Object3D, pr: Proportions): Stretch | null {
 
 const top = new THREE.Vector3();
 const ankle = new THREE.Vector3();
-/** How far to raise the hips this frame so the longer legs stand where the clip put the feet: the extra reach of the
-    leg that hangs lowest. Standing, that's the whole of it; crouched or lying down, little or none. */
+const bare = new THREE.Matrix4();
+const ONE = new THREE.Vector3(1, 1, 1);
+/** How far to raise the hips this frame so the longer legs stand where the clip put the feet: how much lower the
+    lowest ankle hangs with the legs stretched than it did as the clip made it. (Worked out both ways rather than as a
+    share of the stretched reach: with the knee bent, stretching the thigh along its own length skews the shin, and the
+    share comes out short, sinking the feet into the ground in every lunge and crouch.) */
 function liftFor(s: Stretch): number {
   s.hips.updateMatrix();
-  let drop = 0;
+  let low = -Infinity;
+  let low0 = -Infinity;
   for (const [thigh, shin, foot] of s.legs) {
     thigh.updateMatrix();
     shin.updateMatrix();
     top.copy(thigh.position).applyMatrix4(s.hips.matrix);
     ankle.copy(foot.position).applyMatrix4(shin.matrix).applyMatrix4(thigh.matrix).applyMatrix4(s.hips.matrix);
-    drop = Math.max(drop, top.y - ankle.y);
+    low = Math.max(low, top.y - ankle.y);
+    bare.compose(thigh.position, thigh.quaternion, ONE);
+    ankle.copy(foot.position).applyMatrix4(shin.matrix).applyMatrix4(bare).applyMatrix4(s.hips.matrix);
+    low0 = Math.max(low0, top.y - ankle.y);
   }
-  return drop * s.extra;
+  return Math.max(0, low - low0);
 }
 
 /**
