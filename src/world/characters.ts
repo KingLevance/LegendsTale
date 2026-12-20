@@ -63,6 +63,9 @@ interface Stretch {
   legs: [THREE.Object3D, THREE.Object3D, THREE.Object3D][];
   /** The part of a leg's reach that the stretch added. */
   extra: number;
+  /** The lowest ankle standing in the model's own rest pose (height in the hips' parent's space): a foot is never
+   *  let down below it. */
+  rest: number;
 }
 
 /** Stretch a body's bones (the clips only turn and move them, never scale them). */
@@ -71,18 +74,23 @@ function reshape(body: THREE.Object3D, pr: Proportions): Stretch | null {
   const bone = (n: string) => body.getObjectByName(n);
   const hips = bone('hips');
   const legs: Stretch['legs'] = [];
+  if (!hips) return null;
+  hips.updateMatrix();
+  let rest = Infinity;
   for (const side of ['l', 'r']) {
     const [thigh, shin, foot] = [bone(`upperleg${side}`), bone(`lowerleg${side}`), bone(`foot${side}`)];
     if (!thigh || !shin || !foot) return null;
+    thigh.updateMatrix();
+    shin.updateMatrix();
+    rest = Math.min(rest, ankle.copy(foot.position).applyMatrix4(shin.matrix).applyMatrix4(thigh.matrix).applyMatrix4(hips.matrix).y);
     // The thigh's stretch carries down the shin; the foot is put back to its own size.
     thigh.scale.set(1, pr.legs, 1);
     foot.scale.set(1, 1 / pr.legs, 1);
     legs.push([thigh, shin, foot]);
   }
-  if (!hips) return null;
   bone('spine')?.scale.set(1, pr.torso, 1);
   bone('head')?.scale.set(pr.head, pr.head / pr.torso, pr.head);
-  return { hips, legs, extra: 1 - 1 / pr.legs };
+  return { hips, legs, extra: 1 - 1 / pr.legs, rest };
 }
 
 const top = new THREE.Vector3();
@@ -97,17 +105,22 @@ function liftFor(s: Stretch): number {
   s.hips.updateMatrix();
   let low = -Infinity;
   let low0 = -Infinity;
+  let lowest = Infinity;
   for (const [thigh, shin, foot] of s.legs) {
     thigh.updateMatrix();
     shin.updateMatrix();
     top.copy(thigh.position).applyMatrix4(s.hips.matrix);
     ankle.copy(foot.position).applyMatrix4(shin.matrix).applyMatrix4(thigh.matrix).applyMatrix4(s.hips.matrix);
     low = Math.max(low, top.y - ankle.y);
+    lowest = Math.min(lowest, ankle.y);
     bare.compose(thigh.position, thigh.quaternion, ONE);
     ankle.copy(foot.position).applyMatrix4(shin.matrix).applyMatrix4(bare).applyMatrix4(s.hips.matrix);
     low0 = Math.max(low0, top.y - ankle.y);
   }
-  return Math.max(0, low - low0);
+  // ...and then, whatever the clip did (the shared clips set the hips for one build of skeleton, and on a longer-legged
+  // one a deep swing puts the feet in the ground), no lower than the ankles stand at rest.
+  const lift = Math.max(0, low - low0);
+  return lift + Math.max(0, s.rest - (lowest + lift));
 }
 
 /**

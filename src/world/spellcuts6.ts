@@ -61,7 +61,6 @@ function skyspiral() {
   const W10 = 9.15; // the hand, close
   const W11 = 9.8; // the swing
   const W12 = 10.5; // the face
-  const W13 = 10.8; // the sphere fills the frame
   const W14 = 11.15; // behind the foe
   const W15 = 11.8; // it goes in
   const W16 = 12.15; // thrown up past the clouds
@@ -223,14 +222,14 @@ function skyspiral() {
       oy = lerp(hand.y, fy, s);
       oz = lerp(hand.z, fz, s);
     }
-    prop(0, 'orb', ox, oy, oz, 0.55 * k, 0.95, SKY);
-    prop(1, 'circle', ox, oy, oz, 1.1 * k, 0.8, SKY_CORE).h = t * 14;
+    prop(0, 'orb', ox, oy, oz, 0.55 * k, 0.8, SKY);
+    prop(1, 'circle', ox, oy, oz, 1.1 * k, 0.55, SKY_CORE).h = t * 14;
     if (Math.floor(t * 30) % 3 === 0) card({ tile: 'swirl', x: ox, y: oy, z: oz, size: 1.8 * k, life: 0.2, spin: 9, face: 'camera', color: SKY, hot: 0.5 });
     if (Math.floor(t * 30) % 4 === 0) gust(ox, oy, oz, 3, 4);
     light(ox, oy, oz, 1.5, 4, 0.08, SKY);
   }
   if (on(W9)) {
-    flash(0.6);
+    flash(0.3);
     sound('shimmer', px, pz, 90, 1);
   }
   if (on(W11)) {
@@ -248,8 +247,13 @@ function skyspiral() {
   }
   // 12.15: up past the clouds, a point of blue light; 12.8: falling through cloud.
   if (t > W15 && t < W18) {
-    prop(0, 'orb', fx, fy, fz, 1.6, 0.9, SKY);
-    if (Math.floor(t * 20) % 2 === 0) card({ tile: 'puff', x: fx + (rnd(Math.floor(t * 20), 1) - 0.5) * 8, y: fy - 3, z: fz + (rnd(Math.floor(t * 20), 2) - 0.5) * 8, size: 6, vy: t > W17 ? 18 : -18, life: 0.5, face: 'camera', color: '#f0f4f8', smoke: true, alpha: 0.8 });
+    prop(0, 'orb', fx, fy, fz, 0.8, 0.6, SKY);
+  }
+  // Up a spiral of wind into the sky, through a bank of cloud, and back down it.
+  if (t > W15 && t < W18) {
+    const a = sm(seg(W15, W15 + 0.2)) * (1 - seg(W17, W17 + 0.4));
+    prop(3, 'twister', fx, g1, fz, 2.6, 0.8 * a, SKY).h = Math.max(1, fy - g1);
+    prop(6, 'cloud', fx, g1 + 30, fz, 26, 0.8 * sm(seg(W15, W16)) * (1 - seg(W18 - 0.2, W18)), '#e8eef4').h = 0.2;
   }
   if (on(W16)) sound('cast_wind', fx, fz, 140, 1);
   // 13.5: the crater, rings in the ground; 14.15: the dome of fire.
@@ -296,41 +300,38 @@ function skyspiral() {
   } else if (t < W3) {
     camAt(px - qx * 4.2 - sx * 1.2, up(1), pz - qz * 4.2 - cz * 1.2, lerp(px, fx0, 0.5), up(0.5), lerp(pz, fz0, 0.5), -6, 0.1);
   } else if (t < W4) {
-    camAt(px - qx * 2.4 - sx * 0.5, up(0.5), pz - qz * 2.4 - cz * 0.5, fx0, ground(fx0, fz0) + 1, fz0, -12);
+    camAt(px - qx * 4.5 - sx * 1.5, up(0.9), pz - qz * 4.5 - cz * 1.5, lerp(px, fx0, 0.5), up(0.5), lerp(pz, fz0, 0.5), -8);
   } else if (t < W5) {
     // From behind the drill, down the line it flies.
     camAt(px - sx * 3.2, up(0.7), pz - cz * 3.2, fx0, ground(fx0, fz0) + 1, fz0, 4);
   } else if (t < W6 - 0.4) {
-    camAt(fx0 - sx * 3 + qx * 18, g + 7, fz0 - cz * 3 + qz * 18, lerp(fx0, fx1, 0.5), g1 + 1, lerp(fz0, fz1, 0.5), -10);
+    // Running alongside: the drill driving them across the field, the dust boiling up behind.
+    camAt(fx - sx * 2.5 + qx * 6.5, fy + 1.4, fz - cz * 2.5 + qz * 6.5, fx - sx * 0.8, fy, fz - cz * 0.8, -2);
   } else if (t < W7) {
-    camAt(fx1 + sx * 8 - qx * 10, g1 + 3, fz1 + cz * 8 - qz * 10, fx1, g1 + 1, fz1, -8);
+    camAt(fx1 + sx * 6 - qx * 7, g1 + 2.5, fz1 + cz * 6 - qz * 7, fx1, g1 + 1, fz1, -6);
   } else if (t < W8) {
-    camAt(fx + qx * 4.2 - sx * 1.5, fy + 1.2, fz + qz * 4.2 - cz * 1.5, lerp(px, fx, 0.6), fy + 0.4, lerp(pz, fz, 0.6), -14, 0.12);
+    camAt(lerp(px, fx, 0.5) + qx * 5, fy + 1.4, lerp(pz, fz, 0.5) + qz * 5, lerp(px, fx, 0.5), fy + 0.3, lerp(pz, fz, 0.5), -6);
   } else if (t < W10) {
-    camAt(px + sx * 2 - qx * 2.4, up(0.8), pz + cz * 2 - qz * 2.4, hand.x, hand.y, hand.z, -12);
+    // The sphere forming, over the caster's shoulder (the foe beyond, not in the lens).
+    camAt(px - sx * 2.5 - qx * 2.2, up(0.9), pz - cz * 2.5 - qz * 2.2, hand.x, hand.y, hand.z, -8);
   } else if (t < W11) {
-    camAt(hand.x + sx * 1.3 - qx * 0.6, hand.y + 0.4, hand.z + cz * 1.3 - qz * 0.6, hand.x, hand.y + 0.2, hand.z, -18);
-  } else if (t < W12) {
-    camAt(px - qx * 3.2 + sx * 0.4, up(0.7), pz - qz * 3.2 + cz * 0.4, px, up(0.7), pz, -10, -0.1);
-  } else if (t < W13) {
-    camAt(px + sx * 1.7, up(0.74), pz + cz * 1.7, px, up(0.73), pz, -20);
+    camAt(hand.x + qx * 1.9 + sx * 0.5, hand.y + 0.4, hand.z + qz * 1.9 + cz * 0.5, hand.x, hand.y + 0.2, hand.z, -10);
   } else if (t < W14) {
-    camAt(hand.x + sx * 1.1, hand.y + 0.3, hand.z + cz * 1.1, hand.x, hand.y + 0.2, hand.z, -10);
+    // The swing, wide enough to read: the caster, the sphere, the foe ahead.
+    camAt(px - qx * 4.5 - sx * 1.2, up(0.9), pz - qz * 4.5 - cz * 1.2, lerp(px, fx, 0.4), up(0.6), lerp(pz, fz, 0.4), -6, -0.05);
   } else if (t < W15) {
-    camAt(fx + sx * 2.2 + qx * 1.2, fy + 1.1, fz + cz * 2.2 + qz * 1.2, px, up(0.7), pz, -12);
+    camAt(lerp(px, fx, 0.5) + qx * 5.5 + sx * 0.5, fy + 1.6, lerp(pz, fz, 0.5) + qz * 5.5 + cz * 0.5, lerp(px, fx, 0.5), up(0.6), lerp(pz, fz, 0.5), -6);
   } else if (t < W16) {
     camAt(fx - qx * 3, fy + 0.6, fz - qz * 3, fx, fy + 0.6, fz, -8);
-  } else if (t < W17) {
-    // So high the land falls away below.
-    camAt(fx - sx * 6, fy + 10, fz - cz * 6, fx, fy - 40, fz, 10);
   } else if (t < W18) {
-    camAt(fx + qx * 5, fy + 2, fz + qz * 5, fx, fy, fz, -6, 0.3);
+    // From the ground: up the spiral, into the cloud, and back down it.
+    camAt(fx - sx * 12 + qx * 7, g1 + 1.2, fz - cz * 12 + qz * 7, fx, lerp(g1 + 4, fy, 0.8), fz, 8);
   } else if (t < W19) {
     camAt(fx - sx * 1, g1 + 22, fz - cz * 1, fx, g1, fz, -4);
   } else if (t < W20) {
-    camAt(fx - sx * 34 + qx * 8, g1 + 3, fz - cz * 34 + qz * 8, fx, g1 + 14, fz, 0);
+    camAt(fx - sx * 22 + qx * 6, g1 + 2.5, fz - cz * 22 + qz * 6, fx, g1 + 13, fz, 8);
   } else if (t < W21) {
-    camAt(px - sx * 4 + qx * 2, up(1), pz - cz * 4 + qz * 2, fx, g1 + 4, fz, -6);
+    camAt(px - qx * 6 - sx * 3, up(0.9), pz - qz * 6 - cz * 3, lerp(px, fx, 0.6), g1 + 4, lerp(pz, fz, 0.6), -4);
   } else {
     camAt(px - qx * 7 - sx * 2, g1 + 1.6, pz - qz * 7 - cz * 2, lerp(px, fx, 0.5), g1 + 1, lerp(pz, fz, 0.5), -6);
   }
