@@ -80,7 +80,7 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   A third book (Rend Reality, Genesis, Crescent Gale, Pyre Beast, Skyfall Spiral, Twin Thunderfangs, Hundredfold
   Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs, Heavenbreak) follows; only Crescent Gale is an Act (`src/world/spells3.ts`). Add new spells after the
   second book's thirty-two (the test slices the books by position).
-- Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts3.ts` to `spellcuts6.ts`, `moves4.ts`), registered with
+- Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts3.ts` to `spellcuts6.ts`, `moves7.ts`), registered with
   `defineMove` under the spell's id. `castSpell` looks for `cutDef(spell.id)` first and, finding one, plays it through
   `beginCut(..., spell = true)` like a special move (the banner says GREAT SPELL; the surge meter is untouched). A big
   spell belongs here: seen from the gameplay camera, behind the caster, it reads as small and cheap however much is
@@ -93,7 +93,7 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   beat, at least two close shots with `key`, the foe thrown about rather than standing, and `apart()` so nothing
   wanders through. Eight or nine seconds is right for a great move. Capture every new scene (see below) and look at
   the sheet before shipping: props near the lens fill the frame, and every per-frame `light` competes with `key`.
-  The scenes live in `moves3.ts` to `moves6.ts` (weapons) and `spellcuts3.ts` to `spellcuts6.ts` (spells).
+  The scenes live in `moves5.ts` to `moves7.ts` (weapons) and `spellcuts3.ts` to `spellcuts6.ts` (spells).
 - What those scripts lean on (cutaway.ts): the caster is moved every frame with `stand` and can be tipped with
   `tumble(tilt, roll)` (a somersault); `ribbon(...)` is the stroke a blade leaves, an arc that follows the swing (flat
   ring, helix with `k`, coil with `m`); `solo(v)` keeps everyone but one victim from standing in front of the lens;
