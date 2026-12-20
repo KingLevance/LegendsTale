@@ -114,6 +114,24 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   into the hands while a blow or cast plays, and the scene lights flame along its blade (`Character.aura`). The bow
   is turned in the hand between `BOW_REST` and `BOW_AIM` while a bow clip plays, and a thrown seal is the `'tag'`
   prop (flat, lengthwise), not the standing `'seal'`.
+- A soldier's blow is played with `ch.strike(clip, windup, hitAt, body)`: the clip is paced so its blade meets its
+  mark exactly when the sim lands the blow, then runs on at its own speed, so the swing carries through. Each clip's
+  contact point is its own (`HIT_AT` in `scene.ts`: a cut across lands at 27% of its clip, a chop at 55%); a new
+  clip needs its own, measured (the end of the blade tip's fastest stretch), never a shared guess. A guard isn't
+  raised until the fighter's own swing has gone through (`FOLLOW_THROUGH`), and a blade swung near you leaves a
+  streak of light along its way.
+- Front battles are sized by reserves, not by time, and three things in `sim.ts` set how long one lasts: `TICKETS`,
+  `HERO_KILL` (a foe you fell yourself costs their side that many) and `BANNER_BLEED` (each banner held more than
+  the other side bleeds their reserves every second). `BOT_REPORT=1 npx jest src/world/__tests__/bot.test.ts` prints
+  how long each contract takes a bot (fronts about two and a half minutes, raids about two).
+- What's destroyed in a fight stays destroyed (`rubble.ts`): felled trunks, rubble and scorch marks lie where they
+  fell until the fight ends. They are each one instanced drawing with a cap (the oldest gives way), so the wreckage
+  costs three draw calls however much of it there is. Keep it that way.
+- The camera is the player's first: `Input.lookAge` is zeroed by any drag, and nothing else steers the camera (lock
+  on, the swing after a dash) until `LOOK_HOLD` seconds after. Drag feel is `LOOK_YAW`, `LOOK_PITCH` and
+  `LOOK_FLICK` in `TouchControls.tsx`.
+- Before the app reloads itself into an update, `silenceForRestart()` lets go of every sound player: they belong to
+  the phone, and a song left playing carries on under the restarted app's.
 - Run `npm test`, `npx tsc --noEmit` and `npx expo lint` before declaring a task done.
 
 ## Standing permission: push and publish

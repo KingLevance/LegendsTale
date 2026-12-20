@@ -1,18 +1,21 @@
 /* Cover breaking up. The sim says how hurt each tree, rock or wall is and when it breaks; this shows it: a shudder and
-   flying chips when hit, then trees and pillars topple over and sink away, and stone and crystal burst into chunks that
-   bounce and roll. Big blasts leave scorch marks on the ground. Cover right in front of the camera shrinks out of the
-   way, so a tree behind you never fills the view. */
+   flying chips when hit, then trees and pillars topple over (a tree's leaves scatter as it lands), and stone and
+   crystal burst into chunks that bounce and roll. Big blasts leave scorch marks on the ground. None of it is tidied
+   away: the trunks, the rubble and the burns lie where they fell until the fight is over, so a field that's been
+   fought over looks it. (Only the oldest give way, once there are more than the phone should draw.) Cover right in
+   front of the camera shrinks out of the way, so a tree behind you never fills the view. */
 import * as THREE from 'three';
 import type { Arena, Obstacle } from './arena';
 import { Cover, paint, pebble } from './art';
 import type { Particles } from './vfx';
 
 const MAX_CHUNKS = 260;
-const MAX_SCORCH = 18;
+const MAX_SCORCH = 28;
 const TOPPLE = new Set<Obstacle['kind']>(['tree', 'pillar', 'cactus']);
 const FALL_TIME = 0.9;
-const LIE_TIME = 5;
-const SINK_TIME = 1.5;
+/** How long a felled tree's leaves take to scatter once it's down, and how long after landing it's left to lie. */
+const BARE_TIME = 0.7;
+const SETTLE_TIME = 1.2;
 
 interface CoverState {
   o: Obstacle;
@@ -22,7 +25,10 @@ interface CoverState {
   /** Scene time it broke (-1 while standing). */
   brokeAt: number;
   landed: boolean;
+  /** Burst into chunks: nothing of it left to draw. */
   gone: boolean;
+  /** Fallen and still: it lies as it is from now on. */
+  settled: boolean;
   /** 0 standing as usual .. 1 shrunk away, because it's between the camera and you. */
   ghost: number;
 }
@@ -38,8 +44,8 @@ interface Chunk {
   angle: number;
   spin: number;
   size: number;
-  life: number;
-  maxLife: number;
+  /** Come to rest: it stays where it is. */
+  still: boolean;
 }
 
 /** A dark smudge, darkest in the middle, for scorch marks. */
@@ -69,11 +75,14 @@ export class Rubble {
   private states: CoverState[] = [];
   private chunks: Chunk[] = [];
   private chunkMesh: THREE.InstancedMesh;
-  private scorches: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; age: number }[] = [];
+  private nextChunk = 0;
+  private scorches: THREE.InstancedMesh;
   private nextScorch = 0;
+  private scorchMat: THREE.MeshBasicMaterial;
   private m = new THREE.Matrix4();
   private m2 = new THREE.Matrix4();
   private q = new THREE.Quaternion();
+  private q2 = new THREE.Quaternion();
   private v = new THREE.Vector3();
   private s = new THREE.Vector3();
   private axis = new THREE.Vector3();
@@ -86,36 +95,36 @@ export class Rubble {
     private arena: Arena,
     private particles: Particles,
   ) {
-    for (const o of arena.obstacles) if (o.maxHp !== undefined) this.states.push({ o, hp: o.hp ?? o.maxHp, shake: 0, brokeAt: -1, landed: false, gone: false, ghost: 0 });
-    this.chunkMesh = new THREE.InstancedMesh(pebble(0.5), paint('#ffffff'), MAX_CHUNKS);
-    this.chunkMesh.castShadow = true;
+    for (const o of arena.obstacles) if (o.maxHp !== undefined) this.states.push({ o, hp: o.hp ?? o.maxHp, shake: 0, brokeAt: -1, landed: false, gone: false, settled: false, ghost: 0 });
+    // (Rubble stays for the whole fight, so each piece is a plain one: a few dozen triangles, and no shadow of its own.)
+    this.chunkMesh = new THREE.InstancedMesh(pebble(0.5, 1), paint('#ffffff'), MAX_CHUNKS);
+    this.chunkMesh.receiveShadow = true;
     this.chunkMesh.frustumCulled = false;
     this.chunkMesh.count = 0;
     for (let i = 0; i < MAX_CHUNKS; i++) this.chunkMesh.setColorAt(i, this.color.set('#ffffff'));
     this.group.add(this.chunkMesh);
-    for (let i = 0; i < MAX_SCORCH; i++) {
-      const mat = new THREE.MeshBasicMaterial({ map: this.scorchTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-      const mesh = new THREE.Mesh(this.scorchGeo, mat);
-      mesh.visible = false;
-      mesh.renderOrder = 1;
-      this.scorches.push({ mesh, mat, age: 99 });
-      this.group.add(mesh);
-    }
+    // The burns: all of them one drawing.
+    this.scorchMat = new THREE.MeshBasicMaterial({ map: this.scorchTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    this.scorches = new THREE.InstancedMesh(this.scorchGeo, this.scorchMat, MAX_SCORCH);
+    this.scorches.count = 0;
+    this.scorches.frustumCulled = false;
+    this.scorches.renderOrder = 1;
+    this.group.add(this.scorches);
   }
 
   /** A burn on the ground where a blast went off, tilted to lie on the slope. */
   scorch(x: number, z: number, radius: number) {
-    const sc = this.scorches[this.nextScorch];
-    this.nextScorch = (this.nextScorch + 1) % MAX_SCORCH;
+    const i = this.nextScorch;
+    this.nextScorch = (i + 1) % MAX_SCORCH;
     const h = this.arena.heightAt;
     const e = 0.5;
     const n = this.v.set(h(x - e, z) - h(x + e, z), 2 * e, h(x, z - e) - h(x, z + e)).normalize();
-    sc.mesh.quaternion.setFromUnitVectors(this.s.set(0, 1, 0), n);
-    sc.mesh.rotateY(Math.random() * Math.PI * 2);
-    sc.mesh.position.set(x, h(x, z) + 0.06, z);
-    sc.mesh.scale.setScalar(radius * 2.2);
-    sc.mesh.visible = true;
-    sc.age = 0;
+    this.q.setFromUnitVectors(this.s.set(0, 1, 0), n);
+    this.q.multiply(this.q2.setFromAxisAngle(this.s, Math.random() * Math.PI * 2));
+    const size = radius * 2.2;
+    this.scorches.setMatrixAt(i, this.m.compose(this.v.set(x, h(x, z) + 0.06, z), this.q, this.s.set(size, 1, size)));
+    this.scorches.count = Math.max(this.scorches.count, i + 1);
+    this.scorches.instanceMatrix.needsUpdate = true;
   }
 
   /** `wide`: in a special move's cutaway, cover right up to (and round) what the camera looks at steps aside too. */
@@ -128,7 +137,7 @@ export class Rubble {
       if (st.gone) continue;
       // In the camera's way: close to it, or between it and you, not far out in front.
       let ghost = 0;
-      if (eye) {
+      if (eye && !st.settled) {
         const ox = o.x - eye.x;
         const oz = o.z - eye.z;
         const reach = (o.kind === 'tree' ? 1.5 * o.s : o.r) + 0.6;
@@ -152,15 +161,10 @@ export class Rubble {
         this.particles.burst(o.x, y, o.z, Math.min(12, 3 + Math.round(lost / 12)), 5, { life: 0.6, size: 0.22, color: cols[cols.length - 1], gravity: 14, drag: 1, glow: false });
       }
       if (o.broken && st.brokeAt < 0) this.breakApart(st, clock, near, shake);
-      if (st.shake > 0 || st.brokeAt >= 0 || st.ghost > 0 || was > 0) this.pose(st, dt, clock);
+      // (What burst has nothing left to place: placed again, it would stand there whole, as if it had never broken.)
+      if (!st.gone && (st.shake > 0 || (st.brokeAt >= 0 && !st.settled) || st.ghost > 0 || was > 0)) this.pose(st, dt, clock);
     }
     this.stepChunks(dt);
-    for (const sc of this.scorches) {
-      if (!sc.mesh.visible) continue;
-      sc.age += dt;
-      sc.mat.opacity = Math.max(0, Math.min(1, (16 - sc.age) / 4));
-      if (sc.age > 16) sc.mesh.visible = false;
-    }
   }
 
   private breakApart(st: CoverState, clock: number, near: { x: number; z: number }, shake: (amount: number) => void) {
@@ -197,7 +201,7 @@ export class Rubble {
     if (close) shake(0.12);
   }
 
-  /** Where each piece of an obstacle is now: shuddering, falling, lying, or sinking out of sight. */
+  /** Where each piece of an obstacle is now: shuddering, falling, or lying where it fell. */
   private pose(st: CoverState, dt: number, clock: number) {
     const o = st.o;
     const parts = this.cover.parts.get(o);
@@ -208,7 +212,7 @@ export class Rubble {
     const dx = Math.sin(dir);
     const dz = Math.cos(dir);
     let angle = 0;
-    let sink = 0;
+    let bare = 0;
     if (st.brokeAt >= 0) {
       const t = clock - st.brokeAt;
       // Slow to start, quick at the end, with a small bounce on landing.
@@ -217,12 +221,9 @@ export class Rubble {
         st.landed = true;
         this.landed(o, g, dx, dz);
       }
-      if (t > FALL_TIME + LIE_TIME) sink = (t - FALL_TIME - LIE_TIME) / SINK_TIME;
-      if (sink >= 1) {
-        this.hide(o);
-        st.gone = true;
-        return;
-      }
+      // A tree's leaves scatter as it lands: what lies there after is the bare trunk.
+      if (o.kind === 'tree') bare = Math.min(1, Math.max(0, (t - FALL_TIME) / BARE_TIME));
+      if (t > FALL_TIME + SETTLE_TIME && st.ghost === 0) st.settled = true;
     } else {
       // A shudder: a quick small rock back and forth.
       angle = Math.sin(st.shake * 60) * st.shake * 0.12;
@@ -231,11 +232,14 @@ export class Rubble {
     this.axis.set(dz, 0, -dx).normalize();
     this.q.setFromAxisAngle(this.axis, angle);
     const k = Math.max(0.001, 1 - st.ghost);
-    this.m2.compose(this.v.set(o.x, g - sink * (o.h + 1.5), o.z), this.q, this.s.set(k, k, k));
+    this.m2.compose(this.v.set(o.x, g, o.z), this.q, this.s.set(k, k, k));
     this.m.makeTranslation(-o.x, -g, -o.z);
     this.m2.multiply(this.m);
-    for (const p of parts) {
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
       this.m.copy(this.m2).multiply(p.base);
+      // (A tree's first piece is its trunk; the rest are its leaves.)
+      if (bare > 0 && i > 0) this.m.scale(this.s.setScalar(Math.max(0, 1 - bare)));
       p.mesh.setMatrixAt(p.index, this.m);
       p.mesh.instanceMatrix.needsUpdate = true;
     }
@@ -261,50 +265,45 @@ export class Rubble {
   }
 
   private addChunk(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, color: string) {
+    // (Once there are as many as may lie about, a new one takes the oldest one's place.)
     let i = this.chunks.length;
     if (i >= MAX_CHUNKS) {
-      // Reuse the oldest.
-      i = 0;
-      for (let k = 1; k < this.chunks.length; k++) if (this.chunks[k].life < this.chunks[i].life) i = k;
+      i = this.nextChunk;
+      this.nextChunk = (i + 1) % MAX_CHUNKS;
     }
-    const life = 4 + Math.random() * 2;
-    const c: Chunk = { x, y, z, vx, vy, vz, axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), angle: 0, spin: 4 + Math.random() * 8, size, life, maxLife: life };
-    this.chunks[i] = c;
+    this.chunks[i] = { x, y, z, vx, vy, vz, axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), angle: 0, spin: 4 + Math.random() * 8, size, still: false };
     this.chunkMesh.setColorAt(i, this.color.set(color));
     if (this.chunkMesh.instanceColor) this.chunkMesh.instanceColor.needsUpdate = true;
   }
 
   private stepChunks(dt: number) {
     const h = this.arena.heightAt;
-    let n = 0;
+    let moved = false;
     for (let i = 0; i < this.chunks.length; i++) {
       const c = this.chunks[i];
-      c.life -= dt;
+      if (c.still) continue;
+      moved = true;
       c.vy -= 22 * dt;
       c.x += c.vx * dt;
       c.y += c.vy * dt;
       c.z += c.vz * dt;
-      const floor = h(c.x, c.z) + c.size * 0.35;
+      const floor = h(c.x, c.z) + c.size * 0.3;
       if (c.y < floor) {
-        // Bounce, losing most of the speed, and roll to a stop.
+        // Bounce, losing most of the speed, and roll to a stop: and there it lies.
         c.y = floor;
         c.vy = Math.abs(c.vy) > 2 ? -c.vy * 0.35 : 0;
         c.vx *= 0.6;
         c.vz *= 0.6;
         c.spin *= 0.6;
+        if (c.vy === 0 && Math.abs(c.vx) + Math.abs(c.vz) < 0.25) c.still = true;
       }
       c.angle += c.spin * dt;
-      // Shrinks away at the end.
-      const k = c.life <= 0 ? 0 : Math.min(1, c.life / 0.8) * c.size;
       this.q.setFromAxisAngle(c.axis, c.angle);
-      this.m.compose(this.v.set(c.x, c.y, c.z), this.q, this.s.set(k, k * 0.8, k));
+      this.m.compose(this.v.set(c.x, c.y, c.z), this.q, this.s.set(c.size, c.size * 0.8, c.size));
       this.chunkMesh.setMatrixAt(i, this.m);
-      if (c.life > 0) n = i + 1;
     }
-    // Drop the finished ones off the end.
-    while (this.chunks.length && this.chunks[this.chunks.length - 1].life <= 0) this.chunks.pop();
-    this.chunkMesh.count = Math.max(n, this.chunks.length);
-    this.chunkMesh.instanceMatrix.needsUpdate = true;
+    this.chunkMesh.count = this.chunks.length;
+    if (moved) this.chunkMesh.instanceMatrix.needsUpdate = true;
   }
 
   dispose() {
@@ -312,6 +311,6 @@ export class Rubble {
     this.scorchGeo.dispose();
     this.chunkMesh.geometry.dispose();
     (this.chunkMesh.material as THREE.Material).dispose();
-    this.scorches.forEach((s) => s.mat.dispose());
+    this.scorchMat.dispose();
   }
 }

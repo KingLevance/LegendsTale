@@ -25,11 +25,14 @@ interface Btn {
 }
 
 const STICK_RADIUS = 56;
-/** Radians of camera turn per point dragged: about a half turn across a phone held sideways. */
-const LOOK_YAW = 0.0042;
-const LOOK_PITCH = 0.003;
+/** Radians of camera turn per point dragged: a slow drag across half a phone held sideways is most of a half turn, and
+    a quick flick goes further for the same distance (up to `LOOK_FLICK` times as far), so a thumb can both nudge the
+    aim and whip right round. */
+const LOOK_YAW = 0.0068;
+const LOOK_PITCH = 0.0042;
+const LOOK_FLICK = 1.9;
 /** Finger jitter smaller than this (in points) doesn't move the camera. */
-const LOOK_DEADZONE = 0.6;
+const LOOK_DEADZONE = 0.4;
 /** A touch that lifts this quickly without wandering this far (in points) is a tap. */
 const TAP_TIME = 300;
 const TAP_SLOP = 14;
@@ -53,7 +56,7 @@ function layoutButtons(width: number, height: number, right: number, bottom: num
   ];
 }
 
-type Look = { kind: 'look'; x: number; y: number; sx: number; sy: number; at: number; pinched: boolean };
+type Look = { kind: 'look'; x: number; y: number; sx: number; sy: number; at: number; moved: number; speed: number; pinched: boolean };
 /** A finger on a button. On the staff it may slide off: `sliding` once it's left the staff, `over` the button it's on. */
 type Press = { kind: 'button'; id: ButtonId; x: number; y: number; sliding?: boolean; over?: ButtonId | null };
 type Touch = { kind: 'stick'; ox: number; oy: number } | Press | Look;
@@ -129,7 +132,7 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
         touches.current.set(String(t.identifier), { kind: 'stick', ox: x, oy: y });
         setStick({ ox: x, oy: y, dx: 0, dy: 0 });
       } else {
-        touches.current.set(String(t.identifier), { kind: 'look', x, y, sx: x, sy: y, at: e.timeStamp, pinched: false });
+        touches.current.set(String(t.identifier), { kind: 'look', x, y, sx: x, sy: y, at: e.timeStamp, moved: e.timeStamp, speed: 0, pinched: false });
       }
     }
     syncButtons();
@@ -182,11 +185,17 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
         const dx = t.pageX - s.x;
         const dy = t.pageY - s.y;
         if (Math.abs(dx) + Math.abs(dy) < LOOK_DEADZONE) continue;
-        i.camYaw -= dx * LOOK_YAW;
-        i.camPitch += dy * LOOK_PITCH;
+        // (How fast the finger is going, in points a second: slower than a deliberate drag is one for one.)
+        // (Evened out over a few moves: one late report shouldn't lurch the view.)
+        s.speed += (Math.hypot(dx, dy) / Math.max(0.004, (e.timeStamp - s.moved) / 1000) - s.speed) * 0.4;
+        const gain = 1 + (LOOK_FLICK - 1) * Math.min(1, Math.max(0, (s.speed - 220) / 900));
+        i.camYaw -= dx * LOOK_YAW * gain;
+        i.camPitch += dy * LOOK_PITCH * gain;
+        i.lookAge = 0;
         clampCamera(i);
         s.x = t.pageX;
         s.y = t.pageY;
+        s.moved = e.timeStamp;
       }
     }
     if (pinch) {

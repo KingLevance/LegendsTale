@@ -299,15 +299,26 @@ class Layer {
   busy = 0;
   /** A one-off that holds its last frame (a fall) until released. */
   held = false;
+  /** A change of pace to come: once the clip has got this far (in its own seconds), it goes on at this speed. */
+  private shift: { at: number; speed: number } | null = null;
   constructor(private actions: Map<string, THREE.AnimationAction>) {}
+
+  /** (Each frame, before the clips move on.) */
+  pace() {
+    if (this.shift && this.cur && this.cur.time >= this.shift.at) {
+      this.cur.timeScale = this.shift.speed;
+      this.shift = null;
+    }
+  }
 
   has(name: string) {
     return this.actions.has(name);
   }
 
-  play(name: string, opts: { loop: boolean; duration?: number; fade?: number; at?: number; speed?: number }) {
+  play(name: string, opts: { loop: boolean; duration?: number; fade?: number; at?: number; speed?: number; shift?: { at: number; speed: number } }) {
     const a = this.actions.get(name);
     if (!a) return;
+    this.shift = opts.shift ?? null;
     const clip = a.getClip();
     const scale = opts.duration ? clip.duration / opts.duration : (opts.speed ?? 1);
     if (a === this.cur && opts.loop) {
@@ -363,6 +374,13 @@ export interface Character {
   gesture(clip: string, duration: number, opts?: { at?: number; fade?: number; from?: number; then?: { clip: string; time: number } }): void;
   /** The whole body: a dodge, a fall. `hold` keeps its last frame until release(). `from`: as for a gesture. */
   whole(clip: string, duration: number, hold?: boolean, from?: number): void;
+  /** A blow, timed to land: the clip is hurried or held back so that the moment its weapon meets its mark (`hitAt`, as
+      a share of the clip: each clip's own, they differ widely) comes `windup` seconds from now, and from there it
+      goes on at its own pace (`follow` times it), so the swing carries on through and isn't snapped back from.
+      `body`: the whole of him in it, not just the arms. Returns how long it all takes. */
+  strike(clip: string, windup: number, hitAt: number, body: boolean, follow?: number): number;
+  /** The right hand's slot (what it holds lies along its y): for a trail off a swung blade. */
+  hand?: THREE.Object3D;
   release(): void;
   /** True while a gesture or whole-body move is playing. */
   busy(): boolean;
@@ -548,6 +566,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   let lifted = 0;
   const tick = (dt: number) => {
     if (stretch) stretch.hips.position.y -= lifted;
+    upper.pace();
+    lower.pace();
     mixer.update(dt);
     if (stretch) stretch.hips.position.y += (lifted = liftFor(stretch));
   };
@@ -574,6 +594,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     casters,
     blade: held.blade,
     aura: held.aura,
+    hand: right,
     locomote(speed, airborne, how) {
       let clip = how?.idle && upper.has(how.idle) ? how.idle : stance?.idle ?? 'Idle';
       let rate = 1;
@@ -622,6 +643,19 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         l.held = hold;
       }
       struck(clip, duration);
+    },
+    strike(clip, windup, hitAt, wholeBody, follow = 1) {
+      if (!upper.has(clip) || (!wholeBody && lower.held)) return 0;
+      next = null;
+      const len = upper.length(clip);
+      const at = hitAt * len;
+      const total = windup + (len - at) / follow;
+      for (const l of wholeBody ? [upper, lower] : [upper]) {
+        l.play(clip, { loop: false, speed: at / Math.max(0.05, windup), fade: 0.08, shift: { at, speed: follow } });
+        l.busy = total;
+        l.held = false;
+      }
+      return total;
     },
     release() {
       for (const l of [upper, lower]) {
@@ -1195,6 +1229,7 @@ function cannon(body: string, trim: string, glowColor: string) {
     held out to shoot, when the fist is palm-down, it is turned in the hand to stand upright, its belly the way the fist
     points and its string back toward the archer. As the pack hangs it, it would lie along the arm like a lance. (A left
     hand's own x runs back up the arm, its y out of the thumb, its z out of the back of the hand.) */
+const HALF_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 const BOW_REST = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0)));
 const BOW_AIM = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0)));
 
@@ -1351,7 +1386,8 @@ function armsFor(opts: CharacterOpts): Held | null {
       return { right: scythe, packed: true, across: true, aura: scythe ? aura : undefined };
     }
     case 'gauntlets':
-      return { right: packed('fistR', tint, 1.5), left: packed('fistL', tint, 1.5), packed: true };
+      // (The left one turned about like the right: as its maker hangs it on this hand, its cuff faces forward.)
+      return { right: packed('fistR', tint, 1.5), left: packed('fistL', tint, 1.5), packed: true, leftTurn: HALF_TURN };
     case 'bow':
       return { left: packed('bow', tint, 1.3), packed: true, leftTurn: BOW_REST, leftAim: BOW_AIM };
     case 'spear': {

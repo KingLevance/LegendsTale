@@ -70,7 +70,7 @@ describe('battle', () => {
     run(sim, input, 2);
     expect(foe.state).toBe('dead');
     expect(sim.battle!.kills).toBe(1);
-    expect(sim.battle!.tickets[1]).toBe(439);
+    expect(sim.battle!.tickets[1]).toBe(437); // (a foe you fell yourself costs them three)
   });
 
   it('spells cost mana, go on cooldown and do their thing', () => {
@@ -159,7 +159,8 @@ describe('battle', () => {
     let result: SimEvent | undefined;
     for (let i = 0; i < 900 && !result; i++) result = run(sim, makeInput(), 1).find((e) => e.type === 'finished');
     expect(result).toBeDefined();
-    expect(sim.battle!.tickets[0] + sim.battle!.tickets[1]).toBeLessThan(110);
+    // (Whoever holds more banners bleeds the other, so the winner needn't be nearly spent: but it has lost men too.)
+    expect(sim.battle!.tickets[0] + sim.battle!.tickets[1]).toBeLessThan(330);
   });
 
   it('a raid sends waves, ends with a boss, and is won by clearing them', () => {

@@ -408,6 +408,29 @@ function applyMusicVolume() {
   }
 }
 
+/** Everything stopped and let go of, before the app restarts itself into an update. The players belong to the phone
+    and not to the script: a song left playing goes on playing under the one the fresh start begins. Returns what
+    puts the music back, should the restart not happen after all. */
+export function silenceForRestart(): () => void {
+  const was = current;
+  current = null;
+  if (fader) clearInterval(fader);
+  fader = null;
+  const drop = (p: Player) => {
+    try {
+      p.pause();
+      p.remove();
+    } catch {
+      // ignore
+    }
+  };
+  for (const t of tracks.values()) drop(t.player);
+  tracks.clear();
+  for (const p of pools.values()) p.players.forEach(drop);
+  pools.clear();
+  return () => setMusic(was);
+}
+
 // The app in the background: everything stops, and the music comes back when you return.
 AppState.addEventListener('change', (state) => {
   if (!audio()) return;

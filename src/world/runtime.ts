@@ -76,6 +76,8 @@ export type Projector = (x: number, y: number, z: number) => { x: number; y: num
 const TAP_SLACK = 0.07;
 /** The camera turns to keep a locked foe within this many radians of straight ahead. */
 const LOCK_CONE = 0.3;
+/** Seconds after your finger last turned the camera before it's steered for you again. */
+const LOOK_HOLD = 1.1;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -275,14 +277,21 @@ export class WorldRuntime {
   private steerCamera(x0: number, z0: number, blinkCd: number, dt: number) {
     const i = this.input;
     const p = this.sim.player;
+    // Your own hand on the camera comes first: while you're turning it (and for a moment after) nothing pulls against
+    // you, and then the help comes back in gently, not with a jerk.
+    i.lookAge += dt;
+    const yours = i.lookAge < LOOK_HOLD;
+    const ease = Math.min(1, Math.max(0, (i.lookAge - LOOK_HOLD) / 0.6));
     const locked = lockedUnit(this.sim);
     if (locked && p.down === 0) {
       this.swing = null;
+      if (yours) return;
       const want = Math.atan2(-(locked.x - p.x), -(locked.z - p.z));
       const off = wrap(want - i.camYaw);
-      if (Math.abs(off) > LOCK_CONE) i.camYaw += (off - Math.sign(off) * LOCK_CONE) * Math.min(1, 6 * dt);
+      if (Math.abs(off) > LOCK_CONE) i.camYaw += (off - Math.sign(off) * LOCK_CONE) * Math.min(1, 6 * ease * dt);
       return;
     }
+    if (yours) this.swing = null;
     const moved = Math.hypot(p.x - x0, p.z - z0);
     if (p.blinkCd > blinkCd && moved > 2) {
       const heading = Math.atan2(-(p.x - x0), -(p.z - z0));

@@ -211,8 +211,8 @@ export function monsterRig(g: FigureGeo, kind: UnitKind): Rig {
 }
 
 /** A smooth, slightly lumpy boulder (the same lumps every time). */
-export function pebble(radius: number): THREE.BufferGeometry {
-  const base = new THREE.IcosahedronGeometry(radius, 4);
+export function pebble(radius: number, detail = 4): THREE.BufferGeometry {
+  const base = new THREE.IcosahedronGeometry(radius, detail);
   base.deleteAttribute('normal');
   base.deleteAttribute('uv');
   const geo = mergeVertices(base);

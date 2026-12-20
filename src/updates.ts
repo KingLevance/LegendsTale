@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import * as Updates from 'expo-updates';
+import { silenceForRestart } from './audio/sound';
 
 let ready = false;
 let busy = false;
@@ -69,7 +70,14 @@ export async function applyUpdate(save?: () => void): Promise<void> {
   }
   // Autosave is debounced by 400 ms; wait for it to land before reloading.
   await new Promise((r) => setTimeout(r, 900));
-  await Updates.reloadAsync();
+  // (The song that's playing would otherwise play on under the one the restarted app begins.)
+  const resume = silenceForRestart();
+  try {
+    await Updates.reloadAsync();
+  } catch (e) {
+    console.warn('restart failed', e);
+    resume();
+  }
 }
 
 /** Recent problems the updater ran into (failed downloads, an update that crashed and was rolled back...). */

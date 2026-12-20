@@ -92,12 +92,32 @@ const ATTACK: Record<UnitKind, { clip: string; hit: number; whole: boolean }> = 
   spitter: { clip: 'Spellcast_Shoot', hit: 0.45, whole: false },
   boss: { clip: '2H_Melee_Attack_Chop', hit: 0.55, whole: true },
 };
-/** Swordsmen don't throw the same blow every time: chop, slash, cut across, thrust. */
-const SWINGS = ['1H_Melee_Attack_Chop', '1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Stab'];
+/** Swordsmen don't throw the same blow every time: a chop, then a slash down across. (Not a thrust: side on, across
+    a field, a blade that only goes forward and back doesn't read as a blow at all.) */
+const SWINGS = ['1H_Melee_Attack_Chop', '1H_Melee_Attack_Slice_Diagonal'];
 const VARIED: Partial<Record<UnitKind, boolean>> = { soldier: true, fiend: true };
-/** The other blows of a fight (see `swing` in sim.ts): the quick second of a pair, the heavy one that ends three, and
-    the answer out of a parry. */
-const SECOND: Partial<Record<UnitKind, string>> = { brute: '2H_Melee_Attack_Chop' };
+/** The other blows of a fight (see `swing` in sim.ts): the quick second of a pair (the cut straight across: it lands
+    soonest of them all), the heavy one that ends three, and the answer out of a parry. */
+const SECOND: Partial<Record<UnitKind, string>> = { soldier: '1H_Melee_Attack_Slice_Horizontal', fiend: '1H_Melee_Attack_Slice_Horizontal', brute: '2H_Melee_Attack_Chop' };
+/** Where in each clip the weapon meets its mark, as a share of the clip (measured: the end of the blade's fastest
+    stretch). They differ a great deal, and a blow has to be timed by its own: timed by another's, the blade comes
+    down after the hit has been felt, or is already back at rest when it is. */
+const HIT_AT: Record<string, number> = {
+  '1H_Melee_Attack_Chop': 0.55,
+  '1H_Melee_Attack_Slice_Diagonal': 0.42,
+  '1H_Melee_Attack_Slice_Horizontal': 0.27,
+  '1H_Melee_Attack_Stab': 0.4,
+  Melee_1H_Attack_Jump_Chop: 0.56,
+  Block_Attack: 0.41,
+  '2H_Melee_Attack_Slice': 0.38,
+  '2H_Melee_Attack_Chop': 0.51,
+  '2H_Melee_Attack_Spin': 0.4,
+  '2H_Melee_Attack_Stab': 0.4,
+};
+/** How long before a blow lands its blade begins to leave a streak in the air, and how long after. */
+const STREAK = [0.1, 0.07];
+/** Seconds after a blow lands that nothing but being struck takes the swing's follow-through away. */
+const FOLLOW_THROUGH = 0.3;
 const HEAVY: Partial<Record<UnitKind, string>> = { soldier: 'Melee_1H_Attack_Jump_Chop', fiend: 'Melee_1H_Attack_Jump_Chop', brute: '2H_Melee_Attack_Spin' };
 const RIPOSTE: Partial<Record<UnitKind, string>> = { soldier: 'Block_Attack', fiend: '1H_Melee_Attack_Stab', brute: '2H_Melee_Attack_Stab' };
 /** How a fighter stands with a foe in front of him and no blow in hand: on guard, not at ease. (Not a champion:
@@ -252,6 +272,11 @@ interface UnitView {
   cheer: number;
   hits: number;
   floored: number;
+  /** When (by the scene's clock) the blow it is throwing lands. */
+  strikeAt: number;
+  /** Where the point of its blade was when it last left a streak, and when. */
+  tip?: [number, number, number];
+  tipAt: number;
   /** Its size as built (a special move can shrink it). */
   size: number;
 }
@@ -825,7 +850,7 @@ export class WorldScene {
     // One somebody else has finished with, if there is one.
     v = this.spare.get(`${kind}:${u.team}`)?.pop();
     if (v) {
-      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, blows: u.blows, brace: 0, dodge: 0, cheer: 0, floored: 0, fresh: true });
+      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, blows: u.blows, brace: 0, dodge: 0, cheer: 0, floored: 0, strikeAt: -9, fresh: true });
       v.body.ch?.release();
       v.body.root.rotation.set(0, u.yaw, 0);
       this.scene.add(v.body.root);
@@ -867,7 +892,7 @@ export class WorldScene {
         if (!root.userData.rest) update();
       };
     }
-    return { body, fresh: true, state: '', flash: 0, deadFor: 0, frameSkip: seed % 3, pendingDt: 0, swings: 0, guard: 0, blows: 0, brace: 0, dodge: 0, cheer: 0, hits: 0, floored: 0, size: body.root.scale.x };
+    return { body, fresh: true, state: '', flash: 0, deadFor: 0, frameSkip: seed % 3, pendingDt: 0, swings: 0, guard: 0, blows: 0, brace: 0, dodge: 0, cheer: 0, hits: 0, floored: 0, strikeAt: -9, tipAt: -9, size: body.root.scale.x };
   }
 
   /** A battle: every figure it will need near you made now, while the loading screen is up, and the far ranks' poses
@@ -1903,6 +1928,8 @@ export class WorldScene {
         ch.release();
       }
       const kind = u.def.kind;
+      /** Its own blow still going through. */
+      const swinging = this.clock < v.strikeAt + FOLLOW_THROUGH;
       // Knocked flat (or thrown, and down in a heap): on its back, then up again.
       const flat = u.down > 0 || u.air > 0.5;
       if (flat && v.floored === 0) {
@@ -1919,14 +1946,15 @@ export class WorldScene {
       } else if (u.state === 'windup' && (u.blows !== v.blows || v.state !== 'windup')) {
         const a = ATTACK[kind];
         // (From now to the blow landing: a quick one is quicker, a heavy one slower.)
-        const time = Math.max(0.2, Math.min(u.timer, 2)) / a.hit;
+        const windup = Math.max(0.2, Math.min(u.timer, 2));
         let clip = VARIED[kind] ? SWINGS[(v.swings++ + u.uid) % SWINGS.length] : a.clip;
         if (u.swing === 1) clip = SECOND[kind] ?? clip;
         else if (u.swing === 2) clip = HEAVY[kind] ?? clip;
         else if (u.swing === 3) clip = RIPOSTE[kind] ?? clip;
-        // Feet planted (or the whole of him in it, for a heavy one), the body goes into the blow; stepping in, just the arms.
-        if (a.whole || u.swing === 2 || !u.moving) ch.whole(clip, time);
-        else ch.gesture(clip, time);
+        // Feet planted (or the whole of him in it, for a heavy one), the body goes into the blow; stepping in, just the
+        // arms. The blade meets its mark as the blow lands, and then carries on through at the clip's own pace.
+        ch.strike(clip, windup, HIT_AT[clip] ?? a.hit, a.whole || u.swing === 2 || !u.moving);
+        v.strikeAt = u.def.ranged ? -9 : this.clock + windup;
         if (dt > 0) this.sound(u.def.ranged ? (kind === 'archer' ? 'bow' : 'cast_whoosh') : a.whole || u.swing === 2 ? 'swing_heavy' : 'swing', u.x, u.z, 18, 0.7);
       } else if (u.guard > v.guard + 0.05) {
         // Caught it: the blow lands on shield (or blade), and a clang of sparks where it met.
@@ -1941,8 +1969,8 @@ export class WorldScene {
         // Struck: rocked back (not the same way every time).
         ch.whole(v.hits++ % 2 ? 'Hit_B' : 'Hit_A', 0.35);
         if (dt > 0 && dist < 40) this.clash(u, false);
-      } else if (u.brace > 0 && v.brace <= 0) {
-        // Sees it coming: guard up, and held there until it lands.
+      } else if (u.brace > 0 && v.brace <= 0 && !swinging) {
+        // Sees it coming: guard up, and held there until it lands. (Once his own blow has gone through, not before.)
         ch.whole('Blocking', u.brace + 0.2, true);
       } else if (u.brace <= 0 && v.brace > 0 && u.guard <= 0) ch.release();
       else if (u.cheer > 0 && v.cheer <= 0 && !ch.busy()) ch.gesture('Cheer', 0.9);
@@ -1969,6 +1997,31 @@ export class WorldScene {
         ch.update(v.pendingDt);
         v.pendingDt = 0;
       } else body.root.userData.rest = true;
+      // Close by, a blade going through its blow leaves a streak in the air along its way: the swing is seen as one
+      // movement, there and through, however small the figure is on the screen.
+      if (ch.hand && dt > 0 && dist < 18 && !v.floored && this.clock > v.strikeAt - STREAK[0] && this.clock < v.strikeAt + STREAK[1]) {
+        ch.hand.updateWorldMatrix(true, false);
+        const e = ch.hand.matrixWorld.elements;
+        const k = (0.95 * v.size) / (Math.hypot(e[4], e[5], e[6]) || 1);
+        const tint = u.team === 0 ? '#8fc4ff' : '#ff9a86';
+        const tx = e[12] + e[4] * k;
+        const ty = e[13] + e[5] * k;
+        const tz = e[14] + e[6] * k;
+        // (Filled in from where its point was a moment ago, so a fast blade draws a line and not a row of dots.)
+        const joined = v.tip && this.clock - v.tipAt < 0.08;
+        const n = joined ? 4 : 1;
+        for (let i = 1; i <= n; i++) {
+          const f = i / n;
+          const px = joined ? v.tip![0] + (tx - v.tip![0]) * f : tx;
+          const py = joined ? v.tip![1] + (ty - v.tip![1]) * f : ty;
+          const pz = joined ? v.tip![2] + (tz - v.tip![2]) * f : tz;
+          this.particles.emit({ x: px, y: py, z: pz, life: 0.18, size: 0.36 * v.size, grow: 0.25, color: '#ffffff', fadeTo: tint, alpha: 0.8, drag: 0 });
+        }
+        (v.tip ??= [0, 0, 0])[0] = tx;
+        v.tip[1] = ty;
+        v.tip[2] = tz;
+        v.tipAt = this.clock;
+      }
       // (Soldiers' shadows are the soft spots drawn under them all at once: see crowd.ts.)
       if (ch.casters[0]?.castShadow) for (const m of ch.casters) m.castShadow = false;
     } else if (body.rig) {
@@ -1983,7 +2036,8 @@ export class WorldScene {
     v.flash = u.flash;
     v.guard = u.guard;
     v.blows = u.blows;
-    v.brace = u.brace;
+    // (A guard he hasn't raised yet, his own swing not being done, is still to raise.)
+    v.brace = u.brace > 0 && v.brace <= 0 && this.clock < v.strikeAt + FOLLOW_THROUGH ? 0 : u.brace;
     v.dodge = u.dodge;
     v.cheer = u.cheer;
     // One of theirs winding up a blow at you glows a warning (the rest of the war doesn't flicker with it).

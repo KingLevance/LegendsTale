@@ -40,6 +40,7 @@ export function attachKeyboard(runtime: WorldRuntime): () => void {
   const turning = setInterval(() => {
     input.camYaw += ((held.has('ArrowLeft') ? 1 : 0) - (held.has('ArrowRight') ? 1 : 0)) * 0.04;
     input.camPitch += ((held.has('ArrowUp') ? 1 : 0) - (held.has('ArrowDown') ? 1 : 0)) * 0.02;
+    if (held.has('ArrowLeft') || held.has('ArrowRight')) input.lookAge = 0;
     clampCamera(input);
   }, 16);
   let dragging = false;
@@ -61,6 +62,7 @@ export function attachKeyboard(runtime: WorldRuntime): () => void {
     if (!dragging) return;
     input.camYaw -= e.movementX * 0.006;
     input.camPitch += e.movementY * 0.004;
+    input.lookAge = 0;
     clampCamera(input);
   };
   const mup = (e: MouseEvent) => {

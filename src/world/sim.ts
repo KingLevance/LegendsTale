@@ -628,6 +628,11 @@ export const armySize = (n: number) => Math.min(ARMY_MAX, Math.round(n * ARMY_SC
 export const LANES = [-39, -13, 13, 39];
 /** A front's reserves: this many soldiers for each one the contract counts (armies are that much bigger too). */
 const TICKETS = 8;
+/** What shortens a front without thinning the armies. A foe you fell yourself costs their side this many of its
+    reserves, not one: the mage they hired is what the line is afraid of. And the banners are worth holding: each one
+    you hold more than they do bleeds this share of their starting reserves every second (and theirs bleed yours). */
+const HERO_KILL = 3;
+const BANNER_BLEED = 0.0022;
 /** Each company drawn up this many abreast. */
 const COMPANY_FILE = 6;
 
@@ -785,7 +790,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   u.burn = 0;
   const b = sim.battle;
   if (!b) return;
-  if (b.contract.kind === 'front') b.tickets[u.team] = Math.max(0, b.tickets[u.team] - 1);
+  if (b.contract.kind === 'front') b.tickets[u.team] = Math.max(0, b.tickets[u.team] - (fromPlayer && u.team === 1 ? HERO_KILL : 1));
   if (fromPlayer && u.team === 1) {
     b.kills++;
     if (u.def.kind === 'boss' || u.def.kind === 'brute') feed(b, `You felled a ${u.def.name}!`);
@@ -2971,12 +2976,16 @@ function stepBattle(sim: Sim, b: Battle, dt: number): SimEvent[] {
       if (pt.owner === 0) held0++;
       else if (pt.owner === 1) held1++;
     }
-    // Holding more banners bleeds the other side's reinforcements.
-    b.drain += dt;
-    if (b.drain >= 5) {
-      b.drain = 0;
-      if (held0 > held1) b.tickets[1] = Math.max(0, b.tickets[1] - 1);
-      else if (held1 > held0) b.tickets[0] = Math.max(0, b.tickets[0] - 1);
+    // Holding more banners bleeds the other side's reinforcements: the more of them, the faster.
+    const lead = held0 - held1;
+    if (lead !== 0) {
+      b.drain += dt * b.contract.reserves * TICKETS * BANNER_BLEED * Math.abs(lead);
+      const lost = Math.floor(b.drain);
+      if (lost > 0) {
+        b.drain -= lost;
+        const side = lead > 0 ? 1 : 0;
+        b.tickets[side] = Math.max(0, b.tickets[side] - lost);
+      }
     }
     if (b.tickets[1] <= 0) b.result = 'victory';
     else if (b.tickets[0] <= 0) b.result = 'defeat';

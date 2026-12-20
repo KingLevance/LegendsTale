@@ -16,6 +16,8 @@ export interface Input {
   camYaw: number;
   camPitch: number;
   camDistance: number;
+  /** Seconds since a finger (or the mouse) last turned the camera: while it's doing so, nothing else steers it. */
+  lookAge: number;
 }
 
 /** How far behind you the camera sits to begin with; a pinch (or the mouse wheel) moves it between these. */
@@ -24,7 +26,7 @@ export const CAMERA_NEAREST = 3.5;
 export const CAMERA_FARTHEST = 18;
 
 export function makeInput(): Input {
-  return { moveX: 0, moveY: 0, cast: false, spells: [false, false, false], jump: false, blink: false, interact: false, special: false, camYaw: 0, camPitch: 0.32, camDistance: CAMERA_DISTANCE };
+  return { moveX: 0, moveY: 0, cast: false, spells: [false, false, false], jump: false, blink: false, interact: false, special: false, camYaw: 0, camPitch: 0.32, camDistance: CAMERA_DISTANCE, lookAge: 9 };
 }
 
 export function clampCamera(i: Input) {
