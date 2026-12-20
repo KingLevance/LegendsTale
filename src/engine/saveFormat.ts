@@ -1,6 +1,6 @@
 /* Turning a game into text and back, kept apart from storage so it can be tested. Old or broken saves come back as
    null (a fresh start) rather than crashing the app. When GameState changes shape, bump `version` and migrate here. */
-import { SCHOOLS } from './content';
+import { SCHOOLS, SPELLS } from './content';
 import type { GameState } from './types';
 
 export function serialize(state: GameState): string {
@@ -12,6 +12,8 @@ export function deserialize(raw: string | null): GameState | null {
   try {
     const s = JSON.parse(raw) as Partial<GameState>;
     if (s.version !== 2 || !s.hero || !(s.hero.school in SCHOOLS) || !s.hero.loadout) return null;
+    // (Archived spells come out of the loadout; a slot holding one is left empty.)
+    s.hero.loadout.spells = s.hero.loadout.spells.map((id) => (id && SPELLS[id] && !SPELLS[id].archived ? id : null)) as GameState['hero']['loadout']['spells'];
     return s as GameState;
   } catch {
     return null;

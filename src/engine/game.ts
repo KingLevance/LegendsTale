@@ -147,7 +147,7 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
       const pool = [
         ...Object.values(STAFFS).filter((s) => !hero.staffs.includes(s.id) && s.rank <= rank && s.rank <= c.tier),
         ...Object.values(ROBES).filter((r) => !hero.robes.includes(r.id) && r.rank <= rank && r.rank <= c.tier),
-        ...Object.values(SPELLS).filter((s) => !hero.spells.includes(s.id) && s.rank <= rank && s.rank <= c.tier && s.price > 0),
+        ...Object.values(SPELLS).filter((s) => !s.archived && !hero.spells.includes(s.id) && s.rank <= rank && s.rank <= c.tier && s.price > 0),
       ];
       const found = pool[Math.floor(random() * pool.length)];
       if (found) {

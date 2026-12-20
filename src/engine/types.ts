@@ -52,6 +52,8 @@ export interface SpellDef {
   price: number;
   /** Rank (index into RANKS) needed to buy it. */
   rank: number;
+  /** Taken out of the game for now: not sold, not found, not carried into battle (kept to be reworked). */
+  archived?: boolean;
 }
 
 export interface StaffDef {

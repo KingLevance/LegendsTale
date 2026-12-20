@@ -120,7 +120,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept }: { 
   if (station.id === 'spells') {
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “You carry three spells into battle. Choose the slots: 1, 2, 3.” ${resonanceNote(hero)}`} right={gold} onClose={onClose}>
-        {Object.values(SPELLS).map((s) => {
+        {Object.values(SPELLS).filter((s) => !s.archived).map((s) => {
           const owned = hero.spells.includes(s.id);
           const slot = hero.loadout.spells.indexOf(s.id);
           return (

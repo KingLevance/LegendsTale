@@ -144,7 +144,7 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
           <>
             <Text style={styles.muted}>Three spells go into battle with you. Put one in slot 1, 2 or 3 (tap its slot again to take it out).</Text>
             {Object.values(SPELLS)
-              .filter((s) => has(hero.spells, s.id))
+              .filter((s) => has(hero.spells, s.id) && !s.archived)
               .map((s) => {
                 const slot = loadout.spells.indexOf(s.id);
                 const amount = Math.round(s.potency * power);
