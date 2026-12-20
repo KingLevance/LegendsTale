@@ -113,7 +113,17 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   bends the right arm to its shaft after the clips have run (`CARRY_GRIP`, `CARRY_RUN`, `CARRY_SLIP`), brings it down
   into the hands while a blow or cast plays, and the scene lights flame along its blade (`Character.aura`). The bow
   is turned in the hand between `BOW_REST` and `BOW_AIM` while a bow clip plays, and a thrown seal is the `'tag'`
-  prop (flat, lengthwise), not the standing `'seal'`.
+  prop (flat, lengthwise), not the standing `'seal'`. The carry's arm is solved twice a frame (closing the fist
+  moves the palm): solved once, the shaft sat forward of its mark, through the back of the neck.
+  A giant weapon of light (`great()` in `props2.ts`) is turned about its own length by the prop's `.h`, which is a
+  heading in the world: add the caster's `c.yaw` to it, or the blade faces wherever the map happens to point.
+- Resonance (`resonanceOf` in `engine/game.ts`): each of the three carried spells that is of the weapon's own element
+  is a level. `battleStats` multiplies the weapon's power by `RESONANCE_POWER[level]` (so everything cast is
+  stronger), and the screens hand the level to the scene in `Look.resonance`: `resonate()` in `scene.ts` hangs a haze
+  and motes of the element's colour along whatever is in each hand (or on the grimoire), turns up the glow of the
+  pack weapons' own material, adds a flare on a beat at level 2, and light climbing off the ground with a ring on
+  each beat at level 3. It is all drawn with the shared particle pool: no new draw calls. The wardrobe, the spell
+  shop and the battle HUD say what level you're at and mark matching spells with ✦.
 - A soldier's blow is played with `ch.strike(clip, windup, hitAt, body)`: the clip is paced so its blade meets its
   mark exactly when the sim lands the blow, then runs on at its own speed, so the swing carries through. Each clip's
   contact point is its own (`HIT_AT` in `scene.ts`: a cut across lands at 27% of its clip, a chop at 55%); a new

@@ -6,7 +6,7 @@ import { playSfx, setSoundSettings, soundAvailable, useSoundSettings } from '../
 import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ELEMENT_COLOR, RANKS, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
-import { appearanceOf, newGame, rankOf, robeColorOf } from '../engine/game';
+import { appearanceOf, newGame, rankOf, resonanceOf, robeColorOf } from '../engine/game';
 import type { GameState, School } from '../engine/types';
 import { useGame } from '../store/GameProvider';
 import { Icon } from '../ui/Icon';
@@ -22,7 +22,7 @@ const INK = '#2a1d05';
 
 function lookOf(state: GameState): Look {
   const { staff } = state.hero.loadout;
-  return { robe: robeColorOf(state.hero), appearance: appearanceOf(state.hero), orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'], weapon: staff };
+  return { robe: robeColorOf(state.hero), appearance: appearanceOf(state.hero), orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'], weapon: staff, resonance: resonanceOf(state.hero) };
 }
 
 export default function TitleScreen() {

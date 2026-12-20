@@ -11,7 +11,7 @@ import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Wardrobe } from '../components/Wardrobe';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
-import { appearanceOf, robeColorOf } from '../engine/game';
+import { appearanceOf, resonanceOf, robeColorOf } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
 import { useGame } from '../store/GameProvider';
 import { SPELL_ICON, WEAPON_ICON } from '../ui/icons';
@@ -62,6 +62,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const payout = state.lastPayout;
   const { staff } = state.hero.loadout;
   const robe = robeColorOf(state.hero);
+  const resonance = resonanceOf(state.hero);
   const saved = state.hero.appearance;
   const appearance = useMemo(() => appearanceOf({ appearance: saved }), [saved]);
   // A white flash as the portal takes you, fading as you come out over the fight.
@@ -143,10 +144,11 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       orb: ELEMENT_COLOR[STAFFS[staff].element],
       weapon: staff,
       appearance,
+      resonance,
       // (Your side is always blue and theirs red, whoever's flag they march under: who's who at a glance.)
       teams: ['#3f7fe0', '#d8433a'],
     }),
-    [robe, staff, appearance],
+    [robe, staff, appearance, resonance],
   );
   // Gear changed (in a shop or the wardrobe): the hero is rebuilt in place, the world carries on.
   useEffect(() => runtime.setLook(look), [runtime, look]);

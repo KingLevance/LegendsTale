@@ -11,7 +11,7 @@ import type { ModelName } from './models';
 import { buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
 import { CAMERA_DISTANCE } from './input';
-import { Character, CharacterKind, makeCharacter, rosterModel } from './characters';
+import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel } from './characters';
 import { Crowd, POSE } from './crowd';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
@@ -39,6 +39,8 @@ export interface Look {
   weapon?: StaffId;
   /** The wardrobe: hat, cape and weapon shown or hidden, and a hat dye. */
   appearance?: Appearance;
+  /** How hard the weapon rings with the spells carried: 0 to 3 (resonanceOf in game.ts). */
+  resonance?: number;
 }
 
 const SHOT_COLOR: Record<string, string> = { ...ELEMENT_COLOR, arrow: '#f4ead2', spit: '#9be35a' };
@@ -47,6 +49,32 @@ const CORE_COLOR: Record<string, string> = { ...ELEMENT_CORE, arrow: '#ffffff', 
 /** How a spell's missile is drawn in flight (see the missiles in update): which prop, how big (and how long), and how
     far it swells and shrinks. A staff's own shot goes by its element. */
 const VIOLET = new THREE.Color('#a44dff');
+
+/** `n` places along the length of something held (its longest side, through its middle), fixed to it. */
+function alongArm(arm: THREE.Object3D, n: number): THREE.Object3D[] {
+  arm.updateWorldMatrix(true, true);
+  const inv = new THREE.Matrix4().copy(arm.matrixWorld).invert();
+  const box = new THREE.Box3();
+  const one = new THREE.Box3();
+  const m = new THREE.Matrix4();
+  arm.traverse((o) => {
+    const g = (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).geometry : null;
+    if (!g) return;
+    if (!g.boundingBox) g.computeBoundingBox();
+    box.union(one.copy(g.boundingBox!).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)));
+  });
+  if (box.isEmpty()) return [arm];
+  const size = box.getSize(new THREE.Vector3());
+  const mid = box.getCenter(new THREE.Vector3());
+  const axis = size.x > size.y && size.x > size.z ? 'x' : size.z > size.y ? 'z' : 'y';
+  return Array.from({ length: n }, (_, i) => {
+    const o = new THREE.Object3D();
+    o.position.copy(mid);
+    o.position[axis] = box.min[axis] + (size[axis] * (i + 0.5)) / n;
+    arm.add(o);
+    return o;
+  });
+}
 const SHOT_LOOK: Record<string, { kind: PropKind; r: number; h?: number; pulse?: number }> = {
   'staff.fire': { kind: 'comet', r: 0.2 },
   'staff.frost': { kind: 'shard', r: 0.15, h: 0.9 },
@@ -441,6 +469,14 @@ export class WorldScene {
   private tipColor = new THREE.Color();
   /** What a burning weapon's flame cools to: its own colour, toward violet. */
   private auraColor = new THREE.Color();
+  /** Resonance: how hard the weapon rings (0 to 3), the places on it the light comes off, its element's colour and
+      white-hot heart, and those of the weapon's own materials that glow with it. */
+  private resonance = 0;
+  private resAt: THREE.Object3D[] = [];
+  private resMats: THREE.MeshPhongMaterial[] = [];
+  private resColor = new THREE.Color();
+  private resCore = new THREE.Color();
+  private resBeat = 0;
   private ward: THREE.Mesh;
   private wardMat: THREE.ShaderMaterial;
   private units = new Map<number, UnitView>();
@@ -683,6 +719,60 @@ export class WorldScene {
     }
     this.hero.root.add(this.ward);
     this.scene.add(this.hero.root);
+    // Resonance: light is hung along whatever's in each hand (or on the book at your side).
+    this.resonance = shown ? Math.max(0, Math.min(3, Math.round(look.resonance ?? 0))) : 0;
+    this.resColor.set(ELEMENT_COLOR[gear.element]);
+    this.resCore.set(ELEMENT_CORE[gear.element]);
+    this.resAt = [];
+    this.resMats = [];
+    for (const arm of this.hero.ch?.arms ?? []) {
+      this.resAt.push(...alongArm(arm, 4));
+      arm.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshPhongMaterial | undefined;
+        if (m?.userData?.resonant && !this.resMats.includes(m)) this.resMats.push(m);
+      });
+    }
+    if (this.book) this.resAt.push(this.book.group);
+    for (const m of this.resMats) m.emissiveIntensity = PACKED_GLOW; // (the last hero's may have left it turned up)
+  }
+
+  /** A weapon in resonance with the spells carried. It glows with its element and sheds light, more with each level:
+      motes at the first, a haze about it and flares at the second, and at the third light climbs off the ground at
+      your feet and a ring of it goes out on every beat. */
+  private resonate(dt: number, x: number, y: number, z: number, busy: boolean) {
+    const L = this.resonance;
+    const pulse = 0.5 + 0.5 * Math.sin(this.clock * (2.4 + L));
+    for (const m of this.resMats) m.emissiveIntensity = PACKED_GLOW + L * (0.14 + 0.1 * pulse);
+    const n = this.resAt.length;
+    if (!n) return;
+    const P = this.particles;
+    const at = () => this.resAt[Math.floor(Math.random() * n)].getWorldPosition(this.tmp);
+    // A haze of its colour that clings to it (so a staff or a book glows as one of the forged arms does), and motes
+    // that climb off it: more of both with each level, and while it's in use.
+    let due = [0, 20, 34, 52][L] * (busy ? 1.5 : 1) * dt;
+    for (; due > 0 && (due >= 1 || Math.random() < due); due--) {
+      const q = at();
+      if (Math.random() < 0.4) P.emit({ x: q.x, y: q.y, z: q.z, vy: 0.3, spread: 0.12, life: 0.42, size: 0.55 + 0.3 * L, grow: 1.25, color: this.resColor, alpha: 0.1 + 0.07 * L, drag: 1.5 });
+      else P.emit({ x: q.x, y: q.y, z: q.z, vy: 1 + L * 0.4, spread: 0.35, life: 0.55 + Math.random() * 0.45, size: 0.2 + 0.08 * L, grow: 0.15, color: this.resCore, fadeTo: this.resColor, alpha: 0.95, drag: 1.3 });
+    }
+    // From the second, it flares on a beat; from the third, a ring of light goes out along the ground with it.
+    this.resBeat -= dt;
+    if (L >= 2 && this.resBeat <= 0) {
+      this.resBeat = L >= 3 ? 1.4 : 1.1;
+      const q = at();
+      P.emit({ x: q.x, y: q.y, z: q.z, life: 0.25, size: 1.3 + 0.5 * L, grow: 1.7, color: this.resCore, fadeTo: this.resColor, alpha: 0.6 });
+      if (L >= 3) P.ring(x, y + 0.2, z, 30, 5, { life: 0.55, size: 0.5, grow: 0.3, color: this.resCore, fadeTo: this.resColor, alpha: 0.9, drag: 2.4 });
+    }
+    // And at the third, light climbs off the ground about your feet the whole time.
+    if (L >= 3) {
+      let up = 26 * dt;
+      for (; up > 0 && (up >= 1 || Math.random() < up); up--) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 0.5 + Math.random() * 0.6;
+        const haze = Math.random() < 0.25;
+        P.emit({ x: x + Math.sin(a) * r, y: y + 0.1, z: z + Math.cos(a) * r, vy: haze ? 0.8 : 3 + Math.random() * 1.6, spread: 0.1, life: haze ? 0.6 : 0.6, size: haze ? 1.5 : 0.3, grow: haze ? 1.3 : 0.1, color: haze ? this.resColor : this.resCore, fadeTo: this.resColor, alpha: haze ? 0.14 : 0.85, drag: 0.6 });
+      }
+    }
   }
 
   /** Change how the hero looks (the wardrobe, new gear) without rebuilding the world. */
@@ -1613,13 +1703,14 @@ export class WorldScene {
         const m = ch.tip.material as THREE.MeshBasicMaterial;
         m.color.copy(this.tipColor).lerp(hs.castColor, hs.castGlow);
         (ch.tipHalo.material as THREE.MeshBasicMaterial).color.copy(m.color);
-        ch.tipHalo.scale.setScalar(1 + Math.sin(this.clock * 5) * 0.12 + hs.castGlow * 1.6);
-        (ch.tipHalo.material as THREE.MeshBasicMaterial).opacity = 0.3 + hs.castGlow * 0.4;
+        ch.tipHalo.scale.setScalar(1 + Math.sin(this.clock * 5) * 0.12 + hs.castGlow * 1.6 + this.resonance * 0.22);
+        (ch.tipHalo.material as THREE.MeshBasicMaterial).opacity = 0.3 + hs.castGlow * 0.4 + this.resonance * 0.06;
         if (dt > 0 && Math.random() < dt * 8) {
           ch.tip.getWorldPosition(this.tmp);
           this.particles.emit({ x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, vy: 0.8, spread: 0.3, life: 0.6, size: 0.18, color: '#ffffff', fadeTo: m.color, drag: 1 });
         }
       }
+      if (this.resonance > 0 && dt > 0 && !down) this.resonate(dt, h.root.position.x, h.root.position.y, h.root.position.z, ch.busy());
       // A scythe burns: flame licking up off the blade, more of it while it's being swung.
       if (ch.aura && dt > 0 && !down) {
         const hot = ch.busy() ? 34 : 17;

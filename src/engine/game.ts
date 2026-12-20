@@ -42,6 +42,27 @@ export interface BattleStats {
   /** Seconds between staff bolts. */
   rate: number;
   speed: number;
+  /** How hard the weapon rings with the spells carried (see resonanceOf): 0 to 3. Its share is already in `power`. */
+  resonance: number;
+}
+
+/** Resonance: every spell in your three slots that is of your weapon's own element sets the weapon ringing, one level
+    for each. A ringing weapon is stronger (this much of its power, by level), and it shows (see the scene). */
+export const RESONANCE_POWER = [1, 1.1, 1.22, 1.36];
+export const RESONANCE_NAME = ['', 'Resonance I', 'Resonance II', 'Resonance III'];
+
+/** What to tell the player about it: where they stand, and how to raise it. */
+export function resonanceNote(hero: Pick<Hero, 'loadout'>): string {
+  const staff = STAFFS[hero.loadout.staff];
+  const n = resonanceOf(hero);
+  if (!n) return `No resonance yet. Carry ${staff.element} spells to match your ${staff.name}: each one sets it ringing louder and hitting harder (+10%, +22%, +36% power).`;
+  const up = Math.round((RESONANCE_POWER[n] - 1) * 100);
+  return `✦ ${RESONANCE_NAME[n]}: ${n} of your spells ${n === 1 ? 'is' : 'are'} ${staff.element}, like your ${staff.name}. Its power is up ${up}%.${n < 3 ? ' Carry more to raise it.' : ''}`;
+}
+
+export function resonanceOf(hero: Pick<Hero, 'loadout'>): number {
+  const element = STAFFS[hero.loadout.staff].element;
+  return Math.min(3, hero.loadout.spells.filter((id) => id && SPELLS[id].element === element).length);
 }
 
 /** What the hero brings to a fight: level, staff and robe together. */
@@ -49,14 +70,16 @@ export function battleStats(hero: Pick<Hero, 'level' | 'loadout'>): BattleStats 
   const staff = STAFFS[hero.loadout.staff];
   const robe = ROBES[hero.loadout.robe];
   const n = hero.level - 1;
+  const resonance = resonanceOf(hero);
   return {
     maxHp: 100 + 14 * n + robe.hp,
     maxMana: 100 + 6 * n + robe.mana,
     manaRegen: 6 + 0.4 * n,
-    power: Math.round(staff.power * (1 + 0.07 * n) * 10) / 10,
+    power: Math.round(staff.power * (1 + 0.07 * n) * RESONANCE_POWER[resonance] * 10) / 10,
     ward: robe.ward,
     rate: staff.rate,
     speed: 7,
+    resonance,
   };
 }
 

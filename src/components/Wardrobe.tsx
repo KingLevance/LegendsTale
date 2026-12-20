@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DYES, ELEMENT_COLOR, FREE_GEAR, OUTFITS, ROBES, SPELLS, STAFFS } from '../engine/content';
-import { appearanceOf, battleStats } from '../engine/game';
+import { appearanceOf, battleStats, resonanceNote, resonanceOf } from '../engine/game';
 import type { Action, Appearance, GameState, SpellId, WeaponKind } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { SPELL_ICON, WEAPON_ICON } from '../ui/icons';
@@ -74,6 +74,7 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
   const { loadout } = hero;
   const look = appearanceOf(hero);
   const power = battleStats(hero).power;
+  const element = STAFFS[loadout.staff].element;
   // While gear is free everything is on offer (and is taken as it's put on); otherwise only what you own.
   const has = (owned: string[], id: string) => FREE_GEAR || owned.includes(id);
   const style = (a: Partial<Appearance>) => dispatch({ type: 'setAppearance', appearance: a });
@@ -103,6 +104,7 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
         ))}
       </View>
       <ScrollView contentContainerStyle={styles.list}>
+        {(tab === 'weapon' || tab === 'spells') && <Text style={[styles.muted, resonanceOf(hero) > 0 && { color: ELEMENT_COLOR[element], fontWeight: '800' }]}>{resonanceNote(hero)}</Text>}
         {tab === 'weapon' &&
           Object.values(STAFFS)
             .filter((w) => has(hero.staffs, w.id))
@@ -138,7 +140,7 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
                 const slot = loadout.spells.indexOf(s.id);
                 const amount = Math.round(s.potency * power);
                 return (
-                  <Item key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={`${s.kind === 'heal' ? `heals ${amount}` : s.kind === 'ward' ? `absorbs ${amount}` : `${amount} damage`} · ${s.mana} mana · ${s.cooldown}s`} active={slot >= 0}>
+                  <Item key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={`${s.element === element ? '✦ ' : ''}${s.element} · ${s.kind === 'heal' ? `heals ${amount}` : s.kind === 'ward' ? `absorbs ${amount}` : `${amount} damage`} · ${s.mana} mana · ${s.cooldown}s`} active={slot >= 0}>
                     <View style={styles.slots}>
                       {([0, 1, 2] as const).map((i) => (
                         <Pressable key={i} onPress={() => putInSlot(s.id, i)} style={[styles.slot, slot === i && { backgroundColor: ELEMENT_COLOR[s.element], borderColor: '#fff' }]} accessibilityRole="button" accessibilityLabel={`${s.name} in slot ${i + 1}`}>

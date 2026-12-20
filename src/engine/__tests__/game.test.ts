@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID, CONTRACTS, DYES, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SPELLS, STAFFS } from '../content';
-import { appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, rankOf, reduce, robeColorOf } from '../game';
+import { appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, rankOf, reduce, resonanceOf, robeColorOf } from '../game';
 import { deserialize, serialize } from '../saveFormat';
 import type { GameState } from '../types';
 
@@ -64,6 +64,22 @@ describe('game rules', () => {
     expect(reduce(s, { type: 'buyStaff', id: 'oakstaff' })).toBe(s);
     s = reduce(s, { type: 'buySpell', id: 'mend' });
     expect(s.hero.loadout.spells).toEqual(['firebolt', 'mend', null]);
+  });
+
+  it('makes a weapon resonate with each spell carried of its own element, and hit harder for it', () => {
+    const hero = newGame(1, 'Aria', 'fire').hero;
+    const carry = (staff: typeof hero.loadout.staff, spells: typeof hero.loadout.spells) => ({ level: 1, loadout: { ...hero.loadout, staff, spells } });
+    // The scythe is shadow: fire does nothing for it, and each shadow spell is a level.
+    expect(resonanceOf(carry('reaper', ['firebolt', 'fireball', 'meteor']))).toBe(0);
+    expect(resonanceOf(carry('reaper', ['graspingdark', 'fireball', null]))).toBe(1);
+    expect(resonanceOf(carry('reaper', ['graspingdark', 'nightpiercer', 'eclipse']))).toBe(3);
+    expect(resonanceOf(carry('emberrod', ['firebolt', 'fireball', 'meteor']))).toBe(3);
+    const power = (n: number) => battleStats(carry('reaper', (['graspingdark', 'nightpiercer', 'eclipse'] as const).map((id, i) => (i < n ? id : null)) as typeof hero.loadout.spells)).power;
+    expect(power(0)).toBe(30);
+    expect(power(1)).toBe(33);
+    expect(power(2)).toBeCloseTo(36.6);
+    expect(power(3)).toBeCloseTo(40.8);
+    expect(battleStats(carry('reaper', ['graspingdark', 'nightpiercer', null])).resonance).toBe(2);
   });
 
   it('keeps a spell in one slot only', () => {

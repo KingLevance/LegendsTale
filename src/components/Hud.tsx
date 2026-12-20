@@ -4,7 +4,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NATIONS, RANKS } from '../engine/content';
-import { rankOf, xpToNext } from '../engine/game';
+import { rankOf, RESONANCE_NAME, RESONANCE_POWER, xpToNext } from '../engine/game';
 import type { ContractDef, GameState } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { STATION_ICON } from '../ui/icons';
@@ -113,6 +113,7 @@ export function BattleHud({ hud, contract, onRetreat }: { hud: HudSnapshot; cont
               <Text style={[styles.small, hud.surge >= 1 && { color: '#ffe27a', fontWeight: '800' }]}>{hud.surge >= 1 ? `💥 ${hud.special} ready!` : `💥 ${hud.special} ${Math.floor(hud.surge * 100)}%`}</Text>
             </>
           ) : null}
+          {hud.resonance > 0 ? <Text style={[styles.small, { color: '#ffe27a', fontWeight: '800' }]}>✦ {RESONANCE_NAME[hud.resonance]} · power +{Math.round((RESONANCE_POWER[hud.resonance] - 1) * 100)}%</Text> : null}
           {hud.perf ? <Text style={styles.small}>{hud.perf}</Text> : null}
         </Pressable>
 

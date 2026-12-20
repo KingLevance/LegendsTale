@@ -365,6 +365,8 @@ export interface Character {
   blade?: THREE.Group;
   /** Places on a weapon that burns (along a scythe's blade): the scene lights wisps of flame at them. */
   aura?: THREE.Object3D[];
+  /** What it has in its hands, the right then the left (whichever there are): a resonant weapon's light is hung on them. */
+  arms: THREE.Object3D[];
   /** Feet: standing, walking, running or in the air (speed in units a second). */
   /** The legs' gait for this speed. `how.dir`: going backwards or sideways while facing ahead; `how.idle`: the clip to
       stand in when still (on guard, say) in place of the usual one. */
@@ -594,6 +596,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     casters,
     blade: held.blade,
     aura: held.aura,
+    arms: [held.right, held.left].filter((o): o is THREE.Object3D => !!o),
     hand: right,
     locomote(speed, airborne, how) {
       let clip = how?.idle && upper.has(how.idle) ? how.idle : stance?.idle ?? 'Idle';
@@ -997,6 +1000,9 @@ function crossbow() {
 // The arms: the hero's weapons that aren't a staff. Those from the weapons pack (KayKit Fantasy Weapons Bits) are
 // painted like the figures and lit a little from inside with the weapon's colour; the rest are made here.
 
+/** How much of its element's colour a weapon from the pack glows with, at rest. */
+export const PACKED_GLOW = 0.07;
+
 /** A piece of the weapons pack, by the name scripts/pack-models.mjs gave it. */
 function packed(name: string, tint: string, scale = 1): THREE.Object3D | undefined {
   const src = modelNow('weapons')?.scene.getObjectByName(name) as THREE.Mesh | undefined;
@@ -1006,7 +1012,8 @@ function packed(name: string, tint: string, scale = 1): THREE.Object3D | undefin
   if (!mat) {
     mat = plasticFrom(src.material as THREE.Material);
     mat.emissive.set(tint);
-    mat.emissiveIntensity = 0.07;
+    mat.emissiveIntensity = PACKED_GLOW;
+    mat.userData.resonant = true; // (only the hero carries these: the scene may turn their glow up, see resonance there)
     paints.set(key, mat);
   }
   const m = new THREE.Mesh(shape(`packed:${name}`, () => toCreasedNormals(src.geometry, (60 * Math.PI) / 180)), mat);
@@ -1262,8 +1269,8 @@ function aimBone(bone: THREE.Object3D, from: THREE.Vector3, cur: THREE.Vector3, 
 
 /** Where the right hand takes the shaft of a scythe carried across the shoulders, from the right shoulder's joint
     (toward the other shoulder, up, forward), and the way the shaft runs from there (the same three). */
-const CARRY_GRIP = [-0.2, 0.07, -0.13];
-const CARRY_RUN = [1, 0.3, -0.16];
+const CARRY_GRIP = [-0.19, 0.045, -0.165];
+const CARRY_RUN = [1, 0.16, -0.13];
 /** And how far the shaft is let slip through that hand toward its foot, so that most of it and all of the blade stand
     out past the other shoulder. */
 const CARRY_SLIP = 0.42;
@@ -1309,14 +1316,17 @@ function backCarry(root: THREE.Group, body: THREE.Object3D, holder: THREE.Group,
       kX.setFromMatrixPosition(other.matrixWorld).sub(kS).normalize();
       kDir.set(0, 0, 0).addScaledVector(kX, CARRY_RUN[0]).addScaledVector(kY, CARRY_RUN[1]).addScaledVector(kZ, CARRY_RUN[2]).normalize();
       kG.copy(kS).addScaledVector(kX, CARRY_GRIP[0] * unit).addScaledVector(kY, CARRY_GRIP[1] * unit).addScaledVector(kZ, CARRY_GRIP[2] * unit);
-      // The arm: shoulder to elbow to hand, the hand at that place on the shaft and the elbow down and out.
-      kE.setFromMatrixPosition(lower.matrixWorld);
-      kW.setFromMatrixPosition(slot.matrixWorld);
-      const l1 = kE.distanceTo(kS);
-      const l2 = kW.distanceTo(kE);
-      kD.subVectors(kG, kS);
-      const far = kD.length();
-      if (far > 1e-5 && l1 > 1e-5 && l2 > 1e-5) {
+      // The arm: shoulder to elbow to hand, the hand at that place on the shaft and the elbow down and out. (Twice:
+      // closing the fist about the shaft moves the palm, which the second go allows for. Left at one, the shaft sat a
+      // hand's breadth forward of where it was meant to, through the back of the neck.)
+      for (let pass = 0; pass < 2; pass++) {
+        kE.setFromMatrixPosition(lower.matrixWorld);
+        kW.setFromMatrixPosition(slot.matrixWorld);
+        const l1 = kE.distanceTo(kS);
+        const l2 = kW.distanceTo(kE);
+        kD.subVectors(kG, kS);
+        const far = kD.length();
+        if (far < 1e-5 || l1 < 1e-5 || l2 < 1e-5) break;
         kD.divideScalar(far);
         const d = Math.min(l1 + l2 - 1e-3, Math.max(Math.abs(l1 - l2) + 1e-3, far));
         const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
@@ -1334,6 +1344,7 @@ function backCarry(root: THREE.Group, body: THREE.Object3D, holder: THREE.Group,
         kE.setFromMatrixPosition(hand.matrixWorld);
         kW.setFromMatrixColumn(slot.matrixWorld, 1).normalize().add(kE);
         aimBone(hand, kE, kW, kP.copy(kE).add(kDir));
+        hand.updateWorldMatrix(false, true);
       }
       for (let i = 0; i < 3; i++) {
         kQ.copy(bones[i].quaternion);

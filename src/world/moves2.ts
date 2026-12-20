@@ -185,7 +185,7 @@ function harvest() {
     const hx = X(-2.5) + (AX(0) - X(-2.5)) * sweep * 0.5;
     const hz = Z(-2.5) + (AZ(0) - Z(-2.5)) * sweep * 0.5;
     const L = 15 * riseK;
-    propTo(0, 'scythe', hx, g - 1 + 1.5 * (1 - riseK), hz, hx + Math.sin(c.yaw) * Math.sin(lean) * L, g + Math.cos(lean) * L, hz + Math.cos(c.yaw) * Math.sin(lean) * L, L, a * riseK).h = Math.PI * 0.5 + sweep * 1.2;
+    propTo(0, 'scythe', hx, g - 1 + 1.5 * (1 - riseK), hz, hx + Math.sin(c.yaw) * Math.sin(lean) * L, g + Math.cos(lean) * L, hz + Math.cos(c.yaw) * Math.sin(lean) * L, L, a * riseK).h = c.yaw + Math.PI * 0.5 + sweep * 1.2; // (its blade toward them, whichever way that is)
     if (t < T1) beats(0.2, T1 - 0.1, 7, (i) => card({ tile: 'wisp', x: X(-2 + rnd(i, 1) * 4, (rnd(i, 2) - 0.5) * 7), y: g + 0.2, z: Z(-2 + rnd(i, 1) * 4, (rnd(i, 2) - 0.5) * 7), size: 2.2, grow: 1.8, life: 0.9, vy: 3.5, body: 0.7, hot: 0.3, alpha: 0.8 }));
   }
   // The stroke itself: one crescent right across the field, and a frame of black.
@@ -701,7 +701,7 @@ function mountainfall() {
     const hx = st.p.x + Math.sin(c.yaw) * 0.5;
     const hz = st.p.z + Math.cos(c.yaw) * 0.5;
     const hy = up(0.8);
-    propTo(8, 'hammer', hx, hy, hz, hx + Math.sin(c.yaw) * Math.sin(swing) * big, hy + Math.cos(swing) * big, hz + Math.cos(c.yaw) * Math.sin(swing) * big, big, 1 - seg(T4 + 0.1, T4 + 0.3)).h = Math.PI / 2;
+    propTo(8, 'hammer', hx, hy, hz, hx + Math.sin(c.yaw) * Math.sin(swing) * big, hy + Math.cos(swing) * big, hz + Math.cos(c.yaw) * Math.sin(swing) * big, big, 1 - seg(T4 + 0.1, T4 + 0.3)).h = c.yaw + Math.PI / 2;
   }
   // The ridge: rock standing up in a line from the first blow to under the foe.
   const ridge = (i: number) => ({ x: lerp(X(2.5), c.ax, i / 7), z: lerp(Z(2.5), c.az, i / 7) });

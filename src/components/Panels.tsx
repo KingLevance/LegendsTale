@@ -4,7 +4,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, FREE_GEAR, NATIONS, RANKS, ROBES, SPELLS, STAFFS } from '../engine/content';
-import { battleStats, contractLock, rankOf } from '../engine/game';
+import { battleStats, contractLock, rankOf, resonanceNote } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon } from '../ui/Icon';
@@ -64,11 +64,12 @@ function Row({ icon, name, detail, description, children, active }: { icon: stri
 }
 
 
-function spellDetail(s: SpellDef, power: number): string {
+function spellDetail(s: SpellDef, power: number, weapon: string): string {
   const amount = Math.round(s.potency * power);
   const what = s.kind === 'heal' ? `Heals ${amount}` : s.kind === 'ward' ? `Absorbs ${amount}` : `${amount} damage`;
   const extra = s.kind === 'chain' ? ` · leaps ×${s.jumps}` : s.radius > 0 ? ` · ${s.radius}m burst` : '';
-  return `${what}${extra} · ${s.mana} mana · ${s.cooldown}s`;
+  // (A spell of your weapon's own element is marked: carrying it raises the weapon's resonance.)
+  return `${s.element === weapon ? '✦ ' : ''}${s.element} · ${what}${extra} · ${s.mana} mana · ${s.cooldown}s`;
 }
 
 export function StationPanel({ station, state, dispatch, onClose, onAccept }: { station: Station; state: GameState; dispatch: (a: Action) => void; onClose: () => void; onAccept: (c: ContractDef) => void }) {
@@ -118,12 +119,12 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept }: { 
 
   if (station.id === 'spells') {
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “You carry three spells into battle. Choose the slots: 1, 2, 3.”`} right={gold} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “You carry three spells into battle. Choose the slots: 1, 2, 3.” ${resonanceNote(hero)}`} right={gold} onClose={onClose}>
         {Object.values(SPELLS).map((s) => {
           const owned = hero.spells.includes(s.id);
           const slot = hero.loadout.spells.indexOf(s.id);
           return (
-            <Row key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={spellDetail(s, power)} description={s.description} active={slot >= 0}>
+            <Row key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={spellDetail(s, power, STAFFS[hero.loadout.staff].element)} description={s.description} active={slot >= 0}>
               {owned ? (
                 ([0, 1, 2] as const).map((i) => <Btn key={i} label={`${i + 1}`} kind={slot === i ? 'on' : 'plain'} onPress={() => dispatch({ type: 'setSpell', slot: i, id: slot === i ? null : s.id })} />)
               ) : (
