@@ -185,3 +185,11 @@ frame is put on the screen by the graphics thread itself, not by a timer on the 
 second or two at a time on the phone, freezing the picture while the game runs on). It is native code: it only reaches
 the phone through a new IPA build, never through an over-the-air update. If expo-gl is upgraded and the script reports
 that it no longer fits, update the script; don't just delete it.
+
+- Soldiers are animated at the pace their fight runs at: `fightPace(sim)` (sim.ts) scales both the sim's step and the
+  figures' animation, and only the hang in the air on the first drop slows it. (For a long time the whole opening shot
+  animated them at 12% speed while the fight ran at full speed: swings in slow motion at blows long since landed.)
+  A test rig that films a fight must feed `runtime.frame` and `scene.update` the same `dt` (see `BOTH=1` in the
+  scratch `intro.cjs` pattern): clamp one and not the other and what it films is not what a phone shows.
+- The opening shot is filmed from behind the watched soldier's sword arm. From his shield side the shield hides his
+  blows and half his foe. In that staged fight a blow that will be caught is braced for (`brace`) before it lands.

@@ -15,7 +15,7 @@ import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel } fro
 import { Crowd, POSE } from './crowd';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
-import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LOOK_UP, PULL_TIME, Sim, Team, Unit } from './sim';
+import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LOOK_UP, PULL_TIME, Sim, Team, Unit, fightPace } from './sim';
 import { Rubble } from './rubble';
 import type { CutProp, CutVictim, PropKind } from './cutaway';
 import { CutStage, warmCutMaterials } from './cutscene';
@@ -152,6 +152,9 @@ const STREAK = [0.1, 0.07];
 const FOLLOW_THROUGH = 0.3;
 const HEAVY: Partial<Record<UnitKind, string>> = { soldier: 'Melee_1H_Attack_Jump_Chop', fiend: 'Melee_1H_Attack_Jump_Chop', brute: '2H_Melee_Attack_Spin' };
 const RIPOSTE: Partial<Record<UnitKind, string>> = { soldier: 'Block_Attack', fiend: '1H_Melee_Attack_Stab', brute: '2H_Melee_Attack_Stab' };
+/** The opening shot's camera: how far behind the soldier it's seen through, and how far out to one side of him. */
+const INTRO_BACK = 2.5;
+const INTRO_OUT = 3.3;
 /** How a fighter stands with a foe in front of him and no blow in hand: on guard, not at ease. (Not a champion:
     his long axe held out at the ready would be through the man in front of him.) */
 const ON_GUARD: Partial<Record<UnitKind, string>> = { soldier: 'Unarmed_Idle', fiend: 'Unarmed_Idle' };
@@ -452,6 +455,8 @@ export class WorldScene {
   /** The opening shot of a first drop: how much of the view is his (1) rather than the game's own camera (0), and how
       far it's turned up at the sky (for the mist to part). */
   private introWeight = 0;
+  /** Which side of the soldier it's seen through the opening shot is filmed from: -1 his sword arm's, 1 his shield's. */
+  private introSide = -1;
   private warm: THREE.Group | null = null;
   private introSky = 0;
   private introEye = new THREE.Vector3();
@@ -1423,6 +1428,9 @@ export class WorldScene {
     this.built = 0;
     const seen = new Set<number>();
     const crowd = this.crowd;
+    // (Animated at the pace the fight is going at, and no other: the opening shot's fight is at full speed, and only the
+    // hang in the air slows it.)
+    const pace = fightPace(sim);
     crowd.begin();
     this.bars.n = this.bars.fills[0] = this.bars.fills[1] = 0;
     for (const u of sim.units) {
@@ -1437,7 +1445,7 @@ export class WorldScene {
       if (v) {
         // In a cutaway the world all but stops; those caught in it move as it says.
         const caught = cut?.victims.find((c) => c.u === u);
-        this.drawUnit(u, v, p, cut && !caught ? dt * cut.scale : hanging ? dt * 0.12 : dt, caught, !!cut);
+        this.drawUnit(u, v, p, cut && !caught ? dt * cut.scale : dt * pace, caught, !!cut);
         if (!dead && v.body.root.visible) crowd.blob(u.x, u.y - u.air, u.z, 1.25 * u.def.scale * Math.max(0.4, 1 - u.air * 0.15), sim.arena.slopeAt?.(u.x, u.z, this.slope));
         continue;
       }
@@ -2301,8 +2309,9 @@ export class WorldScene {
       this.introSky = 0;
       return fov;
     }
-    // Over his shoulder (kept where it was if he falls): behind, a little to the right, at head height. As he looks up
-    // it sinks to his back and tips up with him.
+    // Over his sword-arm shoulder (kept where it was if he falls), at head height: from his shield side, the shield is
+    // all there is to see of him, and it hides his blows and half his foe. As he looks up it comes in to his back
+    // and tips up with him.
     const u = sim.witness !== null ? sim.units.find((o) => o.uid === sim.witness) : undefined;
     // (He stops and tips his head back first; a beat later the view follows his eyes up.)
     const headK = smooth01((intro - LOOK_UP) / 0.45);
@@ -2317,11 +2326,13 @@ export class WorldScene {
       else this.introYaw += Math.atan2(Math.sin(want - this.introYaw), Math.cos(want - this.introYaw)) * Math.min(1, 3 * this.introDt);
       const fx = Math.sin(this.introYaw);
       const fz = Math.cos(this.introYaw);
-      // The fight, from the side and a little behind him, far enough off to take in both of them head to foot; then,
-      // as he looks up, in to his shoulder to look where he's looking.
-      const back = (1.5 - 0.3 * upK) * s;
-      const right = (4.2 - 2.8 * upK) * s;
-      this.introEye.set(u.x - fx * back + fz * right, u.y + (1.45 + 0.2 * upK) * s, u.z - fz * back - fx * right);
+      // (His sword side, unless a banner or a rock stands in the way there and not on the other.)
+      if (intro < 0.05 && foe) this.introSide = this.shotClear(sim, u, foe, fx, fz, -1) || !this.shotClear(sim, u, foe, fx, fz, 1) ? -1 : 1;
+      // The fight, from behind him and well out to that side, far enough off to take in both of them head to foot;
+      // then, as he looks up, in to his shoulder to look where he's looking.
+      const back = (INTRO_BACK - 1.3 * upK) * s;
+      const out = (INTRO_OUT - 1.9 * upK) * s * this.introSide;
+      this.introEye.set(u.x - fx * back + fz * out, u.y + (1.45 + 0.2 * upK) * s, u.z - fz * back - fx * out);
     } else if (intro < 0.05) this.introEye.set(p.x + 7, ground + 1.8, p.z + 7);
     // What he's looking at: the two of them fighting, then (stopping, looking up) the sky where the portal opens, then
     // you.
@@ -2349,6 +2360,23 @@ export class WorldScene {
     cam.position.lerpVectors(eye, cam.position, k);
     cam.lookAt(look);
     return zoomed + (fov - zoomed) * k;
+  }
+
+  /** Is the view of the opening shot's pair clear from this side of him (-1 his sword arm's, 1 his shield's): no
+      banner and nothing tall standing between the lens and the two of them, or right on top of it? */
+  private shotClear(sim: Sim, u: Unit, foe: Unit, fx: number, fz: number, side: number): boolean {
+    const s = u.def.scale;
+    const ex = u.x - fx * INTRO_BACK * s + side * fz * INTRO_OUT * s;
+    const ez = u.z - fz * INTRO_BACK * s - side * fx * INTRO_OUT * s;
+    const dx = (u.x + foe.x) / 2 - ex;
+    const dz = (u.z + foe.z) / 2 - ez;
+    const len = dx * dx + dz * dz || 1;
+    const near = (x: number, z: number, r: number) => {
+      const t = Math.max(0, Math.min(1, ((x - ex) * dx + (z - ez) * dz) / len));
+      return Math.hypot(x - ex - dx * t, z - ez - dz * t) < r;
+    };
+    if (sim.battle?.points.some((pt) => near(pt.x, pt.z, 2.4))) return false;
+    return !sim.arena.obstacles.some((o) => !o.broken && o.h >= 1 && near(o.x, o.z, (o.kind === 'tree' ? 0.6 * o.s : o.r) + 0.7));
   }
 
   /** Before the first frame: everything a fight shows later (every soldier put by, the special moves' props and

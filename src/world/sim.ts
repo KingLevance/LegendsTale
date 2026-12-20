@@ -1850,7 +1850,7 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
     // Nor under a tree: looking almost straight up, its crown would fill the view.
     const overhead = sim.arena.obstacles.some((o) => !o.broken && o.h >= 2.5 && Math.hypot(o.x - u.x, o.z - u.z) < (o.kind === 'tree' ? 1.5 * o.s : o.r) + 2.5);
     // (And an ordinary soldier, eye to eye with his foe, rather than a towering champion.)
-    const d = Math.hypot(u.x - at.x, u.z - at.z) + (sim.battle?.points.some((pt) => Math.hypot(pt.x - u.x, pt.z - u.z) < 6) ? 20 : 0) + (overhead ? 40 : 0) + (u.def.kind === 'soldier' ? 0 : 12);
+    const d = Math.hypot(u.x - at.x, u.z - at.z) + (sim.battle?.points.some((pt) => Math.hypot(pt.x - u.x, pt.z - u.z) < 8) ? 45 : 0) + (overhead ? 40 : 0) + (u.def.kind === 'soldier' ? 0 : 12);
     if (d < bd && d > 3) {
       bd = d;
       best = u;
@@ -1864,7 +1864,8 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
     const d = Math.hypot(foe.x - best.x, foe.z - best.z) || 1;
     const gap = 1.7;
     const s = freeSpot(sim.arena, best.x + ((foe.x - best.x) / d) * gap, best.z + ((foe.z - best.z) / d) * gap, 0.45 * foe.def.scale);
-    Object.assign(foe, { x: s.x, z: s.z, y: sim.arena.heightAt(s.x, s.z), yaw: Math.atan2(best.x - s.x, best.z - s.z), target: best, state: 'recover', timer: 0.55, stun: 0, dodge: 0, retreat: 0, rally: 0 });
+    // (His foe sees this first one coming, and has his shield up for it.)
+    Object.assign(foe, { x: s.x, z: s.z, y: sim.arena.heightAt(s.x, s.z), yaw: Math.atan2(best.x - s.x, best.z - s.z), target: best, state: 'recover', timer: 0.55, brace: 0.57, stun: 0, dodge: 0, retreat: 0, rally: 0 });
     Object.assign(best, { yaw: Math.atan2(s.x - best.x, s.z - best.z), state: 'windup', timer: 0.45, stun: 0, dodge: 0, retreat: 0, rally: 0 });
     keepClear(sim, [best, foe], 0, true);
   }
@@ -2264,13 +2265,15 @@ function strike(sim: Sim, u: Unit, t: Unit, td: number): number {
   // rocks him back; neither falls, see damageUnit.)
   const staged = duelling(sim, u) === t;
   // (Whether it's caught was settled as the blow began, see startAttack: he has had his guard up for it since.)
-  const caught = staged ? (sim.duelBlows = (sim.duelBlows ?? 0) + 1) % 3 !== 0 : u.fate === 1 && facing && t.state !== 'windup' && t.stun <= 0 && t.down <= 0;
+  const caught = staged ? duelCaught(sim, true) : u.fate === 1 && facing && t.state !== 'windup' && t.stun <= 0 && t.down <= 0;
   const heavy = u.swing === 2;
   const last = u.chain <= 0;
   t.brace = 0;
   if (caught) {
     t.guard = 0.45;
     damageUnit(sim, t, u.damage * MELEE_PACE * (heavy ? 0.35 : 0.2), false, 'arrow');
+    // (Sparks off the shield, and he's jarred by it: but he doesn't light up white as one cut does. That's for a hit.)
+    if (t.state !== 'dead') t.flash = 0;
     moveBody(sim.arena, t, dx * (heavy ? 0.5 : 0.15), dz * (heavy ? 0.5 : 0.15), 0.45 * t.def.scale);
     // (Caught, the rest of what was coming is off: it's the other one's turn.)
     u.chain = 0;
@@ -2297,11 +2300,29 @@ function strike(sim: Sim, u: Unit, t: Unit, td: number): number {
   return last ? answer(sim, u, t, false) : 0;
 }
 
+/** How fast the fight goes while you're on the way in: all but stopped while you hang in the air (slowing into the
+    hang over a moment, and picking up again as you dive, rather than snapping either way), and at its own pace
+    otherwise, the opening shot included. The soldiers are moved by it and drawn by it (see the scene): a figure
+    animated at any other pace than the fight it's in swings in slow motion at blows that have long since landed. */
+export function fightPace(sim: Sim): number {
+  const tr = sim.player.travel;
+  if (tr?.kind !== 'drop' || tr.spin === undefined) return 1;
+  const k = tr.spin < 1 ? 1 - smooth(Math.min(1, (tr.spin * SPIN_TIME) / 0.5)) : smooth(Math.min(1, (tr.dive ?? 0) / DIVE_EASE));
+  return SPIN_PACE + (1 - SPIN_PACE) * k;
+}
+
 /** The opening shot of the first drop is about one fight: the soldier it's seen through and the foe in front of him.
     Until he looks up they stay on each other, and neither falls. Returns the other one of the pair, if u is in it. */
 function duelling(sim: Sim, u: Unit, pair = duel(sim)): Unit | null {
   if (!pair) return null;
   return u === pair[0] ? pair[1] : u === pair[1] ? pair[0] : null;
+}
+
+/** Is the next blow of that fight one that's caught (two in three are)? `count`: it's landing now, so count it. */
+function duelCaught(sim: Sim, count = false): boolean {
+  const n = (sim.duelBlows ?? 0) + 1;
+  if (count) sim.duelBlows = n;
+  return n % 3 !== 0;
 }
 
 /** That pair (the soldier, then his foe), while the shot is on them. */
@@ -2568,10 +2589,11 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
       // if it landed), and the one who struck holds until that answer has come.
       const partner = duelling(sim, u, tac.duel);
       if (partner) {
-        u.timer = WINDUP_TIME + 0.4;
+        u.timer = WINDUP_TIME + 0.55;
         if (partner.state !== 'windup') {
+          // (A beat first, for the blow to be seen going through and what it did to him: then his answer.)
           partner.state = 'recover';
-          partner.timer = partner.guard > 0.3 ? 0.04 : 0.2;
+          partner.timer = partner.guard > 0.3 ? 0.14 : 0.26;
         }
       }
     }
@@ -2585,7 +2607,11 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   if (foe && u.state === 'move' && !u.def.ranged) {
     u.yaw = Math.atan2(tx - u.x, tz - u.z);
     if (td > reach) walk(sim, u, tx, tz, 0, 1, dt);
-    else if (foe.state !== 'windup') startAttack(u, tx, tz, WINDUP_TIME);
+    else if (foe.state !== 'windup') {
+      startAttack(u, tx, tz, WINDUP_TIME);
+      // (One he's to catch, he sees coming: his shield is up before it lands, not after.)
+      if (duelCaught(sim)) foe.brace = u.timer + 0.12;
+    }
     return done();
   }
   const ready = u.state === 'move';
@@ -3039,12 +3065,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   events.push(...stepPlayer(sim, input, stats, loadout, dt));
   stepActs(sim, stats, dt);
   // While you hang in the air on the way in, the fight below all but stops.
-  // (It slows into the hang over a moment, and picks up again as you dive, rather than snapping either way.)
-  const tr = p.travel;
-  if (tr?.kind === 'drop' && tr.spin !== undefined) {
-    const k = tr.spin < 1 ? 1 - smooth(Math.min(1, (tr.spin * SPIN_TIME) / 0.5)) : smooth(Math.min(1, (tr.dive ?? 0) / DIVE_EASE));
-    dt *= SPIN_PACE + (1 - SPIN_PACE) * k;
-  }
+  dt *= fightPace(sim);
 
   sim.menace *= Math.exp(-dt / 8);
   if (b && !over) {

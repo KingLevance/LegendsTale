@@ -506,7 +506,9 @@ describe('travel by portal', () => {
     }
     expect(caught).toBeGreaterThanOrEqual(3);
     expect(landed1).toBeGreaterThanOrEqual(1);
-    expect(caught + landed1).toBeGreaterThanOrEqual(5);
+    // (Not a flurry: each blow has a beat after it, to be seen going through and what it did, before the answer.)
+    expect(caught + landed1).toBeGreaterThanOrEqual(4);
+    expect(caught + landed1).toBeLessThanOrEqual(6);
     expect(together).toBe(0);
     expect(witness.target).toBe(duel);
     expect(duel.target).toBe(witness);
