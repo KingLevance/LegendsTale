@@ -2,7 +2,7 @@
    this game's own making with the caster in it throughout. */
 import { act, apart,
   beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
-import { defineMove, gy, hitFx, wham } from './moves';
+import { boom, defineMove, gy, hitFx, shock, wham } from './moves';
 import { fires, floor, jolt } from './spells';
 
 const TAU = Math.PI * 2;
@@ -481,27 +481,37 @@ function stormdrake() {
   // 14.33: whiteout; 14.67: the burst on the foe; 15.0: the dome on the horizon.
   if (on(S13)) {
     flash(1);
-    shake(1.4);
+    shake(1.8);
+    // Both drakes strike home at once: the crag and the ground under it go up in one great blast.
+    wham(1.6, SKY_CORE);
+    boom(fx, gR, fz, 14, SKY_BLUE, '#1a2030');
+    shock(fx, fz, 40, 0.7, 0, SKY_CORE);
+    shock(fx, fz, 64, 1.1, 0.12, SKY_BLUE, 'ring');
+    crater(fx, fz, 6);
+    card({ tile: 'burst', x: fx, y: fy + 1, z: fz, size: 22, grow: 2, life: 0.8, face: 'camera', color: SKY_CORE, hot: 1 });
+    sparks(fx, fy + 1, fz, 70, 18, { life: 1.4, size: 0.7, color: '#ffffff', fadeTo: SKY_BLUE, gravity: 6, drag: 1 });
     each((v) => chip(v, 0.2));
     sound('explosion', fx, fz, 88, 1);
     sound('thunder', fx, fz, 88, 1);
   }
   if (t > S14 && t < S15 + 0.1) beats(S14, S15, 8, (i) => {
     const a = (i / 8) * TAU;
-    bolt(fx, fy + 1, fz, fx + Math.cos(a) * 6, fy + 1 + (rnd(i, 8) - 0.5) * 5, fz + Math.sin(a) * 6, 0.12, 0.25, SKY_CORE);
+    const bx = fx + Math.cos(a) * 14;
+    const bz = fz + Math.sin(a) * 14;
+    bolt(fx, fy + 1, fz, bx, ground(bx, bz) + 0.1, bz, 0.18, 0.25, SKY_CORE);
     jolt(fx, fy + 1, fz, 2, i);
   });
   if (t > S15 && t < S16 + 0.3) {
     const k = easeOut(seg(S15, S15 + 0.5));
     const a = 1 - seg(S16, S16 + 0.3);
-    prop(0, 'dome', fx, gR, fz, 16 * k, 0.8 * a, SKY_BLUE);
-    prop(1, 'orb', fx, gR + 2, fz, 10 * k, 0.4 * a, SKY_CORE);
+    prop(0, 'dome', fx, gR, fz, 30 * k, 0.8 * a, SKY_BLUE);
+    prop(1, 'orb', fx, gR + 2, fz, 18 * k, 0.4 * a, SKY_CORE);
     if (Math.floor(t * 20) % 2 === 0) {
       const i = Math.floor(t * 20);
       const b = rnd(i, 9) * TAU;
-      bolt(fx, gR + 4, fz, fx + Math.cos(b) * 14 * k, gR + 4 + rnd(i, 10) * 10, fz + Math.sin(b) * 14 * k, 0.1, 0.12, SKY_CORE);
+      bolt(fx, gR + 6, fz, fx + Math.cos(b) * 26 * k, gR + 6 + rnd(i, 10) * 18, fz + Math.sin(b) * 26 * k, 0.16, 0.12, SKY_CORE);
     }
-    light(fx, gR + 6, fz, 8, 40, 0.08, SKY_BLUE);
+    light(fx, gR + 8, fz, 14, 70, 0.08, SKY_BLUE);
   }
   if (on(S15)) sound('rumble', fx, fz, 88, 1);
   // 16.33: arcs sweeping the field.
@@ -572,10 +582,12 @@ function stormdrake() {
     const k = sm(seg(S12, S13));
     camAt(mx - sx * lerp(30, 24, k) + qx * 18, my + 2, mz - cz * lerp(30, 24, k) + qz * 18, mx, my - 2 * k, mz, 4);
   } else if (t < S15) {
-    camAt(fx - sx * 7 + qx * 3, fy + 2, fz - cz * 7 + qz * 3, fx, fy + 1, fz, -7);
+    // Pulled well back: the size of it.
+    const k = sm(seg(S13, S15));
+    camAt(fx - sx * lerp(12, 20, k) + qx * 9, fy + 4, fz - cz * lerp(12, 20, k) + qz * 9, fx, fy + 3, fz, 4);
   } else if (t < S16) {
     // The dome on the horizon, the caster small against it.
-    camAt(px - sx * 9 - qx * 3, g + 1.6, pz - cz * 9 - qz * 3, fx, gR + 6, fz, -10);
+    camAt(px - sx * 9 - qx * 3, g + 1.6, pz - cz * 9 - qz * 3, fx, gR + 10, fz, 2);
   } else if (t < S17) {
     camAt(X(D * 0.4, -6), g + 1.5, Z(D * 0.4, -6), X(D * 0.8, 2), g + 1.2, Z(D * 0.8, 2), -2);
   } else {

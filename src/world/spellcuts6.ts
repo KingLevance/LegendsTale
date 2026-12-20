@@ -625,9 +625,10 @@ function genesis() {
   // meteor where they stood, and the rain falls on them.
   each((v, i) => {
     if (t >= N14) return;
-    if (t >= N13) {
-      const k = easeIn(seg(N13 + i * 0.06, N13 + 0.6 + i * 0.06));
-      hold(v, v.hx, lerp(v.hy + 40, v.hy, k), v.hz, false, k < 1 ? 3 : 0, 1);
+    if (t >= N11) {
+      // Thrown back out of the star as it bursts, each falls burning, down the streamers, to where they stood.
+      const k = seg(N11, N13 + 0.6 + i * 0.06);
+      hold(v, lerp(fx, v.hx, easeOut(k)), lerp(STAR, v.hy, easeIn(k)), lerp(fz, v.hz, easeOut(k)), false, k < 1 ? 3 : 0, 1);
       return;
     }
     const scale = t > N10 + 0.4 ? 0 : 1;
@@ -804,12 +805,18 @@ function genesis() {
   if (on(N12)) sound('cast_light', fx, fz, 170, 1);
   // 30.0: those caught come down, each a meteor of their own, where they stood.
   each((v, i) => {
-    if (on(N13 + i * 0.06)) streak(v.hx, v.hy + 40, v.hz, v.hx, v.hy, v.hz, 0.5, 0.65, GOLD_CORE);
     if (on(N13 + 0.6 + i * 0.06)) {
       card({ tile: 'burst', x: v.hx, y: v.hy + 0.6, z: v.hz, size: 4, grow: 1.5, life: 0.5, face: 'camera', color: GOLD, hot: 0.9 });
       floor('ring', v.hx, v.hz, 2, 0.6, { color: GOLD, grow: 2.5, hot: 0.9 });
     }
   });
+  // Each a meteor as it falls: burning gold, sparks streaming off.
+  if (t > N11 && t < N13 + 1.4)
+    each((v, i) => {
+      if (t > N13 + 0.6 + i * 0.06) return;
+      card({ tile: 'flame', x: v.x, y: v.y + 0.6, z: v.z, size: 3.6, grow: 0.5, life: 0.4, face: 'camera', color: GOLD, hot: 0.9 });
+      if (Math.floor(t * 30) % 2 === 0) sparks(v.x, v.y + 0.6, v.z, 2, 2, { life: 0.6, size: 0.3, color: '#ffffff', fadeTo: GOLD, drag: 2 });
+    });
   // The meteor rain over the field, on until the end: half of it aimed at those caught, the rest all round.
   const nV = c.victims.length;
   if (t > N13) beats(N13, c.dur, 110, (i) => {
@@ -852,7 +859,9 @@ function genesis() {
   } else if (t < N10) {
     camAt(fx - sx * 5 + qx * 2, fy - 3, fz - cz * 5 + qz * 2, fx, fy, fz, -4, 0.2);
   } else if (t < N13) {
-    camAt(fx - sx * 14, gF + 10, fz - cz * 14, fx, STAR, fz, t > N12 ? 8 : -4);
+    // Under the star; as it bursts, back and down with those it throws out, all the way to the ground.
+    const k = sm(seg(N11 + 0.3, N13 + 0.3));
+    camAt(fx - sx * (14 + 12 * k), gF + 10 - 4 * k, fz - cz * (14 + 12 * k), fx, Math.max(gF + 6, lerp(STAR, gF, easeIn(seg(N11, N13 + 0.6)))), fz, t > N12 ? 8 : -4);
   } else if (t < N15) {
     camAt(fx - sx * 22 + qx * 8, gF + 5, fz - cz * 22 + qz * 8, fx, gF + 4, fz, 4);
   } else {
