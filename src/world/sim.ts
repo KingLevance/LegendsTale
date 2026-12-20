@@ -4,19 +4,25 @@
 import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { BattleStats } from '../engine/game';
 import { rng } from '../engine/rng';
-import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
+import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
 import { Arena, crater, makeBattlefield, makeHub, Obstacle, Station } from './arena';
-import { Act, actDef, ActKit, Cue, Cut, cutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
+import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { Input, makeInput } from './input';
 import './arms';
 import { MOVE_OF } from './moves';
 import './moves2';
+import './spellcuts';
 import './spells';
 import './spells2';
 import './spells3';
 
 const GRAVITY = 24;
 const JUMP_SPEED = 9;
+/** Wings (the Demon Sword's): holding jump in the air climbs at this speed, up to this high over the ground, and hovers. */
+const FLY_RISE = 8;
+const FLY_CEILING = 16;
+/** Let go, the wings slow your fall to this. */
+const GLIDE_FALL = 7;
 const BLINK_DISTANCE = 9;
 const BLINK_COOLDOWN = 2.5;
 const BLINK_SAFE = 0.3; // seconds nothing can hit you after a blink
@@ -1048,6 +1054,14 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
   // Every spell is a script (spells.ts): this only says where it's aimed, at whom, and what it's worth.
   const p = sim.player;
   const pow = stats.power * spell.potency;
+  // The great spells are cutaways of their own (spellcuts.ts): the world stops for them as for a special move.
+  const show = cutDef(spell.id);
+  if (show) {
+    if (sim.cut || !present(p)) return false;
+    beginCut(sim, spell.id, show, spell.element, ELEMENT_COLOR_OF[spell.element], pow, camYaw, true);
+    if (sim.battle) feed(sim.battle, `${show.name}!`);
+    return true;
+  }
   const target = aimTarget(sim, camYaw);
   const reach = spell.sky ? 20 : 14;
   const ax = p.x - Math.sin(camYaw) * reach;
@@ -1384,8 +1398,10 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     const step = Math.min(p.lunge, 22 * dt);
     p.lunge = moveBody(arena, p, p.lungeX * step, p.lungeZ * step, PLAYER_RADIUS) < step * 0.5 ? 0 : p.lunge - step;
   }
+  const winged = weapon.id === 'demonblade';
+  const flying = winged && !p.onGround;
   if (mag > 0.05) {
-    const v = stats.speed * mag * (p.casting > 0 ? 0.7 : 1);
+    const v = stats.speed * mag * (p.casting > 0 ? 0.7 : 1) * (flying ? 1.35 : 1);
     moveBody(arena, p, wx * v * dt, wz * v * dt, PLAYER_RADIUS);
     if (p.casting === 0) p.yaw = Math.atan2(wx, wz);
   }
@@ -1399,7 +1415,14 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       p.onGround = false;
     }
   }
-  p.vy -= GRAVITY * dt;
+  if (flying && input.jumpHeld) {
+    // Held up by the wings: climb to the ceiling, then hover there (bobbing a little).
+    const want = p.y - ground < FLY_CEILING ? FLY_RISE : (FLY_CEILING - (p.y - ground)) * 2;
+    p.vy += (want - p.vy) * Math.min(1, 5 * dt);
+  } else {
+    p.vy -= GRAVITY * dt;
+    if (flying) p.vy = Math.max(p.vy, -GLIDE_FALL);
+  }
   p.y += p.vy * dt;
   if (p.y <= ground) {
     p.y = ground;
@@ -3211,6 +3234,18 @@ export function startCut(sim: Sim, stats: BattleStats, loadout: Loadout, camYaw:
   const id = specialFor(loadout);
   const def = cutDef(id);
   if (!def || !present(p) || sim.cut) return false;
+  const w = STAFFS[loadout.staff];
+  const color = ELEMENT_COLOR_OF[w.element];
+  beginCut(sim, id, def, w.element, w.kind === 'sword' ? (w.color ?? color) : color, stats.power * def.worth, camYaw, false);
+  p.surge = 0;
+  if (sim.battle) feed(sim.battle, `${def.name}!`);
+  return true;
+}
+
+/** The world stops for a move (a weapon's special, or one of the great spells): who it's thrown at, who else is
+    caught, and what it's worth against each. */
+function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: string, full: number, camYaw: number, spell: boolean) {
+  const p = sim.player;
   const foes = sim.units.filter((u) => u.team === 1 && u.state !== 'dead');
   const dist = (u: Unit) => Math.hypot(u.x - p.x, u.z - p.z);
   let target = lockedUnit(sim) ?? aimTarget(sim, camYaw, 0.6);
@@ -3226,14 +3261,13 @@ export function startCut(sim: Sim, stats: BattleStats, loadout: Loadout, camYaw:
     .filter((u) => u === target || Math.hypot(u.x - cx, u.z - cz) <= def.area + 0.45 * u.def.scale)
     .sort((a, b) => (a === target ? -1 : b === target ? 1 : Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz)))
     .slice(0, MAX_CAUGHT);
-  const full = stats.power * def.worth;
-  const color = ELEMENT_COLOR_OF[STAFFS[loadout.staff].element];
   sim.cut = {
     id,
     name: def.name,
-    element: STAFFS[loadout.staff].element,
-    color: STAFFS[loadout.staff].kind === 'sword' ? (STAFFS[loadout.staff].color ?? color) : color,
-    core: CORE_OF[STAFFS[loadout.staff].element],
+    spell,
+    element,
+    color,
+    core: CORE_OF[element],
     key: sim.nextId++,
     t: 0,
     prev: 0,
@@ -3261,15 +3295,12 @@ export function startCut(sim: Sim, stats: BattleStats, loadout: Loadout, camYaw:
     total: false,
     mem: [],
   };
-  p.surge = 0;
   p.casting = 0;
   p.speed = 0;
   p.vy = 0;
   p.lunge = p.swingHit = 0;
   p.yaw = yaw;
   sim.projectiles = sim.projectiles.filter((m) => m.team !== 1); // what was coming at you is swept away
-  if (sim.battle) feed(sim.battle, `${def.name}!`);
-  return true;
 }
 
 const ELEMENT_COLOR_OF: Record<Element, string> = ELEMENT_COLOR;
@@ -3308,7 +3339,7 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
       const wide = r * 1.5;
       if (!dig(sim, x, z, wide)) return false;
       const held = new Set(c.victims.map((v) => v.u));
-      const full = c.victims[0]?.full ?? stats.power * def.worth;
+      const full = c.victims[0]?.full ?? stats.power * (c.spell ? (SPELLS[c.id as SpellId]?.potency ?? def.worth) : def.worth);
       for (const u of sim.units) {
         if (u.team !== 1 || u.state === 'dead' || held.has(u) || u.def.kind === 'boss') continue;
         const d = Math.hypot(u.x - x, u.z - z);

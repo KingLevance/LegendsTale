@@ -72,14 +72,24 @@ export type PropKind =
   // The same shape in stone: a titan risen out of the earth, its eyes and cracks lit by `color`. It leans to look down
   // at (tx,ty,tz).
   | 'titan'
-  // A serpent dragon of water or lightning: its tail at (x,y,z), its head at (tx,ty,tz), its body thrown up in an arc
-  // `h` high and `r` thick, never quite still.
+  // A dragon of water or lightning (props3.ts): its tail at (x,y,z), its head at (tx,ty,tz), its body thrown up in an
+  // arc `h` high and winding along it, `r` thick at the shoulders.
   | 'serpent'
   // A bow grown huge and made of light: its grip at (x,y,z), standing upright, its belly toward (tx,tz), `r` tall.
   | 'bow'
   // A moon of rock being pulled together round (x,y,z), `r` across: `h` of it gathered (0..1), its pieces flying up
   // from the ground at height `ty`; its cracks lit by `color`.
-  | 'planet';
+  | 'planet'
+  // (These are in props3.ts.) A spirit warrior of light, `r` tall, standing on (x,y,z) and facing (tx,tz). `h` is what
+  // it does: 0 stands, 1 draws its bow, 2 looses, 3 raises an arm, 4 brings both down, 5 thrusts a hand out.
+  | 'giant'
+  // A great eye in the air, `r` across, turned to the camera: a slit at `h` 0, wide open at 1.
+  | 'eye'
+  // A beast of many tails, `r` tall, standing on (x,y,z) and looking toward (tx,tz): dark, with one eye lit by `color`;
+  // `h` fans its tails (0 folded, 1 thrown wide).
+  | 'behemoth'
+  // Water (or fire) turning on the ground round (x,z), `r` out, following the land. `h`: how fast (negative: inward).
+  | 'pool';
 
 export interface CutProp {
   on: boolean;
@@ -148,6 +158,8 @@ export interface Cut {
   /** The move, its name on the banner, its element and colours. */
   id: string;
   name: string;
+  /** A great spell's cutaway (not a weapon's special move). */
+  spell?: boolean;
   element: Element;
   color: string;
   core: string;

@@ -123,7 +123,7 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
       const b = buttons.find((b) => Math.hypot(b.x - x, b.y - y) < b.r + 8);
       if (b) {
         touches.current.set(String(t.identifier), { kind: 'button', id: b.id, x, y });
-        if (b.id === 'jump') i.jump = true;
+        if (b.id === 'jump') i.jump = i.jumpHeld = true;
         else if (b.id === 'blink') i.blink = true;
         else if (b.id === 'special') i.special = true;
         else if (b.id === 'target') onLock?.();
@@ -213,6 +213,7 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
       const s = touches.current.get(String(t.identifier));
       touches.current.delete(String(t.identifier));
       if (s?.kind === 'button' && s.id === 'cast') setSlide(null);
+      if (s?.kind === 'button' && s.id === 'jump') inputRef.current.jumpHeld = false;
       if (s?.kind === 'stick') {
         inputRef.current.moveX = 0;
         inputRef.current.moveY = 0;

@@ -7,13 +7,13 @@ import { Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions, View
 const native = Platform.OS !== 'web';
 const commas = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-export function MoveBanner({ name, color, seconds, hits, dealt, total }: { name: string; color: string; seconds: number; hits: number; dealt: number; total: boolean }) {
+export function MoveBanner({ name, spell, color, seconds, hits, dealt, total }: { name: string; spell?: boolean; color: string; seconds: number; hits: number; dealt: number; total: boolean }) {
   const { width, height } = useWindowDimensions();
   const bar = Math.round(height * 0.085);
   const side = Math.max(20, width * 0.06);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Frame name={name} color={color} seconds={seconds} width={width} height={height} />
+      <Frame name={name} spell={spell} color={color} seconds={seconds} width={width} height={height} />
       {hits >= 2 || total ? (
         <View style={[styles.count, { right: side, top: bar + height * 0.16 }]}>
           {hits >= 2 ? (
@@ -31,7 +31,7 @@ export function MoveBanner({ name, color, seconds, hits, dealt, total }: { name:
 
 /** The bars and the move's name: set going once, and left alone while the count beside them changes. (Re-rendered with
     every blow, they rebuilt their animations on the phone's screen thread each time, in the middle of running them.) */
-const Frame = memo(function Frame({ name, color, seconds, width, height }: { name: string; color: string; seconds: number; width: number; height: number }) {
+const Frame = memo(function Frame({ name, spell, color, seconds, width, height }: { name: string; spell?: boolean; color: string; seconds: number; width: number; height: number }) {
   const [bars] = useState(() => new Animated.Value(0));
   const [title] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -73,7 +73,7 @@ const Frame = memo(function Frame({ name, color, seconds, width, height }: { nam
       <Animated.View style={card}>
         <View style={[styles.stripe, { backgroundColor: color }]} />
         <View style={[styles.stripeThin, { backgroundColor: '#ffffff' }]} />
-        <Text style={styles.sub}>SPECIAL MOVE</Text>
+        <Text style={styles.sub}>{spell ? 'GREAT SPELL' : 'SPECIAL MOVE'}</Text>
         <Text style={[styles.name, { textShadowColor: color }]}>{name.toUpperCase()}</Text>
       </Animated.View>
     </>

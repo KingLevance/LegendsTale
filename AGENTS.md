@@ -80,14 +80,28 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   A third book (Rend Reality, Genesis, Crescent Gale, Pyre Beast, Skyfall Spiral, Twin Thunderfangs, Hundredfold
   Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs) is in `src/world/spells3.ts`; add new spells there, after the
   second book's thirty-two (the test slices the books by position).
+- Great spells (the last five above) aren't Acts: each is a cutaway in `src/world/spellcuts.ts`, registered with
+  `defineMove` under the spell's id. `castSpell` looks for `cutDef(spell.id)` first and, finding one, plays it through
+  `beginCut(..., spell = true)` like a special move (the banner says GREAT SPELL; the surge meter is untouched). A big
+  spell copied from a reference clip belongs here: seen from the gameplay camera, behind the caster, it reads as small
+  and cheap however much is drawn. Watch a reference at 2 frames a second or better before scripting it, shot by shot.
+- A cutaway's camera is lifted (`CutStage.aim`) until its line to what it's on clears the ground between, so low
+  shots on rolling ground aren't all hillside. Flat `floor` cards still get buried in dips: for anything wide on the
+  ground use the `pool` prop (it follows `terrain.at`, set each frame in `cutscene.ts`) or many small cards. A `bolt`
+  seen end-on is a white rectangle: shoot along-the-beam moments from the side.
+- Giant props are in `src/world/props3.ts`: `giant` (a spirit warrior, the knight model in a ghost shader; `.h` picks
+  its deed: 0 stand, 1 draw, 2 loose, 3 raise, 4 chop, 5 thrust), `eye` (`.h` 0 shut to 1 open), `behemoth` (`.h` fans
+  its tails), `serpent` (a dragon along a Bezier from the prop's start to its head; the head is about 7 × r long, so
+  keep the lens 15 or more away) and `pool`. Don't put the camera inside a `cloud` prop: the frame goes white.
+- Flight: `Input.jumpHeld` (the jump button or Space held). With the Demon Sword (`winged` in `stepPlayer`), holding
+  jump in the air climbs at `FLY_RISE` to `FLY_CEILING` above the ground; letting go glides down at `GLIDE_FALL`.
 - A weapon can name its own special move with `StaffDef.special` (the Demon Sword's `bloodeclipse`), over the one its
   kind and element would give. The Demon Sword's wings are `crystalWings` in `characters.ts` (`opts.demon`), on the
   chest bone; a +x half is swept back by a positive turn about y. A dark chain prop (lightness under 0.2) is drawn as a
   claw of shadow in a glow of its own hue, not paled to white. The `beast` prop (props2.ts) is Pyre Beast's flame
   creature; a spell's camera is the player's, behind them, so anything big a spell raises beside the caster should
-  stand well out to the side and a little ahead, or only its back is seen. Other big props: `titan` (Colossus), `serpent`
-  (a Bezier chain of balls with a head: Tidewyrm, Skyfang Drake), `bow` (Heavenpiercer's giant bow) and `planet` (Gravemoon's
-  rock moon assembling as h goes 0 to 1). Each prop is its own draw calls: keep a spell under ~130 at its peak.
+  stand well out to the side and a little ahead, or only its back is seen. Other big props: `planet` (Gravemoon's
+  rock moon assembling as h goes 0 to 1); `titan` and `bow` are no longer used by any script. Each prop is its own draw calls: keep a spell under ~130 at its peak.
 - Soldiers' fights are exchanges (see `openAttack`, `foresee`, `strike` and `answer` in `sim.ts`): what the one struck
   at will do (take it, parry, hop back) is settled as the blow starts (`fate`), so both can act it out; blows chain
   (`chain`, `swing`), a heavy one floors (`down`), and nobody starts a swing into one already coming at him. The

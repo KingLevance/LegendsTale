@@ -59,7 +59,7 @@ export interface HudSnapshot {
   /** The special move: how full its meter is (ready at 1), its name, and while it plays, its cutaway's count. */
   surge: number;
   special: string;
-  cut: { key: number; name: string; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
+  cut: { key: number; name: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
 }
 
 /** Where a point in the world lands on screen (0..1 across and down), or null if it's behind the camera. */
@@ -254,7 +254,7 @@ export class WorldRuntime {
     const i = this.input;
     if (this.paused) {
       i.moveX = i.moveY = 0;
-      i.cast = i.jump = i.blink = i.interact = false;
+      i.cast = i.jump = i.jumpHeld = i.blink = i.interact = false;
       i.spells.fill(false);
       return;
     }
@@ -378,7 +378,7 @@ export class WorldRuntime {
       intro: p.travel?.kind === 'drop' && p.travel.intro !== undefined && (p.travel.spin === undefined || p.travel.spin < 1),
       surge: Math.floor(p.surge * 50) / 50,
       special: b ? (cutDef(specialFor(this.loadout))?.name ?? '') : '',
-      cut: ((c) => (c ? { key: c.key, name: c.name, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
+      cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }
 }

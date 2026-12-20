@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { CutProp, PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
 import { modelNow } from './models';
+import { lookFor3 } from './props3';
 
 export interface Look {
   obj: THREE.Object3D;
@@ -60,10 +61,9 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (isArm(kind)) return great(kind, lent);
   if (kind === 'beast') return beast(lent);
   if (kind === 'titan') return titan();
-  if (kind === 'serpent') return serpent();
   if (kind === 'bow') return bigBow(lent);
   if (kind === 'planet') return planet();
-  return null;
+  return lookFor3(kind, lent);
 }
 
 /** A chain from (x,y,z) to (tx,ty,tz): links `r` long, alternately turned, hanging slack by `h` and never quite still. */
@@ -452,86 +452,6 @@ function titan(): Look {
   };
 }
 
-const COILS = 30;
-const BALL = new THREE.SphereGeometry(1, 10, 7);
-const SNOUT = new THREE.ConeGeometry(0.55, 1.5, 6).rotateX(Math.PI / 2).translate(0, 0, 0.9);
-const HORN = new THREE.ConeGeometry(0.16, 1.4, 5).translate(0, 0.7, 0);
-/** A serpent dragon: a string of balls along an arc from tail to head, fattest just behind the head, and a head with a
-    snout, horns swept back and eyes, all of it a deep heart in a bright skin. */
-function serpent(): Look {
-  const g = new THREE.Group();
-  const heartMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false, fog: false });
-  const skinMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-  const hearts = new THREE.InstancedMesh(BALL, heartMat, COILS);
-  const skins = new THREE.InstancedMesh(BALL, skinMat, COILS);
-  hearts.frustumCulled = skins.frustumCulled = false;
-  skins.renderOrder = 5;
-  const head = new THREE.Group();
-  const skull = new THREE.Mesh(BALL, heartMat);
-  skull.scale.set(1, 0.8, 1.2);
-  const snout = new THREE.Mesh(SNOUT, heartMat);
-  const glow = new THREE.Mesh(BALL, skinMat);
-  glow.scale.set(1.5, 1.2, 2.2);
-  glow.position.z = 0.5;
-  const horns = [1, -1].map((s) => {
-    const h = new THREE.Mesh(HORN, skinMat);
-    h.position.set(s * 0.45, 0.5, -0.2);
-    h.rotation.set(-1.1, 0, -s * 0.4);
-    return h;
-  });
-  const eyeMat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false, transparent: true });
-  const eyes = [1, -1].map((s) => {
-    const e = new THREE.Mesh(BALL, eyeMat);
-    e.scale.setScalar(0.16);
-    e.position.set(s * 0.42, 0.28, 0.55);
-    return e;
-  });
-  head.add(skull, snout, glow, ...horns, ...eyes);
-  g.add(hearts, skins, head);
-  const at = (k: number, pr: CutProp, t: number, out: THREE.Vector3) => {
-    // (A curve from tail to head thrown up `h` in the middle, and a wave running down it.)
-    const u = 1 - k;
-    const mx = (pr.x + pr.tx) / 2;
-    const mz = (pr.z + pr.tz) / 2;
-    const my = Math.max(pr.y, pr.ty) + pr.h;
-    out.set(u * u * pr.x + 2 * u * k * mx + k * k * pr.tx, u * u * pr.y + 2 * u * k * my + k * k * pr.ty, u * u * pr.z + 2 * u * k * mz + k * k * pr.tz);
-    const dx = pr.tx - pr.x;
-    const dz = pr.tz - pr.z;
-    const len = Math.hypot(dx, dz) || 1;
-    const wave = Math.sin(k * 9 - t * 7) * pr.r * 1.4 * Math.sin(k * Math.PI);
-    out.x += (dz / len) * wave;
-    out.z -= (dx / len) * wave;
-    out.y += Math.cos(k * 7 - t * 5) * pr.r * 0.6 * Math.sin(k * Math.PI);
-    return out;
-  };
-  return {
-    obj: g,
-    pose(pr, t) {
-      for (let i = 0; i < COILS; i++) {
-        const k = i / (COILS - 1);
-        at(k, pr, t, v1);
-        const w = pr.r * (0.3 + 0.75 * Math.sin(Math.min(1, k * 1.15) * Math.PI * 0.5)) * (k > 0.93 ? 0.85 : 1);
-        m4.compose(v1, q1.identity(), one.set(w, w, w));
-        hearts.setMatrixAt(i, m4);
-        m4.compose(v1, q1, one.set(w * 1.3, w * 1.3, w * 1.3));
-        skins.setMatrixAt(i, m4);
-      }
-      hearts.instanceMatrix.needsUpdate = skins.instanceMatrix.needsUpdate = true;
-      at(1, pr, t, v1);
-      at(0.97, pr, t, v2);
-      v3.subVectors(v1, v2).normalize();
-      head.position.copy(v1);
-      head.quaternion.setFromUnitVectors(v4.set(0, 0, 1), v3);
-      head.scale.setScalar(pr.r * 1.35);
-      heartMat.color.set(pr.color).lerp(WHITE, 0.2 + 0.1 * Math.sin(t * 13));
-      heartMat.opacity = pr.a * 0.75;
-      skinMat.color.set(pr.color).lerp(WHITE, 0.5);
-      skinMat.opacity = pr.a * 0.4;
-      eyeMat.opacity = pr.a;
-    },
-  };
-}
-
 /** The bow from the weapons pack grown huge and made of light: standing on end with its grip at (x,y,z), its belly
     toward (tx,tz). (As modelled it lies along x, its limbs swept back toward -z.) */
 function bigBow(lent: Lent): Look {
@@ -597,7 +517,7 @@ const SPOTS = Array.from({ length: CHUNKS }, (_, i) => {
     it, all of it turning slowly, light in the cracks. */
 function planet(): Look {
   const g = new THREE.Group();
-  const stone = new THREE.MeshLambertMaterial({ color: '#6e5e4c', emissive: '#000000', flatShading: true, transparent: true });
+  const stone = new THREE.MeshLambertMaterial({ color: '#77706a', emissive: '#000000', flatShading: true, transparent: true });
   const core = new THREE.Mesh(MOON_CORE, stone);
   const chunks = new THREE.InstancedMesh(CHUNK, stone, CHUNKS);
   chunks.frustumCulled = false;

@@ -9,6 +9,7 @@ import { emptyFeel } from './cutaway';
 import { CardSprite, FxCards } from './fxkit';
 import type { Glow, Lighting } from './lighting';
 import { lookFor } from './props2';
+import { terrain } from './props3';
 import type { Sim } from './sim';
 import type { Bolts, Particles } from './vfx';
 
@@ -298,6 +299,7 @@ export class CutStage {
     const c = sim.cut;
     const glows: Glow[] = [];
     if (c) this.cut = c;
+    terrain.at = (x, z) => sim.arena.heightAt(x, z);
     // Props: the special move's, every spell's, and the spells' missiles in flight (`extra`).
     for (const list of this.pool.values()) for (const look of list) look.obj.visible = false;
     this.used.clear();
@@ -320,6 +322,7 @@ export class CutStage {
       else if (pr.kind === 'void') glows.push({ x: pr.x, y: pr.y, z: pr.z, color: pr.color, power: 14 * pr.a, reach: 12 });
       else if (pr.kind === 'beast') glows.push({ x: pr.x, y: pr.y + pr.r * 0.6, z: pr.z, color: pr.color, power: 40 * pr.a, reach: 14 + pr.r * 1.5 });
       else if (pr.kind === 'titan') glows.push({ x: pr.x, y: pr.y + pr.r * 0.8, z: pr.z, color: pr.color, power: 16 * pr.a, reach: 10 + pr.r });
+      else if (pr.kind === 'giant') glows.push({ x: pr.x, y: pr.y + pr.r * 0.6, z: pr.z, color: pr.color, power: 30 * pr.a, reach: 12 + pr.r });
       else if (pr.kind === 'planet') glows.push({ x: pr.x, y: pr.y, z: pr.z, color: pr.color, power: 18 * pr.a * pr.h, reach: 12 + pr.r * 2 });
       else if (pr.kind === 'serpent' || pr.kind === 'bow') glows.push({ x: pr.tx, y: pr.ty, z: pr.tz, color: pr.color, power: 34 * pr.a, reach: 16 + pr.r * 3 });
       else if (pr.kind === 'pillar') glows.push({ x: pr.x, y: pr.y + pr.h * 0.4, z: pr.z, color: pr.color, power: 34 * pr.a, reach: 10 + pr.h });
@@ -407,7 +410,15 @@ export class CutStage {
       const cp = Math.cos(s.pitch);
       const x = s.x + Math.sin(s.yaw) * cp * s.d;
       const z = s.z + Math.cos(s.yaw) * cp * s.d;
-      const y = Math.max(s.y + Math.sin(s.pitch) * s.d, sim.arena.heightAt(x, z) + 0.35);
+      let y = Math.max(s.y + Math.sin(s.pitch) * s.d, sim.arena.heightAt(x, z) + 0.35);
+      // Nor behind a rise between it and what it's on: on rolling ground a low shot would be all hillside.
+      const y0 = y;
+      for (let i = 1; i <= 6; i++) {
+        const k = i / 8;
+        const need = (sim.arena.heightAt(x + (s.x - x) * k, z + (s.z - z) * k) - s.y * k) / (1 - k) + 0.5;
+        if (need > y) y = need;
+      }
+      y = Math.min(y, y0 + 12);
       camera.position.set(x, y, z);
       camera.up.copy(UP);
       camera.lookAt(s.x, s.y, s.z);

@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { SPELLS } from '../../engine/content';
 import { battleStats } from '../../engine/game';
 import type { Loadout, SpellId } from '../../engine/types';
-import { actDef } from '../cutaway';
+import { actDef, cutDef } from '../cutaway';
 import { makeInput } from '../input';
 import { makeBattleSim, Sim, step } from '../sim';
 
@@ -26,7 +26,7 @@ function knot(dist: number, n = 5) {
   return { sim, foes };
 }
 /** Cast the spell in the first slot once and let it play out. */
-function cast(sim: Sim, id: SpellId, seconds = (actDef(id)?.dur ?? 1) + 2.5, each?: () => void) {
+function cast(sim: Sim, id: SpellId, seconds = (cutDef(id)?.dur ?? actDef(id)?.dur ?? 1) + 2.5, each?: () => void) {
   const input = makeInput();
   sim.player.mana = 999;
   input.spells[0] = true;
@@ -39,7 +39,7 @@ const taken = (foes: { hp: number }[]) => foes.reduce((s, u) => s + (1e5 - u.hp)
 
 describe('the spells', () => {
   it('every spell is a show of its own', () => {
-    for (const id of ALL) expect(actDef(id)).toBeTruthy();
+    for (const id of ALL) expect(actDef(id) ?? cutDef(id)).toBeTruthy();
     expect(new Set(ALL.map((id) => SPELLS[id].name)).size).toBe(ALL.length);
   });
 
