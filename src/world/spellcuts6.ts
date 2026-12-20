@@ -1,8 +1,8 @@
 /* The great spells, second telling (see spellcuts3.ts): Skyfall Spiral, Twin Thunderfangs and Genesis, each a scene
    of this game's own making with the caster in it throughout. */
-import { act, apart,
+import { act, apart, tumble,
   beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, vx, vz, X, Z } from './cutaway';
-import { defineMove, gy, hitFx, wham } from './moves';
+import { defineMove, gy, hitFx, shock, wham } from './moves';
 import { floor, jolt } from './spells';
 
 const TAU = Math.PI * 2;
@@ -393,22 +393,29 @@ function thunderfang() {
   const aZ = fz - cz * 1.4;
   const lX = fx - sx * 0.8; // where they come down
   const lZ = fz - cz * 0.8;
-  const PEAK = 9;
+  const PEAK = 8;
+  const TS = T7 + 0.22; // the slam
   if (t < T1) {
     const k = easeIn(seg(0, T1));
     stand(lerp(c.px + sx * Math.max(0, D - 6), aX, k), lerp(c.pz + cz * Math.max(0, D - 6), aZ, k), c.yaw);
   } else if (t < T6) stand(aX, aZ, c.yaw);
   else if (t < T7) {
-    const k = easeOut(seg(T6, T7));
-    stand(lerp(aX, lX, k), lerp(aZ, lZ, k), c.yaw, PEAK * k);
-  } else if (t < T8) stand(lX, lZ, c.yaw, PEAK * (1 - easeIn(seg(T7, T8))));
-  else stand(lX, lZ, c.yaw);
+    // Up fast, a flip at the top, hung there a moment while the storm charges the blades.
+    const k = easeOut(seg(T6, T6 + 0.35));
+    stand(lerp(aX, lX, k), lerp(aZ, lZ, k), c.yaw, PEAK * k + 0.5 * seg(T6 + 0.35, T7));
+    tumble(-sm(seg(T6 + 0.08, T6 + 0.55)) * TAU);
+  } else if (t < TS) {
+    // Straight down like a dropped stone, pitched forward over the blades.
+    stand(lX, lZ, c.yaw, (PEAK + 0.5) * (1 - easeIn(seg(T7, TS))));
+    tumble(0.45);
+  } else stand(lX, lZ, c.yaw);
   const px = st.p.x;
   const pz = st.p.z;
   // The foe: held in the storm, then out of the smoke at T10.
   each((v, i) => {
     if (t >= T10) return;
-    hold(v, v.hx, v.hy + (t > T3 ? 0.4 + 0.15 * Math.sin(t * 40 + i) : 0), v.hz, false, 0);
+    const pop = t > T8 ? 1.4 * easeOut(seg(T8, T8 + 0.3)) * (1 - easeIn(seg(T9 + 0.6, T10))) : 0;
+    hold(v, v.hx, v.hy + pop + (t > T3 ? 0.4 + 0.15 * Math.sin(t * 40 + i) : 0), v.hz, false, 0);
   });
   // The blades in both hands, all the way through.
   const hands = [-1, 1].map((s) => ({ x: px + sx * 0.35 + qx * 0.4 * s, y: up(0.55), z: pz + cz * 0.35 + qz * 0.4 * s }));
@@ -472,30 +479,81 @@ function thunderfang() {
     flash(0.3);
     sound('thunder', fx, fz, 140, 1);
   }
-  // 3.0: the leap, a zigzag web of lightning beside them; 3.67 the dive.
+  // 3.0: the leap and the flip; at the top a bolt drops out of the cloud into the blades and they blaze.
   if (on(T6)) {
     act('Jump_Start', 0.3, true);
+    lines(0.5);
     sound('dive', px, pz, 100, 1);
   }
-  if (on(T6 + 0.3)) act('Jump_Idle', 1.3, true);
-  if (t > T6 && t < T8) {
-    const cxw = fx + qx * 3;
-    const czw = fz + qz * 3;
-    // (A row of strikes out of the cloud into the ground: every one of them comes from somewhere and lands somewhere.)
-    const j = Math.floor(t * 15);
-    for (let i = 0; i < 6; i++) {
-      if (j % 3 !== i % 3) continue;
-      const k = (i + 0.5) / 6;
-      const x = cxw - sx * 6 + sx * 12 * k;
-      const z = czw - cz * 6 + cz * 12 * k;
-      bolt(x + (rnd(i + j, 16) - 0.5) * 6, gF + 23, z + (rnd(i + j, 17) - 0.5) * 6, x, ground(x, z), z, 0.1, 0.1, '#ffffff');
-      card({ tile: 'flare', x, y: ground(x, z) + 0.4, z, size: 1.4, life: 0.08, face: 'camera', color: '#cfe4ff', hot: 1 });
+  if (on(T6 + 0.3)) act('Jump_Idle', 0.6, true);
+  if (t > T6 + 0.5 && t < TS) {
+    const i = Math.floor(t * 30);
+    for (const h of hands) {
+      if (i % 2 === 0) bolt(h.x + (rnd(i, 16) - 0.5) * 3, gF + 24, h.z + (rnd(i, 17) - 0.5) * 3, h.x, h.y, h.z, 0.14, 0.06, i % 4 ? '#ffffff' : BOLT_BLUE);
+      card({ tile: 'flare', x: h.x, y: h.y, z: h.z, size: 1.8, life: 0.06, face: 'camera', color: '#cfe4ff', hot: 1 });
     }
+    light(px, up(0.6), pz, 4, 10, 0.08, STORM_BLUE);
   }
-  if (on(T7)) {
-    act('Dualwield_Melee_Attack_Chop', 0.9, true);
-    lines(0.6);
+  if (on(T6 + 0.5)) sound('cast_lightning', px, pz, 120, 1);
+  // 3.67: the dive, a white trail up behind them; 3.89: they slam down blades first.
+  if (on(T7 - 0.05)) act('Dualwield_Melee_Attack_Chop', 0.5, true);
+  if (t > T7 && t < TS + 0.15) {
+    const top = st.p.y + PEAK + 0.5;
+    streak(px, top, pz, px, Math.min(top, up(0.9)), pz, 0.5, 0.12, '#ffffff');
+    streak(px, top, pz, px, Math.min(top, up(0.9)), pz, 1.2, 0.12, BOLT_BLUE);
   }
+  // The field: from the slam, lightning runs out over the ground in every direction, and the ground crackles.
+  const R = 14 * easeOut(seg(TS, TS + 0.6));
+  const field = t > TS && t < T10 ? 1 - seg(T9 + 0.6, T10) : 0;
+  if (on(TS)) {
+    wham(1.4, BOLT_BLUE);
+    shake(1.6);
+    crater(lX, lZ, 3.5);
+    shock(lX, lZ, 16, 0.5, 0, BOLT_BLUE);
+    shock(lX, lZ, 28, 0.8, 0.1, '#cfe4ff');
+    hitFx(lX, gF + 0.6, lZ, 3, BOLT_BLUE);
+    sparks(lX, gF + 0.4, lZ, 40, 12, { life: 0.7, size: 0.35, color: '#ffffff', fadeTo: BOLT_BLUE, drag: 3 });
+    each((v) => chip(v, 0.12));
+    sound('slam', lX, lZ, 120, 1);
+    sound('thunder', lX, lZ, 140, 1);
+  }
+  if (field > 0) {
+    const i = Math.floor(t * 20);
+    if (i % 2 === 0) for (let b = 0; b < 9; b++) {
+      // A branch along the ground, out from the slam to the edge of the field.
+      const a = (b / 9) * TAU + rnd(i, b + 20) * 0.6;
+      // (In short hops that follow the lie of the land, so it never runs into a hill.)
+      const reach = R * (0.75 + 0.25 * rnd(i, b + 40));
+      let x0 = lX;
+      let z0 = lZ;
+      for (let h = 1; h <= 4; h++) {
+        const r = (reach * h) / 4;
+        const w = a + 0.25 * Math.sin(h * 2.1 + b + i);
+        const x1 = lX + Math.cos(w) * r;
+        const z1 = lZ + Math.sin(w) * r;
+        bolt(x0, ground(x0, z0) + 0.3, z0, x1, ground(x1, z1) + 0.3, z1, (0.26 - h * 0.04) * field, 0.1, b % 3 ? '#cfe4ff' : '#ffffff');
+        x0 = x1;
+        z0 = z1;
+      }
+    }
+    if (i % 3 === 0) floor('ripples', lX, lZ, R * 2, 0.15, { color: BOLT_BLUE, hot: 0.9 * field });
+    beats(TS, T10, 40, (j) => {
+      const a = rnd(j, 50) * TAU;
+      const r = R * Math.sqrt(rnd(j, 51));
+      jolt(lX + Math.cos(a) * r, ground(lX + Math.cos(a) * r, lZ + Math.sin(a) * r) + 0.4, lZ + Math.sin(a) * r, 1.3, j);
+    });
+    light(lX, gF + 1, lZ, 6 * field, R + 4, 0.08, STORM_BLUE);
+  }
+  // 4.6: the sky answers. The great bolt comes down onto the blades, and the field erupts in columns up into the cloud.
+  if (t > T8 && t < T8 + 0.7) beats(T8, T8 + 0.7, 16, (j) => {
+    const a = (j / 16) * TAU * 2.3;
+    const r = 3 + (j % 4) * 3;
+    const x = lX + Math.cos(a) * r;
+    const z = lZ + Math.sin(a) * r;
+    bolt(x, ground(x, z), z, x + (rnd(j, 60) - 0.5) * 4, gF + 24, z + (rnd(j, 61) - 0.5) * 4, 0.3, 0.25, j % 2 ? '#ffffff' : BOLT_BLUE);
+    card({ tile: 'flare', x, y: ground(x, z) + 0.5, z, size: 3, life: 0.2, face: 'camera', color: '#cfe4ff', hot: 1 });
+    floor('ring', x, z, 2.5, 0.5, { grow: 1.5, color: BOLT_BLUE, hot: 0.8 });
+  });
   // 4.6: the great forked bolt; it stands while the dust rolls out.
   if (on(T8)) {
     flash(0.8);
@@ -532,10 +590,6 @@ function thunderfang() {
     sparks(fx, gF + 0.6, fz, 20, 6, { life: 1, size: 0.4, color: '#ffb060', fadeTo: '#ff5020', gravity: 6, drag: 1 });
     sound('hit_heavy', fx, fz, 100, 1);
   }
-  if (on(T8)) {
-    act('Jump_Land', 0.6, true);
-    sound('slam', px, pz, 80, 0.8);
-  }
   if (on(T10 + 0.2)) act('Idle', 1, true);
   // The shots.
   if (t < T1) {
@@ -549,11 +603,12 @@ function thunderfang() {
   } else if (t < T6) {
     camAt(fx - sx * 10 - qx * 4, gF + 2, fz - cz * 10 - qz * 4, fx + qx * 2, gF + 8, fz + qz * 2, 0);
   } else if (t < T7) {
-    // Beside the caster as they go up, the web of strikes behind them.
-    camAt(px - qx * 4.5 - sx * 1.5, up(0.6), pz - qz * 4.5 - cz * 1.5, px + qx * 2, up(0.4), pz + qz * 2, -6);
+    // From the ground, looking up: the leap, the flip against the storm, the blades taking the lightning.
+    camAt(lX - sx * 5 + qx * 4, gF + 1, lZ - cz * 5 + qz * 4, px, up(0.5), pz, -6, 0.08);
   } else if (t < T8) {
-    // From the ground, looking up: they come down out of the storm, fangs first.
-    camAt(fx - sx * 7 + qx * 5, gF + 1.2, fz - cz * 7 + qz * 5, px, up(0.4), pz, 6, 0.1);
+    // Wide and a little high: they drop out of the sky, slam down, and the field races out across the ground.
+    const k = sm(seg(T7, T8));
+    camAt(lX - sx * lerp(8, 9, k) + qx * lerp(6, 7, k), gF + lerp(3, 6, k), lZ - cz * lerp(8, 9, k) + qz * lerp(6, 7, k), lX, gF + lerp(3, 0.3, k), lZ, 2);
   } else if (t < T10) {
     camAt(fx - sx * 16 + qx * 4, gF + 3, fz - cz * 16 + qz * 4, fx, gF + 6, fz, -4);
   } else {
