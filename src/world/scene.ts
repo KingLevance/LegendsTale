@@ -668,6 +668,14 @@ export class WorldScene {
       this.spin = props.spin;
       this.hubPortal = props.portal;
       this.scene.add(props.group, buildObstacles(arena.obstacles, arena.heightAt, arena.biome).group);
+      if (arena.yard) {
+        // The training yard's sanded floor.
+        const y = arena.yard;
+        const sand = new THREE.Mesh(new THREE.CircleGeometry(y.r + 0.7, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#d8bf8c', roughness: 1 }));
+        sand.position.set(y.x, 0.03, y.z);
+        sand.receiveShadow = true;
+        this.scene.add(sand);
+      }
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {
         const body = this.makeBody('mage', { dye: s.color, tip: '#ffe27a', seed: i * 0.37 }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));

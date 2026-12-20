@@ -7,7 +7,7 @@ import type { Station } from './arena';
 import { makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
-import { aimTarget, depart, deploy, lockedUnit, makeBattleSim, makeHubSim, setLock, Sim, specialFor, step, Unit } from './sim';
+import { aimTarget, depart, deploy, inYard, lockedUnit, makeBattleSim, makeHubSim, setLock, Sim, specialFor, step, Unit } from './sim';
 
 export type Mode = { kind: 'hub' } | { kind: 'battle'; contract: string; seed: number };
 
@@ -20,6 +20,8 @@ export function togglePerf() {
 export const perfOn = () => perfShown;
 
 export interface HudSnapshot {
+  /** In Magacia's training yard. */
+  yard: boolean;
   /** The frame-rate readout, when it's switched on. */
   perf: string | null;
   hp: number;
@@ -377,7 +379,8 @@ export class WorldRuntime {
       lit: p.lit,
       intro: p.travel?.kind === 'drop' && p.travel.intro !== undefined && (p.travel.spin === undefined || p.travel.spin < 1),
       surge: Math.floor(p.surge * 50) / 50,
-      special: b ? (cutDef(specialFor(this.loadout))?.name ?? '') : '',
+      special: b || inYard(this.sim) ? (cutDef(specialFor(this.loadout))?.name ?? '') : '',
+      yard: inYard(this.sim),
       cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }

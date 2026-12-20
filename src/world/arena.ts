@@ -93,6 +93,8 @@ export interface Arena {
   stations: Station[];
   /** Magacia: the guild's portal beside the contract board (its middle, and which way it faces). */
   portal?: { x: number; y: number; z: number; yaw: number };
+  /** Magacia: the training yard (dummies to hit; in it, your special is always ready and spells cost nothing). */
+  yard?: { x: number; z: number; r: number };
 }
 
 /** Where the portal stands beside the contract board, in the board's own frame (art.ts builds it there). */
@@ -127,11 +129,19 @@ export function makeHub(): Arena {
     const d = 26 + r() * 3;
     obstacles.push({ kind: i % 2 ? 'tree' : 'crystal', x: Math.sin(a) * d, z: Math.cos(a) * d, r: 0.7, h: 4, rot: r() * 6, s: 0.8 + r() * 0.4 });
   }
+  // The training yard, between the arms shop and the tailor's: a sanded ring fenced with posts, open to the plaza.
+  const yard = { x: -13, z: 13, r: 6.5 };
+  const open = Math.atan2(-yard.x, -yard.z);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    if (Math.abs(Math.atan2(Math.sin(a - open), Math.cos(a - open))) < 0.55) continue;
+    obstacles.push({ kind: 'pillar', x: yard.x + Math.sin(a) * (yard.r + 0.4), z: yard.z + Math.cos(a) * (yard.r + 0.4), r: 0.3, h: 1.3, rot: a, s: 0.26 });
+  }
   const board = obstacles.find((o) => o.kind === 'board')!;
   const c = Math.cos(board.rot);
   const sn = Math.sin(board.rot);
   const portal = { x: board.x + PORTAL_AT.x * c + PORTAL_AT.z * sn, y: PORTAL_AT.y, z: board.z - PORTAL_AT.x * sn + PORTAL_AT.z * c, yaw: board.rot };
-  return { kind: 'hub', biome: 'city', halfX: R, halfZ: R, round: true, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 8 }, { x: 0, z: 8 }], points: [], stations, portal };
+  return { kind: 'hub', biome: 'city', halfX: R, halfZ: R, round: true, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 8 }, { x: 0, z: 8 }], points: [], stations, portal, yard };
 }
 
 const COVER: Record<Biome, ObstacleKind[]> = {

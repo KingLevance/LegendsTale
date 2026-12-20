@@ -64,7 +64,11 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe }: { state: Game
         </View>
       </View>
       <View pointerEvents="box-none" style={styles.bottomCenter}>
-        {hud.near ? (
+        {hud.yard ? (
+          <Text style={styles.hint} pointerEvents="none">
+            Training yard · special always ready · no spell cooldowns
+          </Text>
+        ) : hud.near ? (
           <Pressable onPress={onTalk} style={styles.talk} accessibilityRole="button" accessibilityLabel={`Visit ${hud.near.name}`}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Icon name={STATION_ICON[hud.near.id]} size={26} />

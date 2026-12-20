@@ -240,6 +240,8 @@ export interface Unit {
   flash: number;
   /** Seconds left frozen solid (drawn in ice; it does nothing till it thaws). */
   frozen?: number;
+  /** A training dummy in Magacia's yard: where it stands (it walks back there, and gets up again there). */
+  home?: { x: number; z: number };
   /** When stuck on something, step sideways for a moment. */
   sidestep: number;
   sideDir: number;
@@ -488,7 +490,63 @@ const present = (p: Player) => p.down === 0 && !p.travel;
 export function makeHubSim(stats: BattleStats): Sim {
   const arena = makeHub();
   const gate: Gate | null = arena.portal ? { ...arena.portal, sky: false, power: 0, closing: false } : null;
-  return { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(1), nextId: 1, menace: 0, witness: null };
+  const sim: Sim = { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(1), nextId: 1, menace: 0, witness: null };
+  // The training yard's dummies: a Champion in the middle, soldiers and an archer round it.
+  const y = arena.yard;
+  if (y) {
+    const kinds: UnitKind[] = ['brute', 'soldier', 'soldier', 'archer', 'soldier'];
+    kinds.forEach((kind, i) => {
+      const a = i === 0 ? 0 : (i / 4) * Math.PI * 2 + 0.4;
+      const d = i === 0 ? 0 : 3.4;
+      const u = spawnUnit(sim, 1, kind, y.x + Math.sin(a) * d, y.z + Math.cos(a) * d, 1);
+      u.home = { x: u.x, z: u.z };
+      u.yaw = Math.atan2(-y.x, -y.z);
+    });
+  }
+  return sim;
+}
+
+/** Standing in Magacia's training yard. */
+export function inYard(sim: Sim): boolean {
+  const y = sim.arena.yard;
+  return !!y && !sim.battle && Math.hypot(sim.player.x - y.x, sim.player.z - y.z) < y.r + 0.5;
+}
+
+/** A training dummy: takes what it's given, goes flying, falls, gets up, walks back to its spot; never fights. */
+function stepDummy(sim: Sim, u: Unit, dt: number) {
+  u.flash = Math.max(0, u.flash - dt);
+  u.slow = Math.max(0, u.slow - dt);
+  if (u.frozen) u.frozen = Math.max(0, u.frozen - dt);
+  u.moving = false;
+  if (fly(sim, u, dt)) return;
+  const home = u.home!;
+  if (u.state === 'dead') {
+    u.timer = Math.min(u.timer, 2) - dt;
+    if (u.timer <= 0) Object.assign(u, { x: home.x, z: home.z, hp: u.maxHp, state: 'move', timer: 0, burn: 0, down: 0, stun: 0, slow: 0 });
+    u.y = sim.arena.heightAt(u.x, u.z);
+    return;
+  }
+  if (u.burn > 0) {
+    u.burn -= dt;
+    damageUnit(sim, u, u.burnDps * dt, true, 'arcane', true);
+    if ((u.state as UnitState) === 'dead') return;
+  }
+  if (u.down > 0) u.down -= dt;
+  else if (u.stun > 0) u.stun -= dt;
+  else {
+    const dx = home.x - u.x;
+    const dz = home.z - u.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.3) {
+      const s = Math.min(d, u.def.speed * 0.6 * dt);
+      u.x += (dx / d) * s;
+      u.z += (dz / d) * s;
+      u.yaw = Math.atan2(dx, dz);
+      u.moving = true;
+    } else u.yaw = Math.atan2(sim.player.x - u.x, sim.player.z - u.z);
+  }
+  u.y = sim.arena.heightAt(u.x, u.z);
+  u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.08 * dt);
 }
 
 /** The cover near a spot, looked up rather than searched for: with hundreds on the field, checking every soldier
@@ -1363,7 +1421,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   surgeRate = (SPECIALS_READY ? 3 : 1) / (stats.power * SURGE_DAMAGE);
   if (input.special) {
     input.special = false;
-    if (sim.battle && !sim.battle.result && p.surge >= 1 && startCut(sim, stats, loadout, input.camYaw)) return [];
+    if ((sim.battle ? !sim.battle.result : inYard(sim)) && p.surge >= 1 && startCut(sim, stats, loadout, input.camYaw)) return [];
   }
 
   // Mana comes back on its own, except while the sword's lit: that drinks it instead.
@@ -2479,9 +2537,6 @@ function foresee(sim: Sim, u: Unit, t: Unit) {
 }
 
 function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<Unit | 'player', number>, tac: Tactics) {
-  const b = sim.battle!;
-  const p = sim.player;
-  const arena = sim.arena;
   u.flash = Math.max(0, u.flash - dt);
   u.slow = Math.max(0, u.slow - dt);
   if (u.frozen) u.frozen = Math.max(0, u.frozen - dt);
@@ -2491,8 +2546,16 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   u.guard = Math.max(0, u.guard - dt);
   u.cheer = Math.max(0, u.cheer - dt);
   u.moving = false;
-  // Thrown by a special move: up, hanging at the top, and down, carried along; then reeling for a moment.
-  if (u.air > 0 || u.vy > 0) {
+  if (fly(sim, u, dt)) return;
+  stepUnitOnFeet(sim, u, stats, dt, crowd, tac);
+}
+
+/** Thrown by a special move: up, hanging at the top, and down, carried along; then reeling for a moment. (False if on
+ *  the ground.) */
+function fly(sim: Sim, u: Unit, dt: number): boolean {
+  const arena = sim.arena;
+  if (!(u.air > 0 || u.vy > 0)) return false;
+  {
     if (u.hang > 0 && u.vy <= 0) {
       u.hang -= dt;
       u.vy = 0;
@@ -2513,8 +2576,14 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
         } else u.stun = Math.max(u.stun, 0.6);
       }
     }
-    return;
+    return true;
   }
+}
+
+function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<Unit | 'player', number>, tac: Tactics) {
+  const b = sim.battle!;
+  const p = sim.player;
+  const arena = sim.arena;
   if (u.state === 'dead') {
     u.timer -= dt;
     // Fronts send in reinforcements while a side has any left.
@@ -3144,6 +3213,13 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     input.cast = false;
     input.spells.fill(false);
   }
+  if (inYard(sim)) {
+    // The training yard: everything ready, always.
+    p.surge = 1;
+    p.spellCd.fill(0);
+    p.mana = stats.maxMana;
+    p.hp = stats.maxHp;
+  }
   events.push(...stepPlayer(sim, input, stats, loadout, dt));
   stepActs(sim, stats, dt);
   // While you hang in the air on the way in, the fight below all but stops.
@@ -3185,7 +3261,10 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     separate(sim, tac.grid);
     const staged = duel(sim, GATE_OPEN + 0.6);
     if (staged) keepClear(sim, staged, dt);
-  } else sim.grid = undefined;
+  } else {
+    sim.grid = undefined;
+    for (const u of sim.units) if (u.home) stepDummy(sim, u, dt);
+  }
   // A lock lets go when its foe falls or gets too far away.
   if (sim.lock !== null && !lockedUnit(sim)) {
     // ...and when it falls, the lock passes straight on to the nearest foe beside it.
@@ -3402,6 +3481,10 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
       if (held.has(u)) continue;
       stepUnit(sim, u, stats, w, crowd, tac);
     }
+    stepProjectiles(sim, stats, w);
+  } else if (w > 0) {
+    // (The training yard's dummies, thrown about by it.)
+    for (const u of sim.units) if (u.home && !c.victims.some((v) => v.held && v.u === u)) stepDummy(sim, u, w);
     stepProjectiles(sim, stats, w);
   }
   for (const e of sim.effects) e.age += w;
