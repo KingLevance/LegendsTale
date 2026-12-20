@@ -18,10 +18,14 @@ const DUSK = '#0a0a12';
 const dust = (x: number, y: number, z: number, n: number, speed: number) => sparks(x, y, z, n, speed, { life: 1.1, size: 0.3, color: '#d8c8a8', fadeTo: '#5a4a38', gravity: 10, drag: 0.8 });
 
 /**
- * Gravemoon. The staff draws a circle and the circle answers under the foe: slabs of stone stand up round them and
- * lean together into a cairn. The caster walks to it, with a pale moon climbing the sky beyond, and lays a hand on
- * the stone. Then they turn their back and walk away, and behind them the moon comes down, slow and enormous, and
- * sits on the grave. The caster doesn't look round.
+ * Gravemoon, cut to its reference beat for beat (17.5 s). The caster crouches with lightning at the hand, dashes and
+ * strikes white; the foe is thrown back as rocks lift off the ground round them, a white crescent through it. The
+ * caster among floating stones; their face, close. The stones go up in a rush, the foe among them; dark; and from
+ * below, a moon of rock pulled together in the clouds, grit falling off it. From high above it starts to burn as it
+ * falls. The caster, close, lightning running down the arm; it crackles white across the ground. The burning moon
+ * fills the sky with a thread of lightning under it; the caster leaps; their face with lightning in the hand; the
+ * cracked burning surface; the thrust, a burst. Blue cracks run through the moon; it bursts in blue light; seen from
+ * high above, a line of light far below; white. The foe drops out with the stones, and the caster stands.
  */
 function gravemoon() {
   const c = st.c;
@@ -29,116 +33,257 @@ function gravemoon() {
   const g = gy();
   c.color = PALE;
   c.core = BONE;
-  const G1 = 0.9; // the circle drawn
-  const G2 = 1.2; // the slabs
-  const G3 = 2.2; // the walk; the moon rises
-  const G4 = 3.7; // a hand on the stone
-  const G5 = 4.5; // they turn and walk away; it comes down
-  const G6 = 6.0; // it sits on the grave
-  const PEN = 4.2;
+  const G1 = 1.33; // the dash strike: white
+  const G2 = 1.67; // thrown back, the stones lift
+  const G3 = 2.67; // among floating stones
+  const G4 = 3.0; // the face
+  const G5 = 4.0; // the stones go up in a rush
+  const G6 = 4.67; // dark
+  const G7 = 5.0; // the moon in the clouds
+  const G8 = 6.0; // from high: it burns as it falls
+  const G9 = 7.33; // lightning down the arm
+  const G10 = 8.33; // crackling over the ground
+  const G11 = 9.33; // the moon fills the sky
+  const G12 = 10.67; // the leap
+  const G13 = 11.0; // the face, lightning in the hand
+  const G14 = 11.67; // the cracked surface
+  const G15 = 12.0; // the thrust: a burst
+  const G16 = 12.67; // blue cracks run through it
+  const G17 = 14.0; // it bursts in blue
+  const G18 = 14.67; // from high above
+  const G19 = 15.67; // white
+  const G20 = 16.33; // the foe drops with the stones
+  const G21 = 16.67; // the caster stands
+  const BLUE = '#6ad0ff';
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
-  const D = Math.hypot(c.ax - c.px, c.az - c.pz);
-  const WALK = Math.max(0, D - PEN - 1.6);
-  dark(t < G6 ? 0.78 * sm(seg(0.2, G2)) : 0.78 * (1 - seg(G6 + 0.5, G6 + 1.4)), DUSK);
-  if (t > 0.25 && t < c.dur - 0.4) apart();
-  const w = t < G5 ? sm(seg(G3, G4 - 0.1)) * WALK : WALK - Math.min(WALK, 4.5) * sm(seg(G5 + 0.3, G6 + 0.6));
-  stand(X(w), Z(w), c.yaw + Math.PI * sm(seg(G5, G5 + 0.35)));
+  const qx = cz;
+  const qz = -sx;
+  const f0 = V(0);
+  const fx0 = f0 ? f0.hx : c.ax;
+  const fz0 = f0 ? f0.hz : c.az;
+  const fx = fx0 + sx * 3;
+  const fz = fz0 + cz * 3;
+  const gF = ground(fx, fz);
+  const D = Math.max(4, Math.hypot(fx0 - c.px, fz0 - c.pz));
+  const MR = 13; // the moon
+  const mY = t < G8 ? gF + 36 : gF + lerp(36, MR + 5, easeIn(seg(G8, G15)));
+  const fy = t < G2 ? ground(fx0, fz0) : t < G5 ? gF + 0.6 : t < G20 ? mY : gF + 20 * (1 - easeIn(seg(G20, G21 + 0.3)));
+  dark(t < G19 ? (t > G6 && t < G7 ? 0.97 : 0.35 + 0.3 * seg(G5, G8)) : 0.5 * (1 - seg(G20, c.dur)), DUSK);
+  if (t > 0.2 && t < c.dur - 0.3) apart();
+  solo(f0);
+  slow(t < G19 ? 0.04 : 0.3);
+  // The caster: crouch; the dash; stand; the leap up to the moon; down.
+  const aX = fx0 - sx * 1.5;
+  const aZ = fz0 - cz * 1.5;
+  const dashK = easeIn(seg(1.0, G1));
+  const bx = lerp(c.px + sx * Math.max(0, D - 7), aX, dashK);
+  const bz = lerp(c.pz + cz * Math.max(0, D - 7), aZ, dashK);
+  const leap = t < G12 ? 0 : t < G17 ? (mY - MR - ground(bx, bz) - 1.5) * easeOut(seg(G12, G15)) : (mY - MR - ground(bx, bz) - 1.5) * (1 - easeIn(seg(G17, G21)));
+  stand(t < G12 ? bx : lerp(bx, fx - sx * 2, seg(G12, G15)), t < G12 ? bz : lerp(bz, fz - cz * 2, seg(G12, G15)), c.yaw, Math.max(0, leap));
+  const px = st.p.x;
+  const pz = st.p.z;
+  const thrown = easeOut(seg(G2, G2 + 0.4));
+  each((v, i) => {
+    if (t >= G21) return;
+    if (i === 0) hold(v, lerp(fx0, fx, t < G5 ? thrown : 1), fy, lerp(fz0, fz, t < G5 ? thrown : 1), t > G2, t > G2 ? 1 : 0, t > G7 && t < G20 ? 0 : 1);
+    else hold(v, v.hx, v.hy, v.hz);
+  });
+  const hand = { x: px + sx * 0.45 + qx * 0.3, y: up(0.55), z: pz + cz * 0.45 + qz * 0.3 };
+  // 0–1.33: crouched, lightning at the hand; the dash strike.
   if (on(0)) {
-    act('2H_Melee_Attack_Spin', G1, true);
-    sound('gather', c.px, c.pz, 70, 1);
+    act('Blocking', 1, true);
+    sound('charge', px, pz, 90, 1);
   }
-  if (t < G1) {
-    const a = c.yaw + TAU * seg(0.1, G1);
-    sparks(c.px + Math.sin(a) * 1.5, ground(c.px, c.pz) + 0.1, c.pz + Math.cos(a) * 1.5, 2, 1.5, { life: 0.6, size: 0.22, color: BONE, fadeTo: PALE, gravity: -1, drag: 2 });
+  if (t < G9 + 3 && (t < G1 || (t > G9 && t < G11)) && Math.floor(t * 30) % 2 === 0) {
+    const i = Math.floor(t * 30);
+    const a = rnd(i, 1) * TAU;
+    bolt(hand.x, hand.y, hand.z, hand.x + Math.cos(a) * 0.8, hand.y + (rnd(i, 2) - 0.5) * 0.8, hand.z + Math.sin(a) * 0.8, 0.05, 0.08, '#ffffff');
+    light(hand.x, hand.y, hand.z, 2, 3, 0.08, BLUE);
   }
-  if (on(0.15)) floor('ring', c.px, c.pz, 3.2, G1 + 0.3, { color: PALE, hot: 0.8 });
+  if (t < 1.0 && Math.floor(t * 30) % 2 === 0) card({ tile: 'flame', x: px, y: ground(px, pz), z: pz, size: 1.5, tall: 1.8, life: 0.3, face: 'stand', color: BLUE, hot: 0.8, alpha: 0.8 });
+  if (on(1.0)) {
+    act('Running_B', 0.33, true);
+    lines(0.6);
+    sound('cast_lightning', px, pz, 100, 1);
+  }
   if (on(G1)) {
-    act('Spellcast_Shoot', 0.5, true);
-    floor('heptagram', c.ax, c.az, PEN * 2.6, G6 - G1, { color: PALE, hot: 0.6, spin: 0.25 });
-    shock(c.ax, c.az, PEN * 3, 0.5, 0, PALE, 'ring');
-    sound('shimmer', c.ax, c.az, 100, 1);
+    act('1H_Melee_Attack_Stab', 0.6, true);
+    flash(0.8);
+    jolt(fx0, ground(fx0, fz0) + 1.2, fz0, 1.6, 1);
+    if (f0) chip(f0, 0.12);
+    sound('hit_spell', fx0, fz0, 100, 1);
   }
-  // The slabs, leaning together.
-  const sunk = easeIn(seg(G6, G6 + 0.25));
-  for (let i = 0; i < 8; i++) {
-    const at = G2 + i * 0.09;
-    if (t < at || t > G6 + 0.3) continue;
-    const a = (i / 8) * TAU + 0.2;
-    const x = c.ax + Math.sin(a) * PEN;
-    const z = c.az + Math.cos(a) * PEN;
-    propTo(2 + i, 'crag', x, ground(x, z), z, c.ax, g, c.az, 2.3, 1, CAIRN).h = (7.5 + (i % 2) * 1.5) * easeOut(seg(at, at + 0.25)) * (1 - 0.9 * sunk);
-    if (on(at)) {
-      dust(x, ground(x, z) + 0.4, z, 14, 7);
-      shake(0.35);
-      sound('slam', x, z, 90, 0.7);
-      each((v) => chip(v, 0.025));
+  // 1.67: stones lift off the ground round them, a white crescent through it; they float until the rush.
+  const NS = 8;
+  const stone = (i: number) => {
+    const a = (i / NS) * TAU + rnd(i, 3);
+    const r = 2.5 + rnd(i, 4) * 4;
+    return { x: fx + Math.cos(a) * r, z: fz + Math.sin(a) * r };
+  };
+  if (t > G2 && t < G6) for (let i = 0; i < NS; i++) {
+    const s = stone(i);
+    const lift = 1 + rnd(i, 5) * 2.5 + 0.3 * Math.sin(t * 2 + i);
+    const rush = t > G5 ? 40 * easeIn(seg(G5, G6)) : 0;
+    prop(i, 'rock', s.x, ground(s.x, s.z) + lift * easeOut(seg(G2, G2 + 0.6)) + rush, s.z, 0.6 + rnd(i, 6) * 0.8, 1, CAIRN);
+  }
+  if (t > G2 && t < G2 + 0.5) ribbon(12, fx0, ground(fx0, fz0) + 1.2, fz0, fx0 + qx * 2.2, ground(fx0, fz0) + 2.2, fz0 + qz * 2.2, -3.4 * easeOut(seg(G2, G2 + 0.15)), 0.7, 1 - seg(G2 + 0.2, G2 + 0.5), BONE, sx, 0.3, cz);
+  if (on(G2)) {
+    dust(fx, gF + 0.3, fz, 24, 5);
+    sound('rumble', fx, fz, 110, 1);
+  }
+  if (on(G4)) sound('shimmer', px, pz, 80, 1);
+  if (t > G4 && t < G5) card({ tile: 'glint', x: px + sx * 0.3, y: up(0.75), z: pz + cz * 0.3, size: 0.2, life: 0.06, face: 'camera', color: BLUE, hot: 1 });
+  if (on(G5)) {
+    act('Spellcast_Raise', 1.2, true);
+    sound('cast_wind', fx, fz, 120, 1);
+  }
+  if (t > G5 && t < G6) beats(G5, G6, 30, (i) => {
+    const x = fx + (rnd(i, 7) - 0.5) * 14;
+    const z = fz + (rnd(i, 8) - 0.5) * 14;
+    card({ tile: 'debris', x, y: ground(x, z) + 1, z, size: 0.6 + rnd(i, 9), vy: 30, spin: 5, life: 0.8, color: '#7d705c', body: 1, hot: 0 });
+  });
+  // 5.0: the moon of rock, gathered in the clouds; 6.0 it burns as it falls (and from 12.67 cracks blue).
+  if (t > G7 && t < G17 + 0.15) {
+    if (t < G8) {
+      const pl = prop(8, 'planet', fx, mY, fz, MR * 2, 1, '#ff7a3a');
+      pl.h = 0.6 + 0.4 * seg(G7, G8);
+      pl.ty = mY - MR * 2;
+      prop(9, 'cloud', fx, mY - MR * 0.8, fz, MR * 4, 0.7, '#c8ccd8').h = 0;
+      if (Math.floor(t * 20) % 2 === 0) card({ tile: 'debris', x: fx + (rnd(Math.floor(t * 20), 10) - 0.5) * 12, y: mY - MR, z: fz + (rnd(Math.floor(t * 20), 11) - 0.5) * 12, size: 1, vy: -8, spin: 3, life: 1.2, color: '#5a5040', body: 1, hot: 0 });
+    } else {
+      const heat = 0.12 + 0.2 * seg(G8, G11);
+      const m = prop(8, 'moon', fx, mY, fz, MR * 2, 1, '#ff6a2a');
+      m.h = t > G16 ? heat * (1 - 0.6 * seg(G16, G17)) : heat;
+      m.k = t > G16 ? 0.5 : 0.25;
+      if (t > G11 && Math.floor(t * 20) % 2 === 0) sparks(fx, mY - MR, fz, 4, 5, { life: 1, size: 0.6, color: '#ffb060', fadeTo: '#ff3a10', gravity: 4, drag: 0.5, spread: MR });
+      light(fx, mY - MR, fz, 4 + 4 * heat, 40, 0.08, '#ff7a3a');
     }
   }
-  if (on(G3)) act('Walking_A', G4 - G3, true);
-  // The moon: up over the far side of the field, then down onto the cairn.
-  const MR = 11;
-  if (t >= G3 && t < G6 + 0.5) {
-    const k = sm(seg(G3, G5));
-    const d = easeIn(seg(G5 + 0.2, G6));
-    const mx = c.ax + sx * lerp(26, 0, k * 0.6 + d * 0.4);
-    const mz = c.az + cz * lerp(26, 0, k * 0.6 + d * 0.4);
-    const my = lerp(lerp(g - 4, g + 30, k), g + 7.5 + MR * 0.5, d);
-    prop(0, 'orb', mx, my, mz, MR * (1 + 0.5 * d), (1 - seg(G6 + 0.1, G6 + 0.5)) * clamp01(k * 3), PALE);
-    light(mx, my - MR * 0.5, mz, 4 + 8 * d, 50, 0.08, PALE);
+  if (on(G7)) sound('rumble', fx, fz, 160, 1);
+  if (on(G8)) sound('cast_fire', fx, fz, 160, 1);
+  // 7.33: lightning down the arm; 8.33 it crackles white over the ground.
+  if (on(G9)) {
+    act('Spellcast_Raise', 2, true);
+    sound('cast_lightning', px, pz, 110, 1);
   }
-  if (on(G4)) {
-    act('Interact', G5 - G4, true);
-    light(st.p.x + sx, up(0.6), st.p.z + cz, 6, 10, 0.6, BONE);
-    sparks(st.p.x + sx * 0.9, up(0.62), st.p.z + cz * 0.9, 16, 3, { life: 0.8, size: 0.22, color: BONE, fadeTo: PALE, gravity: -1.5, drag: 1.5 });
-    for (let i = 0; i < 8; i++) card({ tile: 'trace', x: c.ax + Math.sin((i / 8) * TAU + 0.2) * PEN, y: g + 4, z: c.az + Math.cos((i / 8) * TAU + 0.2) * PEN, size: 1.2, tall: 5, life: G6 - G4, face: 'stand', hot: 1, color: BONE, delay: i * 0.06 });
-    sound('shimmer', c.ax, c.az, 100, 1);
-    each((v) => chip(v, 0.05));
+  if (t > G10 && t < G11) beats(G10, G11, 30, (i) => {
+    const a = rnd(i, 12) * TAU;
+    const r = 2 + rnd(i, 13) * 6;
+    const gy0 = ground(px, pz) + 0.15;
+    bolt(px + Math.cos(a) * 0.5, gy0, pz + Math.sin(a) * 0.5, px + Math.cos(a) * r, gy0 + rnd(i, 14) * 0.5, pz + Math.sin(a) * r, 0.06, 0.15, i % 2 ? '#ffffff' : BLUE);
+    floor('ring', px, pz, 2, 0.2, { grow: 2, color: BLUE, hot: 0.4 });
+  });
+  if (on(G10)) sound('thunder', px, pz, 120, 1);
+  // 9.33: a thread of lightning up to the moon; 10.67 the leap; 12.0 the thrust.
+  if (t > G11 && t < G12 && Math.floor(t * 20) % 2 === 0) bolt(px, up(1), pz, fx, mY - MR, fz, 0.1, 0.1, '#ffffff');
+  if (on(G12)) {
+    act('Jump_Start', 0.3, true);
+    lines(0.8);
+    sound('dive', px, pz, 120, 1);
   }
-  if (on(G5)) {
-    act('Walking_A', G6 + 0.6 - G5, true);
-    sound('rumble', c.ax, c.az, 130, 1);
+  if (on(G12 + 0.3)) act('Jump_Idle', 1, true);
+  if (t > G13 && t < G15 + 0.4) {
+    if (Math.floor(t * 30) % 2 === 0) {
+      const i = Math.floor(t * 30);
+      const a = rnd(i, 15) * TAU;
+      bolt(hand.x, hand.y, hand.z, hand.x + Math.cos(a) * 1.4, hand.y + (rnd(i, 16) - 0.5) * 1.4, hand.z + Math.sin(a) * 1.4, 0.06, 0.08, '#ffffff');
+    }
+    card({ tile: 'flare', x: hand.x, y: hand.y, z: hand.z, size: 0.9, life: 0.06, face: 'camera', color: BLUE, hot: 0.8 });
   }
-  if (t > G5 + 0.2 && t < G6) shake(0.25 + 0.5 * seg(G5 + 0.2, G6));
-  if (t < G6) pin();
-  if (on(G6)) {
-    wham(1.8, BONE);
-    crater(c.ax, c.az, 10);
-    each((v, i) => {
-      finish(v, 0.75);
-      hitFx(vx(v), midY(v), vz(v), 3, BONE);
-      fling(v, c.ax, c.az, 9 + (i % 3) * 1.5, 5 + (i % 2) * 2, 0.1);
+  if (on(G15)) {
+    act('1H_Melee_Attack_Stab', 0.8, true);
+    flash(0.8);
+    wham(1.4, BLUE);
+    card({ tile: 'burst', x: fx, y: mY - MR, z: fz, size: 10, grow: 1.5, life: 0.5, face: 'camera', color: '#ffffff', hot: 1 });
+    if (f0) chip(f0, 0.12);
+    sound('hit_heavy', fx, fz, 150, 1);
+    sound('thunder', fx, fz, 150, 1);
+  }
+  // 12.67: blue cracks run through it; 14.0 it bursts in blue.
+  if (t > G16 && t < G17) beats(G16, G17, 30, (i) => {
+    const a = rnd(i, 17) * TAU;
+    const b = a + (rnd(i, 18) - 0.5) * 1.5;
+    const e1 = (rnd(i, 19) - 0.5) * 1.6;
+    const e2 = e1 + (rnd(i, 20) - 0.5) * 0.8;
+    const R2 = MR * 1.02;
+    bolt(fx + Math.cos(a) * Math.cos(e1) * R2, mY + Math.sin(e1) * R2, fz + Math.sin(a) * Math.cos(e1) * R2, fx + Math.cos(b) * Math.cos(e2) * R2, mY + Math.sin(e2) * R2, fz + Math.sin(b) * Math.cos(e2) * R2, 0.3, 0.3, BLUE);
+  });
+  if (on(G16)) sound('cast_lightning', fx, fz, 160, 1);
+  if (on(G17)) {
+    flash(0.9);
+    shake(1.6);
+    each((v) => chip(v, 0.15));
+    sound('explosion', fx, fz, 170, 1);
+  }
+  if (t > G17 && t < G19) {
+    const k = easeOut(seg(G17, G18 + 0.4));
+    prop(10, 'orb', fx, mY, fz, MR * (1 + 1.5 * k), 0.8 * (1 - seg(G18 + 0.4, G19)), BLUE);
+    beats(G17, G18, 16, (i) => {
+      const a = rnd(i, 21) * TAU;
+      const e = (rnd(i, 22) - 0.5) * 2;
+      streak(fx, mY, fz, fx + Math.cos(a) * 40, mY + e * 20, fz + Math.sin(a) * 40, 0.6, 0.4, i % 2 ? '#ffffff' : BLUE);
     });
-    boom(c.ax, g + 2, c.az, 16, PALE, '#5a4a38');
-    dust(c.ax, g + 1, c.az, 120, 22);
-    for (let i = 0; i < 3; i++) shock(c.ax, c.az, 34 + i * 14, 0.7 + i * 0.2, i * 0.08, i % 2 ? PALE : BONE, i === 2 ? 'puffRing' : 'thickRing');
-    floor('ragged', c.ax, c.az, 11, 2.5, { grow: 1.5, color: PALE, hot: 0.7 });
-    card({ tile: 'flare', x: c.ax, y: g + 5, z: c.az, size: 46, grow: 1.3, life: 0.5, hot: 1, color: BONE, hold: 0.4 });
-    sound('explosion', c.ax, c.az, 130, 1);
-    sound('finisher', c.ax, c.az, 130, 1);
   }
-  if (on(G6 + 0.6)) act('Idle', 1.5, true);
-  if (t > G6 + 0.2) beats(G6 + 0.2, c.dur, 8, (i) => dust(c.ax + (rnd(i, 1) - 0.5) * 12, g + 6 + rnd(i, 2) * 6, c.az + (rnd(i, 3) - 0.5) * 12, 14, 3));
-  slow(t < G6 ? 0.03 : lerp(0.12, 0.6, seg(G6 + 0.3, c.dur)));
-
-  // Above the caster as the circle's drawn; low among the slabs as they close; ahead of the caster on the walk, the
-  // moon coming up behind the cairn; the hand on the stone; then before them as they walk off, all of it behind them.
+  if (on(G19)) {
+    flash(1);
+    sound('finisher', fx, fz, 170, 1);
+  }
+  // 16.33: the foe drops with the stones.
+  if (t > G20 && t < c.dur) beats(G20, c.dur, 20, (i) => {
+    const x = fx + (rnd(i, 23) - 0.5) * 16;
+    const z = fz + (rnd(i, 24) - 0.5) * 16;
+    card({ tile: 'debris', x, y: gF + 16, z, size: 0.8 + rnd(i, 25), vy: -14, spin: 4, life: 1.2, color: '#5a5040', body: 1, hot: 0 });
+  });
+  if (on(G21)) {
+    act('Jump_Land', 0.5, true);
+    each((v) => {
+      finish(v, 0.5);
+      fling(v, px, pz, 2, -2, 0);
+    });
+    if (f0) jolt(fx, gF + 0.6, fz, 1.2, 3);
+    sound('slam', fx, fz, 100, 1);
+  }
+  // The shots.
   if (t < G1) {
-    camAt(c.px - sx * 2 + cz * 2.5, up(1.9), c.pz - cz * 2 - sx * 2.5, c.px, up(0.3), c.pz, 6, 0.04);
-    key(4, '#f4eedc');
-  } else if (t < G3) camAt(AX(-PEN - 5, 3), g + 0.7, AZ(-PEN - 5, 3), c.ax, g + 3.5 + 2 * seg(G2, G3), c.az, 16, -0.05);
-  else if (t < G4) {
-    camAt(X(w - 3.2, 1.7), up(0.55), Z(w - 3.2, 1.7), c.ax, g + 5 + 4 * seg(G3, G4), c.az, 14, 0.03);
-    key(2.5, '#f4eedc');
+    camAt(X(-2.5, 4), g + 1.8, Z(-2.5, 4), X(D * 0.5), g + 1.1, Z(D * 0.5), -6);
+  } else if (t < G3) {
+    camAt(fx0 - sx * 4 + qx * 3, gF + 1.5, fz0 - cz * 4 + qz * 3, lerp(fx0, fx, 0.5), gF + 1.5, lerp(fz0, fz, 0.5), -6);
+  } else if (t < G4) {
+    camAt(px - qx * 3.5 + sx * 1.5, up(0.9), pz - qz * 3.5 + cz * 1.5, px + sx * 2, up(0.6), pz + cz * 2, -8);
   } else if (t < G5) {
-    camAt(st.p.x + cz * 2.6 + sx * 0.4, up(0.7), st.p.z - sx * 2.6 + cz * 0.4, st.p.x + sx * 0.7, up(0.62), st.p.z + cz * 0.7, 3, -0.04);
-    key(4.5, '#f4eedc');
+    camAt(px + sx * 1.7, up(0.74), pz + cz * 1.7, px, up(0.73), pz, -20);
+  } else if (t < G6) {
+    camAt(fx - sx * 6 + qx * 4, gF + 3, fz - cz * 6 + qz * 4, fx, gF + 18, fz, 0, 0.1);
+  } else if (t < G8) {
+    camAt(fx - sx * 28, gF + 6, fz - cz * 28, fx, mY, fz, 2);
+  } else if (t < G9) {
+    camAt(fx - sx * 30 + qx * 20, mY + 40, fz - cz * 30 + qz * 20, fx, mY - 10, fz, 0);
+  } else if (t < G10) {
+    camAt(px + sx * 2.2 + qx * 1.2, up(0.8), pz + cz * 2.2 + qz * 1.2, px, up(0.65), pz, -14);
+  } else if (t < G11) {
+    camAt(px - sx * 4 + qx * 3, up(0.6), pz - cz * 4 + qz * 3, px, up(0.3), pz, -4);
+  } else if (t < G12) {
+    camAt(px - sx * 6 + qx * 2, up(0.4), pz - cz * 6 + qz * 2, fx, mY - MR * 0.3, fz, 4);
+  } else if (t < G13) {
+    camAt(px - sx * 3 - qx * 2, up(0.4), pz - cz * 3 - qz * 2, px, up(0.8), pz, -6);
+  } else if (t < G14) {
+    camAt(px + sx * 1.8 + qx * 0.6, up(0.72), pz + cz * 1.8 + qz * 0.6, lerp(px, hand.x, 0.4), up(0.68), lerp(pz, hand.z, 0.4), -18);
+  } else if (t < G15) {
+    camAt(fx - sx * (MR + 3), mY - MR * 0.4, fz - cz * (MR + 3), fx, mY - MR * 0.3, fz, -14);
+  } else if (t < G16) {
+    camAt(px - qx * 4 - sx * 1, up(0.4), pz - qz * 4 - cz * 1, px + sx * 2, up(1.2), pz + cz * 2, -4);
+  } else if (t < G18) {
+    camAt(fx - sx * 60, mY + 4, fz - cz * 60, fx, mY, fz, -4);
+  } else if (t < G19) {
+    camAt(fx - sx * 20, mY + 120, fz - cz * 20, fx, gF, fz, -10);
+  } else if (t < G21) {
+    camAt(fx - sx * 8 + qx * 4, gF + 2, fz - cz * 8 + qz * 4, fx, gF + 3, fz, -4);
   } else {
-    camAt(X(w - 3.6, -1.3), up(0.25), Z(w - 3.6, -1.3), lerp(st.p.x, c.ax, 0.25), up(0.8) + 1.2, lerp(st.p.z, c.az, 0.25), 16, 0.03);
-    key(3.5, '#f4eedc', 14);
+    camAt(px - sx * 4 + qx * 3, ground(px, pz) + 1.8, pz - cz * 4 + qz * 3, lerp(px, fx, 0.5), gF + 0.8, lerp(pz, fz, 0.5), -4);
   }
 }
-defineMove('gravemoon', 'Gravemoon', gravemoon, 8.2, 22, 8);
+defineMove('gravemoon', 'Gravemoon', gravemoon, 17.5, 22, 8);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Skyfang Drake (storm).

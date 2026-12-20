@@ -21,12 +21,12 @@ const spray = (x: number, y: number, z: number, n: number, speed: number) => spa
 const wall = (x: number, z: number, size: number, tall: number, life: number, i: number) => card({ tile: 'column', x, y: ground(x, z), z, size, tall, grow: 1.3, life, delay: (i % 5) * 0.03, face: 'stand', color: i % 2 ? FOAM : WATER, hot: 0.8 });
 
 /**
- * Tidewyrm. The caster turns once on the spot, the staff trailing a ribbon of water, and plants it: the ground under
- * the foe goes to deep water and starts to turn, carrying them round. The caster runs the rim of it against the
- * current, the water standing up in their wake, then leaps for the middle. The wyrm comes up under the leap and takes
- * them on its crown, climbing; below, the pool lets go of those it holds and they rise in a ball of water. From its
- * head the caster points down. They step off into the air as it dives; it goes through the ball jaws first and into
- * the ground, and the caster comes down in the rain.
+ * Tidewyrm, cut to its reference beat for beat (11 s). Water rises round the caster; their hands make the sign; they
+ * slam them down and water bursts out of the ground and runs at the foe as a breaking wave, white. Up into a dark
+ * sky the foe goes, a geyser under them; from above, the whole field turns into a whirlpool. Lances of water cross
+ * through them. The caster's hands, close, two signs. A jet climbs past the foe and bursts; a wyrm of water winds
+ * round them, takes them in its jaws and dives; it hits the ground in a blue blast of spray. A geyser stands over the
+ * place, the caster in front of it; it falls, and the foe is down.
  */
 function tidewyrm() {
   const c = st.c;
@@ -34,199 +34,192 @@ function tidewyrm() {
   const g = gy();
   c.color = WATER;
   c.core = FOAM;
-  const W1 = 1.0; // the staff planted
-  const W2 = 1.45; // deep water under them; the run
-  const W3 = 3.3; // the leap
-  const W4 = 3.75; // the wyrm, up under it
-  const W5 = 5.3; // on high; the ball of water
-  const W6 = 6.5; // it dives
-  const W7 = 7.2; // through them and into the ground
-  const R = 11;
+  const W1 = 1.3; // the sign
+  const W2 = 1.67; // hands down: water out of the ground
+  const W3 = 2.33; // the breaking wave
+  const W4 = 3.0; // white; up they go
+  const W5 = 4.0; // the whirlpool from above
+  const W6 = 5.33; // lances cross through them
+  const W7 = 6.0; // hands, close
+  const W8 = 7.0; // the jet
+  const W9 = 7.33; // it bursts
+  const W10 = 8.0; // the wyrm winds round them
+  const W11 = 8.33; // jaws
+  const W12 = 8.67; // the dive
+  const W13 = 9.0; // the blast of spray
+  const W14 = 10.0; // the geyser stands
+  const W15 = 10.6; // it's over
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
-  const TOP = g + 17;
-  const BALL = g + 6.5;
-  dark(t < W7 ? 0.55 * sm(seg(0.1, 0.7)) : 0.55 * (1 - seg(W7 + 0.3, W7 + 1.1)), DEEP);
-  if (t > 0.25 && t < c.dur - 0.4) apart();
-
-  // The wyrm's head, wherever it is.
-  const climb = easeOut(seg(W4, W4 + 1.1));
-  const dive = easeIn(seg(W6, W7));
-  const turn = 0.6 + t * 1.5;
-  const coil = 4.2 * (1 - dive);
-  const hx = c.ax + Math.sin(turn) * coil;
-  const hz = c.az + Math.cos(turn) * coil;
-  const hy = lerp(lerp(g - 1, TOP, climb), BALL - 2.5, dive);
-
-  // The caster: the turn, the run round the rim, the leap, the ride, the step off, the landing.
-  const a0 = Math.atan2(c.px - c.ax, c.pz - c.az);
-  const rimR = Math.max(R * 0.8, Math.min(13, Math.hypot(c.px - c.ax, c.pz - c.az)));
-  const run = sm(seg(W2, W3));
-  const ra = a0 + run * 2.5;
-  const rx = c.ax + Math.sin(ra) * rimR;
-  const rz = c.az + Math.cos(ra) * rimR;
-  if (t < W2) stand(c.px, c.pz, c.yaw + TAU * sm(seg(0.1, W1 - 0.15)));
-  else if (t < W3) stand(lerp(c.px, rx, clamp01(run * 4)), lerp(c.pz, rz, clamp01(run * 4)), ra + Math.PI / 2);
-  else if (t < W4 + 0.45) {
-    const k = seg(W3, W4 + 0.45);
-    const x = lerp(rx, hx, k);
-    const z = lerp(rz, hz, k);
-    stand(x, z, Math.atan2(c.ax - rx, c.az - rz), lerp(0, Math.max(0, hy + 1.1 - ground(x, z)), k) + 5 * Math.sin(k * Math.PI));
-  } else if (t < W6 + 0.1) stand(hx, hz, turn + Math.PI / 2, hy + 1.1 - ground(hx, hz));
-  else {
-    // Off its head and into the air; down as the water comes down.
-    const k = seg(W6 + 0.1, W7 + 0.9);
-    const x = lerp(c.ax + sx * -4, c.px, sm(k));
-    const z = lerp(c.az + cz * -4, c.pz, sm(k));
-    stand(x, z, c.yaw, Math.max(0, (TOP + 2 - ground(x, z)) * (1 - easeIn(k)) + 2.5 * Math.sin(k * Math.PI)));
-  }
+  const qx = cz;
+  const qz = -sx;
+  const f0 = V(0);
+  const fx = f0 ? f0.hx : c.ax;
+  const fz = f0 ? f0.hz : c.az;
+  const gF = ground(fx, fz);
+  const D = Math.max(4, Math.hypot(fx - c.px, fz - c.pz));
+  const AH = 16;
+  const lifted = t < W4 ? 0 : t < W12 ? AH * easeOut(seg(W4, W4 + 0.8)) : AH * (1 - easeIn(seg(W12, W13)));
+  const fy = gF + lifted;
+  dark(t < W14 ? 0.3 + 0.35 * seg(W4, W4 + 0.4) : 0.65 * (1 - seg(W14, c.dur)), DEEP);
+  if (t > 0.2 && t < c.dur - 0.3) apart();
+  solo(f0);
+  slow(t < W14 ? 0.04 : 0.3);
+  stand(c.px, c.pz, c.yaw);
+  const px = st.p.x;
+  const pz = st.p.z;
+  each((v, i) => {
+    if (t >= W13) return;
+    hold(v, v.hx, i === 0 ? fy : v.hy + (t > W4 ? 1.2 * easeOut(seg(W4, W4 + 0.5)) : 0), v.hz, i === 0 && t > W4, t > W4 ? 2 : 0);
+  });
+  // 0–1.3: water rising round the caster.
   if (on(0)) {
-    act('2H_Melee_Attack_Spin', W1, true);
-    sound('cast_ice', c.px, c.pz, 70, 1);
+    act('Spellcasting', W1, true);
+    sound('cast_ice', px, pz, 90, 1);
   }
-  if (t < W1) {
-    const a = st.p.yaw;
-    ribbon(4, c.px, up(0.35), c.pz, c.px + Math.sin(a) * 1.7, up(0.3), c.pz + Math.cos(a) * 1.7, -2.6 * seg(0.1, 0.5), 0.5, 1 - seg(W1 - 0.2, W1), WATER);
-    if (Math.floor(t * 30) % 2 === 0) spray(c.px + Math.sin(a) * 1.7, up(0.3), c.pz + Math.cos(a) * 1.7, 3, 3);
+  if (t < W2 && Math.floor(t * 30) % 2 === 0) {
+    card({ tile: 'flame', x: px, y: ground(px, pz), z: pz, size: 1.6, tall: 1.8, life: 0.3, face: 'stand', color: WATER, hot: 0.7, alpha: 0.8 });
+    spray(px + (rnd(Math.floor(t * 30), 1) - 0.5), ground(px, pz) + 0.2, pz + (rnd(Math.floor(t * 30), 2) - 0.5), 2, 2);
   }
-  if (on(W1)) {
-    act('Spellcast_Shoot', 0.45, true);
-    floor('ripples', c.px, c.pz, 2, 0.7, { grow: 6, color: FOAM, hot: 0.8 });
-    shock(c.px, c.pz, 12, 0.45, 0, FOAM, 'ring');
-    spray(X(0.7), ground(c.px, c.pz) + 0.3, Z(0.7), 30, 7);
-    shake(0.5);
-    sound('slam', c.px, c.pz, 80, 1);
-  }
-  // Ripples run from the staff to where they stand.
-  if (t > W1 && t < W2) beats(W1, W2, 5, (i) => {
-    const k = (i + 1) / 5;
-    floor('ripples', lerp(c.px, c.ax, k), lerp(c.pz, c.az, k), 2 + k * 3, 0.5, { grow: 2.5, color: i % 2 ? FOAM : WATER, hot: 0.7 });
-  });
+  if (on(W1)) act('Interact', 0.35, true);
+  // 1.67: hands down, water bursts out of the ground; 2.33: it runs at the foe as a breaking wave.
   if (on(W2)) {
-    act('Running_B', W3 - W2, true);
-    shock(c.ax, c.az, 26, 0.6, 0, FOAM, 'puffRing');
-    for (let i = 0; i < 8; i++) wall(c.ax + Math.sin((i / 8) * TAU) * 3, c.az + Math.cos((i / 8) * TAU) * 3, 5, 2.6, 0.7, i);
-    spray(c.ax, g + 1, c.az, 60, 14);
-    each((v) => chip(v, 0.06));
-    shake(0.7);
-    sound('boom', c.ax, c.az, 100, 0.9);
-    sound('cast_wind', c.ax, c.az, 100, 1);
+    act('2H_Melee_Attack_Chop', 0.6, true);
+    shake(0.5);
+    sound('slam', px, pz, 100, 1);
   }
-  // The deep water, turning.
-  if (t >= W2 && t < W7 + 0.5) prop(3, 'pool', c.ax, g, c.az, lerp(3, R * 1.75, easeOut(seg(W2, W2 + 0.7))), 1 - seg(W7 + 0.1, W7 + 0.5), WATER).h = 1;
-  // The run: water standing up behind every stride.
-  if (t > W2 && t < W3) beats(W2 + 0.1, W3, 12, (i) => {
-    wall(st.p.x, st.p.z, 2.4, 2.2, 0.55, i);
-    spray(st.p.x, st.p.y + 0.3, st.p.z, 8, 5);
-    each((v) => chip(v, 0.012));
-  });
-  // Those caught: carried round and drawn in; then lifted in a ball of water; then let go.
-  if (t < W2) pin();
-  else if (t < W7) each((v, i) => {
-    const k = seg(W2, W5 - 0.3);
-    const b0 = Math.atan2(v.hx - c.ax, v.hz - c.az);
-    const d0 = Math.max(2.5, Math.hypot(v.hx - c.ax, v.hz - c.az));
-    const b = b0 - sm(k) * 4.5 - i * 0.3 * k - seg(W5 - 0.3, W7) * 3;
-    const lift = sm(seg(W5 - 0.3, W5 + 0.5));
-    const d = lerp(lerp(d0, 2 + (i % 3) * 0.9, sm(k)), 0.7 + (i % 3) * 0.6, lift);
-    hold(v, c.ax + Math.sin(b) * d, lerp(g + 0.25 + 0.25 * Math.sin(t * 7 + i), BALL - 1 + ((i % 3) - 1) * 0.9, lift), c.az + Math.cos(b) * d, false, t * 4 + i);
-  });
-  if (t >= W5 - 0.3 && t < W7) prop(2, 'orb', c.ax, BALL, c.az, 6.5 * easeOut(seg(W5 - 0.3, W5 + 0.5)), 0.55, WATER);
-  if (on(W5 - 0.3)) {
-    spray(c.ax, g + 0.5, c.az, 50, 12);
-    shock(c.ax, c.az, 16, 0.5, 0, FOAM, 'ring');
-    sound('appear', c.ax, c.az, 100, 0.8);
-  }
-  // The leap, and the wyrm up under it.
-  if (on(W3)) {
-    act('Jump_Idle', 1, true);
-    spray(rx, ground(rx, rz) + 0.3, rz, 20, 7);
-    sound('cast_whoosh', rx, rz, 80, 1);
-  }
-  if (t >= W4 && t < W7 + 0.25) {
-    const pr = propTo(1, 'serpent', c.ax, g - 1.5, c.az, hx, hy, hz, 1.8, clamp01(seg(W4, W4 + 0.15) * (1 - seg(W7, W7 + 0.25))), WATER);
-    pr.h = 4 + 9 * Math.sin(dive * Math.PI);
-    if (Math.floor(t * 24) % 2 === 0) spray(hx, hy, hz, 3, 5);
-  }
-  if (on(W4)) {
-    for (let i = 0; i < 8; i++) wall(c.ax + (rnd(i, 31) - 0.5) * 5, c.az + (rnd(i, 32) - 0.5) * 5, 6, 3.2, 0.8, i);
-    spray(c.ax, g + 1, c.az, 70, 18);
-    shake(0.9);
-    punch(0.6);
-    sound('appear', c.ax, c.az, 120, 1);
-    sound('boom', c.ax, c.az, 120, 0.8);
-  }
-  if (on(W4 + 0.45)) act('Idle', 1, true);
-  if (on(W5)) {
-    act('Spellcast_Shoot', 0.6, true);
-    sound('charge', hx, hz, 100, 0.8);
-  }
-  if (on(W6)) {
-    act('Jump_Idle', 1.6, true);
-    lines(1);
-    sound('dive', c.ax, c.az, 120, 1);
-  }
-  if (on(W7)) {
-    wham(1.6, FOAM);
-    flash(0.9);
-    each((v, i) => {
-      finish(v, 0.7);
-      hitFx(vx(v), midY(v), vz(v), 3, FOAM);
-      fling(v, c.ax, c.az, 5 + (i % 3) * 1.5, 4 + (i % 2) * 3, 0.08);
+  if (t > W2 && t < W4 + 0.2) {
+    const head = lerp(1, D, easeIn(seg(W2 + 0.2, W4)));
+    beats(W2, W4, 40, (i) => {
+      const d = head - rnd(i, 3) * 2;
+      const s = (rnd(i, 4) - 0.5) * 4;
+      wall(X(d, s), Z(d, s), 2 + rnd(i, 5) * 1.5, 1.4 + rnd(i, 6), 0.6, i);
+      spray(X(d, s), ground(X(d, s), Z(d, s)) + 1, Z(d, s), 4, 6);
     });
-    card({ tile: 'flare', x: c.ax, y: BALL, z: c.az, size: 40, grow: 1.3, life: 0.45, hot: 1, color: '#ffffff', hold: 0.4 });
-    spray(c.ax, BALL, c.az, 120, 24);
-    light(c.ax, BALL, c.az, 14, 50, 1.2, WATER);
-    sound('explosion', c.ax, c.az, 130, 1);
-    sound('finisher', c.ax, c.az, 130, 1);
   }
-  if (on(W7 + 0.12)) {
-    crater(c.ax, c.az, 7);
-    shake(1);
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * TAU;
-      const d = i % 2 ? 4 : 8;
-      wall(c.ax + Math.sin(a) * d, c.az + Math.cos(a) * d, 9, 3.4, 1.1, i);
-    }
-    shock(c.ax, c.az, 40, 0.7, 0, FOAM);
-    shock(c.ax, c.az, 52, 1, 0.08, WATER, 'puffRing');
+  if (on(W3)) sound('cast_ice', px, pz, 110, 1);
+  if (on(W4)) {
+    flash(0.8);
+    if (f0) chip(f0, 0.12);
+    sound('explosion', fx, fz, 110, 0.8);
   }
-  if (t > W7 && t < W7 + 1.1) prop(0, 'pillar', c.ax, g, c.az, 8 * (1 - 0.5 * seg(W7, W7 + 1.1)), 1 - seg(W7, W7 + 1.1), FOAM).h = 30;
-  // What went up comes down: rain.
-  if (t > W7 + 0.2) beats(W7 + 0.2, c.dur, 10, (i) => {
-    const a = rnd(i, 41) * TAU;
-    sparks(c.ax + Math.sin(a) * 9, g + 16, c.az + Math.cos(a) * 9, 22, 6, { life: 1.1, size: 0.26, color: FOAM, fadeTo: WATER, gravity: 30, drag: 0.2 });
+  // A geyser under them on the way up.
+  if (t > W4 && t < W5) beats(W4, W5, 14, (i) => wall(fx + (rnd(i, 7) - 0.5) * 1.5, fz + (rnd(i, 8) - 0.5) * 1.5, 2.6, 2.4 + rnd(i, 9), 0.8, i));
+  // 4.0: the field turns to a whirlpool (and stays until the dive).
+  if (t > W5 - 0.3 && t < W14) {
+    const k = easeOut(seg(W5 - 0.3, W5 + 0.4));
+    prop(0, 'pool', fx, gF + 0.05, fz, 16 * k, 0.95, WATER).h = 1.5;
+    if (Math.floor(t * 10) % 2 === 0) floor('ripples', fx, fz, 10 * k, 0.6, { grow: 0.4, color: FOAM, hot: 0.4 });
+  }
+  if (on(W5)) sound('rumble', fx, fz, 120, 1);
+  // 5.33: lances of water cross through them.
+  if (t > W6 && t < W7) beats(W6, W7, 12, (i) => {
+    const a = rnd(i, 10) * TAU;
+    const e = (rnd(i, 11) - 0.5) * 1.2;
+    const ox = fx + Math.cos(a) * 9;
+    const oz = fz + Math.sin(a) * 9;
+    streak(ox, fy - e * 6, oz, fx - Math.cos(a) * 4, fy + e * 3, fz - Math.sin(a) * 4, 0.05, 0.25, FOAM);
+    spray(fx, fy + 0.8, fz, 6, 5);
+    if (f0) chip(f0, 0.015);
   });
-  if (on(W7 + 0.85)) {
-    act('Jump_Land', 0.6, true);
-    spray(c.px, ground(c.px, c.pz) + 0.2, c.pz, 20, 6);
-    floor('ripples', c.px, c.pz, 2, 0.6, { grow: 4, color: FOAM, hot: 0.7 });
+  if (on(W6)) sound('hit_spell', fx, fz, 110, 1);
+  // 6.0: two signs, close.
+  if (on(W7)) act('Interact', 0.4, true);
+  if (on(W7 + 0.4)) act('Spellcast_Raise', 0.6, true);
+  // 7.0: the jet climbs past them; 7.33 it bursts on them.
+  if (t > W8 && t < W10) {
+    const k = easeOut(seg(W8, W9));
+    propTo(1, 'beam', fx + qx * 1.2, gF, fz + qz * 1.2, fx + qx * 0.4, gF + (AH + 2) * k, fz + qz * 0.4, 0.6 * (1 - seg(W9 + 0.3, W10)), 0.7, WATER);
   }
-  slow(t < W7 ? 0.03 : lerp(0.12, 0.6, seg(W7 + 0.3, c.dur)));
-
-  // Round the caster as they turn; over their shoulder down the ripples; beside them as they run, the water beyond;
-  // from the water as they leap and it comes up; on its crown with them; the whole of it from the side; from under
-  // the ball as it comes down; and behind where they land, the rain coming down.
+  if (on(W9)) {
+    card({ tile: 'burst', x: fx, y: fy + 0.8, z: fz, size: 3.5, grow: 1.5, life: 0.5, face: 'camera', color: FOAM, hot: 0.3 });
+    spray(fx, fy + 0.8, fz, 30, 8);
+    if (f0) chip(f0, 0.1);
+    sound('hit_heavy', fx, fz, 110, 1);
+  }
+  // 8.0: the wyrm winds round them, takes them; 8.67 it dives.
+  if (t > W10 && t < W13 + 0.2) {
+    let tx: number, ty: number, tz: number, hx: number, hy: number, hz: number;
+    if (t < W12) {
+      const s = t * 6;
+      tx = fx + Math.cos(s + 2.6) * 6;
+      tz = fz + Math.sin(s + 2.6) * 6;
+      ty = fy - 4;
+      const close = seg(W11, W12);
+      hx = lerp(fx + Math.cos(s) * 3, fx, close);
+      hz = lerp(fz + Math.sin(s) * 3, fz, close);
+      hy = fy + 0.6;
+    } else {
+      tx = fx - sx * 6;
+      tz = fz - cz * 6;
+      ty = fy + 8;
+      hx = fx;
+      hz = fz;
+      hy = fy + 0.4;
+    }
+    propTo(2, 'serpent', tx, ty, tz, hx, hy, hz, 1.6, 1 - seg(W13, W13 + 0.2), WATER).h = 3;
+    if (Math.floor(t * 30) % 2 === 0) spray(hx, hy, hz, 4, 4);
+  }
+  if (on(W10)) sound('cast_ice', fx, fz, 120, 1);
+  if (on(W11)) {
+    if (f0) chip(f0, 0.1);
+    sound('hit_heavy', fx, fz, 110, 1);
+  }
+  if (on(W12)) sound('dive', fx, fz, 120, 1);
+  // 9.0: it hits the ground: a blue blast of spray.
+  if (on(W13)) {
+    flash(0.5);
+    shake(1.4);
+    crater(fx, fz, 3.5);
+    each((v) => {
+      finish(v, 0.5);
+      fling(v, fx, fz, 6, 6, 0.1);
+    });
+    for (let i = 0; i < 10; i++) wall(fx + Math.cos(i * 0.63) * 3, fz + Math.sin(i * 0.63) * 3, 3.4, 2.4, 0.9, i);
+    sound('explosion', fx, fz, 150, 1);
+    sound('finisher', fx, fz, 150, 1);
+  }
+  if (t > W13 && t < W14) beats(W13, W14, 30, (i) => {
+    const a = rnd(i, 12) * TAU;
+    spray(fx + Math.cos(a) * 2, gF + 0.5, fz + Math.sin(a) * 2, 8, 10);
+  });
+  // 10.0: a geyser stands over the place, then falls.
+  if (t > W14) {
+    const k = 1 - seg(W14 + 0.2, c.dur);
+    prop(3, 'pillar', fx, gF, fz, 2.4, 0.8 * k, FOAM).h = 8 * (0.3 + 0.7 * k);
+    prop(0, 'pool', fx, gF + 0.05, fz, 6, 0.8 * k, WATER).h = 0.6;
+    if (Math.floor(t * 20) % 2 === 0) spray(fx, gF + 6 * k, fz, 4, 4);
+  }
+  if (on(W15)) act('Idle', 1, true);
+  // The shots.
   if (t < W1) {
-    onMe(0.9 - t * 0.9, 3.8, 0.1, 2, 0.03, 0.45);
-    key(4, '#dff4ff');
-  } else if (t < W2) shoulder(1.2, 2.8, 0.7, c.ax, g + 1, c.az, 6, -0.03);
-  else if (t < W2 + 1.1) {
-    const ox = Math.sin(ra + 0.5) * (rimR + 5.5);
-    const oz = Math.cos(ra + 0.5) * (rimR + 5.5);
-    camAt(c.ax + ox, g + 1.3, c.az + oz, lerp(st.p.x, c.ax, 0.35), g + 1.4, lerp(st.p.z, c.az, 0.35), 8, 0.05);
-    key(3, '#dff4ff');
-  } else if (t < W3) camAt(c.ax + sx * 2, g + 27, c.az + cz * 2, c.ax, g, c.az, 6, (t - W2) * 0.25);
-  else if (t < W4 + 0.45) camAt(c.ax + Math.sin(ra + Math.PI) * 9, g + 0.8, c.az + Math.cos(ra + Math.PI) * 9, c.ax, lerp(g + 4, g + 10, seg(W3, W4 + 0.45)), c.az, 20, 0.08);
-  else if (t < W5 + 0.55) {
-    const o = turn + 0.35;
-    camAt(c.ax + Math.sin(o) * (coil + 8.5), hy + 3.6, c.az + Math.cos(o) * (coil + 8.5), hx, hy + 1.5, hz, 8, -0.05);
-    key(5, '#dff4ff', 14);
-  } else if (t < W6) camAt(AX(-2, 15), g + 1.4, AZ(-2, 15), c.ax, g + 10, c.az, 16, 0.04);
-  else if (t < W7) camAt(AX(4.5, 2), g + 2.4, AZ(4.5, 2), c.ax, lerp(g + 13, BALL + 1, seg(W6, W7)), c.az, 22, 0.1);
-  else shoulder(2.6, 6.5, 0.55, c.ax, g + 4, c.az, 10, -0.04);
+    camAt(X(-2.5, 6), g + 2, Z(-2.5, 6), X(D * 0.45), g + 1.2, Z(D * 0.45), -6);
+  } else if (t < W2) {
+    camAt(px + sx * 3 + qx * 2, up(0.8), pz + cz * 3 + qz * 2, px, up(0.6), pz, -10);
+  } else if (t < W4) {
+    camAt(X(-1.5, 5), g + 1.4, Z(-1.5, 5), X(D * 0.6), g + 1, Z(D * 0.6), -4);
+  } else if (t < W5) {
+    camAt(fx - sx * 6 + qx * 3, gF + 1.5, fz - cz * 6 + qz * 3, fx, fy + 1, fz, -6);
+  } else if (t < W6) {
+    camAt(fx - sx * 2, gF + 30, fz - cz * 2, fx, gF, fz, 4);
+  } else if (t < W7) {
+    camAt(fx - sx * 5 + qx * 2, fy + 1, fz - cz * 5 + qz * 2, fx, fy + 0.6, fz, -6, 0.15);
+  } else if (t < W8) {
+    const side = t < W7 + 0.4 ? 1 : -1;
+    camAt(px + sx * 1.6 + qx * 0.9 * side, up(0.62), pz + cz * 1.6 + qz * 0.9 * side, px + sx * 0.4, up(0.6), pz + cz * 0.4, -18);
+  } else if (t < W10) {
+    camAt(fx - sx * 4 - qx * 3, fy - 2, fz - cz * 4 - qz * 3, fx, fy, fz, -6);
+  } else if (t < W12) {
+    camAt(fx - sx * 7 + qx * 3, fy + 2, fz - cz * 7 + qz * 3, fx, fy, fz, -6, 0.1);
+  } else if (t < W13) {
+    camAt(fx + qx * 8, fy - 6, fz + qz * 8, fx, fy - 6, fz, -2);
+  } else if (t < W14) {
+    camAt(fx - sx * 6 + qx * 3, gF + 1.5, fz - cz * 6 + qz * 3, fx, gF + 1, fz, -2, 0.1);
+  } else {
+    camAt(px - sx * 3 + qx * 2, up(1.3), pz - cz * 3 + qz * 2, fx, gF + 3, fz, -4);
+  }
 }
-defineMove('tidewyrm', 'Tidewyrm', tidewyrm, 8.9, 22, 8);
+defineMove('tidewyrm', 'Tidewyrm', tidewyrm, 11.0, 22, 8);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Black Pyre (shadow).
