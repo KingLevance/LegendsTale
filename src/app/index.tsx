@@ -1,9 +1,9 @@
 /* Title screen: Magacia lives behind it, with your mage in the plaza. Continue your career, or name a new mage and pick
    a school of magic (the mage shows each one off as you pick it). */
 import { router, useIsFocused } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { playSfx, setSoundSettings, soundAvailable, useSoundSettings } from '../audio/sound';
-import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ELEMENT_COLOR, RANKS, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
 import { appearanceOf, newGame, rankOf, resonanceOf, robeColorOf } from '../engine/game';
@@ -11,6 +11,7 @@ import type { GameState, School } from '../engine/types';
 import { useGame } from '../store/GameProvider';
 import { Icon } from '../ui/Icon';
 import { SPELL_ICON } from '../ui/icons';
+import { LoadingScreen } from '../ui/LoadingScreen';
 import { colors } from '../ui/theme';
 import { GameCanvas } from '../world/GameCanvas';
 import type { Look } from '../world/scene';
@@ -25,20 +26,42 @@ function lookOf(state: GameState): Look {
   return { robe: robeColorOf(state.hero), appearance: appearanceOf(state.hero), orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'], weapon: staff, resonance: resonanceOf(state.hero) };
 }
 
+/** The opening loading screen is shown once a launch: come back to the title later and Magacia is already in memory. */
+let opened = false;
+
 export default function TitleScreen() {
   const { state, loading } = useGame();
-  if (loading) {
-    return (
-      <View style={[styles.fill, styles.center]}>
-        <ActivityIndicator color={colors.trim} />
-      </View>
-    );
-  }
-  // A new mage, or a returning one, gets a fresh world behind the menu.
-  return <Title key={state ? `hero-${state.hero.name}` : 'new'} />;
+  // Up from the first moment until the town behind the menu is drawn; the menu waits under it and makes its entrance
+  // as it lifts. (`held` ends as it starts to fade, `boot` when it has gone.)
+  const [boot, setBoot] = useState<{ k: number; note: string } | null>(() => (opened ? null : { k: 0.03, note: 'Opening your ledger…' }));
+  const [held, setHeld] = useState(!opened);
+  const [veil] = useState(() => new Animated.Value(1));
+  const loaded = useCallback((k: number, note: string) => setBoot((b) => b && { k, note }), []);
+  const lift = useCallback(() => {
+    if (opened) return;
+    opened = true;
+    setHeld(false);
+    Animated.timing(veil, { toValue: 0, duration: 500, useNativeDriver: NATIVE }).start(() => setBoot(null));
+  }, [veil]);
+  // (Whatever goes wrong, nobody is left looking at a loading screen.)
+  useEffect(() => {
+    const t = setTimeout(lift, 30000);
+    return () => clearTimeout(t);
+  }, [lift]);
+  return (
+    <View style={styles.fill}>
+      {/* A new mage, or a returning one, gets a fresh world behind the menu. */}
+      {!loading && <Title key={state ? `hero-${state.hero.name}` : 'new'} held={held} onLoad={loaded} onOpen={lift} />}
+      {boot && (
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: veil }]} pointerEvents={held ? 'auto' : 'none'}>
+          <LoadingScreen kicker="Mage for hire" title="LEGENDSTALE" note={boot.note} progress={boot.k} />
+        </Animated.View>
+      )}
+    </View>
+  );
 }
 
-function Title() {
+function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, note: string) => void; onOpen: () => void }) {
   const { state, startNewGame, abandonGame } = useGame();
   const [name, setName] = useState('');
   const [school, setSchool] = useState<School>('fire');
@@ -53,13 +76,14 @@ function Title() {
   const look = lookOf(state ?? newGame(1, '', 'fire'));
   const panelWidth = Math.min(400, Math.max(300, width * 0.44));
 
-  // The panel and the name slide in as the screen opens.
+  // The panel and the name slide in as the screen opens (once the loading screen is lifting, when the game has just started).
   useEffect(() => {
-    Animated.timing(enter, { toValue: 1, duration: 550, delay: 150, useNativeDriver: NATIVE }).start();
-  }, [enter]);
+    if (!held) Animated.timing(enter, { toValue: 1, duration: 550, delay: 150, useNativeDriver: NATIVE }).start();
+  }, [enter, held]);
 
   // The world fades up from the dark once it's drawn, and the mage shows off their school.
   const ready = () => {
+    onOpen();
     Animated.timing(curtain, { toValue: 0, duration: 900, useNativeDriver: NATIVE }).start();
     setTimeout(() => runtime.flourish(SCHOOLS[state?.hero.school ?? 'fire'].spell), 700);
   };
@@ -84,7 +108,7 @@ function Title() {
 
   return (
     <View style={styles.fill}>
-      {focused && <GameCanvas key={`${look.robe}-${look.orb}-${look.weapon}-${JSON.stringify(look.appearance)}`} runtime={runtime} look={look} backdrop shift={0.16} onReady={ready} />}
+      {focused && <GameCanvas key={`${look.robe}-${look.orb}-${look.weapon}-${JSON.stringify(look.appearance)}`} runtime={runtime} look={look} backdrop shift={0.16} onLoad={onLoad} onReady={ready} />}
       <Animated.View pointerEvents="none" style={[styles.curtain, { opacity: curtain }]} />
 
       {/* The name, top left, over the sky. */}

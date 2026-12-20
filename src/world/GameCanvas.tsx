@@ -15,14 +15,18 @@ import { Look, WorldScene } from './scene';
 const MAX_DENSITY = 2;
 const DRAW_SCALE = Platform.OS === 'web' ? 1 : Math.max(1, PixelRatio.get() / MAX_DENSITY);
 
-/** `backdrop`: a world shown behind a menu, so no "Summoning…" while it loads, and tests aren't handed it; `shift` slides
-    the picture sideways to make room for the menu; `onReady` is called once the first frame is drawn. */
-function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }: { runtime: WorldRuntime; look: Look; backdrop?: boolean; shift?: number; onReady?: () => void }) {
+/** What's being loaded, for a loading screen: how far along (0 to 1) and a line to say so. */
+export type LoadStep = (progress: number, note: string) => void;
+
+/** `backdrop`: a world shown behind a menu, so tests aren't handed it; `shift` slides the picture sideways to make room
+    for the menu. `onLoad` is told how the loading is going, and `onReady` is called once the first frame is drawn (or
+    the world has failed to start, and says so in its place): whoever shows this covers it until then. */
+function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, onReady }: { runtime: WorldRuntime; look: Look; backdrop?: boolean; shift?: number; onLoad?: LoadStep; onReady?: () => void }) {
   const raf = useRef<number | null>(null);
   const sceneRef = useRef<WorldScene | null>(null);
   const alive = useRef(true);
+  const opened = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
 
   useEffect(() => {
@@ -41,9 +45,22 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
     // The characters load first (quickly after the first time); if they take too long, the simple figures stand in.
     // (With them, the soldiers of whichever nations are fighting this battle, and the dead of wherever a raid is.)
     const c = runtime.sim.battle?.contract;
-    await Promise.race([preloadModels([...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.id)]), new Promise((r) => setTimeout(r, 20000))]);
+    // (Each step is said before it's begun, and the screen given a moment to show it: the building is done in one go.)
+    const step = (k: number, note: string) => {
+      onLoad?.(k, note);
+      return new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    };
+    const fail = (e: unknown) => {
+      setError(e instanceof Error ? e.message : String(e));
+      if (!opened.current) onReady?.();
+      opened.current = true;
+    };
+    onLoad?.(0.05, c ? 'Mustering the armies…' : 'Waking the townsfolk…');
+    const models = preloadModels([...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.id)], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, c ? 'Mustering the armies…' : 'Waking the townsfolk…'));
+    await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);
     if (!alive.current) return;
-    setLoading(false);
+    await step(0.72, c ? 'Raising the battlefield…' : 'Raising Magacia…');
+    if (!alive.current) return;
     try {
       const renderer = createRenderer(gl);
       const ws = new WorldScene(runtime.sim, runtime.look ?? look, gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -58,9 +75,12 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
       // then came within a whisker of missing the screen's refresh.)
       const wait = Platform.OS !== 'web' && typeof flushEXP === 'function' ? () => flushEXP.call(gl) : null;
       if (!backdrop) {
+        await step(0.9, 'Readying your spells…');
+        if (!alive.current) return;
         ws.prewarm(renderer, !!runtime.sim.battle, runtime.sim);
         wait?.();
       }
+      onLoad?.(1, '');
       let lookVersion = runtime.lookVersion;
       let shifted = runtime.shift ?? shift;
       if (shifted) ws.setShift(shifted);
@@ -230,16 +250,17 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
           }
           if (first) {
             first = false;
+            opened.current = true;
             onReady?.();
           }
           raf.current = requestAnimationFrame(frame);
         } catch (e) {
-          setError(e instanceof Error ? e.message : String(e));
+          fail(e);
         }
       };
       raf.current = requestAnimationFrame(frame);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      fail(e);
     }
   };
 
@@ -253,11 +274,6 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onReady }
             nothing the eye can tell apart at arm's length. (Scaled about its middle, so it's set in by half the saving.) */}
         {box && <GLView style={DRAW_SCALE === 1 ? StyleSheet.absoluteFill : { position: 'absolute', left: (box.w - box.w / DRAW_SCALE) / 2, top: (box.h - box.h / DRAW_SCALE) / 2, width: box.w / DRAW_SCALE, height: box.h / DRAW_SCALE, transform: [{ scale: DRAW_SCALE }] }} onContextCreate={onContextCreate} msaaSamples={2} />}
       </View>
-      {loading && !error && !backdrop && (
-        <View style={styles.error} pointerEvents="none">
-          <Text style={styles.errorTitle}>Summoning…</Text>
-        </View>
-      )}
       {error && (
         <View style={styles.error} pointerEvents="none">
           <Text style={styles.errorTitle}>The 3D world couldn’t start</Text>

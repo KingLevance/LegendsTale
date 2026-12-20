@@ -196,6 +196,11 @@ that it no longer fits, update the script; don't just delete it.
 - The Aether Cannon is not in a hand: it lies on the right shoulder (`shoulderGun` in characters.ts, parented to the
   figure's root and following the shoulder joint), level and pointing the way he faces, with the right arm bent to its
   grip every frame. Its mouth, for effects and shots, is at `GUN_SIDE`/`GUN_UP` (cutaway.ts).
+- Loading screens are one component, `src/ui/LoadingScreen.tsx`, shown by whoever hosts a `GameCanvas` (the title at
+  launch, `play.tsx` for Magacia and for a battle after the portal). The canvas shows nothing of its own while loading:
+  it reports progress through `onLoad` and calls `onReady` after its first drawn frame (or on failing to start). In
+  `play.tsx` the world is paused while its cover is up (`held`), so the arrival's opening shot starts as the cover
+  begins to fade, and the cover stays up at least `COVER_LEAST`. Tips on it must be true of the game as it is.
 - The look of the light is in `src/world/look.ts`: it rewrites three's shared shader text once (`installLook`, called
   when the renderer is made), so there is no pass over the screen. It gives every lit material drifting cloud shadows
   on the sun, haze mixed in before tone mapping (so far ground and the sky's horizon are one colour) that glows warm

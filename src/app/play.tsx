@@ -10,11 +10,12 @@ import { PayoutPanel, StationPanel } from '../components/Panels';
 import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Wardrobe } from '../components/Wardrobe';
-import { CONTRACT_BY_ID, ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
+import { CONTRACT_BY_ID, ELEMENT_COLOR, NATIONS, SPELLS, STAFFS } from '../engine/content';
 import { appearanceOf, resonanceOf, robeColorOf } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
 import { useGame } from '../store/GameProvider';
 import { SPELL_ICON, WEAPON_ICON } from '../ui/icons';
+import { LoadingScreen } from '../ui/LoadingScreen';
 import { colors } from '../ui/theme';
 import type { Station } from '../world/arena';
 import { GameCanvas } from '../world/GameCanvas';
@@ -47,6 +48,9 @@ const Letterbox = memo(function Letterbox({ on }: { on: boolean }) {
   );
 });
 
+/** The least time a loading screen is up, in milliseconds (the white of the portal takes the first half second of it). */
+const COVER_LEAST = 1100;
+
 const slotSpells = (state: GameState) => state.hero.loadout.spells.map((id) => (id ? SPELLS[id] : { cooldown: 0, mana: Infinity }));
 
 function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
@@ -65,8 +69,14 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const resonance = resonanceOf(state.hero);
   const saved = state.hero.appearance;
   const appearance = useMemo(() => appearanceOf({ appearance: saved }), [saved]);
-  // A white flash as the portal takes you, fading as you come out over the fight.
+  // A white flash as the portal takes you, fading to the loading screen on the far side.
   const [whiteout] = useState(() => new Animated.Value(0));
+  // The loading screen covers a world from the moment it's asked for until its first picture is drawn, and the world is
+  // held still under it: nothing of the arrival is played where it can't be seen. (`held` is the world being held, until
+  // its cover starts to fade; `cover` ends when it has gone.)
+  const [cover, setCover] = useState<{ k: number; note: string } | null>({ k: 0, note: '' });
+  const [held, setHeld] = useState<number | null>(world.id);
+  const [veil] = useState(() => new Animated.Value(1));
 
   const go = (next: Mode) => {
     const w = enter(next);
@@ -74,6 +84,18 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     setWardrobe(false);
     setWorld(w);
     setHud(w.runtime.hud());
+    veil.setValue(1);
+    setCover({ k: 0, note: '' });
+    setHeld(w.id);
+  };
+  const loaded = (k: number, note: string) => setCover((c) => c && { k, note });
+  // (Up for long enough to be read, however quick the loading was: a screen that only flickers past is worse than none.
+  // A world's id is when it was asked for.)
+  const ready = () => {
+    const id = world.id;
+    const wait = Math.max(0, COVER_LEAST - (Date.now() - id));
+    setTimeout(() => setHeld((h) => (h === id ? null : h)), wait);
+    Animated.timing(veil, { toValue: 0, duration: 450, delay: wait, useNativeDriver: NATIVE }).start(({ finished }) => finished && setCover(null));
   };
   const accept = (c: ContractDef) => {
     const next: Mode = { kind: 'battle', contract: c.id, seed: (state.seed + state.outings * 7919 + c.tier * 101) % 2147483647 };
@@ -112,7 +134,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     if (panel || wardrobe) playSfx('open');
   }, [panel, wardrobe]);
   useEffect(() => runtime.setState(state, slotSpells(state)), [runtime, state]);
-  useEffect(() => runtime.setPaused(!!panel || wardrobe || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, payout, mode.kind]);
+  useEffect(() => runtime.setPaused(!!panel || wardrobe || held !== null || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, held, payout, mode.kind]);
   useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);
   // (For the stall log: what the interface has just done.)
   const cutting = !!hud.cut;
@@ -158,7 +180,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     <View style={styles.root}>
       {/* A new world builds a fresh scene. (Each of these needs a key of its own: two alike and React can leave the old
           world mounted, still running and drawing underneath the new one.) */}
-      <GameCanvas key={world.id} runtime={runtime} look={look} />
+      <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
       <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.cycleLock()} lookOnly={wardrobe} />
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
@@ -167,6 +189,11 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {panel && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} />}
       {payout && <PayoutPanel payout={payout} onDone={home} />}
       {contract && <Letterbox on={hud.intro} />}
+      {cover && (
+        <Animated.View pointerEvents={held !== null ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: veil }]}>
+          <LoadingScreen kicker={contract ? `Contract · ${NATIONS[contract.employer].name}` : 'Mage for hire'} title={contract ? contract.name : 'Magacia'} note={cover.note} progress={cover.k} tint={look.orb} />
+        </Animated.View>
+      )}
       <Animated.View pointerEvents="none" style={[styles.whiteout, { opacity: whiteout }]} />
     </View>
   );
