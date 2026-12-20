@@ -6,10 +6,10 @@ import { soundCost } from '../audio/sound';
 import { mark, marksBetween } from '../ui/marks';
 import { colors } from '../ui/theme';
 import { CHARACTER_MODELS, rosterModels } from './characters';
-import { preloadModels } from './models';
+import { modelNow, preloadModels } from './models';
 import { createRenderer } from './renderer';
 import { perfOn, type WorldRuntime } from './runtime';
-import { Look, WorldScene } from './scene';
+import { heroModels, Look, WorldScene } from './scene';
 
 /** Phones with more than this many pixels to the point draw the world at this density instead (the menus stay sharp). */
 const MAX_DENSITY = 2;
@@ -56,7 +56,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
       opened.current = true;
     };
     onLoad?.(0.05, c ? 'Mustering the armies…' : 'Waking the townsfolk…');
-    const models = preloadModels([...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.id)], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, c ? 'Mustering the armies…' : 'Waking the townsfolk…'));
+    const models = preloadModels([...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.id), ...heroModels(runtime.look ?? look)], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, c ? 'Mustering the armies…' : 'Waking the townsfolk…'));
     await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);
     if (!alive.current) return;
     await step(0.72, c ? 'Raising the battlefield…' : 'Raising Magacia…');
@@ -214,9 +214,13 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
             runtime.setProjector(project, w / h);
           }
           // A new look for the hero, or a new framing (the wardrobe), as the runtime asks.
+          // (An outfit or a hat not worn before is fetched first, and put on when it's here: a moment later.)
           if (runtime.lookVersion !== lookVersion) {
-            lookVersion = runtime.lookVersion;
-            if (runtime.look) ws.setLook(runtime.look);
+            const version = (lookVersion = runtime.lookVersion);
+            const next = runtime.look;
+            const dress = () => alive.current && next && runtime.lookVersion === version && ws.setLook(next);
+            if (heroModels(next).every((m) => modelNow(m))) dress();
+            else void preloadModels(heroModels(next)).then(dress);
           }
           const want = runtime.shift ?? shift;
           if (want !== shifted) {

@@ -35,7 +35,7 @@ describe('game rules', () => {
     let s = reduce(fresh, { type: 'setAppearance', appearance: { hat: false, robeColor: DYES[0].color } });
     s = reduce(s, { type: 'setAppearance', appearance: { weapon: false, hatColor: DYES[4].color } });
     s = reduce(s, { type: 'setAppearance', appearance: { capeColor: DYES[2].color } });
-    expect(appearanceOf(s.hero)).toEqual({ hat: false, cape: true, weapon: false, robeColor: DYES[0].color, hatColor: DYES[4].color, capeColor: DYES[2].color, outfit: 'wizard' });
+    expect(appearanceOf(s.hero)).toEqual({ hat: false, cape: true, weapon: false, robeColor: DYES[0].color, hatColor: DYES[4].color, capeColor: DYES[2].color, outfit: 'wizard', headwear: 'own' });
     // An outfit is only a look: the same mage underneath.
     expect(battleStats(reduce(s, { type: 'setAppearance', appearance: { outfit: 'knight' } }).hero)).toEqual(battleStats(s.hero));
     // A wardrobe saved before capes could be dyed keeps the cape in the robe's colour.

@@ -7,7 +7,7 @@ import type { Action, Appearance, BattleReport, ContractDef, GameState, Hero, Pa
 const LOG_LIMIT = 30;
 
 /** Experience needed to go from `level` to the next. */
-export const DEFAULT_APPEARANCE: Appearance = { hat: true, cape: true, weapon: true, robeColor: null, hatColor: null, capeColor: null, outfit: 'wizard' };
+export const DEFAULT_APPEARANCE: Appearance = { hat: true, cape: true, weapon: true, robeColor: null, hatColor: null, capeColor: null, outfit: 'wizard', headwear: 'own' };
 
 /** How the hero looks (an older save without a wardrobe gets the defaults). */
 export function appearanceOf(hero: Pick<Hero, 'appearance'>): Appearance {

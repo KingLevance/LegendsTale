@@ -1,10 +1,10 @@
 /* The wardrobe: everything about your mage in one place, while they stand facing you on the left of the screen. Pick a
    weapon, a robe and your three spells (while gear is free, anything in the shops can be put straight on), and choose
-   how you look: hat, cape and weapon shown or hidden, and dyes for the robe and the hat. */
+   how you look: an outfit, a hat to go with it, cape and weapon shown or hidden, and dyes for the robe, hat and cape. */
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DYES, ELEMENT_COLOR, FREE_GEAR, OUTFITS, ROBES, SPELLS, STAFFS } from '../engine/content';
+import { DYES, ELEMENT_COLOR, FREE_GEAR, HATS, OUTFITS, ROBES, SPELLS, STAFFS } from '../engine/content';
 import { appearanceOf, battleStats, resonanceNote, resonanceOf } from '../engine/game';
 import type { Action, Appearance, GameState, SpellId, WeaponKind } from '../engine/types';
 import { Icon } from '../ui/Icon';
@@ -36,6 +36,15 @@ function Item({ icon, swatch, name, detail, active, onPress, children }: { icon?
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={[styles.chip, on && styles.chipOn]} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }}>
+      <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** One of a handful of choices that wrap onto as many lines as they need. */
+function Pick({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.pick, on && styles.chipOn]} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }}>
       <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
     </Pressable>
   );
@@ -156,12 +165,21 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
         {tab === 'look' && (
           <>
             <Text style={styles.muted}>Only for looks: hidden gear still does its job.</Text>
+            <Text style={styles.section}>Hat</Text>
+            <View style={styles.hats}>
+              <Pick label="None" on={!look.hat} onPress={() => style({ hat: false })} />
+              {Object.values(HATS)
+                .filter((h) => h.id === 'own' || OUTFITS[look.outfit].hats)
+                .map((h) => (
+                  <Pick key={h.id} label={h.name} on={look.hat && (h.id === 'own' ? !OUTFITS[look.outfit].hats || look.headwear === 'own' : look.headwear === h.id)} onPress={() => style({ hat: true, headwear: h.id })} />
+                ))}
+            </View>
+            {!OUTFITS[look.outfit].hats && <Text style={styles.muted}>This outfit’s headgear is part of it: other hats go on the outfits with a bare head underneath.</Text>}
             <Text style={styles.section}>Outfit</Text>
             {Object.values(OUTFITS).map((o) => (
-              <Item key={o.id} icon={o.icon} name={o.name} detail={o.dyes ? o.description : `${o.description} (Can't be dyed.)`} active={look.outfit === o.id} onPress={() => style({ outfit: o.id })} />
+              <Item key={o.id} icon={o.icon} name={o.name} detail={o.dyes === 'all' ? o.description : `${o.description} ${o.dyes === 'cape' ? '(Only its cape takes dye.)' : '(Can’t be dyed.)'}`} active={look.outfit === o.id} onPress={() => style({ outfit: o.id })} />
             ))}
             <Text style={styles.section}>Show</Text>
-            <Toggle label="Hat or helm" on={look.hat} onChange={(hat) => style({ hat })} />
             <Toggle label="Cape" on={look.cape} onChange={(cape) => style({ cape })} />
             <Toggle label="Weapon" on={look.weapon} onChange={(weapon) => style({ weapon })} />
             <Text style={styles.section}>Robe colour</Text>
@@ -194,6 +212,8 @@ const styles = StyleSheet.create({
   check: { color: colors.trim, fontSize: 18, fontWeight: '900', paddingHorizontal: 4 },
   chip: { flex: 1, alignItems: 'center', backgroundColor: colors.border, borderRadius: radius.sm, paddingVertical: 7, paddingHorizontal: 10 },
   chipOn: { backgroundColor: colors.trim },
+  pick: { backgroundColor: colors.border, borderRadius: radius.sm, paddingVertical: 7, paddingHorizontal: 11 },
+  hats: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chipText: { color: colors.text, fontWeight: '800', fontSize: 12 },
   chipTextOn: { color: '#2a1d05' },
   slots: { flexDirection: 'row', gap: 5 },

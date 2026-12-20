@@ -196,6 +196,13 @@ that it no longer fits, update the script; don't just delete it.
 - The Aether Cannon is not in a hand: it lies on the right shoulder (`shoulderGun` in characters.ts, parented to the
   figure's root and following the shoulder joint), level and pointing the way he faces, with the right arm bent to its
   grip every frame. Its mouth, for effects and shots, is at `GUN_SIDE`/`GUN_UP` (cutaway.ts).
+- The wardrobe's outfits are whole figures from `assets/models` (`OUTFIT_MODEL` in scene.ts); a hat (`Appearance.headwear`,
+  `HATS` in content.ts) is the rigid hat mesh off another figure's head, or one of two made in characters.ts (crown,
+  straw hat), set on the same `head` bone. Only outfits marked `hats` in `OUTFITS` take one (the others' headgear is
+  their head). A model the hero needs that isn't loaded yet is fetched before the hero is rebuilt (`heroModels`).
+- On a front your side is outnumbered on purpose: `UNDERDOG` (sim.ts) is its share of the enemy's field strength, made
+  up for by `VETERANS` (each ally tougher) and `HERO_KILL` (what a foe you fell costs their reserves). The three are
+  set together against `bot.test.ts`; the reserves are even. Raids were already outnumbered and are unchanged.
 - Loading screens are one component, `src/ui/LoadingScreen.tsx`, shown by whoever hosts a `GameCanvas` (the title at
   launch, `play.tsx` for Magacia and for a battle after the portal). The canvas shows nothing of its own while loading:
   it reports progress through `onLoad` and calls `onReady` after its first drawn frame (or on failing to start). In

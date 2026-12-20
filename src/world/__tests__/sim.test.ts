@@ -54,7 +54,8 @@ describe('battle', () => {
     const a = makeBattleSim('border', 9, stats);
     const b = makeBattleSim('border', 9, stats);
     // (Each side fields a good many more than the contract's count: it's a war.)
-    expect(a.units.filter((u) => u.team === 0).length).toBe(48);
+    // (You're hired by the side that's outnumbered: seven of yours to every ten of theirs.)
+    expect(a.units.filter((u) => u.team === 0).length).toBe(34);
     expect(a.units.filter((u) => u.team === 1).length).toBe(48);
     expect(a.arena.obstacles).toEqual(b.arena.obstacles);
     expect(a.battle!.points.map((p) => p.owner)).toEqual([0, -1, 1]);
@@ -70,7 +71,7 @@ describe('battle', () => {
     run(sim, input, 2);
     expect(foe.state).toBe('dead');
     expect(sim.battle!.kills).toBe(1);
-    expect(sim.battle!.tickets[1]).toBe(437); // (a foe you fell yourself costs them three)
+    expect(sim.battle!.tickets[1]).toBe(436); // (a foe you fell yourself costs them four)
   });
 
   it('spells cost mana, go on cooldown and do their thing', () => {
@@ -98,7 +99,8 @@ describe('battle', () => {
 
   it('missiles lead a moving target', () => {
     const { sim, foe } = duel();
-    Object.assign(foe, { z: sim.player.z - 25, state: 'move', target: null, retarget: 99, hp: 1e6, maxHp: 1e6, lane: 35 });
+    // (Not one to hop aside from what it sees coming: this is about the aim, and a hop is a matter of chance.)
+    Object.assign(foe, { z: sim.player.z - 25, state: 'move', target: null, retarget: 99, hp: 1e6, maxHp: 1e6, lane: 35, dodgeCd: 99 });
     // March it sideways across the view (to a banner on its company's stretch) for a moment so it has a velocity, then fire.
     const goal = sim.battle!.points;
     goal.forEach((pt) => Object.assign(pt, { x: 35, z: foe.z, owner: -1, progress: 0 }));
@@ -841,7 +843,7 @@ describe('fighting as an army', () => {
 describe('a war of hundreds', () => {
   it('fields scores a side, and only those near you think every step', () => {
     const sim = makeBattleSim('sundering', 4, stats);
-    expect(sim.units.filter((u) => u.team === 0).length).toBeGreaterThanOrEqual(80);
+    expect(sim.units.filter((u) => u.team === 0).length).toBeGreaterThanOrEqual(56);
     expect(sim.units.filter((u) => u.team === 1).length).toBeGreaterThanOrEqual(80);
     deploy(sim, stats, loadout);
     run(sim, makeInput(), 1);

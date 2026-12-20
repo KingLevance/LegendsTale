@@ -131,9 +131,10 @@ interface Prepared {
   lower: Map<string, THREE.AnimationClip>;
 }
 const WHOLE: [number, number, number, number][] = [[0, 0, 1, 1]];
-const HEADGEAR = /_(Hat|Helmet)$/;
+// (Not the paladin's helm: there's no head under it, it is the head.)
+const HEADGEAR = /^(?!Paladin_).*_(Hat|Helmet|Hood|Crown)$/;
 const CAPE = /_(Cape|Cloak)$/;
-const HEADGEAR_OR_CAPE = /_(Hat|Helmet|Cape|Cloak)$/;
+const HEADGEAR_OR_CAPE = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak)$/;
 const prepared = new Map<string, Prepared | null>();
 
 /** `hero`: the hat (or helm) and cape (or cloak) stay pieces of their own, so the wardrobe can take them off or dye them
@@ -409,6 +410,8 @@ export interface CharacterOpts {
   capeDye?: string;
   /** The hero only: wear another figure altogether (a knight's plate, a skeleton's bones) in place of the mage's. */
   outfit?: ModelName;
+  /** The hero only: in place of the outfit's own hat, the one off this figure's head, or one made here. */
+  headwear?: ModelName | 'crown' | 'straw';
   /** Overall size (the sim's unit scale). */
   scale?: number;
   seed?: number;
@@ -416,13 +419,61 @@ export interface CharacterOpts {
 
 const BASE_SPEED = { walk: 2.6, run: 5.6 };
 /** How the hero stands with a weapon that isn't simply let hang: the clip, and whether it's carried so on the move. */
-const STANCE: Partial<Record<NonNullable<CharacterOpts['weapon']>, { idle: string; carry?: boolean }>> = {
+const STANCE: Partial<Record<NonNullable<CharacterOpts['weapon']>, { idle: string; carry?: boolean; air?: boolean }>> = {
   spear: { idle: '2H_Melee_Idle', carry: true },
   hammer: { idle: '2H_Melee_Idle', carry: true },
-  gauntlets: { idle: 'Unarmed_Idle' },
+  // (`air`: kept up off the ground too. A jump or a fall throws the arms wide with the hands trailing behind, and fists
+  // the size of these then show their cuffs to the front and their knuckles to the back.)
+  gauntlets: { idle: 'Unarmed_Idle', air: true },
 };
 /** Roughly where a figure is, in its own mesh's space (see where it's used). */
 const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 2);
+
+/** Hats made here, in the space of a head bone (the neck at 0, the crown of the head near 1, its widest about 0.6). */
+function crownGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.47, 0.44, 0.16, 18, 1, true).toNonIndexed()];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    parts.push(new THREE.ConeGeometry(0.1, 0.3, 4).toNonIndexed().translate(Math.sin(a) * 0.45, 0.2, Math.cos(a) * 0.45));
+    parts.push(new THREE.SphereGeometry(0.055, 6, 5).toNonIndexed().translate(Math.sin(a) * 0.45, 0.37, Math.cos(a) * 0.45));
+  }
+  return mergeGeometries(parts);
+}
+function strawGeometry(): THREE.BufferGeometry {
+  return mergeGeometries([new THREE.ConeGeometry(1.02, 0.56, 22, 1, true).toNonIndexed(), new THREE.SphereGeometry(0.08, 8, 6).toNonIndexed().translate(0, 0.28, 0), new THREE.TorusGeometry(1.0, 0.03, 5, 22).toNonIndexed().rotateX(Math.PI / 2).translate(0, -0.28, 0)]);
+}
+const MADE_HATS: Record<'crown' | 'straw', { geo: () => THREE.BufferGeometry; color: string; y: number; tilt: number; shine: number }> = {
+  crown: { geo: crownGeometry, color: '#f0c23c', y: 0.9, tilt: -0.08, shine: 70 },
+  straw: { geo: strawGeometry, color: '#dcbb6a', y: 0.98, tilt: -0.12, shine: 10 },
+};
+const madeHats = new Map<string, THREE.BufferGeometry>();
+
+/** A hat to wear in place of an outfit's own: off another figure's head (`from`), or made here. A hat with cloth marked
+    out for dye takes the hat's dye or else the robe's; any other is itself unless the hat is given a dye of its own. */
+function headwear(from: ModelName | 'crown' | 'straw', hatDye: string | undefined, dye: string | undefined): THREE.Mesh | null {
+  if (from === 'crown' || from === 'straw') {
+    const h = MADE_HATS[from];
+    let geo = madeHats.get(from);
+    if (!geo) madeHats.set(from, (geo = h.geo()));
+    const hat = new THREE.Mesh(geo, paint(hatDye ?? h.color, { shininess: h.shine, side: THREE.DoubleSide }));
+    hat.position.set(0, h.y, 0);
+    hat.rotation.x = h.tilt;
+    hat.castShadow = true;
+    return hat;
+  }
+  let src: THREE.Mesh | undefined;
+  prepare(from, true)?.scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !(m as THREE.SkinnedMesh).isSkinnedMesh && HEADGEAR.test(m.name)) src = m;
+  });
+  if (!src) return null;
+  const hat = src.clone();
+  const areas = DYE_AREAS[from];
+  hat.material = areas ? plasticFrom(src.material as THREE.Material, hatDye ?? dye, areas) : plasticFrom(src.material as THREE.Material, hatDye, WHOLE);
+  hat.castShadow = true;
+  hat.frustumCulled = false;
+  return hat;
+}
 
 export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Character | null {
   const name = opts.outfit ?? MODEL_OF[kind];
@@ -449,7 +500,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     const hat = HEADGEAR.test(m.name);
     const cape = CAPE.test(m.name);
     // The hat and cape share the body's material (and so its dye) unless they're given their own.
-    const own = hat ? opts.hatDye : cape ? opts.capeDye : undefined;
+    // (A figure with no cloth of its own marked out for dye still has its cape in your colour.)
+    const own = hat ? opts.hatDye : cape ? opts.capeDye ?? (areas ? undefined : opts.dye) : undefined;
     let mat = mats.get(src);
     if (own) {
       // (A cape is dyed whole, whatever cloth or fur the model gave it; a hat keeps its band and buckle.)
@@ -469,6 +521,21 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     // vertex and bone the first time each figure is shown, which is a stutter as a company comes into view.)
     (m as THREE.SkinnedMesh).boundingSphere = BOUNDS.clone();
     casters.push(m);
+  }
+
+  // A hat from another wardrobe: the outfit's own comes off, and the other is set on the same head (every figure stands
+  // on the same skeleton, so it sits there as it did on its own; the larger ones' heads are that much bigger).
+  const head = body.getObjectByName('head');
+  if (opts.headwear && opts.hat !== false && head) {
+    const worn = headwear(opts.headwear, opts.hatDye, opts.dye);
+    if (worn) {
+      for (const m of meshes) if (HEADGEAR.test(m.name)) m.visible = false;
+      worn.position.multiplyScalar(1 / fit);
+      worn.scale.multiplyScalar(1 / fit);
+      head.add(worn);
+      casters.push(worn);
+      flash.push(worn.material as THREE.MeshPhongMaterial);
+    }
   }
 
   // A cape left a piece of its own (a mage's) hangs stiff from the chest, and a runner's heels kick back through it. It's
@@ -621,7 +688,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate });
       if (upper.busy <= 0 && !upper.held) {
         // A long weapon is carried in both hands while the legs run under it; anything else swings with the stride.
-        if (stance?.carry && !airborne && upper.has(stance.idle)) upper.play(stance.idle, { loop: true, fade: 0.25 });
+        if ((airborne ? stance?.air : stance?.carry) && upper.has(stance!.idle)) upper.play(stance!.idle, { loop: true, fade: 0.25 });
         else {
           // Back in step with the legs.
           const resync = upper.curName !== clip;

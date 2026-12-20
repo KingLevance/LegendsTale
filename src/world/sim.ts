@@ -622,6 +622,14 @@ const LOD_MID_EVERY = 3;
 const LOD_FAR = 60;
 const LOD_FAR_EVERY = 8;
 export const armySize = (n: number) => Math.min(ARMY_MAX, Math.round(n * ARMY_SCALE));
+/** You're hired by the side that's outnumbered: on a front it fields this share of what the enemy does (the reserves
+    are even, so the line can still be held: the mage they hired has to make up the difference). */
+export const UNDERDOG = 0.7;
+/** Fewer, but the better soldiers: each of yours on a front is this much hardier and hits this much harder, or the line
+    would be gone before you landed. (Set, with HERO_KILL, by the bot that plays every contract: see bot.test.ts. The
+    last front is the touchiest: a little either way and the bot is knocked down there and loses its grade.) */
+const VETERANS = 1.27;
+export const alliedArmy = (c: ContractDef) => Math.max(4, Math.round(armySize(c.enemies) * UNDERDOG));
 
 /** A front is fought by companies spread across the field, each up its own stretch of it, not one block in the middle:
     where across the field (x) each marches. */
@@ -631,7 +639,7 @@ const TICKETS = 8;
 /** What shortens a front without thinning the armies. A foe you fell yourself costs their side this many of its
     reserves, not one: the mage they hired is what the line is afraid of. And the banners are worth holding: each one
     you hold more than they do bleeds this share of their starting reserves every second (and theirs bleed yours). */
-const HERO_KILL = 3;
+const HERO_KILL = 4;
 const BANNER_BLEED = 0.0022;
 /** Each company drawn up this many abreast. */
 const COMPANY_FILE = 6;
@@ -682,7 +690,8 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1, menace: 0, witness: null };
   if (SPECIALS_READY) sim.player.surge = 1;
   // Your side is tougher on harder contracts too, but less so: the mage for hire should make the difference.
-  const allyScale = Math.pow(contract.difficulty, 0.96) * 1.05;
+  // (On a front they're outnumbered, and picked troops for it: see VETERANS.)
+  const allyScale = Math.pow(contract.difficulty, 0.96) * 1.05 * (front ? VETERANS : 1);
   const [a, e] = arena.spawns;
   if (front) {
     // Drawn up in companies across the width of the field, each in a few short ranks (dealt out in turn, so every
@@ -695,7 +704,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
         const u = spawnUnit(sim, team, k, lane + ((j % COMPANY_FILE) - (COMPANY_FILE - 1) / 2) * 2.8, z + dir * Math.floor(j / COMPANY_FILE) * 2.8, scale);
         u.lane = lane;
       });
-    muster(0, armyKinds(armySize(contract.allies)), MUSTER, 1, allyScale);
+    muster(0, armyKinds(alliedArmy(contract)), MUSTER, 1, allyScale);
     muster(1, armyKinds(armySize(contract.enemies)), -MUSTER, -1, contract.difficulty);
     feed(battle, 'Take the banners. Break their line!');
   } else {

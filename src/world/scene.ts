@@ -1,8 +1,8 @@
 /* Everything drawn. It reads the simulation each frame and never changes it: the ground and props are built once, the
    figures, missiles and effects are moved to match the sim. */
 import * as THREE from 'three';
-import { ELEMENT_COLOR, ELEMENT_CORE, SPELLS, STAFFS } from '../engine/content';
-import type { Appearance, Biome, ContractDef, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
+import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SPELLS, STAFFS } from '../engine/content';
+import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { SEA_LEVEL } from './arena';
 import { warmFx } from './fxkit';
 import { playSfx, SfxId } from '../audio/sound';
@@ -23,7 +23,16 @@ import { Bolts, Particles } from './vfx';
 
 /** What the scene needs to know that the sim doesn't: colours. */
 /** Which figure each outfit puts on the hero. */
-const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior' };
+const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute' };
+/** Whose head each hat comes off (or which is made in characters.ts); none for the outfit's own. */
+const HAT_FROM: Record<HatId, ModelName | 'crown' | 'straw' | undefined> = { own: undefined, wizard: 'mage', helm: 'knight', furs: 'barbarian', hood: 'skeletonRogue', ragged: 'skeletonMage', horned: 'skeletonWarrior', crown: 'crown', straw: 'straw' };
+/** The hat an appearance puts on, if not its outfit's own (only on an outfit whose head is bare under its hat). */
+const hatOf = (app: Appearance | undefined) => (app && OUTFITS[app.outfit ?? 'wizard']?.hats ? HAT_FROM[app.headwear ?? 'own'] : undefined);
+/** The models a look's hero is made from, beyond the usual ones: to be loaded before the hero is built. */
+export function heroModels(look: Look | null | undefined): ModelName[] {
+  const hat = hatOf(look?.appearance);
+  return [OUTFIT_MODEL[look?.appearance?.outfit ?? 'wizard'] ?? 'mage', ...(hat && hat !== 'crown' && hat !== 'straw' ? [hat] : [])];
+}
 
 /** Each battlefield is an island: the colour of its beach, and of the sea round it. */
 const SHORE: Record<Biome, string> = { plains: '#e6d59a', desert: '#f0d7a0', snow: '#dfeaf2', ruins: '#b8b39a' };
@@ -715,7 +724,7 @@ export class WorldScene {
     this.weaponShown = shown;
     if (gear.color) this.bladeColor.set(gear.color);
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
-    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, trim: gear.trim, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'] }, () => wizardRig(this.geo, look.robe, look.orb));
+    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, trim: gear.trim, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) }, () => wizardRig(this.geo, look.robe, look.orb));
     this.heroHead = undefined;
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
     this.book = null;

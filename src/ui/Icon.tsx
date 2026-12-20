@@ -74,6 +74,12 @@ const ICONS: Record<string, ImageSourcePropType> = {
   outfitWild: require('../../assets/icons/outfitWild.png'),
   outfitLich: require('../../assets/icons/outfitLich.png'),
   outfitDread: require('../../assets/icons/outfitDread.png'),
+  outfitDuelist: require('../../assets/icons/outfitDuelist.png'),
+  outfitWayfarer: require('../../assets/icons/outfitWayfarer.png'),
+  outfitPaladin: require('../../assets/icons/outfitPaladin.png'),
+  outfitBlackIron: require('../../assets/icons/outfitBlackIron.png'),
+  outfitGravecrown: require('../../assets/icons/outfitGravecrown.png'),
+  outfitWarchief: require('../../assets/icons/outfitWarchief.png'),
   contracts: require('../../assets/icons/contracts.png'),
   robes: require('../../assets/icons/robes.png'),
 };

@@ -1,6 +1,6 @@
 /* The game's data: spells, staffs, robes, ranks, nations, soldiers and contracts. Add new ones here; the rest of the
    game reads from these tables. */
-import type { OutfitId, ContractDef, NationDef, NationId, RankDef, RobeDef, RobeId, School, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind } from './types';
+import type { HatId, OutfitId, ContractDef, NationDef, NationId, RankDef, RobeDef, RobeId, School, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind } from './types';
 
 /** Playtesting: every staff, grimoire, sword, spell and robe is free and unlocked at any rank. Set to false to bring
     back gold prices and rank locks (the prices and ranks below are kept as they are). */
@@ -135,14 +135,35 @@ export const ROBES: Record<RobeId, RobeDef> = {
   regalia: { id: 'regalia', name: 'Archmage Regalia', description: 'Robes fit for the council itself.', hp: 160, mana: 80, ward: 8, color: '#e8c14a', price: 3600, rank: 4 },
 };
 
-/** Outfits change the whole figure, not what it can do: wear your robe's protection under any of them. */
-export const OUTFITS: Record<OutfitId, { id: OutfitId; name: string; description: string; icon: string; dyes: boolean }> = {
-  wizard: { id: 'wizard', name: 'Wizard', description: 'Pointed hat, long robe: the classic.', icon: 'outfitWizard', dyes: true },
-  knight: { id: 'knight', name: 'Spellblade Plate', description: 'Full plate and a plumed helm, for mages who like the front line.', icon: 'outfitKnight', dyes: true },
-  ranger: { id: 'ranger', name: 'Nightcloak', description: 'A hooded cloak and soft boots. Nobody hears you coming.', icon: 'outfitRanger', dyes: true },
-  wildheart: { id: 'wildheart', name: 'Wildheart Furs', description: 'Furs, horns and a great cloak, from the far north.', icon: 'outfitWild', dyes: true },
-  lich: { id: 'lich', name: 'Bonecaller', description: 'An illusion of bare bones under a ragged hat. Unsettles the allies.', icon: 'outfitLich', dyes: false },
-  dread: { id: 'dread', name: 'Dread Knight', description: 'The look of a fallen champion, helm and all.', icon: 'outfitDread', dyes: false },
+/** Outfits change the whole figure, not what it can do: wear your robe's protection under any of them. (`dyes`: what
+    takes the robe's colour, its cloth and cape or only its cape; `hats`: its head is bare under its own hat, so any
+    other fits.) */
+export const OUTFITS: Record<OutfitId, { id: OutfitId; name: string; description: string; icon: string; dyes: 'all' | 'cape' | 'none'; hats: boolean }> = {
+  wizard: { id: 'wizard', name: 'Wizard', description: 'Pointed hat, long robe: the classic.', icon: 'outfitWizard', dyes: 'all', hats: true },
+  knight: { id: 'knight', name: 'Spellblade Plate', description: 'Full plate and a plumed helm, for mages who like the front line.', icon: 'outfitKnight', dyes: 'all', hats: true },
+  ranger: { id: 'ranger', name: 'Nightcloak', description: 'A hooded cloak and soft boots. Nobody hears you coming.', icon: 'outfitRanger', dyes: 'all', hats: false },
+  wildheart: { id: 'wildheart', name: 'Wildheart Furs', description: 'Furs, horns and a great cloak, from the far north.', icon: 'outfitWild', dyes: 'all', hats: true },
+  duelist: { id: 'duelist', name: 'Duelist’s Tunic', description: 'A laced tunic and a short cape, cut for moving fast.', icon: 'outfitDuelist', dyes: 'cape', hats: true },
+  wayfarer: { id: 'wayfarer', name: 'Wayfarer', description: 'A scarf, a travelling cape and a quiver you’ll never need.', icon: 'outfitWayfarer', dyes: 'cape', hats: true },
+  paladin: { id: 'paladin', name: 'Dawnguard Plate', description: 'Bright plate and a winged great helm. Shines even at dusk.', icon: 'outfitPaladin', dyes: 'cape', hats: false },
+  blackiron: { id: 'blackiron', name: 'Black Iron', description: 'Heavy dark plate, broad shoulders and a long cape.', icon: 'outfitBlackIron', dyes: 'cape', hats: false },
+  lich: { id: 'lich', name: 'Bonecaller', description: 'An illusion of bare bones under a ragged hat. Unsettles the allies.', icon: 'outfitLich', dyes: 'none', hats: true },
+  dread: { id: 'dread', name: 'Dread Knight', description: 'The look of a fallen champion, helm and all.', icon: 'outfitDread', dyes: 'cape', hats: true },
+  gravecrown: { id: 'gravecrown', name: 'Gravecrown', description: 'An illusion of a crowned skull in burial robes.', icon: 'outfitGravecrown', dyes: 'none', hats: true },
+  warchief: { id: 'warchief', name: 'Warchief', description: 'An illusion of an orc chieftain, tusks and all.', icon: 'outfitWarchief', dyes: 'none', hats: false },
+};
+
+/** Hats, for any outfit with a bare head under its own. */
+export const HATS: Record<HatId, { id: HatId; name: string }> = {
+  own: { id: 'own', name: 'Outfit’s own' },
+  wizard: { id: 'wizard', name: 'Wizard hat' },
+  hood: { id: 'hood', name: 'Hood' },
+  straw: { id: 'straw', name: 'Straw hat' },
+  crown: { id: 'crown', name: 'Crown' },
+  helm: { id: 'helm', name: 'Plumed helm' },
+  furs: { id: 'furs', name: 'Bear hood' },
+  ragged: { id: 'ragged', name: 'Ragged hat' },
+  horned: { id: 'horned', name: 'Horned helm' },
 };
 
 export const NATIONS: Record<NationId, NationDef> = {

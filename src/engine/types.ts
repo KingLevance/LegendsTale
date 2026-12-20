@@ -9,7 +9,9 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   | 'phoenix' | 'hellgate' | 'dragonbreath' | 'supernova' | 'glacierpath' | 'absolutezero' | 'frozencoffin' | 'winterspears' | 'judgment' | 'lightningstep' | 'tempestorb' | 'stormwrath' | 'singularity' | 'prismray' | 'thousandblades' | 'chronolock' | 'earthenfangs' | 'titansthrow' | 'worldshaker' | 'bulwark' | 'vacuumblades' | 'cyclone' | 'downburst' | 'eyeofstorm' | 'graspingdark' | 'nightpiercer' | 'eclipse' | 'reaperstoll' | 'dawnlances' | 'sanctuary' | 'starfall' | 'halo';
 
 /** What the mage is dressed as: purely for looks (the robe you've equipped still does its job underneath). */
-export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread';
+export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief';
+/** What's on your head: the outfit's own hat, or one of the others. */
+export type HatId = 'own' | 'wizard' | 'helm' | 'furs' | 'hood' | 'ragged' | 'horned' | 'crown' | 'straw';
 export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword' | 'spiritchains' | 'reaper' | 'titanfists' | 'dawnbow' | 'skypiercer' | 'twinfangs' | 'worldbreaker' | 'galefans' | 'sealtags' | 'aethercannon';
 /** What a weapon is: a staff (fires bolts), a grimoire (floats beside you and throws homing pages), the mana sword (a
     blade of light that burns mana while it's lit), or one of the arms (each fights its own way: see ARMS in sim.ts). */
@@ -177,6 +179,8 @@ export interface Appearance {
   hatColor: string | null;
   capeColor: string | null;
   outfit: OutfitId;
+  /** Which hat, when one is shown (missing from older saves: the outfit's own). */
+  headwear: HatId;
 }
 
 export interface ContractResult {
