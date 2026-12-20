@@ -6,7 +6,7 @@
 
    What's thrown (an arrow, a blade of wind, a seal, a shell) is a missile with a script of its own where it lands
    (`<name>.hit`), as the spells' are. Damage is in multiples of the caster's power (`pow`). */
-import { card, clamp01, defineAct, during, easeOut, flash, ground, lerp, light, lines, on, prop, propTo, punch, rnd, scorch, seg, shake, sound, sparks, st, streak } from './cutaway';
+import { card, clamp01, defineAct, during, easeOut, flash, ground, GUN_SIDE, GUN_UP, lerp, light, lines, on, prop, propTo, punch, rnd, scorch, seg, shake, sound, sparks, st, streak } from './cutaway';
 import type { Unit } from './sim';
 import { floor, jolt, mark, ringOut, shatter, smoke, STORM } from './spells';
 
@@ -500,19 +500,19 @@ defineAct('arm.hammer2', 1.3, () => {
 // Aether Cannon: a shell of raw mana that bursts where it lands; every third, held a moment and let go far bigger.
 
 function muzzle(k: number) {
-  const x = ax(1.2, 0.3);
-  const z = az(1.2, 0.3);
-  card({ tile: 'jet', x: ax(1.9, 0.3), y: hy(1.35), z: az(1.9, 0.3), size: 2.2 * k, grow: 1.5, life: 0.16, hot: 1, rot: rnd(st.c.key) * TAU });
-  card({ tile: 'ripples', x, y: hy(1.35), z, size: 0.8 * k, grow: 3.4, life: 0.25, face: 'yaw', yaw: st.p.yaw, hot: 0.9 });
-  card({ tile: 'flare', x, y: hy(1.35), z, size: 2.4 * k, grow: 1.5, life: 0.16, hot: 1, color: st.c.core });
-  smoke(x, hy(1.3), z, 0.9 * k, 3, 0.6, st.c.key, '#555060');
-  light(x, hy(1.35), z, 5 * k, 10, 0.2);
+  const x = ax(1.3, GUN_SIDE);
+  const z = az(1.3, GUN_SIDE);
+  card({ tile: 'jet', x: ax(2, GUN_SIDE), y: hy(GUN_UP), z: az(2, GUN_SIDE), size: 2.2 * k, grow: 1.5, life: 0.16, hot: 1, rot: rnd(st.c.key) * TAU });
+  card({ tile: 'ripples', x, y: hy(GUN_UP), z, size: 0.8 * k, grow: 3.4, life: 0.25, face: 'yaw', yaw: st.p.yaw, hot: 0.9 });
+  card({ tile: 'flare', x, y: hy(GUN_UP), z, size: 2.4 * k, grow: 1.5, life: 0.16, hot: 1, color: st.c.core });
+  smoke(x, hy(GUN_UP), z, 0.9 * k, 3, 0.6, st.c.key, '#555060');
+  light(x, hy(GUN_UP), z, 5 * k, 10, 0.2);
   shake(0.25 * k);
   sound('boom', x, z, 50, 0.6 * k);
 }
 function shellAct() {
   if (!on(0.14)) return;
-  const a = loose(40, 0.3, 1.35);
+  const a = loose(40, GUN_SIDE, GUN_UP);
   st.kit.shoot(a.from, a.to, 40, pw(), 3.6, 0.5, { spell: 'shell' });
   muzzle(1);
 }
@@ -523,17 +523,17 @@ defineAct('arm.cannon2', 0.6, () => {
   if (on(0)) sound('charge', st.p.x, st.p.z, 40, 0.7);
   if (st.t < 0.32) {
     // Light drawn into the bore.
-    const x = ax(1.2, 0.3);
-    const z = az(1.2, 0.3);
+    const x = ax(1.3, GUN_SIDE);
+    const z = az(1.3, GUN_SIDE);
     if (Math.floor(st.t / 0.05) !== Math.floor(c.prev / 0.05)) {
       const a = rnd(st.t * 97, c.key) * TAU;
       const b = (rnd(st.t * 31, c.key) - 0.5) * 2;
-      card({ tile: 'glint', x: x + Math.sin(a) * 1.6, y: hy(1.35) + b, z: z + Math.cos(a) * 1.6, size: 0.6, grow: 0.3, life: 0.22, hot: 1, vx: (-Math.sin(a) * 1.6) / 0.22, vy: -b / 0.22, vz: (-Math.cos(a) * 1.6) / 0.22 });
+      card({ tile: 'glint', x: x + Math.sin(a) * 1.6, y: hy(GUN_UP) + b, z: z + Math.cos(a) * 1.6, size: 0.6, grow: 0.3, life: 0.22, hot: 1, vx: (-Math.sin(a) * 1.6) / 0.22, vy: -b / 0.22, vz: (-Math.cos(a) * 1.6) / 0.22 });
     }
-    prop(0, 'orb', x, hy(1.35), z, 0.2 + 0.5 * seg(0, 0.32), 0.9);
+    prop(0, 'orb', x, hy(GUN_UP), z, 0.2 + 0.5 * seg(0, 0.32), 0.9);
   }
   if (!on(0.32)) return;
-  const a = loose(46, 0.3, 1.35);
+  const a = loose(46, GUN_SIDE, GUN_UP);
   st.kit.shoot(a.from, a.to, 46, pw() * 1.8, 5.6, 0.9, { spell: 'shell.big' });
   muzzle(1.8);
   punch(0.3);

@@ -125,7 +125,7 @@ export const STAFFS: Record<StaffId, StaffDef> = {
   skypiercer: { id: 'skypiercer', name: 'Skypiercer', description: 'A lance that thrusts through a whole rank at a time, and sweeps wide on the third.', kind: 'spear', element: 'storm', power: 25, rate: 0.4, price: 1400, rank: 2 },
   reaper: { id: 'reaper', name: 'Gravewind Scythe', description: "A reaper's blade. Wide, slow arcs, and a crescent of shadow thrown off the last.", kind: 'scythe', element: 'shadow', power: 30, rate: 0.5, price: 1800, rank: 2 },
   worldbreaker: { id: 'worldbreaker', name: 'Worldbreaker', description: 'A hammer too heavy to swing twice quickly. The ground breaks where it lands, and everyone near with it.', kind: 'hammer', element: 'earth', power: 40, rate: 0.7, price: 2000, rank: 2 },
-  aethercannon: { id: 'aethercannon', name: 'Aether Cannon', description: 'A cannon worn on the arm. Slow, heavy shells of raw mana that burst among them.', kind: 'cannon', element: 'arcane', power: 34, rate: 0.8, price: 2400, rank: 3, color: '#3a4a6a', trim: '#ffe27a' },
+  aethercannon: { id: 'aethercannon', name: 'Aether Cannon', description: 'A cannon carried on the shoulder. Slow, heavy shells of raw mana that burst among them.', kind: 'cannon', element: 'arcane', power: 34, rate: 0.8, price: 2400, rank: 3, color: '#3a4a6a', trim: '#ffe27a' },
 };
 
 export const ROBES: Record<RobeId, RobeDef> = {

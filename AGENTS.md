@@ -193,3 +193,6 @@ that it no longer fits, update the script; don't just delete it.
   scratch `intro.cjs` pattern): clamp one and not the other and what it films is not what a phone shows.
 - The opening shot is filmed from behind the watched soldier's sword arm. From his shield side the shield hides his
   blows and half his foe. In that staged fight a blow that will be caught is braced for (`brace`) before it lands.
+- The Aether Cannon is not in a hand: it lies on the right shoulder (`shoulderGun` in characters.ts, parented to the
+  figure's root and following the shoulder joint), level and pointing the way he faces, with the right arm bent to its
+  grip every frame. Its mouth, for effects and shots, is at `GUN_SIDE`/`GUN_UP` (cutaway.ts).

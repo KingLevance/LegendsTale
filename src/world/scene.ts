@@ -160,8 +160,9 @@ const INTRO_OUT = 3.3;
 const ON_GUARD: Partial<Record<UnitKind, string>> = { soldier: 'Unarmed_Idle', fiend: 'Unarmed_Idle' };
 
 /** The mage's casts: which clip, over how long. */
-/** (`from`: the clip is joined part-way through, this share of it already gone; `then`: another follows it at once.) */
-const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?: number; then?: { clip: string; time: number } }> = {
+/** (`from`: the clip is joined part-way through, this share of it already gone; `then`: another follows it at once;
+    `kick`: a shoulder cannon's recoil, that long after the cast begins: when its shot leaves.) */
+const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?: number; then?: { clip: string; time: number }; kick?: number }> = {
   staff: { clip: 'Spellcast_Shoot', time: 0.42 },
   page: { clip: 'Spellcast_Shoot', time: 0.4 },
   fan: { clip: 'Spellcast_Shoot', time: 0.5 },
@@ -200,9 +201,9 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   hammer0: { clip: '2H_Melee_Attack_Chop', time: 0.6 },
   hammer1: { clip: '2H_Melee_Attack_Slice', time: 0.55 },
   hammer2: { clip: 'Melee_1H_Attack_Jump_Chop', time: 0.85, whole: true },
-  cannon0: { clip: '2H_Ranged_Shoot', time: 0.4 },
-  cannon1: { clip: '2H_Ranged_Shoot', time: 0.4 },
-  cannon2: { clip: '2H_Ranged_Shoot', time: 0.6 },
+  cannon0: { clip: '2H_Ranged_Shoot', time: 0.4, kick: 0.14 },
+  cannon1: { clip: '2H_Ranged_Shoot', time: 0.4, kick: 0.14 },
+  cannon2: { clip: '2H_Ranged_Shoot', time: 0.6, kick: 0.32 },
   firebolt: { clip: 'Spellcast_Shoot', time: 0.5 },
   frostshard: { clip: 'Spellcast_Shoot', time: 0.5 },
   spark: { clip: 'Spellcast_Shoot', time: 0.45 },
@@ -1731,6 +1732,7 @@ export class WorldScene {
           const c = CAST[p.castWhat] ?? CAST.staff;
           if (c.whole) ch.whole(c.clip, c.time, false, c.from);
           else ch.gesture(c.clip, c.time, { from: c.from, then: c.then });
+          if (c.kick !== undefined) ch.kick(c.kick);
           const el = SPELLS[p.castWhat as keyof typeof SPELLS]?.element;
           hs.castColor.set(el ? SHOT_COLOR[el] : this.tipColor);
           hs.castGlow = 1;

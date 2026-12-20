@@ -5,7 +5,7 @@
 
    Each reads the same way: the beats (T1, T2...), the caster, those caught, the props, what lands when, and last the
    camera, shot by shot. Times are real seconds from the cast. */
-import { act, actOn, AX, AZ, beats, blaze, bolt, cam, camAt, card, chip, chipAll, clamp01, CutVictim, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, lerp, light, lines, midY, on, pin, prop, propTo, rnd, scorch, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, vanish, vx, vz, X, Z } from './cutaway';
+import { act, actOn, AX, AZ, beats, blaze, bolt, cam, camAt, card, chip, chipAll, clamp01, CutVictim, each, easeIn, easeOut, finish, flash, fling, frame, ground, GUN_SIDE, hold, lerp, light, lines, midY, on, pin, prop, propTo, rnd, scorch, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, vanish, vx, vz, X, Z } from './cutaway';
 import { aloft, boom, defineMove, dusk, flare, gather, gy, hitFx, onMe, pillar, shock, slashAt, wham } from './moves';
 
 const TAU = Math.PI * 2;
@@ -1043,8 +1043,9 @@ function starbreaker() {
   // Driven back, a step, by the firing of it.
   const recoil = 2.2 * easeOut(seg(T2, T3));
   stand(X(-recoil), Z(-recoil));
-  const mx = st.p.x + Math.sin(c.yaw) * 1.3 + Math.cos(c.yaw) * 0.3;
-  const mz = st.p.z + Math.cos(c.yaw) * 1.3 - Math.sin(c.yaw) * 0.3;
+  // (The cannon's mouth: on his right shoulder.)
+  const mx = st.p.x + Math.sin(c.yaw) * 1.3 + Math.cos(c.yaw) * GUN_SIDE;
+  const mz = st.p.z + Math.cos(c.yaw) * 1.3 - Math.sin(c.yaw) * GUN_SIDE;
   const my = up(0.62);
   const far = c.dist + 14;
   if (on(0)) {
@@ -1131,8 +1132,8 @@ function starbreaker() {
 
   // Beside the cannon as the rings stand up; down the barrel from before it; side on and wide for the beam; behind
   // the caster, braced against it; and the far end.
-  if (t < 0.9) camAt(X(1.5, 3.4), up(0.7), Z(1.5, 3.4), X(2.5, 0.3), up(0.62), Z(2.5, 0.3), lerp(2, -3, seg(0, 0.9)), 0.05);
-  else if (t < T2) camAt(X(9.5, -1.2), up(0.55), Z(9.5, -1.2), X(0, 0.3), up(0.62), Z(0, 0.3), lerp(-4, -10, seg(0.9, T2)), -0.06);
+  if (t < 0.9) camAt(X(1.5, 3.4), up(0.7), Z(1.5, 3.4), X(2.5, GUN_SIDE), up(0.62), Z(2.5, GUN_SIDE), lerp(2, -3, seg(0, 0.9)), 0.05);
+  else if (t < T2) camAt(X(9.5, -1.2), up(0.55), Z(9.5, -1.2), X(0, GUN_SIDE), up(0.62), Z(0, GUN_SIDE), lerp(-4, -10, seg(0.9, T2)), -0.06);
   else if (t < T2 + 0.7) camAt(X(c.dist * 0.5, 16), g + 3, Z(c.dist * 0.5, 16), X(c.dist * 0.5), g + 1.6, Z(c.dist * 0.5), 18, 0.03);
   else if (t < T3 + 0.05) camAt(st.p.x - Math.sin(c.yaw) * 4 + Math.cos(c.yaw) * 2.2, up(1.15), st.p.z - Math.cos(c.yaw) * 4 - Math.sin(c.yaw) * 2.2, c.ax, g + 1.5, c.az, 10, 0.07 + 0.02 * Math.sin(t * 30));
   else cam(c.ax + Math.sin(c.yaw) * 7, g + 2, c.az + Math.cos(c.yaw) * 7, Math.PI * 0.5 + 0.4, lerp(14, 20, easeOut(seg(T4, c.dur))), 0.2, 8, -0.04);

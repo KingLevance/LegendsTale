@@ -387,6 +387,8 @@ export interface Character {
   /** True while a gesture or whole-body move is playing. */
   busy(): boolean;
   update(dt: number): void;
+  /** A shoulder cannon's recoil, this long from now (nothing, for anyone without one). */
+  kick(delay: number): void;
 }
 
 export interface CharacterOpts {
@@ -523,6 +525,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const chains = held.chains && right && left ? liveChains(root, [right, left], held.chains) : null;
   const carry = acrossHold && right ? backCarry(root, body, acrossHold, right) : null;
   if (chains) casters.push(...chains.meshes);
+  const gun = held.shoulder ? shoulderGun(root, body, held.shoulder.g, held.shoulder.grip) : null;
 
   // A soldier or a monster (one of a crowd): everything held or worn rigidly (sword, shield, helmet, cape) folded into
   // its skinned body, so the phone draws each figure in two or three goes rather than a dozen.
@@ -596,7 +599,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     casters,
     blade: held.blade,
     aura: held.aura,
-    arms: [held.right, held.left].filter((o): o is THREE.Object3D => !!o),
+    arms: [held.right, held.left, held.shoulder?.g].filter((o): o is THREE.Object3D => !!o),
     hand: right,
     locomote(speed, airborne, how) {
       let clip = how?.idle && upper.has(how.idle) ? how.idle : stance?.idle ?? 'Idle';
@@ -706,12 +709,17 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         hinge.rotation.x = lift * (1 + 0.16 * Math.sin(flutter) + 0.07 * Math.sin(flutter * 2.3));
       }
       chains?.update(dt);
+      gun?.update(dt);
+    },
+    kick(delay) {
+      gun?.kick(delay);
     },
   };
   // Not everyone in step.
   ch.locomote(0, false);
   tick((opts.seed ?? 0) % 1.07);
   chains?.update(0);
+  gun?.update(0);
   return ch;
 }
 
@@ -1220,16 +1228,102 @@ function tags(paper: string, ink: string) {
   return g;
 }
 
-/** A cannon worn over the forearm: a fat barrel, banded, its bore lit. Built along +y, the way it shoots. */
+/** A shoulder cannon: a long tube with a flared mouth and a vent behind, banded, its bore lit, a grip under it for the
+    hand. Built as it's carried (see shoulderGun): along +z, the way you face, with +y up and its power cell on the
+    outer side; it lies on the shoulder where z is 0. In the figure's own units, not a hand's. */
 function cannon(body: string, trim: string, glowColor: string) {
   const g = new THREE.Group();
-  g.add(piece(shape('cannon-barrel', () => new THREE.CylinderGeometry(0.2, 0.26, 1.15, 16)), shared(body, 100), 0, 0.15, 0));
-  for (const y of [-0.3, 0.1, 0.62]) g.add(piece(shape('cannon-band', () => new THREE.TorusGeometry(0.25, 0.05, 8, 20).rotateX(Math.PI / 2)), shared(trim, 110), 0, y, 0));
-  g.add(piece(shape('cannon-muzzle', () => new THREE.CylinderGeometry(0.29, 0.24, 0.2, 16)), shared(trim, 110), 0, 0.8, 0));
-  const bore = piece(shape('cannon-bore', () => new THREE.CylinderGeometry(0.17, 0.17, 0.04, 14)), glow(glowColor), 0, 0.91, 0);
+  const along = (geo: THREE.BufferGeometry, z: number) => geo.rotateX(Math.PI / 2).translate(0, 0, z);
+  // (Some of these shapes list their corners and some don't: all made the same, to be joined.)
+  const join = (geos: THREE.BufferGeometry[]) => mergeGeometries(geos.map((geo) => (geo.index ? geo.toNonIndexed() : geo)))!;
+  const tube = shape('cannon-tube', () =>
+    join([
+      along(new THREE.CylinderGeometry(0.15, 0.16, 1.6, 16), 0.27),
+      along(new THREE.CylinderGeometry(0.155, 0.22, 0.2, 16), -0.6),
+      new RoundedBoxGeometry(0.2, 0.07, 0.3, 2, 0.03).translate(0, -0.17, 0),
+    ]),
+  );
+  const fittings = shape('cannon-fittings', () =>
+    join([
+      along(new THREE.CylinderGeometry(0.21, 0.165, 0.17, 16), 1.12),
+      ...[-0.38, 0.2, 0.72].map((z) => new THREE.TorusGeometry(0.165, 0.035, 8, 20).translate(0, 0, z)),
+      new THREE.CylinderGeometry(0.035, 0.03, 0.2, 8).translate(0, -0.24, 0.26),
+      new THREE.BoxGeometry(0.03, 0.09, 0.03).translate(0, 0.2, 0.72),
+    ]),
+  );
+  const bore = piece(shape('cannon-bore', () => along(new THREE.CylinderGeometry(0.13, 0.13, 0.03, 14), 1.2)), glow(glowColor));
   bore.castShadow = false;
-  g.add(bore, piece(shape('cannon-cell', () => new THREE.SphereGeometry(0.13, 12, 8)), lit(glowColor), 0.24, -0.05, 0));
-  return g;
+  g.add(piece(tube, shared(body, 100)), piece(fittings, shared(trim, 110)), bore, piece(shape('cannon-cell', () => new THREE.SphereGeometry(0.09, 12, 8)), lit(glowColor), -0.17, 0.03, 0.2));
+  // (Where the hand closes on the grip.)
+  const grip = new THREE.Object3D();
+  grip.position.set(0, -0.27, 0.26);
+  g.add(grip);
+  return { g, grip };
+}
+
+/** Where a shoulder cannon lies, from the shoulder joint (out to the right, up, forward), and how its mouth is tipped up. */
+const GUN_AT = new THREE.Vector3(-0.27, 0.26, 0);
+const GUN_PITCH = 0.05;
+const gS = new THREE.Vector3();
+const gE = new THREE.Vector3();
+const gW = new THREE.Vector3();
+const gG = new THREE.Vector3();
+const gD = new THREE.Vector3();
+const gP = new THREE.Vector3();
+const gInv = new THREE.Matrix4();
+
+/** A cannon carried on the right shoulder. It isn't in the hand (a fist points at the ground, and so would the cannon):
+    it lies on the shoulder, wherever the body's movement takes that, always pointing the way you face, and the right
+    arm is bent to bring its hand to the grip under the barrel whatever the rest of the body is doing. Fired, it kicks
+    back and up. */
+function shoulderGun(root: THREE.Group, body: THREE.Object3D, gun: THREE.Group, grip: THREE.Object3D) {
+  const upper = body.getObjectByName('upperarmr');
+  const lower = body.getObjectByName('lowerarmr');
+  const wrist = body.getObjectByName('wristr');
+  if (!upper || !lower || !wrist) return null;
+  root.add(gun);
+  let kick = 0;
+  let wait = -1;
+  return {
+    /** Fired: the kick comes after this long (when the shot leaves). */
+    kick(delay: number) {
+      wait = delay;
+    },
+    update(dt: number) {
+      if (wait >= 0 && (wait -= dt) < 0) kick = 1;
+      kick *= Math.exp(-dt * 6);
+      root.updateWorldMatrix(true, false);
+      gInv.copy(root.matrixWorld).invert();
+      upper.updateWorldMatrix(true, true);
+      gS.setFromMatrixPosition(upper.matrixWorld);
+      gun.position.copy(gS).applyMatrix4(gInv).add(GUN_AT);
+      gun.position.z -= 0.22 * kick;
+      gun.rotation.x = -(GUN_PITCH + 0.16 * kick);
+      gun.updateMatrix();
+      // The arm: shoulder to elbow to wrist, the wrist at the grip and the elbow down and a little out.
+      gG.copy(grip.position).applyMatrix4(gun.matrix).applyMatrix4(root.matrixWorld);
+      gE.setFromMatrixPosition(lower.matrixWorld);
+      gW.setFromMatrixPosition(wrist.matrixWorld);
+      const l1 = gE.distanceTo(gS);
+      const l2 = gW.distanceTo(gE);
+      gD.subVectors(gG, gS);
+      const far = gD.length();
+      if (far < 1e-5 || l1 < 1e-5 || l2 < 1e-5) return;
+      gD.divideScalar(far);
+      const d = Math.min(l1 + l2 - 1e-3, Math.max(Math.abs(l1 - l2) + 1e-3, far));
+      const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+      const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+      const e = root.matrixWorld.elements;
+      gP.set(-e[4] - 0.5 * e[0] - 0.3 * e[8], -e[5] - 0.5 * e[1] - 0.3 * e[9], -e[6] - 0.5 * e[2] - 0.3 * e[10]);
+      gP.addScaledVector(gD, -gP.dot(gD)).normalize();
+      gP.multiplyScalar(h).addScaledVector(gD, a).add(gS); // (the elbow)
+      aimBone(upper, gS, gE, gP);
+      upper.updateWorldMatrix(false, true);
+      gE.setFromMatrixPosition(lower.matrixWorld);
+      gW.setFromMatrixPosition(wrist.matrixWorld);
+      aimBone(lower, gE, gW, gG);
+    },
+  };
 }
 
 /** A bow in the left hand. Hanging at your side it lies level along the leg, limbs fore and aft (along the thumb);
@@ -1383,6 +1477,8 @@ interface Held {
   across?: boolean;
   /** Where it burns (see Character.aura). */
   aura?: THREE.Object3D[];
+  /** A cannon, carried on the shoulder and not in a hand, and where its grip is. */
+  shoulder?: { g: THREE.Group; grip: THREE.Object3D };
 }
 
 function armsFor(opts: CharacterOpts): Held | null {
@@ -1416,7 +1512,7 @@ function armsFor(opts: CharacterOpts): Held | null {
     case 'talismans':
       return { right: tags(opts.blade ?? '#f3ead2', opts.trim ?? tint), packed: true };
     case 'cannon':
-      return { right: cannon(opts.blade ?? '#3a4a6a', opts.trim ?? '#ffe27a', tint) };
+      return { shoulder: cannon(opts.blade ?? '#3a4a6a', opts.trim ?? '#ffe27a', tint) };
   }
   return null;
 }

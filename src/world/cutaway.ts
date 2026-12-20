@@ -396,6 +396,10 @@ export function rnd(i: number, salt = 0): number {
 }
 
 /** A point `d` along the move's line from where the caster began, `s` to its right; the same from its heart. */
+/** Where the mouth of the Aether Cannon is, from the caster: it lies on the right shoulder (see shoulderGun in
+    characters.ts), so that far to the side (to the left is positive) and that far up from the feet. */
+export const GUN_SIDE = -0.44;
+export const GUN_UP = 1.37;
 export const X = (d: number, s = 0) => C.px + Math.sin(C.yaw) * d + Math.cos(C.yaw) * s;
 export const Z = (d: number, s = 0) => C.pz + Math.cos(C.yaw) * d - Math.sin(C.yaw) * s;
 export const AX = (d: number, s = 0) => C.ax + Math.sin(C.yaw) * d + Math.cos(C.yaw) * s;
