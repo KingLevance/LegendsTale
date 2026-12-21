@@ -66,7 +66,10 @@ export function resonanceOf(hero: Pick<Hero, 'loadout'>): number {
 }
 
 /** What the hero brings to a fight: level, staff and robe together. */
-export function battleStats(hero: Pick<Hero, 'level' | 'loadout'>): BattleStats {
+/** How much quicker on their feet each rank makes them (Novice 1, Archmage +25%). */
+export const RANK_SPEED = 0.05;
+
+export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'renown'>>): BattleStats {
   const staff = STAFFS[hero.loadout.staff];
   const robe = ROBES[hero.loadout.robe];
   const n = hero.level - 1;
@@ -78,7 +81,7 @@ export function battleStats(hero: Pick<Hero, 'level' | 'loadout'>): BattleStats 
     power: Math.round(staff.power * (1 + 0.07 * n) * RESONANCE_POWER[resonance] * 10) / 10,
     ward: robe.ward,
     rate: staff.rate,
-    speed: 7,
+    speed: 7 * (1 + RANK_SPEED * rankOf(hero.renown ?? 0)),
     resonance,
   };
 }
