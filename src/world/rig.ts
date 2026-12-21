@@ -1,0 +1,224 @@
+/* The figures' build, made into the models themselves. The models come chibi (big head, short legs); the game wants
+   them taller and leaner. That used to be done by scaling bones as they stood (a thigh drawn out lengthwise and pinched
+   across), but a bone's scale carries on into everything hung from it, at whatever angle that is turned: bend the knee
+   and the shin, and the foot below it, were sheared flat; raise an arm and the hand and what it held were skewed. Here
+   instead, once a model, its rest pose is rebuilt to the new build: each part of the mesh drawn out along its own bone
+   and narrowed across it, and the bones set the new lengths apart, every one of them unscaled. The clips only turn the
+   bones, so whatever they do, nothing shears. */
+import * as THREE from 'three';
+
+export interface Build {
+  legs: number;
+  torso: number;
+  head: number;
+  width?: number;
+}
+
+/** How a bone's part of the mesh is reshaped about its joint: `along` the bone, and `across` it. */
+interface Shape {
+  along: number;
+  across: number;
+}
+
+/** By bone (names as the loader gives them, without their dots), and the bone each one's length runs to. */
+function shapes(b: Build): Map<string, Shape & { to?: string }> {
+  const w = b.width ?? 1;
+  // (Arms long enough to hang to the thigh on the longer body, and a touch slimmer; hands and feet as they were.)
+  const arm = 1 + (b.torso - 1) * 1.1;
+  const limb = (1 + w) / 2;
+  const m = new Map<string, Shape & { to?: string }>([
+    ['hips', { along: 1, across: w, to: 'spine' }],
+    ['spine', { along: b.torso, across: w, to: 'chest' }],
+    ['chest', { along: b.torso, across: w, to: 'head' }],
+    ['head', { along: b.head, across: b.head }],
+  ]);
+  for (const s of ['l', 'r']) {
+    m.set(`upperleg${s}`, { along: b.legs, across: w, to: `lowerleg${s}` });
+    m.set(`lowerleg${s}`, { along: b.legs, across: w, to: `foot${s}` });
+    m.set(`upperarm${s}`, { along: arm, across: limb, to: `lowerarm${s}` });
+    m.set(`lowerarm${s}`, { along: arm, across: limb, to: `wrist${s}` });
+  }
+  return m;
+}
+
+const v1 = new THREE.Vector3();
+const v2 = new THREE.Vector3();
+const m1 = new THREE.Matrix4();
+
+/** Rebuild `scene`'s rest pose to this build (once: it changes the scene's own geometry and bones). Returns, by bone,
+    how far each one's rest place moved in its parent's terms: clips that set a bone's place (some set the shoulders'
+    and the hips' joints) are moved on by as much. */
+export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.Vector3> {
+  const moved = new Map<string, THREE.Vector3>();
+  const table = shapes(build);
+  if (build.legs === 1 && build.torso === 1 && build.head === 1 && (build.width ?? 1) === 1) return moved;
+  scene.updateMatrixWorld(true);
+  // Every bone, parents first, with its joint and its reshaping, both in the world (the scene at rest).
+  const bones: THREE.Bone[] = [];
+  scene.traverse((o) => {
+    if ((o as THREE.Bone).isBone) bones.push(o as THREE.Bone);
+  });
+  const joint = new Map<THREE.Object3D, THREE.Vector3>();
+  for (const b of bones) joint.set(b, new THREE.Vector3().setFromMatrixPosition(b.matrixWorld));
+  const reshape = new Map<THREE.Object3D, THREE.Matrix4>();
+  for (const b of bones) {
+    const sh = table.get(b.name);
+    if (!sh) continue;
+    // Along the bone, toward the joint it runs to (or upright, for the head, the same every way).
+    const to = sh.to ? bones.find((o) => o.name === sh.to) : undefined;
+    const d = to ? v1.subVectors(joint.get(to)!, joint.get(b)!).normalize() : v1.set(0, 1, 0);
+    // across·I + (along − across)·d dᵀ
+    const k = sh.along - sh.across;
+    const e = [sh.across + k * d.x * d.x, k * d.x * d.y, k * d.x * d.z, k * d.y * d.x, sh.across + k * d.y * d.y, k * d.y * d.z, k * d.z * d.x, k * d.z * d.y, sh.across + k * d.z * d.z];
+    reshape.set(b, new THREE.Matrix4().set(e[0], e[1], e[2], 0, e[3], e[4], e[5], 0, e[6], e[7], e[8], 0, 0, 0, 0, 1));
+  }
+  const shapeOf = (b: THREE.Object3D) => reshape.get(b);
+  // The new joints: each where its parent's reshaping carries it from the parent's joint.
+  const fresh = new Map<THREE.Object3D, THREE.Vector3>();
+  for (const b of bones) {
+    const p = b.parent;
+    if (!p || !fresh.has(p)) {
+      fresh.set(b, joint.get(b)!.clone());
+      continue;
+    }
+    const off = v2.subVectors(joint.get(b)!, joint.get(p)!);
+    const S = shapeOf(p);
+    if (S) off.applyMatrix4(S);
+    fresh.set(b, fresh.get(p)!.clone().add(off));
+  }
+  const place = (b: THREE.Object3D, p: THREE.Vector3) => {
+    const S = shapeOf(b);
+    v2.subVectors(p, joint.get(b)!);
+    if (S) v2.applyMatrix4(S);
+    return p.copy(fresh.get(b)!).add(v2);
+  };
+
+  // The meshes: every point where its bones' reshaping carries it, by its weights.
+  const skins: THREE.SkinnedMesh[] = [];
+  scene.traverse((o) => {
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) skins.push(o as THREE.SkinnedMesh);
+  });
+  // What each bone's skinning matrix (its place now, by the inverse of its place at binding) is at rest: kept so, by
+  // giving each its inverse anew once it has moved.
+  const atRest = (sk: THREE.Skeleton, i: number) => new THREE.Matrix4().multiplyMatrices(sk.bones[i].matrixWorld, sk.boneInverses[i]);
+  const geos = new Set<THREE.BufferGeometry>();
+  for (const mesh of skins) {
+    const g = mesh.geometry;
+    if (geos.has(g)) continue;
+    geos.add(g);
+    const sk = mesh.skeleton;
+    const rest = sk.bones.map((_, i) => atRest(sk, i));
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    const nor = g.attributes.normal as THREE.BufferAttribute | undefined;
+    const si = g.attributes.skinIndex;
+    const sw = g.attributes.skinWeight;
+    const M = new THREE.Matrix4();
+    const Minv = new THREE.Matrix4();
+    const N = new THREE.Matrix3();
+    const p = new THREE.Vector3();
+    const q = new THREE.Vector3();
+    const n = new THREE.Vector3();
+    const nq = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      // Where skinning puts this point at rest (in the world), and the matrix that takes it there.
+      M.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+      for (let k = 0; k < 4; k++) {
+        const w = sw.getComponent(i, k);
+        if (w === 0) continue;
+        const r = rest[si.getComponent(i, k)].elements;
+        for (let e = 0; e < 16; e++) M.elements[e] += r[e] * w;
+      }
+      M.multiply(mesh.bindMatrix);
+      p.fromBufferAttribute(pos, i).applyMatrix4(M);
+      if (nor) n.fromBufferAttribute(nor, i).applyMatrix3(N.getNormalMatrix(M)).normalize();
+      // ...carried by each bone's reshaping, by its share.
+      q.set(0, 0, 0);
+      nq.set(0, 0, 0);
+      for (let k = 0; k < 4; k++) {
+        const w = sw.getComponent(i, k);
+        if (w === 0) continue;
+        const b = sk.bones[si.getComponent(i, k)];
+        q.addScaledVector(place(b, v1.copy(p)), w);
+        if (nor) {
+          const S = shapeOf(b);
+          // (A surface's facing goes by the inverse: drawn out one way, it faces more across it.)
+          nq.addScaledVector(S ? v1.copy(n).applyMatrix4(m1.copy(S).invert()) : v1.copy(n), w);
+        }
+      }
+      // ...and back into the mesh's own terms (the same matrix, which stays the same at rest: see below).
+      Minv.copy(M).invert();
+      q.applyMatrix4(Minv);
+      pos.setXYZ(i, q.x, q.y, q.z);
+      if (nor) {
+        nq.applyMatrix3(N.getNormalMatrix(Minv)).normalize();
+        nor.setXYZ(i, nq.x, nq.y, nq.z);
+      }
+    }
+    pos.needsUpdate = true;
+    if (nor) nor.needsUpdate = true;
+    g.computeBoundingSphere();
+  }
+
+  // Pieces hung rigidly from a bone (a hat): moved with it, and grown or shrunk with it where it grows the same every
+  // way (the head).
+  const rigid: { o: THREE.Object3D; at: THREE.Vector3 }[] = [];
+  for (const b of bones)
+    for (const c of b.children)
+      if (!(c as THREE.Bone).isBone && !(c as THREE.SkinnedMesh).isSkinnedMesh) rigid.push({ o: c, at: place(b, new THREE.Vector3().setFromMatrixPosition(c.matrixWorld)) });
+
+  // The bones' new places, parents first, and the skins' inverses to match (so that at rest each skinning matrix is
+  // what it was, and the points just written stand where they were reshaped to).
+  const kept = new Map<THREE.Skeleton, THREE.Matrix4[]>();
+  for (const mesh of skins) if (!kept.has(mesh.skeleton)) kept.set(mesh.skeleton, mesh.skeleton.bones.map((_, i) => atRest(mesh.skeleton, i)));
+  for (const b of bones) {
+    const was = b.position.clone();
+    b.parent!.updateMatrixWorld(true);
+    b.position.copy(fresh.get(b)!).applyMatrix4(m1.copy(b.parent!.matrixWorld).invert());
+    b.updateMatrixWorld(true);
+    if (was.distanceToSquared(b.position) > 1e-12) moved.set(b.name, b.position.clone().sub(was));
+  }
+  scene.updateMatrixWorld(true);
+  for (const [sk, rest] of kept) sk.boneInverses = sk.bones.map((bone, i) => new THREE.Matrix4().copy(bone.matrixWorld).invert().multiply(rest[i]));
+  for (const { o, at } of rigid) {
+    const b = o.parent!;
+    o.position.copy(at).applyMatrix4(m1.copy(b.matrixWorld).invert());
+    const sh = table.get(b.name);
+    if (sh && sh.along === sh.across) o.scale.multiplyScalar(sh.along);
+  }
+  scene.updateMatrixWorld(true);
+  return moved;
+}
+
+/** A leg's thigh, shin and foot, and how far the rebuild moved the shin's and the foot's joints (in their parents'
+    terms), and the thigh's. */
+export interface Leg {
+  bones: [THREE.Object3D, THREE.Object3D, THREE.Object3D];
+  moved: [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+}
+
+const a1 = new THREE.Vector3();
+const a2 = new THREE.Vector3();
+
+/** How far to raise the hips this frame so the longer legs stand where the clip put the feet: the clips set the hips
+    for the models' own short legs, and the longer ones would put the feet through the ground. The lowest ankle as the
+    clip made it, less the lowest as it hangs now (worked out with the very same turns of every joint). */
+export function legLift(hips: THREE.Object3D, legs: Leg[]): number {
+  let lowNow = Infinity;
+  let lowWas = Infinity;
+  for (const { bones, moved } of legs) {
+    const [thigh, shin, foot] = bones;
+    for (const now of [true, false]) {
+      const p = now ? a1 : a2;
+      p.copy(foot.position);
+      if (!now) p.sub(moved[2]);
+      p.applyQuaternion(shin.quaternion).add(shin.position);
+      if (!now) p.sub(moved[1]);
+      p.applyQuaternion(thigh.quaternion).add(thigh.position);
+      if (!now) p.sub(moved[0]);
+      p.applyQuaternion(hips.quaternion);
+    }
+    lowNow = Math.min(lowNow, a1.y);
+    lowWas = Math.min(lowWas, a2.y);
+  }
+  return Math.max(0, lowWas - lowNow);
+}

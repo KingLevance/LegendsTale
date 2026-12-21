@@ -4,6 +4,7 @@
    mage can fire on the move. */
 import * as THREE from 'three';
 import { Loose } from './loose';
+import { Leg, legLift, rebuild } from './rig';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -60,73 +61,6 @@ export const PROPORTIONS: Proportions = { legs: 1.8, torso: 1.3, head: 0.78, wid
 // Tests and previews can try other proportions without a rebuild.
 const proportions = (): Proportions => (globalThis as { __PROPORTIONS?: Proportions }).__PROPORTIONS ?? PROPORTIONS;
 
-interface Stretch {
-  hips: THREE.Object3D;
-  /** Each leg's thigh, shin and foot. */
-  legs: [THREE.Object3D, THREE.Object3D, THREE.Object3D][];
-  /** The part of a leg's reach that the stretch added. */
-  extra: number;
-  /** The lowest ankle standing in the model's own rest pose (height in the hips' parent's space): a foot is never
-   *  let down below it. */
-  rest: number;
-}
-
-/** Stretch a body's bones (the clips only turn and move them, never scale them). */
-function reshape(body: THREE.Object3D, pr: Proportions): Stretch | null {
-  const w = pr.width ?? 1;
-  if (pr.legs === 1 && pr.torso === 1 && pr.head === 1 && w === 1) return null;
-  const bone = (n: string) => body.getObjectByName(n);
-  const hips = bone('hips');
-  const legs: Stretch['legs'] = [];
-  if (!hips) return null;
-  hips.updateMatrix();
-  let rest = Infinity;
-  for (const side of ['l', 'r']) {
-    const [thigh, shin, foot] = [bone(`upperleg${side}`), bone(`lowerleg${side}`), bone(`foot${side}`)];
-    if (!thigh || !shin || !foot) return null;
-    thigh.updateMatrix();
-    shin.updateMatrix();
-    rest = Math.min(rest, ankle.copy(foot.position).applyMatrix4(shin.matrix).applyMatrix4(thigh.matrix).applyMatrix4(hips.matrix).y);
-    // The thigh's stretch carries down the shin; the foot is put back to its own size.
-    thigh.scale.set(w, pr.legs, w);
-    foot.scale.set(1 / w, 1 / pr.legs, 1 / w);
-    legs.push([thigh, shin, foot]);
-  }
-  bone('spine')?.scale.set(w, pr.torso, w);
-  bone('head')?.scale.set(pr.head / w, pr.head / pr.torso, pr.head / w);
-  return { hips, legs, extra: 1 - 1 / pr.legs, rest };
-}
-
-const top = new THREE.Vector3();
-const ankle = new THREE.Vector3();
-const bare = new THREE.Matrix4();
-const ONE = new THREE.Vector3(1, 1, 1);
-/** How far to raise the hips this frame so the longer legs stand where the clip put the feet: how much lower the
-    lowest ankle hangs with the legs stretched than it did as the clip made it. (Worked out both ways rather than as a
-    share of the stretched reach: with the knee bent, stretching the thigh along its own length skews the shin, and the
-    share comes out short, sinking the feet into the ground in every lunge and crouch.) */
-function liftFor(s: Stretch): number {
-  s.hips.updateMatrix();
-  let low = -Infinity;
-  let low0 = -Infinity;
-  let lowest = Infinity;
-  for (const [thigh, shin, foot] of s.legs) {
-    thigh.updateMatrix();
-    shin.updateMatrix();
-    top.copy(thigh.position).applyMatrix4(s.hips.matrix);
-    ankle.copy(foot.position).applyMatrix4(shin.matrix).applyMatrix4(thigh.matrix).applyMatrix4(s.hips.matrix);
-    low = Math.max(low, top.y - ankle.y);
-    lowest = Math.min(lowest, ankle.y);
-    bare.compose(thigh.position, thigh.quaternion, ONE);
-    ankle.copy(foot.position).applyMatrix4(shin.matrix).applyMatrix4(bare).applyMatrix4(s.hips.matrix);
-    low0 = Math.max(low0, top.y - ankle.y);
-  }
-  // ...and then, whatever the clip did (the shared clips set the hips for one build of skeleton, and on a longer-legged
-  // one a deep swing puts the feet in the ground), no lower than the ankles stand at rest.
-  const lift = Math.max(0, low - low0);
-  return lift + Math.max(0, s.rest - (lowest + lift));
-}
-
 /**
  * Where each model's cloth colour sits in its texture (a grid of colour swatches, 8 across and 4 down: u0, v0, u1, v1).
  * Those swatches take the dye colour: a mage's robe and hat, a soldier's tabard and cape.
@@ -152,6 +86,8 @@ const DYE_AREAS: Partial<Record<ModelName, [number, number, number, number][]>> 
 
 interface Prepared {
   scene: THREE.Group;
+  /** By bone: how far the rebuild to the game's build moved its rest place (see rig.ts). */
+  moved: Map<string, THREE.Vector3>;
   upper: Map<string, THREE.AnimationClip>;
   lower: Map<string, THREE.AnimationClip>;
 }
@@ -181,6 +117,21 @@ function prepare(name: ModelName, hero = false): Prepared | null {
       const m = o as THREE.Mesh;
       if (m.isMesh) m.geometry = toCreasedNormals(m.geometry, (80 * Math.PI) / 180);
     });
+    // Taller and leaner, made into the model's own rest pose (no bone is scaled, so nothing shears as it moves).
+    const moved = rebuild(scene, proportions());
+    // (The clips that set a joint's place set it for the old build: moved on by as much as the joint was.)
+    const shift = (t: THREE.KeyframeTrack) => {
+      const dot = t.name.lastIndexOf('.');
+      const d = t.name.slice(dot + 1) === 'position' ? moved.get(t.name.slice(0, dot)) : undefined;
+      if (!d) return t;
+      const c = t.clone();
+      for (let i = 0; i < c.values.length; i += 3) {
+        c.values[i] += d.x;
+        c.values[i + 1] += d.y;
+        c.values[i + 2] += d.z;
+      }
+      return c;
+    };
     // The bones of the upper body: the spine and everything hung from it (arms, head).
     const upperBones = new Set<string>();
     scene.getObjectByName('spine')?.traverse((o) => upperBones.add(o.name));
@@ -191,10 +142,10 @@ function prepare(name: ModelName, hero = false): Prepared | null {
     scene.traverse((o) => bones.add(o.name));
     for (const clip of modelNow('anims')?.animations ?? gltf.animations) {
       const isUpper = (t: THREE.KeyframeTrack) => upperBones.has(t.name.slice(0, t.name.lastIndexOf('.')));
-      upper.set(clip.name, new THREE.AnimationClip(clip.name + '#up', clip.duration, clip.tracks.filter(isUpper)));
-      lower.set(clip.name, new THREE.AnimationClip(clip.name + '#low', clip.duration, clip.tracks.filter((t) => !isUpper(t) && bones.has(t.name.slice(0, t.name.lastIndexOf('.'))))));
+      upper.set(clip.name, new THREE.AnimationClip(clip.name + '#up', clip.duration, clip.tracks.filter(isUpper).map(shift)));
+      lower.set(clip.name, new THREE.AnimationClip(clip.name + '#low', clip.duration, clip.tracks.filter((t) => !isUpper(t) && bones.has(t.name.slice(0, t.name.lastIndexOf('.')))).map(shift)));
     }
-    out = { scene, upper, lower };
+    out = { scene, moved, upper, lower };
   } catch (e) {
     console.warn(`could not prepare model ${name}`, e);
   }
@@ -536,7 +487,10 @@ function headwear(from: ModelName | 'crown' | 'straw', hatDye: string | undefine
     let geo = madeHats.get(from);
     if (!geo) madeHats.set(from, (geo = h.geo()));
     const hat = new THREE.Mesh(geo, paint(hatDye ?? h.color, { shininess: h.shine, side: THREE.DoubleSide }));
-    hat.position.set(0, h.y, 0);
+    // (Made to the models' own heads: the rebuild has made every head smaller.)
+    const head = proportions().head;
+    hat.position.set(0, h.y * head, 0);
+    hat.scale.setScalar(head);
     hat.rotation.x = h.tilt;
     hat.castShadow = true;
     return hat;
@@ -563,7 +517,15 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const body = cloneSkinned(prep.scene) as THREE.Group;
   const fit = MODEL_FIT[name] ?? 1;
   body.scale.setScalar(MODEL_SCALE * fit);
-  const stretch = reshape(body, proportions());
+  // The longer legs: the clips set the hips for the short ones (see the tick, below).
+  const hipsBone = body.getObjectByName('hips');
+  const legs: Leg[] = [];
+  const NONE = new THREE.Vector3();
+  for (const sd of ['l', 'r']) {
+    const b = [`upperleg${sd}`, `lowerleg${sd}`, `foot${sd}`].map((n) => body.getObjectByName(n));
+    if (b.every((o) => o)) legs.push({ bones: b as Leg['bones'], moved: b.map((o) => prep.moved.get(o!.name) ?? NONE) as Leg['moved'] });
+  }
+  const stretch = hipsBone && legs.length === 2 && prep.moved.size ? { hips: hipsBone, legs } : null;
   root.add(body);
   root.scale.setScalar(opts.scale ?? 1);
 
@@ -746,7 +708,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     upper.pace();
     lower.pace();
     mixer.update(dt);
-    if (stretch) stretch.hips.position.y += (lifted = liftFor(stretch));
+    if (stretch) stretch.hips.position.y += (lifted = legLift(stretch.hips, stretch.legs));
   };
 
   // A gesture to follow the one that's playing, as soon as it's done.
