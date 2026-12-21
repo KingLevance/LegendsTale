@@ -12,8 +12,9 @@ export function deserialize(raw: string | null): GameState | null {
   try {
     const s = JSON.parse(raw) as Partial<GameState>;
     if (s.version !== 2 || !s.hero || !(s.hero.school in SCHOOLS) || !s.hero.loadout) return null;
-    // (Archived spells come out of the loadout; a slot holding one is left empty.)
-    s.hero.loadout.spells = s.hero.loadout.spells.map((id) => (id && SPELLS[id] && !SPELLS[id].archived ? id : null)) as GameState['hero']['loadout']['spells'];
+    // (Archived spells come out of the loadout.)
+    // (Empty slots from the days of three fixed slots go too: the wheel holds only what's carried.)
+    s.hero.loadout.spells = s.hero.loadout.spells.filter((id) => id && SPELLS[id] && !SPELLS[id].archived);
     return s as GameState;
   } catch {
     return null;

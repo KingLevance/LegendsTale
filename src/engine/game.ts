@@ -107,7 +107,7 @@ export function newGame(seed: number, name: string, school: School): GameState {
     staffs: ['wand'],
     robes: ['traveler'],
     spells: [first],
-    loadout: { staff: 'wand', robe: 'traveler', spells: [first, null, null] },
+    loadout: { staff: 'wand', robe: 'traveler', spells: [first] },
     completed: {},
   };
   return { version: 2, seed, hero, outings: 0, lastPayout: null, log: [`${hero.name} arrives in Magacia, wand for hire.`] };
@@ -183,21 +183,19 @@ export function reduce(state: GameState, action: Action): GameState {
       return buy(state, hero.robes, ROBES[action.id], (h) => ({ ...h, robes: [...h.robes, action.id], loadout: { ...h.loadout, robe: action.id } }));
     case 'buySpell':
       return buy(state, hero.spells, SPELLS[action.id], (h) => {
-        // A new spell goes straight into the first empty slot.
-        const spells = [...h.loadout.spells] as Hero['loadout']['spells'];
-        const empty = spells.indexOf(null);
-        if (empty >= 0) spells[empty] = action.id;
+        // A new spell goes straight onto the wheel.
+        const spells = [...h.loadout.spells.filter((s) => s), action.id];
         return { ...h, spells: [...h.spells, action.id], loadout: { ...h.loadout, spells } };
       });
     case 'equipStaff':
       return hero.staffs.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, staff: action.id } } } : state;
     case 'equipRobe':
       return hero.robes.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, robe: action.id } } } : state;
-    case 'setSpell': {
-      if (action.id && !hero.spells.includes(action.id)) return state;
-      // A spell sits in one slot only: moving it empties where it was.
-      const spells = hero.loadout.spells.map((s) => (s === action.id ? null : s)) as Hero['loadout']['spells'];
-      spells[action.slot] = action.id;
+    case 'toggleSpell': {
+      // Carried, or put away: a new one goes on the end of the wheel.
+      if (!hero.spells.includes(action.id)) return state;
+      const on = hero.loadout.spells.includes(action.id);
+      const spells = on ? hero.loadout.spells.filter((s) => s && s !== action.id) : [...hero.loadout.spells.filter((s) => s), action.id];
       return { ...state, hero: { ...hero, loadout: { ...hero.loadout, spells } } };
     }
     case 'contractFinished': {

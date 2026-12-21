@@ -119,14 +119,14 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept }: { 
 
   if (station.id === 'spells') {
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “You carry three spells into battle. Choose the slots: 1, 2, 3.” ${resonanceNote(hero)}`} right={gold} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Carry as many spells as you like: three are on your buttons at a time, and a swipe round them turns up the rest.” ${resonanceNote(hero)}`} right={gold} onClose={onClose}>
         {Object.values(SPELLS).filter((s) => !s.archived).map((s) => {
           const owned = hero.spells.includes(s.id);
           const slot = hero.loadout.spells.indexOf(s.id);
           return (
             <Row key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={spellDetail(s, power, STAFFS[hero.loadout.staff].element)} description={s.description} active={slot >= 0}>
               {owned ? (
-                ([0, 1, 2] as const).map((i) => <Btn key={i} label={`${i + 1}`} kind={slot === i ? 'on' : 'plain'} onPress={() => dispatch({ type: 'setSpell', slot: i, id: slot === i ? null : s.id })} />)
+                <Btn label={slot >= 0 ? 'Carried' : 'Carry'} kind={slot >= 0 ? 'on' : 'plain'} onPress={() => dispatch({ type: 'toggleSpell', id: s.id })} />
               ) : (
                 <BuyButton hero={hero} price={s.price} rank={s.rank} onBuy={() => dispatch({ type: 'buySpell', id: s.id })} />
               )}

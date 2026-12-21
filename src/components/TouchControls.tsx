@@ -5,9 +5,12 @@
 
    Left thumb: the stick, with jump and dash at the edge of the screen. Right thumb: the staff (hold to keep casting),
    with your spells round it. Slide your thumb off the staff onto a spell and it goes off as you reach it (with a click
-   in the hand, a sound, and a flash), and on to the next one; slide back onto the staff to keep casting. */
+   in the hand, a sound, and a flash), and on to the next one; slide back onto the staff to keep casting.
+
+   Carrying more than three spells, the three spell buttons are a wheel: swipe round them (starting on one, or on the
+   ring they sit on) and the next spells turn up, one for every notch; a spell button you only tap goes off as you lift. */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, GestureResponderEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, GestureResponderEvent, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { playSfx } from '../audio/sound';
 import { nope, thump, tick } from '../ui/haptics';
 import { mark } from '../ui/marks';
@@ -58,8 +61,17 @@ function layoutButtons(width: number, height: number, right: number, bottom: num
 
 type Look = { kind: 'look'; x: number; y: number; sx: number; sy: number; at: number; moved: number; speed: number; pinched: boolean };
 /** A finger on a button. On the staff it may slide off: `sliding` once it's left the staff, `over` the button it's on. */
-type Press = { kind: 'button'; id: ButtonId; x: number; y: number; sliding?: boolean; over?: ButtonId | null };
-type Touch = { kind: 'stick'; ox: number; oy: number } | Press | Look;
+type Press = { kind: 'button'; id: ButtonId; x: number; y: number; sliding?: boolean; over?: ButtonId | null; turn?: Turn };
+/** A thumb turning the spell wheel: the angle round the staff it was last at, and whether it has gone a notch yet (or
+    wandered far enough that it's no tap). */
+type Turn = { a: number; spun: boolean; moved: boolean };
+type Touch = { kind: 'stick'; ox: number; oy: number } | Press | Look | { kind: 'wheel'; turn: Turn };
+/** One notch of the wheel, in radians of thumb travel round the staff; and how far a tap may wander. */
+const NOTCH = 0.42;
+const WHEEL_SLOP = 16;
+/** The ring the spells sit on, from the staff's centre (a touch on it, between buttons, turns the wheel). */
+const RING_IN = 60;
+const RING_OUT = 150;
 /** What a slide off the staff can set off. */
 const SLIDE_TO: ButtonId[] = ['spell0', 'spell1', 'spell2', 'special'];
 /** A slide starts once the thumb is this far past the staff's rim; a button is reached this far outside its own. */
@@ -116,18 +128,46 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
     playSfx('tap', 0.9);
   };
 
+  // The wheel turns about the staff button.
+  const hub = buttons.find((b) => b.id === 'cast');
+  const wheel = hud.wheel > 3 && !!hub;
+  const angle = (x: number, y: number) => (hub ? Math.atan2(hub.y - y, hub.x - x) : 0);
+  const onRing = (x: number, y: number) => {
+    if (!hub) return false;
+    const d = Math.hypot(x - hub.x, y - hub.y);
+    const deg = (angle(x, y) * 180) / Math.PI;
+    return d > RING_IN && d < RING_OUT && deg > -45 && deg < 130;
+  };
+  /** The thumb has moved round the staff: a notch for every NOTCH of it (the spells follow the thumb). */
+  const turnWheel = (turn: Turn, x: number, y: number, from: { x: number; y: number }) => {
+    if (Math.hypot(x - from.x, y - from.y) > WHEEL_SLOP) turn.moved = true;
+    const a = angle(x, y);
+    const d = Math.atan2(Math.sin(a - turn.a), Math.cos(a - turn.a));
+    if (Math.abs(d) < NOTCH) return;
+    inputRef.current.spin += d > 0 ? -1 : 1;
+    turn.a = a;
+    turn.spun = turn.moved = true;
+    tick();
+    playSfx('tap', 0.5);
+  };
+
   const onStart = (e: GestureResponderEvent) => {
     const i = inputRef.current;
     for (const t of e.nativeEvent.changedTouches) {
       const { pageX: x, pageY: y } = t;
       const b = buttons.find((b) => Math.hypot(b.x - x, b.y - y) < b.r + 8);
       if (b) {
-        touches.current.set(String(t.identifier), { kind: 'button', id: b.id, x, y });
+        const press: Press = { kind: 'button', id: b.id, x, y };
+        touches.current.set(String(t.identifier), press);
         if (b.id === 'jump') i.jump = i.jumpHeld = true;
         else if (b.id === 'blink') i.blink = true;
         else if (b.id === 'special') i.special = true;
         else if (b.id === 'target') onLock?.();
+        // (With a wheel to turn, a spell waits for the lift: it might be the start of a swipe.)
+        else if (b.id !== 'cast' && wheel) press.turn = { a: angle(x, y), spun: false, moved: false };
         else if (b.id !== 'cast') i.spells[Number(b.id.slice(5))] = true;
+      } else if (wheel && onRing(x, y)) {
+        touches.current.set(String(t.identifier), { kind: 'wheel', turn: { a: angle(x, y), spun: false, moved: false } });
       } else if (!lookOnly && x < width * 0.42 && ![...touches.current.values()].some((v) => v.kind === 'stick')) {
         touches.current.set(String(t.identifier), { kind: 'stick', ox: x, oy: y });
         setStick({ ox: x, oy: y, dx: 0, dy: 0 });
@@ -158,6 +198,10 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
         i.moveX = dx / STICK_RADIUS;
         i.moveY = -dy / STICK_RADIUS;
         setStick({ ox: s.ox, oy: s.oy, dx, dy });
+      } else if (s.kind === 'button' && s.turn) {
+        turnWheel(s.turn, t.pageX, t.pageY, s);
+      } else if (s.kind === 'wheel') {
+        turnWheel(s.turn, t.pageX, t.pageY, { x: t.pageX, y: t.pageY });
       } else if (pinch && s.kind === 'look') {
         s.x = t.pageX;
         s.y = t.pageY;
@@ -214,6 +258,8 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
       touches.current.delete(String(t.identifier));
       if (s?.kind === 'button' && s.id === 'cast') setSlide(null);
       if (s?.kind === 'button' && s.id === 'jump') inputRef.current.jumpHeld = false;
+      // A spell tapped (not swiped) on the wheel goes off now.
+      if (lifted && s?.kind === 'button' && s.turn && !s.turn.moved) inputRef.current.spells[Number(s.id.slice(5))] = true;
       if (s?.kind === 'stick') {
         inputRef.current.moveX = 0;
         inputRef.current.moveY = 0;
@@ -247,6 +293,14 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
   const unseen = hud.cut !== null;
   return (
     <View style={StyleSheet.absoluteFill} onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onCancel}>
+      {wheel && !away && !unseen && hub && (
+        <>
+          <View pointerEvents="none" style={[styles.ring, { left: hub.x - 98, top: hub.y - 98 }]} />
+          <Text pointerEvents="none" style={[styles.ringLabel, { left: hub.x - 150, top: hub.y + 52 }]}>
+            ⟲ {hud.wheel} spells
+          </Text>
+        </>
+      )}
       {!away && buttons.map((b) => {
         // The special move and the lock-on are for battle only.
         if ((b.id === 'special' || b.id === 'target') && !hud.special) return null;
@@ -318,6 +372,8 @@ function Burst({ at, ok }: { at?: Btn; ok: boolean }) {
 const styles = StyleSheet.create({
   trail: { position: 'absolute', height: 8, borderRadius: 4, backgroundColor: 'rgba(255,226,122,0.55)', shadowColor: '#ffe27a', shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
   thumb: { position: 'absolute', width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: 'rgba(255,233,168,0.9)', backgroundColor: 'rgba(255,226,122,0.18)' },
+  ring: { position: 'absolute', width: 196, height: 196, borderRadius: 98, borderWidth: 10, borderColor: 'rgba(255,255,255,0.1)' },
+  ringLabel: { position: 'absolute', width: 80, textAlign: 'center', color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 3 },
   burst: { position: 'absolute', borderWidth: 4, backgroundColor: 'rgba(255,240,200,0.12)' },
   button: { position: 'absolute', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(14,11,36,0.72)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.28)' },
   cast: { borderColor: 'rgba(233,196,106,0.85)' },

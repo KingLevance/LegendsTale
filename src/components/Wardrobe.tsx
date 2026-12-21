@@ -87,9 +87,10 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
   // While gear is free everything is on offer (and is taken as it's put on); otherwise only what you own.
   const has = (owned: string[], id: string) => FREE_GEAR || owned.includes(id);
   const style = (a: Partial<Appearance>) => dispatch({ type: 'setAppearance', appearance: a });
-  const putInSlot = (id: SpellId, slot: 0 | 1 | 2) => {
+  const carry = (id: SpellId) => {
+    // (Taking one you don't own yet, while gear is free, buys it, which puts it on the wheel.)
     if (!hero.spells.includes(id)) dispatch({ type: 'buySpell', id });
-    dispatch({ type: 'setSpell', slot, id: loadout.spells[slot] === id ? null : id });
+    else dispatch({ type: 'toggleSpell', id });
   };
 
   return (
@@ -142,7 +143,7 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
             ))}
         {tab === 'spells' && (
           <>
-            <Text style={styles.muted}>Three spells go into battle with you. Put one in slot 1, 2 or 3 (tap its slot again to take it out).</Text>
+            <Text style={styles.muted}>Carry as many spells as you like. Three are on your buttons at a time: swipe round them (or press Z / C) to turn up the rest.</Text>
             {Object.values(SPELLS)
               .filter((s) => has(hero.spells, s.id) && !s.archived)
               .map((s) => {
@@ -151,11 +152,9 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
                 return (
                   <Item key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={`${s.element === element ? '✦ ' : ''}${s.element} · ${s.kind === 'heal' ? `heals ${amount}` : s.kind === 'ward' ? `absorbs ${amount}` : `${amount} damage`} · ${s.mana} mana · ${s.cooldown}s`} active={slot >= 0}>
                     <View style={styles.slots}>
-                      {([0, 1, 2] as const).map((i) => (
-                        <Pressable key={i} onPress={() => putInSlot(s.id, i)} style={[styles.slot, slot === i && { backgroundColor: ELEMENT_COLOR[s.element], borderColor: '#fff' }]} accessibilityRole="button" accessibilityLabel={`${s.name} in slot ${i + 1}`}>
-                          <Text style={[styles.slotText, slot === i && { color: '#1a1530' }]}>{i + 1}</Text>
-                        </Pressable>
-                      ))}
+                      <Pressable onPress={() => carry(s.id)} style={[styles.slot, slot >= 0 && { backgroundColor: ELEMENT_COLOR[s.element], borderColor: '#fff' }]} accessibilityRole="button" accessibilityLabel={`${slot >= 0 ? 'Put away' : 'Carry'} ${s.name}`}>
+                        <Text style={[styles.slotText, slot >= 0 && { color: '#1a1530' }]}>{slot >= 0 ? `${slot + 1}` : '+'}</Text>
+                      </Pressable>
                     </View>
                   </Item>
                 );

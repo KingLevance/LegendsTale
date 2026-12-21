@@ -7,10 +7,10 @@ import type { GameState } from '../types';
 const win = (s: GameState, contract: string, kills = 10) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills, loot: 0 } });
 
 describe('game rules', () => {
-  it('starts a mage with their school’s spell in the first slot', () => {
+  it('starts a mage carrying their school’s spell', () => {
     const s = newGame(1, ' Aria ', 'frost');
     expect(s.hero.name).toBe('Aria');
-    expect(s.hero.loadout.spells).toEqual(['frostshard', null, null]);
+    expect(s.hero.loadout.spells).toEqual(['frostshard']);
     expect(rankOf(s.hero.renown)).toBe(0);
   });
 
@@ -82,11 +82,15 @@ describe('game rules', () => {
     expect(battleStats(carry('reaper', ['graspingdark', 'nightpiercer', null])).resonance).toBe(2);
   });
 
-  it('keeps a spell in one slot only', () => {
+  it('carries as many spells as you like, each once, in the order taken', () => {
     let s = newGame(1, 'Aria', 'fire');
-    s = reduce(s, { type: 'setSpell', slot: 2, id: 'firebolt' });
-    expect(s.hero.loadout.spells).toEqual([null, null, 'firebolt']);
-    expect(reduce(s, { type: 'setSpell', slot: 0, id: 'meteor' })).toBe(s); // not owned
+    s = reduce(s, { type: 'toggleSpell', id: 'firebolt' });
+    expect(s.hero.loadout.spells).toEqual([]);
+    s = { ...s, hero: { ...s.hero, spells: ['firebolt', 'fireball', 'meteor', 'mend'] } };
+    for (const id of ['meteor', 'firebolt', 'mend', 'fireball'] as const) s = reduce(s, { type: 'toggleSpell', id });
+    expect(s.hero.loadout.spells).toEqual(['meteor', 'firebolt', 'mend', 'fireball']);
+    expect(reduce(s, { type: 'toggleSpell', id: 'firebolt' }).hero.loadout.spells).toEqual(['meteor', 'mend', 'fireball']);
+    expect(reduce(s, { type: 'toggleSpell', id: 'frostnova' })).toBe(s); // not owned
   });
 
   it('pays for contracts, less for a defeat, and records wins', () => {

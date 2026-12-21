@@ -30,6 +30,9 @@ export function attachKeyboard(runtime: WorldRuntime): () => void {
     }
     if (e.code === 'KeyX') runtime.unlock();
     if (e.code in SPELL_KEYS && !e.repeat) input.spells[SPELL_KEYS[e.code]] = true;
+    // Z and C turn the spell wheel back and on.
+    if (e.code === 'KeyZ' && !e.repeat) input.spin -= 1;
+    if (e.code === 'KeyC' && !e.repeat) input.spin += 1;
     apply();
   };
   const up = (e: KeyboardEvent) => {

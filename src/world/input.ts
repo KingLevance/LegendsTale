@@ -7,6 +7,8 @@ export interface Input {
   cast: boolean;
   /** One-shot presses: set by the controls, cleared by the simulation once used. */
   spells: [boolean, boolean, boolean];
+  /** Turns of the spell wheel asked for (+1 brings the next spell up, -1 the one before); cleared once done. */
+  spin: number;
   jump: boolean;
   /** Jump is still held down (wings keep you up while it is). */
   jumpHeld: boolean;
@@ -28,7 +30,7 @@ export const CAMERA_NEAREST = 3.5;
 export const CAMERA_FARTHEST = 18;
 
 export function makeInput(): Input {
-  return { moveX: 0, moveY: 0, cast: false, spells: [false, false, false], jump: false, jumpHeld: false, blink: false, interact: false, special: false, camYaw: 0, camPitch: 0.32, camDistance: CAMERA_DISTANCE, lookAge: 9 };
+  return { moveX: 0, moveY: 0, cast: false, spells: [false, false, false], spin: 0, jump: false, jumpHeld: false, blink: false, interact: false, special: false, camYaw: 0, camPitch: 0.32, camDistance: CAMERA_DISTANCE, lookAge: 9 };
 }
 
 export function clampCamera(i: Input) {

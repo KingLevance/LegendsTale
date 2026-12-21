@@ -10,7 +10,7 @@ import { PayoutPanel, StationPanel } from '../components/Panels';
 import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Wardrobe } from '../components/Wardrobe';
-import { CONTRACT_BY_ID, ELEMENT_COLOR, NATIONS, SPELLS, STAFFS } from '../engine/content';
+import { CONTRACT_BY_ID, ELEMENT_COLOR, NATIONS, STAFFS } from '../engine/content';
 import { appearanceOf, resonanceOf, robeColorOf } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
 import { useGame } from '../store/GameProvider';
@@ -51,12 +51,11 @@ const Letterbox = memo(function Letterbox({ on }: { on: boolean }) {
 /** The least time a loading screen is up, in milliseconds (the white of the portal takes the first half second of it). */
 const COVER_LEAST = 1100;
 
-const slotSpells = (state: GameState) => state.hero.loadout.spells.map((id) => (id ? SPELLS[id] : { cooldown: 0, mana: Infinity }));
 
 function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
   const [panel, setPanel] = useState<Station | null>(null);
   const [wardrobe, setWardrobe] = useState(false);
-  const enter = (mode: Mode) => ({ id: Date.now() + Math.random(), runtime: new WorldRuntime(mode, state, dispatch, setPanel, slotSpells(state)) });
+  const enter = (mode: Mode) => ({ id: Date.now() + Math.random(), runtime: new WorldRuntime(mode, state, dispatch, setPanel) });
   // One world at a time. If the last contract's pay slip is still waiting (the app was closed on it), it shows in Magacia.
   const [world, setWorld] = useState(() => enter({ kind: 'hub' }));
   const { runtime } = world;
@@ -133,7 +132,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   useEffect(() => {
     if (panel || wardrobe) playSfx('open');
   }, [panel, wardrobe]);
-  useEffect(() => runtime.setState(state, slotSpells(state)), [runtime, state]);
+  useEffect(() => runtime.setState(state), [runtime, state]);
   useEffect(() => runtime.setPaused(!!panel || wardrobe || held !== null || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, held, payout, mode.kind]);
   useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);
   // (For the stall log: what the interface has just done.)
@@ -174,7 +173,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   );
   // Gear changed (in a shop or the wardrobe): the hero is rebuilt in place, the world carries on.
   useEffect(() => runtime.setLook(look), [runtime, look]);
-  const spellIcons = state.hero.loadout.spells.map((id) => (id ? SPELL_ICON(id) : null));
+  const spellIcons = hud.spells.map((id) => (id ? SPELL_ICON(id) : null));
 
   return (
     <View style={styles.root}>

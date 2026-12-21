@@ -149,8 +149,9 @@ export interface ContractDef {
 export interface Loadout {
   staff: StaffId;
   robe: RobeId;
-  /** Three spell slots; null is an empty slot. */
-  spells: [SpellId | null, SpellId | null, SpellId | null];
+  /** The spells carried, as many as you like, in the order they come round on the wheel: three at a time are on the
+      buttons, and a spin turns the next ones up (see WorldRuntime.spin). (A null is skipped.) */
+  spells: (SpellId | null)[];
 }
 
 export interface Hero {
@@ -250,7 +251,7 @@ export type Action =
   | { type: 'buySpell'; id: SpellId }
   | { type: 'equipStaff'; id: StaffId }
   | { type: 'equipRobe'; id: RobeId }
-  | { type: 'setSpell'; slot: 0 | 1 | 2; id: SpellId | null }
+  | { type: 'toggleSpell'; id: SpellId }
   | { type: 'setAppearance'; appearance: Partial<Appearance> }
   | { type: 'contractFinished'; result: ContractResult }
   | { type: 'dismissPayout' };

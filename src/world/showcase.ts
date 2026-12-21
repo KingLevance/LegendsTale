@@ -10,7 +10,7 @@ export class ShowcaseRuntime extends WorldRuntime {
   private blade: boolean;
 
   constructor(state: GameState) {
-    super({ kind: 'hub' }, state, () => {}, () => {}, []);
+    super({ kind: 'hub' }, state, () => {}, () => {});
     this.blade = STAFFS[state.hero.loadout.staff].kind === 'sword';
     // Face the camera, which starts in front of the mage and close in, with the sun behind it and the fountain beyond.
     this.sim.player.yaw = 0;

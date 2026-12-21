@@ -1,8 +1,8 @@
 /* Glue between the real-time world and the game rules: each frame it steps the simulation with the hero's current
    stats and loadout, and turns what happened into reducer actions or callbacks for the screen. */
-import { STAFFS } from '../engine/content';
+import { SPELLS, STAFFS } from '../engine/content';
 import { battleStats, BattleStats } from '../engine/game';
-import type { Action, GameState, Loadout } from '../engine/types';
+import type { Action, GameState, Loadout, SpellId } from '../engine/types';
 import type { Station } from './arena';
 import { makeInput } from './input';
 import type { Look } from './scene';
@@ -34,6 +34,9 @@ export interface HudSnapshot {
   /** 0 ready .. 1 just used, per spell slot; and for blink. */
   spellCd: [number, number, number];
   spellReady: [boolean, boolean, boolean];
+  /** The spells on the three buttons now, and how many are on the wheel in all. */
+  spells: (SpellId | null)[];
+  wheel: number;
   blinkCd: number;
   down: number;
   lives: number;
@@ -102,6 +105,11 @@ export class WorldRuntime {
   private savedCamera: { yaw: number; pitch: number; distance: number } | null = null;
   private stats: BattleStats;
   private loadout: Loadout;
+  /** The loadout as the battle sees it: the three spells turned up on the wheel in its three slots. */
+  private view: Loadout;
+  /** How far the wheel is turned, and when each spell off the buttons will be ready again (by the battle's clock). */
+  private turn = 0;
+  private readyAt = new Map<SpellId, number>();
   private spellCooldowns: [number, number, number] = [1, 1, 1];
   private spellMana: [number, number, number] = [0, 0, 0];
   private project: Projector | null = null;
@@ -116,14 +124,44 @@ export class WorldRuntime {
     state: GameState,
     private dispatch: (a: Action) => void,
     private onInteract: (station: Station) => void,
-    spells: { cooldown: number; mana: number }[],
   ) {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
+    this.view = { ...this.loadout, spells: [null, null, null] };
     this.sim = mode.kind === 'hub' ? makeHubSim(this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats);
+    this.turnUp();
     // You arrive by portal over a fight that's already started.
-    if (mode.kind === 'battle') deploy(this.sim, this.stats, this.loadout);
-    this.setSpells(spells);
+    if (mode.kind === 'battle') deploy(this.sim, this.stats, this.view);
+  }
+
+  /** The spells carried, round the wheel. */
+  private ring(): SpellId[] {
+    return this.loadout.spells.filter((s): s is SpellId => !!s);
+  }
+
+  /** Put the three spells the wheel has turned up on the buttons. Each keeps its own cooldown, on the buttons or off. */
+  private turnUp() {
+    const p = this.sim.player;
+    const now = this.sim.time;
+    this.view.spells.forEach((id, i) => id && this.readyAt.set(id, now + p.spellCd[i]));
+    const ring = this.ring();
+    const n = ring.length;
+    this.turn = n > 3 ? ((this.turn % n) + n) % n : 0;
+    const up = [0, 1, 2].map((i) => (n > 3 ? ring[(this.turn + i) % n] : (ring[i] ?? null)));
+    this.view = { ...this.loadout, spells: up };
+    up.forEach((id, i) => {
+      p.spellCd[i] = id ? Math.max(0, (this.readyAt.get(id) ?? now) - now) : 0;
+      this.spellCooldowns[i] = (id && SPELLS[id].cooldown) || 1;
+      this.spellMana[i] = id ? SPELLS[id].mana : Infinity;
+    });
+  }
+
+  /** Turn the spell wheel: +1 brings the next spell up onto the buttons, -1 the one before. */
+  spin(by: number): boolean {
+    if (this.ring().length <= 3 || !by) return false;
+    this.turn += by;
+    this.turnUp();
+    return true;
   }
 
   /** Magacia: into the guild's portal, then `then` once it has you. */
@@ -138,11 +176,11 @@ export class WorldRuntime {
   }
 
   /** The screen hands over each new game state so the world uses the hero's current gear. */
-  setState(state: GameState, spells: { cooldown: number; mana: number }[]) {
+  setState(state: GameState) {
     const before = this.loadout;
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
-    this.setSpells(spells);
+    this.turnUp();
     if (this.posing && before !== this.loadout) this.showOff(before);
   }
 
@@ -178,7 +216,7 @@ export class WorldRuntime {
     let what: string | null = null;
     if (before.staff !== this.loadout.staff) what = kind === 'sword' ? 'sword0' : kind === 'grimoire' ? 'page' : 'staff';
     else {
-      const added = this.loadout.spells.find((s, k) => s && s !== before.spells[k]);
+      const added = this.loadout.spells.find((s) => s && !before.spells.includes(s));
       if (added) what = added;
     }
     if (!what) return;
@@ -245,26 +283,24 @@ export class WorldRuntime {
     this.paused = paused;
   }
 
-  private setSpells(spells: { cooldown: number; mana: number }[]) {
-    for (let i = 0; i < 3; i++) {
-      this.spellCooldowns[i] = spells[i]?.cooldown || 1;
-      this.spellMana[i] = spells[i]?.mana ?? Infinity;
-    }
-  }
-
   frame(dt: number) {
     const i = this.input;
     if (this.paused) {
       i.moveX = i.moveY = 0;
       i.cast = i.jump = i.jumpHeld = i.blink = i.interact = false;
       i.spells.fill(false);
+      i.spin = 0;
       return;
+    }
+    if (i.spin) {
+      this.spin(i.spin);
+      i.spin = 0;
     }
     const p = this.sim.player;
     const x0 = p.x;
     const z0 = p.z;
     const blinkCd = p.blinkCd;
-    for (const e of step(this.sim, i, this.stats, this.loadout, dt)) {
+    for (const e of step(this.sim, i, this.stats, this.view, dt)) {
       if (e.type === 'interact') this.onInteract(e.station);
       else if (e.type === 'finished') this.dispatch({ type: 'contractFinished', result: e.result });
       else if (e.type === 'departed') {
@@ -358,6 +394,8 @@ export class WorldRuntime {
       shield: Math.ceil(p.shield),
       spellCd: cd,
       spellReady: p.spellCd.map((c, i) => c === 0 && p.mana >= this.spellMana[i]) as [boolean, boolean, boolean],
+      spells: this.view.spells,
+      wheel: this.ring().length,
       blinkCd: steps(Math.min(1, p.blinkCd / 2.5)),
       perf: perfShown ? `${this.perf.fps} fps · battle ${this.perf.sim.toFixed(1)} · scene ${this.perf.scene.toFixed(1)} · draw ${this.perf.draw.toFixed(1)} · gpu ${this.perf.gpu.toFixed(1)} ms · detail ${4 - this.perf.quality}/4${this.perf.stalls ? `\nstalls ${this.perf.stalls}` : ''}` : null,
       down: p.down,
