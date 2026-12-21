@@ -1,0 +1,239 @@
+/* The finish on the picture. Drawn plainly, every effect stops at a hard edge: a bolt is a bright line with nothing
+   round it, a fireball a disc, a beam a tube with a crisp outline, and the world reads as shapes laid on shapes. Real
+   light doesn't: anything bright spills a little into the air round it. So after the world is drawn, the bright things
+   alone (whatever is drawn as light: added on, or laid on as glow) are drawn again, small, on black, blurred into a
+   haze, and added back over the picture. And the shapes the effects are made of fade out toward their outlines rather
+   than ending on them (see `soften`). Cheap enough for a phone: the bright things are few, and the haze is worked out
+   at a quarter of the size. (After Godwars' post.ts, which is proven on phones.) */
+import * as THREE from 'three';
+
+/** What's drawn into the glow. */
+export const GLOW_LAYER = 1;
+
+const QUAD_VERT = `varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`;
+
+/** A separable blur: nine taps along one direction. */
+const BLUR_FRAG = `uniform sampler2D map;
+uniform vec2 step;
+varying vec2 vUv;
+void main() {
+  vec4 c = texture2D(map, vUv) * 0.2270270270;
+  c += (texture2D(map, vUv + step * 1.3846153846) + texture2D(map, vUv - step * 1.3846153846)) * 0.3162162162;
+  c += (texture2D(map, vUv + step * 3.2307692308) + texture2D(map, vUv - step * 3.2307692308)) * 0.0702702703;
+  gl_FragColor = c;
+}`;
+
+/** The two blurs, the tight one and the wide one, added over the picture as light. */
+const ADD_FRAG = `uniform sampler2D near;
+uniform sampler2D far;
+uniform float amount;
+varying vec2 vUv;
+void main() {
+  vec3 c = texture2D(near, vUv).rgb * 0.7 + texture2D(far, vUv).rgb * 0.45;
+  // (Only what's really bright spills: a wide floor of dim light doesn't wash the picture over. And soft at the top, so
+  // a blaze of glow tips toward white gently, not as a flat sheet.)
+  c = max(c - 0.16, 0.0) * 1.25;
+  c = 1.0 - exp(-c * amount * 1.6);
+  gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+/** The corners a touch darker, as through a lens: it draws the eye in and holds the picture together. */
+const VIGNETTE_FRAG = `uniform float amount;
+uniform float aspect;
+varying vec2 vUv;
+void main() {
+  vec2 d = (vUv - 0.5) * vec2(aspect, 1.0);
+  float k = smoothstep(0.35, 1.05, length(d) / max(1.0, aspect * 0.62));
+  gl_FragColor = vec4(vec3(1.0 - amount * k), 1.0);
+}`;
+
+export class PostFx {
+  private a: THREE.WebGLRenderTarget;
+  private b: THREE.WebGLRenderTarget;
+  private c: THREE.WebGLRenderTarget;
+  private d: THREE.WebGLRenderTarget;
+  private quadScene = new THREE.Scene();
+  private quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private quad: THREE.Mesh;
+  private blurMat: THREE.ShaderMaterial;
+  private addMat: THREE.ShaderMaterial;
+  private vignetteMat: THREE.ShaderMaterial;
+  private clear = new THREE.Color();
+  private w = 0;
+  private h = 0;
+  /** Set false if this device can't draw into textures: the world is then drawn just as it was. */
+  enabled = true;
+
+  constructor() {
+    const rt = (depth: boolean) => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: depth, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+    // (The bright things at a quarter size, and a scratch for the blur; then an eighth, for the wide haze.)
+    this.a = rt(true);
+    this.b = rt(false);
+    this.c = rt(false);
+    this.d = rt(false);
+    this.blurMat = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, step: { value: new THREE.Vector2() } }, vertexShader: QUAD_VERT, fragmentShader: BLUR_FRAG, depthTest: false, depthWrite: false });
+    this.addMat = new THREE.ShaderMaterial({
+      uniforms: { near: { value: null }, far: { value: null }, amount: { value: 1 } },
+      vertexShader: QUAD_VERT,
+      fragmentShader: ADD_FRAG,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+    });
+    this.vignetteMat = new THREE.ShaderMaterial({
+      uniforms: { amount: { value: 0.16 }, aspect: { value: 1 } },
+      vertexShader: QUAD_VERT,
+      fragmentShader: VIGNETTE_FRAG,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+      blending: THREE.MultiplyBlending,
+      premultipliedAlpha: true,
+    });
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blurMat);
+    this.quad.frustumCulled = false;
+    this.quadScene.add(this.quad);
+  }
+
+  private size(renderer: THREE.WebGLRenderer) {
+    const s = renderer.getDrawingBufferSize(v2);
+    if (s.x === this.w && s.y === this.h) return;
+    this.w = s.x;
+    this.h = s.y;
+    this.a.setSize(Math.max(1, Math.round(s.x / 4)), Math.max(1, Math.round(s.y / 4)));
+    this.b.setSize(this.a.width, this.a.height);
+    this.c.setSize(Math.max(1, Math.round(s.x / 8)), Math.max(1, Math.round(s.y / 8)));
+    this.d.setSize(this.c.width, this.c.height);
+    this.vignetteMat.uniforms.aspect.value = s.x / Math.max(1, s.y);
+  }
+
+  private pass(renderer: THREE.WebGLRenderer, mat: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {
+    this.quad.material = mat;
+    renderer.setRenderTarget(target);
+    renderer.render(this.quadScene, this.quadCam);
+  }
+
+  /** Blur `from` into `to` (through `via`), each pass wider than the last. */
+  private blur(renderer: THREE.WebGLRenderer, from: THREE.WebGLRenderTarget, via: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget, times: number, spread: number) {
+    let src = from;
+    for (let i = 0; i < times; i++) {
+      const s = spread * (1 + i);
+      this.blurMat.uniforms.map.value = src.texture;
+      (this.blurMat.uniforms.step.value as THREE.Vector2).set(s / src.width, 0);
+      this.pass(renderer, this.blurMat, via);
+      this.blurMat.uniforms.map.value = via.texture;
+      (this.blurMat.uniforms.step.value as THREE.Vector2).set(0, s / via.height);
+      this.pass(renderer, this.blurMat, to);
+      src = to;
+    }
+  }
+
+  /** After the world is drawn to the screen: the glow round bright things, and the lens's corners. */
+  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, glow: number, vignette: number) {
+    if (!this.enabled) return;
+    this.size(renderer);
+    const autoClear = renderer.autoClear;
+    const background = scene.background;
+    const layers = camera.layers.mask;
+    renderer.getClearColor(this.clear);
+    const clearAlpha = renderer.getClearAlpha();
+    try {
+      if (glow > 0) {
+        // The bright effects alone, small, on black...
+        scene.background = null;
+        camera.layers.set(GLOW_LAYER);
+        renderer.setRenderTarget(this.a);
+        renderer.setClearColor(0x000000, 1);
+        renderer.autoClear = true;
+        renderer.render(scene, camera);
+        camera.layers.mask = layers;
+        scene.background = background;
+        renderer.setClearColor(this.clear, clearAlpha);
+        // ...blurred twice over: tight round each, and wide.
+        this.blur(renderer, this.a, this.b, this.a, 1, 1);
+        this.blur(renderer, this.a, this.d, this.c, 2, 1.2);
+        renderer.autoClear = false;
+        this.addMat.uniforms.near.value = this.a.texture;
+        this.addMat.uniforms.far.value = this.c.texture;
+        this.addMat.uniforms.amount.value = glow;
+        this.pass(renderer, this.addMat, null);
+      }
+      if (vignette > 0) {
+        renderer.autoClear = false;
+        this.vignetteMat.uniforms.amount.value = vignette;
+        this.pass(renderer, this.vignetteMat, null);
+      }
+    } catch {
+      // Drawing into textures isn't supported here: carry on without.
+      this.enabled = false;
+    } finally {
+      camera.layers.mask = layers;
+      scene.background = background;
+      renderer.setClearColor(this.clear, clearAlpha);
+      renderer.autoClear = autoClear;
+      renderer.setRenderTarget(null);
+    }
+  }
+
+  dispose() {
+    for (const t of [this.a, this.b, this.c, this.d]) t.dispose();
+    this.blurMat.dispose();
+    this.addMat.dispose();
+    this.vignetteMat.dispose();
+  }
+}
+
+const v2 = new THREE.Vector2();
+
+/** Whether a material is drawn as light: added on, or laid on premultiplied as glow (the effect cards). Not the screen
+    overlays (a flash, the speed lines): those are drawn over everything, and are no part of the world to glow. */
+export function isLight(m: THREE.Material): boolean {
+  if (!m.depthTest || !m.visible) return false;
+  if (m.blending === THREE.AdditiveBlending) return true;
+  return m.blending === THREE.CustomBlending && m.blendSrc === THREE.OneFactor && m.blendDst === THREE.OneMinusSrcAlphaFactor;
+}
+
+/**
+ * A shape made of light fades toward its outline, where it's seen edge on, instead of stopping hard at it: a beam is a
+ * soft shaft, not a tube; an orb a glow, not a disc. (Faces turned square to the eye are untouched: a card, a ring
+ * seen from above.)
+ */
+export function soften(m: THREE.MeshBasicMaterial) {
+  if (m.userData.soft) return;
+  m.userData.soft = true;
+  const before = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    before?.call(m, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'varying vec3 vLsN;\nvarying vec3 vLsV;\nvoid main() {')
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+  vec3 lsN = normal;
+  #ifdef USE_INSTANCING
+  lsN = mat3( instanceMatrix ) * lsN;
+  #endif
+  vLsV = -mvPosition.xyz;
+  // (A shape with no facing of its own is taken as facing the eye.)
+  vLsN = dot( lsN, lsN ) > 0.0 ? normalMatrix * lsN : vLsV;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', 'varying vec3 vLsN;\nvarying vec3 vLsV;\nvoid main() {')
+      .replace(
+        '#include <opaque_fragment>',
+        `float lsEdge = smoothstep( 0.0, 0.32, abs( dot( normalize( vLsN ), normalize( vLsV ) ) ) );
+  outgoingLight *= lsEdge;
+  diffuseColor.a *= lsEdge;
+  #include <opaque_fragment>`,
+      );
+  };
+  const key = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => key() + '|ls-soft';
+  m.needsUpdate = true;
+}

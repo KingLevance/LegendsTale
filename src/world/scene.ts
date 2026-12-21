@@ -1,5 +1,6 @@
 /* Everything drawn. It reads the simulation each frame and never changes it: the ground and props are built once, the
    figures, missiles and effects are moved to match the sim. */
+import { GLOW_LAYER, isLight, PostFx, soften } from './post';
 import * as THREE from 'three';
 import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
@@ -294,6 +295,9 @@ const STAMP_RANGE = 40;
 /** How much is drawn, from everything (0) down: stepped down by itself on a phone that can't keep up (see pace()).
     `full` whole figures and `stamps` frozen copies at most; the `near` nearest figures move every frame and the rest
     every other one; the shadows are redrawn every `shadows` frames. */
+/** How strongly bright things glow, and how much darker the corners are (see post.ts). */
+const GLOW = 0.55;
+const VIGNETTE = 0.16;
 const QUALITY = [
   { full: 10, stamps: 30, near: 4, shadows: 2 },
   { full: 8, stamps: 22, near: 3, shadows: 2 },
@@ -437,6 +441,14 @@ function sweep(o: THREE.Object3D, force: boolean) {
     o.matrixWorldNeedsUpdate = false;
     force = true;
   }
+  // Whatever is drawn as light glows (see post.ts), and a shape of light fades toward its outline.
+  const mat = (o as THREE.Mesh).material as THREE.Material | undefined;
+  if (mat && !Array.isArray(mat)) {
+    if (isLight(mat)) {
+      o.layers.enable(GLOW_LAYER);
+      if ((mat as THREE.MeshBasicMaterial).isMeshBasicMaterial && (o as THREE.Mesh).isMesh) soften(mat as THREE.MeshBasicMaterial);
+    } else o.layers.disable(GLOW_LAYER);
+  }
   const skinned = o as THREE.SkinnedMesh;
   if (skinned.isSkinnedMesh) {
     skinned.bindMatrixInverse.copy(skinned.bindMode === THREE.DetachedBindMode ? skinned.bindMatrix : skinned.matrixWorld).invert();
@@ -447,6 +459,7 @@ function sweep(o: THREE.Object3D, force: boolean) {
 }
 
 export class WorldScene {
+  private post: PostFx | null = null;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   private light: Lighting;
@@ -2688,6 +2701,9 @@ export class WorldScene {
     for (const sk of casters) sk.update();
     casters.clear();
     renderer.render(this.scene, this.camera);
+    // The finish: light spilling round bright things, and the lens's corners (not when the phone is struggling).
+    this.post ??= new PostFx();
+    this.post.render(renderer, this.scene, this.camera, this.quality >= 3 ? 0 : GLOW, VIGNETTE);
   }
 
   /** How much is being drawn: 0 everything, up to 3 the least (see QUALITY). */
@@ -2762,6 +2778,7 @@ export class WorldScene {
           for (const x of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) mats.add(x);
         });
     this.particles.dispose();
+    this.post?.dispose();
     this.crowd.dispose();
     this.stage.dispose();
     this.light.dispose();
