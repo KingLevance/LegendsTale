@@ -61,9 +61,9 @@ const SWING_MANA = 2;
 const DEFLECT_MANA = 4;
 const BLADE_IDLE = 4;
 const SWINGS = [
-  { damage: 1.5, reach: 2.9, arc: 1.3, delay: 0.12, rate: 1 },
-  { damage: 1.6, reach: 2.9, arc: 1.3, delay: 0.12, rate: 1 },
-  { damage: 2.4, reach: 3.5, arc: Math.PI, delay: 0.22, rate: 1.6 },
+  { damage: 1.5, reach: 3.3, arc: 1.7, delay: 0.14, rate: 1 },
+  { damage: 1.6, reach: 3.3, arc: 1.7, delay: 0.14, rate: 1 },
+  { damage: 2.4, reach: 4, arc: Math.PI, delay: 0.22, rate: 1.6 },
 ];
 /** The arms: each fights in a chain of blows of its own. A blow is a script (`arm.<kind><step>`, in arms.ts) that both
     shows it and lands it; here is only its timing (as a multiple of the weapon's rate) and its footwork: `dash` closes
@@ -1115,7 +1115,7 @@ function aimPoints(sim: Sim, camYaw: number, target: Unit | null, speed: number)
   return { from, to: { x, y: sim.arena.heightAt(x, z) + target.def.scale * 0.9, z } };
 }
 
-function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats): boolean {
+function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats, blade: string): boolean {
   // Every spell is a script (spells.ts): this only says where it's aimed, at whom, and what it's worth.
   const p = sim.player;
   const pow = stats.power * spell.potency;
@@ -1123,7 +1123,7 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
   const show = cutDef(spell.id);
   if (show) {
     if (sim.cut || !present(p)) return false;
-    beginCut(sim, spell.id, show, spell.element, ELEMENT_COLOR_OF[spell.element], pow, camYaw, true);
+    beginCut(sim, spell.id, show, spell.element, ELEMENT_COLOR_OF[spell.element], pow, camYaw, true, blade);
     if (sim.battle) feed(sim.battle, `${show.name}!`);
     return true;
   }
@@ -1167,7 +1167,7 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
 }
 
 /** Begin a spell's script (see cutaway.ts: Act). Its heart is where it's aimed, or where its missile landed. */
-function startAct(sim: Sim, id: string, element: Element, o: { x: number; y: number; z: number; yaw?: number; pow: number; rad?: number; count?: number; targets?: Unit[] }): boolean {
+function startAct(sim: Sim, id: string, element: Element, o: { x: number; y: number; z: number; yaw?: number; pow: number; rad?: number; count?: number; targets?: Unit[]; color?: string; core?: string }): boolean {
   const def = actDef(id);
   if (!def) return false;
   const p = sim.player;
@@ -1176,8 +1176,8 @@ function startAct(sim: Sim, id: string, element: Element, o: { x: number; y: num
     id,
     name: id,
     element,
-    color: ELEMENT_COLOR_OF[element],
-    core: CORE_OF[element],
+    color: o.color ?? ELEMENT_COLOR_OF[element],
+    core: o.core ?? CORE_OF[element],
     key: sim.nextId++,
     t: 0,
     prev: 0,
@@ -1517,7 +1517,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     if (!id || p.spellCd[i] > 0) continue;
     const spell = SPELLS[id];
     if (p.mana < spell.mana) continue;
-    if (!castSpell(sim, spell, input.camYaw, stats)) continue;
+    if (!castSpell(sim, spell, input.camYaw, stats, loadout.staff)) continue;
     p.mana -= spell.mana;
     p.spellCd[i] = spell.cooldown;
     face(spell.id);
@@ -1525,7 +1525,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   if (input.cast && p.staffCd === 0) {
     if (weapon.kind === 'grimoire') face(castPages(sim, input.camYaw, stats, weapon.element));
     else if (weapon.kind === 'sword') {
-      const what = swing(sim, input.camYaw, stats);
+      const what = swing(sim, input.camYaw, stats, weapon);
       if (what) {
         face(what);
         // Swing at the foe you dashed for, not where the camera happens to look.
@@ -1612,7 +1612,14 @@ function castPages(sim: Sim, camYaw: number, stats: BattleStats, element: Elemen
 }
 
 /** A swing of the mana sword (lighting it first if need be). Returns which swing, or null if it can't be lit. */
-function swing(sim: Sim, camYaw: number, stats: BattleStats): string | null {
+/** A colour taken `k` of the way to white (a blade's bright core). */
+function paler(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (s: number) => Math.round(((n >> s) & 255) + (255 - ((n >> s) & 255)) * k);
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+}
+
+function swing(sim: Sim, camYaw: number, stats: BattleStats, weapon: StaffDef): string | null {
   const p = sim.player;
   if (!p.lit) {
     if (p.sputter > 0 || p.mana < IGNITE_MANA) return null;
@@ -1640,6 +1647,9 @@ function swing(sim: Sim, camYaw: number, stats: BattleStats): string | null {
       p.lungeZ = dz / d;
     }
   }
+  // The swing's look: a great swirl of the blade's colour round you (see arms.ts: blade<step>).
+  const color = weapon.color ?? ELEMENT_COLOR_OF[weapon.element];
+  startAct(sim, `blade${step}`, weapon.element, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pow: 0, color, core: paler(color, 0.75) });
   return `sword${step}`;
 }
 
@@ -1708,7 +1718,6 @@ function landSwing(sim: Sim, stats: BattleStats) {
     }
   }
   for (const o of sim.arena.obstacles) if (!o.broken && inArc(o.x, o.z, o.r)) damageObstacle(sim, o, damage * 1.5, p.x, p.z);
-  sim.effects.push({ id: sim.nextId++, kind: 'slash', element: 'arcane', x: p.x, y: p.y + 1.1, z: p.z, x2: p.x, y2: p.y, z2: p.z, radius: sw.reach, age: 0, life: 0.22, yaw: p.yaw, arc: sw.arc });
 }
 
 /** A portal wakes up while someone's travelling by it, and (once they're through) fades away. */
@@ -3331,7 +3340,7 @@ export function startCut(sim: Sim, stats: BattleStats, loadout: Loadout, camYaw:
   if (!def || !present(p) || sim.cut) return false;
   const w = STAFFS[loadout.staff];
   const color = ELEMENT_COLOR_OF[w.element];
-  beginCut(sim, id, def, w.element, w.kind === 'sword' ? (w.color ?? color) : color, stats.power * def.worth, camYaw, false);
+  beginCut(sim, id, def, w.element, w.kind === 'sword' ? (w.color ?? color) : color, stats.power * def.worth, camYaw, false, loadout.staff);
   p.surge = 0;
   if (sim.battle) feed(sim.battle, `${def.name}!`);
   return true;
@@ -3339,7 +3348,7 @@ export function startCut(sim: Sim, stats: BattleStats, loadout: Loadout, camYaw:
 
 /** The world stops for a move (a weapon's special, or one of the great spells): who it's thrown at, who else is
     caught, and what it's worth against each. */
-function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: string, full: number, camYaw: number, spell: boolean) {
+function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: string, full: number, camYaw: number, spell: boolean, blade: string) {
   const p = sim.player;
   const foes = sim.units.filter((u) => u.team === 1 && u.state !== 'dead');
   const dist = (u: Unit) => Math.hypot(u.x - p.x, u.z - p.z);
@@ -3360,6 +3369,7 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
     id,
     name: def.name,
     spell,
+    blade,
     element,
     color,
     core: CORE_OF[element],

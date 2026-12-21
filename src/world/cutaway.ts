@@ -206,6 +206,8 @@ export interface Cut {
   name: string;
   /** A great spell's cutaway (not a weapon's special move). */
   spell?: boolean;
+  /** The weapon in the caster's hand (its id). */
+  blade?: string;
   element: Element;
   color: string;
   core: string;
@@ -696,6 +698,12 @@ export function chip(v: CutVictim, frac: number) {
   C.dealt += took;
 }
 export const chipAll = (frac: number) => each((v) => chip(v, frac));
+/** Damage over and above what the move is worth (it isn't counted against what the finisher still owes). */
+export function bonus(v: CutVictim, frac: number, spare = true) {
+  if (v.u.state === 'dead') return;
+  C.hits++;
+  C.dealt += K.hurt(v.u, Math.max(1, Math.round(v.full * frac)), spare);
+}
 /** The finisher, and this one may fell them: `frac` of the move's worth, or all that's still owed of it if that's more
  *  (so a move is worth the same against everyone it catches, however its chips fell). */
 export function finish(v: CutVictim, frac: number) {

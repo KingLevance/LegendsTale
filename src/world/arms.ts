@@ -559,3 +559,57 @@ function shellHit() {
 }
 defineAct('shell.hit', 0.9, shellHit);
 defineAct('shell.big.hit', 0.9, shellHit);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The swords (the Mana Sword, the Demon Sword): every swing a great swirl of the blade's colour round you. Up, and a
+// sweep that wraps you in a whirl of it, with dust thrown off the ground; then a flash at the blade and the whirl the
+// other way; and the third a whole turn, both at once. (Only the look: the sim's swing lands the blow.)
+
+/** The swirl a sweep leaves round you: `dir` 1 one way, -1 the other; `big` its size. Swooshes of the blade's colour
+ *  laid round you at the waist, each turning, one inside another (no ball of light: streaks, with the ground showing
+ *  through between them). */
+function whirl(at: number, dir: number, big: number) {
+  if (!on(at)) return;
+  const p = st.p;
+  const y = hy(0.95);
+  for (let j = 0; j < 4; j++) {
+    const size = (7.2 - j * 1.1) * big;
+    card({ tile: 'twirl', x: p.x, y: y + j * 0.08, z: p.z, size, grow: 1.12 + j * 0.05, life: 0.34 + j * 0.04, face: 'ground', spin: -dir * (8 + j * 2.5), rot: p.yaw + j * 1.7, hot: j === 3 ? 0.7 : 0.3, alpha: 0.95, color: j === 3 ? st.c.core : st.c.color });
+  }
+  card({ tile: 'swirl', x: p.x, y: y - 0.05, z: p.z, size: 7.6 * big, grow: 1.15, life: 0.4, face: 'ground', spin: -dir * 6, rot: p.yaw, hot: 0.25, alpha: 0.7 });
+  // Dust off the ground in a ring.
+  const g = ground(p.x, p.z);
+  card({ tile: 'puffRing', x: p.x, y: g + 0.15, z: p.z, size: 3.4 * big, grow: 2.4, life: 0.7, alpha: 0.45, face: 'ground', color: '#b9b4c4' });
+  sparks(p.x, g + 0.3, p.z, 10, 5 * big, { life: 0.8, size: 0.6, color: '#8d8898', fadeTo: '#4a4652', drag: 3, gravity: -0.5 }, true);
+  // Motes of it flung off.
+  sparks(p.x, y, p.z, 14, 8 * big, { life: 0.5, size: 0.2, color: st.c.core, fadeTo: st.c.color, drag: 2.5 }, true);
+  light(p.x, y, p.z, 2 * big, 7, 0.12);
+}
+/** Up and over: a flash of the blade as it's raised. */
+function raise(at: number) {
+  if (on(at)) card({ tile: 'glint', x: ax(0.2, 0.3), y: hy(2.3), z: az(0.2, 0.3), size: 0.9, grow: 1.5, life: 0.16, hot: 1, color: st.c.core });
+}
+defineAct('blade0', 0.5, () => {
+  raise(0.02);
+  whirl(0.14, 1, 1);
+});
+defineAct('blade1', 0.5, () => {
+  // The flash at the blade as it turns back.
+  if (on(0.1)) {
+    card({ tile: 'star', x: ax(0.9, -0.4), y: hy(1.3), z: az(0.9, -0.4), size: 2.6, grow: 1.6, life: 0.16, hot: 1, color: '#ffffff', spin: 2 });
+    card({ tile: 'flare', x: ax(0.9, -0.4), y: hy(1.3), z: az(0.9, -0.4), size: 3.6, grow: 1.3, life: 0.14, hot: 1, color: st.c.core });
+    light(ax(0.9), hy(1.3), az(0.9), 6, 10, 0.12, '#ffffff');
+  }
+  whirl(0.14, -1, 1.05);
+});
+defineAct('blade2', 0.75, () => {
+  raise(0.04);
+  // A whole turn: the whirl both ways at once, bigger, and the ground shaken.
+  whirl(0.22, 1, 1.3);
+  if (on(0.22)) {
+    card({ tile: 'twirl', x: st.p.x, y: hy(1.2), z: st.p.z, size: 8, grow: 1.15, life: 0.4, face: 'ground', spin: 9, rot: 2, hot: 0.7 });
+    card({ tile: 'shock', x: st.p.x, y: ground(st.p.x, st.p.z) + 0.2, z: st.p.z, size: 3, grow: 2.6, life: 0.35, face: 'ground', hot: 0.9 });
+    shake(0.25);
+    punch(0.3);
+  }
+});

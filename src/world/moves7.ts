@@ -1,7 +1,7 @@
 /* The scythe's Crimson Requiem and the Demon Sword's three moves (Blood Eclipse, Rend Reality, Heavenbreak), each a
    scene of this game's own making with the caster in it throughout. See moves.ts for how a move reads. */
 import { act, apart,
-  beside, AX, AZ, beats, blaze, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, streak, stand, tumble, up, vx, vz, X, Z } from './cutaway';
+  beside, AX, AZ, beats, blaze, bolt, bonus, impact, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, streak, stand, tumble, up, vx, vz, X, Z } from './cutaway';
 import { defineMove, gather, gy, hitFx, shock, wham } from './moves';
 import { floor } from './spells';
 
@@ -632,6 +632,127 @@ defineMove('bloodeclipse', 'Blood Eclipse', bloodeclipse, 12.3, 18, 8);
  * caster standing on the water and those caught standing far off on the horizon, coming apart into red one by one. The caster stands still on the water
  * facing the sun's reflection, and the world tears back in round them and the rip closes to a line and is gone.
  */
+/** Where someone caught is to be struck in a blitz. */
+type Mark = { x: number; y: number; z: number };
+
+/**
+ * The Demon Sword's speed blitz, played inside a great spell when that sword is in hand: a wind-up (guard, the crimson
+ * drawn in), then from `T + 0.45` the caster is at each of those caught in turn, a slash apiece, a flash and gone;
+ * back to where they stood with a flick of the blade; and a moment later every one of them comes apart along the cuts
+ * at once, for damage over what the spell is worth. `at` says where each is; `lift` how high the caster's ground is
+ * over the land (the other world is far above this one). Returns where it is (0: not under way; 1 the wind-up; 2 the
+ * blitz; 3 back, and the cuts opening), and the shots are the caller's own.
+ */
+function blitz(T: number, at: (v: CutVictim) => Mark, lift = 0, burst?: (v: CutVictim, i: number) => void): number {
+  const c = st.c;
+  const t = st.t;
+  const n = c.victims.length;
+  if (c.blade !== 'demonblade' || !n) return 0;
+  const STEP = 0.08;
+  const go = T + 0.45;
+  const back = go + n * STEP;
+  const cut = back + 0.45;
+  if (t < T || t > cut + 0.5) return 0;
+  const hx = c.px;
+  const hz = c.pz;
+  const hy = ground(hx, hz) + lift;
+  // The wind-up: into a guard, the blade burning, red drawn in to them from all round.
+  if (on(T)) {
+    act('Blocking', 0.45, true);
+    sound('charge', hx, hz, 100, 1);
+  }
+  if (t < go) {
+    const k = seg(T, go);
+    blaze(1);
+    shake(0.1 + 0.2 * k);
+    light(hx, hy + 1.2, hz, 3, 8 + 10 * k, 0.06, BLOOD);
+    if (Math.floor(t * 40) % 2 === 0)
+      for (let j = 0; j < 3; j++) {
+        const a = rnd(Math.floor(t * 40) * 3 + j, 40) * TAU;
+        const dx = Math.cos(a) * 3;
+        const dz = Math.sin(a) * 3;
+        card({ tile: 'glint', x: hx + dx, y: hy + 0.5 + rnd(j, Math.floor(t * 40)) * 1.6, z: hz + dz, size: 0.4, life: 0.3, vx: -dx * 3.3, vz: -dz * 3.3, face: 'camera', color: BLOOD_CORE, hot: 1 });
+      }
+    return 1;
+  }
+  // The blitz: at each in turn.
+  if (t < back) {
+    const i = Math.min(n - 1, Math.floor((t - go) / STEP));
+    const v = c.victims[i];
+    const p = at(v);
+    const from = i ? at(c.victims[i - 1]) : { x: hx, y: hy, z: hz };
+    const dx = p.x - from.x;
+    const dz = p.z - from.z;
+    const dl = Math.hypot(dx, dz) || 1;
+    // (Through them and out the far side, facing the way they went.)
+    stand(p.x + (dx / dl) * 0.9, p.z + (dz / dl) * 0.9, Math.atan2(dx, dz), Math.max(0, p.y - 0.9 - ground(p.x, p.z)));
+    if (on(go + i * STEP)) {
+      act(i % 2 ? '2H_Melee_Attack_Slice' : '1H_Melee_Attack_Slice_Horizontal', STEP, true);
+      streak(from.x, from.y + 0.9, from.z, p.x, p.y, p.z, 0.04, 0.3, BLOOD_CORE);
+      card({ tile: 'crescent', x: p.x, y: p.y, z: p.z, size: 3.2, grow: 1.3, life: 0.3, face: 'camera', color: BLOOD_CORE, hot: 1, rot: rnd(i, 41) * TAU });
+      sparks(p.x, p.y, p.z, 8, 6, { life: 0.4, size: 0.22, color: BLOOD_CORE, fadeTo: BLOOD, drag: 3 });
+      bonus(v, 0.04);
+      if (i % 2 === 0) sound('swing_heavy', p.x, p.z, 100, 0.8);
+    }
+    return 2;
+  }
+  // Back where they stood; the flick.
+  if (on(back)) {
+    const last = at(c.victims[n - 1]);
+    streak(last.x, last.y, last.z, hx, hy + 0.9, hz, 0.04, 0.3, BLOOD_CORE);
+    act('1H_Melee_Attack_Slice_Horizontal', 0.5, true);
+    sound('block', hx, hz, 100, 1);
+  }
+  // Every cut opens at once.
+  if (on(cut)) {
+    impact(0.16);
+    flash(0.6);
+    shake(1);
+    c.victims.forEach((v, i) => {
+      const p = at(v);
+      card({ tile: 'crescent', x: p.x, y: p.y, z: p.z, size: 4.5, grow: 1.4, life: 0.4, face: 'camera', color: '#ffffff', hot: 1, rot: 0.6 });
+      card({ tile: 'crescent', x: p.x, y: p.y, z: p.z, size: 4.5, grow: 1.4, life: 0.4, face: 'camera', color: BLOOD_CORE, hot: 1, rot: 0.6 + Math.PI / 2 });
+      hitFx(p.x, p.y, p.z, 3, BLOOD_CORE);
+      bonus(v, 0.35, false);
+      burst?.(v, i);
+    });
+    act('2H_Melee_Idle', 0.6, true);
+    sound('finisher', hx, hz, 130, 1);
+    sound('hit_heavy', hx, hz, 130, 1);
+  }
+  return 3;
+}
+/** The middle of those caught, by `at`. */
+function midst(at: (v: CutVictim) => Mark): Mark {
+  const vs = st.c.victims;
+  const m = { x: 0, y: 0, z: 0 };
+  for (const v of vs) {
+    const p = at(v);
+    m.x += p.x / vs.length;
+    m.y += p.y / vs.length;
+    m.z += p.z / vs.length;
+  }
+  return m;
+}
+/** The blitz's shots: over the caster's shoulder at those caught for the wind-up and the cuts opening; close beside
+ *  them, side on, for the blitz itself. */
+function blitzShot(phase: number, at: (v: CutVictim) => Mark, lift: number) {
+  const c = st.c;
+  const m = midst(at);
+  const dx = m.x - c.px;
+  const dz = m.z - c.pz;
+  const d = Math.hypot(dx, dz) || 1;
+  const ux = dx / d;
+  const uz = dz / d;
+  const hy = ground(c.px, c.pz) + lift;
+  if (phase === 2) {
+    // (Side on to the line from the caster to them, near enough that they fill it.)
+    const back = Math.min(d * 0.5, 4);
+    camAt(m.x - ux * back + uz * 11, m.y + 2.5, m.z - uz * back - ux * 11, m.x - ux * back * 0.5, m.y, m.z - uz * back * 0.5, 16, 0.03);
+  } else camAt(c.px - ux * 3.2 + uz * 1.4, hy + 1.9, c.pz - uz * 3.2 - ux * 1.4, m.x, m.y, m.z, 12, 0.02);
+  key(3.5, '#ffb0b8', 10);
+}
+
 function riftrend() {
   const c = st.c;
   const t = st.t;
@@ -642,7 +763,8 @@ function riftrend() {
   const R3 = 1.8; // they pull it open
   const R4 = 3.0; // torn wide
   const R5 = 3.3; // the other side
-  const R6 = 4.7; // they come apart
+  // (With the Demon Sword in hand they're blitzed first, and come apart after.)
+  const R6 = c.blade === 'demonblade' && c.victims.length ? 5.9 : 4.7; // they come apart
   const R7 = 6.7; // low on the water
   const R8 = 7.1; // the walk
   const R9 = 9.2; // the world tears back in
@@ -763,9 +885,11 @@ function riftrend() {
   }
   // Those caught: far off on the horizon in a line; then, one by one, gone into red.
   const n = Math.max(1, c.victims.length);
+  const lineX = (i: number) => sunX - sx * 18 + qx * (i - (n - 1) / 2) * 2.2;
+  const lineZ = (i: number) => sunZ - cz * 18 + qz * (i - (n - 1) / 2) * 2.2;
   each((v, i) => {
-    const lx = sunX - sx * 18 + qx * (i - (n - 1) / 2) * 2.2;
-    const lz = sunZ - cz * 18 + qz * (i - (n - 1) / 2) * 2.2;
+    const lx = lineX(i);
+    const lz = lineZ(i);
     const t0 = R6 + (i / n) * 0.9;
     if (t < R5) hold(v, v.hx, v.hy, v.hz);
     else if (t < R10) hold(v, lx, RY, lz, false, 0, t < t0 ? 1 : 1 - easeIn(seg(t0, t0 + 0.4)));
@@ -827,6 +951,14 @@ function riftrend() {
     camAt(px + sx * 5.5 - qx * 1.6, g + 1.5, pz + cz * 5.5 - qz * 1.6, px + qx * 0.9, up(0.55), pz + qz * 0.9, 14, -0.02);
     key(3.5, '#ffd8dc', 10);
   }
+  // The Demon Sword: a blitz down the line on the horizon, before they come apart. (Seen from off to the side, the
+  // caster's spot and the whole line in it.)
+  const onLine = (v: CutVictim) => {
+    const i = c.victims.indexOf(v);
+    return { x: lineX(i), y: RY + 1, z: lineZ(i) };
+  };
+  const bp = blitz(R5 + 0.5, onLine, RY - g0);
+  if (bp) blitzShot(bp, onLine, RY - g0);
 }
 defineMove('riftrend', 'Rend Reality', riftrend, 11.0, 20, 8);
 
@@ -1022,5 +1154,10 @@ function heavenbreak() {
     const k = sm(seg(B10, c.dur));
     camAt(X(-6 - 6 * k, 2), g0 + 1.2 + 2 * k, Z(-6 - 6 * k, 2), px, g0 + 1, pz, 14, 0);
   }
+  // The Demon Sword: while they hang in the air over the broken world, a blitz through every one of them; when the
+  // cuts open they're thrown again. (Seen wide, from behind and off to the side.)
+  const inAir = (v: CutVictim) => ({ x: v.u.x, y: v.u.y + v.u.def.scale * 0.9, z: v.u.z });
+  const bp = blitz(B9 + 0.6, inAir, 0, (v, i) => fling(v, px, pz, 4 + (i % 3), 7 + (i % 2) * 2, 0.2));
+  if (bp) blitzShot(bp, inAir, 0);
 }
 defineMove('heavenbreak', 'Heavenbreak', heavenbreak, 13.3, 22, 9);
