@@ -1136,7 +1136,9 @@ function heavenbreak() {
     flash(1);
     shake(1);
     each((v, i) => {
-      finish(v, 0.7);
+      // (With the Demon Sword in hand this leaves them alive: the blitz that follows is what fells them.)
+      if (blitzing()) chip(v, 0.55);
+      else finish(v, 0.7);
       hitFx(vx(v), midY(v), vz(v), 3, BLOOD_CORE);
       fling(v, skyX, skyZ, 6 + (i % 3) * 2, 6 + (i % 2) * 3, 0.15);
     });
@@ -1181,7 +1183,10 @@ function heavenbreak() {
   // cuts open they're thrown again. (Seen wide, from behind and off to the side.)
   const inAir = (v: CutVictim) => ({ x: v.u.x, y: v.u.y + v.u.def.scale * 0.9, z: v.u.z });
   // (When the cuts open they're struck down out of the air, and the world runs again so they hit the ground.)
-  const bp = blitz(B9 + 0.6, inAir, 0, (v, i) => fling(v, px, pz, 2 + (i % 3), -14, 0));
+  const bp = blitz(B9 + 0.6, inAir, 0, (v, i) => {
+    finish(v, 0.3);
+    fling(v, px, pz, 2 + (i % 3), -14, 0);
+  });
   if (bp) blitzShot(bp, inAir, 0);
   if (blitzing() && t > blitzTimes(B9 + 0.6).cut) slow(0.8);
 }
