@@ -12,6 +12,9 @@ export const GLOW_LAYER = 1;
 /** 1 while the glow is being drawn. Faint light (a haze, a soft puff) counts for little there, its strength
     cubed, so only bright cores bloom and a cloud of faint puffs doesn't add up into a ball of glare. */
 export const GLOW_PASS = { value: 0 };
+/** How much smaller the glow is drawn than the screen: points (sparks, puffs) are sized in pixels, so they must shrink
+    by as much there, or each would bloom several times its own size. */
+export const GLOW_SHRINK = { value: 0.25 };
 
 const QUAD_VERT = `varying vec2 vUv;
 void main() {
@@ -155,6 +158,7 @@ export class PostFx {
         renderer.setClearColor(0x000000, 1);
         renderer.autoClear = true;
         GLOW_PASS.value = 1;
+        GLOW_SHRINK.value = this.a.height / Math.max(1, this.h);
         renderer.render(scene, camera);
         GLOW_PASS.value = 0;
         camera.layers.mask = layers;

@@ -1,7 +1,7 @@
 /* Spell effects: glowing particles (sparks, embers, frost glitter, smoke), jagged lightning, and shock rings. One pool
    of particles drawn in a single call; the scene emits into it from what the sim's missiles and bursts are doing. */
 import * as THREE from 'three';
-import { GLOW_PASS } from './post';
+import { GLOW_PASS, GLOW_SHRINK } from './post';
 
 const MAX = 900;
 
@@ -158,16 +158,20 @@ class ParticleSet {
     this.geo.setAttribute('size', new THREE.BufferAttribute(this.sizeOut, 1).setUsage(THREE.DynamicDrawUsage));
     this.geo.setDrawRange(0, 0);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: tex }, uScale: { value: 600 }, uGlowPass: GLOW_PASS },
+      uniforms: { map: { value: tex }, uScale: { value: 600 }, uGlowPass: GLOW_PASS, uGlowShrink: GLOW_SHRINK },
       vertexShader: `
         attribute float size;
         attribute vec4 tint;
         uniform float uScale;
+        uniform float uGlowPass;
+        uniform float uGlowShrink;
         varying vec4 vTint;
         void main() {
           vTint = tint;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = clamp(size * uScale / max(0.1, -mv.z), 0.0, 256.0);
+          // (In the glow, drawn smaller than the screen, a point shrinks with it.)
+          float k = mix(1.0, uGlowShrink, uGlowPass);
+          gl_PointSize = clamp(size * uScale * k / max(0.1, -mv.z), 0.0, 256.0 * k);
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
