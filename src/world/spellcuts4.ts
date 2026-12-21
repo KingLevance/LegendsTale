@@ -2,7 +2,7 @@
    this game's own making with the caster in it throughout. */
 import { act, apart,
   beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
-import { boom, defineMove, gy, hitFx, shock, wham } from './moves';
+import { boom, defineMove, gy, hitFx, setBlast, shock, wham } from './moves';
 import { fires, floor, jolt } from './spells';
 
 const TAU = Math.PI * 2;
@@ -211,10 +211,65 @@ function gravemoon() {
   });
   if (on(G16)) sound('cast_lightning', fx, fz, 160, 1);
   if (on(G17)) {
-    flash(0.9);
-    shake(1.6);
+    flash(1);
+    shake(2);
+    wham(1.8, BLUE);
+    boom(fx, mY - MR * 0.3, fz, 34, BLUE, '#101830');
+    card({ tile: 'burst', x: fx, y: mY, z: fz, size: 50, grow: 1.8, life: 0.9, face: 'camera', color: '#ffffff', hot: 1 });
     each((v) => chip(v, 0.15));
     sound('explosion', fx, fz, 170, 1);
+    sound('thunder', fx, fz, 170, 1);
+  }
+  // The blast comes down on the land: a dome of blue light swells across the field, rings race out, the ground opens.
+  const GD = G17 + 0.35;
+  if (t > GD && t < G21 + 0.6) {
+    const k = easeOut(seg(GD, GD + 1.6));
+    const a = 1 - seg(G20, G21 + 0.6);
+    prop(11, 'dome', fx, gF, fz, 8 + 46 * k, 0.85 * a, BLUE);
+    if (Math.floor(t * 10) !== Math.floor((t - st.dt) * 10)) fires(fx, fz, 8 + 46 * k, 16, Math.floor(t * 10), 3, 0.6, '#9fd8ff');
+    light(fx, gF + 8, fz, 12 * a, 90, 0.08, BLUE);
+    shake(0.25 + 0.5 * (1 - k));
+  }
+  if (on(GD)) {
+    shock(fx, fz, 120, 1.6, 0, BLUE);
+    shock(fx, fz, 80, 1.2, 0.15, '#ffffff', 'ring');
+    crater(fx, fz, 10);
+    floor('ragged', fx, fz, 34, c.dur - GD, { color: BLUE, hot: 1, grow: 1.2 });
+    sound('explosion', fx, fz, 170, 1);
+  }
+  // Great pieces of the moon, flung out by the burst, come down all over the field.
+  const NC = 8;
+  for (let i = 0; i < NC; i++) {
+    const t0 = G17;
+    const tl = G19 + 0.15 + i * 0.13; // when it lands
+    if (t < t0 || t > tl + 0.05) continue;
+    const a = (i / NC) * TAU + 0.4;
+    const r = 14 + (i % 3) * 7;
+    const lx = fx + Math.cos(a) * r;
+    const lz = fz + Math.sin(a) * r;
+    const gl = ground(lx, lz);
+    const T = tl - t0;
+    const y0 = mY - MR * 0.3;
+    const vy = (gl - y0 + 15 * T * T) / T;
+    const tau = Math.min(t, tl) - t0;
+    const k = tau / T;
+    const x = lerp(fx, lx, k);
+    const z = lerp(fz, lz, k);
+    const y = y0 + vy * tau - 15 * tau * tau;
+    propTo(i, 'rock', x, y, z, lx, gl, lz, 2.2 + (i % 3) * 0.9, 1, '#ff7a3a');
+  }
+  for (let i = 0; i < NC; i++) {
+    const tl = G19 + 0.15 + i * 0.13;
+    if (!on(tl)) continue;
+    const a = (i / NC) * TAU + 0.4;
+    const r = 14 + (i % 3) * 7;
+    const lx = fx + Math.cos(a) * r;
+    const lz = fz + Math.sin(a) * r;
+    boom(lx, ground(lx, lz), lz, 9, '#ff7a3a');
+    crater(lx, lz, 3.5);
+    shock(lx, lz, 16, 0.6, 0, '#ffb070');
+    shake(0.8);
+    sound('slam', lx, lz, 140, 1);
   }
   if (t > G17 && t < G19) {
     const k = easeOut(seg(G17, G18 + 0.4));
@@ -278,12 +333,15 @@ function gravemoon() {
   } else if (t < G19) {
     camAt(fx - sx * 20, mY + 120, fz - cz * 20, fx, gF, fz, -10);
   } else if (t < G21) {
-    camAt(fx - sx * 8 + qx * 4, gF + 2, fz - cz * 8 + qz * 4, fx, gF + 3, fz, -4);
+    // Wide on the field: the pieces of the moon coming down all over it, the dome of light behind.
+    const k = sm(seg(G19, G21));
+    camAt(fx - sx * lerp(70, 60, k) + qx * 22, gF + 16, fz - cz * lerp(70, 60, k) + qz * 22, fx, gF + 6, fz, 0);
   } else {
     camAt(px - sx * 4 + qx * 3, ground(px, pz) + 1.8, pz - cz * 4 + qz * 3, lerp(px, fx, 0.5), gF + 0.8, lerp(pz, fz, 0.5), -4);
   }
 }
 defineMove('gravemoon', 'Gravemoon', gravemoon, 17.5, 22, 12);
+setBlast('gravemoon', 45);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Skyfang Drake (storm).
@@ -520,17 +578,20 @@ function stormdrake() {
     bolt(fx, fy + 1, fz, bx, ground(bx, bz) + 0.1, bz, 0.18, 0.25, SKY_CORE);
     jolt(fx, fy + 1, fz, 2, i);
   });
-  if (t > S15 && t < S16 + 0.3) {
-    const k = easeOut(seg(S15, S15 + 0.5));
-    const a = 1 - seg(S16, S16 + 0.3);
-    prop(0, 'dome', fx, gR, fz, 30 * k, 0.8 * a, SKY_BLUE);
-    prop(1, 'orb', fx, gR + 2, fz, 18 * k, 0.4 * a, SKY_CORE);
+  // The dome: it swells out of the blast itself, wider than the field, and stands a while.
+  if (t > S13 && t < S16 + 0.8) {
+    const k = easeOut(seg(S13, S15 + 0.6));
+    const a = 1 - seg(S16 + 0.3, S16 + 0.8);
+    prop(0, 'dome', fx, gR, fz, 6 + 34 * k, 0.85 * a, SKY_BLUE);
+    prop(1, 'orb', fx, gR + 2, fz, 4 + 20 * k, 0.4 * a, SKY_CORE);
+    if (Math.floor(t * 10) !== Math.floor((t - st.dt) * 10)) fires(fx, fz, 6 + 34 * k, 16, Math.floor(t * 10), 3, 0.6, SKY_CORE);
+    shake(0.2 + 0.5 * (1 - k));
     if (Math.floor(t * 20) % 2 === 0) {
       const i = Math.floor(t * 20);
       const b = rnd(i, 9) * TAU;
-      bolt(fx, gR + 6, fz, fx + Math.cos(b) * 26 * k, gR + 6 + rnd(i, 10) * 18, fz + Math.sin(b) * 26 * k, 0.16, 0.12, SKY_CORE);
+      bolt(fx, gR + 6, fz, fx + Math.cos(b) * 32 * k, gR + 6 + rnd(i, 10) * 22, fz + Math.sin(b) * 32 * k, 0.2, 0.12, SKY_CORE);
     }
-    light(fx, gR + 8, fz, 14, 70, 0.08, SKY_BLUE);
+    light(fx, gR + 8, fz, 14 * a, 90, 0.08, SKY_BLUE);
   }
   if (on(S15)) sound('rumble', fx, fz, 88, 1);
   // 16.33: arcs sweeping the field.
@@ -604,10 +665,10 @@ function stormdrake() {
   } else if (t < S15) {
     // Pulled well back: the size of it.
     const k = sm(seg(S13, S15));
-    camAt(fx - sx * lerp(12, 20, k) + qx * 9, fy + 4, fz - cz * lerp(12, 20, k) + qz * 9, fx, fy + 3, fz, 4);
+    camAt(fx - sx * lerp(20, 70, k) + qx * lerp(9, 24, k), fy + lerp(4, 14, k), fz - cz * lerp(20, 70, k) + qz * lerp(9, 24, k), fx, fy + lerp(3, 10, k), fz, 4);
   } else if (t < S16) {
     // The dome on the horizon, the caster small against it.
-    camAt(px - sx * 9 - qx * 3, g + 1.6, pz - cz * 9 - qz * 3, fx, gR + 10, fz, 2);
+    camAt(px - sx * 44 + qx * 8, g + 7, pz - cz * 44 + qz * 8, fx, gR + 14, fz, 2);
   } else if (t < S17) {
     camAt(X(D * 0.4, -6), g + 1.5, Z(D * 0.4, -6), X(D * 0.8, 2), g + 1.2, Z(D * 0.8, 2), -2);
   } else {
@@ -615,6 +676,7 @@ function stormdrake() {
   }
 }
 defineMove('stormdrake', 'Skyfang Drake', stormdrake, 18.6, 22, 12);
+setBlast('stormdrake', 40);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Abyss Orbs (storm).

@@ -252,6 +252,8 @@ export interface Cut {
   hits: number;
   dealt: number;
   total: boolean;
+  /** Its blast has gone through everyone else in reach (see the sim's aftershock). */
+  swept?: boolean;
   /** Scratch for scripts. */
   mem: number[];
   /** A spell (see Act): what it's worth in damage, how wide it reaches, and how many it leaps to or looses. */
@@ -320,6 +322,8 @@ export interface Feel {
   flash: number;
   frame: number;
   frameTint: string;
+  /** An anime impact frame: the picture turns to its negative and back, twice, for this long. */
+  impact: number;
   lines: number;
   punch: number;
   /** The light going out of the world for a spell (0..1) and the colour it turns: asked for each frame it lasts. */
@@ -351,6 +355,9 @@ export interface CutDef {
   worth: number;
   /** How fast its script plays (1 as written; `dur` is in the script's own seconds). */
   speed?: number;
+  /** How far its blast reaches from its heart when the finisher lands: everyone in it is hit, not only those held in
+      the move (1.5 times `area` if not given; the moves whose blast is drawn wider say so, see setBlast). */
+  blast?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -378,7 +385,7 @@ export function emptyProps(n = PROPS): CutProp[] {
 }
 
 export function emptyFeel(): Feel {
-  return { shake: 0, flash: 0, frame: 0, frameTint: '#ffffff', lines: 0, punch: 0, dusk: 0, duskTint: '#07050f' };
+  return { shake: 0, flash: 0, frame: 0, frameTint: '#ffffff', impact: 0, lines: 0, punch: 0, dusk: 0, duskTint: '#07050f' };
 }
 
 /** Play one frame of the cutaway under way. */
@@ -618,6 +625,11 @@ export const punch = (k: number) => (F.punch = Math.max(F.punch, k));
 export function frame(len = 0.05, tint = '#ffffff') {
   F.frame = Math.max(F.frame, len);
   F.frameTint = tint;
+}
+/** An impact frame: the screen flips to its negative, back, and to the negative again (the anime hit). */
+export function impact(len = 0.16) {
+  F.impact = Math.max(F.impact, len);
+  F.shake = Math.max(F.shake, 1);
 }
 /** The light goes out of the world (0..1), toward a colour. */
 export function dark(k: number, tint = '#07050f') {

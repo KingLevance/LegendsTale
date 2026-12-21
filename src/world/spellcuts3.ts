@@ -2,9 +2,9 @@
    them from first to last (see spellcuts.ts for how a spell cut reads). Nothing here follows anyone else's scene: the
    beats, the creatures and the shots are this game's. */
 import { act, apart,
-  beside, beats, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, lerp, light, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
-import { defineMove, gy, hitFx, wham } from './moves';
-import { floor } from './spells';
+  beside, beats, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, lerp, light, on, prop, propTo, ribbon, rnd, scorch, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
+import { boom, defineMove, gy, hitFx, wham } from './moves';
+import { fires, floor } from './spells';
 
 const TAU = Math.PI * 2;
 const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];
@@ -25,8 +25,8 @@ const wall = (x: number, z: number, size: number, tall: number, life: number, i:
  * Tidewyrm, cut to its reference beat for beat (11 s). Water rises round the caster; their hands make the sign; they
  * slam them down and water bursts out of the ground and runs at the foe as a breaking wave, white. Up into a dark
  * sky the foe goes, a geyser under them; from above, the whole field turns into a whirlpool. Lances of water cross
- * through them. The caster's hands, close, two signs. A jet climbs past the foe and bursts; a wyrm of water winds
- * round them, takes them in its jaws and dives; it hits the ground in a blue blast of spray. A geyser stands over the
+ * through them. The caster's hands, close, two signs. A wyrm of water breaks out of the whirlpool, rears over them,
+ * winds slowly round them, takes them in its jaws and dives; it hits the ground in a blue blast of spray. A geyser stands over the
  * place, the caster in front of it; it falls, and the foe is down.
  */
 function tidewyrm() {
@@ -42,14 +42,14 @@ function tidewyrm() {
   const W5 = 4.0; // the whirlpool from above
   const W6 = 5.33; // lances cross through them
   const W7 = 6.0; // hands, close
-  const W8 = 7.0; // the jet
-  const W9 = 7.33; // it bursts
-  const W10 = 8.0; // the wyrm winds round them
-  const W11 = 8.33; // jaws
-  const W12 = 8.67; // the dive
-  const W13 = 9.0; // the blast of spray
-  const W14 = 10.0; // the geyser stands
-  const W15 = 10.6; // it's over
+  const W8 = 7.0; // the wyrm breaks out of the whirlpool
+  const W9 = 7.7; // it rears over them
+  const W10 = 8.0; // it winds round them, slowly
+  const W11 = 10.1; // jaws
+  const W12 = 10.5; // the dive
+  const W13 = 10.85; // the blast of spray
+  const W14 = 11.85; // the geyser stands
+  const W15 = 12.45; // it's over
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
   const qx = cz;
@@ -127,48 +127,72 @@ function tidewyrm() {
   // 6.0: two signs, close.
   if (on(W7)) act('Interact', 0.4, true);
   if (on(W7 + 0.4)) act('Spellcast_Raise', 0.6, true);
-  // 7.0: the jet climbs past them; 7.33 it bursts on them.
-  if (t > W8 && t < W10) {
-    const k = easeOut(seg(W8, W9));
-    propTo(1, 'beam', fx + qx * 1.2, gF, fz + qz * 1.2, fx + qx * 0.4, gF + (AH + 2) * k, fz + qz * 0.4, 0.6 * (1 - seg(W9 + 0.3, W10)), 0.7, WATER);
-  }
-  if (on(W9)) {
-    card({ tile: 'burst', x: fx, y: fy + 0.8, z: fz, size: 3.5, grow: 1.5, life: 0.5, face: 'camera', color: FOAM, hot: 0.3 });
-    spray(fx, fy + 0.8, fz, 30, 8);
-    each((v) => chip(v, 0.1));
-    sound('hit_heavy', fx, fz, 110, 1);
-  }
-  // 8.0: the wyrm winds round them, takes them; 8.67 it dives.
-  if (t > W10 && t < W13 + 0.2) {
-    let tx: number, ty: number, tz: number, hx: number, hy: number, hz: number;
-    if (t < W12) {
-      const s = t * 6;
-      tx = fx + Math.cos(s + 2.6) * 6;
-      tz = fz + Math.sin(s + 2.6) * 6;
-      ty = fy - 4;
-      const close = seg(W11, W12);
-      hx = lerp(fx + Math.cos(s) * 3, fx, close);
-      hz = lerp(fz + Math.sin(s) * 3, fz, close);
-      hy = fy + 0.6;
+  // 7.0: the wyrm breaks out of the whirlpool beside them, rears over them, and winds round them, slow and huge, its
+  // tail still in the water; 10.1 the jaws; 10.5 it dives.
+  const TA = 2.3; // where round the pool its tail goes down into the water
+  const tailX = fx + Math.cos(TA) * 9;
+  const tailZ = fz + Math.sin(TA) * 9;
+  if (t > W8 && t < W13 + 0.2) {
+    let tx = tailX;
+    let ty = gF - 2;
+    let tz = tailZ;
+    let hx: number, hy: number, hz: number, arc: number;
+    if (t < W10) {
+      // (Out of the water and up, over them.)
+      const k = easeOut(seg(W8, W9 + 0.2));
+      const a = TA - 0.9 * k;
+      hx = fx + Math.cos(a) * lerp(8, 5, k);
+      hz = fz + Math.sin(a) * lerp(8, 5, k);
+      hy = lerp(gF - 1, fy + 5, k);
+      arc = 2 + 4 * k;
+    } else if (t < W12) {
+      // (Round them, about a third of a turn a second; at the jaws the head comes in on them.)
+      const s = TA - 0.9 - 2.2 * (t - W10);
+      const close = easeIn(seg(W11 - 0.25, W11));
+      hx = lerp(fx + Math.cos(s) * 5, fx, close);
+      hz = lerp(fz + Math.sin(s) * 5, fz, close);
+      hy = lerp(fy + 2 + 1.5 * Math.sin((t - W10) * 2.5), fy + 0.8, close);
+      arc = 6;
     } else {
-      tx = fx - sx * 6;
-      tz = fz - cz * 6;
-      ty = fy + 8;
+      // (Up and over, and down into the ground, taking them with it.)
+      tx = fx - sx * 8;
+      tz = fz - cz * 8;
+      ty = fy + 10;
       hx = fx;
       hz = fz;
       hy = fy + 0.4;
+      arc = 4;
     }
-    propTo(2, 'serpent', tx, ty, tz, hx, hy, hz, 1.6, 1 - seg(W13, W13 + 0.2), WATER).h = 3;
-    if (Math.floor(t * 30) % 2 === 0) spray(hx, hy, hz, 4, 4);
+    propTo(2, 'serpent', tx, ty, tz, hx, hy, hz, 2.8, 1 - seg(W13, W13 + 0.2), WATER).h = arc;
+    const n = Math.floor(t * 30);
+    if (n % 2 === 0) sparks(hx, hy, hz, 5, 3, { life: 0.9, size: 0.35, color: FOAM, fadeTo: WATER, gravity: 12, drag: 0.4, spread: 2 });
+    // (The water churning where its tail goes in.)
+    if (t < W12 && n % 3 === 0) {
+      spray(tailX, gF + 0.3, tailZ, 6, 7);
+      floor('ripples', tailX, tailZ, 6, 0.5, { grow: 0.6, color: FOAM, hot: 0.5 });
+    }
+  }
+  if (on(W8)) {
+    shake(0.8);
+    for (let i = 0; i < 8; i++) wall(tailX + Math.cos(i * 0.8) * 2.5, tailZ + Math.sin(i * 0.8) * 2.5, 3.6, 3.4, 1, i);
+    spray(tailX, gF + 1, tailZ, 40, 12);
+    sound('explosion', tailX, tailZ, 110, 0.7);
+  }
+  if (on(W9)) {
+    spray(fx, fy + 4, fz, 24, 6);
+    sound('dive', fx, fz, 120, 0.8);
   }
   if (on(W10)) sound('cast_ice', fx, fz, 120, 1);
   if (on(W11)) {
+    impact(0.16);
+    spray(fx, fy + 0.8, fz, 30, 8);
     each((v) => chip(v, 0.1));
     sound('hit_heavy', fx, fz, 110, 1);
   }
   if (on(W12)) sound('dive', fx, fz, 120, 1);
   // 9.0: it hits the ground: a blue blast of spray.
   if (on(W13)) {
+    impact(0.2);
     flash(0.5);
     shake(1.4);
     crater(fx, fz, 3.5);
@@ -209,18 +233,24 @@ function tidewyrm() {
     const side = t < W7 + 0.4 ? 1 : -1;
     camAt(px + sx * 1.6 + qx * 0.9 * side, up(0.62), pz + cz * 1.6 + qz * 0.9 * side, px + sx * 0.4, up(0.6), pz + cz * 0.4, -18);
   } else if (t < W10) {
-    camAt(fx - sx * 4 - qx * 3, fy - 2, fz - cz * 4 - qz * 3, fx, fy, fz, -6);
+    // The wyrm coming up out of the pool: wide, so all of it is seen.
+    const k = seg(W8, W10);
+    camAt(fx - sx * 19 - qx * 7, gF + lerp(6, 10, k), fz - cz * 19 - qz * 7, fx, lerp(gF + 4, fy, k), fz, 4);
+  } else if (t < W11 - 0.25) {
+    // Winding round them: a slow turn of the camera, far enough out to hold the whole coil.
+    const a = Math.atan2(-cz, -sx) - 0.5 + 0.22 * (t - W10);
+    camAt(fx + Math.cos(a) * 17, fy + 1, fz + Math.sin(a) * 17, fx, fy, fz, 2, 0.05);
   } else if (t < W12) {
-    camAt(fx - sx * 7 + qx * 3, fy + 2, fz - cz * 7 + qz * 3, fx, fy, fz, -6, 0.1);
+    camAt(fx - sx * 8 + qx * 4, fy + 2, fz - cz * 8 + qz * 4, fx, fy + 0.5, fz, -2, 0.1);
   } else if (t < W13) {
-    camAt(fx + qx * 8, fy - 6, fz + qz * 8, fx, fy - 6, fz, -2);
+    camAt(fx + qx * 15, fy - 5, fz + qz * 15, fx, fy - 6, fz, 2);
   } else if (t < W14) {
     camAt(fx - sx * 6 + qx * 3, gF + 1.5, fz - cz * 6 + qz * 3, fx, gF + 1, fz, -2, 0.1);
   } else {
     camAt(px - sx * 3 + qx * 2, up(1.3), pz - cz * 3 + qz * 2, fx, gF + 3, fz, -4);
   }
 }
-defineMove('tidewyrm', 'Tidewyrm', tidewyrm, 11.0, 22, 12);
+defineMove('tidewyrm', 'Tidewyrm', tidewyrm, 12.85, 22, 12);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Black Pyre (shadow).
@@ -325,7 +355,7 @@ function blackpyre() {
     card({ tile: 'flare', x: fx - sx * 0.8, y: gF + 1.2, z: fz - cz * 0.8, size: 5, grow: 1.3, life: 0.15, face: 'camera', color: PYRE_CORE, hot: 1 });
     blackFlame(fx - sx * 1.4, gF + 0.6, fz - cz * 1.4, 2.4, 0.4, Math.floor(t * 30));
   }
-  if (on(B2)) frame(0.12, '#ffffff');
+  if (on(B2)) impact(0.2);
   // 2.0: the black slash.
   if (t > B3 && t < B4 + 0.2) ribbon(13, fx, gF + 1.3, fz, fx + qx * 2.4, gF + 3.2, fz + qz * 2.4, 3.4 * easeOut(seg(B3, B3 + 0.12)), 0.9, 1 - seg(B4, B4 + 0.2), SOOT, sx, 0.2, cz);
   if (on(B3)) {
@@ -335,10 +365,17 @@ function blackpyre() {
   }
   // 2.33: up into the sky, a violet trail after them.
   if (t > B4 && t < B5 + 0.5) {
-    streak(fx, gF + 1, fz, fx, fy + 1, fz, 0.25, 0.25, PYRE);
-    if (Math.floor(t * 30) % 2 === 0) blackFlame(fx, fy - 0.5, fz, 1.2, 0.4, Math.floor(t * 30));
+    // (Fire shed behind them as they go, each tongue left hanging where it fell off and dying there.)
+    const n = Math.floor(t * 30);
+    if (n % 2 === 0) blackFlame(fx + (rnd(n, 30) - 0.5) * 0.8, fy - 0.8, fz + (rnd(n, 31) - 0.5) * 0.8, 1.4 + rnd(n, 32) * 0.8, 0.7, n);
+    if (n % 3 === 0) cinders(fx, fy - 0.4, fz, 2, 0.8);
   }
-  if (on(B4)) sound('cast_wind', fx, fz, 28, 1);
+  if (on(B4)) {
+    sound('cast_wind', fx, fz, 28, 1);
+    fires(fx, fz, 2.4, 9, 33, 2.2, 0.9, PYRE);
+    floor('ring', fx, fz, 7, 0.5, { color: PYRE, grow: 1.6 });
+    cinders(fx, gF + 0.5, fz, 14, 2.5);
+  }
   // The black specks going up after them, and the glint.
   if (t > B5 && t < B8) beats(B5, B8, 90, (i) => {
     const a = rnd(i, 4) * TAU;
@@ -350,8 +387,13 @@ function blackpyre() {
   if (t > B6 && t < B8) {
     const k = easeIn(seg(B6, B7));
     const top = lerp(gF, fy - 0.4, k);
-    propTo(2, 'beam', fx + qx * 0.5, gF, fz + qz * 0.5, fx, top, fz, 0.9 * (1 - seg(B7 + 0.3, B8)), 1 - seg(B7 + 0.5, B8), PYRE);
-    if (Math.floor(t * 30) % 2 === 0) blackFlame(fx, top - 1, fz, 2, 0.35, Math.floor(t * 30));
+    // (Three tongues of fire winding round each other on the way up, not a rod.)
+    if (t < B7 + 0.1)
+      for (let i = 0; i < 3; i++) {
+        const a = t * 7 + (i * TAU) / 3;
+        const w = 1.4 * (1 - 0.6 * k);
+        blackFlame(fx + Math.cos(a) * w, top - 1, fz + Math.sin(a) * w, 1.8, 0.45, Math.floor(t * 30) * 3 + i);
+      }
   }
   if (on(B7)) {
     hitFx(fx, fy + 0.8, fz, 2, PYRE);
@@ -361,25 +403,23 @@ function blackpyre() {
   // 6.0: the field erupts, pillar after pillar of pink fire.
   const PIL = 8;
   if (t > B8 && t < B9 + 0.6) {
+    // (Where each breaks out the ground blows open: a burst, a scorch, fire boiling on it, embers going up.)
     for (let i = 0; i < PIL; i++) {
       const at = B8 + rnd(i, 7) * 1.1;
-      if (t < at) continue;
-      const k = easeOut(seg(at, at + 0.3));
       const a = rnd(i, 8) * TAU;
       const r = 2 + rnd(i, 9) * 10;
       const x = fx + Math.cos(a) * r - sx * 3;
       const z = fz + Math.sin(a) * r - cz * 3;
-      const p = prop(3 + i, 'pillar', x, ground(x, z), z, 2.6 + rnd(i, 10) * 2, 0.8 * (1 - seg(B9, B9 + 0.6)), PYRE);
-      p.h = 34 * k;
+      const y = ground(x, z);
+      if (on(at)) {
+        boom(x, y, z, 5 + rnd(i, 10) * 3, PYRE, SOOT);
+        scorch(x, z, 2.2);
+        floor('ragged', x, z, 5, 4, { color: PYRE, hot: 0.7, rot: i });
+        cinders(x, y + 0.5, z, 16, 2.5);
+        shake(0.35);
+      }
+      if (t > at && t < at + 1.2 && Math.floor(t * 20) % 2 === i % 2) fires(x, z, 2, 2, i * 7 + Math.floor(t * 20), 2.4, 0.7, PYRE);
     }
-    beats(B8, B9, 40, (i) => {
-      const a = rnd(i, 11) * TAU;
-      const r = 2 + rnd(i, 12) * 11;
-      const x = fx + Math.cos(a) * r - sx * 3;
-      const z = fz + Math.sin(a) * r - cz * 3;
-      card({ tile: 'column', x, y: ground(x, z), z, size: 2.6, tall: 7, grow: 1.4, life: 0.8, face: 'stand', color: PYRE, hot: 0.5 });
-      blackFlame(x, ground(x, z), z, 2.2, 0.8, i);
-    });
   }
   if (on(B8)) {
     act('Spellcasting', 2, true);
@@ -417,8 +457,14 @@ function blackpyre() {
     const k = easeIn(seg(B12, B13));
     const hx = px + sx * 0.6;
     const hz = pz + cz * 0.6;
-    propTo(2, 'beam', lerp(hx, fx, k * 0.7), lerp(up(0.7), fy, k * 0.7), lerp(hz, fz, k * 0.7), lerp(hx, fx, k), lerp(up(0.7), fy, k), lerp(hz, fz, k), 1.2, 1, PYRE_CORE);
-    if (Math.floor(t * 30) % 2 === 0) blackFlame(lerp(hx, fx, k), lerp(up(0.7), fy, k), lerp(hz, fz, k), 2.4, 0.3, Math.floor(t * 30));
+    const bx = lerp(hx, fx, k);
+    const by = lerp(up(0.7), fy, k);
+    const bz = lerp(hz, fz, k);
+    // (A ball of it thrown up, burning, a tail of black fire hanging behind.)
+    card({ tile: 'flare', x: bx, y: by, z: bz, size: 3.2, life: 0.08, face: 'camera', color: PYRE_CORE, hot: 1 });
+    card({ book: 'fire', loop: 26, x: bx, y: by - 0.6, z: bz, size: 2.6, tall: 1.2, life: 0.1, face: 'stand', color: PYRE, hot: 0.8 });
+    blackFlame(bx, by - 0.5, bz, 1.8, 0.5, Math.floor(t * 30));
+    light(bx, by, bz, 4, 10, 0.06, PYRE);
   }
   if (t > B13 && t < B15) {
     const k = easeOut(seg(B13, B14));
@@ -426,10 +472,7 @@ function blackpyre() {
     propTo(11, 'crag', fx, gF, fz, fx, gF, fz, 9 * (1 - 0.5 * fold), 1, '#14061e').h = (fy - gF + 2) * k * (1 - 0.85 * fold);
     if (t > B14) {
       prop(12, 'dome', fx, gF, fz, 10 * (1 - 0.4 * fold), 1, SOOT);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * TAU + 0.4;
-        streak(fx + Math.cos(a) * 3, gF, fz + Math.sin(a) * 3, fx + Math.cos(a) * 3, gF + 18, fz + Math.sin(a) * 3, 0.18, 0.12, PYRE_CORE);
-      }
+      if (Math.floor(t * 20) % 2 === 0) cinders(fx, gF + 4, fz, 4, 5);
       light(fx, gF + 4, fz, 8, 20, 0.08, PYRE);
     }
     card({ tile: 'flare', x: fx, y: fy, z: fz, size: 5 + 4 * fold, life: 0.1, face: 'camera', color: PYRE, hot: 0.9 });
@@ -439,6 +482,7 @@ function blackpyre() {
     sound('portal_open', fx, fz, 58, 1);
   }
   if (on(B15)) {
+    impact(0.22);
     flash(1);
     shake(1.2);
     each((v) => chip(v, 0.12));
@@ -454,19 +498,22 @@ function blackpyre() {
       const r = 5 + i * 1.5;
       ribbon(13 + i, fx, fy + 1 + (i - 1) * 1.2, fz, fx + Math.cos(s) * r, fy + 1 + (i - 1) * 1.2, fz + Math.sin(s) * r, -4, 0.7, a, i === 1 ? PYRE_CORE : PYRE, 0.15 * (i - 1), 1, 0.1);
     }
-    if (Math.floor(t * 20) % 2 === 0) blackFlame(fx + (rnd(Math.floor(t * 20), 18) - 0.5) * 4, fy - 1, fz + (rnd(Math.floor(t * 20), 19) - 0.5) * 4, 2.6, 0.5, Math.floor(t * 20));
+    const n = Math.floor(t * 20);
+    if (n % 2 === 0) card({ book: 'fire', loop: 26, phase: rnd(n, 2) * 32, x: fx + (rnd(n, 18) - 0.5) * 4, y: fy - 1, z: fz + (rnd(n, 19) - 0.5) * 4, size: 3, tall: 1.4, life: 0.5, face: 'stand', color: PYRE, hot: 0.7, alpha: 0.9 });
   }
   // 14.3: black pillars stand on the field and die out; the foe drops out of the sky.
   if (t > B17) {
     const k = 1 - seg(B17 + 0.3, c.dur);
-    for (let i = 0; i < 7; i++) {
-      const s = (i - 3) * 2.2 + (rnd(i, 20) - 0.5);
-      const d = D + (rnd(i, 21) - 0.5) * 3;
-      const x = X(d, s);
-      const z = Z(d, s);
-      prop(3 + i, 'pillar', x, ground(x, z), z, 0.9 + rnd(i, 22) * 0.6, 0.95 * k, SOOT).h = (9 + rnd(i, 23) * 7) * (0.3 + 0.7 * k);
-    }
-    if (Math.floor(t * 12) % 2 === 0) cinders(fx, gF + 3, fz, 3, 4);
+    // (The field burnt black, low violet fire still on it here and there and going out, embers drifting up.)
+    if (on(B17)) floor('ragged', fx, fz, 20, c.dur - B17, { color: PYRE, hot: 0.6, alpha: 0.7 });
+    const n = Math.floor(t * 12);
+    if (n % 2 === 0)
+      for (let i = 0; i < 7; i++) {
+        const s = (i - 3) * 2.2 + (rnd(i, 20) - 0.5);
+        const d = D + (rnd(i, 21) - 0.5) * 3;
+        fires(X(d, s), Z(d, s), 1.2, 1, n * 7 + i, (1.2 + rnd(i, 22)) * (0.4 + 0.6 * k), 0.5, PYRE);
+      }
+    if (n % 2 === 0) cinders(fx, gF + 1, fz, 3, 6);
   }
   if (on(B18)) {
     each((v) => {

@@ -3405,6 +3405,29 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
 const ELEMENT_COLOR_OF: Record<Element, string> = ELEMENT_COLOR;
 const CORE_OF: Record<Element, string> = ELEMENT_CORE;
 
+/** A move's blast going through everyone in its reach that it wasn't holding (those who stood further off when it
+    began, or past the most it can hold, or who walked in since): hit as hard as those it held, and thrown clear. */
+function aftershock(sim: Sim, c: Cut, def: CutDef, stats: BattleStats) {
+  const held = new Set(c.victims.map((v) => v.u));
+  const full = c.victims[0]?.full ?? stats.power * (c.spell ? (SPELLS[c.id as SpellId]?.potency ?? def.worth) : def.worth);
+  const x = def.around ? c.px : c.ax;
+  const z = def.around ? c.pz : c.az;
+  const R = def.blast ?? def.area * 1.5;
+  for (const u of sim.units) {
+    if (u.team !== 1 || u.state === 'dead' || held.has(u)) continue;
+    const d = Math.hypot(u.x - x, u.z - z);
+    if (d > R + 0.45 * u.def.scale) continue;
+    damageUnit(sim, u, full * (1 - 0.3 * Math.min(1, d / R)), true, c.element);
+    if (u.def.kind === 'boss') continue;
+    const k = (1.3 - 0.6 * Math.min(1, d / R)) * (u.def.kind === 'brute' ? 0.45 : 1);
+    const dead = (u.state as UnitState) === 'dead';
+    u.vy = Math.max(u.vy, (dead ? 15 : 10) * k);
+    u.kvx = ((u.x - x) / (d || 1)) * 8 * k;
+    u.kvz = ((u.z - z) / (d || 1)) * 8 * k;
+    u.air = Math.max(u.air, 0.01);
+  }
+}
+
 /** A frame of a special move: the script runs on real time, the rest of the world at its pace (all but held). */
 function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEvent[] {
   const c = sim.cut!;
@@ -3457,6 +3480,11 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
     },
   };
   runCut(sim, kit, sim.cues, sim.feel, def, dt);
+  // The finisher lands (or the move ends without one): its blast takes everyone in reach, not only those it held.
+  if (!c.swept && (c.total || c.t >= c.dur)) {
+    c.swept = true;
+    aftershock(sim, c, def, stats);
+  }
   // A blow's flash on those caught passes in real time (the world's own clock is all but stopped).
   for (const v of c.victims) v.u.flash = Math.max(0, v.u.flash - dt);
   p.speed = 0;

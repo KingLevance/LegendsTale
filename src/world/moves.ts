@@ -23,6 +23,7 @@ import {
   clamp01,
   CutVictim,
   dark,
+  cutDef,
   defineCut,
   each,
   easeIn,
@@ -31,6 +32,7 @@ import {
   flash,
   fling,
   frame,
+  impact,
   ground,
   hold,
   lerp,
@@ -112,7 +114,9 @@ export function shoulder(side: number, behind: number, h: number, tx: number, ty
 
 /** The moment a great blow lands: a frame of pure light, the flash, the shake, the lens, the lines. */
 export function wham(k = 1, tint = '#ffffff') {
-  frame(0.06, tint);
+  // (The great blows get an anime impact frame, the picture flashing to its negative; the lesser a frame of tone.)
+  if (k >= 1.2) impact(0.08 + 0.05 * k);
+  else frame(0.06, tint);
   flash(0.55 * k);
   shake(0.9 * k);
   punch(k);
@@ -189,6 +193,11 @@ export function aloft(v: CutVictim, i: number, h: number, sway = 0.12) {
   hold(v, v.hx + Math.sin(t * 2.3 + i) * sway, v.hy + h + Math.sin(t * 3.1 + i * 1.7) * sway, v.hz + Math.cos(t * 2.7 + i) * sway);
 }
 
+/** A move whose blast is drawn wider than those it holds: everyone within `r` of its heart is hit when it lands. */
+export const setBlast = (id: string, r: number) => {
+  const d = cutDef(id);
+  if (d) d.blast = r;
+};
 export const defineMove = (id: string, name: string, run: () => void, dur: number, reach = 16, area = 6.5, worth = 24, around = false, speed = 1) => defineCut(id, { name, run, dur, reach, area, worth, around, speed });
 
 // ---------------------------------------------------------------------------------------------------------------------

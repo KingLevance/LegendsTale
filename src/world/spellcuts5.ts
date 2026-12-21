@@ -2,7 +2,7 @@
    game's own characters, creatures and effects. */
 import { act, apart,
   beside, beats, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, up, vx, vz, X, Z } from './cutaway';
-import { boom, defineMove, gather, hitFx, shock, wham } from './moves';
+import { boom, defineMove, gather, hitFx, setBlast, shock, wham } from './moves';
 import { fires, floor } from './spells';
 
 const TAU = Math.PI * 2;
@@ -303,6 +303,7 @@ function pyrebeast() {
   }
 }
 defineMove('pyrebeast', 'Pyre Beast', pyrebeast, 14.2, 20, 13);
+setBlast('pyrebeast', 32);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Hundredfold Palms (arcane).

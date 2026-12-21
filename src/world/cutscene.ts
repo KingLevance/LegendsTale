@@ -258,6 +258,8 @@ export class CutStage {
   /** Over the lens: a white flash, a frame of pure tone, and speed lines. */
   private flashMesh: THREE.Mesh;
   private frameMesh: THREE.Mesh;
+  private invertMesh: THREE.Mesh;
+  private impactLen = 0;
   private linesMesh: THREE.Mesh;
   private feel: Feel = emptyFeel();
   /** The camera when the cut ended, gliding back from it to the game's. */
@@ -313,6 +315,8 @@ export class CutStage {
     };
     this.flashMesh = overlay(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 1001);
     this.frameMesh = overlay(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }), 1002);
+    // (White in, one minus what is there out: the picture's negative.)
+    this.invertMesh = overlay(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthTest: false, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.ZeroFactor }), 1003);
     this.linesMesh = new THREE.Mesh(speedLines(), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
     this.linesMesh.position.z = -1;
     this.linesMesh.renderOrder = 1000;
@@ -339,6 +343,10 @@ export class CutStage {
       f.frame = Math.max(f.frame, s.frame);
       f.frameTint = s.frameTint;
     }
+    if (s.impact > f.impact) {
+      f.impact = s.impact;
+      this.impactLen = s.impact;
+    }
     f.lines = Math.max(f.lines, s.lines);
     f.punch = Math.max(f.punch, s.punch);
     // (A spell's dusk is asked for every frame it lasts: it comes on and goes off gently.)
@@ -348,6 +356,7 @@ export class CutStage {
     // The moment's feel dies away (in real time).
     f.flash *= Math.exp(-dt * 7);
     f.frame = Math.max(0, f.frame - dt);
+    f.impact = Math.max(0, f.impact - dt);
     f.lines *= Math.exp(-dt * 3.5);
     f.punch *= Math.exp(-dt * 6);
     const shake = f.shake;
@@ -554,6 +563,9 @@ export class CutStage {
       m.color.set(f.frameTint);
       m.opacity = 0.92;
     }
+    // Negative, picture, negative: the beats of an impact frame.
+    const ph = this.impactLen > 0 ? 1 - f.impact / this.impactLen : 1;
+    this.invertMesh.visible = f.impact > 0 && (ph < 0.4 || ph > 0.62);
     this.linesMesh.visible = f.lines > 0.02;
     if (this.linesMesh.visible) {
       this.linesMesh.scale.set(tan * camera.aspect, tan, 1);
