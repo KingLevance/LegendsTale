@@ -10,7 +10,7 @@
    Carrying more than three spells, the three spell buttons are a wheel: swipe round them (starting on one, or on the
    ring they sit on) and the next spells turn up, one for every notch; a spell button you only tap goes off as you lift. */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, GestureResponderEvent, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, GestureResponderEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { playSfx } from '../audio/sound';
 import { nope, thump, tick } from '../ui/haptics';
 import { mark } from '../ui/marks';
@@ -78,7 +78,7 @@ const SLIDE_TO: ButtonId[] = ['spell0', 'spell1', 'spell2', 'special'];
 const SLIDE_START = 6;
 const SLIDE_REACH = 14;
 
-export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTap, onLock, lookOnly = false }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => void; lookOnly?: boolean }) {
+export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', onTap, onLock, lookOnly = false }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => void; lookOnly?: boolean }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // With `lookOnly` (the wardrobe's open) there are no buttons and no stick: anywhere you drag turns the camera.
@@ -145,6 +145,9 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
     const d = Math.atan2(Math.sin(a - turn.a), Math.cos(a - turn.a));
     if (Math.abs(d) < NOTCH) return;
     inputRef.current.spin += d > 0 ? -1 : 1;
+    // (A click for every notch, felt and heard, so a turn can be counted without looking.)
+    tick();
+    playSfx('tap', 0.5);
     turn.a = a;
     turn.spun = turn.moved = true;
     tick();
@@ -296,9 +299,23 @@ export function TouchControls({ input, hud, spellIcons, castIcon = 'staff', onTa
       {wheel && !away && !unseen && hub && (
         <>
           <View pointerEvents="none" style={[styles.ring, { left: hub.x - 98, top: hub.y - 98 }]} />
-          <Text pointerEvents="none" style={[styles.ringLabel, { left: hub.x - 150, top: hub.y + 52 }]}>
-            ⟲ {hud.wheel} spells
-          </Text>
+          {/* The spells about to come on at either end of the arc, faint: turn until the one you want is on a button. */}
+          {[
+            { icon: peekIcons[0], deg: -40, dist: 86 },
+            { icon: peekIcons[1], deg: 128, dist: 96 },
+          ].map(({ icon, deg, dist }, i) =>
+            icon ? (
+              <View key={i} pointerEvents="none" style={[styles.peek, { left: hub.x - Math.cos((deg * Math.PI) / 180) * dist - 17, top: hub.y - Math.sin((deg * Math.PI) / 180) * dist - 17 }]}>
+                <Icon name={icon} size={28} />
+              </View>
+            ) : null,
+          )}
+          {/* Where on the wheel you are: a dot for every spell, the three on the buttons lit. */}
+          <View pointerEvents="none" style={[styles.pips, { left: hub.x - 190, top: hub.y + 56 }]}>
+            {Array.from({ length: hud.wheel }, (_, i) => (
+              <View key={i} style={[styles.pip, (i - hud.turn + hud.wheel) % hud.wheel < 3 && styles.pipOn]} />
+            ))}
+          </View>
         </>
       )}
       {!away && buttons.map((b) => {
@@ -373,7 +390,10 @@ const styles = StyleSheet.create({
   trail: { position: 'absolute', height: 8, borderRadius: 4, backgroundColor: 'rgba(255,226,122,0.55)', shadowColor: '#ffe27a', shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
   thumb: { position: 'absolute', width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: 'rgba(255,233,168,0.9)', backgroundColor: 'rgba(255,226,122,0.18)' },
   ring: { position: 'absolute', width: 196, height: 196, borderRadius: 98, borderWidth: 10, borderColor: 'rgba(255,255,255,0.1)' },
-  ringLabel: { position: 'absolute', width: 80, textAlign: 'center', color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 3 },
+  peek: { position: 'absolute', width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(14,11,36,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', opacity: 0.55 },
+  pips: { position: 'absolute', width: 90, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 },
+  pip: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
+  pipOn: { backgroundColor: 'rgba(233,196,106,0.95)' },
   burst: { position: 'absolute', borderWidth: 4, backgroundColor: 'rgba(255,240,200,0.12)' },
   button: { position: 'absolute', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(14,11,36,0.72)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.28)' },
   cast: { borderColor: 'rgba(233,196,106,0.85)' },

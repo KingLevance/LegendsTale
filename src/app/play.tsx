@@ -174,6 +174,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   // Gear changed (in a shop or the wardrobe): the hero is rebuilt in place, the world carries on.
   useEffect(() => runtime.setLook(look), [runtime, look]);
   const spellIcons = hud.spells.map((id) => (id ? SPELL_ICON(id) : null));
+  const peekIcons = hud.peek.map((id) => (id ? SPELL_ICON(id) : null));
 
   return (
     <View style={styles.root}>
@@ -181,7 +182,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           world mounted, still running and drawing underneath the new one.) */}
       <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
-      <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.cycleLock()} lookOnly={wardrobe} />
+      <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.cycleLock()} lookOnly={wardrobe} />
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /></View> : !hud.travel && !wardrobe && !hud.cut && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} />}
       {wardrobe && <Wardrobe state={state} dispatch={dispatch} onClose={() => setWardrobe(false)} />}

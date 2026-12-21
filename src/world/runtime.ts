@@ -37,6 +37,9 @@ export interface HudSnapshot {
   /** The spells on the three buttons now, and how many are on the wheel in all. */
   spells: (SpellId | null)[];
   wheel: number;
+  /** Round the wheel: the spell just before the three on the buttons and the one just after, and how far it's turned. */
+  peek: [SpellId | null, SpellId | null];
+  turn: number;
   blinkCd: number;
   down: number;
   lives: number;
@@ -154,6 +157,13 @@ export class WorldRuntime {
       this.spellCooldowns[i] = (id && SPELLS[id].cooldown) || 1;
       this.spellMana[i] = id ? SPELLS[id].mana : Infinity;
     });
+  }
+
+  /** The spells either side of the three turned up (only with more than three on the wheel). */
+  private peek(): [SpellId | null, SpellId | null] {
+    const ring = this.ring();
+    const n = ring.length;
+    return n > 3 ? [ring[(this.turn + n - 1) % n], ring[(this.turn + 3) % n]] : [null, null];
   }
 
   /** Turn the spell wheel: +1 brings the next spell up onto the buttons, -1 the one before. */
@@ -396,6 +406,8 @@ export class WorldRuntime {
       spellReady: p.spellCd.map((c, i) => c === 0 && p.mana >= this.spellMana[i]) as [boolean, boolean, boolean],
       spells: this.view.spells,
       wheel: this.ring().length,
+      peek: this.peek(),
+      turn: this.turn,
       blinkCd: steps(Math.min(1, p.blinkCd / 2.5)),
       perf: perfShown ? `${this.perf.fps} fps · battle ${this.perf.sim.toFixed(1)} · scene ${this.perf.scene.toFixed(1)} · draw ${this.perf.draw.toFixed(1)} · gpu ${this.perf.gpu.toFixed(1)} ms · detail ${4 - this.perf.quality}/4${this.perf.stalls ? `\nstalls ${this.perf.stalls}` : ''}` : null,
       down: p.down,
