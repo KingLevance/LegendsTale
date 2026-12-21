@@ -691,9 +691,16 @@ function genesis() {
   each((v, i) => {
     if (t >= N14) return;
     if (t >= N11) {
-      // Thrown back out of the star as it bursts, each falls burning, down the streamers, to where they stood.
-      const k = seg(N11, N13 + 0.6 + i * 0.06);
-      hold(v, lerp(fx, v.hx, easeOut(k)), lerp(STAR, v.hy, easeIn(k)), lerp(fz, v.hz, easeOut(k)), false, k < 1 ? 3 : 0, 1);
+      // Thrown back out of the star as it bursts, each falls burning, end over end, down the streamers, to where they
+      // stood; hits the ground like the meteor they are, bounces once, and lies there in the crater under the rain.
+      const land = N13 + 0.6 + i * 0.06;
+      if (t < land) {
+        const k = seg(N11, land);
+        hold(v, lerp(fx, v.hx, easeOut(k)), lerp(STAR, v.hy, easeIn(k)), lerp(fz, v.hz, easeOut(k)), false, t * 7 + i, 1);
+      } else {
+        const b = seg(land, land + 0.45);
+        hold(v, v.hx, v.hy + 1.4 * Math.sin(Math.PI * b), v.hz, true, 1.4 * (1 - b) * Math.cos(b * 9), 1);
+      }
       return;
     }
     const scale = t > N10 + 0.4 ? 0 : 1;
@@ -871,6 +878,12 @@ function genesis() {
   // 30.0: those caught come down, each a meteor of their own, where they stood.
   each((v, i) => {
     if (on(N13 + 0.6 + i * 0.06)) {
+      crater(v.hx, v.hz, 1.8);
+      sparks(v.hx, v.hy + 0.3, v.hz, 14, 7, { life: 0.8, size: 0.3, color: '#cbb89a', fadeTo: '#5a4a3a', gravity: 14, drag: 1 });
+      if (i < 4) {
+        shake(0.35);
+        sound('boom', v.hx, v.hz, 120, 0.5);
+      }
       card({ tile: 'burst', x: v.hx, y: v.hy + 0.6, z: v.hz, size: 4, grow: 1.5, life: 0.5, face: 'camera', color: GOLD, hot: 0.9 });
       floor('ring', v.hx, v.hz, 2, 0.6, { color: GOLD, grow: 2.5, hot: 0.9 });
     }
