@@ -53,8 +53,10 @@ export interface Proportions {
   legs: number;
   torso: number;
   head: number;
+  /** Breadth of the trunk and legs (1 = as made; under 1 is leaner). */
+  width?: number;
 }
-export const PROPORTIONS: Proportions = { legs: 1.5, torso: 1.15, head: 0.85 };
+export const PROPORTIONS: Proportions = { legs: 1.8, torso: 1.3, head: 0.78, width: 0.8 };
 // Tests and previews can try other proportions without a rebuild.
 const proportions = (): Proportions => (globalThis as { __PROPORTIONS?: Proportions }).__PROPORTIONS ?? PROPORTIONS;
 
@@ -71,7 +73,8 @@ interface Stretch {
 
 /** Stretch a body's bones (the clips only turn and move them, never scale them). */
 function reshape(body: THREE.Object3D, pr: Proportions): Stretch | null {
-  if (pr.legs === 1 && pr.torso === 1 && pr.head === 1) return null;
+  const w = pr.width ?? 1;
+  if (pr.legs === 1 && pr.torso === 1 && pr.head === 1 && w === 1) return null;
   const bone = (n: string) => body.getObjectByName(n);
   const hips = bone('hips');
   const legs: Stretch['legs'] = [];
@@ -85,12 +88,12 @@ function reshape(body: THREE.Object3D, pr: Proportions): Stretch | null {
     shin.updateMatrix();
     rest = Math.min(rest, ankle.copy(foot.position).applyMatrix4(shin.matrix).applyMatrix4(thigh.matrix).applyMatrix4(hips.matrix).y);
     // The thigh's stretch carries down the shin; the foot is put back to its own size.
-    thigh.scale.set(1, pr.legs, 1);
-    foot.scale.set(1, 1 / pr.legs, 1);
+    thigh.scale.set(w, pr.legs, w);
+    foot.scale.set(1 / w, 1 / pr.legs, 1 / w);
     legs.push([thigh, shin, foot]);
   }
-  bone('spine')?.scale.set(1, pr.torso, 1);
-  bone('head')?.scale.set(pr.head, pr.head / pr.torso, pr.head);
+  bone('spine')?.scale.set(w, pr.torso, w);
+  bone('head')?.scale.set(pr.head / w, pr.head / pr.torso, pr.head / w);
   return { hips, legs, extra: 1 - 1 / pr.legs, rest };
 }
 
