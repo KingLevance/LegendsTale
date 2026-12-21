@@ -63,8 +63,13 @@ export class Loose {
   /** The spine's spring: forward (+) and back (-); and side to side. */
   private bend = new Spring(70, 9);
   private sway = new Spring(60, 8);
+  /** The trunk turning about its own upright: wound up against a slice, then whipped through it. */
+  private twist = new Spring(55, 7.5);
+  /** 1 while a blow or a cast plays (the limbs then go where the clip has them at once: trailing, a quick swing would
+      never get out to its full reach), easing back to 0 after. */
+  private acting = 0;
   /** A push still to come (a swing's drive, timed to land with its blow). */
-  private due: { at: number; k: number }[] = [];
+  private due: { at: number; k: number; turn: number }[] = [];
 
   constructor(
     private body: THREE.Object3D,
@@ -98,9 +103,11 @@ export class Loose {
   }
 
   /** A blow of its own, landing `windup` seconds from now: drawn back meanwhile, then driven through. */
-  swing(windup: number, k = 1) {
+  swing(windup: number, k = 1, turn = 0) {
     this.bend.v -= Math.min(1, windup * 3) * 2.2 * k;
-    this.due.push({ at: windup, k: 1.3 * k });
+    // (`turn`: across which way, + from its right to its left; wound up the other way first.)
+    this.twist.v -= turn * Math.min(1, windup * 3) * 4;
+    this.due.push({ at: windup, k: 1.3 * k, turn });
   }
 
   /** As if it had always stood here (after a jump across the field: no lean from it). */
@@ -110,7 +117,7 @@ export class Loose {
 
   /** After the clips have posed it. `root`: what carries the figure about (its place and facing); `still`: held in a
       pose (lying down, a scripted hold), when it shouldn't lean or breathe. */
-  update(dt: number, root: THREE.Object3D, still = false) {
+  update(dt: number, root: THREE.Object3D, still = false, busy = false) {
     if (dt <= 0) return;
     this.t += dt;
     for (const kp of this.kept) {
@@ -166,6 +173,7 @@ export class Loose {
       d.at -= dt;
       if (d.at <= 0) {
         this.bend.v += d.k * 9;
+        this.twist.v += d.turn * 13;
         this.due.splice(i, 1);
       }
     }
@@ -173,6 +181,9 @@ export class Loose {
     this.sway.v += -this.turn * Math.min(speed, 6) * 0.05 * dt * 9;
     this.bend.step(dt);
     this.sway.step(dt);
+    this.twist.step(dt);
+    this.twist.x = clamp(this.twist.x, -0.7, 0.7);
+    this.acting += ((busy ? 1 : 0) - this.acting) * (1 - Math.exp(-(busy ? 30 : 3) * dt));
     this.bend.x = clamp(this.bend.x, -0.5, 0.5);
     this.sway.x = clamp(this.sway.x, -0.4, 0.4);
 
@@ -183,7 +194,7 @@ export class Loose {
         tr.fresh = false;
         continue;
       }
-      tr.shown.slerp(tr.bone.quaternion, 1 - Math.exp(-tr.rate * dt));
+      tr.shown.slerp(tr.bone.quaternion, 1 - Math.exp(-tr.rate * (1 + 9 * this.acting) * dt));
       tr.bone.quaternion.copy(tr.shown);
     }
 
@@ -191,8 +202,8 @@ export class Loose {
     const idle = still ? 0 : Math.max(0, 1 - speed / 2);
     const breath = Math.sin(this.t * (1.9 + 0.3 * frac(this.seed * 0.37)));
     const shift = Math.sin(this.t * 0.55 + this.seed);
-    if (this.spine) turnIn(this.body, this.spine, this.bend.x * 0.55, 0.05 * shift * idle * 0.3, this.sway.x * 0.5 + 0.025 * shift * idle);
-    if (this.chest) turnIn(this.body, this.chest, this.bend.x * 0.45 + 0.03 * breath * idle, 0, this.sway.x * 0.4);
+    if (this.spine) turnIn(this.body, this.spine, this.bend.x * 0.55, 0.05 * shift * idle * 0.3 + this.twist.x * 0.55, this.sway.x * 0.5 + 0.025 * shift * idle);
+    if (this.chest) turnIn(this.body, this.chest, this.bend.x * 0.45 + 0.03 * breath * idle, this.twist.x * 0.45, this.sway.x * 0.4);
     // (The head keeps level against the lean and the knock, as heads do.)
     if (this.head) turnIn(this.body, this.head, -this.bend.x * 0.4 - this.pitch * 0.6 - 0.015 * breath * idle, 0.04 * Math.sin(this.t * 0.37 + this.seed * 3) * idle, -this.roll * 0.5);
     for (const kp of this.kept) kp.left.copy(kp.bone.quaternion);

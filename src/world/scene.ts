@@ -12,7 +12,7 @@ import type { ModelName } from './models';
 import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
 import { CAMERA_DISTANCE } from './input';
-import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel } from './characters';
+import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel, twistOf } from './characters';
 import { Crowd, POSE } from './crowd';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
@@ -1926,7 +1926,7 @@ export class WorldScene {
           if (c.kick !== undefined) ch.kick(c.kick);
           // The weight goes into it: a blow is drawn back and driven through, a shot kicks back, a spell is thrown
           // from the chest.
-          if (c.clip.includes('Melee')) ch.push(c.time * 0.4, c.whole ? 1 : 0.7);
+          if (c.clip.includes('Melee')) ch.push(c.time * 0.4, c.whole ? 1 : 0.7, twistOf(c.clip));
           else if (c.clip.includes('Ranged')) ch.jolt(-0.35);
           else ch.jolt(0.4);
           const el = SPELLS[p.castWhat as keyof typeof SPELLS]?.element;

@@ -413,7 +413,7 @@ export interface Character {
   /** A knock to the spine (it rocks and settles): `k` > 0 forward, < 0 back; `side` > 0 to its right. */
   jolt(k: number, side?: number): void;
   /** Its weight into a blow of its own landing this long from now: drawn back, then driven through. */
-  push(windup: number, k?: number): void;
+  push(windup: number, k?: number, turn?: number): void;
   /** True while a gesture or whole-body move is playing. */
   busy(): boolean;
   update(dt: number): void;
@@ -485,6 +485,16 @@ function crystalWings(color: string): { group: THREE.Group; left: THREE.Group; r
     group.add(half);
   }
   return { group, left: halves[0], right: halves[1] };
+}
+
+/** Which way a blow carries the trunk round (+ from its right across to its left), by its clip: a level slice most, a
+    slanting one less, a chop or a thrust not at all (a spin turns the whole of him already). */
+export function twistOf(clip: string): number {
+  if (clip.includes('Slice_Horizontal') || clip.endsWith('2H_Melee_Attack_Slice') || clip.includes('Dualwield_Melee_Attack_Slice')) return 1;
+  if (clip.includes('Slice_Diagonal')) return 0.7;
+  if (clip.includes('Punch_B')) return -0.6;
+  if (clip.includes('Punch')) return 0.6;
+  return 0;
 }
 
 const BASE_SPEED = { walk: 2.6, run: 5.6 };
@@ -823,7 +833,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         l.busy = total;
         l.held = false;
       }
-      loose.swing(windup, wholeBody ? 1 : 0.6);
+      loose.swing(windup, wholeBody ? 1 : 0.6, twistOf(clip));
       return total;
     },
     release() {
@@ -837,8 +847,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     jolt(k, side = 0) {
       loose.jolt(k, side);
     },
-    push(windup, k = 1) {
-      loose.swing(windup, k);
+    push(windup, k = 1, turn = 0) {
+      loose.swing(windup, k, turn);
     },
     busy() {
       return upper.busy > 0 || lower.busy > 0 || lower.held;
@@ -859,7 +869,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         if (u >= 1) stabFor = 0;
       }
       tick(dt);
-      loose.update(dt, root, lower.held);
+      loose.update(dt, root, lower.held, upper.busy > 0 || lower.busy > 0);
       if (bowHold) {
         // (Turned upright in the hand as it comes up to shoot, and level again as it's lowered.)
         const up = upper.curName.startsWith('Ranged_Bow') && (upper.busy > 0 || lower.held);
