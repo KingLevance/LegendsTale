@@ -496,13 +496,10 @@ const GREATBLADE = (() => {
 function greatblade(lent: Lent): Look {
   const g = new THREE.Group();
   const body = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#000000', transparent: true, fog: false, flatShading: true });
-  const rim = lent.softMat(1.2, 1.4);
   const hold = new THREE.Group();
   const blade = new THREE.Mesh(GREATBLADE, body);
-  const halo = new THREE.Mesh(GREATBLADE, rim);
-  halo.scale.set(1.5, 1.01, 2.6);
-  blade.renderOrder = halo.renderOrder = 4;
-  hold.add(blade, halo);
+  blade.renderOrder = 4;
+  hold.add(blade);
   const wash = new CardSprite();
   g.add(hold, wash.mesh);
   return {
@@ -519,7 +516,6 @@ function greatblade(lent: Lent): Look {
       body.color.copy(c1).multiplyScalar(0.35);
       body.emissive.copy(c1).multiplyScalar(0.55 + 0.12 * Math.sin(t * 17));
       body.opacity = pr.a;
-      lent.setSoft(rim, pr.color, pr.a * 0.55);
       wash.show('light', pr.x + v1.x * len * 0.55, pr.y + v1.y * len * 0.55, pr.z + v1.z * len * 0.55, len * 1.1, pr.color, pr.a * 0.3, camera, { hot: 0.3 });
     },
   };
