@@ -439,10 +439,12 @@ function blackpyre() {
       const s = (rnd(i, 14) - 0.5) * 14;
       blackFlame(X(d, s), ground(X(d, s), Z(d, s)), Z(d, s), 1.6 + rnd(i, 15), 0.6, i);
     });
-    beats(B9, B10, 24, (i) => {
+    // (Embers thrown out ahead of it, skimming low over the ground: no rods.)
+    beats(B9, B10, 60, (i) => {
       const s = (rnd(i, 16) - 0.5) * 12;
-      const d = head - 2 - rnd(i, 17) * 3;
-      streak(X(d - 3, s), ground(X(d, s), Z(d, s)) + 0.4, Z(d - 3, s), X(d + 2, s), ground(X(d, s), Z(d, s)) + 0.5, Z(d + 2, s), 0.25, 0.35, i % 2 ? PYRE : PYRE_CORE);
+      const d = head - rnd(i, 17) * 2;
+      const v = 9 + rnd(i, 18) * 6;
+      card({ tile: 'glint', x: X(d, s), y: ground(X(d, s), Z(d, s)) + 0.3 + rnd(i, 19) * 0.8, z: Z(d, s), size: 0.5 + rnd(i, 20) * 0.4, life: 0.45, vx: sx * v, vy: 1.5, vz: cz * v, face: 'camera', color: i % 2 ? PYRE : PYRE_CORE, hot: 1 });
     });
     if (t > 9.0) prop(11, 'dome', fx, gF, fz, 7 * easeOut(seg(9.0, B10)), 0.95, SOOT);
   }
