@@ -1,6 +1,6 @@
 /* Everything drawn. It reads the simulation each frame and never changes it: the ground and props are built once, the
    figures, missiles and effects are moved to match the sim. */
-import { GLOW_LAYER, PostFx, isLight, setGround, soften, standsUp } from './post';
+import { GLOW_LAYER, PostFx, isLight, lying, setGround, soften, standsUp } from './post';
 import * as THREE from 'three';
 import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
@@ -296,7 +296,7 @@ const STAMP_RANGE = 40;
     `full` whole figures and `stamps` frozen copies at most; the `near` nearest figures move every frame and the rest
     every other one; the shadows are redrawn every `shadows` frames. */
 /** How strongly bright things glow, and how much darker the corners are (see post.ts). */
-const GLOW = 0.55;
+const GLOW = 0.3;
 const VIGNETTE = 0.16;
 const QUALITY = [
   { full: 10, stamps: 30, near: 4, shadows: 2 },
@@ -444,10 +444,10 @@ function sweep(o: THREE.Object3D, force: boolean) {
   // Whatever is drawn as light glows (see post.ts), and a shape of light fades toward its outline.
   const mat = (o as THREE.Mesh).material as THREE.Material | undefined;
   if (mat && !Array.isArray(mat)) {
-    if (isLight(mat)) {
-      o.layers.enable(GLOW_LAYER);
-      if ((mat as THREE.MeshBasicMaterial).isMeshBasicMaterial && (o as THREE.Mesh).isMesh) soften(mat as THREE.MeshBasicMaterial, standsUp((o as THREE.Mesh).geometry));
-    } else o.layers.disable(GLOW_LAYER);
+    const basic = (mat as THREE.MeshBasicMaterial).isMeshBasicMaterial && (o as THREE.Mesh).isMesh;
+    if (isLight(mat) && !lying(o)) o.layers.enable(GLOW_LAYER);
+    else o.layers.disable(GLOW_LAYER);
+    if (basic && isLight(mat)) soften(mat as THREE.MeshBasicMaterial, standsUp((o as THREE.Mesh).geometry));
   }
   const skinned = o as THREE.SkinnedMesh;
   if (skinned.isSkinnedMesh) {

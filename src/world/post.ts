@@ -39,7 +39,7 @@ void main() {
   vec3 c = texture2D(near, vUv).rgb * 0.7 + texture2D(far, vUv).rgb * 0.45;
   // (Only what's really bright spills: a wide floor of dim light doesn't wash the picture over. And soft at the top, so
   // a blaze of glow tips toward white gently, not as a flat sheet.)
-  c = max(c - 0.16, 0.0) * 1.25;
+  c = max(c - 0.3, 0.0) * 1.4;
   c = 1.0 - exp(-c * amount * 1.6);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
@@ -259,9 +259,27 @@ export function standsUp(geo: THREE.BufferGeometry): boolean {
     if (!geo.boundingBox) geo.computeBoundingBox();
     const s = geo.boundingBox!.getSize(new THREE.Vector3());
     const most = Math.max(s.x, s.y, s.z);
-    geo.userData.lsStands = most > 0 && Math.min(s.x, s.y, s.z) / most > 0.12;
+    const least = Math.min(s.x, s.y, s.z);
+    geo.userData.lsStands = most > 0 && least / most > 0.12;
+    // (Which way a flat one's thin side points, in its own frame: 0, 1 or 2 for x, y or z.)
+    geo.userData.lsThin = most > 0 && least / most < 0.02 ? (least === s.x ? 0 : least === s.y ? 1 : 2) : -1;
   }
   return geo.userData.lsStands;
+}
+
+/** Whether a shape is flat (a ring, a disc, a sheet) and lies along the ground: a wide one would bloom into a wash of
+    light over the whole field, so it doesn't glow. (A flat card standing up to face you still does.) */
+export function lying(o: THREE.Object3D): boolean {
+  const geo = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+  if (!geo || !(o as THREE.Mesh).isMesh) return false;
+  standsUp(geo);
+  const thin = geo.userData.lsThin as number;
+  if (thin < 0) return false;
+  const e = o.matrixWorld.elements;
+  const x = e[thin * 4];
+  const y = e[thin * 4 + 1];
+  const z = e[thin * 4 + 2];
+  return y * y > 0.6 * (x * x + y * y + z * z);
 }
 
 /** Fade a shape of light toward its outline, and (`ground`) where it goes into the ground. */
