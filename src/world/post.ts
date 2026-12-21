@@ -9,6 +9,9 @@ import * as THREE from 'three';
 
 /** What's drawn into the glow. */
 export const GLOW_LAYER = 1;
+/** 1 while the glow is being drawn. Faint light (a haze, a soft puff) counts for little there, its strength squared,
+    so only bright cores bloom and a cloud of faint puffs doesn't add up into a ball of glare. */
+export const GLOW_PASS = { value: 0 };
 
 const QUAD_VERT = `varying vec2 vUv;
 void main() {
@@ -151,7 +154,9 @@ export class PostFx {
         renderer.setRenderTarget(this.a);
         renderer.setClearColor(0x000000, 1);
         renderer.autoClear = true;
+        GLOW_PASS.value = 1;
         renderer.render(scene, camera);
+        GLOW_PASS.value = 0;
         camera.layers.mask = layers;
         scene.background = background;
         renderer.setClearColor(this.clear, clearAlpha);
@@ -173,6 +178,7 @@ export class PostFx {
       // Drawing into textures isn't supported here: carry on without.
       this.enabled = false;
     } finally {
+      GLOW_PASS.value = 0;
       camera.layers.mask = layers;
       scene.background = background;
       renderer.setClearColor(this.clear, clearAlpha);
@@ -266,6 +272,7 @@ export function soften(m: THREE.MeshBasicMaterial, ground = false) {
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (shader, renderer) => {
     before?.call(m, shader, renderer);
+    shader.uniforms.uLsGlowPass = GLOW_PASS;
     if (g) {
       shader.uniforms.uLsGround = GROUND.map;
       shader.uniforms.uLsBox = GROUND.box;
@@ -296,7 +303,7 @@ export function soften(m: THREE.MeshBasicMaterial, ground = false) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         'void main() {',
-        `varying vec3 vLsN;\nvarying vec3 vLsV;\n${g ? 'varying vec3 vLsW;\nuniform sampler2D uLsGround;\nuniform vec4 uLsBox;\nuniform vec2 uLsSpan;\n' : ''}void main() {`,
+        `varying vec3 vLsN;\nvarying vec3 vLsV;\nuniform float uLsGlowPass;\n${g ? 'varying vec3 vLsW;\nuniform sampler2D uLsGround;\nuniform vec4 uLsBox;\nuniform vec2 uLsSpan;\n' : ''}void main() {`,
       )
       .replace(
         '#include <opaque_fragment>',
@@ -309,6 +316,7 @@ export function soften(m: THREE.MeshBasicMaterial, ground = false) {
         }
   outgoingLight *= lsEdge;
   diffuseColor.a *= lsEdge;
+  diffuseColor.a *= mix( 1.0, diffuseColor.a, uLsGlowPass );
   #include <opaque_fragment>`,
       );
   };

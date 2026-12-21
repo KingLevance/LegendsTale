@@ -1,6 +1,7 @@
 /* Spell effects: glowing particles (sparks, embers, frost glitter, smoke), jagged lightning, and shock rings. One pool
    of particles drawn in a single call; the scene emits into it from what the sim's missiles and bursts are doing. */
 import * as THREE from 'three';
+import { GLOW_PASS } from './post';
 
 const MAX = 900;
 
@@ -157,7 +158,7 @@ class ParticleSet {
     this.geo.setAttribute('size', new THREE.BufferAttribute(this.sizeOut, 1).setUsage(THREE.DynamicDrawUsage));
     this.geo.setDrawRange(0, 0);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: tex }, uScale: { value: 600 } },
+      uniforms: { map: { value: tex }, uScale: { value: 600 }, uGlowPass: GLOW_PASS },
       vertexShader: `
         attribute float size;
         attribute vec4 tint;
@@ -171,9 +172,11 @@ class ParticleSet {
         }`,
       fragmentShader: `
         uniform sampler2D map;
+        uniform float uGlowPass;
         varying vec4 vTint;
         void main() {
           float a = texture2D(map, gl_PointCoord).a * vTint.a;
+          a *= mix(1.0, a, uGlowPass);
           if (a < 0.01) discard;
           gl_FragColor = vec4(vTint.rgb, a);
         }`,
