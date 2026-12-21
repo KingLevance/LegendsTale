@@ -23,9 +23,8 @@ export function DamageNumbers({ runtime }: { runtime: WorldRuntime }) {
   useEffect(() => {
     const t = setInterval(() => {
       const fresh = runtime.takePops();
-      // (None during a special move: its banner counts the blows and gives the total, and a score of these all
-      // appearing in the one instant they land is the last thing the screen needs just then.)
-      if (!fresh.length || runtime.sim.cut) return;
+      // (During a special move too: each foe's blows add up to one number, so a flurry shows as one per foe.)
+      if (!fresh.length) return;
       setShown((list) => {
         const more = fresh.map((p) => ({ ...p, id: next++, dx: (Math.random() - 0.5) * 36 }));
         const all = [...list, ...more];

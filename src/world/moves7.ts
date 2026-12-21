@@ -643,22 +643,27 @@ type Mark = { x: number; y: number; z: number };
  * over the land (the other world is far above this one). Returns where it is (0: not under way; 1 the wind-up; 2 the
  * blitz; 3 back, and the cuts opening), and the shots are the caller's own.
  */
+/** The blitz's beats, begun at `T`: the dash, the return, and the cuts opening (after a breath of stillness). */
+function blitzTimes(T: number) {
+  const go = T + 0.9;
+  const back = go + st.c.victims.length * 0.13;
+  return { go, back, cut: back + 0.75 };
+}
+const blitzing = () => st.c.blade === 'demonblade' && st.c.victims.length > 0;
 function blitz(T: number, at: (v: CutVictim) => Mark, lift = 0, burst?: (v: CutVictim, i: number) => void): number {
   const c = st.c;
   const t = st.t;
   const n = c.victims.length;
-  if (c.blade !== 'demonblade' || !n) return 0;
-  const STEP = 0.08;
-  const go = T + 0.45;
-  const back = go + n * STEP;
-  const cut = back + 0.45;
+  if (!blitzing()) return 0;
+  const STEP = 0.13;
+  const { go, back, cut } = blitzTimes(T);
   if (t < T || t > cut + 0.5) return 0;
   const hx = c.px;
   const hz = c.pz;
   const hy = ground(hx, hz) + lift;
   // The wind-up: into a guard, the blade burning, red drawn in to them from all round.
   if (on(T)) {
-    act('Blocking', 0.45, true);
+    act('Blocking', go - T, true);
     sound('charge', hx, hz, 100, 1);
   }
   if (t < go) {
@@ -696,29 +701,41 @@ function blitz(T: number, at: (v: CutVictim) => Mark, lift = 0, burst?: (v: CutV
     }
     return 2;
   }
-  // Back where they stood; the flick.
+  // Back where they stood; the flick; and a breath of stillness, the blade lowered, before anything happens.
   if (on(back)) {
     const last = at(c.victims[n - 1]);
     streak(last.x, last.y, last.z, hx, hy + 0.9, hz, 0.04, 0.3, BLOOD_CORE);
     act('1H_Melee_Attack_Slice_Horizontal', 0.5, true);
     sound('block', hx, hz, 100, 1);
   }
-  // Every cut opens at once.
+  if (t > back && t < cut) {
+    // (The lines of every cut hang in the air on each of them, faint, waiting.)
+    if (Math.floor(t * 20) % 2 === 0)
+      c.victims.forEach((v, i) => {
+        const p = at(v);
+        card({ tile: 'trace', x: p.x, y: p.y, z: p.z, size: 0.5, stretch: 6, life: 0.1, face: 'camera', color: BLOOD_CORE, hot: 1, rot: 0.6 + (i % 2) * 1.6, alpha: 0.5 * seg(back, cut) });
+      });
+  }
+  // Every cut opens at once: a cross of red on each, a spray of it, and they're struck down.
   if (on(cut)) {
-    impact(0.16);
-    flash(0.6);
-    shake(1);
+    impact(0.22);
+    flash(0.8);
+    shake(1.5);
+    lines(1);
     c.victims.forEach((v, i) => {
       const p = at(v);
-      card({ tile: 'crescent', x: p.x, y: p.y, z: p.z, size: 4.5, grow: 1.4, life: 0.4, face: 'camera', color: '#ffffff', hot: 1, rot: 0.6 });
-      card({ tile: 'crescent', x: p.x, y: p.y, z: p.z, size: 4.5, grow: 1.4, life: 0.4, face: 'camera', color: BLOOD_CORE, hot: 1, rot: 0.6 + Math.PI / 2 });
-      hitFx(p.x, p.y, p.z, 3, BLOOD_CORE);
+      card({ tile: 'trace', x: p.x, y: p.y, z: p.z, size: 1.6, stretch: 5, grow: 1.3, life: 0.5, face: 'camera', color: '#ffffff', hot: 1, rot: 0.7 });
+      card({ tile: 'trace', x: p.x, y: p.y, z: p.z, size: 1.6, stretch: 5, grow: 1.3, life: 0.5, face: 'camera', color: BLOOD_CORE, hot: 1, rot: 0.7 + Math.PI / 2 });
+      card({ book: 'hit', x: p.x, y: p.y, z: p.z, size: 4.5, life: 0.4, color: BLOOD, hot: 0.8, rot: i });
+      sparks(p.x, p.y, p.z, 26, 9, { life: 0.7, size: 0.3, color: BLOOD_CORE, fadeTo: BLOOD, gravity: 12, drag: 1.5 });
+      light(p.x, p.y, p.z, 5, 12, 0.3, BLOOD);
       bonus(v, 0.35, false);
       burst?.(v, i);
     });
     act('2H_Melee_Idle', 0.6, true);
     sound('finisher', hx, hz, 130, 1);
     sound('hit_heavy', hx, hz, 130, 1);
+    sound('slam', hx, hz, 130, 1);
   }
   return 3;
 }
@@ -763,8 +780,9 @@ function riftrend() {
   const R3 = 1.8; // they pull it open
   const R4 = 3.0; // torn wide
   const R5 = 3.3; // the other side
-  // (With the Demon Sword in hand they're blitzed first, and come apart after.)
-  const R6 = c.blade === 'demonblade' && c.victims.length ? 5.9 : 4.7; // they come apart
+  // (With the Demon Sword in hand they're blitzed first, struck down when the cuts open, and come apart after.)
+  const BT = blitzTimes(R5 + 0.5);
+  const R6 = blitzing() ? BT.cut + 0.7 : 4.7; // they come apart
   const R7 = 6.7; // low on the water
   const R8 = 7.1; // the walk
   const R9 = 9.2; // the world tears back in
@@ -892,7 +910,12 @@ function riftrend() {
     const lz = lineZ(i);
     const t0 = R6 + (i / n) * 0.9;
     if (t < R5) hold(v, v.hx, v.hy, v.hz);
-    else if (t < R10) hold(v, lx, RY, lz, false, 0, t < t0 ? 1 : 1 - easeIn(seg(t0, t0 + 0.4)));
+    else if (t < R10) {
+      // (Cut down: thrown back off their feet onto the water, a bounce, and lying there.)
+      const down = blitzing() && t > BT.cut ? seg(BT.cut, BT.cut + 0.35) : 0;
+      const back = blitzing() && t > BT.cut ? 1.2 * Math.sin(Math.PI * down) : 0;
+      hold(v, lx + sx * down * 1.5, RY + back, lz + cz * down * 1.5, down > 0.5, down > 0 ? (1 - down) * 2 : 0, t < t0 ? 1 : 1 - easeIn(seg(t0, t0 + 0.4)));
+    }
     if (on(t0)) {
       finish(v, 0.7);
       cinders(lx, RY + 1, lz, 40, 3);
@@ -1157,7 +1180,9 @@ function heavenbreak() {
   // The Demon Sword: while they hang in the air over the broken world, a blitz through every one of them; when the
   // cuts open they're thrown again. (Seen wide, from behind and off to the side.)
   const inAir = (v: CutVictim) => ({ x: v.u.x, y: v.u.y + v.u.def.scale * 0.9, z: v.u.z });
-  const bp = blitz(B9 + 0.6, inAir, 0, (v, i) => fling(v, px, pz, 4 + (i % 3), 7 + (i % 2) * 2, 0.2));
+  // (When the cuts open they're struck down out of the air, and the world runs again so they hit the ground.)
+  const bp = blitz(B9 + 0.6, inAir, 0, (v, i) => fling(v, px, pz, 2 + (i % 3), -14, 0));
   if (bp) blitzShot(bp, inAir, 0);
+  if (blitzing() && t > blitzTimes(B9 + 0.6).cut) slow(0.8);
 }
-defineMove('heavenbreak', 'Heavenbreak', heavenbreak, 13.3, 22, 9);
+defineMove('heavenbreak', 'Heavenbreak', heavenbreak, 14.3, 22, 9);
