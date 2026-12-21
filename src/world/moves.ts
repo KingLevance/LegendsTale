@@ -51,6 +51,7 @@ import {
   shake,
   slow,
   sm,
+  sound,
   sparks,
   streak,
   st,
@@ -744,110 +745,142 @@ defineMove('pages', 'Thousand Pages', pages, 3.8, 16, 6.5);
 // Mana sword: Mana Severance.
 
 /**
- * Mana Severance. The blade lights. Then the caster is gone: only the cuts are seen, too many and too fast, everyone
- * caught thrown up and held there by them. The caster is above them now, the blade grown as long as a tower; and it
- * comes down once, through all of them and the ground under them.
+ * Mana Severance. The blade raised over the head, the mana drawn in; one great sweep, a whirl of it round the caster,
+ * and everyone caught is thrown up. Then the caster is at each of them in turn, too fast to follow, every cut a whirl
+ * round its man; then high over them all, the blade grown as long as a tower, and it comes down once, through all of
+ * them and the ground under them.
  */
+/** A whirl of the blade's colour: streaked sheets laid round a point, turning (`face` ground: round the waist; camera:
+ *  wrapped round someone as the lens sees them). */
+function whirlAt(x: number, y: number, z: number, size: number, dir: number, face: 'ground' | 'camera', rot = 0) {
+  const c = st.c;
+  for (let j = 0; j < 3; j++)
+    card({ tile: 'twirl', x, y: y + j * 0.06, z, size: size * (1 - j * 0.16), grow: 1.15 + j * 0.05, life: 0.32 + j * 0.05, face, spin: -dir * (8 + j * 3), rot: rot + j * 1.9, hot: j === 2 ? 0.7 : 0.35, alpha: 0.95, color: j === 2 ? c.core : c.color });
+}
 function severance() {
   const c = st.c;
   const t = st.t;
   const g = gy();
-  const T1 = 0.5; // gone
-  const T2 = 1.85; // above them
-  const T3 = 2.35; // the downstroke
-  const T4 = 2.55; // through
+  const T1 = 0.55; // the sweep: up they go
+  const T2 = 0.85; // the blitz
+  const T4 = 2.3; // high over them, the blade growing
+  const T5 = 2.8; // the downstroke
+  const T6 = 3.0; // through
   const n = c.victims.length;
+  // (However many there are, the blitz fills its time.)
+  const STEP = n ? Math.min(0.16, 1.25 / n) : 0.4;
+  const T3 = T2 + STEP * Math.max(1, n);
   const HIGH = 6.5;
-  dusk(0.8, T4 + 0.4, 0.35);
+  dusk(0.8, T6 + 0.4, 0.35);
   blaze(clamp01(seg(0, 0.4) * 1.2));
   // Where the caster hangs for the downstroke: short of the foe, high.
   const hx = AX(-3.2);
   const hz = AZ(-3.2);
+  const at = (v: CutVictim) => ({ x: v.x, y: midY(v), z: v.z });
 
-  if (t < T1) stand(c.px, c.pz);
-  else if (t < T2) {
-    stand(c.px, c.pz);
-    vanish();
-  } else if (t < T4 + 0.1) stand(hx, hz, c.yaw, HIGH * (t < T3 ? easeOut(seg(T2, T2 + 0.2)) : 1 - 0.25 * easeIn(seg(T3, T4))));
-  else stand(hx, hz, c.yaw, HIGH * 0.75 * (1 - easeIn(seg(T4 + 0.1, T4 + 0.45))));
+  // The caster: raised blade; the sweep; at each in turn; above them; down.
+  if (t < T2 || t >= T3) {
+    if (t < T3) stand(c.px, c.pz);
+    else if (t < T4) {
+      stand(c.px, c.pz);
+      vanish();
+    } else if (t < T6 + 0.1) stand(hx, hz, c.yaw, HIGH * (t < T5 ? easeOut(seg(T4, T4 + 0.2)) : 1 - 0.25 * easeIn(seg(T5, T6))));
+    else stand(hx, hz, c.yaw, HIGH * 0.75 * (1 - easeIn(seg(T6 + 0.1, T6 + 0.45))));
+  } else if (n) {
+    const i = Math.min(n - 1, Math.floor((t - T2) / STEP));
+    const p = at(c.victims[i]);
+    const from = i ? at(c.victims[i - 1]) : { x: c.px, y: up(0.5), z: c.pz };
+    const dx = p.x - from.x;
+    const dz = p.z - from.z;
+    const dl = Math.hypot(dx, dz) || 1;
+    stand(p.x + (dx / dl) * 0.9, p.z + (dz / dl) * 0.9, Math.atan2(dx, dz), Math.max(0, p.y - 1.1 - ground(p.x, p.z)));
+    if (on(T2 + i * STEP)) {
+      act(i % 2 ? '2H_Melee_Attack_Slice' : '1H_Melee_Attack_Slice_Horizontal', STEP, true);
+      streak(from.x, from.y, from.z, p.x, p.y, p.z, 0.04, 0.25, c.core);
+      whirlAt(p.x, p.y, p.z, 4.2, i % 2 ? 1 : -1, 'camera', rnd(i, 3) * Math.PI * 2);
+      card({ book: 'hit', x: p.x, y: p.y, z: p.z, size: 2.2, life: 0.3, color: c.color, hot: 0.9, rot: rnd(i, 4) * 6 });
+      sparks(p.x, p.y, p.z, 10, 8, { life: 0.35, size: 0.25, color: c.core, fadeTo: c.color, drag: 4 });
+      light(p.x, p.y, p.z, 3, 12, 0.15);
+      shake(0.25);
+      chip(c.victims[i], 0.25);
+      actOn(c.victims[i], 'Hit_A', 0.25);
+      if (i % 2 === 0) sound('swing_heavy', p.x, p.z, 60, 0.8);
+    }
+  } else stand(c.px, c.pz);
+  // 0: the blade raised over the head, the mana drawn in to it.
   if (on(0)) act('Spellcast_Raise', T1, true);
-  // (Blade held high in both hands as it grows; then the chop, timed so the arms come down with the stroke.)
-  if (on(T2)) act('Spellcast_Raise', T3 - T2, true);
-  if (on(T3 - 0.12)) act('2H_Melee_Attack_Chop', 0.55, true);
-  if (on(T1)) {
-    flash(0.4);
-    lines(1);
-    card({ tile: 'trace', x: st.p.x, y: up(0.5), z: st.p.z, size: 3, stretch: 4, life: 0.25, color: c.color, face: 'yaw', yaw: c.yaw + Math.PI / 2, hot: 1 });
-    sparks(st.p.x, up(0.5), st.p.z, 30, 9, { life: 0.4, size: 0.35, color: c.core, fadeTo: c.color, drag: 4 });
+  if (t < T1) {
+    beats(0.05, T1, 5, (i) => gather(st.p.x, up(0.55), st.p.z, 3, 6, 0.35, i * 5));
+    if (on(0.2)) card({ tile: 'glint', x: st.p.x + Math.sin(c.yaw) * 0.3, y: up(1.05), z: st.p.z + Math.cos(c.yaw) * 0.3, size: 1.4, grow: 1.6, life: 0.2, hot: 1, color: c.core });
   }
-  if (t < T1) beats(0.05, T1, 5, (i) => gather(st.p.x, up(0.55), st.p.z, 3, 6, 0.35, i * 5));
-
-  // Those caught, thrown up by the first cut and kept there by the rest.
-  if (t < T4) {
+  // 0.55: the sweep: a whirl round the caster, dust off the ground; up they go.
+  if (on(T1)) {
+    act('2H_Melee_Attack_Spin', 0.4, true);
+    const px = st.p.x;
+    const pz = st.p.z;
+    const g0 = ground(px, pz);
+    whirlAt(px, up(0.45), pz, 9, 1, 'ground', c.yaw);
+    card({ tile: 'swirl', x: px, y: up(0.4), z: pz, size: 10, grow: 1.2, life: 0.45, face: 'ground', spin: -7, hot: 0.3, alpha: 0.7 });
+    card({ tile: 'puffRing', x: px, y: g0 + 0.15, z: pz, size: 4.5, grow: 2.6, life: 0.8, alpha: 0.5, face: 'ground', color: '#b9b4c4' });
+    sparks(px, g0 + 0.3, pz, 16, 7, { life: 0.9, size: 0.7, color: '#8d8898', fadeTo: '#4a4652', drag: 3, gravity: -0.5 }, true);
+    sparks(px, up(0.45), pz, 24, 11, { life: 0.5, size: 0.22, color: c.core, fadeTo: c.color, drag: 2.5 }, true);
+    flash(0.35);
+    shake(0.5);
+    lines(1);
+    each((v) => chip(v, 0.04));
+    sound('swing_heavy', px, pz, 60, 1);
+  }
+  // Those caught, thrown up by the sweep and kept there by the cuts.
+  if (t < T6) {
     each((v, i) => {
       const k = easeOut(seg(T1, T1 + 0.25));
-      const drop = easeIn(seg(T3, T4));
+      const drop = easeIn(seg(T5, T6));
       aloft(v, i, k * (2 + (i % 3) * 0.6) * (1 - drop * 0.8), 0.15);
-      v.spin = k * (t * 4 + i) * (1 - seg(T2, T2 + 0.3));
-      v.flat = k > 0.5 && t < T2;
+      v.spin = k * (t * 4 + i) * (1 - seg(T3, T3 + 0.3));
+      v.flat = k > 0.5 && t < T3;
     });
   }
-  // The cuts: each a streak of light right through someone, from nowhere to nowhere.
-  beats(T1 + 0.05, T2 - 0.1, 14, (i) => {
-    const v = c.victims[i % Math.max(1, n)];
-    const x = v ? v.x : AX(0);
-    const z = v ? v.z : AZ(0);
-    const y = v ? midY(v) : g + 1.5;
-    const a = rnd(i, 1) * Math.PI * 2;
-    const tilt = (rnd(i, 2) - 0.5) * 2.4;
-    const L = 5;
-    streak(x - Math.sin(a) * L, y - tilt, z - Math.cos(a) * L, x + Math.sin(a) * L, y + tilt, z + Math.cos(a) * L, 0.22, 0.32, c.color);
-    slashAt(x, y, z, 3, rnd(i, 3) * Math.PI);
-    card({ book: 'hit', x, y, z, size: 2.2, life: 0.3, color: c.color, hot: 0.9, rot: a });
-    sparks(x, y, z, 8, 8, { life: 0.35, size: 0.25, color: c.core, fadeTo: c.color, drag: 4 });
-    light(x, y, z, 3, 12, 0.15);
-    shake(0.25);
-    if (v) {
-      chip(v, 0.022);
-      actOn(v, 'Hit_A', 0.25);
-    }
-  }, 0.85);
-  if (t >= T1 && t < T2) slow(0.0);
+  if (t >= T2 && t < T4) slow(0.0);
   // The blade: grown from the caster's hands, held high, then brought down through them.
-  if (t >= T2 && t < T4 + 0.35) {
-    const L = 15 * easeOut(seg(T2, T2 + 0.3));
+  if (t >= T4 && t < T6 + 0.35) {
+    const L = 15 * easeOut(seg(T4, T4 + 0.3));
     // Its angle from straight up, coming over to past level, down through the heart.
-    const swing = t < T3 ? -0.25 * seg(T2 + 0.2, T3) : lerp(-0.25, 2.05, easeIn(seg(T3, T4)));
+    const swing = t < T5 ? -0.25 * seg(T4 + 0.2, T5) : lerp(-0.25, 2.05, easeIn(seg(T5, T6)));
     const bx = st.p.x + Math.sin(c.yaw) * 0.6;
     const bz = st.p.z + Math.cos(c.yaw) * 0.6;
     const by = up(0.75);
     const tx = bx + Math.sin(c.yaw) * Math.sin(swing) * L;
     const ty = by + Math.cos(swing) * L;
     const tz = bz + Math.cos(c.yaw) * Math.sin(swing) * L;
-    propTo(0, 'blade', bx, by, bz, tx, ty, tz, 1.5, 1 - seg(T4 + 0.1, T4 + 0.35));
-    if (on(T2 + 0.05)) {
+    propTo(0, 'blade', bx, by, bz, tx, ty, tz, 1.5, 1 - seg(T6 + 0.1, T6 + 0.35));
+    if (on(T4 + 0.05)) {
       flare(bx, by + 4, bz, 6, 0.5);
+      // (A whirl of it round the caster as the blade grows.)
+      whirlAt(st.p.x, up(0.5), st.p.z, 6, -1, 'ground', c.yaw);
       shake(0.3);
       light(bx, by + 5, bz, 6, 30, 0.8);
     }
-    if (t >= T3 && t < T4) {
+    if (t >= T5 && t < T6) {
       lines(1);
       slow(0.05);
-    } else if (t < T3) slow(0);
+    } else if (t < T5) slow(0);
   }
-  if (on(T4)) {
+  if (on(T4)) act('Spellcast_Raise', T5 - T4, true);
+  if (on(T5 - 0.12)) act('2H_Melee_Attack_Chop', 0.55, true);
+  if (on(T6)) {
     wham(1.5, c.core);
     each((v) => {
-      finish(v, 0.69);
+      finish(v, 0.5);
       const y = midY(v);
-      slashAt(vx(v), y, vz(v), 5, Math.PI / 2);
+      whirlAt(vx(v), y, vz(v), 5, 1, 'camera', 1.2);
       hitFx(vx(v), y, vz(v), 3.2);
       fling(v, hx, hz, 8, 7, 0.1);
     });
-    // The ground split along the stroke.
+    // The ground split along the stroke, and the whirl of it thrown out over the ground; dust.
     for (let i = 0; i < 2; i++) card({ tile: 'trace', x: AX(1.5), y: g + 0.15, z: AZ(1.5), size: 2.4 - i, stretch: 9, grow: 1.3, life: 1.1, color: i ? c.core : c.color, face: 'ground', rot: -c.yaw + Math.PI / 2, hot: 1 });
+    whirlAt(AX(0), g + 0.4, AZ(0), 14, 1, 'ground', c.yaw);
     card({ book: 'boom', x: AX(0), y: g + 2, z: AZ(0), size: 10, life: 0.9, color: c.color, hot: 0.6 });
-    pillar(AX(0), AZ(0), 2.5, 22, 0.6, c.core);
+    card({ tile: 'puffRing', x: AX(0), y: g + 0.2, z: AZ(0), size: 6, grow: 3, life: 1, alpha: 0.55, face: 'ground', color: '#b9b4c4' });
     scorch(AX(0), AZ(0), 4);
     shock(c.ax, c.az, 22, 0.55, 0, c.core);
     shock(c.ax, c.az, 30, 0.8, 0.08, c.color, 'ring');
@@ -857,14 +890,15 @@ function severance() {
     }
     light(c.ax, g + 2, c.az, 9, 40, 1.3, c.core);
   }
-  if (t >= T4) slow(lerp(0.12, 0.55, seg(T4 + 0.3, c.dur)));
+  if (t >= T6) slow(lerp(0.12, 0.55, seg(T6 + 0.3, c.dur)));
 
-  // Close on the blade lighting; round the field as it's cut to pieces, fast; low under the caster with the blade
-  // raised; down the stroke; and wide on the split.
+  // Close on the blade raised; back for the sweep; round the field as they're cut, fast; low under the caster with the
+  // blade grown; down the stroke; and wide on the split.
   if (t < T1) onMe(0.6, lerp(2.4, 2.1, seg(0, T1)), -0.05, -6, 0.06, 0.55);
-  else if (t < T2) cam(c.ax, g + 2.6, c.az, 1.2 + 2.4 * seg(T1, T2), lerp(8.5, 7, seg(T1, T2)), 0.1, 10, 0.12 * Math.sin(t * 4));
-  else if (t < T3) camAt(AX(-1, lerp(12, 13.5, seg(T2, T3))), g + 2.2, AZ(-1, lerp(12, 13.5, seg(T2, T3))), hx, g + HIGH + 4.5, hz, 18, 0.08);
-  else if (t < T4 + 0.1) camAt(AX(0.5, 14), g + 4, AZ(0.5, 14), AX(-0.8), g + 5, AZ(-0.8), 16, 0.04);
-  else cam(c.ax, g + 1.5, c.az, Math.PI * 0.5 + 0.35, lerp(11, 16, easeOut(seg(T4, c.dur))), 0.18, 8, -0.05);
+  else if (t < T2) onMe(0.5, 4.5, 0.1, 2, 0.35, 0.4);
+  else if (t < T4) cam(c.ax, g + 2.6, c.az, 1.2 + 2.4 * seg(T2, T4), lerp(9, 7.5, seg(T2, T4)), 0.1, 10, 0.12 * Math.sin(t * 4));
+  else if (t < T5) camAt(AX(-1, lerp(12, 13.5, seg(T4, T5))), g + 2.2, AZ(-1, lerp(12, 13.5, seg(T4, T5))), hx, g + HIGH + 4.5, hz, 18, 0.08);
+  else if (t < T6 + 0.1) camAt(AX(0.5, 14), g + 4, AZ(0.5, 14), AX(-0.8), g + 5, AZ(-0.8), 16, 0.04);
+  else cam(c.ax, g + 1.5, c.az, Math.PI * 0.5 + 0.35, lerp(11, 16, easeOut(seg(T6, c.dur))), 0.18, 8, -0.05);
 }
-defineMove('severance', 'Mana Severance', severance, 3.7, 16, 6.5);
+defineMove('severance', 'Mana Severance', severance, 4.3, 16, 6.5);
