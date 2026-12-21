@@ -299,23 +299,12 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
       {wheel && !away && !unseen && hub && (
         <>
           <View pointerEvents="none" style={[styles.ring, { left: hub.x - 98, top: hub.y - 98 }]} />
-          {/* The spells about to come on at either end of the arc, faint: turn until the one you want is on a button. */}
-          {[
-            { icon: peekIcons[0], deg: -40, dist: 86 },
-            { icon: peekIcons[1], deg: 128, dist: 96 },
-          ].map(({ icon, deg, dist }, i) =>
-            icon ? (
-              <View key={i} pointerEvents="none" style={[styles.peek, { left: hub.x - Math.cos((deg * Math.PI) / 180) * dist - 17, top: hub.y - Math.sin((deg * Math.PI) / 180) * dist - 17 }]}>
-                <Icon name={icon} size={28} />
-              </View>
-            ) : null,
+          {/* The spell about to come on at the top end of the arc, faint: turn until the one you want is on a button. */}
+          {peekIcons[1] && (
+            <View pointerEvents="none" style={[styles.peek, { left: hub.x - Math.cos((128 * Math.PI) / 180) * 96 - 17, top: hub.y - Math.sin((128 * Math.PI) / 180) * 96 - 17 }]}>
+              <Icon name={peekIcons[1]} size={28} />
+            </View>
           )}
-          {/* Where on the wheel you are: a dot for every spell, the three on the buttons lit. */}
-          <View pointerEvents="none" style={[styles.pips, { left: hub.x - 190, top: hub.y + 56 }]}>
-            {Array.from({ length: hud.wheel }, (_, i) => (
-              <View key={i} style={[styles.pip, (i - hud.turn + hud.wheel) % hud.wheel < 3 && styles.pipOn]} />
-            ))}
-          </View>
         </>
       )}
       {!away && buttons.map((b) => {
@@ -391,9 +380,6 @@ const styles = StyleSheet.create({
   thumb: { position: 'absolute', width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: 'rgba(255,233,168,0.9)', backgroundColor: 'rgba(255,226,122,0.18)' },
   ring: { position: 'absolute', width: 196, height: 196, borderRadius: 98, borderWidth: 10, borderColor: 'rgba(255,255,255,0.1)' },
   peek: { position: 'absolute', width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(14,11,36,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', opacity: 0.55 },
-  pips: { position: 'absolute', width: 90, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 },
-  pip: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
-  pipOn: { backgroundColor: 'rgba(233,196,106,0.95)' },
   burst: { position: 'absolute', borderWidth: 4, backgroundColor: 'rgba(255,240,200,0.12)' },
   button: { position: 'absolute', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(14,11,36,0.72)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.28)' },
   cast: { borderColor: 'rgba(233,196,106,0.85)' },
