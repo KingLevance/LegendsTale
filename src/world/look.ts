@@ -14,22 +14,56 @@ export const HAZE_GLOW = 0.3;
 export const HAZE_FOCUS = 4;
 /** Cloud shadows: how big (the pattern's turns per unit of ground). */
 const CLOUD_SCALE = 0.085;
-/** The grade: how much S-curve, and how much richer the colour. */
-const CONTRAST = 0.3;
-const SATURATION = 1.12;
+/** The grade of each place (see Palette.grade): how much S-curve, how much richer the colour, and the tints the shadows
+    and the lit side take. The grade is picked by the exposure (see gradeExposure): one shader serves every map. */
+interface Grade {
+  contrast: number;
+  saturation: number;
+  shade: [number, number, number];
+  lit: [number, number, number];
+}
+const GRADES: Grade[] = [
+  // 0: Magacia, a golden afternoon.
+  { contrast: 0.3, saturation: 1.12, shade: [0.94, 0.98, 1.09], lit: [1.025, 1.005, 0.97] },
+  // 1: the plains, fresh and green, the shade a clean sky blue.
+  { contrast: 0.28, saturation: 1.17, shade: [0.93, 0.99, 1.1], lit: [1.02, 1.015, 0.96] },
+  // 2: the desert, bleached and hot: the lit side burns amber, the shade goes dusty violet.
+  { contrast: 0.36, saturation: 1.08, shade: [0.98, 0.94, 1.06], lit: [1.07, 1.0, 0.89] },
+  // 3: the snow, cold and clear: deep blue shade, the light a faint rose.
+  { contrast: 0.26, saturation: 1.04, shade: [0.88, 0.96, 1.16], lit: [1.035, 1.0, 0.99] },
+  // 4: the ruins at dusk: violet shade, the light ember red.
+  { contrast: 0.38, saturation: 1.15, shade: [0.94, 0.88, 1.14], lit: [1.09, 0.97, 0.88] },
+];
+/** The exposure carries the grade's number in steps this big (the exposure itself is always well under it). */
+const GRADE_STEP = 16;
+/** The renderer's exposure that asks for this exposure in this place's grade. */
+export function gradeExposure(exposure: number, grade: number): number {
+  return exposure + GRADE_STEP * Math.max(0, Math.min(GRADES.length - 1, Math.round(grade)));
+}
 
 const f = (n: number) => n.toFixed(3);
 
+const list = (pick: (g: Grade) => string, type: string) => `${type}[${GRADES.length}]( ${GRADES.map(pick).join(', ')} )`;
+const v3 = (v: [number, number, number]) => `vec3( ${v.map(f).join(', ')} )`;
+
 const GRADE = /* glsl */ `
 vec3 CustomToneMapping( vec3 color ) {
-	color = NeutralToneMapping( color );
+	const float lsContrast[ ${GRADES.length} ] = ${list((g) => f(g.contrast), 'float')};
+	const float lsSaturation[ ${GRADES.length} ] = ${list((g) => f(g.saturation), 'float')};
+	const vec3 lsShade[ ${GRADES.length} ] = ${list((g) => v3(g.shade), 'vec3')};
+	const vec3 lsLit[ ${GRADES.length} ] = ${list((g) => v3(g.lit), 'vec3')};
+	// (The exposure carries which grade: see gradeExposure.)
+	float lsK = clamp( floor( toneMappingExposure / ${f(GRADE_STEP)} ), 0.0, ${f(GRADES.length - 1)} );
+	int k = int( lsK );
+	float lsExposure = toneMappingExposure - ${f(GRADE_STEP)} * lsK;
+	color = NeutralToneMapping( color * ( lsExposure / max( toneMappingExposure, 1e-4 ) ) );
 	// (An S-curve on the square root: near enough how bright a thing looks.)
 	vec3 g = sqrt( max( color, 0.0 ) );
-	g = mix( g, g * g * ( 3.0 - 2.0 * g ), ${f(CONTRAST)} );
+	g = mix( g, g * g * ( 3.0 - 2.0 * g ), lsContrast[ k ] );
 	color = g * g;
 	float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
-	color = mix( vec3( l ), color, ${f(SATURATION)} );
-	color *= mix( vec3( 0.94, 0.98, 1.09 ), vec3( 1.025, 1.005, 0.97 ), smoothstep( 0.02, 0.4, l ) );
+	color = mix( vec3( l ), color, lsSaturation[ k ] );
+	color *= mix( lsShade[ k ], lsLit[ k ], smoothstep( 0.02, 0.4, l ) );
 	return clamp( color, 0.0, 1.0 );
 }`;
 

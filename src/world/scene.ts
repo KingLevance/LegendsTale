@@ -1,6 +1,6 @@
 /* Everything drawn. It reads the simulation each frame and never changes it: the ground and props are built once, the
    figures, missiles and effects are moved to match the sim. */
-import { GLOW_LAYER, isLight, PostFx, soften } from './post';
+import { GLOW_LAYER, PostFx, isLight, setGround, soften, standsUp } from './post';
 import * as THREE from 'three';
 import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
@@ -446,7 +446,7 @@ function sweep(o: THREE.Object3D, force: boolean) {
   if (mat && !Array.isArray(mat)) {
     if (isLight(mat)) {
       o.layers.enable(GLOW_LAYER);
-      if ((mat as THREE.MeshBasicMaterial).isMeshBasicMaterial && (o as THREE.Mesh).isMesh) soften(mat as THREE.MeshBasicMaterial);
+      if ((mat as THREE.MeshBasicMaterial).isMeshBasicMaterial && (o as THREE.Mesh).isMesh) soften(mat as THREE.MeshBasicMaterial, standsUp((o as THREE.Mesh).geometry));
     } else o.layers.disable(GLOW_LAYER);
   }
   const skinned = o as THREE.SkinnedMesh;
@@ -653,6 +653,7 @@ export class WorldScene {
     this.size = [width, height];
     this.particles.setScale(height, this.camera.fov);
     this.light = new Lighting(this.scene, pal);
+    setGround((x, z) => arena.heightAt(x, z), arena.halfX, arena.halfZ);
     this.stage = new CutStage(this.scene, this.camera);
 
     // (The scene's matrices are brought up to date by sweep(), below, which passes over whatever is hidden.)

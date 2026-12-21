@@ -204,14 +204,75 @@ export function isLight(m: THREE.Material): boolean {
  * soft shaft, not a tube; an orb a glow, not a disc. (Faces turned square to the eye are untouched: a card, a ring
  * seen from above.)
  */
-export function soften(m: THREE.MeshBasicMaterial) {
+/** The lie of the land, for shapes of light to fade into where they meet it rather than end in a hard line: a map of
+    its heights (see setGround), shared by every such shader. */
+export const GROUND = {
+  map: { value: null as THREE.DataTexture | null },
+  /** Where the map lies (its least x and z) and how many of it there are to a unit, across and down. */
+  box: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** The lowest height on it, and the span from there to the highest. */
+  span: { value: new THREE.Vector2(-1000, 0) },
+};
+/** How far above the ground a shape of light takes to come up to its full strength. */
+const GROUND_FADE = 0.8;
+
+/** Map the land's heights (once per field). */
+export function setGround(heightAt: (x: number, z: number) => number, halfX: number, halfZ: number) {
+  const N = 128;
+  const x0 = -halfX - 4;
+  const z0 = -halfZ - 4;
+  const wx = (halfX + 4) * 2;
+  const wz = (halfZ + 4) * 2;
+  const h = new Float32Array(N * N);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const y = heightAt(x0 + (wx * (i + 0.5)) / N, z0 + (wz * (j + 0.5)) / N);
+      h[j * N + i] = y;
+      lo = Math.min(lo, y);
+      hi = Math.max(hi, y);
+    }
+  const span = Math.max(hi - lo, 1e-3);
+  const data = new Uint8Array(N * N * 4);
+  for (let k = 0; k < N * N; k++) data[k * 4] = Math.round(((h[k] - lo) / span) * 255);
+  GROUND.map.value?.dispose();
+  const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  GROUND.map.value = tex;
+  GROUND.box.value.set(x0, z0, 1 / wx, 1 / wz);
+  GROUND.span.value.set(lo, span);
+}
+
+/** Whether a shape stands up enough to meet the ground edge-on (a dome, a pillar, a ball): a flat ring or a thin hoop
+    lies along it, and fading it would wipe it out. */
+export function standsUp(geo: THREE.BufferGeometry): boolean {
+  if (geo.userData.lsStands === undefined) {
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const s = geo.boundingBox!.getSize(new THREE.Vector3());
+    const most = Math.max(s.x, s.y, s.z);
+    geo.userData.lsStands = most > 0 && Math.min(s.x, s.y, s.z) / most > 0.12;
+  }
+  return geo.userData.lsStands;
+}
+
+/** Fade a shape of light toward its outline, and (`ground`) where it goes into the ground. */
+export function soften(m: THREE.MeshBasicMaterial, ground = false) {
   if (m.userData.soft) return;
   m.userData.soft = true;
+  const g = ground && m.depthTest && GROUND.map.value !== null;
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (shader, renderer) => {
     before?.call(m, shader, renderer);
+    if (g) {
+      shader.uniforms.uLsGround = GROUND.map;
+      shader.uniforms.uLsBox = GROUND.box;
+      shader.uniforms.uLsSpan = GROUND.span;
+    }
     shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'varying vec3 vLsN;\nvarying vec3 vLsV;\nvoid main() {')
+      .replace('void main() {', `varying vec3 vLsN;\nvarying vec3 vLsV;\n${g ? 'varying vec3 vLsW;\n' : ''}void main() {`)
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -221,19 +282,37 @@ export function soften(m: THREE.MeshBasicMaterial) {
   #endif
   vLsV = -mvPosition.xyz;
   // (A shape with no facing of its own is taken as facing the eye.)
-  vLsN = dot( lsN, lsN ) > 0.0 ? normalMatrix * lsN : vLsV;`,
+  vLsN = dot( lsN, lsN ) > 0.0 ? normalMatrix * lsN : vLsV;${
+    g
+      ? `
+  vec4 lsW = vec4( transformed, 1.0 );
+  #ifdef USE_INSTANCING
+  lsW = instanceMatrix * lsW;
+  #endif
+  vLsW = ( modelMatrix * lsW ).xyz;`
+      : ''
+  }`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'varying vec3 vLsN;\nvarying vec3 vLsV;\nvoid main() {')
+      .replace(
+        'void main() {',
+        `varying vec3 vLsN;\nvarying vec3 vLsV;\n${g ? 'varying vec3 vLsW;\nuniform sampler2D uLsGround;\nuniform vec4 uLsBox;\nuniform vec2 uLsSpan;\n' : ''}void main() {`,
+      )
       .replace(
         '#include <opaque_fragment>',
-        `float lsEdge = smoothstep( 0.0, 0.32, abs( dot( normalize( vLsN ), normalize( vLsV ) ) ) );
+        `float lsEdge = smoothstep( 0.0, 0.32, abs( dot( normalize( vLsN ), normalize( vLsV ) ) ) );${
+          g
+            ? `
+  float lsFloor = uLsSpan.x + uLsSpan.y * texture2D( uLsGround, ( vLsW.xz - uLsBox.xy ) * uLsBox.zw ).r;
+  lsEdge *= smoothstep( 0.0, ${GROUND_FADE.toFixed(2)}, vLsW.y - lsFloor );`
+            : ''
+        }
   outgoingLight *= lsEdge;
   diffuseColor.a *= lsEdge;
   #include <opaque_fragment>`,
       );
   };
   const key = m.customProgramCacheKey.bind(m);
-  m.customProgramCacheKey = () => key() + '|ls-soft';
+  m.customProgramCacheKey = () => key() + (g ? '|ls-soft-g' : '|ls-soft');
   m.needsUpdate = true;
 }

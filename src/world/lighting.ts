@@ -3,7 +3,7 @@
    (a fireball lights the ground it flies over; a blast lights up everything round it for a moment). */
 import * as THREE from 'three';
 import { Palette, RIM_LIGHT } from './art';
-import { HAZE_FOCUS, HAZE_GLOW, installLook } from './look';
+import { gradeExposure, HAZE_FOCUS, HAZE_GLOW, installLook } from './look';
 
 /** How many spell lights can shine at once. Fixed, so materials never need rebuilding as spells come and go. */
 const SPELL_LIGHTS = 3;
@@ -58,6 +58,7 @@ export class Lighting {
   readonly sun: THREE.DirectionalLight;
   readonly sky: THREE.Mesh;
   readonly exposure: number;
+  private readonly grade: number;
   private sunDir: THREE.Vector3;
   private spells: THREE.PointLight[] = [];
   private flashes: Flash[] = [];
@@ -80,6 +81,7 @@ export class Lighting {
     const [az, el] = pal.sunAt.map((d) => (d * Math.PI) / 180);
     this.sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     this.exposure = pal.exposure;
+    this.grade = pal.grade;
 
     // A misty battlefield: the haze comes in close, and the sky fades into the same mist at the horizon.
     const horizon = pal.mist?.color ?? pal.horizon;
@@ -236,7 +238,7 @@ export class Lighting {
   }
 
   render(renderer: THREE.WebGLRenderer) {
-    renderer.toneMappingExposure = this.exposure;
+    renderer.toneMappingExposure = this.looked ? gradeExposure(this.exposure, this.grade) : this.exposure;
   }
 
   dispose() {

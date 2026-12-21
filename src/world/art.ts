@@ -75,19 +75,21 @@ export interface Palette {
   exposure: number;
   /** How deep the shade of the clouds that drift over is (0: a clear sky; 1: their shadows have no sun in them at all). */
   clouds: number;
+  /** Which colour grade the place is seen in (see look.ts). */
+  grade: number;
 }
 
 export const PALETTES: Record<Biome | 'city', Palette> = {
   // Magacia: a warm, golden afternoon.
-  city: { skyTop: '#3d86ea', horizon: '#ffe2bd', fog: [90, 260], groundA: '#efdcb4', groundB: '#d4c0ec', sun: '#ffd49a', sunPower: 3.9, sunAt: [55, 36], skyLight: '#b4c6f2', groundLight: '#c9a77a', ambient: 0.8, fill: '#b0c4f5', fillPower: 0.38, rim: '#3e3a3a', exposure: 1.0, clouds: 0.25 },
+  city: { skyTop: '#3d86ea', horizon: '#ffe2bd', fog: [90, 260], groundA: '#efdcb4', groundB: '#d4c0ec', sun: '#ffd49a', sunPower: 3.9, sunAt: [55, 36], skyLight: '#b4c6f2', groundLight: '#c9a77a', ambient: 0.8, fill: '#b0c4f5', fillPower: 0.38, rim: '#3e3a3a', exposure: 1.0, clouds: 0.25, grade: 0 },
   // The plains: a bright, clear day.
-  plains: { skyTop: '#2f80e4', horizon: '#d6ecff', fog: [60, 200], mist: { color: '#cfe2f1', near: 15, far: 58 }, groundA: '#7fc25a', groundB: '#a8d468', sun: '#fff0d4', sunPower: 3.6, sunAt: [40, 40], skyLight: '#8fbcf8', groundLight: '#6f9a44', ambient: 0.66, fill: '#a4c4ff', fillPower: 0.24, rim: '#34404c', exposure: 0.96, clouds: 0.45 },
+  plains: { skyTop: '#2f80e4', horizon: '#d6ecff', fog: [60, 200], mist: { color: '#cfe2f1', near: 15, far: 58 }, groundA: '#7fc25a', groundB: '#a8d468', sun: '#fff0d4', sunPower: 3.6, sunAt: [40, 40], skyLight: '#8fbcf8', groundLight: '#6f9a44', ambient: 0.66, fill: '#a4c4ff', fillPower: 0.24, rim: '#34404c', exposure: 0.96, clouds: 0.45, grade: 1 },
   // The desert: hot, low, orange sun.
-  desert: { skyTop: '#4a8ed8', horizon: '#ffe0b8', fog: [60, 200], mist: { color: '#f0d9bd', near: 16, far: 64 }, groundA: '#efcb8f', groundB: '#e0aa70', sun: '#ffe4bd', sunPower: 3.6, sunAt: [70, 38], skyLight: '#a6c4ff', groundLight: '#c79c6c', ambient: 0.68, fill: '#a7b6ff', fillPower: 0.3, rim: '#4a3a30', exposure: 0.95, clouds: 0.3 },
+  desert: { skyTop: '#4a8ed8', horizon: '#ffe0b8', fog: [60, 200], mist: { color: '#f0d9bd', near: 16, far: 64 }, groundA: '#efcb8f', groundB: '#e0aa70', sun: '#ffe4bd', sunPower: 3.6, sunAt: [70, 38], skyLight: '#a6c4ff', groundLight: '#c79c6c', ambient: 0.68, fill: '#a7b6ff', fillPower: 0.3, rim: '#4a3a30', exposure: 0.95, clouds: 0.3, grade: 2 },
   // The snow: a crisp morning with a low pink sun and blue shadows.
-  snow: { skyTop: '#4d86d4', horizon: '#f2e2ec', fog: [55, 190], mist: { color: '#d3e0f3', near: 13, far: 50 }, groundA: '#eef4fb', groundB: '#c7dbef', sun: '#ffdcc2', sunPower: 3.5, sunAt: [30, 22], skyLight: '#7fabf2', groundLight: '#d6e2f2', ambient: 0.7, fill: '#7ea4e6', fillPower: 0.4, rim: '#3c4a64', exposure: 0.93, clouds: 0.38 },
+  snow: { skyTop: '#4d86d4', horizon: '#f2e2ec', fog: [55, 190], mist: { color: '#d3e0f3', near: 13, far: 50 }, groundA: '#eef4fb', groundB: '#c7dbef', sun: '#ffdcc2', sunPower: 3.5, sunAt: [30, 22], skyLight: '#7fabf2', groundLight: '#d6e2f2', ambient: 0.7, fill: '#7ea4e6', fillPower: 0.4, rim: '#3c4a64', exposure: 0.93, clouds: 0.38, grade: 3 },
   // The ruins: dusk, a red sun low across the stones, and a violet sky.
-  ruins: { skyTop: '#3a3a86', horizon: '#ffb08c', fog: [50, 180], mist: { color: '#c9aec4', near: 14, far: 54 }, groundA: '#a7b08c', groundB: '#86929f', sun: '#ffb98a', sunPower: 3.6, sunAt: [100, 21], skyLight: '#8f88e2', groundLight: '#77725a', ambient: 0.96, fill: '#8f98ff', fillPower: 0.45, rim: '#4a3c66', exposure: 1.12, clouds: 0.4 },
+  ruins: { skyTop: '#3a3a86', horizon: '#ffb08c', fog: [50, 180], mist: { color: '#c9aec4', near: 14, far: 54 }, groundA: '#a7b08c', groundB: '#86929f', sun: '#ffb98a', sunPower: 3.6, sunAt: [100, 21], skyLight: '#8f88e2', groundLight: '#77725a', ambient: 0.96, fill: '#8f98ff', fillPower: 0.45, rim: '#4a3c66', exposure: 1.12, clouds: 0.4, grade: 4 },
 };
 
 /** Geometry shared by every figure, made once per scene. */
@@ -292,8 +294,8 @@ export function buildObstacles(obstacles: Obstacle[], heightAt: (x: number, z: n
   }
   // Crags: a great standing rock with a lesser one leaning on it, sunk well into the ground (so it sits on a slope).
   const stone = CRAG[biome === 'city' ? 'plains' : biome];
-  add('crag', pebble(1.6, 3), paint(stone[0], { flatShading: true }), 4.6, [1.45, 4.2, 1.45]);
-  add('crag', pebble(1.3, 2).translate(1.7, 0, 0.6), paint(stone[1], { flatShading: true }), 1.6, [1.25, 2.6, 1.25]);
+  add('crag', pebble(1.6, 3), paint(stone[0]), 4.6, [1.45, 4.2, 1.45]);
+  add('crag', pebble(1.3, 2).translate(1.7, 0, 0.6), paint(stone[1]), 1.6, [1.25, 2.6, 1.25]);
   if (stone[2]) add('crag', pebble(1.25, 2).translate(0, 5.5, 0), paint(stone[2]), 4.6, [1.3, 1.45, 1.3]);
   // A camp's tents: canvas in the army's colour, a pole through the top with a pennant.
   const canvas = add('tent', new THREE.ConeGeometry(2.3, 3.2, 7), paint('#ffffff'), 1.6);
