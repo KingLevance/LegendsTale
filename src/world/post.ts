@@ -9,8 +9,8 @@ import * as THREE from 'three';
 
 /** What's drawn into the glow. */
 export const GLOW_LAYER = 1;
-/** 1 while the glow is being drawn. Faint light (a haze, a soft puff) counts for little there, its strength squared,
-    so only bright cores bloom and a cloud of faint puffs doesn't add up into a ball of glare. */
+/** 1 while the glow is being drawn. Faint light (a haze, a soft puff) counts for little there, its strength
+    cubed, so only bright cores bloom and a cloud of faint puffs doesn't add up into a ball of glare. */
 export const GLOW_PASS = { value: 0 };
 
 const QUAD_VERT = `varying vec2 vUv;
@@ -316,7 +316,7 @@ export function soften(m: THREE.MeshBasicMaterial, ground = false) {
         }
   outgoingLight *= lsEdge;
   diffuseColor.a *= lsEdge;
-  diffuseColor.a *= mix( 1.0, diffuseColor.a, uLsGlowPass );
+  diffuseColor.a *= mix( 1.0, diffuseColor.a * diffuseColor.a, uLsGlowPass );
   #include <opaque_fragment>`,
       );
   };

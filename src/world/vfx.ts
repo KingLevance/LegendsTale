@@ -176,7 +176,7 @@ class ParticleSet {
         varying vec4 vTint;
         void main() {
           float a = texture2D(map, gl_PointCoord).a * vTint.a;
-          a *= mix(1.0, a, uGlowPass);
+          a *= mix(1.0, a * a, uGlowPass);
           if (a < 0.01) discard;
           gl_FragColor = vec4(vTint.rgb, a);
         }`,

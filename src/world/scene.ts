@@ -824,28 +824,28 @@ export class WorldScene {
     const at = () => this.resAt[Math.floor(Math.random() * n)].getWorldPosition(this.tmp);
     // A haze of its colour that clings to it (so a staff or a book glows as one of the forged arms does), and motes
     // that climb off it: more of both with each level, and while it's in use.
-    let due = [0, 20, 34, 52][L] * (busy ? 1.5 : 1) * dt;
+    let due = [0, 16, 24, 32][L] * (busy ? 1.5 : 1) * dt;
     for (; due > 0 && (due >= 1 || Math.random() < due); due--) {
       const q = at();
-      if (Math.random() < 0.4) P.emit({ x: q.x, y: q.y, z: q.z, vy: 0.3, spread: 0.12, life: 0.42, size: 0.55 + 0.3 * L, grow: 1.25, color: this.resColor, alpha: 0.1 + 0.07 * L, drag: 1.5 });
-      else P.emit({ x: q.x, y: q.y, z: q.z, vy: 1 + L * 0.4, spread: 0.35, life: 0.55 + Math.random() * 0.45, size: 0.2 + 0.08 * L, grow: 0.15, color: this.resCore, fadeTo: this.resColor, alpha: 0.95, drag: 1.3 });
+      if (Math.random() < 0.4) P.emit({ x: q.x, y: q.y, z: q.z, vy: 0.3, spread: 0.12, life: 0.42, size: 0.5 + 0.2 * L, grow: 1.25, color: this.resColor, alpha: 0.06 + 0.03 * L, drag: 1.5 });
+      else P.emit({ x: q.x, y: q.y, z: q.z, vy: 1 + L * 0.4, spread: 0.35, life: 0.55 + Math.random() * 0.45, size: 0.18 + 0.05 * L, grow: 0.15, color: this.resCore, fadeTo: this.resColor, alpha: 0.8, drag: 1.3 });
     }
     // From the second, it flares on a beat; from the third, a ring of light goes out along the ground with it.
     this.resBeat -= dt;
     if (L >= 2 && this.resBeat <= 0) {
       this.resBeat = L >= 3 ? 1.4 : 1.1;
       const q = at();
-      P.emit({ x: q.x, y: q.y, z: q.z, life: 0.25, size: 1.3 + 0.5 * L, grow: 1.7, color: this.resCore, fadeTo: this.resColor, alpha: 0.6 });
+      P.emit({ x: q.x, y: q.y, z: q.z, life: 0.25, size: 1 + 0.3 * L, grow: 1.5, color: this.resCore, fadeTo: this.resColor, alpha: 0.4 });
       if (L >= 3) P.ring(x, y + 0.2, z, 30, 5, { life: 0.55, size: 0.5, grow: 0.3, color: this.resCore, fadeTo: this.resColor, alpha: 0.9, drag: 2.4 });
     }
     // And at the third, light climbs off the ground about your feet the whole time.
     if (L >= 3) {
-      let up = 26 * dt;
+      let up = 16 * dt;
       for (; up > 0 && (up >= 1 || Math.random() < up); up--) {
         const a = Math.random() * Math.PI * 2;
         const r = 0.5 + Math.random() * 0.6;
         const haze = Math.random() < 0.25;
-        P.emit({ x: x + Math.sin(a) * r, y: y + 0.1, z: z + Math.cos(a) * r, vy: haze ? 0.8 : 3 + Math.random() * 1.6, spread: 0.1, life: haze ? 0.6 : 0.6, size: haze ? 1.5 : 0.3, grow: haze ? 1.3 : 0.1, color: haze ? this.resColor : this.resCore, fadeTo: this.resColor, alpha: haze ? 0.14 : 0.85, drag: 0.6 });
+        P.emit({ x: x + Math.sin(a) * r, y: y + 0.1, z: z + Math.cos(a) * r, vy: haze ? 0.8 : 3 + Math.random() * 1.6, spread: 0.1, life: haze ? 0.6 : 0.6, size: haze ? 1.5 : 0.3, grow: haze ? 1.3 : 0.1, color: haze ? this.resColor : this.resCore, fadeTo: this.resColor, alpha: haze ? 0.07 : 0.7, drag: 0.6 });
       }
     }
   }
@@ -1972,8 +1972,8 @@ export class WorldScene {
         const m = ch.tip.material as THREE.MeshBasicMaterial;
         m.color.copy(this.tipColor).lerp(hs.castColor, hs.castGlow);
         (ch.tipHalo.material as THREE.MeshBasicMaterial).color.copy(m.color);
-        ch.tipHalo.scale.setScalar(1 + Math.sin(this.clock * 5) * 0.12 + hs.castGlow * 1.6 + this.resonance * 0.22);
-        (ch.tipHalo.material as THREE.MeshBasicMaterial).opacity = 0.3 + hs.castGlow * 0.4 + this.resonance * 0.06;
+        ch.tipHalo.scale.setScalar(1 + Math.sin(this.clock * 5) * 0.12 + hs.castGlow * 1.6 + this.resonance * 0.1);
+        (ch.tipHalo.material as THREE.MeshBasicMaterial).opacity = 0.3 + hs.castGlow * 0.4 + this.resonance * 0.02;
         if (dt > 0 && Math.random() < dt * 8) {
           ch.tip.getWorldPosition(this.tmp);
           this.particles.emit({ x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, vy: 0.8, spread: 0.3, life: 0.6, size: 0.18, color: '#ffffff', fadeTo: m.color, drag: 1 });
