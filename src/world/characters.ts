@@ -726,7 +726,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   let lifted = 0;
   // What the clips leave out: lean, follow-through, breath, and a spine that takes knocks.
   const loose = new Loose(body, opts.seed ?? 0);
-  // (No two quite in step, nor quite the same pace.)
+  // How far a stride carries it: the paces above were matched to legs half as long again as the models' own, and
+  // longer legs cover more ground a step (played at the old pace, the feet skate backward under it).
+  const reach = (opts.scale ?? 1) * (proportions().legs / 1.5);
+  // (Standing about, no two quite in step nor at quite the same pace; on the move, the pace is the ground's.)
   const pace = 0.94 + 0.12 * (((((opts.seed ?? 0) * 0.618) % 1) + 1) % 1);
   const tick = (dt: number) => {
     if (stretch) stretch.hips.position.y -= lifted;
@@ -767,13 +770,13 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       else if (how?.dir && speed > 0.4) {
         // (Facing one way and going another: a shuffle, whatever the pace.)
         clip = how.dir === 'back' ? 'Walking_Backwards' : how.dir === 'left' ? 'Running_Strafe_Left' : 'Running_Strafe_Right';
-        rate = Math.min(1.4, Math.max(0.55, speed / (how.dir === 'back' ? BASE_SPEED.walk : BASE_SPEED.run * 0.6) / (opts.scale ?? 1)));
+        rate = Math.min(1.4, Math.max(0.55, speed / (how.dir === 'back' ? BASE_SPEED.walk : BASE_SPEED.run * 0.6) / reach));
       } else if (speed > 3.2) {
         clip = 'Running_A';
-        rate = pace * Math.min(1.6, Math.max(0.7, speed / BASE_SPEED.run / (opts.scale ?? 1)));
+        rate = Math.min(1.6, Math.max(0.7, speed / BASE_SPEED.run / reach));
       } else if (speed > 0.4) {
         clip = 'Walking_A';
-        rate = pace * Math.min(1.5, Math.max(0.6, speed / BASE_SPEED.walk / (opts.scale ?? 1)));
+        rate = Math.min(1.5, Math.max(0.6, speed / BASE_SPEED.walk / reach));
       }
       base = clip;
       baseSpeed = rate;

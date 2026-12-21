@@ -152,7 +152,8 @@ export class Loose {
     const fwd = this.vx * sin + this.vz * cos;
     const speed = Math.hypot(this.vx, this.vz);
     // Leaning: into the run and into the turn, and against a sudden stop.
-    const wantPitch = still ? 0 : clamp(0.014 * fwd + 0.012 * this.fwdAcc, -0.12, 0.17);
+    // (The run clip leans already: only a touch more for speed, the rest for a change of pace.)
+    const wantPitch = still ? 0 : clamp(0.005 * fwd + 0.012 * this.fwdAcc, -0.1, 0.1);
     const wantRoll = still ? 0 : clamp(-0.022 * this.turn * Math.min(speed, 8), -0.2, 0.2);
     const kl = 1 - Math.exp(-7 * dt);
     this.pitch += (wantPitch - this.pitch) * kl;
