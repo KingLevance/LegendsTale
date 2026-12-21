@@ -629,8 +629,8 @@ defineMove('bloodeclipse', 'Blood Eclipse', bloodeclipse, 12.3, 18, 8);
  * Rend Reality (a spell), cut to its reference clip's timing. A cut is left hanging in the air ahead. Two demon hands
  * push out through it from the other side, hook its lips and pull it open, and it tears wide on a black sun. Then
  * the world is gone: another one, closed all round, the black sun over a still black sea under a burning sky, the
- * caster standing on the water and those caught standing far off on the horizon, coming apart into red one by one. The caster walks out over the water
- * toward the sun's reflection, and the world tears back in round them and the rip closes to a line and is gone.
+ * caster standing on the water and those caught standing far off on the horizon, coming apart into red one by one. The caster stands still on the water
+ * facing the sun's reflection, and the world tears back in round them and the rip closes to a line and is gone.
  */
 function riftrend() {
   const c = st.c;
@@ -663,9 +663,9 @@ function riftrend() {
   if (t > 0.25 && t < c.dur - 0.4) apart();
   blaze(1);
   slow(0.03);
-  // The caster: a cut; stood with a hand out while the hands pull; still on the water; walking out over it.
-  const walk = t < R8 ? 0 : 1.9 * (Math.min(t, R9) - R8);
-  stand(X(walk), Z(walk), c.yaw, away ? RY - ground(X(walk), Z(walk)) : 0);
+  // The caster: a cut; stood with a hand out while the hands pull; then still on the water, where they stood (the move
+  // never carries them anywhere: they come back to the very spot they left).
+  stand(c.px, c.pz, c.yaw, away ? RY - ground(c.px, c.pz) : 0);
   const px = st.p.x;
   const pz = st.p.z;
   const g = away ? RY : ground(px, pz);
@@ -758,7 +758,7 @@ function riftrend() {
   }
   if (on(R7)) floor('ripples', X(9), Z(9), 3, 1.4, { y: RY + 0.06, color: BLOOD, grow: 3, hot: 0.9 });
   if (on(R8)) {
-    act('Walking_A', R9 - R8, true);
+    act('2H_Melee_Idle', R9 - R8, true);
     sound('shimmer', px, pz, 90, 0.8);
   }
   // Those caught: far off on the horizon in a line; then, one by one, gone into red.
