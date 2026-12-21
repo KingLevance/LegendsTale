@@ -326,6 +326,8 @@ interface UnitView {
       cheer; how many times it has been struck; and where it has got to in being knocked flat (0 on its feet, 1 down,
       2 getting up). */
   blows: number;
+  /** The way it's shown facing: it turns to where the sim has it facing over a moment, not in a frame. */
+  yaw: number;
   brace: number;
   dodge: number;
   cheer: number;
@@ -451,7 +453,7 @@ export class WorldScene {
   private glows: Glow[] = [];
   private geo = figureGeometry();
   private hero!: Body;
-  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false };
+  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
   private weaponShown = true;
@@ -1172,7 +1174,7 @@ export class WorldScene {
         if (!root.userData.rest) update();
       };
     }
-    return { body, fresh: true, state: '', flash: 0, deadFor: 0, frameSkip: seed % 3, pendingDt: 0, swings: 0, guard: 0, blows: 0, brace: 0, dodge: 0, cheer: 0, hits: 0, floored: 0, strikeAt: -9, tipAt: -9, size: body.root.scale.x };
+    return { body, fresh: true, state: '', flash: 0, deadFor: 0, frameSkip: seed % 3, pendingDt: 0, swings: 0, guard: 0, blows: 0, yaw: NaN, brace: 0, dodge: 0, cheer: 0, hits: 0, floored: 0, strikeAt: -9, tipAt: -9, size: body.root.scale.x };
   }
 
   /** A battle: every figure it will need near you made now, while the loading screen is up, and the far ranks' poses
@@ -1867,7 +1869,10 @@ export class WorldScene {
     const waiting = tr?.kind === 'drop' && tr.intro !== undefined && tr.intro < INTRO_TIME;
     h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden;
     h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0), p.z);
-    h.root.rotation.y = p.yaw + fade * fade * 5;
+    // (Turning takes a moment, not a frame, unless a script or a journey has you.)
+    if (cut || tr || Number.isNaN(hs.yaw)) hs.yaw = p.yaw;
+    else hs.yaw += Math.atan2(Math.sin(p.yaw - hs.yaw), Math.cos(p.yaw - hs.yaw)) * (1 - Math.exp(-20 * dt));
+    h.root.rotation.y = hs.yaw + fade * fade * 5;
     const shrink = tr?.kind === 'out' ? 1 - 0.92 * tr.amount * tr.amount : 1;
     if (tr?.kind === 'land' && hs.travel === 'drop') {
       hs.squash = 1;
@@ -1894,7 +1899,7 @@ export class WorldScene {
       h.root.position.x -= this.tmp.x;
       h.root.position.y += mid - this.tmp.y;
       h.root.position.z -= this.tmp.z;
-    } else if (h.root.rotation.order !== 'XYZ') h.root.rotation.set(0, p.yaw, 0, 'XYZ');
+    } else if (h.root.rotation.order !== 'XYZ') h.root.rotation.set(0, hs.yaw, 0, 'XYZ');
     if (tr?.kind !== 'drop') hs.slam = false;
     const down = p.down > 0;
     const ch = h.ch;
@@ -1911,6 +1916,7 @@ export class WorldScene {
       if (down && !hs.down) {
         if (tr?.kind === 'up') ch.whole('Hit_A', 0.35);
         else ch.whole('Death_A', 0.8, true);
+        ch.jolt(-1.6);
       } else if (!down && hs.down) ch.release();
       else if (!down) {
         if (p.casts !== hs.casts) {
@@ -1918,6 +1924,11 @@ export class WorldScene {
           if (c.whole) ch.whole(c.clip, c.time, false, c.from);
           else ch.gesture(c.clip, c.time, { from: c.from, then: c.then });
           if (c.kick !== undefined) ch.kick(c.kick);
+          // The weight goes into it: a blow is drawn back and driven through, a shot kicks back, a spell is thrown
+          // from the chest.
+          if (c.clip.includes('Melee')) ch.push(c.time * 0.4, c.whole ? 1 : 0.7);
+          else if (c.clip.includes('Ranged')) ch.jolt(-0.35);
+          else ch.jolt(0.4);
           const el = SPELLS[p.castWhat as keyof typeof SPELLS]?.element;
           hs.castColor.set(el ? SHOT_COLOR[el] : this.tipColor);
           hs.castGlow = 1;
@@ -1928,6 +1939,10 @@ export class WorldScene {
         } else if (p.deflects !== hs.deflects && !ch.busy()) ch.gesture('Block', 0.3);
         else if (p.blinkCd > hs.blinkCd + 0.5) ch.whole('Dodge_Forward', 0.35);
         else if (p.flash > hs.flash + 0.05 && !ch.busy()) ch.gesture('Hit_A', 0.4);
+        if (p.flash > hs.flash + 0.05) ch.jolt(-0.9, Math.random() - 0.5);
+        // (Down out of the air: the weight drops into the knees and the spine.)
+        if (p.onGround && hs.air) ch.jolt(0.7);
+        hs.air = !p.onGround;
         ch.locomote(p.speed, !p.onGround);
       }
       ch.update(dt);
@@ -2236,7 +2251,10 @@ export class WorldScene {
       const gone = !ch || v.deadFor > 3.2;
       body.root.visible = !gone;
       if (ch && !gone) {
-        if (v.state !== 'dead') ch.whole(u.uid % 2 ? 'Death_B' : 'Death_A', 0.8, true);
+        if (v.state !== 'dead') {
+          ch.whole(u.uid % 2 ? 'Death_B' : 'Death_A', 0.8, true);
+          ch.jolt(-1.6, u.uid % 2 ? 0.5 : -0.5);
+        }
         // (Thrown by a special move, they fly before they lie.)
         body.root.position.set(u.x, u.y - Math.max(0, v.deadFor - 2.2) * 1.2 * u.def.scale, u.z);
         body.root.rotation.x = u.air > 0 ? -Math.min(1.2, u.air * 0.25) : 0;
@@ -2248,7 +2266,10 @@ export class WorldScene {
     }
     body.root.visible = true;
     body.root.position.set(u.x, u.y, u.z);
-    body.root.rotation.y = u.yaw;
+    // (Turning takes a moment, not a frame; caught up in a special move, it faces as the script says.)
+    if (caught || cutting || v.fresh || Number.isNaN(v.yaw)) v.yaw = u.yaw;
+    else v.yaw += Math.atan2(Math.sin(u.yaw - v.yaw), Math.cos(u.yaw - v.yaw)) * (1 - Math.exp(-13 * dt));
+    body.root.rotation.y = v.yaw;
     body.root.rotation.x = 0;
     body.root.scale.setScalar(v.size);
     if (caught) this.poseCaught(u, v, caught);
@@ -2290,6 +2311,7 @@ export class WorldScene {
       } else if (u.guard > v.guard + 0.05) {
         // Caught it: the blow lands on shield (or blade), and a clang of sparks where it met.
         ch.whole('Block_Hit', 0.4);
+        ch.jolt(-0.6);
         if (dt > 0 && dist < 40) this.clash(u, true);
       } else if (u.dodge > 0 && v.dodge <= 0) {
         // A hop out of the way: back, or to one side, as it's going.
@@ -2299,6 +2321,8 @@ export class WorldScene {
       } else if (u.flash > v.flash + 0.05 && u.state !== 'windup') {
         // Struck: rocked back (not the same way every time).
         ch.whole(v.hits++ % 2 ? 'Hit_B' : 'Hit_A', 0.35);
+        // (Rocked by it, not only shown the clip of it: the spine takes the knock and settles.)
+        ch.jolt(-1.1, v.hits % 2 ? 0.6 : -0.6);
         if (dt > 0 && dist < 40) this.clash(u, false);
       } else if (u.brace > 0 && v.brace <= 0 && !swinging) {
         // Sees it coming: guard up, and held there until it lands. (Once his own blow has gone through, not before.)

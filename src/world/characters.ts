@@ -3,6 +3,7 @@
    its hand. Its animation runs in two halves: the legs keep walking or running while the arms cast or swing, so the
    mage can fire on the move. */
 import * as THREE from 'three';
+import { Loose } from './loose';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -406,6 +407,10 @@ export interface Character {
   /** The right hand's slot (what it holds lies along its y): for a trail off a swung blade. */
   hand?: THREE.Object3D;
   release(): void;
+  /** A knock to the spine (it rocks and settles): `k` > 0 forward, < 0 back; `side` > 0 to its right. */
+  jolt(k: number, side?: number): void;
+  /** Its weight into a blow of its own landing this long from now: drawn back, then driven through. */
+  push(windup: number, k?: number): void;
   /** True while a gesture or whole-body move is playing. */
   busy(): boolean;
   update(dt: number): void;
@@ -716,6 +721,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const stance = kind === 'mage' && opts.weapon ? STANCE[opts.weapon] : undefined;
   // The clips set the hips' height each frame (or leave it): take off our lift, let them, then put it back.
   let lifted = 0;
+  // What the clips leave out: lean, follow-through, breath, and a spine that takes knocks.
+  const loose = new Loose(body, opts.seed ?? 0);
+  // (No two quite in step, nor quite the same pace.)
+  const pace = 0.94 + 0.12 * (((((opts.seed ?? 0) * 0.618) % 1) + 1) % 1);
   const tick = (dt: number) => {
     if (stretch) stretch.hips.position.y -= lifted;
     upper.pace();
@@ -750,7 +759,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     hand: right,
     locomote(speed, airborne, how) {
       let clip = how?.idle && upper.has(how.idle) ? how.idle : stance?.idle ?? 'Idle';
-      let rate = 1;
+      let rate = pace;
       if (airborne) clip = 'Jump_Idle';
       else if (how?.dir && speed > 0.4) {
         // (Facing one way and going another: a shuffle, whatever the pace.)
@@ -758,21 +767,21 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         rate = Math.min(1.4, Math.max(0.55, speed / (how.dir === 'back' ? BASE_SPEED.walk : BASE_SPEED.run * 0.6) / (opts.scale ?? 1)));
       } else if (speed > 3.2) {
         clip = 'Running_A';
-        rate = Math.min(1.6, Math.max(0.7, speed / BASE_SPEED.run / (opts.scale ?? 1)));
+        rate = pace * Math.min(1.6, Math.max(0.7, speed / BASE_SPEED.run / (opts.scale ?? 1)));
       } else if (speed > 0.4) {
         clip = 'Walking_A';
-        rate = Math.min(1.5, Math.max(0.6, speed / BASE_SPEED.walk / (opts.scale ?? 1)));
+        rate = pace * Math.min(1.5, Math.max(0.6, speed / BASE_SPEED.walk / (opts.scale ?? 1)));
       }
       base = clip;
       baseSpeed = rate;
-      if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate });
+      if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate, fade: 0.26 });
       if (upper.busy <= 0 && !upper.held) {
         // A long weapon is carried in both hands while the legs run under it; anything else swings with the stride.
         if ((airborne ? stance?.air : stance?.carry) && upper.has(stance!.idle)) upper.play(stance!.idle, { loop: true, fade: 0.25 });
         else {
           // Back in step with the legs.
           const resync = upper.curName !== clip;
-          upper.play(clip, { loop: true, speed: rate, at: resync ? lower.time() : undefined });
+          upper.play(clip, { loop: true, speed: rate, fade: 0.26, at: resync ? lower.time() : undefined });
         }
       }
     },
@@ -808,6 +817,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         l.busy = total;
         l.held = false;
       }
+      loose.swing(windup, wholeBody ? 1 : 0.6);
       return total;
     },
     release() {
@@ -817,6 +827,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       lower.play(base || 'Idle', { loop: true, speed: baseSpeed, fade: 0.3 });
       upper.play(base || 'Idle', { loop: true, speed: baseSpeed, fade: 0.3, at: lower.time() });
+    },
+    jolt(k, side = 0) {
+      loose.jolt(k, side);
+    },
+    push(windup, k = 1) {
+      loose.swing(windup, k);
     },
     busy() {
       return upper.busy > 0 || lower.busy > 0 || lower.held;
@@ -837,6 +853,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         if (u >= 1) stabFor = 0;
       }
       tick(dt);
+      loose.update(dt, root, lower.held);
       if (bowHold) {
         // (Turned upright in the hand as it comes up to shoot, and level again as it's lowered.)
         const up = upper.curName.startsWith('Ranged_Bow') && (upper.busy > 0 || lower.held);
