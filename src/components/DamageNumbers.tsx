@@ -4,6 +4,7 @@
    each then rises and fades on its own. */
 import React, { memo, useCallback, useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { thump } from '../ui/haptics';
 import type { ScreenPop, WorldRuntime } from '../world/runtime';
 
 const ELEMENT: Record<string, string> = { fire: '#ffb347', frost: '#9be8ff', storm: '#fff06b', arcane: '#dcb8ff', light: '#fff4c2', dark: '#c79bff' };
@@ -17,6 +18,7 @@ interface Shown extends ScreenPop {
 }
 
 let next = 1;
+let buzzed = 0;
 
 export function DamageNumbers({ runtime }: { runtime: WorldRuntime }) {
   const [shown, setShown] = useState<Shown[]>([]);
@@ -25,6 +27,15 @@ export function DamageNumbers({ runtime }: { runtime: WorldRuntime }) {
       const fresh = runtime.takePops();
       // (During a special move too: each foe's blows add up to one number, so a flurry shows as one per foe.)
       if (!fresh.length) return;
+      // Felt in the hand as well: a knock for a blow landed, a harder one for a kill (no oftener than ten a second).
+      const now = Date.now();
+      if (now - buzzed > 100) {
+        const kill = fresh.some((p) => p.kind === 'kill');
+        if (kill || fresh.some((p) => p.kind === 'dealt')) {
+          buzzed = now;
+          thump(kill);
+        }
+      }
       setShown((list) => {
         const more = fresh.map((p) => ({ ...p, id: next++, dx: (Math.random() - 0.5) * 36 }));
         const all = [...list, ...more];
@@ -55,7 +66,7 @@ const PopText = memo(function PopText({ pop, onDone }: { pop: Shown; onDone: (id
   const soak = pop.kind === 'soak';
   const kill = pop.kind === 'kill';
   // Bigger the harder the hit: about 20 points for a scratch, up to 40 for a meteor.
-  const size = taken ? 26 : soak ? 20 : Math.min(40, 20 + Math.log10(Math.max(1, pop.amount)) * 7) + (kill ? 5 : 0);
+  const size = taken ? 26 : soak ? 20 : Math.min(46, 22 + Math.log10(Math.max(1, pop.amount)) * 8) + (kill ? 8 : 0);
   const color = taken ? '#ff4b4b' : soak ? '#8fd0ff' : kill ? '#ffffff' : ELEMENT[pop.element] ?? '#ffffff';
   const text = taken ? `-${pop.amount}` : soak ? `(${pop.amount})` : `${pop.amount}`;
   const rise = taken ? -60 : -52;
@@ -74,7 +85,7 @@ const PopText = memo(function PopText({ pop, onDone }: { pop: Shown; onDone: (id
             { translateY: k.interpolate({ inputRange: [0, 1], outputRange: [0, rise] }) },
             { translateX: k.interpolate({ inputRange: [0, 1], outputRange: [0, pop.dx * 0.6] }) },
             // A pop: in big, settle, then shrink a little as it fades.
-            { scale: k.interpolate({ inputRange: [0, 0.1, 0.25, 1], outputRange: [0.4, kill ? 1.6 : 1.35, 1, 0.85] }) },
+            { scale: k.interpolate({ inputRange: [0, 0.1, 0.25, 1], outputRange: [0.4, kill ? 2.1 : 1.7, 1, 0.85] }) },
           ],
         },
       ]}

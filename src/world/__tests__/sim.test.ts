@@ -423,13 +423,16 @@ describe('the mana sword', () => {
 
   it('lights up when you swing, cuts down a foe in reach, and dashes in to one a few steps off', () => {
     const { sim, foe } = duel();
-    Object.assign(foe, { z: sim.player.z - 5 });
+    const from = sim.player.z;
+    Object.assign(foe, { z: from - 5 });
     const input = makeInput();
     input.cast = true;
     run(sim, input, 3, bladeStats, blade);
     expect(sim.player.lit).toBe(true);
     expect(foe.state).toBe('dead');
-    expect(Math.hypot(sim.player.x - foe.x, sim.player.z - foe.z)).toBeLessThan(3.5);
+    // (You closed on them: the body itself is thrown back by the blow that fells it.)
+    expect(from - sim.player.z).toBeGreaterThan(1.5);
+    expect(Math.hypot(sim.player.x - foe.x, sim.player.z - foe.z)).toBeLessThan(8);
   });
 
   it('drinks mana while lit, goes out when you run dry, and mana only comes back once it is out', () => {

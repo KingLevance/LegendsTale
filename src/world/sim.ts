@@ -440,6 +440,8 @@ export interface Sim {
       great blow has just landed. */
   acts?: Act[];
   hitstop?: number;
+  /** When (by `clock`) a blow of yours last made the world catch (so a flurry doesn't hold it still). */
+  punchAt?: number;
 }
 
 function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
@@ -855,10 +857,11 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     }
   }
   if (u.hp <= 0 && duelling(sim, u)) u.hp = 1; // (the fight the opening shot is about doesn't end before it's seen)
+  if (fromPlayer && u.team === 1 && amount > 0 && !tick && !sim.cut) punchy(sim, u, Math.min(amount, u.hp + amount));
   // The harm you do fills your special move's meter (not the move's own, though).
   if (fromPlayer && u.team === 1) sim.menace += Math.min(amount, u.hp + amount) / u.maxHp;
   if (fromPlayer && u.team === 1 && !sim.cut) sim.player.surge = Math.min(1, sim.player.surge + Math.min(amount, u.hp + amount) * surgeRate + (u.hp <= 0 ? SURGE_KILL : 0));
-  u.flash = 0.18;
+  u.flash = fromPlayer ? 0.26 : 0.18;
   if (element === 'frost') u.slow = 3.5;
   if (element === 'fire') {
     u.burn = 3;
@@ -882,6 +885,42 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     const kind: Pickup['kind'] = roll < 0.5 ? 'gold' : roll < 0.75 ? 'mana' : roll < 0.9 ? 'health' : 'gold';
     if (roll < 0.9 || fromPlayer) sim.pickups.push({ id: sim.nextId++, kind, x: u.x, y: u.y, z: u.z, amount: kind === 'gold' ? Math.round(u.def.bounty * b.contract.tier * (0.6 + sim.random() * 0.8)) : 1, life: 25 });
   }
+}
+
+/** A blow of yours is felt: the one struck is knocked back a step, the lens jolts, and for an instant the world
+    catches (the harder the blow against what they had, the more of each). One that fells them throws the body off its
+    feet, with a burst and a crack. */
+function punchy(sim: Sim, u: Unit, real: number) {
+  const p = sim.player;
+  const share = Math.min(1, real / u.maxHp);
+  const dead = u.hp <= 0;
+  const dx = u.x - p.x;
+  const dz = u.z - p.z;
+  const d = Math.hypot(dx, dz) || 1;
+  const light = u.def.kind === 'boss' ? 0 : u.def.kind === 'brute' ? 0.4 : 1;
+  const f = sim.feel;
+  f.shake = Math.max(f.shake, dead ? 0.5 : 0.12 + 0.35 * share);
+  f.punch = Math.max(f.punch, dead ? 0.35 : 0.3 * share);
+  // (No oftener than eight times a second: a storm of small hits mustn't run the fight in slow motion.)
+  const now = sim.clock ?? 0;
+  if (now - (sim.punchAt ?? -1) > 0.12) {
+    sim.punchAt = now;
+    sim.hitstop = Math.max(sim.hitstop ?? 0, dead ? 0.07 : 0.02 + 0.04 * share);
+  }
+  if (!light || duelling(sim, u)) return;
+  if (dead) {
+    // Off their feet and away from you.
+    u.vy = 6.5 + 3 * share;
+    u.hang = 0;
+    u.kvx = (dx / d) * 6 * light;
+    u.kvz = (dz / d) * 6 * light;
+    u.air = Math.max(u.y - sim.arena.heightAt(u.x, u.z), 0.01);
+    const y = u.y + u.def.scale * 1.1;
+    sim.cues.push({ type: 'card', card: { book: 'hit', x: u.x, y, z: u.z, size: 2.6 * u.def.scale, life: 0.3, color: '#ffffff', hot: 1, rot: real } });
+    sim.cues.push({ type: 'card', card: { tile: 'spikes', x: u.x, y, z: u.z, size: 1.3 * u.def.scale, grow: 2.4, life: 0.2, color: '#ffe9a8', hot: 1, rot: real * 2 } });
+    sim.cues.push({ type: 'sparks', x: u.x, y, z: u.z, count: 14, speed: 8, emit: { life: 0.5, size: 0.26, color: '#ffffff', fadeTo: '#ffb040', gravity: 9, drag: 2 }, ring: false });
+    sim.cues.push({ type: 'sound', id: 'hit_heavy', x: u.x, z: u.z, reach: 40, vol: 0.7 });
+  } else if (u.air === 0) moveBody(sim.arena, u, (dx / d) * (0.18 + 0.6 * share) * light, (dz / d) * (0.18 + 0.6 * share) * light, 0.45 * u.def.scale);
 }
 
 /** What your side's reserves pay when you fall on a front, the `nth` time (from 1). */
@@ -1708,8 +1747,16 @@ function landSwing(sim: Sim, stats: BattleStats) {
     return d < r + 0.6 || Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / (d || 1)))) <= sw.arc;
   };
   const damage = stats.power * sw.damage;
+  let cut = 0;
   for (const u of sim.units) {
     if (u.team !== 1 || u.state === 'dead' || !inArc(u.x, u.z, u.def.scale * 0.5)) continue;
+    if (cut++ < 6) {
+      // The cut seen on them: a slash of light across the chest, and sparks.
+      const y = u.y + u.def.scale * 1.1;
+      sim.cues.push({ type: 'card', card: { tile: 'crescent', x: u.x, y, z: u.z, size: 2.6 * u.def.scale, grow: 1.4, life: 0.22, color: '#ffffff', hot: 1, rot: sim.nextId * 1.7 + cut } });
+      sim.cues.push({ type: 'card', card: { book: 'hit', x: u.x, y, z: u.z, size: 1.8 * u.def.scale, life: 0.26, color: '#ffffff', hot: 0.9, rot: cut * 2.1 } });
+      sim.cues.push({ type: 'sparks', x: u.x, y, z: u.z, count: 7, speed: 7, emit: { life: 0.3, size: 0.2, color: '#ffffff', fadeTo: '#9fe8ff', drag: 4 }, ring: false });
+    }
     damageUnit(sim, u, damage, true, 'arcane');
     if (sw.arc > 3 && u.def.kind !== 'boss' && (u.state as UnitState) !== 'dead') {
       // The spinning cut throws them back.
@@ -1718,6 +1765,7 @@ function landSwing(sim: Sim, stats: BattleStats) {
     }
   }
   for (const o of sim.arena.obstacles) if (!o.broken && inArc(o.x, o.z, o.r)) damageObstacle(sim, o, damage * 1.5, p.x, p.z);
+  if (cut) sim.cues.push({ type: 'sound', id: sw.arc > 3 ? 'hit_heavy' : 'hit', x: p.x, z: p.z, reach: 40, vol: 0.9 });
 }
 
 /** A portal wakes up while someone's travelling by it, and (once they're through) fades away. */
