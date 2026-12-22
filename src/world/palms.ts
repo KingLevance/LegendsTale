@@ -72,7 +72,7 @@ const K2 = 9.95; // over, and still
 const DUR = 11.4;
 
 /**
- * Hundredfold Palms. Crouched in a blaze of blue; the light goes out of the world, the hands go round, and they sink
+ * Hundredfold Palms. Crouched, blue fire about their feet; the light goes out of the world, the hands go round, and they sink
  * into a stance with one hand to the ground; a leap in, and the first palm holds. Four, seen from beside the foe; the
  * foe doubled over, eight as they sweep by; sixteen from down low, one side and then the other, until he's off his
  * feet; thirty-two while he's in the air, driven down, and up again, and struck away. Then the last, drawn back
@@ -371,29 +371,16 @@ function hundredpalms() {
     ribbon(slot, px, y, pz, px + Math.sin(a) * r, y + tipped * Math.sin(a - c.yaw), pz + Math.cos(a) * r, -span * 0.85 * (1 - 0.5 * k), 0.26, 0.85 * (1 - k * k), color, 0, 1, 0);
   };
 
-  // ---- 0: a blaze of blue about them, crouched. The light goes; it sinks to embers, and the hands go round.
+  // ---- 0: blue fire low about their feet, crouched. The light goes, and the hands go round.
   if (on(0)) {
     act('Idle', DUR, true);
     sound('charge', px, pz, 90, 1);
     sound('cast_light', px, pz, 90, 1);
     shock(px, pz, 6, 0.4, 0, PALM, 'ring');
   }
-  if (t < 0.62) {
-    const k = 1 - seg(0.3, 0.62);
-    if (Math.floor(t * 40) !== Math.floor((t - st.dt) * 40)) {
-      const i = Math.floor(t * 40);
-      for (let n = 0; n < 4; n++) {
-        const a = i * 2.4 + n * 2.1;
-        const r = 0.3 + rnd(i, n + 9) * 0.7;
-        card({ book: 'fire', loop: 30, phase: Math.floor(rnd(i, n + 20) * 30), x: px + Math.sin(a) * r, y: gp, z: pz + Math.cos(a) * r, size: 1 + rnd(i, n + 30) * 0.8, tall: 1.7 + 1.1 * k, life: 0.24, face: 'stand', color: PALM, hot: 0.55, alpha: 0.75 * k + 0.1 });
-      }
-      card({ tile: 'light', x: px, y: gp + 1, z: pz, size: 4.5, life: 0.12, color: PALM, hot: 0.4, alpha: 0.5 * k });
-    }
-    light(px, gp + 1, pz, 4 * k, 9, 0.08, PALM);
-  }
-  // (What's left of the blaze keeps to the ground, low about the feet, embers skimming out from it. It had been motes
-  // hanging in the air all round the body, which read as stray balls.)
-  if (t > 0.4 && t < A3 && Math.floor(t * 20) !== Math.floor((t - st.dt) * 20)) {
+  if (t < 0.62) light(px, gp + 0.4, pz, 2.5 * (1 - seg(0.3, 0.62)), 6, 0.08, PALM);
+  // (The fire keeps to the ground, low about the feet, embers skimming out from it: nothing up round the body.)
+  if (t < A3 && Math.floor(t * 20) !== Math.floor((t - st.dt) * 20)) {
     const i = Math.floor(t * 20);
     for (let n = 0; n < 3; n++) {
       const a = i * 2.4 + n * 2.1;
