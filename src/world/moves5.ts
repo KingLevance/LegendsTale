@@ -3,7 +3,7 @@
    and Heavenpiercer (the Dawnstring Bow), in which one arrow opens three rings in the sky and a second is sent
    through them. See moves.ts for how a move reads. */
 import { act, apart, scorch,
-  beside, beats, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
+  beside, beats, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
 import { boom, defineMove, gy, hitFx, shock, wham } from './moves';
 import { fires, floor } from './spells';
 
@@ -179,11 +179,21 @@ function colossus() {
   }
   if (on(K4)) sound('rumble', tx0, tz0, 150, 1);
   // 3.33: its one eye opens.
-  if (t > K5 + 0.4 && t < K9) {
-    const a = easeOut(seg(K5 + 0.4, K5 + 0.9)) * (0.55 + 0.1 * Math.sin(t * 11));
-    // A thread of its gaze from each eye.
-    eyes.forEach((e, i) => propTo(i ? 13 : 11, 'beam', e.x, e.y, e.z, fx, fy, fz, 0.16, a, RED));
-    light(fx, fy, fz, 2.5 * a, 10, 0.08, RED);
+  if (t > K6 && t < KL) {
+    const a = easeOut(seg(K6, K6 + 0.5)) * (0.55 + 0.1 * Math.sin(t * 11)) * (1 - seg(KL - 0.1, KL));
+    // Its gaze holds every one of them: a thread to each, from one eye and the other by turns (a thicker one from each to
+    // the nearest the middle), each caught a moment after the last.
+    each((v, i) => {
+      const k = seg(K6 + i * 0.05, K6 + 0.25 + i * 0.05);
+      if (k <= 0) return;
+      const e = eyes[i % 2];
+      const y = midY(v);
+      const beam = propTo(16 + i, 'beam', e.x, e.y, e.z, lerp(e.x, v.x, k), lerp(e.y, y, k), lerp(e.z, v.z, k), i < 2 ? 0.16 : 0.1, a, RED);
+      beam.m = i > 1 ? 1 : 0.3; // (no light of its own on the caster, who stands right over its eyes)
+    });
+    // (One alone is held by both.)
+    if (st.c.victims.length === 1) propTo(17, 'beam', eyes[1].x, eyes[1].y, eyes[1].z, st.c.victims[0].x, midY(st.c.victims[0]), st.c.victims[0].z, 0.16, a, RED).m = 0.3;
+    light(fx, fy + 1, fz, 2.5 * a, 10, 0.08, RED);
   }
   if (on(K5)) sound('portal_open', eyeX, eyeZ, 140, 1);
   // 4.33: the caster on the brow, a hand raised.
@@ -311,10 +321,13 @@ function colossus() {
     camAt(eyeX + sx * 6.5 + qx * 1.2, eyeY + 0.2, eyeZ + cz * 6.5 + qz * 1.2, eyeX, eyeY, eyeZ, -4);
   } else if (t < 6.0) {
     camAt(px + sx * 1.8 + qx * 0.5, up(0.75), pz + cz * 1.8 + qz * 0.5, px, up(0.72), pz, -18);
+    key(4.5, '#ffe0d0');
   } else if (t < K7) {
     camAt(px + sx * 5 + qx * 3, up(1.2), pz + cz * 5 + qz * 3, px, up(0.6), pz, -8);
+    key(4.5, '#ffe0d0');
   } else if (t < KH + 0.6) {
-    // One shot from the charging to the fist, never cut: before the titan as the light grows; round to its side as the
+    // One shot from the charging to the fist, never cut: before the titan and to its side as the light grows, with the
+    // foes it holds in sight; round to its side as the
     // blast flies, so it's seen to leave the hands and to land; and across to them, low, as the fist comes down.
     const w = sm(seg(K9 - 0.7, KL));
     const w2 = sm(seg(K11 - 0.3, KS));
@@ -322,12 +335,12 @@ function colossus() {
     const off = span * 0.6 + 14;
     const blend = (p0: number, p1: number, p2: number) => lerp(lerp(p0, p1, w), p2, w2);
     camAt(
-      blend(tx0 + sx * 22 - qx * 11, (tx0 + fx) / 2 - qx * off, fx - qx * 34 - sx * 6),
+      blend(tx0 + sx * 24 - qx * 18, (tx0 + fx) / 2 - qx * off, fx - qx * 34 - sx * 6),
       blend(g0 + 9, g0 + 9, gF + 5),
-      blend(tz0 + cz * 22 - qz * 11, (tz0 + fz) / 2 - qz * off, fz - qz * 34 - cz * 6),
-      blend(tx0, (tx0 + fx) / 2, fx),
-      blend(g0 + R * 0.6, lerp(g0 + R * 0.6, fy, 0.5), gF + AH * 0.6),
-      blend(tz0, (tz0 + fz) / 2, fz),
+      blend(tz0 + cz * 24 - qz * 18, (tz0 + fz) / 2 - qz * off, fz - qz * 34 - cz * 6),
+      blend(lerp(tx0, fx, 0.38), (tx0 + fx) / 2, fx),
+      blend(lerp(g0 + R * 0.6, fy, 0.38), lerp(g0 + R * 0.6, fy, 0.5), gF + AH * 0.6),
+      blend(lerp(tz0, fz, 0.38), (tz0 + fz) / 2, fz),
       -2,
     );
   } else if (t < K14) {

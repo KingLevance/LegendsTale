@@ -384,7 +384,7 @@ export function emptyShot(): CutShot {
   return { x: 0, y: 0, z: 0, d: 6, yaw: 0, pitch: 0.2, fov: 0, roll: 0 };
 }
 
-const PROPS = 16;
+const PROPS = 28;
 export function emptyProps(n = PROPS): CutProp[] {
   const out: CutProp[] = [];
   for (let i = 0; i < n; i++) out.push({ on: false, kind: 'orb', x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, r: 1, h: 1, a: 1, color: '#ffffff', nx: 0, ny: 1, nz: 0, k: 0, m: 0 });

@@ -95,7 +95,8 @@ export class Rubble {
     private arena: Arena,
     private particles: Particles,
   ) {
-    for (const o of arena.obstacles) if (o.maxHp !== undefined) this.states.push({ o, hp: o.hp ?? o.maxHp, shake: 0, brokeAt: -1, landed: false, gone: false, settled: false, ghost: 0 });
+    // (What can't be broken but stands tall, a crag or a tent, is here only to step out of a special move's shots.)
+    for (const o of arena.obstacles) if (o.maxHp !== undefined || o.h >= 2.5) this.states.push({ o, hp: o.hp ?? o.maxHp ?? 0, shake: 0, brokeAt: -1, landed: false, gone: false, settled: false, ghost: 0 });
     // (Rubble stays for the whole fight, so each piece is a plain one: a few dozen triangles, and no shadow of its own.)
     this.chunkMesh = new THREE.InstancedMesh(pebble(0.5, 1), paint('#ffffff'), MAX_CHUNKS);
     this.chunkMesh.receiveShadow = true;
@@ -137,7 +138,7 @@ export class Rubble {
       if (st.gone) continue;
       // In the camera's way: close to it, or between it and you, not far out in front.
       let ghost = 0;
-      if (eye && !st.settled) {
+      if (eye && !st.settled && (wide || o.maxHp !== undefined)) {
         const ox = o.x - eye.x;
         const oz = o.z - eye.z;
         const reach = (o.kind === 'tree' ? 1.5 * o.s : o.r) + 0.6;

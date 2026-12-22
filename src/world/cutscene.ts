@@ -442,7 +442,7 @@ export class CutStage {
       look.obj.visible = true;
       look.pose(pr, clock, camera, owner);
       if (pr.kind === 'orb' || pr.kind === 'comet' || pr.kind === 'rock') glows.push({ x: pr.x, y: pr.y, z: pr.z, color: pr.color, power: 40 * pr.a * Math.min(2, pr.r), reach: 12 + pr.r * 8 });
-      else if (pr.kind === 'beam' || pr.kind === 'blade') glows.push({ x: (pr.x + pr.tx) / 2, y: (pr.y + pr.ty) / 2, z: (pr.z + pr.tz) / 2, color: pr.color, power: 30 * pr.a, reach: 18 });
+      else if ((pr.kind === 'beam' && !pr.m) || pr.kind === 'blade') glows.push({ x: (pr.x + pr.tx) / 2, y: (pr.y + pr.ty) / 2, z: (pr.z + pr.tz) / 2, color: pr.color, power: 30 * pr.a, reach: 18 });
       else if (pr.kind === 'void') glows.push({ x: pr.x, y: pr.y, z: pr.z, color: pr.color, power: 14 * pr.a, reach: 12 });
       else if (pr.kind === 'beast') glows.push({ x: pr.x, y: pr.y + pr.r * 0.6, z: pr.z, color: pr.color, power: 40 * pr.a, reach: 14 + pr.r * 1.5 });
       else if (pr.kind === 'titan') glows.push({ x: pr.x, y: pr.y + pr.r * 0.8, z: pr.z, color: pr.color, power: 4 * pr.a, reach: 6 + pr.r * 0.5 });
@@ -780,9 +780,10 @@ function beam(): Look {
       const len = outer.scale.y / Math.max(0.05, pr.r);
       setFlow(outerMat, pr.color, pr.a * 0.9, len);
       setFlow(innerMat, '#ffffff', pr.a, len * 2.5);
-      // Each end is somewhere: a burst of light where it starts and where it lands.
+      // Each end is somewhere: a burst of light where it starts and where it lands. (`m` 1: one of many from the same
+      // place, so only where it lands.)
       end.show('light', pr.tx, pr.ty, pr.tz, pr.r * 6 + 1, pr.color, pr.a, camera, { hot: 1 });
-      start.show('light', pr.x, pr.y, pr.z, pr.r * 4 + 0.6, pr.color, pr.a * 0.8, camera, { hot: 0.9 });
+      start.show('light', pr.x, pr.y, pr.z, pr.r * 4 + 0.6, pr.color, pr.a * 0.8 * (1 - pr.m), camera, { hot: 0.9 });
     },
   };
 }
