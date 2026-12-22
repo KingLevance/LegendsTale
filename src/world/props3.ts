@@ -58,8 +58,10 @@ export function ghostMat() {
   return { mat, uCol, uA };
 }
 
-/** What the warrior does, by the prop's `h`: stand, draw its bow, loose, raise an arm, bring both down, thrust. */
-const DEEDS: ([string, number] | null)[] = [null, ['Ranged_Bow_Draw', 0.9], ['Ranged_Bow_Release', 0.35], ['Spellcast_Raise', 0.8], ['2H_Melee_Attack_Chop', 0.7], ['Spellcast_Shoot', 0.5]];
+/** The spirit archer takes aim at (tx,ty,tz) by the prop's `k` (0 stands, 1 aims), its string drawn by `m`, its hand
+    sprung back by `h` once it has let go. (Until it's loaded, a figure of light plays these clips: draw, loose.) */
+const DEEDS: ([string, number] | null)[] = [null, ['Ranged_Bow_Draw', 0.9], ['Ranged_Bow_Release', 0.35]];
+const CORD = new THREE.CylinderGeometry(1, 1, 1, 6);
 const GIANT_TALL = 2.3;
 
 function giant(): Look {
@@ -98,6 +100,13 @@ function giant(): Look {
   // The archer modelled whole, once it has loaded: it takes the place of the figure of light.
   let whole: Archer | null = null;
   const tint = new THREE.Color();
+  const stringMat = new THREE.MeshBasicMaterial({ color: '#f0e2ff', transparent: true, fog: false });
+  const strings = [0, 1].map(() => {
+    const m = new THREE.Mesh(CORD, stringMat);
+    m.visible = m.frustumCulled = false;
+    g.add(m);
+    return m;
+  });
   return {
     obj: g,
     pose(pr, t, camera, cut) {
@@ -115,25 +124,29 @@ function giant(): Look {
         }
       }
       if (whole) {
-        const fresh = last < 0 || t < last || t - last > 0.4;
         whole.obj.position.set(pr.x, pr.y, pr.z);
         whole.obj.rotation.y = yaw;
         whole.obj.scale.setScalar(pr.r / whole.tall);
-        whole.pose(pr.h, fresh ? 0 : t - last);
+        whole.aim(v3.set(pr.tx, pr.ty, pr.tz), pr.k, pr.m, pr.h);
+        // (For the script, which has the arrow: where it's nocked, and which way it points.)
+        const w = whole;
+        v1.subVectors(w.rest, w.nock).normalize();
+        cut.aim = { x: w.nock.x, y: w.nock.y, z: w.nock.z, dx: v1.x, dy: v1.y, dz: v1.z };
+        // The string, from each end of the bow to the hand.
+        [w.low, w.high].forEach((end, i) => {
+          const s = strings[i];
+          s.visible = true;
+          s.position.addVectors(end, w.nock).multiplyScalar(0.5);
+          v1.subVectors(end, w.nock);
+          s.scale.set(pr.r * 0.0022, v1.length(), pr.r * 0.0022);
+          s.quaternion.setFromUnitVectors(UP, v1.normalize());
+        });
+        stringMat.opacity = pr.a;
         whole.mat.opacity = pr.a;
         whole.mat.emissive.copy(tint.set(pr.color)).multiplyScalar(0.18 + 0.04 * Math.sin(t * 4));
         last = t;
-        // Two small glints in the dark of its hood, on its face (as rigged), a little apart: not starbursts over it.
-        g.updateMatrixWorld(true);
-        const fx = Math.sin(yaw);
-        const fz = Math.cos(yaw);
-        if (whole.face) whole.face.getWorldPosition(v1);
-        else if (whole.head) whole.head.getWorldPosition(v1).add(v2.set(fx * pr.r * 0.05, pr.r * 0.03, fz * pr.r * 0.05));
-        else v1.set(pr.x + fx * pr.r * 0.05, pr.y + pr.r * 0.9, pr.z + fz * pr.r * 0.05);
-        for (let i = 0; i < 2; i++) {
-          const s = i ? 1 : -1;
-          eyes[i].show('light', v1.x + fz * s * pr.r * 0.016, v1.y, v1.z - fx * s * pr.r * 0.016, pr.r * 0.026, '#f6ecff', pr.a, camera, { hot: 1 });
-        }
+        // Two narrow glints in the dark of its hood, on the face itself (so the hood hides them from the side).
+        w.eyes.forEach((e, i) => eyes[i].show('light', e.x, e.y, e.z, pr.r * 0.024, '#f6ecff', pr.a, camera, { hot: 1, stretch: 1.25, tall: 0.6, rot: i ? 0.35 : -0.35 }));
         wash.show('light', pr.x, pr.y + pr.r * 0.5, pr.z, pr.r * 1.5, pr.color, pr.a * 0.22, camera, { hot: 0.2 });
         return;
       }
@@ -145,7 +158,7 @@ function giant(): Look {
           deed = -1;
           ch.release();
         }
-        const want = Math.round(pr.h);
+        const want = pr.k <= 0 ? 0 : pr.h > 0 ? 2 : 1;
         if (want !== deed) {
           deed = want;
           const d = DEEDS[want];

@@ -4,7 +4,7 @@
    sparks, lights and lightning the script asks for. The scene calls this each frame; the script (moves.ts) only says
    what is so, and this makes it seen. */
 import * as THREE from 'three';
-import type { Cue, CutProp, Cut, Feel, PropKind } from './cutaway';
+import type { Cue, CutProp, PropOwner, Cut, Feel, PropKind } from './cutaway';
 import { emptyFeel } from './cutaway';
 import { CardSprite, FxCards } from './fxkit';
 import type { Glow, Lighting } from './lighting';
@@ -256,7 +256,7 @@ const PAGES = 110;
 /** The view of one prop slot: whatever it was last asked to be (each kind built the first time it's needed). */
 interface Look {
   obj: THREE.Object3D;
-  pose(pr: CutProp, t: number, camera: THREE.Camera, cut: { yaw: number }): void;
+  pose(pr: CutProp, t: number, camera: THREE.Camera, cut: PropOwner): void;
 }
 
 const FLAT_ICE = new THREE.MeshPhongMaterial({ color: '#d8f6ff', emissive: '#6fd3ff', emissiveIntensity: 0.35, specular: '#ffffff', shininess: 90, flatShading: true, transparent: true, opacity: 0.9 });
@@ -427,7 +427,7 @@ export class CutStage {
     // Props: the special move's, every spell's, and the spells' missiles in flight (`extra`).
     for (const list of this.pool.values()) for (const look of list) look.obj.visible = false;
     this.used.clear();
-    const place = (pr: CutProp, owner: { yaw: number }) => {
+    const place = (pr: CutProp, owner: PropOwner) => {
       if (!pr.on) return;
       const n = this.used.get(pr.kind) ?? 0;
       let list = this.pool.get(pr.kind);

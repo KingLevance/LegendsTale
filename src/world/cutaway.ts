@@ -132,6 +132,11 @@ export type PropKind =
   // flown (0..1).
   | 'shards';
 
+/** Whose props are being drawn: which way they face, and what drawing them tells the script back. */
+export interface PropOwner {
+  yaw: number;
+  aim?: { x: number; y: number; z: number; dx: number; dy: number; dz: number };
+}
 export interface CutProp {
   on: boolean;
   kind: PropKind;
@@ -241,6 +246,8 @@ export interface Cut {
   /** The caster's weapon put away for now (a move fought with bare hands). */
   bare: boolean;
   blaze: number;
+  /** Where a spirit archer's arrow is nocked, and which way it points, as last drawn. */
+  aim?: PropOwner['aim'];
   /** Where the caster's right hand really is, as last drawn, from their feet (see `grip`). */
   hand?: { x: number; y: number; z: number };
   /** The caster tipped forward (`tilt`, radians: a whole turn is a somersault) and over to the side (`roll`), about

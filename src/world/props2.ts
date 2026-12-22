@@ -3,7 +3,7 @@
    (the meshes are the hero's own, from the weapons pack). Each is posed afresh every frame from its CutProp. */
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { CutProp, PropKind } from './cutaway';
+import type { CutProp, PropOwner, PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
 import { colossusAt } from './colossus';
 import { makeColossus, type Colossus, COLOSSUS_EYE } from './meshy';
@@ -12,7 +12,7 @@ import { lookFor3 } from './props3';
 
 export interface Look {
   obj: THREE.Object3D;
-  pose(pr: CutProp, t: number, camera: THREE.Camera, cut: { yaw: number }): void;
+  pose(pr: CutProp, t: number, camera: THREE.Camera, cut: PropOwner): void;
 }
 /** What cutscene.ts lends: its soft glowing material, and a way to stretch a mesh from one point to another. */
 export interface Lent {
@@ -191,7 +191,8 @@ function shackles(): Look {
   };
 }
 
-/** An arrow of light: its point at (x,y,z), flying toward (tx,ty,tz), `h` long and `r` thick. */
+/** An arrow of light: its point at (x,y,z), flying toward (tx,ty,tz), `h` long and `r` thick. `m` 1: still on the
+    string, with no trail behind it. */
 function arrow(lent: Lent): Look {
   const g = new THREE.Group();
   const coreMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
@@ -226,7 +227,8 @@ function arrow(lent: Lent): Look {
       coreMat.opacity = pr.a;
       vaneMat.color.set(pr.color);
       vaneMat.opacity = pr.a * 0.45;
-      lent.setSoft(tailMat, pr.color, pr.a * 0.4);
+      tail.visible = pr.m < 1;
+      lent.setSoft(tailMat, pr.color, pr.a * 0.4 * (1 - pr.m));
       glint.show('glint', pr.x, pr.y, pr.z, pr.r * 5, pr.color, pr.a * 0.8, camera, { rot: t * 2, hot: 1 });
     },
   };

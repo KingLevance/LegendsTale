@@ -5,7 +5,7 @@
 import { act, apart, scorch, crater,
   beside, beats, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
 import { colossusAt, colossusCrown, CROWN_Z } from './colossus';
-import { boom, defineMove, gy, hitFx, setBlast, shock, wham } from './moves';
+import { boom, defineMove, gather, gy, hitFx, setBlast, shock, wham } from './moves';
 import { fires, floor } from './spells';
 
 const TAU = Math.PI * 2;
@@ -449,7 +449,6 @@ function heavenpiercer() {
   const gx = px - sx * 3;
   const gz = pz - cz * 3;
   const gG = ground(gx, gz);
-  const eyeY = gG + R * 0.88;
   if (on(0)) {
     act('Idle', A1, true);
     sound('charge', px, pz, 90, 1);
@@ -479,24 +478,52 @@ function heavenpiercer() {
     shake(0.6);
     sound('cast_fire', px, pz, 120, 1);
   }
-  const pose = t < A7 ? 0 : t < A9 ? 1 : 2;
   const rise = easeOut(seg(A4 + 0.2, A6));
-  if (t > A4 + 0.2 && t < A12) propTo(0, 'giant', gx, gG - R * 0.95 * (1 - rise), gz, fx, gF, fz, R, 0.85 * sm(seg(A4 + 0.2, A4 + 0.6)), VIOLET_A).h = pose;
+  // It takes aim: the bow up, the string drawn to its chin, held; and let go, the string humming.
+  const aiming = sm(seg(A7, A7 + 0.55)) * (1 - sm(seg(A11 + 0.2, A12 - 0.3)));
+  if (t > A4 + 0.2 && t < A12) {
+    const sp = propTo(0, 'giant', gx, gG - R * 0.95 * (1 - rise), gz, fx, gF + 1, fz, R, 0.85 * sm(seg(A4 + 0.2, A4 + 0.6)), VIOLET_A);
+    sp.k = aiming;
+    sp.m = t < A9 ? 0.25 + 0.75 * sm(seg(A7 + 0.4, A8 + 0.25)) : 0.1 * Math.cos((t - A9) * 60) * Math.exp(-(t - A9) * 9);
+    sp.h = t < A9 ? 0 : easeOut(seg(A9, A9 + 0.18));
+  }
   if (on(A5)) sound('appear', gx, gz, 140, 1);
   // 4.33: it draws a bow as tall as a tower; 5.0 the arrow nocked, a ring of light at the bow.
-  const bowX = gx + sx * R * 0.35;
-  const bowZ = gz + cz * R * 0.35;
-  const bowY = g0 + R * 0.6;
+  // The arrow: nocked at its drawing hand, over the bow, and pointing straight at the foe (where the archer as drawn has
+  // it: see giant in props3.ts), so what it looses flies down the very line it aimed along.
+  const LONG = 6.4;
+  const from = c.aim ?? { x: gx + sx * R * 0.1, y: gG + R * 0.75, z: gz + cz * R * 0.1, dx: 0, dy: 0, dz: 0 };
+  const afar = Math.hypot(fx - from.x, gF + 1 - from.y, fz - from.z) || 1;
+  const ux = (fx - from.x) / afar;
+  const uy = (gF + 1 - from.y) / afar;
+  const uz = (fz - from.z) / afar;
+  // (Its nock leaves the string where that was drawn to: kept, as the string springs back.)
+  if (t < A9) c.mem = [from.x, from.y, from.z];
+  const nx = c.mem[0] ?? from.x;
+  const ny = c.mem[1] ?? from.y;
+  const nz = c.mem[2] ?? from.z;
+  const tipX = nx + ux * LONG;
+  const tipY = ny + uy * LONG;
+  const tipZ = nz + uz * LONG;
+  const bowX = nx + ux * LONG * 0.7;
+  const bowZ = nz + uz * LONG * 0.7;
   if (on(A7)) {
     act('Ranged_Bow_Draw', 1.3, true);
     sound('bow', gx, gz, 140, 1);
   }
-  if (t > A7 && t < A9 + 0.2) {
-    const k = easeOut(seg(A7, A7 + 0.4));
-    // (The spirit's own bow, in its hand: no second bow of light under it.)
-    propTo(2, 'arrow', bowX + sx * 2, bowY, bowZ + cz * 2, fx, gF + 1, fz, 0.6, k, VIOLET_A_CORE).h = 9;
-    if (t > A8) prop(3, 'circle', bowX + sx * 1, bowY, bowZ + cz * 1, 6 * easeOut(seg(A8, A8 + 0.3)), 0.8, VIOLET_A).h = t * 3;
-    light(bowX, bowY, bowZ, 4, 16, 0.08, VIOLET_A);
+  if (t > A7 + 0.35 && t < A9) {
+    const k = easeOut(seg(A7 + 0.35, A7 + 0.7));
+    // (Along the way the bow points while it's coming up; dead on them once it's there.)
+    const on = aiming;
+    const ax = lerp(from.dx, ux, on);
+    const ay = lerp(from.dy, uy, on);
+    const az = lerp(from.dz, uz, on);
+    propTo(2, 'arrow', from.x + ax * LONG, from.y + ay * LONG, from.z + az * LONG, from.x + ax * 99, from.y + ay * 99, from.z + az * 99, 0.34, k, VIOLET_A_CORE).h = LONG;
+    st.c.props[2].m = 1;
+    // Light gathers at its point.
+    if (t > A8 && Math.floor(t * 20) % 2 === 0) gather(tipX, tipY, tipZ, 3, 6, 0.3, Math.floor(t * 20), VIOLET_A);
+    if (t > A8) card({ tile: 'flare', x: tipX, y: tipY, z: tipZ, size: 1 + 2 * seg(A8, A9), life: 0.06, face: 'camera', color: VIOLET_A, hot: 1 });
+    light(tipX, tipY, tipZ, 2 + 3 * seg(A8, A9), 12, 0.08, VIOLET_A);
   }
   if (on(A8)) sound('charge', bowX, bowZ, 140, 1);
   // 5.67: it looses; 6.0 the arrow's light arcs round the foe.
@@ -508,8 +535,13 @@ function heavenpiercer() {
   }
   if (t > A9 && t < A10) {
     const k = easeIn(seg(A9, A10));
-    propTo(2, 'arrow', lerp(bowX, fx, k), lerp(bowY, gF + 1, k), lerp(bowZ, fz, k), fx, gF + 1, fz, 0.6, 1, VIOLET_A_CORE).h = 9;
-    streak(bowX, bowY, bowZ, lerp(bowX, fx, k), lerp(bowY, gF + 1, k), lerp(bowZ, fz, k), 0.4, 0.2, VIOLET_A_CORE);
+    const x = lerp(tipX, fx, k);
+    const y = lerp(tipY, gF + 1, k);
+    const z = lerp(tipZ, fz, k);
+    propTo(2, 'arrow', x, y, z, x + ux, y + uy, z + uz, 0.4, 1, VIOLET_A_CORE).h = LONG;
+    // (Its trail, as long again behind it, only once that much way is behind it: never back through the archer.)
+    st.c.props[2].m = 1 - Math.max(0, Math.min(1, (Math.hypot(x - tipX, y - tipY, z - tipZ) - LONG * 1.25) / 3));
+    streak(tipX, tipY, tipZ, x, y, z, 0.3, 0.2, VIOLET_A_CORE);
   }
   if (t > A10 && t < A11 + 0.3) for (let i = 0; i < 4; i++) {
     const s = (t - A10) * 9 + i * 1.6;
@@ -579,18 +611,22 @@ function heavenpiercer() {
   } else if (t < A7) {
     // Its face, close, easing in.
     const k = sm(seg(A6, A7));
-    camAt(gx + sx * lerp(9, 7, k), eyeY, gz + cz * lerp(9, 7, k), gx + sx * 1.4, eyeY, gz + cz * 1.4, -10);
-  } else if (t < A9) {
-    // One shot through the draw: from beside the bow, swinging up and round behind it to look down the arrow.
-    const k = sm(seg(A7, A9 - 0.1));
+    const faceY = gG + R * 0.85;
+    camAt(gx + sx * lerp(8, 6, k) + qx * 1.2, faceY - 0.6, gz + cz * lerp(8, 6, k) + qz * 1.2, gx + sx * 1.2, faceY, gz + cz * 1.2, -10);
+  } else if (t < A10) {
+    // One shot from the draw to the arrow's landing: beside it, its bow side, as the string comes back; then up and
+    // back a little on that same side, nothing between the lens and the arrow, till those it's aimed at are in the
+    // picture too; and held there as it looses: hand, bow and foe in one line.
+    const k = sm(seg(A8 - 0.4, A9 - 0.15));
+    const midY2 = gG + R * 0.78;
     camAt(
-      lerp(bowX + sx * 6 + qx * 9, gx - sx * 8 + qx * 4, k),
-      lerp(g0 + 2, g0 + R * 1.2, k),
-      lerp(bowZ + cz * 6 + qz * 9, gz - cz * 8 + qz * 4, k),
-      lerp(bowX, bowX + sx * 4, k),
-      bowY,
-      lerp(bowZ, bowZ + cz * 4, k),
-      -4,
+      lerp(gx + sx * 11 - qx * 11, gx - sx * 2.5 - qx * 16, k),
+      lerp(midY2 - 1, gG + R * 1.05, k),
+      lerp(gz + cz * 11 - qz * 11, gz - cz * 2.5 - qz * 16, k),
+      lerp(gx + sx * 2, lerp(gx, fx, 0.48), k),
+      lerp(midY2 - 0.5, gG + R * 0.5, k),
+      lerp(gz + cz * 2, lerp(gz, fz, 0.48), k),
+      lerp(-2, 8, k),
     );
   } else if (t < A11) {
     camAt(fx - sx * 7 + qx * 4, gF + 1.4, fz - cz * 7 + qz * 4, fx, gF + 1.4, fz, -6);

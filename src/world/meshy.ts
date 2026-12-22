@@ -214,28 +214,30 @@ export function makeColossus(): Colossus | null {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The archer: its own skeleton, posed by hand (stand, draw, loose, raise).
+// The archer: its own skeleton, posed by hand to stand, or to draw on someone and loose.
 
-const AIMS: Record<string, string> = { RightArm: 'RightForeArm', RightForeArm: 'RightHand', LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand' };
-type Dirs = Partial<Record<keyof typeof AIMS | string, [number, number, number]>>;
-/** Which way each bone points in each pose (its own forward +z; the bow in its right hand, held out to the left of us). */
-const POSES: (Dirs | null)[] = [
-  null,
-  { RightArm: [-0.25, 0.08, 1], RightForeArm: [-0.1, 0.1, 1], LeftArm: [0.5, 0.1, -0.5], LeftForeArm: [-0.6, 0.05, 0.75] },
-  { RightArm: [-0.25, 0.08, 1], RightForeArm: [-0.1, 0.1, 1], LeftArm: [0.8, 0.2, -0.55], LeftForeArm: [0.3, 0.2, -0.9] },
-  { LeftArm: [0.25, 1, 0.2], LeftForeArm: [0.1, 1, 0.15] },
-];
+/** The bow, in its own mesh's measure (it stands along y): the string's two ends; where the string crosses the arrow and
+    where the arrow rests on the bow, both on a level with the hand (`y` is set from the hand). */
+const BOW = { low: new THREE.Vector3(-26.5, 14, 27.5), high: new THREE.Vector3(-26.8, 165, 28.5), string: new THREE.Vector3(-27, 0, 27.4), rest: new THREE.Vector3(-43.5, 0, 42.5) };
+/** Its eyes: in the shadow of the hood, on the face itself (its height 1, facing +z). */
+const ARCHER_EYES = [new THREE.Vector3(-0.0105, 0.846, 0.088), new THREE.Vector3(0.0205, 0.846, 0.088)];
 
 export interface Archer {
   obj: THREE.Object3D;
   mat: THREE.MeshLambertMaterial;
   /** Height as modelled. */
   tall: number;
-  head: THREE.Object3D | null;
-  /** The front of its face (under the hood), as rigged. */
-  face: THREE.Object3D | null;
-  /** Ease toward pose `h` (dt: seconds since the last frame; 0 to snap). */
-  pose(h: number, dt: number): void;
+  /** Take aim at a point in the world (its place, turn and size already set), by `w` (0 stands, 1 aims): side-on, bow
+      arm out, the drawing hand by its chin. `draw`: how far the string is drawn (0 to 1); `loose`: how far the hand
+      has sprung back from it, having let go. All that follows is where things are once it has. */
+  aim(at: THREE.Vector3, w: number, draw: number, loose: number): void;
+  eyes: THREE.Vector3[];
+  /** The string's two ends, and the point of it in the drawing hand (the arrow's nock). */
+  low: THREE.Vector3;
+  high: THREE.Vector3;
+  nock: THREE.Vector3;
+  /** Where the arrow crosses the bow: from the nock through this is the way it points. */
+  rest: THREE.Vector3;
 }
 
 export function makeArcher(): Archer | null {
@@ -262,60 +264,156 @@ export function makeArcher(): Archer | null {
   });
   const box = new THREE.Box3().setFromObject(root);
   const tall = box.max.y - box.min.y;
-  const rest = new Map<THREE.Bone, THREE.Quaternion>();
-  for (const b of Object.values(bones)) rest.set(b, b.quaternion.clone());
-  // Each pose worked out once, here (the model stood still, unturned): the local turn of each bone it moves.
+  const bow = root.getObjectByName('Bow') as THREE.Mesh | undefined;
+  const { Spine02, Spine01, Spine, Head, LeftArm, LeftForeArm, LeftHand, RightArm, RightForeArm, RightHand } = bones;
+  if (!bow || !Spine02 || !Spine01 || !Spine || !Head || !LeftArm || !LeftForeArm || !LeftHand || !RightArm || !RightForeArm || !RightHand) return null;
+  // Its string is carved straight: taken out, so one that bends to the hand can be drawn in its place.
+  const geo = bow.geometry.clone();
+  const at = geo.attributes.position;
+  const onString = (k: number) => Math.hypot(at.getX(k) - BOW.string.x, at.getZ(k) - BOW.string.z) < 2.4 && at.getY(k) > BOW.low.y && at.getY(k) < BOW.high.y;
+  if (geo.index) {
+    const was = geo.index.array;
+    const kept: number[] = [];
+    for (let k = 0; k < was.length; k += 3) if (!(onString(was[k]) && onString(was[k + 1]) && onString(was[k + 2]))) kept.push(was[k], was[k + 1], was[k + 2]);
+    geo.setIndex(kept);
+    bow.geometry = geo;
+  }
+  // What's needed of it stood at rest: how each bone lies, the face on the head, the bow in the hand.
+  root.updateMatrixWorld(true);
+  const moved = [Spine02, Spine01, Spine, Head, LeftArm, LeftForeArm, LeftHand, RightArm, RightForeArm, RightHand];
+  const stood = moved.map((b) => b.quaternion.clone());
+  const headLies = Head.getWorldQuaternion(new THREE.Quaternion());
+  const eyesOnHead = ARCHER_EYES.map((e) => Head.worldToLocal(e.clone().multiplyScalar(tall)));
+  const bowInHand = RightHand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(bow.getWorldQuaternion(new THREE.Quaternion()));
+  const wrist = bow.worldToLocal(RightHand.getWorldPosition(new THREE.Vector3()));
+  const restL = BOW.rest.clone().setY(wrist.y + 8);
+  const stringL = BOW.string.clone().setY(wrist.y + 8);
+  const brace = restL.distanceTo(stringL);
+  // (How the bow lies in its own measure: across it, up it, and out toward what it's aimed at.)
+  const UPY = new THREE.Vector3(0, 1, 0);
+  const outL = restL.clone().sub(stringL).normalize();
+  const basis = new THREE.Matrix4();
+  const bowLies = new THREE.Quaternion().setFromRotationMatrix(basis.makeBasis(new THREE.Vector3().crossVectors(UPY, outL), UPY, outL)).invert();
+
   const qa = new THREE.Quaternion();
   const qw = new THREE.Quaternion();
   const qp = new THREE.Quaternion();
+  const qAim = new THREE.Quaternion();
   const va = new THREE.Vector3();
   const vb = new THREE.Vector3();
-  const aim = (bone: THREE.Bone, child: THREE.Object3D, dir: THREE.Vector3) => {
-    bone.updateWorldMatrix(true, true);
-    bone.getWorldPosition(va);
-    child.getWorldPosition(vb);
-    qa.setFromUnitVectors(vb.sub(va).normalize(), dir);
-    bone.getWorldQuaternion(qw).premultiply(qa);
+  const d = new THREE.Vector3();
+  const r = new THREE.Vector3();
+  const u = new THREE.Vector3();
+  const anchor = new THREE.Vector3();
+  const goal = new THREE.Vector3();
+  const S = new THREE.Vector3();
+  const E = new THREE.Vector3();
+  const H = new THREE.Vector3();
+  const to = new THREE.Vector3();
+  const hint = new THREE.Vector3();
+  const setWorld = (bone: THREE.Bone, q: THREE.Quaternion) => {
     bone.parent!.getWorldQuaternion(qp);
-    bone.quaternion.copy(qp.invert().multiply(qw));
+    bone.quaternion.copy(qp.invert().multiply(q));
     bone.updateWorldMatrix(false, true);
   };
-  const bow = root.getObjectByName('Bow');
-  const bowRest = new THREE.Quaternion();
-  root.updateMatrixWorld(true);
-  bow?.getWorldQuaternion(bowRest);
-  const moved = Object.keys(AIMS).concat('RightHand').filter((n) => bones[n]);
-  const targets = POSES.map((p) => {
-    for (const [b, q] of rest) b.quaternion.copy(q);
-    root.updateMatrixWorld(true);
-    if (p)
-      for (const n of Object.keys(AIMS)) {
-        const d = p[n];
-        if (d && bones[n] && bones[AIMS[n]]) aim(bones[n], bones[AIMS[n]], va.set(d[0], d[1], d[2]).normalize().clone());
-      }
-    // Keep the bow upright in the hand, whatever the arm does (turned as the hand is, it leant over).
-    const hand = bones.RightHand;
-    if (p && hand && bow) {
-      bow.getWorldQuaternion(qw);
-      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(qw.multiply(bowRest.clone().invert()));
-      qa.setFromUnitVectors(up.normalize(), va.set(0, 1, 0.12).normalize());
-      hand.getWorldQuaternion(qw).premultiply(qa);
-      hand.parent!.getWorldQuaternion(qp);
-      hand.quaternion.copy(qp.invert().multiply(qw));
-    }
-    return moved.map((n) => bones[n].quaternion.clone());
-  });
-  for (const [b, q] of rest) b.quaternion.copy(q);
+  const turn = (bone: THREE.Bone, axis: THREE.Vector3, angle: number) => {
+    bone.getWorldQuaternion(qw).premultiply(qa.setFromAxisAngle(axis, angle));
+    setWorld(bone, qw);
+  };
+  const point = (bone: THREE.Bone, child: THREE.Object3D, dir: THREE.Vector3) => {
+    bone.getWorldPosition(va);
+    child.getWorldPosition(vb);
+    qa.setFromUnitVectors(vb.sub(va).normalize(), dir.normalize());
+    bone.getWorldQuaternion(qw).premultiply(qa);
+    setWorld(bone, qw);
+  };
+  /** Bend an arm so its hand is at `g`, the elbow out toward `h`. */
+  const arm = (up: THREE.Bone, fore: THREE.Bone, hand: THREE.Bone, g: THREE.Vector3, h: THREE.Vector3) => {
+    up.getWorldPosition(S);
+    fore.getWorldPosition(E);
+    hand.getWorldPosition(H);
+    const L1 = S.distanceTo(E);
+    const L2 = E.distanceTo(H);
+    to.subVectors(g, S);
+    const far = Math.max(1.05 * Math.abs(L1 - L2), Math.min(0.995 * (L1 + L2), to.length()));
+    to.normalize();
+    h.addScaledVector(to, -h.dot(to)).normalize();
+    const along = (L1 * L1 - L2 * L2 + far * far) / (2 * far);
+    const off = Math.sqrt(Math.max(0, L1 * L1 - along * along));
+    const hx = S.x + to.x * far;
+    const hy = S.y + to.y * far;
+    const hz = S.z + to.z * far;
+    point(up, fore, E.copy(to).multiplyScalar(along).addScaledVector(h, off));
+    fore.getWorldPosition(E);
+    point(fore, hand, H.set(hx - E.x, hy - E.y, hz - E.z));
+  };
+  const reachOf = (up: THREE.Bone, fore: THREE.Bone, hand: THREE.Bone) => up.getWorldPosition(S).distanceTo(fore.getWorldPosition(E)) + E.distanceTo(hand.getWorldPosition(H));
+
+  const eyes = [new THREE.Vector3(), new THREE.Vector3()];
+  const low = new THREE.Vector3();
+  const high = new THREE.Vector3();
+  const nock = new THREE.Vector3();
+  const rest = new THREE.Vector3();
   return {
     obj: root,
     mat,
     tall,
-    head: bones.Head ?? null,
-    face: bones.headfront ?? null,
-    pose(h, dt) {
-      const want = targets[Math.max(0, Math.min(targets.length - 1, Math.round(h)))] ?? targets[0];
-      const k = dt <= 0 ? 1 : 1 - Math.exp(-dt * 14);
-      moved.forEach((n, i) => bones[n].quaternion.slerp(want[i], k));
+    eyes,
+    low,
+    high,
+    nock,
+    rest,
+    aim(target, w, draw, loose) {
+      moved.forEach((b, i) => b.quaternion.copy(stood[i]));
+      root.updateWorldMatrix(true, true);
+      const size = root.scale.x * tall;
+      const unit = bow.getWorldScale(va).x;
+      let pulled = 0;
+      if (w > 0) {
+        Head.getWorldPosition(H);
+        d.subVectors(target, H).normalize();
+        r.set(d.z, 0, -d.x).normalize(); // (its left)
+        // Side-on, the bow shoulder toward them, and leaning down into the shot; the head turned to look along it.
+        const down = Math.asin(Math.max(-1, Math.min(1, -d.y)));
+        for (const b of [Spine02, Spine01, Spine]) {
+          turn(b, UPY, 0.9 / 3);
+          turn(b, r, (0.4 * down) / 3);
+        }
+        u.crossVectors(d, r);
+        qAim.setFromRotationMatrix(basis.makeBasis(r, u, d));
+        setWorld(Head, qw.copy(qAim).multiply(headLies));
+        // The hand's anchor: just off the chin, on the bow's side, clear in front of the face. From there the arrow's
+        // one straight line: hand, bow, and the one it's meant for.
+        Head.getWorldPosition(anchor).addScaledVector(r, -0.05 * size).addScaledVector(u, -0.075 * size).addScaledVector(d, 0.04 * size);
+        d.subVectors(target, anchor).normalize();
+        r.set(d.z, 0, -d.x).normalize();
+        u.crossVectors(d, r);
+        qAim.setFromRotationMatrix(basis.makeBasis(r, u, d)).multiply(bowLies);
+        // The bow held out as far as that arm goes, square to the line.
+        const span = 0.97 * reachOf(RightArm, RightForeArm, RightHand);
+        RightArm.getWorldPosition(S);
+        to.subVectors(wrist, restL).multiplyScalar(unit).applyQuaternion(qAim);
+        let out = 0.36 * size;
+        for (let i = 0; i < 16; i++, out -= 0.01 * size) if (goal.copy(anchor).addScaledVector(d, out).add(to).distanceTo(S) <= span) break;
+        const full = out - brace * unit;
+        pulled = Math.max(0, full * draw);
+        arm(RightArm, RightForeArm, RightHand, goal, hint.set(0, -1, 0).addScaledVector(r, -0.7));
+        setWorld(RightHand, qw.copy(qAim).multiply(qa.copy(bowInHand).invert()));
+        // The other hand's fingers on the string, the elbow back behind it; let go, it springs back past the chin.
+        goal.copy(anchor).addScaledVector(d, loose > 0 ? -0.07 * size * loose : full * (1 - draw)).addScaledVector(d, -0.035 * size).addScaledVector(r, 0.02 * size);
+        arm(LeftArm, LeftForeArm, LeftHand, goal, hint.copy(d).multiplyScalar(-1).addScaledVector(r, 0.5).addScaledVector(UPY, 0.3));
+        if (w < 1) {
+          moved.forEach((b, i) => b.quaternion.copy(qa.copy(stood[i]).slerp(b.quaternion, w)));
+          root.updateWorldMatrix(false, true);
+        }
+      }
+      bow.updateWorldMatrix(true, false);
+      bow.localToWorld(low.copy(BOW.low));
+      bow.localToWorld(high.copy(BOW.high));
+      bow.localToWorld(rest.copy(restL));
+      bow.localToWorld(nock.copy(stringL));
+      nock.addScaledVector(va.subVectors(rest, nock).normalize(), -pulled);
+      eyes.forEach((e, i) => Head.localToWorld(e.copy(eyesOnHead[i])));
     },
   };
 }
