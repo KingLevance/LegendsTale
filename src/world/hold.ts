@@ -21,27 +21,36 @@ export interface Hold {
   slip?: number;
 }
 
+/** A staff stood at your side, a little out, so it goes up past a hat's brim and not through it. */
+const STAFF: Hold = { r: { at: [-0.64, -0.6, 0.3], thumb: [0.25, 0.05, 0.96], fist: [0.16, -0.98, 0] }, slip: -0.2 };
+
 export const HOLDS: Record<string, Hold> = {
+  oakstaff: STAFF,
+  emberrod: STAFF,
+  stormcaller: STAFF,
+  archstaff: STAFF,
+  stoneheart: STAFF,
   // Up and ready, like a conductor's.
   wand: { r: { at: [-0.3, -0.52, 0.5], thumb: [0.55, 0.3, 0.75], fist: [0.05, -0.92, -0.38] } },
   // Over the right shoulder, the weight of it out behind: far enough out that its head clears yours, and a hat's brim.
   hammer: { r: { at: [-0.3, -0.36, 0.5], thumb: [-0.62, 0.3, -0.72], fist: [0.35, 0.72, 0.5] }, moving: true, slip: 0.16 },
-  // Its foot on the ground, its head above yours.
-  spear: { r: { at: [-0.5, -0.5, 0.42], thumb: [-0.05, 1, 0.02], fist: [0.35, 0, 0.94] }, slip: 0.2 },
+  // Its foot on the ground, its head above yours (and leaning out from it).
+  spear: { r: { at: [-0.66, -0.48, 0.34], thumb: [-0.15, 0.98, 0.02], fist: [0.35, 0, 0.94] }, slip: 0.2 },
   // Upright in the left hand; the right at rest near the string.
   bow: { l: { at: [0.34, -0.62, 0.5], thumb: [0.12, 0.96, 0.24], fist: [-0.15, -0.24, 0.96] } },
   // One blade forward, one low and back.
   daggers: { r: { at: [-0.2, -0.5, 0.6], thumb: [0.1, 0.62, 0.78], fist: [0.5, -0.6, 0.45] }, l: { at: [0.42, -0.68, 0.22], thumb: [0.45, 0.2, 0.86], fist: [-0.3, -0.9, 0.3] } },
   // A hand of cards, held up to choose from.
-  talismans: { r: { at: [-0.36, -0.44, 0.55], thumb: [-0.22, 0.96, 0.14], fist: [0.8, 0.1, 0.6] }, moving: true },
+  talismans: { r: { at: [-0.44, -0.56, 0.6], thumb: [-0.25, 0.9, 0.36], fist: [0.8, 0.1, 0.6] }, moving: true },
   // Both sticks up over the skin, ready.
   drum: { r: { at: [-0.14, -0.5, 0.62], thumb: [0.42, 0.32, 0.72], fist: [0.2, -0.95, 0.2] }, l: { at: [0.14, -0.42, 0.62], thumb: [-0.42, 0.42, 0.7], fist: [-0.2, -0.95, 0.2] }, moving: true },
-  // Before you at the slant, its face to them.
-  mirror: { l: { at: [0.02, -0.4, 0.66], thumb: [-0.12, 0.98, 0.08], fist: [-0.92, -0.1, 0.3] }, moving: true },
+  // Before you, its back to your hand and its face to them, and its rim under your chin. (A left hand's own x runs back up
+  // the arm: given the other way, the glass faced you and the fist came out through it.)
+  mirror: { l: { at: [0.24, -0.68, 0.66], thumb: [-0.08, 0.95, 0.3], fist: [0.97, 0.08, 0.05] }, moving: true },
   // Hands out over an empty stage.
   strings: { r: { at: [-0.3, -0.34, 0.66], thumb: [0.96, 0, 0.1], fist: [-0.1, -0.06, 0.98] }, l: { at: [0.3, -0.3, 0.7], thumb: [-0.96, 0, 0.1], fist: [0.1, -0.06, 0.98] } },
-  // One open before you, the other low behind.
-  fans: { r: { at: [-0.05, -0.38, 0.62], thumb: [-0.45, 0.88, 0.1], fist: [0.85, 0.3, 0.4] }, l: { at: [0.62, -0.62, -0.12], thumb: [0.75, 0.62, -0.2], fist: [0.3, -0.7, 0.6] } },
+  // One open before you, under the chin, the other low behind; and so on the run (swung with the arms, they'd graze the face).
+  fans: { r: { at: [-0.18, -0.6, 0.72], thumb: [-0.5, 0.78, 0.38], fist: [0.85, 0.3, 0.4] }, l: { at: [0.62, -0.62, -0.12], thumb: [0.75, 0.62, -0.2], fist: [0.3, -0.7, 0.6] }, moving: true },
   // The hilt out to the side, its blade low across the ground beside you.
   sword: { r: { at: [-0.5, -0.66, 0.3], thumb: [0.35, 0.35, 0.86], fist: [-0.62, -0.5, 0.6] } },
 };
