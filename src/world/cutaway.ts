@@ -38,6 +38,12 @@ export type PropKind =
   | 'cloud'
   // An open book, `r` across, its pages turning (shut when `h` is 0).
   | 'tome'
+  // (props13.ts.) An oak on (x,y,z), `r` tall, `h` of it grown (0..1). `k`: how gold its leaves have turned, `m`: how
+  // many have gone, `nx`: how far up it light has run from the root (0..1), `ny`: turned about.
+  | 'oak'
+  // A root from (x,y,z) to (tx,ty,tz), `r` thick where it starts, `h` of it grown (0..1), its back arched up `k`, winding
+  // its own way (`m`: which).
+  | 'root'
   // A swarm of pages whirling round (x,y,z): `r` out, `h` tall, `a` of them shown.
   | 'pages'
   // A burning rock, `r` across, tumbling, its fire streaming back from where it's going (toward tx,ty,tz).
@@ -66,7 +72,7 @@ export type PropKind =
   // out from its root by `k` (0..1).
   | 'breath'
   // A weapon grown huge and made of light: its grip at (x,y,z), its length toward (tx,ty,tz), `r` long, turned about
-  // its own length by `h` radians.
+  // its own length by `h` radians. (A fist with `m` 2: of stone, with a fire in it.)
   | 'scythe'
   | 'fist'
   | 'spear'
@@ -263,6 +269,8 @@ export type PropKind =
   | 'bloom'
   // Blossom on the air, from (x,y,z) up `h`, `r` out, turned about by `m` (radians), blown `k` along (nx,ny,nz).
   | 'blossom'
+  // The same of oak leaves, of `color` and its neighbours.
+  | 'foliage'
   // The dark of nowhere, filling the picture behind (x,y,z), `color` at the top of it; `k`: streaks of light down it.
   | 'murk';
 

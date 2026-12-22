@@ -9,6 +9,7 @@ import { colossusAt } from './colossus';
 import { makeColossus, type Colossus, COLOSSUS_EYE } from './meshy';
 import { modelNow } from './models';
 import { lookFor12 } from './props12';
+import { lookFor13 } from './props13';
 import { lookFor3 } from './props3';
 
 export interface Look {
@@ -71,6 +72,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'tag') return seal(true);
   if (kind === 'twister') return twister(lent);
   if (kind === 'crag' || kind === 'spire' || kind === 'breath') return lookFor12(kind);
+  if (kind === 'oak' || kind === 'root') return lookFor13(kind);
   if (isArm(kind)) return great(kind, lent);
   if (kind === 'beast') return beast(lent);
   if (kind === 'titan') return titan();
@@ -450,6 +452,7 @@ function twister(_lent: Lent): Look {
 
 /** One of the weapons, grown huge and made of light: its grip at (x,y,z), its length toward (tx,ty,tz), `r` long,
     turned about its own length by `h`. */
+const EMBERS = new THREE.Color();
 function great(kind: 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagger', lent: Lent): Look {
   const g = new THREE.Group();
   const src = modelNow('weapons')?.scene.getObjectByName(PIECE[kind]) as THREE.Mesh | undefined;
@@ -460,6 +463,23 @@ function great(kind: 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagger', lent: Le
   const long = kind === 'fist' ? bb.max.x - bb.min.x : bb.max.y - bb.min.y;
   const bodyMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
   const rimMat = lent.softMat(1, 1);
+  // (`m` 2: a fist of stone with a fire in it, and not one made of light: its faces shaded, so its knuckles can be read.)
+  let solid: THREE.BufferGeometry | null = null;
+  if (kind === 'fist') {
+    solid = (geo.index ? geo.toNonIndexed() : geo.clone()) as THREE.BufferGeometry;
+    solid.computeVertexNormals();
+    const n = solid.attributes.normal;
+    const p = solid.attributes.position;
+    const shade = new Float32Array(n.count * 3);
+    for (let i = 0; i < n.count; i++) {
+      const f = Math.floor(i / 3) * 3;
+      const k = 0.52 + 0.4 * Math.max(0, n.getY(i) * 0.75 + n.getZ(i) * 0.45 - n.getX(i) * 0.35) + 0.13 * ((Math.abs(Math.sin(p.getX(f) * 91 + p.getY(f) * 57 + p.getZ(f) * 73)) * 437) % 1);
+      shade[i * 3] = k;
+      shade[i * 3 + 1] = k;
+      shade[i * 3 + 2] = k;
+    }
+    solid.setAttribute('color', new THREE.BufferAttribute(shade, 3));
+  }
   const body = new THREE.Mesh(geo, bodyMat);
   const rim = new THREE.Mesh(geo, rimMat);
   rim.renderOrder = 5;
@@ -500,11 +520,18 @@ function great(kind: 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagger', lent: Le
       const s = pr.r / long;
       turn.scale.setScalar(s);
       rim.scale.setScalar(1.05);
-      bodyMat.color.set(pr.color).lerp(WHITE, 0.55 + 0.1 * Math.sin(t * 20));
-      bodyMat.opacity = pr.a * 0.92;
-      lent.setSoft(rimMat, pr.color, pr.a * 0.9);
+      const stone = solid !== null && pr.m === 2;
+      if (bodyMat.vertexColors !== stone) {
+        bodyMat.vertexColors = stone;
+        bodyMat.needsUpdate = true;
+        body.geometry = stone ? solid! : geo;
+      }
+      if (stone) bodyMat.color.set('#c79a7c').lerp(EMBERS.set(pr.color), 0.22 + 0.06 * Math.sin(t * 9));
+      else bodyMat.color.set(pr.color).lerp(WHITE, 0.55 + 0.1 * Math.sin(t * 20));
+      bodyMat.opacity = pr.a * (stone ? 1 : 0.92);
+      lent.setSoft(rimMat, pr.color, pr.a * (stone ? 0.55 : 0.9));
       // (The light it stands in: less of it round the thin ones, which come by the half dozen.)
-      const thin = kind === 'spear' || kind === 'dagger' ? 0.55 : 1;
+      const thin = kind === 'spear' || kind === 'dagger' || pr.m === 2 ? 0.55 : 1;
       wash.show('light', pr.x + d.x * pr.r * 0.5, pr.y + d.y * pr.r * 0.5, pr.z + d.z * pr.r * 0.5, pr.r * 1.6 * thin, pr.color, pr.a * 0.4 * thin, camera, { hot: 0.4 });
     },
   };

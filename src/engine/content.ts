@@ -128,8 +128,8 @@ export const SPELLS: Record<SpellId, SpellDef> = {
 };
 
 export const STAFFS: Record<StaffId, StaffDef> = {
-  wand: { id: 'wand', name: 'Apprentice Wand', description: 'Standard issue. Everyone starts somewhere.', kind: 'staff', element: 'arcane', power: 10, rate: 0.45, price: 0, rank: 0 },
-  oakstaff: { id: 'oakstaff', name: 'Oak Battle-Staff', description: 'Sturdy and reliable, with more punch.', kind: 'staff', element: 'arcane', power: 14, rate: 0.42, price: 200, rank: 0 },
+  wand: { id: 'wand', name: 'Apprentice Wand', description: 'Standard issue. Everyone starts somewhere.', kind: 'staff', element: 'arcane', power: 10, rate: 0.45, price: 0, rank: 0, special: 'beginnersluck' },
+  oakstaff: { id: 'oakstaff', name: 'Oak Battle-Staff', description: 'Sturdy and reliable, with more punch.', kind: 'staff', element: 'arcane', power: 14, rate: 0.42, price: 200, rank: 0, special: 'elderwood' },
   emberrod: { id: 'emberrod', name: 'Ember Rod', description: 'Spits fire quickly.', kind: 'staff', element: 'fire', power: 18, rate: 0.34, price: 600, rank: 1 },
   stormcaller: { id: 'stormcaller', name: 'Stormcaller', description: 'Crackles with barely held lightning.', kind: 'staff', element: 'storm', power: 26, rate: 0.36, price: 1600, rank: 2 },
   archstaff: { id: 'archstaff', name: "Archmage's Staff", description: 'The mark of a legend.', kind: 'staff', element: 'frost', power: 38, rate: 0.3, price: 4200, rank: 4 },

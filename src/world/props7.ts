@@ -17,6 +17,7 @@ export function lookFor7(kind: PropKind): Look | null {
   if (kind === 'greatfan') return greatfan();
   if (kind === 'bloom') return bloom();
   if (kind === 'blossom') return blossom();
+  if (kind === 'foliage') return blossom(true);
   return null;
 }
 
@@ -590,7 +591,7 @@ void main() {
 
 const PETALS = 170;
 /** Blossom on the air: petals turning about a place, or blown off along the wind. */
-function blossom(): Look {
+function blossom(leaves = false): Look {
   const geo = new THREE.InstancedBufferGeometry();
   const quad = new THREE.PlaneGeometry(1, 1, 1, 2);
   geo.index = quad.index;
@@ -605,6 +606,7 @@ function blossom(): Look {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    defines: leaves ? { LEAVES: 1 } : {},
     uniforms: { uT: { value: 0 }, uA: { value: 1 }, uR: { value: 1 }, uH: { value: 1 }, uTurn: { value: 0 }, uFar: { value: 0 }, uWind: { value: new THREE.Vector3() }, uO: { value: new THREE.Vector3() }, uC: { value: new THREE.Color() } },
     vertexShader: `
 attribute vec4 aSeed;
@@ -625,6 +627,9 @@ void main() {
   vec3 Y = vec3(0.0, cos(q), -sin(q));
   vec3 n = cross(X, Y);
   float size = 0.2 + 0.2 * aSeed.y;
+#ifdef LEAVES
+  size *= 2.1;
+#endif
   at += X * position.x * size * 0.72 + Y * position.y * size + n * (0.25 - uv.y * (1.0 - uv.y)) * size * 0.5;
   vLit = 0.72 + 0.3 * abs(n.y);
   vKind = aSeed.x;
@@ -638,6 +643,15 @@ uniform float uA;
 uniform vec3 uC;
 void main() {
   vec2 p = (vUv - 0.5) * 2.0;
+#ifdef LEAVES
+  // (Oak leaves: lobed, a stalk to them, a rib down the middle; some of them further turned than others.)
+  float lw = (0.52 + 0.16 * cos(p.y * 11.0)) * sqrt(max(0.0, 1.0 - p.y * p.y)) * (0.8 + 0.35 * p.y);
+  float la = (1.0 - smoothstep(lw - 0.08, lw, abs(p.x))) * vFade * uA;
+  if (la < 0.02) discard;
+  vec3 lc = mix(uC, vKind < 0.5 ? uC * vec3(1.0, 0.62, 0.35) : mix(uC, vec3(1.0), 0.35), 0.75 * fract(vKind * 7.0));
+  gl_FragColor = vec4(lc * vLit * (0.82 + 0.3 * smoothstep(0.0, 0.1, abs(p.x))), la);
+  return;
+#endif
   float w = 0.92 * sqrt(max(0.0, 1.0 - p.y * p.y)) * (0.72 + 0.28 * p.y);
   float notch = smoothstep(0.0, 0.05, abs(p.x) * 1.4 + 0.98 - p.y - 0.12);
   float a = (1.0 - smoothstep(w - 0.1, w, abs(p.x))) * notch * vFade * uA;
