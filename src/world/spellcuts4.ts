@@ -416,7 +416,7 @@ function stormdrake() {
   const BALL = 12;
   const bX = rX + sx * 4; // the ball, over and beyond them
   const bZ = rZ + cz * 4;
-  const bY = gR + 24;
+  const bY = gR + 38; // (high: the drakes have a long way to come down)
   dark(t < S3 ? 0.45 * seg(0, S1) : t < S15 ? 0.45 + 0.27 * seg(S3, S6) : 0.6 * (1 - seg(S17, c.dur)), STORMY);
   if (t > 0.2 && t < c.dur - 0.3) apart();
   slow(t < S15 ? 0.04 : 0.3);
@@ -591,7 +591,7 @@ function stormdrake() {
     const hx = lerp(sxo, fx, k);
     const hy = lerp(bY, fy, k);
     const hz = lerp(szo, fz, k);
-    propTo(5 + i, 'serpent', sxo, bY + 10, szo, hx, hy, hz, 1.8, 1, SKY_BLUE).h = 4 * (1 - k);
+    propTo(5 + i, 'serpent', sxo, bY + 12, szo, hx, hy, hz, 1.8, 1, SKY_BLUE).h = 4 * (1 - k);
     arcs(hx, hy, hz, 3, 7);
   }
   if (on(S12)) sound('dive', fx, fz, 78, 1);
@@ -699,7 +699,7 @@ function stormdrake() {
     const mz = lerp(bZ, fz, 0.5);
     const my = lerp(bY, fy, 0.5);
     const k = sm(seg(S12, S13));
-    camAt(mx - sx * lerp(30, 24, k) + qx * 18, my + 2, mz - cz * lerp(30, 24, k) + qz * 18, mx, my - 2 * k, mz, 4);
+    camAt(mx - sx * lerp(42, 32, k) + qx * 24, my + 2, mz - cz * lerp(42, 32, k) + qz * 24, mx, my - 4 * k, mz, 4);
   } else if (t < S15) {
     // Pulled well back: the size of it.
     const k = sm(seg(S13, S15));

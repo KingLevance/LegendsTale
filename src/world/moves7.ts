@@ -819,8 +819,9 @@ function riftrend() {
   // The cut, the hands, the tear: the fingers push it open a little, then they pull it apart.
   const open = t < R2 + 0.3 ? 0 : t < R3 ? 0.15 * easeOut(seg(R2 + 0.3, R3)) : t < R4 ? 0.15 + 0.4 * easeOut(seg(R3, R4)) : lerp(0.55, 1, seg(R4, R5));
   const len = 4.5 * easeOut(seg(0.15, 0.7)) * (t < R4 ? 1 : 1 + 5 * easeIn(seg(R4, R5)));
-  if (t > 0.15 && t < R5) {
-    const pr = prop(3, 'tear', cutX, cutY, cutZ, len, 1, BLOOD);
+  // (The slit shows only once the hands come through it: a red bar hanging in the air before that said nothing.)
+  if (t > R2 - 0.1 && t < R5) {
+    const pr = prop(3, 'tear', cutX, cutY, cutZ, len, easeOut(seg(R2 - 0.1, R2 + 0.15)), BLOOD);
     pr.h = open;
     pr.k = 1.05;
     pr.m = 0.8 * seg(R3, R4);

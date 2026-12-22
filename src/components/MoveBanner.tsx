@@ -97,18 +97,21 @@ const Total = memo(function Total({ dealt, color }: { dealt: number; color: stri
 });
 
 const shadow = { textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } };
+/** Room round glowing italic figures for their glow (and the slant's overhang): a text's shadow is cut off at its own
+    box, which showed as a hard edge down one side of the glow. Taken back with margins, so nothing moves. */
+const room = (x: number, y: number) => ({ paddingHorizontal: x, paddingVertical: y, marginHorizontal: -x, marginVertical: -y });
 const styles = StyleSheet.create({
   bar: { position: 'absolute', left: 0, right: 0, backgroundColor: '#05030a' },
   card: { position: 'absolute', alignItems: 'flex-start' },
   stripe: { position: 'absolute', left: -70, right: -30, height: 36, bottom: 3, opacity: 0.8, transform: [{ skewX: '-22deg' }] },
   stripeThin: { position: 'absolute', left: -70, right: -50, height: 3, bottom: -4, opacity: 0.85, transform: [{ skewX: '-22deg' }] },
   sub: { color: '#fff8ea', fontSize: 10, fontWeight: '900', letterSpacing: 3, fontStyle: 'italic', marginBottom: -2, ...shadow },
-  name: { color: '#ffffff', fontSize: 30, fontWeight: '900', fontStyle: 'italic', letterSpacing: 1.5, textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
+  name: { color: '#ffffff', fontSize: 30, fontWeight: '900', fontStyle: 'italic', letterSpacing: 1.5, textShadowRadius: 14, textShadowOffset: { width: 0, height: 0 }, ...room(18, 10) },
   count: { position: 'absolute', alignItems: 'flex-end' },
   countRow: { flexDirection: 'row', alignItems: 'baseline' },
-  countN: { color: '#ffffff', fontSize: 44, fontWeight: '900', fontStyle: 'italic', textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
+  countN: { color: '#ffffff', fontSize: 44, fontWeight: '900', fontStyle: 'italic', textShadowRadius: 14, textShadowOffset: { width: 0, height: 0 }, ...room(18, 10) },
   countWord: { color: '#fff8ea', fontSize: 15, fontWeight: '900', fontStyle: 'italic', letterSpacing: 2, ...shadow },
   rule: { height: 3, width: 130, marginTop: 2, marginBottom: 2, transform: [{ skewX: '-22deg' }] },
-  totalN: { color: '#ffe9a0', fontSize: 32, fontWeight: '900', fontStyle: 'italic', textShadowColor: '#000', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  totalN: { color: '#ffe9a0', fontSize: 32, fontWeight: '900', fontStyle: 'italic', textShadowColor: '#000', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...room(10, 6) },
   totalWord: { color: '#fff8ea', fontSize: 10, fontWeight: '900', letterSpacing: 3, marginTop: -3, ...shadow },
 });

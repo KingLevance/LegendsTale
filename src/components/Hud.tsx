@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   // (No box behind it: the figures stand on their own, shadowed, as the move banner's total does.)
   dealt: { alignItems: 'flex-end', paddingHorizontal: 8, paddingVertical: 3 },
   dealtLabel: { color: '#fff8ea', fontSize: 8, fontWeight: '900', letterSpacing: 1.5, textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
-  dealtValue: { color: '#ffe9a0', fontSize: 17, fontWeight: '900', fontStyle: 'italic', fontVariant: ['tabular-nums'], textShadowColor: '#000', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
+  dealtValue: { color: '#ffe9a0', fontSize: 17, fontWeight: '900', fontStyle: 'italic', fontVariant: ['tabular-nums'], textShadowColor: '#000', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 }, paddingHorizontal: 6, marginHorizontal: -6, paddingVertical: 3, marginVertical: -3 },
   bar: { backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' },
   fill: { height: '100%' },
   place: { alignItems: 'center' },
