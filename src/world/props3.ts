@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeCharacter } from './characters';
-import type { PropKind } from './cutaway';
+import type { CutProp, PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
 import { leafGeometry, sweptGeometry, Tube } from './organic';
 import { makeArcher, makeDrake, type Archer, type Drake } from './meshy';
@@ -420,6 +420,45 @@ const HEAD_BRIGHT = mergeGeometries([
   ]),
 ])!;
 
+const LEAP_N = 40;
+const leapAt = new Float32Array(LEAP_N + 1);
+/** The line of a serpent leaping (`k` -2): straight up out of (x,y,z), over an arc `nx` high, and straight down into
+ *  (tx,ty,tz): half an ellipse, its head `h` radians round it (0: just out, pi: just in) and `ny` further on down, and
+ *  `nz` of body following exactly where the head went. */
+function leapLine(pr: CutProp, pts: THREE.Vector3[]) {
+  const W = Math.hypot(pr.tx - pr.x, pr.tz - pr.z);
+  leapAt[0] = 0;
+  for (let i = 1; i <= LEAP_N; i++) {
+    const a = ((i - 0.5) / LEAP_N) * Math.PI;
+    leapAt[i] = leapAt[i - 1] + (Math.PI / LEAP_N) * Math.hypot((W / 2) * Math.sin(a), pr.nx * Math.cos(a));
+  }
+  const all = leapAt[LEAP_N];
+  const f = Math.max(0, Math.min(LEAP_N, (pr.h / Math.PI) * LEAP_N));
+  const j = Math.min(LEAP_N - 1, Math.floor(f));
+  const head = leapAt[j] + (leapAt[j + 1] - leapAt[j]) * (f - j) + pr.ny;
+  const ax = (pr.tx - pr.x) / (W || 1);
+  const az = (pr.tz - pr.z) / (W || 1);
+  const n = pts.length - 1;
+  let g = 0;
+  for (let i = 0; i <= n; i++) {
+    const s = head - pr.nz * (1 - i / n);
+    let a = 0;
+    let y = Math.min(0, s);
+    if (s >= all) {
+      a = Math.PI;
+      y = all - s;
+    } else if (s > 0) {
+      while (g < LEAP_N - 1 && leapAt[g + 1] < s) g++;
+      a = ((g + (s - leapAt[g]) / (leapAt[g + 1] - leapAt[g] || 1)) / LEAP_N) * Math.PI;
+      y = pr.nx * Math.sin(a);
+    }
+    const d = (W / 2) * (1 - Math.cos(a));
+    // (Swinging from side to side as it goes, but for its head.)
+    const sway = Math.sin(s * 0.2) * pr.r * 0.8 * Math.min(1, (1 - i / n) * 4);
+    pts[i].set(pr.x + ax * d - az * sway, pr.y + (pr.ty - pr.y) * (a / Math.PI) + y, pr.z + az * d + ax * sway);
+  }
+}
+
 /** A dragon, of water or of lightning: its tail at (x,y,z), its head at (tx,ty,tz), its body thrown up `h` in the
     middle and winding like a corkscrew along the way; `r` is how thick it is at the shoulders. */
 function dragon(lent: Lent): Look {
@@ -487,7 +526,9 @@ function dragon(lent: Lent): Look {
       const my = Math.max(pr.y, pr.ty) + pr.h;
       const len = Math.hypot(pr.tx - pr.x, pr.ty - pr.y, pr.tz - pr.z) + pr.h;
       const amp = Math.max(pr.r * 1.2, Math.min(pr.r * 3.2, len * 0.075));
-      for (let i = 0; i <= SEGS; i++) {
+      const leaps = pr.k < -1;
+      if (leaps) leapLine(pr, pts);
+      for (let i = 0; i <= SEGS && !leaps; i++) {
         const k = i / SEGS;
         const u = 1 - k;
         const p = pts[i].set(u * u * pr.x + 2 * u * k * mx + k * k * pr.tx, u * u * pr.y + 2 * u * k * my + k * k * pr.ty, u * u * pr.z + 2 * u * k * mz + k * k * pr.tz);

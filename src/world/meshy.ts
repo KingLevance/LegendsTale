@@ -390,6 +390,7 @@ export function makeDrake(water = false): Drake | null {
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const nor = geo.attributes.normal as THREE.BufferAttribute;
   const mat = selfLit(s.map);
+  mat.fog = false; // (its light carries: not lost in the haze at the top of a leap)
   // (Its fins are a single sheet: seen from behind, they'd show holes.)
   mat.side = THREE.DoubleSide;
   const obj = new THREE.Mesh(geo, mat);
