@@ -21,7 +21,7 @@ const dust = (x: number, y: number, z: number, n: number, speed: number) => spar
 /**
  * Gravemoon, cut to its reference beat for beat (17.5 s). The caster crouches with lightning at the hand, dashes and
  * strikes white; the foe is thrown back as rocks lift off the ground round them, a white crescent through it. The
- * caster among floating stones; their face, close. The stones go up in a rush, the foe among them; dark; and from
+ * caster among floating stones; they look down at their hand, and lightning gathers in it. The stones go up in a rush, the foe among them; dark; and from
  * below, a moon of rock pulled together in the clouds, grit falling off it. From high above it starts to burn as it
  * falls. The caster, close, lightning running down the arm; it crackles white across the ground. The burning moon
  * fills the sky with a thread of lightning under it; the caster leaps; their face with lightning in the hand; the
@@ -37,7 +37,7 @@ function gravemoon() {
   const G1 = 1.33; // the dash strike: white
   const G2 = 1.67; // thrown back, the stones lift
   const G3 = 2.67; // among floating stones
-  const G4 = 3.0; // the face
+  const G4 = 3.0; // looking down at the hand: lightning gathers in it
   const G5 = 4.0; // the stones go up in a rush
   const G6 = 4.67; // dark
   const G7 = 5.0; // the moon in the clouds
@@ -132,8 +132,24 @@ function gravemoon() {
     dust(fx, gF + 0.3, fz, 24, 5);
     sound('rumble', fx, fz, 110, 1);
   }
-  if (on(G4)) sound('shimmer', px, pz, 80, 1);
-  if (t > G4 && t < G5) card({ tile: 'glint', x: px + sx * 0.3, y: up(0.75), z: pz + cz * 0.3, size: 0.2, life: 0.06, face: 'camera', color: BLUE, hot: 1 });
+  // 3.0: they look down at their open hand, and lightning gathers in it, more and more.
+  const palm = { x: px + sx * 0.42 + qx * 0.12, y: up(0.6), z: pz + cz * 0.42 + qz * 0.12 };
+  if (on(G4)) {
+    act('Use_Item', 1, true);
+    sound('charge', px, pz, 80, 1);
+  }
+  if (on(G4 + 0.5)) sound('cast_lightning', px, pz, 80, 1);
+  if (t > G4 && t < G5) {
+    const k = seg(G4, G5);
+    if (Math.floor(t * 30) % 2 === 0) {
+      const i = Math.floor(t * 30);
+      const a = rnd(i, 26) * TAU;
+      const r = 0.25 + 0.6 * k;
+      bolt(palm.x, palm.y, palm.z, palm.x + Math.cos(a) * r, palm.y + (rnd(i, 27) - 0.3) * r, palm.z + Math.sin(a) * r, 0.03 + 0.03 * k, 0.07, i % 3 ? '#ffffff' : BLUE);
+    }
+    card({ tile: 'flare', x: palm.x, y: palm.y + 0.05, z: palm.z, size: 0.25 + 0.5 * k, life: 0.06, face: 'camera', color: BLUE, hot: 0.8 });
+    light(palm.x, palm.y, palm.z, 1.5 + 3 * k, 4, 0.08, BLUE);
+  }
   if (on(G5)) {
     act('Spellcast_Raise', 1.2, true);
     sound('cast_wind', fx, fz, 120, 1);
@@ -307,7 +323,8 @@ function gravemoon() {
   } else if (t < G4) {
     camAt(px - qx * 3.5 + sx * 1.5, up(0.9), pz - qz * 3.5 + cz * 1.5, px + sx * 2, up(0.6), pz + cz * 2, -8);
   } else if (t < G5) {
-    camAt(px + sx * 1.7, up(0.74), pz + cz * 1.7, px, up(0.73), pz, -20);
+    // Beside them, a little behind and above (the stones are all ahead): the bowed head, and the hand they look at.
+    camAt(px + qx * 2.3 - sx * 0.6, up(1.15), pz + qz * 2.3 - cz * 0.6, lerp(px, palm.x, 0.7), up(0.66), lerp(pz, palm.z, 0.7), -12);
   } else if (t < G6) {
     camAt(fx - sx * 6 + qx * 4, gF + 3, fz - cz * 6 + qz * 4, fx, gF + 18, fz, 0, 0.1);
   } else if (t < G8) {
@@ -353,10 +370,9 @@ const STORMY = '#08081c';
 const arcs = (x: number, y: number, z: number, n: number, speed = 7) => sparks(x, y, z, n, speed, { life: 0.3, size: 0.22, color: '#ffffff', fadeTo: SKY_BLUE, drag: 4 });
 
 /**
- * Skyfang Drake, cut to its reference beat for beat (18 s), with a ball of storm where the reference pulls a moon of
- * rock together. The caster's aura flares; they step in, dash, and a black blow throws the foe up onto a crag. The
- * screen goes dark; looking up, a ball of thunderhead gathers over the crag. The caster's hand, close; their arm goes
- * up and lightning comes down out of the ball into it. The lightning takes a shape: a drake's head, close. Two drakes
+ * Skyfang Drake (18 s). The caster steps in, dashes, and a black blow throws the foes back off their feet; chains of
+ * lightning shoot up out of the ground and lock each of them in the air where they hang. The caster's hand, close;
+ * their arm goes up and lightning comes down out of a ball of storm gathered overhead into it. The lightning takes a shape: a drake's head, close. Two drakes
  * of it wind round the ball. The caster's face, close. The arm comes down, lightning running along it; the drakes
  * dive (one, then the other). Whiteout, a burst on the foe, a dome of lightning on the horizon with the caster small
  * against it; arcs sweep the field, and the wide shot: pillars of lightning standing, the foe falling, the caster.
@@ -369,9 +385,8 @@ function stormdrake() {
   c.core = SKY_CORE;
   const S1 = 1.33; // the step in, then the dash
   const S2 = 1.67; // the black blow
-  const S3 = 2.33; // on the crag
-  const S4 = 3.0; // dark
-  const S5 = 3.33; // the ball gathers
+  const S3 = 2.33; // the chains lock them
+  const S5 = 3.33; // the ball gathers (out of sight, overhead)
   const S6 = 5.33; // the hand
   const S7 = 6.0; // the arm up: lightning into it
   const S8 = 7.67; // the drake's head
@@ -393,15 +408,15 @@ function stormdrake() {
   const D = Math.max(4, Math.hypot(fx0 - c.px, fz0 - c.pz));
   const aX = fx0 - sx * 1.6; // where the dash ends
   const aZ = fz0 - cz * 1.6;
-  const rX = fx0 + sx * 7; // the crag
+  const rX = fx0 + sx * 7; // where they're thrown, and chained
   const rZ = fz0 + cz * 7;
   const gR = ground(rX, rZ);
-  const CRAG = 3.2;
+  const HANG = 1.6; // how high off the ground the chains hold them
   const BALL = 12;
-  const bX = rX + sx * 4; // the ball, over and beyond the crag
+  const bX = rX + sx * 4; // the ball, over and beyond them
   const bZ = rZ + cz * 4;
   const bY = gR + 24;
-  dark(t < S4 ? 0.45 * seg(0, S1) : t < S5 ? 0.97 : t < S15 ? 0.72 : 0.6 * (1 - seg(S17, c.dur)), STORMY);
+  dark(t < S3 ? 0.45 * seg(0, S1) : t < S15 ? 0.45 + 0.27 * seg(S3, S6) : 0.6 * (1 - seg(S17, c.dur)), STORMY);
   if (t > 0.2 && t < c.dur - 0.3) apart();
   slow(t < S15 ? 0.04 : 0.3);
   // The caster: a step in, the dash, then they stay where it ended.
@@ -413,21 +428,23 @@ function stormdrake() {
   }
   const px = st.p.x;
   const pz = st.p.z;
-  // The foe: up onto the crag and laid on it until the dive.
+  // The foes: thrown back off their feet, then held in the air by the chains (straining at them) until the dive.
   const thrown = easeOut(seg(S2, S3));
   const fx = lerp(fx0, rX, thrown);
   const fz = lerp(fz0, rZ, thrown);
-  // (The crag is a broad mound of rock with spikes on top: each of them comes down on its slope, not in the air.)
-  const MOUND_R = 4.8;
-  const MOUND_H = CRAG + 0.4;
-  const onRock = (x: number, z: number) => gR - 0.2 + MOUND_H * Math.max(0, 1 - Math.hypot(x - rX, z - rZ) / (MOUND_R * 0.8));
-  const arc = 2.5 * Math.sin(thrown * Math.PI);
-  const fy = lerp(ground(fx0, fz0), onRock(rX, rZ) - 0.3, thrown) + arc;
+  const arc = 2.2 * Math.sin(thrown * Math.PI);
+  const strain = (i: number) => (t > S3 ? 0.12 * Math.sin(t * 7 + i * 1.7) : 0);
+  const fy = lerp(ground(fx0, fz0), gR + HANG, thrown) + arc + strain(0);
   const m0 = V(0);
+  // Where each one hangs (kept for the chains).
+  const hung: { x: number; y: number; z: number }[] = [];
   each((v, i) => {
     if (t >= S17) return;
     const spin = t > S2 && t < S3 ? 3 : 0;
-    if (i === 0 || !m0) return hold(v, fx, fy, fz, t > S3, spin);
+    if (i === 0 || !m0) {
+      hung[i] = { x: fx, y: fy, z: fz };
+      return hold(v, fx, fy, fz, false, spin);
+    }
     let ox = v.hx - m0.hx;
     let oz = v.hz - m0.hz;
     const d = Math.hypot(ox, oz);
@@ -438,20 +455,18 @@ function stormdrake() {
       ox *= 2.6 / d;
       oz *= 2.6 / d;
     }
-    const x = fx + ox;
-    const z = fz + oz;
-    hold(v, x, lerp(ground(v.hx, v.hz), onRock(rX + ox, rZ + oz) + 0.1, thrown) + arc, z, t > S3, spin);
+    const x = fx + ox * 1.4;
+    const z = fz + oz * 1.4;
+    const y = lerp(ground(v.hx, v.hz), ground(x, z) + HANG, thrown) + arc + strain(i);
+    hung[i] = { x, y, z };
+    hold(v, x, y, z, false, spin);
   });
-  // 0–1.33: the aura flares; a step in.
+  // 0–1.33: a step in, the storm stirring about the caster.
   if (on(0)) {
     act('Spellcast_Raise', 0.8, true);
     sound('charge', px, pz, 28, 1);
   }
-  if (t < S1) {
-    if (Math.floor(t * 30) % 2 === 0) card({ tile: 'flame', x: px, y: ground(px, pz), z: pz, size: 1.6, tall: 1.8, life: 0.35, face: 'stand', color: SKY_BLUE, hot: 0.8, alpha: 0.8 });
-    if (t < 0.6) arcs(px, up(0.5), pz, 2, 5);
-    light(px, up(0.6), pz, 3, 6, 0.08, SKY_BLUE);
-  }
+  if (t < S1) light(px, up(0.6), pz, 3, 6, 0.08, SKY_BLUE);
   if (on(0.8)) act('Walking_A', 0.53, true);
   // 1.33: the dash; the black blow.
   if (on(S1)) {
@@ -468,18 +483,37 @@ function stormdrake() {
     each((v) => chip(v, 0.12));
     sound('hit_heavy', fx0, fz0, 28, 1);
   }
-  // The crag they land on.
-  if (t > S2 && t < S17) for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * TAU + 0.5;
-    const x = rX + Math.cos(a) * 1.4;
-    const z = rZ + Math.sin(a) * 1.4;
-    propTo(2 + i, 'crag', x, ground(x, z), z, rX, gR, rZ, 2.2, 1, '#4a4652').h = (CRAG + 0.4 + i * 0.6) * (t < S14 ? 1 : 1 - seg(S14, S14 + 0.3));
+  // 2.33: chains of lightning shoot up out of the ground round each of them and lock them where they hang, crackling,
+  // till the drakes come down; then they break.
+  const SLOTS = [2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15]; // (the props free until the dive)
+  const nV = Math.max(1, hung.length);
+  const per = nV <= 3 ? 4 : nV <= 6 ? 2 : 1;
+  if (t > S3 - 0.12 && t < S13) {
+    let slot = 0;
+    for (let i = 0; i < hung.length; i++) {
+      const h = hung[i];
+      if (!h) continue;
+      for (let j = 0; j < per; j++) {
+        const a = (j / per) * TAU + i * 1.3 + 0.4;
+        const ax = h.x + Math.cos(a) * 2.6;
+        const az = h.z + Math.sin(a) * 2.6;
+        const ay = ground(ax, az) + 0.05;
+        const out = easeOut(seg(S3 - 0.12 + (i * per + j) * 0.02, S3 + 0.1 + (i * per + j) * 0.02));
+        if (out <= 0) continue;
+        const ex = lerp(ax, h.x, out);
+        const ey = lerp(ay, h.y + 0.9, out);
+        const ez = lerp(az, h.z, out);
+        if (slot < SLOTS.length) propTo(SLOTS[slot++], 'chain', ax, ay, az, ex, ey, ez, 0.26, 1, SKY_BLUE).h = 0.05;
+        // (Lightning runs along each, now and then.)
+        if (Math.floor(t * 20 + i * 3 + j) % 6 === 0) bolt(ax, ay, az, ex, ey, ez, 0.07, 0.06, SKY_CORE);
+      }
+    }
+    light(rX, gR + HANG, rZ, 3, 12, 0.08, SKY_BLUE);
   }
-  if (t > S2 && t < S17) propTo(12, 'crag', rX, gR, rZ, rX, gR, rZ, MOUND_R, 1, '#4a4652').h = MOUND_H * (t < S14 ? 1 : 1 - seg(S14, S14 + 0.3));
   if (on(S3)) {
     shake(0.5);
-    sparks(rX, gR + CRAG, rZ, 14, 4, { life: 1, size: 0.6, color: '#8a8070', fadeTo: '#3a3640', gravity: 3, drag: 1.5 });
-    sound('slam', rX, rZ, 28, 1);
+    for (const h of hung) if (h) arcs(h.x, h.y + 0.9, h.z, 8, 6);
+    sound('cast_lightning', rX, rZ, 28, 1);
   }
   // 3.33: the ball of storm gathers over the crag; lightning plays in it the rest of the way.
   if (t > S5 && t < S13) {
@@ -559,7 +593,7 @@ function stormdrake() {
   if (on(S13)) {
     flash(1);
     shake(1.8);
-    // Both drakes strike home at once: the crag and the ground under it go up in one great blast.
+    // Both drakes strike home at once: the chains break, and the ground under them goes up in one great blast.
     wham(1.6, SKY_CORE);
     boom(fx, gR, fz, 14, SKY_BLUE, '#1a2030');
     shock(fx, fz, 40, 0.7, 0, SKY_CORE);
@@ -628,12 +662,10 @@ function stormdrake() {
     camAt(X(-3 + k * 2, 5.5), g + 2.2, Z(-3 + k * 2, 5.5), X(D * 0.5), g + 1.4, Z(D * 0.5), -10);
   } else if (t < S3) {
     camAt(lerp(px, fx0, 0.5) + qx * 5 - sx * 2, g + 1.2, lerp(pz, fz0, 0.5) + qz * 5 - cz * 2, fx0, g + 1.3, fz0, -12);
-  } else if (t < S5) {
-    // Low under the crag, the foe laid on it.
-    camAt(rX - sx * 6 + qx * 2.5, gR + 0.8, rZ - cz * 6 + qz * 2.5, rX, gR + CRAG + 0.6, rZ, -7);
   } else if (t < S6) {
-    // Looking up at the ball as it gathers, the field small below.
-    camAt(X(D * 0.35, 4), g + 1.4, Z(D * 0.35, 4), bX, bY - 2, bZ, 0);
+    // Low on them, held in the air by the chains.
+    const k = sm(seg(S3, S6));
+    camAt(rX - sx * lerp(7, 9, k) + qx * lerp(3, 4.5, k), gR + 0.7, rZ - cz * lerp(7, 9, k) + qz * lerp(3, 4.5, k), rX, gR + HANG + 0.8, rZ, -7);
   } else if (t < S7) {
     // The hand, close.
     camAt(hand.x - sx * 1.2 - qx * 1.1, hand.y - 0.2, hand.z - cz * 1.2 - qz * 1.1, hand.x, hand.y, hand.z, -17);

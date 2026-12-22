@@ -1578,16 +1578,25 @@ defineAct('reaperstoll', 2.1, () => {
   }
   dusk(0.4 * sm(seg(0, 0.3)) * (1 - seg(T1, T1 + 0.6)), '#0a0414');
   if (st.t < T1 + 0.35) {
-    // Its foot is planted beside them, across your line; the head comes round from one side to the other.
-    const fx = x + Math.sin(c.yaw) * (r + 2);
-    const fz = z + Math.cos(c.yaw) * (r + 2);
+    // Its foot is planted beyond them. It stands up out of the dark, tips down low over them, and reaps: the head
+    // swept round from one side to the other, level, through the whole of them, blade first.
+    const LOW = 1.38; // the haft's lean from upright as it reaps: the blade comes through at a man's height
+    const reach = L * Math.sin(LOW);
+    const fx = x + Math.sin(c.yaw) * (reach - 1);
+    const fz = z + Math.cos(c.yaw) * (reach - 1);
     const rise = easeOut(seg(0.05, 0.5));
+    const drop = easeIn(seg(T0 - 0.2, T0 + 0.05));
     const swing = easeIn(seg(T0, T1));
     const ang = c.yaw + Math.PI + lerp(-1.25, 1.25, swing);
-    const tilt = lerp(0.35, 1.2, swing * (2 - swing));
+    const tilt = lerp(0.3, LOW, drop);
     const tx = fx + Math.sin(ang) * Math.sin(tilt) * L;
     const tz = fz + Math.cos(ang) * Math.sin(tilt) * L;
-    propTo(0, 'scythe', fx, y - L * (1 - rise) * 0.6, fz, tx, y + Math.cos(tilt) * L, tz, L, clamp01(rise * 2) * (1 - seg(T1 + 0.1, T1 + 0.35))).h = ang + Math.PI / 2;
+    const pr = propTo(0, 'scythe', fx, y - L * (1 - rise) * 0.6, fz, tx, y + Math.cos(tilt) * L, tz, L, clamp01(rise * 2) * (1 - seg(T1 + 0.1, T1 + 0.35)));
+    // (The blade points the way the head is going round.)
+    pr.m = 1;
+    pr.nx = Math.cos(ang);
+    pr.ny = 0;
+    pr.nz = -Math.sin(ang);
     prop(1, 'circle', x, y + 0.1, z, r * rise, 0.8 * (1 - seg(T1, T1 + 0.2)));
     if (swing > 0 && swing < 1) propTo(2, 'crescent', x, y + 1.4, z, x + Math.cos(c.yaw), y + 1.4, z - Math.sin(c.yaw), r * 2.6, 1 - swing * swing).h = 0.1;
     glow(fx, y + 6, fz, 5, 20);

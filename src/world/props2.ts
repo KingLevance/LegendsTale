@@ -2,7 +2,7 @@
    arrow of it, a blade of force, a paper seal, a whirlwind, and the weapons themselves grown huge and made of light
    (the meshes are the hero's own, from the weapons pack). Each is posed afresh every frame from its CutProp. */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CutProp, PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
 import { modelNow } from './models';
@@ -418,6 +418,13 @@ function great(kind: 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagger', lent: Le
         v2.addScaledVector(d, -v2.dot(d)).normalize();
         m4.makeBasis(v3.copy(d).negate(), v2, v4.crossVectors(v2, d));
         turn.quaternion.setFromRotationMatrix(m4);
+      } else if (pr.m === 1) {
+        // Swung edge first: the blade (the model's -x, off the top of the haft) aimed the way (nx,ny,nz) it's going.
+        v2.set(pr.nx, pr.ny, pr.nz).addScaledVector(d, -(pr.nx * d.x + pr.ny * d.y + pr.nz * d.z));
+        if (v2.lengthSq() < 1e-6) v2.set(1, 0, 0).addScaledVector(d, -d.x);
+        v2.normalize().negate();
+        m4.makeBasis(v2, d, v4.crossVectors(v2, d));
+        turn.quaternion.setFromRotationMatrix(m4);
       } else turn.quaternion.setFromUnitVectors(UP, d).multiply(q2.setFromAxisAngle(UP, pr.h));
       const s = pr.r / long;
       turn.scale.setScalar(s);
@@ -455,6 +462,67 @@ const BEAST = (() => {
   return mergeGeometries(parts.map((g) => g.toNonIndexed()))!;
 })();
 const JAW = new THREE.CylinderGeometry(0.05, 0.085, 0.24, 5).rotateX(Math.PI / 2).translate(0, -0.035, 0.14);
+
+/** A boulder, lumpy and weathered, the same every time for the same seed: a ball of radius 1 pushed in and out by a
+    few waves of noise, with smooth shading (so it reads as worn stone, not cut facets), and its colour darkened down
+    in its hollows. */
+function boulder(seed: number, detail = 3, rough = 0.16): THREE.BufferGeometry {
+  const base = new THREE.IcosahedronGeometry(1, detail);
+  base.deleteAttribute('normal');
+  base.deleteAttribute('uv');
+  const geo = mergeVertices(base);
+  const pos = geo.attributes.position;
+  const col = new Float32Array(pos.count * 3);
+  const v = new THREE.Vector3();
+  const a = seed * 1.7;
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).normalize();
+    const n =
+      Math.sin(v.x * 3.1 + a) * Math.sin(v.y * 2.7 + a * 0.6) * Math.sin(v.z * 3.3 + a * 1.3) +
+      0.5 * Math.sin(v.x * 6.3 + v.z * 4.1 + a * 2.1) * Math.sin(v.y * 7.1 + a) +
+      0.25 * Math.sin(v.x * 13 + v.y * 11 + v.z * 9 + a * 3);
+    const k = 1 + rough * n;
+    pos.setXYZ(i, v.x * k, v.y * k, v.z * k);
+    const shade = 0.72 + 0.28 * Math.max(0, Math.min(1, 0.5 + n * 0.8));
+    col.set([shade, shade * 0.97, shade * 0.93], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** The titan of stone, one unit tall, facing +z, risen to the waist out of y = 0: a body heaped up of great weathered
+    boulders: a broad chest, heavy shoulders with slabs on them, arms down to fists on the ground before it, a squat
+    head sunk between the shoulders under an overhanging brow, ridges of rock along its back. (Its eye and jaw are
+    separate, see titan(): the eye sits in a socket in the face, at (0, 0.87, 0.29).) */
+const TITAN = (() => {
+  const parts: THREE.BufferGeometry[] = [];
+  let seed = 1;
+  const rock = (x: number, y: number, z: number, sx: number, sy: number, sz: number, rx = 0, ry = 0, rz = 0, detail = 3, rough = 0.16) =>
+    parts.push(boulder(seed++, detail, rough).scale(sx, sy, sz).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz))).translate(x, y, z));
+  // The waist, rising out of the ground; the chest, broad and leaning forward; the shoulders.
+  rock(0, 0.12, 0, 0.3, 0.24, 0.24);
+  rock(0, 0.44, 0.03, 0.34, 0.27, 0.24, 0.2);
+  rock(0, 0.62, -0.02, 0.24, 0.12, 0.2);
+  for (const s of [1, -1]) {
+    rock(s * 0.33, 0.6, 0, 0.17, 0.15, 0.17, 0, 0, s * 0.3);
+    // A slab laid over each shoulder.
+    rock(s * 0.36, 0.71, -0.02, 0.15, 0.05, 0.13, 0, 0.3 * s, s * 0.35, 2, 0.1);
+    // Upper arm hanging and a little out; forearm forward to a fist resting on the ground.
+    rock(s * 0.45, 0.4, 0.04, 0.11, 0.18, 0.11, 0.15, 0, s * 0.12);
+    rock(s * 0.47, 0.17, 0.17, 0.11, 0.16, 0.11, 0.7, 0, s * 0.05);
+    rock(s * 0.46, 0.03, 0.3, 0.14, 0.11, 0.15, 0, 0, 0, 3, 0.2);
+    // Ridges of rock along the back, swept back.
+    for (let j = 0; j < 3; j++) rock(s * (0.09 + j * 0.06), 0.66 - j * 0.12, -0.2 + j * 0.02, 0.05, 0.16 - j * 0.03, 0.05, -0.7, 0, s * (0.25 + j * 0.15), 2, 0.12);
+  }
+  // The head: squat, sunk between the shoulders; the brow heavy over the eye, the cheeks either side of it.
+  rock(0, 0.8, 0.12, 0.19, 0.16, 0.18, 0, 0, 0, 3, 0.1);
+  rock(0, 0.935, 0.2, 0.2, 0.055, 0.12, 0.15, 0, 0, 2, 0.12);
+  for (const s of [1, -1]) rock(s * 0.12, 0.83, 0.22, 0.07, 0.07, 0.08, 0, 0, 0, 2, 0.12);
+  const geo = mergeGeometries(parts)!;
+  geo.computeBoundingSphere();
+  return geo;
+})();
 const EYE = new THREE.SphereGeometry(0.038, 6, 4);
 const BALL = new THREE.SphereGeometry(1, 16, 12);
 
@@ -512,28 +580,35 @@ function beast(lent: Lent): Look {
     It leans forward to look down at what it's looking at (toward (tx,ty,tz)). */
 function titan(): Look {
   const g = new THREE.Group();
-  const stone = new THREE.MeshLambertMaterial({ color: '#6e6255', emissive: '#000000', flatShading: true, transparent: true });
+  const stone = new THREE.MeshLambertMaterial({ color: '#7a6c5e', emissive: '#000000', vertexColors: true, transparent: true });
   const glowMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.BackSide });
+  const socketMat = new THREE.MeshBasicMaterial({ color: '#120804', fog: false, transparent: true });
   const eyeMat = new THREE.MeshBasicMaterial({ color: '#ffe6a8', fog: false, transparent: true });
   const pupilMat = new THREE.MeshBasicMaterial({ color: '#1a0604', fog: false, transparent: true });
   const haloMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const body = new THREE.Group();
-  const shell = new THREE.Mesh(BEAST, stone);
-  const rim = new THREE.Mesh(BEAST, glowMat);
-  rim.scale.setScalar(1.04);
+  const shell = new THREE.Mesh(TITAN, stone);
+  const rim = new THREE.Mesh(TITAN, glowMat);
+  rim.scale.setScalar(1.03);
   rim.renderOrder = 4;
   const hinge = new THREE.Group();
   hinge.position.set(0, 0.71, 0.16);
   hinge.add(new THREE.Mesh(JAW, stone));
-  // One great eye in the middle of its brow: a glowing slit while shut, opening wide and round, a dark slit pupil.
+  // One great eye under the brow, set in a dark socket sunk into the face: a glowing slit while shut, opening wide and
+  // round, a dark slit pupil.
+  const socket = new THREE.Mesh(BALL, socketMat);
+  socket.position.set(0, 0.87, 0.255);
+  socket.scale.set(0.095, 0.08, 0.06);
   const eye = new THREE.Mesh(BALL, eyeMat);
-  eye.position.set(0, 0.87, 0.29);
+  eye.position.set(0, 0.87, 0.27);
   const pupil = new THREE.Mesh(BALL, pupilMat);
-  pupil.position.set(0, 0.87, 0.352);
+  pupil.position.set(0, 0.87, 0.312);
   const halo = new THREE.Mesh(BALL, haloMat);
-  halo.position.set(0, 0.87, 0.3);
+  halo.position.set(0, 0.87, 0.29);
   halo.renderOrder = 5;
-  body.add(shell, rim, hinge, eye, pupil, halo);
+  // (No glowing hull round it: offset off a lumpy body, it washed the whole titan in its colour.)
+  rim.visible = false;
+  body.add(shell, rim, hinge, socket, eye, pupil, halo);
   g.add(body);
   return {
     obj: g,
@@ -547,15 +622,17 @@ function titan(): Look {
       body.rotation.set(lean + 0.015 * Math.sin(t * 1.3), yaw, 0, 'YXZ');
       body.scale.setScalar(pr.r);
       hinge.rotation.x = 0.7 * pr.h;
-      stone.emissive.set(pr.color).multiplyScalar(0.05 + 0.02 * Math.sin(t * 3));
+      stone.emissive.set(pr.color).multiplyScalar(0.03 + 0.015 * Math.sin(t * 3));
       stone.opacity = pr.a;
       glowMat.color.set(pr.color);
       glowMat.opacity = pr.a * 0.35;
       // pr.k: how open the eye is (0 shut, 1 wide).
       const open = Math.max(0.04, Math.min(1, pr.k));
-      eye.scale.set(0.085, 0.075 * open, 0.065);
-      pupil.scale.set(0.014, 0.06 * open, 0.008);
-      halo.scale.set(0.1, 0.02 + 0.085 * open, 0.03);
+      // (A single glowing orb in its socket: a slit pupil across it read as teeth.)
+      eye.scale.set(0.062, 0.062 * open, 0.05);
+      pupil.visible = false;
+      socketMat.opacity = pr.a;
+      halo.scale.set(0.1, 0.02 + 0.06 * open, 0.03);
       eyeMat.opacity = pr.a;
       pupilMat.opacity = pr.a * Math.min(1, open * 2);
       haloMat.color.set(pr.color);

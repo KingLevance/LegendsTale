@@ -4,7 +4,7 @@
    through them. See moves.ts for how a move reads. */
 import { act, apart,
   beside, beats, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
-import { defineMove, gy, hitFx } from './moves';
+import { defineMove, gy, hitFx, wham } from './moves';
 
 const TAU = Math.PI * 2;
 const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];
@@ -29,9 +29,11 @@ function rocks(x: number, y: number, z: number, n: number, speed: number, salt: 
  * into a grey sky over the slope. Tendrils of rock break out of the earth, light raking down past them; a dark mass
  * climbs past the lens: a titan of stone, the foe tiny beyond it. Its one great eye opens in its brow. Close on the
  * caster, risen on that brow, a hand raised; then the wide shot of the titan with its spines of rock behind it, a red
- * light gathering in its jaws. Spikes of light rain down round it; the jaws loose; the caster stands on the ridge in
- * front of a storm of fire, the foe burning in the middle of it. White; dust and falling rock; and the field, the
- * caster down on one knee, the foe dropping far off.
+ * light gathering in its jaws. All the while the foes hang where they were thrown, caught in its pull: rubble wheels
+ * round them, and once its eye is open a red thread of its gaze holds them. Spikes of light rain down round it; the
+ * jaws loose a beam that pins them in a storm of fire; then the titan raises a fist of rock over them and brings it
+ * down, driving them out of the sky into the ground. The earth bursts; dust and falling rock; the field, the caster
+ * down on one knee, the foes thrown out over the ground.
  */
 function colossus() {
   const c = st.c;
@@ -48,8 +50,10 @@ function colossus() {
   const K7 = 6.33; // the wide shot: light gathers in its jaws
   const K8 = 8.67; // spikes of light rain down
   const K9 = 10.0; // the jaws loose
-  const K11 = 12.0; // the foe in it
-  const K12 = 13.33; // white
+  const K11 = 10.9; // the fist rises over them
+  const KS = 11.55; // and comes down
+  const KH = 11.95; // driven into the ground
+  const K12 = 13.33; // the earth settling
   const K13 = 14.0; // dust and falling rock
   const K14 = 14.33; // the field
   const R = 15;
@@ -67,7 +71,10 @@ function colossus() {
   const fz = fz0 + cz * 8;
   const gF = ground(fx, fz);
   const AH = 13;
-  const fy = gF + (t < K2 ? 0 : AH * easeOut(seg(K2, K3)));
+  // Up with the blow; held there by the titan's pull (bobbing in it); driven down by the fist.
+  const bob = t > K3 && t < KS ? 0.35 * Math.sin(t * 1.7) * seg(K3, K3 + 0.6) : 0;
+  const slam = easeIn(seg(KS, KH));
+  const fy = gF + (t < K2 ? 0 : AH * easeOut(seg(K2, K3)) * (1 - slam) + 0.4 * slam) + bob * (1 - slam);
   const rise = t < K13 ? easeOut(seg(K4 - 0.3, K5 + 0.3)) : 1 - sm(seg(K13, K14));
   dark(t < K12 ? 0.35 + 0.35 * seg(K3, K4) : 0.5 * (1 - seg(K13, c.dur)), LOAM);
   if (t > 0.2 && t < c.dur - 0.3) apart();
@@ -78,10 +85,24 @@ function colossus() {
   const px = st.p.x;
   const pz = st.p.z;
   each((v, i) => {
-    if (t >= K13) return;
-    if (i === 0) hold(v, fx, fy, fz, t > K2, t > K2 ? 1.5 : 0);
-    else beside(v, fx, fy, fz, 3, t > K2, t > K2 ? 1.5 : 0);
+    if (t >= KH) return;
+    // (Turning slowly in its pull, not standing on air.)
+    const spin = t > K2 ? 1.5 + 0.6 * Math.sin(t * 0.9 + i) : 0;
+    if (i === 0) hold(v, fx, fy, fz, t > K2, spin);
+    else beside(v, fx, fy, fz, 3, t > K2, spin);
   });
+  // What holds them up: rubble wheels round them in the titan's pull, and once its eye is open, a red thread of its
+  // gaze runs to them.
+  if (t > K3 && t < KS) {
+    if (Math.floor(t * 30) % 2 === 0) {
+      const i = Math.floor(t * 30);
+      const a = rnd(i, 30) * TAU;
+      const r = 3 + rnd(i, 31) * 3;
+      const sp = 5;
+      card({ tile: 'debris', x: fx + Math.cos(a) * r, y: fy - 1.5 + rnd(i, 32) * 3, z: fz + Math.sin(a) * r, size: 0.6 + rnd(i, 33) * 0.8, vx: -Math.sin(a) * sp, vz: Math.cos(a) * sp, vy: 0.6, spin: 4, life: 0.9, color: '#7a6a58', body: 1, hot: 0 });
+    }
+    if (Math.floor(t * 12) % 3 === 0) card({ tile: 'puff', x: fx, y: fy - 1, z: fz, size: 7, grow: 1.3, life: 0.8, face: 'camera', color: '#8a7c6c', smoke: true, alpha: 0.35 });
+  }
   // The titan under the caster's feet, facing the foe.
   const tx0 = X(lunge) - sx * R * 0.2;
   const tz0 = Z(lunge) - cz * R * 0.2;
@@ -132,7 +153,11 @@ function colossus() {
   }
   if (on(K4)) sound('rumble', tx0, tz0, 150, 1);
   // 3.33: its one eye opens.
-  if (t > K5 && t < K6) light(eyeX + sx * 2, eyeY, eyeZ + cz * 2, 4 * easeOut(seg(K5, K5 + 0.7)), 12, 0.08, RED);
+  if (t > K5 + 0.4 && t < K9) {
+    const a = easeOut(seg(K5 + 0.4, K5 + 0.9)) * (0.55 + 0.1 * Math.sin(t * 11));
+    propTo(11, 'beam', eyeX + sx * 1.2, eyeY, eyeZ + cz * 1.2, fx, fy, fz, 0.35, a, RED);
+    light(fx, fy, fz, 2.5 * a, 10, 0.08, RED);
+  }
   if (on(K5)) sound('portal_open', eyeX, eyeZ, 140, 1);
   // 4.33: the caster on the brow, a hand raised.
   if (on(K6)) act('Spellcast_Raise', 2, true);
@@ -141,7 +166,7 @@ function colossus() {
     const k = easeIn(seg(K7, K9));
     prop(9, 'orb', mouth.x, mouth.y, mouth.z, 0.4 + 2.6 * k, 0.95, RED);
     if (Math.floor(t * 20) % 2 === 0) sparks(mouth.x, mouth.y, mouth.z, 3, -4, { life: 0.5, size: 0.4, color: '#ffb0a0', fadeTo: RED, drag: 0.5, spread: 6 });
-    light(mouth.x, mouth.y, mouth.z, 3 + 5 * k, 20, 0.08, RED);
+    light(mouth.x + sx * 4, mouth.y, mouth.z + cz * 4, 0.5 + 1.2 * k, 8, 0.08, RED);
   }
   if (on(K7)) sound('charge', mouth.x, mouth.z, 140, 1);
   // 8.67: spikes of light rain down round it.
@@ -163,29 +188,63 @@ function colossus() {
     sound('explosion', fx, fz, 160, 1);
     sound('boom', mouth.x, mouth.z, 160, 1);
   }
-  if (t > K9 && t < K12) {
-    const a = 1 - seg(K11 + 0.6, K12);
+  if (t > K9 && t < K11 + 0.3) {
+    const a = 1 - seg(K11, K11 + 0.3);
     propTo(9, 'beam', mouth.x, mouth.y, mouth.z, fx, fy, fz, 2.2 * a, a, '#ffd0e0');
-    beats(K9, K12, 60, (i) => {
+    beats(K9, K11, 40, (i) => {
       const x = fx + (rnd(i, 4) - 0.5) * 18;
       const z = fz + (rnd(i, 5) - 0.5) * 18;
       const y = gF + rnd(i, 6) * (AH + 6);
       card({ tile: rnd(i, 7) > 0.5 ? 'flare' : 'burst', x, y, z, size: 5 + rnd(i, 8) * 5, grow: 1.4, life: 0.7, face: 'camera', color: i % 3 ? '#ffe070' : '#fff6d0', hot: 0.8 });
     });
-    prop(10, 'dome', fx, gF, fz, 20 * easeOut(seg(K9, K9 + 1)), 0.6 * a, '#ffcf50');
-    light(fx, gF + 8, fz, 9, 40, 0.08, '#ffd060');
+    prop(10, 'dome', fx, fy - 2, fz, 12 * easeOut(seg(K9, K9 + 1)), 0.5 * a, '#ffcf50');
+    light(fx, fy, fz, 9, 40, 0.08, '#ffd060');
+  }
+  // 10.9: the titan lifts a fist of rock high over them; 11.55 brings it down, driving them into the ground.
+  const FR = 6.5;
+  if (t > K11 && t < K13) {
+    const lift = easeOut(seg(K11, KS));
+    const fallK = slam;
+    // From its side, up high over them, then straight down on them.
+    const sxp = tx0 + qx * R * 0.5 + sx * R * 0.3;
+    const szp = tz0 + qz * R * 0.5 + cz * R * 0.3;
+    const topY = gF + AH + 14;
+    const hx = lerp(lerp(sxp, fx, lift), fx, fallK);
+    const hz = lerp(lerp(szp, fz, lift), fz, fallK);
+    const hy = t < KH ? lerp(lerp(g0 + R * 0.3, topY, lift), fy + FR * 0.7, fallK) : gF + FR * 0.45 - 1.5 * seg(KH, KH + 0.3);
+    const fade = 1 - seg(K12, K13);
+    // (A great fist of glowing stone, knuckles leading: rising up and over, then straight down.)
+    const dy = t < KS ? 1 : -1;
+    propTo(12, 'fist', hx, hy, hz, hx + (t < KS ? fx - sxp : 0) * 0.05, hy + dy * 4, hz + (t < KS ? fz - szp : 0) * 0.05, FR * 1.6, fade, '#e0a860');
+    if (t > KS && t < KH) streak(hx + qx * 3, hy + 6, hz + qz * 3, hx + qx * 3, hy - 2, hz + qz * 3, 0.5, 0.2, AMBER_CORE);
   }
   if (on(K11)) {
-    each((v) => chip(v, 0.1));
-    sound('cast_fire', fx, fz, 150, 1);
+    act('Spellcast_Raise', 0.7, true);
+    sound('rumble', fx, fz, 150, 1);
   }
-  if (on(K12)) {
+  if (on(KS)) {
+    act('2H_Melee_Attack_Chop', 0.5, true);
+    lines(1);
+    sound('dive', fx, fz, 150, 1);
+  }
+  if (on(KH)) {
     flash(1);
+    shake(2.2);
+    wham(1.8, AMBER_CORE);
+    hitFx(fx, gF + 1, fz, 4, AMBER_CORE);
+    rocks(fx, gF + 0.5, fz, 26, 16, 40);
+    card({ tile: 'burst', x: fx, y: gF + 2, z: fz, size: 26, grow: 1.6, life: 0.7, face: 'camera', color: AMBER_CORE, hot: 1 });
+    card({ tile: 'puff', x: fx, y: gF + 3, z: fz, size: 30, grow: 1.5, life: 1.6, face: 'camera', color: '#9a8a78', smoke: true, alpha: 0.8 });
+    sparks(fx, gF + 1, fz, 60, 16, { life: 1.2, size: 0.5, color: '#ffe0a0', fadeTo: AMBER, gravity: 9, drag: 0.8 });
+    light(fx, gF + 4, fz, 14, 50, 0.5, AMBER);
     each((v) => {
       finish(v, 0.5);
-      fling(v, fx, fz, 4, 6, 0.4);
+      // (Thrown out low over the ground by the blow, not dropped from the sky.)
+      fling(v, fx, fz, 9, 3.5, 0);
     });
-    sound('finisher', fx, fz, 160, 1);
+    sound('explosion', fx, fz, 170, 1);
+    sound('slam', fx, fz, 170, 1);
+    sound('finisher', fx, fz, 170, 1);
   }
   // 14.0: dust and falling rock.
   if (t > K13 && t < c.dur) beats(K13, c.dur, 30, (i) => {
@@ -215,8 +274,9 @@ function colossus() {
     camAt(tx0 + sx * 22 - qx * 11, g0 + 9, tz0 + cz * 22 - qz * 11, tx0, g0 + R * 0.6, tz0, -2);
   } else if (t < K11) {
     camAt(px - sx * 5 - qx * 2, up(2.4), pz - cz * 5 - qz * 2, fx, fy, fz, -4);
-  } else if (t < K12) {
-    camAt(fx - sx * 4 + qx * 9, fy + 3, fz - cz * 4 + qz * 9, fx, fy, fz, -4);
+  } else if (t < KH + 0.6) {
+    // Wide from the side and low: the fist rising over them, and down it comes, them under it, into the ground.
+    camAt(fx + qx * 34 - sx * 6, gF + 5, fz + qz * 34 - cz * 6, fx, gF + AH * 0.6, fz, 2);
   } else if (t < K14) {
     camAt(fx + qx * 24 - sx * 4, gF + 14, fz + qz * 24 - cz * 4, fx, gF + 6, fz, 0);
   } else {

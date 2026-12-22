@@ -195,9 +195,10 @@ const styles = StyleSheet.create({
   panel: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, width: 236, gap: 3 },
   name: { color: colors.text, fontWeight: '800', fontSize: 13 },
   small: { color: colors.muted, fontSize: 11 },
-  dealt: { alignItems: 'flex-end', backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 3 },
-  dealtLabel: { color: colors.muted, fontSize: 8, fontWeight: '900', letterSpacing: 1.5 },
-  dealtValue: { color: colors.text, fontSize: 15, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  // (No box behind it: the figures stand on their own, shadowed, as the move banner's total does.)
+  dealt: { alignItems: 'flex-end', paddingHorizontal: 8, paddingVertical: 3 },
+  dealtLabel: { color: '#fff8ea', fontSize: 8, fontWeight: '900', letterSpacing: 1.5, textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  dealtValue: { color: '#ffe9a0', fontSize: 17, fontWeight: '900', fontStyle: 'italic', fontVariant: ['tabular-nums'], textShadowColor: '#000', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
   bar: { backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' },
   fill: { height: '100%' },
   place: { alignItems: 'center' },

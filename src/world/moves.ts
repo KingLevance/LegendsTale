@@ -836,8 +836,9 @@ function severance() {
       const k = easeOut(seg(T1, T1 + 0.25));
       const drop = easeIn(seg(T5, T6));
       aloft(v, i, k * (2 + (i % 3) * 0.6) * (1 - drop * 0.8), 0.15);
-      v.spin = k * (t * 4 + i) * (1 - seg(T3, T3 + 0.3));
-      v.flat = k > 0.5 && t < T3;
+      // (Still tumbling, slower, laid out in the air, till the downstroke throws them: never stood back up.)
+      v.spin = k * (Math.min(t, T3) * 4 + i + 0.8 * Math.max(0, t - T3));
+      v.flat = k > 0.5;
     });
   }
   if (t >= T2 && t < T4) slow(0.0);
