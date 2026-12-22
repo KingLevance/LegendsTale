@@ -1017,7 +1017,7 @@ function heavenbreak() {
   dark(t < B2 ? 0.7 * sm(seg(0, B1)) : t < B9 ? 0.85 : 0.92, t < B9 ? VOID : '#6a0012');
   if (t > 0.25 && t < c.dur - 0.4) apart();
   blaze(1);
-  slow(t < B9 ? 0.03 : 0.12);
+  slow(t < B9 ? 0.03 : blitzing() ? 0.12 : 0.4);
   stand(c.px, c.pz, c.yaw);
   const px = st.p.x;
   const pz = st.p.z;
@@ -1141,7 +1141,11 @@ function heavenbreak() {
       if (blitzing()) chip(v, 0.55);
       else finish(v, 0.7);
       hitFx(vx(v), midY(v), vz(v), 3, BLOOD_CORE);
-      fling(v, skyX, skyZ, 6 + (i % 3) * 2, 6 + (i % 2) * 3, 0.15);
+      // (Without the blitz to follow, they're thrown on out away from the caster, in front of the last shots, and come
+      // down on the red plain before it ends; thrown back from the sigil's fall they went over the caster's head and
+      // out of every shot, to drop out of nowhere once it was over.)
+      if (blitzing()) fling(v, skyX, skyZ, 6 + (i % 3) * 2, 6 + (i % 2) * 3, 0.15);
+      else fling(v, px, pz, 3 + (i % 3), 5 + (i % 2) * 2, 0.1);
     });
     act('Idle', c.dur - B9, true);
     sound('clang_big', px, pz, 140, 1);
@@ -1178,7 +1182,8 @@ function heavenbreak() {
     key(4, '#ffb0b8', 10);
   } else {
     const k = sm(seg(B10, c.dur));
-    camAt(X(-6 - 6 * k, 2), g0 + 1.2 + 2 * k, Z(-6 - 6 * k, 2), px, g0 + 1, pz, 14, 0);
+    // (Over the caster to where the foes come down.)
+    camAt(X(-6 - 6 * k, 2), g0 + 1.2 + 2 * k, Z(-6 - 6 * k, 2), X(blitzing() ? 0 : 5), g0 + 1, Z(blitzing() ? 0 : 5), 14, 0);
   }
   // The Demon Sword: while they hang in the air over the broken world, a blitz through every one of them; when the
   // cuts open they're thrown again. (Seen wide, from behind and off to the side.)
