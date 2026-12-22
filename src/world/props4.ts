@@ -465,6 +465,8 @@ function phoenix(lent: Lent): Look {
   };
   // The phoenix modelled whole, once it has loaded: it takes the place of the shape of feathers.
   let whole: Phoenix | null = null;
+  let halo: THREE.Mesh | null = null;
+  const flames: CardSprite[] = [];
   return {
     obj: g,
     pose(pr, t, camera, cut) {
@@ -477,18 +479,38 @@ function phoenix(lent: Lent): Look {
         if (whole) {
           for (const o of root.children) o.visible = false;
           whole.obj.renderOrder = 4;
-          root.add(whole.obj);
+          // A soft glow round it, the same shape a little larger: it shines.
+          halo = new THREE.Mesh(whole.obj.geometry, rimMat);
+          halo.scale.setScalar(1.05);
+          halo.renderOrder = 5;
+          halo.frustumCulled = false;
+          root.add(whole.obj, halo);
+          for (let i = 0; i < whole.fire.length; i++) {
+            const f = new CardSprite();
+            flames.push(f);
+            g.add(f.mesh);
+          }
         }
       }
       if (whole) {
         root.position.set(pr.x, pr.y - beat * 0.05 * pr.r, pr.z);
-        root.rotation.set(-0.08, yaw, 0);
+        // (Never quite still: it rolls and pitches a little on the air.)
+        root.rotation.set(-0.08 + 0.05 * Math.sin(t * 1.3), yaw, 0.07 * Math.sin(t * 0.9));
         root.scale.setScalar(pr.r);
         // Its wings: raised and spread by `k`, beating slow and deep.
-        whole.flap(0.12 + 0.3 * pr.k + beat * 0.5 * (1 - 0.4 * pr.k), 0.08 - 0.06 * pr.k);
+        whole.flap(t * 3.4, 0.55 * (1 - 0.35 * pr.k), 0.1 + 0.3 * pr.k, 0.08 - 0.06 * pr.k);
         whole.mat.opacity = pr.a;
-        whole.mat.emissive.set(pr.color).multiplyScalar(0.35 + 0.08 * Math.sin(t * 5));
+        whole.mat.color.set('#ffe2b0');
+        whole.mat.emissive.set('#ffb050').lerp(c1.set(pr.color), 0.3).multiplyScalar(0.75 + 0.15 * Math.sin(t * 7));
+        lent.setSoft(rimMat, c1.set(pr.color).lerp(c2.set('#fff0b0'), 0.45), pr.a * 0.9);
         g.updateMatrixWorld(true);
+        // Flames riding its wing edges and tail, flickering.
+        whole.fire.forEach((p, i) => {
+          v1.copy(p);
+          root.localToWorld(v1);
+          const fl = 0.75 + 0.25 * Math.sin(t * 13 + i * 2.1);
+          flames[i].show('flame', v1.x, v1.y + pr.r * 0.08, v1.z, pr.r * (i % 3 ? 0.32 : 0.45) * fl, i % 2 ? '#ffb040' : '#ff6a20', pr.a * 0.85, camera, { hot: 0.9, face: 'camera' });
+        });
         for (let i = 0; i < 2; i++) {
           v1.set((i ? 1 : -1) * 0.05, whole.head.y + 0.02, whole.head.z - 0.08);
           root.localToWorld(v1);

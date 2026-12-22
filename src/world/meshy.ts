@@ -167,8 +167,12 @@ export interface Phoenix {
   mat: THREE.MeshLambertMaterial;
   /** Where its head is. */
   head: THREE.Vector3;
-  /** Beat its wings: `a` up (+) or down (-), radians at the tips; `sweep` swept back. */
-  flap(a: number, sweep: number): void;
+  /** Points on its wings' edges and its tail (as they are now, after `flap`), for flames to ride. */
+  fire: THREE.Vector3[];
+  /** Beat its wings: `phase` through the beat (radians), `amp` how deep, `lift` how high they're held, `sweep` how far
+      swept back. The beat runs out along each wing, the tips lagging (so the wing bends, not a board on a hinge), the
+      body rises and falls against it, and the tail sways. */
+  flap(phase: number, amp: number, lift: number, sweep: number): void;
 }
 
 const PITCH = 1.0;
@@ -185,22 +189,47 @@ export function makePhoenix(): Phoenix | null {
   const k = SPAN / (bb.max.x - bb.min.x);
   // As modelled it stands up, its wings spread: tipped forward, so it flies level, head first.
   geo.translate(-c.x, -c.y, -c.z).scale(k, k, k).rotateX(PITCH);
+  geo.computeBoundingBox();
+  const zMin = geo.boundingBox!.min.z;
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const rest = Float32Array.from(pos.array as Float32Array);
   const head = new THREE.Vector3(0, 0, -1e9);
   for (let i = 0; i < pos.count; i++) if (Math.abs(rest[i * 3]) < 0.15 && rest[i * 3 + 2] > head.z) head.set(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]);
+  // Where the flames ride: along each wing's trailing edge out to its tip, and down its tail.
+  const picks: number[] = [];
+  for (const sg of [-1, 1])
+    for (let b = 0; b < 7; b++) {
+      const x0 = 0.45 + b * 0.22;
+      let best = -1;
+      for (let i = 0; i < pos.count; i++) {
+        const x = rest[i * 3] * sg;
+        if (x > x0 && x < x0 + 0.22 && (best < 0 || rest[i * 3 + 2] < rest[best * 3 + 2])) best = i;
+      }
+      if (best >= 0) picks.push(best);
+    }
+  for (let b = 0; b < 6; b++) {
+    const z0 = zMin + b * 0.18;
+    let best = -1;
+    for (let i = 0; i < pos.count; i++) if (rest[i * 3 + 2] > z0 && rest[i * 3 + 2] < z0 + 0.18 && (best < 0 || Math.abs(rest[i * 3]) < Math.abs(rest[best * 3]))) best = i;
+    if (best >= 0) picks.push(best);
+  }
+  const fire = picks.map(() => new THREE.Vector3());
   const mat = skin(s.map);
+  // It burns: its own colours lit from within, not a painted bird under the sky's light.
+  mat.emissiveMap = s.map;
   const obj = new THREE.Mesh(geo, mat);
   obj.frustumCulled = false;
   return {
     obj,
     mat,
     head,
-    flap(a, sweep) {
+    fire,
+    flap(phase, amp, lift, sweep) {
       const arr = pos.array as Float32Array;
+      const bob = -0.06 * Math.sin(phase) * amp;
       for (let i = 0; i < pos.count; i++) {
         const x = rest[i * 3];
-        let y = rest[i * 3 + 1];
+        let y = rest[i * 3 + 1] + bob;
         let z = rest[i * 3 + 2];
         const ax = Math.abs(x);
         const w = Math.min(1, Math.max(0, (ax - BODY_HALF) / 0.45));
@@ -208,20 +237,27 @@ export function makePhoenix(): Phoenix | null {
         if (w > 0) {
           const sg = x < 0 ? -1 : 1;
           let lx = ax - BODY_HALF;
-          const sa = sweep * w;
+          const sa = sweep * w * (0.6 + 0.4 * Math.min(1, lx));
           const nz = lx * Math.sin(sa) + z * Math.cos(sa);
           lx = lx * Math.cos(sa) - z * Math.sin(sa);
           z = nz;
-          const fa = a * w * Math.min(1, lx / 1.2 + 0.3);
+          // (The tips a little behind the shoulders, and bending further: a wave out along the wing.)
+          const fa = w * (lift + amp * Math.sin(phase - lx * 0.55)) * (0.75 + 0.25 * Math.min(1.6, lx));
           const ny = y * Math.cos(fa) + lx * Math.sin(fa);
           lx = lx * Math.cos(fa) - y * Math.sin(fa);
           y = ny;
           ox = sg * (BODY_HALF + lx);
-        }
+        } else if (z < -0.35) {
+          // The tail: swaying side to side and lifting, more toward its end.
+          const d = -0.35 - z;
+          ox = x + 0.12 * d * Math.sin(phase * 0.5 - d * 1.6);
+          y += 0.08 * d * Math.sin(phase - d * 2);
+        } else if (z > 0.25) y += 0.03 * Math.sin(phase + 0.8); // the head, nodding with the beat
         arr[i * 3] = ox;
         arr[i * 3 + 1] = y;
         arr[i * 3 + 2] = z;
       }
+      picks.forEach((p, n) => fire[n].set(arr[p * 3], arr[p * 3 + 1], arr[p * 3 + 2]));
       pos.needsUpdate = true;
     },
   };
