@@ -144,6 +144,8 @@ const svg = ([bg], id) => {
     <linearGradient id="r${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8e0"/><stop offset=".4" stop-color="#f0c868"/><stop offset=".75" stop-color="#b07a30"/><stop offset="1" stop-color="#ffe0a0"/></linearGradient>
     <linearGradient id="i${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#fffaf0"/><stop offset="1" stop-color="${a}"/></linearGradient>
     <linearGradient id="s${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="mg${id}" cx="50%" cy="50%" r="50%"><stop offset=".78" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+    <mask id="m${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128"><circle cx="64" cy="64" r="47" fill="url(#mg${id})"/></mask>
     <filter id="f${id}" x="-20%" y="-20%" width="140%" height="140%">
       <feMorphology in="SourceAlpha" operator="dilate" radius="14" result="thick"/>
       <feFlood flood-color="${c}"/><feComposite in2="thick" operator="in" result="edge"/>
@@ -157,7 +159,7 @@ const svg = ([bg], id) => {
   <circle cx="64" cy="64" r="56" fill="${c}"/>
   <circle cx="64" cy="64" r="55" fill="url(#g${id})"/>
   <circle cx="64" cy="64" r="44" fill="url(#l${id})"/>
-  <g transform="translate(23 23) scale(.16)" fill="url(#i${id})" filter="url(#f${id})">${body}</g>
+  <g mask="url(#m${id})"><g transform="translate(23 23) scale(.16)" fill="url(#i${id})" filter="url(#f${id})">${body}</g></g>
   <path d="M14 58 A50 50 0 0 1 114 58 A60 34 0 0 0 14 58 Z" fill="url(#s${id})"/>
   <circle cx="64" cy="64" r="55.5" fill="none" stroke="${c}" stroke-opacity=".6" stroke-width="2"/>
 </svg>`;
