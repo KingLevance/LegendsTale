@@ -139,27 +139,27 @@ const svg = ([bg], id) => {
   const body = GLYPHS[id].replace(/fill="currentColor"/g, '');
   return `<svg xmlns="http://www.w3.org/2000/svg" id="${id}" viewBox="0 0 128 128" width="144" height="144">
   <defs>
-    <radialGradient id="g${id}" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="${b}"/><stop offset=".7" stop-color="${c}"/><stop offset="1" stop-color="#05030a"/></radialGradient>
-    <radialGradient id="l${id}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${a}" stop-opacity=".75"/><stop offset=".55" stop-color="${b}" stop-opacity=".25"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient>
-    <linearGradient id="r${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3d0"/><stop offset=".35" stop-color="#c8a060"/><stop offset=".7" stop-color="#6a4a22"/><stop offset="1" stop-color="#e8c888"/></linearGradient>
+    <radialGradient id="g${id}" cx="42%" cy="34%" r="72%"><stop offset="0" stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></radialGradient>
+    <radialGradient id="l${id}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".55" stop-color="${a}" stop-opacity=".25"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="r${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8e0"/><stop offset=".4" stop-color="#f0c868"/><stop offset=".75" stop-color="#b07a30"/><stop offset="1" stop-color="#ffe0a0"/></linearGradient>
     <linearGradient id="i${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#fffaf0"/><stop offset="1" stop-color="${a}"/></linearGradient>
-    <linearGradient id="s${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="s${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <filter id="f${id}" x="-20%" y="-20%" width="140%" height="140%">
       <feMorphology in="SourceAlpha" operator="dilate" radius="14" result="thick"/>
       <feFlood flood-color="${c}"/><feComposite in2="thick" operator="in" result="edge"/>
       <feGaussianBlur in="thick" stdDeviation="22" result="blur"/>
-      <feFlood flood-color="${a}" flood-opacity=".8"/><feComposite in2="blur" operator="in" result="glow"/>
+      <feFlood flood-color="#fff" flood-opacity=".55"/><feComposite in2="blur" operator="in" result="glow"/>
       <feMerge><feMergeNode in="glow"/><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
   <circle cx="64" cy="64" r="63" fill="#140c06"/>
   <circle cx="64" cy="64" r="61" fill="url(#r${id})"/>
-  <circle cx="64" cy="64" r="56" fill="#1a1008"/>
+  <circle cx="64" cy="64" r="56" fill="${c}"/>
   <circle cx="64" cy="64" r="55" fill="url(#g${id})"/>
   <circle cx="64" cy="64" r="44" fill="url(#l${id})"/>
   <g transform="translate(23 23) scale(.16)" fill="url(#i${id})" filter="url(#f${id})">${body}</g>
   <path d="M14 58 A50 50 0 0 1 114 58 A60 34 0 0 0 14 58 Z" fill="url(#s${id})"/>
-  <circle cx="64" cy="64" r="55.5" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="2"/>
+  <circle cx="64" cy="64" r="55.5" fill="none" stroke="${c}" stroke-opacity=".6" stroke-width="2"/>
 </svg>`;
 };
 
