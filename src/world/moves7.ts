@@ -119,8 +119,22 @@ function harvest() {
     if (i === 0) {
       const jolt = t > H15 ? (rnd(Math.floor(t * 20), 4) - 0.5) * 0.3 : 0;
       hold(v, fx + jolt, fy, fz, t > 0.45 && t < H2, t > H2 ? 0.6 + (t > H13 ? 3 : 0) : 0);
-    } else if (t < H9) beside(v, fx, fy, fz, 3);
-    else beside(v, fx, fy + 1.5 * easeOut(seg(H9, H9 + 0.3)), fz, 3, false, 0.5 + i * 0.2);
+    } else {
+      // The rest: thrown back by the first sweep to the ends of their threads, in a wide arc beyond the two of them, so
+      // the fight has the middle to itself. Up in the air the arc is on the far side from the lens there.
+      beside(v, fx, fy, fz, 3);
+      if (v.big) return;
+      const many = c.victims.length - 1;
+      const across = many < 2 ? 0.6 : lerp(-1, 1, (i - 1) / (many - 1));
+      const a = lerp(0, -Math.PI / 2, sm(seg(H9, H12))) + across * Math.min(1.25, 0.45 + 0.2 * many);
+      const r = i % 2 ? 6 : 7.4;
+      const k = easeOut(seg(0.45, 0.85));
+      const x = lerp(v.x, fx + (cz * Math.sin(a) + sx * Math.cos(a)) * r, k);
+      const z = lerp(v.z, fz + (-sx * Math.sin(a) + cz * Math.cos(a)) * r, k);
+      const y = lerp(ground(x, z), gf, seg(H9, H11)) + fy - gf + 0.6 * Math.sin(k * Math.PI) + (0.8 + (i % 3) * 0.7) * easeOut(seg(H9, H9 + 0.3));
+      hold(v, x, y, z, false, t < H9 ? 0 : 0.5 + i * 0.2);
+      v.u.yaw = Math.atan2(fx - x, fz - z);
+    }
   });
   // (What the rest feel of each cut: with what's kept for the end, they come to what the move is worth and no more.)
   const ECHO = 0.6;
@@ -157,9 +171,9 @@ function harvest() {
       const x = vx(f0);
       const y = midY(f0);
       const z = vz(f0);
-      const w = propTo(15 + i, 'wire', x, y, z, lerp(x, vx(v), out), lerp(y, midY(v), out), lerp(z, vz(v), out), 0.24 + 0.2 * pulse, 1, '#ff1030');
+      const w = propTo(15 + i, 'wire', x, y, z, lerp(x, vx(v), out), lerp(y, midY(v), out), lerp(z, vz(v), out), 0.2 + 0.1 * pulse, 1, '#ff1030');
       w.h = 0;
-      w.k = 0.15 + 0.5 * pulse;
+      w.k = 0.1 + 0.3 * pulse;
       w.m = 0.7;
       w.nx = i;
       w.nz = 1;
