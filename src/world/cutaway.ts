@@ -138,6 +138,9 @@ export type PropKind =
   // (props6.ts.) Air driven out ahead of a blow: ring behind ring of it turning about the line from (x,y,z) to
   // (tx,ty,tz), the widest `r` across. `h` is how far it has opened (0..1), `k` how full its middle is (0: a hole).
   | 'gale'
+  // A slash let go to fly on toward (tx,ty,tz): `r` from horn to horn, lying flat (`h` 0) or on edge (`h` 1), its leading
+  // edge tipped up by `m`.
+  | 'slash'
   // A wall of burning light filling the picture behind (x,y,z), rays streaming out from a white sun there.
   | 'sunburst';
 

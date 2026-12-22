@@ -622,7 +622,7 @@ defineAct('soulslice', 0.4, () => {
   if (!on(0)) return;
   const c = st.c;
   const big = c.rad ?? 1;
-  card({ tile: 'crescent', x: c.ax, y: c.ay, z: c.az, size: 4.5 * big, grow: 1.6, life: 0.2, hot: 1, color: '#ffffff', rot: rnd(c.key) * TAU });
+  card({ tile: 'slice', x: c.ax, y: c.ay, z: c.az, size: 5 * big, grow: 1.5, life: 0.2, hot: 1, body: 0.6, color: c.color, rot: rnd(c.key) * TAU });
   card({ tile: 'flare', x: c.ax, y: c.ay, z: c.az, size: 4 * big, grow: 1.4, life: 0.16, hot: 1, color: c.core });
   card({ tile: 'shock', x: c.ax, y: ground(c.ax, c.az) + 0.2, z: c.az, size: 2.5 * big, grow: 2.4, life: 0.3, face: 'ground', hot: 0.9 });
   sparks(c.ax, c.ay, c.az, 16, 10, { life: 0.4, size: 0.26, color: c.core, fadeTo: c.color, drag: 2.5 });

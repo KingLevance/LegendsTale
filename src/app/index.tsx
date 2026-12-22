@@ -234,6 +234,7 @@ const CREDITS: { what: string; who: string; license?: string }[] = [
   { what: 'Spell effects', who: 'Particle Pack by Kenney (kenney.nl)', license: 'CC0 1.0' },
   { what: 'Fire and blast effects', who: '"FlameBlast" and "Fire" sprite sheets from Babylon.js Assets by the Babylon.js team (github.com/BabylonJS/Assets). Changed: turned to greyscale and resized.', license: 'CC BY 4.0 (creativecommons.org/licenses/by/4.0)' },
   { what: 'Hit and explosion animations', who: '"Hit Animation" and "2D Explosion Animations #2" by Sinestesia (OpenGameArt)', license: 'CC0 1.0' },
+  { what: 'Slash effects', who: '"Slash Effect Collection" by MetaShinryu (OpenGameArt)', license: 'CC0 1.0' },
   { what: 'Sound effects', who: 'SFX Kit by Wyzowl', license: 'CC0 1.0' },
   { what: 'Music', who: '"Battle Theme A" and "Town Theme RPG" by cynicmusic (cynicmusic.com, pixelsphere.org); "The Final Battle" by skrjablin. From OpenGameArt.', license: 'CC0 1.0' },
   { what: 'Spell sounds', who: 'Made for the game' },

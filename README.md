@@ -115,7 +115,7 @@ The great summons (colossus, storm drake, water wyrm, archer of light, phoenix):
 
 Icons: the glyphs on the badges are from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and the other contributors (CC BY 3.0), set in badges drawn by `scripts/make-icons.cjs` (each icon's glyph is named in `scripts/icon-glyphs.json`).
 
-Effects: Kenney's Particle Pack (CC0), and Sinestesia's "Hit Animation" and "2D Explosion Animations #2" from OpenGameArt (CC0), packed into `src/world/fxAtlas.ts`. More of Kenney's Particle Pack (CC0), and the "FlameBlast" and "Fire" sprite sheets from [Babylon.js Assets](https://github.com/BabylonJS/Assets) (CC BY 4.0; turned to greyscale and resized), packed into `src/world/fxAtlas2.ts` by `scripts/pack-fx.py`.
+Effects: Kenney's Particle Pack (CC0), and Sinestesia's "Hit Animation" and "2D Explosion Animations #2" from OpenGameArt (CC0), packed into `src/world/fxAtlas.ts`. More of Kenney's Particle Pack (CC0), and the "FlameBlast" and "Fire" sprite sheets from [Babylon.js Assets](https://github.com/BabylonJS/Assets) (CC BY 4.0; turned to greyscale and resized), packed into `src/world/fxAtlas2.ts` by `scripts/pack-fx.py`. The thrown slash is from "[Slash Effect Collection](https://opengameart.org/content/slash-effect-collection)" by MetaShinryu (OpenGameArt, CC0), packed into `src/world/fxAtlas3.ts` by `scripts/pack-slash.py`.
 
 Music: "Battle Theme A" and "Town Theme RPG" by cynicmusic (cynicmusic.com, pixelsphere.org), and "The Final Battle" by skrjablin, all CC0, from OpenGameArt. Sound effects: SFX Kit by Wyzowl (CC0). Details in `assets/audio/CREDITS.md`.
 

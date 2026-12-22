@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { PropKind } from './cutaway';
 import type { Look } from './props2';
+import { slash } from './slash';
 
 const NOISE = `
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -20,6 +21,7 @@ void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(
 export function lookFor6(kind: PropKind): Look | null {
   if (kind === 'gale') return gale();
   if (kind === 'sunburst') return sunburst();
+  if (kind === 'slash') return slash();
   return null;
 }
 

@@ -104,13 +104,13 @@ const SHOT_LOOK: Record<string, { kind: PropKind; r: number; h?: number; pulse?:
   arcaneorb: { kind: 'orb', r: 1.2, pulse: 0.12 },
   // What the arms throw (arms.ts).
   arrow: { kind: 'arrow', r: 0.09, h: 1.8 },
-  gale: { kind: 'crescent', r: 3, h: 0 },
-  'gale.up': { kind: 'crescent', r: 3, h: 0.9 },
-  reap: { kind: 'crescent', r: 5.5, h: 0 },
+  gale: { kind: 'slash', r: 3.6, h: 0 },
+  'gale.up': { kind: 'slash', r: 3.6, h: 0.9 },
+  reap: { kind: 'slash', r: 6.4, h: 0 },
   // The Demon Sword's, with souls in it: slanting one way, the other, and flat and wide (see hurlSlice in sim.ts).
-  'soulslice.a': { kind: 'crescent', r: 8, h: 0.55, color: '#ff2438' },
-  'soulslice.b': { kind: 'crescent', r: 8, h: -0.55, color: '#ff2438' },
-  'soulslice.c': { kind: 'crescent', r: 9, h: 0, color: '#ff2438' },
+  'soulslice.a': { kind: 'slash', r: 9.5, h: 0.55, color: '#ff2438' },
+  'soulslice.b': { kind: 'slash', r: 9.5, h: -0.55, color: '#ff2438' },
+  'soulslice.c': { kind: 'slash', r: 10.5, h: 0, color: '#ff2438' },
   seal: { kind: 'tag', r: 1.45, h: 0.6 },
   shell: { kind: 'orb', r: 0.5, pulse: 0.15 },
   'shell.big': { kind: 'orb', r: 0.9, pulse: 0.12 },
@@ -1745,7 +1745,7 @@ export class WorldScene {
         pr.r = lk.r * (lk.pulse ? 1 + Math.sin(this.clock * 9 + s.id) * lk.pulse : 1);
         pr.h = lk.h ?? lk.r;
         pr.a = 1;
-        pr.m = lk.color ? 0.75 : 0; // (a blade of light, not a ball of it)
+        pr.m = lk.color ? 0.75 : lk.kind === 'slash' ? 0.4 : 0; // (tipped up, to be seen from behind)
         pr.color = lk.color ?? SHOT_COLOR[s.element] ?? '#ffffff';
         if (dt > 0 && !lk.color) this.trail(s, dt);
         return;
