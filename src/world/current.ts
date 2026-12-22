@@ -1,4 +1,5 @@
-// What Twin Thunderfangs is made of (see fangs.ts): a straight channel of lightning, and the void it's thrown in. See
+// What Twin Thunderfangs is made of (see fangs.ts), a straight channel of lightning and the void it's thrown in; and
+// Stormfang (moves6.ts), a fang of lightning and the wake a blade leaves. See
 // cutaway.ts for what each kind's numbers mean.
 
 import * as THREE from 'three';
