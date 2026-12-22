@@ -10,7 +10,8 @@ import type { Look } from './props2';
 
 export function lookFor7(kind: PropKind): Look | null {
   if (kind === 'island') return island();
-  if (kind === 'spire') return island(SPIRE);
+  if (kind === 'spike') return island(SPIRE);
+  if (kind === 'veil') return veil();
   if (kind === 'rift') return rift();
   if (kind === 'maul') return maul();
   if (kind === 'greatfan') return greatfan();
@@ -266,6 +267,58 @@ void main() {
       g.scale.setScalar((pr.r / long) * pr.a);
       mat.uniforms.uT.value = t;
       mat.uniforms.uHeat.value = pr.k;
+      screen(mat.uniforms.uC, pr.color);
+    },
+  };
+}
+
+const TUBE = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0);
+/** A veil of light round someone: clear in the middle, brighter toward its sides, gone before it has an end. */
+function veil(): Look {
+  const mat = new THREE.ShaderMaterial({
+    ...LAID,
+    uniforms: { uT: { value: 0 }, uA: { value: 1 }, uC: { value: new THREE.Color() } },
+    vertexShader: `
+varying vec2 vUv;
+varying vec3 vN, vV;
+void main() {
+  vUv = uv;
+  vec3 p = position;
+  p.xz *= 1.0 + 0.22 * uv.y; // (opening a little as it goes up)
+  vec4 w = modelMatrix * vec4(p, 1.0);
+  vN = normalize(mat3(modelMatrix) * vec3(normal.x, 0.0, normal.z));
+  vV = cameraPosition - w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`,
+    fragmentShader: `
+varying vec2 vUv;
+varying vec3 vN, vV;
+uniform float uT, uA;
+uniform vec3 uC;
+${NOISE}
+void main() {
+  float face = abs(dot(normalize(vN.xz), normalize(vV.xz))); // (1 in the middle of it, 0 at its outline)
+  float side = smoothstep(0.0, 0.3, face) * (1.0 - smoothstep(0.3, 1.0, face));
+  float up = vUv.y;
+  float fade = smoothstep(0.0, 0.14, up) * pow(1.0 - up, 1.25);
+  // Fine rays standing in it, and light climbing them.
+  float ray = noise(vec2(vUv.x * 34.0, 3.0), 34.0);
+  float climb = noise(vec2(vUv.x * 17.0, up * 5.0 - uT * 2.6), 17.0);
+  float a = min(0.85, fade * (0.14 + 1.0 * side) * (0.45 + 1.3 * smoothstep(0.35, 0.75, ray) * (0.4 + climb))) * uA;
+  gl_FragColor = vec4(mix(uC, vec3(1.0), 0.35 * side) * a, a * 0.5);
+}`,
+  });
+  const mesh = new THREE.Mesh(TUBE, mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4;
+  return {
+    obj: mesh,
+    pose(pr, t) {
+      mesh.visible = pr.a > 0.01 && pr.h > 0.05;
+      mesh.position.set(pr.x, pr.y, pr.z);
+      mesh.scale.set(pr.r, pr.h, pr.r);
+      mat.uniforms.uT.value = t;
+      mat.uniforms.uA.value = pr.a;
       screen(mat.uniforms.uC, pr.color);
     },
   };

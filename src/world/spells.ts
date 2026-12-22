@@ -969,9 +969,11 @@ defineAct('arcaneorb.hit', 1.9, () => {
   beats(ORB_FALL + 0.1, 1.5, 5, (i) => motes(x, z, r * 0.8, 7, i * 9, i % 2 ? VIOLET : c.color, 4));
 });
 
-// Mend: a circle of light opens under you, as wide as the spell reaches, and a shaft of it stands over you. Everyone
-// of yours inside it is made whole.
+// Mend: a circle of light opens under you, as wide as the spell reaches, and a veil of it rises round you, and round
+// everyone of yours inside it, and goes with them: they're made whole.
 const HEAL = '#8dffb0';
+/** Who each casting of it reached (by its own scratch numbers). */
+const mended = new WeakMap<object, Unit[]>();
 defineAct('mend', 2.4, () => {
   const c = st.c;
   const p = st.p;
@@ -982,16 +984,15 @@ defineAct('mend', 2.4, () => {
     const y = ground(x, z);
     c.mem[0] = x;
     c.mem[1] = z;
-    const healed = st.kit.mend(c.pow!, r);
+    const healed = st.kit.mend(c.pow!, r).slice(0, 10);
+    mended.set(c.mem, healed);
     floor('heptagram', x, z, r * 2, 2.1, { grow: 1.06, spin: 0.9, hot: 0.8, color: HEAL });
     floor('compass', x, z, r * 1.1, 2.1, { grow: 1.1, spin: -1.6, hot: 0.9, color: c.color });
     ringOut(x, z, 1.5, r * 2.4, 0.6, { tile: 'ripples', color: HEAL });
     ringOut(x, z, 1, r * 2.1, 0.8, { tile: 'thickRing', delay: 0.08, color: '#ffffff', alpha: 0.6 });
-    card({ tile: 'flare', x, y: y + 1.6, z, size: 7, grow: 1.4, life: 0.4, hot: 1, color: '#ffffff' });
-    light(x, y + 1.5, z, 7, r * 3, 1.2, HEAL);
-    // Each of yours it reaches: a shaft of light of their own.
-    for (const u of healed.slice(0, 10)) {
-      card({ tile: 'light', x: u.x, y: u.y, z: u.z, size: 2.2, tall: 3.2, life: 0.9, face: 'stand', hot: 0.8, color: HEAL });
+    card({ tile: 'flare', x, y: y + 1.2, z, size: 3.6, grow: 1.4, life: 0.3, hot: 0.6, alpha: 0.7, color: HEAL });
+    light(x, y + 1.5, z, 4.5, r * 3, 1.2, HEAL);
+    for (const u of healed) {
       card({ tile: 'cross', x: u.x, y: u.y + u.def.scale * 2.4, z: u.z, size: 1.6, grow: 1.4, life: 0.7, vy: 1.5, hot: 1, color: '#ffffff' });
       floor('ring', u.x, u.z, 1, 0.6, { grow: 3, color: HEAL });
     }
@@ -1000,8 +1001,14 @@ defineAct('mend', 2.4, () => {
   }
   const x = c.mem[0];
   const z = c.mem[1];
-  const y = ground(x, z);
-  if (during(0, 1.5)) propTo(0, 'beam', x, y, z, x, y + 15 * easeOut(seg(0, 0.2)), z, 1.7 * (1 - 0.8 * seg(0.2, 1.5)), 0.85 * (1 - seg(0.7, 1.5)), HEAL);
+  if (during(0, 1.6)) {
+    const a = seg(0, 0.12) * (1 - sm(seg(0.8, 1.6)));
+    const h = easeOut(seg(0, 0.35));
+    prop(0, 'veil', p.x, p.y - 0.05, p.z, 1.25 + 0.25 * h, a, HEAL).h = 7 * h;
+    (mended.get(c.mem) ?? []).forEach((u, i) => {
+      if (u.state !== 'dead') prop(1 + i, 'veil', u.x, u.y - 0.05, u.z, (0.85 + 0.15 * h) * u.def.scale, 0.85 * a, HEAL).h = 4 * h * u.def.scale;
+    });
+  }
   beats(0, 1.9, 9, (i) => motes(x, z, r * 0.95, 8, i * 7, i % 3 ? HEAL : '#fff6c8', 3.4));
   // (It goes with you: the light stays on the one who cast it.)
   beats(0, 1.2, 6, () => card({ tile: 'glint', x: p.x, y: p.y + 1.2, z: p.z, size: 2.4, grow: 1.6, life: 0.4, vy: 2.5, hot: 1, color: HEAL }));

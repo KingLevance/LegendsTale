@@ -159,7 +159,9 @@ export type PropKind =
   // turf facing (nx,ny,nz), turned by `m`. `h`: how hot the cracks in it are (0..1); `k`: how far it's come apart.
   | 'island'
   // A spike of rock, its foot at (x,y,z), leaning toward (tx,ty,tz), `r` round, `h` tall, turned by `m`; `k`: its heat.
-  | 'spire'
+  | 'spike'
+  // A veil of light standing round someone at (x,y,z), `r` out and `h` tall, thinning away upward: they're seen through it.
+  | 'veil'
   // Burning cracks laid over the ground about (x,z), `r` out, `k` of them there yet (0..1). `h`=1: a ring, and slabs in
   // it, broken from its edge at `m` (radians); 0: out from the middle.
   | 'rift'

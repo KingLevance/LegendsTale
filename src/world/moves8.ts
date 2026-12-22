@@ -377,7 +377,7 @@ function mountainfall() {
     const base = Math.min(g0, ground(c.ax, c.az));
     const cool = 1 - 0.55 * seg(WB.rise + 0.5, WB.end - 0.8);
     const tall = Math.max(0.05, peak + (ground(c.ax, c.az) - base) + 0.9);
-    const mid = propTo(5, 'spire', c.ax - Math.sin(c.yaw) * 0.1, base - 0.4, c.az, c.ax, base + 9, c.az, 4.2, 1, FIRE);
+    const mid = propTo(5, 'spike', c.ax - Math.sin(c.yaw) * 0.1, base - 0.4, c.az, c.ax, base + 9, c.az, 4.2, 1, FIRE);
     mid.h = tall;
     mid.k = cool;
     mid.m = 1;
@@ -394,7 +394,7 @@ function mountainfall() {
       const near = Math.max(0, -Math.cos(a - c.yaw - 0.3));
       if (outer && near > 0.75) continue;
       const y = ground(q.x, q.z) - 0.4;
-      const s = propTo(6 + i, 'spire', q.x, y, q.z, q.x + Math.sin(a) * 0.45, y + 1, q.z + Math.cos(a) * 0.45, (outer ? 1.3 : 1.6) + 0.8 * rnd(i, 113), 1, FIRE);
+      const s = propTo(6 + i, 'spike', q.x, y, q.z, q.x + Math.sin(a) * 0.45, y + 1, q.z + Math.cos(a) * 0.45, (outer ? 1.3 : 1.6) + 0.8 * rnd(i, 113), 1, FIRE);
       s.h = (outer ? 4.6 + 3.6 * rnd(i, 114) : 3.4 + 1.8 * rnd(i, 114)) * k * (1 - 0.6 * near);
       s.k = cool;
       s.m = i * 1.7;
