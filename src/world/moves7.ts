@@ -892,8 +892,8 @@ function riftrend() {
   const sunZ = Z(36);
   if (away) {
     const sun = prop(9, 'eclipse', sunX, RY + 10, sunZ, 13, sm(seg(R5, R5 + 0.4)), BLOOD);
-    sun.k = 5;
-    sun.h = 9.6;
+    // (No bar for a horizon under it: seen from the water it was a flat red strip lying across the line of those caught.)
+    sun.k = 0;
     if (Math.floor(t * 4) !== Math.floor((t - st.dt) * 4)) floor('ring', X(16), Z(16), 9, 0.6, { y: RY + 0.06, color: BLOOD, hot: 0.9, grow: 1.1, alpha: 0.7 });
     if (t > R8 && Math.floor((t - R8) * 2.6) !== Math.floor((t - st.dt - R8) * 2.6)) floor('ripples', px, pz, 2.2, 1, { y: RY + 0.06, color: BLOOD, grow: 2.2, hot: 0.7 });
   }
