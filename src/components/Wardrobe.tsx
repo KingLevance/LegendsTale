@@ -18,7 +18,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'spells', label: 'Spells' },
   { id: 'look', label: 'Look' },
 ];
-const KIND_NAME: Record<WeaponKind, string> = { staff: 'Staff', grimoire: 'Grimoire', sword: 'Sword', chains: 'Chains', scythe: 'Scythe', gauntlets: 'Gauntlets', bow: 'Bow', spear: 'Spear', daggers: 'Daggers', hammer: 'Hammer', fans: 'War fans', talismans: 'Seals', cannon: 'Cannon' };
+const KIND_NAME: Record<WeaponKind, string> = { staff: 'Staff', grimoire: 'Grimoire', sword: 'Sword', chains: 'Chains', scythe: 'Scythe', gauntlets: 'Gauntlets', bow: 'Bow', spear: 'Spear', daggers: 'Daggers', hammer: 'Hammer', fans: 'War fans', talismans: 'Seals', cannon: 'Cannon', drum: 'Drum', mirror: 'Mirror', strings: 'Strings' };
 
 function Item({ icon, swatch, name, detail, active, onPress, children }: { icon?: string; swatch?: string; name: string; detail: string; active: boolean; onPress?: () => void; children?: React.ReactNode }) {
   return (

@@ -778,9 +778,9 @@ function beam(): Look {
       setFlow(outerMat, pr.color, pr.a * 0.9, len);
       setFlow(innerMat, '#ffffff', pr.a, len * 2.5);
       // Each end is somewhere: a burst of light where it starts and where it lands. (`m` 1: one of many from the same
-      // place, so only where it lands.)
-      end.show('light', pr.tx, pr.ty, pr.tz, pr.r * 6 + 1, pr.color, pr.a, camera, { hot: 1 });
-      start.show('light', pr.x, pr.y, pr.z, pr.r * 4 + 0.6, pr.color, pr.a * 0.8 * (1 - pr.m), camera, { hot: 0.9 });
+      // place, so only where it lands; 2: a plain thread, with neither.)
+      end.show('light', pr.tx, pr.ty, pr.tz, pr.r * 6 + 1, pr.color, pr.a * Math.min(1, 2 - pr.m), camera, { hot: 1 });
+      start.show('light', pr.x, pr.y, pr.z, pr.r * 4 + 0.6, pr.color, pr.a * 0.8 * Math.max(0, 1 - pr.m), camera, { hot: 0.9 });
     },
   };
 }

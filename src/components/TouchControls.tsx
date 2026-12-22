@@ -335,6 +335,12 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
         );
       })}
       {/* The souls in the Demon Sword: how many swings are left that hurl a slice. Beside the staff, clear of the thumb. */}
+      {hud.stored > 0 && hub && !away && !unseen && (
+        <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - 16 }]} accessibilityLabel={`${hud.stored} damage stored`}>
+          <Text style={[styles.slicesCount, { color: '#fff0b8' }]}>{hud.stored}</Text>
+          <Text style={styles.slicesLabel}>IN THE MIRROR</Text>
+        </View>
+      )}
       {hud.slices > 0 && hub && !away && !unseen && (
         <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - 16 }]} accessibilityLabel={`${hud.slices} slices left`}>
           <Text style={styles.slicesCount}>🗡️ {hud.slices}</Text>

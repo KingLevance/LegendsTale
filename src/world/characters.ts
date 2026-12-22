@@ -707,6 +707,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const rest = hold ? holder(root, body, hold, held.right?.parent ?? undefined) : null;
   let going = false;
   const spin = (held.spin ?? []).map((s) => ({ ...s, y: s.o.position.y, t: 0 }));
+  const slung = held.slung ? slungDrum(root, body, held.slung) : null;
   const gun = held.shoulder ? shoulderGun(root, body, held.shoulder.g, held.shoulder.grip) : null;
 
   // A soldier or a monster (one of a crowd): everything held or worn rigidly (sword, shield, helmet, cape) folded into
@@ -790,7 +791,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     casters,
     blade: held.blade,
     aura: held.aura,
-    arms: [held.right, held.left, held.shoulder?.g].filter((o): o is THREE.Object3D => !!o),
+    arms: [held.right, held.left, held.shoulder?.g, held.slung].filter((o): o is THREE.Object3D => !!o),
     hand: right,
     ease: true,
     locomote(speed, airborne, how) {
@@ -927,6 +928,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       chains?.update(dt);
       gun?.update(dt, free);
+      slung?.update(dt);
       if (wings) {
         // A slow beat, quicker and wider in the air.
         beat += dt * (base === 'Jump_Idle' ? 6 : 1.6);
@@ -939,6 +941,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     },
     kick(delay) {
       gun?.kick(delay);
+      slung?.beat();
     },
   };
   // Not everyone in step.
@@ -946,6 +949,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   tick((opts.seed ?? 0) % 1.07);
   chains?.update(0);
   gun?.update(0, false);
+  slung?.update(0);
   return ch;
 }
 
@@ -1434,6 +1438,135 @@ function fan(paper: string, band: string) {
   return g;
 }
 
+/** A drumstick: a stick with a head of felt. */
+function mallet(band: string) {
+  const g = new THREE.Group();
+  g.add(
+    piece(shape('mallet-stick', () => new THREE.CylinderGeometry(0.028, 0.036, 0.72, 10).translate(0, 0.24, 0)), wood()),
+    piece(shape('mallet-head', () => new THREE.SphereGeometry(0.115, 14, 10).scale(1, 1.2, 1).translate(0, 0.62, 0)), shared('#f3ead2', 20)),
+    piece(shape('mallet-band', () => new THREE.TorusGeometry(0.05, 0.022, 6, 14).rotateX(Math.PI / 2).translate(0, 0.49, 0)), shared(band, 90)),
+  );
+  return g;
+}
+
+/** A war drum: a barrel of lacquered wood with a skin stretched over each end, laced and studded, standing on its lower
+    skin. In the figure's own units; its middle at 0. */
+function drum(body: string, trim: string) {
+  const g = new THREE.Group();
+  const lathe = (pts: [number, number][]) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 28);
+  g.add(
+    piece(shape('drum-shell', () => lathe([[0.33, -0.2], [0.375, -0.1], [0.39, 0], [0.375, 0.1], [0.33, 0.2]])), shared(body, 110)),
+    piece(shape('drum-skins', () => mergeGeometries([new THREE.CylinderGeometry(0.335, 0.335, 0.03, 28).translate(0, 0.205, 0), new THREE.CylinderGeometry(0.335, 0.335, 0.03, 28).translate(0, -0.205, 0)])!), shared('#f6e8c8', 25)),
+    piece(shape('drum-hoops', () => mergeGeometries([0.185, -0.185].map((y) => new THREE.TorusGeometry(0.35, 0.03, 8, 28).rotateX(Math.PI / 2).translate(0, y, 0)))!), shared(trim, 110)),
+    piece(shape('drum-mark', () => new THREE.RingGeometry(0.1, 0.17, 28).rotateX(-Math.PI / 2).translate(0, 0.223, 0)), shared(body, 60)),
+  );
+  const lace = piece(
+    shape('drum-lace', () =>
+      mergeGeometries(
+        Array.from({ length: 16 }, (_, i) => {
+          const a = (i / 16) * Math.PI * 2;
+          return new THREE.CylinderGeometry(0.011, 0.011, 0.37, 5).rotateX(i % 2 ? 0.3 : -0.3).translate(0, 0, 0.388).rotateY(a);
+        }),
+      )!,
+    ),
+    shared('#f6e8c8', 25),
+  );
+  g.add(lace);
+  return g;
+}
+
+/** A round mirror for a shield: its face looks along +x. What it shows is a dawn that isn't there: sky, a bright line of
+    horizon, and gold under it; and two bars of sheen across. */
+function mirror(glass: string, trim: string) {
+  const g = new THREE.Group();
+  const face = shape(`mirror-face:${glass}`, () => {
+    const geo = new THREE.SphereGeometry(0.66, 28, 18).scale(0.12, 1, 1);
+    const p = geo.getAttribute('position');
+    const col = new Float32Array(p.count * 3);
+    const stops: [number, string][] = [[-1, '#b06a3c'], [-0.35, '#ffc46a'], [-0.08, '#fff3cf'], [0.05, '#ffffff'], [0.35, glass], [1, '#4f8fd8']];
+    const c = new THREE.Color();
+    const d = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i) / 0.66;
+      let k = 0;
+      while (k < stops.length - 2 && y > stops[k + 1][0]) k++;
+      c.set(stops[k][1]).lerp(d.set(stops[k + 1][1]), Math.max(0, Math.min(1, (y - stops[k][0]) / (stops[k + 1][0] - stops[k][0]))));
+      c.toArray(col, i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return geo;
+  });
+  const key = 'mirror-glass';
+  let mat = paints.get(key);
+  if (!mat) paints.set(key, (mat = paint('#ffffff', { shininess: 160, specular: '#ffffff', emissive: '#8a93a0', emissiveIntensity: 0.35, vertexColors: true })));
+  const sheen = piece(
+    shape('mirror-sheen', () =>
+      mergeGeometries(
+        [[-0.12, 0.13, 0.8], [0.12, 0.05, 0.86]].map(([z, w, h]) => new THREE.PlaneGeometry(w, h).rotateY(Math.PI / 2).translate(0.085, 0, z).rotateX(-0.6)),
+      )!,
+    ),
+    glow('#ffffff'),
+  );
+  sheen.castShadow = false;
+  g.add(
+    piece(face, mat, 0.3, 0.1, 0),
+    sheen,
+    piece(shape('mirror-rim', () => new THREE.TorusGeometry(0.66, 0.065, 10, 32).rotateY(Math.PI / 2)), shared(trim, 120), 0.3, 0.1, 0),
+    piece(
+      shape('mirror-rays', () =>
+        mergeGeometries(Array.from({ length: 12 }, (_, i) => new THREE.ConeGeometry(0.055, i % 2 ? 0.14 : 0.22, 6).translate(0, 0.77, 0).rotateX((i / 12) * Math.PI * 2)))!,
+      ),
+      shared(trim, 120),
+      0.28,
+      0.1,
+      0,
+    ),
+  );
+  sheen.position.set(0.3, 0.1, 0);
+  return g;
+}
+
+/** A puppeteer's cross: two bars of wood lying flat across the hand (in x and y), and the threads that hang from them (z),
+    a bead of light at the end of each. */
+function crossbar(timber: string, thread: string) {
+  const g = new THREE.Group();
+  g.add(piece(shape('cross-bars', () => mergeGeometries([new RoundedBoxGeometry(0.62, 0.075, 0.06, 2, 0.025), new RoundedBoxGeometry(0.075, 0.5, 0.06, 2, 0.025).translate(0.12, 0, 0)])!), shared(timber, 60)));
+  const ends: [number, number, number][] = [[-0.28, 0, 0.62], [0.28, 0, 0.54], [0.12, 0.23, 0.7], [0.12, -0.23, 0.66], [0, 0, 0.46]];
+  const lines = piece(shape('cross-threads', () => mergeGeometries(ends.map(([x, y, l]) => new THREE.CylinderGeometry(0.009, 0.009, l, 5).rotateX(Math.PI / 2).translate(x, y, l / 2)))!), glow(thread));
+  const beads = piece(shape('cross-beads', () => mergeGeometries(ends.map(([x, y, l]) => new THREE.SphereGeometry(0.03, 8, 6).translate(x, y, l)))!), glow('#ffffff'));
+  lines.castShadow = beads.castShadow = false;
+  g.add(lines, beads);
+  return g;
+}
+
+/** Where a slung drum hangs, from between the shoulders (up, forward), and how its top is tipped toward you. */
+const SLUNG = { up: -0.62, on: 0.46, tip: -0.22 };
+/** A drum slung before the waist: it rides with the trunk, jumps when it's struck, and settles. */
+function slungDrum(root: THREE.Group, body: THREE.Object3D, d: THREE.Group) {
+  const r = body.getObjectByName('upperarmr');
+  const l = body.getObjectByName('upperarml');
+  if (!r || !l) return null;
+  root.add(d);
+  let hit = 0;
+  let v = 0;
+  return {
+    beat() {
+      v = -2.2;
+    },
+    update(dt: number) {
+      root.updateWorldMatrix(true, false);
+      gInv.copy(root.matrixWorld).invert();
+      r.updateWorldMatrix(true, false);
+      l.updateWorldMatrix(true, false);
+      gS.setFromMatrixPosition(r.matrixWorld).add(gE.setFromMatrixPosition(l.matrixWorld)).multiplyScalar(0.5).applyMatrix4(gInv);
+      v += (-hit * 420 - v * 16) * Math.min(dt, 0.04);
+      hit += v * Math.min(dt, 0.04);
+      d.position.set(gS.x, gS.y + SLUNG.up + hit, gS.z + SLUNG.on);
+      d.rotation.x = SLUNG.tip + hit * 1.6;
+    },
+  };
+}
+
 /** A hand of paper seals, fanned like cards: each a slip of paper with a mark inked down it. */
 function tags(paper: string, ink: string) {
   const g = new THREE.Group();
@@ -1565,6 +1698,8 @@ function shoulderGun(root: THREE.Group, body: THREE.Object3D, gun: THREE.Group, 
     held out to shoot, when the fist is palm-down, it is turned in the hand to stand upright, its belly the way the fist
     points and its string back toward the archer. As the pack hangs it, it would lie along the arm like a lance. (A left
     hand's own x runs back up the arm, its y out of the thumb, its z out of the back of the hand.) */
+/** A shield's face, out from the back of the left hand. */
+const FACE_OUT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
 const HALF_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 const BOW_REST = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0)));
 const BOW_AIM = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0)));
@@ -1716,6 +1851,8 @@ interface Held {
   aura?: THREE.Object3D[];
   /** A cannon, carried on the shoulder and not in a hand, and where its grip is. */
   shoulder?: { g: THREE.Group; grip: THREE.Object3D };
+  /** A drum, slung before the waist. */
+  slung?: THREE.Group;
 }
 
 function armsFor(opts: CharacterOpts): Held | null {
@@ -1750,6 +1887,12 @@ function armsFor(opts: CharacterOpts): Held | null {
       return { right: tags(opts.blade ?? '#f3ead2', opts.trim ?? tint), packed: true };
     case 'cannon':
       return { shoulder: cannon(opts.blade ?? '#3a4a6a', opts.trim ?? '#ffe27a', tint) };
+    case 'drum':
+      return { right: mallet(opts.trim ?? tint), left: mallet(opts.trim ?? tint), slung: drum(opts.blade ?? '#8e2b1f', opts.trim ?? '#e8b64a'), packed: true };
+    case 'mirror':
+      return { left: mirror(opts.blade ?? '#cfeaff', opts.trim ?? '#e8b64a'), packed: true, leftTurn: FACE_OUT };
+    case 'strings':
+      return { right: crossbar(opts.blade ?? '#6e4326', opts.trim ?? '#ff5d8f'), left: crossbar(opts.blade ?? '#6e4326', opts.trim ?? '#ff5d8f'), packed: true };
   }
   return null;
 }

@@ -34,6 +34,12 @@ export const HOLDS: Record<string, Hold> = {
   daggers: { r: { at: [-0.2, -0.5, 0.6], thumb: [0.1, 0.62, 0.78], fist: [0.5, -0.6, 0.45] }, l: { at: [0.42, -0.68, 0.22], thumb: [0.45, 0.2, 0.86], fist: [-0.3, -0.9, 0.3] } },
   // A hand of cards, held up to choose from.
   talismans: { r: { at: [-0.36, -0.44, 0.55], thumb: [-0.22, 0.96, 0.14], fist: [0.8, 0.1, 0.6] }, moving: true },
+  // Both sticks up over the skin, ready.
+  drum: { r: { at: [-0.14, -0.5, 0.62], thumb: [0.42, 0.32, 0.72], fist: [0.2, -0.95, 0.2] }, l: { at: [0.14, -0.42, 0.62], thumb: [-0.42, 0.42, 0.7], fist: [-0.2, -0.95, 0.2] }, moving: true },
+  // Before you at the slant, its face to them.
+  mirror: { l: { at: [0.02, -0.4, 0.66], thumb: [-0.12, 0.98, 0.08], fist: [-0.92, -0.1, 0.3] }, moving: true },
+  // Hands out over an empty stage.
+  strings: { r: { at: [-0.3, -0.34, 0.66], thumb: [0.96, 0, 0.1], fist: [-0.1, -0.06, 0.98] }, l: { at: [0.3, -0.3, 0.7], thumb: [-0.96, 0, 0.1], fist: [0.1, -0.06, 0.98] } },
   // One open before you, the other low behind.
   fans: { r: { at: [-0.05, -0.38, 0.62], thumb: [-0.45, 0.88, 0.1], fist: [0.85, 0.3, 0.4] }, l: { at: [0.62, -0.62, -0.12], thumb: [0.75, 0.62, -0.2], fist: [0.3, -0.7, 0.6] } },
   // The hilt out to the side, its blade low across the ground beside you.

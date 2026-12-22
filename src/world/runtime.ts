@@ -33,6 +33,8 @@ export interface HudSnapshot {
   resonance: number;
   /** How many slices the souls in the Demon Sword are still good for (0: none). */
   slices: number;
+  /** What the mirror has taken in and not given back (0: nothing). */
+  stored: number;
   /** The heavy blow being held is wound all the way. */
   charged: boolean;
   shield: number;
@@ -411,6 +413,7 @@ export class WorldRuntime {
       maxMana: this.stats.maxMana,
       resonance: this.stats.resonance,
       slices: p.slices,
+      stored: Math.round(p.stored),
       charged: p.charge >= CHARGE_FULL,
       shield: Math.ceil(p.shield),
       spellCd: cd,
@@ -428,7 +431,7 @@ export class WorldRuntime {
       points: b ? b.points.map((pt) => ({ owner: pt.owner, progress: steps(pt.progress) })) : [],
       wave: b?.wave ?? 0,
       waves: b?.waves ?? 0,
-      foesLeft: this.sim.units.reduce((n, u) => n + (u.team === 1 && u.state !== 'dead' ? 1 : 0), 0),
+      foesLeft: this.sim.units.reduce((n, u) => n + ((u.team === 1 || u.strung) && u.state !== 'dead' ? 1 : 0), 0),
       kills: b?.kills ?? 0,
       loot: b?.loot ?? 0,
       dealt: this.dealtShown(),

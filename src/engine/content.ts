@@ -149,7 +149,7 @@ export const STAFFS: Record<StaffId, StaffDef> = {
   // A demon's sword: a black blade in a crimson glow, and wings of red crystal at your back while it's lit. Its special
   // move is its own (Blood Eclipse, in moves7.ts).
   demonblade: { id: 'demonblade', name: 'Demon Sword', description: 'A black blade in a crimson glow; wings of red crystal open at your back while it burns. Its special move tears the air open on an eye and draws out a blade of crystal taller than the trees.', kind: 'sword', element: 'shadow', power: 32, rate: 0.36, price: 2600, rank: 3, color: '#ff2438', special: 'bloodeclipse' },
-  // The arms: ten ways to fight that aren't a staff. Each has its own combo (ARMS in sim.ts) and its own special move.
+  // The arms: thirteen ways to fight that aren't a staff. Each has its own combo (ARMS in sim.ts) and its own special move.
   titanfists: { id: 'titanfists', name: 'Titan Gauntlets', description: 'Stone fists wreathed in flame. Fast, close and relentless: the fourth blow is a kick that sends them flying.', kind: 'gauntlets', element: 'fire', power: 15, rate: 0.24, price: 800, rank: 1 },
   twinfangs: { id: 'twinfangs', name: 'Twin Fangs', description: 'Two knives of black ice. Quick cuts, and the third puts you behind your mark.', kind: 'daggers', element: 'frost', power: 15, rate: 0.22, price: 700, rank: 1 },
   galefans: { id: 'galefans', name: 'Gale Fans', description: 'Each sweep throws a blade of wind through a whole line; the third raises a whirlwind.', kind: 'fans', element: 'wind', power: 17, rate: 0.36, price: 900, rank: 1, color: '#e9fff6', trim: '#2fa37c' },
@@ -160,6 +160,9 @@ export const STAFFS: Record<StaffId, StaffDef> = {
   reaper: { id: 'reaper', name: 'Gravewind Scythe', description: "A reaper's blade. Wide, slow arcs, and a crescent of shadow thrown off the last.", kind: 'scythe', element: 'shadow', power: 30, rate: 0.5, price: 1800, rank: 2 },
   worldbreaker: { id: 'worldbreaker', name: 'Worldbreaker', description: 'A hammer too heavy to swing twice quickly. The ground breaks where it lands, and everyone near with it.', kind: 'hammer', element: 'earth', power: 40, rate: 0.7, price: 2000, rank: 2 },
   aethercannon: { id: 'aethercannon', name: 'Aether Cannon', description: 'A cannon carried on the shoulder. Slow, heavy shells of raw mana that burst among them.', kind: 'cannon', element: 'arcane', power: 34, rate: 0.8, price: 2400, rank: 3, color: '#3a4a6a', trim: '#ffe27a' },
+  wardrum: { id: 'wardrum', name: 'War Drum', description: 'Slung at the waist, and felt before it is heard. Every beat goes out through the ground, and your soldiers near you hit harder and faster while it lasts.', kind: 'drum', element: 'earth', power: 23, rate: 0.42, price: 1500, rank: 2, color: '#8e2b1f', trim: '#e8b64a' },
+  dawnmirror: { id: 'dawnmirror', name: 'Dawnglass Mirror', description: 'A round shield polished till it kept the sunrise. Hold the heavy attack to stand behind it: whatever strikes it goes in, and all of it comes back out when you let go.', kind: 'mirror', element: 'light', power: 22, rate: 0.36, price: 1700, rank: 2, color: '#cfeaff', trim: '#e8b64a' },
+  heartstrings: { id: 'heartstrings', name: 'Puppet Strings', description: 'Ten threads nobody else can see. They cut, and they drag; and the heavy attack ties them to a foe, who fights for you until they snap.', kind: 'strings', element: 'shadow', power: 21, rate: 0.38, price: 2200, rank: 3, color: '#6e4326', trim: '#ff5d8f' },
 };
 
 export const ROBES: Record<RobeId, RobeDef> = {

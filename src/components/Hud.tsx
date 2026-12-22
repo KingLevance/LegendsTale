@@ -122,6 +122,7 @@ export function BattleHud({ hud, contract, onRetreat }: { hud: HudSnapshot; cont
           ) : null}
           {hud.resonance > 0 ? <Text style={[styles.small, { color: '#ffe27a', fontWeight: '800' }]}>✦ {RESONANCE_NAME[hud.resonance]} · power +{Math.round((RESONANCE_POWER[hud.resonance] - 1) * 100)}%</Text> : null}
           {hud.slices > 0 ? <Text style={[styles.small, { color: '#ff7a86', fontWeight: '800' }]}>🗡️ Souls in the blade · {hud.slices} {hud.slices === 1 ? 'slice' : 'slices'}</Text> : null}
+          {hud.stored > 0 ? <Text style={[styles.small, { color: '#fff0b8', fontWeight: '800' }]}>In the mirror · {hud.stored} damage</Text> : null}
           {hud.perf ? <Text style={styles.small}>{hud.perf}</Text> : null}
           {hud.used ? <Text style={styles.small}>Last used: {hud.used}</Text> : null}
         </Pressable>

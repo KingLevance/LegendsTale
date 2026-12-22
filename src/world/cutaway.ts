@@ -23,7 +23,8 @@ export type PropKind =
   | 'orb'
   // A black heart that swallows light, ringed by matter spinning into it.
   | 'void'
-  // A shaft of light from (x,y,z) to (tx,ty,tz), `r` across.
+  // A shaft of light from (x,y,z) to (tx,ty,tz), `r` across, with a flare at each end (`m` 1: only where it lands, 2:
+  // at neither, for a thread).
   | 'beam'
   // A falling star: a burning head, its tail streaming back from where it's going (toward tx,ty,tz).
   | 'comet'
@@ -45,6 +46,14 @@ export type PropKind =
   // A root from (x,y,z) to (tx,ty,tz), `r` thick where it starts, `h` of it grown (0..1), its back arched up `k`, winding
   // its own way (`m`: which).
   | 'root'
+  // (props14.ts.) A great drum, its skin's edge at (x,y,z): `r` across, `h` deep, its middle pushed up (or down) by `k`.
+  // `m` 1: its skin split. Its marks and its glow are `color`.
+  | 'kettle'
+  // A round standing mirror about (x,y,z), `r` across, its face turned to (tx,ty,tz), a dawn in it. `k`: how full of
+  // light it is (0..1).
+  | 'glass'
+  // A puppeteer's cross, `r` from end to end, facing (tx,tz), rocked from side to side by `h` and nodded by `k` (radians).
+  | 'cross'
   // A swarm of pages whirling round (x,y,z): `r` out, `h` tall, `a` of them shown.
   | 'pages'
   // A burning rock, `r` across, tumbling, its fire streaming back from where it's going (toward tx,ty,tz).
@@ -493,6 +502,11 @@ export interface ActKit extends CutKit {
   /** One more fighter for your side, sworn to you: it fights near you till it falls or is dismissed. */
   summon(x: number, z: number, name: string, size: number, hp: number, damage: number): Unit;
   dismiss(u: Unit): void;
+  /** Tied to your strings: for this long they fight on your side, near you (the great ones only stagger). Says whether
+   *  they were. */
+  string(u: Unit, sec: number): boolean;
+  /** Your soldiers within `r` of you fight harder and faster for this long. Returns who heard. */
+  rouse(r: number, sec: number): Unit[];
   /** The world hangs for an instant (a great blow landing). */
   stop(sec: number): void;
   /** The caster is gone from where they stand and is at (x,z) instead (or the nearest clear ground to it), and can't be

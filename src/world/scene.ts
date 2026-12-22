@@ -133,7 +133,9 @@ const MAX_PICKUPS = 40;
 const NEUTRAL = new THREE.Color('#f2f2f2');
 
 /** Which shelf a figure is put away on: its kind and side (and one of its own for a knight of light). */
-const shelfOf = (u: Unit) => `${u.def.kind}:${u.team}${u.sworn ? ':sworn' : ''}`;
+/** Whose colours it wears (on your strings or not). */
+const sideOf = (u: Unit): Team => (u.strung ? 1 : u.team);
+const shelfOf = (u: Unit) => `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : ''}`;
 
 const CHARACTER_OF: Record<UnitKind, CharacterKind> = {
   soldier: 'knight',
@@ -233,6 +235,15 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   cannon0: { clip: '2H_Ranged_Shoot', time: 0.4, kick: 0.14 },
   cannon1: { clip: '2H_Ranged_Shoot', time: 0.4, kick: 0.14 },
   cannon2: { clip: '2H_Ranged_Shoot', time: 0.6, kick: 0.32 },
+  drum0: { clip: '1H_Melee_Attack_Chop', time: 0.38, kick: 0.1 },
+  drum1: { clip: 'Dualwield_Melee_Attack_Stab', time: 0.38, kick: 0.1 },
+  drum2: { clip: 'Dualwield_Melee_Attack_Chop', time: 0.62, whole: true, kick: 0.24 },
+  mirror0: { clip: 'Block_Attack', time: 0.36, whole: true },
+  mirror1: { clip: 'Unarmed_Melee_Attack_Punch_B', time: 0.36, whole: true },
+  mirror2: { clip: 'Blocking', time: 0.7 },
+  strings0: { clip: '1H_Melee_Attack_Slice_Diagonal', time: 0.36 },
+  strings1: { clip: 'Dualwield_Melee_Attack_Slice', time: 0.4 },
+  strings2: { clip: 'Spellcast_Raise', time: 0.6 },
   // The other three ways to strike with each (arms2.ts): the wind-up is held at its top until it's let go.
   'charge.staff': { clip: 'Spellcast_Raise', time: 0.9, hold: 0.45 },
   'charge.grimoire': { clip: 'Spellcast_Raise', time: 0.9, hold: 0.45 },
@@ -286,6 +297,18 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   'dash.scythe': { clip: '2H_Melee_Attack_Slice', time: 0.45, whole: true, from: 0.15 },
   'dash.hammer': { clip: '2H_Melee_Attack_Slice', time: 0.5, whole: true, from: 0.15 },
   'dash.cannon': { clip: '2H_Ranged_Shoot', time: 0.45, kick: 0 },
+  'charge.drum': { clip: 'Dualwield_Melee_Attack_Chop', time: 0.9, hold: 0.28 },
+  'charge.mirror': { clip: 'Blocking', time: 0.9, hold: 0.5 },
+  'charge.strings': { clip: 'Spellcast_Raise', time: 0.9, hold: 0.45 },
+  'heavy.drum': { clip: 'Dualwield_Melee_Attack_Chop', time: 0.6, whole: true, from: 0.28, kick: 0.12 },
+  'heavy.mirror': { clip: 'Block_Attack', time: 0.75, whole: true },
+  'heavy.strings': { clip: 'Dualwield_Melee_Attack_Slice', time: 0.6, whole: true, from: 0.15 },
+  'air.drum': { clip: 'Dualwield_Melee_Attack_Chop', time: 0.55, whole: true, kick: 0 },
+  'air.mirror': { clip: 'Block_Attack', time: 0.5, whole: true },
+  'air.strings': { clip: 'Dualwield_Melee_Attack_Chop', time: 0.55 },
+  'dash.drum': { clip: 'Dualwield_Melee_Attack_Stab', time: 0.4, whole: true, kick: 0.08 },
+  'dash.mirror': { clip: 'Block_Attack', time: 0.4, whole: true },
+  'dash.strings': { clip: '2H_Melee_Attack_Spin', time: 0.45, whole: true },
   firebolt: { clip: 'Spellcast_Shoot', time: 0.5 },
   frostshard: { clip: 'Spellcast_Shoot', time: 0.5 },
   spark: { clip: 'Spellcast_Shoot', time: 0.45 },
@@ -1228,7 +1251,7 @@ export class WorldScene {
       const has = this.units.has(u.uid);
       if (u.state === 'dead' && !has) continue;
       // (Whoever has one already keeps it a little longer, so nobody flickers at the edge.)
-      const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) - (has ? 3 : 0) - (u.def.kind === 'boss' || u.sworn ? 100 : 0);
+      const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) - (has ? 3 : 0) - (u.def.kind === 'boss' || u.sworn || u.strung ? 100 : 0);
       if (d < STAMP_RANGE) near.push([d, u.uid]);
     }
     near.sort((a, b) => a[0] - b[0]);
@@ -1281,7 +1304,7 @@ export class WorldScene {
       return v;
     }
     this.built++;
-    v = this.buildView(kind, u.team, u.def.scale, u.uid, u.sworn);
+    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn);
     this.scene.add(v.body.root);
     this.units.set(u.uid, v);
     return v;
@@ -1323,10 +1346,10 @@ export class WorldScene {
   private stock(sim: Sim) {
     const count = new Map<string, { kind: UnitKind; team: Team; scale: number; n: number }>();
     for (const u of sim.units) {
-      const key = `${u.def.kind}:${u.team}`;
+      const key = `${u.def.kind}:${sideOf(u)}`;
       const c = count.get(key);
       if (c) c.n++;
-      else count.set(key, { kind: u.def.kind, team: u.team, scale: u.def.scale, n: 1 });
+      else count.set(key, { kind: u.def.kind, team: sideOf(u), scale: u.def.scale, n: 1 });
     }
     const total = sim.units.length || 1;
     let seed = 1;
@@ -1727,7 +1750,7 @@ export class WorldScene {
         this.shelve(u.uid, v, u);
         v = undefined;
       }
-      if (!v && !dead && this.full.has(u.uid) && (this.built < BUILD_PER_FRAME || this.units.size < 8 || this.introWeight > 0 || this.spare.get(`${u.def.kind}:${u.team}`)?.length)) v = this.viewOf(u);
+      if (!v && !dead && this.full.has(u.uid) && (this.built < BUILD_PER_FRAME || this.units.size < 8 || this.introWeight > 0 || this.spare.get(`${u.def.kind}:${sideOf(u)}`)?.length)) v = this.viewOf(u);
       if (v) {
         // In a cutaway the world all but stops; those caught in it move as it says.
         const caught = cut?.victims.find((c) => c.u === u);
@@ -1757,7 +1780,7 @@ export class WorldScene {
       const pose = striking ? POSE.strike : u.moving ? (Math.floor(this.clock * 3.2 + u.uid * 0.37) % 2 ? POSE.strideA : POSE.strideB) : POSE.stand;
       const y = u.y + (u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) * 0.1 * s : 0);
       crowd.blob(at.x, u.y, at.z, 1.25 * s, sim.arena.slopeAt?.(at.x, at.z, this.slope));
-      if (!this.mid.has(u.uid) || !crowd.stamp(u.def.kind, u.team, pose, at.x, y, at.z, u.yaw, 0, s)) crowd.pawn(u.team, at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
+      if (!this.mid.has(u.uid) || !crowd.stamp(u.def.kind, sideOf(u), pose, at.x, y, at.z, u.yaw, 0, s)) crowd.pawn(u.team, at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
     }
     crowd.end();
     for (const [uid, v] of this.units) if (!seen.has(uid)) this.shelve(uid, v);
@@ -2620,9 +2643,10 @@ export class WorldScene {
       else if (u.sworn) m.emissive.set('#ffb84a'); // (made of light)
       else if (u.slow > 0) m.emissive.set('#3aa8ff');
       else if (u.burn > 0) m.emissive.set('#ff5a10');
+      else if (u.strung) m.emissive.set('#ff5d8f');
       else m.emissive.copy(this.teamHue[u.team]); // (a wash of its side's colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
-      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : TEAM_HUE;
+      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : TEAM_HUE;
     }
     // Burning and frozen foes show it.
     if (dt > 0 && dist < 40) {

@@ -71,6 +71,9 @@ describe('special moves', () => {
     ['galefans', 'tempest'],
     ['sealtags', 'ninefold'],
     ['aethercannon', 'starbreaker'],
+    ['wardrum', 'earthdrum'],
+    ['dawnmirror', 'thousanddawns'],
+    ['heartstrings', 'curtaincall'],
   ];
 
   it.each(staffs)('%s: the hero winds up as %s begins (an animation is called for on its very first frame)', (staff) => {

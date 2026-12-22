@@ -30,11 +30,11 @@ const fight = (sim: Sim, staff: StaffId, seconds: number, each?: () => void) => 
 };
 
 describe('the arms', () => {
-  it('there are ten of them, each a kind of its own, each with a special move of its own', () => {
-    expect(ARMED.length).toBe(10);
-    expect(new Set(ARMED.map((id) => STAFFS[id].kind)).size).toBe(10);
+  it('there are thirteen of them, each a kind of its own, each with a special move of its own', () => {
+    expect(ARMED.length).toBe(13);
+    expect(new Set(ARMED.map((id) => STAFFS[id].kind)).size).toBe(13);
     const moves = ARMED.map((id) => specialFor(withStaff(id)));
-    expect(new Set(moves).size).toBe(10);
+    expect(new Set(moves).size).toBe(13);
     for (const m of moves) expect(cutDef(m)).toBeTruthy();
   });
 
@@ -132,5 +132,94 @@ describe.each(KINDS)('%s: heavy, from the air, out of a blink', (kind, staff) =>
     });
     expect(r.seen.has(`heavy.${kind}`)).toBe(false);
     expect(r.sim.player.charge).toBe(0);
+  });
+});
+
+// The three newest: what each does besides hurting.
+describe('drum, mirror and strings', () => {
+  /** You, with a friend beside you and a foe in front (or behind). */
+  const field = (staff: StaffId, foeAt: number) => {
+    const sim = makeBattleSim('border', 5, statsOf(staff));
+    const p = sim.player;
+    const foe = sim.units.find((u) => u.team === 1 && !u.def.ranged)!;
+    const friend = sim.units.find((u) => u.team === 0)!;
+    const other = sim.units.find((u) => u.team === 1 && u !== foe)!;
+    sim.units = [foe, friend, other];
+    sim.arena.obstacles.length = 0;
+    Object.assign(foe, { x: p.x, z: p.z - foeAt, hp: 1e5, maxHp: 1e5 });
+    Object.assign(friend, { x: p.x + 30, z: p.z + 30, hp: 1e5, maxHp: 1e5, state: 'windup', timer: 999 });
+    Object.assign(other, { x: p.x + 60, z: p.z - 60, hp: 1e5, maxHp: 1e5, state: 'windup', timer: 999 });
+    for (const u of sim.units) u.y = sim.arena.heightAt(u.x, u.z);
+    p.hp = 1e5;
+    p.mana = 999;
+    p.safe = 0;
+    p.yaw = Math.PI;
+    const input = makeInput();
+    const go = (seconds: number, each?: () => void) => {
+      for (let i = 0; i < seconds * 30; i++) {
+        step(sim, input, statsOf(staff), withStaff(staff), 1 / 30);
+        each?.();
+      }
+    };
+    return { sim, p, foe, friend, other, input, go };
+  };
+
+  it('a beat of the drum rouses your own who hear it, and nobody else', () => {
+    const { p, foe, friend, input, go } = field('wardrum', 4);
+    Object.assign(friend, { x: p.x + 5, z: p.z + 3 });
+    Object.assign(foe, { state: 'windup', timer: 999 });
+    input.cast = true;
+    go(1);
+    expect(friend.roused).toBeGreaterThan(0);
+    expect(foe.roused ?? 0).toBe(0);
+    input.cast = false;
+    go(8);
+    expect(friend.roused).toBe(0);
+  });
+
+  it('the mirror held up takes what strikes its face, and gives it back', () => {
+    const { p, foe, input, go } = field('dawnmirror', 1.8);
+    input.heavy = true;
+    let most = 0;
+    go(6, () => (most = Math.max(most, p.stored)));
+    expect(most).toBeGreaterThan(0);
+    expect(p.hp).toBeGreaterThanOrEqual(statsOf('dawnmirror').maxHp);
+    const before = foe.hp;
+    Object.assign(foe, { x: p.x, z: p.z - 1.8, state: 'windup', timer: 999 });
+    input.heavy = false;
+    go(1.2);
+    const full = before - foe.hp;
+    expect(p.stored).toBe(0);
+    // The same blow with nothing in it is worth less.
+    const bare = field('dawnmirror', 1.8);
+    Object.assign(bare.foe, { state: 'windup', timer: 999 });
+    bare.input.heavy = true;
+    bare.go(6);
+    const had = bare.foe.hp;
+    bare.input.heavy = false;
+    bare.go(1.2);
+    expect(full).toBeGreaterThan(had - bare.foe.hp);
+  });
+
+  it('one on your strings fights for you, and is theirs again when they snap', () => {
+    const { sim, foe, other, input, go } = field('heartstrings', 5);
+    Object.assign(foe, { state: 'windup', timer: 999 });
+    input.heavy = true;
+    go(1.1);
+    input.heavy = false;
+    go(1);
+    expect(foe.strung).toBeGreaterThan(0);
+    expect(foe.team).toBe(0);
+    // (Put the two of them together: one goes for the other.)
+    Object.assign(other, { x: foe.x + 1.8, z: foe.z, y: foe.y });
+    const had = other.hp;
+    go(5);
+    expect(other.hp).toBeLessThan(had);
+    const mine = foe.hp;
+    go(8);
+    expect(foe.strung).toBe(0);
+    expect(foe.team).toBe(1);
+    expect(foe.hp).toBeLessThan(mine);
+    expect(sim.battle!.result ?? null).toBe(null);
   });
 });

@@ -1,4 +1,4 @@
-/* The arms: what the ten weapons that aren't a staff do when you strike with them. Every blow of every chain is a script
+/* The arms: what the weapons that aren't a staff do when you strike with them. Every blow of every chain is a script
    of its own (see cutaway.ts: Act), named `arm.<kind><step>` and started by the sim the moment you press (see ARMS in
    sim.ts, which keeps only the timing and the footwork). A script both shows the blow and lands it: the hero's own
    animation is played by the scene, and here the blade of force, the chain, the arrow or the fist of light is drawn,

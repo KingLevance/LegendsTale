@@ -13,7 +13,11 @@ import './arms';
 import { CHARGE_FULL } from './arms2';
 import { MOVE_OF } from './moves';
 import { Nav } from './nav';
+import './arms3';
 import './moves2';
+import './moves11';
+import './moves12';
+import './moves13';
 import './moves5';
 import './moves6';
 import './moves8';
@@ -99,6 +103,9 @@ export const ARMS: Partial<Record<WeaponKind, ArmStep[]>> = {
   scythe: [{ rate: 1, dash: 2.4 }, { rate: 1, dash: 2.4 }, { rate: 1.7, dash: 2.4 }],
   hammer: [{ rate: 1, dash: 2.2 }, { rate: 1, dash: 2.2 }, { rate: 1.6, dash: 2.6 }],
   cannon: [{ rate: 1 }, { rate: 1 }, { rate: 1.5 }],
+  drum: [{ rate: 1, dash: 3 }, { rate: 1, dash: 3 }, { rate: 1.9, dash: 2.6 }],
+  mirror: [{ rate: 1, dash: 1.6 }, { rate: 1, dash: 1.6 }, { rate: 1.8 }],
+  strings: [{ rate: 1 }, { rate: 1 }, { rate: 1.9 }],
 };
 // Travel by portal: how long Magacia's portal takes to pull you in, how long the fight runs before you arrive, how high
 // the portal over the field opens, and how hard you land.
@@ -202,6 +209,10 @@ export interface Player {
   /** The Demon Sword: how many slices are left in it from the souls it took in Rend Reality (each swing hurls one). They
       keep until they're used, it's put away, or you fall. */
   slices: number;
+  /** The mirror: what has gone into it and not come out yet (see `guarded`). */
+  stored: number;
+  /** Is it a mirror you carry? */
+  behind?: boolean;
   /** Who the swing under way was aimed at (a uid; 0 for nobody). */
   mark: number;
   /** A heavy blow being wound up: for how many seconds (0: none is). */
@@ -279,6 +290,12 @@ export interface Unit {
   metAt?: number;
   /** Called up by a spell to fight beside you: it isn't of the army, and doesn't come back. */
   sworn?: boolean;
+  /** One of theirs on your puppet strings: seconds left of it (its `team` is yours meanwhile), and what it's hurt by when
+      they snap. */
+  strung?: number;
+  snap?: number;
+  /** One of yours who can hear your drum: seconds left of hitting harder and faster. */
+  roused?: number;
   /** A training dummy in Magacia's yard: where it stands (it walks back there, and gets up again there). */
   home?: { x: number; z: number };
   /** When stuck on something, step sideways for a moment. */
@@ -562,6 +579,7 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
     stormCd: 0,
     lit: false,
     slices: 0,
+    stored: 0,
     mark: 0,
     litIdle: 0,
     swingHit: 0,
@@ -986,6 +1004,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   u.timer = RESPAWN + sim.random() * 3;
   u.target = null;
   u.burn = 0;
+  if (u.strung) unstring(u); // (it was theirs all along)
   if (u.sworn) return; // (it was never one of the army: nobody's reserves pay for it)
   const b = sim.battle;
   if (!b) return;
@@ -1000,6 +1019,13 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     const kind: Pickup['kind'] = roll < 0.5 ? 'gold' : roll < 0.75 ? 'mana' : roll < 0.9 ? 'health' : 'gold';
     if (roll < 0.9 || fromPlayer) sim.pickups.push({ id: sim.nextId++, kind, x: u.x, y: u.y, z: u.z, amount: kind === 'gold' ? Math.round(u.def.bounty * b.contract.tier * (0.6 + sim.random() * 0.8)) : 1, life: 25 });
   }
+}
+
+/** The strings gone, one of theirs is theirs again. */
+function unstring(u: Unit) {
+  u.strung = 0;
+  u.team = 1;
+  u.target = null;
 }
 
 /** How long someone stays wet; how far lightning leaps from one who is to the next, and to how many. */
@@ -1108,9 +1134,28 @@ function punchy(sim: Sim, u: Unit, real: number) {
 /** What your side's reserves pay when you fall on a front, the `nth` time (from 1). */
 export const fallCost = (c: ContractDef, nth: number) => Math.round(c.reserves * TICKETS * (0.1 + 0.05 * (nth - 1)));
 
-function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
+/** Behind the mirror (held up as long as its heavy blow is being wound): what comes at you from in front goes into it. */
+const STORE_MOST = 22;
+function guarded(sim: Sim, amount: number, stats: BattleStats, from?: { x: number; z: number }): boolean {
+  const p = sim.player;
+  if (!p.behind || p.charge <= 0) return false;
+  if (from) {
+    const d = Math.hypot(from.x - p.x, from.z - p.z);
+    if (d > 0.3 && ((from.x - p.x) * Math.sin(p.yaw) + (from.z - p.z) * Math.cos(p.yaw)) / d < -0.2) return false;
+  }
+  p.stored = Math.min(stats.power * STORE_MOST, p.stored + amount);
+  p.casting = Math.max(p.casting, 0.12);
+  pop(sim, { x: p.x, y: p.y + 2.3, z: p.z, amount, kind: 'soak', element: 'light' });
+  const a = from ?? { x: p.x + Math.sin(p.yaw), z: p.z + Math.cos(p.yaw) };
+  startAct(sim, 'mirror.catch', 'light', { x: a.x, y: p.y, z: a.z, yaw: p.yaw, pow: amount });
+  return true;
+}
+
+/** (`from`: where it came from, for what only guards the front.) */
+function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: number; z: number }) {
   const p = sim.player;
   if (p.down > 0 || p.safe > 0 || p.travel || sim.battle?.result || sim.cut) return;
+  if (guarded(sim, amount, stats, from)) return;
   let left = Math.max(1, amount - stats.ward);
   if (p.shield > 0) {
     const soaked = Math.min(p.shield, left);
@@ -1132,7 +1177,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
   // Not a body on the ground: you come apart into light and are drawn up into a portal that opens overhead.
   p.travel = { kind: 'up', t: 0, amount: 0, x0: p.x, z0: p.z };
   p.lit = false;
-  p.slices = 0;
+  p.slices = p.stored = 0;
   p.casting = 0;
   sim.gate = { x: p.x, y: p.y + BEAM_GATE, z: p.z, yaw: 0, sky: true, power: 0, closing: false };
   if (b.contract.kind === 'front') {
@@ -1202,7 +1247,7 @@ function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, 
     u.kvz = nz * (dead ? 9 : 5) * k;
     if (!dead && u.state === 'windup') u.state = 'move'; // (the blow it was about to strike is knocked out of it)
   }
-  if (team === 1 && Math.hypot(sim.player.x - x, sim.player.z - z) < radius) damagePlayer(sim, damage, stats);
+  if (team === 1 && Math.hypot(sim.player.x - x, sim.player.z - z) < radius) damagePlayer(sim, damage, stats, { x, z });
   for (const o2 of sim.arena.obstacles) {
     const d = Math.hypot(o2.x - x, o2.z - z);
     if (d < radius + o2.r && d >= inner) damageObstacle(sim, o2, damage * (1 - 0.4 * Math.min(1, d / radius)), x, z, fromPlayer, element);
@@ -1784,6 +1829,25 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       sim.units = sim.units.filter((o) => o !== u);
       for (const o of sim.units) if (o.target === u) o.target = null;
     },
+    string(u, sec) {
+      if (u.state === 'dead' || u.team !== 1 || u.sworn) return false;
+      if (u.def.kind === 'boss' || duelling(sim, u)) {
+        u.stun = Math.max(u.stun, 1.2);
+        return false;
+      }
+      u.strung = sec;
+      u.snap = stats.power * 4;
+      u.team = 0;
+      Object.assign(u, { target: null, retarget: 0, state: 'move', timer: 0.3, stun: 0, frozen: 0, retreat: 0, rally: 0, perch: undefined, lane: u.x });
+      for (const o of sim.units) if (o.target === u) o.target = null;
+      startAct(sim, 'strung', 'shadow', { x: u.x, y: u.y, z: u.z, pow: 0, targets: [u] });
+      return true;
+    },
+    rouse(r, sec) {
+      const heard = sim.units.filter((u) => u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < r);
+      for (const u of heard) u.roused = Math.max(u.roused ?? 0, sec);
+      return heard;
+    },
     stop(sec) {
       sim.hitstop = Math.max(sim.hitstop ?? 0, sec);
     },
@@ -1857,6 +1921,8 @@ function laneMuster(sim: Sim, u: Unit): { x: number; z: number } {
 // CHARGE_FULL seconds), one out of the air, one out of a blink. Each leaves you RECOVER seconds before the next blow.
 const WEAK = 0.35;
 const CHARGE_MOST = 4;
+/** (The mirror's is a guard: held up for longer.) */
+const GUARD_MOST = 8;
 const HEAVY_MANA = 6;
 const RECOVER = 0.42;
 const DASH_WINDOW = 0.55;
@@ -1865,7 +1931,7 @@ const PLUNGE_SPEED = 42;
 const PLUNGE_REACH = 9;
 /** The weapons that fight close: they come down with you, and close on a foe with a heavy blow or out of a blink. How
     near each wants to be. (The rest loose theirs from where you are.) */
-const CLOSE: Partial<Record<WeaponKind, number>> = { gauntlets: 1.5, daggers: 1.6, spear: 3, scythe: 2.6, hammer: 2.4, chains: 4, sword: 2 };
+const CLOSE: Partial<Record<WeaponKind, number>> = { gauntlets: 1.5, daggers: 1.6, spear: 3, scythe: 2.6, hammer: 2.4, chains: 4, sword: 2, drum: 2.6, mirror: 1.8 };
 
 /** One of those three, struck: aimed as any blow is, its script started. `far`: how far off a foe may be to be closed on. */
 function strikeOut(sim: Sim, how: 'heavy' | 'air' | 'dash', weapon: StaffDef, camYaw: number, pow: number, k: number, far: number): number {
@@ -1887,7 +1953,7 @@ function strikeOut(sim: Sim, how: 'heavy' | 'air' | 'dash', weapon: StaffDef, ca
     }
   }
   const color = weapon.kind === 'sword' ? (weapon.color ?? ELEMENT_COLOR_OF[weapon.element]) : undefined;
-  startAct(sim, `${how}.${weapon.kind}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow, rad: k, color, core: color && paler(color, 0.75), targets: target ? [target] : [] });
+  startAct(sim, `${how}.${weapon.kind}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow, rad: k, count: how === 'heavy' ? p.stored : 0, color, core: color && paler(color, 0.75), targets: target ? [target] : [] });
   p.yaw = yaw;
   p.staffCd = RECOVER;
   p.combo = 0;
@@ -1961,6 +2027,8 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   const weapon = STAFFS[loadout.staff];
   if (weapon.kind !== 'sword') p.lit = false;
   if (weapon.id !== 'demonblade') p.slices = 0;
+  p.behind = weapon.kind === 'mirror';
+  if (!p.behind) p.stored = 0;
   if (p.lit) {
     // (Fed on souls, it asks nothing of you.)
     if (p.slices <= 0) p.mana -= BLADE_DRAIN * dt;
@@ -2093,12 +2161,13 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     p.casting = Math.max(p.casting, 0.12);
     const u = lockedUnit(sim);
     p.yaw = u ? Math.atan2(u.x - p.x, u.z - p.z) : Math.atan2(-sy, -cy);
-    if (!input.heavy || p.charge > CHARGE_MOST) {
+    if (!input.heavy || p.charge > (p.behind ? GUARD_MOST : CHARGE_MOST)) {
       const k = Math.min(1, p.charge / CHARGE_FULL);
       p.charge = 0;
       if (armed(p, weapon)) {
         const yaw = strikeOut(sim, 'heavy', weapon, input.camYaw, stats.power * (WEAK + (1 - WEAK) * k), k, 6);
         face(`heavy.${weapon.kind}`);
+        p.stored = 0;
         p.yaw = yaw;
       }
     }
@@ -2861,7 +2930,7 @@ function crowding(sim: Sim): Map<Unit | 'player', number> {
 function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | 'player', number>, tac: Tactics): Unit | 'player' | null {
   const p = sim.player;
   const b = sim.battle!;
-  const sight = u.sworn ? 16 : u.perch ? 40 : u.def.ranged ? 32 : b.contract.kind === 'raid' && u.team === 1 ? 200 : 22;
+  const sight = u.sworn || u.strung ? 16 : u.perch ? 40 : u.def.ranged ? 32 : b.contract.kind === 'raid' && u.team === 1 ? 200 : 22;
   // You're noticed from further off the more harm you're doing.
   const menace = Math.min(12, sim.menace * 2.5);
   let best: Unit | 'player' | null = null;
@@ -2904,7 +2973,7 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
     const dx = o.x - u.x;
     const dz = o.z - u.z;
     if (dx > sight || dx < -sight || dz > sight || dz < -sight) return;
-    consider(o, o.x, o.z, 1 - o.hp / o.maxHp, o.sworn ? 5 : o.def.kind === 'boss' || o.def.kind === 'brute' ? 1.5 : 0);
+    consider(o, o.x, o.z, 1 - o.hp / o.maxHp, o.sworn || o.strung ? 5 : o.def.kind === 'boss' || o.def.kind === 'brute' ? 1.5 : 0);
   };
   if (sight <= 40) {
     // Only the squares of the field within sight.
@@ -2978,9 +3047,10 @@ function walk(sim: Sim, u: Unit, gx: number, gz: number, stopAt: number, pace: n
   }
   // (Wading is slow.)
   const wet = sim.nav && sim.arena.heightAt(u.x, u.z) < -0.3 ? 0.6 : 1;
+  const quick = u.roused ? 1.2 : 1;
   // (With no foe to mind, at the double: it's a long field.)
   const free = sim.battle && !u.target ? STRIDE : 1;
-  const v = u.def.speed * (u.slow > 0 ? 0.5 : 1) * wet * pace * free * dt;
+  const v = u.def.speed * (u.slow > 0 ? 0.5 : 1) * wet * pace * free * quick * dt;
   let [fx, fz] = steer(sim.arena, u, hx, hz, radius);
   if (u.sidestep > 0) {
     // Stuck a moment ago: go round.
@@ -3013,6 +3083,8 @@ const LEASH: Record<Order['kind'], number> = { take: 17, push: 22, hold: 13, bac
 function objective(sim: Sim, u: Unit): { x: number; z: number; stopAt: number } {
   const b = sim.battle!;
   const p = sim.player;
+  // (Yours, and not the army's: at your side.)
+  if (u.sworn || u.strung) return { x: p.x + (u.uid % 2 ? 2.6 : -2.6), z: p.z, stopAt: 2.5 };
   const told = b.contract.kind === 'front' ? orderOf(b, u) : undefined;
   if (told) {
     station(told, u.uid, !!u.def.ranged, POST);
@@ -3020,7 +3092,6 @@ function objective(sim: Sim, u: Unit): { x: number; z: number; stopAt: number } 
     const k = told.kind === 'take' ? 0.6 : 1;
     return { x: told.x + (POST.x - told.x) * k, z: told.z + (POST.z - told.z) * k, stopAt: 1.2 };
   }
-  if (u.sworn) return { x: p.x + 2.6, z: p.z, stopAt: 2.5 };
   if (b.contract.kind === 'raid') return { x: p.x, z: p.z, stopAt: u.team === 0 ? 5 + (u.uid % 3) * 1.5 : 1 };
   const sign = u.team === 0 ? 1 : -1;
   // One in four guards: the nearest of our banners that's slipping or has foes about.
@@ -3121,7 +3192,7 @@ function strike(sim: Sim, u: Unit, t: Unit, td: number): number {
     u.chain = 0;
     return answer(sim, u, t, true);
   }
-  damageUnit(sim, t, u.damage * MELEE_PACE * (heavy ? 1.5 : u.swing === 1 ? 0.8 : 1), false, 'arrow');
+  damageUnit(sim, t, u.damage * (u.roused ? 1.5 : 1) * MELEE_PACE * (heavy ? 1.5 : u.swing === 1 ? 0.8 : 1), false, 'arrow');
   if (t.state === 'dead') {
     // (Cut down: a moment to crow about it, now and then.)
     u.chain = 0;
@@ -3245,6 +3316,11 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   // (Wading soaks it.)
   if (sim.nav && u.air === 0 && !u.perch && sim.arena.heightAt(u.x, u.z) < -0.3) u.wet = WET_TIME;
   else if (u.wet) u.wet = Math.max(0, u.wet - dt);
+  if (u.roused) u.roused = Math.max(0, u.roused - dt);
+  if (u.strung && u.state !== 'dead' && (u.strung -= dt) <= 0) {
+    unstring(u);
+    startAct(sim, 'strung.snap', 'shadow', { x: u.x, y: u.y, z: u.z, pow: u.snap ?? 0, targets: [u] });
+  }
   u.dodgeCd = Math.max(0, u.dodgeCd - dt);
   u.chargeCd = Math.max(0, u.chargeCd - dt);
   u.regroupCd = Math.max(0, u.regroupCd - dt);
@@ -3468,7 +3544,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
         } else if (boss) {
           burst(sim, u.team, false, u.x, u.y + 0.3, u.z, 6, u.damage, 'fire', stats);
         } else if (td < reach + 0.8 && u.fate !== 3) {
-          if (t === 'player') damagePlayer(sim, u.damage, stats);
+          if (t === 'player') damagePlayer(sim, u.damage, stats, u);
           else hold = strike(sim, u, t, td);
         } else u.chain = 0; // (cut air: out of reach by now, or slipped)
         // One blow into the next, while there's more to come and somebody still there to take it.
@@ -3482,7 +3558,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
       u.chain = 0;
       u.state = 'recover';
       // (Give or take a little, so a fight isn't two fighters swinging in time with each other.)
-      u.timer = u.def.rate * (u.slow > 0 ? 1.5 : 1) * (0.6 + sim.random() * 0.8);
+      u.timer = u.def.rate * (u.slow > 0 ? 1.5 : 1) * (u.roused ? 0.6 : 1) * (0.6 + sim.random() * 0.8);
       if (hold) u.timer = Math.max(u.timer * 0.6, hold);
       // The pair in the opening shot trade blows in turn, briskly: the one struck comes straight back (a beat later
       // if it landed), and the one who struck holds until that answer has come.
@@ -3537,7 +3613,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   }
 
   // --- Badly hurt on a front: some fall back towards their lines to catch their breath, once.
-  if (b.contract.kind === 'front' && !boss && !u.sworn && !u.fled && u.hp < u.maxHp * 0.3 && u.uid % 2 === 0 && td < 8) {
+  if (b.contract.kind === 'front' && !boss && !u.sworn && !u.strung && !u.fled && u.hp < u.maxHp * 0.3 && u.uid % 2 === 0 && td < 8) {
     u.fled = true;
     u.retreat = 3 + sim.random() * 1.5;
   }
@@ -3563,7 +3639,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   }
 
   // --- Cut off: hurt, with foes all round and no friends near? Pull back to the bulk of its side before it's swamped.
-  if (!boss && !u.sworn && u.regroupCd === 0 && u.hp < u.maxHp * 0.6 && around(tac, u.team, u.x, u.z) <= 1 && around(tac, u.team === 0 ? 1 : 0, u.x, u.z) + (u.team === 1 && playerUp && Math.hypot(p.x - u.x, p.z - u.z) < 12 ? 1 : 0) >= 3) {
+  if (!boss && !u.sworn && !u.strung && u.regroupCd === 0 && u.hp < u.maxHp * 0.6 && around(tac, u.team, u.x, u.z) <= 1 && around(tac, u.team === 0 ? 1 : 0, u.x, u.z) + (u.team === 1 && playerUp && Math.hypot(p.x - u.x, p.z - u.z) < 12 ? 1 : 0) >= 3) {
     u.regroupCd = 8;
     u.retreat = 1.8;
   }
@@ -3823,7 +3899,7 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
     } else if (m.radius > 0) burst(sim, m.team, m.fromPlayer, m.x, my, m.z, m.radius, m.damage, m.element, stats, { show: !m.spell });
     else {
       if (m.element !== 'arrow' && !m.spell) effect(sim, 'burst', m.element, m.x, m.y, m.z, 0.9, 0.25);
-      if (hit === 'player') damagePlayer(sim, m.damage, stats);
+      if (hit === 'player') damagePlayer(sim, m.damage, stats, { x: m.x - m.vx, z: m.z - m.vz });
       else if (hit !== 'world') {
         damageUnit(sim, hit, m.damage, m.fromPlayer, m.element);
         // A bolt of yours shoves whoever it hits back half a step.
@@ -3989,7 +4065,7 @@ function stepBattle(sim: Sim, b: Battle, dt: number): SimEvent[] {
     else if (b.tickets[0] <= 0) b.result = 'defeat';
   } else {
     if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat'; // once the portal has you
-    else if (!sim.units.some((u) => u.team === 1 && u.state !== 'dead')) {
+    else if (!sim.units.some((u) => (u.team === 1 || u.strung) && u.state !== 'dead')) {
       if (b.wave >= b.waves) b.result = 'victory';
       else if (b.waveTimer <= 0) {
         b.waveTimer = 4;

@@ -10,7 +10,7 @@ const TAU = Math.PI * 2;
 type P3 = { x: number; y: number; z: number };
 
 /** Dust and clods thrown out of the ground at a place. */
-function heave(x: number, z: number, size: number, many: number, dirt = '#7a5636') {
+export function heave(x: number, z: number, size: number, many: number, dirt = '#7a5636') {
   for (let i = 0; i < many; i++) {
     const a = (i / many) * TAU + rnd(i, size);
     const y = ground(x, z);
@@ -19,7 +19,7 @@ function heave(x: number, z: number, size: number, many: number, dirt = '#7a5636
   }
 }
 /** Light running in to a place from `r` all round it. */
-function draw(at: P3, r: number, many: number, salt: number, color: string, life = 0.32) {
+export function draw(at: P3, r: number, many: number, salt: number, color: string, life = 0.32) {
   for (let i = 0; i < many; i++) {
     const a = rnd(i, salt) * TAU;
     const b = rnd(i, salt + 1) * 2 - 1;
@@ -28,7 +28,7 @@ function draw(at: P3, r: number, many: number, salt: number, color: string, life
   }
 }
 /** A great blow: everything at once. */
-function felt(k: number) {
+export function felt(k: number) {
   impact(0.09 + 0.05 * k);
   shake(0.9 + 0.6 * k);
   punch(clamp01(0.6 + 0.3 * k));
