@@ -518,8 +518,9 @@ function stormdrake() {
   // 3.33: the ball of storm gathers over the crag; lightning plays in it the rest of the way.
   if (t > S5 && t < S13) {
     const k = easeOut(seg(S5, S6));
-    prop(0, 'cloud', bX, bY, bZ, BALL * 2 * (0.4 + 0.6 * k), 0.95, STORMY).h = 0.3 + 0.7 * seg(S7, S8);
-    prop(1, 'orb', bX, bY, bZ, BALL * 0.8 * k, 0.35 + 0.4 * seg(S7, S9), SKY_BLUE);
+    // (A dark thunderhead with only a faint light inside it: the lightning playing in it is what lights it.)
+    prop(0, 'cloud', bX, bY, bZ, BALL * 2 * (0.4 + 0.6 * k), 0.95, STORMY).h = 0.15 + 0.35 * seg(S7, S8);
+    prop(1, 'orb', bX, bY, bZ, BALL * 0.55 * k, 0.12 + 0.13 * seg(S7, S9), SKY_BLUE);
     if (t < S6) beats(S5, S6, 60, (i) => {
       const a = rnd(i, 1) * TAU;
       const e = (rnd(i, 2) - 0.3) * 2;
@@ -531,7 +532,7 @@ function stormdrake() {
       const a = rnd(i, 3) * TAU;
       bolt(bX + Math.cos(a) * BALL * 0.9, bY + (rnd(i, 4) - 0.5) * BALL, bZ + Math.sin(a) * BALL * 0.9, bX + Math.cos(a + 1.2) * BALL * 0.8, bY + (rnd(i, 5) - 0.5) * BALL, bZ + Math.sin(a + 1.2) * BALL * 0.8, 0.16, 0.12, SKY_CORE);
     }
-    light(bX, bY, bZ, 4 + 6 * seg(S7, S9), 30, 0.08, SKY_BLUE);
+    light(bX, bY, bZ, 2 + 3 * seg(S7, S9), 30, 0.08, SKY_BLUE);
   }
   if (on(S5)) sound('thunder', bX, bZ, 78, 0.8);
   // 5.33: the hand; 6.0: the arm up, and lightning comes down out of the ball into it.

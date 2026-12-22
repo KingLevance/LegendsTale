@@ -106,7 +106,24 @@ const WHITE = new THREE.Color('#ffffff');
 // Shapes, shared by every prop.
 const SPHERE = new THREE.SphereGeometry(1, 28, 18);
 const HALF_SPHERE = new THREE.SphereGeometry(1, 36, 14, 0, Math.PI * 2, 0, Math.PI / 2);
-const TUBE = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0);
+/** A streak of light: a tube that swells out of nothing and thins away to nothing again at both ends, and dims toward
+    them (its colours, for the core drawn with them), so no streak ends on a hard, flat cut. */
+const STREAK_TUBE = (() => {
+  const geo = new THREE.CylinderGeometry(1, 1, 1, 16, 24, true).translate(0, 0.5, 0);
+  const pos = geo.attributes.position;
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const y = Math.min(1, Math.max(0, pos.getY(i)));
+    const f = Math.pow(Math.sin(Math.PI * y), 0.6);
+    pos.setX(i, pos.getX(i) * f);
+    pos.setZ(i, pos.getZ(i) * f);
+    const b = Math.pow(Math.sin(Math.PI * y), 1.5);
+    col.set([b, b, b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  return geo;
+})();
 /** A column or beam of raw energy: many rings tall so its walls can boil, tapered at both ends. */
 const FLOW_TUBE = new THREE.CylinderGeometry(1, 1, 1, 24, 48, true).translate(0, 0.5, 0);
 const FLOW_VERT = `
@@ -296,8 +313,8 @@ export class CutStage {
       this.group.add(m);
     }
     for (let i = 0; i < 24; i++) {
-      const outer = new THREE.Mesh(TUBE, softMat(0, 0.8));
-      const inner = new THREE.Mesh(TUBE, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      const outer = new THREE.Mesh(STREAK_TUBE, softMat(0, 0.8));
+      const inner = new THREE.Mesh(STREAK_TUBE, new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
       outer.visible = inner.visible = false;
       outer.renderOrder = inner.renderOrder = 6;
       outer.frustumCulled = inner.frustumCulled = false;
