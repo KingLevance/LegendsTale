@@ -281,7 +281,8 @@ export function makePhoenix(): Phoenix | null {
   const c = bb.getCenter(new THREE.Vector3());
   const k = SPAN / (bb.max.x - bb.min.x);
   // As modelled it stands up, its wings spread: tipped forward, so it flies level, head first.
-  geo.translate(-c.x, -c.y, -c.z).scale(k, k, k).rotateX(PITCH);
+  // (Raised so its back is where a rider stands.)
+  geo.translate(-c.x, -c.y, -c.z).scale(k, k, k).rotateX(PITCH).translate(0, 0.28, 0);
   geo.computeBoundingBox();
   const zMin = geo.boundingBox!.min.z;
   const pos = geo.attributes.position as THREE.BufferAttribute;
@@ -364,9 +365,14 @@ export function makePhoenix(): Phoenix | null {
 export interface Drake {
   obj: THREE.Mesh;
   mat: THREE.MeshLambertMaterial;
-  /** Lay it along `pts` (tail to head), `r` thick. */
-  lay(pts: THREE.Vector3[], r: number): void;
+  /** Lay it along `pts` (tail to head), `r` thick, alive at `t`: rolling as it goes, its legs paddling, its fins, tail
+   *  and whiskers trailing after it. */
+  lay(pts: THREE.Vector3[], r: number, t: number): number;
+  /** Points along the crest of its back, tail to head, where it burns. */
+  fire: THREE.Vector3[];
 }
+
+const DRAKE_FIRE = 13;
 
 /** A serpent laid along a line: the storm's drake (as long, tail to neck, as 40 of its thicknesses),
  *  or the wyrm of water (26). Its head is one hard piece carried on the end of the line, straight on from the neck. */
@@ -396,10 +402,12 @@ export function makeDrake(water = false): Drake | null {
   const cum = new Float32Array(SEG + 1);
   const up = new THREE.Vector3(0, 1, 0);
   const a = new THREE.Vector3();
+  const fire = Array.from({ length: DRAKE_FIRE }, () => new THREE.Vector3());
   return {
     obj,
     mat,
-    lay(pts, r0) {
+    fire,
+    lay(pts, r0, t) {
       // The line, resampled evenly along its length, with a frame at each point: along it, up (as near the sky's as it
       // can be), and aside.
       const m = pts.length - 1;
@@ -428,15 +436,40 @@ export function makeDrake(water = false): Drake | null {
         U[i].normalize();
         S[i].crossVectors(T[i], U[i]);
       }
+      // (Rolling a little from side to side, the roll running back along it.)
+      for (let i = 0; i <= SEG; i++) {
+        const roll = 0.3 * Math.sin((i / SEG) * 8 - t * 2.8);
+        a.copy(U[i]).multiplyScalar(Math.cos(roll)).addScaledVector(S[i], Math.sin(roll));
+        S[i].multiplyScalar(Math.cos(roll)).addScaledVector(U[i], -Math.sin(roll));
+        U[i].copy(a);
+      }
+      for (let i = 0; i < fire.length; i++) {
+        const j = Math.round((0.05 + 0.95 * (i / (fire.length - 1))) * SEG);
+        fire[i].copy(P[j]).addScaledVector(U[j], r * 0.9);
+      }
       const p = pos.array as Float32Array;
       const q = nor.array as Float32Array;
       for (let v = 0; v < n; v++) {
         const x = Math.max(0, Math.min(SEG - 1e-4, sp.getX(v) * SEG));
         const i = Math.floor(x);
         const f = x - i;
-        const uu = sp.getY(v) * r;
-        const ss = sp.getZ(v) * r;
-        const tt = al.getX(v) * r;
+        const s01 = sp.getX(v);
+        let uu = sp.getY(v);
+        let ss = sp.getZ(v);
+        let tt = al.getX(v);
+        if (s01 > 0.999) {
+          // The head's whiskers and frills, trailing.
+          const w = Math.abs(ss) - 1.5;
+          if (w > 0) uu += 0.22 * Math.min(2, w) * Math.sin(t * 4.2 - w * 1.3);
+        } else {
+          // Its legs, paddling (the two of a pair by turns); its crest, rippling; its tail, sweeping.
+          if (uu < -1.2) tt += 0.45 * Math.min(2, -1.2 - uu) * Math.sin(t * 3.4 + s01 * 9 + (ss > 0 ? Math.PI : 0));
+          else if (uu > 1.2) ss += 0.3 * Math.min(2, uu - 1.2) * Math.sin(t * 5 + s01 * 26);
+          if (s01 < 0.16) ss += (0.16 - s01) * 9 * Math.sin(t * 3 + s01 * 12);
+        }
+        uu *= r;
+        ss *= r;
+        tt *= r;
         a.lerpVectors(P[i], P[i + 1], f);
         const tx = T[i].x + (T[i + 1].x - T[i].x) * f;
         const ty = T[i].y + (T[i + 1].y - T[i].y) * f;
@@ -461,6 +494,7 @@ export function makeDrake(water = false): Drake | null {
       }
       pos.needsUpdate = true;
       if (nr) nor.needsUpdate = true;
+      return r;
     },
   };
 }

@@ -34,9 +34,10 @@ varying vec3 vN;
 varying vec3 vV;
 varying vec3 vA;
 varying vec3 vP;
+uniform float uPush;
 void main() {
   vP = position;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec4 mv = modelViewMatrix * vec4(position + normal * uPush, 1.0);
   vN = normalize(normalMatrix * normal);
   vA = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));
   vV = normalize(-mv.xyz);
@@ -50,6 +51,7 @@ uniform float uRim;
 uniform float uAxial;
 uniform float uTime;
 uniform float uFlow;
+uniform float uGrain;
 varying vec3 vN;
 varying vec3 vV;
 varying vec3 vA;
@@ -71,7 +73,7 @@ void main() {
   float f = abs(dot(normalize(vN), v));
   float a = mix(pow(f, uPow), pow(1.0 - f, 2.2) * 1.4, uRim);
   a = max(a, uAxial * smoothstep(0.6, 0.95, abs(dot(normalize(vA), v))));
-  vec3 q = vP * 2.6 + vec3(0.0, -uTime * 1.3, uTime * 0.4);
+  vec3 q = vP * uGrain + vec3(0.0, -uTime * 1.3, uTime * 0.4);
   float n = noise3(q) * 0.65 + noise3(q * 2.3 + vec3(uTime * 0.7, 0.0, 0.0)) * 0.35;
   float vein = 1.0 - smoothstep(0.0, 0.07, abs(n - 0.5));
   a *= mix(1.0, 0.45 + 1.1 * n + 0.9 * vein, uFlow);
@@ -82,7 +84,7 @@ void main() {
 const SOFT_TIME = { value: 0 };
 function softMat(rim: number, pow = 1.4, axial = 0) {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color() }, uAlpha: { value: 1 }, uPow: { value: pow }, uRim: { value: rim }, uAxial: { value: axial }, uTime: SOFT_TIME, uFlow: { value: 1 } },
+    uniforms: { uColor: { value: new THREE.Color() }, uAlpha: { value: 1 }, uPow: { value: pow }, uRim: { value: rim }, uAxial: { value: axial }, uTime: SOFT_TIME, uFlow: { value: 1 }, uGrain: { value: 2.6 }, uPush: { value: 0 } },
     vertexShader: SOFT_VERT,
     fragmentShader: SOFT_FRAG,
     transparent: true,

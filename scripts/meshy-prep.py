@@ -166,6 +166,37 @@ def spine(obj):
         far = WP[(gs > 0.97)].mean(axis=0) - FC[hb]
         print('HEAD dir . neck', float(far @ FT[hb] / np.linalg.norm(far)))
         up = (o * FN[fr]).sum(1); aside = o @ side; along = (o * FT[fr]).sum(1)
+        nrm_rot = None
+        if '--skull' in argv:
+            # The skull was sculpted looking off to one side: turn it to look straight on from the neck (bending over
+            # the first of it, so the neck isn't creased), and give it back the breadth it lacks.
+            widen = float(argv[argv.index('--skull') + 1])
+            r0 = float(np.median(np.hypot(up[(fs[fr] > .3) & (fs[fr] < .6)], aside[(fs[fr] > .3) & (fs[fr] < .6)])))
+            hd = fr == hb
+            HA_ = np.stack([along, up, aside], 1)
+            hax_ = np.array([1.0, 0, 0])
+            for _ in range(4):  # the line through the middle of it, slice by slice along itself
+                hq_ = HA_ @ hax_; hqs_ = np.linspace(0.6 * r0, np.percentile(hq_[hd], 97), 9)
+                HM_ = np.array([np.median(HA_[hd & (hq_ >= ha_) & (hq_ < hb_)], axis=0) for ha_, hb_ in zip(hqs_[:-1], hqs_[1:]) if (hd & (hq_ >= ha_) & (hq_ < hb_)).sum() > 6])
+                _, _, HV_ = np.linalg.svd(HM_ - HM_.mean(0)); hax_ = HV_[0] * np.sign(HV_[0][0])
+            print('SKULL looks', hax_)
+            pitch = np.radians(-8)  # (its nose ha_ little down)
+            e0 = hax_; e1 = np.array([0, 1.0, 0]) - e0 * e0[1]; e1 /= np.linalg.norm(e1); e2 = np.cross(e0, e1)
+            e0, e1 = e0 * np.cos(pitch) - e1 * np.sin(pitch), e1 * np.cos(pitch) + e0 * np.sin(pitch)
+            HR_ = np.stack([e0, e1, e2])  # turns the skull's way into the neck's
+            from mathutils import Matrix, Quaternion
+            HQ_ = Matrix(HR_.tolist()).to_quaternion()
+            mid_ = HM_.mean(0) - hax_ * (HM_.mean(0) @ hax_)  # how far its own middle line passes from the neck's
+            hk_ = np.clip((HA_ @ hax_) / (1.6 * r0), 0, 1); hk_ = hk_ * hk_ * (3 - 2 * hk_)
+            nrm_rot = [None] * W
+            for hi_ in np.where(hd & (hk_ > 0))[0]:
+                HRk_ = np.array(Quaternion((1, 0, 0, 0)).slerp(HQ_, float(hk_[hi_])).to_matrix())
+                hv_ = HRk_ @ (HA_[hi_] - mid_ * hk_[hi_])
+                hv_[2] *= 1 + (widen - 1) * hk_[hi_]
+                along[hi_], up[hi_], aside[hi_] = hv_
+                nrm_rot[hi_] = HRk_
+            hq_ = hd & (along > 1.5 * r0) & (np.abs(up) < 1.5 * r0)
+            print('SKULL breadth', np.percentile(aside[hq_], [5, 95]) / r0, 'height', np.percentile(up[hq_], [5, 95]) / r0, 'long', along[hd].max() / r0)
         nn = FN[fr]; tt = FT[fr]
         # (Along it 0..1 from the tail to where the head begins.)
         LC = fs[hb] * LC; d = fs[fr] / fs[hb] * LC; L = LC
@@ -182,7 +213,13 @@ def spine(obj):
     Nr = np.array([tuple((mw.to_3x3() @ v.normal).normalized()) for v in mesh.vertices])
     nn2 = nn[weld]; tt2 = tt[weld]
     attr3 = mesh.attributes.new('_nrm', 'FLOAT_VECTOR', 'POINT')
-    attr3.data.foreach_set('vector', np.stack([(Nr * nn2).sum(1), Nr @ side, (Nr * tt2).sum(1)], 1).ravel())
+    NN = np.stack([(Nr * nn2).sum(1), Nr @ side, (Nr * tt2).sum(1)], 1)
+    if '--project' in argv and nrm_rot:
+        for vi, wi in enumerate(weld):
+            if nrm_rot[wi] is not None:
+                a_, u_, s_ = nrm_rot[wi] @ np.array([NN[vi, 2], NN[vi, 0], NN[vi, 1]])
+                NN[vi] = (u_, s_, a_)
+    attr3.data.foreach_set('vector', NN.ravel())
     print('SPINE length', L, 'radius', rad, 'L/rad', L / rad, 'head', WP[B], 'tail', WP[A])
 
 bow = argv[argv.index('--bow') + 1] if '--bow' in argv else None

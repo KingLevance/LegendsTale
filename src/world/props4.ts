@@ -481,7 +481,7 @@ function phoenix(lent: Lent): Look {
           whole.obj.renderOrder = 4;
           // A soft glow round it, the same shape a little larger: it shines.
           halo = new THREE.Mesh(whole.obj.geometry, rimMat);
-          halo.scale.setScalar(1.05);
+          rimMat.uniforms.uPush.value = 0.022;
           halo.renderOrder = 5;
           halo.frustumCulled = false;
           root.add(whole.obj, halo);
@@ -501,8 +501,8 @@ function phoenix(lent: Lent): Look {
         whole.flap(t * 3.4, 0.55 * (1 - 0.35 * pr.k), 0.1 + 0.3 * pr.k, 0.08 - 0.06 * pr.k);
         whole.mat.opacity = pr.a;
         whole.mat.color.set('#ffe2b0');
-        whole.mat.emissive.set('#ffb050').lerp(c1.set(pr.color), 0.3).multiplyScalar(0.75 + 0.15 * Math.sin(t * 7));
-        lent.setSoft(rimMat, c1.set(pr.color).lerp(c2.set('#fff0b0'), 0.45), pr.a * 0.9);
+        whole.mat.emissive.set('#ffb050').lerp(c1.set(pr.color), 0.3).multiplyScalar(0.62 + 0.1 * Math.sin(t * 7));
+        lent.setSoft(rimMat, c1.set(pr.color).lerp(c2.set('#ffd070'), 0.3), pr.a * 0.4);
         g.updateMatrixWorld(true);
         // Flames riding its wing edges and tail, flickering.
         whole.fire.forEach((p, i) => {
