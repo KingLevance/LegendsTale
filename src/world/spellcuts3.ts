@@ -174,7 +174,9 @@ function tidewyrm() {
       hy = fy + 0.4;
       arc = 4;
     }
-    propTo(2, 'serpent', tx, ty, tz, hx, hy, hz, 2.8, 1 - seg(W13, W13 + 0.2), WATER).h = arc;
+    const wyrm = propTo(2, 'serpent', tx, ty, tz, hx, hy, hz, 2.8, 1 - seg(W13, W13 + 0.2), WATER);
+    wyrm.h = arc;
+    wyrm.m = 1; // (a wyrm of water: no horns, frilled, clear)
     const n = Math.floor(t * 30);
     if (n % 2 === 0) sparks(hx, hy, hz, 5, 3, { life: 0.9, size: 0.35, color: FOAM, fadeTo: WATER, gravity: 12, drag: 0.4, spread: 2 });
     // (The water churning where its tail goes in.)

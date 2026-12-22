@@ -1,7 +1,7 @@
 /* The great spells, second telling (see spellcuts3.ts): Gravemoon, Skyfang Drake and Abyss Orbs, each a long scene of
    this game's own making with the caster in it throughout. */
 import { act, apart,
-  beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
+  beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z, bareHands } from './cutaway';
 import { boom, defineMove, gy, hitFx, setBlast, shock, wham } from './moves';
 import { fires, floor, jolt } from './spells';
 
@@ -132,6 +132,8 @@ function gravemoon() {
     dust(fx, gF + 0.3, fz, 24, 5);
     sound('rumble', fx, fz, 110, 1);
   }
+  // (From the lightning in the hand to the moon bursting, the weapon is put away: it's done with the bare hand.)
+  if (t > G4 && t < G20) bareHands();
   // 3.0: they look down at their open hand, and lightning gathers in it, more and more.
   const palm = { x: px + sx * 0.56 + qx * 0.14, y: up(0.66), z: pz + cz * 0.56 + qz * 0.14 };
   if (on(G4)) {

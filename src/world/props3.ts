@@ -358,13 +358,22 @@ const whisker = (s: number) =>
     -0.05,
     2.05,
   );
-/** ...horns swept back, a crest of fins down the neck, and whiskers trailing from the snout... */
+/** ...horns swept back, a crest of fins down the neck, and whiskers trailing from the snout (the storm's drake)... */
 const HEAD_TRIM = mergeGeometries([
   horn(1),
   horn(-1),
   whisker(1),
   whisker(-1),
   ...[0, 1, 2, 3].map((i) => put(FIN.clone().rotateY(Math.PI / 2), 0, 0.62 - i * 0.06, -0.35 - i * 0.45, -0.5, 0, 1, 1.0 - i * 0.14, 0.9)),
+])!;
+/** ...or, for the wyrm of water, no horns nor whiskers: great fanned frills of fin behind its jaws, like a sea
+    serpent's, and a taller crest. */
+const frill = (s: number) =>
+  [0, 1, 2].map((i) => put(FIN.clone().rotateY(Math.PI / 2), s * (0.62 + i * 0.05), 0.15 + i * 0.12, -0.2 - i * 0.18, -0.2 - i * 0.35, s * (1.1 + i * 0.25), 1.3 - i * 0.2, 1.4 - i * 0.2, 1));
+const WATER_TRIM = mergeGeometries([
+  ...frill(1),
+  ...frill(-1),
+  ...[0, 1, 2, 3, 4].map((i) => put(FIN.clone().rotateY(Math.PI / 2), 0, 0.66 - i * 0.05, -0.1 - i * 0.42, -0.35, 0, 1.2, 1.5 - i * 0.18, 1.1)),
 ])!;
 /** ...and what shines: its eyes and its teeth. */
 const HEAD_BRIGHT = mergeGeometries([
@@ -396,7 +405,9 @@ function dragon(lent: Lent): Look {
   hinge.add(new THREE.Mesh(HEAD_JAW, bodyMat));
   const headRim = new THREE.Mesh(HEAD_SOLID, rimMat);
   headRim.scale.setScalar(1.04);
-  head.add(new THREE.Mesh(HEAD_SOLID, bodyMat), headRim, new THREE.Mesh(HEAD_TRIM, trimMat), new THREE.Mesh(HEAD_BRIGHT, brightMat), hinge);
+  const stormTrim = new THREE.Mesh(HEAD_TRIM, trimMat);
+  const waterTrim = new THREE.Mesh(WATER_TRIM, trimMat);
+  head.add(new THREE.Mesh(HEAD_SOLID, bodyMat), headRim, stormTrim, waterTrim, new THREE.Mesh(HEAD_BRIGHT, brightMat), hinge);
   head.traverse((o) => (o.frustumCulled = false));
   const wash = new CardSprite();
   g.add(body, bodyRim, fins, head, wash.mesh);
@@ -405,6 +416,10 @@ function dragon(lent: Lent): Look {
   return {
     obj: g,
     pose(pr, t, camera) {
+      // (`m` 1: a wyrm of water (clear, finned, foaming at its edges); else the storm's horned drake.)
+      const water = pr.m === 1;
+      stormTrim.visible = !water;
+      waterTrim.visible = water;
       // The line it lies along: an arc from tail to head, and round that a corkscrew that dies away at both ends.
       const mx = (pr.x + pr.tx) / 2;
       const mz = (pr.z + pr.tz) / 2;
@@ -444,7 +459,8 @@ function dragon(lent: Lent): Look {
         v3.crossVectors(v2, v1);
         m4.makeBasis(v1, v2, v3);
         v4.copy(pts[i]).addScaledVector(v2, w * 0.7);
-        const tall = i % 2 || k > 0.9 || k < 0.08 ? 0.001 : w * (0.45 + 0.2 * Math.sin(i * 1.7));
+        // (The storm's drake: a sail every other joint. The wyrm of water: one long rippling fin all down its back.)
+      const tall = water ? (k > 0.94 || k < 0.05 ? 0.001 : w * (0.55 + 0.25 * Math.sin(i * 0.9 - t * 8))) : i % 2 || k > 0.9 || k < 0.08 ? 0.001 : w * (0.45 + 0.2 * Math.sin(i * 1.7));
         m4.scale(v5.set(Math.max(gap * 1.6, w * 0.9), tall, 1)).setPosition(v4);
         fins.setMatrixAt(i, m4);
       }
@@ -468,6 +484,15 @@ function dragon(lent: Lent): Look {
       bodyMat.opacity = brightMat.opacity = pr.a;
       trimMat.opacity = pr.a * 0.75;
       lent.setSoft(rimMat, tint.set(pr.color).lerp(WHITE, 0.4), pr.a * 0.8);
+      if (water) {
+        // Clear water: deep at its heart, see-through, white foam at its edges and on its fins.
+        bodyMat.color.set(pr.color).multiplyScalar(0.55);
+        bodyMat.emissive.set(pr.color).multiplyScalar(0.3);
+        bodyMat.opacity = pr.a * 0.62;
+        trimMat.color.set(pr.color).lerp(WHITE, 0.8);
+        trimMat.opacity = pr.a * 0.6;
+        lent.setSoft(rimMat, tint.set(pr.color).lerp(WHITE, 0.85), pr.a);
+      }
       wash.show('light', pts[SEGS].x, pts[SEGS].y, pts[SEGS].z, pr.r * 9, pr.color, pr.a * 0.3, camera, { hot: 0.3 });
     },
   };

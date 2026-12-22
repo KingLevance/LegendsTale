@@ -34,7 +34,17 @@ const LINKS = 56;
 const LINK = new THREE.TorusGeometry(0.5, 0.15, 6, 12).scale(0.72, 1, 1);
 const SHAFT = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, 0.5, 0);
 const HEAD = new THREE.ConeGeometry(1, 1, 4).translate(0, 0.5, 0);
-const VANE = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+/** A fletching: a feather swept back from the shaft on both sides (along +y, across x), not a square. */
+const VANE = new THREE.ShapeGeometry(
+  new THREE.Shape([
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.5, 0.3),
+    new THREE.Vector2(0.42, 0.8),
+    new THREE.Vector2(0, 1),
+    new THREE.Vector2(-0.42, 0.8),
+    new THREE.Vector2(-0.5, 0.3),
+  ]),
+);
 /** A crescent lying in the x-y plane, its horns back along -y, its belly forward along +y. */
 const MOON = (() => {
   const s = new THREE.Shape();
@@ -136,17 +146,18 @@ function arrow(lent: Lent): Look {
       const bz = pr.z - d.z * L;
       lent.span(core, bx, by, bz, pr.x, pr.y, pr.z, pr.r * 0.35);
       lent.span(head, pr.x - d.x * pr.r * 3, pr.y - d.y * pr.r * 3, pr.z - d.z * pr.r * 3, pr.x + d.x * pr.r, pr.y + d.y * pr.r, pr.z + d.z * pr.r, pr.r * 1.3);
-      lent.span(tail, bx - d.x * L * 1.6, by - d.y * L * 1.6, bz - d.z * L * 1.6, pr.x, pr.y, pr.z, pr.r * 1.5);
+      lent.span(tail, bx - d.x * L * 1.2, by - d.y * L * 1.2, bz - d.z * L * 1.2, bx + d.x * L * 0.6, by + d.y * L * 0.6, bz + d.z * L * 0.6, pr.r * 1.1);
+      // (Two fletchings crossed at the nock, held still: spinning, they read as a flickering block.)
       vanes.forEach((vn, i) => {
-        lent.span(vn, bx, by, bz, bx + d.x * L * 0.3, by + d.y * L * 0.3, bz + d.z * L * 0.3, pr.r * 4);
-        vn.rotateY(i * Math.PI * 0.5 + t * 14);
+        lent.span(vn, bx, by, bz, bx + d.x * L * 0.22, by + d.y * L * 0.22, bz + d.z * L * 0.22, pr.r * 2.4);
+        vn.rotateY(i * Math.PI * 0.5 + Math.PI * 0.25);
       });
       coreMat.color.set(pr.color).lerp(WHITE, 0.8);
       coreMat.opacity = pr.a;
       vaneMat.color.set(pr.color);
-      vaneMat.opacity = pr.a * 0.7;
-      lent.setSoft(tailMat, pr.color, pr.a * 0.6);
-      glint.show('glint', pr.x, pr.y, pr.z, pr.r * 9, pr.color, pr.a * (0.7 + 0.3 * Math.sin(t * 40)), camera, { rot: t * 5, hot: 1 });
+      vaneMat.opacity = pr.a * 0.45;
+      lent.setSoft(tailMat, pr.color, pr.a * 0.4);
+      glint.show('glint', pr.x, pr.y, pr.z, pr.r * 5, pr.color, pr.a * 0.8, camera, { rot: t * 2, hot: 1 });
     },
   };
 }

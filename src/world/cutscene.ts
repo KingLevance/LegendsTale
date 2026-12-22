@@ -886,7 +886,9 @@ function pillar(): Look {
   const outer = new THREE.Mesh(FLOW_TUBE, outerMat);
   const inner = new THREE.Mesh(FLOW_TUBE, innerMat);
   outer.renderOrder = inner.renderOrder = 4;
-  const fires = [new CardSprite(), new CardSprite(), new CardSprite(), new CardSprite()];
+  // (Flames: a roar of them at the foot, and one long tongue drawn the whole height. Several cards stacked up it read
+  // as a string of fireballs, not a column.)
+  const fires = [new CardSprite(), new CardSprite(), new CardSprite()];
   const base = new CardSprite(false, 4);
   const ring = new CardSprite(false, 4);
   g.add(outer, inner, base.mesh, ring.mesh, ...fires.map((f) => f.mesh));
@@ -901,10 +903,11 @@ function pillar(): Look {
       setFlow(innerMat, '#fff6d8', pr.a * 0.8, (h / Math.max(0.05, pr.r)) * 2);
       // Flames up its length, turned to the camera.
       const yaw = Math.atan2(camera.position.x - pr.x, camera.position.z - pr.z);
-      fires.forEach((f, i) => {
-        const k = (i + 0.5) / fires.length;
-        f.show('light', pr.x, pr.y + h * (0.1 + 0.8 * k), pr.z, pr.r * 3.4, pr.color, pr.a * (1 - 0.25 * k), camera, { book: 'fire', frame: (t * 26 + i * 9) % 32, face: 'yaw', yaw, tall: Math.max(1, (h / fires.length / pr.r) * 0.55), hot: 0.85 });
-      });
+      const foot = pr.r * 3.6;
+      fires[0].show('light', pr.x, pr.y + foot * 0.45, pr.z, foot, pr.color, pr.a, camera, { book: 'fire', frame: (t * 26) % 32, face: 'yaw', yaw, tall: 1.1, hot: 0.85 });
+      fires[1].show('light', pr.x, pr.y + foot * 0.4, pr.z, foot * 0.8, pr.color, pr.a * 0.8, camera, { book: 'fire', frame: (t * 26 + 13) % 32, face: 'yaw', yaw: yaw + 0.6, tall: 1.3, hot: 0.85 });
+      const w = pr.r * 2.4;
+      fires[2].show('light', pr.x, pr.y + h * 0.5, pr.z, w, pr.color, pr.a * 0.55, camera, { book: 'fire', frame: (t * 22 + 7) % 32, face: 'yaw', yaw, tall: Math.max(1, (h * 0.95) / w), hot: 0.8 });
       base.show('light', pr.x, pr.y + 0.1, pr.z, pr.r * 6, pr.color, pr.a * 0.8, camera, { face: 'ground', hot: 0.7 });
       ring.show('thickRing', pr.x, pr.y + 0.12, pr.z, pr.r * 3.2, pr.color, pr.a, camera, { face: 'ground', rot: t * 3, hot: 0.9 });
     },

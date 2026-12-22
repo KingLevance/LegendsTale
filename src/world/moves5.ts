@@ -5,6 +5,7 @@
 import { act, apart,
   beside, beats, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
 import { defineMove, gy, hitFx, wham } from './moves';
+import { floor } from './spells';
 
 const TAU = Math.PI * 2;
 const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];
@@ -355,10 +356,11 @@ function heavenpiercer() {
   // 0.33: the aura flares and settles.
   if (on(A1)) {
     act('Spellcast_Raise', 1.2, true);
-    card({ tile: 'burst', x: px, y: up(0.5), z: pz, size: 4, grow: 1.4, life: 0.5, face: 'camera', color: '#4fc8ff', hot: 0.9 });
+    // (The aura on the ground at their feet, in the spirit's violet: no ball of light over them.)
+    floor('ring', px, pz, 3.4, 0.6, { color: VIOLET_A, grow: 1.6 });
     sound('cast_light', px, pz, 100, 1);
   }
-  if (t > A1 && t < A2 && Math.floor(t * 30) % 2 === 0) card({ tile: 'flame', x: px, y: g0, z: pz, size: 1.6 * (1 - 0.6 * seg(A1 + 0.6, A2)), tall: 1.8, life: 0.3, face: 'stand', color: '#4fc8ff', hot: 0.8, alpha: 0.8 });
+  if (t > A1 && t < A2 && Math.floor(t * 12) % 2 === 0) floor('ripples', px, pz, 2.4 * (1 - 0.5 * seg(A1 + 0.6, A2)), 0.5, { grow: 0.5, color: VIOLET_A, hot: 0.5 });
   // 2.0: dark fire on the foe.
   if (on(A2)) {
     act('Ranged_Bow_Draw', 0.5, true);
