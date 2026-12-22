@@ -495,7 +495,8 @@ function phoenix(lent: Lent): Look {
       if (whole) {
         root.position.set(pr.x, pr.y - beat * 0.05 * pr.r, pr.z);
         // (Never quite still: it rolls and pitches a little on the air.)
-        root.rotation.set(-0.08 + 0.05 * Math.sin(t * 1.3), yaw, 0.07 * Math.sin(t * 0.9));
+        // (Its nose the way it's going, up or down, and leaning into a turn to its right by `m`.)
+        root.rotation.set(-0.08 + 0.05 * Math.sin(t * 1.3) - Math.atan2(pr.ty - pr.y, Math.hypot(dx, dz) || 1), yaw, 0.05 * Math.sin(t * 0.9) - pr.m, 'YXZ');
         root.scale.setScalar(pr.r);
         // Its wings: raised and spread by `k`, beating slow and deep.
         whole.flap(t * 3.4, 0.55 * (1 - 0.35 * pr.k), 0.1 + 0.3 * pr.k, 0.08 - 0.06 * pr.k);

@@ -20,8 +20,8 @@ const embers = (x: number, y: number, z: number, n: number, speed = 4) => sparks
 
 /**
  * Pyre Beast. A dash in on a trail of fire and a blow that throws the foe back across the field; a ring of light. The
- * caster turns, set, and goes up in a column of flame, and a phoenix of fire spreads its wings under them high over
- * the field, the caster on its back, and it screams. Hands raised: a spark between them, a ball of black, growing
+ * caster crouches and goes up in a column of flame; at the top of the leap a phoenix of fire rises under them, high over
+ * the field, they land on its back, and it screams, and wheels once round the sky. Then a ball of black, growing
  * out in front of the beast, then
  * lit from within until it's a sun. A look between the two of them. The beast looses it; it crosses the field low and
  * fast, and the foe sees it come. Then from high above, a speck of fire on the plain, a shaft of light, and a dome of
@@ -35,14 +35,14 @@ function pyrebeast() {
   const P1 = 0.6; // the foe, waiting
   const P2 = 0.8; // the blow
   const P3 = 1.05; // a ring of light
-  const P4 = 1.2; // the caster turns, set
-  const P5 = 1.4; // the face
-  const P6 = 1.75; // up in a column of flame
-  const P7 = 2.05; // a wall of fire
-  const P8 = 2.3; // the phoenix, screaming
-  const FL = 2.6; // mounted, it wheels once round the sky before it makes the bomb
-  const C0 = 3.4; // the flight
-  const C1 = C0 + FL;
+  const P4 = 1.3; // the caster crouches, gathering for the leap
+  const P6 = 1.85; // up in a column of flame
+  const P7 = 2.35; // the phoenix, rising out of the fire below
+  const PA = 3.05; // the top of the leap, hanging there
+  const P8 = 3.65; // it comes up under them, and they land on its back
+  const C0 = 4.5; // it screams; then the flight, once round the sky before it makes the bomb
+  const C1 = C0 + 4.2;
+  const FL = C1 - 3.4;
   const P9 = 3.4 + FL; // the flight done, it hangs facing the foe
   const P11 = 4.2 + FL; // a ball of black
   const P12 = 4.5 + FL; // growing out in front of the beast
@@ -74,9 +74,7 @@ function pyrebeast() {
   const lX = aX - sx * 6;
   const lZ = aZ - cz * 6;
   const lY = gA + FLY;
-  const RIDE = FLY + R * 0.27; // on its back
-  const browX = lX + sx * R * 0.12;
-  const browZ = lZ + cz * R * 0.12;
+  const RIDE = R * 0.27; // its back, over its middle
   // Its beak, and the ball held just off it (as big as it grows).
   const beakX = lX + sx * R * 1.02;
   const beakZ = lZ + cz * R * 1.02;
@@ -88,32 +86,37 @@ function pyrebeast() {
   const CR = 15;
   const th = Math.PI * 2 * sm(seg(C0, C1));
   const flying = t > C0 && t < C1;
-  const phX = lX + qx * CR * (1 - Math.cos(th)) + sx * CR * Math.sin(th);
-  const phZ = lZ + qz * CR * (1 - Math.cos(th)) + cz * CR * Math.sin(th);
-  const phY = lY + 6 * Math.sin(th / 2);
   const hdX = qx * Math.sin(th) + sx * Math.cos(th); // its heading
   const hdZ = qz * Math.sin(th) + cz * Math.cos(th);
+  // (It rises out of the fire from below and a little behind, slowing as it comes up under them; gives as they land;
+  // and leans into its turn.)
+  const rise = 1 - Math.pow(1 - seg(P7, P8), 2.2);
+  const give = t > P8 && t < P8 + 0.8 ? -1.1 * Math.sin(Math.PI * sm(seg(P8, P8 + 0.8))) : 0;
+  const phX = lX + qx * CR * (1 - Math.cos(th)) + sx * CR * Math.sin(th) - sx * 5 * (1 - rise);
+  const phZ = lZ + qz * CR * (1 - Math.cos(th)) + cz * CR * Math.sin(th) - cz * 5 * (1 - rise);
+  const phY = lY + 6 * Math.sin(th / 2) + give - (FLY - 1) * (1 - rise);
+  const bank = 0.34 * Math.sin(Math.PI * seg(C0, C1));
   dark(t < P8 ? 0.35 * seg(0, P2) : t < P19 ? 0.55 : 0.4 * (1 - seg(P22, c.dur)), ASH);
   if (t > 0.25 && t < c.dur - 0.3) apart();
   slow(t < P18 ? 0.03 : lerp(0.08, 0.4, seg(P18, c.dur)));
-  // The caster: the dash; the blow; set; up, and on the phoenix's back.
-  const lift = t < P6 ? 0 : RIDE * easeOut(seg(P6, P8));
+  // The caster: the dash; the blow; set; up, hanging at the top of the leap, and down onto the phoenix's back.
+  // (Where a rider stands: over its shoulders, on its back however it leans.)
+  const sitX = phX + hdX * R * 0.12 + (qx * Math.cos(th) - sx * Math.sin(th)) * RIDE * Math.sin(bank);
+  const sitZ = phZ + hdZ * R * 0.12 + (qz * Math.cos(th) - cz * Math.sin(th)) * RIDE * Math.sin(bank);
+  const TOP = FLY + RIDE + 3.2;
   if (t < P1) {
     const k = easeIn(seg(0, P1));
     stand(lerp(c.px, aX, k), lerp(c.pz, aZ, k), c.yaw);
-  } else if (flying) {
-    // On its back the whole way round.
-    const rX = phX + hdX * R * 0.12;
-    const rZ = phZ + hdZ * R * 0.12;
-    stand(rX, rZ, Math.atan2(hdX, hdZ), RIDE + (phY - lY) + (gA - ground(rX, rZ)) * Math.sin(th / 2));
-  } else if (t < P22) {
-    const k = easeOut(seg(P6, P8));
-    stand(lerp(aX, browX, k), lerp(aZ, browZ, k), c.yaw, lift);
-  } else {
+  } else if (t < P6 || t > P22) {
     // (Set down in the whiteout, where they rose from, as the phoenix burns away: they had been left hanging in the
     // air once it went, then were suddenly on the ground.)
     stand(aX, aZ, c.yaw);
-  }
+  } else if (t < P8) {
+    const k = sm(seg(P6, P8));
+    const rX = lerp(aX, lX + sx * R * 0.12, k);
+    const rZ = lerp(aZ, lZ + cz * R * 0.12, k);
+    stand(rX, rZ, c.yaw, gA - ground(rX, rZ) + (t < PA ? TOP * easeOut(seg(P6, PA)) : TOP - 3.2 * easeIn(seg(PA, P8))));
+  } else stand(sitX, sitZ, Math.atan2(hdX, hdZ), phY + RIDE * Math.cos(bank) - ground(sitX, sitZ));
   const px = st.p.x;
   const pz = st.p.z;
   // The foe: waiting; thrown back by the blow; braced as it comes; taken.
@@ -148,45 +151,55 @@ function pyrebeast() {
     shock(aX, aZ, 12, 0.5, 0, GOLD_CORE, 'ring');
     sound('cast_whoosh', aX, aZ, 100, 1);
   }
-  if (on(P4)) act('Blocking', P5 - P4, true);
   // (Crouched, gathering for the leap.)
-  if (on(P5)) act('Jump_Start', P6 - P5, true);
+  if (on(P4)) act('Jump_Start', P6 - P4, true);
   // Up in a column of flame; a wall of fire; the phoenix.
   if (on(P6)) {
-    act('Jump_Idle', P22 - P6, true);
-    card({ tile: 'column', x: aX, y: gA, z: aZ, size: 2.6, tall: 20, life: 0.8, face: 'stand', hot: 1, color: GOLD_CORE });
+    act('Jump_Idle', P8 - P6, true);
+    card({ tile: 'column', x: aX, y: gA, z: aZ, size: 2.6, tall: 20, life: 1.1, face: 'stand', hot: 1, color: GOLD_CORE });
     sound('charge', aX, aZ, 110, 1);
   }
-  if (t > P6 && t < P8) embers(px, up(0.4), pz, 3, 3);
+  if (t > P6 && t < PA) embers(px, up(0.4), pz, 3, 3);
+  if (on(P8)) {
+    act('Jump_Land', 0.7, true);
+    sound('slam', px, pz, 90, 0.5);
+  }
+  if (on(P8 + 0.7)) act('Idle', P22 - P8 - 0.7, true);
   if (on(P7)) {
+    flash(0.3);
     fires(aX, aZ, 4, 26, 7, 4, 0.7, GOLD);
     fires(aX, aZ, 1.5, 12, 9, 5, 0.6, EMBER);
     sound('cast_fire', aX, aZ, 120, 1);
   }
-  if (on(P8 - 0.05)) flash(0.6);
   // (It stays under its rider until the whiteout.)
-  const shown = t < P8 ? 0 : t < P22 ? sm(seg(P8 - 0.05, P8 + 0.25)) : 0;
+  const shown = t < P7 || t > P22 ? 0 : sm(seg(P7, P7 + 0.35));
   if (shown > 0) {
-    const roar = t < C0 ? 0.4 + 0.6 * sm(seg(P8 + 0.2, P8 + 0.5)) : t > P16 && t < P16 + 0.6 ? 1 : 0.25;
-    const pr = flying ? propTo(0, 'phoenix', phX, phY, phZ, phX + hdX * 20, phY + 3 * Math.cos(th / 2), phZ + hdZ * 20, R, shown, GOLD) : propTo(0, 'phoenix', lX, lY, lZ, fbX, lY, fbZ, R, shown, GOLD);
+    const roar = t < C0 ? sm(seg(P8 + 0.3, P8 + 0.6)) : t > P16 && t < P16 + 0.6 ? 1 : 0.25;
+    // (Its nose up as it climbs.)
+    const climb = 0.55 * (1 - rise) + 0.14 * Math.cos(th / 2) * Math.sin(Math.PI * seg(C0, C1));
+    const pr = propTo(0, 'phoenix', phX, phY, phZ, phX + hdX * 20, phY + 20 * Math.tan(climb), phZ + hdZ * 20, R, shown, GOLD);
+    pr.m = bank;
     // (Beak wide and burning bright while it makes the bomb.)
     const making = t > P11 && t < P16;
     pr.h = making ? 0.75 + 0.15 * Math.sin(t * 9) : roar;
-    pr.k = t < P9 ? sm(seg(P8 - 0.05, P8 + 0.5)) : t > P16 && t < P16 + 0.6 ? 0.8 : making ? 0.4 + 0.5 * seg(P11, P16) : 0.2;
+    // Its wings: half folded as it climbs, flung wide as it screams, easing into the flight, and spreading again over
+    // the bomb.
+    pr.k = t < C0 ? 0.3 + 0.7 * sm(seg(P8, P8 + 0.6)) : t < P11 ? lerp(1, 0.4, sm(seg(C0, C0 + 1))) : t < P16 ? 0.4 + 0.5 * seg(P11, P16) : lerp(0.9, 0.3, sm(seg(P16 + 0.4, P16 + 1.2)));
+    if (t < P8) embers(phX, phY, phZ, 5, 4);
     if (flying) {
       // A wake of fire behind it.
       if (Math.floor(t * 30) % 2 === 0) card({ tile: 'flame', x: phX - hdX * R * 0.9, y: phY - R * 0.25, z: phZ - hdZ * R * 0.9, size: 2.2, grow: 0.5, life: 0.7, vy: -1, hot: 0.9, color: GOLD });
       embers(phX - hdX * R, phY, phZ - hdZ * R, 3, 3);
     } else if (Math.floor(t * 30) % 2 === 0) embers(lX + (rnd(Math.floor(t * 30), 1) - 0.5) * R * 3, lY + (rnd(Math.floor(t * 30), 2) - 0.5) * R, lZ + (rnd(Math.floor(t * 30), 3) - 0.5) * R * 2, 3, 3);
   }
-  if (on(P8 + 0.2)) {
-    shake(0.8);
+  if (on(P8 + 0.35)) {
+    shake(0.7);
     card({ tile: 'ring', x: lX, y: lY, z: lZ, size: 8, grow: 4, life: 0.6, hot: 1, color: GOLD_CORE });
     shock(aX, aZ, 26, 0.7, 0, GOLD, 'puffRing');
     sound('rumble', lX, lZ, 130, 1);
     sound('boom', lX, lZ, 130, 0.8);
   }
-  if (t > P8 + 0.2 && t < C0) shake(0.3);
+  if (t > P8 + 0.35 && t < C0) shake(0.25 * (1 - seg(P8 + 0.35, C0)));
   if (on(C0)) {
     sound('cast_whoosh', lX, lZ, 130, 1);
     sound('dive', lX, lZ, 130, 0.8);
@@ -277,37 +290,44 @@ function pyrebeast() {
   }
   if (t > P22) flash(1 - seg(P22 + 0.3, c.dur));
 
-  // Wide beside the dash; on the foe, waiting; the blow; the ring; close beside the caster; the face; under the
-  // climb; into the fire; wide on the phoenix; close on the raised hands; the spark; wide, the caster small
+  // Wide beside the dash; on the foe, waiting; the blow; the ring; the leap, the phoenix and the flight, all in one; wide, the caster small
   // beside the ball; the foe's eyes; the caster's; beside the ball as it crosses; behind the foe as it comes; the
   // blast; high above; and wide on the dome.
   if (t < P1) camAt(X(1.5, 6), g0 + 1.4, Z(1.5, 6), lerp(px, fx0, 0.4), gA + 1, lerp(pz, fz0, 0.4), 14, 0.02);
   else if (t < P2) {
     camAt(fx0 + sx * 3 + qx * 1.2, gA + 1.3, fz0 + cz * 3 + qz * 1.2, fx0, gA + 1.1, fz0, 10, 0);
     key(4, '#ffe6c0', 8);
-  } else if (t < P3) camAt(aX + qx * 4 - sx * 1, gA + 1.2, aZ + qz * 4 - cz * 1, lerp(aX, fx, 0.5), gA + 1.1, lerp(aZ, fz, 0.5), 12, 0.04);
-  else if (t < P4) camAt(aX - sx * 4, gA + 1.4, aZ - cz * 4, aX, gA + 1.2, aZ, 12, 0);
-  else if (t < P5) {
-    camAt(aX + qx * 2.4 + sx * 0.6, gA + 1.1, aZ + qz * 2.4 + cz * 0.6, aX, gA + 1, aZ, 8, -0.03);
-    key(4.5, '#ffe6c0');
-  } else if (t < P6) {
-    // (Wide enough to see the crouch before the leap, feet and all: from the face alone it read as standing still.)
-    camAt(aX + sx * 3.4 + qx * 1.2, gA + 0.7, aZ + cz * 3.4 + qz * 1.2, aX, gA + 0.6, aZ, 6, 0);
-    key(5, '#ffe6c0');
-  } else if (t < P7) camAt(aX + sx * 3 + qx * 1.5, gA + 0.4, aZ + cz * 3 + qz * 1.5, px, up(0.5), pz, 14, 0.04);
-  else if (t < P8) camAt(aX + sx * 6, gA + 2, aZ + cz * 6, px, up(0.5), pz, 16, 0);
-  else if (t < C0) {
-    const k = seg(P8, C0);
-    camAt(aX + sx * (16 - 2 * k) + qx * 4, gA + 4 + 2 * k, aZ + cz * (16 - 2 * k) + qz * 4, lX, lY + R * 0.2, lZ, 18, 0.02);
-    key(4, '#ffe6c0', 14);
-  } else if (t < C0 + 1.3) {
-    // The flight: from under the circle, the phoenix sweeping round against the sky...
-    camAt(lX + qx * CR - sx * 4, gA + 3, lZ + qz * CR - cz * 4, phX, phY, phZ, 18, 0);
-    key(4, '#ffe6c0', 14);
-  } else if (t < C1) {
-    // ...then close behind the rider as it comes round to face the foe again.
-    camAt(phX - hdX * R * 1.9, phY + R * 1.15, phZ - hdZ * R * 1.9, phX + hdX * R * 2, phY + R * 0.2, phZ + hdZ * R * 2, 16, 0.08 * (1 - seg(C1 - 0.5, C1)));
-    key(4, '#ffe6c0', 10);
+  } else if (t < P4) camAt(aX + qx * 4 - sx * 1, gA + 1.2, aZ + qz * 4 - cz * 1, lerp(aX, fx, 0.5), gA + 1.1, lerp(aZ, fz, 0.5), 12, 0.04);
+  else if (t < C1) {
+    // From the crouch to the end of the flight it's one shot, never cut: low before the caster, feet and all; drawing
+    // back and climbing with the leap, round to their side and above, so the phoenix is seen to come up under them and
+    // they're seen to land on its back; still there as it screams; and as it wheels away from the lens, that falls in
+    // close behind the rider for the rest of the turn.
+    const k = sm(seg(P6 - 0.1, P8));
+    const SIDE = 1.9;
+    const w = 1.2;
+    const u = th - Math.PI + SIDE;
+    const past = u < -w ? 0 : u > w ? u : (u + w) ** 2 / (4 * w);
+    const b = lerp(-0.3, -SIDE, k) + past; // which way round it the lens is, from ahead of where it began
+    const j = sm(seg(C0, C0 + 2.6));
+    const d = lerp(lerp(3.6, 18, k), R * 1.9, j) + 3 * Math.sin(Math.PI * j);
+    const dX = sx * Math.cos(b) + qx * Math.sin(b);
+    const dZ = cz * Math.cos(b) + qz * Math.sin(b);
+    const m = sm(seg(P7, P8)); // on the caster, then on the two of them
+    const cX = lerp(px, phX, m);
+    const cZ = lerp(pz, phZ, m);
+    const cY = lerp(up(0.45), phY + R * 0.2, m);
+    camAt(
+      cX + dX * d,
+      lerp(lerp(gA + 0.7, lY + 9, k), phY + R * 1.15, j),
+      cZ + dZ * d,
+      cX + hdX * R * 2 * j,
+      cY,
+      cZ + hdZ * R * 2 * j,
+      lerp(lerp(6, 18, k), 16, j),
+      0.05 * Math.sin(Math.PI * seg(C0, C1)),
+    );
+    key(4.5, '#ffe6c0', lerp(10, 14, k));
   } else if (t < P12) {
     // Still behind the rider as the flight ends, easing out and round to one side as the ball starts at the beak.
     const k = sm(seg(C1, P12));
@@ -340,7 +360,7 @@ function pyrebeast() {
     camAt(fbX - sx * (52 + 6 * k) + qx * 18, gF + 16, fbZ - cz * (52 + 6 * k) + qz * 18, fbX, gF + 8, fbZ, 16, 0);
   }
 }
-defineMove('pyrebeast', 'Pyre Beast', pyrebeast, 13.5 + 2.6, 20, 13);
+defineMove('pyrebeast', 'Pyre Beast', pyrebeast, 13.5 + 5.3, 20, 13);
 setBlast('pyrebeast', 32);
 
 // ---------------------------------------------------------------------------------------------------------------------
