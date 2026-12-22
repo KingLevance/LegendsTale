@@ -1968,6 +1968,14 @@ export class WorldScene {
         ch.locomote(p.speed, !p.onGround);
       }
       ch.update(dt);
+      if (cut) {
+        // (For a script that puts something in their hand: where that is now.)
+        const slot = h.root.getObjectByName('handslotr');
+        if (slot) {
+          slot.getWorldPosition(this.tmp).sub(h.root.position);
+          cut.hand = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
+        }
+      }
       if (ch.blade) this.drawBlade(p, ch, dt, cut?.blaze ?? 0);
       // The staff glows, brighter and in the spell's colour as you cast (and blazes in a special move).
       hs.castGlow = Math.max(0, hs.castGlow - dt * 3);

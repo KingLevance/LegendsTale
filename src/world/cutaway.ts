@@ -241,6 +241,8 @@ export interface Cut {
   /** The caster's weapon put away for now (a move fought with bare hands). */
   bare: boolean;
   blaze: number;
+  /** Where the caster's right hand really is, as last drawn, from their feet (see `grip`). */
+  hand?: { x: number; y: number; z: number };
   /** The caster tipped forward (`tilt`, radians: a whole turn is a somersault) and over to the side (`roll`), about
    *  their middle. */
   tilt: number;
@@ -571,6 +573,15 @@ export function tumble(tilt: number, roll = 0) {
 }
 /** Too fast to see. */
 export const vanish = () => (C.hidden = true);
+/** The caster's right hand, wherever the animation has it (until it's first drawn, about where it hangs). */
+export const grip = () => {
+  const p = S.player;
+  const h = C.hand;
+  if (h) return { x: p.x + h.x, y: p.y + C.lift + h.y, z: p.z + h.z };
+  const s = Math.sin(p.yaw);
+  const c = Math.cos(p.yaw);
+  return { x: p.x + s * 0.3 - c * 0.4, y: up(0.45), z: p.z + c * 0.3 + s * 0.4 };
+};
 /** The weapon put away (say so every frame it should be): a move fought with bare hands. */
 export const bareHands = () => (C.bare = true);
 /** The shots are about this one: anyone else, caught in the move or not, is kept from standing in front of the lens. */

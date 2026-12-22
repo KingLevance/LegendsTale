@@ -648,6 +648,8 @@ function moon(lent: Lent): Look {
     obj: g,
     pose(pr, t, camera) {
       const R = pr.r * 0.5;
+      // (`m`: its glare turned down, up to 1, for a shot from right under it.)
+      const lit = 1 - 0.9 * clamp(pr.m);
       coal.position.set(pr.x, pr.y, pr.z);
       coal.rotation.set(t * 0.13, t * 0.21, 0);
       // (While it's a ball of night the fire is only its heart, growing till it fills it.)
@@ -666,10 +668,10 @@ function moon(lent: Lent): Look {
       nightMat.opacity = pr.a * Math.min(1, pr.k * 1.6) * 0.92;
       halo.position.copy(coal.position);
       halo.scale.setScalar(R * 1.06);
-      lent.setSoft(haloMat, c1.set(pr.color).lerp(hotC, pr.h * 0.6), pr.a * (0.35 + 0.5 * (1 - pr.k)));
+      lent.setSoft(haloMat, c1.set(pr.color).lerp(hotC, pr.h * 0.6), pr.a * lit * (0.35 + 0.5 * (1 - pr.k)));
       c1.set(pr.color);
-      glow.show('light', pr.x, pr.y, pr.z, pr.r * 2.6, c1, pr.a * (1 - pr.k) * 0.75, camera, { hot: 0.3 + 0.5 * pr.h });
-      corona.show('ragged', pr.x, pr.y, pr.z, pr.r * 1.7, c1, pr.a * (1 - pr.k) * 0.6, camera, { rot: t * 0.5, hot: 0.5 });
+      glow.show('light', pr.x, pr.y, pr.z, pr.r * 2.6, c1, pr.a * lit * (1 - pr.k) * 0.75, camera, { hot: 0.3 + 0.5 * pr.h });
+      corona.show('ragged', pr.x, pr.y, pr.z, pr.r * 1.7, c1, pr.a * lit * (1 - pr.k) * 0.6, camera, { rot: t * 0.5, hot: 0.5 });
     },
   };
 }
