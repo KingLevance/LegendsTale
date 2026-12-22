@@ -4,17 +4,10 @@
 import * as THREE from 'three';
 import { fang, murk, wake, wire } from './current';
 import type { PropKind } from './cutaway';
+import { NOISE } from './noise';
 import type { Look } from './props2';
+import { lookFor7 } from './props7';
 import { slash } from './slash';
-
-export const NOISE = `
-float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-float noise(vec2 p, float wrap) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  float x0 = mod(i.x, wrap), x1 = mod(i.x + 1.0, wrap);
-  return mix(mix(hash(vec2(x0, i.y)), hash(vec2(x1, i.y)), f.x), mix(hash(vec2(x0, i.y + 1.0)), hash(vec2(x1, i.y + 1.0)), f.x), f.y);
-}`;
 export const VERT = `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -27,7 +20,7 @@ export function lookFor6(kind: PropKind): Look | null {
   if (kind === 'murk') return murk();
   if (kind === 'fang') return fang();
   if (kind === 'wake') return wake();
-  return null;
+  return lookFor7(kind);
 }
 
 const QUAD = new THREE.PlaneGeometry(1, 1);

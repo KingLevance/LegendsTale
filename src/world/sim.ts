@@ -13,6 +13,7 @@ import { MOVE_OF } from './moves';
 import './moves2';
 import './moves5';
 import './moves6';
+import './moves8';
 import './moves7';
 import './spellcuts3';
 import './spellcuts4';
@@ -3666,6 +3667,8 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
   }
   // A blow's flash on those caught passes in real time (the world's own clock is all but stopped).
   for (const v of c.victims) v.u.flash = Math.max(0, v.u.flash - dt);
+  // (And the red of a blow taken just before it: the world's all but stopped, so it'd stay for the whole of it.)
+  sim.player.flash = Math.max(0, sim.player.flash - dt);
   p.speed = 0;
   p.onGround = true;
   // Those it holds are where it says; everything else runs on, at its pace.

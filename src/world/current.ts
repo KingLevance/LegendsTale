@@ -3,8 +3,9 @@
 // cutaway.ts for what each kind's numbers mean.
 
 import * as THREE from 'three';
-import { NOISE, VERT } from './props6';
+import { NOISE } from './noise';
 import type { Look } from './props2';
+import { VERT } from './props6';
 
 const QUAD = new THREE.PlaneGeometry(1, 1);
 const eye = new THREE.Vector3();

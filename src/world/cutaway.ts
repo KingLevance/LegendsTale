@@ -155,6 +155,25 @@ export type PropKind =
   // The sheet a blade leaves in the air, the blade's root now at (x,y,z) and its point at (tx,ty,tz): what's been swept
   // in the last `h` seconds by the outer `m` of it (0..1). `k`: the move's clock. Say so every frame it's to follow.
   | 'wake'
+  // (props7.ts.) A piece of the land torn out whole, the middle of its turf at (x,y,z), `r` from there to its edge, its
+  // turf facing (nx,ny,nz), turned by `m`. `h`: how hot the cracks in it are (0..1); `k`: how far it's come apart.
+  | 'island'
+  // A spike of rock, its foot at (x,y,z), leaning toward (tx,ty,tz), `r` round, `h` tall, turned by `m`; `k`: its heat.
+  | 'spire'
+  // Burning cracks laid over the ground about (x,z), `r` out, `k` of them there yet (0..1). `h`=1: a ring, and slabs in
+  // it, broken from its edge at `m` (radians); 0: out from the middle.
+  | 'rift'
+  // The caster's great hammer, the foot of its haft at (x,y,z), its head toward (tx,ty,tz), `r` long, its face toward
+  // (nx,ny,nz); `k`: the fire in it (0..1).
+  | 'maul'
+  // A folding fan, its pin at (x,y,z), opening toward (tx,ty,tz), its face toward (nx,ny,nz), `r` long; `h`: how far open
+  // (0..1); `k`: how it shines; `m`: how low it's drawn (the ground).
+  | 'greatfan'
+  // A flower drawn in wind round (x,y,z), `r` to the tips of its `h` petals (5 or 7), turned by `nx`, its line `nz` wide.
+  // `k`: how much of it is drawn (0..1); `m`: how far it's folded shut (0..1).
+  | 'bloom'
+  // Blossom on the air, from (x,y,z) up `h`, `r` out, turned about by `m` (radians), blown `k` along (nx,ny,nz).
+  | 'blossom'
   // The dark of nowhere, filling the picture behind (x,y,z), `color` at the top of it; `k`: streaks of light down it.
   | 'murk';
 
