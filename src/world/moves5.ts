@@ -309,20 +309,19 @@ function heavenpiercer() {
   const g = gy();
   c.color = VIOLET_A;
   c.core = VIOLET_A_CORE;
+  // (Fewer, longer shots: it had cut every half second, and the dark fire on the foe told nothing.)
   const A1 = 0.33; // the aura flares
-  const A2 = 2.0; // dark fire on the foe
-  const A3 = 2.67; // close on them in it
-  const A4 = 3.0; // violet flame climbs round the archer
-  const A5 = 3.33; // the spirit takes shape
-  const A6 = 4.0; // its eyes, close
-  const A7 = 4.33; // it draws
-  const A8 = 5.0; // from above and behind
-  const A9 = 5.67; // it looses
-  const A10 = 6.0; // arcs round the foe
-  const A11 = 6.33; // the blast
-  const A12 = 7.67; // white
-  const A13 = 8.67; // the dome
-  const A14 = 9.0; // it shrinks to a ring
+  const A4 = 1.6; // violet flame climbs round the archer
+  const A5 = 1.93; // the spirit takes shape
+  const A6 = 3.3; // its eyes, close
+  const A7 = 4.1; // it draws (one long shot, swinging up behind it)
+  const A8 = 5.0; // the arrow nocked
+  const A9 = 5.9; // it looses
+  const A10 = 6.3; // arcs round the foe
+  const A11 = 6.7; // the blast
+  const A12 = 8.0; // white
+  const A13 = 9.0; // the dome
+  const A14 = 9.6; // it fades, swelling a little, into the air
   const R = 14; // the spirit
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
@@ -334,7 +333,7 @@ function heavenpiercer() {
   const gF = ground(fx, fz);
   const g0 = ground(c.px, c.pz);
   const D = Math.max(4, Math.hypot(fx - c.px, fz - c.pz));
-  dark(t < A12 ? 0.3 + 0.45 * seg(A2, A4) : 0.6 * (1 - seg(A13, c.dur)), NIGHT);
+  dark(t < A12 ? 0.3 + 0.45 * seg(A1, A4) : 0.6 * (1 - seg(A13, c.dur)), NIGHT);
   if (t > 0.2 && t < c.dur - 0.3) apart();
   slow(t < A13 ? 0.04 : 0.3);
   stand(c.px, c.pz, c.yaw);
@@ -342,7 +341,7 @@ function heavenpiercer() {
   const pz = st.p.z;
   each((v) => {
     if (t >= A12) return;
-    hold(v, v.hx, v.hy, v.hz, false, t > A2 ? 0.3 : 0);
+    hold(v, v.hx, v.hy, v.hz, false, t > A4 ? 0.3 : 0);
   });
   // The spirit stands behind the archer, facing the foe.
   const gx = px - sx * 3;
@@ -360,18 +359,7 @@ function heavenpiercer() {
     floor('ring', px, pz, 3.4, 0.6, { color: VIOLET_A, grow: 1.6 });
     sound('cast_light', px, pz, 100, 1);
   }
-  if (t > A1 && t < A2 && Math.floor(t * 12) % 2 === 0) floor('ripples', px, pz, 2.4 * (1 - 0.5 * seg(A1 + 0.6, A2)), 0.5, { grow: 0.5, color: VIOLET_A, hot: 0.5 });
-  // 2.0: dark fire on the foe.
-  if (on(A2)) {
-    act('Ranged_Bow_Draw', 0.5, true);
-    each((v) => chip(v, 0.1));
-    sound('cast_dark', fx, fz, 100, 1);
-  }
-  if (t > A2 && t < A5 && Math.floor(t * 30) % 2 === 0) {
-    const i = Math.floor(t * 30);
-    card({ tile: 'flame', x: fx + (rnd(i, 1) - 0.5), y: gF, z: fz + (rnd(i, 2) - 0.5), size: 1.6, tall: 1.8, life: 0.4, face: 'stand', color: '#0a0610', smoke: true, alpha: 0.95 });
-    sparks(fx, gF + 1.2, fz, 2, 2, { life: 0.8, size: 0.25, color: '#2a1030', gravity: -2, drag: 1, spread: 1 });
-  }
+  if (t > A1 && t < A4 && Math.floor(t * 12) % 2 === 0) floor('ripples', px, pz, 2.4 * (1 - 0.5 * seg(A1 + 0.6, A4)), 0.5, { grow: 0.5, color: VIOLET_A, hot: 0.5 });
   // 3.0: violet flame breaks out of the ground round the archer; 3.33 the spirit rises out of it and stays.
   // (The fire keeps to the ground it burns on, a ring the spirit comes up through, and dies down once it stands: the
   // flames don't climb with it.)
@@ -385,6 +373,7 @@ function heavenpiercer() {
   });
   if (t > A4 && t < A6 + 0.6) beats(A4, A6 + 0.6, 6, () => floor('ring', gx, gz, 6, 0.5, { color: VIOLET_A, grow: 1.2, hot: 0.6 }));
   if (on(A4)) {
+    each((v) => chip(v, 0.1));
     shake(0.6);
     sound('cast_fire', px, pz, 120, 1);
   }
@@ -392,7 +381,6 @@ function heavenpiercer() {
   const rise = easeOut(seg(A4 + 0.2, A6));
   if (t > A4 + 0.2 && t < A12) propTo(0, 'giant', gx, gG - R * 0.95 * (1 - rise), gz, fx, gF, fz, R, 0.85 * sm(seg(A4 + 0.2, A4 + 0.6)), VIOLET_A).h = pose;
   if (on(A5)) sound('appear', gx, gz, 140, 1);
-  if (t > A6 && t < A7) for (const s of [-1, 1]) card({ tile: 'flare', x: gx + sx * 1.4 + qx * s * 0.9, y: eyeY, z: gz + cz * 1.4 + qz * s * 0.9, size: 1.6, life: 0.06, face: 'camera', color: '#fff0a0', hot: 1 });
   // 4.33: it draws a bow as tall as a tower; 5.0 the arrow nocked, a ring of light at the bow.
   const bowX = gx + sx * R * 0.35;
   const bowZ = gz + cz * R * 0.35;
@@ -403,7 +391,7 @@ function heavenpiercer() {
   }
   if (t > A7 && t < A9 + 0.2) {
     const k = easeOut(seg(A7, A7 + 0.4));
-    propTo(1, 'bow', bowX, bowY - R * 0.35, bowZ, fx, gF, fz, R * 0.75 * k, 0.9, VIOLET_A_CORE);
+    // (The spirit's own bow, in its hand: no second bow of light under it.)
     propTo(2, 'arrow', bowX + sx * 2, bowY, bowZ + cz * 2, fx, gF + 1, fz, 0.6, k, VIOLET_A_CORE).h = 9;
     if (t > A8) prop(3, 'circle', bowX + sx * 1, bowY, bowZ + cz * 1, 6 * easeOut(seg(A8, A8 + 0.3)), 0.8, VIOLET_A).h = t * 3;
     light(bowX, bowY, bowZ, 4, 16, 0.08, VIOLET_A);
@@ -469,28 +457,39 @@ function heavenpiercer() {
     });
     sound('finisher', fx, fz, 160, 1);
   }
-  // 8.67: a dome over the field; 9.0 it shrinks to a ring on the ground.
+  // 9.0: a dome over the field; 9.6 it thins away into the air, swelling a little as it goes, and its rim on the ground
+  // with it (it had shrunk to nothing, which read as being sucked back in).
   if (t > A12 + 0.4) {
-    const shrink = seg(A14, c.dur - 0.2);
-    prop(8, 'dome', fx, gF, fz, 12 * (1 - 0.85 * shrink), 0.85 * (1 - seg(c.dur - 0.4, c.dur)), '#f4e8ff');
-    if (t > A14) prop(9, 'circle', fx, gF + 0.1, fz, 12 * (1 - 0.7 * shrink), 0.9 * (1 - seg(c.dur - 0.4, c.dur)), VIOLET_A).h = 0;
+    const go = sm(seg(A14, c.dur - 0.1));
+    prop(8, 'dome', fx, gF, fz, 12 + 2.5 * go, 0.85 * sm(seg(A12 + 0.4, A12 + 0.8)) * (1 - go), '#f4e8ff');
+    if (t > A13) prop(9, 'circle', fx, gF + 0.1, fz, 12 + 4 * go, 0.9 * sm(seg(A13, A13 + 0.3)) * (1 - go), VIOLET_A).h = 0;
   }
   if (on(A13)) act('Idle', 1, true);
   // The shots.
-  if (t < A2) {
-    camAt(X(-3.5, 1.5), g + 2, Z(-3.5, 1.5), X(D * 0.5), g + 1.2, Z(D * 0.5), -6);
-  } else if (t < A3) {
-    camAt(px - sx * 3 + qx * 2.5, up(0.9), pz - cz * 3 + qz * 2.5, fx, gF + 1, fz, -10);
-  } else if (t < A4) {
-    camAt(fx - sx * 2.2 + qx * 0.8, gF + 1.3, fz - cz * 2.2 + qz * 0.8, fx, gF + 1.1, fz, -12);
+  if (t < A4) {
+    // The caster, the aura rising round them (a slow push in).
+    const k = sm(seg(0, A4));
+    camAt(X(lerp(-3.5, -2.8, k), 1.5), g + 2, Z(lerp(-3.5, -2.8, k), 1.5), X(D * 0.5), g + 1.2, Z(D * 0.5), -6);
   } else if (t < A6) {
-    camAt(px + sx * 14 + qx * 6, g0 + 3, pz + cz * 14 + qz * 6, gx, g0 + R * 0.45, gz, -2);
+    // Wide, from in front: the spirit rising up behind them (drifting up with it).
+    const k = sm(seg(A4, A6));
+    camAt(px + sx * 14 + qx * 6, g0 + lerp(2.5, 5, k), pz + cz * 14 + qz * 6, gx, g0 + R * lerp(0.35, 0.6, k), gz, -2);
   } else if (t < A7) {
-    camAt(gx + sx * 7, eyeY, gz + cz * 7, gx + sx * 1.4, eyeY, gz + cz * 1.4, -10);
-  } else if (t < A8) {
-    camAt(bowX + sx * 6 + qx * 9, g0 + 2, bowZ + cz * 6 + qz * 9, bowX, bowY, bowZ, -4);
+    // Its face, close, easing in.
+    const k = sm(seg(A6, A7));
+    camAt(gx + sx * lerp(9, 7, k), eyeY, gz + cz * lerp(9, 7, k), gx + sx * 1.4, eyeY, gz + cz * 1.4, -10);
   } else if (t < A9) {
-    camAt(gx - sx * 8 + qx * 4, g0 + R * 1.2, gz - cz * 8 + qz * 4, bowX + sx * 4, bowY, bowZ + cz * 4, -4);
+    // One shot through the draw: from beside the bow, swinging up and round behind it to look down the arrow.
+    const k = sm(seg(A7, A9 - 0.1));
+    camAt(
+      lerp(bowX + sx * 6 + qx * 9, gx - sx * 8 + qx * 4, k),
+      lerp(g0 + 2, g0 + R * 1.2, k),
+      lerp(bowZ + cz * 6 + qz * 9, gz - cz * 8 + qz * 4, k),
+      lerp(bowX, bowX + sx * 4, k),
+      bowY,
+      lerp(bowZ, bowZ + cz * 4, k),
+      -4,
+    );
   } else if (t < A11) {
     camAt(fx - sx * 7 + qx * 4, gF + 1.4, fz - cz * 7 + qz * 4, fx, gF + 1.4, fz, -6);
   } else if (t < A13) {
@@ -501,4 +500,4 @@ function heavenpiercer() {
     camAt(px - sx * 4 + qx * 2.5, up(1.2), pz - cz * 4 + qz * 2.5, fx, gF + 2, fz, -4);
   }
 }
-defineMove('heavenpiercer', 'Heavenpiercer', heavenpiercer, 10.1, 24, 11);
+defineMove('heavenpiercer', 'Heavenpiercer', heavenpiercer, 11.0, 24, 11);

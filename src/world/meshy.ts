@@ -71,6 +71,8 @@ export interface Archer {
   /** Height as modelled. */
   tall: number;
   head: THREE.Object3D | null;
+  /** The front of its face (under the hood), as rigged. */
+  face: THREE.Object3D | null;
   /** Ease toward pose `h` (dt: seconds since the last frame; 0 to snap). */
   pose(h: number, dt: number): void;
 }
@@ -148,6 +150,7 @@ export function makeArcher(): Archer | null {
     mat,
     tall,
     head: bones.Head ?? null,
+    face: bones.headfront ?? null,
     pose(h, dt) {
       const want = targets[Math.max(0, Math.min(targets.length - 1, Math.round(h)))] ?? targets[0];
       const k = dt <= 0 ? 1 : 1 - Math.exp(-dt * 14);

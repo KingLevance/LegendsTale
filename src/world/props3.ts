@@ -123,14 +123,16 @@ function giant(): Look {
         whole.mat.opacity = pr.a;
         whole.mat.emissive.copy(tint.set(pr.color)).multiplyScalar(0.18 + 0.04 * Math.sin(t * 4));
         last = t;
+        // Two small glints in the dark of its hood, on its face (as rigged), a little apart: not starbursts over it.
         g.updateMatrixWorld(true);
-        if (whole.head) whole.head.getWorldPosition(v1);
-        else v1.set(pr.x, pr.y + pr.r * 0.87, pr.z);
         const fx = Math.sin(yaw);
         const fz = Math.cos(yaw);
+        if (whole.face) whole.face.getWorldPosition(v1);
+        else if (whole.head) whole.head.getWorldPosition(v1).add(v2.set(fx * pr.r * 0.05, pr.r * 0.03, fz * pr.r * 0.05));
+        else v1.set(pr.x + fx * pr.r * 0.05, pr.y + pr.r * 0.9, pr.z + fz * pr.r * 0.05);
         for (let i = 0; i < 2; i++) {
           const s = i ? 1 : -1;
-          eyes[i].show('flare', v1.x + fx * pr.r * 0.06 + fz * s * pr.r * 0.022, v1.y + pr.r * 0.045, v1.z + fz * pr.r * 0.06 - fx * s * pr.r * 0.022, pr.r * 0.07, '#fff2b0', pr.a, camera, { hot: 1 });
+          eyes[i].show('light', v1.x + fz * s * pr.r * 0.016, v1.y, v1.z - fx * s * pr.r * 0.016, pr.r * 0.026, '#f6ecff', pr.a, camera, { hot: 1 });
         }
         wash.show('light', pr.x, pr.y + pr.r * 0.5, pr.z, pr.r * 1.5, pr.color, pr.a * 0.22, camera, { hot: 0.2 });
         return;
