@@ -49,9 +49,23 @@ const FLY_RISE = 8;
 const FLY_CEILING = 16;
 /** Let go, the wings slow your fall to this. */
 const GLIDE_FALL = 7;
-const BLINK_DISTANCE = 9;
-const BLINK_COOLDOWN = 2.5;
-const BLINK_SAFE = 0.3; // seconds nothing can hit you after a blink
+/** A dash: this far, over this long (off like a shot, easing into your run), and this soon again. */
+const BLINK_DISTANCE = 8.5;
+const BLINK_TIME = 0.24;
+export const BLINK_COOLDOWN = 1.8;
+/** Pressed a little too soon (still in the air, or not quite ready), a jump or a dash waits this long for its moment. */
+const EARLY = 0.22;
+/** How quickly you come up to speed, and pull up (a share a second). */
+const PICK_UP = 16;
+const PULL_UP = 20;
+/** In the air you carry on the way you were going, and pull up only slowly. */
+const DRIFT = 2.5;
+/** A dash with nothing steering goes the way you were last steering, this recently (your thumb has just left the stick
+    for the button). */
+const STEERED = 0.45;
+/** Locked on, you keep your face to a foe within this far (unless you're running from it). */
+const SQUARE_UP = 18;
+const BLINK_SAFE = 0.36; // seconds nothing can hit you after a blink
 const CAST_POSE = 0.3; // how long the casting pose is held
 const AIM_RANGE = 42; // about as far as you can see through the mist
 const NEAR_AIM_RANGE = 16;
@@ -221,6 +235,15 @@ export interface Player {
   charge: number;
   /** Seconds since you last blinked: a blow soon after is a blow of its own (once a blink). */
   blinked: number;
+  /** Your own way over the ground, so it's come up to and pulled up from, not switched on and off. */
+  vx: number;
+  vz: number;
+  /** A dash under way: which way, and how long it's been going. */
+  dash: { x: number; z: number; t: number } | null;
+  /** Asked for a moment too soon: seconds left of remembering a dash, a jump; and whether to strike as the dash ends. */
+  early: { blink: number; jump: number; cast: boolean; x: number; z: number };
+  /** The way you were last steering, and how long ago. */
+  steer: { x: number; z: number; age: number };
   /** Coming down out of the air on a foe, weapon first: seconds into it (0: not). And whether this jump's blow from the
       air has been struck; and seconds left of hanging there while you do. */
   plunge: number;
@@ -571,6 +594,11 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
     casting: 0,
     charge: 0,
     blinked: 9,
+    vx: 0,
+    vz: 0,
+    dash: null,
+    early: { blink: 0, jump: 0, cast: false, x: 0, z: 0 },
+    steer: { x: 0, z: 1, age: 9 },
     plunge: 0,
     aired: false,
     hover: 0,
@@ -2094,7 +2122,10 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   p.comboTime = Math.max(0, p.comboTime - dt);
   if (p.comboTime === 0) p.combo = 0;
   stepGate(sim, dt);
-  if (p.travel || p.down > 0 || sim.cut) p.charge = p.plunge = p.hover = 0;
+  if (p.travel || p.down > 0 || sim.cut) {
+    p.charge = p.plunge = p.hover = p.vx = p.vz = 0;
+    p.dash = null;
+  }
   if (p.travel) {
     p.lit = false;
     const events = stepTravel(sim, input, stats, dt);
@@ -2165,22 +2196,46 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     wx /= wl;
     wz /= wl;
   }
+  if (wl > 0.1) p.steer = { x: wx, z: wz, age: 0 };
+  else p.steer.age += dt;
   if (input.blink) {
-    input.blink = false;
-    if (p.blinkCd === 0) {
-      // Blink: step through space in the direction you're steering (or facing), stopping short of anything solid.
-      const bx = wl > 1e-3 ? wx : -sy;
-      const bz = wl > 1e-3 ? wz : -cy;
-      effect(sim, 'blink', 'arcane', p.x, p.y + 1, p.z, 1.2, 0.35);
-      for (let i = 0; i < 9; i++) if (moveBody(arena, p, (bx * BLINK_DISTANCE) / 9, (bz * BLINK_DISTANCE) / 9, PLAYER_RADIUS) < 0.2) break;
-      p.y = Math.max(p.y, arena.heightAt(p.x, p.z));
-      effect(sim, 'blink', 'arcane', p.x, p.y + 1, p.z, 1.2, 0.35);
-      p.blinkCd = BLINK_COOLDOWN;
-      // (It breaks off whatever was being wound up; a blow straight after it is a blow of its own.)
-      p.charge = p.plunge = 0;
-      p.blinked = 0;
-      p.safe = BLINK_SAFE;
-    }
+    p.early.x = cy * input.blinkX - sy * input.blinkY;
+    p.early.z = -sy * input.blinkX - cy * input.blinkY;
+    input.blinkX = input.blinkY = 0;
+  }
+  p.early.blink = input.blink ? EARLY : Math.max(0, p.early.blink - dt);
+  p.early.jump = input.jump ? EARLY * 0.7 : Math.max(0, p.early.jump - dt);
+  input.blink = input.jump = false;
+  if (p.early.blink > 0 && p.blinkCd === 0) {
+    // A dash the way you're steering (or, standing still, the way you're looking), stopping short of anything solid.
+    p.early.blink = 0;
+    const l = Math.hypot(p.early.x, p.early.z);
+    if (l > 0.1) p.dash = { x: p.early.x / l, z: p.early.z / l, t: 0 };
+    else p.dash = p.steer.age < STEERED ? { x: p.steer.x, z: p.steer.z, t: 0 } : { x: -sy, z: -cy, t: 0 };
+    effect(sim, 'blink', 'arcane', p.x, p.y + 1, p.z, 1.2, 0.35);
+    p.blinkCd = BLINK_COOLDOWN;
+    // (It breaks off whatever was being wound up; a blow straight after it is a blow of its own.)
+    p.charge = p.plunge = p.lunge = 0;
+    p.casting = 0;
+    p.early.cast = false;
+    p.safe = Math.max(p.safe, BLINK_SAFE);
+  }
+  if (p.dash) {
+    const d = p.dash;
+    const far = (t: number) => 1 - (1 - Math.min(1, t / BLINK_TIME)) ** 1.8;
+    const go = BLINK_DISTANCE * (far(d.t + dt) - far(d.t));
+    d.t += dt;
+    // (In short steps, so nothing thin is gone through.)
+    const n = Math.max(1, Math.ceil(go / 0.8));
+    let went = 0;
+    for (let i = 0; i < n; i++) went += moveBody(arena, p, (d.x * go) / n, (d.z * go) / n, PLAYER_RADIUS);
+    p.vy = Math.max(0, p.vy);
+    if (input.cast) p.early.cast = true;
+    if (d.t >= BLINK_TIME || went < go * 0.25) p.dash = null;
+    // (Out of it at a run.)
+    p.vx = d.x * stats.speed;
+    p.vz = d.z * stats.speed;
+    p.blinked = 0;
   }
   if (p.lunge > 0) {
     // A sword swing's dash at the foe.
@@ -2193,20 +2248,31 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   const stride = 1 + (STRIDE - 1) * Math.min(1, Math.max(0, (near - 13) / 9));
   const winged = weapon.id === 'demonblade';
   const flying = winged && !p.onGround;
-  if (mag > 0.05) {
-    const v = stats.speed * mag * (p.casting > 0 || isShut(p.lattice) ? 0.7 : 1) * (flying ? 1.35 : 1) * stride;
-    moveBody(arena, p, wx * v * dt, wz * v * dt, PLAYER_RADIUS);
-    if (p.casting === 0) p.yaw = Math.atan2(wx, wz);
+  const going = mag > 0.05;
+  const v = going ? stats.speed * mag * (p.casting > 0 || isShut(p.lattice) ? 0.7 : 1) * (flying ? 1.35 : 1) * stride : 0;
+  const dashing = p.blinked === 0;
+  const take = dashing ? 0 : 1 - Math.exp(-(going ? PICK_UP : p.onGround ? PULL_UP : flying ? 6 : DRIFT) * dt);
+  p.vx += (wx * v - p.vx) * take;
+  p.vz += (wz * v - p.vz) * take;
+  if (!going && Math.hypot(p.vx, p.vz) < 0.15) p.vx = p.vz = 0;
+  if ((p.vx || p.vz) && !dashing) moveBody(arena, p, p.vx * dt, p.vz * dt, PLAYER_RADIUS);
+  if (p.casting === 0) {
+    const u = lockedUnit(sim);
+    const dx = u ? u.x - p.x : 0;
+    const dz = u ? u.z - p.z : 0;
+    const d = Math.hypot(dx, dz);
+    // (Locked on: squared up to them and stepping round, unless you've turned to run.)
+    if (u && d > 0.5 && d < SQUARE_UP && (!going || (wx * dx + wz * dz) / d > -0.6)) p.yaw = Math.atan2(dx, dz);
+    else if (p.dash) p.yaw = Math.atan2(p.dash.x, p.dash.z);
+    else if (going) p.yaw = Math.atan2(wx, wz);
   }
-  p.speed = mag * stats.speed * stride;
+  p.speed = Math.min(1, Math.hypot(p.vx, p.vz) / (stats.speed * stride * 0.7 + 1e-3)) * (dashing ? 1 : mag) * stats.speed * stride;
 
   const ground = arena.heightAt(p.x, p.z);
-  if (input.jump) {
-    input.jump = false;
-    if (p.onGround) {
-      p.vy = JUMP_SPEED;
-      p.onGround = false;
-    }
+  if (p.early.jump > 0 && p.onGround) {
+    p.early.jump = 0;
+    p.vy = JUMP_SPEED;
+    p.onGround = false;
   }
   if (p.plunge > 0) {
     // Weapon first: a beat hung in the air, then down like a stone, toward whoever it's meant for.
@@ -2228,7 +2294,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     const want = p.y - ground < FLY_CEILING ? FLY_RISE : (FLY_CEILING - (p.y - ground)) * 2;
     p.vy += (want - p.vy) * Math.min(1, 5 * dt);
   } else {
-    p.vy -= GRAVITY * dt;
+    if (!p.dash) p.vy -= GRAVITY * dt;
     if (flying) p.vy = Math.max(p.vy, -GLIDE_FALL);
   }
   p.y += p.vy * dt;
@@ -2266,7 +2332,10 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     p.charge = 0;
   }
   // The heavy blow: wound up while it's held, struck when it's let go.
-  const fight = !p.travel && p.plunge === 0;
+  // (Not in the middle of a dash: a blow asked for then lands as it ends.)
+  const fight = !p.travel && p.plunge === 0 && !p.dash;
+  const cast = input.cast || p.early.cast;
+  if (!p.dash) p.early.cast = false;
   if (p.charge > 0) {
     p.charge += dt;
     p.casting = Math.max(p.casting, 0.12);
@@ -2288,7 +2357,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     startAct(sim, 'charge', weapon.element, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pow: 0, color: weapon.kind === 'sword' ? weapon.color : undefined });
   }
   const aloft = !p.onGround && !p.aired && p.y - ground > 0.9 && !(winged && (input.jumpHeld || p.slices > 0));
-  if (input.cast && p.staffCd === 0 && fight && p.charge === 0 && (aloft || p.blinked < DASH_WINDOW) && armed(p, weapon)) {
+  if (cast && p.staffCd === 0 && fight && p.charge === 0 && (aloft || p.blinked < DASH_WINDOW) && armed(p, weapon)) {
     if (aloft) {
       p.aired = true;
       if (CLOSE[weapon.kind]) {
@@ -4324,10 +4393,11 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     const was = sim.units.find((o) => o.uid === sim.lock);
     let next: Unit | null = null;
     if (was && was.state === 'dead' && present(p)) {
+      // (Near you as well as near it: not to someone the camera has to whip round for.)
       let nd = RELOCK_RANGE;
       for (const u of sim.units) {
         if (u.team !== 1 || u.state === 'dead' || Math.hypot(u.x - p.x, u.z - p.z) > LOCK_RANGE) continue;
-        const d = Math.hypot(u.x - was.x, u.z - was.z);
+        const d = Math.hypot(u.x - was.x, u.z - was.z) * 0.6 + Math.hypot(u.x - p.x, u.z - p.z) * 0.4 + (u.target === 'player' ? -2 : 0);
         if (d < nd) {
           nd = d;
           next = u;

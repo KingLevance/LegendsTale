@@ -129,8 +129,14 @@ describe('battle', () => {
     const z0 = sim.player.z;
     const input = makeInput();
     input.blink = true;
-    step(sim, input, stats, loadout, 1 / 30);
+    step(sim, input, stats, loadout, 1 / 60);
+    // (A glide, not a jump: under way at once, most of it behind you by the middle, untouchable all through.)
+    expect(z0 - sim.player.z).toBeGreaterThan(0.3);
+    expect(z0 - sim.player.z).toBeLessThan(2);
+    expect(sim.player.safe).toBeGreaterThan(0.25);
+    run(sim, input, 0.25);
     expect(sim.player.z).toBeLessThan(z0 - 7);
+    expect(sim.player.dash).toBeNull();
     expect(sim.player.safe).toBeGreaterThan(0);
   });
 

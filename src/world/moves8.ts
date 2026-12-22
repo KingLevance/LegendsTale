@@ -506,8 +506,8 @@ const FOLDED: Partial<Stance> = { drop: 0.6, lean: 0.5, r: [0.3, -0.35, 0.65], l
 const SPREAD: Partial<Stance> = { drop: 0.18, lean: -0.18, r: [-0.8, 0.6, 0.1], l: [0.8, 0.6, 0.1], rf: [-0.42, 0, 0.25], lf: [0.42, 0, -0.25], nod: -0.2 };
 const HELD: Partial<Stance> = { drop: 0.55, lean: -0.1, r: [-0.85, 0.35, -0.5], l: [0.85, 0.35, -0.5], rf: [-0.5, 0, 0.3], lf: [0.5, 0, -0.35], nod: -0.15 };
 const LOOSED: Partial<Stance> = { drop: 0.6, lean: 0.55, r: [0.35, 0.1, 0.85], l: [-0.35, -0.05, 0.85], rf: [-0.5, 0, 0.55], lf: [0.45, 0, -0.65], nod: -0.45 };
-/** And a look over the top of one. */
-const COY: Partial<Stance> = { drop: 0.1, lean: 0.04, twist: -0.2, tip: 0.05, r: [0.28, 0.12, 0.55], l: [0.75, -0.5, -0.15], rf: [-0.15, 0, 0.3], lf: [0.28, 0, -0.2], nod: 0.08, look: 0.2 };
+/** And a look back, one fan held up beside the face (clear of it, and of any hat) and the other low. */
+const COY: Partial<Stance> = { drop: 0.1, lean: 0.04, twist: -0.2, tip: 0.05, r: [-0.88, 0.3, 0.32], l: [0.75, -0.5, -0.15], rt: [-0.75, 0.65, 0.1], rf: [-0.15, 0, 0.3], lf: [0.28, 0, -0.2], nod: 0.04, look: 0.12 };
 const ADRIFT: Partial<Stance> = { lean: -0.15, r: [-0.8, 0.45, 0.25], l: [0.75, 0.6, 0.2], rf: [-0.3, -0.85, 0.3], lf: [0.3, -0.7, -0.35], hang: 1, nod: -0.2 };
 
 const GF = {
@@ -879,7 +879,7 @@ function tempest() {
     camAt(o.x, o.y, o.z, PX(-7.5), g0 + 6.4, PZ(-7.5), 16, 0);
     key(4, '#eafff6', 34);
   } else {
-    // In front of them again; a look over the fan; blossom coming down.
+    // In front of them again; a look back between the fans; blossom coming down.
     const k = sm(seg(GF.hit + 0.6, GF.end));
     const o = eye(NEAR - lerp(4.4, 3.3, k), lerp(1.4, 0.6, k), 1.4, 1.3);
     camAt(o.x, Math.max(o.y, p.y + 1.5), o.z, p.x, up(0.58), p.z, 2, 0.02);

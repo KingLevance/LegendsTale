@@ -76,7 +76,7 @@ export function attachKeyboard(runtime: WorldRuntime): () => void {
   };
   const mup = (e: MouseEvent) => {
     // A click on a foe locks on to it; a click on nothing keeps the lock (the same click also fires the staff).
-    if (dragging && Date.now() - press.at < 350 && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) runtime.tap(e.clientX / window.innerWidth, e.clientY / window.innerHeight, true);
+    if (dragging && Date.now() - press.at < 350 && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) runtime.tap(e.clientX / window.innerWidth, e.clientY / window.innerHeight);
     dragging = false;
     held.delete('Mouse');
     held.delete('Mouse2');

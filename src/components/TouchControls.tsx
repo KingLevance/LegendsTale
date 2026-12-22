@@ -1,9 +1,10 @@
 /* On-screen controls for phones. React Native gives one touch responder at a time, so a single full-screen layer reads
    every finger itself: a touch that starts on the left half drives a floating joystick, one on a button presses it,
-   and any other drags the camera; a quick tap there locks on to the foe under it, or lets go, and two fingers pinch the
-   camera in and out. The buttons are drawn underneath and never take touches themselves.
+   and any other drags the camera; a quick tap there locks on to the foe under it, a flick sideways while locked on
+   passes the lock to the next foe that way, and two fingers pinch the camera in and out. The buttons are drawn underneath and never take touches themselves.
 
-   Left thumb: the stick, with jump and dash at the edge of the screen. Right thumb: the staff (hold to keep casting),
+   Left thumb: the stick (it follows the thumb, and turns the camera as you run to one side), with jump and dash at the
+   edge of the screen; a quick flick on the left is a dash that way. Up near the top on the left, a drag turns the camera. Right thumb: the staff (hold to keep casting),
    with your spells round it. Slide your thumb off the staff onto a spell and it goes off as you reach it (with a click
    in the hand, a sound, and a flash), and on to the next one; slide back onto the staff to keep casting.
 
@@ -28,6 +29,18 @@ interface Btn {
 }
 
 const STICK_RADIUS = 56;
+/** The stick: nothing in the middle this far out (a share of its radius), and everything by this far. */
+const STICK_DEAD = 0.1;
+const STICK_FULL = 0.82;
+/** The stick starts in this much of the screen from the left, below this much of it from the top. */
+const STICK_WIDE = 0.42;
+const STICK_TOP = 0.26;
+/** A thumb on and off the left again this quickly (ms), having gone this far (points), is a dash. */
+const FLICK_TIME = 190;
+const FLICK_FAR = 28;
+/** A drag of the view this quick and this far to the side, while locked on, passes the lock along. */
+const PASS_TIME = 260;
+const PASS_FAR = 36;
 /** Radians of camera turn per point dragged: a slow drag across half a phone held sideways is most of a half turn, and
     a quick flick goes further for the same distance (up to `LOOK_FLICK` times as far), so a thumb can both nudge the
     aim and whip right round. */
@@ -71,7 +84,7 @@ type Turn = { a: number; spun: boolean; moved: boolean; fired?: boolean };
     thumb stays put, not at the lift. */
 const HELD_SPELLS = ['latticeward'];
 const HOLD_FIRE = 120;
-type Touch = { kind: 'stick'; ox: number; oy: number } | Press | Look | { kind: 'wheel'; turn: Turn };
+type Touch = { kind: 'stick'; ox: number; oy: number; at: number; sx: number; sy: number } | Press | Look | { kind: 'wheel'; turn: Turn };
 /** One notch of the wheel, in radians of thumb travel round the staff; and how far a tap may wander. */
 const NOTCH = 0.42;
 const WHEEL_SLOP = 16;
@@ -84,13 +97,16 @@ const SLIDE_TO: ButtonId[] = ['spell0', 'spell1', 'spell2', 'special'];
 const SLIDE_START = 6;
 const SLIDE_REACH = 14;
 
-export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', onTap, onLock, lookOnly = false }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => void; lookOnly?: boolean }) {
+export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', onTap, onLock, onFlick, lookOnly = false }: { input: Input; hud: HudSnapshot; spellIcons: (string | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => boolean; onFlick?: (side: 1 | -1) => boolean; lookOnly?: boolean }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // With `lookOnly` (the wardrobe's open) there are no buttons and no stick: anywhere you drag turns the camera.
   const buttons = lookOnly ? [] : layoutButtons(width, height, insets.right, insets.bottom, insets.left);
   const touches = useRef(new Map<string, Touch>());
-  const [stick, setStick] = useState<{ ox: number; oy: number; dx: number; dy: number } | null>(null);
+  // Where the stick and its knob are drawn: moved without drawing the rest of the controls again for every report.
+  const [stick, setStick] = useState(false);
+  const [base] = useState(() => new Animated.ValueXY());
+  const [knob] = useState(() => new Animated.ValueXY());
   const [pressed, setPressed] = useState<Set<ButtonId>>(new Set());
   // A slide off the staff, as drawn: where the thumb is, and a flash on whatever it last set off.
   const [slide, setSlide] = useState<{ x: number; y: number } | null>(null);
@@ -176,9 +192,15 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
         const press: Press = { kind: 'button', id: b.id, x, y };
         touches.current.set(String(t.identifier), press);
         if (b.id === 'jump') i.jump = i.jumpHeld = true;
-        else if (b.id === 'blink') i.blink = true;
+        else if (b.id === 'blink') {
+          i.blink = true;
+          if (hud.blinkCd < 0.12) thump();
+        }
         else if (b.id === 'special') i.special = true;
-        else if (b.id === 'target') onLock?.();
+        else if (b.id === 'target') {
+          if (onLock?.()) tick();
+          else nope();
+        }
         // (Held to wind up, let go to strike: see syncButtons.)
         else if (b.id === 'heavy') void 0;
         // (With a wheel to turn, a spell waits for the lift: it might be the start of a swipe.)
@@ -197,9 +219,11 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
         else if (b.id !== 'cast') i.spells[Number(b.id.slice(5))] = true;
       } else if (wheel && onRing(x, y)) {
         touches.current.set(String(t.identifier), { kind: 'wheel', turn: { a: angle(x, y), spun: false, moved: false } });
-      } else if (!lookOnly && x < width * 0.42 && ![...touches.current.values()].some((v) => v.kind === 'stick')) {
-        touches.current.set(String(t.identifier), { kind: 'stick', ox: x, oy: y });
-        setStick({ ox: x, oy: y, dx: 0, dy: 0 });
+      } else if (!lookOnly && x < width * STICK_WIDE && y > height * STICK_TOP && ![...touches.current.values()].some((v) => v.kind === 'stick')) {
+        touches.current.set(String(t.identifier), { kind: 'stick', ox: x, oy: y, sx: x, sy: y, at: e.timeStamp });
+        base.setValue({ x, y });
+        knob.setValue({ x: 0, y: 0 });
+        setStick(true);
       } else {
         touches.current.set(String(t.identifier), { kind: 'look', x, y, sx: x, sy: y, at: e.timeStamp, moved: e.timeStamp, speed: 0, pinched: false });
       }
@@ -220,13 +244,18 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
         let dx = t.pageX - s.ox;
         let dy = t.pageY - s.oy;
         const d = Math.hypot(dx, dy);
+        // (Past the rim, it comes along: turning back is felt at once, however far the thumb has wandered.)
         if (d > STICK_RADIUS) {
           dx = (dx / d) * STICK_RADIUS;
           dy = (dy / d) * STICK_RADIUS;
+          s.ox = t.pageX - dx;
+          s.oy = t.pageY - dy;
+          base.setValue({ x: s.ox, y: s.oy });
         }
-        i.moveX = dx / STICK_RADIUS;
-        i.moveY = -dy / STICK_RADIUS;
-        setStick({ ox: s.ox, oy: s.oy, dx, dy });
+        knob.setValue({ x: dx, y: dy });
+        const k = Math.min(1, Math.max(0, (d / STICK_RADIUS - STICK_DEAD) / (STICK_FULL - STICK_DEAD)));
+        i.moveX = d > 0 ? (dx / Math.min(d, STICK_RADIUS)) * k : 0;
+        i.moveY = d > 0 ? (-dy / Math.min(d, STICK_RADIUS)) * k : 0;
       } else if (s.kind === 'button' && s.turn) {
         if (!s.turn.fired) turnWheel(s.turn, t.pageX, t.pageY, s);
       } else if (s.kind === 'wheel') {
@@ -262,10 +291,9 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
         // (Evened out over a few moves: one late report shouldn't lurch the view.)
         s.speed += (Math.hypot(dx, dy) / Math.max(0.004, (e.timeStamp - s.moved) / 1000) - s.speed) * 0.4;
         const gain = 1 + (LOOK_FLICK - 1) * Math.min(1, Math.max(0, (s.speed - 220) / 900));
-        i.camYaw -= dx * LOOK_YAW * gain;
-        i.camPitch += dy * LOOK_PITCH * gain;
+        i.lookYaw -= dx * LOOK_YAW * gain;
+        i.lookPitch += dy * LOOK_PITCH * gain;
         i.lookAge = 0;
-        clampCamera(i);
         s.x = t.pageX;
         s.y = t.pageY;
         s.moved = e.timeStamp;
@@ -290,9 +318,20 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
       // A spell tapped (not swiped) on the wheel goes off now.
       if (lifted && s?.kind === 'button' && s.turn && !s.turn.moved && !s.turn.fired) inputRef.current.spells[Number(s.id.slice(5))] = true;
       if (s?.kind === 'stick') {
-        inputRef.current.moveX = 0;
-        inputRef.current.moveY = 0;
-        setStick(null);
+        const i = inputRef.current;
+        i.moveX = 0;
+        i.moveY = 0;
+        setStick(false);
+        const dx = t.pageX - s.sx;
+        const dy = t.pageY - s.sy;
+        if (lifted && e.timeStamp - s.at < FLICK_TIME && Math.hypot(dx, dy) > FLICK_FAR) {
+          i.blink = true;
+          i.blinkX = dx;
+          i.blinkY = -dy;
+          if (hud.blinkCd < 0.12) thump();
+        }
+      } else if (lifted && s?.kind === 'look' && !s.pinched && hud.lock && e.timeStamp - s.at < PASS_TIME && Math.abs(t.pageX - s.sx) > PASS_FAR && Math.abs(t.pageX - s.sx) > Math.abs(t.pageY - s.sy) * 1.5) {
+        if (onFlick?.(t.pageX > s.sx ? 1 : -1)) tick();
       } else if (lifted && s?.kind === 'look' && !s.pinched && e.timeStamp - s.at < TAP_TIME && Math.hypot(t.pageX - s.sx, t.pageY - s.sy) < TAP_SLOP) {
         if (!lookOnly) onTap?.(t.pageX / width, t.pageY / height);
       }
@@ -370,9 +409,9 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
       {slide && !away && !unseen && <Trail from={buttons.find((b) => b.id === 'cast')} to={slide} />}
       {burst && !away && !unseen && <Burst key={burst.n} at={buttons.find((b) => b.id === burst.id)} ok={burst.ok} />}
       {stick && (
-        <View pointerEvents="none" style={[styles.stickBase, { left: stick.ox - STICK_RADIUS, top: stick.oy - STICK_RADIUS }]}>
-          <View style={[styles.stickKnob, { transform: [{ translateX: stick.dx }, { translateY: stick.dy }] }]} />
-        </View>
+        <Animated.View pointerEvents="none" style={[styles.stickBase, { left: -STICK_RADIUS, top: -STICK_RADIUS, transform: base.getTranslateTransform() }]}>
+          <Animated.View style={[styles.stickKnob, { transform: knob.getTranslateTransform() }]} />
+        </Animated.View>
       )}
     </View>
   );

@@ -5,10 +5,10 @@ import { battleStats, BattleStats } from '../engine/game';
 import type { Action, GameState, Loadout, SpellId } from '../engine/types';
 import type { Station } from './arena';
 import { CHARGE_FULL } from './arms2';
-import { makeInput } from './input';
+import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
-import { aimTarget, depart, deploy, inYard, lockedUnit, makeBattleSim, makeHubSim, setLock, Sim, specialFor, step, Unit } from './sim';
+import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lockedUnit, makeBattleSim, makeHubSim, setLock, Sim, specialFor, step, Unit } from './sim';
 
 export type Mode = { kind: 'hub' } | { kind: 'battle'; contract: string; seed: number };
 
@@ -94,11 +94,20 @@ export interface ScreenPop {
 export type Projector = (x: number, y: number, z: number) => { x: number; y: number } | null;
 
 /** How far (as a share of the screen's height) a tap can land from a foe and still pick it. */
-const TAP_SLACK = 0.07;
+const TAP_SLACK = 0.045;
 /** The camera turns to keep a locked foe within this many radians of straight ahead. */
-const LOCK_CONE = 0.3;
-/** Seconds after your finger last turned the camera before it's steered for you again. */
-const LOOK_HOLD = 1.1;
+const LOCK_CONE = 0.08;
+/** Seconds after your finger last turned the camera before it's steered for you again: locked on, and not. */
+const LOCK_HOLD = 0.25;
+const LOOK_HOLD = 0.7;
+/** How fast a drag is paid out (a share a second: within about two frames). */
+const LOOK_EASE = 34;
+/** The stick pushed right over turns the camera this fast (radians a second), so a run can be steered with one thumb;
+    and pushed less than this far over, not at all. */
+const STICK_TURN = 1.35;
+const STICK_SLACK = 0.22;
+/** A lock is taken on someone within this many metres. */
+const LOCK_REACH = 44;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -128,8 +137,10 @@ export class WorldRuntime {
   private spellMana: [number, number, number] = [0, 0, 0];
   private project: Projector | null = null;
   private aspect = 1;
-  /** After a blink forward, the camera swings round behind the new heading. */
-  private swing: { yaw: number; time: number } | null = null;
+  /** How fast the camera is being turned for you just now (radians a second). */
+  private turning = 0;
+  /** Something the camera is to come round to, and for how much longer. */
+  private watch: { x: number; z: number; time: number } | null = null;
   /** Called once you're through Magacia's portal. */
   private onDeparted: (() => void) | null = null;
 
@@ -191,8 +202,7 @@ export class WorldRuntime {
     this.onDeparted = then;
     // Turn the camera to watch from behind as you're pulled in.
     const g = this.sim.gate!;
-    const p = this.sim.player;
-    this.swing = { yaw: Math.atan2(-(g.x - p.x), -(g.z - p.z)), time: 1.5 };
+    this.watch = { x: g.x, z: g.z, time: 1.5 };
     return true;
   }
 
@@ -251,9 +261,9 @@ export class WorldRuntime {
     this.aspect = aspect;
   }
 
-  /** A tap on the world at (nx, ny), each 0..1 across the screen: lock on to the foe under it, or (unless `keep`) let go
-      if there's none. */
-  tap(nx: number, ny: number, keep = false): Unit | null {
+  /** A tap on the world at (nx, ny), each 0..1 across the screen: lock on to the foe under it. (On nobody, nothing: a
+      lock isn't lost to a stray touch.) */
+  tap(nx: number, ny: number): Unit | null {
     const { sim, project } = this;
     if (!sim.battle || !project || sim.player.down > 0) return null;
     let best: Unit | null = null;
@@ -261,7 +271,7 @@ export class WorldRuntime {
     for (const u of sim.units) {
       if (u.team !== 1 || u.state === 'dead') continue;
       const dist = Math.hypot(u.x - sim.player.x, u.z - sim.player.z);
-      if (dist > 60) continue;
+      if (dist > LOCK_REACH) continue;
       // Anywhere on the body counts: test its middle, and allow for how big it looks.
       const mid = project(u.x, u.y + u.def.scale * 0.9, u.z);
       const top = project(u.x, u.y + u.def.scale * 1.9, u.z);
@@ -275,7 +285,7 @@ export class WorldRuntime {
         best = u;
       }
     }
-    if (best || !keep) setLock(sim, best ? best.uid : null);
+    if (best) setLock(sim, best.uid);
     return best;
   }
 
@@ -283,8 +293,60 @@ export class WorldRuntime {
     setLock(this.sim, null);
   }
 
-  /** The lock-on button (or key): lock on to the foe nearest the middle of the view (or, with nobody in view, the
-      nearest of all); again, and it passes to the next one; with nobody else to pass to, it lets go. */
+  /** Everyone who could be locked on to, how far off each is, and how far round from the middle of the view (> 0: to the
+      left). */
+  private marks() {
+    const { sim } = this;
+    if (!sim.battle || sim.player.down > 0 || sim.player.travel) return [];
+    const p = sim.player;
+    const yaw = this.input.camYaw;
+    return sim.units
+      .filter((u) => u.team === 1 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < LOCK_REACH)
+      .map((u) => ({ u, d: Math.hypot(u.x - p.x, u.z - p.z), off: wrap(Math.atan2(-(u.x - p.x), -(u.z - p.z)) - yaw) }));
+  }
+
+  /** The lock-on button: on to whoever matters most just now (in front of you and near, those after you first; with
+      nobody in front, the nearest of all); again, and it lets go. Returns whether it did anything. */
+  toggleLock(): boolean {
+    if (lockedUnit(this.sim)) {
+      this.unlock();
+      return true;
+    }
+    const worth = (f: { u: Unit; d: number; off: number }) => Math.abs(f.off) + f.d * 0.035 - (f.u.target === 'player' && f.d < 14 ? 0.25 : 0);
+    const all = this.marks();
+    const ahead = all.filter((f) => Math.abs(f.off) < 1).sort((a, b) => worth(a) - worth(b));
+    const best = ahead[0] ?? all.filter((f) => f.d < 30).sort((a, b) => a.d - b.d)[0];
+    if (best) setLock(this.sim, best.u.uid);
+    return !!best;
+  }
+
+  /** Pass the lock to the next foe over, on that side (1 right, -1 left) of the one it's on. */
+  switchLock(side: 1 | -1): boolean {
+    const now = lockedUnit(this.sim);
+    if (!now) return false;
+    const p = this.sim.player;
+    const at = Math.atan2(-(now.x - p.x), -(now.z - p.z));
+    let best: Unit | null = null;
+    let bs = Infinity;
+    for (const f of this.marks()) {
+      if (f.u === now) continue;
+      const over = -side * wrap(Math.atan2(-(f.u.x - p.x), -(f.u.z - p.z)) - at);
+      if (over < 0.03 || over > 1.7) continue;
+      const score = over + f.d * 0.025;
+      if (score < bs) {
+        bs = score;
+        best = f.u;
+      }
+    }
+    if (best) {
+      setLock(this.sim, best.uid);
+      this.input.lookAge = LOCK_HOLD;
+    }
+    return !!best;
+  }
+
+  /** The lock-on key: lock on to the foe nearest the middle of the view (or, with nobody in view, the nearest of all);
+      again, and it passes to the next one; with nobody else to pass to, it lets go. */
   cycleLock() {
     const { sim } = this;
     if (!sim.battle || sim.player.down > 0 || sim.player.travel) return;
@@ -312,6 +374,10 @@ export class WorldRuntime {
       i.spells.fill(false);
       i.spellHeld.fill(false);
       i.spin = 0;
+      i.camYaw += i.lookYaw;
+      i.camPitch += i.lookPitch;
+      i.lookYaw = i.lookPitch = 0;
+      clampCamera(i);
       return;
     }
     if (i.spin) {
@@ -319,9 +385,7 @@ export class WorldRuntime {
       i.spin = 0;
     }
     const p = this.sim.player;
-    const x0 = p.x;
-    const z0 = p.z;
-    const blinkCd = p.blinkCd;
+    this.steerCamera(dt);
     for (const e of step(this.sim, i, this.stats, this.view, dt)) {
       if (e.type === 'interact') this.onInteract(e.station);
       else if (e.type === 'finished') this.dispatch({ type: 'contractFinished', result: e.result });
@@ -331,39 +395,49 @@ export class WorldRuntime {
         then?.();
       }
     }
-    this.steerCamera(x0, z0, blinkCd, dt);
     this.aim = this.sim.battle && this.sim.player.down === 0 && !this.sim.player.travel ? aimTarget(this.sim, i.camYaw) : null;
   }
 
-  /** Help the camera along: keep a locked foe in view, and swing round behind a blink that went roughly forward. */
-  private steerCamera(x0: number, z0: number, blinkCd: number, dt: number) {
+  /** The camera's turning: what your finger has asked for, paid out smoothly; and, when it's not asking, some help. */
+  private steerCamera(dt: number) {
     const i = this.input;
     const p = this.sim.player;
+    const pay = 1 - Math.exp(-LOOK_EASE * dt);
+    i.camYaw += i.lookYaw * pay;
+    i.camPitch += i.lookPitch * pay;
+    i.lookYaw *= 1 - pay;
+    i.lookPitch *= 1 - pay;
+    clampCamera(i);
     // Your own hand on the camera comes first: while you're turning it (and for a moment after) nothing pulls against
     // you, and then the help comes back in gently, not with a jerk.
     i.lookAge += dt;
-    const yours = i.lookAge < LOOK_HOLD;
-    const ease = Math.min(1, Math.max(0, (i.lookAge - LOOK_HOLD) / 0.6));
-    const locked = lockedUnit(this.sim);
-    if (locked && p.down === 0) {
-      this.swing = null;
-      if (yours) return;
-      const want = Math.atan2(-(locked.x - p.x), -(locked.z - p.z));
-      const off = wrap(want - i.camYaw);
-      if (Math.abs(off) > LOCK_CONE) i.camYaw += (off - Math.sign(off) * LOCK_CONE) * Math.min(1, 6 * ease * dt);
-      return;
+    const locked = p.down === 0 && !p.travel && !this.sim.cut ? lockedUnit(this.sim) : null;
+    const ease = Math.min(1, Math.max(0, (i.lookAge - (locked ? LOCK_HOLD : LOOK_HOLD)) / 0.35));
+    let want = 0;
+    const toward = (x: number, z: number, cone: number, rate: number, most: number) => {
+      const off = wrap(Math.atan2(-(x - p.x), -(z - p.z)) - i.camYaw);
+      const over = Math.abs(off) - cone;
+      // (Right on top of you, the least step puts them somewhere else altogether: follow that less closely.)
+      const near = Math.min(1, Math.hypot(x - p.x, z - p.z) / 3.5);
+      return over > 0 ? Math.sign(off) * Math.min(most, over * rate) * near : 0;
+    };
+    if (this.watch) {
+      want = toward(this.watch.x, this.watch.z, 0, 4, 3);
+      if ((this.watch.time -= dt) <= 0) this.watch = null;
+    } else if (locked) want = toward(locked.x, locked.z, LOCK_CONE, 6.5, 7);
+    else if (p.down === 0 && !p.travel && !this.sim.cut) {
+      const u = i.cast || i.heavy ? this.aim : null;
+      // Striking at someone: the view drifts round to keep them in it.
+      if (u && u.state !== 'dead') want = toward(u.x, u.z, 0.16, 2.6, 1.6);
+      else {
+        // Running to one side: it comes round with you, and so a run bends the way you push.
+        const push = Math.max(0, Math.abs(i.moveX) - STICK_SLACK) / (1 - STICK_SLACK);
+        want = -Math.sign(i.moveX) * push * STICK_TURN * (1 - 0.6 * Math.max(0, -i.moveY));
+      }
     }
-    if (yours) this.swing = null;
-    const moved = Math.hypot(p.x - x0, p.z - z0);
-    if (p.blinkCd > blinkCd && moved > 2) {
-      const heading = Math.atan2(-(p.x - x0), -(p.z - z0));
-      if (Math.abs(wrap(heading - i.camYaw)) < 1.2) this.swing = { yaw: heading, time: 0.45 };
-    }
-    if (this.swing) {
-      this.swing.time -= dt;
-      i.camYaw += wrap(this.swing.yaw - i.camYaw) * Math.min(1, 7 * dt);
-      if (this.swing.time <= 0) this.swing = null;
-    }
+    this.turning += (want * ease - this.turning) * (1 - Math.exp(-12 * dt));
+    if (ease === 0) this.turning = 0;
+    i.camYaw += this.turning * dt;
   }
 
   /** The damage numbers that have come up since last asked, placed on the screen (0 to 1 across and down). Those
@@ -423,7 +497,7 @@ export class WorldRuntime {
       wheel: this.ring().length,
       peek: this.peek(),
       turn: this.turn,
-      blinkCd: steps(Math.min(1, p.blinkCd / 2.5)),
+      blinkCd: steps(Math.min(1, p.blinkCd / BLINK_COOLDOWN)),
       perf: perfShown ? `${this.perf.fps} fps · battle ${this.perf.sim.toFixed(1)} · scene ${this.perf.scene.toFixed(1)} · draw ${this.perf.draw.toFixed(1)} · gpu ${this.perf.gpu.toFixed(1)} ms · detail ${4 - this.perf.quality}/4${this.perf.stalls ? `\nstalls ${this.perf.stalls}` : ''}` : null,
       down: p.down,
       lives: p.lives,

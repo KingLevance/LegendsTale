@@ -666,6 +666,9 @@ export class WorldScene {
   private lockGem: THREE.Mesh;
   /** Where the camera follows: the hero, smoothed, so a blink or a respawn glides instead of jumping. */
   private focus = new THREE.Vector3();
+  private focusV = new THREE.Vector3();
+  /** How far the lens has opened for a dash. */
+  private rush = 0;
   private spin: THREE.Object3D[] = [];
   private keepers: { body: Body; station: string; cheer: number }[] = [];
   private teamColors: [THREE.Color, THREE.Color];
@@ -1671,10 +1674,23 @@ export class WorldScene {
     }
 
     // --- Third-person camera, a little over the right shoulder so you can see what you're aiming at. It follows a
-    // smoothed point: snug while you walk, a quick glide after a blink, a cut when you're carried far (a respawn).
+    // smoothed point, on a spring: it falls in behind as you set off, is let out a little by a dash and comes up after
+    // you, and never starts or stops short; a cut, when you're carried far (a respawn).
     const gap = this.focus.distanceTo(this.tmp.set(p.x, p.y, p.z));
-    if (gap > 30) this.focus.copy(this.tmp);
-    else this.focus.lerp(this.tmp, 1 - Math.exp(-(gap > 2 ? 9 : 22) * dt));
+    if (gap > 30) {
+      this.focus.copy(this.tmp);
+      this.focusV.set(0, 0, 0);
+    } else if (dt > 0) {
+      for (const k of ['x', 'y', 'z'] as const) {
+        // (Up and down, softer: the ground's every bump isn't the camera's business.)
+        const w = 2 / (k === 'y' && p.onGround ? 0.12 : 0.055);
+        const e = Math.exp(-w * dt);
+        const off = this.focus[k] - this.tmp[k];
+        const j = (this.focusV[k] + w * off) * dt;
+        this.focusV[k] = (this.focusV[k] - w * j) * e;
+        this.focus[k] = this.tmp[k] + (off + j) * e;
+      }
+    }
     const f = this.focus;
     // Part-way down the drop the world slows and the camera swings once right round you, close in and level.
     const tr0 = p.travel;
@@ -1715,6 +1731,11 @@ export class WorldScene {
     // (The opening shot of the first drop takes the camera over, lens and all.)
     this.introDt = dt;
     const shot = this.introShot(sim, cam, fov);
+    this.rush += ((p.dash && !cut ? 1 : 0) - this.rush) * (1 - Math.exp(-(p.dash ? 16 : 6) * dt));
+    if (this.rush > 0.01 && !cut && this.introWeight === 0) {
+      cam.fov = fov + 7 * this.rush;
+      cam.updateProjectionMatrix();
+    }
     if (shot !== fov || this.introWeight > 0) {
       fov = cam.fov = shot;
       cam.updateProjectionMatrix();
@@ -2135,13 +2156,29 @@ export class WorldScene {
           else ch.release();
         }
         else if (p.deflects !== hs.deflects && !ch.busy()) ch.gesture('Block', 0.3);
-        else if (p.blinkCd > hs.blinkCd + 0.5) ch.whole('Dodge_Forward', 0.35);
+        else if (p.blinkCd > hs.blinkCd + 0.5) {
+          const d = p.dash ?? { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
+          const fwd = d.x * Math.sin(p.yaw) + d.z * Math.cos(p.yaw);
+          const left = d.x * Math.cos(p.yaw) - d.z * Math.sin(p.yaw);
+          ch.whole(Math.abs(fwd) >= Math.abs(left) ? (fwd < 0 ? 'Dodge_Backward' : 'Dodge_Forward') : left > 0 ? 'Dodge_Left' : 'Dodge_Right', 0.38);
+        }
         else if (p.flash > hs.flash + 0.05 && !ch.busy()) ch.gesture('Hit_A', 0.4);
         if (p.flash > hs.flash + 0.05) ch.jolt(-0.9, Math.random() - 0.5);
         // (Down out of the air: the weight drops into the knees and the spine.)
         if (p.onGround && hs.air) ch.jolt(0.7);
         hs.air = !p.onGround;
-        ch.locomote(p.speed, !p.onGround);
+        // (Squared up to a foe you're locked on to: feet the way you're going, face the way you're looking.)
+        let dir: 'back' | 'left' | 'right' | undefined;
+        const v = Math.hypot(p.vx, p.vz);
+        if (sim.lock !== null && v > 1) {
+          const fwd = (p.vx * Math.sin(p.yaw) + p.vz * Math.cos(p.yaw)) / v;
+          const left = (p.vx * Math.cos(p.yaw) - p.vz * Math.sin(p.yaw)) / v;
+          if (fwd < -0.75) dir = 'back';
+          else if (Math.abs(left) > 0.7) dir = left > 0 ? 'left' : 'right';
+        }
+        ch.locomote(p.speed, !p.onGround, { dir });
+        // A dash leaves light behind it.
+        if (p.dash && dt > 0) for (let i = 0; i < 5; i++) this.particles.emit({ x: p.x - p.dash.x * i * 0.35 + (Math.random() - 0.5) * 0.5, y: p.y + 0.3 + Math.random() * 1.6, z: p.z - p.dash.z * i * 0.35 + (Math.random() - 0.5) * 0.5, vx: p.dash.x * 5, vz: p.dash.z * 5, spread: 0.3, life: 0.32, size: 0.32, color: '#ffffff', fadeTo: '#a46bff', drag: 5 });
       }
       ch.stance = cut?.stance ?? null;
       ch.ease = !cut && !p.travel && p.down === 0;
