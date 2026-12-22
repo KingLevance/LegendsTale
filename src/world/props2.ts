@@ -624,6 +624,13 @@ function titan(): Look {
   g.add(body);
   // The colossus modelled whole, once it has loaded: it takes the place of the rough stone (its eye still burns).
   let whole: Colossus | null = null;
+  let lastT = -1;
+  let handsIn = 0;
+  const orb = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  const handL = new THREE.Vector3();
+  const handR = new THREE.Vector3();
+  const sm3 = (x: number) => x * x * (3 - 2 * x);
   return {
     obj: g,
     pose(pr, t, _camera, cut) {
@@ -632,8 +639,6 @@ function titan(): Look {
         if (whole) {
           body.add(whole.obj);
           shell.visible = hinge.visible = socket.visible = false;
-          eye.position.copy(whole.eye).z += 0.01;
-          halo.position.copy(whole.eye).z += 0.03;
         }
       }
       if (whole) {
@@ -665,6 +670,33 @@ function titan(): Look {
       pupilMat.opacity = pr.a * Math.min(1, open * 2);
       haloMat.color.set(pr.color);
       haloMat.opacity = pr.a * (0.15 + 0.25 * open) * (0.9 + 0.1 * Math.sin(t * 9));
+      if (whole) {
+        // Its hands round what it's charging (`m`: how big that is, at (nx,ny,nz)), circling it opposite each other.
+        const dt = lastT < 0 || t < lastT ? 0 : Math.min(0.1, t - lastT);
+        lastT = t;
+        const want = pr.m > 0 ? 1 : 0;
+        handsIn = dt === 0 ? want : handsIn + (want - handsIn) * (1 - Math.exp(-dt * 5));
+        if (pr.m > 0) {
+          orb.set(pr.nx, pr.ny, pr.nz);
+          side.set(Math.cos(yaw), 0, -Math.sin(yaw));
+          const rr = pr.m + pr.r * 0.05;
+          const a = t * 2.2;
+          handL.copy(orb).addScaledVector(side, Math.cos(a) * rr).add(v1.set(0, Math.sin(a) * rr * 0.8, 0));
+          handR.copy(orb).addScaledVector(side, -Math.cos(a) * rr).add(v1.set(0, -Math.sin(a) * rr * 0.8, 0));
+        }
+        whole.reach(handL, handR, sm3(handsIn));
+        // Its eye: small and round on its face, where the rig puts the face.
+        if (whole.face) {
+          g.updateMatrixWorld(true);
+          whole.face.getWorldPosition(v1);
+          body.worldToLocal(v1);
+          eye.position.copy(v1).z += 0.012;
+          halo.position.copy(v1).z += 0.02;
+        }
+        const er = 0.016 * (0.35 + 0.65 * open);
+        eye.scale.set(er, er, er * 0.7);
+        halo.scale.setScalar(0.022 * open + 0.006);
+      }
     },
   };
 }

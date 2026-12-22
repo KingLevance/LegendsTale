@@ -108,15 +108,36 @@ function colossus() {
   const tx0 = X(lunge) - sx * R * 0.2;
   const tz0 = Z(lunge) - cz * R * 0.2;
   const ty = g0 - R * (1 - rise);
+  // (Where things are on it as it leans toward them, as the titan leans: its eye on its face, and the blast it charges
+  // held before its chest, its hands round it.)
+  const tdx = fx - tx0;
+  const tdz = fz - tz0;
+  const tfl = Math.hypot(tdx, tdz) || 1;
+  const hx0 = tdx / tfl;
+  const hz0 = tdz / tfl;
+  const lean = Math.max(0, Math.min(0.7, Math.atan2(ty + R * 0.8 - fy, tfl) - 0.25));
+  const onTitan = (fwd: number, h: number) => {
+    const f = h * Math.sin(lean) + fwd * Math.cos(lean);
+    return { x: tx0 + hx0 * f * R, y: ty + (h * Math.cos(lean) - fwd * Math.sin(lean)) * R, z: tz0 + hz0 * f * R };
+  };
+  const eyeAt = onTitan(0.2, 0.86);
+  const eyeX = eyeAt.x;
+  const eyeY = eyeAt.y;
+  const eyeZ = eyeAt.z;
+  const mouth = onTitan(0.4, 0.58);
+  const charging = t > K7 && t < K9 + 0.2;
+  const orbR = 0.4 + 2.6 * easeIn(seg(K7, K9));
   if (t > K4 - 0.3 && t < K14) {
     const ti = propTo(0, 'titan', tx0, ty, tz0, fx, fy, fz, R, 1, RED);
-    ti.h = t > K7 && t < K9 + 0.6 ? 0.3 + 0.5 * seg(K7, K9) : 0;
+    ti.h = 0;
     ti.k = t < K5 ? 0 : easeOut(seg(K5, K5 + 0.7));
+    if (charging) {
+      ti.m = orbR;
+      ti.nx = mouth.x;
+      ti.ny = mouth.y;
+      ti.nz = mouth.z;
+    }
   }
-  const eyeX = tx0 + sx * R * 0.3;
-  const eyeY = ty + R * 0.87;
-  const eyeZ = tz0 + cz * R * 0.3;
-  const mouth = { x: tx0 + sx * R * 0.55, y: ty + R * 0.62, z: tz0 + cz * R * 0.55 };
   // 0: the lunge; 0.33 struck white; 0.67 up into the sky.
   if (on(0)) {
     act('Unarmed_Melee_Attack_Punch_A', 0.6, true);
@@ -156,16 +177,16 @@ function colossus() {
   // 3.33: its one eye opens.
   if (t > K5 + 0.4 && t < K9) {
     const a = easeOut(seg(K5 + 0.4, K5 + 0.9)) * (0.55 + 0.1 * Math.sin(t * 11));
-    propTo(11, 'beam', eyeX + sx * 1.2, eyeY, eyeZ + cz * 1.2, fx, fy, fz, 0.35, a, RED);
+    propTo(11, 'beam', eyeX + hx0 * 0.4, eyeY, eyeZ + hz0 * 0.4, fx, fy, fz, 0.3, a, RED);
     light(fx, fy, fz, 2.5 * a, 10, 0.08, RED);
   }
   if (on(K5)) sound('portal_open', eyeX, eyeZ, 140, 1);
   // 4.33: the caster on the brow, a hand raised.
   if (on(K6)) act('Spellcast_Raise', 2, true);
-  // 6.33: light gathers in its jaws.
+  // 6.33: light gathers between its hands, before its chest.
   if (t > K7 && t < K9 + 0.3) {
     const k = easeIn(seg(K7, K9));
-    prop(9, 'orb', mouth.x, mouth.y, mouth.z, 0.4 + 2.6 * k, 0.95, RED);
+    prop(9, 'orb', mouth.x, mouth.y, mouth.z, orbR, 0.95, RED);
     if (Math.floor(t * 20) % 2 === 0) sparks(mouth.x, mouth.y, mouth.z, 3, -4, { life: 0.5, size: 0.4, color: '#ffb0a0', fadeTo: RED, drag: 0.5, spread: 6 });
     light(mouth.x + sx * 4, mouth.y, mouth.z + cz * 4, 0.5 + 1.2 * k, 8, 0.08, RED);
   }
@@ -198,7 +219,8 @@ function colossus() {
       const y = gF + rnd(i, 6) * (AH + 6);
       card({ tile: rnd(i, 7) > 0.5 ? 'flare' : 'burst', x, y, z, size: 5 + rnd(i, 8) * 5, grow: 1.4, life: 0.7, face: 'camera', color: i % 3 ? '#ffe070' : '#fff6d0', hot: 0.8 });
     });
-    prop(10, 'dome', fx, fy - 2, fz, 12 * easeOut(seg(K9, K9 + 1)), 0.5 * a, '#ffcf50');
+    // (On the ground under them, high enough to take them in: hung round them in the air, its flat underside showed.)
+    prop(10, 'dome', fx, gF, fz, (AH + 5) * easeOut(seg(K9, K9 + 1)), 0.5 * a, '#ffcf50');
     light(fx, fy, fz, 9, 40, 0.08, '#ffd060');
   }
   // 10.9: the titan lifts a fist of rock high over them; 11.55 brings it down, driving them into the ground.
@@ -212,7 +234,8 @@ function colossus() {
     const topY = gF + AH + 14;
     const hx = lerp(lerp(sxp, fx, lift), fx, fallK);
     const hz = lerp(lerp(szp, fz, lift), fz, fallK);
-    const hy = t < KH ? lerp(lerp(g0 + R * 0.3, topY, lift), fy + FR * 0.7, fallK) : gF + FR * 0.45 - 1.5 * seg(KH, KH + 0.3);
+    // (Driven in, it stays up on the ground: sunk half under, it looked buried wherever the ground can't break.)
+    const hy = t < KH ? lerp(lerp(g0 + R * 0.3, topY, lift), fy + FR * 0.7, fallK) : gF + FR * 0.62 - 0.4 * seg(KH, KH + 0.3);
     const fade = 1 - seg(K12, K13);
     // (A great fist of glowing stone, knuckles leading: rising up and over, then straight down.)
     const dy = t < KS ? 1 : -1;

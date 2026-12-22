@@ -35,28 +35,111 @@ const selfLit = (map: THREE.Texture | null) => {
 // The colossus: one unit tall, its feet at 0, facing +z.
 
 export interface Colossus {
-  obj: THREE.Mesh;
+  /** One unit tall, its feet at 0, facing +z. */
+  obj: THREE.Object3D;
   mat: THREE.MeshLambertMaterial;
-  /** Where its eye is (on its face, under the brow). */
-  eye: THREE.Vector3;
+  /** The front of its face, as rigged (where its eye burns). */
+  face: THREE.Object3D | null;
+  /** Its hands toward these two points in the world (left, right), by `w` (0 at rest, 1 there). */
+  reach(left: THREE.Vector3, right: THREE.Vector3, w: number): void;
 }
 
 export function makeColossus(): Colossus | null {
-  const s = solid('mColossus');
-  if (!s) return null;
-  const { geo } = s;
-  geo.computeBoundingBox();
-  const bb = geo.boundingBox!;
-  const k = 1 / (bb.max.y - bb.min.y);
-  geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2).scale(k, k, k);
-  // Its eye: the front of its face, a little under the top of its head.
-  const p = geo.attributes.position;
-  let ez = 0;
-  for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.06 && p.getY(i) > 0.8 && p.getY(i) < 0.92) ez = Math.max(ez, p.getZ(i));
-  const mat = selfLit(s.map);
-  const obj = new THREE.Mesh(geo, mat);
-  obj.frustumCulled = false;
-  return { obj, mat, eye: new THREE.Vector3(0, 0.86, ez) };
+  const gltf = modelNow('mColossus');
+  if (!gltf) return null;
+  const model = cloneSkinned(gltf.scene);
+  let map: THREE.Texture | null = null;
+  model.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh) map = map ?? (m.material as THREE.MeshStandardMaterial).map ?? null;
+  });
+  const mat = selfLit(map);
+  model.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    // (The rigging service leaves a little ball of its own in the file.)
+    if (/ico/i.test(m.name)) m.visible = false;
+    m.material = mat;
+    m.frustumCulled = false;
+  });
+  const bones: Record<string, THREE.Bone> = {};
+  model.traverse((o) => {
+    if ((o as THREE.Bone).isBone) bones[o.name] = o as THREE.Bone;
+  });
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  model.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.visible) box.expandByObject(m);
+  });
+  const tall = box.max.y - box.min.y;
+  const obj = new THREE.Group();
+  model.scale.setScalar(1 / tall);
+  model.position.set(-(box.min.x + box.max.x) / (2 * tall), -box.min.y / tall, -(box.min.z + box.max.z) / (2 * tall));
+  obj.add(model);
+  const arms = (['Left', 'Right'] as const).map((side) => ({ up: bones[side + 'Arm'], fore: bones[side + 'ForeArm'], hand: bones[side + 'Hand'], side: side === 'Left' ? 1 : -1 }));
+  const rest = new Map<THREE.Bone, THREE.Quaternion>();
+  for (const a of arms) for (const b of [a.up, a.fore]) if (b) rest.set(b, b.quaternion.clone());
+  const qa = new THREE.Quaternion();
+  const qw = new THREE.Quaternion();
+  const qp = new THREE.Quaternion();
+  const S = new THREE.Vector3();
+  const E = new THREE.Vector3();
+  const H = new THREE.Vector3();
+  const u = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const d1 = new THREE.Vector3();
+  const d2 = new THREE.Vector3();
+  const out = new THREE.Vector3();
+  const want = new THREE.Vector3();
+  /** Turn `bone` so its child lies along `dir` (in the world). */
+  const aim = (bone: THREE.Bone, child: THREE.Object3D, dir: THREE.Vector3) => {
+    bone.updateWorldMatrix(true, true);
+    bone.getWorldPosition(d1);
+    child.getWorldPosition(d2);
+    qa.setFromUnitVectors(d2.sub(d1).normalize(), dir.normalize());
+    bone.getWorldQuaternion(qw).premultiply(qa);
+    bone.parent!.getWorldQuaternion(qp);
+    bone.quaternion.copy(qp.invert().multiply(qw));
+  };
+  return {
+    obj,
+    mat,
+    face: bones.headfront ?? bones.Head ?? null,
+    reach(left, right, w) {
+      for (const [bone, q] of rest) bone.quaternion.copy(q);
+      if (w <= 0.001) return;
+      arms.forEach((a, i) => {
+        if (!a.up || !a.fore || !a.hand) return;
+        obj.updateWorldMatrix(true, true);
+        a.up.getWorldPosition(S);
+        a.fore.getWorldPosition(E);
+        a.hand.getWorldPosition(H);
+        const L1 = S.distanceTo(E);
+        const L2 = E.distanceTo(H);
+        const T = i === 0 ? left : right;
+        u.subVectors(T, S);
+        const d = Math.max(0.2 * (L1 + L2), Math.min(0.98 * (L1 + L2), u.length()));
+        u.normalize();
+        // The elbow: bent out to the side and down, as far as the arm's two lengths make it.
+        out.set(a.side, 0, 0).transformDirection(obj.matrixWorld);
+        b.set(0, -1, 0).addScaledVector(out, 0.8);
+        b.addScaledVector(u, -b.dot(u)).normalize();
+        const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+        const h = Math.sqrt(Math.max(0, L1 * L1 - along * along));
+        E.copy(S).addScaledVector(u, along).addScaledVector(b, h);
+        const restUp = rest.get(a.up)!;
+        const restFore = rest.get(a.fore)!;
+        aim(a.up, a.fore, want.subVectors(E, S));
+        a.up.quaternion.copy(restUp.clone().slerp(a.up.quaternion, w));
+        a.up.updateWorldMatrix(true, true);
+        a.fore.getWorldPosition(E);
+        H.copy(S).addScaledVector(u, d);
+        aim(a.fore, a.hand, want.subVectors(H, E));
+        a.fore.quaternion.copy(restFore.clone().slerp(a.fore.quaternion, w));
+      });
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
