@@ -174,6 +174,22 @@ export type PropKind =
   // A star falling (or fallen) at (x,y,z), `r` across, its tail streaming back `h` long from the way it goes (toward
   // tx,ty,tz), turning over by `m`.
   | 'fallstar'
+  // (props9.ts.) A chain by the link, from (x,y,z) to (tx,ty,tz), thrown out by (nx,ny,nz) in the middle: links `r`
+  // long, `h` of it out (0..1), slid along by `m`. `k`: how hot (0..0.5); from 1 up the same, with a spear's head on it.
+  | 'links'
+  // An anchor of old iron, `r` tall, its foot at (x,y,z) and its ring toward (tx,ty,tz), turned by `m`; its letters lit
+  // from the foot up by `k` (0..1), all of it white-hot by `h`.
+  | 'anchor'
+  // A hole in the clouds seen from under it, the clouds `r` out; `h`: how open.
+  | 'skyhole'
+  // A paper seal `r` tall standing on (x,y,z), its top toward (tx,ty,tz), its face to (nx,ny,nz): `h` of it written,
+  // `k` how the ink burns, `m` which one it is; it burns away as `a` goes.
+  | 'ofuda'
+  // A flight of small ones about (x,y,z), `r` out, `h` tall, `ty` long: `a` of them, whirled round by `m`; `k` 1 wound
+  // tight round whoever's there; `nx` how their ink burns.
+  | 'papers'
+  // The great seal: `r` out, `k` of it written, its rings turned by `m`. `h` 1: on the ground; 0: hung facing (nx,ny,nz).
+  | 'mandala'
   // Burning cracks laid over the ground about (x,z), `r` out, `k` of them there yet (0..1). `h`=1: a ring, and slabs in
   // it, broken from its edge at `m` (radians); 0: out from the middle.
   | 'rift'
@@ -471,7 +487,7 @@ export function emptyShot(): CutShot {
   return { x: 0, y: 0, z: 0, d: 6, yaw: 0, pitch: 0.2, fov: 0, roll: 0 };
 }
 
-const PROPS = 28;
+const PROPS = 40;
 export function emptyProps(n = PROPS): CutProp[] {
   const out: CutProp[] = [];
   for (let i = 0; i < n; i++) out.push({ on: false, kind: 'orb', x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, r: 1, h: 1, a: 1, color: '#ffffff', nx: 0, ny: 1, nz: 0, k: 0, m: 0 });

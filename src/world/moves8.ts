@@ -8,7 +8,7 @@ const TAU = Math.PI * 2;
 
 /** What both are laid out by: places on the line of the move, `d` on from where the foe stood and `e` to the caster's
  *  left; the ground there as it was before it was broken; and a way of the caster's own body, out in the world. */
-function stage() {
+export function stage() {
   const c = st.c;
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
@@ -31,8 +31,8 @@ function stage() {
   return { c, t: st.t, sx, cz, PX, PZ, g0, eye, own, from, n: Math.floor(st.t * 30), tick: (hz: number) => Math.floor(st.t * hz) !== Math.floor((st.t - st.dt) * hz) };
 }
 
-const WARY: Partial<Stance> = { drop: 0.3, lean: 0.2, r: [-0.45, -0.35, 0.6], l: [0.45, -0.25, 0.65], rf: [-0.5, 0, -0.3], lf: [0.5, 0, 0.35] };
-const HUNG: Partial<Stance> = { lean: -0.35, r: [-0.85, 0.35, 0.1], l: [0.8, 0.5, 0.1], rf: [-0.3, -0.75, 0.45], lf: [0.3, -0.85, -0.2], hang: 1, nod: 0.3 };
+export const WARY: Partial<Stance> = { drop: 0.3, lean: 0.2, r: [-0.45, -0.35, 0.6], l: [0.45, -0.25, 0.65], rf: [-0.5, 0, -0.3], lf: [0.5, 0, 0.35] };
+export const HUNG: Partial<Stance> = { lean: -0.35, r: [-0.85, 0.35, 0.1], l: [0.8, 0.5, 0.1], rf: [-0.3, -0.75, 0.45], lf: [0.3, -0.85, -0.2], hang: 1, nod: 0.3 };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Worldbreaker: Mountainfall.
@@ -55,9 +55,9 @@ const SPRUNG_L: Partial<Stance> = { ...SPRUNG, twist: 0.4, rf: [-0.2, -0.35, 0.6
 const RIDING: Partial<Stance> = { drop: 0.7, lean: 0.8, r: [-0.1, -0.5, 0.75], l: [0.1, -0.6, 0.7], rf: [-0.55, 0, 0.3], lf: [0.55, 0, -0.5], nod: -0.45 };
 /** Standing on it, the hammer across the shoulders. */
 const ATOP: Partial<Stance> = { drop: 0.12, lean: -0.05, twist: -0.12, r: [-0.62, 0.05, 0.42], l: [0.62, -0.6, 0.05], rf: [-0.36, 0, 0.2], lf: [0.36, 0, -0.2], nod: 0.12 };
-const THROWN: Partial<Stance> = { drop: 0.55, lean: 0.35, r: [-0.8, 0.05, 0.4], l: [0.8, -0.05, 0.45], rf: [-0.6, 0, 0.3], lf: [0.6, 0, -0.35], nod: 0.2 };
-const CRANED: Partial<Stance> = { drop: 0.45, lean: -0.25, r: [-0.6, 0.35, 0.5], l: [0.55, 0.5, 0.45], rf: [-0.5, 0, 0.3], lf: [0.5, 0, -0.4], nod: -0.7 };
-const FLAT: Partial<Stance> = { drop: 0.85, lean: 0.8, r: [-0.6, -0.5, 0.6], l: [0.6, -0.55, 0.55], rf: [-0.5, 0, 0.45], lf: [0.5, 0, -0.6], nod: 0.4 };
+export const THROWN: Partial<Stance> = { drop: 0.55, lean: 0.35, r: [-0.8, 0.05, 0.4], l: [0.8, -0.05, 0.45], rf: [-0.6, 0, 0.3], lf: [0.6, 0, -0.35], nod: 0.2 };
+export const CRANED: Partial<Stance> = { drop: 0.45, lean: -0.25, r: [-0.6, 0.35, 0.5], l: [0.55, 0.5, 0.45], rf: [-0.5, 0, 0.3], lf: [0.5, 0, -0.4], nod: -0.7 };
+export const FLAT: Partial<Stance> = { drop: 0.85, lean: 0.8, r: [-0.6, -0.5, 0.6], l: [0.6, -0.55, 0.55], rf: [-0.5, 0, 0.45], lf: [0.5, 0, -0.6], nod: 0.4 };
 
 const WB = {
   leap: 0.8, // off the ground, the hammer over them

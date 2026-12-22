@@ -14,6 +14,7 @@ import './moves2';
 import './moves5';
 import './moves6';
 import './moves8';
+import './moves9';
 import './moves7';
 import './spellcuts3';
 import './spellcuts4';
