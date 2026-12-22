@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
 import type { Lent, Look } from './props2';
+import { ghostMat } from './props3';
 
 const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
@@ -32,6 +33,7 @@ export function lookFor5(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'claw') return claw();
   if (kind === 'demonhand') return demonhand(lent);
   if (kind === 'realm') return realm();
+  if (kind === 'soul') return soul(lent);
   if (kind === 'greatblade') return greatblade(lent);
   if (kind === 'shards') return shards();
   return null;
@@ -565,6 +567,94 @@ function shards(): Look {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mat.opacity = pr.a;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A soul torn out of its body.
+
+/** Its crown at 0, all of it hanging down -y: a head, thin shoulders, and a body that thins away to a wisp. */
+const SOUL_BODY = (() => {
+  const line: [number, number][] = [
+    [0.001, 0], [0.09, -0.02], [0.15, -0.08], [0.172, -0.17], [0.15, -0.26], [0.09, -0.32], [0.062, -0.36], [0.1, -0.39], [0.2, -0.43], [0.225, -0.5],
+    [0.19, -0.62], [0.14, -0.78], [0.115, -0.95], [0.09, -1.15], [0.055, -1.4], [0.02, -1.6], [0.001, -1.7],
+  ];
+  return new THREE.LatheGeometry(line.map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 14);
+})();
+/** An arm from the shoulder at 0, along -y, with the fingers of a hand spread at its end. */
+const SOUL_ARM = (() => {
+  const parts: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.05, 0.028, 0.5, 7).translate(0, -0.25, 0)];
+  for (let i = -1; i <= 1; i++) parts.push(new THREE.ConeGeometry(0.02, 0.17, 5).rotateX(Math.PI).translate(0, -0.08, 0).rotateZ(i * 0.45).translate(0, -0.48, 0));
+  return mergeGeometries(parts)!;
+})();
+const HOLLOW = new THREE.SphereGeometry(1, 8, 6);
+const SOUL_TAIL = new THREE.ConeGeometry(1, 1, 10, 1, true).translate(0, 0.5, 0);
+
+function soul(lent: Lent): Look {
+  const g = new THREE.Group();
+  const { mat, uCol, uA } = ghostMat();
+  const fig = new THREE.Group();
+  const body = new THREE.Mesh(SOUL_BODY, mat);
+  const arms = [-1, 1].map((side) => {
+    const a = new THREE.Mesh(SOUL_ARM, mat);
+    a.position.set(side * 0.18, -0.45, 0);
+    return a;
+  });
+  // (Hollow eyes and a mouth open wide.)
+  const darkMat = new THREE.MeshBasicMaterial({ color: '#1a0006', transparent: true, depthWrite: false, fog: false });
+  const holes = [
+    [-0.062, -0.14, 0.148, 0.034, 0.045],
+    [0.062, -0.14, 0.148, 0.034, 0.045],
+    [0, -0.235, 0.135, 0.036, 0.055],
+  ].map(([x, y, z, w, h]) => {
+    const m = new THREE.Mesh(HOLLOW, darkMat);
+    m.position.set(x, y, z);
+    m.scale.set(w, h, 0.03);
+    m.renderOrder = 6;
+    return m;
+  });
+  fig.add(body, ...arms, ...holes);
+  for (const m of [body, ...arms]) m.renderOrder = 5;
+  const tailMat = lent.softMat(0, 0.9);
+  const tail = new THREE.Mesh(SOUL_TAIL, tailMat);
+  tail.renderOrder = 4;
+  tail.frustumCulled = false;
+  const glow = new CardSprite();
+  g.add(fig, tail, glow.mesh);
+  return {
+    obj: g,
+    pose(pr, t, camera) {
+      const seed = pr.x * 0.7 + pr.z * 0.3;
+      // Up it: from its tail to its head. In front of it: where it looks.
+      v1.set(pr.x - pr.tx, pr.y - pr.ty, pr.z - pr.tz);
+      const len = v1.length();
+      if (len < 1e-3) v1.copy(UP);
+      else v1.divideScalar(len);
+      v2.set(pr.nx, 0, pr.nz);
+      v2.addScaledVector(v1, -v2.dot(v1));
+      if (v2.lengthSq() < 1e-4) v2.set(0.01, 0, 1).addScaledVector(v1, -v1.z);
+      v2.normalize();
+      v3.crossVectors(v1, v2);
+      m4.makeBasis(v3, v1, v2);
+      fig.quaternion.setFromRotationMatrix(m4).multiply(q1.setFromAxisAngle(sc.set(0, 0, 1), 0.1 * Math.sin(t * 11 + seed)));
+      fig.position.set(pr.x, pr.y, pr.z);
+      const thin = 1 - 0.45 * pr.h;
+      // (No longer than it has come out so far: its feet don't hang down through the ground under the body it's leaving.)
+      const long = Math.max(pr.r * 0.6, Math.min(len * 1.15, pr.r * 1.7 * (1 + 0.9 * pr.h)));
+      fig.scale.set(pr.r * thin, long / 1.7, pr.r * thin);
+      // Its arms thrown out, clutching back at what it was.
+      arms.forEach((a, i) => {
+        const side = i ? 1 : -1;
+        a.rotation.set(-0.7 - 0.35 * Math.sin(t * 13 + i * 2 + seed), 0, side * (0.75 + 0.35 * Math.sin(t * 9 + i * 1.7 + seed)));
+      });
+      uCol.value.set(pr.color);
+      uA.value = pr.a;
+      darkMat.opacity = pr.a * 0.9;
+      tail.visible = len > 0.05;
+      if (tail.visible) lent.span(tail, pr.x - v1.x * pr.r * 0.5, pr.y - v1.y * pr.r * 0.5, pr.z - v1.z * pr.r * 0.5, pr.tx, pr.ty, pr.tz, pr.r * 0.17 * thin);
+      lent.setSoft(tailMat, pr.color, pr.a * 0.7);
+      glow.show('light', pr.x - v1.x * pr.r * 0.3, pr.y - v1.y * pr.r * 0.3, pr.z - v1.z * pr.r * 0.3, pr.r * 1.7, pr.color, pr.a * 0.4, camera, { hot: 0.3 });
     },
   };
 }

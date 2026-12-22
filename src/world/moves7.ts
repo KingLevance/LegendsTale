@@ -1,9 +1,10 @@
 /* The scythe's Crimson Requiem and the Demon Sword's three moves (Blood Eclipse, Rend Reality, Heavenbreak), each a
    scene of this game's own making with the caster in it throughout. See moves.ts for how a move reads. */
-import { act, apart,
+import { act, apart, actOn, bladeTip, showAll,
   beside, AX, AZ, beats, blaze, bolt, bonus, impact, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, streak, stand, tumble, up, vx, vz, X, Z } from './cutaway';
 import { defineMove, gather, gy, hitFx, shock, wham } from './moves';
 import { floor } from './spells';
+import { SOUL_TIME } from './soulblade';
 
 const TAU = Math.PI * 2;
 const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];
@@ -628,9 +629,11 @@ defineMove('bloodeclipse', 'Blood Eclipse', bloodeclipse, 12.3, 18, 8);
 /**
  * Rend Reality (a spell), cut to its reference clip's timing. A cut is left hanging in the air ahead. Two demon hands
  * push out through it from the other side, hook its lips and pull it open, and it tears wide on a black sun. Then
- * the world is gone: another one, closed all round, the black sun over a still black sea under a burning sky, the
- * caster standing on the water and those caught standing far off on the horizon, coming apart into red one by one. The caster stands still on the water
- * facing the sun's reflection, and the world tears back in round them and the rip closes to a line and is gone.
+ * the world is gone: another one, closed all round, the black sun over a still black sea under a burning sky. Those
+ * caught are scattered over the water before it, in a panic: starting this way and that, looking all round them. Then
+ * one after another they're lifted off their feet and their souls torn out of them, up into the sun; or, if it's the
+ * Demon Sword that's in hand, it's held up and they go into that (and for a while after it hurls a slice at every
+ * swing). The world tears back in round the caster and the rip closes to a line and is gone.
  */
 /** Where someone caught is to be struck in a blitz. */
 type Mark = { x: number; y: number; z: number };
@@ -770,6 +773,9 @@ function blitzShot(phase: number, at: (v: CutVictim) => Mark, lift: number) {
   key(3.5, '#ffb0b8', 10);
 }
 
+/** The pale blue of a soul: the one cold thing in all that red. */
+const SOUL = '#a8dcff';
+
 function riftrend() {
   const c = st.c;
   const t = st.t;
@@ -780,14 +786,14 @@ function riftrend() {
   const R3 = 1.8; // they pull it open
   const R4 = 3.0; // torn wide
   const R5 = 3.3; // the other side
-  // (With the Demon Sword in hand they're blitzed first, struck down when the cuts open, and come apart after.)
-  const BT = blitzTimes(R5 + 0.5);
-  const R6 = blitzing() ? BT.cut + 0.7 : 4.7; // they come apart
-  const R7 = 6.7; // low on the water
-  const R8 = 7.1; // the walk
-  const R9 = 9.2; // the world tears back in
-  const R10 = 9.5; // the rip, beside them
-  const R11 = 10.0; // shut to a line
+  const R6 = 5.9; // the first soul goes
+  const R7 = R6 + 3.6; // the last is taken
+  const R8 = R7 + 0.15; // stillness
+  const R9 = R8 + 1.15; // the world tears back in
+  const R10 = R9 + 0.3; // the rip, beside them
+  const R11 = R9 + 0.8; // shut to a line
+  // The Demon Sword drinks them itself.
+  const sword = c.blade === 'demonblade';
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
   const qx = cz;
@@ -896,34 +902,165 @@ function riftrend() {
     sun.k = 0;
     if (Math.floor(t * 4) !== Math.floor((t - st.dt) * 4)) floor('ring', X(16), Z(16), 9, 0.6, { y: RY + 0.06, color: BLOOD, hot: 0.9, grow: 1.1, alpha: 0.7 });
     if (t > R8 && Math.floor((t - R8) * 2.6) !== Math.floor((t - st.dt - R8) * 2.6)) floor('ripples', px, pz, 2.2, 1, { y: RY + 0.06, color: BLOOD, grow: 2.2, hot: 0.7 });
+    // (It swells with every soul it's fed.)
+    if (!sword) sun.r = 13 * (1 + 0.16 * sm(seg(R6 + 1.4, R7)));
   }
-  if (on(R7)) floor('ripples', X(9), Z(9), 3, 1.4, { y: RY + 0.06, color: BLOOD, grow: 3, hot: 0.9 });
   if (on(R8)) {
-    act('2H_Melee_Idle', R9 - R8, true);
+    if (!sword) act('2H_Melee_Idle', R9 - R8, true);
     sound('shimmer', px, pz, 90, 0.8);
   }
-  // Those caught: far off on the horizon in a line; then, one by one, gone into red.
+  // With the Demon Sword: held up, for what's coming to it; and at the last of them it blazes.
+  if (sword) {
+    if (on(R6 - 0.45)) {
+      act('Spellcast_Raise', R9 - R6 + 0.45, true);
+      sound('charge', px, pz, 110, 1);
+    }
+    if (t > R6 && t < R9) {
+      const tip = bladeTip();
+      const full = seg(R6 + 1.3, R7);
+      card({ tile: 'flare', x: tip.x, y: tip.y, z: tip.z, size: 0.8 + 1.8 * full, life: 0.06, hot: 1, color: BLOOD_CORE });
+      light(tip.x, tip.y, tip.z, 2 + 5 * full, 12, 0.08, BLOOD);
+    }
+    if (on(R7) && c.victims.length) {
+      const tip = bladeTip();
+      wham(0.7, BLOOD_CORE);
+      flash(0.5);
+      lines(0.8);
+      sparks(tip.x, tip.y, tip.z, 50, 11, { life: 0.8, size: 0.3, color: BLOOD_CORE, fadeTo: BLOOD, drag: 2 });
+      card({ tile: 'shock', x: tip.x, y: tip.y, z: tip.z, size: 2, grow: 5, life: 0.45, face: 'camera', color: BLOOD, hot: 1 });
+      floor('ripples', px, pz, 4, 1.2, { y: RY + 0.06, color: BLOOD, grow: 4, hot: 1 });
+      sound('finisher', px, pz, 130, 0.9);
+      // From here each swing hurls a slice (see hurlSlice in sim.ts).
+      st.p.souls = SOUL_TIME;
+    }
+  }
+  // Those caught, stood about the water anyhow, some way off: lost, they start this way and that, stop, look round,
+  // start again; one here and there goes down on the water. Then they're lifted off it one after another, their souls
+  // dragged out of them, and drop where they hung.
   const n = Math.max(1, c.victims.length);
-  const lineX = (i: number) => sunX - sx * 18 + qx * (i - (n - 1) / 2) * 2.2;
-  const lineZ = (i: number) => sunZ - cz * 18 + qz * (i - (n - 1) / 2) * 2.2;
+  const OFF = 10.5; // (how far off the middle of them is)
+  const STEP = 0.6;
+  /** Where one of them is at a turn of his panic (the `k`th), and which way he sets off. */
+  const spot = (i: number, k: number) => {
+    const a = i * 2.4 + 0.7;
+    const r = i ? 2.1 * Math.sqrt(i) + 0.5 * rnd(i, 60) : 0;
+    const w = 1.5 * rnd(i, 61 + k) * (k ? 1 : 0);
+    const b2 = rnd(i, 80 + k) * TAU;
+    const along = OFF + Math.cos(a) * r * 0.75 + Math.cos(b2) * w * 0.7 + (c.victims[i]?.big ? 4 : (c.victims[i]?.u.def.scale ?? 1) > 1.25 ? 3 : 0);
+    const side = Math.sin(a) * r + Math.sin(b2) * w;
+    return { x: X(along, side), z: Z(along, side) };
+  };
+  const cower = (i: number) => i % 4 === 2;
+  const LAST = 4;
+  const panic = (i: number) => {
+    const t1 = R5 + 0.15 + 0.35 * rnd(i, 59);
+    const k = Math.max(0, Math.min(LAST, Math.floor((t - t1) / STEP) + 1));
+    const from = spot(i, Math.max(0, k - 1));
+    const to = spot(i, k);
+    const at = t1 + (k - 1) * STEP;
+    const go = k ? sm(seg(at, at + 0.34)) : 1;
+    return { k, at, go, x: lerp(from.x, to.x, go), z: lerp(from.z, to.z, go), way: Math.atan2(to.x - from.x, to.z - from.z) };
+  };
+  const leaves = (i: number) => R6 + (i / n) * 1.4;
+  /** Where the soul of the `i`th is at a time: out of his chest, up over him, and away in a curve to what takes it. */
+  const goal = sword ? bladeTip() : { x: sunX - sx * 1.5, y: RY + 10, z: sunZ - cz * 1.5 };
+  const soulAt = (i: number, time: number) => {
+    const p = panic(i);
+    const t0 = leaves(i);
+    const s = c.victims[i].u.def.scale;
+    const k1 = time <= t0 + 0.2 ? 0 : Math.min(1, (time - t0 - 0.2) / 0.55);
+    const k2 = Math.max(0, Math.min(1, (time - t0 - 0.75) / 1.35));
+    const w = k2 * k2 * (1.4 - 0.4 * k2);
+    const hx = p.x + Math.sin(time * 7 + i) * 0.12 * k1;
+    const hy = RY + 0.55 + (1.5 + 1.7 * easeOut(k1)) * s;
+    const hz = p.z + Math.cos(time * 6 + i) * 0.12 * k1;
+    // (By way of a point off to one side and high, each its own, so they stream in from all round.)
+    const mx = (hx + goal.x) / 2 + qx * (rnd(i, 95) - 0.5) * 9;
+    const my = Math.max(hy, goal.y) + 1 + 2.5 * rnd(i, 96);
+    const mz = (hz + goal.z) / 2 + qz * (rnd(i, 95) - 0.5) * 9;
+    const u = 1 - w;
+    return { x: u * u * hx + 2 * u * w * mx + w * w * goal.x, y: u * u * hy + 2 * u * w * my + w * w * goal.y, z: u * u * hz + 2 * u * w * mz + w * w * goal.z, k1, w };
+  };
+  if (away) showAll();
   each((v, i) => {
-    const lx = lineX(i);
-    const lz = lineZ(i);
-    const t0 = R6 + (i / n) * 0.9;
-    if (t < R5) hold(v, v.hx, v.hy, v.hz);
-    else if (t < R10) {
-      // (Cut down: thrown back off their feet onto the water, a bounce, and lying there.)
-      const down = blitzing() && t > BT.cut ? seg(BT.cut, BT.cut + 0.35) : 0;
-      const back = blitzing() && t > BT.cut ? 1.2 * Math.sin(Math.PI * down) : 0;
-      hold(v, lx + sx * down * 1.5, RY + back, lz + cz * down * 1.5, down > 0.5, down > 0 ? (1 - down) * 2 : 0, t < t0 ? 1 : 1 - easeIn(seg(t0, t0 + 0.4)));
+    const t0 = leaves(i);
+    const s = v.u.def.scale;
+    const down = t0 + 0.8; // the thread snaps: he drops
+    // (Even the great are brought here: it's another world, and they come back to where they stood.)
+    const put = (x: number, y: number, z: number, spin = 0) => {
+      hold(v, x, y, z, false, spin);
+      if (v.big) Object.assign(v, { held: true, flat: false, x, y, z });
+    };
+    if (t < R5 || t >= R9) {
+      if (t < R10) put(v.hx, v.hy, v.hz);
+      if (on(R10)) fling(v, v.hx, v.hz, 0, 1, 0);
+      return;
+    }
+    const p = panic(i);
+    const low = cower(i) && p.k >= 3;
+    if (t < t0) {
+      put(p.x, RY, p.z);
+      // Which way he faces: the way he runs, then snatching round; his head goes ahead of the rest of him.
+      const beat = Math.floor((t - p.at) / 0.19);
+      const turn = (rnd(i * 7 + p.k, 90 + beat) - 0.5) * 1.1;
+      v.u.yaw = p.k ? p.way + (p.go < 1 || low ? 0 : turn) : c.yaw + Math.PI + (rnd(i, 58) - 0.5) * 2.4;
+      v.look = p.go < 1 && p.k ? 0 : 1.05 * Math.sin((t - R5) * (8 + 3 * rnd(i, 57)) + i * 2);
+      for (let k = 1; k <= LAST; k++) {
+        const at = R5 + 0.15 + 0.35 * rnd(i, 59) + (k - 1) * STEP;
+        if (at >= t0) break;
+        if (on(at)) {
+          if (cower(i) && k === 3) actOn(v, 'Lie_Down', 0.45, true);
+          else if (!low) actOn(v, k % 2 ? 'Running_A' : 'Running_B', 0.36, true);
+          floor('ripples', p.x, p.z, 1.1 * s, 0.7, { y: RY + 0.06, color: BLOOD, grow: 2.4, hot: 0.7 });
+        }
+        if (on(at + 0.36) && !low && at + 0.36 < t0) actOn(v, ['Dodge_Backward', 'Blocking', 'Hit_A', 'Hit_B'][Math.floor(rnd(i * 5 + k, 56) * 4)], 0.3, true);
+      }
+    } else {
+      // Lifted by the chest, head thrown back, arms hanging; then let drop.
+      const lift = 0.75 * sm(seg(t0, t0 + 0.4)) * (1 - easeIn(seg(down, down + 0.22)));
+      put(p.x, RY + lift, p.z, -0.4 * sm(seg(t0, t0 + 0.35)) * (1 - seg(down, down + 0.2)));
+      v.u.yaw = Math.atan2((sword ? px : sunX) - p.x, (sword ? pz : sunZ) - p.z);
     }
     if (on(t0)) {
-      finish(v, 0.7);
-      cinders(lx, RY + 1, lz, 40, 3);
-      card({ tile: 'flare', x: lx, y: RY + 1, z: lz, size: 3, life: 0.3, hot: 1, color: BLOOD_CORE });
-      sound('poof', lx, lz, 120, 0.7);
+      actOn(v, 'Jump_Idle', 0.9, true);
+      card({ tile: 'flare', x: p.x, y: RY + 1.2 * s, z: p.z, size: 2.6 * s, life: 0.35, hot: 1, color: SOUL });
+      sparks(p.x, RY + 1.2 * s, p.z, 14, 4, { life: 0.6, size: 0.2, color: '#ffffff', fadeTo: SOUL, gravity: -3, drag: 1.5 });
+      sound('cast_dark', p.x, p.z, 120, 0.5);
     }
-    if (on(R10)) fling(v, v.hx, v.hz, 0, 1, 0);
+    if (on(down)) {
+      // (What the sword does to them over and above the spell: as its blitz here used to.)
+      c.total = true;
+      if (sword) bonus(v, 0.4, false);
+      finish(v, 0.7);
+      if (v.u.state !== 'dead') actOn(v, 'Death_A', 0.7, true);
+      cinders(p.x, RY + 1.2 * s, p.z, 14, 3);
+      floor('ripples', p.x, p.z, 1.8 * s, 1, { y: RY + 0.06, color: BLOOD, grow: 2.8, hot: 0.9 });
+      sound('poof', p.x, p.z, 120, 0.6);
+    }
+    // His soul.
+    if (t > t0 + 0.2 && t < t0 + 2.1) {
+      const h = soulAt(i, t);
+      const tail = h.w > 0.03 ? soulAt(i, t - 0.17) : { x: p.x, y: RY + 1.1 * s, z: p.z };
+      const near = 1 - 0.6 * easeIn(h.w);
+      const pr = propTo(12 + i, 'soul', h.x, h.y, h.z, tail.x, tail.y, tail.z, 1.75 * s * near, sm(seg(t0 + 0.2, t0 + 0.45)), SOUL);
+      pr.h = Math.min(1, 0.25 * h.k1 + h.w * 1.6);
+      // (Looking back at what it was, or the lens's way.)
+      pr.nx = c.shot.x + Math.sin(c.shot.yaw) * c.shot.d - h.x;
+      pr.nz = c.shot.z + Math.cos(c.shot.yaw) * c.shot.d - h.z;
+      light(h.x, h.y, h.z, 2.4, 6, 0.06, SOUL);
+      if (h.w > 0.02) sparks(h.x, h.y, h.z, 2, 0.8, { life: 0.8, size: 0.34, color: '#ffffff', fadeTo: SOUL, drag: 1 });
+    }
+    if (on(t0 + 2.1)) {
+      if (sword) {
+        shake(0.2);
+        card({ tile: 'shock', x: goal.x, y: goal.y, z: goal.z, size: 1.2, grow: 2.6, life: 0.25, face: 'camera', color: BLOOD, hot: 1 });
+        sparks(goal.x, goal.y, goal.z, 10, 6, { life: 0.35, size: 0.2, color: BLOOD_CORE, fadeTo: BLOOD, drag: 3 });
+      } else {
+        card({ tile: 'flare', x: goal.x, y: goal.y, z: goal.z, size: 7, life: 0.3, hot: 0.9, color: BLOOD_CORE });
+        card({ tile: 'ring', x: goal.x, y: goal.y, z: goal.z, size: 13, grow: 1.35, life: 0.5, face: 'camera', color: BLOOD, hot: 1 });
+      }
+      sound('shimmer', goal.x, goal.z, 130, 0.4);
+    }
   });
   // Back: the world tears in round them; a rip beside them, shutting to a line.
   // (The long rip the world came back through, 30 wide and seen edge-on, was only ever a flat red bar across the
@@ -961,28 +1098,41 @@ function riftrend() {
   } else if (t < R5) {
     const k = easeIn(seg(R4, R5));
     camAt(lerp(X(-2.6, 2), cutX - sx * 1.2, k), lerp(up(1.15), cutY, k), lerp(Z(-2.6, 2), cutZ - cz * 1.2, k), cutX + sx * 4, cutY, cutZ + cz * 4, 10, 0);
-  } else if (t < R7) {
-    const k = seg(R5, R7);
-    camAt(px - sx * (5.5 + k) + qx * lerp(0.6, 2.8, sm(seg(R5 + 1.6, R7))), g + 2.2, pz - cz * (5.5 + k) + qz * lerp(0.6, 2.8, sm(seg(R5 + 1.6, R7))), X(14), g + 3.5, Z(14), 16, 0);
+  } else if (t < R5 + 0.8) {
+    // Behind the caster: the sun, and all of them small before it.
+    const k = seg(R5, R5 + 0.8);
+    camAt(X(-5 + k, 1.6), g + 2.4, Z(-5 + k, 1.6), X(12), g + 2.4, Z(12), 14, 0);
     key(3, '#ffb0b8', 8);
-  } else if (t < R8) camAt(X(3.5, 1.2), g + 0.35, Z(3.5, 1.2), X(9), g + 0.6, Z(9), 14, 0.03);
-  else if (t < R10) {
+  } else if (t < R6 + (sword ? 0 : 0.25)) {
+    // In close among them, never quite steady.
+    const k = seg(R5 + 0.8, R6);
+    const j = 0.08;
+    camAt(X(OFF - 7.1 + 1.4 * k, 2.6 - 1.6 * k), g + 1.75 + j * Math.sin(t * 13), Z(OFF - 7.1 + 1.4 * k, 2.6 - 1.6 * k), X(OFF, -0.2) + j * Math.sin(t * 9), g + 1.35 + j * Math.sin(t * 11), Z(OFF, -0.2), 12, 0.03 * Math.sin(t * 2.3));
+    key(4.5, '#ffc4c8', 12);
+  } else if (!sword && t < R8) {
+    // Low at their backs, looking up past them: out of them, and up into the sun.
+    const k = sm(seg(R6 + 0.25, R7));
+    camAt(X(OFF - 8.4 + 0.6 * k, -2.6 + 1.6 * k), g + 1.2 + 0.4 * k, Z(OFF - 8.4 + 0.6 * k, -2.6 + 1.6 * k), X(OFF + 3), g + lerp(2.6, 4, k), Z(OFF + 3), 12, 0.02);
+    key(5, '#ffd8dc', 12);
+  } else if (sword && t < R7 - 0.75) {
+    // Over their shoulder, past the raised sword, at them: the souls come out of them and down the lens into the blade.
+    const k = sm(seg(R6, R7 - 0.75));
+    camAt(X(-3.1 + 0.4 * k, 2 - 0.3 * k), g + 1.5 - 0.3 * k, Z(-3.1 + 0.4 * k, 2 - 0.3 * k), X(OFF - 2, 0.6), g + 2.6, Z(OFF - 2, 0.6), 8, 0.02);
+    key(4, '#ffc4c8', 8);
+  } else if (sword && t < R9) {
+    // And before the caster, low and close: the last of them go into the blade, and it blazes.
+    const k = sm(seg(R7 - 0.75, R8 + 0.6));
+    camAt(X(3.7 - 0.7 * k, -1.7 + 0.6 * k), g + 0.8, Z(3.7 - 0.7 * k, -1.7 + 0.6 * k), px, g + 1.85, pz, 12, -0.03);
+    key(4, '#ffc4c8', 9);
+  } else if (t < R10) {
     camAt(px - sx * 6 + qx * 1.5, g + 4.5, pz - cz * 6 + qz * 1.5, px + sx * 6, g + 1, pz + cz * 6, 16, 0);
     key(3, '#ffb0b8', 10);
   } else {
     camAt(px + sx * 5.5 - qx * 1.6, g + 1.5, pz + cz * 5.5 - qz * 1.6, px + qx * 0.9, up(0.55), pz + qz * 0.9, 14, -0.02);
     key(3.5, '#ffd8dc', 10);
   }
-  // The Demon Sword: a blitz down the line on the horizon, before they come apart. (Seen from off to the side, the
-  // caster's spot and the whole line in it.)
-  const onLine = (v: CutVictim) => {
-    const i = c.victims.indexOf(v);
-    return { x: lineX(i), y: RY + 1, z: lineZ(i) };
-  };
-  const bp = blitz(R5 + 0.5, onLine, RY - g0);
-  if (bp) blitzShot(bp, onLine, RY - g0);
 }
-defineMove('riftrend', 'Rend Reality', riftrend, 11.0, 20, 8);
+defineMove('riftrend', 'Rend Reality', riftrend, 12.7, 20, 8);
 
 /**
  * Heavenbreak (a spell), cut to its reference clip's timing. A sigil draws itself on the ground round the caster;

@@ -613,3 +613,34 @@ defineAct('blade2', 0.75, () => {
     punch(0.3);
   }
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The Demon Sword with souls in it (see hurlSlice in sim.ts): the slice leaving the blade, and what it does to each it
+// goes through.
+
+defineAct('soulslice', 0.4, () => {
+  if (!on(0)) return;
+  const c = st.c;
+  const big = c.rad ?? 1;
+  card({ tile: 'crescent', x: c.ax, y: c.ay, z: c.az, size: 4.5 * big, grow: 1.6, life: 0.2, hot: 1, color: '#ffffff', rot: rnd(c.key) * TAU });
+  card({ tile: 'flare', x: c.ax, y: c.ay, z: c.az, size: 4 * big, grow: 1.4, life: 0.16, hot: 1, color: c.core });
+  card({ tile: 'shock', x: c.ax, y: ground(c.ax, c.az) + 0.2, z: c.az, size: 2.5 * big, grow: 2.4, life: 0.3, face: 'ground', hot: 0.9 });
+  sparks(c.ax, c.ay, c.az, 16, 10, { life: 0.4, size: 0.26, color: c.core, fadeTo: c.color, drag: 2.5 });
+  light(c.ax, c.ay, c.az, 7 * big, 14, 0.18);
+  shake(0.3 * big);
+  punch(0.25 * big);
+  sound('swing_heavy', c.ax, c.az, 80, 1);
+  sound('cast_dark', c.ax, c.az, 70, 0.6);
+});
+const sliceHit = () => {
+  if (!on(0)) return;
+  const c = st.c;
+  const red = '#ff2438';
+  card({ tile: 'trace', x: c.ax, y: c.ay, z: c.az, size: 1.6, stretch: 5, grow: 1.4, life: 0.3, hot: 1, color: '#ffffff', rot: rnd(c.key) * TAU });
+  card({ book: 'hit', x: c.ax, y: c.ay, z: c.az, size: 3.6, life: 0.32, hot: 0.9, color: red, rot: rnd(c.key, 1) * TAU });
+  sparks(c.ax, c.ay, c.az, 14, 9, { life: 0.55, size: 0.28, color: '#ffd6da', fadeTo: red, gravity: 9, drag: 1.6 });
+  light(c.ax, c.ay, c.az, 5, 9, 0.16, red);
+  shake(0.12);
+  sound('hit_heavy', c.ax, c.az, 60, 0.7);
+};
+for (const k of ['a', 'b', 'c']) defineAct(`soulslice.${k}.hit`, 0.4, sliceHit);

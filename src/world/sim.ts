@@ -60,6 +60,11 @@ const BLADE_DRAIN = 4;
 const SWING_MANA = 2;
 const DEFLECT_MANA = 4;
 const BLADE_IDLE = 4;
+/** The Demon Sword with souls in it (Rend Reality; for SOUL_TIME): what each slice it hurls is worth in your power, how
+    fast it goes and for how long. */
+const SLICE_DAMAGE = 6;
+const SLICE_SPEED = 36;
+const SLICE_LIFE = 1.1;
 const SWINGS = [
   { damage: 1.5, reach: 3.3, arc: 1.7, delay: 0.14, rate: 1 },
   { damage: 1.6, reach: 3.3, arc: 1.7, delay: 0.14, rate: 1 },
@@ -180,6 +185,10 @@ export interface Player {
   travel: Travel | null;
   /** The special move's meter (0..1: ready at 1), filled by the harm you do. */
   surge: number;
+  /** The Demon Sword: seconds left of the souls it took in Rend Reality (while they last each swing hurls a slice). */
+  souls: number;
+  /** Who the swing under way was aimed at (a uid; 0 for nobody). */
+  mark: number;
 }
 
 /** Leaving Magacia ('out': pulled into the portal), beamed up off the field after falling ('up'), not on the field
@@ -327,6 +336,9 @@ export interface Projectile {
   page?: boolean;
   seek?: number;
   pierce?: number[];
+  /** A slice off the Demon Sword: it keeps to the lie of the land and cuts down any cover in its way (only what can't
+      be broken stops it). */
+  cleave?: boolean;
   /** Who shot it, so a deflected one can go back to them. */
   owner?: number;
   /** A spell's missile: which spell (how it's drawn in flight, and the script `<spell>.hit` played where it lands),
@@ -475,6 +487,8 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
     pages: 0,
     stormCd: 0,
     lit: false,
+    souls: 0,
+    mark: 0,
     litIdle: 0,
     swingHit: 0,
     lunge: 0,
@@ -952,6 +966,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
   // Not a body on the ground: you come apart into light and are drawn up into a portal that opens overhead.
   p.travel = { kind: 'up', t: 0, amount: 0, x0: p.x, z0: p.z };
   p.lit = false;
+  p.souls = 0;
   p.casting = 0;
   sim.gate = { x: p.x, y: p.y + BEAM_GATE, z: p.z, yaw: 0, sky: true, power: 0, closing: false };
   if (b.contract.kind === 'front') {
@@ -1469,10 +1484,12 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   // Mana comes back on its own, except while the sword's lit: that drinks it instead.
   const weapon = STAFFS[loadout.staff];
   if (weapon.kind !== 'sword') p.lit = false;
+  if (p.souls > 0) p.souls = weapon.id === 'demonblade' ? Math.max(0, p.souls - dt) : 0;
   if (p.lit) {
-    p.mana -= BLADE_DRAIN * dt;
+    // (Fed on souls, it asks nothing of you.)
+    if (p.souls <= 0) p.mana -= BLADE_DRAIN * dt;
     p.litIdle += dt;
-    if (p.mana <= 0) {
+    if (p.mana <= 0 && p.souls <= 0) {
       p.mana = 0;
       p.lit = false;
       p.sputter = 1.2;
@@ -1665,19 +1682,20 @@ function paler(hex: string, k: number): string {
 function swing(sim: Sim, camYaw: number, stats: BattleStats, weapon: StaffDef): string | null {
   const p = sim.player;
   if (!p.lit) {
-    if (p.sputter > 0 || p.mana < IGNITE_MANA) return null;
+    if (p.souls <= 0 && (p.sputter > 0 || p.mana < IGNITE_MANA)) return null;
     p.lit = true;
   }
   const step = p.combo;
   const sw = SWINGS[step];
   p.combo = (p.combo + 1) % 3;
   p.comboTime = 1.1;
-  p.mana = Math.max(0, p.mana - SWING_MANA);
+  if (p.souls <= 0) p.mana = Math.max(0, p.mana - SWING_MANA);
   p.litIdle = 0;
   p.swingHit = sw.delay;
   p.staffCd = stats.rate * sw.rate;
   // Close the gap on a foe a few steps off.
   const target = lockedUnit(sim) ?? aimTarget(sim, camYaw, 0.7);
+  p.mark = target?.uid ?? 0;
   p.lunge = 0;
   if (target) {
     const dx = target.x - p.x;
@@ -1770,7 +1788,32 @@ function landSwing(sim: Sim, stats: BattleStats) {
   }
   for (const o of sim.arena.obstacles) if (!o.broken && inArc(o.x, o.z, o.r)) damageObstacle(sim, o, damage * 1.5, p.x, p.z);
   if (cut) sim.cues.push({ type: 'sound', id: sw.arc > 3 ? 'hit_heavy' : 'hit', x: p.x, z: p.z, reach: 40, vol: 0.9 });
+  if (p.souls > 0) hurlSlice(sim, stats, (p.combo + 2) % 3);
 }
+
+/** With souls in the blade a swing doesn't stop at its reach: the cut itself flies on, through everyone and all the
+    cover in its way (see `cleave`). At whoever the swing was aimed at, or the way you face. */
+function hurlSlice(sim: Sim, stats: BattleStats, step: number) {
+  const p = sim.player;
+  const u = p.mark ? sim.units.find((o) => o.uid === p.mark && o.state !== 'dead') : undefined;
+  const far = u ? Math.hypot(u.x - p.x, u.z - p.z) : 0;
+  const yaw = u && far > 0.5 ? Math.atan2(u.x - p.x, u.z - p.z) : p.yaw;
+  const sx = Math.sin(yaw);
+  const cz = Math.cos(yaw);
+  const from = { x: p.x + sx * 1.2, y: p.y + 1.3, z: p.z + cz * 1.2 };
+  // (From the air, down at them; else at someone 22 steps off.)
+  const d = Math.max(4, u ? far : 22);
+  const to = { x: p.x + sx * d, y: sim.arena.heightAt(p.x + sx * d, p.z + cz * d) + SLICE_HIGH, z: p.z + cz * d };
+  const wide = step === 2;
+  const m = shoot(sim, 0, true, from, to, SLICE_SPEED, stats.power * SLICE_DAMAGE * (wide ? 1.4 : 1), 0, 'shadow', wide ? 3 : 1.6);
+  m.spell = `soulslice.${'abc'[step]}`;
+  m.pierce = [];
+  m.cleave = true;
+  m.life = SLICE_LIFE;
+  startAct(sim, 'soulslice', 'shadow', { x: from.x, y: from.y, z: from.z, yaw, pow: 0, rad: wide ? 1.4 : 1, color: '#ff2438', core: '#ffd6da' });
+}
+/** How high off the ground a slice flies. */
+const SLICE_HIGH = 1.3;
 
 /** A portal wakes up while someone's travelling by it, and (once they're through) fades away. */
 function stepGate(sim: Sim, dt: number) {
@@ -3083,6 +3126,7 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
     m.life -= dt;
     if (m.seek) home(sim, m, dt);
     if (m.spell === 'arcaneorb') lash(sim, m, dt);
+    if (m.cleave) furrow(sim, m, dt);
     // In short hops (half a unit at most), so a fast missile can't skip through a thin trunk or a body on a slow frame.
     const hops = Math.max(1, Math.ceil((Math.hypot(m.vx, m.vy, m.vz) * dt) / 0.5));
     let hit: Unit | 'player' | 'world' | null = null;
@@ -3091,7 +3135,19 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
       m.x += (m.vx * dt) / hops;
       m.y += (m.vy * dt) / hops;
       m.z += (m.vz * dt) / hops;
+      if (m.cleave) {
+        // Once it's down near the ground it runs along it, up hill and down.
+        const floor = sim.arena.heightAt(m.x, m.z) + SLICE_HIGH;
+        if (m.y - floor < 1.5) {
+          m.y = floor;
+          m.vy = 0;
+        }
+      }
       [hit, struck] = missileHits(sim, m);
+      if (m.cleave && struck && struck.hp !== undefined) {
+        damageObstacle(sim, struck, Infinity, m.x - m.vx, m.z - m.vz);
+        hit = struck = null;
+      }
       if (hit === 'player' && deflect(sim, m)) break;
       if (hit && hit !== 'player' && hit !== 'world' && m.pierce) {
         // Goes straight through, marking each foe it cuts.
@@ -3124,6 +3180,18 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
     }
   }
   sim.projectiles = sim.projectiles.filter((m) => m.life > 0);
+}
+
+/** What a slice leaves behind it: the ground scored and burnt, earth and embers thrown up either side. */
+function furrow(sim: Sim, m: Projectile, dt: number) {
+  m.lash = (m.lash ?? 0.03) - dt;
+  if (m.lash > 0) return;
+  m.lash = 0.06;
+  const y = sim.arena.heightAt(m.x, m.z);
+  if (m.y - y > 3) return;
+  sim.cues.push({ type: 'scorch', x: m.x, z: m.z, r: 0.9 });
+  sim.cues.push({ type: 'sparks', x: m.x, y: y + 0.2, z: m.z, count: 7, speed: 7, emit: { life: 0.5, size: 0.26, color: '#ffd6da', fadeTo: '#ff2438', gravity: 10, drag: 1.5 }, ring: false });
+  sim.cues.push({ type: 'light', x: m.x, y: m.y, z: m.z, color: '#ff2438', power: 4, reach: 12, life: 0.15 });
 }
 
 /** An Arcane Orb in flight lashes out at those it passes, and draws them in after it. */

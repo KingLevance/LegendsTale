@@ -90,7 +90,7 @@ function alongArm(arm: THREE.Object3D, n: number): THREE.Object3D[] {
     return o;
   });
 }
-const SHOT_LOOK: Record<string, { kind: PropKind; r: number; h?: number; pulse?: number }> = {
+const SHOT_LOOK: Record<string, { kind: PropKind; r: number; h?: number; pulse?: number; color?: string }> = {
   'staff.fire': { kind: 'comet', r: 0.2 },
   'staff.frost': { kind: 'shard', r: 0.15, h: 0.9 },
   'staff.storm': { kind: 'orb', r: 0.2, pulse: 0.25 },
@@ -107,6 +107,10 @@ const SHOT_LOOK: Record<string, { kind: PropKind; r: number; h?: number; pulse?:
   gale: { kind: 'crescent', r: 3, h: 0 },
   'gale.up': { kind: 'crescent', r: 3, h: 0.9 },
   reap: { kind: 'crescent', r: 5.5, h: 0 },
+  // The Demon Sword's, with souls in it: slanting one way, the other, and flat and wide (see hurlSlice in sim.ts).
+  'soulslice.a': { kind: 'crescent', r: 8, h: 0.55, color: '#ff2438' },
+  'soulslice.b': { kind: 'crescent', r: 8, h: -0.55, color: '#ff2438' },
+  'soulslice.c': { kind: 'crescent', r: 9, h: 0, color: '#ff2438' },
   seal: { kind: 'tag', r: 1.45, h: 0.6 },
   shell: { kind: 'orb', r: 0.5, pulse: 0.15 },
   'shell.big': { kind: 'orb', r: 0.9, pulse: 0.12 },
@@ -1612,6 +1616,10 @@ export class WorldScene {
         // In a cutaway the world all but stops; those caught in it move as it says.
         const caught = cut?.victims.find((c) => c.u === u);
         this.drawUnit(u, v, p, cut && !caught ? dt * cut.scale : dt * pace, caught, !!cut);
+        if (caught?.look && !dead) {
+          const head = v.body.root.getObjectByName('head');
+          if (head) head.rotation.y += caught.look;
+        }
         if (!dead && v.body.root.visible) crowd.blob(u.x, u.y - u.air, u.z, 1.25 * u.def.scale * Math.max(0.4, 1 - u.air * 0.15), sim.arena.slopeAt?.(u.x, u.z, this.slope));
         continue;
       }
@@ -1735,8 +1743,9 @@ export class WorldScene {
         pr.r = lk.r * (lk.pulse ? 1 + Math.sin(this.clock * 9 + s.id) * lk.pulse : 1);
         pr.h = lk.h ?? lk.r;
         pr.a = 1;
-        pr.color = SHOT_COLOR[s.element] ?? '#ffffff';
-        if (dt > 0) this.trail(s, dt);
+        pr.m = lk.color ? 0.75 : 0; // (a blade of light, not a ball of it)
+        pr.color = lk.color ?? SHOT_COLOR[s.element] ?? '#ffffff';
+        if (dt > 0 && !lk.color) this.trail(s, dt);
         return;
       }
       if (halo.visible) {
@@ -1978,7 +1987,22 @@ export class WorldScene {
           cut.hand = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
         }
       }
-      if (ch.blade) this.drawBlade(p, ch, dt, cut?.blaze ?? 0);
+      if (ch.blade) {
+        this.drawBlade(p, ch, dt, Math.max(cut?.blaze ?? 0, p.souls > 0 ? 0.8 : 0));
+        if (cut) {
+          ch.blade.localToWorld(this.tmp.set(0, BLADE_LENGTH, 0)).sub(h.root.position);
+          cut.tip = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
+        }
+        // Souls in it: they burn along the blade, and pale wisps of them get loose and are drawn back.
+        if (p.souls > 0 && dt > 0 && p.down === 0) {
+          // (Its last seconds, it gutters.)
+          const k = p.souls > 3 ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(this.clock * 18));
+          for (let i = 0; i < 2; i++) {
+            const at = ch.blade.localToWorld(this.tmp.set((Math.random() - 0.5) * 0.2, BLADE_LENGTH * Math.random(), (Math.random() - 0.5) * 0.2));
+            this.particles.emit({ x: at.x, y: at.y, z: at.z, vy: 1.1, spread: 0.12, life: 0.45, size: 0.34 * k, grow: 0.4, color: i ? '#ffe0e4' : '#ff5a68', fadeTo: '#a00018', alpha: 0.9, drag: 1.5 });
+          }
+        }
+      }
       // The staff glows, brighter and in the spell's colour as you cast (and blazes in a special move).
       hs.castGlow = Math.max(0, hs.castGlow - dt * 3);
       if (cut && cut.blaze * 0.4 > hs.castGlow) {

@@ -122,6 +122,9 @@ export type PropKind =
   // A demon's hand on a thick arm: the elbow at (x,y,z), the wrist at (tx,ty,tz), the palm turned to (nx,ny,nz), the
   // hand `r` long; `m` below zero for a left hand; `k` how bright it burns where it grips.
   | 'demonhand'
+  // A soul torn out of its body: its head at (x,y,z), streaming away behind to (tx,ty,tz); `r` its size (a man's: 1.7),
+  // `h` how far it's drawn out thin (0..1), looking toward (nx,nz).
+  | 'soul'
   // Another world, closed all round: a still black sea `r` across from its middle (x,y,z), under a sky burning red
   // at the horizon. Shown while `a` is over a half.
   | 'realm'
@@ -193,6 +196,8 @@ export interface CutVictim {
   scale: number;
   /** Frozen solid (drawn in ice). */
   iced: boolean;
+  /** The head turned from where the body faces (radians, to the left). */
+  look?: number;
 }
 
 /** Things for the scene to show, queued by scripts and taken by the scene each frame. */
@@ -250,6 +255,8 @@ export interface Cut {
   aim?: PropOwner['aim'];
   /** Where the caster's right hand really is, as last drawn, from their feet (see `grip`). */
   hand?: { x: number; y: number; z: number };
+  /** The point of the blade in it (a sword that's lit), the same way (see `bladeTip`). */
+  tip?: { x: number; y: number; z: number };
   /** The caster tipped forward (`tilt`, radians: a whole turn is a somersault) and over to the side (`roll`), about
    *  their middle. */
   tilt: number;
@@ -430,7 +437,10 @@ export function runCut(sim: Sim, kit: CutKit, cues: Cue[], feel: Feel, def: CutD
   c.alone = false;
   c.shown = false;
   for (const pr of c.props) pr.on = false;
-  for (const v of c.victims) v.held = false;
+  for (const v of c.victims) {
+    v.held = false;
+    v.look = 0;
+  }
   def.run();
 }
 
@@ -590,6 +600,14 @@ export const grip = () => {
   const s = Math.sin(p.yaw);
   const c = Math.cos(p.yaw);
   return { x: p.x + s * 0.3 - c * 0.4, y: up(0.45), z: p.z + c * 0.3 + s * 0.4 };
+};
+/** The point of the caster's sword, wherever the animation has it. */
+export const bladeTip = () => {
+  const p = S.player;
+  const h = C.tip;
+  if (h) return { x: p.x + h.x, y: p.y + C.lift + h.y, z: p.z + h.z };
+  const g = grip();
+  return { x: g.x, y: g.y + 1.3, z: g.z };
 };
 /** The weapon put away (say so every frame it should be): a move fought with bare hands. */
 export const bareHands = () => (C.bare = true);

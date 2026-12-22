@@ -254,7 +254,9 @@ function crescent(lent: Lent): Look {
       d.normalize();
       // The shape lies in x-y with its belly along +y: laid flat with the belly along the way it flies, then stood up.
       q1.setFromAxisAngle(UP, Math.atan2(d.x, d.z));
-      q2.setFromAxisAngle(v2.set(1, 0, 0), Math.PI / 2);
+      // (`m`: a solid blade of its colour and no haze about it, its leading edge tipped up so that whoever threw it sees
+      // the breadth of it from behind.)
+      q2.setFromAxisAngle(v2.set(1, 0, 0), Math.PI / 2 - pr.m * 0.7);
       q1.multiply(q2);
       q1.multiply(q2.setFromAxisAngle(v2.set(0, 1, 0), pr.h * Math.PI * 0.5));
       for (const m of [moon, glow]) {
@@ -266,8 +268,16 @@ function crescent(lent: Lent): Look {
       mat.color.set(pr.color).lerp(WHITE, 0.7);
       mat.opacity = pr.a * 0.95;
       edge.color.set(pr.color);
-      edge.opacity = pr.a * 0.55;
-      wash.show('light', pr.x, pr.y, pr.z, pr.r * 1.8, pr.color, pr.a * 0.45, camera, { hot: 0.4 });
+      edge.opacity = pr.a * (pr.m > 0 ? 0.95 : 0.55);
+      const solid = pr.m > 0 ? THREE.NormalBlending : THREE.AdditiveBlending;
+      if (edge.blending !== solid) edge.blending = solid;
+      // (Then the white heart goes over the red, narrower.)
+      glow.renderOrder = pr.m > 0 ? 3 : 5;
+      if (pr.m > 0) {
+        glow.scale.multiplyScalar(1.12);
+        mat.color.set(pr.color).lerp(WHITE, 0.85);
+      }
+      wash.show('light', pr.x, pr.y, pr.z, pr.r * 1.8, pr.color, pr.a * 0.45 * (1 - pr.m), camera, { hot: 0.4 });
     },
   };
 }

@@ -97,6 +97,42 @@ describe('special moves', () => {
     expect(sim.player.surge).toBe(0);
   });
 
+  // Rend Reality: with the Demon Sword the souls go into the blade, and its swings hurl slices while they last.
+  it.each([['demonblade', true], ['manasword', false]] as [StaffId, boolean][])('Rend Reality with %s: souls in the blade: %s', (staff, fed) => {
+    const { sim, foes } = crowd(4);
+    const l: Loadout = { ...withStaff(staff), spells: ['riftrend', 'frostnova', 'spark'] };
+    // (Out in the open field, clear of the camps.)
+    Object.assign(sim.player, { x: 0, z: 30, y: sim.arena.heightAt(0, 30), mana: 1e6 });
+    foes.forEach((u, i) => Object.assign(u, { x: (i - 1) * 1.5, z: 20, y: sim.arena.heightAt(0, 20), hp: 1e6, maxHp: 1e6 }));
+    const input = makeInput();
+    input.spells[0] = true;
+    step(sim, input, stats, l, 1 / 30);
+    expect(sim.cut?.id).toBe('riftrend');
+    for (let i = 0; i < 1200 && sim.cut; i++) step(sim, makeInput(), stats, l, 1 / 30);
+    expect(sim.cut).toBeNull();
+    // Those who lived through it are back where they were taken from.
+    for (const u of foes) {
+      expect(Math.hypot(u.x - 0, u.z - 20)).toBeLessThan(6);
+      expect(u.y - sim.arena.heightAt(u.x, u.z)).toBeLessThan(3);
+    }
+    expect(sim.player.souls > 0).toBe(fed);
+    // One swing at the first of a file of them, a tree in the way: through them all, and the tree.
+    sim.acts = [];
+    Object.assign(sim.player, { x: 0, z: 30, y: sim.arena.heightAt(0, 30), mana: 0, lit: fed ? sim.player.lit : true });
+    foes.forEach((u, i) => Object.assign(u, { x: 0, z: 23 - i * 4, y: sim.arena.heightAt(0, 23 - i * 4), air: 0, vy: 0, hp: 1e6, state: 'windup', timer: 999 }));
+    const tree: Obstacle = { kind: 'tree', x: 0, z: 21, r: 0.6, h: 5, rot: 0, s: 1, maxHp: 100, hp: 100 };
+    sim.arena.obstacles.push(tree);
+    const swing = makeInput();
+    swing.cast = true;
+    step(sim, swing, stats, l, 1 / 30);
+    for (let i = 0; i < 45; i++) step(sim, makeInput(), stats, l, 1 / 30);
+    expect(foes.every((u) => u.hp < 1e6 - stats.power * 4)).toBe(fed);
+    expect(!!tree.broken).toBe(fed);
+    // And they don't last for ever.
+    for (let i = 0; i < 480; i++) step(sim, makeInput(), stats, l, 1 / 30);
+    expect(sim.player.souls).toBe(0);
+  });
+
   // Where a great blow lands the ground is blown open and the cover round it comes down, even off where the foe stood.
   it.each([
     ['stoneheart', null, 8],

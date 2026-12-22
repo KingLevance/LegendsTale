@@ -30,6 +30,8 @@ export interface HudSnapshot {
   maxMana: number;
   /** How hard the weapon rings with the spells carried: 0 to 3. */
   resonance: number;
+  /** Seconds left of the souls in the Demon Sword (0: none). */
+  souls: number;
   shield: number;
   /** 0 ready .. 1 just used, per spell slot; and for blink. */
   spellCd: [number, number, number];
@@ -403,6 +405,7 @@ export class WorldRuntime {
       mana: Math.floor(p.mana),
       maxMana: this.stats.maxMana,
       resonance: this.stats.resonance,
+      souls: Math.ceil(p.souls),
       shield: Math.ceil(p.shield),
       spellCd: cd,
       spellReady: p.spellCd.map((c, i) => c === 0 && p.mana >= this.spellMana[i]) as [boolean, boolean, boolean],
