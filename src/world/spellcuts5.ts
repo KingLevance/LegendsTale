@@ -1,7 +1,7 @@
 /* Pyre Beast and Hundredfold Palms, each cut to the timing, choreography and camera of its reference clip, with this
    game's own characters, creatures and effects. */
 import { act, apart,
-  beside, beats, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, up, vx, vz, X, Z } from './cutaway';
+  bareHands, beside, beats, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, up, vx, vz, X, Z } from './cutaway';
 import { boom, defineMove, gather, hitFx, setBlast, shock, wham } from './moves';
 import { fires, floor } from './spells';
 
@@ -323,6 +323,7 @@ function hundredpalms() {
   const t = st.t;
   c.color = PALM;
   c.core = PALM_CORE;
+  bareHands(); // (fought with the palms: the weapon is put away for it)
   const H1 = 0.25; // in at a rush
   const H2 = 0.75; // the first palm
   const H3 = 1.0; // two, four

@@ -16,3 +16,7 @@ The animations (`anims.glb`, one library shared by every character) are from the
 arrow, spear, halberd, daggers, hammers) are from **KayKit Fantasy Weapons Bits** by Kay Lousberg, CC0 1.0 (part of
 "The Complete KayKit Collection"). Both are packed by `scripts/pack-models.mjs`, which says what is kept and changed
 (clips cut down to the body's bones, textures converted to JPEG).
+
+## Icons
+
+The glyphs on the game's icon badges (`assets/icons`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite and the other contributors listed at https://github.com/game-icons/icons, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Coloured and set in badges by `scripts/make-icons.cjs`; which glyph each icon uses is in `scripts/icon-glyphs.json`.

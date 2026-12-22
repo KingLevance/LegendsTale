@@ -237,6 +237,8 @@ export interface Cut {
    *  blazing (0..1). */
   lift: number;
   hidden: boolean;
+  /** The caster's weapon put away for now (a move fought with bare hands). */
+  bare: boolean;
   blaze: number;
   /** The caster tipped forward (`tilt`, radians: a whole turn is a somersault) and over to the side (`roll`), about
    *  their middle. */
@@ -407,6 +409,7 @@ export function runCut(sim: Sim, kit: CutKit, cues: Cue[], feel: Feel, def: CutD
   // Each frame starts from rest: the script says what is so now.
   c.scale = 0.04;
   c.hidden = false;
+  c.bare = false;
   c.lift = 0;
   c.tilt = c.roll = 0;
   c.star = -1;
@@ -564,6 +567,8 @@ export function tumble(tilt: number, roll = 0) {
 }
 /** Too fast to see. */
 export const vanish = () => (C.hidden = true);
+/** The weapon put away (say so every frame it should be): a move fought with bare hands. */
+export const bareHands = () => (C.bare = true);
 /** The shots are about this one: anyone else, caught in the move or not, is kept from standing in front of the lens. */
 export const solo = (v: CutVictim | undefined) => {
   if (v) C.star = v.u.uid;

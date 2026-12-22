@@ -296,7 +296,7 @@ const STAMP_RANGE = 40;
     `full` whole figures and `stamps` frozen copies at most; the `near` nearest figures move every frame and the rest
     every other one; the shadows are redrawn every `shadows` frames. */
 /** How strongly bright things glow, and how much darker the corners are (see post.ts). */
-const GLOW = 0.12;
+const GLOW = 0.07;
 const VIGNETTE = 0.16;
 const QUALITY = [
   { full: 10, stamps: 30, near: 4, shadows: 2 },
@@ -1812,7 +1812,7 @@ export class WorldScene {
       if (this.book) glows.push({ x: this.bookPos.x, y: this.bookPos.y, z: this.bookPos.z, color: this.bookGlow, power: 3 + hs.castGlow * 10, reach: 5 });
       else if (this.weapon === 'sword') {
         if (hs.blade > 0.05) glows.push({ x: p.x + Math.sin(p.yaw) * 0.6, y: p.y + 1.4, z: p.z + Math.cos(p.yaw) * 0.6, color: this.bladeColor, power: (5 + hs.swing * 8) * hs.blade, reach: 6 });
-      } else if (this.weaponShown) glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + hs.castGlow * 9, reach: 5 });
+      } else if (this.weaponShown && !sim.cut?.bare) glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + hs.castGlow * 9, reach: 5 });
     }
     if (this.beamGlow > 0.02) glows.push({ x: p.x, y: p.y + 2, z: p.z, color: '#c9a8ff', power: 30 * this.beamGlow, reach: 10 });
     const g = sim.gate;
@@ -1882,6 +1882,7 @@ export class WorldScene {
     const cut = sim.cut;
     const waiting = tr?.kind === 'drop' && tr.intro !== undefined && tr.intro < INTRO_TIME;
     h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden;
+    for (const arm of h.ch?.arms ?? []) arm.visible = !cut?.bare;
     h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0), p.z);
     // (Turning takes a moment, not a frame, unless a script or a journey has you.)
     if (cut || tr || Number.isNaN(hs.yaw)) hs.yaw = p.yaw;

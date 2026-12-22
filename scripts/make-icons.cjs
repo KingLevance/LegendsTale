@@ -130,19 +130,36 @@ const ICONS = {
   robes: ['life', `<path d="M36 10 L50 20 L64 10 L90 30 L78 46 L70 40 V90 H30 V40 L22 46 L10 30 Z"/><path d="M50 20 V90" stroke="#32b85a" stroke-width="4"/>`],
 };
 
-const svg = ([bg, glyph], id) => {
+/* The glyphs are game-icons.net's (CC BY 3.0: Lorc, Delapouite and the other contributors), picked per icon in
+   icon-glyphs.json; the hand-drawn shapes above only choose each badge's colours now. */
+const GLYPHS = require('./icon-glyphs.json').bodies;
+
+const svg = ([bg], id) => {
   const [a, b, c] = BG[bg];
-  return `<svg xmlns="http://www.w3.org/2000/svg" id="${id}" viewBox="0 0 128 128" width="192" height="192">
+  const body = GLYPHS[id].replace(/fill="currentColor"/g, '');
+  return `<svg xmlns="http://www.w3.org/2000/svg" id="${id}" viewBox="0 0 128 128" width="144" height="144">
   <defs>
-    <radialGradient id="g${id}" cx="38%" cy="28%" r="85%"><stop offset="0" stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></radialGradient>
-    <linearGradient id="s${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <filter id="f${id}" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="${c}" flood-opacity=".9"/></filter>
+    <radialGradient id="g${id}" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="${b}"/><stop offset=".7" stop-color="${c}"/><stop offset="1" stop-color="#05030a"/></radialGradient>
+    <radialGradient id="l${id}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${a}" stop-opacity=".75"/><stop offset=".55" stop-color="${b}" stop-opacity=".25"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="r${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3d0"/><stop offset=".35" stop-color="#c8a060"/><stop offset=".7" stop-color="#6a4a22"/><stop offset="1" stop-color="#e8c888"/></linearGradient>
+    <linearGradient id="i${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#fffaf0"/><stop offset="1" stop-color="${a}"/></linearGradient>
+    <linearGradient id="s${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="f${id}" x="-20%" y="-20%" width="140%" height="140%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="14" result="thick"/>
+      <feFlood flood-color="${c}"/><feComposite in2="thick" operator="in" result="edge"/>
+      <feGaussianBlur in="thick" stdDeviation="22" result="blur"/>
+      <feFlood flood-color="${a}" flood-opacity=".8"/><feComposite in2="blur" operator="in" result="glow"/>
+      <feMerge><feMergeNode in="glow"/><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
-  <circle cx="64" cy="64" r="62" fill="${c}"/>
-  <circle cx="64" cy="64" r="58" fill="url(#g${id})"/>
-  <ellipse cx="64" cy="36" rx="46" ry="26" fill="url(#s${id})"/>
-  <g transform="translate(22 22) scale(.84)" fill="#fff" filter="url(#f${id})">${glyph}</g>
-  <circle cx="64" cy="64" r="60" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
+  <circle cx="64" cy="64" r="63" fill="#140c06"/>
+  <circle cx="64" cy="64" r="61" fill="url(#r${id})"/>
+  <circle cx="64" cy="64" r="56" fill="#1a1008"/>
+  <circle cx="64" cy="64" r="55" fill="url(#g${id})"/>
+  <circle cx="64" cy="64" r="44" fill="url(#l${id})"/>
+  <g transform="translate(23 23) scale(.16)" fill="url(#i${id})" filter="url(#f${id})">${body}</g>
+  <path d="M14 58 A50 50 0 0 1 114 58 A60 34 0 0 0 14 58 Z" fill="url(#s${id})"/>
+  <circle cx="64" cy="64" r="55.5" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="2"/>
 </svg>`;
 };
 
