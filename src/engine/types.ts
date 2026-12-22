@@ -185,6 +185,8 @@ export interface Appearance {
   robeColor: string | null;
   hatColor: string | null;
   capeColor: string | null;
+  /** The mage's skin (null: as the figures come). */
+  skin: string | null;
   outfit: OutfitId;
   /** Which hat, when one is shown (missing from older saves: the outfit's own). */
   headwear: HatId;

@@ -1,10 +1,10 @@
 /* The wardrobe: everything about your mage in one place, while they stand facing you on the left of the screen. Pick a
    weapon, a robe and your three spells (while gear is free, anything in the shops can be put straight on), and choose
-   how you look: an outfit, a hat to go with it, cape and weapon shown or hidden, and dyes for the robe, hat and cape. */
+   how you look: an outfit, a hat to go with it, your skin, cape and weapon shown or hidden, and dyes for the robe, hat and cape. */
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DYES, ELEMENT_COLOR, FREE_GEAR, HATS, OUTFITS, ROBES, SPELLS, STAFFS } from '../engine/content';
+import { BARE_FACED, DYES, ELEMENT_COLOR, FREE_GEAR, HATS, OUTFITS, ROBES, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
 import { appearanceOf, battleStats, resonanceNote, resonanceOf } from '../engine/game';
 import type { Action, Appearance, GameState, SpellId, WeaponKind } from '../engine/types';
 import { Icon } from '../ui/Icon';
@@ -164,6 +164,14 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
         {tab === 'look' && (
           <>
             <Text style={styles.muted}>Only for looks: hidden gear still does its job.</Text>
+            <Text style={styles.section}>Skin</Text>
+            <View style={styles.dyes}>
+              {SKIN_TONES.map((s) => {
+                const on = (look.skin ?? null) === (s.own ? null : s.color);
+                return <Pressable key={s.color} onPress={() => style({ skin: s.own ? null : s.color })} style={[styles.dye, { backgroundColor: s.color }, on && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={`Skin: ${s.name}`} accessibilityState={{ selected: on }} />;
+              })}
+            </View>
+            {!BARE_FACED.includes(look.outfit) && <Text style={styles.muted}>This outfit covers you up: your skin shows on the ones with a bare face.</Text>}
             <Text style={styles.section}>Hat</Text>
             <View style={styles.hats}>
               <Pick label="None" on={!look.hat} onPress={() => style({ hat: false })} />

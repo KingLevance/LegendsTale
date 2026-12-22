@@ -83,6 +83,19 @@ const DYE_AREAS: Partial<Record<ModelName, [number, number, number, number][]>> 
   ],
 };
 
+/** Where the bare skin is, in the textures of those that show any (a mage's hands are a swatch apart from the face). */
+const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>> = {
+  mage: [
+    [0, 0, 0.125, 0.25],
+    [0.875, 0.5, 1, 0.75],
+  ],
+  knight: [[0, 0, 0.125, 0.25]],
+  barbarian: [[0, 0, 0.125, 0.25]],
+  rogueHooded: [[0, 0, 0.125, 0.25]],
+  rogue: [[0, 0, 0.125, 0.25]],
+  ranger: [[0, 0, 0.125, 0.25]],
+};
+
 // ---------------------------------------------------------------------------------------------------------------
 // Getting a model ready, once: body parts merged into one mesh, clips split into upper and lower halves.
 
@@ -235,7 +248,7 @@ function mergeSkinnedParts(scene: THREE.Group, keep: RegExp | null) {
 // ---------------------------------------------------------------------------------------------------------------
 // Materials
 
-function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][]): THREE.MeshPhongMaterial {
+function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][], skin?: string, bare?: [number, number, number, number][]): THREE.MeshPhongMaterial {
   const s = src as THREE.MeshStandardMaterial;
   const glowing = /glow/i.test(s.name);
   const mat = new THREE.MeshPhongMaterial({
@@ -248,31 +261,46 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
     emissiveIntensity: glowing ? 1.2 : 0,
   });
   plastic(mat);
-  if (dye && areas?.length && s.map) {
+  const cloth = !!(dye && areas?.length && s.map);
+  const tone = !!(skin && bare?.length && s.map);
+  if (cloth || tone) {
     const gloss = mat.onBeforeCompile;
-    // Recolour the cloth swatches, keeping their light-to-dark shading.
-    const rects = [0, 1, 2, 3].map((i) => new THREE.Vector4(...(areas[i] ?? [-1, -1, -1, -1])));
-    const uDye = { value: new THREE.Color(dye) };
-    const uRects = { value: rects };
+    // Recolour the cloth swatches, keeping their light-to-dark shading; and the skin, which is given as it should look
+    // at the middle of its own (so it keeps its warmer shadows, but not its colour).
+    const rects = (from: [number, number, number, number][] | undefined, n: number) => Array.from({ length: n }, (_, i) => new THREE.Vector4(...(from?.[i] ?? [-1, -1, -1, -1])));
+    const uDye = { value: new THREE.Color(dye ?? '#ffffff') };
+    const uRects = { value: rects(cloth ? areas : undefined, 4) };
+    // (Lifted, the dark ones most: what light there is on a face takes them darker than they were chosen, and the eyes
+    // and the lines of the face are lost in them.)
+    const lifted = new THREE.Color(skin ?? '#ffffff');
+    lifted.setRGB(Math.pow(lifted.r, 0.72), Math.pow(lifted.g, 0.74), Math.pow(lifted.b, 0.76));
+    const uSkin = { value: lifted };
+    const uBare = { value: rects(bare, 2) };
     mat.onBeforeCompile = (shader, renderer) => {
       gloss.call(mat, shader, renderer);
       shader.uniforms.uDye = uDye;
       shader.uniforms.uRects = uRects;
-      shader.fragmentShader = 'uniform vec3 uDye;\nuniform vec4 uRects[4];\n' + shader.fragmentShader.replace(
+      if (tone) {
+        shader.uniforms.uSkin = uSkin;
+        shader.uniforms.uBare = uBare;
+      }
+      shader.fragmentShader = `uniform vec3 uDye;
+uniform vec4 uRects[4];
+${tone ? 'uniform vec3 uSkin;\nuniform vec4 uBare[2];' : ''}
+float within(vec4 r, vec2 p) { return step(r.x, p.x) * step(p.x, r.z) * step(r.y, p.y) * step(p.y, r.w); }
+` + shader.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
   {
     float inDye = 0.0;
-    for (int i = 0; i < 4; i++) {
-      vec4 r = uRects[i];
-      inDye = max(inDye, step(r.x, vMapUv.x) * step(vMapUv.x, r.z) * step(r.y, vMapUv.y) * step(vMapUv.y, r.w));
-    }
+    for (int i = 0; i < 4; i++) inDye = max(inDye, within(uRects[i], vMapUv));
     float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+    ${tone ? 'float inSkin = max(within(uBare[0], vMapUv), within(uBare[1], vMapUv));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * clamp(lum / 0.587, 0.6, 1.3), inSkin);' : ''}
     diffuseColor.rgb = mix(diffuseColor.rgb, uDye * clamp(lum * 2.6 + 0.16, 0.0, 1.25), inDye);
   }`,
       );
     };
-    mat.customProgramCacheKey = () => 'legendstale-plastic-dye';
+    mat.customProgramCacheKey = () => (tone ? 'legendstale-plastic-dye-skin' : 'legendstale-plastic-dye');
   }
   return mat;
 }
@@ -401,6 +429,8 @@ export interface CharacterOpts {
   cape?: boolean;
   hatDye?: string;
   capeDye?: string;
+  /** The hero's skin (as the figure comes, if not given). */
+  skin?: string;
   /** The hero only: wear another figure altogether (a knight's plate, a skeleton's bones) in place of the mage's. */
   outfit?: ModelName;
   /** The hero only: in place of the outfit's own hat, the one off this figure's head, or one made here. */
@@ -563,7 +593,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       mat = plasticFrom(src, own, cape ? WHOLE : areas);
       flash.push(mat);
     } else if (!mat) {
-      mat = plasticFrom(src, opts.dye, areas);
+      mat = plasticFrom(src, opts.dye, areas, opts.skin, SKIN_AREAS[name]);
       mats.set(src, mat);
       if (!/glow/i.test(src.name)) flash.push(mat);
     }

@@ -12,6 +12,20 @@ export const OPEN_CONTRACTS = true;
     false for the meter to fill only from the fighting, from empty. */
 export const SPECIALS_READY = true;
 
+/** Skin tones, light to dark (null: the figures' own). They show on the outfits that leave a face bare. */
+export const SKIN_TONES: { name: string; color: string; own?: true }[] = [
+  { name: 'Porcelain', color: '#f8d8c4' },
+  { name: 'Fair', color: '#f4b993', own: true },
+  { name: 'Golden', color: '#dda36c' },
+  { name: 'Tan', color: '#c2855a' },
+  { name: 'Bronze', color: '#a2683f' },
+  { name: 'Brown', color: '#7f4d2f' },
+  { name: 'Deep brown', color: '#5f3722' },
+  { name: 'Ebony', color: '#432619' },
+];
+/** The outfits with a bare face. */
+export const BARE_FACED: readonly OutfitId[] = ['wizard', 'knight', 'ranger', 'wildheart', 'duelist', 'wayfarer'];
+
 /** Dyes for the wardrobe: any of these for the robe or the hat. */
 export const DYES: { name: string; color: string }[] = [
   { name: 'Midnight', color: '#2b3a8c' },

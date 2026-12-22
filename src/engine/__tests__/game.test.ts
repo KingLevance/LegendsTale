@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { CONTRACT_BY_ID, CONTRACTS, DYES, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SPELLS, STAFFS } from '../content';
+import { CONTRACT_BY_ID, CONTRACTS, DYES, SKIN_TONES, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SPELLS, STAFFS } from '../content';
 import { appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, rankOf, reduce, resonanceOf, robeColorOf } from '../game';
 import { deserialize, serialize } from '../saveFormat';
 import type { GameState } from '../types';
@@ -35,7 +35,10 @@ describe('game rules', () => {
     let s = reduce(fresh, { type: 'setAppearance', appearance: { hat: false, robeColor: DYES[0].color } });
     s = reduce(s, { type: 'setAppearance', appearance: { weapon: false, hatColor: DYES[4].color } });
     s = reduce(s, { type: 'setAppearance', appearance: { capeColor: DYES[2].color } });
-    expect(appearanceOf(s.hero)).toEqual({ hat: false, cape: true, weapon: false, robeColor: DYES[0].color, hatColor: DYES[4].color, capeColor: DYES[2].color, outfit: 'wizard', headwear: 'own' });
+    expect(appearanceOf(s.hero)).toEqual({ hat: false, cape: true, weapon: false, robeColor: DYES[0].color, hatColor: DYES[4].color, capeColor: DYES[2].color, skin: null, outfit: 'wizard', headwear: 'own' });
+    // A skin tone is kept through a save, and changes nothing else.
+    const deep = reduce(s, { type: 'setAppearance', appearance: { skin: SKIN_TONES[6].color } });
+    expect(appearanceOf(deserialize(serialize(deep))!.hero)).toEqual({ ...appearanceOf(s.hero), skin: SKIN_TONES[6].color });
     // An outfit is only a look: the same mage underneath.
     expect(battleStats(reduce(s, { type: 'setAppearance', appearance: { outfit: 'knight' } }).hero)).toEqual(battleStats(s.hero));
     // A wardrobe saved before capes could be dyed keeps the cape in the robe's colour.

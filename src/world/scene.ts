@@ -785,7 +785,7 @@ export class WorldScene {
     this.weaponShown = shown;
     if (gear.color) this.bladeColor.set(gear.color);
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
-    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) }, () => wizardRig(this.geo, look.robe, look.orb));
+    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, skin: app?.skin ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) }, () => wizardRig(this.geo, look.robe, look.orb, app?.skin ?? undefined));
     this.heroHead = undefined;
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
     this.book = null;
