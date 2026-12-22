@@ -2036,7 +2036,8 @@ export class WorldScene {
       if (this.resonance > 0 && dt > 0 && !down && !cut?.bare) this.resonate(dt, h.root.position.x, h.root.position.y, h.root.position.z, ch.busy());
       // A scythe burns: flame licking up off the blade, more of it while it's being swung.
       if (ch.aura && dt > 0 && !down && !cut?.bare) {
-        const hot = ch.busy() ? 34 : 17;
+        // (In a cinematic's close shots a full fire of it would hide whoever holds it: as much as the move asks for.)
+        const hot = (ch.busy() ? 34 : 17) * (cut ? 0.12 + 0.88 * cut.blaze : 1);
         for (const at of ch.aura) {
           if (Math.random() > dt * hot) continue;
           at.getWorldPosition(this.tmp);

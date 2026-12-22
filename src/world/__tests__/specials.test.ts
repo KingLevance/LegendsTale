@@ -91,10 +91,24 @@ describe('special moves', () => {
     expect(fellEarly).toBe(false);
     expect(hurt).toBe(0);
     expect(cut.total).toBe(true);
-    expect(cut.victims.length).toBe(4);
+    expect(cut.victims.length).toBe(cutDef(id)!.duel ? 1 : 4);
     // Each one caught took about what the move is worth (chips and the finisher together).
     for (const v of cut.victims) expect(v.dealt / v.full).toBeGreaterThan(0.95);
     expect(sim.player.surge).toBe(0);
+  });
+
+  it.each([['soldier', false], ['warlord', true]] as [string, boolean][])('Crimson Requiem is a duel (%s): one foe takes it all, three times over, and nobody else is touched', (_, great) => {
+    const { sim, foes } = crowd(4);
+    for (const u of foes) u.hp = 1e5;
+    const l = withStaff('reaper');
+    if (great) for (const u of foes) u.def = { ...u.def, kind: 'boss', scale: 2.4 };
+    const { cut } = play(sim, l, foes);
+    const mark = cut.victims[0].u;
+    expect(1e5 - mark.hp).toBeGreaterThan(stats.power * 24 * 3);
+    for (const u of foes) if (u !== mark) expect(u.hp).toBe(1e5);
+    // Whoever it was, they're back on the ground (or on the way down), not left hanging in the sky.
+    for (let i = 0; i < 90; i++) step(sim, makeInput(), stats, l, 1 / 30);
+    expect(mark.y - sim.arena.heightAt(mark.x, mark.z)).toBeLessThan(1);
   });
 
   // Rend Reality: with the Demon Sword the souls go into the blade, and its swings hurl slices while they last.

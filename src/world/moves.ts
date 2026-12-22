@@ -199,6 +199,11 @@ export const setBlast = (id: string, r: number) => {
   const d = cutDef(id);
   if (d) d.blast = r;
 };
+/** Make a move a duel: against one, and only that one. */
+export const setDuel = (id: string) => {
+  const d = cutDef(id);
+  if (d) d.duel = true;
+};
 export const defineMove = (id: string, name: string, run: () => void, dur: number, reach = 16, area = 6.5, worth = 24, around = false, speed = 1) => defineCut(id, { name, run, dur, reach, area, worth, around, speed });
 
 // ---------------------------------------------------------------------------------------------------------------------

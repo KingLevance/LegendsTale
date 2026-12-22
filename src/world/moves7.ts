@@ -1,8 +1,8 @@
 /* The scythe's Crimson Requiem and the Demon Sword's three moves (Blood Eclipse, Rend Reality, Heavenbreak), each a
    scene of this game's own making with the caster in it throughout. See moves.ts for how a move reads. */
 import { act, apart, actOn, bladeTip, showAll,
-  beside, AX, AZ, beats, blaze, bolt, bonus, impact, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, streak, stand, tap, tumble, up, vx, vz, X, Z } from './cutaway';
-import { defineMove, gather, gy, hitFx, shock, wham } from './moves';
+  AX, AZ, beats, blaze, bolt, bonus, impact, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, streak, stand, tumble, up, vx, vz, X, Z } from './cutaway';
+import { defineMove, gather, gy, hitFx, setBlast, setDuel, shock, wham } from './moves';
 import { floor } from './spells';
 import { SLICES_PER_SOUL } from './soulblade';
 
@@ -26,8 +26,8 @@ const petals = (x: number, y: number, z: number, n: number, speed: number, life 
  * and a shaft of light from the sky takes them up; the reaper goes after them, turning in the air, then drops back and
  * sends a storm of cuts up into the sky until they break. A walk away, and a last look with a pillar of red behind.
  *
- * It's fought against one, and everyone caught pays for it: the first sweep cuts them all, and leaves each tied to the
- * one it's fought against by a thread of blood. Every cut from then on goes down the threads and opens on all of them.
+ * It's a duel: fought against one, felt by one, and worth three times what the others are to each they catch. The great
+ * go up into the sky with the rest, and come down harder.
  */
 function harvest() {
   const c = st.c;
@@ -59,10 +59,14 @@ function harvest() {
   const fx = f0 ? f0.hx : c.ax;
   const fz = f0 ? f0.hz : c.az;
   const gf = ground(fx, fz);
-  const aX = fx - sx * 1.7; // where the dash ends
-  const aZ = fz - cz * 1.7;
-  const bX = fx + sx * 1.9; // the far side
-  const bZ = fz + cz * 1.9;
+  // (Against the great, everything stands further off, and lands higher up.)
+  const size = f0?.u.def.scale ?? 1;
+  const L = 1 + Math.max(0, size - 1.4) * 0.6;
+  const M = 0.9 * (size > 1.4 ? size : 1);
+  const aX = fx - sx * 1.7 * L; // where the dash ends
+  const aZ = fz - cz * 1.7 * L;
+  const bX = fx + sx * 1.9 * L; // the far side
+  const bZ = fz + cz * 1.9 * L;
   const a0 = Math.atan2(aX - fx, aZ - fz);
   // How high the foe is.
   const fy =
@@ -80,8 +84,8 @@ function harvest() {
     : 0.7,
     t >= H10 && t < H16 ? '#05081a' : WINE,
   );
-  if (t > 0.25 && t < c.dur - 0.4) apart();
-  blaze(1);
+  if (t > 0.25 && t < c.dur - 0.06) apart();
+  blaze(t < H16 ? 1 : 1 - seg(H16, H17));
   slow(t < H16 ? 0.03 : lerp(0.12, 0.6, seg(H16 + 0.3, c.dur)));
 
   // Where the reaper is.
@@ -90,7 +94,7 @@ function harvest() {
   else if (t < H3) stand(aX, aZ, c.yaw);
   else if (t < H3 + 0.34) {
     ang = a0 + TAU * sm(seg(H3, H3 + 0.34));
-    stand(fx + Math.sin(ang) * 1.7, fz + Math.cos(ang) * 1.7, ang + Math.PI);
+    stand(fx + Math.sin(ang) * 1.7 * L, fz + Math.cos(ang) * 1.7 * L, ang + Math.PI);
   } else if (t < H6) stand(aX, aZ, c.yaw);
   else if (t < H6 + 0.2) {
     const k = easeOut(seg(H6, H6 + 0.2));
@@ -98,11 +102,11 @@ function harvest() {
   } else if (t < H12) stand(bX, bZ, t < H6 + 0.3 ? c.yaw : c.yaw + Math.PI);
   else if (t < H14) {
     const k = easeOut(seg(H12, H12 + 0.55));
-    stand(lerp(bX, fx + sx * 1.3, k), lerp(bZ, fz + cz * 1.3, k), c.yaw + Math.PI, Math.max(0, fly - 1.2) * k);
+    stand(lerp(bX, fx + sx * 1.3 * L, k), lerp(bZ, fz + cz * 1.3 * L, k), c.yaw + Math.PI, Math.max(0, fly - 2.1 + M) * k);
     if (t > H13) tumble(easeIn(seg(H13, H14)) * TAU * 3);
   } else if (t < H17) {
     const k = easeIn(seg(H14, H14 + 0.14));
-    stand(lerp(fx + sx * 1.3, bX, k), lerp(fz + cz * 1.3, bZ, k), c.yaw + Math.PI, (fly - 1.2) * (1 - k));
+    stand(lerp(fx + sx * 1.3 * L, bX, k), lerp(fz + cz * 1.3 * L, bZ, k), c.yaw + Math.PI, (fly - 2.1 + M) * (1 - k));
   } else {
     const w = 1.3 * Math.min(t, H18) - 1.3 * H17;
     stand(bX + sx * w, bZ + cz * w, c.yaw);
@@ -111,82 +115,34 @@ function harvest() {
   const pz = st.p.z;
   const g = ground(px, pz);
 
-  // The foe, and the rest of those caught.
-  each((v, i) => {
+  // The foe.
+  const FALL = H16 + 0.6; // (one of the great comes down here, well behind the reaper's back)
+  each((v) => {
     // (Struck this often, the flash of each blow would keep them white all through it.)
     v.u.flash = Math.min(v.u.flash, 0.04);
-    if (t >= H16) return;
-    if (i === 0) {
-      const jolt = t > H15 ? (rnd(Math.floor(t * 20), 4) - 0.5) * 0.3 : 0;
-      hold(v, fx + jolt, fy, fz, t > 0.45 && t < H2, t > H2 ? 0.6 + (t > H13 ? 3 : 0) : 0);
-    } else {
-      // The rest: thrown back by the first sweep to the ends of their threads, in a wide arc beyond the two of them, so
-      // the fight has the middle to itself. Up in the air the arc is on the far side from the lens there.
-      beside(v, fx, fy, fz, 3);
-      if (v.big) return;
-      const many = c.victims.length - 1;
-      const across = many < 2 ? 0.6 : lerp(-1, 1, (i - 1) / (many - 1));
-      const a = lerp(0, -Math.PI / 2, sm(seg(H9, H12))) + across * Math.min(1.25, 0.45 + 0.2 * many);
-      const r = i % 2 ? 6 : 7.4;
-      const k = easeOut(seg(0.45, 0.85));
-      const x = lerp(v.x, fx + (cz * Math.sin(a) + sx * Math.cos(a)) * r, k);
-      const z = lerp(v.z, fz + (-sx * Math.sin(a) + cz * Math.cos(a)) * r, k);
-      const y = lerp(ground(x, z), gf, seg(H9, H11)) + fy - gf + 0.6 * Math.sin(k * Math.PI) + (0.8 + (i % 3) * 0.7) * easeOut(seg(H9, H9 + 0.3));
-      hold(v, x, y, z, false, t < H9 ? 0 : 0.5 + i * 0.2);
-      v.u.yaw = Math.atan2(fx - x, fz - z);
+    if (t >= H16 && (!v.big || t > FALL + 0.1)) return;
+    const k = seg(H16, FALL);
+    const jolt = t > H15 && t < H16 ? (rnd(Math.floor(t * 20), 4) - 0.5) * 0.3 : 0;
+    const x = fx + jolt - sx * 9 * k;
+    const z = fz - cz * 9 * k;
+    const y = Math.max(ground(x, z), fy - (fy - ground(x, z)) * easeIn(k));
+    hold(v, x, y, z, t > 0.45 && t < H2, v.big ? 0 : t > H2 ? 0.6 + (t > H13 ? 3 : 0) : 0);
+    if (v.big) Object.assign(v, { held: t < FALL, flat: false, x, y, z });
+    if (v.big && on(FALL)) {
+      v.u.y = ground(x, z);
+      shock(x, z, 12, 0.5, 0, CRIMSON, 'ring');
+      shake(1);
+      sound('slam', x, z, 130, 1);
     }
   });
-  // (What the rest feel of each cut: with what's kept for the end, they come to what the move is worth and no more.)
-  const ECHO = 0.6;
   const hitFoe = (k: number, size = 2) => {
     if (f0) chip(f0, k);
-    each((v, i) => {
-      if (i === 0) return;
-      tap(v, k * ECHO);
-      const x = vx(v);
-      const y = midY(v);
-      const z = vz(v);
-      const turn = rnd(i, Math.floor(t * 50)) * TAU;
-      card({ tile: 'crescent', x, y, z, size: 1.9 * v.u.def.scale, grow: 1.3, life: 0.24, hot: 0.7, color: '#ff2a48', body: 0.6, rot: turn });
-      card({ tile: 'flare', x, y, z, size: 0.9, life: 0.1, hot: 0.5, color: CRIMSON, alpha: 0.7 });
-      petals(x, y, z, 5, 5, 0.7);
-      // (And the cut seen going down the thread to them.)
-      const s = 0.1;
-      card({ tile: 'light', x: fx, y: fy + 0.9, z: fz, size: 0.8, life: s, hot: 0.9, color: CRIMSON_CORE, vx: (x - fx) / s, vy: (y - fy - 0.9) / s, vz: (z - fz) / s });
-    });
-    hitFx(fx, fy + 0.8, fz, size, CRIMSON_CORE);
-    petals(fx, fy + 0.8, fz, 18, 8);
+    hitFx(fx, fy + M, fz, size, CRIMSON_CORE);
+    petals(fx, fy + M, fz, 18, 8);
     sound('hit', fx, fz, 100, 1);
   };
 
-  // The threads: from the first sweep until they break. They swell with every cut.
-  const T_TIE = 0.45;
-  if (f0 && t > T_TIE && t < H16) {
-    let pulse = 0;
-    for (const h of [T_TIE, H2, H3 + 0.17, H4, H4 + 0.13, H5, H6, H7, H9, H11, H13 + 0.15, H13 + 0.35, H13 + 0.55, H15]) if (t >= h) pulse = Math.max(pulse, Math.exp(-(t - h) * 7));
-    if (t > H15) pulse = Math.max(pulse, 0.55 + 0.45 * Math.sin(t * 58));
-    each((v, i) => {
-      if (i === 0 || i > 11) return;
-      const out = easeOut(seg(T_TIE, T_TIE + 0.16));
-      const x = vx(f0);
-      const y = midY(f0);
-      const z = vz(f0);
-      const w = propTo(15 + i, 'wire', x, y, z, lerp(x, vx(v), out), lerp(y, midY(v), out), lerp(z, vz(v), out), 0.2 + 0.1 * pulse, 1, '#ff1030');
-      w.h = 0;
-      w.k = 0.1 + 0.3 * pulse;
-      w.m = 0.7;
-      w.nx = i;
-      w.nz = 1;
-    });
-  }
-  // (They snap, and all of them break at once.)
-  if (on(H16)) each((v, i) => {
-    if (i === 0) return;
-    for (let j = 1; j < 5; j++) sparks(lerp(fx, vx(v), j / 5), lerp(fy + 0.9, midY(v), j / 5), lerp(fz, vz(v), j / 5), 5, 4, { life: 0.7, size: 0.16, color: CRIMSON_CORE, fadeTo: CRIMSON, gravity: 4, drag: 1.5 });
-    card({ tile: 'burst', x: vx(v), y: midY(v), z: vz(v), size: 4, grow: 1.6, life: 0.35, hot: 1, color: CRIMSON, rot: rnd(i, 77) * TAU });
-    petals(vx(v), midY(v), vz(v), 24, 8, 1.6);
-  });
-
+  const T_FIRST = 0.45;
   // A pillar of red far off behind them; behind the reaper at the end.
   if (t < H8) prop(15, 'pillar', AX(30), ground(AX(30), AZ(30)), AZ(30), 4, 0.6, CRIMSON).h = 60;
   else if (t > H18) prop(15, 'pillar', px - sx * 14, ground(px - sx * 14, pz - cz * 14), pz - cz * 14, 3.5, 0.75 * seg(H18, H18 + 0.3), CRIMSON).h = 60;
@@ -203,9 +159,7 @@ function harvest() {
     sound('swing_heavy', aX, aZ, 100, 1);
   }
   if (t > 0.3 && t < H1 + 0.5) ribbon(3, aX, gf + 0.45, aZ, aX + sx * 2.1, gf + 0.45, aZ + cz * 2.1, -3.6 * easeOut(seg(0.3, 0.45)), 0.55, 1 - seg(H1, H1 + 0.5), CRIMSON_CORE);
-  // (Wide enough to take in everyone there.)
-  if (t > 0.36 && t < H1 + 0.4) ribbon(27, fx, gf + 0.55, fz, fx + sx * 3.4, gf + 0.55, fz + cz * 3.4, -TAU * 0.93 * easeOut(seg(0.36, 0.5)), 0.5, 0.9 * (1 - seg(H1 - 0.05, H1 + 0.4)), CRIMSON_CORE);
-  if (on(T_TIE)) hitFoe(0.05);
+  if (on(T_FIRST)) hitFoe(0.05);
   // Straight on: the scythe twirled round once to wind up the next cut, petals turning off it (no dead stop).
   if (on(H1)) {
     act('2H_Melee_Attack_Spin', H2 - H1, true);
@@ -231,8 +185,8 @@ function harvest() {
   }
   if (t > H3 && t < H4 + 0.4) {
     const run = Math.min(TAU * 0.96, (t < H3 + 0.34 ? ang : a0 + TAU) - a0);
-    const hx = fx + Math.sin(a0 + run) * 1.9;
-    const hz = fz + Math.cos(a0 + run) * 1.9;
+    const hx = fx + Math.sin(a0 + run) * 1.9 * L;
+    const hz = fz + Math.cos(a0 + run) * 1.9 * L;
     ribbon(5, fx, gf + 1.1, fz, hx, gf + 1.1, hz, run, 0.55, 1 - seg(H4, H4 + 0.4), CRIMSON);
   }
   if (on(H3 + 0.17)) hitFoe(0.05);
@@ -265,7 +219,7 @@ function harvest() {
   // The cross, on the way back.
   if (on(H7)) {
     act('2H_Melee_Attack_Chop', 0.4, true);
-    const y = fy + 0.9;
+    const y = fy + M;
     streak(fx - cz * 2.6, y + 2, fz + sx * 2.6, fx + cz * 2.6, y - 2, fz - sx * 2.6, 0.35, 0.6, CRIMSON_CORE);
     streak(fx + cz * 2.6, y + 2, fz - sx * 2.6, fx - cz * 2.6, y - 2, fz + sx * 2.6, 0.35, 0.6, CRIMSON_CORE);
     card({ tile: 'cross', x: fx, y, z: fz, size: 6, life: 0.4, hot: 1, color: CRIMSON_CORE });
@@ -276,8 +230,8 @@ function harvest() {
   }
   // Red gathers on them, and bursts.
   if (t > H8 && t < H9) {
-    prop(7, 'void', fx, fy + 0.9, fz, 0.3 + 0.8 * seg(H8, H9), 1);
-    if (Math.floor(t * 30) % 3 === 0) gather(fx, fy + 0.9, fz, 3, 10, 0.3, Math.floor(t * 30), CRIMSON);
+    prop(7, 'void', fx, fy + M, fz, 0.3 + 0.8 * seg(H8, H9), 1);
+    if (Math.floor(t * 30) % 3 === 0) gather(fx, fy + M, fz, 3, 10, 0.3, Math.floor(t * 30), CRIMSON);
   }
   if (on(H8)) {
     light(fx, fy + 1, fz, 6, 10, H9 - H8, '#6a8cff');
@@ -285,14 +239,14 @@ function harvest() {
   }
   if (t > H9 && t < H10 + 0.2) {
     const k = seg(H9, H10 + 0.2);
-    const m = prop(8, 'moon', fx, fy + 0.9, fz, 1 + 7 * easeOut(Math.min(1, k * 2)), 1 - Math.max(0, (k - 0.6) / 0.4), CRIMSON);
+    const m = prop(8, 'moon', fx, fy + M, fz, 0.6 + 1.3 * L * easeOut(Math.min(1, k * 2)), 1 - Math.max(0, (k - 0.6) / 0.4), CRIMSON);
     m.h = 0.15;
     m.k = 0;
   }
   if (on(H9)) {
     for (let i = 0; i < 6; i++) {
       const q = i * 1.05;
-      bolt(fx, fy + 0.9, fz, fx + Math.sin(q) * 6, fy + 0.9 + Math.cos(q * 1.7) * 3, fz + Math.cos(q) * 6, 0.5, 0.4, CRIMSON);
+      bolt(fx, fy + M, fz, fx + Math.sin(q) * 6, fy + M + Math.cos(q * 1.7) * 3, fz + Math.cos(q) * 6, 0.5, 0.4, CRIMSON);
     }
     wham(1.2, CRIMSON_CORE);
     flash(0.5);
@@ -334,7 +288,7 @@ function harvest() {
   }
   for (let j = 0; j < 3; j++) if (on(H13 + 0.15 + j * 0.2)) {
     hitFoe(0.05, 2.5);
-    card({ tile: 'crescent', x: fx, y: fy + 0.8, z: fz, size: 5, life: 0.25, hot: 1, color: CRIMSON_CORE, rot: j * 2 });
+    card({ tile: 'crescent', x: fx, y: fy + M, z: fz, size: 5, life: 0.25, hot: 1, color: CRIMSON_CORE, rot: j * 2 });
   }
   // Back down, and the storm of cuts up into the sky.
   if (on(H14 + 0.12)) {
@@ -344,7 +298,7 @@ function harvest() {
     sound('slam', bX, bZ, 100, 1);
   }
   for (let j = 0; j < 4; j++) if (on(H15 + j * 0.22)) act(j % 2 ? '2H_Melee_Attack_Spin' : '2H_Melee_Attack_Slice', 0.22, true);
-  if (t > H15 && t < H15 + 0.4) propTo(13, 'beam', px, g + 0.8, pz, fx, fy + 0.8, fz, 0.7, 1 - seg(H15 + 0.15, H15 + 0.4), CRIMSON_CORE);
+  if (t > H15 && t < H15 + 0.4) propTo(13, 'beam', px, g + 0.8, pz, fx, fy + M, fz, 0.7, 1 - seg(H15 + 0.15, H15 + 0.4), CRIMSON_CORE);
   if (on(H15)) {
     hitFoe(0.05, 3);
     flash(0.3);
@@ -354,7 +308,7 @@ function harvest() {
     lines(0.8);
     shake(0.15);
     const ux = fx - px;
-    const uy = fy + 0.8 - (g + 0.4);
+    const uy = fy + M - (g + 0.4);
     const uz = fz - pz;
     beats(H15 + 0.1, H16, 30, (i) => {
       const s0 = -0.5 + rnd(i, 1) * 6;
@@ -375,17 +329,17 @@ function harvest() {
     });
   }
   // They break.
-  if (t > H16 && t < H17 + 1) prop(14, 'shards', fx, fy + 0.8, fz, 4, 1 - seg(H17, H17 + 1)).h = easeOut(seg(H16, H17 + 0.5));
+  if (t > H16 && t < H17 + 1) prop(14, 'shards', fx, fy + M, fz, 4, 1 - seg(H17, H17 + 1)).h = easeOut(seg(H16, H17 + 0.5));
   if (on(H16)) {
     wham(1.5, CRIMSON_CORE);
     flash(0.7);
-    card({ tile: 'flare', x: fx, y: fy + 0.8, z: fz, size: 18, life: 0.4, hot: 1, color: CRIMSON_CORE });
-    petals(fx, fy + 0.8, fz, 90, 12, 2);
+    card({ tile: 'flare', x: fx, y: fy + M, z: fz, size: 18, life: 0.4, hot: 1, color: CRIMSON_CORE });
+    petals(fx, fy + M, fz, 90, 12, 2);
     light(fx, fy, fz, 14, 40, 1, CRIMSON);
-    each((v, i) => {
-      finish(v, i === 0 ? 0.7 : 0.35);
+    each((v) => {
+      finish(v, 0.7);
       hitFx(vx(v), midY(v), vz(v), 3, CRIMSON_CORE);
-      fling(v, i === 0 ? fx + sx : c.ax, i === 0 ? fz + cz : c.az, 2 + (i % 3), 2 + (i % 2) * 2, 0.15);
+      if (!v.big) fling(v, fx + sx, fz + cz, 2, 2, 0.15);
     });
     sound('explosion', fx, fz, 130, 0.9);
     sound('finisher', fx, fz, 130, 1);
@@ -403,12 +357,12 @@ function harvest() {
   // of cuts; high behind for the walk; and the last look, from the front.
   if (t < H8) {
     const k = easeOut(seg(0, H1 + 0.2));
-    const ex = lerp(X(-3.4, -1.6), AX(-4.6, -2.2), k);
-    const ez = lerp(Z(-3.4, -1.6), AZ(-4.6, -2.2), k);
-    camAt(ex, lerp(g0, gf, k) + 2.1, ez, lerp(px, fx, 0.5 + 0.5 * k), gf + 1.1, lerp(pz, fz, 0.5 + 0.5 * k), 12, 0.03);
+    const ex = lerp(X(-3.4, -1.6), AX(-4.6 * L, -2.2 * L), k);
+    const ez = lerp(Z(-3.4, -1.6), AZ(-4.6 * L, -2.2 * L), k);
+    camAt(ex, lerp(g0, gf, k) + 2.1 * L, ez, lerp(px, fx, 0.5 + 0.5 * k), gf + 0.2 + M, lerp(pz, fz, 0.5 + 0.5 * k), 12, 0.03);
     key(3, '#ffd0da', 10);
   } else if (t < H10) {
-    camAt(AX(-3.4, 1.8), gf + 1.1, AZ(-3.4, 1.8), fx, fy + 1, fz, 10, -0.05);
+    camAt(AX(-3.4 * L, 1.8 * L), gf + 1.1, AZ(-3.4 * L, 1.8 * L), fx, fy + M, fz, 10, -0.05);
     key(3.5, '#ffe0e6', 10);
   } else if (t < H11) {
     camAt(bX + cz * 3.4 - sx * 0.6, gf + 0.5, bZ - sx * 3.4 - cz * 0.6, bX, up(0.75), bZ, 8, 0.05);
@@ -418,7 +372,7 @@ function harvest() {
     camAt(bX - cz * 3 + sx * 2, gf + 0.3, bZ + sx * 3 + cz * 2, px, up(0.5), pz, 14, 0.06);
     key(4, '#ffe0e6', 12);
   } else if (t < H14) {
-    camAt(px + cz * 5.5 + sx * 1.5, up(0.3) + 0.4, pz - sx * 5.5 + cz * 1.5, lerp(px, fx, 0.4), lerp(up(0.5), fy + 1, 0.4), lerp(pz, fz, 0.4), 12, -0.06);
+    camAt(px + (cz * 5.5 + sx * 1.5) * L, up(0.3) + 0.4, pz - (sx * 5.5 - cz * 1.5) * L, lerp(px, fx, 0.4), lerp(up(0.5), fy + 1, 0.4), lerp(pz, fz, 0.4), 12, -0.06);
     key(4, '#ffe0e6', 12);
   } else if (t < H17) {
     const back = t < H16 ? 2.8 : lerp(2.8, 5, seg(H16, H17));
@@ -432,7 +386,9 @@ function harvest() {
     key(4.5, '#ffe0e6');
   }
 }
-defineMove('harvest', 'Crimson Requiem', harvest, 9.55, 16, 10);
+defineMove('harvest', 'Crimson Requiem', harvest, 9.55, 16, 10, 72);
+setBlast('harvest', 5);
+setDuel('harvest');
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The Demon Sword.

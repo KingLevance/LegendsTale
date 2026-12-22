@@ -436,6 +436,8 @@ export interface CutDef {
   /** How far its blast reaches from its heart when the finisher lands: everyone in it is hit, not only those held in
       the move (1.5 times `area` if not given; the moves whose blast is drawn wider say so, see setBlast). */
   blast?: number;
+  /** A duel: only the one it's thrown at is caught, and nobody else feels any of it. */
+  duel?: boolean;
 }
 
 // ---------------------------------------------------------------------------

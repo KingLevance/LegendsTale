@@ -3518,7 +3518,7 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
   const cx = def.around ? p.x : ax;
   const cz = def.around ? p.z : az;
   const caught = foes
-    .filter((u) => u === target || Math.hypot(u.x - cx, u.z - cz) <= def.area + 0.45 * u.def.scale)
+    .filter((u) => u === target || (!def.duel && Math.hypot(u.x - cx, u.z - cz) <= def.area + 0.45 * u.def.scale))
     .sort((a, b) => (a === target ? -1 : b === target ? 1 : Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz)))
     .slice(0, MAX_CAUGHT);
   sim.cut = {
@@ -3590,6 +3590,7 @@ function aftershock(sim: Sim, c: Cut, def: CutDef, stats: BattleStats) {
   const z = c.pit?.z ?? (def.around ? c.pz : c.az);
   const R = def.blast ?? def.area * 1.5;
   levelCover(sim, x, z, R, full);
+  if (def.duel) return;
   for (const u of sim.units) {
     if (u.team !== 1 || u.state === 'dead' || held.has(u)) continue;
     const d = Math.hypot(u.x - x, u.z - z);
