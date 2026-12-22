@@ -2,11 +2,12 @@
    which the caster rides a titan's brow up out of the earth and brings a fist of rock down with a swing of the staff;
    and Heavenpiercer (the Dawnstring Bow), in which one arrow opens three rings in the sky and a second is sent
    through them. See moves.ts for how a move reads. */
-import { act, apart, scorch, crater,
+import { act, apart, scorch, crater, punch,
   beside, beats, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
 import { colossusAt, colossusCrown, CROWN_Z } from './colossus';
 import { boom, defineMove, gather, gy, hitFx, setBlast, shock, wham } from './moves';
 import { fires, floor } from './spells';
+import { REST, type Stance } from './stance';
 
 const TAU = Math.PI * 2;
 const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];
@@ -396,14 +397,16 @@ const NIGHT = '#0c0a14';
 
 const VIOLET_A = '#b06aff';
 const VIOLET_A_CORE = '#f2e4ff';
+/** Thrown off their feet by the arrow, and hung there. */
+const TOSSED: Partial<Stance> = { lean: -0.45, r: [-0.75, 0.6, 0.25], l: [0.75, 0.5, 0.35], rf: [-0.45, -0.7, 0.5], lf: [0.4, -0.45, 0.8], hang: 1, nod: -0.4 };
 
 /**
- * Heavenpiercer, cut to its reference beat for beat (10.1 s). The archer stands off from the foe; an aura flares round
- * them and settles. Dark fire breaks out on the foe; close on them in it. Violet flame climbs round the archer and
- * takes shape: a spirit warrior of light, its eyes burning, close. It draws a bow as tall as a tower; from above and
- * behind, the arrow nocked, a ring of light at the bow. It looses: the arrow's light arcs round the foe, and the blast
- * goes off violet and white. White; a dome of it over the field with the archer in front; it shrinks to a ring on the
- * ground and goes out.
+ * Heavenpiercer (10 s). The archer stands off from the foe; an aura flares round them and settles. Violet flame
+ * climbs round the archer and takes shape: a spirit warrior of light, its eyes burning, close. It draws a bow as tall
+ * as a tower, and holds, the light going out of the world. It looses: the bow kicks, and the arrow is across the field
+ * at once, a line of light left hanging behind it. It strikes: the ground breaks round it and they're thrown off their
+ * feet, and hang there for a breath while its light winds in. Then all of it goes off at once, under the spirit's
+ * eye; a dome of it over the field with the archer in front, that thins away into the air.
  */
 function heavenpiercer() {
   const c = st.c;
@@ -419,11 +422,13 @@ function heavenpiercer() {
   const A7 = 4.1; // it draws (one long shot, swinging up behind it)
   const A8 = 5.0; // the arrow nocked
   const A9 = 5.9; // it looses
-  const A10 = 6.3; // arcs round the foe
-  const A11 = 6.7; // the blast
-  const A12 = 8.0; // white
-  const A13 = 9.0; // the dome
-  const A14 = 9.6; // it fades, swelling a little, into the air
+  // (It had crept off the string, gathering speed, and lay in the ground most of half a second before anything came of
+  // it; and the blast was two middling ones. Now: gone at once, a blow where it lands, a breath, and one blast.)
+  const A10 = 6.06; // it strikes
+  const CUT = A10 + 0.1; // close on where it stands
+  const A11 = 6.75; // the blast
+  const A13 = 7.95; // the dome
+  const A14 = 8.6; // it fades, swelling a little, into the air
   const R = 14; // the spirit
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
@@ -435,15 +440,22 @@ function heavenpiercer() {
   const gF = ground(fx, fz);
   const g0 = ground(c.px, c.pz);
   const D = Math.max(4, Math.hypot(fx - c.px, fz - c.pz));
-  dark(t < A12 ? 0.3 + 0.45 * seg(A1, A4) : 0.6 * (1 - seg(A13, c.dur)), NIGHT);
+  const held = seg(A9 - 0.55, A9 - 0.05);
+  dark(t < A9 ? 0.3 + 0.45 * seg(A1, A4) + 0.13 * held : t < A11 ? 0.55 + 0.33 * seg(A10 + 0.1, A11 - 0.05) : 0.6 * (1 - seg(A13, c.dur)), NIGHT);
   if (t > 0.2 && t < c.dur - 0.3) apart();
   slow(t < A13 ? 0.04 : 0.3);
   stand(c.px, c.pz, c.yaw);
   const px = st.p.x;
   const pz = st.p.z;
-  each((v) => {
-    if (t >= A12) return;
-    hold(v, v.hx, v.hy, v.hz, false, t > A4 ? 0.3 : 0);
+  each((v, i) => {
+    if (t >= A11) return;
+    if (t < A10) return hold(v, v.hx, v.hy, v.hz, false, t > A4 ? 0.3 : 0);
+    // Struck off their feet, out from it, and there they hang (the last of the rise all but stopped).
+    const k = 1 - Math.pow(1 - seg(A10, A11), 4);
+    const a = Math.atan2(v.hx - fx, v.hz - fz) + (i ? 0 : c.yaw);
+    const out = (i ? 1.1 : 1.6) * k;
+    hold(v, v.hx + Math.sin(a) * out, v.hy + (1.2 + 0.45 * (i % 3)) * k, v.hz + Math.cos(a) * out);
+    v.stance = { ...REST, ...TOSSED };
   });
   // The spirit stands behind the archer, facing the foe.
   const gx = px - sx * 3;
@@ -480,12 +492,14 @@ function heavenpiercer() {
   }
   const rise = easeOut(seg(A4 + 0.2, A6));
   // It takes aim: the bow up, the string drawn to its chin, held; and let go, the string humming.
-  const aiming = sm(seg(A7, A7 + 0.55)) * (1 - sm(seg(A11 + 0.2, A12 - 0.3)));
-  if (t > A4 + 0.2 && t < A12) {
-    const sp = propTo(0, 'giant', gx, gG - R * 0.95 * (1 - rise), gz, fx, gF + 1, fz, R, 0.85 * sm(seg(A4 + 0.2, A4 + 0.6)), VIOLET_A);
+  const aiming = sm(seg(A7, A7 + 0.55)) * (1 - sm(seg(A11 + 0.3, A11 + 1)));
+  if (t > A4 + 0.2 && t < A11 + 1.1) {
+    // (Thrown back a step by its own shot; and gone into the light once that has done its work.)
+    const kick = t < A9 ? 0 : 1.3 * easeOut(seg(A9, A9 + 0.05)) * Math.exp(-(t - A9) * 5);
+    const sp = propTo(0, 'giant', gx - sx * kick, gG - R * 0.95 * (1 - rise), gz - cz * kick, fx, gF + 1, fz, R, 0.85 * sm(seg(A4 + 0.2, A4 + 0.6)) * (1 - sm(seg(A11 + 0.45, A11 + 1.1))), VIOLET_A);
     sp.k = aiming;
-    sp.m = t < A9 ? 0.25 + 0.75 * sm(seg(A7 + 0.4, A8 + 0.25)) : 0.1 * Math.cos((t - A9) * 60) * Math.exp(-(t - A9) * 9);
-    sp.h = t < A9 ? 0 : easeOut(seg(A9, A9 + 0.18));
+    sp.m = t < A9 ? 0.25 + 0.75 * sm(seg(A7 + 0.4, A8 + 0.25)) - 0.015 * held * (1 + Math.sin(t * 90)) : 0.16 * Math.cos((t - A9) * 60) * Math.exp(-(t - A9) * 9);
+    sp.h = t < A9 ? 0 : easeOut(seg(A9, A9 + 0.07));
   }
   if (on(A5)) sound('appear', gx, gz, 140, 1);
   // 4.33: it draws a bow as tall as a tower; 5.0 the arrow nocked, a ring of light at the bow.
@@ -494,11 +508,11 @@ function heavenpiercer() {
   const LONG = 6.4;
   const from = c.aim ?? { x: gx + sx * R * 0.1, y: gG + R * 0.75, z: gz + cz * R * 0.1, dx: 0, dy: 0, dz: 0 };
   const afar = Math.hypot(fx - from.x, gF + 1 - from.y, fz - from.z) || 1;
-  const ux = (fx - from.x) / afar;
-  const uy = (gF + 1 - from.y) / afar;
-  const uz = (fz - from.z) / afar;
-  // (Its nock leaves the string where that was drawn to: kept, as the string springs back.)
-  if (t < A9) c.mem = [from.x, from.y, from.z];
+  // (Its nock leaves the string where that was drawn to, along the line it was aimed: kept, as the string springs back.)
+  if (t < A9) c.mem = [from.x, from.y, from.z, (fx - from.x) / afar, (gF + 1 - from.y) / afar, (fz - from.z) / afar];
+  const ux = c.mem[3] ?? sx;
+  const uy = c.mem[4] ?? 0;
+  const uz = c.mem[5] ?? cz;
   const nx = c.mem[0] ?? from.x;
   const ny = c.mem[1] ?? from.y;
   const nz = c.mem[2] ?? from.z;
@@ -526,77 +540,127 @@ function heavenpiercer() {
     light(tipX, tipY, tipZ, 2 + 3 * seg(A8, A9), 12, 0.08, VIOLET_A);
   }
   if (on(A8)) sound('charge', bowX, bowZ, 140, 1);
-  // 5.67: it looses; 6.0 the arrow's light arcs round the foe.
+  // Where it goes into the ground: on through the one it was aimed at.
+  const on1 = Math.min(3, 1.4 / Math.max(0.2, -uy));
+  const lx = fx + ux * on1;
+  const lz = fz + uz * on1;
+  // (Its shaft clear of the land behind it: on a hillside it had gone in along its whole length.)
+  let ly = ground(lx, lz) - 0.5;
+  for (const f of [0.3, 0.6, 0.95]) ly = Math.max(ly, ground(lx - ux * LONG * f, lz - uz * LONG * f) + 0.35 + uy * LONG * f);
+  // 5.9: it looses. The bow kicks, the air bursts off it in rings, the ground under the spirit jumps.
   if (on(A9)) {
     act('Ranged_Bow_Release', 0.6, true);
     flash(0.4);
-    sound('bow', bowX, bowZ, 150, 1);
-    sound('cast_light', fx, fz, 150, 1);
+    shake(1.5);
+    punch(1);
+    lines(1);
+    card({ tile: 'flare', x: tipX, y: tipY, z: tipZ, size: 4.5, grow: 1.5, life: 0.1, face: 'camera', color: VIOLET_A, hot: 1 });
+    card({ tile: 'spikes', x: tipX, y: tipY, z: tipZ, size: 3.4, grow: 2.2, life: 0.12, face: 'camera', color: VIOLET_A, hot: 1 });
+    sparks(tipX, tipY, tipZ, 26, 18, { life: 0.5, size: 0.22, color: VIOLET_A_CORE, fadeTo: VIOLET_A, drag: 3 });
+    shock(gx, gz, 30, 0.6, 0, VIOLET_A_CORE);
+    light(tipX, tipY, tipZ, 12, 40, 0.25, VIOLET_A);
+    sound('bow', bowX, bowZ, 170, 1);
+    sound('swing_heavy', bowX, bowZ, 170, 1);
+    sound('thunder', bowX, bowZ, 170, 1);
   }
-  if (t > A9 && t < A10) {
-    const k = easeIn(seg(A9, A10));
-    const x = lerp(tipX, fx, k);
-    const y = lerp(tipY, gF + 1, k);
-    const z = lerp(tipZ, fz, k);
-    propTo(2, 'arrow', x, y, z, x + ux, y + uy, z + uz, 0.4, 1, VIOLET_A_CORE).h = LONG;
+  if (t > A9 && t < A9 + 0.45) {
+    const k = seg(A9, A9 + 0.45);
+    const n = 2 + 9 * easeOut(k);
+    propTo(3, 'gale', tipX, tipY, tipZ, tipX + ux * n, tipY + uy * n, tipZ + uz * n, 3 + 5 * easeOut(k), 0.95 * (1 - k * k), VIOLET_A_CORE).k = 0.7;
+  }
+  if (t > A9 && t < A11) {
+    // (Full speed off the string, a touch slower at the far end: nothing about it gathers way.)
+    const k = seg(A9, A10);
+    const x = lerp(tipX, lx, k);
+    const y = lerp(tipY, ly, k);
+    const z = lerp(tipZ, lz, k);
+    const q = t < A10 ? 0 : 0.09 * Math.sin((t - A10) * 70) * Math.exp(-(t - A10) * 7);
+    propTo(2, 'arrow', x, y, z, x + ux + qx * q, y + uy + q, z + uz + qz * q, 0.4, 1, VIOLET_A_CORE).h = LONG;
     // (Its trail, as long again behind it, only once that much way is behind it: never back through the archer.)
-    st.c.props[2].m = 1 - Math.max(0, Math.min(1, (Math.hypot(x - tipX, y - tipY, z - tipZ) - LONG * 1.25) / 3));
-    streak(tipX, tipY, tipZ, x, y, z, 0.3, 0.2, VIOLET_A_CORE);
+    st.c.props[2].m = t < A10 ? 1 - Math.max(0, Math.min(1, (Math.hypot(x - tipX, y - tipY, z - tipZ) - LONG * 1.25) / 3)) : 1;
+    // The line it took, left burning in the air.
+    const w = 1 - seg(A10, A10 + 0.45);
+    if (w > 0) propTo(4, 'beam', tipX, tipY, tipZ, x, y, z, 0.14 + 0.5 * w * w, w, VIOLET_A);
+    // (And lit along its length where it stands.)
+    if (t > A10) propTo(19, 'beam', x - ux * LONG, y - uy * LONG, z - uz * LONG, x, y, z, 0.16 + 0.1 * seg(A10, A11), 0.9, VIOLET_A);
   }
-  if (t > A10 && t < A11 + 0.3) for (let i = 0; i < 4; i++) {
-    const s = (t - A10) * 9 + i * 1.6;
-    ribbon(4 + i, fx, gF + 1 + i * 0.4, fz, fx + Math.cos(s) * (3 + i), gF + 1 + i * 0.4, fz + Math.sin(s) * (3 + i), 3.4, 0.6, 1 - seg(A11, A11 + 0.3), i % 2 ? VIOLET_A : VIOLET_A_CORE);
-  }
-  // 6.33: the blast.
-  // (The arrow brings a shaft of light down out of the sky on them, and the light swells into a violet sun on the
-  // ground that bursts: it had been a flash and some sparks, over before it was anything.)
-  if (on(A11)) {
-    flash(0.8);
-    shake(1.6);
-    wham(1.4);
-    each((v) => chip(v, 0.2));
-    card({ tile: 'column', x: fx, y: gF, z: fz, size: 4, tall: 44, life: 0.9, face: 'stand', hot: 1, color: VIOLET_A_CORE });
-    card({ tile: 'column', x: fx, y: gF, z: fz, size: 9, tall: 44, life: 1.2, face: 'stand', hot: 0.6, color: VIOLET_A, alpha: 0.6 });
-    boom(fx, gF + 2, fz, 14, VIOLET_A);
-    shock(fx, fz, 40, 1.1, 0, VIOLET_A_CORE, 'ring');
-    scorch(fx, fz, 5);
-    light(fx, gF + 6, fz, 20, 60, 1.4, VIOLET_A);
-    sound('explosion', fx, fz, 160, 1);
-  }
-  if (t > A11 && t < A12) {
-    const k = easeOut(seg(A11, A12));
-    const swell = 3 + 8 * easeIn(seg(A11, A12));
-    prop(10, 'dome', fx, gF, fz, swell, 0.75 + 0.2 * Math.sin(t * 30), '#e8d0ff');
-    shake(0.4 + 0.6 * k);
-    if (Math.floor(t * 10) !== Math.floor((t - st.dt) * 10)) fires(fx, fz, swell + 1, 10, Math.floor(t * 10), 2.4, 0.6, VIOLET_A);
-    beats(A11, A12, 30, (i) => {
-      const a = rnd(i, 6) * TAU;
-      card({ tile: i % 2 ? 'burst' : 'flare', x: fx + Math.cos(a) * 3 * k, y: gF + 1 + rnd(i, 7) * 6 * k, z: fz + Math.sin(a) * 3 * k, size: 6 + 6 * k, grow: 1.4, life: 0.6, face: 'camera', color: i % 3 ? VIOLET_A : '#ffffff', hot: 0.9 });
+  // 6.06: it strikes. The ground breaks round it, they leave their feet.
+  if (on(A10)) {
+    wham(1.3);
+    shake(2);
+    each((v) => {
+      chip(v, 0.2);
+      hitFx(v.hx, v.hy + 1, v.hz, 2.4);
     });
-    light(fx, gF + 3, fz, 8, 30, 0.08, VIOLET_A);
+    boom(lx, ly + 1, lz, 7, VIOLET_A);
+    crater(lx, lz, 3.6);
+    rocks(lx, ly + 1, lz, 16, 9, 31);
+    shock(lx, lz, 26, 0.55, 0, VIOLET_A_CORE);
+    shock(lx, lz, 16, 0.8, 0.06, '#cbb79a', 'ring');
+    light(lx, ly + 3, lz, 20, 40, 0.5, VIOLET_A);
+    sound('slam', lx, lz, 170, 1);
+    sound('hit_heavy', lx, lz, 170, 1);
+    sound('thunder', lx, lz, 170, 1);
   }
-  if (on(A12)) {
+  if (t > A10 && t < A11) {
+    // Slabs of the ground stood up round it.
+    const up2 = easeOut(seg(A10, A10 + 0.1));
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU + rnd(i, 41) * 0.6;
+      const r = 2.5 + rnd(i, 42) * 0.9;
+      const x = lx + Math.sin(a) * r;
+      const z = lz + Math.cos(a) * r;
+      propTo(12 + i, 'crag', x, ground(x, z) - 0.25, z, x + Math.sin(a), 0, z + Math.cos(a), 0.6 + rnd(i, 43) * 0.5, 1, '#8a7c66').h = (0.8 + rnd(i, 44) * 1.2) * up2;
+    }
+    // The breath: its light winds in to it, tighter and faster, and the dark closes in.
+    const k = seg(A10 + 0.12, A11);
+    if (k > 0) for (let i = 0; i < 4; i++) {
+      const s = 7 * k + 9 * k * k + i * 1.57;
+      const r = lerp(6.5 - i * 0.6, 0.7, easeIn(k));
+      const y = ly + 0.9 + i * 0.75;
+      ribbon(5 + i, lx, y, lz, lx + Math.cos(s) * r, y, lz + Math.sin(s) * r, 3.4, lerp(0.5, 0.2, k), Math.min(1, k * 6), i % 2 ? VIOLET_A : VIOLET_A_CORE);
+    }
+    if (k > 0 && Math.floor(t * 24) !== Math.floor((t - st.dt) * 24)) gather(lx, ly + 1.4, lz, 7, 9, 0.28, Math.floor(t * 24), VIOLET_A);
+    card({ tile: 'flare', x: lx, y: ly + 1.2, z: lz, size: 1 + 3.5 * k * k, life: 0.06, face: 'camera', color: VIOLET_A_CORE, hot: 1 });
+    light(lx, ly + 2, lz, 3 + 9 * k * k, 16, 0.08, VIOLET_A);
+  }
+  if (on(A10 + 0.14)) sound('charge', lx, lz, 160, 1);
+  // 6.75: all of it goes off at once.
+  if (on(A11)) {
     flash(1);
     wham(2);
+    shake(2.4);
     lines(1);
+    card({ tile: 'column', x: fx, y: gF, z: fz, size: 7, tall: 60, life: 1.1, face: 'stand', hot: 1, color: VIOLET_A_CORE });
+    card({ tile: 'column', x: fx, y: gF, z: fz, size: 15, tall: 60, life: 1.4, face: 'stand', hot: 0.6, color: VIOLET_A, alpha: 0.6 });
     boom(fx, gF + 3, fz, 26, VIOLET_A);
-    shock(fx, fz, 70, 1.6, 0, VIOLET_A_CORE);
-    shock(fx, fz, 50, 1.2, 0.15, VIOLET_A, 'ring');
-    floor('ragged', fx, fz, 22, c.dur - A12, { grow: 1.2, color: VIOLET_A, hot: 1 });
+    shock(fx, fz, 80, 1.3, 0, VIOLET_A_CORE);
+    shock(fx, fz, 56, 1.1, 0.12, VIOLET_A, 'ring');
+    shock(fx, fz, 70, 1.4, 0.32, VIOLET_A, 'ring');
+    scorch(fx, fz, 7);
+    rocks(fx, gF + 1, fz, 26, 17, 51);
+    floor('ragged', fx, fz, 22, c.dur - A11, { grow: 1.2, color: VIOLET_A, hot: 1 });
     fires(fx, fz, 12, 26, 17, 4, 0.9, VIOLET_A);
     light(fx, gF + 8, fz, 30, 90, 1.6, '#e8d0ff');
     each((v, i) => {
       finish(v, 0.5);
-      fling(v, fx, fz, 10 + (i % 3) * 2, 13 + (i % 2) * 3, 0.2);
+      fling(v, fx, fz, 13 + (i % 3) * 3, 15 + (i % 2) * 3, 0.15);
     });
-    sound('finisher', fx, fz, 160, 1);
+    sound('finisher', fx, fz, 180, 1);
+    sound('explosion', fx, fz, 180, 1);
   }
-  // 9.0: a dome over the field; 9.6 it thins away into the air, swelling a little as it goes, and its rim on the ground
+  if (t > A11 && t < A13) shake(1.1 * Math.pow(1 - seg(A11, A13), 2));
+  if (t > A11 && t < A11 + 1) {
+    const k = seg(A11, A11 + 1);
+    propTo(9, 'beam', fx, gF, fz, fx, gF + 70, fz, 4.5 * (1 - k * k), 1 - k, '#e8d0ff');
+  }
+  // It throws a dome over the field; 8.6 it thins away into the air, swelling a little as it goes, and its rim on the ground
   // with it (it had shrunk to nothing, which read as being sucked back in).
-  if (t > A12 + 0.4) {
+  if (t > A11 + 0.04) {
     const go = sm(seg(A14, c.dur - 0.1));
-    prop(8, 'dome', fx, gF, fz, 12 + 2.5 * go, 0.85 * sm(seg(A12 + 0.4, A12 + 0.8)) * (1 - go), '#f4e8ff');
-    if (t > A13) prop(9, 'circle', fx, gF + 0.1, fz, 12 + 4 * go, 0.9 * sm(seg(A13, A13 + 0.3)) * (1 - go), VIOLET_A).h = 0;
+    const swell = 1 - Math.pow(1 - seg(A11, A11 + 0.5), 3);
+    prop(10, 'dome', fx, gF, fz, 2 + 10 * swell + 2.5 * go, 0.85 * (1 - go), '#f4e8ff');
+    if (t > A13) prop(11, 'circle', fx, gF + 0.1, fz, 12 + 4 * go, 0.9 * sm(seg(A13, A13 + 0.3)) * (1 - go), VIOLET_A).h = 0;
   }
   if (on(A13)) act('Idle', 1, true);
   // The shots.
@@ -613,7 +677,7 @@ function heavenpiercer() {
     const k = sm(seg(A6, A7));
     const faceY = gG + R * 0.85;
     camAt(gx + sx * lerp(8, 6, k) + qx * 1.2, faceY - 0.6, gz + cz * lerp(8, 6, k) + qz * 1.2, gx + sx * 1.2, faceY, gz + cz * 1.2, -10);
-  } else if (t < A10) {
+  } else if (t < CUT) {
     // One shot from the draw to the arrow's landing: beside it, its bow side, as the string comes back; then up and
     // back a little on that same side, nothing between the lens and the arrow, till those it's aimed at are in the
     // picture too; and held there as it looses: hand, bow and foe in one line.
@@ -626,16 +690,28 @@ function heavenpiercer() {
       lerp(gx + sx * 2, lerp(gx, fx, 0.48), k),
       lerp(midY2 - 0.5, gG + R * 0.5, k),
       lerp(gz + cz * 2, lerp(gz, fz, 0.48), k),
-      lerp(-2, 8, k),
+      // (Creeping in as it holds; knocked wide by the shot.)
+      lerp(-2, 8, k) - 5 * held * (t < A9 ? 1 : 0) + (t < A9 ? 0 : 7 * Math.exp(-(t - A9) * 9)),
     );
   } else if (t < A11) {
-    camAt(fx - sx * 7 + qx * 4, gF + 1.4, fz - cz * 7 + qz * 4, fx, gF + 1.4, fz, -6);
+    // Low and close, on the same side: the arrow standing in the broken ground, them hung in the air round it.
+    const k = seg(CUT, A11);
+    const d = lerp(10.6, 8.8, easeOut(k));
+    const x = lx - qx * d + sx * 3.4;
+    const z = lz - qz * d + cz * 3.4;
+    camAt(x, Math.max(ly + 3.6, ground(x, z) + 1.6), z, lx - sx * 0.8, ly + 2.3, lz - cz * 0.8, lerp(4, -4, k));
   } else if (t < A13) {
-    // (Well back and up: the violet sun and the dome both swell past where this used to stand.)
-    const k = sm(seg(A11, A11 + 0.6));
-    camAt(fx - sx * lerp(14, 26, k) + qx * 6, gF + lerp(2.5, 6, k), fz - cz * lerp(14, 26, k) + qz * 6, fx, gF + lerp(3, 5, k), fz, -4);
+    // Wide, from the side still: the blast, and the spirit that sent it standing over it in its light (behind the
+    // spirit, as this was, its cloak hid the whole of it).
+    const k = 1 - Math.pow(1 - seg(A11, A11 + 0.7), 3);
+    const d = lerp(20, 29, k) + 1.5 * seg(A11 + 0.7, A13);
+    const mx = lerp(gx, fx, 0.66);
+    const mz = lerp(gz, fz, 0.66);
+    const x = mx - qx * d + sx * 5;
+    const z = mz - qz * d + cz * 5;
+    camAt(x, Math.max(gF + lerp(6, 12, k), ground(x, z) + 6), z, mx, gF + lerp(4, 5.5, k), mz, 2);
   } else {
     camAt(px - sx * 4 + qx * 2.5, up(1.2), pz - cz * 4 + qz * 2.5, fx, gF + 2, fz, -4);
   }
 }
-defineMove('heavenpiercer', 'Heavenpiercer', heavenpiercer, 11.0, 24, 11);
+defineMove('heavenpiercer', 'Heavenpiercer', heavenpiercer, 10.0, 24, 11);

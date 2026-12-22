@@ -61,7 +61,9 @@ function tidewyrm() {
   const fz = f0 ? f0.hz : c.az;
   const gF = ground(fx, fz);
   const D = Math.max(4, Math.hypot(fx - c.px, fz - c.pz));
-  const AH = 16;
+  const AH = 13;
+  // (The height the wyrm goes over them at: its body had brushed through them as it reared, with them hung up at it.)
+  const OVER = gF + 16;
   // The leap: how high, and how far round it the wyrm's head is (half an ellipse: up out of the water, over, and down on
   // them), slowing to the top, and faster and faster down. W12: it reaches them, and takes them with it.
   const LEAP = 36;
@@ -168,7 +170,7 @@ function tidewyrm() {
       const a = TA - 0.9 * k;
       hx = fx + Math.cos(a) * lerp(13, 5, k);
       hz = fz + Math.sin(a) * lerp(13, 5, k);
-      hy = lerp(gF - 1, fy + 5, k);
+      hy = lerp(gF - 1, OVER + 5, k);
       arc = sm(seg(W8 + 0.15, W9 + 0.2));
       // (As much of it under the water as isn't out yet, so it comes up its full size.)
       ty = gF - lerp(34, 14, k);
@@ -178,7 +180,7 @@ function tidewyrm() {
       const duck = sm(seg(W11, WL - 0.05));
       hx = lerp(fx + Math.cos(s) * 5, tailX, duck);
       hz = lerp(fz + Math.sin(s) * 5, tailZ, duck);
-      hy = lerp(fy + 2 + 1.5 * Math.sin((t - W10) * 2.5), gF - 7, duck * duck);
+      hy = lerp(OVER + 2 + 1.5 * Math.sin((t - W10) * 2.5), gF - 7, duck * duck);
       arc = 1 - duck;
       ty = gF - 14 - 26 * duck;
     } else {
@@ -217,7 +219,7 @@ function tidewyrm() {
     sound('explosion', tailX, tailZ, 110, 0.7);
   }
   if (on(W9)) {
-    spray(fx, fy + 4, fz, 24, 6);
+    spray(fx, OVER + 4, fz, 24, 6);
     sound('dive', fx, fz, 120, 0.8);
   }
   if (on(W10)) sound('cast_ice', fx, fz, 120, 1);
