@@ -24,8 +24,8 @@ export interface Hold {
 export const HOLDS: Record<string, Hold> = {
   // Up and ready, like a conductor's.
   wand: { r: { at: [-0.3, -0.52, 0.5], thumb: [0.55, 0.3, 0.75], fist: [0.05, -0.92, -0.38] } },
-  // Over the right shoulder, the weight of it hanging behind.
-  hammer: { r: { at: [-0.12, -0.42, 0.52], thumb: [-0.42, 0.62, -0.66], fist: [0.35, 0.72, 0.5] }, moving: true, slip: -0.12 },
+  // Over the right shoulder, the weight of it out behind: far enough out that its head clears yours, and a hat's brim.
+  hammer: { r: { at: [-0.3, -0.36, 0.5], thumb: [-0.62, 0.3, -0.72], fist: [0.35, 0.72, 0.5] }, moving: true, slip: 0.16 },
   // Its foot on the ground, its head above yours.
   spear: { r: { at: [-0.5, -0.5, 0.42], thumb: [-0.05, 1, 0.02], fist: [0.35, 0, 0.94] }, slip: 0.2 },
   // Upright in the left hand; the right at rest near the string.

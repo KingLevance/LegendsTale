@@ -54,7 +54,7 @@ const SPRUNG: Partial<Stance> = { lean: 0.35, twist: -0.4, r: [-0.6, -0.1, -0.45
 const SPRUNG_L: Partial<Stance> = { ...SPRUNG, twist: 0.4, rf: [-0.2, -0.35, 0.65], lf: [0.2, -0.95, -0.35] };
 const RIDING: Partial<Stance> = { drop: 0.7, lean: 0.8, r: [-0.1, -0.5, 0.75], l: [0.1, -0.6, 0.7], rf: [-0.55, 0, 0.3], lf: [0.55, 0, -0.5], nod: -0.45 };
 /** Standing on it, the hammer across the shoulders. */
-const ATOP: Partial<Stance> = { drop: 0.12, lean: -0.05, twist: -0.12, r: [-0.62, 0.05, 0.42], l: [0.62, -0.6, 0.05], rf: [-0.36, 0, 0.2], lf: [0.36, 0, -0.2], nod: 0.12 };
+const ATOP: Partial<Stance> = { drop: 0.12, lean: -0.05, twist: -0.12, r: [-0.4, -0.3, 0.45], l: [0.62, -0.6, 0.05], rf: [-0.36, 0, 0.2], lf: [0.36, 0, -0.2], nod: 0.12 };
 export const THROWN: Partial<Stance> = { drop: 0.55, lean: 0.35, r: [-0.8, 0.05, 0.4], l: [0.8, -0.05, 0.45], rf: [-0.6, 0, 0.3], lf: [0.6, 0, -0.35], nod: 0.2 };
 export const CRANED: Partial<Stance> = { drop: 0.45, lean: -0.25, r: [-0.6, 0.35, 0.5], l: [0.55, 0.5, 0.45], rf: [-0.5, 0, 0.3], lf: [0.5, 0, -0.4], nod: -0.7 };
 export const FLAT: Partial<Stance> = { drop: 0.85, lean: 0.8, r: [-0.6, -0.5, 0.6], l: [0.6, -0.55, 0.55], rf: [-0.5, 0, 0.45], lf: [0.5, 0, -0.6], nod: 0.4 };
@@ -165,7 +165,7 @@ function mountainfall() {
   const W = glide(t, [
     [0, -0.1, -0.8, 0.7], [0.15, -0.1, -0.8, 0.7], [0.5, -0.35, 0.65, -0.7], [WB.leap, -0.35, 0.5, -0.85], [WB.leap + 0.12, -0.05, 0.75, -0.65], [WB.hit - 0.1, 0, 0.9, -0.4], [WB.hit - 0.04, 0, 0.75, 0.7], [WB.hit, 0, -0.35, 0.95], [WB.hit + 0.25, 0, -0.35, 0.95],
     [WB.load, -0.75, -0.25, -0.65], [WB.heave - 0.1, -0.75, -0.25, -0.65], [WB.heave - 0.03, -0.4, -0.6, 0.6], [WB.heave + 0.03, 0, 0.1, 1], [WB.heave + 0.12, 0.3, 0.95, 0.15], [WB.hop - 0.25, 0.3, 0.95, -0.1], [WB.hop, -0.5, 0.1, -0.85],
-    [WB.top - 0.1, -0.4, 0.2, -0.85], [WB.top + 0.12, 0, 0.95, -0.25], [WB.swing - 0.02, 0, 0.86, -0.5], [WB.swing + 0.09, 0, 0.8, 0.6], [WB.meet, 0, -0.12, 1], [WB.ground + 0.1, 0, -0.12, 1], [WB.ground + 0.5, 0, -0.45, 0.9], [WB.rise - 0.12, 0, 0.5, 0.86], [WB.rise, 0, -0.5, 0.86], [WB.rise + 0.25, 0, -0.5, 0.86], [WB.rise + 0.75, 0.75, 0.62, -0.35], [WB.end, 0.75, 0.62, -0.35],
+    [WB.top - 0.1, -0.4, 0.2, -0.85], [WB.top + 0.12, 0, 0.95, -0.25], [WB.swing - 0.02, 0, 0.86, -0.5], [WB.swing + 0.09, 0, 0.8, 0.6], [WB.meet, 0, -0.12, 1], [WB.ground + 0.1, 0, -0.12, 1], [WB.ground + 0.5, 0, -0.45, 0.9], [WB.rise - 0.12, 0, 0.5, 0.86], [WB.rise, 0, -0.5, 0.86], [WB.rise + 0.25, 0, -0.5, 0.86], [WB.rise + 0.75, -0.72, 0.5, -0.48], [WB.end, -0.72, 0.5, -0.48],
   ]);
   const w = own(W[0], W[1], W[2]);
   // (Which way its face looks: the way it's going, square to the haft.)
