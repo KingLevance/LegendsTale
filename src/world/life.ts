@@ -7,6 +7,7 @@ import { rng } from '../engine/rng';
 import type { Arena, Obstacle } from './arena';
 import { paint } from './art';
 import { modelNow } from './models';
+import { grownBy } from './places';
 import type { Creature } from './places';
 import type { Sim } from './sim';
 import type { Particles } from './vfx';
@@ -239,7 +240,7 @@ export class Life {
       const g = arena.heightAt(o.x, o.z);
       if (HEARTH[o.model]) this.stacks.push({ x: o.x + Math.sin(o.x) * o.r * 0.3, y: g + o.h * HEARTH[o.model], z: o.z, o, next: r() });
       const l = LAMP[o.model];
-      if (l) this.lamps.push({ x: o.x + Math.cos(o.rot) * (l[2]?.[0] ?? 0), y: g + l[0], z: o.z - Math.sin(o.rot) * (l[2]?.[0] ?? 0), o, color: l[1] });
+      if (l) this.lamps.push({ x: o.x + Math.cos(o.rot) * (l[2]?.[0] ?? 0) * grownBy(o.model), y: g + l[0] * grownBy(o.model), z: o.z - Math.sin(o.rot) * (l[2]?.[0] ?? 0) * grownBy(o.model), o, color: l[1] });
     }
     if (this.lamps.length) this.light();
   }

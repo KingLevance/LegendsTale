@@ -1870,7 +1870,7 @@ export class WorldScene {
     }
     this.rubble?.update(dt, this.clock, cut ? { x: cut.shot.x, z: cut.shot.z } : p, (a) => (this.shake = Math.max(this.shake, a)), this.camera.position, !!cut);
     this.scenery?.update(dt, cam.position.x, cam.position.z, p, 1 - this.quality * 0.1);
-    this.grass?.update(this.clock, cam.position, p, this.frameNo < 3);
+    this.grass?.update(this.clock, cam.position, p, this.frameNo < 3, !!cut);
     if (this.grass) this.grass.mesh.visible = this.quality < 3;
     this.drawGates(sim, dt);
     this.particles.update(dt);

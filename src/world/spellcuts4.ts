@@ -1,8 +1,9 @@
 /* The great spells, second telling (see spellcuts3.ts): Gravemoon, Skyfang Drake and Abyss Orbs, each a long scene of
    this game's own making with the caster in it throughout. */
-import { act, apart,
+import { act, actOn, apart,
   beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, grip, ground, hold, lerp, light, lines, midY, on, pose, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, vanish, X, Z, bareHands, showAll } from './cutaway';
 import { boom, defineMove, gy, hitFx, setBlast, shock, wham } from './moves';
+import { THROWN, WARY } from './moves8';
 import { fires, floor, jolt } from './spells';
 import { type Beat, flow } from './stance';
 
@@ -27,9 +28,9 @@ const G_FLY: Beat[1] = { lean: -0.05, twist: -0.5, r: [-0.45, -0.6, -0.6], l: [0
 const G_PIERCE: Beat[1] = { lean: -0.05, twist: 0.4, r: [0.12, 0.98, 0.12], l: [0.5, -0.75, -0.35], rf: [-0.12, -0.97, -0.2], lf: [0.15, -0.75, 0.35], hang: 1, nod: -0.7 };
 
 /**
- * Gravemoon, cut to its reference beat for beat (17.5 s). The caster crouches with lightning at the hand, dashes and
- * strikes white; the foe is thrown back as rocks lift off the ground round them, a white crescent through it. The
- * caster among floating stones; they look down at their hand, and lightning gathers in it. The stones go up in a rush, the foe among them; dark; and from
+ * Gravemoon (18.7 s). The caster crouches with lightning at the hand, dashes and strikes white; the foes are knocked
+ * back, and the weight goes out of them and the ground they stand on: they come up off it as the caster's hand comes up,
+ * and slabs of it shut on each of them. The caster looks down at their hand, and lightning gathers in it. The stones go up in a rush, the foe among them; dark; and from
  * below, a moon of rock pulled together in the clouds, grit falling off it. From high above it starts to burn as it
  * falls. The caster, close, lightning running down the arm; it crackles white across the ground. The burning moon
  * hangs over the field, and the caster leaps: up off the ground on a thread of lightning, the land dropping away under
@@ -44,25 +45,24 @@ function gravemoon() {
   c.core = BONE;
   const G1 = 1.33; // the dash strike: white
   const G2 = 1.67; // thrown back, the stones lift
-  const G3 = 2.67; // among floating stones
-  const G4 = 3.0; // looking down at the hand: lightning gathers in it
-  const G5 = 4.0; // the stones go up in a rush
-  const G6 = 4.67; // dark
-  const G7 = 5.0; // the moon in the clouds
-  const G8 = 6.0; // from high: it burns as it falls
-  const G9 = 7.33; // lightning down the arm
-  const G10 = 8.33; // crackling over the ground
-  const G11 = 9.33; // the moon fills the sky (still charging)
-  const G12 = 10.67; // the leap
-  const G13 = 11.32; // up, the land falling away under them
-  const G14 = 11.82; // from far off: a thread of light, going up to it
-  const G15 = 12.3; // the hand goes into it: a burst
-  const G16 = 12.95; // they go in after it; blue cracks run through it
-  const G17 = 14.0; // it bursts in blue
-  const G18 = 14.67; // from high above
-  const G19 = 15.67; // white
-  const G20 = 16.33; // the foe drops with the stones
-  const G21 = 16.67; // the caster stands
+  const G4 = 4.2; // looking down at the hand: lightning gathers in it
+  const G5 = 5.2; // the stones go up in a rush
+  const G6 = 5.87; // dark
+  const G7 = 6.2; // the moon in the clouds
+  const G8 = 7.2; // from high: it burns as it falls
+  const G9 = 8.53; // lightning down the arm
+  const G10 = 9.53; // crackling over the ground
+  const G11 = 10.53; // the moon fills the sky (still charging)
+  const G12 = 11.87; // the leap
+  const G13 = 12.52; // up, the land falling away under them
+  const G14 = 13.02; // from far off: a thread of light, going up to it
+  const G15 = 13.5; // the hand goes into it: a burst
+  const G16 = 14.15; // they go in after it; blue cracks run through it
+  const G17 = 15.2; // it bursts in blue
+  const G18 = 15.87; // from high above
+  const G19 = 16.87; // white
+  const G20 = 17.53; // the foe drops with the stones
+  const G21 = 17.87; // the caster stands
   const BLUE = '#6ad0ff';
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
@@ -95,11 +95,71 @@ function gravemoon() {
   stand(t < G12 ? bx : lerp(bx, fx - sx * 2, seg(G12, G15)), t < G12 ? bz : lerp(bz, fz - cz * 2, seg(G12, G15)), c.yaw, Math.max(0, leap));
   const px = st.p.x;
   const pz = st.p.z;
-  const thrown = easeOut(seg(G2, G2 + 0.4));
+  // Those caught. Knocked back where they stand; then the weight goes out of everything there, and they come up off the
+  // ground, each from their own place, kicking; and slabs of the ground torn up with them swing in from either side and
+  // shut on them, one after another. Bound so they hang there, till it all goes up together.
+  const bound = (i: number) => G2 + 1.05 + 0.1 * (i % 9);
+  const body = (v: CutVictim, i: number) => {
+    const k = sm(seg(G2 + 0.04 * (i % 6), G2 + 0.95 + 0.04 * (i % 6)));
+    const a = i * 2.4 + 0.6;
+    const r = Math.min(4.4, 1.5 + 1.05 * Math.sqrt(i));
+    const back = 0.8 * easeOut(seg(G1, G2 + 0.1)) * (1 - k);
+    const x = lerp(v.hx, fx + Math.cos(a) * r, k) + sx * back;
+    const z = lerp(v.hz, fz + Math.sin(a) * r, k) + cz * back;
+    const high = 1.1 + 1.7 * rnd(i, 31) + 0.14 * Math.sin(t * 1.7 + i * 2);
+    return { x, z, y: lerp(ground(x, z), gF + high, k) + 44 * easeIn(seg(G5 + 0.05 * (i % 5), G6 + 0.05)), k };
+  };
   each((v, i) => {
     if (t >= G21) return;
-    if (i === 0) hold(v, lerp(fx0, fx, t < G5 ? thrown : 1), fy, lerp(fz0, fz, t < G5 ? thrown : 1), t > G2, t > G2 ? 1 : 0, t > G7 && t < G20 ? 0 : 1);
-    else beside(v, lerp(fx0, fx, t < G5 ? thrown : 1), fy, lerp(fz0, fz, t < G5 ? thrown : 1), 2.5, t > G2, t > G2 ? 1 : 0, t > G7 && t < G20 ? 0 : 1);
+    if (t >= G6) {
+      v.stance = null;
+      v.roll = 0;
+      if (i === 0) hold(v, fx, fy, fz, true, 1, t < G20 ? 0 : 1);
+      else beside(v, fx, fy, fz, 2.5, true, 1, t < G20 ? 0 : 1);
+      return;
+    }
+    const q = body(v, i);
+    const b = bound(i);
+    hold(v, q.x, q.y, q.z);
+    if (v.big) return;
+    if (on(0)) actOn(v, 'Idle', G6, true);
+    v.u.yaw = Math.atan2(px - q.x, pz - q.z) + 0.5 * Math.sin(t * 0.8 + i) * q.k;
+    v.roll = q.k * (0.3 * Math.sin(t * 1.3 + i * 1.9) + 0.25 * Math.sin(i * 2.7));
+    const flap = Math.sin(t * 12 + i * 2);
+    const kick = Math.sin(t * 9 + i);
+    const shut = seg(b - 0.1, b);
+    if (t < G2) v.stance = flow(t, [[0, WARY], [G1 - 0.2, { ...WARY, lean: 0.05 }], [G1 + 0.1, { ...THROWN, lean: -0.35 }], [G2, { ...THROWN, lean: -0.1 }]]);
+    else {
+      const free = { lean: -0.1, r: [-0.75, 0.45 + 0.4 * flap, 0.25], l: [0.75, 0.45 - 0.4 * flap, 0.25], rf: [-0.25, -0.8, 0.35 * kick], lf: [0.25, -0.8, -0.35 * kick], hang: 1, nod: 0.25 } as Beat[1];
+      const tied = { lean: 0.05, r: [-0.28, -0.85, 0.2], l: [0.28, -0.85, 0.2], rf: [-0.14, -0.9, 0.18 * kick], lf: [0.14, -0.9, -0.18 * kick], hang: 1, nod: -0.25, look: 0.5 * Math.sin(t * 5 + i) } as Beat[1];
+      v.stance = flow(shut, [[0, free], [1, tied]]);
+    }
+    // The slabs: up out of the ground by them, round them once, and shut.
+    if (t < G2 + 0.1 || i >= 10) return;
+    const s0 = v.u.def.scale;
+    const up_ = sm(seg(G2 + 0.1, b - 0.3));
+    const near = easeIn(seg(b - 0.3, b));
+    const mid = q.y + 1.05 * s0;
+    for (let n = 0; n < 2; n++) {
+      const a = i * 1.7 + n * Math.PI + 2.6 * (1 - near) * (1 - up_ * 0.5);
+      const d = lerp(2.5, 0.72, near) * s0;
+      const x = q.x + Math.cos(a) * d;
+      const z = q.z + Math.sin(a) * d;
+      const l = prop(16 + i * 2 + n, 'island', x, lerp(ground(x, z) + 0.1, mid + (n ? 0.12 : -0.12), up_), z, (0.72 + 0.12 * rnd(i, 40 + n)) * s0, seg(G2 + 0.1, G2 + 0.2), PALE);
+      // (Turf inward: it's the broken rock of them that's seen.)
+      l.nx = -Math.cos(a) * up_;
+      l.ny = 1 - 0.95 * up_;
+      l.nz = -Math.sin(a) * up_;
+      l.m = i * 2 + n * 3;
+      l.h = 0.3 * Math.exp(-Math.max(0, t - b) * 3) * near;
+    }
+    if (on(b)) {
+      dust(q.x, mid, q.z, 12, 5);
+      card({ tile: 'puff', smoke: true, x: q.x, y: mid, z: q.z, size: 1.6 * s0, grow: 1.9, life: 0.6, color: '#cbbb9c', alpha: 0.45 });
+      shock(q.x, q.z, 3.5, 0.3, 0, PALE, 'puffRing');
+      shake(0.35);
+      sound('slam', q.x, q.z, 90, 0.6);
+    }
   });
   // The lightning is held in their right hand, wherever that is, from first to last: at the crouch; gathering as they
   // look down at it; and, raised, drawing in more and more from the ground and the air until they leap; then it's what
@@ -149,26 +209,48 @@ function gravemoon() {
     each((v) => chip(v, 0.12));
     sound('hit_spell', fx0, fz0, 100, 1);
   }
-  // 1.67: stones lift off the ground round them, a white crescent through it; they float until the rush.
-  const NS = 8;
-  const stone = (i: number) => {
-    const a = (i / NS) * TAU + rnd(i, 3);
-    const r = 2.5 + rnd(i, 4) * 4;
-    return { x: fx + Math.cos(a) * r, z: fz + Math.sin(a) * r };
-  };
+  // 1.67: more of it lifts beyond them, turning, a white crescent through it; it hangs there until the rush. (Never on
+  // the caster's side: that's where it's all seen from.)
+  const NS = 7;
   if (t > G2 && t < G6) for (let i = 0; i < NS; i++) {
-    const s = stone(i);
-    const lift = 1 + rnd(i, 5) * 2.5 + 0.3 * Math.sin(t * 2 + i);
-    const rush = t > G5 ? 40 * easeIn(seg(G5, G6)) : 0;
-    prop(i, 'rock', s.x, ground(s.x, s.z) + lift * easeOut(seg(G2, G2 + 0.6)) + rush, s.z, 0.6 + rnd(i, 6) * 0.8, 1, CAIRN);
+    const a = c.yaw + ((i / (NS - 1)) * 2 - 1) * 1.5;
+    const r = 6.5 + rnd(i, 4) * 3.5;
+    const x = fx + Math.sin(a) * r;
+    const z = fz + Math.cos(a) * r;
+    const lift = (1.2 + rnd(i, 5) * 4.5 + 0.25 * Math.sin(t * 1.6 + i)) * easeOut(seg(G2 + 0.05 * i, G2 + 1.1 + 0.05 * i));
+    const l = prop(i, 'island', x, ground(x, z) + 0.1 + lift + 44 * easeIn(seg(G5 + 0.06 * i, G6 + 0.1)), z, 0.9 + rnd(i, 6) * 0.9, seg(G2 + 0.05 * i, G2 + 0.12 + 0.05 * i), PALE);
+    l.nx = 0.45 * Math.sin(i * 2.3 + t * 0.5) * seg(G2, G2 + 1);
+    l.nz = 0.45 * Math.cos(i * 1.9 + t * 0.4) * seg(G2, G2 + 1);
+    l.ny = 1;
+    l.h = 0.1;
+    l.m = i + t * 0.3;
+    if (on(G2 + 0.05 * i)) dust(x, ground(x, z) + 0.2, z, 8, 4);
+  }
+  if (t > G2 && t < G6) {
+    // Pale light under it all, what's loose drifting up through it.
+    const v = prop(14, 'veil', fx, gF, fz, 6.5, 0.55 * sm(seg(G2, G2 + 0.5)) * (1 - seg(G5 + 0.3, G6)), PALE);
+    v.h = 7;
+    if (Math.floor(t * 14) !== Math.floor((t - st.dt) * 14)) {
+      const i = Math.floor(t * 14);
+      const a = rnd(i, 80) * TAU;
+      const r = 1.5 + 5 * rnd(i, 81);
+      card({ tile: 'debris', x: fx + Math.cos(a) * r, y: gF + 0.2, z: fz + Math.sin(a) * r, size: 0.3 + 0.3 * rnd(i, 82), vy: 1.6 + 1.5 * rnd(i, 83), spin: 2, life: 1.8, color: CAIRN, body: 1, hot: 0 });
+    }
   }
   if (t > G2 && t < G2 + 0.5) ribbon(12, fx0, ground(fx0, fz0) + 1.2, fz0, fx0 + qx * 2.2, ground(fx0, fz0) + 2.2, fz0 + qz * 2.2, -3.4 * easeOut(seg(G2, G2 + 0.15)), 0.7, 1 - seg(G2 + 0.2, G2 + 0.5), BONE, sx, 0.3, cz);
   if (on(G2)) {
     dust(fx, gF + 0.3, fz, 24, 5);
+    shock(fx, fz, 18, 0.7, 0, PALE);
+    shock(fx, fz, 13, 0.9, 0.05, '#d8c8a8', 'puffRing');
+    floor('crackle', fx, fz, 11, G5 - G2, { color: PALE, hot: 0.6, grow: 1.1 });
+    shake(0.9);
     sound('rumble', fx, fz, 110, 1);
+    sound('gather', fx, fz, 110, 0.8);
   }
   // (From the lightning in the hand to the moon bursting, the weapon is put away: it's done with the bare hand.)
-  if (t < G2 || (t > G4 && t < G20)) bareHands();
+  if (t < G20) bareHands();
+  // (Till then the open hand is what holds them there: it comes up, and they come up with it.)
+  if (t > G2 && t < G4) pose(flow(t, [[G2, { drop: 0.45, lean: 0.35, r: [-0.05, 0, 0.98], rp: 1, l: [0.4, -0.5, -0.4], rf: [-0.35, 0, 0.5], lf: [0.4, 0, -0.55] }], [G2 + 0.25, { drop: 0.4, lean: 0.2, r: [-0.1, -0.25, 0.9], rp: 1, l: [0.4, -0.6, -0.2], rf: [-0.35, 0, 0.45], lf: [0.4, 0, -0.5] }], [G2 + 1.05, { drop: 0.2, lean: -0.08, r: [-0.25, 0.75, 0.55], rp: 1, l: [0.4, -0.7, 0], rf: [-0.35, 0, 0.4], lf: [0.4, 0, -0.45], nod: -0.2 }], [G4 - 0.1, { drop: 0.18, lean: -0.05, r: [-0.25, 0.7, 0.55], rp: 0.2, l: [0.4, -0.7, 0], rf: [-0.35, 0, 0.4], lf: [0.4, 0, -0.45], nod: -0.15 }]]));
   // 3.0: they look down at their open hand, and lightning gathers in it, more and more.
   if (on(G4)) {
     act('Use_Item', 1.6, true);
@@ -396,10 +478,12 @@ function gravemoon() {
   // The shots.
   if (t < G1) {
     camAt(X(-2.5, 4), g + 1.8, Z(-2.5, 4), X(D * 0.5), g + 1.1, Z(D * 0.5), -6);
-  } else if (t < G3) {
+  } else if (t < G2 + 0.12) {
     camAt(fx0 - sx * 4 + qx * 3, gF + 1.5, fz0 - cz * 4 + qz * 3, lerp(fx0, fx, 0.5), gF + 1.5, lerp(fz0, fz, 0.5), -6);
   } else if (t < G4) {
-    camAt(px - qx * 3.5 + sx * 1.5, up(0.9), pz - qz * 3.5 + cz * 1.5, px + sx * 2, up(0.6), pz + cz * 2, -8);
+    // From low behind the caster's shoulder: all of them, coming up off the ground, and what shuts on them.
+    const k = sm(seg(G2, G4));
+    camAt(fx - sx * lerp(10.5, 9, k) + qx * lerp(3.4, 4.4, k), gF + lerp(1.5, 2.2, k), fz - cz * lerp(10.5, 9, k) + qz * lerp(3.4, 4.4, k), fx, gF + lerp(1.4, 2.6, k), fz, -4);
   } else if (t < G5) {
     // Beside them on their right, a little behind and above (the stones are all ahead): the bowed head, and the hand
     // they look at.
@@ -444,7 +528,7 @@ function gravemoon() {
     camAt(px - sx * 4 + qx * 3, ground(px, pz) + 1.8, pz - cz * 4 + qz * 3, lerp(px, fx, 0.5), gF + 0.8, lerp(pz, fz, 0.5), -4);
   }
 }
-defineMove('gravemoon', 'Gravemoon', gravemoon, 17.5, 22, 12);
+defineMove('gravemoon', 'Gravemoon', gravemoon, 18.7, 22, 12);
 setBlast('gravemoon', 45);
 
 // ---------------------------------------------------------------------------------------------------------------------

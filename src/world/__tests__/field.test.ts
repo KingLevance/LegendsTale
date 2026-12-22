@@ -15,9 +15,9 @@ const run = (sim: Sim, seconds: number) => {
 const empty = (contract: string) => {
   const sim = makeBattleSim(contract, 1234, stats);
   sim.units = sim.units.slice(0, 2);
-  sim.units.forEach((u, i) => Object.assign(u, { x: 45, z: i ? -90 : 90, state: 'windup', timer: 999 }));
-  sim.player.x = 45;
-  sim.player.z = 80;
+  sim.units.forEach((u, i) => Object.assign(u, { x: 68, z: i ? -135 : 135, state: 'windup', timer: 999 }));
+  sim.player.x = 68;
+  sim.player.z = 120;
   sim.engines = [];
   return sim;
 };
@@ -29,12 +29,12 @@ describe('the way across', () => {
   it('goes over the bridge, not into the river', () => {
     const sim = empty('border');
     const nav = new Nav(sim.arena);
-    const at = { x: -24, z: 16 };
-    const to = { x: -24, z: -16 };
+    const at = { x: -36, z: 24 };
+    const to = { x: -36, z: -24 };
     const out = { x: 0, z: 0 };
     let deep = 0;
     let i = 0;
-    for (; i < 400 && Math.hypot(at.x - to.x, at.z - to.z) > 6; i++) {
+    for (; i < 400 && Math.hypot(at.x - to.x, at.z - to.z) > 7; i++) {
       nav.step();
       if (!nav.next(at.x, at.z, to.x, to.z, out)) continue;
       const d = Math.hypot(out.x - at.x, out.z - at.z) || 1;
@@ -78,10 +78,10 @@ describe('what comes down', () => {
 
   it('one powder keg sets off the next', () => {
     const sim = empty('gate');
-    const o = { kind: 'keg' as const, model: 'keg', x: 0, z: 60, r: 0.6, h: 1.2, rot: 0, s: 1, hp: 10, maxHp: 10, burns: true };
+    const o = { kind: 'keg' as const, model: 'keg', x: 0, z: 92, r: 0.6, h: 1.2, rot: 0, s: 1, hp: 10, maxHp: 10, burns: true };
     const kegs = [0, 3, 6].map((dx) => ({ ...o, x: dx }));
     sim.arena.obstacles.push(...kegs);
-    stone(sim, 0, 60, 100);
+    stone(sim, 0, 92, 100);
     run(sim, 1.5);
     expect(kegs.map((k) => !!(k as { broken?: boolean }).broken)).toEqual([true, true, true]);
   });

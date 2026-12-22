@@ -86,7 +86,7 @@ export class Lighting {
     // A misty battlefield: the haze comes in close, and the sky fades into the same mist at the horizon.
     const horizon = pal.mist?.color ?? pal.horizon;
     const top = pal.mist ? new THREE.Color(pal.skyTop).lerp(new THREE.Color(pal.mist.color), 0.3) : new THREE.Color(pal.skyTop);
-    const [near, far] = pal.mist ? [pal.mist.near, pal.mist.far] : pal.fog;
+    const [near, far] = pal.mist ? [pal.mist.near * 1.25, pal.mist.far * 1.35] : pal.fog;
     this.reachOf = [near, far];
     scene.background = new THREE.Color(horizon);
     scene.fog = new THREE.Fog(horizon, near, far);

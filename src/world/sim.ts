@@ -103,11 +103,13 @@ export const ARMS: Partial<Record<WeaponKind, ArmStep[]>> = {
 export const PULL_TIME = 2.6;
 // You arrive once the fight is properly joined: at least HEAD_START seconds in, then as soon as a good knot of them are
 // at each other's throats (CLASH foes round one of yours), or by HEAD_START_MAX whatever happens.
-const HEAD_START = 5;
+const HEAD_START = 7;
 const HEAD_START_MAX = 30;
 const CLASH = 4;
 /** The armies muster this far either side of the middle of the field (well forward of their camps), so they meet soon. */
-const MUSTER = 24;
+/** How much faster anyone covers ground with no foe near. */
+const STRIDE = 1.4;
+const MUSTER = 27;
 export const DROP_HEIGHT = 90;
 // Part-way down the first drop, time all but stops while the camera circles you (SPIN_TIME seconds, from SPIN_AT above
 // the ground), then you dive the rest of the way at full tilt.
@@ -773,9 +775,9 @@ export const alliedArmy = (c: ContractDef) => Math.max(4, Math.round(armySize(c.
 
 /** A front is fought by companies spread across the field, each up its own stretch of it, not one block in the middle:
     where across the field (x) each marches. */
-export const LANES = [-39, -13, 13, 39];
+export const LANES = [-50, -17, 17, 50];
 /** A front's reserves: this many soldiers for each one the contract counts (armies are that much bigger too). */
-const TICKETS = 8;
+const TICKETS = 7;
 /** What shortens a front without thinning the armies. A foe you fell yourself costs their side this many of its
     reserves, not one: the mage they hired is what the line is afraid of. And the banners are worth holding: each one
     you hold more than they do bleeds this share of their starting reserves every second (and theirs bleed yours). */
@@ -819,10 +821,10 @@ function spawnWave(sim: Sim, b: Battle) {
       if (sim.time > 0) sim.cues.push({ type: 'sparks', x: u.x, y: u.y + 0.2, z: u.z, count: 12, speed: 5, emit: { life: 0.9, size: 0.4, color: '#6f5a44', gravity: 14, drag: 1, glow: false }, ring: false });
       continue;
     }
-    spawnUnit(sim, 1, kind, s.x + (sim.random() - 0.5) * 60, s.z + sim.random() * 16 + 54, c.difficulty * (1 + 0.08 * (b.wave - 1)));
+    spawnUnit(sim, 1, kind, s.x + (sim.random() - 0.5) * 60, s.z + sim.random() * 16 + 94, c.difficulty * (1 + 0.08 * (b.wave - 1)));
   }
   if (b.wave === b.waves) {
-    spawnUnit(sim, 1, 'boss', s.x, s.z + 48, c.difficulty);
+    spawnUnit(sim, 1, 'boss', s.x, s.z + 88, c.difficulty);
     feed(b, 'Something huge is coming!');
   } else feed(b, `Wave ${b.wave} of ${b.waves}!`);
 }
@@ -1697,7 +1699,7 @@ function musterPoint(sim: Sim, team: Team): { x: number; z: number } {
     field (a held banner's company musters on it). */
 function laneMuster(sim: Sim, u: Unit): { x: number; z: number } {
   const m = musterPoint(sim, u.team);
-  if (sim.battle?.contract.kind !== 'front' || Math.abs(m.x - u.lane) < 16) return m;
+  if (sim.battle?.contract.kind !== 'front' || Math.abs(m.x - u.lane) < 22) return m;
   return { x: u.lane, z: m.z };
 }
 
@@ -1797,14 +1799,18 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     const step = Math.min(p.lunge, 22 * dt);
     p.lunge = moveBody(arena, p, p.lungeX * step, p.lungeZ * step, PLAYER_RADIUS) < step * 0.5 ? 0 : p.lunge - step;
   }
+  // Out of the fight you run: it comes on as the last of them falls behind, and goes as the next comes near.
+  let near = sim.battle ? 1e9 : 0;
+  if (sim.battle) for (const u of sim.units) if (u.team === 1 && u.state !== 'dead') near = Math.min(near, Math.hypot(u.x - p.x, u.z - p.z));
+  const stride = 1 + (STRIDE - 1) * Math.min(1, Math.max(0, (near - 13) / 9));
   const winged = weapon.id === 'demonblade';
   const flying = winged && !p.onGround;
   if (mag > 0.05) {
-    const v = stats.speed * mag * (p.casting > 0 ? 0.7 : 1) * (flying ? 1.35 : 1);
+    const v = stats.speed * mag * (p.casting > 0 ? 0.7 : 1) * (flying ? 1.35 : 1) * stride;
     moveBody(arena, p, wx * v * dt, wz * v * dt, PLAYER_RADIUS);
     if (p.casting === 0) p.yaw = Math.atan2(wx, wz);
   }
-  p.speed = mag * stats.speed;
+  p.speed = mag * stats.speed * stride;
 
   const ground = arena.heightAt(p.x, p.z);
   if (input.jump) {
@@ -2699,7 +2705,9 @@ function walk(sim: Sim, u: Unit, gx: number, gz: number, stopAt: number, pace: n
   }
   // (Wading is slow.)
   const wet = sim.nav && sim.arena.heightAt(u.x, u.z) < -0.3 ? 0.6 : 1;
-  const v = u.def.speed * (u.slow > 0 ? 0.5 : 1) * wet * pace * dt;
+  // (With no foe to mind, at the double: it's a long field.)
+  const free = sim.battle && !u.target ? STRIDE : 1;
+  const v = u.def.speed * (u.slow > 0 ? 0.5 : 1) * wet * pace * free * dt;
   let [fx, fz] = steer(sim.arena, u, hx, hz, radius);
   if (u.sidestep > 0) {
     // Stuck a moment ago: go round.
@@ -2771,7 +2779,7 @@ function objective(sim: Sim, u: Unit): { x: number; z: number; stopAt: number } 
   }
   // Only the company whose stretch of the field the banner stands in goes to take it; the others push up their own
   // stretch level with it, fighting whoever comes up theirs (and so the war is spread across the whole field).
-  if (Math.abs(goal.x - u.lane) > 16) goal = { x: u.lane + ((u.uid % 5) - 2) * 1.6, z: goal.z + ((u.uid % 3) - 1) * 2, stopAt: 1.5 };
+  if (Math.abs(goal.x - u.lane) > 22) goal = { x: u.lane + ((u.uid % 5) - 2) * 1.6, z: goal.z + ((u.uid % 3) - 1) * 2, stopAt: 1.5 };
   return goal;
 }
 

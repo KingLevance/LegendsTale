@@ -21,13 +21,16 @@ const TOSSED: Partial<Stance> = { drop: 0.45, lean: 0.35, twist: -0.6, r: [-0.75
 const PANIC: Partial<Stance> = { drop: 0.3, lean: 0.1, twist: 0.3, r: [-0.45, 0.6, 0.3], l: [0.5, 0.35, 0.4], rf: [-0.4, 0, 0.35], lf: [0.4, 0, -0.35], nod: -0.2 };
 
 /** The book in the caster's hand: `m` whose (and how far a leaf of it has turned), open by `h`. */
-function inHand(slot: number, own: (x: number, y: number, z: number) => { x: number; y: number; z: number }, m: number, h: number, glow: number, color: string, a = 1) {
+function inHand(slot: number, own: (x: number, y: number, z: number) => { x: number; y: number; z: number }, m: number, h: number, glow: number, color: string, a = 1, flat = 0) {
   const at = gripL();
-  const top_ = own(0, 0.55, 0.83);
-  const n = own(0, 0.83, -0.55);
-  const x = at.x + n.x * 0.06;
+  // (`flat`: shut and laid down across the palm, a cover up, instead of propped up to be read. Its covers shut toward
+  // where its open pages would face: so that's to the side.)
+  const top_ = flat ? own(0, 0.12, 0.99) : own(0, 0.55, 0.83);
+  const n = flat ? own(-1, 0, 0) : own(0, 0.83, -0.55);
+  const in_ = flat ? -0.24 : 0.06;
+  const x = at.x + n.x * in_;
   const y = at.y + 0.08;
-  const z = at.z + n.z * 0.06;
+  const z = at.z + n.z * in_;
   const b = propTo(slot, 'grimoire', x, y, z, x + top_.x, y + top_.y, z + top_.z, 0.72, a, color);
   b.nx = n.x;
   b.ny = n.y;
@@ -1120,7 +1123,8 @@ const PIT = '#06020d';
 
 const RECOILED: Partial<Stance> = { drop: 0.3, lean: -0.3, l: [0.35, 0.1, 0.8], lp: 1, r: [-0.2, 0.45, 0.45], rp: 1, rf: [-0.45, 0, -0.45], lf: [0.45, 0, 0.3], nod: 0.05, look: -0.35 };
 const WAITED: Partial<Stance> = { drop: 0.06, lean: 0, r: [-0.38, -0.85, 0.08], l: [0.38, -0.85, 0.08], rf: [-0.3, 0, 0.08], lf: [0.3, 0, -0.08], nod: 0 };
-const PATTED: Partial<Stance> = { ...WAITED, l: [0.1, -0.3, 0.6], lp: 0.8, r: [0.12, -0.12, 0.55], rp: 0.9, nod: 0.3 };
+/** (The book low, out in front of them: a head as big as theirs leaves no room for it any nearer.) */
+const PATTED: Partial<Stance> = { ...WAITED, lean: 0.06, l: [0.14, -0.66, 0.7], lp: 1, r: [0.04, -0.42, 0.85], rp: 1, nod: 0.38 };
 
 const UW = {
   go: 0.75, // out of the caster's hand by itself
@@ -1161,7 +1165,7 @@ function unwritten() {
 
   // ---- The caster.
   const mine: Beat[] = [[0, READING], [0.3, READING], [UW.go - 0.15, { ...READING, lean: -0.12, nod: 0.1 }], [UW.go, RECOILED], [UW.land + 0.2, RECOILED], [UW.grab, WAITED], [UW.eye + 0.1, WAITED], [UW.eye + 0.4, { ...WAITED, tip: 0.18, nod: 0.05 }], [UW.spit - 0.05, { ...WAITED, tip: 0.18, nod: 0.05 }], [UW.spit + 0.06, { ...RECOILED, l: [0.5, 0.3, 0.45] }], [UW.back + 0.1, { ...RECOILED, l: [0.5, 0.3, 0.45] }], [UW.caught - 0.15, { ...PATTED, r: [-0.3, -0.5, 0.4], nod: -0.2 }], [UW.caught, { ...PATTED, drop: 0.2, r: [-0.3, -0.5, 0.4] }]];
-  for (let i = 0; i < 3; i++) mine.push([UW.caught + 0.22 + 0.2 * i, PATTED], [UW.caught + 0.31 + 0.2 * i, { ...PATTED, r: [0.08, 0.1, 0.55] }]);
+  for (let i = 0; i < 3; i++) mine.push([UW.caught + 0.22 + 0.2 * i, PATTED], [UW.caught + 0.31 + 0.2 * i, { ...PATTED, r: [0.04, -0.14, 0.85] }]);
   mine.push([UW.end, PATTED]);
   pose(flow(t, mine));
   const d0 = lerp(from, AT, sm(seg(UW.go, UW.land + 0.2)));
@@ -1177,7 +1181,7 @@ function unwritten() {
     const b = greatBook(s, y0, seg(UW.go, UW.land), open, 4 + (t < UW.land ? turning(t, 5) : 0), t < UW.shut ? 0.7 : 0.3 + 0.7 * seg(UW.eye + 0.7, UW.spit), VOID, R * (1 + retch));
     if (t > UW.land) b.y = y0 + 0.035 * R;
   } else if (t < UW.caught) greatBook(s, y0, 1 - seg(UW.back, UW.caught), open, 4, 0.3, VOID, R);
-  else inHand(26, own, 4, 0, 0.2, VOID);
+  else inHand(26, own, 4, 0, 0.2, VOID, 1, 1);
   if (on(0.05)) sound('page', p.x, p.z);
   beats(0.1, UW.go, 7, () => sound('page', p.x, p.z), 0.6);
   if (on(UW.go)) {

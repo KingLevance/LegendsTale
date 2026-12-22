@@ -273,7 +273,7 @@ const GRASS_FAR = 27;
 export class Grass {
   readonly mesh: THREE.InstancedMesh;
   private tiles: { key: number; i: number; j: number }[] = [];
-  private uniforms = { uClock: { value: 0 }, uMe: { value: new THREE.Vector3() }, uFar: { value: GRASS_FAR } };
+  private uniforms = { uClock: { value: 0 }, uMe: { value: new THREE.Vector3() }, uFar: { value: GRASS_FAR }, uCut: { value: 0 } };
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private v = new THREE.Vector3();
@@ -309,7 +309,7 @@ export class Grass {
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms, { uTip: { value: this.tip } });
       shader.vertexShader = `attribute float aK;
-uniform float uClock, uFar;
+uniform float uClock, uFar, uCut;
 uniform vec3 uMe;
 varying float vK;
 ` + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -318,6 +318,10 @@ vK = aK;
   vec3 at = instanceMatrix[3].xyz;
   // It sinks away at the edge of what's grown, so none of it is seen to come or go.
   transformed *= 1.0 - smoothstep(uFar * 0.72, uFar, distance(at.xz, cameraPosition.xz));
+  // (Nor does it stand in the picture's way: least of all in a move's own shots, taken from down among it.)
+  float away = distance(at.xz, cameraPosition.xz);
+  transformed *= mix(smoothstep(0.8, 2.6, away), smoothstep(4.0, 9.0, away), uCut);
+  transformed.y *= 1.0 - 0.45 * uCut;
   float gust = sin(uClock * 1.7 + at.x * 0.21 + at.z * 0.13) * 0.6 + sin(uClock * 3.1 + at.x * 0.7 - at.z * 0.5) * 0.4;
   vec2 lean = vec2(0.20, 0.10) * (0.7 + gust);
   vec2 off = at.xz - uMe.xz;
@@ -362,7 +366,7 @@ vK = aK;
         else if (y > 0.12 && !this.map.bare(x, z)) {
           // Thick here, thin there.
           const patch = 0.5 + 0.5 * Math.sin(x * 0.16 + Math.sin(z * 0.11) * 2.2) * Math.cos(z * 0.13 - x * 0.05);
-          if (r3 < g.much * (0.45 + 0.85 * patch)) tall = g.tall * (0.6 + 0.8 * patch + 0.35 * r2);
+          if (r3 < g.much * (0.45 + 0.85 * patch)) tall = 0.78 * g.tall * (0.6 + 0.8 * patch + 0.35 * r2);
         }
       }
       const burnt = tall > 0 ? this.groundAt(x, z, this.root) : 0;
@@ -378,8 +382,9 @@ vK = aK;
     this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor!.needsUpdate = true;
   }
 
-  /** (`all`: every square at once, before the picture's first shown; otherwise one a frame.) */
-  update(clock: number, eye: THREE.Vector3, me: { x: number; y: number; z: number }, all = false) {
+  /** (`all`: every square at once, before the picture's first shown; otherwise one a frame. `cut`: a move is playing.) */
+  update(clock: number, eye: THREE.Vector3, me: { x: number; y: number; z: number }, all = false, cut = false) {
+    this.uniforms.uCut.value = cut ? 1 : 0;
     this.uniforms.uClock.value = clock;
     this.uniforms.uMe.value.set(me.x, me.y, me.z);
     const near = (t: { i: number; j: number }) => Math.max(0, Math.abs((t.i + 0.5) * TILE - eye.x) - TILE / 2) ** 2 + Math.max(0, Math.abs((t.j + 0.5) * TILE - eye.z) - TILE / 2) ** 2;

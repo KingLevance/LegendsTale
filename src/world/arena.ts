@@ -2,7 +2,7 @@
    data, shared by the simulation (collisions, where things stand) and the scene (which draws them). */
 import { rng } from '../engine/rng';
 import type { Biome, ContractDef } from '../engine/types';
-import { lineDist, PIECES, Place, placeFor } from './places';
+import { GROW, grown, lineDist, PIECES, Place, placeFor } from './places';
 
 /** (`crag`: a great standing rock, a battlefield's landmark; `tent`: one of an army's camp. Neither breaks.
     A battlefield's own pieces, which are drawn as their `model` (see places.ts): `building`, which goes down in a heap;
@@ -233,7 +233,9 @@ const RIVER_BED = -1.2;
 /** The ground is a mesh of squares this wide (each cut corner to corner): what's drawn and what's stood on are the
     same surface. It runs this far past the field's edge, down the beach and under the sea. */
 const CELL = 2;
-const APRON = 22;
+const APRON = 24;
+/** How much higher the land stands than it's planned (it's laid out GROW times wider). */
+const RISE = 1.25;
 
 /** The lie of the land on a battlefield. No two contracts are fought over the same country. */
 export interface Land {
@@ -356,124 +358,142 @@ export function crater(arena: Arena, x: number, z: number, r: number, keep: Crat
 /** A battlefield for a contract: a long field with your side at +z, theirs at -z, and cover scattered between. */
 export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   const r = rng(seed ^ 0x51ed27);
-  const halfX = 64;
-  const halfZ = 104;
+  // (The lie of the land is worked out as it's planned, this big, and then laid out GROW times larger.)
+  const PX = 64;
+  const PZ = 104;
+  const halfX = PX * GROW;
+  const halfZ = PZ * GROW;
   const land: Land = { ...LAND_OF[contract.biome], ...LANDS[contract.id] };
   const TAU = Math.PI * 2;
-  const spawns: Arena['spawns'] = [{ x: 0, z: halfZ - 14 }, { x: 0, z: -(halfZ - 14) }];
-  const place = placeFor(contract.id, r, r() < 0.5);
-  const points = contract.kind === 'front' ? [48, 0, -48].map((z, i) => ({ x: place?.points?.[i][0] ?? (r() - 0.5) * 50, z: place?.points?.[i][1] ?? z })) : [];
+  const planned = { spawns: [{ x: 0, z: PZ - 14 }, { x: 0, z: -(PZ - 14) }], place: placeFor(contract.id, r, r() < 0.5), points: [] as { x: number; z: number }[] };
+  if (contract.kind === 'front') planned.points = [48, 0, -48].map((z, i) => ({ x: planned.place?.points?.[i][0] ?? (r() - 0.5) * 50, z: planned.place?.points?.[i][1] ?? z }));
+  const full = (q: { x: number; z: number }) => ({ x: q.x * GROW, z: q.z * GROW });
+  const spawns: Arena['spawns'] = [full(planned.spawns[0]), full(planned.spawns[1])];
+  const points = planned.points.map(full);
+  const place = planned.place && grown(planned.place);
   // Where something is meant to stand (or run): no knoll, crag or thicket of its own accord.
-  const taken = [...(place?.flats ?? []), ...(place?.hills ?? []), ...(place?.clear ?? []), ...(place?.fields ?? []).filter((f) => f.kind !== 'mud').map((f) => ({ x: f.x, z: f.z, r: Math.min(f.w, f.d) }))];
-  const built = (x: number, z: number, m: number) => taken.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + m) || !!place && (place.cuts.some((l) => lineDist(l, x, z) < l.w + m) || place.banks.some((l) => lineDist(l, x, z) < l.w + m) || place.roads.some((l) => lineDist(l, x, z) < l.w + m * 0.6 + 0.6));
+  const keptClear = (place: Place | null) => {
+    const taken = [...(place?.flats ?? []), ...(place?.hills ?? []), ...(place?.clear ?? []), ...(place?.fields ?? []).filter((f) => f.kind !== 'mud').map((f) => ({ x: f.x, z: f.z, r: Math.min(f.w, f.d) }))];
+    return (x: number, z: number, m: number) => taken.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + m) || !!place && (place.cuts.some((l) => lineDist(l, x, z) < l.w + m) || place.banks.some((l) => lineDist(l, x, z) < l.w + m) || place.roads.some((l) => lineDist(l, x, z) < l.w + m * 0.6 + 0.6));
+  };
+  const built = keptClear(place);
 
   // --- The ground.
-  const wave = (span: number) => {
-    const a = r() * TAU;
-    const f = TAU / (span * (0.85 + r() * 0.3));
-    return { dx: Math.cos(a) * f, dz: Math.sin(a) * f, p: r() * TAU };
-  };
-  const broad = [wave(land.span), wave(land.span * 0.62), wave(land.span * 1.7)];
-  const swell = [wave(land.rollSpan), wave(land.rollSpan * 0.53)];
-  const dune = land.dune ? { ...wave(land.duneSpan ?? 30), bend: wave(90) } : null;
-  // Knolls and hollows: each a soft hump (or dip), often longer one way than the other, clear of where the armies
-  // muster and of the banners.
-  interface Lump {
-    x: number;
-    z: number;
-    c: number;
-    s: number;
-    ra: number;
-    rb: number;
-    h: number;
-  }
-  const lumps: Lump[] = [];
-  const lump = (h: number, long: number, wide: [number, number]) => {
-    for (let tries = 0; tries < 60; tries++) {
-      const x = (r() - 0.5) * (halfX * 2 - 18);
-      const z = (r() - 0.5) * (halfZ * 2 - 30);
-      const rb = wide[0] + r() * (wide[1] - wide[0]);
-      const ra = rb * (1 + r() * (long - 1));
-      if (spawns.some((q) => Math.hypot(q.x - x, q.z - z) < 17 + ra) || points.some((q) => Math.hypot(q.x - x, q.z - z) < 11 + ra)) continue;
-      if (lumps.some((o) => Math.hypot(o.x - x, o.z - z) < (o.ra + ra) * 0.8) || built(x, z, ra * 0.8)) continue;
+  const shaped = (() => {
+    const { spawns, points, place } = planned;
+    const built = keptClear(place);
+    const wave = (span: number) => {
       const a = r() * TAU;
-      lumps.push({ x, z, c: Math.cos(a), s: Math.sin(a), ra, rb, h: h * (0.75 + r() * 0.5) });
-      return;
+      const f = TAU / (span * (0.85 + r() * 0.3));
+      return { dx: Math.cos(a) * f, dz: Math.sin(a) * f, p: r() * TAU };
+    };
+    const broad = [wave(land.span), wave(land.span * 0.62), wave(land.span * 1.7)];
+    const swell = [wave(land.rollSpan), wave(land.rollSpan * 0.53)];
+    const dune = land.dune ? { ...wave(land.duneSpan ?? 30), bend: wave(90) } : null;
+    // Knolls and hollows: each a soft hump (or dip), often longer one way than the other, clear of where the armies
+    // muster and of the banners.
+    interface Lump {
+      x: number;
+      z: number;
+      c: number;
+      s: number;
+      ra: number;
+      rb: number;
+      h: number;
     }
-  };
-  for (let i = 0; i < land.mounds; i++) lump(land.moundH, land.moundLong ?? 1, [7.5, 12]);
-  // (Cracks are narrow; pools are smaller than dry dells, since all of a pool is water.)
-  for (let i = 0; i < land.hollows; i++) lump(-land.hollowD, land.hollowLong ?? 1.3, land.hollowLong && land.hollowLong > 3 ? [4.4, 5.8] : land.wet ? [4.5, 8] : [6.5, 10.5]);
-  const raw = (x: number, z: number) => {
-    const n = (Math.sin(x * broad[0].dx + z * broad[0].dz + broad[0].p) + 0.6 * Math.sin(x * broad[1].dx + z * broad[1].dz + broad[1].p) + 0.5 * Math.sin(x * broad[2].dx + z * broad[2].dz + broad[2].p)) / 2.1;
-    const v = (0.5 + 0.5 * n) * land.levels;
-    const i = Math.min(land.levels - 1, Math.floor(v));
-    const w = 1 - 0.8 * land.crisp;
-    let h = land.base + (i + smooth((v - i - (1 - w)) / w)) * land.step;
-    h += (land.roll * (Math.sin(x * swell[0].dx + z * swell[0].dz + swell[0].p) + 0.5 * Math.sin(x * swell[1].dx + z * swell[1].dz + swell[1].p))) / 1.5;
-    if (dune && land.dune) h += land.dune * Math.pow(0.5 + 0.5 * Math.sin(x * dune.dx + z * dune.dz + dune.p + 1.3 * Math.sin(x * dune.bend.dx + z * dune.bend.dz + dune.bend.p)), 1.6);
-    if (land.valley) {
-      const k = smooth((Math.abs(x) - halfX * 0.36) / (halfX * 0.64));
-      h += land.valley * k * k;
-    }
-    if (land.climb) h += land.climb * smooth((halfZ * 0.8 - z) / (halfZ * 1.6));
-    for (const o of lumps) {
-      const dx = x - o.x;
-      const dz = z - o.z;
-      const far = o.ra * 2.6;
-      if (dx > far || dx < -far || dz > far || dz < -far) continue;
-      const a = (dx * o.c + dz * o.s) / o.ra;
-      const b = (dz * o.c - dx * o.s) / o.rb;
-      const e = Math.exp(-(a * a + b * b));
-      // (A wet hollow goes down to the water and under it, though no further below the ground about it than this.)
-      if (o.h < 0 && land.wet) h += (Math.max(POOL_BED - 0.6, h + o.h * 1.7) - h) * Math.min(1, 1.3 * e);
-      else h += o.h * e;
-    }
-    // Hills heaped by hand: steep-sided, round-topped.
-    for (const o of place?.hills ?? []) h += o.h * smooth((o.r - Math.hypot(x - o.x, z - o.z)) / (o.r * 0.75));
-    return h;
-  };
-  // Level ground where each army musters and round each banner: fights are made there, and a ring of light and a
-  // rank of soldiers both want a floor.
-  // (What's to be built on is levelled first, and the rivers cut after; the banners' own ground is as it's found then.)
-  const eased = (x: number, z: number, h: number, list: { x: number; z: number; r: number; y: number }[], out: number) => {
-    for (const q of list) {
-      const dx = x - q.x;
-      const dz = z - q.z;
-      const far = q.r + out;
-      if (dx > far || dx < -far || dz > far || dz < -far) continue;
-      h += (q.y - h) * (1 - smooth((Math.hypot(dx, dz) - q.r) / out));
-    }
-    return h;
-  };
-  const flats = (place?.flats ?? []).map((q) => ({ ...q, y: q.y ?? Math.max(1.1, raw(q.x, q.z)) }));
-  const worked = (x: number, z: number) => {
-    let h = eased(x, z, raw(x, z), flats, 7);
-    if (place) {
-      for (const l of place.cuts) {
-        const d = lineDist(l, x, z) - l.w;
-        const bank = l.bank ?? 8;
-        if (d < bank) h = Math.min(h, h + ((l.h ?? POOL_BED) - h) * (1 - smooth(d / bank)));
+    const lumps: Lump[] = [];
+    const lump = (h: number, long: number, wide: [number, number]) => {
+      for (let tries = 0; tries < 60; tries++) {
+        const x = (r() - 0.5) * (PX * 2 - 18);
+        const z = (r() - 0.5) * (PZ * 2 - 30);
+        const rb = wide[0] + r() * (wide[1] - wide[0]);
+        const ra = rb * (1 + r() * (long - 1));
+        if (spawns.some((q) => Math.hypot(q.x - x, q.z - z) < 17 + ra) || points.some((q) => Math.hypot(q.x - x, q.z - z) < 11 + ra)) continue;
+        if (lumps.some((o) => Math.hypot(o.x - x, o.z - z) < (o.ra + ra) * 0.8) || built(x, z, ra * 0.8)) continue;
+        const a = r() * TAU;
+        lumps.push({ x, z, c: Math.cos(a), s: Math.sin(a), ra, rb, h: h * (0.75 + r() * 0.5) });
+        return;
       }
-      for (const l of place.banks) {
-        const d = lineDist(l, x, z) - l.w;
-        const bank = l.bank ?? 4;
-        if (d < bank) h += ((l.h ?? 1) - h) * (1 - smooth(d / bank));
+    };
+    for (let i = 0; i < land.mounds; i++) lump(land.moundH, land.moundLong ?? 1, [7.5, 12]);
+    // (Cracks are narrow; pools are smaller than dry dells, since all of a pool is water.)
+    for (let i = 0; i < land.hollows; i++) lump(-land.hollowD, land.hollowLong ?? 1.3, land.hollowLong && land.hollowLong > 3 ? [4.4, 5.8] : land.wet ? [4.5, 8] : [6.5, 10.5]);
+    const raw = (x: number, z: number) => {
+      const n = (Math.sin(x * broad[0].dx + z * broad[0].dz + broad[0].p) + 0.6 * Math.sin(x * broad[1].dx + z * broad[1].dz + broad[1].p) + 0.5 * Math.sin(x * broad[2].dx + z * broad[2].dz + broad[2].p)) / 2.1;
+      const v = (0.5 + 0.5 * n) * land.levels;
+      const i = Math.min(land.levels - 1, Math.floor(v));
+      const w = 1 - 0.8 * land.crisp;
+      let h = land.base + (i + smooth((v - i - (1 - w)) / w)) * land.step;
+      h += (land.roll * (Math.sin(x * swell[0].dx + z * swell[0].dz + swell[0].p) + 0.5 * Math.sin(x * swell[1].dx + z * swell[1].dz + swell[1].p))) / 1.5;
+      if (dune && land.dune) h += land.dune * Math.pow(0.5 + 0.5 * Math.sin(x * dune.dx + z * dune.dz + dune.p + 1.3 * Math.sin(x * dune.bend.dx + z * dune.bend.dz + dune.bend.p)), 1.6);
+      if (land.valley) {
+        const k = smooth((Math.abs(x) - PX * 0.36) / (PX * 0.64));
+        h += land.valley * k * k;
       }
-    }
-    return h;
-  };
-  const pads = [...spawns.map((q) => ({ x: q.x, z: q.z, r: 11 })), ...points.map((q) => ({ x: q.x, z: q.z, r: 9 }))].map((q) => ({ ...q, y: Math.max(0.9, worked(q.x, q.z)) }));
-  const shaped = (x: number, z: number) => {
-    const h = eased(x, z, worked(x, z), pads, 8);
-    // An island: the land (pools and all), a beach at the edge of the field (where an unseen wall stops everyone),
-    // then the sea bed.
-    const inland = Math.max(place?.cuts.length ? RIVER_BED : POOL_BED, h);
-    const out = Math.max(Math.abs(x) - (halfX - 3), Math.abs(z) - (halfZ - 3));
-    if (out <= 0) return inland;
-    const shore = smooth(out / 13);
-    return Math.max(0.5, inland) * (1 - shore) + SEA_BED * shore;
-  };
+      if (land.climb) h += land.climb * smooth((PZ * 0.8 - z) / (PZ * 1.6));
+      for (const o of lumps) {
+        const dx = x - o.x;
+        const dz = z - o.z;
+        const far = o.ra * 2.6;
+        if (dx > far || dx < -far || dz > far || dz < -far) continue;
+        const a = (dx * o.c + dz * o.s) / o.ra;
+        const b = (dz * o.c - dx * o.s) / o.rb;
+        const e = Math.exp(-(a * a + b * b));
+        // (A wet hollow goes down to the water and under it, though no further below the ground about it than this.)
+        if (o.h < 0 && land.wet) h += (Math.max(POOL_BED - 0.6, h + o.h * 1.7) - h) * Math.min(1, 1.3 * e);
+        else h += o.h * e;
+      }
+      // Hills heaped by hand: steep-sided, round-topped.
+      for (const o of place?.hills ?? []) h += o.h * smooth((o.r - Math.hypot(x - o.x, z - o.z)) / (o.r * 0.75));
+      return h;
+    };
+    // Level ground where each army musters and round each banner: fights are made there, and a ring of light and a
+    // rank of soldiers both want a floor.
+    // (What's to be built on is levelled first, and the rivers cut after; the banners' own ground is as it's found then.)
+    const eased = (x: number, z: number, h: number, list: { x: number; z: number; r: number; y: number }[], out: number) => {
+      for (const q of list) {
+        const dx = x - q.x;
+        const dz = z - q.z;
+        const far = q.r + out;
+        if (dx > far || dx < -far || dz > far || dz < -far) continue;
+        h += (q.y - h) * (1 - smooth((Math.hypot(dx, dz) - q.r) / out));
+      }
+      return h;
+    };
+    const flats = (place?.flats ?? []).map((q) => ({ ...q, y: q.y ?? Math.max(1.1, raw(q.x, q.z)) }));
+    const worked = (x: number, z: number) => {
+      let h = eased(x, z, raw(x, z), flats, 7);
+      if (place) {
+        for (const l of place.cuts) {
+          const d = lineDist(l, x, z) - l.w;
+          const bank = l.bank ?? 8;
+          if (d < bank) h = Math.min(h, h + ((l.h ?? POOL_BED) - h) * (1 - smooth(d / bank)));
+        }
+        for (const l of place.banks) {
+          const d = lineDist(l, x, z) - l.w;
+          const bank = l.bank ?? 4;
+          if (d < bank) h += ((l.h ?? 1) - h) * (1 - smooth(d / bank));
+        }
+      }
+      return h;
+    };
+    const pads = [...spawns.map((q) => ({ x: q.x, z: q.z, r: 11 })), ...points.map((q) => ({ x: q.x, z: q.z, r: 9 }))].map((q) => ({ ...q, y: Math.max(0.9, worked(q.x, q.z)) }));
+    const planShape = (x: number, z: number) => {
+      const h = eased(x, z, worked(x, z), pads, 8);
+      // An island: the land (pools and all), a beach at the edge of the field (where an unseen wall stops everyone),
+      // then the sea bed.
+      const inland = Math.max(place?.cuts.length ? RIVER_BED : POOL_BED, h);
+      const out = Math.max(Math.abs(x) - (PX - 3), Math.abs(z) - (PZ - 3));
+      if (out <= 0) return inland;
+      const shore = smooth(out / 13);
+      return Math.max(0.5, inland) * (1 - shore) + SEA_BED * shore;
+    };
+    // (Hills and banks grow with it; water is no deeper to wade.)
+    return (x: number, z: number) => {
+      const h = planShape(x / GROW, z / GROW);
+      return h > 0 ? h * RISE : h;
+    };
+  })();
   // Measured once, at the corners of the mesh; everything after reads the mesh.
   const cols = Math.round((halfX * 2 + APRON * 2) / CELL);
   const rows = Math.round((halfZ * 2 + APRON * 2) / CELL);
@@ -552,9 +572,9 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
     spawns.forEach((q, side) => {
       const back = Math.sign(q.z);
       for (let i = 0; i < 5; i++) {
-        const x = (i - 2) * 6.4 + (r() - 0.5) * 2;
-        const z = q.z + back * (7.5 + Math.abs(i - 2) * -1.6 + r() * 1.2);
-        obstacles.push({ kind: 'tent', x, z, r: 1.9, h: 3.2, rot: Math.atan2(-x * 0.4, -back) + (r() - 0.5) * 0.5, s: 0.9 + r() * 0.25, side: side as 0 | 1 });
+        const x = (i - 2) * 8.6 + (r() - 0.5) * 2;
+        const z = q.z + back * (10.5 + Math.abs(i - 2) * -2.2 + r() * 1.4);
+        obstacles.push({ kind: 'tent', x, z, r: 2.5, h: 4.2, rot: Math.atan2(-x * 0.4, -back) + (r() - 0.5) * 0.5, s: 1.2 + r() * 0.3, side: side as 0 | 1 });
       }
     });
   }
@@ -562,17 +582,18 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   for (let tries = 0, n = 0; n < land.crags && tries < 400; tries++) {
     const x = (r() - 0.5) * (halfX * 2 - 14);
     const z = (r() - 0.5) * (halfZ * 2 - 44);
-    if (!free(x, z, 5, 20, 13) || built(x, z, 5) || obstacles.some((o) => o.kind === 'crag' && Math.hypot(o.x - x, o.z - z) < 30)) continue;
-    const s = 0.8 + r() * 0.55;
+    if (!free(x, z, 5, 20, 13) || built(x, z, 5) || obstacles.some((o) => o.kind === 'crag' && Math.hypot(o.x - x, o.z - z) < 42)) continue;
+    const s = (0.8 + r() * 0.55) * GROW;
     obstacles.push({ kind: 'crag', x, z, r: 2.3 * s, h: 10 * s, rot: r() * TAU, s });
     n++;
   }
-  const COVER_COUNT = place?.cover ?? 135;
+  const COVER_COUNT = place?.cover ?? 190;
   const start = obstacles.length;
   const cover = (kind: ObstacleKind, x: number, z: number) => {
-    const s = 0.8 + r() * 0.6;
+    const own = 0.8 + r() * 0.6;
+    const s = own * (kind === 'tree' || kind === 'pillar' ? 1.4 : kind === 'wall' ? 1.2 : 1.3);
     const base = kind === 'tree' || kind === 'cactus' ? { r: 0.6, h: 5 } : kind === 'pillar' ? { r: 0.9, h: 5 } : kind === 'wall' ? { r: 1.8, h: 2 } : kind === 'crystal' ? { r: 0.9, h: 3 } : { r: 1.5, h: 1.8 };
-    const hp = Math.round((COVER_HP[kind] ?? 200) * s);
+    const hp = Math.round((COVER_HP[kind] ?? 200) * own);
     const o: Obstacle = { kind, x, z, r: base.r * s, h: base.h * s, rot: r() * TAU, s, maxHp: hp, hp };
     const looks = place?.looks[kind as 'tree' | 'rock' | 'pillar'];
     if (looks) [o.model, o.k] = looks[Math.floor(r() * looks.length)];
@@ -586,8 +607,8 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   for (let tries = 0; places.length < 11 && tries < 400; tries++) {
     const x = (r() - 0.5) * (halfX * 2 - 20);
     const z = (r() - 0.5) * (halfZ * 2 - 36);
-    if (places.some((q) => Math.hypot(q.x - x, q.z - z) < 24) || built(x, z, 2) || spawns.some((q) => Math.hypot(q.x - x, q.z - z) < 22)) continue;
-    places.push({ x, z, r: 8 + r() * 6, kind: kinds[places.length % kinds.length] });
+    if (places.some((q) => Math.hypot(q.x - x, q.z - z) < 34) || built(x, z, 2) || spawns.some((q) => Math.hypot(q.x - x, q.z - z) < 22)) continue;
+    places.push({ x, z, r: 11 + r() * 9, kind: kinds[places.length % kinds.length] });
   }
   for (let tries = 0; places.length > 0 && obstacles.length - start < gathered && tries < 6000; tries++) {
     const q = places[tries % places.length];
@@ -596,12 +617,12 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
     const x = q.x + Math.sin(a) * d;
     const z = q.z + Math.cos(a) * d;
     const kind = r() < 0.78 ? q.kind : kinds[Math.floor(r() * kinds.length)];
-    if (!built(x, z, 0.5) && free(x, z, kind === 'tree' || kind === 'cactus' || kind === 'pillar' ? 3.4 : 4.4)) cover(kind, x, z);
+    if (!built(x, z, 0.5) && free(x, z, kind === 'tree' || kind === 'cactus' || kind === 'pillar' ? 4.6 : 5.6)) cover(kind, x, z);
   }
   for (let tries = 0; obstacles.length - start < COVER_COUNT && tries < 6000; tries++) {
     const x = (r() - 0.5) * (halfX * 2 - 8);
     const z = (r() - 0.5) * (halfZ * 2 - 8);
-    if (!built(x, z, 0.5) && free(x, z, 6.5)) cover(kinds[Math.floor(r() * kinds.length)], x, z);
+    if (!built(x, z, 0.5) && free(x, z, 8.5)) cover(kinds[Math.floor(r() * kinds.length)], x, z);
   }
   return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, place: place ?? undefined, contract: contract.id, obstacles, spawns, points, stations: [] };
 }

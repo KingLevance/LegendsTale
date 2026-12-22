@@ -337,7 +337,7 @@ const STAND_IN: Partial<Record<Obstacle['kind'], [string, number][]>> = {
 const WRECK: Partial<Record<Obstacle['kind'], [string, number]>> = { building: ['ruin', 0.72], rampart: ['rubble', 1.9] };
 
 /** Lightly built and low things needn't be drawn as far off as a church. */
-const reachOf = (h: number) => (h > 5 ? 84 : h > 2.2 ? 66 : h > 1 ? 50 : 36);
+const reachOf = (h: number) => (h > 5 ? 112 : h > 2.2 ? 84 : h > 1 ? 56 : 38);
 
 export class Scenery implements Cover {
   readonly group = new THREE.Group();

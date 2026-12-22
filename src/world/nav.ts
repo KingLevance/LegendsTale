@@ -1,11 +1,11 @@
 /* How an army finds its way: over the bridge rather than into the river, through the gate, or the breach that's just
-   been blown beside it. The field is a grid of two-metre squares, each with a cost (deep water and steep banks are slow
+   been blown beside it. The field is a grid of three-metre squares, each with a cost (deep water and steep banks are slow
    going, what stands there can't be crossed at all), and for each place that anybody is making for there's a map of how
    far every square is from it: a soldier only ever looks at the squares round him and takes the nearer one. Those maps
    are shared, kept, and worked out a little at a time, so a hundred soldiers cost next to nothing to guide. */
 import type { Arena } from './arena';
 
-const CELL = 2;
+const CELL = 3;
 /** Squares to work through in a step, all told, and how many finished maps to keep. */
 const BUDGET = 500;
 const KEEP = 20;
@@ -104,7 +104,7 @@ export class Nav {
   /** Can you go straight there: nothing in the way, and no water worth going round? */
   clear(x0: number, z0: number, x1: number, z1: number): boolean {
     const d = Math.hypot(x1 - x0, z1 - z0);
-    const n = Math.ceil(d / 1.3);
+    const n = Math.ceil(d / 1.6);
     // (The squares at either end are where they're standing: never mind those.)
     for (let i = 1; i < n; i++) {
       const c = this.cost[this.cell(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)];

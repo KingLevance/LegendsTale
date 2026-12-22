@@ -110,6 +110,52 @@ export const PIECES: Record<string, PieceDef> = {
   cragC: { k: 5.4, kind: 'crag', r: 4.4, h: 7.8 },
 };
 
+/** How many metres the ground runs to each one a plan is written in: the plans below were drawn too tight for the people
+    in them, so the land, and whatever is built on it, is laid out this much larger. */
+export const GROW = 1.5;
+/** How much larger each piece stands. What people live in, climb or hide behind goes with the land (a door has to clear
+    a helmet); what they pick up, push or sit on is only a little bigger. */
+const KIN: [number, string][] = [
+  [1.1, 'barrel keg stonefence scarecrow sign cannon'],
+  [1.2, 'crates hay well rail fence fencebroken graveA graveB graveC headstone marker coffin coffinopen postlantern postskull rack target stonepile shrine shrinecandles'],
+  [1.3, 'wagon wagonhay cart merchant lumber altar palisade yurt catapult'],
+];
+const OWN: Record<string, number> = {};
+for (const [k, names] of KIN) for (const n of names.split(' ')) OWN[n] = k;
+export const grownBy = (m: string) => OWN[m] ?? GROW;
+for (const [m, d] of Object.entries(PIECES)) {
+  const g = grownBy(m);
+  d.k *= g;
+  d.r *= g;
+  d.h *= g;
+  if (d.half) d.half *= g;
+  if (d.perch) d.perch *= g;
+}
+/** Of what's only looked at, what's as big as a building. */
+const BIG_DECOR = new Set(['arch', 'archgate', 'ruin', 'docks', 'boat', 'column', 'ladder', 'stones', 'rubble']);
+/** A plan laid out on the ground, full size. */
+export function grown(L: Place): Place {
+  const G = GROW;
+  const at = <T extends { x: number; z: number }>(o: T): T => ({ ...o, x: o.x * G, z: o.z * G });
+  const line = (l: Line, w: number): Line => ({ ...l, pts: l.pts.map(([x, z]): P => [x * G, z * G]), w: l.w * w, bank: (l.bank ?? 4) * G });
+  return {
+    ...L,
+    points: L.points?.map(([x, z]): P => [x * G, z * G]),
+    holds: L.holds.map(([x, z]): P => [x * G, z * G]),
+    pieces: L.pieces.map(at),
+    decor: L.decor.map((o) => ({ ...at(o), s: o.s * (BIG_DECOR.has(o.m) ? G : 1.15) })),
+    fields: L.fields.map((f) => ({ ...at(f), w: f.w * G, d: f.d * G })),
+    flats: L.flats.map((f) => ({ ...at(f), r: f.r * G })),
+    hills: L.hills.map((f) => ({ ...at(f), r: f.r * G })),
+    clear: L.clear.map((f) => ({ ...at(f), r: f.r * G })),
+    cuts: L.cuts.map((l) => line(l, G)),
+    banks: L.banks.map((l) => line(l, G)),
+    roads: L.roads.map((l) => line(l, 1.3)),
+    cover: Math.round(L.cover * 1.4),
+    life: Object.fromEntries(Object.entries(L.life).map(([k, n]) => [k, Math.ceil(n * 1.4)])),
+  };
+}
+
 /** Which models a map's scattered cover is drawn from, by the kind of thing it is. (`k`: metres to a unit, at size 1.) */
 export interface Looks {
   tree?: [string, number][];
@@ -211,13 +257,15 @@ class Plan {
   /** A row of long things end to end (`miss`: which of them are gone). */
   wall(m: string, from: P, to: P, miss: number[] = [], other?: string) {
     const d = PIECES[m];
-    const L = m === 'rampart' ? 8.8 : ((d.half ?? 0) + d.r) * 1.9;
+    // (How long each is on the plan; and how many it was planned as, to know which are the ones that are gone.)
+    const L = (m === 'rampart' ? 8.8 * grownBy(m) : ((d.half ?? 0) + d.r) * 1.9) / GROW;
     const dx = to[0] - from[0];
     const dz = to[1] - from[1];
     const len = Math.hypot(dx, dz);
     const n = Math.max(1, Math.round(len / L));
+    const n0 = Math.max(1, Math.round((len * grownBy(m)) / GROW / L));
     for (let i = 0; i < n; i++) {
-      if (miss.includes(i)) continue;
+      if (miss.includes(Math.floor(((i + 0.5) / n) * n0))) continue;
       const k = (i + 0.5) / n;
       this.put(other && i % 3 === 1 ? other : m, from[0] + dx * k, from[1] + dz * k, Math.atan2(-dz, dx) / TAU, len / n / L);
     }
