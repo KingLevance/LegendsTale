@@ -3,7 +3,7 @@
    beats, the creatures and the shots are this game's. */
 import { act, apart,
   beside, beats, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, lerp, light, on, prop, propTo, ribbon, rnd, scorch, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
-import { boom, defineMove, gy, hitFx, wham } from './moves';
+import { boom, defineMove, gy, hitFx, shock, wham } from './moves';
 import { fires, floor } from './spells';
 
 const TAU = Math.PI * 2;
@@ -313,7 +313,7 @@ function blackpyre() {
   const B15 = 11.67; // whiteout
   const B16 = 12.0; // the turning fire
   const B17 = 13.3; // the wide shot
-  const B18 = 14.1; // they fall
+  const B18 = 13.75; // driven down into the field with it: the blow
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
   const qx = cz; // the caster's left
@@ -328,15 +328,17 @@ function blackpyre() {
   const fy = gF + lifted;
   dark(t < B17 ? lerp(0.3, t < B9 ? 0.7 : 0.82, sm(seg(0, B1))) : 0.82 * (1 - seg(B17 + 0.3, c.dur)), t > 9.2 && t < B10 ? '#1c0410' : SOOT);
   if (t > 0.2 && t < c.dur - 0.3) apart();
-  slow(t < B17 ? 0.04 : 0.3);
+  slow(t < B17 ? 0.04 : t < B18 ? 0.3 : 0.5);
+  const drop = t < B17 ? 0 : easeIn(seg(B17, B18)); // the blot collapses and drives them down
   stand(c.px, c.pz, c.yaw);
   const px = st.p.x;
   const pz = st.p.z;
   // Those caught: the foe thrown up and held high; the rest stand in it until the end.
   each((v, i) => {
     if (t >= B18) return;
-    if (i === 0) hold(v, fx, fy + (t > B4 ? 0.4 * Math.sin(t * 3) : 0), fz, t > B4 && t < B17, t > B4 ? 3 : 0);
-    else beside(v, fx, fy + (t > B4 ? 0.4 * Math.sin(t * 3 + i) : 0), fz, t > B4 ? 1.5 : 3, t > B4 && t < B17, t > B4 ? 3 : 0);
+    const vy = lerp(fy, gF + 0.3, drop);
+    if (i === 0) hold(v, fx, vy + (t > B4 ? 0.4 * Math.sin(t * 3) * (1 - drop) : 0), fz, t > B4 && t < B17, t > B4 ? 3 : 0);
+    else beside(v, fx, vy + (t > B4 ? 0.4 * Math.sin(t * 3 + i) * (1 - drop) : 0), fz, t > B4 ? 1.5 : 3, t > B4 && t < B17, t > B4 ? 3 : 0);
   });
   if (on(0)) {
     act('Spellcast_Raise', B1, true);
@@ -540,12 +542,56 @@ function blackpyre() {
       }
     if (n % 2 === 0) cinders(fx, gF + 1, fz, 3, 6);
   }
+  // (The ending: the blot in the sky caves in and bursts, and a column of black fire comes down out of it with them
+  // inside, into the field, which goes up round them in black pillars. It had been the fire going out and the foes
+  // dropping slowly down.)
+  if (on(B17)) {
+    flash(0.8);
+    wham(1.2);
+    shake(1);
+    // (Light, no smoke: a cloud here hid the column coming down.)
+    card({ tile: 'burst', x: fx, y: fy + 1, z: fz, size: 10, grow: 2, life: 0.4, face: 'camera', color: PYRE, hot: 1 });
+    card({ tile: 'ring', x: fx, y: fy + 1, z: fz, size: 6, grow: 4, life: 0.5, face: 'camera', color: PYRE_CORE, hot: 1 });
+    card({ tile: 'flare', x: fx, y: fy + 1, z: fz, size: 18, life: 0.35, face: 'camera', color: PYRE_CORE, hot: 1 });
+    sound('explosion', fx, fz, 78, 1);
+    sound('dive', fx, fz, 78, 1);
+  }
+  if (t > B17 && t < B18 + 0.5) {
+    const cy = lerp(fy + 1, gF, drop);
+    const a = 1 - seg(B18, B18 + 0.5);
+    card({ tile: 'column', x: fx, y: cy, z: fz, size: 4.5, tall: fy + 3 - cy, life: 0.06, face: 'stand', hot: 0.2, color: '#14061e', alpha: 0.9 * a });
+    card({ tile: 'column', x: fx, y: cy, z: fz, size: 1.8, tall: fy + 3 - cy, life: 0.06, face: 'stand', hot: 1, color: PYRE_CORE, alpha: a });
+    if (t < B18) blackFlame(fx, cy, fz, 3, 0.4, Math.floor(t * 30));
+    light(fx, cy, fz, 8, 24, 0.06, PYRE);
+  }
   if (on(B18)) {
-    each((v) => {
+    impact(0.25);
+    flash(1);
+    wham(2);
+    shake(1.6);
+    boom(fx, gF + 2, fz, 24, PYRE);
+    shock(fx, fz, 60, 1.4, 0, PYRE_CORE);
+    shock(fx, fz, 44, 1.1, 0.15, PYRE, 'ring');
+    scorch(fx, fz, 6);
+    fires(fx, fz, 10, 28, 31, 4, 0.9, PYRE);
+    light(fx, gF + 6, fz, 30, 90, 1.4, PYRE);
+    each((v, i) => {
       finish(v, 0.5);
-      fling(v, px, pz, 1.5, -2, 0);
+      hitFx(v.u.x, gF + 1, v.u.z, 3, PYRE_CORE);
+      fling(v, fx, fz, 8 + (i % 3) * 2, 9 + (i % 2) * 3, 0.1);
     });
-    sound('hit_heavy', fx, fz, 28, 1);
+    sound('explosion', fx, fz, 78, 1);
+    sound('finisher', fx, fz, 78, 1);
+  }
+  // Black pillars standing up round the crater, and dying down.
+  if (t > B18 && t < c.dur) {
+    const k = 1 - seg(B18 + 0.4, c.dur);
+    const n = Math.floor(t * 15);
+    for (let i = 0; i < 8; i++) {
+      if ((n + i) % 3) continue;
+      const a = (i / 8) * TAU + 0.3;
+      blackFlame(fx + Math.cos(a) * 7, gF, fz + Math.sin(a) * 7, 3.5 * k * easeOut(seg(B18, B18 + 0.3)), 0.5, n * 8 + i);
+    }
   }
   // The shots.
   const mx = (px + fx) / 2;
@@ -583,8 +629,12 @@ function blackpyre() {
     camAt(X(D * 0.15, 5), g + 2, Z(D * 0.15, 5), fx, gF + AH * 0.5, fz, 0);
   } else if (t < B17) {
     camAt(px - sx * 3.5 - qx * 1.4, up(0.6), pz - cz * 3.5 - qz * 1.4, fx, fy, fz, -7);
+  } else if (t < B18) {
+    // Wide and low off to the side: the blot bursting, and the column coming down with them in it.
+    camAt(fx - sx * 20 + qx * 14, gF + 5, fz - cz * 20 + qz * 14, fx, lerp(fy - 2, gF + 3, drop), fz, -6);
   } else {
-    camAt(X(-5, 0.8), up(1.4), Z(-5, 0.8), X(D), g + 4, Z(D), -10);
+    const k = sm(seg(B18, c.dur));
+    camAt(fx - sx * (22 + 6 * k) + qx * 14, gF + 8 + 3 * k, fz - cz * (22 + 6 * k) + qz * 14, fx, gF + 2, fz, -6, 0.02);
   }
 }
-defineMove('blackpyre', 'Black Pyre', blackpyre, 14.7, 22, 12);
+defineMove('blackpyre', 'Black Pyre', blackpyre, 15.6, 22, 12);
