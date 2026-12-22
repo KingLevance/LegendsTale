@@ -1991,15 +1991,15 @@ export class WorldScene {
         }
       }
       if (ch.blade) {
-        this.drawBlade(p, ch, dt, Math.max(cut?.blaze ?? 0, p.souls > 0 ? 0.8 : 0));
+        this.drawBlade(p, ch, dt, Math.max(cut?.blaze ?? 0, p.slices > 0 ? 0.35 + 0.45 * Math.min(1, p.slices / 12) : 0));
         if (cut) {
           ch.blade.localToWorld(this.tmp.set(0, BLADE_LENGTH, 0)).sub(h.root.position);
           cut.tip = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
         }
         // Souls in it: they burn along the blade, and pale wisps of them get loose and are drawn back.
-        if (p.souls > 0 && dt > 0 && p.down === 0 && !cut?.bare) {
-          // (Its last seconds, it gutters.)
-          const k = p.souls > 3 ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(this.clock * 18));
+        if (p.slices > 0 && dt > 0 && p.down === 0 && !cut?.bare) {
+          // (It dims as it empties; at the last few, it gutters.)
+          const k = p.slices > 3 ? 0.5 + 0.5 * Math.min(1, p.slices / 12) : 0.35 + 0.65 * Math.max(0, Math.sin(this.clock * 18));
           for (let i = 0; i < 2; i++) {
             const at = ch.blade.localToWorld(this.tmp.set((Math.random() - 0.5) * 0.2, BLADE_LENGTH * Math.random(), (Math.random() - 0.5) * 0.2));
             this.particles.emit({ x: at.x, y: at.y, z: at.z, vy: 1.1, spread: 0.12, life: 0.45, size: 0.34 * k, grow: 0.4, color: i ? '#ffe0e4' : '#ff5a68', fadeTo: '#a00018', alpha: 0.9, drag: 1.5 });

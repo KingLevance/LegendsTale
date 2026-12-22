@@ -4,7 +4,7 @@ import { act, apart, actOn, bladeTip, showAll,
   beside, AX, AZ, beats, blaze, bolt, bonus, impact, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, streak, stand, tumble, up, vx, vz, X, Z } from './cutaway';
 import { defineMove, gather, gy, hitFx, shock, wham } from './moves';
 import { floor } from './spells';
-import { SOUL_TIME } from './soulblade';
+import { SLICES_PER_SOUL } from './soulblade';
 
 const TAU = Math.PI * 2;
 const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];
@@ -930,8 +930,8 @@ function riftrend() {
       card({ tile: 'shock', x: tip.x, y: tip.y, z: tip.z, size: 2, grow: 5, life: 0.45, face: 'camera', color: BLOOD, hot: 1 });
       floor('ripples', px, pz, 4, 1.2, { y: RY + 0.06, color: BLOOD, grow: 4, hot: 1 });
       sound('finisher', px, pz, 130, 0.9);
-      // From here each swing hurls a slice (see hurlSlice in sim.ts).
-      st.p.souls = SOUL_TIME;
+      // From here each swing hurls a slice, so many for each soul (see hurlSlice in sim.ts), on top of any still in it.
+      st.p.slices += SLICES_PER_SOUL * c.victims.length;
     }
   }
   // Those caught, stood about the water anyhow, some way off: lost, they start this way and that, stop, look round,

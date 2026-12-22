@@ -10,7 +10,7 @@
    Carrying more than three spells, the three spell buttons are a wheel: swipe round them (starting on one, or on the
    ring they sit on) and the next spells turn up, one for every notch; a spell button you only tap goes off as you lift. */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, GestureResponderEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, GestureResponderEvent, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { playSfx } from '../audio/sound';
 import { nope, thump, tick } from '../ui/haptics';
 import { mark } from '../ui/marks';
@@ -327,6 +327,13 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
           </View>
         );
       })}
+      {/* The souls in the Demon Sword: how many swings are left that hurl a slice. Beside the staff, clear of the thumb. */}
+      {hud.slices > 0 && hub && !away && !unseen && (
+        <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - 16 }]} accessibilityLabel={`${hud.slices} slices left`}>
+          <Text style={styles.slicesCount}>🗡️ {hud.slices}</Text>
+          <Text style={styles.slicesLabel}>{hud.slices === 1 ? 'SLICE LEFT' : 'SLICES LEFT'}</Text>
+        </View>
+      )}
       {slide && !away && !unseen && <Trail from={buttons.find((b) => b.id === 'cast')} to={slide} />}
       {burst && !away && !unseen && <Burst key={burst.n} at={buttons.find((b) => b.id === burst.id)} ok={burst.ok} />}
       {stick && (
@@ -378,6 +385,9 @@ function Burst({ at, ok }: { at?: Btn; ok: boolean }) {
 const styles = StyleSheet.create({
   trail: { position: 'absolute', height: 8, borderRadius: 4, backgroundColor: 'rgba(255,226,122,0.55)', shadowColor: '#ffe27a', shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
   thumb: { position: 'absolute', width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: 'rgba(255,233,168,0.9)', backgroundColor: 'rgba(255,226,122,0.18)' },
+  slices: { position: 'absolute', width: 92, alignItems: 'center' },
+  slicesCount: { color: '#ff5a68', fontSize: 27, fontWeight: '900', fontVariant: ['tabular-nums'], textShadowColor: '#000', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, paddingHorizontal: 6 },
+  slicesLabel: { color: '#fff8ea', fontSize: 9, fontWeight: '900', letterSpacing: 1.2, textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
   ring: { position: 'absolute', width: 196, height: 196, borderRadius: 98, borderWidth: 10, borderColor: 'rgba(255,255,255,0.1)' },
   peek: { position: 'absolute', width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(14,11,36,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', opacity: 0.55 },
   burst: { position: 'absolute', borderWidth: 4, backgroundColor: 'rgba(255,240,200,0.12)' },

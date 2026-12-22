@@ -108,6 +108,7 @@ describe('special moves', () => {
     input.spells[0] = true;
     step(sim, input, stats, l, 1 / 30);
     expect(sim.cut?.id).toBe('riftrend');
+    const slices = fed ? sim.cut!.victims.length * 3 : 0;
     for (let i = 0; i < 1200 && sim.cut; i++) step(sim, makeInput(), stats, l, 1 / 30);
     expect(sim.cut).toBeNull();
     // Those who lived through it are back where they were taken from.
@@ -115,7 +116,7 @@ describe('special moves', () => {
       expect(Math.hypot(u.x - 0, u.z - 20)).toBeLessThan(6);
       expect(u.y - sim.arena.heightAt(u.x, u.z)).toBeLessThan(3);
     }
-    expect(sim.player.souls > 0).toBe(fed);
+    expect(sim.player.slices).toBe(slices);
     // One swing at the first of a file of them, a tree in the way: through them all, and the tree.
     sim.acts = [];
     Object.assign(sim.player, { x: 0, z: 30, y: sim.arena.heightAt(0, 30), mana: 0, lit: fed ? sim.player.lit : true });
@@ -128,9 +129,27 @@ describe('special moves', () => {
     for (let i = 0; i < 45; i++) step(sim, makeInput(), stats, l, 1 / 30);
     expect(foes.every((u) => u.hp < 1e6 - stats.power * 4)).toBe(fed);
     expect(!!tree.broken).toBe(fed);
-    // And they don't last for ever.
+    // That's one gone; the rest keep, however long you wait, and each swing after is one more, till there are none.
+    const left = Math.max(0, slices - 1);
+    expect(sim.player.slices).toBe(left);
     for (let i = 0; i < 480; i++) step(sim, makeInput(), stats, l, 1 / 30);
-    expect(sim.player.souls).toBe(0);
+    expect(sim.player.slices).toBe(left);
+    let hurled = 0;
+    for (let i = 0; i < 1200; i++) {
+      const again = makeInput();
+      again.cast = true;
+      const was = sim.nextId;
+      sim.acts = [];
+      sim.player.safe = 5;
+      step(sim, again, stats, l, 1 / 30);
+      if (sim.nextId > was && sim.projectiles.some((m) => m.cleave && m.id >= was)) hurled++;
+    }
+    expect(hurled).toBe(left);
+    expect(sim.player.slices).toBe(0);
+    // Put the sword away and they're gone.
+    sim.player.slices = 5;
+    step(sim, makeInput(), stats, { ...l, staff: 'emberrod' }, 1 / 30);
+    expect(sim.player.slices).toBe(0);
   });
 
   // Where a great blow lands the ground is blown open and the cover round it comes down, even off where the foe stood.

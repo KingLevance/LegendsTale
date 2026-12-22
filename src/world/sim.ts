@@ -61,7 +61,7 @@ const BLADE_DRAIN = 4;
 const SWING_MANA = 2;
 const DEFLECT_MANA = 4;
 const BLADE_IDLE = 4;
-/** The Demon Sword with souls in it (Rend Reality; for SOUL_TIME): what each slice it hurls is worth in your power, how
+/** The Demon Sword with souls in it (Rend Reality; see SLICES_PER_SOUL): what each slice it hurls is worth in your power, how
     fast it goes and for how long. */
 const SLICE_DAMAGE = 6;
 const SLICE_SPEED = 36;
@@ -186,8 +186,9 @@ export interface Player {
   travel: Travel | null;
   /** The special move's meter (0..1: ready at 1), filled by the harm you do. */
   surge: number;
-  /** The Demon Sword: seconds left of the souls it took in Rend Reality (while they last each swing hurls a slice). */
-  souls: number;
+  /** The Demon Sword: how many slices are left in it from the souls it took in Rend Reality (each swing hurls one). They
+      keep until they're used, it's put away, or you fall. */
+  slices: number;
   /** Who the swing under way was aimed at (a uid; 0 for nobody). */
   mark: number;
 }
@@ -488,7 +489,7 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
     pages: 0,
     stormCd: 0,
     lit: false,
-    souls: 0,
+    slices: 0,
     mark: 0,
     litIdle: 0,
     swingHit: 0,
@@ -967,7 +968,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats) {
   // Not a body on the ground: you come apart into light and are drawn up into a portal that opens overhead.
   p.travel = { kind: 'up', t: 0, amount: 0, x0: p.x, z0: p.z };
   p.lit = false;
-  p.souls = 0;
+  p.slices = 0;
   p.casting = 0;
   sim.gate = { x: p.x, y: p.y + BEAM_GATE, z: p.z, yaw: 0, sky: true, power: 0, closing: false };
   if (b.contract.kind === 'front') {
@@ -1485,12 +1486,12 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   // Mana comes back on its own, except while the sword's lit: that drinks it instead.
   const weapon = STAFFS[loadout.staff];
   if (weapon.kind !== 'sword') p.lit = false;
-  if (p.souls > 0) p.souls = weapon.id === 'demonblade' ? Math.max(0, p.souls - dt) : 0;
+  if (weapon.id !== 'demonblade') p.slices = 0;
   if (p.lit) {
     // (Fed on souls, it asks nothing of you.)
-    if (p.souls <= 0) p.mana -= BLADE_DRAIN * dt;
+    if (p.slices <= 0) p.mana -= BLADE_DRAIN * dt;
     p.litIdle += dt;
-    if (p.mana <= 0 && p.souls <= 0) {
+    if (p.mana <= 0 && p.slices <= 0) {
       p.mana = 0;
       p.lit = false;
       p.sputter = 1.2;
@@ -1683,14 +1684,14 @@ function paler(hex: string, k: number): string {
 function swing(sim: Sim, camYaw: number, stats: BattleStats, weapon: StaffDef): string | null {
   const p = sim.player;
   if (!p.lit) {
-    if (p.souls <= 0 && (p.sputter > 0 || p.mana < IGNITE_MANA)) return null;
+    if (p.slices <= 0 && (p.sputter > 0 || p.mana < IGNITE_MANA)) return null;
     p.lit = true;
   }
   const step = p.combo;
   const sw = SWINGS[step];
   p.combo = (p.combo + 1) % 3;
   p.comboTime = 1.1;
-  if (p.souls <= 0) p.mana = Math.max(0, p.mana - SWING_MANA);
+  if (p.slices <= 0) p.mana = Math.max(0, p.mana - SWING_MANA);
   p.litIdle = 0;
   p.swingHit = sw.delay;
   p.staffCd = stats.rate * sw.rate;
@@ -1789,7 +1790,10 @@ function landSwing(sim: Sim, stats: BattleStats) {
   }
   for (const o of sim.arena.obstacles) if (!o.broken && inArc(o.x, o.z, o.r)) damageObstacle(sim, o, damage * 1.5, p.x, p.z);
   if (cut) sim.cues.push({ type: 'sound', id: sw.arc > 3 ? 'hit_heavy' : 'hit', x: p.x, z: p.z, reach: 40, vol: 0.9 });
-  if (p.souls > 0) hurlSlice(sim, stats, (p.combo + 2) % 3);
+  if (p.slices > 0) {
+    p.slices--;
+    hurlSlice(sim, stats, (p.combo + 2) % 3);
+  }
 }
 
 /** With souls in the blade a swing doesn't stop at its reach: the cut itself flies on, through everyone and all the
