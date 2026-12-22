@@ -47,6 +47,7 @@ export type PropKind =
   | 'pillar'
   // (These are in props2.ts.) A chain of light from (x,y,z) to (tx,ty,tz): links `r` long, hanging slack by `h`.
   | 'chain'
+  | 'shackles'
   // An arrow of light, its point at (x,y,z), flying toward (tx,ty,tz): `h` long, `r` thick.
   | 'arrow'
   // A blade of force flying toward (tx,ty,tz): `r` from horn to horn, lying flat (`h` 0) or on edge (`h` 1).
@@ -247,6 +248,8 @@ export interface Cut {
   /** The one the shots are about (a uid; -1 for none): the others caught in the move are kept out of the lens's way
    *  like any bystander. */
   star: number;
+  /** Everyone caught is kept in sight, even one between the lens and the mark (they're what the shot shows). */
+  shown?: boolean;
   /** Nobody in the world but the caster and those caught (a place apart from the battle). */
   alone: boolean;
   /** The light going out of the world (0..1) and the colour it turns. */
@@ -414,6 +417,7 @@ export function runCut(sim: Sim, kit: CutKit, cues: Cue[], feel: Feel, def: CutD
   c.tilt = c.roll = 0;
   c.star = -1;
   c.alone = false;
+  c.shown = false;
   for (const pr of c.props) pr.on = false;
   for (const v of c.victims) v.held = false;
   def.run();
@@ -575,6 +579,8 @@ export const solo = (v: CutVictim | undefined) => {
 };
 /** Nobody is to be seen but the caster and those caught: the move has taken them somewhere apart from the battle. */
 export const apart = () => (C.alone = true);
+/** Keep everyone caught in sight this frame, whoever they stand in front of. */
+export const showAll = () => (C.shown = true);
 /** A key light from the lens's side on what the shot is on (call it after the shot is set): what keeps a face from
  *  going black in a close-up once the world has been darkened. */
 export function key(power = 5, color = '#fff2dc', reach = 10) {

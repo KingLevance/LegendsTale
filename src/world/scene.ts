@@ -1660,7 +1660,7 @@ export class WorldScene {
         const r = v.body.root.position;
         if (cut.star < 0 ? cut.victims.some((c) => c.u.uid === uid) : uid === cut.star) {
           // Those caught are kept in, but not one pressed to the lens or well in front of the mark, blocking it.
-          if (cut.star >= 0 || cut.victims[0]?.u.uid === uid) continue;
+          if (cut.shown || cut.star >= 0 || cut.victims[0]?.u.uid === uid) continue;
           const eye = cam.position;
           const sh = cut.shot;
           const dx = sh.x - eye.x;

@@ -155,7 +155,9 @@ function tidewyrm() {
       hx = fx + Math.cos(a) * lerp(8, 5, k);
       hz = fz + Math.sin(a) * lerp(8, 5, k);
       hy = lerp(gF - 1, fy + 5, k);
-      arc = 2 + 4 * k;
+      arc = sm(seg(W8 + 0.15, W9 + 0.2));
+      // (As much of it under the water as isn't out yet, so it comes up its full size.)
+      ty = gF - lerp(34, 14, k);
     } else if (t < W12) {
       // (Round them, about a third of a turn a second; at the jaws the head comes in on them.)
       const s = TA - 0.9 - 2.2 * (t - W10);
@@ -163,12 +165,13 @@ function tidewyrm() {
       hx = lerp(fx + Math.cos(s) * 5, fx, close);
       hz = lerp(fz + Math.sin(s) * 5, fz, close);
       hy = lerp(fy + 2 + 1.5 * Math.sin((t - W10) * 2.5), fy + 0.8, close);
-      arc = 6;
+      arc = 1;
+      ty = gF - 14;
     } else {
       // (Up and over, and down into the ground, taking them with it.)
-      tx = fx - sx * 8;
-      tz = fz - cz * 8;
-      ty = fy + 10;
+      tx = fx - sx * 18;
+      tz = fz - cz * 18;
+      ty = fy + 34;
       hx = fx;
       hz = fz;
       hy = fy + 0.4;
@@ -176,6 +179,7 @@ function tidewyrm() {
     }
     const wyrm = propTo(2, 'serpent', tx, ty, tz, hx, hy, hz, 2.8, 1 - seg(W13, W13 + 0.2), WATER);
     wyrm.h = arc;
+    if (t < W12) wyrm.k = -1;
     wyrm.m = 1; // (a wyrm of water: no horns, frilled, clear)
     const n = Math.floor(t * 30);
     if (n % 2 === 0) sparks(hx, hy, hz, 5, 3, { life: 0.9, size: 0.35, color: FOAM, fadeTo: WATER, gravity: 12, drag: 0.4, spread: 2 });
@@ -254,7 +258,8 @@ function tidewyrm() {
     const a = Math.atan2(-cz, -sx) - 0.5 + 0.22 * (t - W10);
     camAt(fx + Math.cos(a) * 17, fy + 1, fz + Math.sin(a) * 17, fx, fy, fz, 2, 0.05);
   } else if (t < W12) {
-    camAt(fx - sx * 8 + qx * 4, fy + 2, fz - cz * 8 + qz * 4, fx, fy + 0.5, fz, -2, 0.1);
+    // (From across the pool from its body, which would fill the lens from anywhere nearer.)
+    camAt(fx + Math.cos(TA + 2.1) * 14, fy + 2.5, fz + Math.sin(TA + 2.1) * 14, fx, fy + 0.8, fz, -2, 0.1);
   } else if (t < W13) {
     camAt(fx + qx * 15, fy - 5, fz + qz * 15, fx, fy - 6, fz, 2);
   } else if (t < W14) {

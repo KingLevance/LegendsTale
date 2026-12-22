@@ -125,6 +125,51 @@ def spine(obj):
     nn = N[i0] * (1 - f) + N[i0 + 1] * f
     o = WP - c
     up = (o * nn).sum(1); aside = o @ side; along = (o * tt).sum(1)
+    if '--project' in argv:
+        # Legs, spines and fins run off the body, so their distance along the surface is not where they stand on it: put
+        # every point at the nearest place on the centre line instead (near enough its own distance not to jump to the
+        # next coil), so it is carried square to the body there and never sheared along it.
+        HB = float(argv[argv.index('--head') + 1]) if '--head' in argv else 0.86  # from here on it's the head
+        F = 16  # finer steps along the line
+        ft = np.linspace(0, NB - 1, (NB - 1) * F + 1)
+        fi = np.clip(np.floor(ft).astype(int), 0, NB - 2); ff = (ft - fi)[:, None]
+        FC = C[fi] * (1 - ff) + C[fi + 1] * ff
+        FT = T[fi] * (1 - ff) + T[fi + 1] * ff; FT /= np.linalg.norm(FT, axis=1, keepdims=True)
+        FN = np.cross(side, FT); FN /= np.linalg.norm(FN, axis=1, keepdims=True); FN *= np.sign((FN * (N[fi] * (1 - ff) + N[fi + 1] * ff)).sum(1))[:, None]
+        # (Real lengths along the line, not steps of the surface distance.)
+        seg = np.linalg.norm(np.diff(FC, axis=0), axis=1); cum = np.concatenate([[0], np.cumsum(seg)]); LC = cum[-1]
+        fs = cum / LC
+        gs = d / L  # where its surface distance puts it (0..1), roughly
+        gf = ft / (NB - 1)
+        s_new = np.zeros(W); fr = np.zeros(W, dtype=int)
+        win = 0.13
+        for i in range(W):
+            D2 = ((FC - WP[i]) ** 2).sum(1)
+            D2 = np.where(np.abs(gf - gs[i]) < win, D2, np.inf)
+            fr[i] = int(np.argmin(D2))
+        for q in np.arange(0.76, 0.99, 0.02):
+            h = int(np.searchsorted(fs, q)); fa = WP[(gs > 0.97)].mean(axis=0) - FC[h]
+            print('SCAN %.2f %.2f' % (q, float(fa @ FT[h] / np.linalg.norm(fa))))
+        hb = int(np.searchsorted(fs, HB))
+        # Neighbours that landed far apart (between coils) would stretch a face: ease them together.
+        for _ in range(6):
+            nxt = fr.astype(float).copy()
+            for i in range(W):
+                if adj[i]:
+                    m = np.median([fr[j] for j in adj[i]])
+                    if abs(m - fr[i]) > F * 1.5: nxt[i] = m
+            fr = np.round(nxt).astype(int)
+        # The head is one hard piece: all of it rides on the line where the neck ends, whichever way that points.
+        fr = np.minimum(fr, hb)
+        o = WP - FC[fr]
+        # (The way the skull itself looks, so it's carried straight on from the neck.)
+        far = WP[(gs > 0.97)].mean(axis=0) - FC[hb]
+        print('HEAD dir . neck', float(far @ FT[hb] / np.linalg.norm(far)))
+        up = (o * FN[fr]).sum(1); aside = o @ side; along = (o * FT[fr]).sum(1)
+        nn = FN[fr]; tt = FT[fr]
+        # (Along it 0..1 from the tail to where the head begins.)
+        LC = fs[hb] * LC; d = fs[fr] / fs[hb] * LC; L = LC
+        print('LEN', LC, 'head from', HB, 'reach past', float(along[fr == hb].max()))
     # Body thickness, for scale: the median distance off the line in the middle of the body.
     mid = (d > 0.3 * L) & (d < 0.7 * L)
     rad = float(np.median(np.hypot(up[mid], aside[mid])))

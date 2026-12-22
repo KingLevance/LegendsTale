@@ -487,8 +487,39 @@ function dragon(lent: Lent): Look {
         if (v2.lengthSq() < 0.02) v2.set(1, 0, 0);
         v2.normalize();
         v3.crossVectors(v2, v1);
-        const a = amp * Math.pow(Math.sin(k * Math.PI), 0.8);
-        const ph = k * 8.5 - t * 6;
+        // (Modelled whole, it swims: slower and shallower.)
+        const a = amp * Math.pow(Math.sin(k * Math.PI), 0.8) * (whole ? 0.55 : 1);
+        const ph = k * 8.5 - t * (whole ? 2.6 : 6);
+        if (pr.k < 0) {
+          // `k` below 0: reared like a cobra: straight up out of the ground, bowed back, and its head thrust out level
+          // the way it leans (`h`: how far reared, up to 1; at 0 it's only just coming straight up).
+          const w = Math.min(1, pr.h);
+          const fx = (pr.tx - pr.x) / (Math.hypot(pr.tx - pr.x, pr.tz - pr.z) || 1);
+          const fz = (pr.tz - pr.z) / (Math.hypot(pr.tx - pr.x, pr.tz - pr.z) || 1);
+          const back = pr.r * 4.5 * w;
+          const down = pr.r * 4 * (1 - w) - pr.r * 1.2 * w;
+          const top = pr.ty + pr.r * 1.6 * w;
+          const a0 = u * u * u;
+          const a1 = 3 * u * u * k;
+          const a2 = 3 * u * k * k;
+          const a3 = k * k * k;
+          const sway = Math.sin(k * 9 - t * 2.2) * Math.sin(k * Math.PI) * pr.r * 0.4;
+          p.set(a0 * pr.x + a1 * (pr.x - fx * back * 0.6) + a2 * (pr.tx - fx * back) + a3 * pr.tx, a0 * pr.y + a1 * top + a2 * (pr.ty - down) + a3 * pr.ty, a0 * pr.z + a1 * (pr.z - fz * back * 0.6) + a2 * (pr.tz - fz * back) + a3 * pr.tz);
+          p.x -= fz * sway;
+          p.z += fx * sway;
+          continue;
+        }
+        if (pr.k > 0) {
+          // `k`: circling (nx,ny,nz) instead: its body on the ring behind its head, `k` radians of it, rising and
+          // falling as it goes.
+          const rx = pr.tx - pr.nx;
+          const rz = pr.tz - pr.nz;
+          const R = Math.hypot(rx, rz);
+          const an = Math.atan2(rz, rx) - pr.k * u;
+          const sway = Math.sin(k * 11 - t * 2.4) * Math.min(1, u * 4) * pr.r;
+          p.set(pr.nx + Math.cos(an) * (R + sway * 0.8), pr.ty + sway * 1.5 - pr.h * u, pr.nz + Math.sin(an) * (R + sway * 0.8));
+          continue;
+        }
         p.addScaledVector(v2, Math.sin(ph) * a).addScaledVector(v3, Math.cos(ph) * a * 0.7);
       }
       // One smooth body along it: from a fine tail, swelling to the shoulders, a little narrower at the neck.

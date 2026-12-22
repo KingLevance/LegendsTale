@@ -368,11 +368,10 @@ export interface Drake {
   lay(pts: THREE.Vector3[], r: number): void;
 }
 
-const DRAKE_HEAD = 0.22; // the last part of it (its head and neck), kept its own size
-
-/** A serpent laid along a line: the storm's drake (as long as 46 of its thicknesses), or the wyrm of water (31). */
+/** A serpent laid along a line: the storm's drake (as long, tail to neck, as 40 of its thicknesses),
+ *  or the wyrm of water (26). Its head is one hard piece carried on the end of the line, straight on from the neck. */
 export function makeDrake(water = false): Drake | null {
-  const DRAKE_LEN = water ? 31 : 46;
+  const DRAKE_LEN = water ? 26 : 40;
   const s = solid(water ? 'mWaterwyrm' : 'mStormdrake');
   if (!s) return null;
   const { geo } = s;
@@ -389,7 +388,7 @@ export function makeDrake(water = false): Drake | null {
   mat.side = THREE.DoubleSide;
   const obj = new THREE.Mesh(geo, mat);
   obj.frustumCulled = false;
-  const SEG = 64;
+  const SEG = 96;
   const P = Array.from({ length: SEG + 1 }, () => new THREE.Vector3());
   const T = Array.from({ length: SEG + 1 }, () => new THREE.Vector3());
   const U = Array.from({ length: SEG + 1 }, () => new THREE.Vector3());
@@ -419,22 +418,20 @@ export function makeDrake(water = false): Drake | null {
       }
       for (let i = 0; i <= SEG; i++) {
         T[i].subVectors(P[Math.min(SEG, i + 1)], P[Math.max(0, i - 1)]).normalize();
-        U[i].copy(up).addScaledVector(T[i], -T[i].y);
-        if (U[i].lengthSq() < 1e-3) U[i].set(1, 0, 0);
+        // (Its back is carried along from the piece before, drawn gently toward the sky: taken from the sky alone, it
+        // spun round wherever the body stood on end, and wrung it like a cloth.)
+        if (i) U[i].copy(U[i - 1]).addScaledVector(up, 0.1);
+        // (Standing on end at the start: its back away from where it's going, so it comes up on top as it arches over.)
+        else U[i].set(pts[0].x - pts[m].x, 0, pts[0].z - pts[m].z).normalize().multiplyScalar(T[i].y).add(up);
+        U[i].addScaledVector(T[i], -U[i].dot(T[i]));
+        if (U[i].lengthSq() < 1e-3) U[i].set(1, 0, 0).addScaledVector(T[i], -T[i].x);
         U[i].normalize();
         S[i].crossVectors(T[i], U[i]);
       }
-      // Its own length here; the head its own size, the rest stretched (or squeezed) along what's left.
-      const own = DRAKE_LEN * r;
-      const headLen = DRAKE_HEAD * own;
-      const fit = L > headLen * 1.5;
       const p = pos.array as Float32Array;
       const q = nor.array as Float32Array;
       for (let v = 0; v < n; v++) {
-        const s01 = sp.getX(v);
-        const mo = s01 * own;
-        const d = !fit ? s01 * L : mo > own - headLen ? L - (own - mo) : (mo / (own - headLen)) * (L - headLen);
-        const x = Math.max(0, Math.min(SEG - 1e-4, (d / L) * SEG));
+        const x = Math.max(0, Math.min(SEG - 1e-4, sp.getX(v) * SEG));
         const i = Math.floor(x);
         const f = x - i;
         const uu = sp.getY(v) * r;

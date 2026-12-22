@@ -1,7 +1,7 @@
 /* The great spells, second telling (see spellcuts3.ts): Gravemoon, Skyfang Drake and Abyss Orbs, each a long scene of
    this game's own making with the caster in it throughout. */
 import { act, apart,
-  beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z, bareHands } from './cutaway';
+  beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z, bareHands, showAll } from './cutaway';
 import { boom, defineMove, gy, hitFx, setBlast, shock, wham } from './moves';
 import { fires, floor, jolt } from './spells';
 
@@ -440,8 +440,12 @@ function stormdrake() {
   const m0 = V(0);
   // Where each one hangs (kept for the chains).
   const hung: { x: number; y: number; z: number }[] = [];
+  if (t > S2 && t < S7) showAll();
   each((v, i) => {
     if (t >= S17) return;
+    // (One too great to be thrown stays, and is bound, where it stands.)
+    if (v.big) hung[i] = { x: v.u.x, y: v.u.y, z: v.u.z };
+    if (v.big) return;
     const spin = t > S2 && t < S3 ? 3 : 0;
     if (i === 0 || !m0) {
       hung[i] = { x: fx, y: fy, z: fz };
@@ -488,29 +492,24 @@ function stormdrake() {
   // 2.33: chains of lightning shoot up out of the ground round each of them and bind them to it, crackling, till the
   // drakes come down; then they break.
   const SLOTS = [2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15]; // (the props free until the dive)
-  const nV = Math.max(1, hung.length);
-  // (Two at least on each, from either side, so none hangs lopsided; where the props run out, the chain is drawn in
-  // lightning alone.)
-  const per = nV <= 3 ? 4 : 2;
   if (t > S3 - 0.12 && t < S13) {
-    let slot = 0;
+    const vs = c.victims;
     for (let i = 0; i < hung.length; i++) {
       const h = hung[i];
-      if (!h) continue;
-      for (let j = 0; j < per; j++) {
-        const a = (j / per) * TAU + i * 0.7 + 0.4;
-        const ax = h.x + Math.cos(a) * 1.9;
-        const az = h.z + Math.sin(a) * 1.9;
-        const ay = ground(ax, az) + 0.05;
-        const out = easeOut(seg(S3 - 0.12 + (i * per + j) * 0.02, S3 + 0.1 + (i * per + j) * 0.02));
-        if (out <= 0) continue;
-        const ex = lerp(ax, h.x, out);
-        const ey = lerp(ay, h.y + 1.1, out);
-        const ez = lerp(az, h.z, out);
-        if (slot < SLOTS.length) propTo(SLOTS[slot++], 'chain', ax, ay, az, ex, ey, ez, 0.26, 1, SKY_BLUE).h = 0.05;
-        else if (Math.floor(t * 20 + i + j) % 2 === 0) bolt(ax, ay, az, ex, ey, ez, 0.12, 0.06, SKY_BLUE);
-        // (Lightning runs along each, now and then.)
-        if (Math.floor(t * 20 + i * 3 + j) % 6 === 0) bolt(ax, ay, az, ex, ey, ez, 0.07, 0.06, SKY_CORE);
+      if (!h || !vs[i]) continue;
+      const out = easeOut(seg(S3 - 0.12 + i * 0.03, S3 + 0.14 + i * 0.03));
+      const size = vs[i].u.def.scale;
+      if (i < SLOTS.length && out > 0) {
+        const pr = prop(SLOTS[i], 'shackles', h.x, h.y, h.z, size, 1, SKY_BLUE);
+        pr.h = out;
+        pr.nx = 0.5 + i * 0.7;
+      }
+      // (Lightning runs up one of them, now and then.)
+      if (Math.floor(t * 20 + i * 3) % 5 === 0) {
+        const a = 0.5 + i * 0.7 + (Math.floor(t * 4 + i) % 4) * (TAU / 4);
+        const ax = h.x + Math.cos(a) * 1.9 * size;
+        const az = h.z + Math.sin(a) * 1.9 * size;
+        bolt(ax, ground(ax, az) + 0.05, az, h.x + Math.cos(a) * 0.6 * size, h.y + size, h.z + Math.sin(a) * 0.6 * size, 0.025, 0.06, SKY_CORE);
       }
     }
     light(rX, gR + HANG, rZ, 3, 12, 0.08, SKY_BLUE);
@@ -557,19 +556,27 @@ function stormdrake() {
   }
   if (on(S7 + 0.7)) sound('thunder', px, pz, 78, 1);
   // 7.67–13.67: the drakes. First one head, close; then two winding round the ball.
-  const drake = (i: number, phase: number, a: number) => {
-    const s = t * 0.9 + phase;
-    const tx = bX + Math.cos(s) * BALL * 1.6;
-    const tz = bZ + Math.sin(s) * BALL * 1.6;
-    const hx = bX + Math.cos(s + 1.6) * BALL * 1.5;
-    const hz = bZ + Math.sin(s + 1.6) * BALL * 1.5;
-    propTo(5 + i, 'serpent', tx, bY - 3 + i * 4, tz, hx, bY + 1 - i * 3, hz, 1.6, a, SKY_BLUE).h = 7;
-    if (Math.floor(t * 20) % 3 === i) arcs(hx, bY + 1 - i * 3, hz, 4, 6);
+  // (Round it outside the cloud, or there'd be no seeing them; one a little above, the other below, a third of the ring
+  // long.)
+  const RING = BALL * 2.25;
+  const drakeAt = (i: number, tt = t) => {
+    const s = tt * 0.75 + (i ? Math.PI : 0);
+    return { s, x: bX + Math.cos(s) * RING, y: bY + (i ? -4 : 4), z: bZ + Math.sin(s) * RING };
+  };
+  const drake = (i: number, a: number) => {
+    const h = drakeAt(i);
+    const pr = propTo(5 + i, 'serpent', h.x, h.y, h.z, h.x, h.y, h.z, 1.7, a, SKY_BLUE);
+    pr.nx = bX;
+    pr.ny = bY;
+    pr.nz = bZ;
+    pr.k = 2.25;
+    pr.h = i ? -3 : 3;
+    if (Math.floor(t * 20) % 3 === i) arcs(h.x, h.y, h.z, 4, 6);
   };
   if (t > S8 && t < S12) {
     const a = seg(S8, S8 + 0.3);
-    drake(0, 0, a);
-    if (t > S9 - 0.2) drake(1, Math.PI, seg(S9 - 0.2, S9 + 0.2));
+    drake(0, a);
+    if (t > S9 - 0.2) drake(1, seg(S9 - 0.2, S9 + 0.2));
   }
   if (on(S8)) sound('thunder', bX, bZ, 78, 1);
   if (on(S9)) sound('cast_lightning', bX, bZ, 78, 1);
@@ -584,14 +591,17 @@ function stormdrake() {
     arcs(px + sx * 0.4, up(0.6), pz + cz * 0.4, 2, 4);
   }
   if (t > S12 && t < S13) for (let i = 0; i < 2; i++) {
-    const k = easeIn(seg(S12 + i * 0.25, S13));
+    // (Steadily, so they're seen the whole way down, only gathering speed at the last.)
+    const q = seg(S12 - 0.2 + i * 0.12, S13);
+    const k = 0.55 * q + 0.45 * q * q;
     const side = i ? -1 : 1;
     const sxo = bX + qx * side * 6;
     const szo = bZ + qz * side * 6;
     const hx = lerp(sxo, fx, k);
     const hy = lerp(bY, fy, k);
     const hz = lerp(szo, fz, k);
-    propTo(5 + i, 'serpent', sxo, bY + 12, szo, hx, hy, hz, 1.8, 1, SKY_BLUE).h = 4 * (1 - k);
+    // (Its whole length streaming down behind its head, out of the cloud.)
+    propTo(5 + i, 'serpent', hx + qx * side * 10 - sx * 14, hy + 52, hz + qz * side * 10 - cz * 14, hx, hy + 4, hz, 1.8, 1, SKY_BLUE).h = 2;
     arcs(hx, hy, hz, 3, 7);
   }
   if (on(S12)) sound('dive', fx, fz, 78, 1);
@@ -671,7 +681,7 @@ function stormdrake() {
   } else if (t < S6) {
     // Low on them, bound to the ground by the chains.
     const k = sm(seg(S3, S6));
-    camAt(rX - sx * lerp(7, 9, k) + qx * lerp(3, 4.5, k), gR + 0.7, rZ - cz * lerp(7, 9, k) + qz * lerp(3, 4.5, k), rX, gR + HANG + 0.8, rZ, -7);
+    camAt(rX - sx * lerp(9, 11, k) + qx * lerp(3, 5, k), gR + 2.4, rZ - cz * lerp(9, 11, k) + qz * lerp(3, 5, k), rX, gR + HANG + 0.9, rZ, -4);
   } else if (t < S7) {
     // The hand, close.
     camAt(hand.x - sx * 1.2 - qx * 1.1, hand.y - 0.2, hand.z - cz * 1.2 - qz * 1.1, hand.x, hand.y, hand.z, -17);
@@ -679,17 +689,17 @@ function stormdrake() {
     // Behind the caster, the arm up, the ball over them.
     camAt(px - sx * 3.2 - qx * 1.5, up(0.4), pz - cz * 3.2 - qz * 1.5, bX, bY - 4, bZ, -2);
   } else if (t < S9) {
-    // The drake's head, close.
-    const s = t * 0.9 + 1.6;
-    const hx = bX + Math.cos(s) * BALL * 1.5;
-    const hz = bZ + Math.sin(s) * BALL * 1.5;
-    camAt(hx + Math.cos(s) * 7, bY + 3, hz + Math.sin(s) * 7, hx, bY + 1, hz, -12);
+    // The drake's head, coming round at the lens, its body behind it.
+    const h = drakeAt(0);
+    const ax = -Math.sin(h.s);
+    const az = Math.cos(h.s);
+    camAt(h.x + ax * 21 + Math.cos(h.s) * 11, h.y + 2.5, h.z + az * 21 + Math.sin(h.s) * 11, h.x + ax * 3, h.y, h.z + az * 3, -12);
   } else if (t < S11) {
     // The two of them round the ball, the camera drifting round with them.
     const a = (seg(S9, S11) - 0.5) * 0.5;
     const ox = sx * Math.cos(a) - qx * Math.sin(a);
     const oz = cz * Math.cos(a) - qz * Math.sin(a);
-    camAt(bX - ox * 34 + qx * 4, bY - 4, bZ - oz * 34 + qz * 4, bX, bY, bZ, -7);
+    camAt(bX - ox * 62 + qx * 6, bY + 9, bZ - oz * 62 + qz * 6, bX, bY, bZ, -5);
   } else if (t < S12) {
     // Pulled out behind the caster: the arm coming down, the ball and both drakes over the field ahead.
     camAt(px - sx * 7 - qx * 4, up(0.2) + 0.6, pz - cz * 7 - qz * 4, lerp(px, bX, 0.6), lerp(up(1), bY, 0.55), lerp(pz, bZ, 0.6), 4);

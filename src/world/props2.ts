@@ -62,6 +62,7 @@ const PIECE = { scythe: 'scythe', fist: 'fistR', spear: 'spear', hammer: 'hammer
 
 export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'chain') return chain(lent);
+  if (kind === 'shackles') return shackles();
   if (kind === 'arrow') return arrow(lent);
   if (kind === 'crescent') return crescent(lent);
   if (kind === 'seal') return seal(false);
@@ -118,6 +119,73 @@ function chain(lent: Lent): Look {
       lent.span(halo, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r * (dark ? 1.6 : 0.9));
       lent.setSoft(haloMat, c, pr.a * (dark ? 0.8 : 0.5));
       glint.show('glint', pr.tx, pr.ty, pr.tz, pr.r * 5, c, pr.a * 0.9, camera, { rot: t * 4, hot: 1 });
+    },
+  };
+}
+
+const SHACKLE_LINKS = 90;
+
+/** Someone bound where they stand, their feet at (x,y,z), `r` their size: chains up out of the ground on four sides,
+    drawn tight (`h`: 0 still in the ground, 1 fast) to two bands of chain round their body. */
+function shackles(): Look {
+  const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
+  const links = new THREE.InstancedMesh(LINK, mat, SHACKLE_LINKS);
+  links.frustumCulled = false;
+  let n = 0;
+  /** A run of links from v1 to v2, `s` big. */
+  const link = (s: number) => {
+    if (n >= SHACKLE_LINKS) return;
+    v3.subVectors(v2, v1).normalize();
+    q1.setFromUnitVectors(UP, v3);
+    if (n % 2) q1.multiply(q2.setFromAxisAngle(UP, Math.PI / 2));
+    m4.compose(v1.add(v2).multiplyScalar(0.5), q1, one.set(s, s, s));
+    links.setMatrixAt(n++, m4);
+  };
+  return {
+    obj: links,
+    pose(pr, t) {
+      n = 0;
+      const S = pr.r;
+      const s = 0.17 * S;
+      const gap = s * 0.78;
+      const wide = 0.62 * S; // how far round the body the bands sit
+      const shake = Math.sin(t * 31 + pr.x) * 0.02 * S;
+      // Up from the ground to the lower band.
+      for (let c = 0; c < 4; c++) {
+        const a = pr.nx + (c / 4) * Math.PI * 2;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const x0 = ca * 1.9 * S;
+        const x1 = ca * wide;
+        const z0 = sa * 1.9 * S;
+        const z1 = sa * wide;
+        const top = 0.95 * S + shake;
+        const m = Math.floor(Math.hypot(x0 - x1, top, z0 - z1) / gap);
+        for (let i = 0; i < m * pr.h; i++) {
+          const k0 = i / m;
+          const k1 = (i + 1) / m;
+          v1.set(pr.x + x0 + (x1 - x0) * k0, pr.y + top * k0, pr.z + z0 + (z1 - z0) * k0);
+          v2.set(pr.x + x0 + (x1 - x0) * k1, pr.y + top * k1, pr.z + z0 + (z1 - z0) * k1);
+          link(s);
+        }
+      }
+      // The bands, once they've reached it.
+      if (pr.h > 0.95) for (let b = 0; b < 2; b++) {
+        const m = Math.round((Math.PI * 2 * wide) / gap);
+        const y = (0.95 + b * 0.32) * S + shake;
+        for (let i = 0; i < m; i++) {
+          const a0 = (i / m) * Math.PI * 2;
+          const a1 = ((i + 1) / m) * Math.PI * 2;
+          const tip = (b ? 0.12 : -0.08) * S;
+          v1.set(pr.x + Math.cos(a0) * wide, pr.y + y + Math.cos(a0) * tip, pr.z + Math.sin(a0) * wide);
+          v2.set(pr.x + Math.cos(a1) * wide, pr.y + y + Math.cos(a1) * tip, pr.z + Math.sin(a1) * wide);
+          link(s);
+        }
+      }
+      links.count = n;
+      links.instanceMatrix.needsUpdate = true;
+      mat.color.set(pr.color).lerp(WHITE, 0.45 + 0.25 * Math.max(0, Math.sin(t * 17 + pr.x * 3)));
+      mat.opacity = pr.a;
     },
   };
 }
