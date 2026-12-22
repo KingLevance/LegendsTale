@@ -305,15 +305,15 @@ function blackpyre() {
   const B7 = 5.0; // close on them, tumbling
   const B8 = 6.0; // the field erupts
   const B9 = 8.0; // the low black wave
-  const B10 = 10.3; // the eyes
-  const B11 = 11.3; // empty sky
-  const B12 = 11.6; // the lance
-  const B13 = 12.0; // the cone
-  const B14 = 12.33; // the dome
-  const B15 = 12.67; // whiteout
-  const B16 = 13.0; // the turning fire
-  const B17 = 14.3; // the wide shot
-  const B18 = 15.1; // they fall
+  const B10 = 10.3; // the wave spent (the close shot on the caster's eyes that was here is cut)
+  const B11 = 10.3; // empty sky
+  const B12 = 10.6; // the lance
+  const B13 = 11.0; // the cone
+  const B14 = 11.33; // the dome
+  const B15 = 11.67; // whiteout
+  const B16 = 12.0; // the turning fire
+  const B17 = 13.3; // the wide shot
+  const B18 = 14.1; // they fall
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
   const qx = cz; // the caster's left
@@ -472,7 +472,7 @@ function blackpyre() {
     if (t > 9.0) prop(11, 'dome', fx, gF, fz, 7 * easeOut(seg(9.0, B10)), 0.95, SOOT);
   }
   if (on(B9)) sound('rumble', fx, fz, 58, 1);
-  // 11.3–12.67: the lance thrown up; the cone climbs to the foe; folds into a dome with the light inside.
+  // 10.3–11.67: the lance thrown up; the cone climbs to the foe; folds into a dome with the light inside.
   if (on(B11)) act('Spellcast_Raise', 0.35, true);
   if (on(B12)) {
     act('Spellcast_Shoot', 0.6, true);
@@ -514,7 +514,7 @@ function blackpyre() {
     sound('explosion', fx, fz, 78, 1);
     sound('finisher', fx, fz, 78, 1);
   }
-  // 13.0–14.3: violet fire turning round a black blot in the sky.
+  // 12.0–13.3: violet fire turning round a black blot in the sky.
   if (t > B16 && t < B17 + 0.4) {
     const a = 1 - seg(B17, B17 + 0.4);
     prop(12, 'void', fx, fy + 1, fz, 3.4, a, SOOT);
@@ -526,7 +526,7 @@ function blackpyre() {
     const n = Math.floor(t * 20);
     if (n % 2 === 0) card({ book: 'fire', loop: 26, phase: rnd(n, 2) * 32, x: fx + (rnd(n, 18) - 0.5) * 4, y: fy - 1, z: fz + (rnd(n, 19) - 0.5) * 4, size: 3, tall: 1.4, life: 0.5, face: 'stand', color: PYRE, hot: 0.7, alpha: 0.9 });
   }
-  // 14.3: black pillars stand on the field and die out; the foe drops out of the sky.
+  // 13.3: black pillars stand on the field and die out; the foe drops out of the sky.
   if (t > B17) {
     const k = 1 - seg(B17 + 0.3, c.dur);
     // (The field burnt black, low violet fire still on it here and there and going out, embers drifting up.)
@@ -575,9 +575,6 @@ function blackpyre() {
     // The wave from low beside it, tracking.
     const k = seg(B9, B10);
     camAt(X(lerp(-1, D, k), -7), g + 1.1, Z(lerp(-1, D, k), -7), X(lerp(2, D + 3, k), 1), g + 1.3, Z(lerp(2, D + 3, k), 1), -10, 0.06);
-  } else if (t < B11) {
-    // The eyes.
-    camAt(px + sx * 1.7, up(0.74), pz + cz * 1.7, px, up(0.74), pz, -22);
   } else if (t < B12) {
     camAt(px - sx * 2, up(0.5), pz - cz * 2, fx, fy + 4, fz, -7);
   } else if (t < B13) {
@@ -590,4 +587,4 @@ function blackpyre() {
     camAt(X(-5, 0.8), up(1.4), Z(-5, 0.8), X(D), g + 4, Z(D), -10);
   }
 }
-defineMove('blackpyre', 'Black Pyre', blackpyre, 15.7, 22, 12);
+defineMove('blackpyre', 'Black Pyre', blackpyre, 14.7, 22, 12);

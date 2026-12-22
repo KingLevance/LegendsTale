@@ -43,7 +43,8 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe }: { state: Game
   return (
     <Frame>
       <View pointerEvents="box-none" style={styles.top}>
-        <View style={styles.panel} pointerEvents="none">
+        <View pointerEvents="none">
+        <View style={styles.panel}>
           <Text style={styles.name}>
             {hero.name} · {RANKS[rank].name}
           </Text>
@@ -53,6 +54,8 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe }: { state: Game
           <Text style={styles.small}>
             Level {hero.level} · <Text style={{ color: colors.gold }}>{hero.gold} gold</Text>
           </Text>
+        </View>
+        {hud.used ? <Text style={styles.used}>Last used: {hud.used}</Text> : null}
         </View>
         <View pointerEvents="none" style={styles.place}>
           <Text style={styles.placeName}>MAGACIA</Text>
@@ -119,6 +122,7 @@ export function BattleHud({ hud, contract, onRetreat }: { hud: HudSnapshot; cont
           ) : null}
           {hud.resonance > 0 ? <Text style={[styles.small, { color: '#ffe27a', fontWeight: '800' }]}>✦ {RESONANCE_NAME[hud.resonance]} · power +{Math.round((RESONANCE_POWER[hud.resonance] - 1) * 100)}%</Text> : null}
           {hud.perf ? <Text style={styles.small}>{hud.perf}</Text> : null}
+          {hud.used ? <Text style={styles.small}>Last used: {hud.used}</Text> : null}
         </Pressable>
 
         <View pointerEvents="none" style={styles.score}>
@@ -195,6 +199,7 @@ const styles = StyleSheet.create({
   panel: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, width: 236, gap: 3 },
   name: { color: colors.text, fontWeight: '800', fontSize: 13 },
   small: { color: colors.muted, fontSize: 11 },
+  used: { color: '#fff8ea', fontSize: 11, fontWeight: '700', marginTop: 4, marginLeft: 4, textShadowColor: '#000', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
   // (No box behind it: the figures stand on their own, shadowed, as the move banner's total does.)
   dealt: { alignItems: 'flex-end', paddingHorizontal: 8, paddingVertical: 3 },
   dealtLabel: { color: '#fff8ea', fontSize: 8, fontWeight: '900', letterSpacing: 1.5, textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },

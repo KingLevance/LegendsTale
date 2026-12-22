@@ -40,20 +40,23 @@ function pyrebeast() {
   const P6 = 2.45; // up in a column of flame
   const P7 = 2.75; // a wall of fire
   const P8 = 3.0; // the phoenix, screaming
-  const P9 = 4.1; // hands raised
-  const P10 = 4.4; // a spark between them
-  const P11 = 4.9; // a ball of black
-  const P12 = 5.2; // growing out in front of the beast
-  const P13 = 5.8; // lit from within
-  const P14 = 7.0; // the foe's eyes
-  const P15 = 7.25; // the caster's eyes
-  const P16 = 7.5; // loosed
-  const P17 = 8.0; // the foe sees it come
-  const P18 = 8.6; // it takes them
-  const P19 = 10.2; // from high above
-  const P20 = 10.7; // a shaft of light
-  const P21 = 11.0; // the dome
-  const P22 = 13.4; // white
+  const FL = 2.6; // mounted, it wheels once round the sky before it makes the bomb
+  const C0 = 4.1; // the flight
+  const C1 = C0 + FL;
+  const P9 = 4.1 + FL; // hands raised
+  const P10 = 4.4 + FL; // a spark between them
+  const P11 = 4.9 + FL; // a ball of black
+  const P12 = 5.2 + FL; // growing out in front of the beast
+  const P13 = 5.8 + FL; // lit from within
+  const P14 = 7.0 + FL; // the foe's eyes
+  const P15 = 7.25 + FL; // the caster's eyes
+  const P16 = 7.5 + FL; // loosed
+  const P17 = 8.0 + FL; // the foe sees it come
+  const P18 = 8.6 + FL; // it takes them
+  const P19 = 10.2 + FL; // from high above
+  const P20 = 10.7 + FL; // a shaft of light
+  const P21 = 11.0 + FL; // the dome
+  const P22 = 13.4 + FL; // white
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
   const qx = cz;
@@ -83,6 +86,15 @@ function pyrebeast() {
   const mX = beakX + sx * 4.2;
   const mZ = beakZ + cz * 4.2;
   const mY = beakY;
+  // The flight: a wide circle out to the right and up, and round to where it hung, facing the foe again.
+  const CR = 15;
+  const th = Math.PI * 2 * sm(seg(C0, C1));
+  const flying = t > C0 && t < C1;
+  const phX = lX + qx * CR * (1 - Math.cos(th)) + sx * CR * Math.sin(th);
+  const phZ = lZ + qz * CR * (1 - Math.cos(th)) + cz * CR * Math.sin(th);
+  const phY = lY + 6 * Math.sin(th / 2);
+  const hdX = qx * Math.sin(th) + sx * Math.cos(th); // its heading
+  const hdZ = qz * Math.sin(th) + cz * Math.cos(th);
   dark(t < P8 ? 0.35 * seg(0, P2) : t < P19 ? 0.55 : 0.4 * (1 - seg(P22, c.dur)), ASH);
   if (t > 0.25 && t < c.dur - 0.3) apart();
   slow(t < P18 ? 0.03 : lerp(0.08, 0.4, seg(P18, c.dur)));
@@ -91,6 +103,11 @@ function pyrebeast() {
   if (t < P1) {
     const k = easeIn(seg(0, P1));
     stand(lerp(c.px, aX, k), lerp(c.pz, aZ, k), c.yaw);
+  } else if (flying) {
+    // On its back the whole way round.
+    const rX = phX + hdX * R * 0.12;
+    const rZ = phZ + hdZ * R * 0.12;
+    stand(rX, rZ, Math.atan2(hdX, hdZ), RIDE + (phY - lY) + (gA - ground(rX, rZ)) * Math.sin(th / 2));
   } else {
     const k = easeOut(seg(P6, P8));
     stand(lerp(aX, browX, k), lerp(aZ, browZ, k), c.yaw, lift);
@@ -145,13 +162,17 @@ function pyrebeast() {
   if (on(P8 - 0.05)) flash(0.6);
   const shown = t < P8 ? 0 : t < P19 ? sm(seg(P8 - 0.05, P8 + 0.25)) : 0;
   if (shown > 0) {
-    const roar = t < P9 ? 0.4 + 0.6 * sm(seg(P8 + 0.2, P8 + 0.5)) : t > P16 && t < P16 + 0.6 ? 1 : 0.25;
-    const pr = propTo(0, 'phoenix', lX, lY, lZ, fbX, lY, fbZ, R, shown, GOLD);
+    const roar = t < C0 ? 0.4 + 0.6 * sm(seg(P8 + 0.2, P8 + 0.5)) : t > P16 && t < P16 + 0.6 ? 1 : 0.25;
+    const pr = flying ? propTo(0, 'phoenix', phX, phY, phZ, phX + hdX * 20, phY + 3 * Math.cos(th / 2), phZ + hdZ * 20, R, shown, GOLD) : propTo(0, 'phoenix', lX, lY, lZ, fbX, lY, fbZ, R, shown, GOLD);
     // (Beak wide and burning bright while it makes the bomb.)
     const making = t > P11 && t < P16;
     pr.h = making ? 0.75 + 0.15 * Math.sin(t * 9) : roar;
     pr.k = t < P9 ? sm(seg(P8 - 0.05, P8 + 0.5)) : t > P16 && t < P16 + 0.6 ? 0.8 : making ? 0.4 + 0.5 * seg(P11, P16) : 0.2;
-    if (Math.floor(t * 30) % 2 === 0) embers(lX + (rnd(Math.floor(t * 30), 1) - 0.5) * R * 3, lY + (rnd(Math.floor(t * 30), 2) - 0.5) * R, lZ + (rnd(Math.floor(t * 30), 3) - 0.5) * R * 2, 3, 3);
+    if (flying) {
+      // A wake of fire behind it.
+      if (Math.floor(t * 30) % 2 === 0) card({ tile: 'flame', x: phX - hdX * R * 0.9, y: phY - R * 0.25, z: phZ - hdZ * R * 0.9, size: 2.2, grow: 0.5, life: 0.7, vy: -1, hot: 0.9, color: GOLD });
+      embers(phX - hdX * R, phY, phZ - hdZ * R, 3, 3);
+    } else if (Math.floor(t * 30) % 2 === 0) embers(lX + (rnd(Math.floor(t * 30), 1) - 0.5) * R * 3, lY + (rnd(Math.floor(t * 30), 2) - 0.5) * R, lZ + (rnd(Math.floor(t * 30), 3) - 0.5) * R * 2, 3, 3);
   }
   if (on(P8 + 0.2)) {
     shake(0.8);
@@ -160,7 +181,12 @@ function pyrebeast() {
     sound('rumble', lX, lZ, 130, 1);
     sound('boom', lX, lZ, 130, 0.8);
   }
-  if (t > P8 + 0.2 && t < P9) shake(0.3);
+  if (t > P8 + 0.2 && t < C0) shake(0.3);
+  if (on(C0)) {
+    sound('cast_whoosh', lX, lZ, 130, 1);
+    sound('dive', lX, lZ, 130, 0.8);
+  }
+  if (on(C1 - 0.4)) sound('rumble', lX, lZ, 130, 0.7);
   // Hands raised; a spark; a ball of black; growing; lit from within.
   if (on(P9)) {
     act('Spellcast_Raise', P16 - P9, true);
@@ -268,10 +294,18 @@ function pyrebeast() {
     key(5, '#ffe6c0');
   } else if (t < P7) camAt(aX + sx * 3 + qx * 1.5, gA + 0.4, aZ + cz * 3 + qz * 1.5, px, up(0.5), pz, 14, 0.04);
   else if (t < P8) camAt(aX + sx * 6, gA + 2, aZ + cz * 6, px, up(0.5), pz, 16, 0);
-  else if (t < P9) {
-    const k = seg(P8, P9);
+  else if (t < C0) {
+    const k = seg(P8, C0);
     camAt(aX + sx * (16 - 2 * k) + qx * 4, gA + 4 + 2 * k, aZ + cz * (16 - 2 * k) + qz * 4, lX, lY + R * 0.2, lZ, 18, 0.02);
     key(4, '#ffe6c0', 14);
+  } else if (t < C0 + 1.3) {
+    // The flight: from under the circle, the phoenix sweeping round against the sky...
+    camAt(lX + qx * CR - sx * 4, gA + 3, lZ + qz * CR - cz * 4, phX, phY, phZ, 18, 0);
+    key(4, '#ffe6c0', 14);
+  } else if (t < C1) {
+    // ...then close behind the rider as it comes round to face the foe again.
+    camAt(phX - hdX * R * 1.9, phY + R * 1.15, phZ - hdZ * R * 1.9, phX + hdX * R * 2, phY + R * 0.2, phZ + hdZ * R * 2, 16, 0.08 * (1 - seg(C1 - 0.5, C1)));
+    key(4, '#ffe6c0', 10);
   } else if (t < P10) {
     camAt(px + sx * 1.2 + qx * 2.6, up(0.95), pz + cz * 1.2 + qz * 2.6, px, up(1.05), pz, 8, 0);
     key(5, '#ffe6c0');
@@ -302,7 +336,7 @@ function pyrebeast() {
     camAt(fbX - sx * (52 + 6 * k) + qx * 18, gF + 16, fbZ - cz * (52 + 6 * k) + qz * 18, fbX, gF + 8, fbZ, 16, 0);
   }
 }
-defineMove('pyrebeast', 'Pyre Beast', pyrebeast, 14.2, 20, 13);
+defineMove('pyrebeast', 'Pyre Beast', pyrebeast, 14.2 + 2.6, 20, 13);
 setBlast('pyrebeast', 32);
 
 // ---------------------------------------------------------------------------------------------------------------------

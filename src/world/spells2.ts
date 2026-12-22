@@ -811,9 +811,10 @@ defineAct('prismray', 2.4, () => {
     sound('charge', st.p.x, st.p.z, 60, 1);
   }
   if (st.t < T0) {
-    prop(0, 'orb', h.x, h.y, h.z, 0.8 * easeOut(seg(0, T0)), 1);
-    glow(h.x, h.y, h.z, 3 + 4 * seg(0, T0), 10);
-    beats(0.05, T0, 4, () => card({ tile: 'ring', x: h.x, y: h.y, z: h.z, size: 5, grow: 0.1, life: 0.3, face: 'yaw', yaw: st.p.yaw, hot: 1, alpha: 0.8 }));
+    // (Kept small and soft at the hands: a ball, a light and rings all at full there made one white blot.)
+    prop(0, 'orb', h.x, h.y, h.z, 0.55 * easeOut(seg(0, T0)), 0.8);
+    glow(h.x, h.y, h.z, 2 + 2 * seg(0, T0), 5);
+    beats(0.05, T0, 4, () => card({ tile: 'ring', x: h.x, y: h.y, z: h.z, size: 3, grow: 0.2, life: 0.3, face: 'yaw', yaw: st.p.yaw, hot: 0.6, alpha: 0.45 }));
   }
   if (on(T0)) {
     kick(2.4);
@@ -835,8 +836,8 @@ defineAct('prismray', 2.4, () => {
     const oy = Math.sin(a) * 1.15;
     propTo(3 + i, 'beam', h.x + ox * 0.3, h.y + oy * 0.3, h.z + oz * 0.3, ex + ox * 3, h.y + oy * 3, ez + oz * 3, w * 0.2, 1, col);
   });
-  prop(2, 'orb', h.x, h.y, h.z, 0.8 * (1 - seg(T1, T1 + 0.15)), 1);
-  glow(ax(6), h.y, az(6), 6, 22);
+  prop(2, 'orb', h.x, h.y, h.z, 0.45 * (1 - seg(T1, T1 + 0.15)), 0.7);
+  glow(ax(9), h.y, az(9), 5, 10);
   shake(0.16);
   beats(T0, T1, 11, (i) => {
     for (const u of along(h.x, h.z, ex, ez, 2.2)) {

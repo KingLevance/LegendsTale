@@ -67,6 +67,8 @@ export interface HudSnapshot {
   /** The special move: how full its meter is (ready at 1), its name, and while it plays, its cutaway's count. */
   surge: number;
   special: string;
+  /** The last spell or special move used, by name. */
+  used: string | null;
   cut: { key: number; name: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
 }
 
@@ -431,6 +433,7 @@ export class WorldRuntime {
       surge: Math.floor(p.surge * 50) / 50,
       special: b || inYard(this.sim) ? (cutDef(specialFor(this.loadout))?.name ?? '') : '',
       yard: inYard(this.sim),
+      used: this.sim.used ?? null,
       cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }

@@ -400,6 +400,8 @@ export interface Battle {
 export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' };
 
 export interface Sim {
+  /** The name of the last spell or special move you used (shown small on the HUD, to tell them apart). */
+  used?: string;
   arena: Arena;
   player: Player;
   units: Unit[];
@@ -1558,6 +1560,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     const spell = SPELLS[id];
     if (p.mana < spell.mana) continue;
     if (!castSpell(sim, spell, input.camYaw, stats, loadout.staff)) continue;
+    sim.used = spell.name;
     p.mana -= spell.mana;
     p.spellCd[i] = spell.cooldown;
     face(spell.id);
@@ -3391,6 +3394,7 @@ export function startCut(sim: Sim, stats: BattleStats, loadout: Loadout, camYaw:
   const color = ELEMENT_COLOR_OF[w.element];
   beginCut(sim, id, def, w.element, w.kind === 'sword' ? (w.color ?? color) : color, stats.power * def.worth, camYaw, false, loadout.staff);
   p.surge = 0;
+  sim.used = def.name;
   if (sim.battle) feed(sim.battle, `${def.name}!`);
   return true;
 }

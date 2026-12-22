@@ -2,10 +2,10 @@
    which the caster rides a titan's brow up out of the earth and brings a fist of rock down with a swing of the staff;
    and Heavenpiercer (the Dawnstring Bow), in which one arrow opens three rings in the sky and a second is sent
    through them. See moves.ts for how a move reads. */
-import { act, apart,
+import { act, apart, scorch,
   beside, beats, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z } from './cutaway';
-import { defineMove, gy, hitFx, wham } from './moves';
-import { floor } from './spells';
+import { boom, defineMove, gy, hitFx, shock, wham } from './moves';
+import { fires, floor } from './spells';
 
 const TAU = Math.PI * 2;
 const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];
@@ -426,14 +426,27 @@ function heavenpiercer() {
     ribbon(4 + i, fx, gF + 1 + i * 0.4, fz, fx + Math.cos(s) * (3 + i), gF + 1 + i * 0.4, fz + Math.sin(s) * (3 + i), 3.4, 0.6, 1 - seg(A11, A11 + 0.3), i % 2 ? VIOLET_A : VIOLET_A_CORE);
   }
   // 6.33: the blast.
+  // (The arrow brings a shaft of light down out of the sky on them, and the light swells into a violet sun on the
+  // ground that bursts: it had been a flash and some sparks, over before it was anything.)
   if (on(A11)) {
     flash(0.8);
     shake(1.6);
+    wham(1.4);
     each((v) => chip(v, 0.2));
+    card({ tile: 'column', x: fx, y: gF, z: fz, size: 4, tall: 44, life: 0.9, face: 'stand', hot: 1, color: VIOLET_A_CORE });
+    card({ tile: 'column', x: fx, y: gF, z: fz, size: 9, tall: 44, life: 1.2, face: 'stand', hot: 0.6, color: VIOLET_A, alpha: 0.6 });
+    boom(fx, gF + 2, fz, 14, VIOLET_A);
+    shock(fx, fz, 40, 1.1, 0, VIOLET_A_CORE, 'ring');
+    scorch(fx, fz, 5);
+    light(fx, gF + 6, fz, 20, 60, 1.4, VIOLET_A);
     sound('explosion', fx, fz, 160, 1);
   }
   if (t > A11 && t < A12) {
     const k = easeOut(seg(A11, A12));
+    const swell = 3 + 8 * easeIn(seg(A11, A12));
+    prop(10, 'dome', fx, gF, fz, swell, 0.75 + 0.2 * Math.sin(t * 30), '#e8d0ff');
+    shake(0.4 + 0.6 * k);
+    if (Math.floor(t * 10) !== Math.floor((t - st.dt) * 10)) fires(fx, fz, swell + 1, 10, Math.floor(t * 10), 2.4, 0.6, VIOLET_A);
     beats(A11, A12, 30, (i) => {
       const a = rnd(i, 6) * TAU;
       card({ tile: i % 2 ? 'burst' : 'flare', x: fx + Math.cos(a) * 3 * k, y: gF + 1 + rnd(i, 7) * 6 * k, z: fz + Math.sin(a) * 3 * k, size: 6 + 6 * k, grow: 1.4, life: 0.6, face: 'camera', color: i % 3 ? VIOLET_A : '#ffffff', hot: 0.9 });
@@ -442,9 +455,17 @@ function heavenpiercer() {
   }
   if (on(A12)) {
     flash(1);
-    each((v) => {
+    wham(2);
+    lines(1);
+    boom(fx, gF + 3, fz, 26, VIOLET_A);
+    shock(fx, fz, 70, 1.6, 0, VIOLET_A_CORE);
+    shock(fx, fz, 50, 1.2, 0.15, VIOLET_A, 'ring');
+    floor('ragged', fx, fz, 22, c.dur - A12, { grow: 1.2, color: VIOLET_A, hot: 1 });
+    fires(fx, fz, 12, 26, 17, 4, 0.9, VIOLET_A);
+    light(fx, gF + 8, fz, 30, 90, 1.6, '#e8d0ff');
+    each((v, i) => {
       finish(v, 0.5);
-      fling(v, fx, fz, 6, 8, 0.2);
+      fling(v, fx, fz, 10 + (i % 3) * 2, 13 + (i % 2) * 3, 0.2);
     });
     sound('finisher', fx, fz, 160, 1);
   }
@@ -473,7 +494,9 @@ function heavenpiercer() {
   } else if (t < A11) {
     camAt(fx - sx * 7 + qx * 4, gF + 1.4, fz - cz * 7 + qz * 4, fx, gF + 1.4, fz, -6);
   } else if (t < A13) {
-    camAt(fx - sx * 12 + qx * 4, gF + 2, fz - cz * 12 + qz * 4, fx, gF + 3, fz, -4);
+    // (Well back and up: the violet sun and the dome both swell past where this used to stand.)
+    const k = sm(seg(A11, A11 + 0.6));
+    camAt(fx - sx * lerp(14, 26, k) + qx * 6, gF + lerp(2.5, 6, k), fz - cz * lerp(14, 26, k) + qz * 6, fx, gF + lerp(3, 5, k), fz, -4);
   } else {
     camAt(px - sx * 4 + qx * 2.5, up(1.2), pz - cz * 4 + qz * 2.5, fx, gF + 2, fz, -4);
   }

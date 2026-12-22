@@ -836,7 +836,14 @@ export class WorldScene {
       this.resBeat = L >= 3 ? 1.4 : 1.1;
       const q = at();
       P.emit({ x: q.x, y: q.y, z: q.z, life: 0.25, size: 1 + 0.3 * L, grow: 1.5, color: this.resCore, fadeTo: this.resColor, alpha: 0.4 });
-      if (L >= 3) P.ring(x, y + 0.2, z, 30, 5, { life: 0.55, size: 0.5, grow: 0.3, color: this.resCore, fadeTo: this.resColor, alpha: 0.9, drag: 2.4 });
+      if (L >= 3) {
+        // Flat on the ground, starting out round the feet: all thirty from one point at shin height, rising, made a
+        // bright blob about the legs rather than a ring.
+        for (let n = 0; n < 30; n++) {
+          const a = (n / 30) * Math.PI * 2;
+          P.emit({ x: x + Math.cos(a) * 0.55, y: y + 0.06, z: z + Math.sin(a) * 0.55, vx: Math.cos(a) * 5, vz: Math.sin(a) * 5, life: 0.55, size: 0.32, grow: 0.3, color: this.resCore, fadeTo: this.resColor, alpha: 0.75, drag: 2.4 });
+        }
+      }
     }
     // And at the third, light climbs off the ground about your feet the whole time.
     if (L >= 3) {
