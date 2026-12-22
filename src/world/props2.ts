@@ -8,6 +8,7 @@ import { CardSprite } from './fxkit';
 import { colossusAt } from './colossus';
 import { makeColossus, type Colossus, COLOSSUS_EYE } from './meshy';
 import { modelNow } from './models';
+import { lookFor12 } from './props12';
 import { lookFor3 } from './props3';
 
 export interface Look {
@@ -69,7 +70,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'seal') return seal(false);
   if (kind === 'tag') return seal(true);
   if (kind === 'twister') return twister(lent);
-  if (kind === 'crag') return crag();
+  if (kind === 'crag' || kind === 'spire' || kind === 'breath') return lookFor12(kind);
   if (isArm(kind)) return great(kind, lent);
   if (kind === 'beast') return beast(lent);
   if (kind === 'titan') return titan();
@@ -443,29 +444,6 @@ function twister(_lent: Lent): Look {
         const rad = r * (0.15 + 0.9 * Math.pow(k, 1.7)) * 1.05;
         s.show('debris', pr.x + Math.cos(a) * rad, pr.y + h * k * 0.9, pr.z + Math.sin(a) * rad, 0.25 + 0.2 * (i % 3), '#5a4a3a', pr.a * Math.sin(k * Math.PI), camera, { face: 'camera', rot: t * 6 + i, hot: 0, body: 1 });
       });
-    },
-  };
-}
-
-const STONE = new THREE.ConeGeometry(1, 1, 5, 2).translate(0, 0.5, 0);
-/** A spike of rock: dark stone, faceted, lit a little from within by what raised it. */
-function crag(): Look {
-  const mat = new THREE.MeshPhongMaterial({ color: '#6b5642', emissive: '#000000', emissiveIntensity: 0.35, specular: '#222222', shininess: 12, flatShading: true, transparent: true });
-  const rock = new THREE.Mesh(STONE, mat);
-  const g = new THREE.Group();
-  g.add(rock);
-  return {
-    obj: g,
-    pose(pr) {
-      const dx = pr.tx - pr.x;
-      const dz = pr.tz - pr.z;
-      const lean = Math.hypot(dx, dz);
-      v1.set(lean > 1e-3 ? (dx / lean) * 0.35 : 0, 1, lean > 1e-3 ? (dz / lean) * 0.35 : 0).normalize();
-      rock.position.set(pr.x, pr.y - 0.2, pr.z);
-      rock.quaternion.setFromUnitVectors(UP, v1).multiply(q2.setFromAxisAngle(UP, pr.x * 1.7 + pr.z));
-      rock.scale.set(pr.r, Math.max(0.01, pr.h), pr.r);
-      mat.emissive.set(pr.color);
-      mat.opacity = pr.a;
     },
   };
 }

@@ -7,7 +7,7 @@
    what the spell is worth (`pow`), so that someone who stands in the whole of it takes about one `pow`: a spell that
    strikes many times scales each strike by how many there are to strike (`share`), so that it is neither wasted on a
    crowd nor a death sentence for one. */
-import { beats, bolt, card, clamp01, crater, defineAct, during, dusk, easeIn, easeOut, flash, frame, ground, lerp, light, lines, on, prop, propTo, punch, rnd, scorch, seg, shake, sm, sound, sparks, st, streak } from './cutaway';
+import { beats, bolt, card, clamp01, crater, defineAct, during, dusk, easeIn, easeOut, flash, frame, ground, lerp, light, lines, on, prop, propTo, punch, ribbon, rnd, scorch, seg, shake, sm, sound, sparks, st, streak } from './cutaway';
 import type { PropKind } from './cutaway';
 import type { Unit } from './sim';
 import { BOLT, casting, felt, fireburst, fires, floor, hand, jolt, kick, mark, motes, ringOut, shatter, smoke, STORM, strike, wham } from './spells';
@@ -229,15 +229,21 @@ defineAct('dragonbreath', 2.1, () => {
   const h = hand();
   const sx = Math.sin(st.p.yaw);
   const sz = Math.cos(st.p.yaw);
-  glow(ax(3), h.y, az(3), 9, 16);
-  shake(0.12);
+  // The breath: roaring out along the ground, licking up at its end, and burning out from the hand when it's done.
+  const out = easeOut(seg(T0, T0 + 0.28));
+  const low = ground(ax(REACH * 1.15), az(REACH * 1.15));
+  const b = propTo(0, 'breath', h.x + sx * 0.5, h.y + 0.1, h.z + sz * 0.5, ax(REACH * 1.15), low + 2.6, az(REACH * 1.15), 5.8, 1, '#ff6a1c');
+  b.h = out;
+  b.k = easeIn(seg(T1 - 0.35, T1));
+  glow(ax(5), h.y + 0.5, az(5), 13, 24, '#ff7a2a');
+  shake(0.2);
   beats(T0, T1, 22, (i) => {
     // The fire itself: gouts thrown down the cone, swelling as they go.
     for (let j = 0; j < 2; j++) {
       const a = (rnd(i, j + 1) - 0.5) * 0.7;
       const vx = Math.sin(st.p.yaw + a) * 19;
       const vz = Math.cos(st.p.yaw + a) * 19;
-      card({ book: 'blast', x: h.x + sx * 0.8, y: h.y - 0.1, z: h.z + sz * 0.8, size: 1.3, grow: 4.2, life: 0.6, vx, vz, vy: 0.6, rot: rnd(i, j + 5) * TAU, spin: 2, hot: 0.95, color: j ? '#ffd27a' : c.color });
+      card({ book: 'blast', x: h.x + sx * 4, y: h.y + 0.2, z: h.z + sz * 4, size: 2.2, grow: 2.6, life: 0.5, vx, vz, vy: 0.6, rot: rnd(i, j + 5) * TAU, spin: 2, hot: 0.95, color: j ? '#ffd27a' : c.color });
     }
     card({ tile: 'ragged', x: h.x + sx * 1.6, y: h.y, z: h.z + sz * 1.6, size: 1.6, grow: 3.4, life: 0.4, vx: sx * 22, vz: sz * 22, rot: rnd(i, 9) * TAU, hot: 1, color: c.core });
     sparks(h.x + sx * 2, h.y, h.z + sz * 2, 6, 16, { life: 0.6, size: 0.28, color: '#ffe9a8', fadeTo: '#c8280c', gravity: 3, drag: 1.2 });
@@ -665,8 +671,28 @@ defineAct('tempestorb', 3.7, () => {
     sound('cast_lightning', st.p.x, st.p.z, 50, 1);
   }
   if (st.t < T1) {
-    prop(0, 'orb', x, y, z, 1.5 * easeOut(seg(0, T0)) * (1 + 0.12 * Math.sin(st.t * 31)), 1, STORM);
-    glow(x, y, z, 7, 16, STORM);
+    const big = easeOut(seg(0, T0));
+    prop(0, 'orb', x, y, z, 1.35 * big * (1 + 0.08 * Math.sin(st.t * 31)), 1, '#7a5cff');
+    glow(x, y, z, 10, 22, STORM);
+    dusk(0.3 * big * (1 - seg(T1, T1 + 0.4)), '#0a0a26');
+    // Held to whoever's near by arcs that never let go, and to the ground where there's nobody.
+    const near = st.t > T0 ? st.kit.foes(x, z, r).slice(0, 6) : [];
+    for (let i = 0; i < 6; i++) {
+      const u = near[i];
+      const a = (i / 6) * TAU + st.t * 2.4;
+      const gx = x + Math.sin(a) * (2.6 + (i % 2) * 1.4) * big;
+      const gz = z + Math.cos(a) * (2.6 + (i % 2) * 1.4) * big;
+      const w = u ? propTo(1 + i, 'wire', x, y, z, u.x, chest(u), u.z, 0.42, 0.9, '#6f5cff') : propTo(1 + i, 'wire', x, y, z, gx, ground(gx, gz), gz, 0.3, 0.7 * big, '#5a48ff');
+      w.h = 0;
+      w.k = u ? 0.25 : 0.1;
+      w.m = 0.9;
+      w.nx = i * 3;
+    }
+    // Two bands of it, turning about it either way.
+    for (let i = 0; i < 2; i++) {
+      const a = st.t * (i ? -9 : 11);
+      ribbon(8 + i, x, y, z, x + Math.sin(a) * 2.9 * big, y, z + Math.cos(a) * 2.9 * big, (i ? -1 : 1) * 4.2, 0.45, 0.7 * big, i ? '#8f7bff' : '#5a48ff', i ? 0.5 : -0.5, 1, 0.2);
+    }
   }
   beats(T0, T1, 12, (i) => {
     const near = st.kit.foes(x, z, r).slice(0, 4);
@@ -1218,19 +1244,24 @@ defineAct('bulwark', 2, () => {
 // through whatever they meet and keep going.
 defineAct('vacuumblades', 0.9, () => {
   const c = st.c;
-  const loose = (a: number, upright: boolean, size: number) => {
+  const loose = (a: number, upright: boolean, size: number, great = false) => {
     const from = hand();
     // (Along the lie of the ground to where it's aimed, not dead level: uphill that would bury them, downhill clear every head.)
     const rise = (c.ay + 1 - from.y) / Math.max(4, c.dist);
     const to = { x: from.x + Math.sin(c.yaw + a) * 40, y: from.y + rise * 40, z: from.z + Math.cos(c.yaw + a) * 40 };
-    st.kit.shoot(from, to, 36, pw() * 0.24, 0, size, { spell: upright ? 'gale.up' : 'gale', pierce: true, life: 0.75 });
+    st.kit.shoot(from, to, 36, pw() * 0.24, 0, size, { spell: great ? 'vacuum.great' : upright ? 'vacuum.up' : 'vacuum', pierce: true, life: 0.75 });
   };
   const cut = (k: number) => {
     const h = hand();
     card({ tile: 'swirl', x: h.x, y: h.y, z: h.z, size: 2 * k, grow: 2, life: 0.3, spin: 10, hot: 0.8 });
     card({ tile: 'ripples', x: h.x, y: h.y, z: h.z, size: 0.8 * k, grow: 3.4, life: 0.24, face: 'yaw', yaw: c.yaw, hot: 0.9 });
+    // The air it leaves by, driven out of the way; and the ground scored under it.
+    streak(h.x, h.y - 0.5, h.z, lx(26), ground(lx(26), lz(26)) + 0.4, lz(26), 0.35 * k, 0.4, '#e8fff4');
+    ringOut(st.p.x, st.p.z, 1, 9 * k, 0.3, { hot: 0.6 });
+    floor('swirl', lx(2.5), lz(2.5), 5 * k, 0.4, { grow: 1.8, spin: 8, alpha: 0.6 });
+    sparks(lx(2), h.y - 0.8, lz(2), 10, 12, { life: 0.5, size: 0.24, color: c.core, fadeTo: c.color, gravity: 5, drag: 1.4 }, true);
     sound('swing', st.p.x, st.p.z, 40, 0.8);
-    shake(0.1);
+    shake(0.16 * k);
   };
   if (on(0)) {
     casting(1);
@@ -1247,9 +1278,11 @@ defineAct('vacuumblades', 0.9, () => {
     cut(1);
   }
   if (on(0.36)) {
-    loose(0, false, 1.5);
-    cut(1.6);
-    lines(0.3);
+    loose(0, false, 2.4, true);
+    cut(1.8);
+    kick(1.6);
+    lines(0.4);
+    sound('swing_heavy', st.p.x, st.p.z, 60, 1);
   }
 });
 
@@ -1270,8 +1303,22 @@ defineAct('cyclone', 3.7, () => {
   }
   if (during(0.1, T1 + 0.4)) {
     const a = easeOut(seg(0.1, 0.5)) * (1 - seg(T1, T1 + 0.4));
-    prop(0, 'twister', x, y, z, lerp(2.4, 4.8, seg(0.1, T1)), a).h = 11 * easeOut(seg(0.1, 0.6));
-    prop(1, 'twister', x, y, z, lerp(1.2, 2.2, seg(0.1, T1)), a * 0.8, '#ffffff').h = 13 * easeOut(seg(0.1, 0.6));
+    const up = easeOut(seg(0.1, 0.6));
+    const wide = lerp(3, 5.6, seg(0.1, T1));
+    const tall = 14 * up;
+    dusk(0.28 * a, '#0c2420');
+    prop(0, 'twister', x, y, z, wide, a * 0.85, '#6fc9a8').h = tall;
+    prop(1, 'twister', x, y, z, wide * 0.6, a * 0.45, '#9fe6cc').h = tall * 1.1;
+    // The winds of it, seen: winding up from a narrow foot, faster than the eye goes round.
+    for (let i = 0; i < 6; i++) {
+      const top = tall * (0.45 + 0.11 * i);
+      const w = wide * (0.62 + 0.085 * i);
+      const e = -st.t * (9 - i * 0.6) + i * 1.05;
+      const b = ribbon(2 + i, x, y + top, z, x + Math.sin(e) * w, y + top, z + Math.cos(e) * w, -5.4, 0.55 + 0.12 * i, a * 0.8, i % 2 ? '#d8fff0' : c.color);
+      b.k = (top * 0.9) / 5.4;
+      b.m = -0.13;
+    }
+    glow(x, y + 4, z, 6, 18, c.core);
   }
   beats(T0, T1, 14, (i) => {
     for (const u of st.kit.foes(x, z, r)) {
@@ -1282,7 +1329,8 @@ defineAct('cyclone', 3.7, () => {
         if (i % 2 === 0) st.kit.launch(u, 6.5, 0.15, Math.sin(a) * 2, Math.cos(a) * 2);
       }
     }
-    floor('swirl', x, z, r * 1.9, 0.5, { grow: 0.5, spin: 9, alpha: 0.5, rot: i });
+    floor('swirl', x, z, r * 1.9, 0.5, { grow: 0.5, spin: 9, alpha: 0.8, rot: i });
+    card({ tile: 'debris', x: x + Math.sin(i * 2.4) * 3, y: y + 0.6, z: z + Math.cos(i * 2.4) * 3, size: 0.7, vy: 7, vx: Math.cos(i * 2.4) * 5, vz: -Math.sin(i * 2.4) * 5, spin: 7, life: 1, color: '#4a3b2c', body: 1, hot: 0 });
     sparks(x, y + 0.4, z, 8, 7, { life: 0.7, size: 0.26, color: c.core, fadeTo: c.color, gravity: -5, drag: 1.4 }, true);
     if (i % 2) card({ tile: 'puff', smoke: true, x: x + Math.sin(i) * 2, y: y + 0.4, z: z + Math.cos(i) * 2, size: 2.6, grow: 2, life: 0.8, vy: 4, color: '#cfe8dc', alpha: 0.3 });
     shake(0.06 * felt(x, z));
@@ -1423,6 +1471,8 @@ defineAct('graspingdark', 3.1, () => {
   if (st.t < T1 + 0.3) {
     const a = easeOut(seg(0, 0.4)) * (1 - seg(T1, T1 + 0.3));
     prop(15, 'circle', x, y + 0.1, z, r * easeOut(seg(0, 0.4)), 0.8 * a);
+    // (The ground gone black under them.)
+    beats(0, T1, 12, (i) => floor('puff', x + (rnd(i, 1) - 0.5) * r, z + (rnd(i, 2) - 0.5) * r, r * 1.3, 0.9, { smoke: true, color: DARK, alpha: 0.75, rot: i, grow: 1.1 }));
     beats(0.1, T1, 9, (i) => floor('swirl', x, z, r * 2, 0.6, { grow: 0.6, spin: -3, alpha: 0.5, smoke: true, color: DARK, rot: i }));
   }
   if (on(T0)) {
@@ -1436,20 +1486,55 @@ defineAct('graspingdark', 3.1, () => {
     sound('block', x, z, 80, 0.8);
   }
   const held: Unit[] = [];
-  if (st.t >= T0 && st.t < T1) {
+  // Hands of it, up out of the ground behind each of them, over, and shut on them; what they hold burns between the
+  // fingers as it's drawn out.
+  if (st.t >= T0 - 0.3 && st.t < T1 + 0.3) {
     const near = st.kit.foes(x, z, r + 6);
-    for (let i = 0; i < (c.mem[0] || 0); i++) {
+    for (let i = 0; i < Math.max(4, c.mem[0] || 0); i++) {
       const u = near.find((q) => q.uid === c.mem[1 + i]);
-      if (!u) continue;
-      held.push(u);
-      const up = easeOut(seg(T0, T0 + 0.2));
-      const a = i * 2.4;
-      // Two to each: up out of the ground either side, and fast round the chest.
-      for (const s of [0, 1]) {
-        const bx = u.x + Math.sin(a + s * Math.PI) * 2;
-        const bz = u.z + Math.cos(a + s * Math.PI) * 2;
-        if (i * 2 + s < 15) propTo(i * 2 + s, 'chain', bx, ground(bx, bz), bz, lerp(bx, u.x, up), lerp(ground(bx, bz), chest(u), up), lerp(bz, u.z, up), 0.42, 1).h = 0.15;
-      }
+      if (u) held.push(u);
+      const s0 = u ? u.def.scale : 1;
+      const a = i * 2.4 + 0.7;
+      // (With nobody to hold, it gropes about for them.)
+      const tx = u ? u.x : x + Math.sin(a) * r * 0.5;
+      const tz = u ? u.z : z + Math.cos(a) * r * 0.5;
+      // (From behind them, as you see it: so that it's seen coming over.)
+      const e = c.yaw + Math.sin(i * 2.1) * 0.9;
+      const bx = tx + Math.sin(e) * 3 * s0;
+      const bz = tz + Math.cos(e) * 3 * s0;
+      const by = ground(bx, bz) - 0.6;
+      const up = easeOut(seg(T0 - 0.3, T0 - 0.05)) * (1 - easeIn(seg(T1, T1 + 0.3)));
+      const g = u ? easeIn(seg(T0 - 0.05, T0 + 0.12)) : 0;
+      const ty = u ? chest(u) + 0.2 : by + 2;
+      const reachY = lerp(by + 6 + 0.3 * Math.sin(st.t * 5 + i), ty, g);
+      const p = propTo(i, 'claw', bx, by, bz, lerp(bx, tx, 0.3 + 0.7 * g), lerp(by, reachY, up), lerp(bz, tz, 0.3 + 0.7 * g), 2.5 * Math.sqrt(s0), Math.min(1, up * 3), c.color);
+      p.h = 1.5 * (1 - g);
+      p.nx = (tx - bx) * 0.6;
+      p.ny = -1 + g;
+      p.nz = (tz - bz) * 0.6;
+      p.m = i % 2 ? 1 : -1;
+      p.k = 0.5 + 0.5 * g;
+      if (on(T0 - 0.28)) card({ tile: 'puff', smoke: true, x: bx, y: by + 1, z: bz, size: 2.6, grow: 1.7, life: 0.8, color: DARK, alpha: 0.85 });
+    }
+  }
+  // And the last two, as big as houses: up out of the ground to either side, open, and shut on the lot.
+  if (during(T1 - 0.8, T1 + 0.45)) {
+    const up = easeOut(seg(T1 - 0.8, T1 - 0.35)) * (1 - easeIn(seg(T1 + 0.15, T1 + 0.45)));
+    const clap = easeIn(seg(T1 - 0.18, T1));
+    const wx = Math.cos(c.yaw);
+    const wz = -Math.sin(c.yaw);
+    for (const s of [-1, 1]) {
+      const out = lerp(r * 0.95, 1.3, clap);
+      const bx = x + wx * s * (r + 0.5);
+      const bz = z + wz * s * (r + 0.5);
+      const by = ground(bx, bz) - 2;
+      const p = propTo(13 + (s > 0 ? 1 : 0), 'claw', bx, by, bz, x + wx * s * out, lerp(by, y + 6.2 - 2.6 * clap, up), z + wz * s * out, 4.6, 1, c.color);
+      p.h = 0.6;
+      p.nx = -wx * s;
+      p.ny = -0.25;
+      p.nz = -wz * s;
+      p.m = s;
+      p.k = 0.35 + 0.65 * clap;
     }
   }
   beats(T0 + 0.25, T1, 5, (i) => {
@@ -1478,8 +1563,12 @@ defineAct('graspingdark', 3.1, () => {
       card({ book: 'hit', x: u.x, y: chest(u), z: u.z, size: 3.6, life: 0.3, hot: 1 });
       sparks(u.x, chest(u), u.z, 12, 8, { life: 0.6, size: 0.28, color: c.core, fadeTo: c.color, gravity: 6, drag: 1.5 });
     }
-    ringOut(x, z, 2, r * 2.6, 0.45);
-    wham(0.6 * felt(x, z));
+    ringOut(x, z, 2, r * 3, 0.45, { hot: 1 });
+    ringOut(x, z, 2, r * 2.2, 0.7, { tile: 'puffRing', smoke: true, color: DARK, alpha: 0.9 });
+    floor('crackle', x, z, r * 1.8, 1.4, { grow: 1.1, color: c.color, hot: 0.8 });
+    crater(x, z, r * 0.4);
+    wham(1 * felt(x, z));
+    sound('slam', x, z, 90, 1);
     sound('clang_big', x, z, 80, 0.7);
   }
 });
@@ -1498,11 +1587,11 @@ defineAct('nightpiercer', 1.7, () => {
   }
   if (during(0, T0)) {
     const k = easeOut(seg(0, T0));
-    propTo(0, 'spear', lx(0.6 - 3 * (1 - k), 0.8), y + 0.6, lz(0.6 - 3 * (1 - k), 0.8), lx(10), y, lz(10), 6 * k, 1).h = st.t * 9;
+    propTo(0, 'spear', lx(0.6 - 3 * (1 - k), 0.8), y + 0.6, lz(0.6 - 3 * (1 - k), 0.8), lx(10), y, lz(10), 11 * k, 1).h = st.t * 9;
   }
   if (during(T0, T0 + 0.16)) {
     const d = lerp(0, REACH, seg(T0, T0 + 0.16));
-    propTo(0, 'spear', lx(d - 4), y, lz(d - 4), lx(d + 6), y, lz(d + 6), 9, 1).h = st.t * 9;
+    propTo(0, 'spear', lx(d - 4), y, lz(d - 4), lx(d + 6), y, lz(d + 6), 17, 1).h = st.t * 9;
     lines(0.5);
   }
   if (on(T0)) {
@@ -1526,6 +1615,26 @@ defineAct('nightpiercer', 1.7, () => {
     if (hit.length) st.kit.stop(0.05);
     sound('swing_heavy', st.p.x, st.p.z, 60, 1);
     sound('hit_heavy', lx(8), lz(8), 80, 0.8);
+  }
+  // The road it cut: a line of night that stays open, trembling; then black glass bursts up all along it.
+  if (during(T0, T1 + 0.1)) {
+    const w = propTo(1, 'wire', lx(1), y, lz(1), lx(REACH), y, lz(REACH), 1.5 * (1 - 0.5 * seg(T0, T1)) + 0.8 * easeIn(seg(T1 - 0.15, T1)), 1, c.color);
+    w.h = 0;
+    w.k = 0.8;
+    w.m = 0.25;
+    glow(lx(8), y, lz(8), 8, 20);
+  }
+  dusk(0.35 * seg(0, T0) * (1 - seg(T1 + 0.3, T1 + 0.7)), '#0a0416');
+  for (let i = 0; i < 9; i++) {
+    const d = 3 + i * 3;
+    const s = (i % 2 ? 1 : -1) * 0.7;
+    const at = T1 + i * 0.03;
+    if (!during(at, T1 + 0.75)) continue;
+    const up = easeOut(seg(at, at + 0.1)) * (1 - easeIn(seg(T1 + 0.45, T1 + 0.75)));
+    const q = propTo(2 + i, 'crag', lx(d, s), ground(lx(d, s), lz(d, s)), lz(d, s), lx(d + 2, s * 2.4), 0, lz(d + 2, s * 2.4), 1.2 + rnd(i, 5) * 0.5, 1, c.color);
+    q.h = (3.2 + rnd(i, 6) * 2.4) * up;
+    q.m = 1;
+    q.k = 0.5;
   }
   beats(T1, T1 + 0.3, 7, (i) => {
     const d = 2.5 + i * 3.9;

@@ -478,7 +478,9 @@ defineAct('icelance', 1.9, () => {
     const k = easeOut(seg(0, LANCE_GO));
     const lx = p.x + cz * 0.9;
     const lz = p.z - sx * 0.9;
-    propTo(0, 'shard', lx, p.y + 2.5, lz, lx + sx, p.y + 2.45, lz + cz, 0.7 * k, 0.4 + 0.6 * k).h = 5.5 * k;
+    const l = propTo(0, 'shard', lx, p.y + 2.5, lz, lx + sx, p.y + 2.45, lz + cz, 1.15 * k, 0.4 + 0.6 * k);
+    l.h = 9 * k;
+    l.k = 1;
     light(lx, p.y + 2.5, lz, 3 * k, 9, 0.1);
   }
   beats(0, LANCE_GO, 4, (i) => sparks(p.x + cz * 0.9, p.y + 2.5, p.z - sx * 0.9, 8, -5, { life: 0.25, size: 0.26, color: '#ffffff', fadeTo: c.color, spread: 2.2 + i * 0.3 }));
@@ -492,7 +494,10 @@ defineAct('icelance', 1.9, () => {
     c.mem[0] = Math.atan2(far.x - from.x, far.z - from.z);
     c.mem[1] = from.x;
     c.mem[2] = from.z;
-    streak(from.x, from.y, from.z, from.x + Math.sin(c.mem[0]) * 46, from.y, from.z + Math.cos(c.mem[0]) * 46, 0.55, 0.45);
+    streak(from.x, from.y, from.z, from.x + Math.sin(c.mem[0]) * 46, from.y, from.z + Math.cos(c.mem[0]) * 46, 0.9, 0.55);
+    ringOut(from.x, from.z, 1, 9, 0.35, { color: '#ffffff', hot: 0.9 });
+    // (Cold air left hanging all down its road.)
+    for (let i = 0; i < 10; i++) card({ tile: 'puff', smoke: true, x: from.x + Math.sin(c.mem[0]) * i * 4, y: from.y - 0.5, z: from.z + Math.cos(c.mem[0]) * i * 4, size: 2.4, grow: 1.9, life: 1, delay: i * 0.03, color: '#dff4ff', alpha: 0.4, rot: i });
     kick(2);
     punch(0.55);
     shake(0.3);
@@ -510,7 +515,7 @@ defineAct('icelance', 1.9, () => {
       const till = 1.25 + i * 0.03;
       if (during(at, till)) {
         const k = Math.min(easeOut(seg(at, at + 0.1)), 1 - easeIn(seg(till - 0.3, till)));
-        propTo(1 + i, 'spire', fx, ground(fx, fz), fz, fx - Math.sin(yaw), 0, fz - Math.cos(yaw), 0.5 + rnd(i, 4) * 0.4).h = (2 + rnd(i, 5) * 2) * k;
+        propTo(1 + i, 'spire', fx, ground(fx, fz), fz, fx - Math.sin(yaw), 0, fz - Math.cos(yaw), 1 + rnd(i, 4) * 0.7).h = (2.8 + rnd(i, 5) * 2.6) * k;
       }
       if (on(at)) {
         floor('impact', fx, fz, 3, 0.9, { grow: 1.2, alpha: 0.6 });
@@ -757,6 +762,20 @@ defineAct('chainlightning', 1.7, () => {
   }
   dusk(0.22 * (1 - seg(burst, burst + 0.6)), '#08081c');
   chain(CHAIN_GAP, 0.22, 0.5, 16, 0.95, 1.2);
+  // It stays in each of them it's been through, a live line from one to the next, till it all goes at once.
+  for (let i = 0; i < Math.min(n, 12); i++) {
+    const at = i * CHAIN_GAP;
+    if (!during(at, burst + 0.12)) continue;
+    const u = c.victims[i].u;
+    const a = i ? mid(c.victims[i - 1].u) : hand();
+    const b = mid(u);
+    const w = propTo(i, 'wire', a.x, a.y, a.z, b.x, b.y, b.z, lerp(1.3, 0.8, seg(at, at + 0.2)) + 0.8 * easeIn(seg(tied, burst)), 1 - seg(burst, burst + 0.12), i % 2 ? '#7fb4ff' : BOLT);
+    w.h = 0;
+    w.k = 0.75;
+    w.m = 0.8;
+    w.nx = i * 5;
+    light(b.x, b.y, b.z, 3, 9, 0.1, STORM);
+  }
   // Tied together.
   beats(tied, burst, 3, () => {
     for (let i = 1; i < n; i++) {
@@ -772,7 +791,9 @@ defineAct('chainlightning', 1.7, () => {
       st.kit.blast(u.x, m.y, u.z, 2.8, c.pow! * 0.22, 0.6, true);
       jolt(m.x, m.y, m.z, 1.5, i + 10);
       ringOut(u.x, u.z, 1, 9, 0.4, { color: STORM, body: 0.4 });
-      strike(u.x, u.y, u.z, 18, 0.3, 0.26, i + 20);
+      strike(u.x, u.y, u.z, 24, 0.5, 0.34, i + 20);
+      card({ tile: 'flare', x: m.x, y: m.y, z: m.z, size: 7, grow: 1.5, life: 0.25, hot: 1, color: STORM });
+      floor('crackle', u.x, u.z, 5, 1.2, { grow: 1.2, color: STORM, hot: 0.8, rot: i });
       scorch(u.x, u.z, 0.9);
     });
     const f = c.victims[0].u;

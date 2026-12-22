@@ -30,7 +30,7 @@ export type PropKind =
   | 'circle'
   // A great blade of light from its hilt at (x,y,z) to its point at (tx,ty,tz), `r` wide.
   | 'blade'
-  // A spike of ice out of the ground, `h` tall, `r` wide, leaning toward (tx,tz).
+  // (props12.ts.) A clump of ice out of the ground, `h` tall, `r` wide, leaning away from (tx,tz).
   | 'spire'
   // A shell of light, `r` across.
   | 'dome'
@@ -59,8 +59,12 @@ export type PropKind =
   | 'tag'
   // A whirlwind standing on (x,y,z): `r` across at the top, `h` tall.
   | 'twister'
-  // A spike of rock out of the ground at (x,y,z): `h` tall, `r` wide, leaning toward (tx,tz).
+  // (props12.ts.) A clump of rock broken out of the ground at (x,y,z): `h` tall, `r` wide, leaning toward (tx,tz), what
+  // raised it (`color`) alight in its cracks, the more by `k`. `m` 1: black glass.
   | 'crag'
+  // (props12.ts.) Fire breathed from (x,y,z) to (tx,ty,tz), `r` across at its end: `h` of the way there (0..1), and burnt
+  // out from its root by `k` (0..1).
+  | 'breath'
   // A weapon grown huge and made of light: its grip at (x,y,z), its length toward (tx,ty,tz), `r` long, turned about
   // its own length by `h` radians.
   | 'scythe'

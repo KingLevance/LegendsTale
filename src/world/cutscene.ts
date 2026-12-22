@@ -196,7 +196,6 @@ function setFlow(m: THREE.ShaderMaterial, color: THREE.ColorRepresentation, alph
   m.uniforms.uLen.value = len;
 }
 const TAIL = new THREE.ConeGeometry(1, 1, 20, 1, true).rotateX(Math.PI).translate(0, 0.5, 0); // wide at its base, to a point
-const SPIKE = new THREE.ConeGeometry(1, 1, 6, 1).translate(0, 0.5, 0);
 const ICE = new THREE.IcosahedronGeometry(1, 1);
 /** A blade: a long diamond, widest near its hilt, flat across. */
 const BLADE = (() => {
@@ -686,8 +685,6 @@ function build(kind: PropKind): Look {
       return circle();
     case 'blade':
       return blade();
-    case 'spire':
-      return spire();
     case 'dome':
       return dome();
     case 'cloud':
@@ -874,8 +871,10 @@ function shard(): Look {
       span(ice, bx, by, bz, px, py, pz, pr.r);
       mat.emissive.set(pr.color);
       mat.opacity = 0.92 * pr.a;
-      span(tail, bx, by, bz, bx - d.x * L * 2.2, by - d.y * L * 2.2, bz - d.z * L * 2.2, pr.r * 0.9);
-      setSoft(tailMat, pr.color, pr.a * 0.55);
+      const back = Math.min(L * 2.2, 8);
+      span(tail, bx, by, bz, bx - d.x * back, by - d.y * back, bz - d.z * back, pr.r * 0.9);
+      // (`k`: hanging still, so with no tail to it.)
+      setSoft(tailMat, pr.color, pr.a * 0.55 * (1 - pr.k));
       glowS.show('light', pr.x, pr.y, pr.z, pr.r * 5 + L * 0.6, pr.color, pr.a * 0.55, camera, { hot: 0.5 });
       glint.show('glint', px, py, pz, pr.r * 3.2, '#ffffff', pr.a * (0.6 + 0.4 * Math.sin(t * 31)), camera, { rot: t * 3, hot: 1 });
     },
@@ -970,27 +969,6 @@ function blade(): Look {
         const k = i === 0 ? 0.02 : 0.15 + run * 0.85;
         s.show('light', pr.x + (pr.tx - pr.x) * k, pr.y + (pr.ty - pr.y) * k, pr.z + (pr.tz - pr.z) * k, pr.r * (i === 0 ? 3.2 : 2.2), c, pr.a * (i === 0 ? 0.6 : 0.5 * (1 - run)), camera, { hot: 0.8 });
       });
-    },
-  };
-}
-
-function spire(): Look {
-  const mat = FLAT_ICE.clone();
-  const m = new THREE.Mesh(SPIKE, mat);
-  m.castShadow = true;
-  return {
-    obj: m,
-    pose(pr) {
-      m.position.set(pr.x, pr.y - 0.2, pr.z);
-      // Leaning away from the heart of the move.
-      const a = Math.atan2(pr.x - pr.tx, pr.z - pr.tz);
-      m.rotation.set(0, 0, 0);
-      m.rotation.order = 'YXZ';
-      m.rotation.y = a;
-      m.rotation.x = 0.28;
-      m.scale.set(pr.r, Math.max(0.01, pr.h), pr.r);
-      mat.emissive.set(pr.color);
-      mat.opacity = 0.9 * pr.a;
     },
   };
 }

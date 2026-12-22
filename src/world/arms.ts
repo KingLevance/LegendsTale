@@ -232,6 +232,9 @@ function galeHit() {
 }
 defineAct('gale.hit', 0.35, galeHit);
 defineAct('gale.up.hit', 0.35, galeHit);
+defineAct('vacuum.hit', 0.35, galeHit);
+defineAct('vacuum.up.hit', 0.35, galeHit);
+defineAct('vacuum.great.hit', 0.35, galeHit);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Spirit Chains: a chain lashed out a long way from each hand in turn, then both swung right round, dragging everyone

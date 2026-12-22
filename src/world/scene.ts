@@ -103,13 +103,16 @@ const SHOT_LOOK: Record<string, { kind: PropKind; r: number; h?: number; pulse?:
   firebolt: { kind: 'comet', r: 0.4 },
   fireball: { kind: 'comet', r: 1.0, pulse: 0.08 },
   frostshard: { kind: 'shard', r: 0.24, h: 1.6 },
-  icelance: { kind: 'shard', r: 0.7, h: 5.5 },
-  volley: { kind: 'orb', r: 0.27, pulse: 0.2 },
+  icelance: { kind: 'shard', r: 1.15, h: 9 },
+  volley: { kind: 'orb', r: 0.42, pulse: 0.2 },
   arcaneorb: { kind: 'orb', r: 1.2, pulse: 0.12 },
   // What the arms throw (arms.ts).
   arrow: { kind: 'arrow', r: 0.09, h: 1.8 },
   gale: { kind: 'slash', r: 3.6, h: 0 },
   'gale.up': { kind: 'slash', r: 3.6, h: 0.9 },
+  'vacuum': { kind: 'slash', r: 5.6, h: 0 },
+  'vacuum.up': { kind: 'slash', r: 5.6, h: 0.9 },
+  'vacuum.great': { kind: 'slash', r: 9.5, h: 0.12 },
   reap: { kind: 'slash', r: 6.4, h: 0 },
   // The Demon Sword's, with souls in it: slanting one way, the other, and flat and wide (see hurlSlice in sim.ts).
   'soulslice.a': { kind: 'slash', r: 9.5, h: 0.55, color: '#ff2438' },
