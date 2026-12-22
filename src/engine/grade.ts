@@ -16,7 +16,8 @@ export const GRADE_WORD: Record<Grade, string> = { S: 'Legendary', A: 'Masterful
 
 /** The harm a second a mage with gear that fits this contract does (armies give you more to hit than a raid does). */
 export function parDps(c: Pick<ContractDef, 'kind' | 'difficulty'>): number {
-  return (c.kind === 'front' ? 40 : 30) * Math.pow(c.difficulty, 1.8);
+  // (The first fronts are easier marks than the rest: there's less to hit, and a new mage hits it with less.)
+  return c.kind === 'front' ? 34 * Math.pow(c.difficulty, 1.92) : 30 * Math.pow(c.difficulty, 1.8);
 }
 
 export interface Graded {

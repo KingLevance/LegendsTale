@@ -41,8 +41,9 @@ describe('battlefields', () => {
     };
     expect(wet('bog')).toBeGreaterThan(40);
     expect(wet('sundering')).toBeGreaterThan(20);
-    expect(wet('border')).toBe(0);
-    for (const { a } of fields) for (const o of a.obstacles) expect(a.heightAt(o.x, o.z)).toBeGreaterThan(SEA_LEVEL);
+    expect(wet('border')).toBeGreaterThan(40); // (the river)
+    expect(wet('gate')).toBe(0);
+    for (const { a } of fields) for (const o of a.obstacles.filter((q) => !q.of)) expect(a.heightAt(o.x, o.z)).toBeGreaterThan(SEA_LEVEL);
   });
 
   it('give a front its camps and every field its crags, which nothing breaks', () => {

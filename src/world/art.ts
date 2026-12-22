@@ -77,6 +77,10 @@ export interface Palette {
   clouds: number;
   /** Which colour grade the place is seen in (see look.ts). */
   grade: number;
+  /** A battlefield's own: its beaches, its bare banks, and how thick the banks of mist lie (0..1). */
+  shore?: string;
+  bank?: string;
+  banks?: number;
 }
 
 export const PALETTES: Record<Biome | 'city', Palette> = {
@@ -91,6 +95,29 @@ export const PALETTES: Record<Biome | 'city', Palette> = {
   // The ruins: dusk, a red sun low across the stones, and a violet sky.
   ruins: { skyTop: '#3a3a86', horizon: '#ffb08c', fog: [50, 180], mist: { color: '#c9aec4', near: 14, far: 54 }, groundA: '#a7b08c', groundB: '#86929f', sun: '#ffb98a', sunPower: 3.6, sunAt: [100, 21], skyLight: '#8f88e2', groundLight: '#77725a', ambient: 0.96, fill: '#8f98ff', fillPower: 0.45, rim: '#4a3c66', exposure: 1.12, clouds: 0.4, grade: 4 },
 };
+
+/** Each battlefield's own light and air, where it isn't just what its country usually has. */
+const PLACE_LIGHT: Record<string, Partial<Palette>> = {
+  // A bright farming morning, clear enough to see the hills.
+  border: { mist: { color: '#cfe4f0', near: 24, far: 66 }, groundA: '#79a952', groundB: '#9bb95e', banks: 0.3, shore: '#cdb981', bank: '#8f7448' },
+  // Green gloom: a low sun behind marsh fog.
+  bog: { skyTop: '#4d6f6a', horizon: '#c3cfa0', mist: { color: '#a9b894', near: 11, far: 54 }, groundA: '#6f8a48', groundB: '#5d7444', sun: '#f2e6a8', sunPower: 2.7, sunAt: [115, 24], skyLight: '#8fae9c', groundLight: '#6a7550', ambient: 1.05, fill: '#7fa8a0', rim: '#3a463a', exposure: 0.98, clouds: 0.5, banks: 0.9, shore: '#6a6442', bank: '#57503a' },
+  dunes: { mist: { color: '#f2d8b4', near: 24, far: 70 }, groundA: '#efca8c', groundB: '#dfa468', sunAt: [75, 34], banks: 0.22 },
+  // Dusk over the graves.
+  crypt: { mist: { color: '#b79ac6', near: 14, far: 58 }, groundA: '#8d9872', groundB: '#75806c', banks: 0.75, shore: '#8a8494', bank: '#5f5868' },
+  // A hard blue morning on the mountain.
+  pass: { mist: { color: '#cfdff4', near: 20, far: 62 }, groundA: '#eef4fb', groundB: '#cfe0f2', banks: 0.35 },
+  // The last of the light, and the ice giving some of it back.
+  nest: { skyTop: '#2c4a86', horizon: '#c9b6e2', mist: { color: '#a3b4d8', near: 14, far: 56 }, groundA: '#d6e2f4', groundB: '#aac0e0', sun: '#ffc9b4', sunPower: 2.9, sunAt: [140, 17], skyLight: '#6f92e0', groundLight: '#a8bce0', ambient: 0.82, fill: '#6f88e6', fillPower: 0.45, rim: '#41507a', exposure: 0.97, banks: 0.6 },
+  // Fire on the horizon and smoke over the wall.
+  gate: { skyTop: '#4a3350', horizon: '#ffb684', mist: { color: '#cdb3a2', near: 22, far: 70 }, groundA: '#b3a27c', groundB: '#9c8d72', sun: '#ffd0a4', sunPower: 3.8, sunAt: [118, 19], skyLight: '#b4b6dc', groundLight: '#b3a694', ambient: 1.6, fill: '#a99bd0', fillPower: 0.6, rim: '#5a3a34', exposure: 1.08, clouds: 0.35, grade: 2, banks: 0.4, bank: '#6a5240' },
+  // Under a torn sky.
+  sundering: { skyTop: '#1f1a52', horizon: '#dcb0de', mist: { color: '#ab9fc4', near: 22, far: 70 }, groundA: '#aaa2b4', groundB: '#928aa2', sun: '#ffd4e0', sunPower: 3.4, sunAt: [60, 24], skyLight: '#b2b0dc', groundLight: '#a39ca6', ambient: 1.25, fill: '#7fb8ff', fillPower: 0.65, rim: '#54408a', exposure: 1.1, clouds: 0.55, grade: 0, banks: 0.45, shore: '#6f6088', bank: '#4c4066' },
+};
+/** The light a place is seen in. */
+export function paletteOf(arena: Arena): Palette {
+  return { ...PALETTES[arena.biome], ...(PLACE_LIGHT[arena.contract ?? ''] ?? {}) };
+}
 
 /** Geometry shared by every figure, made once per scene. */
 export function figureGeometry() {
@@ -232,9 +259,10 @@ export function pebble(radius: number, detail = 4): THREE.BufferGeometry {
   return geo;
 }
 
-/** Where one piece of an obstacle is drawn: which instanced mesh, which copy in it, and its resting placement. */
+/** Where one piece of an obstacle is drawn: which instanced mesh, which copy in it, and its resting placement. (One of
+    scenery.ts's herds can also thin a copy out to dots, and be told its colour.) */
 export interface CoverPart {
-  mesh: THREE.InstancedMesh;
+  mesh: { setMatrixAt(i: number, m: THREE.Matrix4): void; instanceMatrix: { needsUpdate: boolean }; setFade?(i: number, k: number): void; setTint?(i: number, c: THREE.Color): void };
   index: number;
   base: THREE.Matrix4;
 }
@@ -245,6 +273,8 @@ export interface Cover {
   parts: Map<Obstacle, CoverPart[]>;
   /** The colours an obstacle is made of (for its rubble). */
   colors: Map<Obstacle, string[]>;
+  /** What's left where a building came down (out of sight till then). */
+  wrecks?: Map<Obstacle, CoverPart>;
 }
 
 /** One mesh per kind of cover, drawn many times over (instanced), so seventy rocks and trees cost a few draw calls. */
@@ -366,7 +396,8 @@ export function buildDressing(arena: Arena): THREE.Group {
     im.receiveShadow = true;
     group.add(im);
   };
-  lay(tuft, 560, 7, look.tufts, [0.8, 1.7], 1, 0.05);
+  // (Where a map has grass of its own, terrain.ts grows it.)
+  if (!arena.place) lay(tuft, 560, 7, look.tufts, [0.8, 1.7], 1, 0.05);
   lay(bit, look.bright ? 190 : 300, 3, look.bits, [0.6, 2.2], 0.7, 0.25);
   if (look.bright) lay(bit, 150, 6, look.bright, [0.45, 0.8], 1, -0.35); // (flowers: low heads in the grass)
   return group;

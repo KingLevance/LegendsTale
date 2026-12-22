@@ -705,11 +705,12 @@ describe('fighting as an army', () => {
       const sim = makeBattleSim(id, 2, stats);
       deploy(sim, stats, loadout);
       const live = sim.units.filter((u) => u.state !== 'dead');
-      // When you drop in, every company has a fight on its stretch of the field...
-      for (const lane of LANES) {
-        const fighting = live.some((a) => a.team === 0 && Math.abs(a.x - lane) < 14 && live.some((e) => e.team === 1 && Math.hypot(e.x - a.x, e.z - a.z) < 12));
-        expect(fighting).toBe(true);
-      }
+      // When you drop in, there's a fight on nearly every stretch of the field (a commander may have sent one company
+      // round a flank)...
+      const fights = LANES.filter((lane) => {
+        return live.some((a) => a.team === 0 && Math.abs(a.x - lane) < 14 && live.some((e) => e.team === 1 && Math.hypot(e.x - a.x, e.z - a.z) < 12));
+      });
+      expect(fights.length).toBeGreaterThanOrEqual(LANES.length - 1);
       // ...and they're still spread across it well into the battle.
       run(sim, makeInput(), 30);
       const xs = sim.units.filter((u) => u.state !== 'dead').map((u) => u.x);

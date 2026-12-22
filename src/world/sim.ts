@@ -5,11 +5,13 @@ import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, SPECIALS_READY, SPELLS, ST
 import type { BattleStats } from '../engine/game';
 import { rng } from '../engine/rng';
 import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
-import { Arena, crater, keepInHub, makeBattlefield, makeHub, Obstacle, Station } from './arena';
+import { Arena, crater, keepInHub, makeBattlefield, makeHub, Obstacle, Station, TOPPLES } from './arena';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
+import { command, Order, station } from './command';
 import { Input, makeInput } from './input';
 import './arms';
 import { MOVE_OF } from './moves';
+import { Nav } from './nav';
 import './moves2';
 import './moves5';
 import './moves6';
@@ -321,6 +323,27 @@ export interface Unit {
   riposte: boolean;
   /** Seconds left of crowing over a foe it has just cut down. */
   cheer: number;
+  /** An archer up on a tower: which. (It stays there until it's shot down, or the tower is.) */
+  perch?: Obstacle;
+  /** The next spot to make for on the way to where it's going, when it can't go straight (`wayAt`: when to look again). */
+  wayAt?: number;
+  way?: { x: number; z: number } | null;
+}
+
+/** Something on its way down (it lands on whatever is beside it), or a keg about to go up. */
+interface Doom {
+  o: Obstacle;
+  t: number;
+  boom: boolean;
+  /** It was your doing. */
+  mine: boolean;
+}
+/** A catapult or a cannon, and whose it is. */
+interface Engine {
+  o: Obstacle;
+  team: Team;
+  gun: boolean;
+  t: number;
 }
 
 export interface Projectile {
@@ -353,6 +376,9 @@ export interface Projectile {
   spell?: string;
   inert?: boolean;
   lash?: number;
+  /** A stone from a siege engine: how fast it's drawn down (it's lobbed), and what it does to what's built. */
+  fall?: number;
+  wreck?: number;
 }
 
 export type EffectKind = 'burst' | 'nova' | 'zap' | 'heal' | 'blink' | 'ward' | 'slash' | 'land' | 'deflect';
@@ -413,6 +439,11 @@ export interface Battle {
   feed: string[];
   /** How you fought, for the grade at the end (see engine/grade.ts). */
   report: BattleReport;
+  /** Fronts: what each side's companies have been told to do (see command.ts), when they'll next be told, and when
+      word of it last reached you. */
+  orders?: [Order[], Order[]];
+  ordersAt?: number;
+  toldAt?: number;
 }
 
 
@@ -463,6 +494,12 @@ export interface Sim {
   hitstop?: number;
   /** When (by `clock`) a blow of yours last made the world catch (so a flurry doesn't hold it still). */
   punchAt?: number;
+  /** The ways across the field, what's coming down, what's burning, and the siege engines (see stepField). */
+  nav?: Nav;
+  doom?: Doom[];
+  blaze?: Obstacle[];
+  blazeAt?: number;
+  engines?: Engine[];
 }
 
 function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
@@ -760,8 +797,28 @@ function spawnWave(sim: Sim, b: Battle) {
   const c = b.contract;
   const n = Math.round((c.enemies + (b.wave - 1) * 2) * 1.6);
   const s = sim.arena.spawns[1];
+  const p = sim.player;
+  const apart = (x: number, z: number) => {
+    const d = Math.hypot(x - p.x, z - p.z);
+    return d > 18 && d < 58;
+  };
+  const beds: { x: number; z: number }[] = sim.arena.obstacles.filter((o) => o.kind === 'grave' && !o.of && o.r < 1.5 && apart(o.x, o.z));
+  if (sim.arena.land?.wet) for (let i = 0; i < 40; i++) {
+    const x = p.x + (sim.random() - 0.5) * 80;
+    const z = p.z + (sim.random() - 0.5) * 80;
+    const h = Math.abs(x) < sim.arena.halfX - 4 && Math.abs(z) < sim.arena.halfZ - 4 ? sim.arena.heightAt(x, z) : 9;
+    if (h < 0.1 && h > -0.35 && apart(x, z)) beds.push({ x, z });
+  }
   for (let i = 0; i < n; i++) {
     const kind: UnitKind = i % 3 === 2 ? 'spitter' : 'fiend';
+    // Some of them were here all along: up out of the graves (or the water), not far from you.
+    const bed = i % 5 > 2 ? beds[Math.floor(sim.random() * beds.length)] : undefined;
+    if (bed) {
+      const u = spawnUnit(sim, 1, kind, bed.x + (sim.random() - 0.5) * 2, bed.z + (sim.random() - 0.5) * 2, c.difficulty * (1 + 0.08 * (b.wave - 1)));
+      u.down = 1.2 + sim.random() * 2.2;
+      if (sim.time > 0) sim.cues.push({ type: 'sparks', x: u.x, y: u.y + 0.2, z: u.z, count: 12, speed: 5, emit: { life: 0.9, size: 0.4, color: '#6f5a44', gravity: 14, drag: 1, glow: false }, ring: false });
+      continue;
+    }
     spawnUnit(sim, 1, kind, s.x + (sim.random() - 0.5) * 60, s.z + sim.random() * 16 + 54, c.difficulty * (1 + 0.08 * (b.wave - 1)));
   }
   if (b.wave === b.waves) {
@@ -810,7 +867,9 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     muster(0, armyKinds(alliedArmy(contract)), MUSTER, 1, allyScale);
     muster(1, armyKinds(armySize(contract.enemies)), -MUSTER, -1, contract.difficulty);
     feed(battle, 'Take the banners. Break their line!');
+    garrison(sim);
   } else {
+    garrison(sim);
     // A raid starts with your warband already well down the field.
     Object.assign(sim.player, freeSpot(arena, 0, 20, PLAYER_RADIUS));
     sim.player.y = arena.heightAt(sim.player.x, sim.player.z);
@@ -1046,20 +1105,39 @@ function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, 
   if (team === 1 && Math.hypot(sim.player.x - x, sim.player.z - z) < radius) damagePlayer(sim, damage, stats);
   for (const o2 of sim.arena.obstacles) {
     const d = Math.hypot(o2.x - x, o2.z - z);
-    if (d < radius + o2.r && d >= inner) damageObstacle(sim, o2, damage * (1 - 0.4 * Math.min(1, d / radius)), x, z);
+    if (d < radius + o2.r && d >= inner) damageObstacle(sim, o2, damage * (1 - 0.4 * Math.min(1, d / radius)), x, z, fromPlayer, element);
   }
   return caught;
 }
 
 /** Knock a piece of cover about; enough and it breaks (falling away from the blow), and no longer blocks anything. */
-function damageObstacle(sim: Sim, o: Obstacle, amount: number, fromX: number, fromZ: number) {
+function damageObstacle(sim: Sim, o: Obstacle, amount: number, fromX: number, fromZ: number, mine = true, element?: string) {
+  // (Any part of a long thing is all of it; and one blow that catches several parts of it is still one blow.)
+  if (o.of || o.parts) {
+    o = o.of ?? o;
+    const from = fromX * 7.13 + fromZ;
+    if (o.hitAt === sim.time && o.hitFrom === from) return;
+    o.hitFrom = from;
+  }
   if (o.broken || o.hp === undefined) return;
   o.hp -= amount;
   o.hitAt = sim.time;
   o.fallYaw = Math.atan2(o.x - fromX, o.z - fromZ);
+  if (element === 'fire' && amount > 8 && o.burns) ignite(sim, o);
   if (o.hp > 0) return;
   o.hp = 0;
   o.broken = true;
+  const { arena } = sim;
+  for (const q of o.parts ?? []) q.broken = true;
+  arena.felled = (arena.felled ?? 0) + 1;
+  for (const q of [o, ...(o.parts ?? [])]) (arena.gaps ??= []).push({ x: q.x, z: q.z, r: q.r });
+  if (sim.battle) {
+    const loud = o.kind === 'building' || o.kind === 'keep' || o.kind === 'rampart';
+    if (loud || o.kind === 'fence' || o.kind === 'grave') sim.cues.push({ type: 'sound', id: loud ? 'rumble' : 'slam', x: o.x, z: o.z, reach: loud ? 80 : 30, vol: loud ? 0.9 : 0.3 });
+    if (o.kind === 'keg') (sim.doom ??= []).push({ o, t: 0.14, boom: true, mine });
+    else if (TOPPLES.has(o.kind)) (sim.doom ??= []).push({ o, t: FALLING, boom: false, mine });
+    if (o.perch) for (const u of sim.units) if (u.perch === o) thrown(sim, u, o);
+  }
   // A shattered crystal spills its mana.
   if (o.kind === 'crystal') {
     for (let i = 0; i < 3; i++) {
@@ -1069,6 +1147,184 @@ function damageObstacle(sim: Sim, o: Obstacle, amount: number, fromX: number, fr
       sim.pickups.push({ id: sim.nextId++, kind: 'mana', x, y: sim.arena.heightAt(x, z), z, amount: 1, life: 25 });
     }
   }
+}
+
+/** How long something tall takes to come down (as rubble.ts shows it), and how hard it lands on whoever is there. */
+const FALLING = 0.9;
+const FALL_HARM: Partial<Record<Obstacle['kind'], number>> = { tree: 26, pillar: 55, keep: 110, cactus: 16 };
+/** A keg's blast: how wide, and how much harm. */
+const KEG_WIDE = 6.5;
+const KEG_HARM = 55;
+/** No more than this many things burning at once. */
+const BLAZE_MOST = 14;
+
+function ignite(sim: Sim, o: Obstacle) {
+  const list = (sim.blaze ??= []);
+  if (o.fire || o.broken || list.length >= BLAZE_MOST) return;
+  o.fire = o.kind === 'building' || o.kind === 'keep' ? 24 : o.kind === 'tree' ? 8 : 6;
+  list.push(o);
+}
+
+/** The tower's gone from under them. */
+function thrown(sim: Sim, u: Unit, o: Obstacle) {
+  u.perch = undefined;
+  u.way = undefined;
+  const a = o.fallYaw ?? 0;
+  u.air = Math.max(0.5, u.y - sim.arena.heightAt(u.x, u.z));
+  u.vy = 3.5;
+  u.kvx = Math.sin(a) * 7;
+  u.kvz = Math.cos(a) * 7;
+}
+
+/** The field itself, each step: what's falling lands, what's lit burns and spreads, and the siege engines let fly. */
+function stepField(sim: Sim, stats: BattleStats, dt: number) {
+  const b = sim.battle;
+  if (!b) return;
+  const { arena } = sim;
+  const hard = Math.pow(b.contract.difficulty, 0.9);
+  const falling = sim.doom;
+  if (falling?.length) {
+    sim.doom = [];
+    for (const d of falling) {
+      d.t -= dt;
+      if (d.t > 0) sim.doom.push(d);
+      else if (d.boom) explode(sim, d, hard, stats);
+      else comeDown(sim, d, hard, stats);
+    }
+  }
+  if (sim.blaze?.length && sim.time >= (sim.blazeAt ?? 0)) {
+    // (Twice a second is often enough for a fire.)
+    sim.blazeAt = sim.time + 0.5;
+    for (const o of sim.blaze.slice()) {
+      o.fire = (o.fire ?? 0) - 0.5;
+      const built = o.kind === 'building' || o.kind === 'keep';
+      if (!o.broken) damageObstacle(sim, o, (o.maxHp ?? 100) * (built ? 0.03 : 0.07), o.x + Math.sin(o.x), o.z + Math.cos(o.z), false);
+      for (const u of sim.units) if (u.state !== 'dead' && !u.perch && Math.abs(u.x - o.x) < o.r + 1.3 && Math.abs(u.z - o.z) < o.r + 1.3) damageUnit(sim, u, 5 * hard, false, 'fire', true);
+      if (o.fire > 0 && sim.random() < 0.28) {
+        const next = arena.obstacles.find((q) => q.burns && !q.broken && !q.fire && q !== o && Math.hypot(q.x - o.x, q.z - o.z) < q.r + o.r + (q.kind === 'tree' ? 3.4 : 2.2));
+        if (next) ignite(sim, next);
+      }
+      if (o.kind === 'keg' && !o.broken) damageObstacle(sim, o, Infinity, o.x - 1, o.z, false);
+    }
+    sim.blaze = sim.blaze.filter((o) => {
+      if ((o.fire ?? 0) > 0) return true;
+      o.fire = 0;
+      // (A tree that's burnt through comes down.)
+      if (!o.broken && o.kind === 'tree') damageObstacle(sim, o, Infinity, o.x - Math.sin(o.rot), o.z - Math.cos(o.rot), false);
+      return false;
+    });
+  }
+  if (b.result) return;
+  for (const e of sim.engines ?? []) {
+    e.t -= dt;
+    if (e.t > 0 || e.o.broken) continue;
+    e.t = (e.gun ? 7 : 9) + sim.random() * 5;
+    bombard(sim, e, hard);
+  }
+}
+
+/** A keg goes up: everyone near, on either side, and whatever else is stacked there. */
+function explode(sim: Sim, d: Doom, hard: number, stats: BattleStats) {
+  const { o } = d;
+  const y = sim.arena.heightAt(o.x, o.z);
+  burst(sim, 0, d.mine, o.x, y + 1, o.z, KEG_WIDE, KEG_HARM * hard, 'fire', stats, { toss: 1.6 });
+  burst(sim, 1, false, o.x, y + 1, o.z, KEG_WIDE * 0.8, KEG_HARM * 0.55, 'fire', stats, { show: false });
+  dig(sim, o.x, o.z, 3.4);
+  sim.cues.push({ type: 'sound', id: 'explosion', x: o.x, z: o.z, reach: 90, vol: 1 });
+  sim.cues.push({ type: 'light', x: o.x, y: y + 2, z: o.z, color: '#ffb050', power: 40, reach: 22, life: 0.5 });
+  sim.cues.push({ type: 'sparks', x: o.x, y: y + 1, z: o.z, count: 26, speed: 15, emit: { life: 1, size: 0.4, color: '#fff0b0', fadeTo: '#ff4a10', gravity: 12, drag: 1.2 }, ring: false });
+}
+
+/** Something tall comes down across whatever's beside it: harm to whoever is under it, and a blow to anything that
+    stands in the way (so one column can take the next with it, and that the next). */
+function comeDown(sim: Sim, d: Doom, hard: number, stats: BattleStats) {
+  const { o } = d;
+  if (o.blown) return; // (blown to pieces before it got there)
+  const a = o.fallYaw ?? 0;
+  const dx = Math.sin(a);
+  const dz = Math.cos(a);
+  const long = o.h * 0.92;
+  const wide = o.kind === 'tree' ? 0.9 * o.s : o.r;
+  const under = (x: number, z: number, r: number) => {
+    const along = (x - o.x) * dx + (z - o.z) * dz;
+    return along > 0.4 && along < long + r && Math.abs((x - o.x) * dz - (z - o.z) * dx) < wide + r;
+  };
+  const harm = (FALL_HARM[o.kind] ?? 20) * hard;
+  for (const u of sim.units) {
+    if (u.state === 'dead' || u.air > 1.5 || u.perch || duelling(sim, u) || !under(u.x, u.z, 0.45 * u.def.scale)) continue;
+    damageUnit(sim, u, harm, d.mine, 'arcane');
+    if (floors(u) && (u.state as UnitState) !== 'dead') u.down = Math.max(u.down, DOWN_TIME);
+  }
+  const p = sim.player;
+  if (present(p) && p.onGround && under(p.x, p.z, PLAYER_RADIUS)) damagePlayer(sim, o.kind === 'keep' ? 30 : o.kind === 'pillar' ? 15 : 8, stats);
+  const blow = o.kind === 'keep' ? 700 : o.kind === 'pillar' ? 250 : 45;
+  for (const q of sim.arena.obstacles) if (q !== o && !q.broken && q.hp !== undefined && under(q.x, q.z, q.r)) damageObstacle(sim, q, blow, q.x - dx, q.z - dz, d.mine);
+  if (o.kind === 'keep') dig(sim, o.x + dx * long * 0.75, o.z + dz * long * 0.75, 3.2);
+  sim.cues.push({ type: 'sound', id: o.kind === 'keep' ? 'boom' : 'slam', x: o.x, z: o.z, reach: o.kind === 'keep' ? 90 : 36, vol: o.kind === 'keep' ? 1 : 0.4 });
+}
+
+/** Up on the towers: an archer or two of whichever side holds each, from those already on the field. And the engines. */
+function garrison(sim: Sim) {
+  const sideOf = (o: Obstacle): Team => (o.side as Team | undefined) ?? (o.z > 0 ? 0 : 1);
+  sim.nav = new Nav(sim.arena);
+  if (sim.battle?.contract.kind !== 'front') return;
+  sim.engines = sim.arena.obstacles.filter((o) => o.model === 'catapult' || o.model === 'cannon').map((o, i) => ({ o, team: (o.z > 0 ? 0 : 1) as Team, gun: o.model === 'cannon', t: 4 + ((i * 2.7) % 9) }));
+  const posts: [number, number] = [0, 0];
+  for (const o of sim.arena.obstacles) {
+    if (!o.perch) continue;
+    const team = sideOf(o);
+    if (posts[team] >= 6) continue;
+    let best: Unit | null = null;
+    let bd = Infinity;
+    for (const u of sim.units) {
+      const d = Math.hypot(u.x - o.x, u.z - o.z);
+      if (u.team === team && u.def.kind === 'archer' && !u.perch && d < bd) (bd = d), (best = u);
+    }
+    if (!best) continue;
+    posts[team]++;
+    Object.assign(best, { x: o.x, z: o.z, y: sim.arena.heightAt(o.x, o.z) + o.perch, perch: o });
+  }
+}
+
+/** A siege engine looks for the thickest knot of foes it can reach (or, now and then, the wall they're behind). */
+function bombard(sim: Sim, e: Engine, hard: number) {
+  const { o } = e;
+  const foe = (1 - e.team) as Team;
+  // (With foes among them, its crew have other things to think about.)
+  if (sim.units.some((u) => u.team === foe && u.state !== 'dead' && Math.hypot(u.x - o.x, u.z - o.z) < 7)) return;
+  if (foe === 1 ? false : present(sim.player) && Math.hypot(sim.player.x - o.x, sim.player.z - o.z) < 7) return;
+  let at: { x: number; z: number } | null = null;
+  if (!e.gun && sim.random() < 0.35) {
+    let bd = 60;
+    for (const q of sim.arena.obstacles) {
+      if (q.kind !== 'rampart' || q.of || q.broken || q.side !== foe) continue;
+      const d = Math.hypot(q.x - o.x, q.z - o.z);
+      if (d < bd) (bd = d), (at = q);
+    }
+  }
+  if (!at) {
+    let most = 2;
+    for (let i = 0; i < 12; i++) {
+      const u = sim.units[Math.floor(sim.random() * sim.units.length)];
+      if (!u || u.team !== foe || u.state === 'dead') continue;
+      const d = Math.hypot(u.x - o.x, u.z - o.z);
+      if (d < 14 || d > 66) continue;
+      let n = 0;
+      let own = 0;
+      for (const q of sim.units) if (q.state !== 'dead' && Math.abs(q.x - u.x) < 6 && Math.abs(q.z - u.z) < 6) q.team === foe ? n++ : own++;
+      if (n - own * 1.5 > most) (most = n - own * 1.5), (at = u);
+    }
+  }
+  if (!at) return;
+  const x = at.x + (sim.random() - 0.5) * 5;
+  const z = at.z + (sim.random() - 0.5) * 5;
+  const y0 = sim.arena.heightAt(o.x, o.z) + 2.6;
+  const d = Math.hypot(x - o.x, z - o.z);
+  const T = e.gun ? 0.5 + d / 60 : 1.5 + d / 40;
+  const g = e.gun ? 10 : 15;
+  sim.projectiles.push({ id: sim.nextId++, team: e.team, fromPlayer: false, x: o.x, y: y0, z: o.z, vx: (x - o.x) / T, vy: (sim.arena.heightAt(x, z) - y0) / T + (g * T) / 2, vz: (z - o.z) / T, damage: (e.gun ? 16 : 22) * hard, radius: e.gun ? 2.6 : 3.6, element: 'arrow', size: e.gun ? 0.3 : 0.6, life: T + 2, fall: g, wreck: e.gun ? 130 : 240, owner: 0 });
+  sim.cues.push({ type: 'sound', id: e.gun ? 'explosion' : 'swing_heavy', x: o.x, z: o.z, reach: e.gun ? 60 : 30, vol: e.gun ? 0.5 : 0.5 });
+  if (e.gun) sim.cues.push({ type: 'sparks', x: o.x + Math.sin(o.rot) * 1.6, y: y0 - 0.8, z: o.z + Math.cos(o.rot) * 1.6, count: 12, speed: 5, emit: { life: 1.2, size: 1.1, grow: 2, color: '#e8e2d8', alpha: 0.6, gravity: -0.5, drag: 2, glow: false }, ring: false });
 }
 
 /** Blows this wide and wider break the ground itself. */
@@ -2143,7 +2399,7 @@ const DODGE: Partial<Record<UnitKind, number>> = { soldier: 0.3, archer: 0.45, f
 const CROWD = 3;
 
 /** Is there a clear line between two spots? Missiles fly about chest high, so rocks and walls block them as well as trunks. */
-function clearShot(arena: Arena, x1: number, z1: number, x2: number, z2: number): boolean {
+function clearShot(arena: Arena, x1: number, z1: number, x2: number, z2: number, from?: Obstacle): boolean {
   const dx = x2 - x1;
   const dz = z2 - z1;
   const len2 = dx * dx + dz * dz;
@@ -2153,7 +2409,8 @@ function clearShot(arena: Arena, x1: number, z1: number, x2: number, z2: number)
   const minZ = Math.min(z1, z2);
   const maxZ = Math.max(z1, z2);
   for (const o of arena.obstacles) {
-    if (o.broken || o.h < 1.2) continue;
+    // (From up on a tower, only what's as tall gets in the way.)
+    if (o.broken || o.h < (from ? 6 : 1.2) || o === from) continue;
     // (Nowhere near the line: skip the sums.)
     if (o.x < minX - o.r || o.x > maxX + o.r || o.z < minZ - o.r || o.z > maxZ + o.r) continue;
     const t = Math.max(0, Math.min(1, ((o.x - x1) * dx + (o.z - z1) * dz) / len2));
@@ -2325,12 +2582,14 @@ function crowding(sim: Sim): Map<Unit | 'player', number> {
 function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | 'player', number>, tac: Tactics): Unit | 'player' | null {
   const p = sim.player;
   const b = sim.battle!;
-  const sight = u.def.ranged ? 32 : b.contract.kind === 'raid' && u.team === 1 ? 200 : 22;
+  const sight = u.perch ? 40 : u.def.ranged ? 32 : b.contract.kind === 'raid' && u.team === 1 ? 200 : 22;
   // You're noticed from further off the more harm you're doing.
   const menace = Math.min(12, sim.menace * 2.5);
   let best: Unit | 'player' | null = null;
   let bs = Infinity;
   const consider = (o: Unit | 'player', x: number, z: number, hurt: number, threat: number) => {
+    // (Nobody can get at an archer up on a tower with a sword.)
+    if (o !== 'player' && o.perch && !u.def.ranged) return;
     const d = Math.hypot(x - u.x, z - u.z);
     if (d > sight + (o === 'player' ? menace * 2 : 0)) return;
     let s = d - threat - Math.max(0, hurt) * 5;
@@ -2352,7 +2611,9 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
         const odds = around(tac, o.team, x, z) - around(tac, u.team, x, z);
         if (odds > 1) s += (odds - 1) * 2.5;
       }
-    } else if (!clearShot(sim.arena, u.x, u.z, x, z)) s += 8;
+      // (Over the river, or the other side of a wall: rather someone it can get to.)
+      if (s < bs && d > 4 && sim.nav && !sim.nav.clear(u.x, u.z, x, z)) s += 9;
+    } else if (!clearShot(sim.arena, u.x, u.z, x, z, u.perch)) s += 8;
     if (s < bs) {
       bs = s;
       best = o;
@@ -2424,8 +2685,22 @@ function walk(sim: Sim, u: Unit, gx: number, gz: number, stopAt: number, pace: n
   const d = Math.hypot(dx, dz);
   if (d <= stopAt) return false;
   const radius = 0.45 * u.def.scale;
-  const v = u.def.speed * (u.slow > 0 ? 0.5 : 1) * pace * dt;
-  let [fx, fz] = steer(sim.arena, u, dx, dz, radius);
+  // Too far to be sure of going straight: over the bridge, through the gate, round the house (looked at again a few
+  // times a second).
+  let hx = dx;
+  let hz = dz;
+  if (sim.nav && d > 5) {
+    if (u.wayAt === undefined || sim.time >= u.wayAt || (u.way && Math.hypot(u.way.x - u.x, u.way.z - u.z) < 1.2)) {
+      u.wayAt = sim.time + 0.3 + (u.uid % 5) * 0.05;
+      const w = u.way ?? { x: 0, z: 0 };
+      u.way = !sim.nav.clear(u.x, u.z, gx, gz) && sim.nav.next(u.x, u.z, gx, gz, w) ? w : null;
+    }
+    if (u.way) (hx = u.way.x - u.x), (hz = u.way.z - u.z);
+  }
+  // (Wading is slow.)
+  const wet = sim.nav && sim.arena.heightAt(u.x, u.z) < -0.3 ? 0.6 : 1;
+  const v = u.def.speed * (u.slow > 0 ? 0.5 : 1) * wet * pace * dt;
+  let [fx, fz] = steer(sim.arena, u, hx, hz, radius);
   if (u.sidestep > 0) {
     // Stuck a moment ago: go round.
     u.sidestep -= dt;
@@ -2442,9 +2717,28 @@ function walk(sim: Sim, u: Unit, gx: number, gz: number, stopAt: number, pace: n
 }
 
 /** Where a unit heads with nobody to fight: with you on a raid; on a front, a banner to take or one of ours to hold. */
+const POST = { x: 0, z: 0 };
+/** What its company has been told to do. */
+function orderOf(b: Battle, u: Unit): Order | undefined {
+  const own = b.orders?.[u.team];
+  if (!own) return undefined;
+  let best = 0;
+  for (let i = 1; i < LANES.length; i++) if (Math.abs(LANES[i] - u.lane) < Math.abs(LANES[best] - u.lane)) best = i;
+  return own[best];
+}
+/** How far off a foe is worth breaking off for, by what they've been told to do. */
+const LEASH: Record<Order['kind'], number> = { take: 17, push: 22, hold: 13, back: 8, flank: 9 };
+
 function objective(sim: Sim, u: Unit): { x: number; z: number; stopAt: number } {
   const b = sim.battle!;
   const p = sim.player;
+  const told = b.contract.kind === 'front' ? orderOf(b, u) : undefined;
+  if (told) {
+    station(told, u.uid, !!u.def.ranged, POST);
+    // (On the banner itself: near enough to it to count.)
+    const k = told.kind === 'take' ? 0.6 : 1;
+    return { x: told.x + (POST.x - told.x) * k, z: told.z + (POST.z - told.z) * k, stopAt: 1.2 };
+  }
   if (b.contract.kind === 'raid') return { x: p.x, z: p.z, stopAt: u.team === 0 ? 5 + (u.uid % 3) * 1.5 : 1 };
   const sign = u.team === 0 ? 1 : -1;
   // One in four guards: the nearest of our banners that's slipping or has foes about.
@@ -2681,6 +2975,11 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
 function fly(sim: Sim, u: Unit, dt: number): boolean {
   const arena = sim.arena;
   if (!(u.air > 0 || u.vy > 0)) return false;
+  if (u.perch) {
+    // (Blown off its tower: it has that much further to fall.)
+    u.air = Math.max(u.air, u.y - arena.heightAt(u.x, u.z));
+    u.perch = undefined;
+  }
   {
     if (u.hang > 0 && u.vy <= 0) {
       u.hang -= dt;
@@ -2715,6 +3014,8 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
     // Fronts send in reinforcements while a side has any left.
     if (u.timer <= 0 && b.contract.kind === 'front' && b.tickets[u.team] > 0) {
       const m = laneMuster(sim, u);
+      u.perch = undefined;
+      u.wayAt = undefined;
       const s = freeSpot(arena, m.x + (sim.random() - 0.5) * 8, m.z + (sim.random() - 0.5) * 6, 0.5 * u.def.scale);
       Object.assign(u, { x: s.x, z: s.z, hp: u.maxHp, state: 'move', timer: 0, slow: 0, burn: 0, target: null, dodge: 0, retreat: 0, fled: false, charge: 0, rally: RALLY_TIME });
       u.y = arena.heightAt(u.x, u.z);
@@ -2730,6 +3031,35 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   const boss = u.def.kind === 'boss';
   const radius = 0.45 * u.def.scale;
   const done = () => (u.y = arena.heightAt(u.x, u.z));
+
+  // --- Up on a tower: it looks for a target, and shoots; and that's all. (Unless something has dragged it off there.)
+  if (u.perch && Math.hypot(u.x - u.perch.x, u.z - u.perch.z) > 1.2) u.perch = undefined;
+  if (u.perch) {
+    u.y = arena.heightAt(u.perch.x, u.perch.z) + (u.perch.perch ?? 3);
+    u.retarget -= dt;
+    const gone = u.target === 'player' ? !playerUp : !u.target || u.target.state === 'dead';
+    if (gone) u.target = null;
+    if (u.retarget <= 0) {
+      u.retarget = 0.8 + sim.random() * 0.6;
+      u.target = chooseTarget(sim, u, stats, crowd, tac);
+    }
+    if (u.state !== 'move') u.timer -= dt;
+    const q = u.target === 'player' ? p : u.target;
+    if (q) u.yaw = Math.atan2(q.x - u.x, q.z - u.z);
+    if (u.state === 'recover' && u.timer <= 0) u.state = 'move';
+    if (u.state === 'move' && q && Math.hypot(q.x - u.x, q.z - u.z) < u.def.range * 1.35 && clearShot(arena, u.x, u.z, q.x, q.z, u.perch)) startAttack(u, q.x, q.z, 0.7);
+    else if (u.state === 'windup' && u.timer <= 0) {
+      u.state = 'recover';
+      u.timer = u.def.rate * (0.8 + sim.random() * 0.8);
+      if (q) {
+        const d = Math.hypot(q.x - u.x, q.z - u.z) || 1;
+        // (Over the rail.)
+        const out = u.perch.r + 0.4;
+        shoot(sim, u.team, false, { x: u.x + ((q.x - u.x) / d) * out, y: u.y + 1.5, z: u.z + ((q.z - u.z) / d) * out }, { x: q.x, y: q.y + 1.1, z: q.z }, 34, u.damage, 0, 'arrow', 0.16).owner = u.uid;
+      }
+    }
+    return;
+  }
 
   // --- The soldier you arrive through: once he's seen the portal he stands and stares until you're down.
   const intro = p.travel?.kind === 'drop' ? p.travel.intro : undefined;
@@ -2797,6 +3127,12 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
     // (Those too far off to see look round less often.)
     u.retarget = (0.4 + sim.random() * 0.3) * ((u.every ?? 1) > 1 ? 3 : 1);
     u.target = chooseTarget(sim, u, stats, crowd, tac);
+    // On its way somewhere, a company doesn't chase after whoever it sees. (You're another matter.)
+    const told = b.contract.kind === 'front' && !boss && u.target && u.target !== 'player' && u.state === 'move' ? orderOf(b, u) : undefined;
+    if (told && u.target && u.target !== 'player') {
+      const near = Math.hypot(told.x - u.x, told.z - u.z) < 11;
+      if (Math.hypot(u.target.x - u.x, u.target.z - u.z) > LEASH[told.kind] * (u.def.ranged ? 1.5 : 1) * (near && told.kind === 'flank' ? 2 : 1)) u.target = null;
+    }
   }
 
   const t = u.target;
@@ -3084,7 +3420,7 @@ function separate(sim: Sim, grid: Map<number, Unit[]>) {
   const tick = sim.tick;
   for (const a of sim.units) {
     // (Those who sat this step out haven't moved: nothing to untangle, unless a neighbour walked into them.)
-    if (a.state === 'dead' || a.stepped !== tick) continue;
+    if (a.perch || a.state === 'dead' || a.stepped !== tick) continue;
     const ax = Math.floor(a.x / CELL) + 512;
     const az = Math.floor(a.z / CELL) + 512;
     for (let i = -1; i <= 1; i++)
@@ -3093,7 +3429,7 @@ function separate(sim: Sim, grid: Map<number, Unit[]>) {
         if (!cell) continue;
         for (const c of cell) {
           // (Each pair once.)
-          if (c === a || c.state === 'dead' || (c.uid < a.uid && c.stepped === tick)) continue;
+          if (c === a || c.perch || c.state === 'dead' || (c.uid < a.uid && c.stepped === tick)) continue;
           const dx = c.x - a.x;
           const dz = c.z - a.z;
           const min = (a.def.scale + c.def.scale) * 0.72; // (elbow room: a battle line, not a scrum)
@@ -3146,6 +3482,7 @@ function missileHits(sim: Sim, m: Projectile): [Unit | 'player' | 'world' | null
 function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
   for (const m of sim.projectiles) {
     m.life -= dt;
+    if (m.fall) m.vy -= m.fall * dt;
     if (m.seek) home(sim, m, dt);
     if (m.spell === 'arcaneorb') lash(sim, m, dt);
     if (m.cleave) furrow(sim, m, dt);
@@ -3189,7 +3526,15 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
     // A spell's missile: its script shows the landing (and, if the missile is inert, does all of it).
     if (m.spell) startAct(sim, `${m.spell}.hit`, m.element as Element, { x: m.x, y: m.radius > 0 ? my : m.y, z: m.z, yaw: Math.atan2(m.vx, m.vz), pow: m.damage, rad: m.radius, targets: hit && hit !== 'player' && hit !== 'world' ? [hit] : [] });
     if (m.inert || !hit) continue;
-    if (m.radius > 0) burst(sim, m.team, m.fromPlayer, m.x, my, m.z, m.radius, m.damage, m.element, stats, { show: !m.spell });
+    if (m.wreck) {
+      // A stone from an engine: earth thrown up, whoever's near thrown down, and what's built knocked about.
+      burst(sim, m.team, false, m.x, my, m.z, m.radius, m.damage, 'arrow', stats, { show: false });
+      for (const o of sim.arena.obstacles) if (Math.hypot(o.x - m.x, o.z - m.z) < m.radius * 0.6 + o.r) damageObstacle(sim, o, m.wreck * (o.side === m.team && !o.of ? 0.2 : 1), m.x - m.vx * 0.1, m.z - m.vz * 0.1, false);
+      if (m.radius > 3) dig(sim, m.x, m.z, 3);
+      sim.cues.push({ type: 'sparks', x: m.x, y: my, z: m.z, count: 14, speed: 9, emit: { life: 0.9, size: 0.45, color: '#8a7355', gravity: 16, drag: 1, glow: false }, ring: false });
+      sim.cues.push({ type: 'sparks', x: m.x, y: my, z: m.z, count: 7, speed: 4, emit: { life: 1.8, size: 1.8, grow: 2.2, color: '#cbbfa8', alpha: 0.5, gravity: -0.5, drag: 2, glow: false }, ring: false });
+      sim.cues.push({ type: 'sound', id: 'boom', x: m.x, z: m.z, reach: 55, vol: 0.6 });
+    } else if (m.radius > 0) burst(sim, m.team, m.fromPlayer, m.x, my, m.z, m.radius, m.damage, m.element, stats, { show: !m.spell });
     else {
       if (m.element !== 'arrow' && !m.spell) effect(sim, 'burst', m.element, m.x, m.y, m.z, 0.9, 0.25);
       if (hit === 'player') damagePlayer(sim, m.damage, stats);
@@ -3199,7 +3544,7 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
         const v = Math.hypot(m.vx, m.vz);
         if (m.fromPlayer && v > 1 && hit.def.kind !== 'boss' && !duelling(sim, hit)) moveBody(sim.arena, hit, (m.vx / v) * 0.4, (m.vz / v) * 0.4, 0.45 * hit.def.scale);
       }
-      else if (struck && m.fromPlayer) damageObstacle(sim, struck, m.damage, m.x - m.vx, m.z - m.vz);
+      else if (struck && m.fromPlayer) damageObstacle(sim, struck, m.damage, m.x - m.vx, m.z - m.vz, true, m.element);
     }
   }
   sim.projectiles = sim.projectiles.filter((m) => m.life > 0);
@@ -3292,6 +3637,26 @@ function deflect(sim: Sim, m: Projectile): boolean {
   Object.assign(m, { team: 0, fromPlayer: true, damage: m.damage * 1.5, vx: (dx / d) * speed, vy: (dy / d) * speed, vz: (dz / d) * speed, life: 2.5, seek: owner?.uid ?? 0 });
   effect(sim, 'deflect', 'arcane', m.x, m.y, m.z, 0.8, 0.25);
   return true;
+}
+
+/** Each side's commander looks the field over and tells its companies what to do. */
+function giveOrders(sim: Sim, b: Battle) {
+  b.ordersAt = sim.time + 2.5;
+  const { arena } = sim;
+  const view = { units: sim.units, points: b.points, lanes: LANES, halfX: arena.halfX, bases: arena.spawns, tickets: b.tickets, holds: (arena.place?.holds ?? []).map(([x, z]) => ({ x, z })) };
+  const was = b.orders;
+  b.orders = [command(view, 0, was?.[0]), command(view, 1, was?.[1])];
+  // Word of what they're up to reaches you now and then.
+  if (!was || sim.time < (b.toldAt ?? 12)) return;
+  const wing = (i: number) => (i === 0 ? 'left' : i === LANES.length - 1 ? 'right' : 'centre');
+  for (const team of [1, 0] as Team[]) {
+    const i = b.orders[team].findIndex((o, k) => o.kind !== was[team][k].kind && (o.kind === 'flank' || o.kind === 'back'));
+    if (i < 0) continue;
+    b.toldAt = sim.time + 22;
+    const back = b.orders[team][i].kind === 'back';
+    feed(b, team === 1 ? (back ? `Their ${wing(i)} is giving ground!` : `They're coming round on the ${wing(i)}!`) : back ? `Our ${wing(i)} is falling back!` : `Our ${wing(i)} is turning their flank.`);
+    return;
+  }
 }
 
 function stepBattle(sim: Sim, b: Battle, dt: number): SimEvent[] {
@@ -3401,6 +3766,8 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     const tac = tactics(sim);
     sim.grid = tac.grid;
     sim.tick = (sim.tick ?? 0) + 1;
+    sim.nav?.step();
+    if (b.contract.kind === 'front' && sim.time >= (b.ordersAt ?? 0)) giveOrders(sim, b);
     // A big war: only the fighting round you is worked out every step. Further off than the mist lets you see, each
     // soldier takes a turn every few steps (and makes up the time in one go), which nobody can tell from here.
     const thin = sim.units.length > LOD_ARMY;
@@ -3454,6 +3821,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     sim.lock = next ? next.uid : null;
   }
   stepProjectiles(sim, stats, dt);
+  stepField(sim, stats, dt);
   for (const e of sim.effects) e.age += dt;
   sim.effects = sim.effects.filter((e) => e.age < e.life);
 
@@ -3579,10 +3947,10 @@ const ELEMENT_COLOR_OF: Record<Element, string> = ELEMENT_COLOR;
 const CORE_OF: Record<Element, string> = ELEMENT_CORE;
 
 /** A great blow going through the trees, rocks and walls within `R`: hit as hard as anyone standing there. */
-function levelCover(sim: Sim, x: number, z: number, R: number, full: number) {
+function levelCover(sim: Sim, x: number, z: number, R: number, full: number, element?: string) {
   for (const o of sim.arena.obstacles) {
     const d = Math.hypot(o.x - x, o.z - z);
-    if (d <= R + o.r) damageObstacle(sim, o, full * (1 - 0.3 * Math.min(1, d / R)), x, z);
+    if (d <= R + o.r) damageObstacle(sim, o, full * (1 - 0.3 * Math.min(1, d / R)), x, z, true, element);
   }
 }
 
@@ -3595,7 +3963,7 @@ function aftershock(sim: Sim, c: Cut, def: CutDef, stats: BattleStats) {
   const x = c.pit?.x ?? (def.around ? c.px : c.ax);
   const z = c.pit?.z ?? (def.around ? c.pz : c.az);
   const R = def.blast ?? def.area * 1.5;
-  levelCover(sim, x, z, R, full);
+  levelCover(sim, x, z, R, full, c.element);
   if (def.duel) return;
   for (const u of sim.units) {
     if (u.team !== 1 || u.state === 'dead' || held.has(u)) continue;
@@ -3707,6 +4075,7 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
     for (const u of sim.units) if (u.home && !c.victims.some((v) => v.held && v.u === u)) stepDummy(sim, u, w);
     stepProjectiles(sim, stats, w);
   }
+  stepField(sim, stats, w);
   for (const e of sim.effects) e.age += w;
   sim.effects = sim.effects.filter((e) => e.age < e.life);
   if (c.t < c.dur) return [];

@@ -1,0 +1,500 @@
+/* The eight battlefields, as places: what stands where on each, where its rivers and roads run, what's farmed, paved or
+   frozen. Pure data and maths: arena.ts lays the ground and the cover to it, the simulation fights over it, and the
+   scene draws it (scenery.ts). Everything is written for one hand of the map; a battle may be fought on its mirror image. */
+import type { ObstacleKind } from './arena';
+
+type P = [number, number];
+
+/** What a piece is, whichever map it's on. */
+export interface PieceDef {
+  /** Metres to one of the model's own units. */
+  k: number;
+  kind: ObstacleKind;
+  /** How far round its middle (or its line, if it's long) it stops you, and how high it stands: metres. */
+  r: number;
+  h: number;
+  /** What it can take (nothing breaks it, without). */
+  hp?: number;
+  /** Long things stop you all along: half their length, and whether that runs across their front (x) or back from it (z). */
+  half?: number;
+  along?: 'x' | 'z';
+  /** It burns. */
+  burns?: boolean;
+  /** Archers' stands on it: how high, and how far out from its middle. */
+  perch?: number;
+}
+
+const b = (k: number, r: number, h: number, hp: number, o: Partial<PieceDef> = {}): PieceDef => ({ k, kind: 'building', r, h, hp, ...o });
+const post = (kind: ObstacleKind, k: number, r: number, h: number, hp: number, o: Partial<PieceDef> = {}): PieceDef => ({ k, kind, r, h, hp, ...o });
+
+export const PIECES: Record<string, PieceDef> = {
+  // Buildings: they go down in a heap, and leave it.
+  home: b(6, 2.7, 5.4, 420, { burns: true }),
+  house: b(6, 3, 7.4, 520, { burns: true }),
+  church: b(6.4, 3.4, 10, 800, { burns: true }),
+  tavern: b(5.6, 3.7, 7.8, 650, { burns: true }),
+  townhall: b(6, 4.4, 11, 950, { burns: true }),
+  market: b(5, 2.5, 4.6, 320, { half: 2.2, burns: true }),
+  watermill: b(6, 3.4, 7.2, 560, { burns: true }),
+  smithy: b(6, 3.6, 5.6, 620),
+  stables: b(5, 3.2, 3, 420, { half: 2, along: 'z', burns: true }),
+  well: b(4, 1.4, 3.2, 200),
+  mine: b(6.5, 5, 7, 900),
+  barracks: b(5.6, 4.6, 9, 1100),
+  castle: b(6.6, 7, 25, 2600),
+  yurt: b(4.6, 3.2, 3.6, 260, { burns: true }),
+  icespire: b(7, 3.4, 5.8, 520),
+  scaffold: b(5.5, 4, 6.6, 260, { burns: true }),
+  crypt: b(0.9, 2.9, 7, 700, { half: 1, along: 'z' }),
+  ship: b(7, 3.1, 13, 900, { half: 4.6, along: 'z', burns: true }),
+  // What's tall goes over, onto whatever is beside it.
+  windmill: post('keep', 7, 2.7, 10, 620, { burns: true }),
+  tower: post('keep', 6, 2.9, 13, 900),
+  towerB: post('keep', 6, 3.2, 14.6, 950),
+  towerbase: post('keep', 6, 2.9, 8.6, 800, { perch: 7.9 }),
+  watchtower: post('keep', 5.4, 2.1, 5.8, 260, { perch: 3.6, burns: true }),
+  column: post('pillar', 1.25, 0.95, 5, 240),
+  columnflag: post('pillar', 1.25, 0.95, 5, 240),
+  menhir: post('pillar', 1.3, 0.9, 4.6, 260),
+  obelisk: post('keep', 3, 1.8, 10.6, 620),
+  palm: post('tree', 1, 0.45, 6.4, 90, { burns: true }),
+  shrine: post('pillar', 1.3, 0.8, 3.1, 160),
+  postlantern: post('prop', 1.05, 0.3, 3.4, 45),
+  postskull: post('prop', 1.05, 0.3, 3.4, 45),
+  // Walls of one sort and another.
+  rampart: post('rampart', 4.4, 1.7, 4.8, 780, { half: 3 }),
+  wall: post('rampart', 1.3, 0.75, 5.2, 260, { half: 0.7 }),
+  wallbroken: post('rampart', 1.3, 0.75, 4.6, 300, { half: 1.9 }),
+  wallarch: post('rampart', 1.3, 0.75, 5.2, 320, { half: 1.9 }),
+  wallslope: post('rampart', 1.3, 0.75, 3, 240, { half: 1.6 }),
+  palisade: post('fence', 4.6, 0.6, 2.5, 120, { half: 2.2, burns: true }),
+  stonefence: post('fence', 4.2, 0.6, 1.1, 130, { half: 2 }),
+  rail: post('fence', 1, 0.45, 1.1, 90, { half: 1.8 }),
+  fence: post('fence', 1, 0.45, 2.2, 110, { half: 1.8 }),
+  fencebroken: post('fence', 1, 0.45, 1.2, 70, { half: 1.8 }),
+  // Graves, and what's kept by them.
+  graveA: post('grave', 0.85, 0.75, 1.8, 110),
+  graveB: post('grave', 0.85, 0.75, 1.8, 110),
+  graveC: post('grave', 0.85, 0.75, 1.5, 80),
+  headstone: post('grave', 0.9, 0.6, 1.4, 80),
+  marker: post('grave', 1, 0.35, 1.2, 25),
+  coffin: post('grave', 0.75, 0.8, 1, 90, { half: 0.6, along: 'z' }),
+  coffinopen: post('grave', 0.75, 0.8, 0.7, 90, { half: 0.6, along: 'z' }),
+  shrinecandles: post('grave', 1.2, 0.7, 2, 140),
+  altar: post('grave', 1.9, 1.9, 1.2, 420),
+  ribs: post('grave', 9, 2.4, 6, 520, { half: 1.4, along: 'z' }),
+  skull: post('grave', 5, 2.1, 4.4, 420),
+  // Goods and gear.
+  hay: post('prop', 1.25, 1, 1.3, 40, { burns: true }),
+  wagon: post('prop', 0.95, 1.3, 2.2, 130, { half: 1, along: 'z', burns: true }),
+  wagonhay: post('prop', 0.95, 1.3, 2.7, 110, { half: 1, along: 'z', burns: true }),
+  cart: post('prop', 3.4, 1.1, 2.6, 130, { half: 0.9, along: 'z', burns: true }),
+  merchant: post('prop', 3.6, 1.2, 3.8, 150, { half: 1, along: 'z', burns: true }),
+  catapult: post('prop', 5, 1.7, 2.8, 220, { half: 0.8, along: 'z', burns: true }),
+  cannon: post('prop', 3.4, 1.1, 1.6, 200, { half: 0.6, along: 'z' }),
+  crates: post('prop', 0.75, 0.9, 1.6, 60, { burns: true }),
+  barrel: post('prop', 0.6, 0.55, 1.2, 35, { burns: true }),
+  lumber: post('prop', 5, 0.8, 1.05, 110, { half: 1.1, burns: true }),
+  stonepile: post('prop', 5, 1, 1.4, 200),
+  rack: post('prop', 6, 0.6, 1.4, 45, { burns: true }),
+  target: post('prop', 6, 0.7, 1.8, 40, { burns: true }),
+  scarecrow: post('prop', 1.05, 0.4, 2.4, 30, { burns: true }),
+  sign: post('prop', 1.05, 0.35, 2.6, 40),
+  // Powder: it goes up, and takes whatever is near with it.
+  keg: post('keg', 0.55, 0.6, 1.1, 14),
+  // What only wants a small step round: an arch's two feet are put down apart (see `arch` below).
+  archfoot: { k: 1, kind: 'part', r: 0.6, h: 5, hp: 200 },
+  // Rocks: these stay.
+  crag: { k: 5, kind: 'crag', r: 4, h: 7 },
+  cragB: { k: 5, kind: 'crag', r: 4, h: 8.6 },
+  cragC: { k: 5.4, kind: 'crag', r: 4.4, h: 7.8 },
+};
+
+/** Which models a map's scattered cover is drawn from, by the kind of thing it is. (`k`: metres to a unit, at size 1.) */
+export interface Looks {
+  tree?: [string, number][];
+  rock?: [string, number][];
+  pillar?: [string, number][];
+}
+
+export interface Piece {
+  m: string;
+  x: number;
+  z: number;
+  rot: number;
+  s: number;
+  /** Whose colours it's in, if it has any. */
+  side?: 0 | 1;
+}
+/** Something with no body: it's seen, and walked through. */
+export interface Decor extends Piece {
+  /** Lifted off (or sunk into) the ground, metres; `level`: it floats on the water instead. */
+  y?: number;
+  level?: boolean;
+}
+/** A patch of ground of its own kind. */
+export interface Field {
+  x: number;
+  z: number;
+  /** Half its width and depth, and how far it's turned. */
+  w: number;
+  d: number;
+  rot?: number;
+  kind: 'wheat' | 'plough' | 'paved' | 'ice' | 'ash' | 'mud' | 'meadow';
+  round?: boolean;
+}
+/** A line through the land: a river, a crack, a causeway, a road. */
+export interface Line {
+  pts: P[];
+  /** Half its width. */
+  w: number;
+  /** Rivers and causeways: the height it's cut down (or built up) to, and how far its banks run out. */
+  h?: number;
+  bank?: number;
+}
+export type Creature = 'sheep' | 'crow' | 'gull' | 'hare' | 'vulture' | 'fish' | 'horse' | 'frog' | 'bat';
+
+export interface Place {
+  /** Where the three banners stand (fronts). */
+  points?: P[];
+  pieces: Piece[];
+  decor: Decor[];
+  fields: Field[];
+  roads: Line[];
+  /** The land's own shape: ground cut away, built up, levelled, and heaped (hills with a flat enough top to build on). */
+  cuts: Line[];
+  banks: Line[];
+  flats: { x: number; z: number; r: number; y?: number }[];
+  hills: { x: number; z: number; r: number; h: number }[];
+  /** Kept clear of the scattered cover. */
+  clear: { x: number; z: number; r: number }[];
+  /** How much is scattered over the rest of it, of what, and drawn how. */
+  cover: number;
+  kinds: ObstacleKind[];
+  looks: Looks;
+  /** Where a few can stand off many: bridges, gates, gaps. */
+  holds: P[];
+  /** Who lives there, and how many. */
+  life: Partial<Record<Creature, number>>;
+}
+
+const TAU = Math.PI * 2;
+
+/** For writing a place down. */
+class Plan {
+  readonly place: Place = { pieces: [], decor: [], fields: [], roads: [], cuts: [], banks: [], flats: [], hills: [], clear: [], cover: 70, kinds: ['tree', 'tree', 'rock'], looks: {}, holds: [], life: {} };
+  private side?: 0 | 1;
+  constructor(private r: () => number) {}
+  /** What follows is in this side's colours. */
+  of(side?: 0 | 1) {
+    this.side = side;
+    return this;
+  }
+  /** (`face`: the way its front looks, in turns from +z, your own end: 0 looks back at you, 0.5 at the enemy's.) */
+  put(m: string, x: number, z: number, face = 0, s = 1) {
+    this.place.pieces.push({ m, x, z, rot: face * TAU, s, side: this.side });
+    return this;
+  }
+  lay(m: string, x: number, z: number, face = 0, s = 1, y = 0, level = false) {
+    this.place.decor.push({ m, x, z, rot: face * TAU, s, y, level, side: this.side });
+    return this;
+  }
+  /** A handful of something, strewn. */
+  strew(m: string[], x: number, z: number, spread: number, n: number, s = 1, y = 0) {
+    for (let i = 0; i < n; i++) {
+      const a = this.r() * TAU;
+      const d = Math.sqrt(this.r()) * spread;
+      this.lay(m[i % m.length], x + Math.sin(a) * d, z + Math.cos(a) * d, this.r(), s * (0.8 + this.r() * 0.4), y);
+    }
+    return this;
+  }
+  /** A row of long things end to end (`miss`: which of them are gone). */
+  wall(m: string, from: P, to: P, miss: number[] = [], other?: string) {
+    const d = PIECES[m];
+    const L = m === 'rampart' ? 8.8 : ((d.half ?? 0) + d.r) * 1.9;
+    const dx = to[0] - from[0];
+    const dz = to[1] - from[1];
+    const len = Math.hypot(dx, dz);
+    const n = Math.max(1, Math.round(len / L));
+    for (let i = 0; i < n; i++) {
+      if (miss.includes(i)) continue;
+      const k = (i + 0.5) / n;
+      this.put(other && i % 3 === 1 ? other : m, from[0] + dx * k, from[1] + dz * k, Math.atan2(-dz, dx) / TAU, len / n / L);
+    }
+    return this;
+  }
+  /** Things stood in a ring, facing in. */
+  ring(m: string[], x: number, z: number, r: number, n: number, from = 0, to = 1, s = 1) {
+    for (let i = 0; i < n; i++) {
+      const a = from + ((to - from) * i) / (to - from >= 1 ? n : Math.max(1, n - 1));
+      this.put(m[i % m.length], x + Math.sin(a * TAU) * r, z + Math.cos(a * TAU) * r, a + 0.5, s * (0.92 + this.r() * 0.16));
+    }
+    return this;
+  }
+  /** An arch to walk under: only its feet are in the way. */
+  arch(x: number, z: number, face = 0, s = 1.3, m = 'arch') {
+    this.lay(m, x, z, face, s);
+    for (const k of [-1, 1]) this.put('archfoot', x + Math.cos(face * TAU) * 1.75 * s * k, z - Math.sin(face * TAU) * 1.75 * s * k, face, s * 0.8);
+    return this;
+  }
+  field(kind: Field['kind'], x: number, z: number, w: number, d: number, rot = 0, round = false) {
+    this.place.fields.push({ kind, x, z, w, d, rot, round });
+    return this;
+  }
+  flat(x: number, z: number, r: number, y?: number) {
+    this.place.flats.push({ x, z, r, y });
+    return this;
+  }
+  road(w: number, ...pts: P[]) {
+    this.place.roads.push({ pts, w });
+    return this;
+  }
+  clear(x: number, z: number, r: number) {
+    this.place.clear.push({ x, z, r });
+    return this;
+  }
+}
+
+const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
+  // A farming village on the river that is the border: whoever holds the bridge holds the road.
+  border(p) {
+    const L = p.place;
+    L.points = [[12, 48], [-2, 6], [-10, -48]];
+    L.cuts.push({ pts: [[-80, -24], [-44, -14], [-18, -16], [8, -13], [34, -19], [80, -9]], w: 4.4, h: -0.75, bank: 9 });
+    // The bridge, and a ford a little way up.
+    L.banks.push({ pts: [[-2, -1], [-2, -28]], w: 3, h: 2.1, bank: 1.6 }, { pts: [[36, -6], [36, -30]], w: 3.4, h: -0.18, bank: 4 });
+    p.wall('rail', [-5.2, -6], [-5.2, -24]).wall('rail', [1.2, -6], [1.2, -24]);
+    p.road(2.4, [0, 90], [10, 62], [12, 48], [4, 28], [-2, 6], [-2, -30], [-10, -48], [0, -90]).road(1.8, [-2, 6], [24, 2], [36, -10], [36, -32], [20, -44], [-10, -48]).road(1.5, [12, 48], [34, 44]);
+    // The village, round its green.
+    p.flat(0, 6, 20, 2.2).field('paved', -2, 6, 8.5, 8.5, 0, true);
+    p.of(0).put('church', -17, 14, 0.3).put('tavern', 14, 14, 0.62).put('house', -19, 1, 0.25).put('home', 15, 2, 0.75).put('home', -8, 20, 0.45).put('house', 5, 21, 0.55).put('market', 10, -5, 0.9);
+    p.of().put('well', -10, 8, 0.1).put('crates', 7, -7.5).put('barrel', 13, -8).put('barrel', 14.2, -7.2).put('cart', 20, -2, 0.1).put('sign', 1.6, 14).put('postlantern', -7, -3, 0.25).put('postlantern', 4, -3, 0.75).put('postlantern', -10, 14, 0.4);
+    p.of(0).put('watermill', -28, -7, 0.5);
+    // The farm behind it.
+    p.flat(30, 46, 11).of(0).put('windmill', 34, 50, 0.85).put('stables', 24, 40, 0.7).put('home', 40, 40, 0.8);
+    p.of().field('wheat', 34, 68, 15, 9, 0.12).field('wheat', -27, 62, 13, 9, -0.1).field('plough', -28, 40, 10, 8, 0.06);
+    p.put('scarecrow', 34, 68, 0.6).put('scarecrow', -26, 61, 0.4).put('hay', 22, 54, 0.1).put('hay', 24.4, 55, 0.3).put('hay', -14, 55, 0.2).put('wagonhay', 19, 58, 0.4).put('hay', -40, 44, 0.1);
+    p.wall('stonefence', [18, 60], [18, 78]).wall('stonefence', [-42, 51], [-14, 51], [2, 3]).wall('stonefence', [-40, 30], [-18, 31], [2]);
+    p.strew(['pumpkin'], -28, 40, 7, 12);
+    // Over the river: a steading the Empire burnt on its way in, and the camp it made of it.
+    p.put('hay', 26, -36, 0.2).lay('ruin', 30, -44, 0.2, 6).lay('ruin', 40, -36, 0.7, 5.6).field('ash', 34, -40, 11, 9, 0, true).wall('stonefence', [22, -52], [46, -50], [1, 3]);
+    p.flat(-10, -50, 15).wall('palisade', [-30, -38], [-15, -33], [2]).wall('palisade', [-5, -33], [10, -38], [0]).wall('palisade', [-32, -40], [-34, -58], [1]);
+    p.of(1).put('watchtower', -17, -36, 0).put('watchtower', 4, -37, 0).put('yurt', -24, -52, 0.15).put('yurt', 4, -56, 0.85).put('yurt', -14, -62, 0);
+    p.of().put('catapult', -26, -44, 0.02).put('catapult', 10, -46, 0.98).put('rack', -18, -47, 0.1).put('keg', 1, -44).put('keg', 2.1, -44.6).put('crates', 0, -46.6, 0.2).put('lumber', -4, -60, 0.1).put('target', -36, -48, 0.2);
+    L.holds = [[-2, 0], [-2, -30], [36, -4], [36, -32]];
+    L.cover = 78;
+    L.looks = { tree: [['tree1a', 1.15], ['tree1b', 1.05], ['tree1c', 0.75], ['tree7b', 0.9]], rock: [['rock1', 1.5], ['rock3', 1.7], ['rock2', 1.2]] };
+    L.life = { sheep: 16, crow: 10, gull: 5, fish: 5, horse: 4, hare: 5 };
+  },
+  // The old road through the marsh, sunk to its kerbs, and what was lost along it.
+  bog(p) {
+    const L = p.place;
+    const way: P[] = [[0, 110], [6, 72], [-9, 44], [5, 20], [-5, -6], [10, -32], [-4, -60], [0, -110]];
+    L.banks.push({ pts: way, w: 3.2, h: 1.35, bank: 4.5 }, { pts: [[5, 20], [24, 24], [38, 18]], w: 1.8, h: 0.8, bank: 3 }, { pts: [[-5, -6], [-24, -10], [-36, -6]], w: 1.8, h: 0.8, bank: 3 });
+    L.cuts.push({ pts: [[-20, 34], [-34, 22]], w: 9, h: -0.42, bank: 8 }, { pts: [[24, 2], [30, -16]], w: 9, h: -0.42, bank: 8 }, { pts: [[-22, -34], [-34, -48]], w: 8, h: -0.42, bank: 8 }, { pts: [[24, 52], [40, 62]], w: 9, h: -0.42, bank: 8 });
+    p.road(2.6, ...way).road(1.4, [5, 20], [24, 24], [38, 18]).road(1.4, [-5, -6], [-24, -10], [-36, -6]);
+    way.slice(1, -1).forEach(([x, z], i) => p.put('postlantern', x + (i % 2 ? 4.4 : -4.4), z + 3, i % 2 ? 0.75 : 0.25));
+    p.put('postlantern', -4, 32, 0.25).put('postlantern', 7.5, -19, 0.75).put('sign', 9.5, 24, 0.9);
+    // Wagons that never got through.
+    p.put('wagon', 9.5, 12, 0.32).put('merchant', -12, -14, 0.4).put('wagon', 2, -46, 0.72).put('crates', 12, 8.5, 0.2).put('barrel', 7.4, 8).put('barrel', -14.4, -17).strew(['bones', 'sack', 'crate'], 10, 9, 4, 6, 3.4);
+    // The mill, given back to the water; the standing stones on their island; the ferryman's.
+    p.flat(-36, -6, 9, 0.9).of(0).put('watermill', -38, -6, 0.25).of().put('lumber', -31, -2, 0.1).put('hay', -32, -12);
+    p.flat(38, 17, 11, 1.1).ring(['menhir'], 38, 17, 7.5, 8, 0.06, 1.06).put('shrinecandles', 38, 17, 0.75);
+    p.lay('docks', -21, 26, 0.12, 5, 0.6).lay('boat', -24, 22, 0.3, 6, 0.02, true).lay('boat', 28, -6, 0.62, 6, 0, true).lay('boat', 32, 58, 0.1, 6, 0, true);
+    // Graves dug where the ground would take them, and the tomb they came from.
+    for (let i = 0; i < 9; i++) p.put(i % 3 ? 'marker' : 'headstone', -22 + (i % 3) * 3.6, 6 + Math.floor(i / 3) * 4, 0.02 * (i % 4));
+    p.flat(8, -58, 8).put('crypt', 14, -60, 0.95).put('postskull', 6, -53, 0.2).put('graveC', 20, -51).put('graveA', 24, -55, 0.1).put('coffinopen', 9, -54, 0.12);
+    p.ring(['shrine'], -26, 60, 4, 3);
+    L.cover = 82;
+    L.kinds = ['tree', 'tree', 'tree', 'rock'];
+    L.looks = { tree: [['dead1', 1.25], ['bare1', 1.2], ['tree3b', 1.25], ['dead2', 1.3], ['bare2', 1.4]], rock: [['rock1', 1.4], ['cairn', 0.9], ['rock3', 1.5]] };
+    L.life = { crow: 16, frog: 14, fish: 6 };
+  },
+  // The well that every caravan makes for, in the shadow of a temple the sand has nearly had.
+  dunes(p) {
+    const L = p.place;
+    L.points = [[-10, 48], [-2, 0], [12, -48]];
+    L.cuts.push({ pts: [[20, 9], [30, -3]], w: 5.5, h: -0.42, bank: 11 });
+    p.road(3, [0, 90], [-10, 48], [-2, 0], [12, -48], [0, -90]).road(2, [-2, 0], [22, -14], [44, -24]);
+    for (const [x, z] of [[13, 12], [20, 18], [30, 12], [37, 3], [38, -8], [28, -12], [19, -4], [14, 5], [33, 16], [42, 10], [16, 20], [35, -15]]) L.pieces.push({ m: 'palm', x, z, rot: x * 1.7, s: 0.85 + ((x * 7 + z * 13) % 5) * 0.09 });
+    p.of(0).put('yurt', 8, 14, 0.4).of(1).put('yurt', 24, -20, 0.05).of().put('merchant', 6, 8, 0.6).put('crates', 9.5, 7).put('barrel', 11, 8.6).put('postlantern', 6, -7, 0.75);
+    // The temple: a court of columns behind a broken front, two obelisks before it, and its god's face.
+    p.flat(-32, 0, 17, 4).field('paved', -32, 0, 14, 12);
+    for (const z of [-9, -3, 3, 9]) for (const x of [-40, -33, -26]) if (!(x === -33 && z === 3) && !(x === -26 && z === -9)) p.put('column', x, z);
+    p.wall('wall', [-46, -13], [-46, 13], [2, 6, 7]).wall('wallbroken', [-45, -14], [-28, -14], [1]).wall('wallbroken', [-45, 14], [-28, 14], [2]).put('altar', -42, 0, 0.25).put('obelisk', -20, 7).put('obelisk', -20, -7).arch(-22.5, 0, 0.25, 1.7);
+    p.lay('column', -31, 5.5, 0.2, 1.2, -0.4).strew(['stones'], -30, -2, 14, 7, 0.7, -0.3);
+    // The caravan, halted where the fighting caught it.
+    p.of(0).put('market', -20, 52, 0.4).put('yurt', -2, 56, 0.6).put('yurt', -24, 44, 0.3).of().put('merchant', -16, 42, 0.2).put('cart', -4, 40, 0.8).put('cart', 1, 46, 0.7).put('crates', -14, 53).put('crates', 0, 51, 0.1).put('hay', -22, 57).put('barrel', -17, 56);
+    // What the League came for: something very large, half dug out.
+    p.flat(24, -50, 12).put('ribs', 27, -52, 0.1, 1.15).put('ribs', 26, -60, 0.1, 1).put('ribs', 28.5, -44, 0.1, 0.9).put('skull', 30, -35, 0.02, 1.35).of(1).put('scaffold', 36, -50, 0.3).put('yurt', 2, -58, 0.9).put('mine', -28, -56, 0.12);
+    p.of().put('lumber', 18, -44, 0.2).put('keg', -20, -50).put('keg', -19, -51).put('keg', 33, -42).put('crates', -22, -48).put('cart', 6, -40, 0.55).put('catapult', 0, -44, 0.03).put('catapult', 20, -38, 0.98);
+    p.wall('wallbroken', [40, 34], [52, 24]).wall('wall', [-50, 62], [-36, 66], [1, 3]).put('column', 44, 40).put('column', 36, 36).arch(30, 44, 0.1, 1.5);
+    p.put('ship', 46, 62, 0.13, 0.9);
+    L.cover = 58;
+    L.kinds = ['rock', 'cactus', 'rock', 'cactus', 'rock'];
+    L.looks = { rock: [['rock4', 1.25], ['rock1', 1.5], ['rock2', 1.1]] };
+    L.life = { vulture: 6, horse: 5, hare: 5 };
+  },
+  // The Hollow King's yard: his people's graves, and the roofless church he's under.
+  crypt(p, r) {
+    const L = p.place;
+    p.road(2.4, [0, 100], [0, 46], [0, -12]).road(1.6, [0, 26], [-34, 20], [-44, -20]).road(1.6, [0, 26], [36, 14]);
+    // The church: nave, transepts, and the king's altar at the end of it.
+    p.flat(0, -40, 32, 4.4).field('paved', 0, -38, 12, 27).field('paved', 0, -46, 24, 6);
+    p.wall('wallarch', [-12, -13], [-12, -39], [2]).wall('wallarch', [12, -13], [12, -39], [1, 4]).wall('wallarch', [-12, -53], [-12, -66], [], 'wallbroken').wall('wallarch', [12, -53], [12, -66], [1], 'wallbroken');
+    p.wall('wallbroken', [-12, -39], [-24, -39], [1]).wall('wall', [-24, -39], [-24, -53], [2]).wall('wallarch', [-24, -53], [-12, -53]).wall('wallarch', [12, -39], [24, -39]).wall('wall', [24, -39], [24, -53], [1, 2]).wall('wallbroken', [24, -53], [12, -53], [0]).wall('wallarch', [-12, -66], [12, -66], [2]);
+    for (const z of [-18, -25, -32, -57]) for (const x of [-6, 6]) if (!(x === 6 && z === -25)) p.put(z === -57 ? 'columnflag' : 'column', x, z);
+    p.lay('column', 5, -26, 0.13, 1.25, -0.5).put('altar', 0, -61).put('coffin', -4.6, -61, 0.05).put('coffinopen', 4.8, -60, 0.95).put('shrinecandles', -9, -61).put('shrinecandles', 9, -61).arch(0, -13, 0, 2.1).put('postskull', -6.6, -10, 0.3).put('postskull', 6.6, -10, 0.7);
+    p.strew(['stones'], 0, -40, 18, 8, 0.55, -0.25).strew(['skull', 'bones'], 0, -58, 8, 8, 0.8);
+    p.of(1).put('towerB', -21, -21, 0.05).of();
+    // The yard, railed.
+    p.flat(0, 26, 12).wall('fence', [-30, 46], [-4, 46], [3], 'fencebroken').wall('fence', [4, 46], [30, 46], [2], 'fencebroken').wall('fence', [-30, 46], [-30, 4], [4, 5], 'fencebroken').wall('fence', [30, 46], [30, 4], [2, 7, 8], 'fencebroken').arch(0, 46, 0, 1.5, 'archgate');
+    const stones = ['graveA', 'graveB', 'headstone', 'graveC'];
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (r() < 0.86) p.put(stones[(i * 3 + j) % 4], side * (8.5 + i * 5.2), 40 - j * 7.4, 0.02 * (r() - 0.5) * 4);
+    p.put('crypt', -42, 34, 0.25).put('crypt', 42, 28, 0.75).put('crypt', -40, 8, 0.2).put('shrinecandles', -5, 30, 0.2).put('shrinecandles', 5, 20, 0.8).put('postlantern', -4.4, 38, 0.25).put('postlantern', 4.4, 10, 0.75).put('postlantern', 4.4, 54, 0.75).put('postlantern', -4.4, 0, 0.25);
+    p.put('coffin', 14, 1, 0.1).put('coffinopen', 17, 3, 0.3).put('wagon', 36, 4, 0.3).put('ribs', -44, -46, 0.2, 0.8).put('skull', 44, -34, 0.9, 0.9).wall('wall', [34, -14], [50, -18], [1, 4]).wall('wallslope', [-50, -8], [-36, -10], [1]);
+    L.cover = 58;
+    L.kinds = ['tree', 'tree', 'rock', 'pillar'];
+    L.looks = { tree: [['dead1', 1.4], ['autumn', 0.95], ['bare1', 1.25], ['dead2', 1.4]], rock: [['rock1', 1.4], ['cairn', 1]], pillar: [['column', 1.25], ['menhir', 1.2]] };
+    L.life = { crow: 14, bat: 14 };
+  },
+  // The one road over the mountain, and the Clans' fort across it.
+  pass(p) {
+    const L = p.place;
+    L.points = [[-6, 48], [4, 2], [-2, -48]];
+    p.road(2.8, [0, 90], [-6, 48], [4, 2], [-2, -48], [0, -90]);
+    // The Clans' winter village.
+    p.flat(-6, 50, 17).of(0).put('tavern', -22, 56, 0.35).put('house', -20, 42, 0.25).put('house', 11, 56, 0.68).put('home', 13, 43, 0.75).put('home', -10, 64, 0.5).put('icespire', 26, 50, 0.7);
+    p.of().put('lumber', -14, 37, 0.1).put('lumber', -13.6, 39, 0.1).put('stonepile', 20, 38).put('postlantern', -1, 41, 0.7).put('postlantern', -12, 55, 0.3).put('barrel', 7, 60).put('cart', 4, 62, 0.4).put('rack', 5, 40, 0.8).put('target', 24, 62, 0.6).put('target', 27, 60, 0.6);
+    // The fort: a log wall from cliff to cliff with three ways through, and stands for bowmen.
+    p.flat(4, 4, 14).wall('palisade', [-56, -8], [-42, -11]).wall('palisade', [-33, -12], [-18, -12]).wall('palisade', [-10, -12], [-2, -12]).wall('palisade', [9, -12], [20, -12]).wall('palisade', [28, -12], [36, -11]).wall('palisade', [45, -10], [56, -7]);
+    p.of(0).put('watchtower', -4, -8.5, 0.5).put('watchtower', 11, -8.5, 0.5).put('watchtower', -30, -8, 0.5).put('watchtower', 32, -8, 0.5).put('barracks', 19, 9, 0.72).put('yurt', -14, 8, 0.3).put('smithy', -26, 6, 0.3);
+    p.of().put('keg', 13, -2).put('keg', 14, -2.8).put('crates', -9, -2, 0.1).put('rack', 7, 12, 0.6).put('cannon', -7.4, -7.6, 0.5).put('cannon', 14.6, -7.4, 0.5).put('lumber', -20, -6, 0.02).put('stonepile', 25, -4);
+    // A tarn, frozen hard, and Aurelia's lines beyond.
+    p.flat(-34, -34, 12, 1.7).field('ice', -34, -34, 13, 10, 0, true).lay('boat', -31, -33, 0.2, 6, -0.12).flat(-2, -50, 15);
+    p.of(1).put('yurt', -16, -54, 0.1).put('yurt', 12, -55, 0.9).put('yurt', -10, -62, 0).put('tower', 24, -46, 0.95).put('yurt', 6, -64, 0);
+    p.of().wall('palisade', [-20, -37], [-9, -34]).wall('palisade', [6, -34], [17, -37]).put('catapult', -17, -44, 0.03).put('catapult', 14, -45, 0.97).put('cannon', -6, -37, 0.02).put('cannon', 3, -37, 0.98).put('wagon', 20, -58, 0.4).put('keg', 9, -47).put('keg', 10, -46.4).put('crates', -21, -49);
+    p.put('cragB', 42, 24, 0.1, 1.3).put('cragC', -44, 26, 0.3, 1.2).put('crag', 46, -32, 0.6, 1.3).put('menhir', 30, 26).put('menhir', 33, 29);
+    L.holds = [[4, -10], [24, -10], [-14, -10], [-38, -10], [40, -9]];
+    L.cover = 84;
+    L.kinds = ['tree', 'tree', 'tree', 'rock', 'crystal'];
+    L.looks = { tree: [['fir2', 0.95], ['fir3', 0.9], ['fir1', 1.1], ['pine', 0.75]], rock: [['rock1', 1.5], ['rock4', 1.3], ['rock3', 1.6]] };
+    L.life = { hare: 10, crow: 6, horse: 4 };
+  },
+  // Where the Clans' first kings lie: ringed stones, a ship the ice never gave back, and the door that's come open.
+  nest(p) {
+    const L = p.place;
+    p.road(2, [0, 100], [0, 44], [2, 6], [0, -36]);
+    L.hills.push({ x: 0, z: -64, r: 20, h: 8.5 }, { x: -40, z: -38, r: 9, h: 4 }, { x: 42, z: -52, r: 9, h: 4.4 }, { x: 40, z: 44, r: 9, h: 4 });
+    p.flat(0, -39, 7, 3.2).put('mine', 0, -46, 0, 1.15).put('postskull', -6.5, -36, 0.25).put('postskull', 6.5, -36, 0.75).put('shrinecandles', -7.5, -41).put('shrinecandles', 7.5, -41).strew(['skull', 'bones'], 0, -35, 6, 9, 0.8);
+    // The ring.
+    p.flat(0, -8, 19, 2.6).ring(['menhir'], 0, -8, 15, 13, 0.04, 1.04, 1.15).put('altar', 0, -8).put('shrine', -5, -12).put('shrine', 5, -12);
+    // The ship, the lake it's in, and the bones of whatever stopped it.
+    p.flat(-38, 12, 17, 1.2).field('ice', -38, 12, 18, 16, 0, true).put('ship', -38, 12, 0.36).put('barrel', -28, 18).put('crates', -29, 5).lay('docks', -25, 28, 0.62, 5, 0.4);
+    p.flat(38, -8, 13).put('ribs', 38, -6, 0.42, 1.3).put('ribs', 33.5, -13, 0.4, 1.1).put('ribs', 42, 2, 0.44, 1.05).put('skull', 28, -20, 0.95, 1.6);
+    for (let i = 0; i < 10; i++) p.put(['marker', 'graveC', 'headstone', 'graveB'][i % 4], 16 + (i % 5) * 4, 24 + Math.floor(i / 5) * 5, 0.5);
+    p.put('coffinopen', 14, 18, 0.1).put('coffin', 24, 17, 0.2).of(0).put('yurt', -10, 52, 0.4).put('yurt', 12, 50, 0.6).of().put('lumber', 4, 56, 0.1).put('cart', -4, 58, 0.8).put('postlantern', -4, 40, 0.25).put('postlantern', 4, 24, 0.75).put('cragB', -46, -10, 0.2, 1.2).put('icespire', 24, -40, 0.9).put('icespire', -24, -26, 0.1);
+    L.cover = 70;
+    L.kinds = ['tree', 'crystal', 'rock', 'tree', 'crystal'];
+    L.looks = { tree: [['bare1', 1.2], ['fir2', 0.9], ['dead1', 1.3], ['bare3', 1.1]], rock: [['rock1', 1.5], ['cairn', 1], ['rock4', 1.3]] };
+    L.life = { crow: 12, hare: 5, bat: 6 };
+  },
+  // The Empire's gate, and the wall it's in: two towers, two breaches, and a town behind.
+  gate(p) {
+    const L = p.place;
+    L.points = [[8, 48], [0, 4], [-6, -48]];
+    p.road(3.2, [0, 90], [8, 48], [0, 4], [0, -30], [-6, -48], [0, -90]).road(1.8, [0, 4], [-38, 0], [-38, -28], [-6, -48]).road(1.8, [0, 4], [38, 0], [38, -28], [-6, -48]);
+    // The wall. (Its line is level, or it'd stand in steps.)
+    for (const x of [-52, -39, -26, -13, 0, 13, 26, 39, 52]) p.flat(x, -14, 8, 5.4);
+    p.of(1).wall('rampart', [-64, -14], [-46, -14]).wall('rampart', [-32, -14], [-10.4, -14]).wall('rampart', [10.4, -14], [32, -14]).wall('rampart', [46, -14], [64, -14]);
+    p.put('towerB', -8, -14, 0, 1.08).put('towerB', 8, -14, 0, 1.08).put('towerbase', -32.4, -15, 0).put('towerbase', 32.4, -15, 0).put('towerbase', -21, -16.6, 0).put('towerbase', 21, -16.6, 0).put('towerbase', -46, -15, 0).put('towerbase', 46, -15, 0);
+    p.of().arch(0, -14, 0, 2.5);
+    for (const x of [-39, 39]) p.strew(['stones', 'rubble'], x, -14, 7, 7, 0.75, -0.5).lay('ladder', x + 9, -10.4, 0.5, 7);
+    p.put('stonepile', -34.6, -9).put('stonepile', 36, -8.6);
+    // Outside: the League's works, and what's left of the houses that stood under the wall.
+    p.lay('ruin', -22, 4, 0.3, 6).lay('ruin', 22, 6, 0.8, 6).lay('ruin', -44, 14, 0.1, 6).field('ash', -22, 5, 9, 8, 0, true).field('ash', 23, 6, 9, 8, 0, true).field('mud', 0, 26, 40, 9).wall('wallslope', [28, 14], [40, 16]);
+    p.flat(8, 48, 16).wall('palisade', [-36, 22], [-22, 20], [1]).wall('palisade', [-8, 19], [-2, 19]).wall('palisade', [6, 19], [14, 20]).wall('palisade', [22, 20], [38, 23], [1]);
+    p.put('catapult', -28, 30, 0.5, 1.15).put('catapult', -14, 29, 0.5, 1.15).put('catapult', 20, 30, 0.5, 1.15).put('catapult', 34, 31, 0.5, 1.15).put('stonepile', -21, 33).put('stonepile', 27, 34).put('keg', -10, 33).put('keg', -11, 34).put('keg', 16, 34);
+    p.of(0).put('scaffold', -44, 34, 0.45).put('yurt', -6, 56, 0.5).put('yurt', 22, 56, 0.6).put('yurt', 24, 44, 0.7).put('watchtower', -4, 36, 0.5).put('watchtower', 14, 36, 0.5).of().put('lumber', -36, 38, 0.1).put('lumber', -36, 40, 0.1).put('rack', 14, 54, 0.6).put('cart', -14, 46, 0.4).put('wagon', 30, 52, 0.3).put('crates', 2, 58);
+    // Inside: streets.
+    p.flat(-6, -50, 18, 6.4).field('paved', -6, -48, 11, 11, 0, true).of(1).put('barracks', 14, -42, 0.8).put('church', -24, -46, 0.25).put('tavern', 12, -60, 0.85).put('house', -22, -60, 0.15).put('house', -34, -38, 0.2).put('home', 28, -32, 0.9).put('house', 30, -52, 0.8).put('home', -42, -54, 0.2).put('smithy', -16, -30, 0.2).put('market', 6, -31, 0.95);
+    p.flat(-34, -78, 12).put('castle', -34, -80, 0.08).put('tower', 36, -74, 0.95).of().put('well', -14, -52).put('postlantern', -3, -30, 0.3).put('postlantern', 4, -38, 0.7).put('keg', 20, -28).put('keg', 21, -29).put('keg', -26, -26).put('barrel', -24.8, -25.4).put('cannon', -5, -23, 0).put('cannon', 5.4, -23, 0).put('cart', 2, -56, 0.3).put('hay', 34, -40);
+    L.holds = [[0, -14], [-39, -14], [39, -14]];
+    L.cover = 40;
+    L.kinds = ['tree', 'rock', 'tree', 'wall'];
+    L.looks = { tree: [['bare1', 1.2], ['dead1', 1.35], ['autumn', 0.9]], rock: [['rock1', 1.4], ['rock4', 1.2]] };
+    L.life = { crow: 14, vulture: 5, horse: 4 };
+  },
+  // Where the war broke the world: a fortress that stood on one piece of land, and now stands on five.
+  sundering(p) {
+    const L = p.place;
+    L.points = [[-8, 48], [0, 0], [10, -48]];
+    L.cuts.push(
+      { pts: [[-80, 34], [-46, 22], [-30, 27], [-17, 17], [-14, 6]], w: 3.4, h: -1.2, bank: 3.6 },
+      { pts: [[80, 26], [48, 30], [34, 18], [18, 20]], w: 3.4, h: -1.2, bank: 3.6 },
+      { pts: [[-80, -30], [-50, -20], [-36, -27], [-18, -19]], w: 3.4, h: -1.2, bank: 3.6 },
+      { pts: [[80, -36], [52, -22], [38, -28], [24, -14], [14, -10]], w: 3.4, h: -1.2, bank: 3.6 },
+      { pts: [[-60, 78], [-34, 66], [-28, 72]], w: 3, h: -1.2, bank: 3.6 },
+      { pts: [[60, -80], [36, -66], [30, -74]], w: 3, h: -1.2, bank: 3.6 },
+    );
+    p.road(2.6, [0, 90], [-8, 48], [0, 0], [10, -48], [0, -90]);
+    // The keep, in pieces.
+    p.flat(0, 0, 13, 5.6).field('paved', 0, 0, 12, 12, 0.1, true).of(1);
+    p.put('towerbase', -11, 9.6, 0.1).put('towerbase', 12, 8.5, 0.9).put('towerB', 12.5, -7, 0.6).put('rampart', -1, 13.5, 0.02, 0.8).put('rampart', 14.6, 1, 0.27, 0.8);
+    p.of().wall('wallbroken', [-14, 5], [-13, -7]).wall('wall', [-9, -12], [-2, -14], [1]).arch(4.6, -13, 0.03, 1.7).put('column', -6, 5).put('column', 6, 5).put('column', -6, -6).put('altar', 0, -7);
+    p.strew(['stones', 'rubble'], 0, 0, 18, 9, 0.6, -0.45);
+    // Ships the sea brought in with it, and set down.
+    p.put('ship', -40, 4, 0.2, 1).put('ship', 42, 2, 0.7, 1.05).put('ship', 30, -40, 0.42, 0.85);
+    p.put('ribs', -30, -42, 0.1, 1.3).put('ribs', -27, -52, 0.08, 1.1).put('skull', -33, -31, 0.03, 1.7).put('obelisk', 28, 40, 0, 1).put('obelisk', -36, 48, 0, 0.9).put('obelisk', 34, 56, 0, 1.1);
+    p.of(0).put('yurt', -20, 54, 0.4).put('yurt', 4, 57, 0.6).put('yurt', -10, 62, 0.5).of().put('cannon', -14, 38, 0.5).put('cannon', -2, 37, 0.5).put('catapult', 8, 40, 0.5).put('keg', 6, 46).put('keg', 7, 46.6).put('crates', -18, 46).put('rack', 0, 53, 0.6);
+    p.of(1).put('yurt', 22, -56, 0.9).put('yurt', -2, -57, 0.1).put('yurt', 12, -63, 0).of().put('cannon', 4, -37, 0).put('cannon', 16, -38, 0).put('catapult', -6, -42, 0).put('keg', -4, -50).put('keg', -5, -50.6).put('crates', 20, -48).put('rack', 2, -52, 0.1);
+    p.put('cragB', -48, 40, 0.2, 1.1).put('cragC', 48, -52, 0.4, 1.2).put('crag', 50, 44, 0.7, 1);
+    L.cover = 58;
+    L.kinds = ['rock', 'crystal', 'tree', 'crystal', 'rock'];
+    L.looks = { tree: [['bare1', 1.3], ['bare2', 1.5], ['dead1', 1.4]], rock: [['rock4', 1.4], ['rock1', 1.6], ['rock2', 1.2]] };
+    L.life = { vulture: 6, crow: 8 };
+  },
+};
+
+/** A battlefield's plan, the way round this battle finds it. */
+export function placeFor(contract: string, r: () => number, mirror: boolean): Place | null {
+  const plan = PLANS[contract];
+  if (!plan) return null;
+  const p = new Plan(r);
+  plan(p, r);
+  const L = p.place;
+  if (mirror) {
+    for (const o of [...L.pieces, ...L.decor]) (o.x = -o.x), (o.rot = -o.rot);
+    for (const o of [...L.flats, ...L.hills, ...L.clear]) o.x = -o.x;
+    for (const o of L.fields) (o.x = -o.x), (o.rot = -(o.rot ?? 0));
+    for (const o of [...L.cuts, ...L.banks, ...L.roads]) o.pts = o.pts.map(([x, z]) => [-x, z]);
+    if (L.points) L.points = L.points.map(([x, z]) => [-x, z]);
+    L.holds = L.holds.map(([x, z]) => [-x, z]);
+  }
+  return L;
+}
+
+/** How far a spot is from a line through the land. */
+export function lineDist(l: Line, x: number, z: number): number {
+  let near = Infinity;
+  for (let i = 0; i + 1 < l.pts.length; i++) {
+    const [ax, az] = l.pts[i];
+    const bx = l.pts[i + 1][0] - ax;
+    const bz = l.pts[i + 1][1] - az;
+    const k = Math.min(1, Math.max(0, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
+    const d = (x - ax - bx * k) ** 2 + (z - az - bz * k) ** 2;
+    if (d < near) near = d;
+  }
+  return Math.sqrt(near);
+}
+
+/** How far inside a field a spot is: over 0 within it (metres from its edge, about). */
+export function fieldDepth(f: Field, x: number, z: number): number {
+  const a = (f.rot ?? 0) * TAU;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const u = (x - f.x) * c - (z - f.z) * s;
+  const v = (x - f.x) * s + (z - f.z) * c;
+  if (f.round) return (1 - Math.hypot(u / f.w, v / f.d)) * Math.min(f.w, f.d);
+  return Math.min(f.w - Math.abs(u), f.d - Math.abs(v));
+}

@@ -17,6 +17,13 @@ arrow, spear, halberd, daggers, hammers) are from **KayKit Fantasy Weapons Bits*
 "The Complete KayKit Collection"). Both are packed by `scripts/pack-models.mjs`, which says what is kept and changed
 (clips cut down to the body's bones, textures converted to JPEG).
 
+## The battlefields
+
+`p_places.glb` (houses, walls, towers, trees, rocks, graves, fences, siege engines and the rest of what stands on the
+battlefields) is from **KayKit Medieval Hexagon Pack**, **KayKit Forest Nature Pack**, **KayKit Dungeon Remastered** and
+**KayKit Halloween Bits** by Kay Lousberg (https://kaylousberg.com), CC0 1.0. Packed by `scripts/pack-places.mjs`, which
+says what is kept and changed (textures baked to vertex colours); each map repaints them in its own colours.
+
 ## The great summons
 
 `m_colossus.glb`, `m_stormdrake.glb`, `m_waterwyrm.glb`, `m_spiritarcher.glb` and `m_phoenix.glb` are original to this game: generated for it

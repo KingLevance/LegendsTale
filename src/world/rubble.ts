@@ -5,14 +5,16 @@
    fought over looks it. (Only the oldest give way, once there are more than the phone should draw.) Cover right in
    front of the camera shrinks out of the way, so a tree behind you never fills the view. */
 import * as THREE from 'three';
-import type { Arena, Obstacle } from './arena';
+import { Arena, Obstacle, TOPPLES } from './arena';
 import { Cover, paint, pebble } from './art';
 import type { Particles } from './vfx';
 
-const MAX_CHUNKS = 260;
+const MAX_CHUNKS = 320;
 const MAX_SCORCH = 28;
-const TOPPLE = new Set<Obstacle['kind']>(['tree', 'pillar', 'cactus']);
+/** What sinks into its own dust, and leaves a ruin. */
+const SINKS = new Set<Obstacle['kind']>(['building', 'rampart']);
 const FALL_TIME = 0.9;
+const SINK_TIME = 1.15;
 /** How long a felled tree's leaves take to scatter once it's down, and how long after landing it's left to lie. */
 const BARE_TIME = 0.7;
 const SETTLE_TIME = 1.2;
@@ -29,8 +31,12 @@ interface CoverState {
   gone: boolean;
   /** Fallen and still: it lies as it is from now on. */
   settled: boolean;
-  /** 0 standing as usual .. 1 shrunk away, because it's between the camera and you. */
+  /** 0 standing as usual .. 1 thinned (or shrunk) away, because it's between the camera and you. */
   ghost: number;
+  /** Dust still to come up from where it's going down; how scorched it is; and until its next lick of flame. */
+  puff: number;
+  char: number;
+  lick: number;
 }
 
 interface Chunk {
@@ -96,7 +102,7 @@ export class Rubble {
     private particles: Particles,
   ) {
     // (What can't be broken but stands tall, a crag or a tent, is here only to step out of a special move's shots.)
-    for (const o of arena.obstacles) if (o.maxHp !== undefined || o.h >= 2.5) this.states.push({ o, hp: o.hp ?? o.maxHp ?? 0, shake: 0, brokeAt: -1, landed: false, gone: false, settled: false, ghost: 0 });
+    for (const o of arena.obstacles) if (!o.of && (o.maxHp !== undefined || o.h >= 2.5)) this.states.push({ o, hp: o.hp ?? o.maxHp ?? 0, shake: 0, brokeAt: -1, landed: false, gone: false, settled: false, ghost: 0, puff: 0, char: 0, lick: 0 });
     // (Rubble stays for the whole fight, so each piece is a plain one: a few dozen triangles, and no shadow of its own.)
     this.chunkMesh = new THREE.InstancedMesh(pebble(0.5, 1), paint('#ffffff'), MAX_CHUNKS);
     this.chunkMesh.receiveShadow = true;
@@ -145,7 +151,7 @@ export class Rubble {
         const along = (ox * ex + oz * ez) / el;
         const side = Math.abs(ox * ez - oz * ex) / el;
         // Tall things (trees, pillars) anywhere close to the camera loom over the view; low rocks and walls only matter in line.
-        const close = Math.hypot(ox, oz) < reach + (o.h >= 2.5 ? 3 : 0.8);
+        const close = Math.hypot(ox, oz) < reach + (o.r > 2 ? 1 : o.h >= 2.5 ? 3 : 0.8);
         if (close || (along > -reach && along < (wide ? el + reach : Math.min(el - 1.2, 8)) && side < reach + 0.6)) ghost = 1;
       }
       const was = st.ghost;
@@ -162,6 +168,8 @@ export class Rubble {
         this.particles.burst(o.x, y, o.z, Math.min(12, 3 + Math.round(lost / 12)), 5, { life: 0.6, size: 0.22, color: cols[cols.length - 1], gravity: 14, drag: 1, glow: false });
       }
       if (o.broken && st.brokeAt < 0) this.breakApart(st, clock, near, shake);
+      if (o.fire || st.char > 0) this.burn(st, dt, near);
+      if (st.puff > 0) this.sinking(st, dt);
       // (What burst has nothing left to place: placed again, it would stand there whole, as if it had never broken.)
       if (!st.gone && (st.shake > 0 || (st.brokeAt >= 0 && !st.settled) || st.ghost > 0 || was > 0)) this.pose(st, dt, clock);
     }
@@ -174,16 +182,80 @@ export class Rubble {
     const cols = this.cover.colors.get(o) ?? ['#999999'];
     const g = this.arena.heightAt(o.x, o.z);
     const close = Math.hypot(o.x - near.x, o.z - near.z) < 25;
-    if (TOPPLE.has(o.kind) && !o.blown) {
+    // (How big a thing it is, for its dust and its din: a barrel 1, a church 3 or so.)
+    const big = Math.min(3.4, Math.max(1, o.r));
+    if (o.kind === 'building' && !o.blown) {
+      // It goes down into its own dust: see pose. Pieces fly from its corners as it starts.
+      st.puff = SINK_TIME + 0.5;
+      this.fling(o, g, cols, 10, 0.8);
+      if (close) shake(0.35);
+      return;
+    }
+    if (TOPPLES.has(o.kind) && !o.blown) {
       // It tips over (see pose); a crack of splinters at the base as it goes.
       this.particles.burst(o.x, g + 0.6, o.z, 14, 4, { life: 0.7, size: 0.25, color: cols[0], gravity: 12, drag: 1, glow: false });
+      if (big > 1.5) this.particles.burst(o.x, g + 0.8, o.z, 9, 4, { life: 1.6, size: 2.2, grow: 2.4, color: '#cfc6b6', alpha: 0.5, gravity: -0.6, drag: 2, glow: false });
       return;
     }
     // Stone and crystal burst into chunks (and so does anything a crater is blown under: thrown further, and higher).
     this.shatter(st, g, cols, o.blown ? 1.9 : 1);
     const crystal = o.kind === 'crystal';
     this.particles.burst(o.x, g + 0.8, o.z, crystal ? 30 : 16, crystal ? 8 : 3, crystal ? { life: 0.9, size: 0.4, color: '#ffffff', fadeTo: cols[0], drag: 2 } : { life: 1.6, size: 1.6 * o.s, grow: 2.2, color: '#d9d2c4', alpha: 0.5, gravity: -0.8, drag: 2, glow: false });
-    if (close) shake(0.12);
+    if (close) shake(0.12 * big);
+    if (SINKS.has(o.kind)) this.wreck(o);
+  }
+
+  /** The heap that's left. */
+  private wreck(o: Obstacle, k = 1) {
+    const p = this.cover.wrecks?.get(o);
+    if (!p) return;
+    // (On the ground as it now lies: a crater may have been dug there since.)
+    this.m.copy(p.base).scale(this.s.set(1, Math.max(0.001, k), 1));
+    this.m.elements[13] = Math.min(this.m.elements[13], this.arena.heightAt(o.x, o.z) - 0.1);
+    p.mesh.setMatrixAt(p.index, this.m);
+    p.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Pieces thrown off something that's still standing (or going down). */
+  private fling(o: Obstacle, g: number, cols: string[], n: number, hard: number) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (3 + Math.random() * 5) * hard;
+      this.addChunk(o.x + Math.cos(a) * o.r * 0.9, g + Math.random() * o.h * 0.7, o.z + Math.sin(a) * o.r * 0.9, Math.cos(a) * sp, (3 + Math.random() * 6) * hard, Math.sin(a) * sp, 0.3 + Math.random() * 0.6, cols[i % cols.length]);
+    }
+  }
+
+  /** A building going down: dust rolls out from all round its foot. */
+  private sinking(st: CoverState, dt: number) {
+    const o = st.o;
+    const was = st.puff;
+    st.puff = Math.max(0, st.puff - dt);
+    if (Math.floor(was * 12) === Math.floor(st.puff * 12)) return;
+    const a = Math.random() * Math.PI * 2;
+    const g = this.arena.heightAt(o.x, o.z);
+    for (const t of [a, a + 2.1, a + 4.2]) this.particles.burst(o.x + Math.cos(t) * o.r * 0.9, g + 0.8, o.z + Math.sin(t) * o.r * 0.9, 2, 3.5, { life: 2.2, size: 2 + o.r * 0.35, grow: 2, color: '#d3c9b8', alpha: 0.55, gravity: -0.7, drag: 1.6, glow: false });
+  }
+
+  /** On fire: flames up its height and smoke off the top, blackening as it goes. */
+  private burn(st: CoverState, dt: number, near: { x: number; z: number }) {
+    const o = st.o;
+    if (!o.fire) return;
+    const d = Math.hypot(o.x - near.x, o.z - near.z);
+    if (st.char < 1) {
+      st.char = Math.min(1, st.char + dt * 0.12);
+      this.color.setScalar(1 - 0.72 * st.char);
+      for (const p of this.cover.parts.get(o) ?? []) p.mesh.setTint?.(p.index, this.color);
+    }
+    st.lick -= dt;
+    if (st.lick > 0 || d > 62) return;
+    st.lick = d < 25 ? 0.08 : 0.2;
+    const g = this.arena.heightAt(o.x, o.z);
+    const tall = st.brokeAt >= 0 ? 0.8 : Math.min(o.h, 9);
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.min(3.4, o.kind === 'tree' ? 0.5 + Math.random() * 1.2 : o.r * 0.85);
+    const y = Math.random();
+    this.particles.burst(o.x + Math.cos(a) * r, g + 0.3 + y * tall * 0.8, o.z + Math.sin(a) * r, 2, 0.8, { life: 0.7, size: 0.9 + Math.min(1.4, o.r * 0.35), color: '#ffb347', fadeTo: '#ff3a12', gravity: -5, drag: 1 });
+    if (Math.random() < 0.4) this.particles.burst(o.x, g + tall * 0.9 + 0.6, o.z, 1, 0.6, { life: 3, size: 1.6 + Math.min(2, o.r * 0.4), grow: 2.6, color: '#3a3438', alpha: 0.42, gravity: -3.2, drag: 0.6, glow: false });
   }
 
   /** Nothing of it is left but pieces, flying. */
@@ -191,7 +263,7 @@ export class Rubble {
     const o = st.o;
     this.hide(o);
     st.gone = true;
-    const n = Math.round(Math.min(26, 8 + o.r * 7));
+    const n = Math.round(Math.min(30, 8 + o.r * 7));
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = (3 + Math.random() * 6) * hard;
@@ -202,7 +274,7 @@ export class Rubble {
         Math.cos(a) * sp,
         (4 + Math.random() * 7) * hard,
         Math.sin(a) * sp,
-        (0.35 + Math.random() * 0.5) * Math.min(1.6, o.s * (o.kind === 'wall' ? 1.2 : 1)),
+        (0.35 + Math.random() * 0.5) * Math.min(1.6, o.s * (o.kind === 'wall' || o.kind === 'rampart' ? 1.3 : 1)),
         cols[i % cols.length],
       );
     }
@@ -261,7 +333,19 @@ export class Rubble {
     const dz = Math.cos(dir);
     let angle = 0;
     let bare = 0;
-    if (st.brokeAt >= 0) {
+    let down = 0;
+    if (st.brokeAt >= 0 && o.kind === 'building') {
+      // Straight down, faster and faster, lurching a little to one side; what's left of it comes up out of the dust.
+      const t = Math.min(1, (clock - st.brokeAt) / SINK_TIME);
+      down = t * t * o.h * 1.08;
+      angle = t * 0.16;
+      this.wreck(o, Math.min(1, t * 1.3));
+      if (t >= 1) {
+        st.gone = true;
+        this.hide(o);
+        return;
+      }
+    } else if (st.brokeAt >= 0) {
       const t = clock - st.brokeAt;
       // Slow to start, quick at the end, with a small bounce on landing.
       angle = t < FALL_TIME ? (Math.PI / 2) * 0.94 * Math.pow(t / FALL_TIME, 2.2) : (Math.PI / 2) * (0.94 - 0.05 * Math.exp(-(t - FALL_TIME) * 9) * Math.sin((t - FALL_TIME) * 22));
@@ -279,8 +363,9 @@ export class Rubble {
     // Turn about the foot, towards the fall: about the level axis across it.
     this.axis.set(dz, 0, -dx).normalize();
     this.q.setFromAxisAngle(this.axis, angle);
-    const k = Math.max(0.001, 1 - st.ghost);
-    this.m2.compose(this.v.set(o.x, g, o.z), this.q, this.s.set(k, k, k));
+    const dots = !!parts[0]?.mesh.setFade;
+    const k = dots ? 1 : Math.max(0.001, 1 - st.ghost);
+    this.m2.compose(this.v.set(o.x, g - down, o.z), this.q, this.s.set(k, k, k));
     this.m.makeTranslation(-o.x, -g, -o.z);
     this.m2.multiply(this.m);
     for (let i = 0; i < parts.length; i++) {
@@ -289,6 +374,7 @@ export class Rubble {
       // (A tree's first piece is its trunk; the rest are its leaves.)
       if (bare > 0 && i > 0) this.m.scale(this.s.setScalar(Math.max(0, 1 - bare)));
       p.mesh.setMatrixAt(p.index, this.m);
+      p.mesh.setFade?.(p.index, st.ghost * 0.86);
       p.mesh.instanceMatrix.needsUpdate = true;
     }
   }
@@ -302,7 +388,9 @@ export class Rubble {
     const y = this.arena.heightAt(x, z) + 0.6;
     this.particles.burst(x, y, z, 22, 4, { life: 1.2, size: 0.32, color: cols[cols.length - 1], gravity: 5, drag: 2, glow: false });
     this.particles.burst(x, y, z, 8, 2, { life: 1.6, size: 1.6, grow: 2, color: '#d9d2c4', alpha: 0.4, gravity: -0.6, drag: 2, glow: false });
-    void g;
+    // (A tower comes down along its whole length, and its stones roll on.)
+    if (o.kind === 'keep') for (let i = 1; i <= 4; i++) this.particles.burst(o.x + dx * o.h * i * 0.22, g + 0.6, o.z + dz * o.h * i * 0.22, 4, 4, { life: 2, size: 2.6, grow: 2.2, color: '#d3c9b8', alpha: 0.5, gravity: -0.7, drag: 1.8, glow: false });
+    if (o.kind === 'keep') this.fling({ ...o, x, z }, g, cols, 9, 1);
   }
 
   private hide(o: Obstacle) {

@@ -2,9 +2,13 @@
    data, shared by the simulation (collisions, where things stand) and the scene (which draws them). */
 import { rng } from '../engine/rng';
 import type { Biome, ContractDef } from '../engine/types';
+import { lineDist, PIECES, Place, placeFor } from './places';
 
-/** (`crag`: a great standing rock, a battlefield's landmark; `tent`: one of an army's camp. Neither breaks.) */
-export type ObstacleKind = 'rock' | 'tree' | 'wall' | 'pillar' | 'stall' | 'house' | 'tower' | 'fountain' | 'board' | 'cactus' | 'crystal' | 'crag' | 'tent';
+/** (`crag`: a great standing rock, a battlefield's landmark; `tent`: one of an army's camp. Neither breaks.
+    A battlefield's own pieces, which are drawn as their `model` (see places.ts): `building`, which goes down in a heap;
+    `keep`, a tower or anything as tall, which goes over; `rampart`, a length of wall; `fence`; `grave`; `prop`, goods and
+    gear; `keg`, powder. `part`: no thing of its own, but more of the ground a long one stands on: see `of`.) */
+export type ObstacleKind = 'rock' | 'tree' | 'wall' | 'pillar' | 'stall' | 'house' | 'tower' | 'fountain' | 'board' | 'cactus' | 'crystal' | 'crag' | 'tent' | 'building' | 'keep' | 'rampart' | 'fence' | 'grave' | 'prop' | 'keg' | 'part';
 
 export interface Obstacle {
   kind: ObstacleKind;
@@ -31,7 +35,23 @@ export interface Obstacle {
   side?: 0 | 1;
   /** Broken by a blast that dug the ground out from under it: it goes to pieces, whatever it was (no trunk left lying). */
   blown?: boolean;
+  /** What it's drawn as, and how many metres to one of that model's units (at size 1). */
+  model?: string;
+  k?: number;
+  /** It's only more of the ground this one stands on: what's done to it is done to that, and it goes when that goes. */
+  of?: Obstacle;
+  parts?: Obstacle[];
+  /** It can burn; and how long it has left to (seconds). */
+  burns?: boolean;
+  fire?: number;
+  /** Archers' stand: how high. */
+  perch?: number;
+  /** Where the blow that last hurt it came from (so one blow that catches several parts of it counts once). */
+  hitFrom?: number;
 }
+
+/** What goes over when it's felled, and lands on whatever is beside it. */
+export const TOPPLES = new Set<ObstacleKind>(['tree', 'pillar', 'cactus', 'keep']);
 
 /** The ground of a battlefield, as it is drawn and stood on: heights at the corners of a mesh of squares, row by row
     (along x, then on in z), each square cut in two from its +x corner to its +z corner. */
@@ -87,6 +107,12 @@ export interface Arena {
   dug?: Crater[];
   land?: Land;
   seed?: number;
+  /** Battle: the plan it was laid out to (see places.ts), and which contract's it is. */
+  place?: Place;
+  contract?: string;
+  /** Battle: how much has come down so far, and where, since the ways through were last looked at (see nav.ts). */
+  felled?: number;
+  gaps?: { x: number; z: number; r: number }[];
   obstacles: Obstacle[];
   /** Battle: where each side musters (0 is yours). */
   spawns: [{ x: number; z: number }, { x: number; z: number }];
@@ -202,6 +228,8 @@ export const SEA_LEVEL = 0;
 const SEA_BED = -5;
 /** Where the ground dips under the water inside the field it goes no deeper than this: a pool to wade, not to swim. */
 const POOL_BED = -0.42;
+/** (But for a river, or a crack the sea has come into: waist deep.) */
+const RIVER_BED = -1.2;
 /** The ground is a mesh of squares this wide (each cut corner to corner): what's drawn and what's stood on are the
     same surface. It runs this far past the field's edge, down the beach and under the sea. */
 const CELL = 2;
@@ -255,14 +283,20 @@ const LAND_OF: Record<Biome, Land> = {
 };
 /** A contract's own country, where it has one (by its id). */
 const LANDS: Record<string, Partial<Land>> = {
+  // The border: low farmland, down to a river.
+  border: { base: 1.7, levels: 2, step: 1.5, span: 130, mounds: 5, moundH: 4, hollows: 0, crags: 2 },
   // The marsh road: low, wet ground, all hummocks and pools.
-  bog: { base: 1.05, levels: 2, step: 1, span: 110, crisp: 0.3, roll: 0.3, mounds: 7, moundH: 2.3, hollows: 14, hollowD: 2.4, hollowLong: 1.8, wet: true, crags: 2, gathered: 0.8 },
+  bog: { base: 0.8, levels: 2, step: 0.8, span: 110, crisp: 0.3, roll: 0.3, mounds: 6, moundH: 2.6, hollows: 12, hollowD: 2.4, hollowLong: 1.8, wet: true, crags: 2, gathered: 0.8 },
+  dunes: { crags: 4 },
+  crypt: { levels: 2, step: 1.8, hollows: 1, mounds: 3, crags: 3 },
+  // The pass: cliffs either side.
+  pass: { valley: 9.5, mounds: 2, hollows: 0, crags: 2 },
   // The barrow: a field of grave mounds.
-  nest: { valley: 3, levels: 2, step: 1.5, crisp: 0.3, mounds: 11, moundH: 4.4, moundLong: 1.3, hollows: 1, crags: 4 },
+  nest: { valley: 3, levels: 2, step: 1.3, crisp: 0.3, mounds: 9, moundH: 3.6, moundLong: 1.3, hollows: 0, crags: 2 },
   // The gate stands on high ground: you storm it uphill, terrace by terrace.
-  gate: { climb: 8, levels: 3, step: 2.2, span: 105, crisp: 0.9, hollows: 2, crags: 7 },
+  gate: { base: 2.4, climb: 4.5, levels: 2, step: 1.2, span: 120, crisp: 0.6, mounds: 2, moundH: 2.6, hollows: 0, crags: 1 },
   // The Sundering: the land has split, and the sea has come into the cracks.
-  sundering: { dune: 0, levels: 3, step: 2.2, span: 115, crisp: 0.85, roll: 0.3, mounds: 4, moundH: 4.5, hollows: 8, hollowD: 4.4, hollowLong: 4.2, wet: true, crags: 8, gathered: 0.55 },
+  sundering: { dune: 0, base: 3.4, levels: 3, step: 2.2, span: 115, crisp: 0.85, roll: 0.3, mounds: 4, moundH: 4.5, hollows: 3, hollowD: 4.4, hollowLong: 4.2, wet: true, crags: 4, gathered: 0.55 },
 };
 
 const smooth = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
@@ -327,7 +361,11 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   const land: Land = { ...LAND_OF[contract.biome], ...LANDS[contract.id] };
   const TAU = Math.PI * 2;
   const spawns: Arena['spawns'] = [{ x: 0, z: halfZ - 14 }, { x: 0, z: -(halfZ - 14) }];
-  const points = contract.kind === 'front' ? [48, 0, -48].map((z) => ({ x: (r() - 0.5) * 50, z })) : [];
+  const place = placeFor(contract.id, r, r() < 0.5);
+  const points = contract.kind === 'front' ? [48, 0, -48].map((z, i) => ({ x: place?.points?.[i][0] ?? (r() - 0.5) * 50, z: place?.points?.[i][1] ?? z })) : [];
+  // Where something is meant to stand (or run): no knoll, crag or thicket of its own accord.
+  const taken = [...(place?.flats ?? []), ...(place?.hills ?? []), ...(place?.clear ?? []), ...(place?.fields ?? []).filter((f) => f.kind !== 'mud').map((f) => ({ x: f.x, z: f.z, r: Math.min(f.w, f.d) }))];
+  const built = (x: number, z: number, m: number) => taken.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + m) || !!place && (place.cuts.some((l) => lineDist(l, x, z) < l.w + m) || place.banks.some((l) => lineDist(l, x, z) < l.w + m) || place.roads.some((l) => lineDist(l, x, z) < l.w + m * 0.6 + 0.6));
 
   // --- The ground.
   const wave = (span: number) => {
@@ -357,7 +395,7 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
       const rb = wide[0] + r() * (wide[1] - wide[0]);
       const ra = rb * (1 + r() * (long - 1));
       if (spawns.some((q) => Math.hypot(q.x - x, q.z - z) < 17 + ra) || points.some((q) => Math.hypot(q.x - x, q.z - z) < 11 + ra)) continue;
-      if (lumps.some((o) => Math.hypot(o.x - x, o.z - z) < (o.ra + ra) * 0.8)) continue;
+      if (lumps.some((o) => Math.hypot(o.x - x, o.z - z) < (o.ra + ra) * 0.8) || built(x, z, ra * 0.8)) continue;
       const a = r() * TAU;
       lumps.push({ x, z, c: Math.cos(a), s: Math.sin(a), ra, rb, h: h * (0.75 + r() * 0.5) });
       return;
@@ -391,23 +429,46 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
       if (o.h < 0 && land.wet) h += (Math.max(POOL_BED - 0.6, h + o.h * 1.7) - h) * Math.min(1, 1.3 * e);
       else h += o.h * e;
     }
+    // Hills heaped by hand: steep-sided, round-topped.
+    for (const o of place?.hills ?? []) h += o.h * smooth((o.r - Math.hypot(x - o.x, z - o.z)) / (o.r * 0.75));
     return h;
   };
   // Level ground where each army musters and round each banner: fights are made there, and a ring of light and a
   // rank of soldiers both want a floor.
-  const pads = [...spawns.map((q) => ({ x: q.x, z: q.z, r: 11 })), ...points.map((q) => ({ x: q.x, z: q.z, r: 9 }))].map((q) => ({ ...q, y: Math.max(0.9, raw(q.x, q.z)) }));
-  const shaped = (x: number, z: number) => {
-    let h = raw(x, z);
-    for (const q of pads) {
+  // (What's to be built on is levelled first, and the rivers cut after; the banners' own ground is as it's found then.)
+  const eased = (x: number, z: number, h: number, list: { x: number; z: number; r: number; y: number }[], out: number) => {
+    for (const q of list) {
       const dx = x - q.x;
       const dz = z - q.z;
-      const far = q.r + 8;
+      const far = q.r + out;
       if (dx > far || dx < -far || dz > far || dz < -far) continue;
-      h += (q.y - h) * (1 - smooth((Math.hypot(dx, dz) - q.r) / 8));
+      h += (q.y - h) * (1 - smooth((Math.hypot(dx, dz) - q.r) / out));
     }
+    return h;
+  };
+  const flats = (place?.flats ?? []).map((q) => ({ ...q, y: q.y ?? Math.max(1.1, raw(q.x, q.z)) }));
+  const worked = (x: number, z: number) => {
+    let h = eased(x, z, raw(x, z), flats, 7);
+    if (place) {
+      for (const l of place.cuts) {
+        const d = lineDist(l, x, z) - l.w;
+        const bank = l.bank ?? 8;
+        if (d < bank) h = Math.min(h, h + ((l.h ?? POOL_BED) - h) * (1 - smooth(d / bank)));
+      }
+      for (const l of place.banks) {
+        const d = lineDist(l, x, z) - l.w;
+        const bank = l.bank ?? 4;
+        if (d < bank) h += ((l.h ?? 1) - h) * (1 - smooth(d / bank));
+      }
+    }
+    return h;
+  };
+  const pads = [...spawns.map((q) => ({ x: q.x, z: q.z, r: 11 })), ...points.map((q) => ({ x: q.x, z: q.z, r: 9 }))].map((q) => ({ ...q, y: Math.max(0.9, worked(q.x, q.z)) }));
+  const shaped = (x: number, z: number) => {
+    const h = eased(x, z, worked(x, z), pads, 8);
     // An island: the land (pools and all), a beach at the edge of the field (where an unseen wall stops everyone),
     // then the sea bed.
-    const inland = Math.max(POOL_BED, h);
+    const inland = Math.max(place?.cuts.length ? RIVER_BED : POOL_BED, h);
     const out = Math.max(Math.abs(x) - (halfX - 3), Math.abs(z) - (halfZ - 3));
     if (out <= 0) return inland;
     const shore = smooth(out / 13);
@@ -455,9 +516,37 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
 
   // --- What stands on it.
   const obstacles: Obstacle[] = [];
-  const kinds = COVER[contract.biome];
+  const kinds = place?.kinds ?? COVER[contract.biome];
   const free = (x: number, z: number, gap: number, muster = 12, banner = 7) =>
-    Math.abs(x) < halfX - 4 && Math.abs(z) < halfZ - 4 && heightAt(x, z) > 0.3 && !spawns.some((q) => Math.hypot(q.x - x, q.z - z) < muster) && !points.some((q) => Math.hypot(q.x - x, q.z - z) < banner) && !obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < gap + (o.kind === 'crag' ? o.r : 0));
+    Math.abs(x) < halfX - 4 && Math.abs(z) < halfZ - 4 && heightAt(x, z) > 0.3 && !spawns.some((q) => Math.hypot(q.x - x, q.z - z) < muster) && !points.some((q) => Math.hypot(q.x - x, q.z - z) < banner) && !obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < gap + (o.kind === 'crag' || o.model ? o.r : 0));
+  // The place itself: what its plan says stands there.
+  for (const q of place?.pieces ?? []) {
+    const def = PIECES[q.m];
+    // (A piece on the edge of a bank might find its foot in the water: it's left out, not drowned.)
+    if (heightAt(q.x, q.z) <= 0.05) continue;
+    const s = q.s;
+    const o: Obstacle = { kind: def.kind, x: q.x, z: q.z, r: def.r * s, h: def.h * s, rot: q.rot, s, model: q.m, k: def.k };
+    if (def.hp !== undefined) o.hp = o.maxHp = Math.round(def.hp * s);
+    if (q.side !== undefined) o.side = q.side;
+    if (def.burns) o.burns = true;
+    if (def.perch) o.perch = def.perch * s;
+    obstacles.push(o);
+    if (!def.half) continue;
+    // Long: more of the same ground, to either side of its middle, near enough together that nobody slips through.
+    const L = def.half * s;
+    const n = Math.ceil(L / (def.r * s * 1.5));
+    const [ux, uz] = def.along === 'z' ? [Math.sin(q.rot), Math.cos(q.rot)] : [Math.cos(q.rot), -Math.sin(q.rot)];
+    o.parts = [];
+    for (let i = -n; i <= n; i++) {
+      if (i === 0) continue;
+      const x = q.x + (ux * L * i) / n;
+      const z = q.z + (uz * L * i) / n;
+      const more: Obstacle = { kind: 'part', x, z, r: o.r, h: o.h, rot: q.rot, s, of: o };
+      if (o.hp !== undefined) more.hp = more.maxHp = o.hp;
+      o.parts.push(more);
+      obstacles.push(more);
+    }
+  }
   // Each army's camp, behind where it musters: a few tents in its colours.
   if (contract.kind === 'front') {
     spawns.forEach((q, side) => {
@@ -473,18 +562,22 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   for (let tries = 0, n = 0; n < land.crags && tries < 400; tries++) {
     const x = (r() - 0.5) * (halfX * 2 - 14);
     const z = (r() - 0.5) * (halfZ * 2 - 44);
-    if (!free(x, z, 5, 20, 13) || obstacles.some((o) => o.kind === 'crag' && Math.hypot(o.x - x, o.z - z) < 30)) continue;
+    if (!free(x, z, 5, 20, 13) || built(x, z, 5) || obstacles.some((o) => o.kind === 'crag' && Math.hypot(o.x - x, o.z - z) < 30)) continue;
     const s = 0.8 + r() * 0.55;
     obstacles.push({ kind: 'crag', x, z, r: 2.3 * s, h: 10 * s, rot: r() * TAU, s });
     n++;
   }
-  const COVER_COUNT = 135;
+  const COVER_COUNT = place?.cover ?? 135;
   const start = obstacles.length;
-  const place = (kind: ObstacleKind, x: number, z: number) => {
+  const cover = (kind: ObstacleKind, x: number, z: number) => {
     const s = 0.8 + r() * 0.6;
     const base = kind === 'tree' || kind === 'cactus' ? { r: 0.6, h: 5 } : kind === 'pillar' ? { r: 0.9, h: 5 } : kind === 'wall' ? { r: 1.8, h: 2 } : kind === 'crystal' ? { r: 0.9, h: 3 } : { r: 1.5, h: 1.8 };
     const hp = Math.round((COVER_HP[kind] ?? 200) * s);
-    obstacles.push({ kind, x, z, r: base.r * s, h: base.h * s, rot: r() * TAU, s, maxHp: hp, hp });
+    const o: Obstacle = { kind, x, z, r: base.r * s, h: base.h * s, rot: r() * TAU, s, maxHp: hp, hp };
+    const looks = place?.looks[kind as 'tree' | 'rock' | 'pillar'];
+    if (looks) [o.model, o.k] = looks[Math.floor(r() * looks.length)];
+    if (kind === 'tree') o.burns = true;
+    obstacles.push(o);
   };
   // Cover comes in places: a wood, a field of boulders, a row of old stones, each mostly of one kind, with open
   // ground between them.
@@ -493,7 +586,7 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   for (let tries = 0; places.length < 11 && tries < 400; tries++) {
     const x = (r() - 0.5) * (halfX * 2 - 20);
     const z = (r() - 0.5) * (halfZ * 2 - 36);
-    if (places.some((q) => Math.hypot(q.x - x, q.z - z) < 24) || spawns.some((q) => Math.hypot(q.x - x, q.z - z) < 22)) continue;
+    if (places.some((q) => Math.hypot(q.x - x, q.z - z) < 24) || built(x, z, 2) || spawns.some((q) => Math.hypot(q.x - x, q.z - z) < 22)) continue;
     places.push({ x, z, r: 8 + r() * 6, kind: kinds[places.length % kinds.length] });
   }
   for (let tries = 0; places.length > 0 && obstacles.length - start < gathered && tries < 6000; tries++) {
@@ -503,12 +596,12 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
     const x = q.x + Math.sin(a) * d;
     const z = q.z + Math.cos(a) * d;
     const kind = r() < 0.78 ? q.kind : kinds[Math.floor(r() * kinds.length)];
-    if (free(x, z, kind === 'tree' || kind === 'cactus' || kind === 'pillar' ? 3.4 : 4.4)) place(kind, x, z);
+    if (!built(x, z, 0.5) && free(x, z, kind === 'tree' || kind === 'cactus' || kind === 'pillar' ? 3.4 : 4.4)) cover(kind, x, z);
   }
   for (let tries = 0; obstacles.length - start < COVER_COUNT && tries < 6000; tries++) {
     const x = (r() - 0.5) * (halfX * 2 - 8);
     const z = (r() - 0.5) * (halfZ * 2 - 8);
-    if (free(x, z, 6.5)) place(kinds[Math.floor(r() * kinds.length)], x, z);
+    if (!built(x, z, 0.5) && free(x, z, 6.5)) cover(kinds[Math.floor(r() * kinds.length)], x, z);
   }
-  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, obstacles, spawns, points, stations: [] };
+  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, place: place ?? undefined, contract: contract.id, obstacles, spawns, points, stations: [] };
 }

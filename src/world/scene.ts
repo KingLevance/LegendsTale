@@ -8,9 +8,13 @@ import { HUB_LANE, SEA_LEVEL } from './arena';
 import type { Arena, Crater } from './arena';
 import { warmFx } from './fxkit';
 import { playSfx, SfxId } from '../audio/sound';
+import { Backdrop } from './backdrop';
+import { Life } from './life';
+import { Scenery } from './scenery';
+import { Grass, GROUNDS, GroundMap, groundPaint, waterPaint } from './terrain';
 import { CloudDeck, DECK_REACH, Mist } from './mist';
 import type { ModelName } from './models';
-import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, PALETTES, part, Rig, soldierRig, paint, wizardRig } from './art';
+import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, paletteOf, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
 import { CAMERA_DISTANCE } from './input';
 import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel, twistOf } from './characters';
@@ -579,6 +583,14 @@ export class WorldScene {
       burnt each corner of it is, and the grass and stones strewn over it. */
   private land: { geo: THREE.BufferGeometry; base: Float32Array; burn: Float32Array; burnt: THREE.Color; earth: string } | null = null;
   private dressing: THREE.Group | null = null;
+  /** What stands on the field, its grass, its horizon, and what lives there (see scenery.ts, terrain.ts, life.ts). */
+  private scenery: Scenery | null = null;
+  private map: GroundMap | null = null;
+  private grass: Grass | null = null;
+  private life: Life | null = null;
+  private backdrop: Backdrop | null = null;
+  private misty = MIST;
+  private seaClock = { value: 0 };
   private bolts = new Bolts();
   private lastEffect = 0;
   /** What was so last frame, for the sounds that mark a change (a portal opening, a special move beginning...). */
@@ -597,6 +609,7 @@ export class WorldScene {
     mote: new THREE.OctahedronGeometry(0.34, 0),
     bar: new THREE.PlaneGeometry(1, 0.13),
   };
+  private stoneMat = paint('#8f877b');
   private rockMat = paint('#5a3a2e', { emissive: '#ff4a10', emissiveIntensity: 0.55 });
   private barBack = glow('#1c1c28', 0.7);
   private barMats = [glow('#5fe07a'), glow('#ff5a4a')];
@@ -635,7 +648,7 @@ export class WorldScene {
   constructor(sim: Sim, look: Look, width: number, height: number) {
     const arena = sim.arena;
     this.contract = sim.battle?.contract;
-    const pal = PALETTES[arena.biome];
+    const pal = paletteOf(arena);
     this.teamColors = [new THREE.Color(look.teams[0]), new THREE.Color(look.teams[1])];
     this.teamHue = [new THREE.Color('#2a5cff'), new THREE.Color('#ff2a1a')];
     const haze = new THREE.Color('#8b8f9a');
@@ -678,7 +691,7 @@ export class WorldScene {
     this.scene.add(this.buildGround(sim));
     if (pal.mist) {
       this.mist = new Mist(pal.mist.color);
-      this.mist.setDensity(MIST);
+      this.mist.setDensity((this.misty = pal.banks ?? MIST));
       this.scene.add(this.mist.group);
     }
     if (arena.kind === 'battle') {
@@ -715,7 +728,22 @@ export class WorldScene {
         this.scene.add(body.root);
       });
     } else {
-      const cover = buildObstacles(arena.obstacles, arena.heightAt, arena.biome, look.teams);
+      this.scenery = new Scenery(arena, look.teams);
+      // (What it has no model for, or all of it if the models never came, is drawn as simple shapes.)
+      const cover = buildObstacles(this.scenery.left, arena.heightAt, arena.biome, look.teams);
+      for (const [o, p] of this.scenery.parts) cover.parts.set(o, p);
+      for (const [o, c] of this.scenery.colors) cover.colors.set(o, c);
+      cover.wrecks = this.scenery.wrecks;
+      this.scene.add(this.scenery.group);
+      const ground = GROUNDS[arena.contract ?? ''];
+      if (ground && this.map && this.land) {
+        const land = this.land;
+        this.grass = new Grass(arena, this.map, ground, (x, z, out) => this.groundAt(arena, land, x, z, out));
+        this.scene.add(this.grass.mesh);
+      }
+      this.life = new Life(arena, this.particles);
+      this.backdrop = new Backdrop(arena.contract ?? '', arena.seed ?? 1, this.light.sky.material as THREE.ShaderMaterial, new THREE.Color(pal.mist?.color ?? pal.horizon));
+      this.scene.add(this.life.group, this.backdrop.group);
       this.rubble = new Rubble(cover, arena, this.particles);
       this.dressing = buildDressing(arena);
       this.scene.add(cover.group, this.rubble.group, this.dressing);
@@ -884,7 +912,7 @@ export class WorldScene {
 
   private buildGround(sim: Sim) {
     const arena = sim.arena;
-    const pal = PALETTES[arena.biome];
+    const pal = paletteOf(arena);
     const a = new THREE.Color(pal.groundA);
     const b = new THREE.Color(pal.groundB);
     const c = new THREE.Color();
@@ -908,8 +936,8 @@ export class WorldScene {
       const biome = arena.biome as Biome;
       const wide = grid.cols + 1;
       const count = wide * (grid.rows + 1);
-      const sand = new THREE.Color(SHORE[biome]);
-      const bank = new THREE.Color(BANK[biome]);
+      const sand = new THREE.Color(pal.shore ?? SHORE[biome]);
+      const bank = new THREE.Color(pal.bank ?? BANK[biome]);
       const road = new THREE.Color(ROAD[biome]);
       const way = [arena.spawns[0], ...arena.points, arena.spawns[1]];
       const at = new Float32Array(count * 3);
@@ -927,7 +955,7 @@ export class WorldScene {
           const t = 0.5 + 0.5 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.06 + x * 0.03);
           c.copy(a).lerp(b, t);
           // The way worn between the camps, by the banners.
-          if (inside) {
+          if (inside && !arena.place) {
             let near = 99;
             for (let w = 0; w + 1 < way.length; w++) {
               const ax = way[w].x;
@@ -943,7 +971,7 @@ export class WorldScene {
           const steep = Math.hypot(hAt(i + 1, j) - hAt(i - 1, j), hAt(i, j + 1) - hAt(i, j - 1)) / (2 * grid.cell);
           if (inside && steep > 0.2) c.lerp(bank, 0.8 * smooth01((steep - 0.2) / 0.28));
           // Down by the water (the sea's, or a pool's), a beach.
-          const wet = inside ? 0.75 : 1.6;
+          const wet = inside ? 0.62 : 1.6;
           if (y < wet) c.lerp(sand, Math.min(1, (wet - y) / (inside ? 0.6 : 1.2)));
           // Soft shade pooled round the foot of cover (a crown's width for trees) and in hollows, so things sit on
           // the ground rather than float over it.
@@ -973,15 +1001,18 @@ export class WorldScene {
       geo.setIndex(new THREE.BufferAttribute(index, 1));
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geo.computeVertexNormals();
-      this.land = { geo, base: colors.slice(), burn: new Float32Array(count), burnt: bank.clone().multiplyScalar(0.42), earth: BANK[biome] };
+      this.land = { geo, base: colors.slice(), burn: new Float32Array(count), burnt: bank.clone().multiplyScalar(0.42), earth: pal.bank ?? BANK[biome] };
+      geo.setAttribute('burn', new THREE.BufferAttribute(this.land.burn, 1));
     }
-    const ground = new THREE.Mesh(geo, paint('#ffffff', { vertexColors: true }));
+    const look = arena.kind === 'battle' ? GROUNDS[arena.contract ?? ''] : undefined;
+    if (look) this.map = new GroundMap(arena);
+    const ground = new THREE.Mesh(geo, look ? groundPaint(arena, this.map!, look) : paint('#ffffff', { vertexColors: true }));
     ground.receiveShadow = true;
     const group = new THREE.Group();
     group.add(ground);
     if (!arena.round) {
       // The sea, out to the horizon.
-      const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), new THREE.MeshPhongMaterial({ color: SEA[arena.biome as Biome], specular: '#ffffff', shininess: 120, transparent: true, opacity: 0.86 }));
+      const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), look ? waterPaint(arena, this.map!, look, this.seaClock) : new THREE.MeshPhongMaterial({ color: SEA[arena.biome as Biome], specular: '#ffffff', shininess: 120, transparent: true, opacity: 0.86 }));
       water.position.y = SEA_LEVEL;
       water.receiveShadow = true;
       this.water = water;
@@ -996,6 +1027,15 @@ export class WorldScene {
       });
     }
     return group;
+  }
+
+  /** The ground's own colour there; and how far it's been burnt bare (the answer). */
+  private groundAt(arena: Arena, land: { base: Float32Array; burn: Float32Array }, x: number, z: number, out: THREE.Color): number {
+    const g = arena.grid!;
+    const i = Math.min(g.cols, Math.max(0, Math.round((x - g.x0) / g.cell)));
+    const n = Math.min(g.rows, Math.max(0, Math.round((z - g.z0) / g.cell))) * (g.cols + 1) + i;
+    out.setRGB(land.base[n * 3], land.base[n * 3 + 1], land.base[n * 3 + 2]);
+    return land.burn[n];
   }
 
   private buildBanner(x: number, y: number, z: number): BannerView {
@@ -1084,6 +1124,10 @@ export class WorldScene {
       }
     }
     pos.needsUpdate = col.needsUpdate = nor.needsUpdate = true;
+    if (land.geo.attributes.burn) land.geo.attributes.burn.needsUpdate = true;
+    this.map?.survey(d.x, d.z, reach);
+    this.grass?.dig(d.x, d.z, reach);
+    this.scenery?.dig(d.x, d.z, d.r);
     // What grew there, and the stones that lay there, are gone.
     for (const im of (this.dressing?.children ?? []) as THREE.InstancedMesh[]) {
       const M = im.instanceMatrix.array as Float32Array;
@@ -1504,7 +1548,8 @@ export class WorldScene {
   update(sim: Sim, input: Input, aim: Unit | null, dt: number) {
     this.clock += dt;
     // The sea breathes.
-    if (this.water) this.water.position.y = SEA_LEVEL + Math.sin(this.clock * 0.7) * 0.07;
+    if (this.water) this.water.position.y = SEA_LEVEL + Math.sin(this.clock * 0.7) * (this.map ? 0.03 : 0.07);
+    this.seaClock.value = this.clock;
     const p = sim.player;
     const cam = this.camera;
     // A special move: what its script asked for this frame, and the moment it's over.
@@ -1767,6 +1812,12 @@ export class WorldScene {
         const t = this.clock;
         mesh.rotation.set(Math.sin(t * 9 + s.id) * 0.9, Math.atan2(s.vx, s.vz) + Math.sin(t * 6 + s.id * 2) * 0.6, t * 7 + s.id);
         halo.scale.setScalar(1);
+      } else if (s.wreck) {
+        // A stone from a catapult (or a cannon's ball), turning over as it comes.
+        mesh.material = this.stoneMat;
+        mesh.geometry = this.fx.rock;
+        mesh.scale.setScalar(s.size);
+        mesh.rotation.set(this.clock * 5 + s.id, this.clock * 3, 0);
       } else if (s.element === 'arrow') {
         mesh.material = this.shotMat(s.element);
         mesh.geometry = this.fx.arrow;
@@ -1811,12 +1862,16 @@ export class WorldScene {
     const cutGlows = this.stage.update(sim, cam, this.bolts, this.particles, dt, this.clock, this.shotProps);
     this.bolts.end();
     // (In a special move, whatever stands between the camera and what it's looking at steps aside.)
+    if (sim.battle) this.life?.update(dt, this.clock, sim, cam.position, this.size[1] / (2 * Math.tan((cam.fov * Math.PI) / 360)), this.stage.darkness().k);
     const dug = sim.arena.dug;
     if (dug?.length) {
       for (const d of dug) this.redig(sim.arena, d);
       dug.length = 0;
     }
     this.rubble?.update(dt, this.clock, cut ? { x: cut.shot.x, z: cut.shot.z } : p, (a) => (this.shake = Math.max(this.shake, a)), this.camera.position, !!cut);
+    this.scenery?.update(dt, cam.position.x, cam.position.z, p, 1 - this.quality * 0.1);
+    this.grass?.update(this.clock, cam.position, p, this.frameNo < 3);
+    if (this.grass) this.grass.mesh.visible = this.quality < 3;
     this.drawGates(sim, dt);
     this.particles.update(dt);
 
@@ -1846,6 +1901,7 @@ export class WorldScene {
     glows.push(...cutGlows);
     const night = this.stage.darkness();
     this.light.dim(night.k, night.tint);
+    this.backdrop?.update(night.k, !!sim.cut?.alone && sim.cut.dark > 0.5);
     this.light.update(dt, cut ? this.tmp2.set(cut.ax, cut.ay, cut.az) : this.introWeight > 0.5 ? this.introEye : this.focus, cam.position, glows);
     // The haze closes the view in (thinning as the camera goes up); nothing past it is drawn at all.
     // (Looking up from the ground at the portal, the mist parts enough to see it and you come out of it.)
@@ -2794,7 +2850,7 @@ export class WorldScene {
   setQuality(level: number) {
     this.quality = Math.max(0, Math.min(QUALITY.length - 1, Math.round(level)));
     this.fullAge = 0;
-    this.mist?.setDensity(MIST - this.quality * 0.15);
+    this.mist?.setDensity(this.misty * (1 - this.quality * 0.2));
   }
 
   /** Told how long each frame really took: when the phone can't keep up for a second or two, less is drawn (fewer
@@ -2864,6 +2920,8 @@ export class WorldScene {
     this.stage.dispose();
     this.light.dispose();
     this.rubble?.dispose();
+    this.scenery?.dispose();
+    this.map?.dispose();
     this.mist?.dispose();
     this.deck?.dispose();
     this.bolts.dispose();

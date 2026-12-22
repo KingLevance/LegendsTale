@@ -1,0 +1,495 @@
+/* What stands on a battlefield, drawn: the pieces of its plan (places.ts) and its scattered cover, from one file of
+   models (assets/models/p_places.glb, packed by scripts/pack-places.mjs). Each model is one instanced mesh, holding only
+   those of its copies that are near enough to be seen, so a village costs a few dozen draw calls and no more.
+   - Every map paints the same pieces its own way: snow on what faces up, sandstone for grey, its own leaves, and the
+     armies' colours on their roofs and flags.
+   - What stands between the camera and you thins out to a mesh of dots, and never shrinks or vanishes.
+   - The great things show through the mist from further off than the ground does, so they rise up out of it. */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Arena, Obstacle } from './arena';
+import { Cover, CoverPart, plastic, RIM_LIGHT } from './art';
+import { modelNow } from './models';
+
+/** How a map paints what stands on it. */
+interface Paint {
+  /** What takes the place of grey stone. */
+  stone?: string;
+  /** Leaves: one of these for each tree. */
+  leaves: string[];
+  /** How thick snow lies on what faces the sky (or sand, or ash: `lay`). */
+  snow?: number;
+  lay?: string;
+  /** Everything else, pushed this way a little. */
+  wash?: [string, number];
+}
+const PAINTS: Record<string, Paint> = {
+  border: { leaves: ['#5f9e3a', '#7bb044', '#4f8d3c', '#93b84a', '#c0a03c'] },
+  bog: { leaves: ['#6d7f45', '#7f8a4a', '#5a7050', '#8c8449'], stone: '#8b9484', snow: 0.4, lay: '#68793f', wash: ['#6f7a60', 0.2] },
+  dunes: { leaves: ['#6f9a3e', '#86a848'], stone: '#dba873', snow: 0.35, lay: '#efcb93', wash: ['#d9a46c', 0.14] },
+  crypt: { leaves: ['#a4522c', '#b8702f', '#8a4a34'], stone: '#a59fae', wash: ['#6a5f7c', 0.14] },
+  pass: { leaves: ['#3f7a5c', '#356b54', '#4c8763'], snow: 0.95, stone: '#97a3b4' },
+  nest: { leaves: ['#41705f', '#507a68'], snow: 0.9, stone: '#8c9cb2', wash: ['#6d86a8', 0.16] },
+  gate: { leaves: ['#9a5a30', '#84603a', '#7a6a44'], stone: '#9c938e', wash: ['#6b5148', 0.16] },
+  sundering: { leaves: ['#6a5a78', '#7a5f6a'], stone: '#8d8299', wash: ['#5b4a78', 0.22] },
+};
+const SKY_SNOW = '#f4f9ff';
+
+/** How much further than the ground the great things can be seen. */
+const CLEAR = 0.7;
+
+export const SCENERY_FADE = /* glsl */ `
+float lsDots( vec2 p ) {
+  vec2 q = floor( mod( p, 4.0 ) );
+  return fract( dot( q, vec2( 0.25, 0.5 ) ) + floor( q.y * 0.5 ) * 0.125 + mod( q.x + q.y, 2.0 ) * 0.3125 ) * 0.94 + 0.03;
+}`;
+
+function material(clear: boolean): THREE.MeshPhongMaterial {
+  const m = new THREE.MeshPhongMaterial({ color: '#ffffff', vertexColors: true, shininess: 12, specular: '#101010' });
+  plastic(m);
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uRim = RIM_LIGHT;
+    shader.vertexShader = 'attribute float aFade;\nvarying float vFade;\n' + shader.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>\n#ifdef USE_FOG\nvFogDepth *= ${clear ? CLEAR.toFixed(2) : '0.94'};\n#endif\nvFade = aFade;`);
+    shader.fragmentShader = `uniform vec3 uRim;\nvarying float vFade;\n${SCENERY_FADE}\n` + shader.fragmentShader
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif ( vFade > lsDots( gl_FragCoord.xy ) ) discard;')
+      .replace('#include <opaque_fragment>', `{
+  float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.5);
+  outgoingLight += uRim * rim;
+}
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => `legendstale-scenery-${clear}`;
+  return m;
+}
+
+/** One model's copies: all of them kept here, and the near ones handed to the graphics. */
+/** How near a thing has to be to cast a shadow. */
+const SHADOWS = 34;
+
+export class Herd {
+  readonly mesh: THREE.InstancedMesh;
+  /** (What rubble.ts asks for of whatever it moves: see CoverPart.) */
+  readonly instanceMatrix = { needsUpdate: false };
+  private all: Float32Array;
+  private tint: Float32Array;
+  private fades: Float32Array;
+  private slot: Int32Array;
+  private fadeAttr: THREE.InstancedBufferAttribute;
+  private homes: { x: number; z: number }[] = [];
+  /** How many are drawn, and of those (they come first) how many are near enough for their shadows to matter. */
+  private shown = 0;
+  private close = 0;
+
+  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, private n: number, private reach: number, shadows: boolean) {
+    this.mesh = new THREE.InstancedMesh(geo, mat, n);
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = shadows;
+    this.mesh.receiveShadow = true;
+    this.mesh.count = 0;
+    this.all = new Float32Array(n * 16);
+    this.tint = new Float32Array(n * 3).fill(1);
+    this.fades = new Float32Array(n);
+    this.slot = new Int32Array(n).fill(-1);
+    this.fadeAttr = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+    // (Only those close by cast a shadow: past that it can't be made out through the mist.)
+    this.mesh.onBeforeShadow = () => void (this.mesh.count = this.close);
+    this.mesh.onAfterShadow = () => void (this.mesh.count = this.shown);
+    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3);
+    geo.setAttribute('aFade', this.fadeAttr);
+  }
+
+  /** (Where it's judged near or far from, for good: it may topple, but it doesn't travel.) */
+  home(i: number, x: number, z: number) {
+    this.homes[i] = { x, z };
+  }
+
+  setMatrixAt(i: number, m: THREE.Matrix4) {
+    m.toArray(this.all, i * 16);
+    const s = this.slot[i];
+    if (s < 0) return;
+    m.toArray(this.mesh.instanceMatrix.array as Float32Array, s * 16);
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  setTint(i: number, c: THREE.Color) {
+    c.toArray(this.tint, i * 3);
+    const s = this.slot[i];
+    if (s < 0) return;
+    c.toArray(this.mesh.instanceColor!.array as Float32Array, s * 3);
+    this.mesh.instanceColor!.needsUpdate = true;
+  }
+
+  /** 0 solid .. 1 gone, by way of dots. */
+  setFade(i: number, k: number) {
+    if (this.fades[i] === k) return;
+    this.fades[i] = k;
+    const s = this.slot[i];
+    if (s < 0) return;
+    this.fadeAttr.array[s] = k;
+    this.fadeAttr.needsUpdate = true;
+  }
+
+  /** Choose which are near enough to draw. */
+  gather(x: number, z: number, k: number) {
+    const R = this.reach * k;
+    const M = this.mesh.instanceMatrix.array as Float32Array;
+    const C = this.mesh.instanceColor!.array as Float32Array;
+    let c = 0;
+    let same = true;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < this.n; i++) {
+        const h = this.homes[i];
+        const d = h ? (h.x - x) ** 2 + (h.z - z) ** 2 : 0;
+        const close = d < SHADOWS * SHADOWS && d < R * R;
+        if (pass === 0 ? !close : close) continue;
+        const to = d < R * R ? c++ : -1;
+        if (this.slot[i] !== to) same = false;
+        this.slot[i] = to;
+      }
+      if (pass === 0) this.close = c;
+    }
+    if (same && c === this.shown) return;
+    this.shown = c;
+    for (let i = 0; i < this.n; i++) {
+      const s = this.slot[i];
+      if (s < 0) continue;
+      for (let j = 0; j < 16; j++) M[s * 16 + j] = this.all[i * 16 + j];
+      for (let j = 0; j < 3; j++) C[s * 3 + j] = this.tint[i * 3 + j];
+      this.fadeAttr.array[s] = this.fades[i];
+    }
+    this.mesh.count = c;
+    this.mesh.visible = c > 0;
+    this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor!.needsUpdate = this.fadeAttr.needsUpdate = true;
+  }
+}
+
+const TMP = new THREE.Color();
+
+/** A model out of the file, painted for this map (and this army), or null if there's none of that name. */
+function painted(name: string, k: number, p: Paint, team: THREE.Color): { geo: THREE.BufferGeometry; colors: string[] } | null {
+  const raw = MADE[name]?.() ?? fromFile(name);
+  if (!raw) return null;
+  const pos = raw.getAttribute('position');
+  const nor = raw.getAttribute('normal');
+  const col = raw.getAttribute('color');
+  const n = pos.count;
+  const out = new Float32Array(n * 3);
+  const stone = p.stone ? new THREE.Color(p.stone) : null;
+  const snow = new THREE.Color(p.lay ?? SKY_SNOW);
+  const wash = p.wash ? new THREE.Color(p.wash[0]) : null;
+  const leaf = name.endsWith('.leaf');
+  const rock = /^(rock|crag|cairn|menhir)/.test(name);
+  const c = new THREE.Color();
+  const sum = new THREE.Color(0, 0, 0);
+  let mean = 0;
+  if (leaf) for (let i = 0; i < n; i++) mean += (0.3 * col.getX(i) + 0.6 * col.getY(i) + 0.1 * col.getZ(i)) / n;
+  const tree = new THREE.Color(p.leaves[0]);
+  for (let i = 0; i < n; i++) {
+    c.setRGB(col.getX(i), col.getY(i), col.getZ(i));
+    const lum = 0.3 * c.r + 0.6 * c.g + 0.1 * c.b;
+    const max = Math.max(c.r, c.g, c.b);
+    if (leaf) {
+      // (Each tree's own colour is put on it as it's placed; in the snow it's put on here, under the white.)
+      c.setScalar(Math.min(1.5, lum / (mean || 1)));
+      if (p.snow) c.multiply(tree);
+    } else if (col.itemSize === 4 && col.getW(i) < 0.5) {
+      c.copy(team).multiplyScalar(0.35 + 1.15 * max);
+    } else {
+      const sat = max > 0 ? (max - Math.min(c.r, c.g, c.b)) / max : 0;
+      if (stone && (sat < 0.42 || rock)) c.lerp(TMP.copy(stone).multiplyScalar(Math.min(1.5, 0.3 + lum * 2.1)), rock ? 0.9 : 0.75 * (1 - Math.max(0, sat - 0.25) / 0.17 * 0.6));
+      if (wash) c.lerp(TMP.copy(wash).multiplyScalar(0.4 + lum * 1.6), p.wash![1]);
+    }
+    const up = nor.getY(i);
+    if (p.snow) {
+      const s = Math.min(1, Math.max(0, (up - 0.42) / 0.3));
+      c.lerp(snow, s * p.snow);
+    }
+    // Darker toward its foot, as if the ground were close (it is).
+    const foot = Math.min(1, Math.max(0, (pos.getY(i) * k) / 1.6));
+    c.multiplyScalar(0.72 + 0.28 * foot * (2 - foot));
+    out.set([c.r, c.g, c.b], i * 3);
+    sum.r += c.r / n;
+    sum.g += c.g / n;
+    sum.b += c.b / n;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', pos);
+  geo.setAttribute('normal', nor);
+  geo.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  if (raw.index) geo.setIndex(raw.index);
+  if (leaf && !p.snow) sum.multiply(tree);
+  return { geo, colors: ['#' + sum.getHexString(), '#' + sum.clone().multiplyScalar(0.7).getHexString()] };
+}
+
+/** (The file keeps its corners as small whole numbers, scaled by the piece's own node: here they're made plain.) */
+const FILED = new Map<string, THREE.BufferGeometry | null>();
+function fromFile(name: string): THREE.BufferGeometry | null {
+  if (FILED.has(name)) return FILED.get(name)!;
+  const root = modelNow('places')?.scene;
+  // (three takes the dot out of a node's name.)
+  const mesh = root?.getObjectByName(name.replace('.', '')) as THREE.Mesh | undefined;
+  if (!root || !mesh?.geometry) {
+    if (root) FILED.set(name, null);
+    return null;
+  }
+  root.updateMatrixWorld(true);
+  const src = mesh.geometry;
+  const plain = (key: string, size: number) => {
+    const a = src.getAttribute(key);
+    const f = new Float32Array(a.count * size);
+    for (let i = 0; i < a.count; i++) {
+      f[i * size] = a.getX(i);
+      f[i * size + 1] = a.getY(i);
+      f[i * size + 2] = a.getZ(i);
+      if (size > 3) f[i * size + 3] = a.itemSize > 3 ? a.getW(i) : 1;
+    }
+    return new THREE.BufferAttribute(f, size);
+  };
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', plain('position', 3).applyMatrix4(mesh.matrixWorld));
+  geo.setAttribute('normal', plain('normal', 3));
+  geo.setAttribute('color', plain('color', 4));
+  if (src.index) geo.setIndex(src.index.clone());
+  FILED.set(name, geo);
+  return geo;
+}
+
+/** A shape in one colour (and lighter or darker with height). */
+function shade(geo: THREE.BufferGeometry, color: string, low = 1): THREE.BufferGeometry {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  g.deleteAttribute('uv');
+  g.computeVertexNormals();
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox!;
+  const c = new THREE.Color(color);
+  const pos = g.getAttribute('position');
+  const out = new Float32Array(pos.count * 4);
+  for (let i = 0; i < pos.count; i++) {
+    const k = low + (1 - low) * ((pos.getY(i) - min.y) / (max.y - min.y || 1));
+    out.set([c.r * k, c.g * k, c.b * k, 1], i * 4);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(out, 4));
+  return g;
+}
+
+/** The few pieces no pack has. */
+const made = new Map<string, THREE.BufferGeometry>();
+const once = (name: string, make: () => THREE.BufferGeometry) => () => {
+  if (!made.has(name)) made.set(name, make());
+  return made.get(name)!;
+};
+const MADE: Record<string, () => THREE.BufferGeometry> = {
+  // A date palm: a leaning, ringed trunk, and a crown of fronds that arch over and hang.
+  palm: once('palm', () => {
+    const bits: THREE.BufferGeometry[] = [];
+    const at = (k: number) => new THREE.Vector3(0.9 * k * k, 5.6 * k, 0);
+    for (let i = 0; i < 7; i++) {
+      const a = at(i / 7);
+      const b = at((i + 1) / 7);
+      const g = new THREE.CylinderGeometry(0.2 - i * 0.012, 0.27 - i * 0.016, a.distanceTo(b) * 1.04, 7);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+      g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, 0);
+      bits.push(shade(g, i % 2 ? '#8a6238' : '#7a5530', 0.8));
+    }
+    for (let i = 0; i < 3; i++) bits.push(shade(new THREE.SphereGeometry(0.2, 7, 5).translate(0.9 + Math.cos(i * 2.1) * 0.25, 5.35, Math.sin(i * 2.1) * 0.25), '#b0702a'));
+    return mergeGeometries(bits)!;
+  }),
+  'palm.leaf': once('palm.leaf', () => {
+    const bits: THREE.BufferGeometry[] = [];
+    for (let f = 0; f < 10; f++) {
+      const turn = (f / 10) * Math.PI * 2 + (f % 2) * 0.2;
+      const up = f % 2 ? 0.9 : 0.35;
+      const P: number[] = [];
+      const rib = (k: number) => [2.9 * k * (1 - 0.18 * k), up * 1.5 * k - 2.5 * k * k, 0.42 * Math.sin(Math.PI * Math.min(1, k * 0.86 + 0.1))];
+      for (let i = 0; i < 6; i++) {
+        const [x0, y0, w0] = rib(i / 6);
+        const [x1, y1, w1] = i === 5 ? [2.45, up * 1.5 - 2.6, 0] : rib((i + 1) / 6);
+        for (const s of [-1, 1]) {
+          const quad = [x0, y0, 0, x1, y1, 0, x1, y1 - w1 * 0.45, w1 * s, x0, y0, 0, x1, y1 - w1 * 0.45, w1 * s, x0, y0 - w0 * 0.45, w0 * s];
+          P.push(...quad);
+          for (let q = 0; q < 18; q += 9) P.push(...quad.slice(q + 6, q + 9), ...quad.slice(q + 3, q + 6), ...quad.slice(q, q + 3)); // (its underside)
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((P.length / 3) * 2), 2));
+      bits.push(shade(g.rotateY(turn).translate(0.9, 5.6, 0), '#7aa84a', 0.6));
+    }
+    return mergeGeometries(bits)!;
+  }),
+  // A needle of stone, its tip gilded, bands cut round it.
+  obelisk: once('obelisk', () => {
+    const box = (r0: number, r1: number, h: number, y: number, c: string, low = 1) => shade(new THREE.CylinderGeometry(r1, r0, h, 4, 1).rotateY(Math.PI / 4).translate(0, y + h / 2, 0), c, low);
+    return mergeGeometries([box(0.82, 0.78, 0.3, 0, '#8a8680'), box(0.62, 0.58, 0.2, 0.3, '#77736c'), box(0.5, 0.33, 2.5, 0.5, '#a5a098', 0.8), box(0.47, 0.46, 0.08, 1.2, '#6d6961'), box(0.41, 0.405, 0.08, 2.1, '#6d6961'), box(0.34, 0.0, 0.5, 3, '#e8b23c')])!;
+  }),
+  // A sheep's worth of nothing: an arch's feet are drawn by the arch.
+  archfoot: once('archfoot', () => shade(new THREE.BoxGeometry(0.01, 0.01, 0.01), '#808080')),
+};
+
+/** What a kind of cover is drawn as when no plan says: its model, and how wide that is, in its own units. */
+const STAND_IN: Partial<Record<Obstacle['kind'], [string, number][]>> = {
+  crag: [['crag', 0.86], ['cragB', 0.86], ['cragC', 0.88]],
+  tent: [['yurt', 0.72]],
+  wall: [['wallslope', 2], ['wallbroken', 2]],
+  pillar: [['column', 0.75]],
+};
+/** What's left where a building or a wall came down. */
+const WRECK: Partial<Record<Obstacle['kind'], [string, number]>> = { building: ['ruin', 0.72], rampart: ['rubble', 1.9] };
+
+/** Lightly built and low things needn't be drawn as far off as a church. */
+const reachOf = (h: number) => (h > 5 ? 84 : h > 2.2 ? 66 : h > 1 ? 50 : 36);
+
+export class Scenery implements Cover {
+  readonly group = new THREE.Group();
+  readonly parts = new Map<Obstacle, CoverPart[]>();
+  readonly colors = new Map<Obstacle, string[]>();
+  readonly wrecks = new Map<Obstacle, CoverPart>();
+  /** What of the field's cover this has no model for (it's drawn as it always was: see buildObstacles). */
+  readonly left: Obstacle[] = [];
+  private herds: Herd[] = [];
+  private mats = [material(false), material(true)];
+  private at = { x: 1e9, z: 1e9 };
+  private sails: { part: CoverPart; o: Obstacle; spin: number }[] = [];
+  private decor: { herd: Herd; i: number; x: number; z: number; r: number; big: number; fade: number }[] = [];
+  private m = new THREE.Matrix4();
+  private m2 = new THREE.Matrix4();
+
+  constructor(arena: Arena, teams: [string, string]) {
+    const p = PAINTS[arena.contract ?? 'border'] ?? PAINTS.border;
+    const grey = new THREE.Color('#9b8f82');
+    const team = teams.map((t) => new THREE.Color(t).lerp(grey, 0.12));
+    interface Want {
+      o?: Obstacle;
+      m: THREE.Matrix4;
+      part: 'whole' | 'wreck' | 'sails' | 'decor';
+      x: number;
+      z: number;
+      r: number;
+      h: number;
+    }
+    const wants = new Map<string, { name: string; side: number; k: number; list: Want[] }>();
+    const ask = (name: string, side: number, k: number, w: Want) => {
+      const key = `${name}|${side}`;
+      const e = wants.get(key) ?? { name, side, k, list: [] };
+      e.list.push(w);
+      wants.set(key, e);
+    };
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const stand = (x: number, y: number, z: number, rot: number, s: number, sy = s) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, rot), new THREE.Vector3(s, sy, s));
+    let pick = 0;
+    for (const o of arena.obstacles) {
+      if (o.of) continue;
+      let name = o.model;
+      let k = (o.k ?? 1) * o.s;
+      if (!name) {
+        const of = STAND_IN[o.kind];
+        if (of) {
+          const [n, half] = of[pick++ % of.length];
+          name = n;
+          k = o.r / half;
+          if (o.kind === 'wall') k = (o.s * 1.9) / half;
+        }
+      }
+      if (!name || !(MADE[name] ?? fromFile(name))) {
+        this.left.push(o);
+        continue;
+      }
+      // It stands on the lowest ground under it, so that on a slope none of it hangs in the air.
+      let g = arena.heightAt(o.x, o.z);
+      if (o.kind !== 'tree') {
+        const e = o.r * 0.85;
+        for (const [a, b] of [[e, 0], [-e, 0], [0, e], [0, -e]]) g = Math.min(g, arena.heightAt(o.x + a, o.z + b));
+        for (const m of o.parts ?? []) g = Math.min(g, arena.heightAt(m.x, m.z));
+        g = Math.max(g, arena.heightAt(o.x, o.z) - o.h * 0.25);
+      }
+      const sink = o.kind === 'crag' || o.kind === 'rock' ? 0.12 * o.h : 0.05;
+      const side = o.side ?? (o.kind === 'tent' ? 0 : -1);
+      const w = (part: Want['part'], m: THREE.Matrix4): Want => ({ o, m, part, x: o.x, z: o.z, r: o.r, h: o.h });
+      ask(name, side, k, w('whole', stand(o.x, g - sink, o.z, o.rot, k)));
+      if (MADE[`${name}.leaf`] || fromFile(`${name}.leaf`)) ask(`${name}.leaf`, side, k, w('whole', stand(o.x, g - sink, o.z, o.rot, k)));
+      if (name === 'windmill') ask('sails', side, k, w('sails', stand(o.x, g - sink, o.z, o.rot, k).multiply(this.m.makeTranslation(0, 0.96, 0.385))));
+      const wreck = WRECK[o.kind];
+      if (wreck) ask(wreck[0], -1, o.r / wreck[1], w('wreck', stand(o.x, g - 0.1, o.z, o.rot, (o.r / wreck[1]) * (o.kind === 'rampart' ? 1.5 : 1), (o.r / wreck[1]) * (o.kind === 'rampart' ? 0.55 : 0.85))));
+    }
+    for (const d of arena.place?.decor ?? []) {
+      const g = d.level ? 0 : arena.heightAt(d.x, d.z);
+      if (!d.level && g < 0.02) continue;
+      ask(d.m, d.side ?? -1, d.s, { m: stand(d.x, g + (d.y ?? 0), d.z, d.rot, d.s), part: 'decor', x: d.x, z: d.z, r: 1, h: 1 });
+    }
+    const c = new THREE.Color();
+    for (const { name, side, k, list } of wants.values()) {
+      const made = painted(name, k, p, team[side < 0 ? 0 : side]);
+      if (!made) continue;
+      made.geo.computeBoundingBox();
+      const tall = made.geo.boundingBox!.max.y * k;
+      const great = tall > 5 && !name.startsWith('tree');
+      const herd = new Herd(made.geo, this.mats[great ? 1 : 0], list.length, reachOf(tall), tall > 1.1);
+      const leaf = name.endsWith('.leaf');
+      list.forEach((w, i) => {
+        const part: CoverPart = { mesh: herd, index: i, base: w.m };
+        herd.home(i, w.x, w.z);
+        herd.setMatrixAt(i, w.part === 'wreck' ? this.m.makeScale(0, 0, 0) : w.m);
+        // (No two quite alike.)
+        const odd = Math.abs(Math.sin(w.x * 12.9898 + w.z * 78.233) * 43758.5453) % 1;
+        c.setScalar(0.9 + 0.2 * odd);
+        if (leaf && !p.snow) c.multiply(TMP.set(p.leaves[Math.floor(odd * 97) % p.leaves.length]));
+        herd.setTint(i, c);
+        if (w.part === 'wreck') this.wrecks.set(w.o!, part);
+        else if (w.part === 'decor') {
+          // (How wide it stands, if it's tall enough to be in the camera's way.)
+          const geo = herd.mesh.geometry;
+          if (!geo.boundingBox) geo.computeBoundingBox();
+          const box = geo.boundingBox!;
+          const s = w.m.getMaxScaleOnAxis();
+          this.decor.push({ herd, i, x: w.x, z: w.z, r: w.r, big: box.max.y * s > 1.3 ? (Math.max(box.max.x, box.max.z) * s + 0.6) : 0, fade: 0 });
+        }
+        else {
+          this.parts.set(w.o!, [...(this.parts.get(w.o!) ?? []), part]);
+          this.colors.set(w.o!, [...(this.colors.get(w.o!) ?? []), ...(leaf ? [made.colors[0]] : made.colors)]);
+          if (w.part === 'sails') this.sails.push({ part, o: w.o!, spin: 0 });
+        }
+      });
+      this.herds.push(herd);
+      this.group.add(herd.mesh);
+    }
+  }
+
+  /** `look`: how much of the usual reach to draw to (less when the phone is struggling). */
+  /** (x, z) is the camera, and `to` what it's looking at. */
+  update(dt: number, x: number, z: number, to: { x: number; z: number }, look = 1) {
+    // What's lying about thins out when it's between the two (as standing cover does: see rubble.ts).
+    const ex = to.x - x;
+    const ez = to.z - z;
+    const el = Math.hypot(ex, ez) || 1;
+    for (const d of this.decor) {
+      if (!d.big) continue;
+      const ox = d.x - x;
+      const oz = d.z - z;
+      const along = (ox * ex + oz * ez) / el;
+      const near = along > -d.big && along < el + d.big * 0.5 && Math.abs(ox * ez - oz * ex) / el < d.big;
+      if (!near && !d.fade) continue;
+      d.fade += ((near ? 0.86 : 0) - d.fade) * Math.min(1, dt * 10);
+      if (!near && d.fade < 0.01) d.fade = 0;
+      d.herd.setFade(d.i, d.fade);
+    }
+    if (Math.hypot(x - this.at.x, z - this.at.z) > 3) {
+      this.at = { x, z };
+      for (const h of this.herds) h.gather(x, z, look);
+    }
+    for (const s of this.sails) {
+      if (s.o.broken || (s.o.x - x) ** 2 + (s.o.z - z) ** 2 > 7200) continue;
+      s.spin += dt * 0.7;
+      s.part.mesh.setMatrixAt(s.part.index, this.m.copy(s.part.base).multiply(this.m2.makeRotationZ(s.spin)));
+    }
+  }
+
+  /** The ground has been blown out from under whatever lay here. */
+  dig(x: number, z: number, r: number) {
+    for (const d of this.decor) if (Math.hypot(d.x - x, d.z - z) < r + d.r * 0.5) d.herd.setMatrixAt(d.i, this.m.makeScale(0, 0, 0));
+  }
+
+  dispose() {
+    this.mats.forEach((m) => m.dispose());
+  }
+}

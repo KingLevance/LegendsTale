@@ -29,6 +29,8 @@ export const MODEL_FILES = {
   anims: require('../../assets/models/anims.glb'),
   // The weapons the hero carries (KayKit Fantasy Weapons Bits): one named piece each.
   weapons: require('../../assets/models/w_weapons.glb'),
+  // What stands on the battlefields (see scenery.ts): buildings, walls, trees, graves, one named piece each.
+  places: require('../../assets/models/p_places.glb'),
   // The great summons, modelled whole (see meshy.ts): loaded in the background, after everything else.
   mColossus: require('../../assets/models/m_colossus.glb'),
   mStormdrake: require('../../assets/models/m_stormdrake.glb'),
