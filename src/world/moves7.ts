@@ -926,18 +926,16 @@ function riftrend() {
     if (on(R10)) fling(v, v.hx, v.hz, 0, 1, 0);
   });
   // Back: the world tears in round them; a rip beside them, shutting to a line.
-  if (t > R9 && t < R10) {
-    const pr = prop(3, 'tear', px + sx * 3, g + 1.8, pz + cz * 3, 30 * (1 - 0.85 * easeIn(seg(R9, R10))), 1, BLOOD);
-    pr.h = 1;
-    pr.k = 0.2;
-    pr.m = 1;
-  } else if (t >= R10 && t < c.dur - 0.2) {
+  // (The long rip the world came back through, 30 wide and seen edge-on, was only ever a flat red bar across the
+  // horizon: the return is a flash now, and the small rip beside them that shuts to a line.)
+  if (t >= R10 && t < c.dur - 0.2) {
     const pr = prop(3, 'tear', px + qx * 1.8 + sx * 0.6, g + 1.5, pz + qz * 1.8 + cz * 0.6, 3.6, 1 - seg(R11 + 0.6, R11 + 0.9), BLOOD);
     pr.h = 0.9 * (1 - easeIn(seg(R10 + 0.2, R11 + 0.3)));
     pr.k = 0.5;
     pr.m = 0.9 * (1 - seg(R10, R11));
   }
   if (on(R9)) {
+    flash(0.7);
     wham(0.8, BLOOD_CORE);
     sound('portal_open', px, pz, 120, 1);
   }
