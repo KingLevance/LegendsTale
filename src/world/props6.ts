@@ -2,11 +2,12 @@
 // light behind the last one. See cutaway.ts for what each kind's numbers mean.
 
 import * as THREE from 'three';
+import { murk, wire } from './current';
 import type { PropKind } from './cutaway';
 import type { Look } from './props2';
 import { slash } from './slash';
 
-const NOISE = `
+export const NOISE = `
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float noise(vec2 p, float wrap) {
   vec2 i = floor(p), f = fract(p);
@@ -14,7 +15,7 @@ float noise(vec2 p, float wrap) {
   float x0 = mod(i.x, wrap), x1 = mod(i.x + 1.0, wrap);
   return mix(mix(hash(vec2(x0, i.y)), hash(vec2(x1, i.y)), f.x), mix(hash(vec2(x0, i.y + 1.0)), hash(vec2(x1, i.y + 1.0)), f.x), f.y);
 }`;
-const VERT = `
+export const VERT = `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
@@ -22,6 +23,8 @@ export function lookFor6(kind: PropKind): Look | null {
   if (kind === 'gale') return gale();
   if (kind === 'sunburst') return sunburst();
   if (kind === 'slash') return slash();
+  if (kind === 'wire') return wire();
+  if (kind === 'murk') return murk();
   return null;
 }
 

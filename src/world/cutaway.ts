@@ -142,7 +142,13 @@ export type PropKind =
   // edge tipped up by `m`.
   | 'slash'
   // A wall of burning light filling the picture behind (x,y,z), rays streaming out from a white sun there.
-  | 'sunburst';
+  | 'sunburst'
+  // (current.ts.) Lightning running straight from (x,y,z) to (tx,ty,tz), `r` from its line to the edge of its glow.
+  // `h`: 1 a comet with its head at the far end, 0 the same all along; `k`: how solid it is (0 fine strands, 1 a bolt);
+  // `m`: how far the strands stray; `nx`: any number, to tell one from the next.
+  | 'wire'
+  // The dark of nowhere, filling the picture behind (x,y,z), `color` at the top of it; `k`: streaks of light down it.
+  | 'murk';
 
 /** Whose props are being drawn: which way they face, and what drawing them tells the script back. */
 export interface PropOwner {

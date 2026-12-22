@@ -17,6 +17,7 @@ import './moves7';
 import './spellcuts3';
 import './spellcuts4';
 import './spellcuts5';
+import './fangs';
 import './palms';
 import './spellcuts6';
 import './spells';

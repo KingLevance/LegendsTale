@@ -617,6 +617,7 @@ export class WorldScene {
   private camDistance = CAMERA_DISTANCE;
   private size: [number, number] = [1, 1];
   private shift = 0;
+  private turned = new THREE.Vector3();
   private tmp = new THREE.Vector3();
   private tmp2 = new THREE.Vector3();
   /** Special moves: their cutaways, shown. */
@@ -1866,9 +1867,11 @@ export class WorldScene {
     this.mist?.update(dt, this.focus, cam.position, cam.quaternion, sim.arena.heightAt, night.k, this.clock);
 
     // --- Coins and motes left on the field.
+    // (Nor banners nor coins, while a move has taken them somewhere dark apart from the battle.)
+    const apart = !!sim.cut?.alone && sim.cut.dark > 0.5;
     this.pickups.forEach((mesh, i) => {
       const k = sim.pickups[i];
-      mesh.visible = !!k && (k.life > 4 || Math.sin(this.clock * 14) > 0); // blink before vanishing
+      mesh.visible = !!k && !apart && (k.life > 4 || Math.sin(this.clock * 14) > 0); // blink before vanishing
       if (!k) return;
       mesh.geometry = k.kind === 'gold' ? this.fx.coin : this.fx.mote;
       mesh.material = this.pickupMats[k.kind];
@@ -1881,6 +1884,7 @@ export class WorldScene {
     this.banners.forEach((b, i) => {
       const pt = pts[i];
       if (!pt) return;
+      b.group.visible = !apart;
       const side = pt.progress >= 0 ? this.teamColors[0] : this.teamColors[1];
       b.mat.color.copy(NEUTRAL).lerp(side, Math.abs(pt.progress));
       b.ringMat.color.copy(b.mat.color);
@@ -1926,14 +1930,13 @@ export class WorldScene {
     const dive = tr?.kind === 'drop' && tr.t > 0.3 ? Math.min(1, Math.max(0, (height - 5) / 5)) * Math.min(1, Math.max(0, (ttg - 0.35) / 0.3)) * (1.3 - 1.1 * this.spinView) : 0;
     if (tr?.kind === 'drop') h.root.rotation.x += (dive - h.root.rotation.x) * Math.min(1, 14 * dt);
     else h.root.rotation.x = 0;
+    const off = this.turned.set(0, 0, 0); // (how far turning them over has moved where they're drawn from)
     if (cut && (cut.tilt || cut.roll)) {
       // In a special move the script may turn them head over heels: about their middle, not their feet.
       const mid = cut.ph * 0.5;
       h.root.rotation.set(cut.tilt, p.yaw, cut.roll, 'YXZ');
       this.tmp.set(0, mid, 0).applyEuler(h.root.rotation);
-      h.root.position.x -= this.tmp.x;
-      h.root.position.y += mid - this.tmp.y;
-      h.root.position.z -= this.tmp.z;
+      h.root.position.add(off.set(-this.tmp.x, mid - this.tmp.y, -this.tmp.z));
     } else if (h.root.rotation.order !== 'XYZ') h.root.rotation.set(0, hs.yaw, 0, 'XYZ');
     if (tr?.kind !== 'drop') hs.slam = false;
     const down = p.down > 0;
@@ -1986,14 +1989,14 @@ export class WorldScene {
         // (For a script that puts something in their hand: where that is now.)
         const slot = h.root.getObjectByName('handslotr');
         if (slot) {
-          slot.getWorldPosition(this.tmp).sub(h.root.position);
+          slot.getWorldPosition(this.tmp).sub(h.root.position).add(off);
           cut.hand = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
         }
       }
       if (ch.blade) {
         this.drawBlade(p, ch, dt, Math.max(cut?.blaze ?? 0, p.slices > 0 ? 0.35 + 0.45 * Math.min(1, p.slices / 12) : 0));
         if (cut) {
-          ch.blade.localToWorld(this.tmp.set(0, BLADE_LENGTH, 0)).sub(h.root.position);
+          ch.blade.localToWorld(this.tmp.set(0, BLADE_LENGTH, 0)).sub(h.root.position).add(off);
           cut.tip = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
         }
         // Souls in it: they burn along the blade, and pale wisps of them get loose and are drawn back.
