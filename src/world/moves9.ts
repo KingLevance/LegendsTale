@@ -393,7 +393,7 @@ defineMove('fetters', "Heaven's Fetters", fetters, FT.end, 18, 8.5);
 setBlast('fetters', 15);
 
 /** Earth thrown up where something goes in or comes out. */
-function dust(x: number, z: number, size: number, many: number) {
+export function dust(x: number, z: number, size: number, many: number) {
   const y = ground(x, z);
   for (let i = 0; i < many; i++) {
     const a = (i / many) * TAU + rnd(i, size);

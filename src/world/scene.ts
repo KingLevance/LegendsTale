@@ -2107,7 +2107,8 @@ export class WorldScene {
     const b = this.book!;
     const p = sim.player;
     const hs = this.heroState;
-    b.group.visible = this.hero.root.visible && p.down === 0;
+    // (In a move that puts the book in your hand, or makes something else of it, it isn't at your shoulder too.)
+    b.group.visible = this.hero.root.visible && p.down === 0 && !sim.cut?.bare;
     const fx = Math.sin(p.yaw);
     const fz = Math.cos(p.yaw);
     const lx = Math.cos(p.yaw);
@@ -2481,13 +2482,14 @@ export class WorldScene {
     const warn = u.state === 'windup' && u.team === 1 && (u.target === 'player' || u.def.kind === 'boss');
     for (const m of body.flash) {
       if (caught?.iced) m.emissive.set('#7fdcff');
+      else if (caught?.silver) m.emissive.set('#b4cdf5');
       else if (u.flash > 0) m.emissive.set('#ffffff');
       else if (warn) m.emissive.set('#ff8a00');
       else if (u.slow > 0) m.emissive.set('#3aa8ff');
       else if (u.burn > 0) m.emissive.set('#ff5a10');
       else m.emissive.copy(this.teamHue[u.team]); // (a wash of its side's colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
-      m.emissiveIntensity = caught?.iced ? 0.8 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.slow > 0 || u.burn > 0 ? 0.3 : TEAM_HUE;
+      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.slow > 0 || u.burn > 0 ? 0.3 : TEAM_HUE;
     }
     // Burning and frozen foes show it.
     if (dt > 0 && dist < 40) {

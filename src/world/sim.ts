@@ -15,6 +15,7 @@ import './moves5';
 import './moves6';
 import './moves8';
 import './moves9';
+import './moves10';
 import './moves7';
 import './spellcuts3';
 import './spellcuts4';
@@ -1302,6 +1303,9 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       u.air = Math.max(u.y - sim.arena.heightAt(u.x, u.z), 0.01);
     },
     ground: (x, z) => sim.arena.heightAt(x, z),
+    crush(x, z, R) {
+      for (const o of sim.arena.obstacles) if (Math.hypot(o.x - x, o.z - z) < R + o.r * 0.5) damageObstacle(sim, o, Infinity, x, z);
+    },
     dig: (x, z, r) => dig(sim, x, z, r),
     blast: (x, y, z, r, damage, toss = 0, flat = false, inner = 0) => burst(sim, 0, true, x, y, z, r, damage, el, stats, { show: false, toss, flat, inner }),
     shoot(from, to, speed, damage, radius, size, o = {}) {
@@ -3634,6 +3638,9 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
       u.air = Math.max(u.y - sim.arena.heightAt(u.x, u.z), 0.01);
     },
     ground: (x, z) => sim.arena.heightAt(x, z),
+    crush(x, z, R) {
+      for (const o of sim.arena.obstacles) if (Math.hypot(o.x - x, o.z - z) < R + o.r * 0.5) damageObstacle(sim, o, Infinity, x, z);
+    },
     dig(x, z, r) {
       // A special move's finishing blow goes half as wide again, and takes more than the ground: everyone near who
       // wasn't its mark is thrown clear of it and hurt, cover comes down, and the move and those it holds stand on the

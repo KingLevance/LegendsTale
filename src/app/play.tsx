@@ -57,7 +57,11 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const [wardrobe, setWardrobe] = useState(false);
   const enter = (mode: Mode) => ({ id: Date.now() + Math.random(), runtime: new WorldRuntime(mode, state, dispatch, setPanel) });
   // One world at a time. If the last contract's pay slip is still waiting (the app was closed on it), it shows in Magacia.
-  const [world, setWorld] = useState(() => enter({ kind: 'hub' }));
+  // (Automated browser tests can ask to begin on a battlefield instead.)
+  const [world, setWorld] = useState(() => {
+    const hook = globalThis as { __LEGENDSTALE_TEST__?: boolean; __MODE?: Mode };
+    return enter((hook.__LEGENDSTALE_TEST__ && hook.__MODE) || { kind: 'hub' });
+  });
   const { runtime } = world;
   const [hud, setHud] = useState(() => runtime.hud());
   const mode = runtime.mode;

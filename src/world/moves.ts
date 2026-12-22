@@ -76,7 +76,7 @@ export const MOVE_OF: Record<Exclude<WeaponKind, 'staff'> | Element, string> = {
   wind: 'verdict',
   shadow: 'collapse',
   light: 'collapse',
-  grimoire: 'pages',
+  grimoire: 'fullstop',
   sword: 'severance',
   chains: 'fetters',
   scythe: 'harvest',
@@ -648,103 +648,7 @@ function collapse() {
 }
 defineMove('collapse', 'Void Collapse', collapse, 3.7, 16, 6.5);
 
-// ---------------------------------------------------------------------------------------------------------------------
-// Grimoire: Thousand Pages.
-
-/**
- * Thousand Pages. The book opens in the air before its reader and empties: a storm of pages round the foe, every one
- * an edge, lifting them, cutting and cutting. Over them the book swells, opens wide, and claps shut on them.
- */
-function pages() {
-  const c = st.c;
-  const t = st.t;
-  const g = gy();
-  const T1 = 0.6; // the pages are out
-  const T2 = 2.05; // the book over them
-  const T3 = 2.55; // it shuts
-  const n = c.victims.length;
-  dusk(0.75, T3 + 0.4, 0.4);
-  stand(c.px, c.pz);
-  if (on(0)) act('Spellcasting', T1 + 0.2, true);
-  if (on(T1)) act('Spellcast_Long', T2 - T1, true);
-  if (on(T2)) act('Spellcast_Raise', 0.5, true);
-  if (on(T3 - 0.1)) act('Spellcast_Shoot', 0.6, true);
-  blaze(seg(0, 0.3));
-
-  // The book, opening before the caster; then gone up over the foe, huge, and down.
-  if (t < T1 + 0.2) {
-    const k = easeOut(seg(0, T1));
-    const tb = prop(0, 'tome', X(0.9), up(0.6) + 0.3 * k, Z(0.9), 0.6 + 0.4 * k, 1);
-    tb.h = k;
-    if (on(0.2)) flare(X(0.9), up(0.6), Z(0.9), 2.4, 0.5);
-    beats(0.1, T1, 6, (i) => card({ tile: 'glint', x: X(0.9), y: up(0.7), z: Z(0.9), size: 0.5, life: 0.6, color: '#ffffff', hot: 1, vx: Math.sin(c.yaw + (rnd(i, 1) - 0.5)) * 9, vy: 1 + rnd(i, 2) * 2, vz: Math.cos(c.yaw + (rnd(i, 1) - 0.5)) * 9 }));
-  } else if (t >= T2 - 0.3 && t < T3 + 0.25) {
-    const open = t < T3 - 0.2 ? easeOut(seg(T2 - 0.3, T2 + 0.2)) : 1 - easeIn(seg(T3 - 0.2, T3));
-    // (Face down over them: its covers swing down round them as it shuts, the spine coming to rest above them.)
-    const y = t < T3 - 0.2 ? lerp(g + 13, g + 8.5, easeOut(seg(T2 - 0.3, T2 + 0.2))) : lerp(g + 8.5, g + 7.6, easeIn(seg(T3 - 0.2, T3)));
-    const tb = prop(0, 'tome', c.ax, y, c.az, lerp(2, 7, easeOut(seg(T2 - 0.3, T2 + 0.2))), 1 - seg(T3 + 0.05, T3 + 0.25));
-    tb.h = open;
-    tb.k = 1;
-    if (on(T2 - 0.3)) {
-      flare(c.ax, g + 10, c.az, 10, 0.5);
-      shake(0.3);
-    }
-    if (t >= T3 - 0.2 && t < T3) lines(0.8);
-  }
-  // The storm of pages round them, rising.
-  if (t >= T1 - 0.1 && t < T3) {
-    const k = seg(T1 - 0.1, T1 + 0.3);
-    const pg = prop(1, 'pages', c.ax, g, c.az, lerp(1, 4.2, easeOut(k)) * (1 - 0.6 * easeIn(seg(T2, T3))), 1);
-    pg.h = 2 + 3 * k;
-    pg.tx = t; // (how far round they've gone)
-  }
-  // Those caught, lifted into it and turned about.
-  if (t < T3) {
-    each((v, i) => {
-      const k = sm(seg(T1, T1 + 0.5));
-      aloft(v, i, k * (1.4 + (i % 3) * 0.5) - easeIn(seg(T3 - 0.2, T3)) * 1.4 * k, 0.2 * k);
-      v.spin = k * Math.sin(t * 3 + i) * 0.5;
-    });
-  }
-  // Cut and cut and cut.
-  beats(T1, T2, 16, (i) => {
-    const v = c.victims[i % Math.max(1, n)];
-    if (!v) return;
-    const y = midY(v);
-    slashAt(v.x, y, v.z, 2.6, rnd(i, 3) * Math.PI);
-    sparks(v.x, y, v.z, 5, 5, { life: 0.5, size: 0.35, color: '#fff7e6', fadeTo: c.color, gravity: 3, drag: 3 });
-    chip(v, 0.025);
-    if (i < n) actOn(v, 'Hit_A', 0.3);
-    shake(0.15);
-  }, 0.85);
-  if (t >= T1 && t < T2) slow(0.02);
-  if (t >= T2 && t < T3) slow(0);
-  if (on(T3)) {
-    wham(1.3, '#fff6e0');
-    boom(c.ax, g + 1, c.az, 7, c.color, '#2a2230');
-    shock(c.ax, c.az, 20, 0.5, 0, c.core);
-    shock(c.ax, c.az, 28, 0.8, 0.08, c.color, 'ring');
-    // Every page at once, thrown out.
-    for (let i = 0; i < 40; i++) {
-      const a = (i / 40) * Math.PI * 2 + rnd(i, 40);
-      const s = 7 + rnd(i, 41) * 9;
-      card({ tile: 'glint', x: c.ax, y: g + 1 + rnd(i, 42) * 2, z: c.az, size: 0.6 + rnd(i, 43) * 0.5, life: 0.9, color: i % 3 ? '#fff7e6' : c.color, hot: 1, vx: Math.sin(a) * s, vy: 1 + rnd(i, 44) * 5, vz: Math.cos(a) * s, spin: 6 });
-    }
-    sparks(c.ax, g + 1, c.az, 60, 14, { life: 1.3, size: 0.55, color: '#fffaf0', fadeTo: '#d8c8a8', gravity: 2, drag: 2.5, glow: false });
-    sparks(c.ax, g + 1, c.az, 60, 12, { life: 0.8, size: 0.3, color: c.core, fadeTo: c.color, drag: 2 });
-    light(c.ax, g + 2, c.az, 8, 40, 1.3, c.core);
-    blast(c.ax, c.az, 0.6, 6, 8, 0.1);
-    crater(c.ax, c.az, 7.5);
-  }
-  if (t >= T3) slow(lerp(0.12, 0.55, seg(T3 + 0.3, c.dur)));
-
-  // The book opening, over the caster's shoulder; round the storm of pages; up at the book over them; and the clap.
-  if (t < T1) shoulder(1.2, 3.3, 0.85, X(0.9), up(0.6), Z(0.9), 0, 0.04);
-  else if (t < T2 - 0.3) cam(c.ax, g + 2, c.az, 0.6 + 1.6 * seg(T1, T2), lerp(9.5, 7.5, seg(T1, T2)), 0.15, 6, 0.06 * Math.sin(t * 1.5));
-  else if (t < T3) camAt(AX(-8, 7), g + 3.5, AZ(-8, 7), c.ax, g + 4.5, c.az, 10, -0.05);
-  else cam(c.ax, g + 1.5, c.az, Math.PI * 0.5 + 0.4, lerp(11, 16, easeOut(seg(T3, c.dur))), 0.2, 8, -0.04);
-}
-defineMove('pages', 'Thousand Pages', pages, 3.8, 16, 6.5);
+// The grimoires' (one to each book) are in moves10.ts.
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Mana sword: Mana Severance.

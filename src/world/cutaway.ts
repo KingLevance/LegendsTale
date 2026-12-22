@@ -190,6 +190,32 @@ export type PropKind =
   | 'papers'
   // The great seal: `r` out, `k` of it written, its rings turned by `m`. `h` 1: on the ground; 0: hung facing (nx,ny,nz).
   | 'mandala'
+  // (props10.ts.) A grimoire: its spine at (x,y,z), the head of its pages toward (tx,ty,tz), its open face to
+  // (nx,ny,nz); `r` tall, open by `h` (0..1), its ink alight by `k`. `m`: whose it is (0 worn, 1 hearthfire, 2 runebound,
+  // 3 moonlit, 4 abyssal), and past the point how far over a leaf of it has turned.
+  | 'grimoire'
+  // A page laid on the ground about (x,z), `r` to its corners, turned by `m`: `k` of it written, `h` of a red ring drawn
+  // round the middle, creased by `nx`.
+  | 'leaf'
+  // A great pen, its nib at (x,y,z) and its feather toward (tx,ty,tz), `r` long, turned by `m`.
+  | 'quill'
+  // One stroke of ink in the air from (x,y,z) to (tx,ty,tz), `r` broad, `h` of it made (0..1); `m`: which one it is.
+  | 'brush'
+  // A page crumpled to a ball at (x,y,z), `r` across the middle, squashed to `h`, turned by `m`.
+  | 'crumple'
+  // Something cut out of card, its foot at (x,y,z), `r` tall, facing (nx,nz), stood up by `h` (0 flat, 1 upright). `m`:
+  // 0 a pine, 1 a cottage, 2 a tower, 3 a church (past the point: which one); `a`: its windows lit; `k`: burnt.
+  | 'popup'
+  // A band of iron about (x,y,z), `r` out, its axis (nx,ny,nz), turned by `m`; `k`: its letters lit.
+  | 'ironring'
+  // A word of lightning, `r` out, `k` of it written: hung with its head toward (tx,ty,tz), facing (nx,ny,nz), or (`h` 1)
+  // on the ground.
+  | 'rune'
+  // Silver ink lying still on the ground about (x,z), `r` out, `h` of it come; `k` of its writing showing; the light of
+  // something at (tx,tz) in it by `m`; the last step on it at (nx,nz), its ring gone out `ny` (0..1).
+  | 'stillwater'
+  // The moon, `r` across the middle, turned by `m`, cracked by `k`.
+  | 'silvermoon'
   // Burning cracks laid over the ground about (x,z), `r` out, `k` of them there yet (0..1). `h`=1: a ring, and slabs in
   // it, broken from its edge at `m` (radians); 0: out from the middle.
   | 'rift'
@@ -268,6 +294,8 @@ export interface CutVictim {
   scale: number;
   /** Frozen solid (drawn in ice). */
   iced: boolean;
+  /** Turned to silver (drawn pale and shining). */
+  silver?: boolean;
   /** The head turned from where the body faces (radians, to the left). */
   look?: number;
   /** Tipped over sideways (radians, to their right) about their middle; and the stance they're held in. */
@@ -448,6 +476,8 @@ export interface CutKit {
   ground(x: number, z: number): number;
   /** Break the ground open in a crater `r` wide (nothing under that is wide enough). Says whether it gave. */
   dig(x: number, z: number, r: number): boolean;
+  /** Whatever cover stands within `R` breaks. */
+  crush(x: number, z: number, R: number): void;
 }
 
 /** A move's cutaway: the script, how long it runs, how far off its foe may be, and how wide it catches others round
@@ -752,6 +782,8 @@ export function scorch(x: number, z: number, r: number) {
   if (r >= 2.4 && K.dig(x, z, r * 1.25)) return;
   Q.push({ type: 'scorch', x, z, r });
 }
+/** Something great comes down on this ground: the trees, rocks and walls within `R` go under it. */
+export const crush = (x: number, z: number, R: number) => K.crush(x, z, R);
 /** A crater where a blow lands that burns nothing (ice, wind, light): `r` wide at the lip. */
 export function crater(x: number, z: number, r: number) {
   K.dig(x, z, r);
