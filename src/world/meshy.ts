@@ -1,0 +1,332 @@
+/* The four great summons modelled whole (made with Meshy, then cleaned in Blender: see assets/models/CREDITS.md): the
+   stone colossus, the storm's drake, the archer of light and the phoenix. Each loads in the background; until it has, the
+   prop draws its simple shape as before. Each is animated here: the archer by its own skeleton, the phoenix by bending
+   its wings, the drake by laying its whole body along the line the spell gives it, the colossus by leaning. */
+import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { modelNow, ModelName } from './models';
+
+/** A model's one mesh, its geometry baked into place (a copy), and its texture. */
+function solid(name: ModelName): { geo: THREE.BufferGeometry; map: THREE.Texture | null } | null {
+  const gltf = modelNow(name);
+  if (!gltf) return null;
+  gltf.scene.updateMatrixWorld(true);
+  let src: THREE.Mesh | null = null;
+  gltf.scene.traverse((o) => {
+    if (!src && (o as THREE.Mesh).isMesh) src = o as THREE.Mesh;
+  });
+  if (!src) return null;
+  const m = src as THREE.Mesh;
+  const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+  const map = (m.material as THREE.MeshStandardMaterial).map ?? null;
+  return { geo, map };
+}
+
+const skin = (map: THREE.Texture | null) => new THREE.MeshLambertMaterial({ map, color: '#ffffff', emissive: '#000000', transparent: true });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The colossus: one unit tall, its feet at 0, facing +z.
+
+export interface Colossus {
+  obj: THREE.Mesh;
+  mat: THREE.MeshLambertMaterial;
+  /** Where its eye is (on its face, under the brow). */
+  eye: THREE.Vector3;
+}
+
+export function makeColossus(): Colossus | null {
+  const s = solid('mColossus');
+  if (!s) return null;
+  const { geo } = s;
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox!;
+  const k = 1 / (bb.max.y - bb.min.y);
+  geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2).scale(k, k, k);
+  // Its eye: the front of its face, a little under the top of its head.
+  const p = geo.attributes.position;
+  let ez = 0;
+  for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.06 && p.getY(i) > 0.8 && p.getY(i) < 0.92) ez = Math.max(ez, p.getZ(i));
+  const mat = skin(s.map);
+  const obj = new THREE.Mesh(geo, mat);
+  obj.frustumCulled = false;
+  return { obj, mat, eye: new THREE.Vector3(0, 0.86, ez) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The archer: its own skeleton, posed by hand (stand, draw, loose, raise).
+
+const AIMS: Record<string, string> = { RightArm: 'RightForeArm', RightForeArm: 'RightHand', LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand' };
+type Dirs = Partial<Record<keyof typeof AIMS | string, [number, number, number]>>;
+/** Which way each bone points in each pose (its own forward +z; the bow in its right hand, held out to the left of us). */
+const POSES: (Dirs | null)[] = [
+  null,
+  { RightArm: [-0.25, 0.08, 1], RightForeArm: [-0.1, 0.1, 1], LeftArm: [0.5, 0.1, -0.5], LeftForeArm: [-0.6, 0.05, 0.75] },
+  { RightArm: [-0.25, 0.08, 1], RightForeArm: [-0.1, 0.1, 1], LeftArm: [0.8, 0.2, -0.55], LeftForeArm: [0.3, 0.2, -0.9] },
+  { LeftArm: [0.25, 1, 0.2], LeftForeArm: [0.1, 1, 0.15] },
+];
+
+export interface Archer {
+  obj: THREE.Object3D;
+  mat: THREE.MeshLambertMaterial;
+  /** Height as modelled. */
+  tall: number;
+  head: THREE.Object3D | null;
+  /** Ease toward pose `h` (dt: seconds since the last frame; 0 to snap). */
+  pose(h: number, dt: number): void;
+}
+
+export function makeArcher(): Archer | null {
+  const gltf = modelNow('mSpiritarcher');
+  if (!gltf) return null;
+  const root = cloneSkinned(gltf.scene);
+  let map: THREE.Texture | null = null;
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh) map = map ?? (m.material as THREE.MeshStandardMaterial).map ?? null;
+  });
+  const mat = skin(map);
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh) {
+      m.material = mat;
+      m.frustumCulled = false;
+      m.castShadow = m.receiveShadow = false;
+    }
+  });
+  const bones: Record<string, THREE.Bone> = {};
+  root.traverse((o) => {
+    if ((o as THREE.Bone).isBone) bones[o.name] = o as THREE.Bone;
+  });
+  const box = new THREE.Box3().setFromObject(root);
+  const tall = box.max.y - box.min.y;
+  const rest = new Map<THREE.Bone, THREE.Quaternion>();
+  for (const b of Object.values(bones)) rest.set(b, b.quaternion.clone());
+  // Each pose worked out once, here (the model stood still, unturned): the local turn of each bone it moves.
+  const qa = new THREE.Quaternion();
+  const qw = new THREE.Quaternion();
+  const qp = new THREE.Quaternion();
+  const va = new THREE.Vector3();
+  const vb = new THREE.Vector3();
+  const aim = (bone: THREE.Bone, child: THREE.Object3D, dir: THREE.Vector3) => {
+    bone.updateWorldMatrix(true, true);
+    bone.getWorldPosition(va);
+    child.getWorldPosition(vb);
+    qa.setFromUnitVectors(vb.sub(va).normalize(), dir);
+    bone.getWorldQuaternion(qw).premultiply(qa);
+    bone.parent!.getWorldQuaternion(qp);
+    bone.quaternion.copy(qp.invert().multiply(qw));
+    bone.updateWorldMatrix(false, true);
+  };
+  const bow = root.getObjectByName('Bow');
+  const bowRest = new THREE.Quaternion();
+  root.updateMatrixWorld(true);
+  bow?.getWorldQuaternion(bowRest);
+  const moved = Object.keys(AIMS).concat('RightHand').filter((n) => bones[n]);
+  const targets = POSES.map((p) => {
+    for (const [b, q] of rest) b.quaternion.copy(q);
+    root.updateMatrixWorld(true);
+    if (p)
+      for (const n of Object.keys(AIMS)) {
+        const d = p[n];
+        if (d && bones[n] && bones[AIMS[n]]) aim(bones[n], bones[AIMS[n]], va.set(d[0], d[1], d[2]).normalize().clone());
+      }
+    // Keep the bow upright in the hand, whatever the arm does (turned as the hand is, it leant over).
+    const hand = bones.RightHand;
+    if (p && hand && bow) {
+      bow.getWorldQuaternion(qw);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(qw.multiply(bowRest.clone().invert()));
+      qa.setFromUnitVectors(up.normalize(), va.set(0, 1, 0.12).normalize());
+      hand.getWorldQuaternion(qw).premultiply(qa);
+      hand.parent!.getWorldQuaternion(qp);
+      hand.quaternion.copy(qp.invert().multiply(qw));
+    }
+    return moved.map((n) => bones[n].quaternion.clone());
+  });
+  for (const [b, q] of rest) b.quaternion.copy(q);
+  return {
+    obj: root,
+    mat,
+    tall,
+    head: bones.Head ?? null,
+    pose(h, dt) {
+      const want = targets[Math.max(0, Math.min(targets.length - 1, Math.round(h)))] ?? targets[0];
+      const k = dt <= 0 ? 1 : 1 - Math.exp(-dt * 14);
+      moved.forEach((n, i) => bones[n].quaternion.slerp(want[i], k));
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The phoenix: flying level along +z, 4 wide; its wings beat by bending them where they leave the body.
+
+export interface Phoenix {
+  obj: THREE.Mesh;
+  mat: THREE.MeshLambertMaterial;
+  /** Where its head is. */
+  head: THREE.Vector3;
+  /** Beat its wings: `a` up (+) or down (-), radians at the tips; `sweep` swept back. */
+  flap(a: number, sweep: number): void;
+}
+
+const PITCH = 1.0;
+const SPAN = 4;
+const BODY_HALF = 0.28;
+
+export function makePhoenix(): Phoenix | null {
+  const s = solid('mPhoenix');
+  if (!s) return null;
+  const { geo } = s;
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox!;
+  const c = bb.getCenter(new THREE.Vector3());
+  const k = SPAN / (bb.max.x - bb.min.x);
+  // As modelled it stands up, its wings spread: tipped forward, so it flies level, head first.
+  geo.translate(-c.x, -c.y, -c.z).scale(k, k, k).rotateX(PITCH);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const rest = Float32Array.from(pos.array as Float32Array);
+  const head = new THREE.Vector3(0, 0, -1e9);
+  for (let i = 0; i < pos.count; i++) if (Math.abs(rest[i * 3]) < 0.15 && rest[i * 3 + 2] > head.z) head.set(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]);
+  const mat = skin(s.map);
+  const obj = new THREE.Mesh(geo, mat);
+  obj.frustumCulled = false;
+  return {
+    obj,
+    mat,
+    head,
+    flap(a, sweep) {
+      const arr = pos.array as Float32Array;
+      for (let i = 0; i < pos.count; i++) {
+        const x = rest[i * 3];
+        let y = rest[i * 3 + 1];
+        let z = rest[i * 3 + 2];
+        const ax = Math.abs(x);
+        const w = Math.min(1, Math.max(0, (ax - BODY_HALF) / 0.45));
+        let ox = x;
+        if (w > 0) {
+          const sg = x < 0 ? -1 : 1;
+          let lx = ax - BODY_HALF;
+          const sa = sweep * w;
+          const nz = lx * Math.sin(sa) + z * Math.cos(sa);
+          lx = lx * Math.cos(sa) - z * Math.sin(sa);
+          z = nz;
+          const fa = a * w * Math.min(1, lx / 1.2 + 0.3);
+          const ny = y * Math.cos(fa) + lx * Math.sin(fa);
+          lx = lx * Math.cos(fa) - y * Math.sin(fa);
+          y = ny;
+          ox = sg * (BODY_HALF + lx);
+        }
+        arr[i * 3] = ox;
+        arr[i * 3 + 1] = y;
+        arr[i * 3 + 2] = z;
+      }
+      pos.needsUpdate = true;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The storm's drake: every point of it knows where it lies along its spine (0 tail, 1 head) and how far up, aside and
+// along from there, in units of its own thickness (worked out in Blender: scripts/meshy-prep.py). Here it's laid
+// along any line, its head kept its own size and the rest stretched to fit.
+
+export interface Drake {
+  obj: THREE.Mesh;
+  mat: THREE.MeshLambertMaterial;
+  /** Lay it along `pts` (tail to head), `r` thick. */
+  lay(pts: THREE.Vector3[], r: number): void;
+}
+
+const DRAKE_LEN = 46; // as long as 46 of its thicknesses
+const DRAKE_HEAD = 0.22; // the last part of it (its head and neck), kept its own size
+
+export function makeDrake(): Drake | null {
+  const s = solid('mStormdrake');
+  if (!s) return null;
+  const { geo } = s;
+  const at = (n: string) => (geo.getAttribute(n) ?? geo.getAttribute(n.toUpperCase())) as THREE.BufferAttribute | undefined;
+  const sp = at('_spine');
+  const al = at('_along');
+  const nr = at('_nrm');
+  if (!sp || !al) return null;
+  const n = sp.count;
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const nor = geo.attributes.normal as THREE.BufferAttribute;
+  const mat = skin(s.map);
+  const obj = new THREE.Mesh(geo, mat);
+  obj.frustumCulled = false;
+  const SEG = 64;
+  const P = Array.from({ length: SEG + 1 }, () => new THREE.Vector3());
+  const T = Array.from({ length: SEG + 1 }, () => new THREE.Vector3());
+  const U = Array.from({ length: SEG + 1 }, () => new THREE.Vector3());
+  const S = Array.from({ length: SEG + 1 }, () => new THREE.Vector3());
+  const cum = new Float32Array(SEG + 1);
+  const up = new THREE.Vector3(0, 1, 0);
+  const a = new THREE.Vector3();
+  return {
+    obj,
+    mat,
+    lay(pts, r) {
+      // The line, resampled evenly along its length, with a frame at each point: along it, up (as near the sky's as it
+      // can be), and aside.
+      const m = pts.length - 1;
+      const len = new Float32Array(m + 1);
+      for (let i = 1; i <= m; i++) len[i] = len[i - 1] + pts[i].distanceTo(pts[i - 1]);
+      const L = len[m] || 1;
+      let j = 0;
+      for (let i = 0; i <= SEG; i++) {
+        const d = (i / SEG) * L;
+        while (j < m - 1 && len[j + 1] < d) j++;
+        const f = (d - len[j]) / (len[j + 1] - len[j] || 1);
+        P[i].lerpVectors(pts[j], pts[j + 1], f);
+        cum[i] = d;
+      }
+      for (let i = 0; i <= SEG; i++) {
+        T[i].subVectors(P[Math.min(SEG, i + 1)], P[Math.max(0, i - 1)]).normalize();
+        U[i].copy(up).addScaledVector(T[i], -T[i].y);
+        if (U[i].lengthSq() < 1e-3) U[i].set(1, 0, 0);
+        U[i].normalize();
+        S[i].crossVectors(T[i], U[i]);
+      }
+      // Its own length here; the head its own size, the rest stretched (or squeezed) along what's left.
+      const own = DRAKE_LEN * r;
+      const headLen = DRAKE_HEAD * own;
+      const fit = L > headLen * 1.5;
+      const p = pos.array as Float32Array;
+      const q = nor.array as Float32Array;
+      for (let v = 0; v < n; v++) {
+        const s01 = sp.getX(v);
+        const mo = s01 * own;
+        const d = !fit ? s01 * L : mo > own - headLen ? L - (own - mo) : (mo / (own - headLen)) * (L - headLen);
+        const x = Math.max(0, Math.min(SEG - 1e-4, (d / L) * SEG));
+        const i = Math.floor(x);
+        const f = x - i;
+        const uu = sp.getY(v) * r;
+        const ss = sp.getZ(v) * r;
+        const tt = al.getX(v) * r;
+        a.lerpVectors(P[i], P[i + 1], f);
+        const tx = T[i].x + (T[i + 1].x - T[i].x) * f;
+        const ty = T[i].y + (T[i + 1].y - T[i].y) * f;
+        const tz = T[i].z + (T[i + 1].z - T[i].z) * f;
+        const ux = U[i].x + (U[i + 1].x - U[i].x) * f;
+        const uy = U[i].y + (U[i + 1].y - U[i].y) * f;
+        const uz = U[i].z + (U[i + 1].z - U[i].z) * f;
+        const sx = S[i].x + (S[i + 1].x - S[i].x) * f;
+        const sy = S[i].y + (S[i + 1].y - S[i].y) * f;
+        const sz = S[i].z + (S[i + 1].z - S[i].z) * f;
+        p[v * 3] = a.x + ux * uu + sx * ss + tx * tt;
+        p[v * 3 + 1] = a.y + uy * uu + sy * ss + ty * tt;
+        p[v * 3 + 2] = a.z + uz * uu + sz * ss + tz * tt;
+        if (nr) {
+          const nu = nr.getX(v);
+          const ns = nr.getY(v);
+          const nt = nr.getZ(v);
+          q[v * 3] = ux * nu + sx * ns + tx * nt;
+          q[v * 3 + 1] = uy * nu + sy * ns + ty * nt;
+          q[v * 3 + 2] = uz * nu + sz * ns + tz * nt;
+        }
+      }
+      pos.needsUpdate = true;
+      if (nr) nor.needsUpdate = true;
+    },
+  };
+}

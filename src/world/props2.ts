@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CutProp, PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
+import { makeColossus, type Colossus } from './meshy';
 import { modelNow } from './models';
 import { lookFor3 } from './props3';
 
@@ -621,9 +622,24 @@ function titan(): Look {
   rim.visible = false;
   body.add(shell, rim, hinge, socket, eye, pupil, halo);
   g.add(body);
+  // The colossus modelled whole, once it has loaded: it takes the place of the rough stone (its eye still burns).
+  let whole: Colossus | null = null;
   return {
     obj: g,
     pose(pr, t, _camera, cut) {
+      if (!whole && modelNow('mColossus')) {
+        whole = makeColossus();
+        if (whole) {
+          body.add(whole.obj);
+          shell.visible = hinge.visible = socket.visible = false;
+          eye.position.copy(whole.eye).z += 0.01;
+          halo.position.copy(whole.eye).z += 0.03;
+        }
+      }
+      if (whole) {
+        whole.mat.opacity = pr.a;
+        whole.mat.emissive.set(pr.color).multiplyScalar(0.04 + 0.02 * Math.sin(t * 3));
+      }
       const dx = pr.tx - pr.x;
       const dz = pr.tz - pr.z;
       const flat = Math.hypot(dx, dz);

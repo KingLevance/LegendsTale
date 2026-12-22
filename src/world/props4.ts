@@ -8,6 +8,8 @@ import { makeCharacter } from './characters';
 import type { PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
 import type { Lent, Look } from './props2';
+import { makePhoenix, type Phoenix } from './meshy';
+import { modelNow } from './models';
 import { ghostMat } from './props3';
 import { featherMat, leafGeometry, setFeather, sweptGeometry } from './organic';
 import { lookFor5 } from './props5';
@@ -461,6 +463,8 @@ function phoenix(lent: Lent): Look {
     m4.setPosition(at.set(x, y, z));
     mesh.setMatrixAt(i, m4);
   };
+  // The phoenix modelled whole, once it has loaded: it takes the place of the shape of feathers.
+  let whole: Phoenix | null = null;
   return {
     obj: g,
     pose(pr, t, camera, cut) {
@@ -468,6 +472,31 @@ function phoenix(lent: Lent): Look {
       const dz = pr.tz - pr.z;
       const yaw = dx * dx + dz * dz > 1e-4 ? Math.atan2(dx, dz) : cut.yaw;
       const beat = Math.sin(t * 3.4);
+      if (!whole && modelNow('mPhoenix')) {
+        whole = makePhoenix();
+        if (whole) {
+          for (const o of root.children) o.visible = false;
+          whole.obj.renderOrder = 4;
+          root.add(whole.obj);
+        }
+      }
+      if (whole) {
+        root.position.set(pr.x, pr.y - beat * 0.05 * pr.r, pr.z);
+        root.rotation.set(-0.08, yaw, 0);
+        root.scale.setScalar(pr.r);
+        // Its wings: raised and spread by `k`, beating slow and deep.
+        whole.flap(0.12 + 0.3 * pr.k + beat * 0.5 * (1 - 0.4 * pr.k), 0.08 - 0.06 * pr.k);
+        whole.mat.opacity = pr.a;
+        whole.mat.emissive.set(pr.color).multiplyScalar(0.35 + 0.08 * Math.sin(t * 5));
+        g.updateMatrixWorld(true);
+        for (let i = 0; i < 2; i++) {
+          v1.set((i ? 1 : -1) * 0.05, whole.head.y + 0.02, whole.head.z - 0.08);
+          root.localToWorld(v1);
+          glint[i].show('light', v1.x, v1.y, v1.z, pr.r * 0.08, '#ffe890', pr.a * 0.45, camera, { hot: 0.6 });
+        }
+        wash.show('light', pr.x, pr.y, pr.z, pr.r * 4.5, pr.color, pr.a * 0.22, camera, { hot: 0.3 });
+        return;
+      }
       root.position.set(pr.x, pr.y - beat * 0.05 * pr.r, pr.z);
       root.rotation.set(-0.08, yaw, 0);
       root.scale.setScalar(pr.r);

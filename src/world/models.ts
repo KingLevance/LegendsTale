@@ -29,6 +29,11 @@ export const MODEL_FILES = {
   anims: require('../../assets/models/anims.glb'),
   // The weapons the hero carries (KayKit Fantasy Weapons Bits): one named piece each.
   weapons: require('../../assets/models/w_weapons.glb'),
+  // The great summons, modelled whole (see meshy.ts): loaded in the background, after everything else.
+  mColossus: require('../../assets/models/m_colossus.glb'),
+  mStormdrake: require('../../assets/models/m_stormdrake.glb'),
+  mSpiritarcher: require('../../assets/models/m_spiritarcher.glb'),
+  mPhoenix: require('../../assets/models/m_phoenix.glb'),
 } as const;
 /* eslint-enable @typescript-eslint/no-require-imports */
 

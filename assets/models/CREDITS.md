@@ -17,6 +17,13 @@ arrow, spear, halberd, daggers, hammers) are from **KayKit Fantasy Weapons Bits*
 "The Complete KayKit Collection"). Both are packed by `scripts/pack-models.mjs`, which says what is kept and changed
 (clips cut down to the body's bones, textures converted to JPEG).
 
+## The great summons
+
+`m_colossus.glb`, `m_stormdrake.glb`, `m_spiritarcher.glb` and `m_phoenix.glb` are original to this game: generated for it
+with [Meshy AI](https://www.meshy.ai) from our own prompts and concept images (the archer rigged there too), then cleaned
+in Blender: stray parts dropped, decimated, textures to 1024 JPEG, the archer's bow bound rigidly to its hand, and the
+drake given its spine coordinates (see `src/world/meshy.ts`).
+
 ## Icons
 
 The glyphs on the game's icon badges (`assets/icons`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite and the other contributors listed at https://github.com/game-icons/icons, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Coloured and set in badges by `scripts/make-icons.cjs`; which glyph each icon uses is in `scripts/icon-glyphs.json`.

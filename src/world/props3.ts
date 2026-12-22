@@ -7,6 +7,8 @@ import { makeCharacter } from './characters';
 import type { PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
 import { leafGeometry, sweptGeometry, Tube } from './organic';
+import { makeArcher, makeDrake, type Archer, type Drake } from './meshy';
+import { modelNow } from './models';
 import type { Lent, Look } from './props2';
 import { lookFor4 } from './props4';
 
@@ -93,6 +95,9 @@ function giant(): Look {
   for (const e of [...eyes, wash]) g.add(e.mesh);
   let deed = -1;
   let last = -1;
+  // The archer modelled whole, once it has loaded: it takes the place of the figure of light.
+  let whole: Archer | null = null;
+  const tint = new THREE.Color();
   return {
     obj: g,
     pose(pr, t, camera, cut) {
@@ -102,6 +107,34 @@ function giant(): Look {
       const S = pr.r / GIANT_TALL;
       uCol.value.set(pr.color);
       uA.value = pr.a;
+      if (!whole && modelNow('mSpiritarcher')) {
+        whole = makeArcher();
+        if (whole) {
+          g.add(whole.obj);
+          if (ch) ch.root.visible = false;
+        }
+      }
+      if (whole) {
+        const fresh = last < 0 || t < last || t - last > 0.4;
+        whole.obj.position.set(pr.x, pr.y, pr.z);
+        whole.obj.rotation.y = yaw;
+        whole.obj.scale.setScalar(pr.r / whole.tall);
+        whole.pose(pr.h, fresh ? 0 : t - last);
+        whole.mat.opacity = pr.a;
+        whole.mat.emissive.copy(tint.set(pr.color)).multiplyScalar(0.18 + 0.04 * Math.sin(t * 4));
+        last = t;
+        g.updateMatrixWorld(true);
+        if (whole.head) whole.head.getWorldPosition(v1);
+        else v1.set(pr.x, pr.y + pr.r * 0.87, pr.z);
+        const fx = Math.sin(yaw);
+        const fz = Math.cos(yaw);
+        for (let i = 0; i < 2; i++) {
+          const s = i ? 1 : -1;
+          eyes[i].show('flare', v1.x + fx * pr.r * 0.06 + fz * s * pr.r * 0.022, v1.y + pr.r * 0.045, v1.z + fz * pr.r * 0.06 - fx * s * pr.r * 0.022, pr.r * 0.07, '#fff2b0', pr.a, camera, { hot: 1 });
+        }
+        wash.show('light', pr.x, pr.y + pr.r * 0.5, pr.z, pr.r * 1.5, pr.color, pr.a * 0.22, camera, { hot: 0.2 });
+        return;
+      }
       if (ch) {
         // (Not shown last frame: it starts over.)
         const fresh = last < 0 || t < last || t - last > 0.4;
@@ -413,11 +446,20 @@ function dragon(lent: Lent): Look {
   g.add(body, bodyRim, fins, head, wash.mesh);
   const pts: THREE.Vector3[] = Array.from({ length: SEGS + 1 }, () => new THREE.Vector3());
   const tint = new THREE.Color();
+  // The storm's drake modelled whole, once it has loaded (the wyrm of water keeps its own shape).
+  let whole: Drake | null = null;
   return {
     obj: g,
     pose(pr, t, camera) {
       // (`m` 1: a wyrm of water (clear, finned, foaming at its edges); else the storm's horned drake.)
       const water = pr.m === 1;
+      if (!whole && !water && modelNow('mStormdrake')) {
+        whole = makeDrake();
+        if (whole) g.add(whole.obj);
+      }
+      const modelled = !!whole && !water;
+      body.visible = bodyRim.visible = fins.visible = head.visible = !modelled;
+      if (whole) whole.obj.visible = modelled;
       stormTrim.visible = !water;
       waterTrim.visible = water;
       // The line it lies along: an arc from tail to head, and round that a corkscrew that dies away at both ends.
@@ -492,6 +534,11 @@ function dragon(lent: Lent): Look {
         trimMat.color.set(pr.color).lerp(WHITE, 0.8);
         trimMat.opacity = pr.a * 0.6;
         lent.setSoft(rimMat, tint.set(pr.color).lerp(WHITE, 0.85), pr.a);
+      }
+      if (whole && modelled) {
+        whole.lay(pts, pr.r * 0.9);
+        whole.mat.opacity = pr.a;
+        whole.mat.emissive.set(pr.color).multiplyScalar(0.3);
       }
       wash.show('light', pts[SEGS].x, pts[SEGS].y, pts[SEGS].z, pr.r * 9, pr.color, pr.a * 0.3, camera, { hot: 0.3 });
     },
