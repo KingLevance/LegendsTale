@@ -141,3 +141,187 @@ void main() {
     },
   };
 }
+
+/** A tooth's skin: round it (x, z) and along it (y, 0 at the root to 1 at the point). */
+const TOOTH = (() => {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 12, 16, true);
+  g.translate(0, 0.5, 0);
+  return g;
+})();
+
+/** A fang of lightning: curved, broad at the root and drawn to a point, white-hot down the middle as a blade is, or
+ *  (`k`) a great tooth of it, its own colour, with veins of light running up it; a glow round it either way. */
+export function fang(): Look {
+  const g = new THREE.Group();
+  const skin = (wide: number, halo: number) => {
+    const mat = new THREE.ShaderMaterial({
+      fog: false,
+      transparent: true,
+      depthWrite: false,
+      side: halo ? THREE.BackSide : THREE.FrontSide,
+      blending: THREE.CustomBlending,
+      blendEquation: THREE.AddEquation,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor,
+      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+      uniforms: { uT: { value: 0 }, uA: { value: 1 }, uK: { value: 0 }, uLong: { value: 4 }, uSeed: { value: 0 }, uC: { value: new THREE.Color() }, uR: { value: 0.1 }, uBow: { value: 0 }, uX: { value: new THREE.Vector3() }, uY: { value: new THREE.Vector3() }, uZ: { value: new THREE.Vector3() }, uO: { value: new THREE.Vector3() } },
+      vertexShader: `
+uniform float uR, uBow, uLong;
+uniform vec3 uX, uY, uZ, uO;
+varying vec2 vUv;
+varying vec3 vN, vV;
+void main() {
+  float s = position.y;
+  vUv = vec2(uv.x, s);
+  float w = uR * ${wide.toFixed(2)} * (smoothstep(-0.05, 0.12, s) * 0.35 + 0.65) * pow(max(0.0, 1.0 - s), 0.62);
+  float bend = uBow * uLong * 4.0 * s * (1.0 - s) * 0.5;
+  vec3 p = uO + uY * (s * uLong) + uZ * (bend + position.z * w) + uX * (position.x * w * 0.55);
+  vN = normalize(uX * position.x + uZ * position.z * 0.55);
+  vV = cameraPosition - p;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`,
+      fragmentShader: `
+varying vec2 vUv;
+varying vec3 vN, vV;
+uniform float uT, uA, uK, uLong, uSeed;
+uniform vec3 uC;
+${NOISE}
+void main() {
+  float f = abs(dot(normalize(vN), normalize(vV)));
+  float s = vUv.y;
+  ${
+    halo
+      ? `float a = pow(f, 2.4) * (1.0 - 0.6 * s) * 0.5 * uA;
+  gl_FragColor = vec4(uC * a, a * 0.25);`
+      : `// (Veins: thin crooked lines of light that jump, running from the root to the point.)
+  float jump = floor(uT * 16.0) + uSeed * 13.0;
+  float n = noise(vec2(vUv.x * 5.0, s * uLong * 0.7 - uT * 5.0 + uSeed * 9.0), 5.0);
+  float m = noise(vec2(vUv.x * 9.0 + jump * 3.0, s * uLong * 1.1 + jump * 7.0), 9.0);
+  float vein = (1.0 - smoothstep(0.0, 0.07, abs(n - 0.5))) + 0.8 * (1.0 - smoothstep(0.0, 0.05, abs(m - 0.5)));
+  float rim = pow(1.0 - f, 2.0);
+  vec3 tooth = uC * (0.28 + 0.5 * n) + mix(uC, vec3(1.0), 0.75) * (rim * 0.9 + clamp(vein, 0.0, 1.0) * 0.85 + smoothstep(0.75, 1.0, s) * 0.6);
+  vec3 blade = mix(uC, vec3(1.0), smoothstep(0.25, 0.75, f + (n - 0.5) * 0.35)) * 1.15;
+  vec3 col = mix(blade, tooth, uK);
+  float a = mix(1.0, 0.9, uK) * uA;
+  gl_FragColor = vec4(col * a, a);`
+  }
+}`,
+    });
+    const mesh = new THREE.Mesh(TOOTH, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = halo ? 4 : 5;
+    g.add(mesh);
+    return mat;
+  };
+  const parts = [skin(2.6, 1), skin(1, 0)];
+  return {
+    obj: g,
+    pose(pr, t) {
+      from.set(pr.x, pr.y, pr.z);
+      along.set(pr.tx, pr.ty, pr.tz).sub(from);
+      const long = along.length();
+      g.visible = long > 0.02 && pr.a > 0.01;
+      if (!g.visible) return;
+      along.divideScalar(long);
+      // (Which way it bulges: as asked, squared to its length.)
+      out.set(pr.nx, pr.ny, pr.nz).addScaledVector(along, -(pr.nx * along.x + pr.ny * along.y + pr.nz * along.z));
+      if (out.lengthSq() < 1e-4) out.set(along.y, along.z, along.x).cross(along);
+      out.normalize();
+      side.crossVectors(along, out);
+      for (const m of parts) {
+        const u = m.uniforms;
+        u.uT.value = t;
+        u.uA.value = pr.a;
+        u.uK.value = pr.k;
+        u.uLong.value = long;
+        u.uSeed.value = pr.m;
+        u.uR.value = pr.r;
+        u.uBow.value = pr.h;
+        (u.uO.value as THREE.Vector3).copy(from);
+        (u.uX.value as THREE.Vector3).copy(side);
+        (u.uY.value as THREE.Vector3).copy(along);
+        (u.uZ.value as THREE.Vector3).copy(out);
+        (u.uC.value as THREE.Color).set(pr.color).convertLinearToSRGB(); // (this shader writes the screen's own colours)
+      }
+    },
+  };
+}
+
+/** How many places a wake remembers, and how many steps are drawn from each to the next. */
+const KEPT = 40;
+const FINE = 4;
+/** What a blade leaves in the air behind it: a smooth sheet swept by the outer part of it, thinning away. It remembers
+ *  where the blade has been for as long as it's drawn. */
+export function wake(): Look {
+  const rows = (KEPT - 1) * FINE + 1;
+  const pos = new Float32Array(rows * 2 * 3);
+  const age = new Float32Array(rows * 2 * 2);
+  const index: number[] = [];
+  for (let i = 0; i < rows - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  const geo = new THREE.BufferGeometry();
+  geo.setIndex(index);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('uv', new THREE.BufferAttribute(age, 2).setUsage(THREE.DynamicDrawUsage));
+  const mat = new THREE.ShaderMaterial({
+    fog: false,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    uniforms: { uA: { value: 1 }, uC: { value: new THREE.Color() } },
+    vertexShader: VERT,
+    fragmentShader: `
+varying vec2 vUv;
+uniform float uA;
+uniform vec3 uC;
+void main() {
+  float old = clamp(vUv.x, 0.0, 1.0), y = vUv.y;
+  float edge = smoothstep(0.86 + 0.1 * old, 0.97, y) * (1.0 - smoothstep(0.985, 1.0, y));
+  float a = (edge * 0.95 + 0.42 * y * y * (1.0 - old)) * (1.0 - old) * uA;
+  gl_FragColor = vec4(mix(uC, vec3(1.0), edge * (1.0 - old) * 0.85) * a, a * 0.7);
+}`,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 5;
+  const been: number[][] = []; // (newest first: root, point, when)
+  const curve = (a: number, b: number, c: number, d: number, k: number) => 0.5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k * k * k);
+  return {
+    obj: mesh,
+    pose(pr) {
+      // (`k`: the move's own clock, so it holds when that does; `m`: how much of the blade, from the point, sweeps it.)
+      const now = pr.k;
+      if (been.length && (now < been[0][6] || now - been[0][6] > 0.25)) been.length = 0;
+      if (!been.length || now > been[0][6]) {
+        been.unshift([pr.x + (pr.tx - pr.x) * (1 - pr.m), pr.y + (pr.ty - pr.y) * (1 - pr.m), pr.z + (pr.tz - pr.z) * (1 - pr.m), pr.tx, pr.ty, pr.tz, now]);
+        if (been.length > KEPT) been.length = KEPT;
+      }
+      while (been.length > 1 && now - been[been.length - 1][6] > pr.h) been.pop();
+      const n = been.length;
+      mesh.visible = n > 1;
+      if (!mesh.visible) return;
+      let row = 0;
+      for (let i = 0; i < n - 1; i++) {
+        const [a, b, c, d] = [been[Math.max(0, i - 1)], been[i], been[i + 1], been[Math.min(n - 1, i + 2)]];
+        for (let s = 0; s < FINE + (i === n - 2 ? 1 : 0); s++, row++) {
+          const k = s / FINE;
+          for (let j = 0; j < 6; j++) pos[row * 6 + j] = curve(a[j], b[j], c[j], d[j], k);
+          const old = (now - (b[6] + (c[6] - b[6]) * k)) / pr.h;
+          age[row * 4] = age[row * 4 + 2] = old;
+          age[row * 4 + 1] = 0;
+          age[row * 4 + 3] = 1;
+        }
+      }
+      geo.setDrawRange(0, (row - 1) * 6);
+      geo.attributes.position.needsUpdate = geo.attributes.uv.needsUpdate = true;
+      mat.uniforms.uA.value = pr.a;
+      (mat.uniforms.uC.value as THREE.Color).set(pr.color).convertLinearToSRGB();
+    },
+  };
+}

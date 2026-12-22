@@ -2,7 +2,7 @@
 // light behind the last one. See cutaway.ts for what each kind's numbers mean.
 
 import * as THREE from 'three';
-import { murk, wire } from './current';
+import { fang, murk, wake, wire } from './current';
 import type { PropKind } from './cutaway';
 import type { Look } from './props2';
 import { slash } from './slash';
@@ -25,6 +25,8 @@ export function lookFor6(kind: PropKind): Look | null {
   if (kind === 'slash') return slash();
   if (kind === 'wire') return wire();
   if (kind === 'murk') return murk();
+  if (kind === 'fang') return fang();
+  if (kind === 'wake') return wake();
   return null;
 }
 

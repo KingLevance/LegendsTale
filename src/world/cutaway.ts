@@ -148,6 +148,13 @@ export type PropKind =
   // `m`: how far the strands stray; `nx`: any number, to tell one from the next;
   // `nz`: 1 a thread of its own colour that sways (blood), 0 white-hot and jumping.
   | 'wire'
+  // A fang of lightning, its root at (x,y,z) and its point at (tx,ty,tz), `r` thick at the root, bulging toward
+  // (nx,ny,nz) by `h` (0 straight). `k`: 0 a blade, white-hot; 1 a great tooth, its own colour with veins of light.
+  // `m`: any number, to tell one from the next.
+  | 'fang'
+  // The sheet a blade leaves in the air, the blade's root now at (x,y,z) and its point at (tx,ty,tz): what's been swept
+  // in the last `h` seconds by the outer `m` of it (0..1). `k`: the move's clock. Say so every frame it's to follow.
+  | 'wake'
   // The dark of nowhere, filling the picture behind (x,y,z), `color` at the top of it; `k`: streaks of light down it.
   | 'murk';
 
@@ -278,6 +285,8 @@ export interface Cut {
   aim?: PropOwner['aim'];
   /** Where the caster's right hand really is, as last drawn, from their feet (see `grip`). */
   hand?: { x: number; y: number; z: number };
+  /** The left, the same. */
+  left?: { x: number; y: number; z: number };
   /** The point of the blade in it (a sword that's lit), the same way (see `bladeTip`). */
   tip?: { x: number; y: number; z: number };
   /** The caster tipped forward (`tilt`, radians: a whole turn is a somersault) and over to the side (`roll`), about
@@ -630,6 +639,15 @@ export const grip = () => {
   const s = Math.sin(p.yaw);
   const c = Math.cos(p.yaw);
   return { x: p.x + s * 0.3 - c * 0.4, y: up(0.45), z: p.z + c * 0.3 + s * 0.4 };
+};
+/** Their left hand, the same. */
+export const gripL = () => {
+  const p = S.player;
+  const h = C.left;
+  if (h) return { x: p.x + h.x, y: p.y + C.lift + h.y, z: p.z + h.z };
+  const s = Math.sin(p.yaw);
+  const c = Math.cos(p.yaw);
+  return { x: p.x + s * 0.3 + c * 0.4, y: up(0.45), z: p.z + c * 0.3 - s * 0.4 };
 };
 /** The point of the caster's sword, wherever the animation has it. */
 export const bladeTip = () => {

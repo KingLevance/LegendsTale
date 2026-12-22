@@ -1992,6 +1992,11 @@ export class WorldScene {
           slot.getWorldPosition(this.tmp).sub(h.root.position).add(off);
           cut.hand = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
         }
+        const other = h.root.getObjectByName('handslotl');
+        if (other) {
+          other.getWorldPosition(this.tmp).sub(h.root.position).add(off);
+          cut.left = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
+        }
       }
       if (ch.blade) {
         this.drawBlade(p, ch, dt, Math.max(cut?.blaze ?? 0, p.slices > 0 ? 0.35 + 0.45 * Math.min(1, p.slices / 12) : 0));
