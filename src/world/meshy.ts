@@ -34,6 +34,9 @@ const selfLit = (map: THREE.Texture | null) => {
 // ---------------------------------------------------------------------------------------------------------------------
 // The colossus: one unit tall, its feet at 0, facing +z.
 
+/** Where the colossus's two eyes are on the model (one unit tall, facing +z; the other at -x). */
+export const COLOSSUS_EYE = { x: 0.0233, y: 0.914, z: 0.172 };
+
 export interface Colossus {
   /** One unit tall, its feet at 0, facing +z. */
   obj: THREE.Object3D;

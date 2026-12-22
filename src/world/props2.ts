@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CutProp, PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
-import { makeColossus, type Colossus } from './meshy';
+import { makeColossus, type Colossus, COLOSSUS_EYE } from './meshy';
 import { modelNow } from './models';
 import { lookFor3 } from './props3';
 
@@ -620,7 +620,12 @@ function titan(): Look {
   halo.renderOrder = 5;
   // (No glowing hull round it: offset off a lumpy body, it washed the whole titan in its colour.)
   rim.visible = false;
-  body.add(shell, rim, hinge, socket, eye, pupil, halo);
+  // (The model has two eyes: the second burns once it's loaded.)
+  const eye2 = new THREE.Mesh(BALL, eyeMat);
+  const halo2 = new THREE.Mesh(BALL, haloMat);
+  halo2.renderOrder = 5;
+  eye2.visible = halo2.visible = false;
+  body.add(shell, rim, hinge, socket, eye, pupil, halo, eye2, halo2);
   g.add(body);
   // The colossus modelled whole, once it has loaded: it takes the place of the rough stone (its eye still burns).
   let whole: Colossus | null = null;
@@ -671,7 +676,7 @@ function titan(): Look {
       haloMat.color.set(pr.color);
       haloMat.opacity = pr.a * (0.15 + 0.25 * open) * (0.9 + 0.1 * Math.sin(t * 9));
       if (whole) {
-        // Its hands round what it's charging (`m`: how big that is, at (nx,ny,nz)), circling it opposite each other.
+        // Its hands round what it's charging (`m`: how big that is, at (nx,ny,nz)), one each side of it.
         const dt = lastT < 0 || t < lastT ? 0 : Math.min(0.1, t - lastT);
         lastT = t;
         const want = pr.m > 0 ? 1 : 0;
@@ -679,23 +684,27 @@ function titan(): Look {
         if (pr.m > 0) {
           orb.set(pr.nx, pr.ny, pr.nz);
           side.set(Math.cos(yaw), 0, -Math.sin(yaw));
-          const rr = pr.m + pr.r * 0.05;
-          const a = t * 2.2;
-          handL.copy(orb).addScaledVector(side, Math.cos(a) * rr).add(v1.set(0, Math.sin(a) * rr * 0.8, 0));
-          handR.copy(orb).addScaledVector(side, -Math.cos(a) * rr).add(v1.set(0, -Math.sin(a) * rr * 0.8, 0));
+          // One hand each side, outside its glow, rocking over and under it as they work it.
+          const rr = Math.min(pr.r * 0.26, pr.m * 1.5 + pr.r * 0.09);
+          const a = 0.55 * Math.sin(t * 2.6);
+          handL.copy(orb).addScaledVector(side, Math.cos(a) * rr);
+          handL.y += Math.sin(a) * rr;
+          handR.copy(orb).addScaledVector(side, -Math.cos(a) * rr);
+          handR.y -= Math.sin(a) * rr;
         }
         whole.reach(handL, handR, sm3(handsIn));
-        // Its eye: small and round on its face, where the rig puts the face.
-        if (whole.face) {
-          g.updateMatrixWorld(true);
-          whole.face.getWorldPosition(v1);
-          body.worldToLocal(v1);
-          eye.position.copy(v1).z += 0.012;
-          halo.position.copy(v1).z += 0.02;
-        }
-        const er = 0.016 * (0.35 + 0.65 * open);
+        // Its two eyes, small and round, where they are on the model's face.
+        const E = COLOSSUS_EYE;
+        eye.position.set(E.x, E.y, E.z);
+        eye2.position.set(-E.x, E.y, E.z);
+        halo.position.set(E.x, E.y, E.z + 0.005);
+        halo2.position.set(-E.x, E.y, E.z + 0.005);
+        const er = 0.009 * (0.35 + 0.65 * open);
         eye.scale.set(er, er, er * 0.7);
-        halo.scale.setScalar(0.022 * open + 0.006);
+        eye2.scale.copy(eye.scale);
+        halo.scale.setScalar(0.014 * open + 0.004);
+        halo2.scale.copy(halo.scale);
+        eye2.visible = halo2.visible = true;
       }
     },
   };

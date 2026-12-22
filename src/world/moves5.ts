@@ -50,13 +50,14 @@ function colossus() {
   const K6 = 4.33; // the caster on its brow
   const K7 = 6.33; // the wide shot: light gathers in its jaws
   const K8 = 8.67; // spikes of light rain down
-  const K9 = 10.0; // the jaws loose
-  const K11 = 10.9; // the fist rises over them
-  const KS = 11.55; // and comes down
-  const KH = 11.95; // driven into the ground
-  const K12 = 13.33; // the earth settling
-  const K13 = 14.0; // dust and falling rock
-  const K14 = 14.33; // the field
+  const K9 = 10.0; // the blast loosed
+  const KL = 10.6; // it lands on them
+  const K11 = 11.5; // the fist rises over them
+  const KS = 12.15; // and comes down
+  const KH = 12.55; // driven into the ground
+  const K12 = 13.93; // the earth settling
+  const K13 = 14.6; // dust and falling rock
+  const K14 = 14.93; // the field
   const R = 15;
   const RED = '#ff3a2a';
   const sx = Math.sin(c.yaw);
@@ -116,17 +117,20 @@ function colossus() {
   const hx0 = tdx / tfl;
   const hz0 = tdz / tfl;
   const lean = Math.max(0, Math.min(0.7, Math.atan2(ty + R * 0.8 - fy, tfl) - 0.25));
-  const onTitan = (fwd: number, h: number) => {
+  const onTitan = (fwd: number, h: number, side = 0) => {
     const f = h * Math.sin(lean) + fwd * Math.cos(lean);
-    return { x: tx0 + hx0 * f * R, y: ty + (h * Math.cos(lean) - fwd * Math.sin(lean)) * R, z: tz0 + hz0 * f * R };
+    return { x: tx0 + (hx0 * f + hz0 * side) * R, y: ty + (h * Math.cos(lean) - fwd * Math.sin(lean)) * R, z: tz0 + (hz0 * f - hx0 * side) * R };
   };
-  const eyeAt = onTitan(0.2, 0.86);
+  // (Its two eyes, where they are on the model's face.)
+  const eyeAt = onTitan(0.172, 0.914);
+  const eyes = [onTitan(0.18, 0.914, 0.0233), onTitan(0.18, 0.914, -0.0233)];
   const eyeX = eyeAt.x;
   const eyeY = eyeAt.y;
   const eyeZ = eyeAt.z;
-  const mouth = onTitan(0.4, 0.58);
+  // (Near enough, and small enough, for its arms to reach round.)
+  const mouth = onTitan(0.36, 0.64);
   const charging = t > K7 && t < K9 + 0.2;
-  const orbR = 0.4 + 2.6 * easeIn(seg(K7, K9));
+  const orbR = 0.4 + 1.5 * easeIn(seg(K7, K9));
   if (t > K4 - 0.3 && t < K14) {
     const ti = propTo(0, 'titan', tx0, ty, tz0, fx, fy, fz, R, 1, RED);
     ti.h = 0;
@@ -177,14 +181,15 @@ function colossus() {
   // 3.33: its one eye opens.
   if (t > K5 + 0.4 && t < K9) {
     const a = easeOut(seg(K5 + 0.4, K5 + 0.9)) * (0.55 + 0.1 * Math.sin(t * 11));
-    propTo(11, 'beam', eyeX + hx0 * 0.4, eyeY, eyeZ + hz0 * 0.4, fx, fy, fz, 0.3, a, RED);
+    // A thread of its gaze from each eye.
+    eyes.forEach((e, i) => propTo(i ? 13 : 11, 'beam', e.x, e.y, e.z, fx, fy, fz, 0.16, a, RED));
     light(fx, fy, fz, 2.5 * a, 10, 0.08, RED);
   }
   if (on(K5)) sound('portal_open', eyeX, eyeZ, 140, 1);
   // 4.33: the caster on the brow, a hand raised.
   if (on(K6)) act('Spellcast_Raise', 2, true);
   // 6.33: light gathers between its hands, before its chest.
-  if (t > K7 && t < K9 + 0.3) {
+  if (t > K7 && t <= K9) {
     const k = easeIn(seg(K7, K9));
     prop(9, 'orb', mouth.x, mouth.y, mouth.z, orbR, 0.95, RED);
     if (Math.floor(t * 20) % 2 === 0) sparks(mouth.x, mouth.y, mouth.z, 3, -4, { life: 0.5, size: 0.4, color: '#ffb0a0', fadeTo: RED, drag: 0.5, spread: 6 });
@@ -201,26 +206,40 @@ function colossus() {
     card({ tile: 'column', x, y: ground(x, z), z, size: 1.4, tall: 5, grow: 1.3, life: 0.6, face: 'stand', color: '#ff9ad0', hot: 0.7 });
   });
   if (on(K8)) sound('cast_light', tx0, tz0, 140, 1);
-  // 10.0: the jaws loose: a beam to the foe, and a storm of fire where it lands.
+  // 10.0: the blast loosed from its hands: it flies to them, seen from the side, and lands; a beam after it, and a storm
+  // of fire where it lands.
   if (on(K9)) {
     act('Spellcast_Shoot', 0.8, true);
-    flash(0.9);
+    shake(0.6);
+    sound('boom', mouth.x, mouth.z, 160, 1);
+  }
+  if (t > K9 && t < KL) {
+    const k = easeIn(seg(K9, KL));
+    const ox = lerp(mouth.x, fx, k);
+    const oy = lerp(mouth.y, fy, k);
+    const oz = lerp(mouth.z, fz, k);
+    prop(9, 'orb', ox, oy, oz, orbR * (1 + 0.8 * k), 0.95, RED);
+    propTo(14, 'beam', mouth.x, mouth.y, mouth.z, ox, oy, oz, orbR * 0.5, 0.6, '#ffd0e0');
+    light(ox, oy, oz, 3, 14, 0.08, RED);
+    if (Math.floor(t * 30) % 2 === 0) sparks(ox, oy, oz, 4, 3, { life: 0.4, size: 0.5, color: '#ffb0a0', fadeTo: RED, drag: 0.5, spread: 3 });
+  }
+  if (on(KL)) {
+    flash(0.8);
     shake(1.6);
     each((v) => chip(v, 0.15));
     sound('explosion', fx, fz, 160, 1);
-    sound('boom', mouth.x, mouth.z, 160, 1);
   }
-  if (t > K9 && t < K11 + 0.3) {
+  if (t > KL && t < K11 + 0.3) {
     const a = 1 - seg(K11, K11 + 0.3);
     propTo(9, 'beam', mouth.x, mouth.y, mouth.z, fx, fy, fz, 2.2 * a, a, '#ffd0e0');
-    beats(K9, K11, 40, (i) => {
+    beats(KL, K11, 40, (i) => {
       const x = fx + (rnd(i, 4) - 0.5) * 18;
       const z = fz + (rnd(i, 5) - 0.5) * 18;
       const y = gF + rnd(i, 6) * (AH + 6);
       card({ tile: rnd(i, 7) > 0.5 ? 'flare' : 'burst', x, y, z, size: 5 + rnd(i, 8) * 5, grow: 1.4, life: 0.7, face: 'camera', color: i % 3 ? '#ffe070' : '#fff6d0', hot: 0.8 });
     });
     // (On the ground under them, high enough to take them in: hung round them in the air, its flat underside showed.)
-    prop(10, 'dome', fx, gF, fz, (AH + 5) * easeOut(seg(K9, K9 + 1)), 0.5 * a, '#ffcf50');
+    prop(10, 'dome', fx, gF, fz, (AH + 5) * easeOut(seg(KL, KL + 1)), 0.5 * a, '#ffcf50');
     light(fx, fy, fz, 9, 40, 0.08, '#ffd060');
   }
   // 10.9: the titan lifts a fist of rock high over them; 11.55 brings it down, driving them into the ground.
@@ -229,8 +248,8 @@ function colossus() {
     const lift = easeOut(seg(K11, KS));
     const fallK = slam;
     // From its side, up high over them, then straight down on them.
-    const sxp = tx0 + qx * R * 0.5 + sx * R * 0.3;
-    const szp = tz0 + qz * R * 0.5 + cz * R * 0.3;
+    const sxp = tx0 - qx * R * 0.5 + sx * R * 0.3;
+    const szp = tz0 - qz * R * 0.5 + cz * R * 0.3;
     const topY = gF + AH + 14;
     const hx = lerp(lerp(sxp, fx, lift), fx, fallK);
     const hz = lerp(lerp(szp, fz, lift), fz, fallK);
@@ -294,20 +313,30 @@ function colossus() {
     camAt(px + sx * 1.8 + qx * 0.5, up(0.75), pz + cz * 1.8 + qz * 0.5, px, up(0.72), pz, -18);
   } else if (t < K7) {
     camAt(px + sx * 5 + qx * 3, up(1.2), pz + cz * 5 + qz * 3, px, up(0.6), pz, -8);
-  } else if (t < K9) {
-    camAt(tx0 + sx * 22 - qx * 11, g0 + 9, tz0 + cz * 22 - qz * 11, tx0, g0 + R * 0.6, tz0, -2);
-  } else if (t < K11) {
-    camAt(px - sx * 5 - qx * 2, up(2.4), pz - cz * 5 - qz * 2, fx, fy, fz, -4);
   } else if (t < KH + 0.6) {
-    // Wide from the side and low: the fist rising over them, and down it comes, them under it, into the ground.
-    camAt(fx + qx * 34 - sx * 6, gF + 5, fz + qz * 34 - cz * 6, fx, gF + AH * 0.6, fz, 2);
+    // One shot from the charging to the fist, never cut: before the titan as the light grows; round to its side as the
+    // blast flies, so it's seen to leave the hands and to land; and across to them, low, as the fist comes down.
+    const w = sm(seg(K9 - 0.7, KL));
+    const w2 = sm(seg(K11 - 0.3, KS));
+    const span = Math.hypot(fx - tx0, fz - tz0);
+    const off = span * 0.6 + 14;
+    const blend = (p0: number, p1: number, p2: number) => lerp(lerp(p0, p1, w), p2, w2);
+    camAt(
+      blend(tx0 + sx * 22 - qx * 11, (tx0 + fx) / 2 - qx * off, fx - qx * 34 - sx * 6),
+      blend(g0 + 9, g0 + 9, gF + 5),
+      blend(tz0 + cz * 22 - qz * 11, (tz0 + fz) / 2 - qz * off, fz - qz * 34 - cz * 6),
+      blend(tx0, (tx0 + fx) / 2, fx),
+      blend(g0 + R * 0.6, lerp(g0 + R * 0.6, fy, 0.5), gF + AH * 0.6),
+      blend(tz0, (tz0 + fz) / 2, fz),
+      -2,
+    );
   } else if (t < K14) {
-    camAt(fx + qx * 24 - sx * 4, gF + 14, fz + qz * 24 - cz * 4, fx, gF + 6, fz, 0);
+    camAt(fx - qx * 24 - sx * 4, gF + 14, fz - qz * 24 - cz * 4, fx, gF + 6, fz, 0);
   } else {
     camAt(px - sx * 5 + qx * 1.5, g0 + 2, pz - cz * 5 + qz * 1.5, fx, gF + 4, fz, -4);
   }
 }
-defineMove('colossus', 'Colossus', colossus, 15.3, 20, 11);
+defineMove('colossus', 'Colossus', colossus, 15.9, 20, 11);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Dawnstring Bow: Heavenpiercer.
