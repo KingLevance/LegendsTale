@@ -13,6 +13,7 @@
 import type { Element } from '../engine/types';
 import type { Card } from './fxkit';
 import type { Emit } from './vfx';
+import type { Obstacle } from './arena';
 import type { Sim, Unit } from './sim';
 import type { Stance } from './stance';
 
@@ -485,6 +486,13 @@ export interface ActKit extends CutKit {
   /** You and your side within `r` of you are healed. Returns the allies healed. */
   mend(amount: number, r: number): Unit[];
   ward(amount: number): void;
+  /** A stone stood up out of the ground: it stops them and what they throw (nothing of yours), till it's broken or
+   *  lowered. Whoever stands there is put beside it. */
+  raise(x: number, z: number, r: number, h: number, hp: number): Obstacle;
+  lower(stones: Obstacle[]): void;
+  /** One more fighter for your side, sworn to you: it fights near you till it falls or is dismissed. */
+  summon(x: number, z: number, name: string, size: number, hp: number, damage: number): Unit;
+  dismiss(u: Unit): void;
   /** The world hangs for an instant (a great blow landing). */
   stop(sec: number): void;
   /** The caster is gone from where they stand and is at (x,z) instead (or the nearest clear ground to it), and can't be

@@ -8,7 +8,9 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   // The second book (spells2.ts): four to each of the eight elements.
   | 'phoenix' | 'hellgate' | 'dragonbreath' | 'supernova' | 'glacierpath' | 'absolutezero' | 'frozencoffin' | 'winterspears' | 'judgment' | 'lightningstep' | 'tempestorb' | 'stormwrath' | 'singularity' | 'prismray' | 'thousandblades' | 'chronolock' | 'earthenfangs' | 'titansthrow' | 'worldshaker' | 'bulwark' | 'vacuumblades' | 'cyclone' | 'downburst' | 'eyeofstorm' | 'graspingdark' | 'nightpiercer' | 'eclipse' | 'reaperstoll' | 'dawnlances' | 'sanctuary' | 'starfall' | 'halo'
   // The third book (spells3.ts).
-  | 'riftrend' | 'genesis' | 'galecrescent' | 'pyrebeast' | 'skyspiral' | 'thunderfang' | 'hundredpalms' | 'tidewyrm' | 'blackpyre' | 'gravemoon' | 'stormdrake' | 'abyssorbs' | 'heavenbreak';
+  | 'riftrend' | 'genesis' | 'galecrescent' | 'pyrebeast' | 'skyspiral' | 'thunderfang' | 'hundredpalms' | 'tidewyrm' | 'blackpyre' | 'gravemoon' | 'stormdrake' | 'abyssorbs' | 'heavenbreak'
+  // The fourth (spells4.ts).
+  | 'rampart' | 'dawnsentinel';
 
 /** What the mage is dressed as: purely for looks (the robe you've equipped still does its job underneath). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief';
@@ -27,6 +29,7 @@ export type UnitKind = 'soldier' | 'archer' | 'brute' | 'fiend' | 'spitter' | 'b
 export type SpellKind =
   | 'bolt' // one fast missile
   | 'blast' // a missile that bursts, hurting everything nearby
+  | 'raise' // something of yours called up, that stays a while
   | 'nova' // a burst around the caster
   | 'volley' // a fan of missiles (`jumps` of them)
   | 'chain' // strikes a target, then leaps to others close by

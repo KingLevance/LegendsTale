@@ -14,6 +14,7 @@ import { Life } from './life';
 import { Scenery } from './scenery';
 import { Grass, GROUNDS, GroundMap, groundPaint, waterPaint } from './terrain';
 import { CloudDeck, DECK_REACH, Mist } from './mist';
+import { modelNow } from './models';
 import type { ModelName } from './models';
 import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, paletteOf, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
@@ -130,6 +131,9 @@ const MAX_SHOTS = 80;
 const MAX_EFFECTS = 28;
 const MAX_PICKUPS = 40;
 const NEUTRAL = new THREE.Color('#f2f2f2');
+
+/** Which shelf a figure is put away on: its kind and side (and one of its own for a knight of light). */
+const shelfOf = (u: Unit) => `${u.def.kind}:${u.team}${u.sworn ? ':sworn' : ''}`;
 
 const CHARACTER_OF: Record<UnitKind, CharacterKind> = {
   soldier: 'knight',
@@ -328,6 +332,8 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   riftrend: { clip: '1H_Melee_Attack_Slice_Diagonal', time: 0.5 },
   genesis: { clip: 'Spellcast_Raise', time: 1.4 },
   galecrescent: { clip: 'Spellcast_Shoot', time: 0.35 },
+  rampart: { clip: 'Spellcast_Raise', time: 0.6 },
+  dawnsentinel: { clip: 'Spellcast_Raise', time: 0.9 },
   pyrebeast: { clip: 'Spellcast_Raise', time: 1.4 },
   skyspiral: { clip: 'Unarmed_Melee_Attack_Kick', time: 0.5 },
   thunderfang: { clip: 'Spellcast_Shoot', time: 0.4 },
@@ -1222,7 +1228,7 @@ export class WorldScene {
       const has = this.units.has(u.uid);
       if (u.state === 'dead' && !has) continue;
       // (Whoever has one already keeps it a little longer, so nobody flickers at the edge.)
-      const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) - (has ? 3 : 0) - (u.def.kind === 'boss' ? 100 : 0);
+      const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) - (has ? 3 : 0) - (u.def.kind === 'boss' || u.sworn ? 100 : 0);
       if (d < STAMP_RANGE) near.push([d, u.uid]);
     }
     near.sort((a, b) => a[0] - b[0]);
@@ -1254,7 +1260,7 @@ export class WorldScene {
     this.scene.remove(v.body.root);
     this.units.delete(uid);
     if (!u) return;
-    const key = `${u.def.kind}:${u.team}`;
+    const key = shelfOf(u);
     const spare = this.spare.get(key);
     if (spare) spare.push(v);
     else this.spare.set(key, [v]);
@@ -1265,7 +1271,7 @@ export class WorldScene {
     if (v) return v;
     const kind = u.def.kind;
     // One somebody else has finished with, if there is one.
-    v = this.spare.get(`${kind}:${u.team}`)?.pop();
+    v = this.spare.get(shelfOf(u))?.pop();
     if (v) {
       Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, blows: u.blows, brace: 0, dodge: 0, cheer: 0, floored: 0, strikeAt: -9, fresh: true });
       v.body.ch?.release();
@@ -1275,7 +1281,7 @@ export class WorldScene {
       return v;
     }
     this.built++;
-    v = this.buildView(kind, u.team, u.def.scale, u.uid);
+    v = this.buildView(kind, u.team, u.def.scale, u.uid, u.sworn);
     this.scene.add(v.body.root);
     this.units.set(u.uid, v);
     return v;
@@ -1288,10 +1294,10 @@ export class WorldScene {
     return rosterModel(monster ? c?.id : side === 0 ? c?.employer : c?.enemy, CHARACTER_OF[kind]);
   }
 
-  private buildView(kind: UnitKind, side: Team, scale: number, seed: number): UnitView {
+  private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = this.makeBody(CHARACTER_OF[kind], { dye: monster ? undefined : team, scale, seed: seed * 0.618, outfit: this.modelOf(kind, side) }, () =>
+    const body = this.makeBody(CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: sworn && modelNow('paladin') ? 'paladin' : this.modelOf(kind, side) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
@@ -2611,16 +2617,19 @@ export class WorldScene {
       else if (caught?.silver) m.emissive.set('#b4cdf5');
       else if (u.flash > 0) m.emissive.set('#ffffff');
       else if (warn) m.emissive.set('#ff8a00');
+      else if (u.sworn) m.emissive.set('#ffb84a'); // (made of light)
       else if (u.slow > 0) m.emissive.set('#3aa8ff');
       else if (u.burn > 0) m.emissive.set('#ff5a10');
       else m.emissive.copy(this.teamHue[u.team]); // (a wash of its side's colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
-      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.slow > 0 || u.burn > 0 ? 0.3 : TEAM_HUE;
+      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : TEAM_HUE;
     }
     // Burning and frozen foes show it.
     if (dt > 0 && dist < 40) {
       if (u.burn > 0 && Math.random() < dt * 14)
         this.particles.emit({ x: u.x + (Math.random() - 0.5) * 0.8 * u.def.scale, y: u.y + Math.random() * 1.6 * u.def.scale, z: u.z + (Math.random() - 0.5) * 0.8 * u.def.scale, vy: 2, life: 0.5, size: 0.4, color: '#ffd27a', fadeTo: '#d8301a', gravity: -2 });
+      if ((u.wet ?? 0) > 0 && Math.random() < dt * 9)
+        this.particles.emit({ x: u.x + (Math.random() - 0.5) * 0.9 * u.def.scale, y: u.y + (0.5 + Math.random() * 1.4) * u.def.scale, z: u.z + (Math.random() - 0.5) * 0.9 * u.def.scale, life: 0.5, size: 0.17, color: '#d8f4ff', fadeTo: '#3a9ad8', gravity: 9 });
       if (u.slow > 0 && Math.random() < dt * 6)
         this.particles.emit({ x: u.x + (Math.random() - 0.5) * u.def.scale, y: u.y + Math.random() * 1.8 * u.def.scale, z: u.z + (Math.random() - 0.5) * u.def.scale, life: 0.7, size: 0.22, color: '#ffffff', fadeTo: '#6fd3ff', gravity: 1 });
     }

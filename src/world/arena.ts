@@ -46,6 +46,8 @@ export interface Obstacle {
   fire?: number;
   /** Archers' stand: how high. */
   perch?: number;
+  /** Called up out of the ground by you: it stops them and what they throw, and nothing of yours. */
+  raised?: boolean;
   /** Where the blow that last hurt it came from (so one blow that catches several parts of it counts once). */
   hitFrom?: number;
 }

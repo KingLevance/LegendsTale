@@ -54,6 +54,6 @@ defineAct('galecrescent', 2.0, () => {
     if (i) card({ tile: 'star', x, y: y + 1.3, z, size: r * 0.9, grow: 1.4, life: 0.25, face: 'camera', hot: 1, color: '#ffffff' });
     shake(0.25 * felt(x, z));
     sound(i ? 'swing_heavy' : 'swing', x, z, 60, 0.9);
-    sound('hit_magic', x, z, 60, 0.6);
+    sound('hit_spell', x, z, 60, 0.6);
   }
 });

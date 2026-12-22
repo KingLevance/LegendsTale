@@ -66,16 +66,20 @@ const PopText = memo(function PopText({ pop, onDone }: { pop: Shown; onDone: (id
   const soak = pop.kind === 'soak';
   const kill = pop.kind === 'kill';
   // Bigger the harder the hit: about 20 points for a scratch, up to 40 for a meteor.
-  const size = taken ? 26 : soak ? 20 : Math.min(46, 22 + Math.log10(Math.max(1, pop.amount)) * 8) + (kill ? 8 : 0);
+  const word = pop.kind === 'word';
+  const size = word ? 27 : taken ? 26 : soak ? 20 : Math.min(46, 22 + Math.log10(Math.max(1, pop.amount)) * 8) + (kill ? 8 : 0);
   const color = taken ? '#ff4b4b' : soak ? '#8fd0ff' : kill ? '#ffffff' : ELEMENT[pop.element] ?? '#ffffff';
-  const text = taken ? `-${pop.amount}` : soak ? `(${pop.amount})` : `${pop.amount}`;
-  const rise = taken ? -60 : -52;
+  const text = word ? pop.word ?? '' : taken ? `-${pop.amount}` : soak ? `(${pop.amount})` : `${pop.amount}`;
+  const rise = word ? -84 : taken ? -60 : -52;
   return (
     <Animated.Text
       style={[
         styles.n,
         {
-          left: pop.x * width - 60 + pop.dx,
+          left: pop.x * width - (word ? 110 : 60) + (word ? 0 : pop.dx),
+          width: word ? 220 : 120,
+          letterSpacing: word ? 1.5 : 0,
+          fontStyle: word ? 'italic' : 'normal',
           top: pop.y * height - size,
           fontSize: size,
           color,

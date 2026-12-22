@@ -83,8 +83,10 @@ export interface ScreenPop {
   x: number;
   y: number;
   amount: number;
-  kind: 'dealt' | 'kill' | 'taken' | 'soak';
+  kind: 'dealt' | 'kill' | 'taken' | 'soak' | 'word';
   element: string;
+  /** What it says, if it isn't a number. */
+  word?: string;
 }
 
 export type Projector = (x: number, y: number, z: number) => { x: number; y: number } | null;
@@ -373,7 +375,7 @@ export class WorldRuntime {
     for (const n of list) {
       const at = project(n.x, n.y, n.z);
       if (!at || at.x < -0.05 || at.x > 1.05 || at.y < -0.05 || at.y > 1.05) continue;
-      out.push({ x: at.x, y: at.y, amount: n.amount, kind: n.kind, element: n.element });
+      out.push({ x: at.x, y: at.y, amount: n.amount, kind: n.kind, element: n.element, word: n.word });
     }
     return out;
   }

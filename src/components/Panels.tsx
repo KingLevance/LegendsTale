@@ -66,7 +66,7 @@ function Row({ icon, name, detail, description, children, active }: { icon: stri
 
 function spellDetail(s: SpellDef, power: number, weapon: string): string {
   const amount = Math.round(s.potency * power);
-  const what = s.kind === 'heal' ? `Heals ${amount}` : s.kind === 'ward' ? `Absorbs ${amount}` : `${amount} damage`;
+  const what = s.kind === 'heal' ? `Heals ${amount}` : s.kind === 'ward' ? `Absorbs ${amount}` : s.id === 'rampart' ? `Seven stones, ${Math.round(amount * 0.8)} each` : s.kind === 'raise' ? `${Math.round(amount * 5)} health, ${Math.round(amount * 0.3)} a blow` : `${amount} damage`;
   const extra = s.kind === 'chain' ? ` · leaps ×${s.jumps}` : s.radius > 0 ? ` · ${s.radius}m burst` : '';
   // (A spell of your weapon's own element is marked: carrying it raises the weapon's resonance.)
   return `${s.element === weapon ? '✦ ' : ''}${s.element} · ${what}${extra} · ${s.mana} mana · ${s.cooldown}s`;

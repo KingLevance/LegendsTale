@@ -80,6 +80,12 @@ const ICONS = {
   sanctuary: ['light', `<circle cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="6"/><path d="M43 18 h14 v25 h25 v14 h-25 v25 h-14 v-25 h-25 v-14 h25 z"/>`],
   starfall: ['light', `<path d="M34 42 L41 59 L59 61 L45 73 L49 91 L34 81 L19 91 L23 73 L9 61 L27 59 Z"/><path d="M50 44 L92 4 M62 62 L98 30 M36 32 L66 4" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/><path d="M82 60 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/>`],
   halo: ['light', `<ellipse cx="50" cy="16" rx="24" ry="8" fill="none" stroke="#fff" stroke-width="7"/>${['', 'translate(100 0) scale(-1 1)'].map((tf) => `<path transform="${tf}" d="M47 42 C36 30 16 30 2 44 C12 46 17 52 19 60 C25 58 30 62 32 70 C38 66 44 68 47 78 Z"/>`).join('')}<circle cx="50" cy="40" r="8"/><path d="M44 50 H56 L60 92 H40 Z"/>`],
+  // --- The fourth book of spells (spells4.ts), and the last of the arms.
+  rampart: ['earth', ''],
+  dawnsentinel: ['light', ''],
+  drum: ['fire', ''],
+  mirror: ['light', ''],
+  puppet: ['shadow', ''],
   // --- Controls
   riftrend: ['blood', `<path d="M10 78 L90 22 L94 28 L16 84 Z"/><path d="M50 50 C40 38 30 36 22 40 M50 50 C62 62 72 64 80 60 M50 50 L40 74 M50 50 L62 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/><path d="M38 60 C44 46 56 40 64 40 C58 54 46 60 38 60 Z" fill="#3a0208"/>`],
   genesis: ['genesis', `<path d="M50 4 L57 43 L96 50 L57 57 L50 96 L43 57 L4 50 L43 43 Z"/><circle cx="50" cy="50" r="10" fill="#9a5aff"/>${[...Array(5).keys()].map((i) => `<path d="M${18 + i * 16} 70 l-6 22" stroke="#ffd66a" stroke-width="5" stroke-linecap="round"/>`).join('')}`],

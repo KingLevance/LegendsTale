@@ -30,6 +30,7 @@ import './spellcuts7';
 import './spells';
 import './spells2';
 import './spells3';
+import './spells4';
 
 const GRAVITY = 24;
 /** Thrown by a blow, they come down harder than they went up (and hang at the top only a beat): struck, not floating
@@ -144,8 +145,10 @@ export interface Pop {
   y: number;
   z: number;
   amount: number;
-  kind: 'dealt' | 'kill' | 'taken' | 'soak';
+  kind: 'dealt' | 'kill' | 'taken' | 'soak' | 'word';
   element: string;
+  /** Not a number: what has just happened (two elements meeting). */
+  word?: string;
 }
 
 export interface Player {
@@ -270,6 +273,12 @@ export interface Unit {
   flash: number;
   /** Seconds left frozen solid (drawn in ice; it does nothing till it thaws). */
   frozen?: number;
+  /** Seconds left soaked (it has waded, or the ice on it was melted): lightning goes through it to the next. */
+  wet?: number;
+  /** When (sim time) one element last met another on it. */
+  metAt?: number;
+  /** Called up by a spell to fight beside you: it isn't of the army, and doesn't come back. */
+  sworn?: boolean;
   /** A training dummy in Magacia's yard: where it stands (it walks back there, and gets up again there). */
   home?: { x: number; z: number };
   /** When stuck on something, step sideways for a moment. */
@@ -489,6 +498,10 @@ export interface Sim {
   menace: number;
   /** The soldier of yours whose eyes the arrival is first seen through (he stops fighting to look up). */
   witness: number | null;
+  /** Where the last firestorm went up, and when. */
+  whirl?: { x: number; z: number; at: number };
+  /** The last thing said over a foe, and when. */
+  said?: { w: string; at: number };
   /** Blows traded so far by the pair in the opening shot (every third one lands; the rest are caught). */
   duelBlows?: number;
   /** Damage numbers waiting to be shown (see Pop), and the foes whose numbers are still adding up. */
@@ -596,6 +609,7 @@ function stepDummy(sim: Sim, u: Unit, dt: number) {
   u.flash = Math.max(0, u.flash - dt);
   u.slow = Math.max(0, u.slow - dt);
   if (u.frozen) u.frozen = Math.max(0, u.frozen - dt);
+  if (u.wet) u.wet = Math.max(0, u.wet - dt);
   u.moving = false;
   if (fly(sim, u, dt)) return;
   const home = u.home!;
@@ -934,6 +948,7 @@ function effect(sim: Sim, kind: EffectKind, element: Effect['element'], x: numbe
 
 function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, element: Effect['element'], tick = false) {
   if (u.state === 'dead') return;
+  if (fromPlayer && u.team === 1 && !tick && amount > 0 && !sim.cut) amount = meet(sim, u, amount, element);
   u.hp -= amount;
   if (fromPlayer && u.team === 1 && amount > 0) {
     if (!u.popAmt) {
@@ -971,6 +986,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   u.timer = RESPAWN + sim.random() * 3;
   u.target = null;
   u.burn = 0;
+  if (u.sworn) return; // (it was never one of the army: nobody's reserves pay for it)
   const b = sim.battle;
   if (!b) return;
   if (b.contract.kind === 'front') b.tickets[u.team] = Math.max(0, b.tickets[u.team] - (fromPlayer && u.team === 1 ? HERO_KILL : 1));
@@ -984,6 +1000,73 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     const kind: Pickup['kind'] = roll < 0.5 ? 'gold' : roll < 0.75 ? 'mana' : roll < 0.9 ? 'health' : 'gold';
     if (roll < 0.9 || fromPlayer) sim.pickups.push({ id: sim.nextId++, kind, x: u.x, y: u.y, z: u.z, amount: kind === 'gold' ? Math.round(u.def.bounty * b.contract.tier * (0.6 + sim.random() * 0.8)) : 1, life: 25 });
   }
+}
+
+/** How long someone stays wet; how far lightning leaps from one who is to the next, and to how many. */
+const WET_TIME = 6;
+const LEAP = 9;
+const LEAPS = 5;
+/** Two elements never meet on the same foe oftener than this. */
+const MEET_REST = 0.7;
+/** What you've got going just now is a heavy blow (see stepActs). */
+let heavy = false;
+let meeting = false;
+
+/** Where one element meets what another has left. Ice breaks under a heavy blow, and flies; lightning goes through the
+    wet to whoever else is; fire on ice leaves water; wind on fire is a firestorm. Returns what the blow is now worth. */
+function meet(sim: Sim, u: Unit, amount: number, element: Effect['element']): number {
+  if (meeting) return amount;
+  if ((u.frozen ?? 0) > 0 && element === 'fire') {
+    u.frozen = 0;
+    u.slow = Math.min(u.slow, 0.3);
+    u.wet = WET_TIME;
+    startAct(sim, 'meet.melt', 'fire', { x: u.x, y: u.y, z: u.z, pow: amount, rad: u.def.scale });
+    return amount;
+  }
+  if (sim.time - (u.metAt ?? -9) < MEET_REST) return amount;
+  if ((u.frozen ?? 0) > 0 && (heavy || element === 'earth' || (element !== 'frost' && amount > u.maxHp * 0.25))) {
+    u.metAt = sim.time;
+    u.frozen = 0;
+    word(sim, u, 'SHATTER', 'frost');
+    startAct(sim, 'meet.shatter', 'frost', { x: u.x, y: u.y, z: u.z, pow: amount * 0.35, rad: 4.5, targets: [u] });
+    return amount * 1.6 + u.maxHp * 0.1;
+  }
+  if ((u.wet ?? 0) > 0 && element === 'storm') {
+    const near = sim.units
+      .filter((o) => o !== u && o.team === 1 && o.state !== 'dead' && (o.wet ?? 0) > 0 && sim.time - (o.metAt ?? -9) >= MEET_REST && Math.hypot(o.x - u.x, o.z - u.z) < LEAP)
+      .sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))
+      .slice(0, LEAPS);
+    u.metAt = sim.time;
+    u.stun = u.def.kind === 'boss' ? u.stun : Math.max(u.stun, 0.6);
+    word(sim, u, 'CONDUCT', 'storm');
+    startAct(sim, 'meet.conduct', 'storm', { x: u.x, y: u.y, z: u.z, pow: amount, targets: [u, ...near] });
+    meeting = true;
+    for (const o of near) {
+      o.metAt = sim.time;
+      damageUnit(sim, o, amount * 0.5, true, 'storm');
+      if (o.def.kind !== 'boss') o.stun = Math.max(o.stun, 0.6);
+    }
+    meeting = false;
+    return amount * 1.25;
+  }
+  if (u.burn > 0 && element === 'wind') whirl(sim, u.x, u.z, amount);
+  return amount;
+}
+
+/** Wind on something burning: it goes up in a whirl of fire. (One at a time in any one place.) */
+function whirl(sim: Sim, x: number, z: number, amount: number) {
+  const last = sim.whirl;
+  if (last && sim.time - last.at < 2.6 && Math.hypot(last.x - x, last.z - z) < 9) return;
+  sim.whirl = { x, z, at: sim.time };
+  pop(sim, { x, y: sim.arena.heightAt(x, z) + 3.4, z, amount: 1, kind: 'word', element: 'fire', word: 'FIRESTORM' });
+  startAct(sim, 'meet.firestorm', 'fire', { x, y: sim.arena.heightAt(x, z), z, pow: amount, rad: 6 });
+}
+
+/** Say so over them: once, however many it has just happened to. */
+function word(sim: Sim, u: Unit, w: string, element: string) {
+  if (sim.said?.w === w && sim.time - sim.said.at < 0.5) return;
+  sim.said = { w, at: sim.time };
+  pop(sim, { x: u.x, y: u.y + u.def.scale * 2.25 + 0.7, z: u.z, amount: 1, kind: 'word', element, word: w });
 }
 
 /** A blow of yours is felt: the one struck is knocked back a step, the lens jolts, and for an instant the world
@@ -1124,6 +1207,7 @@ function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, 
     const d = Math.hypot(o2.x - x, o2.z - z);
     if (d < radius + o2.r && d >= inner) damageObstacle(sim, o2, damage * (1 - 0.4 * Math.min(1, d / radius)), x, z, fromPlayer, element);
   }
+  if (fromPlayer && element === 'wind' && !sim.cut) for (const o2 of sim.blaze ?? []) if (Math.hypot(o2.x - x, o2.z - z) < radius + o2.r) whirl(sim, o2.x, o2.z, damage);
   return caught;
 }
 
@@ -1136,7 +1220,7 @@ function damageObstacle(sim: Sim, o: Obstacle, amount: number, fromX: number, fr
     if (o.hitAt === sim.time && o.hitFrom === from) return;
     o.hitFrom = from;
   }
-  if (o.broken || o.hp === undefined) return;
+  if (o.broken || o.hp === undefined || (o.raised && mine)) return;
   o.hp -= amount;
   o.hitAt = sim.time;
   o.fallYaw = Math.atan2(o.x - fromX, o.z - fromZ);
@@ -1144,6 +1228,7 @@ function damageObstacle(sim: Sim, o: Obstacle, amount: number, fromX: number, fr
   if (o.hp > 0) return;
   o.hp = 0;
   o.broken = true;
+  if (o.raised) return; // (its spell shows it go: see spells4.ts)
   const { arena } = sim;
   for (const q of o.parts ?? []) q.broken = true;
   arena.felled = (arena.felled ?? 0) + 1;
@@ -1473,7 +1558,7 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
   let targets: Unit[] = target ? [target] : [];
   const yaw = target ? Math.atan2(target.x - p.x, target.z - p.z) : Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
   const living = (u: Unit) => u.team === 1 && u.state !== 'dead';
-  if (spell.kind === 'nova' || spell.kind === 'heal' || spell.kind === 'ward') at = { x: p.x, y: p.y, z: p.z };
+  if (spell.kind === 'nova' || spell.kind === 'heal' || spell.kind === 'ward' || spell.kind === 'raise') at = { x: p.x, y: p.y, z: p.z };
   else if (spell.kind === 'chain') {
     // Lightning needs something to strike (a wider look around than a missile gets), then leaps to whoever is nearest
     // the one it last struck.
@@ -1553,6 +1638,16 @@ function startAct(sim: Sim, id: string, element: Element, o: { x: number; y: num
   };
   (sim.acts ??= []).push({ id, c });
   return true;
+}
+
+/** The scripts whose blows are heavy enough to break ice: any weapon's heavy blow or one out of the air, and whatever the
+    hammer and the gauntlets do. */
+const HEAVY_ACT = /^(heavy|air)\.|\.(hammer|gauntlets)$|^(hammer|gauntlets)/;
+
+/** What stands on the field has changed: work out afresh what's near where. */
+function regrid(arena: Arena) {
+  coverGrids.delete(arena.obstacles);
+  lastCover = lastCoverOf = null;
 }
 
 /** A frame of every spell under way. */
@@ -1651,6 +1746,44 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       p.shield = amount;
       p.shieldTime = WARD_TIME;
     },
+    raise(x, z, r, h, hp) {
+      const o: Obstacle = { kind: 'rock', x, z, r, h, rot: 0, s: 1, hp, maxHp: hp, raised: true };
+      sim.arena.obstacles.push(o);
+      regrid(sim.arena);
+      const clear = (b: { x: number; z: number }, own: number) => {
+        const d = Math.hypot(b.x - x, b.z - z);
+        if (d >= r + own) return;
+        // (Out on the side it was on, or whichever is clear.)
+        const k = (r + own + 0.1) / (d || 1);
+        const s = freeSpot(sim.arena, d ? x + (b.x - x) * k : x + r + own, z + (b.z - z) * k, own);
+        b.x = s.x;
+        b.z = s.z;
+      };
+      for (const u of sim.units) if (u.state !== 'dead' && !u.perch) clear(u, 0.5 * u.def.scale);
+      clear(p, PLAYER_RADIUS);
+      return o;
+    },
+    lower(stones) {
+      const all = sim.arena.obstacles;
+      for (const o of stones) {
+        const i = all.lastIndexOf(o);
+        if (i >= 0) all.splice(i, 1);
+      }
+      regrid(sim.arena);
+    },
+    summon(x, z, name, size, hp, damage) {
+      const u = spawnUnit(sim, 0, 'soldier', x, z, 1);
+      u.def = { ...u.def, name, scale: size, speed: 6, rate: 1, range: 1.8 * size };
+      u.maxHp = u.hp = hp;
+      u.damage = damage;
+      u.sworn = true;
+      u.lane = x;
+      return u;
+    },
+    dismiss(u) {
+      sim.units = sim.units.filter((o) => o !== u);
+      for (const o of sim.units) if (o.target === u) o.target = null;
+    },
     stop(sec) {
       sim.hitstop = Math.max(sim.hitstop ?? 0, sec);
     },
@@ -1672,8 +1805,10 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
   // (A script may start another: it plays from the next step.)
   for (const a of acts.slice()) {
     el = a.c.element;
+    heavy = HEAVY_ACT.test(a.id);
     runAct(sim, kit, sim.cues, sim.feel, a, actDef(a.id)!, dt);
   }
+  heavy = false;
   sim.acts = acts.filter((a) => a.c.t < a.c.dur);
 }
 
@@ -2726,7 +2861,7 @@ function crowding(sim: Sim): Map<Unit | 'player', number> {
 function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | 'player', number>, tac: Tactics): Unit | 'player' | null {
   const p = sim.player;
   const b = sim.battle!;
-  const sight = u.perch ? 40 : u.def.ranged ? 32 : b.contract.kind === 'raid' && u.team === 1 ? 200 : 22;
+  const sight = u.sworn ? 16 : u.perch ? 40 : u.def.ranged ? 32 : b.contract.kind === 'raid' && u.team === 1 ? 200 : 22;
   // You're noticed from further off the more harm you're doing.
   const menace = Math.min(12, sim.menace * 2.5);
   let best: Unit | 'player' | null = null;
@@ -2769,7 +2904,7 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
     const dx = o.x - u.x;
     const dz = o.z - u.z;
     if (dx > sight || dx < -sight || dz > sight || dz < -sight) return;
-    consider(o, o.x, o.z, 1 - o.hp / o.maxHp, o.def.kind === 'boss' || o.def.kind === 'brute' ? 1.5 : 0);
+    consider(o, o.x, o.z, 1 - o.hp / o.maxHp, o.sworn ? 5 : o.def.kind === 'boss' || o.def.kind === 'brute' ? 1.5 : 0);
   };
   if (sight <= 40) {
     // Only the squares of the field within sight.
@@ -2885,6 +3020,7 @@ function objective(sim: Sim, u: Unit): { x: number; z: number; stopAt: number } 
     const k = told.kind === 'take' ? 0.6 : 1;
     return { x: told.x + (POST.x - told.x) * k, z: told.z + (POST.z - told.z) * k, stopAt: 1.2 };
   }
+  if (u.sworn) return { x: p.x + 2.6, z: p.z, stopAt: 2.5 };
   if (b.contract.kind === 'raid') return { x: p.x, z: p.z, stopAt: u.team === 0 ? 5 + (u.uid % 3) * 1.5 : 1 };
   const sign = u.team === 0 ? 1 : -1;
   // One in four guards: the nearest of our banners that's slipping or has foes about.
@@ -3106,6 +3242,9 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   u.flash = Math.max(0, u.flash - dt);
   u.slow = Math.max(0, u.slow - dt);
   if (u.frozen) u.frozen = Math.max(0, u.frozen - dt);
+  // (Wading soaks it.)
+  if (sim.nav && u.air === 0 && !u.perch && sim.arena.heightAt(u.x, u.z) < -0.3) u.wet = WET_TIME;
+  else if (u.wet) u.wet = Math.max(0, u.wet - dt);
   u.dodgeCd = Math.max(0, u.dodgeCd - dt);
   u.chargeCd = Math.max(0, u.chargeCd - dt);
   u.regroupCd = Math.max(0, u.regroupCd - dt);
@@ -3156,6 +3295,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   const p = sim.player;
   const arena = sim.arena;
   if (u.state === 'dead') {
+    if (u.sworn) return;
     u.timer -= dt;
     // Fronts send in reinforcements while a side has any left.
     if (u.timer <= 0 && b.contract.kind === 'front' && b.tickets[u.team] > 0) {
@@ -3397,7 +3537,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   }
 
   // --- Badly hurt on a front: some fall back towards their lines to catch their breath, once.
-  if (b.contract.kind === 'front' && !boss && !u.fled && u.hp < u.maxHp * 0.3 && u.uid % 2 === 0 && td < 8) {
+  if (b.contract.kind === 'front' && !boss && !u.sworn && !u.fled && u.hp < u.maxHp * 0.3 && u.uid % 2 === 0 && td < 8) {
     u.fled = true;
     u.retreat = 3 + sim.random() * 1.5;
   }
@@ -3423,7 +3563,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   }
 
   // --- Cut off: hurt, with foes all round and no friends near? Pull back to the bulk of its side before it's swamped.
-  if (!boss && u.regroupCd === 0 && u.hp < u.maxHp * 0.6 && around(tac, u.team, u.x, u.z) <= 1 && around(tac, u.team === 0 ? 1 : 0, u.x, u.z) + (u.team === 1 && playerUp && Math.hypot(p.x - u.x, p.z - u.z) < 12 ? 1 : 0) >= 3) {
+  if (!boss && !u.sworn && u.regroupCd === 0 && u.hp < u.maxHp * 0.6 && around(tac, u.team, u.x, u.z) <= 1 && around(tac, u.team === 0 ? 1 : 0, u.x, u.z) + (u.team === 1 && playerUp && Math.hypot(p.x - u.x, p.z - u.z) < 12 ? 1 : 0) >= 3) {
     u.regroupCd = 8;
     u.retreat = 1.8;
   }
@@ -3595,7 +3735,7 @@ function missileHits(sim: Sim, m: Projectile): [Unit | 'player' | 'world' | null
   const p = sim.player;
   if (m.y <= sim.arena.heightAt(m.x, m.z)) return ['world', null];
   for (const o of coverNear(sim.arena, m.x, m.z)) {
-    if (o.broken) continue;
+    if (o.broken || (o.raised && m.team === 0)) continue;
     // (Nowhere near it: skip the sums. Working out the ground's height under every piece of cover for every missile,
     // every step, was most of what a battle cost.)
     const far = o.kind === 'tree' ? 1.5 * o.s : o.r;
@@ -4143,6 +4283,7 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
         return 0;
       }
       damageUnit(sim, u, take, true, c.element);
+      if (c.id === 'tidewyrm') u.wet = WET_TIME; // (it comes out of a wave)
       return take;
     },
     launch(u, vy, hang, kx, kz) {
