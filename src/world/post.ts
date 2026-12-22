@@ -42,7 +42,7 @@ void main() {
   vec3 c = texture2D(near, vUv).rgb * 0.7 + texture2D(far, vUv).rgb * 0.45;
   // (Only what's really bright spills: a wide floor of dim light doesn't wash the picture over. And soft at the top, so
   // a blaze of glow tips toward white gently, not as a flat sheet.)
-  c = max(c - 0.3, 0.0) * 1.4;
+  c = max(c - 0.4, 0.0) * 1.5;
   c = 1.0 - exp(-c * amount * 1.6);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
