@@ -111,6 +111,11 @@ function prepare(name: ModelName, hero = false): Prepared | null {
     // (A copy: the two ways of preparing a model mustn't share one.)
     const scene = cloneSkinned(gltf.scene) as THREE.Group;
     scene.updateMatrixWorld(true);
+    // (The clips are made for the collection's smaller skeleton: on its larger one (the orc, the black knight) the hips
+    // they set would stand them knee-deep in the ground, so where the hips go is scaled up to its own legs.)
+    const ownHips = scene.getObjectByName('hips')?.position.y ?? 0;
+    const clipHips = modelNow('anims')?.scene.getObjectByName('hips')?.position.y ?? 0;
+    const big = clipHips > 0 && ownHips / clipHips > 1.15 ? ownHips / clipHips : 1;
     mergeSkinnedParts(scene, hero ? HEADGEAR_OR_CAPE : null);
     // Smooth shading: the low-poly facets blend into round, toy-like surfaces (only really sharp corners stay crisp).
     scene.traverse((o) => {
@@ -122,9 +127,13 @@ function prepare(name: ModelName, hero = false): Prepared | null {
     // (The clips that set a joint's place set it for the old build: moved on by as much as the joint was.)
     const shift = (t: THREE.KeyframeTrack) => {
       const dot = t.name.lastIndexOf('.');
-      const d = t.name.slice(dot + 1) === 'position' ? moved.get(t.name.slice(0, dot)) : undefined;
-      if (!d) return t;
+      const isPos = t.name.slice(dot + 1) === 'position';
+      const d = isPos ? moved.get(t.name.slice(0, dot)) : undefined;
+      const grow = isPos && big !== 1 && t.name.slice(0, dot) === 'hips';
+      if (!d && !grow) return t;
       const c = t.clone();
+      if (grow) for (let i = 0; i < c.values.length; i++) c.values[i] *= big;
+      if (!d) return c;
       for (let i = 0; i < c.values.length; i += 3) {
         c.values[i] += d.x;
         c.values[i + 1] += d.y;
