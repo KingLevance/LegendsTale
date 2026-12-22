@@ -372,17 +372,18 @@ function heavenpiercer() {
     card({ tile: 'flame', x: fx + (rnd(i, 1) - 0.5), y: gF, z: fz + (rnd(i, 2) - 0.5), size: 1.6, tall: 1.8, life: 0.4, face: 'stand', color: '#0a0610', smoke: true, alpha: 0.95 });
     sparks(fx, gF + 1.2, fz, 2, 2, { life: 0.8, size: 0.25, color: '#2a1030', gravity: -2, drag: 1, spread: 1 });
   }
-  // 3.0: violet flame climbs round the archer; 3.33 the spirit takes shape and stays.
-  // (Every flame stands on the ground under it, and they climb: the fire the spirit rises out of.)
+  // 3.0: violet flame breaks out of the ground round the archer; 3.33 the spirit rises out of it and stays.
+  // (The fire keeps to the ground it burns on, a ring the spirit comes up through, and dies down once it stands: the
+  // flames don't climb with it.)
   if (t > A4 && t < A6 + 0.4) beats(A4, A6 + 0.4, 44, (i) => {
     const a = rnd(i, 3) * TAU;
-    const r = 1 + rnd(i, 4) * 3.5;
+    const r = 2.5 + rnd(i, 4) * 2.5;
     const x = gx + Math.cos(a) * r;
     const z = gz + Math.sin(a) * r;
-    const k = seg(A4, A6);
-    card({ tile: 'flame', x, y: ground(x, z), z, size: 2.4 + rnd(i, 5) * 2, tall: 1.6 + 3 * k, grow: 1.3, life: 0.7, vy: 2 + 4 * k, face: 'stand', color: i % 3 ? VIOLET_A : VIOLET_A_CORE, hot: 0.8 });
+    const k = 1 - 0.6 * seg(A5, A6 + 0.4);
+    card({ tile: 'flame', x, y: ground(x, z), z, size: (2 + rnd(i, 5) * 1.6) * k, tall: 1.4, grow: 1.1, life: 0.6, face: 'stand', color: i % 3 ? VIOLET_A : VIOLET_A_CORE, hot: 0.8 });
   });
-  if (t > A4 && t < A6 + 0.6) prop(5, 'pillar', gx, gG, gz, 3.2, 0.8 * sm(seg(A4, A4 + 0.3)) * (1 - seg(A6, A6 + 0.6)), VIOLET_A).h = R * 1.1 * easeOut(seg(A4, A5));
+  if (t > A4 && t < A6 + 0.6) beats(A4, A6 + 0.6, 6, () => floor('ring', gx, gz, 6, 0.5, { color: VIOLET_A, grow: 1.2, hot: 0.6 }));
   if (on(A4)) {
     shake(0.6);
     sound('cast_fire', px, pz, 120, 1);
