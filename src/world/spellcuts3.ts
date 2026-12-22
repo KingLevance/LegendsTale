@@ -73,13 +73,12 @@ function tidewyrm() {
     if (i === 0) hold(v, v.hx, fy, v.hz, t > W4, t > W4 ? 2 : 0);
     else beside(v, f0!.hx, fy - 0.4, f0!.hz, 3, t > W4, t > W4 ? 2 : 0);
   });
-  // 0–1.3: water rising round the caster.
+  // 0–1.3: water welling up at the caster's feet. (No sheet of it standing round them: it hid their head.)
   if (on(0)) {
     act('Spellcasting', W1, true);
     sound('cast_ice', px, pz, 90, 1);
   }
   if (t < W2 && Math.floor(t * 30) % 2 === 0) {
-    card({ tile: 'flame', x: px, y: ground(px, pz), z: pz, size: 1.6, tall: 1.8, life: 0.3, face: 'stand', color: WATER, hot: 0.7, alpha: 0.8 });
     spray(px + (rnd(Math.floor(t * 30), 1) - 0.5), ground(px, pz) + 0.2, pz + (rnd(Math.floor(t * 30), 2) - 0.5), 2, 2);
   }
   if (on(W1)) act('Interact', 0.35, true);
