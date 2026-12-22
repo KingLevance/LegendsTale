@@ -122,13 +122,21 @@ describe('special moves', () => {
     Object.assign(sim.player, { x: 0, z: 30, y: sim.arena.heightAt(0, 30), mana: 0, lit: fed ? sim.player.lit : true });
     foes.forEach((u, i) => Object.assign(u, { x: 0, z: 23 - i * 4, y: sim.arena.heightAt(0, 23 - i * 4), air: 0, vy: 0, hp: 1e6, state: 'windup', timer: 999 }));
     const tree: Obstacle = { kind: 'tree', x: 0, z: 21, r: 0.6, h: 5, rot: 0, s: 1, maxHp: 100, hp: 100 };
-    sim.arena.obstacles.push(tree);
+    // (Another off to the side, under the edge of the slice; and one well clear of it.)
+    const aside: Obstacle = { ...tree, x: 2.6, z: 17 };
+    const clear: Obstacle = { ...tree, x: 14, z: 17 };
+    sim.arena.obstacles.push(tree, aside, clear);
+    const ground = sim.arena.heightAt(0, 15);
     const swing = makeInput();
     swing.cast = true;
     step(sim, swing, stats, l, 1 / 30);
     for (let i = 0; i < 45; i++) step(sim, makeInput(), stats, l, 1 / 30);
     expect(foes.every((u) => u.hp < 1e6 - stats.power * 4)).toBe(fed);
     expect(!!tree.broken).toBe(fed);
+    expect(!!aside.broken).toBe(fed);
+    expect(!!clear.broken).toBe(false);
+    // And it leaves a trench in the ground behind it.
+    expect(sim.arena.heightAt(0, 15) < ground - 0.4).toBe(fed);
     // That's one gone; the rest keep, however long you wait, and each swing after is one more, till there are none.
     const left = Math.max(0, slices - 1);
     expect(sim.player.slices).toBe(left);

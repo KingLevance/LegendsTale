@@ -51,6 +51,8 @@ export interface Crater {
   x: number;
   z: number;
   r: number;
+  /** Only a stretch of a cut along the ground (see SLICE_CUT in sim.ts). */
+  cut?: boolean;
 }
 
 /** How much each kind of cover can take before it breaks (times its size). */
@@ -275,14 +277,16 @@ const DIG_LIP = 0.9;
     round it. The mesh that's stood on is the mesh that's dug, so everyone and everything finds the new ground at
     once. Ground low enough floods: the bowl goes down to a pool's bed and no further. `keep`: places the ground is
     left alone (the camps, the banners, whatever can't be broken), each out to its radius and easing in over a few
-    paces beyond. Returns how far the ground went down at its deepest. */
-export function crater(arena: Arena, x: number, z: number, r: number, keep: Crater[]): number {
+    paces beyond. A cut along the ground is a row of shallow ones: `cut` is how deep each, and how deep in all. Returns
+    how far the ground went down at its deepest. */
+export function crater(arena: Arena, x: number, z: number, r: number, keep: Crater[], cut?: { deep: number; cap: number }): number {
   const grid = arena.grid;
   if (!grid || r <= 0) return 0;
   const { cell, cols, rows, h } = grid;
   const h0 = (grid.h0 ??= h.slice());
   const wide = cols + 1;
-  const deep = Math.min(DIG_DEEP, 0.32 * r);
+  const deep = cut?.deep ?? Math.min(DIG_DEEP, 0.32 * r);
+  const cap = cut?.cap ?? DIG_CAP;
   const reach = r * 1.5;
   const i0 = Math.max(0, Math.floor((x - reach - grid.x0) / cell));
   const i1 = Math.min(cols, Math.ceil((x + reach - grid.x0) / cell));
@@ -305,7 +309,7 @@ export function crater(arena: Arena, x: number, z: number, r: number, keep: Crat
       const by = deep * g * (0.8 + 0.4 * (rough - Math.floor(rough)));
       const was = h[n];
       const bowl = k < 1 ? Math.pow(1 - k * k, 1.3) : 0;
-      let to = Math.max(Math.min(was, POOL_BED), h0[n] - DIG_CAP, was - by * bowl);
+      let to = Math.max(Math.min(was, POOL_BED), Math.min(was, h0[n] - cap), was - by * bowl);
       const lip = Math.exp(-(((k - 1.12) / 0.2) ** 2));
       if (lip > 0.02 && to > SEA_LEVEL + 0.2) to = Math.max(to, Math.min(h0[n] + DIG_LIP, to + by * 0.24 * lip));
       h[n] = to;

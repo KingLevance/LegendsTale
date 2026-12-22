@@ -1070,14 +1070,16 @@ function damageObstacle(sim: Sim, o: Obstacle, amount: number, fromX: number, fr
 const DIG_MIN = 3;
 /** A great blow leaves a crater (see `crater` in arena.ts): the ground is dug out, cover standing in the bowl goes to
     pieces whatever it had left, and whoever and whatever lay there finds the new floor. Not in the camps, nor under
-    what can't be broken. The scene is told through `arena.dug`. Says whether the ground gave. */
-export function dig(sim: Sim, x: number, z: number, r: number): boolean {
+    what can't be broken. `cut`: a stretch of a cut along the ground, shallow (see `crater`). The scene is told through
+    `arena.dug`. Says whether the ground gave. */
+export function dig(sim: Sim, x: number, z: number, r: number, cut?: { deep: number; cap: number }): boolean {
   const arena = sim.arena;
   if (!arena.grid || r < DIG_MIN) return false;
   const keep = arena.spawns.map((q) => ({ x: q.x, z: q.z, r: 12 }));
   for (const o of arena.obstacles) if (o.maxHp === undefined) keep.push({ x: o.x, z: o.z, r: o.r + 1.5 });
-  if (crater(arena, x, z, r, keep) < 0.2) return false;
-  for (const o of arena.obstacles) {
+  if (crater(arena, x, z, r, keep, cut) < (cut ? 0.05 : 0.2)) return false;
+  // (A cut along the ground leaves what it fells lying, instead of blowing it to pieces.)
+  if (!cut) for (const o of arena.obstacles) {
     if (o.maxHp === undefined || Math.hypot(o.x - x, o.z - z) > r * 0.95 + o.r * 0.5) continue;
     if (!o.broken) damageObstacle(sim, o, Infinity, x, z);
     o.blown = true;
@@ -1086,7 +1088,7 @@ export function dig(sim: Sim, x: number, z: number, r: number): boolean {
   for (const u of sim.units) if (u.air === 0 && u.vy <= 0 && Math.hypot(u.x - x, u.z - z) < reach) u.y = arena.heightAt(u.x, u.z);
   for (const q of sim.pickups) if (Math.hypot(q.x - x, q.z - z) < reach) q.y = arena.heightAt(q.x, q.z);
   const dug = (arena.dug ??= []);
-  dug.push({ x, z, r });
+  dug.push(cut ? { x, z, r, cut: true } : { x, z, r });
   if (dug.length > 24) dug.shift();
   return true;
 }
@@ -1817,8 +1819,15 @@ function hurlSlice(sim: Sim, stats: BattleStats, step: number) {
   m.life = SLICE_LIFE;
   startAct(sim, 'soulslice', 'shadow', { x: from.x, y: from.y, z: from.z, yaw, pow: 0, rad: wide ? 1.4 : 1, color: '#ff2438', core: '#ffd6da' });
 }
-/** How high off the ground a slice flies. */
+/** How high off the ground a slice flies; how far out either side it fells cover (about as far as it's drawn: the last
+    of the three is flat and wide); and the cut it leaves in the ground. */
 const SLICE_HIGH = 1.3;
+const SLICE_HALF = 3.2;
+const SLICE_HALF_WIDE = 4.8;
+const SLICE_CUT = { deep: 0.75, cap: 1.4 };
+/** (It bites this far out from you, so you're not left standing in it.) */
+const SLICE_BITE = 6;
+const wideSlice = (m: Projectile) => m.spell === 'soulslice.c';
 
 /** A portal wakes up while someone's travelling by it, and (once they're through) fades away. */
 function stepGate(sim: Sim, dt: number) {
@@ -3162,6 +3171,7 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
         hit = null;
       }
     }
+    if (m.cleave) fell(sim, m, dt);
     if (hit === 'player' && m.team === 0) hit = null; // just turned aside
     if (!hit && m.life > 0) continue;
     m.life = 0;
@@ -3187,15 +3197,33 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
   sim.projectiles = sim.projectiles.filter((m) => m.life > 0);
 }
 
-/** What a slice leaves behind it: the ground scored and burnt, earth and embers thrown up either side. */
+/** A slice cuts down whatever cover stands across its whole breadth, not only under the middle of it. */
+function fell(sim: Sim, m: Projectile, dt: number) {
+  const sp = Math.hypot(m.vx, m.vz) || 1;
+  const ux = m.vx / sp;
+  const uz = m.vz / sp;
+  const half = wideSlice(m) ? SLICE_HALF_WIDE : SLICE_HALF;
+  for (const o of sim.arena.obstacles) {
+    if (o.broken || o.hp === undefined) continue;
+    const dx = o.x - m.x;
+    const dz = o.z - m.z;
+    const along = dx * ux + dz * uz;
+    if (along > 0.5 || along < -sp * dt - 0.5 || Math.abs(dx * uz - dz * ux) > half + o.r * 0.5) continue;
+    if (m.y < sim.arena.heightAt(o.x, o.z) + o.h) damageObstacle(sim, o, Infinity, o.x - ux, o.z - uz);
+  }
+}
+
+/** What a slice leaves behind it: a trench cut in the ground, burnt, earth and embers thrown up either side. */
 function furrow(sim: Sim, m: Projectile, dt: number) {
   m.lash = (m.lash ?? 0.03) - dt;
   if (m.lash > 0) return;
-  m.lash = 0.06;
+  m.lash = 0.1;
   const y = sim.arena.heightAt(m.x, m.z);
   if (m.y - y > 3) return;
-  sim.cues.push({ type: 'scorch', x: m.x, z: m.z, r: 0.9 });
-  sim.cues.push({ type: 'sparks', x: m.x, y: y + 0.2, z: m.z, count: 7, speed: 7, emit: { life: 0.5, size: 0.26, color: '#ffd6da', fadeTo: '#ff2438', gravity: 10, drag: 1.5 }, ring: false });
+  // (Close to you, and where the ground can't be dug, in the camps, it's only scorched.)
+  const p = sim.player;
+  if (Math.hypot(m.x - p.x, m.z - p.z) < SLICE_BITE || !dig(sim, m.x, m.z, wideSlice(m) ? 3.6 : 3, SLICE_CUT)) sim.cues.push({ type: 'scorch', x: m.x, z: m.z, r: 0.9 });
+  sim.cues.push({ type: 'sparks', x: m.x, y: y + 0.2, z: m.z, count: 9, speed: 7, emit: { life: 0.5, size: 0.26, color: '#ffd6da', fadeTo: '#ff2438', gravity: 10, drag: 1.5 }, ring: false });
   sim.cues.push({ type: 'light', x: m.x, y: m.y, z: m.z, color: '#ff2438', power: 4, reach: 12, life: 0.15 });
 }
 

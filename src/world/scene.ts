@@ -1102,7 +1102,7 @@ export class WorldScene {
       for (let k = 0; k < ring.count; k++) ring.setY(k, arena.heightAt(b.x + ring.getX(k), b.z + ring.getZ(k)) - y);
       ring.needsUpdate = true;
     }
-    this.rubble?.dig(d.x, d.z, d.r, land.earth);
+    this.rubble?.dig(d.x, d.z, d.r, land.earth, d.cut);
   }
 
   /** Who is drawn as a whole figure for the next few frames: the nearest to you (or to the camera, when it's off
