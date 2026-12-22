@@ -296,7 +296,7 @@ const STAMP_RANGE = 40;
     `full` whole figures and `stamps` frozen copies at most; the `near` nearest figures move every frame and the rest
     every other one; the shadows are redrawn every `shadows` frames. */
 /** How strongly bright things glow, and how much darker the corners are (see post.ts). */
-const GLOW = 0.07;
+const GLOW = 0.05;
 const VIGNETTE = 0.16;
 const QUALITY = [
   { full: 10, stamps: 30, near: 4, shadows: 2 },
