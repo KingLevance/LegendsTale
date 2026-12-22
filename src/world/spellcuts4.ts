@@ -44,7 +44,7 @@ function gravemoon() {
   const G8 = 6.0; // from high: it burns as it falls
   const G9 = 7.33; // lightning down the arm
   const G10 = 8.33; // crackling over the ground
-  const G11 = 9.33; // the moon fills the sky
+  const G11 = 9.33; // the moon fills the sky (still charging)
   const G12 = 10.67; // the leap
   const G13 = 11.0; // the face, lightning in the hand
   const G14 = 11.67; // the cracked surface
@@ -183,7 +183,7 @@ function gravemoon() {
     act('Spellcast_Raise', 2, true);
     sound('cast_lightning', px, pz, 110, 1);
   }
-  if (t > G10 && t < G11) beats(G10, G11, 30, (i) => {
+  if (t > G10 && t < G12) beats(G10, G12, 40, (i) => {
     const a = rnd(i, 12) * TAU;
     const r = 2 + rnd(i, 13) * 6;
     const gy0 = ground(px, pz) + 0.15;
@@ -191,10 +191,9 @@ function gravemoon() {
     floor('ring', px, pz, 2, 0.2, { grow: 2, color: BLUE, hot: 0.4 });
   });
   if (on(G10)) sound('thunder', px, pz, 120, 1);
-  // 9.33: a thread of lightning up to the moon; 10.67 the leap; 12.0 the thrust.
-  if (t > G11 && t < G12 && Math.floor(t * 20) % 2 === 0) bolt(px, up(1), pz, fx, mY - MR, fz, 0.1, 0.1, '#ffffff');
+  // 10.67 the leap (a crouch, then off the ground); 12.0 the thrust.
+  if (on(G12 - 0.35)) act('Jump_Start', 0.7, true);
   if (on(G12)) {
-    act('Jump_Start', 0.3, true);
     lines(0.8);
     sound('dive', px, pz, 120, 1);
   }
@@ -333,10 +332,10 @@ function gravemoon() {
     camAt(fx - sx * 30 + qx * 20, mY + 40, fz - cz * 30 + qz * 20, fx, mY - 10, fz, 0);
   } else if (t < G10) {
     camAt(px + sx * 2.2 + qx * 1.2, up(0.8), pz + cz * 2.2 + qz * 1.2, px, up(0.65), pz, -14);
-  } else if (t < G11) {
-    camAt(px - sx * 4 + qx * 3, up(0.6), pz - cz * 4 + qz * 3, px, up(0.3), pz, -4);
-  } else if (t < G12) {
-    camAt(px - sx * 6 + qx * 2, up(0.4), pz - cz * 6 + qz * 2, fx, mY - MR * 0.3, fz, 4);
+  } else if (t < G12 + 0.1) {
+    // Charging, the lightning crackling over the ground round them, through the crouch and off the ground.
+    const k = sm(seg(G10, G12));
+    camAt(px - sx * lerp(4, 5, k) + qx * 3, up(0.6), pz - cz * lerp(4, 5, k) + qz * 3, px, up(0.3), pz, -4);
   } else if (t < G13) {
     camAt(px - sx * 3 - qx * 2, up(0.4), pz - cz * 3 - qz * 2, px, up(0.8), pz, -6);
   } else if (t < G14) {
@@ -370,8 +369,8 @@ const STORMY = '#08081c';
 const arcs = (x: number, y: number, z: number, n: number, speed = 7) => sparks(x, y, z, n, speed, { life: 0.3, size: 0.22, color: '#ffffff', fadeTo: SKY_BLUE, drag: 4 });
 
 /**
- * Skyfang Drake (18 s). The caster steps in, dashes, and a black blow throws the foes back off their feet; chains of
- * lightning shoot up out of the ground and lock each of them in the air where they hang. The caster's hand, close;
+ * Skyfang Drake (18 s). The caster steps in, dashes, and a black blow throws the foes back off their feet; as they come
+ * down, chains of lightning shoot up out of the ground round each of them and bind them there, straining. The caster's hand, close;
  * their arm goes up and lightning comes down out of a ball of storm gathered overhead into it. The lightning takes a shape: a drake's head, close. Two drakes
  * of it wind round the ball. The caster's face, close. The arm comes down, lightning running along it; the drakes
  * dive (one, then the other). Whiteout, a burst on the foe, a dome of lightning on the horizon with the caster small
@@ -411,7 +410,7 @@ function stormdrake() {
   const rX = fx0 + sx * 7; // where they're thrown, and chained
   const rZ = fz0 + cz * 7;
   const gR = ground(rX, rZ);
-  const HANG = 1.6; // how high off the ground the chains hold them
+  const HANG = 0; // (they're bound where they come down: chains from the ground can only hold them to it)
   const BALL = 12;
   const bX = rX + sx * 4; // the ball, over and beyond them
   const bZ = rZ + cz * 4;
@@ -428,12 +427,13 @@ function stormdrake() {
   }
   const px = st.p.x;
   const pz = st.p.z;
-  // The foes: thrown back off their feet, then held in the air by the chains (straining at them) until the dive.
+  // The foes: thrown back off their feet, then bound to the ground where they land (straining at the chains) until
+  // the dive.
   const thrown = easeOut(seg(S2, S3));
   const fx = lerp(fx0, rX, thrown);
   const fz = lerp(fz0, rZ, thrown);
   const arc = 2.2 * Math.sin(thrown * Math.PI);
-  const strain = (i: number) => (t > S3 ? 0.12 * Math.sin(t * 7 + i * 1.7) : 0);
+  const strain = (i: number) => (t > S3 ? 0.06 * Math.max(0, Math.sin(t * 7 + i * 1.7)) : 0);
   const fy = lerp(ground(fx0, fz0), gR + HANG, thrown) + arc + strain(0);
   const m0 = V(0);
   // Where each one hangs (kept for the chains).
@@ -483,8 +483,8 @@ function stormdrake() {
     each((v) => chip(v, 0.12));
     sound('hit_heavy', fx0, fz0, 28, 1);
   }
-  // 2.33: chains of lightning shoot up out of the ground round each of them and lock them where they hang, crackling,
-  // till the drakes come down; then they break.
+  // 2.33: chains of lightning shoot up out of the ground round each of them and bind them to it, crackling, till the
+  // drakes come down; then they break.
   const SLOTS = [2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15]; // (the props free until the dive)
   const nV = Math.max(1, hung.length);
   const per = nV <= 3 ? 4 : nV <= 6 ? 2 : 1;
@@ -495,13 +495,13 @@ function stormdrake() {
       if (!h) continue;
       for (let j = 0; j < per; j++) {
         const a = (j / per) * TAU + i * 1.3 + 0.4;
-        const ax = h.x + Math.cos(a) * 2.6;
-        const az = h.z + Math.sin(a) * 2.6;
+        const ax = h.x + Math.cos(a) * 1.9;
+        const az = h.z + Math.sin(a) * 1.9;
         const ay = ground(ax, az) + 0.05;
         const out = easeOut(seg(S3 - 0.12 + (i * per + j) * 0.02, S3 + 0.1 + (i * per + j) * 0.02));
         if (out <= 0) continue;
         const ex = lerp(ax, h.x, out);
-        const ey = lerp(ay, h.y + 0.9, out);
+        const ey = lerp(ay, h.y + 1.1, out);
         const ez = lerp(az, h.z, out);
         if (slot < SLOTS.length) propTo(SLOTS[slot++], 'chain', ax, ay, az, ex, ey, ez, 0.26, 1, SKY_BLUE).h = 0.05;
         // (Lightning runs along each, now and then.)
@@ -664,7 +664,7 @@ function stormdrake() {
   } else if (t < S3) {
     camAt(lerp(px, fx0, 0.5) + qx * 5 - sx * 2, g + 1.2, lerp(pz, fz0, 0.5) + qz * 5 - cz * 2, fx0, g + 1.3, fz0, -12);
   } else if (t < S6) {
-    // Low on them, held in the air by the chains.
+    // Low on them, bound to the ground by the chains.
     const k = sm(seg(S3, S6));
     camAt(rX - sx * lerp(7, 9, k) + qx * lerp(3, 4.5, k), gR + 0.7, rZ - cz * lerp(7, 9, k) + qz * lerp(3, 4.5, k), rX, gR + HANG + 0.8, rZ, -7);
   } else if (t < S7) {
