@@ -703,6 +703,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const chains = held.chains && right && left ? liveChains(root, [right, left], held.chains) : null;
   const carry = acrossHold && right ? backCarry(root, body, acrossHold, right) : null;
   if (chains) casters.push(...chains.meshes);
+  const threads = held.threads && held.right && held.left ? liveThreads(root, [held.right, held.left], held.threads) : null;
   // How it's held at rest (see hold.ts). (Slid within the hand by what it's hung from: a thrust moves the piece itself.)
   const hold = kind === 'mage' && opts.weapon ? HOLDS[opts.weapon === 'staff' && opts.staff ? opts.staff : opts.weapon] : undefined;
   const rest = hold ? holder(root, body, hold, held.right?.parent ?? undefined) : null;
@@ -939,6 +940,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         wings.right.rotation.y = -0.35 - open;
       }
       if (ch.stance) (poser ??= new Poser(root, body)).apply(ch.stance);
+      // (Last: they hang from wherever all that has put the hands.)
+      threads?.update(dt);
     },
     kick(delay) {
       gun?.kick(delay);
@@ -949,6 +952,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   ch.locomote(0, false);
   tick((opts.seed ?? 0) % 1.07);
   chains?.update(0);
+  threads?.update(0);
   gun?.update(0, false);
   slung?.update(0);
   return ch;
@@ -1527,17 +1531,131 @@ function mirror(glass: string, trim: string) {
   return g;
 }
 
-/** A puppeteer's cross: two bars of wood lying flat across the hand (in x and y), and the threads that hang from them (z),
-    a bead of light at the end of each. */
-function crossbar(timber: string, thread: string) {
+/** Where the threads are tied to a puppeteer's cross, in its own space, and how long each is. */
+const THREADS: [number, number, number][] = [[-0.28, 0, 0.62], [0.28, 0, 0.54], [0.12, 0.23, 0.7], [0.12, -0.23, 0.66], [0, 0, 0.46]];
+/** The pieces each thread is made of. */
+const THREAD_BITS = 6;
+/** A puppeteer's cross: two bars of wood lying flat across the hand (in x and y). The threads are alive (see
+    liveThreads). */
+function crossbar(timber: string) {
   const g = new THREE.Group();
   g.add(piece(shape('cross-bars', () => mergeGeometries([new RoundedBoxGeometry(0.62, 0.075, 0.06, 2, 0.025), new RoundedBoxGeometry(0.075, 0.5, 0.06, 2, 0.025).translate(0.12, 0, 0)])!), shared(timber, 60)));
-  const ends: [number, number, number][] = [[-0.28, 0, 0.62], [0.28, 0, 0.54], [0.12, 0.23, 0.7], [0.12, -0.23, 0.66], [0, 0, 0.46]];
-  const lines = piece(shape('cross-threads', () => mergeGeometries(ends.map(([x, y, l]) => new THREE.CylinderGeometry(0.009, 0.009, l, 5).rotateX(Math.PI / 2).translate(x, y, l / 2)))!), glow(thread));
-  const beads = piece(shape('cross-beads', () => mergeGeometries(ends.map(([x, y, l]) => new THREE.SphereGeometry(0.03, 8, 6).translate(x, y, l)))!), glow('#ffffff'));
-  lines.castShadow = beads.castShadow = false;
-  g.add(lines, beads);
   return g;
+}
+
+/** The threads that hang from a puppeteer's crosses, a bead of light on the end of each. Every one is a string of points
+    in the world, the first tied to its cross and the rest falling freely, each held to its distance from the one before:
+    so they hang straight down however the hand is turned, swing as you walk, trail as you run and whip round after a
+    blow. They lie against you and on the ground, and go through neither. */
+function liveThreads(root: THREE.Group, crosses: THREE.Object3D[], color: string) {
+  const each = THREADS.length;
+  const n = THREAD_BITS;
+  const lines = new THREE.InstancedMesh(shape('thread-bit', () => new THREE.CylinderGeometry(0.01, 0.01, 1, 5)), glow(color), crosses.length * each * n);
+  const beads = new THREE.InstancedMesh(shape('thread-bead', () => new THREE.SphereGeometry(0.034, 8, 6)), glow('#ffffff'), crosses.length * each);
+  for (const m of [lines, beads]) {
+    m.frustumCulled = false;
+    root.add(m);
+  }
+  const strands = crosses.flatMap((cross) => THREADS.map(([x, y, long]) => ({ cross, x, y, long, p: Array.from({ length: n + 1 }, () => new THREE.Vector3()), o: Array.from({ length: n + 1 }, () => new THREE.Vector3()), tied: new THREE.Vector3() })));
+  let fresh = true;
+  return {
+    meshes: [lines, beads] as THREE.Mesh[],
+    update(dt: number) {
+      const shown = crosses[0].visible;
+      lines.visible = beads.visible = shown;
+      if (!shown) {
+        fresh = true;
+        return;
+      }
+      root.updateWorldMatrix(true, false);
+      const e = root.matrixWorld.elements;
+      const unit = Math.hypot(e[4], e[5], e[6]);
+      const upright = e[5] / unit > 0.9;
+      cO.setFromMatrixPosition(root.matrixWorld);
+      cInv.copy(root.matrixWorld).invert();
+      for (const c of crosses) c.updateWorldMatrix(true, false);
+      // (In short steps, all of a length: a slow frame mustn't make them stiffer or wilder than a quick one.)
+      const steps = Math.min(5, Math.ceil(dt * 120 - 0.01));
+      const h = steps ? Math.min(dt, 0.05) / steps : 0;
+      let i = 0;
+      strands.forEach((s, j) => {
+        cH.set(s.x, s.y, 0).applyMatrix4(s.cross.matrixWorld);
+        const seg = (s.long * s.cross.matrixWorld.getMaxScaleOnAxis()) / n;
+        const p = s.p;
+        const o = s.o;
+        // (New, or carried somewhere else in one go: hung afresh, not dragged across the map.)
+        if (fresh || s.tied.distanceToSquared(cH) > 9 * unit * unit) {
+          for (let k = 0; k <= n; k++) o[k].copy(p[k].set(cH.x, cH.y - seg * k, cH.z));
+          s.tied.copy(cH);
+        }
+        for (let q = 1; q <= steps; q++) {
+          p[0].lerpVectors(s.tied, cH, q / steps);
+          const drag = Math.exp(-h * 3.5);
+          // (Partly carried along with the hand they're tied to, and up and down nearly all the way: they swing after it, but
+          // aren't flung about by every step, nor thrown up over it by a jump.)
+          cV.subVectors(cH, s.tied).divideScalar(steps);
+          cV.set(cV.x * 0.6, cV.y * 0.93, cV.z * 0.6);
+          for (let k = 1; k <= n; k++) {
+            cT.copy(p[k]);
+            // (And no faster than a thread flicks: a sharp turn doesn't send them over the top.)
+            p[k].addScaledVector(cD.subVectors(p[k], o[k]).clampLength(0, 3.2 * unit * h), drag).add(cV);
+            p[k].y -= 17 * unit * h * h;
+            o[k].copy(cT).add(cV);
+          }
+          // (A thread under a weight bends in a curve: any crinkle is drawn out of it.)
+          for (let k = 1; k < n; k++) p[k].lerp(cT.addVectors(p[k - 1], p[k + 1]).multiplyScalar(0.5), Math.min(0.5, h * 30));
+          for (let it = 0; it < 6; it++) {
+            for (let k = 1; k <= n; k++) {
+              cD.subVectors(p[k], p[k - 1]);
+              const len = cD.length();
+              // (Slack is let be; only a stretch is drawn in: it's thread, not wire. The bead is the heavy end.)
+              if (len <= seg || len < 1e-6) continue;
+              const over = (len - seg) / len;
+              if (k === 1) p[1].addScaledVector(cD, -over);
+              else {
+                const w = k === n ? 0.3 : 0.5;
+                p[k].addScaledVector(cD, -over * w);
+                p[k - 1].addScaledVector(cD, over * (1 - w));
+              }
+            }
+          }
+          if (upright)
+            for (let k = 1; k <= n; k++) {
+              // Round your legs and coat, and on the ground.
+              const dx = p[k].x - cO.x;
+              const dz = p[k].z - cO.z;
+              const r = Math.hypot(dx, dz);
+              const up = (p[k].y - cO.y) / unit;
+              const girth = (up < 1.3 ? 0.36 : 0) * unit;
+              if (up > 0 && r < girth && r > 1e-4) {
+                p[k].x = cO.x + (dx / r) * girth;
+                p[k].z = cO.z + (dz / r) * girth;
+              }
+              if (up < 0.04) p[k].y = cO.y + 0.04 * unit;
+            }
+        }
+        // (Whatever stretch is left is taken up from the cross down, so that a hard swing never pulls one long.)
+        p[0].copy(cH);
+        for (let k = 1; k <= n; k++) {
+          cD.subVectors(p[k], p[k - 1]);
+          const len = cD.length();
+          if (len > seg * 1.02) p[k].copy(p[k - 1]).addScaledVector(cD, (seg * 1.02) / len);
+        }
+        s.tied.copy(cH);
+        for (let k = 0; k < n; k++) {
+          cD.subVectors(p[k + 1], p[k]);
+          const len = Math.max(1e-4, cD.length());
+          cQ.setFromUnitVectors(cPrev.set(0, 1, 0), cD.divideScalar(len));
+          cM.compose(cT.addVectors(p[k], p[k + 1]).multiplyScalar(0.5), cQ, cS.set(unit, len, unit)).premultiply(cInv);
+          lines.setMatrixAt(i++, cM);
+        }
+        cM.compose(p[n], cQ, cS.setScalar(unit)).premultiply(cInv);
+        beads.setMatrixAt(j, cM);
+      });
+      lines.instanceMatrix.needsUpdate = beads.instanceMatrix.needsUpdate = true;
+      fresh = false;
+    },
+  };
 }
 
 /** Where a slung drum hangs, from between the shoulders (up, forward), and how its top is tipped toward you. */
@@ -1841,6 +1959,8 @@ interface Held {
   blade?: THREE.Group;
   /** Spirit chains: the colour of the live chain that hangs from each hand. */
   chains?: string;
+  /** A puppeteer's crosses: the colour of the threads that hang from them. */
+  threads?: string;
   /** A spear: the piece that's driven through the hands in a thrust. */
   thrust?: THREE.Object3D;
   /** How what's in the left hand is turned there, if not as its maker hung it, and how while it's shot (a bow). */
@@ -1893,7 +2013,7 @@ function armsFor(opts: CharacterOpts): Held | null {
     case 'mirror':
       return { left: mirror(opts.blade ?? '#cfeaff', opts.trim ?? '#e8b64a'), packed: true, leftTurn: FACE_OUT };
     case 'strings':
-      return { right: crossbar(opts.blade ?? '#6e4326', opts.trim ?? '#ff5d8f'), left: crossbar(opts.blade ?? '#6e4326', opts.trim ?? '#ff5d8f'), packed: true };
+      return { right: crossbar(opts.blade ?? '#6e4326'), left: crossbar(opts.blade ?? '#6e4326'), threads: opts.trim ?? '#ff5d8f', packed: true };
   }
   return null;
 }

@@ -47,8 +47,8 @@ export const HOLDS: Record<string, Hold> = {
   // Before you, its back to your hand and its face to them, and its rim under your chin. (A left hand's own x runs back up
   // the arm: given the other way, the glass faced you and the fist came out through it.)
   mirror: { l: { at: [0.24, -0.68, 0.66], thumb: [-0.08, 0.95, 0.3], fist: [0.97, 0.08, 0.05] }, moving: true },
-  // Hands out over an empty stage.
-  strings: { r: { at: [-0.3, -0.34, 0.66], thumb: [0.96, 0, 0.1], fist: [-0.1, -0.06, 0.98] }, l: { at: [0.3, -0.3, 0.7], thumb: [-0.96, 0, 0.1], fist: [0.1, -0.06, 0.98] } },
+  // Hands out over an empty stage, on the move too: the crosses level, the threads swinging from them.
+  strings: { r: { at: [-0.3, -0.34, 0.66], thumb: [0.96, 0, 0.1], fist: [-0.1, -0.06, 0.98] }, l: { at: [0.3, -0.3, 0.7], thumb: [-0.96, 0, 0.1], fist: [0.1, -0.06, 0.98] }, moving: true },
   // One open before you, under the chin, the other low behind; and so on the run (swung with the arms, they'd graze the face).
   fans: { r: { at: [-0.18, -0.6, 0.72], thumb: [-0.5, 0.78, 0.38], fist: [0.85, 0.3, 0.4] }, l: { at: [0.62, -0.62, -0.12], thumb: [0.75, 0.62, -0.2], fist: [0.3, -0.7, 0.6] }, moving: true },
   // The hilt out to the side, its blade low across the ground beside you.
