@@ -23,6 +23,7 @@ import './spellcuts5';
 import './fangs';
 import './palms';
 import './spellcuts6';
+import './spellcuts7';
 import './spells';
 import './spells2';
 import './spells3';

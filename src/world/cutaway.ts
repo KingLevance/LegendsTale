@@ -216,6 +216,35 @@ export type PropKind =
   | 'stillwater'
   // The moon, `r` across the middle, turned by `m`, cracked by `k`.
   | 'silvermoon'
+  // (props11.ts.) Black fire, alight only along its edges, standing on (x,y,z): `r` round, `h` tall; `k` 0 a pyre coming to
+  // a point, 1 a wall standing in a ring. `m`: which one it is.
+  | 'pyre'
+  // The land burnt black about (x,z), `r` out, `h` of it so far (0..1), a line of fire at its edge; `k`: the fire in its
+  // cracks.
+  | 'blackland'
+  // A black sun at (x,y,z), `r` across the middle, turned to the lens: `h` its glow, `k` the disc of fire about it, tipped
+  // by `m`.
+  | 'blacksun'
+  // A dome of black fire over (x,y,z), `r` out, eaten away from the top by `h` (0..1).
+  | 'umbra'
+  // The sky full of stars and their clouds, all round the lens: `h` of it unfolded (0..1) from the way (tx,ty,tz) lies;
+  // `k`: turned to gold; `m`: turned about.
+  | 'cosmos'
+  // A galaxy, `r` out, its face to (nx,ny,nz), turned by `m`, wound up by `k` (0..1), turned to gold by `h`.
+  | 'galaxy'
+  // A star at (x,y,z), `r` across the middle: `h` its glow, `k` how old it is (0 gold, 1 red and dying).
+  | 'newstar'
+  // A small world, `r` across the middle, turned by `k`, lit from (tx,ty,tz). `m`: 0 seas and land, 1 banded, with a ring,
+  // 2 ice, 3 embers, 4 violet.
+  | 'world'
+  // The way round of a world: a line about (x,y,z), `r` out, lying flat, brightest behind the one at `m` (radians).
+  | 'orbit'
+  // A star's end, `r` out, `h` of it over (0..1); its ring in the plane whose normal is (nx,ny,nz).
+  | 'nova'
+  // A rain of meteors on the ground about (x,z), `r` out, falling the way of (nx,ny,nz) for `h` seconds, `k` of them gone.
+  | 'meteors'
+  // Streamers thrown out from (x,y,z), `r` out, falling `k` while `h` goes from 0 to 1.
+  | 'willow'
   // Burning cracks laid over the ground about (x,z), `r` out, `k` of them there yet (0..1). `h`=1: a ring, and slabs in
   // it, broken from its edge at `m` (radians); 0: out from the middle.
   | 'rift'

@@ -17,8 +17,8 @@ describe('the kinds of prop', () => {
     const asks = (file: string) =>
       [...readFileSync(`src/world/${file}.ts`, 'utf8').matchAll(/^import (?!type)[^;]*? from '\.\/(props\d+|current|noise|slash)';/gm)].map((m) => m[1]);
     const walk = (file: string, way: string[]): string[] => (way.includes(file) ? [[...way, file].join(' > ')] : asks(file).flatMap((f) => walk(f, [...way, file])));
-    expect(asks('props6')).toEqual(expect.arrayContaining(['props7', 'props8', 'props9', 'props10']));
+    expect(asks('props6')).toEqual(expect.arrayContaining(['props7', 'props8', 'props9', 'props10', 'props11']));
     // (Some older files do ask for each other, but only once everything's loaded; these need theirs straight away.)
-    for (const file of ['props7', 'props8', 'props9', 'props10']) expect(walk(file, [])).toEqual([]);
+    for (const file of ['props7', 'props8', 'props9', 'props10', 'props11']) expect(walk(file, [])).toEqual([]);
   });
 });
