@@ -1,0 +1,145 @@
+/* How the hero stands with a weapon in hand: each arm brought to where it belongs, and the hand turned so that what it
+   holds lies as it should (a hammer back over the shoulder, a spear planted at your side, a bow upright, a fan open
+   before you). Laid over the clips once they've had their say, eased in when you're at rest and out of the way at once
+   when you strike; and undone before the clips next run (see poser.ts). */
+import * as THREE from 'three';
+import type { Three } from './stance';
+
+/** One arm, all in the figure's own ways (x to its left, y up, z ahead): the hand from its shoulder in arm's lengths,
+    the way the thumb points (what's held stands along it) and the way the knuckles do. */
+export interface Arm {
+  at: Three;
+  thumb: Three;
+  fist: Three;
+}
+export interface Hold {
+  r?: Arm;
+  l?: Arm;
+  /** Kept up on the move too, and not only standing. */
+  moving?: boolean;
+  /** How far what's in the right hand is slid along its own length while it's held so. */
+  slip?: number;
+}
+
+export const HOLDS: Record<string, Hold> = {
+  // Up and ready, like a conductor's.
+  wand: { r: { at: [-0.3, -0.52, 0.5], thumb: [0.55, 0.3, 0.75], fist: [0.05, -0.92, -0.38] } },
+  // Over the right shoulder, the weight of it hanging behind.
+  hammer: { r: { at: [-0.12, -0.42, 0.52], thumb: [-0.42, 0.62, -0.66], fist: [0.35, 0.72, 0.5] }, moving: true, slip: -0.12 },
+  // Its foot on the ground, its head above yours.
+  spear: { r: { at: [-0.5, -0.5, 0.42], thumb: [-0.05, 1, 0.02], fist: [0.35, 0, 0.94] }, slip: 0.2 },
+  // Upright in the left hand; the right at rest near the string.
+  bow: { l: { at: [0.34, -0.62, 0.5], thumb: [0.12, 0.96, 0.24], fist: [-0.15, -0.24, 0.96] } },
+  // One blade forward, one low and back.
+  daggers: { r: { at: [-0.2, -0.5, 0.6], thumb: [0.1, 0.62, 0.78], fist: [0.5, -0.6, 0.45] }, l: { at: [0.42, -0.68, 0.22], thumb: [0.45, 0.2, 0.86], fist: [-0.3, -0.9, 0.3] } },
+  // A hand of cards, held up to choose from.
+  talismans: { r: { at: [-0.36, -0.44, 0.55], thumb: [-0.22, 0.96, 0.14], fist: [0.8, 0.1, 0.6] }, moving: true },
+  // One open before you, the other low behind.
+  fans: { r: { at: [-0.05, -0.38, 0.62], thumb: [-0.45, 0.88, 0.1], fist: [0.85, 0.3, 0.4] }, l: { at: [0.62, -0.62, -0.12], thumb: [0.75, 0.62, -0.2], fist: [0.3, -0.7, 0.6] } },
+  // The hilt out to the side, its blade low across the ground beside you.
+  sword: { r: { at: [-0.5, -0.66, 0.3], thumb: [0.35, 0.35, 0.86], fist: [-0.62, -0.5, 0.6] } },
+};
+
+const L = new THREE.Vector3();
+const U = new THREE.Vector3();
+const F = new THREE.Vector3();
+const s0 = new THREE.Vector3();
+const m0 = new THREE.Vector3();
+const e0 = new THREE.Vector3();
+const g = new THREE.Vector3();
+const d = new THREE.Vector3();
+const p = new THREE.Vector3();
+const a = new THREE.Vector3();
+const b = new THREE.Vector3();
+const X = new THREE.Vector3();
+const Y = new THREE.Vector3();
+const Z = new THREE.Vector3();
+const q = new THREE.Quaternion();
+const qw = new THREE.Quaternion();
+const qp = new THREE.Quaternion();
+const M = new THREE.Matrix4();
+
+function aim(bone: THREE.Object3D, from: THREE.Vector3, was: THREE.Vector3, want: THREE.Vector3) {
+  a.subVectors(was, from).normalize();
+  b.subVectors(want, from).normalize();
+  q.setFromUnitVectors(a, b);
+  bone.getWorldQuaternion(qw).premultiply(q);
+  bone.parent!.getWorldQuaternion(qp);
+  bone.quaternion.copy(qp.invert().multiply(qw));
+  bone.updateWorldMatrix(false, true);
+}
+const way = (w: Three, out: THREE.Vector3) => out.set(0, 0, 0).addScaledVector(L, w[0]).addScaledVector(U, w[1]).addScaledVector(F, w[2]);
+
+export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, held?: THREE.Object3D) {
+  const arms = (['r', 'l'] as const).flatMap((s) => {
+    const want = hold[s];
+    const [top, mid, end, slot] = [`upperarm${s}`, `lowerarm${s}`, `hand${s}`, `handslot${s}`].map((n) => body.getObjectByName(n));
+    if (!want || !top || !mid || !end || !slot) return [];
+    return [{ want, top, mid, end, slot, side: s === 'r' ? -1 : 1, bones: [top, mid, end], was: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()] }];
+  });
+  let on = 0;
+  let calm = 0;
+  let laid = false;
+  return {
+    undo() {
+      if (!laid) return;
+      laid = false;
+      for (const l of arms) l.bones.forEach((o, i) => o.quaternion.copy(l.was[i]));
+    },
+    /** `free`: nothing else has a claim on the arms; `going`: on the move. */
+    update(dt: number, free: boolean, going: boolean) {
+      calm = free ? calm + dt : 0;
+      const want = calm > 0.25 && (hold.moving || !going) ? 1 : 0;
+      on += (want - on) * Math.min(1, dt * (want ? 7 : free ? 9 : 30));
+      const k = on * on * (3 - 2 * on);
+      if (held && hold.slip) held.position.y = hold.slip * k;
+      if (on < 0.004) return;
+      root.updateWorldMatrix(true, true);
+      const m = root.matrixWorld;
+      L.setFromMatrixColumn(m, 0).normalize();
+      U.setFromMatrixColumn(m, 1).normalize();
+      F.setFromMatrixColumn(m, 2).normalize();
+      laid = true;
+      for (const l of arms) {
+        l.bones.forEach((o, i) => l.was[i].copy(o.quaternion));
+        s0.setFromMatrixPosition(l.top.matrixWorld);
+        m0.setFromMatrixPosition(l.mid.matrixWorld);
+        e0.setFromMatrixPosition(l.end.matrixWorld);
+        const l1 = s0.distanceTo(m0);
+        const l2 = m0.distanceTo(e0);
+        way(l.want.at, d).multiplyScalar(l1 + l2);
+        g.copy(s0).add(d);
+        const far = d.length();
+        if (far < 1e-5 || l1 < 1e-5 || l2 < 1e-5) continue;
+        d.divideScalar(far);
+        const reach = Math.min(l1 + l2 - 1e-3, Math.max(Math.abs(l1 - l2) + 1e-3, far));
+        const along = (l1 * l1 - l2 * l2 + reach * reach) / (2 * reach);
+        const out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+        // (The elbow: down, out and a little back.)
+        p.copy(U).multiplyScalar(-1).addScaledVector(L, 0.55 * l.side).addScaledVector(F, -0.35);
+        p.addScaledVector(d, -p.dot(d)).normalize().multiplyScalar(out).addScaledVector(d, along).add(s0);
+        aim(l.top, s0, m0, p);
+        m0.setFromMatrixPosition(l.mid.matrixWorld);
+        e0.setFromMatrixPosition(l.end.matrixWorld);
+        aim(l.mid, m0, e0, g);
+        // The hand: turned so that its slot (x along the fist, y out of the thumb) lies as asked.
+        way(l.want.thumb, Y).normalize();
+        way(l.want.fist, X);
+        X.addScaledVector(Y, -X.dot(Y)).normalize();
+        M.makeBasis(X, Y, Z.crossVectors(X, Y));
+        qw.setFromRotationMatrix(M);
+        q.copy(l.slot.quaternion);
+        for (let o = l.slot.parent; o && o !== l.end; o = o.parent) q.premultiply(o.quaternion);
+        qw.multiply(q.invert());
+        l.end.parent!.getWorldQuaternion(qp);
+        l.end.quaternion.copy(qp.invert().multiply(qw));
+        if (k < 0.999)
+          l.bones.forEach((o, i) => {
+            q.copy(o.quaternion);
+            o.quaternion.copy(l.was[i]).slerp(q, k);
+          });
+        l.top.updateWorldMatrix(false, true);
+      }
+    },
+  };
+}

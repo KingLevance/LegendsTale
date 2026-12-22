@@ -61,11 +61,11 @@ function struck(reach: number, arc: number, mult: number, o: Blow = {}): Unit[] 
 
 /** A blade of force thrown off a swing: from your hands out to `reach` between `from` and `to`, `wide` across, lying
     flat or (`upright` toward 1) on edge. */
-function arcFx(slot: number, from: number, to: number, reach: number, wide: number, y = 1.2, upright = 0, color = st.c.color) {
+function arcFx(slot: number, from: number, to: number, reach: number, wide: number, y = 1.2, upright = 0, color = st.c.color, alpha = 1) {
   if (!during(from, to)) return;
   const k = seg(from, to);
   const d = lerp(0.6, reach, easeOut(k));
-  propTo(slot, 'crescent', ax(d), hy(y), az(d), ax(d + 1), hy(y), az(d + 1), wide * (0.55 + 0.45 * k), 1 - k * k, color).h = upright;
+  propTo(slot, 'crescent', ax(d), hy(y), az(d), ax(d + 1), hy(y), az(d + 1), wide * (0.55 + 0.45 * k), (1 - k * k) * alpha, color).h = upright;
 }
 /** The whoosh of a swing. */
 const swish = (heavy = false) => sound(heavy ? 'swing_heavy' : 'swing', st.p.x, st.p.z, 30, 0.7);
@@ -140,8 +140,9 @@ defineAct('arm.gauntlets3', 0.7, () => {
 
 defineAct('arm.daggers0', 0.35, () => {
   if (on(0)) swish();
-  arcFx(0, 0.02, 0.18, 3.6, 6, 1.7, 0.4);
-  arcFx(1, 0.05, 0.21, 3.6, 6, 1.3, -0.4, st.c.core);
+  // (Kept small and clear, close as you are: two cuts you can see your foe between.)
+  arcFx(0, 0.02, 0.18, 3.4, 3.6, 1.5, 0.4, st.c.color, 0.6);
+  arcFx(1, 0.05, 0.21, 3.4, 3.2, 1.2, -0.4, st.c.color, 0.6);
   if (on(0.07)) struck(2.8, 1.1, 1);
 });
 defineAct('arm.daggers1', 0.35, () => {

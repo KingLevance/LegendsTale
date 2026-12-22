@@ -12,7 +12,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { glow, paint, plastic } from './art';
 import { makeHilt } from './gear';
-import type { WeaponKind } from '../engine/types';
+import { holder, HOLDS } from './hold';
+import { makeStaff } from './staffs';
+import type { StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
 
 export type CharacterKind = 'mage' | 'knight' | 'archer' | 'champion' | 'minion' | 'boneMage' | 'warlord';
@@ -406,6 +408,8 @@ export interface Character {
   push(windup: number, k?: number, turn?: number): void;
   /** True while a gesture or whole-body move is playing. */
   busy(): boolean;
+  /** Nothing to do but stand there (not in a cinematic, nor falling out of the sky): what's held may be carried at rest. */
+  ease: boolean;
   /** Set by a special move's script: the body held in this stance, over whatever clip plays (null: let go). */
   stance: Stance | null;
   update(dt: number): void;
@@ -421,6 +425,8 @@ export interface CharacterOpts {
   /** The hero's weapon: a staff (the default), nothing in hand (a grimoire floats beside), the mana sword's hilt, or one
       of the arms. */
   weapon?: Exclude<WeaponKind, 'grimoire'> | 'none';
+  /** Which staff it is, for one who carries one of the hero's. */
+  staff?: StaffId;
   /** The mana sword's blade colour (or the main colour of a fan, a tag, a cannon), and a second for its trim. */
   blade?: string;
   trim?: string;
@@ -495,7 +501,6 @@ const BASE_SPEED = { walk: 2.6, run: 5.6 };
 /** How the hero stands with a weapon that isn't simply let hang: the clip, and whether it's carried so on the move. */
 const STANCE: Partial<Record<NonNullable<CharacterOpts['weapon']>, { idle: string; carry?: boolean; air?: boolean }>> = {
   spear: { idle: '2H_Melee_Idle', carry: true },
-  hammer: { idle: '2H_Melee_Idle', carry: true },
   // (`air`: kept up off the ground too. A jump or a fall throws the arms wide with the hands trailing behind, and fists
   // the size of these then show their cuffs to the front and their knuckles to the back.)
   gauntlets: { idle: 'Unarmed_Idle', air: true },
@@ -695,6 +700,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const chains = held.chains && right && left ? liveChains(root, [right, left], held.chains) : null;
   const carry = acrossHold && right ? backCarry(root, body, acrossHold, right) : null;
   if (chains) casters.push(...chains.meshes);
+  // How it's held at rest (see hold.ts). (Slid within the hand by what it's hung from: a thrust moves the piece itself.)
+  const hold = kind === 'mage' && opts.weapon ? HOLDS[opts.weapon === 'staff' && opts.staff ? opts.staff : opts.weapon] : undefined;
+  const rest = hold ? holder(root, body, hold, held.right?.parent ?? undefined) : null;
+  let going = false;
+  const spin = (held.spin ?? []).map((s) => ({ ...s, y: s.o.position.y, t: 0 }));
   const gun = held.shoulder ? shoulderGun(root, body, held.shoulder.g, held.shoulder.grip) : null;
 
   // A soldier or a monster (one of a crowd): everything held or worn rigidly (sword, shield, helmet, cape) folded into
@@ -780,7 +790,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     aura: held.aura,
     arms: [held.right, held.left, held.shoulder?.g].filter((o): o is THREE.Object3D => !!o),
     hand: right,
+    ease: true,
     locomote(speed, airborne, how) {
+      going = speed > 0.4 || airborne;
       let clip = how?.idle && upper.has(how.idle) ? how.idle : stance?.idle ?? 'Idle';
       let rate = pace;
       if (airborne) clip = 'Jump_Idle';
@@ -862,6 +874,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     },
     update(dt) {
       poser?.undo();
+      rest?.undo();
       upper.busy -= dt;
       lower.busy -= dt;
       if (next && upper.busy <= 0 && !lower.held) {
@@ -896,8 +909,15 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         flutter += dt * (3 + lift * 13);
         hinge.rotation.x = lift * (1 + 0.16 * Math.sin(flutter) + 0.07 * Math.sin(flutter * 2.3));
       }
+      const free = ch.ease && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
+      rest?.update(dt, free, going);
+      for (const s of spin) {
+        s.t += dt;
+        s.o.rotation.y = s.t * s.rate;
+        if (s.bob) s.o.position.y = s.y + Math.sin(s.t * 1.7) * s.bob;
+      }
       chains?.update(dt);
-      gun?.update(dt);
+      gun?.update(dt, free);
       if (wings) {
         // A slow beat, quicker and wider in the air.
         beat += dt * (base === 'Jump_Idle' ? 6 : 1.6);
@@ -916,7 +936,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   ch.locomote(0, false);
   tick((opts.seed ?? 0) % 1.07);
   chains?.update(0);
-  gun?.update(0);
+  gun?.update(0, false);
   return ch;
 }
 
@@ -1129,13 +1149,12 @@ function piece(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z =
   return m;
 }
 
-function staff(tipColor: string, crook = false) {
+/** The dead's mages: a crook with a cold light in it. (The hero's own staffs are in staffs.ts.) */
+function staff(tipColor: string) {
   const g = new THREE.Group();
   g.add(piece(shape('staff-pole', () => new THREE.CylinderGeometry(0.07, 0.09, 2.7, 14)), wood(), 0, 0.7, 0));
   g.add(piece(shape('staff-band', () => new THREE.TorusGeometry(0.11, 0.045, 10, 20).rotateX(Math.PI / 2)), gold(), 0, 1.75, 0));
-  const head = crook
-    ? piece(shape('staff-crook', () => new THREE.TorusGeometry(0.28, 0.07, 10, 24, Math.PI * 1.3)), wood(), 0.2, 2.25, 0)
-    : piece(shape('staff-cup', () => new THREE.SphereGeometry(0.24, 20, 12, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55)), gold(), 0, 2.2, 0);
+  const head = piece(shape('staff-crook', () => new THREE.TorusGeometry(0.28, 0.07, 10, 24, Math.PI * 1.3)), wood(), 0.2, 2.25, 0);
   g.add(head);
   const tip = piece(shape('staff-tip', () => new THREE.SphereGeometry(0.24, 24, 16)), glow(tipColor), 0, 2.35, 0);
   tip.castShadow = false;
@@ -1206,7 +1225,7 @@ function crossbow() {
 // painted like the figures and lit a little from inside with the weapon's colour; the rest are made here.
 
 /** How much of its element's colour a weapon from the pack glows with, at rest. */
-export const PACKED_GLOW = 0.07;
+export const PACKED_GLOW = 0.14;
 
 /** A piece of the weapons pack, by the name scripts/pack-models.mjs gave it. */
 function packed(name: string, tint: string, scale = 1): THREE.Object3D | undefined {
@@ -1461,6 +1480,9 @@ function cannon(body: string, trim: string, glowColor: string) {
 /** Where a shoulder cannon lies, from the shoulder joint (out to the right, up, forward), and how its mouth is tipped up. */
 const GUN_AT = new THREE.Vector3(-0.27, 0.26, 0);
 const GUN_PITCH = 0.05;
+/** And at rest: down at the hip, its mouth a little low. */
+const GUN_HIP = new THREE.Vector3(-0.22, -0.5, 0.1);
+const GUN_LOW = -0.12;
 const gS = new THREE.Vector3();
 const gE = new THREE.Vector3();
 const gW = new THREE.Vector3();
@@ -1481,21 +1503,28 @@ function shoulderGun(root: THREE.Group, body: THREE.Object3D, gun: THREE.Group, 
   root.add(gun);
   let kick = 0;
   let wait = -1;
+  let up = 0;
+  let calm = 1;
   return {
     /** Fired: the kick comes after this long (when the shot leaves). */
     kick(delay: number) {
       wait = delay;
     },
-    update(dt: number) {
+    /** `free`: not firing, nor anything else: let down to the hip. */
+    update(dt: number, free: boolean) {
+      calm = free ? calm + dt : 0;
+      up += ((calm > 0.9 ? 0 : 1) - up) * Math.min(1, dt * (calm > 0.9 ? 6 : 26));
+      if (dt === 0) up = free ? 0 : 1;
+      const k = up * up * (3 - 2 * up);
       if (wait >= 0 && (wait -= dt) < 0) kick = 1;
       kick *= Math.exp(-dt * 6);
       root.updateWorldMatrix(true, false);
       gInv.copy(root.matrixWorld).invert();
       upper.updateWorldMatrix(true, true);
       gS.setFromMatrixPosition(upper.matrixWorld);
-      gun.position.copy(gS).applyMatrix4(gInv).add(GUN_AT);
+      gun.position.copy(gS).applyMatrix4(gInv).add(gE.lerpVectors(GUN_HIP, GUN_AT, k));
       gun.position.z -= 0.22 * kick;
-      gun.rotation.x = -(GUN_PITCH + 0.16 * kick);
+      gun.rotation.x = -(GUN_LOW + (GUN_PITCH - GUN_LOW) * k + 0.16 * kick);
       gun.updateMatrix();
       // The arm: shoulder to elbow to wrist, the wrist at the grip and the elbow down and a little out.
       gG.copy(grip.position).applyMatrix4(gun.matrix).applyMatrix4(root.matrixWorld);
@@ -1655,6 +1684,8 @@ function backCarry(root: THREE.Group, body: THREE.Object3D, holder: THREE.Group,
 }
 
 interface Held {
+  /** What turns about a staff's head. */
+  spin?: { o: THREE.Object3D; rate: number; bob?: number }[];
   right?: THREE.Object3D;
   left?: THREE.Object3D;
   upright?: boolean;
@@ -1699,7 +1730,7 @@ function armsFor(opts: CharacterOpts): Held | null {
       return { right: spear, thrust: spear, packed: true };
     }
     case 'daggers':
-      return { right: packed('dagger', tint, 1.1), left: packed('dagger', tint, 1.1), packed: true };
+      return { right: packed('dagger', tint, 1.25), left: packed('dagger', tint, 1.25), packed: true };
     case 'hammer':
       return { right: packed('hammerGreat', tint, 1.3), packed: true };
     case 'chains':
@@ -1724,11 +1755,11 @@ function weaponsFor(kind: CharacterKind, opts: CharacterOpts): Held {
       }
       const arms = armsFor(opts);
       if (arms) return arms;
-      const s = staff(opts.tip ?? '#9ad8ff');
-      return { right: s.g, upright: true, tip: s.tip, tipHalo: s.halo };
+      const s = makeStaff(opts.staff ?? 'oakstaff', opts.tip ?? '#9ad8ff');
+      return { right: s.g, upright: true, tip: s.tip, tipHalo: s.halo, spin: s.spin };
     }
     case 'boneMage': {
-      const s = staff('#7dff9a', true);
+      const s = staff('#7dff9a');
       return { right: s.g, upright: true, tip: s.tip, tipHalo: s.halo };
     }
     case 'knight':

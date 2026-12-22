@@ -2,6 +2,7 @@
    figures, missiles and effects are moved to match the sim. */
 import { GLOW_LAYER, PostFx, isLight, lying, setGround, soften, standsUp } from './post';
 import * as THREE from 'three';
+import { STAFF_SPILL } from './staffs';
 import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { HUB_LANE, SEA_LEVEL } from './arena';
@@ -482,6 +483,7 @@ export class WorldScene {
   private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
+  private staffId: StaffId = 'wand';
   private weaponShown = true;
   private bladeColor = new THREE.Color('#4fd8ff');
   private book: Book | null = null;
@@ -813,10 +815,11 @@ export class WorldScene {
     const gear = STAFFS[look.weapon ?? 'wand'];
     const shown = app?.weapon !== false;
     this.weapon = gear.kind;
+    this.staffId = gear.id;
     this.weaponShown = shown;
     if (gear.color) this.bladeColor.set(gear.color);
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
-    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, skin: app?.skin ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) }, () => wizardRig(this.geo, look.robe, look.orb, app?.skin ?? undefined));
+    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, skin: app?.skin ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) }, () => wizardRig(this.geo, look.robe, look.orb, app?.skin ?? undefined));
     this.heroHead = undefined;
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
     this.book = null;
@@ -2043,6 +2046,7 @@ export class WorldScene {
         ch.locomote(p.speed, !p.onGround);
       }
       ch.stance = cut?.stance ?? null;
+      ch.ease = !cut && !p.travel && p.down === 0;
       ch.update(dt);
       if (cut) {
         // (For a script that puts something in their hand: where that is now.)
@@ -2086,9 +2090,11 @@ export class WorldScene {
         (ch.tipHalo.material as THREE.MeshBasicMaterial).color.copy(m.color);
         ch.tipHalo.scale.setScalar(1 + Math.sin(this.clock * 5) * 0.12 + hs.castGlow * 1.6 + this.resonance * 0.1);
         (ch.tipHalo.material as THREE.MeshBasicMaterial).opacity = 0.3 + hs.castGlow * 0.4 + this.resonance * 0.02;
-        if (dt > 0 && Math.random() < dt * 8) {
+        // (Each sheds something of its own: flame off a brazier, sparks, frost.)
+        const s = STAFF_SPILL[this.staffId] ?? { rate: 8, vy: 0.8, size: 0.18, life: 0.6, spread: 0.3 };
+        if (dt > 0 && Math.random() < dt * s.rate) {
           ch.tip.getWorldPosition(this.tmp);
-          this.particles.emit({ x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, vy: 0.8, spread: 0.3, life: 0.6, size: 0.18, color: '#ffffff', fadeTo: m.color, drag: 1 });
+          this.particles.emit({ x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, vy: s.vy, spread: s.spread, life: s.life, size: s.size, color: '#ffffff', fadeTo: m.color, drag: 1 });
         }
       }
       // (Nor does a weapon that's been put away glow or burn where it would have been.)
@@ -2139,7 +2145,9 @@ export class WorldScene {
     const hs = this.heroState;
     const blade = ch.blade!;
     const lit = (p.lit || blaze > 0.05) && p.down === 0;
-    hs.blade += ((lit ? 1 : 0) - hs.blade) * Math.min(1, (lit ? 16 : 10) * dt);
+    // (Unlit, a stub of it still burns at the hilt, so long as there's mana to light it with.)
+    const stub = p.down === 0 && p.mana > 4 ? 0.2 + 0.03 * Math.sin(this.clock * 9) : 0;
+    hs.blade += ((lit ? 1 : stub) - hs.blade) * Math.min(1, (lit ? 16 : 10) * dt);
     if (lit && !hs.lit) {
       ch.root.updateMatrixWorld(true);
       blade.getWorldPosition(this.tmp);
