@@ -391,7 +391,19 @@ function hundredpalms() {
     }
     light(px, gp + 1, pz, 4 * k, 9, 0.08, PALM);
   }
-  if (t > 0.35 && t < 1.35 && Math.floor(t * 30) % 2 === 0) sparks(px, gp + 0.3, pz, 3, 2.4, { life: 0.9, size: 0.12, color: PALM_CORE, fadeTo: PALM, gravity: -1.5, drag: 1.2, spread: 1.6 });
+  // (What's left of the blaze keeps to the ground, low about the feet, embers skimming out from it. It had been motes
+  // hanging in the air all round the body, which read as stray balls.)
+  if (t > 0.4 && t < A3 && Math.floor(t * 20) !== Math.floor((t - st.dt) * 20)) {
+    const i = Math.floor(t * 20);
+    for (let n = 0; n < 3; n++) {
+      const a = i * 2.4 + n * 2.1;
+      const r = 0.55 + rnd(i, n + 40) * 0.3;
+      const x = px + Math.sin(a) * r;
+      const z = pz + Math.cos(a) * r;
+      card({ book: 'fire', loop: 30, phase: Math.floor(rnd(i, n + 50) * 30), x, y: ground(x, z), z, size: 0.45 + rnd(i, n + 60) * 0.25, tall: 0.9, life: 0.3, face: 'stand', color: PALM, hot: 0.4, alpha: 0.7 });
+    }
+    sparks(px, gp + 0.08, pz, 2, 3, { life: 0.3, size: 0.06, color: PALM_CORE, fadeTo: PALM, gravity: 3, drag: 2 }, true);
+  }
   // (Blue at the low hand, waiting.)
   if (t > A2 && t < A3 + 0.1 && Math.floor(t * 30) % 2 === 0) {
     const hx = px + sx * 0.75;
@@ -410,7 +422,8 @@ function hundredpalms() {
   }
   if (t > A3 && t < A4) {
     lines(0.6);
-    sparks(px, up(0.5), pz, 2, 1, { life: 0.35, size: 0.16, color: PALM_CORE, fadeTo: PALM, gravity: 0, drag: 1 });
+    // (A streak of light after them.)
+    streak(px - sx * 1.5, up(0.4), pz - cz * 1.5, px, up(0.5), pz, 0.09, 0.14, PALM);
   }
   if (on(A4)) {
     thump(2, true);
