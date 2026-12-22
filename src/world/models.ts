@@ -32,6 +32,7 @@ export const MODEL_FILES = {
   // The great summons, modelled whole (see meshy.ts): loaded in the background, after everything else.
   mColossus: require('../../assets/models/m_colossus.glb'),
   mStormdrake: require('../../assets/models/m_stormdrake.glb'),
+  mWaterwyrm: require('../../assets/models/m_waterwyrm.glb'),
   mSpiritarcher: require('../../assets/models/m_spiritarcher.glb'),
   mPhoenix: require('../../assets/models/m_phoenix.glb'),
 } as const;

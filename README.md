@@ -111,7 +111,7 @@ GitHub Actions (Actions tab, "Run workflow"):
 
 Characters, animations and weapons: KayKit Character Packs (Adventurers, Skeletons), KayKit Mystery Monthly characters (Paladin, Black Knight, Orc Brute), KayKit Character Animations and KayKit Fantasy Weapons Bits by Kay Lousberg, CC0. See `assets/models/CREDITS.md`.
 
-The great summons (colossus, storm drake, archer of light, phoenix): original to this game, made with Meshy AI and finished in Blender. See `assets/models/CREDITS.md`.
+The great summons (colossus, storm drake, water wyrm, archer of light, phoenix): original to this game, made with Meshy AI and finished in Blender. See `assets/models/CREDITS.md`.
 
 Icons: the glyphs on the badges are from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and the other contributors (CC BY 3.0), set in badges drawn by `scripts/make-icons.cjs` (each icon's glyph is named in `scripts/icon-glyphs.json`).
 

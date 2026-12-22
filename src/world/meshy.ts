@@ -365,11 +365,12 @@ export interface Drake {
   lay(pts: THREE.Vector3[], r: number): void;
 }
 
-const DRAKE_LEN = 46; // as long as 46 of its thicknesses
 const DRAKE_HEAD = 0.22; // the last part of it (its head and neck), kept its own size
 
-export function makeDrake(): Drake | null {
-  const s = solid('mStormdrake');
+/** A serpent laid along a line: the storm's drake (as long as 46 of its thicknesses), or the wyrm of water (31). */
+export function makeDrake(water = false): Drake | null {
+  const DRAKE_LEN = water ? 31 : 46;
+  const s = solid(water ? 'mWaterwyrm' : 'mStormdrake');
   if (!s) return null;
   const { geo } = s;
   const at = (n: string) => (geo.getAttribute(n) ?? geo.getAttribute(n.toUpperCase())) as THREE.BufferAttribute | undefined;
@@ -381,6 +382,8 @@ export function makeDrake(): Drake | null {
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const nor = geo.attributes.normal as THREE.BufferAttribute;
   const mat = selfLit(s.map);
+  // (Its fins are a single sheet: seen from behind, they'd show holes.)
+  mat.side = THREE.DoubleSide;
   const obj = new THREE.Mesh(geo, mat);
   obj.frustumCulled = false;
   const SEG = 64;

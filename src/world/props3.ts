@@ -448,20 +448,27 @@ function dragon(lent: Lent): Look {
   g.add(body, bodyRim, fins, head, wash.mesh);
   const pts: THREE.Vector3[] = Array.from({ length: SEGS + 1 }, () => new THREE.Vector3());
   const tint = new THREE.Color();
-  // The storm's drake modelled whole, once it has loaded (the wyrm of water keeps its own shape).
-  let whole: Drake | null = null;
+  // The storm's drake, or the wyrm of water, modelled whole once it has loaded.
+  let storm: Drake | null = null;
+  let wyrm: Drake | null = null;
   return {
     obj: g,
     pose(pr, t, camera) {
       // (`m` 1: a wyrm of water (clear, finned, foaming at its edges); else the storm's horned drake.)
       const water = pr.m === 1;
-      if (!whole && !water && modelNow('mStormdrake')) {
-        whole = makeDrake();
-        if (whole) g.add(whole.obj);
+      if (!storm && !water && modelNow('mStormdrake')) {
+        storm = makeDrake();
+        if (storm) g.add(storm.obj);
       }
-      const modelled = !!whole && !water;
+      if (!wyrm && water && modelNow('mWaterwyrm')) {
+        wyrm = makeDrake(true);
+        if (wyrm) g.add(wyrm.obj);
+      }
+      const whole = water ? wyrm : storm;
+      const modelled = !!whole;
       body.visible = bodyRim.visible = fins.visible = head.visible = !modelled;
-      if (whole) whole.obj.visible = modelled;
+      if (storm) storm.obj.visible = !water;
+      if (wyrm) wyrm.obj.visible = water;
       stormTrim.visible = !water;
       waterTrim.visible = water;
       // The line it lies along: an arc from tail to head, and round that a corkscrew that dies away at both ends.
@@ -537,10 +544,10 @@ function dragon(lent: Lent): Look {
         trimMat.opacity = pr.a * 0.6;
         lent.setSoft(rimMat, tint.set(pr.color).lerp(WHITE, 0.85), pr.a);
       }
-      if (whole && modelled) {
+      if (whole) {
         whole.lay(pts, pr.r * 0.9);
         whole.mat.opacity = pr.a;
-        // (Its own white and blue, with only a touch of the storm's light in it.)
+        // (Its own colours, with only a touch of the spell's light in it.)
         whole.mat.emissive.set('#ffffff').lerp(tint.set(pr.color), 0.25).multiplyScalar(0.5);
       }
       wash.show('light', pts[SEGS].x, pts[SEGS].y, pts[SEGS].z, pr.r * 9, pr.color, pr.a * 0.3, camera, { hot: 0.3 });

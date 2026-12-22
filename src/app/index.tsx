@@ -228,7 +228,7 @@ const CREDITS: { what: string; who: string; license?: string }[] = [
   { what: 'Characters', who: 'KayKit Character Packs: Adventurers and Skeletons, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Nation armies', who: 'Paladin, Black Knight and Orc Brute from KayKit Mystery Monthly; Ranger, Rogue, Skeleton Rogue and Necromancer from the KayKit Character Packs, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Animations', who: 'KayKit Character Animations, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
-  { what: 'Great summons', who: 'The colossus, storm drake, archer of light and phoenix: made for this game with Meshy AI (meshy.ai) and finished in Blender', license: 'Original' },
+  { what: 'Great summons', who: 'The colossus, storm drake, water wyrm, archer of light and phoenix: made for this game with Meshy AI (meshy.ai) and finished in Blender', license: 'Original' },
   { what: 'Icons', who: 'Glyphs from game-icons.net, by Lorc, Delapouite and the other contributors (set in the game\'s badges)', license: 'CC BY 3.0' },
   { what: 'Weapons', who: 'KayKit Fantasy Weapons Bits, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Spell effects', who: 'Particle Pack by Kenney (kenney.nl)', license: 'CC0 1.0' },

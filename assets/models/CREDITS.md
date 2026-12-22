@@ -19,10 +19,10 @@ arrow, spear, halberd, daggers, hammers) are from **KayKit Fantasy Weapons Bits*
 
 ## The great summons
 
-`m_colossus.glb`, `m_stormdrake.glb`, `m_spiritarcher.glb` and `m_phoenix.glb` are original to this game: generated for it
-with [Meshy AI](https://www.meshy.ai) from our own prompts and concept images (the archer rigged there too), then cleaned
+`m_colossus.glb`, `m_stormdrake.glb`, `m_waterwyrm.glb`, `m_spiritarcher.glb` and `m_phoenix.glb` are original to this game: generated for it
+with [Meshy AI](https://www.meshy.ai) from our own prompts and concept images (the archer and the colossus rigged there too), then cleaned
 in Blender: stray parts dropped, decimated, textures to 1024 JPEG, the archer's bow bound rigidly to its hand, and the
-drake given its spine coordinates (see `src/world/meshy.ts`).
+drake and the wyrm given their spine coordinates (see `src/world/meshy.ts`).
 
 ## Icons
 
