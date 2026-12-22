@@ -540,7 +540,8 @@ function dragon(lent: Lent): Look {
       if (whole && modelled) {
         whole.lay(pts, pr.r * 0.9);
         whole.mat.opacity = pr.a;
-        whole.mat.emissive.set(pr.color).multiplyScalar(0.3);
+        // (Its own white and blue, with only a touch of the storm's light in it.)
+        whole.mat.emissive.set('#ffffff').lerp(tint.set(pr.color), 0.25).multiplyScalar(0.5);
       }
       wash.show('light', pts[SEGS].x, pts[SEGS].y, pts[SEGS].z, pr.r * 9, pr.color, pr.a * 0.3, camera, { hot: 0.3 });
     },

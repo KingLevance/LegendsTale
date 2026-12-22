@@ -23,6 +23,13 @@ function solid(name: ModelName): { geo: THREE.BufferGeometry; map: THREE.Texture
 }
 
 const skin = (map: THREE.Texture | null) => new THREE.MeshLambertMaterial({ map, color: '#ffffff', emissive: '#000000', transparent: true });
+/** Lit partly from within by its own colours: the spell's coloured lights (red, blue) shouldn't drown what it looks like. */
+const selfLit = (map: THREE.Texture | null) => {
+  const m = skin(map);
+  m.emissiveMap = map;
+  m.emissive.set('#ffffff').multiplyScalar(0.45);
+  return m;
+};
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The colossus: one unit tall, its feet at 0, facing +z.
@@ -46,7 +53,7 @@ export function makeColossus(): Colossus | null {
   const p = geo.attributes.position;
   let ez = 0;
   for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.06 && p.getY(i) > 0.8 && p.getY(i) < 0.92) ez = Math.max(ez, p.getZ(i));
-  const mat = skin(s.map);
+  const mat = selfLit(s.map);
   const obj = new THREE.Mesh(geo, mat);
   obj.frustumCulled = false;
   return { obj, mat, eye: new THREE.Vector3(0, 0.86, ez) };
@@ -290,7 +297,7 @@ export function makeDrake(): Drake | null {
   const n = sp.count;
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const nor = geo.attributes.normal as THREE.BufferAttribute;
-  const mat = skin(s.map);
+  const mat = selfLit(s.map);
   const obj = new THREE.Mesh(geo, mat);
   obj.frustumCulled = false;
   const SEG = 64;
@@ -304,13 +311,15 @@ export function makeDrake(): Drake | null {
   return {
     obj,
     mat,
-    lay(pts, r) {
+    lay(pts, r0) {
       // The line, resampled evenly along its length, with a frame at each point: along it, up (as near the sky's as it
       // can be), and aside.
       const m = pts.length - 1;
       const len = new Float32Array(m + 1);
       for (let i = 1; i <= m; i++) len[i] = len[i - 1] + pts[i].distanceTo(pts[i - 1]);
       const L = len[m] || 1;
+      // (Thinner, if the line is shorter than it: squeezed to fit, it had bunched into a lump with a huge head.)
+      const r = Math.min(r0, L / (DRAKE_LEN * 0.85));
       let j = 0;
       for (let i = 0; i <= SEG; i++) {
         const d = (i / SEG) * L;

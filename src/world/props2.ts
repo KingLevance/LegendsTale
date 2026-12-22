@@ -638,7 +638,8 @@ function titan(): Look {
       }
       if (whole) {
         whole.mat.opacity = pr.a;
-        whole.mat.emissive.set(pr.color).multiplyScalar(0.04 + 0.02 * Math.sin(t * 3));
+        // (Its own grey stone and moss, lit a little from within so the spell's red light doesn't drown it.)
+        whole.mat.emissive.set('#ffffff').lerp(glowMat.color.set(pr.color), 0.1).multiplyScalar(0.4 + 0.03 * Math.sin(t * 3));
       }
       const dx = pr.tx - pr.x;
       const dz = pr.tz - pr.z;
