@@ -4,6 +4,8 @@
    mage can fire on the move. */
 import * as THREE from 'three';
 import { Loose } from './loose';
+import { Poser } from './poser';
+import type { Stance } from './stance';
 import { Leg, legLift, rebuild } from './rig';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -376,6 +378,8 @@ export interface Character {
   push(windup: number, k?: number, turn?: number): void;
   /** True while a gesture or whole-body move is playing. */
   busy(): boolean;
+  /** Set by a special move's script: the body held in this stance, over whatever clip plays (null: let go). */
+  stance: Stance | null;
   update(dt: number): void;
   /** A shoulder cannon's recoil, this long from now (nothing, for anyone without one). */
   kick(delay: number): void;
@@ -733,9 +737,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     }
   };
 
+  let poser: Poser | null = null;
   const ch: Character = {
     root,
     animated: true,
+    stance: null,
     flash,
     tip: held.tip,
     tipHalo: held.tipHalo,
@@ -825,6 +831,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       return upper.busy > 0 || lower.busy > 0 || lower.held;
     },
     update(dt) {
+      poser?.undo();
       upper.busy -= dt;
       lower.busy -= dt;
       if (next && upper.busy <= 0 && !lower.held) {
@@ -869,6 +876,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         wings.left.rotation.y = 0.35 + open;
         wings.right.rotation.y = -0.35 - open;
       }
+      if (ch.stance) (poser ??= new Poser(root, body)).apply(ch.stance);
     },
     kick(delay) {
       gun?.kick(delay);

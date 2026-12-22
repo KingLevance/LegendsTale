@@ -1,0 +1,180 @@
+/* Puts a figure into a stance (see stance.ts) after its clips have had their say: hips, trunk and head turned, and
+   each arm and leg bent to bring its hand or foot to its place. Undone before the clips next run (a clip that holds
+   still writes nothing, and would leave this on for good). */
+import * as THREE from 'three';
+import type { Stance, Three } from './stance';
+
+const L = new THREE.Vector3();
+const U = new THREE.Vector3();
+const F = new THREE.Vector3();
+const O = new THREE.Vector3();
+const a = new THREE.Vector3();
+const b = new THREE.Vector3();
+const c = new THREE.Vector3();
+const d = new THREE.Vector3();
+const p = new THREE.Vector3();
+const h = new THREE.Vector3();
+const g = new THREE.Vector3();
+const e = new THREE.Vector3();
+const q = new THREE.Quaternion();
+const qw = new THREE.Quaternion();
+const qp = new THREE.Quaternion();
+const at = (o: THREE.Object3D, out: THREE.Vector3) => out.setFromMatrixPosition(o.matrixWorld);
+
+/** Turn a bone by `by` (a turn in the world) about its own joint. */
+function turn(bone: THREE.Object3D, by: THREE.Quaternion) {
+  bone.getWorldQuaternion(qw).premultiply(by);
+  bone.parent!.getWorldQuaternion(qp);
+  bone.quaternion.copy(qp.invert().multiply(qw));
+  bone.updateWorldMatrix(false, true);
+}
+/** Turn a bone so that what lay toward `was` lies toward `want` (both from its joint at `from`). */
+function aim(bone: THREE.Object3D, from: THREE.Vector3, was: THREE.Vector3, want: THREE.Vector3) {
+  c.subVectors(was, from).normalize();
+  d.subVectors(want, from).normalize();
+  turn(bone, q.setFromUnitVectors(c, d));
+}
+
+interface Limb {
+  top: THREE.Object3D;
+  mid: THREE.Object3D;
+  end: THREE.Object3D;
+}
+
+export class Poser {
+  private bones: THREE.Object3D[] = [];
+  private kept: { q: THREE.Quaternion; p: THREE.Vector3 }[] = [];
+  private on = false;
+  private hips?: THREE.Object3D;
+  private spine?: THREE.Object3D;
+  private chest?: THREE.Object3D;
+  private head?: THREE.Object3D;
+  private arms: (Limb & { slot: THREE.Object3D; side: number })[] = [];
+  private legs: (Limb & { side: number })[] = [];
+  private soles = [0, 1].map(() => ({ at: new THREE.Vector3(), q: new THREE.Quaternion() }));
+
+  constructor(
+    private root: THREE.Object3D,
+    body: THREE.Object3D,
+  ) {
+    const f = (n: string) => body.getObjectByName(n) ?? undefined;
+    this.hips = f('hips');
+    this.spine = f('spine');
+    this.chest = f('chest');
+    this.head = f('head');
+    for (const [s, side] of [['r', -1], ['l', 1]] as const) {
+      const [top, mid, end, slot] = [f(`upperarm${s}`), f(`lowerarm${s}`), f(`hand${s}`), f(`handslot${s}`)];
+      if (top && mid && end) this.arms.push({ top, mid, end, slot: slot ?? end, side });
+      const [lt, lm, le] = [f(`upperleg${s}`), f(`lowerleg${s}`), f(`foot${s}`)];
+      if (lt && lm && le) this.legs.push({ top: lt, mid: lm, end: le, side });
+    }
+    for (const o of [this.hips, this.spine, this.chest, this.head, ...this.arms.flatMap((l) => [l.top, l.mid, l.end]), ...this.legs.flatMap((l) => [l.top, l.mid, l.end])]) if (o) this.bones.push(o);
+    this.kept = this.bones.map(() => ({ q: new THREE.Quaternion(), p: new THREE.Vector3() }));
+  }
+
+  /** Back as the clips left it. */
+  undo() {
+    if (!this.on) return;
+    this.on = false;
+    this.bones.forEach((o, i) => {
+      o.quaternion.copy(this.kept[i].q);
+      o.position.copy(this.kept[i].p);
+    });
+  }
+
+  apply(s: Stance) {
+    if (!this.hips || !this.spine || this.legs.length < 2 || this.arms.length < 2) return;
+    this.bones.forEach((o, i) => {
+      this.kept[i].q.copy(o.quaternion);
+      this.kept[i].p.copy(o.position);
+    });
+    this.on = true;
+    const root = this.root;
+    root.updateWorldMatrix(true, true);
+    const m = root.matrixWorld;
+    L.setFromMatrixColumn(m, 0).normalize();
+    U.setFromMatrixColumn(m, 1).normalize();
+    F.setFromMatrixColumn(m, 2).normalize();
+    O.setFromMatrixPosition(m);
+    const leg = this.legs[0];
+    const long = at(leg.top, a).distanceTo(at(leg.mid, b)) + b.distanceTo(at(leg.end, c));
+    // (Where the soles are now, as the clip stands them: flat, and that far off the floor.)
+    this.legs.forEach((l, i) => {
+      at(l.end, this.soles[i].at);
+      l.end.getWorldQuaternion(this.soles[i].q);
+    });
+    // The hips.
+    if (s.drop) {
+      at(this.hips, a).addScaledVector(U, -s.drop * long);
+      this.hips.position.copy(this.hips.parent!.worldToLocal(a));
+      this.hips.updateWorldMatrix(false, true);
+    }
+    if (s.hip) turn(this.hips, q.setFromAxisAngle(U, s.hip));
+    // The trunk, half at the waist and half at the chest; the head.
+    for (const bone of [this.spine, this.chest]) {
+      if (!bone) continue;
+      if (s.twist) turn(bone, q.setFromAxisAngle(U, s.twist * 0.5));
+      if (s.lean) turn(bone, q.setFromAxisAngle(L, s.lean * 0.5));
+      if (s.tip) turn(bone, q.setFromAxisAngle(F, s.tip * 0.5));
+    }
+    if (this.head) {
+      if (s.look) turn(this.head, q.setFromAxisAngle(U, s.look));
+      if (s.nod) turn(this.head, q.setFromAxisAngle(L, s.nod));
+    }
+    this.legs.forEach((l, i) => {
+      const w = l.side < 0 ? s.rf : s.lf;
+      const sole = this.soles[i];
+      const lift = b.subVectors(sole.at, O).dot(U);
+      // On the floor, or hanging from the hip.
+      g.copy(O).addScaledVector(L, w[0] * long).addScaledVector(F, w[2] * long).addScaledVector(U, lift + w[1] * long);
+      if (s.hang > 0) g.lerp(this.from(at(l.top, a), w, long, e), s.hang);
+      h.copy(F).addScaledVector(L, 0.35 * l.side).addScaledVector(U, 0.2);
+      this.bend(l, g, h);
+      if (s.hang < 1) {
+        l.end.getWorldQuaternion(qw).slerp(sole.q, 1 - s.hang);
+        l.end.parent!.getWorldQuaternion(qp);
+        l.end.quaternion.copy(qp.invert().multiply(qw));
+        l.end.updateWorldMatrix(false, true);
+      }
+    });
+    for (const l of this.arms) {
+      const w = l.side < 0 ? s.r : s.l;
+      const open = l.side < 0 ? s.rp : s.lp;
+      const arm = at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c));
+      this.from(a, w, arm, g);
+      h.copy(U).multiplyScalar(-1).addScaledVector(L, 0.6 * l.side).addScaledVector(F, -0.3);
+      this.bend(l, g, h);
+      if (open > 0) {
+        // The palm: fingers up, the heel of the hand driven out along the arm.
+        at(l.end, a);
+        at(l.slot, b);
+        if (a.distanceToSquared(b) < 1e-8) continue;
+        e.subVectors(b, a).normalize().lerp(h.copy(U).addScaledVector(F, 0.15).normalize(), open * 0.9).normalize().add(a);
+        aim(l.end, a, b, p.copy(e));
+      }
+    }
+  }
+
+  private from(o: THREE.Vector3, w: Three, len: number, out: THREE.Vector3) {
+    return out.copy(o).addScaledVector(L, w[0] * len).addScaledVector(U, w[1] * len).addScaledVector(F, w[2] * len);
+  }
+
+  /** Bend a limb to bring its end to `to`, its joint toward `hint`. */
+  private bend(l: Limb, to: THREE.Vector3, hint: THREE.Vector3) {
+    const s0 = at(l.top, a).clone();
+    const m0 = at(l.mid, b);
+    const e0 = at(l.end, e);
+    const l1 = s0.distanceTo(m0);
+    const l2 = m0.distanceTo(e0);
+    const way = d.subVectors(to, s0);
+    const far = way.length();
+    if (far < 1e-5 || l1 < 1e-5 || l2 < 1e-5) return;
+    way.divideScalar(far);
+    const dist = Math.min(l1 + l2 - 1e-3, Math.max(Math.abs(l1 - l2) + 1e-3, far));
+    const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+    const out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+    const elbow = p.copy(hint).addScaledVector(way, -hint.dot(way)).normalize().multiplyScalar(out).addScaledVector(way, along).add(s0).clone();
+    aim(l.top, s0, m0, elbow);
+    aim(l.mid, at(l.mid, a), at(l.end, b), to);
+  }
+}

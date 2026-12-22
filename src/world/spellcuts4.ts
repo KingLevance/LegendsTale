@@ -1,9 +1,10 @@
 /* The great spells, second telling (see spellcuts3.ts): Gravemoon, Skyfang Drake and Abyss Orbs, each a long scene of
    this game's own making with the caster in it throughout. */
 import { act, apart,
-  beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, grip, ground, hold, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, X, Z, bareHands, showAll } from './cutaway';
+  beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, grip, ground, hold, lerp, light, lines, midY, on, pose, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, vanish, X, Z, bareHands, showAll } from './cutaway';
 import { boom, defineMove, gy, hitFx, setBlast, shock, wham } from './moves';
 import { fires, floor, jolt } from './spells';
+import { type Beat, flow } from './stance';
 
 const TAU = Math.PI * 2;
 const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];
@@ -18,15 +19,22 @@ const DUSK = '#0a0a12';
 
 const dust = (x: number, y: number, z: number, n: number, speed: number) => sparks(x, y, z, n, speed, { life: 1.1, size: 0.3, color: '#d8c8a8', fadeTo: '#5a4a38', gravity: 10, drag: 0.8 });
 
+/** The stances of it: crouched, the lightning low at their side; coiled; flying up, the hand drawn back; and driven up
+    into the rock. */
+const G_LOW: Beat[1] = { drop: 0.6, lean: 0.6, hip: -0.4, r: [-0.45, -0.75, -0.4], l: [0.1, -0.3, 0.85], rf: [-0.4, 0, -0.7], lf: [0.4, 0, 0.6], nod: -0.45 };
+const G_COIL: Beat[1] = { drop: 0.85, lean: 0.6, hip: -0.3, r: [-0.4, -0.5, -0.7], l: [0.25, -0.5, 0.75], rf: [-0.45, 0, -0.35], lf: [0.4, 0, 0.4], nod: -0.9 };
+const G_FLY: Beat[1] = { lean: -0.05, twist: -0.5, r: [-0.45, -0.6, -0.6], l: [0.2, 0.9, 0.3], rf: [-0.12, -0.96, -0.2], lf: [0.2, -0.45, 0.5], hang: 1, nod: -0.6 };
+const G_PIERCE: Beat[1] = { lean: -0.05, twist: 0.4, r: [0.12, 0.98, 0.12], l: [0.5, -0.75, -0.35], rf: [-0.12, -0.97, -0.2], lf: [0.15, -0.75, 0.35], hang: 1, nod: -0.7 };
+
 /**
  * Gravemoon, cut to its reference beat for beat (17.5 s). The caster crouches with lightning at the hand, dashes and
  * strikes white; the foe is thrown back as rocks lift off the ground round them, a white crescent through it. The
  * caster among floating stones; they look down at their hand, and lightning gathers in it. The stones go up in a rush, the foe among them; dark; and from
  * below, a moon of rock pulled together in the clouds, grit falling off it. From high above it starts to burn as it
  * falls. The caster, close, lightning running down the arm; it crackles white across the ground. The burning moon
- * fills the sky with a thread of lightning under it; the caster leaps; their face with lightning in the hand; the
- * cracked burning surface; the thrust, a burst. Blue cracks run through the moon; it bursts in blue light; seen from
- * high above, a line of light far below; white. The foe drops out with the stones, and the caster stands.
+ * hangs over the field, and the caster leaps: up off the ground on a thread of lightning, the land dropping away under
+ * them, to meet it where it is, high in the sky. The hand goes into the rock, and they go in after it. Blue cracks
+ * run through the moon; it bursts in blue light, the caster out through the top of it; seen from high above, a line of light far below; white. The foe drops out with the stones, and the caster stands.
  */
 function gravemoon() {
   const c = st.c;
@@ -46,10 +54,10 @@ function gravemoon() {
   const G10 = 8.33; // crackling over the ground
   const G11 = 9.33; // the moon fills the sky (still charging)
   const G12 = 10.67; // the leap
-  const G13 = 11.0; // the face, lightning in the hand
-  const G14 = 11.67; // the cracked surface
-  const G15 = 12.0; // the thrust: a burst
-  const G16 = 12.67; // blue cracks run through it
+  const G13 = 11.32; // up, the land falling away under them
+  const G14 = 11.82; // from far off: a thread of light, going up to it
+  const G15 = 12.3; // the hand goes into it: a burst
+  const G16 = 12.95; // they go in after it; blue cracks run through it
   const G17 = 14.0; // it bursts in blue
   const G18 = 14.67; // from high above
   const G19 = 15.67; // white
@@ -68,7 +76,7 @@ function gravemoon() {
   const gF = ground(fx, fz);
   const D = Math.max(4, Math.hypot(fx0 - c.px, fz0 - c.pz));
   const MR = 13; // the moon
-  const mY = t < G8 ? gF + 36 : gF + lerp(36, MR + 5, easeIn(seg(G8, G15)));
+  const mY = t < G8 ? gF + 36 : gF + lerp(80, MR + 34, easeIn(seg(G8, G15)));
   const fy = t < G2 ? ground(fx0, fz0) : t < G5 ? gF + 0.6 : t < G20 ? mY : gF + 20 * (1 - easeIn(seg(G20, G21 + 0.3)));
   dark(t < G19 ? (t > G6 && t < G7 ? 0.97 : 0.35 + 0.3 * seg(G5, G8)) : 0.5 * (1 - seg(G20, c.dur)), DUSK);
   if (t > 0.2 && t < c.dur - 0.3) apart();
@@ -79,7 +87,11 @@ function gravemoon() {
   const dashK = easeIn(seg(1.0, G1));
   const bx = lerp(c.px + sx * Math.max(0, D - 7), aX, dashK);
   const bz = lerp(c.pz + cz * Math.max(0, D - 7), aZ, dashK);
-  const leap = t < G12 ? 0 : t < G17 ? (mY - MR - ground(bx, bz) - 5) * easeOut(seg(G12, G15)) : (mY - MR - ground(bx, bz) - 5) * (1 - easeIn(seg(G17, G21)));
+  // (Up to where the raised hand meets the underside of it; there a moment; then on up through the rock and out of the
+  // top as it bursts.)
+  const meet = mY - MR * 0.985 - ground(bx, bz) - c.ph * 0.95;
+  const top = mY + MR + 5 - ground(bx, bz);
+  const leap = t < G12 ? 0 : t < G15 ? meet * (1 - Math.pow(1 - seg(G12, G15), 1.35)) : t < G16 ? meet + 0.25 * seg(G15, G16) : t < G17 ? lerp(meet + 0.25, top, easeIn(seg(G16, G17))) : (top + 4 * Math.sin(seg(G17, G18) * Math.PI)) * (1 - easeIn(seg(G17, G21)));
   stand(t < G12 ? bx : lerp(bx, fx - sx * 2, seg(G12, G15)), t < G12 ? bz : lerp(bz, fz - cz * 2, seg(G12, G15)), c.yaw, Math.max(0, leap));
   const px = st.p.x;
   const pz = st.p.z;
@@ -94,10 +106,11 @@ function gravemoon() {
   // breaks the moon. `held`: how much of it there is.
   const hand = grip();
   const gathering = (t > G4 && t < G5) || (t > G9 && t < G12 - 0.2);
-  const held = t < G1 ? 0.35 : t < G4 ? 0 : t < G5 ? 0.15 + 0.35 * seg(G4, G5) : t < G9 ? 0 : t < G12 ? 0.25 + 0.75 * sm(seg(G9, G12)) : t < G17 ? 1 : 0;
+  const held = t < G1 ? 0.12 : t < G4 ? 0 : t < G5 ? 0.15 + 0.35 * seg(G4, G5) : t < G9 ? 0 : t < G12 ? 0.25 + 0.75 * sm(seg(G9, G12)) : t < G18 ? 1 : 0;
   if (held > 0) {
     const i = Math.floor(t * 30);
-    prop(13, 'orb', hand.x, hand.y, hand.z, (0.09 + 0.15 * held) * (1 + 0.12 * Math.sin(t * 37)), 0.95, BLUE);
+    // (At the crouch it's only sparks at the fingers: a ball of it there hung in the air beside their head.)
+    if (t > G1) prop(13, 'orb', hand.x, hand.y, hand.z, (0.09 + 0.15 * held) * (1 + 0.12 * Math.sin(t * 37)), 0.95, BLUE);
     if (i % 2 === 0) {
       // Forks of it, spitting off the hand...
       for (let n = 0; n < 2; n++) {
@@ -119,10 +132,11 @@ function gravemoon() {
   }
   // 0–1.33: crouched, lightning at the hand; the dash strike.
   if (on(0)) {
-    act('Blocking', 1, true);
+    act('Idle', 1, true);
     sound('charge', px, pz, 90, 1);
   }
-  if (t < 1.0 && Math.floor(t * 30) % 2 === 0) card({ tile: 'flame', x: px, y: ground(px, pz), z: pz, size: 1.5, tall: 1.8, life: 0.3, face: 'stand', color: BLUE, hot: 0.8, alpha: 0.8 });
+  if (t < 1.0) pose(flow(0, [[0, G_LOW]]));
+  if (t < 1.0 && Math.floor(t * 30) % 2 === 0) card({ book: 'fire', loop: 30, phase: Math.floor(t * 30) % 30, x: hand.x, y: ground(hand.x, hand.z), z: hand.z, size: 0.55, tall: 1.3, life: 0.2, face: 'stand', color: BLUE, hot: 0.5, alpha: 0.8 });
   if (on(1.0)) {
     act('Running_B', 0.33, true);
     lines(0.6);
@@ -154,7 +168,7 @@ function gravemoon() {
     sound('rumble', fx, fz, 110, 1);
   }
   // (From the lightning in the hand to the moon bursting, the weapon is put away: it's done with the bare hand.)
-  if (t > G4 && t < G20) bareHands();
+  if (t < G2 || (t > G4 && t < G20)) bareHands();
   // 3.0: they look down at their open hand, and lightning gathers in it, more and more.
   if (on(G4)) {
     act('Use_Item', 1.6, true);
@@ -207,29 +221,71 @@ function gravemoon() {
     floor('ring', px, pz, 2, 0.2, { grow: 2, color: BLUE, hot: 0.4 });
   });
   if (on(G10)) sound('thunder', px, pz, 120, 1);
-  // 10.67 the leap (a crouch, then off the ground); 12.0 the thrust.
-  if (on(G12 - 0.35)) act('Jump_Start', 0.7, true);
+  // 10.67 the leap: a deep crouch, then up on a thread of lightning, the hand drawn back; 12.3 it's driven in.
+  if (t > G12 - 0.35 && t < G20)
+    pose(
+      flow(t, [
+        [G12 - 0.35, { drop: 0.3, r: [-0.2, 0.9, 0.2] }],
+        [G12 - 0.08, G_COIL],
+        [G12 + 0.1, G_FLY],
+        [G15 - 0.14, G_FLY],
+        [G15, G_PIERCE],
+        [G18, G_PIERCE],
+        [G20, G_FLY],
+      ]),
+    );
   if (on(G12)) {
     lines(0.8);
+    shake(1);
     sound('dive', px, pz, 120, 1);
+    sound('thunder', px, pz, 120, 1);
+    const gl = ground(px, pz);
+    shock(px, pz, 14, 0.6, 0, BLUE);
+    shock(px, pz, 10, 0.7, 0.04, '#d8c8a8', 'puffRing');
+    dust(px, gl + 0.3, pz, 30, 8);
+    card({ tile: 'burst', x: px, y: gl + 0.6, z: pz, size: 4, grow: 1.6, life: 0.3, color: BLUE, hot: 1 });
   }
-  if (on(G12 + 0.3)) act('Jump_Idle', 1, true);
-  // (The fist drawn back as they come up to it.)
-  if (on(G13 + 0.05)) act('1H_Melee_Attack_Stab', 2.5, true);
+  if (t > G12 && t < G16 + 0.2) {
+    // The thread: from where they left the ground, up to them.
+    const gl = ground(px, pz);
+    const feet = st.p.y + leap;
+    const a = 1 - 0.6 * seg(G15, G16);
+    propTo(15, 'beam', px, gl, pz, px, feet + 0.4, pz, 0.06 + 0.07 * seg(G12, G15), 0.9 * a, BLUE);
+    const i = Math.floor(t * 30);
+    if (i !== Math.floor((t - st.dt) * 30)) {
+      for (let n = 0; n < 2; n++) {
+        const y0 = Math.max(gl, feet - 6 - rnd(i, 70 + n) * 12);
+        bolt(px + (rnd(i, 72 + n) - 0.5) * 2, y0, pz + (rnd(i, 74 + n) - 0.5) * 2, px, feet + 0.3, pz, 0.07, 0.12, n ? BLUE : '#ffffff');
+      }
+      if (t < G15) sparks(px, feet, pz, 4, 2, { life: 0.5, size: 0.24, color: '#ffffff', fadeTo: BLUE, drag: 1, spread: 0.4 });
+    }
+    if (t < G15) lines(0.45);
+  }
+  // (Inside the rock, till it bursts.)
+  if (t > G16 + 0.12 && t < G17 - 0.04) vanish();
   // From the hand into the moon: the lightning goes up out of it and in where it struck, and keeps pouring in until the
   // moon bursts.
-  const inX = lerp(px, fx, 0.4);
-  const inZ = lerp(pz, fz, 0.4);
-  const inY = mY - MR * 0.98;
+  const inX = px;
+  const inZ = pz;
+  const inY = mY - MR * 0.985;
   if (t > G15 && t < G17) {
-    const a = easeOut(seg(G15, G15 + 0.12));
-    propTo(14, 'beam', hand.x, hand.y, hand.z, inX, inY, inZ, 0.22 + 0.5 * seg(G16, G17), a, BLUE);
-    if (Math.floor(t * 30) % 2 === 0) {
-      const i = Math.floor(t * 30);
-      for (let n = 0; n < 3; n++) bolt(hand.x, hand.y, hand.z, inX + (rnd(i, 50 + n) - 0.5) * 3, inY + 0.3, inZ + (rnd(i, 60 + n) - 0.5) * 3, 0.08, 0.09, n ? '#ffffff' : BLUE);
+    // (Out along the rock from the fist, all ways, and light from the hole it has made.)
+    const i = Math.floor(t * 30);
+    if (i !== Math.floor((t - st.dt) * 30)) {
+      for (let n = 0; n < 4; n++) {
+        const a = rnd(i, 50 + n) * TAU;
+        const r = 1.5 + rnd(i, 60 + n) * 5;
+        const x = inX + Math.cos(a) * r;
+        const z = inZ + Math.sin(a) * r;
+        const out = Math.hypot(x - fx, z - fz);
+        bolt(inX, inY, inZ, x, mY - Math.sqrt(Math.max(1, MR * MR * 1.02 - out * out)), z, 0.1, 0.16, n % 2 ? '#ffffff' : BLUE);
+      }
+      card({ tile: 'debris', x: inX + (rnd(i, 66) - 0.5) * 2, y: inY - 0.2, z: inZ + (rnd(i, 67) - 0.5) * 2, size: 0.5 + rnd(i, 68) * 0.6, vy: -9, vx: (rnd(i, 69) - 0.5) * 8, vz: (rnd(i, 65) - 0.5) * 8, spin: 5, life: 0.7, color: '#6a4a3a', body: 1, hot: 0 });
+      card({ tile: 'flare', x: inX, y: inY - 0.1, z: inZ, size: 2.4 + 2 * seg(G16, G17), life: 0.1, color: BLUE, hot: 1 });
     }
+    light(inX, inY - 1, inZ, 5, 16, 0.08, BLUE);
+    shake(0.25);
   }
-  if (on(G14)) act('Spellcast_Raise', 2.4, true); // (the hand thrust up into it)
   if (on(G15)) {
     flash(0.35);
     wham(1.4, BLUE);
@@ -361,14 +417,21 @@ function gravemoon() {
     const k = sm(seg(G10, G12));
     camAt(px - sx * lerp(3, 4, k) - qx * 3.6, up(0.6), pz - cz * lerp(3, 4, k) - qz * 3.6, px, up(0.5), pz, -4);
   } else if (t < G13) {
-    camAt(px - sx * 3 - qx * 2, up(0.4), pz - cz * 3 - qz * 2, px, up(0.8), pz, -6);
+    // From the ground they left, looking up after them, at the moon they're going to.
+    const ex = px - sx * 5 - qx * 3.4;
+    const ez = pz - cz * 5 - qz * 3.4;
+    camAt(ex, ground(ex, ez) + 0.5, ez, lerp(px, fx, 0.3), up(0.6) + 1.5 * seg(G12, G13), lerp(pz, fz, 0.3), 14, 0.04);
   } else if (t < G14) {
-    camAt(px + sx * 2 - qx * 1.1, up(0.74), pz + cz * 2 - qz * 1.1, lerp(px, hand.x, 0.4), up(0.66), lerp(pz, hand.z, 0.4), -14);
-  } else if (t < G15) {
-    camAt(fx - sx * (MR + 3), mY - MR * 0.4, fz - cz * (MR + 3), fx, mY - MR * 0.3, fz, -14);
-  } else if (t < G16) {
-    // (From their right and below: the hand, the lightning going up out of it, and the moon it goes into.)
-    camAt(px - qx * 5.5 - sx * 1.5, up(0.3), pz - qz * 5.5 - cz * 1.5, lerp(px, inX, 0.5), up(1.15), lerp(pz, inZ, 0.5), 0);
+    // Alongside, a little above, looking down past them: the hand drawn back, and the land a long way under.
+    const k = seg(G13, G14);
+    camAt(px + sx * 1.9 - qx * lerp(2.3, 1.9, k), up(1.35), pz + cz * 1.9 - qz * lerp(2.3, 1.9, k), px, up(0.55), pz, 12, -0.12);
+  } else if (t < G15 - 0.1) {
+    // From far off: the whole of it, burning, high over the field, and a thread of light going up to meet it.
+    camAt(fx - qx * 52, gF + 12, fz - qz * 52, fx, gF + 26, fz, 4);
+  } else if (t < G16 + 0.1) {
+    // Up under it, level with them: the hand in the rock, the sky all round, the field far below.
+    const k = seg(G15 - 0.1, G16);
+    camAt(px - qx * lerp(5.2, 4.4, k) - sx * lerp(3.4, 2.8, k), up(0.75), pz - qz * lerp(5.2, 4.4, k) - cz * lerp(3.4, 2.8, k), px, up(0.8), pz, 10, 0.06);
   } else if (t < G18) {
     camAt(fx - sx * 60, mY + 4, fz - cz * 60, fx, mY, fz, -4);
   } else if (t < G19) {

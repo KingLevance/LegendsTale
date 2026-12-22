@@ -322,6 +322,8 @@ interface UnitView {
   body: Body;
   /** Just brought into the scene: placed this frame whatever its turn. */
   fresh: boolean;
+  /** What it holds is out of sight (struck from its hands in a special move). */
+  bare?: boolean;
   state: string;
   flash: number;
   deadFor: number;
@@ -1978,6 +1980,7 @@ export class WorldScene {
         hs.air = !p.onGround;
         ch.locomote(p.speed, !p.onGround);
       }
+      ch.stance = cut?.stance ?? null;
       ch.update(dt);
       if (cut) {
         // (For a script that puts something in their hand: where that is now.)
@@ -1994,7 +1997,7 @@ export class WorldScene {
           cut.tip = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
         }
         // Souls in it: they burn along the blade, and pale wisps of them get loose and are drawn back.
-        if (p.souls > 0 && dt > 0 && p.down === 0) {
+        if (p.souls > 0 && dt > 0 && p.down === 0 && !cut?.bare) {
           // (Its last seconds, it gutters.)
           const k = p.souls > 3 ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(this.clock * 18));
           for (let i = 0; i < 2; i++) {
@@ -2021,9 +2024,10 @@ export class WorldScene {
           this.particles.emit({ x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, vy: 0.8, spread: 0.3, life: 0.6, size: 0.18, color: '#ffffff', fadeTo: m.color, drag: 1 });
         }
       }
-      if (this.resonance > 0 && dt > 0 && !down) this.resonate(dt, h.root.position.x, h.root.position.y, h.root.position.z, ch.busy());
+      // (Nor does a weapon that's been put away glow or burn where it would have been.)
+      if (this.resonance > 0 && dt > 0 && !down && !cut?.bare) this.resonate(dt, h.root.position.x, h.root.position.y, h.root.position.z, ch.busy());
       // A scythe burns: flame licking up off the blade, more of it while it's being swung.
-      if (ch.aura && dt > 0 && !down) {
+      if (ch.aura && dt > 0 && !down && !cut?.bare) {
         const hot = ch.busy() ? 34 : 17;
         for (const at of ch.aura) {
           if (Math.random() > dt * hot) continue;
@@ -2315,6 +2319,12 @@ export class WorldScene {
         body.root.position.set(u.x, u.y - Math.max(0, v.deadFor - 2.2) * 1.2 * u.def.scale, u.z);
         body.root.rotation.x = u.air > 0 ? -Math.min(1.2, u.air * 0.25) : 0;
         body.root.scale.setScalar(v.size);
+        // (Felled while a special move still holds them: they stay as it has them till it lets go.)
+        ch.stance = caught?.held ? caught.stance ?? null : null;
+        if (caught && ch.stance) {
+          body.root.rotation.x = 0;
+          this.poseCaught(u, v, caught);
+        }
         ch.update(dt);
       }
       v.state = 'dead';
@@ -2328,8 +2338,15 @@ export class WorldScene {
     body.root.rotation.y = v.yaw;
     body.root.rotation.x = 0;
     body.root.scale.setScalar(v.size);
+    body.root.rotation.z = 0;
     if (caught) this.poseCaught(u, v, caught);
     if (ch) {
+      ch.stance = caught?.stance ?? null;
+      if (v.bare !== !!caught?.bare) {
+        v.bare = !!caught?.bare;
+        // (A soldier's arms are drawn in one with him, carried on these two bones: shrunk to nothing, so are they.)
+        for (const n of ['handslotr', 'handslotl']) ch.root.getObjectByName(n)?.scale.setScalar(v.bare ? 1e-4 : 1);
+      }
       if (v.state === 'dead') {
         v.deadFor = 0;
         v.floored = 0;
@@ -2516,6 +2533,16 @@ export class WorldScene {
     const root = v.body.root;
     root.scale.setScalar(v.size * c.scale);
     const turn = c.spin + (c.flat ? -Math.PI / 2 : 0);
+    if (c.roll || c.stance) {
+      const mid = u.def.scale * 1.1 * c.scale;
+      root.rotation.set(turn, u.yaw, c.roll ?? 0, 'YXZ');
+      const m = this.tmp.set(0, mid, 0).applyEuler(root.rotation);
+      root.position.x -= m.x;
+      root.position.y += mid - m.y;
+      root.position.z -= m.z;
+      return;
+    }
+    if (root.rotation.order !== 'XYZ') root.rotation.set(0, u.yaw, 0, 'XYZ');
     if (Math.abs(turn) < 1e-3) return;
     root.rotation.x = turn;
     // Turn about the middle, not the feet.

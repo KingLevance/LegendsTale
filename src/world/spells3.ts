@@ -6,7 +6,7 @@
 
    The rest of the book are great spells, each a cutaway scene of this game's own making: Rend Reality and Heavenbreak
    (moves4.ts), Tidewyrm and Black Pyre (spellcuts3.ts), Gravemoon, Skyfang Drake and Abyss Orbs (spellcuts4.ts), Pyre
-   Beast and Hundredfold Palms (spellcuts5.ts), Skyfall Spiral, Twin Thunderfangs and Genesis (spellcuts6.ts). */
+   Beast and Hundredfold Palms (spellcuts5.ts, palms.ts), Skyfall Spiral, Twin Thunderfangs and Genesis (spellcuts6.ts). */
 import { card, defineAct, ground, on, rnd, shake, sound, sparks, st } from './cutaway';
 import { felt, kick, mark } from './spells';
 

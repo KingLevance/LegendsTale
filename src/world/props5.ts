@@ -8,6 +8,7 @@ import type { PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
 import type { Lent, Look } from './props2';
 import { ghostMat } from './props3';
+import { lookFor6 } from './props6';
 
 const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
@@ -36,7 +37,7 @@ export function lookFor5(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'soul') return soul(lent);
   if (kind === 'greatblade') return greatblade(lent);
   if (kind === 'shards') return shards();
-  return null;
+  return lookFor6(kind);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

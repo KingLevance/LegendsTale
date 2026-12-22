@@ -1,0 +1,72 @@
+/* A body put exactly where a script wants it: how low it stands, how it bends and turns, and where each hand and foot
+   goes. Laid over whatever clip is playing (see poser.ts), so a move can be fought in stances no clip has. A script
+   gives a line of these with their times and the body goes from one to the next (`flow`).
+
+   Every way is the figure's own: x to its left, y up, z the way it faces. */
+
+export type Three = [number, number, number];
+
+export interface Stance {
+  /** How far the hips sink (a share of the leg's length), and turn (radians, to the left), the feet staying put. */
+  drop: number;
+  hip: number;
+  /** The trunk: bent forward, turned to the left, tipped over to the right (radians). */
+  lean: number;
+  twist: number;
+  tip: number;
+  /** The head, from where the trunk carries it: down, and to the left. */
+  nod: number;
+  look: number;
+  /** Each hand from its shoulder, in arm's lengths (a length of 1: the arm straight). */
+  r: Three;
+  l: Three;
+  /** Each hand bent up at the wrist into an open palm (0..1). */
+  rp: number;
+  lp: number;
+  /** Each foot, in leg's lengths: on the ground, from under the figure's middle (y: raised off it)... */
+  rf: Three;
+  lf: Three;
+  /** ...or (1) hanging, from its own hip. */
+  hang: number;
+}
+
+export const REST: Stance = { drop: 0.04, hip: 0, lean: 0, twist: 0, tip: 0, nod: 0, look: 0, r: [-0.3, -0.9, 0.12], l: [0.3, -0.9, 0.12], rp: 0, lp: 0, rf: [-0.32, 0, 0], lf: [0.32, 0, 0], hang: 0 };
+
+/** One place in a line of stances: when, and what (anything not said is as at rest). `cut`: there at once, with no
+ *  going between it and the one before. */
+export type Beat = [at: number, pose: Partial<Stance>, cut?: 'cut'];
+
+const NUMS = ['drop', 'hip', 'lean', 'twist', 'tip', 'nod', 'look', 'rp', 'lp', 'hang'] as const;
+const WAYS = ['r', 'l', 'rf', 'lf'] as const;
+
+/** The stance `k` of the way from one to another. */
+export function between(a: Stance, b: Stance, k: number): Stance {
+  const o = {} as Stance;
+  for (const n of NUMS) o[n] = a[n] + (b[n] - a[n]) * k;
+  for (const w of WAYS) o[w] = [a[w][0] + (b[w][0] - a[w][0]) * k, a[w][1] + (b[w][1] - a[w][1]) * k, a[w][2] + (b[w][2] - a[w][2]) * k];
+  return o;
+}
+
+/** Where a line of stances has the body at time `t`. */
+export function flow(t: number, line: Beat[]): Stance {
+  let i = 0;
+  while (i < line.length - 1 && t >= line[i + 1][0]) i++;
+  const a = { ...REST, ...line[i][1] };
+  const n = line[i + 1];
+  if (!n || n[2] || t <= line[i][0]) return a;
+  const k = (t - line[i][0]) / (n[0] - line[i][0]);
+  return between(a, { ...REST, ...n[1] }, k * k * (3 - 2 * k));
+}
+
+/** The same for plain numbers (a place, a height, a turn): each row is a time and what they are then; between two rows
+ *  they go smoothly from one to the other. A row whose time is negative is jumped to (at that time, without the sign). */
+export function glide(t: number, rows: number[][], ease: (k: number) => number = (k) => k * k * (3 - 2 * k)): number[] {
+  let i = 0;
+  while (i < rows.length - 1 && t >= Math.abs(rows[i + 1][0])) i++;
+  const a = rows[i];
+  const n = rows[i + 1];
+  if (!n || n[0] < 0 || t <= Math.abs(a[0])) return a.slice(1);
+  const at = Math.abs(a[0]);
+  const k = ease((t - at) / (n[0] - at));
+  return a.slice(1).map((v, j) => v + (n[j + 1] - v) * k);
+}

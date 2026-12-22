@@ -14,6 +14,7 @@ import type { Element } from '../engine/types';
 import type { Card } from './fxkit';
 import type { Emit } from './vfx';
 import type { Sim, Unit } from './sim';
+import type { Stance } from './stance';
 
 /** What a script can put in the world besides effects: things that last and move as it says. */
 export type PropKind =
@@ -133,7 +134,12 @@ export type PropKind =
   | 'greatblade'
   // The world breaking like glass: shards thrown out from (x,y,z), `r` the size of the break, `h` how far they've
   // flown (0..1).
-  | 'shards';
+  | 'shards'
+  // (props6.ts.) Air driven out ahead of a blow: ring behind ring of it turning about the line from (x,y,z) to
+  // (tx,ty,tz), the widest `r` across. `h` is how far it has opened (0..1), `k` how full its middle is (0: a hole).
+  | 'gale'
+  // A wall of burning light filling the picture behind (x,y,z), rays streaming out from a white sun there.
+  | 'sunburst';
 
 /** Whose props are being drawn: which way they face, and what drawing them tells the script back. */
 export interface PropOwner {
@@ -198,6 +204,13 @@ export interface CutVictim {
   iced: boolean;
   /** The head turned from where the body faces (radians, to the left). */
   look?: number;
+  /** Tipped over sideways (radians, to their right) about their middle; and the stance they're held in. */
+  roll?: number;
+  stance?: Stance | null;
+  /** What a flurry of taps has come to that's too little yet to be a point of damage (see `tap`). */
+  owed?: number;
+  /** What they were holding is gone from their hands. */
+  bare?: boolean;
 }
 
 /** Things for the scene to show, queued by scripts and taken by the scene each frame. */
@@ -261,6 +274,8 @@ export interface Cut {
    *  their middle. */
   tilt: number;
   roll: number;
+  /** The caster held in this stance, over whatever clip plays. */
+  stance?: Stance | null;
   /** The one the shots are about (a uid; -1 for none): the others caught in the move are kept out of the lens's way
    *  like any bystander. */
   star: number;
@@ -433,13 +448,16 @@ export function runCut(sim: Sim, kit: CutKit, cues: Cue[], feel: Feel, def: CutD
   c.bare = false;
   c.lift = 0;
   c.tilt = c.roll = 0;
+  c.stance = null;
   c.star = -1;
   c.alone = false;
   c.shown = false;
   for (const pr of c.props) pr.on = false;
   for (const v of c.victims) {
     v.held = false;
-    v.look = 0;
+    v.look = v.roll = 0;
+    v.stance = null;
+    v.bare = false;
   }
   def.run();
 }
@@ -583,6 +601,8 @@ export function act(clip: string, dur: number, hold = false) {
 export function actOn(v: CutVictim, clip: string, dur: number, hold = false) {
   Q.push({ type: 'anim', who: v.u.uid, clip, dur, hold });
 }
+/** Hold the caster in a stance (say so every frame it should be). */
+export const pose = (s: Stance) => (C.stance = s);
 /** The caster's weapon blazes with power (0..1). */
 export const blaze = (k: number) => (C.blaze = clamp01(k));
 /** Tip the caster forward (a somersault as it runs up) and over to the side, about their middle. */
@@ -743,6 +763,19 @@ export function chip(v: CutVictim, frac: number) {
   if (v.u.state === 'dead') return;
   C.hits++;
   const took = K.hurt(v.u, Math.max(1, Math.round(v.full * frac)), true);
+  v.dealt += took;
+  C.dealt += took;
+}
+/** One of a great many light blows: counted, and its damage kept back till it comes to a whole point (a chip is never
+ *  less than one, and scores of those would come to more than the move is worth). */
+export function tap(v: CutVictim, frac: number) {
+  if (v.u.state === 'dead') return;
+  C.hits++;
+  v.owed = (v.owed ?? 0) + v.full * frac;
+  const whole = Math.floor(v.owed);
+  if (whole < 1) return;
+  v.owed -= whole;
+  const took = K.hurt(v.u, whole, true);
   v.dealt += took;
   C.dealt += took;
 }
