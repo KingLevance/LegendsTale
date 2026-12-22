@@ -145,7 +145,8 @@ export type PropKind =
   | 'sunburst'
   // (current.ts.) Lightning running straight from (x,y,z) to (tx,ty,tz), `r` from its line to the edge of its glow.
   // `h`: 1 a comet with its head at the far end, 0 the same all along; `k`: how solid it is (0 fine strands, 1 a bolt);
-  // `m`: how far the strands stray; `nx`: any number, to tell one from the next.
+  // `m`: how far the strands stray; `nx`: any number, to tell one from the next;
+  // `nz`: 1 a thread of its own colour that sways (blood), 0 white-hot and jumping.
   | 'wire'
   // The dark of nowhere, filling the picture behind (x,y,z), `color` at the top of it; `k`: streaks of light down it.
   | 'murk';

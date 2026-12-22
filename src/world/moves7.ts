@@ -1,7 +1,7 @@
 /* The scythe's Crimson Requiem and the Demon Sword's three moves (Blood Eclipse, Rend Reality, Heavenbreak), each a
    scene of this game's own making with the caster in it throughout. See moves.ts for how a move reads. */
 import { act, apart, actOn, bladeTip, showAll,
-  beside, AX, AZ, beats, blaze, bolt, bonus, impact, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, streak, stand, tumble, up, vx, vz, X, Z } from './cutaway';
+  beside, AX, AZ, beats, blaze, bolt, bonus, impact, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, streak, stand, tap, tumble, up, vx, vz, X, Z } from './cutaway';
 import { defineMove, gather, gy, hitFx, shock, wham } from './moves';
 import { floor } from './spells';
 import { SLICES_PER_SOUL } from './soulblade';
@@ -25,6 +25,9 @@ const petals = (x: number, y: number, z: number, n: number, speed: number, life 
  * a wide one, a dash through them and a cross on the way back. Red gathers on them and bursts. A blow from overhead
  * and a shaft of light from the sky takes them up; the reaper goes after them, turning in the air, then drops back and
  * sends a storm of cuts up into the sky until they break. A walk away, and a last look with a pillar of red behind.
+ *
+ * It's fought against one, and everyone caught pays for it: the first sweep cuts them all, and leaves each tied to the
+ * one it's fought against by a thread of blood. Every cut from then on goes down the threads and opens on all of them.
  */
 function harvest() {
   const c = st.c;
@@ -110,6 +113,8 @@ function harvest() {
 
   // The foe, and the rest of those caught.
   each((v, i) => {
+    // (Struck this often, the flash of each blow would keep them white all through it.)
+    v.u.flash = Math.min(v.u.flash, 0.04);
     if (t >= H16) return;
     if (i === 0) {
       const jolt = t > H15 ? (rnd(Math.floor(t * 20), 4) - 0.5) * 0.3 : 0;
@@ -117,12 +122,56 @@ function harvest() {
     } else if (t < H9) beside(v, fx, fy, fz, 3);
     else beside(v, fx, fy + 1.5 * easeOut(seg(H9, H9 + 0.3)), fz, 3, false, 0.5 + i * 0.2);
   });
+  // (What the rest feel of each cut: with what's kept for the end, they come to what the move is worth and no more.)
+  const ECHO = 0.6;
   const hitFoe = (k: number, size = 2) => {
     if (f0) chip(f0, k);
+    each((v, i) => {
+      if (i === 0) return;
+      tap(v, k * ECHO);
+      const x = vx(v);
+      const y = midY(v);
+      const z = vz(v);
+      const turn = rnd(i, Math.floor(t * 50)) * TAU;
+      card({ tile: 'crescent', x, y, z, size: 1.9 * v.u.def.scale, grow: 1.3, life: 0.24, hot: 0.7, color: '#ff2a48', body: 0.6, rot: turn });
+      card({ tile: 'flare', x, y, z, size: 0.9, life: 0.1, hot: 0.5, color: CRIMSON, alpha: 0.7 });
+      petals(x, y, z, 5, 5, 0.7);
+      // (And the cut seen going down the thread to them.)
+      const s = 0.1;
+      card({ tile: 'light', x: fx, y: fy + 0.9, z: fz, size: 0.8, life: s, hot: 0.9, color: CRIMSON_CORE, vx: (x - fx) / s, vy: (y - fy - 0.9) / s, vz: (z - fz) / s });
+    });
     hitFx(fx, fy + 0.8, fz, size, CRIMSON_CORE);
     petals(fx, fy + 0.8, fz, 18, 8);
     sound('hit', fx, fz, 100, 1);
   };
+
+  // The threads: from the first sweep until they break. They swell with every cut.
+  const T_TIE = 0.45;
+  if (f0 && t > T_TIE && t < H16) {
+    let pulse = 0;
+    for (const h of [T_TIE, H2, H3 + 0.17, H4, H4 + 0.13, H5, H6, H7, H9, H11, H13 + 0.15, H13 + 0.35, H13 + 0.55, H15]) if (t >= h) pulse = Math.max(pulse, Math.exp(-(t - h) * 7));
+    if (t > H15) pulse = Math.max(pulse, 0.55 + 0.45 * Math.sin(t * 58));
+    each((v, i) => {
+      if (i === 0 || i > 11) return;
+      const out = easeOut(seg(T_TIE, T_TIE + 0.16));
+      const x = vx(f0);
+      const y = midY(f0);
+      const z = vz(f0);
+      const w = propTo(15 + i, 'wire', x, y, z, lerp(x, vx(v), out), lerp(y, midY(v), out), lerp(z, vz(v), out), 0.24 + 0.2 * pulse, 1, '#ff1030');
+      w.h = 0;
+      w.k = 0.15 + 0.5 * pulse;
+      w.m = 0.7;
+      w.nx = i;
+      w.nz = 1;
+    });
+  }
+  // (They snap, and all of them break at once.)
+  if (on(H16)) each((v, i) => {
+    if (i === 0) return;
+    for (let j = 1; j < 5; j++) sparks(lerp(fx, vx(v), j / 5), lerp(fy + 0.9, midY(v), j / 5), lerp(fz, vz(v), j / 5), 5, 4, { life: 0.7, size: 0.16, color: CRIMSON_CORE, fadeTo: CRIMSON, gravity: 4, drag: 1.5 });
+    card({ tile: 'burst', x: vx(v), y: midY(v), z: vz(v), size: 4, grow: 1.6, life: 0.35, hot: 1, color: CRIMSON, rot: rnd(i, 77) * TAU });
+    petals(vx(v), midY(v), vz(v), 24, 8, 1.6);
+  });
 
   // A pillar of red far off behind them; behind the reaper at the end.
   if (t < H8) prop(15, 'pillar', AX(30), ground(AX(30), AZ(30)), AZ(30), 4, 0.6, CRIMSON).h = 60;
@@ -140,7 +189,9 @@ function harvest() {
     sound('swing_heavy', aX, aZ, 100, 1);
   }
   if (t > 0.3 && t < H1 + 0.5) ribbon(3, aX, gf + 0.45, aZ, aX + sx * 2.1, gf + 0.45, aZ + cz * 2.1, -3.6 * easeOut(seg(0.3, 0.45)), 0.55, 1 - seg(H1, H1 + 0.5), CRIMSON_CORE);
-  if (on(0.45)) hitFoe(0.05);
+  // (Wide enough to take in everyone there.)
+  if (t > 0.36 && t < H1 + 0.4) ribbon(27, fx, gf + 0.55, fz, fx + sx * 3.4, gf + 0.55, fz + cz * 3.4, -TAU * 0.93 * easeOut(seg(0.36, 0.5)), 0.5, 0.9 * (1 - seg(H1 - 0.05, H1 + 0.4)), CRIMSON_CORE);
+  if (on(T_TIE)) hitFoe(0.05);
   // Straight on: the scythe twirled round once to wind up the next cut, petals turning off it (no dead stop).
   if (on(H1)) {
     act('2H_Melee_Attack_Spin', H2 - H1, true);
@@ -318,7 +369,7 @@ function harvest() {
     petals(fx, fy + 0.8, fz, 90, 12, 2);
     light(fx, fy, fz, 14, 40, 1, CRIMSON);
     each((v, i) => {
-      finish(v, 0.7);
+      finish(v, i === 0 ? 0.7 : 0.35);
       hitFx(vx(v), midY(v), vz(v), 3, CRIMSON_CORE);
       fling(v, i === 0 ? fx + sx : c.ax, i === 0 ? fz + cz : c.az, 2 + (i % 3), 2 + (i % 2) * 2, 0.15);
     });

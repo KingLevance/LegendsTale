@@ -27,11 +27,11 @@ export function wire(): Look {
     blendDst: THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha: THREE.OneFactor,
     blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { uT: { value: 0 }, uA: { value: 1 }, uL: { value: 4 }, uHead: { value: 0 }, uFill: { value: 0 }, uAmp: { value: 0.3 }, uSeed: { value: 0 }, uC: { value: new THREE.Color() } },
+    uniforms: { uT: { value: 0 }, uA: { value: 1 }, uL: { value: 4 }, uHead: { value: 0 }, uFill: { value: 0 }, uAmp: { value: 0.3 }, uSeed: { value: 0 }, uOwn: { value: 0 }, uC: { value: new THREE.Color() } },
     vertexShader: VERT,
     fragmentShader: `
 varying vec2 vUv;
-uniform float uT, uA, uL, uHead, uFill, uAmp, uSeed;
+uniform float uT, uA, uL, uHead, uFill, uAmp, uSeed, uOwn;
 uniform vec3 uC;
 ${NOISE}
 float n1(float x, float row) { return noise(vec2(x, row + 0.5), 4096.0) - 0.5; }
@@ -43,7 +43,7 @@ void main() {
   float wide = mix(1.0, mix(0.1, 1.0, pow(x, 1.5)) * sqrt(max(0.0, 1.0 - tip * tip * tip)), uHead);
   y /= max(wide, 0.02);
   float s = x * uL + uSeed * 31.0;
-  float jump = floor(uT * 22.0) * 3.0 + uSeed * 17.0;
+  float jump = mix(floor(uT * 22.0) * 3.0, uT * 5.0, uOwn) + uSeed * 17.0; // (a thread sways; lightning jumps)
   float core = 0.0, glow = 0.0;
   for (int i = 0; i < 3; i++) {
     float f = float(i);
@@ -59,7 +59,7 @@ void main() {
   float edge = (1.0 - smoothstep(0.7, 1.0, abs(y))) * mix(ends, 1.0, uHead * step(0.5, x));
   float hot = clamp(core + body * 1.3, 0.0, 1.0);
   float a = clamp(hot + glow * 0.55 + uFill * 0.25 * (1.0 - smoothstep(0.2, 1.0, abs(y))), 0.0, 1.0) * edge * uA;
-  gl_FragColor = vec4(mix(uC, vec3(1.0), hot * 0.94) * a, a * 0.8);
+  gl_FragColor = vec4(mix(uC, vec3(1.0), hot * mix(0.94, 0.3, uOwn)) * a, a * mix(0.8, 1.0, uOwn));
 }`,
   });
   const mesh = new THREE.Mesh(QUAD, mat);
@@ -92,6 +92,7 @@ void main() {
       u.uFill.value = pr.k;
       u.uAmp.value = pr.m;
       u.uSeed.value = pr.nx;
+      u.uOwn.value = pr.nz;
       (u.uC.value as THREE.Color).set(pr.color).convertLinearToSRGB(); // (this shader writes the screen's own colours)
     },
   };
