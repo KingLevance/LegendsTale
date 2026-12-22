@@ -24,7 +24,7 @@ const wall = (x: number, z: number, size: number, tall: number, life: number, i:
 /**
  * Tidewyrm, cut to its reference beat for beat (11 s). Water rises round the caster; their hands make the sign; they
  * slam them down and water bursts out of the ground and runs at the foe as a breaking wave, white. Up into a dark
- * sky the foe goes, a geyser under them; from above, the whole field turns into a whirlpool. Lances of water cross
+ * sky the foe goes, borne up and held there in a waterspout; from above, the whole field turns into a whirlpool. Lances of water cross
  * through them. The caster's hands, close, two signs. A wyrm of water breaks out of the whirlpool, rears over them,
  * winds slowly round them, takes them in its jaws and dives; it hits the ground in a blue blast of spray. A geyser stands over the
  * place, the caster in front of it; it falls, and the foe is down.
@@ -70,8 +70,10 @@ function tidewyrm() {
   const pz = st.p.z;
   each((v, i) => {
     if (t >= W13) return;
-    if (i === 0) hold(v, v.hx, fy, v.hz, t > W4, t > W4 ? 2 : 0);
-    else beside(v, f0!.hx, fy - 0.4, f0!.hz, 3, t > W4, t > W4 ? 2 : 0);
+    // (Held in the spout: drawn in toward its heart and turning with it.)
+    const spun = t > W4 ? 3 : 0;
+    if (i === 0) hold(v, v.hx, fy, v.hz, t > W4, spun);
+    else beside(v, f0!.hx, fy - 0.4, f0!.hz, t > W4 ? 1.4 : 3, t > W4, spun);
   });
   // 0–1.3: water welling up at the caster's feet. (No sheet of it standing round them: it hid their head.)
   if (on(0)) {
@@ -102,6 +104,16 @@ function tidewyrm() {
     flash(0.8);
     each((v) => chip(v, 0.12));
     sound('explosion', fx, fz, 110, 0.8);
+  }
+  // A waterspout bears them up off the field and holds them there, spinning in it, till the wyrm takes them (it falls
+  // away as the jaws close).
+  if (t > W4 && t < W12) {
+    const k = easeOut(seg(W4, W4 + 0.5));
+    const a = k * (1 - seg(W11, W12));
+    const top = Math.max(1, fy + 0.6 - gF);
+    prop(4, 'twister', fx, gF, fz, 3.4, 0.85 * a, WATER).h = top;
+    prop(5, 'twister', fx, gF, fz, 2.2, 0.7 * a, FOAM).h = top + 0.4;
+    if (a > 0.3 && Math.floor(t * 12) % 2 === 0) spray(fx + (rnd(Math.floor(t * 12), 21) - 0.5) * 2, fy + 0.4, fz + (rnd(Math.floor(t * 12), 22) - 0.5) * 2, 3, 3);
   }
   // A geyser under them on the way up.
   if (t > W4 && t < W5) beats(W4, W5, 14, (i) => wall(fx + (rnd(i, 7) - 0.5) * 1.5, fz + (rnd(i, 8) - 0.5) * 1.5, 2.6, 2.4 + rnd(i, 9), 0.8, i));
@@ -322,7 +334,7 @@ function blackpyre() {
   each((v, i) => {
     if (t >= B18) return;
     if (i === 0) hold(v, fx, fy + (t > B4 ? 0.4 * Math.sin(t * 3) : 0), fz, t > B4 && t < B17, t > B4 ? 3 : 0);
-    else beside(v, fx, fy + (t > B4 ? 0.4 * Math.sin(t * 3 + i) : 0), fz, 3, t > B4 && t < B17, t > B4 ? 3 : 0);
+    else beside(v, fx, fy + (t > B4 ? 0.4 * Math.sin(t * 3 + i) : 0), fz, t > B4 ? 1.5 : 3, t > B4 && t < B17, t > B4 ? 3 : 0);
   });
   if (on(0)) {
     act('Spellcast_Raise', B1, true);
@@ -374,6 +386,16 @@ function blackpyre() {
     fires(fx, fz, 2.4, 9, 33, 2.2, 0.9, PYRE);
     floor('ring', fx, fz, 7, 0.5, { color: PYRE, grow: 1.6 });
     cinders(fx, gF + 0.5, fz, 14, 2.5);
+  }
+  // A column of black fire, streaked violet, bears them up and holds them there turning in it, till the cone climbs to
+  // take them; after that the black blot in the sky has them.
+  if (t > B4 && t < B13 + 0.3) {
+    const a = easeOut(seg(B4, B4 + 0.4)) * (1 - seg(B13, B13 + 0.3));
+    const top = Math.max(1, fy + 0.6 - gF);
+    prop(4, 'twister', fx, gF, fz, 3.2, 0.9 * a, SOOT).h = top;
+    prop(5, 'twister', fx, gF, fz, 2, 0.75 * a, PYRE).h = top + 0.4;
+    const n = Math.floor(t * 12);
+    if (a > 0.3 && n % 2 === 0) cinders(fx, fy - 0.2, fz, 2, 1.2);
   }
   // The black specks going up after them, and the glint.
   if (t > B5 && t < B8) beats(B5, B8, 90, (i) => {

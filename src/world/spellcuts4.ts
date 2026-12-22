@@ -133,7 +133,7 @@ function gravemoon() {
     sound('rumble', fx, fz, 110, 1);
   }
   // 3.0: they look down at their open hand, and lightning gathers in it, more and more.
-  const palm = { x: px + sx * 0.42 + qx * 0.12, y: up(0.6), z: pz + cz * 0.42 + qz * 0.12 };
+  const palm = { x: px + sx * 0.56 + qx * 0.14, y: up(0.66), z: pz + cz * 0.56 + qz * 0.14 };
   if (on(G4)) {
     act('Use_Item', 1, true);
     sound('charge', px, pz, 80, 1);
@@ -487,14 +487,16 @@ function stormdrake() {
   // drakes come down; then they break.
   const SLOTS = [2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15]; // (the props free until the dive)
   const nV = Math.max(1, hung.length);
-  const per = nV <= 3 ? 4 : nV <= 6 ? 2 : 1;
+  // (Two at least on each, from either side, so none hangs lopsided; where the props run out, the chain is drawn in
+  // lightning alone.)
+  const per = nV <= 3 ? 4 : 2;
   if (t > S3 - 0.12 && t < S13) {
     let slot = 0;
     for (let i = 0; i < hung.length; i++) {
       const h = hung[i];
       if (!h) continue;
       for (let j = 0; j < per; j++) {
-        const a = (j / per) * TAU + i * 1.3 + 0.4;
+        const a = (j / per) * TAU + i * 0.7 + 0.4;
         const ax = h.x + Math.cos(a) * 1.9;
         const az = h.z + Math.sin(a) * 1.9;
         const ay = ground(ax, az) + 0.05;
@@ -504,6 +506,7 @@ function stormdrake() {
         const ey = lerp(ay, h.y + 1.1, out);
         const ez = lerp(az, h.z, out);
         if (slot < SLOTS.length) propTo(SLOTS[slot++], 'chain', ax, ay, az, ex, ey, ez, 0.26, 1, SKY_BLUE).h = 0.05;
+        else if (Math.floor(t * 20 + i + j) % 2 === 0) bolt(ax, ay, az, ex, ey, ez, 0.12, 0.06, SKY_BLUE);
         // (Lightning runs along each, now and then.)
         if (Math.floor(t * 20 + i * 3 + j) % 6 === 0) bolt(ax, ay, az, ex, ey, ez, 0.07, 0.06, SKY_CORE);
       }
