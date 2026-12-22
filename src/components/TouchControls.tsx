@@ -65,7 +65,12 @@ type Look = { kind: 'look'; x: number; y: number; sx: number; sy: number; at: nu
 type Press = { kind: 'button'; id: ButtonId; x: number; y: number; sliding?: boolean; over?: ButtonId | null; turn?: Turn };
 /** A thumb turning the spell wheel: the angle round the staff it was last at, and whether it has gone a notch yet (or
     wandered far enough that it's no tap). */
-type Turn = { a: number; spun: boolean; moved: boolean };
+/** (`fired`: held still, and its spell has gone off without waiting for the lift.) */
+type Turn = { a: number; spun: boolean; moved: boolean; fired?: boolean };
+/** A spell that does more for being held (its button's badge is its id): on the wheel, it's off this soon (ms) if the
+    thumb stays put, not at the lift. */
+const HELD_SPELLS = ['latticeward'];
+const HOLD_FIRE = 120;
 type Touch = { kind: 'stick'; ox: number; oy: number } | Press | Look | { kind: 'wheel'; turn: Turn };
 /** One notch of the wheel, in radians of thumb travel round the staff; and how far a tap may wander. */
 const NOTCH = 0.42;
@@ -97,19 +102,23 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
     const held = new Set<ButtonId>();
     let casting = false;
     let heavy = false;
+    const kept: [boolean, boolean, boolean] = [false, false, false];
     touches.current.forEach((t) => {
       if (t.kind !== 'button') return;
       if (t.id === 'cast' && t.sliding) {
         if (t.over) held.add(t.over);
+        if (t.over?.startsWith('spell')) kept[Number(t.over.slice(5))] = true;
       } else {
         held.add(t.id);
         if (t.id === 'cast') casting = true;
         if (t.id === 'heavy') heavy = true;
+        if (t.id.startsWith('spell') && (!t.turn || t.turn.fired)) kept[Number(t.id.slice(5))] = true;
       }
     });
     // (Sliding off the staff stops its stream of bolts: the thumb is on its way to something else.)
     inputRef.current.cast = casting;
     inputRef.current.heavy = heavy;
+    inputRef.current.spellHeld = kept;
     setPressed(held);
   };
 
@@ -173,7 +182,18 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
         // (Held to wind up, let go to strike: see syncButtons.)
         else if (b.id === 'heavy') void 0;
         // (With a wheel to turn, a spell waits for the lift: it might be the start of a swipe.)
-        else if (b.id !== 'cast' && wheel) press.turn = { a: angle(x, y), spun: false, moved: false };
+        else if (b.id !== 'cast' && wheel) {
+          const turn: Turn = (press.turn = { a: angle(x, y), spun: false, moved: false });
+          const slot = Number(b.id.slice(5));
+          const touch = String(t.identifier);
+          if (HELD_SPELLS.includes(spellIcons[slot] ?? ''))
+            setTimeout(() => {
+              if (turn.moved || touches.current.get(touch) !== press) return;
+              turn.fired = true;
+              inputRef.current.spells[slot] = true;
+              syncButtons();
+            }, HOLD_FIRE);
+        }
         else if (b.id !== 'cast') i.spells[Number(b.id.slice(5))] = true;
       } else if (wheel && onRing(x, y)) {
         touches.current.set(String(t.identifier), { kind: 'wheel', turn: { a: angle(x, y), spun: false, moved: false } });
@@ -208,7 +228,7 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
         i.moveY = -dy / STICK_RADIUS;
         setStick({ ox: s.ox, oy: s.oy, dx, dy });
       } else if (s.kind === 'button' && s.turn) {
-        turnWheel(s.turn, t.pageX, t.pageY, s);
+        if (!s.turn.fired) turnWheel(s.turn, t.pageX, t.pageY, s);
       } else if (s.kind === 'wheel') {
         turnWheel(s.turn, t.pageX, t.pageY, { x: t.pageX, y: t.pageY });
       } else if (pinch && s.kind === 'look') {
@@ -268,7 +288,7 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
       if (s?.kind === 'button' && s.id === 'cast') setSlide(null);
       if (s?.kind === 'button' && s.id === 'jump') inputRef.current.jumpHeld = false;
       // A spell tapped (not swiped) on the wheel goes off now.
-      if (lifted && s?.kind === 'button' && s.turn && !s.turn.moved) inputRef.current.spells[Number(s.id.slice(5))] = true;
+      if (lifted && s?.kind === 'button' && s.turn && !s.turn.moved && !s.turn.fired) inputRef.current.spells[Number(s.id.slice(5))] = true;
       if (s?.kind === 'stick') {
         inputRef.current.moveX = 0;
         inputRef.current.moveY = 0;

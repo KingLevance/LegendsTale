@@ -10,7 +10,9 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   // The third book (spells3.ts).
   | 'riftrend' | 'genesis' | 'galecrescent' | 'pyrebeast' | 'skyspiral' | 'thunderfang' | 'hundredpalms' | 'tidewyrm' | 'blackpyre' | 'gravemoon' | 'stormdrake' | 'abyssorbs' | 'heavenbreak'
   // The fourth (spells4.ts).
-  | 'rampart' | 'dawnsentinel';
+  | 'rampart' | 'dawnsentinel'
+  // The shield of hexagons (lattice.ts, spells5.ts).
+  | 'latticeward';
 
 /** What the mage is dressed as: purely for looks (the robe you've equipped still does its job underneath). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief';
@@ -23,7 +25,7 @@ export type WeaponKind = 'staff' | 'grimoire' | 'sword' | 'chains' | 'scythe' | 
 export type RobeId = 'traveler' | 'battlerobe' | 'runedmantle' | 'regalia';
 export type NationId = 'aurelia' | 'drakmoor' | 'verdane' | 'frostmark';
 export type Biome = 'plains' | 'desert' | 'snow' | 'ruins';
-export type UnitKind = 'soldier' | 'archer' | 'brute' | 'fiend' | 'spitter' | 'boss';
+export type UnitKind = 'soldier' | 'archer' | 'brute' | 'fiend' | 'spitter' | 'boss' | 'mage';
 
 /** How a spell behaves when cast. */
 export type SpellKind =

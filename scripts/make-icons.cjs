@@ -83,6 +83,7 @@ const ICONS = {
   // --- The fourth book of spells (spells4.ts), and the last of the arms.
   rampart: ['earth', ''],
   dawnsentinel: ['light', ''],
+  latticeward: ['frost', ''],
   drum: ['fire', ''],
   mirror: ['light', ''],
   puppet: ['shadow', ''],

@@ -17,6 +17,8 @@ export function attachKeyboard(runtime: WorldRuntime): () => void {
     input.moveY = (held.has('KeyW') ? 1 : 0) - (held.has('KeyS') ? 1 : 0);
     input.cast = held.has('KeyJ') || held.has('Mouse');
     input.heavy = held.has('KeyK') || held.has('Mouse2');
+    input.spellHeld.fill(false);
+    for (const k in SPELL_KEYS) if (held.has(k)) input.spellHeld[SPELL_KEYS[k]] = true;
   };
   const typing = (e: Event) => (e.target as HTMLElement | null)?.tagName === 'INPUT';
   const down = (e: KeyboardEvent) => {

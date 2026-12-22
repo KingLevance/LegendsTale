@@ -28,6 +28,7 @@ import { Rubble } from './rubble';
 import type { CutProp, CutVictim, PropKind } from './cutaway';
 import { CutStage, warmCutMaterials } from './cutscene';
 import { Bolts, Particles } from './vfx';
+import { LatticeView } from './latticeview';
 
 /** What the scene needs to know that the sim doesn't: colours. */
 /** Which figure each outfit puts on the hero. */
@@ -144,6 +145,7 @@ const CHARACTER_OF: Record<UnitKind, CharacterKind> = {
   fiend: 'minion',
   spitter: 'boneMage',
   boss: 'warlord',
+  mage: 'warMage',
 };
 
 /** Each kind's attack: which clip, how long it plays, and whether the whole body swings (or only the arms). */
@@ -153,6 +155,7 @@ const ATTACK: Record<UnitKind, { clip: string; hit: number; whole: boolean }> = 
   brute: { clip: '2H_Melee_Attack_Slice', hit: 0.45, whole: true },
   fiend: { clip: '1H_Melee_Attack_Slice_Diagonal', hit: 0.45, whole: false },
   spitter: { clip: 'Spellcast_Shoot', hit: 0.45, whole: false },
+  mage: { clip: 'Spellcast_Shoot', hit: 0.45, whole: false },
   boss: { clip: '2H_Melee_Attack_Chop', hit: 0.55, whole: true },
 };
 /** Swordsmen don't throw the same blow every time: a chop, then a slash down across. (Not a thrust: side on, across
@@ -357,6 +360,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   galecrescent: { clip: 'Spellcast_Shoot', time: 0.35 },
   rampart: { clip: 'Spellcast_Raise', time: 0.6 },
   dawnsentinel: { clip: 'Spellcast_Raise', time: 0.9 },
+  latticeward: { clip: 'Spellcast_Shoot', time: 0.35 },
   pyrebeast: { clip: 'Spellcast_Raise', time: 1.4 },
   skyspiral: { clip: 'Unarmed_Melee_Attack_Kick', time: 0.5 },
   thunderfang: { clip: 'Spellcast_Shoot', time: 0.4 },
@@ -564,7 +568,7 @@ export class WorldScene {
   private glows: Glow[] = [];
   private geo = figureGeometry();
   private hero!: Body;
-  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false, charge: 0 };
+  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false, charge: 0, shut: false };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
   private staffId: StaffId = 'wand';
@@ -632,6 +636,7 @@ export class WorldScene {
   private slope: [number, number] = [0, 0];
   private ward: THREE.Mesh;
   private wardMat: THREE.ShaderMaterial;
+  private lattice = new LatticeView();
   private units = new Map<number, UnitView>();
   /** Figures nobody is using just now, by kind and side. */
   private spare = new Map<string, UnitView[]>();
@@ -839,6 +844,7 @@ export class WorldScene {
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
     }
 
+    this.scene.add(this.lattice.mesh);
     this.wardMat = wardMaterial('#ffe27a');
     this.ward = new THREE.Mesh(this.fx.sphere, this.wardMat);
     this.ward.scale.set(1.5, 1.6, 1.5);
@@ -2123,6 +2129,11 @@ export class WorldScene {
           if (p.castWhat === 'storm') hs.spin = 1;
           if (!p.castWhat.startsWith('charge')) this.castSparks(ch, hs.castColor);
         } else if (hs.charge > 0 && p.charge === 0) ch.release();
+        // (The lattice held shut: the hand stays up to it.)
+        else if (!!p.lattice?.held !== hs.shut) {
+          if ((hs.shut = !!p.lattice?.held)) ch.wind('Spellcast_Raise', 0.25, 0.45);
+          else ch.release();
+        }
         else if (p.deflects !== hs.deflects && !ch.busy()) ch.gesture('Block', 0.3);
         else if (p.blinkCd > hs.blinkCd + 0.5) ch.whole('Dodge_Forward', 0.35);
         else if (p.flash > hs.flash + 0.05 && !ch.busy()) ch.gesture('Hit_A', 0.4);
@@ -2217,6 +2228,7 @@ export class WorldScene {
       m.emissive.set(shine > 0 ? '#e6d6ff' : p.flash > 0 ? '#ff2020' : '#000000');
       m.emissiveIntensity = shine > 0 ? shine : p.flash > 0 ? 0.3 : 0;
     }
+    this.lattice.update(sim, this.camera.position, !!sim.cut);
     const warded = (p.shield > 0 || p.safe > 0.3) && !sim.cut;
     this.ward.visible = warded;
     if (warded) {

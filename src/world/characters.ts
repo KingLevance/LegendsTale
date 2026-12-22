@@ -17,7 +17,7 @@ import { makeStaff } from './staffs';
 import type { StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
 
-export type CharacterKind = 'mage' | 'knight' | 'archer' | 'champion' | 'minion' | 'boneMage' | 'warlord';
+export type CharacterKind = 'mage' | 'knight' | 'archer' | 'champion' | 'minion' | 'boneMage' | 'warlord' | 'warMage';
 
 const MODEL_OF: Record<CharacterKind, ModelName> = {
   mage: 'mage',
@@ -27,6 +27,7 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
   minion: 'skeletonMinion',
   boneMage: 'skeletonMage',
   warlord: 'skeletonWarrior',
+  warMage: 'mage',
 };
 
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
@@ -1912,6 +1913,10 @@ function weaponsFor(kind: CharacterKind, opts: CharacterOpts): Held {
     }
     case 'boneMage': {
       const s = staff('#7dff9a');
+      return { right: s.g, upright: true, tip: s.tip, tipHalo: s.halo };
+    }
+    case 'warMage': {
+      const s = staff('#ff8fae');
       return { right: s.g, upright: true, tip: s.tip, tipHalo: s.halo };
     }
     case 'knight':

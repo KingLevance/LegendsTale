@@ -495,6 +495,8 @@ export interface ActKit extends CutKit {
   /** You and your side within `r` of you are healed. Returns the allies healed. */
   mend(amount: number, r: number): Unit[];
   ward(amount: number): void;
+  /** The shield of hexagons goes up, each plate of it good for `worth` (see lattice.ts). */
+  lattice(worth: number): void;
   /** A stone stood up out of the ground: it stops them and what they throw (nothing of yours), till it's broken or
    *  lowered. Whoever stands there is put beside it. */
   raise(x: number, z: number, r: number, h: number, hp: number): Obstacle;

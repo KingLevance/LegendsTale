@@ -310,6 +310,7 @@ export class WorldRuntime {
       i.moveX = i.moveY = 0;
       i.heavy = i.cast = i.jump = i.jumpHeld = i.blink = i.interact = false;
       i.spells.fill(false);
+      i.spellHeld.fill(false);
       i.spin = 0;
       return;
     }

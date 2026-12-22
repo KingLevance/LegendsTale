@@ -35,6 +35,8 @@ import './spells';
 import './spells2';
 import './spells3';
 import './spells4';
+import './spells5';
+import { BALL, BALL_DRAIN, BALL_UP, endLattice, isShut, Lattice, latticeUp, makeScreen, PLATE_OUT, raiseLattice, Screen, screenUp, stepLattice, strikeScreen, takeBlow, turnScreen } from './lattice';
 
 const GRAVITY = 24;
 /** Thrown by a blow, they come down harder than they went up (and hang at the top only a beat): struck, not floating
@@ -224,6 +226,8 @@ export interface Player {
   plunge: number;
   aired: boolean;
   hover: number;
+  /** The shield of hexagons, while it's up and for a moment after (see lattice.ts). */
+  lattice?: Lattice | null;
 }
 
 /** Leaving Magacia ('out': pulled into the portal), beamed up off the field after falling ('up'), not on the field
@@ -294,6 +298,9 @@ export interface Unit {
       they snap. */
   strung?: number;
   snap?: number;
+  /** An enemy mage's plate of hexagons (see lattice.ts); and when it last stopped a blow. */
+  screen?: Screen;
+  screened?: number;
   /** One of yours who can hear your drum: seconds left of hitting harder and faster. */
   roused?: number;
   /** A training dummy in Magacia's yard: where it stands (it walks back there, and gets up again there). */
@@ -413,6 +420,8 @@ export interface Projectile {
       whether the landing is all the script's doing (`inert`), and (an Arcane Orb) how long till it next lashes out. */
   spell?: string;
   inert?: boolean;
+  /** Loosed by a heavy blow: it breaks what those break. */
+  heavy?: boolean;
   lash?: number;
   /** A stone from a siege engine: how fast it's drawn down (it's lobbed), and what it does to what's built. */
   fall?: number;
@@ -604,7 +613,7 @@ export function makeHubSim(stats: BattleStats): Sim {
   // The training yard's dummies: a Champion in the middle, soldiers and an archer round it.
   const y = arena.yard;
   if (y) {
-    const kinds: UnitKind[] = ['brute', 'soldier', 'soldier', 'archer', 'soldier', 'soldier', 'archer'];
+    const kinds: UnitKind[] = ['brute', 'soldier', 'soldier', 'archer', 'soldier', 'soldier', 'mage'];
     kinds.forEach((kind, i) => {
       const a = i === 0 ? 0 : (i / 6) * Math.PI * 2 + 0.4;
       const d = i === 0 ? 0 : 6;
@@ -794,6 +803,7 @@ function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, s
     kvx: 0,
     kvz: 0,
   };
+  if (kind === 'mage') u.screen = makeScreen(maxHp, u.yaw);
   sim.units.push(u);
   return u;
 }
@@ -833,8 +843,9 @@ const BANNER_BLEED = 0.0022;
 /** Each company drawn up this many abreast. */
 const COMPANY_FILE = 6;
 
-function armyKinds(n: number): UnitKind[] {
-  return Array.from({ length: n }, (_, i) => (i % 9 === 8 ? 'brute' : i % 3 === 2 ? 'archer' : 'soldier'));
+/** (`mages`: a few of the archers are mages instead, spread among the companies. Theirs only: yours hired you.) */
+function armyKinds(n: number, mages = false): UnitKind[] {
+  return Array.from({ length: n }, (_, i) => (mages && i % 15 === 5 ? 'mage' : i % 9 === 8 ? 'brute' : i % 3 === 2 ? 'archer' : 'soldier'));
 }
 
 function feed(b: Battle, line: string) {
@@ -868,7 +879,9 @@ function spawnWave(sim: Sim, b: Battle) {
       if (sim.time > 0) sim.cues.push({ type: 'sparks', x: u.x, y: u.y + 0.2, z: u.z, count: 12, speed: 5, emit: { life: 0.9, size: 0.4, color: '#6f5a44', gravity: 14, drag: 1, glow: false }, ring: false });
       continue;
     }
-    spawnUnit(sim, 1, kind, s.x + (sim.random() - 0.5) * 60, s.z + sim.random() * 16 + 94, c.difficulty * (1 + 0.08 * (b.wave - 1)));
+    const u = spawnUnit(sim, 1, kind, s.x + (sim.random() - 0.5) * 60, s.z + sim.random() * 16 + 94, c.difficulty * (1 + 0.08 * (b.wave - 1)));
+    // (Some of their mages have the trick of the lattice.)
+    if (kind === 'spitter' && i % 6 === 5) u.screen = makeScreen(u.maxHp, u.yaw);
   }
   if (b.wave === b.waves) {
     spawnUnit(sim, 1, 'boss', s.x, s.z + 88, c.difficulty);
@@ -914,7 +927,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
         u.lane = lane;
       });
     muster(0, armyKinds(alliedArmy(contract)), MUSTER, 1, allyScale);
-    muster(1, armyKinds(armySize(contract.enemies)), -MUSTER, -1, contract.difficulty);
+    muster(1, armyKinds(armySize(contract.enemies), true), -MUSTER, -1, contract.difficulty);
     feed(battle, 'Take the banners. Break their line!');
     garrison(sim);
   } else {
@@ -966,6 +979,11 @@ function effect(sim: Sim, kind: EffectKind, element: Effect['element'], x: numbe
 
 function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, element: Effect['element'], tick = false) {
   if (u.state === 'dead') return;
+  if (u.team === 0 && !fromPlayer && amount > 0 && sheltered(sim, u, amount)) return;
+  if (u.screen && amount > 0 && !tick && !sim.cut) {
+    amount = screened(sim, u, amount, fromPlayer);
+    if (amount <= 0) return;
+  }
   if (fromPlayer && u.team === 1 && !tick && amount > 0 && !sim.cut) amount = meet(sim, u, amount, element);
   u.hp -= amount;
   if (fromPlayer && u.team === 1 && amount > 0) {
@@ -1151,11 +1169,94 @@ function guarded(sim: Sim, amount: number, stats: BattleStats, from?: { x: numbe
   return true;
 }
 
-/** (`from`: where it came from, for what only guards the front.) */
-function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: number; z: number }) {
+/** The lattice, if it's up: how much of the blow gets past it. (`by`: whoever struck it, to be answered.) */
+function latticed(sim: Sim, amount: number, stats: BattleStats, from?: { x: number; z: number }, by?: Unit): number {
+  const p = sim.player;
+  const l = p.lattice;
+  if (!latticeUp(l)) return amount;
+  const yaw = from && Math.hypot(from.x - p.x, from.z - p.z) > 0.05 ? Math.atan2(from.x - p.x, from.z - p.z) : p.yaw;
+  const heavy = !!by && !by.def.ranged && (by.swing === 2 || by.def.kind === 'brute' || by.def.kind === 'boss');
+  const got = takeBlow(l, sim.time, yaw, amount, heavy);
+  const out = got.how === 'ball' ? BALL : PLATE_OUT;
+  const at = { x: p.x + Math.sin(yaw) * out, y: p.y + 1.2, z: p.z + Math.cos(yaw) * out, yaw };
+  if (got.how === 'open') return amount;
+  if (got.how === 'perfect') {
+    // Thrown back: at whoever struck, or whoever's nearest that way.
+    const mark = by && by.state !== 'dead' ? by : nearestFoe(sim, at.x, at.z, 9);
+    pop(sim, { x: p.x, y: p.y + 2.7, z: p.z, amount: 1, kind: 'word', element: 'frost', word: 'PERFECT' });
+    startAct(sim, 'lattice.riposte', 'arcane', { ...at, pow: stats.power * 3 + amount * 2, targets: mark ? [mark] : [] });
+    return 0;
+  }
+  if (got.through < amount) pop(sim, { x: p.x, y: p.y + 2.3, z: p.z, amount: amount - got.through, kind: 'soak', element: 'frost' });
+  if (got.how !== 'broke' && !heavy && sim.time - (l.rang ?? -9) < 0.08) {
+    p.mana -= got.cost;
+    return got.through;
+  }
+  l.rang = sim.time;
+  startAct(sim, got.how === 'broke' ? 'lattice.break' : 'lattice.hit', 'arcane', { ...at, pow: amount, rad: got.how === 'ball' ? 1 : 0, count: heavy ? 2 : 1 });
+  if (got.cost > 0) p.mana -= got.cost;
+  return got.through;
+}
+
+function nearestFoe(sim: Sim, x: number, z: number, reach: number): Unit | null {
+  let best: Unit | null = null;
+  let bd = reach;
+  for (const u of sim.units) {
+    if (u.team !== 1 || u.state === 'dead') continue;
+    const d = Math.hypot(u.x - x, u.z - z);
+    if (d < bd) (bd = d), (best = u);
+  }
+  return best;
+}
+
+/** One of yours inside the ball: what's meant for him rings on it instead, and costs you a little. */
+function sheltered(sim: Sim, u: Unit, amount: number): boolean {
+  const p = sim.player;
+  const l = p.lattice;
+  if (!l || !isShut(l) || sim.cut || Math.hypot(u.x - p.x, u.z - p.z) > BALL) return false;
+  p.mana -= takeBlow(l, sim.time, Math.atan2(u.x - p.x, u.z - p.z), amount, false).cost * 0.5;
+  return true;
+}
+
+/** A mage's plate in the way of a blow: how much of it gets past. Yours it stops from the side it's turned to; a heavy
+    blow breaks it. (Among the rest of them it's only so much more to get through, from any side.) */
+function screened(sim: Sim, u: Unit, amount: number, mine: boolean): number {
+  const s = u.screen!;
+  const now = sim.time;
+  if ((u.frozen ?? 0) > 0 || u.down > 0 || u.air > 0.5) return amount;
+  const was = s.hit;
+  const p = sim.player;
+  const got = strikeScreen(s, now, amount, !mine ? 'even' : heavy ? 'heavy' : 'light', mine ? Math.atan2(p.x - u.x, p.z - u.z) : undefined);
+  if (!got) return amount;
+  u.screened = now;
+  const at = { x: u.x + Math.sin(s.yaw) * 1.1, y: u.y + 1.15 * u.def.scale, z: u.z + Math.cos(s.yaw) * 1.1, yaw: s.yaw };
+  if (got.broke) {
+    if (u.def.kind !== 'boss') u.stun = Math.max(u.stun, 1.3);
+    if (u.state === 'windup') u.state = 'move';
+    if (mine) word(sim, u, 'BROKEN', 'frost');
+    startAct(sim, 'lattice.foebreak', 'arcane', { ...at, pow: mine ? 1 : 0 });
+  } else if (mine && now - was > 0.12) {
+    pop(sim, { x: u.x, y: u.y + u.def.scale * 2.25, z: u.z, amount, kind: 'soak', element: 'frost' });
+    startAct(sim, 'lattice.foehit', 'arcane', { ...at, pow: 0 });
+  }
+  return got.through;
+}
+
+/** A mage keeps its plate turned to you when you're near, or else to whoever it's fighting. */
+function stepScreen(sim: Sim, u: Unit, dt: number) {
+  const p = sim.player;
+  const near = present(p) && Math.hypot(p.x - u.x, p.z - u.z) < 20;
+  const t = near ? p : u.target === 'player' || !u.target ? null : u.target;
+  turnScreen(u.screen!, t ? Math.atan2(t.x - u.x, t.z - u.z) : u.yaw, dt);
+}
+
+/** (`from`: where it came from, for what only guards the front. `by`: whose blow it was.) */
+function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: number; z: number }, by?: Unit) {
   const p = sim.player;
   if (p.down > 0 || p.safe > 0 || p.travel || sim.battle?.result || sim.cut) return;
   if (guarded(sim, amount, stats, from)) return;
+  amount = latticed(sim, amount, stats, from, by);
+  if (amount <= 0) return;
   let left = Math.max(1, amount - stats.ward);
   if (p.shield > 0) {
     const soaked = Math.min(p.shield, left);
@@ -1178,6 +1279,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   p.travel = { kind: 'up', t: 0, amount: 0, x0: p.x, z0: p.z };
   p.lit = false;
   p.slices = p.stored = 0;
+  p.lattice = null;
   p.casting = 0;
   sim.gate = { x: p.x, y: p.y + BEAM_GATE, z: p.z, yaw: 0, sky: true, power: 0, closing: false };
   if (b.contract.kind === 'front') {
@@ -1233,6 +1335,7 @@ function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, 
     const d = Math.hypot(u.x - x, u.z - z);
     if (d >= radius + u.def.scale * 0.5 || d < inner) continue;
     damageUnit(sim, u, damage * (o.flat ? 1 : 1 - 0.4 * Math.min(1, d / radius)), fromPlayer, element);
+    if (u.screened === sim.time && (u.state as UnitState) !== 'dead' && screenUp(u.screen!, sim.time)) continue; // (none of it reached him)
     caught.push(u);
     // Your blasts have weight: whoever is caught in one is thrown off their feet, away from it (the dead, further).
     // (Not the pair the opening shot is on, nor a Warlord; a champion only staggers.)
@@ -1701,7 +1804,8 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
   if (!acts?.length) return;
   const p = sim.player;
   let el: Element = 'arcane';
-  const movable = (u: Unit) => u.def.kind !== 'boss' && !duelling(sim, u);
+  // (Nor one whose plate has just stopped the blow.)
+  const movable = (u: Unit) => u.def.kind !== 'boss' && !duelling(sim, u) && !(u.screen && u.screened === sim.time && screenUp(u.screen, sim.time));
   const kit: ActKit = {
     hurt(u, amount) {
       if (u.state === 'dead') return 0;
@@ -1726,6 +1830,7 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       const m = shoot(sim, 0, true, from, to, speed, damage, radius, el, size);
       m.spell = o.spell;
       m.inert = o.inert;
+      m.heavy = heavy;
       if (o.seek) m.seek = o.seek.uid;
       if (o.pierce) m.pierce = [];
       if (o.life) m.life = o.life;
@@ -1790,6 +1895,9 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
     ward(amount) {
       p.shield = amount;
       p.shieldTime = WARD_TIME;
+    },
+    lattice(worth) {
+      p.lattice = raiseLattice(sim.time, worth);
     },
     raise(x, z, r, h, hp) {
       const o: Obstacle = { kind: 'rock', x, z, r, h, rot: 0, s: 1, hp, maxHp: hp, raised: true };
@@ -1992,7 +2100,10 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     const events = stepTravel(sim, input, stats, dt);
     if (p.travel) return events;
   }
-  for (let i = 0; i < 3; i++) p.spellCd[i] = Math.max(0, p.spellCd[i] - dt);
+  // (The lattice held shut: its spell isn't getting any readier meanwhile.)
+  const shutBy = latticeUp(p.lattice) && p.lattice.held ? loadout.spells.indexOf('latticeward') : -1;
+  for (let i = 0; i < 3; i++) if (i !== shutBy) p.spellCd[i] = Math.max(0, p.spellCd[i] - dt);
+  if (p.lattice) holdLattice(sim, input, loadout, dt);
   if (p.shieldTime > 0) {
     p.shieldTime = Math.max(0, p.shieldTime - dt);
     if (p.shieldTime === 0) p.shield = 0;
@@ -2040,7 +2151,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     } else if (p.litIdle > BLADE_IDLE && p.swingHit <= 0) p.lit = false;
   } else {
     p.sputter = Math.max(0, p.sputter - dt);
-    p.mana = Math.min(stats.maxMana, p.mana + stats.manaRegen * dt);
+    if (!(latticeUp(p.lattice) && p.lattice.held)) p.mana = Math.min(stats.maxMana, p.mana + stats.manaRegen * dt);
   }
 
   // --- Movement, relative to where the camera looks.
@@ -2083,7 +2194,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   const winged = weapon.id === 'demonblade';
   const flying = winged && !p.onGround;
   if (mag > 0.05) {
-    const v = stats.speed * mag * (p.casting > 0 ? 0.7 : 1) * (flying ? 1.35 : 1) * stride;
+    const v = stats.speed * mag * (p.casting > 0 || isShut(p.lattice) ? 0.7 : 1) * (flying ? 1.35 : 1) * stride;
     moveBody(arena, p, wx * v * dt, wz * v * dt, PLAYER_RADIUS);
     if (p.casting === 0) p.yaw = Math.atan2(wx, wz);
   }
@@ -2484,6 +2595,37 @@ function drift(sim: Sim, dt: number) {
   moveBody(sim.arena, p, ((best.x - p.x) / bd) * v, ((best.z - p.z) / bd) * v, PLAYER_RADIUS);
 }
 
+/** The lattice as time goes by: closing while its button is held, drinking mana, holding them off; and gone. */
+function holdLattice(sim: Sim, input: Input, loadout: Loadout, dt: number) {
+  const p = sim.player;
+  const l = p.lattice!;
+  if (l.over !== undefined || p.down > 0) {
+    if (p.down > 0 || sim.time - l.over! > 1) p.lattice = null;
+    return;
+  }
+  const slot = loadout.spells.indexOf('latticeward');
+  const was = l.held;
+  stepLattice(l, sim.time, dt, slot >= 0 && !!input.spellHeld[slot] && p.mana > 0);
+  if (l.held && !was) startAct(sim, 'lattice.shut', 'arcane', { x: p.x, y: p.y, z: p.z, pow: 0 });
+  if (l.held) p.mana -= BALL_DRAIN * dt;
+  if (l.shut > 0 && p.mana <= 0) {
+    p.mana = 0;
+    endLattice(l, sim.time, true);
+    startAct(sim, 'lattice.fail', 'arcane', { x: p.x, y: p.y, z: p.z, pow: 0 });
+    return;
+  }
+  if (!isShut(l)) return;
+  // Nobody of theirs is left inside it.
+  for (const u of sim.units) {
+    if (u.team !== 1 || u.state === 'dead' || u.def.kind === 'boss' || u.perch) continue;
+    const dx = u.x - p.x;
+    const dz = u.z - p.z;
+    const d = Math.hypot(dx, dz);
+    const out = BALL + 0.4 * u.def.scale;
+    if (d < out) moveBody(sim.arena, u, ((d ? dx : 1) / (d || 1)) * Math.min(out - d, 9 * dt), ((d ? dz : 0) / (d || 1)) * Math.min(out - d, 9 * dt), 0.45 * u.def.scale);
+  }
+}
+
 function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEvent[] {
   const p = sim.player;
   const tr = p.travel!;
@@ -2742,7 +2884,7 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
 }
 
 /** How likely each kind is to hop aside from a missile it sees coming (skeletons are nimble; champions and bosses don't bother). */
-const DODGE: Partial<Record<UnitKind, number>> = { soldier: 0.3, archer: 0.45, fiend: 0.4, spitter: 0.35, brute: 0.12 };
+const DODGE: Partial<Record<UnitKind, number>> = { soldier: 0.3, archer: 0.45, mage: 0.15, fiend: 0.4, spitter: 0.35, brute: 0.12 };
 /** Melee fighters spread out: past this many on one foe, the rest look for another. */
 const CROWD = 3;
 
@@ -3140,7 +3282,7 @@ const WINDUP_TIME = 0.5;
     it coming: he may catch it (PARRY), or hop back so it cuts air (`EVADE`), and either leaves him the opening. And
     between blows they shift round each other rather than stand and wait. */
 const COMBO: Partial<Record<UnitKind, number>> = { soldier: 0.38, fiend: 0.3, brute: 0.3 };
-const EVADE: Partial<Record<UnitKind, number>> = { soldier: 0.14, fiend: 0.22, archer: 0.3, spitter: 0.2 };
+const EVADE: Partial<Record<UnitKind, number>> = { soldier: 0.14, fiend: 0.22, archer: 0.3, spitter: 0.2, mage: 0.2 };
 /** How long each blow takes to land from its start, as a share of the kind's usual windup: plain, quick, heavy, riposte. */
 const SWING_TIME = [1, 0.66, 1.3, 0.6];
 /** Flat on its back for this long (the last part of it getting up). */
@@ -3540,11 +3682,11 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
           const az = tz + (t === 'player' ? 0 : t.vz * lead);
           const from = { x: u.x, y: u.y + 1.3 * u.def.scale, z: u.z };
           const to = { x: ax, y: (t === 'player' ? p.y : t.y) + 1.1, z: az };
-          shoot(sim, u.team, false, from, to, 32, u.damage, 0, u.def.kind === 'spitter' ? 'spit' : 'arrow', 0.16).owner = u.uid;
+          shoot(sim, u.team, false, from, to, 32, u.damage, 0, u.def.kind === 'spitter' ? 'spit' : u.def.kind === 'mage' ? 'arcane' : 'arrow', u.def.kind === 'mage' ? 0.26 : 0.16).owner = u.uid;
         } else if (boss) {
           burst(sim, u.team, false, u.x, u.y + 0.3, u.z, 6, u.damage, 'fire', stats);
         } else if (td < reach + 0.8 && u.fate !== 3) {
-          if (t === 'player') damagePlayer(sim, u.damage, stats, u);
+          if (t === 'player') damagePlayer(sim, u.damage, stats, u, u);
           else hold = strike(sim, u, t, td);
         } else u.chain = 0; // (cut air: out of reach by now, or slipped)
         // One blow into the next, while there's more to come and somebody still there to take it.
@@ -3837,12 +3979,19 @@ function missileHits(sim: Sim, m: Projectile): [Unit | 'player' | 'world' | null
         if (cell) for (const u of cell) if (touches(u)) return [u, null];
       }
   } else for (const u of sim.units) if (touches(u)) return [u, null];
-  if (m.team === 1 && present(p) && Math.hypot(p.x - m.x, p.z - m.z) < 0.6 + m.size && m.y > p.y - 0.2 && m.y < p.y + 2) return ['player', null];
+  if (m.team === 1 && present(p)) {
+    if (isShut(p.lattice)) {
+      // (The ball stops it at its skin, whoever inside it was meant for.)
+      if (Math.hypot(p.x - m.x, p.y + BALL_UP - m.y, p.z - m.z) < BALL + m.size * 0.5) return ['player', null];
+    } else if (Math.hypot(p.x - m.x, p.z - m.z) < (latticeUp(p.lattice) ? PLATE_OUT : 0.6 + m.size) && m.y > p.y - 0.2 && m.y < p.y + 2.2) return ['player', null];
+  }
   return [null, null];
 }
 
 function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
   for (const m of sim.projectiles) {
+    // (What a heavy blow looses is as heavy.)
+    heavy = !!m.heavy;
     m.life -= dt;
     if (m.fall) m.vy -= m.fall * dt;
     if (m.seek) home(sim, m, dt);
@@ -3899,7 +4048,7 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
     } else if (m.radius > 0) burst(sim, m.team, m.fromPlayer, m.x, my, m.z, m.radius, m.damage, m.element, stats, { show: !m.spell });
     else {
       if (m.element !== 'arrow' && !m.spell) effect(sim, 'burst', m.element, m.x, m.y, m.z, 0.9, 0.25);
-      if (hit === 'player') damagePlayer(sim, m.damage, stats, { x: m.x - m.vx, z: m.z - m.vz });
+      if (hit === 'player') damagePlayer(sim, m.damage, stats, { x: m.x - m.vx, z: m.z - m.vz }, sim.units.find((u) => u.uid === m.owner));
       else if (hit !== 'world') {
         damageUnit(sim, hit, m.damage, m.fromPlayer, m.element);
         // A bolt of yours shoves whoever it hits back half a step.
@@ -3909,6 +4058,7 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
       else if (struck && m.fromPlayer) damageObstacle(sim, struck, m.damage, m.x - m.vx, m.z - m.vz, true, m.element);
     }
   }
+  heavy = false;
   sim.projectiles = sim.projectiles.filter((m) => m.life > 0);
 }
 
@@ -4152,6 +4302,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
       const z0 = u.z;
       u.stepped = sim.tick;
       stepUnit(sim, u, stats, udt, crowd, tac);
+      if (u.screen && u.state !== 'dead') stepScreen(sim, u, udt);
       // (A frame of no length tells nothing about how fast anyone is going.)
       if (udt <= 0) continue;
       u.vx = u.state === 'dead' ? 0 : (u.x - x0) / udt;
@@ -4162,7 +4313,10 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     if (staged) keepClear(sim, staged, dt);
   } else {
     sim.grid = undefined;
-    for (const u of sim.units) if (u.home) stepDummy(sim, u, dt);
+    for (const u of sim.units) {
+      if (u.home) stepDummy(sim, u, dt);
+      if (u.screen && u.home) stepScreen(sim, u, dt);
+    }
   }
   // A lock lets go when its foe falls or gets too far away.
   if (sim.lock !== null && !lockedUnit(sim)) {
