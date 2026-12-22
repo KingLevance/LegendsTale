@@ -33,28 +33,28 @@ function pyrebeast() {
   c.color = GOLD;
   c.core = GOLD_CORE;
   const P1 = 0.6; // the foe, waiting
-  const P2 = 1.05; // the blow
-  const P3 = 1.35; // a ring of light
-  const P4 = 1.6; // the caster turns, set
-  const P5 = 2.1; // the face
-  const P6 = 2.45; // up in a column of flame
-  const P7 = 2.75; // a wall of fire
-  const P8 = 3.0; // the phoenix, screaming
+  const P2 = 0.8; // the blow
+  const P3 = 1.05; // a ring of light
+  const P4 = 1.2; // the caster turns, set
+  const P5 = 1.4; // the face
+  const P6 = 1.75; // up in a column of flame
+  const P7 = 2.05; // a wall of fire
+  const P8 = 2.3; // the phoenix, screaming
   const FL = 2.6; // mounted, it wheels once round the sky before it makes the bomb
-  const C0 = 4.1; // the flight
+  const C0 = 3.4; // the flight
   const C1 = C0 + FL;
-  const P9 = 4.1 + FL; // the flight done, it hangs facing the foe
-  const P11 = 4.9 + FL; // a ball of black
-  const P12 = 5.2 + FL; // growing out in front of the beast
-  const P13 = 5.8 + FL; // lit from within
-  const P14 = 7.0 + FL; // it burns from within
-  const P16 = 7.5 + FL; // loosed
-  const P17 = 8.0 + FL; // the foe sees it come
-  const P18 = 8.6 + FL; // it takes them
-  const P19 = 10.2 + FL; // from high above
-  const P20 = 10.7 + FL; // a shaft of light
-  const P21 = 11.0 + FL; // the dome
-  const P22 = 13.4 + FL; // white
+  const P9 = 3.4 + FL; // the flight done, it hangs facing the foe
+  const P11 = 4.2 + FL; // a ball of black
+  const P12 = 4.5 + FL; // growing out in front of the beast
+  const P13 = 5.1 + FL; // lit from within
+  const P14 = 6.3 + FL; // it burns from within
+  const P16 = 6.8 + FL; // loosed
+  const P17 = 7.3 + FL; // the foe sees it come
+  const P18 = 7.9 + FL; // it takes them
+  const P19 = 9.5 + FL; // from high above
+  const P20 = 10.0 + FL; // a shaft of light
+  const P21 = 10.3 + FL; // the dome
+  const P22 = 12.7 + FL; // white
   const sx = Math.sin(c.yaw);
   const cz = Math.cos(c.yaw);
   const qx = cz;
@@ -134,7 +134,7 @@ function pyrebeast() {
     if (Math.floor(t * 30) % 2 === 0) fires(px, pz, 0.4, 2, Math.floor(t * 30), 1.4, 0.6, GOLD);
     embers(px, gA + 0.6, pz, 2, 2);
   }
-  if (on(P2 - 0.1)) act('Unarmed_Melee_Attack_Punch_B', 0.4, true);
+  if (on(P1)) act('Unarmed_Melee_Attack_Punch_B', 0.4, true);
   if (on(P2)) {
     each((v) => chip(v, 0.06));
     hitFx(fx0, gA + 1.2, fz0, 3, GOLD_CORE);
@@ -148,7 +148,9 @@ function pyrebeast() {
     shock(aX, aZ, 12, 0.5, 0, GOLD_CORE, 'ring');
     sound('cast_whoosh', aX, aZ, 100, 1);
   }
-  if (on(P4)) act('Blocking', P6 - P4, true);
+  if (on(P4)) act('Blocking', P5 - P4, true);
+  // (Crouched, gathering for the leap.)
+  if (on(P5)) act('Jump_Start', P6 - P5, true);
   // Up in a column of flame; a wall of fire; the phoenix.
   if (on(P6)) {
     act('Jump_Idle', P22 - P6, true);
@@ -289,7 +291,8 @@ function pyrebeast() {
     camAt(aX + qx * 2.4 + sx * 0.6, gA + 1.1, aZ + qz * 2.4 + cz * 0.6, aX, gA + 1, aZ, 8, -0.03);
     key(4.5, '#ffe6c0');
   } else if (t < P6) {
-    camAt(aX + sx * 1.7 + qx * 0.4, up(0.74), aZ + cz * 1.7 + qz * 0.4, aX, up(0.72), aZ, 4, 0);
+    // (Wide enough to see the crouch before the leap, feet and all: from the face alone it read as standing still.)
+    camAt(aX + sx * 3.4 + qx * 1.2, gA + 0.7, aZ + cz * 3.4 + qz * 1.2, aX, gA + 0.6, aZ, 6, 0);
     key(5, '#ffe6c0');
   } else if (t < P7) camAt(aX + sx * 3 + qx * 1.5, gA + 0.4, aZ + cz * 3 + qz * 1.5, px, up(0.5), pz, 14, 0.04);
   else if (t < P8) camAt(aX + sx * 6, gA + 2, aZ + cz * 6, px, up(0.5), pz, 16, 0);
@@ -337,7 +340,7 @@ function pyrebeast() {
     camAt(fbX - sx * (52 + 6 * k) + qx * 18, gF + 16, fbZ - cz * (52 + 6 * k) + qz * 18, fbX, gF + 8, fbZ, 16, 0);
   }
 }
-defineMove('pyrebeast', 'Pyre Beast', pyrebeast, 14.2 + 2.6, 20, 13);
+defineMove('pyrebeast', 'Pyre Beast', pyrebeast, 13.5 + 2.6, 20, 13);
 setBlast('pyrebeast', 32);
 
 // ---------------------------------------------------------------------------------------------------------------------
