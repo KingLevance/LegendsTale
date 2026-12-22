@@ -79,6 +79,7 @@ const ICONS: Record<string, ImageSourcePropType> = {
   cannon: require('../../assets/icons/cannon.png'),
   jump: require('../../assets/icons/jump.png'),
   blink: require('../../assets/icons/blink.png'),
+  heavy: require('../../assets/icons/heavy.png'),
   special: require('../../assets/icons/special.png'),
   target: require('../../assets/icons/target.png'),
   outfitWizard: require('../../assets/icons/outfitWizard.png'),

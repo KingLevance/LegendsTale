@@ -71,3 +71,66 @@ describe('the arms', () => {
     }
   });
 });
+
+// The other three ways to strike (arms2.ts), with one weapon of every kind.
+const KINDS = [...new Map((Object.keys(STAFFS) as StaffId[]).map((id) => [STAFFS[id].kind, id] as const)).entries()];
+describe.each(KINDS)('%s: heavy, from the air, out of a blink', (kind, staff) => {
+  /** Runs the sim and says what the foe lost. */
+  const run = (dist: number, seconds: number, drive: (i: ReturnType<typeof makeInput>, t: number, sim: Sim) => void) => {
+    const { sim, foe } = duel(dist);
+    sim.player.mana = 999;
+    const input = makeInput();
+    const seen = new Set<string>();
+    for (let n = 0; n < seconds * 30; n++) {
+      drive(input, n / 30, sim);
+      step(sim, input, statsOf(staff), withStaff(staff), 1 / 30);
+      for (const a of sim.acts ?? []) seen.add(a.id);
+    }
+    return { lost: 1e5 - foe.hp, seen, sim };
+  };
+
+  it('a heavy blow is wound up while held and struck when let go, the harder the longer', () => {
+    const tapped = run(4, 2.2, (i, t) => (i.heavy = t < 0.1));
+    const wound = run(4, 3, (i, t) => (i.heavy = t < 1.05));
+    expect(wound.seen.has('charge')).toBe(true);
+    expect(wound.seen.has(`heavy.${kind}`)).toBe(true);
+    expect(tapped.lost).toBeGreaterThan(0);
+    expect(wound.lost).toBeGreaterThan(tapped.lost * 1.4);
+    expect(wound.lost).toBeGreaterThan(statsOf(staff).power * 3);
+    expect(wound.lost).toBeLessThan(statsOf(staff).power * 26);
+    expect(wound.sim.player.charge).toBe(0);
+  });
+
+  it('attacking in a jump strikes from the air, once a jump', () => {
+    const r = run(4, 2.4, (i, t) => {
+      if (t < 0.02) i.jump = true;
+      i.cast = t > 0.25 && t < 0.4;
+    });
+    expect(r.seen.has(`air.${kind}`)).toBe(true);
+    expect(r.lost).toBeGreaterThan(statsOf(staff).power * 1.5);
+    expect(r.sim.player.onGround).toBe(true);
+    expect(r.sim.player.plunge).toBe(0);
+  });
+
+  it('attacking straight after a blink is a blow of its own', () => {
+    const r = run(14, 1.6, (i, t) => {
+      if (t < 0.02) {
+        i.blink = true;
+        i.moveY = 1;
+      } else i.moveY = 0;
+      i.cast = t > 0.05 && t < 0.2;
+    });
+    expect(r.seen.has(`dash.${kind}`)).toBe(true);
+    expect(r.lost).toBeGreaterThan(statsOf(staff).power);
+  });
+
+  it('a blink breaks off a wind-up', () => {
+    const r = run(8, 1, (i, t) => {
+      i.heavy = t < 0.5;
+      if (t > 0.3 && t < 0.34) i.blink = true;
+      if (t > 0.32) i.heavy = false;
+    });
+    expect(r.seen.has(`heavy.${kind}`)).toBe(false);
+    expect(r.sim.player.charge).toBe(0);
+  });
+});

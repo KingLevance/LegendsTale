@@ -11,18 +11,18 @@ import type { Unit } from './sim';
 import { floor, jolt, mark, ringOut, shatter, smoke, STORM } from './spells';
 
 const TAU = Math.PI * 2;
-const pw = () => st.c.pow ?? 0;
+export const pw = () => st.c.pow ?? 0;
 /** A point `d` ahead of the hero as they stand now and `s` to their right; and a height on them. */
-const ax = (d: number, s = 0) => st.p.x + Math.sin(st.p.yaw) * d + Math.cos(st.p.yaw) * s;
-const az = (d: number, s = 0) => st.p.z + Math.cos(st.p.yaw) * d - Math.sin(st.p.yaw) * s;
-const hy = (k = 1.3) => st.p.y + k;
+export const ax = (d: number, s = 0) => st.p.x + Math.sin(st.p.yaw) * d + Math.cos(st.p.yaw) * s;
+export const az = (d: number, s = 0) => st.p.z + Math.cos(st.p.yaw) * d - Math.sin(st.p.yaw) * s;
+export const hy = (k = 1.3) => st.p.y + k;
 /** The same, along the way the blow was first struck (for what's let go and no longer turns with you). */
-const cx = (d: number, s = 0) => st.c.px + Math.sin(st.c.yaw) * d + Math.cos(st.c.yaw) * s;
-const cz = (d: number, s = 0) => st.c.pz + Math.cos(st.c.yaw) * d - Math.sin(st.c.yaw) * s;
-const chest = (u: Unit) => u.y + u.def.scale * 1.1;
+export const cx = (d: number, s = 0) => st.c.px + Math.sin(st.c.yaw) * d + Math.cos(st.c.yaw) * s;
+export const cz = (d: number, s = 0) => st.c.pz + Math.cos(st.c.yaw) * d - Math.sin(st.c.yaw) * s;
+export const chest = (u: Unit) => u.y + u.def.scale * 1.1;
 
 /** The mark a blow leaves where it lands. */
-function impact(x: number, y: number, z: number, size = 1, color = st.c.color) {
+export function impact(x: number, y: number, z: number, size = 1, color = st.c.color) {
   card({ book: 'hit', x, y, z, size: 1.9 * size, life: 0.28, color, hot: 0.85, rot: rnd(x * 3 + z) * TAU });
   card({ tile: 'spikes', x, y, z, size: 0.9 * size, grow: 2.2, life: 0.18, color: st.c.core, hot: 1, rot: rnd(x + z * 5) * TAU });
   sparks(x, y, z, Math.round(6 + size * 5), 6 + size * 2, { life: 0.3, size: 0.22, color: st.c.core, fadeTo: color, drag: 4 });
@@ -38,7 +38,7 @@ interface Blow {
   quiet?: boolean;
 }
 /** The blow lands: everyone within `reach` and `arc` of the way you face takes `mult` of your power. */
-function struck(reach: number, arc: number, mult: number, o: Blow = {}): Unit[] {
+export function struck(reach: number, arc: number, mult: number, o: Blow = {}): Unit[] {
   const p = st.p;
   const hit = st.kit.sweep(p.x, p.z, p.yaw, reach, arc, pw() * mult);
   for (const u of hit) {
@@ -61,16 +61,16 @@ function struck(reach: number, arc: number, mult: number, o: Blow = {}): Unit[] 
 
 /** A blade of force thrown off a swing: from your hands out to `reach` between `from` and `to`, `wide` across, lying
     flat or (`upright` toward 1) on edge. */
-function arcFx(slot: number, from: number, to: number, reach: number, wide: number, y = 1.2, upright = 0, color = st.c.color, alpha = 1) {
+export function arcFx(slot: number, from: number, to: number, reach: number, wide: number, y = 1.2, upright = 0, color = st.c.color, alpha = 1) {
   if (!during(from, to)) return;
   const k = seg(from, to);
   const d = lerp(0.6, reach, easeOut(k));
   propTo(slot, 'crescent', ax(d), hy(y), az(d), ax(d + 1), hy(y), az(d + 1), wide * (0.55 + 0.45 * k), (1 - k * k) * alpha, color).h = upright;
 }
 /** The whoosh of a swing. */
-const swish = (heavy = false) => sound(heavy ? 'swing_heavy' : 'swing', st.p.x, st.p.z, 30, 0.7);
+export const swish = (heavy = false) => sound(heavy ? 'swing_heavy' : 'swing', st.p.x, st.p.z, 30, 0.7);
 /** Where a missile let go now should be sent: at the one struck at (led, if they're moving), else straight ahead. */
-function loose(speed: number, side = 0, up = 1.4) {
+export function loose(speed: number, side = 0, up = 1.4) {
   const from = { x: ax(0.7, side), y: hy(up), z: az(0.7, side) };
   const u = mark();
   if (u) {
@@ -82,7 +82,7 @@ function loose(speed: number, side = 0, up = 1.4) {
   return { from, to: { x: ax(40), y: hy(1.1), z: az(40) } };
 }
 /** The same shot turned `a` radians aside (a fan of them). */
-function fanned(aim: { from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number } }, a: number) {
+export function fanned(aim: { from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number } }, a: number) {
   const dx = aim.to.x - aim.from.x;
   const dz = aim.to.z - aim.from.z;
   return { x: aim.from.x + dx * Math.cos(a) + dz * Math.sin(a), y: aim.to.y, z: aim.from.z + dz * Math.cos(a) - dx * Math.sin(a) };
@@ -290,7 +290,7 @@ defineAct('arm.chains2', 0.75, () => {
 // ---------------------------------------------------------------------------------------------------------------------
 // Dawnstring Bow: arrows of light, and every third time five at once that go through whatever they meet.
 
-function looseFx(k = 1) {
+export function looseFx(k = 1) {
   const x = ax(0.9);
   const z = az(0.9);
   card({ tile: 'ripples', x, y: hy(1.4), z, size: 0.6 * k, grow: 3.4, life: 0.22, face: 'yaw', yaw: st.p.yaw, hot: 0.9 });
@@ -441,7 +441,7 @@ defineAct('reap.hit', 0.4, () => {
 // near is thrown, and rock stands up out of the ground round where it landed.
 
 /** The ground struck at a point `d` ahead: everyone within `r` hurt (and thrown, the nearer the harder). */
-function quake(d: number, r: number, mult: number, stun: number, big: boolean) {
+export function quake(d: number, r: number, mult: number, stun: number, big: boolean, scar = r * 0.6) {
   const x = ax(d);
   const z = az(d);
   const y = ground(x, z);
@@ -457,7 +457,7 @@ function quake(d: number, r: number, mult: number, stun: number, big: boolean) {
   smoke(x, y + 0.3, z, r * 0.9, big ? 7 : 4, 1.1, st.c.key, '#6b5a48');
   sparks(x, y + 0.3, z, big ? 26 : 14, 7 + r, { life: 0.7, size: 0.28, color: st.c.core, fadeTo: '#5a3d22', gravity: 14, drag: 1 });
   light(x, y + 1, z, big ? 7 : 4, r * 3, 0.3);
-  scorch(x, z, r * 0.6);
+  scorch(x, z, scar);
   st.kit.stop(big ? 0.08 : 0.045);
   shake(big ? 1 : 0.55);
   punch(big ? 0.7 : 0.3);
@@ -503,7 +503,7 @@ defineAct('arm.hammer2', 1.3, () => {
 // ---------------------------------------------------------------------------------------------------------------------
 // Aether Cannon: a shell of raw mana that bursts where it lands; every third, held a moment and let go far bigger.
 
-function muzzle(k: number) {
+export function muzzle(k: number) {
   const x = ax(1.3, GUN_SIDE);
   const z = az(1.3, GUN_SIDE);
   card({ tile: 'jet', x: ax(2, GUN_SIDE), y: hy(GUN_UP), z: az(2, GUN_SIDE), size: 2.2 * k, grow: 1.5, life: 0.16, hot: 1, rot: rnd(st.c.key) * TAU });
@@ -572,7 +572,7 @@ defineAct('shell.big.hit', 0.9, shellHit);
 /** The swirl a sweep leaves round you: `dir` 1 one way, -1 the other; `big` its size. Swooshes of the blade's colour
  *  laid round you at the waist, each turning, one inside another (no ball of light: streaks, with the ground showing
  *  through between them). */
-function whirl(at: number, dir: number, big: number) {
+export function whirl(at: number, dir: number, big: number) {
   if (!on(at)) return;
   const p = st.p;
   const y = hy(0.95);

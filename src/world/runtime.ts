@@ -4,6 +4,7 @@ import { SPELLS, STAFFS } from '../engine/content';
 import { battleStats, BattleStats } from '../engine/game';
 import type { Action, GameState, Loadout, SpellId } from '../engine/types';
 import type { Station } from './arena';
+import { CHARGE_FULL } from './arms2';
 import { makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
@@ -32,6 +33,8 @@ export interface HudSnapshot {
   resonance: number;
   /** How many slices the souls in the Demon Sword are still good for (0: none). */
   slices: number;
+  /** The heavy blow being held is wound all the way. */
+  charged: boolean;
   shield: number;
   /** 0 ready .. 1 just used, per spell slot; and for blink. */
   spellCd: [number, number, number];
@@ -301,7 +304,7 @@ export class WorldRuntime {
     const i = this.input;
     if (this.paused) {
       i.moveX = i.moveY = 0;
-      i.cast = i.jump = i.jumpHeld = i.blink = i.interact = false;
+      i.heavy = i.cast = i.jump = i.jumpHeld = i.blink = i.interact = false;
       i.spells.fill(false);
       i.spin = 0;
       return;
@@ -406,6 +409,7 @@ export class WorldRuntime {
       maxMana: this.stats.maxMana,
       resonance: this.stats.resonance,
       slices: p.slices,
+      charged: p.charge >= CHARGE_FULL,
       shield: Math.ceil(p.shield),
       spellCd: cd,
       spellReady: p.spellCd.map((c, i) => c === 0 && p.mana >= this.spellMana[i]) as [boolean, boolean, boolean],

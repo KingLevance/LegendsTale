@@ -1,4 +1,5 @@
-/* Keyboard and mouse on the web: WASD to move, hold the mouse (or J) to fire the staff while dragging to look, 1/2/3
+/* Keyboard and mouse on the web: WASD to move, hold the mouse (or J) to fire the staff while dragging to look, hold the right button (or K) to wind up a heavy
+   blow and let go to strike it, 1/2/3
    (or Q/E/R) for spells, G (or V) for your special move once it's charged, Shift to blink, Space to jump, F to talk, arrow keys to look, wheel to zoom. Click a foe (or
    press T or Tab) to lock on to it; X lets go. Returns a function that removes the listeners. */
 import { Platform } from 'react-native';
@@ -15,6 +16,7 @@ export function attachKeyboard(runtime: WorldRuntime): () => void {
     input.moveX = (held.has('KeyD') ? 1 : 0) - (held.has('KeyA') ? 1 : 0);
     input.moveY = (held.has('KeyW') ? 1 : 0) - (held.has('KeyS') ? 1 : 0);
     input.cast = held.has('KeyJ') || held.has('Mouse');
+    input.heavy = held.has('KeyK') || held.has('Mouse2');
   };
   const typing = (e: Event) => (e.target as HTMLElement | null)?.tagName === 'INPUT';
   const down = (e: KeyboardEvent) => {
@@ -60,6 +62,7 @@ export function attachKeyboard(runtime: WorldRuntime): () => void {
     dragging = true;
     press = { x: e.clientX, y: e.clientY, at: Date.now() };
     if (e.button === 0) held.add('Mouse');
+    if (e.button === 2) held.add('Mouse2');
     apply();
   };
   const mmove = (e: MouseEvent) => {
@@ -74,6 +77,7 @@ export function attachKeyboard(runtime: WorldRuntime): () => void {
     if (dragging && Date.now() - press.at < 350 && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) runtime.tap(e.clientX / window.innerWidth, e.clientY / window.innerHeight, true);
     dragging = false;
     held.delete('Mouse');
+    held.delete('Mouse2');
     apply();
   };
   const wheel = (e: WheelEvent) => {

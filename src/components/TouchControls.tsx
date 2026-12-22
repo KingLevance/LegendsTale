@@ -19,7 +19,7 @@ import { clampCamera, Input } from '../world/input';
 import { Icon } from '../ui/Icon';
 import type { HudSnapshot } from '../world/runtime';
 
-type ButtonId = 'cast' | 'spell0' | 'spell1' | 'spell2' | 'blink' | 'jump' | 'special' | 'target';
+type ButtonId = 'cast' | 'spell0' | 'spell1' | 'spell2' | 'blink' | 'jump' | 'special' | 'target' | 'heavy';
 interface Btn {
   id: ButtonId;
   x: number;
@@ -54,6 +54,7 @@ function layoutButtons(width: number, height: number, right: number, bottom: num
     { id: 'spell2', ...fan(88, 96), r: 30 },
     { id: 'target', ...fan(24, 182), r: 27 },
     { id: 'special', ...fan(78, 196), r: 34 },
+    { id: 'heavy', ...fan(50, 174), r: 29 },
     { id: 'jump', x: lx, y: height * 0.54, r: 30 },
     { id: 'blink', x: lx, y: Math.min(height - bottom - 44, height * 0.54 + 92), r: 30 },
   ];
@@ -95,6 +96,7 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
   const syncButtons = () => {
     const held = new Set<ButtonId>();
     let casting = false;
+    let heavy = false;
     touches.current.forEach((t) => {
       if (t.kind !== 'button') return;
       if (t.id === 'cast' && t.sliding) {
@@ -102,10 +104,12 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
       } else {
         held.add(t.id);
         if (t.id === 'cast') casting = true;
+        if (t.id === 'heavy') heavy = true;
       }
     });
     // (Sliding off the staff stops its stream of bolts: the thumb is on its way to something else.)
     inputRef.current.cast = casting;
+    inputRef.current.heavy = heavy;
     setPressed(held);
   };
 
@@ -166,6 +170,8 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
         else if (b.id === 'blink') i.blink = true;
         else if (b.id === 'special') i.special = true;
         else if (b.id === 'target') onLock?.();
+        // (Held to wind up, let go to strike: see syncButtons.)
+        else if (b.id === 'heavy') void 0;
         // (With a wheel to turn, a spell waits for the lift: it might be the start of a swipe.)
         else if (b.id !== 'cast' && wheel) press.turn = { a: angle(x, y), spun: false, moved: false };
         else if (b.id !== 'cast') i.spells[Number(b.id.slice(5))] = true;
@@ -280,6 +286,7 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
   const face = (b: Btn): { label: string; cooling: number; dim: boolean } => {
     if (b.id === 'cast') return { label: castIcon, cooling: 0, dim: false };
     if (b.id === 'jump') return { label: 'jump', cooling: 0, dim: false };
+    if (b.id === 'heavy') return { label: 'heavy', cooling: 0, dim: false };
     if (b.id === 'target') return { label: 'target', cooling: 0, dim: false };
     if (b.id === 'blink') return { label: 'blink', cooling: hud.blinkCd, dim: hud.blinkCd > 0 };
     if (b.id === 'special') return { label: 'special', cooling: 1 - hud.surge, dim: hud.surge < 1 };
@@ -309,9 +316,9 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
       )}
       {!away && buttons.map((b) => {
         // The special move and the lock-on are for battle only.
-        if ((b.id === 'special' || b.id === 'target') && !hud.special) return null;
+        if ((b.id === 'special' || b.id === 'target' || b.id === 'heavy') && !hud.special) return null;
         const f = face(b);
-        const ready = (b.id === 'special' && hud.surge >= 1) || (b.id === 'target' && !!hud.lock);
+        const ready = (b.id === 'special' && hud.surge >= 1) || (b.id === 'target' && !!hud.lock) || (b.id === 'heavy' && hud.charged);
         const down = pressed.has(b.id);
         // (A spell the thumb is sliding over swells up under it.)
         const lifted = down && b.id !== 'cast' && slide !== null;

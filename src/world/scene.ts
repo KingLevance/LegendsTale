@@ -120,6 +120,8 @@ const SHOT_LOOK: Record<string, { kind: PropKind; r: number; h?: number; pulse?:
   'soulslice.b': { kind: 'slash', r: 9.5, h: -0.55, color: '#ff2438' },
   'soulslice.c': { kind: 'slash', r: 10.5, h: 0, color: '#ff2438' },
   seal: { kind: 'tag', r: 1.45, h: 0.6 },
+  swordwave: { kind: 'slash', r: 8, h: 0.35, color: '#4fd8ff' },
+  'swordwave.red': { kind: 'slash', r: 8, h: 0.35, color: '#ff2438' },
   shell: { kind: 'orb', r: 0.5, pulse: 0.15 },
   'shell.big': { kind: 'orb', r: 0.9, pulse: 0.12 },
   winterspear: { kind: 'shard', r: 0.36, h: 3.4 },
@@ -185,7 +187,7 @@ const ON_GUARD: Partial<Record<UnitKind, string>> = { soldier: 'Unarmed_Idle', f
 /** The mage's casts: which clip, over how long. */
 /** (`from`: the clip is joined part-way through, this share of it already gone; `then`: another follows it at once;
     `kick`: a shoulder cannon's recoil, that long after the cast begins: when its shot leaves.) */
-const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?: number; then?: { clip: string; time: number }; kick?: number }> = {
+const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?: number; then?: { clip: string; time: number }; kick?: number; hold?: number }> = {
   staff: { clip: 'Spellcast_Shoot', time: 0.42 },
   page: { clip: 'Spellcast_Shoot', time: 0.4 },
   fan: { clip: 'Spellcast_Shoot', time: 0.5 },
@@ -227,6 +229,59 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   cannon0: { clip: '2H_Ranged_Shoot', time: 0.4, kick: 0.14 },
   cannon1: { clip: '2H_Ranged_Shoot', time: 0.4, kick: 0.14 },
   cannon2: { clip: '2H_Ranged_Shoot', time: 0.6, kick: 0.32 },
+  // The other three ways to strike with each (arms2.ts): the wind-up is held at its top until it's let go.
+  'charge.staff': { clip: 'Spellcast_Raise', time: 0.9, hold: 0.45 },
+  'charge.grimoire': { clip: 'Spellcast_Raise', time: 0.9, hold: 0.45 },
+  'charge.sword': { clip: '2H_Melee_Attack_Slice', time: 0.9, hold: 0.24 },
+  'charge.gauntlets': { clip: 'Unarmed_Melee_Attack_Punch_A', time: 0.9, hold: 0.25 },
+  'charge.daggers': { clip: 'Dualwield_Melee_Attack_Slice', time: 0.9, hold: 0.22 },
+  'charge.fans': { clip: '2H_Melee_Attack_Slice', time: 0.9, hold: 0.24 },
+  'charge.chains': { clip: '2H_Melee_Attack_Chop', time: 0.9, hold: 0.28 },
+  'charge.bow': { clip: 'Ranged_Bow_Draw', time: 0.9, hold: 0.9 },
+  'charge.talismans': { clip: 'Throw', time: 0.9, hold: 0.3 },
+  'charge.spear': { clip: '2H_Melee_Attack_Stab', time: 0.9, hold: 0.24 },
+  'charge.scythe': { clip: '2H_Melee_Attack_Slice', time: 0.9, hold: 0.24 },
+  'charge.hammer': { clip: '2H_Melee_Attack_Chop', time: 0.9, hold: 0.3 },
+  'charge.cannon': { clip: '2H_Ranged_Aiming', time: 0.9, hold: 0.5 },
+  'heavy.staff': { clip: 'Spellcast_Shoot', time: 0.5, whole: true },
+  'heavy.grimoire': { clip: 'Spellcast_Shoot', time: 0.7, whole: true },
+  'heavy.sword': { clip: '2H_Melee_Attack_Slice', time: 0.5, whole: true, from: 0.24 },
+  'heavy.gauntlets': { clip: 'Unarmed_Melee_Attack_Punch_A', time: 0.5, whole: true, from: 0.25 },
+  'heavy.daggers': { clip: 'Dualwield_Melee_Attack_Slice', time: 0.35, whole: true, from: 0.2, then: { clip: 'Dualwield_Melee_Attack_Stab', time: 0.4 } },
+  'heavy.fans': { clip: '2H_Melee_Attack_Slice', time: 0.5, whole: true, from: 0.24 },
+  'heavy.chains': { clip: '2H_Melee_Attack_Chop', time: 0.8, whole: true, from: 0.2 },
+  'heavy.bow': { clip: 'Ranged_Bow_Release', time: 0.6 },
+  'heavy.talismans': { clip: 'Throw', time: 0.45, whole: true, from: 0.3 },
+  'heavy.spear': { clip: '2H_Melee_Attack_Stab', time: 0.55, whole: true, from: 0.24 },
+  'heavy.scythe': { clip: '2H_Melee_Attack_Spin', time: 0.6, whole: true },
+  'heavy.hammer': { clip: '2H_Melee_Attack_Chop', time: 0.55, whole: true, from: 0.3 },
+  'heavy.cannon': { clip: '2H_Ranged_Aiming', time: 0.95, kick: 0.02 },
+  'air.staff': { clip: 'Spellcast_Raise', time: 0.5 },
+  'air.grimoire': { clip: 'Spellcast_Raise', time: 0.6 },
+  'air.sword': { clip: '2H_Melee_Attack_Chop', time: 0.55, whole: true },
+  'air.gauntlets': { clip: 'Unarmed_Melee_Attack_Punch_B', time: 0.5, whole: true },
+  'air.daggers': { clip: 'Dualwield_Melee_Attack_Chop', time: 0.5, whole: true },
+  'air.fans': { clip: '2H_Melee_Attack_Chop', time: 0.5 },
+  'air.chains': { clip: '2H_Melee_Attack_Chop', time: 0.55, whole: true },
+  'air.bow': { clip: 'Ranged_Bow_Draw', time: 0.11, from: 0.45, then: { clip: 'Ranged_Bow_Release', time: 0.5 } },
+  'air.talismans': { clip: 'Throw', time: 0.45 },
+  'air.spear': { clip: '2H_Melee_Attack_Chop', time: 0.5, whole: true },
+  'air.scythe': { clip: '2H_Melee_Attack_Chop', time: 0.55, whole: true },
+  'air.hammer': { clip: '2H_Melee_Attack_Chop', time: 0.6, whole: true },
+  'air.cannon': { clip: '2H_Ranged_Shoot', time: 0.4, kick: 0 },
+  'dash.staff': { clip: '2H_Melee_Attack_Spin', time: 0.45, whole: true },
+  'dash.grimoire': { clip: 'Spellcast_Shoot', time: 0.4, whole: true },
+  'dash.sword': { clip: '1H_Melee_Attack_Slice_Horizontal', time: 0.4, whole: true },
+  'dash.gauntlets': { clip: 'Unarmed_Melee_Attack_Punch_B', time: 0.4, whole: true },
+  'dash.daggers': { clip: 'Dualwield_Melee_Attack_Slice', time: 0.4, whole: true },
+  'dash.fans': { clip: '2H_Melee_Attack_Spin', time: 0.45, whole: true },
+  'dash.chains': { clip: '2H_Melee_Attack_Spin', time: 0.45, whole: true },
+  'dash.bow': { clip: 'Ranged_Bow_Release', time: 0.4 },
+  'dash.talismans': { clip: 'Throw', time: 0.4 },
+  'dash.spear': { clip: '2H_Melee_Attack_Stab', time: 0.4, whole: true, from: 0.2 },
+  'dash.scythe': { clip: '2H_Melee_Attack_Slice', time: 0.45, whole: true, from: 0.15 },
+  'dash.hammer': { clip: '2H_Melee_Attack_Slice', time: 0.5, whole: true, from: 0.15 },
+  'dash.cannon': { clip: '2H_Ranged_Shoot', time: 0.45, kick: 0 },
   firebolt: { clip: 'Spellcast_Shoot', time: 0.5 },
   frostshard: { clip: 'Spellcast_Shoot', time: 0.5 },
   spark: { clip: 'Spellcast_Shoot', time: 0.45 },
@@ -480,7 +535,7 @@ export class WorldScene {
   private glows: Glow[] = [];
   private geo = figureGeometry();
   private hero!: Body;
-  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false };
+  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false, charge: 0 };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
   private staffId: StaffId = 'wand';
@@ -1366,7 +1421,8 @@ export class WorldScene {
     if (p.casts !== h.casts && !sim.cut) {
       const what = p.castWhat;
       const el = SPELLS[what as keyof typeof SPELLS]?.element;
-      if (what.startsWith('sword')) playSfx(what === 'sword2' ? 'swing_heavy' : 'swing', 1);
+      if (what.includes('.')) void 0; // (the other ways to strike: arms2.ts makes their sounds)
+      else if (what.startsWith('sword')) playSfx(what === 'sword2' ? 'swing_heavy' : 'swing', 1);
       else if (ARMS[this.weapon] && !el) void 0; // (a blow with one of the arms: its script makes its own sounds)
       else if (what === 'page' || what === 'fan' || what === 'storm') playSfx('page', 1);
       else if (el === 'fire') playSfx('cast_fire');
@@ -2021,7 +2077,8 @@ export class WorldScene {
       else if (!down) {
         if (p.casts !== hs.casts) {
           const c = CAST[p.castWhat] ?? CAST.staff;
-          if (c.whole) ch.whole(c.clip, c.time, false, c.from);
+          if (c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
+          else if (c.whole) ch.whole(c.clip, c.time, false, c.from);
           else ch.gesture(c.clip, c.time, { from: c.from, then: c.then });
           if (c.kick !== undefined) ch.kick(c.kick);
           // The weight goes into it: a blow is drawn back and driven through, a shot kicks back, a spell is thrown
@@ -2032,11 +2089,12 @@ export class WorldScene {
           const el = SPELLS[p.castWhat as keyof typeof SPELLS]?.element;
           hs.castColor.set(el ? SHOT_COLOR[el] : this.tipColor);
           hs.castGlow = 1;
-          if (p.castWhat.startsWith('sword')) hs.swing = 1;
+          if (p.castWhat.includes('sword')) hs.swing = 1;
           if (p.castWhat === 'page' || p.castWhat === 'fan' || p.castWhat === 'storm') hs.flip = 0;
           if (p.castWhat === 'storm') hs.spin = 1;
-          this.castSparks(ch, hs.castColor);
-        } else if (p.deflects !== hs.deflects && !ch.busy()) ch.gesture('Block', 0.3);
+          if (!p.castWhat.startsWith('charge')) this.castSparks(ch, hs.castColor);
+        } else if (hs.charge > 0 && p.charge === 0) ch.release();
+        else if (p.deflects !== hs.deflects && !ch.busy()) ch.gesture('Block', 0.3);
         else if (p.blinkCd > hs.blinkCd + 0.5) ch.whole('Dodge_Forward', 0.35);
         else if (p.flash > hs.flash + 0.05 && !ch.busy()) ch.gesture('Hit_A', 0.4);
         if (p.flash > hs.flash + 0.05) ch.jolt(-0.9, Math.random() - 0.5);
@@ -2119,6 +2177,7 @@ export class WorldScene {
     }
     if (this.book) this.drawBook(sim, shrink, dt);
     hs.casts = p.casts;
+    hs.charge = p.charge;
     hs.deflects = p.deflects;
     hs.travel = tr?.kind ?? '';
     hs.down = down;

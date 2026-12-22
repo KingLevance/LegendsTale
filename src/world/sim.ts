@@ -10,6 +10,7 @@ import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, CutKit, emptyFeel, empty
 import { command, Order, station } from './command';
 import { Input, makeInput } from './input';
 import './arms';
+import { CHARGE_FULL } from './arms2';
 import { MOVE_OF } from './moves';
 import { Nav } from './nav';
 import './moves2';
@@ -200,6 +201,15 @@ export interface Player {
   slices: number;
   /** Who the swing under way was aimed at (a uid; 0 for nobody). */
   mark: number;
+  /** A heavy blow being wound up: for how many seconds (0: none is). */
+  charge: number;
+  /** Seconds since you last blinked: a blow soon after is a blow of its own (once a blink). */
+  blinked: number;
+  /** Coming down out of the air on a foe, weapon first: seconds into it (0: not). And whether this jump's blow from the
+      air has been struck; and seconds left of hanging there while you do. */
+  plunge: number;
+  aired: boolean;
+  hover: number;
 }
 
 /** Leaving Magacia ('out': pulled into the portal), beamed up off the field after falling ('up'), not on the field
@@ -520,6 +530,11 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
     staffCd: 0,
     spellCd: [0, 0, 0],
     casting: 0,
+    charge: 0,
+    blinked: 9,
+    plunge: 0,
+    aired: false,
+    hover: 0,
     castWhat: '',
     casts: 0,
     blinkCd: 0,
@@ -1703,6 +1718,59 @@ function laneMuster(sim: Sim, u: Unit): { x: number; z: number } {
   return { x: u.lane, z: m.z };
 }
 
+// The other three ways to strike (arms2.ts): a heavy blow wound up (worth WEAK of itself let go at once, all of it at
+// CHARGE_FULL seconds), one out of the air, one out of a blink. Each leaves you RECOVER seconds before the next blow.
+const WEAK = 0.35;
+const CHARGE_MOST = 4;
+const HEAVY_MANA = 6;
+const RECOVER = 0.42;
+const DASH_WINDOW = 0.55;
+const PLUNGE_HANG = 0.14;
+const PLUNGE_SPEED = 42;
+const PLUNGE_REACH = 9;
+/** The weapons that fight close: they come down with you, and close on a foe with a heavy blow or out of a blink. How
+    near each wants to be. (The rest loose theirs from where you are.) */
+const CLOSE: Partial<Record<WeaponKind, number>> = { gauntlets: 1.5, daggers: 1.6, spear: 3, scythe: 2.6, hammer: 2.4, chains: 4, sword: 2 };
+
+/** One of those three, struck: aimed as any blow is, its script started. `far`: how far off a foe may be to be closed on. */
+function strikeOut(sim: Sim, how: 'heavy' | 'air' | 'dash', weapon: StaffDef, camYaw: number, pow: number, k: number, far: number): number {
+  const p = sim.player;
+  const near = CLOSE[weapon.kind];
+  const target = lockedUnit(sim) ?? aimTarget(sim, camYaw, near ? 0.7 : undefined);
+  let yaw = Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
+  p.lunge = 0;
+  if (target) {
+    const dx = target.x - p.x;
+    const dz = target.z - p.z;
+    const d = Math.hypot(dx, dz) || 1;
+    yaw = Math.atan2(dx, dz);
+    const gap = d - target.def.scale * 0.5 - (near ?? 0);
+    if (near && how !== 'air' && gap > 0.3 && gap < far) {
+      p.lunge = gap;
+      p.lungeX = dx / d;
+      p.lungeZ = dz / d;
+    }
+  }
+  const color = weapon.kind === 'sword' ? (weapon.color ?? ELEMENT_COLOR_OF[weapon.element]) : undefined;
+  startAct(sim, `${how}.${weapon.kind}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow, rad: k, color, core: color && paler(color, 0.75), targets: target ? [target] : [] });
+  p.yaw = yaw;
+  p.staffCd = RECOVER;
+  p.combo = 0;
+  return yaw;
+}
+
+/** Can this weapon strike so just now? (A mana sword must be lit, or lightable.) */
+function armed(p: Player, weapon: StaffDef): boolean {
+  if (weapon.kind !== 'sword') return true;
+  if (!p.lit) {
+    if (p.slices <= 0 && (p.sputter > 0 || p.mana < IGNITE_MANA)) return false;
+    p.lit = true;
+  }
+  p.litIdle = 0;
+  if (p.slices <= 0) p.mana = Math.max(0, p.mana - HEAVY_MANA);
+  return true;
+}
+
 function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
   const p = sim.player;
   const arena = sim.arena;
@@ -1712,9 +1780,12 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   p.staffCd = Math.max(0, p.staffCd - dt);
   p.blinkCd = Math.max(0, p.blinkCd - dt);
   p.stormCd = Math.max(0, p.stormCd - dt);
+  p.blinked += dt;
+  p.hover = Math.max(0, p.hover - dt);
   p.comboTime = Math.max(0, p.comboTime - dt);
   if (p.comboTime === 0) p.combo = 0;
   stepGate(sim, dt);
+  if (p.travel || p.down > 0 || sim.cut) p.charge = p.plunge = p.hover = 0;
   if (p.travel) {
     p.lit = false;
     const events = stepTravel(sim, input, stats, dt);
@@ -1791,6 +1862,9 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       p.y = Math.max(p.y, arena.heightAt(p.x, p.z));
       effect(sim, 'blink', 'arcane', p.x, p.y + 1, p.z, 1.2, 0.35);
       p.blinkCd = BLINK_COOLDOWN;
+      // (It breaks off whatever was being wound up; a blow straight after it is a blow of its own.)
+      p.charge = p.plunge = 0;
+      p.blinked = 0;
       p.safe = BLINK_SAFE;
     }
   }
@@ -1820,7 +1894,22 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       p.onGround = false;
     }
   }
-  if (flying && input.jumpHeld) {
+  if (p.plunge > 0) {
+    // Weapon first: a beat hung in the air, then down like a stone, toward whoever it's meant for.
+    p.plunge += dt;
+    p.safe = Math.max(p.safe, 0.2);
+    p.vy = p.plunge < PLUNGE_HANG ? 3 : -PLUNGE_SPEED;
+    const u = p.mark ? sim.units.find((o) => o.uid === p.mark && o.state !== 'dead') : undefined;
+    if (u) {
+      const dx = u.x - p.x;
+      const dz = u.z - p.z;
+      const d = Math.hypot(dx, dz);
+      const go = Math.min(Math.max(0, d - u.def.scale * 0.5 - (CLOSE[weapon.kind] ?? 2) * 0.6), 34 * dt);
+      if (go > 0) moveBody(arena, p, (dx / d) * go, (dz / d) * go, PLAYER_RADIUS);
+      if (d > 0.5) p.yaw = Math.atan2(dx, dz);
+    }
+  } else if (p.hover > 0) p.vy += (1.2 - p.vy) * Math.min(1, 12 * dt);
+  else if (flying && input.jumpHeld) {
     // Held up by the wings: climb to the ceiling, then hover there (bobbing a little).
     const want = p.y - ground < FLY_CEILING ? FLY_RISE : (FLY_CEILING - (p.y - ground)) * 2;
     p.vy += (want - p.vy) * Math.min(1, 5 * dt);
@@ -1833,6 +1922,11 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     p.y = ground;
     p.vy = 0;
     p.onGround = true;
+    p.aired = false;
+    if (p.plunge > 0) {
+      p.plunge = 0;
+      strikeOut(sim, 'air', weapon, input.camYaw, stats.power, 1, 0);
+    }
   }
 
   // --- Casting. While casting you face where the camera looks.
@@ -1855,8 +1949,52 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     p.mana -= spell.mana;
     p.spellCd[i] = spell.cooldown;
     face(spell.id);
+    p.charge = 0;
   }
-  if (input.cast && p.staffCd === 0) {
+  // The heavy blow: wound up while it's held, struck when it's let go.
+  const fight = !p.travel && p.plunge === 0;
+  if (p.charge > 0) {
+    p.charge += dt;
+    p.casting = Math.max(p.casting, 0.12);
+    const u = lockedUnit(sim);
+    p.yaw = u ? Math.atan2(u.x - p.x, u.z - p.z) : Math.atan2(-sy, -cy);
+    if (!input.heavy || p.charge > CHARGE_MOST) {
+      const k = Math.min(1, p.charge / CHARGE_FULL);
+      p.charge = 0;
+      if (armed(p, weapon)) {
+        const yaw = strikeOut(sim, 'heavy', weapon, input.camYaw, stats.power * (WEAK + (1 - WEAK) * k), k, 6);
+        face(`heavy.${weapon.kind}`);
+        p.yaw = yaw;
+      }
+    }
+  } else if (input.heavy && fight && p.staffCd === 0) {
+    p.charge = dt;
+    face(`charge.${weapon.kind}`);
+    startAct(sim, 'charge', weapon.element, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pow: 0, color: weapon.kind === 'sword' ? weapon.color : undefined });
+  }
+  const aloft = !p.onGround && !p.aired && p.y - ground > 0.9 && !(winged && (input.jumpHeld || p.slices > 0));
+  if (input.cast && p.staffCd === 0 && fight && p.charge === 0 && (aloft || p.blinked < DASH_WINDOW) && armed(p, weapon)) {
+    if (aloft) {
+      p.aired = true;
+      if (CLOSE[weapon.kind]) {
+        const u = lockedUnit(sim) ?? aimTarget(sim, input.camYaw, 0.7);
+        p.mark = u && Math.hypot(u.x - p.x, u.z - p.z) < PLUNGE_REACH ? u.uid : 0;
+        p.plunge = dt;
+        p.staffCd = RECOVER;
+        face(`air.${weapon.kind}`);
+      } else {
+        p.hover = 0.45;
+        const yaw = strikeOut(sim, 'air', weapon, input.camYaw, stats.power, 1, 0);
+        face(`air.${weapon.kind}`);
+        p.yaw = yaw;
+      }
+    } else {
+      p.blinked = 9;
+      const yaw = strikeOut(sim, 'dash', weapon, input.camYaw, stats.power, 1, 7);
+      face(`dash.${weapon.kind}`);
+      p.yaw = yaw;
+    }
+  } else if (input.cast && p.staffCd === 0 && fight && p.charge === 0) {
     if (weapon.kind === 'grimoire') face(castPages(sim, input.camYaw, stats, weapon.element));
     else if (weapon.kind === 'sword') {
       const what = swing(sim, input.camYaw, stats, weapon);
@@ -2148,7 +2286,7 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
   const g = sim.gate;
   const arena = sim.arena;
   tr.t += dt;
-  input.cast = input.jump = input.blink = false;
+  input.cast = input.heavy = input.jump = input.blink = false;
   input.spells.fill(false);
   p.speed = 0;
   p.casting = 0;
@@ -3993,7 +4131,7 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
   const c = sim.cut!;
   const def = cutDef(c.id)!;
   const p = sim.player;
-  input.cast = input.jump = input.blink = input.special = false;
+  input.cast = input.heavy = input.jump = input.blink = input.special = false;
   input.spells.fill(false);
   input.moveX = input.moveY = 0;
   const kit: CutKit = {

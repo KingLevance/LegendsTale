@@ -401,6 +401,8 @@ export interface Character {
   strike(clip: string, windup: number, hitAt: number, body: boolean, follow?: number): number;
   /** The right hand's slot (what it holds lies along its y): for a trail off a swung blade. */
   hand?: THREE.Object3D;
+  /** Drawn back for a blow and held there: the clip runs to `to` of itself over `time` and stops, until something else plays. */
+  wind(clip: string, time: number, to: number): void;
   release(): void;
   /** A knock to the spine (it rocks and settles): `k` > 0 forward, < 0 back; `side` > 0 to its right. */
   jolt(k: number, side?: number): void;
@@ -854,6 +856,13 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       loose.swing(windup, wholeBody ? 1 : 0.6, twistOf(clip));
       return total;
+    },
+    wind(clip, time, to) {
+      if (!upper.has(clip)) return;
+      next = null;
+      const at = to * upper.length(clip);
+      upper.play(clip, { loop: false, speed: at / Math.max(0.05, time), fade: 0.15, shift: { at, speed: 0.0001 } });
+      upper.busy = 5;
     },
     release() {
       for (const l of [upper, lower]) {
