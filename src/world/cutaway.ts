@@ -162,6 +162,18 @@ export type PropKind =
   | 'spike'
   // A veil of light standing round someone at (x,y,z), `r` out and `h` tall, thinning away upward: they're seen through it.
   | 'veil'
+  // (props8.ts.) White light split: a shaft of every colour from (x,y,z) to (tx,ty,tz), winding, opening to `r` across,
+  // and fanned out flat to either side of it, `h` out at the far end.
+  | 'spectrum'
+  // A cut crystal hanging at (x,y,z), `r` tall, turned by `m`.
+  | 'gem'
+  // A clock's face laid on the ground about (x,z), `r` out, `h` of it drawn (0..1); its hands at `m` and `k` (radians).
+  | 'clock'
+  // A golden cog at (x,y,z), `r` out, its face toward (nx,ny,nz), turned by `m`.
+  | 'cog'
+  // A star falling (or fallen) at (x,y,z), `r` across, its tail streaming back `h` long from the way it goes (toward
+  // tx,ty,tz), turning over by `m`.
+  | 'fallstar'
   // Burning cracks laid over the ground about (x,z), `r` out, `k` of them there yet (0..1). `h`=1: a ring, and slabs in
   // it, broken from its edge at `m` (radians); 0: out from the middle.
   | 'rift'

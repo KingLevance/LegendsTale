@@ -20,15 +20,15 @@ export function lookFor7(kind: PropKind): Look | null {
   return null;
 }
 
-const UP = new THREE.Vector3(0, 1, 0);
+export const UP = new THREE.Vector3(0, 1, 0);
 const a1 = new THREE.Vector3();
 const a2 = new THREE.Vector3();
 const a3 = new THREE.Vector3();
 const q1 = new THREE.Quaternion();
 const m1 = new THREE.Matrix4();
-const LAID: THREE.ShaderMaterialParameters = { fog: false, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
-const screen = (u: { value: unknown }, color: string) => (u.value as THREE.Color).set(color).convertLinearToSRGB();
-const chance = (i: number, k = 0) => {
+export const LAID: THREE.ShaderMaterialParameters = { fog: false, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
+export const screen = (u: { value: unknown }, color: string) => (u.value as THREE.Color).set(color).convertLinearToSRGB();
+export const chance = (i: number, k = 0) => {
   const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
@@ -272,7 +272,7 @@ void main() {
   };
 }
 
-const TUBE = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0);
+export const TUBE = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0);
 /** A veil of light round someone: clear in the middle, brighter toward its sides, gone before it has an end. */
 function veil(): Look {
   const mat = new THREE.ShaderMaterial({

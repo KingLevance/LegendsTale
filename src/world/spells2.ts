@@ -798,57 +798,75 @@ defineAct('singularity', 3.3, () => {
   if (during(T2, T2 + 0.45)) prop(2, 'dome', x, c.ay, z, lerp(1, r, easeOut(seg(T2, T2 + 0.45))), 1 - seg(T2, T2 + 0.45), '#b98cff');
 });
 
-// Prism Ray: both hands together, a ball of light between them, and then a beam as thick as a tree for a second and a
-// half. It goes where you turn.
-defineAct('prismray', 2.4, () => {
-  const c = st.c;
+// Prism Ray: white light between the hands, a cut crystal in front of it, and out of the crystal every colour there is,
+// fanned wide across the field. It goes where you turn. Then the crystal bursts.
+const SEVEN = ['#ff5a6e', '#ff9f43', '#ffe14d', '#5dff8f', '#4dd8ff', '#6f8bff', '#c77dff'];
+defineAct('prismray', 2.6, () => {
   const T0 = 0.5;
   const T1 = 1.95;
   const REACH = 32;
   const h = hand();
+  const gx = ax(2);
+  const gz = az(2);
+  dusk(0.4 * sm(seg(0.05, T0)) * (1 - seg(T1, T1 + 0.4)), '#0c0a1e');
   if (on(0)) {
     casting(1.4, 'heptagram');
     sound('charge', st.p.x, st.p.z, 60, 1);
+    sound('shimmer', st.p.x, st.p.z, 60, 0.8);
   }
-  if (st.t < T0) {
-    // (Kept small and soft at the hands: a ball, a light and rings all at full there made one white blot.)
-    prop(0, 'orb', h.x, h.y, h.z, 0.55 * easeOut(seg(0, T0)), 0.8);
-    glow(h.x, h.y, h.z, 2 + 2 * seg(0, T0), 5);
-    beats(0.05, T0, 4, () => card({ tile: 'ring', x: h.x, y: h.y, z: h.z, size: 3, grow: 0.2, life: 0.3, face: 'yaw', yaw: st.p.yaw, hot: 0.6, alpha: 0.45 }));
+  if (st.t < T1) {
+    // The crystal comes together out of the seven colours.
+    const k = easeOut(seg(0.05, 0.4));
+    prop(6, 'gem', gx, h.y, gz, 1.7 * k * (1 + 0.04 * Math.sin(st.t * 30) * seg(T0, T0 + 0.1)), k).m = st.t * (st.t < T0 ? 7 : 2.5);
+    if (st.t < T0)
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * TAU + st.t * 6;
+        const r = 2.4 * (1 - easeIn(seg(0.05, T0)));
+        card({ tile: 'light', x: gx + Math.cos(st.p.yaw) * Math.cos(a) * r, y: h.y + Math.sin(a) * r, z: gz - Math.sin(st.p.yaw) * Math.cos(a) * r, size: 0.75, life: 0.09, hot: 0.4, color: SEVEN[i] });
+      }
   }
   if (on(T0)) {
     kick(2.4);
-    flash(0.2);
+    flash(0.15);
+    shake(0.4);
+    SEVEN.forEach((col, i) => card({ tile: 'ring', x: gx, y: h.y, z: gz, size: 1 + i * 0.55, grow: 2, life: 0.35, delay: i * 0.03, face: 'yaw', yaw: st.p.yaw, hot: 0.1, alpha: 0.55, color: col }));
     sound('boom', st.p.x, st.p.z, 70, 1);
     sound('shimmer', st.p.x, st.p.z, 70, 1);
   }
-  if (!during(T0, T1 + 0.15)) return;
+  if (on(T1)) {
+    // The crystal goes: a burst of every colour, and what's left of the light down the line.
+    SEVEN.forEach((col, i) => {
+      sparks(gx, h.y, gz, 9, 9, { life: 0.8, size: 0.3, color: '#ffffff', fadeTo: col, gravity: 5, drag: 1.6 });
+      card({ tile: 'ring', x: ax(4 + i * 4), y: h.y, z: az(4 + i * 4), size: 2 + i * 0.4, grow: 2.2, life: 0.45, delay: i * 0.03, face: 'yaw', yaw: st.p.yaw, hot: 0.3, color: col });
+    });
+    sound('cast_ice', st.p.x, st.p.z, 70, 1);
+  }
+  if (!during(T0, T1 + 0.2)) return;
   const ex = ax(REACH);
   const ez = az(REACH);
-  const w = easeOut(seg(T0, T0 + 0.12)) * (1 - seg(T1, T1 + 0.15)) * (1 + 0.1 * Math.sin(st.t * 40));
-  propTo(0, 'beam', h.x, h.y, h.z, ex, h.y, ez, w * 0.75, 0.9);
-  propTo(1, 'beam', h.x, h.y, h.z, ex, h.y, ez, w * 0.32, 1, '#ffffff');
-  // The colours it's split into, wound round it.
-  ['#ff6a7a', '#6aff9a', '#6ab4ff'].forEach((col, i) => {
-    const a = st.t * 9 + (i / 3) * TAU;
-    const ox = Math.cos(st.p.yaw) * Math.cos(a) * 1.15;
-    const oz = -Math.sin(st.p.yaw) * Math.cos(a) * 1.15;
-    const oy = Math.sin(a) * 1.15;
-    propTo(3 + i, 'beam', h.x + ox * 0.3, h.y + oy * 0.3, h.z + oz * 0.3, ex + ox * 3, h.y + oy * 3, ez + oz * 3, w * 0.2, 1, col);
-  });
-  prop(2, 'orb', h.x, h.y, h.z, 0.45 * (1 - seg(T1, T1 + 0.15)), 0.7);
-  glow(ax(9), h.y, az(9), 5, 10);
-  shake(0.16);
+  const w = easeOut(seg(T0, T0 + 0.14)) * (1 - seg(T1, T1 + 0.2));
+  // White in; every colour out.
+  if (st.t < T1) propTo(0, 'beam', h.x, h.y, h.z, gx, h.y, gz, 0.12 * w, 1, '#ffffff');
+  // (Wide at the far end; what it burns is what it covers.)
+  const WIDE = 7;
+  propTo(1, 'spectrum', gx, h.y, gz, ex, h.y - 0.3, ez, 0.8 * w, Math.min(1, w * 1.2)).h = WIDE * w;
+  const hue = SEVEN[Math.floor(st.t * 14) % 7];
+  glow(ax(9), h.y, az(9), 4, 12, hue);
+  shake(0.14);
   beats(T0, T1, 11, (i) => {
-    for (const u of along(h.x, h.z, ex, ez, 2.2)) {
+    along(h.x, h.z, ex, ez, WIDE).forEach((u, j) => {
+      const dx = u.x - gx;
+      const dz = u.z - gz;
+      const far = dx * Math.sin(st.p.yaw) + dz * Math.cos(st.p.yaw);
+      if (Math.abs(dx * Math.cos(st.p.yaw) - dz * Math.sin(st.p.yaw)) > Math.max(2.2, WIDE * Math.pow(clamp01(far / REACH), 0.62))) return;
       st.kit.hurt(u, pw() * 0.092, false);
       st.kit.shove(u, st.p.x, st.p.z, 0.35);
-      card({ book: 'hit', x: u.x, y: chest(u), z: u.z, size: 3, life: 0.25, hot: 1, rot: rnd(i, u.uid) * TAU });
-    }
-    // Rings thrown down the beam, and the ground under it lit.
-    const d = 2 + rnd(i, 1) * 8;
-    card({ tile: 'ring', x: ax(d), y: h.y, z: az(d), size: 2.5, grow: 2.4, life: 0.3, face: 'yaw', yaw: st.p.yaw, vx: Math.sin(st.p.yaw) * 30, vz: Math.cos(st.p.yaw) * 30, hot: 1 });
-    sparks(ax(d), h.y, az(d), 6, 9, { life: 0.4, size: 0.26, color: c.core, fadeTo: c.color, drag: 2 });
+      const col = SEVEN[(i + j) % 7];
+      card({ tile: 'burst', x: u.x, y: chest(u), z: u.z, size: 2.2, grow: 1.6, life: 0.22, hot: 0.5, color: col, rot: rnd(i, u.uid) * TAU });
+      sparks(u.x, chest(u), u.z, 4, 7, { life: 0.4, size: 0.24, color: '#ffffff', fadeTo: col, drag: 2, gravity: 4 });
+    });
+    // Rings of one colour after another run down it.
+    card({ tile: 'ring', x: ax(3), y: h.y, z: az(3), size: 1.4, grow: 2, life: 0.4, face: 'yaw', yaw: st.p.yaw, vx: Math.sin(st.p.yaw) * 44, vz: Math.cos(st.p.yaw) * 44, hot: 0.1, alpha: 0.5, color: SEVEN[i % 7] });
     if (i % 3 === 0) sound('cast_light', st.p.x, st.p.z, 60, 0.5);
   });
 });
@@ -918,53 +936,89 @@ defineAct('thousandblades', 3.1, () => {
   }
 });
 
-// Chrono Lock: a clock face drawn on the ground round you, and everyone on it stops: held between one tick and the
-// next for three seconds, while each tick costs them.
-defineAct('chronolock', 3.7, () => {
+// Chrono Lock: a clock is laid on the ground round you, its cogs standing out of the air at its edge, and everyone on
+// it stops. Four strokes of it, the long hand leaping a quarter at each, and each costs them. Then time comes back all
+// at once.
+const BRASS = '#ffcf5e';
+defineAct('chronolock', 3.9, () => {
   const c = st.c;
   const r = c.rad || 10;
   const T1 = 0.4;
   const T2 = 3.3;
+  const TICK = (T2 - T1 - 0.7) / 4;
   if (on(0)) {
     casting(1.3, 'compass');
     c.mem[0] = st.p.x;
     c.mem[1] = st.p.z;
     sound('shimmer', st.p.x, st.p.z, 60, 1);
+    sound('charge', st.p.x, st.p.z, 60, 0.6);
   }
   const x = c.mem[0];
   const z = c.mem[1];
   const y = ground(x, z);
-  dusk(0.3 * sm(seg(T1, T1 + 0.2)) * (1 - seg(T2, T2 + 0.4)), '#141006');
-  if (st.t < T2 + 0.3) {
-    const a = easeOut(seg(0, T1)) * (1 - seg(T2, T2 + 0.3));
-    prop(0, 'circle', x, y + 0.12, z, r * easeOut(seg(0, T1)), 0.9 * a);
-    // The hands: one sweeping, one creeping.
-    for (const [slot, len, speed, w] of [[1, 0.92, 2.1, 0.3], [2, 0.6, 0.35, 0.45]] as const) {
-      const ang = st.t * speed;
-      propTo(slot, 'beam', x, y + 0.5, z, x + Math.sin(ang) * r * len, y + 0.5, z + Math.cos(ang) * r * len, w, a * 0.9);
+  dusk(0.42 * sm(seg(0.1, T1)) * (1 - seg(T2, T2 + 0.35)), '#0a0c26');
+  // The hands: spun up to twelve as it's laid; then a quarter a stroke, each with a little overshoot; then back round.
+  let strokes = 0;
+  for (let i = 0; i < 4; i++) {
+    const k = seg(T1 + 0.7 + i * TICK, T1 + 0.7 + i * TICK + 0.16);
+    strokes += k >= 1 ? 1 : k + 0.25 * Math.sin(k * Math.PI);
+  }
+  const big = c.yaw + (st.t < T1 ? -TAU * 1.5 * (1 - easeOut(seg(0, T1))) : (strokes * TAU) / 4) * -1 + TAU * 3 * easeIn(seg(T2, T2 + 0.35));
+  const turn = st.t < T1 ? st.t * 6 : T1 * 6 + strokes * 0.7 + Math.max(0, st.t - T2) * 14; // (the cogs move only when it strikes)
+  const a = 1 - seg(T2 + 0.15, T2 + 0.45);
+  if (a > 0) {
+    const f = prop(0, 'clock', x, 0, z, r, a, BRASS);
+    f.h = easeOut(seg(0, T1));
+    f.m = big;
+    f.k = c.yaw - 0.5 - strokes * 0.13;
+    for (let i = 0; i < 6; i++) {
+      const q = c.yaw + ((i + 0.5) / 6) * TAU;
+      const k = easeOut(seg(0.08 + i * 0.05, 0.4 + i * 0.05)) * (1 - easeIn(seg(T2 + 0.1, T2 + 0.4)));
+      const R = 1.3 + (i % 2) * 0.8;
+      const cx = x + Math.sin(q) * (r + 0.6);
+      const cz = z + Math.cos(q) * (r + 0.6);
+      const g = prop(1 + i, 'cog', cx, ground(cx, cz) + lerp(-R, 0.5 + (i % 2) * 0.5, k), cz, R, Math.min(1, k * 3), BRASS);
+      g.nx = Math.sin(q);
+      g.ny = 0.25;
+      g.nz = Math.cos(q);
+      g.m = turn * (i % 2 ? 1 : -1.6);
     }
   }
   if (on(T1)) {
     for (const u of st.kit.blast(x, y + 0.5, z, r, pw() * 0.3, 0, true)) st.kit.stun(u, T2 - T1);
     frame(0.03, '#fff3c4');
-    floor('compass', x, z, r * 2, 0.5, { grow: 1.1, alpha: 0.8, hot: 0.9 });
-    ringOut(x, z, 2, r * 2.2, 0.4, { hot: 1 });
+    ringOut(x, z, 2, r * 2.2, 0.4, { hot: 0.6, color: BRASS });
     wham(0.5);
+    // Dust, stopped where it was in the air.
+    for (let i = 0; i < 46; i++) {
+      const q = rnd(i, 1) * TAU;
+      const d = Math.sqrt(rnd(i, 2)) * r * 0.95;
+      const gx = x + Math.sin(q) * d;
+      const gz = z + Math.cos(q) * d;
+      card({ tile: 'glint', x: gx, y: ground(gx, gz) + 0.4 + rnd(i, 3) * 4, z: gz, size: 0.3 + rnd(i, 4) * 0.35, life: T2 - T1, hold: 0.95, hot: 0.8, color: i % 3 ? BRASS : '#bcd0ff' });
+    }
     sound('drum', x, z, 80, 1);
     sound('block', x, z, 80, 0.8);
   }
   beats(T1 + 0.7, T2, 4, (i) => {
-    const held = st.kit.foes(x, z, r);
-    for (const u of held) {
+    for (const u of st.kit.foes(x, z, r)) {
       st.kit.hurt(u, pw() * 0.175, false);
-      card({ tile: 'compass', x: u.x, y: u.y + u.def.scale * 2.3, z: u.z, size: 1.5, grow: 1.2, life: 0.5, spin: 4, hot: 1 });
-      card({ tile: 'cross', x: u.x, y: chest(u), z: u.z, size: 2, grow: 1.3, life: 0.18, hot: 1, color: c.core });
+      card({ tile: 'compass', x: u.x, y: u.y + u.def.scale * 2.3, z: u.z, size: 1.4, grow: 1.15, life: 0.5, spin: 4, hot: 0.6, color: BRASS });
+      card({ tile: 'cross', x: u.x, y: chest(u), z: u.z, size: 1.8, grow: 1.3, life: 0.18, hot: 0.8, color: c.core });
+      sparks(u.x, chest(u), u.z, 5, 5, { life: 0.4, size: 0.2, color: '#ffffff', fadeTo: BRASS, drag: 3 });
     }
-    floor('ring', x, z, 1, 0.5, { grow: r * 2, alpha: 0.7 });
-    shake(0.15);
+    ringOut(x, z, 1, r * 2, 0.45, { alpha: 0.5, hot: 0.4, color: BRASS });
+    shake(0.2);
     sound(i === 3 ? 'clang_big' : 'tap', x, z, 80, 1);
     sound('drum', x, z, 80, 0.6);
   });
+  if (on(T2)) {
+    // Time, all at once.
+    ringOut(x, z, r * 0.8, r * 2.6, 0.45, { hot: 0.8, color: '#bcd0ff' });
+    motes(x, z, r, 26, c.key, BRASS, 7);
+    shake(0.4 * felt(x, z));
+    sound('cast_whoosh', x, z, 80, 1);
+  }
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1744,8 +1798,9 @@ defineAct('sanctuary', 4.3, () => {
   });
 });
 
-// Starfall: night over one field, and the stars come down out of it one after another, each where somebody stands.
-// The last is the largest.
+// Starfall: night over one field, and the stars come down out of it one after another, each where somebody stands, and
+// stick there, shining, light running from each to the next: a constellation on the ground. Then the last, the largest,
+// comes down in the middle of it, and they all go up together.
 defineAct('starfall', 3.9, () => {
   const c = st.c;
   follow(0.4);
@@ -1758,14 +1813,14 @@ defineAct('starfall', 3.9, () => {
   const T1 = 3;
   const T2 = 3.35;
   const SKY = 32;
-  const FALL = 0.3;
+  const FALL = 0.42;
+  const TINT = ['#ffcf4d', '#7fc4ff', '#ff9ad6'];
   const step = (T1 - T0) / N;
   if (on(0)) {
     casting(1.5, 'compass');
     sound('shimmer', x, z, 100, 1);
   }
   dusk(0.6 * sm(seg(0, 0.5)) * (1 - seg(T2 + 0.1, T2 + 0.7)), '#0a1030');
-  if (st.t < T2) prop(15, 'circle', x, y + 0.1, z, r * easeOut(seg(0, 0.4)), 0.6);
   // (The sky's own stars come out while it lasts.)
   beats(0.1, T1, 14, (i) => card({ tile: 'glint', x: x + (rnd(i, 1) - 0.5) * r * 5, y: y + 16 + rnd(i, 2) * 14, z: z + (rnd(i, 3) - 0.5) * r * 5, size: 1.2 + rnd(i, 4), life: 0.9, hot: 1, color: '#ffffff' }));
   const foes = st.kit.foes(x, z, r);
@@ -1784,14 +1839,33 @@ defineAct('starfall', 3.9, () => {
       const k = seg(t0, t0 + FALL);
       const ox = -Math.sin(c.yaw) * 12 + Math.cos(c.yaw) * 5;
       const oz = -Math.cos(c.yaw) * 12 - Math.sin(c.yaw) * 5;
-      propTo(i % 12, 'comet', sx + ox * (1 - k), lerp(sy + SKY, sy + 0.6, k), sz + oz * (1 - k), sx, sy, sz, 0.75, 1, i % 3 ? '#fff3c4' : '#bfe0ff');
+      const s = propTo(i % 4, 'fallstar', sx + ox * (1 - k), lerp(sy + SKY, sy + 0.6, k), sz + oz * (1 - k), sx, sy + 0.55, sz, 1.35, Math.min(1, k * 5), TINT[i % 3]);
+      s.h = 16;
+      s.m = st.t * 9 + i;
+    }
+    // Where it struck it stays, stood in the ground, till the last one lands.
+    if (during(t0 + FALL, T2 + 0.02 + i * 0.012)) {
+      const k = seg(t0 + FALL, t0 + FALL + 0.2);
+      const s = prop(4 + i, 'fallstar', sx, sy + 0.95 + 0.3 * Math.sin(k * Math.PI) + 2.2 * easeIn(seg(T1, T2)), sz, 0.95, 1, TINT[i % 3]);
+      s.h = 0;
+      s.tx = sx + 1;
+      s.m = i * 1.3 + (st.t > T1 ? (st.t - T1) * 14 : 0.5 * st.t);
+      if (i > 0 && k > 0) {
+        const px = c.mem[i * 2];
+        const pz = c.mem[1 + i * 2];
+        const py = ground(px, pz) + 0.6;
+        const l = propTo(23 + (i % 5), 'wire', px, py, pz, lerp(px, sx, k), lerp(py, sy + 0.6, k), lerp(pz, sz, k), 0.09, 0.8 * (1 - seg(T1, T2)), '#bfe0ff');
+        l.h = 0;
+        l.k = 0.05;
+        l.m = 0.5;
+        l.nz = 0;
+      }
     }
     if (on(t0 + FALL)) {
       st.kit.blast(sx, sy + 0.5, sz, 3.3, share(foes.length, N) * 0.72, 0.5, true);
-      card({ tile: 'flare', x: sx, y: sy + 0.8, z: sz, size: 7, grow: 1.4, life: 0.22, hot: 1, color: '#ffffff' });
-      card({ book: 'hit', x: sx, y: sy + 0.8, z: sz, size: 4.4, life: 0.3, hot: 1 });
-      card({ tile: 'cross', x: sx, y: sy + 0.8, z: sz, size: 5, grow: 1.4, life: 0.2, hot: 1, color: '#ffffff' });
-      ringOut(sx, sz, 1, 9, 0.35, { hot: 1 });
+      card({ tile: 'star', x: sx, y: sy + 0.8, z: sz, size: 5, grow: 1.5, life: 0.26, hot: 0.8, color: TINT[i % 3] });
+      card({ book: 'hit', x: sx, y: sy + 0.8, z: sz, size: 3.4, life: 0.3, hot: 0.6, color: TINT[i % 3] });
+      ringOut(sx, sz, 1, 8, 0.4, { hot: 0.6, color: TINT[i % 3] });
       sparks(sx, sy + 0.4, sz, 12, 9, { life: 0.6, size: 0.28, color: '#ffffff', fadeTo: c.color, gravity: 7, drag: 1.5 });
       light(sx, sy + 1, sz, 7, 16, 0.3);
       shake(0.25 * felt(sx, sz));
@@ -1800,7 +1874,9 @@ defineAct('starfall', 3.9, () => {
   }
   if (during(T1, T2)) {
     const k = easeIn(seg(T1, T2));
-    propTo(13, 'comet', x - Math.sin(c.yaw) * 14 * (1 - k), lerp(y + SKY, y + 1, k), z - Math.cos(c.yaw) * 14 * (1 - k), x, y, z, 2.6, 1, '#ffffff');
+    const s = propTo(22, 'fallstar', x + Math.sin(c.yaw) * 10 * (1 - k), lerp(y + SKY, y + 1.5, k), z + Math.cos(c.yaw) * 10 * (1 - k), x, y + 1.4, z, 3.2, 1, '#fff0b8');
+    s.h = 30;
+    s.m = st.t * 5;
     lines(0.6 * k);
   }
   if (on(T2)) {
@@ -1810,7 +1886,13 @@ defineAct('starfall', 3.9, () => {
     frame(0.05, '#ffffff');
     flash(0.5 * k);
     wham(1.2 * k);
-    card({ tile: 'flare', x, y: y + 2, z, size: r * 5, grow: 1.4, life: 0.35, hot: 1, color: '#ffffff' });
+    card({ tile: 'star', x, y: y + 2, z, size: r * 2.6, grow: 1.5, life: 0.4, hot: 0.9, color: '#fff0b8' });
+    // (And all the rest of them, thrown back up.)
+    for (let i = 0; i < N; i++) {
+      const sx = c.mem[2 + i * 2];
+      const sz = c.mem[3 + i * 2];
+      if (sx !== undefined) sparks(sx, ground(sx, sz) + 2, sz, 9, 10, { life: 1, size: 0.3, color: '#ffffff', fadeTo: TINT[i % 3], gravity: 5, drag: 1 });
+    }
     card({ book: 'boom', x, y: y + 2, z, size: r * 1.6, grow: 1.3, life: 0.7, hot: 0.8 });
     floor('impact', x, z, r * 2.2, 0.4, { grow: 2, hot: 1, color: '#ffffff' });
     ringOut(x, z, 3, r * 4.4, 0.55, { hot: 1 });

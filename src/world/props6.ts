@@ -7,6 +7,7 @@ import type { PropKind } from './cutaway';
 import { NOISE } from './noise';
 import type { Look } from './props2';
 import { lookFor7 } from './props7';
+import { lookFor8 } from './props8';
 import { slash } from './slash';
 export const VERT = `
 varying vec2 vUv;
@@ -20,7 +21,7 @@ export function lookFor6(kind: PropKind): Look | null {
   if (kind === 'murk') return murk();
   if (kind === 'fang') return fang();
   if (kind === 'wake') return wake();
-  return lookFor7(kind);
+  return lookFor7(kind) ?? lookFor8(kind);
 }
 
 const QUAD = new THREE.PlaneGeometry(1, 1);

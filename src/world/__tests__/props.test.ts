@@ -11,4 +11,14 @@ describe('the kinds of prop', () => {
     expect(kinds.length).toBeGreaterThan(30);
     expect(kinds.filter((k, i) => kinds.indexOf(k) !== i)).toEqual([]);
   });
+
+  // (Two of the files of looks each asking for the other once left one half built, and the game didn't start.)
+  it('has no files of looks that ask for each other', () => {
+    const asks = (file: string) =>
+      [...readFileSync(`src/world/${file}.ts`, 'utf8').matchAll(/^import (?!type)[^;]*? from '\.\/(props\d+|current|noise|slash)';/gm)].map((m) => m[1]);
+    const walk = (file: string, way: string[]): string[] => (way.includes(file) ? [[...way, file].join(' > ')] : asks(file).flatMap((f) => walk(f, [...way, file])));
+    expect(asks('props6')).toEqual(expect.arrayContaining(['props7', 'props8']));
+    // (Some older files do ask for each other, but only once everything's loaded; these need theirs straight away.)
+    for (const file of ['props7', 'props8']) expect(walk(file, [])).toEqual([]);
+  });
 });
