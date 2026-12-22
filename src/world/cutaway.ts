@@ -263,6 +263,8 @@ export interface Cut {
   total: boolean;
   /** Its blast has gone through everyone else in reach (see the sim's aftershock). */
   swept?: boolean;
+  /** Where it has blown its widest crater (or tried to): the heart of its blast. */
+  pit?: { x: number; z: number; r: number };
   /** Scratch for scripts. */
   mem: number[];
   /** A spell (see Act): what it's worth in damage, how wide it reaches, and how many it leaps to or looses. */

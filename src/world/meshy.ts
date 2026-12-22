@@ -3,6 +3,7 @@
    prop draws its simple shape as before. Each is animated here: the archer by its own skeleton, the phoenix by bending
    its wings, the drake by laying its whole body along the line the spell gives it, the colossus by leaning. */
 import * as THREE from 'three';
+import { colossusBend } from './colossus';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { modelNow, ModelName } from './models';
 
@@ -43,8 +44,10 @@ export interface Colossus {
   mat: THREE.MeshLambertMaterial;
   /** The front of its face, as rigged (where its eye burns). */
   face: THREE.Object3D | null;
-  /** Its hands toward these two points in the world (left, right), by `w` (0 at rest, 1 there). */
-  reach(left: THREE.Vector3, right: THREE.Vector3, w: number): void;
+  /** Bent at the waist and knees by `b` (see colossus.ts). Say it before `reach`. */
+  bend(b: number): void;
+  /** Its hands toward these two points in the world, each by its own weight (0 at rest, 1 there). */
+  reach(left: THREE.Vector3, right: THREE.Vector3, wl: number, wr: number): void;
 }
 
 export function makeColossus(): Colossus | null {
@@ -105,15 +108,80 @@ export function makeColossus(): Colossus | null {
     bone.parent!.getWorldQuaternion(qp);
     bone.quaternion.copy(qp.invert().multiply(qw));
   };
+  // The bend: its trunk turned joint by joint, its feet kept where they stand by its knees.
+  const trunk = (['Hips', 'Spine02', 'Spine01', 'Spine', 'neck'] as const).map((n) => bones[n]);
+  const legs = (['Left', 'Right'] as const).map((s) => ({ up: bones[s + 'UpLeg'], fore: bones[s + 'Leg'], hand: bones[s + 'Foot'], at: new THREE.Vector3(), flat: new THREE.Quaternion() }));
+  obj.updateMatrixWorld(true);
+  for (const l of legs) {
+    l.hand?.getWorldPosition(l.at);
+    l.hand?.getWorldQuaternion(l.flat);
+  }
+  const stood = [...trunk, ...legs.flatMap((l) => [l.up, l.fore, l.hand])].filter(Boolean).map((bone) => ({ bone, q: bone.quaternion.clone(), p: bone.position.clone() }));
+  /** Turn a bone about the figure's own left-to-right line (+: forward). */
+  const nod = (bone: THREE.Bone | undefined, angle: number) => {
+    if (!bone) return;
+    bone.updateWorldMatrix(true, false);
+    qa.setFromAxisAngle(out.set(1, 0, 0).transformDirection(obj.matrixWorld), angle);
+    bone.getWorldQuaternion(qw).premultiply(qa);
+    bone.parent!.getWorldQuaternion(qp);
+    bone.quaternion.copy(qp.invert().multiply(qw));
+  };
+  let bent = 0;
   return {
     obj,
     mat,
     face: bones.headfront ?? bones.Head ?? null,
-    reach(left, right, w) {
+    bend(k) {
+      if (k === 0 && bent === 0) return;
+      bent = k;
+      for (const s of stood) {
+        s.bone.quaternion.copy(s.q);
+        s.bone.position.copy(s.p);
+      }
+      if (k === 0) return;
+      const to = colossusBend(k);
+      obj.updateWorldMatrix(true, true);
+      const hips = trunk[0];
+      if (hips) {
+        obj.worldToLocal(hips.getWorldPosition(H));
+        H.y += to.y;
+        H.z += to.z;
+        hips.position.copy(hips.parent!.worldToLocal(obj.localToWorld(H)));
+      }
+      nod(trunk[0], to.hips);
+      for (let i = 1; i < 4; i++) nod(trunk[i], to.back);
+      nod(trunk[4], to.neck);
+      for (const l of legs) {
+        if (!l.up || !l.fore || !l.hand) continue;
+        l.up.updateWorldMatrix(true, true);
+        l.up.getWorldPosition(S);
+        l.fore.getWorldPosition(E);
+        l.hand.getWorldPosition(H);
+        const L1 = S.distanceTo(E);
+        const L2 = E.distanceTo(H);
+        obj.localToWorld(want.copy(l.at));
+        u.subVectors(want, S);
+        const d = Math.min(0.995 * (L1 + L2), u.length());
+        u.normalize();
+        // (The knee forward.)
+        b.set(0, 0, 1).transformDirection(obj.matrixWorld);
+        b.addScaledVector(u, -b.dot(u)).normalize();
+        const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+        E.copy(S).addScaledVector(u, along).addScaledVector(b, Math.sqrt(Math.max(0, L1 * L1 - along * along)));
+        H.copy(S).addScaledVector(u, d);
+        aim(l.up, l.fore, want.subVectors(E, S));
+        aim(l.fore, l.hand, want.subVectors(H, E));
+        // (The foot flat, as it stood.)
+        l.fore.updateWorldMatrix(true, false);
+        obj.getWorldQuaternion(qw).multiply(l.flat);
+        l.hand.quaternion.copy(l.fore.getWorldQuaternion(qp).invert().multiply(qw));
+      }
+    },
+    reach(left, right, wl, wr) {
       for (const [bone, q] of rest) bone.quaternion.copy(q);
-      if (w <= 0.001) return;
       arms.forEach((a, i) => {
-        if (!a.up || !a.fore || !a.hand) return;
+        const w = i === 0 ? wl : wr;
+        if (w <= 0.001 || !a.up || !a.fore || !a.hand) return;
         obj.updateWorldMatrix(true, true);
         a.up.getWorldPosition(S);
         a.fore.getWorldPosition(E);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { battleStats, newGame } from '../../engine/game';
-import type { Loadout, StaffId } from '../../engine/types';
+import type { Loadout, SpellId, StaffId } from '../../engine/types';
+import type { Obstacle } from '../arena';
 import { cutDef } from '../cutaway';
 import { makeInput } from '../input';
 import { makeBattleSim, Sim, specialFor, step, Unit } from '../sim';
@@ -94,6 +95,38 @@ describe('special moves', () => {
     // Each one caught took about what the move is worth (chips and the finisher together).
     for (const v of cut.victims) expect(v.dealt / v.full).toBeGreaterThan(0.95);
     expect(sim.player.surge).toBe(0);
+  });
+
+  // Where a great blow lands the ground is blown open and the cover round it comes down, even off where the foe stood.
+  it.each([
+    ['stoneheart', null, 8],
+    ['emberrod', 'pyrebeast', 12],
+    ['emberrod', 'gravemoon', 3],
+  ] as [StaffId, SpellId | null, number][])('%s %s breaks the battlefield where it lands', (staff, spell, on) => {
+    const { sim, foes } = crowd(3);
+    const l: Loadout = { ...withStaff(staff), spells: [spell ?? 'firebolt', 'frostnova', 'spark'] };
+    // (Out in the open field, clear of the camps.)
+    Object.assign(sim.player, { x: 0, z: 30, y: sim.arena.heightAt(0, 30), mana: 1e6 });
+    foes.forEach((u, i) => Object.assign(u, { x: (i - 1) * 1.5, z: 20, y: sim.arena.heightAt(0, 20), hp: 1e5 }));
+    const hit = { x: foes[0].x, z: 20 - on };
+    const near: Obstacle = { kind: 'rock', x: hit.x + 6, z: hit.z, r: 1, h: 1.5, rot: 0, s: 1, maxHp: 190, hp: 190 };
+    const further: Obstacle = { kind: 'tree', x: hit.x + 21, z: hit.z, r: 0.6, h: 5, rot: 0, s: 1, maxHp: 100, hp: 100 };
+    sim.arena.obstacles.push(near, further);
+    const was = sim.arena.heightAt(hit.x, hit.z);
+    const input = special();
+    if (spell) {
+      input.special = false;
+      input.spells[0] = true;
+    }
+    step(sim, input, stats, l, 1 / 30);
+    for (let i = 0; i < 30 && !sim.cut; i++) step(sim, makeInput(), stats, l, 1 / 30);
+    expect(sim.cut?.id).toBe(spell ?? 'colossus');
+    for (let i = 0; i < 1200 && sim.cut; i++) step(sim, makeInput(), stats, l, 1 / 30);
+    expect(sim.arena.heightAt(hit.x, hit.z)).toBeLessThan(was - 2.5);
+    expect(near.broken).toBe(true);
+    expect(further.broken).toBe(true);
+    // The caster is left standing on the ground.
+    expect(sim.player.y).toBeCloseTo(sim.arena.heightAt(sim.player.x, sim.player.z), 3);
   });
 
   it('fells what it hits, but only at the end', () => {

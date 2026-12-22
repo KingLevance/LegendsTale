@@ -1011,7 +1011,7 @@ function heavenbreak() {
   const qx = cz;
   const qz = -sx;
   const g0 = ground(c.px, c.pz);
-  const g = gy();
+  const g = (st.c.mem[0] ??= gy()); // (as it was before it's broken: the shots stand on it)
   dark(t < B2 ? 0.7 * sm(seg(0, B1)) : t < B9 ? 0.85 : 0.92, t < B9 ? VOID : '#6a0012');
   if (t > 0.25 && t < c.dur - 0.4) apart();
   blaze(1);
@@ -1127,6 +1127,7 @@ function heavenbreak() {
     card({ tile: 'flare', x: skyX, y: g + 1, z: skyZ, size: 40, life: 0.4, face: 'ground', hot: 1, color: '#ff7a3a' });
     light(skyX, g + 4, skyZ, 18, 60, 1, '#ff5a3a');
     sound('explosion', skyX, skyZ, 140, 1);
+    crater(skyX, skyZ, 7);
   }
   // The world breaks.
   if (t > B9 && t < c.dur) prop(14, 'shards', px + sx * 3, g + 4, pz + cz * 3, 14, 1 - seg(B10 + 2, c.dur), BLOOD).h = easeOut(seg(B9, B10 + 2.5));

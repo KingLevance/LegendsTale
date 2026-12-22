@@ -3469,14 +3469,24 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
 const ELEMENT_COLOR_OF: Record<Element, string> = ELEMENT_COLOR;
 const CORE_OF: Record<Element, string> = ELEMENT_CORE;
 
+/** A great blow going through the trees, rocks and walls within `R`: hit as hard as anyone standing there. */
+function levelCover(sim: Sim, x: number, z: number, R: number, full: number) {
+  for (const o of sim.arena.obstacles) {
+    const d = Math.hypot(o.x - x, o.z - z);
+    if (d <= R + o.r) damageObstacle(sim, o, full * (1 - 0.3 * Math.min(1, d / R)), x, z);
+  }
+}
+
 /** A move's blast going through everyone in its reach that it wasn't holding (those who stood further off when it
     began, or past the most it can hold, or who walked in since): hit as hard as those it held, and thrown clear. */
 function aftershock(sim: Sim, c: Cut, def: CutDef, stats: BattleStats) {
   const held = new Set(c.victims.map((v) => v.u));
   const full = c.victims[0]?.full ?? stats.power * (c.spell ? (SPELLS[c.id as SpellId]?.potency ?? def.worth) : def.worth);
-  const x = def.around ? c.px : c.ax;
-  const z = def.around ? c.pz : c.az;
+  // (From where its greatest crater was blown, if it dug any: a blow often lands well past where the foe stood.)
+  const x = c.pit?.x ?? (def.around ? c.px : c.ax);
+  const z = c.pit?.z ?? (def.around ? c.pz : c.az);
   const R = def.blast ?? def.area * 1.5;
+  levelCover(sim, x, z, R, full);
   for (const u of sim.units) {
     if (u.team !== 1 || u.state === 'dead' || held.has(u)) continue;
     const d = Math.hypot(u.x - x, u.z - z);
@@ -3521,9 +3531,11 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
     ground: (x, z) => sim.arena.heightAt(x, z),
     dig(x, z, r) {
       // A special move's finishing blow goes half as wide again, and takes more than the ground: everyone near who
-      // wasn't its mark is thrown clear of it and hurt, and the move and those it holds stand on the new floor.
+      // wasn't its mark is thrown clear of it and hurt, cover comes down, and the move and those it holds stand on the
+      // new floor. (Where the ground won't break, in a camp or by a crag, the rest of it still happens.)
       const wide = r * 1.5;
-      if (!dig(sim, x, z, wide)) return false;
+      if (!c.pit || r > c.pit.r) c.pit = { x, z, r };
+      const gave = dig(sim, x, z, wide);
       const held = new Set(c.victims.map((v) => v.u));
       const full = c.victims[0]?.full ?? stats.power * (c.spell ? (SPELLS[c.id as SpellId]?.potency ?? def.worth) : def.worth);
       for (const u of sim.units) {
@@ -3538,9 +3550,10 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
         u.kvz = ((u.z - z) / (d || 1)) * 9 * k;
         u.air = Math.max(u.air, 0.01);
       }
+      levelCover(sim, x, z, wide * 1.4, full);
       c.ay = sim.arena.heightAt(c.ax, c.az);
       c.py = sim.arena.heightAt(c.px, c.pz);
-      return true;
+      return gave;
     },
   };
   runCut(sim, kit, sim.cues, sim.feel, def, dt);

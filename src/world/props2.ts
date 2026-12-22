@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CutProp, PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
+import { colossusAt } from './colossus';
 import { makeColossus, type Colossus, COLOSSUS_EYE } from './meshy';
 import { modelNow } from './models';
 import { lookFor3 } from './props3';
@@ -657,7 +658,8 @@ function beast(lent: Lent): Look {
 }
 
 /** The flame beast's shape in stone: a titan of rock, dark and faceted, its eyes burning and a glow in the cracks of it.
-    It leans forward to look down at what it's looking at (toward (tx,ty,tz)). */
+    It faces (tx,tz); `h`: how far it's bent over (see colossus.ts). `m` above 0: its hands go round what it's charging,
+    that big, at (nx,ny,nz); below 0: its right arm goes up and down after its fist there. */
 function titan(): Look {
   const g = new THREE.Group();
   const stone = new THREE.MeshLambertMaterial({ color: '#7a6c5e', emissive: '#000000', vertexColors: true, transparent: true });
@@ -698,7 +700,8 @@ function titan(): Look {
   // The colossus modelled whole, once it has loaded: it takes the place of the rough stone (its eye still burns).
   let whole: Colossus | null = null;
   let lastT = -1;
-  let handsIn = 0;
+  let leftIn = 0;
+  let rightIn = 0;
   const orb = new THREE.Vector3();
   const side = new THREE.Vector3();
   const handL = new THREE.Vector3();
@@ -723,11 +726,10 @@ function titan(): Look {
       const dz = pr.tz - pr.z;
       const flat = Math.hypot(dx, dz);
       const yaw = flat > 1e-2 ? Math.atan2(dx, dz) : cut.yaw;
-      const lean = flat > 1e-2 ? Math.max(0, Math.min(0.7, Math.atan2(pr.y + pr.r * 0.8 - pr.ty, flat) - 0.25)) : 0;
       body.position.set(pr.x, pr.y, pr.z);
-      body.rotation.set(lean + 0.015 * Math.sin(t * 1.3), yaw, 0, 'YXZ');
+      // (The rough stone can only lean; the figure itself bends.)
+      body.rotation.set(whole ? 0 : pr.h * 0.4, yaw, 0, 'YXZ');
       body.scale.setScalar(pr.r);
-      hinge.rotation.x = 0.7 * pr.h;
       stone.emissive.set(pr.color).multiplyScalar(0.03 + 0.015 * Math.sin(t * 3));
       stone.opacity = pr.a;
       glowMat.color.set(pr.color);
@@ -747,8 +749,10 @@ function titan(): Look {
         // Its hands round what it's charging (`m`: how big that is, at (nx,ny,nz)), one each side of it.
         const dt = lastT < 0 || t < lastT ? 0 : Math.min(0.1, t - lastT);
         lastT = t;
-        const want = pr.m > 0 ? 1 : 0;
-        handsIn = dt === 0 ? want : handsIn + (want - handsIn) * (1 - Math.exp(-dt * 5));
+        const ease = dt === 0 ? 1 : 1 - Math.exp(-dt * 5);
+        leftIn += ((pr.m > 0 ? 1 : 0) - leftIn) * ease;
+        rightIn += ((pr.m !== 0 ? 1 : 0) - rightIn) * ease;
+        whole.bend(pr.h);
         if (pr.m > 0) {
           orb.set(pr.nx, pr.ny, pr.nz);
           side.set(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -759,14 +763,15 @@ function titan(): Look {
           handL.y += Math.sin(a) * rr;
           handR.copy(orb).addScaledVector(side, -Math.cos(a) * rr);
           handR.y -= Math.sin(a) * rr;
-        }
-        whole.reach(handL, handR, sm3(handsIn));
+        } else if (pr.m < 0) handR.set(pr.nx, pr.ny, pr.nz);
+        whole.reach(handL, handR, sm3(leftIn), sm3(rightIn));
         // Its two eyes, small and round, where they are on the model's face.
         const E = COLOSSUS_EYE;
-        eye.position.set(E.x, E.y, E.z);
-        eye2.position.set(-E.x, E.y, E.z);
-        halo.position.set(E.x, E.y, E.z + 0.005);
-        halo2.position.set(-E.x, E.y, E.z + 0.005);
+        const at = colossusAt(pr.h, E.y, E.z);
+        eye.position.set(E.x, at.y, at.z);
+        eye2.position.set(-E.x, at.y, at.z);
+        halo.position.set(E.x, at.y, at.z + 0.005);
+        halo2.position.set(-E.x, at.y, at.z + 0.005);
         const er = 0.009 * (0.35 + 0.65 * open);
         eye.scale.set(er, er, er * 0.7);
         eye2.scale.copy(eye.scale);

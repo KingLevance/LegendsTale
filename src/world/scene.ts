@@ -1030,9 +1030,11 @@ export class WorldScene {
         P[n * 3 + 1] = grid.h[n];
         // Burnt where it was dug (and a little way out over the lip), and where it's been dug before.
         const k = Math.hypot(grid.x0 + i * grid.cell - d.x, grid.z0 + j * grid.cell - d.z) / d.r;
-        const moved = Math.min(1, Math.abs(h0[n] - grid.h[n]) / 0.5);
-        const burn = (land.burn[n] = Math.max(land.burn[n], moved * (1 - smooth01((k - 0.85) / 0.5))));
-        const shade = 0.82 * burn;
+        // (Bare earth right over the thrown-up lip, its edge ragged, so the hole stands out from the grass round it.)
+        const moved = Math.min(1, Math.abs(h0[n] - grid.h[n]) / 0.15);
+        const ragged = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
+        const burn = (land.burn[n] = Math.max(land.burn[n], moved * (1 - smooth01((k - 1.1 - 0.12 * (ragged - Math.floor(ragged))) / 0.3))));
+        const shade = 0.94 * burn;
         C[n * 3] = land.base[n * 3] * (1 - shade) + land.burnt.r * shade;
         C[n * 3 + 1] = land.base[n * 3 + 1] * (1 - shade) + land.burnt.g * shade;
         C[n * 3 + 2] = land.base[n * 3 + 2] * (1 - shade) + land.burnt.b * shade;
