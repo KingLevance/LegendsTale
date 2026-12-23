@@ -4,11 +4,11 @@
    upright facing a heading, or stands on its base turned to the camera. Added as light (or, for smoke, laid over), so
    a burst of them reads as one great flare. A pool of cards, reused, and drawn all together: every card showing the
    same sheet goes to the phone in one go, however many there are. */
-import { decode as decodeJpeg } from 'jpeg-js';
 import * as THREE from 'three';
 import { FX_ATLAS_JPEG, FX_BOOM, FX_HIT, FX_TILE } from './fxAtlas';
 import { FX2_ATLAS_JPEG, FX2_COLS, FX2_ROWS, FX2_TILE, FX_BLAST, FX_FIRE } from './fxAtlas2';
 import { FX3_ATLAS_JPEG, FX3_TILE } from './fxAtlas3';
+import { decodeJpeg } from './jpeg';
 
 export type FxTile = keyof typeof FX_TILE | keyof typeof FX2_TILE | keyof typeof FX3_TILE;
 export type Flipbook = 'hit' | 'boom' | 'blast' | 'fire';
@@ -45,10 +45,10 @@ function texture(key: string, jpeg: string): THREE.DataTexture {
   let h = 1;
   let data: Uint8Array = new Uint8Array([0, 0, 0, 255]);
   try {
-    const img = decodeJpeg(fromBase64(jpeg), { useTArray: true, formatAsRGBA: true });
+    const img = decodeJpeg(fromBase64(jpeg));
     w = img.width;
     h = img.height;
-    data = img.data as Uint8Array;
+    data = img.data;
   } catch {
     // (No texture: the cards are dark, added as light, which is to say not seen.)
   }

@@ -3,10 +3,10 @@
    decoded here in JavaScript, because a phone's 3D view has no image decoder. Each model loads once and is shared. */
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
-import { decode as decodeJpeg } from 'jpeg-js';
 import { Platform } from 'react-native';
 import * as THREE from 'three';
 import { GLTF, GLTFLoader, GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
+import { unpack, type Picture } from './jpeg';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 export const MODEL_FILES = {
@@ -76,6 +76,27 @@ if (typeof g.TextDecoder === 'undefined') {
   };
 }
 
+/** How many loads somebody is waiting for, with a loading screen up. When there are none, whatever is still coming in (the
+    great summons) is coming in behind the game. */
+let awaited = 0;
+
+/** Unpack a picture without holding up the screen: a slice of it at a time, and behind the game only a sliver, once a
+    frame. */
+async function unpacked(jpeg: Uint8Array): Promise<Picture> {
+  const now = () => (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
+  const work = unpack(jpeg);
+  let since = now();
+  // (Begun quietly, it stays so: it isn't what a loading screen that has come up since is waiting for.)
+  const quiet = !awaited;
+  for (;;) {
+    const r = work.next();
+    if (r.done) return r.value;
+    if (now() - since < (quiet ? 3 : 30)) continue;
+    await new Promise<void>((go) => (quiet ? requestAnimationFrame(() => go()) : setTimeout(go, 0)));
+    since = now();
+  }
+}
+
 /** Decodes a model's JPEG texture into raw pixels the GPU takes as they are. */
 function jpegTextures(parser: GLTFParser) {
   return {
@@ -85,9 +106,9 @@ function jpegTextures(parser: GLTFParser) {
       const def = json.textures[index];
       const img = def.source !== undefined ? json.images[def.source] : undefined;
       if (!img || img.bufferView === undefined || img.mimeType !== 'image/jpeg') return null;
-      return parser.getDependency('bufferView', img.bufferView).then((buf: ArrayBuffer) => {
-        const raw = decodeJpeg(new Uint8Array(buf), { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 256 });
-        const tex = new THREE.DataTexture(raw.data as Uint8Array, raw.width, raw.height, THREE.RGBAFormat);
+      return parser.getDependency('bufferView', img.bufferView).then(async (buf: ArrayBuffer) => {
+        const raw = await unpacked(new Uint8Array(buf));
+        const tex = new THREE.DataTexture(raw.data, raw.width, raw.height, THREE.RGBAFormat);
         tex.flipY = false; // glTF's texture coordinates start at the image's top row, as the decoded rows do
         tex.colorSpace = THREE.SRGBColorSpace;
         // Smooth sampling (and smaller copies for far away), so nothing looks pixelated.
@@ -135,8 +156,9 @@ export function modelNow(name: ModelName): GLTF | null {
   return ready.get(name) ?? null;
 }
 
-/** Load models (a few at a time); resolves when all have finished or failed. */
-export async function preloadModels(names: ModelName[], onProgress?: (done: number, total: number) => void): Promise<void> {
+/** Load models (a few at a time); resolves when all have finished or failed. (`quietly`: behind the game, one at a time,
+    taking care not to be noticed.) */
+export async function preloadModels(names: ModelName[], onProgress?: (done: number, total: number) => void, quietly = false): Promise<void> {
   const list = [...new Set(names)];
   const total = list.length;
   let done = 0;
@@ -147,5 +169,8 @@ export async function preloadModels(names: ModelName[], onProgress?: (done: numb
     onProgress?.(++done, total);
     return next();
   };
+  if (quietly) return next();
+  awaited++;
   await Promise.all([next(), next(), next()]);
+  awaited--;
 }
