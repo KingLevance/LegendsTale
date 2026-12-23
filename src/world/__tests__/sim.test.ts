@@ -567,7 +567,12 @@ describe('travel by portal', () => {
     const sim = makeHubSim(stats);
     expect(sim.gate?.sky).toBe(false);
     expect(depart(sim)).toBe(true);
-    const events = run(sim, makeInput(), PULL_TIME + 0.2);
+    const events: SimEvent[] = [];
+    for (let t = 0; t < PULL_TIME + 0.2; t += 1 / 30) {
+      events.push(...step(sim, makeInput(), stats, loadout, 1 / 30));
+      // (Never down through the paving on the way.)
+      expect(sim.player.y).toBeGreaterThanOrEqual(sim.arena.heightAt(sim.player.x, sim.player.z) - 1e-6);
+    }
     expect(events).toContainEqual({ type: 'departed' });
     const g = sim.gate!;
     expect(Math.hypot(sim.player.x - g.x, sim.player.z - g.z)).toBeLessThan(0.5);

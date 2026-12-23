@@ -3542,7 +3542,9 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
       const hz = g.z - tr.z0;
       p.x = tr.x0 + hx * k + Math.cos(a) * spiral * Math.min(1, k * 4);
       p.z = tr.z0 + hz * k + Math.sin(a) * spiral * Math.min(1, k * 4);
-      p.y = (g.y - 0.9) * Math.sqrt(k);
+      // (Up from the ground you stood on: Magacia's isn't at nought.)
+      const ground = arena.heightAt(tr.x0, tr.z0);
+      p.y = Math.max(arena.heightAt(p.x, p.z), ground + (g.y - 0.9 - ground) * Math.sqrt(k));
       p.yaw = Math.atan2(hx, hz) + k * k * Math.PI * 6;
       p.onGround = false;
       if (tr.t >= PULL_TIME && tr.t - dt < PULL_TIME) {
