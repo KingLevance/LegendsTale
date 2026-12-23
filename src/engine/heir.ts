@@ -40,7 +40,8 @@ export interface Heir {
 export const HEIR: Record<Path, Heir> = {
   overthrow: {
     before: [
-      ['venn', 'They’ve brought the cart in. Vale and Speaker Rime are in the cellar till somebody decides what to do with them. There was one bag between them, and neither of them will say whose it is.'],
+      ['venn', 'The Arbiter’s handed in her seal and gone home. She said there wasn’t a form for this. I didn’t know what to do with it, so I’ve put it in the lunch cupboard.'],
+      ['venn', 'And they’ve brought the cart in. Vale and Speaker Rime are in the cellar till somebody decides what to do with them. There was one bag between them, and neither of them will say whose it is.'],
       ['venn', 'There’s an order in it, in that old handwriting, and it isn’t one I’ve ever copied. “I shall want somebody to take my place soon. There are two of you I’d have, and it will go to whichever chooses the next war.”'],
       ['venn', 'And then there’s this. Somebody had already chosen. It’s all in capitals, so I can’t tell you whose writing it is. Would you read it? I only got as far as the number.'],
     ],
@@ -69,8 +70,9 @@ export const HEIR: Record<Path, Heir> = {
       ['you', 'You cried at the funeral. We thought you’d only been told to break the news.'],
       ['rime', 'I did cry. I’d named most of them. But somebody had to choose a village, and I thought it would be kinder coming from a person who knew them.'],
       ['rime', 'You mustn’t feel you have to do this, you know. It’s a lot, the first time. If it’s too much for you, just say, and we’ll use mine. I never mind.'],
-      ['you', 'Which four villages?'],
-      ['rime', 'Now, I haven’t told anybody that, and I’m not going to start with you. So, will you be choosing one, dear, or shall I?'],
+      ['you', 'Which four villages? I could stop you, you know. Right now.'],
+      ['rime', 'You could, dear. Then he’d know what you’re really here for, and he’d find somebody else by the spring. And you’d never get near him.'],
+      ['rime', 'I shan’t say anything about it. I’m sure you mean well. So, will you be choosing one, or shall I?'],
     ],
     note: { title: 'You, or Speaker Rime', text: 'Whoever gives the orders wants somebody to take their place, and it’s you or Speaker Rime. She planned Eskerfell, and Hollin, and she’s got four more villages ready that nobody could warn. If you don’t choose the next war, hers is the one they’ll use, and she’ll be the one who’s sent for.' },
   },
