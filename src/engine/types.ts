@@ -1,6 +1,6 @@
 /* Every type the game rules use. The engine is plain TypeScript with no React Native imports, so it runs under Jest
    as-is and the real-time world (src/world) can report what happens to it as Actions. */
-import type { Story } from './story';
+import type { Path, Story } from './story';
 
 
 export type School = 'fire' | 'frost' | 'storm';
@@ -315,6 +315,9 @@ export interface Payout {
   missed?: boolean;
   /** You've been to Drakmoor Gate, and know. */
   revealed?: boolean;
+  /** Hollin's burned, or hasn't; and the Sundering's settled: on which road. */
+  caused?: Path;
+  settled?: Path;
   /** How it was fought and the grade it earned (missing from older saves), and whether that's your best there yet. */
   report?: BattleReport;
   grade?: Grade;
@@ -343,6 +346,9 @@ export type Action =
   | { type: 'foundScroll'; id: SpellId }
   /** What Mr. Sallow had under the counter. */
   | { type: 'rubbing' }
+  /** Told Perrin, at the fountain; and had whatever it is Venn's got for you. */
+  | { type: 'choose'; path: Path }
+  | { type: 'heard' }
   | { type: 'equipStaff'; id: StaffId }
   | { type: 'equipOutfit'; id: OutfitId }
   | { type: 'useSet'; n: number }

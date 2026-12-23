@@ -49,7 +49,7 @@ export interface SiegeKit {
   open(): { x: number; z: number };
   bag(x: number, z: number): void;
   /** Everybody left stops fighting, and stands round this. */
-  surround(s: Siege): void;
+  surround(s: { x: number; z: number }): void;
   /** So many of them step out of the ring at you. */
   call(n: number): void;
   called(): number;

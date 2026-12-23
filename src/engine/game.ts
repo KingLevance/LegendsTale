@@ -1,6 +1,6 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
-import { GATE, RISING, sallowScroll, sallowWaiting, storyOf } from './story';
+import { CAUSE, CHOICE, choosing, GATE, isCause, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, OUTFITS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
@@ -108,6 +108,13 @@ export function contractLock(hero: Hero, c: ContractDef): string | null {
   if (hero.licensed === false) return 'Needs a Mage License';
   // (A war that hasn't started: it goes up on the board after you've read about it.)
   if (c.id === 'sundering' && !hero.story?.revealed && !hero.completed[c.id]) return 'Not posted yet';
+  const s = storyOf(hero);
+  if (c.id === SUNDERING && s.revealed && !s.settled) {
+    if (!s.choice) return 'Perrin is waiting for your answer, by the fountain';
+    if (!s.caused) return 'Go to Hollin first';
+    return null;
+  }
+  if (isCause(c.id)) return s.choice && s.heard && !s.caused && CAUSE[s.choice] === c.id ? null : 'Nobody’s told you about it yet';
   if (c.hunt) return huntOpen(hero, c.id) ? null : 'Nobody’s told you about it yet';
   if (OPEN_CONTRACTS) return null;
   if (rankOf(hero.renown) < c.rank) return `Requires the rank of ${RANKS[c.rank].name}`;
@@ -187,7 +194,10 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
   const renown = Math.round(c.renown * share * repeat) + kills * c.tier;
   const xp = Math.round(c.xp * share) + kills * 4 * c.tier;
   // (The Concord's share comes from the employer, on top: it never shows as something taken from you.)
-  const tithe = Math.round(c.pay * share * TITHE);
+  // (With nobody left to take it, their share's yours.)
+  const s = storyOf(state.hero);
+  const free = !!s.settled && s.choice === 'overthrow';
+  const tithe = free ? 0 : Math.round(c.pay * share * TITHE);
   let hero: Hero = { ...state.hero, tithed: (state.hero.tithed ?? 0) + tithe, gold: state.hero.gold + gold, renown: state.hero.renown + renown, xp: state.hero.xp + xp, kills: state.hero.kills + kills };
   const rankBefore = rankOf(state.hero.renown);
   let levelsGained = 0;
@@ -237,11 +247,14 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
 
 /** What a contract with Perrin Rook on it adds to the story. A clue takes a win, and hearing them out: for a foe, that's
     beating them. */
-function tell(hero: Hero, contract: string, victory: boolean, rival?: 'beaten' | 'beside' | 'met', read = false): { hero: Hero; note: Pick<Payout, 'clue' | 'missed' | 'revealed'> } {
+function tell(hero: Hero, contract: string, victory: boolean, rival?: 'beaten' | 'beside' | 'met', read = false): { hero: Hero; note: Pick<Payout, 'clue' | 'missed' | 'revealed' | 'caused' | 'settled'> } {
   if (contract === GATE && rival && !hero.story?.revealed) {
     if (!victory || !read) return { hero, note: { missed: true } };
     return { hero: { ...hero, story: { ...storyOf(hero), revealed: true, last: contract } }, note: { revealed: true } };
   }
+  const at = storyOf(hero);
+  if (at.choice && contract === CAUSE[at.choice] && !at.caused) return victory && rival ? { hero: { ...hero, story: { ...at, caused: true } }, note: { caused: at.choice } } : { hero, note: {} };
+  if (at.choice && contract === SUNDERING && !at.settled) return victory && rival === 'beaten' ? { hero: { ...hero, gold: hero.gold + SETTLED_GOLD, story: { ...at, settled: true, beaten: at.beaten + 1 } }, note: { settled: at.choice } } : { hero, note: {} };
   if (!rival || !RISING[contract]) return { hero, note: {} };
   const s = storyOf(hero);
   const fresh = !s.clues.includes(contract);
@@ -271,6 +284,15 @@ export function reduce(state: GameState, action: Action): GameState {
       const id = sallowScroll(hero);
       const has = { ...hero, story: { ...storyOf(hero), rubbing: true } };
       return withLog({ ...state, hero: id ? learn(has, id) : has }, `Mr. Sallow gave you a rubbing${id ? `, and a scroll: ${SPELLS[id].name}` : ''}.`);
+    }
+    case 'choose':
+      // (Once, and for good.)
+      if (!choosing(hero)) return state;
+      return withLog({ ...state, hero: { ...hero, story: { ...storyOf(hero), choice: action.path } } }, action.path === 'overthrow' ? 'You told Perrin you’re going to bring the Concord down.' : 'You told Perrin you’re going to keep the Concord standing.');
+    case 'heard': {
+      if (!vennWaiting(hero)) return state;
+      const s = storyOf(hero);
+      return { ...state, hero: { ...hero, story: s.heard ? { ...s, founder: true } : { ...s, heard: true } } };
     }
     case 'equipStaff':
       return hero.staffs.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, staff: action.id } } } : state;
@@ -306,6 +328,8 @@ export function reduce(state: GameState, action: Action): GameState {
       const lines = [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
       if (payout.drop) lines.push(`Found in the spoils: ${payout.drop}.`);
       if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);
+      if (payout.caused) lines.push(payout.caused === 'overthrow' ? 'Hollin’s safe. The clans are marching anyway.' : 'Hollin’s burned, and the clans think Aurelia did it.');
+      if (payout.settled) lines.push(`${CHOICE[payout.settled].settled.title}: +${SETTLED_GOLD} gold.`);
       if (payout.revealed) lines.push('You know what the Concord is now.');
       if (payout.clue) lines.push(`Something doesn’t add up: ${RISING[payout.clue].clue.title}.`);
       return withLog({ ...state, hero: quests.hero, outings: state.outings + 1, lastPayout: payout }, ...lines);

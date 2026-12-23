@@ -2,6 +2,7 @@
    data, shared by the simulation (collisions, where things stand) and the scene (which draws them). */
 import { rng } from '../engine/rng';
 import { EXAM } from '../engine/content';
+import { isCause } from '../engine/story';
 import { ELEMENTS, MAGIC } from '../engine/schools';
 import type { Biome, ContractDef, Element } from '../engine/types';
 import { atHour, Coat, GROW, grown, HALLS, lineDist, PIECES, Place, placeFor, PLAZA } from './places';
@@ -105,6 +106,8 @@ export interface Station {
 export const whoAt = (s: Pick<Station, 'id' | 'school'>): Element | 'orla' | 'bim' | 'venn' | null => s.school ?? (s.id === 'staffs' ? 'orla' : s.id === 'robes' ? 'bim' : s.id === 'contracts' ? 'venn' : null);
 
 export interface Arena {
+  /** After dark (see art.ts). */
+  night?: boolean;
   kind: 'hub' | 'battle';
   biome: Biome | 'city';
   /** The world runs from -halfX..halfX and -halfZ..halfZ. */
@@ -647,5 +650,5 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
     const z = (r() - 0.5) * (halfZ * 2 - 8);
     if (!built(x, z, 0.5) && free(x, z, 8.5)) cover(kinds[Math.floor(r() * kinds.length)], x, z);
   }
-  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, place: place ?? undefined, contract: contract.like ?? contract.id, obstacles, spawns, points, stations: [] };
+  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, place: place ?? undefined, contract: contract.like ?? contract.id, night: isCause(contract.id), obstacles, spawns, points, stations: [] };
 }

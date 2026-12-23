@@ -11,6 +11,7 @@ import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Inventory, Trial } from '../components/Inventory';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, STAFFS } from '../engine/content';
+import { CAUSE } from '../engine/story';
 import { MAGIC } from '../engine/schools';
 import { resonanceOf, robeColorOf, seenAs } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
@@ -85,7 +86,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     return { ...state, hero: { ...hero, loadout: { ...hero.loadout, ...trial }, appearance: trial.outfit && hero.appearance ? { ...hero.appearance, outfit: null } : hero.appearance } };
   }, [state, trial]);
   const { staff, outfit } = dressed.hero.loadout;
-  const robe = robeColorOf(dressed.hero);
+  // (One errand comes with a coat.)
+  const robe = contract?.id === CAUSE.uphold ? NATIONS.aurelia.color : robeColorOf(dressed.hero);
   const resonance = resonanceOf(dressed.hero);
   const saved = dressed.hero.appearance;
   const appearance = useMemo(() => seenAs({ appearance: saved, loadout: { staff, outfit, spells: [] } }), [saved, staff, outfit]);
@@ -129,9 +131,9 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     setTimeout(() => setHeld((h) => (h === id ? null : h)), wait);
     Animated.timing(veil, { toValue: 0, duration: 450, delay: wait, useNativeDriver: NATIVE }).start(({ finished }) => finished && setCover(null));
   };
-  const accept = (c: ContractDef) => {
+  const accept = (c: ContractDef, other = false) => {
     // (A battle of its own every time, even one you walked out of and took again.)
-    const next: Mode = { kind: 'battle', contract: c.id, seed: (state.seed + state.outings * 7919 + c.tier * 101 + Math.floor(Math.random() * 1e6)) % 2147483647 };
+    const next: Mode = { kind: 'battle', contract: c.id, seed: (state.seed + state.outings * 7919 + c.tier * 101 + Math.floor(Math.random() * 1e6)) % 2147483647, other };
     setPanel(null);
     // Into the guild's portal (it pulls you in), then out of one over the fight.
     const pulled = runtime.depart(() => {
@@ -248,7 +250,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
         />
       )}
       {notes && <NotebookPanel hero={state.hero} dispatch={dispatch} onAccept={mode.kind === 'hub' ? (c) => (setNotes(false), accept(c)) : undefined} onClose={() => setNotes(false)} />}
-      {panel?.id === 'rook' && <RookPanel hero={state.hero} onDone={() => setPanel(null)} />}
+      {panel?.id === 'rook' && <RookPanel hero={state.hero} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel && panel.id !== 'rook' && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} />}
       {leaving && !passed && <SkipPanel first={world.first} onStay={() => setLeaving(false)} onLeave={leaveExam} />}
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}

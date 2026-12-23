@@ -3,8 +3,10 @@
 import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
 import { battleStats, BattleStats, rankOf, scrollFor } from '../engine/game';
 import { siegeLabel } from './siege';
+import { causeLabel } from './cause';
+import { sunderLabel } from './sunder';
 import { waiting } from '../engine/quests';
-import { rivalFor } from '../engine/story';
+import { choosing, rivalFor, storyOf, vennWaiting } from '../engine/story';
 import type { Action, Element, GameState, Loadout, SpellId } from '../engine/types';
 import type { Station } from './arena';
 import { CHARGE_FULL } from './arms2';
@@ -14,10 +16,10 @@ import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
 import { huntView } from './hunt';
-import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeSchoolSim, setLock, Sim, specialFor, step, Unit } from './sim';
+import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeSchoolSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
-export type Mode = { kind: 'hub'; from?: Element } | { kind: 'school'; school: Element } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number };
+export type Mode = { kind: 'hub'; from?: Element } | { kind: 'school'; school: Element } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean };
 
 /** What the HUD shows, read a few times a second. */
 /** Whether the frame-rate readout is showing: tap the health panel in battle to bring it up or put it away. */
@@ -89,6 +91,8 @@ export interface HudSnapshot {
   rival: RivalView | null;
   /** The siege, once it's turned: what to say over the fight; and whether the courier's papers are in your hands. */
   siege: { label: string | null; reading: boolean } | null;
+  /** The last of the Sundering: how far you've pushed it (0 to 1). */
+  clash: number | null;
   /** The spell just read off a scroll, for as long as the news of it shows. */
   scroll: SpellId | null;
   cut: { key: number; name: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
@@ -156,6 +160,8 @@ export class WorldRuntime {
   private turning = 0;
   /** Something the camera is to come round to, and for how much longer. */
   private watch: { x: number; z: number; time: number } | null = null;
+  /** You've told Perrin what you're going to do: they don't hang about. */
+  private told = false;
   /** Called once you're through Magacia's portal. */
   private onDeparted: (() => void) | null = null;
 
@@ -168,7 +174,7 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, true, mode.from) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed), scrollFor(state.hero, mode.contract, mode.seed));
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, !storyOf(state.hero).choice, mode.from) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed));
     this.turnUp();
     // Out of a school's door, looking across the plaza.
     if (mode.kind === 'hub' && mode.from) {
@@ -232,7 +238,8 @@ export class WorldRuntime {
     const before = this.loadout;
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
-    this.sim.marks = this.sim.battle ? undefined : waiting(state.hero, rankOf(state.hero.renown));
+    this.sim.marks = this.sim.battle ? undefined : { ...waiting(state.hero, rankOf(state.hero.renown)), ...(vennWaiting(state.hero) && { venn: 'step' }), ...(choosing(state.hero) && { rook: 'step' }) };
+    this.told = !!storyOf(state.hero).choice;
     this.turnUp();
     if (this.posing && before !== this.loadout) this.showOff(before);
   }
@@ -416,6 +423,7 @@ export class WorldRuntime {
       clampCamera(i);
       return;
     }
+    if (this.told) rookLeaves(this.sim);
     if (i.spin) {
       this.spin(i.spin);
       i.spin = 0;
@@ -516,6 +524,7 @@ export class WorldRuntime {
   }
 
   hud(): HudSnapshot {
+    const foes = () => this.sim.units.reduce((n, u) => n + (u.team === 1 && !u.rook && u.state !== 'dead' ? 1 : 0), 0);
     const { player: p, battle: b } = this.sim;
     // (In steps, so the display is only redrawn when something on it has changed.)
     const steps = (x: number) => Math.round(x * 25) / 25;
@@ -540,7 +549,7 @@ export class WorldRuntime {
       perf: perfShown ? `${this.perf.fps} fps · battle ${this.perf.sim.toFixed(1)} · scene ${this.perf.scene.toFixed(1)} · draw ${this.perf.draw.toFixed(1)} · gpu ${this.perf.gpu.toFixed(1)} ms · detail ${4 - this.perf.quality}/4${this.perf.stalls ? `\nstalls ${this.perf.stalls}` : ''}` : null,
       down: p.down,
       lives: p.lives,
-      tickets: b && b.contract.kind === 'front' ? [b.tickets[0], b.tickets[1]] : null,
+      tickets: b && b.contract.kind === 'front' && !b.sunder ? [b.tickets[0], b.tickets[1]] : null,
       reserves: b?.contract.reserves ?? 0,
       points: b ? b.points.map((pt) => ({ owner: pt.owner, progress: steps(pt.progress) })) : [],
       wave: b?.wave ?? 0,
@@ -563,7 +572,8 @@ export class WorldRuntime {
       exam: b?.exam ? examView(b.exam) : null,
       scroll: b?.scroll?.is === 'read' && this.sim.time - b.scroll.at < 5 ? b.scroll.id : null,
       rival: b?.rival && !b.result ? rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null) : b?.hunt ? huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element]) : null,
-      siege: ((s) => (s && !b?.result ? { label: siegeLabel(s, this.sim.units.reduce((n, u) => n + (u.team === 1 && !u.rook && u.state !== 'dead' ? 1 : 0), 0)), reading: s.stage === 'reading' && !s.read } : null))(b?.siege),
+      siege: ((s) => (b?.cause ? { label: causeLabel(b.cause), reading: false } : s?.turned || (s && !b?.result) ? { label: siegeLabel(s, foes()), reading: s.stage === 'reading' && !s.read } : b?.sunder ? { label: sunderLabel(b.sunder, foes()), reading: false } : null))(b?.siege),
+      clash: b?.sunder?.clash ? Math.round(b.sunder.clash.k * 50) / 50 : null,
       cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }

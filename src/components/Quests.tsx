@@ -2,9 +2,10 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, OUTFITS, RANKS, STAFFS } from '../engine/content';
-import { rankOf } from '../engine/game';
+import { contractLock, rankOf } from '../engine/game';
 import { nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
+import { storyGoal, storyOf } from '../engine/story';
 import type { Action, ContractDef, Hero } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, WEAPON_ICON } from '../ui/icons';
@@ -86,11 +87,26 @@ export function QuestTalk({ hero, quest, step, offer, onDone, onClose }: { hero:
 /** Every quest there is: what's under way, what's been finished, and who has something to ask. */
 export function QuestLog({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void }) {
   const active = underWay(hero);
+  const main = storyGoal(hero);
   const rank = rankOf(hero.renown);
   const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0).sort((a, b) => a.rank - b.rank);
   const done = QUEST_LIST.filter((q) => questDone(hero, q.id));
   return (
     <>
+      {main && (
+        <View style={[styles.card, { borderColor: '#b79cff' }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={[styles.dot, { backgroundColor: '#b79cff' }]} />
+            <Text style={[styles.name, { flex: 1 }]}>{main.title}</Text>
+            {main.contract && onAccept && !contractLock(hero, CONTRACT_BY_ID[main.contract]) && (
+              <Pressable onPress={() => onAccept(CONTRACT_BY_ID[main.contract!])} style={styles.btn} accessibilityRole="button" accessibilityLabel={`Set out for ${CONTRACT_BY_ID[main.contract].name}`}>
+                <Text style={styles.btnText}>Set out</Text>
+              </Pressable>
+            )}
+          </View>
+          <Text style={styles.now}>◆ {main.goal}</Text>
+        </View>
+      )}
       {active.map((q) => {
         const n = stepsDone(hero, q.id);
         const step = nextStep(hero, q.id)!;
@@ -148,7 +164,16 @@ export function QuestLog({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (
 
 /** The one being followed, on the screen in Magacia: what to do next. */
 export function Tracker({ hero, onPress }: { hero: Hero; onPress: () => void }) {
+  const main = storyGoal(hero);
   const q = underWay(hero)[0];
+  // (The story, once it's asking something of you; or whichever quest you're following.)
+  if (main && (!q || storyOf(hero).revealed))
+    return (
+      <Pressable onPress={onPress} style={[styles.tracker, { borderLeftColor: '#b79cff' }]} accessibilityRole="button" accessibilityLabel={`${main.title}: ${main.goal}`}>
+        <Text style={styles.trackName}>{main.title}</Text>
+        <Text style={styles.trackGoal}>{main.goal}</Text>
+      </Pressable>
+    );
   if (!q) return null;
   return (
     <Pressable onPress={onPress} style={[styles.tracker, { borderLeftColor: ELEMENT_COLOR[q.id] }]} accessibilityRole="button" accessibilityLabel={`${q.name}: ${nextStep(hero, q.id)!.goal}`}>

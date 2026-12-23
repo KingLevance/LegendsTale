@@ -200,11 +200,18 @@ export const CONTRACTS: ContractDef[] = [
   c({ id: 'sundering', name: 'The Sundering', description: 'The last front of the war, and the fee to match. Only a Magus need apply.', kind: 'front', tier: 5, rank: 4, employer: 'aurelia', enemy: 'frostmark', biome: 'desert', allies: 15, enemies: 17, reserves: 120, difficulty: 5.2, pay: 3600, renown: 1500, xp: 2000 }),
 ];
 
+/** Hollin, the night the Sundering's given its cause (see CAUSE in story.ts): one or the other of them, once the choice is
+    made. They aren't for hire: they're only on the board for whoever's been told. */
+export const CAUSES: ContractDef[] = [
+  c({ id: 'cause', name: 'A Fire at Hollin', description: 'Tonight, at the foot of Frostmark Pass, Concord mages in Aurelian coats are going to burn a village and let Aurelia take the blame. Nobody’s paying you for this one.', kind: 'raid', tier: 4, rank: 0, employer: 'frostmark', enemy: 'aurelia', biome: 'snow', like: 'pass', allies: 5, enemies: 8, reserves: 3, difficulty: 2.8, pay: 0, renown: 700, xp: 900 }),
+  c({ id: 'errand', name: 'An Errand at Hollin', description: 'The Arbiter needs a village burned, and Aurelia blamed for it. A coat will be provided.', kind: 'raid', tier: 4, rank: 0, employer: 'aurelia', enemy: 'frostmark', biome: 'snow', like: 'pass', allies: 5, enemies: 8, reserves: 3, difficulty: 2.8, pay: 1600, renown: 700, xp: 900 }),
+];
+
 /** The exam for a Mage License, held in the Concord's own ring (see world/exam.ts). It isn't on the board with the rest:
     nobody hires you for it, and it pays nothing but the license. */
 export const EXAM = c({ id: 'exam', name: 'The License Exam', description: 'Learn the ropes with Guildmaster Venn, then spar with the other candidate, Perrin Rook.', kind: 'raid', tier: 1, rank: 0, employer: 'aurelia', biome: 'plains', allies: 0, enemies: 0, reserves: 1, difficulty: 1, pay: 0, renown: 0, xp: 0 });
 
-export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries([...CONTRACTS, ...HUNTS, EXAM].map((x) => [x.id, x]));
+export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries([...CONTRACTS, ...HUNTS, ...CAUSES, EXAM].map((x) => [x.id, x]));
 
 /** The Concord's share of every contract, paid on top of the fee by whoever does the hiring. */
 export const TITHE = 0.15;

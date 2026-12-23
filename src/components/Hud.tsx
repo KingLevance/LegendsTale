@@ -171,7 +171,7 @@ export function ExamHud({ hud, exam, onHurry, onSkip }: { hud: HudSnapshot; exam
 }
 
 /** Perrin Rook on a contract: their health, if it's you they've come for, and what they're saying. */
-function RivalTalk({ rival, onHurry }: { rival: NonNullable<HudSnapshot['rival']>; onHurry: () => void }) {
+function RivalTalk({ rival, clash, onHurry }: { rival: NonNullable<HudSnapshot['rival']>; clash: number | null; onHurry: () => void }) {
   return (
     <View pointerEvents="box-none" style={styles.rivalTalk}>
       {rival.foe !== null && (
@@ -186,6 +186,12 @@ function RivalTalk({ rival, onHurry }: { rival: NonNullable<HudSnapshot['rival']
           <Text style={[styles.sayText, { fontSize: 13, lineHeight: 17 }]}>{rival.text}</Text>
         </Pressable>
       ) : null}
+      {clash !== null && (
+        <View pointerEvents="none" style={styles.clash} accessibilityLabel={`Pushing back: ${Math.round(clash * 100)}%`}>
+          <View style={{ width: `${clash * 100}%`, backgroundColor: '#ffe27a' }} />
+          <View style={{ flex: 1, backgroundColor: '#a47cff' }} />
+        </View>
+      )}
       {rival.hint ? (
         <Text pointerEvents="none" style={styles.warn}>
           {rival.hint}
@@ -272,7 +278,7 @@ export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnaps
             </Text>
           )}
           {hud.scroll && <ScrollCard id={hud.scroll} />}
-          {hud.rival ? <RivalTalk rival={hud.rival} onHurry={onHurry} /> : hud.feed.map((line, i) => (
+          {hud.rival ? <RivalTalk rival={hud.rival} clash={hud.clash} onHurry={onHurry} /> : hud.feed.map((line, i) => (
             <Text key={`${i}${line}`} style={[styles.feed, { opacity: 1 - i * 0.3 }]} numberOfLines={1}>
               {line}
             </Text>
@@ -309,6 +315,7 @@ export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnaps
 }
 
 const styles = StyleSheet.create({
+  clash: { flexDirection: 'row', width: 300, maxWidth: '100%', height: 14, borderRadius: 7, overflow: 'hidden', borderWidth: 2, borderColor: '#fff6e0', marginTop: 4 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
   panel: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, width: 236, gap: 3 },
   name: { color: colors.text, fontWeight: '800', fontSize: 13 },

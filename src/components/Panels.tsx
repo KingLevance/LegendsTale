@@ -3,12 +3,12 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, HUNTS, NATIONS, OUTFITS, RANKS, SPELLS, STAFFS, STIPEND } from '../engine/content';
+import { CAUSES, CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, HUNTS, NATIONS, OUTFITS, RANKS, SPELLS, STAFFS, STIPEND } from '../engine/content';
 import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { huntOpen, stepsDone, wordWith } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
-import { CLUES, GATE, gateReady, NOTES, papers, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, storyOf, vennSays } from '../engine/story';
+import { CAUSED, CHOICE, choosing, CLUES, type Clue, GATE, gateReady, NOTES, papers, type Path, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
@@ -88,7 +88,7 @@ function spellDetail(s: SpellDef, power: number, weapon: string): string {
   return `${s.element === weapon ? '✦ ' : ''}${s.element} · ${what}${extra} · ${s.mana} mana · ${s.cooldown}s`;
 }
 
-export function StationPanel({ station, state, dispatch, onClose, onAccept, onExam }: { station: Station; state: GameState; dispatch: (a: Action) => void; onClose: () => void; onAccept: (c: ContractDef) => void; onExam: () => void }) {
+export function StationPanel({ station, state, dispatch, onClose, onAccept, onExam }: { station: Station; state: GameState; dispatch: (a: Action) => void; onClose: () => void; onAccept: (c: ContractDef, other?: boolean) => void; onExam: () => void }) {
   const { hero } = state;
   const gold = `${hero.gold} gold`;
   const title = station.name;
@@ -158,7 +158,8 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
 
   if (station.school) {
     const school = MAGIC[station.school];
-    const lines = storyOf(hero).revealed ? school.since : school.hello;
+    const { revealed, choice } = storyOf(hero);
+    const lines = choice ? [school.chosen[choice], ...school.since] : revealed ? school.since : school.hello;
     if (station.school === 'shadow' && sallowWaiting(hero)) return <SallowPanel hero={hero} onTake={() => dispatch({ type: 'rubbing' })} />;
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “${lines[hero.spells.length % lines.length]}”`} right={gold} onClose={onClose}>
@@ -181,12 +182,14 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     );
   }
 
+  if (vennWaiting(hero)) return <VennPanel hero={hero} onTake={() => dispatch({ type: 'heard' })} />;
+  const story = storyOf(hero);
   return (
     <Window title={title} icon={badge} subtitle={`${station.keeper}: “${vennSays(hero)}”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} onClose={onClose}>
       <Row icon="📜" name={EXAM.name} detail={hero.licensed === false ? 'Required before any contract' : 'You hold a license · sit it again for practice'} description={EXAM.description}>
         <Btn label={hero.licensed === false ? 'Begin' : 'Practice'} kind={hero.licensed === false ? 'primary' : 'plain'} onPress={onExam} />
       </Row>
-      {[...HUNTS.filter((h) => huntOpen(hero, h.id)).sort((a, b) => (hero.completed[a.id] ?? 0) - (hero.completed[b.id] ?? 0)), ...CONTRACTS].map((c) => {
+      {[...CAUSES.filter((c) => !contractLock(hero, c)), ...HUNTS.filter((h) => huntOpen(hero, h.id)).sort((a, b) => (hero.completed[a.id] ?? 0) - (hero.completed[b.id] ?? 0)), ...CONTRACTS].map((c) => {
         const lock = contractLock(hero, c);
         const wins = hero.completed[c.id] ?? 0;
         const best = hero.grades?.[c.id];
@@ -194,12 +197,13 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
         return (
           <Row
             key={c.id}
-            active={!!c.hunt && !wins}
+            active={(!!c.hunt && !wins) || CAUSES.includes(c) || (c.id === SUNDERING && !lock && !!story.choice && !story.settled)}
             icon={c.hunt ? '👁️' : c.kind === 'front' ? '⚔️' : '🐉'}
             name={`${c.name}  ${'★'.repeat(c.tier)}`}
-            detail={`${c.hunt ? 'Hunt' : c.kind === 'front' ? 'Army front' : 'Raid'} · ${who} · ${c.pay}g · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
-            description={c.id === 'sundering' && storyOf(hero).revealed ? 'This went up this morning. It says Aurelia started it, and it says the Clans started it. You’ve seen the date on the other copy.' : c.description}
+            detail={`${c.hunt ? 'Hunt' : c.kind === 'front' ? 'Army front' : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
+            description={c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
           >
+            {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}
             {lock ? <Text style={styles.locked}>🔒 {lock}</Text> : <Btn label="Accept" kind="primary" onPress={() => onAccept(c)} />}
           </Row>
         );
@@ -302,12 +306,13 @@ export function NotebookPanel({ hero, dispatch, onAccept, onClose }: { hero: Her
 }
 
 function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onClose: () => void }) {
-  const { clues, revealed, rubbing } = storyOf(hero);
+  const { clues, revealed, rubbing, choice, heard, caused, settled, founder } = storyOf(hero);
+  const since: Clue[] = [...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled] : []), ...(caused ? [CAUSED[choice!]] : []), ...(heard ? [CHOICE[choice!].given] : [])];
   const left = CLUES.filter((id) => !clues.includes(id));
   return (
     <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} onClose={onClose}>
       {tabs}
-      {(revealed ? [...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, NOTES.sundering, REVEAL] : []).map((n) => (
+      {(revealed ? [...since, ...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, NOTES.eskerfell, NOTES.courts, NOTES.sundering, REVEAL] : []).map((n) => (
         <View key={n.title} style={styles.note}>
           <Text style={styles.noteTitle}>{n.title}</Text>
           <Text style={styles.noteText}>{n.text}</Text>
@@ -334,16 +339,55 @@ function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onC
 }
 
 /** Perrin, by the fountain. */
-export function RookPanel({ hero, onDone }: { hero: Hero; onDone: () => void }) {
-  const [lines] = useState(() => plazaTalk(hero));
+export function RookPanel({ hero, dispatch, onDone }: { hero: Hero; dispatch: (a: Action) => void; onDone: () => void }) {
+  const [lines, setLines] = useState(() => plazaTalk(hero));
   const [i, setI] = useState(0);
+  // (What you're about to say, till you've said you mean it.)
+  const [path, setPath] = useState<Path | null>(null);
+  const [asked, setAsked] = useState(false);
   const last = i >= lines.length - 1;
+  if (asked && choosing(hero))
+    return (
+      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
+        <View style={[styles.slip, { maxWidth: 560, gap: 10 }]}>
+          <Text style={styles.title}>{path ? CHOICE[path].label : 'What are you going to do?'}</Text>
+          {path ? (
+            <>
+              <Text style={[styles.noteText, { textAlign: 'center', color: colors.text }]}>{CHOICE[path].means} Perrin will take the other side, and you can’t take this back.</Text>
+              <View style={{ flexDirection: 'row', gap: spacing.md }}>
+                <Btn label="Let me think" onPress={() => setPath(null)} />
+                <Btn
+                  label="I’m sure"
+                  kind="primary"
+                  onPress={() => {
+                    setLines(CHOICE[path].reply);
+                    setI(0);
+                    setAsked(false);
+                    dispatch({ type: 'choose', path });
+                  }}
+                />
+              </View>
+            </>
+          ) : (
+            <>
+              {(['overthrow', 'uphold'] as const).map((p) => (
+                <Pressable key={p} onPress={() => setPath(p)} style={styles.choice} accessibilityRole="button" accessibilityLabel={`${CHOICE[p].label}. ${CHOICE[p].means}`}>
+                  <Text style={styles.choiceName}>{CHOICE[p].label}</Text>
+                  <Text style={styles.choiceMeans}>{CHOICE[p].means}</Text>
+                </Pressable>
+              ))}
+              <Btn label="Not yet" onPress={onDone} />
+            </>
+          )}
+        </View>
+      </View>
+    );
   return (
-    <Pressable onPress={() => (last ? onDone() : setI(i + 1))} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`Perrin Rook: ${lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+    <Pressable onPress={() => (!last ? setI(i + 1) : choosing(hero) ? setAsked(true) : onDone())} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`Perrin Rook: ${lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.talk}>
         <Text style={styles.talkWho}>Perrin Rook</Text>
         <Text style={styles.talkText}>{lines[i]}</Text>
-        <Text style={styles.talkMore}>{last ? 'Tap to go' : 'Tap to go on'}</Text>
+        <Text style={styles.talkMore}>{!last ? 'Tap to go on' : choosing(hero) ? 'Tap to answer' : 'Tap to go'}</Text>
       </View>
     </Pressable>
   );
@@ -408,14 +452,42 @@ function SallowPanel({ hero, onTake }: { hero: Hero; onTake: () => void }) {
   );
 }
 
+/** Venn, with something for you, and what it is. */
+function VennPanel({ hero, onTake }: { hero: Hero; onTake: () => void }) {
+  const { lines, given } = vennHas(hero);
+  const [i, setI] = useState(0);
+  if (i >= lines.length)
+    return (
+      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
+        <View style={[styles.slip, styles.license]}>
+          <Text style={styles.licenseOver}>FROM GUILDMASTER VENN</Text>
+          <Text style={[styles.licenseTitle, styles.paperTitle]}>{given.title}</Text>
+          <View style={styles.licenseRule} />
+          <Text style={styles.licenseBody}>{given.text}</Text>
+          <Btn label="Take it" kind="primary" onPress={onTake} />
+        </View>
+      </View>
+    );
+  return (
+    <Pressable onPress={() => setI(i + 1)} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`Guildmaster Venn: ${lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+      <View style={styles.talk}>
+        <Text style={styles.talkWho}>Guildmaster Venn</Text>
+        <Text style={styles.talkText}>{lines[i]}</Text>
+        <Text style={styles.talkMore}>Tap to go on</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => void }) {
   const c = CONTRACT_BY_ID[payout.contract];
+  const told = payout.settled ? CHOICE[payout.settled].settled : payout.caused ? CAUSED[payout.caused] : null;
   return (
     <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.slip}>
         <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
         <Text style={styles.muted}>{c?.name}</Text>
-        <View style={payout.clue || payout.revealed || payout.quests ? styles.beside : styles.stack}>
+        <View style={payout.clue || payout.revealed || payout.quests || told ? styles.beside : styles.stack}>
           <View style={styles.stack}>
             <ReportCard payout={payout} />
             <View style={styles.pay}>
@@ -437,7 +509,17 @@ export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => 
             </View>
           </View>
           {payout.quests && <QuestNews moved={payout.quests} />}
-          {payout.revealed ? (
+          {told ? (
+            <View style={[styles.note, { width: 262, gap: 4 }]}>
+              <Text style={styles.noteTitle}>{told.title}</Text>
+              <Text style={styles.noteText}>{told.text}</Text>
+              {payout.settled && (
+                <Text style={styles.noteText}>
+                  And {num(SETTLED_GOLD)} gold. {CHOICE[payout.settled].paid}
+                </Text>
+              )}
+            </View>
+          ) : payout.revealed ? (
             <View style={[styles.note, { width: 262, gap: 4 }]}>
               <Text style={styles.noteOver}>PAID IN FULL</Text>
               <Text style={styles.noteTitle}>{REVEAL.title}</Text>
@@ -461,6 +543,9 @@ export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => 
 }
 
 const styles = StyleSheet.create({
+  choice: { width: '100%', backgroundColor: colors.surfaceAlt, borderColor: colors.trim, borderWidth: 1.5, borderRadius: radius.md, paddingVertical: 11, paddingHorizontal: 14, gap: 2 },
+  choiceName: { color: colors.trim, fontSize: 16, fontWeight: '900' },
+  choiceMeans: { color: colors.text, fontSize: 13, lineHeight: 18 },
   scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8,6,24,0.62)' },
   window: { flex: 1, alignSelf: 'center', width: '100%', maxWidth: 820, backgroundColor: colors.surface, borderColor: colors.trim, borderWidth: 2, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

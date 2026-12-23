@@ -1,0 +1,131 @@
+/* Act four, on both roads: the answer at the fountain, Hollin, and the Sundering, played by the bot from the drop to the
+   way home. */
+import { describe, expect, it } from '@jest/globals';
+import { CONTRACT_BY_ID } from '../../engine/content';
+import { contractLock, newGame, reduce } from '../../engine/game';
+import { CAUSE, CHOICE, CLUES, HOLLIN, POSTS, plazaTalk, RISING, rivalFor, type Path, type Said, SUNDER, SETTLED_GOLD, storyGoal, storyOf, vennHas, vennWaiting } from '../../engine/story';
+import type { GameState, Hero } from '../../engine/types';
+import { GEAR, play } from './botPlay';
+
+const base = newGame(1, 'Bot', 'fire').hero;
+const asked = { ...base, ...GEAR[5], licensed: true, renown: 9000, story: { clues: [...CLUES], met: 7, beaten: 3, revealed: true } } as Hero;
+const start: GameState = { ...newGame(1, 'Bot', 'fire'), hero: asked };
+const words = (list: Said[]) => list.map((s) => (typeof s === 'string' ? s : s[1]));
+const ROADS: Path[] = ['overthrow', 'uphold'];
+const chosen = (path: Path) => reduce(reduce(start, { type: 'choose', path }), { type: 'heard' });
+const won = (s: GameState, contract: string, rival: 'met' | 'beaten') => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills: 1, loot: 0, rival } });
+
+describe('the choice', () => {
+  it.each(ROADS)('is asked once, and each step waits for the last: %s', (path) => {
+    const lock = (s: GameState, id: string) => contractLock(s.hero, CONTRACT_BY_ID[id]);
+    expect(lock(start, 'sundering')).toContain('fountain');
+    expect(vennWaiting(asked)).toBe(false);
+    let s = reduce(start, { type: 'choose', path });
+    expect(reduce(s, { type: 'choose', path: 'uphold' })).toBe(s);
+    expect(vennHas(s.hero).lines).toBe(CHOICE[path].venn1);
+    expect(lock(s, CAUSE[path])).not.toBeNull();
+    s = reduce(s, { type: 'heard' });
+    expect(vennWaiting(s.hero)).toBe(false);
+    expect(storyGoal(s.hero)!.contract).toBe(CAUSE[path]);
+    expect(lock(s, CAUSE[path])).toBeNull();
+    expect(lock(s, CAUSE[path === 'uphold' ? 'overthrow' : 'uphold'])).not.toBeNull();
+    expect(lock(s, 'sundering')).toContain('Hollin');
+    // (Perrin's stopped turning up for work.)
+    for (const id of Object.keys(RISING)) expect(rivalFor(s.hero, id, 2)).toBeNull();
+    s = won(s, CAUSE[path], 'met');
+    expect(s.lastPayout).toMatchObject({ caused: path });
+    expect(lock(s, CAUSE[path])).not.toBeNull();
+    expect(lock(s, 'sundering')).toBeNull();
+    expect(rivalFor(s.hero, 'sundering', 1)).toMatchObject({ path, side: 'foe' });
+    const gold = s.hero.gold;
+    s = won(s, 'sundering', 'beaten');
+    expect(s.lastPayout).toMatchObject({ settled: path });
+    expect(s.hero.gold).toBeGreaterThanOrEqual(gold + SETTLED_GOLD);
+    // The one letter that isn't in Venn's hand; and then there's nothing more to be told, for now.
+    expect(vennHas(s.hero).lines).toBe(CHOICE[path].venn2);
+    s = reduce(s, { type: 'heard' });
+    expect(storyOf(s.hero)).toMatchObject({ choice: path, settled: true, founder: true });
+    expect(vennWaiting(s.hero)).toBe(false);
+    expect(storyGoal(s.hero)).toBeNull();
+    // Going back for the other road changes nothing.
+    expect(rivalFor(s.hero, 'sundering', 1)).toBeNull();
+    expect(rivalFor(s.hero, 'sundering', 1, true)!.path).not.toBe(path);
+    const again = won(s, 'sundering', 'beaten');
+    expect(again.lastPayout!.settled).toBeUndefined();
+    expect(again.hero.story).toEqual(s.hero.story);
+    expect((again.lastPayout!.tithe ?? 0) > 0).toBe(path === 'uphold');
+    expect(plazaTalk(asked).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Hollin', () => {
+  it.each(ROADS)('plays through: %s', (path) => {
+    const { hero } = chosen(path);
+    const said: string[] = [];
+    let result: unknown;
+    let torches = 0;
+    let least = 5;
+    const r = play(CAUSE[path], hero, 7, rivalFor(hero, CAUSE[path], 7), (sim, t, events) => {
+      const s = sim.battle!.cause!;
+      const v = sim.battle!.rival!;
+      const p = sim.player;
+      expect(s.houses).toHaveLength(5);
+      if (v.line && said[said.length - 1] !== v.line) said.push(v.line);
+      torches = Math.max(torches, s.torches.length);
+      least = Math.min(least, s.houses.filter((h) => !h.lost).length);
+      // (The bot only fights: it's walked to the next house.)
+      const next = s.houses.find((h) => !h.lost);
+      if (path === 'uphold' && next && t % 9 < 2 && !p.travel && p.down === 0 && p.onGround) Object.assign(p, { x: next.o.x + next.o.r + 1.5, z: next.o.z });
+      // (Nor does it know a torch when it sees one.)
+      const torch = s.torches.find((q) => q.u.state !== 'dead')?.u;
+      if (torch && !p.travel && p.down === 0 && p.onGround && Math.hypot(p.x - torch.x, p.z - torch.z) > 12) Object.assign(p, { x: torch.x + 7, z: torch.z });
+      for (const e of events) if (e.type === 'finished') result = e.result;
+    });
+    if (process.env.BOT_REPORT) console.log(path, JSON.stringify({ ...r, torches, least }), said.join(' | '));
+    expect(r.result).toBe('victory');
+    expect(result).toMatchObject({ rival: 'met', victory: true });
+    if (path === 'uphold') expect(least).toBe(0);
+    else expect(torches).toBeGreaterThan(1);
+    for (const k of ['hello', 'end', 'after'] as const) for (const line of words(HOLLIN[path][k])) expect(said).toContain(line);
+  });
+
+  it('is lost if every house is', () => {
+    const { hero } = chosen('overthrow');
+    const r = play('cause', hero, 3, rivalFor(hero, 'cause', 3), (sim) => {
+      for (const h of sim.battle!.cause!.houses.slice(0, 5)) h.lost = true;
+    });
+    expect(r.result).toBe('defeat');
+  });
+});
+
+describe('the Sundering', () => {
+  it.each(ROADS)('plays through: %s', (path) => {
+    const hero = won(chosen(path), CAUSE[path], 'met').hero;
+    const said: string[] = [];
+    const at: Record<string, number> = {};
+    let result: unknown;
+    let n = 0;
+    const over: number[] = [];
+    const r = play('sundering', hero, 5, rivalFor(hero, 'sundering', 5), (sim, t, events) => {
+      const b = sim.battle!;
+      const s = b.sunder!;
+      const p = sim.player;
+      at[s.stage] ??= Math.round(t);
+      const v = b.rival!;
+      if (v.line && said[said.length - 1] !== v.line) said.push(v.line);
+      if (s.stage === 'posts' && !p.travel && p.down === 0 && p.onGround) {
+        const next = s.posts.find((q) => !q.done);
+        if (next && (next.beaten || Math.hypot(p.x - next.x, p.z - next.z) > 14)) Object.assign(p, { x: next.x + (next.beaten ? 1 : 7), z: next.z });
+        over[s.posts.filter((q) => q.done).length] = sim.units.filter((u) => u.team === 0 && u.state !== 'dead').length;
+      }
+      if (s.stage === 'clash' && n++ % 5 === 0) s.tapped = true;
+      for (const e of events) if (e.type === 'finished') result = e.result;
+    });
+    if (process.env.BOT_REPORT) console.log(path, JSON.stringify({ ...r, at, over }), said.join(' | '));
+    expect(r.result).toBe('victory');
+    expect(result).toMatchObject({ rival: 'beaten', victory: true });
+    const all = SUNDER[path];
+    for (const k of ['read', 'arrive', 'yield', 'end'] as const) for (const line of words(all[k])) expect(said).toContain(line);
+    expect(words(POSTS[path].flatMap((q) => q.done)).filter((line) => said.includes(line)).length).toBeGreaterThan(1);
+  });
+});

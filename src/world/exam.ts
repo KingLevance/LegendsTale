@@ -8,15 +8,23 @@ import { SPELLS } from '../engine/content';
 import { beats, card, defineAct, ground, light, on, prop, seg, sound, sparks, st } from './cutaway';
 import { motes, ringOut } from './spells';
 import type { BattleStats } from '../engine/game';
+import type { Voice } from '../engine/story';
 import type { UnitKind } from '../engine/types';
 import type { RookMove } from './rook';
 import type { Sim, Unit } from './sim';
 
-export type Speaker = 'venn' | 'rook' | 'arbiter';
+export type Speaker = 'venn' | Voice;
 export const SPEAKER: Record<Speaker, { name: string; color: string }> = {
   venn: { name: 'Guildmaster Venn', color: '#e9c46a' },
   rook: { name: 'Perrin Rook', color: '#b79cff' },
   arbiter: { name: 'Arbiter Selwyn', color: '#ffd36a' },
+  captain: { name: 'A captain', color: '#ffb3a0' },
+  soldier: { name: 'A soldier', color: '#cfe0ff' },
+  warden: { name: 'Concord Warden', color: '#fff0c4' },
+  villager: { name: 'A villager', color: '#bfe6ff' },
+  raider: { name: 'A raider', color: '#ffb3a0' },
+  vale: { name: 'Chancellor Vale', color: '#ffd36a' },
+  rime: { name: 'Speaker Rime', color: '#9fdcff' },
 };
 type Line = [Speaker, string];
 /** What the screen should light up for you. */

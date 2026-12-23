@@ -141,7 +141,7 @@ const NEUTRAL = new THREE.Color('#f2f2f2');
 /** Which shelf a figure is put away on: its kind and side (and one of its own for a knight of light). */
 /** Whose colours it wears (on your strings or not). */
 const sideOf = (u: Unit): Team => (u.strung ? 1 : u.side ?? u.team);
-const shelfOf = (u: Unit) => `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.rook?.arb ? ':arbiter' : u.rook ? ':rook' : ''}`;
+const shelfOf = (u: Unit) => `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.warden ? ':warden' : u.rook?.arb ? ':arbiter' : u.rook ? ':rook' : ''}`;
 
 const CHARACTER_OF: Record<UnitKind, CharacterKind> = {
   soldier: 'knight',
@@ -194,6 +194,8 @@ const RIPOSTE: Partial<Record<UnitKind, string>> = { soldier: 'Block_Attack', fi
 /** Perrin Rook (see rook.ts): a worn dark coat, the hood up, a storm spear; and the clip for each blow (a thrust, the wide
     sweep, the spear raised to call the storm down). */
 const ROOK_LOOK = { dye: '#3a3450', tip: '#b79cff', weapon: 'spear' as const, staff: 'skypiercer' as const, blade: STAFFS.skypiercer.color, trim: STAFFS.skypiercer.trim, outfit: 'rogueHooded' as const, capeDye: '#2b2740', seed: 0.4 };
+/** ...and in the coat the Concord gave them (see sunder.ts). */
+const ROOK_COAT = { ...ROOK_LOOK, dye: '#f1e8d6', capeDye: '#c9962f' };
 /** Arbiter Selwyn (see arbiter.ts): the Concord's white and gold, and an archmage's staff. */
 const ARBITER_LOOK = { dye: '#f1e8d6', tip: '#ffd36a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: STAFFS.archstaff.color, trim: STAFFS.archstaff.trim, capeDye: '#c9962f', hatDye: '#f1e8d6', seed: 0.7 };
 const ARBITER_BLOWS: Record<number, string> = { 3: 'Spellcast_Raise', 4: 'Spellcast_Shoot' };
@@ -1036,7 +1038,7 @@ export class WorldScene {
 
   private raiseMarks(arena: Arena) {
     for (const s of arena.stations) {
-      const who = whoAt(s);
+      const who = s.id === 'rook' ? 'rook' : whoAt(s);
       if (!who || s.id === 'leave') continue;
       const ink = glow('#ffd24a');
       const mark = new THREE.Group();
@@ -1406,7 +1408,7 @@ export class WorldScene {
     let i = 0;
     const q = QUALITY[this.quality];
     // (A ring of people standing still and looking at you costs little else, and they ought to have faces.)
-    const stamps = q.stamps * (sim.battle?.siege?.turned ? 2 : 1);
+    const stamps = q.stamps * (sim.battle?.siege?.turned || sim.battle?.sunder?.turned ? 2 : 1);
     // (The few nearest move every frame; the rest of the whole figures, every other one.)
     this.nearest.clear();
     for (; i < near.length && i < q.full && near[i][0] < FULL_RANGE; i++) {
@@ -1452,7 +1454,7 @@ export class WorldScene {
       return v;
     }
     this.built++;
-    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.rook ? (u.rook.arb ? ARBITER_LOOK : ROOK_LOOK) : undefined);
+    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.rook ? (u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden);
     this.scene.add(v.body.root);
     this.units.set(u.uid, v);
     return v;
@@ -1466,10 +1468,10 @@ export class WorldScene {
     return rosterModel(monster ? (c?.like ?? c?.id) : side === 0 ? c?.employer : c?.enemy, CHARACTER_OF[kind]);
   }
 
-  private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: typeof ROOK_LOOK | typeof ARBITER_LOOK): UnitView {
+  private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: typeof ROOK_LOOK | typeof ARBITER_LOOK, warden = false): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = rook ? this.makeBody('mage', rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody((kind === 'boss' && this.contract?.hunt?.as) || CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: sworn && modelNow('paladin') ? 'paladin' : this.modelOf(kind, side) }, () =>
+    const body = rook ? this.makeBody('mage', rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody((kind === 'boss' && this.contract?.hunt?.as) || CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : this.modelOf(kind, side) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
@@ -1818,6 +1820,7 @@ export class WorldScene {
     this.stepFolk(sim, dt);
     const exam = sim.battle?.exam;
     for (const [i, k] of this.keepers.entries()) {
+      if (sim.rookGone && k.station === 'rook') k.body.root.visible = false;
       if (exam && k.body.ch) {
         const at = k.body.root.position;
         let pace = 0;
@@ -2881,6 +2884,8 @@ export class WorldScene {
       else if (u.flash > 0) m.emissive.set('#ffffff');
       else if (warn) m.emissive.set('#ff8a00');
       else if (u.sworn) m.emissive.set('#ffb84a'); // (made of light)
+      else if (u.torch) m.emissive.set('#ff8a2a');
+      else if (u.warden && !u.slow && !u.burn) m.emissive.set('#ffd36a');
       else if (u.slow > 0) m.emissive.set('#3aa8ff');
       else if (u.burn > 0) m.emissive.set('#ff5a10');
       else if (u.strung) m.emissive.set('#ff5d8f');
@@ -2889,6 +2894,8 @@ export class WorldScene {
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
       m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;
     }
+    // A torch, held up where it can be seen.
+    if (u.torch && u.state !== 'dead') for (let n = Math.floor(dt * 45 + Math.random()); n > 0; n--) this.particles.emit({ x: u.x + Math.cos(u.yaw) * 0.5, y: u.y + 2, z: u.z - Math.sin(u.yaw) * 0.5, vy: 2.2, spread: 0.22, life: 0.5, size: 0.62, grow: 0.3, color: '#ffd67a', fadeTo: '#ff4a10', alpha: 0.95, drag: 1.2 });
     // Burning and frozen foes show it.
     if (dt > 0 && dist < 40) {
       if (u.burn > 0 && Math.random() < dt * 14)

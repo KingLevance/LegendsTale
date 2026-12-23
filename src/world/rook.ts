@@ -64,6 +64,9 @@ export interface RookMind {
   mark: { x: number; z: number };
   /** It isn't Rook at all: Arbiter Selwyn (see arbiter.ts), who's fought the same way but thinks for herself. */
   arb?: ArbMind;
+  /** In the Concord's coat; and the last push of it, while it lasts (see sunder.ts). */
+  coat?: boolean;
+  clash?: { k: number; t: number } | null;
 }
 
 export interface RookKit {

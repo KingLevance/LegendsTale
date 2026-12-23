@@ -3,7 +3,9 @@
    Each step returns events for the runtime to act on (a station talked to, a contract finished). */
 import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, NATIONS, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { BattleStats } from '../engine/game';
-import { GATE, type RivalCall } from '../engine/story';
+import { GATE, isCause, POSTS, type RivalCall } from '../engine/story';
+import { makeCause, stepCause, type Cause, type CauseKit } from './cause';
+import { floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
 import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
 import { Arena, crater, keepInHub, makeBattlefield, makeHub, makeSchool, Obstacle, Station, TOPPLES } from './arena';
@@ -340,6 +342,12 @@ export interface Unit {
   leap?: number;
   /** Called up by a spell to fight beside you: it isn't of the army, and doesn't come back. */
   sworn?: boolean;
+  /** One of the Concord's own; and one with a seal to look after. */
+  warden?: boolean;
+  keeper?: boolean;
+  /** Told to go somewhere, and not to stop and fight on the way (`near`: how close will do); and carrying a torch. */
+  going?: { x: number; z: number; near: number };
+  torch?: boolean;
   /** One of theirs on your puppet strings: seconds left of it (its `team` is yours meanwhile), and what it's hurt by when
       they snap. */
   strung?: number;
@@ -546,8 +554,11 @@ export interface Battle {
   exam?: Exam;
   /** Perrin Rook, when they're on this contract too (see rival.ts). */
   rival?: Rival;
-  /** The siege where it all comes out (see siege.ts). */
+  /** The siege where it all comes out (see siege.ts), and the war where it's settled (see sunder.ts). */
   siege?: Siege;
+  sunder?: Sunder;
+  /** The night the village burns (see cause.ts). */
+  cause?: Cause;
   /** What this contract's out to put down, if it's one of its own (see hunt.ts). */
   hunt?: Hunt;
   /** A scroll one of their champions is carrying: the spell on it, and what's become of it. It falls when you fell one. */
@@ -560,6 +571,8 @@ export type SimEvent = { type: 'interact'; station: Station } | { type: 'finishe
 export interface Sim {
   /** Who in the city has something to say to you (see `waiting` in engine/quests.ts), by station and school. */
   marks?: Record<string, 'step' | 'offer'>;
+  /** Perrin's gone from the fountain. */
+  rookGone?: boolean;
   /** What the mage brings to the fight, as of this step. */
   worn?: BattleStats;
   /** When the training yard's ground is to start filling in, and (as it does) the next bit of it. */
@@ -706,6 +719,15 @@ function visit(arena: Arena, stats: BattleStats): Sim {
     });
   }
   return sim;
+}
+
+/** Perrin, off from beside the fountain (if that's where they were). */
+export function rookLeaves(sim: Sim) {
+  const s = sim.arena.stations.find((q) => q.id === 'rook');
+  if (!s) return;
+  sim.arena.stations = sim.arena.stations.filter((q) => q !== s);
+  sim.rookGone = true;
+  startAct(sim, 'rook.vanish', 'storm', { x: s.x * 1.08, y: sim.arena.heightAt(s.x * 1.08, s.z * 1.08), z: s.z * 1.08, pow: 0 });
 }
 
 /** Standing in Magacia's training yard. */
@@ -1052,6 +1074,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   }
   if (call) battle.rival = makeRival(call);
   if (call?.contract === GATE) battle.siege = makeSiege();
+  if (call?.path) (isCause(contractId) ? startCause : startSunder)(sim, battle, stats, call);
   if (contract.hunt) battle.hunt = makeHunt(contract);
   if (scroll) battle.scroll = { id: scroll, is: 'held', at: 0 };
   return sim;
@@ -1108,7 +1131,7 @@ function spawnArbiter(sim: Sim, x: number, z: number, stats: BattleStats): Unit 
 }
 
 function stepArbiter(sim: Sim, u: Unit, stats: BattleStats, dt: number) {
-  const s = sim.battle!.siege!;
+  const s = ringOf(sim) ?? { x: 0, z: 0, r: 60 };
   const shown = stepArb(sim, u, dt, {
     move: (who, dx, dz) => void moveBody(sim.arena, who, dx * (who.slow > 0 ? 0.6 : 1), dz * (who.slow > 0 ? 0.6 : 1), 0.45),
     hurt: (share, by) => damagePlayer(sim, stats.maxHp * share + stats.ward, stats, by, by),
@@ -1124,7 +1147,7 @@ function stepArbiter(sim: Sim, u: Unit, stats: BattleStats, dt: number) {
 }
 /** Somewhere else, on their feet (and inside the ring, if they're in one). */
 function putDown(sim: Sim, u: Unit, x: number, z: number) {
-  const s = sim.battle?.siege;
+  const s = ringOf(sim);
   if (s?.turned) {
     const d = Math.hypot(x - s.x, z - s.z);
     const far = s.r - 1.5;
@@ -1137,9 +1160,12 @@ function putDown(sim: Sim, u: Unit, x: number, z: number) {
   Object.assign(u, { x: at.x, z: at.z, y: sim.arena.heightAt(at.x, at.z) });
 }
 
+/** The ring everyone's stood round, on the two days there is one. */
+const ringOf = (sim: Sim): { x: number; z: number; r: number; t: number; turned: boolean } | undefined => sim.battle?.siege ?? sim.battle?.sunder;
+
 /** Standing round the ring: to your place in it, and face the middle. */
 function standRound(sim: Sim, u: Unit, dt: number) {
-  const s = sim.battle!.siege!;
+  const s = ringOf(sim)!;
   const post = u.post!;
   u.target = null;
   u.brace = u.chain = 0;
@@ -1221,7 +1247,7 @@ function siegeKit(sim: Sim, b: Battle, stats: BattleStats): SiegeKit {
           if (Math.abs(x) > arena.halfX - 3 || Math.abs(z) > arena.halfZ - 3) continue;
           const u = men[n++];
           if (u.strung) unstring(u);
-          u.side = u.team;
+          u.side ??= u.team;
           u.team = 0;
           u.post = { x, z };
           // (Closing in as you look up.)
@@ -1235,7 +1261,7 @@ function siegeKit(sim: Sim, b: Battle, stats: BattleStats): SiegeKit {
     },
     call(n) {
       // Some of each, from all the way round (and one in five a champion).
-      const men = sim.units.filter((u) => u.post && u.state !== 'dead' && u.down <= 0);
+      const men = sim.units.filter((u) => u.post && !u.warden && u.state !== 'dead' && u.down <= 0);
       const by = (list: Unit[], m: number) => list.filter((_, i) => i % Math.max(1, Math.floor(list.length / m)) === 0).slice(0, m);
       const big = by(men.filter((u) => u.def.kind === 'brute'), Math.round(n / 5));
       const rest = by(men.filter((u) => u.def.kind !== 'brute'), n - big.length);
@@ -1264,6 +1290,198 @@ function siegeKit(sim: Sim, b: Battle, stats: BattleStats): SiegeKit {
       }
     },
     feed: (text) => feed(b, text),
+  };
+}
+
+/** Hollin: the village, its five houses, and whoever's with you there. */
+function startCause(sim: Sim, b: Battle, stats: BattleStats, call: RivalCall) {
+  const { arena } = sim;
+  const up = call.path === 'uphold';
+  const homes = arena.obstacles.filter((o) => o.burns && !o.of && o.z > 0 && (o.model === 'tavern' || o.model === 'house' || o.model === 'home')).slice(0, 5);
+  const s = (b.cause = makeCause(call.path!, homes));
+  // (Nothing but a torch will do for them, on the road where you're there to save them.)
+  if (!up) for (const o of homes) o.hp = o.burns = undefined;
+  sim.units = [];
+  const band = up ? 4 : 7;
+  for (let i = 0; i < band; i++) {
+    const a = (i / band) * Math.PI * 2;
+    const at = freeSpot(arena, s.x + Math.sin(a) * 6, s.z + Math.cos(a) * 6, 0.6);
+    const u = spawnUnit(sim, 0, i % 3 === 2 ? 'archer' : 'soldier', at.x, at.z, b.contract.difficulty * 1.2);
+    u.def = { ...u.def, name: up ? 'Raider' : 'Villager' };
+  }
+  Object.assign(sim.player, freeSpot(arena, s.x, s.z, PLAYER_RADIUS));
+  sim.player.y = arena.heightAt(sim.player.x, sim.player.z);
+}
+
+/** What that night asks of the world (see cause.ts). */
+function causeKit(sim: Sim, b: Battle, stats: BattleStats): CauseKit {
+  const { arena } = sim;
+  const s = b.cause!;
+  const up = s.path === 'uphold';
+  return {
+    raid(n, big) {
+      const men: Unit[] = [];
+      const turn = sim.random() * Math.PI * 2;
+      for (let i = 0; i < n; i++) {
+        const a = turn + (i / n) * Math.PI * 2;
+        const far = up ? 26 : 38;
+        const x = Math.max(4 - arena.halfX, Math.min(arena.halfX - 4, s.x + Math.sin(a) * far));
+        const z = Math.max(4 - arena.halfZ, Math.min(arena.halfZ - 4, s.z + Math.cos(a) * far));
+        const at = freeSpot(arena, x, z, 0.6);
+        const kind: UnitKind = big && i === n - 1 ? 'brute' : i % 4 === 3 ? (up ? 'archer' : 'mage') : 'soldier';
+        const u = spawnUnit(sim, 1, kind, at.x, at.z, b.contract.difficulty);
+        u.def = { ...u.def, name: up ? (kind === 'brute' ? 'Hollin Smith' : 'Villager') : 'Raider' };
+        men.push(u);
+      }
+      // (Yours are back on their feet.)
+      for (const u of sim.units) if (u.team === 0 && u.state === 'dead' && !u.sworn) Object.assign(u, { ...freeSpot(arena, s.x + (sim.random() - 0.5) * 10, s.z + (sim.random() - 0.5) * 10, 0.6), state: 'move', hp: u.maxHp, down: 0, stun: 0, burn: 0, target: null });
+      return men;
+    },
+    called: () => sim.units.reduce((n, u) => n + (u.team === 1 && !u.rook && u.state !== 'dead' ? 1 : 0), 0),
+    burn(o) {
+      if (o.broken || o.fire) return;
+      o.burns = true;
+      o.hp ??= o.maxHp;
+      if ((sim.blaze?.length ?? 0) >= BLAZE_MOST) sim.blaze!.shift()!.fire = 0;
+      ignite(sim, o);
+      startAct(sim, 'cause.fire', 'fire', { x: o.x, y: arena.heightAt(o.x, o.z), z: o.z, pow: 0, rad: o.r, count: o.h });
+      sim.cues.push({ type: 'sound', id: 'cast_fire', x: o.x, z: o.z, reach: 90, vol: 1 });
+    },
+    rook(x, z) {
+      const at = freeSpot(arena, x, z, 0.6);
+      const u = spawnRook(sim, 0, at.x, at.z, stats, stats.power * 50);
+      u.rook!.home = { x: u.x, z: u.z };
+      return u;
+    },
+    remove(u) {
+      sim.units = sim.units.filter((o) => o !== u);
+      if (sim.lock === u.uid) sim.lock = null;
+    },
+    scatter() {
+      sim.lock = null;
+      for (const u of sim.units) {
+        if (u.team !== 1 || u.state === 'dead') continue;
+        const d = Math.hypot(u.x - s.x, u.z - s.z) || 1;
+        u.side ??= u.team;
+        Object.assign(u, { team: 0, target: null, going: { x: u.x + ((u.x - s.x) / d) * 60, z: u.z + ((u.z - s.z) / d) * 60, near: 1 } });
+      }
+    },
+    act: (id, x, z, u) => void startAct(sim, id, 'storm', { x, y: arena.heightAt(x, z), z, pow: 0, targets: u ? [u] : undefined }),
+    feed: (text) => feed(b, text),
+  };
+}
+
+/** The Sundering, on the road you've chosen: who keeps each seal, and who's on whose side to begin with. */
+function startSunder(sim: Sim, b: Battle, stats: BattleStats, call: RivalCall) {
+  const { contract } = b;
+  const up = call.path === 'uphold';
+  const s = (b.sunder = makeSunder(call.path!, b.points));
+  sim.player.lives = LIVES;
+  if (up) {
+    // Both armies are against you, but for a few of the Concord's own.
+    sim.units.forEach((u, i) => {
+      if (u.team !== 0) return;
+      if (i % 3 === 0) Object.assign(u, { side: 0, team: 1, maxHp: Math.round(u.maxHp / VETERANS), hp: Math.round(u.maxHp / VETERANS) });
+      else u.warden = true;
+    });
+    const p = sim.player;
+    s.arbiter = spawnArbiter(sim, p.x - 3, p.z + 1, stats);
+    s.arbiter.team = 0;
+  }
+  for (const [n, q] of s.posts.entries()) {
+    Object.assign(q, freeSpot(sim.arena, q.x, q.z, 1.2));
+    const kinds: UnitKind[] = up ? ['brute', 'archer', 'soldier'] : ['mage', 'brute', 'soldier'];
+    q.by = kinds.map((k, i) => {
+      const a = (i / 3) * Math.PI * 2 + 0.6;
+      const u = spawnUnit(sim, 1, k, q.x + Math.sin(a) * 3, q.z + Math.cos(a) * 3, contract.difficulty * (i ? 0.9 : up ? 1.5 : 3.2));
+      u.def = { ...u.def, name: i ? (up ? u.def.name : 'Royal Guard') : POSTS[call.path!][n].keeper };
+      u.keeper = true;
+      // (Aurelia's at your end of the field, the Clans at the other, and some of each in the middle.)
+      if (n < 2 && (n === 0 || i % 2)) u.side = 0;
+      if (!up && !i) u.warden = true;
+      return u;
+    });
+  }
+}
+
+/** What the Sundering asks of the world (see sunder.ts). */
+function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): SunderKit {
+  const { arena } = sim;
+  const s = b.sunder!;
+  /** Over to the other side, and on their feet. */
+  const turn = (u: Unit, team: Team) => {
+    if (u.strung) unstring(u);
+    u.side ??= u.team;
+    Object.assign(u, { team, target: null, retarget: 0, stun: 0, retreat: 0, charge: 0 });
+    if (u.state !== 'dead') Object.assign(u, { state: 'move', timer: 0.4, hp: u.maxHp, cheer: 1.2 });
+  };
+  return {
+    ...siegeKit(sim, b, stats),
+    act: (id, x, z, u) => void startAct(sim, id, id.startsWith('rook') || id === 'sunder.bolt' ? 'storm' : id === 'sunder.clash' ? STAFFS[loadout.staff].element : 'light', { x, y: arena.heightAt(x, z), z, pow: 0, targets: u ? [u] : undefined }),
+    rook(x, z, coat) {
+      const at = freeSpot(arena, x, z, 0.6);
+      const u = spawnRook(sim, 1, at.x, at.z, stats, stats.power * ROOK_WAR_HP * 1.7);
+      Object.assign(u.rook!, { grown: 3, coat });
+      return u;
+    },
+    over(share) {
+      // (The blue ones first, on the road where they'd joined up: it's the same war again, then.)
+      const men = sim.units.filter((u) => u.team === 1 && !u.rook && !u.keeper && !u.warden && !u.sworn).sort((q, w) => (q.side ?? 1) - (w.side ?? 1) || ((q.uid * 7919) % 101) - ((w.uid * 7919) % 101));
+      men.slice(0, Math.ceil(men.length * share)).forEach((u) => turn(u, 0));
+      for (const q of s.posts) if (q.done) for (const u of q.by.slice(1)) if (u.state !== 'dead') turn(u, 0);
+    },
+    giveUp(u) {
+      turn(u, 0);
+      Object.assign(u, { hp: Math.max(1, u.maxHp * 0.1), cheer: 0, down: 2.4, post: { x: u.x, z: u.z } });
+      if (sim.lock === u.uid) sim.lock = null;
+    },
+    adviser(name, x, z) {
+      const at = freeSpot(arena, x, z, 0.6);
+      const u = spawnUnit(sim, 0, 'mage', at.x, at.z, b.contract.difficulty);
+      Object.assign(u, { def: { ...u.def, name }, warden: true, keeper: true, post: { x: at.x, z: at.z } });
+      startAct(sim, 'arbiter.flit', 'light', { x: u.x, y: u.y, z: u.z, pow: 0 });
+    },
+    wardens(n) {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + s.wave;
+        const kind: UnitKind = i % 4 === 0 ? 'brute' : i % 2 ? 'mage' : 'soldier';
+        const u = spawnUnit(sim, 1, kind, s.x + Math.sin(a) * (s.r - 3), s.z + Math.cos(a) * (s.r - 3), b.contract.difficulty);
+        u.def = { ...u.def, name: kind === 'mage' ? 'Concord Mage' : 'Concord Warden' };
+        u.warden = true;
+        if (i % 2 === 0) startAct(sim, 'arbiter.flit', 'light', { x: u.x, y: u.y, z: u.z, pow: 0 });
+      }
+    },
+    rally(n) {
+      const men = sim.units.filter((u) => u.post && u.state !== 'dead');
+      const skip = Math.max(1, Math.floor(men.length / n));
+      for (let i = 0; i < men.length && i < n * skip; i += skip) Object.assign(men[i], { post: undefined, team: 0, cheer: 0.8 });
+    },
+    stand() {
+      for (const u of sim.units) {
+        if (u.rook || u.post || u.state === 'dead') continue;
+        const a = Math.atan2(u.x - s.x, u.z - s.z);
+        u.side ??= u.team;
+        u.team = 0;
+        const at = freeSpot(arena, s.x + Math.sin(a) * (s.r + 2.2), s.z + Math.cos(a) * (s.r + 2.2), 0.5);
+        u.post = at;
+      }
+      s.t = 0;
+    },
+    end(cheer) {
+      for (const u of sim.units) {
+        if (u.rook || u.state === 'dead') continue;
+        if (cheer) u.cheer = 6;
+        else {
+          u.post = undefined;
+          u.team = (u.side ?? 0) as Team;
+        }
+      }
+      if (!cheer) sim.player.safe = 1e3;
+    },
+    smite(x, z, r) {
+      for (const u of sim.units) if (u.team === 1 && !u.rook && u.state !== 'dead' && Math.hypot(u.x - x, u.z - z) < r) damageUnit(sim, u, stats.power * 3, false, 'light', true);
+    },
+    walk: (u, dx, dz) => void moveBody(arena, u, dx, dz, 0.5),
   };
 }
 
@@ -1379,7 +1597,9 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     }
   }
   u.hp -= amount;
-  if (u.rook) u.hp = Math.max(u.rook.arb && sim.battle?.siege ? floorOf(sim.battle.siege, u) : 1, u.hp); // (nobody dies in the ring)
+  // (Whoever's keeping a post gives up before it comes to that.)
+  if (u.keeper && sim.battle?.sunder?.stage === 'posts' && sim.battle.sunder.posts.some((q) => q.by[0] === u)) u.hp = Math.max(1, u.hp);
+  if (u.rook) u.hp = Math.max(sim.battle?.sunder ? floorOfRook(sim.battle.sunder, u) : u.rook.arb && sim.battle?.siege ? floorOf(sim.battle.siege, u) : 1, u.hp); // (nobody dies in the ring)
   if (fromPlayer && u.team === 1 && amount > 0) {
     if (!u.popAmt) {
       u.popAmt = 0;
@@ -1421,7 +1641,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   u.target = null;
   u.burn = 0;
   if (u.strung) unstring(u); // (it was theirs all along)
-  if (u.sworn) return; // (it was never one of the army: nobody's reserves pay for it)
+  if (u.sworn || u.keeper || u.warden) return; // (it was never one of the army: nobody's reserves pay for it)
   const b = sim.battle;
   if (!b) return;
   if (b.contract.kind === 'front') b.tickets[u.team] = Math.max(0, b.tickets[u.team] - (fromPlayer && u.team === 1 ? HERO_KILL : 1));
@@ -1696,7 +1916,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   p.lattice = null;
   p.casting = p.bound = 0;
   sim.gate = { x: p.x, y: p.y + BEAM_GATE, z: p.z, yaw: 0, sky: true, power: 0, closing: false };
-  if (b.contract.kind === 'front') {
+  if (b.contract.kind === 'front' && !b.sunder) {
     // An army that sees its mage go down loses heart, and more of it each time: a tenth of the reserves it came
     // with for the first fall, and a twentieth more for every one after (so the fifth, at the latest, is the battle).
     const cost = fallCost(b.contract, b.report.falls);
@@ -1863,7 +2083,8 @@ function stepField(sim: Sim, stats: BattleStats, dt: number) {
       o.fire = (o.fire ?? 0) - 0.5;
       const built = o.kind === 'building' || o.kind === 'keep';
       if (!o.broken) damageObstacle(sim, o, (o.maxHp ?? 100) * (built ? 0.03 : 0.07), o.x + Math.sin(o.x), o.z + Math.cos(o.z), false);
-      for (const u of sim.units) if (u.state !== 'dead' && !u.perch && Math.abs(u.x - o.x) < o.r + 1.3 && Math.abs(u.z - o.z) < o.r + 1.3) damageUnit(sim, u, 5 * hard, false, 'fire', true);
+      // (At Hollin, people have the sense to keep back.)
+      if (!b.cause) for (const u of sim.units) if (u.state !== 'dead' && !u.perch && Math.abs(u.x - o.x) < o.r + 1.3 && Math.abs(u.z - o.z) < o.r + 1.3) damageUnit(sim, u, 5 * hard, false, 'fire', true);
       if (o.fire > 0 && sim.random() < 0.28) {
         const next = arena.obstacles.find((q) => q.burns && !q.broken && !q.fire && q !== o && Math.hypot(q.x - o.x, q.z - o.z) < q.r + o.r + (q.kind === 'tree' ? 3.4 : 2.2));
         if (next) ignite(sim, next);
@@ -2563,7 +2784,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     p.down -= dt;
     if (p.down <= 0) {
       const b = sim.battle;
-      if (b && !b.result && (b.contract.kind === 'front' || p.lives > 0)) {
+      if (b && !b.result && ((b.contract.kind === 'front' && !b.sunder) || p.lives > 0)) {
         const m = musterPoint(sim, 0);
         const s = freeSpot(arena, m.x, m.z + 2, PLAYER_RADIUS);
         Object.assign(p, { x: s.x, z: s.z, y: arena.heightAt(s.x, s.z), hp: stats.maxHp, mana: stats.maxMana, down: 0, safe: 2, vy: 0 });
@@ -3253,7 +3474,7 @@ const DROP_TRIES = 28;
 function returnSpot(sim: Sim): { x: number; z: number } {
   const { arena } = sim;
   // (Surrounded, there's only the one place to come back to.)
-  const ring = sim.battle?.siege;
+  const ring = ringOf(sim);
   if (ring?.turned) return freeSpot(arena, ring.x + (sim.random() - 0.5) * 14, ring.z + (sim.random() - 0.5) * 14, PLAYER_RADIUS);
   const mine = sim.units.filter((u) => u.team === 0 && u.state !== 'dead');
   const foes = sim.units.filter((u) => u.team === 1 && u.state !== 'dead');
@@ -3291,7 +3512,7 @@ function comeBack(sim: Sim, stats: BattleStats, dt: number) {
   const p = sim.player;
   const b = sim.battle;
   p.down = Math.max(0.01, p.down - dt);
-  if (p.down > 0.01 || !b || b.result || (b.contract.kind !== 'front' && p.lives <= 0)) return;
+  if (p.down > 0.01 || !b || b.result || ((b.contract.kind !== 'front' || b.sunder) && p.lives <= 0)) return;
   const arena = sim.arena;
   const m = returnSpot(sim);
   const s = freeSpot(arena, m.x, m.z, PLAYER_RADIUS);
@@ -3373,7 +3594,7 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
     if (t >= HEAD_START && Math.round(t * 30) % 15 === 0 && clash(sim) >= CLASH) break;
   }
   sim.effects = [];
-  const hot = hotSpot(sim);
+  const hot = sim.battle?.cause ?? hotSpot(sim);
   const at = freeSpot(sim.arena, hot.x, hot.z, PLAYER_RADIUS);
   const ground = sim.arena.heightAt(at.x, at.z);
   Object.assign(p, { x: at.x, z: at.z, y: ground + DROP_HEIGHT, vy: 0, onGround: false, yaw: Math.PI });
@@ -3643,7 +3864,7 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
     const dx = o.x - u.x;
     const dz = o.z - u.z;
     if (dx > sight || dx < -sight || dz > sight || dz < -sight) return;
-    consider(o, o.x, o.z, 1 - o.hp / o.maxHp, o.sworn || o.strung ? 5 : o.def.kind === 'boss' || o.def.kind === 'brute' ? 1.5 : 0);
+    consider(o, o.x, o.z, 1 - o.hp / o.maxHp, o.torch ? 9 : o.sworn || o.strung ? 5 : o.def.kind === 'boss' || o.def.kind === 'brute' ? 1.5 : 0);
   };
   if (sight <= 40) {
     // Only the squares of the field within sight.
@@ -4079,7 +4300,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   const p = sim.player;
   const arena = sim.arena;
   if (u.state === 'dead') {
-    if (u.sworn) return;
+    if (u.sworn || u.keeper || (u.warden && u.team === 1)) return;
     u.timer -= dt;
     // Fronts send in reinforcements while a side has any left.
     if (u.timer <= 0 && b.contract.kind === 'front' && b.tickets[u.team] > 0) {
@@ -4173,6 +4394,15 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
     const v = u.def.speed * 2.4 * (u.slow > 0 ? 0.6 : 1) * hop;
     moveBody(arena, u, u.dodgeX * v, u.dodgeZ * v, radius);
     u.moving = true;
+    return done();
+  }
+
+  // --- Told to go somewhere: straight there, whoever's in the way.
+  if (u.going) {
+    u.target = null;
+    if (u.state !== 'move') u.state = 'move';
+    if (walk(sim, u, u.going.x, u.going.z, u.going.near, 0.62, dt)) u.moving = true;
+    else u.yaw = Math.atan2(u.going.x - u.x, u.going.z - u.z);
     return done();
   }
 
@@ -4778,7 +5008,26 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
     const s = b.siege;
     if (s.turned && s.stage !== 'waves') b.report.time -= dt * (s.stage === 'duel' && s.seal < 0 && !s.away ? 0.55 : 1);
   }
-  if (b.siege?.turned) {
+  if (b.sunder && !b.result) {
+    const look = stepSunder(b.sunder, b.rival!, sim, dt, sunderKit(sim, b, stats, loadout));
+    if (look) events.push({ type: 'watch', ...look });
+    // (Nobody's reserves run out: it isn't that sort of war any more. And talk isn't held against you.)
+    b.tickets = [Math.max(40, b.tickets[0]), Math.max(40, b.tickets[1])];
+    const { stage } = b.sunder;
+    if (stage !== 'posts' && stage !== 'waves') b.report.time -= dt * (stage === 'duel' && !b.sunder.away ? 0.5 : 1);
+  }
+  if (b.cause && !b.result) {
+    const look = stepCause(b.cause, b.rival!, sim, dt, causeKit(sim, b, stats));
+    if (look) events.push({ type: 'watch', ...look });
+    if (b.cause.stage !== 'raid') b.report.time -= dt;
+  }
+  if (b.cause) {
+    if (b.cause.failed || (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up')) b.result = 'defeat';
+    else if (b.cause.stage === 'done') b.result = 'victory';
+  } else if (b.sunder) {
+    if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat';
+    else if (b.sunder.stage === 'done') b.result = 'victory';
+  } else if (b.siege?.turned) {
     if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat';
     else if (b.siege.stage === 'done') b.result = 'victory';
   } else if (b.contract.kind === 'front') {
@@ -4861,6 +5110,17 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   // The courier's papers: nothing moves till you've read them.
   const reading = sim.battle?.siege;
   if (reading?.stage === 'reading' && !reading.read) return [];
+  // The last of the Sundering: all there is to do is push.
+  const sunder = sim.battle?.sunder;
+  if (sunder?.stage === 'clash') {
+    // (It's the pressing that counts, not the holding.)
+    const down = input.cast || input.heavy || input.spells.some(Boolean);
+    if (down && !sunder.held) sunder.tapped = true;
+    sunder.held = down;
+    input.cast = input.heavy = input.special = input.jump = input.blink = false;
+    input.spells.fill(false);
+    input.moveX = input.moveY = 0;
+  }
   // A great blow has just landed: for an instant the world all but hangs.
   if ((sim.hitstop ?? 0) > 0) {
     sim.hitstop = Math.max(0, sim.hitstop! - dt);

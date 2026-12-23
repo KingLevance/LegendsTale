@@ -135,9 +135,11 @@ const PLACE_LIGHT: Record<string, Partial<Palette>> = {
   // Under a torn sky.
   sundering: { skyTop: '#1f1a52', horizon: '#dcb0de', mist: { color: '#ab9fc4', near: 22, far: 70 }, groundA: '#aaa2b4', groundB: '#928aa2', sun: '#ffd4e0', sunPower: 3.4, sunAt: [60, 24], skyLight: '#b2b0dc', groundLight: '#a39ca6', ambient: 1.25, fill: '#7fb8ff', fillPower: 0.65, rim: '#54408a', exposure: 1.1, clouds: 0.55, grade: 0, banks: 0.45, shore: '#6f6088', bank: '#4c4066' },
 };
+/** The small hours, up in the snow: dark enough for a fire to show, and light enough to fight by. */
+const NIGHT: Partial<Palette> = { skyTop: '#16204a', horizon: '#7a84b8', mist: { color: '#7382b4', near: 20, far: 66 }, groundA: '#dfe6f6', groundB: '#b9c6e4', sun: '#dbe4ff', sunPower: 2.6, sunAt: [140, 38], skyLight: '#8b9cd8', groundLight: '#8d96b8', ambient: 1.05, fill: '#8a9ae0', fillPower: 0.45, rim: '#3a4470', exposure: 1.02 };
 /** The light a place is seen in. */
 export function paletteOf(arena: Arena): Palette {
-  return { ...PALETTES[arena.biome], ...(PLACE_LIGHT[arena.contract ?? ''] ?? {}) };
+  return { ...PALETTES[arena.biome], ...(PLACE_LIGHT[arena.contract ?? ''] ?? {}), ...(arena.night ? NIGHT : {}) };
 }
 
 /** Geometry shared by every figure, made once per scene. */

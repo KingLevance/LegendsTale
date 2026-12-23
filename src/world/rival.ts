@@ -76,6 +76,11 @@ export function say(r: Rival, lines: Said[]) {
   r.line = null;
   r.lineLeft = 0;
 }
+/** The same, once whoever's talking has finished. */
+export function sayNext(r: Rival, lines: Said[]) {
+  if (!r.line && !r.queue.length) say(r, lines);
+  else r.queue.push(...lines);
+}
 /** One of these, not the one you had last. */
 const oneOf = (r: Rival, lines: string[]) => [lines[(r.call.seed + r.said++) % lines.length]];
 /** On to the next thing being said (a tap on it). */
@@ -96,7 +101,6 @@ function to(r: Rival, stage: Rival['stage']) {
 
 export function stepRival(r: Rival, sim: Sim, dt: number, kit: RivalKit) {
   const { call } = r;
-  const meet = meeting(call);
   const p = sim.player;
   const here = p.down === 0 && !p.travel;
   const b = sim.battle!;
@@ -110,10 +114,12 @@ export function stepRival(r: Rival, sim: Sim, dt: number, kit: RivalKit) {
     [r.voice, r.line] = typeof next === 'string' ? ['rook', next] : next;
     r.lineLeft = reading(r.line);
   }
+  if (call.path) return; // (the Sundering has a script of its own: see sunder.ts)
   if (call.side === 'ally') {
     beside(r, sim, dt, kit, here);
     return;
   }
+  const meet = meeting(call);
   const u = r.rook;
   const m = u?.rook;
   if (r.stage === 'wait') {
