@@ -3,9 +3,10 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, OUTFITS, RANKS, STAFFS } from '../engine/content';
 import { contractLock, rankOf } from '../engine/game';
+import { trackedGoal } from '../engine/goal';
 import { nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
-import { storyGoal, storyOf } from '../engine/story';
+import { storyGoal } from '../engine/story';
 import type { Action, ContractDef, Hero } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, WEAPON_ICON } from '../ui/icons';
@@ -164,21 +165,12 @@ export function QuestLog({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (
 
 /** The one being followed, on the screen in Magacia: what to do next. */
 export function Tracker({ hero, onPress }: { hero: Hero; onPress: () => void }) {
-  const main = storyGoal(hero);
-  const q = underWay(hero)[0];
-  // (The story, once it's asking something of you; or whichever quest you're following.)
-  if (main && (!q || storyOf(hero).revealed))
-    return (
-      <Pressable onPress={onPress} style={[styles.tracker, { borderLeftColor: '#b79cff' }]} accessibilityRole="button" accessibilityLabel={`${main.title}: ${main.goal}`}>
-        <Text style={styles.trackName}>{main.title}</Text>
-        <Text style={styles.trackGoal}>{main.goal}</Text>
-      </Pressable>
-    );
-  if (!q) return null;
+  const g = trackedGoal(hero);
+  if (!g) return null;
   return (
-    <Pressable onPress={onPress} style={[styles.tracker, { borderLeftColor: ELEMENT_COLOR[q.id] }]} accessibilityRole="button" accessibilityLabel={`${q.name}: ${nextStep(hero, q.id)!.goal}`}>
-      <Text style={styles.trackName}>{q.name}</Text>
-      <Text style={styles.trackGoal}>{nextStep(hero, q.id)!.goal}</Text>
+    <Pressable onPress={onPress} style={[styles.tracker, { borderLeftColor: g.color }]} accessibilityRole="button" accessibilityLabel={`${g.title}: ${g.goal}`}>
+      <Text style={styles.trackName}>{g.title}</Text>
+      <Text style={styles.trackGoal}>{g.goal}</Text>
     </Pressable>
   );
 }

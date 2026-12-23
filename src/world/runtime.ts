@@ -8,7 +8,9 @@ import { stalkLabel } from './stalk';
 import { TINT } from './mind';
 import { kingFights, kingLabel } from './king';
 import { sunderLabel } from './sunder';
+import { type Goal, trackedGoal } from '../engine/goal';
 import { waiting } from '../engine/quests';
+import { type Way, wayOf } from './guide';
 import type { Ending } from '../engine/after';
 import { choosing, type Path, rivalFor, rookInTown, storyOf, vennWaiting } from '../engine/story';
 import type { Action, Element, GameState, Loadout, SpellId } from '../engine/types';
@@ -110,6 +112,8 @@ export interface HudSnapshot {
   choosing: Path | null;
   /** It's gone dark, for a moment (see stalk.ts). */
   dark: boolean;
+  /** There may be an arrow on the ground here to put away. */
+  guides: boolean;
   /** There's nobody to fight: you're following somebody. */
   sneaking: boolean;
   /** Nothing to attack with, just now; and what the whole picture's washed with (see mind.ts). */
@@ -165,6 +169,13 @@ export class WorldRuntime {
   /** In the wardrobe: the world holds still but the hero keeps moving, faced by the camera and framed to one side
       (`shift`, a share of the screen) to make room for the panel. */
   posing = false;
+  /** What's being followed, and whether they want an arrow to it. */
+  private goal: Goal | null = null;
+  private guided = true;
+  /** Where the arrow on the ground points, if there is one just now. */
+  way(): Way | null {
+    return this.guided && !this.posing ? wayOf(this.sim, this.goal) : null;
+  }
   shift: number | null = null;
   private savedCamera: { yaw: number; pitch: number; distance: number } | null = null;
   private stats: BattleStats;
@@ -262,6 +273,8 @@ export class WorldRuntime {
     this.loadout = state.hero.loadout;
     this.sim.marks = this.sim.battle ? undefined : { ...waiting(state.hero, rankOf(state.hero.renown)), ...(vennWaiting(state.hero) && { venn: 'step' }), ...(choosing(state.hero) && { rook: 'step' }) };
     this.told = !!storyOf(state.hero).choice;
+    this.goal = trackedGoal(state.hero);
+    this.guided = !state.hero.unguided;
     this.turnUp();
     if (this.posing && before !== this.loadout) this.showOff(before);
   }
@@ -610,6 +623,7 @@ export class WorldRuntime {
       lot: ((l) => (l ? { up: l.up, type: l.up ? l.type : passing(l.t / LOT) } : null))(b?.king?.lot),
       drawn: ((a) => (a && a.c.t < DRAW + 2 ? { up: a.c.t >= DRAW, type: a.c.t >= DRAW ? BLOODS[a.c.count ?? 0] : passing(a.c.t / DRAW) } : null))(this.sim.acts?.find((a) => a.id === 'blooddraw')),
       dark: !!b?.stalk?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
+      guides: !b?.stalk && !b?.king,
       sneaking: !!b?.stalk || b?.king?.stage === 'mind',
       unarmed: !!b?.stalk || (b?.king?.stage === 'mind' && !b.king.mind!.armed),
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,

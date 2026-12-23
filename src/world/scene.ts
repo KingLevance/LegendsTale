@@ -29,6 +29,8 @@ import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel, twis
 import { Crowd, POSE } from './crowd';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
+import type { Way } from './guide';
+import { Guide } from './guideview';
 import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LOOK_UP, PULL_TIME, Sim, Team, Unit, fightPace } from './sim';
 import { Rubble } from './rubble';
 import type { CutProp, CutVictim, PropKind } from './cutaway';
@@ -661,6 +663,7 @@ export class WorldScene {
   private hubPortal: HubPortal | null = null;
   /** Magacia: the schools' crests, who's walking about; or the inside of a school. */
   /** Over whoever in the city has something to say to you: gold if you came to ask, blue if they did. */
+  private guide = new Guide();
   private marks: { who: string; mark: THREE.Group; ink: THREE.MeshBasicMaterial; y: number }[] = [];
   private crests: { sign: THREE.Mesh; y: number; rot: number; ring: THREE.Mesh }[] = [];
   private folk: { body: Body; walk?: { r: number; a: number; v: number }; wait: number; lag: number }[] = [];
@@ -968,7 +971,7 @@ export class WorldScene {
     this.lockGem = part(new THREE.OctahedronGeometry(0.24, 0).scale(1, 1.5, 1), lockMat);
     this.lockGem.renderOrder = 9;
     this.lockMarks.visible = this.lockGem.visible = false;
-    this.scene.add(this.lockMarks, this.lockGem);
+    this.scene.add(this.lockMarks, this.lockGem, this.guide.group);
     this.focus.set(sim.player.x, sim.player.y, sim.player.z);
 
     for (let i = 0; i < MAX_SHOTS; i++) {
@@ -1867,8 +1870,10 @@ export class WorldScene {
     }
   }
 
-  update(sim: Sim, input: Input, aim: Unit | null, dt: number) {
+  /** (`way`: where the arrow on the ground points, if there's to be one.) */
+  update(sim: Sim, input: Input, aim: Unit | null, dt: number, way: Way | null = null) {
     this.clock += dt;
+    this.guide.update(sim, way, input.camYaw, dt);
     // The sea breathes.
     if (this.water) this.water.position.y = SEA_LEVEL + Math.sin(this.clock * 0.7) * (this.map ? 0.03 : 0.07);
     this.seaClock.value = this.clock;
@@ -3425,6 +3430,7 @@ export class WorldScene {
     this.mist?.dispose();
     this.deck?.dispose();
     this.bolts.dispose();
+    this.guide.dispose();
     geos.forEach((g) => g.dispose());
     this.haloMats.forEach((m) => mats.add(m));
     // (The pictures on them too, though the next world will want most of them again: each has been listening for its end

@@ -233,6 +233,8 @@ export interface Hero {
   /** How many steps of each quest are done, by whose it is; and the one being followed. */
   quests?: Partial<Record<Element, number>>;
   tracked?: Element;
+  /** They'd sooner not have the arrow on the ground that shows the way. */
+  unguided?: boolean;
   /** Contracts won since the spoils last had a weapon or an outfit in them. */
   dry?: number;
   /** How the mage looks, apart from what they have equipped (missing from older saves: the defaults then). */
@@ -373,6 +375,8 @@ export type Action =
   // (`step`: which one of the quest's it is, so a second tap can't take two.)
   | { type: 'quest'; id: Element; step: number }
   | { type: 'track'; id: Element }
+  /** The arrow on the ground, put away or got out again. */
+  | { type: 'guide' }
   | { type: 'toggleSpell'; id: SpellId }
   | { type: 'setAppearance'; appearance: Partial<Appearance> }
   | { type: 'contractFinished'; result: ContractResult }

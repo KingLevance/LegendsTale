@@ -1,0 +1,63 @@
+/* The arrow on the ground: that it always leads to what's being followed. */
+import { describe, expect, it } from '@jest/globals';
+import { battleStats, newGame, rankOf, reduce } from '../../engine/game';
+import { trackedGoal } from '../../engine/goal';
+import { nextStep, QUEST_LIST, waiting } from '../../engine/quests';
+import type { Hero } from '../../engine/types';
+import { whoAt } from '../arena';
+import { wayOf } from '../guide';
+import { makeBattleSim, makeHubSim, makeSchoolSim } from '../sim';
+
+const base = newGame(3, 'Aria', 'fire').hero;
+const hero = (over: Partial<Hero>): Hero => ({ ...base, licensed: true, renown: 5000, ...over });
+const stats = battleStats(base);
+
+describe('the arrow on the ground', () => {
+  it('leads to whoever each step of each quest is about, who’s marked too, and in at the door and out again', () => {
+    for (const q of QUEST_LIST)
+      q.steps.forEach((step, i) => {
+        if (!i) return;
+        const h = hero({ quests: { [q.id]: i }, tracked: q.id });
+        const goal = trackedGoal(h)!;
+        expect([goal.title, goal.goal]).toEqual([q.name, nextStep(h, q.id)!.goal]);
+        expect(waiting(h, rankOf(h.renown))[goal.who as 'venn']).toBe('step');
+        const city = makeHubSim(stats);
+        const way = wayOf(city, goal)!;
+        const s = city.arena.stations.find((o) => o.x === way.x && o.z === way.z)!;
+        expect(whoAt(s)).toBe(step.kind === 'talk' ? step.who : 'venn');
+        // In a school: its teacher, if that's who it is; if not, the door.
+        const hall = makeSchoolSim(stats, 'wind');
+        const in_ = wayOf(hall, goal)!;
+        expect(hall.arena.stations.find((o) => o.x === in_.x && o.z === in_.z)!.id).toBe(goal.who === 'wind' ? 'teacher' : 'leave');
+      });
+  });
+  it('follows the story: to Perrin for the answer, and otherwise to Venn', () => {
+    const revealed = { clues: ['border', 'bog', 'dunes', 'crypt', 'pass', 'nest'], met: 6, beaten: 0, revealed: true } as unknown as Hero['story'];
+    const at = (h: Hero, rook: boolean) => {
+      const sim = makeHubSim(stats, rook);
+      const w = wayOf(sim, trackedGoal(h))!;
+      return sim.arena.stations.find((o) => o.x === w.x && o.z === w.z)!.id;
+    };
+    expect(at(hero({ story: revealed }), true)).toBe('rook');
+    expect(at(hero({ story: { ...revealed!, choice: 'uphold' } }), false)).toBe('contracts');
+    expect(at(hero({ licensed: false }), false)).toBe('contracts');
+  });
+  it('points at a banner that isn’t yours on a front, and at the nearest of them once they all are', () => {
+    const sim = makeBattleSim('border', 5, stats);
+    sim.player.travel = null;
+    const way = wayOf(sim, null)!;
+    expect(sim.battle!.points.some((p) => p.owner !== 0 && p.x === way.x && p.z === way.z)).toBe(true);
+    for (const p of sim.battle!.points) p.owner = 0;
+    const foe = wayOf(sim, null);
+    if (sim.units.some((u) => u.team === 1)) expect(sim.units.some((u) => u.team === 1 && u.x === foe!.x && u.z === foe!.z)).toBe(true);
+    sim.battle!.result = 'victory';
+    expect(wayOf(sim, null)).toBeNull();
+  });
+  it('can be put away, and got out again', () => {
+    const s = newGame(3, 'Aria', 'fire');
+    expect(s.hero.unguided).toBeFalsy();
+    const off = reduce(s, { type: 'guide' });
+    expect(off.hero.unguided).toBe(true);
+    expect(reduce(off, { type: 'guide' }).hero.unguided).toBe(false);
+  });
+});

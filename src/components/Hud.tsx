@@ -32,6 +32,16 @@ function Frame({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** The arrow on the ground: shown, or not. */
+function GuideButton({ on, onPress }: { on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.corner, on && { borderColor: colors.trim }]} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Quest arrow">
+      <Text style={[styles.cornerText, !on && { opacity: 0.4 }]}>🧭</Text>
+      {!on && <View pointerEvents="none" style={styles.struck} />}
+    </Pressable>
+  );
+}
+
 function CornerButton({ label, onPress, text }: { label: string; onPress: () => void; text: string }) {
   return (
     <Pressable onPress={onPress} style={styles.corner} accessibilityRole="button" accessibilityLabel={label}>
@@ -40,7 +50,7 @@ function CornerButton({ label, onPress, text }: { label: string; onPress: () => 
   );
 }
 
-export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, school, borrowed }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; school?: Element; borrowed?: string }) {
+export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, borrowed }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; borrowed?: string }) {
   const { hero } = state;
   const rank = rankOf(hero.renown);
   const next = RANKS[rank + 1];
@@ -67,6 +77,7 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, school
           <Text style={styles.small}>{school ? `School of ${school} magic` : 'City of mages for hire'}</Text>
         </View>
         <View style={styles.corners}>
+          <GuideButton on={!hero.unguided} onPress={onGuide} />
           <CornerButton label="Notebook" onPress={onNotes} text="📓" />
           <CornerButton label="Inventory" onPress={onWardrobe} text="🧙" />
           <CornerButton label="Menu" onPress={onMenu} text="☰" />
@@ -247,7 +258,7 @@ function ScrollCard({ id }: { id: SpellId }) {
   );
 }
 
-export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnapshot; contract: ContractDef; onRetreat: () => void; onHurry: () => void }) {
+export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }: { hud: HudSnapshot; contract: ContractDef; guided: boolean; onGuide: () => void; onRetreat: () => void; onHurry: () => void }) {
   const mine = NATIONS[contract.employer];
   const theirs = contract.enemy ? NATIONS[contract.enemy] : null;
   return (
@@ -326,7 +337,10 @@ export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnaps
         </View>
 
         <View style={{ alignItems: 'flex-end', gap: 4 }} pointerEvents="box-none">
-          <CornerButton label="Retreat" onPress={onRetreat} text="🏳️" />
+          <View style={styles.corners} pointerEvents="box-none">
+            {hud.guides && <GuideButton on={guided} onPress={onGuide} />}
+            <CornerButton label="Retreat" onPress={onRetreat} text="🏳️" />
+          </View>
           {!hud.sneaking && <Text style={[styles.small, hudTheme.shadow]} pointerEvents="none">
             ☠ {hud.kills} · <Text style={{ color: colors.gold }}>{hud.loot}g</Text>
           </Text>}
@@ -364,6 +378,7 @@ const styles = StyleSheet.create({
   placeName: { color: colors.trim, fontWeight: '900', fontSize: 18, letterSpacing: 4, ...hudTheme.shadow },
   corner: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   cornerText: { color: colors.text, fontSize: 20 },
+  struck: { position: 'absolute', width: 34, height: 3, borderRadius: 2, backgroundColor: '#ff6a6a', transform: [{ rotate: '-45deg' }] },
   corners: { flexDirection: 'row', gap: spacing.sm },
   bottomCenter: { position: 'absolute', left: 0, right: 0, bottom: 18, alignItems: 'center' },
   talk: { backgroundColor: 'rgba(138,106,31,0.92)', borderColor: colors.trim, borderWidth: 2, borderRadius: radius.lg, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, alignItems: 'center' },

@@ -324,6 +324,8 @@ export function reduce(state: GameState, action: Action): GameState {
       return stepsDone(hero, action.id) === action.step ? { ...state, hero: stepOn(hero, action.id) } : state;
     case 'track':
       return { ...state, hero: { ...hero, tracked: action.id } };
+    case 'guide':
+      return { ...state, hero: { ...hero, unguided: !hero.unguided } };
     case 'useSet': {
       // What's on goes into its own place, and the other set comes out of its: a set not used yet starts as what's on.
       const at = hero.set ?? 0;
