@@ -35,13 +35,18 @@ export interface Job {
   done: Clue;
   later: string;
 }
+/** Perrin, whichever of them it is: they stood in front of the Concord for the infants' sake, and it was living on them. */
+const SORRY = [
+  'Venn told me about the licenses. I fought you to keep that place open, for the infants, and it was taking bits off them the whole time.',
+  'I went and said sorry to all thirty-one of them. They didn’t know what I was on about. One of them gave me half a biscuit.',
+];
 export const JOBS: Record<Path, Job[]> = {
   overthrow: [
     {
       id: 'bog',
       label: 'Clear the marsh road, for the League',
       means: 'There’s grain at one end of it and hungry people in Drakmoor at the other, and the dead are in between.',
-      hello: ['Hello. Don’t make a fuss. I’m only here because Wren said you’d gone on your own.', 'I brought sandwiches again. I’m holding them up really high this time.'],
+      hello: ['Hello. Don’t make a fuss. I’m only here because Wren said you’d gone on your own.', 'I brought sandwiches again. I’m holding them up really high this time.', ...SORRY],
       waves: {
         2: ['There are carts waiting back there, look. It’s all turnips. Nobody’s hidden a single sword in them, I checked.'],
         3: ['That’s Treasurer Loom driving the front one! He’s told the League everything. He says he’s signed for nineteen years of the wrong crates, and he’d like to deliver some of the right ones.'],
@@ -53,7 +58,7 @@ export const JOBS: Record<Path, Job[]> = {
       id: 'crypt',
       label: 'Open up the crypt, for Drakmoor',
       means: 'Drakmoor’s heard there are carvings down there, and wants everybody to be able to see them. The dead don’t want visitors.',
-      hello: ['I still hate this place. I’m back on your side of it, though, so that’s something.', 'I’m not saying you were right. I’m just saying I’ve slept four nights in a row.'],
+      hello: ['I still hate this place. I’m back on your side of it, though, so that’s something.', ...SORRY],
       waves: {
         2: ['There’s a queue outside, did you see? It’s soldiers, from all of them, just standing about sharing a flask.'],
         3: ['Ilse Krane brought them. She went up to the King of Drakmoor in front of everybody and told him what she was. She said it’d been twenty-six years and she was tired.'],
@@ -66,7 +71,7 @@ export const JOBS: Record<Path, Job[]> = {
       id: 'nest',
       label: 'Bring the patrols home, for the Clans',
       means: 'Four of them were sent up to the old barrow on the strength of a letter. Their families would like them back.',
-      hello: ['They’re my clans, so I thought I’d better come. And you’ll need somebody who can read the name tags.'],
+      hello: ['They’re my clans, so I thought I’d better come. And you’ll need somebody who can read the name tags.', ...SORRY],
       waves: {
         2: ['I’ve got a list. There’s twenty-six of them. One of them’s called Perrin as well, which I didn’t enjoy.'],
         3: ['I told the chiefs about Eskerfell. I read them the page with the date on it. Nobody said anything for ages, and then somebody gave me a hat.'],
@@ -115,7 +120,7 @@ export const JOBS: Record<Path, Job[]> = {
 export const jobOf = (path: Path | undefined, id: string | undefined) => (path && id ? JOBS[path].find((j) => j.id === id) : undefined);
 
 /** What you do about the war you've picked, before you go (its title's the job's `note`). */
-export const UNDER = { over: 'UNDER THE BISCUIT, BY THE FOUNTAIN', text: 'Venn leaves one out every night, in case, and every morning it’s gone. You haven’t signed this one either.', button: 'Leave it there' };
+export const UNDER = { over: 'UNDER THE BISCUIT, BY THE FOUNTAIN', text: 'Venn leaves one out every night, in case, and every morning it’s gone. You haven’t signed this one either, and it’s in capitals again, with the wrong hand.', button: 'Leave it there' };
 /** Venn, with the three of them; and then with one more letter. (And what there is to settle first, on the one road: it's the city that wants rid of the licenses, and you who says so.) */
 export const STAMP = {
   lines: [
@@ -195,6 +200,8 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'I’m all right. I’m just old. I’d forgotten what it’s like, it’s mostly knees.'],
       ['king', 'They’ve all come out to look. There are some of my own soldiers there too, they must have followed me. And nobody’s so much as picked up a rope.'],
       ['king', 'I never waited to see, you know. Not once. I always thought I knew what they’d do.'],
+      'You took it off the infants. Some of them are five! I stood in front of a door for you, and I got hurt doing it, and they were on the wrong side of it the whole time.',
+      ['king', 'Yes. It was only ever a little bit each, you see. That’s what I used to say to myself. It’s a dreadful thing to be able to say.'],
       'He’s just an old man. I really thought I’d feel better than this.',
       ['king', 'There’s still some of it left in me. You can take it now, and that’ll be that. Or you can leave it to run out by itself, which I’d think would be about a winter. It’s up to you.'],
     ],
@@ -214,7 +221,7 @@ export const LORNE: Record<Path, KingSaid> = {
     face: [['king', 'Oh, bother. There goes the face. I’d had that one for twenty years.'], ['king', 'This one’s mine. I was thirty-four, and I’d have quite liked to be thirty-five.']],
     seal: [['king', 'It’s got hold of me properly now, and I can’t stop it. Run, if you can! I’m so sorry!']],
     rook: ['I followed you here. I was going to stop you, I had a whole speech.', 'It’s Eskerfell. It’s called Eskerfell, and he couldn’t even remember it!', 'I’m not here for you. He goes down first, and then you and me are going to talk about that chair. Now push!'],
-    help: [['arbiter', 'So that’s who it is! Twenty years I’ve taken my orders off an empty chair, and he’s been taking a bit out of every one of us the whole time. There’s no form for that whatsoever.'], ['arbiter', 'I’m extremely upset. Stand aside, please. No, on second thoughts, stay there and push.']],
+    help: [['arbiter', 'I followed Perrin, who was following you. So that’s who it is! Twenty years I’ve taken my orders off an empty chair, and he’s been taking a bit out of every one of us the whole time. There’s no form for that whatsoever.'], ['arbiter', 'I’m extremely upset. Stand aside, please. No, on second thoughts, stay there and push.']],
     fell: [['king', 'Up you get, please. I can’t hold it back all night.']],
     lost: [['king', 'No, no, you nearly had it! Get up, quickly, before it notices!']],
     won: [['king', 'Oh. Well done.']],
@@ -225,7 +232,8 @@ export const LORNE: Record<Path, KingSaid> = {
       ['you', 'I’ve been trying to get into this room since the fountain. Nobody knew who gave the orders. And once I did know, there was no getting near him unless he sent for me. I couldn’t tell you.'],
       'You burned Hollin! I was there! I carried Hanne’s boys up the hill!',
       ['you', 'I know. I put a note under your door before I went.'],
-      'That... That note was you? And the one under the biscuit?',
+      'That... That note was you? And the one under the biscuit? They looked like a spider had written them!',
+      ['you', 'I did them with the wrong hand. You’re good at handwriting.'],
       'I might have been asleep! I might have been out! You could have been wrong!',
       ['you', 'I know.'],
       'And the Sundering? You looked right at me and said I’d made it up. And then the one you picked. People died in those.',

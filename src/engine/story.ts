@@ -542,7 +542,7 @@ export const HOLLIN: Record<Path, Record<'hello' | 'second' | 'third' | 'end' | 
   },
 };
 /** What you do about it before you go, on the one road: Perrin's never told who from, till the end. */
-export const DOOR = { over: 'UNDER PERRIN’S DOOR', title: 'Hollin. Tonight. Get everyone out.', text: 'You haven’t signed it. If Perrin knew it was you they’d come and ask you about it, loudly, in the square, and you’d never find out who’s behind that chair.', button: 'Slip it under the door' };
+export const DOOR = { over: 'UNDER PERRIN’S DOOR', title: 'Hollin. Tonight. Get everyone out.', text: 'You’ve done it in capitals, with the wrong hand, and you haven’t signed it. If Perrin knew it was you they’d come and ask you about it, loudly, in the square, and you’d never find out who’s behind that chair.', button: 'Slip it under the door' };
 /** What came of it, for the pay slip and the notebook. */
 export const CAUSED: Record<Path, Clue> = {
   overthrow: { title: 'Hollin', text: 'Concord mages in Aurelian coats came to burn a Frostmark village. You drove them off, but Speaker Rime had her letter written before they set out. The clans march anyway.' },
