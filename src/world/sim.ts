@@ -547,6 +547,8 @@ export interface Sim {
   menace: number;
   /** The soldier of yours whose eyes the arrival is first seen through (he stops fighting to look up). */
   witness: number | null;
+  /** Where the portal has dropped you this battle, and where you last fell: it opens somewhere else each time. */
+  drops?: { x: number; z: number }[];
   /** Where the last firestorm went up, and when. */
   whirl?: { x: number; z: number; at: number };
   /** The last thing said over a foe, and when. */
@@ -2830,16 +2832,52 @@ function land(sim: Sim, stats: BattleStats, back = false) {
   if (sim.battle) feed(sim.battle, back ? 'Back through the portal!' : 'A mage for hire drops in from the sky!');
 }
 
+/** Somewhere to drop back in: by one of your side, wherever they are on the field, not into the middle of a crowd of foes,
+    and well away from where you fell and from where the portal has opened before. */
+const DROP_TRIES = 28;
+function returnSpot(sim: Sim): { x: number; z: number } {
+  const { arena } = sim;
+  const mine = sim.units.filter((u) => u.team === 0 && u.state !== 'dead');
+  const foes = sim.units.filter((u) => u.team === 1 && u.state !== 'dead');
+  const before = [...(sim.drops ?? []).slice(-3), { x: sim.player.x, z: sim.player.z }];
+  const m = musterPoint(sim, 0);
+  let best = { x: m.x, z: m.z + 2 };
+  let most = -Infinity;
+  for (let k = 0; k < DROP_TRIES; k++) {
+    // (Now and then, and always if there's nobody left to land by, it's round the muster point.)
+    const by = mine.length && k % 7 ? mine[Math.floor(sim.random() * mine.length)] : m;
+    const a = sim.random() * Math.PI * 2;
+    const r = 4 + sim.random() * 10;
+    const at = freeSpot(arena, by.x + Math.sin(a) * r, by.z + Math.cos(a) * r, PLAYER_RADIUS);
+    if (arena.heightAt(at.x, at.z) < 0.3) continue;
+    let crowd = 0;
+    let near = Infinity;
+    for (const e of foes) {
+      const d = Math.hypot(e.x - at.x, e.z - at.z);
+      if (d < 12) crowd++;
+      near = Math.min(near, d);
+    }
+    const fresh = Math.min(45, ...before.map((q) => Math.hypot(q.x - at.x, q.z - at.z)));
+    const score = fresh - Math.max(0, crowd - 4) * 6 - (near < Infinity ? Math.max(0, near - 25) * 0.6 : 0) + sim.random() * 14;
+    if (score > most) {
+      most = score;
+      best = at;
+    }
+  }
+  return best;
+}
+
 /** Waiting in the portal after a fall. Once the time's up (if the fight's still on, and on a raid you've a life left), a
-    portal opens over your side's muster point and you drop back in. */
+    portal opens somewhere over your side (never the same place twice running) and you drop back in. */
 function comeBack(sim: Sim, stats: BattleStats, dt: number) {
   const p = sim.player;
   const b = sim.battle;
   p.down = Math.max(0.01, p.down - dt);
   if (p.down > 0.01 || !b || b.result || (b.contract.kind !== 'front' && p.lives <= 0)) return;
   const arena = sim.arena;
-  const m = musterPoint(sim, 0);
-  const s = freeSpot(arena, m.x, m.z + 2, PLAYER_RADIUS);
+  const m = returnSpot(sim);
+  const s = freeSpot(arena, m.x, m.z, PLAYER_RADIUS);
+  (sim.drops ??= []).push(s);
   const ground = arena.heightAt(s.x, s.z);
   Object.assign(p, { x: s.x, z: s.z, y: ground + RETURN_HEIGHT, vy: 0, onGround: false, hp: stats.maxHp, mana: stats.maxMana, down: 0 });
   p.travel = { kind: 'drop', t: 0, amount: 0, x0: s.x, z0: s.z, back: true, height: RETURN_HEIGHT };
@@ -2854,8 +2892,6 @@ export function depart(sim: Sim): boolean {
   return true;
 }
 
-/** Where the fighting is thickest on your side: beside the ally with the most foes about them (or among the allies, if
-    nobody's met yet). */
 /** How many foes crowd round the most beset of your side (within 12 m). */
 function clash(sim: Sim): number {
   let most = 0;
@@ -2868,21 +2904,25 @@ function clash(sim: Sim): number {
   return most;
 }
 
+/** Where to drop you in: beside any one of your side who's hard pressed (or among them all, if nobody's met yet). Whichever
+    clash it is, it's a real one, but it isn't always the same: down the middle one time, out on a flank the next. */
 function hotSpot(sim: Sim): { x: number; z: number } {
-  let best: Unit | null = null;
+  const beset: { a: Unit; n: number }[] = [];
   let most = 0;
   for (const a of sim.units) {
     if (a.team !== 0 || a.state === 'dead') continue;
     let n = 0;
     for (const e of sim.units) if (e.team === 1 && e.state !== 'dead' && Math.hypot(e.x - a.x, e.z - a.z) < 12) n++;
-    // (Rather the middle of the field than out on a flank by the shore: you land with the war going on either side.)
     if (n === 0) continue;
-    n -= Math.abs(a.x) / 12;
-    if (best === null || n > most) {
-      most = n;
-      best = a;
-    }
+    // (Not right out by the shore.)
+    if (Math.abs(a.x) > sim.arena.halfX - 14) n *= 0.4;
+    most = Math.max(most, n);
+    beset.push({ a, n });
   }
+  // (Any with half as many round them as the most hard pressed, and a friend or two by them.)
+  const fit = beset.filter(({ a, n }) => n >= Math.min(3, most) && n >= most * 0.5 && sim.units.filter((u) => u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - a.x, u.z - a.z) < 12).length > 2);
+  const from = fit.length ? fit : beset.filter((q) => q.n === most);
+  const best = from.length ? from[Math.floor(sim.random() * from.length)].a : null;
   if (best) {
     // Between them and the nearest of their foes.
     let near: Unit | null = null;
@@ -2920,6 +2960,7 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
   const ground = sim.arena.heightAt(at.x, at.z);
   Object.assign(p, { x: at.x, z: at.z, y: ground + DROP_HEIGHT, vy: 0, onGround: false, yaw: Math.PI });
   p.travel = { kind: 'drop', t: 0, amount: 0, x0: at.x, z0: at.z, intro: 0 };
+  sim.drops = [at];
   // (The portal opens part-way through the opening shot.)
   sim.gate = null;
   // Whose eyes it's seen through: one of yours in the thick of it, as near where you'll land as can be.

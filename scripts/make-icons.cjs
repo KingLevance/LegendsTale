@@ -1,25 +1,28 @@
 /* Draws the game's icons (spells, controls, outfits, shops) as SVG and saves each as a PNG in assets/icons.
-   Run with: node scripts/make-icons.cjs   (needs Playwright's Chromium; the PNGs are checked in, so only to change them). */
+   Run with: node scripts/make-icons.cjs   (needs Playwright's Chromium; the PNGs are checked in, so only to change them),
+   then: python3 scripts/shrink-icons.py   (a palette each: a fifth of the size). */
 const { chromium } = require('playwright');
 const path = require('path');
 
+// One colour an element, none like another's, and every spell and weapon wears its own element's: bright, mid, outline.
 const BG = {
-  fire: ['#ffb056', '#e2441c', '#6e1408'],
-  frost: ['#a8ecff', '#2f8fdc', '#0d2f66'],
-  storm: ['#e2c8ff', '#8a52e8', '#2c1466'],
-  arcane: ['#fff0a8', '#e0a02c', '#6a3c08'],
-  life: ['#b8ffc0', '#32b85a', '#0c5228'],
-  steel: ['#9aa0e8', '#4a45a8', '#17133c'],
-  royal: ['#ffd9f4', '#b04ad8', '#3a0f66'],
-  bone: ['#d8e0d0', '#6a8a78', '#1c2c2a'],
-  dark: ['#8a80a8', '#3a3058', '#0e0a1c'],
-  earth: ['#ffe0a0', '#c07a2a', '#4a2a0a'],
-  wind: ['#c8ffe8', '#2fb88a', '#0a4a3a'],
-  shadow: ['#e8b0ff', '#8a2ac8', '#2a0a4a'],
-  light: ['#fff8d8', '#e8b040', '#7a4a08'],
-  blood: ['#ffb0b8', '#d81a30', '#3a0208'],
-  genesis: ['#fff0c0', '#9a5aff', '#1c0a4a'],
+  fire: ['#ff8a1a', '#ee2a08', '#4e0800'],
+  frost: ['#35ccff', '#0878ee', '#031f5a'],
+  storm: ['#a058ff', '#5f14ea', '#1e0452'],
+  arcane: ['#ffd01a', '#f59000', '#522600'],
+  earth: ['#b5652a', '#74350f', '#260e02'],
+  wind: ['#35eeb0', '#00aa78', '#003628'],
+  shadow: ['#50186e', '#190329', '#080010'],
+  light: ['#ffffff', '#ffe690', '#5a2c00'],
+  life: ['#62ec3c', '#0ca636', '#033a18'],
+  steel: ['#5c80dc', '#26408e', '#080f30'],
+  royal: ['#ff70dc', '#d2109e', '#44033a'],
+  bone: ['#9cc8ae', '#48806a', '#0e2620'],
+  dark: ['#6a5c98', '#2e2250', '#0a0616'],
 };
+/** The sign on each badge, top and bottom: white, but gold bolts for storm, a glow in the dark for shadow, gold on ivory
+    for light. */
+const INK = { storm: ['#fff45a', '#ffc400'], shadow: ['#ff9cff', '#d930ff'], light: ['#ffae00', '#e06a00'] };
 
 const FLAME = 'M50 12 C58 28 76 38 74 60 C73 76 61 88 50 88 C39 88 27 76 26 60 C25 47 35 42 37 29 C44 35 46 40 46 47 C52 38 53 25 50 12 Z';
 const BOLT = 'M58 8 L26 54 L45 54 L38 92 L74 42 L54 42 Z';
@@ -45,7 +48,7 @@ const ICONS = {
   thunderclap: ['storm', `<circle cx="50" cy="50" r="38" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="14 10" opacity=".8"/><path d="${BOLT}" transform="translate(11 11) scale(.78)"/>`],
   volley: ['arcane', [-36, -18, 0, 18, 36].map((a) => `<g transform="rotate(${a} 50 96)"><path d="M50 8 L58 30 L53 30 L53 56 L47 56 L47 30 L42 30 Z"/></g>`).join('')],
   arcaneorb: ['arcane', `<circle cx="50" cy="50" r="22"/><ellipse cx="50" cy="50" rx="40" ry="14" fill="none" stroke="#fff" stroke-width="5" transform="rotate(-28 50 50)"/><circle cx="43" cy="43" r="7" fill="#e0a02c" opacity=".5"/>`],
-  mend: ['life', `<path d="M50 88 C20 66 10 48 14 32 C18 16 40 14 50 30 C60 14 82 16 86 32 C90 48 80 66 50 88 Z"/><path d="M44 34 h12 v12 h12 v12 h-12 v12 h-12 v-12 h-12 v-12 h12 z" fill="#32b85a"/>`],
+  mend: ['arcane', `<path d="M50 88 C20 66 10 48 14 32 C18 16 40 14 50 30 C60 14 82 16 86 32 C90 48 80 66 50 88 Z"/><path d="M44 34 h12 v12 h12 v12 h-12 v12 h-12 v-12 h-12 v-12 h12 z" fill="#32b85a"/>`],
   ward: ['arcane', `<path d="M50 8 L84 20 V48 C84 70 68 86 50 94 C32 86 16 70 16 48 V20 Z"/><path d="M50 26 l7 16 l17 2 l-13 11 l4 17 l-15 -9 l-15 9 l4 -17 l-13 -11 l17 -2 z" fill="#e0a02c"/>`],
   // --- The second book of spells (spells2.ts)
   phoenix: ['fire', `<path d="M50 34 C40 16 20 10 4 18 C18 22 24 32 26 44 C16 42 10 46 6 52 C20 52 30 60 38 70 L50 96 L62 70 C70 60 80 52 94 52 C90 46 84 42 74 44 C76 32 82 22 96 18 C80 10 60 16 50 34 Z"/><path d="M50 6 L58 26 H42 Z"/>`],
@@ -83,16 +86,16 @@ const ICONS = {
   // --- The fourth book of spells (spells4.ts), and the last of the arms.
   rampart: ['earth', ''],
   dawnsentinel: ['light', ''],
-  latticeward: ['frost', ''],
-  drum: ['fire', ''],
+  latticeward: ['arcane', ''],
+  drum: ['earth', ''],
   mirror: ['light', ''],
   puppet: ['shadow', ''],
   // --- Controls
-  riftrend: ['blood', `<path d="M10 78 L90 22 L94 28 L16 84 Z"/><path d="M50 50 C40 38 30 36 22 40 M50 50 C62 62 72 64 80 60 M50 50 L40 74 M50 50 L62 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/><path d="M38 60 C44 46 56 40 64 40 C58 54 46 60 38 60 Z" fill="#3a0208"/>`],
-  genesis: ['genesis', `<path d="M50 4 L57 43 L96 50 L57 57 L50 96 L43 57 L4 50 L43 43 Z"/><circle cx="50" cy="50" r="10" fill="#9a5aff"/>${[...Array(5).keys()].map((i) => `<path d="M${18 + i * 16} 70 l-6 22" stroke="#ffd66a" stroke-width="5" stroke-linecap="round"/>`).join('')}`],
+  riftrend: ['shadow', `<path d="M10 78 L90 22 L94 28 L16 84 Z"/><path d="M50 50 C40 38 30 36 22 40 M50 50 C62 62 72 64 80 60 M50 50 L40 74 M50 50 L62 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/><path d="M38 60 C44 46 56 40 64 40 C58 54 46 60 38 60 Z" fill="#3a0208"/>`],
+  genesis: ['light', `<path d="M50 4 L57 43 L96 50 L57 57 L50 96 L43 57 L4 50 L43 43 Z"/><circle cx="50" cy="50" r="10" fill="#9a5aff"/>${[...Array(5).keys()].map((i) => `<path d="M${18 + i * 16} 70 l-6 22" stroke="#ffd66a" stroke-width="5" stroke-linecap="round"/>`).join('')}`],
   galecrescent: ['wind', `<path d="M14 50 C14 26 34 10 58 12 C40 18 28 32 28 50 C28 68 42 82 62 86 C36 92 14 74 14 50 Z"/><path d="M86 50 C86 66 74 78 58 80 C68 74 74 64 74 52 C74 38 64 26 50 24 C70 22 86 34 86 50 Z" opacity=".8"/>`],
   pyrebeast: ['fire', `<path d="M18 86 L24 44 L34 58 L40 30 L50 50 L60 30 L66 58 L76 44 L82 86 Z"/><path d="M30 22 L40 38 L34 40 Z M70 22 L60 38 L66 40 Z"/><circle cx="41" cy="62" r="4" fill="#3a0a02"/><circle cx="59" cy="62" r="4" fill="#3a0a02"/><circle cx="50" cy="80" r="8" fill="#3a0a02"/>`],
-  skyspiral: ['frost', `<circle cx="50" cy="36" r="24"/><path d="M50 36 m-16 0 a16 16 0 1 1 16 16 a10 10 0 1 1 -8 -10" fill="none" stroke="#2a6a9a" stroke-width="4"/><path d="M40 64 L50 94 L60 64" opacity=".8"/>`],
+  skyspiral: ['wind', `<circle cx="50" cy="36" r="24"/><path d="M50 36 m-16 0 a16 16 0 1 1 16 16 a10 10 0 1 1 -8 -10" fill="none" stroke="#2a6a9a" stroke-width="4"/><path d="M40 64 L50 94 L60 64" opacity=".8"/>`],
   thunderfang: ['storm', `<path d="M8 30 L34 52 L28 56 L54 78 L50 82 L92 92 L60 70 L66 66 L40 46 L46 42 Z"/><path d="M92 8 L66 30 L72 34 L46 56" fill="none" stroke="#fff" stroke-width="5" opacity=".8"/>`],
   hundredpalms: ['arcane', `<path d="M38 88 L38 50 C38 44 46 44 46 50 L46 22 C46 16 54 16 54 22 L54 46 L54 18 C54 12 62 12 62 18 L62 48 L62 24 C62 18 70 18 70 24 L70 60 C70 78 60 88 50 88 Z"/>${[0, 1, 2].map((i) => `<path d="M${22 - i * 6} ${40 + i * 14} l-10 0" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>`).join('')}`],
   tidewyrm: ['frost', `<path d="M14 84 C26 60 52 74 58 52 C64 30 44 22 56 10 C60 26 80 30 74 54 C68 78 40 72 30 90 Z"/><circle cx="60" cy="18" r="3" fill="#0d2f66"/><path d="M10 90 Q30 80 50 90 T90 90" fill="none" stroke="#fff" stroke-width="4" opacity=".7"/>`],
@@ -100,7 +103,7 @@ const ICONS = {
   gravemoon: ['earth', `<circle cx="50" cy="40" r="26"/><path d="M36 30 L44 36 L40 46 M58 26 L62 38 L56 44 M50 54 L58 58" stroke="#6a3c08" stroke-width="3" fill="none"/>${[0, 1, 2, 3].map((i) => `<path d="M${22 + i * 18} 94 L${26 + i * 18} 78 L${30 + i * 18} 94 Z" opacity=".8"/>`).join('')}`],
   stormdrake: ['storm', `<circle cx="72" cy="22" r="14"/><path d="M68 34 C50 40 64 56 44 60 C26 64 36 80 20 90 L26 92 C40 82 34 70 50 66 C70 62 58 46 74 38 Z"/><circle cx="72" cy="22" r="6" fill="#fff"/>`],
   abyssorbs: ['storm', `${[0, 1, 2, 3, 4].map((i) => `<circle cx="${18 + i * 16}" cy="${30 + Math.abs(i - 2) * 8}" r="7" fill="#1a0f2c" stroke="#fff" stroke-width="2"/>`).join('')}<path d="M8 72 L40 64 L36 70 L92 60 L60 74 L64 68 Z" fill="#cfe8ff"/>`],
-  heavenbreak: ['blood', `<circle cx="50" cy="34" r="20" fill="none" stroke="#fff" stroke-width="4"/><path d="M50 16 L62 48 L34 28 L66 28 L38 48 Z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M10 66 L34 60 L28 74 L52 64 L48 82 L70 66 L74 80 L92 62 L92 92 L10 92 Z" fill="#3a0208" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>`],
+  heavenbreak: ['shadow', `<circle cx="50" cy="34" r="20" fill="none" stroke="#fff" stroke-width="4"/><path d="M50 16 L62 48 L34 28 L66 28 L38 48 Z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M10 66 L34 60 L28 74 L52 64 L48 82 L70 66 L74 80 L92 62 L92 92 L10 92 Z" fill="#3a0208" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>`],
   staff: ['steel', `<path d="M26 92 L20 86 L62 34 L70 40 Z"/><circle cx="72" cy="26" r="17"/><circle cx="72" cy="26" r="8" fill="#7fe0ff"/>`],
   grimoire: ['steel', `<path d="M50 28 C40 18 24 16 10 20 V78 C24 74 40 76 50 86 C60 76 76 74 90 78 V20 C76 16 60 18 50 28 Z"/><path d="M50 30 V84" stroke="#4a45a8" stroke-width="4"/><path d="M20 36 h20 M20 48 h20 M20 60 h20 M60 36 h20 M60 48 h20 M60 60 h20" stroke="#4a45a8" stroke-width="4" stroke-linecap="round" opacity=".6"/>`],
   sword: ['steel', `<path d="M86 8 L90 14 L44 66 L34 56 Z" fill="#7fe0ff"/><path d="M86 8 L40 60 L34 56 Z"/><path d="M22 52 L48 78 L42 84 L16 58 Z"/><path d="M30 70 L16 84 L22 90 L36 76 Z"/>`],
@@ -119,6 +122,7 @@ const ICONS = {
   blink: ['steel', `<path d="M56 14 L92 50 L56 86 V62 H44 V38 H56 Z"/><path d="M34 38 V62 M22 42 V58 M10 46 V54" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".75"/>`],
   special: ['royal', `<path d="M50 4 L59 34 L88 20 L70 46 L98 56 L68 62 L78 92 L52 72 L34 96 L34 66 L4 64 L28 48 L10 24 L40 34 Z"/><circle cx="51" cy="52" r="11" fill="#ffd24a"/>`],
   target: ['steel', `<circle cx="50" cy="50" r="28" fill="none" stroke="#fff" stroke-width="7"/><path d="M50 6 V28 M50 72 V94 M6 50 H28 M72 50 H94" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="50" r="8" fill="#ff6a4a"/>`],
+  heavy: ['steel', ''],
   // --- Outfits
   outfitWizard: ['steel', `<path d="M52 6 C46 30 36 50 28 64 H74 C68 46 62 28 52 6 Z"/><ellipse cx="50" cy="72" rx="42" ry="12"/><path d="M30 60 H72 L74 66 H27 Z" fill="#e0a02c"/>`],
   outfitKnight: ['steel', helm('<path d="M28 44 H72 V50 H28 Z" fill="#17133c"/>')],
@@ -143,32 +147,34 @@ const GLYPHS = require('./icon-glyphs.json').bodies;
 
 const svg = ([bg], id) => {
   const [a, b, c] = BG[bg];
+  const [top, low] = INK[bg] ?? ['#ffffff', '#ffffff'];
   const body = GLYPHS[id].replace(/fill="currentColor"/g, '');
+  // (Flat, full colours with hard-edged shade and shine, like a cartoon: a haze over it all washes them out.)
   return `<svg xmlns="http://www.w3.org/2000/svg" id="${id}" viewBox="0 0 128 128" width="144" height="144">
   <defs>
-    <radialGradient id="g${id}" cx="42%" cy="34%" r="72%"><stop offset="0" stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></radialGradient>
-    <radialGradient id="l${id}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".55" stop-color="${a}" stop-opacity=".25"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient>
-    <linearGradient id="r${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8e0"/><stop offset=".4" stop-color="#f0c868"/><stop offset=".75" stop-color="#b07a30"/><stop offset="1" stop-color="#ffe0a0"/></linearGradient>
-    <linearGradient id="i${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#fffaf0"/><stop offset="1" stop-color="${a}"/></linearGradient>
-    <linearGradient id="s${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <radialGradient id="mg${id}" cx="50%" cy="50%" r="50%"><stop offset=".78" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
-    <mask id="m${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128"><circle cx="64" cy="64" r="47" fill="url(#mg${id})"/></mask>
-    <filter id="f${id}" x="-20%" y="-20%" width="140%" height="140%">
-      <feMorphology in="SourceAlpha" operator="dilate" radius="14" result="thick"/>
-      <feFlood flood-color="${c}"/><feComposite in2="thick" operator="in" result="edge"/>
-      <feGaussianBlur in="thick" stdDeviation="22" result="blur"/>
-      <feFlood flood-color="#fff" flood-opacity=".55"/><feComposite in2="blur" operator="in" result="glow"/>
-      <feMerge><feMergeNode in="glow"/><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge>
+    <radialGradient id="g${id}" cx="50%" cy="38%" r="66%"><stop offset="0" stop-color="${a}"/><stop offset=".35" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>
+    <linearGradient id="r${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".45" stop-color="#ffc02a"/><stop offset="1" stop-color="#b8620a"/></linearGradient>
+    <linearGradient id="i${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="${top}"/><stop offset="1" stop-color="${low}"/></linearGradient>
+    <radialGradient id="mg${id}" cx="50%" cy="50%" r="50%"><stop offset=".9" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+    <mask id="m${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128"><circle cx="64" cy="64" r="50" fill="url(#mg${id})"/></mask>
+    <clipPath id="c${id}"><circle cx="64" cy="64" r="53"/></clipPath>
+    <filter id="f${id}" x="-20%" y="-20%" width="140%" height="150%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="15" result="thick"/>
+      <feOffset in="thick" dy="16" result="under"/>
+      <feMerge result="both"><feMergeNode in="thick"/><feMergeNode in="under"/></feMerge>
+      <feFlood flood-color="${c}"/><feComposite in2="both" operator="in" result="edge"/>
+      <feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
   <circle cx="64" cy="64" r="63" fill="#140c06"/>
-  <circle cx="64" cy="64" r="61" fill="url(#r${id})"/>
-  <circle cx="64" cy="64" r="56" fill="${c}"/>
-  <circle cx="64" cy="64" r="55" fill="url(#g${id})"/>
-  <circle cx="64" cy="64" r="44" fill="url(#l${id})"/>
-  <g mask="url(#m${id})"><g transform="translate(23 23) scale(.16)" fill="url(#i${id})" filter="url(#f${id})">${body}</g></g>
-  <path d="M14 58 A50 50 0 0 1 114 58 A60 34 0 0 0 14 58 Z" fill="url(#s${id})"/>
-  <circle cx="64" cy="64" r="55.5" fill="none" stroke="${c}" stroke-opacity=".6" stroke-width="2"/>
+  <circle cx="64" cy="64" r="60.5" fill="url(#r${id})"/>
+  <circle cx="64" cy="64" r="55.5" fill="${c}"/>
+  <g clip-path="url(#c${id})">
+    <circle cx="64" cy="64" r="53" fill="url(#g${id})"/>
+    <path d="M0 64 A64 58 0 0 0 128 64 V128 H0 Z M11 64 A53 45 0 0 0 117 64 V128 H11 Z" fill="${c}" opacity=".22"/>
+    <path d="M20 46 A48 48 0 0 1 108 46 A56 42 0 0 0 20 46 Z" fill="#fff" opacity="${bg === 'shadow' ? 0.2 : 0.42}"/>
+  </g>
+  <g mask="url(#m${id})"><g transform="translate(24 23) scale(.157)" fill="url(#i${id})" filter="url(#f${id})">${body}</g></g>
 </svg>`;
 };
 
