@@ -44,7 +44,7 @@ describe('act five', () => {
     expect(lock(s, KING[otherPath(path)])).not.toBeNull();
     expect(rookInTown(s.hero)).toBe(false);
     expect(rivalFor(s.hero, KING[path], 1)).toMatchObject({ path, again: false });
-    expect(rivalFor(s.hero, KING.uphold, 1)?.toll).toBe(path === 'uphold' ? 'twenty-eight' : undefined);
+    expect(rivalFor(s.hero, KING.uphold, 1)?.toll).toBe(path === 'uphold' ? 'sixty-four' : undefined);
     // (Beaten, but nothing decided: it isn't over.)
     expect(storyOf(won(s, KING[path]).hero).ending).toBeUndefined();
   });
@@ -138,7 +138,7 @@ describe('Emeric Lorne', () => {
     // (All eight of them, and everything there is to say.)
     expect(Object.keys(moves)).toHaveLength(8);
     const { hello, pour, face, seal, rook, kneel } = LORNE[path];
-    for (const line of words([...hello, ...pour, ...face, ...seal, ...rook, ...kneel, ...ENDING[ending].said])) expect(said).toContain(line.replace('{toll}', 'forty-three'));
+    for (const line of words([...hello, ...pour, ...face, ...seal, ...rook, ...kneel, ...ENDING[ending].said])) expect(said).toContain(line.replace('{toll}', 'ninety-one'));
   });
 
   it('is over quicker the second time, with nothing to decide', () => {

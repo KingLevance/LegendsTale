@@ -471,7 +471,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     p.put('scarecrow', 34, 68, 0.6).put('scarecrow', -26, 61, 0.4).put('hay', 22, 54, 0.1).put('hay', 24.4, 55, 0.3).put('hay', -14, 55, 0.2).put('wagonhay', 19, 58, 0.4).put('hay', -40, 44, 0.1);
     p.wall('stonefence', [18, 60], [18, 78]).wall('stonefence', [-42, 51], [-14, 51], [2, 3]).wall('stonefence', [-40, 30], [-18, 31], [2]);
     p.strew(['pumpkin'], -28, 40, 7, 12);
-    // Over the river: a steading the Empire burnt on its way in, and the camp it made of it.
+    // Over the river: a steading Drakmoor burnt on its way in, and the camp it made of it.
     p.put('hay', 26, -36, 0.2).lay('ruin', 30, -44, 0.2, 6).lay('ruin', 40, -36, 0.7, 5.6).field('ash', 34, -40, 11, 9, 0, true).wall('stonefence', [22, -52], [46, -50], [1, 3]);
     p.flat(-10, -50, 15).wall('palisade', [-30, -38], [-15, -33], [2]).wall('palisade', [-5, -33], [10, -38], [0]).wall('palisade', [-32, -40], [-34, -58], [1]);
     p.of(1).put('watchtower', -17, -36, 0).put('watchtower', 4, -37, 0).put('yurt', -24, -52, 0.15).put('yurt', 4, -56, 0.85).put('yurt', -14, -62, 0);
@@ -594,7 +594,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     L.looks = { tree: [['bare1', 1.2], ['fir2', 0.9], ['dead1', 1.3], ['bare3', 1.1]], rock: [['rock1', 1.5], ['cairn', 1], ['rock4', 1.3]] };
     L.life = { crow: 12, hare: 5, bat: 6 };
   },
-  // The Empire's gate, and the wall it's in: two towers, two breaches, and a town behind.
+  // Drakmoor's gate, and the wall it's in: two towers, two breaches, and a town behind.
   gate(p) {
     const L = p.place;
     L.points = [[8, 48], [0, 4], [-6, -48]];

@@ -172,7 +172,7 @@ export { HUNTS } from './quests';
 
 export const NATIONS: Record<NationId, NationDef> = {
   aurelia: { id: 'aurelia', name: 'Kingdom of Aurelia', color: '#3f7fe0', motto: 'By sun and shield.' },
-  drakmoor: { id: 'drakmoor', name: 'Drakmoor Empire', color: '#d8433a', motto: 'Iron remembers.' },
+  drakmoor: { id: 'drakmoor', name: 'Kingdom of Drakmoor', color: '#d8433a', motto: 'Iron remembers.' },
   verdane: { id: 'verdane', name: 'Verdane League', color: '#3fae5a', motto: 'Many roots, one tree.' },
   frostmark: { id: 'frostmark', name: 'Frostmark Clans', color: '#8fd6e8', motto: 'Winter keeps its own.' },
 };
@@ -192,11 +192,11 @@ const c = (x: ContractDef) => x;
 export const CONTRACTS: ContractDef[] = [
   c({ id: 'border', name: 'Border Skirmish', description: 'Aurelia needs a spare wand on the Drakmoor border. Hold the banners until their line breaks.', kind: 'front', tier: 1, rank: 0, employer: 'aurelia', enemy: 'drakmoor', biome: 'plains', allies: 8, enemies: 8, reserves: 55, difficulty: 1, pay: 120, renown: 60, xp: 80 }),
   c({ id: 'bog', name: 'Marsh Road Bones', description: 'The Verdane League pays by the skull. The dead are walking the old marsh road again: put them back down with a small warband.', kind: 'raid', tier: 1, rank: 0, employer: 'verdane', biome: 'plains', allies: 3, enemies: 6, reserves: 3, difficulty: 1, pay: 100, renown: 50, xp: 70 }),
-  c({ id: 'dunes', name: 'The Dune Line', description: 'Drakmoor hires its mages too. March with the Empire against the League in the red sands.', kind: 'front', tier: 2, rank: 1, employer: 'drakmoor', enemy: 'verdane', biome: 'desert', allies: 10, enemies: 11, reserves: 70, difficulty: 1.35, pay: 300, renown: 140, xp: 180 }),
+  c({ id: 'dunes', name: 'The Dune Line', description: 'Drakmoor hires its mages too. March with Drakmoor against the League in the red sands.', kind: 'front', tier: 2, rank: 1, employer: 'drakmoor', enemy: 'verdane', biome: 'desert', allies: 10, enemies: 11, reserves: 70, difficulty: 1.35, pay: 300, renown: 140, xp: 180 }),
   c({ id: 'crypt', name: 'Crypt of the Hollow King', description: 'Aurelia wants the ruins quiet again. Four waves, and something large at the bottom.', kind: 'raid', tier: 2, rank: 1, employer: 'aurelia', biome: 'ruins', allies: 4, enemies: 8, reserves: 4, difficulty: 1.4, pay: 280, renown: 130, xp: 170 }),
   c({ id: 'pass', name: 'Frostmark Pass', description: 'The Clans will pay well to throw Aurelia back down the mountain.', kind: 'front', tier: 3, rank: 2, employer: 'frostmark', enemy: 'aurelia', biome: 'snow', allies: 12, enemies: 13, reserves: 85, difficulty: 2.3, pay: 700, renown: 320, xp: 400 }),
   c({ id: 'nest', name: 'The Frozen Barrow', description: 'Frostmark patrols keep vanishing near the old barrow, and the dead keep climbing out of the ice. Bring friends.', kind: 'raid', tier: 3, rank: 2, employer: 'frostmark', biome: 'snow', allies: 5, enemies: 10, reserves: 5, difficulty: 2.4, pay: 650, renown: 300, xp: 380 }),
-  c({ id: 'gate', name: 'Siege of Drakmoor Gate', description: 'The League and its allies storm the Empire’s gate. Every mage for hire in Magacia is going.', kind: 'front', tier: 4, rank: 3, employer: 'verdane', enemy: 'drakmoor', biome: 'ruins', allies: 14, enemies: 15, reserves: 100, difficulty: 3.6, pay: 1600, renown: 700, xp: 900 }),
+  c({ id: 'gate', name: 'Siege of Drakmoor Gate', description: 'The League and its allies storm Drakmoor’s gate. Every mage for hire in Magacia is going.', kind: 'front', tier: 4, rank: 3, employer: 'verdane', enemy: 'drakmoor', biome: 'ruins', allies: 14, enemies: 15, reserves: 100, difficulty: 3.6, pay: 1600, renown: 700, xp: 900 }),
   c({ id: 'sundering', name: 'The Sundering', description: 'The last front of the war, and the fee to match. Only a Magus need apply.', kind: 'front', tier: 5, rank: 4, employer: 'aurelia', enemy: 'frostmark', biome: 'desert', allies: 15, enemies: 17, reserves: 120, difficulty: 5.2, pay: 3600, renown: 1500, xp: 2000 }),
 ];
 

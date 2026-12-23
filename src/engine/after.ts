@@ -86,34 +86,34 @@ export const JOBS: Record<Path, Job[]> = {
     {
       id: 'border',
       label: 'Aurelia against Drakmoor',
-      means: 'It’ll be about a ford. The form says two hundred, and home before the harvest.',
+      means: 'It’ll be about a ford. The form says three thousand, and that they’ll be teaching it to their grandchildren.',
       note: 'The ford, on Thursday. Send home whoever you can.',
       hello: ['You picked this one. I’ve seen the form. You’ve got really nice handwriting, did you know that?', 'Somebody told me where it’d be, so I’ve been round both camps since Tuesday. You’d be amazed how many of them have got a bad back.'],
-      yield: ['Ow. Right. That’s me, then.', 'It says two hundred on the form, and it’s not going to be. I got most of them to go home. But one of the ones who stayed was only here because his brother’s got a cold.'],
-      toll: 'forty-three',
-      done: { title: 'The one you picked', text: 'Aurelia and Drakmoor fought over a ford because you ticked a box. The form said two hundred. It was forty-three, because Perrin had been round both camps first. Krane has written to ask why so many people had bad backs.' },
+      yield: ['Ow. Right. That’s me, then.', 'It says three thousand on the form, and it’s not going to be. I got most of them to go home. But one of the ones who stayed was only here because his brother’s got a cold.'],
+      toll: 'ninety-one',
+      done: { title: 'The one you picked', text: 'Aurelia and Drakmoor fought over a ford because you ticked a box. The form said three thousand. It was ninety-one, because Perrin had been round both camps first. Krane has written to ask why so many people had bad backs.' },
       later: 'The brother with the cold got better. He goes down to the ford on Sundays, and you go with him when he lets you.',
     },
     {
       id: 'dunes',
       label: 'Drakmoor against the League',
-      means: 'It’ll be about salt. The form says a hundred and fifty, but the League has only just finished burying the last lot.',
+      means: 'It’ll be about salt. The form says two thousand, and the League has only just finished burying the last lot.',
       note: 'The salt flats, on Thursday. Send home whoever you can.',
       hello: ['You picked this one. I’ve seen the form. You did the tick really neatly.', 'It’s about salt. They’ve both got loads of salt! I’ve been telling everyone that for two days, and a lot of them have gone home to check.'],
       yield: ['Ow. I’ve got sand in it now as well.', 'There’s a cook over there who’s been in three of these, and she’s never found out what one of them was for. I said I’d ask you.'],
-      toll: 'twenty-eight',
-      done: { title: 'The one you picked', text: 'Drakmoor and the League fought over salt because you ticked a box. The form said a hundred and fifty. It was twenty-eight, because Perrin had been round both camps first. Loom has written to say he’s been left with a great many sandwiches, and he’s put an invoice in.' },
+      toll: 'sixty-four',
+      done: { title: 'The one you picked', text: 'Drakmoor and the League fought over salt because you ticked a box. The form said two thousand. It was sixty-four, because Perrin had been round both camps first. Loom has written to say he’s been left with a great many sandwiches, and he’s put an invoice in.' },
       later: 'The cook found out what it was for. She wrote to you about it, and it’s a very short letter.',
     },
     {
       id: 'pass',
       label: 'The Clans against Aurelia',
-      means: 'It’ll be about Hollin. The form says a hundred and eighty, and they’re cross enough already that it hardly needs a letter.',
+      means: 'It’ll be about Hollin. The form says two and a half thousand, and they’re cross enough already that it hardly needs a letter.',
       note: 'The Pass, on Thursday. Send home whoever you can.',
       hello: ['You picked this one. There were three on the table, and you picked mine.', 'I’ve sent home everybody who’d listen. It’s easier when they’ve known you since you were small.', 'They’re fighting about Hollin. I nearly told them who did it. I had my mouth open and everything.'],
       yield: ['All right. All right, I’m done.', 'I didn’t tell them. I don’t know why I didn’t. I think I still want it to be you that does.'],
-      toll: 'thirty-nine',
-      done: { title: 'The one you picked', text: 'The Clans and Aurelia fought over Hollin because you ticked a box. The form said a hundred and eighty. It was thirty-nine, because Perrin had been round both camps first. Speaker Rime has written to say how moved everyone was by the service.' },
+      toll: 'eighty-eight',
+      done: { title: 'The one you picked', text: 'The Clans and Aurelia fought over Hollin because you ticked a box. The form said two and a half thousand. It was eighty-eight, because Perrin had been round both camps first. Speaker Rime has written to say how moved everyone was by the service.' },
       later: 'The Clans and Aurelia have stopped fighting over Hollin, now that they both know it was you.',
     },
   ],
@@ -149,7 +149,7 @@ export const PICKING: Record<Path, { lines: string[]; ask: string; note: string 
   uphold: {
     lines: [
       'So you’ve got a chair now! Not the one at the end, nobody sits in that one. Yours wobbles a bit, so I’ve put some card under it.',
-      'I was in the corridor. I heard. There are three on the table, and they’re all horrible, but none of them’s four thousand people. And they’ve got places written on them.',
+      'I was in the corridor. I heard. There are three on the table, and they’re all horrible. But they’ve got a place written on them, and a day. Somebody could be told. Nobody can be told about hers.',
       'If you don’t pick one, it’s hers, and then it’s her in that chair, and nobody’s ever going to change anything. I’ll go back out to the corridor.',
     ],
     ask: 'Which war is next?',
@@ -298,7 +298,7 @@ export const free = (e: Ending | undefined) => !!e && e !== 'sit';
 /** What became of everyone, a page at a time. */
 export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
   const job = jobOf(path, pick);
-  const advisers = 'Vale’s in prison, and has written to complain about the paper. Rime chops wood for the families in Hollin, who don’t talk to her.';
+  const advisers = 'Vale and Rime are both in prison. Vale’s written to complain about the paper. Rime’s allowed visitors from the Clans, and there haven’t been any.';
   const kraneLoom = 'Ilse Krane shows people round the crypt, and tells every one of them what she did. Loom still does the League’s books, with somebody sitting next to him.';
   if (ending === 'sit')
     return [

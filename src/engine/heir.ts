@@ -62,6 +62,7 @@ export const HEIR: Record<Path, Heir> = {
       ['arbiter', 'Ah, there you are. I’ve had a new one off the chair this morning, and it’s rather a surprise. He wants somebody to take his place. No, I don’t know who he is. I’ve never asked, it isn’t my department.'],
       ['arbiter', 'He’s got it down to two, both of them ours, and you’re one. It will go to whichever of you chooses the next war. I can’t tell you who the other one is, I’m afraid. That would be irregular.'],
       ['arbiter', 'This is what they’ve sent in. I’ve put a bit of card over the name. You’re to have first go, but if you’d rather not, we’ll simply use this one.'],
+      ['arbiter', 'I’d sooner it was yours, if I’m honest. Four fires, and everybody’s cross for a year, and then it all has to be done again. One proper war between two of them, and they’d still be hating each other in a hundred years. It would save us such a lot of work.'],
     ],
     sign: 'There’s a bit of card over the name',
     face: [
