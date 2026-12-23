@@ -574,6 +574,9 @@ function sweep(o: THREE.Object3D, force: boolean, lit = false) {
       if (!lit) GLOWING.push(o);
       lit = true;
     } else o.layers.disable(GLOW_LAYER);
+    // (Three.js draws a see-through thing with two sides twice, its far side and then its near, and settles its shader
+    // afresh each time. Light only adds up, whichever comes first: once will do.)
+    if (mat.blending === THREE.AdditiveBlending && !mat.depthWrite) mat.forceSinglePass = true;
     if (basic && isLight(mat)) soften(mat as THREE.MeshBasicMaterial, standsUp((o as THREE.Mesh).geometry));
   }
   const skinned = o as THREE.SkinnedMesh;
