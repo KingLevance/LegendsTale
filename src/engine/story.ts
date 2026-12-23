@@ -298,7 +298,7 @@ export const AFTER_GATE = [
 ];
 
 /** Guildmaster Venn at the board. */
-const VENN = ['This is what’s come in this week. Have a look and tell me which one you fancy.', 'I’m two weeks behind on these and I haven’t had lunch. Go on, take one off my hands.', 'Mind the ink, that one’s still wet. What do you think, anything there for you?'];
+const VENN = ['This is what’s come in this week. Have a look and tell me which one you fancy.', 'I’m two weeks behind on these and I haven’t had lunch. Go on, take one off my hands.', 'Mind the ink, that one’s still wet. What do you think, anything there for you?', 'It’s a funny old thing, the license stamp. It goes warm when you use it. I did ask about that once, and I was told not to. Anyway! Which one do you fancy?'];
 const VENN_AFTER = ['Oh. You’re back. That’s good, that’s, um. There’s a new one at the bottom. I need to go and find my other pen.', 'I’d stop and talk, but I’m ever so busy. No, I know. I know what you’re going to ask. Please don’t.', 'You look thin. Are you eating? Sorry. Take whichever one you like, I won’t watch.'];
 export const vennSays = (hero: Hero) => {
   const n = Object.values(hero.completed).reduce((a, k) => a + k, 0);

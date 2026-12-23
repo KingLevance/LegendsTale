@@ -125,8 +125,9 @@ export const UNDER = { over: 'UNDER THE BISCUIT, BY THE FOUNTAIN', text: 'Venn l
 export const STAMP = {
   lines: [
     'Pell’s traced it, all the way to the end. It’s the licenses. Every one of them takes a bit of somebody’s magic, every day, and sends it to the palace in Aurelia. The infants have only got the little learner’s ones, and it’s doing it to them as well.',
-    'So the teachers had a meeting, and everybody voted, and they all want rid of them. Nan cried. She’s had sore hands for thirty years, and it was us.',
-    'I’ve got the stamp here. But I’ve stamped an awful lot of things because somebody told me to, and I don’t want to do this one like that. And whoever’s on the other end is going to notice. So I’m asking you. Should I?',
+    'It’s in the stamp. It’s older than the building, and it goes warm every time. When they gave it to me they said never change a word and never ask why, so I didn’t. I’ve done eleven hundred of them. I did yours.',
+    'So the teachers had a meeting, and everybody voted, and they all want rid of them. Nan cried. She’s had sore hands for thirty years, and it was the license.',
+    'I’ve got it here. It’ll cancel them as well, it’s got a side for that. But I’ve stamped an awful lot of things because somebody told me to, and I don’t want to do this one like that. And whoever’s on the other end is going to notice. So I’m asking you. Should I?',
   ],
   over: 'EVERY LICENSE IN MAGACIA',
   title: 'Cancelled',
@@ -169,6 +170,7 @@ export const SUMMONS: Record<Path, { lines: string[]; given: Clue }> = {
     lines: [
       'It’s come. The King’s sending for you, only it isn’t to the palace, it’s to a crypt. Who sends for somebody to a crypt?',
       'And Pell’s got to the end of it. It’s the licenses. They take a bit of your magic, every day, off every one of us, and it all goes to one name. You were right, it’s the same person.',
+      'It’s in the stamp. It’s always gone warm, and they told me never to ask why, so I didn’t. I’ve done eleven hundred of them. I did yours. I’m so sorry.',
       'It’s Emeric Lorne. He founded the place, and he’s still alive. He’s the King of Aurelia. Pell thinks he’s been nine of them.',
       'You don’t have to go. You’re going to, aren’t you? Will you come back and tell me what he’s like?',
     ],
@@ -213,6 +215,7 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'Poor Vale’s spent thirty-one years whispering my own advice in my ear. He hasn’t the least idea. I have to look surprised every time.'],
       ['king', 'The other tomb’s the King of Karrow’s. He led the hunts. I gave him a sword he couldn’t put down, and when he’d fed it nearly everyone he had, I killed him, and sat in his chair, and called what was left Aurelia. You’ve met him. Thank you for putting him back.'],
       ['king', 'So, the seat. There’s only the one, and the crown of Aurelia comes with it. Every license takes a little magic from whoever holds it, and it all goes to whoever’s sitting here. That’s why I’m still up and about.'],
+      ['king', 'I made the stamp myself. Poor Venn’s no idea what it does. I did always rather hope that one of them would ask.'],
       ['king', 'I’d like somebody else to do it now. That last one of yours came in well under. I did notice, and I was glad.'],
       ['king', 'You’d live as long as you wanted, and choose the wars. You’d lose your name, that’s the price. Nobody would remember you’d had one.'],
       ['king', 'The trouble is, I can’t just stand up. It won’t let go of me while there’s any fight left in me, and it does all the fighting itself. So I’m afraid you’ll have to knock me down.'],
