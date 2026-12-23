@@ -90,7 +90,7 @@ export class Herd {
   private shown = 0;
   private close = 0;
 
-  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, private n: number, private reach: number, shadows: boolean) {
+  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, private n: number, private reach: number, private shadows: boolean) {
     this.mesh = new THREE.InstancedMesh(geo, mat, n);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = shadows;
@@ -158,6 +158,8 @@ export class Herd {
       }
       if (pass === 0) this.close = c;
     }
+    // (None near enough: the shadows needn't so much as ask after it.)
+    this.mesh.castShadow = this.shadows && this.close > 0;
     if (same && c === this.shown) return;
     this.shown = c;
     for (let i = 0; i < this.n; i++) {
