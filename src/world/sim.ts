@@ -11,6 +11,7 @@ import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, CutKit, emptyFeel, empty
 import { command, Order, station } from './command';
 import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, stepExam, warn } from './exam';
 import { makeArb, stepArb, strikeArb } from './arbiter';
+import { makeHunt, say, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
 import { floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
 import { makeRival, Rival, RivalKit, stepRival, warnRival } from './rival';
 import { makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
@@ -547,6 +548,8 @@ export interface Battle {
   rival?: Rival;
   /** The siege where it all comes out (see siege.ts). */
   siege?: Siege;
+  /** What this contract's out to put down, if it's one of its own (see hunt.ts). */
+  hunt?: Hunt;
   /** A scroll one of their champions is carrying: the spell on it, and what's become of it. It falls when you fell one. */
   scroll?: { id: SpellId; is: 'held' | 'lying' | 'read'; at: number };
 }
@@ -555,6 +558,8 @@ export interface Battle {
 export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'watch'; x: number; z: number };
 
 export interface Sim {
+  /** Who in the city has something to say to you (see `waiting` in engine/quests.ts), by station and school. */
+  marks?: Record<string, 'step' | 'offer'>;
   /** What the mage brings to the fight, as of this step. */
   worn?: BattleStats;
   /** When the training yard's ground is to start filling in, and (as it does) the next bit of it. */
@@ -962,9 +967,37 @@ function spawnWave(sim: Sim, b: Battle) {
     if (kind === 'spitter' && i % 6 === 5) u.screen = makeScreen(u.maxHp, u.yaw);
   }
   if (b.wave === b.waves) {
+    if (b.hunt) {
+      const a = Math.atan2(s.x - p.x, s.z - p.z);
+      arrive(sim, b.hunt, b, p.x + Math.sin(a) * 19, p.z + Math.cos(a) * 19);
+      return;
+    }
     spawnUnit(sim, 1, 'boss', s.x, s.z + 88, c.difficulty);
     feed(b, 'Something huge is coming!');
   } else feed(b, `Wave ${b.wave} of ${b.waves}!`);
+}
+
+/** What's being hunted turns up. */
+function arrive(sim: Sim, h: Hunt, b: Battle, x: number, z: number) {
+  const { def } = h;
+  const u = spawnUnit(sim, 1, 'boss', x, z, b.contract.difficulty);
+  u.def = { ...u.def, name: def.name, scale: def.scale };
+  // (As much of a fight for a strong mage as for a new one.)
+  u.hp = u.maxHp = Math.round(Math.max(u.maxHp * 0.6, (sim.worn?.power ?? 10) * def.hp));
+  u.summoned = true;
+  u.yaw = Math.atan2(sim.player.x - u.x, sim.player.z - u.z);
+  u.stun = 1.6;
+  h.who = u;
+  say(h, def.hello);
+  startAct(sim, 'hunt.arrive', def.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
+}
+/** And is put down: whatever was with them goes too. */
+function huntOver(sim: Sim, h: Hunt, u: Unit) {
+  h.over = true;
+  Object.assign(h, { marks: [], lines: [], waves: [], grasp: null, move: 'none', hint: null });
+  say(h, h.def.end);
+  for (const o of sim.units) if (o !== u && o.team === 1 && o.state !== 'dead') damageUnit(sim, o, o.hp + 1, false, h.def.element, true); // (no shield keeps it off)
+  startAct(sim, 'hunt.fall', h.def.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
 }
 
 /** A battlefield with both sides mustered for the given contract. */
@@ -1019,6 +1052,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   }
   if (call) battle.rival = makeRival(call);
   if (call?.contract === GATE) battle.siege = makeSiege();
+  if (contract.hunt) battle.hunt = makeHunt(contract);
   if (scroll) battle.scroll = { id: scroll, is: 'held', at: 0 };
   return sim;
 }
@@ -1333,6 +1367,17 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     if (s.broke) word(sim, u, 'GUARD BROKEN', 'storm');
     amount = s.through;
   }
+  const h = sim.battle?.hunt;
+  if (h && h.who === u && amount > 0) {
+    amount = strikeHunt(h, u, amount, fromPlayer, sim.cut?.key);
+    if (amount <= 0) {
+      if (fromPlayer && !tick && sim.time > h.told + 0.8) {
+        h.told = sim.time;
+        word(sim, u, 'GUARDED', 'light');
+      }
+      return;
+    }
+  }
   u.hp -= amount;
   if (u.rook) u.hp = Math.max(u.rook.arb && sim.battle?.siege ? floorOf(sim.battle.siege, u) : 1, u.hp); // (nobody dies in the ring)
   if (fromPlayer && u.team === 1 && amount > 0) {
@@ -1371,6 +1416,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   }
   if (u.hp > 0) return;
   u.state = 'dead';
+  if (h && h.who === u) huntOver(sim, h, u);
   u.timer = RESPAWN + sim.random() * 3;
   u.target = null;
   u.burn = 0;
@@ -4130,6 +4176,26 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
     return done();
   }
 
+  // --- What's hunted has ways of its own.
+  const h = b.hunt;
+  if (h && h.who === u) {
+    const busy = stepHunt(sim, h, u, dt, {
+      hurt: (share, by) => damagePlayer(sim, stats.maxHp * share + stats.ward, stats, by, by),
+      act: (id, o) => void startAct(sim, id, h.def.element, o),
+      hold(sec) {
+        if (p.safe <= 0 && !p.travel) p.bound = sec;
+      },
+      guard(x, z, name) {
+        const g = spawnUnit(sim, 1, 'brute', x, z, b.contract.difficulty * 0.55);
+        setLock(sim, g.uid); // (they're who to fight now)
+        g.def = { ...g.def, name };
+        startAct(sim, 'hunt.mark', h.def.element, { x: g.x, y: g.y, z: g.z, pow: 0 });
+        return g;
+      },
+    });
+    if (busy) return done();
+  }
+
   // --- The Warlord, half beaten on a raid, calls up the dead.
   if (boss && !u.summoned && b.contract.kind === 'raid' && u.hp < u.maxHp * 0.5) {
     u.summoned = true;
@@ -4701,6 +4767,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
   }
   if (!b.result && p.travel?.kind !== 'drop') b.report.time += dt;
   sim.dt = dt;
+  if (b.hunt) talkHunt(b.hunt, dt);
   if (b.rival && !b.result) stepRival(b.rival, sim, dt, rivalKit(sim, b, stats));
   const events: SimEvent[] = [];
   if (b.siege && b.rival && !b.result) {
@@ -4760,6 +4827,8 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
   } else {
     if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat'; // once the portal has you
     else if (!sim.units.some((u) => (u.team === 1 || u.strung) && u.state !== 'dead')) {
+      // (Not till they've said the last of it.)
+      if (b.hunt && (b.hunt.line || b.hunt.queue.length)) return [];
       if (b.wave >= b.waves) b.result = 'victory';
       else if (b.waveTimer <= 0) {
         b.waveTimer = 4;

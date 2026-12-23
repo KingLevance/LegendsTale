@@ -3,17 +3,19 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, STAFFS, STIPEND } from '../engine/content';
+import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, HUNTS, NATIONS, OUTFITS, RANKS, SPELLS, STAFFS, STIPEND } from '../engine/content';
 import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
+import { huntOpen, stepsDone, wordWith } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
 import { CLUES, GATE, gateReady, NOTES, papers, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, storyOf, vennSays } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
-import type { Station } from '../world/arena';
+import { whoAt, type Station } from '../world/arena';
 import { outfitDetail } from './Inventory';
+import { QuestLog, QuestNews, QuestTalk } from './Quests';
 
 function Btn({ label, onPress, kind = 'plain', disabled }: { label: string; onPress?: () => void; kind?: 'plain' | 'primary' | 'on'; disabled?: boolean }) {
   return (
@@ -92,11 +94,34 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const title = station.name;
   const badge = STATION_ICON[station.id];
   const power = battleStats(hero).power;
+  // Somebody with something to say about a quest: at once if you came to ask, or when you ask them what it is.
+  const who = whoAt(station);
+  const word = who && wordWith(hero, rankOf(hero.renown), who);
+  const [listening, setListening] = useState(false);
+  if (word && (!word.offer || listening) && !(station.school === 'shadow' && sallowWaiting(hero)))
+    return (
+      <QuestTalk
+        key={`${word.quest.id}${stepsDone(hero, word.quest.id)}`}
+        hero={hero}
+        {...word}
+        onDone={() => {
+          dispatch({ type: 'quest', id: word.quest.id, step: stepsDone(hero, word.quest.id) });
+          onClose();
+        }}
+        onClose={() => setListening(false)}
+      />
+    );
+  const asks = word?.offer && (
+    <Row icon="❗" name={`${station.keeper} has something to ask you`} detail={`${word.quest.name} · leads to the ${STAFFS[word.quest.staff].name}`} description="It’ll take a bit of asking around, and perhaps a fight.">
+      <Btn label="Listen" kind="primary" onPress={() => setListening(true)} />
+    </Row>
+  );
 
   if (station.id === 'staffs') {
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “Have a swing of anything you like. A better one makes all your spells hit harder, too.”`} right={gold} onClose={onClose}>
-        {Object.values(STAFFS).map((s) => {
+        <Text style={styles.muted}>There’s more than this about. Some weapons only turn up in the spoils of a contract, and a few belong to people who’d have to be asked: try the teachers.</Text>
+        {Object.values(STAFFS).filter((s) => (s.from ?? 'shop') === 'shop' || hero.staffs.includes(s.id)).map((s) => {
           const owned = hero.staffs.includes(s.id);
           const equipped = hero.loadout.staff === s.id;
           const detail =
@@ -137,6 +162,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     if (station.school === 'shadow' && sallowWaiting(hero)) return <SallowPanel hero={hero} onTake={() => dispatch({ type: 'rubbing' })} />;
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “${lines[hero.spells.length % lines.length]}”`} right={gold} onClose={onClose}>
+        {asks}
         <Text style={styles.muted}>{resonanceNote(hero)}</Text>
         {Object.values(SPELLS).filter((s) => !s.archived && s.element === station.school).sort((a, b) => a.rank - b.rank || a.price - b.price).map((s) => {
           const owned = hero.spells.includes(s.id);
@@ -160,7 +186,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
       <Row icon="📜" name={EXAM.name} detail={hero.licensed === false ? 'Required before any contract' : 'You hold a license · sit it again for practice'} description={EXAM.description}>
         <Btn label={hero.licensed === false ? 'Begin' : 'Practice'} kind={hero.licensed === false ? 'primary' : 'plain'} onPress={onExam} />
       </Row>
-      {CONTRACTS.map((c) => {
+      {[...HUNTS.filter((h) => huntOpen(hero, h.id)).sort((a, b) => (hero.completed[a.id] ?? 0) - (hero.completed[b.id] ?? 0)), ...CONTRACTS].map((c) => {
         const lock = contractLock(hero, c);
         const wins = hero.completed[c.id] ?? 0;
         const best = hero.grades?.[c.id];
@@ -168,9 +194,10 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
         return (
           <Row
             key={c.id}
-            icon={c.kind === 'front' ? '⚔️' : '🐉'}
+            active={!!c.hunt && !wins}
+            icon={c.hunt ? '👁️' : c.kind === 'front' ? '⚔️' : '🐉'}
             name={`${c.name}  ${'★'.repeat(c.tier)}`}
-            detail={`${c.kind === 'front' ? 'Army front' : 'Raid'} · ${who} · ${c.pay}g · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
+            detail={`${c.hunt ? 'Hunt' : c.kind === 'front' ? 'Army front' : 'Raid'} · ${who} · ${c.pay}g · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
             description={c.id === 'sundering' && storyOf(hero).revealed ? 'This went up this morning. It says Aurelia started it, and it says the Clans started it. You’ve seen the date on the other copy.' : c.description}
           >
             {lock ? <Text style={styles.locked}>🔒 {lock}</Text> : <Btn label="Accept" kind="primary" onPress={() => onAccept(c)} />}
@@ -256,11 +283,30 @@ function ReportCard({ payout }: { payout: Payout }) {
 }
 
 /** Your notebook: what doesn't add up, and what you've yet to find. */
-export function NotebookPanel({ hero, onClose }: { hero: Hero; onClose: () => void }) {
+export function NotebookPanel({ hero, dispatch, onAccept, onClose }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void; onClose: () => void }) {
+  const [page, setPage] = useState<'quests' | 'clues'>('quests');
+  const tabs = hero.story?.clues.length ? (
+    <View style={{ flexDirection: 'row', gap: 6 }}>
+      <Btn label="Quests" kind={page === 'quests' ? 'primary' : 'plain'} onPress={() => setPage('quests')} />
+      <Btn label="Things that don’t add up" kind={page === 'clues' ? 'primary' : 'plain'} onPress={() => setPage('clues')} />
+    </View>
+  ) : null;
+  if (page === 'quests')
+    return (
+      <Window title="Notebook" icon="grimoire" subtitle="What you’ve said you’d do, and who for." onClose={onClose}>
+        {tabs}
+        <QuestLog hero={hero} dispatch={dispatch} onAccept={onAccept} />
+      </Window>
+    );
+  return <Clues hero={hero} tabs={tabs} onClose={onClose} />;
+}
+
+function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onClose: () => void }) {
   const { clues, revealed, rubbing } = storyOf(hero);
   const left = CLUES.filter((id) => !clues.includes(id));
   return (
     <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} onClose={onClose}>
+      {tabs}
       {(revealed ? [...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, NOTES.sundering, REVEAL] : []).map((n) => (
         <View key={n.title} style={styles.note}>
           <Text style={styles.noteTitle}>{n.title}</Text>
@@ -369,7 +415,7 @@ export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => 
       <View style={styles.slip}>
         <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
         <Text style={styles.muted}>{c?.name}</Text>
-        <View style={payout.clue || payout.revealed ? styles.beside : styles.stack}>
+        <View style={payout.clue || payout.revealed || payout.quests ? styles.beside : styles.stack}>
           <View style={styles.stack}>
             <ReportCard payout={payout} />
             <View style={styles.pay}>
@@ -390,6 +436,7 @@ export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => 
               {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}!</Text>}
             </View>
           </View>
+          {payout.quests && <QuestNews moved={payout.quests} />}
           {payout.revealed ? (
             <View style={[styles.note, { width: 262, gap: 4 }]}>
               <Text style={styles.noteOver}>PAID IN FULL</Text>

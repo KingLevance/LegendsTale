@@ -6,6 +6,8 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DYES, ELEMENT_COLOR, FREE_GEAR, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
 import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf } from '../engine/game';
+import { questFor, STORIED } from '../engine/quests';
+import { MAGIC } from '../engine/schools';
 import type { Action, Appearance, GameState, OutfitDef, OutfitId, SpellId, StaffDef, StaffId, WeaponKind } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, WEAPON_ICON } from '../ui/icons';
@@ -129,9 +131,12 @@ function Tile({ icon, name, rim, dot, on, picked, owned, onPress }: { icon: stri
 }
 
 /** Where to get what isn't yours. */
-export function whereFrom(d: Pick<StaffDef | OutfitDef, 'rank' | 'price' | 'from'>, shop: string): string {
+export function whereFrom(d: Pick<StaffDef | OutfitDef, 'id' | 'rank' | 'price' | 'from'>, shop: string): string {
   if (d.from === 'found') return `Turns up in the spoils of ${d.rank > 1 ? `tier ${d.rank} contracts and harder` : 'any contract'}.`;
-  if (d.from === 'quest') return 'It can’t be bought. Somebody in one of the schools knows about it.';
+  if (d.from === 'quest') {
+    const q = questFor(d.id);
+    return `It can’t be bought. ${q ? `Ask ${MAGIC[q.id].teacher}, at ${MAGIC[q.id].hall.replace(/^The/, 'the')}${q.rank ? `, once you’re an ${RANKS[q.rank].name} or better`.replace('an J', 'a J') : ''}.` : 'Somebody in one of the schools knows about it.'}`;
+  }
   return `${shop} sells it: ${d.price} gold${d.rank ? `, to a mage of the rank of ${RANKS[d.rank].name}` : ''}.`;
 }
 
@@ -229,6 +234,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
                 <Text style={styles.chipText}>Borrow it for the training yard</Text>
               </Pressable>
             )}
+            {tab === 'weapon' && hero.storied?.includes(staff.id) && <Text style={[styles.detail, { color: '#ffc94a', fontWeight: '900' }]}>✦ Storied: +{Math.round(STORIED * 100)}% power</Text>}
             <Stats now={now} then={then} />
             <Text style={styles.muted}>{def.description}</Text>
             {tab === 'weapon' && <Text style={styles.muted}>Special move: <Text style={{ color: colors.text, fontWeight: '800' }}>{cutDef(specialFor({ ...loadout, staff: staff.id }))?.name}</Text></Text>}

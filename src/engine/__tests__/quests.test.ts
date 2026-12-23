@@ -1,0 +1,72 @@
+/* The weapons nobody sells: every one has a quest, and every quest can be got to the end of. */
+import { describe, expect, it } from '@jest/globals';
+import { CONTRACT_BY_ID, HUNTS, OUTFITS, STAFFS } from '../content';
+import { battleStats, contractLock, newGame, rankOf, reduce } from '../game';
+import { nextStep, QUEST_LIST, questDone, questFor, stepsDone, STORIED, underWay, waiting, wordWith } from '../quests';
+import type { GameState } from '../types';
+
+const start = (renown = 5000): GameState => {
+  const s = newGame(3, 'Aria', 'fire');
+  return { ...s, hero: { ...s.hero, licensed: true, renown } };
+};
+const winIt = (s: GameState, contract: string) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills: 0, loot: 0 } });
+
+describe('quests', () => {
+  it('leads to every weapon and outfit that can’t be bought or found, and only to those', () => {
+    const kept = [...Object.values(STAFFS), ...Object.values(OUTFITS)].filter((d) => d.from === 'quest').map((d) => d.id);
+    for (const id of kept) expect(questFor(id)).toBeDefined();
+    for (const q of QUEST_LIST) expect(STAFFS[q.staff].from).toBe('quest');
+    for (const h of HUNTS) expect(QUEST_LIST.filter((q) => q.steps.some((s) => s.kind === 'hunt' && s.contract === h.id))).toHaveLength(1);
+  });
+
+  it('walks each from being asked to the end, one step at a time, with somebody always marked', () => {
+    for (const q of QUEST_LIST) {
+      let s = start();
+      q.steps.forEach((step, i) => {
+        expect(stepsDone(s.hero, q.id)).toBe(i);
+        const rank = rankOf(s.hero.renown);
+        if (step.kind === 'talk') {
+          const w = wordWith(s.hero, rank, step.who)!;
+          expect([w.quest.id, w.offer]).toEqual([q.id, i === 0]);
+          expect(waiting(s.hero, rank)[step.who]).toBe(i === 0 ? 'offer' : 'step');
+          s = reduce(s, { type: 'quest', id: q.id, step: i });
+          expect(reduce(s, { type: 'quest', id: q.id, step: i })).toBe(s); // (a second tap)
+        } else {
+          expect(waiting(s.hero, rank).venn).toBe('step');
+          expect(contractLock(s.hero, CONTRACT_BY_ID[step.contract])).toBeNull();
+          // Another contract's no use to it, and nor is losing.
+          expect(stepsDone(winIt(s, 'dunes').hero, q.id)).toBe(i);
+          expect(stepsDone(reduce(s, { type: 'contractFinished', result: { contract: step.contract, victory: false, kills: 0, loot: 0 } }).hero, q.id)).toBe(i);
+          s = winIt(s, step.contract);
+          expect(s.lastPayout!.quests).toEqual([{ id: q.id, step: i }]);
+        }
+      });
+      expect(questDone(s.hero, q.id)).toBe(true);
+      expect(nextStep(s.hero, q.id)).toBeUndefined();
+      expect(underWay(s.hero)).toEqual([]);
+      expect(s.hero.staffs).toContain(q.staff);
+      // (A hunt can be gone on again.)
+      for (const step of q.steps) if (step.kind === 'hunt') expect(contractLock(s.hero, CONTRACT_BY_ID[step.contract])).toBeNull();
+      const plain = battleStats({ ...s.hero, storied: [], loadout: { ...s.hero.loadout, staff: q.staff } }).power;
+      expect(battleStats({ ...s.hero, loadout: { ...s.hero.loadout, staff: q.staff } }).power / plain).toBeCloseTo(1 + STORIED, 1);
+    }
+  });
+
+  it('keeps a hunt off the board till it’s been asked about, and asks nothing of a mage too new for it', () => {
+    const s = start(0);
+    for (const h of HUNTS) expect(contractLock(s.hero, h)).not.toBeNull();
+    expect(wordWith(s.hero, 0, 'wind')?.offer).toBe(true);
+    expect(wordWith(s.hero, 0, 'shadow')).toBeNull();
+    expect(wordWith({ ...s.hero, licensed: false }, 5, 'wind')).toBeNull();
+  });
+
+  it('gives the demon’s clothes with the Demon Sword, and is still worth it to somebody who has the sword', () => {
+    let s = start();
+    s = { ...s, hero: { ...s.hero, staffs: ['wand', 'demonblade'] } };
+    const q = questFor('demonblade')!;
+    q.steps.forEach((step, i) => (s = step.kind === 'talk' ? reduce(s, { type: 'quest', id: q.id, step: i }) : winIt(s, step.contract)));
+    expect(s.hero.staffs.filter((x) => x === 'demonblade')).toHaveLength(1);
+    expect(s.hero.storied).toEqual(['demonblade']);
+    expect(s.hero.outfits).toContain('hellkin');
+  });
+});

@@ -247,7 +247,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           }}
         />
       )}
-      {notes && <NotebookPanel hero={state.hero} onClose={() => setNotes(false)} />}
+      {notes && <NotebookPanel hero={state.hero} dispatch={dispatch} onAccept={mode.kind === 'hub' ? (c) => (setNotes(false), accept(c)) : undefined} onClose={() => setNotes(false)} />}
       {panel?.id === 'rook' && <RookPanel hero={state.hero} onDone={() => setPanel(null)} />}
       {panel && panel.id !== 'rook' && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} />}
       {leaving && !passed && <SkipPanel first={world.first} onStay={() => setLeaving(false)} onLeave={leaveExam} />}

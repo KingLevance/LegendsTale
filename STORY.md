@@ -45,6 +45,19 @@ The first draft was all clipped one-liners and sounded written by a machine. Wri
 ## The eight schools (built)
 Teachers, one to a hall on the plaza: fire, the Kiln, Odile Marrow (has set fire to most things); frost, the Stillwater Rooms, Ivo Thaw (patient, his tea's always frozen); storm, the Lightning House, Jory Flint (struck eleven times, feels great); earth, the Undercroft, Nan Haddow (soup); wind, the Weathercock, Wren Tolliver (has lost the lesson plan); shadow, the Long Dark, Mr. Sallow (gentle, lonely, biscuits); light, the Morning Room, Amity Bell (a lot before breakfast); arcane, the Gilded Grimoire, Scribe Pell (it's on the floor somewhere). The Concord pays their wages, which will matter when it comes to choosing.
 
+## The weapons nobody sells (built)
+Eight quests, one to a teacher (`src/engine/quests.ts`), each ending with a weapon that's "storied": it hits harder because you know where it came from. All of them are about somebody who's been waiting, or hanging on to something, for too long.
+- **Wren, The Lesson Plan** (Gale Fans): find the pages that blew out of the window.
+- **Odile, Second Place** (Titan Gauntlets): get them back from Grusk, who beat Odile six years ago and can't take them off.
+- **Nan, Something Warm** (Stoneheart Staff): its coal's been taken by the Bramble King, who was cold.
+- **Jory, The One That Missed** (Skypiercer): Captain Harrow has held the ridge for sixty years, because nobody sent word that the war was over.
+- **Amity, Nobody in the Glass** (Dawnglass Mirror): Count Vesper has taken every mirror in the city and isn't in any of them.
+- **Mr. Sallow, With the Compliments of the City** (Demon Sword, and the Hellkin outfit): see below.
+- **Ivo, Keep the Tea Warm** (Archmage's Staff): the last archmage, Hesper Vane, went up to the barrow forty years ago and told Ivo to keep the tea warm. That's why it's always frozen.
+- **Pell, Two Hundred Years Overdue** (Abyssal Grimoire): Mortimer has been about to finish the chapter for two centuries.
+
+**The fifth kingdom.** There were five nations when Magacia was founded. Its founders gave the King of Karrow a sword that wins any fight and only wants feeding. He fed it his enemies, then his own country, and is buried as the Hollow King of the crypt. The sword got up: Karrowmaw. Magacia crossed Karrow out of its records. It fits the last panel of the crypt's carvings (the founders handing a sword to every king), whichever of the two you come across first.
+
 ## Ideas kept for later
 - Battlefields keep their scars.
 - Grudges can turn to trust, which decides who stands with you.

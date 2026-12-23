@@ -1,0 +1,419 @@
+/* The weapons nobody sells. Each of the eight teachers knows where one is, and each has a reason for asking you: talk to
+   people, find out what it was, win a contract or hunt something down, and it's yours. A weapon you've earned this way is
+   "storied" (you know where it came from) and hits harder for it, so a quest is worth doing even for one you already have.
+
+   A quest is a list of steps, one after another. `hero.quests` keeps how many of each are done; the first step is always
+   being asked, so a quest that's been turned down (or never heard) isn't in there at all.
+
+   (How people talk is in STORY.md. What the hunted do in a fight is in world/hunt.ts.) */
+import { MAGIC } from './schools';
+import type { ContractDef, Element, Hero, HuntDef, OutfitId, StaffId } from './types';
+
+/** Who can be talked to: a teacher, or somebody with a stall. */
+export type Who = Element | 'orla' | 'bim' | 'venn';
+export type QuestId = Element;
+export interface Gift {
+  staff?: StaffId;
+  outfit?: OutfitId;
+  gold?: number;
+}
+export type Step = { goal: string; gives?: Gift } & ({ kind: 'talk'; who: Who; lines: string[] } | { kind: 'win' | 'hunt'; contract: string });
+export interface QuestDef {
+  id: QuestId;
+  name: string;
+  /** What it leads to. */
+  staff: StaffId;
+  /** The rank it's offered at. */
+  rank: number;
+  steps: Step[];
+}
+
+const talk = (who: Who, goal: string, lines: string[], gives?: Gift): Step => ({ kind: 'talk', who, goal, lines, gives });
+const win = (contract: string, goal: string): Step => ({ kind: 'win', contract, goal });
+const hunt = (contract: string, goal: string, gives?: Gift): Step => ({ kind: 'hunt', contract, goal, gives });
+
+export const QUESTS: Record<QuestId, QuestDef> = {
+  wind: {
+    id: 'wind',
+    name: 'The Lesson Plan',
+    staff: 'galefans',
+    rank: 0,
+    steps: [
+      talk('wind', 'Talk to Wren Tolliver at the Weathercock.', [
+        'Oh, thank goodness, somebody with legs. You know my lesson plan? I had it this morning, and then I opened a window.',
+        'It’s got the whole of next term in it, and my shopping, and a drawing of a duck I was quite pleased with.',
+        'It’ll have come down somewhere in the city. Would you have a look for me? I’ll owe you one. I’ll owe you a really good one.',
+      ]),
+      talk('bim', 'Ask Tailor Bim if any paper has blown into the shop.', [
+        'Paper? Yes, it came straight in the door and landed on a wet hem. Look, you can read “duck” on the lining now.',
+        'That’s only half of it, mind. The other half went up. I watched it go, right over the Lightning House.',
+        'And if you find the page with the shopping on, tell Wren we’ve got thread. It’s on there twice.',
+      ]),
+      talk('storm', 'Ask Jory Flint at the Lightning House what went over the roof.', [
+        'That was a lesson plan? I thought it was a kite! It went up past the rod and I got such a good one off it.',
+        'It’s mostly ash now, sorry. There was one page that got away, though. It went over the wall, out towards the border.',
+        'I’d look up the banner poles. Things always end up on a banner pole.',
+      ]),
+      win('border', 'Win the Border Skirmish, and look for the last page up the banner poles.'),
+      talk(
+        'wind',
+        'Take the last page back to Wren Tolliver.',
+        [
+          'You found it! And it’s the duck! Oh, that’s the only page I really needed.',
+          'Right, I said I’d owe you one. These were my teacher’s. She used to turn a whole rank of soldiers over with them, and then go round and apologise to each of them.',
+          'I’ve always been a bit scared of them, if I’m honest. They open by themselves if you leave a window ajar.',
+          'Be careful with the left one. It’s got a temper.',
+        ],
+        { staff: 'galefans', gold: 100 },
+      ),
+    ],
+  },
+  fire: {
+    id: 'fire',
+    name: 'Second Place',
+    staff: 'titanfists',
+    rank: 0,
+    steps: [
+      talk('fire', 'Talk to Odile Marrow at the Kiln.', [
+        'Do you gamble? Don’t. I had a pair of gauntlets once. They were stone, with a fire in each fist, and I bet them on myself in a pit fight and came second.',
+        'There were only two of us in it.',
+        'He’s called Grusk, and he’s still got them on. Would you go and get them back for me? I’d go myself, but he’d be so nice about it.',
+      ]),
+      talk('orla', 'Ask Orla about Odile’s gauntlets.', [
+        'Odile’s gauntlets? I’ve re-riveted those twice. I know exactly how they come off, and it isn’t by pulling.',
+        'There’s a catch on the left wrist. He won’t know about it. I put a tag on everything I sell, and nobody has ever read one.',
+        'So he can’t get them off, can he? He’ll have had them on for six years. I should think he’s quite cross by now.',
+      ]),
+      hunt('pit', 'Find Grusk at the fighting pits in the red sands, and go for the catch.'),
+      talk(
+        'fire',
+        'Bring the gauntlets back to Odile Marrow.',
+        [
+          'You got them! And how was he? Was he nice about it? He was, wasn’t he. That’s so annoying.',
+          'No, no, you keep them. I’ve just remembered what they did to the last kitchen, and I’ve only just finished paying for this one.',
+          'Mind the thumbs. They stay hot for a good hour after you’ve stopped.',
+        ],
+        { staff: 'titanfists', gold: 100 },
+      ),
+    ],
+  },
+  earth: {
+    id: 'earth',
+    name: 'Something Warm',
+    staff: 'stoneheart',
+    rank: 1,
+    steps: [
+      talk('earth', 'Talk to Nan Haddow in the Undercroft.', [
+        'Sit down, love, I want to ask you something, and I don’t ask people for things very often.',
+        'There’s a staff in the back that was my mother’s. It’s living rock. It used to be warm, and it’d shuffle about at night and knock the pans off the wall.',
+        'It’s gone cold on me. The coal’s gone out of it. I think something took it, and I think I know what, but I’d like Odile to tell me I’m wrong.',
+      ]),
+      talk('fire', 'Ask Odile Marrow at the Kiln about the coal.', [
+        'A coal that burns inside living rock? That’s a hearthstone. You can’t light one of those. Believe me, I’ve tried, that’s what happened to the ceiling.',
+        'They don’t go out, either. So it’s still burning somewhere, and I’d bet you something’s sitting on it to keep warm.',
+        'Try the marsh. There’s been steam coming up past the bridge all winter. I’d been assuming that was my fault.',
+      ]),
+      hunt('bramble', 'Go to the marsh, past the bridge, and find out what’s sitting on the coal.'),
+      talk(
+        'earth',
+        'Take the coal back to Nan Haddow.',
+        [
+          'You’ve got it! Oh, it’s still warm. Pop it in the top there, love, and mind your fingers, it nips.',
+          'And it was out there all on its own? For a hundred years? Oh, that’s no good. I’ll take some soup out to the marsh on Sunday.',
+          'You have the staff. No, I mean it, I’m too old to chase it round the kitchen. It likes being talked to, so say good morning to it.',
+        ],
+        { staff: 'stoneheart', gold: 250 },
+      ),
+    ],
+  },
+  storm: {
+    id: 'storm',
+    name: 'The One That Missed',
+    staff: 'skypiercer',
+    rank: 1,
+    steps: [
+      talk('storm', 'Talk to Jory Flint at the Lightning House.', [
+        'You know I’ve been hit eleven times? I want to tell you about the one that missed.',
+        'I was up at Frostmark Pass with the rod in the air, minding my own business, and it came down and it turned! It went off sideways over the ridge to somebody else!',
+        'There’s something up there that’s better at it than me, and it’s been bothering me for a year. Ivo grew up near there. Would you ask him? He says I’m too loud.',
+      ]),
+      talk('frost', 'Ask Ivo Thaw in the Stillwater Rooms who’s up on the ridge.', [
+        'Well, he is too loud. Shut the door, please.',
+        'That’ll be Captain Harrow, who held that pass in my grandmother’s day. When the war finished they sent word for everyone to come down, and nobody thought to tell Harrow.',
+        'You can still see a light up there when there’s a storm on. It’s someone standing on the ridge with a spear in the air, waiting to be relieved. We used to leave bread out.',
+        'I don’t think Harrow will come down for being asked. But I’ve always thought that somebody ought to go up.',
+      ]),
+      hunt('ridge', 'Climb to the ridge over Frostmark Pass and relieve Captain Harrow.'),
+      talk(
+        'storm',
+        'Tell Jory Flint what was on the ridge.',
+        [
+          'Sixty years? In all that weather? And I thought I was keen.',
+          'Is that the spear? Can I hold it? No. No, you’re right, that’d be twelve.',
+          'You’d better keep it, then. It’s your watch now, isn’t it? If it starts humming, just hold it a bit further away from your face.',
+        ],
+        { staff: 'skypiercer', gold: 250 },
+      ),
+    ],
+  },
+  light: {
+    id: 'light',
+    name: 'Nobody in the Glass',
+    staff: 'dawnmirror',
+    rank: 1,
+    steps: [
+      talk('light', 'Talk to Amity Bell in the Morning Room.', [
+        'Good morning! Can I ask you something odd? How do I look? No, really, I’ve no idea. I haven’t got a mirror. Nobody on this side of the plaza has, they’ve all gone.',
+        'The big one’s gone from the hall, too. The Dawnglass. It had kept a bit of every sunrise since the place was built, and I used to do my hair in it.',
+        'I’d go and look for it, but I’ve got the infants all week. Would you ask around for me? Try Bim first. Nobody knows more people who care what they look like.',
+      ]),
+      talk('bim', 'Ask Tailor Bim about the missing mirrors.', [
+        'Mine went on Tuesday. I’ve been telling people what they look like instead, and it isn’t going well.',
+        'I’ve got one customer, up at the old ruins, who only ever comes in after dark. He’s had nine coats off me and sent back every one. He says he can’t tell if they fit.',
+        'Do you know, I’ve never once seen him in the glass? I always thought I’d hung it at a funny angle.',
+      ]),
+      hunt('glass', 'Call on Bim’s customer at the old ruins, after dark.'),
+      talk(
+        'light',
+        'Take the Dawnglass back to Amity Bell.',
+        [
+          'You’ve found it! Oh. Oh no. Has my hair been like this the whole time? Did everyone know?',
+          'I think you should have it, actually. I got on much better when I was guessing, and the infants liked the bow.',
+          'It gives back whatever you put in, so stand behind it if anyone’s cross with you. And smile at it in the mornings, it’s used to that.',
+        ],
+        { staff: 'dawnmirror', gold: 250 },
+      ),
+    ],
+  },
+  shadow: {
+    id: 'shadow',
+    name: 'With the Compliments of the City',
+    staff: 'demonblade',
+    rank: 1,
+    steps: [
+      talk('shadow', 'Talk to Mr. Sallow in the Long Dark.', [
+        'Have you got a minute? I’ve been hearing something under the floor at night, and it isn’t the pipes.',
+        'It’s a sword. It’s calling out, the way they do when they haven’t been fed. I used to be able to tell you which was which, and I don’t know this one at all.',
+        'I don’t want to worry anybody. But would you ask Scribe Pell if there’s a black sword written down somewhere? Say it’s for me.',
+      ]),
+      talk('arcane', 'Ask Scribe Pell at the Gilded Grimoire about a black sword.', [
+        'A black sword. There’s nothing under B, and nothing under S. Hang on, there’s something here under K, and somebody’s crossed it out.',
+        'They’ve crossed it out very hard. You can still read it from the back, though, if you hold it up to the window. “To the King of Karrow, one sword, with the compliments of the city.”',
+        'I’ve worked here for thirty years and I’ve never heard of a Karrow. There are four kingdoms. Everybody knows there are four.',
+        'Orla might know the sword, even if she doesn’t know the king. And could I have that page back when you’re done? I’m not supposed to have shown you.',
+      ]),
+      talk('orla', 'Ask Orla about the King of Karrow’s sword.', [
+        'Where did you hear about that? My gran used to tell us that one to make us go to bed.',
+        'It was the best sword anyone ever made. You could win any fight you liked with it, and all it wanted was feeding. So the king fed it his enemies, and then he ran out of enemies.',
+        'So he fed it Karrow. He fed it every town he had. That’s why it isn’t on the map, there isn’t anything left to draw.',
+        'They buried him in his armour and called him the Hollow King. You’ll have seen that name up on the Guild’s board. If I wanted to know where the sword went, I’d start with him.',
+      ]),
+      win('crypt', 'Win the Crypt of the Hollow King, and see what he was buried with.'),
+      talk('shadow', 'Tell Mr. Sallow what was in the Hollow King’s tomb.', [
+        'An empty scabbard. Oh dear. And the lid was broken from the inside, you said?',
+        'Then it isn’t lost, it’s got up. You can’t feed something a whole kingdom and expect it to go on being a sword. It’ll have a mouth by now. I expect it’s got legs.',
+        'It’s been saying its name under my floor. It calls itself Karrowmaw. It’s gone back to the last place it ate, because it can’t think of anywhere else to go.',
+        'You don’t have to do this, you know. But if you’re going to, have something to eat first. Here, take two.',
+      ]),
+      hunt('karrow', 'Go to what’s left of Karrow, and put an end to Karrowmaw.', { staff: 'demonblade' }),
+      talk(
+        'shadow',
+        'Go back to Mr. Sallow.',
+        [
+          'You’ve got it on your back, haven’t you? I can hear it. Well, I can’t, and that’s the thing, it’s gone quiet. I’m sorry to say I think it likes you.',
+          'There were clothes with it as well. I’ve given them a wash for you. The tail came up lovely.',
+          'I keep thinking about that page of Pell’s. Somebody made that thing on purpose, and wrapped it up, and gave it to a king with the compliments of the city. They meant this city. They meant us.',
+          'I’ve let my tea go cold. Off you go. And please don’t feed it anybody you know.',
+        ],
+        { outfit: 'hellkin', gold: 400 },
+      ),
+    ],
+  },
+  frost: {
+    id: 'frost',
+    name: 'Keep the Tea Warm',
+    staff: 'archstaff',
+    rank: 2,
+    steps: [
+      talk('frost', 'Talk to Ivo Thaw in the Stillwater Rooms.', [
+        'Sit down. I’ll tell you this quickly, while I’m still in the mood to.',
+        'Magacia used to have an archmage. The last one was called Hesper Vane, and she taught me. Forty years ago she went up to the old barrow to shut something in, and she told me to keep the tea warm.',
+        'I’ve made a pot every morning since. I’m not a fool, I know what forty years means. I’d just like somebody to go and look, so that I can stop.',
+      ]),
+      win('nest', 'Win the Frozen Barrow, and look for any sign of the archmage.'),
+      talk('arcane', 'Ask Scribe Pell to read what was written on the barrow door.', [
+        'You copied this off a door? Your handwriting’s dreadful. Let me see. “Do not let it out.” And then underneath, a bit smaller, “I mean it, Ivo.”',
+        'She’s shut it in with her own staff, look, straight through the lock. That’s why it’s held for forty years, and I’m afraid that’s why it’s starting to go. They run down in the end, like candles.',
+        'If you’re going to go in, I’d go in soon. Does he know about the second bit? You should tell him about the second bit.',
+      ]),
+      hunt('warden', 'Go through the barrow door, and deal with what the archmage shut in.'),
+      talk(
+        'frost',
+        'Take the staff back to Ivo Thaw.',
+        [
+          'So that’s that, then. And she wrote my name on it. She never could let a thing go without having the last word.',
+          'It’s hers, and it ought to be out in the weather with somebody. It’d only sit in a cupboard with me. She’d have liked you, and she didn’t like many people.',
+          'I think I might have coffee tomorrow.',
+        ],
+        { staff: 'archstaff', gold: 500 },
+      ),
+    ],
+  },
+  arcane: {
+    id: 'arcane',
+    name: 'Two Hundred Years Overdue',
+    staff: 'abyssbook',
+    rank: 2,
+    steps: [
+      talk('arcane', 'Talk to Scribe Pell at the Gilded Grimoire.', [
+        'You’re not squeamish about fines, are you? I’ve got a book out that’s two hundred and six years overdue.',
+        'It’s the Abyssal Grimoire. Nobody wrote it. It turned up on the shelf one morning with a stamp already in it, and some fool lent it out.',
+        'I’ve sent letters. We’ve all sent letters. I think it’s time somebody went round. The card just says “Mortimer, crypts”, so I’d ask Sallow.',
+      ]),
+      talk('shadow', 'Ask Mr. Sallow in the Long Dark if he knows a Mortimer.', [
+        'Oh, Mortimer! Is he still going? His name’s in the register for the evening class. It’s in there for about a hundred and fifty years.',
+        'He took a book out to finish one chapter before bed. But that one writes itself a new chapter whenever you get near the end, so he’s never been to bed.',
+        'He’ll be at the back of the ruins with a candle. Be kind to him if he’ll let you, won’t you? He’s only tired.',
+      ]),
+      hunt('overdue', 'Find Mortimer at the back of the ruins, and get the book back.'),
+      talk(
+        'arcane',
+        'Take the Abyssal Grimoire back to Scribe Pell.',
+        [
+          'Thank you. Now, the fine comes to eleven thousand gold, and I don’t suppose he had it on him. No. Well, I’ve waited this long.',
+          'You’d better take it out yourself. No, properly, you have to sign here. If it’s on loan then it isn’t on my shelf, and if it isn’t on my shelf it can’t look at me.',
+          'It’s due back in two weeks. That was a joke. Please don’t bring it back.',
+        ],
+        { staff: 'abyssbook', gold: 500 },
+      ),
+    ],
+  },
+};
+export const QUEST_LIST = Object.values(QUESTS);
+/** The quest that leads to a weapon, or an outfit. */
+export const questFor = (id: string): QuestDef | undefined => QUEST_LIST.find((q) => q.staff === id || q.steps.some((s) => s.gives?.outfit === id));
+/** What earning a weapon by its quest does for its power. */
+export const STORIED = 0.12;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The hunted. Each is a contract of its own: something out there to put down, on a field that's like one you know.
+
+const foe = (id: string, name: string, description: string, on: Pick<ContractDef, 'like' | 'biome' | 'tier' | 'employer'>, h: HuntDef): ContractDef => ({
+  id, name, description, kind: 'raid', ...on, rank: 0, allies: 3, enemies: 5 + on.tier, reserves: 2,
+  difficulty: [0, 1, 1.4, 2.3, 3.4][on.tier], pay: [0, 120, 260, 520, 900][on.tier], renown: [0, 60, 130, 260, 420][on.tier], xp: [0, 90, 180, 360, 600][on.tier], hunt: h,
+});
+export const HUNTS: ContractDef[] = [
+  foe('pit', 'The Red Pit', 'Grusk has been champion here for six years, and he can’t take his gloves off. He’s expecting somebody.', { like: 'dunes', biome: 'desert', tier: 1, employer: 'drakmoor' }, {
+    name: 'Grusk', element: 'fire', model: 'orcBrute', as: 'champion', scale: 1.9, hp: 80, moves: ['ring', 'lines'],
+    hello: ['Did Odile send you? Is she well? Tell her I can’t open doors!', 'We’ll still have to fight, though. There’s a crowd, and I can’t let them down.'],
+    half: ['Oh, that was good! You’re really good! Do that again!'],
+    end: ['They’re off! Look at my hands! I’d forgotten I had thumbs!'],
+  }),
+  foe('bramble', 'Past the Bridge', 'Steam’s been coming up off the marsh all winter. Something’s sitting on Nan’s coal.', { like: 'bog', biome: 'plains', tier: 2, employer: 'verdane' }, {
+    name: 'The Bramble King', element: 'earth', model: 'plantWarrior', as: 'warlord', scale: 2.3, hp: 115, moves: ['marks', 'lines', 'grasp'],
+    hello: ['It’s mine. It’s warm. I was cold for a hundred years.', 'You’ve got a fire at home, haven’t you? Go and sit by that one!'],
+    half: ['No! It’ll go dark again!'],
+    end: ['Oh. Is it winter already?'],
+  }),
+  foe('ridge', 'The Ridge', 'There’s somebody up there with a spear in the air, and there has been for sixty years.', { like: 'pass', biome: 'snow', tier: 2, employer: 'frostmark' }, {
+    name: 'Captain Harrow', element: 'storm', model: 'blackKnight', as: 'warlord', scale: 1.8, hp: 115, moves: ['marks', 'ring', 'marks'],
+    hello: ['Halt! Who goes there? Are you the relief?', 'You’re very late. I’ll have to be sure you can hold it.'],
+    half: ['Good! Again! They’ll come at you harder than this!'],
+    end: ['That’ll do. It’s your watch now.', 'Would it be all right if I sat down?'],
+  }),
+  foe('glass', 'Four Hundred Mirrors', 'Bim’s most particular customer lives up here. He doesn’t get many callers.', { like: 'crypt', biome: 'ruins', tier: 2, employer: 'aurelia' }, {
+    name: 'Count Vesper', element: 'light', model: 'vampire', as: 'knight', scale: 1.5, hp: 110, moves: ['lines', 'grasp', 'marks'],
+    hello: ['Good evening. You’re not the tailor.', 'I’ve got four hundred and twelve mirrors, and I’m not in any of them. Do you know what that does to a person?'],
+    half: ['Is my hair all right? Be honest. No, don’t!'],
+    end: ['You could have just told me I looked nice.'],
+  }),
+  foe('karrow', 'What’s Left of Karrow', 'It was a kingdom once. Whatever ate it has gone back there.', { like: 'crypt', biome: 'ruins', tier: 3, employer: 'aurelia' }, {
+    name: 'Karrowmaw', element: 'shadow', model: 'boneGolem', as: 'warlord', scale: 2.5, hp: 110, moves: ['marks', 'ring', 'grasp', 'lines'],
+    guards: { name: 'Sworn King', say: 'Get up, my kings. There’s somebody at the door.', tell: 'Karrowmaw can’t be hurt while his kings are standing!' },
+    hello: ['Another one. They always send me one more.', 'I was a gift, did they tell you that? Somebody tied a ribbon on me.'],
+    half: ['I ate a whole kingdom, and I never once felt full!'],
+    end: ['Pick me up, then. Go on. You’ll be hungry by the morning.'],
+  }),
+  foe('warden', 'Behind the Barrow Door', 'Hesper Vane shut something in here forty years ago, and her staff’s nearly run down.', { like: 'nest', biome: 'snow', tier: 3, employer: 'frostmark' }, {
+    name: 'The Barrow Warden', element: 'frost', model: 'frostGolem', as: 'warlord', scale: 2.5, hp: 95, moves: ['ring', 'marks', 'grasp'],
+    guards: { name: 'Lost Patrol', say: 'Come and help me with the door, all of you.', tell: 'The ice won’t crack while the lost patrol’s holding it together!' },
+    hello: ['She said she’d only be a minute.', 'I’ve counted all of them. Are you her?'],
+    half: ['You’re very warm. Please stop it.'],
+    end: ['She isn’t coming back, is she?'],
+  }),
+  foe('overdue', 'One More Page', 'Mortimer’s at the back of the ruins with a candle. He’s been about to go to bed for two hundred years.', { like: 'crypt', biome: 'ruins', tier: 3, employer: 'aurelia' }, {
+    name: 'Mortimer', element: 'arcane', model: 'necromancer', as: 'boneMage', scale: 1.7, hp: 85, moves: ['marks', 'grasp', 'lines', 'marks'],
+    guards: { name: 'Footnote', say: 'Will you all deal with this, please? I’m reading.', tell: 'Nothing gets through to Mortimer till his footnotes are dealt with!' },
+    hello: ['Shh! I’m nearly at the end.', 'I’ve only got a page left. I’ve only ever got a page left.'],
+    half: ['Don’t tell me what happens!'],
+    end: ['Oh, thank goodness. Somebody’s shut it.'],
+  }),
+];
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Where the mage has got to.
+
+type Asked = Pick<Hero, 'quests' | 'tracked'>;
+export const stepsDone = (hero: Asked, id: QuestId) => hero.quests?.[id] ?? 0;
+export const questDone = (hero: Asked, id: QuestId) => stepsDone(hero, id) >= QUESTS[id].steps.length;
+/** What's next on it: undefined once it's done. (Before it's begun, that's being asked.) */
+export const nextStep = (hero: Asked, id: QuestId): Step | undefined => QUESTS[id].steps[stepsDone(hero, id)];
+/** Those under way: the one being followed first. */
+export const underWay = (hero: Asked): QuestDef[] => QUEST_LIST.filter((q) => stepsDone(hero, q.id) > 0 && !questDone(hero, q.id)).sort((a, b) => Number(b.id === hero.tracked) - Number(a.id === hero.tracked));
+
+/** What somebody has to say to you about a quest, if anything: something you've come to ask, or something they'd ask. */
+export function wordWith(hero: Hero, rank: number, who: Who): { quest: QuestDef; step: Step & { kind: 'talk' }; offer: boolean } | null {
+  if (hero.licensed === false) return null;
+  for (const quest of underWay(hero)) {
+    const step = nextStep(hero, quest.id);
+    if (step?.kind === 'talk' && step.who === who) return { quest, step, offer: false };
+  }
+  const quest = QUESTS[who as QuestId];
+  if (quest && rank >= quest.rank && stepsDone(hero, quest.id) === 0) return { quest, step: quest.steps[0] as Step & { kind: 'talk' }, offer: true };
+  return null;
+}
+/** Everyone with something to say: who to mark in the city, and whether you came to ask or they did. */
+export function waiting(hero: Hero, rank: number): Partial<Record<Who, 'step' | 'offer'>> {
+  const out: Partial<Record<Who, 'step' | 'offer'>> = {};
+  for (const who of [...(Object.keys(MAGIC) as Element[]), 'orla', 'bim', 'venn'] as Who[]) {
+    const w = wordWith(hero, rank, who);
+    if (w) out[who] = w.offer ? 'offer' : 'step';
+  }
+  // (And the board, when a contract's what's next.)
+  if (underWay(hero).some((q) => nextStep(hero, q.id)?.kind !== 'talk')) out.venn ??= 'step';
+  return out;
+}
+/** Whether a hunt's open: it's what a quest has come to, or it's been done before. */
+export const huntOpen = (hero: Hero, id: string) => (hero.completed[id] ?? 0) > 0 || underWay(hero).some((q) => {
+  const s = nextStep(hero, q.id);
+  return s?.kind === 'hunt' && s.contract === id;
+});
+
+/** One step on, and whatever comes with it. */
+export function stepOn(hero: Hero, id: QuestId): Hero {
+  const step = nextStep(hero, id);
+  if (!step) return hero;
+  const g = step.gives;
+  const quests = { ...hero.quests, [id]: stepsDone(hero, id) + 1 };
+  const done = quests[id]! >= QUESTS[id].steps.length;
+  const next: Hero = { ...hero, quests, tracked: done ? undefined : (hero.tracked ?? id) };
+  if (done) next.tracked = underWay(next)[0]?.id;
+  if (g?.gold) next.gold += g.gold;
+  if (g?.outfit && !next.outfits.includes(g.outfit)) next.outfits = [...next.outfits, g.outfit];
+  if (g?.staff) {
+    if (!next.staffs.includes(g.staff)) next.staffs = [...next.staffs, g.staff];
+    next.storied = [...new Set([...(next.storied ?? []), g.staff])];
+  }
+  return next;
+}
+/** A contract won: the quests that were waiting on it move on. */
+export function questsWon(hero: Hero, contract: string): { hero: Hero; moved: { id: QuestId; step: number }[] } {
+  const moved: { id: QuestId; step: number }[] = [];
+  for (const q of underWay(hero)) {
+    const s = nextStep(hero, q.id);
+    if (!s || s.kind === 'talk' || s.contract !== contract) continue;
+    moved.push({ id: q.id, step: stepsDone(hero, q.id) });
+    hero = stepOn(hero, q.id);
+  }
+  return { hero, moved };
+}

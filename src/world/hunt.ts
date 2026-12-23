@@ -1,0 +1,417 @@
+/* The hunted (see HUNTS in engine/quests.ts): each quest's own quarry, bigger and stranger than what a raid ends with.
+   They fight as any Warlord does, up close with whatever they're carrying, and between blows they do one of these, always
+   written out on the ground first:
+
+     marks  rings where you are and where you're going, and something up out of each: keep moving
+     ring   a blow on the ground, and a wave out from it: jump it
+     lines  cracks out from where they stand, then all of them go off: stand between
+     grasp  a ring that follows you, stops, and shuts: be out of it
+
+   At half their health they've something to say, and do it all faster. Some have others who'll stand in front of them: while
+   one of those is up, nothing you do gets through.
+
+   The sim owns the world; this decides, and asks it through a `HuntKit`. */
+import type { ContractDef, HuntDef, HuntMove } from '../engine/types';
+import type { RivalView } from './rival';
+import { beats, card, defineAct, during, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st } from './cutaway';
+import type { Sim, Unit } from './sim';
+import { felt, floor, ringOut } from './spells';
+
+export interface Hunt {
+  def: HuntDef;
+  who: Unit | null;
+  move: 'none' | HuntMove;
+  t: number;
+  step: number;
+  wait: number;
+  turn: number;
+  /** Things written on the ground, that haven't happened yet. */
+  marks: { x: number; z: number; t: number }[];
+  lines: { x: number; z: number; yaw: number; t: number }[];
+  waves: { x: number; z: number; r: number; hit: boolean }[];
+  grasp: { x: number; z: number; t: number } | null;
+  half: boolean;
+  /** Times they've called for their guards, and the ones still standing. */
+  called: number;
+  guards: Unit[];
+  link: number;
+  ridden?: { key: number; dealt: number };
+  /** What they're saying. */
+  line: string | null;
+  lineLeft: number;
+  queue: string[];
+  hint: string | null;
+  hintLeft: number;
+  /** When you were last told that they're guarded. */
+  told: number;
+  /** Down, and saying the last of it: the field waits for that. */
+  over: boolean;
+}
+export const makeHunt = (c: ContractDef): Hunt => ({ def: c.hunt!, who: null, move: 'none', t: 0, step: 0, wait: 4, turn: 0, marks: [], lines: [], waves: [], grasp: null, half: false, called: 0, guards: [], link: 0, line: null, lineLeft: 0, queue: [], hint: null, hintLeft: 0, told: -9, over: false });
+
+export interface HuntKit {
+  hurt(share: number, by: Unit): void;
+  act(id: string, o: { x: number; y: number; z: number; yaw?: number; pow: number; rad?: number; targets?: Unit[] }): void;
+  hold(sec: number): void;
+  /** Up beside them: one of their guards. */
+  guard(x: number, z: number, name: string): Unit;
+}
+
+const TELL = { marks: 1.1, ring: 0.95, lines: 1.05, grasp: 1.2 };
+const MARK_WIDE = 2.6;
+const LINE_FAR = 26;
+const LINE_WIDE = 1.1;
+const FOLLOW = 0.65;
+const GRASP_WIDE = 2.5;
+const WAVE_SPEED = 15;
+const WAVE_FAR = 24;
+/** Shares of your health. */
+const HARM = { marks: 0.11, ring: 0.13, lines: 0.13, grasp: 0.05 };
+/** The most of them any one special move can take. */
+const RIDE = 0.22;
+/** When they call their guards: at these shares of their health. */
+const CALLS = [0.7, 0.35];
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export function say(h: Hunt, lines: string[]) {
+  h.queue = [...lines];
+  h.lineLeft = 0;
+  h.line = null;
+}
+/** What's being said, a line at a time, for as long as it takes to read. */
+export function talkHunt(h: Hunt, dt: number) {
+  h.hintLeft = Math.max(0, h.hintLeft - dt);
+  if ((h.lineLeft -= dt) > 0) return;
+  h.line = h.queue.shift() ?? null;
+  h.lineLeft = h.line ? 1.3 + h.line.length * 0.048 : 0;
+}
+const guarded = (h: Hunt) => h.guards.some((g) => g.state !== 'dead');
+
+/** A blow on them: what gets through. */
+export function strikeHunt(h: Hunt, u: Unit, amount: number, yours: boolean, cut?: number): number {
+  if (guarded(h)) return 0;
+  // (It's your fight: the others help, and no more than that.)
+  if (!yours) return amount * 0.3;
+  if (cut === undefined) return amount;
+  if (h.ridden?.key !== cut) h.ridden = { key: cut, dealt: 0 };
+  const through = Math.min(amount, Math.max(0, u.maxHp * RIDE - h.ridden.dealt));
+  h.ridden.dealt += through;
+  return through;
+}
+
+/** One step of what they do besides fight. True while they're in the middle of it (and nothing else). */
+export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): boolean {
+  const p = sim.player;
+  const up = p.down <= 0 && !p.travel;
+  const over = p.y - sim.arena.heightAt(p.x, p.z);
+  const dx = p.x - u.x;
+  const dz = p.z - u.z;
+  const d = Math.hypot(dx, dz) || 1e-3;
+  h.t += dt;
+  const quick = h.half ? 0.72 : 1;
+
+  // What's already written comes to pass, whatever they're doing now.
+  for (const m of h.marks) if ((m.t -= dt) <= 0 && up && Math.hypot(p.x - m.x, p.z - m.z) < MARK_WIDE + 0.2 && over < 3) kit.hurt(HARM.marks, u);
+  h.marks = h.marks.filter((m) => m.t > 0);
+  for (const l of h.lines) {
+    if ((l.t -= dt) > 0 || !up) continue;
+    const ahead = (p.x - l.x) * Math.sin(l.yaw) + (p.z - l.z) * Math.cos(l.yaw);
+    const off = Math.abs((p.x - l.x) * Math.cos(l.yaw) - (p.z - l.z) * Math.sin(l.yaw));
+    if (ahead > 0 && ahead < LINE_FAR && off < LINE_WIDE && over < 2.6) kit.hurt(HARM.lines, u);
+  }
+  h.lines = h.lines.filter((l) => l.t > 0);
+  for (const w of h.waves) {
+    const was = w.r;
+    w.r += WAVE_SPEED * dt;
+    const far = Math.hypot(p.x - w.x, p.z - w.z);
+    if (up && !w.hit && w.r > 0 && far > was - 0.5 && far <= w.r + 0.3) {
+      w.hit = true;
+      if (over < 0.55) kit.hurt(HARM.ring, u);
+    }
+  }
+  h.waves = h.waves.filter((w) => w.r < WAVE_FAR);
+  if (h.grasp) {
+    const g = h.grasp;
+    g.t += dt;
+    if (g.t < FOLLOW) {
+      const k = 1 - Math.exp(-7 * dt);
+      g.x += (p.x - g.x) * k;
+      g.z += (p.z - g.z) * k;
+    }
+    if (g.t >= TELL.grasp) {
+      if (up && Math.hypot(p.x - g.x, p.z - g.z) < GRASP_WIDE && over < 2.4) {
+        kit.hurt(HARM.grasp, u);
+        kit.hold(1.1);
+      }
+      h.grasp = null;
+    }
+  }
+
+  const share = u.hp / u.maxHp;
+  if (!h.half && share <= 0.5) {
+    h.half = true;
+    say(h, h.def.half);
+  }
+  if (h.def.guards && h.called < CALLS.length && share <= CALLS[h.called]) {
+    h.called++;
+    say(h, [h.def.guards.say]);
+    h.hint = h.def.guards.tell;
+    h.hintLeft = 6;
+    h.guards = [0, 1, 2].map((i) => {
+      const a = u.yaw + ((i - 1) * Math.PI) / 2.6;
+      return kit.guard(u.x + Math.sin(a) * 6, u.z + Math.cos(a) * 6, h.def.guards!.name);
+    });
+    h.link = 0;
+  }
+  if (guarded(h) && (h.link -= dt) <= 0) {
+    h.link = LINK - 0.05;
+    kit.act('hunt.guard', { x: u.x, y: u.y, z: u.z, pow: 0, targets: [u, ...h.guards] });
+  }
+
+  if (u.stun > 0 || u.air > 0) {
+    if (h.move !== 'none') Object.assign(h, { move: 'none', wait: 1.5 });
+    return false;
+  }
+  const cast = (time: number) => {
+    Object.assign(u, { state: 'windup', timer: time + 0.05, swing: 0 });
+    u.blows++;
+  };
+  if (h.move === 'none') {
+    if (u.state === 'move') h.wait -= dt;
+    if (h.wait > 0 || d > 34 || !up || u.state !== 'move' || u.charge > 0) return false;
+    h.move = h.def.moves[h.turn++ % h.def.moves.length];
+    h.t = 0;
+    h.step = 0;
+    u.target = 'player';
+  }
+  // (Standing to it: the ordinary blow this would have been is never struck.)
+  u.yaw += wrap(Math.atan2(dx, dz) - u.yaw) * Math.min(1, 7 * dt);
+  u.vx = u.vz = 0;
+  u.moving = false;
+  const rest = () => {
+    Object.assign(h, { move: 'none', wait: (3.4 + sim.random() * 1.6) * quick });
+    Object.assign(u, { state: 'move', timer: 0 });
+  };
+  const y = u.y;
+  if (h.move === 'marks') {
+    const n = h.half ? 8 : 5;
+    const gap = 0.24 * quick;
+    if (h.step === 0) cast(n * gap + 0.35);
+    if (h.step < n && h.t >= h.step * gap) {
+      const i = h.step++;
+      const lead = i % 4 === 2 ? 0.7 : 0;
+      const a = sim.random() * Math.PI * 2;
+      const far = i % 2 === 0 ? 0 : 3 + sim.random() * 4;
+      const x = p.x + p.vx * lead + Math.sin(a) * far;
+      const z = p.z + p.vz * lead + Math.cos(a) * far;
+      h.marks.push({ x, z, t: TELL.marks });
+      kit.act('hunt.mark', { x, y: sim.arena.heightAt(x, z), z, pow: 0 });
+    }
+    if (h.t >= n * gap + 0.35) rest();
+  } else if (h.move === 'ring') {
+    const n = h.half ? 2 : 1;
+    if (h.step < n && h.t >= h.step * 0.75) {
+      if (h.step === 0) cast(TELL.ring);
+      h.step++;
+      // (Out from under them: it's that far off when it starts.)
+      h.waves.push({ x: u.x, z: u.z, r: -WAVE_SPEED * TELL.ring + 1.5, hit: false });
+      kit.act('hunt.ring', { x: u.x, y, z: u.z, pow: 0 });
+    }
+    if (h.t >= TELL.ring + (n - 1) * 0.75 + 0.3) rest();
+  } else if (h.move === 'lines') {
+    const n = h.half ? 2 : 1;
+    const arms = 7;
+    if (h.step < n && h.t >= h.step * 0.7) {
+      if (h.step === 0) cast(TELL.lines);
+      const first = Math.atan2(dx, dz) + (h.step % 2 ? Math.PI / arms : 0);
+      for (let i = 0; i < arms; i++) h.lines.push({ x: u.x, z: u.z, yaw: first + (i / arms) * Math.PI * 2, t: TELL.lines });
+      kit.act('hunt.lines', { x: u.x, y, z: u.z, yaw: first, pow: arms });
+      h.step++;
+    }
+    if (h.t >= TELL.lines + (n - 1) * 0.7 + 0.25) rest();
+  } else {
+    if (h.step === 0) {
+      h.step = 1;
+      cast(0.8);
+      h.grasp = { x: p.x, z: p.z, t: 0 };
+      kit.act('hunt.grasp', { x: p.x, y: p.y, z: p.z, pow: 0 });
+    }
+    if (h.t >= TELL.grasp + 0.1) rest();
+  }
+  return true;
+}
+
+/** For the screen: who it is, how they're holding up and what they're saying. */
+export function huntView(h: Hunt, color: string): RivalView | null {
+  const u = h.who;
+  if (!u) return null;
+  return { who: h.def.name, color, text: h.line, hint: h.hintLeft > 0 ? h.hint : null, foe: h.over ? null : Math.max(0, Math.round((u.hp / u.maxHp) * 100) / 100), name: h.def.name };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// What it looks like: a warm warning on the ground, whoever's it is; then whatever they're made of, up out of it.
+
+const WARN = '#ff9a3a';
+const LINK = 2;
+/** Up out of the ground, in their own colour. */
+function erupt(x: number, z: number, size: number, tall: number) {
+  floor('burst', x, z, size * 2.2, 0.42, { grow: 1.25 });
+  card({ tile: 'column', x, y: ground(x, z), z, size, tall, life: 0.5, face: 'stand', hot: 0.9 });
+  sparks(x, ground(x, z) + 0.4, z, 10, 9, { life: 0.6, size: 0.32, color: '#ffffff', fadeTo: st.c.color, gravity: 11, drag: 1.2 });
+}
+
+defineAct('hunt.mark', TELL.marks + 0.6, () => {
+  const { ax: x, ay: y, az: z } = st.c;
+  const T = TELL.marks;
+  if (st.t < T) {
+    const k = seg(0, T);
+    prop(0, 'circle', x, y + 0.1, z, MARK_WIDE, 0.4 + 0.6 * k, WARN);
+    prop(1, 'circle', x, y + 0.13, z, MARK_WIDE * k, 0.75);
+  }
+  if (st.c.element === 'frost' && st.t > T) prop(2, 'spire', x, y, z, 1.5, 1 - seg(T + 0.3, T + 0.55)).h = 3.4 * easeOut(seg(T, T + 0.1));
+  if (!on(T)) return;
+  erupt(x, z, 2.6, 7);
+  ringOut(x, z, 1, 6.5, 0.35);
+  scorch(x, z, 1.4);
+  light(x, y + 2, z, 7, 15, 0.22);
+  shake(0.28 * felt(x, z));
+  sound('hit_spell', x, z, 60, 0.75);
+});
+defineAct('hunt.ring', TELL.ring + 1.7, () => {
+  const { ax: x, ay: y, az: z } = st.c;
+  const T = TELL.ring;
+  if (on(0)) sound('charge', x, z, 60, 0.7);
+  if (st.t < T) {
+    const k = seg(0, T);
+    prop(0, 'circle', x, y + 0.1, z, 4.5 * easeOut(seg(0, 0.3)), 0.4 + 0.6 * k, WARN);
+    prop(1, 'circle', x, y + 0.13, z, lerp(9, 1.5, k), 0.7 * k);
+    return;
+  }
+  const r = 1.5 + (st.t - T) * WAVE_SPEED;
+  if (r < WAVE_FAR) {
+    const fade = 1 - (r / WAVE_FAR) ** 3;
+    // A low wall of it, going out: jump.
+    prop(0, 'circle', x, y + 0.25, z, r, fade, WARN);
+    prop(1, 'circle', x, y + 0.5, z, r * 0.97, 0.8 * fade);
+    beats(T, T + (WAVE_FAR - 1.5) / WAVE_SPEED, 12, (i) => {
+      for (let j = 0; j < 7; j++) {
+        const a = (j / 7) * Math.PI * 2 + i * 0.7;
+        const px = x + Math.sin(a) * r;
+        const pz = z + Math.cos(a) * r;
+        card({ tile: 'column', x: px, y: ground(px, pz) - 0.1, z: pz, size: 1.7, tall: 1.5, life: 0.26, face: 'stand', hot: 0.8 });
+      }
+    });
+  }
+  if (!on(T)) return;
+  floor('burst', x, z, 9, 0.5, { grow: 1.3 });
+  ringOut(x, z, 1.5, WAVE_FAR * 2, (WAVE_FAR - 1.5) / WAVE_SPEED, { alpha: 0.5 });
+  scorch(x, z, 3);
+  sparks(x, y + 0.5, z, 26, 12, { life: 0.8, size: 0.4, color: '#ffffff', fadeTo: st.c.color, gravity: 13, drag: 1 }, true);
+  light(x, y + 2, z, 12, 28, 0.35);
+  shake(0.75 * felt(x, z));
+  sound('explosion', x, z, 90, 0.9);
+  sound('rumble', x, z, 90, 0.7);
+});
+defineAct('hunt.lines', TELL.lines + 0.7, () => {
+  const { ax: x, az: z, yaw, pow: n } = st.c as { ax: number; az: number; yaw: number; pow: number };
+  const T = TELL.lines;
+  const y = ground(x, z);
+  if (on(0)) sound('charge', x, z, 60, 0.7);
+  for (let i = 0; i < n; i++) {
+    const a = yaw + (i / n) * Math.PI * 2;
+    const at = (k: number) => [x + Math.sin(a) * k, z + Math.cos(a) * k] as const;
+    const [sx, sz] = at(1.6);
+    const [tx, tz] = at(LINE_FAR);
+    if (st.t < T) {
+      const k = seg(0, T);
+      propTo(i, 'beam', sx, y + 0.15, sz, tx, ground(tx, tz) + 0.15, tz, 0.08 + 0.14 * k, 0.45 + 0.55 * k, WARN).m = 2;
+    } else if (during(T, T + 0.32)) {
+      const k = seg(T, T + 0.32);
+      propTo(i, 'beam', sx, y + 0.7, sz, tx, ground(tx, tz) + 0.7, tz, 0.9 * (1 - k * k), 1 - k).m = 2;
+    }
+    beats(T, T + 0.2, 4, (j) => {
+      const [px, pz] = at(3.5 + j * 6 + rnd(i * 4 + j) * 2);
+      card({ tile: 'column', x: px, y: ground(px, pz), z: pz, size: 1.9, tall: 4.5, life: 0.4, face: 'stand', hot: 0.9 });
+      if (j % 2 === 0) sparks(px, ground(px, pz) + 0.4, pz, 5, 8, { life: 0.5, size: 0.28, color: '#ffffff', fadeTo: st.c.color, gravity: 10, drag: 1.4 });
+    });
+  }
+  if (!on(T)) return;
+  light(x, y + 2, z, 12, 28, 0.28);
+  shake(0.45 * felt(x, z));
+  sound('explosion', x, z, 80, 0.8);
+});
+defineAct('hunt.grasp', TELL.grasp + 1.3, () => {
+  const T = TELL.grasp;
+  const g = st.sim.battle?.hunt?.grasp;
+  if (g && st.t < T) {
+    st.c.mem[0] = g.x;
+    st.c.mem[1] = g.z;
+  }
+  const x = st.c.mem[0] ?? st.c.ax;
+  const z = st.c.mem[1] ?? st.c.az;
+  const y = ground(x, z);
+  if (on(0)) sound('shimmer', x, z, 60, 0.8);
+  if (st.t < T) {
+    const set = st.t > FOLLOW;
+    prop(0, 'circle', x, y + 0.1, z, GRASP_WIDE, set ? 1 : 0.55, set ? '#ff5a3a' : WARN);
+    prop(1, 'circle', x, y + 0.14, z, GRASP_WIDE * lerp(1.9, 1, seg(FOLLOW, T)), 0.6);
+    if (on(FOLLOW)) sound('block', x, z, 50, 0.8);
+    return;
+  }
+  if (on(T)) {
+    ringOut(x, z, 5, 1, 0.25);
+    light(x, y + 1, z, 7, 14, 0.25);
+    sound('clang_big', x, z, 50, 0.6);
+    st.c.mem[2] = (st.p.bound ?? 0) > 0 ? 1 : 0;
+  }
+  if (!st.c.mem[2] || (st.p.bound ?? 0) <= 0) return;
+  const k = Math.min(1, (st.p.bound ?? 0) * 3);
+  prop(0, 'circle', x, y + 0.1, z, GRASP_WIDE * 0.7, k);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.5;
+    propTo(1 + i, 'chain', x + Math.sin(a) * 2, y + 0.1, z + Math.cos(a) * 2, st.p.x, st.p.y + 1.1, st.p.z, 0.2, k).h = 0.12;
+  }
+});
+/** What ties them to those standing in front of them: cut it by putting down whoever's at the other end. */
+defineAct('hunt.guard', LINK, () => {
+  const [boss, ...rest] = st.c.victims.map((v) => v.u);
+  if (!boss || boss.state === 'dead') return;
+  if (!rest.some((g) => g.state !== 'dead')) return;
+  prop(0, 'dome', boss.x, boss.y, boss.z, 2.1 * boss.def.scale * 0.62, 0.5 + 0.12 * Math.sin(st.t * 7));
+  rest.forEach((g, i) => {
+    if (g.state === 'dead') return;
+    propTo(1 + i, 'beam', g.x, g.y + 1.4, g.z, boss.x, boss.y + 1.2 * boss.def.scale, boss.z, 0.12 + 0.04 * Math.sin(st.t * 9 + i), 0.9).m = 2;
+  });
+});
+/** They come in: a crack in the ground, and up. */
+defineAct('hunt.arrive', 1.8, () => {
+  const { ax: x, ay: y, az: z } = st.c;
+  if (on(0)) {
+    sound('rumble', x, z, 140, 1);
+    ringOut(x, z, 2, 26, 0.8);
+    floor('burst', x, z, 13, 0.7, { grow: 1.3 });
+    light(x, y + 3, z, 14, 36, 0.6);
+    shake(0.8 * felt(x, z));
+  }
+  beats(0, 0.9, 7, (i) => {
+    const a = i * 2.4;
+    erupt(x + Math.sin(a) * (2 + i * 0.5), z + Math.cos(a) * (2 + i * 0.5), 2.4, 8);
+  });
+});
+/** And go: it all comes apart. */
+defineAct('hunt.fall', 2.4, () => {
+  const { ax: x, ay: y, az: z } = st.c;
+  if (on(0)) sound('charge', x, z, 140, 1);
+  beats(0, 1.1, 12, (i) => {
+    const a = i * 2.4;
+    sparks(x + Math.sin(a) * 1.5, y + 1 + (i % 4), z + Math.cos(a) * 1.5, 7, 5, { life: 1.1, size: 0.36, color: '#ffffff', fadeTo: st.c.color, gravity: -3, drag: 1.8 });
+  });
+  if (st.t < 1.2) prop(0, 'pillar', x, y, z, 1.2 + 1.6 * seg(0, 1.2), 0.75 * seg(0, 0.4)).h = 40;
+  if (!on(1.2)) return;
+  erupt(x, z, 6, 16);
+  ringOut(x, z, 2, 40, 0.9);
+  light(x, y + 4, z, 18, 50, 0.7);
+  shake(1);
+  sound('explosion', x, z, 180, 1);
+  sound('boom', x, z, 180, 1);
+});

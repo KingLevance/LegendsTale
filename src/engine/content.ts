@@ -1,10 +1,11 @@
 /* The game's data: spells, staffs, robes, ranks, nations, soldiers and contracts. Add new ones here; the rest of the
    game reads from these tables. */
+import { HUNTS } from './quests';
 import type { ContractDef, NationDef, NationId, RankDef, School, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind } from './types';
 
 /** Playtesting: every weapon and outfit is free and unlocked at any rank. Set to false to bring
     back gold prices and rank locks (the prices and ranks below are kept as they are). */
-export const FREE_GEAR = true;
+export const FREE_GEAR = false;
 /** The level a mage has to have reached to be taught a spell, by the spell's rank. (About where they'd be on earning that
     rank: it only holds back someone who's been skipping their fights.) A scroll found on the field asks for nothing. */
 export const SPELL_LEVEL = [1, 2, 4, 6, 9];
@@ -167,6 +168,7 @@ export const STAFFS: Record<StaffId, StaffDef> = {
 };
 
 export { HATS, OUTFITS } from './outfits';
+export { HUNTS } from './quests';
 
 export const NATIONS: Record<NationId, NationDef> = {
   aurelia: { id: 'aurelia', name: 'Kingdom of Aurelia', color: '#3f7fe0', motto: 'By sun and shield.' },
@@ -202,7 +204,7 @@ export const CONTRACTS: ContractDef[] = [
     nobody hires you for it, and it pays nothing but the license. */
 export const EXAM = c({ id: 'exam', name: 'The License Exam', description: 'Learn the ropes with Guildmaster Venn, then spar with the other candidate, Perrin Rook.', kind: 'raid', tier: 1, rank: 0, employer: 'aurelia', biome: 'plains', allies: 0, enemies: 0, reserves: 1, difficulty: 1, pay: 0, renown: 0, xp: 0 });
 
-export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries([...CONTRACTS, EXAM].map((x) => [x.id, x]));
+export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries([...CONTRACTS, ...HUNTS, EXAM].map((x) => [x.id, x]));
 
 /** The Concord's share of every contract, paid on top of the fee by whoever does the hiring. */
 export const TITHE = 0.15;

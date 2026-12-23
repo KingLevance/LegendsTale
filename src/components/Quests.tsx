@@ -1,0 +1,207 @@
+/* Quests on the screen: what somebody has to say, the log (with what doesn't add up beside it), and what's to do next. */
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { CONTRACT_BY_ID, ELEMENT_COLOR, OUTFITS, RANKS, STAFFS } from '../engine/content';
+import { rankOf } from '../engine/game';
+import { nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
+import { MAGIC } from '../engine/schools';
+import type { Action, ContractDef, Hero } from '../engine/types';
+import { Icon } from '../ui/Icon';
+import { OUTFIT_ICON, WEAPON_ICON } from '../ui/icons';
+import { colors, radius, spacing } from '../ui/theme';
+
+const NAME: Record<string, string> = { orla: 'Orla', bim: 'Tailor Bim', venn: 'Guildmaster Venn' };
+export const nameOf = (who: string) => NAME[who] ?? MAGIC[who as QuestId].teacher;
+
+/** What comes with a step: the weapon, the clothes, the gold. */
+export function Gifts({ gives, had }: { gives: Gift; had?: boolean }) {
+  const staff = gives.staff && STAFFS[gives.staff];
+  const outfit = gives.outfit && OUTFITS[gives.outfit];
+  return (
+    <View style={{ gap: 6 }}>
+      {staff && (
+        <View style={styles.gift}>
+          <Icon name={WEAPON_ICON[staff.kind]} size={44} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.giftName}>{staff.name}</Text>
+            <Text style={styles.giftText}>{had ? 'You had one already, but now you know its story: ' : 'It’s yours, and you know its story: '}+{Math.round(STORIED * 100)}% power.</Text>
+          </View>
+        </View>
+      )}
+      {outfit && (
+        <View style={styles.gift}>
+          <Icon name={OUTFIT_ICON(outfit.id)} size={44} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.giftName}>{outfit.name}</Text>
+            <Text style={styles.giftText}>{outfit.good}.</Text>
+          </View>
+        </View>
+      )}
+      {gives.gold ? <Text style={styles.giftText}>And {gives.gold} gold.</Text> : null}
+    </View>
+  );
+}
+
+/** Somebody telling you something, a line at a time; then what you've got out of it, and what's next. */
+export function QuestTalk({ hero, quest, step, offer, onDone, onClose }: { hero: Hero; quest: QuestDef; step: Step & { kind: 'talk' }; offer: boolean; onDone: () => void; onClose: () => void }) {
+  const [i, setI] = useState(0);
+  const who = nameOf(step.who);
+  const color = ELEMENT_COLOR[quest.id];
+  if (i < step.lines.length)
+    return (
+      <Pressable onPress={() => setI(i + 1)} style={[styles.scrim, styles.low]} accessibilityRole="button" accessibilityLabel={`${who}: ${step.lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+        <View style={[styles.talk, { borderColor: color }]}>
+          <Text style={[styles.who, { color }]}>{who}</Text>
+          <Text style={styles.said}>{step.lines[i]}</Text>
+          <Text style={styles.more}>
+            Tap to go on · {i + 1} of {step.lines.length}
+          </Text>
+        </View>
+      </Pressable>
+    );
+  const n = stepsDone(hero, quest.id);
+  const next = quest.steps[n + 1];
+  return (
+    <View style={[styles.scrim, styles.mid]} {...{ dataSet: { panel: '1' } }}>
+      <View style={styles.paper}>
+        <Text style={styles.over}>{next ? (offer ? 'A FAVOUR' : 'WHAT’S NEXT') : 'DONE'}</Text>
+        <Text style={styles.title}>{quest.name}</Text>
+        {step.gives && <Gifts gives={step.gives} had={!!step.gives.staff && hero.staffs.includes(step.gives.staff)} />}
+        {next && <Text style={styles.goal}>{next.goal}</Text>}
+        <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
+          {offer && (
+            <Pressable onPress={onClose} style={[styles.btn, styles.plain]} accessibilityRole="button">
+              <Text style={styles.btnText}>Not just now</Text>
+            </Pressable>
+          )}
+          <Pressable onPress={onDone} style={styles.btn} accessibilityRole="button">
+            <Text style={styles.btnText}>{offer ? 'I’ll do it' : step.gives ? 'Thank you' : 'Right'}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** Every quest there is: what's under way, what's been finished, and who has something to ask. */
+export function QuestLog({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void }) {
+  const active = underWay(hero);
+  const rank = rankOf(hero.renown);
+  const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0).sort((a, b) => a.rank - b.rank);
+  const done = QUEST_LIST.filter((q) => questDone(hero, q.id));
+  return (
+    <>
+      {active.map((q) => {
+        const n = stepsDone(hero, q.id);
+        const step = nextStep(hero, q.id)!;
+        const followed = active[0].id === q.id;
+        return (
+          <View key={q.id} style={[styles.card, { borderColor: followed ? colors.trim : colors.border }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={[styles.dot, { backgroundColor: ELEMENT_COLOR[q.id] }]} />
+              <Text style={[styles.name, { flex: 1 }]}>{q.name}</Text>
+              {followed ? (
+                active.length > 1 && <Text style={styles.small}>Following</Text>
+              ) : (
+                <Pressable onPress={() => dispatch({ type: 'track', id: q.id })} style={[styles.btn, styles.plain]} accessibilityRole="button" accessibilityLabel={`Follow ${q.name}`}>
+                  <Text style={styles.btnText}>Follow</Text>
+                </Pressable>
+              )}
+              {step.kind !== 'talk' && onAccept && (
+                <Pressable onPress={() => onAccept(CONTRACT_BY_ID[step.contract])} style={styles.btn} accessibilityRole="button" accessibilityLabel={`Set out for ${CONTRACT_BY_ID[step.contract].name}`}>
+                  <Text style={styles.btnText}>Set out</Text>
+                </Pressable>
+              )}
+            </View>
+            <Text style={styles.now}>◆ {step.goal}</Text>
+            {q.steps.slice(1, n).map((s) => (
+              <Text key={s.goal} style={styles.past}>
+                ✓ {s.goal}
+              </Text>
+            ))}
+          </View>
+        );
+      })}
+      {!active.length && <Text style={styles.small}>Nothing on just now. The weapons nobody sells all belong to somebody, and it’s usually one of the eight teachers who knows about it.</Text>}
+      {open.map((q) => (
+        <Text key={q.id} style={[styles.small, { paddingHorizontal: spacing.md }]}>
+          {rank >= q.rank ? (
+            <>
+              <Text style={{ color: '#7fd4ff', fontWeight: '900' }}>! </Text>
+              {MAGIC[q.id].teacher} has something to ask you, at {MAGIC[q.id].hall.replace(/^The/, 'the')}.
+            </>
+          ) : (
+            <>
+              🔒 {MAGIC[q.id].teacher} might have something for a mage of the rank of {RANKS[q.rank].name}.
+            </>
+          )}
+        </Text>
+      ))}
+      {done.map((q) => (
+        <Text key={q.id} style={[styles.past, { paddingHorizontal: spacing.md }]}>
+          ✓ {q.name} · {STAFFS[q.staff].name}
+        </Text>
+      ))}
+    </>
+  );
+}
+
+/** The one being followed, on the screen in Magacia: what to do next. */
+export function Tracker({ hero, onPress }: { hero: Hero; onPress: () => void }) {
+  const q = underWay(hero)[0];
+  if (!q) return null;
+  return (
+    <Pressable onPress={onPress} style={[styles.tracker, { borderLeftColor: ELEMENT_COLOR[q.id] }]} accessibilityRole="button" accessibilityLabel={`${q.name}: ${nextStep(hero, q.id)!.goal}`}>
+      <Text style={styles.trackName}>{q.name}</Text>
+      <Text style={styles.trackGoal}>{nextStep(hero, q.id)!.goal}</Text>
+    </Pressable>
+  );
+}
+
+/** On the pay slip: what the win was for. */
+export function QuestNews({ moved }: { moved: { id: QuestId; step: number }[] }) {
+  return (
+    <>
+      {moved.map(({ id, step }) => {
+        const q = QUESTS[id];
+        const gives = q.steps[step].gives;
+        return (
+          <View key={id} style={[styles.paper, { width: 262, paddingVertical: 8, gap: 5 }]}>
+            <Text style={styles.over}>{q.name.toUpperCase()}</Text>
+            {gives && <Gifts gives={gives} />}
+            <Text style={[styles.goal, { textAlign: 'left' }]}>{q.steps[step + 1]?.goal ?? 'That’s the end of it.'}</Text>
+          </View>
+        );
+      })}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center' },
+  low: { justifyContent: 'flex-end', paddingBottom: 26, paddingHorizontal: 16, backgroundColor: 'rgba(8,6,24,0.28)' },
+  mid: { justifyContent: 'center', padding: 16, backgroundColor: 'rgba(8,6,24,0.6)' },
+  talk: { width: '100%', maxWidth: 560, backgroundColor: colors.surface, borderWidth: 2, borderRadius: radius.lg, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, gap: 4 },
+  who: { fontSize: 13, fontWeight: '900', letterSpacing: 0.6 },
+  said: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22 },
+  more: { color: colors.muted, fontSize: 11.5, textAlign: 'right' },
+  paper: { width: 400, maxWidth: '100%', backgroundColor: '#efe3c4', borderColor: '#a8842f', borderWidth: 2, borderRadius: radius.md, padding: spacing.lg, gap: 10 },
+  over: { color: '#8a6a1f', fontSize: 10, fontWeight: '900', letterSpacing: 1.8 },
+  title: { color: '#5a2f86', fontSize: 20, fontWeight: '900' },
+  goal: { color: '#4d3f24', fontSize: 14, fontWeight: '700', lineHeight: 19 },
+  gift: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  giftName: { color: '#5a2f86', fontSize: 16, fontWeight: '900' },
+  giftText: { color: '#4d3f24', fontSize: 12.5, fontWeight: '600', lineHeight: 17 },
+  btn: { backgroundColor: '#9a7420', borderRadius: radius.sm, paddingVertical: 8, paddingHorizontal: 16, alignItems: 'center' },
+  plain: { backgroundColor: colors.border },
+  btnText: { color: '#fffaf0', fontWeight: '900', fontSize: 13 },
+  card: { backgroundColor: colors.surfaceAlt, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 9, gap: 4 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  name: { color: colors.text, fontSize: 15, fontWeight: '900' },
+  now: { color: '#ffe9b0', fontSize: 13.5, fontWeight: '700', lineHeight: 18 },
+  past: { color: colors.muted, fontSize: 12, lineHeight: 17 },
+  small: { color: colors.muted, fontSize: 12.5, lineHeight: 18 },
+  tracker: { marginTop: 5, maxWidth: 236, backgroundColor: 'rgba(24,20,56,0.78)', borderLeftWidth: 4, borderRadius: radius.sm, paddingVertical: 5, paddingHorizontal: 9 },
+  trackName: { color: colors.trim, fontSize: 11.5, fontWeight: '900' },
+  trackGoal: { color: colors.text, fontSize: 12, fontWeight: '600', lineHeight: 16 },
+});

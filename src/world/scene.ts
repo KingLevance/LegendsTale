@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STAFF_SPILL } from './staffs';
 import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SKIN_TONES, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
-import { HALL_R, SEA_LEVEL } from './arena';
+import { HALL_R, SEA_LEVEL, whoAt } from './arena';
 import { crest } from './crest';
 import { Hall } from './halls';
 import { atHour, HALLS, PLAZA } from './places';
@@ -601,6 +601,8 @@ export class WorldScene {
   /** Magacia's portal, and the one torn open over a fight. */
   private hubPortal: HubPortal | null = null;
   /** Magacia: the schools' crests, who's walking about; or the inside of a school. */
+  /** Over whoever in the city has something to say to you: gold if you came to ask, blue if they did. */
+  private marks: { who: string; mark: THREE.Group; ink: THREE.MeshBasicMaterial; y: number }[] = [];
   private crests: { sign: THREE.Mesh; y: number; rot: number; ring: THREE.Mesh }[] = [];
   private folk: { body: Body; walk?: { r: number; a: number; v: number }; wait: number; lag: number }[] = [];
   private hall: Hall | null = null;
@@ -833,6 +835,7 @@ export class WorldScene {
         this.scene.add(props.group);
         this.raiseCrests(arena);
       }
+      this.raiseMarks(arena);
       this.gatherFolk(arena);
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {
@@ -1029,6 +1032,31 @@ export class WorldScene {
     const rig = fallback();
     if (opts?.scale) rig.root.scale.setScalar(opts.scale);
     return { root: rig.root, ch: null, rig, flash: [rig.tint] };
+  }
+
+  private raiseMarks(arena: Arena) {
+    for (const s of arena.stations) {
+      const who = whoAt(s);
+      if (!who || s.id === 'leave') continue;
+      const ink = glow('#ffd24a');
+      const mark = new THREE.Group();
+      const stem = part(new THREE.CylinderGeometry(0.2, 0.09, 0.8, 10), ink);
+      const dot = part(new THREE.SphereGeometry(0.13, 12, 10), ink);
+      const rim = new THREE.MeshBasicMaterial({ color: '#2a1d05', side: THREE.BackSide });
+      stem.position.y = 0.62;
+      for (const m of [stem, dot]) {
+        const edge = part(m.geometry, rim);
+        edge.scale.setScalar(m === dot ? 1.5 : 1.18);
+        edge.scale.x = edge.scale.z = 1.5;
+        m.add(edge);
+      }
+      mark.add(stem, dot);
+      const y = arena.heightAt(s.x, s.z) + (s.id === 'school' ? 3.4 : 3.1);
+      mark.position.set(s.x, y, s.z);
+      mark.visible = false;
+      this.marks.push({ who, mark, ink, y });
+      this.scene.add(mark);
+    }
   }
 
   /** Each school's crest over its roof, and a ring of its light before the door. */
@@ -1434,13 +1462,14 @@ export class WorldScene {
   private modelOf(kind: UnitKind, side: Team) {
     const c = this.contract;
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
-    return rosterModel(monster ? c?.id : side === 0 ? c?.employer : c?.enemy, CHARACTER_OF[kind]);
+    if (kind === 'boss' && c?.hunt) return c.hunt.model;
+    return rosterModel(monster ? (c?.like ?? c?.id) : side === 0 ? c?.employer : c?.enemy, CHARACTER_OF[kind]);
   }
 
   private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: typeof ROOK_LOOK | typeof ARBITER_LOOK): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = rook ? this.makeBody('mage', rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: sworn && modelNow('paladin') ? 'paladin' : this.modelOf(kind, side) }, () =>
+    const body = rook ? this.makeBody('mage', rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody((kind === 'boss' && this.contract?.hunt?.as) || CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: sworn && modelNow('paladin') ? 'paladin' : this.modelOf(kind, side) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
@@ -1777,6 +1806,14 @@ export class WorldScene {
       c.sign.rotation.y = c.rot + Math.sin(this.clock * 0.8 + i) * 0.55;
       c.sign.position.y = c.y + Math.sin(this.clock * 1.2 + i) * 0.25;
       c.ring.scale.setScalar(1 + 0.04 * Math.sin(this.clock * 2.4 + i));
+    }
+    for (const [i, m] of this.marks.entries()) {
+      const why = sim.marks?.[m.who];
+      m.mark.visible = !!why;
+      if (!why) continue;
+      m.ink.color.set(why === 'step' ? '#ffd24a' : '#7fd4ff');
+      m.mark.position.y = m.y + Math.abs(Math.sin(this.clock * 2.2 + i)) * 0.28;
+      m.mark.rotation.y = this.clock * 1.4;
     }
     this.stepFolk(sim, dt);
     const exam = sim.battle?.exam;

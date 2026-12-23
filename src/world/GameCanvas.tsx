@@ -57,7 +57,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     };
     const quiet = c ? 'Mustering the armies…' : runtime.sim.arena.school ? 'Finding a seat…' : 'Waking the townsfolk…';
     onLoad?.(0.05, quiet);
-    const models = preloadModels(['places', ...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.id), ...heroModels(runtime.look ?? look)], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
+    const models = preloadModels(['places', ...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.like ?? c?.id), ...(c?.hunt ? [c.hunt.model] : []), ...heroModels(runtime.look ?? look)], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
     await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);
     // (The great summons' models: not waited for. Until one has loaded, its spell draws the simple shape instead.)
     void models.then(() => preloadModels(['paladin', 'mColossus', 'mStormdrake', 'mSpiritarcher', 'mPhoenix', 'mWaterwyrm']));

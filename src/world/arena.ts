@@ -101,6 +101,9 @@ export interface Station {
   school?: Element;
 }
 
+/** Who you'd be talking to there, as the quests know them. */
+export const whoAt = (s: Pick<Station, 'id' | 'school'>): Element | 'orla' | 'bim' | 'venn' | null => s.school ?? (s.id === 'staffs' ? 'orla' : s.id === 'robes' ? 'bim' : s.id === 'contracts' ? 'venn' : null);
+
 export interface Arena {
   kind: 'hub' | 'battle';
   biome: Biome | 'city';
@@ -381,9 +384,9 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   const PZ = city ? 74 : 104;
   const halfX = PX * GROW;
   const halfZ = PZ * GROW;
-  const land: Land = { ...LAND_OF[contract.biome], ...LANDS[contract.id] };
+  const land: Land = { ...LAND_OF[contract.biome], ...LANDS[contract.like ?? contract.id] };
   const TAU = Math.PI * 2;
-  const planned = { spawns: city ? [{ x: 0, z: 6 }, { x: 0, z: 6 }] : [{ x: 0, z: PZ - 14 }, { x: 0, z: -(PZ - 14) }], place: placeFor(contract.id, r, r() < 0.5 && !city), points: [] as { x: number; z: number }[] };
+  const planned = { spawns: city ? [{ x: 0, z: 6 }, { x: 0, z: 6 }] : [{ x: 0, z: PZ - 14 }, { x: 0, z: -(PZ - 14) }], place: placeFor(contract.like ?? contract.id, r, r() < 0.5 && !city), points: [] as { x: number; z: number }[] };
   if (contract.kind === 'front') planned.points = [48, 0, -48].map((z, i) => ({ x: planned.place?.points?.[i][0] ?? (r() - 0.5) * 50, z: planned.place?.points?.[i][1] ?? z }));
   const full = (q: { x: number; z: number }) => ({ x: q.x * GROW, z: q.z * GROW });
   const spawns: Arena['spawns'] = [full(planned.spawns[0]), full(planned.spawns[1])];
@@ -644,5 +647,5 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
     const z = (r() - 0.5) * (halfZ * 2 - 8);
     if (!built(x, z, 0.5) && free(x, z, 8.5)) cover(kinds[Math.floor(r() * kinds.length)], x, z);
   }
-  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, place: place ?? undefined, contract: contract.id, obstacles, spawns, points, stations: [] };
+  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, place: place ?? undefined, contract: contract.like ?? contract.id, obstacles, spawns, points, stations: [] };
 }

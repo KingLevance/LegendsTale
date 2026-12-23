@@ -9,6 +9,7 @@ import { rankOf, RESONANCE_NAME, RESONANCE_POWER, xpToNext } from '../engine/gam
 import type { ContractDef, Element, GameState, SpellId } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { SPELL_ICON, STATION_ICON } from '../ui/icons';
+import { Tracker } from './Quests';
 import { colors, hud as hudTheme, radius, spacing } from '../ui/theme';
 import { SPEAKER, type ExamView } from '../world/exam';
 import { togglePerf, type HudSnapshot } from '../world/runtime';
@@ -45,8 +46,8 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, school
   return (
     <Frame>
       <View pointerEvents="box-none" style={styles.top}>
-        <View pointerEvents="none">
-        <View style={styles.panel}>
+        <View pointerEvents="box-none">
+        <View pointerEvents="none" style={styles.panel}>
           <Text style={styles.name}>
             {hero.name} · {RANKS[rank].name}
           </Text>
@@ -57,14 +58,15 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, school
             Level {hero.level} · <Text style={{ color: colors.gold }}>{hero.gold} gold</Text>
           </Text>
         </View>
-        {hud.used ? <Text style={styles.used}>Last used: {hud.used}</Text> : null}
+        <Tracker hero={hero} onPress={onNotes} />
+        {hud.used ? <Text pointerEvents="none" style={styles.used}>Last used: {hud.used}</Text> : null}
         </View>
         <View pointerEvents="none" style={styles.place}>
           <Text style={styles.placeName}>{school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Text>
           <Text style={styles.small}>{school ? `School of ${school} magic` : 'City of mages for hire'}</Text>
         </View>
         <View style={styles.corners}>
-          {hero.story?.clues.length ? <CornerButton label="Notebook" onPress={onNotes} text="📓" /> : null}
+          <CornerButton label="Notebook" onPress={onNotes} text="📓" />
           <CornerButton label="Inventory" onPress={onWardrobe} text="🧙" />
           <CornerButton label="Menu" onPress={onMenu} text="☰" />
         </View>
@@ -175,7 +177,7 @@ function RivalTalk({ rival, onHurry }: { rival: NonNullable<HudSnapshot['rival']
       {rival.foe !== null && (
         <View pointerEvents="none" style={styles.rival} accessibilityLabel={`${rival.name}, ${Math.round(rival.foe * 100)}% health`}>
           <Text style={styles.rivalName}>{rival.name.toUpperCase()}</Text>
-          <Bar value={rival.foe} max={1} color={rival.name === SPEAKER.arbiter.name ? '#ffc94a' : '#a47cff'} height={9} />
+          <Bar value={rival.foe} max={1} color={rival.name === SPEAKER.arbiter.name ? '#ffc94a' : rival.who === rival.name ? rival.color : '#a47cff'} height={9} />
         </View>
       )}
       {rival.text ? (

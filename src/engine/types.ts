@@ -148,6 +148,26 @@ export type ContractKind =
   | 'front' // join an army: two sides, reinforcements, banners to capture
   | 'raid'; // a small warband against waves of monsters and a boss
 
+/** What a hunted thing can do besides fight (see world/hunt.ts). */
+export type HuntMove = 'marks' | 'ring' | 'lines' | 'grasp';
+/** What a contract's out to put down, when it's one of its own (see HUNTS in quests.ts). */
+export interface HuntDef {
+  name: string;
+  element: Element;
+  /** Its figure (a name in world/models.ts), and which of ours it's armed like. */
+  model: 'orcBrute' | 'plantWarrior' | 'blackKnight' | 'vampire' | 'boneGolem' | 'frostGolem' | 'necromancer';
+  as: 'warlord' | 'champion' | 'knight' | 'boneMage';
+  scale: number;
+  /** Its health, in blows of your weapon. */
+  hp: number;
+  moves: HuntMove[];
+  /** Those it can call on to stand in front of it. */
+  guards?: { name: string; say: string; tell: string };
+  hello: string[];
+  half: string[];
+  end: string[];
+}
+
 export interface ContractDef {
   id: string;
   name: string;
@@ -165,6 +185,9 @@ export interface ContractDef {
   enemies: number;
   /** Fronts: reinforcements each side can spend. Raids: number of waves. */
   reserves: number;
+  /** The contract whose country it's fought in, if it hasn't its own; and what's to be hunted there. */
+  like?: string;
+  hunt?: HuntDef;
   /** Multiplies enemy health and damage. */
   difficulty: number;
   pay: number;
@@ -198,6 +221,11 @@ export interface Hero {
       `loadout`); and which that is. (Missing until the first change.) */
   sets?: (Loadout | null)[];
   set?: number;
+  /** The weapons they've earned by finding out where they came from (they hit harder for it: see quests.ts). */
+  storied?: StaffId[];
+  /** How many steps of each quest are done, by whose it is; and the one being followed. */
+  quests?: Partial<Record<Element, number>>;
+  tracked?: Element;
   /** Contracts won since the spoils last had a weapon or an outfit in them. */
   dry?: number;
   /** How the mage looks, apart from what they have equipped (missing from older saves: the defaults then). */
@@ -271,6 +299,8 @@ export interface Payout {
   kills: number;
   /** A piece of gear found in the spoils, if any. */
   drop: string | null;
+  /** The quests it moved on, and which step of each it was. */
+  quests?: { id: Element; step: number }[];
   /** Which it is, if it's a weapon or an outfit. */
   dropId?: StaffId | OutfitId;
   /** A spell learned from a scroll that turned up in the fighting. */
@@ -316,6 +346,9 @@ export type Action =
   | { type: 'equipStaff'; id: StaffId }
   | { type: 'equipOutfit'; id: OutfitId }
   | { type: 'useSet'; n: number }
+  // (`step`: which one of the quest's it is, so a second tap can't take two.)
+  | { type: 'quest'; id: Element; step: number }
+  | { type: 'track'; id: Element }
   | { type: 'toggleSpell'; id: SpellId }
   | { type: 'setAppearance'; appearance: Partial<Appearance> }
   | { type: 'contractFinished'; result: ContractResult }

@@ -1,8 +1,9 @@
 /* Glue between the real-time world and the game rules: each frame it steps the simulation with the hero's current
    stats and loadout, and turns what happened into reducer actions or callbacks for the screen. */
-import { SPELLS, STAFFS } from '../engine/content';
-import { battleStats, BattleStats, scrollFor } from '../engine/game';
+import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
+import { battleStats, BattleStats, rankOf, scrollFor } from '../engine/game';
 import { siegeLabel } from './siege';
+import { waiting } from '../engine/quests';
 import { rivalFor } from '../engine/story';
 import type { Action, Element, GameState, Loadout, SpellId } from '../engine/types';
 import type { Station } from './arena';
@@ -12,6 +13,7 @@ import { hurryRival, rivalView, type RivalView } from './rival';
 import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
+import { huntView } from './hunt';
 import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeSchoolSim, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
@@ -230,6 +232,7 @@ export class WorldRuntime {
     const before = this.loadout;
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
+    this.sim.marks = this.sim.battle ? undefined : waiting(state.hero, rankOf(state.hero.renown));
     this.turnUp();
     if (this.posing && before !== this.loadout) this.showOff(before);
   }
@@ -559,7 +562,7 @@ export class WorldRuntime {
       used: this.sim.used ?? null,
       exam: b?.exam ? examView(b.exam) : null,
       scroll: b?.scroll?.is === 'read' && this.sim.time - b.scroll.at < 5 ? b.scroll.id : null,
-      rival: b?.rival && !b.result ? rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null) : null,
+      rival: b?.rival && !b.result ? rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null) : b?.hunt ? huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element]) : null,
       siege: ((s) => (s && !b?.result ? { label: siegeLabel(s, this.sim.units.reduce((n, u) => n + (u.team === 1 && !u.rook && u.state !== 'dead' ? 1 : 0), 0)), reading: s.stage === 'reading' && !s.read } : null))(b?.siege),
       cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };

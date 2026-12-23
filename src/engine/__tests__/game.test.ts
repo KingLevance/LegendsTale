@@ -95,7 +95,10 @@ describe('game rules', () => {
     let s = newGame(1, 'Aria', 'fire');
     expect(reduce(s, { type: 'buyStaff', id: 'oakstaff' })).toBe(s); // 60 gold, costs 200
     s = { ...s, hero: { ...s.hero, gold: 5000 } };
-    expect(reduce(s, { type: 'buyStaff', id: 'archstaff' })).toBe(s); // needs Magus
+    expect(reduce(s, { type: 'buyStaff', id: 'manasword' })).toBe(s); // needs an Apprentice
+    // Nor is what's found, or earned, for sale to anyone.
+    const famous = { ...s, hero: { ...s.hero, renown: 9999 } };
+    for (const id of ['reaper', 'demonblade'] as const) expect(reduce(famous, { type: 'buyStaff', id })).toBe(famous);
     const before = s;
     s = reduce(s, { type: 'buyStaff', id: 'oakstaff' });
     expect(before.hero.staffs).toEqual(['wand']); // never mutates
@@ -104,7 +107,7 @@ describe('game rules', () => {
     expect(battleStats(s.hero).power).toBeGreaterThan(battleStats(before.hero).power);
     expect(reduce(s, { type: 'buyStaff', id: 'oakstaff' })).toBe(s);
     s = reduce(s, { type: 'buySpell', id: 'mend' });
-    expect(s.hero.loadout.spells).toEqual(['firebolt', 'mend', null]);
+    expect(s.hero.loadout.spells).toEqual(['firebolt', 'mend']);
   });
 
   it('makes a weapon resonate with each spell carried of its own element, and hit harder for it', () => {

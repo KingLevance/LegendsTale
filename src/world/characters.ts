@@ -44,6 +44,7 @@ const ROSTERS: Record<string, Partial<Record<CharacterKind, ModelName>>> = {
   nest: { minion: 'skeletonRogue' },
 };
 /** The model `who` (a nation, or a raid's contract) fields for that kind of figure. */
+/** A hunt's haunt is the dead of the place it's like; and the one that's hunted has a figure of its own. */
 export const rosterModel = (who: string | undefined, kind: CharacterKind): ModelName => (who ? ROSTERS[who]?.[kind] : undefined) ?? MODEL_OF[kind];
 /** The models a battle needs beyond the usual ones (which are always loaded): those of the two sides and the haunt. */
 export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [...new Set(who.flatMap((w) => Object.values(ROSTERS[w ?? ''] ?? {})))];

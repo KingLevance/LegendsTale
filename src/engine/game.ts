@@ -1,4 +1,5 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
+import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
 import { GATE, RISING, sallowScroll, sallowWaiting, storyOf } from './story';
 import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, OUTFITS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
@@ -83,7 +84,7 @@ export function resonanceOf(hero: Pick<Hero, 'loadout'>): number {
 /** How much quicker on their feet each rank makes them (Novice 1, Archmage +25%). */
 export const RANK_SPEED = 0.05;
 
-export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'renown'>>): BattleStats {
+export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'renown' | 'storied'>>): BattleStats {
   const staff = STAFFS[hero.loadout.staff];
   const worn = OUTFITS[hero.loadout.outfit];
   const n = hero.level - 1;
@@ -92,7 +93,7 @@ export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick
     maxHp: 100 + 14 * n + worn.hp,
     maxMana: 100 + 6 * n + worn.mana,
     manaRegen: 6 + 0.4 * n + worn.regen,
-    power: Math.round(staff.power * (1 + 0.07 * n) * RESONANCE_POWER[resonance] * (1 + worn.power) * 10) / 10,
+    power: Math.round(staff.power * (1 + 0.07 * n) * RESONANCE_POWER[resonance] * (1 + worn.power) * (hero.storied?.includes(staff.id) ? 1 + STORIED : 1) * 10) / 10,
     ward: worn.ward,
     rate: staff.rate / (1 + worn.haste),
     speed: 7 * (1 + RANK_SPEED * rankOf(hero.renown ?? 0)) * (1 + worn.speed),
@@ -103,10 +104,11 @@ export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick
 }
 
 /** Why a contract can't be taken yet, or null if it can. */
-export function contractLock(hero: Pick<Hero, 'renown' | 'completed' | 'licensed' | 'story'>, c: ContractDef): string | null {
+export function contractLock(hero: Hero, c: ContractDef): string | null {
   if (hero.licensed === false) return 'Needs a Mage License';
   // (A war that hasn't started: it goes up on the board after you've read about it.)
   if (c.id === 'sundering' && !hero.story?.revealed && !hero.completed[c.id]) return 'Not posted yet';
+  if (c.hunt) return huntOpen(hero, c.id) ? null : 'Nobody’s told you about it yet';
   if (OPEN_CONTRACTS) return null;
   if (rankOf(hero.renown) < c.rank) return `Requires the rank of ${RANKS[c.rank].name}`;
   if (c.tier > 1 && !CONTRACTS.some((o) => o.tier === c.tier - 1 && (hero.completed[o.id] ?? 0) > 0)) return `Win a tier ${c.tier - 1} contract first`;
@@ -274,6 +276,10 @@ export function reduce(state: GameState, action: Action): GameState {
       return hero.staffs.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, staff: action.id } } } : state;
     case 'equipOutfit':
       return hero.outfits.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, outfit: action.id } } } : state;
+    case 'quest':
+      return stepsDone(hero, action.id) === action.step ? { ...state, hero: stepOn(hero, action.id) } : state;
+    case 'track':
+      return { ...state, hero: { ...hero, tracked: action.id } };
     case 'useSet': {
       // What's on goes into its own place, and the other set comes out of its: a set not used yet starts as what's on.
       const at = hero.set ?? 0;
@@ -295,13 +301,14 @@ export function reduce(state: GameState, action: Action): GameState {
       if (last && !hero.spells.includes(last)) state = reduce(state, { type: 'foundScroll', id: last });
       const { hero: paid, payout } = settle(state, c, action.result.victory, Math.max(0, action.result.kills), Math.max(0, action.result.loot), action.result.report);
       const told = tell(paid, c.id, action.result.victory, action.result.rival, action.result.papers);
-      Object.assign(payout, told.note, last && { scroll: last });
+      const quests = payout.victory ? questsWon(told.hero, c.id) : { hero: told.hero, moved: [] };
+      Object.assign(payout, told.note, last && { scroll: last }, quests.moved.length && { quests: quests.moved });
       const lines = [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
       if (payout.drop) lines.push(`Found in the spoils: ${payout.drop}.`);
       if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);
       if (payout.revealed) lines.push('You know what the Concord is now.');
       if (payout.clue) lines.push(`Something doesn’t add up: ${RISING[payout.clue].clue.title}.`);
-      return withLog({ ...state, hero: told.hero, outings: state.outings + 1, lastPayout: payout }, ...lines);
+      return withLog({ ...state, hero: quests.hero, outings: state.outings + 1, lastPayout: payout }, ...lines);
     }
     case 'licensed': {
       // (Sat again by someone who already holds one, it's only practice.)
