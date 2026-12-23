@@ -1,5 +1,7 @@
 /* Every type the game rules use. The engine is plain TypeScript with no React Native imports, so it runs under Jest
    as-is and the real-time world (src/world) can report what happens to it as Actions. */
+import type { Story } from './story';
+
 
 export type School = 'fire' | 'frost' | 'storm';
 /** What a spell or a weapon is made of: the three schools, raw mana, and the four you meet later. */
@@ -184,6 +186,8 @@ export interface Hero {
   licensed?: boolean;
   /** Gold the Concord has taken as its tithe on their contracts so far. */
   tithed?: number;
+  /** Perrin Rook, and what doesn't add up (missing from saves older than that part of the story). */
+  story?: Story;
 }
 
 /** The wardrobe: show or hide the hat, the cape and the weapon, and dye the robe, hat and cape any colour (null: the
@@ -210,6 +214,8 @@ export interface ContractResult {
   loot: number;
   /** How you fought (missing: no grade is given). */
   report?: BattleReport;
+  /** Perrin Rook was there: you beat them, they fought beside you, or neither was settled. */
+  rival?: 'beaten' | 'beside' | 'met';
 }
 
 /** How a contract was fought: the harm you did (and the most in one blow), the harm you took, how often you fell, and
@@ -239,6 +245,10 @@ export interface Payout {
   tithe?: number;
   levelsGained: number;
   rankUp: string | null;
+  /** The clue that came out of it, by the contract it belongs to (see story.ts); or that Rook had something to tell you
+      and you never heard it. */
+  clue?: string;
+  missed?: boolean;
   /** How it was fought and the grade it earned (missing from older saves), and whether that's your best there yet. */
   report?: BattleReport;
   grade?: Grade;

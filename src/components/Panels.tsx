@@ -1,11 +1,12 @@
 /* The windows that open over the world: the three shops, the guild's contract board, and the pay slip after a
    contract. */
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, RANKS, ROBES, SPELLS, STAFFS, STIPEND } from '../engine/content';
 import { battleStats, contractLock, rankOf, resonanceNote } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
+import { CLUES, plazaTalk, RISING, storyOf } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
@@ -81,7 +82,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
 
   if (station.id === 'staffs') {
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Staff, grimoire or blade: your weapon sets the strength of everything you cast.”`} right={gold} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Have a swing of anything you like. A better one makes all your spells hit harder, too.”`} right={gold} onClose={onClose}>
         {Object.values(STAFFS).map((s) => {
           const owned = hero.staffs.includes(s.id);
           const equipped = hero.loadout.staff === s.id;
@@ -103,7 +104,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
 
   if (station.id === 'robes') {
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Robes keep you alive. Good ones keep you casting.”`} right={gold} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Stand still a second and I’ll measure you. The good ones give you more health and more mana.”`} right={gold} onClose={onClose}>
         {Object.values(ROBES).map((r) => {
           const owned = hero.robes.includes(r.id);
           const equipped = hero.loadout.robe === r.id;
@@ -119,7 +120,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
 
   if (station.id === 'spells') {
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Carry as many spells as you like: three are on your buttons at a time, and a swipe round them turns up the rest.” ${resonanceNote(hero)}`} right={gold} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Take as many as you can carry! Three sit on your buttons, and you swipe round them for the rest.” ${resonanceNote(hero)}`} right={gold} onClose={onClose}>
         {Object.values(SPELLS).filter((s) => !s.archived).map((s) => {
           const owned = hero.spells.includes(s.id);
           const slot = hero.loadout.spells.indexOf(s.id);
@@ -138,7 +139,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   }
 
   return (
-    <Window title={title} icon={badge} subtitle={`${station.keeper}: “The nations pay well for a good mage. Pick your war.”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} onClose={onClose}>
+    <Window title={title} icon={badge} subtitle={`${station.keeper}: “This is what’s come in this week. Have a look and tell me which one you fancy.”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} onClose={onClose}>
       <Row icon="📜" name={EXAM.name} detail={hero.licensed === false ? 'Required before any contract' : 'You hold a license · sit it again for practice'} description={EXAM.description}>
         <Btn label={hero.licensed === false ? 'Begin' : 'Practice'} kind={hero.licensed === false ? 'primary' : 'plain'} onPress={onExam} />
       </Row>
@@ -237,6 +238,48 @@ function ReportCard({ payout }: { payout: Payout }) {
   );
 }
 
+/** Your notebook: what doesn't add up, and what you've yet to find. */
+export function NotebookPanel({ hero, onClose }: { hero: Hero; onClose: () => void }) {
+  const { clues } = storyOf(hero);
+  const left = CLUES.filter((id) => !clues.includes(id));
+  return (
+    <Window title="Things that don’t add up" icon="grimoire" subtitle={left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} onClose={onClose}>
+      {clues.map((id) => (
+        <View key={id} style={styles.note}>
+          <Text style={styles.noteTitle}>{RISING[id].clue.title}</Text>
+          <Text style={styles.noteText}>{RISING[id].clue.text}</Text>
+          <Text style={styles.noteFrom}>{CONTRACT_BY_ID[id].name}</Text>
+        </View>
+      ))}
+      <View style={styles.note}>
+        <Text style={styles.noteTitle}>The tithe</Text>
+        <Text style={styles.noteText}>The Concord has taken {num(hero.tithed ?? 0)} gold on the wars you’ve fought in so far.</Text>
+      </View>
+      {left.map((id) => (
+        <Text key={id} style={styles.locked2}>
+          Nothing yet from {CONTRACT_BY_ID[id].name}
+        </Text>
+      ))}
+    </Window>
+  );
+}
+
+/** Perrin, by the fountain. */
+export function RookPanel({ hero, onDone }: { hero: Hero; onDone: () => void }) {
+  const [lines] = useState(() => plazaTalk(hero));
+  const [i, setI] = useState(0);
+  const last = i >= lines.length - 1;
+  return (
+    <Pressable onPress={() => (last ? onDone() : setI(i + 1))} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`Perrin Rook: ${lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+      <View style={styles.talk}>
+        <Text style={styles.talkWho}>Perrin Rook</Text>
+        <Text style={styles.talkText}>{lines[i]}</Text>
+        <Text style={styles.talkMore}>{last ? 'Tap to go' : 'Tap to go on'}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => void }) {
   const c = CONTRACT_BY_ID[payout.contract];
   return (
@@ -244,22 +287,35 @@ export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => 
       <View style={styles.slip}>
         <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
         <Text style={styles.muted}>{c?.name}</Text>
-        <ReportCard payout={payout} />
-        <View style={styles.pay}>
-          <Text style={styles.payLine}>
-            <Text style={{ color: colors.gold }}>+{payout.gold} gold</Text> · +{payout.renown} renown · +{payout.xp} XP
-          </Text>
-          <Text style={styles.muted}>
-            {payout.kills} {payout.kills === 1 ? 'foe' : 'foes'} felled{payout.victory ? '' : ' · a quarter fee for showing up'}
-          </Text>
-          {payout.tithe ? (
-            <Text style={styles.muted}>
-              Concord tithe: {payout.tithe} gold, paid by {c ? NATIONS[c.employer].name : 'your employer'}
-            </Text>
+        <View style={payout.clue ? styles.beside : styles.stack}>
+          <View style={styles.stack}>
+            <ReportCard payout={payout} />
+            <View style={styles.pay}>
+              <Text style={styles.payLine}>
+                <Text style={{ color: colors.gold }}>+{payout.gold} gold</Text> · +{payout.renown} renown · +{payout.xp} XP
+              </Text>
+              <Text style={styles.muted}>
+                {payout.kills} {payout.kills === 1 ? 'foe' : 'foes'} felled{payout.victory ? '' : ' · a quarter fee for showing up'}
+              </Text>
+              {payout.tithe ? (
+                <Text style={styles.muted}>
+                  Concord tithe: {payout.tithe} gold, paid by {c ? NATIONS[c.employer].name : 'your employer'}
+                </Text>
+              ) : null}
+              {payout.drop && <Text style={[styles.payLine, { color: ELEMENT_COLOR.storm }]}>Found in the spoils: {payout.drop}!</Text>}
+              {payout.levelsGained > 0 && <Text style={[styles.payLine, { color: colors.accent }]}>Level up!</Text>}
+              {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}!</Text>}
+            </View>
+          </View>
+          {payout.clue ? (
+            <View style={[styles.note, { width: 262, gap: 4 }]}>
+              <Text style={styles.noteOver}>SOMETHING DOESN’T ADD UP</Text>
+              <Text style={styles.noteTitle}>{RISING[payout.clue].clue.title}</Text>
+              <Text style={styles.noteText}>{RISING[payout.clue].clue.text}</Text>
+            </View>
+          ) : payout.missed ? (
+            <Text style={styles.muted}>Perrin Rook had something to tell you. {payout.victory ? 'Beat them next time to hear it.' : 'Win this one to hear it.'}</Text>
           ) : null}
-          {payout.drop && <Text style={[styles.payLine, { color: ELEMENT_COLOR.storm }]}>Found in the spoils: {payout.drop}!</Text>}
-          {payout.levelsGained > 0 && <Text style={[styles.payLine, { color: colors.accent }]}>Level up!</Text>}
-          {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}!</Text>}
         </View>
         <Btn label="Return to Magacia" kind="primary" onPress={onDone} />
       </View>
@@ -302,5 +358,17 @@ const styles = StyleSheet.create({
   licenseName: { color: '#5a2f86', fontSize: 24, fontWeight: '900', fontStyle: 'italic' },
   licenseBody: { color: '#4d3f24', fontSize: 13, fontWeight: '600', textAlign: 'center', lineHeight: 18 },
   licenseSign: { color: '#6d5522', fontSize: 14, fontStyle: 'italic', fontWeight: '700' },
+  beside: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  stack: { alignItems: 'center', gap: 6 },
+  note: { backgroundColor: '#efe3c4', borderColor: '#a8842f', borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 8, gap: 2 },
+  noteOver: { color: '#8a6a1f', fontSize: 10, fontWeight: '900', letterSpacing: 1.8 },
+  noteTitle: { color: '#5a2f86', fontSize: 15, fontWeight: '900' },
+  noteText: { color: '#4d3f24', fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  noteFrom: { color: '#8a6a1f', fontSize: 11.5, fontStyle: 'italic', fontWeight: '700' },
+  locked2: { color: colors.muted, fontSize: 12.5, paddingHorizontal: spacing.md },
+  talk: { width: '100%', maxWidth: 520, backgroundColor: colors.surface, borderColor: '#b79cff', borderWidth: 2, borderRadius: radius.lg, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, gap: 4 },
+  talkWho: { color: '#b79cff', fontSize: 13, fontWeight: '900', letterSpacing: 0.6 },
+  talkText: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22 },
+  talkMore: { color: colors.muted, fontSize: 11.5, textAlign: 'right' },
   payLine: { color: colors.text, fontSize: 15, fontWeight: '700' },
 });

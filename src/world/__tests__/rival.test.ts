@@ -1,0 +1,83 @@
+/* Perrin Rook on a contract: the bot plays each of the six with them there. */
+import { describe, expect, it } from '@jest/globals';
+import { CONTRACT_BY_ID, CONTRACTS } from '../../engine/content';
+import { newGame, reduce } from '../../engine/game';
+import { ALL_SIX, CLUES, plazaTalk, RISING, rivalFor } from '../../engine/story';
+import type { Hero } from '../../engine/types';
+import { GEAR, play } from './botPlay';
+
+const base = newGame(1, 'Bot', 'fire').hero;
+
+describe('Perrin Rook on a contract', () => {
+  for (const id of CLUES) {
+    const c = CONTRACT_BY_ID[id];
+    it(`${RISING[id].side === 'foe' ? 'comes for you' : 'fights beside you'} at ${c.name}, and it can be won`, () => {
+      const hero = { ...base, ...GEAR[c.tier] } as Hero;
+      const said: string[] = [];
+      let from = 0;
+      let to = 0;
+      let kneel = 0;
+      let rival: string | undefined;
+      let far = 0;
+      const r = play(id, hero, 11, rivalFor(hero, id, 11), (sim, t, events) => {
+        const v = sim.battle!.rival!;
+        if (v.line && said[said.length - 1] !== v.line) said.push(v.line);
+        if (v.stage === 'here' && !from) from = t;
+        if ((v.stage === 'yield' || v.stage === 'gone') && !to) to = t;
+        if (v.knee > 0) kneel += 1 / 30;
+        if (v.rook && v.stage === 'here' && !sim.player.travel) far = Math.max(far, Math.hypot(v.rook.x - sim.player.x, v.rook.z - sim.player.z));
+        for (const e of events) if (e.type === 'finished') rival = e.result.rival;
+      });
+      if (process.env.BOT_REPORT) console.log(id, JSON.stringify({ ...r, from: Math.round(from), duel: Math.round(to - from), kneel: Math.round(kneel), rival, far: Math.round(far) }), said.join(' | '));
+      expect(r.result).toBe('victory');
+      expect(rival).toBe(RISING[id].side === 'foe' ? 'beaten' : 'beside');
+      // Everything they came to say gets said.
+      const all = [...RISING[id].hello, ...(RISING[id].yield ?? []), ...Object.values(RISING[id].waves ?? {}).flat()];
+      for (const line of all) expect(said).toContain(line);
+      expect(['S', 'A', 'B', 'C']).toContain(r.grade);
+    });
+  }
+});
+
+describe('the notebook', () => {
+  const start = reduce(newGame(1, 'Aria', 'fire'), { type: 'licensed', passed: true });
+  const did = (s: typeof start, contract: string, rival: 'beaten' | 'beside' | 'met', victory = true) => reduce(s, { type: 'contractFinished', result: { contract, victory, kills: 1, loot: 0, rival } });
+
+  it('gets a clue for hearing them out, once', () => {
+    const lost = did(start, 'border', 'beaten', false);
+    expect(lost.lastPayout).toMatchObject({ missed: true });
+    const met = did(start, 'border', 'met');
+    expect(met.lastPayout).toMatchObject({ missed: true });
+    expect(met.hero.story!.clues).toEqual([]);
+    const won = did(met, 'border', 'beaten');
+    expect(won.lastPayout!.clue).toBe('border');
+    expect(won.hero.story).toEqual({ clues: ['border'], met: 2, beaten: 1, last: 'border' });
+    const again = did(won, 'border', 'beaten');
+    expect(again.lastPayout!.clue).toBeUndefined();
+    expect(again.hero.story!.clues).toEqual(['border']);
+  });
+
+  it('has them there until you have the clue, then every other time, stronger for each time you beat them', () => {
+    expect(rivalFor(start.hero, 'border', 1)).toMatchObject({ side: 'foe', again: false, grown: 0 });
+    const won = did(start, 'border', 'beaten').hero;
+    expect(rivalFor(won, 'border', 1)).toBeNull();
+    expect(rivalFor(won, 'border', 2)).toMatchObject({ again: true, grown: 1 });
+    expect(rivalFor(won, 'gate', 2)).toBeNull();
+  });
+
+  it('is full after all six, in any order, and Perrin knows it', () => {
+    let s = start;
+    expect(plazaTalk(s.hero).length).toBeGreaterThan(0);
+    for (const id of [...CLUES].reverse()) {
+      s = did(s, id, RISING[id].side === 'foe' ? 'beaten' : 'beside');
+      if (s.hero.story!.clues.length < CLUES.length) expect(plazaTalk(s.hero)).toEqual(RISING[id].after);
+    }
+    expect(plazaTalk(s.hero)).toBe(ALL_SIX);
+    // Every one of them is a real contract, with a wave for every line.
+    for (const id of CLUES) {
+      const c = CONTRACTS.find((x) => x.id === id)!;
+      expect(c.kind).toBe(RISING[id].side === 'foe' ? 'front' : 'raid');
+      for (const w of Object.keys(RISING[id].waves ?? {})) expect(Number(w)).toBeLessThanOrEqual(c.reserves);
+    }
+  });
+});

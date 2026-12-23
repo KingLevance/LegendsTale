@@ -1,4 +1,5 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
+import { RISING, storyOf } from './story';
 import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SCHOOLS, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
@@ -178,6 +179,17 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
   return { hero, payout };
 }
 
+/** What a contract with Perrin Rook on it adds to the story. A clue takes a win, and hearing them out: for a foe, that's
+    beating them. */
+function tell(hero: Hero, contract: string, victory: boolean, rival?: 'beaten' | 'beside' | 'met'): { hero: Hero; note: Pick<Payout, 'clue' | 'missed'> } {
+  if (!rival || !RISING[contract]) return { hero, note: {} };
+  const s = storyOf(hero);
+  const fresh = !s.clues.includes(contract);
+  const heard = victory && rival !== 'met';
+  const story = { clues: fresh && heard ? [...s.clues, contract] : s.clues, met: s.met + 1, beaten: s.beaten + (rival === 'beaten' ? 1 : 0), last: contract };
+  return { hero: { ...hero, story }, note: fresh ? (heard ? { clue: contract } : { missed: true }) : {} };
+}
+
 export function reduce(state: GameState, action: Action): GameState {
   const { hero } = state;
   switch (action.type) {
@@ -206,10 +218,13 @@ export function reduce(state: GameState, action: Action): GameState {
       const c = CONTRACT_BY_ID[action.result.contract];
       if (!c) return state;
       const { hero: paid, payout } = settle(state, c, action.result.victory, Math.max(0, action.result.kills), Math.max(0, action.result.loot), action.result.report);
+      const told = tell(paid, c.id, action.result.victory, action.result.rival);
+      Object.assign(payout, told.note);
       const lines = [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
       if (payout.drop) lines.push(`Found in the spoils: ${payout.drop}.`);
       if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);
-      return withLog({ ...state, hero: paid, outings: state.outings + 1, lastPayout: payout }, ...lines);
+      if (payout.clue) lines.push(`Something doesn’t add up: ${RISING[payout.clue].clue.title}.`);
+      return withLog({ ...state, hero: told.hero, outings: state.outings + 1, lastPayout: payout }, ...lines);
     }
     case 'licensed': {
       // (Sat again by someone who already holds one, it's only practice.)

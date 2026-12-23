@@ -189,6 +189,8 @@ const RIPOSTE: Partial<Record<UnitKind, string>> = { soldier: 'Block_Attack', fi
 /** Perrin Rook (see rook.ts): a worn dark coat, the hood up, a storm spear; and the clip for each blow (a thrust, the wide
     sweep, the spear raised to call the storm down). */
 const ROOK_LOOK = { dye: '#3a3450', tip: '#b79cff', weapon: 'spear' as const, staff: 'skypiercer' as const, blade: STAFFS.skypiercer.color, trim: STAFFS.skypiercer.trim, outfit: 'rogueHooded' as const, capeDye: '#2b2740', seed: 0.4 };
+/** Rook, hired with you: on a contract, on your side (not in the exam). */
+const besideYou = (u: Unit) => !!u.rook && u.team === 0 && (u.rook.role === 'fight' || u.brace > 1);
 const ROOK_BLOWS: Record<number, string> = { 0: '2H_Melee_Attack_Stab', 2: '2H_Melee_Attack_Spin', 3: 'Spellcast_Raise' };
 /** The opening shot's camera: how far behind the soldier it's seen through, and how far out to one side of him. */
 const INTRO_BACK = 2.5;
@@ -829,7 +831,7 @@ export class WorldScene {
       }
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {
-        const body = this.makeBody('mage', { dye: s.color, tip: '#ffe27a', seed: i * 0.37 }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
+        const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : { dye: s.color, tip: '#ffe27a', seed: i * 0.37 }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
         body.root.position.set(s.x * 1.08, 0, s.z * 1.08);
         body.root.rotation.y = Math.atan2(-s.x, -s.z);
         this.keepers.push({ body, station: s.id, cheer: 0 });
@@ -1724,7 +1726,7 @@ export class WorldScene {
         if (close && k.cheer < -4) {
           k.body.ch.gesture('Interact', 1.3);
           k.cheer = 1.3;
-        } else if (!k.body.ch.busy() && Math.random() < dt * 0.06) k.body.ch.gesture(i % 2 ? 'Cheer' : 'Spellcasting', i % 2 ? 1.7 : 1.4);
+        } else if (!k.body.ch.busy() && k.station !== 'rook' && Math.random() < dt * 0.06) k.body.ch.gesture(i % 2 ? 'Cheer' : 'Spellcasting', i % 2 ? 1.7 : 1.4);
         k.body.ch.locomote(0, false);
         k.body.ch.update(dt);
       } else if (k.body.rig) k.body.rig.body.position.y = Math.sin(this.clock * 2 + i) * 0.04;
@@ -2756,7 +2758,7 @@ export class WorldScene {
       else if (u.rook) m.emissive.set('#7a4cff');
       else m.emissive.copy(this.teamHue[u.team]); // (a wash of its side's colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
-      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : u.rook ? 0.03 : TEAM_HUE;
+      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;
     }
     // Burning and frozen foes show it.
     if (dt > 0 && dist < 40) {
@@ -2767,10 +2769,13 @@ export class WorldScene {
       if (u.slow > 0 && Math.random() < dt * 6)
         this.particles.emit({ x: u.x + (Math.random() - 0.5) * u.def.scale, y: u.y + Math.random() * 1.8 * u.def.scale, z: u.z + (Math.random() - 0.5) * u.def.scale, life: 0.7, size: 0.22, color: '#ffffff', fadeTo: '#6fd3ff', gravity: 1 });
     }
+    // (Rook beside you, picked out from your soldiers: the storm comes off them.)
+    if (besideYou(u) && dist < 45 && Math.random() < dt * 16)
+      this.particles.emit({ x: u.x + (Math.random() - 0.5) * 0.9, y: u.y + 0.3 + Math.random() * 1.7, z: u.z + (Math.random() - 0.5) * 0.9, vy: 1.4, life: 0.6, size: 0.24, color: '#ffffff', fadeTo: ROOK_LOOK.tip, gravity: -1 });
     // Health bar over the head, facing the camera; hidden far away so the field stays readable.
-    if (dist <= 26 && u.hp < u.maxHp && !u.rook && !cutting && this.bars.n < BARS_MAX) {
+    if (dist <= (besideYou(u) ? 40 : 26) && (u.hp < u.maxHp || besideYou(u)) && (!u.rook || besideYou(u)) && !cutting && this.bars.n < BARS_MAX) {
       const b = this.bars;
-      const size = u.def.kind === 'boss' ? 3 : 1.1;
+      const size = u.def.kind === 'boss' ? 3 : u.rook ? 1.7 : 1.1;
       const f = Math.max(0.02, u.hp / u.maxHp);
       const at = this.barP.set(u.x, u.y + u.def.scale * 2.25 + 0.3, u.z);
       b.back.setMatrixAt(b.n++, this.barM.compose(at, cam.quaternion, this.barS.set(size, size, size)));

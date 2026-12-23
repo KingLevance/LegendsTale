@@ -36,35 +36,35 @@ export const STAGES: Stage[] = [
   {
     id: 'intro',
     say: [
-      ['venn', 'Two candidates, one ring. Pass, and the Concord will license you to take contracts.'],
-      ['venn', 'I am Guildmaster Venn. I sign the paper, so listen the first time.'],
-      ['rook', 'Perrin Rook. Good luck. I mean that.'],
+      ['venn', 'Right, is this everyone? Two of you. Lovely, we might even finish before lunch.'],
+      ['venn', 'I’m Venn, I run the Guild. Do what I ask, don’t set fire to the audience, and you’ll go home with a license.'],
+      ['rook', 'Hi! Perrin. I’ve been up since four, so if I fall over just step round me.'],
     ],
   },
-  { id: 'walk', say: [['venn', 'Walk to the lights. A mage who can’t find their feet doesn’t need a license.']], task: 'Left thumb moves you. Drag on the right to look around.', need: 3, teach: ['move', 'look'] },
-  { id: 'strike', say: [['venn', 'Constructs. They won’t hit back, so take your time.'], ['rook', 'Hold it down. Your arm finds the rhythm by itself.']], task: 'Hold the attack button to land blows.', need: 6, teach: ['cast'] },
-  { id: 'heavy', say: [['venn', 'Now a heavy blow. It goes straight through a guard.']], task: 'Hold the heavy button until it glows, then let go.', need: 1, teach: ['heavy'], well: ['rook', 'That would have broken mine.'] },
-  { id: 'dash', say: [['rook', 'When something is coming at you, be somewhere else.']], task: 'Flick your left thumb, or tap the dash button.', need: 2, teach: ['blink'] },
-  { id: 'air', say: [['venn', 'Jump, and strike before you land.']], task: 'Tap jump, then attack in the air.', need: 1, teach: ['jump', 'cast'] },
-  { id: 'lock', say: [['venn', 'Lock on to one of them and your eyes will follow it. Then pass it to the next.']], task: 'Tap the lock button. Then flick the view sideways to switch.', need: 2, teach: ['target'] },
-  { id: 'spell', say: [['venn', 'You came here to do magic, I assume.']], task: 'Cast a spell. It costs mana, which comes back by itself.', need: 1, teach: ['spell0'] },
-  { id: 'special', say: [['venn', 'Every weapon has one great move. It charges as you do harm. Today I’ve charged it for you.']], task: 'Use your special move.', need: 1, teach: ['special'], well: ['rook', '...Noted.'] },
-  { id: 'ready', say: [['venn', 'Enough standing targets. The next ones hit back. Candidate Rook will fight beside you.'], ['rook', 'Take the left. I’ll have whatever you leave.']] },
-  { id: 'trial', say: [], task: 'Defeat the constructs.', need: 7, well: ['venn', 'Adequate. Both of you.'] },
+  { id: 'walk', say: [['venn', 'We’ll start easy. See those lights? Go and stand in them, one after the other.']], task: 'Left thumb moves you. Drag on the right to look around.', need: 3, teach: ['move', 'look'] },
+  { id: 'strike', say: [['venn', 'Practice dummies. Somebody spent all week making them, so naturally I’d like you to hit them.'], ['rook', 'You can just hold it down, by the way. It took me ages to work that out.']], task: 'Hold the attack button to land blows.', need: 6, teach: ['cast'] },
+  { id: 'heavy', say: [['venn', 'Now a big one. Wind it up properly before you let go, and it’ll go straight through a guard.']], task: 'Hold the heavy button until it glows, then let go.', need: 1, teach: ['heavy'], well: ['rook', 'Ow. I felt that from over here.'] },
+  { id: 'dash', say: [['rook', 'If something nasty’s coming, don’t stand there being brave. Get out of the way. That’s what I do.']], task: 'Flick your left thumb, or tap the dash button.', need: 2, teach: ['blink'] },
+  { id: 'air', say: [['venn', 'Now jump, and hit something on the way down. It does count, I checked.']], task: 'Tap jump, then attack in the air.', need: 1, teach: ['jump', 'cast'] },
+  { id: 'lock', say: [['venn', 'Pick one and keep your eyes on it, then swap to another. You’ll be glad of this when there are forty of them.']], task: 'Tap the lock button. Then flick the view sideways to switch.', need: 2, teach: ['target'] },
+  { id: 'spell', say: [['venn', 'Go on then, let’s see a spell. Anything you like. Well, not at me.']], task: 'Cast a spell. It costs mana, which comes back by itself.', need: 1, teach: ['spell0'] },
+  { id: 'special', say: [['venn', 'Every weapon has one really ridiculous thing it can do. You’d normally have to earn it, but I’ve filled yours up.']], task: 'Use your special move.', need: 1, teach: ['special'], well: ['rook', 'Hang on, I’ve got to fight that? Today?'] },
+  { id: 'ready', say: [['venn', 'Good. The next lot do hit back, I’m afraid. Perrin, go and give them a hand, would you?'], ['rook', 'Coming! You start on the left, I’ll start on the right, and we’ll meet in the middle.']] },
+  { id: 'trial', say: [], task: 'Defeat the constructs.', need: 7, well: ['venn', 'Very nice, both of you. Nobody’s even bleeding.'] },
   {
     id: 'face',
     say: [
-      ['venn', 'Last part. The Concord wants to see you fight another mage. Fortunately, there are two of you.'],
-      ['rook', 'War burned my home. Magacia took me in. I owe it my best, so you’ll get my best.'],
+      ['venn', 'Last bit, and then I can have my lunch. You two have to fight each other. I know. I don’t write the rules.'],
+      ['rook', 'I’m not going to go easy on you, all right? I need this. I haven’t really got anywhere to go back to.'],
     ],
   },
   { id: 'duel', say: [], task: 'Beat Perrin Rook.' },
   {
     id: 'end',
     say: [
-      ['rook', 'Enough. Yours. Well fought.'],
-      ['rook', 'Do you know who started the war that burned my town? I’ve asked everyone. Nobody remembers.'],
-      ['venn', 'Questions are not on the exam. You both pass.'],
+      ['rook', 'All right, all right, I’m done! That was brilliant. Where did you learn to do that?'],
+      ['rook', 'Venn, can I ask you something? The war that burned down my village. Who started it? Nobody will tell me.'],
+      ['venn', 'Oh, that was a long time ago, Perrin. Come on, let’s get you two your paperwork.'],
     ],
   },
 ];
@@ -77,7 +77,7 @@ const ANSWER: Partial<Record<RookMove, string>> = {
   leap: 'Get out of the big ring before the landing.',
   guard: 'Rook is guarding. A heavy blow breaks it.',
 };
-const FELL: string[] = ['Up. Again. You drop your left side.', 'Breathe. Then again.', 'Once more. I have time.'];
+const FELL: string[] = ['Oh no, are you all right? Take your time, I’ll wait.', 'You keep leaving your left side open. Come on, have another go.', 'We can stop for a minute if you want. No? All right then.'];
 
 export interface Exam {
   stage: number;
@@ -148,7 +148,7 @@ export const makeExam = (rook: Unit): Exam => ({
 
 export const stageOf = (e: Exam): Stage => STAGES[e.stage];
 /** Long enough to be read. */
-const reading = (text: string) => 1.5 + text.length * 0.043;
+export const reading = (text: string) => 1.5 + text.length * 0.043;
 
 function say(e: Exam, ...lines: Line[]) {
   e.queue = lines;
@@ -176,7 +176,7 @@ export function fell(e: Exam, sim: Sim, stats: BattleStats) {
   p.safe = 2.5;
   if (stageOf(e).id !== 'duel') {
     p.hp = stats.maxHp * 0.6;
-    say(e, ['venn', 'In a real contract the portal would have had to fetch you. Get up.']);
+    say(e, ['venn', 'Up you get. Out there a portal would have grabbed you by now, but in here you’ve only got me.']);
     return;
   }
   p.hp = stats.maxHp;
@@ -293,7 +293,7 @@ export function stepExam(e: Exam, sim: Sim, stats: BattleStats, dt: number, kit:
       const u = kit.spawn('brute', 0, -17, 'Great Construct', false);
       kit.puff(u.x, u.z);
       e.foes.push(u);
-      say(e, ['venn', 'One more. Mind the swing.']);
+      say(e, ['venn', 'Oh, and there’s a big one. Sorry, I should have said.']);
     }
     e.count = e.foes.length - living(e.foes);
   } else e.count = Math.min(s.need ?? 0, e.count + done);

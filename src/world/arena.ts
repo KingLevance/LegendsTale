@@ -80,7 +80,7 @@ export interface Crater {
 /** How much each kind of cover can take before it breaks (times its size). */
 const COVER_HP: Partial<Record<ObstacleKind, number>> = { tree: 100, cactus: 55, rock: 190, wall: 150, pillar: 220, crystal: 60 };
 
-export type StationId = 'staffs' | 'spells' | 'robes' | 'contracts';
+export type StationId = 'staffs' | 'spells' | 'robes' | 'contracts' | 'rook';
 
 export interface Station {
   id: StationId;
@@ -172,7 +172,8 @@ export function keepInHub(a: Arena, x: number, z: number, m: number): { x: numbe
 }
 
 /** Magacia: a round plaza with the three shops and the guild's contract board around a fountain. */
-export function makeHub(): Arena {
+/** (`rook`: Perrin Rook's in town, by the fountain.) */
+export function makeHub(rook = false): Arena {
   const R = 34;
   const stations: Station[] = [
     { id: 'contracts', name: 'Guild Contract Board', keeper: 'Guildmaster Venn', x: 0, z: -19, rot: 0, color: '#e9c46a' },
@@ -187,6 +188,7 @@ export function makeHub(): Arena {
     const bz = s.z * 1.22;
     obstacles.push({ kind: s.id === 'contracts' ? 'board' : 'stall', x: bx, z: bz, r: 3.2, h: 4, rot: s.rot, s: 1, color: s.color });
   }
+  if (rook) stations.push({ id: 'rook', name: 'Perrin Rook', keeper: 'Perrin', x: 7.4, z: 2.2, rot: 0, color: '#b79cff' });
   // A ring of crooked wizard houses and towers closes the plaza in.
   const r = rng(7);
   // The training yard lies just outside town, through a gap in the houses (where the 16th would stand), down a lane.

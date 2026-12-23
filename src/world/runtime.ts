@@ -2,10 +2,12 @@
    stats and loadout, and turns what happened into reducer actions or callbacks for the screen. */
 import { SPELLS, STAFFS } from '../engine/content';
 import { battleStats, BattleStats } from '../engine/game';
+import { rivalFor } from '../engine/story';
 import type { Action, GameState, Loadout, SpellId } from '../engine/types';
 import type { Station } from './arena';
 import { CHARGE_FULL } from './arms2';
 import { examView, hurry, type ExamView } from './exam';
+import { hurryRival, rivalView, type RivalView } from './rival';
 import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
@@ -79,6 +81,8 @@ export interface HudSnapshot {
   used: string | null;
   /** The License exam: what's being said and asked of you (see exam.ts). */
   exam: ExamView | null;
+  /** Perrin Rook on a contract: what they're saying, and their health in a duel (see rival.ts). */
+  rival: RivalView | null;
   cut: { key: number; name: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
 }
 
@@ -156,7 +160,7 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats);
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, true) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed));
     this.turnUp();
     // You arrive by portal over a fight that's already started.
     if (mode.kind === 'battle') deploy(this.sim, this.stats, this.view);
@@ -369,6 +373,8 @@ export class WorldRuntime {
   hurryExam() {
     const e = this.sim.battle?.exam;
     if (e) hurry(e);
+    const r = this.sim.battle?.rival;
+    if (r) hurryRival(r);
   }
 
   setPaused(paused: boolean) {
@@ -532,6 +538,7 @@ export class WorldRuntime {
       yard: inYard(this.sim),
       used: this.sim.used ?? null,
       exam: b?.exam ? examView(b.exam) : null,
+      rival: b?.rival && !b.result ? rivalView(b.rival) : null,
       cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }

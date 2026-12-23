@@ -6,7 +6,7 @@ import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react
 import { loadSoundSettings, playSfx, preloadSfx, setMusic } from '../audio/sound';
 import { BattleHud, ExamHud, HubHud } from '../components/Hud';
 import { MoveBanner } from '../components/MoveBanner';
-import { LicensePanel, PayoutPanel, SkipPanel, StationPanel } from '../components/Panels';
+import { LicensePanel, NotebookPanel, PayoutPanel, RookPanel, SkipPanel, StationPanel } from '../components/Panels';
 import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Wardrobe } from '../components/Wardrobe';
@@ -56,6 +56,7 @@ const examMode = (): Mode => ({ kind: 'exam', seed: Math.floor(Math.random() * 1
 function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
   const [panel, setPanel] = useState<Station | null>(null);
   const [wardrobe, setWardrobe] = useState(false);
+  const [notes, setNotes] = useState(false);
   // The exam: leaving it early, being asked about.
   const [leaving, setLeaving] = useState(false);
   // (`first`: no license yet when it began.)
@@ -90,6 +91,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     const w = enter(next);
     setPanel(null);
     setWardrobe(false);
+    setNotes(false);
     setLeaving(false);
     setWorld(w);
     setHud(w.runtime.hud());
@@ -145,7 +147,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   }, []);
   const bossFight = !!contract && contract.kind === 'raid' && hud.waves > 0 && hud.wave >= hud.waves;
   const bout = hud.exam?.fight ?? 'none';
-  useEffect(() => setMusic(contract ? (bossFight ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town'), [contract, bossFight, bout]);
+  const rivalry = hud.rival?.foe != null;
+  useEffect(() => setMusic(contract ? (bossFight || rivalry ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town'), [contract, bossFight, rivalry, bout]);
   const loot = hud.loot;
   useEffect(() => {
     if (loot > 0) playSfx('coin');
@@ -154,10 +157,10 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     if (payout) playSfx(payout.victory ? 'victory' : 'defeat');
   }, [payout]);
   useEffect(() => {
-    if (panel || wardrobe) playSfx('open');
-  }, [panel, wardrobe]);
+    if (panel || wardrobe || notes) playSfx('open');
+  }, [panel, wardrobe, notes]);
   useEffect(() => runtime.setState(state), [runtime, state]);
-  useEffect(() => runtime.setPaused(!!panel || wardrobe || leaving || held !== null || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, leaving, held, payout, mode.kind]);
+  useEffect(() => runtime.setPaused(!!panel || wardrobe || notes || leaving || held !== null || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, notes, leaving, held, payout, mode.kind]);
   useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);
   // (For the stall log: what the interface has just done.)
   const cutting = !!hud.cut;
@@ -208,9 +211,11 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
       <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} />
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
-      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} />}
+      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} />}
       {wardrobe && <Wardrobe state={state} dispatch={dispatch} onClose={() => setWardrobe(false)} />}
-      {panel && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} />}
+      {notes && <NotebookPanel hero={state.hero} onClose={() => setNotes(false)} />}
+      {panel?.id === 'rook' && <RookPanel hero={state.hero} onDone={() => setPanel(null)} />}
+      {panel && panel.id !== 'rook' && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} />}
       {leaving && !passed && <SkipPanel first={world.first} onStay={() => setLeaving(false)} onLeave={leaveExam} />}
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
       {payout && <PayoutPanel payout={payout} onDone={home} />}

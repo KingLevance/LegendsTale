@@ -236,7 +236,7 @@ export const CONTRACTS: ContractDef[] = [
 
 /** The exam for a Mage License, held in the Concord's own ring (see world/exam.ts). It isn't on the board with the rest:
     nobody hires you for it, and it pays nothing but the license. */
-export const EXAM = c({ id: 'exam', name: 'The License Exam', description: 'The Concord’s own ring, one examiner, and one other candidate. No license, no contracts.', kind: 'raid', tier: 1, rank: 0, employer: 'aurelia', biome: 'plains', allies: 0, enemies: 0, reserves: 1, difficulty: 1, pay: 0, renown: 0, xp: 0 });
+export const EXAM = c({ id: 'exam', name: 'The License Exam', description: 'Learn the ropes with Guildmaster Venn, then spar with the other candidate, Perrin Rook.', kind: 'raid', tier: 1, rank: 0, employer: 'aurelia', biome: 'plains', allies: 0, enemies: 0, reserves: 1, difficulty: 1, pay: 0, renown: 0, xp: 0 });
 
 export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries([...CONTRACTS, EXAM].map((x) => [x.id, x]));
 

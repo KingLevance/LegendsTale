@@ -37,7 +37,7 @@ function CornerButton({ label, onPress, text }: { label: string; onPress: () => 
   );
 }
 
-export function HubHud({ state, hud, onTalk, onMenu, onWardrobe }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void }) {
+export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void }) {
   const { hero } = state;
   const rank = rankOf(hero.renown);
   const next = RANKS[rank + 1];
@@ -63,6 +63,7 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe }: { state: Game
           <Text style={styles.small}>City of mages for hire</Text>
         </View>
         <View style={styles.corners}>
+          {hero.story?.clues.length ? <CornerButton label="Notebook" onPress={onNotes} text="📓" /> : null}
           <CornerButton label="Wardrobe" onPress={onWardrobe} text="🧙" />
           <CornerButton label="Menu" onPress={onMenu} text="☰" />
         </View>
@@ -78,7 +79,7 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe }: { state: Game
               <Icon name={STATION_ICON[hud.near.id]} size={26} />
               <Text style={styles.talkText}>{hud.near.name}</Text>
             </View>
-            <Text style={styles.small}>Tap to talk to {hud.near.keeper}</Text>
+            <Text style={styles.small}>Tap to talk{hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}</Text>
           </Pressable>
         ) : (
           <Text style={styles.hint} pointerEvents="none">
@@ -166,7 +167,32 @@ export function ExamHud({ hud, exam, onHurry, onSkip }: { hud: HudSnapshot; exam
   );
 }
 
-export function BattleHud({ hud, contract, onRetreat }: { hud: HudSnapshot; contract: ContractDef; onRetreat: () => void }) {
+/** Perrin Rook on a contract: their health, if it's you they've come for, and what they're saying. */
+function RivalTalk({ rival, onHurry }: { rival: NonNullable<HudSnapshot['rival']>; onHurry: () => void }) {
+  return (
+    <View pointerEvents="box-none" style={styles.rivalTalk}>
+      {rival.foe !== null && (
+        <View pointerEvents="none" style={styles.rival} accessibilityLabel={`${rival.who}, ${Math.round(rival.foe * 100)}% health`}>
+          <Text style={styles.rivalName}>{rival.who.toUpperCase()}</Text>
+          <Bar value={rival.foe} max={1} color="#a47cff" height={9} />
+        </View>
+      )}
+      {rival.text ? (
+        <Pressable onPress={onHurry} style={[styles.say, { borderColor: rival.color, paddingVertical: 5 }]} accessibilityRole="button" accessibilityLabel={`${rival.who}: ${rival.text} Tap to go on`}>
+          {rival.foe === null && <Text style={[styles.sayWho, { color: rival.color }]}>{rival.who}</Text>}
+          <Text style={[styles.sayText, { fontSize: 13, lineHeight: 17 }]}>{rival.text}</Text>
+        </Pressable>
+      ) : null}
+      {rival.hint ? (
+        <Text pointerEvents="none" style={styles.warn}>
+          {rival.hint}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnapshot; contract: ContractDef; onRetreat: () => void; onHurry: () => void }) {
   const mine = NATIONS[contract.employer];
   const theirs = contract.enemy ? NATIONS[contract.enemy] : null;
   return (
@@ -195,7 +221,7 @@ export function BattleHud({ hud, contract, onRetreat }: { hud: HudSnapshot; cont
           {hud.used ? <Text style={styles.small}>Last used: {hud.used}</Text> : null}
         </Pressable>
 
-        <View pointerEvents="none" style={styles.score}>
+        <View pointerEvents="box-none" style={styles.score}>
           {hud.tickets && theirs ? (
             <>
               <View style={styles.scoreRow}>
@@ -228,12 +254,12 @@ export function BattleHud({ hud, contract, onRetreat }: { hud: HudSnapshot; cont
               Wave {hud.wave}/{hud.waves} · {hud.foesLeft} left · {'♥'.repeat(Math.max(0, hud.lives))}
             </Text>
           )}
-          {hud.feed.map((line, i) => (
+          {hud.rival ? <RivalTalk rival={hud.rival} onHurry={onHurry} /> : hud.feed.map((line, i) => (
             <Text key={`${i}${line}`} style={[styles.feed, { opacity: 1 - i * 0.3 }]} numberOfLines={1}>
               {line}
             </Text>
           ))}
-          {hud.lock && (
+          {hud.lock && !(hud.rival && hud.rival.foe !== null && hud.lock.name === hud.rival.who) && (
             <View style={styles.lock}>
               <Text style={styles.lockName} numberOfLines={1}>
                 ◆ {hud.lock.name}
@@ -305,6 +331,7 @@ const styles = StyleSheet.create({
   dotOn: { backgroundColor: '#ffe27a' },
   warn: { color: '#ffb27a', fontSize: 14, fontWeight: '900', textAlign: 'center', ...hudTheme.shadow },
   rival: { alignSelf: 'stretch', gap: 3 },
+  rivalTalk: { alignSelf: 'stretch', alignItems: 'center', gap: 4, marginTop: 2 },
   rivalName: { color: '#d9c8ff', fontSize: 12, fontWeight: '900', letterSpacing: 3, textAlign: 'center', ...hudTheme.shadow },
   // Low on the screen, out of the way of the beam and the portal above.
   down: { position: 'absolute', bottom: 22, left: 0, right: 0, alignItems: 'center' },

@@ -1,0 +1,258 @@
+/* Perrin Rook on a contract (act two of the story: what's said, and what it means, is in engine/story.ts).
+
+   Against you: some way into a front they come down out of the storm in front of you, say their piece, and it's a duel in
+   the middle of the war, with the armies giving you room. Beaten, they tell you what they've found, and go; and an army
+   that has lost its mage loses heart.
+
+   Beside you: they're with you from the start of a raid, talk while the field's quiet, follow your special move with
+   something of their own, and can be hurt, but only to one knee.
+
+   The sim runs it (`stepRival`) and the screen shows what `rivalView` says. */
+import { AGAIN, FELL, KNEE, PRACTISED, RISING, type RivalCall } from '../engine/story';
+import { reading, SPEAKER } from './exam';
+import { ARRIVE, type RookMove } from './rook';
+import type { Sim, Unit } from './sim';
+
+export interface Rival {
+  call: RivalCall;
+  rook: Unit | null;
+  /** On their way; coming down; here; beaten, and talking; and gone. (Beside you, they're only ever here.) */
+  stage: 'wait' | 'arrive' | 'here' | 'yield' | 'gone';
+  /** Seconds into that; and that you've been on the field. */
+  t: number;
+  clock: number;
+  line: string | null;
+  lineLeft: number;
+  queue: string[];
+  hint: string;
+  hintLeft: number;
+  /** For the pay slip. */
+  outcome: 'beaten' | 'beside' | 'met' | undefined;
+  /** How things were a step ago. */
+  wave: number;
+  surge: number;
+  away: boolean;
+  /** Seconds left on one knee. */
+  knee: number;
+  /** Lines used up, so none comes twice running. */
+  said: number;
+}
+
+/** What it may ask of the sim. */
+export interface RivalKit {
+  /** Rook, for a side, at a spot. */
+  spawn(team: 0 | 1, x: number, z: number): Unit;
+  remove(u: Unit): void;
+  act(id: string, x: number, z: number, u?: Unit): void;
+  lock(u: Unit): void;
+  put(u: Unit, x: number, z: number): void;
+  /** The armies stand back from a spot. */
+  room(x: number, z: number, r: number): void;
+  feed(text: string): void;
+  /** Their army loses heart: this share of the reserves it came with. */
+  dismay(share: number): number;
+  /** Your side's name for who hired them. */
+  hirer: string;
+}
+
+/** On a front they come once you've been at it this long, or have bled this share of the enemy's reserves. */
+const COME = { time: 24, least: 7, left: 0.8 };
+const FROM = 24;
+/** Beaten at this share of their health. */
+const DONE = 0.08;
+const DISMAY = 0.14;
+const TALK = 2.6;
+const KNEE_TIME = 6;
+const APART = 34;
+/** The armies keep this far from the two of you. */
+const ROOM = 11.5;
+
+export const makeRival = (call: RivalCall): Rival => ({ call, rook: null, stage: 'wait', t: 0, clock: 0, line: null, lineLeft: 0, queue: [], hint: '', hintLeft: 0, outcome: undefined, wave: 1, surge: 0, away: true, knee: 0, said: 0 });
+
+function say(r: Rival, lines: string[]) {
+  r.queue = [...lines];
+  r.line = null;
+  r.lineLeft = 0;
+}
+/** One of these, not the one you had last. */
+const oneOf = (r: Rival, lines: string[]) => [lines[(r.call.seed + r.said++) % lines.length]];
+/** On to the next thing being said (a tap on it). */
+export function hurryRival(r: Rival) {
+  r.lineLeft = Math.min(r.lineLeft, 0.01);
+}
+export function warnRival(r: Rival, move: RookMove) {
+  if (move !== 'vanish') return;
+  r.hint = 'Perrin’s gone. Get out of the ring!';
+  r.hintLeft = 3;
+}
+function to(r: Rival, stage: Rival['stage']) {
+  r.stage = stage;
+  r.t = 0;
+}
+
+export function stepRival(r: Rival, sim: Sim, dt: number, kit: RivalKit) {
+  const { call } = r;
+  const meet = RISING[call.contract];
+  const p = sim.player;
+  const here = p.down === 0 && !p.travel;
+  const b = sim.battle!;
+  r.t += dt;
+  r.hintLeft = Math.max(0, r.hintLeft - dt);
+  if (here) r.clock += dt;
+  if (r.line && (r.lineLeft -= dt) <= 0) r.line = null;
+  // (Not to nobody: it waits till you've landed. Going down, you still hear them.)
+  if (!r.line && r.queue.length && (here || (r.clock > 0 && p.down > 0))) {
+    r.line = r.queue.shift()!;
+    r.lineLeft = reading(r.line);
+  }
+  if (call.side === 'ally') {
+    beside(r, sim, dt, kit, here);
+    return;
+  }
+  const u = r.rook;
+  const m = u?.rook;
+  if (r.stage === 'wait') {
+    if (!here || r.clock < COME.least) return;
+    if (r.clock < COME.time && b.tickets[1] > b.contract.reserves * 7 * COME.left) return;
+    // In front of you, from their side of the field.
+    const x = p.x + Math.sin(p.yaw) * 3;
+    const n = kit.spawn(1, x, p.z - 9);
+    r.rook = n;
+    n.leap = FROM;
+    Object.assign(n.rook!, { role: 'still', grown: call.grown });
+    n.rook!.mark = { x: p.x, z: p.z };
+    kit.act('rook.arrive', n.x, n.z);
+    kit.feed(`${kit.hirer} has hired Perrin Rook!`);
+    r.outcome = 'met';
+    to(r, 'arrive');
+  } else if (r.stage === 'arrive' && u && m) {
+    kit.room(u.x, u.z, ROOM);
+    // (Straight down, in the last of it.)
+    u.leap = r.t < ARRIVE ? FROM * Math.min(1, Math.max(0, (ARRIVE - r.t) / 0.22)) : 0;
+    m.mark = { x: p.x, z: p.z };
+    if (r.t < ARRIVE) return;
+    if (r.said === 0) {
+      say(r, call.again ? oneOf(r, AGAIN.foe.hello) : [...meet.hello, ...(call.grown > 0 ? [PRACTISED] : [])]);
+      r.said ||= 1;
+      if (here) kit.lock(u);
+      return;
+    }
+    // (They let you hear the first of it. The rest they'll say over the spear.)
+    if (r.t < ARRIVE + TALK) return;
+    r.away = false;
+    Object.assign(m, { role: 'duel', move: 'rest', wait: 0.4, t: 0 });
+    to(r, 'here');
+  } else if (r.stage === 'here' && u && m) {
+    if (!here) {
+      // You've gone down. They wait for you, where they are.
+      if (!r.away) {
+        r.away = true;
+        if (p.down > 0) {
+          say(r, oneOf(r, FELL.foe));
+          m.ease = Math.max(0.5, m.ease * 0.85);
+          u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.1);
+        }
+        Object.assign(m, { role: 'still', bolts: [], home: { x: u.x, z: u.z }, mark: { x: p.x, z: p.z } });
+        Object.assign(u, { state: 'move', timer: 0, leap: 0, brace: 0 });
+      }
+      return;
+    }
+    if (r.away) {
+      r.away = false;
+      Object.assign(m, { role: 'duel', move: 'rest', wait: 1.2, t: 0 });
+    }
+    if (Math.hypot(u.x - p.x, u.z - p.z) < 16) kit.room((u.x + p.x) / 2, (u.z + p.z) / 2, ROOM);
+    if (u.hp > u.maxHp * DONE) return;
+    r.outcome = 'beaten';
+    r.hintLeft = 0;
+    u.team = 0;
+    Object.assign(u, { state: 'move', timer: 0, brace: 0, leap: 0, stun: 0, down: 0, burn: 0, slow: 0, frozen: 0 });
+    Object.assign(m, { role: 'still', bolts: [], home: { x: u.x, z: u.z }, mark: { x: p.x, z: p.z } });
+    const lost = kit.dismay(DISMAY);
+    kit.feed(`Perrin Rook is beaten! ${lost} of their reserves lose heart.`);
+    say(r, call.again ? oneOf(r, AGAIN.foe.yield) : meet.yield!);
+    to(r, 'yield');
+  } else if (r.stage === 'yield' && u && m) {
+    m.mark = { x: p.x, z: p.z };
+    kit.room((u.x + p.x) / 2, (u.z + p.z) / 2, ROOM - 2);
+    if (r.line || r.queue.length) return;
+    kit.act('rook.vanish', u.x, u.z, u);
+    to(r, 'gone');
+  } else if (r.stage === 'gone' && u && r.t > 0.2) {
+    kit.remove(u);
+    r.rook = null;
+  }
+}
+
+function beside(r: Rival, sim: Sim, dt: number, kit: RivalKit, here: boolean) {
+  const { call } = r;
+  const meet = RISING[call.contract];
+  const p = sim.player;
+  const b = sim.battle!;
+  if (!r.rook) {
+    r.rook = kit.spawn(0, p.x + 3, p.z - 2);
+    Object.assign(r.rook.rook!, { role: 'fight', move: 'idle', phase: 2, wait: 0.5 });
+    r.outcome = 'beside';
+    to(r, 'here');
+  }
+  const u = r.rook;
+  const m = u.rook!;
+  if (here && r.away) {
+    r.away = false;
+    if (r.said === 0) {
+      r.queue.unshift(...(call.again ? oneOf(r, AGAIN.ally.hello) : meet.hello));
+      r.said ||= 1;
+    }
+  } else if (!here && !r.away) {
+    r.away = true;
+    if (p.down > 0) say(r, oneOf(r, FELL.ally));
+  }
+  // Left behind (or you've been dropped somewhere else): they come to you by the quick way.
+  if (here && p.onGround && m.role === 'fight' && !u.leap && Math.hypot(u.x - p.x, u.z - p.z) > APART) {
+    kit.act('rook.vanish', u.x, u.z);
+    kit.put(u, p.x + Math.cos(p.yaw) * 3, p.z - Math.sin(p.yaw) * 3);
+    kit.act('rook.vanish', u.x, u.z);
+    Object.assign(m, { move: 'rest', wait: 0.3, t: 0 });
+  }
+  // The field's quiet for a moment, and there's something to look at.
+  const next = b.waveTimer > 0 ? b.wave + 1 : b.wave;
+  if (next > r.wave) {
+    r.wave = next;
+    const lines = call.again ? undefined : meet.waves?.[next];
+    if (lines) r.queue.push(...lines);
+  }
+  // Your special move, and then theirs.
+  if (r.surge >= 1 && p.surge < 1 && m.role === 'fight') m.next = 'leap';
+  r.surge = p.surge;
+  // Down, but only to one knee.
+  if (m.role === 'fight' && u.hp <= u.maxHp * 0.03) {
+    r.knee = KNEE_TIME;
+    Object.assign(m, { role: 'still', bolts: [], home: { x: u.x, z: u.z } });
+    // (Spear across them, till they have their breath back.)
+    Object.assign(u, { state: 'move', timer: 0, leap: 0, brace: KNEE_TIME, stun: 0, burn: 0 });
+    if (!r.line && !r.queue.length) say(r, oneOf(r, KNEE));
+  }
+  if (r.knee > 0) {
+    m.mark = { x: p.x, z: p.z };
+    u.hp = Math.min(u.maxHp * 0.7, u.hp + (u.maxHp * 0.7 * dt) / KNEE_TIME);
+    if ((r.knee -= dt) <= 0) {
+      u.brace = 0;
+      Object.assign(m, { role: 'fight', move: 'rest', wait: 0.2, t: 0 });
+    }
+  }
+}
+
+/** What the screen shows of it. */
+export interface RivalView {
+  who: string;
+  color: string;
+  text: string | null;
+  hint: string | null;
+  /** Their health (0 to 1) while it's a duel. */
+  foe: number | null;
+}
+export function rivalView(r: Rival): RivalView | null {
+  const foe = r.call.side === 'foe' && r.rook && (r.stage === 'here' || r.stage === 'arrive') ? Math.max(0, Math.round((r.rook.hp / r.rook.maxHp) * 100) / 100) : null;
+  if (!r.line && foe === null && r.hintLeft <= 0) return null;
+  return { who: SPEAKER.rook.name, color: SPEAKER.rook.color, text: r.line, hint: r.hintLeft > 0 ? r.hint : null, foe };
+}
