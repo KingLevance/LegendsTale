@@ -187,7 +187,7 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'They used to hunt us, all of them, together. The King of Karrow led it, him in the crypt, you’ve met him. I killed him and took his throne, and called it Aurelia.'],
       ['king', 'So I stopped it, and I’ve kept it stopped for three hundred years by keeping them busy with each other.'],
       ['king', 'Every license paid for that, a little bit at a time, so that I’d still be here to go on doing it. You’ve shut that off, and I’ve got about a week.'],
-      ['king', 'There were two of you I might have left it to. I gave the order for you at the gate, and nobody who’s fit for this would be killed as easily as that. You came home. And now the other one’s locked up.'],
+      ['king', 'There were two of you I might have left it to. I gave the order for you at the gate, and nobody who’s fit for this would be killed as easily as that. You came home. And now Selwyn writes to say that the other one’s locked up.'],
       ['king', 'With nobody to do it, they’ll be back to hunting us by the spring. So I’ll have to take it back from the people in those houses, all in one go. I’m so sorry. I did try to think of something else.'],
     ],
     pour: [['king', 'You’re very good. Give me a moment, would you?'], ['king', 'All this light is theirs. That’s every license I ever signed. I do remember the names, if that’s any help to you.']],
@@ -333,7 +333,7 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
       text:
         path === 'uphold'
           ? 'She stood up at the first open meeting and read out everything she’d done, in date order, with an index. It took until supper. She’s asked for a cell with a desk.'
-          : 'She handed in her staff, her seal, and a list of everything she’d done, in date order, with an index. She’s offered to help the court with its filing.',
+          : 'She got as far as the border, and then she came back by herself. She handed in her staff, her seal, and a list of everything she’d done, in date order, with an index. She’s offered to help the court with its filing.',
     },
     { title: 'The advisers', text: path === 'overthrow' ? `${advisers} ${kraneLoom}` : 'All four of them were found out within the week, because Venn had kept copies. Krane and Loom owned up. Vale said it was all a forgery, which it was, but it was his. Perrin read Speaker Rime’s four villages out to the Clans, and nobody’s called her Speaker since.' },
     ...(path === 'uphold'
