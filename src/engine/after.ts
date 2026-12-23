@@ -342,7 +342,7 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
           { title: 'The crown', text: 'Emeric always named the next King of Aurelia himself. This time he wrote down your name. The coronation took four hours, and nobody had warned you about the shoes.' },
           { title: 'The nations', text: 'The Clans have the first chair at the new table, and there’s one for everybody. Drakmoor’s building a wall, because a king with a city full of mages makes them nervous. They send somebody to every meeting, though, and he’s started bringing a cake.' },
         ]
-      : [{ title: 'The nations', text: 'Aurelia hasn’t got a king, so they’re trying out having a meeting instead. In March there was a row about a fence, and both sides came to Magacia for help. What they wanted was a fence. Nobody’s hunted anybody.' }]),
+      : [{ title: 'The nations', text: 'Aurelia hasn’t got a king, so they’re trying out having a meeting instead. There’s one person from every town, and the captain who read that letter out loud at the Sundering, who keeps asking if it’ll be done by harvest. In March there was a row about a fence, and both sides came to Magacia for help. What they wanted was a fence. Nobody’s hunted anybody.' }]),
     { title: 'You', text: `${job ? `${job.later} ` : ''}Your magic’s all your own now, for the first time since you signed for that license.${path === 'uphold' ? ' You’ll get old like everybody else. You found a grey hair on Tuesday, and Perrin laughed for about a minute.' : ' It turns out there was a good deal more of it than you’d thought.'}` },
   ];
   return pages;
