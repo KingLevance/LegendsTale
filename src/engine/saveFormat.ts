@@ -1,6 +1,6 @@
 /* Turning a game into text and back, kept apart from storage so it can be tested. Old or broken saves come back as
    null (a fresh start) rather than crashing the app. When GameState changes shape, bump `version` and migrate here. */
-import { KINGS_SWORD } from './after';
+import { KINGS_SPELL, KINGS_SWORD } from './after';
 import { OUTFITS, SCHOOLS, SPELLS } from './content';
 import { FROM_ROBE } from './outfits';
 import type { GameState, OutfitId } from './types';
@@ -37,8 +37,14 @@ export function deserialize(raw: string | null): GameState | null {
     // (Empty slots from the days of three fixed slots go too: the wheel holds only what's carried.)
     s.hero.loadout.spells = s.hero.loadout.spells.filter((id) => id && SPELLS[id] && !SPELLS[id].archived);
     dress(s.hero as unknown as Robed);
-    // (Whoever saw the end of it before there was a sword to be given has it now.)
-    if (s.hero.story?.ending && !s.hero.staffs.includes(KINGS_SWORD)) s.hero.staffs.push(KINGS_SWORD);
+    // (Whoever saw the end of it before there was a sword to be given, or a scroll with it, has them now.)
+    if (s.hero.story?.ending) {
+      if (!s.hero.staffs.includes(KINGS_SWORD)) s.hero.staffs.push(KINGS_SWORD);
+      if (!s.hero.spells.includes(KINGS_SPELL)) {
+        s.hero.spells.push(KINGS_SPELL);
+        s.hero.loadout.spells.push(KINGS_SPELL);
+      }
+    }
     return s as GameState;
   } catch {
     return null;

@@ -1,7 +1,7 @@
 /* Act five, on both roads: what Venn asks, the job or the war you pick, and Emeric Lorne at the end of it, played by the
    bot, with each way it can end. */
 import { describe, expect, it } from '@jest/globals';
-import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, KING, KINGS_SWORD, LORNE, PICKING, SUMMONS } from '../../engine/after';
+import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, KING, KINGS_SPELL, KINGS_SWORD, LORNE, PICKING, SUMMONS } from '../../engine/after';
 import { MEMORIES } from '../../engine/mind';
 import { HEIR, SUSPECTS } from '../../engine/heir';
 import { CONTRACT_BY_ID } from '../../engine/content';
@@ -64,7 +64,14 @@ describe('act five', () => {
     const after = won(s, KING[path], { rival: 'beaten', ending });
     expect(after.lastPayout).toMatchObject({ ended: ending });
     expect(after.hero.staffs.filter((w) => w === KINGS_SWORD)).toHaveLength(1);
-    expect(deserialize(serialize({ ...after, hero: { ...after.hero, staffs: ['wand'] } }))!.hero.staffs).toContain(KINGS_SWORD);
+    expect(after.hero.spells.filter((w) => w === KINGS_SPELL)).toHaveLength(1);
+    const old = deserialize(serialize({ ...after, hero: { ...after.hero, staffs: ['wand'], spells: ['spark'], loadout: { ...after.hero.loadout, spells: ['spark'] } } }))!.hero;
+    expect(old.staffs).toContain(KINGS_SWORD);
+    expect(old.spells).toEqual(['spark', KINGS_SPELL]);
+    expect(old.loadout.spells).toEqual(['spark', KINGS_SPELL]);
+    // (Nobody else can teach it, whatever you've got.)
+    const rich = { ...after, hero: { ...after.hero, gold: 1e6, level: 50, spells: ['spark' as const] } };
+    expect(reduce(rich, { type: 'buySpell', id: KINGS_SPELL })).toBe(rich);
     expect(after.hero.gold).toBeGreaterThanOrEqual(s.hero.gold + ENDED_GOLD);
     expect(battleStats(after.hero).power).toBeGreaterThan(battleStats(s.hero).power);
     expect(storyGoal(after.hero)).toBeNull();

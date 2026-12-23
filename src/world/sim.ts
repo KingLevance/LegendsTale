@@ -48,7 +48,9 @@ import './spells';
 import './spells2';
 import './spells3';
 import './spells4';
+import { BLOODS, RED, rollBlood } from './blood';
 import './spells5';
+import './spells6';
 import { BALL, BALL_DRAIN, BALL_UP, endLattice, isShut, Lattice, latticeUp, makeScreen, PLATE_OUT, raiseLattice, Screen, screenUp, stepLattice, strikeScreen, takeBlow, turnScreen } from './lattice';
 
 const GRAVITY = 24;
@@ -2522,6 +2524,8 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
     const near = sim.units.filter((u) => living(u) && u !== target && Math.hypot(u.x - target.x, u.z - target.z) < 12).sort((a, b) => Math.hypot(a.x - target.x, a.z - target.z) - Math.hypot(b.x - target.x, b.z - target.z));
     targets = [target, ...near.slice(0, 3)];
   }
+  if (spell.blood) p.hp = Math.max(Math.min(p.hp, 1), p.hp - stats.maxHp * spell.blood);
+  if (spell.id === 'blooddraw') return startAct(sim, spell.id, spell.element, { ...at, yaw, pow, count: BLOODS.indexOf(rollBlood(sim.random)), targets, color: RED, core: '#ffd0d4' });
   return startAct(sim, spell.id, spell.element, { ...at, yaw, pow, rad: spell.radius, count: spell.jumps, targets });
 }
 

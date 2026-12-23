@@ -8,7 +8,7 @@
 
    This is only what's said, and who by. What it does to your story is in story.ts and game.ts. */
 import type { Clue, Path, Said } from './story';
-import type { StaffId } from './types';
+import type { SpellId, StaffId } from './types';
 
 export type Ending = 'finish' | 'spare' | 'sit' | 'open';
 export const ENDINGS: Record<Path, [Ending, Ending]> = { overthrow: ['finish', 'spare'], uphold: ['sit', 'open'] };
@@ -19,6 +19,8 @@ export const isKing = (id: string) => id === KING.overthrow || id === KING.uphol
 export const ENDED_GOLD = 5000;
 /** And what he carried, which is yours, whichever way it ends. */
 export const KINGS_SWORD: StaffId = 'ninecrown';
+/** And the scroll that's round the handle of it. */
+export const KINGS_SPELL: SpellId = 'blooddraw';
 export const WHOLE = { power: 0.1, mana: 40 };
 
 export interface Job {
@@ -217,6 +219,7 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'Yes. It was only ever a little bit each, you see. That’s what I used to say to myself. It’s a dreadful thing to be able to say.'],
       'He only looks about thirty. I really thought I’d feel better than this.',
       ['king', 'You’d better have the sword. We gave one to every king there was, to keep them busy, and I kept the best one for myself. It’s got nine names on it, and none of them’s mine.'],
+      ['king', 'There’s a scroll round the handle. That’s the blood one, how I wrote it out at the very beginning, when it only took from whoever was casting it. I ought to have left it like that.'],
       ['king', 'There’s still some magic left in me. You can take it now, and that’ll be that. Or you can leave it to run out by itself, which I’d think would be about a winter. It’s up to you.'],
     ],
   },
@@ -267,6 +270,7 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'There are three of you. I only ever had me, and I thought that was the kind way to do it. I expect that’s where it went wrong.'],
       ['king', 'It goes to whoever sits down next, and so does the crown. It’s all in the founding charter. I’ve brought it with me, and a pen.'],
       ['king', 'And do have the sword. We gave one to every king there was, to keep them busy, and I kept the best one for myself. It’s got nine names on it, and none of them’s mine.'],
+      ['king', 'There’s a scroll round the handle. That’s the blood one, how I wrote it out at the very beginning, when it only took from whoever was casting it. I ought to have left it like that.'],
       ['king', 'I don’t think I’ve got to do it any more, have I? I’d like to go now, if nobody needs me. I’m not frightened at all. How funny.'],
     ],
     after: [

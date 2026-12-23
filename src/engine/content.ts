@@ -129,7 +129,15 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   stormdrake: spell({ id: 'stormdrake', name: 'Skyfang Drake', description: 'A blow throws them back and chains of lightning lock each of them in the air; a ball of storm gathers overhead, and its lightning becomes two drakes that dive.', element: 'storm', kind: 'blast', potency: 6.8, mana: 72, cooldown: 26, radius: 16, jumps: 0, price: 4600, rank: 4 }),
   abyssorbs: spell({ id: 'abyssorbs', name: 'Abyss Orbs', description: 'Black orbs strike, a ridge of black rock runs at them, and lightning from your staff closes on one point and cracks the ground open.', element: 'storm', kind: 'blast', potency: 5.2, mana: 52, cooldown: 16, radius: 10, jumps: 0, price: 3200, rank: 3, archived: true }),
   heavenbreak: spell({ id: 'heavenbreak', name: 'Heavenbreak', description: 'A sigil under a red moon, lightning from blade and sky, and a sigil brought down out of the sky that floods the world red.', element: 'shadow', kind: 'blast', potency: 7, mana: 80, cooldown: 26, radius: 18, jumps: 0, price: 5000, rank: 4, sky: true }),
+  // Emeric Lorne's own school, which he never taught to anybody (its eight are in world/spells6.ts).
+  blooddraw: spell({ id: 'blooddraw', name: 'Blood Draw', description: 'Open your hand and see which kind of blood comes up. Each of the eight is a different spell, they come up as often as they do in people, and the rarer it is the worse it is for them. It costs a little of yours.', element: 'shadow', kind: 'blast', potency: 1, mana: 0, blood: 0.07, cooldown: 13, radius: 0, jumps: 0, price: 0, rank: 4, secret: true }),
 };
+/** What a spell does and what it costs, in a few words, for a mage of this much power. */
+export function spellWords(s: SpellDef, power: number): { school: string; what: string; cost: string } {
+  const amount = Math.round(s.potency * power);
+  const what = s.id === 'blooddraw' ? 'one of eight spells' : s.kind === 'heal' ? `heals ${amount}` : s.id === 'latticeward' ? `each plate takes ${amount}` : s.kind === 'ward' ? `absorbs ${amount}` : s.id === 'rampart' ? `seven stones, ${Math.round(amount * 0.8)} each` : s.kind === 'raise' ? `${Math.round(amount * 5)} health, ${Math.round(amount * 0.3)} a blow` : `${amount} damage`;
+  return { school: s.id === 'blooddraw' ? 'blood (shadow)' : s.element, what, cost: s.blood ? `${Math.round(s.blood * 100)}% of your health` : `${s.mana} mana` };
+}
 
 export const STAFFS: Record<StaffId, StaffDef> = {
   wand: { id: 'wand', name: 'Apprentice Wand', description: 'Standard issue. Everyone starts somewhere.', kind: 'staff', element: 'arcane', power: 10, rate: 0.45, price: 0, rank: 0, special: 'beginnersluck' },

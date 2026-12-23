@@ -319,7 +319,7 @@ export const vennSays = (hero: Hero) => {
 export const SALLOW = ['Shut the door a minute, would you? I’ve had this under the counter for thirty years.', 'I used to do rubbings, down in the old crypt. This one’s of the last carving. I did it the week before somebody took a chisel to it.', 'I’m not brave, I’m afraid. I just kept it. You take it. And have this too, you may need it more than I do.'];
 /** The scroll that comes with it: the best of his that you don't know. */
 export function sallowScroll(hero: Hero): SpellId | null {
-  const left = Object.values(SPELLS).filter((s) => s.element === 'shadow' && !s.archived && !hero.spells.includes(s.id));
+  const left = Object.values(SPELLS).filter((s) => s.element === 'shadow' && !s.archived && !s.secret && !hero.spells.includes(s.id));
   return left.sort((a, b) => b.price - a.price)[0]?.id ?? null;
 }
 export const sallowWaiting = (hero: Hero) => !!storyOf(hero).revealed && !storyOf(hero).rubbing;

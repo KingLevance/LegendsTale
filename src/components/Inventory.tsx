@@ -4,7 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DYES, ELEMENT_COLOR, FREE_GEAR, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
+import { DYES, ELEMENT_COLOR, FREE_GEAR, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
 import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf } from '../engine/game';
 import { questFor, STORIED } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
@@ -252,9 +252,9 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
               .filter((s) => hero.spells.includes(s.id) && !s.archived)
               .map((s) => {
                 const slot = loadout.spells.indexOf(s.id);
-                const amount = Math.round(s.potency * power);
+                const words = spellWords(s, power);
                 return (
-                  <Item key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={`${s.element === element ? '✦ ' : ''}${s.element} · ${s.kind === 'heal' ? `heals ${amount}` : s.id === 'latticeward' ? `each plate takes ${amount}` : s.kind === 'ward' ? `absorbs ${amount}` : s.id === 'rampart' ? `seven stones, ${Math.round(amount * 0.8)} each` : s.kind === 'raise' ? `${Math.round(amount * 5)} health, ${Math.round(amount * 0.3)} a blow` : `${amount} damage`} · ${s.mana} mana · ${s.cooldown}s`} active={slot >= 0}>
+                  <Item key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={`${s.element === element ? '✦ ' : ''}${words.school} · ${words.what} · ${words.cost} · ${s.cooldown}s`} active={slot >= 0}>
                     <View style={styles.slots}>
                       <Pressable onPress={() => carry(s.id)} style={[styles.slot, slot >= 0 && { backgroundColor: ELEMENT_COLOR[s.element], borderColor: '#fff' }]} accessibilityRole="button" accessibilityLabel={`${slot >= 0 ? 'Put away' : 'Carry'} ${s.name}`}>
                         <Text style={[styles.slotText, slot >= 0 && { color: '#1a1530' }]}>{slot >= 0 ? `${slot + 1}` : '+'}</Text>

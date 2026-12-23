@@ -3,13 +3,14 @@ import { SPELLS } from '../../engine/content';
 import { battleStats } from '../../engine/game';
 import type { Loadout, SpellId } from '../../engine/types';
 import { actDef, cutDef } from '../cutaway';
+import { type Blood, BLOODS } from '../blood';
 import { makeInput } from '../input';
 import { makeBattleSim, Sim, step } from '../sim';
 
 const ALL = Object.keys(SPELLS) as SpellId[];
 /** The second book (spells2.ts): everything after the first fifteen. */
 const BOOK2 = ALL.slice(15, 47);
-const BOOK3 = ALL.slice(47).filter((id) => SPELLS[id].kind !== 'raise' && id !== 'latticeward');
+const BOOK3 = ALL.slice(47).filter((id) => SPELLS[id].kind !== 'raise' && id !== 'latticeward' && !SPELLS[id].secret);
 const knows = (id: SpellId): Loadout => ({ staff: 'wand', outfit: 'wizard', spells: [id, 'frostnova', 'spark'] });
 const stats = battleStats({ level: 1, loadout: knows('firebolt') });
 
@@ -91,6 +92,48 @@ describe('the spells', () => {
     cast(sim, 'bulwark', 0.5);
     expect(sim.player.shield).toBeGreaterThan(0);
     expect(taken(foes)).toBeGreaterThan(0);
+  });
+
+  // (Each of the eight, when it's what comes up: what the one it was meant for takes, in shares of your power.)
+  it.each<[Blood, number, number]>([['O+', 2, 7], ['A+', 3, 5], ['B+', 2.5, 9], ['O−', 0, 0], ['A−', 5, 11], ['AB+', 9, 14], ['B−', 10, 13], ['AB−', 23, 25]])('Blood Draw, %s', (type, least, most) => {
+    const { sim, foes } = knot(9);
+    let up = false;
+    sim.player.hp = stats.maxHp;
+    sim.player.safe = 99;
+    let low = stats.maxHp;
+    let shield = 0;
+    cast(sim, 'blooddraw', 7, () => {
+      const a = sim.acts?.find((o) => o.id === 'blooddraw');
+      if (a && !up) {
+        a.c.count = BLOODS.indexOf(type);
+        a.c.dur = 1e3;
+        up = true;
+      }
+      if (a && a.c.t > 6) a.c.dur = 0;
+      low = Math.min(low, sim.player.hp);
+      shield = Math.max(shield, sim.player.shield);
+    });
+    expect(up).toBe(true);
+    // (It has its price.)
+    expect(low).toBeLessThan(stats.maxHp * 0.95);
+    const hurt = (1e5 - foes[0].hp) / stats.power;
+    expect(hurt).toBeGreaterThanOrEqual(least);
+    expect(hurt).toBeLessThanOrEqual(most);
+    if (type === 'O−') expect(shield).toBeGreaterThan(0);
+    if (type === 'O−' || type === 'AB+') expect(sim.player.hp).toBeGreaterThan(low);
+  });
+
+  it('Blood Draw is over when it is over, and never takes the last of your health', () => {
+    for (let seed = 0; seed < 6; seed++) {
+      const { sim } = knot(9);
+      let s = seed * 0.17;
+      sim.random = () => (s = (s + 0.37) % 1);
+      sim.player.hp = 2;
+      sim.player.safe = 99;
+      cast(sim, 'blooddraw', 6);
+      expect(sim.player.hp).toBeGreaterThanOrEqual(1);
+      expect(sim.acts?.length ?? 0).toBe(0);
+    }
   });
 
   it('Grasping Dark gives you back some of what it takes', () => {

@@ -54,7 +54,7 @@ const who = () => st.c.victims[0]?.u;
 const king = () => st.sim.battle?.king;
 
 /** A splash of it, up off the ground. */
-function splash(x: number, z: number, size: number, tall: number) {
+export function splash(x: number, z: number, size: number, tall: number) {
   const y = ground(x, z);
   floor('burst', x, z, size * 2.2, 0.45, { grow: 1.2, color: RED });
   card({ tile: 'column', x, y, z, size, tall, life: 0.42, face: 'stand', hot: 0.5, color: RED });
@@ -244,7 +244,7 @@ defineAct('blood.thirst', 5.4, () => {
     if (q < k) prop(6 + i, 'orb', ...at(q), 0.2 + 0.12 * q, 1, RED);
   }
   prop(12, 'circle', u.x, ground(u.x, u.z) + 0.1, u.z, 15, 0.35, RED);
-  beats(0.7, 5, 1.6, () => sound('drum', p.x, p.z, 50, 0.8));
+  beats(0.7, 5, 7, () => sound('drum', p.x, p.z, 50, 0.8));
 });
 
 /** B−: round and round, and in; and then it goes off. */
@@ -300,8 +300,8 @@ defineAct('blood.last', BT.last + 1.6, () => {
     // The one place.
     prop(2, 'circle', lx, ly + 0.16, lz, LIGHT_WIDE, 1, '#fff6e0');
     prop(3, 'veil', lx, ly, lz, LIGHT_WIDE, 1, '#fff6e0').h = 7 + Math.sin(st.t * 5) * 0.5;
-    beats(0.2, T, 2.2, () => sound('drum', st.p.x, st.p.z, 60, 1));
-    beats(0, T, 18, (i) => {
+    beats(0.2, T, 8, () => sound('drum', st.p.x, st.p.z, 60, 1));
+    beats(0, T, 60, (i) => {
       const a = i * 2.4;
       const far = rnd(i) * k.r;
       const px = k.x + Math.sin(a) * far;

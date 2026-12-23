@@ -15,6 +15,7 @@ import type { Action, Element, GameState, Loadout, SpellId } from '../engine/typ
 import type { Station } from './arena';
 import { CHARGE_FULL } from './arms2';
 import { BLOODS, LOT, type Blood } from './blood';
+import { DRAW } from './spells6';
 import { examView, hurry, type ExamView } from './exam';
 import { hurryRival, rivalView, type RivalView } from './rival';
 import { clampCamera, makeInput } from './input';
@@ -33,6 +34,9 @@ export function togglePerf() {
   perfShown = !perfShown;
 }
 export const perfOn = () => perfShown;
+
+/** Which of the eight is going by, so far through the roll (0 to 1). */
+const passing = (k: number): Blood => BLOODS[Math.floor(16 * (1 - (1 - Math.min(1, k)) ** 2)) % 8];
 
 export interface HudSnapshot {
   /** In Magacia's training yard. */
@@ -100,6 +104,8 @@ export interface HudSnapshot {
   clash: number | null;
   /** What's coming up in Emeric's hand, or has (see blood.ts). */
   lot: { type: Blood; up: boolean } | null;
+  /** The same, in yours. */
+  drawn: { type: Blood; up: boolean } | null;
   /** The King's beaten, and what happens next is up to you. */
   choosing: Path | null;
   /** It's gone dark, for a moment (see stalk.ts). */
@@ -601,7 +607,8 @@ export class WorldRuntime {
       siege: ((s) => (b?.king ? { label: kingLabel(b.king), reading: false } : b?.cause ? { label: causeLabel(b.cause), reading: false } : b?.stalk ? { label: stalkLabel(b.stalk), reading: false } : s?.turned || (s && !b?.result) ? { label: siegeLabel(s, foes()), reading: s.stage === 'reading' && !s.read } : b?.sunder ? { label: sunderLabel(b.sunder, foes()), reading: false } : null))(b?.siege),
       clash: ((c) => (c && c.won === null ? Math.round(c.k * 50) / 50 : null))(b?.sunder?.clash ?? b?.king?.clash),
       // (It goes by slower and slower, till it stops.)
-      lot: ((l) => (l ? { up: l.up, type: l.up ? l.type : BLOODS[Math.floor(16 * (1 - (1 - Math.min(1, l.t / LOT)) ** 2)) % 8] } : null))(b?.king?.lot),
+      lot: ((l) => (l ? { up: l.up, type: l.up ? l.type : passing(l.t / LOT) } : null))(b?.king?.lot),
+      drawn: ((a) => (a && a.c.t < DRAW + 2 ? { up: a.c.t >= DRAW, type: a.c.t >= DRAW ? BLOODS[a.c.count ?? 0] : passing(a.c.t / DRAW) } : null))(this.sim.acts?.find((a) => a.id === 'blooddraw')),
       dark: !!b?.stalk?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
       sneaking: !!b?.stalk || b?.king?.stage === 'mind',
       unarmed: !!b?.stalk || (b?.king?.stage === 'mind' && !b.king.mind!.armed),

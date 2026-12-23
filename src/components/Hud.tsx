@@ -91,6 +91,7 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, school
           </Text>
         )}
       </View>
+      {hud.drawn && <MyDraw lot={hud.drawn} />}
     </Frame>
   );
 }
@@ -188,6 +189,15 @@ function BloodDrop({ lot }: { lot: NonNullable<HudSnapshot['lot']> }) {
           <Text style={styles.lotOdds}>{odds} in 100</Text>
         </View>
       )}
+    </View>
+  );
+}
+
+/** What's come up in your own hand: down at your feet, out of the way of his. */
+function MyDraw({ lot }: { lot: NonNullable<HudSnapshot['drawn']> }) {
+  return (
+    <View pointerEvents="none" style={styles.drawn}>
+      <BloodDrop lot={lot} />
     </View>
   );
 }
@@ -326,6 +336,7 @@ export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnaps
           </View>}
         </View>
       </View>
+      {hud.drawn && <MyDraw lot={hud.drawn} />}
       {hud.down > 0 && !hud.over && (
         <View pointerEvents="none" style={styles.down}>
           <Text style={styles.downTitle}>The portal has you!</Text>
@@ -381,6 +392,7 @@ const styles = StyleSheet.create({
   warn: { color: '#ffb27a', fontSize: 14, fontWeight: '900', textAlign: 'center', ...hudTheme.shadow },
   rival: { alignSelf: 'stretch', gap: 3 },
   rivalTalk: { alignSelf: 'stretch', alignItems: 'center', gap: 4, marginTop: 2 },
+  drawn: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center' },
   lot: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 50, marginTop: 4 },
   // (A square with one sharp corner, stood on its end.)
   drop: { width: 38, height: 38, borderRadius: 19, borderTopLeftRadius: 2, borderWidth: 2, borderColor: '#ffffff', backgroundColor: '#fff4f4', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '45deg' }] },

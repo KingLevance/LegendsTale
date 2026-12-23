@@ -15,7 +15,9 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   // The fourth (spells4.ts).
   | 'rampart' | 'dawnsentinel'
   // The shield of hexagons (lattice.ts, spells5.ts).
-  | 'latticeward';
+  | 'latticeward'
+  // Emeric Lorne's own (spells6.ts).
+  | 'blooddraw';
 
 /** What the mage wears: how they look, and what it does for them (see outfits.ts). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin';
@@ -63,6 +65,10 @@ export interface SpellDef {
   rank: number;
   /** Taken out of the game for now: not sold, not found, not carried into battle (kept to be reworked). */
   archived?: boolean;
+  /** Taught by nobody, and in nobody's spoils: it has to be given to you. */
+  secret?: boolean;
+  /** What it costs you in health: a share of all you could have. (It never takes the last of it.) */
+  blood?: number;
 }
 
 export interface StaffDef {

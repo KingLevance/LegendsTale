@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CAUSES, CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, HUNTS, KINGS, LANTERNS, NATIONS, OUTFITS, RANKS, SPELLS, STAFFS, STIPEND } from '../engine/content';
+import { CAUSES, CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, HUNTS, KINGS, LANTERNS, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, UNDER, WHOLE } from '../engine/after';
 import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
@@ -84,11 +84,10 @@ function Row({ icon, name, detail, description, children, active }: { icon: stri
 
 
 function spellDetail(s: SpellDef, power: number, weapon: string): string {
-  const amount = Math.round(s.potency * power);
-  const what = s.kind === 'heal' ? `Heals ${amount}` : s.id === 'latticeward' ? `Each plate takes ${amount}` : s.kind === 'ward' ? `Absorbs ${amount}` : s.id === 'rampart' ? `Seven stones, ${Math.round(amount * 0.8)} each` : s.kind === 'raise' ? `${Math.round(amount * 5)} health, ${Math.round(amount * 0.3)} a blow` : `${amount} damage`;
+  const { school, what, cost } = spellWords(s, power);
   const extra = s.kind === 'chain' ? ` · leaps ×${s.jumps}` : s.radius > 0 ? ` · ${s.radius}m burst` : '';
   // (A spell of your weapon's own element is marked: carrying it raises the weapon's resonance.)
-  return `${s.element === weapon ? '✦ ' : ''}${s.element} · ${what}${extra} · ${s.mana} mana · ${s.cooldown}s`;
+  return `${s.element === weapon ? '✦ ' : ''}${school} · ${what[0].toUpperCase()}${what.slice(1)}${extra} · ${cost} · ${s.cooldown}s`;
 }
 
 export function StationPanel({ station, state, dispatch, onClose, onAccept, onExam }: { station: Station; state: GameState; dispatch: (a: Action) => void; onClose: () => void; onAccept: (c: ContractDef, other?: boolean) => void; onExam: () => void }) {
@@ -169,7 +168,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “${lines[hero.spells.length % lines.length]}”`} right={gold} onClose={onClose}>
         {asks}
         <Text style={styles.muted}>{resonanceNote(hero)}</Text>
-        {Object.values(SPELLS).filter((s) => !s.archived && s.element === station.school).sort((a, b) => a.rank - b.rank || a.price - b.price).map((s) => {
+        {Object.values(SPELLS).filter((s) => !s.archived && !s.secret && s.element === station.school).sort((a, b) => a.rank - b.rank || a.price - b.price).map((s) => {
           const owned = hero.spells.includes(s.id);
           const slot = hero.loadout.spells.indexOf(s.id);
           return (
@@ -754,7 +753,7 @@ export function PayoutPanel({ hero, payout, onDone }: { hero: Hero; payout: Payo
               )}
               {payout.ended && (
                 <Text style={styles.noteText}>
-                  And {num(ENDED_GOLD)} gold, and the Sword of Nine Kings. {payout.ended === 'sit' ? 'Everybody’s magic is yours now' : 'Your magic’s all your own now'}: {Math.round(WHOLE.power * 100)}% more power, and {WHOLE.mana} more mana.
+                  And {num(ENDED_GOLD)} gold, the Sword of Nine Kings, and the scroll that was with it: you’ve learned Blood Draw. {payout.ended === 'sit' ? 'Everybody’s magic is yours now' : 'Your magic’s all your own now'}: {Math.round(WHOLE.power * 100)}% more power, and {WHOLE.mana} more mana.
                 </Text>
               )}
             </View>
