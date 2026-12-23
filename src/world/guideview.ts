@@ -49,8 +49,8 @@ const OUTLINE: P[] = [[0, 1], [1, 0.42], [0.52, 0.42], [0.7, -0.95], [-0.7, -0.9
 const THICK = 0.2;
 /** How far it lies back; and where it is on the screen, and how big (both in halves of the screen's height). */
 const LEAN = 0.86;
-const LOW = -0.66;
-const SIZE = 0.2;
+const LOW = -0.75;
+const SIZE = 0.115;
 /** (In front of everything, whatever's about: it's drawn last, and over the top.) */
 const OFF = 2;
 const ink = (color: string) => new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide });
@@ -132,7 +132,7 @@ export class Guide {
       m.position.set(x, -0.5, 0);
       x += (WIDE[c] ?? 0.6) + gap;
     });
-    this.words.scale.setScalar(Math.min(0.46, 0.92 / wide));
+    this.words.scale.setScalar(Math.min(0.54, 1 / wide));
   }
 
   dispose() {
