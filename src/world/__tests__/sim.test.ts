@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { battleStats, newGame } from '../../engine/game';
 import { ELEMENTS } from '../../engine/schools';
 import type { Loadout } from '../../engine/types';
-import type { Obstacle } from '../arena';
+import { keepInHub, type Obstacle } from '../arena';
 import { makeInput } from '../input';
 import { aimTarget, tactics, LANES, BEAM_GATE, BEAM_TIME, depart, deploy, dig, fallCost, lockedUnit, makeBattleSim, makeHubSim, makeSchoolSim, PULL_TIME, setLock, Sim, SimEvent, step, Unit } from '../sim';
 
@@ -49,6 +49,32 @@ describe('Magacia', () => {
       for (let i = 0; i < 80; i++) step(sim, Object.assign(makeInput(), { moveX: 1 }), stats, loadout, 0.05);
       expect(Math.hypot(sim.player.x, sim.player.z)).toBeLessThan(15);
     }
+  });
+  it('is walled by what stands in it, not by a line in front of it', () => {
+    const sim = makeHubSim(stats);
+    const p = sim.player;
+    const solid = (x: number, z: number) => sim.arena.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.6);
+    // Everywhere you can get to on foot from the fountain, a stride at a time.
+    const at = (x: number, z: number) => `${x},${z}`;
+    const seen = new Set<string>([at(0, 8)]);
+    for (const list = [[0, 8]]; list.length; ) {
+      const [x, z] = list.pop()!;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const [u, v] = [x + a, z + b];
+        const q = keepInHub(sim.arena, u, v, 2);
+        if (seen.has(at(u, v)) || solid(u, v) || Math.hypot(q.x - u, q.z - v) > 1e-6) continue;
+        seen.add(at(u, v));
+        list.push([u, v]);
+      }
+    }
+    // Up to the arch from either side of it, round behind it, behind the schools, and out to the yard.
+    for (const [x, z] of [[-8, 40], [8, 40], [-9, 46], [9, 46], [0, 76], [-12, -46], [46, 12], [-34, 34]]) expect([x, z, seen.has(at(x, z))]).toEqual([x, z, true]);
+    // But not off up the terraces, nor round the outside of the yard's rails.
+    for (const [x, z] of [[-23, 70], [23, 70], [0, 99], [58, 0], [-42, 42]]) expect([x, z, seen.has(at(x, z))]).toEqual([x, z, false]);
+    // And your own two feet agree.
+    Object.assign(p, { x: -9, z: 33 });
+    run(sim, Object.assign(makeInput(), { moveY: -1 }), 3);
+    expect(p.z).toBeGreaterThan(44);
   });
   it('lets you walk up to a station and talk', () => {
     const sim = makeHubSim(stats);

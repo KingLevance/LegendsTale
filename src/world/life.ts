@@ -7,7 +7,7 @@ import { rng } from '../engine/rng';
 import type { Arena, Obstacle } from './arena';
 import { paint } from './art';
 import { modelNow } from './models';
-import { grownBy } from './places';
+import { grownBy, PLAZA } from './places';
 import type { Creature } from './places';
 import { coverNear, type Sim } from './sim';
 import type { Particles } from './vfx';
@@ -207,7 +207,7 @@ export class Life {
     for (const a of AIRS[arena.contract ?? ''] ?? []) this.group.add(air(a, this.uniforms.floor, this.uniforms.clock, this.uniforms.scale, r));
     const life = arena.place?.life ?? {};
     // (In Magacia they keep to where people are.)
-    const [wx, wz] = arena.walk ? [arena.walk * 1.4, arena.walk * 1.4] : [arena.halfX * 2 - 16, arena.halfZ * 2 - 30];
+    const [wx, wz] = arena.walk ? [PLAZA.roam * 1.4, PLAZA.roam * 1.4] : [arena.halfX * 2 - 16, arena.halfZ * 2 - 30];
     const spot = (near?: { x: number; z: number }, wide = 8) => {
       for (let t = 0; t < 40; t++) {
         const x = near ? near.x + (r() - 0.5) * wide * 2 : (r() - 0.5) * wx;

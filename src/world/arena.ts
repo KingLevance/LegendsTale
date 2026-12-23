@@ -151,8 +151,8 @@ export interface Arena {
 /** Where the portal stands beside the contract board, in the board's own frame (art.ts builds it there). */
 export const PORTAL_AT = { x: 5.2, y: 2.1, z: 1.2 };
 
-/** Half the width of the lane out to the yard. */
-const HUB_LANE = 3.2;
+/** Half the width of the way out to the yard: as far as its rails to either side. */
+const HUB_LANE = 6.6;
 
 /** Where something may stand in Magacia: in the plaza, down the lane, or in the yard (`m` in from their edges). */
 export function keepInHub(a: Arena, x: number, z: number, m: number): { x: number; z: number } {
@@ -194,6 +194,19 @@ const squareOf = (): [Obstacle, Obstacle] => [
   { kind: 'board', x: 0, z: -36, r: 3, h: 4, rot: 0, s: 1, color: '#e9c46a' },
 ];
 
+/** The corners of the schools and the shops (each is one round of ground where it stands, and most of them are square),
+    and what's set down beside them that's too big to walk through: x, z, and how far round. */
+const CORNERS: [number, number, number][] = [
+  [19.3, -41.7, 4], [23.2, -43.4, 3.2], [26.2, -36.4, 4], // the forge
+  [41.6, -3.2, 2.9], [41.6, 3.2, 2.9], [48.2, -3.2, 2.9], [48.2, 3.2, 2.9], // the armourer's
+  [43.7, 24, 4.4], // the mine
+  [18.9, 36.3, 2.6], [24.1, 34.2, 2.6], [27.2, 41.2, 2.9], [23.2, 44.3, 2.7], // the crypt
+  [-26.9, 37.1, 2.9], [-20.8, 43.8, 2.7], [-27.7, 30.5, 1.1], [-12.7, 38.8, 1.1], // the hall of light, and its columns
+  [-39.9, 18.3, 3.8], [-37, 25, 4], // the windmill
+  [-42.9, -25.9, 4.2], [-43.3, -19.2, 3.6], // the ice
+  [-47.5, 0.2, 3.2], // the market
+];
+
 /** Magacia: the plaza, with the guild's board and portal under the castle, the eight schools and the two shops round it,
     and the training yard out through the arch. (`rook`: Perrin Rook's in town, by the fountain; `from`: you've just come
     out of that school.) */
@@ -217,7 +230,9 @@ export function makeHub(rook = false, from?: Element): Arena {
     delete o.burns;
   }
   const [fountain, board] = squareOf();
-  const obstacles: Obstacle[] = [fountain, board, ...land.obstacles];
+  const big = land.obstacles.filter((o) => o.r > 3 && !o.of);
+  const corners = CORNERS.map(([x, z, r]): Obstacle => ({ kind: 'part', x, z, r, h: 5, rot: 0, s: 1, of: big.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b)) }));
+  const obstacles: Obstacle[] = [fountain, board, ...land.obstacles, ...corners];
   const portal = { x: board.x + PORTAL_AT.x, y: land.heightAt(board.x, board.z) + PORTAL_AT.y, z: board.z + PORTAL_AT.z, yaw: 0 };
   const door = HALLS.find((q) => q.school && q.school === from);
   const [x, z] = door ? atHour(door.at, PLAZA.door - 2.5) : [0, 7.8];

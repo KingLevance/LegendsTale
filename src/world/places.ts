@@ -335,8 +335,10 @@ class Plan {
 }
 
 /** Magacia's plaza is laid out like a clock: twelve places round it, the Concord's at the top, and the way out to the
-    training yard at the bottom. All in metres: how far out you can walk, where the doors are, and the buildings. */
-export const PLAZA = { walk: 38, door: 35.4, front: 44, yard: 76, yardR: 20 };
+    training yard at the bottom. All in metres: how far out you can walk (round behind the schools, to where the ground
+    starts up to the town: it's what's standing there that stops you, not a line drawn in front of it), how far the
+    animals do, where the doors are, and the buildings. */
+export const PLAZA = { walk: 54, roam: 38, door: 35.4, front: 44, yard: 76, yardR: 20 };
 /** What stands at each: a school (its building, how large, what it's painted as), or a shop. */
 export const HALLS: { at: number; school?: Element; m: string; s: number; dye: string; coat?: Coat; back?: number }[] = [
   { at: 1, school: 'fire', m: 'smithy', s: 1.12, dye: '#e2502c' },
