@@ -1,13 +1,12 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import * as THREE from 'three';
-
-// (A module Jest can't read as it comes; joining parts isn't what's being looked at here, so each is kept by itself.)
-jest.mock('three/addons/utils/BufferGeometryUtils.js', () => ({ mergeGeometries: (list: unknown[]) => list[0] }), { virtual: true });
-
 import { battleStats, newGame } from '../../engine/game';
 import { HUNTS } from '../../engine/quests';
 import { Crowd, freeze, sideOf, stockOf } from '../crowd';
 import { makeBattleSim, makeHubSim, makeSchoolSim } from '../sim';
+
+// (A module Jest can't read as it comes; joining parts isn't what's being looked at here, so each is kept by itself.)
+jest.mock('three/addons/utils/BufferGeometryUtils.js', () => ({ mergeGeometries: (list: unknown[]) => list[0] }), { virtual: true });
 
 /** A strip of skin on three bones, bent, turned and moved off to one side, as a figure mid-stride is. */
 function figure() {

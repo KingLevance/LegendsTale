@@ -1,11 +1,10 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import * as THREE from 'three';
+import { Guide } from '../guideview';
+import { CloudDeck } from '../mist';
 
 // (A module Jest can't read as it comes: how the parts are joined isn't what's being looked at here.)
 jest.mock('three/addons/utils/BufferGeometryUtils.js', () => ({ mergeGeometries: (list: unknown[]) => list[0] }), { virtual: true });
-
-import { Guide } from '../guideview';
-import { CloudDeck } from '../mist';
 
 /** Paints three.js would draw twice, back and then front, by changing them: which has it work out their shader again
     twice a frame, for as long as they're on the screen. */
