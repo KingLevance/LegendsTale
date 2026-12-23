@@ -38,7 +38,9 @@ export function play(contract: string, hero: Hero, seed: number, call: RivalCall
         near = u;
       }
     }
-    const goal = near ?? sim.battle!.points[1] ?? { x: 0, z: 0 };
+    // (On a hunt, on to where it's to be found, once there's nobody in the way.)
+    const hunt = sim.battle!.hunt;
+    const goal = near ?? (hunt && !hunt.who ? hunt.lair : null) ?? sim.battle!.points[1] ?? { x: 0, z: 0 };
     input.camYaw = Math.atan2(-(goal.x - p.x), -(goal.z - p.z));
     input.moveX = Math.sin(t * 0.9) > 0 ? 0.7 : -0.7; // strafe, so cover doesn't block every shot
     input.moveY = !near || nd > 16 ? 1 : nd < 9 ? -1 : 0;

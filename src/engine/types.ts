@@ -168,6 +168,11 @@ export interface HuntDef {
   /** Its health, in blows of your weapon. */
   hp: number;
   moves: HuntMove[];
+  /** Where it's to be found, on the map's plan (see world/places.ts); what you're told on the way there; and the colour
+      of what's coming up from the spot, to be seen from across the field. */
+  at: [number, number];
+  seek: string;
+  sign: string;
   /** Those it can call on to stand in front of it. */
   guards?: { name: string; say: string; tell: string };
   hello: string[];

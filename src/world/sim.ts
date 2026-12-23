@@ -11,12 +11,13 @@ import { floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit
 import { rng } from '../engine/rng';
 import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
 import { Arena, crater, keepInHub, makeBattlefield, makeHub, makeSchool, Obstacle, Station, TOPPLES } from './arena';
+import { GROW } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { command, Order, station } from './command';
 import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, SPEAKER, stepExam, warn } from './exam';
 import { makeArb, stepArb, strikeArb } from './arbiter';
 import { floorOfKing, KING_LIVES, makeKing, stepKing, strikeKing, type King, type KingKit } from './king';
-import { makeHunt, say, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
+import { LAIR_NEAR, makeHunt, say, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
 import { floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
 import { makeRival, Rival, RivalKit, stepRival, warnRival } from './rival';
 import { makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
@@ -974,7 +975,8 @@ function feed(b: Battle, line: string) {
 
 function spawnWave(sim: Sim, b: Battle) {
   const c = b.contract;
-  const n = Math.round((c.enemies + (b.wave - 1) * 2) * 1.6);
+  // (A hunt's last of them come whether or not you've dealt with the first: fewer, by however many are still about.)
+  const n = Math.max(0, Math.round((c.enemies + (b.wave - 1) * 2) * 1.6) - (b.hunt ? sim.units.filter((u) => u.team === 1 && u.state !== 'dead').length : 0));
   const s = sim.arena.spawns[1];
   const p = sim.player;
   const apart = (x: number, z: number) => {
@@ -1004,8 +1006,7 @@ function spawnWave(sim: Sim, b: Battle) {
   }
   if (b.wave === b.waves) {
     if (b.hunt) {
-      const a = Math.atan2(s.x - p.x, s.z - p.z);
-      arrive(sim, b.hunt, b, p.x + Math.sin(a) * 19, p.z + Math.cos(a) * 19);
+      arrive(sim, b.hunt, b, b.hunt.lair.x, b.hunt.lair.z);
       return;
     }
     const u = spawnUnit(sim, 1, 'boss', s.x, s.z + 88, c.difficulty);
@@ -1016,6 +1017,15 @@ function spawnWave(sim: Sim, b: Battle) {
   } else feed(b, `Wave ${b.wave} of ${b.waves}!`);
 }
 
+/** The warband gets back on its feet, between waves. */
+function onTheirFeet(sim: Sim) {
+  const p = sim.player;
+  for (const u of sim.units) {
+    if (u.state !== 'dead' || u.team !== 0) continue;
+    const s = freeSpot(sim.arena, p.x + (sim.random() - 0.5) * 6, p.z + 3, 0.5 * u.def.scale);
+    Object.assign(u, { state: 'move', hp: u.maxHp, x: s.x, z: s.z });
+  }
+}
 /** What's being hunted turns up. */
 function arrive(sim: Sim, h: Hunt, b: Battle, x: number, z: number) {
   const { def } = h;
@@ -1092,7 +1102,11 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   if (call) battle.rival = makeRival(call);
   if (call?.contract === GATE) battle.siege = makeSiege();
   if (call?.path) (isKing(contractId) ? startKing : isCause(contractId) ? startCause : contractId === LANTERN_ID ? startStalk : startSunder)(sim, battle, stats, call);
-  if (contract.hunt) battle.hunt = makeHunt(contract);
+  if (contract.hunt) {
+    const [x, z] = contract.hunt.at;
+    battle.hunt = makeHunt(contract, freeSpot(arena, x * GROW * (arena.place?.mirrored ? -1 : 1), z * GROW, 2));
+    battle.feed = []; // (what you're to do is at the top of the screen: see huntLabel)
+  }
   if (scroll) battle.scroll = { id: scroll, is: 'held', at: 0 };
   return sim;
 }
@@ -5142,7 +5156,16 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
   const counted = !b.result && p.travel?.kind !== 'drop' ? dt : 0;
   b.report.time += counted;
   sim.dt = dt;
-  if (b.hunt) talkHunt(b.hunt, dt);
+  if (b.hunt) {
+    talkHunt(b.hunt, dt);
+    // It's where it is: go there, and it comes out.
+    const { who, lair } = b.hunt;
+    if (!who && !b.result && !p.travel && p.down <= 0 && Math.hypot(p.x - lair.x, p.z - lair.z) < LAIR_NEAR) {
+      b.wave = b.waves;
+      onTheirFeet(sim);
+      spawnWave(sim, b);
+    }
+  }
   if (b.rival && !b.result) stepRival(b.rival, sim, dt, rivalKit(sim, b, stats));
   const events: SimEvent[] = [];
   if (b.siege && b.rival && !b.result) {
@@ -5237,7 +5260,8 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
     if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat'; // once the portal has you
     else if (!sim.units.some((u) => (u.team === 1 || u.strung) && u.state !== 'dead')) {
       // (Not till they've said the last of it.)
-      if (b.hunt && (b.hunt.line || b.hunt.queue.length)) return [];
+      // (Nor till you've been to look for it.)
+      if (b.hunt && (!b.hunt.who || b.hunt.line || b.hunt.queue.length)) return [];
       if (b.wave >= b.waves) b.result = 'victory';
       else if (b.waveTimer <= 0) {
         b.waveTimer = 4;
@@ -5247,12 +5271,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
         if (b.waveTimer <= 0) {
           b.wave++;
           sim.units = sim.units.filter((u) => u.team === 0);
-          // The warband gets back on its feet between waves.
-          for (const u of sim.units) {
-            if (u.state !== 'dead') continue;
-            const s = freeSpot(sim.arena, p.x + (sim.random() - 0.5) * 6, p.z + 3, 0.5 * u.def.scale);
-            Object.assign(u, { state: 'move', hp: u.maxHp, x: s.x, z: s.z });
-          }
+          onTheirFeet(sim);
           spawnWave(sim, b);
         }
       }

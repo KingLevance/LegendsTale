@@ -305,45 +305,45 @@ const foe = (id: string, name: string, description: string, on: Pick<ContractDef
 });
 export const HUNTS: ContractDef[] = [
   foe('pit', 'The Red Pit', 'Grusk has been champion here for six years, and he can’t take his gloves off. He’s expecting somebody.', { like: 'dunes', biome: 'desert', tier: 1, employer: 'drakmoor' }, {
-    name: 'Grusk', element: 'fire', model: 'orcBrute', as: 'champion', scale: 1.9, hp: 80, moves: ['ring', 'lines'],
+    name: 'Grusk', element: 'fire', model: 'orcBrute', as: 'champion', scale: 1.9, hp: 80, moves: ['ring', 'lines'], at: [24, -50], seek: 'Grusk is in the pit, among the old ribs', sign: '#ff8a4a',
     hello: ['Did Odile send you? Is she well? Tell her I can’t open doors!', 'We’ll still have to fight, though. There’s a crowd, and I can’t let them down.'],
     half: ['Oh, that was good! You’re really good! Do that again!'],
     end: ['They’re off! Look at my hands! I’d forgotten I had thumbs!'],
   }),
   foe('bramble', 'Past the Bridge', 'Steam’s been coming up off the marsh all winter. Something’s sitting on Nan’s coal.', { like: 'bog', biome: 'plains', tier: 2, employer: 'verdane' }, {
-    name: 'The Bramble King', element: 'earth', model: 'plantWarrior', as: 'warlord', scale: 2.3, hp: 115, moves: ['marks', 'lines', 'grasp'],
+    name: 'The Bramble King', element: 'earth', model: 'plantWarrior', as: 'warlord', scale: 2.3, hp: 115, moves: ['marks', 'lines', 'grasp'], at: [1, -54], seek: 'Follow the steam, over the bridge', sign: '#eef6f4',
     hello: ['It’s mine. It’s warm. I was cold for a hundred years.', 'You’ve got a fire at home, haven’t you? Go and sit by that one!'],
     half: ['No! It’ll go dark again!'],
     end: ['Oh. Is it winter already?'],
   }),
   foe('ridge', 'The Ridge', 'There’s somebody up there with a spear in the air, and there has been for sixty years.', { like: 'pass', biome: 'snow', tier: 2, employer: 'frostmark' }, {
-    name: 'Captain Harrow', element: 'storm', model: 'blackKnight', as: 'warlord', scale: 1.8, hp: 115, moves: ['marks', 'ring', 'marks'],
+    name: 'Captain Harrow', element: 'storm', model: 'blackKnight', as: 'warlord', scale: 1.8, hp: 115, moves: ['marks', 'ring', 'marks'], at: [-2, -50], seek: 'Climb to the spear on the ridge', sign: '#b79cff',
     hello: ['Halt! Who goes there? Are you the relief?', 'You’re very late. I’ll have to be sure you can hold it.'],
     half: ['Good! Again! They’ll come at you harder than this!'],
     end: ['That’ll do. It’s your watch now.', 'Would it be all right if I sat down?'],
   }),
   foe('glass', 'Four Hundred Mirrors', 'Bim’s most particular customer lives up here. He doesn’t get many callers.', { like: 'crypt', biome: 'ruins', tier: 2, employer: 'aurelia' }, {
-    name: 'Count Vesper', element: 'light', model: 'vampire', as: 'knight', scale: 1.5, hp: 110, moves: ['lines', 'grasp', 'marks'],
+    name: 'Count Vesper', element: 'light', model: 'vampire', as: 'knight', scale: 1.5, hp: 110, moves: ['lines', 'grasp', 'marks'], at: [0, -52], seek: 'The Count is at home, in the ruined church', sign: '#fff0b8',
     hello: ['Good evening. You’re not the tailor.', 'I’ve got four hundred and twelve mirrors, and I’m not in any of them. Do you know what that does to a person?'],
     half: ['Is my hair all right? Be honest. No, don’t!'],
     end: ['You could have just told me I looked nice.'],
   }),
   foe('karrow', 'What’s Left of Karrow', 'It was a kingdom once. Whatever ate it has gone back there.', { like: 'crypt', biome: 'ruins', tier: 3, employer: 'aurelia' }, {
-    name: 'Karrowmaw', element: 'shadow', model: 'boneGolem', as: 'warlord', scale: 2.5, hp: 110, moves: ['marks', 'ring', 'grasp', 'lines'],
+    name: 'Karrowmaw', element: 'shadow', model: 'boneGolem', as: 'warlord', scale: 2.5, hp: 110, moves: ['marks', 'ring', 'grasp', 'lines'], at: [0, -52], seek: 'Karrowmaw is in what’s left of the church', sign: '#a35ae0',
     guards: { name: 'Sworn King', say: 'Get up, my kings. There’s somebody at the door.', tell: 'Karrowmaw can’t be hurt while his kings are standing!' },
     hello: ['Another one. They always send me one more.', 'I was a gift, did they tell you that? Somebody tied a ribbon on me.'],
     half: ['I ate a whole kingdom, and I never once felt full!'],
     end: ['Pick me up, then. Go on. You’ll be hungry by the morning.'],
   }),
   foe('warden', 'Behind the Barrow Door', 'Hesper Vane shut something in here forty years ago, and her staff’s nearly run down.', { like: 'nest', biome: 'snow', tier: 3, employer: 'frostmark' }, {
-    name: 'The Barrow Warden', element: 'frost', model: 'frostGolem', as: 'warlord', scale: 2.5, hp: 95, moves: ['ring', 'marks', 'grasp'],
+    name: 'The Barrow Warden', element: 'frost', model: 'frostGolem', as: 'warlord', scale: 2.5, hp: 95, moves: ['ring', 'marks', 'grasp'], at: [0, -34], seek: 'Find the barrow door', sign: '#8fdcff',
     guards: { name: 'Lost Patrol', say: 'Come and help me with the door, all of you.', tell: 'The ice won’t crack while the lost patrol’s holding it together!' },
     hello: ['She said she’d only be a minute.', 'I’ve counted all of them. Are you her?'],
     half: ['You’re very warm. Please stop it.'],
     end: ['She isn’t coming back, is she?'],
   }),
   foe('overdue', 'One More Page', 'Mortimer’s at the back of the ruins with a candle. He’s been about to go to bed for two hundred years.', { like: 'crypt', biome: 'ruins', tier: 3, employer: 'aurelia' }, {
-    name: 'Mortimer', element: 'arcane', model: 'necromancer', as: 'boneMage', scale: 1.7, hp: 85, moves: ['marks', 'grasp', 'lines', 'marks'],
+    name: 'Mortimer', element: 'arcane', model: 'necromancer', as: 'boneMage', scale: 1.7, hp: 85, moves: ['marks', 'grasp', 'lines', 'marks'], at: [0, -52], seek: 'Look for the candle, at the back of the ruins', sign: '#ffc46a',
     guards: { name: 'Footnote', say: 'Will you all deal with this, please? I’m reading.', tell: 'Nothing gets through to Mortimer till his footnotes are dealt with!' },
     hello: ['Shh! I’m nearly at the end.', 'I’ve only got a page left. I’ve only ever got a page left.'],
     half: ['Don’t tell me what happens!'],

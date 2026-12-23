@@ -42,6 +42,8 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
     return best;
   };
   const foes = () => sim.units.filter((u) => u.team === 1 && u.state !== 'dead' && !((u.down ?? 0) > 0));
+  // (A hunt's about one thing: where it is, and then it.)
+  if (b.hunt && !b.hunt.who) return to(b.hunt.lair, 6);
   if (b.hunt?.who && b.hunt.who.state !== 'dead') return to(b.hunt.who, 12);
   if (b.sunder?.stage === 'posts') {
     const post = nearest(b.sunder.posts.filter((q) => !q.done));

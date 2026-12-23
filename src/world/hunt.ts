@@ -19,6 +19,8 @@ import { felt, floor, ringOut } from './spells';
 
 export interface Hunt {
   def: HuntDef;
+  /** Where it is till you've found it (then there's somebody to look at). */
+  lair: { x: number; z: number };
   who: Unit | null;
   move: 'none' | HuntMove;
   t: number;
@@ -47,7 +49,9 @@ export interface Hunt {
   /** Down, and saying the last of it: the field waits for that. */
   over: boolean;
 }
-export const makeHunt = (c: ContractDef): Hunt => ({ def: c.hunt!, who: null, move: 'none', t: 0, step: 0, wait: 4, turn: 0, marks: [], lines: [], waves: [], grasp: null, half: false, called: 0, guards: [], link: 0, line: null, lineLeft: 0, queue: [], hint: null, hintLeft: 0, told: -9, over: false });
+/** Within this of the lair, metres, whatever's in it comes out. */
+export const LAIR_NEAR = 22;
+export const makeHunt = (c: ContractDef, lair: { x: number; z: number }): Hunt => ({ def: c.hunt!, lair, who: null, move: 'none', t: 0, step: 0, wait: 4, turn: 0, marks: [], lines: [], waves: [], grasp: null, half: false, called: 0, guards: [], link: 0, line: null, lineLeft: 0, queue: [], hint: null, hintLeft: 0, told: -9, over: false });
 
 export interface HuntKit {
   hurt(share: number, by: Unit): void;
@@ -86,6 +90,9 @@ export function talkHunt(h: Hunt, dt: number) {
   h.lineLeft = h.line ? 1.3 + h.line.length * 0.048 : 0;
 }
 const guarded = (h: Hunt) => h.guards.some((g) => g.state !== 'dead');
+
+/** What the top of the screen says. */
+export const huntLabel = (h: Hunt, left: number) => (h.who ? `${left} left` : h.def.seek);
 
 /** A blow on them: what gets through. */
 export function strikeHunt(h: Hunt, u: Unit, amount: number, yours: boolean, cut?: number): number {

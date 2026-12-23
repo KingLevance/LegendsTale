@@ -1,14 +1,41 @@
 /* What the quests hunt: each turns up, does what it does, and can be put down. */
 import { describe, expect, it } from '@jest/globals';
 import { HUNTS } from '../../engine/content';
-import { newGame } from '../../engine/game';
+import { battleStats, newGame } from '../../engine/game';
 import type { Hero } from '../../engine/types';
-import { strikeHunt } from '../hunt';
+import { wayOf } from '../guide';
+import { huntLabel, strikeHunt } from '../hunt';
+import { makeInput } from '../input';
+import { makeBattleSim, step } from '../sim';
 import { GEAR, play } from './botPlay';
 
 const hero = (tier: number) => ({ ...newGame(1, 'Bot', 'fire').hero, ...GEAR[Math.min(4, tier)], licensed: true }) as Hero;
 
 describe('the hunted', () => {
+  it.each(HUNTS.map((h) => [h.id, h] as const))('%s: is somewhere, the arrow goes there, and it comes out when you do', (id, c) => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const stats = battleStats(hero(c.tier));
+      const sim = makeBattleSim(id, seed, stats);
+      const h = sim.battle!.hunt!;
+      const p = sim.player;
+      p.travel = null;
+      expect(Math.hypot(p.x - h.lair.x, p.z - h.lair.z)).toBeGreaterThan(50);
+      expect(sim.arena.heightAt(h.lair.x, h.lair.z)).toBeGreaterThan(0);
+      expect(wayOf(sim, null)).toMatchObject(h.lair);
+      expect(huntLabel(h, 5)).toBe(c.hunt!.seek);
+      const go = (sec: number) => {
+        for (let t = 0; t < sec; t += 1 / 30) step(sim, makeInput(), stats, hero(c.tier).loadout, 1 / 30);
+      };
+      // (Nobody left to fight isn't the end of it, nor does it come to you.)
+      sim.units = sim.units.filter((u) => u.team === 0);
+      go(12);
+      expect([h.who, sim.battle!.result, sim.battle!.wave]).toEqual([null, null, 1]);
+      Object.assign(p, { x: h.lair.x + 14, z: h.lair.z + 14 });
+      go(0.1);
+      expect(Math.hypot(h.who!.x - h.lair.x, h.who!.z - h.lair.z)).toBeLessThan(4);
+      expect(wayOf(sim, null)).toMatchObject({ x: h.who!.x, z: h.who!.z });
+    }
+  });
   it.each(HUNTS.map((h) => [h.id, h] as const))('%s: comes in, has its say, and goes down', (id, c) => {
     const said: string[] = [];
     const did = new Set<string>();

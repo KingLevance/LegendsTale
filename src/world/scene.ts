@@ -2302,6 +2302,19 @@ export class WorldScene {
         this.particles.emit({ ...at, spread: 0, life: 0.16, size: 0.7, grow: 0, color: '#fff3cc', fadeTo: '#ffd98a', alpha: 0.9, drag: 1 });
       }
     }
+    // What's being hunted, till it's found: something going up from where it is, to be seen over the trees.
+    const den = sim.battle?.hunt;
+    if (den && !den.who) {
+      const { x, z } = den.lair;
+      const y = sim.arena.heightAt(x, z);
+      const color = den.def.sign;
+      glows.push({ x, y: y + 2, z, color, power: 40, reach: 18 });
+      if (dt > 0 && this.clock > this.lanternAt) {
+        this.lanternAt = this.clock + 0.11;
+        this.particles.emit({ x, y: y + 0.6, z, vy: 7, spread: 0.7, life: 4.4, size: 4.6, grow: 2.8, color, fadeTo: color, alpha: 0.55, drag: 0.12, glow: false });
+        this.particles.emit({ x, y: y + 0.4, z, vy: 8, spread: 0.4, life: 2.6, size: 1.6, grow: 1.6, color, fadeTo: color, alpha: 0.35, drag: 0.1 });
+      }
+    }
     if (this.hall) glows.push(this.hall.glow);
     glows.push(...cutGlows);
     const night = this.stage.darkness();

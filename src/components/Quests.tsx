@@ -171,6 +171,7 @@ export function Tracker({ hero, onPress }: { hero: Hero; onPress: () => void }) 
     <Pressable onPress={onPress} style={[styles.tracker, { borderLeftColor: g.color }]} accessibilityRole="button" accessibilityLabel={`${g.title}: ${g.goal}`}>
       <Text style={styles.trackName}>{g.title}</Text>
       <Text style={styles.trackGoal}>{g.goal}</Text>
+      {g.board && <Text style={styles.trackBoard}>On the Guild Board: {g.board}</Text>}
     </Pressable>
   );
 }
@@ -220,5 +221,6 @@ const styles = StyleSheet.create({
   small: { color: colors.muted, fontSize: 12.5, lineHeight: 18 },
   tracker: { marginTop: 5, maxWidth: 236, backgroundColor: 'rgba(24,20,56,0.78)', borderLeftWidth: 4, borderRadius: radius.sm, paddingVertical: 5, paddingHorizontal: 9 },
   trackName: { color: colors.trim, fontSize: 11.5, fontWeight: '900' },
+  trackBoard: { color: '#ffd24a', fontSize: 11.5, fontWeight: '800', marginTop: 1 },
   trackGoal: { color: colors.text, fontSize: 12, fontWeight: '600', lineHeight: 16 },
 });

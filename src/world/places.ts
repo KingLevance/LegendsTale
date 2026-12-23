@@ -150,7 +150,7 @@ for (const [m, d] of Object.entries(PIECES)) {
 /** Of what's only looked at, what's as big as a building. */
 const BIG_DECOR = new Set(['arch', 'archgate', 'ruin', 'docks', 'boat', 'column', 'ladder', 'stones', 'rubble']);
 /** And how much larger the rest of it is: a bench is for sitting on, a bush comes up to your chest. */
-const DECOR: Record<string, number> = { bush1: 1.9, bush2: 1.9, bush3: 1.9, bench: 1.6, shieldrack: 1.8, torch: 1.4, sack: 1.6, crate: 1.5 };
+const DECOR: Record<string, number> = { bush1: 1.9, bush2: 1.9, bush3: 1.9, bench: 1.6, bridge: 1, shieldrack: 1.8, torch: 1.4, sack: 1.6, crate: 1.5 };
 /** A plan laid out on the ground, full size. */
 export function grown(L: Place): Place {
   const G = GROW;
@@ -240,6 +240,8 @@ export interface Place {
   cover: number;
   kinds: ObstacleKind[];
   looks: Looks;
+  /** It's the other hand of the map. */
+  mirrored?: boolean;
   /** Where a few can stand off many: bridges, gates, gaps. */
   holds: P[];
   /** Who lives there, and how many. */
@@ -499,6 +501,8 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     p.road(2.6, ...way).road(1.4, [5, 20], [24, 24], [38, 18]).road(1.4, [-5, -6], [-24, -10], [-36, -6]);
     way.slice(1, -1).forEach(([x, z], i) => p.put('postlantern', x + (i % 2 ? 4.4 : -4.4), z + 3, i % 2 ? 0.75 : 0.25));
     p.put('postlantern', -4, 32, 0.25).put('postlantern', 7.5, -19, 0.75).put('sign', 9.5, 24, 0.9);
+    // The bridge, where the road's lowest.
+    p.lay('bridge', 2.5, -19, 0.416, 1, 0.12);
     // Wagons that never got through.
     p.put('wagon', 9.5, 12, 0.32).put('merchant', -12, -14, 0.4).put('wagon', 2, -46, 0.72).put('crates', 12, 8.5, 0.2).put('barrel', 7.4, 8).put('barrel', -14.4, -17).strew(['bones', 'sack', 'crate'], 10, 9, 4, 6, 3.4);
     // The mill, given back to the water; the standing stones on their island; the ferryman's.
@@ -725,6 +729,7 @@ export function placeFor(contract: string, r: () => number, mirror: boolean): Pl
   plan(p, r);
   const L = p.place;
   if (mirror) {
+    L.mirrored = true;
     for (const o of [...L.pieces, ...L.decor]) (o.x = -o.x), (o.rot = -o.rot);
     for (const o of [...L.flats, ...L.hills, ...L.clear]) o.x = -o.x;
     for (const o of L.fields) (o.x = -o.x), (o.rot = -(o.rot ?? 0));

@@ -387,6 +387,17 @@ const MADE: Record<string, () => THREE.BufferGeometry> = {
     });
     return mergeGeometries(bits)!;
   }),
+  // A plank bridge with a rail down each side, laid along the road (z).
+  bridge: once('bridge', () => {
+    const bits: THREE.BufferGeometry[] = [];
+    const [L, W] = [15, 7.4];
+    for (let i = 0; i < 20; i++) bits.push(shade(new THREE.BoxGeometry(W + ((i * 7) % 5) * 0.09, 0.2, L / 20 - 0.07).translate((((i * 3) % 4) - 1.5) * 0.06, 0, (i + 0.5) * (L / 20) - L / 2), i % 3 ? '#9a6c40' : '#86592f'));
+    for (const k of [-1, 1]) {
+      for (let i = 0; i < 5; i++) bits.push(shade(new THREE.BoxGeometry(0.34, 2.6, 0.34).translate(k * (W / 2 - 0.1), 0.35, (i / 4 - 0.5) * (L - 0.6)), '#6d4826'), shade(new THREE.BoxGeometry(0.46, 0.16, 0.46).translate(k * (W / 2 - 0.1), 1.7, (i / 4 - 0.5) * (L - 0.6)), '#86592f'));
+      for (const y of [0.75, 1.35]) bits.push(shade(new THREE.BoxGeometry(0.16, 0.2, L - 0.5).translate(k * (W / 2 - 0.1), y, 0), '#8a5d34'));
+    }
+    return mergeGeometries(bits)!;
+  }),
   // A bed of flowers.
   flowers: once('flowers', () => {
     const bits: THREE.BufferGeometry[] = [];

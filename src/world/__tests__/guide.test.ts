@@ -1,5 +1,6 @@
 /* The arrow on the ground: that it always leads to what's being followed. */
 import { describe, expect, it } from '@jest/globals';
+import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, newGame, rankOf, reduce } from '../../engine/game';
 import { trackedGoal } from '../../engine/goal';
 import { nextStep, QUEST_LIST, waiting } from '../../engine/quests';
@@ -20,6 +21,7 @@ describe('the arrow on the ground', () => {
         const h = hero({ quests: { [q.id]: i }, tracked: q.id });
         const goal = trackedGoal(h)!;
         expect([goal.title, goal.goal]).toEqual([q.name, nextStep(h, q.id)!.goal]);
+        expect(goal.board).toBe(step.kind === 'talk' ? undefined : CONTRACT_BY_ID[step.contract].name);
         expect(waiting(h, rankOf(h.renown))[goal.who as 'venn']).toBe('step');
         const city = makeHubSim(stats);
         const way = wayOf(city, goal)!;
