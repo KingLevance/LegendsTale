@@ -125,9 +125,16 @@ export const GROW = 1.5;
 /** How much larger each piece stands. What people live in, climb or hide behind goes with the land (a door has to clear
     a helmet); what they pick up, push or sit on is only a little bigger. */
 const KIN: [number, string][] = [
-  [1.1, 'barrel keg stonefence scarecrow sign cannon'],
-  [1.2, 'crates hay well rail fence fencebroken graveA graveB graveC headstone marker coffin coffinopen postlantern postskull rack target stonepile shrine shrinecandles'],
-  [1.3, 'wagon wagonhay cart merchant lumber altar palisade yurt catapult'],
+  [1.1, 'scarecrow sign'],
+  [1.2, 'well fence fencebroken graveA graveB graveC coffin coffinopen postlantern postskull stonepile shrine shrinecandles'],
+  [1.3, 'wagon wagonhay cart merchant altar palisade catapult barrel keg cannon'],
+  [1.4, 'crates hay rail target headstone marker lumber'],
+  [1.5, 'stonefence rack'],
+  // (The doors of these are low for their walls; and the round trees are small ones.)
+  [1.65, 'house windmill barracks'],
+  [1.8, 'church smithy yurt'],
+  [1.9, 'home'],
+  [2.1, 'tree1a tree1b'],
 ];
 const OWN: Record<string, number> = {};
 for (const [k, names] of KIN) for (const n of names.split(' ')) OWN[n] = k;
@@ -142,6 +149,8 @@ for (const [m, d] of Object.entries(PIECES)) {
 }
 /** Of what's only looked at, what's as big as a building. */
 const BIG_DECOR = new Set(['arch', 'archgate', 'ruin', 'docks', 'boat', 'column', 'ladder', 'stones', 'rubble']);
+/** And how much larger the rest of it is: a bench is for sitting on, a bush comes up to your chest. */
+const DECOR: Record<string, number> = { bush1: 1.9, bush2: 1.9, bush3: 1.9, bench: 1.6, shieldrack: 1.8, torch: 1.4, sack: 1.6, crate: 1.5 };
 /** A plan laid out on the ground, full size. */
 export function grown(L: Place): Place {
   const G = GROW;
@@ -152,7 +161,7 @@ export function grown(L: Place): Place {
     points: L.points?.map(([x, z]): P => [x * G, z * G]),
     holds: L.holds.map(([x, z]): P => [x * G, z * G]),
     pieces: L.pieces.map(at),
-    decor: L.decor.map((o) => ({ ...at(o), s: o.s * (BIG_DECOR.has(o.m) ? G : 1.15) })),
+    decor: L.decor.map((o) => ({ ...at(o), s: o.s * (BIG_DECOR.has(o.m) ? G : (DECOR[o.m] ?? 1.15)) })),
     fields: L.fields.map((f) => ({ ...at(f), w: f.w * G, d: f.d * G })),
     flats: L.flats.map((f) => ({ ...at(f), r: f.r * G })),
     hills: L.hills.map((f) => ({ ...at(f), r: f.r * G })),
@@ -448,7 +457,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     for (const [h, out, y, s] of [[1.6, 104, 34, 1.2], [2.9, 96, 24, 0.8], [4.4, 108, 40, 1.4], [7.8, 100, 30, 1], [9.3, 106, 42, 1.5], [10.6, 98, 26, 0.9]]) p.lay('isle', ...at(h, out), r(), s, y, true);
     L.cover = 90;
     L.kinds = ['tree', 'tree', 'tree', 'rock'];
-    L.looks = { tree: [['tree1a', 1.1], ['tree1b', 1], ['tree1c', 0.75], ['tree7b', 0.9]], rock: [['rock1', 1.5], ['rock3', 1.7]] };
+    L.looks = { tree: [['tree1a', 1.54], ['tree1b', 1.4], ['tree1c', 0.94], ['tree7b', 1.03]], rock: [['rock1', 1.5], ['rock3', 1.7]] };
     L.life = { dove: 18, cat: 4, gull: 6 };
   },
   // A farming village on the river that is the border: whoever holds the bridge holds the road.
@@ -478,7 +487,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     p.of().put('catapult', -26, -44, 0.02).put('catapult', 10, -46, 0.98).put('rack', -18, -47, 0.1).put('keg', 1, -44).put('keg', 2.1, -44.6).put('crates', 0, -46.6, 0.2).put('lumber', -4, -60, 0.1).put('target', -36, -48, 0.2);
     L.holds = [[-2, 0], [-2, -30], [36, -4], [36, -32]];
     L.cover = 78;
-    L.looks = { tree: [['tree1a', 1.15], ['tree1b', 1.05], ['tree1c', 0.75], ['tree7b', 0.9]], rock: [['rock1', 1.5], ['rock3', 1.7], ['rock2', 1.2]] };
+    L.looks = { tree: [['tree1a', 1.61], ['tree1b', 1.47], ['tree1c', 0.94], ['tree7b', 1.03]], rock: [['rock1', 1.5], ['rock3', 1.7], ['rock2', 1.2]] };
     L.life = { sheep: 16, crow: 10, gull: 5, fish: 5, horse: 4, hare: 5 };
   },
   // The old road through the marsh, sunk to its kerbs, and what was lost along it.
@@ -502,7 +511,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     p.ring(['shrine'], -26, 60, 4, 3);
     L.cover = 82;
     L.kinds = ['tree', 'tree', 'tree', 'rock'];
-    L.looks = { tree: [['dead1', 1.25], ['bare1', 1.2], ['tree3b', 1.25], ['dead2', 1.3], ['bare2', 1.4]], rock: [['rock1', 1.4], ['cairn', 0.9], ['rock3', 1.5]] };
+    L.looks = { tree: [['dead1', 1.25], ['bare1', 1.2], ['tree3b', 1.5], ['dead2', 1.3], ['bare2', 1.4]], rock: [['rock1', 1.4], ['cairn', 0.9], ['rock3', 1.5]] };
     L.life = { crow: 16, frog: 14, fish: 6 };
   },
   // The well that every caravan makes for, in the shadow of a temple the sand has nearly had.
@@ -573,7 +582,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     L.holds = [[4, -10], [24, -10], [-14, -10], [-38, -10], [40, -9]];
     L.cover = 84;
     L.kinds = ['tree', 'tree', 'tree', 'rock', 'crystal'];
-    L.looks = { tree: [['fir2', 0.95], ['fir3', 0.9], ['fir1', 1.1], ['pine', 0.75]], rock: [['rock1', 1.5], ['rock4', 1.3], ['rock3', 1.6]] };
+    L.looks = { tree: [['fir2', 1.19], ['fir3', 0.9], ['fir1', 1.54], ['pine', 0.75]], rock: [['rock1', 1.5], ['rock4', 1.3], ['rock3', 1.6]] };
     L.life = { hare: 10, crow: 6, horse: 4 };
   },
   // Where the Clans' first kings lie: ringed stones, a ship the ice never gave back, and the door that's come open.
@@ -591,7 +600,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     p.put('coffinopen', 14, 18, 0.1).put('coffin', 24, 17, 0.2).of(0).put('yurt', -10, 52, 0.4).put('yurt', 12, 50, 0.6).of().put('lumber', 4, 56, 0.1).put('cart', -4, 58, 0.8).put('postlantern', -4, 40, 0.25).put('postlantern', 4, 24, 0.75).put('cragB', -46, -10, 0.2, 1.2).put('icespire', 24, -40, 0.9).put('icespire', -24, -26, 0.1);
     L.cover = 70;
     L.kinds = ['tree', 'crystal', 'rock', 'tree', 'crystal'];
-    L.looks = { tree: [['bare1', 1.2], ['fir2', 0.9], ['dead1', 1.3], ['bare3', 1.1]], rock: [['rock1', 1.5], ['cairn', 1], ['rock4', 1.3]] };
+    L.looks = { tree: [['bare1', 1.2], ['fir2', 1.12], ['dead1', 1.3], ['bare3', 1.1]], rock: [['rock1', 1.5], ['cairn', 1], ['rock4', 1.3]] };
     L.life = { crow: 12, hare: 5, bat: 6 };
   },
   // Eskerfell, eleven winters after it was burned: one road up to it, what's left of the walls, the well, and the stone.
@@ -616,7 +625,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     p.put('fir3', -13, -37, 0, 1.2).put('fir3', 13, -38, 0, 1.3).put('cragB', -44, 14, 0.3, 1.2).put('cragC', 44, -16, 0.6, 1.2);
     L.cover = 120;
     L.kinds = ['tree', 'tree', 'tree', 'rock'];
-    L.looks = { tree: [['fir2', 0.95], ['fir3', 0.9], ['fir1', 1.1], ['dead1', 1.3]], rock: [['rock1', 1.5], ['rock4', 1.3]] };
+    L.looks = { tree: [['fir2', 1.19], ['fir3', 0.9], ['fir1', 1.54], ['dead1', 1.3]], rock: [['rock1', 1.5], ['rock4', 1.3]] };
     L.life = { hare: 4, crow: 5 };
   },
   // Inside Emeric Lorne's head (see mind.ts): the crypt he's really in, and round it, each off by itself in the mist, what

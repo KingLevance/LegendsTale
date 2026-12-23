@@ -147,7 +147,7 @@ export class Hall {
       kit('books', 0.8, 3.6 * k, -9.7, 0.4 * k, undefined, undefined, 1.19);
       lit.push(rod(0.1, 0.1, 0.45, 5 * k, 1.19, -9.5, '#fff3d8'));
       glows.push(tint(new THREE.SphereGeometry(0.08, 6, 5).scale(1, 1.8, 1).translate(5 * k, 1.78, -9.5), '#ffd27a'));
-      for (const z of [3.4, -2.6]) kit('bench', 1.5, 8.6 * k, z, Math.PI / 2, undefined, undefined);
+      for (const z of [3.4, -2.6]) kit('bench', 2.1, 8.6 * k, z, Math.PI / 2, undefined, undefined);
     }
     // Lamps on a hoop, high up.
     lit.push(tint(new THREE.TorusGeometry(5, 0.1, 6, 40).rotateX(Math.PI / 2).translate(0, 7.8, 0), '#d8a94a'));

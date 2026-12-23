@@ -4713,11 +4713,12 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   }
 
   // --- Badly hurt on a front: some fall back towards their lines to catch their breath, once.
-  if (b.contract.kind === 'front' && !boss && !u.sworn && !u.strung && !u.fled && u.hp < u.maxHp * 0.3 && u.uid % 2 === 0 && td < 8) {
+  // (Neither of the pair in the opening shot, though: that fight stays where it's being looked at.)
+  if (!foe && b.contract.kind === 'front' && !boss && !u.sworn && !u.strung && !u.fled && u.hp < u.maxHp * 0.3 && u.uid % 2 === 0 && td < 8) {
     u.fled = true;
     u.retreat = 3 + sim.random() * 1.5;
   }
-  if (u.retreat > 0) {
+  if (u.retreat > 0 && !foe) {
     u.retreat -= dt;
     u.hp = Math.min(Math.max(u.hp, u.maxHp * 0.5), u.hp + u.maxHp * 0.06 * dt);
     // (Falling back to catch their breath: to the muster point. Cut off: to the thick of their own side.)
@@ -4739,7 +4740,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   }
 
   // --- Cut off: hurt, with foes all round and no friends near? Pull back to the bulk of its side before it's swamped.
-  if (!boss && !u.sworn && !u.strung && u.regroupCd === 0 && u.hp < u.maxHp * 0.6 && around(tac, u.team, u.x, u.z) <= 1 && around(tac, u.team === 0 ? 1 : 0, u.x, u.z) + (u.team === 1 && playerUp && Math.hypot(p.x - u.x, p.z - u.z) < 12 ? 1 : 0) >= 3) {
+  if (!foe && !boss && !u.sworn && !u.strung && u.regroupCd === 0 && u.hp < u.maxHp * 0.6 && around(tac, u.team, u.x, u.z) <= 1 && around(tac, u.team === 0 ? 1 : 0, u.x, u.z) + (u.team === 1 && playerUp && Math.hypot(p.x - u.x, p.z - u.z) < 12 ? 1 : 0) >= 3) {
     u.regroupCd = 8;
     u.retreat = 1.8;
   }

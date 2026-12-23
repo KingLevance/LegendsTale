@@ -7,6 +7,7 @@ import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ELEMENT_COLOR, RANKS, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
 import { seenAs, newGame, rankOf, resonanceOf, robeColorOf } from '../engine/game';
+import { testing } from '../engine/testing';
 import type { GameState, School } from '../engine/types';
 import { useGame } from '../store/GameProvider';
 import { Icon } from '../ui/Icon';
@@ -62,7 +63,7 @@ export default function TitleScreen() {
 }
 
 function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, note: string) => void; onOpen: () => void }) {
-  const { state, startNewGame, abandonGame } = useGame();
+  const { state, dispatch, startNewGame, abandonGame } = useGame();
   const [name, setName] = useState('');
   const [school, setSchool] = useState<School>('fire');
   const [retiring, setRetiring] = useState(false);
@@ -189,6 +190,12 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
               })}
               <BigButton label="Begin" onPress={begin} />
             </>
+          )}
+          {!credits && hero && (
+            <Pressable onPress={() => dispatch({ type: 'testing', on: !testing(hero) })} accessibilityRole="switch" accessibilityState={{ checked: testing(hero) }} accessibilityLabel="Testing: everything unlocked" style={[styles.testing, testing(hero) && styles.testingOn]}>
+              <Text style={styles.testingName}>🧪 Testing: {testing(hero) ? 'On' : 'Off'}</Text>
+              <Text style={styles.schoolText}>{testing(hero) ? 'Every weapon, outfit and spell is yours to try. Turn it off to go back to your own.' : 'Try every weapon, outfit and spell, free. Your own gear is kept safe.'}</Text>
+            </Pressable>
           )}
           {!credits && <SoundRow onCredits={() => setCredits(true)} />}
         </ScrollView>
@@ -323,6 +330,9 @@ const styles = StyleSheet.create({
   bigDown: { borderBottomWidth: 1, marginTop: 7 },
   bigLabel: { color: INK, fontSize: 18, fontWeight: '900', letterSpacing: 1 },
   textButton: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 8 },
+  testing: { borderRadius: 12, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.14)', paddingVertical: 7, paddingHorizontal: 10, marginTop: 4 },
+  testingOn: { borderColor: colors.trim, backgroundColor: 'rgba(233,196,106,0.12)' },
+  testingName: { color: colors.text, fontSize: 13, fontWeight: '900' },
   settings: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 2 },
   credit: { backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 12, paddingVertical: 7, paddingHorizontal: 10, gap: 2 },
   creditWhat: { color: colors.trim, fontSize: 11, fontWeight: '900', letterSpacing: 1, textTransform: 'uppercase' },

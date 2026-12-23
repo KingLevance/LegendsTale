@@ -608,9 +608,9 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
     spawns.forEach((q, side) => {
       const back = Math.sign(q.z);
       for (let i = 0; i < 5; i++) {
-        const x = (i - 2) * 8.6 + (r() - 0.5) * 2;
+        const x = (i - 2) * 10.4 + (r() - 0.5) * 2;
         const z = q.z + back * (10.5 + Math.abs(i - 2) * -2.2 + r() * 1.4);
-        obstacles.push({ kind: 'tent', x, z, r: 2.5, h: 4.2, rot: Math.atan2(-x * 0.4, -back) + (r() - 0.5) * 0.5, s: 1.2 + r() * 0.3, side: side as 0 | 1 });
+        obstacles.push({ kind: 'tent', x, z, r: 3.9, h: 4.4, rot: Math.atan2(-x * 0.4, -back) + (r() - 0.5) * 0.5, s: 1.2 + r() * 0.3, side: side as 0 | 1 });
       }
     });
   }

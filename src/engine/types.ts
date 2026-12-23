@@ -235,6 +235,8 @@ export interface Hero {
   tracked?: Element;
   /** They'd sooner not have the arrow on the ground that shows the way. */
   unguided?: boolean;
+  /** Playtesting with everything there is (see testing.ts): what they really have, and had on. */
+  kept?: Pick<Hero, 'staffs' | 'outfits' | 'spells' | 'loadout' | 'sets' | 'set'>;
   /** Contracts won since the spoils last had a weapon or an outfit in them. */
   dry?: number;
   /** How the mage looks, apart from what they have equipped (missing from older saves: the defaults then). */
@@ -377,6 +379,8 @@ export type Action =
   | { type: 'track'; id: Element }
   /** The arrow on the ground, put away or got out again. */
   | { type: 'guide' }
+  /** Every weapon, outfit and spell to try, or back to your own. */
+  | { type: 'testing'; on: boolean }
   | { type: 'toggleSpell'; id: SpellId }
   | { type: 'setAppearance'; appearance: Partial<Appearance> }
   | { type: 'contractFinished'; result: ContractResult }

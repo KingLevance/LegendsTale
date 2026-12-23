@@ -2,6 +2,7 @@
 import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, KINGS_SPELL, KINGS_SWORD, WHOLE } from './after';
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
 import { CAUSE, CHOICE, choosing, following, GATE, LANTERN_ID, heirWaiting, isCause, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
+import { setTesting, testing, whileTesting } from './testing';
 import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, OUTFITS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
@@ -272,7 +273,17 @@ function tell(hero: Hero, contract: string, victory: boolean, { rival, papers: r
   return { hero: { ...hero, story }, note: fresh ? (heard ? { clue: contract } : { missed: true }) : {} };
 }
 
+/** What changes what's worn and carried, and not what's owned. */
+const WEARING = new Set<Action['type']>(['equipStaff', 'equipOutfit', 'toggleSpell', 'useSet', 'testing']);
+
 export function reduce(state: GameState, action: Action): GameState {
+  if (!testing(state.hero) || WEARING.has(action.type)) return step(state, action);
+  let next = state;
+  const hero = whileTesting(state.hero, (h) => (next = step({ ...state, hero: h }, action)).hero);
+  return { ...next, hero };
+}
+
+function step(state: GameState, action: Action): GameState {
   const { hero } = state;
   switch (action.type) {
     case 'buyStaff':
@@ -324,6 +335,8 @@ export function reduce(state: GameState, action: Action): GameState {
       return stepsDone(hero, action.id) === action.step ? { ...state, hero: stepOn(hero, action.id) } : state;
     case 'track':
       return { ...state, hero: { ...hero, tracked: action.id } };
+    case 'testing':
+      return { ...state, hero: setTesting(hero, action.on) };
     case 'guide':
       return { ...state, hero: { ...hero, unguided: !hero.unguided } };
     case 'useSet': {

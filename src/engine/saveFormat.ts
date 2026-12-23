@@ -3,6 +3,7 @@
 import { KINGS_SPELL, KINGS_SWORD } from './after';
 import { OUTFITS, SCHOOLS, SPELLS } from './content';
 import { FROM_ROBE } from './outfits';
+import { stockUp } from './testing';
 import type { GameState, OutfitId } from './types';
 
 /** A hero from when robes did the work and outfits were only for show. */
@@ -45,6 +46,7 @@ export function deserialize(raw: string | null): GameState | null {
         s.hero.loadout.spells.push(KINGS_SPELL);
       }
     }
+    s.hero = stockUp(s.hero);
     return s as GameState;
   } catch {
     return null;
