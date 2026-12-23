@@ -10,6 +10,7 @@ import { kingFights, kingLabel } from './king';
 import { sunderLabel } from './sunder';
 import { type Goal, trackedGoal } from '../engine/goal';
 import { lessonFor } from '../engine/forms';
+import { testing } from '../engine/testing';
 import { waiting } from '../engine/quests';
 import { type Way, wayOf } from './guide';
 import type { Ending } from '../engine/after';
@@ -18,6 +19,7 @@ import type { Action, Element, GameState, Loadout, SpellId } from '../engine/typ
 import type { Station } from './arena';
 import { CHARGE_FULL } from './arms2';
 import { BLOODS, LOT, type Blood } from './blood';
+import { BLOOD_CUT, READ } from './moves15';
 import { DRAW } from './spells6';
 import { examView, hurry, type ExamView } from './exam';
 import { hurryRival, rivalView, type RivalView } from './rival';
@@ -40,6 +42,13 @@ export const perfOn = () => perfShown;
 
 /** Which of the eight is going by, so far through the roll (0 to 1). */
 const passing = (k: number): Blood => BLOODS[Math.floor(16 * (1 - (1 - Math.min(1, k)) ** 2)) % 8];
+/** The draw of your own that's under way: going by, or up. (For the rare ones the world's stopped: see moves15.ts.) */
+function drawnNow(sim: Sim): { up: boolean; type: Blood } | null {
+  const cut = sim.cut && BLOODS.findIndex((k) => BLOOD_CUT[k] === sim.cut!.id);
+  const [n, t, up, stay] = sim.cut ? [cut!, sim.cut.t, READ.up, 1.7] : ((a) => [a ? (a.c.count ?? 0) : -1, a?.c.t ?? 0, DRAW, 2] as const)(sim.acts?.find((a) => a.id === 'blooddraw'));
+  if (n < 0 || t >= up + stay) return null;
+  return { up: t >= up, type: t >= up ? BLOODS[n] : passing(t / up) };
+}
 
 export interface HudSnapshot {
   /** In Magacia's training yard. */
@@ -113,8 +122,9 @@ export interface HudSnapshot {
   choosing: Path | null;
   /** It's gone dark, for a moment (see stalk.ts). */
   dark: boolean;
-  /** There may be an arrow on the ground here to put away. */
+  /** There may be an arrow here to put away; and what it says under it, while it's shown. */
   guides: boolean;
+  way: string | null;
   /** There's nobody to fight: you're following somebody. */
   sneaking: boolean;
   /** Nothing to attack with, just now; and what the whole picture's washed with (see mind.ts). */
@@ -175,7 +185,7 @@ export class WorldRuntime {
   /** They've a new shape to try out on a dummy (see engine/forms.ts). */
   private trying = false;
   private guided = true;
-  /** Where the arrow on the ground points, if there is one just now. */
+  /** Where the arrow points, if there is one just now. */
   way(): Way | null {
     return this.guided && !this.posing ? wayOf(this.sim, this.goal) : null;
   }
@@ -211,6 +221,7 @@ export class WorldRuntime {
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
     this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed));
+    if (testing(state.hero)) this.sim.lots = 0;
     this.turnUp();
     // Out of a school's door, looking across the plaza.
     if (mode.kind === 'hub' && mode.from) {
@@ -271,6 +282,7 @@ export class WorldRuntime {
 
   /** The screen hands over each new game state so the world uses the hero's current gear. */
   setState(state: GameState) {
+    this.sim.lots = testing(state.hero) ? (this.sim.lots ?? 0) : undefined;
     const before = this.loadout;
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
@@ -629,9 +641,10 @@ export class WorldRuntime {
       clash: ((c) => (c && c.won === null ? Math.round(c.k * 50) / 50 : null))(b?.sunder?.clash ?? b?.king?.clash),
       // (It goes by slower and slower, till it stops.)
       lot: ((l) => (l ? { up: l.up, type: l.up ? l.type : passing(l.t / LOT) } : null))(b?.king?.lot),
-      drawn: ((a) => (a && a.c.t < DRAW + 2 ? { up: a.c.t >= DRAW, type: a.c.t >= DRAW ? BLOODS[a.c.count ?? 0] : passing(a.c.t / DRAW) } : null))(this.sim.acts?.find((a) => a.id === 'blooddraw')),
+      drawn: drawnNow(this.sim),
       dark: !!b?.stalk?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
       guides: !b?.stalk && !b?.king,
+      way: ((w) => (w && Math.hypot(w.x - p.x, w.z - p.z) > w.near + 0.75 ? w.say : null))(this.way()),
       sneaking: !!b?.stalk || b?.king?.stage === 'mind',
       unarmed: !!b?.stalk || (b?.king?.stage === 'mind' && !b.king.mind!.armed),
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,

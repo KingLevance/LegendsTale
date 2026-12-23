@@ -1,5 +1,5 @@
 /* Which way to go. In Magacia, to whoever the quest you're following wants you to see; on a contract, to whatever's next
-   to be dealt with. (How it's drawn on the ground is in guideview.ts.) */
+   to be dealt with; and a few words of what that is. (How it's drawn is in guideview.ts.) */
 import type { Goal } from '../engine/goal';
 import { whoAt } from './arena';
 import type { Sim } from './sim';
@@ -7,11 +7,11 @@ import type { Sim } from './sim';
 export interface Way {
   x: number;
   z: number;
-  color: string;
+  /** What's there to be done, in a few words. */
+  say: string;
   /** Near enough to see it for yourself: no arrow within this. */
   near: number;
 }
-const FIELD = '#ffd24a';
 
 /** Where it points just now, or null for no arrow. */
 export function wayOf(sim: Sim, goal: Goal | null): Way | null {
@@ -22,18 +22,22 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
     const at = sim.arena.stations;
     const inside = sim.arena.school;
     const yard = sim.arena.yard;
-    if (goal.who === 'yard' && yard) return { x: yard.x, z: yard.z, color: goal.color, near: yard.r };
+    if (goal.who === 'yard' && yard) return { x: yard.x, z: yard.z, say: 'Hit a dummy in the training yard', near: yard.r };
     // (Inside a school there's its teacher, or the way out.)
     const s = inside
       ? (inside === goal.who && at.find((q) => q.id === 'teacher')) || at.find((q) => q.id === 'leave')
       : (goal.who === 'rook' ? at.find((q) => q.id === 'rook') : at.find((q) => whoAt(q) === goal.who)) || at.find((q) => q.id === 'contracts');
-    return s ? { x: s.x, z: s.z, color: goal.color, near: 4 } : null;
+    if (!s || sim.near) return null;
+    const say = s.id === 'leave' ? 'Out by the door' : goal.board ? `Take “${goal.board}” at the Guild Board` : goal.who === 'rook' ? 'Talk to Perrin' : `Talk to ${s.keeper}`;
+    return { x: s.x, z: s.z, say, near: 4 };
   }
   const b = sim.battle;
   // (Not in the exam, where you're told; nor after Speaker Rime, where finding her's the point; nor with the King, who's
   // in front of you.)
   if (!b || b.result || b.exam || b.stalk || b.king) return null;
-  const to = (o: { x: number; z: number }, near: number): Way => ({ x: o.x, z: o.z, color: FIELD, near });
+  // (Your blood's being read, where the arrow would be.)
+  if (sim.acts?.some((a) => a.id === 'blooddraw')) return null;
+  const to = (o: { x: number; z: number }, near: number, say: string): Way => ({ x: o.x, z: o.z, say, near });
   const nearest = <T extends { x: number; z: number }>(all: T[]): T | null => {
     let best: T | null = null;
     let bd = Infinity;
@@ -45,20 +49,21 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
   };
   const foes = () => sim.units.filter((u) => u.team === 1 && u.state !== 'dead' && !((u.down ?? 0) > 0));
   // (A hunt's about one thing: where it is, and then it.)
-  if (b.hunt && !b.hunt.who) return to(b.hunt.lair, 6);
-  if (b.hunt?.who && b.hunt.who.state !== 'dead') return to(b.hunt.who, 12);
+  if (b.hunt && !b.hunt.who) return to(b.hunt.lair, 6, b.hunt.def.seek);
+  if (b.hunt?.who && b.hunt.who.state !== 'dead') return to(b.hunt.who, 12, `Beat ${b.hunt.def.name}`);
   if (b.sunder?.stage === 'posts') {
     const post = nearest(b.sunder.posts.filter((q) => !q.done));
-    if (post) return to(post, 5);
+    if (post) return to(post, 5, 'Put out the post');
   }
-  if (b.siege?.stage === 'case') return to(b.siege, 3);
+  if (b.siege?.stage === 'case') return to(b.siege, 3, 'Get the courier’s bag');
   const torch = b.cause && nearest(b.cause.torches.map((q) => q.u).filter((u) => u.state !== 'dead'));
-  if (torch) return to(torch, 10);
+  if (torch) return to(torch, 10, 'Stop the torches');
   const turned = !!b.siege?.turned || !!b.sunder && b.sunder.stage !== 'posts';
   if (b.points.length && !turned) {
     const banner = nearest(b.points.filter((q) => q.owner !== 0));
-    if (banner) return to(banner, 9);
+    if (banner) return to(banner, 9, 'Take the banner');
   }
-  const foe = nearest(foes());
-  return foe && to(foe, 14);
+  const all = foes();
+  const foe = nearest(all);
+  return foe && to(foe, 14, all.length > 1 ? 'Beat the enemy' : `Beat the last of them`);
 }

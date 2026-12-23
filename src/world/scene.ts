@@ -1939,10 +1939,9 @@ export class WorldScene {
     }
   }
 
-  /** (`way`: where the arrow on the ground points, if there's to be one.) */
+  /** (`way`: where the arrow points, if there's to be one.) */
   update(sim: Sim, input: Input, aim: Unit | null, dt: number, way: Way | null = null) {
     this.clock += dt;
-    this.guide.update(sim, way, input.camYaw, dt);
     // The sea breathes.
     if (this.water) this.water.position.y = SEA_LEVEL + Math.sin(this.clock * 0.7) * (this.map ? 0.03 : 0.07);
     this.seaClock.value = this.clock;
@@ -2408,6 +2407,7 @@ export class WorldScene {
       cam.updateProjectionMatrix();
     }
     this.mist?.update(dt, this.focus, cam.position, cam.quaternion, sim.arena.heightAt, night.k, this.clock);
+    this.guide.update(sim, way, cam, dt);
 
     // --- Coins and motes left on the field.
     // (Nor banners nor coins, while a move has taken them somewhere dark apart from the battle.)

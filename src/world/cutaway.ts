@@ -123,7 +123,9 @@ export type PropKind =
   // An afterimage: a figure of light `r` tall standing on (x,y,z), facing (tx,tz). `h` is its pose: 0 stands, 1 and 2
   // strike with a palm, 3 kicks, 4 spins, 5 lunges.
   | 'echo'
-  // The same, but a king with a crown on and a sword in his hand. `h`: 0 stands, 1 to 4 cut, 6 holds it up.
+  // The same, but a king with a crown on and a sword in his hand. `h`: 0 stands, 1 to 4 cut, 6 holds it up. `m`, from 1:
+  // the great one instead, 1 getting up, 2 his sword over his head, 3 drawn back, 4 brought down (and between); `k`: how
+  // solid his sword is (0..1).
   | 'kingecho'
   // A great maned beast of fire on all fours, `r` tall at the shoulder, standing on (x,y,z) and looking toward
   // (tx,tz); its jaws open by `h` (0..1), `k` rears its head back (0..1).
@@ -549,6 +551,11 @@ export interface CutKit {
   /** Whatever cover stands within `R` breaks. */
   crush(x: number, z: number, R: number): void;
 }
+/** What a cutaway may do besides. */
+export interface MoveKit extends CutKit {
+  /** You, and everyone of yours near you, get back so much of your whole health (0..1). */
+  restore(share: number): void;
+}
 
 /** A move's cutaway: the script, how long it runs, how far off its foe may be, and how wide it catches others round
  *  its heart. `around`: those caught are measured from the caster, not the foe. */
@@ -576,6 +583,7 @@ export interface CutDef {
 let S: Sim;
 let C: Cut;
 let K: CutKit;
+let restoring: MoveKit['restore'] | null = null;
 let A: ActKit;
 let Q: Cue[];
 let F: Feel;
@@ -599,7 +607,8 @@ export function emptyFeel(): Feel {
 }
 
 /** Play one frame of the cutaway under way. */
-export function runCut(sim: Sim, kit: CutKit, cues: Cue[], feel: Feel, def: CutDef, real: number) {
+export function runCut(sim: Sim, kit: MoveKit, cues: Cue[], feel: Feel, def: CutDef, real: number) {
+  restoring = kit.restore;
   const c = sim.cut!;
   S = sim;
   C = c;
@@ -858,6 +867,8 @@ export const crush = (x: number, z: number, R: number) => K.crush(x, z, R);
 export function crater(x: number, z: number, r: number) {
   K.dig(x, z, r);
 }
+/** (A cutaway.) You and yours get back so much of your health (0..1). */
+export const mend = (share: number) => restoring?.(share);
 /** Something heard, from where it happens. */
 export function sound(id: string, x: number, z: number, reach = 60, vol = 1) {
   Q.push({ type: 'sound', id, x, z, reach, vol });

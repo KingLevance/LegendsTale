@@ -108,13 +108,13 @@ vec3 face() { vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); return dot(n, camer
 ${NOISE}`;
 
 /** An oak on (x,y,z), `r` tall, `h` of it grown (0..1). `k`: how gold its leaves have turned; `m`: how many have gone;
- *  `nx`: how far up it light has run from the root (0..1, 0 for none); `ny`: turned about. */
+ *  `nx`: how far up it light has run from the root (0..1, 0 for none); `ny`: turned about; `nz` 1: black, and its leaves blood. */
 function oak(): Look {
   const mat = new THREE.ShaderMaterial({
     fog: false,
     transparent: true,
     side: THREE.DoubleSide,
-    uniforms: { uC: { value: new THREE.Color() }, uA: { value: 1 }, uT: { value: 0 }, uGrow: { value: 0 }, uGold: { value: 0 }, uGone: { value: 0 }, uRun: { value: 0 } },
+    uniforms: { uC: { value: new THREE.Color() }, uA: { value: 1 }, uT: { value: 0 }, uGrow: { value: 0 }, uGold: { value: 0 }, uGone: { value: 0 }, uRun: { value: 0 }, uBlood: { value: 0 } },
     vertexShader: `
 attribute vec3 aAxis;
 attribute float aAt, aLeaf, aOne;
@@ -135,7 +135,7 @@ void main() {
 }`,
     fragmentShader: `
 varying float vLeaf;
-uniform float uGold, uRun;
+uniform float uGold, uRun, uBlood;
 ${LIT}
 void main() {
   vec3 n = face();
@@ -148,14 +148,18 @@ void main() {
     col = mix(green, gold, turned) * mix(day, 0.55 + 0.6 * day, turned);
     // (Light coming through from behind them.)
     col += mix(vec3(0.12, 0.2, 0.02), vec3(0.4, 0.2, 0.02), turned) * (0.4 + 0.6 * vOne);
+    vec3 dry = mix(vec3(0.1, 0.02, 0.05), vec3(0.26, 0.05, 0.1), vOne) * (0.5 + 0.5 * day);
+    vec3 fed = mix(vec3(0.72, 0.02, 0.09), vec3(1.0, 0.3, 0.34), vOne) * (0.55 + 0.6 * day);
+    col = mix(col, mix(dry, fed, turned), uBlood);
   } else {
     float grain = noise(vec2(atan(vP.x, vP.z) * 5.0, vP.y * 26.0) + 30.0, 4096.0);
     float ridge = noise(vec2(atan(vP.x, vP.z) * 11.0, vP.y * 7.0) + 60.0, 4096.0);
     col = mix(vec3(0.2, 0.12, 0.07), vec3(0.5, 0.35, 0.21), 0.35 * vOne + 0.65 * grain) * (0.6 + 0.6 * ridge) * day;
+    col = mix(col, vec3(0.62, 0.36, 0.44) * dot(col, vec3(0.5)), uBlood);
     // What it draws up from under it, running in the grain.
     float vein = smoothstep(0.62, 0.78, ridge);
     float lit = 1.0 - smoothstep(uRun - 0.08, uRun, vP.y);
-    col += uC * vein * lit * (uRun > 0.0 ? 1.3 : 0.0) * (0.75 + 0.25 * sin(uT * 9.0 - vP.y * 30.0));
+    col += mix(uC, vec3(0.85, 0.02, 0.06), uBlood) * vein * lit * (uRun > 0.0 ? 1.3 : 0.0) * (0.75 + 0.25 * sin(uT * 9.0 - vP.y * 30.0));
     col += mix(uC, vec3(1.0), 0.5) * (uRun > 0.0 ? smoothstep(0.07, 0.0, abs(vP.y - uRun)) : 0.0) * 1.2;
   }
   gl_FragColor = vec4(min(col, vec3(1.0)), uA);
@@ -178,6 +182,7 @@ void main() {
       u.uGold.value = pr.k;
       u.uGone.value = pr.m;
       u.uRun.value = pr.nx;
+      u.uBlood.value = pr.nz;
     },
   };
 }
@@ -190,7 +195,7 @@ function root(): Look {
     fog: false,
     transparent: true,
     side: THREE.DoubleSide,
-    uniforms: { uC: { value: new THREE.Color() }, uA: { value: 1 }, uT: { value: 0 }, uFrom: { value: new THREE.Vector3() }, uTo: { value: new THREE.Vector3() }, uR: { value: 1 }, uH: { value: 1 }, uBow: { value: 0 }, uM: { value: 0 } },
+    uniforms: { uC: { value: new THREE.Color() }, uA: { value: 1 }, uT: { value: 0 }, uFrom: { value: new THREE.Vector3() }, uTo: { value: new THREE.Vector3() }, uR: { value: 1 }, uH: { value: 1 }, uBow: { value: 0 }, uM: { value: 0 }, uBlood: { value: 0 } },
     vertexShader: `
 uniform vec3 uFrom, uTo;
 uniform float uR, uH, uBow, uM;
@@ -216,14 +221,16 @@ void main() {
   vP = vec3(uv.x * 6.0, v * length(uTo - uFrom), 0.0); vOne = v; vW = p;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`,
-    fragmentShader: `${LIT}
+    fragmentShader: `uniform float uBlood;
+${LIT}
 void main() {
   vec3 n = face();
   float day = 0.42 + 0.62 * max(0.0, dot(n, normalize(vec3(0.35, 0.8, 0.45)))) + 0.14 * n.y;
   float grain = noise(vec2(vP.x * 2.0, vP.y * 3.0) + 30.0, 4096.0);
   float ridge = noise(vec2(vP.x * 4.0, vP.y * 0.9) + 60.0, 4096.0);
   vec3 col = mix(vec3(0.2, 0.12, 0.07), vec3(0.5, 0.35, 0.21), grain) * (0.6 + 0.6 * ridge) * day;
-  col += uC * smoothstep(0.62, 0.78, ridge) * (0.55 + 0.45 * sin(uT * 10.0 - vP.y * 1.6)) * 0.9;
+  col = mix(col, vec3(0.62, 0.36, 0.44) * dot(col, vec3(0.5)), uBlood);
+  col += mix(uC, vec3(0.8, 0.01, 0.05), uBlood) * smoothstep(0.62 + 0.1 * uBlood, 0.78 + 0.06 * uBlood, ridge) * (0.55 + 0.45 * sin(uT * 10.0 - vP.y * 1.6)) * 0.9;
   gl_FragColor = vec4(min(col, vec3(1.0)), uA);
 }`,
   });
@@ -243,6 +250,7 @@ void main() {
       u.uH.value = pr.h;
       u.uBow.value = pr.k;
       u.uM.value = pr.m;
+      u.uBlood.value = pr.nz;
     },
   };
 }

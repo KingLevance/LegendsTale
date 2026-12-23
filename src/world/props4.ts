@@ -7,12 +7,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { makeCharacter } from './characters';
 import type { PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
+import { kingSword } from './gear';
 import type { Lent, Look } from './props2';
 import { makePhoenix, type Phoenix } from './meshy';
 import { modelNow } from './models';
 import { ghostMat } from './props3';
 import { featherMat, leafGeometry, setFeather, sweptGeometry } from './organic';
 import { lookFor5 } from './props5';
+import { between, REST, type Stance } from './stance';
 
 const v1 = new THREE.Vector3();
 const u = new THREE.Vector3();
@@ -140,6 +142,14 @@ const POSES: ([string, number] | null)[] = [null, ['Unarmed_Melee_Attack_Punch_A
 /** A king's: cuts, a chop, a spin; and his sword held up. */
 const KING_POSES: ([string, number] | null)[] = [null, ['1H_Melee_Attack_Slice_Diagonal', 0.5], ['1H_Melee_Attack_Slice_Horizontal', 0.5], ['1H_Melee_Attack_Chop', 0.5], ['2H_Melee_Attack_Spin', 0.5], null, ['Spellcast_Raise', 0.9]];
 const FIGURE_TALL = 2.3;
+/** The first of them, as tall as a tower: getting up, his sword out before him; it over his head; drawn right back; and
+    brought down. (`m`: 1 to 4, and between.) */
+const GIANT: Partial<Stance>[] = [
+  { drop: 0.35, lean: 0.35, r: [-0.05, -0.2, 0.85], l: [0.12, -0.28, 0.82], rt: [0, 0.75, 0.6], rf: [-0.55, 0, -0.2], lf: [0.5, 0, 0.3], nod: 0.25 },
+  { drop: 0.1, lean: -0.12, r: [-0.14, 0.95, 0.12], l: [0.16, 0.92, 0.14], rt: [0, 1, -0.05], rf: [-0.5, 0, -0.25], lf: [0.5, 0, 0.3], nod: 0.25 },
+  { drop: 0.2, lean: -0.32, r: [-0.14, 0.95, -0.02], l: [0.16, 0.92, 0], rt: [0, 0.85, -0.6], rf: [-0.5, 0, -0.35], lf: [0.5, 0, 0.35], nod: 0.35 },
+  { drop: 0.6, lean: 0.75, r: [-0.02, -0.3, 0.9], l: [0.04, -0.36, 0.88], rt: [0, -0.18, 1], rf: [-0.6, 0, -0.5], lf: [0.5, 0, 0.55], nod: -0.2 },
+];
 
 function echo(king = false): Look {
   const g = new THREE.Group();
@@ -159,6 +169,25 @@ function echo(king = false): Look {
   }
   let pose = -1;
   let last = -1;
+  // (The great one's sword comes to be real: made the first time it's asked for, laid over the ghost of it in his hand.)
+  let real: { g: THREE.Group; mats: THREE.MeshPhongMaterial[] } | null = null;
+  const steel = (k: number) => {
+    if (!real) {
+      if (k <= 0) return;
+      const { solid, names } = kingSword('#fff6d8');
+      const mats = [...new Set(solid.map((m) => m.material as THREE.MeshPhongMaterial))];
+      for (const m of mats) Object.assign(m, { transparent: true, fog: false });
+      real = { g: new THREE.Group(), mats };
+      real.g.add(...solid, ...names);
+      real.g.scale.set(1.12, 1.01, 1.12);
+      (ch?.root.getObjectByName('kinghilt') ?? g).add(real.g);
+    }
+    real.g.visible = k > 0.01;
+    for (const m of real.mats) {
+      m.opacity = k;
+      m.emissive.copy(m.color).lerp(uCol.value, 0.4).multiplyScalar(0.75);
+    }
+  };
   return {
     obj: g,
     pose(pr, t, _camera, cut) {
@@ -177,6 +206,11 @@ function echo(king = false): Look {
         const d = (king ? KING_POSES : POSES)[want];
         if (d) ch.whole(d[0], d[1], true);
         else ch.release();
+      }
+      if (king) {
+        const i = Math.min(3, Math.floor(pr.m - 1));
+        ch.stance = pr.m < 1 ? null : between({ ...REST, ...GIANT[i] }, { ...REST, ...GIANT[Math.min(3, i + 1)] }, pr.m - 1 - i);
+        steel(pr.m < 1 ? 0 : pr.k);
       }
       ch.root.position.set(pr.x, pr.y, pr.z);
       ch.root.rotation.y = yaw;
@@ -627,6 +661,21 @@ const COAL = (() => {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return geo;
 })();
+/** The same seen from under it, the size of the sky: mottled all over, and no facets to it. */
+let SMOOTH: THREE.BufferGeometry | null = null;
+function smoothCoal(): THREE.BufferGeometry {
+  const geo = new THREE.SphereGeometry(1, 64, 40);
+  const at = geo.attributes.position;
+  const col = new Float32Array(at.count * 3);
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const seas = Math.sin(x * 4.1 + 1.7 * Math.sin(y * 3.3)) + Math.sin(y * 4.7 + 1.9 * Math.sin(z * 3.9)) + Math.sin(z * 4.3 + 1.5 * Math.sin(x * 4.4));
+    const grain = Math.sin(x * 19 + 3 * Math.sin(z * 11)) * Math.sin(y * 17 + 3 * Math.sin(x * 13));
+    col.fill(0.62 + 0.3 * Math.tanh(seas * 1.5) + 0.07 * grain, i * 3, i * 3 + 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
 const NIGHT_BALL = new THREE.SphereGeometry(1, 24, 16);
 
 function moon(lent: Lent): Look {
@@ -654,6 +703,7 @@ function moon(lent: Lent): Look {
       // (`m`: its glare turned down, up to 1, for a shot from right under it.)
       const lit = 1 - 0.9 * clamp(pr.m);
       coal.position.set(pr.x, pr.y, pr.z);
+      coal.geometry = pr.r > 20 ? (SMOOTH ??= smoothCoal()) : COAL;
       coal.rotation.set(t * 0.13, t * 0.21, 0);
       // (While it's a ball of night the fire is only its heart, growing till it fills it.)
       coal.scale.setScalar(R * (1 - 0.82 * pr.k));

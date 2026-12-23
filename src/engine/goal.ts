@@ -1,5 +1,5 @@
 /* The one thing you're being shown on the screen in Magacia: the story, once it's asking something of you, or whichever
-   quest you're following. And who to go to about it, which is where the arrow on the ground points (see world/guide.ts). */
+   quest you're following. And who to go to about it, which is where the arrow points (see world/guide.ts). */
 import { CONTRACT_BY_ID, ELEMENT_COLOR } from './content';
 import { lessonGoal } from './forms';
 import { nextStep, underWay, type Who } from './quests';

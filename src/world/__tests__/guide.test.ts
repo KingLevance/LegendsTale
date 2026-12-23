@@ -1,4 +1,4 @@
-/* The arrow on the ground: that it always leads to what's being followed. */
+/* The arrow: that it always leads to what's being followed. */
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, newGame, rankOf, reduce } from '../../engine/game';
@@ -13,7 +13,7 @@ const base = newGame(3, 'Aria', 'fire').hero;
 const hero = (over: Partial<Hero>): Hero => ({ ...base, licensed: true, renown: 5000, ...over });
 const stats = battleStats(base);
 
-describe('the arrow on the ground', () => {
+describe('the arrow', () => {
   it('leads to whoever each step of each quest is about, who’s marked too, and in at the door and out again', () => {
     for (const q of QUEST_LIST)
       q.steps.forEach((step, i) => {
@@ -27,6 +27,7 @@ describe('the arrow on the ground', () => {
         const way = wayOf(city, goal)!;
         const s = city.arena.stations.find((o) => o.x === way.x && o.z === way.z)!;
         expect(whoAt(s)).toBe(step.kind === 'talk' ? step.who : 'venn');
+        expect(way.say).toBe(step.kind === 'talk' ? `Talk to ${s.keeper}` : `Take “${goal.board}” at the Guild Board`);
         // In a school: its teacher, if that's who it is; if not, the door.
         const hall = makeSchoolSim(stats, 'wind');
         const in_ = wayOf(hall, goal)!;

@@ -94,8 +94,8 @@ describe('the spells', () => {
     expect(taken(foes)).toBeGreaterThan(0);
   });
 
-  // (Each of the eight, when it's what comes up: what the one it was meant for takes, in shares of your power.)
-  it.each<[Blood, number, number]>([['O+', 2, 7], ['A+', 3, 5], ['B+', 2.5, 9], ['O−', 0, 0], ['A−', 5, 11], ['AB+', 9, 14], ['B−', 10, 13], ['AB−', 23, 25]])('Blood Draw, %s', (type, least, most) => {
+  // (Each of the four that are thrown in passing, when it's what comes up: what the one it was meant for takes, in shares of your power.)
+  it.each<[Blood, number, number]>([['O+', 2, 7], ['A+', 3, 5], ['B+', 2.5, 9], ['O−', 0, 0]])('Blood Draw, %s', (type, least, most) => {
     const { sim, foes } = knot(9);
     let up = false;
     sim.player.hp = stats.maxHp;
@@ -120,7 +120,29 @@ describe('the spells', () => {
     expect(hurt).toBeGreaterThanOrEqual(least);
     expect(hurt).toBeLessThanOrEqual(most);
     if (type === 'O−') expect(shield).toBeGreaterThan(0);
-    if (type === 'O−' || type === 'AB+') expect(sim.player.hp).toBeGreaterThan(low);
+    if (type === 'O−') expect(sim.player.hp).toBeGreaterThan(low);
+  });
+
+  // (And the rare ones, that the world stops for: each as it's shown to somebody playtesting, the rarest first.)
+  it.each([['AB−', 60, 'blood.last'], ['B−', 34, 'blood.undertow'], ['AB+', 26, 'blood.tree'], ['A−', 22, 'blood.scythes']] as const)('Blood Draw stops the world for %s', (type, worth, name) => {
+    const { sim, foes } = knot(9);
+    const far = { ...foes[0], uid: 9999, x: sim.player.x + 45, hp: 1e5 };
+    sim.units = [...foes, far];
+    sim.lots = BLOODS.length - 1 - BLOODS.indexOf(type);
+    sim.player.safe = 1e4;
+    sim.player.hp = stats.maxHp / 2;
+    const ids = new Set<string>();
+    cast(sim, 'blooddraw', 17, () => sim.cut && ids.add(sim.cut.id));
+    expect([...ids]).toEqual([name]);
+    expect(sim.cut).toBeNull();
+    for (const u of foes) {
+      const hurt = (1e5 - u.hp) / stats.power;
+      expect(hurt).toBeGreaterThanOrEqual(worth * 0.99);
+      expect(hurt).toBeLessThanOrEqual(worth * 1.6);
+    }
+    // (The rarest is for everyone there is; and one of them gives you some of it back.)
+    expect(far.hp < 1e5).toBe(type === 'AB−');
+    if (type === 'AB+') expect(sim.player.hp).toBeGreaterThan(stats.maxHp * 0.9);
   });
 
   it('Blood Draw is over when it is over, and never takes the last of your health', () => {

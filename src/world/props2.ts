@@ -529,11 +529,12 @@ function great(kind: 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagger', lent: Le
         body.geometry = stone ? solid! : geo;
       }
       if (stone) bodyMat.color.set('#c79a7c').lerp(EMBERS.set(pr.color), 0.22 + 0.06 * Math.sin(t * 9));
-      else bodyMat.color.set(pr.color).lerp(WHITE, 0.55 + 0.1 * Math.sin(t * 20));
+      // (`k`: how far it keeps to its own colour, and out of the light.)
+      else bodyMat.color.set(pr.color).lerp(WHITE, (0.55 + 0.1 * Math.sin(t * 20)) * (1 - 0.85 * pr.k));
       bodyMat.opacity = pr.a * (stone ? 1 : 0.92);
       lent.setSoft(rimMat, pr.color, pr.a * (stone ? 0.55 : 0.9));
       // (The light it stands in: less of it round the thin ones, which come by the half dozen.)
-      const thin = kind === 'spear' || kind === 'dagger' || pr.m === 2 ? 0.55 : 1;
+      const thin = (kind === 'spear' || kind === 'dagger' || pr.m === 2 ? 0.55 : 1) * (1 - 0.6 * pr.k);
       wash.show('light', pr.x + d.x * pr.r * 0.5, pr.y + d.y * pr.r * 0.5, pr.z + d.z * pr.r * 0.5, pr.r * 1.6 * thin, pr.color, pr.a * 0.4 * thin, camera, { hot: 0.4 });
     },
   };

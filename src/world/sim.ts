@@ -12,7 +12,7 @@ import { rng } from '../engine/rng';
 import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
 import { Arena, crater, keepInHub, makeBattlefield, makeHub, makeSchool, Obstacle, Station, TOPPLES } from './arena';
 import { GROW } from './places';
-import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
+import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { command, Order, station } from './command';
 import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, SPEAKER, stepExam, warn } from './exam';
 import { makeArb, stepArb, strikeArb } from './arbiter';
@@ -32,6 +32,7 @@ import './moves11';
 import './moves12';
 import './moves13';
 import './moves14';
+import { BLOOD_CUT } from './moves15';
 import './moves5';
 import './moves6';
 import './moves8';
@@ -49,7 +50,7 @@ import './spells';
 import './spells2';
 import './spells3';
 import './spells4';
-import { BLOODS, RED, rollBlood } from './blood';
+import { BLOOD, BLOODS, RED, rollBlood } from './blood';
 import './spells5';
 import './spells6';
 import { BALL, BALL_DRAIN, BALL_UP, endLattice, isShut, Lattice, latticeUp, makeScreen, PLATE_OUT, raiseLattice, Screen, screenUp, stepLattice, strikeScreen, takeBlow, turnScreen } from './lattice';
@@ -593,6 +594,8 @@ export interface Sim {
   /** When the training yard's ground is to start filling in, and (as it does) the next bit of it. */
   mendAt?: number;
   mendNext?: number;
+  /** Playtesting: how many times you've drawn blood (see castSpell). */
+  lots?: number;
   /** The name of the last spell or special move you used (shown small on the HUD, to tell them apart). */
   used?: string;
   arena: Arena;
@@ -2539,7 +2542,17 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
     targets = [target, ...near.slice(0, 3)];
   }
   if (spell.blood) p.hp = Math.max(Math.min(p.hp, 1), p.hp - stats.maxHp * spell.blood);
-  if (spell.id === 'blooddraw') return startAct(sim, spell.id, spell.element, { ...at, yaw, pow, count: BLOODS.indexOf(rollBlood(sim.random)), targets, color: RED, core: '#ffd0d4' });
+  if (spell.id === 'blooddraw') {
+    // (Playtesting, you're shown each in turn, the rarest first.)
+    const kind = sim.lots === undefined ? rollBlood(sim.random) : BLOODS[BLOODS.length - 1 - (sim.lots++ % BLOODS.length)];
+    const cut = BLOOD_CUT[kind];
+    const def = cut && cutDef(cut);
+    if (!def) return startAct(sim, spell.id, spell.element, { ...at, yaw, pow, count: BLOODS.indexOf(kind), targets, color: RED, core: '#ffd0d4' });
+    // (The rare ones are worth stopping for.)
+    beginCut(sim, cut, def, spell.element, RED, pow * def.worth, camYaw, true, blade);
+    if (sim.battle) feed(sim.battle, `${BLOOD[kind].name}!`);
+    return true;
+  }
   return startAct(sim, spell.id, spell.element, { ...at, yaw, pow, rad: spell.radius, count: spell.jumps, targets });
 }
 
@@ -5575,7 +5588,11 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
   input.cast = input.heavy = input.jump = input.blink = input.special = false;
   input.spells.fill(false);
   input.moveX = input.moveY = 0;
-  const kit: CutKit = {
+  const kit: MoveKit = {
+    restore(share) {
+      p.hp = Math.min(stats.maxHp, p.hp + stats.maxHp * share);
+      for (const u of sim.units) if (u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < 40) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * share);
+    },
     hurt(u, amount, spare) {
       if (u.state === 'dead') return 0;
       const take = spare ? Math.min(amount, Math.max(0, Math.floor(u.hp) - 1)) : amount;

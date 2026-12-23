@@ -35,7 +35,18 @@ function Frame({ children }: { children: React.ReactNode }) {
 /** How big the badges in the corner of the screen are. */
 const CORNER = 44;
 
-/** The arrow on the ground: shown, or not. */
+/** What the arrow's pointing to, under it. */
+function WaySays({ text }: { text: string | null }) {
+  return text ? (
+    <View pointerEvents="none" style={styles.way}>
+      <Text style={styles.wayText} numberOfLines={1}>
+        {text}
+      </Text>
+    </View>
+  ) : null;
+}
+
+/** The arrow: shown, or not. */
 function GuideButton({ on, onPress }: { on: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} hitSlop={4} style={styles.corner} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Quest arrow">
@@ -89,7 +100,7 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
         </View>
       </View>
       <View pointerEvents="box-none" style={styles.bottomCenter}>
-        {hud.yard ? (
+        {hud.yard && (borrowed || !hud.way) ? (
           <Text style={styles.hint} pointerEvents="none">
             {borrowed ? `Trying out: ${borrowed} · ` : 'Training yard · '}special always ready · no spell cooldowns
           </Text>
@@ -101,13 +112,14 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
             </View>
             <Text style={styles.small}>{hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
           </Pressable>
-        ) : (
+        ) : hud.way ? null : (
           <Text style={styles.hint} pointerEvents="none">
             {school ? `Talk to ${MAGIC[school].teacher} to learn a spell. The door’s behind you.` : 'Learn a spell at one of the eight schools, then take a contract at the Guild Board.'}
           </Text>
         )}
       </View>
       {hud.drawn && <MyDraw lot={hud.drawn} />}
+      {!(hud.yard && borrowed) && <WaySays text={hud.way} />}
     </Frame>
   );
 }
@@ -210,7 +222,7 @@ function BloodDrop({ lot }: { lot: NonNullable<HudSnapshot['lot']> }) {
 }
 
 /** What's come up in your own hand: down at your feet, out of the way of his. */
-function MyDraw({ lot }: { lot: NonNullable<HudSnapshot['drawn']> }) {
+export function MyDraw({ lot }: { lot: NonNullable<HudSnapshot['drawn']> }) {
   return (
     <View pointerEvents="none" style={styles.drawn}>
       <BloodDrop lot={lot} />
@@ -358,6 +370,7 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
         </View>
       </View>
       {hud.drawn && <MyDraw lot={hud.drawn} />}
+      <WaySays text={hud.way} />
       {hud.down > 0 && !hud.over && (
         <View pointerEvents="none" style={styles.down}>
           <Text style={styles.downTitle}>The portal has you!</Text>
@@ -415,6 +428,8 @@ const styles = StyleSheet.create({
   warn: { color: '#ffb27a', fontSize: 14, fontWeight: '900', textAlign: 'center', ...hudTheme.shadow },
   rival: { alignSelf: 'stretch', gap: 3 },
   rivalTalk: { alignSelf: 'stretch', alignItems: 'center', gap: 4, marginTop: 2 },
+  way: { position: 'absolute', left: 0, right: 0, bottom: 6, alignItems: 'center' },
+  wayText: { color: '#ffe81a', fontSize: 14, fontWeight: '900', textShadowColor: '#2a2200', textShadowRadius: 3, textShadowOffset: { width: 1, height: 1 } },
   drawn: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center' },
   lot: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 50, marginTop: 4 },
   // (A square with one sharp corner, stood on its end.)

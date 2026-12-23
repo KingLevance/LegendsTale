@@ -701,7 +701,10 @@ function pool(): Look {
     obj: mesh,
     pose(pr, t) {
       mid.set(pr.color);
-      deep.set(pr.color).multiplyScalar(0.22);
+      // (`k` 1: thick, and dark, with hardly any foam on it.)
+      const thick = pr.k;
+      deep.set(pr.color).multiplyScalar(0.22 - 0.12 * thick);
+      mid.multiplyScalar(1 - 0.45 * thick);
       const turn = t * 5.5 * (pr.h || 1);
       let k = 0;
       for (let i = 0; i <= POOL_RINGS; i++) {
@@ -715,7 +718,7 @@ function pool(): Look {
           pos[k * 3 + 2] = z;
           const arm = Math.sin(a * 3 + u * 9 - turn);
           const foam = Math.max(0, (arm - 0.45) / 0.55) * (0.3 + 0.7 * u) + (u > 0.93 ? 0.8 : 0);
-          c.copy(deep).lerp(mid, Math.min(1, u * 1.3)).lerp(WHITE, Math.min(1, foam));
+          c.copy(deep).lerp(mid, Math.min(1, u * 1.3)).lerp(WHITE, Math.min(1, foam) * (1 - 0.72 * thick));
           col[k * 4] = c.r;
           col[k * 4 + 1] = c.g;
           col[k * 4 + 2] = c.b;
