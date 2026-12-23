@@ -1235,11 +1235,15 @@ export class WorldScene {
       const at = new Float32Array(count * 3);
       const colors = new Float32Array(count * 3);
       const hAt = (i: number, j: number) => grid.h[Math.min(grid.rows, Math.max(0, j)) * wide + Math.min(grid.cols, Math.max(0, i))];
+      const reachOf = (o: Obstacle) => (o.kind === 'tree' ? 1.6 * o.s : o.r) + 1.8;
       for (let j = 0; j <= grid.rows; j++) {
+        const z = grid.z0 + j * grid.cell;
+        // (What stands anywhere along this row: asked of everything on the field, at every step of it, it was a good
+        // part of the loading.)
+        const along = arena.obstacles.filter((o) => Math.abs(z - o.z) <= reachOf(o));
         for (let i = 0; i <= grid.cols; i++) {
           const n = j * wide + i;
           const x = grid.x0 + i * grid.cell;
-          const z = grid.z0 + j * grid.cell;
           const y = grid.h[n];
           at.set([x, y, z], n * 3);
           const inside = Math.abs(x) < arena.halfX - 2 && Math.abs(z) < arena.halfZ - 2;
@@ -1268,8 +1272,8 @@ export class WorldScene {
           // Soft shade pooled round the foot of cover (a crown's width for trees) and in hollows, so things sit on
           // the ground rather than float over it.
           let ao = 0.9 + 0.1 * Math.min(1, Math.max(0, (y + 1.5) / 3));
-          for (const o of arena.obstacles) {
-            const reach = (o.kind === 'tree' ? 1.6 * o.s : o.r) + 1.8;
+          for (const o of along) {
+            const reach = reachOf(o);
             const dx = x - o.x;
             const dz = z - o.z;
             if (dx > reach || dx < -reach || dz > reach || dz < -reach) continue;
