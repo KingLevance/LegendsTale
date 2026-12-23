@@ -193,44 +193,45 @@ export class PostFx {
     }
   }
 
-  /** After the world is drawn to the screen: the glow round bright things, and the lens's corners. */
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, glow: number, vignette: number) {
-    if (!this.enabled) return;
+  /** Whether there's a glow made ready for this picture. */
+  private lit = false;
+
+  /** Before the world is drawn: the glow round bright things, made ready off the screen. (Before, not after: a phone's
+      chip works on the screen's picture in its own small memory, and to turn from it to another and back again it must
+      put by the whole of it, four samples to the pixel and their depths, and fetch it all in again.) */
+  before(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, glow: number) {
+    this.lit = false;
+    if (!this.enabled || glow <= 0 || !GLOWING.length) return;
     this.size(renderer);
     const autoClear = renderer.autoClear;
     const layers = camera.layers.mask;
     renderer.getClearColor(this.clear);
     const clearAlpha = renderer.getClearAlpha();
+    // (The shadows wait for the world's own drawing.)
+    const shadows = renderer.shadowMap.needsUpdate;
+    renderer.shadowMap.needsUpdate = false;
     try {
-      if (glow > 0 && GLOWING.length) {
-        // The bright effects alone, small, on black...
-        this.glowScene.fog = scene.fog;
-        for (const o of GLOWING) lend(o);
-        camera.layers.set(GLOW_LAYER);
-        renderer.setRenderTarget(this.a);
-        renderer.setClearColor(0x000000, 1);
-        renderer.autoClear = true;
-        GLOW_PASS.value = 1;
-        GLOW_SHRINK.value = this.a.height / Math.max(1, this.h);
-        renderer.render(this.glowScene, camera);
-        back();
-        GLOW_PASS.value = 0;
-        camera.layers.mask = layers;
-        renderer.setClearColor(this.clear, clearAlpha);
-        // ...blurred twice over: tight round each, and wide.
-        this.blur(renderer, this.a, this.b, this.a, 1, 1);
-        this.blur(renderer, this.a, this.d, this.c, 2, 1.2);
-        renderer.autoClear = false;
-        this.addMat.uniforms.near.value = this.a.texture;
-        this.addMat.uniforms.far.value = this.c.texture;
-        this.addMat.uniforms.amount.value = glow;
-        this.pass(renderer, this.addMat, null);
-      }
-      if (vignette > 0) {
-        renderer.autoClear = false;
-        this.vignetteMat.uniforms.amount.value = vignette;
-        this.pass(renderer, this.vignetteMat, null);
-      }
+      // The bright effects alone, small, on black...
+      this.glowScene.fog = scene.fog;
+      for (const o of GLOWING) lend(o);
+      camera.layers.set(GLOW_LAYER);
+      renderer.setRenderTarget(this.a);
+      renderer.setClearColor(0x000000, 1);
+      renderer.autoClear = true;
+      GLOW_PASS.value = 1;
+      GLOW_SHRINK.value = this.a.height / Math.max(1, this.h);
+      renderer.render(this.glowScene, camera);
+      back();
+      GLOW_PASS.value = 0;
+      camera.layers.mask = layers;
+      renderer.setClearColor(this.clear, clearAlpha);
+      // ...blurred twice over: tight round each, and wide.
+      this.blur(renderer, this.a, this.b, this.a, 1, 1);
+      this.blur(renderer, this.a, this.d, this.c, 2, 1.2);
+      this.addMat.uniforms.near.value = this.a.texture;
+      this.addMat.uniforms.far.value = this.c.texture;
+      this.addMat.uniforms.amount.value = glow;
+      this.lit = true;
     } catch {
       // Drawing into textures isn't supported here: carry on without.
       this.enabled = false;
@@ -240,8 +241,23 @@ export class PostFx {
       camera.layers.mask = layers;
       renderer.setClearColor(this.clear, clearAlpha);
       renderer.autoClear = autoClear;
+      renderer.shadowMap.needsUpdate = shadows;
       renderer.setRenderTarget(null);
     }
+  }
+
+  /** After the world is drawn to the screen: that glow added over it, and the lens's corners. */
+  render(renderer: THREE.WebGLRenderer, vignette: number) {
+    if (!this.enabled) return;
+    this.size(renderer);
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    if (this.lit) this.pass(renderer, this.addMat, null);
+    if (vignette > 0) {
+      this.vignetteMat.uniforms.amount.value = vignette;
+      this.pass(renderer, this.vignetteMat, null);
+    }
+    renderer.autoClear = autoClear;
   }
 
   dispose() {

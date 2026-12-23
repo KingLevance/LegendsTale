@@ -3214,10 +3214,11 @@ export class WorldScene {
     // him. (Soldiers cast no real shadows, and were never caught by it.)
     for (const sk of casters) sk.update();
     casters.clear();
-    renderer.render(this.scene, this.camera);
-    // The finish: light spilling round bright things, and the lens's corners (not when the phone is struggling).
+    // The finish: light spilling round bright things (not when the phone is struggling), and the lens's corners.
     this.post ??= new PostFx();
-    this.post.render(renderer, this.scene, this.camera, this.quality >= 3 ? 0 : GLOW, VIGNETTE);
+    this.post.before(renderer, this.scene, this.camera, this.quality >= 3 ? 0 : GLOW);
+    renderer.render(this.scene, this.camera);
+    this.post.render(renderer, VIGNETTE);
     for (const o of away) o.visible = true;
   }
 
