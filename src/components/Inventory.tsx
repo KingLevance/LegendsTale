@@ -1,0 +1,352 @@
+/* The inventory: your mage stands on the left, and everything they own is on the right. Weapons and outfits are laid out
+   as tiles: touch one and the mage tries it on, with what it would do to each of your numbers beside it. There are three
+   sets of gear to change between (weapon, outfit and spells together), the spells you carry, and how you look. */
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DYES, ELEMENT_COLOR, FREE_GEAR, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
+import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf } from '../engine/game';
+import type { Action, Appearance, GameState, OutfitDef, OutfitId, SpellId, StaffDef, StaffId, WeaponKind } from '../engine/types';
+import { Icon } from '../ui/Icon';
+import { OUTFIT_ICON, SPELL_ICON, WEAPON_ICON } from '../ui/icons';
+import { colors, radius, spacing } from '../ui/theme';
+import { cutDef } from '../world/cutaway';
+import { specialFor } from '../world/sim';
+
+type Tab = 'weapon' | 'outfit' | 'spells' | 'look';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'weapon', label: 'Weapons' },
+  { id: 'outfit', label: 'Outfits' },
+  { id: 'spells', label: 'Spells' },
+  { id: 'look', label: 'Look' },
+];
+const KIND_NAME: Record<WeaponKind, string> = { staff: 'Staff', grimoire: 'Grimoire', sword: 'Sword', chains: 'Chains', scythe: 'Scythe', gauntlets: 'Gauntlets', bow: 'Bow', spear: 'Spear', daggers: 'Daggers', hammer: 'Hammer', fans: 'War fans', talismans: 'Seals', cannon: 'Cannon', drum: 'Drum', mirror: 'Mirror', strings: 'Strings' };
+
+function Item({ icon, name, detail, active, onPress, children }: { icon?: string; name: string; detail: string; active: boolean; onPress?: () => void; children?: React.ReactNode }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.item, active && styles.itemOn]} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: active }}>
+      <Icon name={icon} size={32} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.name}>{name}</Text>
+        <Text style={styles.detail}>{detail}</Text>
+      </View>
+      {children ?? (active ? <Text style={styles.check}>✓</Text> : null)}
+    </Pressable>
+  );
+}
+
+function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.chip, on && styles.chipOn]} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }}>
+      <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** One of a handful of choices that wrap onto as many lines as they need. */
+function Pick({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.pick, on && styles.chipOn]} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }}>
+      <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** A row of dyes, led by "the gear's own colour". */
+function Dyes({ value, own, ownLabel, onPick }: { value: string | null; own: string; ownLabel: string; onPick: (c: string | null) => void }) {
+  return (
+    <View style={styles.dyes}>
+      <Pressable onPress={() => onPick(null)} style={[styles.dyeOwn, value === null && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={ownLabel}>
+        <View style={[styles.dyeDot, { backgroundColor: own }]} />
+        <Text style={styles.chipText}>{ownLabel}</Text>
+      </Pressable>
+      {DYES.map((d) => (
+        <Pressable key={d.color} onPress={() => onPick(d.color)} style={[styles.dye, { backgroundColor: d.color }, value === d.color && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={d.name} />
+      ))}
+    </View>
+  );
+}
+
+function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <View style={styles.toggle}>
+      <Text style={[styles.name, { flex: 1 }]}>{label}</Text>
+      <Chip label="Show" on={on} onPress={() => onChange(true)} />
+      <Chip label="Hide" on={!on} onPress={() => onChange(false)} />
+    </View>
+  );
+}
+
+
+/** What's being tried on: seen on the mage (and usable in the training yard), whoever it belongs to. */
+export type Trial = { staff?: StaffId; outfit?: OutfitId };
+
+/** The numbers an outfit or a weapon moves, and how each is written. */
+const STATS: { label: string; of: (s: BattleStats) => number; show: (n: number) => string; some?: true }[] = [
+  { label: 'Health', of: (s) => s.maxHp, show: (n) => `${Math.round(n)}` },
+  { label: 'Mana', of: (s) => s.maxMana, show: (n) => `${Math.round(n)}` },
+  { label: 'Mana back', of: (s) => s.manaRegen, show: (n) => `${n.toFixed(1)}/s` },
+  { label: 'Power', of: (s) => s.power, show: (n) => n.toFixed(1) },
+  { label: 'Attacks', of: (s) => 1 / s.rate, show: (n) => `${n.toFixed(1)}/s` },
+  { label: 'Ward', of: (s) => s.ward, show: (n) => `${Math.round(n)}` },
+  { label: 'Speed', of: (s) => s.speed, show: (n) => n.toFixed(1) },
+  { label: 'Life drain', of: (s) => (s.leech ?? 0) * 100, show: (n) => `${Math.round(n)}%`, some: true },
+  { label: 'Thorns', of: (s) => (s.thorns ?? 0) * 100, show: (n) => `${Math.round(n)}%`, some: true },
+];
+
+function Stats({ now, then }: { now: BattleStats; then: BattleStats }) {
+  return (
+    <View style={styles.stats}>
+      {STATS.filter((s) => !s.some || s.of(now) || s.of(then)).map((s) => {
+        const d = s.of(then) - s.of(now);
+        const moved = s.show(s.of(then)) !== s.show(s.of(now));
+        return (
+          <View key={s.label} style={styles.stat}>
+            <Text style={styles.statName}>{s.label}</Text>
+            <Text style={[styles.statValue, moved && { color: d > 0 ? colors.good : colors.danger }]}>
+              {s.show(s.of(then))}
+              {moved ? (d > 0 ? ' ▲' : ' ▼') : ''}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const RIM: Record<OutfitDef['from'], string> = { shop: '#7d77b8', found: '#5cc8ff', quest: '#ffc94a' };
+
+function Tile({ icon, name, rim, dot, on, picked, owned, onPress }: { icon: string; name: string; rim: string; dot?: string; on: boolean; picked: boolean; owned: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.tile, { borderColor: rim }, picked && styles.tileOn]} accessibilityRole="button" accessibilityLabel={`${name}${on ? ', equipped' : owned ? '' : ', not yours yet'}`} accessibilityState={{ selected: picked }}>
+      <View style={!owned && { opacity: 0.38 }}>
+        <Icon name={icon} size={50} />
+      </View>
+      {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
+      {on ? <Text style={styles.worn}>✓</Text> : !owned ? <Text style={styles.lock}>🔒</Text> : null}
+    </Pressable>
+  );
+}
+
+/** Where to get what isn't yours. */
+export function whereFrom(d: Pick<StaffDef | OutfitDef, 'rank' | 'price' | 'from'>, shop: string): string {
+  if (d.from === 'found') return `Turns up in the spoils of ${d.rank > 1 ? `tier ${d.rank} contracts and harder` : 'any contract'}.`;
+  if (d.from === 'quest') return 'It can’t be bought. Somebody in one of the schools knows about it.';
+  return `${shop} sells it: ${d.price} gold${d.rank ? `, to a mage of the rank of ${RANKS[d.rank].name}` : ''}.`;
+}
+
+/** What an outfit does, in one line. */
+export function outfitDetail(o: OutfitDef): string {
+  const pct = (n: number, what: string) => (n ? `${n > 0 ? '+' : '−'}${Math.abs(Math.round(n * 100))}% ${what}` : '');
+  return [o.hp && `+${o.hp} health`, o.mana && `+${o.mana} mana`, o.regen && `+${o.regen} mana/s`, o.ward && `ward ${o.ward}`, pct(o.power, 'power'), pct(o.haste, 'attack speed'), pct(o.speed, 'speed'), o.leech && `drains ${Math.round(o.leech * 100)}%`, o.thorns && 'thorns'].filter(Boolean).join(' · ');
+}
+
+export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: { state: GameState; dispatch: (a: Action) => void; trial: Trial | null; onTrial: (t: Trial | null) => void; onKeep: () => void; onClose: () => void }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState<Tab>('weapon');
+  const { hero } = state;
+  const { loadout } = hero;
+  const look = appearanceOf(hero);
+  const seen = outfitSeen(hero);
+  const now = useMemo(() => battleStats(hero), [hero]);
+  const power = now.power;
+  const element = STAFFS[loadout.staff].element;
+  const style = (a: Partial<Appearance>) => dispatch({ type: 'setAppearance', appearance: a });
+  const carry = (id: SpellId) => dispatch({ type: 'toggleSpell', id });
+  const gear = tab === 'weapon' || tab === 'outfit';
+  const show = (t: Tab) => {
+    setTab(t);
+    onTrial(null);
+  };
+
+  // What's picked: what's being tried on, or else what's worn.
+  const staff = STAFFS[trial?.staff ?? loadout.staff];
+  const outfit = OUTFITS[trial?.outfit ?? loadout.outfit];
+  const def = tab === 'weapon' ? staff : outfit;
+  const owned = tab === 'weapon' ? hero.staffs.includes(staff.id) : hero.outfits.includes(outfit.id);
+  const on = tab === 'weapon' ? loadout.staff === staff.id : loadout.outfit === outfit.id;
+  const then = useMemo(() => (trial ? battleStats({ ...hero, loadout: { ...loadout, ...trial } }) : now), [hero, loadout, trial, now]);
+  const equip = () => {
+    if (tab === 'weapon') dispatch(owned ? { type: 'equipStaff', id: staff.id } : { type: 'buyStaff', id: staff.id });
+    else dispatch(owned ? { type: 'equipOutfit', id: outfit.id } : { type: 'buyOutfit', id: outfit.id });
+    onTrial(null);
+  };
+  // (Yours first, then by what it takes to get them.)
+  const order = <T extends { id: string; rank: number }>(all: T[], mine: string[]) => [...all].sort((a, b) => Number(mine.includes(b.id)) - Number(mine.includes(a.id)) || a.rank - b.rank);
+
+  return (
+    // `data-panel` tells the web mouse controls that clicks in here aren't for the world.
+    <View style={[styles.panel, { width: Math.min(560, width * 0.6), top: insets.top + 8, bottom: insets.bottom + 8, right: insets.right + 10 }]} {...{ dataSet: { panel: '1' } }}>
+      <View style={styles.header}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title} numberOfLines={1}>
+            {hero.name}
+          </Text>
+          <Text style={styles.muted}>
+            {RANKS[rankOf(hero.renown)].name} · level {hero.level} · <Text style={{ color: colors.gold }}>{hero.gold} gold</Text>
+          </Text>
+        </View>
+        <Text style={styles.muted}>Set</Text>
+        {[0, 1, 2].map((n) => {
+          const at = (hero.set ?? 0) === n;
+          return (
+            <Pressable key={n} onPress={() => (onTrial(null), dispatch({ type: 'useSet', n }))} style={[styles.set, at && styles.chipOn]} accessibilityRole="button" accessibilityLabel={`Gear set ${n + 1}`} accessibilityState={{ selected: at }}>
+              <Text style={[styles.chipText, at && styles.chipTextOn]}>{n + 1}</Text>
+            </Pressable>
+          );
+        })}
+        <Pressable onPress={onClose} style={styles.done} accessibilityRole="button" accessibilityLabel="Done">
+          <Text style={styles.doneText}>Done</Text>
+        </Pressable>
+      </View>
+      <View style={styles.tabs}>
+        {TABS.map((t) => (
+          <Chip key={t.id} label={t.label} on={tab === t.id} onPress={() => show(t.id)} />
+        ))}
+      </View>
+      {gear ? (
+        <View style={styles.gear}>
+          <ScrollView style={{ flex: 1.12 }} contentContainerStyle={styles.tiles}>
+            {tab === 'weapon'
+              ? order(Object.values(STAFFS), hero.staffs).map((w) => <Tile key={w.id} icon={WEAPON_ICON[w.kind]} name={w.name} rim={RIM[w.from ?? 'shop']} dot={ELEMENT_COLOR[w.element]} on={loadout.staff === w.id} picked={staff.id === w.id} owned={hero.staffs.includes(w.id)} onPress={() => onTrial(w.id === loadout.staff ? null : { staff: w.id })} />)
+              : order(Object.values(OUTFITS), hero.outfits).map((o) => <Tile key={o.id} icon={OUTFIT_ICON(o.id)} name={o.name} rim={RIM[o.from]} on={loadout.outfit === o.id} picked={outfit.id === o.id} owned={hero.outfits.includes(o.id)} onPress={() => onTrial(o.id === loadout.outfit ? null : { outfit: o.id })} />)}
+          </ScrollView>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
+            <Text style={styles.pickName}>{def.name}</Text>
+            <Text style={[styles.detail, { color: RIM[def.from ?? 'shop'] }]}>{tab === 'weapon' ? `${KIND_NAME[staff.kind]} · ${staff.element}` : outfit.good}</Text>
+            {on ? (
+              <Text style={styles.wearing}>✓ {tab === 'weapon' ? 'Equipped' : 'Wearing it'}</Text>
+            ) : owned || FREE_GEAR ? (
+              <Pressable onPress={equip} style={styles.equip} accessibilityRole="button" accessibilityLabel={`Equip ${def.name}`}>
+                <Text style={styles.doneText}>{owned ? (tab === 'weapon' ? 'Equip' : 'Wear it') : 'Take it · free'}</Text>
+              </Pressable>
+            ) : (
+              <Text style={styles.muted}>🔒 {whereFrom(def, tab === 'weapon' ? 'Orla' : 'Tailor Bim')}</Text>
+            )}
+            {!owned && tab === 'weapon' && (
+              <Pressable onPress={onKeep} style={styles.pick} accessibilityRole="button" accessibilityLabel={`Try ${def.name} in the training yard`}>
+                <Text style={styles.chipText}>Borrow it for the training yard</Text>
+              </Pressable>
+            )}
+            <Stats now={now} then={then} />
+            <Text style={styles.muted}>{def.description}</Text>
+            {tab === 'weapon' && <Text style={styles.muted}>Special move: <Text style={{ color: colors.text, fontWeight: '800' }}>{cutDef(specialFor({ ...loadout, staff: staff.id }))?.name}</Text></Text>}
+            {tab === 'weapon' && <Text style={[styles.muted, resonanceOf(hero) > 0 && on && { color: ELEMENT_COLOR[element] }]}>{on ? resonanceNote(hero) : ''}</Text>}
+          </ScrollView>
+        </View>
+      ) : (
+      <ScrollView contentContainerStyle={styles.list}>
+        {tab === 'spells' && <Text style={[styles.muted, resonanceOf(hero) > 0 && { color: ELEMENT_COLOR[element], fontWeight: '800' }]}>{resonanceNote(hero)}</Text>}
+        {tab === 'spells' && (
+          <>
+            <Text style={styles.muted}>Carry as many spells as you like. Three are on your buttons at a time: swipe round them (or press Z / C) to turn up the rest. The schools in Magacia teach more, and there are scrolls to be found out on contracts.</Text>
+            {Object.values(SPELLS)
+              .filter((s) => hero.spells.includes(s.id) && !s.archived)
+              .map((s) => {
+                const slot = loadout.spells.indexOf(s.id);
+                const amount = Math.round(s.potency * power);
+                return (
+                  <Item key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={`${s.element === element ? '✦ ' : ''}${s.element} · ${s.kind === 'heal' ? `heals ${amount}` : s.id === 'latticeward' ? `each plate takes ${amount}` : s.kind === 'ward' ? `absorbs ${amount}` : s.id === 'rampart' ? `seven stones, ${Math.round(amount * 0.8)} each` : s.kind === 'raise' ? `${Math.round(amount * 5)} health, ${Math.round(amount * 0.3)} a blow` : `${amount} damage`} · ${s.mana} mana · ${s.cooldown}s`} active={slot >= 0}>
+                    <View style={styles.slots}>
+                      <Pressable onPress={() => carry(s.id)} style={[styles.slot, slot >= 0 && { backgroundColor: ELEMENT_COLOR[s.element], borderColor: '#fff' }]} accessibilityRole="button" accessibilityLabel={`${slot >= 0 ? 'Put away' : 'Carry'} ${s.name}`}>
+                        <Text style={[styles.slotText, slot >= 0 && { color: '#1a1530' }]}>{slot >= 0 ? `${slot + 1}` : '+'}</Text>
+                      </Pressable>
+                    </View>
+                  </Item>
+                );
+              })}
+          </>
+        )}
+        {tab === 'look' && (
+          <>
+            <Text style={styles.muted}>Only for looks: what you’re wearing still does its job underneath, and hidden gear too.</Text>
+            <Text style={styles.section}>Look like</Text>
+            <View style={styles.tiles}>
+              {[hero.loadout.outfit, ...hero.outfits.filter((id) => id !== hero.loadout.outfit)].map((id) => {
+                const own = id === hero.loadout.outfit;
+                return <Tile key={id} icon={OUTFIT_ICON(id)} name={own ? `${OUTFITS[id].name}, as worn` : OUTFITS[id].name} rim={own ? colors.trim : '#7d77b8'} on={own} picked={seen.id === id} owned onPress={() => style({ outfit: own ? null : id })} />;
+              })}
+            </View>
+            <Text style={styles.section}>Skin</Text>
+            <View style={styles.dyes}>
+              {SKIN_TONES.map((s) => {
+                const on = (look.skin ?? null) === (s.own ? null : s.color);
+                return <Pressable key={s.color} onPress={() => style({ skin: s.own ? null : s.color })} style={[styles.dye, { backgroundColor: s.color }, on && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={`Skin: ${s.name}`} accessibilityState={{ selected: on }} />;
+              })}
+            </View>
+            {!seen.bare && <Text style={styles.muted}>This outfit covers you up: your skin shows on the ones with a bare face.</Text>}
+            <Text style={styles.section}>Hat</Text>
+            <View style={styles.hats}>
+              <Pick label="None" on={!look.hat} onPress={() => style({ hat: false })} />
+              {Object.values(HATS)
+                .filter((h) => h.id === 'own' || seen.hats)
+                .map((h) => (
+                  <Pick key={h.id} label={h.name} on={look.hat && (h.id === 'own' ? !seen.hats || look.headwear === 'own' : look.headwear === h.id)} onPress={() => style({ hat: true, headwear: h.id })} />
+                ))}
+            </View>
+            {!seen.hats && <Text style={styles.muted}>This outfit’s headgear is part of it: other hats go on the outfits with a bare head underneath.</Text>}
+            <Text style={styles.section}>Show</Text>
+            <Toggle label="Cape" on={look.cape} onChange={(cape) => style({ cape })} />
+            <Toggle label="Weapon" on={look.weapon} onChange={(weapon) => style({ weapon })} />
+            <Text style={styles.section}>Outfit colour</Text>
+            {seen.dyes !== 'all' && <Text style={styles.muted}>{seen.dyes === 'cape' ? 'Only this one’s cape takes a dye.' : 'This one won’t take a dye.'}</Text>}
+            <Dyes value={look.robeColor} own={seen.color ?? '#8d86c9'} ownLabel="Its own" onPick={(robeColor) => style({ robeColor })} />
+            <Text style={styles.section}>Hat colour</Text>
+            <Dyes value={look.hatColor} own={look.robeColor ?? seen.color ?? '#8d86c9'} ownLabel="Match outfit" onPick={(hatColor) => style({ hatColor })} />
+            <Text style={styles.section}>Cape colour</Text>
+            <Dyes value={look.capeColor} own={look.robeColor ?? seen.color ?? '#8d86c9'} ownLabel="Match outfit" onPick={(capeColor) => style({ capeColor })} />
+          </>
+        )}
+      </ScrollView>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  panel: { position: 'absolute', backgroundColor: 'rgba(33,29,71,0.92)', borderColor: colors.trim, borderWidth: 2, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  title: { color: colors.text, fontSize: 17, fontWeight: '900' },
+  muted: { color: colors.muted, fontSize: 11.5 },
+  done: { backgroundColor: '#9a7420', borderRadius: radius.sm, paddingHorizontal: spacing.lg, paddingVertical: 8 },
+  doneText: { color: colors.text, fontWeight: '900', fontSize: 13 },
+  tabs: { flexDirection: 'row', gap: 6 },
+  list: { gap: 6, paddingBottom: spacing.sm },
+  item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, paddingVertical: 7, paddingHorizontal: spacing.sm },
+  itemOn: { borderColor: colors.trim, backgroundColor: '#3b3478' },
+  name: { color: colors.text, fontWeight: '800', fontSize: 13.5 },
+  detail: { color: colors.accent, fontSize: 11 },
+  check: { color: colors.trim, fontSize: 18, fontWeight: '900', paddingHorizontal: 4 },
+  chip: { flex: 1, alignItems: 'center', backgroundColor: colors.border, borderRadius: radius.sm, paddingVertical: 7, paddingHorizontal: 10 },
+  chipOn: { backgroundColor: colors.trim },
+  pick: { backgroundColor: colors.border, borderRadius: radius.sm, paddingVertical: 7, paddingHorizontal: 11 },
+  hats: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chipText: { color: colors.text, fontWeight: '800', fontSize: 12 },
+  chipTextOn: { color: '#2a1d05' },
+  gear: { flex: 1, flexDirection: 'row', gap: spacing.sm },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingBottom: spacing.sm },
+  tile: { width: 62, height: 62, borderRadius: radius.md, borderWidth: 2, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  tileOn: { backgroundColor: '#574da8', borderColor: '#ffffff' },
+  dot: { position: 'absolute', left: 4, top: 4, width: 11, height: 11, borderRadius: 6, borderWidth: 1.5, borderColor: '#1a1230' },
+  worn: { position: 'absolute', right: 3, bottom: 0, color: colors.good, fontSize: 15, fontWeight: '900', textShadowColor: '#000', textShadowRadius: 3 },
+  lock: { position: 'absolute', right: 2, bottom: 2, fontSize: 11 },
+  pickName: { color: colors.text, fontWeight: '900', fontSize: 15 },
+  wearing: { color: colors.good, fontWeight: '900', fontSize: 12.5 },
+  equip: { backgroundColor: '#9a7420', borderRadius: radius.sm, paddingVertical: 8, alignItems: 'center' },
+  stats: { backgroundColor: 'rgba(0,0,0,0.25)', borderRadius: radius.md, paddingVertical: 5, paddingHorizontal: 8 },
+  stat: { flexDirection: 'row', justifyContent: 'space-between' },
+  statName: { color: colors.muted, fontSize: 12, lineHeight: 17 },
+  statValue: { color: colors.text, fontSize: 12, lineHeight: 17, fontWeight: '800' },
+  set: { width: 34, height: 32, borderRadius: radius.sm, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  slots: { flexDirection: 'row', gap: 5 },
+  slot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface },
+  slotText: { color: colors.text, fontWeight: '900', fontSize: 13 },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: spacing.sm },
+  section: { color: colors.text, fontWeight: '900', fontSize: 13, marginTop: spacing.sm },
+  dyes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  dye: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)' },
+  dyeOwn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.border, borderRadius: 15, paddingHorizontal: 10, height: 30, borderWidth: 2, borderColor: 'transparent' },
+  dyeDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)' },
+  dyeOn: { borderColor: '#ffffff', borderWidth: 3 },
+});

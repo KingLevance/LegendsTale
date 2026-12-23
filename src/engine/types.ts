@@ -16,15 +16,16 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   // The shield of hexagons (lattice.ts, spells5.ts).
   | 'latticeward';
 
-/** What the mage is dressed as: purely for looks (the robe you've equipped still does its job underneath). */
-export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief';
+/** What the mage wears: how they look, and what it does for them (see outfits.ts). */
+export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin';
+/** Where a weapon or an outfit comes from: a shop, the spoils of a contract, or somebody's thanks (see quests.ts). */
+export type Source = 'shop' | 'found' | 'quest';
 /** What's on your head: the outfit's own hat, or one of the others. */
 export type HatId = 'own' | 'wizard' | 'helm' | 'furs' | 'hood' | 'ragged' | 'horned' | 'crown' | 'straw';
 export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword' | 'demonblade' | 'stoneheart' | 'spiritchains' | 'reaper' | 'titanfists' | 'dawnbow' | 'skypiercer' | 'twinfangs' | 'worldbreaker' | 'galefans' | 'sealtags' | 'aethercannon' | 'wardrum' | 'dawnmirror' | 'heartstrings';
 /** What a weapon is: a staff (fires bolts), a grimoire (floats beside you and throws homing pages), the mana sword (a
     blade of light that burns mana while it's lit), or one of the arms (each fights its own way: see ARMS in sim.ts). */
 export type WeaponKind = 'staff' | 'grimoire' | 'sword' | 'chains' | 'scythe' | 'gauntlets' | 'bow' | 'spear' | 'daggers' | 'hammer' | 'fans' | 'talismans' | 'cannon' | 'drum' | 'mirror' | 'strings';
-export type RobeId = 'traveler' | 'battlerobe' | 'runedmantle' | 'regalia';
 export type NationId = 'aurelia' | 'drakmoor' | 'verdane' | 'frostmark';
 export type Biome = 'plains' | 'desert' | 'snow' | 'ruins';
 export type UnitKind = 'soldier' | 'archer' | 'brute' | 'fiend' | 'spitter' | 'boss' | 'mage';
@@ -78,21 +79,39 @@ export interface StaffDef {
   trim?: string;
   price: number;
   rank: number;
+  /** Where it's got (missing: the shop). */
+  from?: Source;
   /** Its own special move, in place of the one its kind of weapon gives (see MOVE_OF in world/moves.ts). */
   special?: string;
 }
 
-export interface RobeDef {
-  id: RobeId;
+export interface OutfitDef {
+  id: OutfitId;
   name: string;
   description: string;
+  /** What it's good for, in a few words. */
+  good: string;
   hp: number;
   mana: number;
   /** Damage taken is reduced by this much, flat. */
   ward: number;
-  color: string;
+  /** The rest are explained in outfits.ts. */
+  regen: number;
+  speed: number;
+  haste: number;
+  power: number;
+  leech: number;
+  thorns: number;
+  /** Its cloth, where that isn't as the figure comes. */
+  color: string | null;
+  /** The hat it comes with, where that isn't the figure's own. */
+  hat?: HatId;
+  dyes: 'all' | 'cape' | 'none';
+  hats: boolean;
+  bare: boolean;
   price: number;
   rank: number;
+  from: Source;
 }
 
 export interface RankDef {
@@ -155,7 +174,7 @@ export interface ContractDef {
 
 export interface Loadout {
   staff: StaffId;
-  robe: RobeId;
+  outfit: OutfitId;
   /** The spells carried, as many as you like, in the order they come round on the wheel: three at a time are on the
       buttons, and a spin turns the next ones up (see WorldRuntime.spin). (A null is skipped.) */
   spells: (SpellId | null)[];
@@ -172,9 +191,15 @@ export interface Hero {
   renown: number;
   kills: number;
   staffs: StaffId[];
-  robes: RobeId[];
+  outfits: OutfitId[];
   spells: SpellId[];
   loadout: Loadout;
+  /** Three sets of gear to change between, the one being worn among them (its entry is out of date while it is: see
+      `loadout`); and which that is. (Missing until the first change.) */
+  sets?: (Loadout | null)[];
+  set?: number;
+  /** Contracts won since the spoils last had a weapon or an outfit in them. */
+  dry?: number;
   /** How the mage looks, apart from what they have equipped (missing from older saves: the defaults then). */
   appearance?: Appearance;
   /** How many times each contract has been won. */
@@ -190,8 +215,8 @@ export interface Hero {
   story?: Story;
 }
 
-/** The wardrobe: show or hide the hat, the cape and the weapon, and dye the robe, hat and cape any colour (null: the
-    equipped robe's own colour). Purely for looks: none of it changes what the gear does. */
+/** The wardrobe: show or hide the hat, the cape and the weapon, and dye the outfit, hat and cape any colour (null: as
+    they come). Purely for looks: none of it changes what the gear does. */
 export interface Appearance {
   hat: boolean;
   cape: boolean;
@@ -201,7 +226,8 @@ export interface Appearance {
   capeColor: string | null;
   /** The mage's skin (null: as the figures come). */
   skin: string | null;
-  outfit: OutfitId;
+  /** Another outfit's look over the one that's worn (null: none). */
+  outfit: OutfitId | null;
   /** Which hat, when one is shown (missing from older saves: the outfit's own). */
   headwear: HatId;
 }
@@ -245,6 +271,8 @@ export interface Payout {
   kills: number;
   /** A piece of gear found in the spoils, if any. */
   drop: string | null;
+  /** Which it is, if it's a weapon or an outfit. */
+  dropId?: StaffId | OutfitId;
   /** A spell learned from a scroll that turned up in the fighting. */
   scroll?: SpellId;
   /** What the Concord took on top of it, from whoever hired you (missing from older saves). */
@@ -279,14 +307,15 @@ export interface GameState {
 
 export type Action =
   | { type: 'buyStaff'; id: StaffId }
-  | { type: 'buyRobe'; id: RobeId }
+  | { type: 'buyOutfit'; id: OutfitId }
   /** Taught by a school's teacher, for gold; or read off a scroll found on the field, for nothing. */
   | { type: 'buySpell'; id: SpellId }
   | { type: 'foundScroll'; id: SpellId }
   /** What Mr. Sallow had under the counter. */
   | { type: 'rubbing' }
   | { type: 'equipStaff'; id: StaffId }
-  | { type: 'equipRobe'; id: RobeId }
+  | { type: 'equipOutfit'; id: OutfitId }
+  | { type: 'useSet'; n: number }
   | { type: 'toggleSpell'; id: SpellId }
   | { type: 'setAppearance'; appearance: Partial<Appearance> }
   | { type: 'contractFinished'; result: ContractResult }

@@ -6,7 +6,7 @@ import { makeInput } from '../input';
 import { BALL, isShut, latticeUp } from '../lattice';
 import { makeBattleSim, Sim, step, Unit } from '../sim';
 
-const KNOWS: Loadout = { staff: 'wand', robe: 'traveler', spells: ['latticeward', 'spark', 'mend'] };
+const KNOWS: Loadout = { staff: 'wand', outfit: 'wizard', spells: ['latticeward', 'spark', 'mend'] };
 const stats = battleStats({ level: 1, loadout: KNOWS });
 const DT = 1 / 60;
 

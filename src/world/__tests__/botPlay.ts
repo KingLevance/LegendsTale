@@ -9,10 +9,10 @@ import { deploy, makeBattleSim, step, type Sim, type SimEvent, type Unit } from 
 /** Gear that fits each tier. */
 export const GEAR: Record<number, Partial<Hero>> = {
   1: {},
-  2: { level: 4, loadout: { staff: 'emberrod', robe: 'battlerobe', spells: ['firebolt', 'fireball', 'mend'] } },
-  3: { level: 8, loadout: { staff: 'stormcaller', robe: 'runedmantle', spells: ['firebolt', 'fireball', 'chainlightning'] } },
-  4: { level: 12, loadout: { staff: 'stormcaller', robe: 'runedmantle', spells: ['meteor', 'fireball', 'chainlightning'] } },
-  5: { level: 16, loadout: { staff: 'archstaff', robe: 'regalia', spells: ['meteor', 'fireball', 'chainlightning'] } },
+  2: { level: 4, loadout: { staff: 'emberrod', outfit: 'cleric', spells: ['firebolt', 'fireball', 'mend'] } },
+  3: { level: 8, loadout: { staff: 'stormcaller', outfit: 'cleric', spells: ['firebolt', 'fireball', 'chainlightning'] } },
+  4: { level: 12, loadout: { staff: 'stormcaller', outfit: 'cleric', spells: ['meteor', 'fireball', 'chainlightning'] } },
+  5: { level: 16, loadout: { staff: 'archstaff', outfit: 'regalia', spells: ['meteor', 'fireball', 'chainlightning'] } },
 };
 
 /** Stand off from the nearest foe, face it, hold fire, throw spells when ready, blink away when crowded. */

@@ -6,7 +6,7 @@ import { playSfx, setSoundSettings, soundAvailable, useSoundSettings } from '../
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ELEMENT_COLOR, RANKS, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
-import { appearanceOf, newGame, rankOf, resonanceOf, robeColorOf } from '../engine/game';
+import { seenAs, newGame, rankOf, resonanceOf, robeColorOf } from '../engine/game';
 import type { GameState, School } from '../engine/types';
 import { useGame } from '../store/GameProvider';
 import { Icon } from '../ui/Icon';
@@ -23,7 +23,7 @@ const INK = '#2a1d05';
 
 function lookOf(state: GameState): Look {
   const { staff } = state.hero.loadout;
-  return { robe: robeColorOf(state.hero), appearance: appearanceOf(state.hero), orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'], weapon: staff, resonance: resonanceOf(state.hero) };
+  return { robe: robeColorOf(state.hero), appearance: seenAs(state.hero), orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'], weapon: staff, resonance: resonanceOf(state.hero) };
 }
 
 /** The opening loading screen is shown once a launch: come back to the title later and Magacia is already in memory. */
@@ -227,6 +227,7 @@ function SoundRow({ onCredits }: { onCredits: () => void }) {
 const CREDITS: { what: string; who: string; license?: string }[] = [
   { what: 'Characters', who: 'KayKit Character Packs: Adventurers and Skeletons, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Nation armies', who: 'Paladin, Black Knight and Orc Brute from KayKit Mystery Monthly; Ranger, Rogue, Skeleton Rogue and Necromancer from the KayKit Character Packs, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
+  { what: 'Outfits', who: 'Ninja, Vampire, Witch, Tiefling, Cleric, Plant Warrior, Avian and Toy Soldier from KayKit Mystery Monthly, Druid from KayKit Adventurers 2.0, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Battlefields', who: 'KayKit Medieval Hexagon Pack, Forest Nature Pack, Dungeon Remastered and Halloween Bits, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Animations', who: 'KayKit Character Animations, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Great summons', who: 'The colossus, storm drake, water wyrm, archer of light and phoenix: made for this game with Meshy AI (meshy.ai) and finished in Blender', license: 'Original' },

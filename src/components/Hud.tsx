@@ -38,7 +38,7 @@ function CornerButton({ label, onPress, text }: { label: string; onPress: () => 
   );
 }
 
-export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, school }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; school?: Element }) {
+export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, school, borrowed }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; school?: Element; borrowed?: string }) {
   const { hero } = state;
   const rank = rankOf(hero.renown);
   const next = RANKS[rank + 1];
@@ -65,14 +65,14 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, school
         </View>
         <View style={styles.corners}>
           {hero.story?.clues.length ? <CornerButton label="Notebook" onPress={onNotes} text="📓" /> : null}
-          <CornerButton label="Wardrobe" onPress={onWardrobe} text="🧙" />
+          <CornerButton label="Inventory" onPress={onWardrobe} text="🧙" />
           <CornerButton label="Menu" onPress={onMenu} text="☰" />
         </View>
       </View>
       <View pointerEvents="box-none" style={styles.bottomCenter}>
         {hud.yard ? (
           <Text style={styles.hint} pointerEvents="none">
-            Training yard · special always ready · no spell cooldowns
+            {borrowed ? `Trying out: ${borrowed} · ` : 'Training yard · '}special always ready · no spell cooldowns
           </Text>
         ) : hud.near ? (
           <Pressable onPress={onTalk} style={styles.talk} accessibilityRole="button" accessibilityLabel={`Visit ${hud.near.name}`}>

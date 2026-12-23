@@ -7,7 +7,7 @@ import { makeInput } from '../input';
 import { ARMS, makeBattleSim, Sim, specialFor, step } from '../sim';
 
 const ARMED = (Object.keys(STAFFS) as StaffId[]).filter((id) => ARMS[STAFFS[id].kind]);
-const withStaff = (staff: StaffId): Loadout => ({ staff, robe: 'traveler', spells: ['firebolt', 'frostnova', 'spark'] });
+const withStaff = (staff: StaffId): Loadout => ({ staff, outfit: 'wizard', spells: ['firebolt', 'frostnova', 'spark'] });
 const statsOf = (staff: StaffId) => battleStats({ level: 1, loadout: withStaff(staff) });
 
 /** One tough enemy standing still where the camera looks (camYaw 0 looks towards -z), everyone else sent away. */

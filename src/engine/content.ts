@@ -1,8 +1,8 @@
 /* The game's data: spells, staffs, robes, ranks, nations, soldiers and contracts. Add new ones here; the rest of the
    game reads from these tables. */
-import type { HatId, OutfitId, ContractDef, NationDef, NationId, RankDef, RobeDef, RobeId, School, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind } from './types';
+import type { ContractDef, NationDef, NationId, RankDef, School, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind } from './types';
 
-/** Playtesting: every staff, grimoire, sword, spell and robe is free and unlocked at any rank. Set to false to bring
+/** Playtesting: every weapon and outfit is free and unlocked at any rank. Set to false to bring
     back gold prices and rank locks (the prices and ranks below are kept as they are). */
 export const FREE_GEAR = true;
 /** The level a mage has to have reached to be taught a spell, by the spell's rank. (About where they'd be on earning that
@@ -26,9 +26,6 @@ export const SKIN_TONES: { name: string; color: string; own?: true }[] = [
   { name: 'Deep brown', color: '#5f3722' },
   { name: 'Ebony', color: '#432619' },
 ];
-/** The outfits with a bare face. */
-export const BARE_FACED: readonly OutfitId[] = ['wizard', 'knight', 'ranger', 'wildheart', 'duelist', 'wayfarer'];
-
 /** Dyes for the wardrobe: any of these for the robe or the hat. */
 export const DYES: { name: string; color: string }[] = [
   { name: 'Midnight', color: '#2b3a8c' },
@@ -137,75 +134,39 @@ export const STAFFS: Record<StaffId, StaffDef> = {
   wand: { id: 'wand', name: 'Apprentice Wand', description: 'Standard issue. Everyone starts somewhere.', kind: 'staff', element: 'arcane', power: 10, rate: 0.45, price: 0, rank: 0, special: 'beginnersluck' },
   oakstaff: { id: 'oakstaff', name: 'Oak Battle-Staff', description: 'Sturdy and reliable, with more punch.', kind: 'staff', element: 'arcane', power: 14, rate: 0.42, price: 200, rank: 0, special: 'elderwood' },
   emberrod: { id: 'emberrod', name: 'Ember Rod', description: 'Spits fire quickly.', kind: 'staff', element: 'fire', power: 18, rate: 0.34, price: 600, rank: 1 },
-  stormcaller: { id: 'stormcaller', name: 'Stormcaller', description: 'Crackles with barely held lightning.', kind: 'staff', element: 'storm', power: 26, rate: 0.36, price: 1600, rank: 2 },
-  archstaff: { id: 'archstaff', name: "Archmage's Staff", description: 'The mark of a legend.', kind: 'staff', element: 'frost', power: 38, rate: 0.3, price: 4200, rank: 4 },
-  stoneheart: { id: 'stoneheart', name: 'Stoneheart Staff', description: 'A staff of living rock with a coal burning in its head. Its special move wakes a titan out of the earth.', kind: 'staff', element: 'earth', power: 30, rate: 0.36, price: 3000, rank: 3, special: 'colossus' },
+  stormcaller: { id: 'stormcaller', name: 'Stormcaller', description: 'Crackles with barely held lightning.', kind: 'staff', element: 'storm', power: 26, rate: 0.36, price: 1600, rank: 2, from: 'found' },
+  archstaff: { id: 'archstaff', name: "Archmage's Staff", description: 'The mark of a legend.', kind: 'staff', element: 'frost', power: 38, rate: 0.3, price: 4200, rank: 4, from: 'quest' },
+  stoneheart: { id: 'stoneheart', name: 'Stoneheart Staff', description: 'A staff of living rock with a coal burning in its head. Its special move wakes a titan out of the earth.', kind: 'staff', element: 'earth', power: 30, rate: 0.36, price: 3000, rank: 3, from: 'quest', special: 'colossus' },
   // Grimoires float at your side and throw their pages, which seek out foes on their own; every fourth cast tears loose
   // a storm of them.
   wornbook: { id: 'wornbook', name: 'Worn Grimoire', description: "Somebody's first spellbook: the margins are full of corrections.", kind: 'grimoire', element: 'arcane', power: 12, rate: 0.46, price: 150, rank: 0, color: '#7a4e2c', trim: '#d6a35c' },
   hearthbook: { id: 'hearthbook', name: 'Hearthfire Grimoire', description: 'Its pages are warm, and smell faintly of woodsmoke.', kind: 'grimoire', element: 'fire', power: 17, rate: 0.42, price: 700, rank: 1, color: '#a63a24', trim: '#ffcf33', special: 'blazetale' },
-  runecodex: { id: 'runecodex', name: 'Runebound Codex', description: "Bound in iron runes, to keep what's written in it from getting out.", kind: 'grimoire', element: 'storm', power: 24, rate: 0.4, price: 1500, rank: 2, color: '#2f4a7a', trim: '#ffe14d', special: 'wordunbound' },
-  moonbook: { id: 'moonbook', name: 'Moonlit Grimoire', description: 'Its ink shines silver, and can only be read by moonlight.', kind: 'grimoire', element: 'frost', power: 30, rate: 0.38, price: 2800, rank: 3, color: '#3d5a80', trim: '#cfe8ff', special: 'moonread' },
-  abyssbook: { id: 'abyssbook', name: 'Abyssal Grimoire', description: "Written by no one. It turns its own pages, and they're never the same twice.", kind: 'grimoire', element: 'arcane', power: 36, rate: 0.34, price: 4800, rank: 4, color: '#2b2140', trim: '#b388ff', special: 'unwritten' },
+  runecodex: { id: 'runecodex', name: 'Runebound Codex', description: "Bound in iron runes, to keep what's written in it from getting out.", kind: 'grimoire', element: 'storm', power: 24, rate: 0.4, price: 1500, rank: 2, from: 'found', color: '#2f4a7a', trim: '#ffe14d', special: 'wordunbound' },
+  moonbook: { id: 'moonbook', name: 'Moonlit Grimoire', description: 'Its ink shines silver, and can only be read by moonlight.', kind: 'grimoire', element: 'frost', power: 30, rate: 0.38, price: 2800, rank: 3, from: 'found', color: '#3d5a80', trim: '#cfe8ff', special: 'moonread' },
+  abyssbook: { id: 'abyssbook', name: 'Abyssal Grimoire', description: "Written by no one. It turns its own pages, and they're never the same twice.", kind: 'grimoire', element: 'arcane', power: 36, rate: 0.34, price: 4800, rank: 4, from: 'quest', color: '#2b2140', trim: '#b388ff', special: 'unwritten' },
   // A blade of pure mana: it hums, it cuts through anything, and it turns missiles back on whoever threw them. It drinks
   // your mana while it's lit, and gutters out when you run dry.
   manasword: { id: 'manasword', name: 'Mana Sword', description: 'A blade of living mana. Deflects missiles; burns mana while lit.', kind: 'sword', element: 'arcane', power: 26, rate: 0.36, price: 1200, rank: 1, color: '#4fd8ff' },
   // A demon's sword: a black blade in a crimson glow, and wings of red crystal at your back while it's lit. Its special
   // move is its own (Blood Eclipse, in moves7.ts).
-  demonblade: { id: 'demonblade', name: 'Demon Sword', description: 'A black blade in a crimson glow; wings of red crystal open at your back while it burns. Its special move tears the air open on an eye and draws out a blade of crystal taller than the trees.', kind: 'sword', element: 'shadow', power: 32, rate: 0.36, price: 2600, rank: 3, color: '#ff2438', special: 'bloodeclipse' },
+  demonblade: { id: 'demonblade', name: 'Demon Sword', description: 'A black blade in a crimson glow; wings of red crystal open at your back while it burns. Its special move tears the air open on an eye and draws out a blade of crystal taller than the trees.', kind: 'sword', element: 'shadow', power: 32, rate: 0.36, price: 2600, rank: 3, from: 'quest', color: '#ff2438', special: 'bloodeclipse' },
   // The arms: thirteen ways to fight that aren't a staff. Each has its own combo (ARMS in sim.ts) and its own special move.
-  titanfists: { id: 'titanfists', name: 'Titan Gauntlets', description: 'Stone fists wreathed in flame. Fast, close and relentless: the fourth blow is a kick that sends them flying.', kind: 'gauntlets', element: 'fire', power: 15, rate: 0.24, price: 800, rank: 1 },
+  titanfists: { id: 'titanfists', name: 'Titan Gauntlets', description: 'Stone fists wreathed in flame. Fast, close and relentless: the fourth blow is a kick that sends them flying.', kind: 'gauntlets', element: 'fire', power: 15, rate: 0.24, price: 800, rank: 1, from: 'quest' },
   twinfangs: { id: 'twinfangs', name: 'Twin Fangs', description: 'Two knives of black ice. Quick cuts, and the third puts you behind your mark.', kind: 'daggers', element: 'frost', power: 15, rate: 0.22, price: 700, rank: 1 },
-  galefans: { id: 'galefans', name: 'Gale Fans', description: 'Each sweep throws a blade of wind through a whole line; the third raises a whirlwind.', kind: 'fans', element: 'wind', power: 17, rate: 0.36, price: 900, rank: 1, color: '#e9fff6', trim: '#2fa37c' },
+  galefans: { id: 'galefans', name: 'Gale Fans', description: 'Each sweep throws a blade of wind through a whole line; the third raises a whirlwind.', kind: 'fans', element: 'wind', power: 17, rate: 0.36, price: 900, rank: 1, from: 'quest', color: '#e9fff6', trim: '#2fa37c' },
   spiritchains: { id: 'spiritchains', name: 'Spirit Chains', description: 'Chains of light out of your sleeves. They lash from a long way off, and the third drags everyone it catches to your feet.', kind: 'chains', element: 'arcane', power: 20, rate: 0.4, price: 900, rank: 1, color: '#ffd966' },
   dawnbow: { id: 'dawnbow', name: 'Dawnstring Bow', description: 'Looses arrows of light, fast and far. Every third splits into five.', kind: 'bow', element: 'light', power: 22, rate: 0.4, price: 1000, rank: 1 },
-  sealtags: { id: 'sealtags', name: 'Sealing Tags', description: 'Paper seals that stick where they land, then burst. The third throw is a whole fan of them.', kind: 'talismans', element: 'shadow', power: 20, rate: 0.42, price: 1200, rank: 2, color: '#f3ead2', trim: '#c44dff' },
-  skypiercer: { id: 'skypiercer', name: 'Skypiercer', description: 'A lance that thrusts through a whole rank at a time, and sweeps wide on the third.', kind: 'spear', element: 'storm', power: 25, rate: 0.4, price: 1400, rank: 2 },
-  reaper: { id: 'reaper', name: 'Gravewind Scythe', description: "A reaper's blade. Wide, slow arcs, and a crescent of shadow thrown off the last.", kind: 'scythe', element: 'shadow', power: 30, rate: 0.5, price: 1800, rank: 2 },
-  worldbreaker: { id: 'worldbreaker', name: 'Worldbreaker', description: 'A hammer too heavy to swing twice quickly. The ground breaks where it lands, and everyone near with it.', kind: 'hammer', element: 'earth', power: 40, rate: 0.7, price: 2000, rank: 2 },
-  aethercannon: { id: 'aethercannon', name: 'Aether Cannon', description: 'A cannon carried on the shoulder. Slow, heavy shells of raw mana that burst among them.', kind: 'cannon', element: 'arcane', power: 34, rate: 0.8, price: 2400, rank: 3, color: '#3a4a6a', trim: '#ffe27a' },
-  wardrum: { id: 'wardrum', name: 'War Drum', description: 'Slung at the waist, and felt before it is heard. Every beat goes out through the ground, and your soldiers near you hit harder and faster while it lasts.', kind: 'drum', element: 'earth', power: 23, rate: 0.42, price: 1500, rank: 2, color: '#8e2b1f', trim: '#e8b64a' },
-  dawnmirror: { id: 'dawnmirror', name: 'Dawnglass Mirror', description: 'A round shield polished till it kept the sunrise. Hold the heavy attack to stand behind it: whatever strikes it goes in, and all of it comes back out when you let go.', kind: 'mirror', element: 'light', power: 22, rate: 0.36, price: 1700, rank: 2, color: '#cfeaff', trim: '#e8b64a' },
-  heartstrings: { id: 'heartstrings', name: 'Puppet Strings', description: 'Ten threads nobody else can see. They cut, and they drag; and the heavy attack ties them to a foe, who fights for you until they snap.', kind: 'strings', element: 'shadow', power: 21, rate: 0.38, price: 2200, rank: 3, color: '#6e4326', trim: '#ff5d8f' },
+  sealtags: { id: 'sealtags', name: 'Sealing Tags', description: 'Paper seals that stick where they land, then burst. The third throw is a whole fan of them.', kind: 'talismans', element: 'shadow', power: 20, rate: 0.42, price: 1200, rank: 2, from: 'found', color: '#f3ead2', trim: '#c44dff' },
+  skypiercer: { id: 'skypiercer', name: 'Skypiercer', description: 'A lance that thrusts through a whole rank at a time, and sweeps wide on the third.', kind: 'spear', element: 'storm', power: 25, rate: 0.4, price: 1400, rank: 2, from: 'quest' },
+  reaper: { id: 'reaper', name: 'Gravewind Scythe', description: "A reaper's blade. Wide, slow arcs, and a crescent of shadow thrown off the last.", kind: 'scythe', element: 'shadow', power: 30, rate: 0.5, price: 1800, rank: 2, from: 'found' },
+  worldbreaker: { id: 'worldbreaker', name: 'Worldbreaker', description: 'A hammer too heavy to swing twice quickly. The ground breaks where it lands, and everyone near with it.', kind: 'hammer', element: 'earth', power: 40, rate: 0.7, price: 2000, rank: 2, from: 'found' },
+  aethercannon: { id: 'aethercannon', name: 'Aether Cannon', description: 'A cannon carried on the shoulder. Slow, heavy shells of raw mana that burst among them.', kind: 'cannon', element: 'arcane', power: 34, rate: 0.8, price: 2400, rank: 3, from: 'found', color: '#3a4a6a', trim: '#ffe27a' },
+  wardrum: { id: 'wardrum', name: 'War Drum', description: 'Slung at the waist, and felt before it is heard. Every beat goes out through the ground, and your soldiers near you hit harder and faster while it lasts.', kind: 'drum', element: 'earth', power: 23, rate: 0.42, price: 1500, rank: 2, from: 'found', color: '#8e2b1f', trim: '#e8b64a' },
+  dawnmirror: { id: 'dawnmirror', name: 'Dawnglass Mirror', description: 'A round shield polished till it kept the sunrise. Hold the heavy attack to stand behind it: whatever strikes it goes in, and all of it comes back out when you let go.', kind: 'mirror', element: 'light', power: 22, rate: 0.36, price: 1700, rank: 2, from: 'quest', color: '#cfeaff', trim: '#e8b64a' },
+  heartstrings: { id: 'heartstrings', name: 'Puppet Strings', description: 'Ten threads nobody else can see. They cut, and they drag; and the heavy attack ties them to a foe, who fights for you until they snap.', kind: 'strings', element: 'shadow', power: 21, rate: 0.38, price: 2200, rank: 3, from: 'found', color: '#6e4326', trim: '#ff5d8f' },
 };
 
-export const ROBES: Record<RobeId, RobeDef> = {
-  traveler: { id: 'traveler', name: "Traveler's Robe", description: 'Comfortable. Not much else.', hp: 0, mana: 0, ward: 0, color: '#5b6fd8', price: 0, rank: 0 },
-  battlerobe: { id: 'battlerobe', name: 'Battle Robe', description: 'Padded where it counts.', hp: 40, mana: 10, ward: 2, color: '#c0503a', price: 250, rank: 0 },
-  runedmantle: { id: 'runedmantle', name: 'Runed Mantle', description: 'Woven runes deepen your reserves.', hp: 80, mana: 40, ward: 4, color: '#7b4fd0', price: 1100, rank: 2 },
-  regalia: { id: 'regalia', name: 'Archmage Regalia', description: 'Robes fit for the council itself.', hp: 160, mana: 80, ward: 8, color: '#e8c14a', price: 3600, rank: 4 },
-};
-
-/** Outfits change the whole figure, not what it can do: wear your robe's protection under any of them. (`dyes`: what
-    takes the robe's colour, its cloth and cape or only its cape; `hats`: its head is bare under its own hat, so any
-    other fits.) */
-export const OUTFITS: Record<OutfitId, { id: OutfitId; name: string; description: string; icon: string; dyes: 'all' | 'cape' | 'none'; hats: boolean }> = {
-  wizard: { id: 'wizard', name: 'Wizard', description: 'Pointed hat, long robe: the classic.', icon: 'outfitWizard', dyes: 'all', hats: true },
-  knight: { id: 'knight', name: 'Spellblade Plate', description: 'Full plate and a plumed helm, for mages who like the front line.', icon: 'outfitKnight', dyes: 'all', hats: true },
-  ranger: { id: 'ranger', name: 'Nightcloak', description: 'A hooded cloak and soft boots. Nobody hears you coming.', icon: 'outfitRanger', dyes: 'all', hats: false },
-  wildheart: { id: 'wildheart', name: 'Wildheart Furs', description: 'Furs, horns and a great cloak, from the far north.', icon: 'outfitWild', dyes: 'all', hats: true },
-  duelist: { id: 'duelist', name: 'Duelist’s Tunic', description: 'A laced tunic and a short cape, cut for moving fast.', icon: 'outfitDuelist', dyes: 'cape', hats: true },
-  wayfarer: { id: 'wayfarer', name: 'Wayfarer', description: 'A scarf, a travelling cape and a quiver you’ll never need.', icon: 'outfitWayfarer', dyes: 'cape', hats: true },
-  paladin: { id: 'paladin', name: 'Dawnguard Plate', description: 'Bright plate and a winged great helm. Shines even at dusk.', icon: 'outfitPaladin', dyes: 'cape', hats: false },
-  blackiron: { id: 'blackiron', name: 'Black Iron', description: 'Heavy dark plate, broad shoulders and a long cape.', icon: 'outfitBlackIron', dyes: 'cape', hats: false },
-  lich: { id: 'lich', name: 'Bonecaller', description: 'An illusion of bare bones under a ragged hat. Unsettles the allies.', icon: 'outfitLich', dyes: 'none', hats: true },
-  dread: { id: 'dread', name: 'Dread Knight', description: 'The look of a fallen champion, helm and all.', icon: 'outfitDread', dyes: 'cape', hats: true },
-  gravecrown: { id: 'gravecrown', name: 'Gravecrown', description: 'An illusion of a crowned skull in burial robes.', icon: 'outfitGravecrown', dyes: 'none', hats: true },
-  warchief: { id: 'warchief', name: 'Warchief', description: 'An illusion of an orc chieftain, tusks and all.', icon: 'outfitWarchief', dyes: 'none', hats: false },
-};
-
-/** Hats, for any outfit with a bare head under its own. */
-export const HATS: Record<HatId, { id: HatId; name: string }> = {
-  own: { id: 'own', name: 'Outfit’s own' },
-  wizard: { id: 'wizard', name: 'Wizard hat' },
-  hood: { id: 'hood', name: 'Hood' },
-  straw: { id: 'straw', name: 'Straw hat' },
-  crown: { id: 'crown', name: 'Crown' },
-  helm: { id: 'helm', name: 'Plumed helm' },
-  furs: { id: 'furs', name: 'Bear hood' },
-  ragged: { id: 'ragged', name: 'Ragged hat' },
-  horned: { id: 'horned', name: 'Horned helm' },
-};
+export { HATS, OUTFITS } from './outfits';
 
 export const NATIONS: Record<NationId, NationDef> = {
   aurelia: { id: 'aurelia', name: 'Kingdom of Aurelia', color: '#3f7fe0', motto: 'By sun and shield.' },

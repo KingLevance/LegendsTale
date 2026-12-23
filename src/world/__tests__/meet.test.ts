@@ -5,7 +5,7 @@ import type { Loadout, SpellId } from '../../engine/types';
 import { makeInput } from '../input';
 import { makeBattleSim, Sim, step, Unit } from '../sim';
 
-const knows = (...spells: SpellId[]): Loadout => ({ staff: 'wand', robe: 'traveler', spells: [spells[0], spells[1] ?? 'frostnova', 'mend'] });
+const knows = (...spells: SpellId[]): Loadout => ({ staff: 'wand', outfit: 'wizard', spells: [spells[0], spells[1] ?? 'frostnova', 'mend'] });
 const stats = battleStats({ level: 1, loadout: knows('firebolt') });
 
 function knot(dist: number, n = 4) {

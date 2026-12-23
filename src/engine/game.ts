@@ -1,23 +1,33 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
 import { GATE, RISING, sallowScroll, sallowWaiting, storyOf } from './story';
-import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
+import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, OUTFITS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
-import type { SpellId, Action, Appearance, BattleReport, ContractDef, GameState, Hero, Payout, School } from './types';
+import type { Loadout, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, GameState, Hero, Payout, School } from './types';
 
 const LOG_LIMIT = 30;
 
 /** Experience needed to go from `level` to the next. */
-export const DEFAULT_APPEARANCE: Appearance = { hat: true, cape: true, weapon: true, robeColor: null, hatColor: null, capeColor: null, skin: null, outfit: 'wizard', headwear: 'own' };
+export const DEFAULT_APPEARANCE: Appearance = { hat: true, cape: true, weapon: true, robeColor: null, hatColor: null, capeColor: null, skin: null, outfit: null, headwear: 'own' };
 
 /** How the hero looks (an older save without a wardrobe gets the defaults). */
 export function appearanceOf(hero: Pick<Hero, 'appearance'>): Appearance {
   return { ...DEFAULT_APPEARANCE, ...hero.appearance };
 }
 
-/** The robe's colour as worn: a dye if one's chosen, else the equipped robe's own. */
-export function robeColorOf(hero: Pick<Hero, 'appearance' | 'loadout'>): string {
-  return appearanceOf(hero).robeColor ?? ROBES[hero.loadout.robe].color;
+/** The outfit they're seen in: another's look, if they've put one over it. */
+export const outfitSeen = (hero: Pick<Hero, 'appearance' | 'loadout'>): OutfitDef => OUTFITS[appearanceOf(hero).outfit ?? hero.loadout.outfit];
+
+/** How they're drawn: the outfit they're seen in, and the hat it comes with if it's one of ours. */
+export function seenAs(hero: Pick<Hero, 'appearance' | 'loadout'>): Appearance & { outfit: OutfitDef['id'] } {
+  const app = appearanceOf(hero);
+  const o = outfitSeen(hero);
+  return { ...app, outfit: o.id, headwear: app.headwear === 'own' ? (o.hat ?? 'own') : app.headwear };
+}
+
+/** The colour of its cloth as worn: a dye if one's chosen, else its own (null: as the figure comes). */
+export function robeColorOf(hero: Pick<Hero, 'appearance' | 'loadout'>): string | null {
+  return appearanceOf(hero).robeColor ?? outfitSeen(hero).color;
 }
 
 export function xpToNext(level: number): number {
@@ -43,6 +53,9 @@ export interface BattleStats {
   /** Seconds between staff bolts. */
   rate: number;
   speed: number;
+  /** The share of the harm you do that comes back as health, and of a close blow that goes back to who struck it. */
+  leech?: number;
+  thorns?: number;
   /** How hard the weapon rings with the spells carried (see resonanceOf): 0 to 3. Its share is already in `power`. */
   resonance: number;
 }
@@ -66,23 +79,25 @@ export function resonanceOf(hero: Pick<Hero, 'loadout'>): number {
   return Math.min(3, hero.loadout.spells.filter((id) => id && SPELLS[id].element === element).length);
 }
 
-/** What the hero brings to a fight: level, staff and robe together. */
+/** What the hero brings to a fight: level, weapon and outfit together. */
 /** How much quicker on their feet each rank makes them (Novice 1, Archmage +25%). */
 export const RANK_SPEED = 0.05;
 
 export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'renown'>>): BattleStats {
   const staff = STAFFS[hero.loadout.staff];
-  const robe = ROBES[hero.loadout.robe];
+  const worn = OUTFITS[hero.loadout.outfit];
   const n = hero.level - 1;
   const resonance = resonanceOf(hero);
   return {
-    maxHp: 100 + 14 * n + robe.hp,
-    maxMana: 100 + 6 * n + robe.mana,
-    manaRegen: 6 + 0.4 * n,
-    power: Math.round(staff.power * (1 + 0.07 * n) * RESONANCE_POWER[resonance] * 10) / 10,
-    ward: robe.ward,
-    rate: staff.rate,
-    speed: 7 * (1 + RANK_SPEED * rankOf(hero.renown ?? 0)),
+    maxHp: 100 + 14 * n + worn.hp,
+    maxMana: 100 + 6 * n + worn.mana,
+    manaRegen: 6 + 0.4 * n + worn.regen,
+    power: Math.round(staff.power * (1 + 0.07 * n) * RESONANCE_POWER[resonance] * (1 + worn.power) * 10) / 10,
+    ward: worn.ward,
+    rate: staff.rate / (1 + worn.haste),
+    speed: 7 * (1 + RANK_SPEED * rankOf(hero.renown ?? 0)) * (1 + worn.speed),
+    leech: worn.leech,
+    thorns: worn.thorns,
     resonance,
   };
 }
@@ -109,9 +124,9 @@ export function newGame(seed: number, name: string, school: School): GameState {
     renown: 0,
     kills: 0,
     staffs: ['wand'],
-    robes: ['traveler'],
+    outfits: ['wizard'],
     spells: [first],
-    loadout: { staff: 'wand', robe: 'traveler', spells: [first] },
+    loadout: { staff: 'wand', outfit: 'wizard', spells: [first] },
     completed: {},
     licensed: false,
   };
@@ -146,12 +161,20 @@ export function scrollFor(hero: Hero, contract: string, seed: number): SpellId |
 }
 
 /** Spend gold on something not yet owned, if the hero's rank allows it. */
-function buy<T extends string>(state: GameState, owned: T[], def: { id: T; name: string; price: number; rank: number }, add: (hero: Hero) => Hero): GameState {
+function buy<T extends string>(state: GameState, owned: T[], def: { id: T; name: string; price: number; rank: number; from?: StaffDef['from'] }, add: (hero: Hero) => Hero): GameState {
   const { hero } = state;
   const price = FREE_GEAR ? 0 : def.price;
-  if (owned.includes(def.id) || hero.gold < price || (!FREE_GEAR && rankOf(hero.renown) < def.rank)) return state;
+  if (owned.includes(def.id) || hero.gold < price || (!FREE_GEAR && (rankOf(hero.renown) < def.rank || (def.from ?? 'shop') !== 'shop'))) return state;
   return withLog({ ...state, hero: add({ ...hero, gold: hero.gold - price }) }, FREE_GEAR ? `Took ${def.name}.` : `Bought ${def.name}.`);
 }
+
+/** The chance of gear in the spoils of a win, before what the contract's tier and a run of bad luck add. */
+const DROP = 0.3;
+/** What the spoils of a contract of that tier could still have in them for this mage. */
+export const spoilsOf = (hero: Pick<Hero, 'staffs' | 'outfits'>, tier: number) => [
+  ...Object.values(STAFFS).filter((s) => s.from === 'found' && !hero.staffs.includes(s.id) && s.rank <= tier),
+  ...Object.values(OUTFITS).filter((r) => r.from === 'found' && !hero.outfits.includes(r.id) && r.rank <= tier),
+];
 
 /** Work out what a finished contract pays. Defeat still pays a little: you showed up. */
 function settle(state: GameState, c: ContractDef, victory: boolean, kills: number, loot: number, report?: BattleReport): { hero: Hero; payout: Payout } {
@@ -172,27 +195,33 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
   }
   // Spoils: a win may turn up a piece of gear you don't own yet, never above what your new rank could buy.
   let drop: string | null = null;
+  let dropId: Payout['dropId'];
   if (victory) {
     hero = { ...hero, completed: { ...hero.completed, [c.id]: (hero.completed[c.id] ?? 0) + 1 } };
     const random = rng(state.seed + state.outings * 7919);
     const rank = rankOf(hero.renown);
-    if (random() < 0.3 + 0.05 * c.tier) {
-      const pool = [
-        ...Object.values(STAFFS).filter((s) => !hero.staffs.includes(s.id) && s.rank <= rank && s.rank <= c.tier),
-        ...Object.values(ROBES).filter((r) => !hero.robes.includes(r.id) && r.rank <= rank && r.rank <= c.tier),
-        ...Object.values(SPELLS).filter((s) => !s.archived && !hero.spells.includes(s.id) && s.rank <= rank && s.rank <= c.tier && s.price > 0),
-      ];
-      const found = pool[Math.floor(random() * pool.length)];
-      if (found) {
+    // (The gear that's only to be had this way. The longer you've gone without, the likelier: never five wins running.)
+    const dry = hero.dry ?? 0;
+    const gear = spoilsOf(hero, c.tier);
+    if (gear.length && random() < DROP + 0.05 * c.tier + 0.15 * dry) {
+      const found = gear[Math.floor(random() * gear.length)];
+      drop = found.name;
+      dropId = found.id;
+      hero = { ...hero, dry: 0 };
+      if (found.id in STAFFS) hero = { ...hero, staffs: [...hero.staffs, found.id as Hero['staffs'][number]] };
+      else hero = { ...hero, outfits: [...hero.outfits, found.id as Hero['outfits'][number]] };
+    } else {
+      hero = { ...hero, dry: gear.length ? dry + 1 : 0 };
+      const spells = Object.values(SPELLS).filter((s) => !s.archived && !hero.spells.includes(s.id) && s.rank <= rank && s.rank <= c.tier && s.price > 0);
+      if (spells.length && random() < 0.2) {
+        const found = spells[Math.floor(random() * spells.length)];
         drop = found.name;
-        if (found.id in STAFFS) hero = { ...hero, staffs: [...hero.staffs, found.id as Hero['staffs'][number]] };
-        else if (found.id in ROBES) hero = { ...hero, robes: [...hero.robes, found.id as Hero['robes'][number]] };
-        else hero = { ...hero, spells: [...hero.spells, found.id as Hero['spells'][number]] };
+        hero = { ...hero, spells: [...hero.spells, found.id] };
       }
     }
   }
   const rankAfter = rankOf(hero.renown);
-  const payout: Payout = { contract: c.id, victory, gold, renown, xp, kills, drop, tithe, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null };
+  const payout: Payout = { contract: c.id, victory, gold, renown, xp, kills, drop, ...(dropId && { dropId }), tithe, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null };
   // The grade: for how you fought with what you went in with.
   if (report) {
     const g = gradeOf(c, report, victory, battleStats(state.hero).maxHp);
@@ -224,8 +253,8 @@ export function reduce(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'buyStaff':
       return buy(state, hero.staffs, STAFFS[action.id], (h) => ({ ...h, staffs: [...h.staffs, action.id], loadout: { ...h.loadout, staff: action.id } }));
-    case 'buyRobe':
-      return buy(state, hero.robes, ROBES[action.id], (h) => ({ ...h, robes: [...h.robes, action.id], loadout: { ...h.loadout, robe: action.id } }));
+    case 'buyOutfit':
+      return buy(state, hero.outfits, OUTFITS[action.id], (h) => ({ ...h, outfits: [...h.outfits, action.id], loadout: { ...h.loadout, outfit: action.id } }));
     case 'buySpell': {
       const def = SPELLS[action.id];
       if (def.archived || hero.spells.includes(def.id) || hero.gold < def.price || spellLock(hero, def.id)) return state;
@@ -243,8 +272,15 @@ export function reduce(state: GameState, action: Action): GameState {
     }
     case 'equipStaff':
       return hero.staffs.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, staff: action.id } } } : state;
-    case 'equipRobe':
-      return hero.robes.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, robe: action.id } } } : state;
+    case 'equipOutfit':
+      return hero.outfits.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, outfit: action.id } } } : state;
+    case 'useSet': {
+      // What's on goes into its own place, and the other set comes out of its: a set not used yet starts as what's on.
+      const at = hero.set ?? 0;
+      if (action.n === at || action.n < 0 || action.n > 2) return state;
+      const sets: (Loadout | null)[] = [0, 1, 2].map((i) => (i === at ? hero.loadout : (hero.sets?.[i] ?? null)));
+      return { ...state, hero: { ...hero, sets, set: action.n, loadout: sets[action.n] ?? hero.loadout } };
+    }
     case 'toggleSpell': {
       // Carried, or put away: a new one goes on the end of the wheel.
       if (!hero.spells.includes(action.id)) return state;

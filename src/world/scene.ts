@@ -36,7 +36,7 @@ import { LatticeView } from './latticeview';
 
 /** What the scene needs to know that the sim doesn't: colours. */
 /** Which figure each outfit puts on the hero. */
-const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute' };
+const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling' };
 /** Whose head each hat comes off (or which is made in characters.ts); none for the outfit's own. */
 const HAT_FROM: Record<HatId, ModelName | 'crown' | 'straw' | undefined> = { own: undefined, wizard: 'mage', helm: 'knight', furs: 'barbarian', hood: 'skeletonRogue', ragged: 'skeletonMage', horned: 'skeletonWarrior', crown: 'crown', straw: 'straw' };
 /** The hat an appearance puts on, if not its outfit's own (only on an outfit whose head is bare under its hat). */
@@ -56,7 +56,8 @@ const BANK: Record<Biome, string> = { plains: '#8f7448', desert: '#c1844f', snow
 const ROAD: Record<Biome, string> = { plains: '#c2a468', desert: '#f6dcae', snow: '#cfd9e8', ruins: '#b0a794' };
 
 export interface Look {
-  robe: string;
+  /** Its cloth (null: as the figure comes). */
+  robe: string | null;
   /** Staff tip colour. */
   orb: string;
   /** Banner colours of your side and theirs. */
@@ -933,7 +934,7 @@ export class WorldScene {
     this.weaponShown = shown;
     if (gear.color) this.bladeColor.set(gear.color);
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
-    this.hero = this.makeBody('mage', { dye: look.robe, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, skin: app?.skin ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) }, () => wizardRig(this.geo, look.robe, look.orb, app?.skin ?? undefined));
+    this.hero = this.makeBody('mage', { dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, skin: app?.skin ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) }, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.heroHead = undefined;
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
     this.book = null;

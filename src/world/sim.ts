@@ -555,6 +555,8 @@ export interface Battle {
 export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'watch'; x: number; z: number };
 
 export interface Sim {
+  /** What the mage brings to the fight, as of this step. */
+  worn?: BattleStats;
   /** When the training yard's ground is to start filling in, and (as it does) the next bit of it. */
   mendAt?: number;
   mendNext?: number;
@@ -1352,6 +1354,9 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
       r.dealt += real;
       r.best = Math.max(r.best, real);
     }
+    // (Some clothes drink.)
+    const { worn, player: p } = sim;
+    if (worn?.leech && p.down <= 0) p.hp = Math.min(worn.maxHp, p.hp + Math.min(real * worn.leech, worn.maxHp * 0.02));
   }
   if (u.hp <= 0 && duelling(sim, u)) u.hp = 1; // (the fight the opening shot is about doesn't end before it's seen)
   if (fromPlayer && u.team === 1 && amount > 0 && !tick && !sim.cut) punchy(sim, u, Math.min(amount, u.hp + amount));
@@ -1613,6 +1618,8 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   if (guarded(sim, amount, stats, from)) return;
   amount = latticed(sim, amount, stats, from, by);
   if (amount <= 0) return;
+  // (And some bite whoever's close enough to hit you.)
+  if (by && stats.thorns && !by.rook && Math.hypot(by.x - p.x, by.z - p.z) < 4.5) damageUnit(sim, by, amount * stats.thorns, true, 'earth');
   let left = Math.max(1, amount - stats.ward);
   if (p.shield > 0) {
     const soaked = Math.min(p.shield, left);
@@ -4779,6 +4786,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
 }
 
 export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
+  sim.worn = stats;
   flushPops(sim, dt);
   if (sim.cut) return stepCut(sim, input, stats, dt);
   // The courier's papers: nothing moves till you've read them.

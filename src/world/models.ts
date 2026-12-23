@@ -25,6 +25,19 @@ export const MODEL_FILES = {
   rogue: require('../../assets/models/a_rogue.glb'),
   skeletonRogue: require('../../assets/models/a_skeleton_rogue.glb'),
   necromancer: require('../../assets/models/a_necromancer.glb'),
+  // What the hero can wear, and nobody else (see OUTFITS in src/engine/outfits.ts): each loaded when it's first put on.
+  ninja: require('../../assets/models/a_ninja.glb'),
+  vampire: require('../../assets/models/a_vampire.glb'),
+  witch: require('../../assets/models/a_witch.glb'),
+  tiefling: require('../../assets/models/a_tiefling.glb'),
+  cleric: require('../../assets/models/a_cleric.glb'),
+  plantWarrior: require('../../assets/models/a_plant_warrior.glb'),
+  avian: require('../../assets/models/a_avian.glb'),
+  toySoldier: require('../../assets/models/a_toy_soldier.glb'),
+  druid: require('../../assets/models/a_druid.glb'),
+  // What the quests end with.
+  boneGolem: require('../../assets/models/a_bone_golem.glb'),
+  frostGolem: require('../../assets/models/a_frost_golem.glb'),
   // Every character stands on the same skeleton, so their animation clips are kept once, here.
   anims: require('../../assets/models/anims.glb'),
   // The weapons the hero carries (KayKit Fantasy Weapons Bits): one named piece each.

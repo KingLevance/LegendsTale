@@ -9,10 +9,10 @@ import { MoveBanner } from '../components/MoveBanner';
 import { LicensePanel, NotebookPanel, PapersPanel, PayoutPanel, RookPanel, SkipPanel, StationPanel } from '../components/Panels';
 import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
-import { Wardrobe } from '../components/Wardrobe';
+import { Inventory, Trial } from '../components/Inventory';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, STAFFS } from '../engine/content';
 import { MAGIC } from '../engine/schools';
-import { appearanceOf, resonanceOf, robeColorOf } from '../engine/game';
+import { resonanceOf, robeColorOf, seenAs } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
 import { useGame } from '../store/GameProvider';
 import { SPELL_ICON, WEAPON_ICON } from '../ui/icons';
@@ -60,6 +60,8 @@ const examMode = (): Mode => ({ kind: 'exam', seed: Math.floor(Math.random() * 1
 function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
   const [panel, setPanel] = useState<Station | null>(null);
   const [wardrobe, setWardrobe] = useState(false);
+  // Something tried on: in the inventory, or borrowed to take out to the training yard. (Never on a contract.)
+  const [trial, setTrial] = useState<Trial | null>(null);
   const [notes, setNotes] = useState(false);
   // The exam: leaving it early, being asked about.
   const [leaving, setLeaving] = useState(false);
@@ -77,11 +79,16 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const contract = mode.kind === 'battle' ? CONTRACT_BY_ID[mode.contract] : null;
   const sitting = mode.kind === 'exam';
   const payout = state.lastPayout;
-  const { staff } = state.hero.loadout;
-  const robe = robeColorOf(state.hero);
-  const resonance = resonanceOf(state.hero);
-  const saved = state.hero.appearance;
-  const appearance = useMemo(() => appearanceOf({ appearance: saved }), [saved]);
+  const dressed = useMemo(() => {
+    if (!trial) return state;
+    const { hero } = state;
+    return { ...state, hero: { ...hero, loadout: { ...hero.loadout, ...trial }, appearance: trial.outfit && hero.appearance ? { ...hero.appearance, outfit: null } : hero.appearance } };
+  }, [state, trial]);
+  const { staff, outfit } = dressed.hero.loadout;
+  const robe = robeColorOf(dressed.hero);
+  const resonance = resonanceOf(dressed.hero);
+  const saved = dressed.hero.appearance;
+  const appearance = useMemo(() => seenAs({ appearance: saved, loadout: { staff, outfit, spells: [] } }), [saved, staff, outfit]);
   // A white flash as the portal takes you, fading to the loading screen on the far side.
   const [whiteout] = useState(() => new Animated.Value(0));
   // The loading screen covers a world from the moment it's asked for until its first picture is drawn, and the world is
@@ -95,6 +102,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     const w = enter(next);
     setPanel(null);
     setWardrobe(false);
+    setTrial(null);
     setNotes(false);
     setLeaving(false);
     setWorld(w);
@@ -173,7 +181,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   useEffect(() => {
     if (panel || wardrobe || notes || reading) playSfx('open');
   }, [panel, wardrobe, notes, reading]);
-  useEffect(() => runtime.setState(state), [runtime, state]);
+  useEffect(() => runtime.setState(dressed), [runtime, dressed]);
   useEffect(() => runtime.setPaused(!!panel || wardrobe || notes || leaving || reading || held !== null || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, notes, leaving, reading, held, payout, mode.kind]);
   useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);
   // (For the stall log: what the interface has just done.)
@@ -225,8 +233,20 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
       <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} />
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
-      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && <HubHud state={state} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} />}
-      {wardrobe && <Wardrobe state={state} dispatch={dispatch} onClose={() => setWardrobe(false)} />}
+      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && <HubHud borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} />}
+      {wardrobe && (
+        <Inventory
+          state={state}
+          dispatch={dispatch}
+          trial={trial}
+          onTrial={setTrial}
+          onKeep={() => setWardrobe(false)}
+          onClose={() => {
+            setTrial(null);
+            setWardrobe(false);
+          }}
+        />
+      )}
       {notes && <NotebookPanel hero={state.hero} onClose={() => setNotes(false)} />}
       {panel?.id === 'rook' && <RookPanel hero={state.hero} onDone={() => setPanel(null)} />}
       {panel && panel.id !== 'rook' && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} />}

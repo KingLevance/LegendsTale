@@ -10,7 +10,7 @@ const ALL = Object.keys(SPELLS) as SpellId[];
 /** The second book (spells2.ts): everything after the first fifteen. */
 const BOOK2 = ALL.slice(15, 47);
 const BOOK3 = ALL.slice(47).filter((id) => SPELLS[id].kind !== 'raise' && id !== 'latticeward');
-const knows = (id: SpellId): Loadout => ({ staff: 'wand', robe: 'traveler', spells: [id, 'frostnova', 'spark'] });
+const knows = (id: SpellId): Loadout => ({ staff: 'wand', outfit: 'wizard', spells: [id, 'frostnova', 'spark'] });
 const stats = battleStats({ level: 1, loadout: knows('firebolt') });
 
 /** A knot of tough enemies standing still where the camera looks (camYaw 0 looks towards -z), everyone else sent away. */

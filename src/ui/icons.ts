@@ -1,6 +1,9 @@
 /* Which icon stands for what: names of the badges in Icon.tsx. */
-import type { SpellId, WeaponKind } from '../engine/types';
+import type { OutfitId, SpellId, WeaponKind } from '../engine/types';
 import type { StationId } from '../world/arena';
+
+/** Every outfit has its portrait. */
+export const OUTFIT_ICON = (id: OutfitId): string => `wear_${id}`;
 
 /** Every spell has a badge of its own, under its id. */
 export const SPELL_ICON = (id: SpellId): string => id;

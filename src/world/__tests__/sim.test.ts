@@ -9,7 +9,7 @@ import { aimTarget, tactics, LANES, BEAM_GATE, BEAM_TIME, depart, deploy, dig, f
 
 const hero = newGame(1, 'Aria', 'fire').hero;
 const stats = battleStats(hero);
-const loadout: Loadout = { staff: 'wand', robe: 'traveler', spells: ['firebolt', 'frostnova', 'spark'] };
+const loadout: Loadout = { staff: 'wand', outfit: 'wizard', spells: ['firebolt', 'frostnova', 'spark'] };
 const run = (sim: Sim, input = makeInput(), seconds = 1, s = stats, l = loadout) => {
   const events: SimEvent[] = [];
   for (let i = 0; i < seconds * 30; i++) events.push(...step(sim, input, s, l, 1 / 30));

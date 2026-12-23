@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
-import { CONTRACT_BY_ID, CONTRACTS, DYES, SKIN_TONES, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SPELLS, STAFFS } from '../content';
-import { scrollFor, spellLock, appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, rankOf, reduce, resonanceOf, robeColorOf } from '../game';
+import { CONTRACT_BY_ID, CONTRACTS, DYES, SKIN_TONES, FREE_GEAR, OPEN_CONTRACTS, OUTFITS, RANKS, SPELLS, STAFFS } from '../content';
+import { seenAs, spoilsOf, scrollFor, spellLock, appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, rankOf, reduce, resonanceOf, robeColorOf } from '../game';
 import { CLUES, gateReady } from '../story';
 import { deserialize, serialize } from '../saveFormat';
 import type { GameState } from '../types';
@@ -22,10 +22,10 @@ describe('game rules', () => {
   (FREE_GEAR ? it : it.skip)('while gear is free, a new mage can take everything at no cost', () => {
     let s = newGame(1, 'Aria', 'fire');
     for (const w of Object.values(STAFFS)) s = reduce(s, { type: 'buyStaff', id: w.id });
-    for (const r of Object.values(ROBES)) s = reduce(s, { type: 'buyRobe', id: r.id });
+    for (const r of Object.values(OUTFITS)) s = reduce(s, { type: 'buyOutfit', id: r.id });
     expect(s.hero.gold).toBe(newGame(1, 'Aria', 'fire').hero.gold);
     expect(s.hero.staffs.length).toBe(Object.keys(STAFFS).length);
-    expect(s.hero.robes.length).toBe(Object.keys(ROBES).length);
+    expect(s.hero.outfits.length).toBe(Object.keys(OUTFITS).length);
   });
 
   it('is taught spells by rank, level and gold, and scrolls ask for none of them', () => {
@@ -69,15 +69,15 @@ describe('game rules', () => {
     // A save from before the wardrobe has no appearance: everything shows, in the robe's own colour.
     expect(fresh.hero.appearance).toBeUndefined();
     expect(appearanceOf(fresh.hero)).toEqual(DEFAULT_APPEARANCE);
-    expect(robeColorOf(fresh.hero)).toBe(ROBES[fresh.hero.loadout.robe].color);
+    expect(robeColorOf(fresh.hero)).toBe(OUTFITS[fresh.hero.loadout.outfit].color);
     let s = reduce(fresh, { type: 'setAppearance', appearance: { hat: false, robeColor: DYES[0].color } });
     s = reduce(s, { type: 'setAppearance', appearance: { weapon: false, hatColor: DYES[4].color } });
     s = reduce(s, { type: 'setAppearance', appearance: { capeColor: DYES[2].color } });
-    expect(appearanceOf(s.hero)).toEqual({ hat: false, cape: true, weapon: false, robeColor: DYES[0].color, hatColor: DYES[4].color, capeColor: DYES[2].color, skin: null, outfit: 'wizard', headwear: 'own' });
+    expect(appearanceOf(s.hero)).toEqual({ hat: false, cape: true, weapon: false, robeColor: DYES[0].color, hatColor: DYES[4].color, capeColor: DYES[2].color, skin: null, outfit: null, headwear: 'own' });
     // A skin tone is kept through a save, and changes nothing else.
     const deep = reduce(s, { type: 'setAppearance', appearance: { skin: SKIN_TONES[6].color } });
     expect(appearanceOf(deserialize(serialize(deep))!.hero)).toEqual({ ...appearanceOf(s.hero), skin: SKIN_TONES[6].color });
-    // An outfit is only a look: the same mage underneath.
+    // Another outfit's look over it is only a look: the same mage underneath.
     expect(battleStats(reduce(s, { type: 'setAppearance', appearance: { outfit: 'knight' } }).hero)).toEqual(battleStats(s.hero));
     // A wardrobe saved before capes could be dyed keeps the cape in the robe's colour.
     const { capeColor: _, ...older } = s.hero.appearance!;
@@ -87,7 +87,7 @@ describe('game rules', () => {
     expect(battleStats(s.hero)).toEqual(battleStats(fresh.hero));
     // Back to the robe's own colour, and it all survives a save.
     s = reduce(s, { type: 'setAppearance', appearance: { robeColor: null } });
-    expect(robeColorOf(s.hero)).toBe(ROBES[s.hero.loadout.robe].color);
+    expect(robeColorOf(s.hero)).toBe(OUTFITS[s.hero.loadout.outfit].color);
     expect(appearanceOf(deserialize(serialize(s))!.hero)).toEqual(appearanceOf(s.hero));
   });
 
@@ -195,6 +195,54 @@ describe('game rules', () => {
       if (spell) expect(spell.rank).toBeLessThanOrEqual(1);
     }
     expect(drops).toBeGreaterThan(3);
+  });
+
+  it('dresses a mage in what they own, look and numbers together, and in no two alike', () => {
+    let s = reduce(newGame(1, 'Aria', 'fire'), { type: 'equipOutfit', id: 'vampire' });
+    expect(s.hero.loadout.outfit).toBe('wizard');
+    const before = battleStats(s.hero);
+    s = { ...s, hero: { ...s.hero, outfits: ['wizard', 'vampire'] } };
+    s = reduce(s, { type: 'equipOutfit', id: 'vampire' });
+    expect(battleStats(s.hero)).toMatchObject({ leech: OUTFITS.vampire.leech, maxHp: before.maxHp + OUTFITS.vampire.hp });
+    expect(battleStats(s.hero).power).toBeGreaterThan(before.power);
+    expect(seenAs(s.hero).outfit).toBe('vampire');
+    const sums = Object.values(OUTFITS).map((o) => JSON.stringify([o.hp, o.mana, o.ward, o.regen, o.speed, o.haste, o.power, o.leech, o.thorns]));
+    expect(new Set(sums).size).toBe(sums.length);
+  });
+
+  it('keeps three sets of gear', () => {
+    let s = newGame(1, 'Aria', 'fire');
+    s = { ...s, hero: { ...s.hero, outfits: ['wizard', 'knight'], staffs: ['wand', 'reaper'] } };
+    s = reduce(reduce(reduce(s, { type: 'useSet', n: 1 }), { type: 'equipOutfit', id: 'knight' }), { type: 'equipStaff', id: 'reaper' });
+    s = reduce(s, { type: 'useSet', n: 0 });
+    expect(s.hero.loadout).toMatchObject({ outfit: 'wizard', staff: 'wand' });
+    s = reduce(s, { type: 'useSet', n: 1 });
+    expect(s.hero.loadout).toMatchObject({ outfit: 'knight', staff: 'reaper' });
+  });
+
+  it('turns up gear within a handful of wins, until there’s none left to find', () => {
+    let s = newGame(5, 'Aria', 'fire');
+    let dry = 0;
+    let most = 0;
+    let finds = 0;
+    for (let i = 0; i < 90; i++) {
+      s = win(s, 'gate');
+      dry = s.lastPayout!.dropId ? 0 : dry + 1;
+      if (s.lastPayout!.dropId) finds++;
+      if (spoilsOf(s.hero, 4).length) most = Math.max(most, dry);
+    }
+    expect(most).toBeLessThanOrEqual(4);
+    expect(spoilsOf(s.hero, 4)).toEqual([]);
+    expect(finds).toBeGreaterThan(15);
+    expect(s.hero.staffs).not.toContain('demonblade');
+  });
+
+  it('brings an older save’s robes and look over as outfits', () => {
+    const s = newGame(7, 'Aria', 'frost') as unknown as { hero: Record<string, unknown> };
+    const { outfits: _, ...hero } = s.hero;
+    const old = (robes: string[], robe: string, seen: string) => deserialize(JSON.stringify({ ...s, hero: { ...hero, robes, loadout: { staff: 'wand', robe, spells: ['frostshard'] }, appearance: { outfit: seen, hat: true } } }))!.hero;
+    expect(old(['traveler', 'regalia'], 'regalia', 'wizard')).toMatchObject({ outfits: ['wizard', 'regalia'], loadout: { outfit: 'regalia' }, appearance: { outfit: null, hat: true } });
+    expect(old(['traveler', 'battlerobe'], 'battlerobe', 'dread')).toMatchObject({ outfits: ['wizard', 'knight', 'dread'], loadout: { outfit: 'dread' } });
   });
 
   it('round-trips a save and rejects junk and old versions', () => {

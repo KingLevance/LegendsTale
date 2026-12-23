@@ -2,7 +2,7 @@
 
 A mage-for-hire action game for iOS, Android and the web, built with React Native, Expo (SDK 57) and three.js.
 
-You arrive in **Magacia**, the city of mages for hire, with a wand and sixty gold. Buy staffs, grimoires, a mana sword, robes and spells from
+You arrive in **Magacia**, the city of mages for hire, with a wand and sixty gold. Buy staffs, grimoires, a mana sword, outfits and spells from
 the shops and schools around the plaza, then take a contract at the Guild Board. Step into the guild's portal and it pulls you in, then drops you out of the sky into someone else's war:
 you fight as one soldier among many, on whichever side is paying. Win, collect your fee and the spoils, rise through
 the guild's ranks, and take harder contracts.
@@ -33,8 +33,9 @@ the guild's ranks, and take harder contracts.
 | **Battlefields** | Eight places, each laid out by hand and lived in: a farming village with a river and its bridge, a drowned marsh with a lantern-lit causeway, temple ruins among the dunes, a walled graveyard, a mountain pass with forts at either end, a stone ring by an ice-locked ship, a city wall to be stormed, and a broken keep under a torn sky. Windmills turn, wheat bends as you walk through it, sheep and crows scatter, lamps and chimneys burn. The rest of the cover is scattered afresh each outing. |
 | **Armies with a plan** | Each side has a commander who gives its companies orders every few seconds: take a banner, come round its side, push on, hold, or give ground to a bridge or a gap. Soldiers find their way over bridges, through gates and through the breaches you make; archers shoot from towers; catapults and cannon look for the thickest crowd. In raids some of the dead climb out of the graves near you. |
 | **Destructible cover** | On the battlefield, spells knock cover about: trees, columns and towers topple onto whoever is under them (and can take the next one with them), houses fall in on themselves, walls are breached, powder kegs go off in chains, and what's lit burns, spreads and comes down. Rocks shatter, and crystals burst and spill mana. Blasts leave scorch marks. The great spells and every special move's finishing blow break the ground itself: a crater is dug where they land (the bigger the spell, the wider and deeper), whatever stood in it is blown to pieces, the earth and rubble are thrown out, and those caught are hurled over the treetops. Craters stay for the rest of the fight, and low ground that's dug floods. Magacia's buildings are safe. |
-| **Gear** | Your weapon (staff, grimoire or sword) sets the power of everything you cast; robes add health, mana and protection; spells go in slots 1 to 3. Carry spells of your weapon's own element and it **resonates**: one level for each (up to three), each level stronger (+10%, +22%, +36% power) and brighter, until at the third light climbs off the ground round your feet. |
-| **Wardrobe** | The 🧙 button in Magacia turns the camera round to face your mage and opens the wardrobe: swap weapon, robe and the spells in each slot, and see them on at once. Under Look, hide the hat, cape or weapon (hidden gear still works) dye the robe, hat and cape, pick one of twelve outfits (wizard, plate, hooded cloak, furs, a duelist's tunic, a wayfarer's scarf and quiver, bright or black heavy plate, skeletons, an orc chieftain), and choose a hat for any bare-headed one: wizard hat, hood, straw hat, crown, plumed helm, bear hood, ragged hat, horned helm, or none. Drag the world to turn your mage round. |
+| **Gear** | Your weapon (staff, grimoire or sword) sets the power of everything you cast; outfits add health, mana, protection and more; spells go in slots 1 to 3. Carry spells of your weapon's own element and it **resonates**: one level for each (up to three), each level stronger (+10%, +22%, +36% power) and brighter, until at the third light climbs off the ground round your feet. |
+| **Inventory** | The 🧙 button in Magacia turns the camera round to face your mage. Touch any weapon or outfit and the mage tries it on, with what it would do to each of your numbers beside it; what isn’t yours says where it’s got, and can be borrowed for the training yard. Three sets of gear (weapon, outfit and spells) to change between. Under Look: put the look of any outfit you own over the one you’re wearing, dye it, change hats, skin, hide the hat, cape or weapon |
+| **Outfits** | Twenty-two, each its own figure with its own numbers (`src/engine/outfits.ts`): some quick, some heavy, some that drink back the harm you do or bite whoever hits you. The tailor sells some and the rest are found in the spoils of contracts. Their portraits are taken in the game by `scripts/portraits.cjs` |
 | **Rank and unlocks** | Contracts pay gold, renown and experience (a quarter for a defeat). Renown raises your rank from Novice to Archmage, which opens better gear and, with a win in the tier below, harder contracts. Foes drop gold, mana and health on the field, and a victory can turn up a piece of gear in the spoils. |
 
 ### Controls
@@ -49,7 +50,7 @@ the guild's ranks, and take harder contracts.
 | Dash | The dash button (it goes the way you were steering), or a quick flick on the left of the screen, that way | Shift |
 | Jump (with the Demon Sword's wings: jump, then hold to fly; let go to glide down) | ⤒ | Space |
 | Talk | Tap the prompt | F, or click the prompt |
-| Wardrobe | 🧙, top right in Magacia | Click 🧙 |
+| Inventory | 🧙, top right in Magacia | Click 🧙 |
 | Lock on | The lock button, or tap a foe; the button again lets go. Flick the view sideways to pass it to the next foe that way | Click a foe, or T / Tab to cycle; X lets go |
 | Special move (when charged) | 💥, top of the button fan | G or V |
 
@@ -75,10 +76,10 @@ BOT_REPORT=1 npx jest bot   # how a bot fares on every contract, for tuning bala
 src/app/                Routes (Expo Router): every file is a screen
   _layout.tsx           Root: game store, error and update banners
   index.tsx             Title screen: continue, or a new mage and school of magic
-  play.tsx              The game: Magacia or a battle, HUD, panels, wardrobe, controls
+  play.tsx              The game: Magacia or a battle, HUD, panels, inventory, controls
 src/engine/             Game rules as a pure reducer (no rendering)
   types.ts              Game types and the Action union
-  content.ts            Spells, staffs, robes, ranks, nations, unit kinds, contracts
+  content.ts            Spells, weapons, ranks, nations, unit kinds, contracts
   game.ts               newGame(), reduce(), stats, ranks, contract pay and spoils
   saveFormat.ts / save.ts   Save format (tested) and on-device storage
 src/world/              The real-time 3D world
@@ -121,7 +122,7 @@ GitHub Actions (Actions tab, "Run workflow"):
 
 ## Credits
 
-Characters, animations and weapons: KayKit Character Packs (Adventurers, Skeletons), KayKit Mystery Monthly characters (Paladin, Black Knight, Orc Brute), KayKit Character Animations and KayKit Fantasy Weapons Bits by Kay Lousberg, CC0. What stands on the battlefields: KayKit Medieval Hexagon Pack, Forest Nature Pack, Dungeon Remastered and Halloween Bits, also by Kay Lousberg, CC0. See `assets/models/CREDITS.md`.
+Characters, animations and weapons: KayKit Character Packs (Adventurers, Skeletons), KayKit Mystery Monthly characters (Paladin, Black Knight, Orc Brute, and the outfits: Ninja, Vampire, Witch, Tiefling, Cleric, Plant Warrior, Avian, Toy Soldier), KayKit Character Animations and KayKit Fantasy Weapons Bits by Kay Lousberg, CC0. What stands on the battlefields: KayKit Medieval Hexagon Pack, Forest Nature Pack, Dungeon Remastered and Halloween Bits, also by Kay Lousberg, CC0. See `assets/models/CREDITS.md`.
 
 The great summons (colossus, storm drake, water wyrm, archer of light, phoenix): original to this game, made with Meshy AI and finished in Blender. See `assets/models/CREDITS.md`.
 

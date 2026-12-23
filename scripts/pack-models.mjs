@@ -63,7 +63,22 @@ const RECRUITS = {
   a_rogue: 'adventurers-2.0/Characters/gltf/Rogue.glb',
   a_skeleton_rogue: 'skeletons-1.1/characters/gltf/Skeleton_Rogue.glb',
   a_necromancer: 'skeletons-1.1/characters/gltf/Necromancer.glb',
+  // What the hero can wear (see OUTFITS in src/engine/content.ts).
+  a_ninja: 'mystery-monthly-series-4/8 - February 2024 - Ninja/character/Ninja.glb',
+  a_vampire: 'mystery-monthly-series-5/4 - October 2024 - Vampire/characters/Vampire.glb',
+  a_witch: 'mystery-monthly-series-5/5 - November 2024 - Witch/characters/Witch.glb',
+  a_tiefling: 'mystery-monthly-series-5/12 - June 2025 - Tiefling/characters/Tiefling.glb',
+  a_cleric: 'mystery-monthly-series-6/3 - September 2025 - Cleric/characters/Cleric.glb',
+  a_plant_warrior: 'mystery-monthly-series-6/5 - November 2025 - Plant Warrior/characters/PlantWarrior.glb',
+  a_avian: 'mystery-monthly-series-6/9 - March 2026 - Avian Swordsman/characters/AvianSwordsman.glb',
+  a_toy_soldier: 'mystery-monthly-series-6/6 - December 2025 - Toy Soldier/characters/ToySoldier.glb',
+  a_druid: 'adventurers-2.0/Characters/gltf/Druid.glb',
+  // What the quests' last fights are with.
+  a_bone_golem: 'skeletons-1.1/characters/gltf/Skeleton_Golem.glb',
+  a_frost_golem: 'mystery-monthly-series-5/7 - January 2025 - FrostGolem/characters/FrostGolem.glb',
 };
+/** `RECRUITS=a_ninja,a_druid node scripts/pack-models.mjs` packs only those, and nothing else. */
+const ONLY = process.env.RECRUITS?.split(',');
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const kb = (f) => `${Math.round(statSync(f).size / 1024)} KB`;
@@ -192,6 +207,7 @@ const LEAN = 5600;
 async function recruits() {
   if (!existsSync(COLLECTION)) return console.log('recruits: collection not found, skipped');
   for (const [name, file] of Object.entries(RECRUITS)) {
+    if (ONLY && !ONLY.includes(name)) continue;
     const doc = await io.read(`${COLLECTION}/${file}`);
     const root = doc.getRoot();
     for (const a of root.listAnimations()) dropAnimation(a);
@@ -275,7 +291,9 @@ async function weapons() {
   console.log(`w_weapons.glb: ${root.listMeshes().length} weapons, ${root.listTextures().length} texture(s), ${root.listMaterials().length} material(s), ${Math.round(tris)} tris, ${kb(`${OUT}/w_weapons.glb`)}`);
 }
 
-await anims();
+if (!ONLY) await anims();
 await recruits();
-await characters();
-await weapons();
+if (!ONLY) {
+  await characters();
+  await weapons();
+}

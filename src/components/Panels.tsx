@@ -3,16 +3,17 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, RANKS, ROBES, SPELLS, STAFFS, STIPEND } from '../engine/content';
+import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, STAFFS, STIPEND } from '../engine/content';
 import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { MAGIC } from '../engine/schools';
 import { CLUES, GATE, gateReady, NOTES, papers, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, storyOf, vennSays } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon } from '../ui/Icon';
-import { SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
+import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 import type { Station } from '../world/arena';
+import { outfitDetail } from './Inventory';
 
 function Btn({ label, onPress, kind = 'plain', disabled }: { label: string; onPress?: () => void; kind?: 'plain' | 'primary' | 'on'; disabled?: boolean }) {
   return (
@@ -116,13 +117,13 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
 
   if (station.id === 'robes') {
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Stand still a second and I’ll measure you. The good ones give you more health and more mana.”`} right={gold} onClose={onClose}>
-        {Object.values(ROBES).map((r) => {
-          const owned = hero.robes.includes(r.id);
-          const equipped = hero.loadout.robe === r.id;
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Stand still a second and I’ll measure you. They’re all good for something, so think about how you fight.”`} right={gold} onClose={onClose}>
+        {Object.values(OUTFITS).filter((r) => r.from === 'shop' || hero.outfits.includes(r.id)).map((r) => {
+          const owned = hero.outfits.includes(r.id);
+          const equipped = hero.loadout.outfit === r.id;
           return (
-            <Row key={r.id} icon="robes" name={r.name} detail={`+${r.hp} health · +${r.mana} mana · blocks ${r.ward}`} description={r.description} active={equipped}>
-              {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Wear" onPress={() => dispatch({ type: 'equipRobe', id: r.id })} /> : <BuyButton hero={hero} price={r.price} rank={r.rank} onBuy={() => dispatch({ type: 'buyRobe', id: r.id })} />}
+            <Row key={r.id} icon={OUTFIT_ICON(r.id)} name={r.name} detail={outfitDetail(r)} description={r.description} active={equipped}>
+              {equipped ? <Btn label="Wearing" kind="on" /> : owned ? <Btn label="Wear" onPress={() => dispatch({ type: 'equipOutfit', id: r.id })} /> : <BuyButton hero={hero} price={r.price} rank={r.rank} onBuy={() => dispatch({ type: 'buyOutfit', id: r.id })} />}
             </Row>
           );
         })}

@@ -52,7 +52,7 @@ export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [..
 const MODEL_SCALE = 0.8;
 /** Some of the collection's characters are built on its larger skeleton (the same bones, near twice the size): brought
     down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
-const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, orcBrute: 0.62 };
+const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, orcBrute: 0.62, boneGolem: 0.6, frostGolem: 0.6 };
 
 /** How the bodies are stretched from the models' own chibi build: legs and torso longer, head smaller (1 = as made). */
 export interface Proportions {
@@ -84,6 +84,15 @@ const DYE_AREAS: Partial<Record<ModelName, [number, number, number, number][]>> 
     [0, 0.25, 0.25, 0.5],
     [0.125, 0.5, 0.25, 0.75],
   ],
+  ninja: [[0, 0.25, 0.125, 0.5]],
+  vampire: [[0, 0.25, 0.125, 0.5], [0.125, 0.25, 0.25, 0.5]],
+  witch: [[0.125, 0.25, 0.25, 0.5], [0.125, 0.5, 0.25, 0.75], [0, 0.25, 0.125, 0.5]],
+  cleric: [[0.125, 0.25, 0.25, 0.5]],
+  plantWarrior: [[0.625, 0, 0.75, 0.25]],
+  avian: [[0.625, 0, 0.75, 0.25]],
+  toySoldier: [[0.5, 0.5, 0.625, 0.75]],
+  druid: [[0, 0.25, 0.125, 0.5], [0.125, 0.25, 0.25, 0.5], [0.125, 0.5, 0.25, 0.75]],
+  tiefling: [[0.875, 0, 1, 0.25]],
 };
 
 /** Where the bare skin is, in the textures of those that show any (a mage's hands are a swatch apart from the face). */
@@ -97,6 +106,13 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   rogueHooded: [[0, 0, 0.125, 0.25]],
   rogue: [[0, 0, 0.125, 0.25]],
   ranger: [[0, 0, 0.125, 0.25]],
+  ninja: [[0, 0, 0.125, 0.25]],
+  vampire: [[0, 0, 0.125, 0.25]],
+  witch: [[0, 0, 0.125, 0.25]],
+  cleric: [[0, 0, 0.125, 0.25]],
+  toySoldier: [[0, 0, 0.125, 0.25]],
+  druid: [[0, 0, 0.125, 0.25]],
+  tiefling: [[0, 0, 0.125, 0.25]],
 };
 
 // ---------------------------------------------------------------------------------------------------------------

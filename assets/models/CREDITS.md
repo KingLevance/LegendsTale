@@ -11,6 +11,10 @@ The nations' own soldiers are from "The Complete KayKit Collection" by Kay Lousb
 Knight and Orc Brute (`a_paladin.glb`, `a_black_knight.glb`, `a_orc_brute.glb`) from the **KayKit Mystery Monthly**
 series (April 2024, September 2024 and August 2025).
 
+The hero's outfits and the quests' golems are from the same collection, CC0 1.0: Ninja, Vampire, Witch, Tiefling, Cleric,
+Plant Warrior, Avian and Toy Soldier (`a_ninja.glb` … `a_toy_soldier.glb`) from **KayKit Mystery Monthly**, the Druid
+(`a_druid.glb`) from **Adventurers 2.0**, and the golems (`a_bone_golem.glb`, `a_frost_golem.glb`) from **Skeletons 1.1**.
+
 The animations (`anims.glb`, one library shared by every character) are from the same Adventurers pack and from
 **KayKit Character Animations** by Kay Lousberg, CC0 1.0. The hero's weapons (`w_weapons.glb`: scythe, gauntlets, bow,
 arrow, spear, halberd, daggers, hammers) are from **KayKit Fantasy Weapons Bits** by Kay Lousberg, CC0 1.0 (part of

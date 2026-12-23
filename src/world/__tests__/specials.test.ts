@@ -8,7 +8,7 @@ import { makeBattleSim, Sim, specialFor, step, Unit } from '../sim';
 
 const hero = newGame(1, 'Aria', 'fire').hero;
 const stats = battleStats(hero);
-const withStaff = (staff: StaffId): Loadout => ({ staff, robe: 'traveler', spells: ['firebolt', 'frostnova', 'spark'] });
+const withStaff = (staff: StaffId): Loadout => ({ staff, outfit: 'wizard', spells: ['firebolt', 'frostnova', 'spark'] });
 
 /** A knot of enemies standing still just ahead (camYaw 0 looks towards -z), everyone else sent away. */
 function crowd(count = 4) {
