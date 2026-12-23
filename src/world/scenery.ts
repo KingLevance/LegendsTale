@@ -25,6 +25,7 @@ interface Paint {
 }
 const PAINTS: Record<string, Paint> = {
   border: { leaves: ['#5f9e3a', '#7bb044', '#4f8d3c', '#93b84a', '#c0a03c'] },
+  exam: { leaves: ['#d98a5a', '#e0a55c', '#c9b04a', '#8fae4a'], stone: '#d6c9b2' },
   bog: { leaves: ['#6d7f45', '#7f8a4a', '#5a7050', '#8c8449'], stone: '#8b9484', snow: 0.4, lay: '#68793f', wash: ['#6f7a60', 0.2] },
   dunes: { leaves: ['#6f9a3e', '#86a848'], stone: '#dba873', snow: 0.35, lay: '#efcb93', wash: ['#d9a46c', 0.14] },
   crypt: { leaves: ['#a4522c', '#b8702f', '#8a4a34'], stone: '#a59fae', wash: ['#6a5f7c', 0.14] },

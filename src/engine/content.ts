@@ -234,4 +234,13 @@ export const CONTRACTS: ContractDef[] = [
   c({ id: 'sundering', name: 'The Sundering', description: 'The last front of the war, and the fee to match. Only a Magus need apply.', kind: 'front', tier: 5, rank: 4, employer: 'aurelia', enemy: 'frostmark', biome: 'desert', allies: 15, enemies: 17, reserves: 120, difficulty: 5.2, pay: 3600, renown: 1500, xp: 2000 }),
 ];
 
-export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries(CONTRACTS.map((x) => [x.id, x]));
+/** The exam for a Mage License, held in the Concord's own ring (see world/exam.ts). It isn't on the board with the rest:
+    nobody hires you for it, and it pays nothing but the license. */
+export const EXAM = c({ id: 'exam', name: 'The License Exam', description: 'The Concord’s own ring, one examiner, and one other candidate. No license, no contracts.', kind: 'raid', tier: 1, rank: 0, employer: 'aurelia', biome: 'plains', allies: 0, enemies: 0, reserves: 1, difficulty: 1, pay: 0, renown: 0, xp: 0 });
+
+export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries([...CONTRACTS, EXAM].map((x) => [x.id, x]));
+
+/** The Concord's share of every contract, paid on top of the fee by whoever does the hiring. */
+export const TITHE = 0.15;
+/** What a new mage is given with their license, and what the Concord keeps back of it. */
+export const STIPEND = { gold: 100, tithe: 15 };

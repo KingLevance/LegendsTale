@@ -4,13 +4,13 @@ import { Redirect, router } from 'expo-router';
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { loadSoundSettings, playSfx, preloadSfx, setMusic } from '../audio/sound';
-import { BattleHud, HubHud } from '../components/Hud';
+import { BattleHud, ExamHud, HubHud } from '../components/Hud';
 import { MoveBanner } from '../components/MoveBanner';
-import { PayoutPanel, StationPanel } from '../components/Panels';
+import { LicensePanel, PayoutPanel, SkipPanel, StationPanel } from '../components/Panels';
 import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Wardrobe } from '../components/Wardrobe';
-import { CONTRACT_BY_ID, ELEMENT_COLOR, NATIONS, STAFFS } from '../engine/content';
+import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, STAFFS } from '../engine/content';
 import { appearanceOf, resonanceOf, robeColorOf } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
 import { useGame } from '../store/GameProvider';
@@ -51,21 +51,26 @@ const Letterbox = memo(function Letterbox({ on }: { on: boolean }) {
 /** The least time a loading screen is up, in milliseconds (the white of the portal takes the first half second of it). */
 const COVER_LEAST = 1100;
 
+const examMode = (): Mode => ({ kind: 'exam', seed: Math.floor(Math.random() * 1e6) });
 
 function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
   const [panel, setPanel] = useState<Station | null>(null);
   const [wardrobe, setWardrobe] = useState(false);
-  const enter = (mode: Mode) => ({ id: Date.now() + Math.random(), runtime: new WorldRuntime(mode, state, dispatch, setPanel) });
+  // The exam: leaving it early, being asked about.
+  const [leaving, setLeaving] = useState(false);
+  // (`first`: no license yet when it began.)
+  const enter = (mode: Mode) => ({ id: Date.now() + Math.random(), first: state.hero.licensed === false, runtime: new WorldRuntime(mode, state, dispatch, setPanel) });
   // One world at a time. If the last contract's pay slip is still waiting (the app was closed on it), it shows in Magacia.
   // (Automated browser tests can ask to begin on a battlefield instead.)
   const [world, setWorld] = useState(() => {
     const hook = globalThis as { __LEGENDSTALE_TEST__?: boolean; __MODE?: Mode };
-    return enter((hook.__LEGENDSTALE_TEST__ && hook.__MODE) || { kind: 'hub' });
+    return enter((hook.__LEGENDSTALE_TEST__ && hook.__MODE) || (state.hero.licensed === false ? examMode() : { kind: 'hub' }));
   });
   const { runtime } = world;
   const [hud, setHud] = useState(() => runtime.hud());
   const mode = runtime.mode;
   const contract = mode.kind === 'battle' ? CONTRACT_BY_ID[mode.contract] : null;
+  const sitting = mode.kind === 'exam';
   const payout = state.lastPayout;
   const { staff } = state.hero.loadout;
   const robe = robeColorOf(state.hero);
@@ -85,6 +90,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     const w = enter(next);
     setPanel(null);
     setWardrobe(false);
+    setLeaving(false);
     setWorld(w);
     setHud(w.runtime.hud());
     veil.setValue(1);
@@ -118,6 +124,18 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     go({ kind: 'hub' });
   };
 
+  // The exam, done or left: they hold a license from here on (it's written down at once, before the paper is put away).
+  const passed = sitting && hud.over;
+  useEffect(() => {
+    if (!passed) return;
+    playSfx('victory');
+    dispatch({ type: 'licensed', passed: true });
+  }, [passed, dispatch]);
+  const leaveExam = () => {
+    dispatch({ type: 'licensed', passed: false });
+    go({ kind: 'hub' });
+  };
+
   // Sound: the town's song in Magacia, the battle's on a contract (the boss's when it comes), and the small sounds of
   // coin, panels and how a contract ended.
   useEffect(() => {
@@ -126,7 +144,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     return () => setMusic(null);
   }, []);
   const bossFight = !!contract && contract.kind === 'raid' && hud.waves > 0 && hud.wave >= hud.waves;
-  useEffect(() => setMusic(contract ? (bossFight ? 'boss' : 'battle') : 'town'), [contract, bossFight]);
+  const bout = hud.exam?.fight ?? 'none';
+  useEffect(() => setMusic(contract ? (bossFight ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town'), [contract, bossFight, bout]);
   const loot = hud.loot;
   useEffect(() => {
     if (loot > 0) playSfx('coin');
@@ -138,7 +157,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     if (panel || wardrobe) playSfx('open');
   }, [panel, wardrobe]);
   useEffect(() => runtime.setState(state), [runtime, state]);
-  useEffect(() => runtime.setPaused(!!panel || wardrobe || held !== null || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, held, payout, mode.kind]);
+  useEffect(() => runtime.setPaused(!!panel || wardrobe || leaving || held !== null || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, leaving, held, payout, mode.kind]);
   useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);
   // (For the stall log: what the interface has just done.)
   const cutting = !!hud.cut;
@@ -189,14 +208,16 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
       <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} />
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
-      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /></View> : !hud.travel && !wardrobe && !hud.cut && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} />}
+      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} />}
       {wardrobe && <Wardrobe state={state} dispatch={dispatch} onClose={() => setWardrobe(false)} />}
-      {panel && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} />}
+      {panel && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} />}
+      {leaving && !passed && <SkipPanel first={world.first} onStay={() => setLeaving(false)} onLeave={leaveExam} />}
+      {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
       {payout && <PayoutPanel payout={payout} onDone={home} />}
       {contract && <Letterbox on={hud.intro} />}
       {cover && (
         <Animated.View pointerEvents={held !== null ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: veil }]}>
-          <LoadingScreen kicker={contract ? `Contract · ${NATIONS[contract.employer].name}` : 'Mage for hire'} title={contract ? contract.name : 'Magacia'} note={cover.note} progress={cover.k} tint={look.orb} />
+          <LoadingScreen kicker={contract ? `Contract · ${NATIONS[contract.employer].name}` : sitting ? 'The Concord of Magacia' : 'Mage for hire'} title={contract ? contract.name : sitting ? EXAM.name : 'Magacia'} note={cover.note} progress={cover.k} tint={look.orb} />
         </Animated.View>
       )}
       <Animated.View pointerEvents="none" style={[styles.whiteout, { opacity: whiteout }]} />

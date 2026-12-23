@@ -26,6 +26,7 @@ interface Air {
 }
 const AIRS: Record<string, Air[]> = {
   border: [{ n: 26, colors: ['#ffffff', '#ffd23f'], size: 0.17, move: [0.3, 0, 0.1], wander: 1.6, glow: false, high: 2.2 }, { n: 60, colors: ['#fff6d0', '#ffffff'], size: 0.06, move: [0.7, 0.05, 0.3], wander: 0.7, glow: true, high: 7 }],
+  exam: [{ n: 70, colors: ['#ffe6a0', '#ffffff'], size: 0.07, move: [0.4, 0.1, 0.2], wander: 0.8, glow: true, high: 8 }, { n: 40, colors: ['#ffb27a', '#ffd9a0'], size: 0.13, move: [0.9, -0.5, 0.4], wander: 1.2, glow: false, high: 9 }],
   bog: [{ n: 90, colors: ['#d8ff6a', '#8cffb0'], size: 0.15, move: [0.1, 0, 0.05], wander: 1.1, blink: 1.6, glow: true, high: 3.2 }],
   dunes: [{ n: 130, colors: ['#ffe2ae', '#f4c98c'], size: 0.07, move: [4.6, 0.15, 1.6], wander: 0.8, glow: false, high: 5 }],
   crypt: [{ n: 70, colors: ['#ffc46a', '#c79bff'], size: 0.1, move: [0.1, 0.35, 0.05], wander: 0.8, blink: 1.1, glow: true, high: 5 }, { n: 40, colors: ['#c0602c', '#8a4426'], size: 0.17, move: [0.9, -0.7, 0.3], wander: 1.1, glow: false, high: 7 }],

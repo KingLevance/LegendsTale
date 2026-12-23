@@ -3,7 +3,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, FREE_GEAR, NATIONS, RANKS, ROBES, SPELLS, STAFFS } from '../engine/content';
+import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, RANKS, ROBES, SPELLS, STAFFS, STIPEND } from '../engine/content';
 import { battleStats, contractLock, rankOf, resonanceNote } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
@@ -72,7 +72,7 @@ function spellDetail(s: SpellDef, power: number, weapon: string): string {
   return `${s.element === weapon ? '✦ ' : ''}${s.element} · ${what}${extra} · ${s.mana} mana · ${s.cooldown}s`;
 }
 
-export function StationPanel({ station, state, dispatch, onClose, onAccept }: { station: Station; state: GameState; dispatch: (a: Action) => void; onClose: () => void; onAccept: (c: ContractDef) => void }) {
+export function StationPanel({ station, state, dispatch, onClose, onAccept, onExam }: { station: Station; state: GameState; dispatch: (a: Action) => void; onClose: () => void; onAccept: (c: ContractDef) => void; onExam: () => void }) {
   const { hero } = state;
   const gold = `${hero.gold} gold`;
   const title = station.name;
@@ -139,6 +139,9 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept }: { 
 
   return (
     <Window title={title} icon={badge} subtitle={`${station.keeper}: “The nations pay well for a good mage. Pick your war.”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} onClose={onClose}>
+      <Row icon="📜" name={EXAM.name} detail={hero.licensed === false ? 'Required before any contract' : 'You hold a license · sit it again for practice'} description={EXAM.description}>
+        <Btn label={hero.licensed === false ? 'Begin' : 'Practice'} kind={hero.licensed === false ? 'primary' : 'plain'} onPress={onExam} />
+      </Row>
       {CONTRACTS.map((c) => {
         const lock = contractLock(hero, c);
         const wins = hero.completed[c.id] ?? 0;
@@ -157,6 +160,47 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept }: { 
         );
       })}
     </Window>
+  );
+}
+
+/** The exam's end: the license itself. (`first`: they've just earned it; otherwise it was practice.) */
+export function LicensePanel({ hero, first, onDone }: { hero: Hero; first: boolean; onDone: () => void }) {
+  return (
+    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
+      <View style={[styles.slip, styles.license]}>
+        <Text style={styles.licenseOver}>THE CONCORD OF MAGACIA</Text>
+        <Text style={styles.licenseTitle}>MAGE LICENSE</Text>
+        <View style={styles.licenseRule} />
+        <Text style={styles.licenseName}>{hero.name}</Text>
+        <Text style={styles.licenseBody}>is licensed to take up contracts for any nation that asks, by leave of the Concord, and for the good of the peace.</Text>
+        <Text style={styles.licenseSign}>Venn, Guildmaster</Text>
+        <View style={styles.licenseRule} />
+        {first ? (
+          <Text style={styles.licenseBody}>
+            Stipend: {STIPEND.gold} gold. Concord tithe: {STIPEND.tithe}. Yours: {STIPEND.gold - STIPEND.tithe} gold.
+          </Text>
+        ) : (
+          <Text style={styles.licenseBody}>You already hold this one. Practice noted.</Text>
+        )}
+        <Btn label="Into Magacia" kind="primary" onPress={onDone} />
+      </View>
+    </View>
+  );
+}
+
+/** Leaving the exam early. */
+export function SkipPanel({ first, onStay, onLeave }: { first: boolean; onStay: () => void; onLeave: () => void }) {
+  return (
+    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
+      <View style={[styles.slip, { maxWidth: 420 }]}>
+        <Text style={styles.title}>Leave the exam?</Text>
+        <Text style={[styles.muted, { textAlign: 'center', fontSize: 13 }]}>{first ? 'You’ll get your license either way. You can come back to the exam any time at the Guild Contract Board.' : 'You can sit it again any time at the Guild Contract Board.'}</Text>
+        <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: 6 }}>
+          <Btn label="Keep going" kind="primary" onPress={onStay} />
+          <Btn label="Leave" onPress={onLeave} />
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -208,6 +252,11 @@ export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => 
           <Text style={styles.muted}>
             {payout.kills} {payout.kills === 1 ? 'foe' : 'foes'} felled{payout.victory ? '' : ' · a quarter fee for showing up'}
           </Text>
+          {payout.tithe ? (
+            <Text style={styles.muted}>
+              Concord tithe: {payout.tithe} gold, paid by {c ? NATIONS[c.employer].name : 'your employer'}
+            </Text>
+          ) : null}
           {payout.drop && <Text style={[styles.payLine, { color: ELEMENT_COLOR.storm }]}>Found in the spoils: {payout.drop}!</Text>}
           {payout.levelsGained > 0 && <Text style={[styles.payLine, { color: colors.accent }]}>Level up!</Text>}
           {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}!</Text>}
@@ -246,5 +295,12 @@ const styles = StyleSheet.create({
   cardBig: { color: colors.text, fontSize: 20, fontWeight: '900' },
   cardUnit: { color: colors.muted, fontSize: 12, fontWeight: '700' },
   cardLine: { color: colors.muted, fontSize: 12, fontWeight: '600' },
+  license: { backgroundColor: '#efe3c4', borderColor: '#a8842f', maxWidth: 430 },
+  licenseOver: { color: '#8a6a1f', fontSize: 11, fontWeight: '900', letterSpacing: 2.5 },
+  licenseTitle: { color: '#3a2c12', fontSize: 28, fontWeight: '900', letterSpacing: 4 },
+  licenseRule: { height: 1.5, alignSelf: 'stretch', backgroundColor: '#c9ac66', marginVertical: 2 },
+  licenseName: { color: '#5a2f86', fontSize: 24, fontWeight: '900', fontStyle: 'italic' },
+  licenseBody: { color: '#4d3f24', fontSize: 13, fontWeight: '600', textAlign: 'center', lineHeight: 18 },
+  licenseSign: { color: '#6d5522', fontSize: 14, fontStyle: 'italic', fontWeight: '700' },
   payLine: { color: colors.text, fontSize: 15, fontWeight: '700' },
 });

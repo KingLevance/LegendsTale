@@ -3,7 +3,7 @@
 import { GLOW_LAYER, PostFx, isLight, lying, setGround, soften, standsUp } from './post';
 import * as THREE from 'three';
 import { STAFF_SPILL } from './staffs';
-import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SPELLS, STAFFS } from '../engine/content';
+import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { HUB_LANE, SEA_LEVEL } from './arena';
 import type { Arena, Crater } from './arena';
@@ -136,7 +136,7 @@ const NEUTRAL = new THREE.Color('#f2f2f2');
 /** Which shelf a figure is put away on: its kind and side (and one of its own for a knight of light). */
 /** Whose colours it wears (on your strings or not). */
 const sideOf = (u: Unit): Team => (u.strung ? 1 : u.team);
-const shelfOf = (u: Unit) => `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : ''}`;
+const shelfOf = (u: Unit) => `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.rook ? ':rook' : ''}`;
 
 const CHARACTER_OF: Record<UnitKind, CharacterKind> = {
   soldier: 'knight',
@@ -186,6 +186,10 @@ const STREAK = [0.1, 0.07];
 const FOLLOW_THROUGH = 0.3;
 const HEAVY: Partial<Record<UnitKind, string>> = { soldier: 'Melee_1H_Attack_Jump_Chop', fiend: 'Melee_1H_Attack_Jump_Chop', brute: '2H_Melee_Attack_Spin' };
 const RIPOSTE: Partial<Record<UnitKind, string>> = { soldier: 'Block_Attack', fiend: '1H_Melee_Attack_Stab', brute: '2H_Melee_Attack_Stab' };
+/** Perrin Rook (see rook.ts): a worn dark coat, the hood up, a storm spear; and the clip for each blow (a thrust, the wide
+    sweep, the spear raised to call the storm down). */
+const ROOK_LOOK = { dye: '#3a3450', tip: '#b79cff', weapon: 'spear' as const, staff: 'skypiercer' as const, blade: STAFFS.skypiercer.color, trim: STAFFS.skypiercer.trim, outfit: 'rogueHooded' as const, capeDye: '#2b2740', seed: 0.4 };
+const ROOK_BLOWS: Record<number, string> = { 0: '2H_Melee_Attack_Stab', 2: '2H_Melee_Attack_Spin', 3: 'Spellcast_Raise' };
 /** The opening shot's camera: how far behind the soldier it's seen through, and how far out to one side of him. */
 const INTRO_BACK = 2.5;
 const INTRO_OUT = 3.3;
@@ -670,7 +674,9 @@ export class WorldScene {
   /** How far the lens has opened for a dash. */
   private rush = 0;
   private spin: THREE.Object3D[] = [];
-  private keepers: { body: Body; station: string; cheer: number }[] = [];
+  private keepers: { body: Body; station: string; cheer: number; examiner?: boolean }[] = [];
+  /** How far through the exam they'd got when they last cheered. */
+  private cheered = 0;
   private teamColors: [THREE.Color, THREE.Color];
   /** The glow each side's figures carry, so you can tell them apart at a glance (see TEAM_HUE). */
   private teamHue: [THREE.Color, THREE.Color];
@@ -748,6 +754,11 @@ export class WorldScene {
     const pal = paletteOf(arena);
     this.teamColors = [new THREE.Color(look.teams[0]), new THREE.Color(look.teams[1])];
     this.teamHue = [new THREE.Color('#2a5cff'), new THREE.Color('#ff2a1a')];
+    if (sim.battle?.exam) {
+      // (Conjured armour, not anyone's army: grey, with the violet of what moves it showing through.)
+      this.teamColors[1].set('#6a6f8c');
+      this.teamHue[1].set('#7a5cff');
+    }
     const haze = new THREE.Color('#8b8f9a');
     this.crowd = new Crowd(
       this.scene,
@@ -825,6 +836,7 @@ export class WorldScene {
         this.scene.add(body.root);
       });
     } else {
+      if (sim.battle?.exam) this.seatExam(sim);
       this.scenery = new Scenery(arena, look.teams);
       // (What it has no model for, or all of it if the models never came, is drawn as simple shapes.)
       const cover = buildObstacles(this.scenery.left, arena.heightAt, arena.biome, look.teams);
@@ -1007,6 +1019,24 @@ export class WorldScene {
     const rig = fallback();
     if (opts?.scale) rig.root.scale.setScalar(opts.scale);
     return { root: rig.root, ch: null, rig, flash: [rig.tint] };
+  }
+
+  /** The exam's examiner, and the few mages who've come to watch from between the columns. */
+  private seatExam(sim: Sim) {
+    const { arena } = sim;
+    const add = (color: string, x: number, z: number, seed: number, examiner = false) => {
+      const body = this.makeBody('mage', { dye: color, tip: '#ffe27a', seed }, () => wizardRig(this.geo, color, '#ffe27a'));
+      body.root.position.set(x, arena.heightAt(x, z), z);
+      body.root.rotation.y = Math.atan2(-x, -z);
+      this.keepers.push({ body, station: 'exam', cheer: 0, examiner });
+      this.scene.add(body.root);
+    };
+    const v = sim.battle!.exam!.venn;
+    add('#e9c46a', v.x, v.z, 0, true);
+    ['#7b4fd0', '#d8433a', '#3fae5a', '#3f7fe0', '#c96aa8', '#5cc8c0'].forEach((color, i) => {
+      const a = [0.4, 0.45, 0.55, 0.6, 0.3, 0.7][i] * Math.PI * 2;
+      add(color, Math.sin(a) * 30.6, Math.cos(a) * 30.6, 0.21 + i * 0.17);
+    });
   }
 
   private buildGround(sim: Sim) {
@@ -1260,7 +1290,7 @@ export class WorldScene {
       const has = this.units.has(u.uid);
       if (u.state === 'dead' && !has) continue;
       // (Whoever has one already keeps it a little longer, so nobody flickers at the edge.)
-      const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) - (has ? 3 : 0) - (u.def.kind === 'boss' || u.sworn || u.strung ? 100 : 0);
+      const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) - (has ? 3 : 0) - (u.def.kind === 'boss' || u.sworn || u.strung || u.rook ? 100 : 0);
       if (d < STAMP_RANGE) near.push([d, u.uid]);
     }
     near.sort((a, b) => a[0] - b[0]);
@@ -1313,7 +1343,7 @@ export class WorldScene {
       return v;
     }
     this.built++;
-    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn);
+    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, !!u.rook);
     this.scene.add(v.body.root);
     this.units.set(u.uid, v);
     return v;
@@ -1326,10 +1356,10 @@ export class WorldScene {
     return rosterModel(monster ? c?.id : side === 0 ? c?.employer : c?.enemy, CHARACTER_OF[kind]);
   }
 
-  private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false): UnitView {
+  private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook = false): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = this.makeBody(CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: sworn && modelNow('paladin') ? 'paladin' : this.modelOf(kind, side) }, () =>
+    const body = rook ? this.makeBody('mage', ROOK_LOOK, () => soldierRig(this.geo, kind, ROOK_LOOK.dye, seed)) : this.makeBody(CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: sworn && modelNow('paladin') ? 'paladin' : this.modelOf(kind, side) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
@@ -1354,7 +1384,10 @@ export class WorldScene {
       worked out; so the opening shot is whole from its first frame and nothing stalls while a company comes into view. */
   private stock(sim: Sim) {
     const count = new Map<string, { kind: UnitKind; team: Team; scale: number; n: number }>();
+    // (The exam's constructs come later, conjured a few at a time: made now all the same.)
+    if (sim.battle?.exam) for (const [kind, n] of [['soldier', 5], ['archer', 1], ['brute', 1]] as const) count.set(`${kind}:1`, { kind, team: 1, scale: UNITS[kind].scale, n });
     for (const u of sim.units) {
+      if (u.rook) continue;
       const key = `${u.def.kind}:${sideOf(u)}`;
       const c = count.get(key);
       if (c) c.n++;
@@ -1659,7 +1692,31 @@ export class WorldScene {
     this.inCut = !!cut;
 
     for (const o of this.spin) o.rotation.z += dt * 0.8;
+    const exam = sim.battle?.exam;
     for (const [i, k] of this.keepers.entries()) {
+      if (exam && k.body.ch) {
+        const at = k.body.root.position;
+        let pace = 0;
+        if (k.examiner) {
+          // Venn walks to wherever they're next to stand, and faces you when they get there.
+          const dx = exam.venn.x - at.x;
+          const dz = exam.venn.z - at.z;
+          const far = Math.hypot(dx, dz);
+          if (far > 0.15) {
+            pace = Math.min(3.4, far * 3);
+            const s = Math.min(far, pace * dt) / far;
+            at.set(at.x + dx * s, 0, at.z + dz * s);
+            at.y = sim.arena.heightAt(at.x, at.z);
+          }
+          const to = far > 0.6 ? Math.atan2(dx, dz) : Math.atan2(p.x - at.x, p.z - at.z);
+          const r = k.body.root.rotation;
+          r.y += Math.atan2(Math.sin(to - r.y), Math.cos(to - r.y)) * Math.min(1, 6 * dt);
+          if (exam.line?.[0] === 'venn' && !pace && !k.body.ch.busy() && Math.random() < dt * 0.5) k.body.ch.gesture('Interact', 1.3);
+        } else if ((exam.stage !== this.cheered && i % 2) || (!k.body.ch.busy() && Math.random() < dt * 0.04)) k.body.ch.gesture('Cheer', 1.7);
+        k.body.ch.locomote(pace, false);
+        k.body.ch.update(dt);
+        continue;
+      }
       if (k.body.ch) {
         // A keeper greets you when you come over, and fidgets now and then.
         const close = sim.near?.id === k.station;
@@ -1672,6 +1729,8 @@ export class WorldScene {
         k.body.ch.update(dt);
       } else if (k.body.rig) k.body.rig.body.position.y = Math.sin(this.clock * 2 + i) * 0.04;
     }
+
+    if (exam) this.cheered = exam.stage;
 
     // --- Third-person camera, a little over the right shoulder so you can see what you're aiming at. It follows a
     // smoothed point, on a spring: it falls in behind as you set off, is let out a little by a dash and comes up after
@@ -1786,7 +1845,7 @@ export class WorldScene {
           const head = v.body.root.getObjectByName('head');
           if (head) head.rotation.y += caught.look;
         }
-        if (!dead && v.body.root.visible) crowd.blob(u.x, u.y - u.air, u.z, 1.25 * u.def.scale * Math.max(0.4, 1 - u.air * 0.15), sim.arena.slopeAt?.(u.x, u.z, this.slope));
+        if (!dead && v.body.root.visible) crowd.blob(u.x, u.y - u.air - (u.leap ?? 0), u.z, 1.25 * u.def.scale * Math.max(0.4, 1 - (u.air + (u.leap ?? 0)) * 0.15), sim.arena.slopeAt?.(u.x, u.z, this.slope));
         continue;
       }
       if (dead) continue;
@@ -2590,6 +2649,7 @@ export class WorldScene {
         if (u.swing === 1) clip = SECOND[kind] ?? clip;
         else if (u.swing === 2) clip = HEAVY[kind] ?? clip;
         else if (u.swing === 3) clip = RIPOSTE[kind] ?? clip;
+        if (u.rook) clip = ROOK_BLOWS[u.swing] ?? ROOK_BLOWS[0];
         // Feet planted (or the whole of him in it, for a heavy one), the body goes into the blow; stepping in, just the
         // arms. The blade meets its mark as the blow lands, and then carries on through at the clip's own pace.
         ch.strike(clip, windup, HIT_AT[clip] ?? a.hit, a.whole || u.swing === 2 || !u.moving);
@@ -2628,7 +2688,7 @@ export class WorldScene {
       }
       const foe = u.target;
       const engaged = !u.def.ranged && foe && (foe === 'player' ? dist < 9 : (foe.x - u.x) * (foe.x - u.x) + (foe.z - u.z) * (foe.z - u.z) < 64);
-      ch.locomote(speed, false, { dir, idle: engaged ? ON_GUARD[kind] : undefined });
+      ch.locomote(speed, false, { dir, idle: engaged && !u.rook ? ON_GUARD[kind] : undefined });
       // Only the nearest few move every frame: the rest of those close by every other one (half on each frame), and
       // on the frame between a figure is left just as it was: not animated, and not placed. Further off, every third
       // frame; across the field, every sixth.
@@ -2693,9 +2753,10 @@ export class WorldScene {
       else if (u.slow > 0) m.emissive.set('#3aa8ff');
       else if (u.burn > 0) m.emissive.set('#ff5a10');
       else if (u.strung) m.emissive.set('#ff5d8f');
+      else if (u.rook) m.emissive.set('#7a4cff');
       else m.emissive.copy(this.teamHue[u.team]); // (a wash of its side's colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
-      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : TEAM_HUE;
+      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : u.rook ? 0.03 : TEAM_HUE;
     }
     // Burning and frozen foes show it.
     if (dt > 0 && dist < 40) {
@@ -2707,7 +2768,7 @@ export class WorldScene {
         this.particles.emit({ x: u.x + (Math.random() - 0.5) * u.def.scale, y: u.y + Math.random() * 1.8 * u.def.scale, z: u.z + (Math.random() - 0.5) * u.def.scale, life: 0.7, size: 0.22, color: '#ffffff', fadeTo: '#6fd3ff', gravity: 1 });
     }
     // Health bar over the head, facing the camera; hidden far away so the field stays readable.
-    if (dist <= 26 && u.hp < u.maxHp && !cutting && this.bars.n < BARS_MAX) {
+    if (dist <= 26 && u.hp < u.maxHp && !u.rook && !cutting && this.bars.n < BARS_MAX) {
       const b = this.bars;
       const size = u.def.kind === 'boss' ? 3 : 1.1;
       const f = Math.max(0.02, u.hp / u.maxHp);

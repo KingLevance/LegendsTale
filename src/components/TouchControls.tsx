@@ -406,6 +406,7 @@ export function TouchControls({ input, hud, spellIcons, peekIcons = [], castIcon
           <Text style={styles.slicesLabel}>{hud.slices === 1 ? 'SLICE LEFT' : 'SLICES LEFT'}</Text>
         </View>
       )}
+      {!away && !unseen && hud.exam?.teach.map((id) => <Nudge key={id} at={id === 'move' ? { x: insets.left + 150, y: height * 0.68, r: 44 } : id === 'look' ? { x: width * 0.63, y: height * 0.6, r: 40 } : buttons.find((b) => b.id === id)} label={id === 'move' ? 'MOVE' : id === 'look' ? 'LOOK' : undefined} />)}
       {slide && !away && !unseen && <Trail from={buttons.find((b) => b.id === 'cast')} to={slide} />}
       {burst && !away && !unseen && <Burst key={burst.n} at={buttons.find((b) => b.id === burst.id)} ok={burst.ok} />}
       {stick && (
@@ -427,6 +428,24 @@ function Trail({ from, to }: { from?: Btn; to: { x: number; y: number } }) {
     <>
       <View pointerEvents="none" style={[styles.trail, { left: (from.x + to.x) / 2 - len / 2, top: (from.y + to.y) / 2 - 4, width: len, transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }]} />
       <View pointerEvents="none" style={[styles.thumb, { left: to.x - 22, top: to.y - 22 }]} />
+    </>
+  );
+}
+
+/** The exam: a ring that breathes round the button being taught (or where a thumb should go). */
+function Nudge({ at, label }: { at?: { x: number; y: number; r: number }; label?: string }) {
+  const [k] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(k, { toValue: 1, duration: 1100, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [k]);
+  if (!at) return null;
+  const box = { left: at.x - at.r, top: at.y - at.r, width: at.r * 2, height: at.r * 2, borderRadius: at.r };
+  return (
+    <>
+      <View pointerEvents="none" style={[styles.nudge, box, !!label && styles.nudgeFaint]}>{label ? <Text style={styles.nudgeText}>{label}</Text> : null}</View>
+      <Animated.View pointerEvents="none" style={[styles.nudge, box, { opacity: k.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.95, 0] }), transform: [{ scale: k.interpolate({ inputRange: [0, 1], outputRange: [1, 1.55] }) }] }]} />
     </>
   );
 }
@@ -463,6 +482,9 @@ const styles = StyleSheet.create({
   ring: { position: 'absolute', width: 196, height: 196, borderRadius: 98, borderWidth: 10, borderColor: 'rgba(255,255,255,0.1)' },
   peek: { position: 'absolute', width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(14,11,36,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', opacity: 0.55 },
   burst: { position: 'absolute', borderWidth: 4, backgroundColor: 'rgba(255,240,200,0.12)' },
+  nudge: { position: 'absolute', borderWidth: 4, borderColor: '#ffe27a', alignItems: 'center', justifyContent: 'center' },
+  nudgeFaint: { borderWidth: 2, borderColor: 'rgba(255,226,122,0.55)', backgroundColor: 'rgba(255,226,122,0.1)' },
+  nudgeText: { color: '#fff3c4', fontSize: 13, fontWeight: '900', letterSpacing: 1.5, textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
   button: { position: 'absolute', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(14,11,36,0.72)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.28)' },
   cast: { borderColor: 'rgba(233,196,106,0.85)' },
   buttonDown: { borderColor: '#ffe27a' },

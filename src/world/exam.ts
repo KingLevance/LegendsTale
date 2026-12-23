@@ -1,0 +1,399 @@
+/* The License exam: how a new mage learns to fight, and where the story starts. Two candidates (you, and Perrin Rook),
+   one examiner (Guildmaster Venn), one ring. First each of the things your hands have to know, one at a time and at your
+   own pace; then a few constructs that hit back, with Rook beside you; then Rook.
+
+   This holds the script and works out where you are in it. The sim runs it (`stepExam`, in place of a battle's winning
+   and losing) and the screen shows what `examView` says. */
+import { SPELLS } from '../engine/content';
+import { beats, card, defineAct, ground, light, on, prop, seg, sound, sparks, st } from './cutaway';
+import { motes, ringOut } from './spells';
+import type { BattleStats } from '../engine/game';
+import type { UnitKind } from '../engine/types';
+import type { RookMove } from './rook';
+import type { Sim, Unit } from './sim';
+
+export type Speaker = 'venn' | 'rook';
+export const SPEAKER: Record<Speaker, { name: string; color: string }> = {
+  venn: { name: 'Guildmaster Venn', color: '#e9c46a' },
+  rook: { name: 'Perrin Rook', color: '#b79cff' },
+};
+type Line = [Speaker, string];
+/** What the screen should light up for you. */
+export type Teach = 'move' | 'look' | 'cast' | 'heavy' | 'blink' | 'jump' | 'target' | 'spell0' | 'special';
+type StageId = 'intro' | 'walk' | 'strike' | 'heavy' | 'dash' | 'air' | 'lock' | 'spell' | 'special' | 'ready' | 'trial' | 'face' | 'duel' | 'end';
+
+interface Stage {
+  id: StageId;
+  say: Line[];
+  task?: string;
+  need?: number;
+  teach?: Teach[];
+  /** Said when it's done. */
+  well?: Line;
+}
+
+export const STAGES: Stage[] = [
+  {
+    id: 'intro',
+    say: [
+      ['venn', 'Two candidates, one ring. Pass, and the Concord will license you to take contracts.'],
+      ['venn', 'I am Guildmaster Venn. I sign the paper, so listen the first time.'],
+      ['rook', 'Perrin Rook. Good luck. I mean that.'],
+    ],
+  },
+  { id: 'walk', say: [['venn', 'Walk to the lights. A mage who can’t find their feet doesn’t need a license.']], task: 'Left thumb moves you. Drag on the right to look around.', need: 3, teach: ['move', 'look'] },
+  { id: 'strike', say: [['venn', 'Constructs. They won’t hit back, so take your time.'], ['rook', 'Hold it down. Your arm finds the rhythm by itself.']], task: 'Hold the attack button to land blows.', need: 6, teach: ['cast'] },
+  { id: 'heavy', say: [['venn', 'Now a heavy blow. It goes straight through a guard.']], task: 'Hold the heavy button until it glows, then let go.', need: 1, teach: ['heavy'], well: ['rook', 'That would have broken mine.'] },
+  { id: 'dash', say: [['rook', 'When something is coming at you, be somewhere else.']], task: 'Flick your left thumb, or tap the dash button.', need: 2, teach: ['blink'] },
+  { id: 'air', say: [['venn', 'Jump, and strike before you land.']], task: 'Tap jump, then attack in the air.', need: 1, teach: ['jump', 'cast'] },
+  { id: 'lock', say: [['venn', 'Lock on to one of them and your eyes will follow it. Then pass it to the next.']], task: 'Tap the lock button. Then flick the view sideways to switch.', need: 2, teach: ['target'] },
+  { id: 'spell', say: [['venn', 'You came here to do magic, I assume.']], task: 'Cast a spell. It costs mana, which comes back by itself.', need: 1, teach: ['spell0'] },
+  { id: 'special', say: [['venn', 'Every weapon has one great move. It charges as you do harm. Today I’ve charged it for you.']], task: 'Use your special move.', need: 1, teach: ['special'], well: ['rook', '...Noted.'] },
+  { id: 'ready', say: [['venn', 'Enough standing targets. The next ones hit back. Candidate Rook will fight beside you.'], ['rook', 'Take the left. I’ll have whatever you leave.']] },
+  { id: 'trial', say: [], task: 'Defeat the constructs.', need: 7, well: ['venn', 'Adequate. Both of you.'] },
+  {
+    id: 'face',
+    say: [
+      ['venn', 'Last part. The Concord wants to see you fight another mage. Fortunately, there are two of you.'],
+      ['rook', 'War burned my home. Magacia took me in. I owe it my best, so you’ll get my best.'],
+    ],
+  },
+  { id: 'duel', say: [], task: 'Beat Perrin Rook.' },
+  {
+    id: 'end',
+    say: [
+      ['rook', 'Enough. Yours. Well fought.'],
+      ['rook', 'Do you know who started the war that burned my town? I’ve asked everyone. Nobody remembers.'],
+      ['venn', 'Questions are not on the exam. You both pass.'],
+    ],
+  },
+];
+
+/** The first time Rook tries each thing on you: what to do about it. */
+const ANSWER: Partial<Record<RookMove, string>> = {
+  lunge: 'A line on the ground: dash out of it.',
+  flurry: 'Two thrusts, then a wide sweep. Back away, then hit back.',
+  bolts: 'Lightning lands in the rings. Keep moving.',
+  leap: 'Get out of the big ring before the landing.',
+  guard: 'Rook is guarding. A heavy blow breaks it.',
+};
+const FELL: string[] = ['Up. Again. You drop your left side.', 'Breathe. Then again.', 'Once more. I have time.'];
+
+export interface Exam {
+  stage: number;
+  /** Seconds into it; how much of it is done. */
+  t: number;
+  count: number;
+  /** What's being said, and for how much longer; what's to be said after. */
+  line: Line | null;
+  lineLeft: number;
+  queue: Line[];
+  /** It's done, and the next is about to start. */
+  leaving: number;
+  rook: Unit;
+  dummies: Unit[];
+  foes: Unit[];
+  waves: number;
+  /** The light to walk to. */
+  mark: { x: number; z: number } | null;
+  /** Where Venn stands (the scene walks them there). */
+  venn: { x: number; z: number };
+  /** A word on what Rook is doing, and how long it stays up. */
+  hint: string;
+  hintLeft: number;
+  falls: number;
+  /** How things were a step ago, to see what you've just done. */
+  was: { dealt: number; casts: number; blink: number; lock: number | null; surge: number; dealtAt: number };
+  over: boolean;
+}
+
+/** What the exam may ask of the sim. */
+export interface ExamKit {
+  /** Whether you carry any spell at all. */
+  spells: boolean;
+  spawn(kind: UnitKind, x: number, z: number, name: string, dummy: boolean): Unit;
+  remove(units: Unit[]): void;
+  light(x: number, z: number): void;
+  puff(x: number, z: number): void;
+  lock(u: Unit | null): void;
+}
+
+export const EXAM_START = { x: 0, z: 15 };
+export const ROOK_START = { x: 3.4, z: 5.5 };
+/** Out of the ring's middle: nobody goes past this. */
+export const EXAM_RING = 27;
+const LIGHTS = [{ x: 8, z: 3 }, { x: -8, z: -3 }, { x: 0, z: -3 }];
+const POST = { x: 13, z: -5 };
+
+export const makeExam = (rook: Unit): Exam => ({
+  stage: 0,
+  t: 0,
+  count: 0,
+  line: null,
+  lineLeft: 0,
+  queue: [...STAGES[0].say],
+  leaving: 0,
+  rook,
+  dummies: [],
+  foes: [],
+  waves: 0,
+  mark: null,
+  venn: { x: -3.4, z: 5 },
+  hint: '',
+  hintLeft: 0,
+  falls: 0,
+  was: { dealt: 0, casts: 0, blink: 0, lock: null, surge: 0, dealtAt: 0 },
+  over: false,
+});
+
+export const stageOf = (e: Exam): Stage => STAGES[e.stage];
+/** Long enough to be read. */
+const reading = (text: string) => 1.5 + text.length * 0.043;
+
+function say(e: Exam, ...lines: Line[]) {
+  e.queue = lines;
+  e.line = null;
+  e.lineLeft = 0;
+}
+/** On to the next thing being said (a tap on it). */
+export function hurry(e: Exam) {
+  e.lineLeft = Math.min(e.lineLeft, 0.01);
+}
+
+const living = (list: Unit[]) => list.filter((u) => u.state !== 'dead').length;
+
+/** Rook has shown you something new. */
+export function warn(e: Exam, move: RookMove | null) {
+  const text = move && ANSWER[move];
+  if (!text) return;
+  e.hint = text;
+  e.hintLeft = 5;
+}
+
+/** You'd have fallen. Nobody dies in the ring: you're let up, and it goes on. */
+export function fell(e: Exam, sim: Sim, stats: BattleStats) {
+  const p = sim.player;
+  p.safe = 2.5;
+  if (stageOf(e).id !== 'duel') {
+    p.hp = stats.maxHp * 0.6;
+    say(e, ['venn', 'In a real contract the portal would have had to fetch you. Get up.']);
+    return;
+  }
+  p.hp = stats.maxHp;
+  p.mana = stats.maxMana;
+  say(e, ['rook', FELL[Math.min(e.falls, FELL.length - 1)]]);
+  e.falls++;
+  // They have the better of it, and know it: a step back, and a little less behind the next one.
+  const m = e.rook.rook!;
+  m.ease = Math.max(0.45, m.ease * 0.8);
+  m.bolts = [];
+  Object.assign(m, { move: 'rest', wait: 2.6, t: 0 });
+  Object.assign(e.rook, { hp: Math.min(e.rook.maxHp, e.rook.hp + e.rook.maxHp * 0.12), state: 'move', timer: 0, leap: 0, brace: 0 });
+}
+
+function enter(e: Exam, sim: Sim, stats: BattleStats, kit: ExamKit) {
+  const s = stageOf(e);
+  const r = e.rook;
+  const m = r.rook!;
+  e.t = e.count = e.leaving = 0;
+  e.hint = '';
+  e.mark = null;
+  say(e, ...s.say);
+  if (s.id === 'walk') {
+    e.mark = LIGHTS[0];
+    kit.light(LIGHTS[0].x, LIGHTS[0].z);
+    m.home = POST;
+    m.role = 'post';
+    m.mark = { x: POST.x + 2.2, z: POST.z - 2.6 };
+    e.venn = { x: -9, z: 6 };
+  } else if (s.id === 'strike') {
+    e.dummies = [kit.spawn('soldier', 0, -10, 'Construct', true), kit.spawn('soldier', -5, -12, 'Construct', true), kit.spawn('soldier', 5, -12, 'Construct', true)];
+    for (const u of e.dummies) kit.puff(u.x, u.z);
+  } else if (s.id === 'lock') kit.lock(null);
+  else if (s.id === 'ready') {
+    for (const u of e.dummies) kit.puff(u.x, u.z);
+    kit.remove(e.dummies);
+    e.dummies = [];
+    m.role = 'still';
+    m.home = { x: 4, z: 6 };
+    m.mark = { x: 0, z: -14 };
+    e.venn = { x: -28.2, z: 4 };
+  } else if (s.id === 'trial') {
+    m.role = 'ally';
+    e.waves = 1;
+    e.foes = [];
+    for (let i = 0; i < 6; i++) e.foes.push(kit.spawn(i === 5 ? 'archer' : 'soldier', -10 + i * 4, -15 - (i % 2) * 3, 'Construct', false));
+    for (const u of e.foes) kit.puff(u.x, u.z);
+  } else if (s.id === 'face') {
+    kit.remove(e.foes);
+    m.role = 'still';
+    m.home = { x: 0, z: -7 };
+    r.hp = r.maxHp;
+    r.target = null;
+  } else if (s.id === 'duel') {
+    r.team = 1;
+    r.hp = r.maxHp;
+    Object.assign(m, { role: 'duel', move: 'rest', wait: 1, t: 0 });
+    sim.player.hp = stats.maxHp;
+    sim.player.mana = stats.maxMana;
+    kit.lock(r);
+  } else if (s.id === 'end') {
+    r.team = 0;
+    Object.assign(r, { state: 'move', timer: 0, brace: 0, leap: 0, stun: 0, burn: 0, slow: 0, hp: r.maxHp * 0.3 });
+    m.role = 'still';
+    m.bolts = [];
+    m.home = { x: r.x, z: r.z };
+    kit.lock(null);
+  }
+  const p = sim.player;
+  e.was = { dealt: sim.battle!.report.dealt, casts: p.casts, blink: p.blinkCd, lock: sim.lock, surge: p.surge, dealtAt: 0 };
+}
+
+/** A step of it. Returns true once it's over. */
+export function stepExam(e: Exam, sim: Sim, stats: BattleStats, dt: number, kit: ExamKit): boolean {
+  if (e.over) return false;
+  const p = sim.player;
+  const s = stageOf(e);
+  e.t += dt;
+  e.hintLeft = Math.max(0, e.hintLeft - dt);
+
+  // --- What's being said.
+  if (e.line && (e.lineLeft -= dt) <= 0) e.line = null;
+  if (!e.line && e.queue.length) {
+    e.line = e.queue.shift()!;
+    e.lineLeft = reading(e.line[1]);
+  }
+
+  // Everyone facing whoever they're talking to.
+  const m = e.rook.rook!;
+  if (m.role === 'still') m.mark = { x: p.x, z: p.z };
+
+  // --- What you've done since the last step.
+  const w = e.was;
+  const cast = p.casts !== w.casts ? p.castWhat : '';
+  const dealt = sim.battle!.report.dealt;
+  let done = 0;
+  if (s.id === 'walk' && e.mark && Math.hypot(p.x - e.mark.x, p.z - e.mark.z) < 2.4) {
+    done = 1;
+    kit.puff(e.mark.x, e.mark.z);
+    e.mark = LIGHTS[e.count + 1] ?? null;
+  } else if (s.id === 'strike' && dealt > w.dealt && e.t - w.dealtAt > 0.15) {
+    done = 1;
+    w.dealtAt = e.t;
+  } else if (s.id === 'heavy' && cast.startsWith('heavy.')) done = 1;
+  else if (s.id === 'dash' && p.blinkCd > w.blink) done = 1;
+  else if (s.id === 'air' && cast.startsWith('air.')) done = 1;
+  else if (s.id === 'lock' && sim.lock !== null && sim.lock !== w.lock) done = 1;
+  else if (s.id === 'spell' && (cast in SPELLS || !kit.spells)) done = 1;
+  else if (s.id === 'special' && w.surge >= 1 && p.surge < 1) done = 1;
+  if (s.id === 'trial') {
+    if (e.waves === 1 && living(e.foes) <= 1) {
+      // The last of them down to one, and here's the big one.
+      e.waves = 2;
+      const u = kit.spawn('brute', 0, -17, 'Great Construct', false);
+      kit.puff(u.x, u.z);
+      e.foes.push(u);
+      say(e, ['venn', 'One more. Mind the swing.']);
+    }
+    e.count = e.foes.length - living(e.foes);
+  } else e.count = Math.min(s.need ?? 0, e.count + done);
+  Object.assign(w, { dealt, casts: p.casts, blink: p.blinkCd, lock: sim.lock, surge: p.surge });
+
+  // (Until the fighting starts, nothing runs short.)
+  if (e.stage < STAGES.findIndex((q) => q.id === 'trial')) {
+    p.mana = stats.maxMana;
+    p.hp = stats.maxHp;
+    p.surge = s.id === 'special' && !e.leaving ? 1 : 0;
+    w.surge = p.surge;
+  }
+  if (m.role === 'ally') e.rook.hp = Math.max(e.rook.hp, e.rook.maxHp * 0.25);
+
+  // --- On to the next.
+  const talked = !e.line && !e.queue.length;
+  const passed = s.id === 'duel' ? e.rook.hp <= e.rook.maxHp * 0.08 : s.need ? e.count >= s.need : talked;
+  if (!passed && !e.leaving) return false;
+  if (!e.leaving) {
+    if (s.id === 'end') {
+      e.over = true;
+      return true;
+    }
+    if (s.well) say(e, s.well);
+    // (A moment to see it land; or none, if it was only talk.)
+    e.leaving = s.well ? reading(s.well[1]) : s.id === 'duel' ? 0.6 : s.need ? 0.9 : 0.01;
+    if (s.id === 'duel') Object.assign(m, { role: 'still', bolts: [], home: { x: e.rook.x, z: e.rook.z } });
+  }
+  if ((e.leaving -= dt) > 0) return false;
+  e.stage++;
+  enter(e, sim, stats, kit);
+  return false;
+}
+
+/** What the screen shows of it. */
+export interface ExamView {
+  who: string | null;
+  color: string;
+  text: string;
+  task: string | null;
+  count: number;
+  need: number;
+  /** Done: about to move on. */
+  done: boolean;
+  teach: Teach[];
+  hint: string | null;
+  /** Rook's health (0 to 1) while you're fighting them. */
+  foe: number | null;
+  /** How far through the whole of it. */
+  part: number;
+  parts: number;
+  /** The fight's begun: more than practice. */
+  fight: 'none' | 'trial' | 'duel';
+}
+export function examView(e: Exam): ExamView {
+  const s = stageOf(e);
+  const done = e.leaving > 0 && !!s.need;
+  const talk = STAGES.slice(0, e.stage + 1).filter((q) => q.need || q.id === 'duel').length;
+  return {
+    who: e.line ? SPEAKER[e.line[0]].name : null,
+    color: e.line ? SPEAKER[e.line[0]].color : '',
+    text: e.line ? e.line[1] : '',
+    task: s.task ?? null,
+    count: e.count,
+    need: s.need ?? 0,
+    done,
+    teach: done ? [] : (s.teach ?? []),
+    hint: e.hintLeft > 0 ? e.hint : null,
+    foe: s.id === 'duel' ? Math.max(0, Math.round((e.rook.hp / e.rook.maxHp) * 100) / 100) : null,
+    part: talk,
+    parts: STAGES.filter((q) => q.need || q.id === 'duel').length,
+    fight: s.id === 'duel' ? 'duel' : s.id === 'trial' ? 'trial' : 'none',
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// What it conjures.
+
+const GOLD = '#ffd878';
+/** The light you're to walk to: it goes on to the next as you reach it, and out after the last. */
+defineAct('exam.light', 600, () => {
+  const at = st.sim.battle?.exam?.mark;
+  if (!at) {
+    st.c.t = st.c.dur;
+    return;
+  }
+  const y = ground(at.x, at.z);
+  const beat = 0.5 + 0.5 * Math.sin(st.t * 4);
+  prop(0, 'circle', at.x, y + 0.1, at.z, 1.9 + 0.15 * beat, 0.9, GOLD);
+  prop(1, 'pillar', at.x, y, at.z, 0.9, 0.45 + 0.2 * beat, GOLD).h = 7;
+  if (Math.floor(st.t * 5) !== Math.floor((st.t - st.dt) * 5)) motes(at.x, at.z, 1.7, 2, Math.floor(st.t * 5), GOLD, 2.4);
+});
+/** Something conjured, or put away again. */
+defineAct('exam.puff', 0.6, () => {
+  const { ax: x, ay: y, az: z } = st.c;
+  if (on(0)) {
+    sound('appear', x, z, 40, 0.6);
+    ringOut(x, z, 0.4, 4.5, 0.4, { color: GOLD });
+    sparks(x, y + 1, z, 14, 5, { life: 0.5, size: 0.24, color: '#fff6da', fadeTo: GOLD, gravity: -1, drag: 3 });
+    light(x, y + 1.4, z, 4, 9, 0.4, GOLD);
+  }
+  beats(0, 0.2, 3, (i) => card({ tile: 'smoke', x, y: y + 0.5 + i * 0.6, z, size: 1.7, grow: 1.6, life: 0.45, rot: i * 2, color: '#ffe9bd', alpha: 0.5 * (1 - seg(0, 0.6)) }));
+});

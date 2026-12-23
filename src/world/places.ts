@@ -304,6 +304,20 @@ class Plan {
 }
 
 const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
+  // The Concord's proving ring: a paved court with a colonnade round it, and Magacia's towers looking over the wall.
+  exam(p) {
+    const L = p.place;
+    p.flat(0, 0, 28, 2.6).clear(0, 0, 31).field('paved', 0, 0, 19.5, 19.5, 0, true);
+    p.of(0).ring(['columnflag', 'column'], 0, 0, 20.4, 20, 0.025, 1.025);
+    p.of().ring(['postlantern'], 0, 0, 22.4, 10, 0.05, 1.05);
+    // (The way in, behind you; and the high end, where the Concord sits.)
+    p.arch(0, 23, 0.5, 2).road(2.4, [0, 90], [0, 60], [0, 20]);
+    p.of(0).put('townhall', 0, -33, 0, 1.25).put('towerB', -13, -31, 0.05).put('towerB', 13, -31, 0.95).put('church', -25, -23, 0.12).put('tower', 25, -22, 0.88);
+    p.put('house', -33, -8, 0.22).put('tower', -34, 6, 0.27).put('tavern', -29, 19, 0.35).put('house', 33, -7, 0.78).put('towerB', 34, 7, 0.73).put('house', 29, 19, 0.65).put('home', -17, 31, 0.42).put('home', 17, 31, 0.58);
+    p.of().put('rack', -23.5, 9, 0.3).put('rack', 23.5, 9, 0.7).put('target', 24.5, -5, 0.75).put('crates', -24, -3).put('barrel', -25.2, -1.4);
+    L.cover = 45;
+    L.kinds = ['tree', 'tree', 'tree', 'rock'];
+  },
   // A farming village on the river that is the border: whoever holds the bridge holds the road.
   border(p) {
     const L = p.place;

@@ -1,0 +1,133 @@
+/* The License exam: that every lesson can be done with the controls it teaches, that Rook can always be beaten (and
+   beats nobody for good), and what a license changes. */
+import { describe, expect, it } from '@jest/globals';
+import { CONTRACTS, EXAM, SPELLS, STAFFS, STIPEND } from '../../engine/content';
+import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
+import type { Loadout, StaffId } from '../../engine/types';
+import { EXAM_RING, examView, hurry, STAGES, stageOf } from '../exam';
+import { makeInput } from '../input';
+import { TELL } from '../rook';
+import { makeExamSim, setLock, Sim, step } from '../sim';
+
+const DT = 1 / 30;
+/** Someone sitting it: does what they're asked, and fights with some sense (`skill` 0: stands there and hits; 1: gets out
+    of the way of what's coming). */
+function sit(staff: StaffId, skill: number, seed = 1, most = 420) {
+  const state = newGame(seed, 'Aria', 'fire');
+  const loadout: Loadout = { ...state.hero.loadout, staff };
+  const stats = battleStats({ ...state.hero, loadout });
+  const sim = makeExamSim(seed, stats);
+  const e = sim.battle!.exam!;
+  const p = sim.player;
+  const i = makeInput();
+  const times: Record<string, number> = {};
+  let finished = false;
+  let farthest = 0;
+  for (let t = 0; t < most && !finished; t += DT) {
+    const s = stageOf(e);
+    times[s.id] = (times[s.id] ?? 0) + DT;
+    hurry(e);
+    i.moveX = i.moveY = 0;
+    i.cast = i.heavy = i.jumpHeld = false;
+    const foe = sim.units.filter((u) => u.team === 1 && u.state !== 'dead').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    const to = (x: number, z: number, k = 1) => {
+      // (The camera looks where they're going, so forward is toward it.)
+      i.camYaw = Math.atan2(-(x - p.x), -(z - p.z));
+      i.moveY = k;
+    };
+    const near = STAFFS[staff].kind === 'staff' ? 11 : 2.6;
+    const fight = () => {
+      if (!foe) return;
+      if (sim.lock === null && s.id !== 'lock') setLock(sim, foe.uid);
+      const d = Math.hypot(foe.x - p.x, foe.z - p.z);
+      to(foe.x, foe.z, d > near ? 1 : 0);
+      i.cast = d < near + 6;
+    };
+    if (s.id === 'walk' && e.mark) to(e.mark.x, e.mark.z);
+    else if (s.id === 'strike') fight();
+    else if (s.id === 'heavy') i.heavy = e.t % 1.6 < 1.2;
+    else if (s.id === 'dash') i.blink = e.t % 0.5 < DT;
+    else if (s.id === 'air') {
+      if (foe) to(foe.x, foe.z, 0);
+      i.jump = e.t % 1.5 < DT;
+      i.cast = e.t % 1.5 > 0.25 && e.t % 1.5 < 0.5;
+    } else if (s.id === 'lock') {
+      const all = sim.units.filter((u) => u.team === 1);
+      if (e.t % 0.5 < DT) setLock(sim, all[Math.floor(e.t / 0.5) % all.length].uid);
+    } else if (s.id === 'spell') i.spells[0] = true;
+    else if (s.id === 'special') i.special = true;
+    else if (s.id === 'trial') fight();
+    else if (s.id === 'duel') {
+      fight();
+      const m = e.rook.rook!;
+      if (skill > 0) {
+        if (m.move === 'lunge' && m.t > TELL.lunge - 0.25) Object.assign(i, { blink: true, blinkX: 1, blinkY: 0 });
+        if (m.move === 'bolts' || m.bolts.length) i.moveX = 1;
+        if (m.move === 'leap') {
+          i.cast = false;
+          to(p.x * 2 - m.gx + 0.01, p.z * 2 - m.gz);
+        }
+        if (m.move === 'guard') i.cast = !(i.heavy = m.t < 0.9);
+        if (p.surge >= 1) i.special = true;
+        i.spells[0] = true;
+      }
+    }
+    for (const ev of step(sim, i, stats, loadout, DT)) if (ev.type === 'finished') finished = true;
+    sim.pops = [];
+    farthest = Math.max(farthest, Math.hypot(p.x, p.z), Math.hypot(e.rook.x, e.rook.z));
+  }
+  return { sim, e, times, finished, falls: e.falls, farthest };
+}
+const round = (t: Record<string, number>) => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v)]));
+
+describe('the License exam', () => {
+  it('can be done from start to finish with the controls it teaches', () => {
+    const { finished, times, farthest, falls } = sit(newGame(1, 'A', 'fire').hero.loadout.staff, 1);
+    if (process.env.EXAM_LOG) console.log(round(times), falls);
+    expect(finished).toBe(true);
+    expect(Object.keys(times)).toEqual(STAGES.map((s) => s.id));
+    expect(farthest).toBeLessThan(EXAM_RING + 0.5);
+  });
+
+  it('can be won with any weapon, in a fair time', () => {
+    const seen: string[] = [];
+    const kinds = new Set<string>();
+    for (const w of Object.values(STAFFS)) {
+      if (kinds.has(w.kind)) continue;
+      kinds.add(w.kind);
+      const r = sit(w.id, 1, 3);
+      seen.push(`${w.kind}: ${r.finished ? 'passed' : `stuck at ${stageOf(r.e).id}`} · duel ${Math.round(r.times.duel ?? 0)}s · trial ${Math.round(r.times.trial ?? 0)}s · fell ${r.falls}`);
+      expect([w.kind, r.finished]).toEqual([w.kind, true]);
+    }
+    if (process.env.EXAM_LOG) console.log(seen.join('\n'));
+  });
+
+  it('lets someone who never dodges through in the end', () => {
+    const r = sit(newGame(1, 'A', 'fire').hero.loadout.staff, 0, 5);
+    if (process.env.EXAM_LOG) console.log('no dodging', round(r.times), r.falls);
+    expect(r.finished).toBe(true);
+    expect(r.falls).toBeGreaterThan(0);
+  });
+
+  it('says what to do, and what is happening', () => {
+    const sim: Sim = makeExamSim(1, battleStats(newGame(1, 'A', 'fire').hero));
+    step(sim, makeInput(), battleStats(newGame(1, 'A', 'fire').hero), newGame(1, 'A', 'fire').hero.loadout, DT);
+    const v = examView(sim.battle!.exam!);
+    expect(v.who).toBe('Guildmaster Venn');
+    expect(v.parts).toBe(10);
+  });
+
+  it('starts everyone new without a license, and lets nobody work without one', () => {
+    const state = newGame(1, 'A', 'fire');
+    expect(CONTRACTS).not.toContain(EXAM);
+    expect(contractLock(state.hero, CONTRACTS[0])).toMatch(/License/);
+    const after = reduce(state, { type: 'licensed', passed: true });
+    expect(after.hero.gold).toBe(state.hero.gold + STIPEND.gold - STIPEND.tithe);
+    expect(contractLock(after.hero, CONTRACTS[0])).toBeNull();
+    // (Practice pays nothing; and a mage from before there was an exam has always had one.)
+    expect(reduce(after, { type: 'licensed', passed: true })).toBe(after);
+    const { licensed: _, ...old } = state.hero;
+    expect(contractLock(old, CONTRACTS[0])).toBeNull();
+    expect(Object.keys(SPELLS).length).toBeGreaterThan(0);
+  });
+});

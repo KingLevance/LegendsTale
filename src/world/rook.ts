@@ -1,0 +1,480 @@
+/* Perrin Rook, the other candidate: a spear fighter with storm magic, and the first mage you ever fight one to one. Not
+   one of the soldiers' minds (see stepUnit in sim.ts) but one of their own, made of moves that can each be read and
+   answered: every one shows what it's about to do, does it, and leaves an opening after.
+
+     lunge   a line lights along the ground, then nine metres of spear down it: step aside
+     flurry  two thrusts and a wide sweep, up close: back off, or dash through the last
+     bolts   rings on the ground where you are, and lightning into each: keep moving
+     leap    gone up into the air, a great ring following you, then down on it: get out of it
+     guard   spear across the body, until it's broken by a heavy blow or turns into a lunge
+
+   The sim owns the world; this decides, and asks it through a `RookKit`. What each move looks like is a script (an act:
+   see cutaway.ts) that only shows: the harm is all done here. */
+import type { Element } from '../engine/types';
+import { beats, card, defineAct, during, easeIn, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st, streak } from './cutaway';
+import type { Sim, Unit } from './sim';
+import { felt, floor, jolt, ringOut, STORM, strike } from './spells';
+
+export type RookMove = 'idle' | 'lunge' | 'flurry' | 'bolts' | 'leap' | 'guard' | 'rest';
+export interface RookMind {
+  /** What they're there to do: stand by, practise at their own post, fight beside you, or fight you. */
+  role: 'still' | 'post' | 'ally' | 'duel';
+  move: RookMove;
+  /** Seconds into it, and how far through its steps. */
+  t: number;
+  step: number;
+  /** Seconds before the next move, before they'll guard again, and for which nothing staggers them. */
+  wait: number;
+  guardIn: number;
+  steady: number;
+  /** Which way they're stepping round you. */
+  side: 1 | -1;
+  turnIn: number;
+  /** This move has already caught you. */
+  hit: boolean;
+  /** Where the leap will come down, and how high up they are. */
+  gx: number;
+  gz: number;
+  last: RookMove;
+  /** 2 once they've stopped holding back. */
+  phase: 1 | 2;
+  /** How hard they hit you (1; less after each time you fall). */
+  ease: number;
+  /** Harm taken lately, that adds up to a stagger; and blows caught on the guard. */
+  hurt: number;
+  caught: number;
+  /** What one special move has done to them: it can only do so much (they ride it). */
+  ridden?: { key: number; dealt: number };
+  /** Lightning on its way down. */
+  bolts: { x: number; z: number; t: number }[];
+  /** Moves they've shown you (the first time, you're told what to do about it). */
+  seen: Partial<Record<RookMove, boolean>>;
+  /** Their post, for `post`, and what they look at while they stand. */
+  home: { x: number; z: number };
+  mark: { x: number; z: number };
+}
+
+export interface RookKit {
+  move(u: Unit, dx: number, dz: number): void;
+  /** You're hurt by this share of your whole health. */
+  hurt(share: number, u: Unit): void;
+  act(id: string, element: Element, o: { x: number; y: number; z: number; yaw?: number; pow: number; rad?: number; targets?: Unit[]; color?: string }): void;
+}
+
+export const makeMind = (x: number, z: number): RookMind => ({ role: 'still', move: 'rest', t: 0, step: 0, wait: 1, guardIn: 3, steady: 0, side: 1, turnIn: 2, hit: false, gx: x, gz: z, last: 'rest', phase: 1, ease: 1, hurt: 0, caught: 0, bolts: [], seen: {}, home: { x, z }, mark: { x, z: z - 3 } });
+
+/** The seconds each move shows itself before it lands. */
+export const TELL = { lunge: 0.72, stab: 0.42, sweep: 0.6, bolt: 0.95, leap: 1.75, fall: 0.5 };
+export const BOLT_WIDE = 2.3;
+export const LEAP_WIDE = 5.2;
+const LUNGE_FAR = 9.5;
+const LUNGE_TIME = 0.2;
+const STAB_REACH = 4;
+const SWEEP_REACH = 4.7;
+/** Shares of your health. */
+const HARM = { lunge: 0.13, stab: 0.07, sweep: 0.12, bolt: 0.11, leap: 0.2 };
+const STAGGER = 0.13;
+/** The most a single special move or great spell takes off them. */
+const RIDE = 0.2;
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** They wind up a blow: the scene plays it to land `time` from now (`swing` says which: 0 a thrust, 2 a sweep, 3 the
+    spear raised to call the storm). */
+function windUp(u: Unit, time: number, swing: number) {
+  u.state = 'windup';
+  u.timer = time;
+  u.swing = swing;
+  u.blows++;
+}
+function begin(m: RookMind, u: Unit, move: RookMove) {
+  Object.assign(m, { move, t: 0, step: 0, hit: false, caught: 0 });
+  if (move !== 'idle' && move !== 'rest') m.last = move;
+  if (move !== 'guard') u.brace = 0;
+}
+function rest(m: RookMind, u: Unit, time: number) {
+  begin(m, u, 'rest');
+  u.state = 'recover';
+  u.timer = time;
+  u.leap = 0;
+  m.wait = time * (m.phase === 2 ? 0.75 : 1);
+}
+
+/** A blow of yours on them: what gets through. (`heavy`: it goes through a guard, and breaks it. `cut`: which
+    special move it's part of, if one's playing.) */
+export function strikeRook(u: Unit, amount: number, heavy: boolean, cut?: number): { through: number; broke: boolean } {
+  const m = u.rook!;
+  if (cut !== undefined) {
+    if (m.ridden?.key !== cut) m.ridden = { key: cut, dealt: 0 };
+    const through = Math.min(amount, Math.max(0, u.maxHp * RIDE - m.ridden.dealt));
+    m.ridden.dealt += through;
+    return { through, broke: false };
+  }
+  if (m.role === 'duel' && m.move === 'guard') {
+    if (heavy) {
+      rest(m, u, 0.2);
+      u.stun = 1.7;
+      m.steady = 5.5;
+      return { through: amount * 1.4, broke: true };
+    }
+    m.caught++;
+    u.guard = 0.35;
+    return { through: amount * 0.2, broke: false };
+  }
+  m.hurt += amount;
+  if (m.role === 'duel' && m.steady <= 0 && m.move !== 'leap' && m.hurt > u.maxHp * STAGGER) {
+    // Enough of it at once rocks them out of whatever they were doing.
+    m.hurt = 0;
+    m.steady = 5;
+    rest(m, u, 0.25);
+    u.stun = Math.max(u.stun, 0.75);
+  }
+  return { through: amount, broke: false };
+}
+
+/** One step of them. Returns the move they've just shown you for the first time, if they have. */
+export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove | null {
+  const m = u.rook!;
+  const p = sim.player;
+  const dx = p.x - u.x;
+  const dz = p.z - u.z;
+  const d = Math.hypot(dx, dz) || 1e-3;
+  m.t += dt;
+  m.steady = Math.max(0, m.steady - dt);
+  m.hurt = Math.max(0, m.hurt - u.maxHp * 0.05 * dt);
+  const land = () => (u.y = sim.arena.heightAt(u.x, u.z) + (u.leap ?? 0));
+
+  // (Never standing in the same place as you: they step clear.)
+  if (d < 1.5 && !u.leap && m.move !== 'lunge') {
+    const k = Math.min(1.5 - d, 6 * dt);
+    if (d > 0.05) kit.move(u, (-dx / d) * k, (-dz / d) * k);
+    else kit.move(u, k, 0);
+  }
+
+  // Lightning already called comes down whatever has happened to them since.
+  for (const b of m.bolts) {
+    b.t -= dt;
+    if (b.t <= 0 && Math.hypot(p.x - b.x, p.z - b.z) < BOLT_WIDE + 0.3) kit.hurt(HARM.bolt * m.ease, u);
+  }
+  m.bolts = m.bolts.filter((b) => b.t > 0);
+
+  if (u.stun > 0 || u.down > 0) {
+    // (Nothing holds them for long, and not twice running.)
+    if (m.steady > 0 && m.steady < 3 && u.stun > 0.3) u.stun = 0.3;
+    if (m.steady <= 0) m.steady = 5;
+    u.stun = Math.max(0, u.stun - dt);
+    u.down = Math.max(0, u.down - dt);
+    if (m.move !== 'rest') rest(m, u, 0.3);
+    u.state = 'move';
+    u.leap = 0;
+    land();
+    return null;
+  }
+  const face = (rate = 9) => (u.yaw += wrap(Math.atan2(dx, dz) - u.yaw) * Math.min(1, rate * dt));
+  const go = (x: number, z: number, speed: number) => {
+    const l = Math.hypot(x, z) || 1;
+    kit.move(u, (x / l) * speed * dt, (z / l) * speed * dt);
+    u.moving = true;
+  };
+
+  if (m.role !== 'duel') {
+    u.leap = 0;
+    const hx = m.home.x - u.x;
+    const hz = m.home.z - u.z;
+    const far = Math.hypot(hx, hz);
+    if (u.state !== 'move' && (u.timer -= dt) <= 0) {
+      if (u.state === 'windup' && m.role === 'post') kit.act(m.step % 3 === 2 ? 'rook.sweep' : 'rook.stab', 'storm', { x: u.x, y: u.y, z: u.z, yaw: u.yaw, pow: 0, targets: [u] });
+      u.state = 'move';
+    }
+    if (far > 0.4) {
+      go(hx, hz, Math.min(5, far * 3));
+      u.yaw += wrap(Math.atan2(hx, hz) - u.yaw) * Math.min(1, 9 * dt);
+    } else {
+      const to = Math.atan2(m.mark.x - u.x, m.mark.z - u.z);
+      u.yaw += wrap(to - u.yaw) * Math.min(1, 6 * dt);
+      // At their own post: thrust, thrust, sweep, over and over, exactly the same every time.
+      if (m.role === 'post' && u.state === 'move' && (m.wait -= dt) <= 0) {
+        m.step++;
+        m.wait = m.step % 3 === 2 ? 1.9 : 0.75;
+        windUp(u, m.step % 3 === 2 ? 0.5 : 0.34, m.step % 3 === 2 ? 2 : 0);
+      }
+    }
+    land();
+    return null;
+  }
+
+  // --- The duel.
+  let shown: RookMove | null = null;
+  const choose = (move: RookMove) => {
+    begin(m, u, move);
+    if (!m.seen[move]) {
+      m.seen[move] = true;
+      shown = move;
+    }
+  };
+  if (m.phase === 1 && u.hp < u.maxHp * 0.5 && (m.move === 'idle' || m.move === 'rest')) {
+    m.phase = 2;
+    m.wait = 0.9;
+    m.guardIn = 5;
+    m.steady = 3;
+    kit.act('rook.rouse', 'storm', { x: u.x, y: u.y, z: u.z, pow: 0, targets: [u] });
+    windUp(u, 0.5, 3);
+  }
+  const quick = m.phase === 2 ? 0.86 : 1;
+
+  if (m.move === 'rest') {
+    face(5);
+    if (u.state !== 'move' && (u.timer -= dt) <= 0) u.state = 'move';
+    if ((m.wait -= dt) <= 0) {
+      u.state = 'move';
+      begin(m, u, 'idle');
+      m.wait = (0.5 + sim.random() * 0.8) * quick;
+    }
+  } else if (m.move === 'idle') {
+    // Circling, out of reach, eyes on you.
+    face();
+    if (u.state !== 'move' && (u.timer -= dt) <= 0) u.state = 'move';
+    if ((m.turnIn -= dt) <= 0) {
+      m.turnIn = 1.4 + sim.random() * 2;
+      m.side = m.side === 1 ? -1 : 1;
+    }
+    const want = 6.5;
+    const nx = dx / d;
+    const nz = dz / d;
+    const inward = d > want + 5 ? 2.4 : Math.max(-1, Math.min(1, (d - want) * 0.7));
+    go(-nz * m.side + nx * inward, nx * m.side + nz * inward, d > want + 5 ? 7 : 3.6);
+    m.guardIn -= dt;
+    // Someone winding up, or laying into them: the spear comes across.
+    if (m.guardIn <= 0 && d < 12 && (p.charge > 0 || p.casting > 0) && sim.random() < 2.2 * dt) choose('guard');
+    else if ((m.wait -= dt) <= 0) {
+      const r = sim.random();
+      const pick: RookMove = d < 5 ? (r < 0.62 ? 'flurry' : r < 0.82 ? 'lunge' : 'bolts') : d < 13 ? (r < 0.45 ? 'lunge' : r < 0.78 || m.phase === 1 ? 'bolts' : 'leap') : r < 0.6 ? 'bolts' : 'lunge';
+      // (Not the same twice running, and the leap never long in coming once they mean it.)
+      choose(pick !== m.last ? pick : m.phase === 2 && m.last !== 'leap' ? 'leap' : pick === 'lunge' ? 'bolts' : 'lunge');
+    }
+  } else if (m.move === 'lunge') {
+    const tell = TELL.lunge * quick;
+    if (m.step === 0) {
+      m.step = 1;
+      windUp(u, tell, 0);
+      kit.act('rook.line', 'storm', { x: u.x, y: u.y, z: u.z, pow: 0, rad: tell, targets: [u] });
+    }
+    // (They stop following you a moment before they go: that moment's yours.)
+    if (m.t < tell - 0.2) face(14);
+    else if (m.t >= tell) {
+      if (m.step === 1) {
+        m.step = 2;
+        kit.act('rook.dash', 'storm', { x: u.x, y: u.y, z: u.z, yaw: u.yaw, pow: 0, targets: [u] });
+      }
+      const n = 4;
+      for (let i = 0; i < n; i++) {
+        kit.move(u, (Math.sin(u.yaw) * LUNGE_FAR * dt) / LUNGE_TIME / n, (Math.cos(u.yaw) * LUNGE_FAR * dt) / LUNGE_TIME / n);
+        // (Caught by the point, a stride ahead of them, or run into.)
+        const ahead = (p.x - u.x) * Math.sin(u.yaw) + (p.z - u.z) * Math.cos(u.yaw);
+        const off = Math.abs((p.x - u.x) * Math.cos(u.yaw) - (p.z - u.z) * Math.sin(u.yaw));
+        if (!m.hit && ahead > -0.8 && ahead < 2.4 && off < 1.05 && p.y - u.y < 2.2) {
+          m.hit = true;
+          kit.hurt(HARM.lunge * m.ease, u);
+        }
+      }
+      if (m.t >= tell + LUNGE_TIME) rest(m, u, 1.15);
+    }
+  } else if (m.move === 'flurry') {
+    // Thrust, thrust, sweep: each begun as the last is done.
+    const at = [TELL.stab, TELL.stab * 0.85, TELL.sweep].map((t) => t * quick);
+    const i = m.step >> 1;
+    if (m.step % 2 === 0) {
+      m.step++;
+      m.t = 0;
+      windUp(u, at[i], i === 2 ? 2 : 0);
+    }
+    if (m.t < at[i] - 0.1) {
+      face(12);
+      if (d > 2.6) go(dx, dz, 5.5);
+    }
+    if (m.t >= at[i]) {
+      const reach = i === 2 ? SWEEP_REACH : STAB_REACH;
+      const arc = i === 2 ? 1.75 : 0.42;
+      kit.act(i === 2 ? 'rook.sweep' : 'rook.stab', 'storm', { x: u.x, y: u.y, z: u.z, yaw: u.yaw, pow: 0, targets: [u] });
+      if (d < reach && Math.abs(wrap(Math.atan2(dx, dz) - u.yaw)) < arc && p.y - u.y < 2) kit.hurt((i === 2 ? HARM.sweep : HARM.stab) * m.ease, u);
+      if (i === 2) rest(m, u, 1.3);
+      else m.step++;
+    }
+  } else if (m.move === 'bolts') {
+    const n = m.phase === 2 ? 5 : 3;
+    const gap = 0.42 * quick;
+    face();
+    if (m.step === 0) {
+      m.step = 1;
+      m.hit = true;
+      windUp(u, 0.45, 3);
+    }
+    if (d < 5) go(-dx, -dz, 4);
+    if (m.t >= 0.3 + (m.step - 1) * gap) {
+      // One where you are, one where you're going, one where you are...
+      const lead = m.step % 2 ? 0 : 0.75;
+      const x = p.x + p.vx * lead;
+      const z = p.z + p.vz * lead;
+      m.bolts.push({ x, z, t: TELL.bolt });
+      kit.act('rook.bolt', 'storm', { x, y: sim.arena.heightAt(x, z), z, pow: 0 });
+      if (m.step++ >= n) rest(m, u, 0.9);
+    }
+  } else if (m.move === 'leap') {
+    if (m.step === 0) {
+      m.step = 1;
+      m.gx = p.x;
+      m.gz = p.z;
+      windUp(u, TELL.leap, 2);
+      kit.act('rook.leap', 'storm', { x: u.x, y: u.y, z: u.z, pow: 0, targets: [u] });
+    }
+    const lock = TELL.leap - TELL.fall;
+    u.leap = m.t < lock + 0.32 ? 9 * easeOut(Math.min(1, m.t / 0.45)) : 9 * (1 - easeIn(Math.min(1, (m.t - lock - 0.32) / (TELL.fall - 0.32))));
+    if (m.t < lock) {
+      const k = 1 - Math.exp(-5 * dt);
+      m.gx += (p.x - m.gx) * k;
+      m.gz += (p.z - m.gz) * k;
+    }
+    if (m.t > 0.2) kit.move(u, (m.gx - u.x) * Math.min(1, 6 * dt), (m.gz - u.z) * Math.min(1, 6 * dt));
+    if (m.t >= TELL.leap) {
+      u.leap = 0;
+      if (Math.hypot(p.x - m.gx, p.z - m.gz) < LEAP_WIDE && p.y - sim.arena.heightAt(p.x, p.z) < 2.4) kit.hurt(HARM.leap * m.ease, u);
+      rest(m, u, 1.7);
+    }
+  } else if (m.move === 'guard') {
+    face(12);
+    u.brace = 0.3;
+    if (m.t > 1.3 || m.caught >= 4) {
+      m.guardIn = 6 + sim.random() * 3;
+      choose(d < 4.5 ? 'flurry' : 'lunge');
+    }
+  }
+  land();
+  return shown;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// What each of them looks like.
+
+/** Where danger is about to be: warm, so it's never taken for one of your own circles. */
+const WARN = '#ff7a4a';
+const who = () => st.c.victims[0].u;
+const ux = (d: number, s = 0) => who().x + Math.sin(who().yaw) * d + Math.cos(who().yaw) * s;
+const uz = (d: number, s = 0) => who().z + Math.cos(who().yaw) * d - Math.sin(who().yaw) * s;
+
+defineAct('rook.line', 0.75, () => {
+  const u = who();
+  const time = st.c.rad || 0.7;
+  if (u.rook?.move !== 'lunge' || st.t > time) return;
+  if (on(0)) sound('charge', u.x, u.z, 40, 0.45);
+  // The way they'll come, lit along the ground: brighter as it gets nearer.
+  const k = seg(0, time);
+  const pr = propTo(0, 'beam', ux(0.8), u.y + 0.12, uz(0.8), ux(LUNGE_FAR + 1.5), ground(ux(LUNGE_FAR + 1.5), uz(LUNGE_FAR + 1.5)) + 0.12, uz(LUNGE_FAR + 1.5), 0.1 + 0.16 * k, 0.45 + 0.55 * k, WARN);
+  pr.m = 1;
+  beats(0, time, 6, (i) => jolt(ux(1.1), u.y + 1.5, uz(1.1), 0.25 + 0.05 * i, i));
+});
+defineAct('rook.dash', 0.45, () => {
+  const u = who();
+  const c = st.c;
+  if (on(0)) {
+    sound('swing_heavy', u.x, u.z, 40, 0.9);
+    sound('cast_lightning', u.x, u.z, 40, 0.6);
+    ringOut(c.ax, c.az, 1, 5, 0.3, { color: STORM });
+  }
+  if (st.t < 0.32) {
+    const k = seg(0, 0.32);
+    propTo(0, 'spear', ux(0.4), u.y + 1.4, uz(0.4), ux(4), u.y + 1.35, uz(4), 5.5, 1 - k * k, STORM);
+  }
+  beats(0, 0.2, 5, (i) => {
+    streak(c.ax, u.y + 1.3, c.az, ux(1.5), u.y + 1.3, uz(1.5), 0.28 - i * 0.03, 0.22, '#e6d8ff');
+    card({ tile: 'arcs', x: ux(-0.5), y: u.y + 0.8, z: uz(-0.5), size: 1.6, grow: 1.4, life: 0.25, rot: rnd(i) * 6, color: STORM, hot: 0.9 });
+  });
+  if (on(0.2)) jolt(ux(2.2), u.y + 1.3, uz(2.2), 0.9, 3);
+});
+defineAct('rook.stab', 0.35, () => {
+  const u = who();
+  if (on(0)) {
+    sound('swing', u.x, u.z, 30, 0.8);
+    streak(ux(0.6), u.y + 1.4, uz(0.6), ux(4.6), u.y + 1.3, uz(4.6), 0.26, 0.2, '#e6d8ff');
+  }
+  const k = seg(0, 0.28);
+  if (k < 1) propTo(0, 'spear', ux(lerp(-0.6, 0.6, easeOut(k)), 0.3), u.y + 1.45, uz(lerp(-0.6, 0.6, easeOut(k)), 0.3), ux(4, 0.1), u.y + 1.35, uz(4, 0.1), 4.2, 0.85 * (1 - k * k * k), STORM);
+});
+defineAct('rook.sweep', 0.45, () => {
+  const u = who();
+  if (on(0)) sound('swing_heavy', u.x, u.z, 34, 0.9);
+  const k = seg(0, 0.32);
+  const d = lerp(0.6, SWEEP_REACH - 0.6, easeOut(k));
+  if (k < 1) propTo(0, 'crescent', ux(d), u.y + 1.15, uz(d), ux(d + 1), u.y + 1.15, uz(d + 1), 7.5 * (0.6 + 0.4 * k), 1 - k * k, STORM).h = 0;
+  if (on(0.04)) ringOut(u.x, u.z, 2, 9.5, 0.3, { alpha: 0.5, color: STORM });
+});
+defineAct('rook.bolt', TELL.bolt + 0.5, () => {
+  const { ax: x, ay: y, az: z } = st.c;
+  const T = TELL.bolt;
+  if (st.t < T) {
+    const k = seg(0, T);
+    prop(0, 'circle', x, y + 0.1, z, BOLT_WIDE, 0.35 + 0.65 * k, WARN);
+    // (A second ring closing on the first: when they meet, it lands.)
+    prop(1, 'circle', x, y + 0.12, z, BOLT_WIDE * lerp(2.1, 1, k), 0.6 * k, '#ffd0a8');
+  }
+  beats(0.1, T, 4, (i) => card({ tile: 'crackle', x, y: y + 0.4, z, size: 1 + i * 0.3, grow: 1.4, life: 0.16, rot: rnd(i) * 6, color: STORM, hot: 0.8 }));
+  if (!on(T)) return;
+  strike(x, y, z, 22, 0.42, 0.26, st.c.key);
+  jolt(x, y + 0.6, z, 1.3, 2);
+  floor('crackle', x, z, 4.4, 0.9, { grow: 1.3, color: STORM, body: 0.4 });
+  ringOut(x, z, 1, 6.5, 0.35, { color: STORM });
+  scorch(x, z, 1.7);
+  light(x, y + 2, z, 7, 18, 0.25, STORM);
+  shake(0.32 * felt(x, z));
+  sound('thunder', x, z, 70, 0.6);
+});
+defineAct('rook.leap', TELL.leap + 0.7, () => {
+  const u = who();
+  const m = u.rook!;
+  const T = TELL.leap;
+  const x = m.gx;
+  const z = m.gz;
+  const y = ground(x, z);
+  if (on(0)) {
+    sound('jump', u.x, u.z, 50, 1);
+    sound('charge', u.x, u.z, 60, 0.8);
+    ringOut(st.c.ax, st.c.az, 1, 9, 0.4, { color: STORM });
+    sparks(st.c.ax, y + 0.4, st.c.az, 20, 9, { life: 0.5, size: 0.3, color: '#ffffff', fadeTo: STORM, gravity: 6, drag: 2 });
+  }
+  if (st.t < T && m.move === 'leap') {
+    const k = seg(0, T);
+    prop(0, 'circle', x, y + 0.1, z, LEAP_WIDE * easeOut(seg(0, 0.35)), 0.4 + 0.6 * k, WARN);
+    prop(1, 'circle', x, y + 0.13, z, LEAP_WIDE * lerp(1.7, 1, k), 0.5 * k, '#ffd0a8');
+    beats(0.3, T, 9, (i) => jolt(u.x, u.y + 1.5, u.z, 0.6 + 0.08 * i, i));
+    // The lance they mean to bring down with them.
+    if (st.t > 0.4) propTo(2, 'spear', u.x, u.y + 2.6, u.z, x, y, z, 5 + 3 * k, 0.9 * seg(0.4, 0.7), STORM);
+  }
+  if (!during(T, T + 1) || st.c.mem[0]) return;
+  st.c.mem[0] = 1;
+  if (m.move === 'leap' && m.t < T - 0.1) return;
+  strike(x, y, z, 30, 0.8, 0.35, 3);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + rnd(i);
+    jolt(x + Math.sin(a) * 2.8, y + 0.5, z + Math.cos(a) * 2.8, 1, i + 4);
+  }
+  floor('crackle', x, z, 10, 1.2, { grow: 1.2, color: STORM, body: 0.4 });
+  ringOut(x, z, 2, 15, 0.45, { color: STORM });
+  // (Burnt, not broken open: there's a ring to fight in afterwards.)
+  scorch(x, z, 2.3);
+  light(x, y + 2, z, 12, 30, 0.35, STORM);
+  shake(0.8 * felt(x, z));
+  sound('thunder', x, z, 110, 1);
+  sound('boom', x, z, 80, 0.8);
+});
+defineAct('rook.rouse', 1.1, () => {
+  const u = who();
+  if (on(0)) sound('charge', u.x, u.z, 60, 0.9);
+  if (on(0.45)) {
+    strike(u.x, u.y, u.z, 28, 0.7, 0.4, 1);
+    ringOut(u.x, u.z, 1, 14, 0.5, { color: STORM });
+    floor('crackle', u.x, u.z, 8, 1.2, { grow: 1.3, color: STORM });
+    light(u.x, u.y + 2, u.z, 12, 28, 0.4, STORM);
+    shake(0.6);
+    sound('thunder', u.x, u.z, 110, 1);
+  }
+  beats(0.45, 1, 6, (i) => jolt(ux(0, (i % 2 ? 1 : -1) * 0.5), u.y + 0.6 + i * 0.25, uz(0, (i % 2 ? 1 : -1) * 0.5), 0.6, i));
+});

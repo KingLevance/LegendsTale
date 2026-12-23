@@ -1,5 +1,5 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
-import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SCHOOLS, SPELLS, STAFFS } from './content';
+import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SCHOOLS, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
 import type { Action, Appearance, BattleReport, ContractDef, GameState, Hero, Payout, School } from './types';
@@ -87,7 +87,8 @@ export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick
 }
 
 /** Why a contract can't be taken yet, or null if it can. */
-export function contractLock(hero: Pick<Hero, 'renown' | 'completed'>, c: ContractDef): string | null {
+export function contractLock(hero: Pick<Hero, 'renown' | 'completed' | 'licensed'>, c: ContractDef): string | null {
+  if (hero.licensed === false) return 'Needs a Mage License';
   if (OPEN_CONTRACTS) return null;
   if (rankOf(hero.renown) < c.rank) return `Requires the rank of ${RANKS[c.rank].name}`;
   if (c.tier > 1 && !CONTRACTS.some((o) => o.tier === c.tier - 1 && (hero.completed[o.id] ?? 0) > 0)) return `Win a tier ${c.tier - 1} contract first`;
@@ -109,8 +110,9 @@ export function newGame(seed: number, name: string, school: School): GameState {
     spells: [first],
     loadout: { staff: 'wand', robe: 'traveler', spells: [first] },
     completed: {},
+    licensed: false,
   };
-  return { version: 2, seed, hero, outings: 0, lastPayout: null, log: [`${hero.name} arrives in Magacia, wand for hire.`] };
+  return { version: 2, seed, hero, outings: 0, lastPayout: null, log: [`${hero.name} arrives in Magacia to sit for a license.`] };
 }
 
 function withLog(state: GameState, ...lines: string[]): GameState {
@@ -133,7 +135,9 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
   const gold = Math.round(c.pay * share) + loot;
   const renown = Math.round(c.renown * share * repeat) + kills * c.tier;
   const xp = Math.round(c.xp * share) + kills * 4 * c.tier;
-  let hero: Hero = { ...state.hero, gold: state.hero.gold + gold, renown: state.hero.renown + renown, xp: state.hero.xp + xp, kills: state.hero.kills + kills };
+  // (The Concord's share comes from the employer, on top: it never shows as something taken from you.)
+  const tithe = Math.round(c.pay * share * TITHE);
+  let hero: Hero = { ...state.hero, tithed: (state.hero.tithed ?? 0) + tithe, gold: state.hero.gold + gold, renown: state.hero.renown + renown, xp: state.hero.xp + xp, kills: state.hero.kills + kills };
   const rankBefore = rankOf(state.hero.renown);
   let levelsGained = 0;
   while (hero.xp >= xpToNext(hero.level)) {
@@ -162,7 +166,7 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
     }
   }
   const rankAfter = rankOf(hero.renown);
-  const payout: Payout = { contract: c.id, victory, gold, renown, xp, kills, drop, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null };
+  const payout: Payout = { contract: c.id, victory, gold, renown, xp, kills, drop, tithe, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null };
   // The grade: for how you fought with what you went in with.
   if (report) {
     const g = gradeOf(c, report, victory, battleStats(state.hero).maxHp);
@@ -206,6 +210,12 @@ export function reduce(state: GameState, action: Action): GameState {
       if (payout.drop) lines.push(`Found in the spoils: ${payout.drop}.`);
       if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);
       return withLog({ ...state, hero: paid, outings: state.outings + 1, lastPayout: payout }, ...lines);
+    }
+    case 'licensed': {
+      // (Sat again by someone who already holds one, it's only practice.)
+      if (hero.licensed !== false) return state;
+      const gold = STIPEND.gold - STIPEND.tithe;
+      return withLog({ ...state, hero: { ...hero, licensed: true, gold: hero.gold + gold, tithed: (hero.tithed ?? 0) + STIPEND.tithe } }, action.passed ? 'The Concord grants you a Mage License.' : 'Licensed by the Concord, exam unfinished.');
     }
     case 'dismissPayout':
       return { ...state, lastPayout: null };

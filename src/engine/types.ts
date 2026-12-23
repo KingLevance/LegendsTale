@@ -179,6 +179,11 @@ export interface Hero {
   completed: Record<string, number>;
   /** The best grade earned on each contract (missing from older saves). */
   grades?: Record<string, Grade>;
+  /** False until the Concord has licensed them (missing from saves older than the exam: those mages have long been
+      working, and count as licensed). */
+  licensed?: boolean;
+  /** Gold the Concord has taken as its tithe on their contracts so far. */
+  tithed?: number;
 }
 
 /** The wardrobe: show or hide the hat, the cape and the weapon, and dye the robe, hat and cape any colour (null: the
@@ -230,6 +235,8 @@ export interface Payout {
   kills: number;
   /** A piece of gear found in the spoils, if any. */
   drop: string | null;
+  /** What the Concord took on top of it, from whoever hired you (missing from older saves). */
+  tithe?: number;
   levelsGained: number;
   rankUp: string | null;
   /** How it was fought and the grade it earned (missing from older saves), and whether that's your best there yet. */
@@ -261,4 +268,6 @@ export type Action =
   | { type: 'toggleSpell'; id: SpellId }
   | { type: 'setAppearance'; appearance: Partial<Appearance> }
   | { type: 'contractFinished'; result: ContractResult }
-  | { type: 'dismissPayout' };
+  | { type: 'dismissPayout' }
+  /** The exam is over (or was left): they hold a license from now on. */
+  | { type: 'licensed'; passed: boolean };

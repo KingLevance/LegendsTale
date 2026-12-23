@@ -8,6 +8,8 @@ import type { BattleReport, ContractDef, ContractResult, Element, Loadout, Spell
 import { Arena, crater, keepInHub, makeBattlefield, makeHub, Obstacle, Station, TOPPLES } from './arena';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { command, Order, station } from './command';
+import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, stepExam, warn } from './exam';
+import { makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
 import { Input, makeInput } from './input';
 import './arms';
 import { CHARGE_FULL } from './arms2';
@@ -157,6 +159,8 @@ const RETURN_HEIGHT = 22;
 // The special move's meter fills by this many times your power in harm done (and a little more for each foe felled).
 const SURGE_DAMAGE = 45;
 const SURGE_KILL = 0.03;
+/** Perrin Rook's health in the exam: this many times your power. */
+const ROOK_HP = 60;
 let surgeRate = 1 / (10 * SURGE_DAMAGE);
 
 export type Team = 0 | 1;
@@ -315,6 +319,9 @@ export interface Unit {
   wet?: number;
   /** When (sim time) one element last met another on it. */
   metAt?: number;
+  /** Perrin Rook: what's on their mind (see rook.ts); and how far off the ground a leap of their own has them. */
+  rook?: RookMind;
+  leap?: number;
   /** Called up by a spell to fight beside you: it isn't of the army, and doesn't come back. */
   sworn?: boolean;
   /** One of theirs on your puppet strings: seconds left of it (its `team` is yours meanwhile), and what it's hurt by when
@@ -514,6 +521,8 @@ export interface Battle {
   orders?: [Order[], Order[]];
   ordersAt?: number;
   toldAt?: number;
+  /** The License exam, if that's what this is (see exam.ts). */
+  exam?: Exam;
 }
 
 
@@ -972,6 +981,50 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   return sim;
 }
 
+/** The License exam: you, the ring, and Perrin Rook. (Everyone's strength is set by yours, so it's as hard for a mage who
+    comes back to it as for one just off the road.) */
+export function makeExamSim(seed: number, stats: BattleStats): Sim {
+  const contract = CONTRACT_BY_ID.exam;
+  const arena = makeBattlefield(contract, seed);
+  arena.ring = EXAM_RING;
+  const battle: Battle = { contract, tickets: [1, 1], points: [], wave: 1, waves: 1, waveTimer: 0, drain: 0, result: null, kills: 0, loot: 0, feed: [], report: { dealt: 0, best: 0, taken: 0, falls: 0, time: 0 } };
+  const sim: Sim = { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1, menace: 0, witness: null };
+  const p = sim.player;
+  Object.assign(p, EXAM_START, { yaw: Math.PI });
+  p.y = arena.heightAt(p.x, p.z);
+  const u = spawnUnit(sim, 0, 'soldier', ROOK_START.x, ROOK_START.z, 1);
+  u.def = { ...u.def, name: 'Perrin Rook', speed: 5.5, range: 3.4, rate: 0.9, scale: 1 };
+  u.maxHp = u.hp = Math.round(stats.power * ROOK_HP);
+  u.damage = stats.power * 1.5;
+  u.rook = makeMind(u.x, u.z);
+  battle.exam = makeExam(u);
+  return sim;
+}
+
+/** What the exam asks of the world. */
+function examKit(sim: Sim, stats: BattleStats, loadout: Loadout): ExamKit {
+  const show = (id: string, x: number, z: number) => startAct(sim, id, 'arcane', { x, y: sim.arena.heightAt(x, z), z, pow: 0 });
+  return {
+    spells: loadout.spells.some((s) => !!s),
+    spawn(kind, x, z, name, dummy) {
+      const u = spawnUnit(sim, 1, kind, x, z, 1);
+      const big = kind === 'brute';
+      u.def = { ...u.def, name, speed: u.def.speed * (big ? 0.8 : 0.85) };
+      u.maxHp = u.hp = Math.round(stats.power * (dummy ? 9 : big ? 20 : 5));
+      u.damage = stats.maxHp * (big ? 0.12 : 0.05) + stats.ward;
+      if (dummy) u.home = { x: u.x, z: u.z };
+      return u;
+    },
+    remove(units) {
+      sim.units = sim.units.filter((u) => !units.includes(u));
+      if (sim.lock !== null && !lockedUnit(sim)) sim.lock = null;
+    },
+    light: (x, z) => void show('exam.light', x, z),
+    puff: (x, z) => void show('exam.puff', x, z),
+    lock: (u) => setLock(sim, u ? u.uid : null),
+  };
+}
+
 /** Move by (dx, dz), sliding along obstacles and staying inside the arena. Returns how far it actually got. */
 function moveBody(arena: Arena, b: { x: number; z: number }, dx: number, dz: number, radius: number): number {
   // Anything that has ended up inside an obstacle (shoved there, say) is put back at its edge first.
@@ -997,10 +1050,17 @@ function moveBody(arena: Arena, b: { x: number; z: number }, dx: number, dz: num
   else {
     nx = Math.min(arena.halfX - 2, Math.max(-arena.halfX + 2, nx));
     nz = Math.min(arena.halfZ - 2, Math.max(-arena.halfZ + 2, nz));
+    if (arena.ring) ({ x: nx, z: nz } = inRing(arena.ring, nx, nz));
   }
   if (!blocked(arena, nx, b.z, radius, short)) b.x = nx;
   if (!blocked(arena, b.x, nz, radius, short)) b.z = nz;
   return Math.hypot(b.x - x0, b.z - z0);
+}
+
+/** The nearest place to (x,z) inside the exam's ring. */
+function inRing(R: number, x: number, z: number): { x: number; z: number } {
+  const d = Math.hypot(x, z);
+  return d <= R ? { x, z } : { x: (x * R) / d, z: (z * R) / d };
 }
 
 function effect(sim: Sim, kind: EffectKind, element: Effect['element'], x: number, y: number, z: number, radius: number, life: number, to?: { x: number; y: number; z: number }) {
@@ -1015,7 +1075,13 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     if (amount <= 0) return;
   }
   if (fromPlayer && u.team === 1 && !tick && amount > 0 && !sim.cut) amount = meet(sim, u, amount, element);
+  if (u.rook && u.team === 1 && amount > 0 && !tick) {
+    const s = strikeRook(u, amount, heavy, sim.cut?.key);
+    if (s.broke) word(sim, u, 'GUARD BROKEN', 'storm');
+    amount = s.through;
+  }
   u.hp -= amount;
+  if (u.rook) u.hp = Math.max(1, u.hp); // (nobody dies in the ring)
   if (fromPlayer && u.team === 1 && amount > 0) {
     if (!u.popAmt) {
       u.popAmt = 0;
@@ -1061,7 +1127,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     b.kills++;
     if (u.def.kind === 'boss' || u.def.kind === 'brute') feed(b, `You felled a ${u.def.name}!`);
   }
-  if (u.team === 1) {
+  if (u.team === 1 && !b.exam) {
     // The fallen leave something behind: mostly coin, sometimes a mote of mana or health.
     const roll = sim.random();
     const kind: Pickup['kind'] = roll < 0.5 ? 'gold' : roll < 0.75 ? 'mana' : roll < 0.9 ? 'health' : 'gold';
@@ -1300,9 +1366,14 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   p.hp -= left;
   p.flash = 0.25;
   if (p.hp > 0) return;
+  const b = sim.battle;
+  if (b?.exam) {
+    b.report.falls++;
+    examFell(b.exam, sim, stats);
+    return;
+  }
   p.hp = 0;
   p.down = RESPAWN;
-  const b = sim.battle;
   if (!b) return;
   b.report.falls++;
   // Not a body on the ground: you come apart into light and are drawn up into a portal that opens overhead.
@@ -1969,7 +2040,7 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
     },
     string(u, sec) {
       if (u.state === 'dead' || u.team !== 1 || u.sworn) return false;
-      if (u.def.kind === 'boss' || duelling(sim, u)) {
+      if (u.def.kind === 'boss' || u.rook || duelling(sim, u)) {
         u.stun = Math.max(u.stun, 1.2);
         return false;
       }
@@ -1995,6 +2066,7 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       else {
         x = Math.max(-sim.arena.halfX + 2, Math.min(sim.arena.halfX - 2, x));
         z = Math.max(-sim.arena.halfZ + 2, Math.min(sim.arena.halfZ - 2, z));
+        if (sim.arena.ring) ({ x, z } = inRing(sim.arena.ring, x, z));
       }
       const spot = freeSpot(sim.arena, x, z, PLAYER_RADIUS);
       p.x = spot.x;
@@ -3580,6 +3652,21 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   u.cheer = Math.max(0, u.cheer - dt);
   u.moving = false;
   if (fly(sim, u, dt)) return;
+  if (u.rook && u.rook.role !== 'ally') {
+    if (u.burn > 0) {
+      u.burn -= dt;
+      damageUnit(sim, u, u.burnDps * dt, true, 'arcane', true);
+    }
+    u.target = u.rook.role === 'duel' ? 'player' : null;
+    const kit: RookKit = {
+      move: (who, dx, dz) => void moveBody(sim.arena, who, dx * (who.slow > 0 ? 0.6 : 1), dz * (who.slow > 0 ? 0.6 : 1), 0.45),
+      hurt: (share, by) => damagePlayer(sim, stats.maxHp * share + stats.ward, stats, by, by),
+      act: (id, element, o) => void startAct(sim, id, element, o),
+    };
+    const shown = stepRook(sim, u, dt, kit);
+    if (shown && sim.battle?.exam) warn(sim.battle.exam, shown);
+    return;
+  }
   stepUnitOnFeet(sim, u, stats, dt, crowd, tac);
 }
 
@@ -4281,8 +4368,14 @@ function giveOrders(sim: Sim, b: Battle) {
   }
 }
 
-function stepBattle(sim: Sim, b: Battle, dt: number): SimEvent[] {
+function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
   const p = sim.player;
+  if (b.exam) {
+    b.report.time += dt;
+    if (!stepExam(b.exam, sim, stats, dt, examKit(sim, stats, loadout))) return [];
+    b.result = 'victory';
+    return [{ type: 'finished', result: { contract: b.contract.id, victory: true, kills: b.kills, loot: 0, report: { ...b.report } } }];
+  }
   if (!b.result && p.travel?.kind !== 'drop') b.report.time += dt;
   if (b.contract.kind === 'front') {
     // Banners swing towards whichever side has more bodies standing by them.
@@ -4395,6 +4488,10 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     const thin = sim.units.length > LOD_ARMY;
     // Units called up mid-step (a boss's summons) start moving next step.
     for (const u of sim.units.slice()) {
+      if (u.home) {
+        stepDummy(sim, u, dt);
+        continue;
+      }
       let udt = dt;
       u.every = 1;
       if (thin && u.state !== 'dead' && u.air === 0 && u.vy === 0 && u !== tac.duel?.[0] && u !== tac.duel?.[1]) {
@@ -4463,7 +4560,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   }
   sim.pickups = sim.pickups.filter((k) => k.life > 0);
 
-  if (b && !over) events.push(...stepBattle(sim, b, dt));
+  if (b && !over) events.push(...stepBattle(sim, b, stats, loadout, dt));
 
   // --- Magacia: who's close enough to talk to?
   if (sim.arena.kind === 'hub') {

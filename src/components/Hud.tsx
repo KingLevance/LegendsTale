@@ -9,6 +9,7 @@ import type { ContractDef, GameState } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { STATION_ICON } from '../ui/icons';
 import { colors, hud as hudTheme, radius, spacing } from '../ui/theme';
+import type { ExamView } from '../world/exam';
 import { togglePerf, type HudSnapshot } from '../world/runtime';
 
 function Bar({ value, max, color, height = 9 }: { value: number; max: number; color: string; height?: number }) {
@@ -95,6 +96,73 @@ function Banner({ owner, progress, mine, theirs }: { owner: -1 | 0 | 1; progress
     <View style={[styles.pip, { borderColor: owner === 0 ? mine : owner === 1 ? theirs : '#ddd' }]}>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${Math.abs(progress) * 100}%`, backgroundColor: side }} />
     </View>
+  );
+}
+
+/** The License exam: what Venn or Rook is saying (a tap moves it on), what you're to do and how much of it is done; and,
+    against Rook, their health. */
+export function ExamHud({ hud, exam, onHurry, onSkip }: { hud: HudSnapshot; exam: ExamView; onHurry: () => void; onSkip: () => void }) {
+  return (
+    <Frame>
+      <View pointerEvents="box-none" style={styles.top}>
+        <View pointerEvents="none" style={[styles.panel, { width: 172 }]}>
+          <Bar value={hud.hp} max={hud.maxHp} color={colors.hp} height={11} />
+          <Text style={styles.small}>Health {hud.hp}/{hud.maxHp}</Text>
+          <Bar value={hud.mana} max={hud.maxMana} color={colors.mana} />
+          <Text style={styles.small}>Mana {hud.mana}/{hud.maxMana}</Text>
+          {exam.fight !== 'none' || exam.teach.includes('special') ? (
+            <>
+              <Bar value={hud.surge} max={1} color={hud.surge >= 1 ? '#ffe27a' : '#b388ff'} />
+              <Text style={[styles.small, hud.surge >= 1 && { color: '#ffe27a', fontWeight: '800' }]}>{hud.surge >= 1 ? `${hud.special} ready!` : hud.special}</Text>
+            </>
+          ) : null}
+        </View>
+
+        <View pointerEvents="box-none" style={styles.exam}>
+          {exam.foe !== null && (
+            <View pointerEvents="none" style={styles.rival} accessibilityLabel={`Perrin Rook, ${Math.round(exam.foe * 100)}% health`}>
+              <Text style={styles.rivalName}>PERRIN ROOK</Text>
+              <Bar value={exam.foe} max={1} color="#a47cff" height={10} />
+            </View>
+          )}
+          {exam.who ? (
+            <Pressable onPress={onHurry} style={[styles.say, { borderColor: exam.color }]} accessibilityRole="button" accessibilityLabel={`${exam.who}: ${exam.text} Tap to go on`}>
+              <Text style={[styles.sayWho, { color: exam.color }]}>{exam.who}</Text>
+              <Text style={styles.sayText}>{exam.text}</Text>
+            </Pressable>
+          ) : null}
+          {exam.hint ? (
+            <Text pointerEvents="none" style={styles.warn}>
+              {exam.hint}
+            </Text>
+          ) : null}
+          {exam.task && exam.foe === null ? (
+            <View pointerEvents="none" style={[styles.task, exam.done && styles.taskDone]}>
+              <Text style={styles.taskText}>
+                {exam.done ? '✓  ' : ''}
+                {exam.task}
+              </Text>
+              {exam.need > 1 ? (
+                <View style={styles.pips}>
+                  {Array.from({ length: exam.need }, (_, i) => (
+                    <View key={i} style={[styles.dot, i < exam.count && styles.dotOn]} />
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+
+        <View style={{ alignItems: 'flex-end', gap: 4 }} pointerEvents="box-none">
+          <Pressable onPress={onSkip} style={[styles.corner, { width: 64 }]} accessibilityRole="button" accessibilityLabel="Skip the exam">
+            <Text style={[styles.cornerText, { fontSize: 14, fontWeight: '800' }]}>Skip</Text>
+          </Pressable>
+          <Text style={[styles.small, hudTheme.shadow]} pointerEvents="none">
+            Part {Math.max(1, exam.part)} of {exam.parts}
+          </Text>
+        </View>
+      </View>
+    </Frame>
   );
 }
 
@@ -226,6 +294,18 @@ const styles = StyleSheet.create({
   feed: { color: colors.text, fontSize: 12, ...hudTheme.shadow },
   lock: { width: 160, gap: 2, marginTop: 2, backgroundColor: hudTheme.panel, borderColor: 'rgba(255,106,74,0.7)', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 4 },
   lockName: { color: '#ff8a6a', fontWeight: '800', fontSize: 12, textAlign: 'center' },
+  exam: { flex: 1, maxWidth: 430, alignItems: 'center', gap: 6 },
+  say: { backgroundColor: hudTheme.panel, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 7, alignSelf: 'stretch' },
+  sayWho: { fontSize: 11, fontWeight: '900', letterSpacing: 0.6 },
+  sayText: { color: colors.text, fontSize: 14, fontWeight: '600', lineHeight: 19 },
+  task: { backgroundColor: 'rgba(138,106,31,0.9)', borderColor: colors.trim, borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: 5, alignItems: 'center', gap: 4 },
+  taskDone: { backgroundColor: 'rgba(38,122,66,0.92)', borderColor: colors.good },
+  taskText: { color: colors.text, fontSize: 13, fontWeight: '800', textAlign: 'center' },
+  dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: '#ffe9a8' },
+  dotOn: { backgroundColor: '#ffe27a' },
+  warn: { color: '#ffb27a', fontSize: 14, fontWeight: '900', textAlign: 'center', ...hudTheme.shadow },
+  rival: { alignSelf: 'stretch', gap: 3 },
+  rivalName: { color: '#d9c8ff', fontSize: 12, fontWeight: '900', letterSpacing: 3, textAlign: 'center', ...hudTheme.shadow },
   // Low on the screen, out of the way of the beam and the portal above.
   down: { position: 'absolute', bottom: 22, left: 0, right: 0, alignItems: 'center' },
   downTitle: { color: '#e6d6ff', fontSize: 22, fontWeight: '900', ...hudTheme.shadow },

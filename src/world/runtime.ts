@@ -5,12 +5,13 @@ import { battleStats, BattleStats } from '../engine/game';
 import type { Action, GameState, Loadout, SpellId } from '../engine/types';
 import type { Station } from './arena';
 import { CHARGE_FULL } from './arms2';
+import { examView, hurry, type ExamView } from './exam';
 import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
-import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lockedUnit, makeBattleSim, makeHubSim, setLock, Sim, specialFor, step, Unit } from './sim';
+import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, setLock, Sim, specialFor, step, Unit } from './sim';
 
-export type Mode = { kind: 'hub' } | { kind: 'battle'; contract: string; seed: number };
+export type Mode = { kind: 'hub' } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number };
 
 /** What the HUD shows, read a few times a second. */
 /** Whether the frame-rate readout is showing: tap the health panel in battle to bring it up or put it away. */
@@ -76,6 +77,8 @@ export interface HudSnapshot {
   special: string;
   /** The last spell or special move used, by name. */
   used: string | null;
+  /** The License exam: what's being said and asked of you (see exam.ts). */
+  exam: ExamView | null;
   cut: { key: number; name: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
 }
 
@@ -153,7 +156,7 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats);
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats);
     this.turnUp();
     // You arrive by portal over a fight that's already started.
     if (mode.kind === 'battle') deploy(this.sim, this.stats, this.view);
@@ -362,6 +365,12 @@ export class WorldRuntime {
     setLock(sim, foes[(at + 1) % foes.length].u.uid);
   }
 
+  /** The exam: on to the next thing being said. */
+  hurryExam() {
+    const e = this.sim.battle?.exam;
+    if (e) hurry(e);
+  }
+
   setPaused(paused: boolean) {
     this.paused = paused;
   }
@@ -388,7 +397,8 @@ export class WorldRuntime {
     this.steerCamera(dt);
     for (const e of step(this.sim, i, this.stats, this.view, dt)) {
       if (e.type === 'interact') this.onInteract(e.station);
-      else if (e.type === 'finished') this.dispatch({ type: 'contractFinished', result: e.result });
+      // (The exam pays in paper: the screen sees it's over, and hands you your license.)
+      else if (e.type === 'finished' && this.mode.kind !== 'exam') this.dispatch({ type: 'contractFinished', result: e.result });
       else if (e.type === 'departed') {
         const then = this.onDeparted;
         this.onDeparted = null;
@@ -521,6 +531,7 @@ export class WorldRuntime {
       special: b || inYard(this.sim) ? (cutDef(specialFor(this.loadout))?.name ?? '') : '',
       yard: inYard(this.sim),
       used: this.sim.used ?? null,
+      exam: b?.exam ? examView(b.exam) : null,
       cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }

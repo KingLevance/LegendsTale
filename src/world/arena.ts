@@ -123,6 +123,8 @@ export interface Arena {
   stations: Station[];
   /** Magacia: the guild's portal beside the contract board (its middle, and which way it faces). */
   portal?: { x: number; y: number; z: number; yaw: number };
+  /** The License exam's ring: nobody goes further than this from its middle. */
+  ring?: number;
   /** Magacia: the training yard (dummies to hit; in it, your special is always ready and spells cost nothing). */
   yard?: { x: number; z: number; r: number };
 }
@@ -289,6 +291,8 @@ const LAND_OF: Record<Biome, Land> = {
 const LANDS: Record<string, Partial<Land>> = {
   // The border: low farmland, down to a river.
   border: { base: 1.7, levels: 2, step: 1.5, span: 130, mounds: 5, moundH: 4, hollows: 0, crags: 2 },
+  // The Concord's ring: a level court on a low hill outside the city.
+  exam: { base: 2.6, levels: 1, step: 1, roll: 0.15, mounds: 0, hollows: 0, crags: 0 },
   // The marsh road: low, wet ground, all hummocks and pools.
   bog: { base: 0.8, levels: 2, step: 0.8, span: 110, crisp: 0.3, roll: 0.3, mounds: 6, moundH: 2.6, hollows: 12, hollowD: 2.4, hollowLong: 1.8, wet: true, crags: 2, gathered: 0.8 },
   dunes: { crags: 4 },

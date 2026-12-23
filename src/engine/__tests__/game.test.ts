@@ -6,6 +6,9 @@ import type { GameState } from '../types';
 
 const win = (s: GameState, contract: string, kills = 10) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills, loot: 0 } });
 
+/** Having passed the exam. */
+const licensed = (s: GameState) => reduce(s, { type: 'licensed', passed: true });
+
 describe('game rules', () => {
   it('starts a mage carrying their school’s spell', () => {
     const s = newGame(1, ' Aria ', 'frost');
@@ -109,13 +112,13 @@ describe('game rules', () => {
     expect(reduce(won, { type: 'dismissPayout' }).lastPayout).toBeNull();
   });
 
-  (OPEN_CONTRACTS ? it : it.skip)('while contracts are open, a new mage can take any of them', () => {
-    const s = newGame(1, 'Aria', 'fire');
+  (OPEN_CONTRACTS ? it : it.skip)('while contracts are open, a newly licensed mage can take any of them', () => {
+    const s = licensed(newGame(1, 'Aria', 'fire'));
     expect(CONTRACTS.every((c) => contractLock(s.hero, c) === null)).toBe(true);
   });
 
   (OPEN_CONTRACTS ? it.skip : it)('opens harder contracts through rank and earlier wins', () => {
-    let s = newGame(1, 'Aria', 'fire');
+    let s = licensed(newGame(1, 'Aria', 'fire'));
     expect(contractLock(s.hero, CONTRACT_BY_ID.border)).toBeNull();
     expect(contractLock(s.hero, CONTRACT_BY_ID.dunes)).toMatch(/Apprentice/);
     for (let i = 0; i < 4 && rankOf(s.hero.renown) < 1; i++) s = win(s, 'border');
@@ -125,7 +128,7 @@ describe('game rules', () => {
   });
 
   it('can be played through to the last contract', () => {
-    let s = newGame(3, 'Aria', 'fire');
+    let s = licensed(newGame(3, 'Aria', 'fire'));
     for (const c of CONTRACTS) {
       // Repeat the best open contract until this one opens (as a player would grind).
       for (let i = 0; i < 60 && contractLock(s.hero, c); i++) {
