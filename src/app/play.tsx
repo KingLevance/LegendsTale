@@ -55,6 +55,9 @@ const COVER_LEAST = 1100;
 
 /** What pressing E by a station does. (Looked up when it's pressed, since it can change the world.) */
 const door: { visit: (s: Station) => void } = { visit: () => {} };
+/** (Out here, by itself, and not written where a world is made: there it would hold on to everything about the world being
+    left, which holds on to the one before that, and every world you had been in would be kept for good.) */
+const visitDoor = (s: Station) => door.visit(s);
 
 const examMode = (): Mode => ({ kind: 'exam', seed: Math.floor(Math.random() * 1e6) });
 
@@ -67,7 +70,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   // The exam: leaving it early, being asked about.
   const [leaving, setLeaving] = useState(false);
   // (`first`: no license yet when it began.)
-  const enter = (mode: Mode) => ({ id: Date.now() + Math.random(), first: state.hero.licensed === false, runtime: new WorldRuntime(mode, state, dispatch, (s) => door.visit(s)) });
+  const enter = (mode: Mode) => ({ id: Date.now() + Math.random(), first: state.hero.licensed === false, runtime: new WorldRuntime(mode, state, dispatch, visitDoor) });
   // One world at a time. If the last contract's pay slip is still waiting (the app was closed on it), it shows in Magacia.
   // (Automated browser tests can ask to begin on a battlefield instead.)
   const [world, setWorld] = useState(() => {

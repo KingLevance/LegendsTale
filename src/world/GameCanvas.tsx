@@ -28,6 +28,7 @@ export type LoadStep = (progress: number, note: string) => void;
 function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, onReady }: { runtime: WorldRuntime; look: Look; backdrop?: boolean; shift?: number; onLoad?: LoadStep; onReady?: () => void }) {
   const raf = useRef<number | null>(null);
   const sceneRef = useRef<WorldScene | null>(null);
+  const rendererRef = useRef<ReturnType<typeof createRenderer> | null>(null);
   const alive = useRef(true);
   const opened = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +41,15 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
       if (raf.current !== null) cancelAnimationFrame(raf.current);
       mark('3d-closed');
       sceneRef.current?.dispose();
+      // (Nothing left holding on to it: whoever still has the runtime hasn't the whole world with it.)
+      sceneRef.current = null;
+      try {
+        rendererRef.current?.dispose();
+      } catch {
+        // (It's going anyway.)
+      }
+      rendererRef.current = null;
+      runtime.setProjector(null, 1);
     };
   }, []);
 
@@ -69,7 +79,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.arena.school ? 'Lighting the candles…' : 'Raising Magacia…');
     if (!alive.current) return;
     try {
-      const renderer = createRenderer(gl);
+      const renderer = (rendererRef.current = createRenderer(gl));
       const ws = new WorldScene(runtime.sim, runtime.look ?? look, gl.drawingBufferWidth, gl.drawingBufferHeight);
       sceneRef.current = ws;
       // Nothing should stall the first time it's shown (least of all in the middle of a special move).

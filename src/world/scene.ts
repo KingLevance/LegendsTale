@@ -3373,7 +3373,16 @@ export class WorldScene {
     this.deck?.dispose();
     this.bolts.dispose();
     geos.forEach((g) => g.dispose());
-    mats.forEach((m) => m.dispose());
-    this.haloMats.forEach((m) => m.dispose());
+    this.haloMats.forEach((m) => mats.add(m));
+    // (The pictures on them too, though the next world will want most of them again: each has been listening for its end
+    // on behalf of this world's renderer, and through that would keep the whole of it.)
+    const maps = new Set<THREE.Texture>();
+    const map = (x: unknown) => (x as THREE.Texture | null)?.isTexture && maps.add(x as THREE.Texture);
+    mats.forEach((m) => {
+      Object.values(m).forEach(map);
+      Object.values((m as THREE.ShaderMaterial).uniforms ?? {}).forEach((u) => map(u.value));
+      m.dispose();
+    });
+    maps.forEach((t) => t.dispose());
   }
 }
