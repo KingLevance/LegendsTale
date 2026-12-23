@@ -3,16 +3,18 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, OUTFITS, RANKS, STAFFS } from '../engine/content';
 import { contractLock, rankOf } from '../engine/game';
+import { LESSON, lessonFor, lessonGoal, STARTERS } from '../engine/forms';
 import { trackedGoal } from '../engine/goal';
 import { nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
 import { storyGoal } from '../engine/story';
-import type { Action, ContractDef, Hero } from '../engine/types';
+import type { Action, ContractDef, Hero, OutfitId } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
+import { outfitDetail } from './Inventory';
 
-const NAME: Record<string, string> = { orla: 'Orla', bim: 'Tailor Bim', venn: 'Guildmaster Venn' };
+const NAME: Record<string, string> = { orla: 'Orla', bim: 'Shaper Bim', venn: 'Guildmaster Venn' };
 export const nameOf = (who: string) => NAME[who] ?? MAGIC[who as QuestId].teacher;
 
 /** What comes with a step: the weapon, the clothes, the gold. */
@@ -85,15 +87,84 @@ export function QuestTalk({ hero, quest, step, offer, onDone, onClose }: { hero:
   );
 }
 
+const SHAPE = '#ff8ae0';
+
+/** Bim's lesson (see engine/forms.ts): what he has to say, and then your first shape, or the trick with two. */
+export function LessonTalk({ hero, onPick, onDone, onClose }: { hero: Hero; onPick: (id: OutfitId) => void; onDone: () => void; onClose: () => void }) {
+  const [i, setI] = useState(0);
+  // (Held on to: it's over as far as the hero's concerned the moment it's taken in.)
+  const [part] = useState(() => lessonFor(hero) ?? 'second');
+  const lines = LESSON[part];
+  if (i < lines.length)
+    return (
+      <Pressable onPress={() => setI(i + 1)} style={[styles.scrim, styles.low]} accessibilityRole="button" accessibilityLabel={`${NAME.bim}: ${lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+        <View style={[styles.talk, { borderColor: SHAPE }]}>
+          <Text style={[styles.who, { color: SHAPE }]}>{NAME.bim}</Text>
+          <Text style={styles.said}>{lines[i]}</Text>
+          <Text style={styles.more}>
+            Tap to go on · {i + 1} of {lines.length}
+          </Text>
+        </View>
+      </Pressable>
+    );
+  if (part === 'first')
+    return (
+      <View style={[styles.scrim, styles.mid]} {...{ dataSet: { panel: '1' } }}>
+        <View style={[styles.paper, { width: 560 }]}>
+          <Text style={styles.over}>YOUR FIRST SHAPE</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {STARTERS.map((id) => {
+              const o = OUTFITS[id];
+              return (
+                <Pressable key={id} onPress={() => onPick(id)} style={styles.shape} accessibilityRole="button" accessibilityLabel={`Take the shape of the ${o.name}`}>
+                  <Icon name={OUTFIT_ICON(id)} size={62} />
+                  <Text style={[styles.giftName, { textAlign: 'center' }]}>{o.name}</Text>
+                  <Text style={[styles.giftText, { textAlign: 'center', fontWeight: '800' }]}>{o.good}</Text>
+                  <Text style={[styles.giftText, { textAlign: 'center' }]}>{outfitDetail(o)}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Pressable onPress={onClose} style={[styles.btn, styles.plain, { alignSelf: 'center' }]} accessibilityRole="button">
+            <Text style={styles.btnText}>Not just now</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  return (
+    <View style={[styles.scrim, styles.mid]} {...{ dataSet: { panel: '1' } }}>
+      <View style={styles.paper}>
+        <Text style={styles.over}>LEARNED</Text>
+        <Text style={styles.title}>One under another</Text>
+        <Text style={styles.goal}>Hold one form for what it does, and wear the look of any other. It’s under Look, in your inventory.</Text>
+        <Text style={styles.giftText}>Beat things out on contracts to get the patterns of new forms.</Text>
+        <Pressable onPress={onDone} style={[styles.btn, { alignSelf: 'center' }]} accessibilityRole="button">
+          <Text style={styles.btnText}>Thank you</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 /** Every quest there is: what's under way, what's been finished, and who has something to ask. */
 export function QuestLog({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void }) {
   const active = underWay(hero);
   const main = storyGoal(hero);
+  const lesson = lessonGoal(hero);
   const rank = rankOf(hero.renown);
   const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0).sort((a, b) => a.rank - b.rank);
   const done = QUEST_LIST.filter((q) => questDone(hero, q.id));
   return (
     <>
+      {lesson && (
+        <View style={[styles.card, { borderColor: SHAPE }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={[styles.dot, { backgroundColor: SHAPE }]} />
+            <Text style={[styles.name, { flex: 1 }]}>{lesson.title}</Text>
+          </View>
+          <Text style={styles.now}>◆ {lesson.goal}</Text>
+        </View>
+      )}
       {main && (
         <View style={[styles.card, { borderColor: '#b79cff' }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -207,6 +278,7 @@ const styles = StyleSheet.create({
   over: { color: '#8a6a1f', fontSize: 10, fontWeight: '900', letterSpacing: 1.8 },
   title: { color: '#5a2f86', fontSize: 20, fontWeight: '900' },
   goal: { color: '#4d3f24', fontSize: 14, fontWeight: '700', lineHeight: 19 },
+  shape: { flex: 1, alignItems: 'center', gap: 3, backgroundColor: '#fbf3dc', borderColor: '#a8842f', borderWidth: 1.5, borderRadius: radius.md, padding: 8 },
   gift: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   giftName: { color: '#5a2f86', fontSize: 16, fontWeight: '900' },
   giftText: { color: '#4d3f24', fontSize: 12.5, fontWeight: '600', lineHeight: 17 },

@@ -21,6 +21,8 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
     if (!goal) return null;
     const at = sim.arena.stations;
     const inside = sim.arena.school;
+    const yard = sim.arena.yard;
+    if (goal.who === 'yard' && yard) return { x: yard.x, z: yard.z, color: goal.color, near: yard.r };
     // (Inside a school there's its teacher, or the way out.)
     const s = inside
       ? (inside === goal.who && at.find((q) => q.id === 'teacher')) || at.find((q) => q.id === 'leave')

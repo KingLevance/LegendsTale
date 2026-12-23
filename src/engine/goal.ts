@@ -1,6 +1,7 @@
 /* The one thing you're being shown on the screen in Magacia: the story, once it's asking something of you, or whichever
    quest you're following. And who to go to about it, which is where the arrow on the ground points (see world/guide.ts). */
 import { CONTRACT_BY_ID, ELEMENT_COLOR } from './content';
+import { lessonGoal } from './forms';
 import { nextStep, underWay, type Who } from './quests';
 import { choosing, storyGoal, storyOf } from './story';
 import type { Hero } from './types';
@@ -10,13 +11,15 @@ export interface Goal {
   goal: string;
   color: string;
   /** Whoever you'd see about it. (A contract's always the board, and so Venn.) */
-  who: Who | 'rook';
+  who: Who | 'rook' | 'yard';
   /** The contract it's done on, if it's one off the board. */
   board?: string;
 }
 const STORY = '#b79cff';
 
 export function trackedGoal(hero: Hero): Goal | null {
+  const lesson = lessonGoal(hero);
+  if (lesson) return lesson;
   const main = storyGoal(hero);
   const q = underWay(hero)[0];
   if (main && (!q || storyOf(hero).revealed)) return { title: main.title, goal: main.goal, color: STORY, who: choosing(hero) ? 'rook' : 'venn', board: main.contract && CONTRACT_BY_ID[main.contract].name };

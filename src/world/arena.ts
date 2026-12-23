@@ -206,7 +206,7 @@ export function makeHub(rook = false, from?: Element): Arena {
   const stations: Station[] = [
     { id: 'contracts', name: 'Guild Contract Board', keeper: 'Guildmaster Venn', ...spot(0, 31), color: '#e9c46a' },
     { id: 'staffs', name: 'Orla’s Arcane Arms', keeper: 'Orla', ...spot(3, 32.6), color: '#d8433a' },
-    { id: 'robes', name: 'Threadbare & Fine', keeper: 'Tailor Bim', ...spot(9, 32.6), color: '#3fae5a' },
+    { id: 'robes', name: 'The Changing Room', keeper: 'Shaper Bim', ...spot(9, 32.6), color: '#d13fa8' },
   ];
   for (const q of HALLS) if (q.school) stations.push({ id: 'school', name: MAGIC[q.school].hall, keeper: MAGIC[q.school].teacher, ...spot(q.at, PLAZA.door), color: q.dye, school: q.school });
   if (rook) stations.push({ id: 'rook', name: 'Perrin Rook', keeper: 'Perrin', x: 7.4, z: 2.2, rot: 0, color: '#b79cff' });

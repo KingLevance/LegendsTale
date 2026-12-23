@@ -1,5 +1,6 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
 import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, KINGS_SPELL, KINGS_SWORD, WHOLE } from './after';
+import { lessonFor, STARTERS } from './forms';
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
 import { CAUSE, CHOICE, choosing, following, GATE, LANTERN_ID, heirWaiting, isCause, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
@@ -176,11 +177,11 @@ export function scrollFor(hero: Hero, contract: string, seed: number): SpellId |
 }
 
 /** Spend gold on something not yet owned, if the hero's rank allows it. */
-function buy<T extends string>(state: GameState, owned: T[], def: { id: T; name: string; price: number; rank: number; from?: StaffDef['from'] }, add: (hero: Hero) => Hero): GameState {
+function buy<T extends string>(state: GameState, owned: T[], def: { id: T; name: string; price: number; rank: number; from?: StaffDef['from'] }, add: (hero: Hero) => Hero, got = 'Bought'): GameState {
   const { hero } = state;
   const price = FREE_GEAR ? 0 : def.price;
   if (owned.includes(def.id) || hero.gold < price || (!FREE_GEAR && (rankOf(hero.renown) < def.rank || (def.from ?? 'shop') !== 'shop'))) return state;
-  return withLog({ ...state, hero: add({ ...hero, gold: hero.gold - price }) }, FREE_GEAR ? `Took ${def.name}.` : `Bought ${def.name}.`);
+  return withLog({ ...state, hero: add({ ...hero, gold: hero.gold - price }) }, `${FREE_GEAR && got === 'Bought' ? 'Took' : got} ${def.name}.`);
 }
 
 /** The chance of gear in the spoils of a win, before what the contract's tier and a run of bad luck add. */
@@ -289,7 +290,7 @@ function step(state: GameState, action: Action): GameState {
     case 'buyStaff':
       return buy(state, hero.staffs, STAFFS[action.id], (h) => ({ ...h, staffs: [...h.staffs, action.id], loadout: { ...h.loadout, staff: action.id } }));
     case 'buyOutfit':
-      return buy(state, hero.outfits, OUTFITS[action.id], (h) => ({ ...h, outfits: [...h.outfits, action.id], loadout: { ...h.loadout, outfit: action.id } }));
+      return buy(state, hero.outfits, OUTFITS[action.id], (h) => ({ ...h, outfits: [...h.outfits, action.id], loadout: { ...h.loadout, outfit: action.id } }), 'Learned the shape:');
     case 'buySpell': {
       const def = SPELLS[action.id];
       if (def.archived || def.secret || hero.spells.includes(def.id) || hero.gold < def.price || spellLock(hero, def.id)) return state;
@@ -333,6 +334,17 @@ function step(state: GameState, action: Action): GameState {
       return hero.outfits.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, outfit: action.id } } } : state;
     case 'quest':
       return stepsDone(hero, action.id) === action.step ? { ...state, hero: stepOn(hero, action.id) } : state;
+    case 'lesson': {
+      const { pick } = action;
+      if (lessonFor(hero) === 'first') {
+        if (!pick || !STARTERS.includes(pick)) return state;
+        const has = { ...hero, shaping: 1 as const, outfits: [...new Set([...hero.outfits, pick])], loadout: { ...hero.loadout, outfit: pick } };
+        // (Seen as it, too, or there'd be nothing to see.)
+        return withLog({ ...state, hero: has.appearance?.outfit ? { ...has, appearance: { ...has.appearance, outfit: null } } : has }, `Learned to change your shape: ${OUTFITS[pick].name}.`);
+      }
+      if (hero.shaping === 1) return { ...state, hero: { ...hero, shaping: 2 } };
+      return hero.shaping === 2 ? withLog({ ...state, hero: { ...hero, shaping: 3 } }, 'Learned to hold one shape under the look of another.') : state;
+    }
     case 'track':
       return { ...state, hero: { ...hero, tracked: action.id } };
     case 'testing':
@@ -363,7 +375,7 @@ function step(state: GameState, action: Action): GameState {
       const quests = payout.victory ? questsWon(told.hero, c.id) : { hero: told.hero, moved: [] };
       Object.assign(payout, told.note, last && { scroll: last }, quests.moved.length && { quests: quests.moved });
       const lines = payout.followed ? ['You followed Speaker Rime to Eskerfell.'] : [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
-      if (payout.drop) lines.push(`Found in the spoils: ${payout.drop}.`);
+      if (payout.drop) lines.push(payout.dropId && payout.dropId in OUTFITS ? `Got the pattern of a new shape: ${payout.drop}.` : `Found in the spoils: ${payout.drop}.`);
       if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);
       if (payout.caused) lines.push(payout.caused === 'overthrow' ? 'Hollin’s safe. The clans are marching anyway.' : 'Hollin’s burned, and the clans think Aurelia did it.');
       if (payout.settled) lines.push(`${CHOICE[payout.settled].settled.title}: +${SETTLED_GOLD} gold.`);

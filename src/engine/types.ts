@@ -240,6 +240,9 @@ export interface Hero {
   tracked?: Element;
   /** They'd sooner not have the arrow on the ground that shows the way. */
   unguided?: boolean;
+  /** How far they've got with changing shape: 1 with one to try out, 2 once it's been tried, 3 when Bim's done (see
+      forms.ts). */
+  shaping?: 1 | 2 | 3;
   /** Playtesting with everything there is (see testing.ts): what they really have, and had on. */
   kept?: Pick<Hero, 'staffs' | 'outfits' | 'spells' | 'loadout' | 'sets' | 'set'>;
   /** Contracts won since the spoils last had a weapon or an outfit in them. */
@@ -382,6 +385,8 @@ export type Action =
   // (`step`: which one of the quest's it is, so a second tap can't take two.)
   | { type: 'quest'; id: Element; step: number }
   | { type: 'track'; id: Element }
+  /** The next bit of Bim's lesson: `pick` is the shape to start with. */
+  | { type: 'lesson'; pick?: OutfitId }
   /** The arrow on the ground, put away or got out again. */
   | { type: 'guide' }
   /** Every weapon, outfit and spell to try, or back to your own. */

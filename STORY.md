@@ -87,6 +87,13 @@ The first draft was all clipped one-liners and sounded written by a machine. Wri
 
 - **Selwyn**: courteous, tidy, treats all of it as paperwork that's got a bit behind. Never raises her voice. Believes it, too.
 
+## Changing shape (built)
+**Shaper Bim** at the Changing Room (`src/engine/forms.ts`) used to be a tailor, until everybody kept asking for a coat that made them braver. A mage's magic runs all through them, so a different shape changes that too: a knight's shape is hard to knock over, a skeleton's has a lot of magic and falls down easily. It's why what you look like decides your numbers. The rules, which the rest of the story has to keep to:
+- It's still you in there, and you can put it down whenever you like.
+- A held shape hums, and any trained mage can feel it from across a table. So it's no good for passing as somebody else in front of mages, and that's why the Concord uses real coats.
+- Nobody can hold one for long: four years is the most Bim's heard of. "You'd need a whole city's worth of magic to go any longer than that." That's Emeric: nine kings, nine faces, three hundred years, on every license in the city. Bim says so as a joke, long before anybody knows.
+- The King of Aurelia won't see Bim, and has somebody at the door to say so. (He'd feel the hum.) Once it's all come out, Bim works out why.
+
 ## The eight schools (built)
 Teachers, one to a hall on the plaza: fire, the Kiln, Odile Marrow (has set fire to most things); frost, the Stillwater Rooms, Ivo Thaw (patient, his tea's always frozen); storm, the Lightning House, Jory Flint (struck eleven times, feels great); earth, the Undercroft, Nan Haddow (soup); wind, the Weathercock, Wren Tolliver (has lost the lesson plan); shadow, the Long Dark, Mr. Sallow (gentle, lonely, biscuits); light, the Morning Room, Amity Bell (a lot before breakfast); arcane, the Gilded Grimoire, Scribe Pell (it's on the floor somewhere). The Concord pays their wages, which will matter when it comes to choosing.
 
@@ -97,7 +104,7 @@ Eight quests, one to a teacher (`src/engine/quests.ts`), each ending with a weap
 - **Nan, Something Warm** (Stoneheart Staff): its coal's been taken by the Bramble King, who was cold.
 - **Jory, The One That Missed** (Skypiercer): Captain Harrow has held the ridge for sixty years, because nobody sent word that the war was over.
 - **Amity, Nobody in the Glass** (Dawnglass Mirror): Count Vesper has taken every mirror in the city and isn't in any of them.
-- **Mr. Sallow, With the Compliments of the City** (Demon Sword, and the Hellkin outfit): see below.
+- **Mr. Sallow, With the Compliments of the City** (Demon Sword, and the Hellkin form): see below.
 - **Ivo, Keep the Tea Warm** (Archmage's Staff): the last archmage, Hesper Vane, went up to the barrow forty years ago and told Ivo to keep the tea warm. That's why it's always frozen.
 - **Pell, Two Hundred Years Overdue** (Abyssal Grimoire): Mortimer has been about to finish the chapter for two centuries.
 

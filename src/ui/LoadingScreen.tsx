@@ -22,6 +22,7 @@ const TIPS = [
   'The more damage you deal, the better your grade when the contract is done.',
   'Frozen foes shatter under a heavy blow, and the pieces hit whoever is near.',
   'Lightning goes through the wet. Catch them in the river, or melt the ice on them.',
+  'Every form has its own strengths. Change shape to suit how you want to fight.',
   'Wind on a burning foe makes a firestorm.',
   'Pinch with two fingers to pull the camera in or out.',
 ];

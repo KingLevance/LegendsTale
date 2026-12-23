@@ -9,6 +9,7 @@ import { TINT } from './mind';
 import { kingFights, kingLabel } from './king';
 import { sunderLabel } from './sunder';
 import { type Goal, trackedGoal } from '../engine/goal';
+import { lessonFor } from '../engine/forms';
 import { waiting } from '../engine/quests';
 import { type Way, wayOf } from './guide';
 import type { Ending } from '../engine/after';
@@ -171,6 +172,8 @@ export class WorldRuntime {
   posing = false;
   /** What's being followed, and whether they want an arrow to it. */
   private goal: Goal | null = null;
+  /** They've a new shape to try out on a dummy (see engine/forms.ts). */
+  private trying = false;
   private guided = true;
   /** Where the arrow on the ground points, if there is one just now. */
   way(): Way | null {
@@ -271,9 +274,10 @@ export class WorldRuntime {
     const before = this.loadout;
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
-    this.sim.marks = this.sim.battle ? undefined : { ...waiting(state.hero, rankOf(state.hero.renown)), ...(vennWaiting(state.hero) && { venn: 'step' }), ...(choosing(state.hero) && { rook: 'step' }) };
+    this.sim.marks = this.sim.battle ? undefined : { ...(lessonFor(state.hero) && { bim: lessonFor(state.hero) === 'first' ? 'offer' : 'step' }), ...waiting(state.hero, rankOf(state.hero.renown)), ...(vennWaiting(state.hero) && { venn: 'step' }), ...(choosing(state.hero) && { rook: 'step' }) };
     this.told = !!storyOf(state.hero).choice;
     this.goal = trackedGoal(state.hero);
+    this.trying = state.hero.shaping === 1;
     this.guided = !state.hero.unguided;
     this.turnUp();
     if (this.posing && before !== this.loadout) this.showOff(before);
@@ -486,6 +490,10 @@ export class WorldRuntime {
         this.onDeparted = null;
         then?.();
       }
+    }
+    if (this.trying && this.sim.units.some((u) => u.home && u.hp < u.maxHp)) {
+      this.trying = false;
+      this.dispatch({ type: 'lesson' });
     }
     this.aim = this.sim.battle && this.sim.player.down === 0 && !this.sim.player.travel ? aimTarget(this.sim, i.camYaw) : null;
   }

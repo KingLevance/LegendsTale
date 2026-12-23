@@ -1,11 +1,12 @@
-/* The inventory: your mage stands on the left, and everything they own is on the right. Weapons and outfits are laid out
-   as tiles: touch one and the mage tries it on, with what it would do to each of your numbers beside it. There are three
+/* The inventory: your mage stands on the left, and everything they own is on the right. Weapons and forms are laid out
+   as tiles: touch one and the mage tries it out, with what it would do to each of your numbers beside it. There are three
    sets of gear to change between (weapon, outfit and spells together), the spells you carry, and how you look. */
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DYES, ELEMENT_COLOR, FREE_GEAR, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
 import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf } from '../engine/game';
+import { canLayer } from '../engine/forms';
 import { questFor, STORIED } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
 import type { Action, Appearance, GameState, OutfitDef, OutfitId, SpellId, StaffDef, StaffId, WeaponKind } from '../engine/types';
@@ -18,7 +19,7 @@ import { specialFor } from '../world/sim';
 type Tab = 'weapon' | 'outfit' | 'spells' | 'look';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'weapon', label: 'Weapons' },
-  { id: 'outfit', label: 'Outfits' },
+  { id: 'outfit', label: 'Forms' },
   { id: 'spells', label: 'Spells' },
   { id: 'look', label: 'Look' },
 ];
@@ -133,15 +134,16 @@ function Tile({ icon, name, rim, dot, on, picked, owned, onPress }: { icon: stri
 /** Where to get what isn't yours. */
 export function whereFrom(d: Pick<StaffDef | OutfitDef, 'id' | 'rank' | 'price' | 'from'>, shop: string): string {
   if (d.from === 'won') return 'It belongs to somebody, and he’s still using it. You’ll meet him at the end of the story.';
-  if (d.from === 'found') return `Turns up in the spoils of ${d.rank > 1 ? `tier ${d.rank} contracts and harder` : 'any contract'}.`;
+  const form = d.id in OUTFITS;
+  if (d.from === 'found') return `${form ? 'You’d have to beat one to get its pattern. It turns up' : 'Turns up'} in the spoils of ${d.rank > 1 ? `tier ${d.rank} contracts and harder` : 'any contract'}.`;
   if (d.from === 'quest') {
     const q = questFor(d.id);
-    return `It can’t be bought. ${q ? `Ask ${MAGIC[q.id].teacher}, at ${MAGIC[q.id].hall.replace(/^The/, 'the')}${q.rank ? `, once you’re an ${RANKS[q.rank].name} or better`.replace('an J', 'a J') : ''}.` : 'Somebody in one of the schools knows about it.'}`;
+    return `It can’t be ${form ? 'taught' : 'bought'}. ${q ? `Ask ${MAGIC[q.id].teacher}, at ${MAGIC[q.id].hall.replace(/^The/, 'the')}${q.rank ? `, once you’re an ${RANKS[q.rank].name} or better`.replace('an J', 'a J') : ''}.` : 'Somebody in one of the schools knows about it.'}`;
   }
-  return `${shop} sells it: ${d.price} gold${d.rank ? `, to a mage of the rank of ${RANKS[d.rank].name}` : ''}.`;
+  return `${shop} ${form ? 'teaches' : 'sells'} it: ${d.price} gold${d.rank ? `, to a mage of the rank of ${RANKS[d.rank].name}` : ''}.`;
 }
 
-/** What an outfit does, in one line. */
+/** What a form does, in one line. */
 export function outfitDetail(o: OutfitDef): string {
   const pct = (n: number, what: string) => (n ? `${n > 0 ? '+' : '−'}${Math.abs(Math.round(n * 100))}% ${what}` : '');
   return [o.hp && `+${o.hp} health`, o.mana && `+${o.mana} mana`, o.regen && `+${o.regen} mana/s`, o.ward && `ward ${o.ward}`, pct(o.power, 'power'), pct(o.haste, 'attack speed'), pct(o.speed, 'speed'), o.leech && `drains ${Math.round(o.leech * 100)}%`, o.thorns && 'thorns'].filter(Boolean).join(' · ');
@@ -222,13 +224,13 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
             <Text style={styles.pickName}>{def.name}</Text>
             <Text style={[styles.detail, { color: RIM[def.from ?? 'shop'] }]}>{tab === 'weapon' ? `${KIND_NAME[staff.kind]} · ${staff.element}` : outfit.good}</Text>
             {on ? (
-              <Text style={styles.wearing}>✓ {tab === 'weapon' ? 'Equipped' : 'Wearing it'}</Text>
+              <Text style={styles.wearing}>✓ {tab === 'weapon' ? 'Equipped' : 'You’re holding it'}</Text>
             ) : owned || FREE_GEAR ? (
               <Pressable onPress={equip} style={styles.equip} accessibilityRole="button" accessibilityLabel={`Equip ${def.name}`}>
-                <Text style={styles.doneText}>{owned ? (tab === 'weapon' ? 'Equip' : 'Wear it') : 'Take it · free'}</Text>
+                <Text style={styles.doneText}>{owned ? (tab === 'weapon' ? 'Equip' : 'Take form') : tab === 'weapon' ? 'Take it · free' : 'Learn it · free'}</Text>
               </Pressable>
             ) : (
-              <Signed name="lock" style={styles.muted}>{whereFrom(def, tab === 'weapon' ? 'Orla' : 'Tailor Bim')}</Signed>
+              <Signed name="lock" style={styles.muted}>{whereFrom(def, tab === 'weapon' ? 'Orla' : 'Bim')}</Signed>
             )}
             {!owned && tab === 'weapon' && (
               <Pressable onPress={onKeep} style={styles.pick} accessibilityRole="button" accessibilityLabel={`Try ${def.name} in the training yard`}>
@@ -267,14 +269,15 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
         )}
         {tab === 'look' && (
           <>
-            <Text style={styles.muted}>Only for looks: what you’re wearing still does its job underneath, and hidden gear too.</Text>
+            <Text style={styles.muted}>Only for looks: the form you’re holding still does its job underneath, and hidden gear too.</Text>
             <Text style={styles.section}>Look like</Text>
-            <View style={styles.tiles}>
+            {!canLayer(hero) && <Text style={styles.muted}>You can hold one form and look like another, but it takes learning. Finish Bim’s lesson, at the Changing Room.</Text>}
+            {canLayer(hero) && <View style={styles.tiles}>
               {[hero.loadout.outfit, ...hero.outfits.filter((id) => id !== hero.loadout.outfit)].map((id) => {
                 const own = id === hero.loadout.outfit;
-                return <Tile key={id} icon={OUTFIT_ICON(id)} name={own ? `${OUTFITS[id].name}, as worn` : OUTFITS[id].name} rim={own ? colors.trim : '#7d77b8'} on={own} picked={seen.id === id} owned onPress={() => style({ outfit: own ? null : id })} />;
+                return <Tile key={id} icon={OUTFIT_ICON(id)} name={own ? `${OUTFITS[id].name}, as it is` : OUTFITS[id].name} rim={own ? colors.trim : '#7d77b8'} on={own} picked={seen.id === id} owned onPress={() => style({ outfit: own ? null : id })} />;
               })}
-            </View>
+            </View>}
             <Text style={styles.section}>Skin</Text>
             <View style={styles.dyes}>
               {SKIN_TONES.map((s) => {
@@ -282,7 +285,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
                 return <Pressable key={s.color} onPress={() => style({ skin: s.own ? null : s.color })} style={[styles.dye, { backgroundColor: s.color }, on && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={`Skin: ${s.name}`} accessibilityState={{ selected: on }} />;
               })}
             </View>
-            {!seen.bare && <Text style={styles.muted}>This outfit covers you up: your skin shows on the ones with a bare face.</Text>}
+            {!seen.bare && <Text style={styles.muted}>This form covers you up: your skin shows on the ones with a bare face.</Text>}
             <Text style={styles.section}>Hat</Text>
             <View style={styles.hats}>
               <Pick label="None" on={!look.hat} onPress={() => style({ hat: false })} />
@@ -292,17 +295,17 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
                   <Pick key={h.id} label={h.name} on={look.hat && (h.id === 'own' ? !seen.hats || look.headwear === 'own' : look.headwear === h.id)} onPress={() => style({ hat: true, headwear: h.id })} />
                 ))}
             </View>
-            {!seen.hats && <Text style={styles.muted}>This outfit’s headgear is part of it: other hats go on the outfits with a bare head underneath.</Text>}
+            {!seen.hats && <Text style={styles.muted}>This form’s headgear is part of it: other hats go on the ones with a bare head underneath.</Text>}
             <Text style={styles.section}>Show</Text>
             <Toggle label="Cape" on={look.cape} onChange={(cape) => style({ cape })} />
             <Toggle label="Weapon" on={look.weapon} onChange={(weapon) => style({ weapon })} />
-            <Text style={styles.section}>Outfit colour</Text>
+            <Text style={styles.section}>Clothes colour</Text>
             {seen.dyes !== 'all' && <Text style={styles.muted}>{seen.dyes === 'cape' ? 'Only this one’s cape takes a dye.' : 'This one won’t take a dye.'}</Text>}
             <Dyes value={look.robeColor} own={seen.color ?? '#8d86c9'} ownLabel="Its own" onPick={(robeColor) => style({ robeColor })} />
             <Text style={styles.section}>Hat colour</Text>
-            <Dyes value={look.hatColor} own={look.robeColor ?? seen.color ?? '#8d86c9'} ownLabel="Match outfit" onPick={(hatColor) => style({ hatColor })} />
+            <Dyes value={look.hatColor} own={look.robeColor ?? seen.color ?? '#8d86c9'} ownLabel="Match clothes" onPick={(hatColor) => style({ hatColor })} />
             <Text style={styles.section}>Cape colour</Text>
-            <Dyes value={look.capeColor} own={look.robeColor ?? seen.color ?? '#8d86c9'} ownLabel="Match outfit" onPick={(capeColor) => style({ capeColor })} />
+            <Dyes value={look.capeColor} own={look.robeColor ?? seen.color ?? '#8d86c9'} ownLabel="Match clothes" onPick={(capeColor) => style({ capeColor })} />
           </>
         )}
       </ScrollView>

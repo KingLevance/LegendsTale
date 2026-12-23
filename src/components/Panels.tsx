@@ -7,6 +7,7 @@ import { CAUSES, CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, HUNT
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, UNDER, WHOLE } from '../engine/after';
 import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
+import { bimSays, lessonFor } from '../engine/forms';
 import { huntOpen, nextStep, stepsDone, underWay, wordWith } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
 import { type Adviser, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
@@ -18,7 +19,7 @@ import { colors, radius, spacing } from '../ui/theme';
 import { whoAt, type Station } from '../world/arena';
 import { SPEAKER } from '../world/exam';
 import { outfitDetail } from './Inventory';
-import { QuestLog, QuestNews, QuestTalk } from './Quests';
+import { LessonTalk, QuestLog, QuestNews, QuestTalk } from './Quests';
 
 function Btn({ label, onPress, kind = 'plain', disabled }: { label: string; onPress?: () => void; kind?: 'plain' | 'primary' | 'on'; disabled?: boolean }) {
   return (
@@ -50,11 +51,11 @@ function Window({ title, icon, subtitle, right, onClose, children }: { title: st
 }
 
 /** Buy, or say plainly why not. */
-function BuyButton({ hero, price, rank, onBuy }: { hero: Hero; price: number; rank: number; onBuy: () => void }) {
+function BuyButton({ hero, price, rank, verb = 'Buy', onBuy }: { hero: Hero; price: number; rank: number; verb?: string; onBuy: () => void }) {
   // While gear is free (for playtesting), everything can simply be taken.
-  if (FREE_GEAR) return <Btn label="Take · free" kind="primary" onPress={onBuy} />;
+  if (FREE_GEAR) return <Btn label={`${verb === 'Buy' ? 'Take' : verb} · free`} kind="primary" onPress={onBuy} />;
   if (rankOf(hero.renown) < rank) return <Signed name="lock" style={styles.locked}>{RANKS[rank].name}</Signed>;
-  return <Btn label={`Buy · ${price}g`} kind="primary" disabled={hero.gold < price} onPress={onBuy} />;
+  return <Btn label={`${verb} · ${price}g`} kind="primary" disabled={hero.gold < price} onPress={onBuy} />;
 }
 
 /** Be taught a spell: or see what it would take. */
@@ -100,6 +101,8 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const who = whoAt(station);
   const word = who && wordWith(hero, rankOf(hero.renown), who);
   const [listening, setListening] = useState(false);
+  const lesson = station.id === 'robes' && lessonFor(hero);
+  const [later, setLater] = useState(false);
   const [talking, setTalking] = useState(() => !station.school && station.id === 'contracts' && vennWaiting(hero));
   if (word && (!word.offer || listening) && !(station.school === 'shadow' && sallowWaiting(hero)))
     return (
@@ -144,14 +147,34 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   }
 
   if (station.id === 'robes') {
+    if (lesson && !later)
+      return (
+        <LessonTalk
+          hero={hero}
+          onPick={(pick) => {
+            dispatch({ type: 'lesson', pick });
+            onClose();
+          }}
+          onDone={() => {
+            dispatch({ type: 'lesson' });
+            onClose();
+          }}
+          onClose={() => setLater(true)}
+        />
+      );
+    // (Closed behind you when you change: there's something to see.)
+    const change = (a: Action) => {
+      dispatch(a);
+      onClose();
+    };
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Stand still a second and I’ll measure you. They’re all good for something, so think about how you fight.”`} right={gold} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “${bimSays(hero)}”`} right={gold} onClose={onClose}>
         {Object.values(OUTFITS).filter((r) => r.from === 'shop' || hero.outfits.includes(r.id)).map((r) => {
           const owned = hero.outfits.includes(r.id);
           const equipped = hero.loadout.outfit === r.id;
           return (
             <Row key={r.id} icon={OUTFIT_ICON(r.id)} name={r.name} detail={outfitDetail(r)} description={r.description} active={equipped}>
-              {equipped ? <Btn label="Wearing" kind="on" /> : owned ? <Btn label="Wear" onPress={() => dispatch({ type: 'equipOutfit', id: r.id })} /> : <BuyButton hero={hero} price={r.price} rank={r.rank} onBuy={() => dispatch({ type: 'buyOutfit', id: r.id })} />}
+              {equipped ? <Btn label="Holding" kind="on" /> : owned ? <Btn label="Take form" onPress={() => change({ type: 'equipOutfit', id: r.id })} /> : <BuyButton hero={hero} price={r.price} rank={r.rank} verb="Learn" onBuy={() => change({ type: 'buyOutfit', id: r.id })} />}
             </Row>
           );
         })}
@@ -737,7 +760,7 @@ export function PayoutPanel({ hero, payout, onDone }: { hero: Hero; payout: Payo
                 </Text>
               ) : null}
               {payout.scroll && <Text style={[styles.payLine, { color: ELEMENT_COLOR[SPELLS[payout.scroll].element] }]}>Learned from a scroll: {SPELLS[payout.scroll].name}!</Text>}
-              {payout.drop && <Text style={[styles.payLine, { color: ELEMENT_COLOR.storm }]}>Found in the spoils: {payout.drop}!</Text>}
+              {payout.drop && <Text style={[styles.payLine, { color: ELEMENT_COLOR.storm }]}>{payout.dropId && payout.dropId in OUTFITS ? `You’ve got the pattern of a new form: ${payout.drop}!` : `Found in the spoils: ${payout.drop}!`}</Text>}
               {payout.levelsGained > 0 && <Text style={[styles.payLine, { color: colors.accent }]}>Level up!</Text>}
               {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}!</Text>}
             </View>

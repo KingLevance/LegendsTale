@@ -194,7 +194,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
           {!credits && hero && (
             <Pressable onPress={() => dispatch({ type: 'testing', on: !testing(hero) })} accessibilityRole="switch" accessibilityState={{ checked: testing(hero) }} accessibilityLabel="Testing: everything unlocked" style={[styles.testing, testing(hero) && styles.testingOn]}>
               <Signed name="testing" size={20} style={styles.testingName}>Testing: {testing(hero) ? 'On' : 'Off'}</Signed>
-              <Text style={styles.schoolText}>{testing(hero) ? 'Every weapon, outfit and spell is yours to try. Turn it off to go back to your own.' : 'Try every weapon, outfit and spell, free. Your own gear is kept safe.'}</Text>
+              <Text style={styles.schoolText}>{testing(hero) ? 'Every weapon, form and spell is yours to try. Turn it off to go back to your own.' : 'Try every weapon, form and spell, free. Your own gear is kept safe.'}</Text>
             </Pressable>
           )}
           {!credits && <SoundRow onCredits={() => setCredits(true)} />}
@@ -234,7 +234,7 @@ function SoundRow({ onCredits }: { onCredits: () => void }) {
 const CREDITS: { what: string; who: string; license?: string }[] = [
   { what: 'Characters', who: 'KayKit Character Packs: Adventurers and Skeletons, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Nation armies', who: 'Paladin, Black Knight and Orc Brute from KayKit Mystery Monthly; Ranger, Rogue, Skeleton Rogue and Necromancer from the KayKit Character Packs, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
-  { what: 'Outfits', who: 'Ninja, Vampire, Witch, Tiefling, Cleric, Plant Warrior, Avian and Toy Soldier from KayKit Mystery Monthly, Druid from KayKit Adventurers 2.0, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
+  { what: 'Forms', who: 'Ninja, Vampire, Witch, Tiefling, Cleric, Plant Warrior, Avian and Toy Soldier from KayKit Mystery Monthly, Druid from KayKit Adventurers 2.0, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Battlefields', who: 'KayKit Medieval Hexagon Pack, Forest Nature Pack, Dungeon Remastered and Halloween Bits, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Animations', who: 'KayKit Character Animations, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Great summons', who: 'The colossus, storm drake, water wyrm, archer of light and phoenix: made for this game with Meshy AI (meshy.ai) and finished in Blender', license: 'Original' },

@@ -44,10 +44,10 @@ export const QUESTS: Record<QuestId, QuestDef> = {
         'It’s got the whole of next term in it, and my shopping, and a drawing of a duck I was quite pleased with.',
         'It’ll have come down somewhere in the city. Would you have a look for me? I’ll owe you one. I’ll owe you a really good one.',
       ]),
-      talk('bim', 'Ask Tailor Bim if any paper has blown into the shop.', [
-        'Paper? Yes, it came straight in the door and landed on a wet hem. Look, you can read “duck” on the lining now.',
+      talk('bim', 'Ask Bim at the Changing Room if any paper has blown in.', [
+        'Paper? Yes, it came straight in the door while I was halfway through turning somebody into a knight. It stuck. You can still read “duck” on his breastplate.',
         'That’s only half of it, mind. The other half went up. I watched it go, right over the Lightning House.',
-        'And if you find the page with the shopping on, tell Wren we’ve got thread. It’s on there twice.',
+        'And if you find the page with the shopping on, tell Wren I’ve still got some of that thread. It’s on there twice.',
       ]),
       talk('storm', 'Ask Jory Flint at the Lightning House what went over the roof.', [
         'That was a lesson plan? I thought it was a kite! It went up past the rod and I got such a good one off it.',
@@ -167,9 +167,9 @@ export const QUESTS: Record<QuestId, QuestDef> = {
         'The big one’s gone from the hall, too. The Dawnglass. It had kept a bit of every sunrise since the place was built, and I used to do my hair in it.',
         'I’d go and look for it, but I’ve got the infants all week. Would you ask around for me? Try Bim first. Nobody knows more people who care what they look like.',
       ]),
-      talk('bim', 'Ask Tailor Bim about the missing mirrors.', [
+      talk('bim', 'Ask Bim at the Changing Room about the missing mirrors.', [
         'Mine went on Tuesday. I’ve been telling people what they look like instead, and it isn’t going well.',
-        'I’ve got one customer, up at the old ruins, who only ever comes in after dark. He’s had nine coats off me and sent back every one. He says he can’t tell if they fit.',
+        'I’ve got one customer, up at the old ruins, who only ever comes in after dark. He’s had nine faces off me and brought back every one. He says he can’t tell if they suit him.',
         'Do you know, I’ve never once seen him in the glass? I always thought I’d hung it at a funny angle.',
       ]),
       hunt('glass', 'Call on Bim’s customer at the old ruins, after dark.'),
@@ -324,7 +324,7 @@ export const HUNTS: ContractDef[] = [
   }),
   foe('glass', 'Four Hundred Mirrors', 'Bim’s most particular customer lives up here. He doesn’t get many callers.', { like: 'crypt', biome: 'ruins', tier: 2, employer: 'aurelia' }, {
     name: 'Count Vesper', element: 'light', model: 'vampire', as: 'knight', scale: 1.5, hp: 110, moves: ['lines', 'grasp', 'marks'], at: [0, -52], seek: 'The Count is at home, in the ruined church', sign: '#fff0b8',
-    hello: ['Good evening. You’re not the tailor.', 'I’ve got four hundred and twelve mirrors, and I’m not in any of them. Do you know what that does to a person?'],
+    hello: ['Good evening. You’re not Bim.', 'I’ve got four hundred and twelve mirrors, and I’m not in any of them. Do you know what that does to a person?'],
     half: ['Is my hair all right? Be honest. No, don’t!'],
     end: ['You could have just told me I looked nice.'],
   }),

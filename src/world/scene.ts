@@ -39,6 +39,9 @@ import { Bolts, Particles } from './vfx';
 import { LatticeView } from './latticeview';
 
 /** What the scene needs to know that the sim doesn't: colours. */
+/** Changing shape: when the light opens, and when it's over, in seconds. */
+const MORPH = [0.42, 1.15] as const;
+
 /** Which figure each outfit puts on the hero. */
 const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling' };
 /** Whose head each hat comes off (or which is made in characters.ts); none for the outfit's own. */
@@ -645,6 +648,10 @@ export class WorldScene {
   private glows: Glow[] = [];
   private geo = figureGeometry();
   private hero!: Body;
+  /** Which form they're seen in; how long since it last changed (-1: a while ago), and the light it happens in. */
+  private shape: OutfitId = 'wizard';
+  private morph = -1;
+  private cocoon: Record<'shell' | 'ring', THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>> | null = null;
   private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false, charge: 0, shut: false };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
@@ -1004,6 +1011,7 @@ export class WorldScene {
       (in hand, floating at their side, or hidden). */
   private buildHero(look: Look) {
     const app = look.appearance;
+    if (this.morph < 0) this.shape = app?.outfit ?? 'wizard';
     this.tipColor.set(look.orb);
     this.auraColor.set(look.orb).lerp(VIOLET, 0.5);
     const gear = STAFFS[look.weapon ?? 'wand'];
@@ -1094,12 +1102,73 @@ export class WorldScene {
 
   /** Change how the hero looks (the wardrobe, new gear) without rebuilding the world. */
   setLook(look: Look) {
+    const shape = look.appearance?.outfit ?? 'wizard';
+    if (shape !== this.shape) this.morph = 0;
+    this.shape = shape;
     this.scene.remove(this.hero.root);
     if (this.book) this.scene.remove(this.book.group);
     if (this.swingTrail) this.scene.remove(this.swingTrail.mesh);
     this.heroState.lit = false;
     this.heroState.blade = 0;
     this.buildHero(look);
+  }
+
+  /** Changing shape: they're gone into a turning column of light, and out of it steps somebody else. */
+  private stepMorph(dt: number, root: THREE.Object3D) {
+    if (this.morph < 0) return;
+    const was = this.morph;
+    const t = (this.morph += dt);
+    const { x, y, z } = root.position;
+    if (!this.cocoon) {
+      const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false } as const;
+      // (A column of light, brightest at the foot and gone by the top, one inside another.)
+      const walls = [1, 0.72, 0.42].map((r) => new THREE.CylinderGeometry(r, r * 0.86, 1, 28, 6, true).translate(0, 0.5, 0));
+      const tube = mergeGeometries(walls)!;
+      for (const g of walls) g.dispose();
+      const at = tube.getAttribute('position');
+      tube.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: at.count * 3 }, (_, i) => (1 - at.getY(Math.floor(i / 3))) ** 1.4), 3));
+      const shell = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: '#ff52cc', vertexColors: true, ...add }));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd0f6', ...add }));
+      this.cocoon = { shell, ring };
+      this.scene.add(shell, ring);
+    }
+    const { shell, ring } = this.cocoon;
+    const [open, end] = MORPH;
+    if (t >= end || !root.visible) {
+      this.morph = -1;
+      shell.visible = ring.visible = false;
+      return;
+    }
+    // (Shut round them for the first part; then it bursts, and they come up out of it a little too big and settle.)
+    const k = Math.max(0, (t - open) / (end - open));
+    const up = Math.min(1, k * 1.7);
+    const grown = t < open ? 0.02 : 1 + 2.7 * (up - 1) ** 3 + 1.7 * (up - 1) ** 2;
+    root.scale.multiplyScalar(Math.max(0.02, grown));
+    root.rotation.y += (1 - up) ** 2 * 9;
+    shell.visible = ring.visible = true;
+    const shut = Math.min(1, t / (open * 0.7));
+    shell.position.set(x, y + 0.03, z);
+    shell.rotation.y = t * 5;
+    shell.scale.set(0.85 * shut + 0.9 * k, 4.6 * shut + 2.5 * k, 0.85 * shut + 0.9 * k);
+    shell.material.opacity = t < open ? 0.8 * shut : 0.8 * (1 - k) ** 2;
+    ring.position.set(x, y + 0.07, z);
+    ring.scale.setScalar(t < open ? 1.7 - 0.8 * shut : 0.9 + 3 * Math.sqrt(k));
+    ring.material.opacity = t < open ? shut : (1 - k) ** 2;
+    if (dt <= 0) return;
+    const P = this.particles;
+    if (was === 0) playSfx('gather');
+    if (t < open) {
+      // Ribbons of it winding up round them.
+      for (let n = 0; n < 5; n++) {
+        const a = t * 17 + (n % 3) * ((Math.PI * 2) / 3);
+        P.emit({ x: x + Math.cos(a) * 1.05, y: y + 0.1 + 2.2 * shut * ((n + Math.random()) / 5), z: z + Math.sin(a) * 1.05, vx: -Math.sin(a) * 2.2, vy: 1.2, vz: Math.cos(a) * 2.2, life: 0.4, size: 0.3, grow: 0.2, color: '#ffffff', fadeTo: n % 2 ? '#ff6ad5' : '#ffd24a', alpha: 0.95, drag: 1 });
+      }
+    } else if (was < open) {
+      playSfx('poof');
+      playSfx('shimmer');
+      P.burst(x, y + 1.1, z, 46, 5.5, { life: 0.75, size: 0.3, grow: 0.15, color: '#ffffff', fadeTo: '#ff6ad5', alpha: 0.95, drag: 2.6 });
+      P.burst(x, y + 1.1, z, 18, 3, { life: 1.1, size: 0.24, grow: 0.1, color: '#fff2b0', fadeTo: '#ffb01a', alpha: 0.95, drag: 1.8, gravity: 2 });
+    }
   }
 
   private makeBody(kind: CharacterKind, opts: Parameters<typeof makeCharacter>[1], fallback: () => Rig): Body {
@@ -2399,6 +2468,7 @@ export class WorldScene {
     hs.squash *= Math.exp(-7 * dt);
     const thin = 1 - 0.9 * fade;
     h.root.scale.set(shrink * thin * (1 + 0.18 * hs.squash), shrink * (1 + 0.6 * fade) * (1 - 0.32 * hs.squash), shrink * thin * (1 + 0.18 * hs.squash));
+    this.stepMorph(dt, h.root);
     this.drawBeam(sim, dt, fade);
     const height = p.y - sim.arena.heightAt(p.x, p.z);
     // (Hanging in the slow turn you float upright, arms out; then tip over into the dive.)
