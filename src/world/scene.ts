@@ -226,6 +226,8 @@ const besideYou = (u: Unit) => !!u.rook && u.team === 0 && (u.rook.role === 'fig
 const THIN = new Set<Obstacle['kind']>(['tree', 'prop', 'pillar', 'fence', 'grave', 'part']);
 const ROOK_BLOWS: Record<number, string> = { 0: '2H_Melee_Attack_Stab', 2: '2H_Melee_Attack_Spin', 3: 'Spellcast_Raise' };
 /** The opening shot's camera: how far behind the soldier it's seen through, and how far out to one side of him. */
+/** How far off the portal is seen from, when nobody of yours is there to look up at it. */
+const SOLO_BACK = 16;
 const INTRO_BACK = 2.5;
 const INTRO_OUT = 3.3;
 /** How a fighter stands with a foe in front of him and no blow in hand: on guard, not at ease. (Not a champion:
@@ -3202,6 +3204,7 @@ export class WorldScene {
     const height = p.y - ground;
     // Through his eyes until you're well on your way down; then the view rises to meet you as the turn begins.
     const w = falling ? 1 - smooth01((DROP_HEIGHT - 26 - height) / 16) : 1;
+    const first = this.introWeight === 0 && !falling;
     this.introWeight = w;
     if (w <= 0) {
       this.introSky = 0;
@@ -3231,13 +3234,21 @@ export class WorldScene {
       const back = (INTRO_BACK - 1.3 * upK) * s;
       const out = (INTRO_OUT - 1.9 * upK) * s * this.introSide;
       this.introEye.set(u.x - fx * back + fz * out, u.y + (1.45 + 0.2 * upK) * s, u.z - fz * back - fx * out);
-    } else if (intro < 0.05) this.introEye.set(p.x + 7, ground + 1.8, p.z + 7);
+    } else if (first) {
+      // Nobody of yours here: from the ground nearby, wherever there's nothing overhead.
+      let a = 0.8;
+      for (let k = 0; k < 12; k++, a += 0.52) {
+        const [x, z] = [p.x + Math.sin(a) * SOLO_BACK, p.z + Math.cos(a) * SOLO_BACK];
+        this.introEye.set(x, Math.max(0, sim.arena.heightAt(x, z)) + 1.8, z);
+        if (!sim.arena.obstacles.some((o) => !o.broken && o.h >= 2.5 && [1, 0.8, 0.6].some((f) => Math.hypot(o.x - p.x - (x - p.x) * f, o.z - p.z - (z - p.z) * f) < (o.kind === 'tree' ? 1.5 * o.s : o.r) + 2))) break;
+      }
+    }
     // What he's looking at: the two of them fighting, then (stopping, looking up) the sky where the portal opens, then
     // you.
     if (foe && u) this.introPair.set((u.x + foe.x) / 2, 0, (u.z + foe.z) / 2);
-    const fight = foe && u ? this.tmp.set((u.x + foe.x) / 2, (u.y + foe.y) / 2 + 1.1 * foe.def.scale, (u.z + foe.z) / 2) : this.tmp.set(this.introEye.x + Math.sin(u?.yaw ?? 0) * 4, this.introEye.y - 0.2, this.introEye.z + Math.cos(u?.yaw ?? 0) * 4);
+    const fight = foe && u ? this.tmp.set((u.x + foe.x) / 2, (u.y + foe.y) / 2 + 1.1 * foe.def.scale, (u.z + foe.z) / 2) : u ? this.tmp.set(this.introEye.x + Math.sin(u.yaw) * 4, this.introEye.y - 0.2, this.introEye.z + Math.cos(u.yaw) * 4) : this.tmp.set(p.x, this.introEye.y + 1, p.z);
     const sky = this.tmp2.set(p.x, ground + DROP_HEIGHT + 1, p.z);
-    const look = this.introLook.copy(fight).lerp(sky, upK);
+    const look = this.introLook.copy(fight).lerp(sky, u ? upK : upK * upK);
     if (falling) look.set(p.x, p.y + 1, p.z);
     // A hand-held sway in the thick of it, stilling as he stares.
     const sway = (1 - upK) * 0.06;

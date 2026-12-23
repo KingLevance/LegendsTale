@@ -280,7 +280,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {contract && <Letterbox on={hud.intro} />}
       {cover && (
         <Animated.View pointerEvents={held !== null ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: veil }]}>
-          <LoadingScreen kicker={contract ? `Contract · ${NATIONS[contract.employer].name}` : sitting ? 'The Concord of Magacia' : mode.kind === 'school' ? `School of ${mode.school}` : 'Mage for hire'} title={contract ? contract.name : sitting ? EXAM.name : mode.kind === 'school' ? MAGIC[mode.school].hall : 'Magacia'} note={cover.note} progress={cover.k} tint={mode.kind === 'school' ? ELEMENT_COLOR[mode.school] : look.orb} />
+          <LoadingScreen kicker={contract?.hunt ? 'Side quest · on your own' : contract ? `Contract · ${NATIONS[contract.employer].name}` : sitting ? 'The Concord of Magacia' : mode.kind === 'school' ? `School of ${mode.school}` : 'Mage for hire'} title={contract ? contract.name : sitting ? EXAM.name : mode.kind === 'school' ? MAGIC[mode.school].hall : 'Magacia'} note={cover.note} progress={cover.k} tint={mode.kind === 'school' ? ELEMENT_COLOR[mode.school] : look.orb} />
         </Animated.View>
       )}
       <Animated.View pointerEvents="none" style={[styles.whiteout, { opacity: whiteout }]} />

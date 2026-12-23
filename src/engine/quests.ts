@@ -21,6 +21,8 @@ export type Step = { goal: string; gives?: Gift } & ({ kind: 'talk'; who: Who; l
 export interface QuestDef {
   id: QuestId;
   name: string;
+  /** What it's about, for the board and the notebook. */
+  about: string;
   /** What it leads to. */
   staff: StaffId;
   /** The rank it's offered at. */
@@ -36,6 +38,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
   wind: {
     id: 'wind',
     name: 'The Lesson Plan',
+    about: 'Wren Tolliver’s lesson plan for the whole of next term blew out of a window, and the pages came down all over the city. Wren would like them back, and has something good put by for whoever finds them.',
     staff: 'galefans',
     rank: 0,
     steps: [
@@ -71,6 +74,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
   fire: {
     id: 'fire',
     name: 'Second Place',
+    about: 'Six years ago Odile Marrow bet a pair of stone gauntlets on a pit fight, and lost. The champion who won them is still wearing them, and Odile wants them back.',
     staff: 'titanfists',
     rank: 0,
     steps: [
@@ -100,6 +104,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
   earth: {
     id: 'earth',
     name: 'Something Warm',
+    about: 'Nan Haddow has a staff made of living rock that used to belong to her mother. The coal that kept it warm has gone, and Nan thinks something took it.',
     staff: 'stoneheart',
     rank: 1,
     steps: [
@@ -129,6 +134,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
   storm: {
     id: 'storm',
     name: 'The One That Missed',
+    about: 'A bolt of lightning over Frostmark Pass turned in the air and went to somebody else. Jory Flint wants to know who’s up there, and why it likes them better.',
     staff: 'skypiercer',
     rank: 1,
     steps: [
@@ -159,6 +165,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
   light: {
     id: 'light',
     name: 'Nobody in the Glass',
+    about: 'Every mirror on Amity Bell’s side of the plaza has gone missing, and so has the great Dawnglass from the school hall. Somebody’s been collecting them.',
     staff: 'dawnmirror',
     rank: 1,
     steps: [
@@ -188,6 +195,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
   shadow: {
     id: 'shadow',
     name: 'With the Compliments of the City',
+    about: 'Mr. Sallow can hear a sword calling from under the floor of the Long Dark. It hasn’t been fed for a long time, and nobody can say whose it was.',
     staff: 'demonblade',
     rank: 1,
     steps: [
@@ -233,6 +241,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
   frost: {
     id: 'frost',
     name: 'Keep the Tea Warm',
+    about: 'Forty years ago the last archmage went up to the old barrow to shut something in, and asked Ivo Thaw to keep the tea warm. Somebody ought to go and look.',
     staff: 'archstaff',
     rank: 2,
     steps: [
@@ -263,6 +272,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
   arcane: {
     id: 'arcane',
     name: 'Two Hundred Years Overdue',
+    about: 'A book that nobody wrote is two hundred and six years overdue. Scribe Pell thinks it’s time somebody went round to ask for it.',
     staff: 'abyssbook',
     rank: 2,
     steps: [

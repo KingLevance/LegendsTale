@@ -349,7 +349,7 @@ function step(state: GameState, action: Action): GameState {
       return hero.shaping === 2 ? withLog({ ...state, hero: { ...hero, shaping: 3 } }, 'Learned to hold one shape under the look of another.') : state;
     }
     case 'track':
-      return { ...state, hero: { ...hero, tracked: action.id } };
+      return { ...state, hero: action.id === 'story' ? { ...hero, aside: false } : { ...hero, tracked: action.id, aside: true } };
     case 'testing':
       return { ...state, hero: setTesting(hero, action.on) };
     case 'guide':

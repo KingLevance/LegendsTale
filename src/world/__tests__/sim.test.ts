@@ -563,6 +563,15 @@ describe('scrolls', () => {
 });
 
 describe('travel by portal', () => {
+  it('opens at the sky, not on an empty field, when there’s nobody of yours to look up at it', () => {
+    const sim = makeBattleSim('bramble', 5, stats);
+    deploy(sim, stats, loadout);
+    expect(sim.witness).toBeNull();
+    run(sim, makeInput(), 1);
+    expect(sim.gate?.sky).toBe(true);
+    run(sim, makeInput(), 1.5);
+    expect(sim.player.y).toBeLessThan(sim.gate!.y - 2.1);
+  });
   it("Magacia's portal pulls you in, then you're gone", () => {
     const sim = makeHubSim(stats);
     expect(sim.gate?.sky).toBe(false);

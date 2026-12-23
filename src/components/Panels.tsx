@@ -3,15 +3,17 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CAUSES, CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, HUNTS, KINGS, LANTERNS, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
+import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, UNDER, WHOLE } from '../engine/after';
+import { boardTab, type BoardTab, oldHunts, openContracts, storyContracts } from '../engine/board';
+import { trackedGoal } from '../engine/goal';
 import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { bimSays, lessonFor } from '../engine/forms';
-import { huntOpen, nextStep, stepsDone, underWay, wordWith } from '../engine/quests';
+import { stepsDone, underWay, wordWith } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
 import { type Adviser, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
-import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, type Clue, DOOR, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
+import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, type Clue, DOOR, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
@@ -19,7 +21,7 @@ import { colors, radius, spacing } from '../ui/theme';
 import { whoAt, type Station } from '../world/arena';
 import { SPEAKER } from '../world/exam';
 import { outfitDetail } from './Inventory';
-import { LessonTalk, QuestLog, QuestNews, QuestTalk } from './Quests';
+import { LessonTalk, MainQuest, QuestNews, QuestTalk, SideQuests } from './Quests';
 
 function Btn({ label, onPress, kind = 'plain', disabled }: { label: string; onPress?: () => void; kind?: 'plain' | 'primary' | 'on'; disabled?: boolean }) {
   return (
@@ -29,7 +31,20 @@ function Btn({ label, onPress, kind = 'plain', disabled }: { label: string; onPr
   );
 }
 
-function Window({ title, icon, subtitle, right, onClose, children }: { title: string; icon?: string; subtitle: string; right?: string; onClose: () => void; children: React.ReactNode }) {
+/** The pages of a window, along the top of it. */
+function Tabs<T extends string>({ of, on, onPick }: { of: { id: T; label: string }[]; on: T; onPick: (id: T) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 6 }}>
+      {of.map((t) => (
+        <Btn key={t.id} label={t.label} kind={on === t.id ? 'primary' : 'plain'} onPress={() => onPick(t.id)} />
+      ))}
+    </View>
+  );
+}
+/** (With how many there are on, if there are any.) */
+const sideLabel = (hero: Hero) => `Side quests${underWay(hero).length ? ` (${underWay(hero).length})` : ''}`;
+
+function Window({ title, icon, subtitle, right, tabs, page, onClose, children }: { title: string; icon?: string; subtitle: string; right?: string; tabs?: React.ReactNode; page?: string; onClose: () => void; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     // `data-panel` tells the web mouse controls that clicks in here aren't for the world.
@@ -44,7 +59,8 @@ function Window({ title, icon, subtitle, right, onClose, children }: { title: st
           {right && <Text style={styles.gold}>{right}</Text>}
           <Btn label="Close" onPress={onClose} />
         </View>
-        <ScrollView contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.sm }}>{children}</ScrollView>
+        {tabs}
+        <ScrollView key={page} contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.sm }}>{children}</ScrollView>
       </View>
     </View>
   );
@@ -103,6 +119,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const [listening, setListening] = useState(false);
   const lesson = station.id === 'robes' && lessonFor(hero);
   const [later, setLater] = useState(false);
+  const [page, setPage] = useState<BoardTab>(() => boardTab(hero));
   const [talking, setTalking] = useState(() => !station.school && station.id === 'contracts' && vennWaiting(hero));
   if (word && (!word.offer || listening) && !(station.school === 'shadow' && sallowWaiting(hero)))
     return (
@@ -220,37 +237,66 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     );
   if (talking) return <VennPanel hero={hero} dispatch={dispatch} onClose={() => setTalking(false)} />;
   const story = storyOf(hero);
-  const picked = !story.helped && jobOf(story.choice, story.pick);
   // (Nobody's at war any more. The armies still turn out for a mage who wants the practice, though.)
   const peace = (story.settled && story.choice === 'overthrow') || free(story.ending);
-  const board = [...CONTRACTS].sort((a, b) => Number(picked && b.id === picked.id) - Number(picked && a.id === picked.id));
+  const list = (cs: ContractDef[]) => cs.map((c) => <ContractRow key={c.id} hero={hero} c={c} peace={peace} onAccept={onAccept} />);
+  const again = oldHunts(hero);
+  const exam = (
+    <Row icon="exam" name={EXAM.name} detail={hero.licensed === false ? 'Required before any contract' : 'You hold a license · sit it again for practice'} description={EXAM.description}>
+      <Btn label={hero.licensed === false ? 'Begin' : 'Practice'} kind={hero.licensed === false ? 'primary' : 'plain'} onPress={onExam} />
+    </Row>
+  );
+  const pages: { id: BoardTab; label: string }[] = [
+    { id: 'main', label: 'Main quest' },
+    { id: 'side', label: sideLabel(hero) },
+    { id: 'contracts', label: 'Contracts' },
+  ];
   return (
-    <Window title={title} icon={badge} subtitle={`${station.keeper}: “${vennSays(hero)}”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} onClose={onClose}>
-      <Row icon="exam" name={EXAM.name} detail={hero.licensed === false ? 'Required before any contract' : 'You hold a license · sit it again for practice'} description={EXAM.description}>
-        <Btn label={hero.licensed === false ? 'Begin' : 'Practice'} kind={hero.licensed === false ? 'primary' : 'plain'} onPress={onExam} />
-      </Row>
-      {peace ? <Text style={styles.muted}>Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.</Text> : null}
-      {[...CAUSES.filter((c) => !contractLock(hero, c)), ...LANTERNS.filter((c) => !contractLock(hero, c)), ...KINGS.filter((c) => !contractLock(hero, c)), ...HUNTS.filter((h) => huntOpen(hero, h.id)).sort((a, b) => (hero.completed[a.id] ?? 0) - (hero.completed[b.id] ?? 0)), ...board].map((c) => {
-        const lock = contractLock(hero, c);
-        const wins = hero.completed[c.id] ?? 0;
-        const wanted = underWay(hero).find((q) => ((s) => s?.kind !== 'talk' && s?.contract === c.id)(nextStep(hero, q.id)));
-        const best = hero.grades?.[c.id];
-        const who = c.enemy ? `${NATIONS[c.employer].name} vs ${NATIONS[c.enemy].name}` : `For the ${NATIONS[c.employer].name}`;
-        return (
-          <Row
-            key={c.id}
-            active={!!wanted || (!!c.hunt && !wins) || CAUSES.includes(c) || LANTERNS.includes(c) || (KINGS.includes(c) && !story.ending) || (!!picked && c.id === picked.id) || (c.id === SUNDERING && !lock && !!story.choice && !story.settled)}
-            icon={c.hunt ? 'hunt' : c.id === LANTERN_ID ? 'lantern' : c.kind === 'front' ? 'front' : 'raid'}
-            name={`${c.name}  ${'★'.repeat(c.tier)}`}
-            detail={c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${wanted ? `◆ For your quest, ${wanted.name} · ` : ''}${c.hunt ? 'Hunt, on your own' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
-            description={picked && c.id === picked.id ? picked.means : c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
-          >
-            {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}
-            {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label="Accept" kind="primary" onPress={() => onAccept(c)} />}
-          </Row>
-        );
-      })}
+    <Window title={title} icon={badge} subtitle={`${station.keeper}: “${vennSays(hero)}”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} tabs={<Tabs of={pages} on={page} onPick={setPage} />} page={page} onClose={onClose}>
+      {page === 'main' && (
+        <>
+          <MainQuest hero={hero} dispatch={dispatch} />
+          {hero.licensed === false && exam}
+          {list(storyContracts(hero))}
+        </>
+      )}
+      {page === 'side' && (
+        <>
+          <SideQuests hero={hero} dispatch={dispatch} onAccept={onAccept} />
+          {again.length > 0 && <Text style={[styles.muted, { marginTop: 6 }]}>Hunts you’ve finished, if you’d like another go:</Text>}
+          {list(again)}
+        </>
+      )}
+      {page === 'contracts' && (
+        <>
+          <Text style={styles.muted}>{peace ? 'Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.' : 'Paid work for any mage with a license. Take these as often as you like, for the gold and the renown.'}</Text>
+          {list(openContracts(hero))}
+          {hero.licensed !== false && exam}
+        </>
+      )}
     </Window>
+  );
+}
+
+/** One contract on the board. */
+function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef; peace: boolean; onAccept: (c: ContractDef, other?: boolean) => void }) {
+  const story = storyOf(hero);
+  const picked = !story.helped && jobOf(story.choice, story.pick);
+  const lock = contractLock(hero, c);
+  const wins = hero.completed[c.id] ?? 0;
+  const best = hero.grades?.[c.id];
+  const who = c.enemy ? `${NATIONS[c.employer].name} vs ${NATIONS[c.enemy].name}` : `For the ${NATIONS[c.employer].name}`;
+  return (
+    <Row
+      active={c.id === storyGoal(hero)?.contract}
+      icon={c.hunt ? 'hunt' : c.id === LANTERN_ID ? 'lantern' : c.kind === 'front' ? 'front' : 'raid'}
+      name={`${c.name}  ${'★'.repeat(c.tier)}`}
+      detail={c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${c.hunt ? 'Hunt, on your own' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
+      description={picked && c.id === picked.id ? picked.means : c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
+    >
+      {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}
+      {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label={wins && c.hunt ? 'Go again' : 'Accept'} kind="primary" onPress={() => onAccept(c)} />}
+    </Row>
   );
 }
 
@@ -331,18 +377,18 @@ function ReportCard({ payout }: { payout: Payout }) {
 
 /** Your notebook: what doesn't add up, and what you've yet to find. */
 export function NotebookPanel({ hero, dispatch, onAccept, onClose }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void; onClose: () => void }) {
-  const [page, setPage] = useState<'quests' | 'clues'>('quests');
-  const tabs = hero.story?.clues.length ? (
-    <View style={{ flexDirection: 'row', gap: 6 }}>
-      <Btn label="Quests" kind={page === 'quests' ? 'primary' : 'plain'} onPress={() => setPage('quests')} />
-      <Btn label="Things that don’t add up" kind={page === 'clues' ? 'primary' : 'plain'} onPress={() => setPage('clues')} />
-    </View>
-  ) : null;
-  if (page === 'quests')
+  const [page, setPage] = useState<'main' | 'side' | 'clues'>(() => (trackedGoal(hero)?.side ? 'side' : 'main'));
+  const pages: { id: typeof page; label: string }[] = [
+    { id: 'main', label: 'Main quest' },
+    { id: 'side', label: sideLabel(hero) },
+    ...(hero.story?.clues.length ? [{ id: 'clues' as const, label: 'Things that don’t add up' }] : []),
+  ];
+  const tabs = <Tabs of={pages} on={page} onPick={setPage} />;
+  const Page = page === 'side' ? SideQuests : MainQuest;
+  if (page !== 'clues')
     return (
-      <Window title="Notebook" icon="grimoire" subtitle="What you’ve said you’d do, and who for." onClose={onClose}>
-        {tabs}
-        <QuestLog hero={hero} dispatch={dispatch} onAccept={onAccept} />
+      <Window title="Notebook" icon="grimoire" subtitle="What you’ve said you’d do, and who for." tabs={tabs} page={page} onClose={onClose}>
+        <Page hero={hero} dispatch={dispatch} onAccept={onAccept} />
       </Window>
     );
   return <Clues hero={hero} tabs={tabs} onClose={onClose} />;
@@ -354,8 +400,7 @@ function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onC
   const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(heard ? [CHOICE[choice!].given, ...(choice === 'uphold' ? [NOTES.chair] : [])] : [])];
   const left = CLUES.filter((id) => !clues.includes(id));
   return (
-    <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} onClose={onClose}>
-      {tabs}
+    <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} tabs={tabs} page="clues" onClose={onClose}>
       {(revealed ? [...since, ...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, NOTES.eskerfell, NOTES.courts, NOTES.sundering, REVEAL] : []).map((n) => (
         <View key={n.title} style={styles.note}>
           <Text style={styles.noteTitle}>{n.title}</Text>

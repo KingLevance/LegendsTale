@@ -146,14 +146,26 @@ export function LessonTalk({ hero, onPick, onDone, onClose }: { hero: Hero; onPi
   );
 }
 
-/** Every quest there is: what's under way, what's been finished, and who has something to ask. */
-export function QuestLog({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void }) {
-  const active = underWay(hero);
+/** The arrow and the note on the screen are for this one, from now on. */
+function FollowButton({ name, onPress }: { name: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.btn, styles.plain]} accessibilityRole="button" accessibilityLabel={`Follow ${name}`}>
+      <Text style={styles.btnText}>Follow</Text>
+    </Pressable>
+  );
+}
+
+/** What sort of a fight it is, where, and what it pays. */
+function workOf(hero: Hero, c: ContractDef): string {
+  const lock = contractLock(hero, c);
+  const kind = c.hunt ? 'On your own, against whatever’s there' : c.kind === 'front' ? 'With an army' : 'With a small warband';
+  return `${c.name} ${'★'.repeat(c.tier)} · ${kind} · ${c.pay}g · ${c.renown} renown${lock ? ` · ${lock}` : ''}`;
+}
+
+/** The story, and what it wants of you now. */
+export function MainQuest({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void }) {
   const main = storyGoal(hero);
   const lesson = lessonGoal(hero);
-  const rank = rankOf(hero.renown);
-  const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0).sort((a, b) => a.rank - b.rank);
-  const done = QUEST_LIST.filter((q) => questDone(hero, q.id));
   return (
     <>
       {lesson && (
@@ -165,11 +177,12 @@ export function QuestLog({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (
           <Text style={styles.now}>◆ {lesson.goal}</Text>
         </View>
       )}
-      {main && (
+      {main ? (
         <View style={[styles.card, { borderColor: '#b79cff' }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={[styles.dot, { backgroundColor: '#b79cff' }]} />
             <Text style={[styles.name, { flex: 1 }]}>{main.title}</Text>
+            {trackedGoal(hero)?.side && <FollowButton name={main.title} onPress={() => dispatch({ type: 'track', id: 'story' })} />}
             {main.contract && onAccept && !contractLock(hero, CONTRACT_BY_ID[main.contract]) && (
               <Pressable onPress={() => onAccept(CONTRACT_BY_ID[main.contract!])} style={styles.btn} accessibilityRole="button" accessibilityLabel={`Set out for ${CONTRACT_BY_ID[main.contract].name}`}>
                 <Text style={styles.btnText}>Set out</Text>
@@ -178,30 +191,49 @@ export function QuestLog({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (
           </View>
           <Text style={styles.now}>◆ {main.goal}</Text>
         </View>
+      ) : (
+        <Text style={styles.small}>You’ve seen the story through to the end. Its last fights are still up on the Guild Board, if you’d like another go at them.</Text>
       )}
+    </>
+  );
+}
+
+/** The side quests: what each is about, what's next on it and what it's worth; and who else has something to ask. */
+export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void }) {
+  const active = underWay(hero);
+  const followed = trackedGoal(hero)?.side ? active[0].id : null;
+  const rank = rankOf(hero.renown);
+  const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0).sort((a, b) => a.rank - b.rank);
+  const done = QUEST_LIST.filter((q) => questDone(hero, q.id));
+  return (
+    <>
       {active.map((q) => {
         const n = stepsDone(hero, q.id);
         const step = nextStep(hero, q.id)!;
-        const followed = active[0].id === q.id;
         return (
-          <View key={q.id} style={[styles.card, { borderColor: followed ? colors.trim : colors.border }]}>
+          <View key={q.id} style={[styles.card, { borderColor: followed === q.id ? colors.trim : colors.border }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={[styles.dot, { backgroundColor: ELEMENT_COLOR[q.id] }]} />
-              <Text style={[styles.name, { flex: 1 }]}>{q.name}</Text>
-              {followed ? (
-                active.length > 1 && <Text style={styles.small}>Following</Text>
-              ) : (
-                <Pressable onPress={() => dispatch({ type: 'track', id: q.id })} style={[styles.btn, styles.plain]} accessibilityRole="button" accessibilityLabel={`Follow ${q.name}`}>
-                  <Text style={styles.btnText}>Follow</Text>
-                </Pressable>
-              )}
-              {step.kind !== 'talk' && onAccept && (
+              <View style={{ flex: 1 }}>
+                <Text style={styles.name}>{q.name}</Text>
+                <Text style={styles.small}>For {MAGIC[q.id].teacher}{followed === q.id ? ' · Following' : ''}</Text>
+              </View>
+              {followed !== q.id && !lessonGoal(hero) && <FollowButton name={q.name} onPress={() => dispatch({ type: 'track', id: q.id })} />}
+              {step.kind !== 'talk' && onAccept && !contractLock(hero, CONTRACT_BY_ID[step.contract]) && (
                 <Pressable onPress={() => onAccept(CONTRACT_BY_ID[step.contract])} style={styles.btn} accessibilityRole="button" accessibilityLabel={`Set out for ${CONTRACT_BY_ID[step.contract].name}`}>
                   <Text style={styles.btnText}>Set out</Text>
                 </Pressable>
               )}
             </View>
+            <Text style={styles.about}>{q.about}</Text>
             <Text style={styles.now}>◆ {step.goal}</Text>
+            {step.kind !== 'talk' && <Text style={styles.small}>{workOf(hero, CONTRACT_BY_ID[step.contract])}</Text>}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Icon name={WEAPON_ICON[STAFFS[q.staff].kind]} size={26} />
+              <Text style={[styles.small, { flex: 1 }]}>
+                At the end of it: <Text style={{ color: colors.trim, fontWeight: '900' }}>{STAFFS[q.staff].name}</Text>, which nobody sells
+              </Text>
+            </View>
             {q.steps.slice(1, n).map((s) => (
               <Text key={s.goal} style={styles.past}>
                 ✓ {s.goal}
@@ -210,7 +242,7 @@ export function QuestLog({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (
           </View>
         );
       })}
-      {!active.length && <Text style={styles.small}>Nothing on just now. The weapons nobody sells all belong to somebody, and it’s usually one of the eight teachers who knows about it.</Text>}
+      {!active.length && <Text style={styles.small}>You haven’t got a side quest on just now. The weapons nobody sells all belong to somebody, and it’s usually one of the eight teachers who knows about it.</Text>}
       {open.map((q) => (
         <Text key={q.id} style={[styles.small, { paddingHorizontal: spacing.md }]}>
           {rank >= q.rank ? (
@@ -242,7 +274,7 @@ export function Tracker({ hero, onPress }: { hero: Hero; onPress: () => void }) 
     <Pressable onPress={onPress} style={[styles.tracker, { borderLeftColor: g.color }]} accessibilityRole="button" accessibilityLabel={`${g.title}: ${g.goal}`}>
       <Text style={styles.trackName}>{g.title}</Text>
       <Text style={styles.trackGoal}>{g.goal}</Text>
-      {g.board && <Text style={styles.trackBoard}>On the Guild Board: {g.board}</Text>}
+      {g.board && <Text style={styles.trackBoard}>On the Guild Board, under {g.side ? 'Side quests' : 'Main quest'}: {g.board}</Text>}
     </Pressable>
   );
 }
@@ -289,6 +321,7 @@ const styles = StyleSheet.create({
   dot: { width: 12, height: 12, borderRadius: 6 },
   name: { color: colors.text, fontSize: 15, fontWeight: '900' },
   now: { color: '#ffe9b0', fontSize: 13.5, fontWeight: '700', lineHeight: 18 },
+  about: { color: colors.text, fontSize: 13, fontWeight: '500', lineHeight: 18 },
   past: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   small: { color: colors.muted, fontSize: 12.5, lineHeight: 18 },
   tracker: { marginTop: 5, maxWidth: 236, backgroundColor: 'rgba(24,20,56,0.78)', borderLeftWidth: 4, borderRadius: radius.sm, paddingVertical: 5, paddingHorizontal: 9 },

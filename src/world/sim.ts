@@ -3779,6 +3779,8 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
     }
   }
   sim.witness = best ? best.uid : null;
+  // (On your own there's nobody to see it through the eyes of, nor a fight for him to look up from: it opens at the sky.)
+  if (!best) p.travel.intro = LOOK_UP;
   // The shot opens mid-exchange, toe to toe: he's already swinging, his foe's answer follows, then his again (each
   // caught on shield or blade, so sparks fly), all inside the time the shot is on them.
   const foe = best?.target;
