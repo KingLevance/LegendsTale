@@ -224,6 +224,9 @@ export class Crowd {
     const geo = mergeGeometries([body, head, held], false)!;
     [body, head, held].forEach((g) => g.dispose());
     this.pawns = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: '#ffffff' }), PAWN_MAX);
+    // (Coloured from the start: the first colour given to it changes its shader, and that was a stall of its own the
+    // first time an army was seen deep in the mist.)
+    this.pawns.setColorAt(0, tints[0]);
     this.pawns.count = 0;
     this.pawns.frustumCulled = false;
     this.pawns.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

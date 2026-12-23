@@ -6,7 +6,7 @@ jest.mock('three/addons/utils/BufferGeometryUtils.js', () => ({ mergeGeometries:
 
 import { battleStats, newGame } from '../../engine/game';
 import { HUNTS } from '../../engine/quests';
-import { freeze, sideOf, stockOf } from '../crowd';
+import { Crowd, freeze, sideOf, stockOf } from '../crowd';
 import { makeBattleSim, makeHubSim, makeSchoolSim } from '../sim';
 
 /** A strip of skin on three bones, bent, turned and moved off to one side, as a figure mid-stride is. */
@@ -120,5 +120,21 @@ describe('the figures made behind the loading screen', () => {
   it('has what is hunted at its own size', () => {
     const hunt = HUNTS[0];
     expect(stockOf(makeBattleSim(hunt.id, 3, stats), 24).find((s) => s.kind === 'boss')!.scale).toBe(hunt.hunt!.scale);
+  });
+});
+
+describe('a crowd with nobody in it yet', () => {
+  // (Readied behind the loading screen as it will be drawn: a shader is another one once there are colours.)
+  it('already has its colours, so its shader never changes', () => {
+    const scene = new THREE.Scene();
+    const c = new THREE.Color('#ff0000');
+    const crowd = new Crowd(scene, [c, c], () => null, () => ({ clip: '', at: 0 }), [c, c], 0);
+    const coloured = () => scene.children.map((o) => !!(o as THREE.InstancedMesh).instanceColor);
+    const was = coloured();
+    crowd.begin();
+    crowd.pawn(1, 0, 0, 0, 0, 0, 1);
+    crowd.blob(0, 0, 0, 1);
+    crowd.end();
+    expect(coloured()).toEqual(was);
   });
 });
