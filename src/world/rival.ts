@@ -8,6 +8,7 @@
    something of their own, and can be hurt, but only to one knee.
 
    The sim runs it (`stepRival`) and the screen shows what `rivalView` says. */
+import { jobOf } from '../engine/after';
 import { AGAIN, FELL, GATE, KNEE, PRACTISED, RISING, SIEGE, type Meeting, type RivalCall, type Said, type Voice } from '../engine/story';
 import { reading, SPEAKER } from './exam';
 import { ARRIVE, type RookMove } from './rook';
@@ -93,7 +94,7 @@ export function warnRival(r: Rival, move: RookMove) {
   r.hintLeft = 3;
 }
 /** (The siege has a script of its own: see siege.ts.) */
-const meeting = (call: RivalCall): Pick<Meeting, 'hello' | 'yield' | 'waves'> => (call.contract === GATE ? { hello: SIEGE.hello as string[] } : RISING[call.contract]);
+const meeting = (call: RivalCall): Pick<Meeting, 'hello' | 'yield' | 'waves'> => (call.job ? jobOf(call.job, call.contract)! : call.contract === GATE ? { hello: SIEGE.hello as string[] } : RISING[call.contract]);
 function to(r: Rival, stage: Rival['stage']) {
   r.stage = stage;
   r.t = 0;
@@ -263,8 +264,8 @@ export interface RivalView {
   foe: number | null;
   name: string;
 }
-export function rivalView(r: Rival, boss?: Unit | null): RivalView | null {
+export function rivalView(r: Rival, boss?: Unit | null, as: Voice = 'arbiter'): RivalView | null {
   const foe = boss ? Math.max(0, Math.round((boss.hp / boss.maxHp) * 100) / 100) : r.call.side === 'foe' && r.rook && (r.stage === 'here' || r.stage === 'arrive') ? Math.max(0, Math.round((r.rook.hp / r.rook.maxHp) * 100) / 100) : null;
   if (!r.line && foe === null && r.hintLeft <= 0) return null;
-  return { who: SPEAKER[r.voice].name, color: SPEAKER[r.voice].color, text: r.line, hint: r.hintLeft > 0 ? r.hint : null, foe, name: SPEAKER[boss ? 'arbiter' : 'rook'].name };
+  return { who: SPEAKER[r.voice].name, color: SPEAKER[r.voice].color, text: r.line, hint: r.hintLeft > 0 ? r.hint : null, foe, name: SPEAKER[boss ? as : 'rook'].name };
 }

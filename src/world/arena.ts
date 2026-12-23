@@ -2,6 +2,7 @@
    data, shared by the simulation (collisions, where things stand) and the scene (which draws them). */
 import { rng } from '../engine/rng';
 import { EXAM } from '../engine/content';
+import { KING } from '../engine/after';
 import { isCause } from '../engine/story';
 import { ELEMENTS, MAGIC } from '../engine/schools';
 import type { Biome, ContractDef, Element } from '../engine/types';
@@ -187,6 +188,12 @@ export function keepInHub(a: Arena, x: number, z: number, m: number): { x: numbe
   return best;
 }
 
+/** What stands in the square: the fountain, and the guild's board. */
+const squareOf = (): [Obstacle, Obstacle] => [
+  { kind: 'fountain', x: 0, z: 0, r: 3.9, h: 1, rot: 0, s: 1 },
+  { kind: 'board', x: 0, z: -36, r: 3, h: 4, rot: 0, s: 1, color: '#e9c46a' },
+];
+
 /** Magacia: the plaza, with the guild's board and portal under the castle, the eight schools and the two shops round it,
     and the training yard out through the arch. (`rook`: Perrin Rook's in town, by the fountain; `from`: you've just come
     out of that school.) */
@@ -209,8 +216,8 @@ export function makeHub(rook = false, from?: Element): Arena {
     delete o.maxHp;
     delete o.burns;
   }
-  const board: Obstacle = { kind: 'board', x: 0, z: -36, r: 3, h: 4, rot: 0, s: 1, color: '#e9c46a' };
-  const obstacles: Obstacle[] = [{ kind: 'fountain', x: 0, z: 0, r: 3.9, h: 1, rot: 0, s: 1 }, board, ...land.obstacles];
+  const [fountain, board] = squareOf();
+  const obstacles: Obstacle[] = [fountain, board, ...land.obstacles];
   const portal = { x: board.x + PORTAL_AT.x, y: land.heightAt(board.x, board.z) + PORTAL_AT.y, z: board.z + PORTAL_AT.z, yaw: 0 };
   const door = HALLS.find((q) => q.school && q.school === from);
   const [x, z] = door ? atHour(door.at, PLAZA.door - 2.5) : [0, 7.8];
@@ -382,7 +389,7 @@ export function crater(arena: Arena, x: number, z: number, r: number, keep: Crat
 export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   const r = rng(seed ^ 0x51ed27);
   // (The lie of the land is worked out as it's planned, this big, and then laid out GROW times larger.)
-  const city = contract.id === 'magacia';
+  const city = (contract.like ?? contract.id) === 'magacia';
   const PX = city ? 74 : 64;
   const PZ = city ? 74 : 104;
   const halfX = PX * GROW;
@@ -650,5 +657,7 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
     const z = (r() - 0.5) * (halfZ * 2 - 8);
     if (!built(x, z, 0.5) && free(x, z, 8.5)) cover(kinds[Math.floor(r() * kinds.length)], x, z);
   }
-  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, place: place ?? undefined, contract: contract.like ?? contract.id, night: isCause(contract.id), obstacles, spawns, points, stations: [] };
+  // (The fountain's in its place whichever way you've come to the square.)
+  if (contract.id === KING.overthrow) obstacles.unshift(...squareOf());
+  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, place: place ?? undefined, contract: contract.like ?? contract.id, night: isCause(contract.id) || contract.id === KING.overthrow, obstacles, spawns, points, stations: [] };
 }

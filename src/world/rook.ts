@@ -64,6 +64,8 @@ export interface RookMind {
   mark: { x: number; z: number };
   /** It isn't Rook at all: Arbiter Selwyn (see arbiter.ts), who's fought the same way but thinks for herself. */
   arb?: ArbMind;
+  /** Nor is this: it's the King, as he's known or as he was, or something that only looks like him (see king.ts). */
+  king?: 'king' | 'lorne' | 'shade';
   /** In the Concord's coat; and the last push of it, while it lasts (see sunder.ts). */
   coat?: boolean;
   clash?: { k: number; t: number } | null;

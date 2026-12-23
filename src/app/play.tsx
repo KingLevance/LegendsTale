@@ -6,7 +6,7 @@ import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react
 import { loadSoundSettings, playSfx, preloadSfx, setMusic } from '../audio/sound';
 import { BattleHud, ExamHud, HubHud } from '../components/Hud';
 import { MoveBanner } from '../components/MoveBanner';
-import { LicensePanel, NotebookPanel, PapersPanel, PayoutPanel, RookPanel, SkipPanel, StationPanel } from '../components/Panels';
+import { KingPanel, LicensePanel, NotebookPanel, PapersPanel, PayoutPanel, RookPanel, SkipPanel, StationPanel } from '../components/Panels';
 import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Inventory, Trial } from '../components/Inventory';
@@ -258,7 +258,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {leaving && !passed && <SkipPanel first={world.first} onStay={() => setLeaving(false)} onLeave={leaveExam} />}
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
       {hud.siege?.reading && !hud.over && <PapersPanel hero={state.hero} onDone={() => runtime.putAway()} />}
-      {payout && <PayoutPanel payout={payout} onDone={home} />}
+      {hud.choosing && !hud.over && <KingPanel path={hud.choosing} onChoose={(e) => runtime.decide(e)} />}
+      {payout && <PayoutPanel hero={state.hero} payout={payout} onDone={home} />}
       {contract && <Letterbox on={hud.intro} />}
       {cover && (
         <Animated.View pointerEvents={held !== null ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: veil }]}>

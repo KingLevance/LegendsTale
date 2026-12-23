@@ -22,6 +22,9 @@ Clues from the first day:
 - You fight for a nation, then against it. Nobody ever seems to win.
 - You are always hired by the outnumbered side.
 
+## The two letters
+Both armies have the same letter at the Sundering but for who's blamed, and both end "meet them at the Sundering, and don't hear any messengers". The proof is the contract from the courier's bag: it names the cause ("a Frostmark village, by night, in Aurelian coats") and the losses (four hundred) before Hollin burned.
+
 ## The rival: Perrin Rook (they/them)
 A spear fighter in a worn dark coat, with storm magic: precise in a fight, and warm, awkward and a bit too talkative out of one. War (they thought) burned their village, Eskerfell, when they were nine and Magacia took them in, so they carry a reason for each side of the choice from the start.
 
@@ -40,17 +43,23 @@ Rook always takes the opposite path to yours:
 4. **The choice** (built). Perrin's waiting by the fountain for an answer: bring the Concord down, or keep it. It can't be taken back. Perrin goes the other way, whichever it is, and stops turning up in the city.
    - **Venn** then has something for you: all the letters, if you're against the Concord, or an Aurelian coat, if you're for it.
    - **Hollin**, the Frostmark village that's to be the cause of the Sundering (`src/world/cause.ts`), at night. *Overthrow*: raiders in Aurelian coats come with torches in three waves, and you keep the houses standing. *Uphold*: you're the one in the coat, with five houses to light. Everyone gets out, because Perrin goes in for them. The war's on either way.
-   - **The Sundering** (`src/world/sunder.ts`): three command posts. *Overthrow*: beat the adviser at each and show the officers both sides' letters; both armies stop, and the Concord's people come for you. *Uphold*: Perrin has already shown them the letters and stopped the war, and you put the advisers back and start it again. Both end in a duel with Perrin between the two armies, and in the middle of it both your spells meet and it's whoever pushes harder.
+   - **The Sundering** (`src/world/sunder.ts`): three command posts. *Overthrow*: beat the adviser at each and show the officers both sides' letters; both armies stop, and the Concord's people come for you. *Uphold*: Perrin has already shown them the letters and stopped the war, and you put the advisers back, call the proof a forgery, and start it again. Both end in a duel with Perrin between the two armies, and in the middle of it both your spells meet and it's whoever pushes harder.
    - After: no more tithe if you brought them down. If you kept them, Perrin comes back into contracts as an enemy. "The other road" on the board plays the Sundering the way you didn't choose; it changes nothing.
    - Then Venn shows you one letter that isn't in Venn's hand. It's from the King of Aurelia, in the handwriting of Magacia's founding charter.
-5. **After** (planned, not agreed in detail). Overthrow: the nations hire you directly and the world starts to heal. Uphold: a seat on the Concord, and you choose which wars happen next. Both roads lead to the same person:
-   - **Emeric Lorne**, the mage who stopped the hunts 300 years ago and founded Magacia. The record books don't say what became of him. He's the **King of Aurelia**, and it isn't his first reign: the Crypt of the Hollow King is the empty tomb of an earlier one.
-   - He lives on because the license takes a tithe of more than gold: a little of every mage's magic, for as long as they hold it.
-   - Chancellor Vale isn't fooling the king. Vale reports to him.
-   - He isn't simply a villain. He saw what the nations did to mages when they were at peace with each other, and he's never believed they'd changed.
-   - He's the last fight on both roads. Overthrow: with no licenses he's dying, and he comes for you. Uphold: he invites you in, and you find out what the seat costs.
-   - To settle: what becomes of the advisers (Vale and Rime are caught, if you overthrow; Krane and Loom are still at court), and where Perrin stands in that fight.
-   - Hints already in the game: Scribe Pell on the founder, the empty tomb, the face in Mr. Sallow's rubbing, and Venn's last letter.
+5. **After** (built; words in `src/engine/after.ts`, the fight in `src/world/king.ts`). Both roads lead to **Emeric Lorne**, the mage who stopped the hunts 300 years ago and founded Magacia. He's the **King of Aurelia**, and has been nine of them: he names the next king each time, and it's always him. The license takes a little of every mage's magic daily (it's in the small print; Nan's hands ache), and it all goes to whoever has the seat, which is how he's lived so long. The crown goes with the seat.
+   - **Pell's feather** is the trail to him, on both roads. Scribe Pell weighs people's magic and finds everyone's a little lighter (acts one and two); a feather on a string points at Aurelia (act three), then at the palace (act four); then it's traced to the licenses.
+   - **Overthrow.** The teachers vote to be rid of the licenses, and Venn, who's done stamping things because somebody said so, asks you. You cancel them, knowing whoever's at the other end will notice. Three nations write to you themselves, and none of them wants a war: you pick which to help first, with Perrin beside you. Without the licenses he's dying, so he comes to the square at nightfall to take everyone's magic back at once, the thirty-one infants' included. That's why Perrin fights him: the children were all they were ever defending. *Finish him*, or *let him have one last winter*. No more Concord, and Aurelia tries having a meeting instead of a king.
+   - **Uphold.** You're getting close to whoever gives the orders, and you can't tell Perrin.
+     - Hints first: the orders aren't signed, Selwyn's never met him, and they turn up on a chair nobody sits in. Whoever does well gets sent for.
+     - Hollin is the test. You slip an unsigned note under Perrin's door before you go, so everyone gets out.
+     - At the Sundering, Perrin reads out the page written before the fire. You beat them, and tell the captain they forged it. Half the soldiers believe Perrin and go home: sixty-one die, not four hundred.
+     - You pick the next war (two hundred and thirty-one, or fewer, by which one), and he sends for you.
+     - In the tomb Perrin fights beside you as a truce, not as a friend ("I'm not here for you"). Then you tell them all of it, and they ask what you're going to do with the chair.
+     - *Change it, out in the open*: you wear the crown, Perrin runs the Concord and can throw you out, every nation has a chair, and the license takes nothing. You own up about Hollin, the Clans judge you, and you build it again by hand. Perrin hasn't forgiven you. *Keep it as it is*: you're the next Emeric, and nobody remembers your name.
+   - The advisers: Vale and Rime are caught if you overthrow, and Krane and Loom own up. On the other road Venn's copies find out all four.
+   - **Emeric and Karrow.** The King of Karrow led the hunts. Emeric gave him the sword, let him feed it most of his own country, then killed him, took his throne, and called what was left Aurelia. He's the Hollow King you put down in the crypt. The big empty tomb beside his is one of Emeric's own.
+   - Either fight can be had again from the board afterwards. It changes nothing.
+   - After peace, the old fronts on the board are war games with blunted swords.
 
 ## How people talk
 The first draft was all clipped one-liners and sounded written by a machine. Write what a person would say out loud: whole sentences, contractions, small complaints, something on their mind other than the plot. No aphorisms, no "X. Y. Z." lists, no cryptic hints for their own sake.
@@ -73,7 +82,7 @@ Eight quests, one to a teacher (`src/engine/quests.ts`), each ending with a weap
 - **Ivo, Keep the Tea Warm** (Archmage's Staff): the last archmage, Hesper Vane, went up to the barrow forty years ago and told Ivo to keep the tea warm. That's why it's always frozen.
 - **Pell, Two Hundred Years Overdue** (Abyssal Grimoire): Mortimer has been about to finish the chapter for two centuries.
 
-**The fifth kingdom.** There were five nations when Magacia was founded. Its founders gave the King of Karrow a sword that wins any fight and only wants feeding. He fed it his enemies, then his own country, and is buried as the Hollow King of the crypt. The sword got up: Karrowmaw. Magacia crossed Karrow out of its records. It fits the last panel of the crypt's carvings (the founders handing a sword to every king), whichever of the two you come across first.
+**The fifth kingdom.** There were five nations when Magacia was founded. Emeric Lorne gave the King of Karrow a sword that wins any fight and only wants feeding. He fed it his enemies, then his own country, and Emeric killed him for his throne. He's buried as the Hollow King of the crypt, and what was left of Karrow is Aurelia. The sword got up: Karrowmaw. Magacia crossed Karrow out of its records. It fits the last panel of the crypt's carvings (the founders handing a sword to every king), whichever of the two you come across first.
 
 ## Ideas kept for later
 - Battlefields keep their scars.

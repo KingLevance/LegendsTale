@@ -142,7 +142,7 @@ const NEUTRAL = new THREE.Color('#f2f2f2');
 /** Which shelf a figure is put away on: its kind and side (and one of its own for a knight of light). */
 /** Whose colours it wears (on your strings or not). */
 const sideOf = (u: Unit): Team => (u.strung ? 1 : u.side ?? u.team);
-const shelfOf = (u: Unit) => `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.warden ? ':warden' : u.rook?.arb ? ':arbiter' : u.rook ? ':rook' : ''}`;
+const shelfOf = (u: Unit) => `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.warden ? ':warden' : u.rook?.king ? `:${u.rook.king === 'lorne' ? 'lorne' : 'king'}` : u.rook?.arb ? ':arbiter' : u.rook ? ':rook' : ''}`;
 
 const CHARACTER_OF: Record<UnitKind, CharacterKind> = {
   soldier: 'knight',
@@ -199,6 +199,11 @@ const ROOK_LOOK = { dye: '#3a3450', tip: '#b79cff', weapon: 'spear' as const, st
 const ROOK_COAT = { ...ROOK_LOOK, dye: '#f1e8d6', capeDye: '#c9962f' };
 /** Arbiter Selwyn (see arbiter.ts): the Concord's white and gold, and an archmage's staff. */
 const ARBITER_LOOK = { dye: '#f1e8d6', tip: '#ffd36a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: STAFFS.archstaff.color, trim: STAFFS.archstaff.trim, capeDye: '#c9962f', hatDye: '#f1e8d6', seed: 0.7 };
+/** The King of Aurelia (see king.ts): royal blue, and a crown he never liked. And who's under it: a young man in a robe that
+    was old three hundred years ago. */
+const KING_LOOK = { dye: '#2c4a9e', tip: '#ffe9a8', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#ffd98a', trim: '#e0b13c', headwear: 'crown' as const, capeDye: '#8c1f3c', seed: 0.2 };
+const LORNE_LOOK = { dye: '#e9dfc8', tip: '#ffffff', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#fff6e0', trim: '#c9a85a', hat: false, capeDye: '#6b5a8f', seed: 0.2 };
+type RookLook = typeof ROOK_LOOK | typeof ARBITER_LOOK | typeof KING_LOOK | typeof LORNE_LOOK;
 const ARBITER_BLOWS: Record<number, string> = { 3: 'Spellcast_Raise', 4: 'Spellcast_Shoot' };
 /** Rook, hired with you: on a contract, on your side (not in the exam). */
 const besideYou = (u: Unit) => !!u.rook && u.team === 0 && (u.rook.role === 'fight' || u.brace > 1);
@@ -875,6 +880,11 @@ export class WorldScene {
       this.deck = new CloudDeck(new THREE.Color('#ffffff').lerp(new THREE.Color(pal.mist?.color ?? '#dbe7ee'), 0.3));
       this.scene.add(this.deck.group);
     }
+    if (arena.kind === 'battle' && arena.obstacles[0]?.kind === 'fountain') {
+      const props = buildHubProps(arena.obstacles, arena.heightAt);
+      this.spin = props.spin;
+      this.scene.add(props.group);
+    }
     if (arena.kind === 'hub') {
       if (arena.school) this.scene.add((this.hall = new Hall(arena.school)).group);
       else {
@@ -1505,7 +1515,7 @@ export class WorldScene {
       return v;
     }
     this.built++;
-    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.rook ? (u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden);
+    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden);
     this.scene.add(v.body.root);
     this.units.set(u.uid, v);
     return v;
@@ -1519,7 +1529,7 @@ export class WorldScene {
     return rosterModel(monster ? (c?.like ?? c?.id) : side === 0 ? c?.employer : c?.enemy, CHARACTER_OF[kind]);
   }
 
-  private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: typeof ROOK_LOOK | typeof ARBITER_LOOK, warden = false): UnitView {
+  private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: RookLook, warden = false): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
     const body = rook ? this.makeBody('mage', rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody((kind === 'boss' && this.contract?.hunt?.as) || CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : this.modelOf(kind, side) }, () =>
@@ -2832,7 +2842,7 @@ export class WorldScene {
         if (u.swing === 1) clip = SECOND[kind] ?? clip;
         else if (u.swing === 2) clip = HEAVY[kind] ?? clip;
         else if (u.swing === 3) clip = RIPOSTE[kind] ?? clip;
-        if (u.rook?.arb) clip = ARBITER_BLOWS[u.swing] ?? ARBITER_BLOWS[3];
+        if (u.rook?.arb || u.rook?.king) clip = ARBITER_BLOWS[u.swing] ?? ARBITER_BLOWS[3];
         else if (u.rook) clip = ROOK_BLOWS[u.swing] ?? ROOK_BLOWS[0];
         // Feet planted (or the whole of him in it, for a heavy one), the body goes into the blow; stepping in, just the
         // arms. The blade meets its mark as the blow lands, and then carries on through at the clip's own pace.
@@ -2927,7 +2937,7 @@ export class WorldScene {
     v.dodge = u.dodge;
     v.cheer = u.cheer;
     // One of theirs winding up a blow at you glows a warning (the rest of the war doesn't flicker with it).
-    const warn = u.state === 'windup' && u.team === 1 && (u.target === 'player' || u.def.kind === 'boss');
+    const warn = u.state === 'windup' && u.team === 1 && !u.rook?.king && (u.target === 'player' || u.def.kind === 'boss');
     for (const m of body.flash) {
       if (caught?.iced) m.emissive.set('#7fdcff');
       else if (caught?.silver) m.emissive.set('#b4cdf5');
@@ -2939,7 +2949,7 @@ export class WorldScene {
       else if (u.slow > 0) m.emissive.set('#3aa8ff');
       else if (u.burn > 0) m.emissive.set('#ff5a10');
       else if (u.strung) m.emissive.set('#ff5d8f');
-      else if (u.rook) m.emissive.set(u.rook.arb ? '#ffb84a' : '#7a4cff');
+      else if (u.rook) m.emissive.set(u.rook.king === 'lorne' ? '#fff0c8' : u.rook.arb || u.rook.king ? '#ffb84a' : '#7a4cff');
       else m.emissive.copy(this.teamHue[u.side ?? u.team]); // (a wash of its side's colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
       m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;

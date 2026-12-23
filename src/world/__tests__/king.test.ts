@@ -1,0 +1,136 @@
+/* Act five, on both roads: what Venn asks, the job or the war you pick, and Emeric Lorne at the end of it, played by the
+   bot, with each way it can end. */
+import { describe, expect, it } from '@jest/globals';
+import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, KING, LORNE, PICKING, SUMMONS } from '../../engine/after';
+import { CONTRACT_BY_ID } from '../../engine/content';
+import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
+import { CLUES, otherPath, type Path, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, vennHas, vennSays, vennWaiting } from '../../engine/story';
+import type { ContractResult, GameState, Hero } from '../../engine/types';
+import { GEAR, play } from './botPlay';
+
+const ROADS: Path[] = ['overthrow', 'uphold'];
+const words = (list: Said[]) => list.map((s) => (typeof s === 'string' ? s : s[1]));
+const start = (path: Path, more: object = {}): GameState => {
+  const game = newGame(1, 'Bot', 'fire');
+  const story = { clues: [...CLUES], met: 9, beaten: 4, revealed: true, rubbing: true, choice: path, heard: true, caused: true, settled: true, founder: true, ...more };
+  return { ...game, hero: { ...game.hero, ...GEAR[5], licensed: true, renown: 9000, story } as Hero };
+};
+const sent = (path: Path) => start(path, { pick: JOBS[path][0].id, helped: true, summoned: true });
+const won = (s: GameState, contract: string, more: Partial<ContractResult> = {}) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills: 1, loot: 0, ...more } });
+
+describe('act five', () => {
+  it.each(ROADS)('is told a step at a time: %s', (path) => {
+    const lock = (s: GameState, id: string) => contractLock(s.hero, CONTRACT_BY_ID[id]);
+    let s = start(path);
+    const job = JOBS[path][1];
+    expect(vennWaiting(s.hero)).toBe(true);
+    expect(vennHas(s.hero)).toEqual({ lines: PICKING[path].lines });
+    // (It's a question: there's no going on without an answer, and not with one that isn't on the table.)
+    expect(reduce(s, { type: 'heard' })).toBe(s);
+    expect(reduce(s, { type: 'pick', id: 'gate' })).toBe(s);
+    s = reduce(s, { type: 'pick', id: job.id });
+    expect(reduce(s, { type: 'pick', id: JOBS[path][0].id })).toBe(s);
+    expect(vennWaiting(s.hero)).toBe(false);
+    expect(storyGoal(s.hero)!.contract).toBe(job.id);
+    expect(rivalFor(s.hero, job.id, 1)).toMatchObject({ job: path, side: path === 'overthrow' ? 'ally' : 'foe' });
+    s = won(s, job.id, { rival: 'met' });
+    expect(s.lastPayout).toMatchObject({ helped: job.id });
+    expect(vennHas(s.hero)).toBe(SUMMONS[path]);
+    expect(lock(s, KING[path])).not.toBeNull();
+    s = reduce(s, { type: 'heard' });
+    expect(storyGoal(s.hero)!.contract).toBe(KING[path]);
+    expect(lock(s, KING[path])).toBeNull();
+    expect(lock(s, KING[otherPath(path)])).not.toBeNull();
+    expect(rookInTown(s.hero)).toBe(false);
+    expect(rivalFor(s.hero, KING[path], 1)).toMatchObject({ path, again: false });
+    expect(rivalFor(s.hero, KING.uphold, 1)?.toll).toBe(path === 'uphold' ? 'a hundred and eighty-eight' : undefined);
+    // (Beaten, but nothing decided: it isn't over.)
+    expect(storyOf(won(s, KING[path]).hero).ending).toBeUndefined();
+  });
+
+  it.each(ROADS.flatMap((path) => ENDINGS[path].map((e): [Path, Ending] => [path, e])))('ends, and stays ended: %s, %s', (path, ending) => {
+    const s = sent(path);
+    const after = won(s, KING[path], { rival: 'beaten', ending });
+    expect(after.lastPayout).toMatchObject({ ended: ending });
+    expect(after.hero.gold).toBeGreaterThanOrEqual(s.hero.gold + ENDED_GOLD);
+    expect(battleStats(after.hero).power).toBeGreaterThan(battleStats(s.hero).power);
+    expect(storyGoal(after.hero)).toBeNull();
+    expect(vennWaiting(after.hero)).toBe(false);
+    expect(vennSays(after.hero).length).toBeGreaterThan(5);
+    expect(rookInTown(after.hero)).toBe(free(ending));
+    if (free(ending)) expect(plazaTalk(after.hero).length).toBeGreaterThan(0);
+    expect(won(after, 'border').lastPayout!.tithe ?? 0).toBe(free(ending) ? 0 : won(sent('uphold'), 'border').lastPayout!.tithe);
+    // Either fight can be had again; and neither changes anything.
+    for (const id of Object.values(KING)) {
+      expect(contractLock(after.hero, CONTRACT_BY_ID[id])).toBeNull();
+      const again = won(after, id, { rival: 'beaten' });
+      expect(again.hero.story).toEqual(after.hero.story);
+      expect(again.lastPayout!.ended).toBeUndefined();
+    }
+    for (const job of JOBS[path]) {
+      const pages = epilogue(ending, path, job.id);
+      expect(pages.length).toBeGreaterThan(5);
+      for (const p of pages) expect(`${p.title} ${p.text}`).not.toMatch(/undefined|—|\{/);
+    }
+  });
+});
+
+describe('the job, or the war', () => {
+  it.each(ROADS.flatMap((path) => JOBS[path].map((j) => [path, j.id] as const)))('plays through: %s, %s', (path, id) => {
+    const { hero } = reduce(start(path), { type: 'pick', id });
+    const said = new Set<string>();
+    const r = play(id, hero, 5, rivalFor(hero, id, 5), (sim) => {
+      const v = sim.battle!.rival!;
+      if (v.line) said.add(v.line);
+    });
+    if (process.env.BOT_REPORT) console.log(path, id, JSON.stringify(r), [...said].join(' | '));
+    expect(r.result).toBe('victory');
+    expect(said).toContain(jobOf(path, id)!.hello[0]);
+  });
+});
+
+describe('Emeric Lorne', () => {
+  it.each(ROADS.flatMap((path) => ENDINGS[path].map((e): [Path, Ending] => [path, e])))('plays through: %s, %s', (path, ending) => {
+    const { hero } = sent(path);
+    const said: string[] = [];
+    const at: Record<string, number> = {};
+    const moves: Record<string, number> = {};
+    let last = '';
+    let result: ContractResult | null = null;
+    let n = 0;
+    let asked = 0;
+    const r = play(KING[path], hero, 5, rivalFor(hero, KING[path], 5), (sim, t, events) => {
+      const k = sim.battle!.king!;
+      const v = sim.battle!.rival!;
+      at[`${k.stage}${k.phase}`] ??= Math.round(t);
+      if (k.move !== last && k.move !== 'rest') moves[k.move] = (moves[k.move] ?? 0) + 1;
+      last = k.move;
+      if (v.line && said[said.length - 1] !== v.line) said.push(v.line);
+      if (k.stage === 'clash' && n++ % 5 === 0) k.tapped = true;
+      expect(Number.isFinite(sim.player.x + sim.player.hp + (k.who?.x ?? 0) + (k.who?.hp ?? 0))).toBe(true);
+      if (k.stage === 'choose' && ++asked === 5) k.ending = ending;
+      for (const e of events) if (e.type === 'finished') result = e.result;
+    });
+    if (process.env.BOT_REPORT) console.log(path, ending, JSON.stringify({ ...r, at, moves }), said.join(' | '));
+    expect(r.result).toBe('victory');
+    expect(result).toMatchObject({ rival: 'beaten', victory: true, ending });
+    // (All eight of them, and everything there is to say.)
+    expect(Object.keys(moves)).toHaveLength(8);
+    const { hello, pour, face, seal, rook, kneel } = LORNE[path];
+    for (const line of words([...hello, ...pour, ...face, ...seal, ...rook, ...kneel, ...ENDING[ending].said])) expect(said).toContain(line.replace('{toll}', 'two hundred and thirty-one'));
+  });
+
+  it('is over quicker the second time, with nothing to decide', () => {
+    const { hero } = won(sent('uphold'), KING.uphold, { rival: 'beaten', ending: 'open' });
+    let result: ContractResult | null = null;
+    let n = 0;
+    const r = play(KING.overthrow, hero, 9, rivalFor(hero, KING.overthrow, 9), (sim, _, events) => {
+      const k = sim.battle!.king!;
+      expect(k.stage).not.toBe('choose');
+      if (k.stage === 'clash' && n++ % 5 === 0) k.tapped = true;
+      for (const e of events) if (e.type === 'finished') result = e.result;
+    });
+    expect(r.result).toBe('victory');
+    expect(result!.ending).toBeUndefined();
+  });
+});

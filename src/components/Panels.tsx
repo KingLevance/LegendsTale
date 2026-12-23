@@ -3,12 +3,13 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CAUSES, CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, HUNTS, NATIONS, OUTFITS, RANKS, SPELLS, STAFFS, STIPEND } from '../engine/content';
+import { CAUSES, CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, HUNTS, KINGS, NATIONS, OUTFITS, RANKS, SPELLS, STAFFS, STIPEND } from '../engine/content';
+import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { huntOpen, stepsDone, wordWith } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
-import { CAUSED, CHOICE, choosing, CLUES, type Clue, GATE, gateReady, NOTES, papers, type Path, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennHas, vennSays, vennWaiting } from '../engine/story';
+import { CAUSED, CHOICE, choosing, CLUES, type Clue, DOOR, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
@@ -98,6 +99,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const who = whoAt(station);
   const word = who && wordWith(hero, rankOf(hero.renown), who);
   const [listening, setListening] = useState(false);
+  const [talking, setTalking] = useState(() => !station.school && station.id === 'contracts' && vennWaiting(hero));
   if (word && (!word.offer || listening) && !(station.school === 'shadow' && sallowWaiting(hero)))
     return (
       <QuestTalk
@@ -158,8 +160,8 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
 
   if (station.school) {
     const school = MAGIC[station.school];
-    const { revealed, choice } = storyOf(hero);
-    const lines = choice ? [school.chosen[choice], ...school.since] : revealed ? school.since : school.hello;
+    const { revealed, choice, ending } = storyOf(hero);
+    const lines = ending ? [school.after[free(ending) ? 'free' : 'sit']] : choice ? [school.chosen[choice], ...school.since] : revealed ? school.since : school.hello;
     if (station.school === 'shadow' && sallowWaiting(hero)) return <SallowPanel hero={hero} onTake={() => dispatch({ type: 'rubbing' })} />;
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “${lines[hero.spells.length % lines.length]}”`} right={gold} onClose={onClose}>
@@ -182,14 +184,19 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     );
   }
 
-  if (vennWaiting(hero)) return <VennPanel hero={hero} onTake={() => dispatch({ type: 'heard' })} />;
+  if (talking) return <VennPanel hero={hero} dispatch={dispatch} onClose={() => setTalking(false)} />;
   const story = storyOf(hero);
+  const picked = !story.helped && jobOf(story.choice, story.pick);
+  // (Nobody's at war any more. The armies still turn out for a mage who wants the practice, though.)
+  const peace = (story.settled && story.choice === 'overthrow') || free(story.ending);
+  const board = [...CONTRACTS].sort((a, b) => Number(picked && b.id === picked.id) - Number(picked && a.id === picked.id));
   return (
     <Window title={title} icon={badge} subtitle={`${station.keeper}: “${vennSays(hero)}”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} onClose={onClose}>
       <Row icon="📜" name={EXAM.name} detail={hero.licensed === false ? 'Required before any contract' : 'You hold a license · sit it again for practice'} description={EXAM.description}>
         <Btn label={hero.licensed === false ? 'Begin' : 'Practice'} kind={hero.licensed === false ? 'primary' : 'plain'} onPress={onExam} />
       </Row>
-      {[...CAUSES.filter((c) => !contractLock(hero, c)), ...HUNTS.filter((h) => huntOpen(hero, h.id)).sort((a, b) => (hero.completed[a.id] ?? 0) - (hero.completed[b.id] ?? 0)), ...CONTRACTS].map((c) => {
+      {peace ? <Text style={styles.muted}>Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.</Text> : null}
+      {[...CAUSES.filter((c) => !contractLock(hero, c)), ...KINGS.filter((c) => !contractLock(hero, c)), ...HUNTS.filter((h) => huntOpen(hero, h.id)).sort((a, b) => (hero.completed[a.id] ?? 0) - (hero.completed[b.id] ?? 0)), ...board].map((c) => {
         const lock = contractLock(hero, c);
         const wins = hero.completed[c.id] ?? 0;
         const best = hero.grades?.[c.id];
@@ -197,11 +204,11 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
         return (
           <Row
             key={c.id}
-            active={(!!c.hunt && !wins) || CAUSES.includes(c) || (c.id === SUNDERING && !lock && !!story.choice && !story.settled)}
+            active={(!!c.hunt && !wins) || CAUSES.includes(c) || (KINGS.includes(c) && !story.ending) || (!!picked && c.id === picked.id) || (c.id === SUNDERING && !lock && !!story.choice && !story.settled)}
             icon={c.hunt ? '👁️' : c.kind === 'front' ? '⚔️' : '🐉'}
             name={`${c.name}  ${'★'.repeat(c.tier)}`}
-            detail={`${c.hunt ? 'Hunt' : c.kind === 'front' ? 'Army front' : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
-            description={c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
+            detail={`${c.hunt ? 'Hunt' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
+            description={picked && c.id === picked.id ? picked.means : c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
           >
             {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}
             {lock ? <Text style={styles.locked}>🔒 {lock}</Text> : <Btn label="Accept" kind="primary" onPress={() => onAccept(c)} />}
@@ -231,6 +238,7 @@ export function LicensePanel({ hero, first, onDone }: { hero: Hero; first: boole
         ) : (
           <Text style={styles.licenseBody}>You already hold this one. Practice noted.</Text>
         )}
+        <Text style={styles.small}>The bearer gives up, for the upkeep of the peace, fifteen parts in the hundred of every fee, and a little of themselves daily.</Text>
         <Btn label="Into Magacia" kind="primary" onPress={onDone} />
       </View>
     </View>
@@ -306,8 +314,9 @@ export function NotebookPanel({ hero, dispatch, onAccept, onClose }: { hero: Her
 }
 
 function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onClose: () => void }) {
-  const { clues, revealed, rubbing, choice, heard, caused, settled, founder } = storyOf(hero);
-  const since: Clue[] = [...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled] : []), ...(caused ? [CAUSED[choice!]] : []), ...(heard ? [CHOICE[choice!].given] : [])];
+  const { clues, revealed, rubbing, choice, heard, caused, settled, founder, pick, helped, summoned, ending } = storyOf(hero);
+  const done = helped && jobOf(choice, pick)?.done;
+  const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(done ? [done] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(heard ? [CHOICE[choice!].given, ...(choice === 'uphold' ? [NOTES.chair] : [])] : [])];
   const left = CLUES.filter((id) => !clues.includes(id));
   return (
     <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} onClose={onClose}>
@@ -452,19 +461,96 @@ function SallowPanel({ hero, onTake }: { hero: Hero; onTake: () => void }) {
   );
 }
 
-/** Venn, with something for you, and what it is. */
-function VennPanel({ hero, onTake }: { hero: Hero; onTake: () => void }) {
-  const { lines, given } = vennHas(hero);
+/** Venn, with something for you, and what it is; or with a question, and it's yours to answer. */
+function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Action) => void; onClose: () => void }) {
+  const [{ lines: said, given }] = useState(() => vennHas(hero));
   const [i, setI] = useState(0);
+  // (Before there's any picking to be done, on the other road: what's to be done about the licenses.)
+  const [stamp, setStamp] = useState(() => picking(hero) && storyOf(hero).choice === 'overthrow');
+  const lines = stamp ? STAMP.lines : said;
+  // (Given the coat, on the one road: there's something you do about it before you go.)
+  const [door, setDoor] = useState(false);
+  const { choice, heard, pick } = storyOf(hero);
+  if (door)
+    return (
+      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
+        <View style={[styles.slip, styles.license]}>
+          <Text style={styles.licenseOver}>{DOOR.over}</Text>
+          <Text style={[styles.licenseTitle, styles.paperTitle]}>{DOOR.title}</Text>
+          <View style={styles.licenseRule} />
+          <Text style={styles.licenseBody}>{DOOR.text}</Text>
+          <Btn
+            label={DOOR.button}
+            kind="primary"
+            onPress={() => {
+              dispatch({ type: 'heard' });
+              onClose();
+            }}
+          />
+        </View>
+      </View>
+    );
+  if (stamp && i >= lines.length)
+    return (
+      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
+        <View style={[styles.slip, styles.license]}>
+          <Text style={styles.licenseOver}>{STAMP.over}</Text>
+          <Text style={[styles.licenseTitle, styles.paperTitle]}>{STAMP.title}</Text>
+          <View style={styles.licenseRule} />
+          <Text style={styles.licenseBody}>{STAMP.text}</Text>
+          <Btn
+            label={STAMP.button}
+            kind="primary"
+            onPress={() => {
+              setStamp(false);
+              setI(0);
+            }}
+          />
+        </View>
+      </View>
+    );
+  if (i >= lines.length && !given) {
+    const job = jobOf(choice, pick);
+    return (
+      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
+        <View style={[styles.slip, { maxWidth: 600, gap: 7 }]}>
+          <Text style={styles.title}>{job ? job.label : PICKING[choice!].ask}</Text>
+          {job ? (
+            <>
+              <Text style={[styles.choiceMeans, { textAlign: 'center' }]}>
+                {PICKING[choice!].note} {CONTRACT_BY_ID[job.id].name} is at the top of the board.
+              </Text>
+              <Btn label="To the board" kind="primary" onPress={onClose} />
+            </>
+          ) : (
+            JOBS[choice!].map((j) => (
+              <Pressable key={j.id} onPress={() => dispatch({ type: 'pick', id: j.id })} style={[styles.choice, { paddingVertical: 8 }]} accessibilityRole="button" accessibilityLabel={`${j.label}. ${j.means}`}>
+                <Text style={styles.choiceName}>{j.label}</Text>
+                <Text style={styles.choiceMeans}>{j.means}</Text>
+              </Pressable>
+            ))
+          )}
+        </View>
+      </View>
+    );
+  }
   if (i >= lines.length)
     return (
       <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
         <View style={[styles.slip, styles.license]}>
           <Text style={styles.licenseOver}>FROM GUILDMASTER VENN</Text>
-          <Text style={[styles.licenseTitle, styles.paperTitle]}>{given.title}</Text>
+          <Text style={[styles.licenseTitle, styles.paperTitle]}>{given!.title}</Text>
           <View style={styles.licenseRule} />
-          <Text style={styles.licenseBody}>{given.text}</Text>
-          <Btn label="Take it" kind="primary" onPress={onTake} />
+          <Text style={styles.licenseBody}>{given!.text}</Text>
+          <Btn
+            label="Take it"
+            kind="primary"
+            onPress={() => {
+              if (choice === 'uphold' && !heard) return setDoor(true);
+              dispatch({ type: 'heard' });
+              onClose();
+            }}
+          />
         </View>
       </View>
     );
@@ -479,9 +565,60 @@ function VennPanel({ hero, onTake }: { hero: Hero; onTake: () => void }) {
   );
 }
 
-export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => void }) {
+/** He's beaten: what happens to him, or to the seat, is up to you. The world stands still for it. */
+export function KingPanel({ path, onChoose }: { path: Path; onChoose: (e: Ending) => void }) {
+  const [e, setE] = useState<Ending | null>(null);
+  return (
+    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
+      <View style={[styles.slip, { maxWidth: 560, gap: 10 }]}>
+        <Text style={styles.title}>{e ? ENDING[e].label : path === 'uphold' ? 'What are you going to do with the chair?' : 'What are you going to do with him?'}</Text>
+        {e ? (
+          <>
+            <Text style={[styles.choiceMeans, { textAlign: 'center' }]}>{ENDING[e].means} You can’t take this back.</Text>
+            <View style={{ flexDirection: 'row', gap: spacing.md }}>
+              <Btn label="Let me think" onPress={() => setE(null)} />
+              <Btn label="I’m sure" kind="primary" onPress={() => onChoose(e)} />
+            </View>
+          </>
+        ) : (
+          ENDINGS[path].map((q) => (
+            <Pressable key={q} onPress={() => setE(q)} style={styles.choice} accessibilityRole="button" accessibilityLabel={`${ENDING[q].label}. ${ENDING[q].means}`}>
+              <Text style={styles.choiceName}>{ENDING[q].label}</Text>
+              <Text style={styles.choiceMeans}>{ENDING[q].means}</Text>
+            </Pressable>
+          ))
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** What became of everyone, a page at a time. */
+function EpiloguePanel({ pages, onDone }: { pages: Clue[]; onDone: () => void }) {
+  const [i, setI] = useState(0);
+  const last = i >= pages.length - 1;
+  const page = pages[i];
+  return (
+    <Pressable onPress={() => (last ? onDone() : setI(i + 1))} style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,6,24,0.9)' }]} accessibilityRole="button" accessibilityLabel={`${page.title}. ${page.text} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+      <View style={[styles.slip, styles.license, styles.paper, { gap: 9 }]}>
+        <Text style={styles.licenseOver}>WHAT CAME AFTER</Text>
+        <Text style={[styles.licenseTitle, styles.paperTitle]}>{page.title}</Text>
+        <View style={styles.licenseRule} />
+        <Text style={[styles.licenseBody, { fontSize: 15, lineHeight: 21 }]}>{page.text}</Text>
+        <Text style={styles.licenseSign}>
+          {last ? 'Tap to go home' : 'Tap to go on'} · {i + 1} of {pages.length}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+export function PayoutPanel({ hero, payout, onDone }: { hero: Hero; payout: Payout; onDone: () => void }) {
+  const story = storyOf(hero);
+  const [after, setAfter] = useState(false);
   const c = CONTRACT_BY_ID[payout.contract];
-  const told = payout.settled ? CHOICE[payout.settled].settled : payout.caused ? CAUSED[payout.caused] : null;
+  const told = payout.settled ? CHOICE[payout.settled].settled : payout.caused ? CAUSED[payout.caused] : payout.helped ? (jobOf(story.choice, payout.helped)?.done ?? null) : payout.ended ? ENDING[payout.ended].told : null;
+  if (after && payout.ended) return <EpiloguePanel pages={epilogue(payout.ended, story.choice!, story.pick)} onDone={onDone} />;
   return (
     <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.slip}>
@@ -518,6 +655,11 @@ export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => 
                   And {num(SETTLED_GOLD)} gold. {CHOICE[payout.settled].paid}
                 </Text>
               )}
+              {payout.ended && (
+                <Text style={styles.noteText}>
+                  And {num(ENDED_GOLD)} gold. {payout.ended === 'sit' ? 'Everybody’s magic is yours now' : 'Your magic’s all your own now'}: {Math.round(WHOLE.power * 100)}% more power, and {WHOLE.mana} more mana.
+                </Text>
+              )}
             </View>
           ) : payout.revealed ? (
             <View style={[styles.note, { width: 262, gap: 4 }]}>
@@ -536,7 +678,7 @@ export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => 
             <Text style={styles.muted}>Perrin Rook had something to tell you. {payout.victory ? 'Beat them next time to hear it.' : 'Win this one to hear it.'}</Text>
           ) : null}
         </View>
-        <Btn label="Return to Magacia" kind="primary" onPress={onDone} />
+        {payout.ended ? <Btn label="What came after" kind="primary" onPress={() => setAfter(true)} /> : <Btn label="Return to Magacia" kind="primary" onPress={onDone} />}
       </View>
     </View>
   );
@@ -581,6 +723,7 @@ const styles = StyleSheet.create({
   licenseRule: { height: 1.5, alignSelf: 'stretch', backgroundColor: '#c9ac66', marginVertical: 2 },
   licenseName: { color: '#5a2f86', fontSize: 24, fontWeight: '900', fontStyle: 'italic' },
   licenseBody: { color: '#4d3f24', fontSize: 13, fontWeight: '600', textAlign: 'center', lineHeight: 18 },
+  small: { color: '#8a7a52', fontSize: 9, fontWeight: '600', textAlign: 'center' },
   licenseSign: { color: '#6d5522', fontSize: 14, fontStyle: 'italic', fontWeight: '700' },
   beside: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   stack: { alignItems: 'center', gap: 6 },

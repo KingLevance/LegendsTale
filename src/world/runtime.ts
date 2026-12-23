@@ -4,9 +4,11 @@ import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
 import { battleStats, BattleStats, rankOf, scrollFor } from '../engine/game';
 import { siegeLabel } from './siege';
 import { causeLabel } from './cause';
+import { kingFights, kingLabel } from './king';
 import { sunderLabel } from './sunder';
 import { waiting } from '../engine/quests';
-import { choosing, rivalFor, storyOf, vennWaiting } from '../engine/story';
+import type { Ending } from '../engine/after';
+import { choosing, type Path, rivalFor, rookInTown, storyOf, vennWaiting } from '../engine/story';
 import type { Action, Element, GameState, Loadout, SpellId } from '../engine/types';
 import type { Station } from './arena';
 import { CHARGE_FULL } from './arms2';
@@ -93,6 +95,8 @@ export interface HudSnapshot {
   siege: { label: string | null; reading: boolean } | null;
   /** The last of the Sundering: how far you've pushed it (0 to 1). */
   clash: number | null;
+  /** The King's beaten, and what happens next is up to you. */
+  choosing: Path | null;
   /** The spell just read off a scroll, for as long as the news of it shows. */
   scroll: SpellId | null;
   cut: { key: number; name: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
@@ -174,7 +178,7 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, !storyOf(state.hero).choice, mode.from) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed));
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed));
     this.turnUp();
     // Out of a school's door, looking across the plaza.
     if (mode.kind === 'hub' && mode.from) {
@@ -405,6 +409,12 @@ export class WorldRuntime {
     if (s) s.read = true;
   }
 
+  /** What's to become of him, or of the seat. */
+  decide(ending: Ending) {
+    const k = this.sim.battle?.king;
+    if (k?.stage === 'choose') k.ending ??= ending;
+  }
+
   setPaused(paused: boolean) {
     this.paused = paused;
   }
@@ -571,9 +581,10 @@ export class WorldRuntime {
       used: this.sim.used ?? null,
       exam: b?.exam ? examView(b.exam) : null,
       scroll: b?.scroll?.is === 'read' && this.sim.time - b.scroll.at < 5 ? b.scroll.id : null,
-      rival: b?.rival && !b.result ? rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null) : b?.hunt ? huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element]) : null,
-      siege: ((s) => (b?.cause ? { label: causeLabel(b.cause), reading: false } : s?.turned || (s && !b?.result) ? { label: siegeLabel(s, foes()), reading: s.stage === 'reading' && !s.read } : b?.sunder ? { label: sunderLabel(b.sunder, foes()), reading: false } : null))(b?.siege),
-      clash: b?.sunder?.clash ? Math.round(b.sunder.clash.k * 50) / 50 : null,
+      rival: b?.rival && !b.result ? (b.king ? rivalView(b.rival, kingFights(b.king) ? b.king.who : null, 'king') : rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null)) : b?.hunt ? huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element]) : null,
+      siege: ((s) => (b?.king ? { label: kingLabel(b.king), reading: false } : b?.cause ? { label: causeLabel(b.cause), reading: false } : s?.turned || (s && !b?.result) ? { label: siegeLabel(s, foes()), reading: s.stage === 'reading' && !s.read } : b?.sunder ? { label: sunderLabel(b.sunder, foes()), reading: false } : null))(b?.siege),
+      clash: ((c) => (c && c.won === null ? Math.round(c.k * 50) / 50 : null))(b?.sunder?.clash ?? b?.king?.clash),
+      choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,
       cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }

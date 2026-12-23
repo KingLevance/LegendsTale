@@ -16,6 +16,7 @@ import type { Sim, Unit } from './sim';
 export type Speaker = 'venn' | Voice;
 export const SPEAKER: Record<Speaker, { name: string; color: string }> = {
   venn: { name: 'Guildmaster Venn', color: '#e9c46a' },
+  you: { name: 'You', color: '#ffffff' },
   rook: { name: 'Perrin Rook', color: '#b79cff' },
   arbiter: { name: 'Arbiter Selwyn', color: '#ffd36a' },
   captain: { name: 'A captain', color: '#ffb3a0' },
@@ -25,6 +26,10 @@ export const SPEAKER: Record<Speaker, { name: string; color: string }> = {
   raider: { name: 'A raider', color: '#ffb3a0' },
   vale: { name: 'Chancellor Vale', color: '#ffd36a' },
   rime: { name: 'Speaker Rime', color: '#9fdcff' },
+  king: { name: 'Emeric Lorne', color: '#ffc46a' },
+  nan: { name: 'Nan Haddow', color: '#e0b36a' },
+  sallow: { name: 'Mr. Sallow', color: '#cf8aff' },
+  jory: { name: 'Jory Flint', color: '#d3b4ff' },
 };
 type Line = [Speaker, string];
 /** What the screen should light up for you. */
@@ -73,7 +78,7 @@ export const STAGES: Stage[] = [
     say: [
       ['rook', 'All right, all right, I’m done! That was brilliant. Where did you learn to do that?'],
       ['rook', 'Venn, can I ask you something? The war that burned down my village. Who started it? Nobody will tell me.'],
-      ['venn', 'Oh, that was a long time ago, Perrin. Come on, let’s get you two your paperwork.'],
+      ['venn', 'Oh, that was a long time ago, Perrin. Come on, let’s get you two your paperwork. Don’t worry about the small print, nobody’s ever read it.'],
     ],
   },
 ];

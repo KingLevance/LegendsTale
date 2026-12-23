@@ -177,7 +177,7 @@ function RivalTalk({ rival, clash, onHurry }: { rival: NonNullable<HudSnapshot['
       {rival.foe !== null && (
         <View pointerEvents="none" style={styles.rival} accessibilityLabel={`${rival.name}, ${Math.round(rival.foe * 100)}% health`}>
           <Text style={styles.rivalName}>{rival.name.toUpperCase()}</Text>
-          <Bar value={rival.foe} max={1} color={rival.name === SPEAKER.arbiter.name ? '#ffc94a' : rival.who === rival.name ? rival.color : '#a47cff'} height={9} />
+          <Bar value={rival.foe} max={1} color={rival.name === SPEAKER.arbiter.name || rival.name === SPEAKER.king.name ? '#ffc94a' : rival.who === rival.name ? rival.color : '#a47cff'} height={9} />
         </View>
       )}
       {rival.text ? (

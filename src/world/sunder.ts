@@ -612,17 +612,19 @@ defineAct('sunder.clash', 40, () => {
   if (!c || !u) return;
   const p = st.p;
   const mine = st.c.color;
+  // (Perrin's, or the King's.)
+  const theirs = u.rook!.king ? '#ffd98a' : STORM;
   if (on(0)) {
     sound('charge', p.x, p.z, 90, 1);
     ringOut(p.x, p.z, 1, 9, 0.5, { color: mine });
-    ringOut(u.x, u.z, 1, 9, 0.5, { color: STORM });
+    ringOut(u.x, u.z, 1, 9, 0.5, { color: theirs });
   }
   const y0 = p.y + 1.45;
   const y1 = u.y + 1.45;
   const lead = seg(0.35, LEAD);
   if (lead <= 0) {
     prop(0, 'orb', p.x + Math.sin(p.yaw), y0, p.z + Math.cos(p.yaw), 0.9 * seg(0, 0.35), 1, mine);
-    prop(1, 'orb', u.x - Math.sin(p.yaw), y1, u.z - Math.cos(p.yaw), 0.9 * seg(0, 0.35), 1, STORM);
+    prop(1, 'orb', u.x - Math.sin(p.yaw), y1, u.z - Math.cos(p.yaw), 0.9 * seg(0, 0.35), 1, theirs);
     return;
   }
   const at = (k: number) => [lerp(p.x, u.x, k), lerp(y0, y1, k), lerp(p.z, u.z, k)] as const;
@@ -635,7 +637,7 @@ defineAct('sunder.clash', 40, () => {
   const [nx, ny, nz] = at(lerp(0.9, meet, easeOut(lead)));
   propTo(0, 'beam', ax, ay, az, mx, my, mz, 0.85 * beat, 1, mine).m = 2;
   propTo(1, 'beam', ax, ay, az, mx, my, mz, 0.4, 1, '#ffffff').m = 2;
-  propTo(2, 'beam', bx, by, bz, nx, ny, nz, 0.85 * (2 - beat), 1, STORM).m = 2;
+  propTo(2, 'beam', bx, by, bz, nx, ny, nz, 0.85 * (2 - beat), 1, theirs).m = 2;
   propTo(3, 'beam', bx, by, bz, nx, ny, nz, 0.4, 1, '#ffffff').m = 2;
   if (lead < 1) return;
   if (on(LEAD)) {
@@ -647,15 +649,15 @@ defineAct('sunder.clash', 40, () => {
   // Where they meet: the brighter the closer it is to over.
   const near = Math.abs(meet - 0.5) * 2;
   prop(4, 'orb', mx, my, mz, (1.5 + 0.8 * near) * beat, 1, '#fff6e0');
-  prop(5, 'circle', mx, ground(mx, mz) + 0.14, mz, 3.4 + 1.6 * near, 0.8, meet > 0.5 ? mine : STORM);
+  prop(5, 'circle', mx, ground(mx, mz) + 0.14, mz, 3.4 + 1.6 * near, 0.8, meet > 0.5 ? mine : theirs);
   beats(LEAD, 40, 520, (i) => {
     const a = rnd(i, 1) * Math.PI * 2;
     if (i % 2) jolt(mx, my, mz, 1.2 + near, i);
-    else streak(mx, my, mz, mx + Math.sin(a) * 4, my + 2.4 * (rnd(i, 2) - 0.3), mz + Math.cos(a) * 4, 0.16, 0.2, i % 4 ? STORM : mine);
-    if (i % 3 === 0) sparks(mx, my, mz, 5, 11, { life: 0.5, size: 0.34, color: '#ffffff', fadeTo: i % 2 ? STORM : mine, gravity: 9, drag: 1.2 });
+    else streak(mx, my, mz, mx + Math.sin(a) * 4, my + 2.4 * (rnd(i, 2) - 0.3), mz + Math.cos(a) * 4, 0.16, 0.2, i % 4 ? theirs : mine);
+    if (i % 3 === 0) sparks(mx, my, mz, 5, 11, { life: 0.5, size: 0.34, color: '#ffffff', fadeTo: i % 2 ? theirs : mine, gravity: 9, drag: 1.2 });
     if (i % 5 === 0) {
-      card({ tile: 'crackle', x: mx, y: my, z: mz, size: 3 + near * 2, grow: 1.5, life: 0.22, rot: a, color: i % 2 ? STORM : mine, hot: 1 });
-      light(mx, my, mz, 9 + 6 * near, 24, 0.2, meet > 0.5 ? mine : STORM);
+      card({ tile: 'crackle', x: mx, y: my, z: mz, size: 3 + near * 2, grow: 1.5, life: 0.22, rot: a, color: i % 2 ? theirs : mine, hot: 1 });
+      light(mx, my, mz, 9 + 6 * near, 24, 0.2, meet > 0.5 ? mine : theirs);
       shake(0.22 + 0.35 * near);
     }
     if (i % 9 === 0) sound(i % 2 ? 'cast_lightning' : 'hit_spell', mx, mz, 90, 0.5 + 0.4 * near);

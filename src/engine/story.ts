@@ -3,6 +3,7 @@
    notebook. (The whole story is in STORY.md. How a meeting plays out on the field is in world/rival.ts.)
 
    The contracts can be taken in any order, so nothing said on one leans on another. */
+import { free, isKing, jobOf, KING, PERRIN_AFTER, PICKING, SUMMONS, VENN_AFTER_ALL, type Ending } from './after';
 import { SPELLS } from './content';
 import type { Hero, SpellId } from './types';
 
@@ -114,6 +115,12 @@ export interface Story {
   caused?: boolean;
   settled?: boolean;
   founder?: boolean;
+  /** Act five (see after.ts): which job you took on first, or which war you chose; that you've done it; that the King's
+      sent word; and how it ended. */
+  pick?: string;
+  helped?: boolean;
+  summoned?: boolean;
+  ending?: Ending;
 }
 export const storyOf = (hero: Hero): Story => hero.story ?? { clues: [], met: 0, beaten: 0 };
 
@@ -126,8 +133,12 @@ export interface RivalCall {
   /** How many times you've beaten them: they learn from it. */
   grown: number;
   seed: number;
-  /** The Sundering, the way it goes on the road you've chosen (see world/sunder.ts). */
+  /** The Sundering, the way it goes on the road you've chosen (see world/sunder.ts); or Hollin, or the King. */
   path?: Path;
+  /** It's the job you picked, after the Sundering (see JOBS in after.ts), and on which road. */
+  job?: Path;
+  /** What the war you picked came to, for when you're asked. */
+  toll?: string;
 }
 /** Whether Rook is on this contract. (Always, until you've had its clue; after that, every other time.
     `other`: the Sundering again, once it's settled, to see how the other road would have gone. It changes nothing.) */
@@ -136,11 +147,19 @@ export function rivalFor(hero: Hero, contract: string, seed: number, other = fal
   if (contract === GATE && gateReady(hero)) return { contract, side: 'ally', again: false, grown: Math.min(3, s.beaten), seed };
   if (contract === SUNDERING && s.choice && (!s.settled || other)) return { contract, side: 'foe', again: false, grown: 3, seed, path: s.settled ? otherPath(s.choice) : s.choice };
   if (s.choice && contract === CAUSE[s.choice] && !s.caused) return { contract, side: 'ally', again: false, grown: 3, seed, path: s.choice };
+  // (The King's there for whoever's been sent for; and after that, whenever you like, on either road. It's the last word on
+  // it only the once.)
+  if (isKing(contract)) {
+    if (!s.choice || !s.summoned || (!s.ending && KING[s.choice] !== contract)) return null;
+    return { contract, side: 'foe', again: !!s.ending, grown: 3, seed, path: contract === KING.uphold ? 'uphold' : 'overthrow', toll: jobOf('uphold', s.pick)?.toll };
+  }
+  if (s.choice && s.pick === contract && !s.helped) return { contract, side: s.choice === 'overthrow' ? 'ally' : 'foe', again: false, grown: 3, seed, job: s.choice };
   const m = RISING[contract];
   if (!m) return null;
   const again = s.clues.includes(contract);
   // (They've other things to do than turn up for work, after that. They did say they'd be back, though, on the one road.)
-  if (s.choice && !(s.settled && s.choice === 'uphold' && m.side === 'foe')) return null;
+  // (And once it's all over they're beside you again, if there's anyone to do bedtime.)
+  if (s.choice && !(free(s.ending) ? m.side === 'ally' : s.settled && s.choice === 'uphold' && m.side === 'foe')) return null;
   if (again && seed % 2 === 1) return null;
   return { contract, side: m.side, again, grown: Math.min(3, s.beaten), seed };
 }
@@ -148,6 +167,7 @@ export function rivalFor(hero: Hero, contract: string, seed: number, other = fal
 /** What Rook has to say in the plaza. */
 export function plazaTalk(hero: Hero): string[] {
   const s = storyOf(hero);
+  if (s.ending) return PERRIN_AFTER[s.ending];
   if (s.revealed) return AFTER_GATE;
   if (CLUES.every((id) => s.clues.includes(id))) return ALL_SIX;
   const last = s.last && RISING[s.last];
@@ -166,8 +186,13 @@ export const gateReady = (hero: Hero) => {
   const s = storyOf(hero);
   return !s.revealed && CLUES.every((id) => s.clues.includes(id));
 };
+/** Whether Perrin's about, by the fountain. */
+export const rookInTown = (hero: Hero) => {
+  const s = storyOf(hero);
+  return !s.choice || free(s.ending);
+};
 
-export type Voice = 'rook' | 'arbiter' | 'captain' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'rime';
+export type Voice = 'you' | 'rook' | 'arbiter' | 'captain' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'rime' | 'king' | 'nan' | 'sallow' | 'jory';
 export type Said = string | [Voice, string];
 export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | 'arrive' | 'seal' | 'safe' | 'long' | 'seal2' | 'nobody' | 'yield' | 'end', Said[]> = {
   hello: ['Oh good, you made it! I asked to be on your side this time, and nobody even argued. Is that odd?', 'Keep an eye out for whoever’s carrying the orders. That’s who I want a word with.'],
@@ -235,8 +260,8 @@ export function papers(hero: Hero): Paper[] {
     {
       over: 'CONTRACT · AURELIA AND THE FROSTMARK CLANS',
       title: 'The Sundering',
-      body: ['To begin nineteen days from today. Fee to the Concord: fifteen parts in the hundred, from both sides.', 'Cause: a Frostmark village, by night, in Aurelian coats. As at Eskerfell, eleven years ago. Speaker Rime to break the news.'],
-      sign: 'Copied fair by Venn, Guildmaster',
+      body: ['To begin nineteen days from today. Fee to the Concord: fifteen parts in the hundred, from both sides. Expected losses: four hundred.', 'Cause: a Frostmark village, by night, in Aurelian coats. As at Eskerfell, eleven years ago. Speaker Rime to break the news.'],
+      sign: 'Copied fair by Venn, Guildmaster. The original isn’t signed.',
       rook: 'Eskerfell’s mine. That’s where I’m... It wasn’t Aurelia. It was never Aurelia. And they’re going to do it again!',
     },
     {
@@ -256,6 +281,8 @@ export const NOTES = {
   eskerfell: { title: 'Eskerfell', text: 'Perrin’s village, in the Frostmark hills. It was burned eleven years ago to start a war. Perrin was nine, and was told it was Aurelia.' },
   selwyn: { title: 'What Selwyn said', text: 'The nations hunted mages together, once, and it’s the only thing they ever agreed on. The Concord keeps them fighting each other so they never do it again.' },
   rubbing: { title: 'The last panel', text: 'Mr. Sallow’s rubbing of the crypt’s missing carving. The founders of Magacia are handing a sword to every king, and the chains are lying on the floor behind them. One of the kings has the same face as the founder giving him the sword. Mr. Sallow thinks the carver was in a hurry.' },
+  chair: { title: 'The chair nobody sits in', text: 'The Concord’s orders turn up on an empty chair at the end of the table. They’re not signed, and the writing’s very old. They come from Aurelia, which is where Pell says everybody’s missing magic goes. Whoever does well gets sent for, so you’re going to do well.' },
+  letters: { title: 'The same last line', text: 'Aurelia’s letter said the Clans had burned their own village. The Clans’ letter said Aurelia had done it. Both of them ended “meet them at the Sundering, and don’t hear any messengers”.' },
   founder: { title: 'The letter Venn didn’t write', text: 'It’s from the King of Aurelia, in the same old-fashioned hand as Magacia’s founding charter. Emeric Lorne wrote that, three hundred years ago, when he stopped the hunts. The record books don’t say what became of him.' },
 };
 
@@ -263,6 +290,8 @@ export const NOTES = {
 export const AFTER_GATE = [
   'I keep thinking about what Selwyn said. What if it’s true? What if the wars stop, and they all come after us?',
   'And then I think about Eskerfell, and Speaker Rime crying at the funeral, and I want to pull the whole place down with my hands.',
+  'And who tells Selwyn what to do? She’s got a stamp for everything, and those orders weren’t signed by anybody. There’s got to be somebody.',
+  'Pell’s got a feather on a string that’s supposed to show where everybody’s magic keeps going. It points at Aurelia. I don’t know if that’s the same thing. It feels like the same thing.',
   'I’ve been round and round it. I haven’t slept. I walked past Venn this morning and I said hello, like an idiot.',
   'So I’m asking you, because I can’t do it on my own. What are you going to do?',
 ];
@@ -272,8 +301,8 @@ const VENN = ['This is what’s come in this week. Have a look and tell me which
 const VENN_AFTER = ['Oh. You’re back. That’s good, that’s, um. There’s a new one at the bottom. I need to go and find my other pen.', 'I’d stop and talk, but I’m ever so busy. No, I know. I know what you’re going to ask. Please don’t.', 'You look thin. Are you eating? Sorry. Take whichever one you like, I won’t watch.'];
 export const vennSays = (hero: Hero) => {
   const n = Object.values(hero.completed).reduce((a, k) => a + k, 0);
-  const { choice, revealed } = storyOf(hero);
-  const list = choice ? CHOICE[choice].venn : revealed ? VENN_AFTER : VENN;
+  const { choice, revealed, ending } = storyOf(hero);
+  const list = ending ? VENN_AFTER_ALL[free(ending) ? 'free' : 'sit'] : choice ? CHOICE[choice].venn : revealed ? VENN_AFTER : VENN;
   return list[n % list.length];
 };
 
@@ -301,12 +330,15 @@ export const choosing = (hero: Hero) => !!storyOf(hero).revealed && !storyOf(her
 /** Venn has something for you, the first time you're at the board after that. */
 export const vennWaiting = (hero: Hero) => {
   const s = storyOf(hero);
-  return !!s.choice && (!s.heard || (!!s.settled && !s.founder));
+  return !!s.choice && (!s.heard || (!!s.settled && !s.founder) || picking(hero) || (!!s.helped && !s.summoned));
 };
-/** What that is: what they say, and what they hand you. */
-export function vennHas(hero: Hero): { lines: string[]; given: Clue } {
+/** ...and it's a question: which of three. */
+export const picking = (hero: Hero) => !!storyOf(hero).founder && !storyOf(hero).pick;
+/** What that is: what they say, and what they hand you (nothing, if it's you who has to say). */
+export function vennHas(hero: Hero): { lines: string[]; given?: Clue } {
   const s = storyOf(hero);
   const c = CHOICE[s.choice!];
+  if (s.founder) return s.pick ? SUMMONS[s.choice!] : { lines: PICKING[s.choice!].lines };
   return s.heard ? { lines: c.venn2, given: NOTES.founder } : { lines: c.venn1, given: c.given };
 }
 /** What the last of it's worth. */
@@ -351,7 +383,7 @@ export const CHOICE: Record<Path, Choice> = {
     venn2: [
       'You’re back! You’re both back. Sorry, I’ve got something in my eye. I’ve been putting the letters in order, for when somebody wants to come and shout at me about them.',
       'And I’ve got one left over. It’s from the King of Aurelia, eleven years ago, the week before Eskerfell. I do all the kings. I didn’t do this one.',
-      'He wrote it himself. So he knew, didn’t he? He’s the only one of them who knew.',
+      'He wrote it himself. So he knew, didn’t he? He’s the only one of them who knew. And Pell’s feather has been pointing at his palace all week.',
       'And look at how he does his F. Nobody’s written an F like that for hundreds of years. There’s one just like it on the founding charter, in the glass case. Isn’t that odd?',
     ],
     venn: ['I’ve had two lunches today. I’m not even hungry, I just thought I’d better have them while I can.', 'Are you going today? You don’t have to tell me. Tell me when you’re back, though, would you?', 'I keep going to copy things out, and then I just sit there with the pen.'],
@@ -361,7 +393,7 @@ export const CHOICE: Record<Path, Choice> = {
   },
   uphold: {
     label: 'Keep it standing',
-    means: 'The wars go on, and mages stay safe behind them.',
+    means: 'Stay on the Concord’s side, and get close enough to find out who’s really giving the orders. You can’t tell Perrin why.',
     reply: [
       'Oh. No, that’s... You’ve thought about it. I can see you have.',
       'It’s just, there was a well in our village with a wonky bucket, and everybody used to moan about it. I still know all their names. Somebody signed for that.',
@@ -370,19 +402,21 @@ export const CHOICE: Record<Path, Choice> = {
     ],
     venn1: [
       'Oh, thank goodness. I’ve opened your account again, look, I’ve put “error” next to where it was closed. I’ve never been so pleased to write “error”.',
-      'The Arbiter’s got an errand for you, up at Hollin. It’s a village, at the foot of the Pass. It’s for the Sundering. There’s, um. There’s a coat.',
-      'I don’t want to know about the coat. I just do the letters. If you see Perrin up there, would you be kind? They never finished their biscuit.',
+      'The Arbiter doesn’t decide anything, you know. She gets it off the chair at the end of the table. Nobody sits in it, I dust it every morning, and there’s an order on it. They’re never signed, and the writing’s ever so old.',
+      'They come in the Aurelian post. And Pell says that’s where the magic’s going, the bit everybody’s missing, so I think it might be the same person. I think you thought so too.',
+      'She says whoever does well gets sent for, by whoever it is. And she’s got an errand for you, up at Hollin. It’s a village, at the foot of the Pass, and it’s tonight. It’s for the Sundering. There’s, um. There’s a coat.',
+      'I don’t want to know about the coat. I just do the letters. If you see Perrin, would you be kind? They never finished their biscuit.',
     ],
     given: { title: 'The Arbiter’s warrant', text: 'Leave to act for the Concord at Hollin and at the Sundering, “until the matter is closed”. It’s in Venn’s best handwriting, and there’s a tea stain on it.' },
     venn2: [
       'Something’s come for you. It’s from the King of Aurelia. He says that was very nicely done, and he’ll be sending for you.',
       'Only I do all the kings. It’s my job, I’ve got a pen for each of them. I’ve never seen this before in my life.',
-      'So he wrote it himself. And he knows about Hollin, it’s in the second line. How does he know about Hollin?',
+      'So he wrote it himself. And he knows about Hollin, it’s in the second line. And it’s the same writing as the orders on the chair!',
       'And look at how he does his F. Nobody’s written an F like that for hundreds of years. There’s one just like it on the founding charter, in the glass case. I’m going to go and have my lunch.',
     ],
     venn: ['Everything’s gone back to normal, hasn’t it? It feels normal. Does it feel normal to you?', 'I’ve got your forms ready, there’s only nine. It used to be six, but you’re important now.', 'I left a biscuit out by the fountain. I know. I just thought, in case.'],
     posted: 'Aurelia and the Clans were due to start this morning, and they haven’t. Somebody has read both armies their letters and run the Concord’s advisers out of camp. The Arbiter would like a word with them, and with you.',
-    settled: { title: 'The Sundering, as arranged', text: 'The advisers are back, each army thinks the other forged the proof, and the war went ahead, a day late. The Arbiter says you’ve a future here. Perrin says they’re coming back, and that they thought it was fair to tell you.' },
+    settled: { title: 'The Sundering, as arranged', text: 'The advisers are back, and the war went ahead, a day late, because you told a captain that Perrin had made it all up. Half of them believed Perrin and went home anyway. The page said four hundred. It was sixty-one.' },
     paid: 'From the Arbiter, with her thanks, and a form to say you’ve had them.',
   },
 };
@@ -396,8 +430,9 @@ export const SUNDER: Record<Path, SunderSaid> = {
     ],
     last: [['arbiter', 'Oh dear. Forty years, some of those took us. I’ll need to send for some people.']],
     read: [
-      ['captain', 'Everyone, quiet! Get your orders out, and hold them up next to theirs.'],
-      ['soldier', 'It’s the same writing. Ours and theirs. It’s even got the same little curl on the K!'],
+      ['captain', 'Everyone, quiet! Ours is from the King. “The Clans have burned one of their own villages, and blamed us for it. Meet them at the Sundering, and don’t hear any messengers.”'],
+      ['soldier', 'Ours is from the chiefs. “Aurelia came to Hollin in the night and burned it, as they did at Eskerfell. Meet them at the Sundering, and don’t hear any messengers.”'],
+      ['captain', 'That last bit’s the same. It’s word for word. Hold them up next to each other. It’s the same writing!'],
       ['captain', 'I’ve got my father’s in my pocket, from the war he didn’t come back from. It’s the same hand. It was never the King at all.'],
     ],
     first: [['warden', 'By order of the Concord, everyone back to your places.'], ['captain', 'No, I don’t think so. Shields up, all of you, and look after that mage!']],
@@ -429,7 +464,9 @@ export const SUNDER: Record<Path, SunderSaid> = {
     last: [['arbiter', 'And that’s all three. You really are very good at this.']],
     read: [
       'Stop! Everybody stop, please! I’ve got one more page!',
-      'It says about four hundred of you won’t get home today. It was written down last month. They wrote down how many!',
+      '“The Sundering. Cause: a Frostmark village, by night, in Aurelian coats. Expected losses: four hundred.” That’s you! You’re the four hundred!',
+      'And look at the date! It’s from before the fire! How did they know about it, if they didn’t do it?',
+      ['captain', 'Both our letters said not to hear any messengers. Word for word. I did think that was funny.'],
       ['captain', 'Then we’re not moving till this is settled. Whichever of you two mages is still standing, that’s who we’ll listen to.'],
       ['arbiter', 'Well. That’s irregular.'],
     ],
@@ -447,11 +484,14 @@ export const SUNDER: Record<Path, SunderSaid> = {
     won: ['Oh no.'],
     yield: [
       'All right. You win. You always win, it’s really annoying.',
+      ['captain', 'We said we’d listen to whoever was left standing. So is it real, that page? The one with Hollin on it?'],
+      ['you', 'No. Perrin wrote it after the fire. Anybody can put an old date on something.'],
+      'What? No I didn’t! You were there! You read it out of the same bag as me!',
       'They stopped, though. Did you see? For about ten minutes there wasn’t a war. I did that.',
       ['arbiter', 'Thank you both. Everyone back to your places, please, we’re running a day late.'],
       'I’m not going to stop, you know. I’m going to turn up at every single one of these. I just thought it was fair to tell you.',
     ],
-    end: [['soldier', 'So do we carry on, then?'], ['captain', 'I suppose we carry on. I can’t think why.']],
+    end: [['soldier', 'Half of ours are going home, Captain. They say they believed the other one.'], ['soldier', 'So do we carry on, then?'], ['captain', 'I suppose we carry on. I can’t think why.']],
   },
 };
 
@@ -486,11 +526,12 @@ export const HOLLIN: Record<Path, Record<'hello' | 'second' | 'third' | 'end' | 
     after: [['villager', 'Will they listen, if you tell them? The armies?'], ['villager', 'You’d better go. Here, take the coat with you. Somebody ought to see it.']],
   },
   uphold: {
-    hello: [['arbiter', 'Here’s your coat. It’s Aurelian, so do try to look cross. Five houses, please, and then straight home.'], ['arbiter', 'Everyone should have been got out by now. I’m almost sure somebody was asked to do that.']],
+    hello: [['arbiter', 'I’ve had that business at the gate withdrawn, by the way. It was only an order. I’m told this one’s to see whether you can be relied on. No, I’ve never met him, nobody has.'], ['arbiter', 'Here’s your coat. It’s Aurelian, so do try to look cross. Five houses, please, and then straight home.'], ['arbiter', 'Everyone should have been got out by now. I’m almost sure somebody was asked to do that.']],
     second: [['villager', 'It’s Aurelia! It’s the Aurelians!']],
     third: [['villager', 'Where are Hanne’s boys? Has anyone got Hanne’s boys?'], 'I’ve got them! I’ve got both of them, they’re all right! Keep going, up the hill!'],
     end: [
       'Is that everybody? Count them again. Please, just count them again.',
+      'Somebody put a note under my door. It just said Hollin, tonight, get everyone out. If they hadn’t...',
       'And you, in the coat, what is wrong with... Oh.',
       'It’s you.',
       'It was a coat like that one. I used to lie there and try to remember a face, and there never was one. It was just the coat.',
@@ -499,10 +540,12 @@ export const HOLLIN: Record<Path, Record<'hello' | 'second' | 'third' | 'end' | 
     after: [['arbiter', 'All done? Splendid. Speaker Rime will have the letter in time for breakfast. Do hand the coat back in, they count them.']],
   },
 };
+/** What you do about it before you go, on the one road: Perrin's never told who from, till the end. */
+export const DOOR = { over: 'UNDER PERRIN’S DOOR', title: 'Hollin. Tonight. Get everyone out.', text: 'You haven’t signed it. If Perrin knew it was you they’d come and ask you about it, loudly, in the square, and you’d never find out who’s behind that chair.', button: 'Slip it under the door' };
 /** What came of it, for the pay slip and the notebook. */
 export const CAUSED: Record<Path, Clue> = {
   overthrow: { title: 'Hollin', text: 'Concord mages in Aurelian coats came to burn a Frostmark village. You drove them off, but Speaker Rime had her letter written before they set out. The clans march anyway.' },
-  uphold: { title: 'Hollin', text: 'You put on an Aurelian coat and burned a Frostmark village. Everyone got out, because Perrin went in for them. By breakfast, the clans had sworn to make Aurelia pay.' },
+  uphold: { title: 'Hollin', text: 'You put on an Aurelian coat and burned a Frostmark village. Everyone got out, because Perrin had found a note under their door. By breakfast, the clans had sworn to make Aurelia pay.' },
 };
 
 /** What to do next in the story, for the corner of the screen and the notebook. */
@@ -519,5 +562,10 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   if (!s.caused) return { title: 'The Cause', goal: s.choice === 'overthrow' ? 'Get to Hollin before the Concord burns it.' : 'Put on the coat, and see to Hollin.', contract: CAUSE[s.choice] };
   if (s.settled && !s.founder) return { title: 'One Letter Left Over', goal: 'See Venn, at the Guild Board.' };
   if (!s.settled) return { title: 'The Sundering', goal: s.choice === 'overthrow' ? 'Show both armies the letters, and stop the war.' : 'Get the war back on. Perrin will be there.', contract: SUNDERING };
-  return null;
+  if (s.ending) return null;
+  const up = s.choice === 'uphold';
+  if (!s.pick) return { title: up ? 'A Chair That Wobbles' : 'Three Real Letters', goal: 'See Venn, at the Guild Board.' };
+  if (!s.helped) return { title: up ? 'The Next War' : 'Work That Isn’t War', goal: up ? `See it done: ${jobOf(s.choice, s.pick)!.label}.` : `${jobOf(s.choice, s.pick)!.label}.`, contract: s.pick };
+  if (!s.summoned) return { title: 'One More Letter', goal: 'See Venn, at the Guild Board.' };
+  return { title: 'Emeric Lorne', goal: up ? 'Meet the King of Aurelia at the old crypt.' : 'Meet the King of Aurelia in the square, at nightfall.', contract: KING[s.choice] };
 }

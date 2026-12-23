@@ -206,6 +206,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
         'Where did you hear about that? My gran used to tell us that one to make us go to bed.',
         'It was the best sword anyone ever made. You could win any fight you liked with it, and all it wanted was feeding. So the king fed it his enemies, and then he ran out of enemies.',
         'So he fed it Karrow. He fed it every town he had. That’s why it isn’t on the map, there isn’t anything left to draw.',
+        'It wasn’t the sword that got him, though. My gran said it was a mage, and that there was somebody new in his chair by the morning, and a new name for the place. She’d never say what.',
         'They buried him in his armour and called him the Hollow King. You’ll have seen that name up on the Guild’s board. If I wanted to know where the sword went, I’d start with him.',
       ]),
       win('crypt', 'Win the Crypt of the Hollow King, and see what he was buried with.'),

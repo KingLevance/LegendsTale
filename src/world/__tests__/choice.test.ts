@@ -41,12 +41,12 @@ describe('the choice', () => {
     s = won(s, 'sundering', 'beaten');
     expect(s.lastPayout).toMatchObject({ settled: path });
     expect(s.hero.gold).toBeGreaterThanOrEqual(gold + SETTLED_GOLD);
-    // The one letter that isn't in Venn's hand; and then there's nothing more to be told, for now.
+    // The one letter that isn't in Venn's hand; and then it's on to act five (see king.test.ts).
     expect(vennHas(s.hero).lines).toBe(CHOICE[path].venn2);
     s = reduce(s, { type: 'heard' });
     expect(storyOf(s.hero)).toMatchObject({ choice: path, settled: true, founder: true });
-    expect(vennWaiting(s.hero)).toBe(false);
-    expect(storyGoal(s.hero)).toBeNull();
+    expect(vennWaiting(s.hero)).toBe(true);
+    expect(storyGoal(s.hero)!.contract).toBeUndefined();
     // Going back for the other road changes nothing.
     expect(rivalFor(s.hero, 'sundering', 1)).toBeNull();
     expect(rivalFor(s.hero, 'sundering', 1, true)!.path).not.toBe(path);
