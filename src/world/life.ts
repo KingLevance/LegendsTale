@@ -9,7 +9,7 @@ import { paint } from './art';
 import { modelNow } from './models';
 import { grownBy } from './places';
 import type { Creature } from './places';
-import type { Sim } from './sim';
+import { coverNear, type Sim } from './sim';
 import type { Particles } from './vfx';
 
 /** What drifts on the air: how many, their colours, size, how they move (metres a second; `wander`: about on their
@@ -263,7 +263,7 @@ export class Life {
   private open(x: number, z: number): boolean {
     const a = this.arena;
     if (Math.abs(x) > a.halfX - 4 || Math.abs(z) > a.halfZ - 8 || a.heightAt(x, z) < 0.25) return false;
-    for (const o of a.obstacles) if (!o.broken && Math.abs(o.x - x) < o.r + 0.6 && Math.abs(o.z - z) < o.r + 0.6) return false;
+    for (const o of coverNear(a, x, z)) if (!o.broken && Math.abs(o.x - x) < o.r + 0.6 && Math.abs(o.z - z) < o.r + 0.6) return false;
     return true;
   }
 

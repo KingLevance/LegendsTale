@@ -790,7 +790,7 @@ interface CoverGrid {
 const coverGrids = new WeakMap<Obstacle[], CoverGrid>();
 let lastCover: CoverGrid | null = null;
 let lastCoverOf: Obstacle[] | null = null;
-function coverNear(arena: Arena, x: number, z: number): Obstacle[] {
+export function coverNear(arena: Arena, x: number, z: number): Obstacle[] {
   const all = arena.obstacles;
   // (Nearly always the same field as last time.)
   let g = lastCover && lastCoverOf === all ? lastCover : coverGrids.get(all);
