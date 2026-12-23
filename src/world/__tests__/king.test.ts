@@ -5,7 +5,7 @@ import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, 
 import { HEIR, SUSPECTS } from '../../engine/heir';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
-import { CLUES, heirWaiting, otherPath, type Path, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, vennHas, vennSays, vennWaiting } from '../../engine/story';
+import { CLUES, following, heirWaiting, LANTERN_ID, otherPath, type Path, picking, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, vennHas, vennSays, vennWaiting } from '../../engine/story';
 import type { ContractResult, GameState, Hero } from '../../engine/types';
 import { GEAR, play } from './botPlay';
 
@@ -83,8 +83,20 @@ describe('the other one', () => {
     expect(storyGoal(s.hero)).not.toBeNull();
     expect(reduce(s, { type: 'heard' })).toBe(s);
     expect(reduce(s, { type: 'pick', id: JOBS[path][0].id })).toBe(s);
-    const after = reduce(s, { type: 'heir' });
+    let after = reduce(s, { type: 'heir' });
     expect(heirWaiting(after.hero)).toBe(false);
+    if (path === 'uphold') {
+      // (You know whose it is; now she's to be followed, and there's no choosing till you've been.)
+      expect(picking(after.hero) || vennWaiting(after.hero)).toBe(false);
+      expect(storyGoal(after.hero)!.contract).toBe(LANTERN_ID);
+      expect(contractLock(after.hero, CONTRACT_BY_ID[LANTERN_ID])).toBeNull();
+      const end = (victory: boolean) => reduce(after, { type: 'contractFinished', result: { contract: LANTERN_ID, victory, kills: 0, loot: 0, rival: 'met' } });
+      expect(following(end(false).hero)).toBe(true);
+      after = end(true);
+      expect(after.lastPayout).toMatchObject({ followed: true });
+      expect(after.lastPayout!.grade).toBeUndefined();
+      expect(contractLock(after.hero, CONTRACT_BY_ID[LANTERN_ID])).not.toBeNull();
+    }
     expect(vennHas(after.hero)).toEqual({ lines: PICKING[path].lines });
     expect(reduce(after, { type: 'heir' })).toBe(after);
     // (If you'd already chosen, before there was anybody else to find out about, you're not sent back for it.)

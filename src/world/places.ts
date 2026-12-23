@@ -594,6 +594,31 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     L.looks = { tree: [['bare1', 1.2], ['fir2', 0.9], ['dead1', 1.3], ['bare3', 1.1]], rock: [['rock1', 1.5], ['cairn', 1], ['rock4', 1.3]] };
     L.life = { crow: 12, hare: 5, bat: 6 };
   },
+  // Eskerfell, eleven winters after it was burned: one road up to it, what's left of the walls, the well, and the stone.
+  // (`holds`: where Speaker Rime sets out from, each place she stops, and where she's going: see stalk.ts.)
+  eskerfell(p) {
+    const L = p.place;
+    L.holds = [[-3, 48], [5, 30], [-4, 11], [4, -8], [0, -29]];
+    p.road(2.4, [0, 100], [-6, 64], [-3, 48], [5, 30], [-4, 11], [4, -8], [0, -29]);
+    p.put('sign', 1, 50, 0.1).put('postlantern', -13, 56, 0.3).wall('stonefence', [-14, 52], [-10, 36], [1]).wall('stonefence', [12, 44], [14, 30], [2]).put('cart', 11, 37, 0.35);
+    p.flat(2, 2, 24);
+    // Marta's, by the road; the baker's; and the rest of them.
+    p.put('wallbroken', 13, 27, 0.25).put('wallslope', 10.5, 23, 0.02).put('wallbroken', 17, 24, 0.27).lay('rubble', 14, 25, 0.3, 1);
+    p.put('wallbroken', -13, 13, 0.25).put('wallarch', -10.6, 8, 0.02).put('wallslope', -15, 7.4, 0.5).lay('stones', -13, 10, 0.1, 1).put('barrel', -9, 13.4);
+    p.lay('ruin', 18, 6, 0.8, 5).lay('ruin', -20, -6, 0.2, 5).lay('ruin', 20, -13, 0.6, 5).lay('ruin', -14, -20, 0.35, 4.6);
+    p.put('wallbroken', 13, 4, 0.22).put('wallbroken', -15, -4, 0.28).put('wallslope', 15, -11, 0.7).put('wallslope', -10, -17, 0.1);
+    p.field('ash', 14, 25, 5, 4, 0, true).field('ash', -13, 10, 5, 4, 0, true).field('ash', 18, 6, 6, 5, 0, true).field('ash', -20, -6, 6, 5, 0, true);
+    p.put('dead1', 9, 16).put('dead2', -7, 20).put('dead1', -9, -6).put('dead2', 12, -18);
+    p.put('well', 7.6, -8, 0.7);
+    // The stone, and a ring of small ones.
+    p.flat(0, -33, 11, 3.4).put('obelisk', 0, -34, 0, 0.62).put('shrinecandles', -3, -32.4, 0.05).put('shrinecandles', 3, -32.4, 0.95);
+    for (let i = 0; i < 12; i++) p.put(['headstone', 'marker', 'graveC'][i % 3], Math.sin((i / 11 - 0.5) * 4) * 9.5, -34 - Math.cos((i / 11 - 0.5) * 4) * 7, 0);
+    p.put('fir3', -13, -37, 0, 1.2).put('fir3', 13, -38, 0, 1.3).put('cragB', -44, 14, 0.3, 1.2).put('cragC', 44, -16, 0.6, 1.2);
+    L.cover = 120;
+    L.kinds = ['tree', 'tree', 'tree', 'rock'];
+    L.looks = { tree: [['fir2', 0.95], ['fir3', 0.9], ['fir1', 1.1], ['dead1', 1.3]], rock: [['rock1', 1.5], ['rock4', 1.3]] };
+    L.life = { hare: 4, crow: 5 };
+  },
   // Drakmoor's gate, and the wall it's in: two towers, two breaches, and a town behind.
   gate(p) {
     const L = p.place;

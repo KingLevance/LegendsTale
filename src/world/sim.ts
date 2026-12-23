@@ -4,7 +4,8 @@
 import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, NATIONS, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { BattleStats } from '../engine/game';
 import { isKing, KING } from '../engine/after';
-import { GATE, isCause, POSTS, type RivalCall } from '../engine/story';
+import { GATE, isCause, LANTERN_ID, POSTS, type RivalCall } from '../engine/story';
+import { behind, makeStalk, stepStalk, type Stalk, type StalkKit } from './stalk';
 import { makeCause, stepCause, type Cause, type CauseKit } from './cause';
 import { floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
@@ -352,6 +353,8 @@ export interface Unit {
   /** Told to go somewhere, and not to stop and fight on the way (`near`: how close will do); and carrying a torch. */
   going?: { x: number; z: number; near: number };
   torch?: boolean;
+  /** Somebody in particular, who isn't dressed as the rest are. */
+  look?: 'rime';
   /** One of theirs on your puppet strings: seconds left of it (its `team` is yours meanwhile), and what it's hurt by when
       they snap. */
   strung?: number;
@@ -565,6 +568,8 @@ export interface Battle {
   king?: King;
   /** The night the village burns (see cause.ts). */
   cause?: Cause;
+  /** Speaker Rime, somewhere up ahead of you (see stalk.ts). */
+  stalk?: Stalk;
   /** What this contract's out to put down, if it's one of its own (see hunt.ts). */
   hunt?: Hunt;
   /** A scroll one of their champions is carrying: the spell on it, and what's become of it. It falls when you fell one. */
@@ -1083,7 +1088,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   }
   if (call) battle.rival = makeRival(call);
   if (call?.contract === GATE) battle.siege = makeSiege();
-  if (call?.path) (isKing(contractId) ? startKing : isCause(contractId) ? startCause : startSunder)(sim, battle, stats, call);
+  if (call?.path) (isKing(contractId) ? startKing : isCause(contractId) ? startCause : contractId === LANTERN_ID ? startStalk : startSunder)(sim, battle, stats, call);
   if (contract.hunt) battle.hunt = makeHunt(contract);
   if (scroll) battle.scroll = { id: scroll, is: 'held', at: 0 };
   return sim;
@@ -1380,6 +1385,33 @@ function causeKit(sim: Sim, b: Battle, stats: BattleStats): CauseKit {
   };
 }
 
+/** The road up to Eskerfell: Speaker Rime with her lantern, you some way behind, and nobody else. */
+function startStalk(sim: Sim, b: Battle, stats: BattleStats) {
+  const { arena } = sim;
+  b.feed = [];
+  sim.units = [];
+  // (Nothing here's going to be knocked down again.)
+  for (const o of arena.obstacles) {
+    delete o.hp;
+    delete o.maxHp;
+    delete o.burns;
+  }
+  const stops = arena.place!.holds.map(([x, z]) => freeSpot(arena, x, z, 0.6));
+  const u = spawnUnit(sim, 0, 'mage', stops[0].x, stops[0].z, 1);
+  Object.assign(u, { def: { ...u.def, name: SPEAKER.rime.name, speed: 3.5 }, look: 'rime', screen: undefined, torch: true, going: { x: u.x, z: u.z - 0.5, near: 1 } });
+  b.stalk = makeStalk(u, stops);
+  stalkKit(sim).back(behind(b.stalk).x, behind(b.stalk).z, u);
+}
+/** What following her asks of the world. */
+const stalkKit = (sim: Sim): StalkKit => ({
+  put: (u, x, z) => putDown(sim, u, x, z),
+  back(x, z, to) {
+    const at = freeSpot(sim.arena, x, z, PLAYER_RADIUS);
+    Object.assign(sim.player, { x: at.x, z: at.z, y: sim.arena.heightAt(at.x, at.z), vx: 0, vz: 0, yaw: Math.atan2(to.x - at.x, to.z - at.z) });
+  },
+  clear: (a, b) => clearShot(sim.arena, a.x, a.z, b.x, b.z),
+});
+
 /** The Sundering, on the road you've chosen: who keeps each seal, and who's on whose side to begin with. */
 function startSunder(sim: Sim, b: Battle, stats: BattleStats, call: RivalCall) {
   const { contract } = b;
@@ -1509,7 +1541,7 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
     adviser(name, x, z) {
       const at = freeSpot(arena, x, z, 0.6);
       const u = spawnUnit(sim, 0, 'mage', at.x, at.z, b.contract.difficulty);
-      Object.assign(u, { def: { ...u.def, name }, warden: true, keeper: true, post: { x: at.x, z: at.z } });
+      Object.assign(u, { def: { ...u.def, name }, look: name === SPEAKER.rime.name ? 'rime' : undefined, warden: true, keeper: true, post: { x: at.x, z: at.z } });
       startAct(sim, 'arbiter.flit', 'light', { x: u.x, y: u.y, z: u.z, pow: 0 });
     },
     wardens(n) {
@@ -3658,6 +3690,8 @@ function hotSpot(sim: Sim): { x: number; z: number } {
 /** Arriving on a contract: the fight starts without you, and a few seconds in a portal tears open in the sky over the
     thick of it and drops you in. */
 export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
+  // (You don't come out of the sky behind somebody you're trying not to be noticed by. You walked.)
+  if (sim.battle?.stalk) return;
   const p = sim.player;
   p.travel = { kind: 'away', t: 0, amount: 0, x0: p.x, z0: p.z };
   const idle = makeInput();
@@ -5110,7 +5144,13 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
     if (look) events.push({ type: 'watch', ...look });
     if (b.cause.stage !== 'raid') b.report.time -= counted;
   }
-  if (b.king) {
+  if (b.stalk) {
+    if (!b.result) {
+      const look = stepStalk(b.stalk, b.rival!, sim, dt, stalkKit(sim));
+      if (look) events.push({ type: 'watch', ...look });
+    }
+    if (b.stalk.stage === 'done') b.result = 'victory';
+  } else if (b.king) {
     if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat';
     else if (b.king.stage === 'done') b.result = 'victory';
   } else if (b.cause) {
@@ -5191,8 +5231,8 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
     }
   }
   if (!b.result) return events;
-  feed(b, b.result === 'victory' ? 'Victory!' : 'Defeat.');
-  return [...events, { type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, report: { ...b.report }, rival: b.rival?.outcome, papers: b.siege?.read, ending: b.king?.ending ?? undefined, scroll: b.scroll && (b.scroll.is === 'read' || (b.scroll.is === 'lying' && b.result === 'victory')) ? b.scroll.id : undefined } }];
+  if (!b.stalk) feed(b, b.result === 'victory' ? 'Victory!' : 'Defeat.');
+  return [...events, { type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, ...(!b.stalk && { report: { ...b.report } }), rival: b.rival?.outcome, papers: b.siege?.read, ending: b.king?.ending ?? undefined, scroll: b.scroll && (b.scroll.is === 'read' || (b.scroll.is === 'lying' && b.result === 'victory')) ? b.scroll.id : undefined } }];
 }
 
 export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {

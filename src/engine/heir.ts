@@ -3,10 +3,11 @@
    you to see whose it must be. The same plan, the same question and the same answer on both roads (see STORY.md).
 
      overthrow    she's already locked up, and finding her out leaves him with nobody
-     uphold       if you don't choose the next war, hers is the one they'll use
+     uphold       if you don't choose the next war, hers is the one they'll use. You follow her to find out where it's
+                  to be, and find out where she goes instead (world/stalk.ts)
 
    This is only what's said, and who by. */
-import type { Clue, Path, Voice } from './story';
+import type { Clue, Path, Said, Voice } from './story';
 
 export type Told = [Voice | 'venn', string];
 export type Adviser = 'vale' | 'krane' | 'loom' | 'rime';
@@ -34,7 +35,9 @@ export interface Heir {
   /** How you come to have it; what's at the bottom of it; and having it out with her. */
   before: Told[];
   sign: string;
-  face: Told[];
+  /** (Uphold: she's not there to be asked. She's gone off up the road, and you go after her: see LANTERN.) */
+  follow?: Told[];
+  face: [Voice, string][];
   note: Clue;
 }
 export const HEIR: Record<Path, Heir> = {
@@ -65,16 +68,41 @@ export const HEIR: Record<Path, Heir> = {
       ['arbiter', 'I’d sooner it was yours, if I’m honest. Four fires, and everybody’s cross for a year, and then it all has to be done again. One proper war between two of them, and they’d still be hating each other in a hundred years. It would save us such a lot of work.'],
     ],
     sign: 'There’s a bit of card over the name',
+    follow: [
+      ['you', 'It’s Speaker Rime. She named half the children in the Clans, Perrin told me. And it’s the coats. Hollin was done exactly the same way as Eskerfell.'],
+      ['venn', 'I was in the corridor. Sorry. She’s only just gone by! She had her big coat on, and a lantern, and she said she was off up into the hills to see to something.'],
+      ['venn', 'So if she’s gone to look at those four villages, you’d find out which they are. And then somebody could be told, couldn’t they?'],
+      ['venn', 'Do keep well back, though. She’s ever so nice, and she frightens the life out of me.'],
+    ],
     face: [
-      ['you', 'It’s yours. You named half the children in the Clans, Perrin told me. And it’s the coats. Hollin was done exactly the same way as Eskerfell.'],
-      ['rime', 'Hello, dear. I did wonder if you’d notice. Yes, they were both mine.'],
-      ['you', 'You cried at the funeral. We thought you’d only been told to break the news.'],
+      ['rime', 'Hello, dear. I did think I heard somebody. Come into the light, would you?'],
+      ['you', 'This isn’t one of the four villages. This is Eskerfell.'],
+      ['rime', 'No, I wouldn’t go near those. Somebody might follow me. I come up here once a month to do the stone. The snow gets in the letters.'],
+      ['you', 'It’s your plan, the one with the card over the name. And so was Hollin. And so was this.'],
+      ['rime', 'Yes, they were all mine. I did wonder if anybody would notice.'],
+      ['you', 'You cried at the funeral. Perrin told me. We thought you’d only been told to break the news.'],
       ['rime', 'I did cry. I’d named most of them. But somebody had to choose a village, and I thought it would be kinder coming from a person who knew them.'],
-      ['rime', 'You mustn’t feel you have to do this, you know. It’s a lot, the first time. If it’s too much for you, just say, and we’ll use mine. I never mind.'],
+      ['rime', 'There’s a space at the bottom, look. That was for Perrin. I’d already had the P done, and then somebody came and said there was one left.'],
       ['you', 'Which four villages? I could stop you, you know. Right now.'],
       ['rime', 'Stop me? We’re on the same side, dear. We all want the same thing, that nobody ever hunts a mage again. We don’t go round hurting each other. We’re not monsters.'],
-      ['rime', 'And if you did, you wouldn’t be one of us any more, would you? You’d have to start all over again. So, will you be choosing one, or shall I?'],
+      ['rime', 'And if you did, you wouldn’t be one of us any more, would you? You’d have to start all over again. So, will you be choosing one, or shall I? I never mind.'],
     ],
-    note: { title: 'You, or Speaker Rime', text: 'Whoever gives the orders wants somebody to take their place, and it’s you or Speaker Rime. She planned Eskerfell, and Hollin, and she’s got four more villages ready that nobody could warn. If you don’t choose the next war, hers is the one they’ll use, and she’ll be the one who’s sent for.' },
+    note: { title: 'You, or Speaker Rime', text: 'Whoever gives the orders wants somebody to take their place, and it’s you or Speaker Rime. You followed her into the hills to find out which four villages she meant, and she’d only gone up to Eskerfell, to look after the stone. She chose Eskerfell, and Hollin, and nobody can warn the next ones. If you don’t choose the next war, hers is the one they’ll use, and she’ll be the one who’s sent for.' },
   },
+};
+
+/** Following her: what you say to yourself, and what she says at each place she stops (she thinks she's by herself). */
+export const LANTERN: { hello: Said[]; stops: { said: Said[]; then?: Said[] }[]; caught: Said[][]; lost: Said[] } = {
+  hello: [['you', 'There’s her lantern. I’ll stay well back, and see which way she goes.']],
+  stops: [
+    { said: [['rime', 'Evening, Marta. I named all three of yours, do you remember? The little one sneezed on me.']] },
+    { said: [['rime', 'That was the baker’s. Nobody’s been up to sweep it. I’ll have to ask somebody.']], then: [['you', 'Nobody lives here. There isn’t a roof on any of it.']] },
+    { said: [['rime', 'That bucket never did hang straight. Everybody used to moan about it.']], then: [['you', 'A well with a wonky bucket. Perrin told me about that. This is Eskerfell.']] },
+  ],
+  caught: [
+    [['rime', 'Is somebody there? You’ll catch your death, whoever you are.']],
+    [['rime', 'There it is again. I’m sure I heard somebody.']],
+    [['rime', 'If you’re a fox, I haven’t got anything for you.']],
+  ],
+  lost: [['you', 'I’ve lost her. I’ll have to go back to where I last saw the lantern.']],
 };

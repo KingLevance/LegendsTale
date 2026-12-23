@@ -4,6 +4,7 @@ import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
 import { battleStats, BattleStats, rankOf, scrollFor } from '../engine/game';
 import { siegeLabel } from './siege';
 import { causeLabel } from './cause';
+import { stalkLabel } from './stalk';
 import { kingFights, kingLabel } from './king';
 import { sunderLabel } from './sunder';
 import { waiting } from '../engine/quests';
@@ -97,6 +98,10 @@ export interface HudSnapshot {
   clash: number | null;
   /** The King's beaten, and what happens next is up to you. */
   choosing: Path | null;
+  /** It's gone dark, for a moment (see stalk.ts). */
+  dark: boolean;
+  /** There's nobody to fight: you're following somebody. */
+  sneaking: boolean;
   /** The spell just read off a scroll, for as long as the news of it shows. */
   scroll: SpellId | null;
   cut: { key: number; name: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
@@ -582,8 +587,10 @@ export class WorldRuntime {
       exam: b?.exam ? examView(b.exam) : null,
       scroll: b?.scroll?.is === 'read' && this.sim.time - b.scroll.at < 5 ? b.scroll.id : null,
       rival: b?.rival && !b.result ? (b.king ? rivalView(b.rival, kingFights(b.king) ? b.king.who : null, 'king') : rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null)) : b?.hunt ? huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element]) : null,
-      siege: ((s) => (b?.king ? { label: kingLabel(b.king), reading: false } : b?.cause ? { label: causeLabel(b.cause), reading: false } : s?.turned || (s && !b?.result) ? { label: siegeLabel(s, foes()), reading: s.stage === 'reading' && !s.read } : b?.sunder ? { label: sunderLabel(b.sunder, foes()), reading: false } : null))(b?.siege),
+      siege: ((s) => (b?.king ? { label: kingLabel(b.king), reading: false } : b?.cause ? { label: causeLabel(b.cause), reading: false } : b?.stalk ? { label: stalkLabel(b.stalk), reading: false } : s?.turned || (s && !b?.result) ? { label: siegeLabel(s, foes()), reading: s.stage === 'reading' && !s.read } : b?.sunder ? { label: sunderLabel(b.sunder, foes()), reading: false } : null))(b?.siege),
       clash: ((c) => (c && c.won === null ? Math.round(c.k * 50) / 50 : null))(b?.sunder?.clash ?? b?.king?.clash),
+      dark: !!b?.stalk?.dark,
+      sneaking: !!b?.stalk,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,
       cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };

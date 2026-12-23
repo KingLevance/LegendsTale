@@ -40,6 +40,7 @@ const AIRS: Record<string, Air[]> = {
   dunes: [{ n: 130, colors: ['#ffe2ae', '#f4c98c'], size: 0.07, move: [4.6, 0.15, 1.6], wander: 0.8, glow: false, high: 5 }],
   crypt: [{ n: 70, colors: ['#ffc46a', '#c79bff'], size: 0.1, move: [0.1, 0.35, 0.05], wander: 0.8, blink: 1.1, glow: true, high: 5 }, { n: 40, colors: ['#c0602c', '#8a4426'], size: 0.17, move: [0.9, -0.7, 0.3], wander: 1.1, glow: false, high: 7 }],
   pass: [{ n: 420, colors: ['#ffffff', '#e4efff'], size: 0.12, move: [1.6, -1.9, 0.5], wander: 0.7, glow: false, high: 13 }],
+  eskerfell: [{ n: 300, colors: ['#ffffff', '#e4efff'], size: 0.12, move: [0.5, -1.1, 0.2], wander: 0.8, glow: false, high: 12 }],
   nest: [{ n: 320, colors: ['#ffffff', '#d4e6ff'], size: 0.1, move: [2.6, -1.4, 0.9], wander: 0.8, glow: false, high: 12 }, { n: 36, colors: ['#8fe4ff', '#c4a8ff'], size: 0.14, move: [0, 0.25, 0], wander: 0.8, blink: 1, glow: true, high: 4 }],
   gate: [{ n: 130, colors: ['#ffb14a', '#ff5a24'], size: 0.09, move: [0.9, 0.9, 0.4], wander: 1.1, blink: 2.6, glow: true, high: 9 }, { n: 90, colors: ['#8a7f7a', '#5f5654'], size: 0.09, move: [0.6, -0.5, 0.2], wander: 0.6, glow: false, high: 9 }],
   sundering: [{ n: 150, colors: ['#c79bff', '#7fd4ff'], size: 0.12, move: [0.1, 0.8, 0.05], wander: 0.7, blink: 1.4, glow: true, high: 10 }],

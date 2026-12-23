@@ -32,6 +32,7 @@ const PAINTS: Record<string, Paint> = {
   crypt: { leaves: ['#a4522c', '#b8702f', '#8a4a34'], stone: '#a59fae', wash: ['#6a5f7c', 0.14] },
   pass: { leaves: ['#3f7a5c', '#356b54', '#4c8763'], snow: 0.95, stone: '#97a3b4' },
   nest: { leaves: ['#41705f', '#507a68'], snow: 0.9, stone: '#8c9cb2', wash: ['#6d86a8', 0.16] },
+  eskerfell: { leaves: ['#3f7a5c', '#356b54', '#41705f'], snow: 0.95, stone: '#8c9cb2', wash: ['#5b6c8c', 0.2] },
   gate: { leaves: ['#9a5a30', '#84603a', '#7a6a44'], stone: '#9c938e', wash: ['#6b5148', 0.16] },
   sundering: { leaves: ['#6a5a78', '#7a5f6a'], stone: '#8d8299', wash: ['#5b4a78', 0.22] },
   // Magacia: pale stone, and blossom among the green.

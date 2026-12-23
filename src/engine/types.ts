@@ -321,6 +321,8 @@ export interface Payout {
   /** Hollin's burned, or hasn't; and the Sundering's settled: on which road. */
   caused?: Path;
   settled?: Path;
+  /** You've followed Speaker Rime to where she was going. */
+  followed?: boolean;
   /** The job you picked, done (which); and how all of it ended. */
   helped?: string;
   ended?: Ending;

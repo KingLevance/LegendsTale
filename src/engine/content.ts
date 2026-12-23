@@ -207,6 +207,11 @@ export const CAUSES: ContractDef[] = [
   c({ id: 'errand', name: 'An Errand at Hollin', description: 'The Arbiter needs a village burned, and Aurelia blamed for it. A coat will be provided.', kind: 'raid', tier: 4, rank: 0, employer: 'aurelia', enemy: 'frostmark', biome: 'snow', like: 'pass', allies: 5, enemies: 8, reserves: 3, difficulty: 2.8, pay: 1600, renown: 700, xp: 900 }),
 ];
 
+/** Speaker Rime, off up the road with a lantern (see LANTERN in heir.ts): only while there's somebody to follow. */
+export const LANTERNS: ContractDef[] = [
+  c({ id: 'lantern', name: 'After Speaker Rime', description: 'She’s gone up into the Frostmark hills by herself, at night, with a lantern. If she’s off to look at those four villages, you’d find out which they are. There’s no fighting in this one: stay back, and don’t be seen.', kind: 'raid', tier: 3, rank: 0, employer: 'frostmark', biome: 'snow', like: 'eskerfell', allies: 0, enemies: 0, reserves: 1, difficulty: 1, pay: 0, renown: 300, xp: 500 }),
+];
+
 /** Emeric Lorne, King of Aurelia (see after.ts): in the square, or at his own empty tomb, once he's sent word. */
 export const KINGS: ContractDef[] = [
   c({ id: 'square', name: 'The King in the Square', description: 'Emeric Lorne founded Magacia three hundred years ago, and he’s been living off its licenses ever since. He’ll be in the square at nightfall, and he’d like it back. Nobody’s paying you for this one.', kind: 'raid', tier: 5, rank: 0, employer: 'aurelia', biome: 'plains', like: 'magacia', allies: 0, enemies: 0, reserves: 1, difficulty: 5, pay: 0, renown: 1500, xp: 2500 }),
@@ -217,7 +222,7 @@ export const KINGS: ContractDef[] = [
     nobody hires you for it, and it pays nothing but the license. */
 export const EXAM = c({ id: 'exam', name: 'The License Exam', description: 'Learn the ropes with Guildmaster Venn, then spar with the other candidate, Perrin Rook.', kind: 'raid', tier: 1, rank: 0, employer: 'aurelia', biome: 'plains', allies: 0, enemies: 0, reserves: 1, difficulty: 1, pay: 0, renown: 0, xp: 0 });
 
-export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries([...CONTRACTS, ...HUNTS, ...CAUSES, ...KINGS, EXAM].map((x) => [x.id, x]));
+export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries([...CONTRACTS, ...HUNTS, ...CAUSES, ...LANTERNS, ...KINGS, EXAM].map((x) => [x.id, x]));
 
 /** The Concord's share of every contract, paid on top of the fee by whoever does the hiring. */
 export const TITHE = 0.15;

@@ -11,7 +11,7 @@ import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Inventory, Trial } from '../components/Inventory';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, STAFFS } from '../engine/content';
-import { CAUSE } from '../engine/story';
+import { CAUSE, LANTERN_ID } from '../engine/story';
 import { MAGIC } from '../engine/schools';
 import { resonanceOf, robeColorOf, seenAs } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
@@ -28,6 +28,14 @@ import type { Look } from '../world/scene';
 
 const NATIVE = Platform.OS !== 'web';
 
+/** It goes dark while you're both put back a little way (see stalk.ts). */
+const Dark = memo(function Dark({ on }: { on: boolean }) {
+  const [k] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(k, { toValue: on ? 1 : 0, duration: 450, useNativeDriver: NATIVE }).start();
+  }, [k, on]);
+  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#05060f', opacity: k }]} />;
+});
 /** Black bars top and bottom while the arrival's opening shot plays. */
 const Letterbox = memo(function Letterbox({ on }: { on: boolean }) {
   const { height } = useWindowDimensions();
@@ -89,11 +97,15 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     return { ...state, hero: { ...hero, loadout: { ...hero.loadout, ...trial }, appearance: trial.outfit && hero.appearance ? { ...hero.appearance, outfit: null } : hero.appearance } };
   }, [state, trial]);
   const { staff, outfit } = dressed.hero.loadout;
-  // (One errand comes with a coat.)
+  // (One errand comes with a coat, and a hood to keep up.)
   const robe = contract?.id === CAUSE.uphold ? NATIONS.aurelia.color : robeColorOf(dressed.hero);
   const resonance = resonanceOf(dressed.hero);
   const saved = dressed.hero.appearance;
-  const appearance = useMemo(() => seenAs({ appearance: saved, loadout: { staff, outfit, spells: [] } }), [saved, staff, outfit]);
+  const hooded = contract?.id === CAUSE.uphold;
+  const appearance = useMemo(() => {
+    const seen = seenAs({ appearance: saved, loadout: { staff, outfit, spells: [] } });
+    return hooded ? { ...seen, outfit: 'ranger' as const, headwear: 'own' as const } : seen;
+  }, [saved, staff, outfit, hooded]);
   // A white flash as the portal takes you, fading to the loading screen on the far side.
   const [whiteout] = useState(() => new Animated.Value(0));
   // The loading screen covers a world from the moment it's asked for until its first picture is drawn, and the world is
@@ -174,7 +186,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const bossFight = !!contract && contract.kind === 'raid' && hud.waves > 0 && hud.wave >= hud.waves;
   const bout = hud.exam?.fight ?? 'none';
   const rivalry = hud.rival?.foe != null;
-  useEffect(() => setMusic(contract ? (bossFight || rivalry ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town'), [contract, bossFight, rivalry, bout]);
+  // (There's nothing playing up on the road to Eskerfell but the snow.)
+  useEffect(() => setMusic(contract?.id === LANTERN_ID ? null : contract ? (bossFight || rivalry ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town'), [contract, bossFight, rivalry, bout]);
   const loot = hud.loot;
   useEffect(() => {
     if (loot > 0) playSfx('coin');
@@ -236,7 +249,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           world mounted, still running and drawing underneath the new one.) */}
       <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
-      <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} />
+      <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={contract?.id === LANTERN_ID} />
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && <HubHud borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} />}
       {wardrobe && (
@@ -260,6 +273,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {hud.siege?.reading && !hud.over && <PapersPanel hero={state.hero} onDone={() => runtime.putAway()} />}
       {hud.choosing && !hud.over && <KingPanel path={hud.choosing} onChoose={(e) => runtime.decide(e)} />}
       {payout && <PayoutPanel hero={state.hero} payout={payout} onDone={home} />}
+      {contract?.id === LANTERN_ID && <Dark on={hud.dark} />}
       {contract && <Letterbox on={hud.intro} />}
       {cover && (
         <Animated.View pointerEvents={held !== null ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: veil }]}>

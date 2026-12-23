@@ -100,17 +100,19 @@ const SLIDE_REACH = 14;
 /** All that the controls show or go by of the battle's state. (Anything more they come to use has to be added here.) */
 type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'cut' | 'exam' | 'lock' | 'slices' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'wheel'>;
 const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, !!h.cut, h.exam?.teach, !!h.lock, h.slices, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
-type Props = { input: Input; hud: Shown; spellIcons: (string | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => boolean; onFlick?: (side: 1 | -1) => boolean; lookOnly?: boolean };
+type Props = { input: Input; hud: Shown; spellIcons: (string | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => boolean; onFlick?: (side: 1 | -1) => boolean; lookOnly?: boolean; noFight?: boolean };
 
 /** Drawn again only when something on them has changed, not each time a foe is hurt or a number ticks over elsewhere on the
     screen. (What a tap, a lock and a flick do is settled when the world is made: see its key in play.tsx.) */
-export const TouchControls = memo(Controls, (a, b) => a.input === b.input && a.lookOnly === b.lookOnly && a.castIcon === b.castIcon && String(a.spellIcons) === String(b.spellIcons) && String(a.peekIcons) === String(b.peekIcons) && shown(a.hud) === shown(b.hud));
+export const TouchControls = memo(Controls, (a, b) => a.input === b.input && a.lookOnly === b.lookOnly && a.noFight === b.noFight && a.castIcon === b.castIcon && String(a.spellIcons) === String(b.spellIcons) && String(a.peekIcons) === String(b.peekIcons) && shown(a.hud) === shown(b.hud));
 
-function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', onTap, onLock, onFlick, lookOnly = false }: Props) {
+function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', onTap, onLock, onFlick, lookOnly = false, noFight = false }: Props) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // With `lookOnly` (the wardrobe's open) there are no buttons and no stick: anywhere you drag turns the camera.
-  const buttons = lookOnly ? [] : layoutButtons(width, height, insets.right, insets.bottom, insets.left);
+  // With `noFight` there's only what moves you.
+  const all = lookOnly ? [] : layoutButtons(width, height, insets.right, insets.bottom, insets.left);
+  const buttons = noFight ? all.filter((b) => b.id === 'jump' || b.id === 'blink') : all;
   const touches = useRef(new Map<string, Touch>());
   // Where the stick and its knob are drawn: moved without drawing the rest of the controls again for every report.
   const [stick, setStick] = useState(false);

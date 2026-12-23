@@ -1,7 +1,7 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
 import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, WHOLE } from './after';
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
-import { CAUSE, CHOICE, choosing, GATE, heirWaiting, isCause, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
+import { CAUSE, CHOICE, choosing, following, GATE, LANTERN_ID, heirWaiting, isCause, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, OUTFITS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
@@ -118,6 +118,7 @@ export function contractLock(hero: Hero, c: ContractDef): string | null {
     return null;
   }
   if (isCause(c.id)) return s.choice && s.heard && !s.caused && CAUSE[s.choice] === c.id ? null : 'Nobody’s told you about it yet';
+  if (c.id === LANTERN_ID) return following(hero) ? null : 'Nobody’s told you about it yet';
   if (isKing(c.id)) return s.summoned && (s.ending || KING[s.choice!] === c.id) ? null : 'Nobody’s told you about it yet';
   if (c.hunt) return huntOpen(hero, c.id) ? null : 'Nobody’s told you about it yet';
   if (OPEN_CONTRACTS) return null;
@@ -251,7 +252,7 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
 
 /** What a contract with Perrin Rook on it adds to the story. A clue takes a win, and hearing them out: for a foe, that's
     beating them. */
-function tell(hero: Hero, contract: string, victory: boolean, { rival, papers: read = false, ending }: Pick<ContractResult, 'rival' | 'papers' | 'ending'>): { hero: Hero; note: Pick<Payout, 'clue' | 'missed' | 'revealed' | 'caused' | 'settled' | 'helped' | 'ended'> } {
+function tell(hero: Hero, contract: string, victory: boolean, { rival, papers: read = false, ending }: Pick<ContractResult, 'rival' | 'papers' | 'ending'>): { hero: Hero; note: Pick<Payout, 'clue' | 'missed' | 'revealed' | 'caused' | 'followed' | 'settled' | 'helped' | 'ended'> } {
   if (contract === GATE && rival && !hero.story?.revealed) {
     if (!victory || !read) return { hero, note: { missed: true } };
     return { hero: { ...hero, story: { ...storyOf(hero), revealed: true, last: contract } }, note: { revealed: true } };
@@ -259,6 +260,7 @@ function tell(hero: Hero, contract: string, victory: boolean, { rival, papers: r
   const at = storyOf(hero);
   if (at.choice && contract === CAUSE[at.choice] && !at.caused) return victory && rival ? { hero: { ...hero, story: { ...at, caused: true } }, note: { caused: at.choice } } : { hero, note: {} };
   if (at.choice && contract === SUNDERING && !at.settled) return victory && rival === 'beaten' ? { hero: { ...hero, gold: hero.gold + SETTLED_GOLD, story: { ...at, settled: true, beaten: at.beaten + 1 } }, note: { settled: at.choice } } : { hero, note: {} };
+  if (contract === LANTERN_ID && following(hero)) return victory ? { hero: { ...hero, story: { ...at, rime: true } }, note: { followed: true } } : { hero, note: {} };
   // (Won is done, whether or not you and Perrin settled anything.)
   if (at.pick === contract && !at.helped) return victory ? { hero: { ...hero, story: { ...at, helped: true, last: contract } }, note: { helped: contract } } : { hero, note: {} };
   if (at.choice && contract === KING[at.choice] && !at.ending) return victory && ending ? { hero: { ...hero, gold: hero.gold + ENDED_GOLD, story: { ...at, ending } }, note: { ended: ending } } : { hero, note: {} };
@@ -304,7 +306,7 @@ export function reduce(state: GameState, action: Action): GameState {
       return { ...state, hero: { ...hero, story: { ...s, ...(s.founder ? { summoned: true } : s.heard ? { founder: true } : { heard: true }) } } };
     }
     case 'heir':
-      return heirWaiting(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), rime: true } } } : state;
+      return heirWaiting(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), ...(storyOf(hero).choice === 'uphold' ? { traced: true } : { rime: true }) } } } : state;
     case 'pick': {
       const s = storyOf(hero);
       const job = jobOf(s.choice, action.id);
@@ -342,7 +344,7 @@ export function reduce(state: GameState, action: Action): GameState {
       const told = tell(paid, c.id, action.result.victory, action.result);
       const quests = payout.victory ? questsWon(told.hero, c.id) : { hero: told.hero, moved: [] };
       Object.assign(payout, told.note, last && { scroll: last }, quests.moved.length && { quests: quests.moved });
-      const lines = [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
+      const lines = payout.followed ? ['You followed Speaker Rime to Eskerfell.'] : [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
       if (payout.drop) lines.push(`Found in the spoils: ${payout.drop}.`);
       if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);
       if (payout.caused) lines.push(payout.caused === 'overthrow' ? 'Hollin’s safe. The clans are marching anyway.' : 'Hollin’s burned, and the clans think Aurelia did it.');

@@ -3,7 +3,7 @@
 import { rng } from '../engine/rng';
 import { EXAM } from '../engine/content';
 import { KING } from '../engine/after';
-import { isCause } from '../engine/story';
+import { isCause, LANTERN_ID } from '../engine/story';
 import { ELEMENTS, MAGIC } from '../engine/schools';
 import type { Biome, ContractDef, Element } from '../engine/types';
 import { atHour, Coat, GROW, grown, HALLS, lineDist, PIECES, Place, placeFor, PLAZA } from './places';
@@ -325,6 +325,8 @@ const LANDS: Record<string, Partial<Land>> = {
   pass: { valley: 9.5, mounds: 2, hollows: 0, crags: 2 },
   // The barrow: a field of grave mounds.
   nest: { valley: 3, levels: 2, step: 1.3, crisp: 0.3, mounds: 9, moundH: 3.6, moundLong: 1.3, hollows: 0, crags: 2 },
+  // Eskerfell: a fold in the hills, and a road up it.
+  eskerfell: { valley: 7, levels: 2, step: 1.4, crisp: 0.3, mounds: 3, hollows: 0, crags: 2, gathered: 0.55 },
   // The gate stands on high ground: you storm it uphill, terrace by terrace.
   gate: { base: 2.4, climb: 4.5, levels: 2, step: 1.2, span: 120, crisp: 0.6, mounds: 2, moundH: 2.6, hollows: 0, crags: 1 },
   // The Sundering: the land has split, and the sea has come into the cracks.
@@ -659,5 +661,5 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   }
   // (The fountain's in its place whichever way you've come to the square.)
   if (contract.id === KING.overthrow) obstacles.unshift(...squareOf());
-  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, place: place ?? undefined, contract: contract.like ?? contract.id, night: isCause(contract.id) || contract.id === KING.overthrow, obstacles, spawns, points, stations: [] };
+  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, place: place ?? undefined, contract: contract.like ?? contract.id, night: isCause(contract.id) || contract.id === KING.overthrow || contract.id === LANTERN_ID, obstacles, spawns, points, stations: [] };
 }

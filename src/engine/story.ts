@@ -117,6 +117,8 @@ export interface Story {
   founder?: boolean;
   /** Act five (see heir.ts, and then after.ts): that you've found out who else was up for the King's place; which job you took on first, or which war you chose; that you've done it; that the King's
       sent word; and how it ended. */
+  /** (Uphold: you know whose plan it is, and she's gone off up the road with a lantern.) */
+  traced?: boolean;
   rime?: boolean;
   pick?: string;
   helped?: boolean;
@@ -154,6 +156,7 @@ export function rivalFor(hero: Hero, contract: string, seed: number, other = fal
     if (!s.choice || !s.summoned || (!s.ending && KING[s.choice] !== contract)) return null;
     return { contract, side: 'foe', again: !!s.ending, grown: 3, seed, path: contract === KING.uphold ? 'uphold' : 'overthrow', toll: jobOf('uphold', s.pick)?.toll };
   }
+  if (contract === LANTERN_ID) return following(hero) ? { contract, side: 'ally', again: false, grown: 3, seed, path: 'uphold' } : null;
   if (s.choice && s.pick === contract && !s.helped) return { contract, side: s.choice === 'overthrow' ? 'ally' : 'foe', again: false, grown: 3, seed, job: s.choice };
   const m = RISING[contract];
   if (!m) return null;
@@ -335,7 +338,10 @@ export const vennWaiting = (hero: Hero) => {
   return !!s.choice && (!s.heard || (!!s.settled && !s.founder) || heirWaiting(hero) || picking(hero) || (!!s.helped && !s.summoned));
 };
 /** ...and it's a plan, with nobody's name on it (see heir.ts). */
-export const heirWaiting = (hero: Hero) => !!storyOf(hero).founder && !storyOf(hero).rime && !storyOf(hero).pick;
+export const heirWaiting = (hero: Hero) => !!storyOf(hero).founder && !storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
+/** She's on her way up into the hills, and you could go after her (see world/stalk.ts). */
+export const LANTERN_ID = 'lantern';
+export const following = (hero: Hero) => !!storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
 /** ...and it's a question: which of three. */
 export const picking = (hero: Hero) => !!storyOf(hero).founder && !!storyOf(hero).rime && !storyOf(hero).pick;
 /** What that is: what they say, and what they hand you (nothing, if it's you who has to say). */
@@ -480,6 +486,7 @@ export const SUNDER: Record<Path, SunderSaid> = {
       ['arbiter', 'I’ll leave you two to it. I’m late for a meeting about this.'],
       'I knew they’d send you. I did sort of hope for somebody I could beat.',
       'You know what they are. You read the same letters I did, I was looking over your shoulder. I just don’t get it.',
+      'They burned Hollin, you know. I was standing as close to them as I am to you, and I couldn’t even see who it was.',
       'I’m not cross. I am, actually. I’m really, really cross. Sorry.',
     ],
     half: ['Do you hear that? That’s what it sounded like, when I was nine!'],
@@ -530,16 +537,16 @@ export const HOLLIN: Record<Path, Record<'hello' | 'second' | 'third' | 'end' | 
     after: [['villager', 'Will they listen, if you tell them? The armies?'], ['villager', 'You’d better go. Here, take the coat with you. Somebody ought to see it.']],
   },
   uphold: {
-    hello: [['arbiter', 'That business at the gate’s been withdrawn, by the way. It was only an order. I’m told this one’s to see whether you can be relied on. No, I’ve never met him, nobody has.'], ['arbiter', 'Here’s your coat. It’s Aurelian, so do try to look cross. Five houses, please, and then straight home.'], ['arbiter', 'Everyone should have been got out by now. I’m almost sure somebody was asked to do that.']],
+    hello: [['arbiter', 'That business at the gate’s been withdrawn, by the way. It was only an order. I’m told this one’s to see whether you can be relied on. No, I’ve never met him, nobody has.'], ['arbiter', 'Here’s your coat. It’s Aurelian, so do try to look cross. And do keep the hood up and the scarf on, we can’t have anybody knowing you. Five houses, please, and then straight home.'], ['arbiter', 'Everyone should have been got out by now. I’m almost sure somebody was asked to do that.']],
     second: [['villager', 'It’s Aurelia! It’s the Aurelians!']],
     third: [['villager', 'Where are Hanne’s boys? Has anyone got Hanne’s boys?'], 'I’ve got them! I’ve got both of them, they’re all right! Keep going, up the hill!'],
     end: [
       'Is that everybody? Count them again. Please, just count them again.',
       'Somebody put a note under my door. It just said Hollin, tonight, get everyone out. If they hadn’t...',
-      'And you, in the coat, what is wrong with... Oh.',
-      'It’s you.',
-      'It was a coat like that one. I used to lie there and try to remember a face, and there never was one. It was just the coat.',
-      'I’m going to go and tell them all of it, both armies, every letter. Don’t say anything. Please don’t say anything to me.',
+      'And you, in the coat! Yes, you! There are forty people up that hill with no shoes on!',
+      'Take that scarf off and let me look at you. No. No, I didn’t think you would.',
+      'There wasn’t a face last time, either. I used to lie there and try to remember one, and it was only ever the coat.',
+      'I’m going to go and tell them all of it, both armies, every letter. And you can tell whoever sent you that I said so.',
     ],
     after: [['arbiter', 'All done? Splendid. Speaker Rime will have the letter in time for breakfast. Do hand the coat back in, they count them.']],
   },
@@ -549,7 +556,7 @@ export const DOOR = { over: 'UNDER PERRIN’S DOOR', title: 'Hollin. Tonight. Ge
 /** What came of it, for the pay slip and the notebook. */
 export const CAUSED: Record<Path, Clue> = {
   overthrow: { title: 'Hollin', text: 'Concord mages in Aurelian coats came to burn a Frostmark village. You drove them off, but Speaker Rime had her letter written before they set out. The clans march anyway.' },
-  uphold: { title: 'Hollin', text: 'You put on an Aurelian coat and burned a Frostmark village. Everyone got out, because Perrin had found a note under their door. By breakfast, the clans had sworn to make Aurelia pay.' },
+  uphold: { title: 'Hollin', text: 'You put on an Aurelian coat and burned a Frostmark village. Everyone got out, because Perrin had found a note under their door. They looked straight at you, and never saw who it was. By breakfast, the clans had sworn to make Aurelia pay.' },
 };
 
 /** What to do next in the story, for the corner of the screen and the notebook. */
@@ -569,6 +576,7 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   if (s.ending) return null;
   const up = s.choice === 'uphold';
   if (heirWaiting(hero)) return { title: up ? 'One of Two' : 'One Bag Between Them', goal: up ? 'Selwyn’s waiting for you, at the Guild Board.' : 'See Venn, at the Guild Board.' };
+  if (following(hero)) return { title: 'After Speaker Rime', goal: 'Follow her into the hills, and find out where she’s going.', contract: LANTERN_ID };
   if (!s.pick) return { title: up ? 'A Chair That Wobbles' : 'Three Real Letters', goal: 'See Venn, at the Guild Board.' };
   if (!s.helped) return { title: up ? 'The Next War' : 'Work That Isn’t War', goal: up ? `See it done: ${jobOf(s.choice, s.pick)!.label}.` : `${jobOf(s.choice, s.pick)!.label}.`, contract: s.pick };
   if (!s.summoned) return { title: 'One More Letter', goal: 'See Venn, at the Guild Board.' };

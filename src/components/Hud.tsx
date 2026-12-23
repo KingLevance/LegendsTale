@@ -221,7 +221,7 @@ export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnaps
   return (
     <Frame>
       <View pointerEvents="box-none" style={styles.top}>
-        <Pressable style={[styles.panel, { width: 190 }]} onPress={togglePerf} accessibilityLabel="Health and mana">
+        <Pressable style={[styles.panel, { width: 190 }, hud.sneaking && { opacity: 0 }]} onPress={togglePerf} accessibilityLabel="Health and mana">
           <Bar value={hud.hp} max={hud.maxHp} color={colors.hp} height={11} />
           <Text style={styles.small}>
             Health {hud.hp}/{hud.maxHp}
@@ -274,7 +274,7 @@ export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnaps
             </>
           ) : (
             <Text style={styles.count}>
-              {hud.siege?.label ? `${hud.siege.label} · ${'♥'.repeat(Math.max(0, hud.lives))}` : `Wave ${hud.wave}/${hud.waves} · ${hud.foesLeft} left · ${'♥'.repeat(Math.max(0, hud.lives))}`}
+              {hud.sneaking ? hud.siege?.label : hud.siege?.label ? `${hud.siege.label} · ${'♥'.repeat(Math.max(0, hud.lives))}` : `Wave ${hud.wave}/${hud.waves} · ${hud.foesLeft} left · ${'♥'.repeat(Math.max(0, hud.lives))}`}
             </Text>
           )}
           {hud.scroll && <ScrollCard id={hud.scroll} />}
@@ -295,13 +295,13 @@ export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnaps
 
         <View style={{ alignItems: 'flex-end', gap: 4 }} pointerEvents="box-none">
           <CornerButton label="Retreat" onPress={onRetreat} text="🏳️" />
-          <Text style={[styles.small, hudTheme.shadow]} pointerEvents="none">
+          {!hud.sneaking && <Text style={[styles.small, hudTheme.shadow]} pointerEvents="none">
             ☠ {hud.kills} · <Text style={{ color: colors.gold }}>{hud.loot}g</Text>
-          </Text>
-          <View pointerEvents="none" style={styles.dealt} accessibilityLabel={`Damage done: ${hud.dealt}`}>
+          </Text>}
+          {!hud.sneaking && <View pointerEvents="none" style={styles.dealt} accessibilityLabel={`Damage done: ${hud.dealt}`}>
             <Text style={styles.dealtLabel}>DAMAGE</Text>
             <Text style={styles.dealtValue}>{hud.dealt.toLocaleString('en-US')}</Text>
-          </View>
+          </View>}
         </View>
       </View>
       {hud.down > 0 && !hud.over && (

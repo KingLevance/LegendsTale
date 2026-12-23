@@ -3,14 +3,14 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CAUSES, CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, HUNTS, KINGS, NATIONS, OUTFITS, RANKS, SPELLS, STAFFS, STIPEND } from '../engine/content';
+import { CAUSES, CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, HUNTS, KINGS, LANTERNS, NATIONS, OUTFITS, RANKS, SPELLS, STAFFS, STIPEND } from '../engine/content';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, UNDER, WHOLE } from '../engine/after';
 import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { huntOpen, stepsDone, wordWith } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
 import { type Adviser, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
-import { CAUSED, CHOICE, choosing, CLUES, type Clue, DOOR, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
+import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, type Clue, DOOR, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
@@ -191,8 +191,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
       <HeirPanel
         path={storyOf(hero).choice!}
         onDone={() => {
-          // (On the one road there's no getting up from the table till you've answered.)
-          if (storyOf(hero).choice === 'overthrow') setTalking(false);
+          setTalking(false);
           dispatch({ type: 'heir' });
         }}
       />
@@ -209,7 +208,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
         <Btn label={hero.licensed === false ? 'Begin' : 'Practice'} kind={hero.licensed === false ? 'primary' : 'plain'} onPress={onExam} />
       </Row>
       {peace ? <Text style={styles.muted}>Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.</Text> : null}
-      {[...CAUSES.filter((c) => !contractLock(hero, c)), ...KINGS.filter((c) => !contractLock(hero, c)), ...HUNTS.filter((h) => huntOpen(hero, h.id)).sort((a, b) => (hero.completed[a.id] ?? 0) - (hero.completed[b.id] ?? 0)), ...board].map((c) => {
+      {[...CAUSES.filter((c) => !contractLock(hero, c)), ...LANTERNS.filter((c) => !contractLock(hero, c)), ...KINGS.filter((c) => !contractLock(hero, c)), ...HUNTS.filter((h) => huntOpen(hero, h.id)).sort((a, b) => (hero.completed[a.id] ?? 0) - (hero.completed[b.id] ?? 0)), ...board].map((c) => {
         const lock = contractLock(hero, c);
         const wins = hero.completed[c.id] ?? 0;
         const best = hero.grades?.[c.id];
@@ -217,10 +216,10 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
         return (
           <Row
             key={c.id}
-            active={(!!c.hunt && !wins) || CAUSES.includes(c) || (KINGS.includes(c) && !story.ending) || (!!picked && c.id === picked.id) || (c.id === SUNDERING && !lock && !!story.choice && !story.settled)}
-            icon={c.hunt ? '👁️' : c.kind === 'front' ? '⚔️' : '🐉'}
+            active={(!!c.hunt && !wins) || CAUSES.includes(c) || LANTERNS.includes(c) || (KINGS.includes(c) && !story.ending) || (!!picked && c.id === picked.id) || (c.id === SUNDERING && !lock && !!story.choice && !story.settled)}
+            icon={c.hunt ? '👁️' : c.id === LANTERN_ID ? '🏮' : c.kind === 'front' ? '⚔️' : '🐉'}
             name={`${c.name}  ${'★'.repeat(c.tier)}`}
-            detail={`${c.hunt ? 'Hunt' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
+            detail={c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${c.hunt ? 'Hunt' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
             description={picked && c.id === picked.id ? picked.means : c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
           >
             {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}
@@ -594,7 +593,7 @@ function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Acti
 
 /** The other one who's up for the King's place: a plan, whose it must be, and having it out with her. */
 function HeirPanel({ path, onDone }: { path: Path; onDone: () => void }) {
-  const { before, sign, face } = HEIR[path];
+  const { before, sign, face, follow = face } = HEIR[path];
   const [stage, setStage] = useState<'before' | 'plan' | 'who' | 'face'>('before');
   const [i, setI] = useState(0);
   const [wrong, setWrong] = useState<Adviser[]>([]);
@@ -649,7 +648,7 @@ function HeirPanel({ path, onDone }: { path: Path; onDone: () => void }) {
       </View>
     );
   }
-  const lines = stage === 'before' ? before : face;
+  const lines = stage === 'before' ? before : follow;
   const [who, text] = lines[i];
   const next = () => (i < lines.length - 1 ? setI(i + 1) : stage === 'before' ? setStage('plan') : onDone());
   return (
@@ -715,12 +714,12 @@ export function PayoutPanel({ hero, payout, onDone }: { hero: Hero; payout: Payo
   const story = storyOf(hero);
   const [after, setAfter] = useState(false);
   const c = CONTRACT_BY_ID[payout.contract];
-  const told = payout.settled ? CHOICE[payout.settled].settled : payout.caused ? CAUSED[payout.caused] : payout.helped ? (jobOf(story.choice, payout.helped)?.done ?? null) : payout.ended ? ENDING[payout.ended].told : null;
+  const told = payout.settled ? CHOICE[payout.settled].settled : payout.caused ? CAUSED[payout.caused] : payout.followed ? HEIR.uphold.note : payout.helped ? (jobOf(story.choice, payout.helped)?.done ?? null) : payout.ended ? ENDING[payout.ended].told : null;
   if (after && payout.ended) return <EpiloguePanel pages={epilogue(payout.ended, story.choice!, story.pick)} onDone={onDone} />;
   return (
     <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.slip}>
-        <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
+        <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.followed ? 'ESKERFELL' : payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
         <Text style={styles.muted}>{c?.name}</Text>
         <View style={payout.clue || payout.revealed || payout.quests || told ? styles.beside : styles.stack}>
           <View style={styles.stack}>
@@ -730,7 +729,7 @@ export function PayoutPanel({ hero, payout, onDone }: { hero: Hero; payout: Payo
                 <Text style={{ color: colors.gold }}>+{payout.gold} gold</Text> · +{payout.renown} renown · +{payout.xp} XP
               </Text>
               <Text style={styles.muted}>
-                {payout.kills} {payout.kills === 1 ? 'foe' : 'foes'} felled{payout.victory ? '' : ' · a quarter fee for showing up'}
+                {payout.followed ? 'Nobody fought anybody' : `${payout.kills} ${payout.kills === 1 ? 'foe' : 'foes'} felled`}{payout.victory ? '' : ' · a quarter fee for showing up'}
               </Text>
               {payout.tithe ? (
                 <Text style={styles.muted}>
