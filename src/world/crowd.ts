@@ -19,9 +19,52 @@ interface Stamp {
   n: number;
 }
 
+/** A part of a figure read out into plain numbers: all of it but where its corners are is the same in every pose. */
+interface Part {
+  pos: Float32Array;
+  nor: Float32Array;
+  /** The four bones each corner follows (where each one's matrix begins, sixteen numbers to a bone), and by how much. */
+  si: Uint16Array | null;
+  sw: Float32Array | null;
+  uv: THREE.BufferAttribute;
+  color: THREE.BufferAttribute | null;
+  index: THREE.BufferAttribute;
+}
+/** (Asked of an attribute a number at a time, in whatever form the file keeps it, four poses over, it was most of the
+    cost of making a soldier's stamps.) */
+function read(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number): Float32Array {
+  const out = new Float32Array(a.count * size);
+  for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) out[i * size + k] = a.getComponent(i, k);
+  return out;
+}
+function partOf(m: THREE.SkinnedMesh, mat: THREE.MeshPhongMaterial): Part {
+  const { position, normal, uv, color, skinIndex, skinWeight } = m.geometry.attributes;
+  const count = position.count;
+  // (Coloured by its corners as well as painted: a soldier with his sword and shield folded in. A plain part takes its
+  // paint's own colour, too.)
+  let c: Float32Array | null = null;
+  if (!mat.map || mat.vertexColors) {
+    const tint = mat.map ? [1, 1, 1] : [mat.color.r, mat.color.g, mat.color.b];
+    const own = mat.vertexColors && color ? read(color, 3) : null;
+    c = new Float32Array(count * 3);
+    for (let i = 0; i < c.length; i++) c[i] = tint[i % 3] * (own ? own[i] : 1);
+  }
+  const index = m.geometry.index;
+  return {
+    pos: read(position, 3),
+    nor: read(normal, 3),
+    si: m.isSkinnedMesh ? Uint16Array.from(read(skinIndex, 4), (k) => k * 16) : null,
+    sw: m.isSkinnedMesh ? read(skinWeight, 4) : null,
+    uv: new THREE.BufferAttribute(uv ? read(uv, 2) : new Float32Array(count * 2), 2),
+    color: c && new THREE.BufferAttribute(c, 3),
+    index: index ? index.clone() : new THREE.BufferAttribute(Uint32Array.from({ length: count }, (_, i) => i), 1),
+  };
+}
+
 /** A figure as it stands right now, as plain unmoving geometry: its skin worked out here, once, instead of by the phone
-    for every soldier every frame. Parts with a painted skin keep it; the plain-coloured parts are folded into one. */
-function freeze(ch: Character, plain: THREE.Material): [THREE.BufferGeometry, THREE.Material][] {
+    for every soldier every frame. Parts with a painted skin keep it; the plain-coloured parts are folded into one.
+    `parts`: what's been read of it already, for its other poses. */
+export function freeze(ch: Pick<Character, 'root'>, plain: THREE.Material, parts: Map<THREE.Object3D, Part>): [THREE.BufferGeometry, THREE.Material][] {
   ch.root.position.set(0, 0, 0);
   ch.root.rotation.set(0, 0, 0);
   ch.root.updateMatrixWorld(true);
@@ -32,12 +75,11 @@ function freeze(ch: Character, plain: THREE.Material): [THREE.BufferGeometry, TH
     if (!m.isMesh || !m.visible) return;
     const mat = m.material as THREE.MeshPhongMaterial;
     if (!mat.color || mat.transparent) return; // (glows and the like: not from this far off)
-    const src = m.geometry;
-    const pos = src.attributes.position;
-    const nor = src.attributes.normal;
-    const count = pos.count;
-    const p = new Float32Array(count * 3);
-    const n = new Float32Array(count * 3);
+    let part = parts.get(m);
+    if (!part) parts.set(m, (part = partOf(m, mat)));
+    const { pos, nor, si, sw } = part;
+    const p = new Float32Array(pos.length);
+    const n = new Float32Array(pos.length);
     // Where each bone carries a point of the model to, all the way out into the world, worked out once a bone (not
     // four times a point, which is seconds of a phone's time for a company of soldiers).
     let bones: Float64Array | null = null;
@@ -51,84 +93,47 @@ function freeze(ch: Character, plain: THREE.Material): [THREE.BufferGeometry, TH
         bones.set(t.elements, k * 16);
       }
     }
-    const si = src.attributes.skinIndex;
-    const sw = src.attributes.skinWeight;
     const e = new Float64Array(16);
     if (!bones) e.set(m.matrixWorld.elements);
-    for (let i = 0; i < count; i++) {
-      if (bones) {
+    for (let o = 0, w = 0; o < pos.length; o += 3, w += 4) {
+      if (bones && si && sw) {
         // (A point follows up to four bones, each by its share.)
         e.fill(0);
-        for (let k = 0; k < 4; k++) {
-          const share = sw.getComponent(i, k);
+        for (let k = w; k < w + 4; k++) {
+          const share = sw[k];
           if (share === 0) continue;
-          const o = si.getComponent(i, k) * 16;
-          for (let j = 0; j < 15; j++) e[j] += share * bones[o + j];
+          const at = si[k];
+          for (let j = 0; j < 15; j++) e[j] += share * bones[at + j];
         }
       }
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
-      const o = i * 3;
+      const x = pos[o];
+      const y = pos[o + 1];
+      const z = pos[o + 2];
       p[o] = e[0] * x + e[4] * y + e[8] * z + e[12];
       p[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
       p[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-      const nx = nor.getX(i);
-      const ny = nor.getY(i);
-      const nz = nor.getZ(i);
+      const nx = nor[o];
+      const ny = nor[o + 1];
+      const nz = nor[o + 2];
       const ax = e[0] * nx + e[4] * ny + e[8] * nz;
       const ay = e[1] * nx + e[5] * ny + e[9] * nz;
       const az = e[2] * nx + e[6] * ny + e[10] * nz;
-      const len = Math.hypot(ax, ay, az) || 1;
+      const len = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
       n[o] = ax / len;
       n[o + 1] = ay / len;
       n[o + 2] = az / len;
     }
-    let g = new THREE.BufferGeometry();
+    // (Corners shared by the triangles that meet there, as they are in the model: a third as many for the phone to work
+    // out as with every triangle given its own.)
+    const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-    // (Models store these in whatever form is smallest: all in one form here, so the parts can be joined.)
-    const uv = new Float32Array(count * 2);
-    const suv = src.attributes.uv;
-    if (suv)
-      for (let i = 0; i < count; i++) {
-        uv[i * 2] = suv.getX(i);
-        uv[i * 2 + 1] = suv.getY(i);
-      }
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    if (src.index) {
-      g.setIndex(src.index.clone());
-      const flatG = g.toNonIndexed();
-      g.dispose();
-      g = flatG;
-    }
-    if (mat.map) {
-      if (mat.vertexColors) {
-        // (Coloured by its corners as well as painted: a soldier with his sword and shield folded in.)
-        const own = src.attributes.color;
-        const order = src.index ? (src.index.array as ArrayLike<number>) : null;
-        const count = g.attributes.position.count;
-        const c = new Float32Array(count * 3).fill(1);
-        if (own) for (let i = 0; i < count; i++) { const j = order ? order[i] : i; c.set([own.getX(j), own.getY(j), own.getZ(j)], i * 3); }
-        g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      }
-      const list = painted.get(mat);
-      if (list) list.push(g);
-      else painted.set(mat, [g]);
-    } else {
-      const c = new Float32Array(g.attributes.position.count * 3);
-      // (Coloured by its corners, if it was: a soldier's sword and shield are, once folded into his body.)
-      const own = src.attributes.color;
-      const order = src.index && own ? (src.index.array as ArrayLike<number>) : null;
-      for (let i = 0; i < c.length; i += 3) {
-        if (own && mat.vertexColors) {
-          const j = order ? order[i / 3] : i / 3;
-          c.set([own.getX(j) * mat.color.r, own.getY(j) * mat.color.g, own.getZ(j) * mat.color.b], i);
-        } else c.set([mat.color.r, mat.color.g, mat.color.b], i);
-      }
-      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      flat.push(g);
-    }
+    g.setAttribute('uv', part.uv);
+    if (part.color) g.setAttribute('color', part.color);
+    g.setIndex(part.index);
+    if (!mat.map) flat.push(g);
+    else if (painted.has(mat)) painted.get(mat)!.push(g);
+    else painted.set(mat, [g]);
   });
   const out: [THREE.BufferGeometry, THREE.Material][] = [];
   const join = (list: THREE.BufferGeometry[], mat: THREE.Material) => {
@@ -241,19 +246,20 @@ export class Crowd {
       const plain = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8, emissive: this.hues[team], emissiveIntensity: this.hueLevel });
       this.plains.push(plain);
       const shots: [THREE.BufferGeometry, THREE.Material][][] = [];
+      const parts = new Map<THREE.Object3D, Part>();
       ch.locomote(0, false);
       ch.update(0.4);
-      shots.push(freeze(ch, plain));
+      shots.push(freeze(ch, plain, parts));
       ch.locomote(4, false);
       ch.update(0.5);
-      shots.push(freeze(ch, plain));
+      shots.push(freeze(ch, plain, parts));
       ch.update(0.36);
-      shots.push(freeze(ch, plain));
+      shots.push(freeze(ch, plain, parts));
       const b = this.blow(kind);
       ch.locomote(0, false);
       ch.whole(b.clip, 1, true);
       ch.update(Math.min(0.95, b.at + 0.06));
-      shots.push(freeze(ch, plain));
+      shots.push(freeze(ch, plain, parts));
       made = shots.map((parts) => ({
         n: 0,
         meshes: parts.map(([g, mat]) => {
