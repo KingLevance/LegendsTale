@@ -21,6 +21,7 @@ import { CHARGE_FULL } from './arms2';
 import { BLOODS, LOT, type Blood } from './blood';
 import { BLOOD_CUT, READ } from './moves15';
 import { DRAW } from './spells6';
+import { propsOf } from './ready';
 import { examView, hurry, type ExamView } from './exam';
 import { hurryRival, rivalView, type RivalView } from './rival';
 import { clampCamera, makeInput } from './input';
@@ -236,6 +237,11 @@ export class WorldRuntime {
   /** The spells carried, round the wheel. */
   private ring(): SpellId[] {
     return this.loadout.spells.filter((s): s is SpellId => !!s);
+  }
+
+  /** What the hero's own magic wants made ahead, wherever there's anybody to use it on (see ready.ts). */
+  needs() {
+    return this.sim.battle || this.sim.units.length ? propsOf(this.loadout.staff, this.ring()) : [];
   }
 
   /** Put the three spells the wheel has turned up on the buttons. Each keeps its own cooldown, on the buttons or off. */

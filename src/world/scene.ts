@@ -3277,8 +3277,9 @@ export class WorldScene {
       effects, the portal overhead, and their pictures) is handed to the graphics chip now, behind the loading screen,
       and drawn for real: a phone only truly readies a shader, a mesh or a texture the first
       time it's drawn with, and that is a stall of up to a second if it happens in the middle of the opening shot. */
-  prewarm(renderer: THREE.WebGLRenderer, battle: boolean, sim?: Sim) {
+  prewarm(renderer: THREE.WebGLRenderer, battle: boolean, sim?: Sim, props: [PropKind, number][] = []) {
     if (sim) this.stock(sim);
+    this.stage.ready(props, this.camera);
     // (The figures in stock aren't in the scene: in for a moment, every one, so their meshes and bones are ready too.)
     const stocked: THREE.Object3D[] = [];
     for (const list of this.spare.values())

@@ -1,0 +1,18 @@
+/* What a hero's own magic is drawn with that takes a moment to make, so it can be made behind the loading screen (see
+   prewarm in scene.ts) and not in the middle of the move. Only for whoever carries it: the rest cost nothing. */
+import type { SpellId, StaffId } from '../engine/types';
+import type { PropKind } from './cutaway';
+
+type Needs = Partial<Record<PropKind, number>>;
+/** The nine kings, each a whole figure with a sword of his own. */
+const BY_STAFF: Partial<Record<StaffId, Needs>> = { ninecrown: { kingecho: 9, crownblade: 1 } };
+/** Which blood it'll be is luck, so all of the rare kinds: one of each thing they're made of (each has paint of its own
+    to be worked out, and more of the same are quick). */
+const BY_SPELL: Partial<Record<SpellId, Needs>> = {
+  blooddraw: { bloodball: 1, splashcrown: 1, drops: 1, lily: 1, sickle: 1, blossom: 1, oak: 1, root: 1, foliage: 1, pool: 1 },
+};
+
+/** The props to have ready for a hero carrying these, and how many of each. */
+export function propsOf(staff: StaffId, spells: SpellId[]): [PropKind, number][] {
+  return Object.entries(spells.reduce<Needs>((all, id) => ({ ...all, ...BY_SPELL[id] }), { ...BY_STAFF[staff] })) as [PropKind, number][];
+}
