@@ -3,6 +3,7 @@
    its hand. Its animation runs in two halves: the legs keep walking or running while the arms cast or swing, so the
    mage can fire on the move. */
 import * as THREE from 'three';
+import { shed } from './bones';
 import { Loose } from './loose';
 import { Poser } from './poser';
 import type { Stance } from './stance';
@@ -583,6 +584,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   if (!prep) return null;
   const root = new THREE.Group();
   const body = cloneSkinned(prep.scene) as THREE.Group;
+  shed(body);
   const fit = MODEL_FIT[name] ?? 1;
   body.scale.setScalar(MODEL_SCALE * fit);
   // The longer legs: the clips set the hips for the short ones (see the tick, below).

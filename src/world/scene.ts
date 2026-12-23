@@ -1,5 +1,6 @@
 /* Everything drawn. It reads the simulation each frame and never changes it: the ground and props are built once, the
    figures, missiles and effects are moved to match the sim. */
+import { nextFrame, once, place } from './bones';
 import { GLOW_LAYER, GLOWING, PostFx, isLight, lying, setGround, soften, standsUp } from './post';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -552,8 +553,11 @@ function sweep(o: THREE.Object3D, force: boolean, lit = false) {
     o.matrixWorldNeedsUpdate = true; // (all of it, when it's next looked at)
     return;
   }
-  if (o.matrixAutoUpdate) o.updateMatrix();
-  if (o.matrixWorldNeedsUpdate || force) {
+  if (o.matrixAutoUpdate) {
+    place(o, o.matrixWorldAutoUpdate);
+    o.matrixWorldNeedsUpdate = false;
+    force = true;
+  } else if (o.matrixWorldNeedsUpdate || force) {
     if (o.matrixWorldAutoUpdate) {
       if (o.parent === null) o.matrixWorld.copy(o.matrix);
       else o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);
@@ -575,6 +579,7 @@ function sweep(o: THREE.Object3D, force: boolean, lit = false) {
   const skinned = o as THREE.SkinnedMesh;
   if (skinned.isSkinnedMesh) {
     skinned.bindMatrixInverse.copy(skinned.bindMode === THREE.DetachedBindMode ? skinned.bindMatrix : skinned.matrixWorld).invert();
+    once(skinned.skeleton);
     if (skinned.castShadow) casters.add(skinned.skeleton); // (see render)
   } else if ((o as THREE.Camera).isCamera) (o as THREE.Camera).matrixWorldInverse.copy(o.matrixWorld).invert();
   const children = o.children;
@@ -1486,12 +1491,7 @@ export class WorldScene {
       const m = o as THREE.SkinnedMesh;
       if (m.isSkinnedMesh) skeletons.add(m.skeleton);
     });
-    for (const sk of skeletons) {
-      const update = sk.update.bind(sk);
-      sk.update = () => {
-        if (!root.userData.rest) update();
-      };
-    }
+    for (const sk of skeletons) once(sk, () => !!root.userData.rest);
     return { body, fresh: true, state: '', flash: 0, deadFor: 0, frameSkip: seed % 3, pendingDt: 0, swings: 0, guard: 0, blows: 0, yaw: NaN, brace: 0, dodge: 0, cheer: 0, hits: 0, floored: 0, strikeAt: -9, tipAt: -9, size: body.root.scale.x };
   }
 
@@ -3193,6 +3193,7 @@ export class WorldScene {
     if (this.frameNo % QUALITY[this.quality].shadows === 0) renderer.shadowMap.needsUpdate = true;
     this.frameNo++;
     GLOWING.length = 0;
+    nextFrame();
     sweep(this.scene, false);
     // A figure that casts a real shadow (the hero) has its bones worked out here, every frame. Left to three.js they
     // are worked out once "per frame", but it counts a new frame from the shadow pass on: so with the shadows redrawn
