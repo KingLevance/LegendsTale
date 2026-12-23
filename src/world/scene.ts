@@ -702,7 +702,7 @@ export class WorldScene {
   /** How far the lens has opened for a dash. */
   private rush = 0;
   private spin: THREE.Object3D[] = [];
-  private keepers: { body: Body; station: string; cheer: number; examiner?: boolean }[] = [];
+  private keepers: { body: Body; station: string; cheer: number; examiner?: boolean; lag?: number }[] = [];
   /** How far through the exam they'd got when they last cheered. */
   private cheered = 0;
   private teamColors: [THREE.Color, THREE.Color];
@@ -752,6 +752,11 @@ export class WorldScene {
   private barP = new THREE.Vector3();
   /** Frames drawn, and how much is being drawn (an index into QUALITY). */
   private frameNo = 0;
+  /** What the camera takes in, and the figures it doesn't (see lookAway). */
+  private view = new THREE.Frustum();
+  private viewM = new THREE.Matrix4();
+  private ball = new THREE.Sphere();
+  private unseen: THREE.Object3D[] = [];
   private quality = 0;
   /** The phone's pace: its frame time lately (ms), and how long it has run slow or easily. */
   private paceMs = 16.7;
@@ -1137,7 +1142,7 @@ export class WorldScene {
       if (!ch || far >= 48) continue;
       // (Those far off move a little less smoothly.)
       f.lag += dt;
-      if (far > 26 && (this.frameNo + i) % 3) continue;
+      if ((far > 26 && (this.frameNo + i) % 3) || (f.body.root.userData.unseen && (this.frameNo + i) % 12)) continue;
       ch.locomote(pace, false);
       ch.update(f.lag);
       f.lag = 0;
@@ -1855,8 +1860,12 @@ export class WorldScene {
           k.body.ch.gesture('Interact', 1.3);
           k.cheer = 1.3;
         } else if (!k.body.ch.busy() && k.station !== 'rook' && Math.random() < dt * 0.06) k.body.ch.gesture(i % 2 ? 'Cheer' : 'Spellcasting', i % 2 ? 1.7 : 1.4);
+        // (Behind you, a keeper stirs only now and then: enough to be mid-way through something when you turn.)
+        k.lag = (k.lag ?? 0) + dt;
+        if (k.body.root.userData.unseen && (this.frameNo + i) % 12) continue;
         k.body.ch.locomote(0, false);
-        k.body.ch.update(dt);
+        k.body.ch.update(k.lag);
+        k.lag = 0;
       } else if (k.body.rig) k.body.rig.body.position.y = Math.sin(this.clock * 2 + i) * 0.04;
     }
 
@@ -2826,11 +2835,11 @@ export class WorldScene {
       const foe = u.target;
       const engaged = !u.def.ranged && foe && (foe === 'player' ? dist < 9 : (foe.x - u.x) * (foe.x - u.x) + (foe.z - u.z) * (foe.z - u.z) < 64);
       ch.locomote(speed, false, { dir, idle: engaged && !u.rook ? ON_GUARD[kind] : undefined });
-      // Only the nearest few move every frame: the rest of those close by every other one (half on each frame), and
+      // Only the nearest few (and they only in sight) move every frame: the rest of those close by every other one (half on each frame), and
       // on the frame between a figure is left just as it was: not animated, and not placed. Further off, every third
       // frame; across the field, every sixth.
       v.pendingDt += dt;
-      const every = caught || cutting || v.fresh || this.nearest.has(u.uid) || this.introWeight > 0 ? 1 : dist < 26 ? 2 : dist < 60 ? 3 : 6;
+      const every = caught || cutting || v.fresh || this.introWeight > 0 ? 1 : body.root.userData.unseen ? 6 : this.nearest.has(u.uid) ? 1 : dist < 26 ? 2 : dist < 60 ? 3 : 6;
       v.fresh = false;
       if ((this.frameNo + u.uid) % every === 0) {
         ch.update(v.pendingDt);
@@ -3170,7 +3179,7 @@ export class WorldScene {
       sweep(this.scene, true);
       for (let i = 0; i < 2; i++) {
         this.frameNo = 0;
-        this.render(renderer);
+        this.render(renderer, true);
       }
     } catch {
       // (Whatever wouldn't draw like this is readied when it's first shown, as before.)
@@ -3185,13 +3194,15 @@ export class WorldScene {
     }
   }
 
-  render(renderer: THREE.WebGLRenderer) {
+  /** (`all`: figures behind the camera too, to have them ready: see prewarm.) */
+  render(renderer: THREE.WebGLRenderer, all = false) {
     this.light.render(renderer);
     // The shadows are redrawn every other frame or so (the close shots, the opening scene and a special move, included:
     // redrawn every frame there, they were what tipped the graphics chip over).
     renderer.shadowMap.autoUpdate = false;
     if (this.frameNo % QUALITY[this.quality].shadows === 0) renderer.shadowMap.needsUpdate = true;
     this.frameNo++;
+    const away = all ? [] : this.lookAway();
     GLOWING.length = 0;
     nextFrame();
     sweep(this.scene, false);
@@ -3207,6 +3218,34 @@ export class WorldScene {
     // The finish: light spilling round bright things, and the lens's corners (not when the phone is struggling).
     this.post ??= new PostFx();
     this.post.render(renderer, this.scene, this.camera, this.quality >= 3 ? 0 : GLOW, VIGNETTE);
+    for (const o of away) o.visible = true;
+  }
+
+  /** Put by, for this picture, every figure the camera can't see (three.js draws them all: their bounds are only their
+      rest pose, so it's told not to go by them). Most of a town or a company is behind you, and a figure is the dearest
+      thing there is to draw: forty bones and four thousand triangles. Returns them, to be brought back after. */
+  private lookAway(): THREE.Object3D[] {
+    const cam = this.camera;
+    cam.updateMatrixWorld();
+    this.view.setFromProjectionMatrix(this.viewM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const out = this.unseen;
+    out.length = 0;
+    // (`round`: how much of what's about them counts as them: a weapon swung out; or, for those who cast one, a shadow.)
+    const look = (o: THREE.Object3D, round: number) => {
+      const { x, y, z } = o.position;
+      const s = Math.max(1, o.scale.y);
+      this.ball.center.set(x, y + 1.1 * s, z);
+      this.ball.radius = round * s;
+      const seen = this.view.intersectsSphere(this.ball);
+      o.userData.unseen = !seen;
+      if (seen || !o.visible) return;
+      o.visible = false;
+      out.push(o);
+    };
+    for (const v of this.units.values()) look(v.body.root, 2.8);
+    for (const f of this.folk) look(f.body.root, 5);
+    for (const k of this.keepers) look(k.body.root, 5);
+    return out;
   }
 
   /** How much is being drawn: 0 everything, up to 3 the least (see QUALITY). */
