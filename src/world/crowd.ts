@@ -4,7 +4,35 @@
    reads as movement from that far off. Beyond them, out to where the mist swallows everything, plain shapes. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { UNITS } from '../engine/content';
+import type { UnitKind } from '../engine/types';
 import type { Character } from './characters';
+import type { Sim, Team, Unit } from './sim';
+
+/** Whose colours a fighter wears (on your strings or not). */
+export const sideOf = (u: Unit): Team => (u.strung ? 1 : (u.side ?? u.team));
+
+/** Every figure a place will need near you, for `full` whole ones at once: how many of each kind and side to have made
+    behind the loading screen. A figure and its kind's stamps made as they come into view are up to half a second's
+    stall for each kind: in a fight that's a company arriving, and in Magacia it was walking anywhere near the training
+    yard, whose dummies are first seen from the plaza. */
+export function stockOf(sim: Sim, full: number): { key: string; kind: UnitKind; team: Team; scale: number; n: number }[] {
+  const count = new Map<string, { kind: UnitKind; team: Team; scale: number; n: number }>();
+  // (Whoever comes later on in a fight, made now all the same: the exam's constructs, conjured a few at a time; the
+  // Warlord at the bottom of a raid, or what's being hunted; and the raiders at Hollin.)
+  const b = sim.battle;
+  const later: [UnitKind, number][] = b?.exam ? [['soldier', 5], ['archer', 1], ['brute', 1]] : b?.cause ? [['soldier', 5], [b.cause.path === 'uphold' ? 'archer' : 'mage', 2], ['brute', 1]] : b && (b.hunt || b.waves > 1) ? [['boss', 1]] : [];
+  for (const [kind, n] of later) count.set(`${kind}:1`, { kind, team: 1, scale: (kind === 'boss' && b?.contract.hunt?.scale) || UNITS[kind].scale, n });
+  for (const u of sim.units) {
+    if (u.rook || u.look) continue;
+    const key = `${u.def.kind}:${sideOf(u)}`;
+    const c = count.get(key);
+    if (c) c.n++;
+    else count.set(key, { kind: u.def.kind, team: sideOf(u), scale: u.def.scale, n: 1 });
+  }
+  const total = sim.units.length || 1;
+  return [...count].map(([key, c]) => ({ key, ...c, n: Math.min(c.n, Math.ceil((full * c.n) / total) + 4) }));
+}
 
 /** The poses a stamp comes in. */
 export const POSE = { stand: 0, strideA: 1, strideB: 2, strike: 3 } as const;

@@ -4,7 +4,10 @@ import * as THREE from 'three';
 // (A module Jest can't read as it comes; joining parts isn't what's being looked at here, so each is kept by itself.)
 jest.mock('three/addons/utils/BufferGeometryUtils.js', () => ({ mergeGeometries: (list: unknown[]) => list[0] }), { virtual: true });
 
-import { freeze } from '../crowd';
+import { battleStats, newGame } from '../../engine/game';
+import { HUNTS } from '../../engine/quests';
+import { freeze, sideOf, stockOf } from '../crowd';
+import { makeBattleSim, makeHubSim, makeSchoolSim } from '../sim';
 
 /** A strip of skin on three bones, bent, turned and moved off to one side, as a figure mid-stride is. */
 function figure() {
@@ -78,5 +81,44 @@ describe('a figure frozen for the far ranks', () => {
     expect(read.mock.calls.length).toBe(once);
     expect([...a.attributes.position.array]).not.toEqual([...b.attributes.position.array]);
     expect(b.attributes.uv).toBe(a.attributes.uv);
+  });
+});
+
+describe('the figures made behind the loading screen', () => {
+  const stats = battleStats(newGame(1, 'Aria', 'fire').hero);
+
+  // (Walking within sight of the yard was a stall of up to half a second for each kind of dummy in it.)
+  it('has every dummy in the training yard, whole', () => {
+    const sim = makeHubSim(stats);
+    const stock = stockOf(sim, 24);
+    expect(sim.units.length).toBeGreaterThan(0);
+    for (const u of sim.units) expect(stock.map((s) => s.key)).toContain(`${u.def.kind}:${sideOf(u)}`);
+    expect(stock.reduce((n, s) => n + s.n, 0)).toBe(sim.units.length);
+    for (const s of stock) expect(s.scale).toBe(sim.units.find((u) => u.def.kind === s.kind)!.def.scale);
+  });
+
+  it('is empty where there is nobody to make', () => {
+    expect(stockOf(makeSchoolSim(stats, 'fire'), 24)).toEqual([]);
+  });
+
+  it('has some of every kind on both sides of a front, and no more than it could show', () => {
+    const sim = makeBattleSim('gate', 3, stats);
+    const stock = stockOf(sim, 24);
+    for (const u of sim.units) if (!u.rook && !u.look) expect(stock.map((s) => s.key)).toContain(`${u.def.kind}:${sideOf(u)}`);
+    for (const s of stock) expect(s.n).toBeLessThanOrEqual(sim.units.filter((u) => u.def.kind === s.kind && sideOf(u) === s.team).length);
+    expect(stock.reduce((n, s) => n + s.n, 0)).toBeLessThan(24 + 5 * stock.length);
+  });
+
+  it('has whoever only turns up later: the Warlord at the end of a raid', () => {
+    const sim = makeBattleSim('crypt', 3, stats);
+    expect(sim.units.some((u) => u.def.kind === 'boss')).toBe(false);
+    expect(stockOf(sim, 24).find((s) => s.kind === 'boss')).toMatchObject({ key: 'boss:1', n: 1 });
+    // (No Warlord on a front.)
+    expect(stockOf(makeBattleSim('border', 3, stats), 24).some((s) => s.kind === 'boss')).toBe(false);
+  });
+
+  it('has what is hunted at its own size', () => {
+    const hunt = HUNTS[0];
+    expect(stockOf(makeBattleSim(hunt.id, 3, stats), 24).find((s) => s.kind === 'boss')!.scale).toBe(hunt.hunt!.scale);
   });
 });

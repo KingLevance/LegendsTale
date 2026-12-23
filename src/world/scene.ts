@@ -6,7 +6,7 @@ import { GLOW_LAYER, GLOWING, PostFx, isLight, lying, setGround, soften, standsU
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STAFF_SPILL } from './staffs';
-import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SKIN_TONES, SPELLS, STAFFS, UNITS } from '../engine/content';
+import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { HALL_R, SEA_LEVEL, whoAt } from './arena';
 import { crest } from './crest';
@@ -26,7 +26,7 @@ import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, Hub
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
 import { CAMERA_DISTANCE } from './input';
 import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel, twistOf } from './characters';
-import { Crowd, POSE } from './crowd';
+import { Crowd, POSE, sideOf, stockOf } from './crowd';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
 import type { Way } from './guide';
@@ -146,8 +146,6 @@ const MAX_PICKUPS = 40;
 const NEUTRAL = new THREE.Color('#f2f2f2');
 
 /** Which shelf a figure is put away on: its kind and side (and one of its own for a knight of light). */
-/** Whose colours it wears (on your strings or not). */
-const sideOf = (u: Unit): Team => (u.strung ? 1 : u.side ?? u.team);
 const shelfOf = (u: Unit) => (u.look ? `${u.look}:${u.def.scale}` : `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.warden ? ':warden' : u.rook?.king ? `:${u.rook.king === 'lorne' ? 'lorne' : 'king'}` : u.rook?.arb ? ':arbiter' : u.rook ? ':rook' : ''}`);
 
 const CHARACTER_OF: Record<UnitKind, CharacterKind> = {
@@ -1641,27 +1639,14 @@ export class WorldScene {
     return { body, fresh: true, state: '', flash: 0, deadFor: 0, frameSkip: seed % 3, pendingDt: 0, swings: 0, guard: 0, blows: 0, yaw: NaN, brace: 0, dodge: 0, cheer: 0, hits: 0, floored: 0, strikeAt: -9, tipAt: -9, size: body.root.scale.x };
   }
 
-  /** A battle: every figure it will need near you made now, while the loading screen is up, and the far ranks' poses
-      worked out; so the opening shot is whole from its first frame and nothing stalls while a company comes into view. */
+  /** Every figure this place will need near you made now, while the loading screen is up, and the far ranks' poses
+      worked out (see stockOf); so the opening shot is whole from its first frame and nothing stalls while a company, or
+      the training yard, comes into view. */
   private stock(sim: Sim) {
-    const count = new Map<string, { kind: UnitKind; team: Team; scale: number; n: number }>();
-    // (The exam's constructs come later, conjured a few at a time: made now all the same.)
-    if (sim.battle?.exam) for (const [kind, n] of [['soldier', 5], ['archer', 1], ['brute', 1]] as const) count.set(`${kind}:1`, { kind, team: 1, scale: UNITS[kind].scale, n });
-    for (const u of sim.units) {
-      if (u.rook || u.look) continue;
-      const key = `${u.def.kind}:${sideOf(u)}`;
-      const c = count.get(key);
-      if (c) c.n++;
-      else count.set(key, { kind: u.def.kind, team: sideOf(u), scale: u.def.scale, n: 1 });
-    }
-    const total = sim.units.length || 1;
     let seed = 1;
-    for (const [key, c] of count) {
-      const want = Math.min(c.n, Math.ceil((QUALITY[0].full * c.n) / total) + 4);
-      const list: UnitView[] = [];
-      for (let i = 0; i < want; i++) list.push(this.buildView(c.kind, c.team, c.scale, seed++));
-      this.spare.set(key, list);
-      this.crowd.prepare(c.kind, c.team);
+    for (const { key, kind, team, scale, n } of stockOf(sim, QUALITY[0].full)) {
+      this.spare.set(key, Array.from({ length: n }, () => this.buildView(kind, team, scale, seed++)));
+      this.crowd.prepare(kind, team);
     }
   }
 
@@ -3293,7 +3278,7 @@ export class WorldScene {
       and drawn for real: a phone only truly readies a shader, a mesh or a texture the first
       time it's drawn with, and that is a stall of up to a second if it happens in the middle of the opening shot. */
   prewarm(renderer: THREE.WebGLRenderer, battle: boolean, sim?: Sim) {
-    if (battle && sim) this.stock(sim);
+    if (sim) this.stock(sim);
     // (The figures in stock aren't in the scene: in for a moment, every one, so their meshes and bones are ready too.)
     const stocked: THREE.Object3D[] = [];
     for (const list of this.spare.values())
