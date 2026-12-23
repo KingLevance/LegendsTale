@@ -17,7 +17,7 @@ import { nope, thump, tick } from '../ui/haptics';
 import { mark } from '../ui/marks';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clampCamera, Input } from '../world/input';
-import { Icon } from '../ui/Icon';
+import { Icon, Signed } from '../ui/Icon';
 import type { HudSnapshot } from '../world/runtime';
 
 type ButtonId = 'cast' | 'spell0' | 'spell1' | 'spell2' | 'blink' | 'jump' | 'special' | 'target' | 'heavy';
@@ -413,7 +413,7 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
       )}
       {hud.slices > 0 && hub && !away && !unseen && (
         <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - 16 }]} accessibilityLabel={`${hud.slices} slices left`}>
-          <Text style={styles.slicesCount}>🗡️ {hud.slices}</Text>
+          <Signed name="sword" size={20} style={styles.slicesCount}>{hud.slices}</Signed>
           <Text style={styles.slicesLabel}>{hud.slices === 1 ? 'SLICE LEFT' : 'SLICES LEFT'}</Text>
         </View>
       )}

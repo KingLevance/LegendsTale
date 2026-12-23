@@ -1,7 +1,7 @@
 /* The game's own icons: round painted badges (drawn by scripts/make-icons.cjs into assets/icons). Anything that isn't one
    of them is shown as text, so an emoji still works where there's no badge for it yet. */
 import React from 'react';
-import { Image, ImageSourcePropType, Text } from 'react-native';
+import { Image, ImageSourcePropType, StyleProp, StyleSheet, Text, TextStyle, View } from 'react-native';
 
 const ICONS: Record<string, ImageSourcePropType> = {
   // The outfits' portraits (taken in the game itself: see scripts/portraits.cjs).
@@ -125,6 +125,20 @@ const ICONS: Record<string, ImageSourcePropType> = {
   outfitGravecrown: require('../../assets/icons/outfitGravecrown.png'),
   outfitWarchief: require('../../assets/icons/outfitWarchief.png'),
   contracts: require('../../assets/icons/contracts.png'),
+  signpost: require('../../assets/icons/signpost.png'),
+  notes: require('../../assets/icons/notes.png'),
+  bag: require('../../assets/icons/bag.png'),
+  menu: require('../../assets/icons/menu.png'),
+  retreat: require('../../assets/icons/retreat.png'),
+  exam: require('../../assets/icons/exam.png'),
+  hunt: require('../../assets/icons/hunt.png'),
+  front: require('../../assets/icons/front.png'),
+  raid: require('../../assets/icons/raid.png'),
+  lantern: require('../../assets/icons/lantern.png'),
+  ask: require('../../assets/icons/ask.png'),
+  lock: require('../../assets/icons/lock.png'),
+  testing: require('../../assets/icons/testing.png'),
+  fallen: require('../../assets/icons/fallen.png'),
   robes: require('../../assets/icons/robes.png'),
 };
 
@@ -134,3 +148,15 @@ export function Icon({ name, size }: { name?: string | null; size: number }) {
   if (!source) return <Text style={{ fontSize: size * 0.72, width: size, textAlign: 'center', color: '#fff' }}>{name}</Text>;
   return <Image source={source} style={{ width: size, height: size }} />;
 }
+
+/** A line of words with a small badge in front of it. */
+export function Signed({ name, size = 15, style, children }: { name: string; size?: number; style?: StyleProp<TextStyle>; children: React.ReactNode }) {
+  return (
+    <View style={styles.signed}>
+      <Icon name={name} size={size} />
+      <Text style={[style, styles.words]}>{children}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({ signed: { flexDirection: 'row', alignItems: 'center', gap: 5 }, words: { flexShrink: 1 } });

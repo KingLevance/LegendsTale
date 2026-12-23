@@ -10,7 +10,7 @@ import { seenAs, newGame, rankOf, resonanceOf, robeColorOf } from '../engine/gam
 import { testing } from '../engine/testing';
 import type { GameState, School } from '../engine/types';
 import { useGame } from '../store/GameProvider';
-import { Icon } from '../ui/Icon';
+import { Icon, Signed } from '../ui/Icon';
 import { SPELL_ICON } from '../ui/icons';
 import { LoadingScreen } from '../ui/LoadingScreen';
 import { colors } from '../ui/theme';
@@ -193,7 +193,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
           )}
           {!credits && hero && (
             <Pressable onPress={() => dispatch({ type: 'testing', on: !testing(hero) })} accessibilityRole="switch" accessibilityState={{ checked: testing(hero) }} accessibilityLabel="Testing: everything unlocked" style={[styles.testing, testing(hero) && styles.testingOn]}>
-              <Text style={styles.testingName}>🧪 Testing: {testing(hero) ? 'On' : 'Off'}</Text>
+              <Signed name="testing" size={20} style={styles.testingName}>Testing: {testing(hero) ? 'On' : 'Off'}</Signed>
               <Text style={styles.schoolText}>{testing(hero) ? 'Every weapon, outfit and spell is yours to try. Turn it off to go back to your own.' : 'Try every weapon, outfit and spell, free. Your own gear is kept safe.'}</Text>
             </Pressable>
           )}

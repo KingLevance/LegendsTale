@@ -7,7 +7,7 @@ import { ELEMENT_COLOR, NATIONS, RANKS, SPELLS } from '../engine/content';
 import { MAGIC } from '../engine/schools';
 import { rankOf, RESONANCE_NAME, RESONANCE_POWER, xpToNext } from '../engine/game';
 import type { ContractDef, Element, GameState, SpellId } from '../engine/types';
-import { Icon } from '../ui/Icon';
+import { Icon, Signed } from '../ui/Icon';
 import { SPELL_ICON, STATION_ICON } from '../ui/icons';
 import { Tracker } from './Quests';
 import { colors, hud as hudTheme, radius, spacing } from '../ui/theme';
@@ -32,20 +32,25 @@ function Frame({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** How big the badges in the corner of the screen are. */
+const CORNER = 44;
+
 /** The arrow on the ground: shown, or not. */
 function GuideButton({ on, onPress }: { on: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={[styles.corner, on && { borderColor: colors.trim }]} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Quest arrow">
-      <Text style={[styles.cornerText, !on && { opacity: 0.4 }]}>🧭</Text>
+    <Pressable onPress={onPress} hitSlop={4} style={styles.corner} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Quest arrow">
+      <View style={!on && { opacity: 0.45 }}>
+        <Icon name="signpost" size={CORNER} />
+      </View>
       {!on && <View pointerEvents="none" style={styles.struck} />}
     </Pressable>
   );
 }
 
-function CornerButton({ label, onPress, text }: { label: string; onPress: () => void; text: string }) {
+function CornerButton({ label, onPress, icon }: { label: string; onPress: () => void; icon: string }) {
   return (
-    <Pressable onPress={onPress} style={styles.corner} accessibilityRole="button" accessibilityLabel={label}>
-      <Text style={styles.cornerText}>{text}</Text>
+    <Pressable onPress={onPress} hitSlop={4} style={styles.corner} accessibilityRole="button" accessibilityLabel={label}>
+      <Icon name={icon} size={CORNER} />
     </Pressable>
   );
 }
@@ -78,9 +83,9 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
         </View>
         <View style={styles.corners}>
           <GuideButton on={!hero.unguided} onPress={onGuide} />
-          <CornerButton label="Notebook" onPress={onNotes} text="📓" />
-          <CornerButton label="Inventory" onPress={onWardrobe} text="🧙" />
-          <CornerButton label="Menu" onPress={onMenu} text="☰" />
+          <CornerButton label="Notebook" onPress={onNotes} icon="notes" />
+          <CornerButton label="Inventory" onPress={onWardrobe} icon="bag" />
+          <CornerButton label="Menu" onPress={onMenu} icon="menu" />
         </View>
       </View>
       <View pointerEvents="box-none" style={styles.bottomCenter}>
@@ -171,8 +176,8 @@ export function ExamHud({ hud, exam, onHurry, onSkip }: { hud: HudSnapshot; exam
         </View>
 
         <View style={{ alignItems: 'flex-end', gap: 4 }} pointerEvents="box-none">
-          <Pressable onPress={onSkip} style={[styles.corner, { width: 64 }]} accessibilityRole="button" accessibilityLabel="Skip the exam">
-            <Text style={[styles.cornerText, { fontSize: 14, fontWeight: '800' }]}>Skip</Text>
+          <Pressable onPress={onSkip} style={styles.skip} accessibilityRole="button" accessibilityLabel="Skip the exam">
+            <Text style={[styles.skipText, { fontSize: 14, fontWeight: '800' }]}>Skip</Text>
           </Pressable>
           <Text style={[styles.small, hudTheme.shadow]} pointerEvents="none">
             Part {Math.max(1, exam.part)} of {exam.parts}
@@ -268,7 +273,7 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
           <Bar value={hud.hp} max={hud.maxHp} color={colors.hp} height={11} />
           <Text style={styles.small}>
             Health {hud.hp}/{hud.maxHp}
-            {hud.shield > 0 ? `  🛡️ ${hud.shield}` : ''}
+            {hud.shield > 0 ? ` · shield ${hud.shield}` : ''}
           </Text>
           <Bar value={hud.mana} max={hud.maxMana} color={colors.mana} />
           <Text style={styles.small}>
@@ -277,11 +282,11 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
           {hud.special ? (
             <>
               <Bar value={hud.surge} max={1} color={hud.surge >= 1 ? '#ffe27a' : '#b388ff'} />
-              <Text style={[styles.small, hud.surge >= 1 && { color: '#ffe27a', fontWeight: '800' }]}>{hud.surge >= 1 ? `💥 ${hud.special} ready!` : `💥 ${hud.special} ${Math.floor(hud.surge * 100)}%`}</Text>
+              <Signed name="special" style={[styles.small, hud.surge >= 1 && { color: '#ffe27a', fontWeight: '800' }]}>{hud.surge >= 1 ? `${hud.special} ready!` : `${hud.special} ${Math.floor(hud.surge * 100)}%`}</Signed>
             </>
           ) : null}
           {hud.resonance > 0 ? <Text style={[styles.small, { color: '#ffe27a', fontWeight: '800' }]}>✦ {RESONANCE_NAME[hud.resonance]} · power +{Math.round((RESONANCE_POWER[hud.resonance] - 1) * 100)}%</Text> : null}
-          {hud.slices > 0 ? <Text style={[styles.small, { color: '#ff7a86', fontWeight: '800' }]}>🗡️ Souls in the blade · {hud.slices} {hud.slices === 1 ? 'slice' : 'slices'}</Text> : null}
+          {hud.slices > 0 ? <Signed name="sword" style={[styles.small, { color: '#ff7a86', fontWeight: '800' }]}>Souls in the blade · {hud.slices} {hud.slices === 1 ? 'slice' : 'slices'}</Signed> : null}
           {hud.stored > 0 ? <Text style={[styles.small, { color: '#fff0b8', fontWeight: '800' }]}>In the mirror · {hud.stored} damage</Text> : null}
           {hud.perf ? <Text style={styles.small}>{hud.perf}</Text> : null}
           {hud.used ? <Text style={styles.small}>Last used: {hud.used}</Text> : null}
@@ -317,7 +322,7 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
             </>
           ) : (
             <Text style={styles.count}>
-              {hud.sneaking ? hud.siege?.label : hud.siege?.label ? `${hud.siege.label} · ${'♥'.repeat(Math.max(0, hud.lives))}` : `Wave ${hud.wave}/${hud.waves} · ${hud.foesLeft} left · ${'♥'.repeat(Math.max(0, hud.lives))}`}
+              {hud.sneaking ? hud.siege?.label : hud.siege?.label ? `${hud.siege.label} · ${'♥\uFE0E'.repeat(Math.max(0, hud.lives))}` : `Wave ${hud.wave}/${hud.waves} · ${hud.foesLeft} left · ${'♥\uFE0E'.repeat(Math.max(0, hud.lives))}`}
             </Text>
           )}
           {hud.scroll && <ScrollCard id={hud.scroll} />}
@@ -339,11 +344,13 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
         <View style={{ alignItems: 'flex-end', gap: 4 }} pointerEvents="box-none">
           <View style={styles.corners} pointerEvents="box-none">
             {hud.guides && <GuideButton on={guided} onPress={onGuide} />}
-            <CornerButton label="Retreat" onPress={onRetreat} text="🏳️" />
+            <CornerButton label="Retreat" onPress={onRetreat} icon="retreat" />
           </View>
-          {!hud.sneaking && <Text style={[styles.small, hudTheme.shadow]} pointerEvents="none">
-            ☠ {hud.kills} · <Text style={{ color: colors.gold }}>{hud.loot}g</Text>
-          </Text>}
+          {!hud.sneaking && (
+            <Signed name="fallen" style={[styles.small, hudTheme.shadow]}>
+              {hud.kills} · <Text style={{ color: colors.gold }}>{hud.loot}g</Text>
+            </Signed>
+          )}
           {!hud.sneaking && <View pointerEvents="none" style={styles.dealt} accessibilityLabel={`Damage done: ${hud.dealt}`}>
             <Text style={styles.dealtLabel}>DAMAGE</Text>
             <Text style={styles.dealtValue}>{hud.dealt.toLocaleString('en-US')}</Text>
@@ -376,9 +383,10 @@ const styles = StyleSheet.create({
   fill: { height: '100%' },
   place: { alignItems: 'center' },
   placeName: { color: colors.trim, fontWeight: '900', fontSize: 18, letterSpacing: 4, ...hudTheme.shadow },
-  corner: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  cornerText: { color: colors.text, fontSize: 20 },
-  struck: { position: 'absolute', width: 34, height: 3, borderRadius: 2, backgroundColor: '#ff6a6a', transform: [{ rotate: '-45deg' }] },
+  corner: { width: CORNER, height: CORNER, alignItems: 'center', justifyContent: 'center' },
+  skip: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, width: 64, height: 44, alignItems: 'center', justifyContent: 'center' },
+  skipText: { color: colors.text },
+  struck: { position: 'absolute', width: 46, height: 5, borderRadius: 3, borderWidth: 1, borderColor: '#140c06', backgroundColor: '#ff4a4a', transform: [{ rotate: '-45deg' }] },
   corners: { flexDirection: 'row', gap: spacing.sm },
   bottomCenter: { position: 'absolute', left: 0, right: 0, bottom: 18, alignItems: 'center' },
   talk: { backgroundColor: 'rgba(138,106,31,0.92)', borderColor: colors.trim, borderWidth: 2, borderRadius: radius.lg, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, alignItems: 'center' },

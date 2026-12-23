@@ -9,7 +9,7 @@ import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNo
 import { questFor, STORIED } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
 import type { Action, Appearance, GameState, OutfitDef, OutfitId, SpellId, StaffDef, StaffId, WeaponKind } from '../engine/types';
-import { Icon } from '../ui/Icon';
+import { Icon, Signed } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 import { cutDef } from '../world/cutaway';
@@ -125,7 +125,7 @@ function Tile({ icon, name, rim, dot, on, picked, owned, onPress }: { icon: stri
         <Icon name={icon} size={50} />
       </View>
       {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
-      {on ? <Text style={styles.worn}>✓</Text> : !owned ? <Text style={styles.lock}>🔒</Text> : null}
+      {on ? <Text style={styles.worn}>✓</Text> : !owned ? <View style={styles.lock}><Icon name="lock" size={18} /></View> : null}
     </Pressable>
   );
 }
@@ -228,7 +228,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
                 <Text style={styles.doneText}>{owned ? (tab === 'weapon' ? 'Equip' : 'Wear it') : 'Take it · free'}</Text>
               </Pressable>
             ) : (
-              <Text style={styles.muted}>🔒 {whereFrom(def, tab === 'weapon' ? 'Orla' : 'Tailor Bim')}</Text>
+              <Signed name="lock" style={styles.muted}>{whereFrom(def, tab === 'weapon' ? 'Orla' : 'Tailor Bim')}</Signed>
             )}
             {!owned && tab === 'weapon' && (
               <Pressable onPress={onKeep} style={styles.pick} accessibilityRole="button" accessibilityLabel={`Try ${def.name} in the training yard`}>
@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
   tileOn: { backgroundColor: '#574da8', borderColor: '#ffffff' },
   dot: { position: 'absolute', left: 4, top: 4, width: 11, height: 11, borderRadius: 6, borderWidth: 1.5, borderColor: '#1a1230' },
   worn: { position: 'absolute', right: 3, bottom: 0, color: colors.good, fontSize: 15, fontWeight: '900', textShadowColor: '#000', textShadowRadius: 3 },
-  lock: { position: 'absolute', right: 2, bottom: 2, fontSize: 11 },
+  lock: { position: 'absolute', right: 2, bottom: 2 },
   pickName: { color: colors.text, fontWeight: '900', fontSize: 15 },
   wearing: { color: colors.good, fontWeight: '900', fontSize: 12.5 },
   equip: { backgroundColor: '#9a7420', borderRadius: radius.sm, paddingVertical: 8, alignItems: 'center' },

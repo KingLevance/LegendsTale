@@ -149,7 +149,7 @@ export function QuestLog({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (
             </>
           ) : (
             <>
-              🔒 {MAGIC[q.id].teacher} might have something for a mage of the rank of {RANKS[q.rank].name}.
+              {MAGIC[q.id].teacher} might have something for a mage of the rank of {RANKS[q.rank].name}.
             </>
           )}
         </Text>

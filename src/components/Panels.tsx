@@ -12,7 +12,7 @@ import { MAGIC } from '../engine/schools';
 import { type Adviser, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
 import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, type Clue, DOOR, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
-import { Icon } from '../ui/Icon';
+import { Icon, Signed } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 import { whoAt, type Station } from '../world/arena';
@@ -53,7 +53,7 @@ function Window({ title, icon, subtitle, right, onClose, children }: { title: st
 function BuyButton({ hero, price, rank, onBuy }: { hero: Hero; price: number; rank: number; onBuy: () => void }) {
   // While gear is free (for playtesting), everything can simply be taken.
   if (FREE_GEAR) return <Btn label="Take · free" kind="primary" onPress={onBuy} />;
-  if (rankOf(hero.renown) < rank) return <Text style={styles.locked}>🔒 {RANKS[rank].name}</Text>;
+  if (rankOf(hero.renown) < rank) return <Signed name="lock" style={styles.locked}>{RANKS[rank].name}</Signed>;
   return <Btn label={`Buy · ${price}g`} kind="primary" disabled={hero.gold < price} onPress={onBuy} />;
 }
 
@@ -62,7 +62,7 @@ function LearnButton({ hero, spell, onLearn }: { hero: Hero; spell: SpellDef; on
   const lock = spellLock(hero, spell.id);
   return (
     <View style={{ alignItems: 'flex-end', gap: 3 }}>
-      {lock ? <Text style={styles.locked}>🔒 {lock}</Text> : <Btn label={spell.price ? `Learn · ${spell.price}g` : 'Learn · free'} kind="primary" disabled={hero.gold < spell.price} onPress={onLearn} />}
+      {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label={spell.price ? `Learn · ${spell.price}g` : 'Learn · free'} kind="primary" disabled={hero.gold < spell.price} onPress={onLearn} />}
       {lock ? <Text style={styles.muted}>{spell.price}g</Text> : null}
     </View>
   );
@@ -115,7 +115,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
       />
     );
   const asks = word?.offer && (
-    <Row icon="❗" name={`${station.keeper} has something to ask you`} detail={`${word.quest.name} · leads to the ${STAFFS[word.quest.staff].name}`} description="It’ll take a bit of asking around, and perhaps a fight.">
+    <Row icon="ask" name={`${station.keeper} has something to ask you`} detail={`${word.quest.name} · leads to the ${STAFFS[word.quest.staff].name}`} description="It’ll take a bit of asking around, and perhaps a fight.">
       <Btn label="Listen" kind="primary" onPress={() => setListening(true)} />
     </Row>
   );
@@ -203,7 +203,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const board = [...CONTRACTS].sort((a, b) => Number(picked && b.id === picked.id) - Number(picked && a.id === picked.id));
   return (
     <Window title={title} icon={badge} subtitle={`${station.keeper}: “${vennSays(hero)}”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} onClose={onClose}>
-      <Row icon="📜" name={EXAM.name} detail={hero.licensed === false ? 'Required before any contract' : 'You hold a license · sit it again for practice'} description={EXAM.description}>
+      <Row icon="exam" name={EXAM.name} detail={hero.licensed === false ? 'Required before any contract' : 'You hold a license · sit it again for practice'} description={EXAM.description}>
         <Btn label={hero.licensed === false ? 'Begin' : 'Practice'} kind={hero.licensed === false ? 'primary' : 'plain'} onPress={onExam} />
       </Row>
       {peace ? <Text style={styles.muted}>Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.</Text> : null}
@@ -217,13 +217,13 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
           <Row
             key={c.id}
             active={!!wanted || (!!c.hunt && !wins) || CAUSES.includes(c) || LANTERNS.includes(c) || (KINGS.includes(c) && !story.ending) || (!!picked && c.id === picked.id) || (c.id === SUNDERING && !lock && !!story.choice && !story.settled)}
-            icon={c.hunt ? '👁️' : c.id === LANTERN_ID ? '🏮' : c.kind === 'front' ? '⚔️' : '🐉'}
+            icon={c.hunt ? 'hunt' : c.id === LANTERN_ID ? 'lantern' : c.kind === 'front' ? 'front' : 'raid'}
             name={`${c.name}  ${'★'.repeat(c.tier)}`}
             detail={c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${wanted ? `◆ For your quest, ${wanted.name} · ` : ''}${c.hunt ? 'Hunt' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
             description={picked && c.id === picked.id ? picked.means : c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
           >
             {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}
-            {lock ? <Text style={styles.locked}>🔒 {lock}</Text> : <Btn label="Accept" kind="primary" onPress={() => onAccept(c)} />}
+            {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label="Accept" kind="primary" onPress={() => onAccept(c)} />}
           </Row>
         );
       })}
