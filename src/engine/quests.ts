@@ -297,10 +297,11 @@ export const questFor = (id: string): QuestDef | undefined => QUEST_LIST.find((q
 export const STORIED = 0.12;
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The hunted. Each is a contract of its own: something out there to put down, on a field that's like one you know.
+// The hunted. Each is a contract of its own: something out there to put down, on a field that's like one you know. You go
+// alone: it was you that was asked. (So there are fewer in the way than a raid of the same tier would send.)
 
 const foe = (id: string, name: string, description: string, on: Pick<ContractDef, 'like' | 'biome' | 'tier' | 'employer'>, h: HuntDef): ContractDef => ({
-  id, name, description, kind: 'raid', ...on, rank: 0, allies: 3, enemies: 5 + on.tier, reserves: 2,
+  id, name, description, kind: 'raid', ...on, rank: 0, allies: 0, enemies: 2 + on.tier, reserves: 2,
   difficulty: [0, 1, 1.4, 2.3, 3.4][on.tier], pay: [0, 120, 260, 520, 900][on.tier], renown: [0, 60, 130, 260, 420][on.tier], xp: [0, 90, 180, 360, 600][on.tier], hunt: h,
 });
 export const HUNTS: ContractDef[] = [

@@ -24,6 +24,7 @@ export function play(contract: string, hero: Hero, seed: number, call: RivalCall
   let t = 0;
   let falls = 0;
   let wasDown = false;
+  const was = { x: 0, z: 0, t: 0, side: 0, tries: 0 };
   for (; t < most && !sim.battle!.result; t += 1 / 30) {
     const p = sim.player;
     if (p.down > 0 && !wasDown) falls++;
@@ -44,6 +45,11 @@ export function play(contract: string, hero: Hero, seed: number, call: RivalCall
     input.camYaw = Math.atan2(-(goal.x - p.x), -(goal.z - p.z));
     input.moveX = Math.sin(t * 0.9) > 0 ? 0.7 : -0.7; // strafe, so cover doesn't block every shot
     input.moveY = !near || nd > 16 ? 1 : nd < 9 ? -1 : 0;
+    // (Nobody about, and it's got nowhere in a second and a half: there's a wall in the way. Along it for a while, one
+    // way and then, if that was no good, further the other.)
+    if (near || Math.hypot(p.x - was.x, p.z - was.z) > 1.5) Object.assign(was, { x: p.x, z: p.z, t });
+    else if (t - was.t > 1.5 && t > was.side) was.side = t + 1.5 * ++was.tries;
+    if (!near && t < was.side) Object.assign(input, { moveX: was.tries % 2 === Number(goal.x > p.x) ? 1 : -1, moveY: -0.15 });
     input.cast = !!near && nd < 40;
     if (near && nd < 30) input.spells[0] = true;
     if (near && nd < 20) input.spells[1] = input.spells[2] = true;

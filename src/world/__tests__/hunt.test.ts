@@ -38,6 +38,7 @@ describe('the hunted', () => {
   });
   it.each(HUNTS.map((h) => [h.id, h] as const))('%s: comes in, has its say, and goes down', (id, c) => {
     const said: string[] = [];
+    let company = 0;
     const did = new Set<string>();
     const guards = new Set<number>();
     let shielded = 0;
@@ -45,6 +46,7 @@ describe('the hunted', () => {
     let after = 0;
     const r = play(id, hero(c.tier), 7, null, (sim, t) => {
       const h = sim.battle!.hunt!;
+      company = Math.max(company, sim.units.filter((u) => u.team === 0).length);
       if (h.line && said[said.length - 1] !== h.line) said.push(h.line);
       if (h.move !== 'none') did.add(h.move);
       if (!h.who) return;
@@ -59,6 +61,10 @@ describe('the hunted', () => {
     });
     if (process.env.BOT_REPORT) console.log(JSON.stringify({ id, ...r, came: Math.round(came), did: [...did], guards: guards.size, shielded: Math.round(shielded / 30) }));
     expect(r.result).toBe('victory');
+    // (It was you that was asked: nobody comes with you, from first to last. And it can be done, with a life to spare.)
+    expect(company).toBe(0);
+    expect(r.falls).toBeLessThan(2);
+    expect(['S', 'A', 'B', 'C']).toContain(r.grade);
     for (const line of [...c.hunt!.hello.slice(0, 1), c.hunt!.end[0]]) expect(said).toContain(line);
     expect(did.size).toBeGreaterThan(0);
     expect(after).toBe(0);
