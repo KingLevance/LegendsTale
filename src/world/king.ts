@@ -488,11 +488,11 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
     u.moving = true;
     if ((k.wait -= dt) > 0) return;
     if (!k.deck.length) {
-      // (What's new comes first; and never the same thing twice running.)
+      // (What's new comes first, and so does anything you've been too quick for so far; and never the same thing twice running.)
       const fresh: Element[] = ['light', 'shadow', 'wind', 'arcane'];
       const old: Element[] = ['fire', 'frost', 'storm', 'earth'];
       const mix = (list: Element[]) => list.map((e) => [sim.random(), e] as const).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
-      k.deck = k.phase === 1 ? mix(old) : k.phase === 2 && !k.seen.light ? ['light', 'fire', 'shadow', 'frost', 'wind', 'storm', 'arcane', 'earth'] : mix([...fresh, ...old]);
+      k.deck = k.phase === 1 ? mix(old) : k.phase === 2 && !k.seen.light ? ['light', 'fire', 'shadow', 'frost', 'wind', 'storm', 'arcane', 'earth'] : [...mix(fresh.filter((e) => !k.seen[e])), ...mix([...fresh.filter((e) => k.seen[e]), ...old])];
     }
     const next = k.deck.shift()!;
     Object.assign(k, { move: next, moveT: 0, step: 0 });

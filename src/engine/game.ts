@@ -1,7 +1,7 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
 import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, WHOLE } from './after';
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
-import { CAUSE, CHOICE, choosing, GATE, isCause, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
+import { CAUSE, CHOICE, choosing, GATE, heirWaiting, isCause, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, OUTFITS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
@@ -300,9 +300,11 @@ export function reduce(state: GameState, action: Action): GameState {
       if (!vennWaiting(hero)) return state;
       const s = storyOf(hero);
       // (Not till you've said which.)
-      if (picking(hero)) return state;
+      if (heirWaiting(hero) || picking(hero)) return state;
       return { ...state, hero: { ...hero, story: { ...s, ...(s.founder ? { summoned: true } : s.heard ? { founder: true } : { heard: true }) } } };
     }
+    case 'heir':
+      return heirWaiting(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), rime: true } } } : state;
     case 'pick': {
       const s = storyOf(hero);
       const job = jobOf(s.choice, action.id);

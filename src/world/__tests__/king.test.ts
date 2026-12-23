@@ -2,9 +2,10 @@
    bot, with each way it can end. */
 import { describe, expect, it } from '@jest/globals';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, KING, LORNE, PICKING, SUMMONS } from '../../engine/after';
+import { HEIR, SUSPECTS } from '../../engine/heir';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
-import { CLUES, otherPath, type Path, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, vennHas, vennSays, vennWaiting } from '../../engine/story';
+import { CLUES, heirWaiting, otherPath, type Path, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, vennHas, vennSays, vennWaiting } from '../../engine/story';
 import type { ContractResult, GameState, Hero } from '../../engine/types';
 import { GEAR, play } from './botPlay';
 
@@ -12,7 +13,7 @@ const ROADS: Path[] = ['overthrow', 'uphold'];
 const words = (list: Said[]) => list.map((s) => (typeof s === 'string' ? s : s[1]));
 const start = (path: Path, more: object = {}): GameState => {
   const game = newGame(1, 'Bot', 'fire');
-  const story = { clues: [...CLUES], met: 9, beaten: 4, revealed: true, rubbing: true, choice: path, heard: true, caused: true, settled: true, founder: true, ...more };
+  const story = { clues: [...CLUES], met: 9, beaten: 4, revealed: true, rubbing: true, choice: path, heard: true, caused: true, settled: true, founder: true, rime: true, ...more };
   return { ...game, hero: { ...game.hero, ...GEAR[5], licensed: true, renown: 9000, story } as Hero };
 };
 const sent = (path: Path) => start(path, { pick: JOBS[path][0].id, helped: true, summoned: true });
@@ -72,6 +73,26 @@ describe('act five', () => {
       expect(pages.length).toBeGreaterThan(5);
       for (const p of pages) expect(`${p.title} ${p.text}`).not.toMatch(/undefined|—|\{/);
     }
+  });
+});
+
+describe('the other one', () => {
+  it.each(ROADS)('has to be found out before there’s any choosing: %s', (path) => {
+    const s = start(path, { rime: undefined });
+    expect(heirWaiting(s.hero) && vennWaiting(s.hero)).toBe(true);
+    expect(storyGoal(s.hero)).not.toBeNull();
+    expect(reduce(s, { type: 'heard' })).toBe(s);
+    expect(reduce(s, { type: 'pick', id: JOBS[path][0].id })).toBe(s);
+    const after = reduce(s, { type: 'heir' });
+    expect(heirWaiting(after.hero)).toBe(false);
+    expect(vennHas(after.hero)).toEqual({ lines: PICKING[path].lines });
+    expect(reduce(after, { type: 'heir' })).toBe(after);
+    // (If you'd already chosen, before there was anybody else to find out about, you're not sent back for it.)
+    expect(heirWaiting(start(path, { rime: undefined, pick: JOBS[path][0].id }).hero)).toBe(false);
+    expect(HEIR[path].face.some(([who]) => who === 'rime')).toBe(true);
+  });
+  it('is one of the four, and the rest have something against it', () => {
+    expect(SUSPECTS.filter((s) => !s.no).map((s) => s.id)).toEqual(['rime']);
   });
 });
 

@@ -39,6 +39,7 @@ export interface Job {
 const SORRY = [
   'Venn told me about the licenses. I fought you to keep that place open, for the infants, and it was taking bits off them the whole time.',
   'I went and said sorry to all thirty-one of them. They didn’t know what I was on about. One of them gave me half a biscuit.',
+  'And Venn told me about Speaker Rime. She gave me my name, and then she picked us. I can’t think about that one yet. Let’s just hit something.',
 ];
 export const JOBS: Record<Path, Job[]> = {
   overthrow: [
@@ -77,7 +78,7 @@ export const JOBS: Record<Path, Job[]> = {
         3: ['I told the chiefs about Eskerfell. I read them the page with the date on it. Nobody said anything for ages, and then somebody gave me a hat.'],
         5: ['That’s everyone. That’s everybody on the list. Can we carry them down slowly? I’d like to do it slowly.'],
       },
-      done: { title: 'The patrols, brought home', text: 'All twenty-six of them are buried at the foot of the pass, under their own names. The Clans let Speaker Rime out for the day to read them, because she’d given most of them their names in the first place. Perrin held the list.' },
+      done: { title: 'The patrols, brought home', text: 'All twenty-six of them are buried at the foot of the pass, under their own names. The Clans made Speaker Rime stand there and read them out, every one, because she’d given most of them their names in the first place. Perrin held the list.' },
       later: 'The Clans keep a lamp lit in the pass for the patrols. There’s a second one next to it, and nobody will tell you who it’s for, but it’s got your hat on it.',
     },
   ],
@@ -148,12 +149,11 @@ export const PICKING: Record<Path, { lines: string[]; ask: string; note: string 
   uphold: {
     lines: [
       'So you’ve got a chair now! Not the one at the end, nobody sits in that one. Yours wobbles a bit, so I’ve put some card under it.',
-      'I know. We both know who he is now. But I’ve asked, and nobody gets in to see the King of Aurelia. There are nine doors. And we still don’t know how he’s taking the magic, or how you’d make him stop.',
-      'The Arbiter says you’re to choose the next war. There are three on the table. She says he always waits to see what people pick, and then he sends for them. It’s the only way anybody’s ever got in.',
-      'I usually go and stand in the corridor for this bit. I’ll be in the corridor.',
+      'I was in the corridor. I heard. There are three on the table, and they’re all horrible, but none of them’s four thousand people. And they’ve got places written on them.',
+      'If you don’t pick one, it’s hers, and then it’s her in that chair, and nobody’s ever going to change anything. I’ll go back out to the corridor.',
     ],
     ask: 'Which war is next?',
-    note: 'The other two go back in the drawer, for spring.',
+    note: 'The other two go back in the drawer, and so does Speaker Rime’s.',
   },
 };
 export const SUMMONS: Record<Path, { lines: string[]; given: Clue }> = {
@@ -188,6 +188,7 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'They used to hunt us, all of them, together. The King of Karrow led it, him in the crypt, you’ve met him. I killed him and took his throne, and called it Aurelia.'],
       ['king', 'So I stopped it, and I’ve kept it stopped for three hundred years by keeping them busy with each other.'],
       ['king', 'Every license paid for that, a little bit at a time, so that I’d still be here to go on doing it. You’ve shut that off, and I’ve got about a week.'],
+      ['king', 'There were two of you I might have left it to, and gone quite happily. One’s locked up, and the other one’s you. And with nobody to do it, they’ll be back to hunting us by the spring.'],
       ['king', 'So I’ll have to take it back from the people in those houses, all in one go, and it won’t be a little bit. I’m so sorry. I did try to think of something else.'],
     ],
     pour: [['king', 'You’re very good. Give me a moment, would you?'], ['king', 'All this light is theirs. That’s every license I ever signed. I do remember the names, if that’s any help to you.']],
@@ -216,7 +217,7 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'The other tomb’s the King of Karrow’s. He led the hunts. I gave him a sword he couldn’t put down, and when he’d fed it nearly everyone he had, I killed him, and sat in his chair, and called what was left Aurelia. You’ve met him. Thank you for putting him back.'],
       ['king', 'So, the seat. There’s only the one, and the crown of Aurelia comes with it. Every license takes a little magic from whoever holds it, and it all goes to whoever’s sitting here. That’s why I’m still up and about.'],
       ['king', 'I made the stamp myself. Poor Venn’s no idea what it does. I did always rather hope that one of them would ask.'],
-      ['king', 'I’d like somebody else to do it now. That last one of yours came in well under. I did notice, and I was glad.'],
+      ['king', 'I’d like somebody else to do it now. I had two of you down for it, and I’ll be honest, the other one frightened me. Yours came in well under. I did notice, and I was glad.'],
       ['king', 'You’d live as long as you wanted, and choose the wars. You’d lose your name, that’s the price. Nobody would remember you’d had one.'],
       ['king', 'The trouble is, I can’t just stand up. It won’t let go of me while there’s any fight left in me, and it does all the fighting itself. So I’m afraid you’ll have to knock me down.'],
     ],
@@ -240,6 +241,10 @@ export const LORNE: Record<Path, KingSaid> = {
       'I might have been asleep! I might have been out! You could have been wrong!',
       ['you', 'I know.'],
       'And the Sundering? You looked right at me and said I’d made it up. And then the one you picked. People died in those.',
+      ['you', 'It was mine or somebody else’s. Hers was four villages in one night, and she wouldn’t say which. I couldn’t have warned you about that one.'],
+      'Whose?',
+      ['you', 'Speaker Rime’s. She was the other one he’d have. And Eskerfell was hers as well. She didn’t just tell everybody about it, Perrin. She chose it.'],
+      'But she gave me my name.',
       ['you', 'Sixty-one at the Sundering, and {toll} at the one I picked. It would have been a lot more without you. I can’t put it right. I can stop there being any more.'],
       'He couldn’t even remember the name of a village.',
       'Go on, then. Tell me what you’re going to do with it. And don’t make it sound nice.',
@@ -304,6 +309,7 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
       { title: 'Perrin Rook', text: 'They turn up at every war, on the other side, and they’re furious with you. They’ve written why on the back of their hand, because otherwise it goes. It says “THEY TOLD ME WHY AND THEN THEY SAT DOWN”.' },
       { title: 'Guildmaster Venn', text: 'Venn has forgotten your name and is mortified about it. It says “LIKES THE BISCUITS” at the top of all your forms.' },
       { title: 'Arbiter Selwyn', text: 'She’s looked you up in the files twice, and the front page is blank both times. She finds it most irregular. She does as you say, though. She isn’t sure why.' },
+      { title: 'Speaker Rime', text: 'She’s doing very well. She’s sent in another plan, and it’s beautifully laid out. You’ll be sending for her, one of these days.' },
       { title: 'The nations', text: `There are fewer wars now, and you choose them with great care. They’re still on a form, and the form still has a number on it. ${path === 'uphold' && job ? 'You’ve kept the first one you ever ticked.' : ''}`.trim() },
       { title: 'You', text: 'You don’t get tired any more. In the spring, somebody comes to paint the new King of Aurelia, and says they’re sure they know your face from somewhere.' },
     ];
@@ -332,7 +338,7 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
           ? 'She stood up at the first open meeting and read out everything she’d done, in date order, with an index. It took until supper. She’s asked for a cell with a desk.'
           : 'She handed in her staff, her seal, and a list of everything she’d done, in date order, with an index. She’s offered to help the court with its filing.',
     },
-    { title: 'The advisers', text: path === 'overthrow' ? `${advisers} ${kraneLoom}` : 'All four of them were found out within the week, because Venn had kept copies. Krane and Loom owned up. Vale and Rime said it was a forgery, which it was, but it was theirs.' },
+    { title: 'The advisers', text: path === 'overthrow' ? `${advisers} ${kraneLoom}` : 'All four of them were found out within the week, because Venn had kept copies. Krane and Loom owned up. Vale said it was all a forgery, which it was, but it was his. Perrin read Speaker Rime’s four villages out to the Clans, and nobody’s called her Speaker since.' },
     ...(path === 'uphold'
       ? [
           { title: 'Hollin', text: 'You told everyone all of it, from the palace steps: the coat, the page you said was forged, and the war you picked. You read out the names. Then you walked up to the Clans and asked them to judge you, and they said you’d build it again with your own hands. You have. Nobody there has said thank you, and you haven’t asked them to.' },

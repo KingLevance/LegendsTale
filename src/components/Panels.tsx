@@ -9,12 +9,14 @@ import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { huntOpen, stepsDone, wordWith } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
-import { CAUSED, CHOICE, choosing, CLUES, type Clue, DOOR, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennHas, vennSays, vennWaiting } from '../engine/story';
+import { type Adviser, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
+import { CAUSED, CHOICE, choosing, CLUES, type Clue, DOOR, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 import { whoAt, type Station } from '../world/arena';
+import { SPEAKER } from '../world/exam';
 import { outfitDetail } from './Inventory';
 import { QuestLog, QuestNews, QuestTalk } from './Quests';
 
@@ -184,6 +186,17 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     );
   }
 
+  if (talking && heirWaiting(hero))
+    return (
+      <HeirPanel
+        path={storyOf(hero).choice!}
+        onDone={() => {
+          // (On the one road there's no getting up from the table till you've answered.)
+          if (storyOf(hero).choice === 'overthrow') setTalking(false);
+          dispatch({ type: 'heir' });
+        }}
+      />
+    );
   if (talking) return <VennPanel hero={hero} dispatch={dispatch} onClose={() => setTalking(false)} />;
   const story = storyOf(hero);
   const picked = !story.helped && jobOf(story.choice, story.pick);
@@ -314,9 +327,9 @@ export function NotebookPanel({ hero, dispatch, onAccept, onClose }: { hero: Her
 }
 
 function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onClose: () => void }) {
-  const { clues, revealed, rubbing, choice, heard, caused, settled, founder, pick, helped, summoned, ending } = storyOf(hero);
+  const { clues, revealed, rubbing, choice, heard, caused, settled, founder, rime, pick, helped, summoned, ending } = storyOf(hero);
   const done = helped && jobOf(choice, pick)?.done;
-  const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(done ? [done] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(heard ? [CHOICE[choice!].given, ...(choice === 'uphold' ? [NOTES.chair] : [])] : [])];
+  const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(heard ? [CHOICE[choice!].given, ...(choice === 'uphold' ? [NOTES.chair] : [])] : [])];
   const left = CLUES.filter((id) => !clues.includes(id));
   return (
     <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} onClose={onClose}>
@@ -573,6 +586,77 @@ function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Acti
       <View style={styles.talk}>
         <Text style={styles.talkWho}>Guildmaster Venn</Text>
         <Text style={styles.talkText}>{lines[i]}</Text>
+        <Text style={styles.talkMore}>Tap to go on</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** The other one who's up for the King's place: a plan, whose it must be, and having it out with her. */
+function HeirPanel({ path, onDone }: { path: Path; onDone: () => void }) {
+  const { before, sign, face } = HEIR[path];
+  const [stage, setStage] = useState<'before' | 'plan' | 'who' | 'face'>('before');
+  const [i, setI] = useState(0);
+  const [wrong, setWrong] = useState<Adviser[]>([]);
+  if (stage === 'plan')
+    return (
+      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
+        <View style={[styles.slip, styles.license, styles.paper]}>
+          <Text style={styles.licenseOver}>{PLAN.over}</Text>
+          <Text style={[styles.licenseTitle, styles.paperTitle]}>{PLAN.title}</Text>
+          <View style={styles.licenseRule} />
+          {PLAN.body.map((line) => (
+            <Text key={line} style={styles.licenseBody}>
+              {line}
+            </Text>
+          ))}
+          <Text style={styles.licenseSign}>{sign}</Text>
+          <Btn label={ASK} kind="primary" onPress={() => setStage('who')} />
+        </View>
+      </View>
+    );
+  if (stage === 'who') {
+    const last = wrong[wrong.length - 1];
+    return (
+      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
+        <View style={[styles.slip, { maxWidth: 600, gap: 7 }]}>
+          <Text style={styles.title}>{ASK}</Text>
+          <Text style={[styles.choiceMeans, { textAlign: 'center' }]}>{last ? SUSPECTS.find((s) => s.id === last)!.no : 'It’s one of the four advisers. Think about what the person who wrote it knows.'}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, justifyContent: 'center' }}>
+            {SUSPECTS.map((s) => {
+              const out = wrong.includes(s.id);
+              return (
+                <Pressable
+                  key={s.id}
+                  disabled={out}
+                  onPress={() => {
+                    if (s.no) return setWrong([...wrong, s.id]);
+                    setI(0);
+                    setStage('face');
+                  }}
+                  style={[styles.choice, { width: '48%', paddingVertical: 8, opacity: out ? 0.4 : 1 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${s.name}. ${s.means}`}
+                >
+                  <Text style={styles.choiceName}>{s.name}</Text>
+                  <Text style={styles.choiceMeans}>{s.means}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Btn label="Read it again" onPress={() => setStage('plan')} />
+        </View>
+      </View>
+    );
+  }
+  const lines = stage === 'before' ? before : face;
+  const [who, text] = lines[i];
+  const next = () => (i < lines.length - 1 ? setI(i + 1) : stage === 'before' ? setStage('plan') : onDone());
+  return (
+    <Pressable onPress={next} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`${SPEAKER[who].name}: ${text}`} {...{ dataSet: { panel: '1' } }}>
+      <View style={styles.talk}>
+        <Text style={[styles.talkWho, { color: SPEAKER[who].color }]}>{SPEAKER[who].name}</Text>
+        <Text style={styles.talkText}>{text}</Text>
         <Text style={styles.talkMore}>Tap to go on</Text>
       </View>
     </Pressable>

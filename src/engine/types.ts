@@ -355,6 +355,7 @@ export type Action =
   /** Told Perrin, at the fountain; and had whatever it is Venn's got for you. */
   | { type: 'choose'; path: Path }
   | { type: 'heard' }
+  | { type: 'heir' }
   /** Which job first, or which war. */
   | { type: 'pick'; id: string }
   | { type: 'equipStaff'; id: StaffId }

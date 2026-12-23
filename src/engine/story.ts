@@ -115,8 +115,9 @@ export interface Story {
   caused?: boolean;
   settled?: boolean;
   founder?: boolean;
-  /** Act five (see after.ts): which job you took on first, or which war you chose; that you've done it; that the King's
+  /** Act five (see heir.ts, and then after.ts): that you've found out who else was up for the King's place; which job you took on first, or which war you chose; that you've done it; that the King's
       sent word; and how it ended. */
+  rime?: boolean;
   pick?: string;
   helped?: boolean;
   summoned?: boolean;
@@ -331,10 +332,12 @@ export const choosing = (hero: Hero) => !!storyOf(hero).revealed && !storyOf(her
 /** Venn has something for you, the first time you're at the board after that. */
 export const vennWaiting = (hero: Hero) => {
   const s = storyOf(hero);
-  return !!s.choice && (!s.heard || (!!s.settled && !s.founder) || picking(hero) || (!!s.helped && !s.summoned));
+  return !!s.choice && (!s.heard || (!!s.settled && !s.founder) || heirWaiting(hero) || picking(hero) || (!!s.helped && !s.summoned));
 };
+/** ...and it's a plan, with nobody's name on it (see heir.ts). */
+export const heirWaiting = (hero: Hero) => !!storyOf(hero).founder && !storyOf(hero).rime && !storyOf(hero).pick;
 /** ...and it's a question: which of three. */
-export const picking = (hero: Hero) => !!storyOf(hero).founder && !storyOf(hero).pick;
+export const picking = (hero: Hero) => !!storyOf(hero).founder && !!storyOf(hero).rime && !storyOf(hero).pick;
 /** What that is: what they say, and what they hand you (nothing, if it's you who has to say). */
 export function vennHas(hero: Hero): { lines: string[]; given?: Clue } {
   const s = storyOf(hero);
@@ -565,6 +568,7 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   if (!s.settled) return { title: 'The Sundering', goal: s.choice === 'overthrow' ? 'Show both armies the letters, and stop the war.' : 'Get the war back on. Perrin will be there.', contract: SUNDERING };
   if (s.ending) return null;
   const up = s.choice === 'uphold';
+  if (heirWaiting(hero)) return { title: up ? 'One of Two' : 'One Bag Between Them', goal: up ? 'Selwyn’s waiting for you, at the Guild Board.' : 'See Venn, at the Guild Board.' };
   if (!s.pick) return { title: up ? 'A Chair That Wobbles' : 'Three Real Letters', goal: 'See Venn, at the Guild Board.' };
   if (!s.helped) return { title: up ? 'The Next War' : 'Work That Isn’t War', goal: up ? `See it done: ${jobOf(s.choice, s.pick)!.label}.` : `${jobOf(s.choice, s.pick)!.label}.`, contract: s.pick };
   if (!s.summoned) return { title: 'One More Letter', goal: 'See Venn, at the Guild Board.' };
