@@ -217,7 +217,8 @@ export class CloudDeck {
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 4));
       const tex = deckTexture(7 + i * 31);
       tex.repeat.set(l.repeat, l.repeat);
-      const mat = new THREE.MeshBasicMaterial({ map: tex, color: c, vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, opacity: 0 });
+      // (A flat sheet, so it's drawn once, not its back and then its front: that has its shader worked out twice a frame.)
+      const mat = new THREE.MeshBasicMaterial({ map: tex, color: c, vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, opacity: 0 });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.rotation.x = -Math.PI / 2;
       mesh.renderOrder = 3;

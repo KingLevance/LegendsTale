@@ -53,7 +53,10 @@ const LOW = -0.75;
 const SIZE = 0.115;
 /** (In front of everything, whatever's about: it's drawn last, and over the top.) */
 const OFF = 2;
-const ink = (color: string) => new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide });
+/** (Drawn once, not its back and then its front: three.js does that by changing the paint twice a frame, and works out
+    its shader again each time. For the arrow and its figures that was a quarter of everything thrown away every frame of
+    walking about. One flat colour looks the same either way.) */
+const ink = (color: string) => new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true });
 
 export class Guide {
   readonly group = new THREE.Group();

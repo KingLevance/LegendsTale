@@ -5,7 +5,7 @@
    what is so, and this makes it seen. */
 import * as THREE from 'three';
 import type { Cue, CutProp, PropOwner, Cut, Feel, PropKind } from './cutaway';
-import { emptyFeel } from './cutaway';
+import { emptyFeel, emptyProps } from './cutaway';
 import { CardSprite, FxCards } from './fxkit';
 import type { Glow, Lighting } from './lighting';
 import { lookFor } from './props2';
@@ -412,6 +412,23 @@ export class CutStage {
         this.nextStreak = (this.nextStreak + 1) % this.streaks.length;
         s.q = { ...q, age: 0 };
         break;
+      }
+    }
+  }
+
+  /** Make these many of each kind of prop now (see ready.ts), hidden until a move asks for them. */
+  ready(list: [PropKind, number][], camera: THREE.Camera) {
+    const [pr] = emptyProps(1);
+    for (const [kind, n] of list) {
+      const have = this.pool.get(kind) ?? [];
+      this.pool.set(kind, have);
+      while (have.length < n) {
+        const look = build(kind);
+        // (Asked for once with all it can have: a king's sword is only made when he first holds it.)
+        if (kind === 'kingecho') look.pose(Object.assign(pr, { kind, nx: have.length, k: 1, m: 1 }), 0, camera, FLAT);
+        look.obj.visible = false;
+        this.group.add(look.obj);
+        have.push(look);
       }
     }
   }

@@ -94,7 +94,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
       if (!backdrop) {
         await step(0.9, 'Readying your spells…');
         if (!alive.current) return;
-        ws.prewarm(renderer, !!runtime.sim.battle, runtime.sim);
+        ws.prewarm(renderer, !!runtime.sim.battle, runtime.sim, runtime.needs());
         wait?.();
       }
       onLoad?.(1, '');
