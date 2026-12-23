@@ -794,6 +794,9 @@ export class WorldScene {
   private slowFor = 0;
   private easyFor = 0;
   private holdFor = 0;
+  /** How long since a step back up, and how long to stay down after the next step down. */
+  private upFor = 1e9;
+  private wary = 20;
   private clock = 0;
   private camDistance = CAMERA_DISTANCE;
   private size: [number, number] = [1, 1];
@@ -1173,7 +1176,7 @@ export class WorldScene {
       if (!ch || far >= 48) continue;
       // (Those far off move a little less smoothly.)
       f.lag += dt;
-      if ((far > 26 && (this.frameNo + i) % 3) || (f.body.root.userData.unseen && (this.frameNo + i) % 12)) continue;
+      if ((far > 26 - this.quality * 8 && (this.frameNo + i) % 3) || (f.body.root.userData.unseen && (this.frameNo + i) % 12)) continue;
       ch.locomote(pace, false);
       ch.update(f.lag);
       f.lag = 0;
@@ -3291,23 +3294,30 @@ export class WorldScene {
   }
 
   /** Told how long each frame really took: when the phone can't keep up for a second or two, less is drawn (fewer
-      whole figures, shadows redrawn less often); when it has run easily for a good while, a little more again. */
-  pace(ms: number, steady: boolean) {
+      whole figures, shadows redrawn less often); when it has run easily for a good while, a little more again.
+      `busy` is how much of that time was the game's own. */
+  pace(ms: number, steady: boolean, busy = ms) {
     if (!steady || ms > 250) return; // (a stall, a loading screen, a special move's close-up: not the phone's pace)
+    // (Ready in plenty of time, and still the picture's late: it's the screen that's slow, as an iPhone's is on Low
+    // Power, at thirty a second. Drawing less wouldn't hurry it.)
+    if (busy < 12) ms = Math.min(ms, 16.7);
     this.paceMs += (ms - this.paceMs) * 0.06;
     const dt = ms / 1000;
     this.holdFor = Math.max(0, this.holdFor - dt);
+    this.upFor += dt;
     this.slowFor = this.paceMs > 21 ? this.slowFor + dt : 0;
     this.easyFor = this.paceMs < 17.6 ? this.easyFor + dt : 0;
     if (this.slowFor > 1.5 && this.quality < QUALITY.length - 1) {
-      // (Slow again soon after a step back up: it stays down a long while.)
-      this.holdFor = this.holdFor > 0 ? 120 : 20;
+      // (Slow again not long after a step back up: that was too much for it, and it stays down longer each time, rather
+      // than have things come and go before your eyes.)
+      this.wary = this.upFor < 90 ? Math.min(600, this.wary * 4) : 20;
+      this.holdFor = this.wary;
       this.setQuality(this.quality + 1);
       this.slowFor = this.easyFor = 0;
       this.paceMs = 17;
     } else if (this.easyFor > 10 && this.holdFor === 0 && this.quality > 0) {
       this.setQuality(this.quality - 1);
-      this.slowFor = this.easyFor = 0;
+      this.slowFor = this.easyFor = this.upFor = 0;
       this.holdFor = 15;
     }
   }

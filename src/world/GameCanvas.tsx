@@ -15,6 +15,10 @@ import { heroModels, Look, WorldScene } from './scene';
 const MAX_DENSITY = 2;
 const DRAW_SCALE = Platform.OS === 'web' ? 1 : Math.max(1, PixelRatio.get() / MAX_DENSITY);
 
+/** How much was being drawn when the last world closed (see WorldScene.pace): a phone that was struggling there isn't made
+    to find it out all over again in the next. */
+let lastQuality = 0;
+
 /** What's being loaded, for a loading screen: how far along (0 to 1) and a line to say so. */
 export type LoadStep = (progress: number, note: string) => void;
 
@@ -105,6 +109,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
       // How the phone is keeping up: what each part of a frame costs, and (in battle) less drawn if it can't.
       const clock = (): number => (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
       const governed = !backdrop && (!hook.__LEGENDSTALE_TEST__ || !!(hook as { __GOVERN?: boolean }).__GOVERN);
+      if (governed && lastQuality) ws.setQuality(lastQuality);
       const cost = { n: 0, sim: 0, scene: 0, draw: 0, gpu: 0, since: clock() };
       let lastTick = clock();
       // Frame pacing. `lastTick` is when the last picture was due (on the screen's own beat, not when its turn
@@ -205,7 +210,10 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
             stalled(took, sound > took * 0.4 ? 'sound' : parts[0][0], t0);
             jsStallAt = t0;
           }
-          if (governed) ws.pace(took, !!runtime.sim.battle && !runtime.paused && !runtime.sim.player.travel);
+          if (governed) {
+            ws.pace(took, !runtime.paused && !runtime.sim.player.travel, done.sim + done.scene + done.draw + done.gpu);
+            lastQuality = ws.qualityLevel;
+          }
           runtime.frame(dt);
           const t1 = clock();
           if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h) {
