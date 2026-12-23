@@ -392,6 +392,8 @@ export type Action =
   /** Every weapon, outfit and spell to try, or back to your own. */
   | { type: 'testing'; on: boolean }
   | { type: 'toggleSpell'; id: SpellId }
+  /** Every spell they know carried, or every one put away. */
+  | { type: 'carryAll'; on: boolean }
   | { type: 'setAppearance'; appearance: Partial<Appearance> }
   | { type: 'contractFinished'; result: ContractResult }
   | { type: 'dismissPayout' }

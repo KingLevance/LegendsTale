@@ -1,7 +1,7 @@
 /* The Dawnglass Mirror's special move: A Thousand Dawns. Eight great mirrors stand up round them. You catch the first light
    of a morning on your own, and let it go: it leaps from glass to glass through the middle of them till there's no room
    left between, and then all of it goes up at once. See moves.ts for how a move reads. */
-import { act, actOn, apart, camAt, card, chip, crater, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, up, vx, vz } from './cutaway';
+import { act, aside, actOn, apart, camAt, card, chip, crater, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, up, vx, vz } from './cutaway';
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { draw, felt, heave } from './moves2';
 import { CRANED, HUNG, stage, WARY } from './moves8';
@@ -46,14 +46,17 @@ function thousanddawns() {
   const HOME = Math.min(from, -17.5);
   dark(t < TD.blow ? 0.68 * sm(seg(0, TD.tap)) - 0.15 * sm(seg(TD.tilt, TD.last)) : 0.53 * (1 - sm(seg(TD.blow + 0.3, TD.end - 0.5))), '#0a0c22');
   if (t < TD.end - 0.06) apart();
-  showAll();
+  // (Whoever stands close is out of the way of the opening: it's shot from in front.)
+  if (t >= TD.ring - 0.02) showAll();
+  else aside();
   slow(t < TD.blow ? 0.03 : lerp(0.3, 0.8, seg(TD.blow + 0.3, TD.calm)));
   if (on(0)) act('Idle', TD.end, true);
 
   // ---- The caster.
   const line: Beat[] = [[0, TURNED], [0.3, { ...PLANT, drop: 0.08, l: [0.15, 0.1, 0.7] }], [TD.tap - 0.06, { ...PLANT, drop: 0.08, l: [0.15, 0.1, 0.7] }], [TD.tap, PLANT], [TD.stood, PLANT], [TD.stood + 0.25, LIFTED], [TD.shaft, HIGH], [TD.tilt - 0.18, HIGH], [TD.tilt, TURNED], [TD.last, TURNED], [TD.full - 0.1, TURNED], [TD.full, PUSH], [TD.blow + 0.4, PUSH], [TD.calm, TURN_AWAY], [TD.calm + 0.4, VAIN], [TD.end, VAIN]];
   pose(flow(t, line));
-  const d = lerp(from, HOME, sm(seg(0, 0.4)));
+  // (They're moved while the shot changes: never slid back with the lens on them.)
+  const d = t < TD.ring - 0.02 ? from : HOME;
   stand(PX(d), PZ(d), c.yaw + (t > TD.blow + 0.4 ? 0.5 * sm(seg(TD.blow + 0.4, TD.calm)) : 0));
   const p = st.p;
   /** The face of the one you carry. */

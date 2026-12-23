@@ -1,8 +1,9 @@
 /* The great spells, second telling (see spellcuts3.ts): Gravemoon, Skyfang Drake and Abyss Orbs, each a long scene of
    this game's own making with the caster in it throughout. */
-import { act, actOn, apart,
-  beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, grip, ground, hold, lerp, light, lines, midY, on, pose, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, vanish, X, Z, bareHands, showAll } from './cutaway';
+import { act, actOn, apart, aside, key, punch,
+  beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, grip, gripL, ground, hold, lerp, light, lines, midY, on, pose, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, vanish, X, Z, bareHands, showAll } from './cutaway';
 import { boom, defineMove, gy, hitFx, setBlast, shock, wham } from './moves';
+import { heave } from './moves2';
 import { THROWN, WARY } from './moves8';
 import { fires, floor, jolt } from './spells';
 import { type Beat, flow } from './stance';
@@ -538,11 +539,18 @@ const SKY_BLUE = '#4fc8ff';
 const SKY_CORE = '#eafaff';
 const STORMY = '#08081c';
 
+/** A hand up for it; the bolt in it; and down on a knee, that palm to the ground. */
+const SKY_ASK: Beat[1] = { drop: 0.05, lean: -0.15, r: [-0.45, -0.75, 0.05], l: [0.5, 0.86, 0.05], rf: [-0.38, 0, -0.1], lf: [0.38, 0, 0.12], nod: -0.45 };
+const SKY_TOOK: Beat[1] = { drop: 0.26, lean: -0.22, twist: 0.15, r: [-0.75, -0.45, 0.15], l: [0.55, 0.83, -0.08], rf: [-0.52, 0, -0.25], lf: [0.48, 0, 0.25], nod: -0.15 };
+const SKY_DOWN: Beat[1] = { drop: 0.74, lean: 0.82, twist: -0.15, r: [-0.65, -0.1, -0.5], l: [0.06, -0.85, 0.5], lp: 1, rf: [-0.5, 0, -0.5], lf: [0.45, 0, 0.35], nod: -0.6 };
+
 const arcs = (x: number, y: number, z: number, n: number, speed = 7) => sparks(x, y, z, n, speed, { life: 0.3, size: 0.22, color: '#ffffff', fadeTo: SKY_BLUE, drag: 4 });
 
 /**
- * Skyfang Drake (18 s). The caster steps in, dashes, and a black blow throws the foes back off their feet; as they come
- * down, chains of lightning shoot up out of the ground round each of them and bind them there, straining. The caster's hand, close;
+ * Skyfang Drake (18 s). The caster holds up a hand and a bolt comes down out of a clear sky into it; they drive it into
+ * the ground, and it runs along it to each of the foes, and goes off under them. They're thrown up; arcs out of the ground
+ * have hold of them before they're down, and haul them the rest of the way; and chains of lightning shoot up round each
+ * of them and bind them there, straining, the caster's palm still on the ground. The caster's hand, close;
  * their arm goes up and lightning comes down out of a ball of storm gathered overhead into it. The lightning takes a shape: a drake's head, close. Two drakes
  * of it wind round the ball. The caster's face, close. The arm comes down, lightning running along it; the drakes
  * dive (one, then the other). Whiteout, a burst on the foe, a dome of lightning on the horizon with the caster small
@@ -552,10 +560,12 @@ function stormdrake() {
   const c = st.c;
   const t = st.t;
   const g = gy();
+  const tick = (hz: number) => Math.floor(t * hz) !== Math.floor((t - st.dt) * hz);
   c.color = SKY_BLUE;
   c.core = SKY_CORE;
-  const S1 = 1.33; // the step in, then the dash
-  const S2 = 1.67; // the black blow
+  const S0 = 0.45; // the bolt, into the hand held up for it
+  const S1 = 0.95; // driven into the ground
+  const S2 = 1.67; // it has run to them, and goes off under them
   const S3 = 2.33; // the chains lock them
   const S5 = 3.33; // the ball gathers (out of sight, overhead)
   const S6 = 5.33; // the hand
@@ -577,10 +587,9 @@ function stormdrake() {
   const fx0 = f0 ? f0.hx : c.ax;
   const fz0 = f0 ? f0.hz : c.az;
   const D = Math.max(4, Math.hypot(fx0 - c.px, fz0 - c.pz));
-  const aX = fx0 - sx * 1.6; // where the dash ends
-  const aZ = fz0 - cz * 1.6;
-  const rX = fx0 + sx * 7; // where they're thrown, and chained
-  const rZ = fz0 + cz * 7;
+  const FAR = Math.max(0, 8.6 - D); // (thrown clear of the caster, if they were close)
+  const rX = fx0 + sx * FAR; // where they come down, and are chained
+  const rZ = fz0 + cz * FAR;
   const gR = ground(rX, rZ);
   const HANG = 0; // (they're bound where they come down: chains from the ground can only hold them to it)
   const BALL = 12;
@@ -590,27 +599,25 @@ function stormdrake() {
   dark(t < S3 ? 0.45 * seg(0, S1) : t < S15 ? 0.45 + 0.27 * seg(S3, S6) : 0.6 * (1 - seg(S17, c.dur)), STORMY);
   if (t > 0.2 && t < c.dur - 0.3) apart();
   slow(t < S15 ? 0.04 : 0.3);
-  // The caster: a step in, the dash, then they stay where it ended.
-  const step = t < S1 ? 1.2 * sm(seg(0.4, S1)) : 0;
-  if (t < S1) stand(X(step), Z(step), c.yaw);
-  else {
-    const k = easeIn(seg(S1, S2));
-    stand(lerp(X(1.2), aX, k), lerp(Z(1.2), aZ, k), c.yaw);
-  }
+  // The caster: where they were all along, down on one knee with a palm to the ground till it's time to call the drakes.
+  stand(X(0), Z(0), c.yaw);
+  if (t < S6) pose(flow(t, [[0, SKY_ASK], [S0 - 0.05, SKY_ASK], [S0 + 0.04, SKY_TOOK], [S1 - 0.2, SKY_TOOK], [S1 - 0.02, SKY_DOWN], [S5, SKY_DOWN], [S6, { ...SKY_DOWN, drop: 0.62, nod: -0.7 }]]));
   const px = st.p.x;
   const pz = st.p.z;
   // The foes: thrown back off their feet, then bound to the ground where they land (straining at the chains) until
   // the dive.
   const thrown = easeOut(seg(S2, S3));
+  const caught = seg(S2 + 0.38, S3); // (up, and then hauled down out of it)
   const fx = lerp(fx0, rX, thrown);
   const fz = lerp(fz0, rZ, thrown);
-  const arc = 2.2 * Math.sin(thrown * Math.PI);
+  const arc = 3.6 * easeOut(seg(S2, S2 + 0.38)) * (1 - easeIn(caught));
   const strain = (i: number) => (t > S3 ? 0.06 * Math.max(0, Math.sin(t * 7 + i * 1.7)) : 0);
   const fy = lerp(ground(fx0, fz0), gR + HANG, thrown) + arc + strain(0);
   const m0 = V(0);
   // Where each one hangs (kept for the chains).
   const hung: { x: number; y: number; z: number }[] = [];
   if (t > S2 && t < S7) showAll();
+  if (t < S1 + 0.08) aside();
   each((v, i) => {
     if (t >= S17) return;
     // (One too great to be thrown stays, and is bound, where it stands.)
@@ -631,33 +638,107 @@ function stormdrake() {
       ox *= 2.6 / d;
       oz *= 2.6 / d;
     }
-    const x = fx + ox * 1.4;
-    const z = fz + oz * 1.4;
+    const x = lerp(v.hx, fx + ox * 1.4, thrown);
+    const z = lerp(v.hz, fz + oz * 1.4, thrown);
     const y = lerp(ground(v.hx, v.hz), ground(x, z) + HANG, thrown) + arc + strain(i);
     hung[i] = { x, y, z };
     hold(v, x, y, z, false, spin);
   });
-  // 0–1.33: a step in, the storm stirring about the caster.
+  // 0–0.95: a hand held up; the bolt comes down into it, and it's held there, spitting.
+  const palm = gripL();
+  const [HX, HY, HZ] = [palm.x, palm.y + 0.12, palm.z];
+  const DX = X(0.95, 0.12); // where the palm comes down
+  const DZ = Z(0.95, 0.12);
+  const fist = t < S1 - 0.2 ? 0 : easeIn(seg(S1 - 0.2, S1));
   if (on(0)) {
-    act('Spellcast_Raise', 0.8, true);
+    act('Idle', S6, true);
     sound('charge', px, pz, 28, 1);
   }
-  if (t < S1) light(px, up(0.6), pz, 3, 6, 0.08, SKY_BLUE);
-  if (on(0.8)) act('Walking_A', 0.53, true);
-  // 1.33: the dash; the black blow.
-  if (on(S1)) {
-    act('Running_B', 0.34, true);
-    sound('dive', px, pz, 28, 1);
-    lines(0.5);
+  if (t < S0) {
+    sparks(HX, HY, HZ, 1, 2.5, { life: 0.3, size: 0.16, color: '#ffffff', fadeTo: SKY_BLUE, drag: 3 });
+    light(HX, HY, HZ, 2, 5, 0.08, SKY_BLUE);
   }
-  if (t > S1 && t < S2) sparks(px, ground(px, pz) + 0.2, pz, 3, 3, { life: 0.5, size: 0.5, color: '#8a8070', fadeTo: '#5a5248', gravity: 2, drag: 2 });
+  if (on(S0)) {
+    for (let i = 0; i < 3; i++) bolt(HX + (i - 1) * 5, HY + 34, HZ + (i - 1) * 3, HX, HY, HZ, i === 1 ? 0.2 : 0.07, 0.24, i === 1 ? '#ffffff' : SKY_CORE);
+    jolt(HX, HY, HZ, 0.8);
+    shock(px, pz, 9, 0.4, 0, SKY_BLUE);
+    flash(0.45);
+    shake(0.6);
+    punch(0.5);
+    sound('cast_lightning', px, pz, 58, 1);
+    sound('thunder', px, pz, 78, 0.8);
+  }
+  if (t > S0 && t < S1) {
+    const [x, y, z] = [HX, HY, HZ];
+    if (tick(24)) {
+      const i = Math.floor(t * 24);
+      card({ tile: 'crackle', x, y, z, size: 1.1, grow: 1.3, life: 0.12, rot: rnd(i, 20) * TAU, hot: 1, color: SKY_CORE });
+      bolt(x, y, z, x + (rnd(i, 21) - 0.5) * 2, y + (rnd(i, 22) - 0.3) * 1.6, z + (rnd(i, 23) - 0.5) * 2, 0.04, 0.1, SKY_CORE);
+    }
+    light(x, y, z, 5, 9, 0.08, SKY_BLUE);
+  }
+  // 0.95: into the ground; and along it, forking, to each of them.
+  if (on(S1)) {
+    wham(0.8, SKY_CORE);
+    jolt(DX, ground(DX, DZ) + 0.2, DZ, 0.8, 1);
+    shock(DX, DZ, 11, 0.4, 0, SKY_BLUE, 'ring');
+    heave(DX, DZ, 1.6, 7, '#4a4450');
+    sound('slam', px, pz, 60, 1);
+    sound('cast_lightning', px, pz, 58, 1);
+  }
+  const run = seg(S1, S2);
+  if (t > S1 && t < S2 && tick(30)) {
+    const n = Math.floor(t * 30);
+    const at = (v: CutVictim, i: number, k: number) => {
+      const w = Math.sin(k * Math.PI) * 1.5;
+      const e = (rnd(Math.floor(k * 14), 30 + i) - 0.5) * 2 * w;
+      const x = lerp(DX, v.hx, k) + qx * e;
+      const z = lerp(DZ, v.hz, k) + qz * e;
+      return { x, y: ground(x, z) + 0.12, z };
+    };
+    c.victims.slice(0, 7).forEach((v, i) => {
+      // (The last stretch of it bright, and what's behind still alive.)
+      for (let j = 0; j < 3; j++) {
+        const a = at(v, i, Math.max(0, run - 0.07 * (j + 1)));
+        const b = at(v, i, Math.max(0, run - 0.07 * j));
+        bolt(a.x, a.y, a.z, b.x, b.y, b.z, i ? 0.045 : 0.075, 0.2, j ? SKY_CORE : '#ffffff');
+      }
+      const h = at(v, i, run);
+      if (i < 3) floor('crackle', h.x, h.z, 1.6, 0.5, { color: SKY_BLUE, rot: rnd(n, i) * TAU, hot: 1 });
+      if ((n + i) % 3 === 0) sparks(h.x, h.y, h.z, 5, 5, { life: 0.35, size: 0.2, color: '#ffffff', fadeTo: SKY_BLUE, gravity: 9, drag: 1 });
+    });
+    const h = c.victims[0] ? at(c.victims[0], 0, run) : { x: DX, y: g, z: DZ };
+    light(h.x, h.y + 0.8, h.z, 6, 12, 0.1, SKY_BLUE);
+  }
+  // 1.67: it goes off under them.
   if (on(S2)) {
-    act('Unarmed_Melee_Attack_Punch_A', 0.6, true);
-    card({ tile: 'burst', x: fx0, y: ground(fx0, fz0) + 1.2, z: fz0, size: 4, grow: 1.4, life: 0.3, face: 'camera', color: STORMY, smoke: true });
-    hitFx(fx0, ground(fx0, fz0) + 1.2, fz0, 2, SKY_BLUE);
-    wham(1, STORMY);
+    wham(1, SKY_CORE);
+    c.victims.forEach((v, i) => {
+      const y = ground(v.hx, v.hz);
+      if (i < 7) bolt(v.hx + (rnd(i, 24) - 0.5) * 2, y, v.hz + (rnd(i, 25) - 0.5) * 2, v.hx, y + 7, v.hz, 0.1, 0.24, SKY_CORE);
+      if (i < 4) hitFx(v.hx, y + 0.8, v.hz, 1.8, SKY_BLUE);
+      actOn(v, 'Hit_B', 0.7, true);
+    });
+    heave(fx0, fz0, 2.6, 9, '#4a4450');
+    shock(fx0, fz0, 16, 0.5, 0, SKY_CORE);
     each((v) => chip(v, 0.12));
+    sound('explosion', fx0, fz0, 60, 0.7);
     sound('hit_heavy', fx0, fz0, 28, 1);
+  }
+  // And has hold of them before they're down.
+  if (t > S2 + 0.24 && t < S3 && tick(20)) {
+    const n = Math.floor(t * 20);
+    for (let i = 0; i < Math.min(hung.length, 8); i++) {
+      const h = hung[i];
+      if (!h || c.victims[i]?.big) continue;
+      for (let j = 0; j < 2; j++) {
+        const a = i * 0.7 + j * 2.4 + n;
+        const x = h.x + Math.cos(a) * 1.7;
+        const z = h.z + Math.sin(a) * 1.7;
+        bolt(x, ground(x, z) + 0.05, z, h.x, h.y + 0.9, h.z, 0.045, 0.09, SKY_CORE);
+      }
+    }
+    light(fx, fy + 1, fz, 4, 10, 0.08, SKY_BLUE);
   }
   // 2.33: chains of lightning shoot up out of the ground round each of them and bind them to it, crackling, till the
   // drakes come down; then they break.
@@ -685,7 +766,11 @@ function stormdrake() {
     light(rX, gR + HANG, rZ, 3, 12, 0.08, SKY_BLUE);
   }
   if (on(S3)) {
-    shake(0.5);
+    shake(0.8);
+    punch(0.4);
+    shock(rX, rZ, 14, 0.45, 0, SKY_BLUE);
+    heave(rX, rZ, 2, 7, '#4a4450');
+    sound('slam', rX, rZ, 60, 0.9);
     for (const h of hung) if (h) arcs(h.x, h.y + 0.9, h.z, 8, 6);
     sound('cast_lightning', rX, rZ, 28, 1);
   }
@@ -843,11 +928,21 @@ function stormdrake() {
     sound('hit_heavy', fx, fz, 28, 1);
   }
   // The shots.
-  if (t < S2) {
-    const k = t / S2;
-    camAt(X(-3 + k * 2, 5.5), g + 2.2, Z(-3 + k * 2, 5.5), X(D * 0.5), g + 1.4, Z(D * 0.5), -10);
+  if (t < S1 + 0.08) {
+    // Low in front of them, the sky over their hand.
+    const k = sm(seg(0, S1));
+    camAt(X(lerp(4.4, 3.5, k), -2), up(lerp(0.3, 0.24, k)), Z(lerp(4.4, 3.5, k), -2), X(0.2 + 0.2 * fist, 0.1), up(lerp(0.95, 0.4, fist)), Z(0.2 + 0.2 * fist, 0.1), 8, lerp(-0.08, 0.03, k));
+    key(8, '#dff0ff', 12);
+  } else if (t < S2 - 0.02) {
+    // Along the ground after it.
+    const k = run * D;
+    const x = X(lerp(-1.6, D - 6, run), lerp(1.9, 2.6, run));
+    const z = Z(lerp(-1.6, D - 6, run), lerp(1.9, 2.6, run));
+    camAt(x, ground(x, z) + lerp(1.3, 0.9, run), z, X(Math.max(3, k + 1.5)), ground(X(k), Z(k)) + 0.9, Z(Math.max(3, k + 1.5)), 12, 0.05);
   } else if (t < S3) {
-    camAt(lerp(px, fx0, 0.5) + qx * 5 - sx * 2, g + 1.2, lerp(pz, fz0, 0.5) + qz * 5 - cz * 2, fx0, g + 1.3, fz0, -12);
+    // Up they go; and down.
+    const k = sm(seg(S2, S3));
+    camAt(rX - sx * lerp(7.4, 9, k) + qx * lerp(4.4, 3, k), gR + lerp(0.8, 2.4, k), rZ - cz * lerp(7.4, 9, k) + qz * lerp(4.4, 3, k), lerp(fx, rX, k), gR + 0.9 + arc * 0.62, lerp(fz, rZ, k), lerp(8, -4, k), lerp(-0.07, 0, k));
   } else if (t < S6) {
     // Low on them, bound to the ground by the chains.
     const k = sm(seg(S3, S6));

@@ -1,7 +1,7 @@
 /* The Puppet Strings' special move: Curtain Call. The lights go down; a spot comes up; and two great crosses come down out
    of the dark with a thread for every hand. They dance, whether they will or no, and all in step. They take their bow.
    You take yours. And then you cut the strings. See moves.ts for how a move reads. */
-import { act, actOn, apart, camAt, card, chip, crater, dark, each, easeIn, easeOut, finish, flash, fling, hold, impact, key, lerp, light, lines, midY, on, pose, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, up, vx, vz } from './cutaway';
+import { act, aside, actOn, apart, camAt, card, chip, crater, dark, each, easeIn, easeOut, finish, flash, fling, hold, impact, key, lerp, light, lines, midY, on, pose, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, up, vx, vz } from './cutaway';
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { felt, heave } from './moves2';
 import { FLAT, HUNG, stage, WARY } from './moves8';
@@ -55,7 +55,9 @@ function curtaincall() {
   const mine = (t > CC.mine - 0.1 && t < CC.up - 0.02) || (t > CC.snip - 0.42 && t < CC.snip + 0.1);
   dark(t < CC.land ? (mine ? 0.45 : 0.8) * night : 0.8 * (1 - sm(seg(CC.land + 0.3, CC.end - 0.4))), '#0c0410');
   if (t < CC.end - 0.06) apart();
-  showAll();
+  // (Whoever stands close is out of the way of the opening: it's shot from in front.)
+  if (t >= CC.spot - 0.02) showAll();
+  else aside();
   slow(t < CC.land ? 0.03 : lerp(0.3, 0.8, seg(CC.land + 0.2, CC.rose)));
   if (on(0)) act('Idle', CC.end, true);
   /** Which figure of the dance they're at, and how far through it. */
@@ -68,7 +70,8 @@ function curtaincall() {
   for (let i = 0; CC.dance + i * CC.step < CC.bow - 0.1; i++) line.push([CC.dance + i * CC.step + 0.16, i % 2 ? PLAY_B : PLAY_A]);
   line.push([CC.bow, PLAY_A], [CC.bow + 0.25, { ...PLAY_A, r: [-0.3, -0.5, 0.7], l: [0.3, -0.5, 0.7] }], [CC.mine, SHOW], [CC.mine + 0.22, BOW], [CC.up - 0.12, BOW], [CC.up + 0.1, HEAVE], [CC.snip - 0.45, HEAVE], [CC.snip - 0.2, SNIP], [CC.land + 0.3, SNIP], [CC.rose - 0.25, { ...CATCH, r: [-0.4, -0.4, 0.5] }], [CC.rose, CATCH], [CC.end - 0.2, CATCH]);
   pose(flow(t, line));
-  const d = lerp(from, HOME, sm(seg(0, 0.35)));
+  // (They're moved while the shot changes: never slid back with the lens on them.)
+  const d = t < CC.spot - 0.02 ? from : HOME;
   // (Turned to the house for the bow: the house is behind you.)
   const round = sm(seg(CC.mine - 0.25, CC.mine)) * (1 - sm(seg(CC.up - 0.1, CC.up + 0.12)));
   const after = sm(seg(CC.land + 0.25, CC.land + 0.6));

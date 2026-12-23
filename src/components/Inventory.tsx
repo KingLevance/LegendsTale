@@ -5,7 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DYES, ELEMENT_COLOR, FREE_GEAR, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
-import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf } from '../engine/game';
+import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, spellsKnown } from '../engine/game';
 import { canLayer } from '../engine/forms';
 import { questFor, STORIED } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
@@ -250,6 +250,10 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
         {tab === 'spells' && (
           <>
             <Text style={styles.muted}>Carry as many spells as you like. Three are on your buttons at a time: swipe round them (or press Z / C) to turn up the rest. The schools in Magacia teach more, and there are scrolls to be found out on contracts.</Text>
+            <View style={styles.hats}>
+              <Pick label={`Equip all (${spellsKnown(hero).length})`} on={false} onPress={() => dispatch({ type: 'carryAll', on: true })} />
+              <Pick label="Unequip all" on={false} onPress={() => dispatch({ type: 'carryAll', on: false })} />
+            </View>
             {Object.values(SPELLS)
               .filter((s) => hero.spells.includes(s.id) && !s.archived)
               .map((s) => {

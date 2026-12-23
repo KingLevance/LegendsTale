@@ -448,6 +448,8 @@ export interface Cut {
   star: number;
   /** Everyone caught is kept in sight, even one between the lens and the mark (they're what the shot shows). */
   shown?: boolean;
+  /** Everyone caught is kept out of it (a shot of the caster, from in front). */
+  aside?: boolean;
   /** Nobody in the world but the caster and those caught (a place apart from the battle). */
   alone: boolean;
   /** The light going out of the world (0..1) and the colour it turns. */
@@ -646,6 +648,7 @@ export function runCut(sim: Sim, kit: MoveKit, cues: Cue[], feel: Feel, def: Cut
   c.star = -1;
   c.alone = false;
   c.shown = false;
+  c.aside = false;
   c.drained = 0;
   for (const pr of c.props) pr.on = false;
   for (const v of c.victims) {
@@ -843,6 +846,8 @@ export const solo = (v: CutVictim | undefined) => {
 export const apart = () => (C.alone = true);
 /** Keep everyone caught in sight this frame, whoever they stand in front of. */
 export const showAll = () => (C.shown = true);
+/** Keep everyone caught out of the picture this frame (a shot of the caster from in front, which they may be stood in). */
+export const aside = () => (C.aside = true);
 /** A key light from the lens's side on what the shot is on (call it after the shot is set): what keeps a face from
  *  going black in a close-up once the world has been darkened. */
 export function key(power = 5, color = '#fff2dc', reach = 10) {

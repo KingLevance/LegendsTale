@@ -137,6 +137,17 @@ describe('game rules', () => {
     expect(reduce(s, { type: 'toggleSpell', id: 'frostnova' })).toBe(s); // not owned
   });
 
+  it('takes up every spell you know at once, or puts them all away', () => {
+    let s = newGame(1, 'Aria', 'fire');
+    s = { ...s, hero: { ...s.hero, spells: ['firebolt', 'fireball', 'meteor', 'mend'] } };
+    s = reduce(reduce(s, { type: 'carryAll', on: false }), { type: 'toggleSpell', id: 'meteor' });
+    const all = reduce(s, { type: 'carryAll', on: true });
+    expect(all.hero.loadout.spells[0]).toBe('meteor'); // (what was carried stays first)
+    expect([...all.hero.loadout.spells].sort()).toEqual(['fireball', 'firebolt', 'mend', 'meteor']);
+    expect(reduce(all, { type: 'carryAll', on: true })).toBe(all);
+    expect(reduce(all, { type: 'carryAll', on: false }).hero.loadout.spells).toEqual([]);
+  });
+
   it('pays for contracts, less for a defeat, and records wins', () => {
     const s = newGame(1, 'Aria', 'storm');
     const c = CONTRACT_BY_ID.border;

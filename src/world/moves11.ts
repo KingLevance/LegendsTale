@@ -1,7 +1,7 @@
 /* The War Drum's special move: Earthdrum. You call the beat, and the ground under them answers: a drum as wide as a square
    heaves up out of it with all of them standing on the skin. You play; they dance to it, higher and higher. Then you
    come down on it yourself. See moves.ts for how a move reads. */
-import { act, actOn, apart, beats, camAt, card, chip, crater, crush, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, midY, on, pose, prop, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, streak, tumble, up, vx, vz } from './cutaway';
+import { act, aside, actOn, apart, beats, camAt, card, chip, crater, crush, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, midY, on, pose, prop, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, streak, tumble, up, vx, vz } from './cutaway';
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { felt, heave } from './moves2';
 import { CRANED, FLAT, HUNG, stage, WARY } from './moves8';
@@ -43,7 +43,9 @@ function earthdrum() {
   c.core = PALE;
   dark(0.55 * sm(seg(0.1, ED.call)) * (1 - sm(seg(ED.fall, ED.end - 0.3))), '#170c04');
   if (t < ED.end - 0.06) apart();
-  showAll();
+  // (Whoever stands close is out of the way of the opening: it's shot from in front.)
+  if (t >= ED.up - 0.12) showAll();
+  else aside();
   slow(t < ED.fall ? 0.03 : lerp(0.3, 0.8, seg(ED.fall, ED.end)));
   if (on(0)) act('Idle', ED.end, true);
 
@@ -59,7 +61,8 @@ function earthdrum() {
   line.push([ED.last + 0.12, R_HIT], [ED.leap - 0.04, { ...LANDED, lean: 0.4 }], [ED.leap + 0.2, ALOFT], [ED.land - 0.09, ALOFT], [ED.land, LANDED], [ED.land + 0.22, LANDED], [ED.land + 0.45, ALOFT], [ED.fall - 0.1, ALOFT], [ED.fall, { ...BOTH_HIT, l: LANDED.l, r: LANDED.r }], [ED.fall + 0.35, LANDED], [ED.fall + 0.8, STOOD], [ED.tock - 0.22, { ...STOOD, r: [-0.3, 0.3, 0.5] }], [ED.tock, { ...STOOD, r: [-0.12, -0.42, 0.66], nod: 0.25 }]);
   pose(flow(t, line));
   const TOP = 3.1; // how high its skin stands off the ground
-  const back = lerp(from, HOME, sm(seg(0, 0.35)));
+  // (They're moved while the shot changes: never slid back with the lens on them.)
+  const back = t < ED.up - 0.12 ? from : HOME;
   const flying = seg(ED.leap, ED.land);
   // (Down on it; and off again backward, before they come down.)
   const off = seg(ED.land + 0.25, ED.fall - 0.05);
@@ -101,8 +104,8 @@ function earthdrum() {
   // It runs to them along the ground.
   if (t > ED.call && t < ED.up && tick(30)) {
     const k = seg(ED.call, ED.up);
-    const x = PX(lerp(HOME + 1, 0, k));
-    const z = PZ(lerp(HOME + 1, 0, k));
+    const x = PX(lerp(back + 1, 0, k));
+    const z = PZ(lerp(back + 1, 0, k));
     shock(x, z, 5 + 8 * k, 0.4);
     heave(x, z, 1.5 + k, 3);
   }

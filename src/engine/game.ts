@@ -275,7 +275,10 @@ function tell(hero: Hero, contract: string, victory: boolean, { rival, papers: r
 }
 
 /** What changes what's worn and carried, and not what's owned. */
-const WEARING = new Set<Action['type']>(['equipStaff', 'equipOutfit', 'toggleSpell', 'useSet', 'testing']);
+/** The spells they can carry, in the order they're listed. */
+export const spellsKnown = (hero: Hero): SpellId[] => Object.values(SPELLS).filter((s) => !s.archived && hero.spells.includes(s.id)).map((s) => s.id);
+
+const WEARING = new Set<Action['type']>(['equipStaff', 'equipOutfit', 'toggleSpell', 'carryAll', 'useSet', 'testing']);
 
 export function reduce(state: GameState, action: Action): GameState {
   if (!testing(state.hero) || WEARING.has(action.type)) return step(state, action);
@@ -364,6 +367,12 @@ function step(state: GameState, action: Action): GameState {
       const on = hero.loadout.spells.includes(action.id);
       const spells = on ? hero.loadout.spells.filter((s) => s && s !== action.id) : [...hero.loadout.spells.filter((s) => s), action.id];
       return { ...state, hero: { ...hero, loadout: { ...hero.loadout, spells } } };
+    }
+    case 'carryAll': {
+      // (What's carried already keeps its place on the wheel; the rest go on after it.)
+      const has = hero.loadout.spells.filter((s) => s);
+      const spells = action.on ? [...has, ...spellsKnown(hero).filter((id) => !has.includes(id))] : [];
+      return spells.length === has.length ? state : { ...state, hero: { ...hero, loadout: { ...hero.loadout, spells } } };
     }
     case 'contractFinished': {
       const c = CONTRACT_BY_ID[action.result.contract];

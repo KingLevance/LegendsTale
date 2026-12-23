@@ -7,7 +7,7 @@
    AB negative, The Last Drop: one time in a hundred. It falls, and every other drop there is gets up and waits on you.
    See moves.ts for how a move reads. */
 import { RED, splash } from './blood';
-import { act, actOn, apart, beats, blaze, camAt, card, chip, crater, crush, dark, drain, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, mend, midY, on, pose, prop, propTo, punch, ribbon, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, vx, vz } from './cutaway';
+import { act, aside, actOn, apart, beats, blaze, camAt, card, chip, crater, crush, dark, drain, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, mend, midY, on, pose, prop, propTo, punch, ribbon, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, vx, vz } from './cutaway';
 import { defineMove, hitFx, pillar, setBlast, shock } from './moves';
 import { draw, felt, heave } from './moves2';
 import { HUNG, stage, WARY } from './moves8';
@@ -45,10 +45,13 @@ function begin(least: number, line: Beat[]) {
   const { c, t, PX, PZ, eye, from } = s;
   c.color = RED;
   c.core = PALE;
-  const d = lerp(from, Math.min(from, -least), sm(seg(0, 0.4)));
+  // (They're moved while the shot changes: never slid back with the lens on them.)
+  const d = t < READ.go ? from : Math.min(from, -least);
   if (on(0)) act('Idle', c.dur, true);
   if (t < c.dur - 0.06) apart();
-  showAll();
+  // (Whoever stands close is out of the way of the opening: it's shot from in front.)
+  if (t >= READ.go) showAll();
+  else aside();
   pose(flow(t, [[0, EASY], [0.28, OFFERED], [READ.go - 0.05, OFFERED], ...line]));
   stand(PX(d), PZ(d), c.yaw);
   const p = st.p;

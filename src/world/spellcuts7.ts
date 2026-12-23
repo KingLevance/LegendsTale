@@ -1,6 +1,6 @@
 /* The great spells, third telling: Black Pyre and Genesis, each a scene of this game's own making with the caster in it
    from first to last (see moves.ts and spellcuts.ts for how a cut reads, props11.ts for what these two are made of). */
-import { act, apart, bareHands, beats, camAt, card, chip, clamp01, crater, crush, dark, each, easeIn, easeOut, finish, flash, fling, frame, grip, gripL, ground, hold, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, up, vx, vz } from './cutaway';
+import { act, aside, apart, bareHands, beats, camAt, card, chip, clamp01, crater, crush, dark, each, easeIn, easeOut, finish, flash, fling, frame, grip, gripL, ground, hold, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, up, vx, vz } from './cutaway';
 import { FALLS, meteorAt, RAIN } from './meteors';
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { CRANED, HUNG, stage, WARY } from './moves8';
@@ -75,7 +75,8 @@ function blackpyre() {
   const SUN = 6.4;
   dark(t < BP.hit ? 0.72 * sm(seg(0, 0.6)) + 0.18 * sm(seg(BP.leap, BP.sea)) : 0.95 * (1 - sm(seg(BP.end - 0.9, BP.end - 0.1))), NIGHT);
   if (t < BP.end - 0.06) apart();
-  showAll();
+  if (t >= BP.tip) showAll();
+  else aside();
   slow(t < BP.hit ? 0.03 : lerp(0.3, 0.8, seg(BP.hit + 0.3, BP.hit + 1.2)));
   if (on(0)) act('Idle', BP.end, true);
 
@@ -86,7 +87,7 @@ function blackpyre() {
   for (let i = 0; i < 4; i++) mine.push([BP.away + 0.42 * (i + 0.5), i % 2 ? STROLL_L : STROLL_R]);
   mine.push([BP.away + 1.9, STOOD]);
   pose(flow(t, mine));
-  const me = gone ? lerp(AT - 1, AT - 4.2, clamp01(steps / 4.3)) : lerp(from, AT, sm(seg(0.1, 1.2)));
+  const me = gone ? lerp(AT - 1, AT - 4.2, clamp01(steps / 4.3)) : t < BP.tip ? from : AT; // (moved while the shot changes)
   stand(PX(me), PZ(me), gone ? c.yaw + Math.PI : c.yaw);
   const p = st.p;
 
@@ -504,7 +505,8 @@ function genesis() {
   const gold = sm(seg(GN.wind + 0.6, GN.star + 0.2)) * (1 - 0.65 * sm(seg(GN.taken, GN.far))) + 0.45 * sm(seg(GN.nova, GN.fall)) - 0.3 * seg(GN.under, GN.end);
   dark(t < GN.bang ? 0.97 * sm(seg(0, 0.9)) : (0.97 - 0.04 * sm(seg(GN.bang, GN.bang + 0.5))) * (1 - sm(seg(GN.end - 1.1, GN.end - 0.15))), t < GN.bang ? BEFORE : gold > 0.5 ? '#1c1006' : '#0b0620');
   if (t < GN.end - 0.06) apart();
-  showAll();
+  if (t >= GN.rise + 0.25) showAll();
+  else aside();
   slow(t < GN.last ? 0.03 : lerp(0.35, 0.8, seg(GN.last + 0.3, GN.last + 1)));
   if (on(0)) act('Idle', GN.end, true);
 
@@ -535,7 +537,7 @@ function genesis() {
     [GN.nova + 0.04, GAZING, 'cut'], [GN.fall, FLUNG], [GN.rain + 0.4, FLUNG], [GN.last - 0.5, ALOFT], [GN.last - 0.05, DRAGGED], [GN.under - 0.05, DRAGGED], [GN.under, OFFERED, 'cut'], [GN.under + 1.2, GAZING], [GN.end, STOOD],
   ];
   pose(flow(t, mine));
-  const home = lerp(from, AT, sm(seg(0.2, 1.8)));
+  const home = t < GN.rise + 0.25 ? from : AT; // (moved while the shot changes)
   if (aloft) {
     const at = spot(MINE, homeA, 2.05);
     stand(at.x, at.z, c.yaw, at.y - ground(at.x, at.z));

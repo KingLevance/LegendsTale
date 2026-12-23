@@ -3,7 +3,7 @@
    becomes his own sword, as tall as a house. Those come down in a ring, and it's a crown, with everyone who's to be struck
    on their knees in it. Then they get up again all round the field, taller than the towers, and all ten of you bring it
    down together; and when it's done they kneel to you. See moves.ts for how a move reads. */
-import { act, actOn, apart, blaze, bladeTip, camAt, card, chip, crater, crush, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, vx, vz } from './cutaway';
+import { act, aside, actOn, apart, blaze, bladeTip, camAt, card, chip, crater, crush, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, vx, vz } from './cutaway';
 import { defineMove, hitFx, pillar, setBlast, shock } from './moves';
 import { felt, heave } from './moves2';
 import { stage, WARY } from './moves8';
@@ -66,7 +66,9 @@ function ninekings() {
   const night = t < TN.blow ? lerp(0.35, 0.72, sm(seg(TN.plant - 0.12, TN.first))) * sm(seg(0, TN.names)) + 0.14 * sm(seg(TN.rise, TN.whole)) : 0.78 * (1 - sm(seg(TN.burst + 1.1, TN.calm + 0.3)));
   dark(night, '#0a0d28');
   if (t < TN.end - 0.06) apart();
-  showAll();
+  // (Whoever stands close is out of the way of the opening: it's shot from in front.)
+  if (t >= TN.plant - 0.15) showAll();
+  else aside();
   slow(t < TN.burst ? 0.03 : lerp(0.25, 0.8, seg(TN.burst + 0.4, TN.calm)));
   blaze(t < TN.calm - 0.3 ? 1 : 1 - seg(TN.calm - 0.3, TN.end - 0.4));
   if (on(0)) act('Idle', TN.end, true);
@@ -75,7 +77,8 @@ function ninekings() {
   // (Once it's done the sword comes down to your side, and stays there: that's how you're left.)
   const line: Beat[] = [[0, EASY], [0.34, RAISED], [TN.read + 0.02, RAISED], [TN.plant - 0.13, OVER], [TN.plant, PLANTED], [TN.rise + 0.1, PLANTED], [TN.risen - 0.3, HIGH], [TN.swing, { ...HIGH, lean: -0.42, drop: 0.36 }], [TN.blow - 0.04, DOWN], [TN.calm - 0.35, { ...DOWN, drop: 0.55 }], [TN.calm + 0.35, EASY], [TN.end, EASY]];
   pose(flow(t, line));
-  const d = lerp(from, HOME, sm(seg(0, 0.34)));
+  // (They're moved while the shot changes: never slid back with the lens on them.)
+  const d = t < TN.plant - 0.15 ? from : HOME;
   stand(PX(d), PZ(d), c.yaw);
   const p = st.p;
 
