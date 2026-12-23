@@ -26,6 +26,15 @@ interface Air {
 }
 const AIRS: Record<string, Air[]> = {
   border: [{ n: 26, colors: ['#ffffff', '#ffd23f'], size: 0.17, move: [0.3, 0, 0.1], wander: 1.6, glow: false, high: 2.2 }, { n: 60, colors: ['#fff6d0', '#ffffff'], size: 0.06, move: [0.7, 0.05, 0.3], wander: 0.7, glow: true, high: 7 }],
+  magacia: [{ n: 60, colors: ['#ffc4d6', '#fff0f2'], size: 0.12, move: [0.9, -0.55, 0.4], wander: 1.3, glow: false, high: 9 }, { n: 60, colors: ['#ffe6a0', '#ffffff'], size: 0.07, move: [0.4, 0.12, 0.2], wander: 0.8, glow: true, high: 8 }],
+  'hall-fire': [{ n: 90, colors: ['#ffb14a', '#ff5a24'], size: 0.09, move: [0.1, 0.9, 0.05], wander: 0.9, blink: 2.2, glow: true, high: 9 }],
+  'hall-frost': [{ n: 200, colors: ['#ffffff', '#d4ecff'], size: 0.09, move: [0.15, -0.6, 0.1], wander: 0.5, glow: false, high: 9 }],
+  'hall-storm': [{ n: 70, colors: ['#d8c8ff', '#8fd0ff'], size: 0.1, move: [0.1, 0.5, 0.1], wander: 1.6, blink: 5, glow: true, high: 9 }],
+  'hall-earth': [{ n: 70, colors: ['#e6ff8a', '#ffe6a0'], size: 0.11, move: [0.05, 0.05, 0.05], wander: 0.9, blink: 1.3, glow: true, high: 6 }],
+  'hall-wind': [{ n: 50, colors: ['#ffffff', '#9ff0d0'], size: 0.13, move: [2.4, 0.2, 1.2], wander: 1.6, glow: false, high: 9 }],
+  'hall-shadow': [{ n: 80, colors: ['#c44dff', '#7a4dff'], size: 0.12, move: [0.05, 0.4, 0.05], wander: 0.8, blink: 1.1, glow: true, high: 8 }],
+  'hall-light': [{ n: 130, colors: ['#fff3c4', '#ffffff'], size: 0.07, move: [0.1, -0.1, 0.05], wander: 0.6, glow: true, high: 9 }],
+  'hall-arcane': [{ n: 90, colors: ['#ffe27a', '#c79bff'], size: 0.09, move: [0.05, 0.3, 0.05], wander: 0.8, blink: 1.6, glow: true, high: 9 }],
   exam: [{ n: 70, colors: ['#ffe6a0', '#ffffff'], size: 0.07, move: [0.4, 0.1, 0.2], wander: 0.8, glow: true, high: 8 }, { n: 40, colors: ['#ffb27a', '#ffd9a0'], size: 0.13, move: [0.9, -0.5, 0.4], wander: 1.2, glow: false, high: 9 }],
   bog: [{ n: 90, colors: ['#d8ff6a', '#8cffb0'], size: 0.15, move: [0.1, 0, 0.05], wander: 1.1, blink: 1.6, glow: true, high: 3.2 }],
   dunes: [{ n: 130, colors: ['#ffe2ae', '#f4c98c'], size: 0.07, move: [4.6, 0.15, 1.6], wander: 0.8, glow: false, high: 5 }],
@@ -112,6 +121,7 @@ const leg = (x: number, z: number, h: number, w: number, c: string) => tint(new 
 const BEAST: Partial<Record<Creature, () => THREE.BufferGeometry>> = {
   sheep: () => mergeGeometries([ball(0.42, 0, 0.68, 0, '#f6f1e6', [0.9, 0.85, 1.25]), ball(0.27, 0.14, 0.9, -0.22, '#fffaf0'), ball(0.27, -0.14, 0.9, 0.18, '#efe8da'), ball(0.2, 0, 0.84, 0.62, '#3c3436', [0.8, 0.95, 1.25]), ball(0.16, 0, 1, 0.52, '#fffaf0'), leg(0.2, 0.28, 0.4, 0.06, '#3c3436'), leg(-0.2, 0.28, 0.4, 0.06, '#3c3436'), leg(0.2, -0.3, 0.4, 0.06, '#3c3436'), leg(-0.2, -0.3, 0.4, 0.06, '#3c3436')])!,
   hare: () => mergeGeometries([ball(0.17, 0, 0.2, 0, '#b08a62', [0.85, 0.95, 1.4]), ball(0.11, 0, 0.36, 0.22, '#bd976d'), ball(0.045, 0.05, 0.54, 0.17, '#a67f58', [0.8, 3, 0.7]), ball(0.045, -0.05, 0.54, 0.17, '#a67f58', [0.8, 3, 0.7]), ball(0.07, 0, 0.22, -0.25, '#fff7ea')])!,
+  cat: () => mergeGeometries([ball(0.17, 0, 0.3, 0, '#3a3440', [0.8, 0.85, 1.6]), ball(0.13, 0, 0.47, 0.28, '#453e4c'), ball(0.045, 0.07, 0.6, 0.26, '#3a3440', [0.8, 1.7, 0.6]), ball(0.045, -0.07, 0.6, 0.26, '#3a3440', [0.8, 1.7, 0.6]), ball(0.022, 0.05, 0.49, 0.4, '#ffd23f'), ball(0.022, -0.05, 0.49, 0.4, '#ffd23f'), ball(0.045, 0, 0.55, -0.32, '#3a3440', [0.8, 5, 0.9]), leg(0.08, 0.17, 0.24, 0.035, '#3a3440'), leg(-0.08, 0.17, 0.24, 0.035, '#3a3440'), leg(0.08, -0.17, 0.24, 0.035, '#3a3440'), leg(-0.08, -0.17, 0.24, 0.035, '#3a3440')])!,
   frog: () => mergeGeometries([ball(0.13, 0, 0.1, 0, '#6f9a3a', [1, 0.7, 1.2]), ball(0.04, 0.07, 0.2, 0.09, '#d8d86a'), ball(0.04, -0.07, 0.2, 0.09, '#d8d86a')])!,
 };
 const FALLBACK_HORSE = () => mergeGeometries([ball(0.45, 0, 1.15, 0, '#8a5a34', [0.8, 0.85, 1.6]), ball(0.22, 0, 1.75, 0.95, '#8a5a34', [0.7, 0.9, 1.5]), leg(0.22, 0.45, 0.9, 0.08, '#6a4426'), leg(-0.22, 0.45, 0.9, 0.08, '#6a4426'), leg(0.22, -0.45, 0.9, 0.08, '#6a4426'), leg(-0.22, -0.45, 0.9, 0.08, '#6a4426')])!;
@@ -121,11 +131,13 @@ const GAIT: Partial<Record<Creature, { slow: number; fast: number; hop: number; 
   sheep: { slow: 0.5, fast: 5.2, hop: 0.22, shy: 5 },
   horse: { slow: 0.6, fast: 9, hop: 0.3, shy: 5 },
   hare: { slow: 1.2, fast: 8.5, hop: 0.42, shy: 8 },
+  cat: { slow: 0.9, fast: 6, hop: 0.12, shy: 1.6 },
   frog: { slow: 0.3, fast: 3.2, hop: 0.5, shy: 3.5 },
 };
 /** Birds: wingspan, colour, and whether they come down (crows) or keep to the air (how high, how wide they wheel). */
 const BIRD: Partial<Record<Creature, { span: number; color: string; lands?: boolean; high: number; wide: number; beat: number; speed: number }>> = {
   crow: { span: 0.62, color: '#26232e', lands: true, high: 11, wide: 13, beat: 11, speed: 8 },
+  dove: { span: 0.6, color: '#fdfaf4', lands: true, high: 10, wide: 14, beat: 10, speed: 7.5 },
   gull: { span: 0.9, color: '#ffffff', high: 13, wide: 17, beat: 5, speed: 7 },
   vulture: { span: 1.7, color: '#4a3830', high: 20, wide: 19, beat: 2.2, speed: 6 },
   bat: { span: 0.42, color: '#2c2238', high: 6, wide: 9, beat: 17, speed: 7 },
@@ -192,10 +204,12 @@ export class Life {
     const r = rng((arena.seed ?? 1) ^ 0x77c1);
     for (const a of AIRS[arena.contract ?? ''] ?? []) this.group.add(air(a, this.uniforms.floor, this.uniforms.clock, this.uniforms.scale, r));
     const life = arena.place?.life ?? {};
+    // (In Magacia they keep to where people are.)
+    const [wx, wz] = arena.walk ? [arena.walk * 1.4, arena.walk * 1.4] : [arena.halfX * 2 - 16, arena.halfZ * 2 - 30];
     const spot = (near?: { x: number; z: number }, wide = 8) => {
       for (let t = 0; t < 40; t++) {
-        const x = near ? near.x + (r() - 0.5) * wide * 2 : (r() - 0.5) * (arena.halfX * 2 - 16);
-        const z = near ? near.z + (r() - 0.5) * wide * 2 : (r() - 0.5) * (arena.halfZ * 2 - 30);
+        const x = near ? near.x + (r() - 0.5) * wide * 2 : (r() - 0.5) * wx;
+        const z = near ? near.z + (r() - 0.5) * wide * 2 : (r() - 0.5) * wz;
         if (this.open(x, z)) return { x, z };
       }
       return { x: 0, z: arena.halfZ - 20 };
@@ -243,7 +257,7 @@ export class Life {
       const l = LAMP[o.model];
       if (l) this.lamps.push({ x: o.x + Math.cos(o.rot) * (l[2]?.[0] ?? 0) * grownBy(o.model), y: g + l[0] * grownBy(o.model), z: o.z - Math.sin(o.rot) * (l[2]?.[0] ?? 0) * grownBy(o.model), o, color: l[1] });
     }
-    if (this.lamps.length) this.light();
+    if (this.lamps.length) this.light(!!arena.walk);
   }
 
   private open(x: number, z: number): boolean {
@@ -298,8 +312,8 @@ export class Life {
     return im;
   }
 
-  /** Every lamp's flame and the glow round it: one drawing. */
-  private light() {
+  /** Every lamp's flame and the glow round it (a small one in town, in daylight): one drawing. */
+  private light(town: boolean) {
     const n = this.lamps.length;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.lamps.flatMap((l) => [l.x, l.y, l.z])), 3));
@@ -307,10 +321,10 @@ export class Life {
     geo.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(this.lamps.flatMap((l) => c.set(l.color).toArray())), 3));
     geo.setAttribute('aLit', (this.lampSize = new THREE.BufferAttribute(new Float32Array(n).fill(1), 1)));
     this.lampMat = new THREE.ShaderMaterial({
-      uniforms: { uClock: this.uniforms.clock, uScale: this.uniforms.scale },
+      uniforms: { uClock: this.uniforms.clock, uScale: this.uniforms.scale, uWide: { value: town ? 1 : 2.3 } },
       vertexShader: `attribute vec3 aC;
 attribute float aLit;
-uniform float uClock, uScale;
+uniform float uClock, uScale, uWide;
 varying vec3 vC;
 void main() {
   vec4 mv = viewMatrix * vec4(position, 1.0);
@@ -318,7 +332,7 @@ void main() {
   float f = 0.9 + 0.1 * sin(uClock * 9.0 + position.x * 7.0) * sin(uClock * 6.1 + position.z * 3.0);
   vC = aC * f * (1.0 - smoothstep(45.0, 75.0, -mv.z));
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = aLit * f * 2.3 * uScale / max(0.1, -mv.z);
+  gl_PointSize = aLit * f * uWide * uScale / max(0.1, -mv.z);
 }`,
       fragmentShader: `varying vec3 vC;
 void main() {

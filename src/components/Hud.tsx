@@ -3,11 +3,12 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NATIONS, RANKS } from '../engine/content';
+import { ELEMENT_COLOR, NATIONS, RANKS, SPELLS } from '../engine/content';
+import { MAGIC } from '../engine/schools';
 import { rankOf, RESONANCE_NAME, RESONANCE_POWER, xpToNext } from '../engine/game';
-import type { ContractDef, GameState } from '../engine/types';
+import type { ContractDef, Element, GameState, SpellId } from '../engine/types';
 import { Icon } from '../ui/Icon';
-import { STATION_ICON } from '../ui/icons';
+import { SPELL_ICON, STATION_ICON } from '../ui/icons';
 import { colors, hud as hudTheme, radius, spacing } from '../ui/theme';
 import type { ExamView } from '../world/exam';
 import { togglePerf, type HudSnapshot } from '../world/runtime';
@@ -37,7 +38,7 @@ function CornerButton({ label, onPress, text }: { label: string; onPress: () => 
   );
 }
 
-export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void }) {
+export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, school }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; school?: Element }) {
   const { hero } = state;
   const rank = rankOf(hero.renown);
   const next = RANKS[rank + 1];
@@ -59,8 +60,8 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes }: { st
         {hud.used ? <Text style={styles.used}>Last used: {hud.used}</Text> : null}
         </View>
         <View pointerEvents="none" style={styles.place}>
-          <Text style={styles.placeName}>MAGACIA</Text>
-          <Text style={styles.small}>City of mages for hire</Text>
+          <Text style={styles.placeName}>{school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Text>
+          <Text style={styles.small}>{school ? `School of ${school} magic` : 'City of mages for hire'}</Text>
         </View>
         <View style={styles.corners}>
           {hero.story?.clues.length ? <CornerButton label="Notebook" onPress={onNotes} text="📓" /> : null}
@@ -79,11 +80,11 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes }: { st
               <Icon name={STATION_ICON[hud.near.id]} size={26} />
               <Text style={styles.talkText}>{hud.near.name}</Text>
             </View>
-            <Text style={styles.small}>Tap to talk{hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}</Text>
+            <Text style={styles.small}>{hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
           </Pressable>
         ) : (
           <Text style={styles.hint} pointerEvents="none">
-            Visit the shops, then take a contract at the Guild Board.
+            {school ? `Talk to ${MAGIC[school].teacher} to learn a spell. The door’s behind you.` : 'Learn a spell at one of the eight schools, then take a contract at the Guild Board.'}
           </Text>
         )}
       </View>
@@ -192,6 +193,20 @@ function RivalTalk({ rival, onHurry }: { rival: NonNullable<HudSnapshot['rival']
   );
 }
 
+/** A scroll's been read: what you've learned. */
+function ScrollCard({ id }: { id: SpellId }) {
+  const s = SPELLS[id];
+  return (
+    <View pointerEvents="none" style={[styles.say, styles.scroll, { borderColor: ELEMENT_COLOR[s.element] }]} accessibilityLabel={`Scroll found. You've learned ${s.name}`}>
+      <Icon name={SPELL_ICON(id)} size={34} />
+      <View>
+        <Text style={[styles.sayWho, { color: ELEMENT_COLOR[s.element] }]}>Scroll found! You’ve learned</Text>
+        <Text style={styles.scrollName}>{s.name}</Text>
+      </View>
+    </View>
+  );
+}
+
 export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnapshot; contract: ContractDef; onRetreat: () => void; onHurry: () => void }) {
   const mine = NATIONS[contract.employer];
   const theirs = contract.enemy ? NATIONS[contract.enemy] : null;
@@ -254,6 +269,7 @@ export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnaps
               Wave {hud.wave}/{hud.waves} · {hud.foesLeft} left · {'♥'.repeat(Math.max(0, hud.lives))}
             </Text>
           )}
+          {hud.scroll && <ScrollCard id={hud.scroll} />}
           {hud.rival ? <RivalTalk rival={hud.rival} onHurry={onHurry} /> : hud.feed.map((line, i) => (
             <Text key={`${i}${line}`} style={[styles.feed, { opacity: 1 - i * 0.3 }]} numberOfLines={1}>
               {line}
@@ -317,6 +333,8 @@ const styles = StyleSheet.create({
   count: { color: colors.text, fontWeight: '900', fontSize: 15, ...hudTheme.shadow },
   pips: { flexDirection: 'row', gap: 4 },
   pip: { width: 16, height: 20, borderRadius: 4, borderWidth: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
+  scroll: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  scrollName: { color: '#fff', fontSize: 17, fontWeight: '900' },
   feed: { color: colors.text, fontSize: 12, ...hudTheme.shadow },
   lock: { width: 160, gap: 2, marginTop: 2, backgroundColor: hudTheme.panel, borderColor: 'rgba(255,106,74,0.7)', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 4 },
   lockName: { color: '#ff8a6a', fontWeight: '800', fontSize: 12, textAlign: 'center' },

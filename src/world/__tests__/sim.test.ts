@@ -1,10 +1,11 @@
-import { CONTRACTS } from '../../engine/content';
+import { CONTRACTS, UNITS } from '../../engine/content';
 import { describe, expect, it } from '@jest/globals';
 import { battleStats, newGame } from '../../engine/game';
+import { ELEMENTS } from '../../engine/schools';
 import type { Loadout } from '../../engine/types';
 import type { Obstacle } from '../arena';
 import { makeInput } from '../input';
-import { aimTarget, tactics, LANES, BEAM_GATE, BEAM_TIME, depart, deploy, dig, fallCost, lockedUnit, makeBattleSim, makeHubSim, PULL_TIME, setLock, Sim, SimEvent, step, Unit } from '../sim';
+import { aimTarget, tactics, LANES, BEAM_GATE, BEAM_TIME, depart, deploy, dig, fallCost, lockedUnit, makeBattleSim, makeHubSim, makeSchoolSim, PULL_TIME, setLock, Sim, SimEvent, step, Unit } from '../sim';
 
 const hero = newGame(1, 'Aria', 'fire').hero;
 const stats = battleStats(hero);
@@ -26,6 +27,29 @@ const duel = (contract = 'border') => {
 };
 
 describe('Magacia', () => {
+  it('has a school for each magic, with a door you can stand at, and come out of clear of everything', () => {
+    for (const e of ELEMENTS) {
+      const sim = makeHubSim(stats, true, e);
+      const p = sim.player;
+      const door = sim.arena.stations.find((s) => s.school === e)!;
+      const events = step(sim, Object.assign(makeInput(), { interact: true }), stats, loadout, 0.05);
+      expect(events.some((v) => v.type === 'interact' && v.station === door)).toBe(true);
+      for (const q of [p, door]) for (const o of sim.arena.obstacles) expect(Math.hypot(o.x - q.x, o.z - q.z)).toBeGreaterThan(o.r + 0.3);
+    }
+  });
+  it('and inside it a teacher to walk up to, and the way out', () => {
+    for (const e of ELEMENTS) {
+      const sim = makeSchoolSim(stats, e);
+      for (const [id, z] of [['teacher', -5.6], ['leave', 11.5]] as const) {
+        Object.assign(sim.player, { x: 0, z });
+        const events = step(sim, Object.assign(makeInput(), { interact: true }), stats, loadout, 0.05);
+        expect(events.some((v) => v.type === 'interact' && v.station.id === id && v.station.school === e)).toBe(true);
+      }
+      // (And no further than its walls.)
+      for (let i = 0; i < 80; i++) step(sim, Object.assign(makeInput(), { moveX: 1 }), stats, loadout, 0.05);
+      expect(Math.hypot(sim.player.x, sim.player.z)).toBeLessThan(15);
+    }
+  });
   it('lets you walk up to a station and talk', () => {
     const sim = makeHubSim(stats);
     expect(sim.battle).toBeNull();
@@ -491,6 +515,24 @@ describe('the mana sword', () => {
     shot(3);
     run(sim, makeInput(), 0.5, bladeStats, blade);
     expect(p.hp).toBeLessThan(hp);
+  });
+});
+
+describe('scrolls', () => {
+  it('a champion you fell drops the scroll, and walking over it teaches you the spell', () => {
+    const { sim, foe } = duel();
+    sim.battle!.scroll = { id: 'blizzard', is: 'held', at: 0 };
+    foe.def = UNITS.brute;
+    foe.hp = 1;
+    const input = makeInput();
+    input.cast = true;
+    run(sim, input, 1.5);
+    expect(foe.state).toBe('dead');
+    const at = sim.pickups.find((k) => k.kind === 'scroll')!;
+    expect(sim.battle!.scroll.is).toBe('lying');
+    Object.assign(sim.player, { x: at.x, z: at.z });
+    expect(run(sim, makeInput(), 0.1)).toContainEqual({ type: 'scroll', id: 'blizzard' });
+    expect(sim.pickups.some((k) => k.kind === 'scroll')).toBe(false);
   });
 });
 

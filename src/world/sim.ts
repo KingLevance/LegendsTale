@@ -6,7 +6,7 @@ import type { BattleStats } from '../engine/game';
 import type { RivalCall } from '../engine/story';
 import { rng } from '../engine/rng';
 import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
-import { Arena, crater, keepInHub, makeBattlefield, makeHub, Obstacle, Station, TOPPLES } from './arena';
+import { Arena, crater, keepInHub, makeBattlefield, makeHub, makeSchool, Obstacle, Station, TOPPLES } from './arena';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, CutKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { command, Order, station } from './command';
 import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, stepExam, warn } from './exam';
@@ -491,7 +491,8 @@ export interface Effect {
 
 export interface Pickup {
   id: number;
-  kind: 'gold' | 'mana' | 'health';
+  /** (`scroll`: a spell, to whoever picks it up.) */
+  kind: 'gold' | 'mana' | 'health' | 'scroll';
   x: number;
   y: number;
   z: number;
@@ -534,10 +535,12 @@ export interface Battle {
   exam?: Exam;
   /** Perrin Rook, when they're on this contract too (see rival.ts). */
   rival?: Rival;
+  /** A scroll one of their champions is carrying: the spell on it, and what's become of it. It falls when you fell one. */
+  scroll?: { id: SpellId; is: 'held' | 'lying' | 'read'; at: number };
 }
 
 
-export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' };
+export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId };
 
 export interface Sim {
   /** The name of the last spell or special move you used (shown small on the HUD, to tell them apart). */
@@ -658,8 +661,14 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
 const present = (p: Player) => p.down === 0 && !p.travel;
 
 /** Magacia: nobody to fight, four stations to visit. */
-export function makeHubSim(stats: BattleStats, rook = false): Sim {
-  const arena = makeHub(rook);
+export function makeHubSim(stats: BattleStats, rook = false, from?: Element): Sim {
+  return visit(makeHub(rook, from), stats);
+}
+/** Inside one of its schools. */
+export function makeSchoolSim(stats: BattleStats, school: Element): Sim {
+  return visit(makeSchool(school), stats);
+}
+function visit(arena: Arena, stats: BattleStats): Sim {
   const gate: Gate | null = arena.portal ? { ...arena.portal, sky: false, power: 0, closing: false } : null;
   const sim: Sim = { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(1), nextId: 1, menace: 0, witness: null };
   // The training yard's dummies: a Champion in the middle, soldiers and an archer round it.
@@ -942,7 +951,7 @@ function spawnWave(sim: Sim, b: Battle) {
 }
 
 /** A battlefield with both sides mustered for the given contract. */
-export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null): Sim {
+export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null, scroll: SpellId | null = null): Sim {
   const contract = CONTRACT_BY_ID[contractId];
   const arena = makeBattlefield(contract, seed);
   const front = contract.kind === 'front';
@@ -992,6 +1001,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     spawnWave(sim, battle);
   }
   if (call) battle.rival = makeRival(call);
+  if (scroll) battle.scroll = { id: scroll, is: 'held', at: 0 };
   return sim;
 }
 
@@ -1182,6 +1192,12 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   if (fromPlayer && u.team === 1) {
     b.kills++;
     if (u.def.kind === 'boss' || u.def.kind === 'brute') feed(b, `You felled a ${u.def.name}!`);
+    if (b.scroll?.is === 'held' && SCROLL_BEARERS.has(u.def.kind)) {
+      const s = freeSpot(sim.arena, u.x, u.z, 0.5);
+      b.scroll.is = 'lying';
+      sim.pickups.unshift({ id: sim.nextId++, kind: 'scroll', x: s.x, y: sim.arena.heightAt(s.x, s.z), z: s.z, amount: 1, life: 1e6 });
+      feed(b, 'They dropped a spell scroll!');
+    }
   }
   if (u.team === 1 && !b.exam) {
     // The fallen leave something behind: mostly coin, sometimes a mote of mana or health.
@@ -1190,6 +1206,9 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     if (roll < 0.9 || fromPlayer) sim.pickups.push({ id: sim.nextId++, kind, x: u.x, y: u.y, z: u.z, amount: kind === 'gold' ? Math.round(u.def.bounty * b.contract.tier * (0.6 + sim.random() * 0.8)) : 1, life: 25 });
   }
 }
+
+/** Who might be carrying one: champions, monsters and mages. */
+const SCROLL_BEARERS = new Set<UnitKind>(['boss', 'brute', 'mage', 'spitter']);
 
 /** The strings gone, one of theirs is theirs again. */
 function unstring(u: Unit) {
@@ -4516,7 +4535,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
   }
   if (!b.result) return [];
   feed(b, b.result === 'victory' ? 'Victory!' : 'Defeat.');
-  return [{ type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, report: { ...b.report }, rival: b.rival?.outcome } }];
+  return [{ type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, report: { ...b.report }, rival: b.rival?.outcome, scroll: b.scroll && (b.scroll.is === 'read' || (b.scroll.is === 'lying' && b.result === 'victory')) ? b.scroll.id : undefined } }];
 }
 
 export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
@@ -4630,7 +4649,12 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     if (!present(p) || Math.hypot(k.x - p.x, k.z - p.z) > 2.2) continue;
     k.life = 0;
     if (k.kind === 'gold' && b) b.loot += k.amount;
-    else if (k.kind === 'mana') p.mana = Math.min(stats.maxMana, p.mana + stats.maxMana * 0.3);
+    else if (k.kind === 'scroll') {
+      if (b?.scroll) {
+        Object.assign(b.scroll, { is: 'read', at: sim.time });
+        events.push({ type: 'scroll', id: b.scroll.id });
+      }
+    } else if (k.kind === 'mana') p.mana = Math.min(stats.maxMana, p.mana + stats.maxMana * 0.3);
     else if (k.kind === 'health') p.hp = Math.min(stats.maxHp, p.hp + stats.maxHp * 0.25);
   }
   sim.pickups = sim.pickups.filter((k) => k.life > 0);

@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Arena, Obstacle } from './arena';
 import { Cover, CoverPart, plastic, RIM_LIGHT } from './art';
 import { modelNow } from './models';
+import type { Coat } from './places';
 
 /** How a map paints what stands on it. */
 interface Paint {
@@ -33,6 +34,14 @@ const PAINTS: Record<string, Paint> = {
   nest: { leaves: ['#41705f', '#507a68'], snow: 0.9, stone: '#8c9cb2', wash: ['#6d86a8', 0.16] },
   gate: { leaves: ['#9a5a30', '#84603a', '#7a6a44'], stone: '#9c938e', wash: ['#6b5148', 0.16] },
   sundering: { leaves: ['#6a5a78', '#7a5f6a'], stone: '#8d8299', wash: ['#5b4a78', 0.22] },
+  // Magacia: pale stone, and blossom among the green.
+  magacia: { leaves: ['#7bb044', '#f29bb8', '#5f9e3a', '#f7bccb', '#8fbf4a', '#efb04a'], stone: '#cfc3ae' },
+};
+/** What one piece may be painted as, whatever the map. */
+const COATS: Record<Coat, Paint> = {
+  ice: { leaves: ['#8fc4d6'], stone: '#a6daf6', snow: 0.95, wash: ['#9ad6f6', 0.45] },
+  gloom: { leaves: ['#4a3a60'], stone: '#a294bd', wash: ['#7a62a4', 0.3] },
+  gilt: { leaves: ['#f3e6b4'], stone: '#f1e8d3', wash: ['#fff0cf', 0.14] },
 };
 const SKY_SNOW = '#f4f9ff';
 
@@ -222,6 +231,21 @@ function painted(name: string, k: number, p: Paint, team: THREE.Color): { geo: T
   return { geo, colors: ['#' + sum.getHexString(), '#' + sum.clone().multiplyScalar(0.7).getHexString()] };
 }
 
+/** One piece by itself, painted and at its proper size in metres, for a room to be furnished with (or null). */
+export function piece(name: string, k: number, dye?: string, coat?: Coat): THREE.BufferGeometry | null {
+  const p = coat ? COATS[coat] : PAINTS.magacia;
+  const g = painted(name, k, p, new THREE.Color(dye ?? '#7b4fd0'))?.geo;
+  if (!g) return null;
+  if (name.endsWith('.leaf') && !p.snow) {
+    const c = g.getAttribute('color');
+    const t = new THREE.Color(p.leaves[0]);
+    for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * t.r, c.getY(i) * t.g, c.getZ(i) * t.b);
+  }
+  const out = (g.index ? g.toNonIndexed() : g.clone()).scale(k, k, k);
+  for (const a of Object.keys(out.attributes)) if (!['position', 'normal', 'color'].includes(a)) out.deleteAttribute(a);
+  return out;
+}
+
 /** (The file keeps its corners as small whole numbers, scaled by the piece's own node: here they're made plain.) */
 const FILED = new Map<string, THREE.BufferGeometry | null>();
 function fromFile(name: string): THREE.BufferGeometry | null {
@@ -323,6 +347,79 @@ const MADE: Record<string, () => THREE.BufferGeometry> = {
     const box = (r0: number, r1: number, h: number, y: number, c: string, low = 1) => shade(new THREE.CylinderGeometry(r1, r0, h, 4, 1).rotateY(Math.PI / 4).translate(0, y + h / 2, 0), c, low);
     return mergeGeometries([box(0.82, 0.78, 0.3, 0, '#8a8680'), box(0.62, 0.58, 0.2, 0.3, '#77736c'), box(0.5, 0.33, 2.5, 0.5, '#a5a098', 0.8), box(0.47, 0.46, 0.08, 1.2, '#6d6961'), box(0.41, 0.405, 0.08, 2.1, '#6d6961'), box(0.34, 0.0, 0.5, 3, '#e8b23c')])!;
   }),
+  // Flags on a string, from one lamp to the next.
+  bunting: once('bunting', () => {
+    const bits: THREE.BufferGeometry[] = [];
+    const W = 6.84;
+    const at = (k: number) => new THREE.Vector3((k - 0.5) * W, 2.7 - 0.6 * 4 * k * (1 - k), 0);
+    const colors = ['#e2502c', '#f0c24a', '#3dc795', '#3fa9ee', '#8f63e0', '#f3ead4'];
+    for (let i = 0; i < 14; i++) {
+      const [a, b] = [at(i / 14), at((i + 1) / 14)];
+      const g = new THREE.CylinderGeometry(0.018, 0.018, a.distanceTo(b), 3);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, 0);
+      bits.push(shade(g, '#6a5140'));
+      const [x, y] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+      const f = new THREE.BufferGeometry();
+      f.setAttribute('position', new THREE.BufferAttribute(new Float32Array([x - 0.17, y, 0.01, x, y - 0.44, 0.01, x + 0.17, y, 0.01, x + 0.17, y, -0.01, x, y - 0.44, -0.01, x - 0.17, y, -0.01]), 3));
+      f.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(12), 2));
+      bits.push(shade(f, colors[i % colors.length], 0.85));
+    }
+    return mergeGeometries(bits)!;
+  }),
+  // A pole with ribbons streaming off the top of it.
+  streamers: once('streamers', () => {
+    const bits = [shade(new THREE.CylinderGeometry(0.06, 0.09, 5, 7).translate(0, 2.5, 0), '#8a6238'), shade(new THREE.SphereGeometry(0.16, 8, 6).translate(0, 5.05, 0), '#f0c24a')];
+    ['#3dc795', '#f3ead4', '#f0c24a'].forEach((c, n) => {
+      const P: number[] = [];
+      const at = (k: number, up: number) => [0.08 + 2.3 * k, 4.85 - n * 0.42 - 0.5 * k * k + 0.16 * Math.sin(k * 7 + n * 2) - up * (0.3 - 0.16 * k), 0.34 * Math.sin(k * 5 + n) * k];
+      for (let i = 0; i < 8; i++) {
+        const q = [at(i / 8, 0), at(i / 8, 1), at((i + 1) / 8, 1), at((i + 1) / 8, 0)];
+        for (const o of [[0, 1, 2, 0, 2, 3], [2, 1, 0, 3, 2, 0]]) for (const j of o) P.push(...q[j]);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((P.length / 3) * 2), 2));
+      bits.push(shade(g, c, 0.85));
+    });
+    return mergeGeometries(bits)!;
+  }),
+  // A bed of flowers.
+  flowers: once('flowers', () => {
+    const bits: THREE.BufferGeometry[] = [];
+    const colors = ['#ff8fb0', '#ffd45e', '#fff6ea', '#b58cff', '#ff7a5c'];
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4;
+      const d = 0.16 * Math.sqrt(i) * 1.5;
+      const [x, z, h] = [Math.sin(a) * d * 1.3, Math.cos(a) * d * 0.8, 0.3 + ((i * 7) % 5) * 0.05];
+      bits.push(shade(new THREE.ConeGeometry(0.1, h, 3, 1, true).translate(x, h / 2, z), '#5f9e3a', 0.7), shade(new THREE.OctahedronGeometry(0.135, 0).scale(1, 0.7, 1).translate(x, h + 0.03, z), colors[i % 5]));
+    }
+    return mergeGeometries(bits)!;
+  }),
+  // Books, stacked by someone in a hurry.
+  books: once('books', () => {
+    const bits: THREE.BufferGeometry[] = [];
+    ['#7b4fd0', '#c9503f', '#2f7f8f', '#d8a23c', '#3f6fbf', '#8a3f6a'].forEach((c, i) => {
+      const [w, h, d] = [0.8 - (i % 3) * 0.08, 0.15 + (i % 2) * 0.05, 0.56];
+      const put = (g: THREE.BufferGeometry) => g.rotateY(((i * 37) % 10) * 0.09 - 0.4).translate(0, 0.1 + i * 0.185, 0);
+      bits.push(shade(put(new THREE.BoxGeometry(w, h, d)), c), shade(put(new THREE.BoxGeometry(w - 0.05, h - 0.06, d).translate(0.04, 0, 0.02)), '#fff3d8'));
+    });
+    return mergeGeometries(bits)!;
+  }),
+  // A piece of land that never came down: grass on it, a tree, and somebody's tower.
+  isle: once('isle', () => {
+    const bits: THREE.BufferGeometry[] = [];
+    const rock = new THREE.ConeGeometry(7, 11, 9, 5).rotateX(Math.PI).translate(0, -5.6, 0);
+    const p = rock.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      const k = 1 + 0.2 * Math.sin(x * 1.7 + y * 2.3) * Math.cos(z * 1.9 - y);
+      p.setXYZ(i, x * k, y + 0.5 * Math.sin(x + z), z * k);
+    }
+    bits.push(shade(rock, '#a08a78', 0.6), shade(new THREE.CylinderGeometry(7.2, 6.4, 1.1, 11).translate(0, 0, 0), '#7bb04a', 0.8));
+    bits.push(shade(new THREE.CylinderGeometry(1.5, 1.8, 7, 10).translate(-1.4, 3.8, 0), '#e6dcc6', 0.8), shade(new THREE.CylinderGeometry(2, 1.7, 0.7, 10).translate(-1.4, 7.4, 0), '#b99a6c'), shade(new THREE.ConeGeometry(2.3, 4, 10).translate(-1.4, 9.7, 0), '#7a55b8', 0.8));
+    bits.push(shade(new THREE.BoxGeometry(0.7, 1, 0.1).translate(-1.4, 5, 1.62), '#ffe08a'), shade(new THREE.CylinderGeometry(0.22, 0.3, 2.2, 6).translate(3.4, 1.5, 1), '#7a5530'), shade(new THREE.IcosahedronGeometry(1.7, 1).translate(3.4, 3.6, 1), '#f29bb8', 0.75), shade(new THREE.IcosahedronGeometry(1.2, 1).translate(1.9, 1.2, -3.6), '#5f9e3a', 0.75));
+    return mergeGeometries(bits)!;
+  }),
   // A sheep's worth of nothing: an arch's feet are drawn by the arch.
   archfoot: once('archfoot', () => shade(new THREE.BoxGeometry(0.01, 0.01, 0.01), '#808080')),
 };
@@ -356,7 +453,7 @@ export class Scenery implements Cover {
   private m2 = new THREE.Matrix4();
 
   constructor(arena: Arena, teams: [string, string]) {
-    const p = PAINTS[arena.contract ?? 'border'] ?? PAINTS.border;
+    const own = PAINTS[arena.contract ?? 'border'] ?? PAINTS.border;
     const grey = new THREE.Color('#9b8f82');
     const team = teams.map((t) => new THREE.Color(t).lerp(grey, 0.12));
     interface Want {
@@ -368,10 +465,10 @@ export class Scenery implements Cover {
       r: number;
       h: number;
     }
-    const wants = new Map<string, { name: string; side: number; k: number; list: Want[] }>();
-    const ask = (name: string, side: number, k: number, w: Want) => {
-      const key = `${name}|${side}`;
-      const e = wants.get(key) ?? { name, side, k, list: [] };
+    const wants = new Map<string, { name: string; side: number; k: number; dye?: string; coat?: Coat; list: Want[] }>();
+    const ask = (name: string, side: number, k: number, w: Want, dye?: string, coat?: Coat) => {
+      const key = `${name}|${side}|${dye ?? ''}|${coat ?? ''}`;
+      const e = wants.get(key) ?? { name, side, k, dye, coat, list: [] };
       e.list.push(w);
       wants.set(key, e);
     };
@@ -407,8 +504,8 @@ export class Scenery implements Cover {
       const sink = o.kind === 'crag' || o.kind === 'rock' ? 0.12 * o.h : 0.05;
       const side = o.side ?? (o.kind === 'tent' ? 0 : -1);
       const w = (part: Want['part'], m: THREE.Matrix4): Want => ({ o, m, part, x: o.x, z: o.z, r: o.r, h: o.h });
-      ask(name, side, k, w('whole', stand(o.x, g - sink, o.z, o.rot, k)));
-      if (MADE[`${name}.leaf`] || fromFile(`${name}.leaf`)) ask(`${name}.leaf`, side, k, w('whole', stand(o.x, g - sink, o.z, o.rot, k)));
+      ask(name, side, k, w('whole', stand(o.x, g - sink, o.z, o.rot, k)), o.color, o.coat);
+      if (MADE[`${name}.leaf`] || fromFile(`${name}.leaf`)) ask(`${name}.leaf`, side, k, w('whole', stand(o.x, g - sink, o.z, o.rot, k)), undefined, o.coat);
       if (name === 'windmill') ask('sails', side, k, w('sails', stand(o.x, g - sink, o.z, o.rot, k).multiply(this.m.makeTranslation(0, 0.96, 0.385))));
       const wreck = WRECK[o.kind];
       if (wreck) ask(wreck[0], -1, o.r / wreck[1], w('wreck', stand(o.x, g - 0.1, o.z, o.rot, (o.r / wreck[1]) * (o.kind === 'rampart' ? 1.5 : 1), (o.r / wreck[1]) * (o.kind === 'rampart' ? 0.55 : 0.85))));
@@ -416,15 +513,32 @@ export class Scenery implements Cover {
     for (const d of arena.place?.decor ?? []) {
       const g = d.level ? 0 : arena.heightAt(d.x, d.z);
       if (!d.level && g < 0.02) continue;
-      ask(d.m, d.side ?? -1, d.s, { m: stand(d.x, g + (d.y ?? 0), d.z, d.rot, d.s), part: 'decor', x: d.x, z: d.z, r: 1, h: 1 });
+      ask(d.m, d.side ?? -1, d.s, { m: stand(d.x, g + (d.y ?? 0), d.z, d.rot, d.s), part: 'decor', x: d.x, z: d.z, r: 1, h: 1 }, d.dye, d.coat);
     }
     const c = new THREE.Color();
-    for (const { name, side, k, list } of wants.values()) {
-      const made = painted(name, k, p, team[side < 0 ? 0 : side]);
+    // In town nothing breaks, and there's hardly two buildings alike: they're drawn a slice of the town at a time.
+    const slices = new Map<string, THREE.BufferGeometry[]>();
+    for (const { name, side, k, dye, coat, list } of wants.values()) {
+      const p = coat ? COATS[coat] : own;
+      const made = painted(name, k, p, dye ? new THREE.Color(dye) : team[side < 0 ? 0 : side]);
       if (!made) continue;
       made.geo.computeBoundingBox();
       const tall = made.geo.boundingBox!.max.y * k;
       const great = tall > 5 && !name.startsWith('tree');
+      // (And so nothing's ever a wreck.)
+      if (arena.walk && list[0].part === 'wreck') continue;
+      if (arena.walk && !name.endsWith('.leaf') && (great || (tall < 1.3 && list.length < 8)) && list.every((w) => w.part !== 'sails')) {
+        for (const w of list) {
+          const g = (made.geo.index ? made.geo.toNonIndexed() : made.geo.clone()).applyMatrix4(w.m);
+          for (const at of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(at)) g.deleteAttribute(at);
+          const C = g.getAttribute('color');
+          const v = 0.9 + 0.2 * (Math.abs(Math.sin(w.x * 12.9898 + w.z * 78.233) * 43758.5453) % 1);
+          for (let i = 0; i < C.count; i++) C.setXYZ(i, C.getX(i) * v, C.getY(i) * v, C.getZ(i) * v);
+          const key = `${great ? 1 : 0}${Math.floor((Math.atan2(w.x, w.z) / Math.PI + 1) * 4.999)}${Math.hypot(w.x, w.z) > 54 ? 'far' : ''}`;
+          slices.set(key, [...(slices.get(key) ?? []), g]);
+        }
+        continue;
+      }
       const herd = new Herd(made.geo, this.mats[great ? 1 : 0], list.length, reachOf(tall), tall > 1.1);
       const leaf = name.endsWith('.leaf');
       list.forEach((w, i) => {
@@ -451,6 +565,17 @@ export class Scenery implements Cover {
           if (w.part === 'sails') this.sails.push({ part, o: w.o!, spin: 0 });
         }
       });
+      this.herds.push(herd);
+      this.group.add(herd.mesh);
+    }
+    for (const [key, list] of slices) {
+      const geo = mergeGeometries(list)!;
+      const herd = new Herd(geo, this.mats[+key[0]], 1, 1e4, key[0] === '1' && !key.endsWith('far')); // (the outer streets are too far off for a shadow to be seen)
+      geo.computeBoundingSphere();
+      herd.mesh.boundingSphere = geo.boundingSphere!.clone();
+      herd.mesh.frustumCulled = true;
+      herd.setMatrixAt(0, this.m.identity());
+      herd.setTint(0, c.setScalar(1));
       this.herds.push(herd);
       this.group.add(herd.mesh);
     }

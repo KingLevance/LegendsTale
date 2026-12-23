@@ -1,6 +1,6 @@
 # LegendsTale: the story
 
-The agreed plan. Built so far: act 1 (the License exam). Everything else is planned.
+The agreed plan. Built so far: act 1 (the License exam) and act 2 (Rising). Everything else is planned.
 
 ## The world
 - **Magacia**: the city where every mage of note lives. It runs on a tithe: a share of every contract a mage takes.
@@ -18,7 +18,7 @@ Clues from the first day:
 - You are always hired by the outnumbered side.
 
 ## The rival: Perrin Rook (they/them)
-A calm, precise spear fighter in a worn dark coat, with storm magic. War burned their home and Magacia took them in, so they carry a reason for each side of the choice from the start.
+A spear fighter in a worn dark coat, with storm magic: precise in a fight, and warm, awkward and a bit too talkative out of one. War burned their village when they were nine and Magacia took them in, so they carry a reason for each side of the choice from the start.
 
 Rook always takes the opposite path to yours:
 - You overthrow the Concord: Rook defends it, and the life it gave mages.
@@ -26,10 +26,18 @@ Rook always takes the opposite path to yours:
 
 ## Acts
 1. **The exam** (built). You and Rook sit for a license together. It ends with the two of you sparring.
-2. **Rising.** You meet as enemies, then as allies. Small things don't add up.
+2. **Rising** (built). Perrin turns up on six contracts: hired against you on the fronts (Border Skirmish, The Dune Line, Frostmark Pass) and with you on the raids (Marsh Road Bones, Crypt of the Hollow King, The Frozen Barrow). Each gives one clue for the notebook, in any order. They stand by the fountain in Magacia in between. After all six, Perrin points you to Drakmoor Gate; the handwriting on the order from the barrow is the one to be recognised there.
 3. **The reveal**, at the Siege of Drakmoor Gate. You find orders to both armies in the same handwriting, and the contract for The Sundering: a war that hasn't started yet.
 4. **The choice**: overthrow or uphold. The Sundering plays differently on each path and ends in a duel with Rook.
 5. **After.** Overthrow: the nations hire you directly and the world starts to heal. Uphold: a seat on the Concord, and you choose which wars happen next.
+
+## How people talk
+The first draft was all clipped one-liners and sounded written by a machine. Write what a person would say out loud: whole sentences, contractions, small complaints, something on their mind other than the plot. No aphorisms, no "X. Y. Z." lists, no cryptic hints for their own sake.
+- **Venn**: harried, kindly, always behind schedule and thinking about lunch. The kindness is real, which is why it matters when they change the subject.
+- **Perrin**: friendly, nervous, chatty, honest to a fault. Notices things and can't leave them alone. Gets quieter when it's about home.
+
+## The eight schools (built)
+Teachers, one to a hall on the plaza: fire, the Kiln, Odile Marrow (has set fire to most things); frost, the Stillwater Rooms, Ivo Thaw (patient, his tea's always frozen); storm, the Lightning House, Jory Flint (struck eleven times, feels great); earth, the Undercroft, Nan Haddow (soup); wind, the Weathercock, Wren Tolliver (has lost the lesson plan); shadow, the Long Dark, Mr. Sallow (gentle, lonely, biscuits); light, the Morning Room, Amity Bell (a lot before breakfast); arcane, the Gilded Grimoire, Scribe Pell (it's on the floor somewhere). The Concord pays their wages, which will matter when it comes to choosing.
 
 ## Ideas kept for later
 - Battlefields keep their scars.

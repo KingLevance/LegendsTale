@@ -2,8 +2,8 @@
 
 A mage-for-hire action game for iOS, Android and the web, built with React Native, Expo (SDK 57) and three.js.
 
-You arrive in **Magacia**, the city of mages for hire, with a wand and sixty gold. Buy staffs, grimoires, a mana sword, spells and robes from
-the shops around the plaza, then take a contract at the Guild Board. Step into the guild's portal and it pulls you in, then drops you out of the sky into someone else's war:
+You arrive in **Magacia**, the city of mages for hire, with a wand and sixty gold. Buy staffs, grimoires, a mana sword, robes and spells from
+the shops and schools around the plaza, then take a contract at the Guild Board. Step into the guild's portal and it pulls you in, then drops you out of the sky into someone else's war:
 you fight as one soldier among many, on whichever side is paying. Win, collect your fee and the spoils, rise through
 the guild's ranks, and take harder contracts.
 
@@ -11,7 +11,9 @@ the guild's ranks, and take harder contracts.
 
 | | |
 | --- | --- |
-| **Magacia (the hub)** | A walkable plaza. Orla sells staves, grimoires and the mana sword, Scribe Pell sells spells, Tailor Bim sells robes, and Guildmaster Venn keeps the contract board. |
+| **Magacia (the hub)** | A city laid out like a clock (`PLANS.magacia` in `src/world/places.ts`): the fountain in the middle, the Concord's castle and the Guild Contract Board at the top, the training yard out through the arch at the bottom, and round the plaza eight schools of magic, each under its own crest, with Orla's arms shop and Tailor Bim's robes between them. Townsfolk walk about it. |
+| **The eight schools** | Walk up to a school's door and go in: each has a hall of its own (`src/world/halls.ts`) and a teacher (`src/engine/schools.ts`) who teaches that magic and no other. A spell takes the rank, the level and the gold for it. Only one place is loaded at a time. |
+| **Spell scrolls** | Now and then one of the enemy's champions carries a scroll. Fell them and pick it up, and the spell is yours there and then, whatever your rank, win or lose; one still lying on the field when you win is yours too. |
 | **Army fronts** | Two nations' armies meet on a long field with three banners. Every soldier who falls costs their side a reinforcement, and holding more banners bleeds the other side. The side that runs out loses. Fallen soldiers (and you) come back at your side's forward-most banner. You're always hired by the outnumbered side: it fields seven soldiers to the enemy's ten (hardier ones, and every foe you fell yourself costs their reserves four). Falling is dear: your army loses a tenth of the reserves it came with the first time you go down, and a twentieth more each time after, so the fifth fall at the latest loses the battle. |
 | **Raids** | You and a small warband against waves of monsters, with a boss in the last wave. You have three lives. |
 | **Magic** | A free staff bolt (hold to fire), three spell slots with mana and cooldowns, and a dash that nothing can touch you in. Sixty-three spells to learn across eight elements (fire, frost, storm, arcane, earth, wind, shadow and light), from a firebolt to an eclipse. Fire burns, frost slows, lightning leaps between foes. Aim with the camera: the ring under a foe shows who you'll hit. Or tap a foe to lock on: everything you cast goes to it, and the camera keeps it in view. Elements meet: ice **shatters** under a heavy blow or anything of earth, and the pieces hit whoever is near; fire on ice melts it and leaves them wet; lightning **conducts** through everyone wet (the river does it too); and wind on something burning is a **firestorm** that drags them in. **Lattice Ward** is a shield of hexagons: tap, and for six seconds a plate snaps in wherever a blow comes from, behind you too; hold, and they close into a ball round you and the soldiers by you for as long as your mana lasts; cast it just as a blow lands (within about a third of a second) and the pieces fly back at whoever struck. Heavy blows crack a plate and break it, and that side stands open a while. **Stone Rampart** raises a wall that stops them and their arrows but nothing of yours, and ploughs out over them when its time is up; **Dawn Sentinel** calls down a winged knight of light to fight beside you for twenty seconds. |
@@ -80,6 +82,7 @@ src/engine/             Game rules as a pure reducer (no rendering)
   saveFormat.ts / save.ts   Save format (tested) and on-device storage
 src/world/              The real-time 3D world
   arena.ts              Magacia and the battlefields: ground, cover, banners, stations
+  halls.ts              Inside the eight schools (crest.ts: their crests)
   sim.ts                Movement, casting, weapons, portal travel, soldier and monster AI, banners, waves (no three.js)
   art.ts                The cartoon look: props, palettes, stand-in figures
   models.ts             Loads the character models (.glb) on phones and the web
@@ -129,7 +132,6 @@ Music: "Battle Theme A" and "Town Theme RPG" by cynicmusic (cynicmusic.com, pixe
 
 ## Where to go next
 
-- Real models for Magacia's buildings and props (the characters already use them).
 - Sound and music (`npx expo install expo-audio`).
 - More contracts, nations and biomes; enemy mages; named bosses with their own attacks.
-- More to do in Magacia: a training yard, rival mages, a guild hall that grows with your rank.
+- More to do in Magacia: errands for the teachers, a guild hall that grows with your rank.

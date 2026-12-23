@@ -4,8 +4,9 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, RANKS, ROBES, SPELLS, STAFFS, STIPEND } from '../engine/content';
-import { battleStats, contractLock, rankOf, resonanceNote } from '../engine/game';
+import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
+import { MAGIC } from '../engine/schools';
 import { CLUES, plazaTalk, RISING, storyOf } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon } from '../ui/Icon';
@@ -48,6 +49,17 @@ function BuyButton({ hero, price, rank, onBuy }: { hero: Hero; price: number; ra
   if (FREE_GEAR) return <Btn label="Take · free" kind="primary" onPress={onBuy} />;
   if (rankOf(hero.renown) < rank) return <Text style={styles.locked}>🔒 {RANKS[rank].name}</Text>;
   return <Btn label={`Buy · ${price}g`} kind="primary" disabled={hero.gold < price} onPress={onBuy} />;
+}
+
+/** Be taught a spell: or see what it would take. */
+function LearnButton({ hero, spell, onLearn }: { hero: Hero; spell: SpellDef; onLearn: () => void }) {
+  const lock = spellLock(hero, spell.id);
+  return (
+    <View style={{ alignItems: 'flex-end', gap: 3 }}>
+      {lock ? <Text style={styles.locked}>🔒 {lock}</Text> : <Btn label={spell.price ? `Learn · ${spell.price}g` : 'Learn · free'} kind="primary" disabled={hero.gold < spell.price} onPress={onLearn} />}
+      {lock ? <Text style={styles.muted}>{spell.price}g</Text> : null}
+    </View>
+  );
 }
 
 function Row({ icon, name, detail, description, children, active }: { icon: string; name: string; detail: string; description: string; children: React.ReactNode; active?: boolean }) {
@@ -118,10 +130,12 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     );
   }
 
-  if (station.id === 'spells') {
+  if (station.school) {
+    const school = MAGIC[station.school];
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Take as many as you can carry! Three sit on your buttons, and you swipe round them for the rest.” ${resonanceNote(hero)}`} right={gold} onClose={onClose}>
-        {Object.values(SPELLS).filter((s) => !s.archived).map((s) => {
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “${school.hello[hero.spells.length % school.hello.length]}”`} right={gold} onClose={onClose}>
+        <Text style={styles.muted}>{resonanceNote(hero)}</Text>
+        {Object.values(SPELLS).filter((s) => !s.archived && s.element === station.school).sort((a, b) => a.rank - b.rank || a.price - b.price).map((s) => {
           const owned = hero.spells.includes(s.id);
           const slot = hero.loadout.spells.indexOf(s.id);
           return (
@@ -129,7 +143,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
               {owned ? (
                 <Btn label={slot >= 0 ? 'Carried' : 'Carry'} kind={slot >= 0 ? 'on' : 'plain'} onPress={() => dispatch({ type: 'toggleSpell', id: s.id })} />
               ) : (
-                <BuyButton hero={hero} price={s.price} rank={s.rank} onBuy={() => dispatch({ type: 'buySpell', id: s.id })} />
+                <LearnButton hero={hero} spell={s} onLearn={() => dispatch({ type: 'buySpell', id: s.id })} />
               )}
             </Row>
           );
@@ -302,6 +316,7 @@ export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => 
                   Concord tithe: {payout.tithe} gold, paid by {c ? NATIONS[c.employer].name : 'your employer'}
                 </Text>
               ) : null}
+              {payout.scroll && <Text style={[styles.payLine, { color: ELEMENT_COLOR[SPELLS[payout.scroll].element] }]}>Learned from a scroll: {SPELLS[payout.scroll].name}!</Text>}
               {payout.drop && <Text style={[styles.payLine, { color: ELEMENT_COLOR.storm }]}>Found in the spoils: {payout.drop}!</Text>}
               {payout.levelsGained > 0 && <Text style={[styles.payLine, { color: colors.accent }]}>Level up!</Text>}
               {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}!</Text>}

@@ -87,11 +87,7 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
   // While gear is free everything is on offer (and is taken as it's put on); otherwise only what you own.
   const has = (owned: string[], id: string) => FREE_GEAR || owned.includes(id);
   const style = (a: Partial<Appearance>) => dispatch({ type: 'setAppearance', appearance: a });
-  const carry = (id: SpellId) => {
-    // (Taking one you don't own yet, while gear is free, buys it, which puts it on the wheel.)
-    if (!hero.spells.includes(id)) dispatch({ type: 'buySpell', id });
-    else dispatch({ type: 'toggleSpell', id });
-  };
+  const carry = (id: SpellId) => dispatch({ type: 'toggleSpell', id });
 
   return (
     // `data-panel` tells the web mouse controls that clicks in here aren't for the world.
@@ -143,9 +139,9 @@ export function Wardrobe({ state, dispatch, onClose }: { state: GameState; dispa
             ))}
         {tab === 'spells' && (
           <>
-            <Text style={styles.muted}>Carry as many spells as you like. Three are on your buttons at a time: swipe round them (or press Z / C) to turn up the rest.</Text>
+            <Text style={styles.muted}>Carry as many spells as you like. Three are on your buttons at a time: swipe round them (or press Z / C) to turn up the rest. The schools in Magacia teach more, and there are scrolls to be found out on contracts.</Text>
             {Object.values(SPELLS)
-              .filter((s) => has(hero.spells, s.id) && !s.archived)
+              .filter((s) => hero.spells.includes(s.id) && !s.archived)
               .map((s) => {
                 const slot = loadout.spells.indexOf(s.id);
                 const amount = Math.round(s.potency * power);

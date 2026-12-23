@@ -1,8 +1,10 @@
 /* The places the game happens in: Magacia (the hub city) and the battlefields contracts send you to. Pure maths and
    data, shared by the simulation (collisions, where things stand) and the scene (which draws them). */
 import { rng } from '../engine/rng';
-import type { Biome, ContractDef } from '../engine/types';
-import { GROW, grown, lineDist, PIECES, Place, placeFor } from './places';
+import { EXAM } from '../engine/content';
+import { ELEMENTS, MAGIC } from '../engine/schools';
+import type { Biome, ContractDef, Element } from '../engine/types';
+import { atHour, Coat, GROW, grown, HALLS, lineDist, PIECES, Place, placeFor, PLAZA } from './places';
 
 /** (`crag`: a great standing rock, a battlefield's landmark; `tent`: one of an army's camp. Neither breaks.
     A battlefield's own pieces, which are drawn as their `model` (see places.ts): `building`, which goes down in a heap;
@@ -21,8 +23,9 @@ export interface Obstacle {
   rot: number;
   /** Size multiplier for drawing. */
   s: number;
-  /** Roof or cloth colour (hub buildings). */
+  /** Roof or cloth colour (Magacia's buildings), and what else it's painted as. */
   color?: string;
+  coat?: Coat;
   /** Battlefield cover can be destroyed: how much it can take (Magacia's buildings have none, and can't be). */
   maxHp?: number;
   hp?: number;
@@ -80,7 +83,8 @@ export interface Crater {
 /** How much each kind of cover can take before it breaks (times its size). */
 const COVER_HP: Partial<Record<ObstacleKind, number>> = { tree: 100, cactus: 55, rock: 190, wall: 150, pillar: 220, crystal: 60 };
 
-export type StationId = 'staffs' | 'spells' | 'robes' | 'contracts' | 'rook';
+/** (`school`: a school's door; `teacher`: whoever teaches in it; `leave`: the way out again.) */
+export type StationId = 'staffs' | 'robes' | 'contracts' | 'rook' | 'school' | 'teacher' | 'leave';
 
 export interface Station {
   id: StationId;
@@ -91,15 +95,21 @@ export interface Station {
   z: number;
   rot: number;
   color: string;
+  /** Which school's. */
+  school?: Element;
 }
 
 export interface Arena {
   kind: 'hub' | 'battle';
   biome: Biome | 'city';
-  /** The world runs from -halfX..halfX and -halfZ..halfZ (the hub is round, of radius halfX). */
+  /** The world runs from -halfX..halfX and -halfZ..halfZ. */
   halfX: number;
   halfZ: number;
+  /** Magacia, and a school's hall: you can walk anywhere within `walk` of the middle. */
   round: boolean;
+  walk?: number;
+  /** Inside a school: whose. */
+  school?: Element;
   heightAt(x: number, z: number): number;
   /** Battle: which way the ground runs there (its rise per unit along x and along z), into `out`. */
   slopeAt?(x: number, z: number, out: [number, number]): [number, number];
@@ -132,14 +142,12 @@ export interface Arena {
 /** Where the portal stands beside the contract board, in the board's own frame (art.ts builds it there). */
 export const PORTAL_AT = { x: 5.2, y: 2.1, z: 1.2 };
 
-const HUB_YARD_AT = 52;
-const HUB_YARD_R = 14;
 /** Half the width of the lane out to the yard. */
-export const HUB_LANE = 3.2;
+const HUB_LANE = 3.2;
 
 /** Where something may stand in Magacia: in the plaza, down the lane, or in the yard (`m` in from their edges). */
 export function keepInHub(a: Arena, x: number, z: number, m: number): { x: number; z: number } {
-  const R = a.halfX - m;
+  const R = (a.walk ?? a.halfX) - m;
   const d = Math.hypot(x, z);
   if (d <= R) return { x, z };
   const out = { x: d > 0 ? (x * R) / d : R, z: d > 0 ? (z * R) / d : 0 };
@@ -171,55 +179,52 @@ export function keepInHub(a: Arena, x: number, z: number, m: number): { x: numbe
   return best;
 }
 
-/** Magacia: a round plaza with the three shops and the guild's contract board around a fountain. */
-/** (`rook`: Perrin Rook's in town, by the fountain.) */
-export function makeHub(rook = false): Arena {
-  const R = 34;
+/** Magacia: the plaza, with the guild's board and portal under the castle, the eight schools and the two shops round it,
+    and the training yard out through the arch. (`rook`: Perrin Rook's in town, by the fountain; `from`: you've just come
+    out of that school.) */
+export function makeHub(rook = false, from?: Element): Arena {
+  const land = makeBattlefield({ ...EXAM, id: 'magacia', name: 'Magacia' }, 7);
+  const spot = (h: number, out: number) => {
+    const [x, z] = atHour(h, out);
+    return { x, z, rot: (-h / 12) * Math.PI * 2 };
+  };
   const stations: Station[] = [
-    { id: 'contracts', name: 'Guild Contract Board', keeper: 'Guildmaster Venn', x: 0, z: -19, rot: 0, color: '#e9c46a' },
-    { id: 'staffs', name: 'Orla’s Arcane Arms', keeper: 'Orla', x: -19, z: -3, rot: Math.PI / 2, color: '#d8433a' },
-    { id: 'spells', name: 'The Gilded Grimoire', keeper: 'Scribe Pell', x: 19, z: -3, rot: -Math.PI / 2, color: '#7b4fd0' },
-    { id: 'robes', name: 'Threadbare & Fine', keeper: 'Tailor Bim', x: 0, z: 19, rot: Math.PI, color: '#3fae5a' },
+    { id: 'contracts', name: 'Guild Contract Board', keeper: 'Guildmaster Venn', ...spot(0, 31), color: '#e9c46a' },
+    { id: 'staffs', name: 'Orla’s Arcane Arms', keeper: 'Orla', ...spot(3, 32.6), color: '#d8433a' },
+    { id: 'robes', name: 'Threadbare & Fine', keeper: 'Tailor Bim', ...spot(9, 32.6), color: '#3fae5a' },
   ];
-  const obstacles: Obstacle[] = [{ kind: 'fountain', x: 0, z: 0, r: 3.6, h: 1, rot: 0, s: 1 }];
-  for (const s of stations) {
-    // The stall (or board) sits just behind where its keeper stands.
-    const bx = s.x * 1.22;
-    const bz = s.z * 1.22;
-    obstacles.push({ kind: s.id === 'contracts' ? 'board' : 'stall', x: bx, z: bz, r: 3.2, h: 4, rot: s.rot, s: 1, color: s.color });
-  }
+  for (const q of HALLS) if (q.school) stations.push({ id: 'school', name: MAGIC[q.school].hall, keeper: MAGIC[q.school].teacher, ...spot(q.at, PLAZA.door), color: q.dye, school: q.school });
   if (rook) stations.push({ id: 'rook', name: 'Perrin Rook', keeper: 'Perrin', x: 7.4, z: 2.2, rot: 0, color: '#b79cff' });
-  // A ring of crooked wizard houses and towers closes the plaza in.
-  const r = rng(7);
-  // The training yard lies just outside town, through a gap in the houses (where the 16th would stand), down a lane.
-  const YA = (15 / 18) * Math.PI * 2 + 0.17;
-  const gap = (a: number) => Math.abs(Math.atan2(Math.sin(a - YA), Math.cos(a - YA)));
-  const roofs = ['#d8433a', '#3f7fe0', '#7b4fd0', '#3fae5a', '#e9a23a', '#d85a9a'];
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2 + 0.17;
-    if (i === 15) continue;
-    const tower = i % 3 === 0;
-    obstacles.push({ kind: tower ? 'tower' : 'house', x: Math.sin(a) * (R + 2.5), z: Math.cos(a) * (R + 2.5), r: 4.2, h: 10, rot: a + Math.PI, s: 0.9 + r() * 0.5, color: roofs[i % roofs.length] });
+  // (Nothing in Magacia can be broken.)
+  for (const o of land.obstacles) {
+    delete o.hp;
+    delete o.maxHp;
+    delete o.burns;
   }
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2 + 0.5;
-    const d = 26 + r() * 3;
-    if (gap(a) < 0.3) continue;
-    obstacles.push({ kind: i % 2 ? 'tree' : 'crystal', x: Math.sin(a) * d, z: Math.cos(a) * d, r: 0.7, h: 4, rot: r() * 6, s: 0.8 + r() * 0.4 });
-  }
-  // The yard itself: a wide sanded ring fenced with posts, open on the side the lane comes in.
-  const yard = { x: Math.sin(YA) * HUB_YARD_AT, z: Math.cos(YA) * HUB_YARD_AT, r: HUB_YARD_R };
-  const open = Math.atan2(-yard.x, -yard.z);
-  for (let i = 0; i < 40; i++) {
-    const a = (i / 40) * Math.PI * 2;
-    if (Math.abs(Math.atan2(Math.sin(a - open), Math.cos(a - open))) < 0.3) continue;
-    obstacles.push({ kind: 'pillar', x: yard.x + Math.sin(a) * (yard.r + 0.4), z: yard.z + Math.cos(a) * (yard.r + 0.4), r: 0.3, h: 1.3, rot: a, s: 0.26 });
-  }
-  const board = obstacles.find((o) => o.kind === 'board')!;
-  const c = Math.cos(board.rot);
-  const sn = Math.sin(board.rot);
-  const portal = { x: board.x + PORTAL_AT.x * c + PORTAL_AT.z * sn, y: PORTAL_AT.y, z: board.z - PORTAL_AT.x * sn + PORTAL_AT.z * c, yaw: board.rot };
-  return { kind: 'hub', biome: 'city', halfX: R, halfZ: R, round: true, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 8 }, { x: 0, z: 8 }], points: [], stations, portal, yard };
+  const board: Obstacle = { kind: 'board', x: 0, z: -36, r: 3, h: 4, rot: 0, s: 1, color: '#e9c46a' };
+  const obstacles: Obstacle[] = [{ kind: 'fountain', x: 0, z: 0, r: 3.9, h: 1, rot: 0, s: 1 }, board, ...land.obstacles];
+  const portal = { x: board.x + PORTAL_AT.x, y: land.heightAt(board.x, board.z) + PORTAL_AT.y, z: board.z + PORTAL_AT.z, yaw: 0 };
+  const door = HALLS.find((q) => q.school && q.school === from);
+  const [x, z] = door ? atHour(door.at, PLAZA.door - 2.5) : [0, 7.8];
+  return { ...land, kind: 'hub', round: true, walk: PLAZA.walk, obstacles, stations, portal, spawns: [{ x, z }, { x, z }], yard: { x: 0, z: PLAZA.yard, r: PLAZA.yardR } };
+}
+
+/** How far across a school's hall is, from the middle to its walls. */
+export const HALL_R = 15;
+/** Inside one of the schools: a round hall, its teacher at the far side, and the door you came in by behind you. */
+export function makeSchool(e: Element): Arena {
+  const { hall, teacher } = MAGIC[e];
+  const color = HALLS.find((q) => q.school === e)!.dye;
+  const stations: Station[] = [
+    { id: 'teacher', name: hall, keeper: teacher, x: 0, z: -8.6, rot: 0, color, school: e },
+    { id: 'leave', name: 'Magacia', keeper: '', x: 0, z: 13.4, rot: Math.PI, color, school: e },
+  ];
+  const thing = (x: number, z: number, r: number, h: number): Obstacle => ({ kind: 'prop', x, z, r, h, rot: 0, s: 1 });
+  // What's in the middle of the floor, the teacher's desk, and the pillars round the walls.
+  const obstacles = [thing(0, 0, 2.7, 1), thing(-4.2, -9.6, 1.5, 1.2), thing(4.2, -9.6, 1.5, 1.2)];
+  for (const x of [-8.6, 8.6]) for (const z of [3.4, -2.6]) obstacles.push(thing(x, z, 1, 0.8));
+  for (let i = 0; i < 12; i++) obstacles.push(thing(Math.sin(((i + 0.5) / 12) * Math.PI * 2) * (HALL_R - 0.6), Math.cos(((i + 0.5) / 12) * Math.PI * 2) * (HALL_R - 0.6), 0.7, 6));
+  return { kind: 'hub', biome: 'city', halfX: HALL_R, halfZ: HALL_R, round: true, walk: HALL_R, school: e, contract: `hall-${e}`, seed: ELEMENTS.indexOf(e) + 1, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 7.4 }, { x: 0, z: 7.4 }], points: [], stations };
 }
 
 const COVER: Record<Biome, ObstacleKind[]> = {
@@ -293,6 +298,8 @@ const LAND_OF: Record<Biome, Land> = {
 const LANDS: Record<string, Partial<Land>> = {
   // The border: low farmland, down to a river.
   border: { base: 1.7, levels: 2, step: 1.5, span: 130, mounds: 5, moundH: 4, hollows: 0, crags: 2 },
+  // Magacia: an island town, on terraces.
+  magacia: { base: 1.6, levels: 1, step: 1, roll: 0.2, mounds: 0, hollows: 0, crags: 0, gathered: 0.5 },
   // The Concord's ring: a level court on a low hill outside the city.
   exam: { base: 2.6, levels: 1, step: 1, roll: 0.15, mounds: 0, hollows: 0, crags: 0 },
   // The marsh road: low, wet ground, all hummocks and pools.
@@ -367,13 +374,14 @@ export function crater(arena: Arena, x: number, z: number, r: number, keep: Crat
 export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   const r = rng(seed ^ 0x51ed27);
   // (The lie of the land is worked out as it's planned, this big, and then laid out GROW times larger.)
-  const PX = 64;
-  const PZ = 104;
+  const city = contract.id === 'magacia';
+  const PX = city ? 74 : 64;
+  const PZ = city ? 74 : 104;
   const halfX = PX * GROW;
   const halfZ = PZ * GROW;
   const land: Land = { ...LAND_OF[contract.biome], ...LANDS[contract.id] };
   const TAU = Math.PI * 2;
-  const planned = { spawns: [{ x: 0, z: PZ - 14 }, { x: 0, z: -(PZ - 14) }], place: placeFor(contract.id, r, r() < 0.5), points: [] as { x: number; z: number }[] };
+  const planned = { spawns: city ? [{ x: 0, z: 6 }, { x: 0, z: 6 }] : [{ x: 0, z: PZ - 14 }, { x: 0, z: -(PZ - 14) }], place: placeFor(contract.id, r, r() < 0.5 && !city), points: [] as { x: number; z: number }[] };
   if (contract.kind === 'front') planned.points = [48, 0, -48].map((z, i) => ({ x: planned.place?.points?.[i][0] ?? (r() - 0.5) * 50, z: planned.place?.points?.[i][1] ?? z }));
   const full = (q: { x: number; z: number }) => ({ x: q.x * GROW, z: q.z * GROW });
   const spawns: Arena['spawns'] = [full(planned.spawns[0]), full(planned.spawns[1])];
@@ -556,6 +564,8 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
     const o: Obstacle = { kind: def.kind, x: q.x, z: q.z, r: def.r * s, h: def.h * s, rot: q.rot, s, model: q.m, k: def.k };
     if (def.hp !== undefined) o.hp = o.maxHp = Math.round(def.hp * s);
     if (q.side !== undefined) o.side = q.side;
+    if (q.dye) o.color = q.dye;
+    if (q.coat) o.coat = q.coat;
     if (def.burns) o.burns = true;
     if (def.perch) o.perch = def.perch * s;
     obstacles.push(o);

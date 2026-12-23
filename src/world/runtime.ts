@@ -1,9 +1,9 @@
 /* Glue between the real-time world and the game rules: each frame it steps the simulation with the hero's current
    stats and loadout, and turns what happened into reducer actions or callbacks for the screen. */
 import { SPELLS, STAFFS } from '../engine/content';
-import { battleStats, BattleStats } from '../engine/game';
+import { battleStats, BattleStats, scrollFor } from '../engine/game';
 import { rivalFor } from '../engine/story';
-import type { Action, GameState, Loadout, SpellId } from '../engine/types';
+import type { Action, Element, GameState, Loadout, SpellId } from '../engine/types';
 import type { Station } from './arena';
 import { CHARGE_FULL } from './arms2';
 import { examView, hurry, type ExamView } from './exam';
@@ -11,9 +11,10 @@ import { hurryRival, rivalView, type RivalView } from './rival';
 import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
-import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, setLock, Sim, specialFor, step, Unit } from './sim';
+import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeSchoolSim, setLock, Sim, specialFor, step, Unit } from './sim';
 
-export type Mode = { kind: 'hub' } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number };
+/** (`from`: just come out of that school.) */
+export type Mode = { kind: 'hub'; from?: Element } | { kind: 'school'; school: Element } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number };
 
 /** What the HUD shows, read a few times a second. */
 /** Whether the frame-rate readout is showing: tap the health panel in battle to bring it up or put it away. */
@@ -83,6 +84,8 @@ export interface HudSnapshot {
   exam: ExamView | null;
   /** Perrin Rook on a contract: what they're saying, and their health in a duel (see rival.ts). */
   rival: RivalView | null;
+  /** The spell just read off a scroll, for as long as the news of it shows. */
+  scroll: SpellId | null;
   cut: { key: number; name: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
 }
 
@@ -160,8 +163,14 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, true) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed));
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, true, mode.from) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed), scrollFor(state.hero, mode.contract, mode.seed));
     this.turnUp();
+    // Out of a school's door, looking across the plaza.
+    if (mode.kind === 'hub' && mode.from) {
+      const p = this.sim.player;
+      p.yaw = Math.atan2(-p.x, -p.z);
+      this.input.camYaw = Math.atan2(p.x, p.z);
+    }
     // You arrive by portal over a fight that's already started.
     if (mode.kind === 'battle') deploy(this.sim, this.stats, this.view);
   }
@@ -405,6 +414,7 @@ export class WorldRuntime {
       if (e.type === 'interact') this.onInteract(e.station);
       // (The exam pays in paper: the screen sees it's over, and hands you your license.)
       else if (e.type === 'finished' && this.mode.kind !== 'exam') this.dispatch({ type: 'contractFinished', result: e.result });
+      else if (e.type === 'scroll') this.dispatch({ type: 'foundScroll', id: e.id });
       else if (e.type === 'departed') {
         const then = this.onDeparted;
         this.onDeparted = null;
@@ -538,6 +548,7 @@ export class WorldRuntime {
       yard: inYard(this.sim),
       used: this.sim.used ?? null,
       exam: b?.exam ? examView(b.exam) : null,
+      scroll: b?.scroll?.is === 'read' && this.sim.time - b.scroll.at < 5 ? b.scroll.id : null,
       rival: b?.rival && !b.result ? rivalView(b.rival) : null,
       cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };

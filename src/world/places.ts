@@ -1,6 +1,7 @@
 /* The eight battlefields, as places: what stands where on each, where its rivers and roads run, what's farmed, paved or
    frozen. Pure data and maths: arena.ts lays the ground and the cover to it, the simulation fights over it, and the
    scene draws it (scenery.ts). Everything is written for one hand of the map; a battle may be fought on its mirror image. */
+import type { Element } from '../engine/types';
 import type { ObstacleKind } from './arena';
 
 type P = [number, number];
@@ -102,6 +103,14 @@ export const PIECES: Record<string, PieceDef> = {
   sign: post('prop', 1.05, 0.35, 2.6, 40),
   // Powder: it goes up, and takes whatever is near with it.
   keg: post('keg', 0.55, 0.6, 1.1, 14),
+  // Trees set where they're wanted, not scattered.
+  tree1a: { k: 1.05, kind: 'tree', r: 0.45, h: 5 },
+  tree1b: { k: 0.95, kind: 'tree', r: 0.45, h: 5 },
+  tree7b: { k: 0.8, kind: 'tree', r: 0.4, h: 5 },
+  autumn: { k: 0.95, kind: 'tree', r: 0.4, h: 5 },
+  fir3: { k: 1, kind: 'tree', r: 0.4, h: 6 },
+  dead1: { k: 1, kind: 'tree', r: 0.4, h: 5 },
+  dead2: { k: 1, kind: 'tree', r: 0.4, h: 5 },
   // What only wants a small step round: an arch's two feet are put down apart (see `arch` below).
   archfoot: { k: 1, kind: 'part', r: 0.6, h: 5, hp: 200 },
   // Rocks: these stay.
@@ -163,14 +172,18 @@ export interface Looks {
   pillar?: [string, number][];
 }
 
+/** Painted otherwise than its map would have it: in ice, in shadow, or in white and gold. */
+export type Coat = 'ice' | 'gloom' | 'gilt';
 export interface Piece {
   m: string;
   x: number;
   z: number;
   rot: number;
   s: number;
-  /** Whose colours it's in, if it has any. */
+  /** Whose colours it's in, if it has any; or the colour itself, and what else it's painted as (see Scenery). */
   side?: 0 | 1;
+  dye?: string;
+  coat?: Coat;
 }
 /** Something with no body: it's seen, and walked through. */
 export interface Decor extends Piece {
@@ -198,7 +211,7 @@ export interface Line {
   h?: number;
   bank?: number;
 }
-export type Creature = 'sheep' | 'crow' | 'gull' | 'hare' | 'vulture' | 'fish' | 'horse' | 'frog' | 'bat';
+export type Creature = 'dove' | 'cat' | 'sheep' | 'crow' | 'gull' | 'hare' | 'vulture' | 'fish' | 'horse' | 'frog' | 'bat';
 
 export interface Place {
   /** Where the three banners stand (fronts). */
@@ -230,19 +243,26 @@ const TAU = Math.PI * 2;
 class Plan {
   readonly place: Place = { pieces: [], decor: [], fields: [], roads: [], cuts: [], banks: [], flats: [], hills: [], clear: [], cover: 70, kinds: ['tree', 'tree', 'rock'], looks: {}, holds: [], life: {} };
   private side?: 0 | 1;
+  private ink?: { dye?: string; coat?: Coat };
   constructor(private r: () => number) {}
   /** What follows is in this side's colours. */
   of(side?: 0 | 1) {
     this.side = side;
+    this.ink = undefined;
+    return this;
+  }
+  /** What follows is in this colour. */
+  dyed(dye?: string, coat?: Coat) {
+    this.ink = { dye, coat };
     return this;
   }
   /** (`face`: the way its front looks, in turns from +z, your own end: 0 looks back at you, 0.5 at the enemy's.) */
   put(m: string, x: number, z: number, face = 0, s = 1) {
-    this.place.pieces.push({ m, x, z, rot: face * TAU, s, side: this.side });
+    this.place.pieces.push({ m, x, z, rot: face * TAU, s, side: this.side, ...this.ink });
     return this;
   }
   lay(m: string, x: number, z: number, face = 0, s = 1, y = 0, level = false) {
-    this.place.decor.push({ m, x, z, rot: face * TAU, s, y, level, side: this.side });
+    this.place.decor.push({ m, x, z, rot: face * TAU, s, y, level, side: this.side, ...this.ink });
     return this;
   }
   /** A handful of something, strewn. */
@@ -303,6 +323,28 @@ class Plan {
   }
 }
 
+/** Magacia's plaza is laid out like a clock: twelve places round it, the Concord's at the top, and the way out to the
+    training yard at the bottom. All in metres: how far out you can walk, where the doors are, and the buildings. */
+export const PLAZA = { walk: 38, door: 35.4, front: 44, yard: 71, yardR: 14 };
+/** What stands at each: a school (its building, how large, what it's painted as), or a shop. */
+export const HALLS: { at: number; school?: Element; m: string; s: number; dye: string; coat?: Coat; back?: number }[] = [
+  { at: 1, school: 'fire', m: 'smithy', s: 1.12, dye: '#e2502c' },
+  { at: 2, school: 'storm', m: 'tower', s: 0.92, dye: '#8f63e0' },
+  { at: 4, school: 'earth', m: 'mine', s: 0.9, dye: '#c98a35', back: 2 },
+  { at: 5, school: 'shadow', m: 'crypt', s: 1.15, dye: '#8a2fc0', coat: 'gloom', back: 1 },
+  { at: 7, school: 'light', m: 'townhall', s: 0.95, dye: '#f0c24a', coat: 'gilt' },
+  { at: 8, school: 'wind', m: 'windmill', s: 1.05, dye: '#3dc795' },
+  { at: 10, school: 'frost', m: 'icespire', s: 1.35, dye: '#3fa9ee', coat: 'ice' },
+  { at: 11, school: 'arcane', m: 'towerB', s: 0.86, dye: '#e0a92e' },
+  { at: 3, m: 'barracks', s: 0.78, dye: '#d8433a' },
+  { at: 9, m: 'market', s: 1.15, dye: '#3fae5a' },
+];
+/** A spot by one of the twelve: so far out from the middle and so far to its right as you face it, metres. */
+export const atHour = (h: number, out: number, right = 0): P => {
+  const a = (h / 12) * TAU;
+  return [Math.sin(a) * out + Math.cos(a) * right, -Math.cos(a) * out + Math.sin(a) * right];
+};
+
 const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
   // The Concord's proving ring: a paved court with a colonnade round it, and Magacia's towers looking over the wall.
   exam(p) {
@@ -317,6 +359,97 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     p.of().put('rack', -23.5, 9, 0.3).put('rack', 23.5, 9, 0.7).put('target', 24.5, -5, 0.75).put('crates', -24, -3).put('barrel', -25.2, -1.4);
     L.cover = 45;
     L.kinds = ['tree', 'tree', 'tree', 'rock'];
+  },
+  // Magacia: the plaza, its eight schools, and the town going up the hill behind them.
+  magacia(p, r) {
+    const L = p.place;
+    const at = (h: number, out: number, right = 0): P => {
+      const [x, z] = atHour(h, out, right);
+      return [x / GROW, z / GROW];
+    };
+    const roofs = ['#c9503f', '#3f6fbf', '#7a55b8', '#3f8f63', '#cf8a3a', '#b8527f', '#4a93a8'];
+    // The town's terraces, higher toward the castle; and the plaza cut level in the midst of them.
+    for (let h = 0.55; h < 12; h += 0.7) if (Math.abs(h - 6) > 0.85) p.flat(...at(h, 65), 5, 4.6 + 1.5 * Math.cos((h / 12) * TAU));
+    p.flat(...at(0, 66), 10, 7.4).flat(0, 0, 31.5, 2.2).flat(0, 38, 5, 2.2).flat(0, PLAZA.yard / GROW, 11, 2.2);
+    p.clear(0, 0, 36).clear(0, 48, 13);
+    // Paving: the middle, the spokes, the walk round the front of the schools, and a step before each door.
+    p.field('paved', 0, 0, 9.4, 9.4, 0, true);
+    for (let h = 0; h < 12; h++) p.field('paved', ...at(h, 22), 1.35, 7, -h / 12).field('paved', ...at(h, 39), 4.2, 4.2, 0, true);
+    for (let k = 0; k < 40; k++) p.field('paved', ...at((k / 40) * 12, 34.4), 2.15, 2, -k / 40);
+    p.field('paved', 0, 33, 2.1, 7).field('paved', 0, PLAZA.yard / GROW, 9.4, 9.4, 0, true);
+    // The schools and the shops.
+    for (const q of HALLS) p.of().dyed(q.dye, q.coat).put(q.m, ...at(q.at, PLAZA.front + (q.back ?? 0)), -q.at / 12, q.s);
+    const by = (h: number, m: string, out: number, right: number, face = 0, s = 1) => p.put(m, ...at(h, out, right), face - h / 12, s);
+    const set = (h: number, m: string, out: number, right: number, face = 0, s = 1, y = 0) => p.lay(m, ...at(h, out, right), face - h / 12, s, y);
+    p.of();
+    // Fire: maples as red as the forge, and its coal and kindling.
+    for (const k of [-1, 1]) by(1, 'autumn', 41, 8.2 * k, 0, 0.9);
+    by(1, 'lumber', 38.6, 7, 0.1), by(1, 'rack', 39.4, -6.4), set(1, 'torch', 38.4, -3.4, 0, 1.3, 1), set(1, 'torch', 38.4, 3.4, 0, 1.3, 1);
+    // Storm: two needles to bring it down.
+    for (const k of [-1, 1]) by(2, 'obelisk', 42, 7 * k, 0, 0.62);
+    // Earth: whatever will grow.
+    for (const k of [-1, 1]) by(4, 'tree1a', 41, 9.4 * k, 0, 1.1);
+    by(4, 'crates', 38.4, 5.6), by(4, 'wagonhay', 38.8, -7.2, 0.3, 0.9), p.strew(['pumpkin'], ...at(4, 38.4, 7.6), 1.2, 6), set(4, 'wheat', 39.6, 6.8), set(4, 'wheat', 40, 8.4, 0.3);
+    // Shadow: nothing will.
+    p.dyed(undefined, 'gloom');
+    by(5, 'dead1', 40, 7.4, 0, 1.1), by(5, 'dead2', 41, -7.6, 0, 1.2);
+    p.of();
+    for (const k of [-1, 1]) by(5, 'postskull', 38.4, 3.8 * k, k > 0 ? 0 : 0.5);
+    // Light: candles, and white flowers.
+    p.dyed(undefined, 'gilt');
+    for (const k of [-1, 1]) by(7, 'shrinecandles', 38.6, 5.4 * k), set(7, 'column', 39.6, 8.4 * k, 0, 1.1);
+    p.of();
+    for (const k of [-1, 1]) set(7, 'flowers', 37.8, 7 * k, 0, 1.2);
+    // Wind: things on strings.
+    for (const k of [-1, 1]) by(8, 'tree7b', 41, 8.4 * k), set(8, 'streamers', 38.2, 5.2 * k);
+    // Frost: snow under the firs that never goes.
+    p.dyed(undefined, 'ice');
+    by(10, 'fir3', 41, 8.6, 0, 0.9), by(10, 'fir3', 42.6, -8.4, 0.2, 1.1), by(10, 'fir3', 44, 11, 0.4, 0.8), set(10, 'rock3', 38.6, -6.4, 0, 1.4), set(10, 'rock1', 39, 6.4, 0.2, 1);
+    // Arcane: columns with nothing to hold up but books.
+    p.dyed(undefined, 'gilt');
+    for (const k of [-1, 1]) by(11, 'column', 39.4, 5.6 * k, 0, 0.62), set(11, 'books', 39.4, 5.6 * k, 0.1 * k, 1.4, 4.7);
+    p.of();
+    for (const k of [-1, 1]) by(11, 'tree1b', 42, 8.8 * k);
+    // The armourer's yard, and the tailor's.
+    by(3, 'rack', 37.6, -5.6), by(3, 'rack', 38.4, 5.8), set(3, 'shieldrack', 38.8, 7.8, 0, 1.4), by(3, 'barrel', 37.4, 4), by(3, 'target', 40.4, -8.6);
+    by(9, 'merchant', 39, -7.6, 0.2, 0.8), by(9, 'crates', 37.8, 5.4), by(9, 'barrel', 38.6, 7), set(9, 'streamers', 37.6, -4.6);
+    // The Concord's castle, over it all.
+    p.dyed('#e0b13c', 'gilt').put('castle', ...at(0, 69), 0, 0.8);
+    p.of(0);
+    for (const k of [-1, 1]) by(0, 'columnflag', 41.5, 9 * k, 0, 0.85), p.dyed('#e0b13c').put('towerbase', ...at(0, 56, 17 * k), 0, 0.6), p.of(0);
+    // The town: houses up the terraces, every roof its own colour.
+    let n = 0;
+    for (const [out, step, off] of [[58, 0.5, 0.25], [73, 0.42, 0.04]]) {
+      for (let h = off; h < 12; h += step) {
+        const south = Math.abs(h - 6);
+        if (Math.min(h, 12 - h) < 0.62 || south < (out > 60 ? 1.25 : 0.75)) continue;
+        const kind = (['home', 'house', 'home', 'tower', 'house', 'tavern', 'home', 'house', 'watermill'] as const)[n % 9];
+        p.dyed(roofs[(n * 3) % roofs.length]).put(kind, ...at(h + (r() - 0.5) * 0.12, out + (r() - 0.5) * 3), -h / 12 + (r() - 0.5) * 0.06, (kind === 'tower' ? 0.72 : kind === 'tavern' || kind === 'watermill' ? 0.72 : 0.8) + r() * 0.12);
+        n++;
+      }
+    }
+    // Lamps round the middle with flags strung between them, and round the edge of the lawns.
+    p.of();
+    for (let h = 0.5; h < 12; h++) {
+      p.put('postlantern', ...at(h, 15.2), -h / 12 + 0.25, 0.72).put('postlantern', ...at(h, 30.6), -h / 12 + 0.25, 0.72);
+      set(h + 0.5, 'bunting', 14.7, 0, 0, 1, 0);
+      // The lawns: a tree on each, a bench under it, and flowers.
+      p.put(['tree1a', 'tree1b', 'tree7b'][Math.floor(h) % 3], ...at(h, 24.4), r(), 0.56 + r() * 0.12);
+      set(h, 'bench', 21.4, 0, 0, 1.25), set(h, 'flowers', 27.6, 1.8, r()), set(h, 'flowers', 27.4, -2, r()), set(h, 'flowers', 18.6, 0, r(), 0.9);
+      set(h, 'bush3', 26, 3.6, r(), 0.9), set(h, 'bush1', 25.4, -3.6, r(), 0.9);
+    }
+    // Out through the arch to the training yard.
+    p.arch(0, 27.8, 0, 1.9);
+    for (const k of [-1, 1]) for (const z of [31, 36]) p.put('postlantern', 3.1 * k, z, k > 0 ? 0.5 : 0);
+    for (let k = 0; k < 20; k++) if (k !== 10) p.put('rail', (Math.sin((k / 20) * TAU) * (PLAZA.yardR + 0.9)) / GROW, (PLAZA.yard + Math.cos((k / 20) * TAU) * (PLAZA.yardR + 0.9)) / GROW, k / 20);
+    p.put('rack', 6.4, 40.4, 0.1).put('rack', -6.4, 40.4, 0.9).put('target', 11.6, 47, 0.75).put('target', -11.6, 47, 0.25).put('hay', 11.4, 50.4).put('hay', -11.4, 50.8, 0.2).put('hay', -12.4, 44, 0.1);
+    // Out in the bay, and over it.
+    p.lay('ship', 66, 71, 0.13, 10, -0.8, true).lay('ship', -71, 58, 0.8, 9, -0.8, true).lay('boat', 40, 72, 0.3, 6, -0.2, true);
+    for (const [h, out, y, s] of [[1.6, 104, 34, 1.2], [2.9, 96, 24, 0.8], [4.4, 108, 40, 1.4], [7.8, 100, 30, 1], [9.3, 106, 42, 1.5], [10.6, 98, 26, 0.9]]) p.lay('isle', ...at(h, out), r(), s, y, true);
+    L.cover = 90;
+    L.kinds = ['tree', 'tree', 'tree', 'rock'];
+    L.looks = { tree: [['tree1a', 1.1], ['tree1b', 1], ['tree1c', 0.75], ['tree7b', 0.9]], rock: [['rock1', 1.5], ['rock3', 1.7]] };
+    L.life = { dove: 18, cat: 4, gull: 6 };
   },
   // A farming village on the river that is the border: whoever holds the bridge holds the road.
   border(p) {

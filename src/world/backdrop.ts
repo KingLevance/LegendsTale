@@ -10,6 +10,7 @@ type Shape = 'hills' | 'peaks' | 'dunes' | 'firs' | 'dead' | 'city' | 'shards' |
 type Row = [Shape, number, string, number];
 const ROWS: Record<string, Row[]> = {
   border: [['peaks', 9, '#7d93c4', 0.4], ['hills', 6, '#6f97a0', 0.5], ['firs', 4.2, '#4f8060', 0.62]],
+  magacia: [['peaks', 12, '#a3b2dc', 0.4], ['isles', 11, '#b7a0c4', 0.5], ['hills', 4.5, '#8fb0a0', 0.5]],
   exam: [['peaks', 9, '#8fa3d6', 0.4], ['city', 14, '#b98c94', 0.5], ['city', 8, '#96708a', 0.62]],
   bog: [['hills', 7, '#6c7f78', 0.4], ['dead', 7, '#4c5a4a', 0.55], ['firs', 4, '#3f4f3c', 0.7]],
   dunes: [['peaks', 8, '#c08a86', 0.35], ['dunes', 6.5, '#d79a68', 0.55], ['dunes', 4, '#c4824e', 0.6]],

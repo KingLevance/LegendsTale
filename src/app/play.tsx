@@ -11,6 +11,7 @@ import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Wardrobe } from '../components/Wardrobe';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, STAFFS } from '../engine/content';
+import { MAGIC } from '../engine/schools';
 import { appearanceOf, resonanceOf, robeColorOf } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
 import { useGame } from '../store/GameProvider';
@@ -51,6 +52,9 @@ const Letterbox = memo(function Letterbox({ on }: { on: boolean }) {
 /** The least time a loading screen is up, in milliseconds (the white of the portal takes the first half second of it). */
 const COVER_LEAST = 1100;
 
+/** What pressing E by a station does. (Looked up when it's pressed, since it can change the world.) */
+const door: { visit: (s: Station) => void } = { visit: () => {} };
+
 const examMode = (): Mode => ({ kind: 'exam', seed: Math.floor(Math.random() * 1e6) });
 
 function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
@@ -60,7 +64,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   // The exam: leaving it early, being asked about.
   const [leaving, setLeaving] = useState(false);
   // (`first`: no license yet when it began.)
-  const enter = (mode: Mode) => ({ id: Date.now() + Math.random(), first: state.hero.licensed === false, runtime: new WorldRuntime(mode, state, dispatch, setPanel) });
+  const enter = (mode: Mode) => ({ id: Date.now() + Math.random(), first: state.hero.licensed === false, runtime: new WorldRuntime(mode, state, dispatch, (s) => door.visit(s)) });
   // One world at a time. If the last contract's pay slip is still waiting (the app was closed on it), it shows in Magacia.
   // (Automated browser tests can ask to begin on a battlefield instead.)
   const [world, setWorld] = useState(() => {
@@ -99,6 +103,15 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     setCover({ k: 0, note: '' });
     setHeld(w.id);
   };
+  /** Up to a station: through a school's door, one way or the other, or whatever window it has. */
+  const visit = (s: Station) => {
+    if (s.id === 'school') go({ kind: 'school', school: s.school! });
+    else if (s.id === 'leave') go({ kind: 'hub', from: s.school });
+    else setPanel(s);
+  };
+  useEffect(() => {
+    door.visit = visit;
+  });
   const loaded = (k: number, note: string) => setCover((c) => c && { k, note });
   // (Up for long enough to be read, however quick the loading was: a screen that only flickers past is worse than none.
   // A world's id is when it was asked for.)
@@ -211,7 +224,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
       <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} />
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
-      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && <HubHud state={state} hud={hud} onTalk={() => hud.near && setPanel(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} />}
+      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && <HubHud state={state} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} />}
       {wardrobe && <Wardrobe state={state} dispatch={dispatch} onClose={() => setWardrobe(false)} />}
       {notes && <NotebookPanel hero={state.hero} onClose={() => setNotes(false)} />}
       {panel?.id === 'rook' && <RookPanel hero={state.hero} onDone={() => setPanel(null)} />}
@@ -222,7 +235,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {contract && <Letterbox on={hud.intro} />}
       {cover && (
         <Animated.View pointerEvents={held !== null ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: veil }]}>
-          <LoadingScreen kicker={contract ? `Contract · ${NATIONS[contract.employer].name}` : sitting ? 'The Concord of Magacia' : 'Mage for hire'} title={contract ? contract.name : sitting ? EXAM.name : 'Magacia'} note={cover.note} progress={cover.k} tint={look.orb} />
+          <LoadingScreen kicker={contract ? `Contract · ${NATIONS[contract.employer].name}` : sitting ? 'The Concord of Magacia' : mode.kind === 'school' ? `School of ${mode.school}` : 'Mage for hire'} title={contract ? contract.name : sitting ? EXAM.name : mode.kind === 'school' ? MAGIC[mode.school].hall : 'Magacia'} note={cover.note} progress={cover.k} tint={mode.kind === 'school' ? ELEMENT_COLOR[mode.school] : look.orb} />
         </Animated.View>
       )}
       <Animated.View pointerEvents="none" style={[styles.whiteout, { opacity: whiteout }]} />

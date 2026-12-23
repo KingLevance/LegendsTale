@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID, CONTRACTS, DYES, SKIN_TONES, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SPELLS, STAFFS } from '../content';
-import { appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, rankOf, reduce, resonanceOf, robeColorOf } from '../game';
+import { scrollFor, spellLock, appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, rankOf, reduce, resonanceOf, robeColorOf } from '../game';
 import { deserialize, serialize } from '../saveFormat';
 import type { GameState } from '../types';
 
@@ -22,11 +22,45 @@ describe('game rules', () => {
     let s = newGame(1, 'Aria', 'fire');
     for (const w of Object.values(STAFFS)) s = reduce(s, { type: 'buyStaff', id: w.id });
     for (const r of Object.values(ROBES)) s = reduce(s, { type: 'buyRobe', id: r.id });
-    for (const sp of Object.values(SPELLS)) s = reduce(s, { type: 'buySpell', id: sp.id });
     expect(s.hero.gold).toBe(newGame(1, 'Aria', 'fire').hero.gold);
     expect(s.hero.staffs.length).toBe(Object.keys(STAFFS).length);
     expect(s.hero.robes.length).toBe(Object.keys(ROBES).length);
-    expect(s.hero.spells.length).toBe(Object.keys(SPELLS).length);
+  });
+
+  it('is taught spells by rank, level and gold, and scrolls ask for none of them', () => {
+    let s = newGame(1, 'Aria', 'fire');
+    expect(reduce(s, { type: 'buySpell', id: 'mend' })).toBe(s); // 60 gold, costs 150
+    s = reduce(s, { type: 'buySpell', id: 'spark' }); // (a school's first lesson is free)
+    expect(s.hero.gold).toBe(60);
+    s = { ...s, hero: { ...s.hero, gold: 9000 } };
+    expect(spellLock(s.hero, 'fireball')).toBe('Apprentice, level 2');
+    expect(reduce(s, { type: 'buySpell', id: 'fireball' })).toBe(s);
+    s = { ...s, hero: { ...s.hero, renown: 130 } };
+    expect(spellLock(s.hero, 'fireball')).toBe('level 2');
+    s = { ...s, hero: { ...s.hero, level: 2 } };
+    s = reduce(s, { type: 'buySpell', id: 'fireball' });
+    expect(s.hero.gold).toBe(9000 - SPELLS.fireball.price);
+    expect(s.hero.loadout.spells).toEqual(['firebolt', 'spark', 'fireball']);
+    const read = reduce(s, { type: 'foundScroll', id: 'gravemoon' });
+    expect(read.hero.spells).toContain('gravemoon');
+    expect(read.hero.loadout.spells).toContain('gravemoon');
+    expect(read.hero.gold).toBe(s.hero.gold);
+    expect(reduce(read, { type: 'foundScroll', id: 'gravemoon' })).toBe(read);
+    // One still lying there when it's won is theirs as well, and the pay slip says so.
+    const won = reduce(s, { type: 'contractFinished', result: { contract: 'border', victory: true, kills: 1, loot: 0, scroll: 'frostnova' } });
+    expect(won.hero.spells).toContain('frostnova');
+    expect(won.lastPayout!.scroll).toBe('frostnova');
+  });
+
+  it('puts a scroll on some contracts: one you don’t know, and not too grand for the job', () => {
+    const { hero } = newGame(1, 'Aria', 'fire');
+    const got = Array.from({ length: 300 }, (_, i) => scrollFor(hero, 'border', i));
+    const some = got.filter((id) => id !== null);
+    expect(some.length).toBeGreaterThan(100);
+    expect(some.length).toBeLessThan(200);
+    for (const id of some) expect(SPELLS[id].rank).toBeLessThanOrEqual(1);
+    expect(new Set(some).size).toBeGreaterThan(5);
+    expect(scrollFor({ ...hero, spells: Object.keys(SPELLS) as typeof hero.spells }, 'border', 3)).toBeNull();
   });
 
   it('dresses the mage as they like: hiding gear and dyeing the robe, hat and cape, without touching what they wear', () => {

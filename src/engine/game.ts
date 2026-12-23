@@ -1,9 +1,9 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
 import { RISING, storyOf } from './story';
-import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SCHOOLS, SPELLS, STAFFS, STIPEND, TITHE } from './content';
+import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
-import type { Action, Appearance, BattleReport, ContractDef, GameState, Hero, Payout, School } from './types';
+import type { SpellId, Action, Appearance, BattleReport, ContractDef, GameState, Hero, Payout, School } from './types';
 
 const LOG_LIMIT = 30;
 
@@ -120,6 +120,29 @@ function withLog(state: GameState, ...lines: string[]): GameState {
   return { ...state, log: [...lines.reverse(), ...state.log].slice(0, LOG_LIMIT) };
 }
 
+/** Why a teacher won't teach them this yet (gold aside), or null if they will. */
+export function spellLock(hero: Pick<Hero, 'renown' | 'level'>, id: SpellId): string | null {
+  const { rank } = SPELLS[id];
+  const need = [rankOf(hero.renown) < rank ? RANKS[rank].name : '', hero.level < SPELL_LEVEL[rank] ? `level ${SPELL_LEVEL[rank]}` : ''].filter(Boolean);
+  return need.length ? need.join(', ') : null;
+}
+
+/** A new spell known: it goes straight onto the wheel. */
+const learn = (h: Hero, id: SpellId): Hero => ({ ...h, spells: [...h.spells, id], loadout: { ...h.loadout, spells: [...h.loadout.spells.filter((s) => s), id] } });
+
+/** The scroll someone on the other side is carrying on this contract, if anyone is: a spell you don't know, and it may
+    be beyond what any teacher would show you yet. */
+export function scrollFor(hero: Hero, contract: string, seed: number): SpellId | null {
+  const c = CONTRACT_BY_ID[contract];
+  const random = rng(seed ^ 0x5c011);
+  if (!c || random() > 0.4 + 0.08 * c.tier) return null;
+  const pool = Object.values(SPELLS).filter((s) => !s.archived && !hero.spells.includes(s.id) && s.price > 0 && s.rank <= c.tier);
+  // (The better ones are rarer.)
+  const weight = pool.map((s) => 1 / (1 + s.rank));
+  let at = random() * weight.reduce((a, b) => a + b, 0);
+  return pool.find((_, i) => (at -= weight[i]) <= 0)?.id ?? null;
+}
+
 /** Spend gold on something not yet owned, if the hero's rank allows it. */
 function buy<T extends string>(state: GameState, owned: T[], def: { id: T; name: string; price: number; rank: number }, add: (hero: Hero) => Hero): GameState {
   const { hero } = state;
@@ -197,12 +220,15 @@ export function reduce(state: GameState, action: Action): GameState {
       return buy(state, hero.staffs, STAFFS[action.id], (h) => ({ ...h, staffs: [...h.staffs, action.id], loadout: { ...h.loadout, staff: action.id } }));
     case 'buyRobe':
       return buy(state, hero.robes, ROBES[action.id], (h) => ({ ...h, robes: [...h.robes, action.id], loadout: { ...h.loadout, robe: action.id } }));
-    case 'buySpell':
-      return buy(state, hero.spells, SPELLS[action.id], (h) => {
-        // A new spell goes straight onto the wheel.
-        const spells = [...h.loadout.spells.filter((s) => s), action.id];
-        return { ...h, spells: [...h.spells, action.id], loadout: { ...h.loadout, spells } };
-      });
+    case 'buySpell': {
+      const def = SPELLS[action.id];
+      if (def.archived || hero.spells.includes(def.id) || hero.gold < def.price || spellLock(hero, def.id)) return state;
+      return withLog({ ...state, hero: learn({ ...hero, gold: hero.gold - def.price }, def.id) }, `Learned ${def.name}.`);
+    }
+    case 'foundScroll':
+      // (Theirs from that moment, however the contract goes.)
+      if (hero.spells.includes(action.id)) return state;
+      return withLog({ ...state, hero: learn(hero, action.id) }, `Learned ${SPELLS[action.id].name} from a scroll.`);
     case 'equipStaff':
       return hero.staffs.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, staff: action.id } } } : state;
     case 'equipRobe':
@@ -217,9 +243,11 @@ export function reduce(state: GameState, action: Action): GameState {
     case 'contractFinished': {
       const c = CONTRACT_BY_ID[action.result.contract];
       if (!c) return state;
+      const last = action.result.scroll;
+      if (last && !hero.spells.includes(last)) state = reduce(state, { type: 'foundScroll', id: last });
       const { hero: paid, payout } = settle(state, c, action.result.victory, Math.max(0, action.result.kills), Math.max(0, action.result.loot), action.result.report);
       const told = tell(paid, c.id, action.result.victory, action.result.rival);
-      Object.assign(payout, told.note);
+      Object.assign(payout, told.note, last && { scroll: last });
       const lines = [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
       if (payout.drop) lines.push(`Found in the spoils: ${payout.drop}.`);
       if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);

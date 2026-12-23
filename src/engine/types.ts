@@ -216,6 +216,8 @@ export interface ContractResult {
   report?: BattleReport;
   /** Perrin Rook was there: you beat them, they fought beside you, or neither was settled. */
   rival?: 'beaten' | 'beside' | 'met';
+  /** A scroll that turned up: read in the fighting, or still lying there when it was won. */
+  scroll?: SpellId;
 }
 
 /** How a contract was fought: the harm you did (and the most in one blow), the harm you took, how often you fell, and
@@ -241,6 +243,8 @@ export interface Payout {
   kills: number;
   /** A piece of gear found in the spoils, if any. */
   drop: string | null;
+  /** A spell learned from a scroll that turned up in the fighting. */
+  scroll?: SpellId;
   /** What the Concord took on top of it, from whoever hired you (missing from older saves). */
   tithe?: number;
   levelsGained: number;
@@ -272,7 +276,9 @@ export interface GameState {
 export type Action =
   | { type: 'buyStaff'; id: StaffId }
   | { type: 'buyRobe'; id: RobeId }
+  /** Taught by a school's teacher, for gold; or read off a scroll found on the field, for nothing. */
   | { type: 'buySpell'; id: SpellId }
+  | { type: 'foundScroll'; id: SpellId }
   | { type: 'equipStaff'; id: StaffId }
   | { type: 'equipRobe'; id: RobeId }
   | { type: 'toggleSpell'; id: SpellId }

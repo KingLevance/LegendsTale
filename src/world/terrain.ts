@@ -23,6 +23,7 @@ export interface GroundLook {
 }
 export const GROUNDS: Record<string, GroundLook> = {
   border: { road: '#b89560', stone: '#a9a194', till: '#7a5636', furrows: true, sheet: '#4b4440', icy: false, grass: { much: 0.95, tall: 0.62, tip: '#c3e06a', reeds: true }, water: ['#6fc4c6', '#2179ad', '#e8fbff'] },
+  magacia: { road: '#dcc79e', stone: '#dccfb8', till: '#8a6a48', furrows: false, sheet: '#6a5f58', icy: false, grass: { much: 0.85, tall: 0.4, tip: '#d3e678' }, water: ['#7fd6d0', '#2183b4', '#f2fdff'] },
   exam: { road: '#d9c39a', stone: '#d8cbb4', till: '#8a6a48', furrows: false, sheet: '#6a5f58', icy: false, grass: { much: 0.6, tall: 0.45, tip: '#d9d97a' }, water: ['#6fc4c6', '#2179ad', '#e8fbff'] },
   bog: { road: '#7f7458', stone: '#77796c', till: '#4f4a36', furrows: false, sheet: '#3f4636', icy: false, grass: { much: 0.85, tall: 0.72, tip: '#a9ad5c', reeds: true }, water: ['#6f8a5c', '#25403a', '#b9c98a'] },
   dunes: { road: '#f3d9a6', stone: '#d8b084', till: '#c98f58', furrows: false, sheet: '#8a6a50', icy: false, grass: { much: 0.1, tall: 0.7, tip: '#d8cf86', reeds: true }, water: ['#6fd8c8', '#1a8f9c', '#ffffff'] },

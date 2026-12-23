@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ELEMENT_COLOR } from '../engine/content';
+import { ELEMENTS } from '../engine/schools';
 import type { Biome, UnitKind } from '../engine/types';
 import { rng } from '../engine/rng';
 import { Arena, Obstacle, PORTAL_AT } from './arena';
@@ -96,10 +98,27 @@ export const PALETTES: Record<Biome | 'city', Palette> = {
   ruins: { skyTop: '#3a3a86', horizon: '#ffb08c', fog: [50, 180], mist: { color: '#c9aec4', near: 14, far: 54 }, groundA: '#a7b08c', groundB: '#86929f', sun: '#ffb98a', sunPower: 3.6, sunAt: [100, 21], skyLight: '#8f88e2', groundLight: '#77725a', ambient: 0.96, fill: '#8f98ff', fillPower: 0.45, rim: '#4a3c66', exposure: 1.12, clouds: 0.4, grade: 4 },
 };
 
+const pale = (c: string, k: number) => '#' + new THREE.Color(c).lerp(new THREE.Color('#ffffff'), k).getHexString();
+/** Inside a school: no weather, and the light its own. */
+const indoors = (tint: string, wall: string, sun: string, o: Partial<Palette> = {}): Partial<Palette> => ({ skyTop: wall, horizon: wall, fog: [60, 200], groundA: wall, groundB: wall, sun: pale(sun, 0.55), sunPower: 2.3, sunAt: [28, 62], skyLight: pale(tint, 0.6), groundLight: pale(wall, 0.45), ambient: 1.6, fill: pale(tint, 0.5), fillPower: 0.9, rim: '#4a4048', exposure: 1, clouds: 0, grade: 0, ...o });
+const HALL_LIGHT: Record<string, Partial<Palette>> = {
+  'hall-fire': indoors('#ffb088', '#6a3428', '#ffd0a0'),
+  'hall-frost': indoors('#bfe6ff', '#5f8fb4', '#eaf7ff'),
+  'hall-storm': indoors('#b9a8ff', '#4a4270', '#e4dcff'),
+  'hall-earth': indoors('#e0d29a', '#5f5236', '#fff0c4'),
+  'hall-wind': indoors('#c4f6e2', '#5f9a8a', '#fffbe0'),
+  'hall-shadow': indoors('#b48aff', '#30224a', '#cfa8ff'),
+  'hall-light': indoors('#fff0c8', '#b89a62', '#fff4d4'),
+  'hall-arcane': indoors('#ffdf9e', '#5a3f74', '#ffe8bc'),
+};
+
 /** Each battlefield's own light and air, where it isn't just what its country usually has. */
 const PLACE_LIGHT: Record<string, Partial<Palette>> = {
   // A bright farming morning, clear enough to see the hills.
   border: { mist: { color: '#cfe4f0', near: 24, far: 66 }, groundA: '#79a952', groundB: '#9bb95e', banks: 0.3, shore: '#cdb981', bank: '#8f7448' },
+  // Magacia: a clear golden afternoon, the towers standing up out of a little haze.
+  magacia: { skyTop: '#3a82e6', horizon: '#ffe3c2', mist: { color: '#f3e0d0', near: 46, far: 108 }, groundA: '#86b552', groundB: '#a9c664', sun: '#ffdfb0', sunPower: 3.1, sunAt: [140, 50], skyLight: '#d0dcf6', groundLight: '#c3a374', ambient: 1.5, fill: '#dfe2f5', fillPower: 0.95, exposure: 1, clouds: 0.2, banks: 0.06, shore: '#ecd9a8', bank: '#b39a72' },
+  ...HALL_LIGHT,
   // The Concord's ring, late on a golden afternoon, with the city round it.
   exam: { skyTop: '#3f7fd8', horizon: '#ffdcae', mist: { color: '#f1dcc4', near: 34, far: 96 }, groundA: '#93b05c', groundB: '#b6bd6e', sun: '#ffdaa6', sunPower: 3.6, sunAt: [58, 32], skyLight: '#a8c0f0', groundLight: '#b99a6c', ambient: 0.8, fill: '#b0c4f5', fillPower: 0.34, exposure: 0.98, clouds: 0.25, banks: 0.12, shore: '#dcc794', bank: '#9a7c50' },
   // Green gloom: a low sun behind marsh fog.
@@ -432,14 +451,14 @@ export function portalMaterial(color: string, core = '#ffffff'): THREE.ShaderMat
   });
 }
 
-/** Magacia's buildings: stalls with striped tents, the guild board and its portal, the fountain, crooked houses. */
+/** What in Magacia isn't a model: the guild's board and its portal, and the fountain. */
 export interface HubPortal {
   ring: THREE.MeshPhongMaterial;
   face: THREE.ShaderMaterial;
   disc: THREE.Mesh;
 }
 
-export function buildHubProps(obstacles: Obstacle[]): { group: THREE.Group; spin: THREE.Object3D[]; portal: HubPortal | null } {
+export function buildHubProps(obstacles: Obstacle[], heightAt: (x: number, z: number) => number): { group: THREE.Group; spin: THREE.Object3D[]; portal: HubPortal | null } {
   const group = new THREE.Group();
   const spin: THREE.Object3D[] = [];
   let portal: HubPortal | null = null;
@@ -447,18 +466,11 @@ export function buildHubProps(obstacles: Obstacle[]): { group: THREE.Group; spin
   const stone = paint('#e9e2d2');
   for (const o of obstacles) {
     const g = new THREE.Group();
-    g.position.set(o.x, 0, o.z);
+    g.position.set(o.x, heightAt(o.x, o.z), o.z);
     g.rotation.y = o.rot;
     g.scale.setScalar(o.s);
     const roof = paint(o.color ?? '#d8433a');
-    if (o.kind === 'stall') {
-      g.add(part(new RoundedBoxGeometry(5, 1.1, 1.6, 3, 0.2), wood, 0, 0.55, 1.4, true));
-      for (const sx of [-2.4, 2.4]) for (const sz of [-1.6, 1.8]) g.add(part(new THREE.CylinderGeometry(0.1, 0.1, 3.4, 12), wood, sx, 1.7, sz));
-      const tent = part(new THREE.ConeGeometry(4.2, 1.8, 4), roof, 0, 4.2, 0.1, true);
-      tent.rotation.y = Math.PI / 4;
-      g.add(tent, part(new THREE.BoxGeometry(5.2, 0.5, 0.1), paint('#fff6e0'), 0, 3.3, 2.1));
-      g.add(part(new RoundedBoxGeometry(5, 3, 0.3, 3, 0.1), roof, 0, 1.6, -1.7, true));
-    } else if (o.kind === 'board') {
+    if (o.kind === 'board') {
       for (const sx of [-2.6, 2.6]) g.add(part(new THREE.CylinderGeometry(0.16, 0.16, 4.4, 12), wood, sx, 2.2, 0));
       g.add(part(new RoundedBoxGeometry(5.6, 2.8, 0.25, 3, 0.1), wood, 0, 2.6, 0, true));
       const paper = paint('#fff3d0');
@@ -475,22 +487,18 @@ export function buildHubProps(obstacles: Obstacle[]): { group: THREE.Group; spin
     } else if (o.kind === 'fountain') {
       g.add(part(new THREE.CylinderGeometry(3.6, 3.9, 0.9, 48), stone, 0, 0.45, 0, true), part(new THREE.CylinderGeometry(3.2, 3.2, 0.1, 48), glow('#6fd3ff', 0.85), 0, 0.92, 0));
       g.add(part(new THREE.CylinderGeometry(0.5, 0.8, 2.2, 24), stone, 0, 1.4, 0, true));
-      const gem = part(new THREE.OctahedronGeometry(0.9, 0), paint('#ffe27a', { emissive: '#ffc93a', emissiveIntensity: 1 }), 0, 3.6, 0);
-      gem.scale.y = 1.5;
+      g.add(part(new THREE.CylinderGeometry(1.7, 1.2, 0.35, 32), stone, 0, 2.5, 0, true), part(new THREE.CylinderGeometry(1.5, 1.5, 0.06, 32), glow('#8fe0ff', 0.85), 0, 2.68, 0));
+      const gem = part(new THREE.OctahedronGeometry(0.75, 0).scale(1, 1.7, 1), paint('#ffe27a', { emissive: '#ffc93a', emissiveIntensity: 1 }), 0, 4.6, 0);
       g.add(gem);
-      spin.push(gem);
-    } else if (o.kind === 'house' || o.kind === 'tower') {
-      const tower = o.kind === 'tower';
-      const h = tower ? 11 : 5.5;
-      const wall = paint(tower ? '#d9d2ee' : '#f6ecd6');
-      g.add(tower ? part(new THREE.CylinderGeometry(2.4, 2.9, h, 32), wall, 0, h / 2, 0, true) : part(new RoundedBoxGeometry(6.4, h, 5.4, 4, 0.35), wall, 0, h / 2, 0, true));
-      const cap = tower ? part(new THREE.ConeGeometry(3.4, 5, 32), roof, 0, h + 2.5, 0, true) : part(new THREE.ConeGeometry(5.4, 3.6, 4).rotateY(Math.PI / 4), roof, 0, h + 1.8, 0, true);
-      cap.rotation.z = tower ? 0.06 : 0;
-      g.add(cap);
-      const lit = glow('#ffe9a0');
-      const n = tower ? 3 : 2;
-      for (let i = 0; i < n; i++) g.add(part(new THREE.BoxGeometry(0.9, 1.2, 0.1), lit, tower ? 0 : (i - 0.5) * 2.6, tower ? 3 + i * 2.8 : 3.2, tower ? 2.75 - i * 0.14 : 2.72));
-      if (!tower) g.add(part(new THREE.BoxGeometry(1.3, 2.2, 0.1), wood, 0, 1.1, 2.72));
+      // Round the Concord's own, one for each of the eight schools.
+      const eight = new THREE.Group();
+      eight.position.y = 4.4;
+      ELEMENTS.forEach((e, i) => {
+        const a = (i / 8) * Math.PI * 2;
+        eight.add(part(new THREE.OctahedronGeometry(0.3, 0).scale(1, 1.6, 1), paint(ELEMENT_COLOR[e], { emissive: ELEMENT_COLOR[e], emissiveIntensity: 0.7 }), Math.sin(a) * 2.1, Math.sin(a * 2) * 0.35, Math.cos(a) * 2.1));
+      });
+      g.add(eight);
+      spin.push(gem, eight);
     } else continue;
     group.add(g);
   }

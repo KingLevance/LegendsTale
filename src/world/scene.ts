@@ -2,11 +2,15 @@
    figures, missiles and effects are moved to match the sim. */
 import { GLOW_LAYER, PostFx, isLight, lying, setGround, soften, standsUp } from './post';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STAFF_SPILL } from './staffs';
-import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SPELLS, STAFFS, UNITS } from '../engine/content';
+import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SKIN_TONES, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
-import { HUB_LANE, SEA_LEVEL } from './arena';
-import type { Arena, Crater } from './arena';
+import { HALL_R, SEA_LEVEL } from './arena';
+import { crest } from './crest';
+import { Hall } from './halls';
+import { atHour, HALLS, PLAZA } from './places';
+import type { Arena, Crater, Obstacle } from './arena';
 import { warmFx } from './fxkit';
 import { playSfx, SfxId } from '../audio/sound';
 import { Backdrop } from './backdrop';
@@ -191,6 +195,8 @@ const RIPOSTE: Partial<Record<UnitKind, string>> = { soldier: 'Block_Attack', fi
 const ROOK_LOOK = { dye: '#3a3450', tip: '#b79cff', weapon: 'spear' as const, staff: 'skypiercer' as const, blade: STAFFS.skypiercer.color, trim: STAFFS.skypiercer.trim, outfit: 'rogueHooded' as const, capeDye: '#2b2740', seed: 0.4 };
 /** Rook, hired with you: on a contract, on your side (not in the exam). */
 const besideYou = (u: Unit) => !!u.rook && u.team === 0 && (u.rook.role === 'fight' || u.brace > 1);
+/** What the camera looks past, even in town: it thins out in front of you instead. */
+const THIN = new Set<Obstacle['kind']>(['tree', 'prop', 'pillar', 'fence', 'grave', 'part']);
 const ROOK_BLOWS: Record<number, string> = { 0: '2H_Melee_Attack_Stab', 2: '2H_Melee_Attack_Spin', 3: 'Spellcast_Raise' };
 /** The opening shot's camera: how far behind the soldier it's seen through, and how far out to one side of him. */
 const INTRO_BACK = 2.5;
@@ -590,6 +596,10 @@ export class WorldScene {
   private swingTrail: SwingTrail | null = null;
   /** Magacia's portal, and the one torn open over a fight. */
   private hubPortal: HubPortal | null = null;
+  /** Magacia: the schools' crests, who's walking about; or the inside of a school. */
+  private crests: { sign: THREE.Mesh; y: number; rot: number; ring: THREE.Mesh }[] = [];
+  private folk: { body: Body; walk?: { r: number; a: number; v: number }; wait: number; lag: number }[] = [];
+  private hall: Hall | null = null;
   private skyGate: ReturnType<typeof makeSkyPortal> | null = null;
   private gateOpen = 0;
   /** Whether a sky portal is open now (each new one opens with a flash). */
@@ -664,7 +674,7 @@ export class WorldScene {
   private shotMats = new Map<string, THREE.MeshBasicMaterial>();
   private effects: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
   private pickups: THREE.Mesh[] = [];
-  private pickupMats = { gold: paint('#ffd24a', { emissive: '#c98a00', emissiveIntensity: 0.5 }), mana: glow('#6fb6ff'), health: glow('#ff6b8a') };
+  private pickupMats = { gold: paint('#ffd24a', { emissive: '#c98a00', emissiveIntensity: 0.5 }), mana: glow('#6fb6ff'), health: glow('#ff6b8a'), scroll: paint('#ffedbe', { emissive: '#ffb93a', emissiveIntensity: 0.55 }) };
   private banners: BannerView[] = [];
   private aimRing: THREE.Mesh;
   /** The lock-on marker: arrowheads closing round the foe, and a gem over its head. */
@@ -712,6 +722,7 @@ export class WorldScene {
     arrow: new THREE.BoxGeometry(0.5, 0.5, 5),
     coin: new THREE.CylinderGeometry(0.32, 0.32, 0.09, 12).rotateX(Math.PI / 2),
     mote: new THREE.OctahedronGeometry(0.34, 0),
+    scroll: mergeGeometries([new THREE.CylinderGeometry(0.3, 0.3, 1.1, 14), new THREE.CylinderGeometry(0.4, 0.4, 0.12, 14).translate(0, 0.6, 0), new THREE.CylinderGeometry(0.4, 0.4, 0.12, 14).translate(0, -0.6, 0), new THREE.CylinderGeometry(0.33, 0.33, 0.16, 14)])!.rotateZ(1.1),
     bar: new THREE.PlaneGeometry(1, 0.13),
   };
   private stoneMat = paint('#8f877b');
@@ -810,34 +821,27 @@ export class WorldScene {
       this.scene.add(this.deck.group);
     }
     if (arena.kind === 'hub') {
-      const props = buildHubProps(arena.obstacles);
-      this.spin = props.spin;
-      this.hubPortal = props.portal;
-      this.scene.add(props.group, buildObstacles(arena.obstacles, arena.heightAt, arena.biome).group);
-      if (arena.yard) {
-        // The training yard outside town: the ground it stands on, the lane out to it, and its sanded floor.
-        const y = arena.yard;
-        const flat = (geo: THREE.BufferGeometry, color: string, x: number, h: number, z: number, rot = 0) => {
-          const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness: 1 }));
-          m.position.set(x, h, z);
-          m.rotation.y = rot;
-          m.receiveShadow = true;
-          this.scene.add(m);
-        };
-        flat(new THREE.CircleGeometry(y.r + 9, 48), pal.groundB, y.x, 0.005, y.z);
-        const L = Math.hypot(y.x, y.z);
-        flat(new THREE.PlaneGeometry(HUB_LANE * 2, L - arena.halfX + 6), pal.groundA, (y.x / L) * (L + arena.halfX - 6) * 0.5, 0.015, (y.z / L) * (L + arena.halfX - 6) * 0.5, Math.atan2(y.x, y.z));
-        flat(new THREE.CircleGeometry(y.r + 0.7, 64), '#d8bf8c', y.x, 0.03, y.z);
+      if (arena.school) this.scene.add((this.hall = new Hall(arena.school)).group);
+      else {
+        const props = buildHubProps(arena.obstacles, arena.heightAt);
+        this.spin = props.spin;
+        this.hubPortal = props.portal;
+        this.scene.add(props.group);
+        this.raiseCrests(arena);
       }
+      this.gatherFolk(arena);
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {
-        const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : { dye: s.color, tip: '#ffe27a', seed: i * 0.37 }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
-        body.root.position.set(s.x * 1.08, 0, s.z * 1.08);
+        if (s.id === 'school' || s.id === 'leave') return;
+        const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : { dye: s.color, tip: s.school ? ELEMENT_COLOR[s.school] : '#ffe27a', seed: i * 0.37, headwear: s.school === 'earth' ? 'straw' : undefined, hat: s.school !== 'light' && s.school !== 'storm' }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
+        body.root.position.set(s.x * 1.08, arena.heightAt(s.x * 1.08, s.z * 1.08) + (s.id === 'teacher' ? 0.1 : 0), s.z * 1.08);
         body.root.rotation.y = Math.atan2(-s.x, -s.z);
         this.keepers.push({ body, station: s.id, cheer: 0 });
         this.scene.add(body.root);
       });
-    } else {
+    }
+    if (arena.school) this.scene.add((this.life = new Life(arena, this.particles)).group);
+    if (arena.grid) {
       if (sim.battle?.exam) this.seatExam(sim);
       this.scenery = new Scenery(arena, look.teams);
       // (What it has no model for, or all of it if the models never came, is drawn as simple shapes.)
@@ -1023,6 +1027,81 @@ export class WorldScene {
     return { root: rig.root, ch: null, rig, flash: [rig.tint] };
   }
 
+  /** Each school's crest over its roof, and a ring of its light before the door. */
+  private raiseCrests(arena: Arena) {
+    for (const s of arena.stations) {
+      if (!s.school) continue;
+      const color = ELEMENT_COLOR[s.school];
+      const sign = part(crest(s.school), paint(color, { emissive: color, emissiveIntensity: 0.6 }));
+      const k = (PLAZA.door + 1.6) / PLAZA.door;
+      const y = arena.heightAt(s.x, s.z) + 7.7;
+      sign.position.set(s.x * k, y, s.z * k);
+      sign.scale.setScalar(2.1);
+      const ring = part(new THREE.RingGeometry(1.9, 2.25, 48).rotateX(-Math.PI / 2), glow(color, 0.8));
+      ring.position.set(s.x, arena.heightAt(s.x, s.z) + 0.06, s.z);
+      this.crests.push({ sign, y, rot: s.rot, ring });
+      this.scene.add(sign, ring);
+    }
+  }
+
+  /** Who else is about: people walking round the plaza and stopping to talk, or a school's students. */
+  private gatherFolk(arena: Arena) {
+    const add = (color: string, x: number, z: number, yaw: number, walk?: { r: number; a: number; v: number }) => {
+      const n = this.folk.length;
+      const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color }, () => wizardRig(this.geo, color, '#ffe27a'));
+      body.root.position.set(x, arena.heightAt(x, z), z);
+      body.root.rotation.y = yaw;
+      // (Their hats and capes go without shadows of their own: it can't be told, and there are a good many of them.)
+      body.root.traverse((o) => void (o.castShadow &&= !!(o as THREE.SkinnedMesh).isSkinnedMesh));
+      this.folk.push({ body, walk, wait: 0, lag: 0 });
+      this.scene.add(body.root);
+    };
+    if (arena.school) {
+      const dye = HALLS.find((q) => q.school === arena.school)!.dye;
+      for (const [x, z] of [[-7.6, 3.4], [7.6, 1.8], [7.5, -3]]) add(dye, x, z, Math.atan2(-x, -8 - z));
+      return;
+    }
+    const dyes = HALLS.map((q) => q.dye);
+    for (let i = 0; i < 6; i++) add(dyes[(i * 3) % dyes.length], 0, 0, 0, { r: i % 2 ? 32.3 : 33.7, a: i * 1.05 + 0.4, v: (i % 2 ? 1 : -1) * (1.25 + (i % 3) * 0.2) });
+    // Three pairs who've stopped to talk, out on the lawns.
+    for (const [h, out] of [[1.5, 19.2], [6.62, 20], [9.5, 19.4]]) {
+      const [x, z] = atHour(h, out);
+      const [x2, z2] = atHour(h, out, 1.5);
+      add(dyes[Math.floor(h * 2) % dyes.length], x, z, Math.atan2(x2 - x, z2 - z));
+      add(dyes[Math.floor(h * 2 + 3) % dyes.length], x2, z2, Math.atan2(x - x2, z - z2));
+    }
+  }
+
+  private stepFolk(sim: Sim, dt: number) {
+    const p = sim.player;
+    for (const [i, f] of this.folk.entries()) {
+      const ch = f.body.ch;
+      const at = f.body.root.position;
+      const far = Math.hypot(at.x - p.x, at.z - p.z);
+      f.body.root.visible = far < 48;
+      let pace = 0;
+      if (f.walk) {
+        const w = f.walk;
+        // (They stop to let you by, and now and then to look at something.)
+        if (far > 2.2 && f.wait <= 0) {
+          pace = Math.abs(w.v);
+          w.a += (w.v * dt) / w.r;
+          if (Math.random() < dt * 0.03) f.wait = 2 + Math.random() * 4;
+        } else f.wait -= dt;
+        at.set(Math.sin(w.a) * w.r, 0, Math.cos(w.a) * w.r);
+        at.y = sim.arena.heightAt(at.x, at.z);
+        f.body.root.rotation.y = w.a + (Math.PI / 2) * Math.sign(w.v);
+      } else if (ch && !ch.busy() && Math.random() < dt * 0.12) ch.gesture(i % 3 === 0 ? 'Cheer' : 'Interact', 1.4);
+      if (!ch || far >= 48) continue;
+      // (Those far off move a little less smoothly.)
+      f.lag += dt;
+      if (far > 26 && (this.frameNo + i) % 3) continue;
+      ch.locomote(pace, false);
+      ch.update(f.lag);
+      f.lag = 0;
+    }
+  }
+
   /** The exam's examiner, and the few mages who've come to watch from between the columns. */
   private seatExam(sim: Sim) {
     const { arena } = sim;
@@ -1048,8 +1127,9 @@ export class WorldScene {
     const b = new THREE.Color(pal.groundB);
     const c = new THREE.Color();
     let geo: THREE.BufferGeometry;
-    if (arena.round) {
-      // The plaza: rings of pale stone, with a darker rim where the houses stand.
+    if (arena.school) return new THREE.Group(); // (its floor is its own)
+    if (!arena.grid) {
+      // Somewhere with no ground of its own: rings of pale stone, with a darker rim where the houses stand.
       geo = new THREE.CircleGeometry(arena.halfX + 14, 64, 0, Math.PI * 2);
       geo.rotateX(-Math.PI / 2);
       const pos = geo.attributes.position;
@@ -1135,27 +1215,19 @@ export class WorldScene {
       this.land = { geo, base: colors.slice(), burn: new Float32Array(count), burnt: bank.clone().multiplyScalar(0.42), earth: pal.bank ?? BANK[biome] };
       geo.setAttribute('burn', new THREE.BufferAttribute(this.land.burn, 1));
     }
-    const look = arena.kind === 'battle' ? GROUNDS[arena.contract ?? ''] : undefined;
+    const look = arena.grid ? GROUNDS[arena.contract ?? ''] : undefined;
     if (look) this.map = new GroundMap(arena);
     const ground = new THREE.Mesh(geo, look ? groundPaint(arena, this.map!, look) : paint('#ffffff', { vertexColors: true }));
     ground.receiveShadow = true;
     const group = new THREE.Group();
     group.add(ground);
-    if (!arena.round) {
+    if (arena.grid) {
       // The sea, out to the horizon.
       const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), look ? waterPaint(arena, this.map!, look, this.seaClock) : new THREE.MeshPhongMaterial({ color: SEA[arena.biome as Biome], specular: '#ffffff', shininess: 120, transparent: true, opacity: 0.86 }));
       water.position.y = SEA_LEVEL;
       water.receiveShadow = true;
       this.water = water;
       group.add(water);
-    }
-    if (arena.round) {
-      // Coloured rings set into the plaza floor.
-      [8, 15.5, 23].forEach((r, i) => {
-        const ring = part(new THREE.RingGeometry(r, r + 0.7, 64).rotateX(-Math.PI / 2), paint(['#e9c46a', '#c79bff', '#7ec8ff'][i]), 0, 0.02, 0);
-        ring.receiveShadow = true;
-        group.add(ring);
-      });
     }
     return group;
   }
@@ -1693,7 +1765,13 @@ export class WorldScene {
     if (!cut && this.inCut) this.endCut();
     this.inCut = !!cut;
 
-    for (const o of this.spin) o.rotation.z += dt * 0.8;
+    for (const o of this.spin) o.rotation.y += dt * 0.6;
+    for (const [i, c] of this.crests.entries()) {
+      c.sign.rotation.y = c.rot + Math.sin(this.clock * 0.8 + i) * 0.55;
+      c.sign.position.y = c.y + Math.sin(this.clock * 1.2 + i) * 0.25;
+      c.ring.scale.setScalar(1 + 0.04 * Math.sin(this.clock * 2.4 + i));
+    }
+    this.stepFolk(sim, dt);
     const exam = sim.battle?.exam;
     for (const [i, k] of this.keepers.entries()) {
       if (exam && k.body.ch) {
@@ -2039,9 +2117,10 @@ export class WorldScene {
     });
     for (let i = shown; i < this.shotProps.length; i++) this.shotProps[i].on = false;
     const cutGlows = this.stage.update(sim, cam, this.bolts, this.particles, dt, this.clock, this.shotProps);
+    this.hall?.update(dt, this.clock, this.particles, this.bolts);
     this.bolts.end();
     // (In a special move, whatever stands between the camera and what it's looking at steps aside.)
-    if (sim.battle) this.life?.update(dt, this.clock, sim, cam.position, this.size[1] / (2 * Math.tan((cam.fov * Math.PI) / 360)), this.stage.darkness().k);
+    this.life?.update(dt, this.clock, sim, cam.position, this.size[1] / (2 * Math.tan((cam.fov * Math.PI) / 360)), this.stage.darkness().k);
     const dug = sim.arena.dug;
     if (dug?.length) {
       for (const d of dug) this.redig(sim.arena, d);
@@ -2077,6 +2156,7 @@ export class WorldScene {
     const trI = p.travel;
     if (trI?.kind === 'drop' && trI.intro !== undefined && trI.intro < INTRO_TIME && trI.intro > LOOK_UP - 0.15 && sim.witness !== null)
       glows.push({ x: this.introPair.x, y: sim.arena.heightAt(this.introPair.x, this.introPair.z) + 5, z: this.introPair.z, color: '#b48cff', power: 26 * smooth01((trI.intro - (LOOK_UP - 0.15)) / 0.3), reach: 13 });
+    if (this.hall) glows.push(this.hall.glow);
     glows.push(...cutGlows);
     const night = this.stage.darkness();
     this.light.dim(night.k, night.tint);
@@ -2108,9 +2188,11 @@ export class WorldScene {
       const k = sim.pickups[i];
       mesh.visible = !!k && !apart && (k.life > 4 || Math.sin(this.clock * 14) > 0); // blink before vanishing
       if (!k) return;
-      mesh.geometry = k.kind === 'gold' ? this.fx.coin : this.fx.mote;
+      mesh.geometry = k.kind === 'gold' ? this.fx.coin : k.kind === 'scroll' ? this.fx.scroll : this.fx.mote;
       mesh.material = this.pickupMats[k.kind];
-      mesh.position.set(k.x, k.y + 0.7 + Math.sin(this.clock * 3 + k.id) * 0.15, k.z);
+      mesh.position.set(k.x, k.y + (k.kind === 'scroll' ? 1.3 : 0.7) + Math.sin(this.clock * 3 + k.id) * 0.15, k.z);
+      // (A scroll's light can be seen from right across the field.)
+      if (k.kind === 'scroll') for (let n = Math.floor(dt * 70 + Math.random()); n > 0; n--) this.particles.emit({ x: k.x + (Math.random() - 0.5) * 0.7, y: k.y + 0.2 + Math.random() * Math.random() * 7, z: k.z + (Math.random() - 0.5) * 0.7, vy: 3, life: 0.9, size: 0.5, color: '#fff3c4', fadeTo: '#ff9d2e', gravity: -1 });
       mesh.rotation.y = this.clock * 3 + k.id;
     });
 
@@ -2855,8 +2937,15 @@ export class WorldScene {
     if (sim.battle) return max;
     const p = sim.player;
     let best = max;
+    if (sim.arena.school) {
+      // (Indoors: never through the wall.)
+      const R = HALL_R - 1.5;
+      const m = p.x * dx + p.z * dz;
+      const q = dx * dx + dz * dz || 1;
+      return Math.max(2.4, Math.min(max, (-m + Math.sqrt(Math.max(0, m * m - q * (p.x * p.x + p.z * p.z - R * R)))) / q));
+    }
     for (const o of sim.arena.obstacles) {
-      if (o.h < 2.5 || o.broken) continue; // low cover (or what's been knocked down) doesn't block the view
+      if (o.h < 2.5 || o.broken || THIN.has(o.kind)) continue; // low cover (or what's been knocked down) doesn't block the view
       const ox = o.x - p.x;
       const oz = o.z - p.z;
       const r = (o.kind === 'tree' ? 1.5 * o.s : o.r) + 0.7;
