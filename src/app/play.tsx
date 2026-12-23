@@ -6,7 +6,7 @@ import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react
 import { loadSoundSettings, playSfx, preloadSfx, setMusic } from '../audio/sound';
 import { BattleHud, ExamHud, HubHud } from '../components/Hud';
 import { MoveBanner } from '../components/MoveBanner';
-import { LicensePanel, NotebookPanel, PayoutPanel, RookPanel, SkipPanel, StationPanel } from '../components/Panels';
+import { LicensePanel, NotebookPanel, PapersPanel, PayoutPanel, RookPanel, SkipPanel, StationPanel } from '../components/Panels';
 import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Wardrobe } from '../components/Wardrobe';
@@ -169,11 +169,12 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   useEffect(() => {
     if (payout) playSfx(payout.victory ? 'victory' : 'defeat');
   }, [payout]);
+  const reading = !!hud.siege?.reading;
   useEffect(() => {
-    if (panel || wardrobe || notes) playSfx('open');
-  }, [panel, wardrobe, notes]);
+    if (panel || wardrobe || notes || reading) playSfx('open');
+  }, [panel, wardrobe, notes, reading]);
   useEffect(() => runtime.setState(state), [runtime, state]);
-  useEffect(() => runtime.setPaused(!!panel || wardrobe || notes || leaving || held !== null || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, notes, leaving, held, payout, mode.kind]);
+  useEffect(() => runtime.setPaused(!!panel || wardrobe || notes || leaving || reading || held !== null || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, notes, leaving, reading, held, payout, mode.kind]);
   useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);
   // (For the stall log: what the interface has just done.)
   const cutting = !!hud.cut;
@@ -231,6 +232,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {panel && panel.id !== 'rook' && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} />}
       {leaving && !passed && <SkipPanel first={world.first} onStay={() => setLeaving(false)} onLeave={leaveExam} />}
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
+      {hud.siege?.reading && !hud.over && <PapersPanel hero={state.hero} onDone={() => runtime.putAway()} />}
       {payout && <PayoutPanel payout={payout} onDone={home} />}
       {contract && <Letterbox on={hud.intro} />}
       {cover && (

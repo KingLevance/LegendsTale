@@ -139,8 +139,8 @@ const NEUTRAL = new THREE.Color('#f2f2f2');
 
 /** Which shelf a figure is put away on: its kind and side (and one of its own for a knight of light). */
 /** Whose colours it wears (on your strings or not). */
-const sideOf = (u: Unit): Team => (u.strung ? 1 : u.team);
-const shelfOf = (u: Unit) => `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.rook ? ':rook' : ''}`;
+const sideOf = (u: Unit): Team => (u.strung ? 1 : u.side ?? u.team);
+const shelfOf = (u: Unit) => `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.rook?.arb ? ':arbiter' : u.rook ? ':rook' : ''}`;
 
 const CHARACTER_OF: Record<UnitKind, CharacterKind> = {
   soldier: 'knight',
@@ -193,6 +193,9 @@ const RIPOSTE: Partial<Record<UnitKind, string>> = { soldier: 'Block_Attack', fi
 /** Perrin Rook (see rook.ts): a worn dark coat, the hood up, a storm spear; and the clip for each blow (a thrust, the wide
     sweep, the spear raised to call the storm down). */
 const ROOK_LOOK = { dye: '#3a3450', tip: '#b79cff', weapon: 'spear' as const, staff: 'skypiercer' as const, blade: STAFFS.skypiercer.color, trim: STAFFS.skypiercer.trim, outfit: 'rogueHooded' as const, capeDye: '#2b2740', seed: 0.4 };
+/** Arbiter Selwyn (see arbiter.ts): the Concord's white and gold, and an archmage's staff. */
+const ARBITER_LOOK = { dye: '#f1e8d6', tip: '#ffd36a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: STAFFS.archstaff.color, trim: STAFFS.archstaff.trim, capeDye: '#c9962f', hatDye: '#f1e8d6', seed: 0.7 };
+const ARBITER_BLOWS: Record<number, string> = { 3: 'Spellcast_Raise', 4: 'Spellcast_Shoot' };
 /** Rook, hired with you: on a contract, on your side (not in the exam). */
 const besideYou = (u: Unit) => !!u.rook && u.team === 0 && (u.rook.role === 'fight' || u.brace > 1);
 /** What the camera looks past, even in town: it thins out in front of you instead. */
@@ -674,7 +677,7 @@ export class WorldScene {
   private shotMats = new Map<string, THREE.MeshBasicMaterial>();
   private effects: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
   private pickups: THREE.Mesh[] = [];
-  private pickupMats = { gold: paint('#ffd24a', { emissive: '#c98a00', emissiveIntensity: 0.5 }), mana: glow('#6fb6ff'), health: glow('#ff6b8a'), scroll: paint('#ffedbe', { emissive: '#ffb93a', emissiveIntensity: 0.55 }) };
+  private pickupMats = { bag: paint('#fff0c4', { emissive: '#ffb93a', emissiveIntensity: 0.7 }), gold: paint('#ffd24a', { emissive: '#c98a00', emissiveIntensity: 0.5 }), mana: glow('#6fb6ff'), health: glow('#ff6b8a'), scroll: paint('#ffedbe', { emissive: '#ffb93a', emissiveIntensity: 0.55 }) };
   private banners: BannerView[] = [];
   private aimRing: THREE.Mesh;
   /** The lock-on marker: arrowheads closing round the foe, and a gem over its head. */
@@ -1283,7 +1286,7 @@ export class WorldScene {
         // (Bare earth right over the thrown-up lip, its edge ragged, so the hole stands out from the grass round it.)
         const moved = Math.min(1, Math.abs(h0[n] - grid.h[n]) / 0.15);
         const ragged = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
-        const burn = (land.burn[n] = Math.max(land.burn[n], moved * (1 - smooth01((k - 1.1 - 0.12 * (ragged - Math.floor(ragged))) / 0.3))));
+        const burn = (land.burn[n] = d.mend ? land.burn[n] * Math.min(1, moved * 2) : Math.max(land.burn[n], moved * (1 - smooth01((k - 1.1 - 0.12 * (ragged - Math.floor(ragged))) / 0.3))));
         const shade = 0.94 * burn;
         C[n * 3] = land.base[n * 3] * (1 - shade) + land.burnt.r * shade;
         C[n * 3 + 1] = land.base[n * 3 + 1] * (1 - shade) + land.burnt.g * shade;
@@ -1329,6 +1332,7 @@ export class WorldScene {
     pos.needsUpdate = col.needsUpdate = nor.needsUpdate = true;
     if (land.geo.attributes.burn) land.geo.attributes.burn.needsUpdate = true;
     this.map?.survey(d.x, d.z, reach);
+    if (d.mend) return; // (filling in: nothing new's been blown up)
     this.grass?.dig(d.x, d.z, reach);
     this.scenery?.dig(d.x, d.z, d.r);
     // What grew there, and the stones that lay there, are gone.
@@ -1372,13 +1376,15 @@ export class WorldScene {
     this.mid.clear();
     let i = 0;
     const q = QUALITY[this.quality];
+    // (A ring of people standing still and looking at you costs little else, and they ought to have faces.)
+    const stamps = q.stamps * (sim.battle?.siege?.turned ? 2 : 1);
     // (The few nearest move every frame; the rest of the whole figures, every other one.)
     this.nearest.clear();
     for (; i < near.length && i < q.full && near[i][0] < FULL_RANGE; i++) {
       this.full.add(near[i][1]);
       if (i < q.near) this.nearest.add(near[i][1]);
     }
-    for (let n = 0; i < near.length && n < q.stamps; i++, n++) this.mid.add(near[i][1]);
+    for (let n = 0; i < near.length && n < stamps; i++, n++) this.mid.add(near[i][1]);
     if (sim.lock !== null) {
       this.full.add(sim.lock);
       this.nearest.add(sim.lock);
@@ -1417,7 +1423,7 @@ export class WorldScene {
       return v;
     }
     this.built++;
-    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, !!u.rook);
+    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.rook ? (u.rook.arb ? ARBITER_LOOK : ROOK_LOOK) : undefined);
     this.scene.add(v.body.root);
     this.units.set(u.uid, v);
     return v;
@@ -1430,10 +1436,10 @@ export class WorldScene {
     return rosterModel(monster ? c?.id : side === 0 ? c?.employer : c?.enemy, CHARACTER_OF[kind]);
   }
 
-  private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook = false): UnitView {
+  private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: typeof ROOK_LOOK | typeof ARBITER_LOOK): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = rook ? this.makeBody('mage', ROOK_LOOK, () => soldierRig(this.geo, kind, ROOK_LOOK.dye, seed)) : this.makeBody(CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: sworn && modelNow('paladin') ? 'paladin' : this.modelOf(kind, side) }, () =>
+    const body = rook ? this.makeBody('mage', rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: sworn && modelNow('paladin') ? 'paladin' : this.modelOf(kind, side) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
@@ -1946,7 +1952,7 @@ export class WorldScene {
       const pose = striking ? POSE.strike : u.moving ? (Math.floor(this.clock * 3.2 + u.uid * 0.37) % 2 ? POSE.strideA : POSE.strideB) : POSE.stand;
       const y = u.y + (u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) * 0.1 * s : 0);
       crowd.blob(at.x, u.y, at.z, 1.25 * s, sim.arena.slopeAt?.(at.x, at.z, this.slope));
-      if (!this.mid.has(u.uid) || !crowd.stamp(u.def.kind, sideOf(u), pose, at.x, y, at.z, u.yaw, 0, s)) crowd.pawn(u.team, at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
+      if (!this.mid.has(u.uid) || !crowd.stamp(u.def.kind, sideOf(u), pose, at.x, y, at.z, u.yaw, 0, s)) crowd.pawn(sideOf(u), at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
     }
     crowd.end();
     for (const [uid, v] of this.units) if (!seen.has(uid)) this.shelve(uid, v);
@@ -2188,11 +2194,13 @@ export class WorldScene {
       const k = sim.pickups[i];
       mesh.visible = !!k && !apart && (k.life > 4 || Math.sin(this.clock * 14) > 0); // blink before vanishing
       if (!k) return;
-      mesh.geometry = k.kind === 'gold' ? this.fx.coin : k.kind === 'scroll' ? this.fx.scroll : this.fx.mote;
+      mesh.geometry = k.kind === 'gold' ? this.fx.coin : k.kind === 'scroll' || k.kind === 'bag' ? this.fx.scroll : this.fx.mote;
       mesh.material = this.pickupMats[k.kind];
-      mesh.position.set(k.x, k.y + (k.kind === 'scroll' ? 1.3 : 0.7) + Math.sin(this.clock * 3 + k.id) * 0.15, k.z);
+      mesh.position.set(k.x, k.y + (k.kind === 'scroll' || k.kind === 'bag' ? 1.3 : 0.7) + Math.sin(this.clock * 3 + k.id) * 0.15, k.z);
       // (A scroll's light can be seen from right across the field.)
       if (k.kind === 'scroll') for (let n = Math.floor(dt * 70 + Math.random()); n > 0; n--) this.particles.emit({ x: k.x + (Math.random() - 0.5) * 0.7, y: k.y + 0.2 + Math.random() * Math.random() * 7, z: k.z + (Math.random() - 0.5) * 0.7, vy: 3, life: 0.9, size: 0.5, color: '#fff3c4', fadeTo: '#ff9d2e', gravity: -1 });
+      // (And the courier's bag from further yet: it's what you're there for.)
+      if (k.kind === 'bag') for (let n = Math.floor(dt * 150 + Math.random()); n > 0; n--) this.particles.emit({ x: k.x + (Math.random() - 0.5) * 1.1, y: k.y + 0.2 + Math.random() * 22, z: k.z + (Math.random() - 0.5) * 1.1, vy: 5, life: 1, size: 0.8, color: '#fff3c4', fadeTo: '#ffb02e', gravity: -1 });
       mesh.rotation.y = this.clock * 3 + k.id;
     });
 
@@ -2733,7 +2741,8 @@ export class WorldScene {
         if (u.swing === 1) clip = SECOND[kind] ?? clip;
         else if (u.swing === 2) clip = HEAVY[kind] ?? clip;
         else if (u.swing === 3) clip = RIPOSTE[kind] ?? clip;
-        if (u.rook) clip = ROOK_BLOWS[u.swing] ?? ROOK_BLOWS[0];
+        if (u.rook?.arb) clip = ARBITER_BLOWS[u.swing] ?? ARBITER_BLOWS[3];
+        else if (u.rook) clip = ROOK_BLOWS[u.swing] ?? ROOK_BLOWS[0];
         // Feet planted (or the whole of him in it, for a heavy one), the body goes into the blow; stepping in, just the
         // arms. The blade meets its mark as the blow lands, and then carries on through at the clip's own pace.
         ch.strike(clip, windup, HIT_AT[clip] ?? a.hit, a.whole || u.swing === 2 || !u.moving);
@@ -2837,8 +2846,8 @@ export class WorldScene {
       else if (u.slow > 0) m.emissive.set('#3aa8ff');
       else if (u.burn > 0) m.emissive.set('#ff5a10');
       else if (u.strung) m.emissive.set('#ff5d8f');
-      else if (u.rook) m.emissive.set('#7a4cff');
-      else m.emissive.copy(this.teamHue[u.team]); // (a wash of its side's colour: blue for yours, red for theirs)
+      else if (u.rook) m.emissive.set(u.rook.arb ? '#ffb84a' : '#7a4cff');
+      else m.emissive.copy(this.teamHue[u.side ?? u.team]); // (a wash of its side's colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
       m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;
     }

@@ -8,7 +8,7 @@
    something of their own, and can be hurt, but only to one knee.
 
    The sim runs it (`stepRival`) and the screen shows what `rivalView` says. */
-import { AGAIN, FELL, KNEE, PRACTISED, RISING, type RivalCall } from '../engine/story';
+import { AGAIN, FELL, GATE, KNEE, PRACTISED, RISING, SIEGE, type Meeting, type RivalCall, type Said, type Voice } from '../engine/story';
 import { reading, SPEAKER } from './exam';
 import { ARRIVE, type RookMove } from './rook';
 import type { Sim, Unit } from './sim';
@@ -23,7 +23,9 @@ export interface Rival {
   clock: number;
   line: string | null;
   lineLeft: number;
-  queue: string[];
+  /** Whose line it is (Perrin's, unless it says). */
+  voice: Voice;
+  queue: Said[];
   hint: string;
   hintLeft: number;
   /** For the pay slip. */
@@ -67,9 +69,9 @@ const APART = 34;
 /** The armies keep this far from the two of you. */
 const ROOM = 11.5;
 
-export const makeRival = (call: RivalCall): Rival => ({ call, rook: null, stage: 'wait', t: 0, clock: 0, line: null, lineLeft: 0, queue: [], hint: '', hintLeft: 0, outcome: undefined, wave: 1, surge: 0, away: true, knee: 0, said: 0 });
+export const makeRival = (call: RivalCall): Rival => ({ call, rook: null, stage: 'wait', t: 0, clock: 0, line: null, lineLeft: 0, voice: 'rook', queue: [], hint: '', hintLeft: 0, outcome: undefined, wave: 1, surge: 0, away: true, knee: 0, said: 0 });
 
-function say(r: Rival, lines: string[]) {
+export function say(r: Rival, lines: Said[]) {
   r.queue = [...lines];
   r.line = null;
   r.lineLeft = 0;
@@ -85,6 +87,8 @@ export function warnRival(r: Rival, move: RookMove) {
   r.hint = 'Perrin’s gone. Get out of the ring!';
   r.hintLeft = 3;
 }
+/** (The siege has a script of its own: see siege.ts.) */
+const meeting = (call: RivalCall): Pick<Meeting, 'hello' | 'yield' | 'waves'> => (call.contract === GATE ? { hello: SIEGE.hello as string[] } : RISING[call.contract]);
 function to(r: Rival, stage: Rival['stage']) {
   r.stage = stage;
   r.t = 0;
@@ -92,7 +96,7 @@ function to(r: Rival, stage: Rival['stage']) {
 
 export function stepRival(r: Rival, sim: Sim, dt: number, kit: RivalKit) {
   const { call } = r;
-  const meet = RISING[call.contract];
+  const meet = meeting(call);
   const p = sim.player;
   const here = p.down === 0 && !p.travel;
   const b = sim.battle!;
@@ -102,7 +106,8 @@ export function stepRival(r: Rival, sim: Sim, dt: number, kit: RivalKit) {
   if (r.line && (r.lineLeft -= dt) <= 0) r.line = null;
   // (Not to nobody: it waits till you've landed. Going down, you still hear them.)
   if (!r.line && r.queue.length && (here || (r.clock > 0 && p.down > 0))) {
-    r.line = r.queue.shift()!;
+    const next = r.queue.shift()!;
+    [r.voice, r.line] = typeof next === 'string' ? ['rook', next] : next;
     r.lineLeft = reading(r.line);
   }
   if (call.side === 'ally') {
@@ -186,7 +191,7 @@ export function stepRival(r: Rival, sim: Sim, dt: number, kit: RivalKit) {
 
 function beside(r: Rival, sim: Sim, dt: number, kit: RivalKit, here: boolean) {
   const { call } = r;
-  const meet = RISING[call.contract];
+  const meet = meeting(call);
   const p = sim.player;
   const b = sim.battle!;
   if (!r.rook) {
@@ -248,11 +253,12 @@ export interface RivalView {
   color: string;
   text: string | null;
   hint: string | null;
-  /** Their health (0 to 1) while it's a duel. */
+  /** Whoever you're up against: their health (0 to 1) while it's a duel, and their name. */
   foe: number | null;
+  name: string;
 }
-export function rivalView(r: Rival): RivalView | null {
-  const foe = r.call.side === 'foe' && r.rook && (r.stage === 'here' || r.stage === 'arrive') ? Math.max(0, Math.round((r.rook.hp / r.rook.maxHp) * 100) / 100) : null;
+export function rivalView(r: Rival, boss?: Unit | null): RivalView | null {
+  const foe = boss ? Math.max(0, Math.round((boss.hp / boss.maxHp) * 100) / 100) : r.call.side === 'foe' && r.rook && (r.stage === 'here' || r.stage === 'arrive') ? Math.max(0, Math.round((r.rook.hp / r.rook.maxHp) * 100) / 100) : null;
   if (!r.line && foe === null && r.hintLeft <= 0) return null;
-  return { who: SPEAKER.rook.name, color: SPEAKER.rook.color, text: r.line, hint: r.hintLeft > 0 ? r.hint : null, foe };
+  return { who: SPEAKER[r.voice].name, color: SPEAKER[r.voice].color, text: r.line, hint: r.hintLeft > 0 ? r.hint : null, foe, name: SPEAKER[boss ? 'arbiter' : 'rook'].name };
 }

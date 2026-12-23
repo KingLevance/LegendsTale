@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID, CONTRACTS, DYES, SKIN_TONES, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SPELLS, STAFFS } from '../content';
 import { scrollFor, spellLock, appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, rankOf, reduce, resonanceOf, robeColorOf } from '../game';
+import { CLUES, gateReady } from '../story';
 import { deserialize, serialize } from '../saveFormat';
 import type { GameState } from '../types';
 
@@ -148,7 +149,8 @@ describe('game rules', () => {
 
   (OPEN_CONTRACTS ? it : it.skip)('while contracts are open, a newly licensed mage can take any of them', () => {
     const s = licensed(newGame(1, 'Aria', 'fire'));
-    expect(CONTRACTS.every((c) => contractLock(s.hero, c) === null)).toBe(true);
+    // (All but the Sundering, which isn't posted until the story's got to it: see siege.test.ts.)
+    expect(CONTRACTS.filter((c) => contractLock(s.hero, c)).map((c) => c.id)).toEqual(['sundering']);
   });
 
   (OPEN_CONTRACTS ? it.skip : it)('opens harder contracts through rank and earlier wins', () => {
@@ -164,6 +166,13 @@ describe('game rules', () => {
   it('can be played through to the last contract', () => {
     let s = licensed(newGame(3, 'Aria', 'fire'));
     for (const c of CONTRACTS) {
+      // The last is only posted once Perrin's six clues have led to the gate, and you've got out of there with the papers.
+      if (c.id === 'sundering') {
+        expect(contractLock(s.hero, c)).toBe('Not posted yet');
+        for (const id of CLUES) s = reduce(s, { type: 'contractFinished', result: { contract: id, victory: true, kills: 15, loot: 0, rival: 'beside' } });
+        expect(gateReady(s.hero)).toBe(true);
+        s = reduce(s, { type: 'contractFinished', result: { contract: 'gate', victory: true, kills: 15, loot: 0, rival: 'beside', papers: true } });
+      }
       // Repeat the best open contract until this one opens (as a player would grind).
       for (let i = 0; i < 60 && contractLock(s.hero, c); i++) {
         const open = CONTRACTS.filter((o) => !contractLock(s.hero, o));

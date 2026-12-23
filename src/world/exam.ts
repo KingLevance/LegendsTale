@@ -12,10 +12,11 @@ import type { UnitKind } from '../engine/types';
 import type { RookMove } from './rook';
 import type { Sim, Unit } from './sim';
 
-export type Speaker = 'venn' | 'rook';
+export type Speaker = 'venn' | 'rook' | 'arbiter';
 export const SPEAKER: Record<Speaker, { name: string; color: string }> = {
   venn: { name: 'Guildmaster Venn', color: '#e9c46a' },
   rook: { name: 'Perrin Rook', color: '#b79cff' },
+  arbiter: { name: 'Arbiter Selwyn', color: '#ffd36a' },
 };
 type Line = [Speaker, string];
 /** What the screen should light up for you. */
@@ -37,7 +38,7 @@ export const STAGES: Stage[] = [
     id: 'intro',
     say: [
       ['venn', 'Right, is this everyone? Two of you. Lovely, we might even finish before lunch.'],
-      ['venn', 'I’m Venn, I run the Guild. Do what I ask, don’t set fire to the audience, and you’ll go home with a license.'],
+      ['venn', 'I’m Venn, I run the Guild for the Concord. Do what I ask, don’t set fire to the audience, and you’ll go home with a license.'],
       ['rook', 'Hi! Perrin. I’ve been up since four, so if I fall over just step round me.'],
     ],
   },

@@ -1,6 +1,6 @@
 # LegendsTale: the story
 
-The agreed plan. Built so far: act 1 (the License exam) and act 2 (Rising). Everything else is planned.
+The agreed plan. Built so far: act 1 (the License exam), act 2 (Rising) and act 3 (the reveal). Everything else is planned.
 
 ## The world
 - **Magacia**: the city where every mage of note lives. It runs on a tithe: a share of every contract a mage takes.
@@ -27,7 +27,11 @@ Rook always takes the opposite path to yours:
 ## Acts
 1. **The exam** (built). You and Rook sit for a license together. It ends with the two of you sparring.
 2. **Rising** (built). Perrin turns up on six contracts: hired against you on the fronts (Border Skirmish, The Dune Line, Frostmark Pass) and with you on the raids (Marsh Road Bones, Crypt of the Hollow King, The Frozen Barrow). Each gives one clue for the notebook, in any order. They stand by the fountain in Magacia in between. After all six, Perrin points you to Drakmoor Gate; the handwriting on the order from the barrow is the one to be recognised there.
-3. **The reveal**, at the Siege of Drakmoor Gate. You find orders to both armies in the same handwriting, and the contract for The Sundering: a war that hasn't started yet.
+3. **The reveal** (built), at the Siege of Drakmoor Gate, once you have all six clues. Perrin fights beside you; a courier goes down with a Concord seal on the bag. In it: the same order to both armies in one hand, the contract for The Sundering (a war that starts in nineteen days, "cause: to be arranged"), and your own account with your exact tithe on it and "close both accounts at the gate". You look up and both armies have stopped fighting and are standing round you. Two rounds of them come at you, from both sides; then Arbiter Selwyn, who'd rather see to it herself. Beaten, she tells you why, and goes. The soldiers don't stop you leaving: nobody's told them what to do.
+   - The handwriting is **Venn's**: the license, the barrow letter, all of it. Venn copies out what's already been decided.
+   - Selwyn brings her own seal down on her own soldiers. They stop obeying her after the second.
+   - Back in Magacia everything looks the same. Venn won't meet your eye, each teacher knows a bit more or a bit less than the others, and Mr. Sallow gives you a scroll and his rubbing of the crypt's missing panel: the founders handing every king a sword, the chains on the floor behind them. The Sundering goes up on the board that morning.
+   - It ends with Perrin asking what you're going to do.
 4. **The choice**: overthrow or uphold. The Sundering plays differently on each path and ends in a duel with Rook.
 5. **After.** Overthrow: the nations hire you directly and the world starts to heal. Uphold: a seat on the Concord, and you choose which wars happen next.
 
@@ -35,6 +39,8 @@ Rook always takes the opposite path to yours:
 The first draft was all clipped one-liners and sounded written by a machine. Write what a person would say out loud: whole sentences, contractions, small complaints, something on their mind other than the plot. No aphorisms, no "X. Y. Z." lists, no cryptic hints for their own sake.
 - **Venn**: harried, kindly, always behind schedule and thinking about lunch. The kindness is real, which is why it matters when they change the subject.
 - **Perrin**: friendly, nervous, chatty, honest to a fault. Notices things and can't leave them alone. Gets quieter when it's about home.
+
+- **Selwyn**: courteous, tidy, treats all of it as paperwork that's got a bit behind. Never raises her voice. Believes it, too.
 
 ## The eight schools (built)
 Teachers, one to a hall on the plaza: fire, the Kiln, Odile Marrow (has set fire to most things); frost, the Stillwater Rooms, Ivo Thaw (patient, his tea's always frozen); storm, the Lightning House, Jory Flint (struck eleven times, feels great); earth, the Undercroft, Nan Haddow (soup); wind, the Weathercock, Wren Tolliver (has lost the lesson plan); shadow, the Long Dark, Mr. Sallow (gentle, lonely, biscuits); light, the Morning Room, Amity Bell (a lot before breakfast); arcane, the Gilded Grimoire, Scribe Pell (it's on the floor somewhere). The Concord pays their wages, which will matter when it comes to choosing.

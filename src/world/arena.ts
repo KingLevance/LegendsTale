@@ -78,6 +78,8 @@ export interface Crater {
   r: number;
   /** Only a stretch of a cut along the ground (see SLICE_CUT in sim.ts). */
   cut?: boolean;
+  /** Not a crater at all: the training yard's ground filling in again. */
+  mend?: boolean;
 }
 
 /** How much each kind of cover can take before it breaks (times its size). */

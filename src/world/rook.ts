@@ -15,6 +15,7 @@
    The sim owns the world; this decides, and asks it through a `RookKit`. What each move looks like is a script (an act:
    see cutaway.ts) that only shows: the harm is all done here. */
 import type { Element } from '../engine/types';
+import type { ArbMind } from './arbiter';
 import { beats, card, defineAct, during, easeIn, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st, streak } from './cutaway';
 import type { Sim, Unit } from './sim';
 import { felt, floor, jolt, ringOut, STORM, strike } from './spells';
@@ -61,6 +62,8 @@ export interface RookMind {
   /** Their post, for `post`, and what they look at while they stand. */
   home: { x: number; z: number };
   mark: { x: number; z: number };
+  /** It isn't Rook at all: Arbiter Selwyn (see arbiter.ts), who's fought the same way but thinks for herself. */
+  arb?: ArbMind;
 }
 
 export interface RookKit {

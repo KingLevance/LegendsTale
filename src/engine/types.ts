@@ -216,6 +216,8 @@ export interface ContractResult {
   report?: BattleReport;
   /** Perrin Rook was there: you beat them, they fought beside you, or neither was settled. */
   rival?: 'beaten' | 'beside' | 'met';
+  /** The courier's papers have been read, at Drakmoor Gate (see story.ts). */
+  papers?: boolean;
   /** A scroll that turned up: read in the fighting, or still lying there when it was won. */
   scroll?: SpellId;
 }
@@ -253,6 +255,8 @@ export interface Payout {
       and you never heard it. */
   clue?: string;
   missed?: boolean;
+  /** You've been to Drakmoor Gate, and know. */
+  revealed?: boolean;
   /** How it was fought and the grade it earned (missing from older saves), and whether that's your best there yet. */
   report?: BattleReport;
   grade?: Grade;
@@ -279,6 +283,8 @@ export type Action =
   /** Taught by a school's teacher, for gold; or read off a scroll found on the field, for nothing. */
   | { type: 'buySpell'; id: SpellId }
   | { type: 'foundScroll'; id: SpellId }
+  /** What Mr. Sallow had under the counter. */
+  | { type: 'rubbing' }
   | { type: 'equipStaff'; id: StaffId }
   | { type: 'equipRobe'; id: RobeId }
   | { type: 'toggleSpell'; id: SpellId }

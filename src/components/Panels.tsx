@@ -7,7 +7,7 @@ import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, RAN
 import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { MAGIC } from '../engine/schools';
-import { CLUES, plazaTalk, RISING, storyOf } from '../engine/story';
+import { CLUES, GATE, gateReady, NOTES, papers, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, storyOf, vennSays } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
@@ -132,8 +132,10 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
 
   if (station.school) {
     const school = MAGIC[station.school];
+    const lines = storyOf(hero).revealed ? school.since : school.hello;
+    if (station.school === 'shadow' && sallowWaiting(hero)) return <SallowPanel hero={hero} onTake={() => dispatch({ type: 'rubbing' })} />;
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “${school.hello[hero.spells.length % school.hello.length]}”`} right={gold} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “${lines[hero.spells.length % lines.length]}”`} right={gold} onClose={onClose}>
         <Text style={styles.muted}>{resonanceNote(hero)}</Text>
         {Object.values(SPELLS).filter((s) => !s.archived && s.element === station.school).sort((a, b) => a.rank - b.rank || a.price - b.price).map((s) => {
           const owned = hero.spells.includes(s.id);
@@ -153,7 +155,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   }
 
   return (
-    <Window title={title} icon={badge} subtitle={`${station.keeper}: “This is what’s come in this week. Have a look and tell me which one you fancy.”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} onClose={onClose}>
+    <Window title={title} icon={badge} subtitle={`${station.keeper}: “${vennSays(hero)}”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} onClose={onClose}>
       <Row icon="📜" name={EXAM.name} detail={hero.licensed === false ? 'Required before any contract' : 'You hold a license · sit it again for practice'} description={EXAM.description}>
         <Btn label={hero.licensed === false ? 'Begin' : 'Practice'} kind={hero.licensed === false ? 'primary' : 'plain'} onPress={onExam} />
       </Row>
@@ -167,8 +169,8 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
             key={c.id}
             icon={c.kind === 'front' ? '⚔️' : '🐉'}
             name={`${c.name}  ${'★'.repeat(c.tier)}`}
-            detail={`${c.kind === 'front' ? 'Army front' : 'Raid'} · ${who} · ${c.pay}g · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}`}
-            description={c.description}
+            detail={`${c.kind === 'front' ? 'Army front' : 'Raid'} · ${who} · ${c.pay}g · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
+            description={c.id === 'sundering' && storyOf(hero).revealed ? 'This went up this morning. It says Aurelia started it, and it says the Clans started it. You’ve seen the date on the other copy.' : c.description}
           >
             {lock ? <Text style={styles.locked}>🔒 {lock}</Text> : <Btn label="Accept" kind="primary" onPress={() => onAccept(c)} />}
           </Row>
@@ -254,10 +256,16 @@ function ReportCard({ payout }: { payout: Payout }) {
 
 /** Your notebook: what doesn't add up, and what you've yet to find. */
 export function NotebookPanel({ hero, onClose }: { hero: Hero; onClose: () => void }) {
-  const { clues } = storyOf(hero);
+  const { clues, revealed, rubbing } = storyOf(hero);
   const left = CLUES.filter((id) => !clues.includes(id));
   return (
-    <Window title="Things that don’t add up" icon="grimoire" subtitle={left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} onClose={onClose}>
+    <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} onClose={onClose}>
+      {(revealed ? [...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, NOTES.sundering, REVEAL] : []).map((n) => (
+        <View key={n.title} style={styles.note}>
+          <Text style={styles.noteTitle}>{n.title}</Text>
+          <Text style={styles.noteText}>{n.text}</Text>
+        </View>
+      ))}
       {clues.map((id) => (
         <View key={id} style={styles.note}>
           <Text style={styles.noteTitle}>{RISING[id].clue.title}</Text>
@@ -294,6 +302,65 @@ export function RookPanel({ hero, onDone }: { hero: Hero; onDone: () => void }) 
   );
 }
 
+/** What was in the courier's bag, a page at a time, with Perrin reading over your shoulder. The world stands still for it. */
+export function PapersPanel({ hero, onDone }: { hero: Hero; onDone: () => void }) {
+  const [pages] = useState(() => papers(hero));
+  const [i, setI] = useState(0);
+  const last = i >= pages.length - 1;
+  const page = pages[i];
+  return (
+    <Pressable onPress={() => (last ? onDone() : setI(i + 1))} style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'rgba(8,6,24,0.78)' }]} accessibilityRole="button" accessibilityLabel={`${page.title}. ${page.body.join(' ')} ${page.sign}. Perrin Rook: ${page.rook} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+      <View style={[styles.slip, styles.license, styles.paper]}>
+        <Text style={[styles.licenseOver, { letterSpacing: 1.4, textAlign: 'center' }]}>{page.over}</Text>
+        <Text style={[styles.licenseTitle, styles.paperTitle]}>{page.title}</Text>
+        <View style={styles.licenseRule} />
+        {page.body.map((line) => (
+          <Text key={line} style={styles.licenseBody}>
+            {line}
+          </Text>
+        ))}
+        <Text style={styles.licenseSign}>{page.sign}</Text>
+      </View>
+      <View style={[styles.talk, { paddingVertical: 9 }]}>
+        <Text style={styles.talkWho}>Perrin Rook</Text>
+        <Text style={[styles.talkText, { fontSize: 14.5, lineHeight: 19 }]}>{page.rook}</Text>
+        <Text style={styles.talkMore}>
+          {last ? 'Tap to look up' : 'Tap to turn it over'} · {i + 1} of {pages.length}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Mr. Sallow, the first time you come in after the gate. */
+function SallowPanel({ hero, onTake }: { hero: Hero; onTake: () => void }) {
+  const [i, setI] = useState(0);
+  const last = i >= SALLOW.length;
+  const scroll = sallowScroll(hero);
+  if (last)
+    return (
+      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
+        <View style={[styles.slip, styles.license]}>
+          <Text style={styles.licenseOver}>A RUBBING, IN CHARCOAL</Text>
+          <Text style={[styles.licenseTitle, styles.paperTitle]}>{NOTES.rubbing.title}</Text>
+          <View style={styles.licenseRule} />
+          <Text style={styles.licenseBody}>{NOTES.rubbing.text}</Text>
+          {scroll ? <Text style={styles.licenseSign}>And a scroll: {SPELLS[scroll].name}</Text> : null}
+          <Btn label="Take it" kind="primary" onPress={onTake} />
+        </View>
+      </View>
+    );
+  return (
+    <Pressable onPress={() => setI(i + 1)} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`Mr. Sallow: ${SALLOW[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+      <View style={styles.talk}>
+        <Text style={styles.talkWho}>{MAGIC.shadow.teacher}</Text>
+        <Text style={styles.talkText}>{SALLOW[i]}</Text>
+        <Text style={styles.talkMore}>Tap to go on</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => void }) {
   const c = CONTRACT_BY_ID[payout.contract];
   return (
@@ -301,7 +368,7 @@ export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => 
       <View style={styles.slip}>
         <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
         <Text style={styles.muted}>{c?.name}</Text>
-        <View style={payout.clue ? styles.beside : styles.stack}>
+        <View style={payout.clue || payout.revealed ? styles.beside : styles.stack}>
           <View style={styles.stack}>
             <ReportCard payout={payout} />
             <View style={styles.pay}>
@@ -322,7 +389,14 @@ export function PayoutPanel({ payout, onDone }: { payout: Payout; onDone: () => 
               {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}!</Text>}
             </View>
           </View>
-          {payout.clue ? (
+          {payout.revealed ? (
+            <View style={[styles.note, { width: 262, gap: 4 }]}>
+              <Text style={styles.noteOver}>PAID IN FULL</Text>
+              <Text style={styles.noteTitle}>{REVEAL.title}</Text>
+              <Text style={styles.noteText}>{REVEAL.text}</Text>
+              <Text style={styles.noteText}>Your fee was paid by the Concord, the day before you signed.</Text>
+            </View>
+          ) : payout.clue ? (
             <View style={[styles.note, { width: 262, gap: 4 }]}>
               <Text style={styles.noteOver}>SOMETHING DOESN’T ADD UP</Text>
               <Text style={styles.noteTitle}>{RISING[payout.clue].clue.title}</Text>
@@ -367,6 +441,8 @@ const styles = StyleSheet.create({
   cardUnit: { color: colors.muted, fontSize: 12, fontWeight: '700' },
   cardLine: { color: colors.muted, fontSize: 12, fontWeight: '600' },
   license: { backgroundColor: '#efe3c4', borderColor: '#a8842f', maxWidth: 430 },
+  paper: { maxWidth: 520, paddingVertical: 9 },
+  paperTitle: { fontSize: 20, letterSpacing: 0.5, textAlign: 'center' },
   licenseOver: { color: '#8a6a1f', fontSize: 11, fontWeight: '900', letterSpacing: 2.5 },
   licenseTitle: { color: '#3a2c12', fontSize: 28, fontWeight: '900', letterSpacing: 4 },
   licenseRule: { height: 1.5, alignSelf: 'stretch', backgroundColor: '#c9ac66', marginVertical: 2 },

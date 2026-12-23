@@ -325,7 +325,7 @@ class Plan {
 
 /** Magacia's plaza is laid out like a clock: twelve places round it, the Concord's at the top, and the way out to the
     training yard at the bottom. All in metres: how far out you can walk, where the doors are, and the buildings. */
-export const PLAZA = { walk: 38, door: 35.4, front: 44, yard: 71, yardR: 14 };
+export const PLAZA = { walk: 38, door: 35.4, front: 44, yard: 76, yardR: 20 };
 /** What stands at each: a school (its building, how large, what it's painted as), or a shop. */
 export const HALLS: { at: number; school?: Element; m: string; s: number; dye: string; coat?: Coat; back?: number }[] = [
   { at: 1, school: 'fire', m: 'smithy', s: 1.12, dye: '#e2502c' },
@@ -370,13 +370,13 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     const roofs = ['#c9503f', '#3f6fbf', '#7a55b8', '#3f8f63', '#cf8a3a', '#b8527f', '#4a93a8'];
     // The town's terraces, higher toward the castle; and the plaza cut level in the midst of them.
     for (let h = 0.55; h < 12; h += 0.7) if (Math.abs(h - 6) > 0.85) p.flat(...at(h, 65), 5, 4.6 + 1.5 * Math.cos((h / 12) * TAU));
-    p.flat(...at(0, 66), 10, 7.4).flat(0, 0, 31.5, 2.2).flat(0, 38, 5, 2.2).flat(0, PLAZA.yard / GROW, 11, 2.2);
-    p.clear(0, 0, 36).clear(0, 48, 13);
+    p.flat(...at(0, 66), 10, 7.4).flat(0, 0, 31.5, 2.2).flat(0, 38, 5, 2.2).flat(0, PLAZA.yard / GROW, 15.5, 2.2);
+    p.clear(0, 0, 36).clear(0, 50.7, 17.5);
     // Paving: the middle, the spokes, the walk round the front of the schools, and a step before each door.
     p.field('paved', 0, 0, 9.4, 9.4, 0, true);
     for (let h = 0; h < 12; h++) p.field('paved', ...at(h, 22), 1.35, 7, -h / 12).field('paved', ...at(h, 39), 4.2, 4.2, 0, true);
     for (let k = 0; k < 40; k++) p.field('paved', ...at((k / 40) * 12, 34.4), 2.15, 2, -k / 40);
-    p.field('paved', 0, 33, 2.1, 7).field('paved', 0, PLAZA.yard / GROW, 9.4, 9.4, 0, true);
+    p.field('paved', 0, 33, 2.1, 7).field('paved', 0, PLAZA.yard / GROW, 13.4, 13.4, 0, true);
     // The schools and the shops.
     for (const q of HALLS) p.of().dyed(q.dye, q.coat).put(q.m, ...at(q.at, PLAZA.front + (q.back ?? 0)), -q.at / 12, q.s);
     const by = (h: number, m: string, out: number, right: number, face = 0, s = 1) => p.put(m, ...at(h, out, right), face - h / 12, s);
@@ -441,8 +441,8 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     // Out through the arch to the training yard.
     p.arch(0, 27.8, 0, 1.9);
     for (const k of [-1, 1]) for (const z of [31, 36]) p.put('postlantern', 3.1 * k, z, k > 0 ? 0.5 : 0);
-    for (let k = 0; k < 20; k++) if (k !== 10) p.put('rail', (Math.sin((k / 20) * TAU) * (PLAZA.yardR + 0.9)) / GROW, (PLAZA.yard + Math.cos((k / 20) * TAU) * (PLAZA.yardR + 0.9)) / GROW, k / 20);
-    p.put('rack', 6.4, 40.4, 0.1).put('rack', -6.4, 40.4, 0.9).put('target', 11.6, 47, 0.75).put('target', -11.6, 47, 0.25).put('hay', 11.4, 50.4).put('hay', -11.4, 50.8, 0.2).put('hay', -12.4, 44, 0.1);
+    for (let k = 0; k < 28; k++) if (k !== 14) p.put('rail', (Math.sin((k / 28) * TAU) * (PLAZA.yardR + 0.9)) / GROW, (PLAZA.yard + Math.cos((k / 28) * TAU) * (PLAZA.yardR + 0.9)) / GROW, k / 28);
+    p.put('rack', 7.9, 39.8, 0.1).put('rack', -7.9, 39.8, 0.9).put('target', 15.6, 50, 0.75).put('target', -15.6, 50, 0.25).put('hay', 15.4, 54).put('hay', -15.4, 54.4, 0.2).put('hay', -16, 46, 0.1);
     // Out in the bay, and over it.
     p.lay('ship', 66, 71, 0.13, 10, -0.8, true).lay('ship', -71, 58, 0.8, 9, -0.8, true).lay('boat', 40, 72, 0.3, 6, -0.2, true);
     for (const [h, out, y, s] of [[1.6, 104, 34, 1.2], [2.9, 96, 24, 0.8], [4.4, 108, 40, 1.4], [7.8, 100, 30, 1], [9.3, 106, 42, 1.5], [10.6, 98, 26, 0.9]]) p.lay('isle', ...at(h, out), r(), s, y, true);

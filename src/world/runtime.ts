@@ -2,6 +2,7 @@
    stats and loadout, and turns what happened into reducer actions or callbacks for the screen. */
 import { SPELLS, STAFFS } from '../engine/content';
 import { battleStats, BattleStats, scrollFor } from '../engine/game';
+import { siegeLabel } from './siege';
 import { rivalFor } from '../engine/story';
 import type { Action, Element, GameState, Loadout, SpellId } from '../engine/types';
 import type { Station } from './arena';
@@ -84,6 +85,8 @@ export interface HudSnapshot {
   exam: ExamView | null;
   /** Perrin Rook on a contract: what they're saying, and their health in a duel (see rival.ts). */
   rival: RivalView | null;
+  /** The siege, once it's turned: what to say over the fight; and whether the courier's papers are in your hands. */
+  siege: { label: string | null; reading: boolean } | null;
   /** The spell just read off a scroll, for as long as the news of it shows. */
   scroll: SpellId | null;
   cut: { key: number; name: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
@@ -386,6 +389,12 @@ export class WorldRuntime {
     if (r) hurryRival(r);
   }
 
+  /** The courier's papers have been read, and put away. */
+  putAway() {
+    const s = this.sim.battle?.siege;
+    if (s) s.read = true;
+  }
+
   setPaused(paused: boolean) {
     this.paused = paused;
   }
@@ -415,6 +424,7 @@ export class WorldRuntime {
       // (The exam pays in paper: the screen sees it's over, and hands you your license.)
       else if (e.type === 'finished' && this.mode.kind !== 'exam') this.dispatch({ type: 'contractFinished', result: e.result });
       else if (e.type === 'scroll') this.dispatch({ type: 'foundScroll', id: e.id });
+      else if (e.type === 'watch') this.watch = { x: e.x, z: e.z, time: 1.5 };
       else if (e.type === 'departed') {
         const then = this.onDeparted;
         this.onDeparted = null;
@@ -549,7 +559,8 @@ export class WorldRuntime {
       used: this.sim.used ?? null,
       exam: b?.exam ? examView(b.exam) : null,
       scroll: b?.scroll?.is === 'read' && this.sim.time - b.scroll.at < 5 ? b.scroll.id : null,
-      rival: b?.rival && !b.result ? rivalView(b.rival) : null,
+      rival: b?.rival && !b.result ? rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null) : null,
+      siege: ((s) => (s && !b?.result ? { label: siegeLabel(s, this.sim.units.reduce((n, u) => n + (u.team === 1 && !u.rook && u.state !== 'dead' ? 1 : 0), 0)), reading: s.stage === 'reading' && !s.read } : null))(b?.siege),
       cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }

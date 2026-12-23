@@ -1,5 +1,5 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
-import { RISING, storyOf } from './story';
+import { GATE, RISING, sallowScroll, sallowWaiting, storyOf } from './story';
 import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, RANKS, ROBES, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
@@ -88,8 +88,10 @@ export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick
 }
 
 /** Why a contract can't be taken yet, or null if it can. */
-export function contractLock(hero: Pick<Hero, 'renown' | 'completed' | 'licensed'>, c: ContractDef): string | null {
+export function contractLock(hero: Pick<Hero, 'renown' | 'completed' | 'licensed' | 'story'>, c: ContractDef): string | null {
   if (hero.licensed === false) return 'Needs a Mage License';
+  // (A war that hasn't started: it goes up on the board after you've read about it.)
+  if (c.id === 'sundering' && !hero.story?.revealed && !hero.completed[c.id]) return 'Not posted yet';
   if (OPEN_CONTRACTS) return null;
   if (rankOf(hero.renown) < c.rank) return `Requires the rank of ${RANKS[c.rank].name}`;
   if (c.tier > 1 && !CONTRACTS.some((o) => o.tier === c.tier - 1 && (hero.completed[o.id] ?? 0) > 0)) return `Win a tier ${c.tier - 1} contract first`;
@@ -204,12 +206,16 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
 
 /** What a contract with Perrin Rook on it adds to the story. A clue takes a win, and hearing them out: for a foe, that's
     beating them. */
-function tell(hero: Hero, contract: string, victory: boolean, rival?: 'beaten' | 'beside' | 'met'): { hero: Hero; note: Pick<Payout, 'clue' | 'missed'> } {
+function tell(hero: Hero, contract: string, victory: boolean, rival?: 'beaten' | 'beside' | 'met', read = false): { hero: Hero; note: Pick<Payout, 'clue' | 'missed' | 'revealed'> } {
+  if (contract === GATE && rival && !hero.story?.revealed) {
+    if (!victory || !read) return { hero, note: { missed: true } };
+    return { hero: { ...hero, story: { ...storyOf(hero), revealed: true, last: contract } }, note: { revealed: true } };
+  }
   if (!rival || !RISING[contract]) return { hero, note: {} };
   const s = storyOf(hero);
   const fresh = !s.clues.includes(contract);
   const heard = victory && rival !== 'met';
-  const story = { clues: fresh && heard ? [...s.clues, contract] : s.clues, met: s.met + 1, beaten: s.beaten + (rival === 'beaten' ? 1 : 0), last: contract };
+  const story = { ...s, clues: fresh && heard ? [...s.clues, contract] : s.clues, met: s.met + 1, beaten: s.beaten + (rival === 'beaten' ? 1 : 0), last: contract };
   return { hero: { ...hero, story }, note: fresh ? (heard ? { clue: contract } : { missed: true }) : {} };
 }
 
@@ -229,6 +235,12 @@ export function reduce(state: GameState, action: Action): GameState {
       // (Theirs from that moment, however the contract goes.)
       if (hero.spells.includes(action.id)) return state;
       return withLog({ ...state, hero: learn(hero, action.id) }, `Learned ${SPELLS[action.id].name} from a scroll.`);
+    case 'rubbing': {
+      if (!sallowWaiting(hero)) return state;
+      const id = sallowScroll(hero);
+      const has = { ...hero, story: { ...storyOf(hero), rubbing: true } };
+      return withLog({ ...state, hero: id ? learn(has, id) : has }, `Mr. Sallow gave you a rubbing${id ? `, and a scroll: ${SPELLS[id].name}` : ''}.`);
+    }
     case 'equipStaff':
       return hero.staffs.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, staff: action.id } } } : state;
     case 'equipRobe':
@@ -246,11 +258,12 @@ export function reduce(state: GameState, action: Action): GameState {
       const last = action.result.scroll;
       if (last && !hero.spells.includes(last)) state = reduce(state, { type: 'foundScroll', id: last });
       const { hero: paid, payout } = settle(state, c, action.result.victory, Math.max(0, action.result.kills), Math.max(0, action.result.loot), action.result.report);
-      const told = tell(paid, c.id, action.result.victory, action.result.rival);
+      const told = tell(paid, c.id, action.result.victory, action.result.rival, action.result.papers);
       Object.assign(payout, told.note, last && { scroll: last });
       const lines = [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
       if (payout.drop) lines.push(`Found in the spoils: ${payout.drop}.`);
       if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);
+      if (payout.revealed) lines.push('You know what the Concord is now.');
       if (payout.clue) lines.push(`Something doesn’t add up: ${RISING[payout.clue].clue.title}.`);
       return withLog({ ...state, hero: told.hero, outings: state.outings + 1, lastPayout: payout }, ...lines);
     }

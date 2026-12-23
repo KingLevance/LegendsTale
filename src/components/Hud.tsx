@@ -10,7 +10,7 @@ import type { ContractDef, Element, GameState, SpellId } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { SPELL_ICON, STATION_ICON } from '../ui/icons';
 import { colors, hud as hudTheme, radius, spacing } from '../ui/theme';
-import type { ExamView } from '../world/exam';
+import { SPEAKER, type ExamView } from '../world/exam';
 import { togglePerf, type HudSnapshot } from '../world/runtime';
 
 function Bar({ value, max, color, height = 9 }: { value: number; max: number; color: string; height?: number }) {
@@ -173,14 +173,14 @@ function RivalTalk({ rival, onHurry }: { rival: NonNullable<HudSnapshot['rival']
   return (
     <View pointerEvents="box-none" style={styles.rivalTalk}>
       {rival.foe !== null && (
-        <View pointerEvents="none" style={styles.rival} accessibilityLabel={`${rival.who}, ${Math.round(rival.foe * 100)}% health`}>
-          <Text style={styles.rivalName}>{rival.who.toUpperCase()}</Text>
-          <Bar value={rival.foe} max={1} color="#a47cff" height={9} />
+        <View pointerEvents="none" style={styles.rival} accessibilityLabel={`${rival.name}, ${Math.round(rival.foe * 100)}% health`}>
+          <Text style={styles.rivalName}>{rival.name.toUpperCase()}</Text>
+          <Bar value={rival.foe} max={1} color={rival.name === SPEAKER.arbiter.name ? '#ffc94a' : '#a47cff'} height={9} />
         </View>
       )}
       {rival.text ? (
         <Pressable onPress={onHurry} style={[styles.say, { borderColor: rival.color, paddingVertical: 5 }]} accessibilityRole="button" accessibilityLabel={`${rival.who}: ${rival.text} Tap to go on`}>
-          {rival.foe === null && <Text style={[styles.sayWho, { color: rival.color }]}>{rival.who}</Text>}
+          {(rival.foe === null || rival.who !== rival.name) && <Text style={[styles.sayWho, { color: rival.color }]}>{rival.who}</Text>}
           <Text style={[styles.sayText, { fontSize: 13, lineHeight: 17 }]}>{rival.text}</Text>
         </Pressable>
       ) : null}
@@ -266,7 +266,7 @@ export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnaps
             </>
           ) : (
             <Text style={styles.count}>
-              Wave {hud.wave}/{hud.waves} · {hud.foesLeft} left · {'♥'.repeat(Math.max(0, hud.lives))}
+              {hud.siege?.label ? `${hud.siege.label} · ${'♥'.repeat(Math.max(0, hud.lives))}` : `Wave ${hud.wave}/${hud.waves} · ${hud.foesLeft} left · ${'♥'.repeat(Math.max(0, hud.lives))}`}
             </Text>
           )}
           {hud.scroll && <ScrollCard id={hud.scroll} />}
@@ -275,7 +275,7 @@ export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnaps
               {line}
             </Text>
           ))}
-          {hud.lock && !(hud.rival && hud.rival.foe !== null && hud.lock.name === hud.rival.who) && (
+          {hud.lock && !(hud.rival && hud.rival.foe !== null && hud.lock.name === hud.rival.name) && (
             <View style={styles.lock}>
               <Text style={styles.lockName} numberOfLines={1}>
                 ◆ {hud.lock.name}
