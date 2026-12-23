@@ -1,6 +1,6 @@
 /* Everything drawn. It reads the simulation each frame and never changes it: the ground and props are built once, the
    figures, missiles and effects are moved to match the sim. */
-import { GLOW_LAYER, PostFx, isLight, lying, setGround, soften, standsUp } from './post';
+import { GLOW_LAYER, GLOWING, PostFx, isLight, lying, setGround, soften, standsUp } from './post';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STAFF_SPILL } from './staffs';
@@ -547,7 +547,7 @@ const smooth01 = (k: number) => {
     (pools of spare shots, rings and sparks: most of the scene, most of the time) and any figure that isn't moving
     this frame (see drawUnit). Bones are hidden only from the drawing, so they're still followed. */
 const casters = new Set<THREE.Skeleton>();
-function sweep(o: THREE.Object3D, force: boolean) {
+function sweep(o: THREE.Object3D, force: boolean, lit = false) {
   if ((!o.visible && !(o as THREE.Bone).isBone) || o.userData.rest) {
     o.matrixWorldNeedsUpdate = true; // (all of it, when it's next looked at)
     return;
@@ -565,8 +565,11 @@ function sweep(o: THREE.Object3D, force: boolean) {
   const mat = (o as THREE.Mesh).material as THREE.Material | undefined;
   if (mat && !Array.isArray(mat)) {
     const basic = (mat as THREE.MeshBasicMaterial).isMeshBasicMaterial && (o as THREE.Mesh).isMesh;
-    if (isLight(mat) && !lying(o)) o.layers.enable(GLOW_LAYER);
-    else o.layers.disable(GLOW_LAYER);
+    if (isLight(mat) && !lying(o)) {
+      o.layers.enable(GLOW_LAYER);
+      if (!lit) GLOWING.push(o);
+      lit = true;
+    } else o.layers.disable(GLOW_LAYER);
     if (basic && isLight(mat)) soften(mat as THREE.MeshBasicMaterial, standsUp((o as THREE.Mesh).geometry));
   }
   const skinned = o as THREE.SkinnedMesh;
@@ -575,7 +578,7 @@ function sweep(o: THREE.Object3D, force: boolean) {
     if (skinned.castShadow) casters.add(skinned.skeleton); // (see render)
   } else if ((o as THREE.Camera).isCamera) (o as THREE.Camera).matrixWorldInverse.copy(o.matrixWorld).invert();
   const children = o.children;
-  for (let i = 0, n = children.length; i < n; i++) sweep(children[i], force);
+  for (let i = 0, n = children.length; i < n; i++) sweep(children[i], force, lit);
 }
 
 export class WorldScene {
@@ -3189,6 +3192,7 @@ export class WorldScene {
     renderer.shadowMap.autoUpdate = false;
     if (this.frameNo % QUALITY[this.quality].shadows === 0) renderer.shadowMap.needsUpdate = true;
     this.frameNo++;
+    GLOWING.length = 0;
     sweep(this.scene, false);
     // A figure that casts a real shadow (the hero) has its bones worked out here, every frame. Left to three.js they
     // are worked out once "per frame", but it counts a new frame from the shadow pass on: so with the shadows redrawn

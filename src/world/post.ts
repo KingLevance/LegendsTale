@@ -16,6 +16,58 @@ export const GLOW_PASS = { value: 0 };
     by as much there, or each would bloom several times its own size. */
 export const GLOW_SHRINK = { value: 0.25 };
 
+/** What glows this frame, gathered as the scene's matrices are worked out (see sweep in scene.ts): only the topmost of
+    any that glow one inside another, since drawing one draws what's in it. */
+export const GLOWING: THREE.Object3D[] = [];
+
+/** The glow is drawn from a scene of its own, holding just what glows. Drawn from the world itself, a second time and with
+    its lights left out, it had three.js walk every bone and stone again, and take the lights for changed: twice a
+    frame, for every material there is, it worked its shader out afresh. */
+class GlowScene extends THREE.Scene {
+  constructor() {
+    super();
+    this.matrixWorldAutoUpdate = false;
+    // (Borrowed, not moved: what glows still belongs to the world.)
+    this.children = GLOWING;
+  }
+}
+
+/** A material's stand-in for the glow, which is drawn into a texture and so with a shader of its own: with one material
+    for both, three.js works out which shader is wanted at every change over, for each of them, twice a frame. Everything
+    it is, it is by looking to the real one, so whatever changes there changes here. */
+const twins = new WeakMap<THREE.Material, THREE.Material>();
+function twin(m: THREE.Material): THREE.Material {
+  let t = twins.get(m);
+  if (!t) {
+    let own = 0;
+    t = Object.create(m, {
+      version: {
+        get: () => m.version + own,
+        set: (v: number) => (own = v - m.version),
+      },
+    }) as THREE.Material;
+    twins.set(m, t);
+  }
+  return t;
+}
+const lent: THREE.Mesh[] = [];
+const owed: (THREE.Material | THREE.Material[])[] = [];
+/** Give everything that glows its stand-in material, until `back`. */
+function lend(o: THREE.Object3D) {
+  const mesh = o as THREE.Mesh;
+  const mat = mesh.material;
+  if (mat && !Array.isArray(mat) && (o.layers.mask & (1 << GLOW_LAYER)) !== 0) {
+    lent.push(mesh);
+    owed.push(mat);
+    mesh.material = twin(mat);
+  }
+  for (const c of o.children) if (c.visible) lend(c);
+}
+function back() {
+  for (let i = 0; i < lent.length; i++) lent[i].material = owed[i];
+  lent.length = owed.length = 0;
+}
+
 const QUAD_VERT = `varying vec2 vUv;
 void main() {
   vUv = uv;
@@ -64,6 +116,7 @@ export class PostFx {
   private c: THREE.WebGLRenderTarget;
   private d: THREE.WebGLRenderTarget;
   private quadScene = new THREE.Scene();
+  private glowScene = new GlowScene();
   private quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private quad: THREE.Mesh;
   private blurMat: THREE.ShaderMaterial;
@@ -145,24 +198,24 @@ export class PostFx {
     if (!this.enabled) return;
     this.size(renderer);
     const autoClear = renderer.autoClear;
-    const background = scene.background;
     const layers = camera.layers.mask;
     renderer.getClearColor(this.clear);
     const clearAlpha = renderer.getClearAlpha();
     try {
-      if (glow > 0) {
+      if (glow > 0 && GLOWING.length) {
         // The bright effects alone, small, on black...
-        scene.background = null;
+        this.glowScene.fog = scene.fog;
+        for (const o of GLOWING) lend(o);
         camera.layers.set(GLOW_LAYER);
         renderer.setRenderTarget(this.a);
         renderer.setClearColor(0x000000, 1);
         renderer.autoClear = true;
         GLOW_PASS.value = 1;
         GLOW_SHRINK.value = this.a.height / Math.max(1, this.h);
-        renderer.render(scene, camera);
+        renderer.render(this.glowScene, camera);
+        back();
         GLOW_PASS.value = 0;
         camera.layers.mask = layers;
-        scene.background = background;
         renderer.setClearColor(this.clear, clearAlpha);
         // ...blurred twice over: tight round each, and wide.
         this.blur(renderer, this.a, this.b, this.a, 1, 1);
@@ -182,9 +235,9 @@ export class PostFx {
       // Drawing into textures isn't supported here: carry on without.
       this.enabled = false;
     } finally {
+      back();
       GLOW_PASS.value = 0;
       camera.layers.mask = layers;
-      scene.background = background;
       renderer.setClearColor(this.clear, clearAlpha);
       renderer.autoClear = autoClear;
       renderer.setRenderTarget(null);
@@ -192,6 +245,7 @@ export class PostFx {
   }
 
   dispose() {
+    GLOWING.length = 0;
     for (const t of [this.a, this.b, this.c, this.d]) t.dispose();
     this.blurMat.dispose();
     this.addMat.dispose();
