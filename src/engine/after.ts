@@ -8,6 +8,7 @@
 
    This is only what's said, and who by. What it does to your story is in story.ts and game.ts. */
 import type { Clue, Path, Said } from './story';
+import type { StaffId } from './types';
 
 export type Ending = 'finish' | 'spare' | 'sit' | 'open';
 export const ENDINGS: Record<Path, [Ending, Ending]> = { overthrow: ['finish', 'spare'], uphold: ['sit', 'open'] };
@@ -16,6 +17,8 @@ export const KING: Record<Path, string> = { overthrow: 'square', uphold: 'seat' 
 export const isKing = (id: string) => id === KING.overthrow || id === KING.uphold;
 /** What it's worth; and what your magic gains, once none of it's going to anyone else. */
 export const ENDED_GOLD = 5000;
+/** And what he carried, which is yours, whichever way it ends. */
+export const KINGS_SWORD: StaffId = 'ninecrown';
 export const WHOLE = { power: 0.1, mana: 40 };
 
 export interface Job {
@@ -161,7 +164,7 @@ export const SUMMONS: Record<Path, { lines: string[]; given: Clue }> = {
     lines: [
       'Could you sit down? There’s another letter in that old handwriting, and it’s addressed to you.',
       'It’s him. It’s who was on the other end of the licenses. We thought that when it stopped, he’d just stop too.',
-      'It’s Emeric Lorne. He founded the place, and he’s still alive. He’s the King of Aurelia, and Pell thinks he’s been nine of them.',
+      'It’s Emeric Lorne. He founded the place, and he’s still alive. He’s King Anselm of Aurelia, and Pell thinks he’s been the eight before that as well.',
       'And he’s coming here, tonight. He’s asked me to clear the square so nobody gets hurt, and he said please. I’ve put the infants in the Undercroft with Nan.',
     ],
     given: { title: 'A letter from the King', text: '“I shall be in the square at nightfall, and I’ll come alone. You have closed something I can’t do without, and I’m afraid I must ask for it back. Do have some supper first. E. Lorne.”' },
@@ -171,7 +174,7 @@ export const SUMMONS: Record<Path, { lines: string[]; given: Clue }> = {
       'It’s come. The King’s sending for you, only it isn’t to the palace, it’s to a crypt. Who sends for somebody to a crypt?',
       'And Pell’s got to the end of it. It’s the licenses. They take a bit of your magic, every day, off every one of us, and it all goes to one name. You were right, it’s the same person.',
       'It’s in the stamp. It’s always gone warm, and they told me never to ask why, so I didn’t. I’ve done eleven hundred of them. I did yours. I’m so sorry.',
-      'It’s Emeric Lorne. He founded the place, and he’s still alive. He’s the King of Aurelia. Pell thinks he’s been nine of them.',
+      'It’s Emeric Lorne. He founded the place, and he’s still alive. He’s King Anselm of Aurelia. Pell thinks he’s been the eight before that as well.',
       'You don’t have to go. You’re going to, aren’t you? Will you come back and tell me what he’s like?',
     ],
     given: { title: 'An invitation', text: '“You have done everything we’ve asked, and you’ve never once wanted to know who ‘we’ is. Come to the old crypt tonight, and I’ll show you the only seat that matters. Bring a coat, it’s damp. E. Lorne.”' },
@@ -183,15 +186,16 @@ export const LORNE: Record<Path, KingSaid> = {
   overthrow: {
     hello: [
       ['king', 'Good evening. Thank you for clearing the square. I laid some of these stones myself, you know, and that one’s always been crooked.'],
-      ['king', 'I’m Emeric. I’ve been nine kings of Aurelia. Poor Vale’s no idea. He was sent to whisper in my ear, and it’s been thirty-one years of my own advice.'],
-      ['king', 'They used to hunt us, all of them, together. The King of Karrow led it, him in the crypt, you’ve met him. I killed him and took his throne, and called it Aurelia.'],
-      ['king', 'We’d all promised never to use magic on a person, you see, so everybody just stood there. I broke it. I told them to stay as they were, and I’d be the other thing. And I’ve kept it stopped for three hundred years, by keeping them busy with each other.'],
-      ['king', 'Every license paid for that, a little bit at a time, so that I’d still be here to go on doing it. You’ve shut that off, and I’ve got about a week. I’m frightened of it, I don’t mind saying.'],
+      ['king', 'I’m Emeric. I’m King Anselm as well, just now. I’ve been nine kings of Aurelia. Poor Vale’s no idea. He was sent to whisper in my ear, and it’s been thirty-one years of my own advice.'],
+      ['king', 'Every license gave me a little of somebody’s magic, so that I’d still be here to keep the nations busy with each other. You’ve shut that off, and I’ve got about a week. I’m frightened of it, I don’t mind saying.'],
+      ['you', 'Why, though? Why did you do any of it?'],
+      ['king', 'There was a reason, and it was a very good one. I’ve lost it somewhere. I grow back, you see, and a bit always gets left out. But I wrote myself a note. It says, “If you stop, they’ll start again.” It’s in my handwriting, so it must be true.'],
       ['king', 'There were two of you I might have left it to. I gave the order for you at the gate, and nobody who’s fit for this would be killed as easily as that. You came home. And now Selwyn writes to say that the other one’s locked up.'],
-      ['king', 'With nobody to do it, they’ll be back to hunting us by the spring. So I’ll have to take it back from the people in those houses, all in one go. I’m so sorry. I did try to think of something else.'],
+      ['king', 'So there’s only me, and I’ll have to take it back from the people in those houses, all in one go. I’m so sorry. I did try to think of something else.'],
+      ['king', 'I’d better warn you about the blood. It’s my own magic, and I never taught it to anybody. It’s what’s in the stamp on your license. I can’t choose what comes up, though, so do be careful.'],
     ],
-    pour: [['king', 'You’re very good. Give me a moment, would you?'], ['king', 'All this light is theirs. That’s every license I ever signed. I do remember the names, if that’s any help to you.']],
-    face: [['king', 'Oh, bother. There goes the face. I’d had that one for twenty years.'], ['king', 'This one’s mine. I was thirty-four, and I’d have quite liked to be thirty-five.']],
+    pour: [['king', 'You’re very good. Give me a moment, would you?'], ['king', 'All this light is theirs. That’s every license I ever signed. I used to know all the names. One of them had something to do with bread.']],
+    face: [['king', 'Oh, bother. There goes the face, and that’s the last name off the sword. I’d had that one for twenty years.'], ['king', 'This one’s mine. I was thirty-four, and I’d have quite liked to be thirty-five.']],
     seal: [['king', 'That’s enough, I think. Hold still, please, and I promise I’ll be quick about it.']],
     rook: ['Sorry! Sorry I’m late, I was counting the infants! There’s thirty-one, they’re all there!', 'I asked you who’d look after them if the Concord went, didn’t I? It turns out it’s me! Now push!'],
     help: [['nan', 'You let go of that one, love, and take your hands off my students while you’re at it.'], ['sallow', 'I kept quiet for thirty years. I think I’d like to make some noise now, please.'], ['jory', 'I said stand near my roof, didn’t I? Here it comes!']],
@@ -199,27 +203,34 @@ export const LORNE: Record<Path, KingSaid> = {
     lost: [['king', 'I’ve had such a lot of practice at this, you see. Please don’t get up.']],
     won: [['king', 'Oh. Well done.']],
     kneel: [
-      ['king', 'I’m all right. I’m just old. I’d forgotten what it’s like, it’s mostly knees.'],
-      ['king', 'They’ve all come out to look. There are some of my own soldiers there too, they must have followed me. And nobody’s so much as picked up a rope.'],
-      ['king', 'I never waited to see, you know. Not once. I always thought I knew what they’d do.'],
+      ['king', 'It’s gone quiet. Wait. Oh, there it is. I remember why.'],
+      ['king', 'They used to hunt us. We’d all promised never to use magic on a person, so everybody in my village just stood there and held hands. I broke it. I told them to stay as they were, and I’d be the other thing.'],
+      ['king', 'And when I was dying, each of them gave me a little, so that I could go on doing it. I asked them. I did ask, that first time.'],
+      ['king', 'It’s all coming back. Karrow. Eskerfell. You had a well, Perrin, and the bucket never hung straight.'],
+      'You don’t get to say that. You don’t get to remember the bucket.',
+      'They had your coats on! You’re their king! Why didn’t you just send your own soldiers?',
+      ['king', 'They’d have known, you see. You can’t get an army to march for something it knows it did. They had to be as angry as the Clans were.'],
+      ['king', 'They’ve all come out to look. There are some of those soldiers there too, they must have followed me. And nobody’s so much as picked up a rope.'],
+      ['king', 'I never waited to see, you know. Not once. I had it in writing that they’d start again.'],
       ['king', 'And you all stood up to me! Every one of you, even poor Mr. Sallow. I did it so that none of you would ever have to, and you’d have been perfectly all right.'],
       'You took it off the infants. Some of them are five! I stood in front of a door for you, and I got hurt doing it, and they were on the wrong side of it the whole time.',
       ['king', 'Yes. It was only ever a little bit each, you see. That’s what I used to say to myself. It’s a dreadful thing to be able to say.'],
-      'He’s just an old man. I really thought I’d feel better than this.',
-      ['king', 'There’s still some of it left in me. You can take it now, and that’ll be that. Or you can leave it to run out by itself, which I’d think would be about a winter. It’s up to you.'],
+      'He only looks about thirty. I really thought I’d feel better than this.',
+      ['king', 'You’d better have the sword. We gave one to every king there was, to keep them busy, and I kept the best one for myself. It’s got nine names on it, and none of them’s mine.'],
+      ['king', 'There’s still some magic left in me. You can take it now, and that’ll be that. Or you can leave it to run out by itself, which I’d think would be about a winter. It’s up to you.'],
     ],
   },
   // (In the crypt; and then in his head: see mind.ts. What's fought is what's left of him when the rest has gone.)
   uphold: {
     hello: [
       ['king', 'You came, and you’ve brought a coat! Good. Do mind the step. I had it put in, and I still trip on it.'],
-      ['king', 'That big tomb’s mine. I’ve been nine kings of Aurelia, and you do have to pretend to die in between. Poor Vale’s no idea. It’s been thirty-one years of him whispering my own advice in my ear.'],
+      ['king', 'That big tomb’s mine. I’m King Anselm at the moment. I’ve been nine kings of Aurelia, and you do have to pretend to die in between. Poor Vale’s no idea. It’s been thirty-one years of him whispering my own advice in my ear.'],
       ['king', 'Every license takes a little magic from whoever holds it, and it all comes to the seat. I’d like somebody else to have it now. I gave the order for you at the gate, and nobody who’s fit for this would be killed as easily as that. You came home. The other one frightens me, to be honest.'],
       ['king', 'And somebody’s been leaving notes for your friend. No, I didn’t mind. I used to leave notes, at the start.'],
       ['you', 'Why, though? Why did you do any of it?'],
       ['king', 'There was a reason. It was a very good one. I’ve lost it somewhere, that’s the trouble. You’d have to come and look.'],
     ],
-    pour: [['husk', 'All accounts to be collected. Everybody’s. It doesn’t matter whose.'], ['emeric', 'It’s calling in the licenses! That light’s all people! Keep moving!']],
+    pour: [['husk', 'All accounts to be collected. Everybody’s. It doesn’t matter whose.'], ['emeric', 'It’s calling in the licenses! That light’s all people! And do mind the blood, it never knows what’s going to come up!']],
     face: [['husk', 'There is no face on file.'], ['emeric', 'That’s all nine of them off, and there’s nobody under there. I did wonder.']],
     seal: [['husk', 'This account is closed. All accounts are closed.']],
     rook: [
@@ -255,6 +266,7 @@ export const LORNE: Record<Path, KingSaid> = {
     rest: [
       ['king', 'There are three of you. I only ever had me, and I thought that was the kind way to do it. I expect that’s where it went wrong.'],
       ['king', 'It goes to whoever sits down next, and so does the crown. It’s all in the founding charter. I’ve brought it with me, and a pen.'],
+      ['king', 'And do have the sword. We gave one to every king there was, to keep them busy, and I kept the best one for myself. It’s got nine names on it, and none of them’s mine.'],
       ['king', 'I don’t think I’ve got to do it any more, have I? I’d like to go now, if nobody needs me. I’m not frightened at all. How funny.'],
     ],
     after: [
@@ -282,7 +294,7 @@ export const ENDING: Record<Ending, EndingSaid> = {
   },
   spare: {
     label: 'Let him have his winter',
-    means: 'He’ll live it out as an ordinary old man, and answer for all of it.',
+    means: 'He’ll live it out as an ordinary man, and answer for all of it.',
     said: [['king', 'Are you sure? I don’t know how to be an ordinary one. What do people have for breakfast?'], ['nan', 'Porridge. Come on, love, up you get. You can make a start on the carrots.'], 'I’m still really angry with him. I’m going to be angry with him every day till spring.'],
     told: { title: 'A winter', text: 'You left Emeric Lorne what he had in him, and took away everything else. He’s got a room over the Undercroft, a very old name, and a great many people coming to ask him questions.' },
   },

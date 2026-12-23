@@ -11,6 +11,7 @@ import { Icon } from '../ui/Icon';
 import { SPELL_ICON, STATION_ICON } from '../ui/icons';
 import { Tracker } from './Quests';
 import { colors, hud as hudTheme, radius, spacing } from '../ui/theme';
+import { BLOOD } from '../world/blood';
 import { SPEAKER, type ExamView } from '../world/exam';
 import { togglePerf, type HudSnapshot } from '../world/runtime';
 
@@ -171,7 +172,27 @@ export function ExamHud({ hud, exam, onHurry, onSkip }: { hud: HudSnapshot; exam
 }
 
 /** Perrin Rook on a contract: their health, if it's you they've come for, and what they're saying. */
-function RivalTalk({ rival, clash, onHurry }: { rival: NonNullable<HudSnapshot['rival']>; clash: number | null; onHurry: () => void }) {
+/** The blood type that's come up (or the ones going by, till it does): a drop as full as that kind is common. */
+function BloodDrop({ lot }: { lot: NonNullable<HudSnapshot['lot']> }) {
+  const { name, odds } = BLOOD[lot.type];
+  const rare = lot.up && odds <= 3;
+  return (
+    <View pointerEvents="none" style={styles.lot} accessibilityLiveRegion="polite" accessibilityLabel={lot.up ? `Blood type ${lot.type}: ${name}` : 'Rolling a blood type'}>
+      <View style={[styles.drop, lot.up && { transform: [{ rotate: '45deg' }, { scale: 1.12 }] }, rare && { borderColor: '#ffd36a' }]}>
+        <View style={[styles.dropFill, { height: 14 + odds * 0.62 }]} />
+        <Text style={styles.dropType}>{lot.type}</Text>
+      </View>
+      {lot.up && (
+        <View>
+          <Text style={[styles.lotName, rare && { color: '#ffd36a' }]}>{name}</Text>
+          <Text style={styles.lotOdds}>{odds} in 100</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function RivalTalk({ rival, clash, lot, onHurry }: { rival: NonNullable<HudSnapshot['rival']>; clash: number | null; lot: HudSnapshot['lot']; onHurry: () => void }) {
   return (
     <View pointerEvents="box-none" style={styles.rivalTalk}>
       {rival.foe !== null && (
@@ -192,6 +213,7 @@ function RivalTalk({ rival, clash, onHurry }: { rival: NonNullable<HudSnapshot['
           <View style={{ flex: 1, backgroundColor: '#a47cff' }} />
         </View>
       )}
+      {lot && <BloodDrop lot={lot} />}
       {rival.hint ? (
         <Text pointerEvents="none" style={styles.warn}>
           {rival.hint}
@@ -278,7 +300,7 @@ export function BattleHud({ hud, contract, onRetreat, onHurry }: { hud: HudSnaps
             </Text>
           )}
           {hud.scroll && <ScrollCard id={hud.scroll} />}
-          {hud.rival ? <RivalTalk rival={hud.rival} clash={hud.clash} onHurry={onHurry} /> : hud.feed.map((line, i) => (
+          {hud.rival ? <RivalTalk rival={hud.rival} clash={hud.clash} lot={hud.lot} onHurry={onHurry} /> : hud.feed.map((line, i) => (
             <Text key={`${i}${line}`} style={[styles.feed, { opacity: 1 - i * 0.3 }]} numberOfLines={1}>
               {line}
             </Text>
@@ -359,6 +381,13 @@ const styles = StyleSheet.create({
   warn: { color: '#ffb27a', fontSize: 14, fontWeight: '900', textAlign: 'center', ...hudTheme.shadow },
   rival: { alignSelf: 'stretch', gap: 3 },
   rivalTalk: { alignSelf: 'stretch', alignItems: 'center', gap: 4, marginTop: 2 },
+  lot: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 50, marginTop: 4 },
+  // (A square with one sharp corner, stood on its end.)
+  drop: { width: 38, height: 38, borderRadius: 19, borderTopLeftRadius: 2, borderWidth: 2, borderColor: '#ffffff', backgroundColor: '#fff4f4', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '45deg' }] },
+  dropFill: { position: 'absolute', left: -12, right: -12, bottom: -12, backgroundColor: '#e02440', transform: [{ rotate: '-45deg' }] },
+  dropType: { transform: [{ rotate: '-45deg' }], color: '#3a0410', fontSize: 14, fontWeight: '900' },
+  lotName: { color: '#ffb3bd', fontSize: 15, fontWeight: '900', ...hudTheme.shadow },
+  lotOdds: { color: '#ffffff', fontSize: 11, fontWeight: '700', ...hudTheme.shadow },
   rivalName: { color: '#d9c8ff', fontSize: 12, fontWeight: '900', letterSpacing: 3, textAlign: 'center', ...hudTheme.shadow },
   // Low on the screen, out of the way of the beam and the portal above.
   down: { position: 'absolute', bottom: 22, left: 0, right: 0, alignItems: 'center' },

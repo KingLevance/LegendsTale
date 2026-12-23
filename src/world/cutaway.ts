@@ -54,6 +54,9 @@ export type PropKind =
   | 'glass'
   // A puppeteer's cross, `r` from end to end, facing (tx,tz), rocked from side to side by `h` and nodded by `k` (radians).
   | 'cross'
+  // The Sword of Nine Kings: its pommel at (x,y,z), its point at (tx,ty,tz), turned about its length by `h`, `r` broad for
+  // its length (1: as made). `k`: how many of its nine names are lit, and `m`: how it shines (0..1).
+  | 'crownblade'
   // A swarm of pages whirling round (x,y,z): `r` out, `h` tall, `a` of them shown.
   | 'pages'
   // A burning rock, `r` across, tumbling, its fire streaming back from where it's going (toward tx,ty,tz).
@@ -120,6 +123,8 @@ export type PropKind =
   // An afterimage: a figure of light `r` tall standing on (x,y,z), facing (tx,tz). `h` is its pose: 0 stands, 1 and 2
   // strike with a palm, 3 kicks, 4 spins, 5 lunges.
   | 'echo'
+  // The same, but a king with a crown on and a sword in his hand. `h`: 0 stands, 1 to 4 cut, 6 holds it up.
+  | 'kingecho'
   // A great maned beast of fire on all fours, `r` tall at the shoulder, standing on (x,y,z) and looking toward
   // (tx,tz); its jaws open by `h` (0..1), `k` rears its head back (0..1).
   | 'lion'

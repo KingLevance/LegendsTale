@@ -1,5 +1,5 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
-import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, WHOLE } from './after';
+import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, KINGS_SWORD, WHOLE } from './after';
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
 import { CAUSE, CHOICE, choosing, following, GATE, LANTERN_ID, heirWaiting, isCause, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, OUTFITS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
@@ -263,7 +263,7 @@ function tell(hero: Hero, contract: string, victory: boolean, { rival, papers: r
   if (contract === LANTERN_ID && following(hero)) return victory ? { hero: { ...hero, story: { ...at, rime: true } }, note: { followed: true } } : { hero, note: {} };
   // (Won is done, whether or not you and Perrin settled anything.)
   if (at.pick === contract && !at.helped) return victory ? { hero: { ...hero, story: { ...at, helped: true, last: contract } }, note: { helped: contract } } : { hero, note: {} };
-  if (at.choice && contract === KING[at.choice] && !at.ending) return victory && ending ? { hero: { ...hero, gold: hero.gold + ENDED_GOLD, story: { ...at, ending } }, note: { ended: ending } } : { hero, note: {} };
+  if (at.choice && contract === KING[at.choice] && !at.ending) return victory && ending ? { hero: { ...hero, gold: hero.gold + ENDED_GOLD, staffs: [...new Set([...hero.staffs, KINGS_SWORD])], story: { ...at, ending } }, note: { ended: ending } } : { hero, note: {} };
   if (!rival || !RISING[contract]) return { hero, note: {} };
   const s = storyOf(hero);
   const fresh = !s.clues.includes(contract);
@@ -352,7 +352,7 @@ export function reduce(state: GameState, action: Action): GameState {
       if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);
       if (payout.caused) lines.push(payout.caused === 'overthrow' ? 'Hollin’s safe. The clans are marching anyway.' : 'Hollin’s burned, and the clans think Aurelia did it.');
       if (payout.settled) lines.push(`${CHOICE[payout.settled].settled.title}: +${SETTLED_GOLD} gold.`);
-      if (payout.ended) lines.push(`${ENDING[payout.ended].told.title}: +${ENDED_GOLD} gold.`);
+      if (payout.ended) lines.push(`${ENDING[payout.ended].told.title}: +${ENDED_GOLD} gold, and the Sword of Nine Kings.`);
       if (payout.revealed) lines.push('You know what the Concord is now.');
       if (payout.clue) lines.push(`Something doesn’t add up: ${RISING[payout.clue].clue.title}.`);
       return withLog({ ...state, hero: quests.hero, outings: state.outings + 1, lastPayout: payout }, ...lines);

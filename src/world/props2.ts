@@ -73,7 +73,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'tag') return seal(true);
   if (kind === 'twister') return twister(lent);
   if (kind === 'crag' || kind === 'spire' || kind === 'breath') return lookFor12(kind);
-  if (kind === 'kettle' || kind === 'glass' || kind === 'cross') return lookFor14(kind);
+  if (kind === 'kettle' || kind === 'glass' || kind === 'cross' || kind === 'crownblade') return lookFor14(kind);
   if (kind === 'oak' || kind === 'root') return lookFor13(kind);
   if (isArm(kind)) return great(kind, lent);
   if (kind === 'beast') return beast(lent);

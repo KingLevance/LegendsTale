@@ -132,7 +132,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
             s.kind === 'grimoire'
               ? `Power ${s.power} · homing pages every ${s.rate}s · a page storm every 4th · ${s.element}`
               : s.kind === 'sword'
-                ? `Power ${s.power} · a swing every ${s.rate}s · turns missiles back · drinks mana while lit`
+                ? `Power ${s.power} · a swing every ${s.rate}s · turns missiles back · ${s.id === 'ninecrown' ? 'never runs out' : 'drinks mana while lit'}`
                 : `Power ${s.power} · a bolt every ${s.rate}s · ${s.element}`;
           return (
             <Row key={s.id} icon={WEAPON_ICON[s.kind]} name={s.name} detail={detail} description={s.description} active={equipped}>
@@ -754,7 +754,7 @@ export function PayoutPanel({ hero, payout, onDone }: { hero: Hero; payout: Payo
               )}
               {payout.ended && (
                 <Text style={styles.noteText}>
-                  And {num(ENDED_GOLD)} gold. {payout.ended === 'sit' ? 'Everybody’s magic is yours now' : 'Your magic’s all your own now'}: {Math.round(WHOLE.power * 100)}% more power, and {WHOLE.mana} more mana.
+                  And {num(ENDED_GOLD)} gold, and the Sword of Nine Kings. {payout.ended === 'sit' ? 'Everybody’s magic is yours now' : 'Your magic’s all your own now'}: {Math.round(WHOLE.power * 100)}% more power, and {WHOLE.mana} more mana.
                 </Text>
               )}
             </View>

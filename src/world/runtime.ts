@@ -14,6 +14,7 @@ import { choosing, type Path, rivalFor, rookInTown, storyOf, vennWaiting } from 
 import type { Action, Element, GameState, Loadout, SpellId } from '../engine/types';
 import type { Station } from './arena';
 import { CHARGE_FULL } from './arms2';
+import { BLOODS, LOT, type Blood } from './blood';
 import { examView, hurry, type ExamView } from './exam';
 import { hurryRival, rivalView, type RivalView } from './rival';
 import { clampCamera, makeInput } from './input';
@@ -97,6 +98,8 @@ export interface HudSnapshot {
   siege: { label: string | null; reading: boolean } | null;
   /** The last of the Sundering: how far you've pushed it (0 to 1). */
   clash: number | null;
+  /** What's coming up in Emeric's hand, or has (see blood.ts). */
+  lot: { type: Blood; up: boolean } | null;
   /** The King's beaten, and what happens next is up to you. */
   choosing: Path | null;
   /** It's gone dark, for a moment (see stalk.ts). */
@@ -597,6 +600,8 @@ export class WorldRuntime {
       rival: b?.rival && !b.result ? (b.king ? rivalView(b.rival, kingFights(b.king) ? b.king.who : null, b.king.mind ? 'husk' : 'king') : rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null)) : b?.hunt ? huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element]) : null,
       siege: ((s) => (b?.king ? { label: kingLabel(b.king), reading: false } : b?.cause ? { label: causeLabel(b.cause), reading: false } : b?.stalk ? { label: stalkLabel(b.stalk), reading: false } : s?.turned || (s && !b?.result) ? { label: siegeLabel(s, foes()), reading: s.stage === 'reading' && !s.read } : b?.sunder ? { label: sunderLabel(b.sunder, foes()), reading: false } : null))(b?.siege),
       clash: ((c) => (c && c.won === null ? Math.round(c.k * 50) / 50 : null))(b?.sunder?.clash ?? b?.king?.clash),
+      // (It goes by slower and slower, till it stops.)
+      lot: ((l) => (l ? { up: l.up, type: l.up ? l.type : BLOODS[Math.floor(16 * (1 - (1 - Math.min(1, l.t / LOT)) ** 2)) % 8] } : null))(b?.king?.lot),
       dark: !!b?.stalk?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
       sneaking: !!b?.stalk || b?.king?.stage === 'mind',
       unarmed: !!b?.stalk || (b?.king?.stage === 'mind' && !b.king.mind!.armed),

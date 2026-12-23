@@ -1,5 +1,6 @@
 /* Everything drawn. It reads the simulation each frame and never changes it: the ground and props are built once, the
    figures, missiles and effects are moved to match the sim. */
+import { namesLeft } from './king';
 import { nextFrame, once, place } from './bones';
 import { GLOW_LAYER, GLOWING, PostFx, isLight, lying, setGround, soften, standsUp } from './post';
 import * as THREE from 'three';
@@ -201,8 +202,8 @@ const ROOK_COAT = { ...ROOK_LOOK, dye: '#f1e8d6', capeDye: '#c9962f' };
 const ARBITER_LOOK = { dye: '#f1e8d6', tip: '#ffd36a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: STAFFS.archstaff.color, trim: STAFFS.archstaff.trim, capeDye: '#c9962f', hatDye: '#f1e8d6', seed: 0.7 };
 /** The King of Aurelia (see king.ts): royal blue, and a crown he never liked. And who's under it: a young man in a robe that
     was old three hundred years ago. */
-const KING_LOOK = { dye: '#2c4a9e', tip: '#ffe9a8', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#ffd98a', trim: '#e0b13c', headwear: 'crown' as const, capeDye: '#8c1f3c', seed: 0.2 };
-const LORNE_LOOK = { dye: '#e9dfc8', tip: '#ffffff', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#fff6e0', trim: '#c9a85a', hat: false, capeDye: '#6b5a8f', seed: 0.2 };
+const KING_LOOK = { dye: '#2c4a9e', tip: '#ffe9a8', weapon: 'sword' as const, staff: 'ninecrown' as const, blade: '#ffd98a', trim: '#e0b13c', headwear: 'crown' as const, capeDye: '#8c1f3c', seed: 0.2 };
+const LORNE_LOOK = { dye: '#e9dfc8', tip: '#ffffff', weapon: 'sword' as const, staff: 'ninecrown' as const, blade: '#fff6e0', trim: '#c9a85a', hat: false, capeDye: '#6b5a8f', seed: 0.2 };
 /** Speaker Rime (see stalk.ts): an old woman in the Clans' pale blue. */
 const RIME_LOOK = { dye: '#7fa6c2', tip: '#ffd98a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#ffd98a', trim: '#dfeaf2', capeDye: '#3f5f80', hatDye: '#cfe2ee', seed: 0.55 };
 /** Who there is in Emeric's head (see mind.ts): his own people, as well as he can remember them; what's left when he
@@ -214,7 +215,8 @@ const BLANK_LOOK = { ...LORNE_LOOK, dye: '#d9d4ea', capeDye: '#2a1840', trim: '#
 const LOOKS = { rime: RIME_LOOK, friend: FRIEND_LOOK, faded: FADED_LOOK, husk: HUSK_LOOK, blank: BLANK_LOOK };
 const LOOK_GLOW = { rime: '#5f8fb8', friend: '#c09a60', faded: '#cfd4e4', husk: '#6a38c8', blank: '#ece6ff' };
 type RookLook = (typeof LOOKS)[keyof typeof LOOKS] | typeof RIME_LOOK | typeof ROOK_LOOK | typeof ARBITER_LOOK | typeof KING_LOOK | typeof LORNE_LOOK;
-const ARBITER_BLOWS: Record<number, string> = { 3: 'Spellcast_Raise', 4: 'Spellcast_Shoot' };
+/** (The first three are the King's, with a sword in his hand.) */
+const ARBITER_BLOWS: Record<number, string> = { 0: '1H_Melee_Attack_Slice_Diagonal', 1: '1H_Melee_Attack_Slice_Horizontal', 2: '2H_Melee_Attack_Spin', 3: 'Spellcast_Raise', 4: 'Spellcast_Shoot' };
 /** Rook, hired with you: on a contract, on your side (not in the exam). */
 const besideYou = (u: Unit) => !!u.rook && u.team === 0 && (u.rook.role === 'fight' || u.brace > 1);
 /** What the camera looks past, even in town: it thins out in front of you instead. */
@@ -1549,6 +1551,11 @@ export class WorldScene {
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
+    // (A sword that's in anybody's hand but yours is always lit.)
+    if (body.ch?.blade) {
+      body.ch.blade.visible = true;
+      body.ch.blade.scale.y = 1;
+    }
     body.root.rotation.order = 'YXZ'; // (turned head over heels about its own side, by a special move)
     // On a frame that isn't its turn to move (see drawUnit), its bones aren't worked out again either.
     const root = body.root;
@@ -2029,6 +2036,7 @@ export class WorldScene {
     const pace = fightPace(sim);
     crowd.begin();
     this.bars.n = this.bars.fills[0] = this.bars.fills[1] = 0;
+    this.nines = sim.battle?.king ? namesLeft(sim.battle.king) : undefined;
     for (const u of sim.units) {
       seen.add(u.uid);
       const dead = u.state === 'dead';
@@ -2789,6 +2797,8 @@ export class WorldScene {
     this.particles.emit({ x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, life: 0.18, size: 2.2, grow: 1.6, color: '#ffffff', fadeTo: color });
   }
 
+  /** How many of the names on the King's sword are lit, if he's here. */
+  private nines: number | undefined = undefined;
   private drawUnit(u: Unit, v: UnitView, p: Sim['player'], dt: number, caught?: CutVictim, cutting = false) {
     const cam = this.camera;
     const alive = u.state !== 'dead';
@@ -2796,6 +2806,8 @@ export class WorldScene {
     const { body } = v;
     const ch = body.ch;
     body.root.userData.rest = false;
+    // (The names on the King's sword go out one at a time.)
+    if (ch?.names && this.nines !== undefined) for (let i = 0; i < 9; i++) ch.names[i].visible = i < this.nines;
     if (!alive) {
       v.deadFor += dt;
       // The fallen lie a while, then sink away.

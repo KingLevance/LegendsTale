@@ -30,6 +30,7 @@ import './moves2';
 import './moves11';
 import './moves12';
 import './moves13';
+import './moves14';
 import './moves5';
 import './moves6';
 import './moves8';
@@ -177,7 +178,7 @@ const ROOK_WAR_HP = 76;
 /** Arbiter Selwyn's. */
 const ARB_HP = 100;
 /** ...and the King's, over all three parts of it. */
-const KING_HP = 230;
+const KING_HP = 310;
 const ROOK_WAR_GROW = 0.14;
 const ROOK_ALLY_HP = 2.2;
 /** What a whole health bar's worth of one of their moves does to a foe, in blows of a champion. */
@@ -2933,7 +2934,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   if (!p.behind) p.stored = 0;
   if (p.lit) {
     // (Fed on souls, it asks nothing of you.)
-    if (p.slices <= 0) p.mana -= BLADE_DRAIN * dt;
+    if (p.slices <= 0 && weapon.id !== 'ninecrown') p.mana -= BLADE_DRAIN * dt;
     p.litIdle += dt;
     if (p.mana <= 0 && p.slices <= 0) {
       p.mana = 0;

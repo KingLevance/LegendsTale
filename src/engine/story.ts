@@ -444,7 +444,7 @@ export const SUNDER: Record<Path, SunderSaid> = {
     ],
     last: [['arbiter', 'Oh dear. Forty years, some of those took us. I’ll need to send for some people.']],
     read: [
-      ['captain', 'Everyone, quiet! Ours is from the King. “The Clans have burned one of their own villages, and blamed us for it. Meet them at the Sundering, and don’t hear any messengers.”'],
+      ['captain', 'Everyone, quiet! Ours is from King Anselm. “The Clans have burned one of their own villages, and blamed us for it. Meet them at the Sundering, and don’t hear any messengers.”'],
       ['soldier', 'Ours is from the chiefs. “Aurelia came to Hollin in the night and burned it, as they did at Eskerfell. Meet them at the Sundering, and don’t hear any messengers.”'],
       ['captain', 'That last bit’s the same. It’s word for word. Hold them up next to each other. It’s the same writing!'],
       ['captain', 'I’ve got my father’s in my pocket, from the war he didn’t come back from. It’s the same hand. It was never the King at all.'],

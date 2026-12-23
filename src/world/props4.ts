@@ -26,6 +26,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 export function lookFor4(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'ribbon') return ribbonLook();
   if (kind === 'echo') return echo();
+  if (kind === 'kingecho') return echo(true);
   if (kind === 'lion') return lion(lent);
   if (kind === 'phoenix') return phoenix(lent);
   if (kind === 'moon') return moon(lent);
@@ -136,12 +137,14 @@ function ribbonLook(): Look {
 
 /** What the afterimage is caught doing, by the prop's `h`. */
 const POSES: ([string, number] | null)[] = [null, ['Unarmed_Melee_Attack_Punch_A', 0.3], ['Unarmed_Melee_Attack_Punch_B', 0.3], ['Unarmed_Melee_Attack_Kick', 0.36], ['2H_Melee_Attack_Spin', 0.4], ['Dodge_Forward', 0.3]];
+/** A king's: cuts, a chop, a spin; and his sword held up. */
+const KING_POSES: ([string, number] | null)[] = [null, ['1H_Melee_Attack_Slice_Diagonal', 0.5], ['1H_Melee_Attack_Slice_Horizontal', 0.5], ['1H_Melee_Attack_Chop', 0.5], ['2H_Melee_Attack_Spin', 0.5], null, ['Spellcast_Raise', 0.9]];
 const FIGURE_TALL = 2.3;
 
-function echo(): Look {
+function echo(king = false): Look {
   const g = new THREE.Group();
   const { mat, uCol, uA } = ghostMat();
-  const ch = makeCharacter('mage', { weapon: 'none' });
+  const ch = makeCharacter('mage', king ? { weapon: 'sword', staff: 'ninecrown', headwear: 'crown' } : { weapon: 'none' });
   if (ch) {
     ch.root.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -171,7 +174,7 @@ function echo(): Look {
       const want = Math.round(pr.h);
       if (want !== pose) {
         pose = want;
-        const d = POSES[want];
+        const d = (king ? KING_POSES : POSES)[want];
         if (d) ch.whole(d[0], d[1], true);
         else ch.release();
       }

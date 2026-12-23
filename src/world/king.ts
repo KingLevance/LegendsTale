@@ -13,6 +13,10 @@
                 wind    drags you in, and then goes off: get away from him
                 shadow  four of him, and only one of them real
                 arcane  a thread that feeds your mana to him: get away, or hit him till he drops it
+              a sword with nine kings' names on it (his; `NAMES`), that go out one at a time:
+                sword   he comes at you and swings it: get back, or get round behind him
+              and a ninth school, that he never let anybody teach (see blood.ts):
+                blood   one of eight spells, whichever kind it comes up as; the rarer, the worse
      pour     a third of the way down, the rest of it comes to him from all over the city
      face     another third, and there's no more King: only who he was. Two things at once, from here on.
      seal     the last of it: he has you; and then Perrin's there
@@ -34,14 +38,18 @@ import { ARRIVE, BOLT_WIDE, TELL } from './rook';
 import type { Sim, Unit } from './sim';
 import { felt, floor, jolt, ringOut, STORM, strike } from './spells';
 import type { Clash } from './sunder';
+import { BLOOD, LIGHT_WIDE, LOT, BT, MEND_TIME, RED, rollBlood, THORN, TIDE_WIDE, VEIN_SPEED, type Blood } from './blood';
 import { follow, makeMind, mindLabel, REST, stepMind, VEIL, type Look, type Mind } from './mind';
 
 export type KingStage = 'hello' | 'mind' | 'wake' | 'rest' | 'duel' | 'pour' | 'face' | 'seal' | 'clash' | 'kneel' | 'choose' | 'after' | 'done';
-type Move = Element | 'rest';
+type Move = Element | 'sword' | 'blood' | 'rest';
+const NTH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
+/** Everyone he's been, first to last: they're down the blade of his sword. The last is who he is just now. */
+export const NAMES = ['Aldwin', 'Osric', 'Bertrand', 'Halden', 'Leofric', 'Edmund', 'Corwin', 'Tobias', 'Anselm'];
 interface Disc { x: number; z: number; r: number; t: number; harm: number }
 /** A wall of fire: which way it goes, how far along (from one side of the ring to the other), and where its gap is. */
 interface Wall { yaw: number; s: number; wait: number; gap: number; hit: boolean }
-interface Ring { x: number; z: number; r: number; hit: boolean }
+interface Ring { x: number; z: number; r: number; hit: boolean; speed?: number; harm?: number }
 export interface King {
   path: Path;
   stage: KingStage;
@@ -68,10 +76,18 @@ export interface King {
   discs: Disc[];
   walls: Wall[];
   rings: Ring[];
-  sweep: { yaw: number; rate: number; t: number; again: number; arms: number } | null;
-  pull: { t: number } | null;
+  sweep: { yaw: number; rate: number; t: number; again: number; arms: number; from: number; blood?: boolean } | null;
+  pull: { t: number; blood?: boolean } | null;
   /** The thread: how long it's been on you, and what he had when it was. */
-  tether: { t: number; hp: number } | null;
+  tether: { t: number; hp: number; blood?: boolean; sip?: number } | null;
+  /** What came up in his hand, and whether it's landed yet; what he's getting back by it; and the one place to stand. */
+  lot: { type: Blood; t: number; up: boolean } | null;
+  mend: { t: number; hp: number } | null;
+  last: { x: number; z: number; t: number } | null;
+  /** The sword, drawn back: which way, and how long. */
+  slash: { yaw: number; t: number } | null;
+  /** How many things he's done. */
+  done: number;
   shades: Unit[];
   /** Whatever he had when he went four ways. */
   shadeHp: number;
@@ -81,7 +97,7 @@ export interface King {
   stray: number;
   ease: number;
   ridden?: { key: number; dealt: number };
-  seen: Partial<Record<Element, boolean>>;
+  seen: Partial<Record<Move, boolean>>;
   clash: Clash | null;
   tries: number;
   tapped: boolean;
@@ -116,7 +132,7 @@ export interface KingKit {
   you(x: number, z: number, look: { x: number; z: number }): void;
   recalled(): void;
   remove(u: Unit): void;
-  act(id: string, element: Element, x: number, z: number, o?: { yaw?: number; pow?: number; rad?: number; targets?: Unit[] }): void;
+  act(id: string, element: Element, x: number, z: number, o?: { yaw?: number; pow?: number; rad?: number; targets?: Unit[]; color?: string }): void;
   lock(u: Unit): void;
   put(u: Unit, x: number, z: number): void;
   walk(u: Unit, dx: number, dz: number): void;
@@ -135,7 +151,7 @@ const FLOOR = { 1: 0.68, 2: 0.36, 3: 0.08 } as const;
 const DONE = 0.04;
 const RIDE = 0.12;
 /** Shares of your health. */
-const HARM = { fire: 0.15, frost: 0.13, storm: 0.11, earth: 0.12, light: 0.14, wind: 0.17, shadow: 0.13 };
+const HARM = { fire: 0.15, frost: 0.13, storm: 0.11, earth: 0.12, light: 0.14, wind: 0.17, shadow: 0.13, sword: 0.14 };
 const T0 = { fire: 1, frost: 0.95, earth: 0.85, light: 1.05, wind: 1.7, shade: 0.95, pop: 0.7 };
 export const WALL_SPEED = 11.5;
 export const GAP = 3;
@@ -147,6 +163,8 @@ export const THREAD_FAR = 15;
 const THREAD_LIFE = 5;
 const SHADE_LIFE = 5.2;
 const ROW = { n: 7, gap: 3, wide: 2, each: 0.1 };
+/** The sword: how long it's drawn back, how far it goes, and how far round to either side. */
+export const SLASH = { tell: 0.75, far: 7.8, wide: 1.2, gap: 0.62 };
 const APART = 8;
 const TAP = 0.058;
 const PUSH = 0.17;
@@ -155,7 +173,8 @@ const LOST = 0.4;
 const FROM = 24;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-const TOLD: Record<Element, string> = {
+const TOLD: Record<Exclude<Move, 'rest' | 'blood'>, string> = {
+  sword: 'Here comes the sword! Get back, or get round behind him',
   fire: 'A wall of fire! Find the gap and run through it',
   frost: 'Jump the frost as it reaches you',
   storm: 'Lightning, where you are and where you’re going. Keep moving!',
@@ -168,7 +187,7 @@ const TOLD: Record<Element, string> = {
 
 export const makeKing = (path: Path, at: { x: number; z: number; r: number; mid: { x: number; z: number } }, again: boolean, toll = 'forty', spots: { x: number; z: number }[] = [], recalled = false): King => ({
   path, stage: 'hello', t: 0, ...at, turned: true, phase: 1, who: null, rook: null, arbiter: null, move: 'rest', moveT: 0, step: 0, wait: 1, deck: [], side: 1, turnIn: 2,
-  discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, shades: [], shadeHp: 0, spent: 0, stray: 3, ease: 1, seen: {},
+  discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, lot: null, mend: null, last: null, slash: null, done: 0, shades: [], shadeHp: 0, spent: 0, stray: 3, ease: 1, seen: {},
   clash: null, tries: 0, tapped: false, held: false, tapAt: 0, helped: false, away: false, again, toll, ending: null, spots, mind: null, recalled, aid: 2, helpers: false, tomb: at,
 });
 
@@ -204,7 +223,7 @@ export const kingFights = (k: King) => k.stage === 'duel' || k.stage === 'pour' 
 /** Whatever he had in hand, gone. */
 function calm(k: King, kit: KingKit) {
   for (const u of k.shades) kit.remove(u);
-  Object.assign(k, { discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, shades: [], move: 'rest', moveT: 0, step: 0 });
+  Object.assign(k, { discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, lot: null, mend: null, last: null, slash: null, shades: [], move: 'rest', moveT: 0, step: 0 });
 }
 function still(k: King, kit: KingKit) {
   calm(k, kit);
@@ -502,19 +521,19 @@ function hazards(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
   k.walls = k.walls.filter((w) => w.s < k.r);
   for (const w of k.rings) {
     const was = w.r;
-    w.r += WAVE_SPEED * dt;
+    w.r += (w.speed ?? WAVE_SPEED) * dt;
     const far = Math.hypot(p.x - w.x, p.z - w.z);
     if (w.hit || w.r <= 0 || far < was - 0.5 || far > w.r + 0.3) continue;
     w.hit = true;
-    if (over < 0.55) hurt(HARM.frost);
+    if (over < 0.55) hurt(w.harm ?? HARM.frost);
   }
   k.rings = k.rings.filter((w) => w.r < k.r * 2);
   if (k.sweep) {
     const s = k.sweep;
     s.t += dt;
     s.again -= dt;
-    if (s.t > T0.light) s.yaw += s.rate * dt;
-    if (s.t > T0.light && s.again <= 0) {
+    if (s.t > s.from) s.yaw += s.rate * dt;
+    if (s.t > s.from && s.again <= 0) {
       const dx = p.x - u.x;
       const dz = p.z - u.z;
       for (let i = 0; i < s.arms; i++) {
@@ -522,44 +541,70 @@ function hazards(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
         const ahead = dx * Math.sin(a) + dz * Math.cos(a);
         if (ahead < 0.5 || ahead > BEAM_FAR || Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) > 0.75 || over > 0.75) continue;
         s.again = 0.8;
-        hurt(HARM.light);
+        hurt(s.blood ? BLOOD['A−'].harm : HARM.light);
         break;
       }
     }
-    if (s.t > T0.light + BEAM_LIFE) k.sweep = null;
+    if (s.t > s.from + BEAM_LIFE) k.sweep = null;
   }
   if (k.pull) {
+    const { blood } = k.pull;
     k.pull.t += dt;
     const dx = u.x - p.x;
     const dz = u.z - p.z;
     const d = Math.hypot(dx, dz) || 1;
     if (here && k.pull.t > 0.3 && d > 2.5) {
-      const v = (over > 0.5 ? 2.6 : 4.6) * dt;
+      const v = (over > 0.5 ? 2.6 : blood ? 5.2 : 4.6) * dt;
       kit.drag((dx / d) * v, (dz / d) * v);
     }
-    if (k.pull.t >= T0.wind) {
-      if (d < BURST_WIDE && over < 3) hurt(HARM.wind);
+    if (k.pull.t >= (blood ? BT.tide : T0.wind)) {
+      if (d < (blood ? TIDE_WIDE : BURST_WIDE) && over < 3) hurt(blood ? BLOOD['B−'].harm : HARM.wind);
       k.pull = null;
     }
+  }
+  // (Never back past where this part of it began.)
+  const mend = (share: number) => {
+    const most = u.maxHp * (k.phase === 1 ? 1 : FLOOR[(k.phase - 1) as 1 | 2]);
+    const got = u.hp < most ? Math.min(most, u.hp + u.maxHp * share) - u.hp : 0;
+    u.hp += got;
+    return got;
+  };
+  if (k.slash && (k.slash.t += dt) >= SLASH.tell) {
+    const d = Math.hypot(p.x - u.x, p.z - u.z);
+    if (d < SLASH.far && over < 2.6 && (d < 1 || Math.abs(wrap(Math.atan2(p.x - u.x, p.z - u.z) - k.slash.yaw)) < SLASH.wide)) hurt(HARM.sword);
+    k.slash = null;
+  }
+  if (k.mend) {
+    const s = k.mend;
+    s.t += dt;
+    s.hp += mend(0.014 * dt);
+    if (s.hp - u.hp > u.maxHp * 0.022 || s.t > MEND_TIME) {
+      if (s.t <= MEND_TIME) kit.act('king.snap', 'arcane', u.x, u.z, { color: RED });
+      k.mend = null;
+    }
+  }
+  if (k.last && (k.last.t += dt) >= BT.last) {
+    if (Math.hypot(p.x - k.last.x, p.z - k.last.z) > LIGHT_WIDE + 0.3) hurt(BLOOD['AB−'].harm);
+    k.last = null;
   }
   if (k.tether) {
     const s = k.tether;
     s.t += dt;
     const far = Math.hypot(u.x - p.x, u.z - p.z);
     if (s.t > 0.7) {
-      kit.drain(0.13 * dt);
-      // (Never back past where this part of it began.)
-      const most = u.maxHp * (k.phase === 2 ? FLOOR[1] : FLOOR[2]);
-      const got = u.hp < most ? Math.min(most, u.hp + u.maxHp * 0.007 * dt) - u.hp : 0;
-      u.hp += got;
-      s.hp += got;
+      if (!s.blood) kit.drain(0.13 * dt);
+      else if ((s.sip = (s.sip ?? 0) - dt) <= 0) {
+        s.sip = 0.65;
+        hurt(BLOOD['AB+'].harm);
+      }
+      s.hp += mend((s.blood ? 0.012 : 0.007) * dt);
     }
     const broke = far > THREAD_FAR || s.hp - u.hp > u.maxHp * 0.035;
     if (broke || s.t > THREAD_LIFE || !here) {
       k.tether = null;
       if (broke) {
         k.spent = 1.5;
-        kit.act('king.snap', 'arcane', (u.x + p.x) / 2, (u.z + p.z) / 2);
+        kit.act('king.snap', 'arcane', (u.x + p.x) / 2, (u.z + p.z) / 2, s.blood ? { color: RED } : {});
       }
     }
   }
@@ -612,18 +657,20 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
     kit.walk(u, (gx / l) * 2.6 * dt, (gz / l) * 2.6 * dt);
     u.moving = true;
     if ((k.wait -= dt) > 0) return;
-    if (!k.deck.length) {
+    // (Every fourth thing he does is the sword, and every fourth, his own blood.)
+    const own = ++k.done % 4 === 2 ? 'sword' : k.done % 4 === 0 ? 'blood' : null;
+    if (!own && !k.deck.length) {
       // (What's new comes first, and so does anything you've been too quick for so far; and never the same thing twice running.)
       const fresh: Element[] = ['light', 'shadow', 'wind', 'arcane'];
       const old: Element[] = ['fire', 'frost', 'storm', 'earth'];
       const mix = (list: Element[]) => list.map((e) => [sim.random(), e] as const).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
       k.deck = k.phase === 1 ? mix(old) : k.phase === 2 && !k.seen.light ? ['light', 'fire', 'shadow', 'frost', 'wind', 'storm', 'arcane', 'earth'] : [...mix(fresh.filter((e) => !k.seen[e])), ...mix([...fresh.filter((e) => k.seen[e]), ...old])];
     }
-    const next = k.deck.shift()!;
+    const next = own ?? k.deck.shift()!;
     Object.assign(k, { move: next, moveT: 0, step: 0 });
     if (!k.seen[next]) {
       k.seen[next] = true;
-      hint(r, TOLD[next], 4.5);
+      if (next !== 'blood') hint(r, TOLD[next], 4.5);
     }
   }
   const { phase, moveT: t } = k;
@@ -689,7 +736,7 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
       k.step = 1;
       cast(T0.light, 4);
       // (From a third of a turn off, round to you and on past.)
-      k.sweep = { yaw: Math.atan2(dx, dz) - k.side * 1.7, rate: k.side * (phase === 3 ? 2.6 : 2.1), t: 0, again: 0, arms: phase === 3 ? 2 : 1 };
+      k.sweep = { yaw: Math.atan2(dx, dz) - k.side * 1.7, rate: k.side * (phase === 3 ? 2.6 : 2.1), t: 0, again: 0, arms: phase === 3 ? 2 : 1, from: T0.light };
       kit.act('king.sweep', 'light', u.x, u.z, { targets: [u] });
     }
     if (k.sweep) u.yaw = k.sweep.yaw;
@@ -764,7 +811,151 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
     }
     face();
     if (!k.tether) rest(0.8);
+  } else if (k.move === 'sword') {
+    // At you, till he's near enough (or it's been long enough); and then once, or twice, or three times.
+    if (k.step === 0) {
+      face(12);
+      u.moving = true;
+      kit.walk(u, (dx / d) * Math.min(d, 10 * dt), (dz / d) * Math.min(d, 10 * dt));
+      if (d > 4.6 && t < 1.1) return;
+      k.step = 1;
+      k.moveT = SLASH.gap;
+      return;
+    }
+    if (!k.slash && k.step <= phase && t >= SLASH.gap) {
+      const yaw = Math.atan2(dx, dz);
+      u.yaw = yaw;
+      k.slash = { yaw, t: 0 };
+      cast(SLASH.tell, k.step === 3 ? 2 : k.step - 1);
+      kit.act('king.slash', 'arcane', u.x, u.z, { yaw, pow: k.step % 2 ? 1 : -1 });
+      k.step++;
+      k.moveT = -SLASH.tell;
+    }
+    if (!k.slash && k.step > phase && t > 0.35) rest(1);
+  } else if (k.move === 'blood') {
+    if (k.step === 0) {
+      k.step = 1;
+      cast(0.9, 3);
+      // (At the last there's more of it than there is of him: it comes up twice, and he takes the rarer.)
+      k.lot = { type: rollBlood(sim.random, phase === 3 ? 2 : 1), t: 0, up: false };
+      kit.act('blood.roll', 'fire', u.x, u.z, { targets: [u], color: RED });
+      r.hintLeft = 0;
+    }
+    const lot = k.lot!;
+    lot.t += dt;
+    if (!k.sweep) face();
+    if (k.step === 1 && t >= LOT) {
+      k.step = 2;
+      lot.up = true;
+      hint(r, BLOOD[lot.type].told, 3.2);
+      k.moveT = 0;
+      cast(1, 4);
+    }
+    if (k.step >= 2 && bleed(k, lot.type, sim, kit)) {
+      const rare = lot.type === 'AB−';
+      k.lot = null;
+      // (It takes it out of him, the rarest: that's your chance.)
+      if (rare) k.spent = 3;
+      rest(1.1);
+    }
   }
+}
+
+/** What he does with it, whichever it is (`k.moveT`: since it came up). True once that's over. */
+function bleed(k: King, type: Blood, sim: Sim, kit: KingKit): boolean {
+  const p = sim.player;
+  const u = k.who!;
+  const t = k.moveT;
+  const n = k.step - 2;
+  const { harm } = BLOOD[type];
+  const put = (x: number, z: number, wide: number, at: number) => void k.discs.push({ x, z, r: wide, t: at, harm });
+  const act = (id: string, x = u.x, z = u.z, o: { yaw?: number; rad?: number } = {}) => kit.act(id, 'fire', x, z, { targets: [u], color: RED, ...o });
+  if (type === 'O+') {
+    const many = 5 + k.phase * 2;
+    if (n < many && t >= n * 0.27) {
+      const a = sim.random() * Math.PI * 2;
+      const far = n % 3 === 2 ? 2.5 + sim.random() * 4 : 0;
+      const lead = n % 3 === 1 ? 0.8 : 0;
+      const [x, z] = [p.x + p.vx * lead + Math.sin(a) * far, p.z + p.vz * lead + Math.cos(a) * far];
+      put(x, z, 2.2, BT.rain);
+      act('blood.rain', x, z, { rad: 2.2 });
+      k.step++;
+    }
+    return t > many * 0.27 + 0.8;
+  }
+  if (type === 'A+') {
+    const many = k.phase === 1 ? 2 : 3;
+    if (n < many && t >= n * 0.95) {
+      k.rings.push({ x: u.x, z: u.z, r: 1.5 - VEIN_SPEED * BT.vein, hit: false, speed: VEIN_SPEED, harm });
+      act('blood.vein', u.x, u.z, { rad: k.r * 1.3 });
+      k.step++;
+    }
+    return t > (many - 1) * 0.95 + BT.vein + 0.5;
+  }
+  if (type === 'B+') {
+    if (n < 2 && t >= n * 1.15) {
+      const first = Math.atan2(p.x - u.x, p.z - u.z) + (n ? Math.PI / THORN.rows : 0);
+      for (let i = 0; i < THORN.rows; i++) {
+        const yaw = first + (i / THORN.rows) * Math.PI * 2;
+        for (let j = 0; j < THORN.n; j++) put(u.x + Math.sin(yaw) * (2.6 + j * THORN.gap), u.z + Math.cos(yaw) * (2.6 + j * THORN.gap), THORN.wide * (0.75 + j * 0.05), BT.thorn + j * THORN.each);
+        act('blood.thorn', u.x, u.z, { yaw });
+      }
+      k.step++;
+    }
+    return t > 1.15 + BT.thorn + 0.7;
+  }
+  const once = n === 0;
+  if (once) k.step++;
+  if (type === 'O−') {
+    if (once) {
+      k.mend = { t: 0, hp: u.hp };
+      act('blood.given');
+    }
+    return !k.mend;
+  }
+  if (type === 'A−') {
+    if (once) {
+      k.sweep = { yaw: Math.atan2(p.x - u.x, p.z - u.z) - k.side * 1.5, rate: k.side * 2.5, t: 0, again: 0, arms: 2, from: BT.sweep, blood: true };
+      act('blood.sweep');
+    }
+    if (k.sweep) u.yaw = k.sweep.yaw;
+    return !k.sweep;
+  }
+  if (type === 'AB+') {
+    if (once) {
+      k.tether = { t: 0, hp: u.hp, blood: true };
+      act('blood.thirst');
+    }
+    return !k.tether;
+  }
+  if (type === 'B−') {
+    if (once) {
+      k.pull = { t: 0, blood: true };
+      act('blood.tide');
+    }
+    return t > BT.tide + 0.4;
+  }
+  if (once) {
+    // (Somewhere you've got to run to; and never out past the edge.)
+    const a = Math.atan2(k.x - p.x, k.z - p.z) + (sim.random() - 0.5) * 1.6;
+    const far = Math.min(12, k.r * 0.9);
+    let x = p.x + Math.sin(a) * far;
+    let z = p.z + Math.cos(a) * far;
+    const over = Math.hypot(x - k.x, z - k.z) / (k.r * 0.8);
+    if (over > 1) {
+      x = k.x + (x - k.x) / over;
+      z = k.z + (z - k.z) / over;
+    }
+    k.last = { x, z, t: 0 };
+    act('blood.last', x, z);
+  }
+  return !k.last;
+}
+/** How many of the nine are still lit, on his sword: they've all gone out by the time his face has. */
+export function namesLeft(k: King): number {
+  const u = k.who;
+  if (!u || k.phase === 3 || k.stage === 'face') return 0;
+  return Math.max(1, Math.min(9, Math.ceil((9 * (u.hp / u.maxHp - FLOOR[2])) / (1 - FLOOR[2]))));
 }
 
 /** The two of you go to either end of it. */
@@ -885,8 +1076,9 @@ export function kingLabel(k: King): string {
   if (k.stage === 'mind') return mindLabel(k.mind!);
   if (k.stage === 'clash' || k.stage === 'seal') return 'All of you, and him';
   if (k.stage === 'wake' || k.stage === 'rest' || k.stage === 'kneel' || k.stage === 'choose' || k.stage === 'after' || k.stage === 'done') return 'It’s over';
-  if (k.mind) return k.phase === 1 ? 'Nine kings, all at once' : k.phase === 2 ? 'Every license he ever signed' : 'Nobody at all';
-  return k.phase === 1 ? 'The King of Aurelia' : k.phase === 2 ? 'Every license he ever signed' : 'Only Emeric';
+  const left = namesLeft(k);
+  if (!left) return k.mind ? 'Nobody at all' : 'Only Emeric';
+  return `King ${NAMES[left - 1]}, the ${NTH[left - 1]}`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1002,6 +1194,45 @@ defineAct('king.stone', T0.earth + ROW.n * ROW.each + 0.7, () => {
       shake(0.22 * felt(px, pz));
     }
   }
+});
+
+/** The sword, drawn back and brought round: where it'll go is on the ground before it does. */
+defineAct('king.slash', SLASH.tell + 0.5, () => {
+  const { ax: x, ay: y, az: z, yaw, pow: way } = st.c as { ax: number; ay: number; az: number; yaw: number; pow: number };
+  const T = SLASH.tell;
+  const { far, wide } = SLASH;
+  const at = (a: number, r = far) => [x + Math.sin(yaw + a) * r, z + Math.cos(yaw + a) * r] as const;
+  if (st.t < T) {
+    const a = Math.min(1, st.t * 5);
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      const [x0, z0] = at(lerp(-wide, wide, i / n));
+      const [x1, z1] = at(lerp(-wide, wide, (i + 1) / n));
+      propTo(i, 'beam', x0, ground(x0, z0) + 0.15, z0, x1, ground(x1, z1) + 0.15, z1, 0.12, a, WARN).m = 2;
+    }
+    for (const e of [-1, 1]) {
+      const [x1, z1] = at(e * wide);
+      propTo(e < 0 ? n : n + 1, 'beam', x, y + 0.15, z, x1, ground(x1, z1) + 0.15, z1, 0.12, a, WARN).m = 2;
+    }
+    // (And it fills, from one side to the other: that's how long there is.)
+    const [xf, zf] = at(way * lerp(-wide, wide, seg(0, T)));
+    propTo(n + 2, 'beam', x, y + 0.2, z, xf, ground(xf, zf) + 0.2, zf, 0.3, 0.8 * a, CROWN).m = 2;
+    return;
+  }
+  const k = seg(T, T + 0.16);
+  const fade = 1 - seg(T + 0.16, T + 0.45);
+  const [hx, hz] = at(way * lerp(-wide, wide, k), far * 0.82);
+  const s = propTo(0, 'ribbon', x, y + 1.3, z, hx, y + 1.3, hz, 2.6, fade, CROWN);
+  Object.assign(s, { h: way * 2 * wide * k, nx: 0, ny: 1, nz: 0 });
+  if (!on(T)) return;
+  sound('swing_heavy', x, z, 70, 1);
+  sound('clang_big', x, z, 60, 0.4);
+  for (let i = 0; i < 7; i++) {
+    const [px, pz] = at(lerp(-wide, wide, i / 6), far * 0.85);
+    sparks(px, ground(px, pz) + 0.7, pz, 5, 7, { life: 0.45, size: 0.3, color: '#ffffff', fadeTo: CROWN, gravity: 10, drag: 1.2 });
+  }
+  light(x + Math.sin(yaw) * 4, y + 2, z + Math.cos(yaw) * 4, 9, 18, 0.2, CROWN);
+  shake(0.35 * felt(x, z));
 });
 
 defineAct('king.sweep', T0.light + BEAM_LIFE + 0.3, () => {

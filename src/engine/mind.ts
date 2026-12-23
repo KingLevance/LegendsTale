@@ -58,6 +58,7 @@ export const MEMORIES = {
     friends: ['Have a bit of my magic, then. I only use it for the bread.', 'Take some every year, if it helps. I shan’t miss it.', 'Will it hurt? Oh! No, it’s rather warm, isn’t it?', 'You look after us, and we’ll look after you. Write it down, so that it’s fair.'],
     after: [
       ['arbiter', 'That’s the first form. That’s Form One! It’s got a thumbprint on it, and a bit of jam.'],
+      ['king', 'That isn’t jam. It’s blood magic, a license. I never taught it to anybody else. I didn’t like it much.'],
       ['emeric', 'You stay just as you are, then, all of you. I’ll be the other thing. I’ll do it so that none of you ever has to.'],
       'He asked them. They all said yes.',
       ['king', 'I did ask, didn’t I? I wonder when I stopped.'],
@@ -90,6 +91,8 @@ export const MEMORIES = {
         ['king', 'There’s a sign, look, and I can’t read it. Was it somewhere important?'],
         'It’s Eskerfell. It’s called Eskerfell. I was nine. We had a well with a wonky bucket, and you don’t even know what it says on the sign.',
         ['king', 'No. I’m so sorry. I don’t even remember minding.'],
+        'They had your coats on. Your own country’s coats! Why didn’t you just send your own soldiers?',
+        ['king', 'They can’t march off angry about something they know they did. And they’d have been ashamed of me. I think that’s why I never told them. So I must have minded, once.'],
       ],
     ],
   },

@@ -62,6 +62,7 @@ describe('special moves', () => {
     ['spiritchains', 'fetters'],
     ['reaper', 'harvest'],
     ['demonblade', 'bloodeclipse'],
+    ['ninecrown', 'ninekings'],
     ['titanfists', 'barrage'],
     ['dawnbow', 'heavenpiercer'],
     ['stoneheart', 'colossus'],

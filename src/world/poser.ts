@@ -156,7 +156,8 @@ export class Poser {
       const held = l.side < 0 ? Math.min(1, Math.hypot(...s.rt)) : 0;
       if (held > 0.01) {
         // (A staff lies along the fist, most else out past the thumb: whichever way it's hung there, its own y.)
-        (l.slot.children[0] ?? l.slot).getWorldQuaternion(qw);
+        // (The King's sword is set in it at a slant: it's the blade itself that's to be pointed.)
+        (l.slot.getObjectByName('kinghilt') ?? l.slot.children[0] ?? l.slot).getWorldQuaternion(qw);
         e.set(0, 1, 0).applyQuaternion(qw);
         this.from(h.set(0, 0, 0), s.rt, 1, g).normalize();
         turn(l.end, q.setFromUnitVectors(e, g).slerp(NONE, 1 - held));

@@ -151,6 +151,8 @@ export const STAFFS: Record<StaffId, StaffDef> = {
   // A demon's sword: a black blade in a crimson glow, and wings of red crystal at your back while it's lit. Its special
   // move is its own (Blood Eclipse, in moves7.ts).
   demonblade: { id: 'demonblade', name: 'Demon Sword', description: 'A black blade in a crimson glow; wings of red crystal open at your back while it burns. Its special move tears the air open on an eye and draws out a blade of crystal taller than the trees.', kind: 'sword', element: 'shadow', power: 32, rate: 0.36, price: 2600, rank: 3, from: 'quest', color: '#ff2438', special: 'bloodeclipse' },
+  // Emeric Lorne's (see king.ts), and then yours. It's steel: it wants no mana to stay lit.
+  ninecrown: { id: 'ninecrown', name: 'Sword of Nine Kings', description: 'Nine names are cut into the blade, all in the same handwriting, because they were all the same man. It never runs out of mana. Its special move calls up the nine of them, one at a time.', kind: 'sword', element: 'arcane', power: 40, rate: 0.36, price: 6000, rank: 4, from: 'won', color: '#ffd98a', trim: '#2546b8', special: 'ninekings' },
   // The arms: thirteen ways to fight that aren't a staff. Each has its own combo (ARMS in sim.ts) and its own special move.
   titanfists: { id: 'titanfists', name: 'Titan Gauntlets', description: 'Stone fists wreathed in flame. Fast, close and relentless: the fourth blow is a kick that sends them flying.', kind: 'gauntlets', element: 'fire', power: 15, rate: 0.24, price: 800, rank: 1, from: 'quest' },
   twinfangs: { id: 'twinfangs', name: 'Twin Fangs', description: 'Two knives of black ice. Quick cuts, and the third puts you behind your mark.', kind: 'daggers', element: 'frost', power: 15, rate: 0.22, price: 700, rank: 1 },

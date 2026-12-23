@@ -1,13 +1,16 @@
 /* Act five, on both roads: what Venn asks, the job or the war you pick, and Emeric Lorne at the end of it, played by the
    bot, with each way it can end. */
 import { describe, expect, it } from '@jest/globals';
-import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, KING, LORNE, PICKING, SUMMONS } from '../../engine/after';
+import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, KING, KINGS_SWORD, LORNE, PICKING, SUMMONS } from '../../engine/after';
 import { MEMORIES } from '../../engine/mind';
 import { HEIR, SUSPECTS } from '../../engine/heir';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
 import { CLUES, following, heirWaiting, LANTERN_ID, otherPath, type Path, picking, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, vennHas, vennSays, vennWaiting } from '../../engine/story';
+import { deserialize, serialize } from '../../engine/saveFormat';
 import type { ContractResult, GameState, Hero } from '../../engine/types';
+import { BLOOD, BLOODS, rollBlood } from '../blood';
+import { namesLeft } from '../king';
 import { GEAR, play } from './botPlay';
 
 const ROADS: Path[] = ['overthrow', 'uphold'];
@@ -60,6 +63,8 @@ describe('act five', () => {
     const s = sent(path);
     const after = won(s, KING[path], { rival: 'beaten', ending });
     expect(after.lastPayout).toMatchObject({ ended: ending });
+    expect(after.hero.staffs.filter((w) => w === KINGS_SWORD)).toHaveLength(1);
+    expect(deserialize(serialize({ ...after, hero: { ...after.hero, staffs: ['wand'] } }))!.hero.staffs).toContain(KINGS_SWORD);
     expect(after.hero.gold).toBeGreaterThanOrEqual(s.hero.gold + ENDED_GOLD);
     expect(battleStats(after.hero).power).toBeGreaterThan(battleStats(s.hero).power);
     expect(storyGoal(after.hero)).toBeNull();
@@ -154,11 +159,57 @@ describe('Emeric Lorne', () => {
     if (process.env.BOT_REPORT) console.log(path, ending, JSON.stringify({ ...r, at, moves }), said.join(' | '));
     expect(r.result).toBe('victory');
     expect(result).toMatchObject({ rival: 'beaten', victory: true, ending });
-    // (All eight of them, and everything there is to say.)
-    expect(Object.keys(moves)).toHaveLength(8);
+    // (All eight of them, the sword and the blood, and everything there is to say.)
+    // (With Perrin and Selwyn beside you it can be over before he's got to the last of them.)
+    expect(Object.keys(moves).length).toBeGreaterThanOrEqual(path === 'uphold' ? 8 : 10);
+    expect(moves).toMatchObject({ sword: expect.any(Number), blood: expect.any(Number) });
     const { hello, pour, face, seal, rook, kneel, rest = [], after = [] } = LORNE[path];
     const mind = path === 'uphold' ? MIND : [];
     for (const line of words([...hello, ...mind, ...pour, ...face, ...seal, ...rook, ...kneel, ...rest, ...after, ...ENDING[ending].said])) expect(said).toContain(line.replace('{toll}', 'ninety-one'));
+  });
+
+  it('comes up as often as it does in people, and rarer rolled twice', () => {
+    expect(BLOODS.reduce((n, b) => n + BLOOD[b].odds, 0)).toBe(100);
+    const count = (times: number) => {
+      let s = 1;
+      const random = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+      const n = Object.fromEntries(BLOODS.map((b) => [b, 0]));
+      for (let i = 0; i < 20000; i++) n[rollBlood(random, times)] += 1 / 200;
+      return n;
+    };
+    const once = count(1);
+    for (const b of BLOODS) expect(Math.abs(once[b] - BLOOD[b].odds)).toBeLessThan(1.2);
+    expect(count(2)['AB−']).toBeGreaterThan(once['AB−'] * 1.5);
+  });
+
+  it('has all eight kinds of blood in him, and each comes to an end; and the names on his sword go out', () => {
+    const { hero } = sent('overthrow');
+    const seen: Record<string, number> = {};
+    const names: number[] = [];
+    let next = 0;
+    let lot: unknown = null;
+    play(KING.overthrow, hero, 4, rivalFor(hero, KING.overthrow, 4), (sim) => {
+      const k = sim.battle!.king!;
+      sim.player.hp = Math.max(sim.player.hp, battleStats(hero).maxHp * 0.9);
+      if (k.stage === 'duel' && next < 8) k.who!.hp = Math.max(k.who!.hp, k.who!.maxHp * 0.8);
+      if (k.lot && k.lot !== lot) {
+        lot = k.lot;
+        k.lot.type = BLOODS[Math.min(7, next)];
+      }
+      if (!k.lot && lot) {
+        lot = null;
+        next++;
+      }
+      if (k.lot?.up && next < 8) seen[k.lot.type] = (seen[k.lot.type] ?? 0) + 1 / 30;
+      if (names[names.length - 1] !== namesLeft(k)) names.push(namesLeft(k));
+      if (k.stage === 'clash') k.tapped = true;
+      if (k.stage === 'choose') k.ending = 'finish';
+    }, 520);
+    if (process.env.BOT_REPORT) console.log(seen, names);
+    expect(Object.keys(seen).sort()).toEqual([...BLOODS].sort());
+    for (const s of Object.values(seen)) expect(s).toBeLessThan(6.5);
+    expect(names).toContain(1);
+    expect(names).toContain(0);
   });
 
   it('only has to be gone through once: his head', () => {

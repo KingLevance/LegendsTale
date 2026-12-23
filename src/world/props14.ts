@@ -2,6 +2,7 @@
 // mirror with a dawn in it, and the cross a puppeteer holds. See cutaway.ts for what each kind's numbers mean.
 
 import * as THREE from 'three';
+import { kingSword } from './gear';
 import type { Look } from './props2';
 
 const c1 = new THREE.Color();
@@ -177,4 +178,35 @@ function cross(): Look {
   };
 }
 
-export const lookFor14 = (kind: 'kettle' | 'glass' | 'cross'): Look => (kind === 'kettle' ? kettle() : kind === 'glass' ? glass() : cross());
+/** The Sword of Nine Kings, as big as you like. */
+function crownblade(): Look {
+  const g = new THREE.Group();
+  const { solid: parts, names } = kingSword('#ffe9a8');
+  const mats = [...new Set(parts.map((m) => m.material as THREE.MeshPhongMaterial))];
+  for (const m of mats) Object.assign(m, { transparent: true, fog: false });
+  const own = mats.map((m) => m.color.clone());
+  g.add(...parts, ...names);
+  const UP = new THREE.Vector3(0, 1, 0);
+  const way = new THREE.Vector3();
+  return {
+    obj: g,
+    pose(pr) {
+      way.set(pr.tx - pr.x, pr.ty - pr.y, pr.tz - pr.z);
+      const len = way.length() || 0.001;
+      g.position.set(pr.x, pr.y, pr.z);
+      g.quaternion.setFromUnitVectors(UP, way.divideScalar(len));
+      g.rotateY(pr.h);
+      const s = len / 2.1;
+      g.scale.set(s * pr.r, s, s * pr.r);
+      c1.set(pr.color);
+      mats.forEach((m, i) => {
+        m.emissive.copy(own[i]).lerp(c1, 0.5).multiplyScalar(0.18 + 0.5 * pr.m);
+        fade(m, pr.a);
+      });
+      names.forEach((n, i) => (n.visible = i < pr.k));
+      g.visible = pr.a > 0.01;
+    },
+  };
+}
+
+export const lookFor14 = (kind: 'kettle' | 'glass' | 'cross' | 'crownblade'): Look => (kind === 'kettle' ? kettle() : kind === 'glass' ? glass() : kind === 'crownblade' ? crownblade() : cross());

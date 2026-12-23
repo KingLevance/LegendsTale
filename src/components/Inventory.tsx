@@ -116,7 +116,7 @@ function Stats({ now, then }: { now: BattleStats; then: BattleStats }) {
   );
 }
 
-const RIM: Record<OutfitDef['from'], string> = { shop: '#7d77b8', found: '#5cc8ff', quest: '#ffc94a' };
+const RIM: Record<OutfitDef['from'], string> = { shop: '#7d77b8', found: '#5cc8ff', quest: '#ffc94a', won: '#ff8a5c' };
 
 function Tile({ icon, name, rim, dot, on, picked, owned, onPress }: { icon: string; name: string; rim: string; dot?: string; on: boolean; picked: boolean; owned: boolean; onPress: () => void }) {
   return (
@@ -132,6 +132,7 @@ function Tile({ icon, name, rim, dot, on, picked, owned, onPress }: { icon: stri
 
 /** Where to get what isn't yours. */
 export function whereFrom(d: Pick<StaffDef | OutfitDef, 'id' | 'rank' | 'price' | 'from'>, shop: string): string {
+  if (d.from === 'won') return 'It belongs to somebody, and he’s still using it. You’ll meet him at the end of the story.';
   if (d.from === 'found') return `Turns up in the spoils of ${d.rank > 1 ? `tier ${d.rank} contracts and harder` : 'any contract'}.`;
   if (d.from === 'quest') {
     const q = questFor(d.id);

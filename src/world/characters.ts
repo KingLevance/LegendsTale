@@ -401,6 +401,8 @@ export interface Character {
   casters: THREE.Mesh[];
   /** The mana sword's blade (scaled along y to light it), if it holds one. */
   blade?: THREE.Group;
+  /** The nine names up a king's sword, the first by the hand: which of them are lit is up to the scene. */
+  names?: THREE.Object3D[];
   /** Places on a weapon that burns (along a scythe's blade): the scene lights wisps of flame at them. */
   aura?: THREE.Object3D[];
   /** What it has in its hands, the right then the left (whichever there are): a resonant weapon's light is hung on them. */
@@ -813,6 +815,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     tipHalo: held.tipHalo,
     casters,
     blade: held.blade,
+    names: held.names,
     aura: held.aura,
     arms: [held.right, held.left, held.shoulder?.g, held.slung].filter((o): o is THREE.Object3D => !!o),
     hand: right,
@@ -1978,6 +1981,7 @@ interface Held {
   tip?: THREE.Mesh;
   tipHalo?: THREE.Mesh;
   blade?: THREE.Group;
+  names?: THREE.Object3D[];
   /** Spirit chains: the colour of the live chain that hangs from each hand. */
   chains?: string;
   /** A puppeteer's crosses: the colour of the threads that hang from them. */
@@ -2044,8 +2048,8 @@ function weaponsFor(kind: CharacterKind, opts: CharacterOpts): Held {
     case 'mage': {
       if (opts.weapon === 'none') return {};
       if (opts.weapon === 'sword') {
-        const { hilt, blade } = makeHilt(opts.blade ?? '#4fd8ff', opts.demon);
-        return { right: hilt, blade };
+        const { hilt, blade, names } = makeHilt(opts.blade ?? '#4fd8ff', opts.demon, opts.staff === 'ninecrown');
+        return { right: hilt, blade, names };
       }
       const arms = armsFor(opts);
       if (arms) return arms;

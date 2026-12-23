@@ -79,7 +79,61 @@ export function makeBook(cover: string, trim: string, glow: string): Book {
 
 export const BLADE_LENGTH = 1.75;
 
-export function makeHilt(color: string, demon = false): { hilt: THREE.Group; blade: THREE.Group; core: THREE.MeshBasicMaterial; aura: THREE.MeshBasicMaterial } {
+/** The Sword of Nine Kings, made of steel and always there: royal blue down the middle of a long gilded blade, a crown for
+    its guard, and nine names up it that light (`names`, the first king's nearest the hand). Its grip's at the origin. */
+export function kingSword(color: string): { solid: THREE.Mesh[]; names: THREE.Mesh[] } {
+  const gold = paint('#e6b84a', { shininess: 130, specular: '#8a7038' });
+  const steel = paint('#f1ead6', { shininess: 140, specular: '#8a8672' });
+  const blue = paint('#2546b8', { shininess: 80, specular: '#5a78e0' });
+  const L = BLADE_LENGTH + 0.1;
+  const outline = new THREE.Shape();
+  outline.moveTo(-0.085, 0);
+  outline.lineTo(-0.115, 0.1);
+  outline.lineTo(-0.082, 0.24);
+  outline.lineTo(-0.076, L - 0.3);
+  outline.lineTo(0, L);
+  outline.lineTo(0.076, L - 0.3);
+  outline.lineTo(0.082, 0.24);
+  outline.lineTo(0.115, 0.1);
+  outline.lineTo(0.085, 0);
+  const slab = (d: number) => new THREE.ExtrudeGeometry(outline, { depth: d, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 1 }).translate(0, 0.25, -d / 2);
+  const guard: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.075, 0.06, 0.09, 12).translate(0, 0.21, 0)];
+  // (A crown, lying along the guard: five points up to either side of the blade.)
+  guard.push(new THREE.BoxGeometry(0.56, 0.055, 0.1).translate(0, 0.21, 0));
+  for (const s of [-1, 1]) {
+    [0.14, 0.205, 0.27].forEach((x, i) => guard.push(new THREE.ConeGeometry(0.032, 0.1 + 0.03 * i, 6).translate(s * x, 0.27 + 0.015 * i, 0)));
+    guard.push(new THREE.SphereGeometry(0.045, 10, 8).translate(s * 0.29, 0.21, 0));
+  }
+  guard.push(new THREE.SphereGeometry(0.062, 12, 9).translate(0, -0.19, 0));
+  const solid = [
+    part(mergeGeometries(guard.map((g) => (g.index ? g.toNonIndexed() : g)))!, gold),
+    part(new THREE.CylinderGeometry(0.042, 0.046, 0.34, 12).translate(0, 0.02, 0), blue),
+    part(slab(0.03), steel),
+    part(new THREE.BoxGeometry(0.062, L - 0.42, 0.066).translate(0, 0.25 + (L - 0.42) / 2 + 0.06, 0), blue),
+  ];
+  const lit = new THREE.MeshBasicMaterial({ color });
+  const names = Array.from({ length: 9 }, (_, i) => part(new THREE.OctahedronGeometry(0.03).scale(0.85, 1.7, 1.5), lit, 0, 0.42 + i * ((L - 0.56) / 8), 0));
+  return { solid, names };
+}
+
+export function makeHilt(color: string, demon = false, crown = false): { hilt: THREE.Group; blade: THREE.Group; names?: THREE.Mesh[] } {
+  if (crown) {
+    const hilt = new THREE.Group();
+    const { solid, names } = kingSword(color);
+    hilt.add(...solid, ...names);
+    for (const o of solid) o.castShadow = true;
+    const blade = new THREE.Group();
+    blade.position.y = 0.25;
+    const sheen = part(new THREE.CylinderGeometry(0.06, 0.15, BLADE_LENGTH + 0.16, 12, 1, true).translate(0, BLADE_LENGTH / 2 + 0.06, 0), additive(color, 0.4));
+    sheen.renderOrder = 4;
+    blade.add(sheen);
+    blade.scale.set(1, 0.001, 1);
+    blade.visible = false;
+    hilt.add(blade);
+    hilt.rotation.z = 1.25;
+    hilt.name = 'kinghilt';
+    return { hilt, blade, names };
+  }
   const hilt = new THREE.Group();
   // (A demon's: blackened iron, a blade black at its heart, and teeth of red crystal down its edge.)
   const metal = demon ? paint('#3a2a30', { shininess: 70, specular: '#5a3038' }) : paint('#c9ced8', { shininess: 90, specular: '#5a5a5a' });
@@ -120,7 +174,7 @@ export function makeHilt(color: string, demon = false): { hilt: THREE.Group; bla
   hilt.add(blade);
   // Held in a relaxed low guard: angled forward and out from the fist, not straight down into the ground.
   hilt.rotation.z = 1.25;
-  return { hilt, blade, core, aura };
+  return { hilt, blade };
 }
 
 /** The ribbon of light a swing leaves: the last few positions of the blade's base and tip, fading out behind it. */
