@@ -36,9 +36,12 @@ const GRADES: Grade[] = [
 ];
 /** The exposure carries the grade's number in steps this big (the exposure itself is always well under it). */
 const GRADE_STEP = 16;
-/** The renderer's exposure that asks for this exposure in this place's grade. */
-export function gradeExposure(exposure: number, grade: number): number {
-  return exposure + GRADE_STEP * Math.max(0, Math.min(GRADES.length - 1, Math.round(grade)));
+/** And over that, in steps this big, how far the colour's gone out of everything but what's red (0 to `DRAINS`). */
+const DRAIN_STEP = 128;
+const DRAINS = 15;
+/** The renderer's exposure that asks for this exposure in this place's grade, the world drained by `drain` (0..1). */
+export function gradeExposure(exposure: number, grade: number, drain = 0): number {
+  return exposure + GRADE_STEP * Math.max(0, Math.min(GRADES.length - 1, Math.round(grade))) + DRAIN_STEP * Math.round(DRAINS * Math.max(0, Math.min(1, drain)));
 }
 
 const f = (n: number) => n.toFixed(3);
@@ -53,9 +56,11 @@ vec3 CustomToneMapping( vec3 color ) {
 	const vec3 lsShade[ ${GRADES.length} ] = ${list((g) => v3(g.shade), 'vec3')};
 	const vec3 lsLit[ ${GRADES.length} ] = ${list((g) => v3(g.lit), 'vec3')};
 	// (The exposure carries which grade: see gradeExposure.)
-	float lsK = clamp( floor( toneMappingExposure / ${f(GRADE_STEP)} ), 0.0, ${f(GRADES.length - 1)} );
+	float lsD = floor( toneMappingExposure / ${f(DRAIN_STEP)} );
+	float lsAsked = toneMappingExposure - ${f(DRAIN_STEP)} * lsD;
+	float lsK = clamp( floor( lsAsked / ${f(GRADE_STEP)} ), 0.0, ${f(GRADES.length - 1)} );
 	int k = int( lsK );
-	float lsExposure = toneMappingExposure - ${f(GRADE_STEP)} * lsK;
+	float lsExposure = lsAsked - ${f(GRADE_STEP)} * lsK;
 	color = NeutralToneMapping( color * ( lsExposure / max( toneMappingExposure, 1e-4 ) ) );
 	// (An S-curve on the square root: near enough how bright a thing looks.)
 	vec3 g = sqrt( max( color, 0.0 ) );
@@ -64,6 +69,13 @@ vec3 CustomToneMapping( vec3 color ) {
 	float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
 	color = mix( vec3( l ), color, lsSaturation[ k ] );
 	color *= mix( lsShade[ k ], lsLit[ k ], smoothstep( 0.02, 0.4, l ) );
+	if ( lsD > 0.5 ) {
+		// (Red as blood is: far more of it than of anything else, and no more green than blue. Not bricks, nor skin.)
+		float most = max( color.g, color.b ) + 1.5 * max( color.g - color.b, 0.0 );
+		float red = smoothstep( 0.74, 0.9, ( color.r - most ) / ( color.r + 0.012 ) );
+		float grey = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
+		color = mix( color, mix( vec3( grey ) * vec3( 0.95, 0.98, 1.05 ), color, red ), lsD / ${f(DRAINS)} );
+	}
 	return clamp( color, 0.0, 1.0 );
 }`;
 

@@ -160,7 +160,8 @@ export class Lighting {
   }
 
   /** The light going out of the world (0..1), the sky and the haze turning toward `tint`: only magic still shines. */
-  dim(k: number, tint: THREE.ColorRepresentation) {
+  dim(k: number, tint: THREE.ColorRepresentation, drained = 0) {
+    this.drained = drained;
     if (k < 0.001 && this.dimmed < 0.001) return;
     this.dimmed = k;
     const b = this.base;
@@ -237,8 +238,11 @@ export class Lighting {
     });
   }
 
+  /** How far the colour's gone out of all but what's red (see look.ts). */
+  private drained = 0;
+
   render(renderer: THREE.WebGLRenderer) {
-    renderer.toneMappingExposure = this.looked ? gradeExposure(this.exposure, this.grade) : this.exposure;
+    renderer.toneMappingExposure = this.looked ? gradeExposure(this.exposure, this.grade, this.drained) : this.exposure;
   }
 
   dispose() {

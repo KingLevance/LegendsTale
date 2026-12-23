@@ -124,7 +124,7 @@ export type PropKind =
   // strike with a palm, 3 kicks, 4 spins, 5 lunges.
   | 'echo'
   // The same, but a king with a crown on and a sword in his hand. `h`: 0 stands, 1 to 4 cut, 6 holds it up. `m`, from 1:
-  // the great one instead, 1 getting up, 2 his sword over his head, 3 drawn back, 4 brought down (and between); `k`: how
+  // the great one instead, 1 getting up, 2 his sword over his head, 3 drawn back, 4 brought down, 5 on one knee with it (and between); `k`: how
   // solid his sword is (0..1).
   | 'kingecho'
   // A great maned beast of fire on all fours, `r` tall at the shoulder, standing on (x,y,z) and looking toward
@@ -288,6 +288,19 @@ export type PropKind =
   | 'blossom'
   // The same of oak leaves, of `color` and its neighbours.
   | 'foliage'
+  // (props15.ts.) Drops of blood standing in the air about (x,y,z), `r` out: `h` of them up out of the ground (0..1), turned
+  // to (tx,ty,tz) and drawn out to needles by `k`, and gone in there by `m`.
+  | 'drops'
+  // A spider lily cut out of it, its foot at (x,y,z), `r` tall and broad: open by `h` (0..1), broken and flown by `k`,
+  // on a stalk `m` of its height.
+  | 'lily'
+  // A ball of it, `r` out from its middle, heaving by `k`; `m`: how far you can see into it.
+  | 'bloodball'
+  // The wall it throws up round where it's struck, its foot at (x,y,z), `r` out and `h` high, its rim drawn up into points
+  // by `k`; `m`: closed over into a ball (whose foot is at (x,y,z)). With `nx`, only a ripple, that wide.
+  | 'splashcrown'
+  // A blade of it from (x,y,z) out toward (tx,ty,tz), `r` long, its edge toward (nx,ny,nz).
+  | 'sickle'
   // The dark of nowhere, filling the picture behind (x,y,z), `color` at the top of it; `k`: streaks of light down it.
   | 'murk';
 
@@ -440,6 +453,8 @@ export interface Cut {
   /** The light going out of the world (0..1) and the colour it turns. */
   dark: number;
   tint: string;
+  /** How far the colour's gone out of the world, all but the red (0..1). */
+  drained: number;
   /** Blows landed and damage done so far; `total` once the finisher has landed (the count's card comes up). */
   hits: number;
   dealt: number;
@@ -631,6 +646,7 @@ export function runCut(sim: Sim, kit: MoveKit, cues: Cue[], feel: Feel, def: Cut
   c.star = -1;
   c.alone = false;
   c.shown = false;
+  c.drained = 0;
   for (const pr of c.props) pr.on = false;
   for (const v of c.victims) {
     v.held = false;
@@ -899,6 +915,8 @@ export function dark(k: number, tint = '#07050f') {
   C.dark = clamp01(k);
   C.tint = tint;
 }
+/** The colour goes out of everything but what's red. */
+export const drain = (k: number) => (C.drained = clamp01(k));
 /** The world runs this slow for the frame (it's all but held by default). */
 export const slow = (k: number) => (C.scale = k);
 

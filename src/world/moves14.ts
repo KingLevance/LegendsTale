@@ -1,11 +1,11 @@
 /* The Sword of Nine Kings' special move: The Nine Kings. The sword goes up to the sky, and with each name that lights on
    it a king stands up out of the ground. They go through the middle of them, one after another, first to last, and each
    becomes his own sword, as tall as a house. Those come down in a ring, and it's a crown, with everyone who's to be struck
-   on their knees in it. Then the man they all were gets up behind you, taller than the towers, and you bring it down
-   together. See moves.ts for how a move reads. */
+   on their knees in it. Then they get up again all round the field, taller than the towers, and all ten of you bring it
+   down together; and when it's done they kneel to you. See moves.ts for how a move reads. */
 import { act, actOn, apart, blaze, bladeTip, camAt, card, chip, crater, crush, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, vx, vz } from './cutaway';
 import { defineMove, hitFx, pillar, setBlast, shock } from './moves';
-import { draw, felt, heave } from './moves2';
+import { felt, heave } from './moves2';
 import { stage, WARY } from './moves8';
 import { type Beat, flow, REST, type Stance } from './stance';
 
@@ -26,14 +26,14 @@ const TN = {
   hung: 5.45, // hanging in the sky, all nine
   fall: 5.65, // the first comes down
   shut: 6.6, // and the last: it's a crown
-  rise: 7.05, // he gets up behind you
-  risen: 8.35,
-  whole: 8.75, // every name goes to his sword
-  swing: 9.35,
-  blow: 9.75, // it lands, and there's no sound at all
-  burst: 10.25, // and then there is
-  calm: 11.7,
-  end: 13.2,
+  rise: 7.05, // they get up again, all round you, as tall as towers
+  risen: 8.65,
+  whole: 8.9, // each has his own name in his hand
+  swing: 9.5,
+  blow: 9.82, // they land, all nine
+  burst: 9.86,
+  calm: 11.35,
+  end: 14,
 };
 /** Up to the sky in one hand; its point in the ground; up over the head, both hands to it; and down; and at the side, as
     it's carried. */
@@ -53,17 +53,17 @@ const LONG = 11;
 const CROWN = 8.4;
 const HANG = 15;
 const SUNK = 3;
-/** Him: how tall, and how far behind you. */
+/** Them, at the end: how tall, and how far behind you the first of them stands. */
 const TALL = 28;
 const BEHIND = 9;
 const easeInOut = (k: number) => k * k * (3 - 2 * k);
 
 function ninekings() {
-  const { c, t, PX, PZ, g0, eye, from, tick } = stage();
+  const { c, t, PX, PZ, g0, eye, from, tick, n } = stage();
   c.color = GOLD;
   c.core = PALE;
   const HOME = Math.min(from, -17);
-  const night = t < TN.blow ? lerp(0.35, 0.72, sm(seg(TN.plant - 0.12, TN.first))) * sm(seg(0, TN.names)) + 0.14 * sm(seg(TN.rise, TN.whole)) : t < TN.burst ? 0.94 : 0.5 * (1 - sm(seg(TN.burst + 0.5, TN.calm + 0.3)));
+  const night = t < TN.blow ? lerp(0.35, 0.72, sm(seg(TN.plant - 0.12, TN.first))) * sm(seg(0, TN.names)) + 0.14 * sm(seg(TN.rise, TN.whole)) : 0.78 * (1 - sm(seg(TN.burst + 1.1, TN.calm + 0.3)));
   dark(night, '#0a0d28');
   if (t < TN.end - 0.06) apart();
   showAll();
@@ -73,7 +73,7 @@ function ninekings() {
 
   // ---- You.
   // (Once it's done the sword comes down to your side, and stays there: that's how you're left.)
-  const line: Beat[] = [[0, EASY], [0.34, RAISED], [TN.read + 0.02, RAISED], [TN.plant - 0.13, OVER], [TN.plant, PLANTED], [TN.rise + 0.1, PLANTED], [TN.risen - 0.1, HIGH], [TN.swing, { ...HIGH, lean: -0.42, drop: 0.36 }], [TN.blow - 0.04, DOWN], [TN.calm - 0.35, { ...DOWN, drop: 0.55 }], [TN.calm + 0.35, EASY], [TN.end, EASY]];
+  const line: Beat[] = [[0, EASY], [0.34, RAISED], [TN.read + 0.02, RAISED], [TN.plant - 0.13, OVER], [TN.plant, PLANTED], [TN.rise + 0.1, PLANTED], [TN.risen - 0.3, HIGH], [TN.swing, { ...HIGH, lean: -0.42, drop: 0.36 }], [TN.blow - 0.04, DOWN], [TN.calm - 0.35, { ...DOWN, drop: 0.55 }], [TN.calm + 0.35, EASY], [TN.end, EASY]];
   pose(flow(t, line));
   const d = lerp(from, HOME, sm(seg(0, 0.34)));
   stand(PX(d), PZ(d), c.yaw);
@@ -196,7 +196,7 @@ function ninekings() {
       each((v) => chip(v, 0.02));
     }
     // The band of it, from each to the next one round.
-    if (t > TN.shut && t < TN.burst) {
+    if (t > TN.shut && t < TN.blow) {
       const n = { x: c.ax + Math.sin(a + TAU / N) * CROWN, z: c.az + Math.cos(a + TAU / N) * CROWN };
       const w = 0.24 * easeOut(seg(TN.shut, TN.shut + 0.14)) + 0.5 * Math.exp(-(t - TN.shut) * 6);
       propTo(N + i, 'beam', q.x, q.y + 1.3, q.z, n.x, ground(n.x, n.z) + 1.3, n.z, w, 0.9, GOLD).m = 2;
@@ -211,42 +211,55 @@ function ninekings() {
   }
   if (t > TN.shut && t < TN.burst) prop(29, 'circle', c.ax, g0 + 0.15, c.az, CROWN * 2.1 * easeOut(seg(TN.shut, TN.shut + 0.25)), 0.85, GOLD);
 
-  // ---- Him.
+  // ---- Them. The first behind you, and the rest on round from him, to either side.
   const giant = d - BEHIND;
+  const order = (i: number) => Math.min(i, N - i);
+  const wake = (i: number) => TN.rise + 0.17 * order(i);
+  const seat = (i: number, far = -giant) => {
+    const a = c.yaw + Math.PI + (i * TAU) / N;
+    return { x: c.ax + Math.sin(a) * far, z: c.az + Math.cos(a) * far };
+  };
   if (on(TN.rise)) {
     sound('rumble', p.x, p.z, 200, 1);
     sound('charge', p.x, p.z, 200, 1);
     for (let i = 0; i < 4; i++) shock(PX(giant), PZ(giant), 20 + 10 * i, 0.9, 0.1 * i, i % 2 ? BLUE : GOLD);
   }
-  if (t > TN.rise && t < TN.risen) {
-    shake(0.28);
-    if (tick(12)) heave(PX(giant, 6 * (rnd(Math.floor(t * 12), 3) - 0.5)), PZ(giant, 6 * (rnd(Math.floor(t * 12), 4) - 0.5)), 3, 3);
+  for (let i = 0; i < N; i++) {
+    const q = seat(i);
+    const T = wake(i);
+    if (on(T)) {
+      sound('slam', q.x, q.z, 200, 0.8);
+      shock(q.x, q.z, 16, 0.7, 0, i % 2 ? BLUE : GOLD);
+      card({ tile: 'column', x: q.x, y: ground(q.x, q.z), z: q.z, size: 10, tall: 34, life: 0.6, face: 'stand', hot: 0.8, color: i % 2 ? BLUE : GOLD });
+    }
+    if (t > T && t < T + 0.9 && tick(10)) heave(q.x + 7 * (rnd(n, i) - 0.5), q.z + 7 * (rnd(n, i + 9) - 0.5), 3, 2);
+    if (t <= T || t >= TN.end - 0.25) continue;
+    const k = easeOut(seg(T, T + 0.95));
+    const hue = i % 2 ? BLUE : GOLD;
+    const e = propTo(i, 'kingecho', q.x, ground(q.x, q.z) - TALL * 1.05 * (1 - k), q.z, c.ax, 0, c.az, TALL, 0.95 * (1 - sm(seg(TN.end - 1.15 + 0.08 * order(i), TN.end - 0.55 + 0.08 * order(i)))), hue);
+    // (0 as he gets up, his sword out before him; 1 over his head; 2 drawn right back; 3 down; 4 on his knee.)
+    const down = easeIn(seg(TN.swing, TN.blow));
+    e.m = 1 + (t < TN.whole ? sm(seg(T + 0.4, T + 1.1)) : t < TN.swing ? 1 + sm(seg(TN.whole, TN.swing)) : t < TN.calm - 0.5 ? 2 + down : 3 + sm(seg(TN.calm - 0.5, TN.calm + 0.3)));
+    e.k = sm(seg(TN.risen - 0.1, TN.whole)) * (1 - seg(TN.end - 1.2, TN.end - 0.6));
+    e.nx = i;
+    // (Each of the nine gives its name to his sword.)
+    const at = seat(i, -giant - 1);
+    const tip = { x: at.x, y: g0 + TALL * 1.6, z: at.z };
+    const go2 = seg(TN.risen - 0.25 + 0.02 * i, TN.whole);
+    if (go2 > 0 && go2 < 1) {
+      const from2 = post(i);
+      prop(30 + i, 'orb', lerp(from2.x, tip.x, go2), lerp(from2.y + 6, tip.y, go2) + 8 * Math.sin(go2 * Math.PI), lerp(from2.z, tip.z, go2), 1.1, 1, hue);
+    }
+    if (on(TN.whole)) card({ tile: 'flare', x: tip.x, y: tip.y, z: tip.z, size: 26, grow: 1.4, life: 0.5, hot: 1, color: hue });
   }
-  if (t > TN.rise && t < TN.end - 0.2) {
-    const k = easeOut(seg(TN.rise, TN.risen));
-    const gy = ground(PX(giant), PZ(giant));
-    const e = propTo(0, 'kingecho', PX(giant), gy - TALL * 1.05 * (1 - k), PZ(giant), PX(giant + 40), 0, PZ(giant + 40), TALL, 0.95 * (1 - sm(seg(TN.calm - 0.1, TN.end - 0.35))), GOLD);
-    // (0 as he gets up, his sword out before him; 1 over his head; 2 drawn right back; 3 down.)
-    e.m = 1 + (t < TN.whole ? sm(seg(TN.rise + 0.45, TN.risen)) : t < TN.swing ? 1 + sm(seg(TN.whole, TN.swing)) : 2 + easeIn(seg(TN.swing, TN.blow)));
-    e.k = sm(seg(TN.risen, TN.whole)) * (1 - seg(TN.burst + 0.5, TN.calm - 0.2));
-  }
-  // (Each of the nine gives its name to his sword.)
-  const top = { x: PX(giant - 3), y: p.y + TALL * 1.75, z: PZ(giant - 3) };
-  if (t > TN.risen && t < TN.whole + 0.06) for (let i = 0; i < N; i++) {
-    const k = seg(TN.risen + 0.04 * i, TN.whole);
-    if (k <= 0 || k >= 1) continue;
-    const q = post(i);
-    prop(30 + i, 'orb', lerp(q.x, top.x, k), lerp(q.y + 6, top.y, k) + 8 * Math.sin(k * Math.PI), lerp(q.z, top.z, k), 1.1, 1, i % 2 ? BLUE : GOLD);
-  }
-  if (t > TN.risen && t < TN.swing && tick(18)) draw(top, 13, 5, Math.floor(t * 30), PALE, 0.3);
+  if (t > TN.rise && t < TN.risen) shake(0.3);
   if (on(TN.whole)) {
     sound('clang_big', p.x, p.z, 200, 1);
     sound('cast_light', p.x, p.z, 200, 1);
     flash(0.3);
     punch(0.6);
     shake(0.9);
-    light(top.x, top.y, top.z, 20, 90, 0.5, GOLD);
-    card({ tile: 'flare', x: top.x, y: top.y, z: top.z, size: 46, grow: 1.4, life: 0.5, hot: 1, color: PALE });
+    light(c.ax, g0 + 30, c.az, 20, 90, 0.5, GOLD);
     for (let i = 0; i < 3; i++) shock(p.x, p.z, 18 + 12 * i, 0.6, 0.05 * i, i % 2 ? BLUE : GOLD);
   }
   if (on(TN.swing + 0.05)) {
@@ -254,18 +267,12 @@ function ninekings() {
     lines(0.9);
   }
 
-  // ---- It lands: one line, from you to the far end of the field, and nothing moves.
-  const REACH = 46;
-  if (on(TN.blow)) {
-    impact(0.12);
-    flash(0.35);
-    sound('clang_big', c.ax, c.az, 200, 0.5);
-  }
-  if (t >= TN.blow && t < TN.burst + 0.9) {
+  // ---- They land: nine lines, all to the one place.
+  if (on(TN.blow)) sound('clang_big', c.ax, c.az, 240, 1);
+  if (t >= TN.blow && t < TN.burst + 0.9) for (let i = 0; i < N; i++) {
     const k = seg(TN.burst, TN.burst + 0.9);
-    const w = t < TN.burst ? 0.09 + 0.1 * seg(TN.blow, TN.burst) : 3.6 * (1 - easeIn(k));
-    const end = d + 3 + REACH * easeOut(seg(TN.blow, TN.blow + 0.16));
-    propTo(19, 'beam', PX(d + 2.6), g0 + 0.7, PZ(d + 2.6), PX(end), g0 + 0.7, PZ(end), w, t < TN.burst ? 1 : 0.9 * (1 - k * k), t < TN.burst ? '#ffffff' : GOLD).m = 2;
+    const q = seat(i, -giant - 7);
+    propTo(N + i, 'beam', q.x, ground(q.x, q.z) + 0.8, q.z, c.ax, g0 + 0.8, c.az, 2.6 * (1 - easeIn(k)), 0.95 * (1 - k * k), i % 2 ? BLUE : GOLD).m = 2;
   }
   // ---- And then all of it at once.
   if (on(TN.burst)) {
@@ -286,27 +293,50 @@ function ninekings() {
       fling(v, PX(-6, side * 2), PZ(-6, side * 2), 10 + 4 * rnd(i, 100), 13 + 4 * rnd(i, 101));
     });
   }
-  // (The ground goes up along the line, from you outward.)
-  const STEPS = 11;
-  for (let i = 0; i < STEPS; i++) {
-    if (!on(TN.burst + 0.035 * i)) continue;
-    const s = d + 5 + i * 4;
-    const near = Math.abs(s) < 4;
-    crater(PX(s), PZ(s), near ? 5.6 : 3.4);
-    for (const e of [-1, 1]) {
-      heave(PX(s, e * 2.4), PZ(s, e * 2.4), 4.2, 4);
-      card({ tile: 'column', x: PX(s, e * 1.2), y: g0 - 0.2, z: PZ(s, e * 1.2), size: 6, tall: 16 + 10 * rnd(i, 4 + e), life: 0.75, face: 'stand', hot: 0.9, color: i % 2 ? GOLD : e > 0 ? PALE : BLUE });
+  // (And once more, straight up out of the middle of them, and the light of it running back along the ground.)
+  if (on(TN.burst + 0.4)) {
+    sound('explosion', c.ax, c.az, 260, 1);
+    pillar(c.ax, c.az, 6, 70, 1.3, GOLD);
+    pillar(c.ax, c.az, 3, 70, 1.5, '#ffffff');
+    light(c.ax, g0 + 8, c.az, 26, 90, 1.1, GOLD);
+    for (let i = 0; i < 5; i++) shock(c.ax, c.az, 14 + 9 * i, 0.9, 0.08 * i, i % 2 ? BLUE : GOLD);
+    sparks(c.ax, g0 + 2, c.az, 80, 26, { life: 1.6, size: 0.6, color: '#ffffff', fadeTo: GOLD, gravity: 10, drag: 0.6 }, true);
+    shake(1);
+    for (let i = 0; i < 2 * N; i++) {
+      const a = (i / (2 * N)) * TAU;
+      const [x, z] = [c.ax + Math.sin(a) * 6.5, c.az + Math.cos(a) * 6.5];
+      card({ tile: 'column', x, y: ground(x, z) - 0.2, z, size: 4.5, tall: 12 + 8 * rnd(i, 7), life: 0.9, delay: 0.03 * (i % 6), face: 'stand', hot: 0.8, color: i % 2 ? BLUE : GOLD });
     }
-    shake(0.9);
+  }
+  // (The ground goes up along every one of them, from the middle out.)
+  for (let j = 0; j < 4; j++) {
+    if (!on(TN.burst + 0.06 * j)) continue;
+    if (!j) crater(c.ax, c.az, 8);
+    for (let i = 0; i < N; i++) {
+      const q = seat(i, 4.5 + 4.6 * j);
+      if (j === 2 && i % 3 === 0) crater(q.x, q.z, 3.6);
+      heave(q.x, q.z, 3.6, 2);
+      card({ tile: 'column', x: q.x, y: ground(q.x, q.z) - 0.2, z: q.z, size: 5.5, tall: 22 - 4 * j + 6 * rnd(i, 4 + j), life: 0.8, face: 'stand', hot: 0.8, color: i % 2 ? BLUE : GOLD });
+    }
+    shake(1);
   }
   if (t >= TN.burst && t < TN.burst + 0.85) {
     const k = seg(TN.burst, TN.burst + 0.85);
     prop(29, 'dome', c.ax, g0, c.az, 6 + 20 * easeOut(k), 0.75 * (1 - k * k), GOLD);
   }
-  // ---- He goes the way he came: up, in sparks.
-  if (t > TN.calm - 0.2 && t < TN.end - 0.4 && tick(16)) {
-    const n = Math.floor(t * 16);
-    for (let i = 0; i < 3; i++) sparks(PX(giant, 12 * (rnd(n, i) - 0.5)), p.y + TALL * (0.15 + 0.8 * rnd(n, i + 5)), PZ(giant, 12 * (rnd(n, i) - 0.5)), 6, 2.5, { life: 1.5, size: 0.7, color: '#ffffff', fadeTo: i % 2 ? BLUE : GOLD, gravity: -4, drag: 1.2 });
+  // ---- Down on their knees to you, all nine. And they go the way they came: up, in sparks.
+  if (on(TN.calm)) {
+    sound('slam', p.x, p.z, 240, 1);
+    shake(0.7);
+    for (let i = 0; i < N; i++) {
+      const q = seat(i);
+      heave(q.x, q.z, 4, 3);
+      shock(q.x, q.z, 13, 0.6, 0, i % 2 ? BLUE : GOLD);
+    }
+  }
+  if (t > TN.end - 1.3 && t < TN.end - 0.3 && tick(16)) for (let i = 0; i < N; i++) {
+    const q = seat(i);
+    sparks(q.x + 9 * (rnd(n, i) - 0.5), g0 + TALL * (0.1 + 0.6 * rnd(n, i + 5)), q.z + 9 * (rnd(n, i + 20) - 0.5), 3, 2.5, { life: 1.4, size: 0.7, color: '#ffffff', fadeTo: i % 2 ? BLUE : GOLD, gravity: -5, drag: 1.2 });
   }
   if (on(TN.calm + 0.2)) sound('shimmer', p.x, p.z, 80, 0.9);
 
@@ -382,39 +412,38 @@ function ninekings() {
     const o = eye(lerp(-15, -17, k), 2, lerp(17, 19, k));
     camAt(o.x, o.y, o.z, c.ax, g0 + 2, c.az, 12, lerp(0.06, 0, k));
     key(2.2, '#fff2dc', 30);
-  } else if (t < TN.swing) {
-    // You, and what's getting up behind you.
-    const k = sm(seg(TN.rise + 0.12, TN.risen));
-    const q = sm(seg(TN.risen, TN.swing));
-    // (Wide of the crown, so none of it's in the way of him.)
-    const o = eye(d + lerp(5.5, 7.5, k) - 2 * q, lerp(-5, -8.5, k) - 1.5 * q, p.y - g0 + lerp(0.8, 2.4, k), 0.6);
-    camAt(o.x, o.y, o.z, PX(lerp(d, d - 5, k)), p.y + lerp(3, 14, k) + 9 * q, PZ(lerp(d, d - 5, k)), lerp(12, 26, k), lerp(0.08, 0, k));
+  } else if (t < TN.rise + 1.05) {
+    // You, and who's getting up behind you.
+    const k = sm(seg(TN.rise + 0.12, TN.rise + 1.05));
+    const o = eye(d + lerp(5.5, 7.5, k), lerp(-5, -8.5, k), p.y - g0 + lerp(0.8, 2.4, k), 0.6);
+    camAt(o.x, o.y, o.z, PX(lerp(d, d - 5, k)), p.y + lerp(3, 15, k), PZ(lerp(d, d - 5, k)), lerp(12, 28, k), lerp(0.08, 0, k));
     key(7, '#fff2dc', 16);
-  } else if (t < TN.blow) {
-    // The whole of it coming over, from out to the side.
-    const k = seg(TN.swing, TN.blow);
-    // (Over the roofs.)
-    const o = eye(lerp(-2, 3, k), lerp(-34, -28, k), lerp(17, 14, k), 2);
-    camAt(o.x, o.y, o.z, PX(lerp(-14, -5, k)), g0 + lerp(26, 9, easeIn(k)), PZ(lerp(-14, -5, k)), 20, 0);
-    key(2, '#fff2dc', 40);
-  } else if (t < TN.burst + 0.1) {
-    // Over your shoulder, down the line.
-    const k = seg(TN.blow, TN.burst);
-    const o = eye(d - lerp(4.6, 4.2, k), 1.9, p.y - g0 + 2.6, 0.8);
-    camAt(o.x, o.y, o.z, PX(2), g0 + 1.4, PZ(2), 8, 0.02);
-    key(5, '#fff2dc', 10);
-  } else if (t < TN.calm - 0.05) {
-    // From high and wide, going back from it.
-    const k = easeOut(seg(TN.burst + 0.1, TN.calm - 0.05));
-    const o = eye(lerp(-24, -31, k), lerp(-17, -24, k), lerp(12, 20, k), 3);
-    camAt(o.x, o.y, o.z, PX(1), g0 + lerp(4, 6, k), PZ(1), 18, lerp(-0.05, 0, k));
-    key(2.2, '#fff2dc', 40);
+  } else if (t < TN.whole - 0.1) {
+    // And it isn't only him: from the middle of it, looking up, and round.
+    const k = sm(seg(TN.rise + 1.05, TN.whole - 0.1));
+    const a = lerp(Math.PI - 0.5, Math.PI + 2.3, k);
+    const o = eye(-Math.cos(a) * 2, -Math.sin(a) * 2, 1.5, 1);
+    camAt(o.x, o.y, o.z, PX(Math.cos(a) * 14, Math.sin(a) * 14), g0 + 12.5, PZ(Math.cos(a) * 14, Math.sin(a) * 14), 34, lerp(0.1, -0.05, k));
+    key(3, '#fff2dc', 40);
+  } else if (t < TN.burst + 0.34) {
+    // All nine, from up over the roofs; and in the same breath, down.
+    const k = seg(TN.whole - 0.1, TN.burst);
+    const q = easeOut(seg(TN.burst, TN.burst + 0.34));
+    const o = eye(lerp(-47, -32, k) - 3 * q, lerp(25, 16, k), lerp(35, 46, k) + 2 * q, 8);
+    camAt(o.x, o.y, o.z, c.ax, g0 + lerp(15, 4, easeIn(k)), c.az, lerp(16, 20, k), lerp(0.05, -0.02, k));
+    key(3, '#fff2dc', 70);
+  } else if (t < TN.calm - 0.3) {
+    // From between two of them, with it all going up in front.
+    const k = easeOut(seg(TN.burst + 0.34, TN.calm - 0.3));
+    const o = eye(-lerp(18.5, 21.5, k), lerp(6.7, 7.8, k), lerp(2, 3.4, k), 0.8);
+    camAt(o.x, o.y, o.z, PX(0), g0 + lerp(8, 9, k), PZ(0), 28, lerp(-0.05, 0, k));
+    key(4, '#fff2dc', 20);
   } else {
-    // You, with him going out behind you.
-    const k = sm(seg(TN.calm - 0.05, TN.end));
-    const o = eye(d + lerp(6.4, 5.2, k), lerp(-3.4, -2.6, k), p.y - g0 + 0.8, 0.5);
-    camAt(o.x, o.y, o.z, PX(d - 1), p.y + lerp(4.6, 2, sm(seg(TN.calm + 0.2, TN.end - 0.2))), PZ(d - 1), 14, 0);
-    key(7, '#fff2dc', 12);
+    // You; and back, and up, till you can see them all.
+    const k = sm(seg(TN.calm - 0.3, TN.end - 0.5));
+    const o = eye(d + lerp(5, 17, k), lerp(-2.6, -6.5, k), p.y - g0 + lerp(1.2, 9, k), 0.6);
+    camAt(o.x, o.y, o.z, PX(d - 1), p.y + lerp(3.4, 8, k), PZ(d - 1), lerp(18, 26, k), 0);
+    key(7, '#fff2dc', 20);
   }
 }
 defineMove('ninekings', 'The Nine Kings', ninekings, TN.end, 20, 8, 32);

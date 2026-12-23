@@ -58,6 +58,34 @@ export function ghostMat() {
   return { mat, uCol, uA };
 }
 
+/** Drawn a moment before the light of a figure, and seen by nobody: so what shows is its outside, and not every joint
+    in it and the back of it through the front. (Set back a hair, so the two never fight over which is nearer.) */
+export const veilMat = () => new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
+
+/** The ghost of somebody in particular: what `from` paints (a face, a coat, a belt) is there in the light, as lighter
+    and darker. */
+export function likeness(from: THREE.Material, uCol: { value: THREE.Color }, uA: { value: number }) {
+  const s = from as THREE.MeshPhongMaterial;
+  const mat = new THREE.MeshPhongMaterial({ color: s.color ?? '#ffffff', map: s.map ?? null, vertexColors: s.vertexColors, transparent: true, depthWrite: false, fog: false });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGhost = uCol;
+    shader.uniforms.uGhostA = uA;
+    shader.fragmentShader =
+      'uniform vec3 uGhost;\nuniform float uGhostA;\n' +
+      shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+  vec3 gN = normalize(normal);
+  float gEdge = pow(1.0 - abs(dot(gN, normalize(vViewPosition))), 2.6);
+  float gLum = pow(clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.0, 1.0), 0.5);
+  vec3 gBody = mix(uGhost * 0.42, uGhost * 1.3 + vec3(0.1), gLum) * (0.86 + 0.3 * gN.y);
+  gl_FragColor = vec4(mix(gBody, uGhost * 1.2 + vec3(0.55), gEdge), mix(0.88, 1.0, gEdge) * uGhostA);`,
+      );
+  };
+  mat.customProgramCacheKey = () => 'ghost-likeness';
+  return mat;
+}
+
 /** The spirit archer takes aim at (tx,ty,tz) by the prop's `k` (0 stands, 1 aims), its string drawn by `m`, its hand
     sprung back by `h` once it has let go. (Until it's loaded, a figure of light plays these clips: draw, loose.) */
 const DEEDS: ([string, number] | null)[] = [null, ['Ranged_Bow_Draw', 0.9], ['Ranged_Bow_Release', 0.35]];
@@ -70,7 +98,7 @@ function giant(): Look {
   const ch = makeCharacter('mage', { weapon: 'bow', outfit: 'knight' });
   // (A depth pass first, drawing nothing: then the light shell shows only its outer skin, not every part inside it
   // and the back of it through the front, which read as a jumble.)
-  const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true });
+  const depthOnly = veilMat();
   if (ch) {
     const meshes: THREE.Mesh[] = [];
     ch.root.traverse((o) => {
@@ -676,6 +704,7 @@ const POOL_SPOKES = 36;
 /** Water (or anything that turns) spread over the ground round (x,z), `r` out, following the lie of the land: dark at
     its middle, foam running round it in arms, a white lip. `h` is how fast it turns (1 as a rule; negative, inward). */
 function pool(): Look {
+  const froth = new THREE.Color();
   const n = (POOL_RINGS + 1) * POOL_SPOKES;
   const pos = new Float32Array(n * 3);
   const col = new Float32Array(n * 4);
@@ -718,7 +747,7 @@ function pool(): Look {
           pos[k * 3 + 2] = z;
           const arm = Math.sin(a * 3 + u * 9 - turn);
           const foam = Math.max(0, (arm - 0.45) / 0.55) * (0.3 + 0.7 * u) + (u > 0.93 ? 0.8 : 0);
-          c.copy(deep).lerp(mid, Math.min(1, u * 1.3)).lerp(WHITE, Math.min(1, foam) * (1 - 0.72 * thick));
+          c.copy(deep).lerp(mid, Math.min(1, u * 1.3)).lerp(thick > 0.5 ? froth.set(pr.color).multiplyScalar(1.9) : WHITE, Math.min(1, foam) * (1 - 0.1 * thick));
           col[k * 4] = c.r;
           col[k * 4 + 1] = c.g;
           col[k * 4 + 2] = c.b;

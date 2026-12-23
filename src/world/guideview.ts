@@ -132,7 +132,7 @@ export class Guide {
       m.position.set(x, -0.5, 0);
       x += (WIDE[c] ?? 0.6) + gap;
     });
-    this.words.scale.setScalar(Math.min(0.54, 1 / wide));
+    this.words.scale.setScalar(Math.min(0.42, 0.84 / wide));
   }
 
   dispose() {

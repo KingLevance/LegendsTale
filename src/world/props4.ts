@@ -11,7 +11,7 @@ import { kingSword } from './gear';
 import type { Lent, Look } from './props2';
 import { makePhoenix, type Phoenix } from './meshy';
 import { modelNow } from './models';
-import { ghostMat } from './props3';
+import { likeness, veilMat } from './props3';
 import { featherMat, leafGeometry, setFeather, sweptGeometry } from './organic';
 import { lookFor5 } from './props5';
 import { between, REST, type Stance } from './stance';
@@ -143,42 +143,70 @@ const POSES: ([string, number] | null)[] = [null, ['Unarmed_Melee_Attack_Punch_A
 const KING_POSES: ([string, number] | null)[] = [null, ['1H_Melee_Attack_Slice_Diagonal', 0.5], ['1H_Melee_Attack_Slice_Horizontal', 0.5], ['1H_Melee_Attack_Chop', 0.5], ['2H_Melee_Attack_Spin', 0.5], null, ['Spellcast_Raise', 0.9]];
 const FIGURE_TALL = 2.3;
 /** The first of them, as tall as a tower: getting up, his sword out before him; it over his head; drawn right back; and
-    brought down. (`m`: 1 to 4, and between.) */
+    brought down; and down on one knee, the point of it in the ground. (`m`: 1 to 5, and between.) */
 const GIANT: Partial<Stance>[] = [
   { drop: 0.35, lean: 0.35, r: [-0.05, -0.2, 0.85], l: [0.12, -0.28, 0.82], rt: [0, 0.75, 0.6], rf: [-0.55, 0, -0.2], lf: [0.5, 0, 0.3], nod: 0.25 },
   { drop: 0.1, lean: -0.12, r: [-0.14, 0.95, 0.12], l: [0.16, 0.92, 0.14], rt: [0, 1, -0.05], rf: [-0.5, 0, -0.25], lf: [0.5, 0, 0.3], nod: 0.25 },
   { drop: 0.2, lean: -0.32, r: [-0.14, 0.95, -0.02], l: [0.16, 0.92, 0], rt: [0, 0.85, -0.6], rf: [-0.5, 0, -0.35], lf: [0.5, 0, 0.35], nod: 0.35 },
   { drop: 0.6, lean: 0.75, r: [-0.02, -0.3, 0.9], l: [0.04, -0.36, 0.88], rt: [0, -0.18, 1], rf: [-0.6, 0, -0.5], lf: [0.5, 0, 0.55], nod: -0.2 },
+  { drop: 0.7, lean: 0.28, r: [0.06, -0.12, 0.8], l: [-0.02, -0.2, 0.8], rt: [0, -1, 0.12], rf: [-0.42, 0, -0.6], lf: [0.4, 0, 0.45], nod: 0.55 },
 ];
+
+/** The nine kings' sword, once it's been made. */
+let SWORD: ReturnType<typeof kingSword> | null = null;
 
 function echo(king = false): Look {
   const g = new THREE.Group();
-  const { mat, uCol, uA } = ghostMat();
+  const uCol = { value: new THREE.Color('#b06aff') };
+  const uA = { value: 1 };
+  const veil = veilMat();
+  const likes = new Map<THREE.Material, THREE.Material>();
   const ch = makeCharacter('mage', king ? { weapon: 'sword', staff: 'ninecrown', headwear: 'crown' } : { weapon: 'none' });
   if (ch) {
+    const meshes: THREE.Mesh[] = [];
     ch.root.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh) {
-        m.material = mat;
-        m.castShadow = m.receiveShadow = false;
-        m.frustumCulled = false;
-        m.renderOrder = 4;
-      } else if ((o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Light).isLight) o.visible = false;
+      if (m.isMesh) meshes.push(m);
+      else if ((o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Light).isLight) o.visible = false;
     });
+    for (const m of meshes) {
+      const was = m.material as THREE.Material;
+      if (!likes.has(was)) likes.set(was, likeness(was, uCol, uA));
+      m.material = likes.get(was)!;
+      m.castShadow = m.receiveShadow = false;
+      m.frustumCulled = false;
+      m.renderOrder = 4;
+      const under = m.clone(false) as THREE.Mesh;
+      under.material = veil;
+      under.renderOrder = 3;
+      under.frustumCulled = false;
+      m.parent?.add(under);
+    }
     g.add(ch.root);
   }
   let pose = -1;
   let last = -1;
   // (The great one's sword comes to be real: made the first time it's asked for, laid over the ghost of it in his hand.)
   let real: { g: THREE.Group; mats: THREE.MeshPhongMaterial[] } | null = null;
-  const steel = (k: number) => {
+  const steel = (k: number, named: boolean) => {
     if (!real) {
       if (k <= 0) return;
-      const { solid, names } = kingSword('#fff6d8');
-      const mats = [...new Set(solid.map((m) => m.material as THREE.MeshPhongMaterial))];
+      // (Cut once, and the same for all of them; the paint is each one's own, as they come and go one by one.)
+      SWORD ??= kingSword('#fff6d8');
+      const paint = new Map<THREE.Material, THREE.MeshPhongMaterial>();
+      const solid = SWORD.solid.map((o) => {
+        const like = o.material as THREE.MeshPhongMaterial;
+        if (!paint.has(like)) paint.set(like, like.clone());
+        const m = o.clone();
+        m.material = paint.get(like)!;
+        return m;
+      });
+      const mats = [...paint.values()];
       for (const m of mats) Object.assign(m, { transparent: true, fog: false });
       real = { g: new THREE.Group(), mats };
-      real.g.add(...solid, ...names);
+      // (Nine of them at once: only the first has the names to show.)
+      real.g.add(...solid);
+      if (named) real.g.add(...SWORD.names.map((o) => o.clone()));
       real.g.scale.set(1.12, 1.01, 1.12);
       (ch?.root.getObjectByName('kinghilt') ?? g).add(real.g);
     }
@@ -208,9 +236,10 @@ function echo(king = false): Look {
         else ch.release();
       }
       if (king) {
-        const i = Math.min(3, Math.floor(pr.m - 1));
-        ch.stance = pr.m < 1 ? null : between({ ...REST, ...GIANT[i] }, { ...REST, ...GIANT[Math.min(3, i + 1)] }, pr.m - 1 - i);
-        steel(pr.m < 1 ? 0 : pr.k);
+        const most = GIANT.length - 1;
+        const i = Math.min(most, Math.floor(pr.m - 1));
+        ch.stance = pr.m < 1 ? null : between({ ...REST, ...GIANT[i] }, { ...REST, ...GIANT[Math.min(most, i + 1)] }, pr.m - 1 - i);
+        steel(pr.m < 1 ? 0 : pr.k, !pr.nx);
       }
       ch.root.position.set(pr.x, pr.y, pr.z);
       ch.root.rotation.y = yaw;
@@ -661,21 +690,6 @@ const COAL = (() => {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return geo;
 })();
-/** The same seen from under it, the size of the sky: mottled all over, and no facets to it. */
-let SMOOTH: THREE.BufferGeometry | null = null;
-function smoothCoal(): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(1, 64, 40);
-  const at = geo.attributes.position;
-  const col = new Float32Array(at.count * 3);
-  for (let i = 0; i < at.count; i++) {
-    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
-    const seas = Math.sin(x * 4.1 + 1.7 * Math.sin(y * 3.3)) + Math.sin(y * 4.7 + 1.9 * Math.sin(z * 3.9)) + Math.sin(z * 4.3 + 1.5 * Math.sin(x * 4.4));
-    const grain = Math.sin(x * 19 + 3 * Math.sin(z * 11)) * Math.sin(y * 17 + 3 * Math.sin(x * 13));
-    col.fill(0.62 + 0.3 * Math.tanh(seas * 1.5) + 0.07 * grain, i * 3, i * 3 + 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return geo;
-}
 const NIGHT_BALL = new THREE.SphereGeometry(1, 24, 16);
 
 function moon(lent: Lent): Look {
@@ -703,7 +717,6 @@ function moon(lent: Lent): Look {
       // (`m`: its glare turned down, up to 1, for a shot from right under it.)
       const lit = 1 - 0.9 * clamp(pr.m);
       coal.position.set(pr.x, pr.y, pr.z);
-      coal.geometry = pr.r > 20 ? (SMOOTH ??= smoothCoal()) : COAL;
       coal.rotation.set(t * 0.13, t * 0.21, 0);
       // (While it's a ball of night the fire is only its heart, growing till it fills it.)
       coal.scale.setScalar(R * (1 - 0.82 * pr.k));

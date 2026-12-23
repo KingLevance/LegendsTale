@@ -3,11 +3,11 @@
    hand till there's one left; and then:
    A negative, Red Scythes: three of them, each as long as a house, make a wheel; and it's let go along the ground.
    AB positive, Takes From Anyone: a black tree comes up behind you, with its roots in everyone, and comes into leaf.
-   B negative, Undertow: the sea comes in, and there's something in it.
-   AB negative, The Last Drop: one time in a hundred. It falls, and that's the end of that world.
+   B negative, Undertow: the sea comes in, and shuts over them; and you've got it between finger and thumb.
+   AB negative, The Last Drop: one time in a hundred. It falls, and every other drop there is gets up and waits on you.
    See moves.ts for how a move reads. */
 import { RED, splash } from './blood';
-import { act, actOn, apart, beats, blaze, camAt, card, chip, crater, crush, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, mend, midY, on, pose, prop, propTo, punch, ribbon, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, vx, vz } from './cutaway';
+import { act, actOn, apart, beats, blaze, camAt, card, chip, crater, crush, dark, drain, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, mend, midY, on, pose, prop, propTo, punch, ribbon, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, vx, vz } from './cutaway';
 import { defineMove, hitFx, pillar, setBlast, shock } from './moves';
 import { draw, felt, heave } from './moves2';
 import { HUNG, stage, WARY } from './moves8';
@@ -17,7 +17,9 @@ import { type Beat, flow, REST, type Stance } from './stance';
 const TAU = Math.PI * 2;
 const DEEP = '#8a0f22';
 const PALE = '#ffd0d4';
-const NIGHT = '#2a030c';
+/** What it is when there's a whole sea of it. */
+const SEA = '#b3142a';
+const NIGHT = '#0e0e12';
 
 /** When it's come up, and when whatever it is begins. */
 export const READ = { up: 1.2, go: 1.6 };
@@ -33,7 +35,8 @@ const ARMS_UP: Partial<Stance> = { drop: 0.06, lean: -0.28, r: [-0.4, 0.88, 0.1]
 const THROWN: Partial<Stance> = { drop: 0.5, lean: 0.65, r: [-0.2, -0.05, 0.95], l: [0.2, -0.05, 0.95], rp: 1, lp: 1, rf: [-0.5, 0, -0.5], lf: [0.45, 0, 0.5], nod: -0.45 };
 const EASY: Partial<Stance> = { drop: 0.04, r: [-0.34, -0.88, 0.1], l: [0.34, -0.88, 0.1], rf: [-0.32, 0, 0], lf: [0.32, 0, 0.05] };
 const ONE_UP: Partial<Stance> = { drop: 0.05, lean: -0.15, r: [-0.38, -0.82, 0.08], l: [0.18, 0.95, 0.12], rf: [-0.36, 0, 0], lf: [0.36, 0, 0.08], nod: -0.35 };
-const ONE_DOWN: Partial<Stance> = { drop: 0.3, lean: 0.4, twist: -0.25, r: [-0.45, -0.7, -0.2], l: [0.1, -0.55, 0.7], rf: [-0.45, 0, -0.3], lf: [0.45, 0, 0.35], nod: -0.2 };
+/** How far `x` is from `a` to `b` (0..1). */
+const span = (a: number, b: number, x: number) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 const KNELT: Partial<Stance> = { drop: 0.62, lean: 0.7, r: [-0.4, -0.75, 0.45], l: [0.4, -0.7, 0.5], rf: [-0.35, 0, -0.45], lf: [0.4, 0, 0.35], nod: 0.35 };
 
 /** Where on the line they stand for it, `least` or more from whoever it's for; and the reading of it, till there's one. */
@@ -52,7 +55,9 @@ function begin(least: number, line: Beat[]) {
   const h = { x: PX(d + 0.85, 0.16), y: p.y + 1.22, z: PZ(d + 0.85, 0.16) };
   if (t < READ.go) {
     slow(0.03);
-    dark(0.62 * sm(seg(0, 0.35)), NIGHT);
+    dark(0.5 * sm(seg(0, 0.35)), NIGHT);
+    // (There's one left: and there's no colour in anything else.)
+    drain(seg(READ.up - 0.04, READ.up + 0.2));
     if (on(0.05)) {
       sound('charge', p.x, p.z, 60, 0.8);
       sparks(h.x, h.y, h.z, 12, 3, { life: 0.5, size: 0.16, color: RED, fadeTo: DEEP, gravity: 9, drag: 1 });
@@ -67,7 +72,7 @@ function begin(least: number, line: Beat[]) {
       const mine = i === 0;
       const near = 0.5 + 0.5 * Math.cos(a - spin);
       const r = wide * (mine ? 1 - easeOut(up) : 1);
-      prop(i, 'orb', h.x + Math.sin(a) * r, h.y + 0.05 * Math.sin(t * 5 + i) - (mine ? 0 : 1.6 * easeIn(up)), h.z + Math.cos(a) * r, (mine ? 0.06 + 0.05 * up : 0.06 * (1 - up)) * (0.8 + 0.2 * near), 1, mine ? (up > 0.5 ? PALE : RED) : i % 2 ? RED : DEEP);
+      prop(i, 'bloodball', h.x + Math.sin(a) * r, h.y + 0.05 * Math.sin(t * 5 + i) - (mine ? 0 : 1.6 * easeIn(up)), h.z + Math.cos(a) * r, (mine ? 0.075 + 0.03 * up : 0.07 * (1 - up)) * (0.8 + 0.2 * near), 1, RED).k = 0.1;
     }
     beats(0.12, READ.up, 15, (i) => sound('block', p.x, p.z, 50, 0.22 + 0.03 * i), 0.55);
     if (on(READ.up)) {
@@ -76,7 +81,7 @@ function begin(least: number, line: Beat[]) {
       flash(0.18);
       punch(0.5);
       shake(0.5);
-      card({ tile: 'flare', x: h.x, y: h.y, z: h.z, size: 1.5, grow: 1.5, life: 0.3, hot: 1, color: PALE });
+      card({ tile: 'flare', x: h.x, y: h.y, z: h.z, size: 1.2, grow: 1.5, life: 0.25, hot: 0.6, color: RED });
       card({ tile: 'ring', x: h.x, y: h.y, z: h.z, size: 0.8, grow: 5, life: 0.4, face: 'camera', color: RED, hot: 0.9 });
       sparks(h.x, h.y, h.z, 24, 5, { life: 0.6, size: 0.18, color: PALE, fadeTo: RED, gravity: 7, drag: 1 }, true);
     }
@@ -84,7 +89,7 @@ function begin(least: number, line: Beat[]) {
     const k = sm(seg(0, READ.up));
     const o = eye(d + lerp(3.6, 2.5, k), lerp(2.3, 1.25, k), p.y - s.g0 + lerp(1.9, 1.75, k), 0.5);
     camAt(o.x, o.y, o.z, lerp(p.x, h.x, 0.5), p.y + 1.5, lerp(p.z, h.z, 0.5), -6, lerp(0.05, 0, k));
-    key(5, '#ffdcdc', 9);
+    key(5, '#ffffff', 9);
   }
   return { ...s, d, p, h };
 }
@@ -124,7 +129,8 @@ function scythes() {
 
   if (t >= READ.go) {
     slow(t < RS.hit ? 0.03 : lerp(0.25, 0.8, seg(RS.hit + 0.3, RS.gone)));
-    dark(0.55 * (1 - sm(seg(RS.gone - 0.2, RS.end - 0.2))), NIGHT);
+    dark(0.5 * (1 - sm(seg(RS.gone - 0.2, RS.end - 0.2))), NIGHT);
+    drain(1 - sm(seg(RS.gone - 0.4, RS.end - 0.3)));
     blaze(1 - seg(RS.gone, RS.end));
     const grow = easeOut(seg(READ.go + 0.2, RS.grown));
     const fade = 1 - seg(RS.gone - 0.25, RS.gone);
@@ -134,15 +140,13 @@ function scythes() {
       const e = at(a);
       // (Out of the hand first, all three; and then out from the middle.)
       const L = size * grow;
-      const s = propTo(i, 'scythe', mid.x + e.x * 0.5, mid.y + e.y * 0.5, mid.z + e.z * 0.5, mid.x + e.x * 4, mid.y + e.y * 4, mid.z + e.z * 4, Math.max(0.3, L), fade, RED);
+      const s = propTo(i, 'sickle', mid.x + e.x * 0.12, mid.y + e.y * 0.12, mid.z + e.z * 0.12, mid.x + e.x * 4, mid.y + e.y * 4, mid.z + e.z * 4, Math.max(0.3, L), fade, RED);
       const w = at(a - Math.PI / 2);
-      s.m = 1;
-      s.k = 1;
       [s.nx, s.ny, s.nz] = [w.x, w.y, w.z];
       if (t < RS.spin) continue;
       for (const [slot, r, w2, col] of [[3, 0.93, 1.7, RED], [6, 0.7, 0.7, PALE]] as const) ribbon(slot + i, mid.x, mid.y, mid.z, mid.x + e.x * size * r, mid.y + e.y * size * r, mid.z + e.z * size * r, -(0.5 + 1.5 * quick), w2, 0.9 * fade * quick, col, N.x, N.y, N.z);
     }
-    if (t < RS.grown) prop(9, 'orb', lerp(h.x, p.x, 0.5), p.y + 1.45, lerp(h.z, p.z, 0.5), 0.13 * (1 - seg(RS.grown - 0.2, RS.grown)), 1, PALE);
+    if (t < RS.grown) prop(9, 'bloodball', lerp(h.x, p.x, 0.5), p.y + 1.45, lerp(h.z, p.z, 0.5), 0.13 * (1 - seg(RS.grown - 0.2, RS.grown)), 1, PALE);
   }
   if (on(READ.go + 0.12)) {
     sound('cast_dark', p.x, p.z, 100, 1);
@@ -292,7 +296,8 @@ function tree() {
   const count = Math.max(1, Math.min(c.victims.length, 10));
   if (t >= READ.go) {
     slow(t < TA.burst ? 0.03 : lerp(0.25, 0.8, seg(TA.burst + 0.4, TA.end - 0.5)));
-    dark(t < TA.burst ? 0.66 + 0.12 * red : 0.7 * (1 - sm(seg(TA.burst + 0.2, TA.end - 0.2))), NIGHT);
+    dark(t < TA.burst ? 0.5 + 0.1 * red : 0.6 * (1 - sm(seg(TA.burst + 0.2, TA.end - 0.2))), NIGHT);
+    drain(1 - sm(seg(TA.burst + 0.5, TA.end - 0.5)));
   }
   const DRAWS = 6;
   const pulse = t > TA.drink && t < TA.full ? Math.exp(-(((t - TA.drink) / (TA.full - TA.drink)) * DRAWS % 1) * 4) : 0;
@@ -345,7 +350,7 @@ function tree() {
     }
   }
   if (on(READ.go + 0.1)) sound('cast_dark', p.x, p.z, 80, 0.8);
-  if (t > READ.go && t < TA.press) prop(38, 'orb', h.x, h.y - 0.25 * seg(READ.go, TA.press), h.z, 0.11, 1, PALE);
+  if (t > READ.go && t < TA.press) prop(38, 'bloodball', h.x, h.y - 0.25 * seg(READ.go, TA.press), h.z, 0.1, 1, RED);
   if (on(TA.press)) {
     sound('slam', p.x, p.z, 100, 1);
     shock(foot.x, foot.z, 9, 0.45, 0, RED);
@@ -409,7 +414,7 @@ function tree() {
   if (t > TA.full - 0.9 && t < TA.burst) {
     const k = easeOut(seg(TA.full - 0.9, TA.full + 0.2));
     const f = easeIn(seg(TA.fall, TA.burst - 0.05));
-    prop(38, 'orb', bough.x, lerp(bough.y, p.y + 1.9, f), bough.z, 0.08 + 0.28 * k, 1, k > 0.9 ? PALE : RED);
+    prop(38, 'bloodball', bough.x, lerp(bough.y, p.y + 1.9, f), bough.z, 0.1 + 0.75 * k * (1 - 0.6 * f), 1, RED).k = 0.05;
     if (tick(20)) draw({ x: bough.x, y: lerp(bough.y, p.y + 1.9, f), z: bough.z }, 5, 4, n, RED, 0.25);
   }
   if (on(TA.full)) sound('shimmer', p.x, p.z, 100, 1);
@@ -517,26 +522,38 @@ setBlast('blood.tree', 20);
 // ---------------------------------------------------------------------------------------------------------------------
 // B negative: Undertow.
 
-const UT = { pour: 1.95, wide: 2.7, still: 5.0, hands: 5.75, over: 6.75, shut: 7.05, under: 7.5, gone: 8.2, up: 8.95, end: 11 };
+const UT = { pour: 1.95, wide: 2.7, still: 4.7, shut: 5.75, grip: 6.4, bead: 7.7, drop: 8.45, up: 8.95, end: 11.3 };
 
 function undertow() {
-  const { c, t, PX, PZ, g0, eye, d, p, h, tick, n } = begin(11, [[READ.go + 0.25, { ...OFFERED, lp: 0, l: [0.12, 0, 0.85] }], [UT.pour, { ...OFFERED, l: [0.12, -0.2, 0.85] }], [UT.wide, EASY], [UT.still - 0.2, EASY], [UT.hands, { ...ARMS_OUT, r: [-0.85, -0.35, 0.35], l: [0.85, -0.35, 0.35] }], [UT.over, { ...ARMS_OUT, r: [-0.8, 0.3, 0.45], l: [0.8, 0.3, 0.45] }], [UT.shut, { ...CLOSED, r: [-0.1, 0.05, 0.72], l: [0.1, 0.05, 0.72] }], [UT.gone - 0.3, { ...CLOSED, drop: 0.4, lean: 0.35, r: [-0.1, -0.45, 0.6], l: [0.1, -0.45, 0.6] }], [UT.up - 0.12, { ...CLOSED, drop: 0.4, lean: 0.35, r: [-0.1, -0.45, 0.6], l: [0.1, -0.45, 0.6] }], [UT.up, ARMS_UP], [UT.up + 0.9, ARMS_UP], [UT.end - 0.6, EASY], [UT.end, EASY]]);
+  const APART: Partial<Stance> = { ...ARMS_OUT, r: [-0.75, 0.25, 0.55], l: [0.75, 0.25, 0.55] };
+  const PINCH: Partial<Stance> = { drop: 0.05, lean: -0.02, twist: 0.1, r: [-0.4, -0.8, 0.1], l: [0.06, 0.12, 0.76], rf: [-0.36, 0, -0.1], lf: [0.36, 0, 0.12], nod: 0 };
+  const near = (k: number): Partial<Stance> => ({ ...ARMS_OUT, drop: 0.2, r: [-lerp(0.75, 0.14, k), 0.15, 0.7], l: [lerp(0.75, 0.14, k), 0.15, 0.7], nod: -0.15 });
+  const G = [UT.grip, UT.grip + 0.38, UT.grip + 0.76];
+  const { c, t, PX, PZ, g0, eye, d, p, h, tick, n } = begin(11, [[READ.go + 0.25, { ...OFFERED, lp: 0, l: [0.12, 0, 0.85] }], [UT.pour, { ...OFFERED, l: [0.12, -0.2, 0.85] }], [UT.wide, EASY], [UT.still - 0.1, EASY], [UT.shut - 0.2, ARMS_UP], [UT.shut + 0.1, APART], [G[0] - 0.05, APART], [G[0] + 0.1, near(0.45)], [G[1] - 0.03, near(0.4)], [G[1] + 0.1, near(0.75)], [G[2] - 0.03, near(0.7)], [G[2] + 0.1, near(1)], [UT.bead - 0.15, PINCH], [UT.drop - 0.12, PINCH], [UT.drop, { ...THROWN, drop: 0.2, lean: 0.25, r: [-0.4, -0.8, 0.1] }], [UT.up + 0.8, { ...EASY, nod: -0.2 }], [UT.end, EASY]]);
   const R = 24;
   const spinning = t > UT.wide && t < UT.still;
   const whirl = seg(UT.wide, UT.still - 0.35);
+  // ---- How big the ball of it is, and where: over them; and less each time you close your hands; and in them.
+  const FULL = 10.5;
+  const held = { x: PX(d + 0.86, 0.2), y: p.y + 1.41, z: PZ(d + 0.86, 0.2) };
+  const squeeze = [6.6, 3.6, 1.3].reduce((r, to, i) => lerp(r, to, easeOut(seg(G[i], G[i] + 0.2))), FULL);
+  const come = sm(seg(G[2] + 0.12, UT.bead));
+  const size = lerp(squeeze, 0.085, come);
+  const lift = sm(seg(UT.shut, G[0]));
+  const ball = { x: lerp(c.ax, held.x, come), y: lerp(g0 + FULL - 0.4 + 2.5 * lift, held.y, come), z: lerp(c.az, held.z, come) };
   if (t >= READ.go) {
-    slow(t < UT.up ? 0.03 : lerp(0.25, 0.8, seg(UT.up + 0.5, UT.end - 0.5)));
-    dark(t < UT.up ? lerp(0.72, 0.84, seg(UT.wide, UT.hands)) : 0.72 * (1 - sm(seg(UT.up + 0.3, UT.end - 0.2))), NIGHT);
+    slow(t < UT.up ? 0.03 : lerp(0.12, 0.8, seg(UT.up + 0.7, UT.end - 0.5)));
+    dark(t < UT.up ? 0.52 : 0.52 * (1 - sm(seg(UT.up + 0.6, UT.end - 0.3))), NIGHT);
+    drain(1 - sm(seg(UT.up + 1.1, UT.end - 0.5)));
     // ---- The sea.
-    const wide = R * easeOut(seg(UT.pour, UT.wide + 0.2)) * (1 - sm(seg(UT.up + 0.6, UT.end - 0.3)));
-    if (wide > 0.1) {
-      Object.assign(prop(0, 'pool', c.ax, g0, c.az, wide, 1, RED), { h: spinning ? -(0.5 + 1.1 * whirl) : -0.25, k: 1 });
-    }
+    const back = t >= UT.up;
+    const wide = back ? 23 * easeOut(seg(UT.up + 0.05, UT.up + 0.8)) * (1 - sm(seg(UT.up + 1.4, UT.end - 0.2))) : R * easeOut(seg(UT.pour, UT.wide + 0.2)) * (1 - easeIn(seg(UT.still + 0.25, UT.shut + 0.05)));
+    if (wide > 0.3) Object.assign(prop(0, 'pool', c.ax, g0, c.az, wide, 1, SEA), { h: spinning ? -(0.5 + 1.1 * whirl) : -0.25, k: 1 });
   }
   // The drop off your hand, and in.
   if (t > READ.go && t < UT.pour) {
     const f = easeIn(seg(READ.go + 0.15, UT.pour));
-    prop(2, 'orb', h.x, lerp(h.y, ground(h.x, h.z) + 0.1, f), h.z, 0.11, 1, PALE);
+    prop(2, 'bloodball', h.x, lerp(h.y, ground(h.x, h.z) + 0.1, f), h.z, 0.1, 1, RED).k = 0.12;
   }
   if (on(UT.pour)) {
     sound('cast_ice', p.x, p.z, 100, 0.9);
@@ -552,11 +569,10 @@ function undertow() {
       const a = n * 2.4;
       const far = lerp(18, 7, rnd(n));
       const [x, z] = [c.ax + Math.sin(a) * far, c.az + Math.cos(a) * far];
-      sparks(x, ground(x, z) + 0.7, z, 4, 5, { life: 0.5, size: 0.4, color: PALE, fadeTo: RED, gravity: 10, drag: 1 });
-      card({ tile: 'light', x, y: ground(x, z) + 0.7, z, size: 1.4, life: 0.35, vx: Math.cos(a) * 14 - Math.sin(a) * 6, vz: -Math.sin(a) * 14 - Math.cos(a) * 6, color: RED, hot: 0.5 });
+      sparks(x, ground(x, z) + 0.7, z, 4, 5, { life: 0.5, size: 0.3, color: RED, fadeTo: DEEP, gravity: 10, drag: 1 });
       shake(0.15 + 0.2 * whirl);
     }
-    beats(UT.wide + 0.3, UT.still - 0.2, 7, (i) => {
+    beats(UT.wide + 0.3, UT.still - 0.2, 6, (i) => {
       sound(i % 2 ? 'swing' : 'swing_heavy', c.ax, c.az, 120, 0.7);
       each((v) => {
         chip(v, 0.03);
@@ -566,95 +582,98 @@ function undertow() {
     for (let i = 0; i < 4; i++) {
       const a = -t * (3 + 5 * whirl) + (i * TAU) / 4;
       const r = lerp(17, 6, whirl) - i * 0.8;
-      ribbon(3 + i, c.ax, g0 + 0.9, c.az, c.ax + Math.sin(a) * r, g0 + 0.9, c.az + Math.cos(a) * r, 1.7, 1, 0.75 * seg(UT.wide, UT.wide + 0.4) * (1 - seg(UT.still - 0.3, UT.still)), i % 2 ? PALE : RED, 0, 1, 0);
+      ribbon(3 + i, c.ax, g0 + 0.9, c.az, c.ax + Math.sin(a) * r, g0 + 0.9, c.az + Math.cos(a) * r, 1.7, 1, 0.6 * seg(UT.wide, UT.wide + 0.4) * (1 - seg(UT.still - 0.3, UT.still)), i % 2 ? PALE : RED, 0, 1, 0);
     }
-    prop(7, 'twister', c.ax, g0, c.az, 2 + 3 * whirl, 0.85 * whirl * (1 - seg(UT.still - 0.25, UT.still)), RED).h = 4 + 8 * whirl;
   }
-  // ---- And it stops. Something's moving about under there.
+  // ---- All of it gets up, the whole way round them, and shuts over their heads.
   if (on(UT.still - 0.05)) {
-    sound('open', c.ax, c.az, 100, 0.5);
-    shock(c.ax, c.az, 30, 1.1, 0, PALE);
+    sound('rumble', c.ax, c.az, 220, 1);
+    sound('dive', c.ax, c.az, 200, 1);
+    for (let i = 0; i < 12; i++) splash(c.ax + Math.sin(i * 0.5236) * 13, c.az + Math.cos(i * 0.5236) * 13, 2.6, 7);
   }
-  if (t > UT.still && t < UT.hands) beats(UT.still + 0.1, UT.hands, 3, (i) => {
-    sound('drum', c.ax, c.az, 120, 0.7 + 0.1 * i);
-    for (const e of [-1, 1]) floor('ripples', PX(0, e * (9 - i)), PZ(0, e * (9 - i)), 3, 0.9, { grow: 2.4, color: PALE, hot: 0.6 });
-    shake(0.2);
-  });
-  // ---- Hands.
-  if (on(UT.hands)) {
-    sound('explosion', c.ax, c.az, 160, 0.9);
-    sound('rumble', c.ax, c.az, 200, 1);
-    felt(0.7);
-    for (const e of [-1, 1]) for (let i = 0; i < 4; i++) splash(PX((i - 1.5) * 1.8, e * 11), PZ((i - 1.5) * 1.8, e * 11), 3.8, 11);
+  if (t > UT.still - 0.05 && t < UT.shut) {
+    const k = seg(UT.still - 0.05, UT.shut);
+    const shut = sm(span(0.42, 1, k));
+    const w = prop(1, 'splashcrown', c.ax, g0 - 0.4, c.az, lerp(13.5, FULL, sm(k)), 1, RED);
+    w.h = 17 * easeOut(Math.min(1, k * 1.7));
+    w.k = 0.85 * sm(span(0.05, 0.4, k)) * (1 - shut);
+    w.m = shut;
+    shake(0.2 + 0.35 * k);
   }
-  if (t > UT.hands && t < UT.gone) {
-    const k = easeOut(seg(UT.hands, UT.over - 0.1));
-    const shut = easeIn(seg(UT.over, UT.shut));
-    const down = easeIn(seg(UT.under, UT.gone));
-    const H = 10.5;
-    for (let i = 0; i < 2; i++) {
-      const e = i ? 1 : -1;
-      const off = lerp(11.5, 4.3, shut) + 0.25 * Math.sin(t * 2.2 + i * 2) * (1 - shut);
-      const y = g0 + lerp(-15, 1.2, k) - 2 * shut - 20 * down;
-      const a = propTo(8 + i, 'demonhand', PX(0, e * (off + lerp(3, 7, shut))), y - 15, PZ(0, e * (off + lerp(3, 7, shut))), PX(0, e * off), y, PZ(0, e * off), H, 1, RED);
-      [a.nx, a.ny, a.nz] = [PX(0, -e) - PX(0), 0, PZ(0, -e) - PZ(0)];
-      a.m = e;
-      a.k = 0.35 + 0.65 * shut;
-      if (tick(14) && !down) sparks(PX(rnd(n, i) * 3 - 1.5, e * off), y + 7 * rnd(n, i + 3), PZ(rnd(n, i) * 3 - 1.5, e * off), 5, 2, { life: 0.9, size: 0.35, color: RED, fadeTo: DEEP, gravity: 13, drag: 0.6 });
-    }
-  }
-  if (on(UT.over - 0.05)) sound('swing_heavy', c.ax, c.az, 160, 1);
   if (on(UT.shut)) {
     sound('slam', c.ax, c.az, 200, 1);
-    sound('hit_heavy', c.ax, c.az, 200, 1);
-    impact(0.1);
-    felt(0.7);
-    flash(0.2);
-    for (let i = 0; i < 3; i++) shock(c.ax, c.az, 14 + 9 * i, 0.5, 0.05 * i, i % 2 ? PALE : RED);
-    for (let i = 0; i < 8; i++) splash(c.ax + Math.sin(i * 0.785) * 5, c.az + Math.cos(i * 0.785) * 5, 2.4, 6);
-    each((v) => chip(v, 0.16));
+    sound('boom', c.ax, c.az, 200, 0.9);
+    flash(0.15);
+    punch(0.4);
+    shake(0.8);
+    for (let i = 0; i < 3; i++) shock(c.ax, c.az, 16 + 9 * i, 0.6, 0.06 * i, i % 2 ? PALE : RED);
   }
-  if (on(UT.under)) sound('dive', c.ax, c.az, 160, 1);
-  if (t > UT.under && t < UT.gone && tick(18)) {
-    shake(0.4);
-    const a = rnd(n, 9) * TAU;
-    splash(c.ax + Math.sin(a) * 3.5, c.az + Math.cos(a) * 3.5, 1.8, 4);
+  const big = span(0.13, 1.3, size);
+  if (t >= UT.shut && t < UT.drop) {
+    const jolt = G.reduce((k, T) => k + (t > T ? Math.exp(-(t - T) * 8) : 0), 0);
+    const b = prop(1, 'bloodball', ball.x, ball.y + 0.15 * big * Math.sin(t * 3), ball.z, size, 1, RED);
+    b.k = (0.025 + 0.06 * Math.min(1, jolt)) * (0.4 + 0.6 * big);
+    b.m = big;
+    if (tick(18) && size > 3) {
+      const a = n * 2.4;
+      sparks(ball.x + Math.sin(a) * size * 0.7, ball.y - size * 0.75, ball.z + Math.cos(a) * size * 0.7, 3, 1.5, { life: 0.9, size: 0.32, color: RED, fadeTo: DEEP, gravity: 14, drag: 0.4 });
+    }
   }
-  if (on(UT.gone)) {
-    sound('open', c.ax, c.az, 100, 0.5);
-    shock(c.ax, c.az, 22, 1.2, 0, PALE);
+  G.forEach((T, i) => {
+    if (!on(T)) return;
+    sound('drum', c.ax, c.az, 200, 1);
+    sound('hit_heavy', c.ax, c.az, 200, 0.7 + 0.1 * i);
+    shake(0.7 + 0.15 * i);
+    punch(0.35 + 0.1 * i);
+    card({ tile: 'ring', x: ball.x, y: ball.y, z: ball.z, size: 12 - 3 * i, grow: 2.4, life: 0.45, face: 'camera', color: RED, hot: 0.4 });
+    sparks(ball.x, ball.y, ball.z, 34, 15 - 3 * i, { life: 0.9, size: 0.42, color: RED, fadeTo: DEEP, gravity: 12, drag: 0.9 }, true);
+    each((v) => chip(v, 0.07));
+  });
+  if (on(G[2] + 0.15)) sound('gather', p.x, p.z, 120, 1);
+  if (on(UT.bead)) {
+    sound('shimmer', p.x, p.z, 80, 1);
+    card({ tile: 'cross', x: held.x, y: held.y, z: held.z, size: 1, grow: 1.6, life: 0.35, hot: 1, color: PALE });
   }
-  // ---- Nothing. And up it all comes.
-  if (on(UT.up - 0.4)) sound('charge', c.ax, c.az, 160, 1);
-  if (t > UT.up - 0.4 && t < UT.up) {
-    shake(0.5 * seg(UT.up - 0.4, UT.up));
-    prop(8, 'dome', c.ax, g0 - 1.5, c.az, 7 * easeOut(seg(UT.up - 0.4, UT.up)), 0.8, RED);
+  // ---- A whole sea, the size of a marble. You throw it back.
+  if (t >= UT.drop && t < UT.up) {
+    const k = seg(UT.drop, UT.up);
+    prop(1, 'bloodball', lerp(held.x, c.ax, k), lerp(held.y, g0 + 0.2, k * k) + 5 * k * (1 - k), lerp(held.z, c.az, k), 0.2, 1, RED);
+    if (on(UT.drop)) sound('swing', p.x, p.z, 80, 0.8);
   }
   if (on(UT.up)) {
     sound('explosion', c.ax, c.az, 260, 1);
     sound('boom', c.ax, c.az, 260, 1);
     sound('finisher', c.ax, c.az, 260, 1);
-    impact(0.16);
+    impact(0.12);
     felt(1.1);
-    flash(0.55);
+    flash(0.4);
     crater(c.ax, c.az, 7);
     crush(c.ax, c.az, 14);
-    pillar(c.ax, c.az, 10, 80, 1.2, RED);
     for (let i = 0; i < 5; i++) shock(c.ax, c.az, 18 + 11 * i, 0.8, 0.06 * i, i % 2 ? PALE : RED);
-    for (let i = 0; i < 14; i++) splash(c.ax + Math.sin(i * 0.45) * (3 + (i % 3) * 3.5), c.az + Math.cos(i * 0.45) * (3 + (i % 3) * 3.5), 4, 14);
-    light(c.ax, g0 + 6, c.az, 22, 80, 0.8, RED);
+    sparks(c.ax, g0 + 2, c.az, 90, 24, { life: 1.9, size: 0.5, color: RED, fadeTo: DEEP, gravity: 13, drag: 0.35 }, true);
+    light(c.ax, g0 + 6, c.az, 18, 70, 0.8, RED);
     each((v, i) => {
       finish(v, 0.5);
-      fling(v, c.ax + (rnd(i, 3) - 0.5), c.az + (rnd(i, 4) - 0.5), 5 + 5 * rnd(i, 60), 19 + 7 * rnd(i, 61));
+      fling(v, c.ax + (rnd(i, 3) - 0.5), c.az + (rnd(i, 4) - 0.5), 9 + 5 * rnd(i, 60), 19 + 7 * rnd(i, 61));
     });
   }
-  if (t > UT.up && t < UT.up + 1.3) {
-    const k = seg(UT.up, UT.up + 1.3);
-    const w = prop(7, 'twister', c.ax, g0 - 1, c.az, 5 + 3 * k, 1 - k * k, RED);
-    w.h = 38 * easeOut(Math.min(1, k * 3)) * (1 - 0.6 * easeIn(k));
-    prop(8, 'pillar', c.ax, g0 - 1, c.az, 5.5 * (1 - 0.6 * k), 1 - k * k, RED).h = 34 * easeOut(Math.min(1, k * 3)) * (1 - 0.7 * easeIn(k));
+  // (It goes up all round where it hit, the way milk does: only as high as a tower.)
+  const CROWN = 1.75;
+  if (t >= UT.up && t < UT.up + CROWN) {
+    const k = seg(UT.up, UT.up + CROWN);
+    const tall = easeOut(Math.min(1, k * 2.3)) * (1 - easeIn(span(0.45, 1, k)));
+    const w = prop(1, 'splashcrown', c.ax, g0 - 0.6, c.az, lerp(3, 14, easeOut(k)), 1, RED);
+    w.h = 21 * tall;
+    w.k = sm(Math.min(1, k * 3.2));
+    // (And the middle of it after that, straight up, with a drop on the end.)
+    const j = Math.sin(Math.PI * span(0.3, 1, k));
+    if (j > 0.02) {
+      const s = prop(2, 'splashcrown', c.ax, g0 - 0.5, c.az, 1.5 * j, 1, RED);
+      s.h = 19 * j;
+      prop(3, 'bloodball', c.ax, g0 + 20 * j + 1.2, c.az, 1.7 * Math.min(1, j * 1.5), 1, RED).k = 0.08;
+    }
   }
-  if (t > UT.up + 0.35 && t < UT.end - 0.4 && tick(26)) rain(c.ax, c.az, 20, n);
+  if (t > UT.up + 0.5 && t < UT.end - 0.4 && tick(26)) rain(c.ax, c.az, 20, n);
 
   // ---- Them.
   each((v, i) => {
@@ -662,16 +681,18 @@ function undertow() {
     if (on(0)) actOn(v, 'Idle', c.dur, true);
     if (t >= UT.up) return;
     const far = Math.hypot(v.hx - c.ax, v.hz - c.az);
-    const a = Math.atan2(v.hx - c.ax, v.hz - c.az) + i * 0.4 * sm(whirl) - 13 * whirl * whirl;
-    const r = lerp(Math.max(far, 2 + 6 * seg(UT.wide, UT.wide + 0.5)), Math.min(2.6, 0.9 + 0.35 * i), sm(whirl));
-    const [x, z] = [c.ax + Math.sin(a) * r, c.az + Math.cos(a) * r];
-    const held = easeOut(seg(UT.shut - 0.05, UT.shut + 0.2));
-    const out = 1 - seg(UT.under + 0.1, UT.gone - 0.1);
-    hold(v, x, ground(x, z) + 1.6 * held * out, z, false, 0, Math.max(0.001, out));
+    const turn = t > UT.still ? 1.9 * (t - UT.still) : 0;
+    const a = Math.atan2(v.hx - c.ax, v.hz - c.az) + i * 0.4 * sm(whirl) - 13 * whirl * whirl - turn;
+    const inside = sm(seg(UT.shut - 0.5, UT.shut + 0.3));
+    const k = size / FULL;
+    const r = lerp(lerp(Math.max(far, 2 + 6 * seg(UT.wide, UT.wide + 0.5)), Math.min(2.6, 0.9 + 0.35 * i), sm(whirl)), (3 + 2.6 * rnd(i, 21)) * k, inside);
+    const mid = t < UT.shut ? { x: c.ax, y: g0 + FULL - 0.4, z: c.az } : ball;
+    const [x, z] = [lerp(c.ax, mid.x, inside) + Math.sin(a) * r, lerp(c.az, mid.z, inside) + Math.cos(a) * r];
+    hold(v, x, lerp(ground(x, z), mid.y - 1 * k + 5.5 * (rnd(i, 22) - 0.5) * k + 0.5 * Math.sin(t * 2 + i * 2) * k, inside), z, false, 0, t > UT.drop - 0.8 ? 0.001 : Math.max(0.001, t < G[0] ? 1 : Math.min(1, k * 1.35)));
     if (v.big) return;
-    v.u.yaw = spinning ? a - Math.PI / 2 : t > UT.still ? c.yaw + (i % 2 ? 1 : -1) * Math.PI * 0.5 : Math.atan2(p.x - v.hx, p.z - v.hz);
-    v.look = t > UT.still + 0.1 && t < UT.hands ? 0.9 * Math.sin(t * 7 + i * 2) : 0;
-    v.stance = flow(t, [[0, WARY], [UT.wide, WARY], [UT.wide + 0.3, HUNG], [UT.still - 0.2, HUNG], [UT.still + 0.1, { ...WARY, drop: 0.4 }], [UT.hands, { ...WARY, drop: 0.35 }], [UT.over - 0.4, { ...WARY, nod: -0.8, lean: -0.2 }], [UT.shut, HUNG], [UT.end, HUNG]]);
+    v.u.yaw = a - Math.PI / 2;
+    v.stance = flow(t, [[0, WARY], [UT.wide, WARY], [UT.wide + 0.3, HUNG], [UT.still - 0.2, HUNG], [UT.still + 0.1, { ...WARY, drop: 0.4, nod: -0.7 }], [UT.shut - 0.4, { ...WARY, drop: 0.3, nod: -0.8 }], [UT.shut, HUNG], [UT.end, HUNG]]);
+    if (inside > 0.5) v.stance = { ...REST, ...v.stance, tip: 0.6 * Math.sin(t * 2.5 + i * 1.7) };
   });
 
   // ---- The shots.
@@ -681,49 +702,49 @@ function undertow() {
     const f = easeIn(seg(READ.go + 0.15, UT.pour));
     const o = eye(d + 2.6, 1.5, p.y - g0 + lerp(1.7, 0.5, f), 0.35);
     camAt(o.x, o.y, o.z, h.x, lerp(h.y, p.y + 0.2, f), h.z, -4, 0.04);
-    key(4, '#ffdcdc', 8);
+    key(4, '#ffffff', 8);
   } else if (t < UT.wide + 0.1) {
     const k = easeOut(seg(UT.pour, UT.wide));
     const o = eye(d - lerp(3, 5, k), lerp(2.5, 4, k), lerp(1.2, 4.4, k), 1);
     camAt(o.x, o.y, o.z, PX(lerp(d + 3, 0, k)), g0 + 1, PZ(lerp(d + 3, 0, k)), 14, 0.03);
-    key(3, '#ffdcdc', 20);
+    key(3, '#ffffff', 20);
   } else if (t < UT.still - 0.1) {
     // From over it, turning against it.
     const k = seg(UT.wide + 0.1, UT.still - 0.1);
     const a = lerp(2.6, 3.7, k);
     const o = eye(Math.cos(a) * lerp(15, 11, k), Math.sin(a) * lerp(15, 11, k), lerp(16, 12, k), 3);
     camAt(o.x, o.y, o.z, c.ax, g0 + 1, c.az, 14, lerp(-0.1, 0.12, k));
-    key(2.4, '#ffdcdc', 34);
-  } else if (t < UT.hands - 0.06) {
-    // Down at the water with them.
-    const k = seg(UT.still - 0.1, UT.hands);
-    const o = eye(lerp(-7, -6, k), lerp(1.2, 0.4, k), 1.15, 0.95);
-    camAt(o.x, o.y, o.z, c.ax, g0 + 1.3, c.az, 2, 0);
-    key(3, '#ffdcdc', 14);
-  } else if (t < UT.under - 0.08) {
-    // And back, and up.
-    const k = sm(seg(UT.hands - 0.06, UT.over));
-    const o = eye(lerp(-11, -15, k), lerp(-1, -2.5, k), lerp(1.6, 2.4, k), 1);
-    camAt(o.x, o.y, o.z, c.ax, g0 + lerp(3, 6.2, k), c.az, lerp(14, 26, k), lerp(-0.05, 0.03, k));
-    key(3, '#ffdcdc', 26);
-  } else if (t < UT.up - 0.45) {
-    const k = seg(UT.under - 0.08, UT.up - 0.45);
-    const o = eye(lerp(-13, -15, k), lerp(-8, -9, k), lerp(7, 5, k), 2);
-    camAt(o.x, o.y, o.z, c.ax, g0 + 1, c.az, 12, 0);
-    key(2.6, '#ffdcdc', 30);
+    key(2.4, '#ffffff', 34);
+  } else if (t < UT.shut + 0.12) {
+    // A wall of it, and you under it with your arms up.
+    const k = sm(seg(UT.still - 0.1, UT.shut + 0.12));
+    const o = eye(lerp(-23, -27, k), lerp(6, 8, k), lerp(5, 7.5, k), 1.4);
+    camAt(o.x, o.y, o.z, c.ax, g0 + lerp(6, 9.5, k), c.az, 30, lerp(-0.05, 0.02, k));
+    key(3, '#ffffff', 34);
+  } else if (t < G[2] + 0.2) {
+    // Over your shoulder: and in it goes, and in.
+    const k = sm(seg(UT.shut + 0.12, G[2] + 0.2));
+    const o = eye(d - lerp(7.5, 5.4, k), lerp(-3.2, -2.2, k), p.y - g0 + lerp(1.6, 1.4, k), 0.6);
+    camAt(o.x, o.y, o.z, PX(lerp(-1, -4, k)), g0 + lerp(8.8, 8.2, k), PZ(lerp(-1, -4, k)), lerp(28, 18, k), 0.03);
+    key(5, '#ffffff', 14);
+  } else if (t < UT.drop) {
+    // Between finger and thumb.
+    const k = easeOut(seg(G[2] + 0.2, UT.drop));
+    const o = eye(d + lerp(3.6, 2.35, k), lerp(1.7, 0.95, k), p.y - g0 + lerp(2, 1.75, k), 0.5);
+    camAt(o.x, o.y, o.z, lerp(p.x, held.x, 0.55), p.y + 1.6, lerp(p.z, held.z, 0.55), lerp(4, -8, k), lerp(0.08, 0, k));
+    key(6, '#ffffff', 9);
   } else if (t < UT.up) {
-    // You.
-    const k = seg(UT.up - 0.45, UT.up);
-    const o = eye(d + lerp(3.4, 3, k), lerp(-1.8, -1.5, k), p.y - g0 + 1.1, 0.5);
-    camAt(o.x, o.y, o.z, p.x, p.y + 1.4, p.z, -4, 0.06);
-    key(5, '#ffdcdc', 9);
-  } else if (t < UT.up + 1.25) {
-    const k = easeOut(seg(UT.up, UT.up + 1.25));
-    const o = eye(lerp(-15, -21, k), lerp(7, 10, k), lerp(7, 13, k), 2);
-    camAt(o.x, o.y, o.z, c.ax, g0 + lerp(10, 12, k), c.az, 24, lerp(0.06, 0, k));
-    key(2.4, '#ffdcdc', 44);
+    const k = seg(UT.drop, UT.up);
+    const o = eye(d - 2.6, 2, p.y - g0 + 2, 0.6);
+    camAt(o.x, o.y, o.z, PX(lerp(d + 3, 0, k)), g0 + lerp(2.2, 1.2, k), PZ(lerp(d + 3, 0, k)), 8, 0);
+    key(5, '#ffffff', 10);
+  } else if (t < UT.up + 1.6) {
+    const k = easeOut(seg(UT.up, UT.up + 1.6));
+    const o = eye(lerp(-17, -25, k), lerp(8, 12, k), lerp(4, 10, k), 2);
+    camAt(o.x, o.y, o.z, c.ax, g0 + lerp(6, 8.5, k), c.az, 24, lerp(0.07, 0, k));
+    key(3, '#ffffff', 44);
   } else {
-    const k = sm(seg(UT.up + 1.25, UT.end));
+    const k = sm(seg(UT.up + 1.6, UT.end));
     const o = eye(d - lerp(4.4, 5, k), lerp(2.2, 1.8, k), p.y - g0 + lerp(1.9, 2.1, k), 0.7);
     camAt(o.x, o.y, o.z, PX(d + 3), p.y + 1.4, PZ(d + 3), 10, 0);
     key(4, '#ffe6dc', 12);
@@ -735,255 +756,234 @@ setBlast('blood.undertow', 24);
 // ---------------------------------------------------------------------------------------------------------------------
 // AB negative: The Last Drop.
 
-const LD = { let: 1.75, touch: 2.85, lift: 4.5, full: 7.0, point: 7.2, raise: 7.95, bring: 8.75, land: 9.0, broke: 9.65, calm: 11.9, flower: 12.2, end: 15.1 };
+const LD = { let: 1.75, touch: 2.7, rise: 3.45, hung: 5.2, turn: 6.75, shut: 7.75, bloom: 8.08, tower: 9.0, snap: 10.35, near: 11.35, end: 13.9 };
+/** How many flowers besides the great one, at the most. */
+const FARS = 20;
 
 function last() {
-  const { c, t, PX, PZ, g0, eye, d, p, h, tick, n } = begin(10, [[LD.let, { ...OFFERED, lp: 0.6, l: [0.1, -0.2, 0.82], nod: 0.35 }], [LD.touch, { ...OFFERED, l: [0.1, -0.25, 0.8], nod: 0.4 }], [LD.touch + 0.6, EASY], [LD.raise - 0.4, EASY], [LD.raise, ONE_UP], [LD.bring, ONE_UP], [LD.land - 0.05, ONE_DOWN], [LD.calm, ONE_DOWN], [LD.calm + 0.5, OFFERED], [LD.end - 0.4, OFFERED], [LD.end, EASY]]);
-  const away = t >= LD.touch && t < LD.broke;
-  // (Another world, a long way over this one: see moves7.ts.)
-  const RY = g0 + 140;
-  const Y = away ? RY : g0;
-  if (away) stand(PX(d), PZ(d), c.yaw, RY - ground(PX(d), PZ(d)));
-  const py = away ? RY : p.y;
-  const cam = (da: number, ea: number, ya: number, db: number, eb: number, yb: number, fov = 0, roll = 0) => {
-    if (away) return camAt(PX(da, ea), RY + ya, PZ(da, ea), PX(db, eb), RY + yb, PZ(db, eb), fov, roll);
-    const o = eye(da, ea, ya, 0.6);
-    camAt(o.x, o.y, o.z, PX(db, eb), g0 + yb, PZ(db, eb), fov, roll);
-  };
+  const FIST: Partial<Stance> = { ...CLOSED, drop: 0.2, lean: 0.12, l: [0.02, 0.1, 0.72] };
+  const { c, t, PX, PZ, g0, eye, d: d0, p, h: h0, tick, n } = begin(12, [[LD.let, { ...OFFERED, lp: 0.6, l: [0.1, -0.2, 0.82], nod: 0.35 }], [LD.touch, { ...OFFERED, l: [0.1, -0.25, 0.8], nod: 0.4 }], [LD.touch + 0.5, EASY], [LD.hung + 0.5, EASY], [LD.hung + 0.95, { ...OFFERED, nod: 0 }], [LD.turn - 0.1, { ...OFFERED, nod: 0 }], [LD.turn + 0.35, { ...OFFERED, lp: 0, l: [0.2, 0.3, 0.75], nod: -0.1 }], [LD.shut - 0.06, { ...OFFERED, lp: 0, l: [0.2, 0.36, 0.72], nod: -0.1 }], [LD.shut + 0.06, FIST], [LD.bloom, FIST], [LD.bloom + 0.3, EASY], [LD.snap - 0.3, EASY], [LD.snap - 0.04, ONE_UP], [LD.snap + 0.5, ONE_UP], [LD.near + 0.3, OFFERED], [LD.end - 0.4, OFFERED], [LD.end, EASY]]);
+  // (In among it all, a few steps.)
+  const stroll = sm(seg(LD.hung - 0.1, LD.turn));
+  const d = d0 + 3.6 * stroll;
+  if (stroll > 0) stand(PX(d), PZ(d), c.yaw);
+  if (on(LD.hung - 0.1)) act('Walking_A', LD.turn - LD.hung + 0.1, true);
+  if (on(LD.turn)) act('Idle', c.dur - LD.turn, true);
+  const h = { x: PX(d + 0.85, 0.16), y: p.y + 1.22, z: PZ(d + 0.85, 0.16) };
+  if (t >= READ.go) {
+    slow(t < LD.bloom ? 0.015 : t < LD.snap ? 0.05 : lerp(0.1, 0.8, seg(LD.snap + 0.4, LD.end - 0.6)));
+    dark(t < LD.snap ? lerp(0.45, 0.6, seg(LD.touch, LD.rise)) : 0.6 * (1 - sm(seg(LD.snap, LD.snap + 1.6))), NIGHT);
+    // (Everything's grey but the blood: and it's not till it's rained back down that there's any colour.)
+    drain(1 - sm(seg(LD.snap + 0.35, LD.snap + 2)));
+  }
   // ---- It falls, and takes its time about it.
   if (t >= READ.go && t < LD.touch) {
-    slow(0.02);
-    dark(lerp(0.62, 0.9, seg(READ.go, LD.touch)), '#120106');
     const f = easeIn(seg(LD.let, LD.touch));
-    const y = lerp(h.y, ground(h.x, h.z) + 0.12, f);
-    prop(0, 'orb', h.x, y, h.z, 0.1, 1, PALE);
-    if (tick(16)) card({ tile: 'light', x: h.x, y: y + 0.15, z: h.z, size: 0.35, life: 0.5, color: RED, hot: 0.8 });
-    beats(LD.let, LD.touch, 3, (i) => sound('drum', p.x, p.z, 80, 0.5 + 0.2 * i));
-    camAt(h.x + (PX(1.5, 0.9) - PX(0)), y + 0.3, h.z + (PZ(1.5, 0.9) - PZ(0)), h.x, y + 0.08, h.z, -8, lerp(0, 0.08, f));
-    key(3, '#ffdcdc', 7);
+    const y = lerp(h0.y, ground(h0.x, h0.z) + 0.1, f);
+    prop(0, 'bloodball', h0.x, y, h0.z, 0.1, 1, RED).k = 0.1;
+    beats(LD.let, LD.touch, 3, (i) => sound('drum', p.x, p.z, 80, 0.4 + 0.2 * i));
+    camAt(h0.x + (PX(1.5, 0.9) - PX(0)), y + 0.3, h0.z + (PZ(1.5, 0.9) - PZ(0)), h0.x, y + 0.08, h0.z, -8, lerp(0, 0.08, f));
+    key(4, '#ffffff', 7);
   }
-  // ---- The other side of it. Still water; no wind; and a black moon.
-  const M = { d: 27, y: 27, r: 27 };
-  const fill = sm(seg(LD.lift + 0.3, LD.full));
   if (on(LD.touch)) {
-    flash(0.5);
     sound('boom', p.x, p.z, 200, 1);
-    sound('shimmer', p.x, p.z, 200, 1);
+    sound('drum', p.x, p.z, 200, 1);
+    shake(0.6);
+    splash(h0.x, h0.z, 1.2, 2.2);
   }
-  if (away) {
-    dark(t > LD.raise - 0.25 && t < LD.bring - 0.12 ? 0.5 : 0.84, '#140004');
-    slow(0.02);
-    blaze(1);
-    prop(1, 'realm', c.ax, RY, c.az, 110, 1, RED);
-    const m = prop(2, 'moon', PX(M.d), RY + M.y + 0.4 * Math.sin(t), PZ(M.d), M.r * (1 + 0.05 * fill), 1, RED);
-    m.k = 1 - fill;
-    m.h = 0.12 * fill;
-    m.m = 0.55;
-    for (let i = 0; i < 4; i++) if (on(LD.touch + 0.02 + i * 0.16)) floor('ring', h.x, h.z, 5, 1.6, { y: RY + 0.08, grow: 14, color: i % 2 ? PALE : RED, hot: 0.8 });
-    if (t < LD.lift + 0.4 && tick(2.5)) floor('ripples', PX(d), PZ(d), 2.2, 1.1, { y: RY + 0.06, color: RED, grow: 2.4, hot: 0.7 });
+  // (Rings of it going out, as they would over water.)
+  for (let i = 0; i < 4 && t < LD.rise + 0.7; i++) {
+    const k = seg(LD.touch + 0.14 * i, LD.touch + 0.14 * i + 1.15);
+    if (k <= 0 || k >= 1) continue;
+    const w = prop(2 + i, 'splashcrown', h0.x, ground(h0.x, h0.z) - 0.05, h0.z, 0.4 + 22 * k, 1 - easeIn(k), RED);
+    w.h = 0.7 * (1 - k) * Math.min(1, k * 12) * (1 - 0.15 * i);
+    w.nx = 0.75 * Math.min(1, 0.2 + k * 4) * (1 - 0.1 * i);
   }
-  // ---- A drop out of each of them, and another, up to it.
-  const count = Math.max(1, c.victims.length);
-  if (t > LD.lift && t < LD.full + 0.2) {
-    for (let i = 0; i < 26; i++) {
-      const v = c.victims[i % count];
-      const q = ((t - LD.lift) * (0.42 + 0.1 * rnd(i, 1)) + rnd(i, 2)) % 1;
-      if (t - LD.lift < q * 2) continue;
-      const [x, y, z] = v ? [vx(v), midY(v), vz(v)] : [c.ax, RY + 1, c.az];
-      const w = q * q;
-      prop(6 + i, 'orb', lerp(x, PX(M.d - 9), w) + Math.sin(i * 2 + q * 4) * 1.4 * q * (1 - q) * 4, lerp(y, RY + M.y, w * 0.7 + 0.3 * q), lerp(z, PZ(M.d - 9), w) + Math.cos(i * 2 + q * 4) * 1.4 * q * (1 - q) * 4, 0.3 + 0.35 * q, Math.min(1, q * 8), i % 3 ? RED : PALE);
-    }
-    beats(LD.lift, LD.full, 8, (i) => {
-      sound('drum', p.x, p.z, 120, 0.7 + 0.04 * i);
-      punch(0.1 + 0.03 * i);
-      shake(0.12 + 0.05 * i);
-      each((v) => {
-        chip(v, 0.03);
-        card({ tile: 'light', x: vx(v), y: midY(v), z: vz(v), size: 2.2, life: 0.35, hot: 0.8, color: RED });
-      });
-    }, 1.35);
+  // ---- It answers. Out of the ground, and out of them, and up; and there it stops.
+  const beat = (at: number, k: number) => {
+    if (!on(at)) return;
+    for (const gap of [0, 0.16]) sound('drum', c.ax, c.az, 200, (gap ? 0.6 : 1) * k);
+    shake(0.3 * k);
+    punch(0.22 * k);
+    each((v) => {
+      chip(v, 0.045);
+      splash(vx(v), vz(v), 1.1, 3);
+      card({ tile: 'light', x: vx(v), y: midY(v), z: vz(v), size: 2, life: 0.4, hot: 0.5, color: RED });
+    });
+  };
+  for (let i = 0; i < 4; i++) beat(LD.rise + 0.45 * i, 0.7 + 0.1 * i);
+  beat(LD.hung + 0.35, 0.8);
+  beat(LD.hung + 1, 0.9);
+  if (on(LD.rise)) {
+    sound('rumble', c.ax, c.az, 200, 0.8);
+    sound('cast_dark', c.ax, c.az, 200, 1);
   }
-  if (on(LD.lift)) {
-    sound('rumble', p.x, p.z, 200, 0.8);
-    sound('cast_dark', p.x, p.z, 200, 1);
+  if (t > LD.rise && t < LD.bloom + 0.05) {
+    const s = propTo(1, 'drops', c.ax, g0, c.az, c.ax, g0 + 2.4, c.az, 18, 1, RED);
+    s.h = seg(LD.rise, LD.hung);
+    s.k = seg(LD.turn, LD.turn + 0.75);
+    s.m = seg(LD.shut, LD.shut + 0.36);
   }
-  if (on(LD.full)) {
-    sound('clang_big', p.x, p.z, 200, 1);
-    sound('thunder', p.x, p.z, 200, 1);
-    flash(0.25);
-    shake(0.9);
+  // ---- You turn your hand; and every one of them turns to look.
+  if (on(LD.turn)) {
+    sound('charge', c.ax, c.az, 200, 1);
+    sound('open', c.ax, c.az, 200, 0.8);
+  }
+  if (t > LD.turn && t < LD.turn + 0.8) {
+    if (tick(14)) sound('block', c.ax, c.az, 120, 0.2 + 0.3 * rnd(n));
+    shake(0.12);
+  }
+  if (on(LD.shut)) {
+    sound('swing_heavy', c.ax, c.az, 240, 1);
+    sound('hit_heavy', c.ax, c.az, 240, 1);
+    lines(0.9);
     punch(0.5);
-    light(PX(M.d - 12), RY + 18, PZ(M.d - 12), 14, 70, 0.8, RED);
-    for (let i = 0; i < 3; i++) floor('ring', c.ax, c.az, 6, 1, { y: RY + 0.07, grow: 9 + 3 * i, color: i % 2 ? PALE : RED, hot: 0.9 });
   }
-  // ---- The moon's a scabbard.
-  const LONG = 40;
-  const far = Math.hypot(M.d, M.y);
-  const [ux, uy] = [M.d / far, M.y / far];
-  if (t > LD.point - 0.1 && t < LD.calm + 0.9) {
-    // (How far its point has still to go.)
-    const togo = t < LD.bring ? lerp(far - 8, 11, sm(seg(LD.point, LD.bring - 0.1))) : t < LD.land ? lerp(11, 0, easeIn(seg(LD.bring, LD.land))) : -3.2;
-    const gone = seg(LD.calm - 0.5, LD.calm + 0.9);
-    propTo(3, 'greatblade', PX(ux * (togo + LONG)), Y + uy * (togo + LONG), PZ(ux * (togo + LONG)), PX(ux * togo), Y + uy * togo, PZ(ux * togo), away ? 1.7 : 1.35, 1 - gone, away ? '#fff0f0' : RED).h = c.yaw;
+  for (let i = 0; i < 4; i++) if (on(LD.shut + 0.12 + 0.05 * i)) {
+    shake(0.6);
+    sound('hit_heavy', c.ax, c.az, 200, 0.6);
+    each((v) => {
+      chip(v, 0.04);
+      hitFx(vx(v), midY(v), vz(v), 2, RED);
+    });
   }
-  if (on(LD.point)) sound('charge', p.x, p.z, 260, 1);
-  if (t > LD.point && t < LD.bring && tick(9)) {
-    shake(0.2 + 0.4 * seg(LD.point, LD.bring));
-    floor('ripples', c.ax + 14 * (rnd(n, 1) - 0.5), c.az + 14 * (rnd(n, 2) - 0.5), 2, 0.9, { y: RY + 0.06, color: RED, grow: 2.5, hot: 0.7 });
-  }
-  if (on(LD.raise - 0.2)) sound('swing', p.x, p.z, 100, 0.8);
-  if (on(LD.bring)) {
-    sound('swing_heavy', p.x, p.z, 260, 1);
-    lines(1);
-  }
-  // ---- One line, and nothing. (Even the sound's gone.)
-  if (on(LD.land)) {
-    impact(0.2);
-    flash(0.6);
-  }
-  if (t >= LD.land && t < LD.broke) {
-    dark(1, '#000000');
-    const k = seg(LD.land, LD.broke);
-    propTo(4, 'beam', PX(3, -60), RY + 1.4, PZ(3, -60), PX(3, 60), RY + 1.4, PZ(3, 60), 0.1 + 0.9 * easeIn(k), 1, k > 0.8 ? '#ffffff' : RED).m = 2;
-    if (on(LD.broke - 0.35)) sound('block', p.x, p.z, 100, 1);
-    if (on(LD.broke - 0.2)) sound('block', p.x, p.z, 100, 1);
-  }
-  // ---- That world goes like a window; and it's all still there in this one.
-  if (on(LD.broke)) {
+  // ---- And it's a flower.
+  if (on(LD.bloom)) {
     sound('explosion', c.ax, c.az, 300, 1);
     sound('boom', c.ax, c.az, 300, 1);
     sound('finisher', c.ax, c.az, 300, 1);
-    sound('thunder', c.ax, c.az, 300, 1);
-    impact(0.16);
+    impact(0.14);
     felt(1.4);
-    flash(0.8);
-    crater(c.ax, c.az, 9);
+    flash(0.4);
+    crater(c.ax, c.az, 5);
     crush(c.ax, c.az, 22);
-    pillar(c.ax, c.az, 14, 120, 1.6, RED);
     for (let i = 0; i < 6; i++) shock(c.ax, c.az, 24 + 16 * i, 1, 0.07 * i, i % 2 ? PALE : RED);
-    for (let i = 0; i < 18; i++) splash(c.ax + Math.sin(i * 0.7) * (5 + (i % 4) * 4), c.az + Math.cos(i * 0.7) * (5 + (i % 4) * 4), 4.4, 15);
-    sparks(c.ax, g0 + 3, c.az, 90, 26, { life: 1.8, size: 0.55, color: PALE, fadeTo: RED, gravity: 9, drag: 0.7 }, true);
-    light(c.ax, g0 + 8, c.az, 28, 120, 1, RED);
+    sparks(c.ax, g0 + 3, c.az, 90, 26, { life: 1.8, size: 0.5, color: RED, fadeTo: DEEP, gravity: 9, drag: 0.7 }, true);
+    light(c.ax, g0 + 10, c.az, 26, 110, 1.2, RED);
     each((v, i) => {
       finish(v, 0.6);
-      fling(v, c.ax, c.az, 12 + 6 * rnd(i, 60), 15 + 6 * rnd(i, 61));
+      fling(v, c.ax, c.az, 9 + 6 * rnd(i, 60), 17 + 7 * rnd(i, 61));
     });
-    // (Wherever they'd got to: nobody's too far off for it.)
-    for (const u of st.sim.units.filter((o) => o.team === 1 && o.state !== 'dead' && !c.victims.some((v) => v.u === o)).slice(0, 24)) splash(u.x, u.z, 3, 9);
-  }
-  if (t >= LD.broke) {
-    const k = seg(LD.broke, LD.broke + 1.1);
-    slow(lerp(0.12, 0.7, seg(LD.broke + 0.6, LD.calm)));
-    dark(0.66 * (1 - sm(seg(LD.calm, LD.end - 0.6))), '#2a0208');
-    if (k < 1) {
-      const s = prop(5, 'shards', c.ax, g0 + 8, c.az, 26, 1 - k * k, RED);
-      s.h = easeOut(k);
-      prop(2, 'dome', c.ax, g0, c.az, lerp(4, 58, easeOut(k)), 0.7 * (1 - k), RED);
+    // (And one for everybody else it reached, wherever they'd got to.)
+    c.mem[1] = 0;
+    for (const u of st.sim.units) if (u.team === 1 && !c.victims.some((v) => v.u === u) && c.mem[1] < FARS && Math.hypot(u.x - c.ax, u.z - c.az) < 75) {
+      c.mem[10 + 2 * c.mem[1]] = u.x;
+      c.mem[11 + 2 * c.mem[1]] = u.z;
+      c.mem[1]++;
     }
-    for (let i = 0; i < 12; i++) if (on(LD.broke + 0.12 + 0.05 * i)) {
-      const a = i * 2.4;
-      const r = 9 + i * 1.7;
-      const [x, z] = [c.ax + Math.sin(a) * r, c.az + Math.cos(a) * r];
-      splash(x, z, 4, 13);
-      heave(x, z, 3.4, 3);
-      shake(0.6);
-      sound('hit_heavy', x, z, 160, 0.6);
-    }
-    if (t < LD.end - 0.8 && tick(24)) rain(c.ax, c.az, 26, n);
   }
-  // ---- Flowers come up where it fell.
-  if (t > LD.calm - 0.3 && t < LD.end - 0.03) {
-    const f = prop(5, 'blossom', c.ax, g0, c.az, 17, sm(seg(LD.calm - 0.3, LD.flower + 0.4)) * (1 - seg(LD.end - 0.5, LD.end - 0.03)), RED);
-    f.h = 9;
+  const TALL = 19;
+  if (t >= LD.bloom && t < LD.snap + 1.9) {
+    const f = prop(2, 'lily', c.ax, g0 - 1.2, c.az, TALL * (1 + 0.012 * Math.sin(t * 2)), 1 - sm(seg(LD.snap + 0.9, LD.snap + 1.9)), RED);
+    f.h = seg(LD.bloom, LD.bloom + 1);
+    f.k = 0.95 * easeOut(seg(LD.snap, LD.snap + 1.9));
+    f.m = 0.72;
+    for (let i = 0; i < (c.mem[1] ?? 0) && t < LD.snap + 0.8; i++) {
+      const [x, z] = [c.mem[10 + 2 * i], c.mem[11 + 2 * i]];
+      const T = LD.bloom + 0.1 + Math.hypot(x - c.ax, z - c.az) * 0.007;
+      if (on(T)) splash(x, z, 2.4, 8);
+      if (t < T) continue;
+      const q = prop(6 + i, 'lily', x, ground(x, z) - 0.2, z, 5.5, 1 - seg(LD.snap + 0.3, LD.snap + 0.8), RED);
+      q.h = seg(T, T + 0.7);
+      q.k = seg(LD.snap, LD.snap + 0.8);
+      q.m = 0.7;
+    }
+  }
+  if (t > LD.bloom + 0.9 && t < LD.snap && on(LD.tower + 0.35)) sound('shimmer', p.x, p.z, 200, 0.9);
+  // ---- Snap.
+  if (on(LD.snap)) {
+    sound('block', p.x, p.z, 120, 1);
+    sound('clang_big', c.ax, c.az, 260, 0.8);
+    sound('cast_ice', c.ax, c.az, 260, 1);
+    flash(0.3);
+    shake(0.8);
+    punch(0.4);
+    sparks(c.ax, g0 + 14, c.az, 90, 17, { life: 2, size: 0.5, color: RED, fadeTo: DEEP, gravity: 6, drag: 0.6 }, true);
+  }
+  if (t > LD.snap + 0.5 && t < LD.end - 0.8 && tick(28)) rain(c.ax, c.az, 26, n);
+  // ---- They come up wherever it's fallen.
+  if (t > LD.snap + 0.4 && t < LD.end - 0.03) {
+    const f = prop(5, 'blossom', c.ax, g0, c.az, 19, sm(seg(LD.snap + 0.4, LD.near)) * (1 - seg(LD.end - 0.5, LD.end - 0.03)), RED);
+    f.h = 11;
     f.m = t * 0.25;
-    for (let i = 0; i < 32; i++) {
-      const at = LD.calm + 0.045 * i;
-      if (t < at) break;
-      const a = i * 2.4 + 0.5;
-      const r = 0.9 + 1.25 * Math.sqrt(i);
-      const [x, z] = [PX(d + 1.4 + Math.cos(a) * r), PZ(d + 1.4 + Math.cos(a) * r)];
-      const [fx, fz] = [x + PX(0, Math.sin(a) * r) - PX(0), z + PZ(0, Math.sin(a) * r) - PZ(0)];
-      const k = easeOut(seg(at, at + 0.5)) * (1 - seg(LD.end - 0.4, LD.end));
-      if (k <= 0) continue;
-      const b = prop(6 + i, 'bloom', fx, ground(fx, fz) + 0.3 + 0.35 * rnd(i, 8), fz, (0.42 + 0.3 * rnd(i, 9)) * k, 0.8, i % 3 ? DEEP : RED);
-      b.h = i % 2 ? 5 : 7;
-      b.nx = i;
-      b.nz = 0.12;
-      b.k = k;
-      b.m = 0.35 * (1 - k);
-      if (on(at) && i % 3 === 0) sound('shimmer', fx, fz, 60, 0.25);
-    }
+  }
+  if (t > LD.near - 0.5 && t < LD.end) for (let i = 0; i < 32; i++) {
+    const at = LD.near - 0.45 + 0.045 * i;
+    if (t < at) break;
+    const a = i * 2.4 + 0.5;
+    const r = 1.1 + 1.05 * Math.sqrt(i);
+    const [e1, d1] = [Math.sin(a) * r, d + 1 + Math.cos(a) * r];
+    const [x, z] = [PX(d1, e1), PZ(d1, e1)];
+    const b = prop(6 + i, 'lily', x, ground(x, z) - 0.02, z, 0.62 + 0.4 * rnd(i, 9), 1 - seg(LD.end - 0.4, LD.end), RED);
+    b.h = seg(at, at + 0.8);
+    b.m = 0.75 + 0.35 * rnd(i, 8);
   }
   // (And there's the one drop, back again.)
-  if (t > LD.calm + 0.8 && t < LD.end - 0.2) {
-    const k = easeOut(seg(LD.calm + 0.8, LD.calm + 1.7));
-    prop(0, 'orb', h.x, lerp(h.y + 5, h.y + 0.1, k) + 0.03 * Math.sin(t * 4), h.z, 0.1 * (1 - seg(LD.end - 0.7, LD.end - 0.2)), 1, PALE);
-    light(h.x, h.y, h.z, 1.4, 4, 0.08, RED);
-    if (on(LD.calm + 1.65)) sound('shimmer', p.x, p.z, 60, 0.8);
+  if (t > LD.near && t < LD.end - 0.2) {
+    const k = easeOut(seg(LD.near, LD.near + 0.9));
+    prop(0, 'bloodball', h.x, lerp(h.y + 5, h.y + 0.14, k) + 0.03 * Math.sin(t * 4), h.z, 0.1 * (1 - seg(LD.end - 0.7, LD.end - 0.2)), 1, RED).k = 0.1;
+    if (on(LD.near + 0.85)) sound('shimmer', p.x, p.z, 60, 0.8);
   }
 
-  // ---- Them: standing about on the water; up off it; and they can see it coming.
+  // ---- Them.
   each((v, i) => {
     v.u.flash = Math.min(v.u.flash, 0.05);
     if (on(0)) actOn(v, 'Idle', c.dur, true);
-    if (t >= LD.broke) return;
-    const dist = Math.hypot(v.hx - c.ax, v.hz - c.az) || 1;
-    const r = away ? 1.6 * Math.sqrt(i) + (i ? 0.8 : 0) : dist;
-    const a = away ? i * 2.4 : Math.atan2(v.hx - c.ax, v.hz - c.az);
-    const [x, z] = [c.ax + Math.sin(a) * r, c.az + Math.cos(a) * r];
-    const up = (1.6 + 2.2 * rnd(i, 5)) * sm(seg(LD.lift + 0.08 * (i % 5), LD.full)) + 0.15 * Math.sin(t * 1.7 + i) * seg(LD.lift, LD.full);
-    const y = away ? RY + up : g0;
-    hold(v, x, y, z);
-    if (v.big && away) Object.assign(v, { held: true, flat: false, x, y, z });
-    v.u.yaw = t < LD.lift ? Math.atan2(p.x - x, p.z - z) + (away ? 1.2 * Math.sin(t * 2 + i * 2) : 0) : c.yaw + 0.3 * Math.sin(i * 3);
+    if (t >= LD.bloom) return;
+    const far = Math.hypot(v.hx - c.ax, v.hz - c.az) || 1;
+    const r = Math.min(far, 5.5);
+    const up = (0.7 + 0.9 * rnd(i, 5)) * sm(seg(LD.rise + 0.2, LD.hung)) + 0.1 * Math.sin(t * 1.7 + i) * seg(LD.rise, LD.hung);
+    const [x, z] = [c.ax + ((v.hx - c.ax) / far) * r, c.az + ((v.hz - c.az) / far) * r];
+    hold(v, x, ground(x, z) + up, z);
+    v.u.yaw = Math.atan2(p.x - x, p.z - z);
     if (v.big) return;
-    v.look = away && t < LD.lift ? 0.8 * Math.sin(t * 5 + i * 2) : 0;
-    v.stance = flow(t, [[0, WARY], [LD.lift, WARY], [LD.lift + 0.5, { ...HUNG, lean: -0.2 }], [LD.point, { ...HUNG, nod: -0.6 }], [LD.end, { ...HUNG, nod: -0.6 }]]);
+    v.look = t > LD.turn && t < LD.shut ? 0.9 * Math.sin(t * 9 + i * 2) : t > LD.touch && t < LD.rise + 0.4 ? 0.6 * Math.sin(t * 5 + i * 2) : 0;
+    v.stance = flow(t, [[0, WARY], [LD.rise, WARY], [LD.rise + 0.5, { ...HUNG, lean: -0.3, nod: -0.5 }], [LD.end, { ...HUNG, lean: -0.25, nod: -0.2 }]]);
   });
 
   // ---- The shots.
   if (t < LD.touch) return;
-  if (t < LD.touch + 0.9) {
-    // Straight up from it: rings, going out for ever.
-    const k = easeOut(seg(LD.touch, LD.touch + 0.9));
-    cam(d - 1, 0.6, lerp(5, 17, k), d + 2, 0, 0, 10, lerp(-0.1, 0.05, k));
-    key(3, '#ffdcdc', 24);
-  } else if (t < LD.lift + 1.2) {
-    // Where they've got to.
-    const k = sm(seg(LD.touch + 0.9, LD.lift + 1.2));
-    cam(d - lerp(4.4, 6.6, k), lerp(3.2, 2.4, k), lerp(1.3, 1.7, k), lerp(4, 8, k), 0, lerp(5, 9, k), 24, 0);
-    key(3.4, '#ffdcdc', 20);
-  } else if (t < LD.full - 0.1) {
-    // In among them, going up.
-    const k = seg(LD.lift + 1.2, LD.full - 0.1);
-    cam(lerp(-7, -8.5, k), lerp(-4.5, -3, k), lerp(0.7, 1.5, k), 4, 0, lerp(5.5, 9, k), 20, lerp(-0.07, 0, k));
-    key(3, '#ffdcdc', 20);
-  } else if (t < LD.raise - 0.25) {
-    // The moon, full; and out of the middle of it...
-    const k = sm(seg(LD.full - 0.1, LD.raise - 0.25));
-    cam(lerp(-13, -10, k), lerp(1.5, 0.5, k), 1.2, 12, 0, lerp(15, 13, k), 26, 0.02);
-    key(3, '#ffdcdc', 22);
-  } else if (t < LD.bring - 0.12) {
-    // You.
-    const k = seg(LD.raise - 0.25, LD.bring);
-    cam(d + lerp(3.6, 3, k), lerp(-1.9, -1.4, k), 0.9, d, 0, 2.05, 4, lerp(0.06, 0.02, k));
-    key(5, '#ffdcdc', 9);
-  } else if (t < LD.land) {
-    // And down.
-    const k = seg(LD.bring - 0.12, LD.land);
-    cam(lerp(-15, -13, k), -13, 3, 4, 0, lerp(9, 5, k), 24, -0.05);
-    key(3, '#ffdcdc', 26);
-  } else if (t < LD.broke) {
-    cam(-14, -4, 2.2, 3, 0, 1.6, 10, 0);
-  } else if (t < LD.calm - 0.3) {
-    const k = easeOut(seg(LD.broke, LD.calm - 0.3));
-    cam(lerp(-24, -34, k), lerp(-14, -22, k), lerp(5, 14, k), 4, 0, lerp(11, 13, k), 26, lerp(-0.07, 0, k));
-    key(2.2, '#ffdcdc', 50);
+  if (t < LD.rise + 0.2) {
+    // Straight up from it: rings, going out and out.
+    const k = easeOut(seg(LD.touch, LD.rise + 0.2));
+    const o = eye(d - lerp(1, 4, k), lerp(0.8, 3, k), lerp(4, 11, k), 1);
+    camAt(o.x, o.y, o.z, PX(d + lerp(1, 7, k)), g0 + 0.5, PZ(d + lerp(1, 7, k)), 14, lerp(-0.12, 0.04, k));
+    key(3, '#ffffff', 26);
+  } else if (t < LD.hung - 0.05) {
+    // In among them, and it going up past the lens.
+    const k = seg(LD.rise + 0.2, LD.hung - 0.05);
+    const o = eye(lerp(-8.5, -7, k), lerp(4.6, 3.2, k), lerp(0.9, 1.7, k), 0.6);
+    camAt(o.x, o.y, o.z, c.ax, g0 + lerp(1.8, 3.6, k), c.az, 20, lerp(-0.06, 0.02, k));
+    key(3, '#ffffff', 22);
+  } else if (t < LD.turn) {
+    // You, walking through it.
+    const k = seg(LD.hung - 0.05, LD.turn);
+    const o = eye(d + lerp(3.4, 2.8, k), lerp(3.4, 2.5, k), p.y - g0 + lerp(1.2, 1.4, k), 0.5);
+    camAt(o.x, o.y, o.z, PX(d + 0.4), p.y + 1.5, PZ(d + 0.4), lerp(8, 4, k), 0.02);
+    key(6, '#ffffff', 11);
+  } else if (t < LD.shut - 0.03) {
+    // From where they are. All of them, everywhere, pointing here.
+    const k = sm(seg(LD.turn, LD.shut));
+    const o = eye(lerp(2.2, 1.6, k), 1.2, 2, 1.2);
+    camAt(o.x, o.y, o.z, PX(lerp(-7, -5, k)), g0 + lerp(3, 7, k), PZ(lerp(-7, -5, k)), 32, lerp(-0.12, 0.08, k));
+    key(3, '#ffffff', 26);
+  } else if (t < LD.tower) {
+    // In they go; and up it comes.
+    const k = easeOut(seg(LD.bloom - 0.05, LD.tower));
+    const q = seg(LD.shut, LD.bloom);
+    const o = eye(lerp(-19, -29, k) - q, lerp(9, 13, k), lerp(6, 10, k), 2);
+    camAt(o.x, o.y, o.z, c.ax, g0 + lerp(3, 12, k), c.az, lerp(16, 28, k), lerp(-0.07, 0, k));
+    key(3, '#ffffff', 44);
+  } else if (t < LD.near) {
+    // You, and it over you.
+    const k = seg(LD.tower, LD.near);
+    const o = eye(d - lerp(6.6, 5, k), lerp(-2.8, -1.8, k), p.y - g0 + lerp(1, 1.3, k), 0.45);
+    camAt(o.x, o.y, o.z, PX(0), g0 + lerp(14.5, 13, k), PZ(0), 32, lerp(0.03, 0, k));
+    key(5, '#ffffff', 14);
   } else {
-    // What's left: you, and all that red.
-    const k = sm(seg(LD.calm - 0.3, LD.end));
-    const o = eye(d + lerp(7, 3.4, k), lerp(4, 1.7, k), p.y - g0 + lerp(3.4, 1.8, k), 0.6);
-    camAt(o.x, o.y, o.z, lerp(p.x, h.x, 0.4), py + lerp(1.2, 1.6, k), lerp(p.z, h.z, 0.4), lerp(10, -2, k), 0);
+    const k = sm(seg(LD.near, LD.end));
+    const o = eye(d + lerp(6.4, 3.8, k), lerp(3.6, 1.9, k), p.y - g0 + lerp(2.6, 1.6, k), 0.6);
+    camAt(o.x, o.y, o.z, lerp(p.x, h.x, 0.4), p.y + lerp(1.1, 1.4, k), lerp(p.z, h.z, 0.4), lerp(10, 0, k), 0);
     key(9, '#ffe6dc', 13);
   }
 }

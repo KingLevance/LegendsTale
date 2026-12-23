@@ -2386,7 +2386,7 @@ export class WorldScene {
     if (this.hall) glows.push(this.hall.glow);
     glows.push(...cutGlows);
     const night = this.stage.darkness();
-    this.light.dim(night.k, night.tint);
+    this.light.dim(night.k, night.tint, night.drain);
     this.backdrop?.update(night.k, !!sim.cut?.alone && sim.cut.dark > 0.5);
     this.light.update(dt, cut ? this.tmp2.set(cut.ax, cut.ay, cut.az) : this.introWeight > 0.5 ? this.introEye : this.focus, cam.position, glows);
     // The haze closes the view in (thinning as the camera goes up); nothing past it is drawn at all.

@@ -483,10 +483,10 @@ export class CutStage {
       m.rotation.y = u.uid;
     }
     for (let i = n; i < this.shells.length; i++) this.shells[i].visible = false;
-    // The caster stays lit in the dark.
+    // The caster stays lit in the dark. (Plain light, in a world with no colour in it: or their face would be red.)
     if (c && c.dark > 0.05 && !c.hidden) {
       const p = sim.player;
-      glows.push({ x: p.x + Math.sin(c.shot.yaw) * 1.6, y: p.y + c.lift + 2.4, z: p.z + Math.cos(c.shot.yaw) * 1.6, color: c.color, power: 10 * c.dark, reach: 8 });
+      glows.push({ x: p.x + Math.sin(c.shot.yaw) * 1.6, y: p.y + c.lift + 2.4, z: p.z + Math.cos(c.shot.yaw) * 1.6, color: c.drained > 0.2 ? '#ffffff' : c.color, power: 10 * c.dark, reach: 8 });
     }
     // Lightning, crackling for its life (a new shape every few frames).
     for (const b of this.bolts) {
@@ -595,11 +595,12 @@ export class CutStage {
   }
 
   /** How dark the world should be (0..1) and toward what colour. */
-  darkness(): { k: number; tint: string } {
+  darkness(): { k: number; tint: string; drain: number } {
     const c = this.cut;
     // (A spell's own dusk, when no special move is playing.)
-    if (!c) return this.feel.dusk > 0.01 ? { k: this.feel.dusk, tint: this.feel.duskTint } : { k: 0, tint: '#000000' };
-    return { k: c.dark * (this.back < 1 && this.last ? 1 - this.back : 1), tint: c.tint };
+    if (!c) return this.feel.dusk > 0.01 ? { k: this.feel.dusk, tint: this.feel.duskTint, drain: 0 } : { k: 0, tint: '#000000', drain: 0 };
+    const here = this.back < 1 && this.last ? 1 - this.back : 1;
+    return { k: c.dark * here, tint: c.tint, drain: c.drained * here };
   }
 
   /** How many cards are showing (for the readout). */
