@@ -142,7 +142,7 @@ const ICONS = {
 };
 
 /* The glyphs are game-icons.net's (CC BY 3.0: Lorc, Delapouite and the other contributors), picked per icon in
-   icon-glyphs.json (three, named "(own)" there, are our own); the hand-drawn shapes above only choose each badge's colours now. */
+   icon-glyphs.json (those named "(own)" there, are our own); the hand-drawn shapes above only choose each badge's colours now. */
 const GLYPHS = require('./icon-glyphs.json').bodies;
 
 const svg = ([bg], id) => {
