@@ -1,0 +1,69 @@
+import { describe, expect, it, jest } from '@jest/globals';
+import * as THREE from 'three';
+import { Poser } from '../poser';
+import { REST, type Stance } from '../stance';
+
+/** The bones a stance moves, set out as in the models, in a figure turned and grown as a giant king is. */
+function figure() {
+  const root = new THREE.Group();
+  root.position.set(3, 1, -2);
+  root.rotation.y = 0.8;
+  root.scale.setScalar(4);
+  const all: Record<string, THREE.Object3D> = {};
+  const bone = (name: string, on: THREE.Object3D, x: number, y: number, z: number) => {
+    const b = (all[name] = new THREE.Bone());
+    b.name = name;
+    b.position.set(x, y, z);
+    b.rotation.set(0.05 * x, 0.1, 0.07 * y);
+    on.add(b);
+    return b;
+  };
+  const hips = bone('hips', root, 0, 1, 0);
+  const chest = bone('chest', bone('spine', hips, 0, 0.2, 0), 0, 0.3, 0);
+  bone('head', chest, 0, 0.4, 0);
+  for (const [s, side] of [['r', -1], ['l', 1]] as const) {
+    const hand = bone(`hand${s}`, bone(`lowerarm${s}`, bone(`upperarm${s}`, chest, 0.25 * side, 0.3, 0), 0.05 * side, -0.35, 0), 0, -0.35, 0.03);
+    bone(`handslot${s}`, hand, 0, -0.1, 0.02).add(new THREE.Group());
+    bone(`foot${s}`, bone(`lowerleg${s}`, bone(`upperleg${s}`, hips, 0.15 * side, -0.05, 0), 0, -0.45, 0.02), 0, -0.45, -0.02);
+  }
+  return { root, all };
+}
+const STANCES: Partial<Stance>[] = [
+  { drop: 0.3, hip: 0.4, lean: 0.5, twist: -0.8, tip: 0.2, nod: 0.3, look: -0.4, r: [-0.2, 0.9, 0.3], rt: [0, 0.7, 0.7], rf: [-0.4, 0, 0.5], lf: [0.4, 0.1, -0.5] },
+  { drop: 0.1, l: [0.2, 0.2, 0.9], lp: 1, hang: 1 },
+  { hang: 0.4, r: [-0.8, 0.1, 0.1], rp: 0.5, rt: [0.5, 0.2, 0] },
+];
+
+describe('a figure put into a stance', () => {
+  // (Which way each bone lies is read off where it was last worked out to be: so nothing may be left out of date.)
+  it('has every bone where its joints say it is', () => {
+    const { root, all } = figure();
+    const poser = new Poser(root, root);
+    for (const s of STANCES) {
+      poser.apply({ ...REST, ...s });
+      const was = Object.values(all).map((o) => o.matrixWorld.toArray());
+      root.updateWorldMatrix(true, true);
+      Object.values(all).forEach((o, i) => o.matrixWorld.toArray().forEach((v, k) => expect(v).toBeCloseTo(was[i][k], 9)));
+      poser.undo();
+    }
+  });
+
+  it('puts the hand where it was asked for', () => {
+    const { root, all } = figure();
+    const len = 4 * (all.lowerarmr.position.length() + all.handr.position.length());
+    new Poser(root, root).apply({ ...REST, r: [0, 0.2, 0.7] });
+    const from = new THREE.Vector3().setFromMatrixPosition(all.upperarmr.matrixWorld);
+    const to = new THREE.Vector3().setFromMatrixPosition(all.handr.matrixWorld).sub(from).divideScalar(len);
+    const turned = to.applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.8);
+    expect(turned.distanceTo(new THREE.Vector3(0, 0.2, 0.7))).toBeLessThan(1e-6);
+  });
+
+  // (Working all of them out again for every bone turned was a sixth of the frame, with nine great kings about.)
+  it('does not ask for everything above a bone each time it turns one', () => {
+    const { root } = figure();
+    const poser = new Poser(root, root);
+    const asked = jest.spyOn(root, 'updateWorldMatrix');
+    poser.apply({ ...REST, ...STANCES[0] });
+    expect(asked.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+});

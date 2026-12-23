@@ -21,10 +21,19 @@ const qw = new THREE.Quaternion();
 const qp = new THREE.Quaternion();
 const at = (o: THREE.Object3D, out: THREE.Vector3) => out.setFromMatrixPosition(o.matrixWorld);
 
+const lost = new THREE.Vector3();
+/** Which way a bone lies in the world. (Read off where it's already been worked out to be. Asked with
+    getWorldQuaternion, every bone above it is worked out over again first, and they never need it here: `turn` leaves
+    everything below it right. With nine kings in a stance at once that was a sixth of the frame.) */
+const lies = (o: THREE.Object3D, out: THREE.Quaternion) => {
+  o.matrixWorld.decompose(lost, out, lost);
+  return out;
+};
+
 /** Turn a bone by `by` (a turn in the world) about its own joint. */
 function turn(bone: THREE.Object3D, by: THREE.Quaternion) {
-  bone.getWorldQuaternion(qw).premultiply(by);
-  bone.parent!.getWorldQuaternion(qp);
+  lies(bone, qw).premultiply(by);
+  lies(bone.parent!, qp);
   bone.quaternion.copy(qp.invert().multiply(qw));
   bone.updateWorldMatrix(false, true);
 }
@@ -102,7 +111,7 @@ export class Poser {
     // (Where the soles are now, as the clip stands them: flat, and that far off the floor.)
     this.legs.forEach((l, i) => {
       at(l.end, this.soles[i].at);
-      l.end.getWorldQuaternion(this.soles[i].q);
+      lies(l.end, this.soles[i].q);
     });
     // The hips.
     if (s.drop) {
@@ -132,8 +141,8 @@ export class Poser {
       h.copy(F).addScaledVector(L, 0.35 * l.side).addScaledVector(U, 0.2);
       this.bend(l, g, h);
       if (s.hang < 1) {
-        l.end.getWorldQuaternion(qw).slerp(sole.q, 1 - s.hang);
-        l.end.parent!.getWorldQuaternion(qp);
+        lies(l.end, qw).slerp(sole.q, 1 - s.hang);
+        lies(l.end.parent!, qp);
         l.end.quaternion.copy(qp.invert().multiply(qw));
         l.end.updateWorldMatrix(false, true);
       }
@@ -157,7 +166,7 @@ export class Poser {
       if (held > 0.01) {
         // (A staff lies along the fist, most else out past the thumb: whichever way it's hung there, its own y.)
         // (The King's sword is set in it at a slant: it's the blade itself that's to be pointed.)
-        (l.slot.getObjectByName('kinghilt') ?? l.slot.children[0] ?? l.slot).getWorldQuaternion(qw);
+        lies(l.slot.getObjectByName('kinghilt') ?? l.slot.children[0] ?? l.slot, qw);
         e.set(0, 1, 0).applyQuaternion(qw);
         this.from(h.set(0, 0, 0), s.rt, 1, g).normalize();
         turn(l.end, q.setFromUnitVectors(e, g).slerp(NONE, 1 - held));
