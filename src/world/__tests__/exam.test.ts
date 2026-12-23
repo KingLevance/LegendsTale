@@ -74,7 +74,8 @@ function sit(staff: StaffId, skill: number, seed = 1, most = 420) {
     }
     for (const ev of step(sim, i, stats, loadout, DT)) if (ev.type === 'finished') finished = true;
     sim.pops = [];
-    farthest = Math.max(farthest, Math.hypot(p.x, p.z), Math.hypot(e.rook.x, e.rook.z));
+    // (A special move may go where it likes, so long as it brings everyone back.)
+    if (!sim.cut) farthest = Math.max(farthest, Math.hypot(p.x, p.z), Math.hypot(e.rook.x, e.rook.z));
   }
   return { sim, e, times, finished, falls: e.falls, farthest };
 }
@@ -98,8 +99,18 @@ describe('the License exam', () => {
       const r = sit(w.id, 1, 3);
       seen.push(`${w.kind}: ${r.finished ? 'passed' : `stuck at ${stageOf(r.e).id}`} · duel ${Math.round(r.times.duel ?? 0)}s · trial ${Math.round(r.times.trial ?? 0)}s · fell ${r.falls}`);
       expect([w.kind, r.finished]).toEqual([w.kind, true]);
+      expect(r.farthest).toBeLessThan(EXAM_RING + 0.5);
     }
     if (process.env.EXAM_LOG) console.log(seen.join('\n'));
+  });
+
+  it('keeps everyone in the ring, whichever special move is used', () => {
+    const out: string[] = [];
+    for (const w of Object.values(STAFFS)) {
+      const r = sit(w.id, 1, 1);
+      if (!r.finished || r.farthest > EXAM_RING + 0.5) out.push(`${w.id}: ${r.finished ? `out to ${r.farthest.toFixed(1)}` : 'stuck'}`);
+    }
+    expect(out).toEqual([]);
   });
 
   it('lets someone who never dodges through in the end', () => {

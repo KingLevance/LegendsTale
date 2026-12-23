@@ -4806,6 +4806,11 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
   if (c.t < c.dur) return [];
   // Over: the world takes up where it was, and you're given a moment.
   sim.cut = null;
+  // (A move can carry you, or whoever it takes, out over the edge of a ring: it sets them down inside.)
+  if (sim.arena.ring) {
+    Object.assign(p, inRing(sim.arena.ring, p.x, p.z));
+    for (const u of sim.units) Object.assign(u, inRing(sim.arena.ring, u.x, u.z));
+  }
   p.y = sim.arena.heightAt(p.x, p.z);
   p.safe = Math.max(p.safe, 0.8);
   for (const v of c.victims) if (v.u.state !== 'dead' && v.u.air === 0) v.u.y = sim.arena.heightAt(v.u.x, v.u.z);
