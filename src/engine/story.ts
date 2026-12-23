@@ -119,6 +119,8 @@ export interface Story {
       sent word; and how it ended. */
   /** (Uphold: you know whose plan it is, and she's gone off up the road with a lantern.) */
   traced?: boolean;
+  /** (Uphold: you've been in Emeric's head, as far as what's waiting there.) */
+  recalled?: boolean;
   rime?: boolean;
   pick?: string;
   helped?: boolean;
@@ -140,6 +142,8 @@ export interface RivalCall {
   path?: Path;
   /** It's the job you picked, after the Sundering (see JOBS in after.ts), and on which road. */
   job?: Path;
+  /** You've been through what he remembers, and needn't again (see mind.ts). */
+  recalled?: boolean;
   /** What the war you picked came to, for when you're asked. */
   toll?: string;
 }
@@ -154,7 +158,7 @@ export function rivalFor(hero: Hero, contract: string, seed: number, other = fal
   // it only the once.)
   if (isKing(contract)) {
     if (!s.choice || !s.summoned || (!s.ending && KING[s.choice] !== contract)) return null;
-    return { contract, side: 'foe', again: !!s.ending, grown: 3, seed, path: contract === KING.uphold ? 'uphold' : 'overthrow', toll: jobOf('uphold', s.pick)?.toll };
+    return { contract, side: 'foe', again: !!s.ending, grown: 3, seed, path: contract === KING.uphold ? 'uphold' : 'overthrow', toll: jobOf('uphold', s.pick)?.toll, recalled: s.recalled };
   }
   if (contract === LANTERN_ID) return following(hero) ? { contract, side: 'ally', again: false, grown: 3, seed, path: 'uphold' } : null;
   if (s.choice && s.pick === contract && !s.helped) return { contract, side: s.choice === 'overthrow' ? 'ally' : 'foe', again: false, grown: 3, seed, job: s.choice };
@@ -196,7 +200,7 @@ export const rookInTown = (hero: Hero) => {
   return !s.choice || free(s.ending);
 };
 
-export type Voice = 'you' | 'rook' | 'arbiter' | 'captain' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'rime' | 'king' | 'nan' | 'sallow' | 'jory';
+export type Voice = 'you' | 'rook' | 'arbiter' | 'captain' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'rime' | 'king' | 'emeric' | 'husk' | 'friend' | 'child' | 'nan' | 'sallow' | 'jory';
 export type Said = string | [Voice, string];
 export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | 'arrive' | 'seal' | 'safe' | 'long' | 'seal2' | 'nobody' | 'yield' | 'end', Said[]> = {
   hello: ['Oh good, you made it! I asked to be on your side this time, and nobody even argued. Is that odd?', 'Keep an eye out for whoever’s carrying the orders. That’s who I want a word with.'],

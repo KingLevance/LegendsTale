@@ -2,6 +2,8 @@
    at his own empty tomb; just him, and you.
 
      hello    he says who he is
+     mind     (uphold) he can't tell you why, so you go and look: through what he remembers (see mind.ts), to what's left
+              of him in the middle of it. That's who you fight, with Perrin and Selwyn, and his better half at the end
      duel     he's had a little of everybody's magic for three hundred years, so he has all eight schools:
                 fire    walls of it across the whole ring: get through the gap
                 frost   rings out along the ground: jump
@@ -15,7 +17,8 @@
      face     another third, and there's no more King: only who he was. Two things at once, from here on.
      seal     the last of it: he has you; and then Perrin's there
      clash    all you have (and Perrin, and whoever else has come) against all he has
-     kneel    beaten. What happens to him, or to the seat, is up to you (`choose`)
+     wake     (uphold) and back to the tomb, where he's himself again
+     kneel    beaten. (Uphold: and then he can go.) What happens to him, or to the seat, is up to you (`choose`)
      after    and what you did
 
    Everything that hurts is written on the ground before it does. The sim runs it (`stepKing`). */
@@ -31,8 +34,9 @@ import { ARRIVE, BOLT_WIDE, TELL } from './rook';
 import type { Sim, Unit } from './sim';
 import { felt, floor, jolt, ringOut, STORM, strike } from './spells';
 import type { Clash } from './sunder';
+import { follow, makeMind, mindLabel, REST, stepMind, VEIL, type Look, type Mind } from './mind';
 
-export type KingStage = 'hello' | 'duel' | 'pour' | 'face' | 'seal' | 'clash' | 'kneel' | 'choose' | 'after' | 'done';
+export type KingStage = 'hello' | 'mind' | 'wake' | 'rest' | 'duel' | 'pour' | 'face' | 'seal' | 'clash' | 'kneel' | 'choose' | 'after' | 'done';
 type Move = Element | 'rest';
 interface Disc { x: number; z: number; r: number; t: number; harm: number }
 /** A wall of fire: which way it goes, how far along (from one side of the ring to the other), and where its gap is. */
@@ -90,12 +94,27 @@ export interface King {
   /** How many died in the war you picked, in words: you're asked. */
   toll: string;
   ending: Ending | null;
+  /** What there is in his head, and where (see mind.ts); and whether you've been through it already. */
+  spots: { x: number; z: number }[];
+  mind: Mind | null;
+  recalled: boolean;
+  /** Seconds till Perrin or Selwyn next gets a shot in. */
+  aid: number;
+  helpers: boolean;
+  /** Where you came in, to come back to. */
+  tomb: { x: number; z: number; r: number; mid: { x: number; z: number } };
 }
 export interface KingKit {
   /** Him, as he's known, or as he was; or one that isn't him at all. */
-  king(look: 'king' | 'lorne' | 'shade', x: number, z: number): Unit;
+  king(look: 'king' | 'lorne' | 'shade' | 'husk' | 'blank', x: number, z: number): Unit;
   rook(x: number, z: number): Unit;
   arbiter(x: number, z: number): Unit;
+  /** Somebody he remembers, or doesn't quite. */
+  folk(look: 'friend' | 'faded' | 'soldier', x: number, z: number, scale: number): Unit;
+  fall(u: Unit): void;
+  /** You're somewhere else, looking at this; and you've been far enough in not to have to do it again. */
+  you(x: number, z: number, look: { x: number; z: number }): void;
+  recalled(): void;
   remove(u: Unit): void;
   act(id: string, element: Element, x: number, z: number, o?: { yaw?: number; pow?: number; rad?: number; targets?: Unit[] }): void;
   lock(u: Unit): void;
@@ -147,10 +166,10 @@ const TOLD: Record<Element, string> = {
   arcane: 'He’s drinking your mana! Get right away from him, or hit him till he lets go',
 };
 
-export const makeKing = (path: Path, at: { x: number; z: number; r: number; mid: { x: number; z: number } }, again: boolean, toll = 'forty'): King => ({
+export const makeKing = (path: Path, at: { x: number; z: number; r: number; mid: { x: number; z: number } }, again: boolean, toll = 'forty', spots: { x: number; z: number }[] = [], recalled = false): King => ({
   path, stage: 'hello', t: 0, ...at, turned: true, phase: 1, who: null, rook: null, arbiter: null, move: 'rest', moveT: 0, step: 0, wait: 1, deck: [], side: 1, turnIn: 2,
   discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, shades: [], shadeHp: 0, spent: 0, stray: 3, ease: 1, seen: {},
-  clash: null, tries: 0, tapped: false, held: false, tapAt: 0, helped: false, away: false, again, toll, ending: null,
+  clash: null, tries: 0, tapped: false, held: false, tapAt: 0, helped: false, away: false, again, toll, ending: null, spots, mind: null, recalled, aid: 2, helpers: false, tomb: at,
 });
 
 /** Where the camera comes round to, for a look at him: a little to one side, or you'd be standing in the way. */
@@ -201,7 +220,7 @@ function fight(k: King, kit: KingKit, wait: number) {
 }
 
 /** One step. Something for the camera to come round to, if there is. */
-export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit): { x: number; z: number } | null {
+export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit): Look | null {
   const p = sim.player;
   const said = LORNE[k.path];
   const here = p.down === 0 && !p.travel;
@@ -216,6 +235,12 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
     k.who.yaw = 0;
   }
   const u = k.who;
+  // (And he's in it with you, however hard he's leaned on.)
+  const dk = Math.hypot(u.x - k.x, u.z - k.z);
+  if (kingFights(k) && dk > k.r - 0.6) {
+    u.x = k.x + ((u.x - k.x) * (k.r - 0.6)) / dk;
+    u.z = k.z + ((u.z - k.z) * (k.r - 0.6)) / dk;
+  }
   const m = u.rook!;
   if (u.state !== 'move' && (u.timer -= dt) <= 0) u.state = 'move';
   if (k.stage !== 'done' && k.stage !== 'after') m.mark = { x: p.x, z: p.z };
@@ -228,17 +253,34 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
       const out = Math.hypot(p.x - k.mid.x, p.z - k.mid.z);
       if (out > 12) kit.put(u, p.x + ((k.mid.x - p.x) / out) * 9, p.z + ((k.mid.z - p.z) / out) * 9);
       kit.act('king.halo', 'arcane', u.x, u.z);
-      say(r, k.again ? said.hello.slice(0, 1) : said.hello);
+      say(r, k.again || k.recalled ? said.hello.slice(0, 1) : said.hello);
       k.t = 0;
       return beside(p, u);
     }
     if (!quiet(r) || k.t < 1) return null;
+    if (k.path === 'uphold') {
+      k.mind = makeMind(k.spots, k.again || k.recalled);
+      kit.act('mind.marks', 'light', u.x, u.z);
+      to(k, 'mind');
+      return null;
+    }
     fight(k, kit, 0.6);
     kit.act('king.gather', 'arcane', u.x, u.z, { targets: [u] });
     to(k, 'duel');
     return null;
   }
+  if (k.stage === 'mind') {
+    if (!here) return null;
+    const next = stepMind(k, k.mind!, r, sim, dt, kit);
+    if (next !== 'fight') return next;
+    fight(k, kit, 0.6);
+    kit.act('king.halo', 'arcane', u.x, u.z);
+    kit.act('king.gather', 'arcane', u.x, u.z, { targets: [k.who!] });
+    to(k, 'duel');
+    return null;
+  }
   if (k.stage === 'duel') {
+    if (k.mind) beside3(k, sim, dt, kit, here);
     if (!here) {
       if (!k.away) {
         k.away = true;
@@ -281,7 +323,7 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
   if (k.stage === 'pour' || k.stage === 'face') {
     // (Under cover of the flash: another man altogether, in the same place.)
     if (k.stage === 'face' && k.phase === 2 && k.t >= FACE_AT) {
-      const n = kit.king('lorne', u.x, u.z);
+      const n = kit.king(k.mind ? 'blank' : 'lorne', u.x, u.z);
       Object.assign(n, { x: u.x, z: u.z, y: u.y, yaw: u.yaw, maxHp: u.maxHp, hp: u.hp });
       n.rook!.role = 'still';
       kit.remove(u);
@@ -313,11 +355,21 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
     const n = k.rook;
     n.rook!.mark = { x: u.x, z: u.z };
     const s = k.t - 1.9;
-    n.leap = s < ARRIVE ? FROM * Math.min(1, Math.max(0, (ARRIVE - s) / 0.22)) : 0;
+    if (!k.mind) n.leap = s < ARRIVE ? FROM * Math.min(1, Math.max(0, (ARRIVE - s) / 0.22)) : 0;
     if (k.t < SEAL_AT) return null;
     if (!k.helped) {
       k.helped = true;
-      kit.act('king.broke', 'storm', p.x, p.z);
+      kit.act('king.broke', k.mind ? 'light' : 'storm', p.x, p.z);
+      // (In there it's Emeric himself who's had enough of it.)
+      const self = k.mind?.self;
+      if (self) {
+        const a = Math.atan2(u.x - p.x, u.z - p.z);
+        kit.put(self, p.x + Math.sin(a) * 1.6 + Math.cos(a) * 1.9, p.z + Math.cos(a) * 1.6 - Math.sin(a) * 1.9);
+        self.rook!.mark = { x: u.x, z: u.z };
+        Object.assign(self, { state: 'windup', timer: 1.6, swing: 3 });
+        self.blows++;
+        kit.act('arbiter.flit', 'light', self.x, self.z);
+      }
       say(r, said.rook);
       return null;
     }
@@ -325,12 +377,64 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
     return clash(k, r, sim, kit, said.help);
   }
   if (k.stage === 'clash') return push(k, r, sim, dt, kit);
+  if (k.stage === 'wake') {
+    if (k.t < 1.6 || !quiet(r)) return null;
+    const m = k.mind!;
+    if (!m.veil) {
+      m.veil = { t: 0, to: 'tomb', over: false };
+      kit.act('mind.wash', 'light', p.x, p.z);
+      return null;
+    }
+    m.veil.t += dt;
+    if (m.veil.t < VEIL) return null;
+    // (And it's the same evening, in the crypt, and he's holding your hand.)
+    if (m.self) kit.remove(m.self);
+    kit.remove(u);
+    Object.assign(k, k.tomb, { mind: null });
+    const n = kit.king('lorne', k.mid.x, k.mid.z);
+    n.team = 0;
+    k.who = n;
+    kit.you(k.mid.x, k.mid.z + 5, n);
+    kit.put(k.rook!, p.x - 2.6, p.z - 1);
+    if (k.arbiter) kit.put(k.arbiter, p.x + 3, p.z - 0.6);
+    k.rook!.rook!.mark = { x: p.x, z: p.z };
+    if (k.arbiter) k.arbiter.rook!.mark = { x: n.x, z: n.z };
+    say(r, told(said.kneel, k));
+    to(k, 'kneel');
+    return { ...beside(p, n), now: true };
+  }
+  if (k.stage === 'rest') {
+    const gone = (u.leap ?? 0) >= 60;
+    if (!quiet(r)) return null;
+    if (k.step === 0) {
+      k.step = 1;
+      k.t = 0;
+      kit.act('mind.rest', 'light', u.x, u.z);
+      return beside(p, u);
+    }
+    if (!gone && k.t > REST) {
+      u.leap = 60;
+      kit.remove(u);
+      return null;
+    }
+    if (k.step === 1 && k.t > REST + 2) {
+      k.step = 2;
+      say(r, said.after!);
+      return beside(p, k.rook!);
+    }
+    if (k.step === 2) to(k, 'choose');
+    return null;
+  }
   if (k.stage === 'kneel') {
     // (Down on the step: he keeps his feet, just about.)
     if (k.t < 1.2 || !quiet(r)) return null;
     if (k.again) {
       kit.act('rook.vanish', 'storm', k.rook!.x, k.rook!.z, { targets: [k.rook!] });
       to(k, 'done');
+    } else if (said.rest) {
+      k.step = 0;
+      say(r, said.rest);
+      to(k, 'rest');
     } else to(k, 'choose');
     return null;
   }
@@ -339,7 +443,7 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
     say(r, ENDING[k.ending].said);
     kit.act(k.ending === 'sit' ? 'king.sit' : k.ending === 'open' ? 'king.open' : 'king.home', 'arcane', u.x, u.z, { pow: k.ending === 'spare' ? 1 : 0, targets: [u] });
     to(k, 'after');
-    return beside(p, u);
+    return beside(p, k.path === 'uphold' ? k.rook! : u);
   }
   if (k.stage === 'after') {
     if (k.ending === 'finish' && k.t > GONE_AT && u.leap !== 60) {
@@ -354,6 +458,27 @@ export const POUR_TIME = 3.6;
 export const FACE_AT = 1.7;
 const SEAL_AT = 1.9 + ARRIVE + 0.15;
 const GONE_AT = 3.2;
+
+/** With somebody either side of you, for once: they keep up, and get a shot in where they can. (Not when there's four of
+    him, or they'd be telling you which.) */
+function beside3(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
+  const u = k.who!;
+  const self = k.mind!.self;
+  if (self) self.rook!.mark = { x: u.x, z: u.z };
+  if (!here) return;
+  follow(k, sim, dt, kit, u, 3.6);
+  for (const w of [k.rook, k.arbiter]) if (w && w.state !== 'move' && (w.timer -= dt) <= 0) w.state = 'move';
+  if (k.move === 'shadow' || (k.aid -= dt) > 0) return;
+  k.aid = 1.3;
+  k.helpers = !k.helpers;
+  const w = k.helpers ? k.rook : k.arbiter;
+  if (!w) return;
+  Object.assign(w, { state: 'windup', timer: 0.5, swing: w === k.rook ? 0 : 4 });
+  w.blows++;
+  kit.act('mind.shot', 'light', w.x, w.z, { targets: [w, u] });
+  u.hp = Math.max(floorOfKing(k, u), u.hp - u.maxHp * 0.003);
+}
+const told = (lines: Said[], k: King) => lines.map((l): Said => (typeof l === 'string' ? l : [l[0], l[1].replace('{toll}', k.toll)]));
 
 /** What's already written comes to pass, whatever he's doing now. */
 function hazards(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
@@ -665,8 +790,13 @@ function clash(k: King, r: Rival, sim: Sim, kit: KingKit, lines: Rival['queue'])
       kit.act('arbiter.flit', 'light', x, z);
     }
   }
+  const self = k.mind?.self;
+  if (self) {
+    kit.put(self, you.x + Math.cos(a) * 5.4 - Math.sin(a) * 0.4, you.z - Math.sin(a) * 5.4 - Math.cos(a) * 0.4);
+    self.rook!.home = { x: self.x, z: self.z };
+  }
   kit.act('sunder.clash', 'arcane', k.mid.x, k.mid.z, { targets: [u] });
-  kit.act('king.help', 'storm', k.mid.x, k.mid.z, { targets: [u, k.rook!, ...(k.arbiter ? [k.arbiter] : [])], pow: k.path === 'overthrow' ? 1 : 0 });
+  kit.act('king.help', 'storm', k.mid.x, k.mid.z, { targets: [u, k.rook!, ...(k.arbiter ? [k.arbiter] : []), ...(k.mind?.self ? [k.mind.self] : [])], pow: k.path === 'overthrow' ? 1 : 0 });
   say(r, lines);
   to(k, 'clash');
   return { x: you.x + Math.sin(a + 0.75) * 12, z: you.z + Math.cos(a + 0.75) * 12 };
@@ -692,7 +822,7 @@ function push(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit): { x: numbe
   p.vx = p.vz = 0;
   p.safe = p.bound = p.casting = 0.25;
   u.rook!.home = { x: u.x, z: u.z };
-  for (const w of [u, k.rook, k.arbiter]) {
+  for (const w of [u, k.rook, k.arbiter, k.mind?.self]) {
     if (!w) continue;
     if (w !== u) w.rook!.mark = { x: u.x, z: u.z };
     if (w.state === 'move') {
@@ -733,14 +863,18 @@ function push(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit): { x: numbe
   Object.assign(u, { state: 'move', timer: 0, down: 0 });
   for (const w of [k.rook, k.arbiter]) if (w) Object.assign(w, { state: 'move', timer: 0 });
   r.outcome = 'beaten';
+  if (k.mind && !k.again) {
+    say(r, said.won);
+    to(k, 'wake');
+    return null;
+  }
   // (All of it's said at arm's length: he's thrown down in front of you, and Perrin's at your shoulder.)
   const a = Math.atan2(u.x - p.x, u.z - p.z);
   kit.put(u, p.x + Math.sin(a) * 6.5, p.z + Math.cos(a) * 6.5);
   kit.put(k.rook!, p.x + Math.sin(a) * 3.2 - Math.cos(a) * 2.4, p.z + Math.cos(a) * 3.2 + Math.sin(a) * 2.4);
   k.rook!.rook!.mark = { x: p.x, z: p.z };
   if (k.arbiter) kit.put(k.arbiter, p.x + Math.sin(a) * 1.5 + Math.cos(a) * 4, p.z + Math.cos(a) * 1.5 - Math.sin(a) * 4);
-  const kneel = said.kneel.map((l): Said => (typeof l === 'string' ? l : [l[0], l[1].replace('{toll}', k.toll)]));
-  say(r, k.again ? said.won : [...said.won, ...kneel]);
+  say(r, k.again ? said.won : [...said.won, ...told(said.kneel, k)]);
   to(k, 'kneel');
   return beside(p, u);
 }
@@ -748,8 +882,10 @@ function push(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit): { x: numbe
 /** The line over the fight. */
 export function kingLabel(k: King): string {
   if (k.stage === 'hello') return k.path === 'uphold' ? 'The empty tomb' : 'The square, at nightfall';
+  if (k.stage === 'mind') return mindLabel(k.mind!);
   if (k.stage === 'clash' || k.stage === 'seal') return 'All of you, and him';
-  if (k.stage === 'kneel' || k.stage === 'choose' || k.stage === 'after' || k.stage === 'done') return 'It’s over';
+  if (k.stage === 'wake' || k.stage === 'rest' || k.stage === 'kneel' || k.stage === 'choose' || k.stage === 'after' || k.stage === 'done') return 'It’s over';
+  if (k.mind) return k.phase === 1 ? 'Nine kings, all at once' : k.phase === 2 ? 'Every license he ever signed' : 'Nobody at all';
   return k.phase === 1 ? 'The King of Aurelia' : k.phase === 2 ? 'Every license he ever signed' : 'Only Emeric';
 }
 
@@ -1140,7 +1276,7 @@ defineAct('king.broke', 0.9, () => {
 /** Perrin, and everyone else, behind you. */
 defineAct('king.help', 40, () => {
   const c = king()?.clash;
-  const [u, rook, arb] = st.c.victims.map((v) => v.u);
+  const [u, rook, arb, self] = st.c.victims.map((v) => v.u);
   if (!c || c.won !== null || !u || !rook) return;
   const p = st.p;
   const k = seg(LEAD * 0.7, LEAD + 0.6);
@@ -1156,6 +1292,7 @@ defineAct('king.help', 40, () => {
   };
   arm(0, rook, STORM);
   if (arb) arm(2, arb, '#ffd36a');
+  if (self) arm(4, self, '#fff6e0');
   beats(LEAD, 40, 200, (i) => jolt(lerp(rook.x, mx, rnd(i)), my, lerp(rook.z, mz, rnd(i)), 0.7, i));
   // (And one from every school in the city, a moment after.)
   const s = seg(LEAD + 0.8, LEAD + 2.2);

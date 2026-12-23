@@ -619,6 +619,38 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     L.looks = { tree: [['fir2', 0.95], ['fir3', 0.9], ['fir1', 1.1], ['dead1', 1.3]], rock: [['rock1', 1.5], ['rock4', 1.3]] };
     L.life = { hare: 4, crow: 5 };
   },
+  // Inside Emeric Lorne's head (see mind.ts): the crypt he's really in, and round it, each off by itself in the mist, what
+  // he remembers. (`holds`: the village and the three children in it; where he was given the first license; the top of
+  // the street and the bottom; the seat, and the barrel by it.)
+  mind(p) {
+    const L = p.place;
+    L.holds = [[0, 72], [-12, 78], [7, 83], [12, 66], [-38, 27], [37, 43], [37, 5], [0, -85], [8, -80]];
+    // The church, as it is (see `crypt`).
+    p.flat(0, -40, 32, 4.4).field('paved', 0, -38, 12, 27).field('paved', 0, -46, 24, 6);
+    p.wall('wallarch', [-12, -13], [-12, -39], [2]).wall('wallarch', [12, -13], [12, -39], [1, 4]).wall('wallbroken', [-12, -39], [-24, -39], [1]).wall('wallarch', [-24, -53], [-12, -53]).wall('wallarch', [12, -39], [24, -39]).wall('wallbroken', [24, -53], [12, -53], [0]).wall('wallarch', [-12, -66], [12, -66], [2]);
+    for (const z of [-18, -25, -32, -57]) for (const x of [-6, 6]) if (!(x === 6 && z === -25)) p.put(z === -57 ? 'columnflag' : 'column', x, z);
+    p.put('altar', 0, -61).put('coffin', -4.6, -61, 0.05).put('coffinopen', 4.8, -60, 0.95).put('shrinecandles', -9, -61).put('shrinecandles', 9, -61).arch(0, -13, 0, 2.1).put('postskull', -6.6, -10, 0.3).put('postskull', 6.6, -10, 0.7).strew(['skull', 'bones'], 0, -58, 8, 8, 0.8);
+    // A village in Karrow, before there was a Concord: a green, and houses all round it (they're on fire: see mind.ts).
+    p.flat(0, 72, 24, 3).field('ash', 0, 72, 9, 9, 0, true);
+    [0.1, 0.22, 0.34, 0.45, 0.56, 0.68, 0.8, 0.91].forEach((a, i) => p.put(['home', 'house', 'home', 'tavern'][i % 4], Math.sin(a * TAU) * 20.5, 72 + Math.cos(a * TAU) * 20.5, a + 0.5));
+    p.put('well', -5, 64, 0.2).put('cart', 9, 74, 0.4).put('hay', -14, 71, 0.1).put('barrel', 13, 78).put('crates', -8, 84, 0.3).strew(['stones', 'rubble'], 0, 72, 15, 10, 0.5, -0.2);
+    // A hilltop, afterwards, and the house he came home to.
+    p.flat(-38, 27, 14, 4).field('meadow', -38, 27, 11, 11, 0, true).put('home', -38, 13, 0).put('stonefence', -47, 24, 0.25).put('stonefence', -29, 24, 0.25).put('postlantern', -43, 34, 0.4).put('postlantern', -33, 34, 0.6).put('autumn', -46, 17, 0, 1.2).put('autumn', -29, 17, 0, 1.2).put('tree1a', -48, 31).put('tree1b', -28, 32).put('barrel', -34, 17.6);
+    // The street, and what's at the bottom of it: a door, a sign, and a well with a bucket that never hung straight.
+    p.flat(37, 24, 25, 3).field('paved', 37, 24, 4, 23).road(1.6, [37, 46], [37, 3]);
+    [38, 28, 18, 8].forEach((z, i) => p.put(['house', 'home', 'tavern', 'home'][i], 27.6, z, 0.25).put(['home', 'house', 'home', 'house'][i], 46.4, z, 0.75));
+    for (const [x, z] of [[33, 33], [41, 23], [33, 13]]) p.put('postlantern', x, z, x < 37 ? 0.25 : 0.75);
+    p.put('home', 37, -3.4, 0).put('sign', 40.4, 3.4, 0.05).put('well', 32.8, 4.6, 0.8);
+    // And the middle of it: bits of all of them, and nothing in the right place.
+    p.flat(0, -85, 15, 5).field('paved', 0, -85, 12, 12, 0, true);
+    [0.12, 0.24, 0.37, 0.5, 0.63, 0.76, 0.88].forEach((a, i) => p.put(['column', 'menhir', 'columnflag', 'column'][i % 4], Math.sin(a * TAU) * 13.6, -85 + Math.cos(a * TAU) * 13.6, a + 0.5));
+    p.put('barrel', 8.9, -81.2).put('sign', -9.5, -78, 0.1).put('postlantern', -11, -88, 0.2).put('wallarch', 0, -98.2, 0).lay('column', -5, -95, 0.13, 1.25, -0.5).lay('ruin', 15, -95, 0.4, 5).lay('ruin', -16, -96, 0.7, 5);
+    p.clear(0, 72, 26).clear(-38, 27, 15).clear(37, 24, 26).clear(0, -85, 17);
+    L.cover = 70;
+    L.kinds = ['tree', 'tree', 'pillar', 'rock'];
+    L.looks = { tree: [['dead1', 1.4], ['bare1', 1.25], ['dead2', 1.4]], rock: [['rock1', 1.4], ['cairn', 1]], pillar: [['column', 1.25], ['menhir', 1.2]] };
+    L.life = {};
+  },
   // Drakmoor's gate, and the wall it's in: two towers, two breaches, and a town behind.
   gate(p) {
     const L = p.place;

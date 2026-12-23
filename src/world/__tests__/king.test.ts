@@ -2,6 +2,7 @@
    bot, with each way it can end. */
 import { describe, expect, it } from '@jest/globals';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, KING, LORNE, PICKING, SUMMONS } from '../../engine/after';
+import { MEMORIES } from '../../engine/mind';
 import { HEIR, SUSPECTS } from '../../engine/heir';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
@@ -10,6 +11,12 @@ import type { ContractResult, GameState, Hero } from '../../engine/types';
 import { GEAR, play } from './botPlay';
 
 const ROADS: Path[] = ['overthrow', 'uphold'];
+/** Everything said on the way through his head, and not what's only said the second time. */
+const MIND: Said[] = (() => {
+  const { tomb, hunts, license, crowns, seat } = MEMORIES as unknown as Record<string, Record<string, Said[]>>;
+  const deep = (crowns.hello as unknown as Said[][]).flat().concat((crowns.end as unknown as Said[][]).flat());
+  return [...tomb.rook, ...tomb.arbiter, ...hunts.hello, ...hunts.children, ...hunts.beg, ...hunts.after, ...license.hello, ...license.friends, ...license.after, ...deep, ...seat.hello, ...seat.venn, ...seat.husk];
+})();
 const words = (list: Said[]) => list.map((s) => (typeof s === 'string' ? s : s[1]));
 const start = (path: Path, more: object = {}): GameState => {
   const game = newGame(1, 'Bot', 'fire');
@@ -143,14 +150,38 @@ describe('Emeric Lorne', () => {
       expect(Number.isFinite(sim.player.x + sim.player.hp + (k.who?.x ?? 0) + (k.who?.hp ?? 0))).toBe(true);
       if (k.stage === 'choose' && ++asked === 5) k.ending = ending;
       for (const e of events) if (e.type === 'finished') result = e.result;
-    });
+    }, 900); // (there's a good deal of talk, and a bot listens to all of it)
     if (process.env.BOT_REPORT) console.log(path, ending, JSON.stringify({ ...r, at, moves }), said.join(' | '));
     expect(r.result).toBe('victory');
     expect(result).toMatchObject({ rival: 'beaten', victory: true, ending });
     // (All eight of them, and everything there is to say.)
     expect(Object.keys(moves)).toHaveLength(8);
-    const { hello, pour, face, seal, rook, kneel } = LORNE[path];
-    for (const line of words([...hello, ...pour, ...face, ...seal, ...rook, ...kneel, ...ENDING[ending].said])) expect(said).toContain(line.replace('{toll}', 'ninety-one'));
+    const { hello, pour, face, seal, rook, kneel, rest = [], after = [] } = LORNE[path];
+    const mind = path === 'uphold' ? MIND : [];
+    for (const line of words([...hello, ...mind, ...pour, ...face, ...seal, ...rook, ...kneel, ...rest, ...after, ...ENDING[ending].said])) expect(said).toContain(line.replace('{toll}', 'ninety-one'));
+  });
+
+  it('only has to be gone through once: his head', () => {
+    let s = sent('uphold');
+    const seen: string[] = [];
+    let n = 0;
+    const once = (seed: number) => {
+      seen.length = 0;
+      return play(KING.uphold, s.hero, seed, rivalFor(s.hero, KING.uphold, seed), (sim, _, events) => {
+        const k = sim.battle!.king!;
+        if (k.mind && seen[seen.length - 1] !== k.mind.room) seen.push(k.mind.room);
+        if (k.stage === 'clash' && n++ % 5 === 0) k.tapped = true;
+        if (k.stage === 'choose') k.ending = 'open';
+        for (const e of events) if (e.type === 'recalled') s = reduce(s, { type: 'recalled' });
+      });
+    };
+    const first = once(5);
+    expect(seen).toEqual(['tomb', 'hunts', 'license', 'crowns', 'seat']);
+    expect(storyOf(s.hero).recalled).toBe(true);
+    const again = once(6);
+    expect(again.result).toBe('victory');
+    expect(seen).toEqual(['tomb', 'seat']);
+    expect(again.seconds).toBeLessThan(first.seconds - 90);
   });
 
   it('is over quicker the second time, with nothing to decide', () => {

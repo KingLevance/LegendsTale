@@ -215,7 +215,7 @@ export const LANTERNS: ContractDef[] = [
 /** Emeric Lorne, King of Aurelia (see after.ts): in the square, or at his own empty tomb, once he's sent word. */
 export const KINGS: ContractDef[] = [
   c({ id: 'square', name: 'The King in the Square', description: 'Emeric Lorne founded Magacia three hundred years ago, and he’s been living off its licenses ever since. He’ll be in the square at nightfall, and he’d like it back. Nobody’s paying you for this one.', kind: 'raid', tier: 5, rank: 0, employer: 'aurelia', biome: 'plains', like: 'magacia', allies: 0, enemies: 0, reserves: 1, difficulty: 5, pay: 0, renown: 1500, xp: 2500 }),
-  c({ id: 'seat', name: 'The Empty Tomb', description: 'The King of Aurelia founded the Concord, and he’s been living off its licenses for three hundred years. He’d like to show you where he sits. Bring a coat.', kind: 'raid', tier: 5, rank: 0, employer: 'aurelia', biome: 'ruins', like: 'crypt', allies: 0, enemies: 0, reserves: 1, difficulty: 5, pay: 0, renown: 1500, xp: 2500 }),
+  c({ id: 'seat', name: 'The Empty Tomb', description: 'The King of Aurelia founded the Concord, and he’s been living off its licenses for three hundred years. He’d like to show you where he sits. Bring a coat.', kind: 'raid', tier: 5, rank: 0, employer: 'aurelia', biome: 'ruins', like: 'mind', allies: 0, enemies: 0, reserves: 1, difficulty: 5, pay: 0, renown: 1500, xp: 2500 }),
 ];
 
 /** The exam for a Mage License, held in the Concord's own ring (see world/exam.ts). It isn't on the board with the rest:

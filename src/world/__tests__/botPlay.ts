@@ -16,7 +16,7 @@ export const GEAR: Record<number, Partial<Hero>> = {
 };
 
 /** Stand off from the nearest foe, face it, hold fire, throw spells when ready, blink away when crowded. */
-export function play(contract: string, hero: Hero, seed: number, call: RivalCall | null = null, watch?: (sim: Sim, t: number, events: SimEvent[]) => void) {
+export function play(contract: string, hero: Hero, seed: number, call: RivalCall | null = null, watch?: (sim: Sim, t: number, events: SimEvent[]) => void, most = 600) {
   const stats = battleStats(hero);
   const sim = makeBattleSim(contract, seed, stats, call);
   deploy(sim, stats, hero.loadout); // dropped in by portal, as in the game
@@ -24,7 +24,7 @@ export function play(contract: string, hero: Hero, seed: number, call: RivalCall
   let t = 0;
   let falls = 0;
   let wasDown = false;
-  for (; t < 600 && !sim.battle!.result; t += 1 / 30) {
+  for (; t < most && !sim.battle!.result; t += 1 / 30) {
     const p = sim.player;
     if (p.down > 0 && !wasDown) falls++;
     wasDown = p.down > 0;
@@ -46,6 +46,14 @@ export function play(contract: string, hero: Hero, seed: number, call: RivalCall
     if (near && nd < 30) input.spells[0] = true;
     if (near && nd < 20) input.spells[1] = input.spells[2] = true;
     if (nd < 4) input.blink = true;
+    // (In Emeric's head there's nobody to fight, only somewhere to go; round whatever's in the way.)
+    const mind = sim.battle!.king?.stage === 'mind' ? sim.battle!.king.mind : null;
+    if (mind) {
+      const to = mind.marks[0];
+      if (to) input.camYaw = Math.atan2(p.x - to.x, p.z - to.z);
+      Object.assign(input, { moveY: to ? 1 : 0, moveX: to ? Math.sin(t * 0.7) * 0.8 : 0, cast: mind.armed, blink: false });
+      input.spells.fill(false);
+    }
     const events = step(sim, input, stats, hero.loadout, 1 / 30);
     watch?.(sim, t, events);
   }

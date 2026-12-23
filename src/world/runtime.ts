@@ -5,6 +5,7 @@ import { battleStats, BattleStats, rankOf, scrollFor } from '../engine/game';
 import { siegeLabel } from './siege';
 import { causeLabel } from './cause';
 import { stalkLabel } from './stalk';
+import { TINT } from './mind';
 import { kingFights, kingLabel } from './king';
 import { sunderLabel } from './sunder';
 import { waiting } from '../engine/quests';
@@ -102,6 +103,9 @@ export interface HudSnapshot {
   dark: boolean;
   /** There's nobody to fight: you're following somebody. */
   sneaking: boolean;
+  /** Nothing to attack with, just now; and what the whole picture's washed with (see mind.ts). */
+  unarmed: boolean;
+  tint: string | null;
   /** The spell just read off a scroll, for as long as the news of it shows. */
   scroll: SpellId | null;
   cut: { key: number; name: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
@@ -450,7 +454,11 @@ export class WorldRuntime {
       // (The exam pays in paper: the screen sees it's over, and hands you your license.)
       else if (e.type === 'finished' && this.mode.kind !== 'exam') this.dispatch({ type: 'contractFinished', result: e.result });
       else if (e.type === 'scroll') this.dispatch({ type: 'foundScroll', id: e.id });
-      else if (e.type === 'watch') this.watch = { x: e.x, z: e.z, time: 1.5 };
+      else if (e.type === 'recalled') this.dispatch({ type: 'recalled' });
+      else if (e.type === 'watch') {
+        this.watch = { x: e.x, z: e.z, time: 1.5 };
+        if (e.now) i.camYaw = Math.atan2(p.x - e.x, p.z - e.z);
+      }
       else if (e.type === 'departed') {
         const then = this.onDeparted;
         this.onDeparted = null;
@@ -586,11 +594,13 @@ export class WorldRuntime {
       used: this.sim.used ?? null,
       exam: b?.exam ? examView(b.exam) : null,
       scroll: b?.scroll?.is === 'read' && this.sim.time - b.scroll.at < 5 ? b.scroll.id : null,
-      rival: b?.rival && !b.result ? (b.king ? rivalView(b.rival, kingFights(b.king) ? b.king.who : null, 'king') : rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null)) : b?.hunt ? huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element]) : null,
+      rival: b?.rival && !b.result ? (b.king ? rivalView(b.rival, kingFights(b.king) ? b.king.who : null, b.king.mind ? 'husk' : 'king') : rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null)) : b?.hunt ? huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element]) : null,
       siege: ((s) => (b?.king ? { label: kingLabel(b.king), reading: false } : b?.cause ? { label: causeLabel(b.cause), reading: false } : b?.stalk ? { label: stalkLabel(b.stalk), reading: false } : s?.turned || (s && !b?.result) ? { label: siegeLabel(s, foes()), reading: s.stage === 'reading' && !s.read } : b?.sunder ? { label: sunderLabel(b.sunder, foes()), reading: false } : null))(b?.siege),
       clash: ((c) => (c && c.won === null ? Math.round(c.k * 50) / 50 : null))(b?.sunder?.clash ?? b?.king?.clash),
-      dark: !!b?.stalk?.dark,
-      sneaking: !!b?.stalk,
+      dark: !!b?.stalk?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
+      sneaking: !!b?.stalk || b?.king?.stage === 'mind',
+      unarmed: !!b?.stalk || (b?.king?.stage === 'mind' && !b.king.mind!.armed),
+      tint: b?.king?.mind ? TINT[b.king.mind.room] : null,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,
       cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };

@@ -326,6 +326,7 @@ const LANDS: Record<string, Partial<Land>> = {
   // The barrow: a field of grave mounds.
   nest: { valley: 3, levels: 2, step: 1.3, crisp: 0.3, mounds: 9, moundH: 3.6, moundLong: 1.3, hollows: 0, crags: 2 },
   // Eskerfell: a fold in the hills, and a road up it.
+  mind: { levels: 2, step: 1.4, hollows: 0, mounds: 2, crags: 0 },
   eskerfell: { valley: 7, levels: 2, step: 1.4, crisp: 0.3, mounds: 3, hollows: 0, crags: 2, gathered: 0.55 },
   // The gate stands on high ground: you storm it uphill, terrace by terrace.
   gate: { base: 2.4, climb: 4.5, levels: 2, step: 1.2, span: 120, crisp: 0.6, mounds: 2, moundH: 2.6, hollows: 0, crags: 1 },

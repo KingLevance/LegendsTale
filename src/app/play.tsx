@@ -11,6 +11,7 @@ import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Inventory, Trial } from '../components/Inventory';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, STAFFS } from '../engine/content';
+import { KING } from '../engine/after';
 import { CAUSE, LANTERN_ID } from '../engine/story';
 import { MAGIC } from '../engine/schools';
 import { resonanceOf, robeColorOf, seenAs } from '../engine/game';
@@ -29,12 +30,12 @@ import type { Look } from '../world/scene';
 const NATIVE = Platform.OS !== 'web';
 
 /** It goes dark while you're both put back a little way (see stalk.ts). */
-const Dark = memo(function Dark({ on }: { on: boolean }) {
+const Dark = memo(function Dark({ on, color }: { on: boolean; color: string }) {
   const [k] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(k, { toValue: on ? 1 : 0, duration: 450, useNativeDriver: NATIVE }).start();
   }, [k, on]);
-  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#05060f', opacity: k }]} />;
+  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: k }]} />;
 });
 /** Black bars top and bottom while the arrival's opening shot plays. */
 const Letterbox = memo(function Letterbox({ on }: { on: boolean }) {
@@ -187,7 +188,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const bout = hud.exam?.fight ?? 'none';
   const rivalry = hud.rival?.foe != null;
   // (There's nothing playing up on the road to Eskerfell but the snow.)
-  useEffect(() => setMusic(contract?.id === LANTERN_ID ? null : contract ? (bossFight || rivalry ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town'), [contract, bossFight, rivalry, bout]);
+  useEffect(() => setMusic(contract?.id === LANTERN_ID || hud.sneaking ? null : contract ? (bossFight || rivalry ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town'), [contract, bossFight, rivalry, bout, hud.sneaking]);
   const loot = hud.loot;
   useEffect(() => {
     if (loot > 0) playSfx('coin');
@@ -249,7 +250,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           world mounted, still running and drawing underneath the new one.) */}
       <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
-      <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={contract?.id === LANTERN_ID} />
+      <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} />
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} onRetreat={() => go({ kind: 'hub' })} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && <HubHud borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} />}
       {wardrobe && (
@@ -273,7 +274,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {hud.siege?.reading && !hud.over && <PapersPanel hero={state.hero} onDone={() => runtime.putAway()} />}
       {hud.choosing && !hud.over && <KingPanel path={hud.choosing} onChoose={(e) => runtime.decide(e)} />}
       {payout && <PayoutPanel hero={state.hero} payout={payout} onDone={home} />}
-      {contract?.id === LANTERN_ID && <Dark on={hud.dark} />}
+      {hud.tint && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: hud.tint }]} />}
+      {(contract?.id === LANTERN_ID || contract?.id === KING.uphold) && <Dark on={hud.dark} color={contract?.id === LANTERN_ID ? '#05060f' : '#fff6e6'} />}
       {contract && <Letterbox on={hud.intro} />}
       {cover && (
         <Animated.View pointerEvents={held !== null ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: veil }]}>

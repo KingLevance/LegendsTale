@@ -352,6 +352,7 @@ export type Action =
   /** Taught by a school's teacher, for gold; or read off a scroll found on the field, for nothing. */
   | { type: 'buySpell'; id: SpellId }
   | { type: 'foundScroll'; id: SpellId }
+  | { type: 'recalled' }
   /** What Mr. Sallow had under the counter. */
   | { type: 'rubbing' }
   /** Told Perrin, at the fountain; and had whatever it is Venn's got for you. */

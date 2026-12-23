@@ -288,6 +288,9 @@ export function reduce(state: GameState, action: Action): GameState {
       // (Theirs from that moment, however the contract goes.)
       if (hero.spells.includes(action.id)) return state;
       return withLog({ ...state, hero: learn(hero, action.id) }, `Learned ${SPELLS[action.id].name} from a scroll.`);
+    case 'recalled':
+      // (However it goes from here, you needn't be shown it all twice.)
+      return storyOf(hero).recalled ? state : { ...state, hero: { ...hero, story: { ...storyOf(hero), recalled: true } } };
     case 'rubbing': {
       if (!sallowWaiting(hero)) return state;
       const id = sallowScroll(hero);

@@ -17,6 +17,7 @@ const ROWS: Record<string, Row[]> = {
   crypt: [['peaks', 11, '#7a5f94', 0.45], ['city', 9, '#5d4778', 0.6], ['dead', 5.5, '#4a3a58', 0.72]],
   pass: [['peaks', 26, '#7f9ccc', 0.5], ['peaks', 17, '#6283ba', 0.6], ['firs', 6.5, '#4d6f8c', 0.7]],
   nest: [['peaks', 18, '#6d8cc0', 0.45], ['peaks', 11, '#567aae', 0.55], ['firs', 5, '#48688a', 0.65]],
+  mind: [['peaks', 11, '#cfc6dc', 0.3], ['city', 9, '#c2b6d2', 0.4], ['dead', 5.5, '#ab9fbe', 0.5]],
   eskerfell: [['peaks', 22, '#6d8cc0', 0.45], ['peaks', 13, '#567aae', 0.55], ['firs', 6.5, '#48688a', 0.68]],
   gate: [['peaks', 13, '#8a5f5c', 0.45], ['city', 15, '#6a4246', 0.62], ['city', 8, '#4c2f36', 0.74]],
   sundering: [['shards', 22, '#6a4c9a', 0.55], ['peaks', 14, '#5a4288', 0.6], ['isles', 8, '#432f6c', 0.72]],

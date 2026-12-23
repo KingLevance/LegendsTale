@@ -124,6 +124,8 @@ const PLACE_LIGHT: Record<string, Partial<Palette>> = {
   // Green gloom: a low sun behind marsh fog.
   bog: { skyTop: '#4d6f6a', horizon: '#c3cfa0', mist: { color: '#a9b894', near: 11, far: 54 }, groundA: '#6f8a48', groundB: '#5d7444', sun: '#f2e6a8', sunPower: 2.7, sunAt: [115, 24], skyLight: '#8fae9c', groundLight: '#6a7550', ambient: 1.05, fill: '#7fa8a0', rim: '#3a463a', exposure: 0.98, clouds: 0.5, banks: 0.9, shore: '#6a6442', bank: '#57503a' },
   dunes: { mist: { color: '#f2d8b4', near: 24, far: 70 }, groundA: '#efca8c', groundB: '#dfa468', sunAt: [75, 34], banks: 0.22 },
+  // Nowhere: what he can remember, and white where he can't.
+  mind: { skyTop: '#a99cc8', horizon: '#f4e9e4', mist: { color: '#ddd2dc', near: 12, far: 50 }, groundA: '#a5ab8a', groundB: '#9a9a8c', sun: '#fff0d8', sunPower: 2.6, sunAt: [60, 34], skyLight: '#cfc6e4', groundLight: '#b0a59c', ambient: 1.2, clouds: 0.7, banks: 0.9, shore: '#b0a8b8', bank: '#8a8294' },
   // Dusk over the graves.
   crypt: { mist: { color: '#b79ac6', near: 14, far: 58 }, groundA: '#8d9872', groundB: '#75806c', banks: 0.75, shore: '#8a8494', bank: '#5f5868' },
   // A hard blue morning on the mountain.

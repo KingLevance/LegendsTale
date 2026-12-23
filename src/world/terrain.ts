@@ -30,6 +30,7 @@ export const GROUNDS: Record<string, GroundLook> = {
   dunes: { road: '#f3d9a6', stone: '#d8b084', till: '#c98f58', furrows: false, sheet: '#8a6a50', icy: false, grass: { much: 0.1, tall: 0.7, tip: '#d8cf86', reeds: true }, water: ['#6fd8c8', '#1a8f9c', '#ffffff'] },
   crypt: { road: '#8d8290', stone: '#9b94a4', till: '#5a5060', furrows: false, sheet: '#3f3a48', icy: false, grass: { much: 0.7, tall: 0.55, tip: '#b9b276' }, water: ['#7f8fa0', '#3a4a66', '#d8d0ec'] },
   pass: { road: '#b9c4d6', stone: '#a4b0c2', till: '#94a4ba', furrows: false, sheet: '#9fd4ee', icy: true, grass: { much: 0.22, tall: 0.5, tip: '#d9e6dc' }, water: ['#a8dcee', '#3b7fae', '#ffffff'] },
+  mind: { road: '#b9aebb', stone: '#bdb5c6', till: '#8d8194', furrows: false, sheet: '#8a8494', icy: false, grass: { much: 0.6, tall: 0.55, tip: '#e2dcb8' }, water: ['#b9c4d6', '#7484a4', '#ffffff'] },
   eskerfell: { road: '#a9b6cc', stone: '#97a5bb', till: '#8898b0', furrows: false, sheet: '#9fd4ee', icy: true, grass: { much: 0.16, tall: 0.5, tip: '#cddbe4' }, water: ['#a8dcee', '#3b7fae', '#ffffff'] },
   nest: { road: '#a3b2c9', stone: '#8fa0b8', till: '#8898b0', furrows: false, sheet: '#8ccbe8', icy: true, grass: { much: 0.18, tall: 0.55, tip: '#cddbe4' }, water: ['#9ad4ec', '#34719e', '#ffffff'] },
   gate: { road: '#97826c', stone: '#8f8680', till: '#5b4636', furrows: false, sheet: '#38302f', icy: false, grass: { much: 0.45, tall: 0.5, tip: '#c7a866' }, water: ['#8a9a90', '#3c5058', '#e8dcc8'] },

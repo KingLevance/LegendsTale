@@ -142,7 +142,7 @@ const NEUTRAL = new THREE.Color('#f2f2f2');
 /** Which shelf a figure is put away on: its kind and side (and one of its own for a knight of light). */
 /** Whose colours it wears (on your strings or not). */
 const sideOf = (u: Unit): Team => (u.strung ? 1 : u.side ?? u.team);
-const shelfOf = (u: Unit) => `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.warden ? ':warden' : u.rook?.king ? `:${u.rook.king === 'lorne' ? 'lorne' : 'king'}` : u.rook?.arb ? ':arbiter' : u.rook ? ':rook' : u.look ? `:${u.look}` : ''}`;
+const shelfOf = (u: Unit) => (u.look ? `${u.look}:${u.def.scale}` : `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.warden ? ':warden' : u.rook?.king ? `:${u.rook.king === 'lorne' ? 'lorne' : 'king'}` : u.rook?.arb ? ':arbiter' : u.rook ? ':rook' : ''}`);
 
 const CHARACTER_OF: Record<UnitKind, CharacterKind> = {
   soldier: 'knight',
@@ -205,7 +205,15 @@ const KING_LOOK = { dye: '#2c4a9e', tip: '#ffe9a8', weapon: 'staff' as const, st
 const LORNE_LOOK = { dye: '#e9dfc8', tip: '#ffffff', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#fff6e0', trim: '#c9a85a', hat: false, capeDye: '#6b5a8f', seed: 0.2 };
 /** Speaker Rime (see stalk.ts): an old woman in the Clans' pale blue. */
 const RIME_LOOK = { dye: '#7fa6c2', tip: '#ffd98a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#ffd98a', trim: '#dfeaf2', capeDye: '#3f5f80', hatDye: '#cfe2ee', seed: 0.55 };
-type RookLook = typeof RIME_LOOK | typeof ROOK_LOOK | typeof ARBITER_LOOK | typeof KING_LOOK | typeof LORNE_LOOK;
+/** Who there is in Emeric's head (see mind.ts): his own people, as well as he can remember them; what's left when he
+    can't; and what's in the middle of it, in nine crowns' worth of black, and then in nothing. */
+const FRIEND_LOOK = { dye: '#b98a56', tip: '#ffe3a0', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#ffe3a0', trim: '#8a6a44', hat: false, capeDye: '#7d8f5a', seed: 0.4 };
+const FADED_LOOK = { ...FRIEND_LOOK, dye: '#c9ccd6', capeDye: '#b4b8c6', trim: '#d8dbe6', seed: 0.9 };
+const HUSK_LOOK = { ...KING_LOOK, dye: '#1c1526', capeDye: '#3a1258', trim: '#6a4a9a', tip: '#a98cff', blade: '#a98cff' };
+const BLANK_LOOK = { ...LORNE_LOOK, dye: '#d9d4ea', capeDye: '#2a1840', trim: '#8f7ac0', tip: '#a98cff', blade: '#a98cff' };
+const LOOKS = { rime: RIME_LOOK, friend: FRIEND_LOOK, faded: FADED_LOOK, husk: HUSK_LOOK, blank: BLANK_LOOK };
+const LOOK_GLOW = { rime: '#5f8fb8', friend: '#c09a60', faded: '#cfd4e4', husk: '#6a38c8', blank: '#ece6ff' };
+type RookLook = (typeof LOOKS)[keyof typeof LOOKS] | typeof RIME_LOOK | typeof ROOK_LOOK | typeof ARBITER_LOOK | typeof KING_LOOK | typeof LORNE_LOOK;
 const ARBITER_BLOWS: Record<number, string> = { 3: 'Spellcast_Raise', 4: 'Spellcast_Shoot' };
 /** Rook, hired with you: on a contract, on your side (not in the exam). */
 const besideYou = (u: Unit) => !!u.rook && u.team === 0 && (u.rook.role === 'fight' || u.brace > 1);
@@ -1463,7 +1471,7 @@ export class WorldScene {
       const has = this.units.has(u.uid);
       if (u.state === 'dead' && !has) continue;
       // (Whoever has one already keeps it a little longer, so nobody flickers at the edge.)
-      const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) - (has ? 3 : 0) - (u.def.kind === 'boss' || u.sworn || u.strung || u.rook ? 100 : 0);
+      const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) - (has ? 3 : 0) - (u.def.kind === 'boss' || u.look || u.sworn || u.strung || u.rook ? 100 : 0);
       if (d < STAMP_RANGE) near.push([d, u.uid]);
     }
     near.sort((a, b) => a[0] - b[0]);
@@ -1480,6 +1488,8 @@ export class WorldScene {
       if (i < q.near) this.nearest.add(near[i][1]);
     }
     for (let n = 0; i < near.length && n < stamps; i++, n++) this.mid.add(near[i][1]);
+    // (Somebody in particular is always themselves: there's no one else's figure to draw them with.)
+    for (const u of sim.units) if (u.look && Math.hypot(u.x - p.x, u.z - p.z) < 60) this.full.add(u.uid);
     if (sim.lock !== null) {
       this.full.add(sim.lock);
       this.nearest.add(sim.lock);
@@ -1518,7 +1528,7 @@ export class WorldScene {
       return v;
     }
     this.built++;
-    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : u.look === 'rime' ? RIME_LOOK : undefined, u.warden);
+    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.look ? LOOKS[u.look] : u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden);
     this.scene.add(v.body.root);
     this.units.set(u.uid, v);
     return v;
@@ -2959,7 +2969,7 @@ export class WorldScene {
       else if (u.flash > 0) m.emissive.set('#ffffff');
       else if (warn) m.emissive.set('#ff8a00');
       else if (u.sworn) m.emissive.set('#ffb84a'); // (made of light)
-      else if (u.look) m.emissive.set('#5f8fb8');
+      else if (u.look) m.emissive.set(LOOK_GLOW[u.look]);
       else if (u.torch) m.emissive.set('#ff8a2a');
       else if (u.warden && !u.slow && !u.burn) m.emissive.set('#ffd36a');
       else if (u.slow > 0) m.emissive.set('#3aa8ff');
@@ -2968,7 +2978,7 @@ export class WorldScene {
       else if (u.rook) m.emissive.set(u.rook.king === 'lorne' ? '#fff0c8' : u.rook.arb || u.rook.king ? '#ffb84a' : '#7a4cff');
       else m.emissive.copy(this.teamHue[u.side ?? u.team]); // (a wash of its side's colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
-      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;
+      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.look === 'faded' || u.look === 'blank' ? 0.8 : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;
     }
     // A torch, held up where it can be seen.
     if (u.torch && !u.look && u.state !== 'dead') for (let n = Math.floor(dt * 45 + Math.random()); n > 0; n--) this.particles.emit({ x: u.x + Math.cos(u.yaw) * 0.5, y: u.y + 2, z: u.z - Math.sin(u.yaw) * 0.5, vy: 2.2, spread: 0.22, life: 0.5, size: 0.62, grow: 0.3, color: '#ffd67a', fadeTo: '#ff4a10', alpha: 0.95, drag: 1.2 });

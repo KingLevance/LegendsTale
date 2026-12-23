@@ -354,7 +354,7 @@ export interface Unit {
   going?: { x: number; z: number; near: number };
   torch?: boolean;
   /** Somebody in particular, who isn't dressed as the rest are. */
-  look?: 'rime';
+  look?: 'rime' | 'friend' | 'faded' | 'husk' | 'blank';
   /** One of theirs on your puppet strings: seconds left of it (its `team` is yours meanwhile), and what it's hurt by when
       they snap. */
   strung?: number;
@@ -577,7 +577,7 @@ export interface Battle {
 }
 
 
-export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'watch'; x: number; z: number };
+export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'watch'; x: number; z: number; now?: boolean } | { type: 'recalled' };
 
 export interface Sim {
   /** Who in the city has something to say to you (see `waiting` in engine/quests.ts), by station and school. */
@@ -1454,7 +1454,7 @@ function startKing(sim: Sim, b: Battle, _: BattleStats, call: RivalCall) {
   const { arena } = sim;
   const at = KING_AT[b.contract.id];
   b.feed = [];
-  b.king = makeKing(call.path!, at, call.again, call.toll);
+  b.king = makeKing(call.path!, at, call.again, call.toll, arena.place?.holds.map(([x, z]) => ({ x, z })), call.recalled);
   sim.units = [];
   // (Nothing in either place is going to be knocked down tonight.)
   for (const o of arena.obstacles) {
@@ -1467,15 +1467,17 @@ function startKing(sim: Sim, b: Battle, _: BattleStats, call: RivalCall) {
 }
 
 /** What he asks of the world (see king.ts). */
-function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): KingKit {
+function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, events: SimEvent[]): KingKit {
   const { arena } = sim;
   const p = sim.player;
   return {
     king(look, x, z) {
       const at = freeSpot(arena, x, z, 0.6);
       const u = spawnRook(sim, 1, at.x, at.z, stats, look === 'shade' ? stats.power * 6 : stats.power * KING_HP);
-      u.def = { ...u.def, name: SPEAKER.king.name, scale: 1.4 };
-      Object.assign(u.rook!, { king: look, role: look === 'shade' ? 'duel' : 'still' });
+      const dark = look === 'husk' || look === 'blank' || (look === 'shade' && b.king!.mind);
+      u.def = { ...u.def, name: SPEAKER[dark ? 'husk' : 'king'].name, scale: 1.4 };
+      if (dark) u.look = look === 'blank' || b.king!.phase === 3 ? 'blank' : 'husk';
+      Object.assign(u.rook!, { king: look === 'lorne' || look === 'shade' ? look : 'king', home: { x: u.x, z: u.z }, role: look === 'shade' ? 'duel' : 'still' });
       return u;
     },
     rook(x, z) {
@@ -1489,13 +1491,31 @@ function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): Kin
       u.team = 0;
       return u;
     },
+    folk(look, x, z, scale) {
+      const u = spawnUnit(sim, 0, look === 'soldier' ? 'soldier' : 'mage', x, z, b.contract.difficulty);
+      u.def = { ...u.def, name: look === 'soldier' ? 'Karrow Soldier' : 'Somebody he knew', scale: u.def.scale * scale };
+      if (look === 'soldier') u.side = 1;
+      else Object.assign(u, { look, screen: undefined });
+      return u;
+    },
+    fall: (u) => void Object.assign(u, { state: 'dead', timer: 1e9, going: undefined, hp: 0 }),
+    you(x, z, look) {
+      const at = freeSpot(arena, x, z, PLAYER_RADIUS);
+      Object.assign(p, { ...at, y: arena.heightAt(at.x, at.z), vx: 0, vz: 0, vy: 0, dash: null, yaw: Math.atan2(look.x - at.x, look.z - at.z) });
+      sim.lock = null;
+      b.feed = [];
+    },
+    recalled: () => void events.push({ type: 'recalled' }),
     remove(u) {
       sim.units = sim.units.filter((o) => o !== u);
       if (sim.lock === u.uid) sim.lock = null;
     },
     act: (id, element, x, z, o = {}) => void startAct(sim, id, id === 'sunder.clash' ? STAFFS[loadout.staff].element : element, { x, y: arena.heightAt(x, z), z, pow: 0, ...o }),
     lock: (u) => setLock(sim, u.uid),
-    put: (u, x, z) => putDown(sim, u, x, z),
+    put(u, x, z) {
+      putDown(sim, u, x, z);
+      if (u.rook) u.rook.home = { x: u.x, z: u.z };
+    },
     walk: (u, dx, dz) => void moveBody(arena, u, dx * (u.slow > 0 ? 0.6 : 1), dz * (u.slow > 0 ? 0.6 : 1), 0.45),
     drag: (dx, dz) => void moveBody(arena, p, dx, dz, PLAYER_RADIUS),
     hurt: (share, by) => damagePlayer(sim, stats.maxHp * share + stats.ward, stats, by, by),
@@ -4338,7 +4358,9 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     u.target = u.rook.role === 'duel' ? 'player' : null;
     if (u.rook.king) {
       // (He's told what to do from king.ts: this is only standing there, and looking at you.)
-      const { mark } = u.rook;
+      const { mark, home } = u.rook;
+      // (And he isn't to be shouldered off across the crypt while he's talking.)
+      if (u.rook.role === 'still' && !u.rook.clash) Object.assign(u, { x: home.x, z: home.z });
       const turn = Math.atan2(mark.x - u.x, mark.z - u.z) - u.yaw;
       if (u.rook.role === 'still' && !u.rook.clash) u.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, 6 * dt);
       Object.assign(u, { y: sim.arena.heightAt(u.x, u.z) + (u.leap ?? 0), down: 0, stun: 0, air: 0, vy: 0 });
@@ -5134,7 +5156,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
     if (stage !== 'posts' && stage !== 'waves') b.report.time -= counted * (stage === 'duel' && !b.sunder.away ? 0.5 : 1);
   }
   if (b.king && !b.result) {
-    const look = stepKing(b.king, b.rival!, sim, dt, kingKit(sim, b, stats, loadout));
+    const look = stepKing(b.king, b.rival!, sim, dt, kingKit(sim, b, stats, loadout, events));
     if (look) events.push({ type: 'watch', ...look });
     const { stage, away } = b.king;
     b.report.time -= counted * (stage === 'duel' && !away ? 0.5 : 1);
