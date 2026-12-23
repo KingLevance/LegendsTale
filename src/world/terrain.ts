@@ -2,6 +2,7 @@
    ground's own shader from one small map of what lies where), water that shows its bed at the edges and froths along
    them, and grass that grows round wherever you are, leans in the wind, and parts as you push through it. */
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Arena } from './arena';
 import { paint, RIM_LIGHT } from './art';
 import { NOISE } from './noise';
@@ -307,6 +308,8 @@ export class Grass {
     // (Lit as the ground is, so it belongs to it.)
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(K.flatMap(() => [0, 1, 0])), 3));
     geo.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(K), 1));
+    // (Corners shared by the triangles that meet there: near half as many to work out, for the most numerous thing drawn.)
+    const whole = mergeVertices(geo);
     const mat = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide });
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms, { uTip: { value: this.tip } });
@@ -338,7 +341,7 @@ vK = aK;
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
     };
     mat.customProgramCacheKey = () => 'legendstale-grass';
-    this.mesh = new THREE.InstancedMesh(geo, mat, TILES * EACH);
+    this.mesh = new THREE.InstancedMesh(whole, mat, TILES * EACH);
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(TILES * EACH * 3), 3);
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
@@ -381,6 +384,9 @@ vK = aK;
       }
       this.m.toArray(this.mesh.instanceMatrix.array as Float32Array, (at + n) * 16);
     }
+    // (Only this square's share is sent to the graphics chip, not the whole meadow's.)
+    this.mesh.instanceMatrix.addUpdateRange(at * 16, EACH * 16);
+    this.mesh.instanceColor!.addUpdateRange(at * 3, EACH * 3);
     this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor!.needsUpdate = true;
   }
 
