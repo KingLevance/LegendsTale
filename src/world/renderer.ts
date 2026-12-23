@@ -24,6 +24,11 @@ export function createRenderer(gl: ExpoWebGLRenderingContext): THREE.WebGLRender
     (gl as unknown as { pixelStorei: (pname: number, param: number) => void }).pixelStorei = (pname, param) => {
       if (supported.has(pname)) pixelStorei(pname, param);
     };
+    // Nor does it know the last two things bufferSubData is told, which stretch of the array to send: it sends all of
+    // it, every time (and none at all if that runs off the end). So it's handed the stretch itself.
+    const bufferSubData = gl.bufferSubData.bind(gl) as (target: number, to: number, data: Float32Array) => void;
+    (gl as unknown as { bufferSubData: (target: number, to: number, data: Float32Array, from?: number, n?: number) => void }).bufferSubData = (target, to, data, from, n) =>
+      bufferSubData(target, to, n ? data.subarray(from, from! + n) : data);
   }
 
   // three.js rejects a context that is `instanceof WebGLRenderingContext`; expo-gl's WebGL 2 context inherits from it,
