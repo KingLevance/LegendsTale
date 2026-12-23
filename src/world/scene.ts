@@ -545,16 +545,44 @@ const smooth01 = (k: number) => {
 };
 
 /** Bring the scene's matrices up to date for drawing, as three.js would itself, but passing over whatever is hidden
-    (pools of spare shots, rings and sparks: most of the scene, most of the time) and any figure that isn't moving
-    this frame (see drawUnit). Bones are hidden only from the drawing, so they're still followed. */
+    (pools of spare shots, rings and sparks: most of the scene, most of the time) and, but for where it stands, any
+    figure that isn't animated this frame (see drawUnit). Bones are hidden only from the drawing, so they're still followed. */
 const casters = new Set<THREE.Skeleton>();
+const moved = new THREE.Matrix4();
+/** Move along whatever is drawn of a figure that's resting this frame, by as much as the figure itself has `moved`. (Its
+    bones needn't be: the skin is measured from them as they last were, and then moved with it.) */
+function carry(o: THREE.Object3D, lit: boolean) {
+  if (!o.visible && !(o as THREE.Bone).isBone) return;
+  if ((o as THREE.Mesh).material) {
+    o.matrixWorld.premultiply(moved);
+    if (!lit && (o.layers.mask & (1 << GLOW_LAYER)) !== 0) {
+      GLOWING.push(o);
+      lit = true;
+    }
+  }
+  for (const c of o.children) carry(c, lit);
+}
 function sweep(o: THREE.Object3D, force: boolean, lit = false) {
-  if ((!o.visible && !(o as THREE.Bone).isBone) || o.userData.rest) {
+  if (!o.visible && !(o as THREE.Bone).isBone) {
     o.matrixWorldNeedsUpdate = true; // (all of it, when it's next looked at)
+    return;
+  }
+  const { rest } = o.userData;
+  if (rest) {
+    // Not animated this frame, but still going where it's going: the figure as it was posed is moved along whole.
+    o.matrixWorldNeedsUpdate = true;
+    const at = o.userData.at as THREE.Matrix4 | undefined;
+    if (!at) return;
+    place(o, true);
+    moved.copy(at).invert().premultiply(o.matrixWorld);
+    at.copy(o.matrixWorld);
+    for (const c of o.children) carry(c, lit);
     return;
   }
   if (o.matrixAutoUpdate) {
     place(o, o.matrixWorldAutoUpdate);
+    // (Where it was last drawn: see above. `rest` is only ever set, true or false, on a soldier.)
+    if (rest === false) ((o.userData.at as THREE.Matrix4 | undefined) ??= o.userData.at = new THREE.Matrix4()).copy(o.matrixWorld);
     o.matrixWorldNeedsUpdate = false;
     force = true;
   } else if (o.matrixWorldNeedsUpdate || force) {
@@ -2838,9 +2866,9 @@ export class WorldScene {
       const foe = u.target;
       const engaged = !u.def.ranged && foe && (foe === 'player' ? dist < 9 : (foe.x - u.x) * (foe.x - u.x) + (foe.z - u.z) * (foe.z - u.z) < 64);
       ch.locomote(speed, false, { dir, idle: engaged && !u.rook ? ON_GUARD[kind] : undefined });
-      // Only the nearest few (and they only in sight) move every frame: the rest of those close by every other one (half on each frame), and
-      // on the frame between a figure is left just as it was: not animated, and not placed. Further off, every third
-      // frame; across the field, every sixth.
+      // Only the nearest few are animated every frame: the rest of those close by every other one (half on each frame),
+      // and on the frame between a figure is only moved along, posed as it was (see sweep). Further off, every third
+      // frame; across the field, or behind you, every sixth.
       v.pendingDt += dt;
       const every = caught || cutting || v.fresh || this.introWeight > 0 ? 1 : body.root.userData.unseen ? 6 : this.nearest.has(u.uid) ? 1 : dist < 26 ? 2 : dist < 60 ? 3 : 6;
       v.fresh = false;
