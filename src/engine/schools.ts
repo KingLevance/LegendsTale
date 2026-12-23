@@ -52,7 +52,7 @@ export const MAGIC: Record<Element, SchoolDef> = {
   wind: {
     hall: 'The Weathercock',
     teacher: 'Wren Tolliver',
-    hello: ['I had a lesson plan, but it blew out of the window, so let’s just see how we go.', 'Hold on to your hat. I say that to everyone, and they never do.', 'Can you help me get my notes down off the ceiling later?'],
+    hello: ['I had a lesson plan, but it blew out of the window, so let’s just see how we go.', 'Hold on to your hat. I say that to everyone, and they never do.', 'Can you help me get my notes down off the ceiling later?', 'I’ve got thirty-one learner’s licenses to hand out to the infants, and three of them are on the roof. The licenses, I mean. No, hang on, I’ll count the infants.'],
     since: ['Somebody told me something about Drakmoor Gate and now I can’t stop thinking about it. Is it true? No, don’t, I’ve got a class in five minutes.'],
     chosen: { overthrow: 'I’ve told my class they can go home if they’re frightened. Not one of them went. I nearly did.', uphold: 'I’ve got thirty-one of them in there and they’re all still safe tonight, so I’m not going to ask you anything. I just wanted to say I noticed.' },
     after: { free: 'I can do the whole ceiling at once now! Look! No, that’s, hang on, I’ll get you a ladder.', sit: 'I’ve got thirty-one of them in there and a funny feeling I ought to be cross with you. Do you know what about?' },

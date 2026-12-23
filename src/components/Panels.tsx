@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CAUSES, CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, EXAM, FREE_GEAR, HUNTS, KINGS, NATIONS, OUTFITS, RANKS, SPELLS, STAFFS, STIPEND } from '../engine/content';
-import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
+import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, UNDER, WHOLE } from '../engine/after';
 import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { huntOpen, stepsDone, wordWith } from '../engine/quests';
@@ -470,6 +470,8 @@ function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Acti
   const lines = stamp ? STAMP.lines : said;
   // (Given the coat, on the one road: there's something you do about it before you go.)
   const [door, setDoor] = useState(false);
+  // (And about the war you've picked.)
+  const [left, setLeft] = useState(false);
   const { choice, heard, pick } = storyOf(hero);
   if (door)
     return (
@@ -511,6 +513,18 @@ function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Acti
     );
   if (i >= lines.length && !given) {
     const job = jobOf(choice, pick);
+    if (job?.note && !left)
+      return (
+        <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
+          <View style={[styles.slip, styles.license]}>
+            <Text style={styles.licenseOver}>{UNDER.over}</Text>
+            <Text style={[styles.licenseTitle, styles.paperTitle]}>{job.note}</Text>
+            <View style={styles.licenseRule} />
+            <Text style={styles.licenseBody}>{UNDER.text}</Text>
+            <Btn label={UNDER.button} kind="primary" onPress={() => setLeft(true)} />
+          </View>
+        </View>
+      );
     return (
       <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
         <View style={[styles.slip, { maxWidth: 600, gap: 7 }]}>

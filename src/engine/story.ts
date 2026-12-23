@@ -292,6 +292,7 @@ export const AFTER_GATE = [
   'And then I think about Eskerfell, and Speaker Rime crying at the funeral, and I want to pull the whole place down with my hands.',
   'And who tells Selwyn what to do? She’s got a stamp for everything, and those orders weren’t signed by anybody. There’s got to be somebody.',
   'Pell’s got a feather on a string that’s supposed to show where everybody’s magic keeps going. It points at Aurelia. I don’t know if that’s the same thing. It feels like the same thing.',
+  'And nobody’s come for us! Venn says the Arbiter won’t lift a finger without a new order, and she’s asked for one, and nobody’s answered. It’s like somebody’s waiting to see what we do.',
   'I’ve been round and round it. I haven’t slept. I walked past Venn this morning and I said hello, like an idiot.',
   'So I’m asking you, because I can’t do it on my own. What are you going to do?',
 ];
@@ -526,7 +527,7 @@ export const HOLLIN: Record<Path, Record<'hello' | 'second' | 'third' | 'end' | 
     after: [['villager', 'Will they listen, if you tell them? The armies?'], ['villager', 'You’d better go. Here, take the coat with you. Somebody ought to see it.']],
   },
   uphold: {
-    hello: [['arbiter', 'I’ve had that business at the gate withdrawn, by the way. It was only an order. I’m told this one’s to see whether you can be relied on. No, I’ve never met him, nobody has.'], ['arbiter', 'Here’s your coat. It’s Aurelian, so do try to look cross. Five houses, please, and then straight home.'], ['arbiter', 'Everyone should have been got out by now. I’m almost sure somebody was asked to do that.']],
+    hello: [['arbiter', 'That business at the gate’s been withdrawn, by the way. It was only an order. I’m told this one’s to see whether you can be relied on. No, I’ve never met him, nobody has.'], ['arbiter', 'Here’s your coat. It’s Aurelian, so do try to look cross. Five houses, please, and then straight home.'], ['arbiter', 'Everyone should have been got out by now. I’m almost sure somebody was asked to do that.']],
     second: [['villager', 'It’s Aurelia! It’s the Aurelians!']],
     third: [['villager', 'Where are Hanne’s boys? Has anyone got Hanne’s boys?'], 'I’ve got them! I’ve got both of them, they’re all right! Keep going, up the hill!'],
     end: [

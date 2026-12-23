@@ -28,8 +28,9 @@ export interface Job {
   hello: string[];
   waves?: Record<number, string[]>;
   yield?: string[];
-  /** How many it cost, in the end. */
+  /** How many it cost, in the end; and what you leave for Perrin before it (see UNDER). */
   toll?: string;
+  note?: string;
   /** What came of it; and what came of it later. */
   done: Clue;
   later: string;
@@ -55,7 +56,7 @@ export const JOBS: Record<Path, Job[]> = {
       hello: ['I still hate this place. I’m back on your side of it, though, so that’s something.', 'I’m not saying you were right. I’m just saying I’ve slept four nights in a row.'],
       waves: {
         2: ['There’s a queue outside, did you see? It’s soldiers, from all of them, just standing about sharing a flask.'],
-        3: ['Ilse Krane brought them. She went up to the King of Drakmoor in front of everybody and told him what she was. She said it’d been thirty years and she was tired.'],
+        3: ['Ilse Krane brought them. She went up to the King of Drakmoor in front of everybody and told him what she was. She said it’d been twenty-six years and she was tired.'],
         4: ['He’s asked her to show people round! He says she can explain it to every single one of them, and after that he’ll decide what to do with her.'],
       },
       done: { title: 'The crypt, open to visitors', text: 'People are coming from every nation to see what’s carved down there. Ilse Krane has owned up to the King of Drakmoor, and until he’s made up his mind about her she gives the tour, nine times a day. Mr. Sallow’s rubbing is pinned up in the gap.' },
@@ -80,41 +81,45 @@ export const JOBS: Record<Path, Job[]> = {
       id: 'border',
       label: 'Aurelia against Drakmoor',
       means: 'It’ll be about a ford. The form says two hundred, and home before the harvest.',
-      hello: ['You picked this one. I’ve seen the form. You’ve got really nice handwriting, did you know that?', 'I went and talked to them last night. One of them’s only here because his brother’s got a cold.'],
-      yield: ['Ow. Right. That’s me, then.', 'It says two hundred on the form, and I’ve been counting, and it’s a hundred and ninety already. I thought you’d want to know it’s going to be more.'],
-      toll: 'two hundred and thirty-one',
-      done: { title: 'The one you picked', text: 'Aurelia and Drakmoor fought over a ford because you ticked a box. The form said two hundred. It was two hundred and thirty-one. Krane has written to say the King of Drakmoor’s delighted, and is there going to be another?' },
-      later: 'The brother with the cold got better. He goes down to the ford on Sundays.',
+      note: 'The ford, on Thursday. Send home whoever you can.',
+      hello: ['You picked this one. I’ve seen the form. You’ve got really nice handwriting, did you know that?', 'Somebody told me where it’d be, so I’ve been round both camps since Tuesday. You’d be amazed how many of them have got a bad back.'],
+      yield: ['Ow. Right. That’s me, then.', 'It says two hundred on the form, and it’s not going to be. I got most of them to go home. But one of the ones who stayed was only here because his brother’s got a cold.'],
+      toll: 'forty-three',
+      done: { title: 'The one you picked', text: 'Aurelia and Drakmoor fought over a ford because you ticked a box. The form said two hundred. It was forty-three, because Perrin had been round both camps first. Krane has written to ask why so many people had bad backs.' },
+      later: 'The brother with the cold got better. He goes down to the ford on Sundays, and you go with him when he lets you.',
     },
     {
       id: 'dunes',
       label: 'Drakmoor against the League',
       means: 'It’ll be about salt. The form says a hundred and fifty, but the League has only just finished burying the last lot.',
-      hello: ['You picked this one. I’ve seen the form. You did the tick really neatly.', 'It’s about salt. I asked, and they’ve both got loads of salt. They’ve got more than they can eat.'],
+      note: 'The salt flats, on Thursday. Send home whoever you can.',
+      hello: ['You picked this one. I’ve seen the form. You did the tick really neatly.', 'It’s about salt. They’ve both got loads of salt! I’ve been telling everyone that for two days, and a lot of them have gone home to check.'],
       yield: ['Ow. I’ve got sand in it now as well.', 'There’s a cook over there who’s been in three of these, and she’s never found out what one of them was for. I said I’d ask you.'],
-      toll: 'a hundred and eighty-eight',
-      done: { title: 'The one you picked', text: 'Drakmoor and the League fought over salt because you ticked a box. The form said a hundred and fifty. It was a hundred and eighty-eight. Loom has written to say how smoothly it all went, and he’s put an invoice in.' },
+      toll: 'twenty-eight',
+      done: { title: 'The one you picked', text: 'Drakmoor and the League fought over salt because you ticked a box. The form said a hundred and fifty. It was twenty-eight, because Perrin had been round both camps first. Loom has written to say he’s been left with a great many sandwiches, and he’s put an invoice in.' },
       later: 'The cook found out what it was for. She wrote to you about it, and it’s a very short letter.',
     },
     {
       id: 'pass',
       label: 'The Clans against Aurelia',
       means: 'It’ll be about Hollin. The form says a hundred and eighty, and they’re cross enough already that it hardly needs a letter.',
-      hello: ['You picked this one. There were three on the table, and you picked mine.', 'They’re fighting about Hollin. I nearly told them who did it. I had my mouth open and everything.'],
+      note: 'The Pass, on Thursday. Send home whoever you can.',
+      hello: ['You picked this one. There were three on the table, and you picked mine.', 'I’ve sent home everybody who’d listen. It’s easier when they’ve known you since you were small.', 'They’re fighting about Hollin. I nearly told them who did it. I had my mouth open and everything.'],
       yield: ['All right. All right, I’m done.', 'I didn’t tell them. I don’t know why I didn’t. I think I still want it to be you that does.'],
-      toll: 'two hundred and six',
-      done: { title: 'The one you picked', text: 'The Clans and Aurelia fought over Hollin because you ticked a box. The form said a hundred and eighty. It was two hundred and six. Speaker Rime has written to say how moved everyone was by the service.' },
+      toll: 'thirty-nine',
+      done: { title: 'The one you picked', text: 'The Clans and Aurelia fought over Hollin because you ticked a box. The form said a hundred and eighty. It was thirty-nine, because Perrin had been round both camps first. Speaker Rime has written to say how moved everyone was by the service.' },
       later: 'The Clans and Aurelia have stopped fighting over Hollin, now that they both know it was you.',
     },
   ],
 };
 export const jobOf = (path: Path | undefined, id: string | undefined) => (path && id ? JOBS[path].find((j) => j.id === id) : undefined);
 
-/** Venn, with the three of them; and then with one more letter. */
-/** What there is to settle first, on the one road: it's the city that wants rid of them, and you who says so. */
+/** What you do about the war you've picked, before you go (its title's the job's `note`). */
+export const UNDER = { over: 'UNDER THE BISCUIT, BY THE FOUNTAIN', text: 'Venn leaves one out every night, in case, and every morning it’s gone. You haven’t signed this one either.', button: 'Leave it there' };
+/** Venn, with the three of them; and then with one more letter. (And what there is to settle first, on the one road: it's the city that wants rid of the licenses, and you who says so.) */
 export const STAMP = {
   lines: [
-    'Pell’s traced it, all the way to the end. It’s the licenses. Every one of them takes a bit of somebody’s magic, every day, and sends it to the palace in Aurelia. It’s doing it to the infants.',
+    'Pell’s traced it, all the way to the end. It’s the licenses. Every one of them takes a bit of somebody’s magic, every day, and sends it to the palace in Aurelia. The infants have only got the little learner’s ones, and it’s doing it to them as well.',
     'So the teachers had a meeting, and everybody voted, and they all want rid of them. Nan cried. She’s had sore hands for thirty years, and it was us.',
     'I’ve got the stamp here. But I’ve stamped an awful lot of things because somebody told me to, and I don’t want to do this one like that. And whoever’s on the other end is going to notice. So I’m asking you. Should I?',
   ],
@@ -127,7 +132,7 @@ export const PICKING: Record<Path, { lines: string[]; ask: string; note: string 
   overthrow: {
     lines: [
       'Look, everybody can still do magic! I checked! It turns out it was only ever a piece of paper.',
-      'And there were three letters this morning, and they’re real! They’re from actual kings! I’ve checked them all twice, and I didn’t write any of them.',
+      'And there were three letters this morning, and they’re real! There’s one from the actual King of Drakmoor, and one from the League, and one from the chiefs. I’ve checked them all twice, and I didn’t write any of them.',
       'And nobody wants a war. They’ve each got something that needs doing, and they’ve asked for you by name, and I haven’t got a form for it.',
       'You can’t be in three places, though. Which one do you want to do first?',
     ],
@@ -137,7 +142,8 @@ export const PICKING: Record<Path, { lines: string[]; ask: string; note: string 
   uphold: {
     lines: [
       'So you’ve got a chair now! Not the one at the end, nobody sits in that one. Yours wobbles a bit, so I’ve put some card under it.',
-      'The Arbiter says you’re to choose the next one. There are three on the table, and she doesn’t mind which, as long as it’s one of them. She says he always waits to see what people pick, and then he sends for them.',
+      'I know. We both know who he is now. But I’ve asked, and nobody gets in to see the King of Aurelia. There are nine doors. And we still don’t know how he’s taking the magic, or how you’d make him stop.',
+      'The Arbiter says you’re to choose the next war. There are three on the table. She says he always waits to see what people pick, and then he sends for them. It’s the only way anybody’s ever got in.',
       'I usually go and stand in the corridor for this bit. I’ll be in the corridor.',
     ],
     ask: 'Which war is next?',
@@ -171,13 +177,14 @@ export const LORNE: Record<Path, KingSaid> = {
     hello: [
       ['king', 'Good evening. Thank you for clearing the square. I laid some of these stones myself, you know, and that one’s always been crooked.'],
       ['king', 'I’m Emeric. I’ve been nine kings of Aurelia, and I’ve hated every one of the coronations.'],
+      ['king', 'Poor Vale was sent to whisper in my ear, you know. Thirty-one years of my own advice, and I had to look surprised every time.'],
       ['king', 'They used to hunt us, all of them, together. The King of Karrow led it, him in the crypt, you’ve met him. I killed him and took his throne, and called it Aurelia.'],
       ['king', 'So I stopped it, and I’ve kept it stopped for three hundred years by keeping them busy with each other.'],
       ['king', 'Every license paid for that, a little bit at a time, so that I’d still be here to go on doing it. You’ve shut that off, and I’ve got about a week.'],
       ['king', 'So I’ll have to take it back from the people in those houses, all in one go, and it won’t be a little bit. I’m so sorry. I did try to think of something else.'],
     ],
     pour: [['king', 'You’re very good. Give me a moment, would you?'], ['king', 'All this light is theirs. That’s every license I ever signed. I do remember the names, if that’s any help to you.']],
-    face: [['king', 'Oh, bother. There goes the face. I’d only had that one since the spring.'], ['king', 'This one’s mine. I was thirty-four, and I’d have quite liked to be thirty-five.']],
+    face: [['king', 'Oh, bother. There goes the face. I’d had that one for twenty years.'], ['king', 'This one’s mine. I was thirty-four, and I’d have quite liked to be thirty-five.']],
     seal: [['king', 'That’s enough, I think. Hold still, please, and I promise I’ll be quick about it.']],
     rook: ['Sorry! Sorry I’m late, I was counting the infants! There’s thirty-one, they’re all there!', 'I asked you who’d look after them if the Concord went, didn’t I? It turns out it’s me! Now push!'],
     help: [['nan', 'You let go of that one, love, and take your hands off my students while you’re at it.'], ['sallow', 'I kept quiet for thirty years. I think I’d like to make some noise now, please.'], ['jory', 'I said stand near my roof, didn’t I? Here it comes!']],
@@ -196,13 +203,15 @@ export const LORNE: Record<Path, KingSaid> = {
     hello: [
       ['king', 'You came, and you’ve brought a coat! Good. Do mind the step. I had it put in, and I still trip on it.'],
       ['king', 'The big tomb’s one of mine. I’ve been nine kings of Aurelia, and you do have to pretend to die in between. I’ve never got used to the funerals.'],
+      ['king', 'Poor Vale’s spent thirty-one years whispering my own advice in my ear. He hasn’t the least idea. I have to look surprised every time.'],
       ['king', 'The other tomb’s the King of Karrow’s. He led the hunts. I gave him a sword he couldn’t put down, and when he’d fed it nearly everyone he had, I killed him, and sat in his chair, and called what was left Aurelia. You’ve met him. Thank you for putting him back.'],
       ['king', 'So, the seat. There’s only the one, and the crown of Aurelia comes with it. Every license takes a little magic from whoever holds it, and it all goes to whoever’s sitting here. That’s why I’m still up and about.'],
-      ['king', 'I’d like somebody else to do it now. You’d live as long as you wanted, and choose the wars. You’d lose your name, that’s the price. Nobody would remember you’d had one.'],
+      ['king', 'I’d like somebody else to do it now. That last one of yours came in well under. I did notice, and I was glad.'],
+      ['king', 'You’d live as long as you wanted, and choose the wars. You’d lose your name, that’s the price. Nobody would remember you’d had one.'],
       ['king', 'The trouble is, I can’t just stand up. It won’t let go of me while there’s any fight left in me, and it does all the fighting itself. So I’m afraid you’ll have to knock me down.'],
     ],
     pour: [['king', 'Mind out, it’s calling in the rest. That’s everybody’s, all that light. That’s every license I ever signed.'], ['king', 'There was a village, eleven years ago. Esker-something. I do try to remember them all, but there have been so many.']],
-    face: [['king', 'Oh, bother. There goes the face. I’d only had that one since the spring.'], ['king', 'This one’s mine. I was thirty-four, and I’d have quite liked to be thirty-five.']],
+    face: [['king', 'Oh, bother. There goes the face. I’d had that one for twenty years.'], ['king', 'This one’s mine. I was thirty-four, and I’d have quite liked to be thirty-five.']],
     seal: [['king', 'It’s got hold of me properly now, and I can’t stop it. Run, if you can! I’m so sorry!']],
     rook: ['I followed you here. I was going to stop you, I had a whole speech.', 'It’s Eskerfell. It’s called Eskerfell, and he couldn’t even remember it!', 'I’m not here for you. He goes down first, and then you and me are going to talk about that chair. Now push!'],
     help: [['arbiter', 'So that’s who it is! Twenty years I’ve taken my orders off an empty chair, and he’s been taking a bit out of every one of us the whole time. There’s no form for that whatsoever.'], ['arbiter', 'I’m extremely upset. Stand aside, please. No, on second thoughts, stay there and push.']],
@@ -213,14 +222,14 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'There, it’s let go of me. Oh, that’s lovely. That’s like taking off a wet boot.'],
       ['king', 'It’ll go to whoever sits down next, and so will the crown. I’ve always named the next king, you see, and it’s always been me. It’s all in the founding charter. I’ve brought it with me, and a pen.'],
       'Right. He’s down. So now it’s you and me and that chair. What are you going to do?',
-      ['you', 'I’ve been trying to get into this room since the fountain. Nobody knew who gave the orders, and this was the only way to find out. I couldn’t tell you.'],
+      ['you', 'I’ve been trying to get into this room since the fountain. Nobody knew who gave the orders. And once I did know, there was no getting near him unless he sent for me. I couldn’t tell you.'],
       'You burned Hollin! I was there! I carried Hanne’s boys up the hill!',
       ['you', 'I know. I put a note under your door before I went.'],
-      'That... That note was you?',
+      'That... That note was you? And the one under the biscuit?',
       'I might have been asleep! I might have been out! You could have been wrong!',
       ['you', 'I know.'],
       'And the Sundering? You looked right at me and said I’d made it up. And then the one you picked. People died in those.',
-      ['you', 'Sixty-one at the Sundering, and {toll} at the one I picked. I can’t put that right. I can stop there being any more.'],
+      ['you', 'Sixty-one at the Sundering, and {toll} at the one I picked. It would have been a lot more without you. I can’t put it right. I can stop there being any more.'],
       'He couldn’t even remember the name of a village.',
       'Go on, then. Tell me what you’re going to do with it. And don’t make it sound nice.',
         ],
@@ -261,7 +270,8 @@ export const ENDING: Record<Ending, EndingSaid> = {
     said: [
       ['you', 'I’ll take the crown, and I’d like you to run the Concord. It’s too much for one person, and I think that’s how he got like that.'],
       ['you', 'Everybody gets a chair, and anybody who starts a war has all the rest of us to answer to.'],
-      'Then you tell everyone about Hollin first. You, out loud. And the license stops taking things off people. And if you ever start sounding like him, I get to throw you out.',
+      'Then you tell everyone what you did first. Hollin, and calling me a liar, and the one you picked. You, out loud.',
+      'And the license stops taking things off people. And if you ever start sounding like him, I get to throw you out.',
       ['you', 'That’s why I’m asking you.'],
       'I haven’t forgiven you. I want you to know that. Give me the pen.',
       ['king', 'What was your village called again? Eskerfell. Thank you. I’ll try and hang on to that one.'],
@@ -314,7 +324,7 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
     { title: 'The advisers', text: path === 'overthrow' ? `${advisers} ${kraneLoom}` : 'All four of them were found out within the week, because Venn had kept copies. Krane and Loom owned up. Vale and Rime said it was a forgery, which it was, but it was theirs.' },
     ...(path === 'uphold'
       ? [
-          { title: 'Hollin', text: 'You told everyone what you did there, from the palace steps. Then you walked up to the Clans and asked them to judge you, and they said you’d build it again with your own hands. You have. Nobody there has said thank you, and you haven’t asked them to.' },
+          { title: 'Hollin', text: 'You told everyone all of it, from the palace steps: the coat, the page you said was forged, and the war you picked. You read out the names. Then you walked up to the Clans and asked them to judge you, and they said you’d build it again with your own hands. You have. Nobody there has said thank you, and you haven’t asked them to.' },
           { title: 'The crown', text: 'Emeric always named the next King of Aurelia himself. This time he wrote down your name. The coronation took four hours, and nobody had warned you about the shoes.' },
           { title: 'The nations', text: 'The Clans have the first chair at the new table, and there’s one for everybody. Drakmoor’s building a wall, because a king with a city full of mages makes them nervous. They send somebody to every meeting, though, and he’s started bringing a cake.' },
         ]

@@ -147,7 +147,7 @@ const TOLD: Record<Element, string> = {
   arcane: 'He’s drinking your mana! Get right away from him, or hit him till he lets go',
 };
 
-export const makeKing = (path: Path, at: { x: number; z: number; r: number; mid: { x: number; z: number } }, again: boolean, toll = 'two hundred'): King => ({
+export const makeKing = (path: Path, at: { x: number; z: number; r: number; mid: { x: number; z: number } }, again: boolean, toll = 'forty'): King => ({
   path, stage: 'hello', t: 0, ...at, turned: true, phase: 1, who: null, rook: null, arbiter: null, move: 'rest', moveT: 0, step: 0, wait: 1, deck: [], side: 1, turnIn: 2,
   discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, shades: [], shadeHp: 0, spent: 0, stray: 3, ease: 1, seen: {},
   clash: null, tries: 0, tapped: false, held: false, tapAt: 0, helped: false, away: false, again, toll, ending: null,
