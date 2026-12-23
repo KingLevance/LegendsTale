@@ -32,22 +32,24 @@ class GlowScene extends THREE.Scene {
   }
 }
 
-/** A material's stand-in for the glow, which is drawn into a texture and so with a shader of its own: with one material
-    for both, three.js works out which shader is wanted at every change over, for each of them, twice a frame. Everything
-    it is, it is by looking to the real one, so whatever changes there changes here. */
+/** A stand-in for a material that's wanted for two kinds of thing at once (on skin that moves and on a hat; on the
+    screen and in the glow). Each kind takes a shader of its own, and with one material for both three.js works out
+    afresh which is wanted at every change over, every frame. Everything it is, it is by looking to the real one, so
+    whatever changes there changes here. */
+export function standIn<M extends THREE.Material>(m: M): M {
+  let own = 0;
+  return Object.create(m, {
+    version: {
+      get: () => m.version + own,
+      set: (v: number) => (own = v - m.version),
+    },
+  }) as M;
+}
+/** Those for the glow, which is drawn into a texture. */
 const twins = new WeakMap<THREE.Material, THREE.Material>();
 function twin(m: THREE.Material): THREE.Material {
   let t = twins.get(m);
-  if (!t) {
-    let own = 0;
-    t = Object.create(m, {
-      version: {
-        get: () => m.version + own,
-        set: (v: number) => (own = v - m.version),
-      },
-    }) as THREE.Material;
-    twins.set(m, t);
-  }
+  if (!t) twins.set(m, (t = standIn(m)));
   return t;
 }
 const lent: THREE.Mesh[] = [];

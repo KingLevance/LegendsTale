@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { shed } from './bones';
 import { Loose } from './loose';
 import { Poser } from './poser';
+import { standIn } from './post';
 import type { Stance } from './stance';
 import { Leg, legLift, rebuild } from './rig';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -624,7 +625,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       mats.set(src, mat);
       if (!/glow/i.test(src.name)) flash.push(mat);
     }
-    m.material = mat;
+    // (A soldier's hat is about to be folded into his body, and stays in the body's own paint.)
+    m.material = kind === 'mage' && !own && !(m as THREE.SkinnedMesh).isSkinnedMesh ? standIn(mat) : mat;
     if ((hat && opts.hat === false) || (cape && opts.cape === false)) m.visible = false;
     m.castShadow = true;
     m.receiveShadow = false;
