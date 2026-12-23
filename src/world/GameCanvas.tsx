@@ -51,7 +51,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
       rendererRef.current = null;
       runtime.setProjector(null, 1);
     };
-  }, []);
+  }, [runtime]);
 
   const onContextCreate = async (gl: ExpoWebGLRenderingContext) => {
     const born = (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
