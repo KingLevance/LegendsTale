@@ -152,6 +152,9 @@ Eight quests, one to a teacher (`src/engine/quests.ts`), each ending with a weap
 
 **The crossed-out kingdom.** There have always been four nations, but one of them used to be called Karrow. Emeric Lorne gave the King of Karrow a sword that wins any fight and only wants feeding. He fed it his enemies, then his own country, and Emeric killed him for his throne. He's buried as the Hollow King of the crypt, and what was left of Karrow is Aurelia. The sword got up: Karrowmaw. Magacia crossed Karrow out of its records. It fits the last panel of the crypt's carvings (the founders handing a sword to every king), whichever of the two you come across first.
 
+## The King’s Stair (built)
+Something to do once it's all over, on either road (`src/engine/climb.ts` for who's there and what it pays, `src/world/climb.ts` for how it goes). Emeric had a tower in the clouds that nobody knew about. There's an echo on every step of it, of somebody he was scared of, and he went up there to practice on them. You go up alone, one step at a time, and pick something to take on with you after each. Who's there: the Pit Champion, the Captain of the Ridge, the Count, the Bramble, the Cold Warden, the Bone Scholar, the King's Keeper (and the Captain), What Ate Karrow, the Two Champions, and last of all you: he was more scared of you than of anybody. Then it's round again, and worse. They're echoes, so it doesn't matter who's already been beaten, or how.
+
 ## Ideas kept for later
 - Battlefields keep their scars.
 - Grudges can turn to trust, which decides who stands with you.

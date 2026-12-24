@@ -1,5 +1,6 @@
 /* The game's data: spells, staffs, robes, ranks, nations, soldiers and contracts. Add new ones here; the rest of the
    game reads from these tables. */
+import { STAIR } from './climb';
 import { HUNTS } from './quests';
 import type { ContractDef, NationDef, NationId, RankDef, School, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind } from './types';
 
@@ -267,7 +268,10 @@ export const KINGS: ContractDef[] = [
     nobody hires you for it, and it pays nothing but the license. */
 export const EXAM = c({ id: 'exam', name: 'The License Exam', description: 'Learn the ropes with Grandmaster Venn, then spar with the other candidate, Perrin Rook.', kind: 'raid', tier: 1, rank: 0, employer: 'aurelia', biome: 'plains', allies: 0, enemies: 0, reserves: 1, difficulty: 1, pay: 0, renown: 0, xp: 0 });
 
-export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries([...CONTRACTS, ...HUNTS, ...CAUSES, ...NIGHTS, ...LANTERNS, ...KINGS, EXAM].map((x) => [x.id, x]));
+/** The King's Stair (see climb.ts): there once it's all over. */
+export const STAIRS = c({ id: STAIR, name: 'The King’s Stair', description: 'The old King had a tower in the clouds that nobody knew about. There’s an echo on every step of it, of somebody he was scared of, and he used to go up there to practice on them. Nobody’s been there since. Go up it alone, and see how far you get.', kind: 'raid', tier: 5, rank: 0, employer: 'aurelia', biome: 'ruins', allies: 0, enemies: 0, reserves: 1, difficulty: 5, pay: 0, renown: 0, xp: 0 });
+
+export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries([...CONTRACTS, ...HUNTS, ...CAUSES, ...NIGHTS, ...LANTERNS, ...KINGS, STAIRS, EXAM].map((x) => [x.id, x]));
 
 /** The Concord's share of every contract, paid on top of the fee by whoever does the hiring. */
 export const TITHE = 0.15;

@@ -143,6 +143,8 @@ export interface Arena {
   contract?: string;
   /** Battle: how much has come down so far, and where, since the ways through were last looked at (see nav.ts). */
   felled?: number;
+  /** How many times everything that had been knocked down has stood up again (the King's Stair: see climb.ts). */
+  rebuilt?: number;
   gaps?: { x: number; z: number; r: number }[];
   obstacles: Obstacle[];
   /** Battle: where each side musters (0 is yours). */
@@ -425,6 +427,8 @@ const LANDS: Record<string, Partial<Land>> = {
   magacia: { base: 1.6, levels: 1, step: 1, roll: 0.2, mounds: 0, hollows: 0, crags: 0, gathered: 0.5 },
   // The Concord's ring: a level court on a low hill outside the city.
   exam: { base: 2.6, levels: 1, step: 1, roll: 0.15, mounds: 0, hollows: 0, crags: 0 },
+  // The King's Stair: nothing to be seen of the ground it's standing on.
+  stair: { base: 0.6, levels: 1, step: 1, roll: 0.1, mounds: 0, hollows: 0, crags: 0, gathered: 0 },
   // The marsh road: low, wet ground, all hummocks and pools.
   bog: { base: 0.8, levels: 2, step: 0.8, span: 110, crisp: 0.3, roll: 0.3, mounds: 6, moundH: 2.6, hollows: 12, hollowD: 2.4, hollowLong: 1.8, wet: true, crags: 2, gathered: 0.8 },
   dunes: { crags: 4 },

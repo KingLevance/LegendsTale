@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { boardTab, type BoardTab, oldHunts, openContracts, storyContracts } from '../engine/board';
+import { type BoonId, BOONS, payFor, REST, STAIR, startFrom, TOP_GOLD } from '../engine/climb';
 import { trackedGoal } from '../engine/goal';
 import { battleStats, contractLock, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
@@ -24,6 +25,7 @@ import { Icon, Signed } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 import { whoAt, type Station } from '../world/arena';
+import type { ClimbView } from '../world/climb';
 import { SPEAKER } from '../world/exam';
 import { type Filter, Filters, passes, TurnMark } from './Filters';
 import { outfitDetail } from './Inventory';
@@ -277,24 +279,27 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
 }
 
 /** One contract on the board. */
-function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef; peace: boolean; onAccept: (c: ContractDef, other?: boolean) => void }) {
+function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef; peace: boolean; onAccept: (c: ContractDef, other?: boolean, from?: number) => void }) {
   const story = storyOf(hero);
   const picked = !story.helped && jobOf(story.choice, story.pick);
   const lock = contractLock(hero, c);
   const wins = hero.completed[c.id] ?? 0;
   const best = hero.grades?.[c.id];
   const night = NIGHT_IDS.includes(c.id);
+  const stair = c.id === STAIR;
+  const top = hero.stair ?? 0;
   const who = c.enemy ? `${NATIONS[c.employer].name} vs ${NATIONS[c.enemy].name}` : `For the ${NATIONS[c.employer].name}`;
   return (
     <Row
       active={c.id === storyGoal(hero)?.contract}
-      icon={c.hunt && !night ? 'hunt' : c.id === LANTERN_ID || c.id === RECORDS ? 'lantern' : c.kind === 'front' ? 'front' : 'raid'}
+      icon={(c.hunt && !night) || stair ? 'hunt' : c.id === LANTERN_ID || c.id === RECORDS ? 'lantern' : c.kind === 'front' ? 'front' : 'raid'}
       name={`${c.name}  ${'★'.repeat(c.tier)}`}
-      detail={night ? nightKind(c.id, storyOf(hero).choice) : c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${c.hunt ? 'Hunt, on your own' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
+      detail={stair ? `One after another, on your own · ${top ? `best: step ${top}` : 'nobody’s tried it yet'}` : night ? nightKind(c.id, storyOf(hero).choice) : c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${c.hunt ? 'Hunt, on your own' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
       description={picked && c.id === picked.id ? picked.means : c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
     >
       {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}
-      {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label={wins && c.hunt ? 'Go again' : 'Accept'} kind="primary" onPress={() => onAccept(c)} />}
+      {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label={stair ? (top >= REST ? 'From step 1' : 'Go up') : wins && c.hunt ? 'Go again' : 'Accept'} kind="primary" onPress={() => onAccept(c)} />}
+      {stair && !lock && top >= REST && <Btn label={`From step ${startFrom(top)}`} kind="primary" onPress={() => onAccept(c, false, startFrom(top))} />}
     </Row>
   );
 }
@@ -877,6 +882,33 @@ export function KingPanel({ path, onChoose }: { path: Path; onChoose: (e: Ending
   );
 }
 
+/** On the King's Stair, between one step and the next: something to take on with you, or home. */
+export function StairPanel({ climb, onPick }: { climb: ClimbView; onPick: (what: BoonId | 'leave') => void }) {
+  const { at, won, offer, have, owed, next } = climb;
+  const kept = (Object.keys(BOONS) as BoonId[]).map((id) => [id, have.filter((h) => h === id).length] as const).filter(([, n]) => n);
+  const pay = payFor(at - won + 1, at);
+  return (
+    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
+      <View style={[styles.slip, { maxWidth: 640, gap: 8 }]}>
+        <Text style={styles.title}>{owed ? `Before you start: ${owed} to pick` : `Step ${at} won`}</Text>
+        <Text style={[styles.muted, { textAlign: 'center' }]}>
+          {owed ? `You’re starting from step ${at}. ` : `So far: ${num(pay.gold)} gold · ${num(pay.renown)} renown · ${num(pay.xp)} XP. You keep it even if you fall. `}Next up: {next}
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
+          {offer.map((id) => (
+            <Pressable key={id} onPress={() => onPick(id)} style={[styles.choice, styles.boon]} accessibilityRole="button" accessibilityLabel={`${BOONS[id].name}. ${BOONS[id].means}`}>
+              <Text style={styles.choiceName}>{BOONS[id].name}</Text>
+              <Text style={styles.choiceMeans}>{BOONS[id].means}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {kept.length > 0 && <Text style={[styles.muted, { textAlign: 'center' }]}>You’ve got: {kept.map(([id, n]) => `${BOONS[id].name}${n > 1 ? ` ×${n}` : ''}`).join(' · ')}</Text>}
+        {!owed && <Btn label="Go home with what you’ve won" onPress={() => onPick('leave')} />}
+      </View>
+    </View>
+  );
+}
+
 /** What became of everyone, a page at a time. */
 function EpiloguePanel({ pages, onDone }: { pages: Clue[]; onDone: () => void }) {
   const [i, setI] = useState(0);
@@ -911,8 +943,9 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
   return (
     <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.slip}>
-        <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.followed ? 'ESKERFELL' : calm ? 'NOBODY SAW YOU' : payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
+        <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.climb ? (payout.climb.to >= payout.climb.from ? `STEP ${payout.climb.to}` : 'BACK DOWN') : payout.followed ? 'ESKERFELL' : calm ? 'NOBODY SAW YOU' : payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
         <Text style={styles.muted}>{c?.name}</Text>
+        {payout.climb && <Text style={[styles.payLine, { color: colors.trim }]}>{payout.climb.topped ? `You beat yourself, at the top! +${num(TOP_GOLD)} gold for that. The stairs go on, if you do.` : payout.newBest ? 'That’s the furthest you’ve ever got!' : `The furthest you’ve got is step ${payout.climb.best}.`}</Text>}
         <View style={payout.clue || payout.revealed || payout.quests || told ? styles.beside : styles.stack}>
           <View style={styles.stack}>
             <ReportCard payout={payout} />
@@ -921,7 +954,7 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
                 <Text style={{ color: colors.gold }}>+{payout.gold} gold</Text> · +{payout.renown} renown · +{payout.xp} XP
               </Text>
               <Text style={styles.muted}>
-                {calm ? 'Nobody fought anybody' : `${payout.kills} ${payout.kills === 1 ? 'foe' : 'foes'} felled`}{payout.victory ? '' : ' · a quarter fee for showing up'}
+                {calm ? 'Nobody fought anybody' : `${payout.kills} ${payout.kills === 1 ? 'foe' : 'foes'} felled`}{payout.climb && payout.report ? ` · ${num(payout.report.dealt)} damage · ${clock(payout.report.time)}` : payout.victory ? '' : ' · a quarter fee for showing up'}
               </Text>
               {payout.tithe ? (
                 <Text style={styles.muted}>
@@ -975,6 +1008,7 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
 
 const styles = StyleSheet.create({
   choice: { width: '100%', backgroundColor: colors.surfaceAlt, borderColor: colors.trim, borderWidth: 1.5, borderRadius: radius.md, paddingVertical: 11, paddingHorizontal: 14, gap: 2 },
+  boon: { flex: 1, width: undefined, minHeight: 88 },
   choiceName: { color: colors.trim, fontSize: 16, fontWeight: '900' },
   choiceMeans: { color: colors.text, fontSize: 13, lineHeight: 18 },
   scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8,6,24,0.62)' },

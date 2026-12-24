@@ -5,6 +5,7 @@ import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
 import { BELL, EMBERS, FOUND, NIGHT_IDS, RECORDS } from './records';
 import { CAUSE, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
+import { payFor, STAIR, STEPS, TOP_GOLD } from './climb';
 import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OPEN_CONTRACTS, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
@@ -147,6 +148,8 @@ export function contractLock(hero: Hero, c: ContractDef): string | null {
   if (NIGHT_IDS.includes(c.id)) return nightNow(hero) === c.id ? null : 'Nobody’s told you about it yet';
   if (c.id === LANTERN_ID) return following(hero) ? null : 'Nobody’s told you about it yet';
   if (isKing(c.id)) return s.summoned && (s.ending || KING[s.choice!] === c.id) ? null : 'Nobody’s told you about it yet';
+  // (Nobody knows it's there till the King's dealt with. Or while you're trying things out.)
+  if (c.id === STAIR) return s.ending || testing(hero) ? null : 'Nobody knows about it yet';
   if (c.hunt) return huntOpen(hero, c.id) ? null : 'Nobody’s told you about it yet';
   if (OPEN_CONTRACTS) return null;
   if (rankOf(hero.renown) < c.rank) return `Requires the rank of ${RANKS[c.rank].name}`;
@@ -218,10 +221,17 @@ export const spoilsOf = (hero: Pick<Hero, 'staffs' | 'outfits'>, tier: number) =
 ];
 
 /** Work out what a finished contract pays. Defeat still pays a little: you showed up. */
-function settle(state: GameState, c: ContractDef, victory: boolean, kills: number, loot: number, report?: BattleReport): { hero: Hero; payout: Payout } {
+function settle(state: GameState, c: ContractDef, victory: boolean, kills: number, loot: number, report?: BattleReport, climb?: { from: number; to: number }): { hero: Hero; payout: Payout } {
   const share = victory ? 1 : 0.25;
+  // (The King's Stair pays for each step you won, however it ended; and once, for getting to the top of it.)
+  const best = state.hero.stair ?? 0;
+  const topped = !!climb && climb.to >= STEPS.length && best < STEPS.length;
+  if (climb) {
+    const all = payFor(climb.from, climb.to);
+    c = { ...c, pay: (all.gold + (topped ? TOP_GOLD : 0)) / share, renown: all.renown / share, xp: all.xp / share };
+  }
   // Repeat work pays less renown: fame comes from new deeds.
-  const repeat = victory && (state.hero.completed[c.id] ?? 0) > 0 ? 0.5 : 1;
+  const repeat = victory && !climb && (state.hero.completed[c.id] ?? 0) > 0 ? 0.5 : 1;
   const gold = Math.round(c.pay * share) + loot;
   const renown = Math.round(c.renown * share * repeat) + kills * c.tier;
   const xp = Math.round(c.xp * share) + kills * 4 * c.tier;
@@ -229,8 +239,8 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
   // (With nobody left to take it, their share's yours.)
   const s = storyOf(state.hero);
   const spared = (!!s.settled && s.choice === 'overthrow') || free(s.ending);
-  const tithe = spared ? 0 : Math.round(c.pay * share * TITHE);
-  let hero: Hero = { ...state.hero, tithed: (state.hero.tithed ?? 0) + tithe, gold: state.hero.gold + gold, renown: state.hero.renown + renown, xp: state.hero.xp + xp, kills: state.hero.kills + kills };
+  const tithe = spared || climb ? 0 : Math.round(c.pay * share * TITHE);
+  let hero: Hero = { ...state.hero, ...(climb && climb.to > best && { stair: climb.to }), tithed: (state.hero.tithed ?? 0) + tithe, gold: state.hero.gold + gold, renown: state.hero.renown + renown, xp: state.hero.xp + xp, kills: state.hero.kills + kills };
   const rankBefore = rankOf(state.hero.renown);
   let levelsGained = 0;
   while (!topLevel(hero) && hero.xp >= xpToNext(hero.level)) {
@@ -266,9 +276,9 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
     }
   }
   const rankAfter = rankOf(hero.renown);
-  const payout: Payout = { contract: c.id, victory, gold, renown, xp, kills, drop, ...(dropId && { dropId }), tithe, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null };
+  const payout: Payout = { contract: c.id, victory, gold, renown, xp, kills, drop, ...(dropId && { dropId }), tithe, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null, ...(climb && { climb: { ...climb, best: Math.max(best, climb.to), ...(topped && { topped }) }, newBest: climb.to > best, report }) };
   // The grade: for how you fought with what you went in with.
-  if (report) {
+  if (report && !climb) {
     const g = gradeOf(c, report, victory, battleStats(state.hero).maxHp);
     const before = state.hero.grades?.[c.id];
     const best = betterGrade(before, g.grade)!;
@@ -428,11 +438,11 @@ function step(state: GameState, action: Action): GameState {
       if (!c) return state;
       const last = action.result.scroll;
       if (last && !hero.spells.includes(last)) state = reduce(state, { type: 'foundScroll', id: last });
-      const { hero: paid, payout } = settle(state, c, action.result.victory, Math.max(0, action.result.kills), Math.max(0, action.result.loot), action.result.report);
+      const { hero: paid, payout } = settle(state, c, action.result.victory, Math.max(0, action.result.kills), Math.max(0, action.result.loot), action.result.report, action.result.climb);
       const told = tell(paid, c.id, action.result.victory, action.result);
       const quests = payout.victory ? questsWon(told.hero, c.id) : { hero: told.hero, moved: [] };
       Object.assign(payout, told.note, last && { scroll: last }, quests.moved.length && { quests: quests.moved });
-      const lines = payout.followed ? ['You followed Speaker Rime to Eskerfell.'] : payout.found === 'searched' ? ['You got into the Concord’s Record House, and out again.'] : [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
+      const lines = payout.followed ? ['You followed Speaker Rime to Eskerfell.'] : payout.found === 'searched' ? ['You got into the Concord’s Record House, and out again.'] : payout.climb ? [`You won ${payout.climb.to - payout.climb.from + 1} ${payout.climb.to === payout.climb.from ? 'step' : 'steps'} of the King’s Stair: +${payout.gold} gold, +${payout.renown} renown.`] : [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
       if (payout.drop) lines.push(payout.dropId && payout.dropId in OUTFITS ? `Got the pattern of a new shape: ${payout.drop}.` : `Found in the spoils: ${payout.drop}.`);
       if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);
       if (payout.caused) lines.push(payout.caused === 'overthrow' ? 'Hollin’s safe. The clans are marching anyway.' : 'Hollin’s burned, and the clans think Aurelia did it.');

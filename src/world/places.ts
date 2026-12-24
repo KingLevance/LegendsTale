@@ -379,6 +379,18 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     L.cover = 45;
     L.kinds = ['tree', 'tree', 'tree', 'rock'];
   },
+  // The King's Stair: one round floor of a tower, up in the clouds, with nothing round it but more of them.
+  stair(p) {
+    const L = p.place;
+    p.flat(0, 0, 21.5, 15).clear(0, 0, 30).field('paved', 0, 0, 19.6, 19.6, 0, true);
+    p.of(0).dyed('#e0b13c').ring(['columnflag', 'column', 'column'], 0, 0, 19.2, 15, 0.033, 1.033);
+    // (A few in the middle of it, to get behind; they don't last.)
+    p.of().ring(['column', 'menhir', 'column', 'column', 'menhir'], 0, 0, 10.5, 5, 0.1, 1.1).ring(['shrinecandles'], 0, 0, 17.4, 5, 0.2, 1.2);
+    p.strew(['stones', 'rubble'], 0, 0, 17, 7, 0.45, -0.2);
+    L.cover = 0;
+    L.kinds = ['rock'];
+    L.life = {};
+  },
   // Magacia: the plaza, its eight schools, and the town going up the hill behind them.
   magacia(p, r) {
     const L = p.place;

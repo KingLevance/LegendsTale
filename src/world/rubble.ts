@@ -19,6 +19,9 @@ const SINK_TIME = 1.15;
 const BARE_TIME = 0.7;
 const SETTLE_TIME = 1.2;
 
+/** ...and how long what's put back takes to stand up again. */
+const RISE_TIME = 1.7;
+
 interface CoverState {
   o: Obstacle;
   hp: number;
@@ -134,11 +137,40 @@ export class Rubble {
     this.scorches.instanceMatrix.needsUpdate = true;
   }
 
+  /** It's all put back (see `rebuild` in sim.ts): what's down stands up again out of the ground, and the pieces of it and
+      the burns are gone. */
+  private rebuild(clock: number) {
+    for (const st of this.states) {
+      if (st.brokeAt < 0 && st.hp === (st.o.hp ?? 0)) continue;
+      if (st.brokeAt >= 0) this.rising.set(st, clock);
+      const charred = st.char > 0;
+      Object.assign(st, { hp: st.o.hp ?? 0, shake: 0, brokeAt: -1, landed: false, gone: false, settled: false, puff: 0, char: 0, lick: 0 });
+      const p = this.cover.wrecks?.get(st.o);
+      if (p) {
+        p.mesh.setMatrixAt(p.index, this.m.makeScale(0, 0, 0));
+        p.mesh.instanceMatrix.needsUpdate = true;
+      }
+      if (charred) for (const q of this.cover.parts.get(st.o) ?? []) q.mesh.setTint?.(q.index, this.color.setScalar(1));
+    }
+    this.chunks.length = 0;
+    this.chunkMesh.count = 0;
+    this.nextChunk = 0;
+    this.scorches.count = 0;
+    this.nextScorch = 0;
+  }
+  private rebuilt = 0;
+  /** What's on its way up again, and since when. */
+  private rising = new Map<CoverState, number>();
+
   /** `wide`: in a special move's cutaway, cover right up to (and round) what the camera looks at steps aside too. */
   update(dt: number, clock: number, near: { x: number; z: number }, shake: (amount: number) => void, eye?: { x: number; z: number }, wide = false) {
     const ex = eye ? near.x - eye.x : 0;
     const ez = eye ? near.z - eye.z : 0;
     const el = Math.hypot(ex, ez) || 1;
+    if ((this.arena.rebuilt ?? 0) !== this.rebuilt) {
+      this.rebuilt = this.arena.rebuilt ?? 0;
+      this.rebuild(clock);
+    }
     for (const st of this.states) {
       const o = st.o;
       if (st.gone) continue;
@@ -172,6 +204,12 @@ export class Rubble {
       if (st.puff > 0) this.sinking(st, dt);
       // (What burst has nothing left to place: placed again, it would stand there whole, as if it had never broken.)
       if (!st.gone && (st.shake > 0 || (st.brokeAt >= 0 && !st.settled) || st.ghost > 0 || was > 0)) this.pose(st, dt, clock);
+      const since = this.rising.get(st);
+      if (since !== undefined) {
+        const k = Math.min(1, (clock - since) / RISE_TIME);
+        this.pose(st, dt, clock, st.o.h * 1.05 * (1 - k) ** 2);
+        if (k >= 1) this.rising.delete(st);
+      }
     }
     this.stepChunks(dt);
   }
@@ -322,7 +360,7 @@ export class Rubble {
   }
 
   /** Where each piece of an obstacle is now: shuddering, falling, or lying where it fell. */
-  private pose(st: CoverState, dt: number, clock: number) {
+  private pose(st: CoverState, dt: number, clock: number, sunk = 0) {
     const o = st.o;
     const parts = this.cover.parts.get(o);
     if (!parts) return;
@@ -333,7 +371,7 @@ export class Rubble {
     const dz = Math.cos(dir);
     let angle = 0;
     let bare = 0;
-    let down = 0;
+    let down = sunk;
     if (st.brokeAt >= 0 && o.kind === 'building') {
       // Straight down, faster and faster, lurching a little to one side; what's left of it comes up out of the dust.
       const t = Math.min(1, (clock - st.brokeAt) / SINK_TIME);

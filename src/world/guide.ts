@@ -39,7 +39,8 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
   const b = sim.battle;
   // (Not in the exam, where you're told; nor after Speaker Rime, where finding her's the point; nor with the King, who's
   // in front of you.)
-  if (!b || b.result || b.exam || b.stalk || b.king) return null;
+  // (Nor on the King's Stair, where there's only the one of them.)
+  if (!b || b.result || b.exam || b.stalk || b.king || b.climb) return null;
   // (Your blood's being read, where the arrow would be.)
   if (sim.acts?.some((a) => a.id === 'blooddraw')) return null;
   const to = (o: { x: number; z: number }, near: number, say: string): Way => ({ x: o.x, z: o.z, say, near });

@@ -258,6 +258,8 @@ export interface Hero {
   /** How far they've got with changing shape: 1 with one to try out, 2 once it's been tried, 3 when Bim's done (see
       forms.ts). */
   shaping?: 1 | 2 | 3;
+  /** The most steps of the King's Stair they've ever won (see climb.ts). */
+  stair?: number;
   /** They've been shown round Lantern House (see lodge.ts). */
   housed?: boolean;
   /** ...and they've been in Venn's room there, and been surprised at it. */
@@ -317,6 +319,8 @@ export interface ContractResult {
   ending?: Ending;
   /** A scroll that turned up: read in the fighting, or still lying there when it was won. */
   scroll?: SpellId;
+  /** The King's Stair: the step you started from, and the last one you won. */
+  climb?: { from: number; to: number };
 }
 
 /** How a contract was fought: the harm you did (and the most in one blow), the harm you took, how often you fell, and
@@ -374,6 +378,8 @@ export interface Payout {
   score?: number;
   perMinute?: number;
   newBest?: boolean;
+  /** The King's Stair: the step started from, the last one won, and whether you'd ever been to the top of it before. */
+  climb?: { from: number; to: number; best: number; topped?: boolean };
 }
 
 export interface GameState {

@@ -1,6 +1,6 @@
 /* The Guild Board, sorted: the story's own work, the side quests, and the contracts anybody can take. Each contract is
    under one of them and no other, so nobody sets out on the wrong sort of thing by mistake. */
-import { CAUSES, CONTRACT_BY_ID, CONTRACTS, HUNTS, KINGS, LANTERNS } from './content';
+import { CAUSES, CONTRACT_BY_ID, CONTRACTS, HUNTS, KINGS, LANTERNS, STAIRS } from './content';
 import { contractLock } from './game';
 import { trackedGoal } from './goal';
 import { nextStep, underWay } from './quests';
@@ -19,7 +19,8 @@ export function storyContracts(hero: Hero): ContractDef[] {
 /** Anybody's. */
 export function openContracts(hero: Hero): ContractDef[] {
   const story = storyContracts(hero);
-  return CONTRACTS.filter((c) => !story.includes(c));
+  // (The King's Stair first, once there is one.)
+  return [...(contractLock(hero, STAIRS) ? [] : [STAIRS]), ...CONTRACTS.filter((c) => !story.includes(c))];
 }
 /** Hunts done with, for another go. (One that's still wanted is on its quest.) */
 export const oldHunts = (hero: Hero): ContractDef[] =>

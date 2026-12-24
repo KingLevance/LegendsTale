@@ -2,6 +2,7 @@
    tested. In Magacia (the hub) there is no battle, only walking and talking; on a contract, `battle` holds the fight.
    Each step returns events for the runtime to act on (a station talked to, a contract finished). */
 import { rolledFar, ROLL_FAR, ROLL_TIME } from './roll';
+import { STAIR, stepAt } from '../engine/climb';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, NATIONS, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { BattleStats } from '../engine/game';
 import { isKing, KING } from '../engine/after';
@@ -16,7 +17,7 @@ import { makeTombs } from './tombs';
 import { makeCause, stepCause, type Cause, type CauseKit } from './cause';
 import { floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
-import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
+import type { BattleReport, ContractDef, ContractResult, Element, HuntDef, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
 import { BED, Arena, crater, keepInHub, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
 import { GROW } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
@@ -24,6 +25,7 @@ import { command, Order, station } from './command';
 import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, SPEAKER, stepExam, warn } from './exam';
 import { makeArb, stepArb, strikeArb } from './arbiter';
 import { dashless, floorOfKing, KING_LIVES, makeKing, stepKing, strikeKing, type King, type KingKit } from './king';
+import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, STAIR_R, stepClimb, wonSteps } from './climb';
 import { LAIR_NEAR, makeHunt, say, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
 import { floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
 import { lastStand, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
@@ -398,7 +400,9 @@ export interface Unit {
   going?: { x: number; z: number; near: number };
   torch?: boolean;
   /** Somebody in particular, who isn't dressed as the rest are. */
-  look?: 'rime' | 'friend' | 'faded' | 'kid' | 'husk' | 'blank' | 'venn';
+  look?: 'rime' | 'friend' | 'faded' | 'kid' | 'husk' | 'blank' | 'venn' | 'you';
+  /** A figure that isn't what its kind usually has (on the King's Stair, where there's somebody new on every step). */
+  figure?: Pick<HuntDef, 'model' | 'as'>;
   /** Only a statue, so far (see tombs.ts); and made of stone, up and about or not. */
   statue?: boolean;
   stone?: boolean;
@@ -630,6 +634,8 @@ export interface Battle {
   night?: Night;
   /** What this contract's out to put down, if it's one of its own (see hunt.ts). */
   hunt?: Hunt;
+  /** The King's Stair (see climb.ts). */
+  climb?: Climb;
   /** A scroll one of their champions is carrying: the spell on it, and what's become of it. It falls when you fell one. */
   scroll?: { id: SpellId; is: 'held' | 'lying' | 'read'; at: number };
 }
@@ -1115,6 +1121,63 @@ function onTheirFeet(sim: Sim) {
     Object.assign(u, { state: 'move', hp: u.maxHp, x: s.x, z: s.z });
   }
 }
+/** Whoever's on this step of the King's Stair is on it. */
+function arriveStep(sim: Sim, b: Battle, n: number, x: number, z: number, own: BattleStats) {
+  const def = stepAt(n);
+  const hard = hardAt(n, own);
+  b.hunt = { ...makeHunt({ ...b.contract, hunt: def }, { x, z }), wait: 2.6, harm: hard.harm, quick: hard.quick };
+  const up = (o: Pick<HuntDef, 'name' | 'model' | 'as' | 'scale'>, x: number, z: number, share: number, you = false) => {
+    const u = spawnUnit(sim, 1, 'boss', x, z, 1);
+    Object.assign(u, { def: { ...u.def, name: o.name, scale: o.scale }, summoned: true, yaw: Math.atan2(sim.player.x - u.x, sim.player.z - u.z), stun: 1.6, damage: hard.blow * share });
+    u.hp = u.maxHp = Math.round(hard.hp * share);
+    if (you) u.look = 'you';
+    else u.figure = { model: o.model, as: o.as };
+    startAct(sim, 'hunt.arrive', def.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
+    return u;
+  };
+  const u = (b.hunt.who = up(def, x, z, 1, def.you));
+  setLock(sim, u.uid);
+  if (def.with) up(def.with, x + 6, z + 2, 0.45);
+  say(b.hunt, def.hello);
+}
+/** What going up it asks of the world (see climb.ts). */
+function climbKit(sim: Sim, b: Battle, own: BattleStats, stats: BattleStats): ClimbKit {
+  const p = sim.player;
+  return {
+    come: (n, x, z) => arriveStep(sim, b, n, x, z, own),
+    clear: () => b.hunt?.who?.state === 'dead' && !b.hunt.line && !b.hunt.queue.length,
+    gone() {
+      sim.units = [];
+      sim.projectiles = [];
+      sim.lock = null;
+      b.hunt = undefined;
+    },
+    act: (id) => void startAct(sim, id, 'light', { x: 0, y: sim.arena.heightAt(0, 0), z: 0, pow: 0 }),
+    mend: () => rebuild(sim),
+    heal(share) {
+      p.hp = Math.min(stats.maxHp, p.hp + stats.maxHp * share);
+      p.mana = stats.maxMana;
+    },
+    life: () => void p.lives++,
+    feed: (line) => feed(b, line),
+  };
+}
+/** Everything that's been knocked down stands up again, and the ground fills in. */
+function rebuild(sim: Sim) {
+  const { arena } = sim;
+  for (const o of arena.obstacles) {
+    if (!o.broken) continue;
+    Object.assign(o, { broken: false, hp: o.maxHp, blown: false, fire: undefined });
+    (arena.gaps ??= []).push({ x: o.x, z: o.z, r: o.r });
+  }
+  for (const o of arena.obstacles) if (o.maxHp !== undefined) o.hp = o.maxHp;
+  arena.felled = (arena.felled ?? 0) + 1;
+  arena.rebuilt = (arena.rebuilt ?? 0) + 1;
+  sim.doom = [];
+  sim.blaze = [];
+  sim.mendAt = sim.time;
+}
+
 /** What's being hunted turns up. */
 function arrive(sim: Sim, h: Hunt, b: Battle, x: number, z: number) {
   const { def } = h;
@@ -1139,7 +1202,7 @@ function huntOver(sim: Sim, h: Hunt, u: Unit) {
 }
 
 /** A battlefield with both sides mustered for the given contract. */
-export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null, scroll: SpellId | null = null): Sim {
+export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null, scroll: SpellId | null = null, from = 1): Sim {
   const contract = CONTRACT_BY_ID[contractId];
   const arena = makeBattlefield(contract, seed);
   const front = contract.kind === 'front';
@@ -1197,6 +1260,15 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     const [x, z] = contract.hunt.at;
     battle.hunt = makeHunt(contract, freeSpot(arena, x * GROW * (arena.place?.mirrored ? -1 : 1), z * GROW, 2));
     battle.feed = []; // (what you're to do is at the top of the screen: see huntLabel)
+  }
+  if (contractId === STAIR) {
+    battle.climb = makeClimb(from);
+    battle.feed = [];
+    sim.units = [];
+    arena.ring = STAIR_R;
+    Object.assign(sim.player, freeSpot(arena, 0, 12, PLAYER_RADIUS));
+    sim.player.y = arena.heightAt(sim.player.x, sim.player.z);
+    return sim;
   }
   if (scroll) battle.scroll = { id: scroll, is: 'held', at: 0 };
   return sim;
@@ -2058,7 +2130,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   if (b.contract.kind === 'front') b.tickets[u.team] = Math.max(0, b.tickets[u.team] - (fromPlayer && u.team === 1 ? HERO_KILL : 1));
   if (fromPlayer && u.team === 1) {
     b.kills++;
-    if (u.def.kind === 'boss' || u.def.kind === 'brute') feed(b, `You felled a ${u.def.name}!`);
+    if (u.def.kind === 'boss' || u.def.kind === 'brute') feed(b, `You felled ${b.climb && u.def.kind === 'boss' ? u.def.name : `a ${u.def.name}`}!`);
     if (b.scroll?.is === 'held' && SCROLL_BEARERS.has(u.def.kind)) {
       const s = freeSpot(sim.arena, u.x, u.z, 0.5);
       b.scroll.is = 'lying';
@@ -2492,7 +2564,7 @@ function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, 
 }
 
 /** Knock a piece of cover about; enough and it breaks (falling away from the blow), and no longer blocks anything. */
-function damageObstacle(sim: Sim, o: Obstacle, amount: number, fromX: number, fromZ: number, mine = true, element?: string) {
+export function damageObstacle(sim: Sim, o: Obstacle, amount: number, fromX: number, fromZ: number, mine = true, element?: string) {
   // (Any part of a long thing is all of it; and one blow that catches several parts of it is still one blow.)
   if (o.of || o.parts) {
     o = o.of ?? o;
@@ -2714,7 +2786,7 @@ function bombard(sim: Sim, e: Engine, hard: number) {
 const YARD_REST = 5;
 const YARD_MEND = 1.6;
 function mendYard(sim: Sim) {
-  const y = sim.arena.yard;
+  const y = sim.arena.yard ?? (sim.battle?.climb && { x: 0, z: 0, r: STAIR_R + 3 });
   const grid = sim.arena.grid;
   if (!y || !grid?.h0 || sim.mendAt === undefined || sim.time < sim.mendAt) return;
   // (A bit at a time, ten times a second.)
@@ -4046,7 +4118,14 @@ function land(sim: Sim, stats: BattleStats, back = false) {
 /** Somewhere to drop back in: by one of your side, wherever they are on the field, not into the middle of a crowd of foes,
     and well away from where you fell and from where the portal has opened before. */
 const DROP_TRIES = 28;
-function returnSpot(sim: Sim): { x: number; z: number } {
+function returnSpot(sim: Sim) {
+  if (!sim.battle?.climb) return anySpot(sim);
+  // (On the King's Stair: across it from whoever's on it.)
+  const who = sim.battle.hunt?.who;
+  const a = who ? Math.atan2(-who.x, -who.z) + (sim.random() - 0.5) : 0;
+  return { x: Math.sin(a) * 13, z: Math.cos(a) * 13 };
+}
+function anySpot(sim: Sim): { x: number; z: number } {
   const { arena } = sim;
   // (Surrounded, there's only the one place to come back to.)
   const ring = ringOf(sim);
@@ -4166,13 +4245,15 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
   const p = sim.player;
   p.travel = { kind: 'away', t: 0, amount: 0, x0: p.x, z0: p.z };
   const idle = makeInput();
-  for (let t = 0; t < HEAD_START_MAX; t += 1 / 30) {
+  // (There's nobody on the King's Stair till you are.)
+  const stair = sim.battle?.climb && { x: 0, z: 12 };
+  for (let t = 0; t < HEAD_START_MAX && !stair; t += 1 / 30) {
     step(sim, idle, stats, loadout, 1 / 30);
     if (t >= HEAD_START && Math.round(t * 30) % 15 === 0 && clash(sim) >= CLASH) break;
   }
   sim.effects = [];
   const day2 = sim.battle?.siege?.day === 2 ? sim.battle.siege : undefined;
-  const hot = sim.battle?.cause ?? sim.battle?.night ?? day2 ?? hotSpot(sim);
+  const hot = stair ?? sim.battle?.cause ?? sim.battle?.night ?? day2 ?? hotSpot(sim);
   const at = freeSpot(sim.arena, hot.x, hot.z, PLAYER_RADIUS);
   const ground = sim.arena.heightAt(at.x, at.z);
   Object.assign(p, { x: at.x, z: at.z, y: ground + DROP_HEIGHT, vy: 0, onGround: false, yaw: Math.PI });
@@ -5144,13 +5225,14 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   const h = b.hunt;
   if (h && h.who === u) {
     const busy = stepHunt(sim, h, u, dt, {
-      hurt: (share, by) => damagePlayer(sim, stats.maxHp * share + stats.ward, stats, by, by),
+      hurt: (share, by) => damagePlayer(sim, (b.climb?.worn?.own ?? stats).maxHp * share * (h.harm ?? 1) + stats.ward, stats, by, by),
       act: (id, o) => void startAct(sim, id, h.def.element, o),
       hold(sec) {
         if (p.safe <= 0 && !p.travel) p.bound = sec;
       },
       guard(x, z, name) {
         const g = spawnUnit(sim, 1, 'brute', x, z, b.contract.difficulty * 0.55);
+        if (b.climb) Object.assign(g, { hp: Math.round(h.who!.maxHp * 0.045), maxHp: Math.round(h.who!.maxHp * 0.045), damage: h.who!.damage * 0.5 });
         setLock(sim, g.uid); // (they're who to fight now)
         g.def = { ...g.def, name };
         startAct(sim, 'hunt.mark', h.def.element, { x: g.x, y: g.y, z: g.z, pow: 0 });
@@ -5750,7 +5832,7 @@ function giveOrders(sim: Sim, b: Battle) {
   }
 }
 
-function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
+function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
   const p = sim.player;
   if (b.exam) {
     b.report.time += dt;
@@ -5766,7 +5848,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
     talkHunt(b.hunt, dt);
     // It's where it is: go there, and it comes out.
     const { who, lair } = b.hunt;
-    if (!who && !b.night && !b.result && !p.travel && p.down <= 0 && Math.hypot(p.x - lair.x, p.z - lair.z) < LAIR_NEAR) {
+    if (!who && !b.night && !b.climb && !b.result && !p.travel && p.down <= 0 && Math.hypot(p.x - lair.x, p.z - lair.z) < LAIR_NEAR) {
       b.wave = b.waves;
       onTheirFeet(sim);
       spawnWave(sim, b);
@@ -5831,6 +5913,10 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
   } else if (b.siege?.turned || b.siege?.day === 2) {
     if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat';
     else if (b.siege.stage === 'done') b.result = 'victory';
+  } else if (b.climb) {
+    const c = b.climb;
+    if (c.quit || (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up')) b.result = 'defeat';
+    else if (!p.travel && !(p.down > 0) && stepClimb(c, p, dt, sim.random, climbKit(sim, b, own, stats))) b.result = 'victory';
   } else if (b.contract.kind === 'front') {
     // Banners swing towards whichever side has more bodies standing by them.
     let held0 = 0;
@@ -5903,10 +5989,13 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
   if (!b.result) return events;
   const calm = b.stalk || night?.kind === 'records';
   if (!calm) feed(b, b.result === 'victory' ? 'Victory!' : 'Defeat.');
-  return [...events, { type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, ...(!calm && { report: { ...b.report } }), rival: b.rival?.outcome, papers: b.siege?.read, ending: b.king?.ending ?? undefined, scroll: b.scroll && (b.scroll.is === 'read' || (b.scroll.is === 'lying' && b.result === 'victory')) ? b.scroll.id : undefined } }];
+  return [...events, { type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, ...(!calm && { report: { ...b.report } }), ...(b.climb && { climb: { from: b.climb.from, to: wonSteps(b.climb) } }), rival: b.rival?.outcome, papers: b.siege?.read, ending: b.king?.ending ?? undefined, scroll: b.scroll && (b.scroll.is === 'read' || (b.scroll.is === 'lying' && b.result === 'victory')) ? b.scroll.id : undefined } }];
 }
 
 export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
+  const own = stats;
+  // (On the King's Stair there's what you've been given, too.)
+  if (sim.battle?.climb) stats = boosted(sim.battle.climb, stats);
   sim.worn = stats;
   flushPops(sim, dt);
   if (sim.cut) return stepCut(sim, input, stats, dt);
@@ -5916,6 +6005,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   if ((reading?.stage === 'reading' && !reading.read) || sim.battle?.night?.page) return [];
   // (Nor till you've said what's to become of him.)
   if (sim.battle?.king?.stage === 'choose' && !sim.battle.king.ending) return [];
+  if (sim.battle?.climb?.stage === 'choose' && !sim.battle.climb.picked) return [];
   // The last of the Sundering, or of the King: all there is to do is push.
   const sunder = sim.battle?.sunder ?? sim.battle?.king;
   if (sunder?.stage === 'clash') {
@@ -6049,7 +6139,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   }
   sim.pickups = sim.pickups.filter((k) => k.life > 0);
 
-  if (b && !over) events.push(...stepBattle(sim, b, stats, loadout, dt));
+  if (b && !over) events.push(...stepBattle(sim, b, stats, own, loadout, dt));
 
   // --- Magacia: who's close enough to talk to?
   if (sim.arena.kind === 'hub') {

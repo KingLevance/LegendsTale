@@ -6,6 +6,7 @@ import { soundCost } from '../audio/sound';
 import { mark, marksBetween } from '../ui/marks';
 import { colors } from '../ui/theme';
 import { CHARACTER_MODELS, rosterModels } from './characters';
+import { STAIR_MODELS } from './climb';
 import { modelNow, preloadModels, SUMMONED } from './models';
 import { createRenderer } from './renderer';
 import { perfOn, type WorldRuntime } from './runtime';
@@ -72,7 +73,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     };
     const quiet = c ? 'Mustering the armies…' : runtime.sim.arena.tower ? 'Climbing the stairs…' : runtime.sim.arena.school ? 'Finding a seat…' : 'Waking the townsfolk…';
     onLoad?.(0.05, quiet);
-    const models = preloadModels(['places', ...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.like ?? c?.id), ...(c?.hunt ? [c.hunt.model] : []), ...heroModels(runtime.look ?? look), ...[...runtime.loadout.spells, specialFor(runtime.loadout)].flatMap((id) => (id && SUMMONED[id]) || [])], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
+    const models = preloadModels(['places', ...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.like ?? c?.id), ...(c?.hunt ? [c.hunt.model] : []), ...(runtime.sim.battle?.climb ? STAIR_MODELS : []), ...heroModels(runtime.look ?? look), ...[...runtime.loadout.spells, specialFor(runtime.loadout)].flatMap((id) => (id && SUMMONED[id]) || [])], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
     await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);
     // (The great summons' models: only waited for by whoever carries the spell, or the weapon whose special move it is.)
     void models.then(() => preloadModels(['mAnimals', 'paladin', ...Object.values(SUMMONED).flat()], undefined, true));

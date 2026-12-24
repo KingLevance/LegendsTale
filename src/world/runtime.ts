@@ -1,5 +1,6 @@
 /* Glue between the real-time world and the game rules: each frame it steps the simulation with the hero's current
    stats and loadout, and turns what happened into reducer actions or callbacks for the screen. */
+import type { BoonId } from '../engine/climb';
 import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
 import { battleStats, BattleStats, rankOf, scrollFor } from '../engine/game';
 import { nightLabel } from './night';
@@ -30,6 +31,7 @@ import { hurryRival, rivalView, type RivalView } from './rival';
 import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
+import { type ClimbView, climbLabel, climbView } from './climb';
 import { huntLabel, huntTalk, huntView } from './hunt';
 import { aimTarget, dashesLeft, depart, deploy, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
 
@@ -37,7 +39,7 @@ import { aimTarget, dashesLeft, depart, deploy, inYard, lieDown, lockedUnit, mak
 /** What's marked, on the way to your desk, or Perrin's door, or Mrs. Tansy: Lantern House itself, and then whatever's in it. */
 const indoorsAt = (who?: string): Record<string, 'step'> => (who === 'tansy' ? { lodge: 'step', tansy: 'step' } : who === 'desk' ? { lodge: 'step', mine: 'step', desk: 'step' } : who === 'door' ? { lodge: 'step', door: 'step' } : who === 'study' ? { lodge: 'step', study: 'step', host: 'step' } : {});
 
-export type Mode = { kind: 'hub'; from?: Element | 'tower' | 'lodge' } | { kind: 'lodge'; from?: 'room' | 'study' } | { kind: 'room' } | { kind: 'study' } | { kind: 'school'; school: Element } | { kind: 'tower' } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean };
+export type Mode = { kind: 'hub'; from?: Element | 'tower' | 'lodge' } | { kind: 'lodge'; from?: 'room' | 'study' } | { kind: 'room' } | { kind: 'study' } | { kind: 'school'; school: Element } | { kind: 'tower' } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean; from?: number };
 
 /** What the HUD shows, read a few times a second. */
 /** Whether the frame-rate readout is showing: tap the health panel in battle to bring it up or put it away. */
@@ -134,6 +136,8 @@ export interface HudSnapshot {
   scales: { lean: number; left: number } | null;
   /** The King's beaten, and what happens next is up to you. */
   choosing: Path | null;
+  /** The King's Stair: what there is to pick from, between one step and the next. */
+  climb: ClimbView | null;
   /** It's gone dark, for a moment (see stalk.ts). */
   dark: boolean;
   /** There may be an arrow here to put away; and what it says under it, while it's shown. */
@@ -251,7 +255,7 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew()) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed));
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew()) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from);
     if (testing(state.hero)) this.sim.lots = 0;
     this.turnUp();
     // Out of a school's door, looking across the plaza.
@@ -526,6 +530,18 @@ export class WorldRuntime {
   }
 
   /** What's to become of him, or of the seat. */
+  /** The King's Stair: down again, now, with whatever you've won. */
+  comeDown() {
+    const b = this.sim.battle;
+    if (b?.climb && !b.result) b.climb.quit = true;
+  }
+
+  /** The King's Stair: that one; or enough, and home with what you've won. */
+  pick(what: BoonId | 'leave') {
+    const c = this.sim.battle?.climb;
+    if (c?.stage === 'choose') c.picked ??= what;
+  }
+
   decide(ending: Ending) {
     const k = this.sim.battle?.king;
     if (k?.stage === 'choose') k.ending ??= ending;
@@ -658,6 +674,7 @@ export class WorldRuntime {
   }
 
   hud(): HudSnapshot {
+    const stats = (this.sim.battle?.climb && this.sim.worn) || this.stats;
     const foes = () => this.sim.units.reduce((n, u) => n + (u.team === 1 && !u.rook && u.state !== 'dead' ? 1 : 0), 0);
     const { player: p, battle: b } = this.sim;
     // (In steps, so the display is only redrawn when something on it has changed.)
@@ -667,7 +684,7 @@ export class WorldRuntime {
     const beaten = !!b?.king && ['kneel', 'rest', 'choose', 'after'].includes(b.king.stage);
     return {
       hp: Math.ceil(p.hp),
-      maxHp: this.stats.maxHp,
+      maxHp: stats.maxHp,
       mana: Math.floor(p.mana),
       maxMana: this.stats.maxMana,
       resonance: this.stats.resonance,
@@ -681,8 +698,8 @@ export class WorldRuntime {
       wheel: this.ring().length,
       peek: this.peek(),
       turn: this.turn,
-      blinkCd: steps(Math.max(0, Math.min(1, p.blinkCd / this.stats.dashBack - this.stats.dashes + 1))),
-      dashes: [Math.max(0, dashesLeft(p.blinkCd, this.stats)), this.stats.dashes],
+      blinkCd: steps(Math.max(0, Math.min(1, p.blinkCd / stats.dashBack - stats.dashes + 1))),
+      dashes: [Math.max(0, dashesLeft(p.blinkCd, stats)), stats.dashes],
       perf: perfShown ? `${this.perf.fps} fps · battle ${this.perf.sim.toFixed(1)} · scene ${this.perf.scene.toFixed(1)} · draw ${this.perf.draw.toFixed(1)} · gpu ${this.perf.gpu.toFixed(1)} ms · detail ${4 - this.perf.quality}/4${this.perf.stalls ? `\nstalls ${this.perf.stalls}` : ''}` : null,
       down: p.down,
       lives: p.lives,
@@ -710,20 +727,21 @@ export class WorldRuntime {
       exam: b?.exam ? examView(b.exam) : null,
       scroll: b?.scroll?.is === 'read' && this.sim.time - b.scroll.at < 5 ? b.scroll.id : null,
       rival: b?.night && b.hunt?.who && !b.result ? huntTalk(b.rival!, huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element])!) : b?.rival && !b.result ? (b.king ? rivalView(b.rival, kingFights(b.king) ? b.king.who : null, b.king.mind ? 'husk' : 'king') : rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null)) : b?.hunt ? huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element]) : null,
-      siege: ((s) => (b?.night ? { label: nightLabel(b.night), reading: b.night.page } : b?.king ? { label: kingLabel(b.king), reading: null } : b?.cause ? { label: causeLabel(b.cause), reading: null } : b?.stalk ? { label: stalkLabel(b.stalk), reading: null } : b?.hunt ? { label: huntLabel(b.hunt, foes()), reading: null } : s?.turned || (s && !b?.result) ? { label: siegeLabel(s, foes()), reading: s.stage === 'reading' && !s.read ? 'gate' : null } : b?.sunder ? { label: sunderLabel(b.sunder, foes()), reading: null } : null))(b?.siege),
+      siege: ((s) => (b?.climb ? { label: climbLabel(b.climb), reading: null } : b?.night ? { label: nightLabel(b.night), reading: b.night.page } : b?.king ? { label: kingLabel(b.king), reading: null } : b?.cause ? { label: causeLabel(b.cause), reading: null } : b?.stalk ? { label: stalkLabel(b.stalk), reading: null } : b?.hunt ? { label: huntLabel(b.hunt, foes()), reading: null } : s?.turned || (s && !b?.result) ? { label: siegeLabel(s, foes()), reading: s.stage === 'reading' && !s.read ? 'gate' : null } : b?.sunder ? { label: sunderLabel(b.sunder, foes()), reading: null } : null))(b?.siege),
       clash: ((c) => (c && c.won === null ? Math.round(c.k * 50) / 50 : null))(b?.sunder?.clash ?? b?.king?.clash),
       // (It goes by slower and slower, till it stops.)
       lot: ((l) => (l ? { up: l.up, type: l.up ? l.type : passing(l.t / LOT) } : null))(b?.king?.lot),
       drawn: drawnNow(this.sim),
       scales: p.scales ? { lean: Math.round(lean(p.scales) * 40) / 40, left: Math.max(0, Math.ceil(WEIGHING - p.scales.t)) } : null,
       dark: !!b?.stalk?.dark || !!b?.night?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
-      guides: !b?.stalk && !b?.king,
+      guides: !b?.stalk && !b?.king && !b?.climb,
       way: ((w) => (w && Math.hypot(w.x - p.x, w.z - p.z) > w.near + 0.75 ? w.say : null))(this.way()),
       mood: moodOf(b),
       sneaking: !!b?.stalk || b?.night?.kind === 'records' || b?.king?.stage === 'mind' || beaten,
       noDash: !!b && dashless(b),
       unarmed: !!b?.stalk || b?.night?.kind === 'records' || (b?.king?.stage === 'mind' && !b.king.mind!.armed) || beaten,
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,
+      climb: b?.climb && !b.result ? climbView(b.climb) : null,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,
       cut: ((c) => (c ? { key: c.key, name: c.name, note: c.note, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };

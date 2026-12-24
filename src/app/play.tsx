@@ -7,13 +7,14 @@ import { loadSoundSettings, playSfx, preloadSfx, readyVoices, setMusic } from '.
 import { voicesOf } from '../audio/voices';
 import { BattleHud, ExamHud, HubHud, MyDraw, Weighed } from '../components/Hud';
 import { MoveBanner } from '../components/MoveBanner';
-import { AfterPanel, KingPanel, LicensePanel, NotebookPanel, PapersPanel, PayoutPanel, RookPanel, SkipPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
+import { AfterPanel, KingPanel, LicensePanel, NotebookPanel, PapersPanel, PayoutPanel, RookPanel, SkipPanel, StairPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
 import { LodgePanel } from '../components/LodgePanel';
 import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Inventory, Trial } from '../components/Inventory';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, STAFFS } from '../engine/content';
 import { isKing, KING } from '../engine/after';
+import { STAIR } from '../engine/climb';
 import { BELL, EMBERS, NIGHT_IDS, RECORDS } from '../engine/records';
 import { CAUSE, LANTERN_ID, letterFor, storyOf, SUNDERING, towerOpen, vennWaiting } from '../engine/story';
 import { MAGIC } from '../engine/schools';
@@ -177,9 +178,9 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     setTimeout(() => setHeld((h) => (h === id ? null : h)), wait);
     Animated.timing(veil, { toValue: 0, duration: 450, delay: wait, useNativeDriver: NATIVE }).start(({ finished }) => finished && setCover(null));
   };
-  const accept = (c: ContractDef, other = false) => {
+  const accept = (c: ContractDef, other = false, from?: number) => {
     // (A battle of its own every time, even one you walked out of and took again.)
-    const next: Mode = { kind: 'battle', contract: c.id, seed: (state.seed + state.outings * 7919 + c.tier * 101 + Math.floor(Math.random() * 1e6)) % 2147483647, other };
+    const next: Mode = { kind: 'battle', contract: c.id, seed: (state.seed + state.outings * 7919 + c.tier * 101 + Math.floor(Math.random() * 1e6)) % 2147483647, other, from };
     setPanel(null);
     // Into the guild's portal (it pulls you in), then out of one over the fight.
     const pulled = runtime.depart(() => {
@@ -333,7 +334,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {hud.scales && !hud.cut ? <Weighed scales={hud.scales} /> : null}
       {hud.cut && hud.drawn ? <MyDraw lot={hud.drawn} /> : null}
       <PadLayer flat on={!hud.cut}>
-      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => go({ kind: 'hub' })} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && !telling && <HubHud borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
+      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => (contract.id === STAIR ? runtime.comeDown() : go({ kind: 'hub' }))} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && !telling && <HubHud borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
       </PadLayer>
       <PadLayer>
       {wardrobe && (
@@ -359,6 +360,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
       {hud.siege?.reading && !hud.over && <PapersPanel key={hud.siege.reading} which={hud.siege.reading} hero={state.hero} onDone={() => runtime.putAway()} />}
       {hud.choosing && !hud.over && <KingPanel path={hud.choosing} onChoose={(e) => runtime.decide(e)} />}
+      {hud.climb && !hud.over && !hud.cut && <StairPanel key={`${hud.climb.at}${hud.climb.owed}`} climb={hud.climb} onPick={(what) => runtime.pick(what)} />}
       {payout && !telling && <PayoutPanel hero={state.hero} payout={payout} onDone={home} onAfter={afterwards} />}
       {payout?.ended && telling && held === null && <AfterPanel hero={state.hero} ending={payout.ended} onDone={told} />}
       {padHelp && <PadHelp onClose={() => setPadHelp(false)} />}

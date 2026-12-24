@@ -36,6 +36,8 @@ import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, Hub
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
 import { CAMERA_DISTANCE } from './input';
 import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel, twistOf } from './characters';
+import { stepAt } from '../engine/climb';
+import { RISE } from './climb';
 import { Crowd, POSE, sideOf, stockOf } from './crowd';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
@@ -158,7 +160,7 @@ const MAX_PICKUPS = 40;
 const NEUTRAL = new THREE.Color('#f2f2f2');
 
 /** Which shelf a figure is put away on: its kind and side (and one of its own for a knight of light). */
-const shelfOf = (u: Unit) => (u.look ? `${u.look}:${u.def.scale}:${u.look in MANY ? u.who! % MANY[u.look as 'kid'].length : ''}` : `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.warden ? ':warden' : u.rook?.king ? `:${u.rook.king === 'lorne' ? 'lorne' : 'king'}` : u.rook?.arb ? ':arbiter' : u.rook ? ':rook' : ''}`);
+const shelfOf = (u: Unit) => (u.figure ? `${u.figure.model}:${u.figure.as}:${u.def.scale}` : u.look ? `${u.look}:${u.def.scale}:${u.look in MANY ? u.who! % MANY[u.look as 'kid'].length : ''}` : `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.warden ? ':warden' : u.rook?.king ? `:${u.rook.king === 'lorne' ? 'lorne' : 'king'}` : u.rook?.arb ? ':arbiter' : u.rook ? ':rook' : ''}`);
 
 const CHARACTER_OF: Record<UnitKind, CharacterKind> = {
   soldier: 'knight',
@@ -295,11 +297,12 @@ const KIDS = [
   { ...KID_LOOK, dye: '#93a05c', capeDye: '#93a05c', hair: 'curls' as const, hairColor: '#d0672a', skin: '#f4b993', seed: 0.75 },
 ];
 const MANY = { friend: FRIENDS, kid: KIDS };
-const lookOf = (u: Unit) => (u.look === 'friend' || u.look === 'kid' ? MANY[u.look][u.who! % MANY[u.look].length] : LOOKS[u.look as Exclude<Unit['look'], 'kid' | undefined>]);
+const lookOf = (u: Unit) => (u.look === 'friend' || u.look === 'kid' ? MANY[u.look][u.who! % MANY[u.look].length] : LOOKS[u.look as Exclude<Unit['look'], 'kid' | 'you' | undefined>]);
 /** Grandmaster Venn, out of the city for once (see embers.ts). */
 const VENN_LOOK = { dye: '#e9c46a', tip: '#ffe27a', weapon: 'none' as const, staff: undefined, blade: '#ffe27a', trim: '#e0b13c', capeDye: '#8a6a44', hat: false, hair: 'tied' as const, hairColor: '#aeb4c0', skin: '#a2683f', glasses: true, seed: 0 };
 const LOOKS = { venn: VENN_LOOK, rime: RIME_LOOK, friend: FRIEND_LOOK, faded: FADED_LOOK, husk: HUSK_LOOK, blank: BLANK_LOOK };
-const LOOK_GLOW = { venn: '#c09a60', rime: '#5f8fb8', friend: '#c09a60', kid: '#c09a60', faded: '#cfd4e4', husk: '#6a38c8', blank: '#ece6ff' };
+const MIDNIGHT = new THREE.Color('#141848');
+const LOOK_GLOW = { venn: '#c09a60', rime: '#5f8fb8', friend: '#c09a60', kid: '#c09a60', faded: '#cfd4e4', husk: '#6a38c8', blank: '#ece6ff', you: '#8a6cff' };
 type RookLook = (typeof LOOKS)[keyof typeof LOOKS] | (typeof FRIENDS)[number] | (typeof KIDS)[number] | typeof RIME_LOOK | typeof VENN_LOOK | typeof ROOK_LOOK | typeof ARBITER_LOOK | typeof KING_LOOK | typeof LORNE_LOOK;
 /** (The first three are the King's, with a sword in his hand.) */
 const ARBITER_BLOWS: Record<number, string> = { 0: '1H_Melee_Attack_Slice_Diagonal', 1: '1H_Melee_Attack_Slice_Horizontal', 2: '2H_Melee_Attack_Spin', 3: 'Spellcast_Raise', 4: 'Spellcast_Shoot' };
@@ -1159,7 +1162,8 @@ export class WorldScene {
     this.weaponShown = shown;
     if (gear.color) this.bladeColor.set(gear.color);
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
-    this.hero = this.makeBody('mage', { dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, skin: app?.skin ?? undefined, hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || undefined, hairColor: app?.hairColor ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) }, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
+    this.heroDress = { dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, skin: app?.skin ?? undefined, hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || undefined, hairColor: app?.hairColor ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
+    this.hero = this.makeBody('mage', this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.heroHead = undefined;
     this.heroLeft = undefined;
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
@@ -1735,6 +1739,23 @@ export class WorldScene {
     return (x - c.position.x) * f.x + (y - c.position.y) * f.y + (z - c.position.z) * f.z;
   }
 
+  /** On the King's Stair, whoever's on the next step (and anybody with them) is made while you're choosing, with the
+      world held still, and not as they come up out of the stone. */
+  private readyStep(sim: Sim) {
+    const c = sim.battle?.climb;
+    if (!c || c.stage !== 'choose' || this.readied === c.at) return;
+    this.readied = c.at;
+    const def = stepAt(c.owed ? c.at : c.at + 1);
+    for (const f of [...(def.you ? [] : [def]), ...(def.with ? [def.with] : [])]) {
+      const key = `${f.model}:${f.as}:${f.scale}`;
+      if (!this.spare.get(key)?.length) this.spare.set(key, [this.buildView('boss', 1, f.scale, 7, false, undefined, false, f)]);
+    }
+  }
+  private readied = -1;
+  private dusk = new THREE.Color();
+  /** What you're wearing, as your figure's made from it. */
+  private heroDress!: Parameters<typeof makeCharacter>[1];
+
   /** Put a figure away for the next soldier of its kind and side who needs one. */
   private shelve(uid: number, v: UnitView, u?: Unit) {
     this.scene.remove(v.body.root);
@@ -1761,7 +1782,7 @@ export class WorldScene {
       return v;
     }
     this.built++;
-    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.look ? lookOf(u) : u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden);
+    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.look === 'you' ? (this.heroDress as RookLook) : u.look ? lookOf(u) : u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden, u.figure);
     this.scene.add(v.body.root);
     this.units.set(u.uid, v);
     return v;
@@ -1775,10 +1796,10 @@ export class WorldScene {
     return rosterModel(monster ? (c?.like ?? c?.id) : side === 0 ? c?.employer : c?.enemy, CHARACTER_OF[kind]);
   }
 
-  private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: RookLook, warden = false): UnitView {
+  private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: RookLook, warden = false, figure: Unit['figure'] = kind === 'boss' ? this.contract?.hunt : undefined): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = rook ? this.makeBody('mage', 'child' in rook ? { ...rook, scale } : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody((kind === 'boss' && this.contract?.hunt?.as) || CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : this.modelOf(kind, side) }, () =>
+    const body = rook ? this.makeBody('mage', 'child' in rook || rook === this.heroDress ? { ...rook, scale } : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : (figure?.model ?? this.modelOf(kind, side)) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
@@ -2616,7 +2637,8 @@ export class WorldScene {
     if (errand) (this.night ??= new NightView(this.scene, sim, errand)).update(sim, errand, dt, this.clock, glows, (e) => this.particles.emit(e));
     // What's being hunted, till it's found: something going up from where it is, to be seen over the trees.
     const den = sim.battle?.hunt;
-    if (den && !den.who && !errand) {
+    if (sim.battle?.climb) this.readyStep(sim);
+    if (den && !den.who && !errand && !sim.battle?.climb) {
       const { x, z } = den.lair;
       const y = sim.arena.heightAt(x, z);
       const color = den.def.sign;
@@ -2633,7 +2655,12 @@ export class WorldScene {
     glows.push(...cutGlows);
     this.snowfall.update(sim.snow, dt);
     const night = this.stage.darkness();
-    this.light.dim(night.k, night.tint, night.drain);
+    // (Up the King's Stair the day goes, a step at a time: into violet, and then it's midnight, and stays that way.)
+    const { climb } = sim.battle ?? {};
+    if (climb) {
+      const high = Math.min(1, (climb.at - 1 + (climb.stage === 'rise' ? Math.min(1, climb.t / RISE) : 0)) / 9);
+      this.light.dim(Math.max(night.k, 0.62 * high ** 0.8), night.k > 0.62 * high ? night.tint : this.dusk.set('#7a3f9e').lerp(MIDNIGHT, high), night.drain);
+    } else this.light.dim(night.k, night.tint, night.drain);
     this.backdrop?.update(night.k, !!sim.cut?.alone && sim.cut.dark > 0.5);
     this.light.update(dt, cut ? this.tmp2.set(cut.ax, cut.ay, cut.az) : this.introWeight > 0.5 ? this.introEye : this.focus, cam.position, glows);
     // The haze closes the view in (thinning as the camera goes up); nothing past it is drawn at all.

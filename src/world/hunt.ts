@@ -38,6 +38,9 @@ export interface Hunt {
   guards: Unit[];
   link: number;
   ridden?: { key: number; dealt: number };
+  /** On the King's Stair (see climb.ts): how much worse than usual what they do is, and how much quicker. */
+  harm?: number;
+  quick?: number;
   /** What they're saying. */
   line: string | null;
   lineLeft: number;
@@ -115,7 +118,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
   const dz = p.z - u.z;
   const d = Math.hypot(dx, dz) || 1e-3;
   h.t += dt;
-  const quick = h.half ? 0.72 : 1;
+  const quick = (h.half ? 0.72 : 1) * (h.quick ?? 1);
 
   // What's already written comes to pass, whatever they're doing now.
   for (const m of h.marks) if ((m.t -= dt) <= 0 && up && Math.hypot(p.x - m.x, p.z - m.z) < MARK_WIDE + 0.2 && over < 3) kit.hurt(HARM.marks, u);

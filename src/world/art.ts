@@ -128,6 +128,8 @@ const PLACE_LIGHT: Record<string, Partial<Palette>> = {
   ...HALL_LIGHT,
   // The Concord's ring, late on a golden afternoon, with the city round it.
   exam: { skyTop: '#3f7fd8', horizon: '#ffdcae', mist: { color: '#f1dcc4', near: 34, far: 96 }, groundA: '#93b05c', groundB: '#b6bd6e', sun: '#ffdaa6', sunPower: 3.6, sunAt: [58, 32], skyLight: '#a8c0f0', groundLight: '#b99a6c', ambient: 0.8, fill: '#b0c4f5', fillPower: 0.34, exposure: 0.98, clouds: 0.25, banks: 0.12, shore: '#dcc794', bank: '#9a7c50' },
+  // Above the clouds, at the end of the day.
+  stair: { skyTop: '#33408f', horizon: '#ffcfa6', mist: { color: '#e6c6cf', near: 30, far: 84 }, groundA: '#b9b0a8', groundB: '#a59cac', sun: '#ffd6a2', sunPower: 3.6, sunAt: [48, 24], skyLight: '#b3b2ee', groundLight: '#a99a92', ambient: 1.15, fill: '#a9a6ff', fillPower: 0.5, rim: '#54467a', exposure: 1.04, clouds: 0.2, grade: 0, banks: 0.5, shore: '#c9b6c4', bank: '#8f8296' },
   // Green gloom: a low sun behind marsh fog.
   bog: { skyTop: '#4d6f6a', horizon: '#c3cfa0', mist: { color: '#a9b894', near: 11, far: 54 }, groundA: '#6f8a48', groundB: '#5d7444', sun: '#f2e6a8', sunPower: 2.7, sunAt: [115, 24], skyLight: '#8fae9c', groundLight: '#6a7550', ambient: 1.05, fill: '#7fa8a0', rim: '#3a463a', exposure: 0.98, clouds: 0.5, banks: 0.9, shore: '#6a6442', bank: '#57503a' },
   dunes: { mist: { color: '#f2d8b4', near: 24, far: 70 }, groundA: '#efca8c', groundB: '#dfa468', sunAt: [75, 34], banks: 0.22 },
