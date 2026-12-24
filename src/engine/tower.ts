@@ -1,0 +1,51 @@
+/* Act four, for whoever's kept the Concord standing: up in its tower, in the room with the empty chair. You're asked up
+   there, you meet the four advisers, and you're there when an order comes: Hollin. (The room itself is in
+   world/chamber.ts; this is only what's said, who by, and who's being looked at.) */
+import { following, heirWaiting, storyOf, type Clue, type Voice } from './story';
+import type { Hero } from './types';
+
+/** Who, or what, the picture's of. */
+export type View = 'room' | 'selwyn' | 'chair' | 'vale' | 'krane' | 'loom' | 'rime' | 'you' | 'order';
+export interface TowerLine {
+  who: Voice;
+  text: string;
+  view: View;
+  /** The order's here: on the chair, or in Selwyn's hand. */
+  order?: 'chair' | 'hand';
+}
+
+export const TOWER: TowerLine[] = [
+  { who: 'arbiter', view: 'room', text: 'Come in. This is where the Concord decides everything. You’re the first mage for hire who’s ever been in this room.' },
+  { who: 'arbiter', view: 'selwyn', text: 'You know who these four are. They advise the rulers of all four nations, and they all work for us.' },
+  { who: 'vale', view: 'vale', text: 'I’ll be honest with you. We all wanted you dead. Then we were told to give you one more chance.' },
+  { who: 'you', view: 'you', text: 'Who told you that? Which one of you is in charge?' },
+  { who: 'arbiter', view: 'chair', text: 'None of us. Whoever that chair belongs to is in charge. Nobody has ever seen them sit in it.' },
+  { who: 'arbiter', view: 'selwyn', text: 'The orders just appear on the chair, and they’re never signed. I don’t know who writes them. They say that if you do good work, you get to meet that person. I never have.' },
+  { who: 'arbiter', view: 'order', order: 'chair', text: 'There. That’s how it always happens. Nobody move, please.' },
+  { who: 'arbiter', view: 'selwyn', order: 'hand', text: 'It says: “Burn down the village of Hollin tonight. Wear Aurelian coats, so that the Frostmark Clans blame Aurelia and go to war. Send the mage you spared.”' },
+  { who: 'arbiter', view: 'selwyn', order: 'hand', text: 'That’s you.' },
+  { who: 'you', view: 'you', text: 'People live there!' },
+  { who: 'rime', view: 'rime', text: 'Forty of them, dear. I know all their names. When it’s done, I’ll tell the Clans that Aurelia did it.' },
+  { who: 'arbiter', view: 'selwyn', order: 'hand', text: 'If the nations are fighting each other, they can’t hunt mages. That’s why we do this. So, will you go?' },
+  { who: 'you', view: 'chair', text: 'Yes. I’ll go.' },
+];
+/** What she hands you. */
+export const PERMISSION: Clue = { title: 'Permission from the Arbiter', text: 'This says you’re allowed to act for the Concord at Hollin and at the Sundering. Selwyn signed it. The order from the chair has no name on it at all.' };
+
+/** Selwyn, if you go back up. */
+export function selwynSays(hero: Hero): string {
+  const s = storyOf(hero);
+  if (!s.caused) return 'It’s tonight. Go to Hollin, keep your hood up, and come straight back.';
+  if (!s.settled) return 'Perrin has stopped the war by reading those letters out loud. Go to the Sundering, and get it started again.';
+  if (!s.founder) return 'You did good work at the Sundering. I wrote it all down and left it on the chair, and this morning it was gone.';
+  if (heirWaiting(hero)) return 'There’s a new order, and it’s about you. Meet me at the Guild Board, and I’ll explain.';
+  if (following(hero)) return 'Speaker Rime isn’t here. She goes up into the hills once a month, and she never says why.';
+  if (!s.pick) return 'We’re all waiting to hear which war you choose. Tell Venn, at the Guild Board.';
+  if (!s.helped) return 'You’ve chosen your war. Now go and fight in it.';
+  if (!s.summoned) return 'There’s nothing on the chair for me today. But I think Venn’s got a letter for you.';
+  return 'So you’ve been sent for. I’ve taken orders from that chair for years, and nobody’s ever sent for me.';
+}
+/** Whose chairs round the table are taken. */
+export const ADVISERS = ['vale', 'krane', 'loom', 'rime'] as const;
+export const seated = (hero: Hero): string[] => ADVISERS.filter((a) => a !== 'rime' || !following(hero));
+

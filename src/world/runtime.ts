@@ -14,7 +14,8 @@ import { testing } from '../engine/testing';
 import { waiting } from '../engine/quests';
 import { type Way, wayOf } from './guide';
 import type { Ending } from '../engine/after';
-import { choosing, type Path, rivalFor, rookInTown, storyOf, vennWaiting } from '../engine/story';
+import { choosing, climbing, type Path, rivalFor, rookInTown, storyOf, vennWaiting } from '../engine/story';
+import { seated } from '../engine/tower';
 import type { Action, Element, GameState, Loadout, SpellId } from '../engine/types';
 import type { Station } from './arena';
 import { CHARGE_FULL } from './arms2';
@@ -29,10 +30,10 @@ import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
 import { huntLabel, huntView } from './hunt';
-import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeSchoolSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
+import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeSchoolSim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
-export type Mode = { kind: 'hub'; from?: Element } | { kind: 'school'; school: Element } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean };
+export type Mode = { kind: 'hub'; from?: Element | 'tower' } | { kind: 'school'; school: Element } | { kind: 'tower' } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean };
 
 /** What the HUD shows, read a few times a second. */
 /** Whether the frame-rate readout is showing: tap the health panel in battle to bring it up or put it away. */
@@ -227,7 +228,7 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew()) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed));
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew()) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed));
     if (testing(state.hero)) this.sim.lots = 0;
     this.turnUp();
     // Out of a school's door, looking across the plaza.
@@ -298,7 +299,7 @@ export class WorldRuntime {
     const before = this.loadout;
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
-    this.sim.marks = this.sim.battle ? undefined : { ...(lessonFor(state.hero) && { bim: lessonFor(state.hero) === 'first' ? 'offer' : 'step' }), ...waiting(state.hero, rankOf(state.hero.renown)), ...(vennWaiting(state.hero) && { venn: 'step' }), ...(choosing(state.hero) && { rook: 'step' }) };
+    this.sim.marks = this.sim.battle ? undefined : { ...(lessonFor(state.hero) && { bim: lessonFor(state.hero) === 'first' ? 'offer' : 'step' }), ...waiting(state.hero, rankOf(state.hero.renown)), ...(vennWaiting(state.hero) && { venn: 'step' }), ...(choosing(state.hero) && { rook: 'step' }), ...(climbing(state.hero) && { arbiter: 'step' }) };
     this.told = !!storyOf(state.hero).choice;
     this.goal = trackedGoal(state.hero);
     this.trying = state.hero.shaping === 1;
@@ -329,6 +330,15 @@ export class WorldRuntime {
       this.shift = null;
       p.lit = false;
     }
+  }
+
+  /** Up in the tower: they're talking, and this is what's to be seen of it (nothing: they've finished). */
+  attend(council: Sim['council']) {
+    const p = this.sim.player;
+    // (You're at the foot of the table for it, looking up it at the chair.)
+    if (council && !this.sim.council) Object.assign(p, { x: 0, z: 3.9, yaw: Math.PI, vx: 0, vz: 0 });
+    if (!council && this.sim.council) Object.assign(this.input, { camYaw: 0, camPitch: 0.2 });
+    this.sim.council = council;
   }
 
   /** Something new put on in the wardrobe: the hero tries it out (a swing, a page, a spell's gesture). */

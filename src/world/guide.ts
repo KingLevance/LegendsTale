@@ -20,15 +20,15 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
   if (sim.arena.kind === 'hub') {
     if (!goal) return null;
     const at = sim.arena.stations;
-    const inside = sim.arena.school;
+    const inside = sim.arena.school ?? (sim.arena.tower && 'arbiter');
     const yard = sim.arena.yard;
     if (goal.who === 'yard' && yard) return { x: yard.x, z: yard.z, say: 'Hit a dummy in the training yard', near: yard.r };
     // (Inside a school there's its teacher, or the way out.)
     const s = inside
-      ? (inside === goal.who && at.find((q) => q.id === 'teacher')) || at.find((q) => q.id === 'leave')
+      ? (inside === goal.who && at.find((q) => q.id === 'teacher' || q.id === 'arbiter')) || at.find((q) => q.id === 'leave')
       : (goal.who === 'rook' ? at.find((q) => q.id === 'rook') : at.find((q) => whoAt(q) === goal.who)) || at.find((q) => q.id === 'contracts');
     if (!s || sim.near) return null;
-    const say = s.id === 'leave' ? 'Out by the door' : goal.board ? `Take “${goal.board}” at the Guild Board` : goal.who === 'rook' ? 'Talk to Perrin' : `Talk to ${s.keeper}`;
+    const say = s.id === 'leave' ? 'Out by the door' : s.id === 'tower' ? 'Go into the Concord’s tower' : goal.board ? `Take “${goal.board}” at the Guild Board` : goal.who === 'rook' ? 'Talk to Perrin' : `Talk to ${s.keeper}`;
     return { x: s.x, z: s.z, say, near: 4 };
   }
   const b = sim.battle;

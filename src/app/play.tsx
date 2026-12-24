@@ -6,13 +6,13 @@ import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react
 import { loadSoundSettings, playSfx, preloadSfx, setMusic } from '../audio/sound';
 import { BattleHud, ExamHud, HubHud, MyDraw, Weighed } from '../components/Hud';
 import { MoveBanner } from '../components/MoveBanner';
-import { KingPanel, LicensePanel, NotebookPanel, PapersPanel, PayoutPanel, RookPanel, SkipPanel, StationPanel } from '../components/Panels';
+import { KingPanel, LicensePanel, NotebookPanel, PapersPanel, PayoutPanel, RookPanel, SkipPanel, StationPanel, TowerPanel } from '../components/Panels';
 import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Inventory, Trial } from '../components/Inventory';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, STAFFS } from '../engine/content';
 import { KING } from '../engine/after';
-import { CAUSE, LANTERN_ID } from '../engine/story';
+import { CAUSE, LANTERN_ID, towerOpen } from '../engine/story';
 import { MAGIC } from '../engine/schools';
 import { resonanceOf, robeColorOf, seenAs } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
@@ -132,7 +132,10 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   /** Up to a station: through a school's door, one way or the other, or whatever window it has. */
   const visit = (s: Station) => {
     if (s.id === 'school') go({ kind: 'school', school: s.school! });
-    else if (s.id === 'leave') go({ kind: 'hub', from: s.school });
+    else if (s.id === 'leave') go({ kind: 'hub', from: s.school ?? 'tower' });
+    else if (s.id === 'tower') {
+      if (towerOpen(state.hero)) go({ kind: 'tower' });
+    }
     else setPanel(s);
   };
   useEffect(() => {
@@ -250,11 +253,11 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           world mounted, still running and drawing underneath the new one.) */}
       <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
-      <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} />
+      {panel?.id !== 'arbiter' && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} />}
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {hud.scales && !hud.cut ? <Weighed scales={hud.scales} /> : null}
       {hud.cut && hud.drawn ? <MyDraw lot={hud.drawn} /> : null}
-      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => go({ kind: 'hub' })} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && <HubHud borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
+      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => go({ kind: 'hub' })} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && panel?.id !== 'arbiter' && <HubHud borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
       {wardrobe && (
         <Inventory
           state={state}
@@ -270,7 +273,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       )}
       {notes && <NotebookPanel hero={state.hero} dispatch={dispatch} onAccept={mode.kind === 'hub' ? (c) => (setNotes(false), accept(c)) : undefined} onClose={() => setNotes(false)} />}
       {panel?.id === 'rook' && <RookPanel hero={state.hero} dispatch={dispatch} onDone={() => setPanel(null)} />}
-      {panel && panel.id !== 'rook' && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} />}
+      {panel?.id === 'arbiter' && <TowerPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
+      {panel && panel.id !== 'rook' && panel.id !== 'arbiter' && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} />}
       {leaving && !passed && <SkipPanel first={world.first} onStay={() => setLeaving(false)} onLeave={leaveExam} />}
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
       {hud.siege?.reading && !hud.over && <PapersPanel hero={state.hero} onDone={() => runtime.putAway()} />}
@@ -281,7 +285,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {contract && <Letterbox on={hud.intro} />}
       {cover && (
         <Animated.View pointerEvents={held !== null ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: veil }]}>
-          <LoadingScreen kicker={contract?.hunt ? 'Side quest · on your own' : contract ? `Contract · ${NATIONS[contract.employer].name}` : sitting ? 'The Concord of Magacia' : mode.kind === 'school' ? `School of ${mode.school}` : 'Mage for hire'} title={contract ? contract.name : sitting ? EXAM.name : mode.kind === 'school' ? MAGIC[mode.school].hall : 'Magacia'} note={cover.note} progress={cover.k} tint={mode.kind === 'school' ? ELEMENT_COLOR[mode.school] : look.orb} />
+          <LoadingScreen kicker={contract?.hunt ? 'Side quest · on your own' : contract ? `Contract · ${NATIONS[contract.employer].name}` : sitting || mode.kind === 'tower' ? 'The Concord of Magacia' : mode.kind === 'school' ? `School of ${mode.school}` : 'Mage for hire'} title={contract ? contract.name : sitting ? EXAM.name : mode.kind === 'school' ? MAGIC[mode.school].hall : mode.kind === 'tower' ? 'The Tower' : 'Magacia'} note={cover.note} progress={cover.k} tint={mode.kind === 'school' ? ELEMENT_COLOR[mode.school] : look.orb} />
         </Animated.View>
       )}
       <Animated.View pointerEvents="none" style={[styles.whiteout, { opacity: whiteout }]} />

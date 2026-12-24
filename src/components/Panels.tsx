@@ -1,6 +1,6 @@
 /* The windows that open over the world: the three shops, the guild's contract board, and the pay slip after a
    contract. */
-import React, { useState } from 'react';
+import React, { useEffect, useEffectEvent, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
@@ -13,7 +13,9 @@ import { bimSays, lessonFor } from '../engine/forms';
 import { stepsDone, underWay, wordWith } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
 import { type Adviser, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
-import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, type Clue, DOOR, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
+import { PERMISSION, selwynSays, TOWER, type TowerLine } from '../engine/tower';
+import { playSfx } from '../audio/sound';
+import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, DOOR, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
@@ -115,7 +117,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const power = battleStats(hero).power;
   // Somebody with something to say about a quest: at once if you came to ask, or when you ask them what it is.
   const who = whoAt(station);
-  const word = who && wordWith(hero, rankOf(hero.renown), who);
+  const word = who && who !== 'arbiter' ? wordWith(hero, rankOf(hero.renown), who) : null;
   const [listening, setListening] = useState(false);
   const lesson = station.id === 'robes' && lessonFor(hero);
   const [later, setLater] = useState(false);
@@ -235,7 +237,8 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
         }}
       />
     );
-  if (talking) return <VennPanel hero={hero} dispatch={dispatch} onClose={() => setTalking(false)} />;
+  // (Asked up to the tower: you're off, and the board can wait.)
+  if (talking) return <VennPanel hero={hero} dispatch={dispatch} onClose={() => (storyOf(hero).choice === 'uphold' && !storyOf(hero).heard ? onClose() : setTalking(false))} />;
   const story = storyOf(hero);
   // (Nobody's at war any more. The armies still turn out for a mage who wants the practice, though.)
   const peace = (story.settled && story.choice === 'overthrow') || free(story.ending);
@@ -395,9 +398,9 @@ export function NotebookPanel({ hero, dispatch, onAccept, onClose }: { hero: Her
 }
 
 function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onClose: () => void }) {
-  const { clues, revealed, rubbing, choice, heard, caused, settled, founder, rime, pick, helped, summoned, ending } = storyOf(hero);
+  const { clues, revealed, rubbing, choice, invited, heard, caused, settled, founder, rime, pick, helped, summoned, ending } = storyOf(hero);
   const done = helped && jobOf(choice, pick)?.done;
-  const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(heard ? [CHOICE[choice!].given, ...(choice === 'uphold' ? [NOTES.chair] : [])] : [])];
+  const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(choice === 'uphold' ? (heard ? [PERMISSION, NOTES.chair] : invited ? [CHOICE.uphold.given] : []) : heard ? [CHOICE[choice!].given] : [])];
   const left = CLUES.filter((id) => !clues.includes(id));
   return (
     <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} tabs={tabs} page="clues" onClose={onClose}>
@@ -548,30 +551,9 @@ function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Acti
   // (Before there's any picking to be done, on the other road: what's to be done about the licenses.)
   const [stamp, setStamp] = useState(() => picking(hero) && storyOf(hero).choice === 'overthrow');
   const lines = stamp ? STAMP.lines : said;
-  // (Given the coat, on the one road: there's something you do about it before you go.)
-  const [door, setDoor] = useState(false);
   // (And about the war you've picked.)
   const [left, setLeft] = useState(false);
-  const { choice, heard, pick } = storyOf(hero);
-  if (door)
-    return (
-      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
-        <View style={[styles.slip, styles.license]}>
-          <Text style={styles.licenseOver}>{DOOR.over}</Text>
-          <Text style={[styles.licenseTitle, styles.paperTitle]}>{DOOR.title}</Text>
-          <View style={styles.licenseRule} />
-          <Text style={styles.licenseBody}>{DOOR.text}</Text>
-          <Btn
-            label={DOOR.button}
-            kind="primary"
-            onPress={() => {
-              dispatch({ type: 'heard' });
-              onClose();
-            }}
-          />
-        </View>
-      </View>
-    );
+  const { choice, pick } = storyOf(hero);
   if (stamp && i >= lines.length)
     return (
       <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
@@ -640,7 +622,6 @@ function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Acti
             label="Take it"
             kind="primary"
             onPress={() => {
-              if (choice === 'uphold' && !heard) return setDoor(true);
               dispatch({ type: 'heard' });
               onClose();
             }}
@@ -653,6 +634,57 @@ function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Acti
       <View style={styles.talk}>
         <Text style={styles.talkWho}>Guildmaster Venn</Text>
         <Text style={styles.talkText}>{lines[i]}</Text>
+        <Text style={styles.talkMore}>Tap to go on</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** A paper you've been handed, or are leaving for somebody. */
+function Paper({ over, title, text, button, onDone }: { over: string; title: string; text: string; button: string; onDone: () => void }) {
+  return (
+    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
+      <View style={[styles.slip, styles.license]}>
+        <Text style={styles.licenseOver}>{over}</Text>
+        <Text style={[styles.licenseTitle, styles.paperTitle]}>{title}</Text>
+        <View style={styles.licenseRule} />
+        <Text style={styles.licenseBody}>{text}</Text>
+        <Btn label={button} kind="primary" onPress={onDone} />
+      </View>
+    </View>
+  );
+}
+
+/** Up in the Concord's tower: the order, as it comes, and what you do about it before you go; or a word from Selwyn. */
+export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onView: (c: { n: number; who: string; view: TowerLine['view']; order?: 'chair' | 'hand' } | null) => void; dispatch: (a: Action) => void; onDone: () => void }) {
+  const [asked] = useState(() => climbing(hero));
+  const [lines] = useState<TowerLine[]>(() => (asked ? TOWER : [{ who: 'arbiter', view: 'selwyn', text: selwynSays(hero) }]));
+  const [i, setI] = useState(0);
+  const line: TowerLine | undefined = lines[i];
+  // (The room's shown whoever's talking, and carries on while they do.)
+  const view = useEffectEvent(onView);
+  useEffect(() => {
+    const at = lines[Math.min(i, lines.length - 1)];
+    view({ n: i, who: at.who, view: at.view, order: at.order });
+    if (at.view === 'order') playSfx('appear');
+  }, [i, lines]);
+  useEffect(() => () => view(null), []);
+  if (!line && i === lines.length) return <Paper over="FROM ARBITER SELWYN" {...PERMISSION} button="Take it" onDone={() => setI(i + 1)} />;
+  if (!line)
+    return (
+      <Paper
+        {...DOOR}
+        onDone={() => {
+          dispatch({ type: 'ordered' });
+          onDone();
+        }}
+      />
+    );
+  return (
+    <Pressable onPress={() => (asked || i < lines.length - 1 ? setI(i + 1) : onDone())} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 18, backgroundColor: 'transparent' }]} accessibilityRole="button" accessibilityLabel={`${SPEAKER[line.who].name}: ${line.text} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+      <View style={styles.talk}>
+        <Text style={[styles.talkWho, { color: SPEAKER[line.who].color }]}>{SPEAKER[line.who].name}</Text>
+        <Text style={styles.talkText}>{line.text}</Text>
         <Text style={styles.talkMore}>Tap to go on</Text>
       </View>
     </Pressable>

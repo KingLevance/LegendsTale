@@ -36,7 +36,7 @@ const ROOMS: Record<Element, Room> = {
 };
 
 /** A shape in one colour, darker toward its foot. */
-function tint(g: THREE.BufferGeometry, color: string, low = 1): THREE.BufferGeometry {
+export function tint(g: THREE.BufferGeometry, color: string, low = 1): THREE.BufferGeometry {
   const o = g.index ? g.toNonIndexed() : g;
   for (const a of Object.keys(o.attributes)) if (a !== 'position') o.deleteAttribute(a);
   o.computeVertexNormals();
@@ -52,8 +52,8 @@ function tint(g: THREE.BufferGeometry, color: string, low = 1): THREE.BufferGeom
   o.setAttribute('color', new THREE.BufferAttribute(C, 3));
   return o;
 }
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, low = 1) => tint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, low);
-const rod = (r0: number, r1: number, h: number, x: number, y: number, z: number, c: string, n = 12, low = 1) => tint(new THREE.CylinderGeometry(r1, r0, h, n).translate(x, y + h / 2, z), c, low);
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, low = 1) => tint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, low);
+export const rod = (r0: number, r1: number, h: number, x: number, y: number, z: number, c: string, n = 12, low = 1) => tint(new THREE.CylinderGeometry(r1, r0, h, n).translate(x, y + h / 2, z), c, low);
 
 export class Hall {
   readonly group = new THREE.Group();

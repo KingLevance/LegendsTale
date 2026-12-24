@@ -114,6 +114,8 @@ export interface Story {
   /** Act four: what you told Perrin at the fountain; that you've had what Venn's got for you; and how the Sundering was
       settled; and that Venn's shown you the one letter that isn't in their hand. */
   choice?: Path;
+  /** (Uphold: you've been asked up to the Concord's tower, which is where you hear it: see tower.ts.) */
+  invited?: boolean;
   heard?: boolean;
   caused?: boolean;
   settled?: boolean;
@@ -292,7 +294,7 @@ export const NOTES = {
   eskerfell: { title: 'Eskerfell', text: 'This was Perrin’s village. The Concord burned it eleven years ago to start a war, and blamed Aurelia. Perrin was nine, and has believed it ever since.' },
   selwyn: { title: 'Why the Concord does it', text: 'All the nations used to hunt mages together. Selwyn says the Concord keeps them at war with each other so that they’ll never do it again.' },
   rubbing: { title: 'What the missing picture showed', text: 'Mr. Sallow made a copy of the crypt’s last carving before it was smashed. It shows the mages who founded Magacia giving every king a sword, so that the kings would fight each other. One of the kings has the same face as one of the founders. Mr. Sallow thinks the carver made a mistake.' },
-  chair: { title: 'The empty chair', text: 'The Concord’s orders appear on an empty chair, and nobody signs them. Even Arbiter Selwyn doesn’t know who writes them. They come from Aurelia, which is also where everybody’s missing magic is going. Whoever does good work gets to meet the person in charge, so you’re going to do good work until you find out who it is.' },
+  chair: { title: 'The empty chair', text: 'The Concord’s orders appear on an empty chair, and nobody signs them. Even Arbiter Selwyn doesn’t know who writes them. Whoever does good work gets to meet the person in charge, so you’re going to do good work until you find out who it is.' },
   letters: { title: 'Two forged letters', text: 'Aurelia’s letter said the Clans had burned their own village and blamed Aurelia for it. The Clans’ letter said Aurelia had burned it. Both were in the same handwriting, and both ended with the same line: “Don’t listen to any messengers.”' },
   founder: { title: 'The letter Venn didn’t write', text: 'This letter really did come from the King of Aurelia, so he knows what the Concord is doing. His handwriting matches the charter that founded Magacia. Emeric Lorne wrote that charter three hundred years ago, after he stopped the hunts. How can a king today have the same handwriting?' },
 };
@@ -342,7 +344,14 @@ export const choosing = (hero: Hero) => !!storyOf(hero).revealed && !storyOf(her
 /** Venn has something for you, the first time you're at the board after that. */
 export const vennWaiting = (hero: Hero) => {
   const s = storyOf(hero);
-  return !!s.choice && (!s.heard || (!!s.settled && !s.founder) || heirWaiting(hero) || picking(hero) || (!!s.helped && !s.summoned));
+  return !!s.choice && ((!s.heard && !(s.choice === 'uphold' && s.invited)) || (!!s.settled && !s.founder) || heirWaiting(hero) || picking(hero) || (!!s.helped && !s.summoned));
+};
+/** You've been asked up to the Concord's tower, and haven't been yet (see tower.ts). */
+export const climbing = (hero: Hero) => storyOf(hero).choice === 'uphold' && !!storyOf(hero).invited && !storyOf(hero).heard;
+/** They'll let you in at the door. */
+export const towerOpen = (hero: Hero) => {
+  const s = storyOf(hero);
+  return s.choice === 'uphold' && (!!s.invited || !!s.heard) && !s.ending;
 };
 /** ...and it's a plan, with nobody's name on it (see heir.ts). */
 export const heirWaiting = (hero: Hero) => !!storyOf(hero).founder && !storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
@@ -419,12 +428,11 @@ export const CHOICE: Record<Path, Choice> = {
     ],
     venn1: [
       'Oh, thank goodness. The Concord’s taken you back. They’ve canceled the order to have you killed.',
-      'There’s something you should know. Selwyn doesn’t make the decisions. Her orders just appear on an empty chair at the end of the table, and nobody signs them.',
-      'They come in the mail from Aurelia. Pell says that’s where everybody’s missing magic is going, too. I think it’s all the same person.',
-      'Selwyn says that if you do good work, that person sends for you. So if you want to find out who it is, you’ll have to do what they ask.',
-      'And the first job’s a terrible one. They want you to put on an Aurelian coat and burn down a village called Hollin. It’s tonight. I’m so sorry.',
+      'Arbiter Selwyn wants to see you, up in the Concord’s tower. I’ve got your invitation here. I’ve worked for them for years, and they’ve never asked me up there.',
+      'They’ve got a job for you. I don’t know what it is, but Selwyn wouldn’t look at me when I asked.',
+      'And listen. Pell says that everybody’s missing magic is going to Aurelia. If you can find out who gives Selwyn her orders, ask yourself if that’s where they live.',
     ],
-    given: { title: 'Permission from the Arbiter', text: 'This says you’re allowed to act for the Concord at Hollin and at the Sundering. It’s in Venn’s best handwriting, and there’s a tea stain on it.' },
+    given: { title: 'An invitation', text: 'Please come to the Concord’s tower, under the castle, behind the Guild Board. Come alone, and don’t tell anybody. Signed, Arbiter Selwyn.' },
     venn2: [
       'A letter came for you. It’s from the King of Aurelia. He says you did good work, and he’ll be sending for you soon.',
       'But I’m the one who forges the King’s letters, and I didn’t write this. He wrote it himself.',
@@ -544,7 +552,7 @@ export const HOLLIN: Record<Path, Record<'hello' | 'second' | 'third' | 'end' | 
     after: [['villager', 'Can you tell the armies the truth? Will they listen to you?'], ['villager', 'You’d better hurry. Take this coat with you. They ought to see it.']],
   },
   uphold: {
-    hello: [['arbiter', 'The order to kill you has been canceled. Tonight’s a test, to see if you can be trusted. I don’t know who’s testing you. I’ve never met them, and neither has anybody else.'], ['arbiter', 'Here’s your Aurelian coat. Keep the hood up and the scarf on, so nobody knows it’s you. Burn five houses, and then go straight home.'], ['arbiter', 'The houses look empty. Somebody must have warned them. It doesn’t matter, we only need the fire.']],
+    hello: [['arbiter', 'This is Hollin. Tonight’s a test, to see if you can be trusted. I’ll write down how you did, and leave it on the chair.'], ['arbiter', 'Here’s your Aurelian coat. Keep the hood up and the scarf on, so nobody knows it’s you. Burn five houses, and then go straight home.'], ['arbiter', 'The houses look empty. Somebody must have warned them. It doesn’t matter, we only need the fire.']],
     second: [['villager', 'It’s Aurelia! Aurelian soldiers are burning the village!']],
     third: [['villager', 'Where are Hanne’s boys? Has anyone seen Hanne’s boys?'], 'I’ve got them! They’re both all right! Keep going, up the hill!'],
     end: [
@@ -585,6 +593,7 @@ export function storySoFar(hero: Hero): string[] {
   const side = up
     ? 'You’re still working for the Concord, because its secret leader only meets people who do good work, and you want to find out who it is. You haven’t told Perrin, who thinks you’ve taken the Concord’s side.'
     : 'You’ve decided to bring the Concord down. Perrin’s scared that nobody would protect mages without it, and is trying to stop you.';
+  if (up && !s.heard) return [known, side, 'The Concord has taken you back, and Arbiter Selwyn has invited you up to its tower. She has a job for you.'];
   if (!s.caused) return [known, side, up ? 'The Concord’s next war is Aurelia against the Frostmark Clans. To start it, they want you to burn a village called Hollin.' : 'The Concord’s next war is Aurelia against the Frostmark Clans. To start it, they’re going to burn a village called Hollin tonight.'];
   if (!s.settled) return [side, CAUSED[s.choice].text];
   if (!s.founder) return [side, CHOICE[s.choice].settled.text];
@@ -606,6 +615,7 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
     return { title: 'Drakmoor Gate', goal: 'Meet Perrin at the Siege of Drakmoor Gate.', contract: GATE };
   }
   if (!s.choice) return { title: 'The Choice', goal: 'Perrin’s waiting by the fountain for your answer.' };
+  if (climbing(hero)) return { title: 'The Invitation', goal: 'Go up to the Concord’s tower. The door is under the castle, behind the Guild Board.' };
   if (!s.heard) return { title: 'The Choice', goal: 'See Venn at the Guild Board, and find out how to begin.' };
   if (!s.caused) return { title: 'The Cause', goal: s.choice === 'overthrow' ? 'Go to Hollin tonight, and stop the Concord from burning it down.' : 'Burn down Hollin in the Aurelian coat, after warning Perrin.', contract: CAUSE[s.choice] };
   if (s.settled && !s.founder) return { title: 'The Letter Venn Didn’t Write', goal: 'Venn’s found something strange. Go to the Guild Board.' };

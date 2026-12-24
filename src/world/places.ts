@@ -430,6 +430,10 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     p.dyed('#e0b13c', 'gilt').put('castle', ...at(0, 69), 0, 0.8);
     p.of(0);
     for (const k of [-1, 1]) by(0, 'columnflag', 41.5, 9 * k, 0, 0.85), p.dyed('#e0b13c').put('towerbase', ...at(0, 56, 17 * k), 0, 0.6), p.of(0);
+    // ...and the way up into it: a tower set in the bank beneath, its door on the level.
+    p.flat(...at(0, 49.5), 3.2, 2.2).dyed('#e0b13c', 'gilt').put('towerbase', ...at(0, 50.5), 0, 0.5);
+    p.of(0);
+    for (const k of [-1, 1]) set(0, 'torch', 45.4, 3 * k, 0, 1.3, 1);
     // The town: houses up the terraces, every roof its own colour.
     let n = 0;
     for (const [out, step, off] of [[58, 0.5, 0.25], [73, 0.42, 0.04]]) {

@@ -87,8 +87,9 @@ export interface Crater {
 /** How much each kind of cover can take before it breaks (times its size). */
 const COVER_HP: Partial<Record<ObstacleKind, number>> = { tree: 100, cactus: 55, rock: 190, wall: 150, pillar: 220, crystal: 60 };
 
-/** (`school`: a school's door; `teacher`: whoever teaches in it; `leave`: the way out again.) */
-export type StationId = 'staffs' | 'robes' | 'contracts' | 'rook' | 'school' | 'teacher' | 'leave';
+/** (`school`: a school's door; `teacher`: whoever teaches in it; `tower`: the Concord's door; `arbiter`: Selwyn, up in it;
+    `leave`: the way out again.) */
+export type StationId = 'staffs' | 'robes' | 'contracts' | 'rook' | 'school' | 'teacher' | 'tower' | 'arbiter' | 'leave';
 
 export interface Station {
   id: StationId;
@@ -101,10 +102,12 @@ export interface Station {
   color: string;
   /** Which school's. */
   school?: Element;
+  /** Where its keeper stands, if it isn't there. */
+  stand?: [number, number];
 }
 
 /** Who you'd be talking to there, as the quests know them. */
-export const whoAt = (s: Pick<Station, 'id' | 'school'>): Element | 'orla' | 'bim' | 'venn' | null => s.school ?? (s.id === 'staffs' ? 'orla' : s.id === 'robes' ? 'bim' : s.id === 'contracts' ? 'venn' : null);
+export const whoAt = (s: Pick<Station, 'id' | 'school'>): Element | 'orla' | 'bim' | 'venn' | 'arbiter' | null => s.school ?? (s.id === 'staffs' ? 'orla' : s.id === 'robes' ? 'bim' : s.id === 'contracts' ? 'venn' : s.id === 'tower' || s.id === 'arbiter' ? 'arbiter' : null);
 
 export interface Arena {
   /** After dark (see art.ts). */
@@ -119,6 +122,8 @@ export interface Arena {
   walk?: number;
   /** Inside a school: whose. */
   school?: Element;
+  /** Up in the Concord's tower: which of the four advisers are at the table. */
+  tower?: string[];
   heightAt(x: number, z: number): number;
   /** Battle: which way the ground runs there (its rise per unit along x and along z), into `out`. */
   slopeAt?(x: number, z: number, out: [number, number]): [number, number];
@@ -210,7 +215,7 @@ const CORNERS: [number, number, number][] = [
 /** Magacia: the plaza, with the guild's board and portal under the castle, the eight schools and the two shops round it,
     and the training yard out through the arch. (`rook`: Perrin Rook's in town, by the fountain; `from`: you've just come
     out of that school.) */
-export function makeHub(rook = false, from?: Element): Arena {
+export function makeHub(rook = false, from?: Element | 'tower'): Arena {
   const land = makeBattlefield({ ...EXAM, id: 'magacia', name: 'Magacia' }, 7);
   const spot = (h: number, out: number) => {
     const [x, z] = atHour(h, out);
@@ -222,6 +227,7 @@ export function makeHub(rook = false, from?: Element): Arena {
     { id: 'robes', name: 'The Changing Room', keeper: 'Shaper Bim', ...spot(9, 32.6), color: '#d13fa8' },
   ];
   for (const q of HALLS) if (q.school) stations.push({ id: 'school', name: MAGIC[q.school].hall, keeper: MAGIC[q.school].teacher, ...spot(q.at, PLAZA.door), color: q.dye, school: q.school });
+  stations.push({ id: 'tower', name: 'The Concord’s Tower', keeper: '', ...spot(0, TOWER_DOOR), color: '#e0b13c' });
   if (rook) stations.push({ id: 'rook', name: 'Perrin Rook', keeper: 'Perrin', x: 7.4, z: 2.2, rot: 0, color: '#b79cff' });
   // (Nothing in Magacia can be broken.)
   for (const o of land.obstacles) {
@@ -235,9 +241,12 @@ export function makeHub(rook = false, from?: Element): Arena {
   const obstacles: Obstacle[] = [fountain, board, ...land.obstacles, ...corners];
   const portal = { x: board.x + PORTAL_AT.x, y: land.heightAt(board.x, board.z) + PORTAL_AT.y, z: board.z + PORTAL_AT.z, yaw: 0 };
   const door = HALLS.find((q) => q.school && q.school === from);
-  const [x, z] = door ? atHour(door.at, PLAZA.door - 2.5) : [0, 7.8];
+  const [x, z] = door ? atHour(door.at, PLAZA.door - 2.5) : from === 'tower' ? atHour(0, TOWER_DOOR - 2.5) : [0, 7.8];
   return { ...land, kind: 'hub', round: true, walk: PLAZA.walk, obstacles, stations, portal, spawns: [{ x, z }, { x, z }], yard: { x: 0, z: PLAZA.yard, r: PLAZA.yardR } };
 }
+
+/** How far out the Concord's door is, behind the board. */
+const TOWER_DOOR = 44.6;
 
 /** How far across a school's hall is, from the middle to its walls. */
 export const HALL_R = 15;
@@ -255,6 +264,24 @@ export function makeSchool(e: Element): Arena {
   for (const x of [-8.6, 8.6]) for (const z of [3.4, -2.6]) obstacles.push(thing(x, z, 1, 0.8));
   for (let i = 0; i < 12; i++) obstacles.push(thing(Math.sin(((i + 0.5) / 12) * Math.PI * 2) * (HALL_R - 0.6), Math.cos(((i + 0.5) / 12) * Math.PI * 2) * (HALL_R - 0.6), 0.7, 6));
   return { kind: 'hub', biome: 'city', halfX: HALL_R, halfZ: HALL_R, round: true, walk: HALL_R, school: e, contract: `hall-${e}`, seed: ELEMENTS.indexOf(e) + 1, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 7.4 }, { x: 0, z: 7.4 }], points: [], stations };
+}
+
+/** Round the Concord's table: who sits where (x, z), facing across it. And the table's middle, and half its length and width. */
+export const SEATS: Record<string, [number, number]> = { vale: [-2.45, -3.9], loom: [-2.45, -0.5], krane: [2.45, -3.9], rime: [2.45, -0.5] };
+export const TABLE = { z: -2.2, long: 3.7, wide: 1.45 };
+export const CHAIR_Z = -9.4;
+/** Up in the Concord's tower: the long table, the four who sit at it, Selwyn, and the chair nobody does. */
+export function makeTower(council: string[]): Arena {
+  const stations: Station[] = [
+    { id: 'arbiter', name: 'Arbiter Selwyn', keeper: 'Arbiter Selwyn', x: 0, z: 3, stand: [2.7, -8], rot: 0, color: '#e0b13c' },
+    { id: 'leave', name: 'Magacia', keeper: '', x: 0, z: 13.4, rot: Math.PI, color: '#e0b13c' },
+  ];
+  const thing = (x: number, z: number, r: number, h: number): Obstacle => ({ kind: 'prop', x, z, r, h, rot: 0, s: 1 });
+  const obstacles = [-2.6, -0.9, 0.9, 2.6].map((z) => thing(0, TABLE.z + z, TABLE.wide + 0.1, 1));
+  for (const [x, z] of Object.values(SEATS)) obstacles.push(thing(x, z, 0.75, 1.4));
+  obstacles.push(thing(0, CHAIR_Z, 1.5, 3), thing(2.7, -8, 0.5, 1.8));
+  for (let i = 0; i < 12; i++) obstacles.push(thing(Math.sin(((i + 0.5) / 12) * Math.PI * 2) * (HALL_R - 0.6), Math.cos(((i + 0.5) / 12) * Math.PI * 2) * (HALL_R - 0.6), 0.7, 6));
+  return { kind: 'hub', biome: 'city', halfX: HALL_R, halfZ: HALL_R, round: true, walk: HALL_R, tower: council, contract: 'hall-tower', seed: 9, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 8.2 }, { x: 0, z: 8.2 }], points: [], stations };
 }
 
 const COVER: Record<Biome, ObstacleKind[]> = {

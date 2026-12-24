@@ -69,14 +69,14 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
       if (!opened.current) onReady?.();
       opened.current = true;
     };
-    const quiet = c ? 'Mustering the armies…' : runtime.sim.arena.school ? 'Finding a seat…' : 'Waking the townsfolk…';
+    const quiet = c ? 'Mustering the armies…' : runtime.sim.arena.tower ? 'Climbing the stairs…' : runtime.sim.arena.school ? 'Finding a seat…' : 'Waking the townsfolk…';
     onLoad?.(0.05, quiet);
     const models = preloadModels(['places', ...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.like ?? c?.id), ...(c?.hunt ? [c.hunt.model] : []), ...heroModels(runtime.look ?? look), ...(runtime.loadout.spells.includes('scalesoftruth') ? (['mJudge'] as const) : [])], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
     await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);
     // (The great summons' models: not waited for. Until one has loaded, its spell draws the simple shape instead.)
     void models.then(() => preloadModels(['paladin', 'mColossus', 'mStormdrake', 'mSpiritarcher', 'mPhoenix', 'mWaterwyrm', 'mJudge'], undefined, true));
     if (!alive.current) return;
-    await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.arena.school ? 'Lighting the candles…' : 'Raising Magacia…');
+    await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.arena.school || runtime.sim.arena.tower ? 'Lighting the candles…' : 'Raising Magacia…');
     if (!alive.current) return;
     try {
       const renderer = (rendererRef.current = createRenderer(gl));
@@ -248,7 +248,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
             shifted = want;
             ws.setShift(want);
           }
-          ws.update(runtime.sim, runtime.input, runtime.aim, runtime.paused && !runtime.posing ? 0 : dt, runtime.way());
+          ws.update(runtime.sim, runtime.input, runtime.aim, runtime.paused && !runtime.posing && !runtime.sim.council ? 0 : dt, runtime.way());
           // The last frame finished on the chip before this one is handed over: at most one ever waiting, so what's on
           // the screen is never more than a frame behind. (The world was moved on meanwhile, while the chip drew.)
           const t2 = clock();

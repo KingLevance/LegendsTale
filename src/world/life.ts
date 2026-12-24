@@ -27,6 +27,7 @@ interface Air {
 const AIRS: Record<string, Air[]> = {
   border: [{ n: 26, colors: ['#ffffff', '#ffd23f'], size: 0.17, move: [0.3, 0, 0.1], wander: 1.6, glow: false, high: 2.2 }, { n: 60, colors: ['#fff6d0', '#ffffff'], size: 0.06, move: [0.7, 0.05, 0.3], wander: 0.7, glow: true, high: 7 }],
   magacia: [{ n: 60, colors: ['#ffc4d6', '#fff0f2'], size: 0.12, move: [0.9, -0.55, 0.4], wander: 1.3, glow: false, high: 9 }, { n: 60, colors: ['#ffe6a0', '#ffffff'], size: 0.07, move: [0.4, 0.12, 0.2], wander: 0.8, glow: true, high: 8 }],
+  'hall-tower': [{ n: 70, colors: ['#ffe9b0', '#ffffff'], size: 0.06, move: [0.08, -0.06, 0.05], wander: 0.6, glow: true, high: 8 }],
   'hall-fire': [{ n: 90, colors: ['#ffb14a', '#ff5a24'], size: 0.09, move: [0.1, 0.9, 0.05], wander: 0.9, blink: 2.2, glow: true, high: 9 }],
   'hall-frost': [{ n: 200, colors: ['#ffffff', '#d4ecff'], size: 0.09, move: [0.15, -0.6, 0.1], wander: 0.5, glow: false, high: 9 }],
   'hall-storm': [{ n: 70, colors: ['#d8c8ff', '#8fd0ff'], size: 0.1, move: [0.1, 0.5, 0.1], wander: 1.6, blink: 5, glow: true, high: 9 }],

@@ -6,12 +6,13 @@ import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, NATIONS, SPECIALS_READY, S
 import type { BattleStats } from '../engine/game';
 import { isKing, KING } from '../engine/after';
 import { GATE, isCause, LANTERN_ID, POSTS, type RivalCall } from '../engine/story';
+import type { View } from '../engine/tower';
 import { behind, makeStalk, stepStalk, type Stalk, type StalkKit } from './stalk';
 import { makeCause, stepCause, type Cause, type CauseKit } from './cause';
 import { floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
 import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
-import { Arena, crater, keepInHub, makeBattlefield, makeHub, makeSchool, Obstacle, Station, TOPPLES } from './arena';
+import { Arena, crater, keepInHub, makeBattlefield, makeHub, makeSchool, makeTower, Obstacle, Station, TOPPLES } from './arena';
 import { GROW } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { command, Order, station } from './command';
@@ -618,6 +619,8 @@ export type SimEvent = { type: 'interact'; station: Station } | { type: 'finishe
 export interface Sim {
   /** Who in the city has something to say to you (see `waiting` in engine/quests.ts), by station and school. */
   marks?: Record<string, 'step' | 'offer'>;
+  /** Up in the tower, while they're talking: who, who's looked at, and where the order is. */
+  council?: { n: number; who: string; view: View; order?: 'chair' | 'hand' } | null;
   /** Perrin's gone from the fountain. */
   rookGone?: boolean;
   /** What the mage brings to the fight, as of this step. */
@@ -748,12 +751,16 @@ const present = (p: Player) => p.down === 0 && !p.travel;
 
 /** Magacia: nobody to fight, four stations to visit. (`seed`: a new one each visit, or its luck runs the same way every time: the same blood drawn, in the same
     order, whenever you go to the yard.) */
-export function makeHubSim(stats: BattleStats, rook = false, from?: Element, seed = 1): Sim {
+export function makeHubSim(stats: BattleStats, rook = false, from?: Element | 'tower', seed = 1): Sim {
   return visit(makeHub(rook, from), stats, seed);
 }
 /** Inside one of its schools. */
 export function makeSchoolSim(stats: BattleStats, school: Element, seed = 1): Sim {
   return visit(makeSchool(school), stats, seed);
+}
+/** Up in the Concord's tower, with whoever's at the table. */
+export function makeTowerSim(stats: BattleStats, council: string[], seed = 1): Sim {
+  return visit(makeTower(council), stats, seed);
 }
 function visit(arena: Arena, stats: BattleStats, seed: number): Sim {
   const gate: Gate | null = arena.portal ? { ...arena.portal, sky: false, power: 0, closing: false } : null;

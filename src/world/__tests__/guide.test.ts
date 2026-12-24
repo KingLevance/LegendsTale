@@ -4,10 +4,11 @@ import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, newGame, rankOf, reduce } from '../../engine/game';
 import { trackedGoal } from '../../engine/goal';
 import { nextStep, QUEST_LIST, waiting } from '../../engine/quests';
+import { seated, TOWER } from '../../engine/tower';
 import type { Hero } from '../../engine/types';
 import { whoAt } from '../arena';
 import { wayOf } from '../guide';
-import { makeBattleSim, makeHubSim, makeSchoolSim } from '../sim';
+import { makeBattleSim, makeHubSim, makeSchoolSim, makeTowerSim } from '../sim';
 
 const base = newGame(3, 'Aria', 'fire').hero;
 const hero = (over: Partial<Hero>): Hero => ({ ...base, licensed: true, renown: 5000, ...over });
@@ -43,6 +44,16 @@ describe('the arrow', () => {
     };
     expect(at(hero({ story: revealed }), true)).toBe('rook');
     expect(at(hero({ story: { ...revealed!, choice: 'uphold' } }), false)).toBe('contracts');
+    // Asked up to the tower: to its door, up to Selwyn once you're in, and out again when she's told you.
+    const asked = hero({ story: { ...revealed!, choice: 'uphold', invited: true } });
+    const told = hero({ story: { ...asked.story!, heard: true } });
+    expect([at(asked, false), at(told, false)]).toEqual(['tower', 'contracts']);
+    const room = makeTowerSim(stats, seated(asked));
+    expect([asked, told].map((h) => wayOf(room, trackedGoal(h))!.say)).toEqual(['Talk to Arbiter Selwyn', 'Out by the door']);
+    expect(makeHubSim(stats, false, 'tower').player.z).toBeLessThan(-38);
+    // (One of the four's not at the table while she's up in the hills.)
+    expect([seated(told).length, seated(hero({ story: { ...told.story!, founder: true, traced: true } }))]).toEqual([4, ['vale', 'krane', 'loom']]);
+    for (const line of TOWER) expect(line.text).not.toMatch(/['"—]/);
     expect(at(hero({ licensed: false }), false)).toBe('contracts');
   });
   it('points at a banner that isn’t yours on a front, and at the nearest of them once they all are', () => {

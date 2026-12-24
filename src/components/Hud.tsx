@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ELEMENT_COLOR, NATIONS, RANKS, SPELLS } from '../engine/content';
 import { MAGIC } from '../engine/schools';
+import { towerOpen } from '../engine/story';
 import { rankOf, RESONANCE_NAME, RESONANCE_POWER, xpToNext } from '../engine/game';
 import type { ContractDef, Element, GameState, SpellId } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
@@ -66,7 +67,7 @@ function CornerButton({ label, onPress, icon }: { label: string; onPress: () => 
   );
 }
 
-export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, borrowed }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; borrowed?: string }) {
+export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, tower, borrowed }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; tower?: boolean; borrowed?: string }) {
   const { hero } = state;
   const rank = rankOf(hero.renown);
   const next = RANKS[rank + 1];
@@ -89,8 +90,8 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
         {hud.used ? <Text pointerEvents="none" style={styles.used}>Last used: {hud.used}</Text> : null}
         </View>
         <View pointerEvents="none" style={styles.place}>
-          <Text style={styles.placeName}>{school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Text>
-          <Text style={styles.small}>{school ? `School of ${school} magic` : 'City of mages for hire'}</Text>
+          <Text style={styles.placeName}>{tower ? 'THE TOWER' : school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Text>
+          <Text style={styles.small}>{tower ? 'Where the Concord meets' : school ? `School of ${school} magic` : 'City of mages for hire'}</Text>
         </View>
         <View style={styles.corners}>
           <GuideButton on={!hero.unguided} onPress={onGuide} />
@@ -110,11 +111,11 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
               <Icon name={STATION_ICON[hud.near.id]} size={26} />
               <Text style={styles.talkText}>{hud.near.name}</Text>
             </View>
-            <Text style={styles.small}>{hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
+            <Text style={styles.small}>{hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'tower' ? (towerOpen(hero) ? 'Tap to go in' : 'By invitation only') : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
           </Pressable>
         ) : hud.way ? null : (
           <Text style={styles.hint} pointerEvents="none">
-            {school ? `Talk to ${MAGIC[school].teacher} to learn a spell. The door’s behind you.` : 'Learn a spell at one of the eight schools, then take a contract at the Guild Board.'}
+            {tower ? 'The door’s behind you.' : school ? `Talk to ${MAGIC[school].teacher} to learn a spell. The door’s behind you.` : 'Learn a spell at one of the eight schools, then take a contract at the Guild Board.'}
           </Text>
         )}
       </View>

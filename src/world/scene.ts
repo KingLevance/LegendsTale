@@ -11,8 +11,10 @@ import { ROLL_TIME, rolledOver, rolling } from './roll';
 import type { Tome } from './tome';
 import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
-import { HALL_R, SEA_LEVEL, whoAt } from './arena';
+import { CHAIR_Z, HALL_R, SEA_LEVEL, SEATS, whoAt } from './arena';
 import { crest } from './crest';
+import { Chamber } from './chamber';
+import type { View } from '../engine/tower';
 import { Hall } from './halls';
 import { atHour, HALLS, PLAZA } from './places';
 import type { Arena, Crater, Obstacle } from './arena';
@@ -218,6 +220,26 @@ const FRIEND_LOOK = { dye: '#b98a56', tip: '#ffe3a0', weapon: 'staff' as const, 
 const FADED_LOOK = { ...FRIEND_LOOK, dye: '#c9ccd6', capeDye: '#b4b8c6', trim: '#d8dbe6', seed: 0.9 };
 const HUSK_LOOK = { ...KING_LOOK, dye: '#1c1526', capeDye: '#3a1258', trim: '#6a4a9a', tip: '#a98cff', blade: '#a98cff' };
 const BLANK_LOOK = { ...LORNE_LOOK, dye: '#d9d4ea', capeDye: '#2a1840', trim: '#8f7ac0', tip: '#a98cff', blade: '#a98cff' };
+/** The other three who sit round the Concord's table, each in the colours of whoever they advise. */
+const COUNCIL: Record<string, NonNullable<Parameters<typeof makeCharacter>[1]>> = {
+  vale: { dye: '#2f5fb8', weapon: 'none', capeDye: '#e6c25a', hat: false, seed: 0.15 },
+  krane: { dye: '#a8322a', weapon: 'none', capeDye: '#3a2024', hatDye: '#7a2020', seed: 0.35, skin: SKIN_TONES[4 % SKIN_TONES.length].color },
+  loom: { dye: '#2f8a4a', weapon: 'none', capeDye: '#8a6a2a', hatDye: '#e0c060', seed: 0.8, skin: SKIN_TONES[2].color },
+  rime: { ...RIME_LOOK, weapon: 'none', staff: undefined },
+};
+const SEAT_HIGH = 0.14;
+/** Where each of them's seen from, and what's looked at: x, y, z, and x, y, z. */
+const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number]> = {
+  room: [1.5, 3, 8.4, -0.1, 0.4, -6],
+  selwyn: [0.9, 1.75, -4.7, 2.55, 0.72, -8],
+  chair: [0, 2, -3.4, 0, 1.2, CHAIR_Z],
+  order: [-1.3, 1.9, -3.5, 0.75, 0.85, -9],
+  vale: [0.6, 1.8, -2.7, -2.4, 0.72, -3.9],
+  krane: [-0.6, 1.8, -2.7, 2.4, 0.72, -3.9],
+  loom: [0.6, 1.8, 0.7, -2.4, 0.72, -0.5],
+  rime: [-0.6, 1.8, 0.7, 2.4, 0.72, -0.5],
+  you: [1, 1.8, 0.4, 0, 0.8, 3.9],
+};
 const LOOKS = { rime: RIME_LOOK, friend: FRIEND_LOOK, faded: FADED_LOOK, husk: HUSK_LOOK, blank: BLANK_LOOK };
 const LOOK_GLOW = { rime: '#5f8fb8', friend: '#c09a60', faded: '#cfd4e4', husk: '#6a38c8', blank: '#ece6ff' };
 type RookLook = (typeof LOOKS)[keyof typeof LOOKS] | typeof RIME_LOOK | typeof ROOK_LOOK | typeof ARBITER_LOOK | typeof KING_LOOK | typeof LORNE_LOOK;
@@ -695,6 +717,8 @@ export class WorldScene {
   private crests: { sign: THREE.Mesh; y: number; rot: number; ring: THREE.Mesh }[] = [];
   private folk: { body: Body; walk?: { r: number; a: number; v: number }; wait: number; lag: number }[] = [];
   private hall: Hall | null = null;
+  /** ...or the Concord's room, up its tower. */
+  private chamber: Chamber | null = null;
   private skyGate: ReturnType<typeof makeSkyPortal> | null = null;
   private gateOpen = 0;
   /** Whether a sky portal is open now (each new one opens with a flash). */
@@ -781,7 +805,9 @@ export class WorldScene {
   /** How far the lens has opened for a dash. */
   private rush = 0;
   private spin: THREE.Object3D[] = [];
-  private keepers: { body: Body; station: string; cheer: number; examiner?: boolean; lag?: number }[] = [];
+  private saidN = -1;
+  private saidFor = 0;
+  private keepers: { body: Body; station: string; cheer: number; examiner?: boolean; lag?: number; sits?: boolean }[] = [];
   /** How far through the exam they'd got when they last cheered. */
   private cheered = 0;
   private teamColors: [THREE.Color, THREE.Color];
@@ -931,6 +957,7 @@ export class WorldScene {
     }
     if (arena.kind === 'hub') {
       if (arena.school) this.scene.add((this.hall = new Hall(arena.school)).group);
+      if (arena.tower) this.scene.add((this.chamber = new Chamber()).group);
       else {
         const props = buildHubProps(arena.obstacles, arena.heightAt);
         this.spin = props.spin;
@@ -942,15 +969,26 @@ export class WorldScene {
       this.gatherFolk(arena);
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {
-        if (s.id === 'school' || s.id === 'leave') return;
-        const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : { dye: s.color, tip: s.school ? ELEMENT_COLOR[s.school] : '#ffe27a', seed: i * 0.37, headwear: s.school === 'earth' ? 'straw' : undefined, hat: s.school !== 'light' && s.school !== 'storm' }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
-        body.root.position.set(s.x * 1.08, arena.heightAt(s.x * 1.08, s.z * 1.08) + (s.id === 'teacher' ? 0.1 : 0), s.z * 1.08);
-        body.root.rotation.y = Math.atan2(-s.x, -s.z);
+        if (s.id === 'school' || s.id === 'leave' || s.id === 'tower') return;
+        const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : s.id === 'arbiter' ? ARBITER_LOOK : { dye: s.color, tip: s.school ? ELEMENT_COLOR[s.school] : '#ffe27a', seed: i * 0.37, headwear: s.school === 'earth' ? 'straw' : undefined, hat: s.school !== 'light' && s.school !== 'storm' }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
+        const [x, z] = s.stand ?? [s.x * 1.08, s.z * 1.08];
+        body.root.position.set(x, arena.heightAt(x, z) + (s.id === 'teacher' ? 0.1 : 0), z);
+        body.root.rotation.y = Math.atan2(-x, -z);
         this.keepers.push({ body, station: s.id, cheer: 0 });
         this.scene.add(body.root);
       });
     }
-    if (arena.school) this.scene.add((this.life = new Life(arena, this.particles)).group);
+    for (const who of arena.tower ?? []) {
+      // The four advisers, in their places at the Concord's table.
+      const [x, z] = SEATS[who];
+      const look = COUNCIL[who];
+      const body = this.makeBody('mage', look, () => wizardRig(this.geo, look.dye!, '#ffe27a'));
+      body.root.position.set(x, SEAT_HIGH, z);
+      body.root.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
+      this.keepers.push({ body, station: who, cheer: 0, sits: true });
+      this.scene.add(body.root);
+    }
+    if (arena.school || arena.tower) this.scene.add((this.life = new Life(arena, this.particles)).group);
     if (arena.grid) {
       if (sim.battle?.exam) this.seatExam(sim);
       this.scenery = new Scenery(arena, look.teams);
@@ -1220,8 +1258,9 @@ export class WorldScene {
         m.add(edge);
       }
       mark.add(stem, dot);
-      const y = arena.heightAt(s.x, s.z) + (s.id === 'school' ? 3.4 : 3.1);
-      mark.position.set(s.x, y, s.z);
+      const [mx, mz] = s.stand ?? [s.x, s.z];
+      const y = arena.heightAt(mx, mz) + (s.id === 'school' ? 3.4 : 3.1);
+      mark.position.set(mx, y, mz);
       mark.visible = false;
       this.marks.push({ who, mark, ink, y });
       this.scene.add(mark);
@@ -1247,6 +1286,7 @@ export class WorldScene {
 
   /** Who else is about: people walking round the plaza and stopping to talk, or a school's students. */
   private gatherFolk(arena: Arena) {
+    if (arena.tower) return;
     const add = (color: string, x: number, z: number, yaw: number, walk?: { r: number; a: number; v: number }) => {
       const n = this.folk.length;
       const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color }, () => wizardRig(this.geo, color, '#ffe27a'));
@@ -1329,7 +1369,7 @@ export class WorldScene {
     const b = new THREE.Color(pal.groundB);
     const c = new THREE.Color();
     let geo: THREE.BufferGeometry;
-    if (arena.school) return new THREE.Group(); // (its floor is its own)
+    if (arena.school || arena.tower) return new THREE.Group(); // (its floor is its own)
     if (!arena.grid) {
       // Somewhere with no ground of its own: rings of pale stone, with a darker rim where the houses stand.
       geo = new THREE.CircleGeometry(arena.halfX + 14, 64, 0, Math.PI * 2);
@@ -1982,7 +2022,7 @@ export class WorldScene {
     }
     for (const [i, m] of this.marks.entries()) {
       const why = sim.marks?.[m.who];
-      m.mark.visible = !!why;
+      m.mark.visible = !!why && !sim.council;
       if (!why) continue;
       m.ink.color.set(why === 'step' ? '#ffd24a' : '#7fd4ff');
       m.mark.position.y = m.y + Math.abs(Math.sin(this.clock * 2.2 + i)) * 0.28;
@@ -2012,6 +2052,17 @@ export class WorldScene {
           if (exam.line?.[0] === 'venn' && !pace && !k.body.ch.busy() && Math.random() < dt * 0.5) k.body.ch.gesture('Interact', 1.3);
         } else if ((exam.stage !== this.cheered && i % 2) || (!k.body.ch.busy() && Math.random() < dt * 0.04)) k.body.ch.gesture('Cheer', 1.7);
         k.body.ch.locomote(pace, false);
+        k.body.ch.update(dt);
+        continue;
+      }
+      if (sim.arena.tower && k.body.ch) {
+        // (Whoever's got something to say says it with their hands, too.)
+        const c = sim.council;
+        if (c && c.n !== k.cheer && c.who === k.station && c.order !== 'hand') k.body.ch.gesture(c.order ? 'Spellcast_Raise' : 'Interact', c.order ? 1.7 : 1.3);
+        k.cheer = c ? c.n : -1;
+        // (She turns to the chair when it does what it does.)
+        if (!k.sits) k.body.root.rotation.y = c?.order === 'chair' ? Math.atan2(-2.7, -1.2) : Math.atan2(-2.7, 11);
+        k.body.ch.locomote(0, false, k.sits ? { idle: 'Sit_Chair_Idle' } : undefined);
         k.body.ch.update(dt);
         continue;
       }
@@ -2089,6 +2140,15 @@ export class WorldScene {
     const ahead = 6 * (1 - up) * (1 - sv);
     cam.lookAt(f.x + cy * side - sy * ahead, f.y + 1.7 + (1 + 5 * this.upLook) * up - 0.5 * sv, f.z - sy * side - cy * ahead);
     // During a special move the script places the camera (and it glides back after).
+    if (sim.council) {
+      // (They're talking, up in the tower: whoever it is has the picture, closing in on them slowly.)
+      if (sim.council.n !== this.saidN) [this.saidN, this.saidFor] = [sim.council.n, 0];
+      this.saidFor += dt;
+      const [x, y, z, lx, ly, lz] = COUNCIL_VIEW[sim.council.view];
+      const k = 0.09 * (1 - Math.exp(-this.saidFor * 0.35));
+      cam.position.set(x + (lx - x) * k, y + (ly - y) * k, z + (lz - z) * k);
+      cam.lookAt(lx, ly, lz);
+    } else this.saidN = -1;
     let fov = this.stage.aim(sim, cam, dt);
     // (The opening shot of the first drop takes the camera over, lens and all.)
     this.introDt = dt;
@@ -2356,6 +2416,7 @@ export class WorldScene {
     for (let i = shown; i < this.shotProps.length; i++) this.shotProps[i].on = false;
     const cutGlows = this.stage.update(sim, cam, this.bolts, this.particles, dt, this.clock, this.shotProps);
     this.hall?.update(dt, this.clock, this.particles, this.bolts);
+    this.chamber?.update(dt, this.clock, this.particles, sim.council, cam);
     this.bolts.end();
     // (In a special move, whatever stands between the camera and what it's looking at steps aside.)
     this.life?.update(dt, this.clock, sim, cam.position, this.size[1] / (2 * Math.tan((cam.fov * Math.PI) / 360)), this.stage.darkness().k);
@@ -2419,6 +2480,7 @@ export class WorldScene {
       }
     }
     if (this.hall) glows.push(this.hall.glow);
+    if (this.chamber) glows.push(this.chamber.glow);
     glows.push(...cutGlows);
     const night = this.stage.darkness();
     this.light.dim(night.k, night.tint, night.drain);
@@ -3268,7 +3330,7 @@ export class WorldScene {
     if (sim.battle) return max;
     const p = sim.player;
     let best = max;
-    if (sim.arena.school) {
+    if (sim.arena.school || sim.arena.tower) {
       // (Indoors: never through the wall.)
       const R = HALL_R - 1.5;
       const m = p.x * dx + p.z * dz;

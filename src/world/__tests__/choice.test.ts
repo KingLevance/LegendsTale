@@ -3,7 +3,9 @@
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { contractLock, newGame, reduce } from '../../engine/game';
-import { CAUSE, CHOICE, CLUES, HOLLIN, POSTS, plazaTalk, RISING, rivalFor, type Path, type Said, SUNDER, SETTLED_GOLD, storyGoal, storyOf, vennHas, vennWaiting } from '../../engine/story';
+import { CAUSE, CHOICE, climbing, CLUES, HOLLIN, POSTS, plazaTalk, RISING, rivalFor, type Path, type Said, SUNDER, SETTLED_GOLD, storyGoal, storyOf, towerOpen, vennHas, vennWaiting } from '../../engine/story';
+import { deserialize, serialize } from '../../engine/saveFormat';
+import { trackedGoal } from '../../engine/goal';
 import type { GameState, Hero } from '../../engine/types';
 import { GEAR, play } from './botPlay';
 
@@ -12,7 +14,7 @@ const asked = { ...base, ...GEAR[5], licensed: true, renown: 9000, story: { clue
 const start: GameState = { ...newGame(1, 'Bot', 'fire'), hero: asked };
 const words = (list: Said[]) => list.map((s) => (typeof s === 'string' ? s : s[1]));
 const ROADS: Path[] = ['overthrow', 'uphold'];
-const chosen = (path: Path) => reduce(reduce(start, { type: 'choose', path }), { type: 'heard' });
+const chosen = (path: Path) => reduce(reduce(reduce(start, { type: 'choose', path }), { type: 'heard' }), { type: 'ordered' });
 const won = (s: GameState, contract: string, rival: 'met' | 'beaten') => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills: 1, loot: 0, rival } });
 
 describe('the choice', () => {
@@ -24,8 +26,20 @@ describe('the choice', () => {
     expect(reduce(s, { type: 'choose', path: 'uphold' })).toBe(s);
     expect(vennHas(s.hero).lines).toBe(CHOICE[path].venn1);
     expect(lock(s, CAUSE[path])).not.toBeNull();
+    // (On the one road, Venn's only got an invitation: it's up in the tower that you're told.)
+    expect([towerOpen(s.hero), reduce(s, { type: 'ordered' })]).toEqual([false, s]);
     s = reduce(s, { type: 'heard' });
     expect(vennWaiting(s.hero)).toBe(false);
+    if (path === 'uphold') {
+      // (And whoever was told at the board, before there was a tower, is asked up to it.)
+      const old = (more: object) => vennWaiting(deserialize(serialize({ ...s, hero: { ...s.hero, story: { ...storyOf(s.hero), invited: undefined, heard: true, ...more } } }))!.hero);
+      expect([old({}), old({ caused: true }), old({ invited: true })]).toEqual([true, false, false]);
+      expect([climbing(s.hero), towerOpen(s.hero), trackedGoal(s.hero)!.who]).toEqual([true, true, 'arbiter']);
+      expect(lock(s, CAUSE[path])).not.toBeNull();
+      expect(reduce(s, { type: 'heard' })).toBe(s);
+      s = reduce(s, { type: 'ordered' });
+    }
+    expect([climbing(s.hero), towerOpen(s.hero)]).toEqual([false, path === 'uphold']);
     expect(storyGoal(s.hero)!.contract).toBe(CAUSE[path]);
     expect(lock(s, CAUSE[path])).toBeNull();
     expect(lock(s, CAUSE[path === 'uphold' ? 'overthrow' : 'uphold'])).not.toBeNull();

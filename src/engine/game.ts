@@ -2,7 +2,7 @@
 import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, KINGS_SPELL, KINGS_SWORD, WHOLE } from './after';
 import { lessonFor, STARTERS } from './forms';
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
-import { CAUSE, CHOICE, choosing, following, GATE, LANTERN_ID, heirWaiting, isCause, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
+import { CAUSE, CHOICE, choosing, climbing, following, GATE, LANTERN_ID, heirWaiting, isCause, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
 import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, OUTFITS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
@@ -321,8 +321,10 @@ function step(state: GameState, action: Action): GameState {
       const s = storyOf(hero);
       // (Not till you've said which.)
       if (heirWaiting(hero) || picking(hero)) return state;
-      return { ...state, hero: { ...hero, story: { ...s, ...(s.founder ? { summoned: true } : s.heard ? { founder: true } : { heard: true }) } } };
+      return { ...state, hero: { ...hero, story: { ...s, ...(s.founder ? { summoned: true } : s.heard ? { founder: true } : s.choice === 'uphold' ? { invited: true } : { heard: true }) } } };
     }
+    case 'ordered':
+      return climbing(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), heard: true } } } : state;
     case 'heir':
       return heirWaiting(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), ...(storyOf(hero).choice === 'uphold' ? { traced: true } : { rime: true }) } } } : state;
     case 'pick': {

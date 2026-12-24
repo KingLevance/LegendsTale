@@ -1,0 +1,173 @@
+/* Up in the Concord's tower: a dark round room with a long table in the middle of it, the four nations laid out on the
+   table like a game, and at the far end, up two steps with the light on it, a chair nobody sits in. Orders turn up on it.
+   (What's said there is in engine/tower.ts.) Everything that stands still is two drawings, as in the schools' halls. */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { NATIONS } from '../engine/content';
+import { CHAIR_Z, HALL_R, SEATS, TABLE } from './arena';
+import { paint } from './art';
+import { box, rod, tint } from './halls';
+import type { Glow } from './lighting';
+import type { Sim } from './sim';
+import type { Particles } from './vfx';
+
+const TAU = Math.PI * 2;
+const HIGH = 8.5;
+const GOLD = '#d9a63a';
+const WOOD = '#4a2c20';
+const WALL = '#3d3f6b';
+const STONE = '#e6dcc6';
+/** Where the order hangs over the seat, and where Selwyn holds it. */
+const ON_CHAIR = new THREE.Vector3(0, 1.75, CHAIR_Z + 0.55);
+const IN_HAND = new THREE.Vector3(2.25, 1.28, -7.35);
+
+export class Chamber {
+  readonly group = new THREE.Group();
+  readonly glow: Glow = { x: 0, y: 3.2, z: CHAIR_Z + 1.4, color: '#ffe2a0', power: 9, reach: 9 };
+  private order: THREE.Mesh;
+  private halo: THREE.Mesh;
+  private beam: THREE.MeshBasicMaterial;
+  /** How long since it came. */
+  private since = Infinity;
+  private had: 'chair' | 'hand' | undefined;
+
+  constructor() {
+    const lit: THREE.BufferGeometry[] = [];
+    const glows: THREE.BufferGeometry[] = [];
+    const inBay = (g: THREE.BufferGeometry, i: number, out = HALL_R) => g.rotateY((i / 12) * TAU + Math.PI).translate(Math.sin((i / 12) * TAU) * out, 0, Math.cos((i / 12) * TAU) * out);
+    const shade = (c: string, k: number) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+    // The floor: dark and pale stone in rings, and the carpet up it to the chair.
+    const rings = [0, 3, 6, 9, 12, HALL_R + 0.4];
+    rings.slice(0, -1).forEach((r0, k) => {
+      const n = 12 + k * 6;
+      for (let i = 0; i < n; i++) lit.push(tint(new THREE.RingGeometry(r0, rings[k + 1], 3, 1, (i / n) * TAU, TAU / n).rotateX(-Math.PI / 2), shade((i + k) % 2 ? '#8d86a0' : '#b3a9b4', 0.94 + ((i * 7) % 5) * 0.03)));
+    });
+    const long = 13.9 - (CHAIR_Z + 2.2);
+    lit.push(box(7.4, 0.03, long, 0, 0.02, CHAIR_Z + 2.2 + long / 2, GOLD), box(7, 0.03, long, 0, 0.032, CHAIR_Z + 2.2 + long / 2, '#6b2338'));
+    // The walls, a rail round them, and the dome.
+    const inside = (g: THREE.BufferGeometry, c: string, low = 1) => tint((g.index ? g.toNonIndexed() : g).scale(-1, 1, 1), c, low);
+    lit.push(inside(new THREE.CylinderGeometry(HALL_R + 0.3, HALL_R + 0.3, HIGH, 48, 1, true).translate(0, HIGH / 2, 0), WALL, 0.75));
+    lit.push(inside(new THREE.CylinderGeometry(HALL_R + 0.15, HALL_R + 0.15, 1.6, 48, 1, true).translate(0, 0.8, 0), WOOD));
+    for (const [y, r] of [[1.6, 0.1], [HIGH, 0.24]]) lit.push(tint(new THREE.TorusGeometry(HALL_R + 0.05, r, 6, 60).rotateX(Math.PI / 2).translate(0, y, 0), GOLD));
+    lit.push(inside(new THREE.SphereGeometry(HALL_R + 0.3, 36, 10, 0, TAU, 0, Math.PI / 2).scale(1, 0.55, 1).translate(0, HIGH, 0), '#2b2c52', 1.2));
+    for (let i = 0; i < 12; i++) {
+      const a = ((i + 0.5) / 12) * TAU;
+      const [x, z] = [Math.sin(a) * (HALL_R - 0.35), Math.cos(a) * (HALL_R - 0.35)];
+      lit.push(rod(0.62, 0.62, 0.5, x, 0, z, STONE), rod(0.42, 0.36, HIGH - 1, x, 0.5, z, STONE, 14, 0.7), rod(0.4, 0.7, 0.5, x, HIGH - 0.6, z, GOLD));
+    }
+    // Between the pillars: tall windows, and the four nations' flags. All four, side by side, and nowhere else are they.
+    const flags = Object.values(NATIONS).map((n) => n.color);
+    for (let i = 1; i < 12; i++) {
+      if (i === 6) continue;
+      if (i % 2) {
+        const arch = new THREE.Shape().moveTo(-0.9, 0).lineTo(0.9, 0).lineTo(0.9, 3.7).absarc(0, 3.7, 0.9, 0, Math.PI, false) as THREE.Shape;
+        glows.push(inBay(tint(new THREE.ShapeGeometry(arch, 12).translate(0, 2.3, 0), '#ffc98a'), i, HALL_R + 0.02));
+        lit.push(inBay(box(2.3, 0.22, 0.6, 0, 2.2, 0.1, STONE), i), inBay(tint(new THREE.TorusGeometry(0.98, 0.12, 6, 18, Math.PI).translate(0, 6, 0), STONE), i));
+        for (const x of [-0.98, 0.98]) lit.push(inBay(box(0.2, 3.8, 0.3, x, 4.1, 0, STONE), i));
+        for (const y of [3.6, 4.9]) lit.push(inBay(box(1.8, 0.09, 0.14, 0, y, 0, STONE), i));
+        lit.push(inBay(box(0.1, 4.6, 0.14, 0, 4.6, 0, STONE), i));
+      } else {
+        const c = flags[[8, 4, 10, 2].indexOf(i)];
+        lit.push(inBay(box(2.5, 0.12, 0.2, 0, 7.1, 0.25, GOLD), i), inBay(box(2.2, 4.6, 0.06, 0, 4.75, 0.25, c, 0.7), i), inBay(box(2.2, 0.2, 0.08, 0, 2.7, 0.26, GOLD), i), inBay(tint(new THREE.CircleGeometry(0.62, 4).translate(0, 5, 0.3), '#fff6e0'), i));
+      }
+    }
+    // The door you came up by.
+    lit.push(inBay(box(3, 4.4, 0.3, 0, 2.2, 0, '#7a4f30', 0.8), 0), inBay(box(0.12, 4.3, 0.36, 0, 2.15, 0.02, '#3a2216'), 0));
+    for (const x of [-1.7, 1.7]) lit.push(inBay(box(0.5, 4.8, 0.6, x, 2.4, 0.05, STONE), 0));
+
+    // The table, dark and long, and on it the four nations: a patch for each, and little soldiers put out in rows.
+    const { z: tz, long: hl, wide: hw } = TABLE;
+    lit.push(box(hw * 2 + 0.3, 0.16, hl * 2 + 0.3, 0, 0.98, tz, WOOD), box(hw * 2 + 0.36, 0.06, hl * 2 + 0.36, 0, 0.9, tz, GOLD), box(hw * 1.1, 0.8, hl * 1.7, 0, 0.45, tz, shade(WOOD, 0.75)));
+    lit.push(box(hw * 1.7, 0.03, hl * 1.5, 0, 1.07, tz, '#e9d9b0'));
+    flags.forEach((c, i) => {
+      const [sx, sz] = [i % 2 ? 1 : -1, i < 2 ? -1 : 1];
+      lit.push(box(hw * 0.74, 0.02, hl * 0.66, 0.6 * sx, 1.09, tz + 1.38 * sz, new THREE.Color(c).lerp(new THREE.Color('#e9d9b0'), 0.35).getStyle()));
+      for (let k = 0; k < 9; k++) {
+        const [x, z] = [0.3 * sx + (k % 3) * 0.2 * sx, tz + (0.62 + Math.floor(k / 3) * 0.3) * sz];
+        lit.push(rod(0.055, 0.02, 0.2, x, 1.1, z, c, 6), tint(new THREE.SphereGeometry(0.045, 6, 5).translate(x, 1.32, z), c));
+      }
+    });
+    // Four chairs with somebody in them.
+    for (const [who, [x, z]] of Object.entries(SEATS)) {
+      const s = Math.sign(x);
+      const c = flags[['vale', 'krane', 'loom', 'rime'].indexOf(who)];
+      lit.push(box(0.95, 0.14, 0.95, x, 0.5, z, WOOD), box(0.8, 0.08, 0.8, x, 0.6, z, c), box(0.12, 1.5, 0.95, x + 0.48 * s, 1.25, z, WOOD), box(0.06, 1, 0.7, x + 0.4 * s, 1.2, z, c));
+      for (const a of [-0.4, 0.4]) for (const b of [-0.4, 0.4]) lit.push(box(0.1, 0.5, 0.1, x + a, 0.25, z + b, shade(WOOD, 0.8)));
+    }
+    // And the one with nobody in it: up two steps, black and gold, and far too tall.
+    const cz = CHAIR_Z;
+    lit.push(rod(2.9, 2.9, 0.18, 0, 0, cz, STONE, 32), rod(2.3, 2.3, 0.36, 0, 0, cz, shade(STONE, 0.92), 32));
+    const DARK = '#241a30';
+    lit.push(box(1.5, 0.5, 1.2, 0, 0.62, cz, DARK), box(1.62, 0.08, 1.3, 0, 0.88, cz, GOLD), box(1.3, 0.12, 1.05, 0, 0.98, cz + 0.03, '#6b2338'));
+    lit.push(box(1.5, 3.1, 0.2, 0, 2.3, cz - 0.6, DARK), box(1.1, 2.3, 0.08, 0, 2.2, cz - 0.48, '#6b2338'));
+    for (const x of [-0.78, 0.78]) {
+      lit.push(rod(0.1, 0.08, 3.9, x, 0.36, cz - 0.6, GOLD, 8), tint(new THREE.OctahedronGeometry(0.2, 0).scale(1, 1.6, 1).translate(x, 4.5, cz - 0.6), GOLD));
+      lit.push(box(0.18, 0.14, 1.15, x, 1.42, cz, GOLD), rod(0.07, 0.07, 0.5, x, 0.9, cz + 0.48, GOLD, 8));
+    }
+    lit.push(tint(new THREE.TorusGeometry(0.72, 0.09, 6, 24, Math.PI).translate(0, 3.85, cz - 0.58), GOLD), tint(new THREE.OctahedronGeometry(0.34, 0).scale(1, 1.5, 0.5).translate(0, 4.25, cz - 0.5), '#fff0c4'));
+    // The Concord's own hangings behind it.
+    for (const x of [-2.6, 2.6]) lit.push(box(1.7, 5.6, 0.08, x, 4.6, -HALL_R + 1.1, '#e8d9b0', 0.65), box(1.9, 0.14, 0.16, x, 7.45, -HALL_R + 1.12, GOLD), tint(new THREE.TorusGeometry(0.42, 0.09, 6, 20).translate(x, 5.4, -HALL_R + 1.18), GOLD));
+    // Candles: on tall stands by the chair, and down the middle of the table.
+    const candle = (x: number, y: number, z: number, h = 0.3) => void (lit.push(rod(0.06, 0.05, h, x, y, z, '#fff4d8', 6)), glows.push(tint(new THREE.SphereGeometry(0.07, 6, 5).scale(1, 1.9, 1).translate(x, y + h + 0.12, z), '#ffd27a')));
+    for (const s of [-1, 1]) {
+      for (const [x, z] of [[4.2, cz + 0.6], [5.6, cz + 2.2], [7, 5], [7.6, 1]]) {
+        lit.push(rod(0.3, 0.1, 0.2, x * s, 0, z, GOLD, 10), rod(0.05, 0.05, 1.7, x * s, 0.1, z, GOLD, 6), box(0.9, 0.06, 0.12, x * s, 1.78, z, GOLD));
+        for (const k of [-0.38, 0, 0.38]) candle(x * s + k, 1.8, z);
+      }
+    }
+    for (const z of [-3.1, 0]) candle(0, 1.08, tz + z, 0.24);
+    // A great ring of them overhead.
+    lit.push(tint(new THREE.TorusGeometry(2.6, 0.09, 6, 40).rotateX(Math.PI / 2).translate(0, 6.2, tz), GOLD), rod(0.05, 0.05, 6, 0, 6.6, tz, GOLD, 6));
+    for (let i = 0; i < 4; i++) lit.push(tint(new THREE.CylinderGeometry(0.03, 0.03, 5.2, 5).rotateZ(Math.PI / 2).rotateY((i / 4) * Math.PI).translate(0, 6.25, tz), GOLD));
+    for (let i = 0; i < 12; i++) candle(Math.sin((i / 12) * TAU) * 2.6, 6.25, tz + Math.cos((i / 12) * TAU) * 2.6);
+
+    const mesh = new THREE.Mesh(mergeGeometries(lit)!, paint('#ffffff', { vertexColors: true }));
+    mesh.receiveShadow = true;
+    this.group.add(mesh, new THREE.Mesh(mergeGeometries(glows)!, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    // The light it stands in.
+    this.beam = new THREE.MeshBasicMaterial({ color: '#ffe6a8', transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2.3, 11, 32, 1, true).translate(0, 5.7, cz), this.beam);
+    beam.renderOrder = 3;
+    this.group.add(beam);
+    this.order = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.66, 0.015), new THREE.MeshBasicMaterial({ color: '#fff3d0' }));
+    this.halo = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 } },
+      vertexShader: 'varying vec2 v; void main() { v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec2 v; uniform float k; void main() { float d = max(0.0, 1.0 - length(v)); gl_FragColor = vec4(vec3(1.0, 0.84, 0.5) * d * d * k, 1.0); }',
+    }));
+    this.halo.renderOrder = 4;
+    this.order.visible = this.halo.visible = false;
+    this.group.add(this.order, this.halo);
+  }
+
+  update(dt: number, clock: number, particles: Particles, council: Sim['council'], camera: THREE.Camera) {
+    const at = council?.order;
+    if (at !== this.had) {
+      if (at === 'chair') {
+        this.since = 0;
+        for (let i = 0; i < 46; i++) {
+          const a = Math.random() * TAU;
+          const v = 0.6 + Math.random() * 2.2;
+          particles.emit({ x: ON_CHAIR.x, y: ON_CHAIR.y, z: ON_CHAIR.z, vx: Math.cos(a) * v, vy: (Math.random() - 0.3) * 2.4, vz: Math.sin(a) * v * 0.6, life: 0.8 + Math.random() * 0.9, size: 0.16, color: '#fff3c4', fadeTo: '#ffb040', gravity: 0.6, drag: 1.6 });
+        }
+      }
+      this.had = at;
+    }
+    this.since += dt;
+    const flash = Math.exp(-this.since * 2.6);
+    this.glow.power = 9 + 26 * flash + Math.sin(clock * 9) * 0.3;
+    this.beam.opacity = 0.09 + 0.3 * flash + 0.015 * Math.sin(clock * 0.9);
+    this.order.visible = this.halo.visible = !!at;
+    if (!at) return;
+    const hung = at === 'chair';
+    this.order.position.copy(hung ? ON_CHAIR : IN_HAND);
+    if (hung) this.order.position.y += 0.06 * Math.sin(clock * 1.8);
+    // (Hers to read, so its back is to the table.)
+    this.order.rotation.set(hung ? 0 : -0.5, hung ? 0.25 * Math.sin(clock * 0.9) : -0.33, 0);
+    this.order.scale.setScalar(hung ? Math.min(1, 0.2 + this.since * 4) : 0.75);
+    this.halo.position.copy(this.order.position);
+    this.halo.quaternion.copy(camera.quaternion);
+    this.halo.scale.setScalar(1 + 2.4 * flash);
+    (this.halo.material as THREE.ShaderMaterial).uniforms.k.value = (hung ? 0.55 : 0.12) + flash * 1.3;
+  }
+}
