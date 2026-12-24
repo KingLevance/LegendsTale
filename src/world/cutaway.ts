@@ -455,6 +455,8 @@ export interface Cut {
   blast?: number;
   /** Something more to say, once it's known (under the banner's count). */
   note?: string;
+  /** Whose sounds it has, when it isn't the same every time (see voices.ts). */
+  voice?: string;
   /** A great spell's cutaway (not a weapon's special move). */
   spell?: boolean;
   /** The weapon in the caster's hand (its id). */

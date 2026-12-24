@@ -154,6 +154,16 @@ VOICES = {
                        lambda: mix((rec('splash_04', 0.3), 1), (rec(SPLASH, 0.4), 0.7), (sub(2.8, 90, 25, 2.8), 1), (rec(GROWL, 0.4), 0.5), (rec(FAR, 0.6), 0.8)), 3),
     'blood.last': (3.2, lambda d: mix((up(choir(notes(-7, *MINOR), d, 0.5), 1.6), 0.9), (beats('bfh1_hit_02', run(12, d, 1.8), 0.6), 0.7), (up(rec(CHOIR, 0.7, 54, d)), 0.6)),
                    lambda: mix((rec(BIG, 0.36), 1), (rec(FAR, 0.42), 1), (sub(4, 95, 21, 2), 1), (choir(notes(-7, *MINOR), 5) * fall(5, 2), 0.8), (rec(ROAR, 0.35), 0.5, 0.1), (rec(TOLL, 0.35), 0.4)), 4),
+    # What gets up out of the snow: bells and a tumble for the snowman, a howl for the wolf, a chest beaten for the yeti,
+    # and the mammoth's trumpet.
+    'whiteout.snowman': (1.6, lambda d: mix((up(glints(d, notes(41, 0, 4, 7), 22, True)), 0.6), (up(wind(d, 2600, 500, 0.4)), 0.8)),
+                         lambda: mix((rec('bfh1_hit_02', 0.55), 0.9), (rec(SHARDS, 0.7), 0.7, 0.05), (wind(1.1, 5000, 500, 0.7) * fall(1.1, 4), 0.8), (sub(1.6, 95, 36), 0.9), (glints(1.6, notes(41, 0, 4, 7), 14), 0.45, 0.25)), 2.2),
+    'whiteout.snowwolf': (2.2, lambda d: mix((up(wind(d, 500, 4200, 0.35)), 0.8), (last(rec('howl', 0.62), d), 0.8), (up(chord(notes(2, 0, 7, 14), d, (300, 4000), up=0.3)), 0.4)),
+                          lambda: mix((rec('roar_02', 0.6), 0.6), (rec(GLASS, 0.5), 0.8), (rec(BIG, 0.65), 0.8), (wind(1.4, 6000, 350, 0.7) * fall(1.4, 3.5), 0.8), (sub(2, 105, 32), 1), (rec(SHARDS, 0.6), 0.5, 0.2)), 2.6),
+    'whiteout.yeti': (2.2, lambda d: mix((beats('bfh1_hit_02', run(10, d), 0.7, [0.4 + 0.06 * i for i in range(10)]), 0.9), (up(wind(d, 3500, 260, 0.4)), 0.7), (last(rec('troll_02', 0.55), d), 0.45)),
+                      lambda: mix((rec(BIG, 0.5), 1), (rec(ROCKS, 0.7, 1.8), 0.6, 0.05), (rec(ROAR, 0.55), 0.45, 0.15), (wind(1.8, 5000, 220, 0.7) * fall(1.8, 3), 0.8), (sub(2.6, 90, 27, 2.8), 1), (rec(SHARDS, 0.5), 0.4, 0.25)), 2.8),
+    'whiteout.mammoth': (3.0, lambda d: mix((up(chord(notes(-5, 0, 7, 12), d, (300, 5200), up=0.5), 1.3), 0.6), (last(rec('roar_01', 0.38), d), 0.6), (beats('slam_02', [0.1, 1.0, 1.9, 2.6], 0.4), 0.7), (up(wind(d, 400, 3800, 0.4)), 0.5)),
+                         lambda: mix((rec(BIG, 0.38), 1), (rec(FAR, 0.45), 1), (rec(GLASS, 0.35), 0.7, 0.05), (rec(ROCKS, 0.55, 1.8), 0.6, 0.08), (sub(3.4, 72, 22, 2.3), 1), (wind(2.6, 4500, 160, 0.7) * fall(2.6, 2.4), 0.7), (choir(notes(-5, 0, 7, 12), 4) * fall(4, 2.6), 0.4)), 3.6),
     # The wind.
     'tempest': (2.4, lambda d: mix((up(wind(d, 250, 3800, 0.4), 1.6), 1), (up(wind(d, 500, 1600, 0.12), 1.6), 0.5), (beats('swish-9', run(14, d), 0.6), 0.5)),
                 lambda: mix((wind(2.2, 3000, 160, 0.8) * fall(2.2, 3), 1), (rec('sfx100v2_air_01', 0.7), 0.6), (sub(1.8, 110, 34), 0.9), (rec(BANG, 0.7), 0.5), (chord(notes(19, *OPEN), 2.4, (5000, 300)) * fall(2.4, 3), 0.35)), 2.4),

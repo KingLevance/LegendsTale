@@ -1933,9 +1933,10 @@ export class WorldScene {
     h.travel = kind;
     // A special move: power gathering, each blow inside it, and the finisher.
     const cut = sim.cut;
-    const own = cut && VOICED[cut.id];
-    if (h.cut && cut?.id !== h.cut) endVoice(h.cut);
-    if (cut && cut.id !== h.cut) {
+    const id = cut ? (cut.voice ?? cut.id) : '';
+    const own = cut && VOICED[id];
+    if (h.cut && id !== h.cut) endVoice(h.cut);
+    if (cut && id !== h.cut) {
       if (!own) playSfx('charge');
       h.hits = 0;
       h.total = false;
@@ -1943,13 +1944,13 @@ export class WorldScene {
     }
     if (cut && own) {
       // Its own rise, a beat of nothing, and its blow (see voices.ts); and all three felt in the hand.
-      const from = riseAt(cut.id);
+      const from = riseAt(id);
       const till = own.blow - HUSH;
       const now = (t: number) => h.at < t && cut.t >= t;
-      if (now(from)) playVoice(cut.id, 'rise', till - from);
-      if (now(till)) playVoice(cut.id, 'hush', HUSH);
+      if (now(from)) playVoice(id, 'rise', till - from);
+      if (now(till)) playVoice(id, 'hush', HUSH);
       if (now(own.blow)) {
-        playVoice(cut.id, 'hit');
+        playVoice(id, 'hit');
         quake();
       } else if (cut.t > from && cut.t < till) tremble((cut.t - from) / (till - from));
       else if (cut.t < from || cut.t > own.blow + 0.8) {
@@ -1969,7 +1970,7 @@ export class WorldScene {
       }
       h.total = !!cut.total;
     }
-    h.cut = cut?.id ?? '';
+    h.cut = id;
   }
 
   private startEffect(e: Effect, sim: Sim) {

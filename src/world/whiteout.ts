@@ -104,6 +104,7 @@ function whiteout() {
     const count = snowCount(foes);
     const i = snowTier(count);
     c.mem.push(i, count);
+    c.voice = `whiteout.${SNOW_TIERS[i].kind}`;
     c.dur = OP.stir + LONG[SNOW_TIERS[i].kind];
     c.blast = SNOW_TIERS[i].blast;
     each((v) => (v.full *= SNOW_TIERS[i].power));

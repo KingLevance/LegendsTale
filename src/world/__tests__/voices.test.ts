@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { HUSH, riseAt, VOICED, voicesOf } from '../../audio/voices';
+import { HUSH, riseAt, VOICED, VOICES_OF, voicesOf } from '../../audio/voices';
 import { SPELLS, STAFFS } from '../../engine/content';
 import { battleStats, newGame } from '../../engine/game';
 import type { SpellId, StaffId } from '../../engine/types';
@@ -13,9 +13,9 @@ const { existsSync } = require('fs');
 const stats = battleStats(newGame(1, 'Aria', 'fire').hero);
 
 /** When a move's blow lands, by its script's own clock. */
-function blowOf(staff: StaffId, spell?: SpellId) {
+function blowOf(staff: StaffId, spell?: SpellId, n = 4) {
   const sim = makeBattleSim('border', 5, stats);
-  const foes = sim.units.filter((u) => u.team === 1).slice(0, 4);
+  const foes = sim.units.filter((u) => u.team === 1).slice(0, n);
   sim.units = foes;
   sim.arena.obstacles.length = 0;
   foes.forEach((u, i) => {
@@ -30,7 +30,7 @@ function blowOf(staff: StaffId, spell?: SpellId) {
     if (f < 3 && spell) input.spells[0] = true;
     else if (f < 3) input.special = true;
     step(sim, input, stats, l, 1 / 30);
-    if (sim.cut?.total) return { id: sim.cut.id, t: sim.cut.t };
+    if (sim.cut?.total) return { id: sim.cut.voice ?? sim.cut.id, t: sim.cut.t };
   }
   throw new Error(`${spell ?? staff}: nothing landed`);
 }
@@ -40,7 +40,7 @@ describe('the great moves, heard', () => {
 
   it('every weapon’s special and every great spell has sounds of its own, and the files are there', () => {
     for (const s of specials) expect(voicesOf([specialFor({ staff: s.id, outfit: 'wizard', spells: [] })])).toHaveLength(1);
-    for (const s of Object.values(SPELLS)) if (cutDef(s.id) && !s.archived) expect(voicesOf([s.id])).toEqual([s.id]);
+    for (const s of Object.values(SPELLS)) if (cutDef(s.id) && !s.archived) expect(voicesOf([s.id])).toEqual(VOICES_OF[s.id] ?? [s.id]);
     for (const id of Object.keys(VOICED)) for (const part of ['rise', 'hit']) expect(existsSync(`assets/audio/voices/${part}_${id.replace('.', '_')}.m4a`)).toBe(true);
   });
 
@@ -53,9 +53,15 @@ describe('the great moves, heard', () => {
     expect(Math.abs(VOICED[id].blow - t)).toBeLessThan(0.1);
   });
 
-  it.each(Object.values(SPELLS).filter((s) => cutDef(s.id) && !s.archived).map((s) => s.id))('%s: the blow’s heard as it lands', (spell) => {
+  it.each(Object.values(SPELLS).filter((s) => cutDef(s.id) && !s.archived && !VOICES_OF[s.id]).map((s) => s.id))('%s: the blow’s heard as it lands', (spell) => {
     const { id, t } = blowOf('wand', spell);
     expect(id).toBe(spell);
+    expect(Math.abs(VOICED[id].blow - t)).toBeLessThan(0.1);
+  });
+
+  it.each([[2, 'snowman'], [4, 'snowwolf'], [7, 'yeti'], [14, 'mammoth']])('Whiteout with %i in the snow: heard as the %s lands', (n, kind) => {
+    const { id, t } = blowOf('wand', 'whiteout', n);
+    expect(id).toBe(`whiteout.${kind}`);
     expect(Math.abs(VOICED[id].blow - t)).toBeLessThan(0.1);
   });
 });
