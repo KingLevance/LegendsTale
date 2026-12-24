@@ -30,6 +30,8 @@ export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | '
 /** Where a weapon or an outfit comes from: a shop, the spoils of a contract, or somebody's thanks (see quests.ts). */
 export type Source = 'shop' | 'found' | 'quest' | 'won';
 /** What's on your head: the outfit's own hat, or one of the others. */
+/** A way of wearing your hair (see HAIR in outfits.ts). */
+export type HairId = 'tied' | 'short' | 'waves' | 'loose' | 'high' | 'buns' | 'curls' | 'goatee' | 'mane' | 'beard';
 export type HatId = 'own' | 'wizard' | 'helm' | 'furs' | 'hood' | 'ragged' | 'horned' | 'crown' | 'straw';
 export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword' | 'demonblade' | 'ninecrown' | 'stoneheart' | 'spiritchains' | 'reaper' | 'titanfists' | 'dawnbow' | 'skypiercer' | 'twinfangs' | 'worldbreaker' | 'galefans' | 'sealtags' | 'aethercannon' | 'wardrum' | 'dawnmirror' | 'heartstrings';
 /** What a weapon is: a staff (fires bolts), a grimoire (floats beside you and throws homing pages), the mana sword (a
@@ -283,6 +285,9 @@ export interface Appearance {
   capeColor: string | null;
   /** The mage's skin (null: as the figures come). */
   skin: string | null;
+  /** The hair, and its colour (null, or missing from older saves: as the figure comes). */
+  hair?: HairId | null;
+  hairColor?: string | null;
   /** Another outfit's look over the one that's worn (null: none). */
   outfit: OutfitId | null;
   /** Which hat, when one is shown (missing from older saves: the outfit's own). */

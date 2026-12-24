@@ -73,7 +73,12 @@ describe('game rules', () => {
     let s = reduce(fresh, { type: 'setAppearance', appearance: { hat: false, robeColor: DYES[0].color } });
     s = reduce(s, { type: 'setAppearance', appearance: { weapon: false, hatColor: DYES[4].color } });
     s = reduce(s, { type: 'setAppearance', appearance: { capeColor: DYES[2].color } });
-    expect(appearanceOf(s.hero)).toEqual({ hat: false, cape: true, weapon: false, robeColor: DYES[0].color, hatColor: DYES[4].color, capeColor: DYES[2].color, skin: null, outfit: null, headwear: 'own' });
+    expect(appearanceOf(s.hero)).toEqual({ hat: false, cape: true, weapon: false, robeColor: DYES[0].color, hatColor: DYES[4].color, capeColor: DYES[2].color, skin: null, hair: null, hairColor: null, outfit: null, headwear: 'own' });
+    // So is hair; and a save from before there was any to choose has its own.
+    const curly = reduce(s, { type: 'setAppearance', appearance: { hair: 'curls', hairColor: '#ec7fa6' } });
+    expect(appearanceOf(deserialize(serialize(curly))!.hero)).toEqual({ ...appearanceOf(s.hero), hair: 'curls', hairColor: '#ec7fa6' });
+    const { hair: _h, hairColor: _c, ...bald } = s.hero.appearance!;
+    expect(appearanceOf({ appearance: bald as never }).hair).toBeNull();
     // A skin tone is kept through a save, and changes nothing else.
     const deep = reduce(s, { type: 'setAppearance', appearance: { skin: SKIN_TONES[6].color } });
     expect(appearanceOf(deserialize(serialize(deep))!.hero)).toEqual({ ...appearanceOf(s.hero), skin: SKIN_TONES[6].color });

@@ -4,7 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DYES, ELEMENT_COLOR, FREE_GEAR, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
+import { DYES, ELEMENT_COLOR, FREE_GEAR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
 import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, spellsKnown } from '../engine/game';
 import { canLayer } from '../engine/forms';
 import { questFor, STORIED } from '../engine/quests';
@@ -290,6 +290,26 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
               })}
             </View>
             {!seen.bare && <Text style={styles.muted}>This form covers you up: your skin shows on the ones with a bare face.</Text>}
+            <Text style={styles.section}>Hair</Text>
+            {HAIRED.has(seen.id) ? (
+              <>
+                <View style={styles.hats}>
+                  <Pick label="Its own" on={!look.hair} onPress={() => style({ hair: null })} />
+                  {Object.values(HAIR).map((h) => (
+                    <Pick key={h.id} label={h.name} on={look.hair === h.id} onPress={() => style({ hair: h.id })} />
+                  ))}
+                </View>
+                <View style={styles.dyes}>
+                  <Pick label="Its own color" on={!look.hairColor} onPress={() => style({ hairColor: null })} />
+                  {HAIR_COLORS.map((h) => (
+                    <Pressable key={h.color} onPress={() => style({ hairColor: h.color })} style={[styles.dye, { backgroundColor: h.color }, look.hairColor === h.color && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={`Hair: ${h.name}`} accessibilityState={{ selected: look.hairColor === h.color }} />
+                  ))}
+                </View>
+                {look.hat && seen.hats && <Text style={styles.muted}>A hat covers most of it. Choose None below to see it all.</Text>}
+              </>
+            ) : (
+              <Text style={styles.muted}>This form has no hair of its own to change.</Text>
+            )}
             <Text style={styles.section}>Hat</Text>
             <View style={styles.hats}>
               <Pick label="None" on={!look.hat} onPress={() => style({ hat: false })} />

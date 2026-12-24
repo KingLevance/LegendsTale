@@ -11,6 +11,8 @@ import { Poser } from './poser';
 import { standIn } from './post';
 import { between, REST, type Stance } from './stance';
 import { reading, type Tome } from './tome';
+import { CUTS, cutAt, type CutName, LETTING_GO, roundAt } from './cuts';
+import { headOf } from './hair';
 import { Leg, legLift, rebuild } from './rig';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -19,7 +21,7 @@ import { glow, paint, plastic } from './art';
 import { makeHilt } from './gear';
 import { holder, HOLDS } from './hold';
 import { makeStaff } from './staffs';
-import type { StaffId, WeaponKind } from '../engine/types';
+import type { HairId, StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
 
 export type CharacterKind = 'mage' | 'knight' | 'archer' | 'champion' | 'minion' | 'boneMage' | 'warlord' | 'warMage';
@@ -36,7 +38,7 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 };
 
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
-export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', ...new Set(Object.values(MODEL_OF))];
+export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', ...new Set(Object.values(MODEL_OF))];
 
 /** Each nation fields soldiers of its own, and each haunt its own dead: the model for a kind of figure there, where it
     isn't the usual one. By nation for an army (see NATIONS in content.ts), by contract for a raid's monsters. */
@@ -128,6 +130,9 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   tiefling: [[0, 0, 0.125, 0.25]],
 };
 
+/** ...and the hair, in all of them. */
+const HAIR_AREA = [0.125, 0, 0.25, 0.25] as const;
+
 // ---------------------------------------------------------------------------------------------------------------
 // Getting a model ready, once: body parts merged into one mesh, clips split into upper and lower halves.
 
@@ -147,9 +152,12 @@ const prepared = new Map<string, Prepared | null>();
 
 /** `hero`: the hat (or helm) and cape (or cloak) stay pieces of their own, so the wardrobe can take them off or dye them
     apart; everyone else's are merged into the body, to draw a whole army cheaply. */
-function prepare(name: ModelName, hero = false): Prepared | null {
-  const key = hero ? `${name}:hero` : name;
+function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepared | null {
+  const key = hero ? `${name}:hero${worn ? `:${worn.hair}:${worn.covered}:${worn.specs}` : ''}` : name;
   if (prepared.has(key)) return prepared.get(key)!;
+  // (With another head on, all but the head is as it was: the clips are the same ones.)
+  const plain = worn ? prepare(name, hero) : null;
+  if (worn && !plain) return null;
   const gltf = modelNow(name);
   // (Not without the clips: a figure prepared before they've loaded would stand frozen for good.)
   if (!gltf || !modelNow('anims')) return null;
@@ -163,6 +171,7 @@ function prepare(name: ModelName, hero = false): Prepared | null {
     const ownHips = scene.getObjectByName('hips')?.position.y ?? 0;
     const clipHips = modelNow('anims')?.scene.getObjectByName('hips')?.position.y ?? 0;
     const big = clipHips > 0 && ownHips / clipHips > 1.15 ? ownHips / clipHips : 1;
+    if (worn) behead(scene, headOf(worn.hair, worn.covered, worn.specs));
     mergeSkinnedParts(scene, hero ? HEADGEAR_OR_CAPE : null);
     // Smooth shading: the low-poly facets blend into round, toy-like surfaces (only really sharp corners stay crisp).
     scene.traverse((o) => {
@@ -171,6 +180,10 @@ function prepare(name: ModelName, hero = false): Prepared | null {
     });
     // Taller and leaner, made into the model's own rest pose (no bone is scaled, so nothing shears as it moves).
     const moved = rebuild(scene, OWN_BUILD[name] ?? proportions());
+    if (plain) {
+      prepared.set(key, (out = { ...plain, scene, moved }));
+      return out;
+    }
     // (The clips that set a joint's place set it for the old build: moved on by as much as the joint was.)
     const shift = (t: THREE.KeyframeTrack) => {
       const dot = t.name.lastIndexOf('.');
@@ -226,6 +239,30 @@ function prepare(name: ModelName, hero = false): Prepared | null {
   }
   prepared.set(key, out);
   return out;
+}
+
+/** Hair of another kind, on a head to go with it (see hair.ts); whether there's a hat over it; and glasses. */
+interface Worn {
+  hair: HairId;
+  covered: boolean;
+  specs: boolean;
+}
+/** Those with a bare head to change for another, and the hair each comes with. */
+const OWN_HAIR: Partial<Record<ModelName, HairId>> = { mage: 'tied', knight: 'short', rogue: 'waves', ranger: 'goatee', witch: 'loose', vampire: 'mane', ninja: 'high', barbarian: 'beard' };
+/** Put another head on it: every point of it tied to the head bone, and set where that head's own points were told from. */
+function behead(scene: THREE.Group, head: THREE.BufferGeometry | null) {
+  if (!head) return;
+  scene.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh || !/_Head(_Hooded)?$/.test(m.name)) return;
+    const k = m.skeleton.bones.findIndex((b) => b.name === 'head');
+    if (k < 0) return;
+    const g = head.clone().applyMatrix4(m.skeleton.boneInverses[k].clone().multiply(m.bindMatrix).invert());
+    const n = g.attributes.position.count;
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(n * 4).map((_, i) => (i % 4 ? 0 : k)), 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 ? 0 : 1)), 4));
+    m.geometry = g;
+  });
 }
 
 /**
@@ -299,7 +336,7 @@ function mergeSkinnedParts(scene: THREE.Group, keep: RegExp | null) {
 // ---------------------------------------------------------------------------------------------------------------
 // Materials
 
-function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][], skin?: string, bare?: [number, number, number, number][]): THREE.MeshPhongMaterial {
+function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][], skin?: string, bare?: [number, number, number, number][], hair?: string): THREE.MeshPhongMaterial {
   const s = src as THREE.MeshStandardMaterial;
   const glowing = /glow/i.test(s.name);
   const mat = new THREE.MeshPhongMaterial({
@@ -313,7 +350,7 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
   });
   plastic(mat);
   const cloth = !!(dye && areas?.length && s.map);
-  const tone = !!(skin && bare?.length && s.map);
+  const tone = !!((skin || hair) && bare?.length && s.map);
   if (cloth || tone) {
     const gloss = mat.onBeforeCompile;
     // Recolour the cloth swatches, keeping their light-to-dark shading; and the skin, which is given as it should look
@@ -326,7 +363,10 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
     const lifted = new THREE.Color(skin ?? '#ffffff');
     lifted.setRGB(Math.pow(lifted.r, 0.72), Math.pow(lifted.g, 0.74), Math.pow(lifted.b, 0.76));
     const uSkin = { value: lifted };
-    const uBare = { value: rects(bare, 2) };
+    const uBare = { value: rects(skin ? bare : undefined, 2) };
+    // (Hair's in the same place in all of them; its own shading, from light at the top to dark, is put back.)
+    const uHair = { value: new THREE.Color(hair ?? '#ffffff') };
+    const uLocks = { value: new THREE.Vector4(...(hair ? HAIR_AREA : ([-1, -1, -1, -1] as const))) };
     mat.onBeforeCompile = (shader, renderer) => {
       gloss.call(mat, shader, renderer);
       shader.uniforms.uDye = uDye;
@@ -334,10 +374,12 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
       if (tone) {
         shader.uniforms.uSkin = uSkin;
         shader.uniforms.uBare = uBare;
+        shader.uniforms.uHair = uHair;
+        shader.uniforms.uLocks = uLocks;
       }
       shader.fragmentShader = `uniform vec3 uDye;
 uniform vec4 uRects[4];
-${tone ? 'uniform vec3 uSkin;\nuniform vec4 uBare[2];' : ''}
+${tone ? 'uniform vec3 uSkin;\nuniform vec4 uBare[2];\nuniform vec3 uHair;\nuniform vec4 uLocks;' : ''}
 float within(vec4 r, vec2 p) { return step(r.x, p.x) * step(p.x, r.z) * step(r.y, p.y) * step(p.y, r.w); }
 ` + shader.fragmentShader.replace(
         '#include <map_fragment>',
@@ -346,7 +388,7 @@ float within(vec4 r, vec2 p) { return step(r.x, p.x) * step(p.x, r.z) * step(r.y
     float inDye = 0.0;
     for (int i = 0; i < 4; i++) inDye = max(inDye, within(uRects[i], vMapUv));
     float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-    ${tone ? 'float inSkin = max(within(uBare[0], vMapUv), within(uBare[1], vMapUv));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * clamp(lum / 0.587, 0.6, 1.3), inSkin);' : ''}
+    ${tone ? 'float inSkin = max(within(uBare[0], vMapUv), within(uBare[1], vMapUv));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * clamp(lum / 0.587, 0.6, 1.3), inSkin);\n    diffuseColor.rgb = mix(diffuseColor.rgb, uHair * (1.16 - 2.0 * vMapUv.y), within(uLocks, vMapUv));' : ''}
     diffuseColor.rgb = mix(diffuseColor.rgb, uDye * clamp(lum * 2.6 + 0.16, 0.0, 1.25), inDye);
   }`,
       );
@@ -443,6 +485,12 @@ export interface Character {
   /** The arms only: a cast or a swing, over this many seconds. `from`: joined part-way through (that share of the
       clip already gone, the rest played over the time given); `then`: another to follow it at once. */
   gesture(clip: string, duration: number, opts?: { at?: number; fade?: number; from?: number; then?: { clip: string; time: number } }): void;
+  /** A cut with a sword (see cuts.ts), over whatever the legs are doing. (`windup`: how long till it lands, if not its own.) */
+  cut(name: CutName, windup?: number): void;
+  /** How far round a cut has turned it, past the way it faces. */
+  readonly round: number;
+  /** The blow itself is going through (not drawn back for it, nor done with it); null when there's no cut. */
+  readonly landing: boolean | null;
   /** The whole body: a dodge, a fall. `hold` keeps its last frame until release(). `from`: as for a gesture. */
   whole(clip: string, duration: number, hold?: boolean, from?: number): void;
   /** A blow, timed to land: the clip is hurried or held back so that the moment its weapon meets its mark (`hitAt`, as
@@ -498,6 +546,10 @@ export interface CharacterOpts {
   capeDye?: string;
   /** The hero's skin (as the figure comes, if not given). */
   skin?: string;
+  /** Hair of another kind, and its colour (as the figure comes, if not given); and a pair of glasses. */
+  hair?: HairId;
+  hairColor?: string;
+  glasses?: boolean;
   /** The hero only: wear another figure altogether (a knight's plate, a skeleton's bones) in place of the mage's. */
   outfit?: ModelName;
   /** The hero only: in place of the outfit's own hat, the one off this figure's head, or one made here. */
@@ -671,7 +723,12 @@ function headwear(from: ModelName | 'crown' | 'straw', hatDye: string | undefine
 
 export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Character | null {
   const name = opts.outfit ?? MODEL_OF[kind];
-  const prep = prepare(name, kind === 'mage');
+  // (A hooded one with hair given has the hood down.)
+  const comes = kind === 'mage' ? (OWN_HAIR[name] ?? (name === 'rogueHooded' && opts.hair ? 'none' : undefined)) : undefined;
+  const hair = opts.hair ?? comes;
+  // (A crown sits on top of whatever's there.)
+  const covered = opts.hat !== false && (opts.headwear ? opts.headwear !== 'crown' : name === 'mage');
+  const prep = prepare(name, kind === 'mage', comes && hair && hair !== 'none' && (hair !== comes || opts.glasses) ? { hair, covered, specs: !!opts.glasses } : null);
   if (!prep) return null;
   const root = new THREE.Group();
   const body = cloneSkinned(prep.scene) as THREE.Group;
@@ -711,7 +768,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       mat = plasticFrom(src, own, cape ? WHOLE : areas);
       flash.push(mat);
     } else if (!mat) {
-      mat = plasticFrom(src, opts.dye, areas, opts.skin, SKIN_AREAS[name]);
+      mat = plasticFrom(src, opts.dye, areas, opts.skin, SKIN_AREAS[name], comes ? opts.hairColor : undefined);
       mats.set(src, mat);
       if (!/glow/i.test(src.name)) flash.push(mat);
     }
@@ -888,6 +945,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     if (stretch) stretch.hips.position.y += (lifted = legLift(stretch.hips, stretch.legs));
   };
 
+  // The cut being made, how far into it, and what it began from; and whether the legs are under way.
+  let cutting: { name: CutName; t: number; slow: number; from: Stance | null } | null = null;
+  let lastCut: Stance = REST;
+  let stride = 0;
   // A gesture to follow the one that's playing, as soon as it's done.
   let next: { clip: string; time: number } | null = null;
   // A spear thrust: besides what the body does, the spear is driven forward through the hands and drawn back.
@@ -927,6 +988,23 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     get reading() {
       return open;
     },
+    get round() {
+      return cutting ? roundAt(CUTS[cutting.name], cutting.t) : 0;
+    },
+    get landing() {
+      if (!cutting) return null;
+      const { hit, off } = CUTS[cutting.name];
+      return off !== undefined && cutting.t > hit * 0.6 && cutting.t < off;
+    },
+    cut(name, windup) {
+      if (lower.held) ch.release();
+      next = null;
+      upper.busy = lower.busy = 0;
+      const c = CUTS[name];
+      // (From wherever the last one had got to.)
+      cutting = { name, t: 0, slow: windup ? c.hit / windup : 1, from: cutting ? lastCut : null };
+      loose.swing(windup ?? c.hit, 0.5, 0);
+    },
     locomote(speed, airborne, how) {
       going = speed > 0.4 || airborne;
       let clip = how?.idle && upper.has(how.idle) ? how.idle : stance?.idle ?? 'Idle';
@@ -957,6 +1035,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
     },
     gesture(clip, duration, o = {}) {
+      cutting = null;
       if (lower.held || !upper.has(clip)) return;
       next = o.then ?? null;
       if (o.from) {
@@ -969,6 +1048,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       struck(clip, upper.busy);
     },
     whole(clip, duration, hold = false, from = 0) {
+      cutting = null;
       next = null;
       for (const l of [upper, lower]) {
         l.play(clip, { loop: false, duration: duration / (1 - from), fade: 0.1, at: from ? from * l.length(clip) : undefined });
@@ -978,6 +1058,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       struck(clip, duration);
     },
     strike(clip, windup, hitAt, wholeBody, follow = 1) {
+      cutting = null;
       if (!upper.has(clip) || (!wholeBody && lower.held)) return 0;
       next = null;
       const len = upper.length(clip);
@@ -992,6 +1073,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       return total;
     },
     wind(clip, time, to) {
+      cutting = null;
       if (!upper.has(clip)) return;
       next = null;
       const at = to * upper.length(clip);
@@ -999,6 +1081,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       upper.busy = 5;
     },
     release() {
+      cutting = null;
       for (const l of [upper, lower]) {
         l.held = false;
         l.busy = 0;
@@ -1013,7 +1096,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       loose.swing(windup, k, turn);
     },
     busy() {
-      return upper.busy > 0 || lower.busy > 0 || lower.held;
+      return upper.busy > 0 || lower.busy > 0 || lower.held || !!cutting;
     },
     update(dt) {
       poser?.undo();
@@ -1059,7 +1142,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         const cur = upper.curName;
         carry.update(dt, lower.held || ((upper.busy > 0 || lower.busy > 0) && cur !== 'Hit_A' && cur !== 'Block' && !cur.startsWith('Dodge')));
       }
-      const free = ch.ease && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
+      if (cutting) {
+        const c = CUTS[cutting.name];
+        cutting.t += dt * (cutting.t < c.hit ? cutting.slow : 1);
+        if (ch.stance || (c.off !== undefined && cutting.t >= c.off + LETTING_GO)) cutting = null;
+      }
+      const free = ch.ease && !cutting && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
       rest?.update(dt, free, going);
       for (const s of spin) {
         s.t += dt;
@@ -1091,6 +1179,20 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (!under && carried && sprint <= 0.01 && amble > 0.01) under = between(JOG, between(carried[0], carried[1], hurry), amble);
       else if (!under && sprint > 0.01) under = sprinting(sprint);
       if (open > 0.01 && !ch.stance) under = reading(under, open, ch.tome?.cast ?? null);
+      stride += ((going ? 1 : 0) - stride) * (1 - Math.exp(-14 * dt));
+      if (cutting) {
+        const c = CUTS[cutting.name];
+        const t = cutting.t;
+        const pose = cutAt(c, t);
+        // (On the move the legs go on running, and the rest of him is in the blow.)
+        pose.walk = stride;
+        const came = Math.min(1, t / 0.06);
+        const left = c.off === undefined ? 1 : 1 - Math.min(1, Math.max(0, (t - c.off) / LETTING_GO));
+        const k = came < 1 ? came : left;
+        const about = (came < 1 && cutting.from) || under || JOG;
+        lastCut = between(about, pose, k * k * (3 - 2 * k));
+        under = lastCut;
+      }
       if (under) (poser ??= new Poser(root, body)).apply(under);
       if (cloak) {
         owed += dt;

@@ -1,7 +1,7 @@
 /* The shapes a mage can take (see forms.ts for how, and why it makes a difference). A form is its look and what it does
    for you, both: no two share a figure, and each is good at something. The look of any form you know can be worn over the
    one that's doing the work. (They're called outfits in the code and in saves, from when Bim was a tailor.) */
-import type { HatId, OutfitDef, OutfitId } from './types';
+import type { HairId, HatId, OutfitDef, OutfitId } from './types';
 
 /** `hp`, `mana`, `ward` are added on; `regen` is mana a second; `speed`, `haste` and `power` are shares (0.1: a tenth
     more); `leech` is the share of the harm you do that comes back as health; `thorns` the share of a blow at close
@@ -36,6 +36,37 @@ export const OUTFITS: Record<OutfitId, OutfitDef> = {
   // Earned.
   hellkin: o({ id: 'hellkin', name: 'Hellkin', description: 'Horns, a tail and a very old leather vest. It came with the sword, and it seems to have opinions.', good: 'Power, and 4% of it back as health', hp: 90, speed: 0.05, power: 0.14, leech: 0.04, bare: true, price: 0, rank: 3, from: 'quest' }),
 };
+
+/** Ways of wearing your hair, for any form with a bare head of its own (HAIRED). */
+export const HAIR: Record<HairId, { id: HairId; name: string }> = {
+  tied: { id: 'tied', name: 'Tied back' },
+  short: { id: 'short', name: 'Short' },
+  waves: { id: 'waves', name: 'Long waves' },
+  loose: { id: 'loose', name: 'Long and straight' },
+  high: { id: 'high', name: 'High ponytail' },
+  buns: { id: 'buns', name: 'Two buns' },
+  curls: { id: 'curls', name: 'Big curls' },
+  goatee: { id: 'goatee', name: 'Swept, with a goatee' },
+  mane: { id: 'mane', name: 'Long, with a beard' },
+  beard: { id: 'beard', name: 'Bald, with a beard' },
+};
+export const HAIRED = new Set<OutfitId>(['wizard', 'regalia', 'duelist', 'wayfarer', 'witch', 'knight', 'ninja', 'wildheart', 'vampire']);
+export const HAIR_COLORS: { name: string; color: string }[] = [
+  { name: 'Black', color: '#1d1a20' },
+  { name: 'Dark brown', color: '#3f2a20' },
+  { name: 'Chestnut', color: '#6e4128' },
+  { name: 'Auburn', color: '#8f3b22' },
+  { name: 'Copper', color: '#d0672a' },
+  { name: 'Honey', color: '#b98443' },
+  { name: 'Golden', color: '#ecc46a' },
+  { name: 'Platinum', color: '#f0e6cf' },
+  { name: 'Silver', color: '#aeb4c0' },
+  { name: 'White', color: '#f3f4f8' },
+  { name: 'Rose', color: '#ec7fa6' },
+  { name: 'Violet', color: '#8a5be0' },
+  { name: 'Blue', color: '#3a6fe0' },
+  { name: 'Teal', color: '#2fb3a4' },
+];
 
 /** Hats, for any form with a bare head under its own. */
 export const HATS: Record<HatId, { id: HatId; name: string }> = {

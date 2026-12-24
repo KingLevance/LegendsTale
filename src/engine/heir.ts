@@ -25,7 +25,7 @@ export const PLAN = {
 export const ASK = 'Whose plan is it?';
 /** The four it could be; and what's wrong with it, if it isn't them. */
 export const SUSPECTS: { id: Adviser; name: string; means: string; no?: string }[] = [
-  { id: 'vale', name: 'Chancellor Vale', means: 'The King of Aurelia’s adviser for thirty-one years.', no: 'Vale has hardly left the palace in thirty-one years. He wouldn’t know the names of any village children.' },
+  { id: 'vale', name: 'Chancellor Vale', means: 'The King of Aurelia’s adviser for thirty-four years.', no: 'Vale has hardly left the palace in thirty-four years. He wouldn’t know the names of any village children.' },
   { id: 'krane', name: 'Counselor Krane', means: 'The King of Drakmoor’s adviser for twenty-six years.', no: 'Krane has never lived anywhere but Drakmoor. She wouldn’t know the names of the Frostmark children.' },
   { id: 'rime', name: 'Speaker Rime', means: 'She’s spoken for the Frostmark Clans for forty years.' },
   { id: 'loom', name: 'Treasurer Loom', means: 'He’s looked after the Verdane League’s money for nineteen years.', no: 'Loom lives in the League. Whoever wrote this knows the Frostmark children by name, so it isn’t him.' },

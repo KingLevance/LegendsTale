@@ -178,61 +178,108 @@ export function makeHilt(color: string, demon = false, crown = false): { hilt: T
   return { hilt, blade };
 }
 
-/** The ribbon of light a swing leaves: the last few positions of the blade's base and tip, fading out behind it. */
+/** The ribbon of light a swing leaves: where the blade has been for the last moment, thinning out behind it. A cut goes
+    half round you in two or three frames, so the places between them are filled in along the curve it went by. */
+const TRAIL_LIFE = 0.17;
+const TRAIL_FILL = 6;
 export class SwingTrail {
   readonly mesh: THREE.Mesh;
   private pos: Float32Array;
   private col: Float32Array;
-  private n: number;
+  private age: Float32Array;
+  private lit: Float32Array;
   private color = new THREE.Color();
-  private filled = 0;
+  private core = new THREE.Color();
+  /** Where it was the last two times. */
+  private was: Float32Array[] = [];
 
-  constructor(color: string, samples = 12) {
-    this.n = samples;
-    this.pos = new Float32Array(samples * 2 * 3);
-    this.col = new Float32Array(samples * 2 * 3);
+  constructor(
+    color: string,
+    private n = 72,
+  ) {
+    const n3 = n * 3 * 3;
+    this.pos = new Float32Array(n3);
+    this.col = new Float32Array(n3);
+    this.age = new Float32Array(n).fill(9);
+    this.lit = new Float32Array(n);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    // (Three to each place: the hilt end, most of the way along, and the point. It's brightest along the edge.)
     const index: number[] = [];
-    for (let i = 0; i < samples - 1; i++) {
-      const a = i * 2;
-      index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
+    for (let i = 0; i < n - 1; i++)
+      for (let k = 0; k < 2; k++) {
+        const a = i * 3 + k;
+        index.push(a, a + 1, a + 3, a + 1, a + 4, a + 3);
+      }
     geo.setIndex(index);
     this.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;
     this.mesh.visible = false;
     this.color.set(color);
+    this.core.set(color).lerp(new THREE.Color('#ffffff'), 0.7);
   }
 
-  /** Add where the blade is now, at this brightness (0 lets the trail die away). */
-  push(base: THREE.Vector3, tip: THREE.Vector3, strength: number) {
-    const { pos, col, n } = this;
-    pos.copyWithin(6, 0, (n - 1) * 6);
-    pos[0] = base.x;
-    pos[1] = base.y;
-    pos[2] = base.z;
-    pos[3] = tip.x;
-    pos[4] = tip.y;
-    pos[5] = tip.z;
-    this.filled = strength > 0 ? Math.min(n, this.filled + 1) : 0;
+  private add(at: ArrayLike<number>, age: number, lit: number) {
+    const { pos, n } = this;
+    pos.copyWithin(9, 0, (n - 1) * 9);
+    this.age.copyWithin(1, 0, n - 1);
+    this.lit.copyWithin(1, 0, n - 1);
+    for (let c = 0; c < 3; c++) {
+      pos[c] = at[c];
+      pos[c + 3] = at[c] + (at[c + 3] - at[c]) * 0.72;
+      pos[c + 6] = at[c + 3];
+    }
+    this.age[0] = age;
+    this.lit[0] = lit;
+  }
+
+  /** Add where the blade is now, `dt` since the last. (Not for a blade that's only being carried about: `on`.) */
+  push(base: THREE.Vector3, tip: THREE.Vector3, on: number, dt: number) {
+    if (dt <= 1e-4) return;
+    const { col, n, was } = this;
+    const now = Float32Array.of(base.x, base.y, base.z, tip.x, tip.y, tip.z);
+    for (let i = 0; i < n; i++) this.age[i] += dt;
+    const p1 = was[0];
+    // (By how fast the point's going: it lights as the blow comes round, and not while it's drawn back.)
+    const far = p1 ? Math.hypot(now[3] - p1[3], now[4] - p1[4], now[5] - p1[5]) : 0;
+    const lit = far > 6 ? 0 : on * Math.min(1, Math.max(0, (far / dt - 9) / 16));
+    if (p1 && lit > 0) {
+      // (The first of it: whatever the blade was doing before this isn't part of the curve.)
+      const p0 = (this.lit[0] > 0 && was[1]) || p1;
+      // (Begun from here, dark: not run on from wherever the last one ended.)
+      if (!(this.lit[0] > 0)) this.add(p1, dt, 0);
+      const at = new Float32Array(6);
+      for (let f = 1; f <= TRAIL_FILL; f++) {
+        const k = f / TRAIL_FILL;
+        const [k2, k3] = [k * k, k * k * k];
+        for (let c = 0; c < 6; c++) {
+          const m0 = (now[c] - p0[c]) / 2;
+          const m1 = 2 * (now[c] - p1[c]) - m0;
+          at[c] = (2 * k3 - 3 * k2 + 1) * p1[c] + (k3 - 2 * k2 + k) * m0 + (3 * k2 - 2 * k3) * now[c] + (k3 - k2) * m1;
+        }
+        this.add(at, dt * (1 - k), lit);
+      }
+    } else if (this.lit[0] > 0) this.add(now, 0, 0);
+    this.was = [now, p1 ?? now];
+    let any = false;
     for (let i = 0; i < n; i++) {
-      // Brightest at the newest sample and towards the tip.
-      const f = i < this.filled ? strength * (1 - i / n) : 0;
-      for (let k = 0; k < 2; k++) {
-        const o = (i * 2 + k) * 3;
-        const w = f * (k ? 1 : 0.15);
-        col[o] = this.color.r * w;
-        col[o + 1] = this.color.g * w;
-        col[o + 2] = this.color.b * w;
+      const f = Math.max(0, 1 - this.age[i] / TRAIL_LIFE) * this.lit[i];
+      if (f > 0) any = true;
+      for (let k = 0; k < 3; k++) {
+        const o = (i * 3 + k) * 3;
+        const w = f * (k === 0 ? 0 : k === 1 ? 0.38 * f : 1);
+        const c = k === 2 ? this.core : this.color;
+        col[o] = c.r * w;
+        col[o + 1] = c.g * w;
+        col[o + 2] = c.b * w;
       }
     }
-    const geo = this.mesh.geometry;
-    geo.attributes.position.needsUpdate = true;
-    geo.attributes.color.needsUpdate = true;
-    this.mesh.visible = this.filled > 1;
+    this.mesh.visible = any;
+    if (!any) return;
+    this.mesh.geometry.attributes.position.needsUpdate = true;
+    this.mesh.geometry.attributes.color.needsUpdate = true;
   }
 }
 

@@ -17,6 +17,7 @@ How it's done (an army doesn't take orders from a guild that rents out mages, so
 - **The advisers.** Long ago the Concord sent four of its own to the four courts, and they've worked their way up since: **Chancellor Vale** (Aurelia), **Counselor Krane** (Drakmoor), **Treasurer Loom** (the Verdane League) and **Speaker Rime** (Frostmark). Everyone trusts them, and nobody at home knows who they write to. The Concord's file on them is headed "Our secret agents".
 - **The forged letters.** Venn writes each side a letter from its own king or chiefs, or one it seems to have caught from the enemy. The adviser is the one who says it's genuine, and what ought to be done about it.
 - **The cause.** Where a war needs a reason, the Concord makes one: a village burned in somebody else's coats. **Eskerfell**, Perrin's village in Frostmark, was one of these. Perrin finds that out in act 3, from the contract for the Sundering, which says the same was done there.
+- **The thirty-one.** The little kids who live at Magacia's school. They're not from Eskerfell: Perrin is the only one who lived from there. They're from other places the wars burned, and the school took them in the way it took Perrin in, so Perrin looks after them and reads to them at bedtime. Perrin says so after Frostmark Pass (`after`), and again when you choose.
 
 Clues from the first day:
 - Every payout shows a Concord tithe, and `hero.tithed` keeps the total for the reveal.

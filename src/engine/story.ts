@@ -66,7 +66,7 @@ export const RISING: Record<string, Meeting> = {
     hello: ['You must be freezing. I grew up here, and I’m freezing!', 'Aurelia hired me, and I nearly said no, because the Frostmark Clans are my own people. Aurelia says the Clans started this. What did the Clans tell you?'],
     yield: ['All right, you win. I have to show you something.', 'The Clans went to war because Aurelian soldiers burned down one of their toll houses. This man is one of the ones who did it.', 'But he’s got a mage’s license from the Concord in his boot. He isn’t a soldier at all! He’s one of our mages, dressed up as one!'],
     clue: { title: 'Mages dressed as soldiers', text: 'The Clans went to war because men in Aurelian coats burned down their toll house. One of those men was carrying a Concord license. He was a mage in disguise, so the Concord did it, and let Aurelia take the blame.' },
-    after: ['My village was burned down when I was nine. It was called Eskerfell. People saw men in Aurelian coats that night, just like this time.', 'Speaker Rime told everybody that Aurelia did it. She speaks for all the Clans, so nobody questioned it. Now I’m starting to.'],
+    after: ['My village was burned down when I was nine. It was called Eskerfell. I was the only one who got out. People saw men in Aurelian coats that night, just like this time.', 'I had nowhere to go, so the school here took me in. Thirty-one little kids live there now, and every one of them lost their home in a war too. I read to them at bedtime.', 'Speaker Rime told everybody that Aurelia did it. She speaks for all the Clans, so nobody questioned it. Now I’m starting to.'],
   },
   nest: {
     side: 'ally',
@@ -270,7 +270,7 @@ export function papers(hero: Hero): Paper[] {
     {
       over: 'THE CONCORD · OUR SECRET AGENTS',
       title: 'Beside the four rulers',
-      body: ['Aurelia: Chancellor Osric Vale, 31 years. Drakmoor: Counselor Ilse Krane, 26 years. The Verdane League: Treasurer Bastian Loom, 19 years. The Frostmark Clans: Speaker Hedda Rime, 40 years.', 'All four are completely trusted. Nobody suspects them.'],
+      body: ['Aurelia: Chancellor Osric Vale, 34 years. Drakmoor: Counselor Ilse Krane, 26 years. The Verdane League: Treasurer Bastian Loom, 19 years. The Frostmark Clans: Speaker Hedda Rime, 40 years.', 'All four are completely trusted. Nobody suspects them.'],
       sign: 'Copied out by Venn, Guildmaster',
       rook: 'These are the closest advisers to all four rulers, and they all secretly work for the Concord. Speaker Rime’s one of them! She was a friend of my family. She gave me my name!',
     },
@@ -409,7 +409,7 @@ export const CHOICE: Record<Path, Choice> = {
     means: 'Stop the wars for good. Nobody knows if the nations will start hunting mages again.',
     reply: [
       'Okay. I thought you’d say that. Part of me was hoping you would.',
-      'But there are thirty-one little kids at the school here. If the nations turn on mages again, the Concord is the only thing protecting them.',
+      'But think about the thirty-one little kids who live at the school. They lost their homes in the wars, the same as I did, and they’ve got nowhere else to go. If the nations turn on mages again, the Concord is the only thing protecting them.',
       'When I lost my home, this city was the only place that took me in. I can’t help you tear it down.',
       'So I have to stand in your way. Please don’t come to the Sundering. But you’re going to, aren’t you?',
     ],
@@ -541,7 +541,7 @@ export const SUNDER: Record<Path, SunderSaid> = {
     when you've seen to it. */
 export const POSTS: Record<Path, { keeper: string; voice?: Voice; done: Said[] }[]> = {
   overthrow: [
-    { keeper: 'Chancellor Vale', done: [['vale', 'That letter’s a forgery! I have served this crown for thirty-one years!'], ['captain', 'Then why’s it in the same handwriting as the orders you gave me this morning?']] },
+    { keeper: 'Chancellor Vale', done: [['vale', 'That letter’s a forgery! I have served this crown for thirty-four years!'], ['captain', 'Then why’s it in the same handwriting as the orders you gave me this morning?']] },
     { keeper: 'The Royal Herald', done: [['soldier', 'That’s our king’s messenger, and he’s wearing the enemy’s coat under his own. He’s been lying to both sides!']] },
     { keeper: 'Speaker Rime', done: [['rime', 'I’ve known most of you since the day you were born. Would I lie to you?'], ['soldier', 'It says here you did, Speaker. It’s got your name on it, right next to Eskerfell.']] },
   ],

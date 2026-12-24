@@ -180,7 +180,7 @@ export const STAFFS: Record<StaffId, StaffDef> = {
   heartstrings: { id: 'heartstrings', name: 'Puppet Strings', description: 'Ten threads nobody else can see. They cut, and they drag; and the heavy attack ties them to a foe, who fights for you until they snap.', kind: 'strings', element: 'shadow', power: 21, rate: 0.38, price: 2200, rank: 3, from: 'found', color: '#6e4326', trim: '#ff5d8f' },
 };
 
-export { HATS, OUTFITS } from './outfits';
+export { HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS } from './outfits';
 export { HUNTS } from './quests';
 
 export const NATIONS: Record<NationId, NationDef> = {

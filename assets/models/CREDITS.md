@@ -21,6 +21,9 @@ arrow, spear, halberd, daggers, hammers) are from **KayKit Fantasy Weapons Bits*
 "The Complete KayKit Collection"). Both are packed by `scripts/pack-models.mjs`, which says what is kept and changed
 (clips cut down to the body's bones, textures converted to JPEG).
 
+The heads to choose between (`h_heads.glb`) are cut from the same characters, CC0 1.0, by `scripts/pack-heads.py`; the
+curls, the buns and the glasses are made in the game (`src/world/hair.ts`).
+
 ## The battlefields
 
 `p_places.glb` (houses, walls, towers, trees, rocks, graves, fences, siege engines and the rest of what stands on the

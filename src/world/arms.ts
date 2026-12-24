@@ -593,18 +593,30 @@ export function whirl(at: number, dir: number, big: number) {
 function raise(at: number) {
   if (on(at)) card({ tile: 'glint', x: ax(0.2, 0.3), y: hy(2.3), z: az(0.2, 0.3), size: 0.9, grow: 1.5, life: 0.16, hot: 1, color: st.c.core });
 }
+/** What a cut throws off as it goes by, the way it's going (`dir` 1: to your left): the blade's own light is drawn behind it
+ *  (see SwingTrail), so this is only sparks off the end of it, and dust off the ground. */
+function wake(at: number, dir: number) {
+  if (!on(at)) return;
+  const p = st.p;
+  for (let i = 0; i < 14; i++) {
+    const a = p.yaw + dir * (-0.9 + 2 * (i / 13));
+    const [x, z, y] = [p.x + Math.sin(a) * 2.3, p.z + Math.cos(a) * 2.3, hy(1.25 - 0.7 * (i / 13) * dir + (dir < 0 ? -0.5 : 0))];
+    const go = p.yaw + dir * (-0.9 + 2 * (i / 13) + Math.PI / 2);
+    card({ tile: 'glint', x, y, z, size: 0.32 + 0.2 * rnd(i, st.c.key), life: 0.28 + 0.2 * rnd(i, 3), vx: Math.sin(go) * 7 + Math.sin(a) * 3, vz: Math.cos(go) * 7 + Math.cos(a) * 3, vy: 1 + 2 * rnd(i, 5), face: 'camera', hot: 1, color: i % 3 ? st.c.color : st.c.core });
+  }
+  const g = ground(p.x, p.z);
+  sparks(ax(1.4), g + 0.3, az(1.4), 6, 4, { life: 0.6, size: 0.6, color: '#8d8898', fadeTo: '#4a4652', drag: 3, gravity: -0.5 }, true);
+  light(ax(1.2), hy(1.2), az(1.2), 3, 8, 0.12);
+}
 defineAct('blade0', 0.5, () => {
-  raise(0.02);
-  whirl(0.14, 1, 1);
+  wake(0.14, 1);
 });
 defineAct('blade1', 0.5, () => {
   // The flash at the blade as it turns back.
-  if (on(0.1)) {
-    card({ tile: 'star', x: ax(0.9, -0.4), y: hy(1.3), z: az(0.9, -0.4), size: 2.6, grow: 1.6, life: 0.16, hot: 1, color: '#ffffff', spin: 2 });
-    card({ tile: 'flare', x: ax(0.9, -0.4), y: hy(1.3), z: az(0.9, -0.4), size: 3.6, grow: 1.3, life: 0.14, hot: 1, color: st.c.core });
-    light(ax(0.9), hy(1.3), az(0.9), 6, 10, 0.12, '#ffffff');
+  if (on(0.08)) {
+    card({ tile: 'star', x: ax(0.9, -0.4), y: hy(1.3), z: az(0.9, -0.4), size: 1, grow: 1.4, life: 0.1, hot: 1, color: st.c.core, spin: 2 });
   }
-  whirl(0.14, -1, 1.05);
+  wake(0.14, -1);
 });
 defineAct('blade2', 0.75, () => {
   raise(0.04);

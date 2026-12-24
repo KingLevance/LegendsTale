@@ -12,7 +12,7 @@ import type { Loadout, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleR
 const LOG_LIMIT = 30;
 
 /** Experience needed to go from `level` to the next. */
-export const DEFAULT_APPEARANCE: Appearance = { hat: true, cape: true, weapon: true, robeColor: null, hatColor: null, capeColor: null, skin: null, outfit: null, headwear: 'own' };
+export const DEFAULT_APPEARANCE: Appearance = { hat: true, cape: true, weapon: true, robeColor: null, hatColor: null, capeColor: null, skin: null, hair: null, hairColor: null, outfit: null, headwear: 'own' };
 
 /** How the hero looks (an older save without a wardrobe gets the defaults). */
 export function appearanceOf(hero: Pick<Hero, 'appearance'>): Appearance {

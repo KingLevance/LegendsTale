@@ -9,7 +9,7 @@ import { STAFF_SPILL } from './staffs';
 import { swatting } from './swat';
 import { ROLL_TIME, rolledOver, rolling } from './roll';
 import type { Tome } from './tome';
-import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
+import { ELEMENT_COLOR, ELEMENT_CORE, HAIR_COLORS, HAIRED, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { BED, CHAIR_Z, doorOf, HALL_R, NEIGHBOR, SEA_LEVEL, SEATS, whoAt } from './arena';
 import { crest } from './crest';
@@ -38,6 +38,7 @@ import type { Input } from './input';
 import type { Way } from './guide';
 import { Guide } from './guideview';
 import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LIES, LOOK_UP, PULL_TIME, Sim, Team, Unit, fightPace } from './sim';
+import { type CutName, isCut } from './cuts';
 import { Rubble } from './rubble';
 import type { CutProp, CutVictim, PropKind } from './cutaway';
 import { CutStage, warmCutMaterials } from './cutscene';
@@ -202,32 +203,50 @@ const STREAK = [0.1, 0.07];
 const FOLLOW_THROUGH = 0.3;
 const HEAVY: Partial<Record<UnitKind, string>> = { soldier: 'Melee_1H_Attack_Jump_Chop', fiend: 'Melee_1H_Attack_Jump_Chop', brute: '2H_Melee_Attack_Spin' };
 const RIPOSTE: Partial<Record<UnitKind, string>> = { soldier: 'Block_Attack', fiend: '1H_Melee_Attack_Stab', brute: '2H_Melee_Attack_Stab' };
-/** Perrin Rook (see rook.ts): a worn dark coat, the hood up, a storm spear; and the clip for each blow (a thrust, the wide
+/** Perrin Rook (see rook.ts): a worn dark coat, long red hair, a storm spear; and the clip for each blow (a thrust, the wide
     sweep, the spear raised to call the storm down). */
-const ROOK_LOOK = { dye: '#3a3450', tip: '#b79cff', weapon: 'spear' as const, staff: 'skypiercer' as const, blade: STAFFS.skypiercer.color, trim: STAFFS.skypiercer.trim, outfit: 'rogueHooded' as const, capeDye: '#2b2740', seed: 0.4 };
+const ROOK_LOOK = { dye: '#3a3450', tip: '#b79cff', weapon: 'spear' as const, staff: 'skypiercer' as const, blade: STAFFS.skypiercer.color, trim: STAFFS.skypiercer.trim, outfit: 'rogueHooded' as const, hat: false, hair: 'waves' as const, hairColor: '#c9602a', skin: '#f8d8c4', capeDye: '#2b2740', seed: 0.4 };
 /** ...and in the coat the Concord gave them (see sunder.ts). */
 const ROOK_COAT = { ...ROOK_LOOK, dye: '#f1e8d6', capeDye: '#c9962f' };
 /** Arbiter Selwyn (see arbiter.ts): the Concord's white and gold, and an archmage's staff. */
-const ARBITER_LOOK = { dye: '#f1e8d6', tip: '#ffd36a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: STAFFS.archstaff.color, trim: STAFFS.archstaff.trim, capeDye: '#c9962f', hatDye: '#f1e8d6', seed: 0.7 };
+const ARBITER_LOOK = { dye: '#f1e8d6', tip: '#ffd36a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: STAFFS.archstaff.color, trim: STAFFS.archstaff.trim, capeDye: '#c9962f', hat: false, hair: 'short' as const, hairColor: '#f3f4f8', skin: '#5f3722', seed: 0.7 };
 /** The King of Aurelia (see king.ts): royal blue, and a crown he never liked. And who's under it: a young man in a robe that
     was old three hundred years ago. */
-const KING_LOOK = { dye: '#2c4a9e', tip: '#ffe9a8', weapon: 'sword' as const, staff: 'ninecrown' as const, blade: '#ffd98a', trim: '#e0b13c', headwear: 'crown' as const, capeDye: '#8c1f3c', seed: 0.2 };
-const LORNE_LOOK = { dye: '#e9dfc8', tip: '#ffffff', weapon: 'sword' as const, staff: 'ninecrown' as const, blade: '#fff6e0', trim: '#c9a85a', hat: false, capeDye: '#6b5a8f', seed: 0.2 };
+const KING_LOOK = { dye: '#2c4a9e', tip: '#ffe9a8', weapon: 'sword' as const, staff: 'ninecrown' as const, blade: '#ffd98a', trim: '#e0b13c', headwear: 'crown' as const, hair: 'mane' as const, hairColor: '#c3c6cf', skin: '#c2855a', capeDye: '#8c1f3c', seed: 0.2 };
+const LORNE_LOOK = { dye: '#e9dfc8', tip: '#ffffff', weapon: 'sword' as const, staff: 'ninecrown' as const, blade: '#fff6e0', trim: '#c9a85a', hat: false, hair: 'curls' as const, hairColor: '#241a1c', skin: '#c2855a', capeDye: '#6b5a8f', seed: 0.2 };
 /** Speaker Rime (see stalk.ts): an old woman in the Clans' pale blue. */
-const RIME_LOOK = { dye: '#7fa6c2', tip: '#ffd98a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#ffd98a', trim: '#dfeaf2', capeDye: '#3f5f80', hatDye: '#cfe2ee', seed: 0.55 };
+const RIME_LOOK = { dye: '#7fa6c2', tip: '#ffd98a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#ffd98a', trim: '#dfeaf2', capeDye: '#3f5f80', hatDye: '#cfe2ee', hair: 'loose' as const, hairColor: '#f3f4f8', skin: '#f8d8c4', seed: 0.55 };
 /** Who there is in Emeric's head (see mind.ts): his own people, as well as he can remember them; what's left when he
     can't; and what's in the middle of it, in nine crowns' worth of black, and then in nothing. */
-const FRIEND_LOOK = { dye: '#b98a56', tip: '#ffe3a0', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#ffe3a0', trim: '#8a6a44', hat: false, capeDye: '#7d8f5a', seed: 0.4 };
-const FADED_LOOK = { ...FRIEND_LOOK, dye: '#c9ccd6', capeDye: '#b4b8c6', trim: '#d8dbe6', seed: 0.9 };
-const HUSK_LOOK = { ...KING_LOOK, dye: '#1c1526', capeDye: '#3a1258', trim: '#6a4a9a', tip: '#a98cff', blade: '#a98cff' };
+const FRIEND_LOOK = { dye: '#b98a56', tip: '#ffe3a0', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#ffe3a0', trim: '#8a6a44', hat: false, hair: 'high' as const, hairColor: '#6e4128', skin: '#a2683f', capeDye: '#7d8f5a', seed: 0.4 };
+const FADED_LOOK = { ...FRIEND_LOOK, hairColor: '#b9bdc9', skin: '#dcdfe8', dye: '#c9ccd6', capeDye: '#b4b8c6', trim: '#d8dbe6', seed: 0.9 };
+const HUSK_LOOK = { ...KING_LOOK, hairColor: '#3a2a55', dye: '#1c1526', capeDye: '#3a1258', trim: '#6a4a9a', tip: '#a98cff', blade: '#a98cff' };
 const BLANK_LOOK = { ...LORNE_LOOK, dye: '#d9d4ea', capeDye: '#2a1840', trim: '#8f7ac0', tip: '#a98cff', blade: '#a98cff' };
 /** The other three who sit round the Concord's table, each in the colours of whoever they advise. */
 const COUNCIL: Record<string, NonNullable<Parameters<typeof makeCharacter>[1]>> = {
-  vale: { dye: '#2f5fb8', weapon: 'none', capeDye: '#e6c25a', hat: false, seed: 0.15 },
-  krane: { dye: '#a8322a', weapon: 'none', capeDye: '#3a2024', hatDye: '#7a2020', seed: 0.35, skin: SKIN_TONES[4 % SKIN_TONES.length].color },
-  loom: { dye: '#2f8a4a', weapon: 'none', capeDye: '#8a6a2a', hatDye: '#e0c060', seed: 0.8, skin: SKIN_TONES[2].color },
+  vale: { dye: '#2f5fb8', weapon: 'none', capeDye: '#e6c25a', hat: false, hair: 'beard', hairColor: '#e6e2da', seed: 0.15 },
+  krane: { dye: '#a8322a', weapon: 'none', capeDye: '#3a2024', hat: false, hair: 'high', hairColor: '#1d1a20', seed: 0.35, skin: SKIN_TONES[4].color },
+  loom: { dye: '#2f8a4a', weapon: 'none', capeDye: '#8a6a2a', hatDye: '#e0c060', hair: 'goatee', hairColor: '#8f3b22', glasses: true, seed: 0.8, skin: SKIN_TONES[2].color },
   rime: { ...RIME_LOOK, weapon: 'none', staff: undefined },
 };
+/** Those who keep the shops and teach the schools, and Mrs. Tansy: nobody in Magacia looks like anybody else. (A school's
+    teacher is the same outside its door as in.) */
+type Person = Pick<NonNullable<Parameters<typeof makeCharacter>[1]>, 'hair' | 'hairColor' | 'skin' | 'glasses' | 'hat' | 'headwear' | 'hatDye'>;
+const PEOPLE: Record<string, Person> = {
+  contracts: { hat: false, hair: 'tied', hairColor: '#aeb4c0', skin: '#a2683f', glasses: true },
+  staffs: { hat: false, hair: 'high', hairColor: '#8f3b22', skin: '#7f4d2f' },
+  robes: { hat: false, hair: 'buns', hairColor: '#ec7fa6', skin: '#f8d8c4' },
+  tansy: { hat: false, hair: 'loose', hairColor: '#aeb4c0', skin: '#c2855a', glasses: true },
+  fire: { hair: 'loose', hairColor: '#d0672a', skin: '#f4b993' },
+  frost: { hair: 'goatee', hairColor: '#f0e6cf', skin: '#f8d8c4' },
+  storm: { hat: false, hair: 'waves', hairColor: '#ecc46a', skin: '#a2683f' },
+  earth: { headwear: 'straw', hair: 'loose', hairColor: '#f3f4f8', skin: '#7f4d2f' },
+  wind: { hair: 'curls', hairColor: '#b98443', skin: '#dda36c' },
+  shadow: { hair: 'mane', hairColor: '#1d1a20', skin: '#f8d8c4' },
+  light: { hat: false, hair: 'curls', hairColor: '#3f2a20', skin: '#5f3722' },
+  arcane: { hair: 'beard', hairColor: '#8a5be0', skin: '#c2855a', glasses: true },
+};
+const HAIR_KINDS = ['curls', 'tied', 'loose', 'short', 'waves', 'high', 'goatee', 'buns', 'beard'] as const;
 const SEAT_HIGH = 0.14;
 /** Doors, and desks, with nobody standing at them. */
 /** What's taken off to lie down in. */
@@ -987,7 +1006,7 @@ export class WorldScene {
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {
         if (UNKEPT.has(s.id)) return;
-        const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : s.id === 'arbiter' ? ARBITER_LOOK : { dye: s.color, tip: s.school ? ELEMENT_COLOR[s.school] : '#ffe27a', seed: i * 0.37, headwear: s.school === 'earth' ? 'straw' : undefined, hat: s.school !== 'light' && s.school !== 'storm' }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
+        const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : s.id === 'arbiter' ? ARBITER_LOOK : { dye: s.color, tip: s.school ? ELEMENT_COLOR[s.school] : '#ffe27a', seed: i * 0.37, ...PEOPLE[s.school ?? s.id] }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
         const [x, z] = s.stand ?? [s.x * 1.08, s.z * 1.08];
         body.root.position.set(x, arena.heightAt(x, z) + (s.id === 'teacher' ? 0.1 : 0), z);
         body.root.rotation.y = Math.atan2(-x, -z);
@@ -1105,7 +1124,7 @@ export class WorldScene {
     this.weaponShown = shown;
     if (gear.color) this.bladeColor.set(gear.color);
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
-    this.hero = this.makeBody('mage', { dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, skin: app?.skin ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) }, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
+    this.hero = this.makeBody('mage', { dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, skin: app?.skin ?? undefined, hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || undefined, hairColor: app?.hairColor ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) }, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.heroHead = undefined;
     this.heroLeft = undefined;
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
@@ -1315,7 +1334,7 @@ export class WorldScene {
     if (arena.tower || arena.lodge?.place === 'room') return;
     const add = (color: string, x: number, z: number, yaw: number, walk?: { r: number; a: number; v: number }) => {
       const n = this.folk.length;
-      const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color }, () => wizardRig(this.geo, color, '#ffe27a'));
+      const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color, hair: HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length], hairColor: HAIR_COLORS[(n * 5) % HAIR_COLORS.length].color }, () => wizardRig(this.geo, color, '#ffe27a'));
       body.root.position.set(x, arena.heightAt(x, z), z);
       body.root.rotation.y = yaw;
       // (Their hats and capes go without shadows of their own: it can't be told, and there are a good many of them.)
@@ -2616,7 +2635,7 @@ export class WorldScene {
     // (Turning takes a moment, not a frame, unless a script or a journey has you.)
     if (cut || tr || Number.isNaN(hs.yaw)) hs.yaw = p.yaw;
     else hs.yaw += Math.atan2(Math.sin(p.yaw - hs.yaw), Math.cos(p.yaw - hs.yaw)) * (1 - Math.exp(-20 * dt));
-    h.root.rotation.y = hs.yaw + fade * fade * 5;
+    h.root.rotation.y = hs.yaw + fade * fade * 5 + (cut ? 0 : (h.ch?.round ?? 0));
     const shrink = tr?.kind === 'out' ? 1 - 0.92 * tr.amount * tr.amount : 1;
     if (tr?.kind === 'land' && hs.travel === 'drop') {
       hs.squash = 1;
@@ -2643,7 +2662,7 @@ export class WorldScene {
       h.root.rotation.set(cut.tilt, p.yaw, cut.roll, 'YXZ');
       this.tmp.set(0, mid, 0).applyEuler(h.root.rotation);
       h.root.position.add(off.set(-this.tmp.x, mid - this.tmp.y, -this.tmp.z));
-    } else if (h.root.rotation.order !== 'XYZ') h.root.rotation.set(0, hs.yaw, 0, 'XYZ');
+    } else if (h.root.rotation.order !== 'XYZ') h.root.rotation.set(0, hs.yaw + (h.ch?.round ?? 0), 0, 'XYZ');
     if (tr?.kind !== 'drop') hs.slam = false;
     const down = p.down > 0;
     const ch = h.ch;
@@ -2677,14 +2696,16 @@ export class WorldScene {
         }
         if (p.casts !== hs.casts) {
           const c = CAST[p.castWhat] ?? CAST.staff;
-          if (c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
+          if (isCut(p.castWhat)) ch.cut(p.castWhat);
+          else if (c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
           else if (c.whole) ch.whole(c.clip, c.time, false, c.from);
           else ch.gesture(c.clip, c.time, { from: c.from, then: c.then });
           if (this.book) this.bookCast = { way: c.hold !== undefined || c.clip === 'Spellcast_Raise' ? 'raise' : p.castWhat === 'fan' ? 'sweep' : 'throw', t: 0, time: Math.max(0.36, c.time), hold: c.hold !== undefined };
           if (c.kick !== undefined) ch.kick(c.kick);
           // The weight goes into it: a blow is drawn back and driven through, a shot kicks back, a spell is thrown
           // from the chest.
-          if (c.clip.includes('Melee')) ch.push(c.time * 0.4, c.whole ? 1 : 0.7, twistOf(c.clip));
+          if (isCut(p.castWhat)) void 0; // (all in the cut)
+          else if (c.clip.includes('Melee')) ch.push(c.time * 0.4, c.whole ? 1 : 0.7, twistOf(c.clip));
           else if (c.clip.includes('Ranged')) ch.jolt(-0.35);
           else ch.jolt(0.4);
           const el = SPELLS[p.castWhat as keyof typeof SPELLS]?.element;
@@ -2858,7 +2879,7 @@ export class WorldScene {
     ch.root.updateMatrixWorld(true);
     const base = blade.localToWorld(this.tmp.set(0, 0.15, 0));
     const tip = blade.localToWorld(this.tmp2.set(0, BLADE_LENGTH, 0));
-    this.swingTrail.push(base, tip, hs.blade > 0.3 ? Math.min(1, hs.swing * 1.6) : 0);
+    this.swingTrail.push(base, tip, hs.blade > 0.3 && (ch.landing ?? hs.swing > 0) ? 1 : 0, dt);
   }
 
   /** The grimoire floats at your left shoulder on a spring: open in a fight, shut and tucked behind you in town, swung
@@ -3129,7 +3150,7 @@ export class WorldScene {
     // (Turning takes a moment, not a frame; caught up in a special move, it faces as the script says.)
     if (caught || cutting || v.fresh || Number.isNaN(v.yaw)) v.yaw = u.yaw;
     else v.yaw += Math.atan2(Math.sin(u.yaw - v.yaw), Math.cos(u.yaw - v.yaw)) * (1 - Math.exp(-13 * dt));
-    body.root.rotation.y = v.yaw;
+    body.root.rotation.y = v.yaw + (body.ch?.round ?? 0);
     body.root.rotation.x = 0;
     body.root.scale.setScalar(v.size);
     body.root.rotation.z = 0;
@@ -3179,7 +3200,8 @@ export class WorldScene {
         else if (u.rook) clip = ROOK_BLOWS[u.swing] ?? ROOK_BLOWS[0];
         // Feet planted (or the whole of him in it, for a heavy one), the body goes into the blow; stepping in, just the
         // arms. The blade meets its mark as the blow lands, and then carries on through at the clip's own pace.
-        ch.strike(clip, windup, HIT_AT[clip] ?? a.hit, a.whole || u.swing === 2 || !u.moving);
+        if (u.rook?.king && u.swing < 3) ch.cut(`sword${u.swing}` as CutName, windup);
+        else ch.strike(clip, windup, HIT_AT[clip] ?? a.hit, a.whole || u.swing === 2 || !u.moving);
         v.strikeAt = u.def.ranged ? -9 : this.clock + windup;
         if (dt > 0) this.sound(u.def.ranged ? (kind === 'archer' ? 'bow' : 'cast_whoosh') : a.whole || u.swing === 2 ? 'swing_heavy' : 'swing', u.x, u.z, 18, 0.7);
       } else if (u.guard > v.guard + 0.05) {

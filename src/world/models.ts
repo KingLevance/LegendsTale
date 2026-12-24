@@ -38,6 +38,8 @@ export const MODEL_FILES = {
   // What the quests end with.
   boneGolem: require('../../assets/models/a_bone_golem.glb'),
   frostGolem: require('../../assets/models/a_frost_golem.glb'),
+  // Every bare head there is, to be worn by any of them: hair, in other words (see hair.ts).
+  heads: require('../../assets/models/h_heads.glb'),
   // Every character stands on the same skeleton, so their animation clips are kept once, here.
   anims: require('../../assets/models/anims.glb'),
   // The weapons the hero carries (KayKit Fantasy Weapons Bits): one named piece each.
