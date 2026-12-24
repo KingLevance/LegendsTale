@@ -14,7 +14,7 @@ import type { Said } from '../engine/story';
 import { beats, card, defineAct, easeOut, light, on, prop, rnd, seg, shake, sound, sparks, st } from './cutaway';
 import type { King, KingKit } from './king';
 import { say, sayNext, type Rival } from './rival';
-import { ARRIVE } from './rook';
+import { ARRIVE, keepUp } from './rook';
 import type { Sim, Unit } from './sim';
 import { ringOut as ring } from './spells';
 
@@ -73,14 +73,7 @@ export function follow(k: King, sim: Sim, dt: number, kit: KingKit, look?: Spot,
     const d = far(at, w);
     w.rook!.home = { x: w.x, z: w.z };
     if (d > 15) return kit.put(w, at.x, at.z);
-    // (They don't shuffle about every time you turn round.)
-    const going = d > (w.moving ? 0.5 : 2.4);
-    w.rook!.mark = look ?? { x: p.x + Math.sin(p.yaw) * 6, z: p.z + Math.cos(p.yaw) * 6 };
-    if (!going) return;
-    const v = Math.min(d, Math.min(8, 2 + d * 2) * dt);
-    kit.walk(w, ((at.x - w.x) / d) * v, ((at.z - w.z) / d) * v);
-    w.moving = true;
-    w.rook!.mark = at;
+    if (!keepUp(w, at.x, at.z, dt, kit.walk)) w.rook!.mark = look ?? { x: p.x + Math.sin(p.yaw) * 6, z: p.z + Math.cos(p.yaw) * 6 };
   });
 }
 

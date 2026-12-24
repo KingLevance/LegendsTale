@@ -1600,7 +1600,7 @@ function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, even
       putDown(sim, u, x, z);
       if (u.rook) u.rook.home = { x: u.x, z: u.z };
     },
-    walk: (u, dx, dz) => void moveBody(arena, u, dx * (u.slow > 0 ? 0.6 : 1), dz * (u.slow > 0 ? 0.6 : 1), 0.45),
+    walk: (u, dx, dz) => walkOn(sim, u, dx * (u.slow > 0 ? 0.6 : 1), dz * (u.slow > 0 ? 0.6 : 1), 0.45),
     drag: (dx, dz) => void moveBody(arena, p, dx, dz, PLAYER_RADIUS),
     hurt: (share, by) => damagePlayer(sim, stats.maxHp * share + stats.ward, stats, by, by),
     hold(sec) {
@@ -1688,7 +1688,7 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
     smite(x, z, r) {
       for (const u of sim.units) if (u.team === 1 && !u.rook && u.state !== 'dead' && Math.hypot(u.x - x, u.z - z) < r) damageUnit(sim, u, stats.power * 3, false, 'light', true);
     },
-    walk: (u, dx, dz) => void moveBody(arena, u, dx, dz, 0.5),
+    walk: (u, dx, dz) => walkOn(sim, u, dx, dz, 0.5),
   };
 }
 
@@ -1762,6 +1762,15 @@ function moveBody(arena: Arena, b: { x: number; z: number }, dx: number, dz: num
   if (!blocked(arena, nx, b.z, radius, short)) b.x = nx;
   if (!blocked(arena, b.x, nz, radius, short)) b.z = nz;
   return Math.hypot(b.x - x0, b.z - z0);
+}
+
+/** Moved by whatever script they're in. (Those of the story have no step of their own that'd say how fast they're going,
+ *  and without it their legs don't know: they'd glide.) */
+function walkOn(sim: Sim, u: Unit, dx: number, dz: number, radius: number) {
+  const { x, z } = u;
+  moveBody(sim.arena, u, dx, dz, radius);
+  if (!u.rook || !sim.dt) return;
+  Object.assign(u, { vx: (u.x - x) / sim.dt, vz: (u.z - z) / sim.dt, moving: true });
 }
 
 /** The nearest place to (x,z) inside the exam's ring. */

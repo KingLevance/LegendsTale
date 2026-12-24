@@ -68,6 +68,8 @@ export interface RookMind {
   king?: 'king' | 'lorne' | 'shade';
   /** In the Concord's coat; and the last push of it, while it lasts (see sunder.ts). */
   coat?: boolean;
+  /** How fast they're walking along with you, if they are (see keepUp). */
+  gait?: number;
   clash?: { k: number; t: number } | null;
 }
 
@@ -87,6 +89,27 @@ export interface RookKit {
 type Mark = { x: number; y: number; z: number; vx: number; vz: number };
 
 export const makeMind = (x: number, z: number): RookMind => ({ role: 'still', move: 'rest', t: 0, step: 0, wait: 1, guardIn: 3, steady: 0, side: 1, turnIn: 2, hits: [], grown: 0, gx: x, gz: z, last: 'rest', phase: 1, ease: 1, hurt: 0, caught: 0, bolts: [], seen: {}, home: { x, z }, mark: { x, z: z - 3 } });
+
+/** Walking along with you, to a spot that goes where you go: off once it's left them behind, up to speed and down again,
+ *  and there before they stop. True while they're on their way (and looking where they're going). */
+export function keepUp(u: Unit, x: number, z: number, dt: number, walk: (u: Unit, dx: number, dz: number) => void): boolean {
+  const m = u.rook!;
+  const dx = x - u.x;
+  const dz = z - u.z;
+  const d = Math.hypot(dx, dz);
+  // (They don't shuffle about every time you turn round.)
+  const want = d > (m.gait ? 0.5 : 2.4) ? Math.min(9, 1 + d * 2) : 0;
+  const was = m.gait ?? 0;
+  m.gait = want > was ? Math.min(want, was + 22 * dt) : Math.max(want, was - 30 * dt);
+  if (m.gait <= 0 || d < 0.05) {
+    m.gait = 0;
+    return false;
+  }
+  const v = Math.min(d, m.gait * dt) / d;
+  walk(u, dx * v, dz * v);
+  m.mark = { x: u.x + (dx / d) * 5, z: u.z + (dz / d) * 5 };
+  return true;
+}
 
 /** The seconds each move shows itself before it lands. */
 export const TELL = { lunge: 0.72, stab: 0.42, sweep: 0.6, bolt: 0.95, leap: 1.75, fall: 0.5, vanish: 1.05 };

@@ -5,9 +5,10 @@
                 Put them down, show the soldiers there the letters, and they come over to you, from both armies.
               uphold: Perrin's already shown them, and the armies have joined up against you. Clear each, and the advisers
                 come back in behind you with a better story, and the soldiers there go back to fighting each other.
-     read     everything stops, and they stand round while what's in the letters is read out
+     read     everything stops, and they stand round while what's in the letters is read out (uphold: by Perrin, who's come
+              to do it, and stays: they watch the waves from among the soldiers, and then it's them)
      waves    the Concord's Wardens, with both armies on your side; or those who won't wait, with only Selwyn on it
-     arrive   Perrin, who's taken the other road
+     arrive   Perrin, who's taken the other road: out of the sky; or a few steps forward
      duel     ...and halfway through, something new: the Concord's stars, or the storm itself
      clash    the last of it: all you have against all they have, and whoever pushes harder
      yield    beaten, they say what they think of it, and go
@@ -18,7 +19,7 @@ import { POSTS, SUNDER, type Path } from '../engine/story';
 import { GOLD, STAR_TELL, STAR_WIDE } from './arbiter';
 import { beats, card, defineAct, during, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st, streak } from './cutaway';
 import { say, sayNext, type Rival } from './rival';
-import { ARRIVE, BOLT_WIDE, TELL } from './rook';
+import { ARRIVE, BOLT_WIDE, keepUp, TELL } from './rook';
 import { RING, type SiegeKit } from './siege';
 import type { Sim, Unit } from './sim';
 import { felt, floor, jolt, ringOut, STORM, strike } from './spells';
@@ -213,13 +214,31 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
       s.falling = [];
       // (The Concord's own, caught at it, are out of this.)
       if (!up) for (const q of s.posts) kit.remove(q.by[0]);
+      // (You're well inside it, wherever the nearest open ground was.)
+      const out = Math.hypot(p.x - s.x, p.z - s.z);
+      if (out > s.r - 6) {
+        p.x = s.x + ((p.x - s.x) * (s.r - 6)) / out;
+        p.z = s.z + ((p.z - s.z) * (s.r - 6)) / out;
+        p.y = sim.arena.heightAt(p.x, p.z);
+      }
       kit.surround(s);
       if (s.arbiter) kit.put(s.arbiter, p.x - 3, p.z + 1);
-      kit.act(up ? 'rook.vanish' : 'sunder.pages', p.x, p.z);
-      say(r, said.read);
       kit.feed(up ? 'Both armies have put down their swords.' : 'Both armies are reading their own orders.');
       to(s, 'read');
-      return null;
+      if (!up) {
+        kit.act('sunder.pages', p.x, p.z);
+        say(r, said.read);
+        return null;
+      }
+      // Perrin, down in front of you, where everybody can see them. (No part of the fight yet.)
+      const a = Math.atan2(s.x - p.x, s.z - p.z);
+      const u = kit.rook(p.x + Math.sin(a) * 7, p.z + Math.cos(a) * 7, false);
+      r.rook = u;
+      u.team = 0;
+      u.leap = FROM;
+      u.rook!.mark = { x: p.x, z: p.z };
+      kit.act('rook.arrive', u.x, u.z);
+      return { x: u.x, z: u.z };
     }
     if (!here) return null;
     const n0 = s.posts.indexOf(near);
@@ -253,12 +272,30 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
     return null;
   }
   if (s.stage === 'read') {
+    const u = up ? r.rook : null;
+    if (u) {
+      u.leap = s.t < ARRIVE ? FROM * Math.min(1, Math.max(0, (ARRIVE - s.t) / 0.22)) : 0;
+      u.rook!.mark = { x: p.x, z: p.z };
+      if (s.t < ARRIVE) return null;
+      if (r.said === 1) {
+        r.said = 2;
+        kit.act('sunder.pages', u.x, u.z);
+        say(r, said.read);
+      }
+    }
     if (s.t < 2 || !quiet(r)) return null;
     wave(s, r, kit);
     to(s, 'waves');
     return null;
   }
   if (s.stage === 'waves') {
+    if (r.rook) {
+      // (Out of the way of it, in front of the soldiers on the far side.)
+      const u = r.rook;
+      const d = Math.hypot(u.x - s.x, u.z - s.z) || 1;
+      u.rook!.home = { x: s.x + ((u.x - s.x) / d) * (s.r - 1), z: s.z + ((u.z - s.z) / d) * (s.r - 1) };
+      u.rook!.mark = { x: p.x, z: p.z };
+    }
     if (s.t < 1.5 || kit.called() > 0) {
       s.pause = 1.6;
       return null;
@@ -271,6 +308,15 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
     }
     kit.stand();
     // On the far side of the ring from you.
+    if (r.rook) {
+      // Been here all along: they come out to you.
+      const u = r.rook;
+      const d = Math.hypot(u.x - p.x, u.z - p.z) || 1;
+      const near = Math.min(d, 6);
+      Object.assign(u.rook!, { home: { x: p.x + ((u.x - p.x) / d) * near, z: p.z + ((u.z - p.z) / d) * near }, mark: { x: p.x, z: p.z } });
+      to(s, 'arrive');
+      return { x: u.x, z: u.z };
+    }
     const a = Math.atan2(s.x - p.x, s.z - p.z);
     const x = s.x + Math.sin(a) * 7;
     const z = s.z + Math.cos(a) * 7;
@@ -287,7 +333,7 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
   const m = u.rook!;
   if (s.stage === 'arrive') {
     m.mark = { x: p.x, z: p.z };
-    u.leap = s.t < ARRIVE ? FROM * Math.min(1, Math.max(0, (ARRIVE - s.t) / 0.22)) : 0;
+    u.leap = !up && s.t < ARRIVE ? FROM * Math.min(1, Math.max(0, (ARRIVE - s.t) / 0.22)) : 0;
     if (s.t < ARRIVE) return null;
     if (r.stage !== 'arrive') {
       r.stage = 'arrive';
@@ -305,6 +351,7 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
     }
     if (!quiet(r) || !here || s.arbiter) return null;
     r.stage = 'here';
+    u.team = 1;
     fight(u, 0.5);
     kit.lock(u);
     to(s, 'duel');
@@ -460,16 +507,11 @@ function beside(s: Sunder, sim: Sim, dt: number, kit: SunderKit, here: boolean) 
   const x = p.x - Math.cos(p.yaw) * 3;
   const z = p.z + Math.sin(p.yaw) * 3;
   const d = Math.hypot(x - u.x, z - u.z);
-  u.rook!.mark = { x: p.x + Math.sin(p.yaw) * 12, z: p.z + Math.cos(p.yaw) * 12 };
-  if (here && p.onGround && d > 24) {
+  if (here && p.onGround && d > 16) {
     kit.act('arbiter.flit', u.x, u.z);
     kit.put(u, x, z);
     kit.act('arbiter.flit', u.x, u.z);
-  } else if (here && d > 2.2) {
-    const v = Math.min(6.5, d * 1.6) * dt;
-    kit.walk(u, ((x - u.x) / d) * v, ((z - u.z) / d) * v);
-    u.moving = true;
-  }
+  } else if (!here || !keepUp(u, x, z, dt, kit.walk)) u.rook!.mark = { x: p.x + Math.sin(p.yaw) * 12, z: p.z + Math.cos(p.yaw) * 12 };
   if (!here || (s.stage !== 'posts' && s.stage !== 'waves') || (s.help -= dt) > 0) return;
   const near = sim.units.filter((o) => o.team === 1 && o.state !== 'dead' && Math.hypot(o.x - p.x, o.z - p.z) < 18);
   s.help = near.length ? 5.5 : 1;

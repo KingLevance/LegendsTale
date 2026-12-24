@@ -121,6 +121,9 @@ describe('the Sundering', () => {
     let result: unknown;
     let n = 0;
     const over: number[] = [];
+    let glided = 0;
+    let walked = 0;
+    const w = { x: 0, z: 0 };
     const r = play('sundering', hero, 5, rivalFor(hero, 'sundering', 5), (sim, t, events) => {
       const b = sim.battle!;
       const s = b.sunder!;
@@ -128,6 +131,22 @@ describe('the Sundering', () => {
       at[s.stage] ??= Math.round(t);
       const v = b.rival!;
       if (v.line && said[said.length - 1] !== v.line) said.push(v.line);
+      // Perrin's there to be seen, whenever they're heard.
+      if (v.line && v.voice === 'rook' && s.stage !== 'out') {
+        expect(sim.units).toContain(v.rook);
+        // (In the ring with you; a duel can stray over the edge of it.)
+        if (s.stage !== 'duel') expect(Math.hypot(v.rook!.x - s.x, v.rook!.z - s.z)).toBeLessThan(s.r + 3);
+      }
+      // Selwyn's legs know it when she's walking.
+      const a = s.arbiter;
+      if (a) {
+        const d = Math.hypot(a.x - w.x, a.z - w.z);
+        if (d > 0.06 && d < 0.4) {
+          if (a.moving && Math.hypot(a.vx, a.vz) > 1) walked++;
+          else glided++;
+        }
+        Object.assign(w, { x: a.x, z: a.z });
+      }
       if (s.stage === 'posts' && !p.travel && p.down === 0 && p.onGround) {
         const next = s.posts.find((q) => !q.done);
         if (next && (next.beaten || Math.hypot(p.x - next.x, p.z - next.z) > 14)) Object.assign(p, { x: next.x + (next.beaten ? 1 : 7), z: next.z });
@@ -138,6 +157,7 @@ describe('the Sundering', () => {
     });
     if (process.env.BOT_REPORT) console.log(path, JSON.stringify({ ...r, at, over }), said.join(' | '));
     expect(r.result).toBe('victory');
+    expect([glided < 1 + walked * 0.05, walked > 20]).toEqual([true, path === 'uphold']);
     expect(result).toMatchObject({ rival: 'beaten', victory: true });
     const all = SUNDER[path];
     for (const k of ['read', 'arrive', 'yield', 'end'] as const) for (const line of words(all[k])) expect(said).toContain(line);
