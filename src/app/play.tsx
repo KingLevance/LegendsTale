@@ -6,7 +6,7 @@ import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react
 import { loadSoundSettings, playSfx, preloadSfx, setMusic } from '../audio/sound';
 import { BattleHud, ExamHud, HubHud, MyDraw, Weighed } from '../components/Hud';
 import { MoveBanner } from '../components/MoveBanner';
-import { KingPanel, LicensePanel, NotebookPanel, PapersPanel, PayoutPanel, RookPanel, SkipPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
+import { AfterPanel, KingPanel, LicensePanel, NotebookPanel, PapersPanel, PayoutPanel, RookPanel, SkipPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
 import { LodgePanel } from '../components/LodgePanel';
 import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
@@ -82,6 +82,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   // Something tried on: in the inventory, or borrowed to take out to the training yard. (Never on a contract.)
   const [trial, setTrial] = useState<Trial | null>(null);
   const [notes, setNotes] = useState(false);
+  // It's all over, and what came after is being told.
+  const [telling, setTelling] = useState(false);
   // The exam: leaving it early, being asked about.
   const [leaving, setLeaving] = useState(false);
   // (`first`: no license yet when it began.)
@@ -138,6 +140,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     veil.setValue(1);
     setCover({ k: 0, note: '' });
     setHeld(w.id);
+    return w.runtime;
   };
   /** Up to a station: through a school's door, one way or the other, or whatever window it has. */
   const visit = (s: Station) => {
@@ -182,6 +185,17 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const home = () => {
     dispatch({ type: 'dismissPayout' });
     go({ kind: 'hub' });
+  };
+  /** What came after is told from over Magacia, once the war's behind you; and then you're down there in it. */
+  const afterwards = () => {
+    setTelling(true);
+    if (mode.kind === 'hub') runtime.survey(true);
+    else go({ kind: 'hub' }).survey(true);
+  };
+  const told = () => {
+    dispatch({ type: 'dismissPayout' });
+    setTelling(false);
+    runtime.survey(false);
   };
 
   // The exam, done or left: they hold a license from here on (it's written down at once, before the paper is put away).
@@ -270,12 +284,12 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           world mounted, still running and drawing underneath the new one.) */}
       <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
-      {!talking && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} />}
+      {!talking && !telling && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} noDash={hud.noDash} />}
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {hud.clash !== null && !hud.over ? <PushBack k={hud.clash} them={hud.rival?.name === SPEAKER.king.name ? 'EMERIC' : 'PERRIN'} icon={WEAPON_ICON[STAFFS[staff].kind]} onPush={() => runtime.pushBack()} /> : null}
       {hud.scales && !hud.cut ? <Weighed scales={hud.scales} /> : null}
       {hud.cut && hud.drawn ? <MyDraw lot={hud.drawn} /> : null}
-      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => go({ kind: 'hub' })} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && <HubHud borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
+      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => go({ kind: 'hub' })} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && !telling && <HubHud borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
       {wardrobe && (
         <Inventory
           state={state}
@@ -299,7 +313,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
       {hud.siege?.reading && !hud.over && <PapersPanel hero={state.hero} onDone={() => runtime.putAway()} />}
       {hud.choosing && !hud.over && <KingPanel path={hud.choosing} onChoose={(e) => runtime.decide(e)} />}
-      {payout && <PayoutPanel hero={state.hero} payout={payout} onDone={home} />}
+      {payout && !telling && <PayoutPanel hero={state.hero} payout={payout} onDone={home} onAfter={afterwards} />}
+      {payout?.ended && telling && held === null && <AfterPanel hero={state.hero} ending={payout.ended} onDone={told} />}
       {hud.tint && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: hud.tint }]} />}
       {(contract?.id === LANTERN_ID || contract?.id === KING.uphold) && <Dark on={hud.dark} color={contract?.id === LANTERN_ID ? '#05060f' : '#fff6e6'} />}
       {contract && <Letterbox on={hud.intro} />}

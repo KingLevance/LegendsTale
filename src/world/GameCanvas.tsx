@@ -248,7 +248,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
             shifted = want;
             ws.setShift(want);
           }
-          ws.update(runtime.sim, runtime.input, runtime.aim, runtime.paused && !runtime.posing && !runtime.sim.council ? 0 : dt, runtime.way());
+          ws.update(runtime.sim, runtime.input, runtime.aim, runtime.paused && !runtime.posing && !runtime.sim.council && !runtime.sim.aloft ? 0 : dt, runtime.way());
           // The last frame finished on the chip before this one is handed over: at most one ever waiting, so what's on
           // the screen is never more than a frame behind. (The world was moved on meanwhile, while the chip drew.)
           const t2 = clock();

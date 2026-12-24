@@ -255,6 +255,22 @@ describe('Emeric Lorne', () => {
     expect([...grown]).toEqual([1]);
   });
 
+  it('can’t be dashed about in, his head, till there’s somebody in it to fight', () => {
+    const { hero } = sent('uphold');
+    const dashed = new Set<string>();
+    let was = 0;
+    let n = 0;
+    play(KING.uphold, hero, 5, rivalFor(hero, KING.uphold, 5), (sim) => {
+      const k = sim.battle!.king!;
+      if (k.stage === 'clash' && n++ % 5 === 0) k.tapped = true;
+      if (sim.player.blinkCd > was) dashed.add(k.stage);
+      was = sim.player.blinkCd;
+      if (k.stage === 'mind' || k.stage === 'duel') sim.player.early.blink = 0.2;
+    }, 480);
+    expect(dashed).not.toContain('mind');
+    expect(dashed).toContain('duel');
+  });
+
   it('only has to be gone through once: his head', () => {
     let s = sent('uphold');
     const seen: string[] = [];

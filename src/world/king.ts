@@ -185,6 +185,9 @@ const TOLD: Record<Exclude<Move, 'rest' | 'blood'>, string> = {
   arcane: 'He’s drinking your mana! Get right away from him, or hit him till he lets go',
 };
 
+/** Going about in his memories, and once he's beaten, there's nobody to dash away from (and a thumb that only means to walk
+ *  does it by accident). */
+export const dashless = (b: { king?: King | null }) => !!b.king && ['mind', 'kneel', 'rest', 'choose', 'after'].includes(b.king.stage);
 export const makeKing = (path: Path, at: { x: number; z: number; r: number; mid: { x: number; z: number } }, again: boolean, toll = 'forty', spots: { x: number; z: number }[] = [], recalled = false): King => ({
   path, stage: 'hello', t: 0, ...at, turned: true, phase: 1, who: null, rook: null, arbiter: null, move: 'rest', moveT: 0, step: 0, wait: 1, deck: [], side: 1, turnIn: 2,
   discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, lot: null, mend: null, last: null, slash: null, done: 0, shades: [], shadeHp: 0, spent: 0, stray: 3, ease: 1, seen: {},

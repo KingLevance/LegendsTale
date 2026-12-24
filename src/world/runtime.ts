@@ -6,7 +6,7 @@ import { siegeLabel } from './siege';
 import { causeLabel } from './cause';
 import { stalkLabel } from './stalk';
 import { TINT } from './mind';
-import { kingFights, kingLabel } from './king';
+import { dashless, kingFights, kingLabel } from './king';
 import { sunderLabel } from './sunder';
 import { type Goal, trackedGoal } from '../engine/goal';
 import { lessonFor } from '../engine/forms';
@@ -139,6 +139,8 @@ export interface HudSnapshot {
   sneaking: boolean;
   /** Nothing to attack with, just now; and what the whole picture's washed with (see mind.ts). */
   unarmed: boolean;
+  /** Nowhere to dash to, and nothing to dash from (see `dashless`). */
+  noDash: boolean;
   tint: string | null;
   /** The spell just read off a scroll, for as long as the news of it shows. */
   scroll: SpellId | null;
@@ -335,6 +337,11 @@ export class WorldRuntime {
       this.shift = null;
       p.lit = false;
     }
+  }
+
+  /** Up over the city, to look down on it; or back to where you're standing. */
+  survey(on: boolean) {
+    this.sim.aloft = on;
   }
 
   /** Down on your bed, or up off it. */
@@ -695,6 +702,7 @@ export class WorldRuntime {
       guides: !b?.stalk && !b?.king,
       way: ((w) => (w && Math.hypot(w.x - p.x, w.z - p.z) > w.near + 0.75 ? w.say : null))(this.way()),
       sneaking: !!b?.stalk || b?.king?.stage === 'mind' || beaten,
+      noDash: !!b && dashless(b),
       unarmed: !!b?.stalk || (b?.king?.stage === 'mind' && !b.king.mind!.armed) || beaten,
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,

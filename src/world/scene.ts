@@ -2099,7 +2099,7 @@ export class WorldScene {
     }
     for (const [i, m] of this.marks.entries()) {
       const why = sim.marks?.[m.who];
-      m.mark.visible = !!why && !sim.council;
+      m.mark.visible = !!why && !sim.council && !sim.aloft;
       if (!why) continue;
       m.ink.color.set(why === 'step' ? '#ffd24a' : '#7fd4ff');
       m.mark.position.y = m.y + Math.abs(Math.sin(this.clock * 2.2 + i)) * 0.28;
@@ -2226,6 +2226,12 @@ export class WorldScene {
       cam.position.set(x + (lx - x) * k, y + (ly - y) * k, z + (lz - z) * k);
       cam.lookAt(lx, ly, lz);
     } else this.saidN = -1;
+    if (sim.aloft) {
+      // (Over the roofs, slowly round, the castle behind them to begin with.)
+      const a = 0.5 + this.clock * 0.045;
+      cam.position.set(Math.sin(a) * 40, 28 + 2 * Math.sin(this.clock * 0.13), Math.cos(a) * 40);
+      cam.lookAt(-Math.sin(a) * 16, 6, -Math.cos(a) * 16);
+    }
     // (On your bed: from the foot of it, looking down on you, and swaying a little.)
     this.abed += ((p.bed && p.bed.up === null ? 1 : 0) - this.abed) * (1 - Math.exp(-(p.bed ? 2.6 : 4) * dt));
     if (this.abed > 0.002) {
@@ -2669,7 +2675,7 @@ export class WorldScene {
     // In a special move: raised as it says, and gone when moving too fast to see.
     const cut = sim.cut;
     const waiting = tr?.kind === 'drop' && tr.intro !== undefined && tr.intro < INTRO_TIME;
-    h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden;
+    h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden && !sim.aloft;
     // (On your bed there's nothing in your hands, and your hat and cape are off.)
     const lying = !!p.bed;
     for (const arm of h.ch?.arms ?? []) arm.visible = !cut?.bare && !lying;

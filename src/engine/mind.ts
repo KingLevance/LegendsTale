@@ -115,9 +115,9 @@ export const MEMORIES = {
     husk: [
       ['husk', 'Send the letters to both armies. Don’t sign them. Expected deaths: four hundred.'],
       ['emeric', 'That’s the part of him that gives the orders. It’s forgotten why it started, so it just keeps going. Please stop it. I’m not strong enough to do it by myself.'],
-      ['arbiter', 'Is that an order, Your Majesty?'],
+      ['arbiter', 'Your Majesty, I’m Arbiter Selwyn. I came into your memory with these two, from the tomb. I only met you today, but I’ve carried out your orders for twenty years. Is that an order?'],
       ['emeric', 'Yes. I suppose it is.'],
-      ['arbiter', 'Then I’ll carry it out gladly. It’s the first one anybody’s ever given me face to face, and it’s the first one I’ve been proud of. Stand back, please.'],
+      ['arbiter', 'Then I’ll carry it out gladly. All the others were notes, left for me on a chair. This is the first one I’ve heard you say out loud, and it’s the first one I’ve been proud of. Stand back, please.'],
     ],
     /** Back again, having seen all that. */
     skip: [['husk', 'Send the letters to both armies. Don’t sign them. Expected deaths: four hundred.']],

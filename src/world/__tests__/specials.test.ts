@@ -182,12 +182,17 @@ describe('special moves', () => {
     expect(cut.id).toBe('heavenbreak');
     const moon = () => cut.props.filter((p) => p.on && p.kind === 'flatmoon');
     let [between, shut, high] = [0, false, 0];
+    // (Down on bent knees with the blade behind them before each go: at one end of it, and at the other.)
+    const low: number[] = [];
+    const far = () => 20 - sim.player.z;
     for (let i = 0; i < 1200 && sim.cut; i++) {
       step(sim, makeInput(), stats, l, 1 / 30);
       const [a, b] = moon();
+      const s = cut.stance;
+      if (sword && s && s.drop > 0.9 && s.r[2] < -0.5 && (!low.length || Math.abs(low[low.length - 1] - far()) > 20)) low.push(far());
       if (!sword || !a || !b || cut.t < 9.5) continue;
       // Everyone hangs in the gap between the halves, with neither in front of them; and the caster never goes through one.
-      if (cut.t > 10.2 && cut.t < 12.6) {
+      if (cut.t > 11.3 && cut.t < 13) {
         for (const v of cut.victims) {
           expect(Math.abs(v.x - (a.x + b.x) / 2)).toBeLessThan(6);
           high = Math.max(high, v.y - sim.arena.heightAt(v.x, v.z));
@@ -195,12 +200,13 @@ describe('special moves', () => {
         expect(Math.abs(sim.player.x - (a.x + b.x) / 2)).toBeLessThan(8);
         between++;
       }
-      if (cut.t > 13.3 && cut.t < 14) shut = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.01;
+      if (cut.t > 13.9 && cut.t < 15.7) shut = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.01;
     }
     expect(sim.cut).toBeNull();
-    expect(cut.t).toBeCloseTo(sword ? 16.6 : 14.8, 0);
+    expect(cut.t).toBeCloseTo(sword ? 18.3 : 14.8, 0);
     expect(cut.total).toBe(true);
-    expect([between > 50, shut, high > 5]).toEqual([sword, sword, sword]);
+    expect([between > 40, shut, high > 5]).toEqual([sword, sword, sword]);
+    expect(low.map(Math.sign)).toEqual(sword ? [-1, 1] : []);
     for (const v of cut.victims) expect(v.dealt / v.full).toBeGreaterThan(0.95);
     expect(Math.hypot(sim.player.x, sim.player.z - 30)).toBeLessThan(6);
     for (let i = 0; i < 90; i++) step(sim, makeInput(), stats, l, 1 / 30);

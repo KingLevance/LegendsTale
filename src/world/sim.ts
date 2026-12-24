@@ -18,7 +18,7 @@ import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, empt
 import { command, Order, station } from './command';
 import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, SPEAKER, stepExam, warn } from './exam';
 import { makeArb, stepArb, strikeArb } from './arbiter';
-import { floorOfKing, KING_LIVES, makeKing, stepKing, strikeKing, type King, type KingKit } from './king';
+import { dashless, floorOfKing, KING_LIVES, makeKing, stepKing, strikeKing, type King, type KingKit } from './king';
 import { LAIR_NEAR, makeHunt, say, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
 import { floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
 import { lastStand, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
@@ -628,6 +628,8 @@ export interface Sim {
   marks?: Record<string, 'step' | 'offer'>;
   /** Up in the tower, while they're talking: who, who's looked at, and where the order is. */
   council?: { n: number; who: string; view: View; order?: 'chair' | 'hand' | 'door' } | null;
+  /** The city seen from the air, going slowly round over it, and you not in it (what came after is told over this). */
+  aloft?: boolean;
   /** Perrin's gone from the fountain. */
   rookGone?: boolean;
   /** What the mage brings to the fight, as of this step. */
@@ -3229,6 +3231,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   p.early.jump = input.jump ? EARLY * 0.7 : Math.max(0, p.early.jump - dt);
   p.bound = Math.max(0, (p.bound ?? 0) - dt);
   if (p.bound > 0) p.early.blink = p.early.jump = 0;
+  if (sim.battle && dashless(sim.battle)) p.early.blink = 0;
   input.blink = input.jump = false;
   if (p.early.blink > 0 && p.blinkCd === 0) {
     // A dash the way you're steering (or, standing still, the way you're looking), stopping short of anything solid.

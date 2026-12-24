@@ -159,6 +159,7 @@ function rise(k: King, m: Mind, r: Rival, kit: KingKit) {
   say(r, m.skip ? MEMORIES.seat.skip : MEMORIES.seat.husk);
   m.step = 2;
   m.t = 0;
+  m.done = -1;
 }
 
 /** Which line of it Selwyn kneels at. */
@@ -360,7 +361,14 @@ export function stepMind(k: King, m: Mind, r: Rival, sim: Sim, dt: number, kit: 
     if (!quiet(r)) return null;
     rise(k, m, r, kit);
     return { x: k.x, z: k.z };
-  } else if (quiet(r) && m.t > 1.2) {
+  } else if (!quiet(r)) {
+    // (Selwyn speaks up, from beside you; and then it's back to what's in the chair.)
+    const at = MEMORIES.seat.husk.findIndex((l) => l[1] === r.line);
+    const turns = at < 0 || at === m.done || MEMORIES.seat.husk[at][0] !== 'arbiter' ? null : at < MEMORIES.seat.husk.length - 1 ? k.arbiter : k.who;
+    if (!turns) return null;
+    m.done = at;
+    return { x: turns.x, z: turns.z };
+  } else if (m.t > 1.2) {
     for (const u of m.crowd) kit.remove(u);
     m.crowd = [];
     return 'fight';

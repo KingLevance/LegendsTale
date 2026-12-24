@@ -834,7 +834,7 @@ function EpiloguePanel({ pages, onDone }: { pages: Clue[]; onDone: () => void })
   const last = i >= pages.length - 1;
   const page = pages[i];
   return (
-    <Pressable onPress={() => (last ? onDone() : setI(i + 1))} style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,6,24,0.9)' }]} accessibilityRole="button" accessibilityLabel={`${page.title}. ${page.text} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+    <Pressable onPress={() => (last ? onDone() : setI(i + 1))} style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,6,24,0.3)' }]} accessibilityRole="button" accessibilityLabel={`${page.title}. ${page.text} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
       <View style={[styles.slip, styles.license, styles.paper, { gap: 9 }]}>
         <Text style={styles.licenseOver}>WHAT CAME AFTER</Text>
         <Text style={[styles.licenseTitle, styles.paperTitle]}>{page.title}</Text>
@@ -848,12 +848,16 @@ function EpiloguePanel({ pages, onDone }: { pages: Clue[]; onDone: () => void })
   );
 }
 
-export function PayoutPanel({ hero, payout, onDone }: { hero: Hero; payout: Payout; onDone: () => void }) {
+/** What came after, for a story that's over. (Told over the city: see `afterwards` in play.tsx.) */
+export function AfterPanel({ hero, ending, onDone }: { hero: Hero; ending: Ending; onDone: () => void }) {
   const story = storyOf(hero);
-  const [after, setAfter] = useState(false);
+  return <EpiloguePanel pages={epilogue(ending, story.choice!, story.pick)} onDone={onDone} />;
+}
+
+export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; payout: Payout; onDone: () => void; onAfter: () => void }) {
+  const story = storyOf(hero);
   const c = CONTRACT_BY_ID[payout.contract];
   const told = payout.settled ? CHOICE[payout.settled].settled : payout.caused ? CAUSED[payout.caused] : payout.followed ? HEIR.uphold.note : payout.helped ? (jobOf(story.choice, payout.helped)?.done ?? null) : payout.ended ? ENDING[payout.ended].told : null;
-  if (after && payout.ended) return <EpiloguePanel pages={epilogue(payout.ended, story.choice!, story.pick)} onDone={onDone} />;
   return (
     <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.slip}>
@@ -913,7 +917,7 @@ export function PayoutPanel({ hero, payout, onDone }: { hero: Hero; payout: Payo
             <Text style={styles.muted}>Perrin Rook had something to tell you. {payout.victory ? 'Beat them next time to hear it.' : 'Win this one to hear it.'}</Text>
           ) : null}
         </View>
-        {payout.ended ? <Btn label="What came after" kind="primary" onPress={() => setAfter(true)} /> : <Btn label="Return to Magacia" kind="primary" onPress={onDone} />}
+        {payout.ended ? <Btn label="What came after" kind="primary" onPress={onAfter} /> : <Btn label="Return to Magacia" kind="primary" onPress={onDone} />}
       </View>
     </View>
   );
