@@ -1,0 +1,73 @@
+/* Lantern House, where every mage for hire in Magacia lives: from the street it's one ordinary building, and inside it's
+   forty floors. You've a room there with a desk in it, and Perrin's is next door, which is where the two warnings go that
+   you write on the way to keeping the Concord standing. (The place itself is in world/lodge.ts.) */
+import { free, jobOf } from './after';
+import type { Goal } from './goal';
+import { underWay } from './quests';
+import { letterFor, rookInTown, storyOf } from './story';
+import type { TowerLine } from './tower';
+import type { Hero } from './types';
+
+/** The first time you're in: round it, with Mrs. Tansy. (Perrin's only there if you're still speaking; and if you've been
+    in the city a while, you ought to have been before.) */
+export function tour(hero: Hero): TowerLine[] {
+  const seasoned = !!hero.story || Object.keys(hero.completed).length > 0;
+  return [
+    seasoned
+      ? { who: 'tansy', view: 'tansy', text: 'There you are! I’m Mrs. Tansy, and I look after Lantern House. You’ve had a room here since the day you got your license, and you’ve never slept in it once.' }
+      : { who: 'tansy', view: 'tansy', text: 'You must be the new one! I’m Mrs. Tansy, and I look after Lantern House. Every mage for hire in Magacia lives here.' },
+    { who: 'tansy', view: 'up', text: 'We’ve got eleven hundred rooms, on forty floors.' },
+    { who: 'you', view: 'up', text: 'Forty? It only had three from the street!' },
+    { who: 'tansy', view: 'up', text: 'It’s magic, dear. The inside is much, much bigger than the outside. The city only gave us room for one building, so we made it a good one.' },
+    rookInTown(hero)
+      ? { who: 'rook', view: 'neighbor', text: 'Hey, we’re neighbors! That’s my door, right next to yours. If you hear talking at night, it’s only me. I practice conversations.' }
+      : { who: 'tansy', view: 'neighbor', text: 'That’s Perrin Rook’s room, right next door to yours. Nobody’s seen Perrin in days, but every morning the bed’s been slept in. I haven’t told anybody.' },
+    { who: 'tansy', view: 'mine', text: 'And this one’s yours. There’s a bed, and a desk if you ever want to write to somebody. You don’t pay rent. It comes out of the Concord’s share of your contracts.' },
+  ];
+}
+
+export interface Letter {
+  /** What you're thinking, as you sit down to it. */
+  think: string[];
+  /** What you write: a line at a time, in capitals, with the wrong hand. */
+  lines: string[];
+  /** And once it's under the door. */
+  left: string;
+}
+export function letter(hero: Hero): Letter | null {
+  const which = letterFor(hero);
+  if (which === 'hollin')
+    return {
+      think: ['(I have to do this job, but I can make sure nobody gets hurt. If I warn Perrin, they’ll get everyone out.)', '(I’ll write it in capitals, with the wrong hand. Nobody can know it’s from me, or I’ll never find out who’s giving the orders.)'],
+      lines: ['HOLLIN.', 'TONIGHT.', 'GET EVERYONE OUT.'],
+      left: '(Nobody saw me. Now Perrin just has to find it in time.)',
+    };
+  if (which === 'war')
+    return {
+      think: ['(I know where this war’s going to be, and when. If I tell Perrin, they can get people out before it starts.)', '(I’ll use the wrong hand again. Perrin still can’t know it’s from me.)'],
+      lines: jobOf('uphold', storyOf(hero).pick)!.note!.toUpperCase().split(/(?<=[.,]) /),
+      left: '(Mrs. Tansy says Perrin still sneaks in at night to sleep. They’ll find it.)',
+    };
+  return null;
+}
+
+/** Mrs. Tansy, the rest of the time. */
+export function tansySays(hero: Hero): string {
+  const { choice, ending } = storyOf(hero);
+  if (free(ending)) return 'Perrin’s home again! I can hear them practicing conversations through the wall. I’ve missed it.';
+  if (choice) return 'Nobody’s seen Perrin in days, but every morning the bed’s been slept in. I haven’t told anybody.';
+  const lines = [
+    'If you get lost, just ask the stairs. They’ll take you to the right floor, as long as you’re polite.',
+    'Somebody on the thirty-first floor has a pet storm. I’ve told him it has to stay in the bath.',
+    'People always ask how it all fits. I asked the mage who built it, and he said not to think about it too hard, or it might stop.',
+  ];
+  return lines[Object.values(hero.completed).reduce((a, k) => a + k, 0) % lines.length];
+}
+/** At Perrin's door, with nothing to leave. */
+export const knock = (hero: Hero) => (rookInTown(hero) ? '(Perrin’s not in. They’re probably out by the fountain.)' : '(Nobody answers. It’s dark under the door.)');
+
+/** Somebody new to the city is sent to see their room before anything else. */
+export const houseGoal = (hero: Hero): Goal | null =>
+  hero.licensed !== false && !hero.housed && !hero.shaping && !hero.story && !Object.keys(hero.completed).length && !underWay(hero).length
+    ? { title: 'Lantern House', goal: 'Every mage for hire gets a room. Go and see yours, at Lantern House.', color: '#ffc46a', who: 'tansy' }
+    : null;

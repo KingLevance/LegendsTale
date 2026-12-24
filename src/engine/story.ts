@@ -117,6 +117,10 @@ export interface Story {
   /** (Uphold: you've been asked up to the Concord's tower, which is where you hear it: see tower.ts.) */
   invited?: boolean;
   heard?: boolean;
+  /** (Uphold: the warnings you leave under Perrin's door, one before Hollin and one before the war you choose: how many you
+      have, and whether you've the next one written and in your hand. See lodge.ts.) */
+  warned?: number;
+  wrote?: boolean;
   caused?: boolean;
   settled?: boolean;
   founder?: boolean;
@@ -205,7 +209,7 @@ export const rookInTown = (hero: Hero) => {
   return !s.choice || free(s.ending);
 };
 
-export type Voice = 'you' | 'rook' | 'arbiter' | 'captain' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'krane' | 'rime' | 'king' | 'emeric' | 'husk' | 'friend' | 'child' | 'nan' | 'sallow' | 'jory';
+export type Voice = 'you' | 'rook' | 'arbiter' | 'captain' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'krane' | 'rime' | 'tansy' | 'king' | 'emeric' | 'husk' | 'friend' | 'child' | 'nan' | 'sallow' | 'jory';
 export type Said = string | [Voice, string];
 export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | 'arrive' | 'seal' | 'safe' | 'long' | 'seal2' | 'nobody' | 'yield' | 'end', Said[]> = {
   hello: ['You made it! I asked to fight on your side, and for once they just said yes. That’s a little strange.', 'Watch for a courier, somebody carrying letters. We need to see those orders.'],
@@ -363,6 +367,13 @@ export const LANTERN_ID = 'lantern';
 export const following = (hero: Hero) => !!storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
 /** ...and it's a question: which of three. */
 export const picking = (hero: Hero) => !!storyOf(hero).founder && !!storyOf(hero).rime && !storyOf(hero).pick;
+/** (Uphold.) There's a warning to be left for Perrin, before you go and do it: about Hollin, or the war you've chosen. */
+export const letterFor = (hero: Hero): 'hollin' | 'war' | null => {
+  const s = storyOf(hero);
+  if (s.choice !== 'uphold' || !s.heard) return null;
+  if (!s.caused) return s.warned ? null : 'hollin';
+  return s.pick && !s.helped && (s.warned ?? 0) < 2 ? 'war' : null;
+};
 /** What that is: what they say, and what they hand you (nothing, if it's you who has to say). */
 export function vennHas(hero: Hero): { lines: string[]; given?: Clue } {
   const s = storyOf(hero);
@@ -431,7 +442,8 @@ export const CHOICE: Record<Path, Choice> = {
     ],
     venn1: [
       'Oh, thank goodness. The Concord’s taken you back. They’ve canceled the order to have you killed.',
-      'Arbiter Selwyn wants to see you, up in the Concord’s tower. I’ve got your invitation here. I’ve worked for them for years, and they’ve never asked me up there.',
+      'Arbiter Selwyn wants to see you, up in the Concord’s tower. I’ve got your invitation here.',
+      'I take the letters I forge up to that door every week, and Selwyn takes them from me on the step. In all these years, they’ve never once let me inside.',
       'They’ve got a job for you. I don’t know what it is, but Selwyn wouldn’t look at me when I asked.',
       'And listen. Pell says that everybody’s missing magic is going to Aurelia. If you can find out who gives Selwyn her orders, ask yourself if that’s where they live.',
     ],
@@ -439,7 +451,7 @@ export const CHOICE: Record<Path, Choice> = {
     venn2: [
       'Come close, and keep your voice down. A letter came for you. It’s from the King of Aurelia. He says you did good work, and he’ll be sending for you soon.',
       'But I’m the one who forges the King’s letters, and I didn’t write this. He wrote it himself.',
-      'And it’s the same handwriting as the orders on the empty chair! The King of Aurelia is the one giving the orders!',
+      'And it’s the same handwriting as the orders on the empty chair! Selwyn brings those down to me to copy out, so I’d know it anywhere. The King of Aurelia is the one giving the orders!',
       'Here’s the strangest part. It also matches the charter that founded this city, and that’s three hundred years old. How can it be the same person?',
     ],
     venn: ['Everything’s gone back to normal, hasn’t it? So why do I feel so terrible?', 'I’ve got your forms ready. There are nine of them now, because you’re important.', 'I leave a biscuit by the fountain every night, in case Perrin comes past. It’s always gone in the morning.'],
@@ -569,8 +581,6 @@ export const HOLLIN: Record<Path, Record<'hello' | 'second' | 'third' | 'end' | 
     after: [['arbiter', 'Well done. Speaker Rime will tell the Clans that Aurelia did it, and then we’ll have our war. Do hand the coat back in.']],
   },
 };
-/** What you do about it before you go, on the one road: Perrin's never told who from, till the end. */
-export const DOOR = { over: 'UNDER PERRIN’S DOOR', title: 'Hollin. Tonight. Get everyone out.', text: 'You have to do the job, but you can make sure nobody gets hurt. You write in capitals with the wrong hand, so Perrin won’t know it’s from you. If Perrin found out, the secret would be out too, and you’d never learn who’s giving the orders.', button: 'Slip it under the door' };
 /** What came of it, for the pay slip and the notebook. */
 export const CAUSED: Record<Path, Clue> = {
   overthrow: { title: 'Hollin, saved', text: 'Concord mages dressed as Aurelian soldiers came to burn a Frostmark village, and you drove them off. Speaker Rime told the Clans that Aurelia did it anyway, so they’re still marching to war.' },
@@ -620,7 +630,8 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   if (!s.choice) return { title: 'The Choice', goal: 'Perrin’s waiting by the fountain for your answer.' };
   if (climbing(hero)) return { title: 'The Invitation', goal: 'Go up to the Concord’s tower. The door is under the castle, behind the Guild Board.' };
   if (!s.heard) return { title: 'The Choice', goal: 'See Venn at the Guild Board, and find out how to begin.' };
-  if (!s.caused) return { title: 'The Cause', goal: s.choice === 'overthrow' ? 'Go to Hollin tonight, and stop the Concord from burning it down.' : 'Burn down Hollin in the Aurelian coat, after warning Perrin.', contract: CAUSE[s.choice] };
+  if (letterFor(hero)) return { title: 'A Warning', goal: s.wrote ? 'Slip the letter under Perrin’s door, in Lantern House.' : 'Write Perrin a warning, at the desk in your room in Lantern House.' };
+  if (!s.caused) return { title: 'The Cause', goal: s.choice === 'overthrow' ? 'Go to Hollin tonight, and stop the Concord from burning it down.' : 'Perrin’s been warned. Go and burn down Hollin, in the Aurelian coat.', contract: CAUSE[s.choice] };
   if (s.settled && !s.founder) return { title: 'The Letter Venn Didn’t Write', goal: 'Venn’s found something strange. Go to the Guild Board.' };
   if (!s.settled) return { title: 'The Sundering', goal: s.choice === 'overthrow' ? 'Show both armies the forged letters, and stop the war.' : 'Beat Perrin, and get the war going again.', contract: SUNDERING };
   if (s.ending) return null;

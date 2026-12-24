@@ -4,18 +4,18 @@ import React, { useEffect, useEffectEvent, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
-import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, UNDER, WHOLE } from '../engine/after';
+import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { boardTab, type BoardTab, oldHunts, openContracts, storyContracts } from '../engine/board';
 import { trackedGoal } from '../engine/goal';
 import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { bimSays, lessonFor } from '../engine/forms';
-import { stepsDone, underWay, wordWith } from '../engine/quests';
+import { stepsDone, underWay, type Who, wordWith } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
 import { type Adviser, AFTER_HER, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
 import { PERMISSION, selwynSays, TOWER, type TowerLine, WAR } from '../engine/tower';
 import { playSfx } from '../audio/sound';
-import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, DOOR, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
+import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
@@ -25,7 +25,7 @@ import { SPEAKER } from '../world/exam';
 import { outfitDetail } from './Inventory';
 import { LessonTalk, MainQuest, QuestNews, QuestTalk, SideQuests } from './Quests';
 
-function Btn({ label, onPress, kind = 'plain', disabled }: { label: string; onPress?: () => void; kind?: 'plain' | 'primary' | 'on'; disabled?: boolean }) {
+export function Btn({ label, onPress, kind = 'plain', disabled }: { label: string; onPress?: () => void; kind?: 'plain' | 'primary' | 'on'; disabled?: boolean }) {
   return (
     <Pressable onPress={disabled ? undefined : onPress} style={[styles.btn, kind === 'primary' && styles.btnPrimary, kind === 'on' && styles.btnOn, disabled && styles.btnOff]} accessibilityRole="button" accessibilityLabel={label}>
       <Text style={styles.btnText}>{label}</Text>
@@ -117,7 +117,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const power = battleStats(hero).power;
   // Somebody with something to say about a quest: at once if you came to ask, or when you ask them what it is.
   const who = whoAt(station);
-  const word = who && who !== 'arbiter' ? wordWith(hero, rankOf(hero.renown), who) : null;
+  const word = who && who !== 'arbiter' ? wordWith(hero, rankOf(hero.renown), who as Who) : null;
   const [listening, setListening] = useState(false);
   const lesson = station.id === 'robes' && lessonFor(hero);
   const [later, setLater] = useState(false);
@@ -601,23 +601,10 @@ function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Acti
   );
 }
 
-/** Which of the three: and, on the one road, what you do about it before you go. */
+/** Which of the three. */
 function PickPanel({ hero, dispatch, button, onDone }: { hero: Hero; dispatch: (a: Action) => void; button: string; onDone: () => void }) {
-  const [left, setLeft] = useState(false);
   const { choice, pick } = storyOf(hero);
   const job = jobOf(choice, pick);
-  if (job?.note && !left)
-    return (
-      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
-        <View style={[styles.slip, styles.license]}>
-          <Text style={styles.licenseOver}>{UNDER.over}</Text>
-          <Text style={[styles.licenseTitle, styles.paperTitle]}>{job.note}</Text>
-          <View style={styles.licenseRule} />
-          <Text style={styles.licenseBody}>{UNDER.text}</Text>
-          <Btn label={UNDER.button} kind="primary" onPress={() => setLeft(true)} />
-        </View>
-      </View>
-    );
   return (
     <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
       <View style={[styles.slip, { maxWidth: 600, gap: 7 }]}>
@@ -625,7 +612,7 @@ function PickPanel({ hero, dispatch, button, onDone }: { hero: Hero; dispatch: (
         {job ? (
           <>
             <Text style={[styles.choiceMeans, { textAlign: 'center' }]}>
-              {PICKING[choice!].note} {CONTRACT_BY_ID[job.id].name} is at the top of the Guild Board.
+              {PICKING[choice!].note}{choice === 'overthrow' && ` ${CONTRACT_BY_ID[job.id].name} is at the top of the Guild Board.`}
             </Text>
             <Btn label={button} kind="primary" onPress={onDone} />
           </>
@@ -657,8 +644,8 @@ function Paper({ over, title, text, button, onDone }: { over: string; title: str
   );
 }
 
-/** Up in the Concord's tower: the order, as it comes, and what you do about it before you go; or a word from Selwyn. */
-export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onView: (c: { n: number; who: string; view: TowerLine['view']; order?: 'chair' | 'hand' } | null) => void; dispatch: (a: Action) => void; onDone: () => void }) {
+/** Up in the Concord's tower: the order, as it comes; or a word from Selwyn. */
+export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onView: (c: { n: number; who: string; view: TowerLine['view']; order?: TowerLine['order'] } | null) => void; dispatch: (a: Action) => void; onDone: () => void }) {
   const [asked] = useState(() => (climbing(hero) ? 'order' : heirWaiting(hero) ? 'heir' : picking(hero) ? 'war' : null));
   const [lines] = useState<TowerLine[]>(() => (asked === 'order' ? TOWER : asked === 'war' ? WAR : asked ? HEIR.uphold.before.map(([, text]) => ({ who: 'arbiter', view: 'selwyn', order: 'hand', text })) : [{ who: 'arbiter', view: 'selwyn', text: selwynSays(hero) }]));
   const [i, setI] = useState(0);
@@ -683,17 +670,10 @@ export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onV
       />
     );
   if (!line && asked === 'war') return <PickPanel hero={hero} dispatch={dispatch} button="Go" onDone={onDone} />;
-  if (!line && i === lines.length) return <Paper over="FROM ARBITER SELWYN" {...PERMISSION} button="Take it" onDone={() => setI(i + 1)} />;
-  if (!line)
-    return (
-      <Paper
-        {...DOOR}
-        onDone={() => {
+  if (!line) return <Paper over="FROM ARBITER SELWYN" {...PERMISSION} button="Take it" onDone={() => {
           dispatch({ type: 'ordered' });
           onDone();
-        }}
-      />
-    );
+        }} />;
   return (
     <Pressable onPress={() => (asked || i < lines.length - 1 ? setI(i + 1) : onDone())} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 18, backgroundColor: 'transparent' }]} accessibilityRole="button" accessibilityLabel={`${SPEAKER[line.who].name}: ${line.text} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.talk}>

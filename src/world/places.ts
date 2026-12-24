@@ -352,6 +352,8 @@ export const HALLS: { at: number; school?: Element; m: string; s: number; dye: s
   { at: 3, m: 'barracks', s: 0.78, dye: '#d8433a' },
   { at: 9, m: 'market', s: 1.15, dye: '#3fae5a' },
 ];
+/** Lantern House, down between the crypt and the way to the yard: what hour it's at, and how far out it and its door are. */
+export const LODGE = { at: 5.5, out: 45.4, door: 40 };
 /** A spot by one of the twelve: so far out from the middle and so far to its right as you face it, metres. */
 export const atHour = (h: number, out: number, right = 0): P => {
   const a = (h / 12) * TAU;
@@ -392,6 +394,9 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     p.field('paved', 0, 33, 2.1, 7).field('paved', 0, PLAZA.yard / GROW, 13.4, 13.4, 0, true);
     // The schools and the shops.
     for (const q of HALLS) p.of().dyed(q.dye, q.coat).put(q.m, ...at(q.at, PLAZA.front + (q.back ?? 0)), -q.at / 12, q.s);
+    // Lantern House: one ordinary building, with a good many lamps.
+    p.flat(...at(LODGE.at, 46), 4.5, 2.2).field('paved', ...at(LODGE.at, LODGE.door), 3, 3, 0, true);
+    p.of().dyed('#2f7f8a').put('house', ...at(LODGE.at, LODGE.out), -LODGE.at / 12, 1.15);
     const by = (h: number, m: string, out: number, right: number, face = 0, s = 1) => p.put(m, ...at(h, out, right), face - h / 12, s);
     const set = (h: number, m: string, out: number, right: number, face = 0, s = 1, y = 0) => p.lay(m, ...at(h, out, right), face - h / 12, s, y);
     p.of();
@@ -408,6 +413,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     by(5, 'dead1', 40, 7.4, 0, 1.1), by(5, 'dead2', 41, -7.6, 0, 1.2);
     p.of();
     for (const k of [-1, 1]) by(5, 'postskull', 38.4, 3.8 * k, k > 0 ? 0 : 0.5);
+    for (const k of [-1, 1]) by(LODGE.at, 'postlantern', LODGE.door + 1.2, 3.7 * k, 0, 0.9), set(LODGE.at, 'flowers', LODGE.door + 2, 4.8 * k, 0, 1);
     // Light: candles, and white flowers.
     p.dyed(undefined, 'gilt');
     for (const k of [-1, 1]) by(7, 'shrinecandles', 38.6, 5.4 * k), set(7, 'column', 39.6, 8.4 * k, 0, 1.1);

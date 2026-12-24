@@ -110,6 +110,8 @@ const HALL_LIGHT: Record<string, Partial<Palette>> = {
   'hall-shadow': indoors('#b48aff', '#30224a', '#cfa8ff'),
   'hall-light': indoors('#fff0c8', '#b89a62', '#fff4d4'),
   'hall-tower': indoors('#ffdca0', '#2c2a4a', '#ffe0a8', { ambient: 1.25, sunPower: 2 }),
+  'hall-lodge': indoors('#ffd9a0', '#4a3a5c', '#ffe6b8', { ambient: 1.35 }),
+  'hall-room': indoors('#ffdcae', '#5a4660', '#ffe6c0', { ambient: 1.3 }),
   'hall-arcane': indoors('#ffdf9e', '#5a3f74', '#ffe8bc'),
 };
 

@@ -10,7 +10,8 @@ const start = (): GameState => reduce(newGame(3, 'Aria', 'fire'), { type: 'licen
 describe('changing shape', () => {
   it('is taught in two goes, with a dummy to try it on in between', () => {
     expect(lessonFor(newGame(3, 'Aria', 'fire').hero)).toBeNull(); // (not before they've a license)
-    let s = start();
+    // (They're sent to see their room before they're sent to Bim.)
+    let s = reduce(start(), { type: 'housed' });
     expect(lessonFor(s.hero)).toBe('first');
     expect(trackedGoal(s.hero)?.who).toBe('bim');
     // Only from the three he starts people on, and not without picking.

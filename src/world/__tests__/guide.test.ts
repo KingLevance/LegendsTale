@@ -46,7 +46,7 @@ describe('the arrow', () => {
     expect(at(hero({ story: { ...revealed!, choice: 'uphold' } }), false)).toBe('contracts');
     // Asked up to the tower: to its door, up to Selwyn once you're in, and out again when she's told you.
     const asked = hero({ story: { ...revealed!, choice: 'uphold', invited: true } });
-    const told = hero({ story: { ...asked.story!, heard: true } });
+    const told = hero({ story: { ...asked.story!, heard: true, warned: 1 } });
     expect([at(asked, false), at(told, false)]).toEqual(['tower', 'contracts']);
     const room = makeTowerSim(stats, seated(asked));
     expect([asked, told].map((h) => wayOf(room, trackedGoal(h))!.say)).toEqual(['Talk to Arbiter Selwyn', 'Out by the door']);

@@ -20,15 +20,19 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
   if (sim.arena.kind === 'hub') {
     if (!goal) return null;
     const at = sim.arena.stations;
+    // (Lantern House: up to your own door, and in to the desk; or to Perrin's.)
+    const { lodge } = sim.arena;
+    const housed = goal.who === 'tansy' || goal.who === 'desk' || goal.who === 'door';
+    const to = lodge && at.find((q) => q.id === (!housed ? 'leave' : lodge.place === 'room' ? (goal.who === 'desk' ? 'desk' : 'leave') : goal.who === 'desk' ? 'mine' : goal.who === 'door' ? 'neighbor' : 'tansy'));
     const inside = sim.arena.school ?? (sim.arena.tower && 'arbiter');
     const yard = sim.arena.yard;
     if (goal.who === 'yard' && yard) return { x: yard.x, z: yard.z, say: 'Hit a dummy in the training yard', near: yard.r };
     // (Inside a school there's its teacher, or the way out.)
-    const s = inside
+    const s = to ?? (inside
       ? (inside === goal.who && at.find((q) => q.id === 'teacher' || q.id === 'arbiter')) || at.find((q) => q.id === 'leave')
-      : (goal.who === 'rook' ? at.find((q) => q.id === 'rook') : at.find((q) => whoAt(q) === goal.who)) || at.find((q) => q.id === 'contracts');
+      : (goal.who === 'rook' ? at.find((q) => q.id === 'rook') : at.find((q) => (housed ? q.id === 'lodge' : whoAt(q) === goal.who))) || at.find((q) => q.id === 'contracts'));
     if (!s || sim.near) return null;
-    const say = s.id === 'leave' ? 'Out by the door' : s.id === 'tower' ? 'Go into the Concord’s tower' : goal.board ? `Take “${goal.board}” at the Guild Board` : goal.who === 'rook' ? 'Talk to Perrin' : `Talk to ${s.keeper}`;
+    const say = s.id === 'leave' ? 'Out by the door' : s.id === 'tower' ? 'Go into the Concord’s tower' : s.id === 'lodge' ? 'Go into Lantern House' : s.id === 'mine' ? 'Go up to your room' : s.id === 'desk' ? 'Write to Perrin, at your desk' : s.id === 'neighbor' ? 'Slip it under Perrin’s door' : goal.board ? `Take “${goal.board}” at the Guild Board` : goal.who === 'rook' ? 'Talk to Perrin' : `Talk to ${s.keeper}`;
     return { x: s.x, z: s.z, say, near: 4 };
   }
   const b = sim.battle;

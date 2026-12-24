@@ -125,8 +125,6 @@ export const JOBS: Record<Path, Job[]> = {
 };
 export const jobOf = (path: Path | undefined, id: string | undefined) => (path && id ? JOBS[path].find((j) => j.id === id) : undefined);
 
-/** What you do about the war you've picked, before you go (its title's the job's `note`). */
-export const UNDER = { over: 'UNDER THE BISCUIT, BY THE FOUNTAIN', text: 'Venn leaves a biscuit by the fountain for Perrin every night. You put your warning under it, so Perrin can get people out before the fighting starts. You haven’t signed this one either.', button: 'Leave it there' };
 /** Venn, with the three of them; and then with one more letter. (And what there is to settle first, on the one road: it's the city that wants rid of the licenses, and you who says so.) */
 export const STAMP = {
   lines: [
@@ -155,7 +153,7 @@ export const PICKING: Record<Path, { lines: string[]; ask: string; note: string 
     // (It isn't Venn who asks: it's done up in the tower. See WAR in tower.ts.)
     lines: [],
     ask: 'Which war is next?',
-    note: 'The Concord drops the other two, and Speaker Rime’s plan with them.',
+    note: 'The Concord drops the other two, and Speaker Rime’s plan with them. Now warn Perrin, before you go. There’s a desk in your room, in Lantern House.',
   },
 };
 export const SUMMONS: Record<Path, { lines: string[]; given: Clue }> = {
@@ -251,7 +249,7 @@ export const LORNE: Record<Path, KingSaid> = {
       'No, it wasn’t. I was standing right there. I would have known.',
       'I shouted at you! I carried Hanne’s boys up that hill, and I came back down and shouted at you, and it was you!',
       ['you', 'I know. I put the note under your door before I went.'],
-      'That was you? And the one by the fountain, too? The handwriting was terrible!',
+      'That was you? And the second one, too? The handwriting was terrible!',
       ['you', 'I used my wrong hand, so you wouldn’t recognize it.'],
       'What if I’d been asleep? What if I’d been out? All those people would have died!',
       ['you', 'I know.'],

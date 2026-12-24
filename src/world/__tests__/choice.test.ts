@@ -40,6 +40,7 @@ describe('the choice', () => {
       s = reduce(s, { type: 'ordered' });
     }
     expect([climbing(s.hero), towerOpen(s.hero)]).toEqual([false, path === 'uphold']);
+    if (path === 'uphold') for (const type of ['write', 'slip'] as const) s = reduce(s, { type }); // (Perrin's warned first: see lodge.test.ts)
     expect(storyGoal(s.hero)!.contract).toBe(CAUSE[path]);
     expect(lock(s, CAUSE[path])).toBeNull();
     expect(lock(s, CAUSE[path === 'uphold' ? 'overthrow' : 'uphold'])).not.toBeNull();

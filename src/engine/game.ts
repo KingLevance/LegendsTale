@@ -2,7 +2,7 @@
 import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, KINGS_SPELL, KINGS_SWORD, WHOLE } from './after';
 import { lessonFor, STARTERS } from './forms';
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
-import { CAUSE, CHOICE, choosing, climbing, following, GATE, LANTERN_ID, heirWaiting, isCause, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
+import { CAUSE, CHOICE, choosing, climbing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
 import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, OUTFITS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
@@ -119,6 +119,8 @@ export function contractLock(hero: Hero, c: ContractDef): string | null {
     if (!s.caused) return 'Go to Hollin first';
     return null;
   }
+  // (Nobody goes till somebody's been warned.)
+  if (letterFor(hero) && c.id === (s.caused ? s.pick : CAUSE.uphold)) return 'Warn Perrin first, from Lantern House';
   if (isCause(c.id)) return s.choice && s.heard && !s.caused && CAUSE[s.choice] === c.id ? null : 'Nobody’s told you about it yet';
   if (c.id === LANTERN_ID) return following(hero) ? null : 'Nobody’s told you about it yet';
   if (isKing(c.id)) return s.summoned && (s.ending || KING[s.choice!] === c.id) ? null : 'Nobody’s told you about it yet';
@@ -325,6 +327,16 @@ function step(state: GameState, action: Action): GameState {
     }
     case 'ordered':
       return climbing(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), heard: true } } } : state;
+    case 'housed':
+      return hero.housed ? state : { ...state, hero: { ...hero, housed: true } };
+    case 'write':
+      return letterFor(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), wrote: true } } } : state;
+    case 'slip': {
+      const which = letterFor(hero);
+      const s = storyOf(hero);
+      if (!which || !s.wrote) return state;
+      return withLog({ ...state, hero: { ...hero, story: { ...s, wrote: undefined, warned: which === 'hollin' ? 1 : 2 } } }, 'You left a warning under Perrin’s door, with no name on it.');
+    }
     case 'heir':
       return heirWaiting(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), ...(storyOf(hero).choice === 'uphold' ? { traced: true } : { rime: true }) } } } : state;
     case 'pick': {

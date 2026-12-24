@@ -12,7 +12,7 @@ import { makeCause, stepCause, type Cause, type CauseKit } from './cause';
 import { floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
 import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
-import { Arena, crater, keepInHub, makeBattlefield, makeHub, makeSchool, makeTower, Obstacle, Station, TOPPLES } from './arena';
+import { Arena, crater, keepInHub, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeTower, Obstacle, Station, TOPPLES } from './arena';
 import { GROW } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { command, Order, station } from './command';
@@ -620,7 +620,7 @@ export interface Sim {
   /** Who in the city has something to say to you (see `waiting` in engine/quests.ts), by station and school. */
   marks?: Record<string, 'step' | 'offer'>;
   /** Up in the tower, while they're talking: who, who's looked at, and where the order is. */
-  council?: { n: number; who: string; view: View; order?: 'chair' | 'hand' } | null;
+  council?: { n: number; who: string; view: View; order?: 'chair' | 'hand' | 'door' } | null;
   /** Perrin's gone from the fountain. */
   rookGone?: boolean;
   /** What the mage brings to the fight, as of this step. */
@@ -751,7 +751,7 @@ const present = (p: Player) => p.down === 0 && !p.travel;
 
 /** Magacia: nobody to fight, four stations to visit. (`seed`: a new one each visit, or its luck runs the same way every time: the same blood drawn, in the same
     order, whenever you go to the yard.) */
-export function makeHubSim(stats: BattleStats, rook = false, from?: Element | 'tower', seed = 1): Sim {
+export function makeHubSim(stats: BattleStats, rook = false, from?: Element | 'tower' | 'lodge', seed = 1): Sim {
   return visit(makeHub(rook, from), stats, seed);
 }
 /** Inside one of its schools. */
@@ -762,6 +762,9 @@ export function makeSchoolSim(stats: BattleStats, school: Element, seed = 1): Si
 export function makeTowerSim(stats: BattleStats, council: string[], seed = 1): Sim {
   return visit(makeTower(council), stats, seed);
 }
+/** In Lantern House: its hall, or your own room. */
+export const makeLodgeSim = (stats: BattleStats, perrin: boolean, from?: 'room', seed = 1): Sim => visit(makeLodge(perrin, from), stats, seed);
+export const makeRoomSim = (stats: BattleStats, seed = 1): Sim => visit(makeRoom(), stats, seed);
 function visit(arena: Arena, stats: BattleStats, seed: number): Sim {
   const gate: Gate | null = arena.portal ? { ...arena.portal, sky: false, power: 0, closing: false } : null;
   const sim: Sim = { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed), nextId: 1, menace: 0, witness: null };
@@ -5790,7 +5793,11 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   // --- Magacia: who's close enough to talk to?
   if (sim.arena.kind === 'hub') {
     sim.near = null;
-    for (const s of sim.arena.stations) if (Math.hypot(s.x - p.x, s.z - p.z) < 5) sim.near = s;
+    let best = 5;
+    for (const s of sim.arena.stations) {
+      const d = Math.hypot(s.x - p.x, s.z - p.z);
+      if (d < best) [best, sim.near] = [d, s];
+    }
     if (input.interact && sim.near && !p.travel) events.push({ type: 'interact', station: sim.near });
   }
   input.interact = false;

@@ -45,6 +45,7 @@ describe('act five', () => {
     s = reduce(s, { type: 'pick', id: job.id });
     expect(reduce(s, { type: 'pick', id: JOBS[path][0].id })).toBe(s);
     expect(vennWaiting(s.hero) || towerWaiting(s.hero)).toBe(false);
+    if (path === 'uphold') for (const type of ['write', 'slip'] as const) s = reduce(s, { type }); // (Perrin's warned first: see lodge.test.ts)
     expect(storyGoal(s.hero)!.contract).toBe(job.id);
     expect(rivalFor(s.hero, job.id, 1)).toMatchObject({ job: path, side: path === 'overthrow' ? 'ally' : 'foe' });
     s = won(s, job.id, { rival: 'met' });

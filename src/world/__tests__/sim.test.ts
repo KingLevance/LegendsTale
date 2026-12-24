@@ -67,10 +67,12 @@ describe('Magacia', () => {
         list.push([u, v]);
       }
     }
-    // Up to the arch from either side of it, round behind it, behind the schools, and out to the yard.
-    for (const [x, z] of [[-8, 40], [8, 40], [-9, 46], [9, 46], [0, 76], [-12, -46], [46, 12], [-34, 34]]) expect([x, z, seen.has(at(x, z))]).toEqual([x, z, true]);
+    // Up to the arch from either side of it (Lantern House is hard by it on the one), through it, round behind it, behind the schools, and out to the yard.
+    for (const [x, z] of [[-8, 40], [8, 36], [-9, 46], [3, 49], [-3, 49], [7, 51], [0, 76], [-12, -46], [46, 12], [-34, 34]]) expect([x, z, seen.has(at(x, z))]).toEqual([x, z, true]);
     // But not off up the terraces, nor round the outside of the yard's rails.
     for (const [x, z] of [[-23, 70], [23, 70], [0, 99], [58, 0], [-42, 42]]) expect([x, z, seen.has(at(x, z))]).toEqual([x, z, false]);
+    const house = sim.arena.stations.find((s) => s.id === 'lodge')!;
+    expect([...seen].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x - house.x, z - house.z) < 3; })).toBe(true);
     // And your own two feet agree.
     Object.assign(p, { x: -9, z: 33 });
     run(sim, Object.assign(makeInput(), { moveY: -1 }), 3);

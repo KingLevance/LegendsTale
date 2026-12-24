@@ -251,6 +251,8 @@ export interface Hero {
   /** How far they've got with changing shape: 1 with one to try out, 2 once it's been tried, 3 when Bim's done (see
       forms.ts). */
   shaping?: 1 | 2 | 3;
+  /** They've been shown round Lantern House (see lodge.ts). */
+  housed?: boolean;
   /** Playtesting with everything there is (see testing.ts): what they really have, and had on. */
   kept?: Pick<Hero, 'staffs' | 'outfits' | 'spells' | 'loadout' | 'sets' | 'set'>;
   /** Contracts won since the spoils last had a weapon or an outfit in them. */
@@ -385,6 +387,10 @@ export type Action =
   | { type: 'choose'; path: Path }
   | { type: 'heard' }
   | { type: 'ordered' }
+  /** (Shown round Lantern House; a warning for Perrin written, and put under the door: see lodge.ts.) */
+  | { type: 'housed' }
+  | { type: 'write' }
+  | { type: 'slip' }
   | { type: 'heir' }
   /** Which job first, or which war. */
   | { type: 'pick'; id: string }
