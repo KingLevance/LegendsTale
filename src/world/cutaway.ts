@@ -302,7 +302,9 @@ export type PropKind =
   // A blade of it from (x,y,z) out toward (tx,ty,tz), `r` long, its edge toward (nx,ny,nz).
   | 'sickle'
   // The dark of nowhere, filling the picture behind (x,y,z), `color` at the top of it; `k`: streaks of light down it.
-  | 'murk';
+  | 'murk'
+  // (props16.ts.) A black star, `r` from its heart to its skin, lightning running under it; `k`: how big it's grown (0..1).
+  | 'grudge';
 
 /** Whose props are being drawn: which way they face, and what drawing them tells the script back. */
 export interface PropOwner {

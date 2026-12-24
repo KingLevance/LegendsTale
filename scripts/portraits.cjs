@@ -31,8 +31,7 @@ const hat = (i) => new RegExp(`id: '${i}'.*?hat: '(\\w+)'`).exec(src)?.[1] ?? 'o
         for (const o of sc.children) if (o !== me && !o.isLight && !o.target) o.visible = o.isLight || o === me;
         const { x, y, z } = me.position;
         cam.fov = 26; cam.near = 0.1; cam.updateProjectionMatrix();
-        const big = globalThis.__big ? 1.42 : 1;
-        cam.position.set(x + 1.5 * big, y + 1.95 * big, z + 3.9 * big); cam.lookAt(x, y + 1.62 * (big > 1 ? 1.24 : 1), z); cam.updateMatrixWorld();
+        cam.position.set(x + 1.5, y + 1.95, z + 3.9); cam.lookAt(x, y + 1.62, z); cam.updateMatrixWorld();
       }
       d(sc, cam, ...a);
     };
@@ -41,7 +40,6 @@ const hat = (i) => new RegExp(`id: '${i}'.*?hat: '(\\w+)'`).exec(src)?.[1] ?? 'o
   for (const id of ids) {
     await p.evaluate(([outfit, robe, headwear]) => {
       const r = __runtime;
-      globalThis.__big = /blackiron|warchief/.test(outfit);
       r.setLook({ ...r.look, robe, weapon: 'wand', appearance: { ...r.look.appearance, outfit, headwear, weapon: false, hat: true, cape: true } });
     }, [id, color(id), hat(id)]);
     await p.waitForTimeout(1100);

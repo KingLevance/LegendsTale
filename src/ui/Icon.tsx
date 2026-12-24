@@ -73,6 +73,7 @@ const ICONS: Record<string, ImageSourcePropType> = {
   riftrend: require('../../assets/icons/riftrend.png'),
   genesis: require('../../assets/icons/genesis.png'),
   rampart: require('../../assets/icons/rampart.png'),
+  grudgestar: require('../../assets/icons/grudgestar.png'),
   latticeward: require('../../assets/icons/latticeward.png'),
   dawnsentinel: require('../../assets/icons/dawnsentinel.png'),
   drum: require('../../assets/icons/drum.png'),

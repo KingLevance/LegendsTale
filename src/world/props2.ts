@@ -11,6 +11,7 @@ import { modelNow } from './models';
 import { lookFor12 } from './props12';
 import { lookFor13 } from './props13';
 import { lookFor15 } from './props15';
+import { lookFor16 } from './props16';
 import { lookFor14 } from './props14';
 import { lookFor3 } from './props3';
 
@@ -76,6 +77,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'crag' || kind === 'spire' || kind === 'breath') return lookFor12(kind);
   if (kind === 'kettle' || kind === 'glass' || kind === 'cross' || kind === 'crownblade') return lookFor14(kind);
   if (kind === 'oak' || kind === 'root') return lookFor13(kind);
+  if (kind === 'grudge') return lookFor16(kind);
   const wet = lookFor15(kind);
   if (wet) return wet;
   if (isArm(kind)) return great(kind, lent);

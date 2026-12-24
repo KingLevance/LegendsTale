@@ -611,7 +611,7 @@ export class WorldRuntime {
       charged: p.charge >= CHARGE_FULL,
       shield: Math.ceil(p.shield),
       spellCd: cd,
-      spellReady: p.spellCd.map((c, i) => c === 0 && p.mana >= this.spellMana[i]) as [boolean, boolean, boolean],
+      spellReady: p.spellCd.map((c, i) => c === 0 && (p.mana >= this.spellMana[i] || (!!p.grudge && this.view.spells[i] === 'grudgestar'))) as [boolean, boolean, boolean],
       spells: this.view.spells,
       wheel: this.ring().length,
       peek: this.peek(),

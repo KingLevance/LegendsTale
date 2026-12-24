@@ -16,6 +16,8 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   | 'rampart' | 'dawnsentinel'
   // The shield of hexagons (lattice.ts, spells5.ts).
   | 'latticeward'
+  // The star that takes your blows for you (grudge.ts, spells7.ts).
+  | 'grudgestar'
   // Emeric Lorne's own (spells6.ts).
   | 'blooddraw';
 

@@ -53,6 +53,8 @@ import './spells4';
 import { BLOOD, BLOODS, RED, rollBlood } from './blood';
 import './spells5';
 import './spells6';
+import './spells7';
+import { GRUDGE_FULL, Grudge, grudgeBurst, grudgeDrain, moveGrudge, raiseGrudge } from './grudge';
 import { BALL, BALL_DRAIN, BALL_UP, endLattice, isShut, Lattice, latticeUp, makeScreen, PLATE_OUT, raiseLattice, Screen, screenUp, stepLattice, strikeScreen, takeBlow, turnScreen } from './lattice';
 
 const GRAVITY = 24;
@@ -291,6 +293,8 @@ export interface Player {
   hover: number;
   /** The shield of hexagons, while it's up and for a moment after (see lattice.ts). */
   lattice?: Lattice | null;
+  /** The star that takes your blows for you, while it's up (see grudge.ts). */
+  grudge?: Grudge | null;
   /** Held where you stand by the Arbiter's seal: seconds left of it. */
   bound?: number;
 }
@@ -1951,6 +1955,55 @@ function guarded(sim: Sim, amount: number, stats: BattleStats, from?: { x: numbe
   return true;
 }
 
+/** The star takes it instead, all of it, and is that much bigger. */
+function begrudged(sim: Sim, amount: number, stats: BattleStats, from?: { x: number; z: number }): boolean {
+  const p = sim.player;
+  const g = p.grudge;
+  if (!g) return false;
+  const took = Math.max(1, amount - stats.ward);
+  g.held = Math.min(GRUDGE_FULL, g.held + took / stats.maxHp);
+  pop(sim, { x: p.x, y: p.y + 2.3, z: p.z, amount: took, kind: 'soak', element: 'storm' });
+  if (sim.time - g.rang > 0.08) {
+    g.rang = sim.time;
+    const yaw = from && Math.hypot(from.x - p.x, from.z - p.z) > 0.05 ? Math.atan2(from.x - p.x, from.z - p.z) : p.yaw;
+    startAct(sim, 'grudgestar.feed', 'storm', { x: p.x + Math.sin(yaw) * 0.6, y: p.y + 1.2, z: p.z + Math.cos(yaw) * 0.6, pow: 0, rad: took / stats.maxHp });
+  }
+  return true;
+}
+
+/** It goes off, at the size it is. */
+function letGrudgeGo(sim: Sim, loadout: Loadout) {
+  const p = sim.player;
+  const g = p.grudge!;
+  const { reach, worth } = grudgeBurst(g);
+  p.grudge = null;
+  const slot = loadout.spells.indexOf('grudgestar');
+  if (slot >= 0) p.spellCd[slot] = SPELLS.grudgestar.cooldown;
+  startAct(sim, 'grudgestar.burst', 'storm', { x: g.x, y: g.y, z: g.z, pow: g.pow * worth, rad: reach, count: Math.round(g.r * 100) });
+}
+
+/** Round you it goes, drinking your mana, till there's none. */
+function holdGrudge(sim: Sim, input: Input, loadout: Loadout, stats: BattleStats, dt: number) {
+  const p = sim.player;
+  const g = p.grudge!;
+  if (p.down > 0 || sim.battle?.result) {
+    p.grudge = null;
+    return;
+  }
+  moveGrudge(g, dt, p.x, p.y, p.z, input.camYaw);
+  // (In the training yard nobody means you harm and mana never runs out: it's shown growing, and going off.)
+  if (inYard(sim)) {
+    g.held += dt * 0.22;
+    if (g.held > 3) letGrudgeGo(sim, loadout);
+    return;
+  }
+  p.mana -= grudgeDrain(g.r) * dt;
+  if (p.mana > 0) return;
+  p.mana = 0;
+  if (sim.battle) feed(sim.battle, 'Grudgestar has nothing left to drink!');
+  letGrudgeGo(sim, loadout);
+}
+
 /** The lattice, if it's up: how much of the blow gets past it. (`by`: whoever struck it, to be answered.) */
 function latticed(sim: Sim, amount: number, stats: BattleStats, from?: { x: number; z: number }, by?: Unit): number {
   const p = sim.player;
@@ -2037,6 +2090,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   const p = sim.player;
   if (p.down > 0 || p.safe > 0 || p.travel || sim.battle?.result || sim.cut) return;
   if (guarded(sim, amount, stats, from)) return;
+  if (begrudged(sim, amount, stats, from)) return;
   amount = latticed(sim, amount, stats, from, by);
   if (amount <= 0) return;
   // (And some bite whoever's close enough to hit you.)
@@ -2068,7 +2122,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   p.travel = { kind: 'up', t: 0, amount: 0, x0: p.x, z0: p.z };
   p.lit = false;
   p.slices = p.stored = 0;
-  p.lattice = null;
+  p.lattice = p.grudge = null;
   p.casting = p.bound = 0;
   sim.gate = { x: p.x, y: p.y + BEAM_GATE, z: p.z, yaw: 0, sky: true, power: 0, closing: false };
   if (b.contract.kind === 'front' && !b.sunder) {
@@ -2553,6 +2607,7 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
     targets = [target, ...near.slice(0, 3)];
   }
   if (spell.blood) p.hp = Math.max(Math.min(p.hp, 1), p.hp - stats.maxHp * spell.blood);
+  if (spell.id === 'grudgestar') p.grudge = raiseGrudge(sim.time, pow, p.x, p.y, p.z, p.yaw + Math.PI / 2);
   if (spell.id === 'blooddraw') {
     // (Playtesting, you're shown each in turn, the rarest first.)
     const kind = sim.lots === undefined ? rollBlood(sim.random) : BLOODS[BLOODS.length - 1 - (sim.lots++ % BLOODS.length)];
@@ -2932,6 +2987,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   }
   if (p.travel) {
     p.lit = false;
+    p.grudge = null;
     const events = stepTravel(sim, input, stats, dt);
     if (p.travel) return events;
   }
@@ -2939,6 +2995,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   const shutBy = latticeUp(p.lattice) && p.lattice.held ? loadout.spells.indexOf('latticeward') : -1;
   for (let i = 0; i < 3; i++) if (i !== shutBy) p.spellCd[i] = Math.max(0, p.spellCd[i] - dt);
   if (p.lattice) holdLattice(sim, input, loadout, dt);
+  if (p.grudge) holdGrudge(sim, input, loadout, stats, dt);
   if (p.shieldTime > 0) {
     p.shieldTime = Math.max(0, p.shieldTime - dt);
     if (p.shieldTime === 0) p.shield = 0;
@@ -2986,7 +3043,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     } else if (p.litIdle > BLADE_IDLE && p.swingHit <= 0) p.lit = false;
   } else {
     p.sputter = Math.max(0, p.sputter - dt);
-    if (!(latticeUp(p.lattice) && p.lattice.held)) p.mana = Math.min(stats.maxMana, p.mana + stats.manaRegen * dt);
+    if (!(latticeUp(p.lattice) && p.lattice.held) && !p.grudge) p.mana = Math.min(stats.maxMana, p.mana + stats.manaRegen * dt);
   }
 
   // --- Movement, relative to where the camera looks.
@@ -3127,13 +3184,18 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     if (!input.spells[i]) continue;
     input.spells[i] = false;
     const id = loadout.spells[i];
+    if (id === 'grudgestar' && p.grudge) {
+      letGrudgeGo(sim, loadout);
+      continue;
+    }
     if (!id || p.spellCd[i] > 0) continue;
     const spell = SPELLS[id];
     if (p.mana < spell.mana) continue;
     if (!castSpell(sim, spell, input.camYaw, stats, loadout.staff)) continue;
     sim.used = spell.name;
     p.mana -= spell.mana;
-    p.spellCd[i] = spell.cooldown;
+    // (The star's begins when it's gone.)
+    p.spellCd[i] = id === 'grudgestar' ? 0 : spell.cooldown;
     face(spell.id);
     p.charge = 0;
   }
