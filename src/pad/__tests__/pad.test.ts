@@ -2,7 +2,7 @@ import { describe, expect, test } from '@jest/globals';
 import { makeInput } from '../../world/input';
 import { B, fromNative, fromWeb, type Pad } from '../buttons';
 import { drive, fresh, release, stick, type World } from '../drive';
-import { addSpot, go, goBack, inWindow, nextTo, overWorld, pickedSpot, pressPicked, settle, type Spot } from '../focus';
+import { addRoll, addSpot, addTurn, go, goBack, inWindow, nextTo, overWorld, pickedSpot, pressPicked, type Rect, type Roll, scrollBy, settle, type Spot, turn } from '../focus';
 
 const pad = (over: Partial<Pad> = {}, ...down: number[]): Pad => ({ lx: 0, ly: 0, rx: 0, ry: 0, kind: 'ps', held: down.reduce((n, b) => n | (1 << b), 0), ...over });
 function world(over: Partial<World> = {}) {
@@ -147,5 +147,100 @@ describe('a controller, about a window', () => {
     overWorld(false);
     corner();
     expect(inWindow()).toBe(false);
+  });
+
+  /** The inventory's spells: tabs over the top (90 to 93), and in a list that scrolls two wide buttons on the left (1, 2)
+   *  over a column of round ones on the right (3 to 12). */
+  function list() {
+    const box: Rect = { x: 0, y: 100, w: 500, h: 200 };
+    const TALL = 700;
+    let at = 0;
+    const roll: Roll = {
+      box: () => box,
+      more: () => [at, TALL - box.h - at],
+      by: (n) => void (at = Math.max(0, Math.min(TALL - box.h, at + n))),
+      show: (r) => {
+        if (r.y < box.y) at -= box.y - r.y;
+        else if (r.y + r.h > box.y + box.h) at += r.y + r.h - box.y - box.h;
+      },
+    };
+    const off: (() => void)[] = [];
+    const add = (id: number, r: Rect, inside: boolean) => off.push(addSpot({ id, layer: 1, first: false, back: false, press: () => {}, roll: inside ? roll : undefined, measure: (then) => then(inside ? { ...r, y: r.y + box.y - at } : r) }));
+    for (let i = 0; i < 4; i++) add(90 + i, { x: i * 125, y: 60, w: 120, h: 30 }, false);
+    add(1, { x: 0, y: 60, w: 100, h: 30 }, true);
+    add(2, { x: 110, y: 60, w: 100, h: 30 }, true);
+    const spell = (id: number) => add(id, { x: 460, y: 110 + (id - 3) * 58, w: 30, h: 30 }, true);
+    for (let id = 3; id <= 12; id++) spell(id);
+    settle(true);
+    return { off: () => (settle(false), off.forEach((f) => f())), at: () => at, drop: (id: number) => off[off.length - 10 + id - 3](), spell };
+  }
+
+  test('all of a list can be got back to the top of, before the way out of it', () => {
+    const l = list();
+    while (pickedSpot() !== 3) go(pickedSpot()! < 90 ? 1 : 0, 1), pickedSpot() === 2 && go(0, 1);
+    for (let i = 0; i < 9; i++) go(0, 1);
+    expect(pickedSpot()).toBe(12);
+    expect(l.at()).toBeGreaterThan(300);
+    for (let i = 0; i < 9; i++) go(0, -1);
+    expect(pickedSpot()).toBe(3);
+    // (Not the tab that's straight above it.)
+    go(0, -1);
+    expect(pickedSpot()).toBe(2);
+    // What's written over the first of them is brought into sight, and then it's on out to the tabs.
+    for (let i = 0; i < 3 && pickedSpot()! < 90; i++) go(0, -1);
+    expect(l.at()).toBe(0);
+    expect(pickedSpot()).toBeGreaterThanOrEqual(90);
+    l.off();
+  });
+
+  test('scrolled away from, it goes on from what can be seen; and when it goes, to the nearest', () => {
+    const l = list();
+    while (pickedSpot()! >= 90) go(0, 1);
+    go(0, 1);
+    expect(pickedSpot()).toBe(3);
+    scrollBy(400);
+    go(0, 1);
+    expect(pickedSpot()).toBeGreaterThan(7);
+    expect(l.at()).toBeGreaterThan(300);
+    const was = pickedSpot()!;
+    go(0, 1);
+    go(0, -1);
+    expect(pickedSpot()).toBe(was);
+    pressPicked();
+    l.drop(was);
+    settle(true);
+    expect(Math.abs(pickedSpot()! - was)).toBe(1);
+    l.off();
+  });
+
+  test('a window with only words in it scrolls all the same', () => {
+    let at = 0;
+    const off = [addSpot({ id: 1, layer: 1, first: false, back: true, press: () => {}, measure: (then) => then({ x: 0, y: 0, w: 40, h: 20 }) }), addRoll(1, { box: () => null, more: () => [0, 500], show: () => {}, by: (n) => void (at += n) })];
+    settle(true);
+    go(0, 1);
+    expect(at).toBeGreaterThan(50);
+    scrollBy(-at);
+    expect(at).toBe(0);
+    settle(false);
+    off.forEach((f) => f());
+  });
+
+  test('the shoulder buttons turn the pages of the window on top, and start at the head of the new one', () => {
+    const l = list();
+    const said: string[] = [];
+    const off = [addTurn(1, 'pages', (n) => said.push(`page${n}`)), addTurn(1, 'filters', (n) => (said.push(`filter${n}`), l.drop(3), l.spell(3)))];
+    go(1, 0);
+    expect(turn('pages', 1)).toBe(true);
+    expect(turn('filters', -1)).toBe(true);
+    expect(said).toEqual(['page1', 'filter-1']);
+    settle(true);
+    expect(pickedSpot()).toBe(1);
+    const over = addTurn(2, 'pages', () => said.push('under'));
+    turn('pages', -1);
+    expect(said).toEqual(['page1', 'filter-1', 'page-1']);
+    over();
+    off.forEach((f) => f());
+    expect(turn('pages', 1)).toBe(false);
+    l.off();
   });
 });

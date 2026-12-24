@@ -425,7 +425,8 @@ export type Action =
   | { type: 'testing'; on: boolean }
   | { type: 'toggleSpell'; id: SpellId }
   /** Every spell they know carried, or every one put away. */
-  | { type: 'carryAll'; on: boolean }
+  /** Every spell you know, or only these of them. */
+  | { type: 'carryAll'; on: boolean; of?: SpellId[] }
   | { type: 'setAppearance'; appearance: Partial<Appearance> }
   | { type: 'contractFinished'; result: ContractResult }
   | { type: 'dismissPayout' }

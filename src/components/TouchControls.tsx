@@ -438,7 +438,7 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
       })}
       {/* How many dashes you've got in you, along the bottom of the button (once it's ever more than one). */}
       {!away && hud.dashes[1] > 1 && buttons.map((b) => b.id === 'blink' && (
-        <View key="dashes" pointerEvents="none" style={[styles.dashes, { left: b.x - 40, top: b.y + b.r - 5 }, unseen && styles.unseen]} accessibilityLabel={`${hud.dashes[0]} of ${hud.dashes[1]} dashes ready`}>
+        <View key="dashes" pointerEvents="none" style={[styles.dashes, { left: b.x - (pad ? 62 : 40), top: b.y + b.r - 5 }, unseen && styles.unseen]} accessibilityLabel={`${hud.dashes[0]} of ${hud.dashes[1]} dashes ready`}>
           {Array.from({ length: hud.dashes[1] }, (_, i) => <View key={i} style={[styles.pip, i < hud.dashes[0] && styles.pipOn]} />)}
         </View>
       ))}

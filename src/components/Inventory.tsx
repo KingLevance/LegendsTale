@@ -3,10 +3,11 @@
    sets of gear to change between (weapon, outfit and spells together), the spells you carry, and how you look. */
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { Press as Pressable, Scroll as ScrollView } from '../ui/Press';
+import { Press as Pressable, Scroll as ScrollView, useTurn } from '../ui/Press';
+import { type Filter, Filters, passes, TurnMark } from './Filters';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DYES, ELEMENT_COLOR, FREE_GEAR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
-import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, spellsKnown, topLevel } from '../engine/game';
+import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, topLevel } from '../engine/game';
 import { canLayer } from '../engine/forms';
 import { questFor, STORIED } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
@@ -24,6 +25,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'spells', label: 'Spells' },
   { id: 'look', label: 'Look' },
 ];
+const PAGES = TABS.map((t) => t.id);
 const KIND_NAME: Record<WeaponKind, string> = { staff: 'Staff', grimoire: 'Grimoire', sword: 'Sword', chains: 'Chains', scythe: 'Scythe', gauntlets: 'Gauntlets', bow: 'Bow', spear: 'Spear', daggers: 'Daggers', hammer: 'Hammer', fans: 'War fans', talismans: 'Seals', cannon: 'Cannon', drum: 'Drum', mirror: 'Mirror', strings: 'Strings' };
 
 function Item({ icon, name, detail, active, onPress, children }: { icon?: string; name: string; detail: string; active: boolean; onPress?: () => void; children?: React.ReactNode }) {
@@ -94,6 +96,8 @@ const STATS: { label: string; of: (s: BattleStats) => number; show: (n: number) 
   { label: 'Attacks', of: (s) => 1 / s.rate, show: (n) => `${n.toFixed(1)}/s` },
   { label: 'Ward', of: (s) => s.ward, show: (n) => `${Math.round(n)}` },
   { label: 'Speed', of: (s) => s.speed, show: (n) => n.toFixed(1) },
+  { label: 'Dashes', of: (s) => s.dashes, show: (n) => `${n}` },
+  { label: 'Dash back in', of: (s) => s.dashBack, show: (n) => `${n.toFixed(1)}s` },
   { label: 'Life drain', of: (s) => (s.leech ?? 0) * 100, show: (n) => `${Math.round(n)}%`, some: true },
   { label: 'Thorns', of: (s) => (s.thorns ?? 0) * 100, show: (n) => `${Math.round(n)}%`, some: true },
 ];
@@ -168,6 +172,10 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
     setTab(t);
     onTrial(null);
   };
+  useTurn('pages', PAGES, tab, show);
+  const [picks, setPicks] = useState<Partial<Record<Tab, Filter>>>({});
+  const only = picks[tab] ?? 'all';
+  const spells = Object.values(SPELLS).filter((s) => hero.spells.includes(s.id) && !s.archived && passes(only, loadout.spells.includes(s.id), s.element));
 
   // What's picked: what's being tried on, or else what's worn.
   const staff = STAFFS[trial?.staff ?? loadout.staff];
@@ -195,12 +203,6 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
           <Text style={styles.muted}>
             {RANKS[rankOf(hero.renown)].name} · level {hero.level}{topLevel(hero) ? ' (max)' : ''} · <Text style={{ color: colors.gold }}>{hero.gold} gold</Text>
           </Text>
-          <Text style={styles.muted}>
-            {now.dashes === 1 ? '1 dash' : `${now.dashes} dashes`}, {now.dashes === 1 ? 'back' : 'one back every'} {now.dashes === 1 ? 'in ' : ''}{now.dashBack.toFixed(1)}s
-          </Text>
-          {RANKS.slice(0, rankOf(hero.renown) + 1).some((r) => r.perk) && (
-            <Text style={styles.muted}>{RANKS.slice(0, rankOf(hero.renown) + 1).flatMap((r) => (r.perk ? [`${r.name}: ${r.perk}`] : [])).join(' ')}</Text>
-          )}
         </View>
         <Text style={styles.muted}>Set</Text>
         {[0, 1, 2].map((n) => {
@@ -216,16 +218,19 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
         </Pressable>
       </View>
       <View style={styles.tabs}>
+        <TurnMark of="l1" />
         {TABS.map((t) => (
           <Chip key={t.id} label={t.label} on={tab === t.id} onPress={() => show(t.id)} />
         ))}
+        <TurnMark of="r1" />
       </View>
+      {tab !== 'look' && <Filters key={tab} on={only} onPick={(f) => setPicks({ ...picks, [tab]: f })} magic={tab !== 'outfit'} mine={tab === 'spells' ? 'Equipped' : 'Yours'} rest={tab === 'spells' ? 'Put away' : 'Not yet'} />}
       {gear ? (
         <View style={styles.gear}>
-          <ScrollView style={{ flex: 1.12 }} contentContainerStyle={styles.tiles}>
+          <ScrollView key={tab + only} style={{ flex: 1.12 }} contentContainerStyle={styles.tiles}>
             {tab === 'weapon'
-              ? order(Object.values(STAFFS), hero.staffs).map((w) => <Tile key={w.id} icon={WEAPON_ICON[w.kind]} name={w.name} rim={RIM[w.from ?? 'shop']} dot={ELEMENT_COLOR[w.element]} on={loadout.staff === w.id} picked={staff.id === w.id} owned={hero.staffs.includes(w.id)} onPress={() => onTrial(w.id === loadout.staff ? null : { staff: w.id })} />)
-              : order(Object.values(OUTFITS), hero.outfits).map((o) => <Tile key={o.id} icon={OUTFIT_ICON(o.id)} name={o.name} rim={RIM[o.from]} on={loadout.outfit === o.id} picked={outfit.id === o.id} owned={hero.outfits.includes(o.id)} onPress={() => onTrial(o.id === loadout.outfit ? null : { outfit: o.id })} />)}
+              ? order(Object.values(STAFFS), hero.staffs).filter((w) => passes(only, hero.staffs.includes(w.id), w.element)).map((w) => <Tile key={w.id} icon={WEAPON_ICON[w.kind]} name={w.name} rim={RIM[w.from ?? 'shop']} dot={ELEMENT_COLOR[w.element]} on={loadout.staff === w.id} picked={staff.id === w.id} owned={hero.staffs.includes(w.id)} onPress={() => onTrial(w.id === loadout.staff ? null : { staff: w.id })} />)
+              : order(Object.values(OUTFITS), hero.outfits).filter((o) => passes(only, hero.outfits.includes(o.id))).map((o) => <Tile key={o.id} icon={OUTFIT_ICON(o.id)} name={o.name} rim={RIM[o.from]} on={loadout.outfit === o.id} picked={outfit.id === o.id} owned={hero.outfits.includes(o.id)} onPress={() => onTrial(o.id === loadout.outfit ? null : { outfit: o.id })} />)}
           </ScrollView>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
             <Text style={styles.pickName}>{def.name}</Text>
@@ -246,23 +251,24 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
             )}
             {tab === 'weapon' && hero.storied?.includes(staff.id) && <Text style={[styles.detail, { color: '#ffc94a', fontWeight: '900' }]}>✦ Storied: +{Math.round(STORIED * 100)}% power</Text>}
             <Stats now={now} then={then} />
+            {RANKS.slice(0, rankOf(hero.renown) + 1).map((r) => r.perk && <Text key={r.name} style={styles.muted}><Text style={{ color: colors.gold, fontWeight: '800' }}>{r.name}:</Text> {r.perk}</Text>)}
             <Text style={styles.muted}>{def.description}</Text>
             {tab === 'weapon' && <Text style={styles.muted}>Special move: <Text style={{ color: colors.text, fontWeight: '800' }}>{cutDef(specialFor({ ...loadout, staff: staff.id }))?.name}</Text></Text>}
             {tab === 'weapon' && <Text style={[styles.muted, resonanceOf(hero) > 0 && on && { color: ELEMENT_COLOR[element] }]}>{on ? resonanceNote(hero) : ''}</Text>}
           </ScrollView>
         </View>
       ) : (
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView key={tab + only} contentContainerStyle={styles.list}>
         {tab === 'spells' && <Text style={[styles.muted, resonanceOf(hero) > 0 && { color: ELEMENT_COLOR[element], fontWeight: '800' }]}>{resonanceNote(hero)}</Text>}
         {tab === 'spells' && (
           <>
-            <Text style={styles.muted}>Carry as many spells as you like. Three are on your buttons at a time: swipe round them (or press Z / C) to turn up the rest. The schools in Magacia teach more, and there are scrolls to be found out on contracts.</Text>
+            <Text style={styles.muted}>Carry as many as you like. Three are on your buttons at a time: swipe round them for the rest.</Text>
             <View style={styles.hats}>
-              <Pick label={`Equip all (${spellsKnown(hero).length})`} on={false} onPress={() => dispatch({ type: 'carryAll', on: true })} />
-              <Pick label="Unequip all" on={false} onPress={() => dispatch({ type: 'carryAll', on: false })} />
+              <Pick label={only === 'all' ? `Equip all (${spells.length})` : `Equip these (${spells.length})`} on={false} onPress={() => dispatch({ type: 'carryAll', on: true, of: spells.map((s) => s.id) })} />
+              <Pick label={only === 'all' ? 'Unequip all' : 'Unequip these'} on={false} onPress={() => dispatch({ type: 'carryAll', on: false, of: spells.map((s) => s.id) })} />
             </View>
-            {Object.values(SPELLS)
-              .filter((s) => hero.spells.includes(s.id) && !s.archived)
+            {!spells.length && <Text style={styles.muted}>Nothing here. Try another of the buttons above.</Text>}
+            {spells
               .map((s) => {
                 const slot = loadout.spells.indexOf(s.id);
                 const words = spellWords(s, power);

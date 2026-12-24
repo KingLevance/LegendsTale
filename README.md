@@ -74,6 +74,7 @@ app it needs a build that has `modules/gamepad` in it; on the web it works as it
 | Move / look | Left stick / right stick (locked on, flick the right one to pass it along) | The same |
 | Attack / heavy | R2 / L2 (hold) | RT / LT |
 | Spells | □ △ ○ | X Y B |
+| In menus | Left stick or directions to go about, × to press, ○ for back, right stick to scroll, L1 / R1 for the tabs, L2 / R2 to filter a list | The same: A, B, LB / RB, LT / RT |
 | Turn the spell wheel | D-pad left and right | The same |
 | Jump, fly, talk | ✕ | A |
 | Dash / lock on | R1 / L1 | RB / LB |

@@ -15,10 +15,20 @@ export interface Spot {
   back: boolean;
   press(): void;
   measure(then: (r: Rect) => void): void;
-  /** Bring it into sight, if it's in something that scrolls; and scroll that by hand. */
-  show?(r: Rect): void;
-  scroll?(by: number): void;
+  /** What it scrolls in, if it does. */
+  roll?: Roll;
 }
+/** Something that scrolls. */
+export interface Roll {
+  /** Bring this into sight. */
+  show(r: Rect): void;
+  by(n: number): void;
+  /** Where it is on the screen, as last seen; and how much more of it there is, up and down. */
+  box(): Rect | null;
+  more(): [number, number];
+}
+/** Pages of a window, or ways of picking out what's in it: gone through with the shoulder buttons. */
+export type Turn = 'pages' | 'filters';
 
 const spots = new Map<number, Spot>();
 const told = new Set<() => void>();
@@ -26,6 +36,10 @@ let picked: number | null = null;
 /** Going about what lies over the world, though there's no window open. */
 let over = false;
 let on = false;
+/** Where the picked one was, so that if it goes, the nearest to it is next (or, just turned to a new page, the first). */
+let last: { layer: number; r: Rect; roll?: Roll } | null = null;
+let turned = 0;
+const turns: { layer: number; kind: Turn; by(n: number): void }[] = [];
 
 const tell = () => told.forEach((f) => f());
 export const watchFocus = (f: () => void) => {
@@ -49,10 +63,35 @@ export const inWindow = () => top() > 0 || (over && spots.size > 0);
 
 export function addSpot(s: Spot) {
   spots.set(s.id, s);
+  // (The new page has come: to the head of it.)
+  if (turned) picked = null;
   return () => {
     spots.delete(s.id);
     if (picked === s.id) picked = null;
   };
+}
+
+/** What scrolls in the window on top: with nothing in it to press, it's gone through all the same. */
+const rolls: { layer: number; roll: Roll }[] = [];
+export function addRoll(layer: number, roll: Roll) {
+  const t = { layer, roll };
+  rolls.push(t);
+  return () => void rolls.splice(rolls.indexOf(t), 1);
+}
+const rollHere = () => here().find((x) => x.roll)?.roll ?? rolls.findLast((q) => q.layer === top())?.roll;
+export function addTurn(layer: number, kind: Turn, by: (n: number) => void) {
+  const t = { layer, kind, by };
+  turns.push(t);
+  return () => void turns.splice(turns.indexOf(t), 1);
+}
+/** On to the next page (or back). False if there are none to turn. */
+export function turn(kind: Turn, n: number): boolean {
+  const n0 = top();
+  const t = turns.findLast((q) => q.layer === n0 && q.kind === kind);
+  if (!t) return false;
+  turned = 20;
+  t.by(n);
+  return true;
 }
 
 /** From one to the next, that way: the nearest of those that lie that way, going by how far off the straight they are too. */
@@ -73,6 +112,13 @@ export function nextTo(from: Rect, all: { id: number; r: Rect }[], dx: number, d
   return best;
 }
 
+/** Scrolled out of sight, or nearly. */
+function hidden(r: Rect, roll: Roll): boolean {
+  const b = roll.box();
+  const middle = r.y + r.h / 2;
+  return !!b && (middle < b.y || middle > b.y + b.h);
+}
+
 function pick(id: number | null) {
   if (picked === id) return;
   picked = id;
@@ -89,7 +135,25 @@ export function settle(active: boolean) {
   if (!inWindow()) return pick(null);
   const all = here();
   const now = picked === null ? undefined : spots.get(picked);
-  if (now && all.includes(now)) return;
+  if (now && all.includes(now)) return void (turned = Math.max(0, turned - 1));
+  const was = last;
+  last = null;
+  if (turned) {
+    turned = 0;
+    const s = all.find((q) => q.roll);
+    if (s) return pick(s.id);
+  } else if (was && was.layer === top()) {
+    // (What was picked has gone: the nearest to where it was.)
+    let least = Infinity;
+    let near: number | null = null;
+    const beside = was.roll ? all.filter((s) => s.roll === was.roll) : [];
+    for (const s of beside.length ? beside : all)
+      s.measure((r) => {
+        const d = r.w > 0 && !(s.roll && hidden(r, s.roll)) ? Math.hypot(r.x + r.w / 2 - was.r.x - was.r.w / 2, r.y + r.h / 2 - was.r.y - was.r.h / 2) : Infinity;
+        if (d < least) [least, near] = [d, s.id];
+      });
+    if (near !== null) return pick(near);
+  }
   pick((all.find((s) => s.first) ?? all.find((s) => !s.back) ?? all[0])?.id ?? null);
 }
 
@@ -97,20 +161,44 @@ export function go(dx: number, dy: number) {
   const all = here();
   const now = picked === null ? undefined : spots.get(picked);
   if (!now) return;
-  const rects: { id: number; r: Rect }[] = [];
+  const rects: { id: number; r: Rect; roll?: Roll }[] = [];
   let from: Rect | null = null;
   let left = all.length;
   const done = () => {
     if (!from) return;
-    const id = nextTo(from, rects, dx, dy);
-    if (id === null) return void now.scroll?.(dy * 90);
-    pick(id);
-    spots.get(id)?.show?.(rects.find((r) => r.id === id)!.r);
+    const f = from as Rect;
+    const mine = now.roll;
+    const to = (id: number) => {
+      const it = rects.find((r) => r.id === id)!;
+      last = { layer: now.layer, r: it.r, roll: it.roll };
+      pick(id);
+      it.roll?.show(it.r);
+    };
+    if (mine) {
+      const inside = rects.filter((q) => q.roll === mine);
+      // (It's been scrolled away from: on from what can be seen, not from back there.)
+      if (hidden(f, mine)) {
+        const seen = inside.filter((q) => !hidden(q.r, mine));
+        const up = f.y < mine.box()!.y;
+        if (seen.length) return to(seen.reduce((a, b) => ((up ? b.r.y < a.r.y : b.r.y > a.r.y) ? b : a)).id);
+      }
+      // Everything it scrolls with first, however far to the side: only from the end of it does it go on out. Sideways,
+      // only along the same row.
+      const id = nextTo(f, dx ? inside.filter((q) => q.r.y < f.y + f.h && q.r.y + q.r.h > f.y) : inside, dx, dy);
+      if (id !== null) return to(id);
+      const [above, below] = mine.more();
+      if (dy && (dy < 0 ? above : below) > 4) return mine.by(dy * 110);
+    }
+    // (What's scrolled out of sight in something else can't be gone to from here.)
+    const id = nextTo(f, rects.filter((q) => q.roll !== mine || !mine).filter((q) => !q.roll || !hidden(q.r, q.roll)), dx, dy);
+    if (id !== null) return to(id);
+    // (Nowhere to go: but there may be more to read.)
+    if (dy && !mine) rollHere()?.by(dy * 110);
   };
   for (const s of all)
     s.measure((r) => {
       if (s === now) from = r;
-      else if (r.w > 0) rects.push({ id: s.id, r });
+      else if (r.w > 0) rects.push({ id: s.id, r, roll: s.roll });
       if (--left === 0) done();
     });
 }
@@ -119,6 +207,7 @@ export function pressPicked() {
   const s = picked === null ? undefined : spots.get(picked);
   // (Out of the corner buttons, and back to the world or on to what it opened.)
   if (top() === 0) over = false;
+  if (s && top() > 0) s.measure((r) => (last = { layer: s.layer, r, roll: s.roll }));
   s?.press();
 }
 /** Out of it. Returns false if there's no way back but on. */
@@ -133,8 +222,8 @@ export function goBack(): boolean {
   return !!s;
 }
 export function scrollBy(by: number) {
-  const s = (picked === null ? undefined : spots.get(picked)) ?? here()[0];
-  (s?.scroll ?? here().find((x) => x.scroll)?.scroll)?.(by);
+  const s = picked === null ? undefined : spots.get(picked);
+  (s?.roll ?? rollHere())?.by(by);
 }
 /** In among the corner buttons, or out. */
 export function overWorld(to: boolean) {

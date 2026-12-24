@@ -3,7 +3,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { playSfx } from '../audio/sound';
 import type { Input } from '../world/input';
 import { drive, fresh, release, stick, type World } from './drive';
-import { go, goBack, inWindow, isOver, overWorld, pressPicked, scrollBy, settle } from './focus';
+import { go, goBack, inWindow, isOver, overWorld, pressPicked, scrollBy, settle, turn } from './focus';
 import { B, type Pad } from './buttons';
 import { readPad } from './pad';
 
@@ -110,6 +110,9 @@ export function usePad(on: boolean, world: (() => World) | null, extra: { camera
       if (Math.abs(r.y) > 0.05) scrollBy(-r.y * 900 * dt);
       const view = x.camera?.();
       if (view && Math.abs(r.x) > 0.05) view.lookYaw -= r.x * 2.6 * dt;
+      const page = hit(B.l1) ? -1 : hit(B.r1) ? 1 : 0;
+      const filter = hit(B.l2) ? -1 : hit(B.r2) ? 1 : 0;
+      if ((page && turn('pages', page)) || (filter && turn('filters', filter))) playSfx('tap', 0.5);
       const press = hit(B.cross);
       const back = hit(B.circle);
       was.held = pad.held;

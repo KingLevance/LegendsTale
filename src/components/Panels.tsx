@@ -2,7 +2,7 @@
    contract. */
 import React, { useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Press as Pressable, Scroll as ScrollView } from '../ui/Press';
+import { Press as Pressable, Scroll as ScrollView, useTurn } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
@@ -25,6 +25,7 @@ import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons'
 import { colors, radius, spacing } from '../ui/theme';
 import { whoAt, type Station } from '../world/arena';
 import { SPEAKER } from '../world/exam';
+import { type Filter, Filters, passes, TurnMark } from './Filters';
 import { outfitDetail } from './Inventory';
 import { LessonTalk, MainQuest, QuestNews, QuestTalk, SideQuests } from './Quests';
 
@@ -38,11 +39,14 @@ export function Btn({ label, onPress, kind = 'plain', disabled }: { label: strin
 
 /** The pages of a window, along the top of it. */
 function Tabs<T extends string>({ of, on, onPick }: { of: { id: T; label: string }[]; on: T; onPick: (id: T) => void }) {
+  useTurn('pages', of.map((t) => t.id), on, onPick);
   return (
-    <View style={{ flexDirection: 'row', gap: 6 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <TurnMark of="l1" />
       {of.map((t) => (
         <Btn key={t.id} label={t.label} kind={on === t.id ? 'primary' : 'plain'} onPress={() => onPick(t.id)} />
       ))}
+      <TurnMark of="r1" />
     </View>
   );
 }
@@ -125,6 +129,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const lesson = station.id === 'robes' && lessonFor(hero);
   const [later, setLater] = useState(false);
   const [page, setPage] = useState<BoardTab>(() => boardTab(hero));
+  const [only, setOnly] = useState<Filter>('all');
   if (word && (!word.offer || listening) && !(station.school === 'shadow' && sallowWaiting(hero)))
     return (
       <QuestTalk
@@ -146,9 +151,9 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
 
   if (station.id === 'staffs') {
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Have a swing of anything you like. A better one makes all your spells hit harder, too.”`} right={gold} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “Have a swing of anything you like. A better one makes all your spells hit harder, too.”`} right={gold} tabs={<Filters on={only} onPick={setOnly} magic />} page={only} onClose={onClose}>
         <Text style={styles.muted}>There’s more than this about. Some weapons only turn up in the spoils of a contract, and a few belong to people who’d have to be asked: try the teachers.</Text>
-        {Object.values(STAFFS).filter((s) => (s.from ?? 'shop') === 'shop' || hero.staffs.includes(s.id)).map((s) => {
+        {Object.values(STAFFS).filter((s) => ((s.from ?? 'shop') === 'shop' || hero.staffs.includes(s.id)) && passes(only, hero.staffs.includes(s.id), s.element)).map((s) => {
           const owned = hero.staffs.includes(s.id);
           const equipped = hero.loadout.staff === s.id;
           const detail =
@@ -189,8 +194,8 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
       onClose();
     };
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “${bimSays(hero)}”`} right={gold} onClose={onClose}>
-        {Object.values(OUTFITS).filter((r) => r.from === 'shop' || hero.outfits.includes(r.id)).map((r) => {
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “${bimSays(hero)}”`} right={gold} tabs={<Filters on={only} onPick={setOnly} />} page={only} onClose={onClose}>
+        {Object.values(OUTFITS).filter((r) => (r.from === 'shop' || hero.outfits.includes(r.id)) && passes(only, hero.outfits.includes(r.id))).map((r) => {
           const owned = hero.outfits.includes(r.id);
           const equipped = hero.loadout.outfit === r.id;
           return (
@@ -209,10 +214,10 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     const lines = ending ? [school.after[free(ending) ? 'free' : 'sit']] : choice ? [school.chosen[choice], ...school.since] : revealed ? school.since : school.hello;
     if (station.school === 'shadow' && sallowWaiting(hero)) return <SallowPanel hero={hero} onTake={() => dispatch({ type: 'rubbing' })} />;
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “${lines[hero.spells.length % lines.length]}”`} right={gold} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “${lines[hero.spells.length % lines.length]}”`} right={gold} tabs={<Filters on={only} onPick={setOnly} mine="Learned" />} page={only} onClose={onClose}>
         {asks}
         <Text style={styles.muted}>{resonanceNote(hero)}</Text>
-        {Object.values(SPELLS).filter((s) => !s.archived && !s.secret && s.element === station.school).sort((a, b) => a.rank - b.rank || a.price - b.price).map((s) => {
+        {Object.values(SPELLS).filter((s) => !s.archived && !s.secret && s.element === station.school && passes(only, hero.spells.includes(s.id))).sort((a, b) => a.rank - b.rank || a.price - b.price).map((s) => {
           const owned = hero.spells.includes(s.id);
           const slot = hero.loadout.spells.indexOf(s.id);
           return (

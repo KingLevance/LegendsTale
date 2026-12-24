@@ -15,6 +15,7 @@ const LEFT: [string[] | string, string][] = [
   [['square', 'triangle', 'circle'], 'Your three spells'],
   [['left', 'right'], 'Turn the spell wheel'],
   [['up'], 'Special move'],
+  [['l1', 'r1'], 'In menus: change tab'],
 ];
 const RIGHT: [string[] | string, string][] = [
   [['cross'], 'Jump, and talk to people'],
@@ -24,6 +25,7 @@ const RIGHT: [string[] | string, string][] = [
   [['r3'], 'Camera nearer or farther'],
   [['options'], 'The buttons at the top of the screen'],
   [['create'], 'This list'],
+  [['l2', 'r2'], 'In menus: filter the list'],
 ];
 
 export function PadHelp({ onClose }: { onClose: () => void }) {
@@ -88,7 +90,7 @@ const styles = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,6,24,0.7)' },
   window: { padding: 16, gap: 12, borderRadius: 16, backgroundColor: '#1a1636', borderWidth: 2, borderColor: colors.trim, alignItems: 'center' },
   title: { color: colors.text, fontSize: 20, fontWeight: '900' },
-  column: { width: 300, gap: 7 },
+  column: { width: 300, gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 28 },
   marks: { width: 88, flexDirection: 'row', justifyContent: 'flex-end', gap: 3 },
   stick: { color: '#ffe27a', fontSize: 13, fontWeight: '800' },

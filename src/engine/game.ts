@@ -419,7 +419,8 @@ function step(state: GameState, action: Action): GameState {
     case 'carryAll': {
       // (What's carried already keeps its place on the wheel; the rest go on after it.)
       const has = hero.loadout.spells.filter((s) => s);
-      const spells = action.on ? [...has, ...spellsKnown(hero).filter((id) => !has.includes(id))] : [];
+      const these = action.of ?? spellsKnown(hero);
+      const spells = action.on ? [...has, ...spellsKnown(hero).filter((id) => these.includes(id) && !has.includes(id))] : action.of ? has.filter((id) => !!id && !these.includes(id)) : [];
       return spells.length === has.length ? state : { ...state, hero: { ...hero, loadout: { ...hero.loadout, spells } } };
     }
     case 'contractFinished': {

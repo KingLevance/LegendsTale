@@ -151,6 +151,10 @@ describe('game rules', () => {
     expect([...all.hero.loadout.spells].sort()).toEqual(['fireball', 'firebolt', 'mend', 'meteor']);
     expect(reduce(all, { type: 'carryAll', on: true })).toBe(all);
     expect(reduce(all, { type: 'carryAll', on: false }).hero.loadout.spells).toEqual([]);
+    // (Or only some of them: what's been filtered out is left as it is.)
+    const some = reduce(all, { type: 'carryAll', on: false, of: ['meteor'] });
+    expect(some.hero.loadout.spells).toEqual(all.hero.loadout.spells.filter((id) => id !== 'meteor'));
+    expect(reduce(some, { type: 'carryAll', on: true, of: ['meteor'] }).hero.loadout.spells.at(-1)).toBe('meteor');
   });
 
   it('pays for contracts, less for a defeat, and records wins', () => {

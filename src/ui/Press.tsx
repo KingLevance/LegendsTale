@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Pressable, type PressableProps, ScrollView, type ScrollViewProps, StyleSheet, View } from 'react-native';
 import { glassTouched } from '../pad/usePad';
-import { addSpot, pickedSpot, type Rect, type Spot, watchFocus } from '../pad/focus';
+import { addRoll, addSpot, addTurn, pickedSpot, type Rect, type Roll, type Spot, type Turn, watchFocus } from '../pad/focus';
 
 const Layer = createContext(0);
 /** What's in here lies over everything outside it: a window (or, `flat`, just part of what's outside). `on` false: it's
@@ -13,20 +13,47 @@ export function PadLayer({ on = true, flat = false, children }: { on?: boolean; 
   return <Layer.Provider value={!on || under < 0 ? -1 : flat ? under : under + 1}>{children}</Layer.Provider>;
 }
 
-type Roll = { show(r: Rect): void; by(n: number): void };
+/** The shoulder buttons go through these: L1 and R1 the pages of a window, L2 and R2 the ways of picking out what's in it. */
+export function useTurn<T>(kind: Turn, all: readonly T[], now: T, to: (t: T) => void) {
+  const layer = useContext(Layer);
+  const at = useRef({ all, now, to });
+  useEffect(() => {
+    at.current = { all, now, to };
+  });
+  const any = all.length > 1 && layer >= 0;
+  useEffect(() => {
+    if (!any) return;
+    return addTurn(layer, kind, (n) => {
+      const { all: a, now: q, to: go } = at.current;
+      go(a[(a.indexOf(q) + n + a.length) % a.length]);
+    });
+  }, [any, kind, layer]);
+}
+
 const Rolls = createContext<Roll | null>(null);
-export function Scroll({ children, onScroll, ...rest }: ScrollViewProps) {
+export function Scroll({ children, onScroll, onLayout, onContentSizeChange, ...rest }: ScrollViewProps) {
   const ref = useRef<ScrollView>(null);
   const at = useRef(0);
+  const size = useRef<{ box: Rect | null; tall: number }>({ box: null, tall: 0 });
   const roll = useMemo<Roll>(() => {
     const to = (y: number, animated: boolean) => {
-      at.current = Math.max(0, y);
+      at.current = Math.max(0, Math.min(y, Math.max(0, size.current.tall - (size.current.box?.h ?? 0))));
       ref.current?.scrollTo({ y: at.current, animated });
     };
+    // (Where it is changes as the window slides in: looked at again each time it's asked.)
+    const look = (then?: (x: number, y: number, w: number, h: number) => void) =>
+      (ref.current as unknown as View | null)?.measureInWindow?.((x, y, w, h) => {
+        if (h > 0) size.current.box = { x, y, w, h };
+        then?.(x, y, w, h);
+      });
     return {
+      box: () => {
+        look();
+        return size.current.box;
+      },
+      more: () => [at.current, size.current.tall - (size.current.box?.h ?? 0) - at.current],
       show: (r) => {
-        const box = ref.current as unknown as View | null;
-        box?.measureInWindow?.((_x, y, _w, h) => {
+        look((_x, y, _w, h) => {
           if (r.y < y + 6) to(at.current - (y + 6 - r.y), true);
           else if (r.y + r.h > y + h - 6) to(at.current + r.y + r.h - (y + h - 6), true);
         });
@@ -34,11 +61,21 @@ export function Scroll({ children, onScroll, ...rest }: ScrollViewProps) {
       by: (n) => to(at.current + n, false),
     };
   }, []);
+  const layer = useContext(Layer);
+  useEffect(() => (layer < 0 ? undefined : addRoll(layer, roll)), [layer, roll]);
   return (
     <ScrollView
       ref={ref}
       scrollEventThrottle={16}
       {...rest}
+      onLayout={(e) => {
+        roll.box();
+        onLayout?.(e);
+      }}
+      onContentSizeChange={(w, h) => {
+        size.current.tall = h;
+        onContentSizeChange?.(w, h);
+      }}
       onScroll={(e) => {
         at.current = e.nativeEvent.contentOffset.y;
         onScroll?.(e);
@@ -72,8 +109,7 @@ export function Press({ first = false, back, children, onPress, disabled, ...res
       back: isBack,
       press: () => press.current?.({} as never),
       measure: (then) => (ref.current ? ref.current.measureInWindow((x, y, w, h) => then({ x: x ?? 0, y: y ?? 0, w: w ?? 0, h: h ?? 0 })) : then({ x: 0, y: 0, w: 0, h: 0 })),
-      show: roll?.show,
-      scroll: roll?.by,
+      roll: roll ?? undefined,
     };
     return addSpot(spot);
   }, [can, id, layer, first, isBack, roll]);
