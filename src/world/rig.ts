@@ -108,6 +108,15 @@ export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.
     geos.add(g);
     const sk = mesh.skeleton;
     const rest = sk.bones.map((_, i) => atRest(sk, i));
+    // (A model packed small keeps its points as fractions of its own size, and one drawn out past that is cut off there:
+    // the black knight's cape had its hem folded up flat. So, in plain numbers.)
+    for (const k of ['position', 'normal']) {
+      const was = g.attributes[k];
+      if (!was || was.array instanceof Float32Array) continue;
+      const out = new Float32Array(was.count * 3);
+      for (let i = 0; i < was.count; i++) for (let c = 0; c < 3; c++) out[i * 3 + c] = was.getComponent(i, c);
+      g.setAttribute(k, new THREE.BufferAttribute(out, 3));
+    }
     const pos = g.attributes.position as THREE.BufferAttribute;
     const nor = g.attributes.normal as THREE.BufferAttribute | undefined;
     const si = g.attributes.skinIndex;

@@ -9,6 +9,7 @@ import { Loose } from './loose';
 import { Poser } from './poser';
 import { standIn } from './post';
 import { between, REST, type Stance } from './stance';
+import { reading, type Tome } from './tome';
 import { Leg, legLift, rebuild } from './rig';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -461,6 +462,10 @@ export interface Character {
   busy(): boolean;
   /** Nothing to do but stand there (not in a cinematic, nor falling out of the sky): what's held may be carried at rest. */
   ease: boolean;
+  /** With a grimoire, and a use for it: held open over the left hand (see tome.ts), and what's being cast from it. */
+  tome: { cast: Tome | null } | null;
+  /** How far the left hand is up under it (0..1). */
+  readonly reading: number;
   /** Set by a special move's script: the body held in this stance, over whatever clip plays (null: let go). */
   stance: Stance | null;
   /** Set by a scripted move: walking or running, this far along (metres), the feet kept to the ground covered. */
@@ -892,6 +897,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   let amble = 0;
   let hurry = 0;
   let marching = false;
+  let open = 0;
   const ch: Character = {
     root,
     animated: true,
@@ -907,6 +913,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     arms: [held.right, held.left, held.shoulder?.g, held.slung].filter((o): o is THREE.Object3D => !!o),
     hand: right,
     ease: true,
+    tome: null,
+    get reading() {
+      return open;
+    },
     locomote(speed, airborne, how) {
       going = speed > 0.4 || airborne;
       let clip = how?.idle && upper.has(how.idle) ? how.idle : stance?.idle ?? 'Idle';
@@ -1070,9 +1080,15 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       hurry += ((quick ? 1 : 0) - hurry) * (1 - Math.exp(-8 * dt));
       const easy = carried && (base === 'Walking_A' || (quick && !shinobi)) && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
       amble += ((easy ? 1 : 0) - amble) * (1 - Math.exp(-(easy ? 7 : 16) * dt));
-      if (ch.stance) (poser ??= new Poser(root, body)).apply(ch.stance);
-      else if (carried && sprint <= 0.01 && amble > 0.01) (poser ??= new Poser(root, body)).apply(between(JOG, between(carried[0], carried[1], hurry), amble));
-      else if (sprint > 0.01) (poser ??= new Poser(root, body)).apply(sprinting(sprint));
+      // (A book's held through a blow of its own, though the legs go with it; not through a tumble, or a script.)
+      const casting = !!ch.tome?.cast && (ch.tome.cast.hold || ch.tome.cast.t < ch.tome.cast.time);
+      const held1 = !!ch.tome && !ch.stance && !lower.held && (lower.busy <= 0 || casting);
+      open += ((held1 ? 1 : 0) - open) * (1 - Math.exp(-(held1 ? 11 : 16) * dt));
+      let under = ch.stance;
+      if (!under && carried && sprint <= 0.01 && amble > 0.01) under = between(JOG, between(carried[0], carried[1], hurry), amble);
+      else if (!under && sprint > 0.01) under = sprinting(sprint);
+      if (open > 0.01 && !ch.stance) under = reading(under, open, ch.tome?.cast ?? null);
+      if (under) (poser ??= new Poser(root, body)).apply(under);
       // (Last: they hang from wherever all that has put the hands.)
       threads?.update(dt);
     },

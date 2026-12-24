@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STAFF_SPILL } from './staffs';
 import { swatting } from './swat';
+import type { Tome } from './tome';
 import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { HALL_R, SEA_LEVEL, whoAt } from './arena';
@@ -669,8 +670,14 @@ export class WorldScene {
   private bookPos = new THREE.Vector3();
   private bookVel = new THREE.Vector3();
   private bookPlaced = false;
+  /** What's being cast from it; how long the hand stays under it after (where there's no fight on); and how far out its
+      place at your shoulder is, for the breadth of you. */
+  private bookCast: Tome | null = null;
+  private bookUse = 0;
+  private bookOut: number | null = null;
   /** The hero's head bone (null if the stand-in figure has none; undefined until looked for). */
   private heroHead: THREE.Object3D | null | undefined = undefined;
+  private heroLeft: THREE.Object3D | null | undefined = undefined;
   private swingTrail: SwingTrail | null = null;
   /** Magacia's portal, and the one torn open over a fight. */
   private hubPortal: HubPortal | null = null;
@@ -1029,6 +1036,7 @@ export class WorldScene {
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
     this.hero = this.makeBody('mage', { dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, skin: app?.skin ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) }, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.heroHead = undefined;
+    this.heroLeft = undefined;
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
     this.book = null;
     this.swingTrail = null;
@@ -1036,6 +1044,9 @@ export class WorldScene {
       this.bookGlow.set(ELEMENT_COLOR[gear.element]);
       this.book = makeBook(gear.color ?? '#7a4e2c', gear.trim ?? '#d6a35c', ELEMENT_COLOR[gear.element]);
       this.bookPlaced = false;
+      this.bookCast = null;
+      this.bookUse = 0;
+      this.bookOut = null;
       this.scene.add(this.book.group);
     } else if (shown && gear.kind === 'sword') {
       this.swingTrail = new SwingTrail(gear.color ?? '#4fd8ff');
@@ -2507,6 +2518,7 @@ export class WorldScene {
           if (c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
           else if (c.whole) ch.whole(c.clip, c.time, false, c.from);
           else ch.gesture(c.clip, c.time, { from: c.from, then: c.then });
+          if (this.book) this.bookCast = { way: c.hold !== undefined || c.clip === 'Spellcast_Raise' ? 'raise' : p.castWhat === 'fan' ? 'sweep' : 'throw', t: 0, time: Math.max(0.36, c.time), hold: c.hold !== undefined };
           if (c.kick !== undefined) ch.kick(c.kick);
           // The weight goes into it: a blow is drawn back and driven through, a shot kicks back, a spell is thrown
           // from the chest.
@@ -2554,6 +2566,17 @@ export class WorldScene {
       ch.stance = cut?.stance ?? null;
       ch.gait = cut?.gait ?? null;
       ch.ease = !cut && !p.travel && p.down === 0;
+      if (this.book) {
+        const k = this.bookCast;
+        if (k) {
+          k.t += dt;
+          // (Wound up, till it's let go: what it lets go of is a cast of its own.)
+          if (k.hold && p.charge === 0 && k.t > 0.1) k.hold = false;
+          if (!k.hold && k.t > k.time + 0.4) this.bookCast = null;
+          this.bookUse = 1.6;
+        } else this.bookUse = Math.max(0, this.bookUse - dt);
+        ch.tome = ch.ease && !sim.cut && (sim.battle || this.bookUse > 0) ? { cast: this.bookCast } : null;
+      }
       ch.update(dt);
       if (cut) {
         // (For a script that puts something in their hand: where that is now.)
@@ -2693,7 +2716,16 @@ export class WorldScene {
     const casting = p.casting > 0;
     const bob = Math.sin(this.clock * 2.1) * 0.08;
     // Out past the shoulder: the open book is wider than the head, and its pages spread toward it.
-    const [side, fwd, up] = casting ? [0.55, 1.0, 1.5] : fighting ? [1.35, 0.2, 1.9 + bob] : [1.1, 0, 1.6 + bob * 0.5];
+    // (And further out by as much as you're broader than most.)
+    const ch = this.hero.ch;
+    if (this.bookOut === null) {
+      const [l, r] = ['upperarml', 'upperarmr'].map((n) => ch?.root.getObjectByName(n));
+      this.bookOut = l && r ? Math.min(0.6, Math.max(0, (l.getWorldPosition(this.tmp).distanceTo(r.getWorldPosition(this.tmp2)) / Math.max(0.01, scale) - 0.75) * 0.9)) : 0;
+    }
+    const side = (fighting ? 1.3 : 1.1) + this.bookOut;
+    const [fwd, up] = fighting ? [0.25, 1.75 + bob] : [0, 1.6 + bob * 0.5];
+    // Over the left hand, when it's being read from.
+    const on = ch?.reading ?? 0;
     const want = this.tmp.set(p.x + (lx * side + fx * fwd) * scale, p.y + up * scale, p.z + (lz * side + fz * fwd) * scale);
     const step = Math.min(dt, 0.05);
     if (!this.bookPlaced || this.bookPos.distanceTo(want) > 6 || p.travel) {
@@ -2701,14 +2733,14 @@ export class WorldScene {
       this.bookVel.set(0, 0, 0);
       this.bookPlaced = true;
     } else {
-      this.bookVel.addScaledVector(this.tmp2.copy(want).sub(this.bookPos), 81 * step).multiplyScalar(Math.max(0, 1 - 9 * step));
+      this.bookVel.addScaledVector(this.tmp2.copy(want).sub(this.bookPos), 81 * step).multiplyScalar(Math.max(0, 1 - 9 * step) * (1 - on));
       this.bookPos.addScaledVector(this.bookVel, step);
       // The spring lags as you walk, and turning swings it across from one side to the other: keep it out of a ring
       // around the head and hat (from the shoulders up), so it goes round them, never through.
       const head = this.heroHead === undefined ? (this.heroHead = this.hero.root.getObjectByName('head') ?? null) : this.heroHead;
       const hx = head ? head.getWorldPosition(this.tmp2).x : p.x;
       const hz = head ? this.tmp2.z : p.z;
-      if (this.bookPos.y > p.y + 1.0 * scale) {
+      if (on < 0.5 && this.bookPos.y > p.y + 1.0 * scale) {
         const clear = 1.05 * scale;
         let dx = this.bookPos.x - hx;
         let dz = this.bookPos.z - hz;
@@ -2728,8 +2760,18 @@ export class WorldScene {
         }
       }
     }
+    if (on > 0.01 && !p.travel) {
+      const hand = (this.heroLeft ??= this.hero.root.getObjectByName('handslotl') ?? null);
+      if (hand) {
+        hand.getWorldPosition(this.tmp2);
+        this.tmp2.x += (fx * 0.14 + lx * 0.06) * scale;
+        this.tmp2.y += (0.34 + bob * 0.35) * scale;
+        this.tmp2.z += (fz * 0.14 + lz * 0.06) * scale;
+        this.bookPos.lerp(this.tmp2, on > 0.98 ? 1 : 1 - Math.pow(1 - on, step * 30));
+      }
+    }
     b.group.position.copy(this.bookPos);
-    b.group.scale.setScalar(scale * 1.25);
+    b.group.scale.setScalar(scale * (1.15 - 0.4 * on));
     hs.spin = Math.max(0, hs.spin - dt * 2);
     const whirl = hs.spin > 0 ? (1 - hs.spin) * (1 - hs.spin) * Math.PI * 4 : 0;
     b.group.rotation.order = 'YXZ';
