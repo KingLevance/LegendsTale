@@ -159,6 +159,8 @@ Characters, animations and weapons: KayKit Character Packs (Adventurers, Skeleto
 
 The great summons (colossus, storm drake, water wyrm, archer of light, phoenix, winged judge, snowman, snow wolf, yeti, mammoth): original to this game, made with Meshy AI and finished in Blender. See `assets/models/CREDITS.md`.
 
+The animals (cats, sheep, hares, frogs, horses, crows, doves, gulls, vultures and bats): made the same way.
+
 Icons: the glyphs on the badges are from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and the other contributors (CC BY 3.0), set in badges drawn by `scripts/make-icons.cjs` (each icon's glyph is named in `scripts/icon-glyphs.json`).
 
 Effects: Kenney's Particle Pack (CC0), and Sinestesia's "Hit Animation" and "2D Explosion Animations #2" from OpenGameArt (CC0), packed into `src/world/fxAtlas.ts`. More of Kenney's Particle Pack (CC0), and the "FlameBlast" and "Fire" sprite sheets from [Babylon.js Assets](https://github.com/BabylonJS/Assets) (CC BY 4.0; turned to greyscale and resized), packed into `src/world/fxAtlas2.ts` by `scripts/pack-fx.py`. The thrown slash is from "[Slash Effect Collection](https://opengameart.org/content/slash-effect-collection)" by MetaShinryu (OpenGameArt, CC0), packed into `src/world/fxAtlas3.ts` by `scripts/pack-slash.py`.

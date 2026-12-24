@@ -1,6 +1,7 @@
 /* Lantern House: a hall with a ring of doors round it, and another over that, and another, all the way up out of sight,
    with the stairs swinging about between them. From the street it's got three floors. And your own room in it, and Venn's.
    (What's said there is in engine/lodge.ts.) Whatever stands still is two drawings, as in the schools' halls. */
+import { catnap } from './animals';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DESK_Z, HALL_R, MINE, NEIGHBOR, ROOM_R, STUDY, STUDY_R, VENN_DESK } from './arena';
@@ -379,6 +380,16 @@ export class Lodge {
 
   update(dt: number, clock: number, council: Sim['council']) {
     // (Fast asleep.)
+    if (this.cat && !this.cat.userData.real) {
+      const c = catnap();
+      if (c) {
+        c.position.copy(this.cat.position);
+        c.rotation.y = 0.5;
+        c.userData.real = true;
+        this.group.remove(this.cat);
+        this.group.add((this.cat = c));
+      }
+    }
     if (this.cat) this.cat.scale.set(1, 1 + 0.045 * Math.sin(clock * 1.6), 1 + 0.015 * Math.sin(clock * 1.6));
     for (const f of this.flights) f.mesh.rotation.y += f.v * dt;
     if (this.lanterns) {

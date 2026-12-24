@@ -2,11 +2,9 @@
    as you come and settle again behind you, gulls and vultures wheeling over, fireflies, snow and embers on the air,
    smoke from the chimneys, and lamps still burning. None of it touches the fight: it's only watched. */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../engine/rng';
+import { arrive, herd, type Herd } from './animals';
 import type { Arena, Obstacle } from './arena';
-import { paint } from './art';
-import { modelNow } from './models';
 import { grownBy, PLAZA } from './places';
 import type { Creature } from './places';
 import { coverNear, type Sim } from './sim';
@@ -115,40 +113,22 @@ void main() {
   return pts;
 };
 
-const tint = (g: THREE.BufferGeometry, color: string) => {
-  const o = g.index ? g.toNonIndexed() : g;
-  o.deleteAttribute('uv');
-  const c = new THREE.Color(color);
-  o.setAttribute('color', new THREE.BufferAttribute(new Float32Array(Array.from({ length: o.getAttribute('position').count }, () => [c.r, c.g, c.b]).flat()), 3));
-  return o;
+/** How each gets about: at a graze and at a bolt (metres a second), how high it hops, what scares it from how far, and how
+    quickly its legs go for the ground it covers. */
+const GAIT: Partial<Record<Creature, { slow: number; fast: number; hop: number; shy: number; stride: number }>> = {
+  sheep: { slow: 0.5, fast: 5.2, hop: 0.22, shy: 5, stride: 9 },
+  horse: { slow: 0.6, fast: 9, hop: 0.3, shy: 5, stride: 4.5 },
+  hare: { slow: 1.2, fast: 8.5, hop: 0.42, shy: 8, stride: 6 },
+  cat: { slow: 0.9, fast: 6, hop: 0.12, shy: 1.6, stride: 8 },
+  frog: { slow: 0.3, fast: 3.2, hop: 0.26, shy: 3.5, stride: 7 },
 };
-const ball = (r: number, x: number, y: number, z: number, c: string, s: [number, number, number] = [1, 1, 1]) => tint(new THREE.SphereGeometry(r, 8, 6).scale(...s).translate(x, y, z), c);
-const leg = (x: number, z: number, h: number, w: number, c: string) => tint(new THREE.CylinderGeometry(w, w * 0.8, h, 5).translate(x, h / 2, z), c);
-
-/** The beasts, facing +z. */
-const BEAST: Partial<Record<Creature, () => THREE.BufferGeometry>> = {
-  sheep: () => mergeGeometries([ball(0.42, 0, 0.68, 0, '#f6f1e6', [0.9, 0.85, 1.25]), ball(0.27, 0.14, 0.9, -0.22, '#fffaf0'), ball(0.27, -0.14, 0.9, 0.18, '#efe8da'), ball(0.2, 0, 0.84, 0.62, '#3c3436', [0.8, 0.95, 1.25]), ball(0.16, 0, 1, 0.52, '#fffaf0'), leg(0.2, 0.28, 0.4, 0.06, '#3c3436'), leg(-0.2, 0.28, 0.4, 0.06, '#3c3436'), leg(0.2, -0.3, 0.4, 0.06, '#3c3436'), leg(-0.2, -0.3, 0.4, 0.06, '#3c3436')])!,
-  hare: () => mergeGeometries([ball(0.17, 0, 0.2, 0, '#b08a62', [0.85, 0.95, 1.4]), ball(0.11, 0, 0.36, 0.22, '#bd976d'), ball(0.045, 0.05, 0.54, 0.17, '#a67f58', [0.8, 3, 0.7]), ball(0.045, -0.05, 0.54, 0.17, '#a67f58', [0.8, 3, 0.7]), ball(0.07, 0, 0.22, -0.25, '#fff7ea')])!,
-  cat: () => mergeGeometries([ball(0.17, 0, 0.3, 0, '#3a3440', [0.8, 0.85, 1.6]), ball(0.13, 0, 0.47, 0.28, '#453e4c'), ball(0.045, 0.07, 0.6, 0.26, '#3a3440', [0.8, 1.7, 0.6]), ball(0.045, -0.07, 0.6, 0.26, '#3a3440', [0.8, 1.7, 0.6]), ball(0.022, 0.05, 0.49, 0.4, '#ffd23f'), ball(0.022, -0.05, 0.49, 0.4, '#ffd23f'), ball(0.045, 0, 0.55, -0.32, '#3a3440', [0.8, 5, 0.9]), leg(0.08, 0.17, 0.24, 0.035, '#3a3440'), leg(-0.08, 0.17, 0.24, 0.035, '#3a3440'), leg(0.08, -0.17, 0.24, 0.035, '#3a3440'), leg(-0.08, -0.17, 0.24, 0.035, '#3a3440')])!,
-  frog: () => mergeGeometries([ball(0.13, 0, 0.1, 0, '#6f9a3a', [1, 0.7, 1.2]), ball(0.04, 0.07, 0.2, 0.09, '#d8d86a'), ball(0.04, -0.07, 0.2, 0.09, '#d8d86a')])!,
-};
-const FALLBACK_HORSE = () => mergeGeometries([ball(0.45, 0, 1.15, 0, '#8a5a34', [0.8, 0.85, 1.6]), ball(0.22, 0, 1.75, 0.95, '#8a5a34', [0.7, 0.9, 1.5]), leg(0.22, 0.45, 0.9, 0.08, '#6a4426'), leg(-0.22, 0.45, 0.9, 0.08, '#6a4426'), leg(0.22, -0.45, 0.9, 0.08, '#6a4426'), leg(-0.22, -0.45, 0.9, 0.08, '#6a4426')])!;
-
-/** How each gets about: at a graze and at a bolt (metres a second), how high it hops, and what scares it from how far. */
-const GAIT: Partial<Record<Creature, { slow: number; fast: number; hop: number; shy: number }>> = {
-  sheep: { slow: 0.5, fast: 5.2, hop: 0.22, shy: 5 },
-  horse: { slow: 0.6, fast: 9, hop: 0.3, shy: 5 },
-  hare: { slow: 1.2, fast: 8.5, hop: 0.42, shy: 8 },
-  cat: { slow: 0.9, fast: 6, hop: 0.12, shy: 1.6 },
-  frog: { slow: 0.3, fast: 3.2, hop: 0.5, shy: 3.5 },
-};
-/** Birds: wingspan, colour, and whether they come down (crows) or keep to the air (how high, how wide they wheel). */
-const BIRD: Partial<Record<Creature, { span: number; color: string; lands?: boolean; high: number; wide: number; beat: number; speed: number }>> = {
-  crow: { span: 0.62, color: '#26232e', lands: true, high: 11, wide: 13, beat: 11, speed: 8 },
-  dove: { span: 0.6, color: '#fdfaf4', lands: true, high: 10, wide: 14, beat: 10, speed: 7.5 },
-  gull: { span: 0.9, color: '#ffffff', high: 13, wide: 17, beat: 5, speed: 7 },
-  vulture: { span: 1.7, color: '#4a3830', high: 20, wide: 19, beat: 2.2, speed: 6 },
-  bat: { span: 0.42, color: '#2c2238', high: 6, wide: 9, beat: 17, speed: 7 },
+/** Birds: whether they come down (crows) or keep to the air (how high, how wide they wheel). */
+const BIRD: Partial<Record<Creature, { lands?: boolean; high: number; wide: number; beat: number; speed: number }>> = {
+  crow: { lands: true, high: 11, wide: 13, beat: 11, speed: 8 },
+  dove: { lands: true, high: 10, wide: 14, beat: 10, speed: 7.5 },
+  gull: { high: 13, wide: 17, beat: 5, speed: 7 },
+  vulture: { high: 20, wide: 19, beat: 2.2, speed: 6 },
+  bat: { high: 6, wide: 9, beat: 17, speed: 7 },
 };
 
 interface Beast {
@@ -164,6 +144,10 @@ interface Beast {
   /** Bolting, for this much longer. */
   fear: number;
   step: number;
+  /** How it's holding itself: the width of its stride, its head (down, and to the side). */
+  amp: number;
+  dip: number;
+  turn: number;
   hx: number;
   hz: number;
 }
@@ -182,6 +166,9 @@ interface Bird {
   aloft: number;
   lift: number;
   phase: number;
+  /** Wings put away (0..1), and how far it's tipped up or down. */
+  fold: number;
+  tip: number;
 }
 
 const TAU = Math.PI * 2;
@@ -193,9 +180,7 @@ export class Life {
   private uniforms = { clock: { value: 0 }, floor: { value: 0 }, scale: { value: 800 } };
   private beasts: Beast[] = [];
   private birds: Bird[] = [];
-  private beastMesh = new Map<Creature, THREE.InstancedMesh>();
-  private birdMesh = new Map<Creature, THREE.InstancedMesh>();
-  private beat = new Map<Creature, THREE.InstancedBufferAttribute>();
+  private herds = new Map<Creature, Herd>();
   private stacks: { x: number; y: number; z: number; o: Obstacle; next: number }[] = [];
   private lampMat: THREE.ShaderMaterial | null = null;
   private lampSize: THREE.BufferAttribute | null = null;
@@ -230,25 +215,18 @@ export class Life {
         for (let i = 0; i < n; i++) {
           if (i % band === 0) home = spot();
           const p = spot(home, band > 1 ? 5 : 1);
-          this.beasts.push({ kind, i, x: p.x, z: p.z, yaw: r() * TAU, tx: p.x, tz: p.z, wait: r() * 6, fear: 0, step: r() * TAU, hx: home.x, hz: home.z });
+          this.beasts.push({ kind, i, x: p.x, z: p.z, yaw: r() * TAU, tx: p.x, tz: p.z, wait: r() * 6, fear: 0, step: r() * TAU, amp: 0, dip: 0, turn: 0, hx: home.x, hz: home.z });
         }
-        const geo = kind === 'horse' ? (this.horse() ?? FALLBACK_HORSE()) : BEAST[kind]!();
-        const im = new THREE.InstancedMesh(geo, paint('#ffffff', { vertexColors: true }), n);
-        im.frustumCulled = false;
-        im.castShadow = true;
-        this.beastMesh.set(kind, im);
-        this.group.add(im);
+        this.gather(kind, n);
       } else if (BIRD[kind]) {
         const b = BIRD[kind]!;
         let home = spot();
         for (let i = 0; i < n; i++) {
           if (i % (b.lands ? 5 : 3) === 0) home = spot();
           const p = b.lands ? spot(home, 3.5) : home;
-          this.birds.push({ kind, i, x: p.x, y: arena.heightAt(p.x, p.z) + (b.lands ? 0 : b.high), z: p.z, yaw: r() * TAU, cx: home.x, cz: home.z, a: r() * TAU, aloft: b.lands ? 0 : 1e9, lift: b.high * (0.75 + r() * 0.5), phase: r() * TAU });
+          this.birds.push({ kind, i, x: p.x, y: arena.heightAt(p.x, p.z) + (b.lands ? 0 : b.high), z: p.z, yaw: r() * TAU, cx: home.x, cz: home.z, a: r() * TAU, aloft: b.lands ? 0 : 1e9, lift: b.high * (0.75 + r() * 0.5), phase: r() * TAU, fold: b.lands ? 1 : 0, tip: 0 });
         }
-        const im = this.flock(kind, n);
-        this.birdMesh.set(kind, im);
-        this.group.add(im);
+        this.gather(kind, n);
       } else if (kind === 'fish') for (let t = 0; t < 400 && this.pools.length < 24; t++) {
         const x = (r() - 0.5) * arena.halfX * 1.8;
         const z = (r() - 0.5) * arena.halfZ * 1.8;
@@ -268,56 +246,17 @@ export class Life {
     if (this.lamps.length) this.light(!!arena.walk);
   }
 
+  private gather(kind: Creature, n: number) {
+    const h = herd(kind, n, this.uniforms.clock);
+    this.herds.set(kind, h);
+    this.group.add(h.mesh);
+  }
+
   private open(x: number, z: number): boolean {
     const a = this.arena;
     if (Math.abs(x) > a.halfX - 4 || Math.abs(z) > a.halfZ - 8 || a.heightAt(x, z) < 0.25) return false;
     for (const o of coverNear(a, x, z)) if (!o.broken && Math.abs(o.x - x) < o.r + 0.6 && Math.abs(o.z - z) < o.r + 0.6) return false;
     return true;
-  }
-
-  private horse(): THREE.BufferGeometry | null {
-    const mesh = modelNow('places')?.scene.getObjectByName('horse') as THREE.Mesh | undefined;
-    if (!mesh?.geometry) return null;
-    const src = mesh.geometry;
-    const get = (k: string) => {
-      const a = src.getAttribute(k);
-      const f = new Float32Array(a.count * 3);
-      for (let i = 0; i < a.count; i++) f.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3);
-      return new THREE.BufferAttribute(f, 3);
-    };
-    mesh.updateWorldMatrix(true, false);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', get('position').applyMatrix4(mesh.matrixWorld));
-    g.setAttribute('normal', get('normal'));
-    g.setAttribute('color', get('color'));
-    if (src.index) g.setIndex(src.index.clone());
-    return g.scale(3.3, 3.3, 3.3);
-  }
-
-  private flock(kind: Creature, n: number): THREE.InstancedMesh {
-    const b = BIRD[kind]!;
-    const w = b.span;
-    const P = [0, 0, w * 0.5, w * 0.09, 0, -w * 0.1, -w * 0.09, 0, -w * 0.1, 0, 0, -w * 0.05, w * 0.14, 0, -w * 0.45, -w * 0.14, 0, -w * 0.45];
-    const W = [0, 0, 0, 0, 0, 0];
-    for (const s of [1, -1]) {
-      P.push(0, 0, w * 0.22, s * w * 0.55, 0, w * 0.1, 0, 0, -w * 0.18, s * w * 0.55, 0, w * 0.1, s * w, 0, -w * 0.2, 0, 0, -w * 0.18);
-      W.push(0, 0.55, 0, 0.55, 1.2, 0);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(P.map((_, i) => (i % 3 === 1 ? 1 : 0))), 3));
-    geo.setAttribute('aWing', new THREE.BufferAttribute(new Float32Array(W), 1));
-    const beat = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
-    geo.setAttribute('aBeat', beat);
-    this.beat.set(kind, beat);
-    const mat = new THREE.MeshLambertMaterial({ color: b.color, side: THREE.DoubleSide });
-    mat.onBeforeCompile = (sh) => {
-      sh.vertexShader = 'attribute float aWing, aBeat;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.y += aWing * aBeat * ${(w * 0.6).toFixed(3)};\ntransformed.x *= 1.0 - 0.25 * abs(aBeat) * step(0.1, aWing);`);
-    };
-    mat.customProgramCacheKey = () => `legendstale-bird-${kind}`;
-    const im = new THREE.InstancedMesh(geo, mat, n);
-    im.frustumCulled = false;
-    return im;
   }
 
   /** Every lamp's flame and the glow round it (a small one in town, in daylight): one drawing. */
@@ -381,10 +320,14 @@ void main() {
       if ((p.x - x) ** 2 + (p.z - z) ** 2 < shy * shy) return p;
       return null;
     };
+    for (const h of this.herds.values()) {
+      arrive(h);
+      h.near = 0;
+    }
     const look = Math.floor(clock * 60);
     for (const [k, b] of this.beasts.entries()) {
       const g = GAIT[b.kind]!;
-      const im = this.beastMesh.get(b.kind)!;
+      const h = this.herds.get(b.kind)!;
       const off = (b.x - eye.x) ** 2 + (b.z - eye.z) ** 2;
       let from = scared(b.x, b.z, g.shy);
       // (Soldiers too, but each beast only looks round for them now and then.)
@@ -417,28 +360,42 @@ void main() {
         if (this.open(nx, nz)) (b.x = nx), (b.z = nz);
         else if (b.fear > 0) b.yaw += 1.3;
         else b.wait = 1;
-        b.step += dt * (3 + sp * 2.1);
+        b.step += dt * Math.min(b.fear > 0 ? 21 : 9, sp * g.stride);
       }
-      if (off > 62 * 62) {
-        im.setMatrixAt(b.i, this.m.makeScale(0, 0, 0));
-        continue;
-      }
-      const hop = sp > 0 ? Math.abs(Math.sin(b.step)) * g.hop * (b.fear > 0 ? 1 : 0.25) : 0;
-      this.e.set(b.fear > 0 ? Math.cos(b.step * 2) * 0.16 : 0, b.yaw, 0, 'YXZ');
-      im.setMatrixAt(b.i, this.m.compose(this.v.set(b.x, this.arena.heightAt(b.x, b.z) + hop, b.z), this.q.setFromEuler(this.e), this.s.setScalar(0.9 + (b.i % 4) * 0.07)));
+      // (Too far off to be seen: not drawn at all.)
+      if (off > 62 * 62) continue;
+      // At a bolt it bounds (hares and frogs never do anything else): off the ground once a stride, up at the front and
+      // then at the back. Stood still, it has its head down in the grass for a while, or looks about.
+      const bound = b.fear > 0 || b.kind === 'hare' || b.kind === 'frog';
+      const ease = Math.min(1, dt * 5);
+      b.amp += ((sp > 0 ? (b.fear > 0 ? 0.85 : bound ? 0.6 : 0.38) : 0) - b.amp) * ease;
+      const idle = Math.sin(clock * 0.35 + k * 2.4);
+      const eats = b.kind === 'sheep' || b.kind === 'horse' || b.kind === 'hare';
+      b.dip += ((sp > 0 ? (b.fear > 0 ? -0.12 : 0) : eats && idle > -0.2 ? 0.9 + 0.1 * Math.sin(clock * 5 + k) : 0) - b.dip) * ease * 0.5;
+      b.turn += ((sp > 0 || b.dip > 0.4 ? 0 : 0.7 * Math.sin(Math.floor(clock * 0.45 + k * 0.37) * 2.3 + k)) - b.turn) * ease * 0.7;
+      const n = h.near++;
+      h.moves.setXYZW(n, b.step, bound ? -b.amp : b.amp, b.dip, b.turn);
+      const air = Math.max(0, Math.sin(b.step + 0.6));
+      const hop = sp > 0 && bound ? air * g.hop * (b.fear > 0 ? 1 : 0.35) : 0;
+      this.e.set(bound ? -Math.cos(b.step + 0.6) * 0.2 * b.amp : 0, b.yaw, 0, 'YXZ');
+      h.mesh.setMatrixAt(n, this.m.compose(this.v.set(b.x, this.arena.heightAt(b.x, b.z) + hop, b.z), this.q.setFromEuler(this.e), this.s.setScalar(0.9 + (b.i % 4) * 0.07)));
     }
-    for (const im of this.beastMesh.values()) im.instanceMatrix.needsUpdate = true;
     for (const b of this.birds) {
       const def = BIRD[b.kind]!;
-      const im = this.birdMesh.get(b.kind)!;
-      const beat = this.beat.get(b.kind)!;
-      let wing = 0;
+      const h = this.herds.get(b.kind)!;
+      const { foot } = h;
+      let beat = 0;
+      let late = 0;
       let roll = 0;
-      if (b.aloft <= 0) {
+      let tip = 0;
+      const down = b.aloft <= 0;
+      if (down) {
         // On the ground, pecking about.
         const from = scared(b.x, b.z, 9);
-        b.y = this.arena.heightAt(b.x, b.z) + 0.12;
-        wing = -0.55;
+        b.y = this.arena.heightAt(b.x, b.z) + foot * 0.92;
+        // (A peck or two, and then a look round.)
+        const t = (clock * 0.8 + b.phase) % 3;
+        tip = t < 1 ? 0.75 * Math.abs(Math.sin(t * TAU)) : b.kind === 'dove' ? -0.35 : -0.25;
         if (from) {
           b.aloft = 9 + Math.random() * 8;
           b.yaw = Math.atan2(b.x - from.x, b.z - from.z) + (Math.random() - 0.5);
@@ -448,13 +405,13 @@ void main() {
         } else if (Math.random() < dt * 0.4) b.yaw += (Math.random() - 0.5) * 2;
       } else {
         b.aloft -= dt;
-        const down = def.lands && b.aloft < 4;
+        const landing = def.lands && b.aloft < 4;
         b.a += (dt * def.speed) / def.wide;
-        const R = down ? Math.max(1, def.wide * b.aloft * 0.25) : def.wide * (0.8 + 0.2 * Math.sin(b.phase + clock * 0.3));
+        const R = landing ? Math.max(1, def.wide * b.aloft * 0.25) : def.wide * (0.8 + 0.2 * Math.sin(b.phase + clock * 0.3));
         const tx = b.cx + Math.sin(b.a) * R;
         const tz = b.cz + Math.cos(b.a) * R;
         const g = Math.max(0, this.arena.heightAt(b.x, b.z));
-        const ty = g + (down ? Math.max(0.12, b.lift * b.aloft * 0.2) : b.lift + Math.sin(clock * 0.8 + b.phase));
+        const ty = g + (landing ? Math.max(foot, b.lift * b.aloft * 0.2) : b.lift + Math.sin(clock * 0.8 + b.phase));
         const dx = tx - b.x;
         const dz = tz - b.z;
         const d = Math.hypot(dx, dz) || 1;
@@ -467,16 +424,24 @@ void main() {
         b.z += (dz / d) * step;
         b.y += Math.max(-5 * dt, Math.min(6.5 * dt, ty - b.y));
         const climbing = ty - b.y > 0.6;
-        wing = climbing || Math.sin(clock * 0.9 + b.phase) > -0.2 ? Math.sin(clock * def.beat + b.phase) : 0.22;
+        // (Beating to climb and to come down; in between, now and then, it only glides.)
+        const works = climbing || (landing && b.aloft < 1.2) || Math.sin(clock * 0.9 + b.phase) > (def.beat < 6 ? 0.45 : -0.2);
+        beat = works ? Math.sin(clock * def.beat + b.phase) : 0.12;
+        late = works ? Math.sin(clock * def.beat + b.phase - 0.9) * 1.15 : 0.2;
+        tip = landing ? -0.35 * Math.max(0, 1 - b.aloft) : climbing ? -0.3 : 0;
         if (b.aloft <= 0 && !this.open(b.x, b.z)) b.aloft = 5;
       }
-      beat.setX(b.i, wing);
-      this.e.set(0, b.yaw, roll, 'YXZ');
-      im.setMatrixAt(b.i, this.m.compose(this.v.set(b.x, b.y, b.z), this.q.setFromEuler(this.e), this.s.setScalar(1)));
+      b.fold += ((down ? 1 : 0) - b.fold) * Math.min(1, dt * (down ? 5 : 14));
+      b.tip += (tip - b.tip) * Math.min(1, dt * 9);
+      if ((b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 > 85 * 85) continue;
+      const n = h.near++;
+      h.moves.setXYZ(n, beat, late, b.fold);
+      this.e.set(b.tip, b.yaw, roll, 'YXZ');
+      h.mesh.setMatrixAt(n, this.m.compose(this.v.set(b.x, b.y, b.z), this.q.setFromEuler(this.e), this.s.setScalar(1)));
     }
-    for (const [k, im] of this.birdMesh) {
-      im.instanceMatrix.needsUpdate = true;
-      this.beat.get(k)!.needsUpdate = true;
+    for (const h of this.herds.values()) {
+      h.mesh.count = h.near;
+      h.mesh.instanceMatrix.needsUpdate = h.moves.needsUpdate = true;
     }
     for (const s of this.stacks) {
       s.next -= dt;

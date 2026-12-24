@@ -57,6 +57,8 @@ export const MODEL_FILES = {
   mSnowwolf: require('../../assets/models/m_snowwolf.glb'),
   mYeti: require('../../assets/models/m_yeti.glb'),
   mMammoth: require('../../assets/models/m_mammoth.glb'),
+  // Everything that's only there to be looked at, from horses to frogs (see animals.ts): the first in behind the game.
+  mAnimals: require('../../assets/models/m_animals.glb'),
 } as const;
 /* eslint-enable @typescript-eslint/no-require-imports */
 

@@ -41,6 +41,12 @@ drake and the wyrm given their spine coordinates (see `src/world/meshy.ts`). The
 `scripts/rig-judge.py`; the scales and the sword it holds are made in the game (`src/world/props17.ts`). The four that get
 up out of the snow were given their bones by `scripts/rig-snow.py` and packed by `scripts/pack-snow.mjs`.
 
+## The animals
+
+`m_animals.glb` (two cats, one of them asleep, a sheep, a hare, a frog, a horse, a crow, a dove, a gull, a vulture and a bat) is original to this
+game too: generated for it with [Meshy AI](https://www.meshy.ai) from our own prompts and concept images, then cut down in Blender and given one
+picture between them (`scripts/pack-animals.py`, `scripts/pack-snow.mjs`). They're moved by the game (`src/world/animals.ts`).
+
 ## Icons
 
 The glyphs on the game's icon badges (`assets/icons`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite and the other contributors listed at https://github.com/game-icons/icons, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Coloured and set in badges by `scripts/make-icons.cjs`; which glyph each icon uses is in `scripts/icon-glyphs.json`.

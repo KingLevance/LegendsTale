@@ -75,7 +75,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     const models = preloadModels(['places', ...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.like ?? c?.id), ...(c?.hunt ? [c.hunt.model] : []), ...heroModels(runtime.look ?? look), ...[...runtime.loadout.spells, specialFor(runtime.loadout)].flatMap((id) => (id && SUMMONED[id]) || [])], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
     await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);
     // (The great summons' models: only waited for by whoever carries the spell, or the weapon whose special move it is.)
-    void models.then(() => preloadModels(['paladin', ...Object.values(SUMMONED).flat()], undefined, true));
+    void models.then(() => preloadModels(['mAnimals', 'paladin', ...Object.values(SUMMONED).flat()], undefined, true));
     if (!alive.current) return;
     await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.arena.school || runtime.sim.arena.tower ? 'Lighting the candles…' : 'Raising Magacia…');
     if (!alive.current) return;
