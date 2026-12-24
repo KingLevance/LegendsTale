@@ -58,6 +58,13 @@ const MODEL_SCALE = 0.8;
     down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
 const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, orcBrute: 0.62, boneGolem: 0.6, frostGolem: 0.6 };
 
+/** The larger figures aren't chibi to begin with: the stretch the rest are given would draw them out to a pin's head on a
+    maypole. These have builds of their own. */
+const OWN_BUILD: Partial<Record<ModelName, Proportions>> = {
+  orcBrute: { legs: 1.12, torso: 0.94, head: 1.5 },
+  blackKnight: { legs: 1.25, torso: 1, head: 1.22 },
+};
+
 /** How the bodies are stretched from the models' own chibi build: legs and torso longer, head smaller (1 = as made). */
 export interface Proportions {
   legs: number;
@@ -161,7 +168,7 @@ function prepare(name: ModelName, hero = false): Prepared | null {
       if (m.isMesh) m.geometry = toCreasedNormals(m.geometry, (80 * Math.PI) / 180);
     });
     // Taller and leaner, made into the model's own rest pose (no bone is scaled, so nothing shears as it moves).
-    const moved = rebuild(scene, proportions());
+    const moved = rebuild(scene, OWN_BUILD[name] ?? proportions());
     // (The clips that set a joint's place set it for the old build: moved on by as much as the joint was.)
     const shift = (t: THREE.KeyframeTrack) => {
       const dot = t.name.lastIndexOf('.');
@@ -197,7 +204,7 @@ function prepare(name: ModelName, hero = false): Prepared | null {
       upper.set(clip.name, new THREE.AnimationClip(clip.name + '#up', clip.duration, clip.tracks.filter(isUpper).map(eased(clip.name))));
       lower.set(clip.name, new THREE.AnimationClip(clip.name + '#low', clip.duration, clip.tracks.filter((t) => !isUpper(t) && bones.has(t.name.slice(0, t.name.lastIndexOf('.')))).map(eased(clip.name))));
     }
-    swingArms(scene, upper, lower);
+    swingArms(scene, upper, lower, big !== 1);
     out = { scene, moved, upper, lower };
   } catch (e) {
     console.warn(`could not prepare model ${name}`, e);

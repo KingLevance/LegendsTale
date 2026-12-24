@@ -19,6 +19,9 @@ const SWINGS: Record<string, Swing> = {
   // (Elbows bent to a right angle, near enough: fists from the hip to the chest, and never up in front of the face.)
   Running_A: { back: [0.34, -0.5, -0.44], mid: [0.28, -0.7, 0.14], front: [0.2, -0.38, 0.62], twist: 0.14 },
 };
+/** Standing, for the larger figures: the clip's arms, on shoulders that broad, are held right out from the sides. In, and
+ *  a little to the front, with a breath in them. */
+const AT_EASE: Swing = { back: [0.2, -0.93, 0.08], mid: [0.21, -0.92, 0.12], front: [0.23, -0.9, 0.16], twist: 0 };
 /** How much of it the right does (there's something in it, as a rule). */
 const RIGHT = 0.85;
 const FRAMES = 16;
@@ -32,14 +35,15 @@ export function handAt(s: Swing, f: number, side: number): Three {
 }
 
 /** Put arms to these clips (in their two halves), on this figure. It's left standing as it was. */
-export function swingArms(scene: THREE.Object3D, upper: Map<string, THREE.AnimationClip>, lower: Map<string, THREE.AnimationClip>) {
+export function swingArms(scene: THREE.Object3D, upper: Map<string, THREE.AnimationClip>, lower: Map<string, THREE.AnimationClip>, large = false) {
   const feet = ['footl', 'footr'].map((n) => scene.getObjectByName(n));
   const bones = BONES.map((n) => scene.getObjectByName(n));
   if (feet.some((o) => !o) || bones.some((o) => !o)) return;
   const was: { o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[] = [];
   scene.traverse((o) => was.push({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
   const v = new THREE.Vector3();
-  for (const [name, swing] of Object.entries(SWINGS)) {
+  for (const [name, swing] of Object.entries(large ? { ...SWINGS, Idle: AT_EASE } : SWINGS)) {
+    const still = swing === AT_EASE;
     const [up, low] = [upper.get(name), lower.get(name)];
     if (!up || !low) continue;
     const mixer = new THREE.AnimationMixer(scene);
@@ -62,10 +66,10 @@ export function swingArms(scene: THREE.Object3D, upper: Map<string, THREE.Animat
     const times: number[] = [];
     for (let i = 0; i <= FRAMES; i++) {
       const a = ((i % FRAMES) / FRAMES) * Math.PI * 2;
-      const f = (sin * Math.sin(a) + cos * Math.cos(a)) / size;
+      const f = still ? Math.sin(a) : (sin * Math.sin(a) + cos * Math.cos(a)) / size;
       times.push((i / FRAMES) * long);
       mixer.setTime(((i % FRAMES) / FRAMES) * long);
-      const stance: Stance = { ...REST, drop: 0, walk: 1, pump: 1, twist: swing.twist * f, look: -swing.twist * f, r: handAt(swing, f * RIGHT, -1), l: handAt(swing, -f, 1) };
+      const stance: Stance = { ...REST, drop: 0, walk: 1, pump: 1, twist: swing.twist * f, look: -swing.twist * f, r: handAt(swing, f * RIGHT, -1), l: handAt(swing, still ? f : -f, 1) };
       poser.apply(stance);
       bones.forEach((o, j) => {
         // (The short way round from the last: else it'd spin between them.)
