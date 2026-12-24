@@ -2,7 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import * as THREE from 'three';
 import { battleStats, newGame } from '../../engine/game';
 import { HUNTS } from '../../engine/quests';
-import { Crowd, freeze, sideOf, stockOf } from '../crowd';
+import { Crowd, freeze, lighten, sideOf, stockOf } from '../crowd';
 import { makeBattleSim, makeHubSim, makeSchoolSim } from '../sim';
 
 // (A module Jest can't read as it comes; joining parts isn't what's being looked at here, so each is kept by itself.)
@@ -80,6 +80,65 @@ describe('a figure frozen for the far ranks', () => {
     expect(read.mock.calls.length).toBe(once);
     expect([...a.attributes.position.array]).not.toEqual([...b.attributes.position.array]);
     expect(b.attributes.uv).toBe(a.attributes.uv);
+  });
+});
+
+describe('a figure with most of its detail left out', () => {
+  const ball = (bend: number) => {
+    const g = new THREE.SphereGeometry(0.5, 48, 32);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getX(i) > 0) p.setX(i, p.getX(i) + bend);
+    return g;
+  };
+
+  it('has a fraction of the triangles, none of them slivers, in the same shape and the same paint', () => {
+    const [a, b] = lighten([ball(0), ball(2)], 1, 0.2);
+    const all = ball(0).index!.count;
+    expect(a.index!.count).toBeLessThan(all / 5);
+    expect(a.index!.count).toBeGreaterThan(100);
+    expect(b.index).toBe(a.index);
+    const n = a.attributes.position.count;
+    const ix = [...a.index!.array];
+    for (let i = 0; i < ix.length; i += 3) {
+      expect(new Set(ix.slice(i, i + 3)).size).toBe(3);
+      expect(Math.max(...ix.slice(i, i + 3))).toBeLessThan(n);
+    }
+    a.computeBoundingBox();
+    expect(a.boundingBox!.max.y).toBeGreaterThan(0.4);
+    // (What parts in the other pose isn't one corner here: the half that moved off went whole.)
+    for (let i = 0; i < n; i++) expect(Math.abs(Math.abs(b.attributes.position.getX(i) - a.attributes.position.getX(i) - 1) - 1)).toBeLessThan(1e-4);
+  });
+});
+
+describe('the far ranks, on a phone drawing as little as it can', () => {
+  const c = new THREE.Color('#ff0000');
+  const person = () => ({ ...figure(), animated: true, locomote: () => {}, update: () => {}, whole: () => {} });
+  const make = (figureOf: () => unknown) => new Crowd(new THREE.Scene(), [c, c], figureOf as never, () => ({ clip: '', at: 0 }), [c, c], 0);
+
+  // (A whole army stood round you as pegs, once: whoever wasn't one of the few nearest was one.)
+  it('are the soldiers themselves, near or not, and never pegs', () => {
+    const crowd = make(person);
+    crowd.begin();
+    for (let i = 0; i < 60; i++) expect(crowd.stamp(i < 4, 'soldier', 1, 0, i, 0, 20, 0, 0, 1)).toBe(true);
+    expect(crowd.counts()).toEqual({ stamps: 4, light: 56, pawns: 0 });
+  });
+
+  it('are asked for again, for as long as it takes, if their model was late', () => {
+    let here = false;
+    const asked = jest.fn(() => (here ? person() : null));
+    const crowd = make(asked);
+    const frame = () => {
+      crowd.begin();
+      let any = false;
+      for (let i = 0; i < 40; i++) any = crowd.stamp(false, 'soldier', 1, 0, i, 0, 20, 0, 0, 1) || any;
+      return any;
+    };
+    for (let i = 0; i < 1200; i++) expect(frame()).toBe(false);
+    expect(asked.mock.calls.length).toBeLessThan(30);
+    here = true;
+    let after = 0;
+    while (!frame() && after < 200) after++;
+    expect(after).toBeLessThan(65);
   });
 });
 

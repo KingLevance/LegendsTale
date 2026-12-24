@@ -1,7 +1,9 @@
 /* A war of hundreds, drawn for a phone. Only the fighters nearest you are whole animated figures. The next ring out are
    "stamps": the same models, but frozen in one of a few poses (standing, two halves of a stride, mid-blow) worked out
    once when the battle loads, and every soldier in the same pose drawn together in one go; swapping between the poses
-   reads as movement from that far off. Beyond them, out to where the mist swallows everything, plain shapes. */
+   reads as movement from that far off. Beyond them, out to where the mist swallows everything, the same again with most of
+   the detail left out (see `lighten`): no dearer than a peg. (Pegs in their side's colours are what they were once, and on a
+   phone drawing as little as it could, a whole army round you was pegs. They're only for a model that hasn't loaded.) */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UNITS } from '../engine/content';
@@ -39,12 +41,70 @@ export const POSE = { stand: 0, strideA: 1, strideB: 2, strike: 3 } as const;
 const POSES = 4;
 /** No more than this many of one kind and side in one pose at once (any more are drawn as plain shapes). */
 const STAMP_MAX = 48;
+/** Nor of those further off. */
+const FAR_MAX = 96;
 const PAWN_MAX = 512;
+/** How fine the detail is on those further off, in metres (a tenth of the triangles, and from there it can't be told). */
+const LESS = 0.22;
 const BLOB_MAX = 400;
 
 interface Stamp {
   meshes: THREE.InstancedMesh[];
   n: number;
+  max: number;
+}
+
+/** A figure's poses with most of the detail left out: corners within `cell` metres of each other are made one, and the
+    slivers between them dropped. Only those that stay together (`other`: the same figure in a pose unlike the first) and
+    have the same paint, so an arm at his side isn't webbed to it. */
+export function lighten(poses: THREE.BufferGeometry[], other: number, cell: number): THREE.BufferGeometry[] {
+  const [a, b] = [poses[0].attributes.position.array, poses[other].attributes.position.array];
+  const uv = poses[0].attributes.uv.array;
+  const count = a.length / 3;
+  const into = new Uint32Array(count);
+  const seen = new Map<string, number>();
+  const at = (v: number, size: number) => Math.round(v / size);
+  for (let i = 0; i < count; i++) {
+    const o = i * 3;
+    const key = `${at(a[o], cell)},${at(a[o + 1], cell)},${at(a[o + 2], cell)},${at(b[o], cell * 3.6)},${at(b[o + 1], cell * 3.6)},${at(b[o + 2], cell * 3.6)},${Math.floor(uv[i * 2] * 8)},${Math.floor(uv[i * 2 + 1] * 4)}`;
+    let k = seen.get(key);
+    if (k === undefined) seen.set(key, (k = seen.size));
+    into[i] = k;
+  }
+  const n = seen.size;
+  const share = new Float32Array(n);
+  for (let i = 0; i < count; i++) share[into[i]]++;
+  const old = poses[0].index!.array;
+  const index: number[] = [];
+  const had = new Set<string>();
+  for (let i = 0; i < old.length; i += 3) {
+    const [p, q, r] = [into[old[i]], into[old[i + 1]], into[old[i + 2]]];
+    if (p === q || q === r || r === p) continue;
+    const key = p < q && p < r ? `${p},${q},${r}` : q < r ? `${q},${r},${p}` : `${r},${p},${q}`;
+    if (had.has(key)) continue;
+    had.add(key);
+    index.push(p, q, r);
+  }
+  const order = new THREE.BufferAttribute(Uint16Array.from(index), 1);
+  // (Each corner in the middle of those it stands for.)
+  const mean = (from: ArrayLike<number>, size: number) => {
+    const out = new Float32Array(n * size);
+    for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) out[into[i] * size + k] += from[i * size + k] / share[into[i]];
+    return new THREE.BufferAttribute(out, size);
+  };
+  const paint = mean(uv, 2);
+  const color = poses[0].attributes.color;
+  const tint = color && mean(color.array, 3);
+  return poses.map((g) => {
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', mean(g.attributes.position.array, 3));
+    out.setAttribute('normal', mean(g.attributes.normal.array, 3));
+    out.normalizeNormals();
+    out.setAttribute('uv', paint);
+    if (tint) out.setAttribute('color', tint);
+    out.setIndex(order);
+    return out;
+  });
 }
 
 /** A part of a figure read out into plain numbers: all of it but where its corners are is the same in every pose. */
@@ -207,7 +267,10 @@ export class Crowd {
   private blobCount = 0;
   private plains: THREE.Material[] = [];
   private dummy = new THREE.Object3D();
-  private tries = 0;
+  /** The same with most of the detail left out, for those further off. */
+  private light = new Map<string, Stamp[]>();
+  /** Those whose model wasn't there when it was wanted, and how many frames since it was last asked for. */
+  private waiting = new Map<string, number>();
 
   constructor(
     private scene: THREE.Scene,
@@ -264,11 +327,11 @@ export class Crowd {
     const key = `${kind}:${team}`;
     const have = this.stamps.get(key);
     if (have !== undefined) return have;
-    // (Its model may still be on its way: ask again now and then, but not for ever.)
-    if (this.tries > 600) return null;
+    // (Its model may still be on its way: ask again every second or so.)
+    if ((this.waiting.get(key) ?? 0) > 0) return null;
     const ch = this.make(kind, team);
     if (!ch || !ch.animated) {
-      this.tries++;
+      this.waiting.set(key, 60);
       return null;
     }
     let made: Stamp[] | null = null;
@@ -291,19 +354,24 @@ export class Crowd {
       ch.whole(b.clip, 1, true);
       ch.update(Math.min(0.95, b.at + 0.06));
       shots.push(freeze(ch, plain, parts));
-      made = shots.map((parts) => ({
-        n: 0,
-        meshes: parts.map(([g, mat]) => {
-          // (Its bounds given, not measured from every corner: they're only wanted to sort what's drawn.)
-          g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 2.5);
-          const mesh = new THREE.InstancedMesh(g, mat, STAMP_MAX);
-          mesh.count = 0;
-          mesh.frustumCulled = false;
-          mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-          this.scene.add(mesh);
-          return mesh;
-        }),
-      }));
+      const all = (shots: [THREE.BufferGeometry, THREE.Material][][], max: number): Stamp[] =>
+        shots.map((parts) => ({
+          n: 0,
+          max,
+          meshes: parts.map(([g, mat]) => {
+            // (Its bounds given, not measured from every corner: they're only wanted to sort what's drawn.)
+            g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 2.5);
+            const mesh = new THREE.InstancedMesh(g, mat, max);
+            mesh.count = 0;
+            mesh.frustumCulled = false;
+            mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+            this.scene.add(mesh);
+            return mesh;
+          }),
+        }));
+      made = all(shots, STAMP_MAX);
+      const less = shots[0].map((_, k) => lighten(shots.map((s) => s[k][0]), POSE.strideA, LESS));
+      this.light.set(key, all(shots.map((s, i) => s.map(([, mat], k) => [less[k][i], mat])), FAR_MAX));
     } catch {
       made = null; // (a model built some way this can't read: plain shapes will do)
     }
@@ -314,7 +382,13 @@ export class Crowd {
   begin() {
     this.pawnCount = 0;
     this.blobCount = 0;
-    for (const list of this.stamps.values()) if (list) for (const s of list) s.n = 0;
+    for (const list of this.drawn()) for (const s of list) s.n = 0;
+    for (const [key, n] of this.waiting) if (n > 0) this.waiting.set(key, n - 1);
+  }
+
+  private *drawn() {
+    for (const list of this.stamps.values()) if (list) yield list;
+    yield* this.light.values();
   }
 
   private place(x: number, y: number, z: number, yaw: number, lean: number, scale: number) {
@@ -326,10 +400,12 @@ export class Crowd {
     return d.matrix;
   }
 
-  /** One of the middle ring, as a frozen copy of its model. False if there's none to be had (draw a plain shape). */
-  stamp(kind: string, team: number, pose: number, x: number, y: number, z: number, yaw: number, lean: number, scale: number): boolean {
-    const s = this.stampsOf(kind, team)?.[pose % POSES];
-    if (!s || s.n >= STAMP_MAX) return false;
+  /** One of the middle ring, as a frozen copy of its model (`near`), or one further off, as a lighter one. False if
+      there's none to be had (draw a plain shape). */
+  stamp(near: boolean, kind: string, team: number, pose: number, x: number, y: number, z: number, yaw: number, lean: number, scale: number): boolean {
+    const full = this.stampsOf(kind, team)?.[pose % POSES];
+    const s = near && full && full.n < full.max ? full : this.light.get(`${kind}:${team}`)?.[pose % POSES];
+    if (!s || s.n >= s.max) return false;
     const m = this.place(x, y, z, yaw, lean, scale);
     for (const mesh of s.meshes) mesh.setMatrixAt(s.n, m);
     s.n++;
@@ -352,21 +428,22 @@ export class Crowd {
     if (this.blobCount) this.blobs.instanceMatrix.needsUpdate = true;
     this.pawns.instanceMatrix.needsUpdate = true;
     if (this.pawns.instanceColor) this.pawns.instanceColor.needsUpdate = true;
-    for (const list of this.stamps.values())
-      if (list)
-        for (const s of list)
-          for (const mesh of s.meshes) {
-            mesh.count = s.n;
-            mesh.visible = s.n > 0; // (no draw at all for a pose nobody is in)
-            if (s.n) mesh.instanceMatrix.needsUpdate = true;
-          }
+    for (const list of this.drawn())
+      for (const s of list)
+        for (const mesh of s.meshes) {
+          mesh.count = s.n;
+          mesh.visible = s.n > 0; // (no draw at all for a pose nobody is in)
+          if (s.n) mesh.instanceMatrix.needsUpdate = true;
+        }
   }
 
   /** How many are drawn each way just now (for checking). */
   counts() {
     let stamps = 0;
+    let light = 0;
     for (const list of this.stamps.values()) if (list) for (const s of list) stamps += s.n;
-    return { stamps, pawns: this.pawnCount };
+    for (const list of this.light.values()) for (const s of list) light += s.n;
+    return { stamps, light, pawns: this.pawnCount };
   }
 
   dispose() {

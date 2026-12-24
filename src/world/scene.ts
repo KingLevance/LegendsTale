@@ -439,7 +439,7 @@ interface Body {
 }
 
 /** A war of hundreds, drawn for a phone (see crowd.ts): at most this many whole animated figures, the nearest, within
-    FULL_RANGE metres; the next STAMP_MAX out are frozen copies of the models; everyone else in sight, plain shapes in
+    FULL_RANGE metres; the next few out are frozen copies of the models; everyone else in sight, lighter copies of those in
     the mist (which closes in at about 52 metres). Figures are handed on from whoever falls back out of range to
     whoever comes in, rather than made anew. */
 const FULL_RANGE = 18;
@@ -452,9 +452,9 @@ const GLOW = 0.05;
 const VIGNETTE = 0.16;
 const QUALITY = [
   { full: 10, stamps: 30, near: 4, shadows: 2 },
-  { full: 8, stamps: 22, near: 3, shadows: 2 },
-  { full: 6, stamps: 14, near: 3, shadows: 3 },
-  { full: 4, stamps: 8, near: 2, shadows: 4 },
+  { full: 8, stamps: 16, near: 3, shadows: 2 },
+  { full: 6, stamps: 8, near: 3, shadows: 3 },
+  { full: 4, stamps: 4, near: 2, shadows: 4 },
 ];
 /** How thick the mist is (a share of its banks) at full detail; less as the detail steps down. */
 const MIST = 0.7;
@@ -1571,7 +1571,9 @@ export class WorldScene {
       const has = this.units.has(u.uid);
       if (u.state === 'dead' && !has) continue;
       // (Whoever has one already keeps it a little longer, so nobody flickers at the edge.)
-      const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) - (has ? 3 : 0) - (u.def.kind === 'boss' || u.look || u.sworn || u.strung || u.rook ? 100 : 0);
+      // (And whoever's behind the camera waits their turn: there are few to go round, and those would be wasted.)
+      const behind = this.ahead(u.x, u.y + 1, u.z) < -1.5 ? 8 : 0;
+      const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) + behind - (has ? 3 : 0) - (u.def.kind === 'boss' || u.look || u.sworn || u.strung || u.rook ? 100 : 0);
       if (d < STAMP_RANGE) near.push([d, u.uid]);
     }
     near.sort((a, b) => a[0] - b[0]);
@@ -1579,15 +1581,13 @@ export class WorldScene {
     this.mid.clear();
     let i = 0;
     const q = QUALITY[this.quality];
-    // (A ring of people standing still and looking at you costs little else, and they ought to have faces.)
-    const stamps = q.stamps * (sim.battle?.siege?.turned || sim.battle?.sunder?.turned ? 2 : 1);
     // (The few nearest move every frame; the rest of the whole figures, every other one.)
     this.nearest.clear();
     for (; i < near.length && i < q.full && near[i][0] < FULL_RANGE; i++) {
       this.full.add(near[i][1]);
       if (i < q.near) this.nearest.add(near[i][1]);
     }
-    for (let n = 0; i < near.length && n < stamps; i++, n++) this.mid.add(near[i][1]);
+    for (let n = 0; i < near.length && n < q.stamps; i++, n++) this.mid.add(near[i][1]);
     // (Somebody in particular is always themselves: there's no one else's figure to draw them with.)
     for (const u of sim.units) if (u.look && Math.hypot(u.x - p.x, u.z - p.z) < 60) this.full.add(u.uid);
     if (sim.lock !== null) {
@@ -1600,6 +1600,13 @@ export class WorldScene {
       if (foe && foe !== 'player') this.full.add(foe.uid);
     }
     if (victims) for (const c of victims) this.full.add(c.u.uid);
+  }
+
+  /** How far in front of the camera somewhere is (less than nothing: behind it). */
+  private ahead(x: number, y: number, z: number) {
+    const c = this.camera;
+    const f = this.tmp.set(0, 0, -1).applyQuaternion(c.quaternion);
+    return (x - c.position.x) * f.x + (y - c.position.y) * f.y + (z - c.position.z) * f.z;
   }
 
   /** Put a figure away for the next soldier of its kind and side who needs one. */
@@ -2157,6 +2164,7 @@ export class WorldScene {
       const k = Math.min(1, dt * 9);
       at.x += (u.x - at.x) * k;
       at.z += (u.z - at.z) * k;
+      if (this.ahead(at.x, u.y + 1, at.z) < -4) continue; // (nothing of him, nor his shadow, to be seen)
       const s = u.def.scale;
       const striking = u.state === 'windup' || (u.state === 'recover' && u.timer > u.def.rate * 0.6);
       // Mid-stride, the two halves of a step turn about (each soldier in his own time).
@@ -2167,12 +2175,12 @@ export class WorldScene {
         const m = 0.9 * s;
         const [rx, ry, rz] = [at.x - Math.sin(u.yaw) * m * Math.sin(over), u.y + 0.65 * s - m * Math.cos(over), at.z - Math.cos(u.yaw) * m * Math.sin(over)];
         crowd.blob(at.x, u.y, at.z, 1.25 * s, sim.arena.slopeAt?.(at.x, at.z, this.slope));
-        if (!this.mid.has(u.uid) || !crowd.stamp(u.def.kind, sideOf(u), POSE.strike, rx, ry, rz, u.yaw, over, s * 0.8)) crowd.pawn(sideOf(u), rx, ry, rz, u.yaw, over, s * 0.8);
+        if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), POSE.strike, rx, ry, rz, u.yaw, over, s * 0.8)) crowd.pawn(sideOf(u), rx, ry, rz, u.yaw, over, s * 0.8);
         continue;
       }
       const y = u.y + (u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) * 0.1 * s : 0);
       crowd.blob(at.x, u.y, at.z, 1.25 * s, sim.arena.slopeAt?.(at.x, at.z, this.slope));
-      if (!this.mid.has(u.uid) || !crowd.stamp(u.def.kind, sideOf(u), pose, at.x, y, at.z, u.yaw, 0, s)) crowd.pawn(sideOf(u), at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
+      if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), pose, at.x, y, at.z, u.yaw, 0, s)) crowd.pawn(sideOf(u), at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
     }
     crowd.end();
     for (const [uid, v] of this.units) if (!seen.has(uid)) this.shelve(uid, v);
