@@ -25,6 +25,8 @@ export interface Scales {
   x: number;
   y: number;
   z: number;
+  /** You've seen it come. */
+  come?: boolean;
 }
 
 /** How far behind the fight it stands, and how far to the left (where there's nothing written across the picture). */

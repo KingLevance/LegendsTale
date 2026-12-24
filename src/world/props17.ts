@@ -8,6 +8,7 @@ import { CardSprite } from './fxkit';
 import { modelNow } from './models';
 import type { Look } from './props2';
 import { LAID } from './props7';
+import { follow, holds, loose } from './judgement';
 import { JUDGE } from './scales';
 
 const X = new THREE.Vector3(1, 0, 0);
@@ -15,32 +16,7 @@ const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 const NONE = new THREE.Quaternion();
 const lerp3 = THREE.MathUtils.lerp;
-const sm = (k: number) => k * k * (3 - 2 * k);
-/** How it holds itself, by `k`: 0 at rest; 1 the sword upright before its face; 2 lifted to the sky; 3 drawn back, all of it
- *  wound up behind the blow; 4 brought down; 5 at rest again. `hand` is where its hand is from its shoulder, and `arm`
- *  how much of the arm's length that takes; `elbow` which way that goes; `blade` how far the blade leans on from upright, and
- *  `over` across to its other side. The rest are its body's: bent forward, turned (its sword side forward), its wings swept back. */
-interface Held {
-  hand: THREE.Vector3;
-  arm: number;
-  elbow: THREE.Vector3;
-  blade: number;
-  over: number;
-  bend: number;
-  turn: number;
-  sweep: number;
-  nod: number;
-}
-const held = (hand: [number, number, number], arm: number, elbow: [number, number, number], rest: Partial<Held> = {}): Held => ({ hand: new THREE.Vector3(...hand).normalize(), arm, elbow: new THREE.Vector3(...elbow).normalize(), blade: 0, over: 0, bend: 0, turn: 0, sweep: 0, nod: 0.16, ...rest });
-const HOLDS: (Held | null)[] = [
-  null,
-  held([0.06, -0.34, 0.6], 0.74, [-0.8, -0.6, 0.1], { blade: 0.02, over: -0.07, bend: 0.03, turn: 0.1, nod: 0.1 }),
-  held([-0.22, 1, 0.12], 0.98, [-1, 0.1, 0.1], { bend: -0.12, turn: -0.12, sweep: -0.1, nod: 0.02 }),
-  held([-0.1, 1, -0.5], 0.86, [-1, 0.3, 0.1], { blade: -0.95, over: 0.3, bend: -0.3, turn: -0.5, sweep: -0.34, nod: 0.34 }),
-  held([0.3, -0.42, 0.9], 0.98, [-0.7, -0.4, 0], { bend: 0.52, turn: 0.42, sweep: 0.5, nod: 0.2 }),
-  null,
-];
-const EASY = held([0, -1, 0], 1, [-0.5, 0, -1]);
+const clamp = THREE.MathUtils.clamp;
 
 interface Figure {
   obj: THREE.Object3D;
@@ -48,8 +24,16 @@ interface Figure {
   bones: Record<string, THREE.Bone>;
   /** Each bone as it stands: which way it lies in the figure's own space, and its parent's the other way round. */
   rest: Record<string, { lies: THREE.Quaternion; under: THREE.Quaternion }>;
-  /** Its sword arm as it hangs: from the shoulder to the elbow, and from there to the hand. */
-  arm: { upper: THREE.Vector3; fore: THREE.Vector3; a: number; b: number };
+  /** Each arm as modelled: where its shoulder is, and from there to the elbow, and on to the hand. */
+  arms: Record<'S' | 'H', Arm>;
+}
+
+interface Arm {
+  from: THREE.Vector3;
+  upper: THREE.Vector3;
+  fore: THREE.Vector3;
+  a: number;
+  b: number;
 }
 
 function figure(): Figure | null {
@@ -74,13 +58,16 @@ function figure(): Figure | null {
   obj.updateMatrixWorld(true);
   const rest: Figure['rest'] = {};
   for (const [name, b] of Object.entries(bones)) rest[name] = { lies: b.getWorldQuaternion(new THREE.Quaternion()), under: b.parent!.getWorldQuaternion(new THREE.Quaternion()).invert() };
-  const [s, e, h] = ['armS', 'foreS', 'handS'].map((n) => bones[n].getWorldPosition(new THREE.Vector3()));
-  const upper = e.clone().sub(s);
-  const fore = h.clone().sub(e);
-  const arm = { upper: upper.clone().normalize(), fore: fore.clone().normalize(), a: upper.length(), b: fore.length() };
+  const limb = (side: 'S' | 'H'): Arm => {
+    const [s, e, h] = ['arm', 'fore', 'hand'].map((n) => bones[n + side].getWorldPosition(new THREE.Vector3()));
+    const upper = e.clone().sub(s);
+    const fore = h.clone().sub(e);
+    return { from: s.setY(s.y + JUDGE.tall / 2), a: upper.length(), b: fore.length(), upper: upper.normalize(), fore: fore.normalize() };
+  };
+  const arms = { S: limb('S'), H: limb('H') };
   // (Modelled about its middle: its feet put at 0.)
   obj.position.y = JUDGE.tall / 2;
-  return { obj, mat, bones, rest, arm };
+  return { obj, mat, bones, rest, arms };
 }
 
 const GOLD = { color: '#e8b040', emissive: '#8a5a10' };
@@ -128,6 +115,9 @@ function hiltGeometry() {
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) parts.push(new THREE.ConeGeometry(0.3 - i * 0.05, 3.1 - i * 0.75, 6).translate(0, (3.1 - i * 0.75) / 2, 0).rotateZ(-s * (1.36 - i * 0.24)).translate(0, i * 0.16, 0));
   return mergeGeometries(parts.map((g) => g.toNonIndexed()))!;
 }
+/** Where it leans from; and how much greater its wings are than they were modelled. */
+const HIPS = 0.83;
+const WINGS = 1.18;
 const PLAIN = 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 /** How many places back the light that the blade leaves behind it goes, and how long that hangs there. */
 const TRAIL = 72;
@@ -135,7 +125,11 @@ const HANGS = 0.5;
 
 export function judge(): Look {
   const obj = new THREE.Group();
+  // (`body` turns to whoever it's facing; `lean` is all of it, tipped about its hips.)
   const body = new THREE.Group();
+  const lean = new THREE.Group();
+  lean.position.y = HIPS;
+  body.add(lean);
   obj.add(body);
   let made: Figure | null = null;
   const gold = new THREE.MeshLambertMaterial({ ...GOLD, transparent: true });
@@ -143,6 +137,7 @@ export function judge(): Look {
   const beam = new THREE.Mesh(beamGeometry(), gold);
   const panGeo = panGeometry();
   const pans = [new THREE.Mesh(panGeo, gold), new THREE.Mesh(panGeo, gold)];
+  for (const p of pans) p.name = 'pan';
   const color = { value: new THREE.Color(GOLD.color) };
   // White-hot down the ridge and its own colour at the edge, with writing cut down the middle of it.
   const core = new THREE.ShaderMaterial({
@@ -205,6 +200,7 @@ void main() {
   /** Where the blade has been: its root, its point, and when. */
   const been: { h: THREE.Vector3; p: THREE.Vector3; t: number }[] = [];
   const sword = new THREE.Group();
+  sword.name = 'sword';
   const guard = new THREE.Mesh(hiltGeometry(), gold);
   const blade = new THREE.Mesh(bladeGeometry(), core);
   const glare = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), sheen);
@@ -226,112 +222,196 @@ void main() {
   body.add(halo);
   for (const c of heaps) obj.add(c.mesh);
 
-  const own: Record<string, THREE.Quaternion> = {};
-  const total: Record<string, THREE.Quaternion> = {};
   const q = new THREE.Quaternion();
+  const q2 = new THREE.Quaternion();
   const v = new THREE.Vector3();
   const w = new THREE.Vector3();
   const hand = new THREE.Vector3();
+  const palm = new THREE.Vector3();
   const mid = new THREE.Vector3();
   const side = new THREE.Vector3();
   const face = new THREE.Vector3();
   const basis = new THREE.Matrix4();
-  const q2 = new THREE.Quaternion();
+  const turned: Record<string, THREE.Quaternion> = {};
+  /** A turn of its own for a bone: about each axis in turn, the last of them first. */
+  const by = (name: string, ...axes: [THREE.Vector3, number][]) => {
+    const d = (turned[name] ??= new THREE.Quaternion()).identity();
+    for (const [axis, a] of axes) d.multiply(q.setFromAxisAngle(axis, a));
+    return d;
+  };
   /** Turn a bone by `d` from how it stands (in the figure's own space; whatever it hangs from carries it besides). */
   const turn = (name: string, d: THREE.Quaternion) => {
     const b = made!.bones[name];
     const r = made!.rest[name];
     if (b && r) b.quaternion.copy(r.under).multiply(d).multiply(r.lies);
-  };
-  const spin = (name: string, ...by: [THREE.Vector3, number][]) => {
-    const d = (own[name] ??= new THREE.Quaternion()).identity();
-    for (const [axis, a] of by) d.multiply(q.setFromAxisAngle(axis, a));
-    turn(name, d);
     return d;
   };
+  /** An arm bent so its hand's at `at` (its body still), its elbow out to `pole`. */
+  const reach = (n: 'S' | 'H', at: number[], pole: THREE.Vector3) => {
+    const { from, upper, fore, a: la, b: lb } = made!.arms[n];
+    face.set(at[0], at[1], at[2]).sub(from);
+    const far = clamp(face.length(), 0.12, (la + lb) * 0.985);
+    face.normalize();
+    mid.copy(pole).addScaledVector(face, -pole.dot(face)).normalize();
+    const along = (far * far + la * la - lb * lb) / (2 * far);
+    mid.multiplyScalar(Math.sqrt(Math.max(0, la * la - along * along))).addScaledVector(face, along);
+    const arm = by('arm' + n).setFromUnitVectors(upper, w.copy(mid).normalize());
+    q2.setFromUnitVectors(fore, w.copy(face).multiplyScalar(far).sub(mid).normalize());
+    turn('fore' + n, by('fore' + n).copy(arm).invert().multiply(q2));
+    turn('arm' + n, arm);
+  };
+
+  // What hangs from it, and comes after it by its own weight: its robe, joint by joint; its sleeves; the scales; and how
+  // much it still has to turn. And where it was, to tell how fast all of it is going.
+  const robe = [0, 1, 2].map(() => ({ x: loose(), z: loose() }));
+  const flare = loose();
+  const twist = loose();
+  const hangs = { S: { x: loose(), z: loose() }, H: { x: loose(), z: loose() } };
+  const swing = { x: loose(), z: loose() };
+  const facing = loose();
+  const all = [...robe, hangs.S, hangs.H, swing].flatMap((l) => [l.x, l.z]).concat(flare, twist);
+  const was = { t: -99, k: -1, yaw: 0, at: new THREE.Vector3(), S: new THREE.Vector3(), H: new THREE.Vector3(), blade: new THREE.Vector3() };
+  const go = new THREE.Vector3();
+  const speed = { S: new THREE.Vector3(), H: new THREE.Vector3() };
+  /** Which way the blade's edge is going, and how fast. */
+  const lead = new THREE.Vector3(1, 0, 0);
+  let fast = 0;
 
   return {
     obj,
     pose(pr, t, camera) {
       if (!made) {
         made = figure();
-        if (made) body.add(made.obj);
+        if (made) {
+          made.obj.position.y -= HIPS;
+          lean.add(made.obj);
+        }
       }
       const k = pr.r / JUDGE.tall;
-      const yaw = Math.hypot(pr.tx - pr.x, pr.tz - pr.z) > 0.01 ? Math.atan2(pr.tx - pr.x, pr.tz - pr.z) : 0;
+      const what = Math.round(pr.k);
+      const now = holds(what, pr.m, pr.nx);
+      // (Seen afresh, or stepped into another scene: everything's where it belongs, and still.)
+      const since = t - was.t;
+      const anew = since < 0 || since > 0.3 || was.k !== what;
+      const dt = anew ? 0 : Math.min(since, 0.1);
+      let yaw = Math.hypot(pr.tx - pr.x, pr.tz - pr.z) > 0.01 ? Math.atan2(pr.tx - pr.x, pr.tz - pr.z) : was.yaw;
+      if (anew) {
+        for (const l of all) l.at = l.v = 0;
+        facing.at = yaw;
+        facing.v = 0;
+      } else if (what === 0) {
+        // (Weighing you, it comes round to you as something that size would.)
+        yaw = follow(facing, facing.at + Math.atan2(Math.sin(yaw - facing.at), Math.cos(yaw - facing.at)), dt, 3.2, 0.9);
+      }
+      // How fast it's going, the way it faces, in its own measure.
+      go.set(0, 0, 0);
+      if (dt > 0) go.set(pr.x, pr.y, pr.z).sub(was.at).multiplyScalar(1 / (dt * k)).applyAxisAngle(Y, -yaw).clampLength(0, 12);
+      const spun = anew ? 0 : Math.atan2(Math.sin(yaw + now.lean[2] - was.yaw), Math.cos(yaw + now.lean[2] - was.yaw));
+      was.t = t;
+      was.k = what;
+      was.yaw = yaw + now.lean[2];
+      was.at.set(pr.x, pr.y, pr.z);
+
       body.position.set(pr.x, pr.y, pr.z);
       body.rotation.y = yaw;
       body.scale.setScalar(k);
+      // (Drifting to keep up with you, it leans into it.)
+      const pitch = now.lean[0] + (what === 0 ? clamp(go.z * 0.2, -0.3, 0.3) : 0);
+      const roll = now.lean[1] + (what === 0 ? clamp(-go.x * 0.2, -0.3, 0.3) : 0);
+      lean.quaternion.copy(by('all', [Y, now.lean[2]], [X, pitch], [Z, roll]));
       const a = pr.a;
       gold.opacity = core.uniforms.uA.value = a;
       color.value.set(pr.color);
-      const n = Math.min(4, Math.floor(pr.k));
-      const f = Math.min(1, pr.k - n);
-      const [from, to] = [HOLDS[n] ?? EASY, HOLDS[n + 1] ?? EASY];
-      const of = (what: 'bend' | 'turn' | 'sweep' | 'nod') => lerp3(from[what], to[what], f);
-      const lift = Math.min(1, pr.k) * (pr.k > 4 ? 1 - f : 1);
       hand.set(-0.395, 1.04, 0.255);
+      palm.set(0.487, 1.455, 0.3);
+      halo.position.set(0, 1.76, -0.14);
       if (made) {
         made.mat.opacity = a;
-        // Breathing: its wings never quite still, the tips a little behind.
-        const open = 0.32 * pr.h + 0.05 * Math.sin(t * 1.1);
-        const tip = 0.24 * pr.h + 0.06 * Math.sin(t * 1.1 - 0.7);
-        const back = of('sweep');
-        spin('wingS', [Y, -back], [Z, -open]);
-        spin('wingH', [Y, back], [Z, open]);
-        spin('wingS2', [Z, -tip]);
-        spin('wingH2', [Z, tip]);
-        const bow = 0.02 * Math.sin(t * 0.9) + of('bend');
-        const about = of('turn');
-        const chest = spin('chest', [Y, about], [X, bow]);
-        // (Its head's bent to whoever it's looking down at, whatever its shoulders do.)
-        spin('head', [X, of('nod') - bow * 0.45], [Y, -about * 0.8], [Z, 0.03 * Math.sin(t * 0.7)]);
-        // Its sword arm: the hand put where it's wanted, and the elbow bent to suit.
-        const { upper, fore, a: la, b: lb } = made.arm;
-        const armS = (own.armS ??= new THREE.Quaternion()).copy(NONE);
-        const foreS = (own.foreS ??= new THREE.Quaternion()).copy(NONE);
-        if (lift > 0) {
-          const hangs = v.copy(upper).multiplyScalar(la).addScaledVector(fore, lb);
-          const full = la + lb;
-          const [h0, h1] = [HOLDS[n] ? from.hand : w.copy(hangs).normalize(), HOLDS[n + 1] ? to.hand : w.copy(hangs).normalize()];
-          const far = full * lerp3(HOLDS[n] ? from.arm : hangs.length() / full, HOLDS[n + 1] ? to.arm : hangs.length() / full, f);
-          face.copy(h0).lerp(h1, f).normalize();
-          mid.copy(from.elbow).lerp(to.elbow, f).addScaledVector(face, -mid.dot(face)).normalize();
-          const along = (far * far + la * la - lb * lb) / (2 * far);
-          mid.multiplyScalar(Math.sqrt(Math.max(0, la * la - along * along))).addScaledVector(face, along);
-          armS.setFromUnitVectors(upper, w.copy(mid).normalize());
-          q2.setFromUnitVectors(fore, w.copy(face).multiplyScalar(far).sub(mid).normalize());
-          foreS.copy(armS).invert().multiply(q2);
+        // Its back: from the waist, and on up through its shoulders.
+        const [bend, about, over] = now.back;
+        const waist = turn('waist', by('waist', [Y, about * 0.42], [X, bend * 0.45], [Z, over * 0.5]));
+        const chest = turn('chest', by('chest', [Y, about * 0.58], [X, bend * 0.55], [Z, over * 0.5]));
+        const back = by('back').copy(waist).multiply(chest);
+        // Its head keeps to what it's looking at, whatever its shoulders do.
+        const steady = by('steady').copy(lean.quaternion).multiply(back).invert().slerp(NONE, 0.35);
+        turn('head', by('head').copy(steady).multiply(by('look', [Y, now.head[1]], [X, now.head[0]], [Z, now.head[2]])));
+        // Its wings, each joint of them a little after the last.
+        for (let i = 0; i < 3; i++) {
+          const [up, round] = i ? holds(what, pr.m, pr.nx, i * 0.05).wing : now.wing;
+          const raise = up * [0.36, 1, 0.95][i] + clamp(-go.y * [0.05, 0.1, 0.12][i], -0.3, 0.5) * (1 - Math.max(0, round));
+          const fold = round * (round > 0 ? [0.16, 1.16, 1.16][i] : [0.55, 0.3, 0.25][i]);
+          const n = i ? String(i + 1) : '';
+          turn('wingS' + n, by('wingS' + n, [Y, fold], [Z, -raise]));
+          turn('wingH' + n, by('wingH' + n, [Y, -fold], [Z, raise]));
         }
-        turn('armS', armS);
-        turn('foreS', foreS);
-        // (What hangs from the arms goes on hanging.)
-        const arm = (total.s ??= new THREE.Quaternion()).copy(chest).multiply(own.armS).multiply(own.foreS);
-        turn('sleeveS', (own.sleeveS ??= new THREE.Quaternion()).copy(arm).slerp(NONE, 0.12).invert());
-        const sway = spin('armH', [Y, -about * 0.75], [X, 0.02 * Math.sin(t * 0.9 + 1) - bow * 0.8]);
-        turn('sleeveH', (own.sleeveH ??= new THREE.Quaternion()).copy(chest).multiply(sway).invert());
+        for (const n of ['wingS', 'wingH']) made.bones[n]?.scale.setScalar(WINGS);
+        // Its robe goes on hanging straight down, trails behind it as it goes, and is thrown on when it stops.
+        const [nod, tip] = [pitch, roll];
+        robe.forEach((l, i) => {
+          const share = [0.2, 0.27, 0.3][i];
+          const gust = 0.05 * Math.sin(t * 1.7 - i * 1.1);
+          const x = follow(l.x, clamp(-nod * share + go.z * 0.09, -0.6, 0.6) + gust, dt, 8.5 - i * 1.8, 0.32);
+          const z = follow(l.z, clamp(-tip * share - go.x * 0.09, -0.6, 0.6) + 0.035 * Math.sin(t * 1.2 - i * 0.9), dt, 8.5 - i * 1.8, 0.32);
+          turn('robe' + (i + 1), by('robe' + (i + 1), [Y, twist.at * 0.3], [X, x], [Z, z]));
+        });
+        twist.at -= spun;
+        follow(twist, 0, dt, 5, 0.35);
+        const wide = 1 + clamp(follow(flare, clamp(-go.y * 0.09, -0.14, 0.42), dt, 8, 0.35), -0.2, 0.6);
+        made.bones.robe2?.scale.set(wide, 1, wide);
+        // Its arms: each hand put where it's wanted.
+        reach('S', now.s, side.set(-0.55, -0.75, -0.35).normalize());
+        // (Held out wide, that elbow goes behind it, clear of the pan that hangs there.)
+        reach('H', now.h, side.set(0.45, -0.85, -0.2 - 9 * Math.max(0, now.h[0] - 0.5)).normalize());
+        // (And its sleeves hang from them.)
+        for (const n of ['S', 'H'] as const) {
+          const l = hangs[n];
+          const x = follow(l.x, clamp(speed[n].z * 0.12, -0.7, 0.7), dt, 8, 0.35);
+          const z = follow(l.z, clamp(-speed[n].x * 0.12, -0.7, 0.7), dt, 8, 0.35);
+          const arm = by('held').copy(lean.quaternion).multiply(back).multiply(turned['arm' + n]).multiply(turned['fore' + n]);
+          turn('sleeve' + n, by('sleeve' + n).copy(arm).invert().multiply(by('sway', [X, x], [Z, z])));
+          turn(`sleeve${n}2`, by(`sleeve${n}2`, [X, x * 0.7], [Z, z * 0.7]));
+        }
         obj.updateMatrixWorld(true);
-        made.bones.handS?.getWorldPosition(hand);
-        body.worldToLocal(hand);
-        made.bones.handH?.getWorldPosition(w);
-        body.worldToLocal(w);
-      } else w.set(0.487, 1.455, 0.3);
-      // The scales, hung from its hand: the beam tipped, the pans straight down whatever it does.
-      const { half, dip, hang } = JUDGE;
-      stem.position.set(w.x, w.y, w.z + 0.03);
-      const by = w.y - 0.1;
-      const bz = w.z + hang.z - 0.3;
+        const place = (bone: string, to: THREE.Vector3) => {
+          made!.bones[bone]?.getWorldPosition(to);
+          return body.worldToLocal(to);
+        };
+        place('handS', hand);
+        place('handH', palm);
+        place('head', halo.position).add(v.set(0, 0.26, -0.13).applyQuaternion(lean.quaternion).applyQuaternion(q.copy(back).slerp(NONE, 0.5)));
+        for (const [n, at] of [['S', hand], ['H', palm]] as const) {
+          speed[n].set(0, 0, 0);
+          if (dt > 0) speed[n].copy(at).sub(was[n]).multiplyScalar(1 / dt).add(go).clampLength(0, 8);
+          was[n].copy(at);
+        }
+      }
+      // The scales, let down out of its hand on their chains, the beam tipped; and they swing when it moves them.
+      const { half, dip, hang, drop } = JUDGE;
+      const out1 = now.hung;
+      const sx = follow(swing.x, clamp(speed.H.z * 0.13, -0.32, 0.32), dt, 6.5, 0.16);
+      const sz = follow(swing.z, clamp(-speed.H.x * 0.13, -0.32, 0.32), dt, 6.5, 0.16);
+      const bx = palm.x;
+      const by1 = palm.y - 0.1 * Math.min(1, out1);
+      const bz = palm.z + hang.z - 0.3;
       const tipped = pr.nx * dip;
-      beam.position.set(w.x, by, bz);
-      beam.rotation.z = -tipped;
+      const shown = out1 > 0.02;
+      stem.visible = beam.visible = shown;
+      stem.position.set(palm.x, palm.y, palm.z + 0.03);
+      stem.scale.y = Math.max(0.05, Math.min(1, out1));
+      beam.position.set(bx, by1, bz);
+      beam.scale.setScalar(Math.max(0.05, Math.min(1, out1 * 1.6)));
+      beam.rotation.z = -tipped + sz * 0.35;
       const load = [Math.max(0, -pr.nx), Math.max(0, pr.nx)];
       pans.forEach((p, i) => {
-        const s = i ? 1 : -1;
-        p.position.set(w.x + s * half * Math.cos(tipped), by - s * half * Math.sin(tipped), bz);
-        p.rotation.z = 0.05 * Math.sin(t * 2.1 + i * 2);
-        v.set(p.position.x, p.position.y - JUDGE.drop + 0.03, bz);
+        const s = (i ? 1 : -1) * beam.scale.x;
+        const tip1 = -beam.rotation.z;
+        p.visible = shown;
+        p.position.set(bx + s * half * Math.cos(tip1), by1 - s * half * Math.sin(tip1), bz);
+        p.scale.set(1, Math.max(0.05, out1), 1);
+        p.rotation.set(sx * (1 + 0.15 * i), 0, sz + 0.03 * Math.sin(t * 2.1 + i * 2));
+        v.set(0, 0.03 - drop * out1, 0).applyEuler(p.rotation).add(p.position);
         body.localToWorld(v);
-        heaps[i].show('light', v.x, v.y, v.z, pr.r * (0.12 + 0.2 * load[i]), i ? '#ffc93c' : '#ff4a3a', a * (0.55 + 0.45 * load[i]) * (1 - 0.75 * lift), camera, { hot: 0.35 + 0.4 * load[i] });
+        heaps[i].show('light', v.x, v.y, v.z, pr.r * (0.12 + 0.2 * load[i]), i ? '#ffc93c' : '#ff4a3a', shown ? a * (0.55 + 0.45 * load[i]) * (1 - 0.75 * pr.nz) : 0, camera, { hot: 0.35 + 0.4 * load[i] });
       });
       // The sword: `nz` of it there yet, `ny` long; brought down, its point goes to where it's sent.
       const long0 = 0.15 + pr.ny;
@@ -341,22 +421,26 @@ void main() {
         sword.position.copy(hand);
         v.set(pr.tx, pr.ty, pr.tz);
         body.worldToLocal(v).sub(hand);
-        const reach = v.length();
-        const sent = Math.atan2(v.z, v.y);
-        // (Its point comes after its hand, and then all at once.)
-        const g = n === 3 ? f * f * (1.7 - 0.7 * f) : f;
-        const lean = (i: number) => (i === 4 ? sent : (HOLDS[i]?.blade ?? 0.03));
-        const across = (i: number) => (i === 4 ? v.x / Math.max(0.01, reach) : (HOLDS[i]?.over ?? 0));
-        const ang = lerp3(lean(n), n === 4 ? sent : lean(n + 1), g);
-        w.set(lerp3(across(n), across(n === 4 ? 4 : n + 1), g), Math.cos(ang), Math.sin(ang)).normalize();
-        // (Turned so that its edge leads.)
-        side.crossVectors(w, X).normalize();
-        face.crossVectors(side, w);
-        const edge = n >= 2 ? sm(n === 2 ? f : 1) : 0;
-        side.multiplyScalar(edge).addScaledVector(face, 1 - edge).normalize();
+        const far = v.length() * 1.03;
+        w.set(now.blade[0], now.blade[1], now.blade[2]).normalize().lerp(v.normalize(), now.sent).normalize();
+        // (Turned so that its edge leads, when it's going anywhere.)
+        if (dt > 0) {
+          side.copy(w).sub(was.blade).multiplyScalar(1 / dt);
+          const rate = side.length();
+          fast += (clamp(rate / 5, 0, 1) - fast) * Math.min(1, dt * 24);
+          if (rate > 0.3) lead.lerp(side.multiplyScalar((side.dot(lead) < 0 ? -1 : 1) / rate), Math.min(1, dt * 24)).normalize();
+        } else if (anew) {
+          fast = 0;
+          lead.copy(X);
+        }
+        was.blade.copy(w);
+        side.copy(X).multiplyScalar((1 - fast) * (lead.x < 0 ? -1 : 1)).addScaledVector(lead, fast);
+        side.addScaledVector(w, -side.dot(w));
+        if (side.lengthSq() < 1e-4) side.copy(Z);
+        side.normalize();
         face.crossVectors(side, w).normalize();
         sword.quaternion.setFromRotationMatrix(basis.makeBasis(side, w, face));
-        const long = (n === 3 ? lerp3(long0, reach * 1.03, f) : n === 4 ? reach * 1.03 : long0) * pr.nz;
+        const long = lerp3(long0, far, now.sent) * pr.nz;
         blade.scale.set(wide, long, wide);
         guard.scale.setScalar(wide * 0.8);
         core.uniforms.uT.value = t;
@@ -373,7 +457,7 @@ void main() {
         body.updateMatrixWorld();
         const last = been[been.length - 1];
         if (last && (t < last.t || t - last.t > 0.3)) been.length = 0;
-        if (n >= 3 && (!last || t - last.t > 0.004)) been.push({ h: body.localToWorld(hand.clone()), p: body.localToWorld(hand.clone().addScaledVector(w, long)), t });
+        if (pr.nz > 0.6 && (!last || t - last.t > 0.004)) been.push({ h: body.localToWorld(hand.clone()), p: body.localToWorld(hand.clone().addScaledVector(w, long)), t });
       }
       while (been.length && t - been[0].t > HANGS) been.shift();
       wake.visible = been.length > 1;

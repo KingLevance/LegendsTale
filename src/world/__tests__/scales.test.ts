@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { battleStats } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
 import { makeInput } from '../input';
+import { holds, RISE, V } from '../judgement';
 import { lean, verdict, weigh, WEIGHING, weighDone, weighTaken, WORST } from '../scales';
 import { makeBattleSim, makeHubSim, type Sim, step, type Unit } from '../sim';
 
@@ -26,10 +27,17 @@ function weighed(n = 3) {
   input.spells[0] = true;
   run(sim, input, 0.1);
   expect(p.scales).toBeTruthy();
+  seen(sim, input);
   return { sim, foes, input, p };
 }
 const run = (sim: Sim, input: ReturnType<typeof makeInput>, seconds: number) => {
   for (let i = 0; i < seconds / DT; i++) step(sim, input, stats, KNOWS, DT);
+};
+/** You've seen it come. */
+const seen = (sim: Sim, input: ReturnType<typeof makeInput>) => {
+  expect(sim.cut?.id).toBe('scales.rise');
+  while (sim.cut) run(sim, input, DT);
+  run(sim, input, 0.05);
 };
 /** On to the verdict. */
 const judge = (sim: Sim, input: ReturnType<typeof makeInput>) => {
@@ -51,8 +59,40 @@ describe('Scales of Truth', () => {
     expect(even.tilt).toBeCloseTo(lean(even), 1);
   });
 
+  it('is seen to come, harming nobody, and only then begins to weigh', () => {
+    const { sim, foes, p } = weighed();
+    expect(lost(foes)).toBe(0);
+    expect(p.scales!.t).toBeLessThan(0.1);
+    expect(p.scales!.taken).toBe(0);
+    expect(sim.acts?.filter((a) => a.id === 'scalesoftruth').length).toBe(1);
+  });
+
+  it('moves without a jolt, and comes and goes from how it stands at rest', () => {
+    const rest = holds(0, 0);
+    const ends = [holds(1, RISE.end), holds(2, 0), holds(2, V.gone)];
+    for (const e of ends) for (const k of ['s', 'h', 'back', 'lean'] as const) e[k].forEach((v, i) => expect(Math.abs(v - rest[k][i])).toBeLessThan(0.02));
+    for (const [what, long] of [[0, 14], [1, RISE.end], [2, V.gone]]) {
+      for (let t = 0; t < long; t += 1 / 120) {
+        const [a, b] = [holds(what, t), holds(what, t + 1 / 120)];
+        for (const k of ['s', 'h', 'back', 'lean', 'head'] as const) a[k].forEach((v, i) => expect(Math.abs(b[k][i] - v)).toBeLessThan(0.08));
+      }
+    }
+  });
+
+  it('never draws its sword back through itself', () => {
+    // (Its blade's always before it, or out to its sword side: never behind its shoulders, nor over to its scales'.)
+    for (let t = V.draw; t < V.hit; t += 1 / 120) {
+      const { blade, s } = holds(2, t);
+      expect(blade[2]).toBeGreaterThan(0);
+      expect(blade[0]).toBeLessThan(0.02);
+      expect(s[0]).toBeLessThan(-0.2);
+      expect(s[2]).toBeGreaterThan(0.1);
+    }
+  });
+
   it('puts the harm each way in its own pan', () => {
     const { sim, foes, input, p } = weighed();
+    p.safe = 0;
     Object.assign(foes[0], { x: p.x, z: p.z - 1.4, timer: 0, damage: 40, swing: 0, stun: 0 });
     run(sim, input, 0.5);
     expect(p.scales!.taken).toBeGreaterThan(0);
@@ -112,6 +152,7 @@ describe('Scales of Truth', () => {
       const input = makeInput();
       input.spells[0] = true;
       run(sim, input, 0.1);
+      seen(sim, input);
       sim.player.scales!.done = done;
       judge(sim, input);
       expect(sim.cut?.id).toBe(done ? 'scales.for' : 'scales.against');

@@ -2062,6 +2062,8 @@ function beWeighed(sim: Sim, input: Input, loadout: Loadout, stats: BattleStats,
     return;
   }
   sim.power = stats.power;
+  // (It's come: now it stands there.)
+  if (s.t === 0) startAct(sim, 'scalesoftruth', 'light', { x: p.x, y: p.y, z: p.z, pow: 0 });
   weigh(s, dt, p.x, p.z, input.camYaw);
   s.y = sim.arena.heightAt(s.x, s.z);
   if (s.t < WEIGHING || b?.sunder?.clash || b?.king?.clash) return;
@@ -2692,7 +2694,17 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
   if (spell.blood) p.hp = Math.max(Math.min(p.hp, 1), p.hp - stats.maxHp * spell.blood);
   // (Nobody's mind is on you any more.)
   if (spell.id === 'locustswarm') sim.menace = 0;
-  if (spell.id === 'scalesoftruth') p.scales = setScales(p.x, p.z, camYaw);
+  if (spell.id === 'scalesoftruth') {
+    const s = (p.scales = setScales(p.x, p.z, camYaw));
+    s.y = sim.arena.heightAt(s.x, s.z);
+    // (The world stops to see it come; not for those already locked blade to blade.)
+    const def = cutDef('scales.rise');
+    if (!def || sim.battle?.sunder?.clash || sim.battle?.king?.clash) return true;
+    s.come = true;
+    beginCut(sim, 'scales.rise', def, 'light', ELEMENT_COLOR_OF.light, 0, camYaw, true, blade);
+    p.yaw = sim.cut!.yaw = Math.atan2(s.x - p.x, s.z - p.z);
+    return true;
+  }
   if (spell.id === 'grudgestar') p.grudge = raiseGrudge(sim.time, pow, p.x, p.y, p.z, p.yaw + Math.PI / 2);
   if (spell.id === 'blooddraw') {
     // (Playtesting, you're shown each in turn, the rarest first.)

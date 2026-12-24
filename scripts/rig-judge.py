@@ -47,22 +47,27 @@ S=np.exp(-(M-M.min(1,keepdims=True))/0.035);S/=S.sum(1,keepdims=True)
 B,WL,WR,AL,AR=S.T
 bones={}
 def add(n,v): bones[n]=v
-chest=ss(-.05,.25,y);head=ss(.5,.6,y)*(np.abs(x)<.2)
+waist=ss(-.22,.04,y);chest=ss(.04,.27,y);robe=[1-ss(a,b,y) for a,b in ((-.42,-.16),(-.68,-.42),(-.92,-.68))];head=ss(.5,.6,y)*(np.abs(x)<.2)
 hd=np.where(halo,1,head);
-add('root',B*(1-chest)*(1-hd));add('chest',B*chest*(1-hd));add('head',B*hd)
+# (its robe's a chain hung from its hips, so it trails behind it)
+low=B*(1-waist)*(1-hd)
+add('root',low*(1-robe[0]));add('robe1',low*robe[0]*(1-robe[1]));add('robe2',low*robe[1]*(1-robe[2]));add('robe3',low*robe[2])
+add('waist',B*waist*(1-chest)*(1-hd));add('chest',B*chest*(1-hd));add('head',B*hd)
 for n,s,sg in(('wingS',WL,-1),('wingH',WR,1)):
-    out=ss(.34,.66,x*sg);add(n,s*(1-out));add(n+'2',s*out)
+    out=ss(.3,.55,x*sg);end=ss(.58,.86,x*sg+.12*np.maximum(0,-y));add(n,s*(1-out));add(n+'2',s*out*(1-end));add(n+'3',s*out*end)
 # the sword's arm: upper, fore, and what hangs from it
 fore=ss(-.2,-.33,x)*ss(.40,.22,y)
 hang=ss(.13,-.12,y)*(1-near((-.395,.09,.25),.12))
-add('armS',AL*(1-fore)*(1-hang));add('foreS',AL*fore*(1-hang));add('sleeveS',AL*hang)
+add('armS',AL*(1-fore)*(1-hang));add('foreS',AL*fore*(1-hang));deep=ss(-.12,-.42,y);add('sleeveS',AL*hang*(1-deep));add('sleeveS2',AL*hang*deep)
 hangH=ss(.25,-.05,y)
-add('armH',AR*(1-hangH));add('sleeveH',AR*hangH)
+foreH=ss(.30,.41,x);add('armH',AR*(1-hangH)*(1-foreH));add('foreH',AR*(1-hangH)*foreH);add('sleeveH',AR*hangH*(1-deep));add('sleeveH2',AR*hangH*deep)
 if halo.sum(): 
     for n in bones: bones[n]=np.where(halo,1.0 if n=='head' else 0.0,bones[n])
-at=dict(root=((0,-.95,0),None),chest=((0,0,0),'root'),head=((0,.55,.02),'chest'),wingS=((-.09,.36,-.13),'chest'),wingS2=((-.45,.45,-.12),'wingS'),wingH=((.09,.36,-.13),'chest'),wingH2=((.45,.45,-.12),'wingH'),
- armS=((-.16,.45,.02),'chest'),foreS=((-.29,.235,.12),'armS'),sleeveS=((-.31,.17,.13),'foreS'),armH=((.16,.45,.02),'chest'),sleeveH=((.36,.3,.12),'armH'),
- handS=((-.395,.09,.255),'foreS'),handH=((.487,.505,.30),'armH'))
+at=dict(root=((0,-.12,0),None),robe1=((0,-.28,0),'root'),robe2=((0,-.55,0),'robe1'),robe3=((0,-.78,-.02),'robe2'),waist=((0,-.08,0),'root'),chest=((0,.15,-.01),'waist'),head=((0,.55,.02),'chest'),
+ wingS=((-.09,.36,-.13),'chest'),wingS2=((-.4,.45,-.12),'wingS'),wingS3=((-.7,.36,-.12),'wingS2'),wingH=((.09,.36,-.13),'chest'),wingH2=((.4,.45,-.12),'wingH'),wingH3=((.7,.36,-.12),'wingH2'),
+ armS=((-.16,.45,.02),'chest'),foreS=((-.29,.235,.12),'armS'),sleeveS=((-.31,.17,.13),'foreS'),sleeveS2=((-.32,-.2,.12),'sleeveS'),
+ armH=((.16,.45,.02),'chest'),foreH=((.355,.33,.13),'armH'),sleeveH=((.34,.27,.12),'foreH'),sleeveH2=((.35,-.2,.1),'sleeveH'),
+ handS=((-.395,.09,.255),'foreS'),handH=((.487,.505,.30),'foreH'))
 arm=bpy.data.armatures.new('judge');ao=bpy.data.objects.new('judge_rig',arm);bpy.context.scene.collection.objects.link(ao)
 bpy.context.view_layer.objects.active=ao;bpy.ops.object.mode_set(mode='EDIT')
 for n,(p,par) in at.items():

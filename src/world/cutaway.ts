@@ -319,8 +319,8 @@ export type PropKind =
   // The dark of nowhere, filling the picture behind (x,y,z), `color` at the top of it; `k`: streaks of light down it.
   | 'murk'
   // (props17.ts.) The judge of Scales of Truth, its feet at (x,y,z), `r` tall, turned toward (tx,tz): its scales tipped by
-  // `nx` (-1: against you, to 1), `h`: its wings spread wider (0..1). Its sword, of `color`: `nz` of it there yet,
-  // `ny` long; `k`: how it's held (1 before its face, 2 to the sky, 3 drawn back, 4 brought down on (tx,ty,tz), 5 let go).
+  // `nx` (-1: against you, to 1). `k`: what it's about (0 weighing you, 1 coming, 2 finding), and `m`: how many seconds
+  // into that (see judgement.ts). Its sword, of `color`: `nz` of it there yet, `ny` long; brought down on (tx,ty,tz).
   | 'judge'
   // (props18.ts.) `h` locusts, each `ny` long, `r` round (x,y,z); on their way there from (tx,ty,tz) by `k` (0..1), and
   // off and away by `m` (0..1). `nx`: which cloud of them it is.

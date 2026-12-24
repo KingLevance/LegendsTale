@@ -1,9 +1,11 @@
-/* Scales of Truth: the judge that stands behind the fight while you're weighed, and the two ways it can end. (What's
-   weighed, and what it comes to, are in scales.ts; the judge itself is in props17.ts.) */
-import { act, actOn, back, camAt, card, crater, crush, dark, defineAct, each, easeOut, finish, flash, fling, ground, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, seize, shake, showAll, slow, sm, smite, sound, sparks, st, stand, streak, vx, vz } from './cutaway';
+/* Scales of Truth: the judge's coming, how it stands behind the fight while you're weighed, and the two ways it can end. (What's
+   weighed, and what it comes to, are in scales.ts; the judge itself is in props17.ts, and how it moves
+   in judgement.ts.) */
+import { act, actOn, camAt, card, crater, crush, dark, defineAct, each, easeOut, finish, flash, fling, ground, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, seize, shake, showAll, slow, sm, smite, sound, sparks, st, stand, streak, vx, vz } from './cutaway';
 import { defineMove, hitFx, pillar, setBlast, setDuel, shock } from './moves';
 import { heave } from './moves2';
 import { HUNG, stage, WARY } from './moves8';
+import { BEAT, RISE, V } from './judgement';
 import { onJudge, panOf } from './scales';
 import { casting, floor, motes, ringOut } from './spells';
 import { flow, REST, type Stance } from './stance';
@@ -13,13 +15,182 @@ const GOLD = '#ffc93c';
 const PALE = '#fff2c4';
 const RED = '#ff4a3a';
 const NIGHT = '#0c0a1c';
-const TALL = 9.6;
+const TALL = 10.8;
 const GREAT = 18;
+/** How far off the ground it hangs. */
+const HOVER = 1;
 
 /** A feather, coming down slowly. */
 function feather(x: number, y: number, z: number, salt: number) {
   card({ tile: 'glint', x: x + (rnd(salt) - 0.5) * 9, y: y + rnd(salt, 1) * 6, z: z + (rnd(salt, 2) - 0.5) * 9, size: 0.5 + 0.5 * rnd(salt, 3), grow: 0.8, life: 1.8, vy: -2.2, rot: rnd(salt, 4) * TAU, hot: 0.8, color: salt % 3 ? GOLD : PALE });
 }
+
+// Its coming, in five shots. From behind you: night, and the clouds draw back; a star falls out of them, and lands past the
+// fight like a hammer. Close to: it's wrapped in its own wings, and quite still. They're thrown open. It lets the scales
+// fall from its hand, and they come up short on their chains; its eyes light. And from behind you again, how big it is.
+defineMove(
+  'scales.rise',
+  'Scales of Truth',
+  () => {
+    const { c, p, t } = st;
+    const s = p.scales;
+    if (!s) return;
+    const tick = (hz: number) => Math.floor(t * hz) !== Math.floor((t - st.dt) * hz);
+    const n = Math.floor(t * 30);
+    const R = RISE;
+    const g = ground(s.x, s.z);
+    // (By where it stands: `d` toward you, `e` across.)
+    const away = Math.hypot(c.px - s.x, c.pz - s.z);
+    const [ux, uz] = [(c.px - s.x) / away, (c.pz - s.z) / away];
+    const at = (d: number, e: number, h: number, low = 0.8) => {
+      const [x, z] = [s.x + ux * d + uz * e, s.z + uz * d - ux * e];
+      return { x, y: Math.max(ground(x, z) + low, g + h), z };
+    };
+    const yaw = Math.atan2(ux, uz);
+    const fell = Math.pow(seg(R.dive, R.land), 1.6);
+    // Down like a hammer; and up a little, when its wings open.
+    const up = lerp(62, 0.15, fell) + (HOVER - 0.15) * sm(seg(R.burst, R.burst + 0.7)) + 0.9 * Math.sin(Math.PI * seg(R.burst, R.burst + 0.9));
+    const feet = { x: s.x, y: g + up, z: s.z };
+    const on_ = (x: number, y: number, z: number) => onJudge(feet, TALL, yaw, x, y, z);
+    dark(0.72 * sm(seg(0, 0.6)) * (1 - 0.45 * seg(R.burst, R.burst + 0.15)) * (1 - sm(seg(R.wide, R.end))), NIGHT);
+    slow(lerp(0.12, 0.03, seg(0, 0.4)));
+
+    // --- You call it.
+    pose(flow(t, [[0, EASY], [0.3, CALLED], [R.land - 0.02, CALLED], [R.land + 0.12, BRACED], [R.burst - 0.1, WINDBLOWN], [R.wide, WINDBLOWN], [R.wide + 0.6, CALLED], [R.end, EASY]]));
+    if (on(0)) {
+      act('Idle', c.dur, true);
+      casting(1.6, 'compass');
+      sound('cast_light', c.px, c.pz, 120, 1);
+      sound('rumble', c.px, c.pz, 120, 0.9);
+    }
+    const open = sm(seg(R.open, R.open + 0.6)) * (1 - sm(seg(R.wide + 0.2, R.end)));
+    if (open > 0) prop(1, 'skyhole', s.x, g + 44, s.z, 40, 0.85 * open, GOLD).h = open;
+    if (on(R.open)) {
+      sound('boom', s.x, s.z, 200, 0.7);
+      sound('charge', c.px, c.pz, 120, 0.8);
+      card({ tile: 'column', x: s.x, y: g - 0.3, z: s.z, size: 8, tall: 46, life: R.land - R.open, face: 'stand', hot: 0.4, alpha: 0.45, hold: 0.6, color: GOLD });
+    }
+
+    // --- It falls.
+    if (t > R.dive) {
+      const j = propTo(0, 'judge', feet.x, feet.y, feet.z, c.px, feet.y, c.pz, TALL, 1, GOLD);
+      [j.k, j.m] = [1, t];
+      j.nx = 0.5 * Math.exp(-(t - R.taut) * 1.3) * Math.sin((t - R.taut) * 7) * seg(R.taut, R.taut + 0.05);
+    }
+    if (on(R.dive)) {
+      sound('dive', s.x, s.z, 240, 1);
+      sound('swing_heavy', s.x, s.z, 240, 0.8);
+    }
+    if (t > R.dive && t < R.land + 0.3) {
+      const m = feet.y + TALL * 0.5;
+      propTo(2, 'beam', s.x, m, s.z, s.x, m + 34, s.z, 5.5 * (1 - seg(R.land, R.land + 0.3)), 1, GOLD).m = 2;
+      light(s.x, m, s.z, 9, 44, 0.08, PALE);
+      if (t < R.land) for (let i = 0; i < 3; i++) streak(s.x + (rnd(n, i) - 0.5) * 7, m + 4 + 14 * rnd(n, i + 4), s.z + (rnd(n, i + 8) - 0.5) * 7, s.x, m, s.z, 0.2, 0.3, i ? GOLD : '#ffffff');
+      shake(0.35 * fell);
+    }
+    if (on(R.land)) {
+      crush(s.x, s.z, 6);
+      flash(0.16);
+      punch(1);
+      shake(1);
+      for (const id of ['explosion', 'slam', 'clang_big'] as const) sound(id, s.x, s.z, 240, 1);
+      pillar(s.x, s.z, 3.4, 44, 0.7, GOLD);
+      heave(s.x, s.z, 4.5, 6);
+      for (let i = 0; i < 3; i++) shock(s.x, s.z, 12 + 9 * i, 0.6, 0.07 * i, i % 2 ? PALE : GOLD);
+      floor('crackle', s.x, s.z, 13, 3, { grow: 1.1, color: GOLD });
+      sparks(s.x, g + 0.5, s.z, 44, 17, { life: 1, size: 0.36, color: '#ffffff', fadeTo: GOLD, gravity: 15, drag: 0.8 }, true);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU;
+        card({ tile: 'smoke', x: s.x + Math.sin(a) * 3, y: g + 1, z: s.z + Math.cos(a) * 3, size: 4, grow: 2.6, life: 1.2 + 0.4 * rnd(i), smoke: true, alpha: 0.5, color: '#b8a888', vx: Math.sin(a) * 15, vz: Math.cos(a) * 15 });
+      }
+    }
+    // (And everyone there turns to look at it.)
+    each((v, i) => {
+      if (on(R.land + 0.02 * i)) actOn(v, 'Idle', R.end - R.land, true);
+      if (t > R.land + 0.02 * i) v.stance = { ...REST, ...flow(t, [[R.land, WARY], [R.land + 0.1, BRACED], [R.land + 0.7, WARY], [R.burst + 0.05, WARY], [R.burst + 0.2, WINDBLOWN], [R.wide - 0.2, WARY]]) };
+    });
+
+    // --- Its wings.
+    if (t > R.land + 0.3 && t < R.burst && tick(9)) feather(s.x, g + 5, s.z, n);
+    if (on(R.burst - 0.25)) sound('gather', s.x, s.z, 200, 1);
+    if (on(R.burst + 0.1)) {
+      for (const id of ['cast_wind', 'boom', 'finisher'] as const) sound(id, s.x, s.z, 240, 1);
+      flash(0.12);
+      shake(0.9);
+      punch(0.8);
+      lines(0.9);
+      const m = on_(0, 1.1, 0);
+      card({ tile: 'flare', ...m, size: 22, grow: 1.5, life: 0.45, hot: 0.5, color: GOLD });
+      ringOut(s.x, s.z, 4, 46, 0.8, { color: GOLD });
+      ringOut(s.x, s.z, 2, 30, 0.6, { color: PALE });
+      for (let i = 0; i < 40; i++) {
+        const b = on_((rnd(i, 21) - 0.5) * 2, 0.6 + rnd(i, 22) * 1.2, 0.1);
+        card({ tile: 'glint', ...b, size: 0.6 + rnd(i, 23), life: 1.4 + rnd(i, 26), vx: (b.x - s.x) * 2.4, vz: (b.z - s.z) * 2.4 + (rnd(i, 24) - 0.5) * 8, vy: 5 - 7 * rnd(i, 25), hot: 0.8, color: i % 3 ? GOLD : PALE });
+      }
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * TAU;
+        card({ tile: 'smoke', x: s.x + Math.sin(a) * 4, y: g + 0.8, z: s.z + Math.cos(a) * 4, size: 3, grow: 2.4, life: 1, smoke: true, alpha: 0.3, color: '#c8b898', vx: Math.sin(a) * 20, vz: Math.cos(a) * 20 });
+      }
+    }
+    if (t > R.burst) {
+      prop(3, 'circle', s.x, g + 0.15, s.z, 6.5 * easeOut(seg(R.burst, R.burst + 0.5)), 0.9, GOLD);
+      const m = on_(0, 1.3, 0.6);
+      light(m.x, m.y, m.z, 6, 34, 0.08, PALE);
+      if (t < R.end - 0.6 && tick(12)) feather(s.x, g + 9, s.z, n + 400);
+    }
+
+    // --- The scales; and its eyes.
+    if (on(R.drop)) sound('swing_2', s.x, s.z, 200, 0.8);
+    if (on(R.taut)) {
+      sound('clang_big', s.x, s.z, 240, 1);
+      sound('shimmer', s.x, s.z, 240, 1);
+      shake(0.45);
+      const h = on_(0.49, 1.32, 0.42);
+      card({ tile: 'glint', ...h, size: 5, grow: 1.6, life: 0.4, hot: 1, color: PALE, rot: 0.3 });
+      for (const e of [-1, 1]) {
+        const q = on_(0.49 + 0.29 * e, 0.98, 0.42);
+        sparks(q.x, q.y, q.z, 14, 5, { life: 0.7, size: 0.22, color: PALE, fadeTo: GOLD, gravity: 9, drag: 1 });
+      }
+    }
+    if (on(R.eyes)) {
+      sound('clang_big', s.x, s.z, 240, 0.6);
+      sound('cast_light', s.x, s.z, 240, 0.8);
+      for (const e of [-1, 1]) {
+        const q = on_(e * 0.045, 1.665, 0.2);
+        card({ tile: 'flare', ...q, size: 0.7, grow: 1.25, life: R.wide - R.eyes + 0.1, hot: 0.9, hold: 0.7, color: GOLD });
+        card({ tile: 'glint', ...q, size: 1.8, grow: 1.4, life: R.wide - R.eyes + 0.1, hot: 1, hold: 0.4, color: PALE });
+      }
+    }
+
+    // --- The lens.
+    if (t < R.land + 0.2) {
+      const e = at(away + 4.6, 1.9, 1.1);
+      const look = t < R.dive ? lerp(3, 26, sm(seg(0.1, R.dive))) : lerp(26, 3.4, easeOut(fell) * fell);
+      camAt(e.x, e.y, e.z, s.x, g + look, s.z, 14, 0.03);
+    } else if (t < R.drop - 0.12) {
+      // (Low before it, creeping closer; and thrown back as its wings open.)
+      const near = sm(seg(R.land + 0.2, R.burst));
+      const back_ = easeOut(seg(R.burst + 0.06, R.burst + 0.5));
+      const e = at(lerp(lerp(12.5, 10, near), 15.5, back_), lerp(lerp(4.5, 2.4, near), 1.2, back_), lerp(1.5, 1.2, back_));
+      camAt(e.x, e.y, e.z, s.x, g + lerp(lerp(3.9, 4.9, near), 6.6, back_), s.z, lerp(0, 16, back_), -0.05 * (1 - near));
+    } else if (t < R.wide) {
+      const k = sm(seg(R.taut + 0.1, R.eyes));
+      const e = on_(lerp(0.98, 0.16, k), lerp(1.12, 1.52, k), lerp(1.75, 1.15, k));
+      const l = on_(lerp(0.45, 0, k), lerp(1.18, 1.64, k), lerp(0.3, 0.1, k));
+      camAt(e.x, e.y, e.z, l.x, l.y, l.z, 2, 0.05 * (1 - k));
+      key(2.6, '#fff2dc', 12);
+    } else {
+      const k = sm(seg(R.wide, R.end));
+      const e = at(away + lerp(4.6, 6.6, k), lerp(2.4, -1.5, k), lerp(1.4, 3.2, k));
+      camAt(e.x, e.y, e.z, s.x, g + lerp(5.8, 4, k), s.z, lerp(8, 2, k));
+    }
+  },
+  RISE.end,
+  34,
+  15,
+  0,
+);
+setBlast('scales.rise', 0);
 
 defineAct('scalesoftruth', 3600, () => {
   const { c, p } = st;
@@ -27,10 +198,10 @@ defineAct('scalesoftruth', 3600, () => {
   const s = p.scales;
   // m: when it began to go (0: it hasn't); how much was in each pan; when each was last seen to go in.
   if (on(0)) {
+    // (The last of them: whether you've seen it come. If not, it's simply there, in a moment.)
     m.push(0, 0, 0, -9, -9, 0);
-    casting(1.6, 'compass');
-    sound('cast_light', p.x, p.z, 80, 1);
-    sound('rumble', p.x, p.z, 80, 0.7);
+    m[10] = s?.come ? 1 : 0;
+    if (!m[10]) sound('cast_light', p.x, p.z, 80, 1);
   }
   if (s) [m[6], m[7], m[8], m[9]] = [s.x, s.y, s.z, s.tilt];
   else if (!m[0]) m[0] = st.t;
@@ -40,26 +211,19 @@ defineAct('scalesoftruth', 3600, () => {
     return;
   }
   const at = { x: m[6], y: m[7], z: m[8] };
-  const rise = easeOut(seg(0.2, 2));
-  const y = at.y - 5 * (1 - rise) + 0.25 * Math.sin(st.t * 0.9);
+  const rise = m[10] ? 1 : sm(seg(0, 0.6));
+  // (Up on the beat of its wings, a little after it.)
+  const y = at.y + HOVER + 0.4 * Math.min(1, st.t) * Math.sin(st.t * BEAT - 1.9);
   const yaw = Math.atan2(p.x - at.x, p.z - at.z);
   // (Close by, it's thinned: it mustn't hide who's behind it.)
   const near = Math.hypot(p.x - at.x, p.z - at.z);
   const a = rise * (1 - gone) * (near < 11 ? 0.45 : 1);
   const j = propTo(0, 'judge', at.x, y, at.z, p.x, y, p.z, TALL, a, GOLD);
-  j.h = 0.35 * rise;
+  j.k = 0;
+  j.m = st.t;
   j.nx = m[9];
   prop(1, 'circle', at.x, at.y + 0.15, at.z, 5.5 * rise, 0.8 * a, GOLD);
   light(at.x, y + TALL * 0.8, at.z, 5 * a, 26, 0.1, PALE);
-  if (on(0.3)) {
-    card({ tile: 'column', x: at.x, y: at.y - 0.3, z: at.z, size: 9, tall: 26, life: 1.5, face: 'stand', hot: 0.5, alpha: 0.7, hold: 0.4, color: GOLD });
-    ringOut(at.x, at.z, 2, 22, 0.8, { color: GOLD });
-    sound('shimmer', p.x, p.z, 80, 1);
-  }
-  if (on(1.6)) {
-    sound('clang_big', p.x, p.z, 80, 0.7);
-    shake(0.35);
-  }
   if (m[0]) {
     if (st.t - st.dt < m[0]) sound('shimmer', p.x, p.z, 80, 0.7);
     return;
@@ -93,22 +257,11 @@ defineAct('scalesoftruth', 3600, () => {
 // sword, before its face; then, from behind you, it goes up into the sky and the sword with it, until it's as long as a
 // street; and it comes down. The land's cut first. A moment after, the cut opens.
 
-const V = {
-  tip: 0.95, // the beam goes over
-  draw: 1.45, // the light leaves the pan
-  drawn: 2.35, // and is a sword
-  look: 2.55, // its eyes, behind the band
-  wide: 3.05, // from behind you: its wings go out
-  aloft: 4.25, // up in the clouds, and the sword as long as it'll be
-  coil: 4.75, // drawn back; everything holds its breath
-  fall: 5.1,
-  hit: 5.42, // cut
-  open: 5.86, // and the cut opens
-  gone: 7.5,
-};
 const END = 9;
 /** How far off the ground it goes, and how far on the lens stands to see it come down. */
 const RISES = 6.5;
+/** Where the lens might stand to see the land cut (from the heart of it: along, and across), the best of them first. */
+const SIDES = [[-4, 23], [-4, -23], [-11, 20], [-11, -20], [-17, 13], [-17, -13], [-20, 7], [-20, -7]];
 const EASY: Partial<Stance> = { drop: 0.04, r: [-0.34, -0.88, 0.1], l: [0.34, -0.88, 0.1], rf: [-0.32, 0, 0], lf: [0.32, 0, 0.05] };
 const CALLED: Partial<Stance> = { drop: 0.12, lean: -0.08, r: [-0.4, -0.75, 0.15], l: [0.2, 0.75, 0.62], lp: 1, rf: [-0.4, 0, -0.2], lf: [0.4, 0, 0.2], nod: -0.35 };
 const LET_FALL: Partial<Stance> = { drop: 0.36, lean: 0.4, r: [-0.45, -0.7, -0.1], l: [0.1, -0.45, 0.88], lp: 1, rf: [-0.5, 0, -0.35], lf: [0.45, 0, 0.4], nod: -0.15 };
@@ -126,9 +279,10 @@ function judged(off: number, way: 1 | -1, behind: number, big: number) {
   const tint = way > 0 ? GOLD : RED;
   const heart: [number, number] = [PX(0), PZ(0)];
   // It climbs on two beats of its wings, hangs there, and comes down behind the blow.
-  const climb = sm(seg(V.wide + 0.1, V.aloft));
+  const climb = sm(seg(V.wide + 0.15, V.aloft));
   const plunge = sm(seg(V.fall + 0.05, V.hit));
-  const height = RISES * climb * (1 - 0.72 * plunge) * (1 - sm(seg(V.open + 0.5, V.gone)));
+  const beats = 0.5 * Math.sin(Math.PI * seg(V.wide + 0.1, V.wide + 0.75)) + 0.35 * Math.sin((t - V.aloft) * 2.4) * seg(V.aloft, V.aloft + 0.3) * (1 - seg(V.fall - 0.1, V.fall));
+  const height = HOVER + (RISES * climb + beats) * (1 - 0.8 * plunge) * (1 - sm(seg(V.open + 0.5, V.gone)));
   const d = off - 3 * plunge * (1 - sm(seg(V.open + 0.6, V.gone)));
   const at = { x: PX(d), y: ground(PX(off), PZ(off)) + height, z: PZ(d) };
   const yaw = c.yaw + Math.PI;
@@ -144,9 +298,8 @@ function judged(off: number, way: 1 | -1, behind: number, big: number) {
   J.nx = way * (t < V.tip ? wobble * way : settled) * (1 - sm(seg(V.gone - 0.7, V.gone)));
   J.nz = forged * (1 - spent);
   J.ny = 0.95 + 2.7 * grown;
-  J.k = sm(seg(V.draw, V.drawn)) + sm(seg(V.wide + 0.1, V.wide + 0.95)) + sm(seg(V.aloft, V.coil)) + Math.pow(seg(V.fall, V.hit), 1.5) + sm(seg(V.open + 0.55, V.gone));
-  const snap = back(seg(V.wide, V.wide + 0.3));
-  J.h = 0.3 + 1.5 * snap - 0.75 * Math.pow(Math.sin(Math.PI * seg(V.wide + 0.3, V.wide + 0.8)), 2) - 0.6 * Math.pow(Math.sin(Math.PI * seg(V.wide + 0.8, V.aloft + 0.1)), 2) + 0.15 * seg(V.aloft, V.coil) - 1.5 * sm(seg(V.open + 0.6, V.gone));
+  J.k = 2;
+  J.m = t;
 
   // Night comes down as it goes up, and is let go when the cut opens.
   dark(lerp(0.45, 0.86, climb) * (1 - 0.45 * seg(V.open, V.open + 0.25)) * (1 - sm(seg(V.gone - 0.4, V.gone + 0.9))), way > 0 ? NIGHT : '#1a0508');
@@ -319,26 +472,33 @@ function judged(off: number, way: 1 | -1, behind: number, big: number) {
     const l = on_(lerp(0.45, 0.02, k), lerp(lerp(1.12, 1.5, k), 1.62, u), 0.3);
     camAt(e.x, e.y, e.z, l.x, l.y, l.z, 4 * k - 2 * u, 0.05 * way * seg(V.tip, V.draw) * (1 - k));
   } else {
-    // ... and another, from low behind you, looking up; carried round to the side as the sword's drawn back, to see it
-    // all the way down. (To whichever side has less standing in the way.)
+    // ... another, from low behind you, looking up; carried in under it as the sword's swung out, to be there when it
+    // comes down; and as it lands, one from the side, on the cut. (From wherever has least standing in the way.)
     if (c.mem[1] === undefined) {
-      const inWay = (e: number) => st.sim.arena.obstacles.reduce((m, o) => {
-        const [dx, dz] = [o.x - PX(3), o.z - PZ(3)];
-        const across = (dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)) * e;
-        const along = Math.abs(dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw));
-        return m + (!o.broken && across > 2 && across < 23 + o.r && along < o.r + 9 * (1 - across / 30) ? o.r * (o.h ?? 2) : 0);
-      }, 0);
-      c.mem[1] = inWay(-1) < inWay(1) ? -1 : 1;
+      const cost = SIDES.map(([d, e], i) => st.sim.arena.obstacles.reduce((m, o) => {
+        if (o.broken) return m;
+        const [ex, ez, fx, fz] = [PX(d, e), PZ(d, e), PX(3), PZ(3)];
+        const k = Math.max(0, Math.min(1, ((o.x - ex) * (fx - ex) + (o.z - ez) * (fz - ez)) / ((fx - ex) ** 2 + (fz - ez) ** 2)));
+        const off_ = Math.hypot(ex + (fx - ex) * k - o.x, ez + (fz - ez) * k - o.z);
+        return m + (off_ < o.r + 1.5 ? o.r * (o.h ?? 2) * (1.2 - k) : 0);
+      }, i * 0.4));
+      c.mem[1] = cost.indexOf(Math.min(...cost));
     }
-    const e = c.mem[1];
-    const rise = sm(seg(V.wide, V.aloft));
-    const round = sm(seg(V.aloft - 0.35, V.fall));
-    const settle = sm(seg(V.open + 0.35, END));
-    const a = eye(lerp(-behind - 4.6, -behind - 6.4, rise), e * 3, 1.5, 0.9);
-    // (It ends on whoever it fell on: the land and the judge over it; or you.)
-    const [bd, bs, bh, ld, lh] = behind ? [-5.5, 19, 6, 4.5, 6] : [-4.5, 7, 2.2, 1.6, 2.4];
-    const b = eye(lerp(-4, bd, settle), e * lerp(23, bs, settle), lerp(4.6, bh, settle), 1);
-    camAt(lerp(a.x, b.x, round), lerp(a.y, b.y, round), lerp(a.z, b.z, round), PX(lerp(8, lerp(4.5, ld, settle), round)), g0 + lerp(lerp(7.5, 15.5, rise), lerp(lerp(11, 6, plunge), lh, settle), round), PZ(lerp(8, lerp(4.5, ld, settle), round)), lerp(12, 20, Math.max(rise, round)) - 6 * settle, -0.05 * e * round * (1 - plunge));
+    const [away, across] = SIDES[c.mem[1]];
+    if (t < V.hit + 0.07) {
+      const rise = sm(seg(V.wide, V.aloft));
+      const under = sm(seg(V.aloft - 0.3, V.fall));
+      const down = Math.pow(seg(V.fall + 0.1, V.hit), 2);
+      const a = eye(lerp(-behind - 4.6, -behind - 5.6, rise), 3, 1.5, 0.9);
+      const b = eye(behind ? -Math.max(6.8, Math.min(behind - 1.2, 9)) : -7.6, 2.2, behind ? 1.2 : 0.9, 0.7);
+      camAt(lerp(a.x, b.x, under), lerp(a.y, b.y, under), lerp(a.z, b.z, under), PX(9, -1.5 * under), g0 + lerp(lerp(lerp(7.5, 14, rise), 14.5, under), 8, down), PZ(9, -1.5 * under), lerp(12, lerp(18, 24, under), rise), 0.09 * under * (1 - 2 * down));
+    } else {
+      // (It ends on whoever it fell on: the land and the judge over it; or you.)
+      const settle = sm(seg(V.open + 0.35, END));
+      const [near, bh, ld, lh] = behind ? [0.85, 6, 4.5, 6] : [0.36, 2.2, 1.6, 2.4];
+      const b = eye(away * lerp(1, near, settle), across * lerp(1, near, settle), lerp(4.6, bh, settle), 1);
+      camAt(b.x, b.y, b.z, PX(lerp(4.5, ld, settle)), g0 + lerp(7, lh, settle), PZ(lerp(4.5, ld, settle)), 20 - 6 * settle);
+    }
     key(3.4, '#fff2dc', 12);
   }
   return { ...s, plunge };
