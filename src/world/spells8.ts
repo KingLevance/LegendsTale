@@ -18,7 +18,7 @@ const NIGHT = '#0c0a1c';
 const TALL = 10.8;
 const GREAT = 18;
 /** How far off the ground it hangs. */
-const HOVER = 1;
+const HOVER = 2.1;
 
 /** A feather, coming down slowly. */
 function feather(x: number, y: number, z: number, salt: number) {
@@ -73,7 +73,7 @@ defineMove(
 
     // --- It falls.
     if (t > R.dive) {
-      const j = propTo(0, 'judge', feet.x, feet.y, feet.z, c.px, feet.y, c.pz, TALL, 1, GOLD);
+      const j = propTo(0, 'judge', feet.x, feet.y, feet.z, c.px, g, c.pz, TALL, 1, GOLD);
       [j.k, j.m] = [1, t];
       j.nx = 0.5 * Math.exp(-(t - R.taut) * 1.3) * Math.sin((t - R.taut) * 7) * seg(R.taut, R.taut + 0.05);
     }
@@ -218,10 +218,16 @@ defineAct('scalesoftruth', 3600, () => {
   // (Close by, it's thinned: it mustn't hide who's behind it.)
   const near = Math.hypot(p.x - at.x, p.z - at.z);
   const a = rise * (1 - gone) * (near < 11 ? 0.45 : 1);
-  const j = propTo(0, 'judge', at.x, y, at.z, p.x, y, p.z, TALL, a, GOLD);
+  const j = propTo(0, 'judge', at.x, y, at.z, p.x, at.y, p.z, TALL, a, GOLD);
   j.k = 0;
   j.m = st.t;
   j.nx = m[9];
+  // (What its hem burns away to.)
+  if (a > 0.5 && !m[0] && Math.floor(st.t * 9) !== Math.floor((st.t - st.dt) * 9)) {
+    const n = Math.floor(st.t * 9);
+    const [w, r] = [rnd(n, 71) * TAU, 0.6 + 1.5 * rnd(n, 72)];
+    card({ tile: 'glint', x: at.x + Math.sin(w) * r, y: y + 0.7 + 0.8 * rnd(n, 73), z: at.z + Math.cos(w) * r, size: 0.35 + 0.4 * rnd(n, 74), grow: 0.4, life: 1.1, vy: -1.3, spin: 2, hot: 1, color: n % 3 ? GOLD : PALE });
+  }
   prop(1, 'circle', at.x, at.y + 0.15, at.z, 5.5 * rise, 0.8 * a, GOLD);
   light(at.x, y + TALL * 0.8, at.z, 5 * a, 26, 0.1, PALE);
   if (m[0]) {

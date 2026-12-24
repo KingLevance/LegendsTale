@@ -1,7 +1,8 @@
 /* The windows that open over the world: the three shops, the guild's contract board, and the pay slip after a
    contract. */
 import React, { useEffect, useEffectEvent, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Press as Pressable, Scroll as ScrollView } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';

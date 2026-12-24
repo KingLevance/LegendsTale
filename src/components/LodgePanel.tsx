@@ -1,7 +1,8 @@
 /* Lantern House: being shown round it, writing a warning at your desk, and leaving it under Perrin's door. (The words are
    in engine/lodge.ts; the hall and the room behind them are in world/lodge.ts.) */
 import { useEffect, useEffectEvent, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Press as Pressable } from '../ui/Press';
 import { playSfx } from '../audio/sound';
 import { knock, letter, tansySays, tour } from '../engine/lodge';
 import { storyOf } from '../engine/story';

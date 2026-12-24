@@ -26,7 +26,9 @@
       "requireFullScreen": true,
       "infoPlist": {
         "UIStatusBarHidden": true,
-        "UIViewControllerBasedStatusBarAppearance": false
+        "UIViewControllerBasedStatusBarAppearance": false,
+        "GCSupportsControllerUserInteraction": true,
+        "GCSupportedGameControllers": [{ "ProfileName": "ExtendedGamepad" }]
       }
     },
     "android": {

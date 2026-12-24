@@ -2,7 +2,8 @@
    as tiles: touch one and the mage tries it out, with what it would do to each of your numbers beside it. There are three
    sets of gear to change between (weapon, outfit and spells together), the spells you carry, and how you look. */
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Press as Pressable, Scroll as ScrollView } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DYES, ELEMENT_COLOR, FREE_GEAR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
 import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, spellsKnown } from '../engine/game';

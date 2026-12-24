@@ -63,10 +63,10 @@ const gleam = (x: number, y: number, z: number, n: number, speed: number, spread
 
 /** The worlds going round the new star: how far out, how big, how fast, where it begins, and which it is. */
 const WORLDS = [
-  { r: 5.6, size: 0.55, w: 1.5, a: 0.4, m: 3 },
-  { r: 8.2, size: 0.85, w: 0.95, a: 2.6, m: 0 },
-  { r: 11.4, size: 1.7, w: 0.6, a: 4.5, m: 1 },
-  { r: 14.6, size: 1.05, w: 0.42, a: 1.2, m: 2 },
+  { r: 9, size: 0.9, w: 1.5, a: 0.4, m: 3 },
+  { r: 13.4, size: 1.4, w: 0.95, a: 2.6, m: 0 },
+  { r: 19, size: 3, w: 0.6, a: 4.5, m: 1 },
+  { r: 25, size: 1.9, w: 0.42, a: 1.2, m: 2 },
 ];
 
 /**
@@ -109,7 +109,7 @@ function genesis() {
   const age = sm(seg(GN.old, GN.shrink));
   const falls = easeIn(seg(GN.shrink, GN.nova - 0.05));
   const near = t >= GN.near && t < GN.old;
-  const MINE = 17.5; // (how far out the caster's world is)
+  const MINE = 41; // (how far out the caster's world is: well clear of the last of the others, and of anyone up there)
   const homeA = Math.atan2(-(PZ(-1) - PZ(0)), PX(-1) - PX(0)); // (from the star, back the way they cast it)
   const spot = (r: number, a: number, h = 0) => ({ x: OX + Math.cos(a) * r, y: OY + h, z: OZ - Math.sin(a) * r });
 
@@ -271,7 +271,7 @@ function genesis() {
       hold(v, lerp(v.hx, PX(Math.cos(a) * r, Math.sin(a) * r), g), v.hy + 1.5 * g + 62 * k, lerp(v.hz, PZ(Math.cos(a) * r, Math.sin(a) * r), g), true, 3);
     } else if (t < GN.nova) {
       // Round the star, between its worlds.
-      const r = (i % 2 ? 9.9 : 6.9) * (1 - 0.8 * falls);
+      const r = (i % 2 ? 15.6 : 11) * (1 - 0.8 * falls);
       const a = homeA + 0.9 + i * 1.15 + (i % 2 ? 0.75 : 1.15) * (t - GN.far) + 4 * falls;
       const at = spot(r, a, 0.5 * Math.sin(t * 1.4 + i * 2));
       hold(v, at.x, at.y, at.z, true, 1.6, 1);
@@ -330,10 +330,10 @@ function genesis() {
   if (aloft) {
     const flare = (at: number) => Math.max(0, 1 - Math.abs(t - at) * 4.5) + seg(at, at + 0.05) * (1 - seg(at + 0.05, at + 0.7)) * 0.7;
     const f = flare(GN.flare1) + flare(GN.flare2);
-    const s = prop(1, 'newstar', OX, OY, OZ, (3 + 0.25 * f + 1.7 * age) * (1 - 0.96 * falls) * (1 + 0.012 * Math.sin(t * 7)), 1, GOLD);
+    const s = prop(1, 'newstar', OX, OY, OZ, (5.6 + 0.4 * f + 3.4 * age) * (1 - 0.96 * falls) * (1 + 0.012 * Math.sin(t * 7)), 1, GOLD);
     s.h = 1 + 0.55 * f;
     s.k = age * 0.95 - falls;
-    light(OX, OY, OZ, 14 + 8 * f, 60, 0.08, age > 0.5 ? '#ff6a3a' : GOLD);
+    light(OX, OY, OZ, 22 + 12 * f, 110, 0.08, age > 0.5 ? '#ff6a3a' : GOLD);
     WORLDS.forEach((w, i) => {
       const r = w.r * (1 - 0.85 * falls);
       const a = homeA + w.a + w.w * (t - GN.far) + 3 * falls;
@@ -352,8 +352,8 @@ function genesis() {
         shake(0.8);
         punch(0.6);
         strike(0.1, 2);
-        card({ tile: 'ring', x: OX, y: OY, z: OZ, size: 7, grow: 4, life: 0.7, face: 'camera', color: GOLD_CORE, hot: 1 });
-        gleam(OX, OY, OZ, 40, 16, 1.5);
+        card({ tile: 'ring', x: OX, y: OY, z: OZ, size: 12, grow: 4, life: 0.7, face: 'camera', color: GOLD_CORE, hot: 1 });
+        gleam(OX, OY, OZ, 40, 26, 2.5);
         sound('explosion', p.x, p.z, 120, 0.7);
       }
     if (on(GN.far)) sound('shimmer', p.x, p.z, 120, 1);
@@ -536,15 +536,15 @@ function genesis() {
     // Close by them, going round with them, the star behind.
     const k = seg(GN.near, GN.old);
     const a = homeA + 0.9 + 1.15 + 0.75 * (t - GN.far) - 0.42;
-    const e = spot(14.6 - 0.8 * k, a, 1.5 - 0.6 * k);
-    const at = spot(5.5, a + 0.3, 0);
+    const e = spot(20.6 - 0.8 * k, a, 1.7 - 0.6 * k);
+    const at = spot(9.5, a + 0.27, 0);
     camAt(e.x, e.y, e.z, at.x, at.y, at.z, 0, 0.08);
     key(1.6, '#ffe8c0', 8);
   } else if (t < GN.nova) {
     // Over the caster's shoulder, on their little world.
     const k = t < GN.near ? sm(seg(GN.far, GN.near)) : 0.4 + 0.6 * sm(seg(GN.old, GN.nova));
-    const e = spot(MINE + lerp(6.4, 5, k), homeA + lerp(0.17, 0.1, k), lerp(4.6, 4.1, k));
-    camAt(e.x, e.y, e.z, OX, OY + 0.9, OZ, lerp(6, 2, k));
+    const e = spot(MINE + lerp(6.6, 5.4, k), homeA + lerp(0.074, 0.054, k), lerp(5, 4.4, k));
+    camAt(e.x, e.y, e.z, OX, OY + lerp(0.6, 1.4, k), OZ, lerp(6, 2, k));
     key(2.6, '#d8ccff', 9);
   } else if (t < GN.rain - 0.1) {
     // The ground again, and all the sky coming down.

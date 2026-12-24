@@ -21,6 +21,8 @@ import { clampCamera, Input } from '../world/input';
 import { dashOf, follow, type Path, startPath, swiped } from '../world/swipe';
 import { Icon, Signed } from '../ui/Icon';
 import type { HudSnapshot } from '../world/runtime';
+import { glassTouched, type PadKind, usePadKind } from '../pad/usePad';
+import { PadMark } from '../ui/PadMark';
 
 type ButtonId = 'cast' | 'spell0' | 'spell1' | 'spell2' | 'blink' | 'jump' | 'special' | 'target' | 'heavy';
 interface Btn {
@@ -72,6 +74,9 @@ function layoutButtons(width: number, height: number, right: number, bottom: num
   ];
 }
 
+/** Which button of a controller does the same. */
+const ON_PAD: Record<ButtonId, string> = { cast: 'r2', heavy: 'l2', spell0: 'square', spell1: 'triangle', spell2: 'circle', target: 'l1', special: 'up', jump: 'cross', blink: 'r1' };
+
 type Look = { kind: 'look'; x: number; y: number; sx: number; sy: number; at: number; moved: number; speed: number; pinched: boolean; swipe?: Swipe };
 /** A touch on the left, that may turn out to be a swipe: its path, which way the camera faced as it began, and how far it has
     itself turned the camera (to be given back). */
@@ -111,6 +116,7 @@ export const TouchControls = memo(Controls, (a, b) => a.input === b.input && a.l
 function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', onTap, onLock, onFlick, lookOnly = false, noFight = false, noDash = false }: Props) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const pad = usePadKind();
   // With `lookOnly` (the wardrobe's open) there are no buttons and no stick: anywhere you drag turns the camera.
   // With `noFight` there's only what moves you; with `noDash`, a swipe's no more than a drag.
   const all = lookOnly ? [] : layoutButtons(width, height, insets.right, insets.bottom, insets.left);
@@ -215,6 +221,7 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
   };
 
   const onStart = (e: GestureResponderEvent) => {
+    glassTouched();
     const i = inputRef.current;
     for (const t of e.nativeEvent.changedTouches) {
       const { pageX: x, pageY: y } = t;
@@ -427,6 +434,7 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
           </View>
         );
       })}
+      {pad && !away && !unseen && buttons.map((b) => ((b.id === 'special' || b.id === 'target' || b.id === 'heavy') && !hud.special) || (b.id.startsWith('spell') && !spellIcons[Number(b.id.slice(5))]) ? null : <PadMark key={b.id} of={ON_PAD[b.id]} kind={pad as PadKind} style={{ position: 'absolute', left: b.x + b.r * 0.7 - 13, top: b.y + b.r * 0.7 - 13 }} />)}
       {/* The souls in the Demon Sword: how many swings are left that hurl a slice. Beside the staff, clear of the thumb. */}
       {hud.stored > 0 && hub && !away && !unseen && (
         <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - 16 }]} accessibilityLabel={`${hud.stored} damage stored`}>
@@ -440,7 +448,7 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
           <Text style={styles.slicesLabel}>{hud.slices === 1 ? 'SLICE LEFT' : 'SLICES LEFT'}</Text>
         </View>
       )}
-      {!away && !unseen && hud.exam?.teach.map((id) => <Nudge key={id} at={id === 'move' ? { x: insets.left + 150, y: height * 0.68, r: 44 } : id === 'look' ? { x: width * 0.63, y: height * 0.6, r: 40 } : buttons.find((b) => b.id === id)} label={id === 'move' ? 'MOVE' : id === 'look' ? 'LOOK' : undefined} />)}
+      {!away && !unseen && hud.exam?.teach.map((id) => <Nudge key={id} at={id === 'move' ? { x: insets.left + 150, y: height * 0.68, r: 44 } : id === 'look' ? { x: width * 0.63, y: height * 0.6, r: 40 } : buttons.find((b) => b.id === id)} label={id === 'move' ? (pad ? 'LEFT STICK' : 'MOVE') : id === 'look' ? (pad ? 'RIGHT STICK' : 'LOOK') : undefined} />)}
       {slide && !away && !unseen && <Trail from={buttons.find((b) => b.id === 'cast')} to={slide} />}
       {burst && !away && !unseen && <Burst key={burst.n} at={buttons.find((b) => b.id === burst.id)} ok={burst.ok} />}
       {stick && (

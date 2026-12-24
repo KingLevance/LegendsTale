@@ -46,6 +46,8 @@ the guild's ranks, and take harder contracts.
 
 ### Controls
 
+With a game controller, see below.
+
 | | Phone | Computer |
 | --- | --- | --- |
 | Move | Left thumb joystick: it follows your thumb, and running to one side brings the camera round with you | WASD |
@@ -59,6 +61,27 @@ the guild's ranks, and take harder contracts.
 | Inventory | The green bag, top right in Magacia | Click the green bag |
 | Lock on | The lock button, or tap a foe; the button again lets go. Flick the view sideways to pass it to the next foe that way | Click a foe, or T / Tab to cycle; X lets go |
 | Special move (when charged) | The pink star, top of the button fan | G or V |
+
+#### Controller (PS5, PS4, Xbox, or any with two sticks)
+
+Pair it with the phone in Settings, Bluetooth (on a PS5 controller, hold Create and the PS button until the light flashes). The
+buttons on the screen take on the names of the controller's while it's in use; touch the glass and they go back. In the
+app it needs a build that has `modules/gamepad` in it; on the web it works as it is (`src/pad`).
+
+| | PlayStation | Xbox |
+| --- | --- | --- |
+| Move / look | Left stick / right stick (locked on, flick the right one to pass it along) | The same |
+| Attack / heavy | R2 / L2 (hold) | RT / LT |
+| Spells | □ △ ○ | X Y B |
+| Turn the spell wheel | D-pad left and right | The same |
+| Jump, fly, talk | ✕ | A |
+| Dash / lock on | R1 / L1 | RB / LB |
+| Special move | D-pad up, or press the touchpad | D-pad up |
+| Hurry on what's being said | D-pad down | The same |
+| Camera distance | R3 | Right stick, pressed |
+| The buttons at the top of the screen | Options | Menu |
+| This list | Create | View |
+| In windows | D-pad or left stick to go about, ✕ to press, ○ to go back, right stick to scroll | A and B |
 
 ## Running it
 

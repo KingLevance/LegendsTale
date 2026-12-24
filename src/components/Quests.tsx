@@ -1,6 +1,7 @@
 /* Quests on the screen: what somebody has to say, the log (with what doesn't add up beside it), and what's to do next. */
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Press as Pressable } from '../ui/Press';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, OUTFITS, RANKS, STAFFS } from '../engine/content';
 import { contractLock, rankOf } from '../engine/game';
 import { LESSON, lessonFor, lessonGoal, STARTERS } from '../engine/forms';

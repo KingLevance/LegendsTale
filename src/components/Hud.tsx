@@ -1,7 +1,8 @@
 /* The heads-up displays over the world: one for Magacia (who you are, what you can afford, who's nearby to talk to)
    and one for battle (health and mana, how the fight is going, news from the field). */
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable as Plain, StyleSheet, Text, View } from 'react-native';
+import { Press as Pressable } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ELEMENT_COLOR, NATIONS, RANKS, SPELLS } from '../engine/content';
 import { MAGIC } from '../engine/schools';
@@ -299,7 +300,7 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
   return (
     <Frame>
       <View pointerEvents="box-none" style={styles.top}>
-        <Pressable style={[styles.panel, { width: 190 }, hud.sneaking && { opacity: 0 }]} onPress={togglePerf} accessibilityLabel="Health and mana">
+        <Plain style={[styles.panel, { width: 190 }, hud.sneaking && { opacity: 0 }]} onPress={togglePerf} accessibilityLabel="Health and mana">
           <Bar value={hud.hp} max={hud.maxHp} color={colors.hp} height={11} />
           <Text style={styles.small}>
             Health {hud.hp}/{hud.maxHp}
@@ -320,7 +321,7 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
           {hud.stored > 0 ? <Text style={[styles.small, { color: '#fff0b8', fontWeight: '800' }]}>In the mirror · {hud.stored} damage</Text> : null}
           {hud.perf ? <Text style={styles.small}>{hud.perf}</Text> : null}
           {hud.used ? <Text style={styles.small}>Last used: {hud.used}</Text> : null}
-        </Pressable>
+        </Plain>
 
         <View pointerEvents="box-none" style={styles.score}>
           {hud.tickets && theirs ? (

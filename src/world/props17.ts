@@ -9,6 +9,7 @@ import { modelNow } from './models';
 import type { Look } from './props2';
 import { LAID } from './props7';
 import { follow, holds, loose } from './judgement';
+import { hangRobe, lightCloth } from './robe';
 import { JUDGE } from './scales';
 
 const X = new THREE.Vector3(1, 0, 0);
@@ -21,6 +22,8 @@ const clamp = THREE.MathUtils.clamp;
 interface Figure {
   obj: THREE.Object3D;
   mat: THREE.MeshLambertMaterial;
+  time: { value: number };
+  robe: ReturnType<typeof hangRobe>;
   bones: Record<string, THREE.Bone>;
   /** Each bone as it stands: which way it lies in the figure's own space, and its parent's the other way round. */
   rest: Record<string, { lies: THREE.Quaternion; under: THREE.Quaternion }>;
@@ -47,11 +50,12 @@ function figure(): Figure | null {
     if (m.isMesh) map = map ?? (m.material as THREE.MeshStandardMaterial).map ?? null;
     if ((o as THREE.Bone).isBone) bones[o.name] = o as THREE.Bone;
   });
-  // (Lit partly from within by its own colours, so it isn't lost against the sky or drowned by a spell's light.)
-  const mat = new THREE.MeshLambertMaterial({ map, transparent: true, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.4 });
+  const { mat, time } = lightCloth(map);
+  let robe: Figure['robe'] | null = null;
   obj.traverse((o) => {
-    const m = o as THREE.Mesh;
+    const m = o as THREE.SkinnedMesh;
     if (!m.isMesh) return;
+    robe = hangRobe(m);
     m.material = mat;
     m.frustumCulled = false;
   });
@@ -67,7 +71,7 @@ function figure(): Figure | null {
   const arms = { S: limb('S'), H: limb('H') };
   // (Modelled about its middle: its feet put at 0.)
   obj.position.y = JUDGE.tall / 2;
-  return { obj, mat, bones, rest, arms };
+  return robe && { obj, mat, time, robe, bones, rest, arms };
 }
 
 const GOLD = { color: '#e8b040', emissive: '#8a5a10' };
@@ -227,6 +231,7 @@ void main() {
   const v = new THREE.Vector3();
   const w = new THREE.Vector3();
   const hand = new THREE.Vector3();
+  const edge = { at: new THREE.Vector3(), to: new THREE.Vector3() };
   const palm = new THREE.Vector3();
   const mid = new THREE.Vector3();
   const side = new THREE.Vector3();
@@ -261,15 +266,12 @@ void main() {
     turn('arm' + n, arm);
   };
 
-  // What hangs from it, and comes after it by its own weight: its robe, joint by joint; its sleeves; the scales; and how
-  // much it still has to turn. And where it was, to tell how fast all of it is going.
-  const robe = [0, 1, 2].map(() => ({ x: loose(), z: loose() }));
-  const flare = loose();
-  const twist = loose();
+  // What hangs from it, and comes after it by its own weight: its sleeves, and the scales (and its robe: robe.ts). And
+  // where it was, to tell how fast all of it is going.
   const hangs = { S: { x: loose(), z: loose() }, H: { x: loose(), z: loose() } };
   const swing = { x: loose(), z: loose() };
   const facing = loose();
-  const all = [...robe, hangs.S, hangs.H, swing].flatMap((l) => [l.x, l.z]).concat(flare, twist);
+  const all = [hangs.S, hangs.H, swing].flatMap((l) => [l.x, l.z]);
   const was = { t: -99, k: -1, yaw: 0, at: new THREE.Vector3(), S: new THREE.Vector3(), H: new THREE.Vector3(), blade: new THREE.Vector3() };
   const go = new THREE.Vector3();
   const speed = { S: new THREE.Vector3(), H: new THREE.Vector3() };
@@ -285,6 +287,7 @@ void main() {
         if (made) {
           made.obj.position.y -= HIPS;
           lean.add(made.obj);
+          obj.add(made.robe.group);
         }
       }
       const k = pr.r / JUDGE.tall;
@@ -306,7 +309,6 @@ void main() {
       // How fast it's going, the way it faces, in its own measure.
       go.set(0, 0, 0);
       if (dt > 0) go.set(pr.x, pr.y, pr.z).sub(was.at).multiplyScalar(1 / (dt * k)).applyAxisAngle(Y, -yaw).clampLength(0, 12);
-      const spun = anew ? 0 : Math.atan2(Math.sin(yaw + now.lean[2] - was.yaw), Math.cos(yaw + now.lean[2] - was.yaw));
       was.t = t;
       was.k = what;
       was.yaw = yaw + now.lean[2];
@@ -345,19 +347,6 @@ void main() {
           turn('wingH' + n, by('wingH' + n, [Y, -fold], [Z, raise]));
         }
         for (const n of ['wingS', 'wingH']) made.bones[n]?.scale.setScalar(WINGS);
-        // Its robe goes on hanging straight down, trails behind it as it goes, and is thrown on when it stops.
-        const [nod, tip] = [pitch, roll];
-        robe.forEach((l, i) => {
-          const share = [0.2, 0.27, 0.3][i];
-          const gust = 0.05 * Math.sin(t * 1.7 - i * 1.1);
-          const x = follow(l.x, clamp(-nod * share + go.z * 0.09, -0.6, 0.6) + gust, dt, 8.5 - i * 1.8, 0.32);
-          const z = follow(l.z, clamp(-tip * share - go.x * 0.09, -0.6, 0.6) + 0.035 * Math.sin(t * 1.2 - i * 0.9), dt, 8.5 - i * 1.8, 0.32);
-          turn('robe' + (i + 1), by('robe' + (i + 1), [Y, twist.at * 0.3], [X, x], [Z, z]));
-        });
-        twist.at -= spun;
-        follow(twist, 0, dt, 5, 0.35);
-        const wide = 1 + clamp(follow(flare, clamp(-go.y * 0.09, -0.14, 0.42), dt, 8, 0.35), -0.2, 0.6);
-        made.bones.robe2?.scale.set(wide, 1, wide);
         // Its arms: each hand put where it's wanted.
         reach('S', now.s, side.set(-0.55, -0.75, -0.35).normalize());
         // (Held out wide, that elbow goes behind it, clear of the pan that hangs there.)
@@ -372,6 +361,8 @@ void main() {
           turn(`sleeve${n}2`, by(`sleeve${n}2`, [X, x * 0.7], [Z, z * 0.7]));
         }
         obj.updateMatrixWorld(true);
+        made.time.value = t;
+        made.robe.silk.opacity = a;
         const place = (bone: string, to: THREE.Vector3) => {
           made!.bones[bone]?.getWorldPosition(to);
           return body.worldToLocal(to);
@@ -445,6 +436,11 @@ void main() {
         guard.scale.setScalar(wide * 0.8);
         core.uniforms.uT.value = t;
         core.uniforms.uLong.value = long / wide;
+        // (Where it is in the world, for the robe to keep out of its way.)
+        edge.at.copy(hand);
+        body.localToWorld(edge.at);
+        edge.to.copy(hand).addScaledVector(w, long);
+        body.localToWorld(edge.to);
         // The glow about it, turned to the lens.
         v.copy(camera.position);
         body.worldToLocal(v).sub(hand);
@@ -459,6 +455,7 @@ void main() {
         if (last && (t < last.t || t - last.t > 0.3)) been.length = 0;
         if (pr.nz > 0.6 && (!last || t - last.t > 0.004)) been.push({ h: body.localToWorld(hand.clone()), p: body.localToWorld(hand.clone().addScaledVector(w, long)), t });
       }
+      made?.robe.step(made.obj.matrixWorld, k, yaw + now.lean[2], what < 2 ? pr.ty : -1e4, dt, t, anew, sword.visible ? edge : null);
       while (been.length && t - been[0].t > HANGS) been.shift();
       wake.visible = been.length > 1;
       if (wake.visible) {

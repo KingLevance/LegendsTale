@@ -28,6 +28,10 @@ import { mark } from '../ui/marks';
 import { Mode, WorldRuntime } from '../world/runtime';
 import type { Look } from '../world/scene';
 import { PushBack } from '../components/PushBack';
+import { PadCard, PadHelp } from '../components/PadHelp';
+import { usePad } from '../pad/usePad';
+import { tick } from '../ui/haptics';
+import { PadLayer } from '../ui/Press';
 import { SPEAKER } from '../world/exam';
 
 const NATIVE = Platform.OS !== 'web';
@@ -234,7 +238,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     if (panel || wardrobe || notes || reading) playSfx('open');
   }, [panel, wardrobe, notes, reading]);
   useEffect(() => runtime.setState(dressed), [runtime, dressed]);
-  useEffect(() => runtime.setPaused(!!panel || wardrobe || notes || leaving || reading || held !== null || (mode.kind === 'hub' && !!payout)), [runtime, panel, wardrobe, notes, leaving, reading, held, payout, mode.kind]);
+  const paused = !!panel || wardrobe || notes || leaving || reading || held !== null || (mode.kind === 'hub' && !!payout);
   useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);
   // (For the stall log: what the interface has just done.)
   const cutting = !!hud.cut;
@@ -277,6 +281,31 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const spellIcons = hud.spells.map((id) => (id ? SPELL_ICON(id) : null));
   const peekIcons = hud.peek.map((id) => (id ? SPELL_ICON(id) : null));
 
+  const [padHelp, setPadHelp] = useState(false);
+  // (A PS5 controller, or any other: see src/pad.)
+  usePad(
+    held === null,
+    () => ({
+      input: runtime.input,
+      locked: !!hud.lock,
+      clash: hud.clash !== null && !hud.over,
+      near: !!hud.near && !contract && !hud.travel,
+      noFight: hud.unarmed || contract?.id === LANTERN_ID,
+      noDash: hud.noDash,
+      quiet: hud.travel !== null || !!hud.cut,
+      lock: () => void (runtime.toggleLock() && tick()),
+      pass: (side) => void (runtime.switchLock(side) && tick()),
+      talk: () => hud.near && visit(hud.near),
+      push: () => {
+        runtime.pushBack();
+        playSfx('tap', 0.6);
+      },
+      hurry: () => runtime.hurryExam(),
+    }),
+    { camera: () => (wardrobe ? runtime.input : null), help: () => setPadHelp((on) => !on) },
+  );
+  useEffect(() => runtime.setPaused(paused || padHelp), [runtime, paused, padHelp]);
+
   const talking = !!panel && (panel.id === 'arbiter' || panel.id === 'venn' || LODGE_PANEL.has(panel.id));
   return (
     <View style={styles.root}>
@@ -289,7 +318,10 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {hud.clash !== null && !hud.over ? <PushBack k={hud.clash} them={hud.rival?.name === SPEAKER.king.name ? 'EMERIC' : 'PERRIN'} icon={WEAPON_ICON[STAFFS[staff].kind]} onPush={() => runtime.pushBack()} /> : null}
       {hud.scales && !hud.cut ? <Weighed scales={hud.scales} /> : null}
       {hud.cut && hud.drawn ? <MyDraw lot={hud.drawn} /> : null}
+      <PadLayer flat on={!hud.cut}>
       {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => go({ kind: 'hub' })} onHurry={() => runtime.hurryExam()} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && !telling && <HubHud borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
+      </PadLayer>
+      <PadLayer>
       {wardrobe && (
         <Inventory
           state={state}
@@ -315,6 +347,9 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {hud.choosing && !hud.over && <KingPanel path={hud.choosing} onChoose={(e) => runtime.decide(e)} />}
       {payout && !telling && <PayoutPanel hero={state.hero} payout={payout} onDone={home} onAfter={afterwards} />}
       {payout?.ended && telling && held === null && <AfterPanel hero={state.hero} ending={payout.ended} onDone={told} />}
+      {padHelp && <PadHelp onClose={() => setPadHelp(false)} />}
+      </PadLayer>
+      <PadCard />
       {hud.tint && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: hud.tint }]} />}
       {(contract?.id === LANTERN_ID || contract?.id === KING.uphold) && <Dark on={hud.dark} color={contract?.id === LANTERN_ID ? '#05060f' : '#fff6e6'} />}
       {contract && <Letterbox on={hud.intro} />}

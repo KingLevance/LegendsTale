@@ -4,7 +4,9 @@
 import { router, useIsFocused } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { playSfx, setSoundSettings, soundAvailable, useSoundSettings } from '../audio/sound';
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { usePad } from '../pad/usePad';
+import { PadLayer, Press as Pressable, Scroll as ScrollView } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ELEMENT_COLOR, RANKS, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
 import { seenAs, newGame, rankOf, resonanceOf, robeColorOf } from '../engine/game';
@@ -73,6 +75,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
   const [curtain] = useState(() => new Animated.Value(1));
   const [enter] = useState(() => new Animated.Value(0));
   const focused = useIsFocused();
+  usePad(focused, null);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const look = lookOf(state ?? newGame(1, '', 'fire'));
@@ -122,6 +125,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
       </Animated.View>
 
       {/* The panel, on the right. */}
+      <PadLayer on={focused && !held}>
       <Animated.View style={[styles.panel, { width: panelWidth, top: insets.top + 14, bottom: insets.bottom + 14, right: insets.right + 18 }, slide]}>
         <ScrollView contentContainerStyle={styles.panelBody} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {!credits && saves.some((s) => s) && (
@@ -208,6 +212,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
           {!credits && <SoundRow onCredits={() => setCredits(true)} />}
         </ScrollView>
       </Animated.View>
+      </PadLayer>
     </View>
   );
 }
@@ -314,7 +319,7 @@ function BigButton({ label, onPress }: { label: string; onPress: () => void }) {
     onPress();
   };
   return (
-    <Pressable onPress={press} accessibilityRole="button" style={({ pressed }) => [styles.big, pressed && styles.bigDown]}>
+    <Pressable first back={label === 'Back'} onPress={press} accessibilityRole="button" style={({ pressed }) => [styles.big, pressed && styles.bigDown]}>
       <Text style={styles.bigLabel}>{label}</Text>
     </Pressable>
   );

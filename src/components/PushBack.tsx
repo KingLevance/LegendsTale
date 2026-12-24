@@ -7,9 +7,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { playSfx } from '../audio/sound';
 import { tick } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
+import { usePadKind } from '../pad/usePad';
 
 export function PushBack({ k, them, icon, onPush }: { k: number; them: string; icon: string; onPush: () => void }) {
   const { right, bottom } = useSafeAreaInsets();
+  const pad = usePadKind();
   const [beat] = useState(() => new Animated.Value(0));
   const [hit] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -38,7 +40,7 @@ export function PushBack({ k, them, icon, onPush }: { k: number; them: string; i
       accessibilityLabel={`Tap fast to push back. ${Math.round(k * 100)}%`}
       onAccessibilityTap={push}>
       <View pointerEvents="none" style={styles.low}>
-        <Text style={styles.title}>TAP ANYWHERE, FAST!</Text>
+        <Text style={styles.title}>{pad ? `PRESS ${pad === 'ps' ? '✕' : 'A'}, FAST!` : 'TAP ANYWHERE, FAST!'}</Text>
         <View style={styles.row}>
           <Text style={[styles.end, { color: '#ffe27a', textAlign: 'right' }]}>YOU</Text>
           <View style={[styles.bar, losing && { borderColor: '#ff7a6a' }]}>
@@ -53,7 +55,7 @@ export function PushBack({ k, them, icon, onPush }: { k: number; them: string; i
           <Animated.View style={[styles.ripple, { opacity: beat.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }), transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) }] }]} />
           <Animated.View style={[styles.button, { transform: [{ scale: Animated.add(beat.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.07, 1] }), hit.interpolate({ inputRange: [0, 1], outputRange: [0, -0.16] })) }] }]}>
             <Icon name={icon} size={72} />
-            <Text style={styles.tap}>TAP!</Text>
+            <Text style={styles.tap}>{pad ? (pad === 'ps' ? '✕' : 'A') : 'TAP!'}</Text>
           </Animated.View>
       </View>
     </View>
