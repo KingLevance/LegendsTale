@@ -124,6 +124,7 @@ src/world/              The real-time 3D world
   cutscene.ts           Shows a cutaway: its camera, darkness, flash, speed lines and props
   fxkit.ts / fxAtlas.ts Textured effect cards: the effects atlas and flipbooks (hit sparks, explosions)
   sigil.ts              Magic circles, rings, crescents and stars drawn by the shader, so they're sharp at any size
+  billow.ts             Finer grain for smoke, flame and blasts, added by the shader when their pictures are blown up
   places.ts             The eight battlefields, piece by piece
   scenery.ts, terrain.ts, backdrop.ts, life.ts   What stands there, the ground and grass, the horizon, what lives there
   nav.ts, command.ts    How soldiers find their way, and the orders each side's commander gives

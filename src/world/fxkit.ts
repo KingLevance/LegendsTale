@@ -4,8 +4,10 @@
    upright facing a heading, or stands on its base turned to the camera. Added as light (or, for smoke, laid over), so
    a burst of them reads as one great flare. A pool of cards, reused, and drawn all together: every card showing the
    same sheet goes to the phone in one go, however many there are. What has hard edges (circles, rings, crescents, stars,
-   lightning) isn't a picture at all but drawn by the shader, so it's sharp at any size: see sigil.ts. */
+   lightning) isn't a picture at all but drawn by the shader, so it's sharp at any size: see sigil.ts. Smoke, flame and
+   blasts are pictures, given finer billows by the shader when they're blown up: see billow.ts. */
 import * as THREE from 'three';
+import { BILLOW, feelOf, grain } from './billow';
 import { FX_ATLAS_JPEG, FX_BOOM, FX_HIT, FX_TILE } from './fxAtlas';
 import { FX2_ATLAS_JPEG, FX2_COLS, FX2_ROWS, FX2_TILE, FX_BLAST, FX_FIRE } from './fxAtlas2';
 import { FX3_ATLAS_JPEG, FX3_TILE } from './fxAtlas3';
@@ -70,7 +72,7 @@ const sheet = (s: Sheet) => texture(s, JPEG[s]);
 
 /** Decode every effect picture now (while a fight loads) rather than in the middle of the first spell. */
 export function warmFx(): THREE.Texture[] {
-  return SHEETS.map(sheet);
+  return [...SHEETS.map(sheet), grain()];
 }
 
 /** The thrown slash's picture, for the look that draws it with a shader of its own (see slash.ts). */
@@ -92,6 +94,18 @@ function rectOf(tile: FxTile | undefined, b: Flipbook | undefined, frame: number
   const i = FX_TILE[t as keyof typeof FX_TILE];
   return out.set((i % 4) / 4, Math.floor(i / 4) / 4, 0.25, 0.25);
 }
+
+/** The rest of what a picture's drawn with (see billow.ts): the corner of the frame after this one into `next`, and what it
+    is, how long in, a number of its own and how far on toward that frame into `how`. */
+function howOf(tile: FxTile | undefined, b: Flipbook | undefined, frame: number, t: number, own: number, next: THREE.Vector4, how: THREE.Vector4) {
+  // (A flame burns round and round; the rest end on their last.)
+  rectOf(tile, b, b === 'fire' ? (Math.floor(frame) + 1) % BOOKS.fire.frames : frame + 1, next);
+  how.set(feelOf(b ?? tile ?? ''), t, own, b ? Math.max(0, frame) % 1 : 0);
+}
+const sizeOf = (s: Sheet) => {
+  const { width, height } = sheet(s).image as { width: number; height: number };
+  return new THREE.Vector2(width, height);
+};
 
 const VERT = `
 varying vec2 vUv;
@@ -130,17 +144,20 @@ void main() {
 // Grey on black: the grey is how much light (or smoke) there is. Bright parts burn toward white.
 const FRAG = `
 uniform sampler2D map;
+uniform vec2 uSheet;
 uniform vec4 uRect;
+uniform vec4 uNext;
+uniform vec4 uHow;
 uniform vec3 uColor;
 uniform float uAlpha;
 uniform float uHot;
 uniform float uBody;
 uniform float uSmoke;
 varying vec2 vUv;
+${BILLOW}
 ${LIT}
 void main() {
-  vec2 uv = vec2(uRect.x + vUv.x * uRect.z, uRect.y + (1.0 - vUv.y) * uRect.w);
-  float c = texture2D(map, uv).r;
+  float c = billow(map, uSheet, uRect, uNext.xy, uHow, vUv);
   vec3 col = mix(uColor, vec3(1.0), clamp(pow(c, 3.0) * uHot, 0.0, 1.0));
   float a = c * uAlpha;
   if (uSmoke > 0.5) gl_FragColor = vec4(uColor * (0.55 + 0.45 * c), a);
@@ -151,6 +168,10 @@ const MANY_VERT = `
 attribute vec4 aRect;
 attribute vec4 aColor;
 attribute vec2 aHot;
+attribute vec4 aHow;
+attribute vec2 aNext;
+varying vec4 vHow;
+varying vec2 vNext;
 varying vec2 vUv;
 varying vec4 vRect;
 varying vec4 vColor;
@@ -160,19 +181,24 @@ void main() {
   vRect = aRect;
   vColor = aColor;
   vHot = aHot;
+  vHow = aHow;
+  vNext = aNext;
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
 }`;
 const MANY_FRAG = `
 uniform sampler2D map;
+uniform vec2 uSheet;
 uniform float uSmoke;
+varying vec4 vHow;
+varying vec2 vNext;
 varying vec2 vUv;
 varying vec4 vRect;
 varying vec4 vColor;
 varying vec2 vHot;
+${BILLOW}
 ${LIT}
 void main() {
-  vec2 uv = vec2(vRect.x + vUv.x * vRect.z, vRect.y + (1.0 - vUv.y) * vRect.w);
-  float c = texture2D(map, uv).r;
+  float c = billow(map, uSheet, vRect, vNext, vHow, vUv);
   vec3 col = mix(vColor.rgb, vec3(1.0), clamp(pow(c, 3.0) * vHot.x, 0.0, 1.0));
   float a = c * vColor.a;
   if (uSmoke > 0.5) gl_FragColor = vec4(vColor.rgb * (0.55 + 0.45 * c), a);
@@ -250,6 +276,8 @@ interface Batch {
   rect: THREE.InstancedBufferAttribute;
   color: THREE.InstancedBufferAttribute;
   hot: THREE.InstancedBufferAttribute;
+  how: THREE.InstancedBufferAttribute;
+  next: THREE.InstancedBufferAttribute;
   n: number;
 }
 
@@ -266,11 +294,15 @@ function batch(s: Source, smoke: boolean): Batch {
   const rect = attr(4);
   const color = attr(4);
   const hot = attr(2);
+  const how = attr(4);
+  const next = attr(2);
   geo.setAttribute('aRect', rect);
   geo.setAttribute('aColor', color);
   geo.setAttribute('aHot', hot);
+  geo.setAttribute('aHow', how);
+  geo.setAttribute('aNext', next);
   const mat = new THREE.ShaderMaterial({
-    uniforms: s === 'drawn' ? {} : { map: { value: sheet(s) }, uSmoke: { value: smoke ? 1 : 0 } },
+    uniforms: s === 'drawn' ? {} : { map: { value: sheet(s) }, uSheet: { value: sizeOf(s) }, uGrain: { value: grain() }, uSmoke: { value: smoke ? 1 : 0 } },
     vertexShader: MANY_VERT,
     fragmentShader: s === 'drawn' ? MANY_DRAWN_FRAG : MANY_FRAG,
     transparent: true,
@@ -285,7 +317,7 @@ function batch(s: Source, smoke: boolean): Batch {
   mesh.renderOrder = smoke ? 3 : 5;
   mesh.count = 0;
   mesh.visible = false;
-  return { mesh, rect, color, hot, n: 0 };
+  return { mesh, rect, color, hot, how, next, n: 0 };
 }
 
 export class FxCards {
@@ -296,6 +328,8 @@ export class FxCards {
   private live = 0;
   private batches = new Map<string, Batch>();
   private rect = new THREE.Vector4();
+  private nextRect = new THREE.Vector4();
+  private how = new THREE.Vector4();
   private m = new THREE.Matrix4();
   private pos = new THREE.Vector3();
   private scale = new THREE.Vector3();
@@ -379,7 +413,13 @@ export class FxCards {
       const frame = c.book ? (c.loop ? ((c.phase ?? 0) + t * c.loop) % BOOKS[c.book].frames : k * BOOKS[c.book].frames) : 0;
       // (Drawn: what, how long it's been there, a style of its own, and its shape.)
       if (b === this.batches.get('drawn:0')) this.rect.set(DRAWN[c.tile as keyof typeof DRAWN], t, c.tile === 'column' ? Math.abs(c.x * 3.1 + c.z * 1.7) % 40 : 0, h / w);
-      else rectOf(c.tile, c.book, frame, this.rect);
+      else {
+        rectOf(c.tile, c.book, frame, this.rect);
+        howOf(c.tile, c.book, frame, t, (i * 0.618) % 1, this.nextRect, this.how);
+        this.how.toArray(b.how.array, n * 4);
+        b.next.array[n * 2] = this.nextRect.x;
+        b.next.array[n * 2 + 1] = this.nextRect.y;
+      }
       this.rect.toArray(b.rect.array, n * 4);
       this.col.set(c.color);
       const ca = b.color.array;
@@ -401,6 +441,8 @@ export class FxCards {
         [b.rect, 4],
         [b.color, 4],
         [b.hot, 2],
+        [b.how, 4],
+        [b.next, 2],
       ] as const) {
         a.clearUpdateRanges();
         a.addUpdateRange(0, b.n * size);
@@ -435,6 +477,8 @@ export class CardSprite {
   /** The one with no picture, made if it's ever shown something that's drawn. */
   private pen: THREE.ShaderMaterial | null = null;
   private rect = new THREE.Vector4();
+  private static made = 0;
+  private own = (CardSprite.made++ * 0.618) % 1;
   private static q = new THREE.Quaternion();
   private static spinQ = new THREE.Quaternion();
   private static zAxis = new THREE.Vector3(0, 0, 1);
@@ -448,7 +492,7 @@ export class CardSprite {
     drawn = false,
   ) {
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: sheet('atlas') }, uRect: { value: new THREE.Vector4() }, uColor: { value: new THREE.Color() }, uAlpha: { value: 0 }, uHot: { value: 0.6 }, uBody: { value: 0 }, uSmoke: { value: smoke ? 1 : 0 } },
+      uniforms: { map: { value: sheet('atlas') }, uSheet: { value: sizeOf('atlas') }, uGrain: { value: grain() }, uRect: { value: new THREE.Vector4() }, uNext: { value: new THREE.Vector4() }, uHow: { value: new THREE.Vector4() }, uColor: { value: new THREE.Color() }, uAlpha: { value: 0 }, uHot: { value: 0.6 }, uBody: { value: 0 }, uSmoke: { value: smoke ? 1 : 0 } },
       vertexShader: VERT,
       fragmentShader: FRAG,
       transparent: true,
@@ -501,7 +545,9 @@ export class CardSprite {
     u.uBody.value = o.body ?? bodyOf(o.book);
     if (pen) (u.uDraw.value as THREE.Vector4).set(DRAWN[tile as keyof typeof DRAWN], o.t ?? 0, o.style ?? 0, (o.tall ?? 1) / (o.stretch ?? 1));
     else {
-      u.map.value = sheet(sheetOf(tile, o.book));
+      const { width, height } = (u.map.value = sheet(sheetOf(tile, o.book))).image as { width: number; height: number };
+      (u.uSheet.value as THREE.Vector2).set(width, height);
+      howOf(tile, o.book, o.frame ?? 0, o.t ?? (performance.now() * 0.001) % 500, this.own, u.uNext.value as THREE.Vector4, u.uHow.value as THREE.Vector4);
       (u.uRect.value as THREE.Vector4).copy(rectOf(tile, o.book, o.frame ?? 0, this.rect));
     }
     m.position.set(x, y, z);
