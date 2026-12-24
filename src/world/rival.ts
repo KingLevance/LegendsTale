@@ -9,6 +9,7 @@
 
    The sim runs it (`stepRival`) and the screen shows what `rivalView` says. */
 import { jobOf } from '../engine/after';
+import { BELL, HILL, TOMBS, TRUCE } from '../engine/records';
 import { AGAIN, FELL, GATE, KNEE, PRACTISED, RISING, SIEGE, STAYED, type Meeting, type RivalCall, type Said, type Voice } from '../engine/story';
 import { reading, SPEAKER } from './exam';
 import { ARRIVE, type RookMove } from './rook';
@@ -111,7 +112,7 @@ export function warnRival(r: Rival, move: RookMove) {
   r.hintLeft = 3;
 }
 /** (The siege has a script of its own: see siege.ts.) */
-const meeting = (call: RivalCall): Pick<Meeting, 'hello' | 'yield' | 'waves'> => (call.job ? jobOf(call.job, call.contract)! : call.contract === GATE ? { hello: SIEGE.hello as string[] } : RISING[call.contract]);
+const meeting = (call: RivalCall): Pick<Meeting, 'hello' | 'yield' | 'waves'> => (call.job ? jobOf(call.job, call.contract)! : call.contract === GATE ? { hello: SIEGE.hello as string[] } : call.contract === BELL ? { hello: TRUCE.hello as string[] } : call.contract === TOMBS ? { hello: HILL[call.road ?? 'overthrow'].hello as string[] } : RISING[call.contract]);
 function to(r: Rival, stage: Rival['stage']) {
   r.stage = stage;
   r.t = 0;
@@ -132,7 +133,7 @@ export function stepRival(r: Rival, sim: Sim, dt: number, kit: RivalKit) {
     [r.voice, r.line] = typeof next === 'string' ? ['rook', next] : next;
     r.lineLeft = reading(r.line);
   }
-  if (call.path) return; // (the Sundering has a script of its own: see sunder.ts)
+  if (call.path || call.staged) return; // (the Sundering has a script of its own: see sunder.ts; and so do the nights between: night.ts)
   if (call.side === 'ally') {
     beside(r, sim, dt, kit, here);
     return;

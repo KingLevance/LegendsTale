@@ -16,8 +16,9 @@ import { MAGIC } from '../engine/schools';
 import { type Adviser, AFTER_HER, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
 import { PERMISSION, selwynSays, TOWER, type TowerLine, WAR } from '../engine/tower';
 import { HOSTED, hostSays } from '../engine/lodge';
+import { BELL, EMBERS, FOUND, HAND, MATCHED, NIGHT_IDS, pagesFor, RECORDS, STONES } from '../engine/records';
 import { playSfx } from '../audio/sound';
-import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
+import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, comparing, GATE, gateReady, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
@@ -270,6 +271,9 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   );
 }
 
+/** What's not really a contract: who's with you, and what sort of a night it is. */
+const NIGHT_DETAIL = (id: string, hero: Hero) => (id === RECORDS ? 'With Perrin · no fighting' : id === BELL ? 'With Perrin · both armies' : id === EMBERS ? 'With Grandmaster Venn · nobody’s hired you for this one' : `${storyOf(hero).choice === 'overthrow' ? 'With Perrin' : 'On your own'} · nobody’s hired you for this one`);
+
 /** One contract on the board. */
 function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef; peace: boolean; onAccept: (c: ContractDef, other?: boolean) => void }) {
   const story = storyOf(hero);
@@ -277,13 +281,14 @@ function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef;
   const lock = contractLock(hero, c);
   const wins = hero.completed[c.id] ?? 0;
   const best = hero.grades?.[c.id];
+  const night = NIGHT_IDS.includes(c.id);
   const who = c.enemy ? `${NATIONS[c.employer].name} vs ${NATIONS[c.enemy].name}` : `For the ${NATIONS[c.employer].name}`;
   return (
     <Row
       active={c.id === storyGoal(hero)?.contract}
-      icon={c.hunt ? 'hunt' : c.id === LANTERN_ID ? 'lantern' : c.kind === 'front' ? 'front' : 'raid'}
+      icon={c.hunt && !night ? 'hunt' : c.id === LANTERN_ID || c.id === RECORDS ? 'lantern' : c.kind === 'front' ? 'front' : 'raid'}
       name={`${c.name}  ${'★'.repeat(c.tier)}`}
-      detail={c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${c.hunt ? 'Hunt, on your own' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
+      detail={night ? NIGHT_DETAIL(c.id, hero) : c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${c.hunt ? 'Hunt, on your own' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
       description={picked && c.id === picked.id ? picked.means : c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
     >
       {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}
@@ -387,13 +392,15 @@ export function NotebookPanel({ hero, dispatch, onAccept, onClose }: { hero: Her
 }
 
 function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onClose: () => void }) {
-  const { clues, revealed, rubbing, choice, invited, heard, caused, settled, founder, rime, pick, helped, summoned, ending } = storyOf(hero);
+  const { clues, revealed, rubbing, choice, invited, heard, caused, settled, founder, rime, pick, helped, summoned, ending, letters, matched, searched, saved, stones, tombed } = storyOf(hero);
   const done = helped && jobOf(choice, pick)?.done;
-  const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(choice === 'uphold' ? (heard ? [PERMISSION, NOTES.chair] : invited ? [CHOICE.uphold.given] : []) : heard ? [CHOICE[choice!].given] : [])];
+  const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(tombed ? [FOUND.tombed] : []), ...(stones && choice ? [STONES[choice].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(saved && choice === 'overthrow' ? [FOUND.saved] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(choice === 'uphold' ? (heard ? [PERMISSION, NOTES.chair] : invited ? [CHOICE.uphold.given] : []) : heard ? [CHOICE[choice!].given] : [])];
   const left = CLUES.filter((id) => !clues.includes(id));
+  // (As much of it as you've worked out so far.)
+  const first: Clue[] = [...(searched ? [NOTES.eskerfell, NOTES.courts, NOTES.sundering] : []), ...(matched ? [MATCHED] : []), ...(letters ? [FOUND.letters] : [])];
   return (
-    <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} tabs={tabs} page="clues" onClose={onClose}>
-      {(revealed ? [...since, ...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, NOTES.eskerfell, NOTES.courts, NOTES.sundering, REVEAL] : []).map((n) => (
+    <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : letters ? 'Somebody wrote all of it, and you’re getting close.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} tabs={tabs} page="clues" onClose={onClose}>
+      {(revealed ? [...since, ...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, REVEAL, ...first] : first).map((n) => (
         <View key={n.title} style={styles.note}>
           <Text style={styles.noteTitle}>{n.title}</Text>
           <Text style={styles.noteText}>{n.text}</Text>
@@ -421,12 +428,49 @@ function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onC
 
 /** Perrin, by the fountain. */
 export function RookPanel({ hero, dispatch, onDone }: { hero: Hero; dispatch: (a: Action) => void; onDone: () => void }) {
-  const [lines, setLines] = useState(() => plazaTalk(hero));
+  const [lines, setLines] = useState<Said[]>(() => plazaTalk(hero));
   const [i, setI] = useState(0);
   // (What you're about to say, till you've said you mean it.)
   const [path, setPath] = useState<Path | null>(null);
   const [asked, setAsked] = useState(false);
   const last = i >= lines.length - 1;
+  const [who, line] = typeof lines[i] === 'string' ? (['rook', lines[i]] as const) : (lines[i] as [Voice, string]);
+  const [wrong, setWrong] = useState<string[]>([]);
+  if (asked && comparing(hero))
+    return (
+      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
+        <View style={[styles.slip, { maxWidth: 600, gap: 7 }]}>
+          <Text style={styles.title}>{HAND.ask}</Text>
+          <Text style={[styles.choiceMeans, { textAlign: 'center' }]}>{HAND.look}</Text>
+          {wrong.length > 0 && <Text style={[styles.choiceMeans, { textAlign: 'center', color: SPEAKER.rook.color }]}>{HAND.with.find((s) => s.id === wrong[wrong.length - 1])!.no}</Text>}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, justifyContent: 'center' }}>
+            {HAND.with.map((s) => {
+              const out = wrong.includes(s.id);
+              return (
+                <Pressable
+                  key={s.id}
+                  disabled={out}
+                  onPress={() => {
+                    if (s.no) return setWrong([...wrong, s.id]);
+                    setLines(HAND.after);
+                    setI(0);
+                    setAsked(false);
+                    dispatch({ type: 'match' });
+                  }}
+                  style={[styles.choice, { width: '48%', paddingVertical: 8, opacity: out ? 0.4 : 1 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${s.name}. ${s.means}`}
+                >
+                  <Text style={styles.choiceName}>{s.name}</Text>
+                  <Text style={styles.choiceMeans}>{s.means}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </View>
+    );
+  const ask = choosing(hero) || comparing(hero);
   if (asked && choosing(hero))
     return (
       <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
@@ -464,24 +508,26 @@ export function RookPanel({ hero, dispatch, onDone }: { hero: Hero; dispatch: (a
       </View>
     );
   return (
-    <Pressable onPress={() => (!last ? setI(i + 1) : choosing(hero) ? setAsked(true) : onDone())} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`Perrin Rook: ${lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+    <Pressable onPress={() => (!last ? setI(i + 1) : ask ? setAsked(true) : onDone())} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`${SPEAKER[who].name}: ${line} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.talk}>
-        <Text style={styles.talkWho}>Perrin Rook</Text>
-        <Text style={styles.talkText}>{lines[i]}</Text>
-        <Text style={styles.talkMore}>{!last ? 'Tap to go on' : choosing(hero) ? 'Tap to answer' : 'Tap to go'}</Text>
+        <Text style={[styles.talkWho, who !== 'rook' && { color: SPEAKER[who].color }]}>{SPEAKER[who].name}</Text>
+        <Text style={styles.talkText}>{line}</Text>
+        <Text style={styles.talkMore}>{!last ? 'Tap to go on' : comparing(hero) ? 'Tap to compare them' : ask ? 'Tap to answer' : 'Tap to go'}</Text>
       </View>
     </Pressable>
   );
 }
 
-/** What was in the courier's bag, a page at a time, with Perrin reading over your shoulder. The world stands still for it. */
-export function PapersPanel({ hero, onDone }: { hero: Hero; onDone: () => void }) {
-  const [pages] = useState(() => papers(hero));
+/** What's been found (the courier's bag, or a page out of the Record House), a page at a time, with whoever's there reading
+    over your shoulder. The world stands still for it. */
+export function PapersPanel({ which, hero, onDone }: { which: string; hero: Hero; onDone: () => void }) {
+  const [pages] = useState(() => pagesFor(which, hero));
   const [i, setI] = useState(0);
   const last = i >= pages.length - 1;
   const page = pages[i];
+  const by = SPEAKER[page.by ?? 'rook'];
   return (
-    <Pressable onPress={() => (last ? onDone() : setI(i + 1))} style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'rgba(8,6,24,0.78)' }]} accessibilityRole="button" accessibilityLabel={`${page.title}. ${page.body.join(' ')} ${page.sign}. Perrin Rook: ${page.rook} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+    <Pressable onPress={() => (last ? onDone() : setI(i + 1))} style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'rgba(8,6,24,0.78)' }]} accessibilityRole="button" accessibilityLabel={`${page.title}. ${page.body.join(' ')} ${page.sign}. ${by.name}: ${page.rook} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
       <View style={[styles.slip, styles.license, styles.paper]}>
         <Text style={[styles.licenseOver, { letterSpacing: 1.4, textAlign: 'center' }]}>{page.over}</Text>
         <Text style={[styles.licenseTitle, styles.paperTitle]}>{page.title}</Text>
@@ -494,10 +540,10 @@ export function PapersPanel({ hero, onDone }: { hero: Hero; onDone: () => void }
         <Text style={styles.licenseSign}>{page.sign}</Text>
       </View>
       <View style={[styles.talk, { paddingVertical: 9 }]}>
-        <Text style={styles.talkWho}>Perrin Rook</Text>
+        <Text style={[styles.talkWho, page.by && { color: by.color }]}>{by.name}</Text>
         <Text style={[styles.talkText, { fontSize: 14.5, lineHeight: 19 }]}>{page.rook}</Text>
         <Text style={styles.talkMore}>
-          {last ? 'Tap to look up' : 'Tap to turn it over'} · {i + 1} of {pages.length}
+          {last ? 'Tap to look up' : 'Tap to read the next one'}{pages.length > 1 ? ` · ${i + 1} of ${pages.length}` : ''}
         </Text>
       </View>
     </Pressable>
@@ -858,11 +904,12 @@ export function AfterPanel({ hero, ending, onDone }: { hero: Hero; ending: Endin
 export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; payout: Payout; onDone: () => void; onAfter: () => void }) {
   const story = storyOf(hero);
   const c = CONTRACT_BY_ID[payout.contract];
-  const told = payout.settled ? CHOICE[payout.settled].settled : payout.caused ? CAUSED[payout.caused] : payout.followed ? HEIR.uphold.note : payout.helped ? (jobOf(story.choice, payout.helped)?.done ?? null) : payout.ended ? ENDING[payout.ended].told : null;
+  const told = payout.settled ? CHOICE[payout.settled].settled : payout.caused ? CAUSED[payout.caused] : payout.followed ? HEIR.uphold.note : payout.helped ? (jobOf(story.choice, payout.helped)?.done ?? null) : payout.ended ? ENDING[payout.ended].told : payout.found ? FOUND[payout.found] : null;
+  const calm = !!payout.followed || payout.found === 'searched';
   return (
     <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.slip}>
-        <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.followed ? 'ESKERFELL' : payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
+        <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.followed ? 'ESKERFELL' : calm ? 'NOBODY SAW YOU' : payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
         <Text style={styles.muted}>{c?.name}</Text>
         <View style={payout.clue || payout.revealed || payout.quests || told ? styles.beside : styles.stack}>
           <View style={styles.stack}>
@@ -872,7 +919,7 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
                 <Text style={{ color: colors.gold }}>+{payout.gold} gold</Text> · +{payout.renown} renown · +{payout.xp} XP
               </Text>
               <Text style={styles.muted}>
-                {payout.followed ? 'Nobody fought anybody' : `${payout.kills} ${payout.kills === 1 ? 'foe' : 'foes'} felled`}{payout.victory ? '' : ' · a quarter fee for showing up'}
+                {calm ? 'Nobody fought anybody' : `${payout.kills} ${payout.kills === 1 ? 'foe' : 'foes'} felled`}{payout.victory ? '' : ' · a quarter fee for showing up'}
               </Text>
               {payout.tithe ? (
                 <Text style={styles.muted}>

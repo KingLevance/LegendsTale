@@ -5,9 +5,14 @@ import { rolledFar, ROLL_FAR, ROLL_TIME } from './roll';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, NATIONS, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { BattleStats } from '../engine/game';
 import { isKing, KING } from '../engine/after';
+import { BELL, EMBERS, NIGHT_IDS, RECORDS } from '../engine/records';
 import { GATE, isCause, LANTERN_ID, POSTS, type RivalCall } from '../engine/story';
 import type { View } from '../engine/tower';
+import { makeEmbers } from './embers';
+import { type Night, type NightKit, stepNight } from './night';
+import { makeSearch } from './search';
 import { behind, makeStalk, stepStalk, type Stalk, type StalkKit } from './stalk';
+import { makeTombs } from './tombs';
 import { makeCause, stepCause, type Cause, type CauseKit } from './cause';
 import { floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
@@ -391,7 +396,10 @@ export interface Unit {
   going?: { x: number; z: number; near: number };
   torch?: boolean;
   /** Somebody in particular, who isn't dressed as the rest are. */
-  look?: 'rime' | 'friend' | 'faded' | 'kid' | 'husk' | 'blank';
+  look?: 'rime' | 'friend' | 'faded' | 'kid' | 'husk' | 'blank' | 'venn';
+  /** Only a statue, so far (see tombs.ts); and made of stone, up and about or not. */
+  statue?: boolean;
+  stone?: boolean;
   /** ...and which of them (nobody in particular: whichever comes next). */
   who?: number;
   /** One of theirs on your puppet strings: seconds left of it (its `team` is yours meanwhile), and what it's hurt by when
@@ -616,6 +624,8 @@ export interface Battle {
   cause?: Cause;
   /** Speaker Rime, somewhere up ahead of you (see stalk.ts). */
   stalk?: Stalk;
+  /** One of the nights between the big battles (see night.ts). */
+  night?: Night;
   /** What this contract's out to put down, if it's one of its own (see hunt.ts). */
   hunt?: Hunt;
   /** A scroll one of their champions is carrying: the spell on it, and what's become of it. It falls when you fell one. */
@@ -1177,8 +1187,10 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     spawnWave(sim, battle);
   }
   if (call) battle.rival = makeRival(call);
-  if (call?.contract === GATE) battle.siege = makeSiege();
-  if (call?.path) (isKing(contractId) ? startKing : isCause(contractId) ? startCause : contractId === LANTERN_ID ? startStalk : startSunder)(sim, battle, stats, call);
+  if (call?.contract === GATE) battle.siege = makeSiege(1, arena.spawns[0]);
+  if (call?.contract === BELL) startTruce(sim, battle, stats);
+  if (call && NIGHT_IDS.includes(contractId) && contractId !== BELL) startNight(sim, battle, call);
+  else if (call?.path) (isKing(contractId) ? startKing : isCause(contractId) ? startCause : contractId === LANTERN_ID ? startStalk : startSunder)(sim, battle, stats, call);
   if (contract.hunt) {
     const [x, z] = contract.hunt.at;
     battle.hunt = makeHunt(contract, freeSpot(arena, x * GROW * (arena.place?.mirrored ? -1 : 1), z * GROW, 2));
@@ -1294,9 +1306,162 @@ function standRound(sim: Sim, u: Unit, dt: number) {
   u.y = sim.arena.heightAt(u.x, u.z);
 }
 
+/** So many of the Concord's own, about a spot, and after you. */
+function wardens(sim: Sim, x: number, z: number, n: number, r: number, hard: number): Unit[] {
+  const men: Unit[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const kind: UnitKind = i % 5 === 4 ? 'brute' : i % 3 === 1 ? 'mage' : 'soldier';
+    const u = spawnUnit(sim, 1, kind, x + Math.sin(a) * r, z + Math.cos(a) * r, hard);
+    Object.assign(u, { def: { ...u.def, name: kind === 'mage' ? 'Concord Mage' : 'Concord Warden' }, warden: true, target: 'player', lane: 0 });
+    men.push(u);
+  }
+  return men;
+}
+/** ...and off they go, whoever's left. */
+function sendOff(sim: Sim, from: { x: number; z: number }) {
+  for (const u of sim.units) {
+    if (!u.warden || u.team !== 1 || u.state === 'dead') continue;
+    const d = Math.hypot(u.x - from.x, u.z - from.z) || 1;
+    Object.assign(u, { team: 0, side: 1, target: null, state: 'move', going: { x: u.x + ((u.x - from.x) / d) * 50, z: u.z + ((u.z - from.z) / d) * 50, near: 1 } });
+    if (sim.lock === u.uid) sim.lock = null;
+  }
+}
+
+/** The second day at Drakmoor Gate: the two armies stood facing each other over the field, nobody fighting, and somebody in
+    front of each to speak for it. */
+function startTruce(sim: Sim, b: Battle, stats: BattleStats) {
+  const { arena } = sim;
+  const p = sim.player;
+  const s = (b.siege = makeSiege(2, arena.spawns[0]));
+  Object.assign(p, { x: 0, z: 14 });
+  Object.assign(s, siegeKit(sim, b, stats).open());
+  b.contract = { ...b.contract, kind: 'raid' };
+  b.orders = undefined;
+  b.feed = [];
+  sim.engines = [];
+  p.lives = SECOND_WINDS;
+  const n: [number, number] = [0, 0];
+  const place = (u: Unit, x: number, z: number) => {
+    const at = freeSpot(arena, x, z, 0.5 * u.def.scale);
+    Object.assign(u, { ...at, y: arena.heightAt(at.x, at.z), post: at, side: u.side ?? u.team, team: 0, perch: undefined, target: null, yaw: Math.atan2(s.x - at.x, s.z - at.z) });
+  };
+  for (const u of sim.units) {
+    // (In an arc behind whoever's speaking for them: yours at your end, and Drakmoor's in front of its gate.)
+    const side = u.team;
+    let i = n[side]++;
+    let row = 0;
+    const WIDE = 1.15;
+    const seats = (k: number) => Math.floor((2 * WIDE * (RING + 4 + k * 2.6)) / 2.5);
+    while (i >= seats(row)) i -= seats(row++);
+    const a = (side === 0 ? 0 : Math.PI) + ((i + (row % 2) / 2) / seats(row) - 0.5) * 2 * WIDE;
+    const R = RING + 4 + row * 2.6;
+    place(u, s.x + Math.sin(a) * R, s.z + Math.cos(a) * R);
+  }
+  // Those who can't walk yet, and somebody seeing to each.
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.5;
+    for (const lying of [true, false]) {
+      const u = spawnUnit(sim, i % 2 ? 1 : 0, i % 3 ? 'soldier' : 'archer', s.x + Math.sin(a) * 9, s.z + Math.cos(a) * 9, 1);
+      place(u, s.x + Math.sin(a + (lying ? 0 : 0.18)) * (lying ? 10 : 9.4), s.z + Math.cos(a + (lying ? 0 : 0.18)) * (lying ? 10 : 9.4));
+      if (lying) u.down = WOUNDED;
+    }
+  }
+  const speaker = (team: Team, name: string, z: number) => {
+    const u = spawnUnit(sim, team, 'brute', s.x, s.z + z, 1);
+    u.def = { ...u.def, name };
+    u.keeper = true;
+    place(u, s.x, s.z + z);
+    return u;
+  };
+  s.captain = speaker(0, SPEAKER.captain.name, 12.5);
+  s.marshal = speaker(1, SPEAKER.marshal.name, -12.5);
+}
+/** Not getting up today. */
+const WOUNDED = 1e6;
+
+/** One of the nights between (see night.ts): nobody there but whoever its script puts there. */
+function startNight(sim: Sim, b: Battle, call: RivalCall | null) {
+  const { arena } = sim;
+  const p = sim.player;
+  b.feed = [];
+  sim.units = [];
+  const spots = Object.fromEntries(Object.entries(arena.place!.spots!).map(([k, all]) => [k, all.map(([x, z]) => freeSpot(arena, x, z, 0.6))]));
+  if (b.contract.id === RECORDS) {
+    // (Nothing here's going to be knocked down tonight.)
+    for (const o of arena.obstacles) {
+      delete o.hp;
+      delete o.maxHp;
+      delete o.burns;
+    }
+    const guards = Object.keys(spots).filter((k) => /^r\d$/.test(k)).map((k) => {
+      const u = spawnUnit(sim, 0, 'soldier', spots[k][0].x, spots[k][0].z, 1);
+      Object.assign(u, { def: { ...u.def, name: 'Concord Warden', speed: 3.4 }, warden: true, torch: true });
+      return u;
+    });
+    b.night = makeSearch(spots, guards);
+  } else if (b.contract.id === EMBERS) {
+    const homes = arena.obstacles.filter((o) => !o.of && (o.model === 'house' || o.model === 'townhall')).sort((q, w) => w.z - q.z);
+    b.night = makeEmbers(spots, homes);
+  } else {
+    const statues = spots.guards.map((q, i) => {
+      const u = spawnUnit(sim, 0, i % 4 === 3 ? 'brute' : 'soldier', q.x, q.z, b.contract.difficulty * 1.15);
+      Object.assign(u, { def: { ...u.def, name: 'Stone Guard' }, warden: true, statue: true, stone: true, yaw: Math.atan2(-q.x, 0.001) });
+      return u;
+    });
+    b.night = makeTombs(call?.road ?? 'uphold', spots, statues);
+  }
+  const look = b.night.things[0];
+  Object.assign(p, freeSpot(arena, b.night.x, b.night.z, PLAYER_RADIUS));
+  p.y = arena.heightAt(p.x, p.z);
+  p.yaw = Math.atan2(look.x - p.x, look.z - p.z);
+}
+/** What they ask of the world. */
+function nightKit(sim: Sim, b: Battle, stats: BattleStats): NightKit {
+  const { arena } = sim;
+  return {
+    ...stalkKit(sim),
+    rook(x, z) {
+      const at = freeSpot(arena, x, z, 0.6);
+      const u = spawnRook(sim, 0, at.x, at.z, stats, stats.power * 50);
+      u.rook!.home = { x: u.x, z: u.z };
+      return u;
+    },
+    warden: (x, z, i) => {
+      const [u] = wardens(sim, x, z, 1, 0, b.contract.difficulty);
+      return i % 3 === 0 ? u : Object.assign(u, { hp: u.maxHp * 0.8 });
+    },
+    someone(name, look, x, z) {
+      const at = freeSpot(arena, x, z, 0.6);
+      const u = spawnUnit(sim, 0, 'mage', at.x, at.z, 1);
+      return Object.assign(u, { def: { ...u.def, name }, look, keeper: true, screen: undefined });
+    },
+    left: () => sim.units.reduce((n, u) => n + (u.team === 1 && u.state !== 'dead' ? 1 : 0), 0),
+    dismiss: () => sendOff(sim, sim.player),
+    burn(at) {
+      const o = at as Obstacle;
+      if (o.broken || o.fire) return;
+      o.burns = true;
+      o.hp ??= o.maxHp;
+      ignite(sim, o);
+      startAct(sim, 'cause.fire', 'fire', { x: o.x, y: arena.heightAt(o.x, o.z), z: o.z, pow: 0, rad: o.r, count: o.h });
+      sim.cues.push({ type: 'sound', id: 'cast_fire', x: o.x, z: o.z, reach: 90, vol: 1 });
+    },
+    keeper() {
+      b.wave = b.waves;
+      onTheirFeet(sim);
+      spawnWave(sim, b);
+    },
+    act: (id, x, z) => void startAct(sim, id, id.startsWith('cause') ? 'fire' : 'light', { x, y: arena.heightAt(x, z), z, pow: 0, rad: 1.2, count: 2 }),
+    sound: (id, x, z) => void sim.cues.push({ type: 'sound', id: id as 'page', x, z, reach: 60, vol: 0.9 }),
+    feed: (text) => feed(b, text),
+  };
+}
+
 /** What the siege asks of the world (see siege.ts). */
 function siegeKit(sim: Sim, b: Battle, stats: BattleStats): SiegeKit {
   const { arena } = sim;
+  const s0 = () => b.siege ?? sim.player;
   const p = sim.player;
   return {
     open() {
@@ -1341,9 +1506,13 @@ function siegeKit(sim: Sim, b: Battle, stats: BattleStats): SiegeKit {
       sim.projectiles = [];
       sim.pickups = sim.pickups.filter((k) => k.kind === 'scroll');
       sim.lock = null;
-      const men = sim.units.filter((u) => !u.rook && !u.sworn);
+      // (The wounded have been carried off.)
+      const men = sim.units.filter((u) => !u.rook && !u.sworn && u.down < WOUNDED / 2);
       sim.units = sim.units.filter((u) => u.rook || u.sworn);
       men.sort((q, w) => (q.uid * 7919) % 101 - ((w.uid * 7919) % 101));
+      // (Whoever speaks for each of them, in front.)
+      const first = men.filter((u) => u.keeper);
+      if (first.length) men.splice(0, men.length, ...first, ...men.filter((u) => !u.keeper));
       let n = 0;
       for (let row = 0; row < 3; row++) {
         const R = RING + 2.2 + row * 2.3;
@@ -1369,7 +1538,7 @@ function siegeKit(sim: Sim, b: Battle, stats: BattleStats): SiegeKit {
     },
     call(n) {
       // Some of each, from all the way round (and one in five a champion).
-      const men = sim.units.filter((u) => u.post && !u.warden && u.state !== 'dead' && u.down <= 0);
+      const men = sim.units.filter((u) => u.post && !u.warden && !u.keeper && u.state !== 'dead' && u.down <= 0);
       const by = (list: Unit[], m: number) => list.filter((_, i) => i % Math.max(1, Math.floor(list.length / m)) === 0).slice(0, m);
       const big = by(men.filter((u) => u.def.kind === 'brute'), Math.round(n / 5));
       const rest = by(men.filter((u) => u.def.kind !== 'brute'), n - big.length);
@@ -1389,6 +1558,9 @@ function siegeKit(sim: Sim, b: Battle, stats: BattleStats): SiegeKit {
     lock: (u) => setLock(sim, u.uid),
     put: (u, x, z) => putDown(sim, u, x, z),
     hurt: (share, by) => damagePlayer(sim, stats.maxHp * share + stats.ward, stats, by, by),
+    guards: (x, z, n) => void wardens(sim, x, z, n, 2.6, b.contract.difficulty),
+    dismiss: () => sendOff(sim, p),
+    bell: () => void sim.cues.push({ type: 'sound', id: 'bell', x: s0().x, z: s0().z - 20, reach: 200, vol: 1 }),
     topple(x, z, r) {
       let n = 0;
       for (const u of sim.units) {
@@ -1878,7 +2050,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   u.target = null;
   u.burn = 0;
   if (u.strung) unstring(u); // (it was theirs all along)
-  if (u.sworn || u.keeper || u.warden) return; // (it was never one of the army: nobody's reserves pay for it)
+  if (u.sworn || u.keeper || (u.warden && !sim.battle?.night)) return; // (it was never one of the army: nobody's reserves pay for it)
   const b = sim.battle;
   if (!b) return;
   if (b.contract.kind === 'front') b.tickets[u.team] = Math.max(0, b.tickets[u.team] - (fromPlayer && u.team === 1 ? HERO_KILL : 1));
@@ -2406,7 +2578,7 @@ function stepField(sim: Sim, stats: BattleStats, dt: number) {
     for (const o of sim.blaze.slice()) {
       o.fire = (o.fire ?? 0) - 0.5;
       const built = o.kind === 'building' || o.kind === 'keep';
-      if (!o.broken) damageObstacle(sim, o, (o.maxHp ?? 100) * (built ? 0.03 : 0.07), o.x + Math.sin(o.x), o.z + Math.cos(o.z), false);
+      if (!o.broken) damageObstacle(sim, o, (o.maxHp ?? 100) * (built ? (b.night ? 0.013 : 0.03) : 0.07), o.x + Math.sin(o.x), o.z + Math.cos(o.z), false);
       // (At Hollin, people have the sense to keep back.)
       if (!b.cause) for (const u of sim.units) if (u.state !== 'dead' && !u.perch && Math.abs(u.x - o.x) < o.r + 1.3 && Math.abs(u.z - o.z) < o.r + 1.3) damageUnit(sim, u, 5 * hard, false, 'fire', true);
       if (o.fire > 0 && sim.random() < 0.28) {
@@ -3988,7 +4160,7 @@ function hotSpot(sim: Sim): { x: number; z: number } {
     thick of it and drops you in. */
 export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
   // (You don't come out of the sky behind somebody you're trying not to be noticed by. You walked.)
-  if (sim.battle?.stalk) return;
+  if (sim.battle?.stalk || sim.battle?.night?.kind === 'records') return;
   const p = sim.player;
   p.travel = { kind: 'away', t: 0, amount: 0, x0: p.x, z0: p.z };
   const idle = makeInput();
@@ -3997,7 +4169,8 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
     if (t >= HEAD_START && Math.round(t * 30) % 15 === 0 && clash(sim) >= CLASH) break;
   }
   sim.effects = [];
-  const hot = sim.battle?.cause ?? hotSpot(sim);
+  const day2 = sim.battle?.siege?.day === 2 ? sim.battle.siege : undefined;
+  const hot = sim.battle?.cause ?? sim.battle?.night ?? day2 ?? hotSpot(sim);
   const at = freeSpot(sim.arena, hot.x, hot.z, PLAYER_RADIUS);
   const ground = sim.arena.heightAt(at.x, at.z);
   Object.assign(p, { x: at.x, z: at.z, y: ground + DROP_HEIGHT, vy: 0, onGround: false, yaw: Math.PI });
@@ -4294,7 +4467,7 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
     }
   };
   const weigh = (o: Unit) => {
-    if (o.team === u.team || o.state === 'dead' || o.post) return;
+    if (o.team === u.team || o.state === 'dead' || o.post || o.look === 'venn') return;
     // (Out of sight: no need for the sums.)
     const dx = o.x - u.x;
     const dz = o.z - u.z;
@@ -4829,6 +5002,7 @@ function fly(sim: Sim, u: Unit, dt: number): boolean {
 }
 
 function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<Unit | 'player', number>, tac: Tactics) {
+  if (u.statue) return;
   if (u.post && u.state !== 'dead') {
     standRound(sim, u, dt);
     return;
@@ -5590,7 +5764,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
     talkHunt(b.hunt, dt);
     // It's where it is: go there, and it comes out.
     const { who, lair } = b.hunt;
-    if (!who && !b.result && !p.travel && p.down <= 0 && Math.hypot(p.x - lair.x, p.z - lair.z) < LAIR_NEAR) {
+    if (!who && !b.night && !b.result && !p.travel && p.down <= 0 && Math.hypot(p.x - lair.x, p.z - lair.z) < LAIR_NEAR) {
       b.wave = b.waves;
       onTheirFeet(sim);
       spawnWave(sim, b);
@@ -5606,7 +5780,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
     // (The talking isn't held against you, nor her seals; and there's only the one of her to hit, where the grade looks for a
     // whole army.)
     const s = b.siege;
-    if (s.turned && s.stage !== 'waves') b.report.time -= counted * (s.stage === 'duel' && s.seal < 0 && !s.away ? 0.55 : 1);
+    if (s.day === 2) b.report.time -= counted * (s.stage === 'waves' ? 0.6 : s.stage === 'duel' && s.seal < 0 && !s.away ? 0.9 : 1);
   }
   if (b.sunder && !b.result) {
     const look = stepSunder(b.sunder, b.rival!, sim, dt, sunderKit(sim, b, stats, loadout));
@@ -5627,7 +5801,17 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
     if (look) events.push({ type: 'watch', ...look });
     if (b.cause.stage !== 'raid') b.report.time -= counted;
   }
-  if (b.stalk) {
+  const { night } = b;
+  if (night && !b.result) {
+    const look = stepNight(night, b.rival!, sim, dt, nightKit(sim, b, stats));
+    if (look) events.push({ type: 'watch', ...look });
+    // (Only while there's somebody to fight.)
+    if (!sim.units.some((u) => u.team === 1 && u.state !== 'dead')) b.report.time -= counted;
+  }
+  if (night) {
+    if (night.stage === 'done') b.result = 'victory';
+    else if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat';
+  } else if (b.stalk) {
     if (!b.result) {
       const look = stepStalk(b.stalk, b.rival!, sim, dt, stalkKit(sim));
       if (look) events.push({ type: 'watch', ...look });
@@ -5642,7 +5826,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
   } else if (b.sunder) {
     if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat';
     else if (b.sunder.stage === 'done') b.result = 'victory';
-  } else if (b.siege?.turned) {
+  } else if (b.siege?.turned || b.siege?.day === 2) {
     if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat';
     else if (b.siege.stage === 'done') b.result = 'victory';
   } else if (b.contract.kind === 'front') {
@@ -5685,13 +5869,13 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
     // (Rook, beaten, is let finish what they're saying.)
     if (b.rival?.stage === 'yield') return [];
     // (Nor is the siege won before you've seen what's in the courier's bag.)
-    if (b.siege) b.tickets[1] = Math.max(1, b.tickets[1]);
+    if (b.siege) b.tickets = [b.siege.stage === 'front' ? b.tickets[0] : Math.max(1, b.tickets[0]), Math.max(1, b.tickets[1])];
     // (Nor a front Perrin's on, before they've told you what they came to.)
     if (b.rival && owed(b.rival)) {
       if (b.tickets[1] <= 0) lastStand(b.rival, rivalKit(sim, b, stats));
       if (b.rival.last) b.tickets = [Math.max(1, b.tickets[0]), Math.max(1, b.tickets[1])];
     }
-    if (b.tickets[1] <= 0) b.result = 'victory';
+    if (b.tickets[1] <= 0 || b.siege?.stage === 'done') b.result = 'victory';
     else if (b.tickets[0] <= 0) b.result = 'defeat';
   } else {
     if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat'; // once the portal has you
@@ -5715,8 +5899,9 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
     }
   }
   if (!b.result) return events;
-  if (!b.stalk) feed(b, b.result === 'victory' ? 'Victory!' : 'Defeat.');
-  return [...events, { type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, ...(!b.stalk && { report: { ...b.report } }), rival: b.rival?.outcome, papers: b.siege?.read, ending: b.king?.ending ?? undefined, scroll: b.scroll && (b.scroll.is === 'read' || (b.scroll.is === 'lying' && b.result === 'victory')) ? b.scroll.id : undefined } }];
+  const calm = b.stalk || night?.kind === 'records';
+  if (!calm) feed(b, b.result === 'victory' ? 'Victory!' : 'Defeat.');
+  return [...events, { type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, ...(!calm && { report: { ...b.report } }), rival: b.rival?.outcome, papers: b.siege?.read, ending: b.king?.ending ?? undefined, scroll: b.scroll && (b.scroll.is === 'read' || (b.scroll.is === 'lying' && b.result === 'victory')) ? b.scroll.id : undefined } }];
 }
 
 export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
@@ -5726,7 +5911,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   if (sim.snow && !melt(sim.snow, dt)) sim.snow = undefined;
   // The courier's papers: nothing moves till you've read them.
   const reading = sim.battle?.siege;
-  if (reading?.stage === 'reading' && !reading.read) return [];
+  if ((reading?.stage === 'reading' && !reading.read) || sim.battle?.night?.page) return [];
   // (Nor till you've said what's to become of him.)
   if (sim.battle?.king?.stage === 'choose' && !sim.battle.king.ending) return [];
   // The last of the Sundering, or of the King: all there is to do is push.

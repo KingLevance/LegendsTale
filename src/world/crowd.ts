@@ -23,7 +23,7 @@ export function stockOf(sim: Sim, full: number): { key: string; kind: UnitKind; 
   // (Whoever comes later on in a fight, made now all the same: the exam's constructs, conjured a few at a time; the
   // Warlord at the bottom of a raid, or what's being hunted; and the raiders at Hollin.)
   const b = sim.battle;
-  const later: [UnitKind, number][] = b?.exam ? [['soldier', 5], ['archer', 1], ['brute', 1]] : b?.cause ? [['soldier', 5], [b.cause.path === 'uphold' ? 'archer' : 'mage', 2], ['brute', 1]] : b && (b.hunt || b.waves > 1) ? [['boss', 1]] : [];
+  const later: [UnitKind, number][] = b?.exam ? [['soldier', 5], ['archer', 1], ['brute', 1]] : b?.cause ? [['soldier', 5], [b.cause.path === 'uphold' ? 'archer' : 'mage', 2], ['brute', 1]] : b?.night?.kind === 'embers' ? [['soldier', 5], ['mage', 2], ['brute', 1]] : b && (b.hunt || b.waves > 1) ? [['boss', 1]] : [];
   for (const [kind, n] of later) count.set(`${kind}:1`, { kind, team: 1, scale: (kind === 'boss' && b?.contract.hunt?.scale) || UNITS[kind].scale, n });
   for (const u of sim.units) {
     if (u.rook || u.look) continue;

@@ -49,6 +49,7 @@ export function selwynSays(hero: Hero): string {
   if (!s.founder) return 'You did good work at the Sundering. I wrote it all down and left it on the chair, and this morning it was gone.';
   if (following(hero)) return 'Speaker Rime isn’t back yet. She goes up into the hills once a month, and she never says why.';
   if (!s.helped) return 'You’ve chosen your war. Now go and fight in it.';
+  if (s.stones && !s.tombed && !s.summoned) return 'Venn tells me you two are having lunch today. It must be a very long lunch.';
   if (!s.summoned) return 'There’s nothing on the chair for me today. But I think Venn’s got a letter for you.';
   return 'So you’ve been sent for. I’ve taken orders from that chair for years, and nobody’s ever sent for me.';
 }

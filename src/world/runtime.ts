@@ -2,6 +2,7 @@
    stats and loadout, and turns what happened into reducer actions or callbacks for the screen. */
 import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
 import { battleStats, BattleStats, rankOf, scrollFor } from '../engine/game';
+import { nightLabel } from './night';
 import { siegeLabel } from './siege';
 import { causeLabel } from './cause';
 import { stalkLabel } from './stalk';
@@ -29,7 +30,7 @@ import { hurryRival, rivalView, type RivalView } from './rival';
 import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
-import { huntLabel, huntView } from './hunt';
+import { huntLabel, huntTalk, huntView } from './hunt';
 import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
@@ -118,8 +119,9 @@ export interface HudSnapshot {
   exam: ExamView | null;
   /** Perrin Rook on a contract: what they're saying, and their health in a duel (see rival.ts). */
   rival: RivalView | null;
-  /** The siege, once it's turned: what to say over the fight; and whether the courier's papers are in your hands. */
-  siege: { label: string | null; reading: boolean } | null;
+  /** The siege, or any other fight with a script to it: what to say over it; and which papers are in your hands, if any
+      are (see `pagesFor` in engine/records.ts). */
+  siege: { label: string | null; reading: string | null } | null;
   /** The last of the Sundering: how far you've pushed it (0 to 1). */
   clash: number | null;
   /** What's coming up in Emeric's hand, or has (see blood.ts). */
@@ -506,8 +508,9 @@ export class WorldRuntime {
 
   /** The courier's papers have been read, and put away. */
   putAway() {
-    const s = this.sim.battle?.siege;
-    if (s) s.read = true;
+    const { siege, night } = this.sim.battle ?? {};
+    if (siege) siege.read = true;
+    if (night) night.page = null;
   }
 
   /** What's to become of him, or of the seat. */
@@ -693,20 +696,20 @@ export class WorldRuntime {
       used: this.sim.used ?? null,
       exam: b?.exam ? examView(b.exam) : null,
       scroll: b?.scroll?.is === 'read' && this.sim.time - b.scroll.at < 5 ? b.scroll.id : null,
-      rival: b?.rival && !b.result ? (b.king ? rivalView(b.rival, kingFights(b.king) ? b.king.who : null, b.king.mind ? 'husk' : 'king') : rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null)) : b?.hunt ? huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element]) : null,
-      siege: ((s) => (b?.king ? { label: kingLabel(b.king), reading: false } : b?.cause ? { label: causeLabel(b.cause), reading: false } : b?.stalk ? { label: stalkLabel(b.stalk), reading: false } : b?.hunt ? { label: huntLabel(b.hunt, foes()), reading: false } : s?.turned || (s && !b?.result) ? { label: siegeLabel(s, foes()), reading: s.stage === 'reading' && !s.read } : b?.sunder ? { label: sunderLabel(b.sunder, foes()), reading: false } : null))(b?.siege),
+      rival: b?.night && b.hunt?.who && !b.result ? huntTalk(b.rival!, huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element])!) : b?.rival && !b.result ? (b.king ? rivalView(b.rival, kingFights(b.king) ? b.king.who : null, b.king.mind ? 'husk' : 'king') : rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null)) : b?.hunt ? huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element]) : null,
+      siege: ((s) => (b?.night ? { label: nightLabel(b.night), reading: b.night.page } : b?.king ? { label: kingLabel(b.king), reading: null } : b?.cause ? { label: causeLabel(b.cause), reading: null } : b?.stalk ? { label: stalkLabel(b.stalk), reading: null } : b?.hunt ? { label: huntLabel(b.hunt, foes()), reading: null } : s?.turned || (s && !b?.result) ? { label: siegeLabel(s, foes()), reading: s.stage === 'reading' && !s.read ? 'gate' : null } : b?.sunder ? { label: sunderLabel(b.sunder, foes()), reading: null } : null))(b?.siege),
       clash: ((c) => (c && c.won === null ? Math.round(c.k * 50) / 50 : null))(b?.sunder?.clash ?? b?.king?.clash),
       // (It goes by slower and slower, till it stops.)
       lot: ((l) => (l ? { up: l.up, type: l.up ? l.type : passing(l.t / LOT) } : null))(b?.king?.lot),
       drawn: drawnNow(this.sim),
       scales: p.scales ? { lean: Math.round(lean(p.scales) * 40) / 40, left: Math.max(0, Math.ceil(WEIGHING - p.scales.t)) } : null,
-      dark: !!b?.stalk?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
+      dark: !!b?.stalk?.dark || !!b?.night?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
       guides: !b?.stalk && !b?.king,
       way: ((w) => (w && Math.hypot(w.x - p.x, w.z - p.z) > w.near + 0.75 ? w.say : null))(this.way()),
       musing: b?.king?.stage === 'mind',
-      sneaking: !!b?.stalk || b?.king?.stage === 'mind' || beaten,
+      sneaking: !!b?.stalk || b?.night?.kind === 'records' || b?.king?.stage === 'mind' || beaten,
       noDash: !!b && dashless(b),
-      unarmed: !!b?.stalk || (b?.king?.stage === 'mind' && !b.king.mind!.armed) || beaten,
+      unarmed: !!b?.stalk || b?.night?.kind === 'records' || (b?.king?.stage === 'mind' && !b.king.mind!.armed) || beaten,
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,
       cut: ((c) => (c ? { key: c.key, name: c.name, note: c.note, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),

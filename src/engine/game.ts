@@ -2,7 +2,8 @@
 import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, KINGS_SPELL, KINGS_SWORD, WHOLE } from './after';
 import { lessonFor, STARTERS } from './forms';
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
-import { CAUSE, CHOICE, choosing, climbing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
+import { BELL, EMBERS, FOUND, NIGHT_IDS, RECORDS } from './records';
+import { CAUSE, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
 import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, MAX_LEVEL, OPEN_CONTRACTS, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
@@ -135,6 +136,7 @@ export function contractLock(hero: Hero, c: ContractDef): string | null {
   // (Nobody goes till somebody's been warned.)
   if (letterFor(hero) && c.id === (s.caused ? s.pick : CAUSE.uphold)) return 'Warn Perrin first, from Lantern House';
   if (isCause(c.id)) return s.choice && s.heard && !s.caused && CAUSE[s.choice] === c.id ? null : 'Nobody’s told you about it yet';
+  if (NIGHT_IDS.includes(c.id)) return nightNow(hero) === c.id ? null : 'Nobody’s told you about it yet';
   if (c.id === LANTERN_ID) return following(hero) ? null : 'Nobody’s told you about it yet';
   if (isKing(c.id)) return s.summoned && (s.ending || KING[s.choice!] === c.id) ? null : 'Nobody’s told you about it yet';
   if (c.hunt) return huntOpen(hero, c.id) ? null : 'Nobody’s told you about it yet';
@@ -270,12 +272,18 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
 
 /** What a contract with Perrin Rook on it adds to the story. A clue takes a win, and hearing them out: for a foe, that's
     beating them. */
-function tell(hero: Hero, contract: string, victory: boolean, { rival, papers: read = false, ending }: Pick<ContractResult, 'rival' | 'papers' | 'ending'>): { hero: Hero; note: Pick<Payout, 'clue' | 'missed' | 'revealed' | 'caused' | 'followed' | 'settled' | 'helped' | 'ended'> } {
-  if (contract === GATE && rival && !hero.story?.revealed) {
-    if (!victory || !read) return { hero, note: { missed: true } };
-    return { hero: { ...hero, story: { ...storyOf(hero), revealed: true, last: contract } }, note: { revealed: true } };
-  }
+function tell(hero: Hero, contract: string, victory: boolean, { rival, papers: read = false, ending }: Pick<ContractResult, 'rival' | 'papers' | 'ending'>): { hero: Hero; note: Pick<Payout, 'clue' | 'missed' | 'revealed' | 'found' | 'caused' | 'followed' | 'settled' | 'helped' | 'ended'> } {
   const at = storyOf(hero);
+  if (contract === GATE && rival && !at.letters && !at.revealed) {
+    if (!victory || !read) return { hero, note: { missed: true } };
+    return { hero: { ...hero, story: { ...at, letters: true, last: contract } }, note: { found: 'letters' } };
+  }
+  if (NIGHT_IDS.includes(contract)) {
+    if (nightNow(hero) !== contract || !rival || !victory) return { hero, note: {} };
+    if (contract === BELL) return { hero: { ...hero, story: { ...at, revealed: true, last: contract } }, note: { revealed: true } };
+    const found = contract === RECORDS ? 'searched' : contract === EMBERS ? 'saved' : 'tombed';
+    return { hero: { ...hero, story: { ...at, [found]: true } }, note: { found } };
+  }
   if (at.choice && contract === CAUSE[at.choice] && !at.caused) return victory && rival ? { hero: { ...hero, story: { ...at, caused: true } }, note: { caused: at.choice } } : { hero, note: {} };
   if (at.choice && contract === SUNDERING && !at.settled) return victory && rival === 'beaten' ? { hero: { ...hero, gold: hero.gold + SETTLED_GOLD, story: { ...at, settled: true, beaten: at.beaten + 1 } }, note: { settled: at.choice } } : { hero, note: {} };
   if (contract === LANTERN_ID && following(hero)) return victory ? { hero: { ...hero, story: { ...at, rime: true } }, note: { followed: true } } : { hero, note: {} };
@@ -328,6 +336,8 @@ function step(state: GameState, action: Action): GameState {
       const has = { ...hero, story: { ...storyOf(hero), rubbing: true } };
       return withLog({ ...state, hero: id ? learn(has, id) : has }, `Mr. Sallow gave you a rubbing${id ? `, and a scroll: ${SPELLS[id].name}` : ''}.`);
     }
+    case 'match':
+      return comparing(hero) ? withLog({ ...state, hero: { ...hero, story: { ...storyOf(hero), matched: true } } }, 'The forged letters are in Grandmaster Venn’s handwriting.') : state;
     case 'choose':
       // (Once, and for good.)
       if (!choosing(hero)) return state;
@@ -337,7 +347,7 @@ function step(state: GameState, action: Action): GameState {
       const s = storyOf(hero);
       // (Not till you've said which.)
       if (heirWaiting(hero) || picking(hero)) return state;
-      return { ...state, hero: { ...hero, story: { ...s, ...(s.founder ? { summoned: true } : s.heard ? { founder: true } : s.choice === 'uphold' ? { invited: true } : { heard: true }) } } };
+      return { ...state, hero: { ...hero, story: { ...s, ...(s.founder ? (s.tombed ? { summoned: true } : { stones: true }) : s.heard ? { founder: true } : s.choice === 'uphold' ? { invited: true } : { heard: true }) } } };
     }
     case 'ordered':
       return climbing(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), heard: true } } } : state;
@@ -413,12 +423,13 @@ function step(state: GameState, action: Action): GameState {
       const told = tell(paid, c.id, action.result.victory, action.result);
       const quests = payout.victory ? questsWon(told.hero, c.id) : { hero: told.hero, moved: [] };
       Object.assign(payout, told.note, last && { scroll: last }, quests.moved.length && { quests: quests.moved });
-      const lines = payout.followed ? ['You followed Speaker Rime to Eskerfell.'] : [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
+      const lines = payout.followed ? ['You followed Speaker Rime to Eskerfell.'] : payout.found === 'searched' ? ['You got into the Concord’s Record House, and out again.'] : [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
       if (payout.drop) lines.push(payout.dropId && payout.dropId in OUTFITS ? `Got the pattern of a new shape: ${payout.drop}.` : `Found in the spoils: ${payout.drop}.`);
       if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);
       if (payout.caused) lines.push(payout.caused === 'overthrow' ? 'Hollin’s safe. The clans are marching anyway.' : 'Hollin’s burned, and the clans think Aurelia did it.');
       if (payout.settled) lines.push(`${CHOICE[payout.settled].settled.title}: +${SETTLED_GOLD} gold.`);
       if (payout.ended) lines.push(`${ENDING[payout.ended].told.title}: +${ENDED_GOLD} gold, the Sword of Nine Kings, and a scroll: ${SPELLS[KINGS_SPELL].name}.`);
+      if (payout.found && payout.found !== 'searched') lines.push(`You found something out: ${FOUND[payout.found].title}.`);
       if (payout.revealed) lines.push('You know what the Concord is now.');
       if (payout.clue) lines.push(`Something doesn’t add up: ${RISING[payout.clue].clue.title}.`);
       return withLog({ ...state, hero: quests.hero, outings: state.outings + 1, lastPayout: payout }, ...lines);

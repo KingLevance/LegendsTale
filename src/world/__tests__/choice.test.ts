@@ -61,8 +61,16 @@ describe('the choice', () => {
     expect(vennHas(s.hero).lines).toBe(CHOICE[path].venn2);
     s = reduce(s, { type: 'heard' });
     expect(storyOf(s.hero)).toMatchObject({ choice: path, settled: true, founder: true });
-    expect([vennWaiting(s.hero), towerWaiting(s.hero)]).toEqual([path === 'overthrow', path === 'uphold']);
-    expect(storyGoal(s.hero)!.contract).toBeUndefined();
+    // (On the one road there's a fire to get to first.)
+    expect([vennWaiting(s.hero), towerWaiting(s.hero)]).toEqual([false, path === 'uphold']);
+    expect(storyGoal(s.hero)!.contract).toBe(path === 'overthrow' ? 'embers' : undefined);
+    expect(lock(s, 'embers') === null).toBe(path === 'overthrow');
+    if (path === 'overthrow') {
+      s = won(s, 'embers', 'met');
+      expect(s.lastPayout).toMatchObject({ found: 'saved' });
+      expect(vennWaiting(s.hero)).toBe(true);
+      expect(lock(s, 'embers')).not.toBeNull();
+    }
     // Going back for the other road changes nothing.
     expect(rivalFor(s.hero, 'sundering', 1)).toBeNull();
     expect(rivalFor(s.hero, 'sundering', 1, true)!.path).not.toBe(path);

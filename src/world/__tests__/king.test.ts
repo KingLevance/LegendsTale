@@ -1,6 +1,7 @@
 /* Act five, on both roads: what Venn asks, the job or the war you pick, and Emeric Lorne at the end of it, played by the
    bot, with each way it can end. */
 import { describe, expect, it } from '@jest/globals';
+import { STONES, TOMBS } from '../../engine/records';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, KING, KINGS_SPELL, KINGS_SWORD, LORNE, PICKING, SUMMONS } from '../../engine/after';
 import { MEMORIES } from '../../engine/mind';
 import { trackedGoal } from '../../engine/goal';
@@ -8,7 +9,7 @@ import { HEIR, SUSPECTS } from '../../engine/heir';
 import { seated } from '../../engine/tower';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
-import { CLUES, following, heirWaiting, LANTERN_ID, otherPath, type Path, picking, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, towerWaiting, vennHas, vennSays, vennWaiting } from '../../engine/story';
+import { CLUES, following, heirWaiting, nightNow, LANTERN_ID, otherPath, type Path, picking, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, towerWaiting, vennHas, vennSays, vennWaiting } from '../../engine/story';
 import { deserialize, serialize } from '../../engine/saveFormat';
 import type { ContractResult, GameState, Hero } from '../../engine/types';
 import { BLOOD, BLOODS, rollBlood } from '../blood';
@@ -25,10 +26,10 @@ const MIND: Said[] = (() => {
 const words = (list: Said[]) => list.map((s) => (typeof s === 'string' ? s : s[1]));
 const start = (path: Path, more: object = {}): GameState => {
   const game = newGame(1, 'Bot', 'fire');
-  const story = { clues: [...CLUES], met: 9, beaten: 4, revealed: true, rubbing: true, choice: path, heard: true, caused: true, settled: true, founder: true, rime: true, ...more };
+  const story = { clues: [...CLUES], met: 9, beaten: 4, revealed: true, rubbing: true, choice: path, heard: true, caused: true, settled: true, founder: true, saved: path === 'overthrow' || undefined, rime: true, ...more };
   return { ...game, hero: { ...game.hero, ...GEAR[5], licensed: true, renown: 9000, story } as Hero };
 };
-const sent = (path: Path) => start(path, { pick: JOBS[path][0].id, helped: true, summoned: true });
+const sent = (path: Path) => start(path, { pick: JOBS[path][0].id, helped: true, stones: true, tombed: true, summoned: true });
 const won = (s: GameState, contract: string, more: Partial<ContractResult> = {}) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills: 1, loot: 0, ...more } });
 
 describe('act five', () => {
@@ -50,6 +51,20 @@ describe('act five', () => {
     expect(rivalFor(s.hero, job.id, 1)).toMatchObject({ job: path, side: path === 'overthrow' ? 'ally' : 'foe' });
     s = won(s, job.id, { rival: 'met' });
     expect(s.lastPayout).toMatchObject({ helped: job.id });
+    // (The tombs first, and what they come to.)
+    expect(vennHas(s.hero)).toEqual(STONES[path]);
+    expect(lock(s, TOMBS)).not.toBeNull();
+    s = reduce(s, { type: 'heard' });
+    expect(vennWaiting(s.hero)).toBe(false);
+    expect(storyGoal(s.hero)!.contract).toBe(TOMBS);
+    expect(lock(s, TOMBS)).toBeNull();
+    expect(rivalFor(s.hero, TOMBS, 1)).toMatchObject({ road: path, side: 'ally' });
+    expect(!!rivalFor(s.hero, TOMBS, 1)!.staged).toBe(path === 'uphold');
+    expect(nightNow(won(s, TOMBS, { rival: 'met', victory: false }).hero)).toBe(TOMBS);
+    s = won(s, TOMBS, { rival: 'met' });
+    expect(s.lastPayout).toMatchObject({ found: 'tombed' });
+    expect(lock(s, TOMBS)).not.toBeNull();
+    expect(vennWaiting(s.hero)).toBe(true);
     expect(vennHas(s.hero)).toBe(SUMMONS[path]);
     expect(lock(s, KING[path])).not.toBeNull();
     s = reduce(s, { type: 'heard' });

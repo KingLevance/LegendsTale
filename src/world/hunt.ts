@@ -12,7 +12,7 @@
 
    The sim owns the world; this decides, and asks it through a `HuntKit`. */
 import type { ContractDef, HuntDef, HuntMove } from '../engine/types';
-import type { RivalView } from './rival';
+import { type Rival, rivalView, type RivalView } from './rival';
 import { beats, card, defineAct, during, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st } from './cutaway';
 import type { Sim, Unit } from './sim';
 import { felt, floor, ringOut } from './spells';
@@ -253,6 +253,12 @@ export function huntView(h: Hunt, color: string): RivalView | null {
   const u = h.who;
   if (!u) return null;
   return { who: h.def.name, color, text: h.line, hint: h.hintLeft > 0 ? h.hint : null, foe: h.over ? null : Math.max(0, Math.round((u.hp / u.maxHp) * 100) / 100), name: h.def.name };
+}
+
+/** ...and when there's somebody else there with something to say about it. */
+export function huntTalk(r: Rival, v: RivalView): RivalView {
+  const said = r.line && !v.text ? rivalView(r) : null;
+  return said ? { ...v, who: said.who, color: said.color, text: said.text } : v;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

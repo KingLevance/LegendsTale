@@ -15,6 +15,7 @@ import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind
 import { BED, CHAIR_Z, doorOf, HALL_R, NEIGHBOR, SEA_LEVEL, SEATS, whoAt } from './arena';
 import { crest } from './crest';
 import { Chamber } from './chamber';
+import { NightView } from './nightview';
 import { Lodge } from './lodge';
 import type { View } from '../engine/tower';
 import { Hall } from './halls';
@@ -295,9 +296,11 @@ const KIDS = [
 ];
 const MANY = { friend: FRIENDS, kid: KIDS };
 const lookOf = (u: Unit) => (u.look === 'friend' || u.look === 'kid' ? MANY[u.look][u.who! % MANY[u.look].length] : LOOKS[u.look as Exclude<Unit['look'], 'kid' | undefined>]);
-const LOOKS = { rime: RIME_LOOK, friend: FRIEND_LOOK, faded: FADED_LOOK, husk: HUSK_LOOK, blank: BLANK_LOOK };
-const LOOK_GLOW = { rime: '#5f8fb8', friend: '#c09a60', kid: '#c09a60', faded: '#cfd4e4', husk: '#6a38c8', blank: '#ece6ff' };
-type RookLook = (typeof LOOKS)[keyof typeof LOOKS] | (typeof FRIENDS)[number] | (typeof KIDS)[number] | typeof RIME_LOOK | typeof ROOK_LOOK | typeof ARBITER_LOOK | typeof KING_LOOK | typeof LORNE_LOOK;
+/** Grandmaster Venn, out of the city for once (see embers.ts). */
+const VENN_LOOK = { dye: '#e9c46a', tip: '#ffe27a', weapon: 'none' as const, staff: undefined, blade: '#ffe27a', trim: '#e0b13c', capeDye: '#8a6a44', hat: false, hair: 'tied' as const, hairColor: '#aeb4c0', skin: '#a2683f', glasses: true, seed: 0 };
+const LOOKS = { venn: VENN_LOOK, rime: RIME_LOOK, friend: FRIEND_LOOK, faded: FADED_LOOK, husk: HUSK_LOOK, blank: BLANK_LOOK };
+const LOOK_GLOW = { venn: '#c09a60', rime: '#5f8fb8', friend: '#c09a60', kid: '#c09a60', faded: '#cfd4e4', husk: '#6a38c8', blank: '#ece6ff' };
+type RookLook = (typeof LOOKS)[keyof typeof LOOKS] | (typeof FRIENDS)[number] | (typeof KIDS)[number] | typeof RIME_LOOK | typeof VENN_LOOK | typeof ROOK_LOOK | typeof ARBITER_LOOK | typeof KING_LOOK | typeof LORNE_LOOK;
 /** (The first three are the King's, with a sword in his hand.) */
 const ARBITER_BLOWS: Record<number, string> = { 0: '1H_Melee_Attack_Slice_Diagonal', 1: '1H_Melee_Attack_Slice_Horizontal', 2: '2H_Melee_Attack_Spin', 3: 'Spellcast_Raise', 4: 'Spellcast_Shoot' };
 /** Rook, hired with you: on a contract, on your side (not in the exam). */
@@ -779,6 +782,7 @@ export class WorldScene {
   private chamber: Chamber | null = null;
   /** ...or Lantern House. */
   private lodge: Lodge | null = null;
+  private night: NightView | null = null;
   /** How far the picture's gone over to your bed. */
   private abed = 0;
   private homage = 0;
@@ -2236,7 +2240,7 @@ export class WorldScene {
     const pitch = (input.camPitch + (0.95 - input.camPitch) * this.dropView + (0.2 - input.camPitch) * up) * (1 - sv) + spinPitch * sv;
     const d = (this.camDistance + (13 - this.camDistance) * this.dropView) * (1 - sv) + 6.5 * sv;
     // (Following somebody, it stands further out to the side, so you're not in the way of them.)
-    const side = (sim.battle?.stalk ? Math.min(2.5, d * 0.27) : Math.min(1.4, d * 0.14)) * (1 - this.dropView) * (1 - up);
+    const side = (sim.battle?.stalk || sim.battle?.night?.kind === 'records' ? Math.min(2.5, d * 0.27) : Math.min(1.4, d * 0.14)) * (1 - this.dropView) * (1 - up);
     const cx = f.x + sy * Math.cos(pitch) * d + cy * side;
     const cz = f.z + cy * Math.cos(pitch) * d - sy * side;
     const camY = Math.max(f.y + 1.7 + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8);
@@ -2607,9 +2611,12 @@ export class WorldScene {
         this.particles.emit({ ...at, spread: 0, life: 0.16, size: 0.7, grow: 0, color: '#fff3cc', fadeTo: '#ffd98a', alpha: 0.9, drag: 1 });
       }
     }
+    // The nights between have a few things of their own (see nightview.ts).
+    const { night: errand } = sim.battle ?? {};
+    if (errand) (this.night ??= new NightView(this.scene, sim, errand)).update(sim, errand, dt, this.clock, glows, (e) => this.particles.emit(e));
     // What's being hunted, till it's found: something going up from where it is, to be seen over the trees.
     const den = sim.battle?.hunt;
-    if (den && !den.who) {
+    if (den && !den.who && !errand) {
       const { x, z } = den.lair;
       const y = sim.arena.heightAt(x, z);
       const color = den.def.sign;
@@ -3326,8 +3333,10 @@ export class WorldScene {
       // frame; across the field, or behind you, every sixth.
       v.pendingDt += dt;
       const every = caught || cutting || v.fresh || this.introWeight > 0 ? 1 : body.root.userData.unseen ? 6 : this.nearest.has(u.uid) ? 1 : dist < 26 ? 2 : dist < 60 ? 3 : 6;
+      // (A statue's posed once.)
+      const carved = u.statue && !v.fresh;
       v.fresh = false;
-      if ((this.frameNo + u.uid) % every === 0) {
+      if (!carved && (this.frameNo + u.uid) % every === 0) {
         ch.update(v.pendingDt);
         v.pendingDt = 0;
       } else body.root.userData.rest = true;
@@ -3377,12 +3386,14 @@ export class WorldScene {
     // One of theirs winding up a blow at you glows a warning (the rest of the war doesn't flicker with it).
     const warn = u.state === 'windup' && u.team === 1 && !u.rook?.king && (u.target === 'player' || u.def.kind === 'boss');
     for (const m of body.flash) {
+      if (u.stone) m.color.set('#4c4e54');
       if (caught?.iced) m.emissive.set('#7fdcff');
       else if (caught?.silver) m.emissive.set('#b4cdf5');
       else if (u.flash > 0) m.emissive.set('#ffffff');
       else if (warn) m.emissive.set('#ff8a00');
       else if (u.sworn) m.emissive.set('#ffb84a'); // (made of light)
       else if (u.look) m.emissive.set(LOOK_GLOW[u.look]);
+      else if (u.stone) m.emissive.set('#8b8d92');
       else if (u.torch) m.emissive.set('#ff8a2a');
       else if (u.warden && !u.slow && !u.burn) m.emissive.set('#ffd36a');
       else if (u.slow > 0) m.emissive.set('#3aa8ff');
@@ -3391,7 +3402,7 @@ export class WorldScene {
       else if (u.rook) m.emissive.set(u.rook.king === 'lorne' ? '#fff0c8' : u.rook.arb || u.rook.king ? '#ffb84a' : '#7a4cff');
       else m.emissive.copy(this.teamHue[u.side ?? u.team]); // (a wash of its side's colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
-      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.look === 'faded' || u.look === 'blank' ? 0.8 : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;
+      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.look === 'faded' || u.look === 'blank' ? 0.8 : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.stone ? 0.5 : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;
     }
     // A torch, held up where it can be seen.
     if (u.torch && !u.look && u.state !== 'dead') for (let n = Math.floor(dt * 45 + Math.random()); n > 0; n--) this.particles.emit({ x: u.x + Math.cos(u.yaw) * 0.5, y: u.y + 2, z: u.z - Math.sin(u.yaw) * 0.5, vy: 2.2, spread: 0.22, life: 0.5, size: 0.62, grow: 0.3, color: '#ffd67a', fadeTo: '#ff4a10', alpha: 0.95, drag: 1.2 });

@@ -1,8 +1,9 @@
-/* The Siege of Drakmoor Gate, when it all comes out: the bot plays it from the drop to the way home. */
+/* Drakmoor Gate, both days of it: the bot plays each from the drop to the way home. */
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID, SPELLS } from '../../engine/content';
 import { contractLock, newGame, reduce } from '../../engine/game';
-import { AFTER_GATE, CLUES, gateReady, papers, plazaTalk, rivalFor, SALLOW, sallowScroll, sallowWaiting, SIEGE, vennSays } from '../../engine/story';
+import { AFTER_GATE, CLUES, comparing, gateReady, nightNow, plazaTalk, rivalFor, SALLOW, sallowScroll, sallowWaiting, SIEGE, vennSays } from '../../engine/story';
+import { BELL, HAND, RUN, searchPapers, TRUCE } from '../../engine/records';
 import type { Hero } from '../../engine/types';
 import { makeHubSim, dig, step } from '../sim';
 import { battleStats } from '../../engine/game';
@@ -12,6 +13,9 @@ import { GEAR, play } from './botPlay';
 
 const base = newGame(1, 'Bot', 'fire').hero;
 const ready = { ...base, ...GEAR[4], tithed: 1234, licensed: true, story: { clues: [...CLUES], met: 6, beaten: 3 } } as Hero;
+/** ...and the next night but one. */
+const knows = { ...ready, story: { ...ready.story!, letters: true, matched: true, searched: true } } as Hero;
+const words = (list: (string | [string, string])[]) => list.map((l) => (typeof l === 'string' ? l : l[1]));
 
 describe('the siege of Drakmoor Gate', () => {
   it('is only an ordinary siege until you have all six clues, and after it’s all come out', () => {
@@ -21,7 +25,39 @@ describe('the siege of Drakmoor Gate', () => {
     expect(rivalFor({ ...ready, story: { ...ready.story!, revealed: true } }, 'gate', 2)).toBeNull();
   });
 
-  it('plays through: the bag, the papers, both armies, the Arbiter and her seals, and out', () => {
+  it('plays through the first day: the bag, the letters, and back to camp with them', () => {
+    const said: string[] = [];
+    const at: Record<string, number> = {};
+    let result: unknown;
+    let chased = 0;
+    const r = play('gate', ready, 11, rivalFor(ready, 'gate', 11), (sim, t, events) => {
+      const b = sim.battle!;
+      const s = b.siege!;
+      const p = sim.player;
+      at[s.stage] ??= Math.round(t);
+      expect(s.turned).toBe(false);
+      const v = b.rival!;
+      if (v.line && said[said.length - 1] !== v.line) said.push(v.line);
+      if (s.stage === 'case' && s.t > 9 && !p.travel && p.down === 0) Object.assign(p, { x: s.x, z: s.z });
+      if (s.stage === 'reading') s.read = true;
+      if (s.stage === 'run') {
+        chased = Math.max(chased, sim.units.filter((u) => u.warden && u.team === 1).length);
+        // (Home at a run, as anybody would.)
+        const d = Math.hypot(p.x - s.camp.x, p.z - s.camp.z);
+        if (!p.travel && p.down === 0 && d > 3) Object.assign(p, { x: p.x - ((p.x - s.camp.x) / d) * 0.4, z: p.z - ((p.z - s.camp.z) / d) * 0.4 });
+      }
+      for (const e of events) if (e.type === 'finished') result = e.result;
+    });
+    if (process.env.BOT_REPORT) console.log(JSON.stringify({ ...r, at, chased, result }), said.join(' | '));
+    expect(r.result).toBe('victory');
+    expect(chased).toBeGreaterThan(4);
+    expect(result).toMatchObject({ rival: 'beside', papers: true, victory: true });
+    for (const line of [...words(SIEGE.courier), ...words(RUN.first), ...words(RUN.home)]) expect(said).toContain(line);
+    expect(said).not.toContain(words(SIEGE.arrive)[0]);
+    expect(['S', 'A', 'B', 'C']).toContain(r.grade);
+  });
+
+  it('plays through the second: both captains, the bell, both armies, the Arbiter and her seals, and out', () => {
     const said: string[] = [];
     const at: Record<string, number> = {};
     let ring = 0;
@@ -29,18 +65,22 @@ describe('the siege of Drakmoor Gate', () => {
     let shelter = 0;
     let rival: unknown;
     let far = 0;
-    const r = play('gate', ready, 11, rivalFor(ready, 'gate', 11), (sim, t, events) => {
+    const r = play(BELL, knows, 11, rivalFor(knows, BELL, 11), (sim, t, events) => {
       const b = sim.battle!;
       const s = b.siege!;
       const p = sim.player;
       // (Nothing in the middle of the ring that you'd have to look round.)
-      if (s.stage === 'case' && !at.case) for (const q of [...b.points, ...sim.arena.place!.decor.filter((d) => d.m === 'ruin')]) expect(Math.hypot(q.x - s.x, q.z - s.z)).toBeGreaterThan(9);
+      if (s.stage === 'meet' && !at.meet) for (const q of [...b.points, ...sim.arena.place!.decor.filter((d) => d.m === 'ruin')]) expect(Math.hypot(q.x - s.x, q.z - s.z)).toBeGreaterThan(9);
       at[s.stage] ??= Math.round(t);
       const v = b.rival!;
       if (v.line && said[said.length - 1] !== v.line) said.push(v.line);
-      // (The bot fights; it doesn't run errands. It's walked to the bag, and to the ward.)
-      if (s.stage === 'case' && s.t > 9 && !p.travel && p.down === 0) Object.assign(p, { x: s.x, z: s.z });
-      if (s.stage === 'reading') s.read = true;
+      // (The bot fights; it doesn't run errands. It's walked to each of them, and to the ward.)
+      if (!s.turned) {
+        expect(sim.units.every((u) => u.team === 0)).toBe(true);
+        expect(b.result).toBeNull();
+        const to = s.stage === 'meet' ? s.captain : s.stage === 'cross' ? s.marshal : null;
+        if (to && s.t > 6 && !p.travel) Object.assign(p, { x: to.x, z: to.z + (s.stage === 'meet' ? -2 : 2) });
+      }
       if (s.stage === 'turn') {
         ring = Math.max(ring, sim.units.filter((u) => u.post).length);
         expect(b.contract.kind).toBe('raid');
@@ -60,7 +100,8 @@ describe('the siege of Drakmoor Gate', () => {
     expect(shelter).toBeGreaterThan(0);
     expect(far).toBeLessThan(21);
     expect(rival).toMatchObject({ rival: 'beside', papers: true, victory: true });
-    for (const k of ['courier', 'arrive', 'yield', 'end'] as const) for (const line of SIEGE[k]) expect(said).toContain(typeof line === 'string' ? line : line[1]);
+    for (const line of [...TRUCE.hello, ...TRUCE.captain, ...TRUCE.marshal, ...TRUCE.turn]) expect(said).toContain(words([line])[0]);
+    for (const k of ['arrive', 'yield', 'end'] as const) for (const line of SIEGE[k]) expect(said).toContain(typeof line === 'string' ? line : line[1]);
     expect(['S', 'A', 'B', 'C']).toContain(r.grade);
   });
 
@@ -68,11 +109,11 @@ describe('the siege of Drakmoor Gate', () => {
     let before = 0;
     let after = 0;
     let falls = 0;
-    play('gate', ready, 5, rivalFor(ready, 'gate', 5), (sim) => {
+    play(BELL, knows, 5, rivalFor(knows, BELL, 5), (sim) => {
       const s = sim.battle!.siege!;
       const p = sim.player;
-      if (s.stage === 'case' && s.t > 9 && !p.travel && p.down === 0) Object.assign(p, { x: s.x, z: s.z });
-      if (s.stage === 'reading') s.read = true;
+      const to = s.stage === 'meet' ? s.captain : s.stage === 'cross' ? s.marshal : null;
+      if (to && !p.travel) Object.assign(p, { x: to.x, z: to.z + (s.stage === 'meet' ? -2 : 2) });
       if (s.seal > 0 && s.seal < SEAL_TIME) {
         p.x = s.ward.x + (s.ward.x > s.x ? -8 : 8);
         p.z = s.ward.z;
@@ -92,11 +133,31 @@ describe('the siege of Drakmoor Gate', () => {
 
 describe('what comes after', () => {
   const start = { ...newGame(1, 'Aria', 'fire'), hero: ready };
-  const did = (victory: boolean, read = true) => reduce(start, { type: 'contractFinished', result: { contract: 'gate', victory, kills: 1, loot: 0, rival: 'beside', papers: read } });
+  const day1 = (victory: boolean, read = true) => reduce(start, { type: 'contractFinished', result: { contract: 'gate', victory, kills: 1, loot: 0, rival: 'beside', papers: read } });
+  const did = (victory: boolean) => reduce({ ...start, hero: knows }, { type: 'contractFinished', result: { contract: BELL, victory, kills: 1, loot: 0, rival: 'beside', papers: true } });
+
+  it('takes the letters to the fountain, then a night, then the second day', () => {
+    expect(day1(false).hero.story!.letters).toBeUndefined();
+    expect(day1(false).lastPayout).toMatchObject({ missed: true });
+    const one = day1(true);
+    expect(one.hero.story).toMatchObject({ letters: true, clues: CLUES });
+    expect(one.hero.story!.revealed).toBeUndefined();
+    expect(one.lastPayout).toMatchObject({ found: 'letters' });
+    expect(comparing(one.hero)).toBe(true);
+    expect(plazaTalk(one.hero)).toEqual(HAND.before);
+    // (The gate's an ordinary siege again.)
+    expect(rivalFor(one.hero, 'gate', 3)?.side).not.toBe('ally');
+    const two = reduce(one, { type: 'match' });
+    expect(comparing(two.hero)).toBe(false);
+    expect(reduce(two, { type: 'match' })).toBe(two);
+    expect(nightNow(two.hero)).toBe('records');
+    const three = reduce(two, { type: 'contractFinished', result: { contract: 'records', victory: true, kills: 0, loot: 0, rival: 'beside' } });
+    expect(three.lastPayout).toMatchObject({ found: 'searched' });
+    expect(nightNow(three.hero)).toBe(BELL);
+  });
 
   it('is only found out by getting out alive', () => {
     expect(did(false).hero.story!.revealed).toBeUndefined();
-    expect(did(false).lastPayout).toMatchObject({ missed: true });
     const won = did(true);
     expect(won.hero.story).toMatchObject({ revealed: true, clues: CLUES });
     expect(won.lastPayout).toMatchObject({ revealed: true });
@@ -112,7 +173,7 @@ describe('what comes after', () => {
   });
 
   it('has your own figures in the papers', () => {
-    expect(papers(ready).flatMap((p) => p.body).join(' ')).toContain('1,234 gold');
+    expect(searchPapers(ready).flatMap((p) => p.body).join(' ')).toContain('1,234 gold');
   });
 
   it('has Mr. Sallow give you a scroll and a rubbing, once', () => {

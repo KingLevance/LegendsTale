@@ -191,6 +191,8 @@ describe('game rules', () => {
         for (const id of CLUES) s = reduce(s, { type: 'contractFinished', result: { contract: id, victory: true, kills: 15, loot: 0, rival: 'beside' } });
         expect(gateReady(s.hero)).toBe(true);
         s = reduce(s, { type: 'contractFinished', result: { contract: 'gate', victory: true, kills: 15, loot: 0, rival: 'beside', papers: true } });
+        s = reduce(s, { type: 'match' });
+        for (const id of ['records', 'bell']) s = reduce(s, { type: 'contractFinished', result: { contract: id, victory: true, kills: 0, loot: 0, rival: 'beside' } });
         // And then there's a choice to make, somebody to see, and a village.
         expect(contractLock(s.hero, c)).toMatch(/Perrin is waiting/);
         s = reduce(s, { type: 'choose', path: 'overthrow' });

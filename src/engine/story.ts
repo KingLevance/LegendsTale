@@ -6,6 +6,7 @@
 import { ENDING, free, isKing, jobOf, KING, PERRIN_AFTER, PICKING, SUMMONS, VENN_AFTER_ALL, type Ending } from './after';
 import { SPELLS } from './content';
 import { HEIR } from './heir';
+import { BELL, EMBERS, FOUND, HAND, MATCHED, RECORDS, STONES, TOMBS, TRUCE } from './records';
 import type { Hero, SpellId } from './types';
 
 export interface Clue {
@@ -108,7 +109,12 @@ export interface Story {
   beaten: number;
   /** The contract you last met them on. */
   last?: string;
-  /** Act three: you've read the courier's papers at Drakmoor Gate, and lived. And Mr. Sallow's had his word with you. */
+  /** Act three (see records.ts): you've got the courier's letters back to camp; worked out whose hand they're in; been
+      through the Record House; and been back to the gate when the bell rang, and lived. And Mr. Sallow's had his word
+      with you. */
+  letters?: boolean;
+  matched?: boolean;
+  searched?: boolean;
   revealed?: boolean;
   rubbing?: boolean;
   /** Act four: what you told Perrin at the fountain; that you've had what Venn's got for you; and how the Sundering was
@@ -124,6 +130,8 @@ export interface Story {
   caused?: boolean;
   settled?: boolean;
   founder?: boolean;
+  /** (Overthrow: you've got the records out of the fire.) */
+  saved?: boolean;
   /** Act five (see heir.ts, and then after.ts): that you've found out who else was up for the King's place; which job you took on first, or which war you chose; that you've done it; that the King's
       sent word; and how it ended. */
   /** (Uphold: you know whose plan it is, and she's gone off up the road with a lantern.) */
@@ -133,6 +141,9 @@ export interface Story {
   rime?: boolean;
   pick?: string;
   helped?: boolean;
+  /** Venn's shown you the drawings of the tombs; and you've been up the hill to see them. */
+  stones?: boolean;
+  tombed?: boolean;
   summoned?: boolean;
   ending?: Ending;
 }
@@ -151,6 +162,10 @@ export interface RivalCall {
   path?: Path;
   /** It's the job you picked, after the Sundering (see JOBS in after.ts), and on which road. */
   job?: Path;
+  /** It has a script of its own, that sees to Perrin as well (search.ts, embers.ts and tombs.ts, in world); and which road
+      it's on, for whoever's there and what they say. */
+  staged?: boolean;
+  road?: Path;
   /** You've been through what he remembers, and needn't again (see mind.ts). */
   recalled?: boolean;
   /** What the war you picked came to, for when you're asked. */
@@ -161,6 +176,12 @@ export interface RivalCall {
 export function rivalFor(hero: Hero, contract: string, seed: number, other = false): RivalCall | null {
   const s = storyOf(hero);
   if (contract === GATE && gateReady(hero)) return { contract, side: 'ally', again: false, grown: Math.min(3, s.beaten), seed };
+  const ally = { contract, side: 'ally' as const, again: false, grown: Math.min(3, s.beaten), seed };
+  if (contract === RECORDS) return nightNow(hero) === RECORDS ? { ...ally, staged: true } : null;
+  if (contract === BELL) return nightNow(hero) === BELL ? ally : null;
+  if (contract === EMBERS) return nightNow(hero) === EMBERS ? { ...ally, staged: true, road: 'overthrow' } : null;
+  // (On the one road Perrin's beside you. On the other you go by yourself, and nobody's to know.)
+  if (contract === TOMBS) return nightNow(hero) === TOMBS ? { ...ally, road: s.choice, ...(s.choice === 'uphold' && { staged: true }) } : null;
   if (contract === SUNDERING && s.choice && (!s.settled || other)) return { contract, side: 'foe', again: false, grown: 3, seed, path: s.settled ? otherPath(s.choice) : s.choice };
   if (s.choice && contract === CAUSE[s.choice] && !s.caused) return { contract, side: 'ally', again: false, grown: 3, seed, path: s.choice };
   // (The King's there for whoever's been sent for; and after that, whenever you like, on either road. It's the last word on
@@ -186,6 +207,9 @@ export function plazaTalk(hero: Hero): string[] {
   const s = storyOf(hero);
   if (s.ending) return PERRIN_AFTER[s.ending];
   if (s.revealed) return AFTER_GATE;
+  if (s.searched) return BEFORE_BELL;
+  if (s.matched) return BEFORE_RECORDS;
+  if (s.letters) return HAND.before;
   if (CLUES.every((id) => s.clues.includes(id))) return ALL_SIX;
   const last = s.last && RISING[s.last];
   if (!last) return ['We did it! We’re real mages now! I keep taking my license out to look at it.', 'I guess I’ll see you out there. I hope we’re on the same side.'];
@@ -194,14 +218,26 @@ export function plazaTalk(hero: Hero): string[] {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Act three, the reveal, at the Siege of Drakmoor Gate. (How it plays out on the field is in world/siege.ts, and the
-// Arbiter's in world/arbiter.ts.)
+// Act three, the reveal: at the Siege of Drakmoor Gate, in the Record House, and at the gate again when the bell rings. (What's
+// said along the way is in records.ts, how it plays out on the field is in world/siege.ts and world/search.ts, and the Arbiter's
+// in world/arbiter.ts.)
 
 export const GATE = 'gate';
 /** All six clues, and Perrin's waiting for you there. */
 export const gateReady = (hero: Hero) => {
   const s = storyOf(hero);
-  return !s.revealed && CLUES.every((id) => s.clues.includes(id));
+  return !s.letters && !s.revealed && CLUES.every((id) => s.clues.includes(id));
+};
+/** Perrin's by the fountain with the letters, and a lot of other people's handwriting. */
+export const comparing = (hero: Hero) => !!storyOf(hero).letters && !storyOf(hero).matched && !storyOf(hero).revealed;
+/** Which of the quieter ones it's time for, if it's time for any. */
+export const nightNow = (hero: Hero): string | null => {
+  const s = storyOf(hero);
+  if (s.matched && !s.searched && !s.revealed) return RECORDS;
+  if (s.searched && !s.revealed) return BELL;
+  if (s.choice === 'overthrow' && s.founder && !s.saved && !s.rime && !s.pick) return EMBERS;
+  if (s.stones && !s.tombed && !s.summoned) return TOMBS;
+  return null;
 };
 /** Whether Perrin's about, by the fountain. */
 export const rookInTown = (hero: Hero) => {
@@ -209,19 +245,19 @@ export const rookInTown = (hero: Hero) => {
   return !s.choice || free(s.ending);
 };
 
-export type Voice = 'you' | 'rook' | 'arbiter' | 'captain' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'krane' | 'rime' | 'tansy' | 'king' | 'emeric' | 'husk' | 'friend' | 'child' | 'nan' | 'sallow' | 'jory';
+export type Voice = 'you' | 'venn' | 'rook' | 'arbiter' | 'captain' | 'marshal' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'krane' | 'rime' | 'tansy' | 'king' | 'emeric' | 'husk' | 'friend' | 'child' | 'nan' | 'sallow' | 'jory';
 export type Said = string | [Voice, string];
 export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | 'arrive' | 'seal' | 'safe' | 'long' | 'seal2' | 'nobody' | 'yield' | 'end', Said[]> = {
   hello: ['You made it! I asked to fight on your side, and for once they just said yes. That’s a little strange.', 'Watch for a courier, somebody carrying letters. We need to see those orders.'],
   courier: ['That courier’s down! The bag has the King of Drakmoor’s seal on it, but they came from our side. Why would our side be carrying the enemy King’s orders?', 'Go and get the bag! I’ll keep the soldiers off you!'],
-  turn: ['Why did everybody stop fighting?', 'They’re all looking at us.', ['captain', 'New orders from the King! The two mages have betrayed us! Kill them both!'], ['soldier', 'Our orders say the same thing! Get the mages!']],
+  turn: TRUCE.turn,
   first: ['Both armies are after us! Stand with your back to mine!'],
-  second: ['Here come more, from both sides! They were fighting each other a minute ago!'],
+  second: ['Here come more, from both sides! They were fighting each other yesterday!'],
   arrive: [
     ['arbiter', 'Thank you, everyone. That’s enough. The Concord deals with its own mages, so I’ll handle these two myself.'],
     ['arbiter', 'I’m Arbiter Selwyn. I enforce the Concord’s rules. I’m sorry about this. You were both very good workers.'],
     'You told two whole armies to kill us?!',
-    ['arbiter', 'You opened a sealed letter, and now you know what’s in it. I can’t let you walk away with that.'],
+    ['arbiter', 'You opened a sealed letter, and you broke into our records. I can’t let you walk away with what you know.'],
   ],
   seal: [['arbiter', 'Hold still, please. This will be over in a moment.'], 'That’s going to hit everything! Get over here, inside my ward!'],
   safe: ['She hit her own soldiers! She didn’t even look!'],
@@ -232,63 +268,22 @@ export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | '
     ['arbiter', 'All right. You’ve won. Please stop.'],
     ['arbiter', 'You think we start wars for the money. That’s part of it. But do you know what the nations did to mages, before there was a Concord?'],
     ['arbiter', 'They hunted us. All four nations, together. So for three hundred years we’ve kept them fighting each other. While they’re busy with that, they leave mages alone.'],
-    ['arbiter', 'It isn’t hard. Every ruler has an adviser they trust, and that adviser secretly works for us. We forge a letter, and the adviser swears it’s real.'],
-    'You burned Eskerfell. That was my village. You did that just to start a war?',
+    'So you burned down my village? I was nine!',
     ['arbiter', 'Yes. I’ve read the file. I am sorry, if that’s worth anything to you.'],
   ],
   end: ['The soldiers aren’t stopping us. There’s nobody left to give them orders.', 'Come on. Let’s go home before that changes.'],
 };
 
-/** What was in the courier's bag (all of it in the hand that wrote your license). */
+/** Something with writing on it that you've stopped to read (all of it in the hand that wrote your license): what was in the
+    courier's bag, and in the Record House. */
 export interface Paper {
   over: string;
   title: string;
   body: string[];
   sign: string;
-  /** What Perrin says, reading it over your shoulder. */
+  /** What Perrin says, reading it over your shoulder (or whoever else it is). */
   rook: string;
-}
-/** The papers, with your own figures in them. */
-export function papers(hero: Hero): Paper[] {
-  const wars = Object.values(hero.completed).reduce((n, k) => n + k, 0);
-  const tithe = Math.round(hero.tithed ?? 0).toLocaleString('en-US');
-  return [
-    {
-      over: 'SEALED · ORDERS FROM THE KING OF DRAKMOOR',
-      title: 'Hold the gate until the evening bell',
-      body: ['The League’s second army won’t arrive in time to attack you. We’ve made sure of that.', 'You will lose about four hundred soldiers. That’s the number we agreed on.'],
-      sign: 'Give this to Counselor Krane, who will hand it to the King',
-      rook: 'These are orders from the King of Drakmoor, but the King hasn’t seen them yet. Somebody else wrote them for him. They’re fake!',
-    },
-    {
-      over: 'SEALED · ORDERS FROM THE COUNCIL OF THE VERDANE LEAGUE',
-      title: 'Attack the gate until the evening bell',
-      body: ['Drakmoor’s extra soldiers won’t arrive in time to help them. We’ve made sure of that.', 'You will lose about four hundred soldiers. That’s the number we agreed on.'],
-      sign: 'Give this to Treasurer Loom, who will hand it to the Council',
-      rook: 'It’s the same letter, sent to the other army! And I know this handwriting. It’s the letter from the barrow. Wait, get out your license. It’s the same as on there, too. That’s Venn’s handwriting!',
-    },
-    {
-      over: 'THE CONCORD · OUR SECRET AGENTS',
-      title: 'Beside the four rulers',
-      body: ['Aurelia: Chancellor Osric Vale, 34 years. Drakmoor: Counselor Ilse Krane, 26 years. The Verdane League: Treasurer Bastian Loom, 19 years. The Frostmark Clans: Speaker Hedda Rime, 40 years.', 'All four are completely trusted. Nobody suspects them.'],
-      sign: 'Copied out by Venn, Grandmaster',
-      rook: 'These are the closest advisers to all four rulers, and they all secretly work for the Concord. Speaker Rime’s one of them! She was a friend of my family. She gave me my name!',
-    },
-    {
-      over: 'CONTRACT · AURELIA AGAINST THE FROSTMARK CLANS',
-      title: 'The next war: the Sundering',
-      body: ['It begins nineteen days from now. Both sides will pay us fifteen percent. Expected deaths: four hundred.', 'To start it, our mages will burn a Frostmark village at night, in Aurelian coats. Speaker Rime will tell the Clans that Aurelia did it. We did the same at Eskerfell, eleven years ago.'],
-      sign: 'Copied out by Venn, Grandmaster. The original isn’t signed.',
-      rook: 'Eskerfell’s my village. For eleven years I thought Aurelia burned it. It was the Concord! And now they’re going to do it to somebody else!',
-    },
-    {
-      over: 'YOUR FILE',
-      title: hero.name,
-      body: [`Contracts won: ${wars}. Our share: ${tithe} gold. Notes: Reliable. Doesn’t ask questions.`, 'Perrin Rook. Notes: Has started asking questions.', 'Neither of them is to leave the gate alive.'],
-      sign: 'Copied out by Venn, Grandmaster',
-      rook: 'That’s us. They sent us here to... Wait. Do you hear that? Everybody’s stopped fighting.',
-    },
-  ];
+  by?: Voice;
 }
 /** On the pay slip, once you're out. */
 export const REVEAL: Clue = { title: 'The Concord starts the wars', text: 'Venn forges orders for both armies, and a trusted adviser who secretly works for the Concord hands them over as if they were real. The rulers have no idea, and neither did the soldiers who were told to kill you.' };
@@ -302,6 +297,10 @@ export const NOTES = {
   letters: { title: 'Two forged letters', text: 'Aurelia’s letter said the Clans had burned their own village and blamed Aurelia for it. The Clans’ letter said Aurelia had burned it. Both were in the same handwriting, and both ended with the same line: “Don’t listen to any messengers.”' },
   founder: { title: 'The letter Venn didn’t write', text: 'This letter really did come from the King of Aurelia, so he knows what the Concord is doing. His handwriting matches the charter that founded Magacia. Emeric Lorne wrote that charter three hundred years ago, after he stopped the hunts. How can a king today have the same handwriting?' },
 };
+
+/** Perrin at the fountain, if you're not off yet. */
+const BEFORE_RECORDS = ['The Record House is out in the woods, an hour from here. We should go while it’s dark.', 'Let’s find out what else Venn’s been copying.'];
+const BEFORE_BELL = ['We have to be back at Drakmoor Gate before the evening bell rings.', 'I’ve got both letters, and the page about Eskerfell. If we show the captains, they’ll have to listen. Won’t they?'];
 
 /** Perrin, back at the fountain. */
 export const AFTER_GATE = [
@@ -351,7 +350,7 @@ export const choosing = (hero: Hero) => !!storyOf(hero).revealed && !storyOf(her
 /** Venn has something for you, in their room at Lantern House. */
 export const vennWaiting = (hero: Hero) => {
   const s = storyOf(hero);
-  return !!s.choice && ((!s.heard && !(s.choice === 'uphold' && s.invited)) || (!!s.settled && !s.founder) || (s.choice !== 'uphold' && (heirWaiting(hero) || picking(hero))) || (!!s.helped && !s.summoned));
+  return !!s.choice && ((!s.heard && !(s.choice === 'uphold' && s.invited)) || (!!s.settled && !s.founder) || (s.choice !== 'uphold' && (heirWaiting(hero) || picking(hero))) || (!!s.helped && !s.summoned && (!s.stones || !!s.tombed)));
 };
 /** You've been asked up to the Concord's tower, and haven't been yet (see tower.ts). */
 export const climbing = (hero: Hero) => storyOf(hero).choice === 'uphold' && !!storyOf(hero).invited && !storyOf(hero).heard;
@@ -364,7 +363,7 @@ export const towerOpen = (hero: Hero) => {
   return s.choice === 'uphold' && (!!s.invited || !!s.heard) && !s.ending;
 };
 /** ...and it's a plan, with nobody's name on it (see heir.ts). */
-export const heirWaiting = (hero: Hero) => !!storyOf(hero).founder && !storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
+export const heirWaiting = (hero: Hero) => !!storyOf(hero).founder && (storyOf(hero).choice === 'uphold' || !!storyOf(hero).saved) && !storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
 /** She's on her way up into the hills, and you could go after her (see world/stalk.ts). */
 export const LANTERN_ID = 'lantern';
 export const following = (hero: Hero) => !!storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
@@ -381,7 +380,7 @@ export const letterFor = (hero: Hero): 'hollin' | 'war' | null => {
 export function vennHas(hero: Hero): { lines: string[]; given?: Clue } {
   const s = storyOf(hero);
   const c = CHOICE[s.choice!];
-  if (s.founder) return s.pick ? SUMMONS[s.choice!] : { lines: PICKING[s.choice!].lines };
+  if (s.founder) return s.pick ? (s.tombed || s.summoned ? SUMMONS : STONES)[s.choice!] : { lines: PICKING[s.choice!].lines };
   return s.heard ? { lines: c.venn2, given: NOTES.founder } : { lines: c.venn1, given: c.given };
 }
 /** What the last of it's worth. */
@@ -419,7 +418,7 @@ export const CHOICE: Record<Path, Choice> = {
     venn1: [
       'I heard what you told Perrin. Sit down for a minute, before I lose my nerve.',
       'I’m the one who forges the letters. I can copy every king’s handwriting. And every time I did it, I made one extra copy and hid it over there, in my lunch cupboard.',
-      'Take the copies to the Sundering. If the two armies hold their letters side by side, they’ll see that the same person wrote both.',
+      'You only had one pair of letters at the gate, and nobody believed you. This time you’ll have all of them. Take them to the Sundering. If the two armies hold their letters side by side, they’ll see that the same person wrote both.',
       'But go to Hollin first. It’s a little Frostmark village, and the Concord is going to burn it down tonight to start the war. Please hurry.',
     ],
     given: { title: 'Venn’s copies', text: 'Venn kept a copy of every letter they ever forged for the Concord, for both sides of every war. They’re proof. They also smell a bit like cheese.' },
@@ -428,6 +427,7 @@ export const CHOICE: Record<Path, Choice> = {
       'I’ve been sorting through all the letters I forged, and I found one that I didn’t write. It’s from the King of Aurelia, from the week before Eskerfell burned.',
       'So he wrote it himself. The other rulers were tricked, but he wasn’t. He knew all about Eskerfell. And Pell says the missing magic is going straight to his palace.',
       'And look at the handwriting. It’s exactly the same as on the charter that founded this city, and that’s three hundred years old. How is that possible?',
+      'There might be more from him at the Record House. But there’s smoke over the woods! I think Selwyn’s people are burning it down! I’ve got a cart. Will you help me save what we can?',
     ],
     venn: ['Here’s this week’s jobs. If you want to talk about anything else, come up to my room.', 'Are you going today? You don’t have to tell me. Just let me know when you’re back safe, would you?', 'I’ve had two lunches today. I eat when I’m nervous.'],
     posted: 'Aurelia and the Clans are about to go to war over Hollin. The Concord’s advisers have told each army that the other one did it. You have Venn’s copies in your bag, and they prove it’s all a lie.',
@@ -530,7 +530,7 @@ export const SUNDER: Record<Path, SunderSaid> = {
       'All right. You win. You always win.',
       ['captain', 'We said we’d listen to whoever was left standing. So tell us. Is that page real?'],
       ['you', 'No. Perrin wrote it after the fire, and put an old date on it.'],
-      'What? That’s a lie! You were there! You read it out of the same bag I did!',
+      'What? That’s a lie! You were there! We found it in the Record House together!',
       'For ten whole minutes there wasn’t a war. I did that. And you just started it again.',
       ['vale', 'You heard them, Captain. That page is a fake, so the King’s orders still stand. Get your men back in line.'],
       ['rime', 'And Aurelia still burned Hollin, my dears. Pick up your spears.'],
@@ -598,6 +598,12 @@ export function storySoFar(hero: Hero): string[] {
   if (hero.licensed === false) return ['Nations at war hire mages to fight for them. To get hired, you need a license from the Concord, the people in charge of all the mages.'];
   if (!s.revealed) {
     const n = s.clues.length;
+    if (s.letters) {
+      const gate = FOUND.letters.text;
+      if (!s.matched) return [gate, 'Perrin thinks the person who wrote them lives in Magacia.'];
+      if (!s.searched) return [gate, MATCHED.text, 'The Concord keeps copies of everything Venn writes in its Record House, out in the woods.'];
+      return [FOUND.searched.text, gate, 'If you show both captains their letters before the evening bell rings, they might stop fighting.'];
+    }
     if (!n) return ['You’ve got your mage’s license, and so has Perrin, who took the exam with you. The Concord hires you out to the nations, and keeps a share of what they pay.', 'When Perrin was nine, a war burned down their village. They want to know who started it, and nobody will say.'];
     return [
       'You and Perrin keep getting hired for the same wars, and strange things keep turning up. They all seem to lead back to the Concord.',
@@ -614,9 +620,11 @@ export function storySoFar(hero: Hero): string[] {
   if (!s.caused) return [known, side, up ? 'The Concord’s next war is Aurelia against the Frostmark Clans. To start it, they want you to burn a village called Hollin.' : 'The Concord’s next war is Aurelia against the Frostmark Clans. To start it, they’re going to burn a village called Hollin tonight.'];
   if (!s.settled) return [side, CAUSED[s.choice].text];
   if (!s.founder) return [side, CHOICE[s.choice].settled.text];
+  // (On the one road, there's what you got out of the fire as well.)
   const king = 'Venn found out that the King of Aurelia knows what the Concord’s been doing. He has the same handwriting as Emeric Lorne, the mage who founded Magacia three hundred years ago, and nobody can explain how.';
-  if (!s.rime) return [CHOICE[s.choice].settled.text, king];
-  if (!s.summoned) return [king, HEIR[s.choice].note.text, ...(s.helped ? [jobOf(s.choice, s.pick)!.done.text] : [])];
+  if (!s.rime) return [CHOICE[s.choice].settled.text, king, ...(up ? [] : [s.saved ? FOUND.saved.text : 'Now Selwyn’s people are burning down the Record House, so that nobody can ever prove what the Concord did.'])];
+  if (!s.stones && !s.summoned) return [king, HEIR[s.choice].note.text, ...(s.helped ? [jobOf(s.choice, s.pick)!.done.text] : [])];
+  if (!s.summoned) return [king, HEIR[s.choice].note.text, s.tombed ? FOUND.tombed.text : 'Venn found drawings of nine kings’ tombs. The words on all of them are in that same handwriting. Eight of the tombs are on the Kings’ Hill.'];
   const who = 'Emeric Lorne founded Magacia three hundred years ago. He’s also the King of Aurelia, and he’s the one who’s been giving the Concord its orders. Every mage’s license takes a little of their magic, and it’s kept him alive all this time.';
   if (!s.ending) return [who, up ? 'He wants you to take his place, and he’s sent for you. This is what you’ve been working toward.' : 'You had the licenses canceled, so now he’s dying. He’s coming to Magacia to take everybody’s magic back.'];
   return [who, ENDING[s.ending].told.text];
@@ -628,6 +636,9 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   if (hero.licensed === false) return { title: 'The License', goal: 'Sit the License Exam, with Venn at the Guild Board.' };
   if (!s.revealed) {
     const left = CLUES.filter((id) => !s.clues.includes(id)).length;
+    if (comparing(hero)) return { title: 'Whose Handwriting Is It?', goal: 'Take the two letters to Perrin, by the fountain.' };
+    if (s.searched) return { title: 'The Evening Bell', goal: 'Go back to Drakmoor Gate, and show both captains the letters before the bell rings.', contract: BELL };
+    if (s.matched) return { title: 'The Record House', goal: 'Sneak into the Concord’s Record House with Perrin, and find out what they’re hiding.', contract: RECORDS };
     if (left) return { title: 'Something Doesn’t Add Up', goal: `Win contracts that Perrin’s on, and collect the clues: ${CLUES.length - left} of ${CLUES.length}.` };
     return { title: 'Drakmoor Gate', goal: 'Meet Perrin at the Siege of Drakmoor Gate.', contract: GATE };
   }
@@ -640,10 +651,13 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   if (!s.settled) return { title: 'The Sundering', goal: s.choice === 'overthrow' ? 'Show both armies the forged letters, and stop the war.' : 'Beat Perrin, and get the war going again.', contract: SUNDERING };
   if (s.ending) return null;
   const up = s.choice === 'uphold';
+  if (nightNow(hero) === EMBERS) return { title: 'Burning the Records', goal: 'Selwyn’s people are burning the Record House. Help Venn save the Concord’s records.', contract: EMBERS };
   if (heirWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: up ? 'Selwyn has a new order for you, up in the Concord’s tower.' : 'Venn’s found a plan for the next war. Go to Venn’s room, in Lantern House.' };
   if (following(hero)) return { title: 'After Speaker Rime', goal: 'Follow her into the hills without being seen, and find out which villages she’s going to burn.', contract: LANTERN_ID };
   if (!s.pick) return { title: up ? 'Choose a War' : 'Three Real Letters', goal: up ? 'Choose the next war, up in the Concord’s tower.' : 'Venn has letters for you from three nations. Go to Venn’s room, in Lantern House.' };
   if (!s.helped) return { title: up ? 'The Next War' : 'Work That Isn’t War', goal: up ? `Fight in the war you chose: ${jobOf(s.choice, s.pick)!.label}.` : `${jobOf(s.choice, s.pick)!.label}.`, contract: s.pick };
+  if (!s.stones && !s.summoned) return { title: 'Nine Tombs', goal: 'Venn’s found something strange. Go to Venn’s room, in Lantern House.' };
+  if (nightNow(hero) === TOMBS) return { title: 'The Kings’ Hill', goal: up ? 'Go up the Kings’ Hill by yourself, and read the stone on every tomb.' : 'Meet Perrin on the Kings’ Hill, and read the stone on every tomb.', contract: TOMBS };
   if (!s.summoned) return { title: 'A Letter from the King', goal: 'Venn has a letter for you. Go to Venn’s room, in Lantern House.' };
   return { title: 'Emeric Lorne', goal: up ? 'Meet Emeric, the King of Aurelia, at the old crypt.' : 'Stop Emeric, the King of Aurelia, in Magacia’s square.', contract: KING[s.choice] };
 }

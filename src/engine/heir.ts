@@ -56,9 +56,9 @@ export const HEIR: Record<Path, Heir> = {
   overthrow: {
     before: [
       ['venn', 'Arbiter Selwyn got away. But first she wrote a report about what you did, and left it on the empty chair for whoever’s in charge. This morning it was gone, so they know all about you.'],
-      ['venn', 'Chancellor Vale and Speaker Rime are locked up under the castle. They had one bag between them, and neither of them will say whose it is.'],
-      ['venn', 'There’s an order inside, in that old handwriting. “I will need somebody to take my place soon. I have chosen two people. It will go to whichever of them plans the next war.” I think you’re one of the two.'],
-      ['venn', 'And this is a plan for the next war, so the other one has already written theirs. There’s no name on it. Could you read it, and work out who it was? I couldn’t get past the number of deaths.'],
+      ['venn', 'So I think you’re one of the two people in that order we found. And I think the other one has already planned their war.'],
+      ['venn', 'Chancellor Vale and Speaker Rime are locked up under the castle. They had one bag between them, and neither of them will say whose it is. This was inside.'],
+      ['venn', 'It’s a plan for the next war, and there’s no name on it. Could you read it, and work out who wrote it? I couldn’t get past the number of deaths.'],
     ],
     sign: 'In capital letters, with no name',
     follow: [['venn', 'Speaker Rime? But she’s so nice to everybody! Come on, let’s go down to the cells and ask her.'], ...CELL],

@@ -14,6 +14,7 @@ import { TouchControls } from '../components/TouchControls';
 import { Inventory, Trial } from '../components/Inventory';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, STAFFS } from '../engine/content';
 import { isKing, KING } from '../engine/after';
+import { BELL, EMBERS, NIGHT_IDS, RECORDS } from '../engine/records';
 import { CAUSE, LANTERN_ID, letterFor, storyOf, SUNDERING, towerOpen, vennWaiting } from '../engine/story';
 import { MAGIC } from '../engine/schools';
 import { resonanceOf, robeColorOf, seenAs } from '../engine/game';
@@ -356,7 +357,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {panel && panel.id !== 'rook' && panel.id !== 'arbiter' && panel.id !== 'venn' && !LODGE_PANEL.has(panel.id) && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} />}
       {leaving && !passed && <SkipPanel first={world.first} onStay={() => setLeaving(false)} onLeave={leaveExam} />}
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
-      {hud.siege?.reading && !hud.over && <PapersPanel hero={state.hero} onDone={() => runtime.putAway()} />}
+      {hud.siege?.reading && !hud.over && <PapersPanel key={hud.siege.reading} which={hud.siege.reading} hero={state.hero} onDone={() => runtime.putAway()} />}
       {hud.choosing && !hud.over && <KingPanel path={hud.choosing} onChoose={(e) => runtime.decide(e)} />}
       {payout && !telling && <PayoutPanel hero={state.hero} payout={payout} onDone={home} onAfter={afterwards} />}
       {payout?.ended && telling && held === null && <AfterPanel hero={state.hero} ending={payout.ended} onDone={told} />}
@@ -364,11 +365,11 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       </PadLayer>
       <PadCard />
       {hud.tint && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: hud.tint }]} />}
-      {(contract?.id === LANTERN_ID || contract?.id === KING.uphold) && <Dark on={hud.dark} color={contract?.id === LANTERN_ID ? '#05060f' : '#fff6e6'} />}
+      {(contract?.id === LANTERN_ID || contract?.id === RECORDS || contract?.id === KING.uphold) && <Dark on={hud.dark} color={contract?.id !== KING.uphold ? '#05060f' : '#fff6e6'} />}
       {contract && <Letterbox on={hud.intro} />}
       {cover && (
         <Animated.View pointerEvents={held !== null ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: veil }]}>
-          <LoadingScreen kicker={contract?.hunt ? 'Side quest · on your own' : contract ? `Contract · ${NATIONS[contract.employer].name}` : sitting || mode.kind === 'tower' ? 'The Concord of Magacia' : mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' ? 'Where the mages for hire live' : mode.kind === 'school' ? `School of ${mode.school}` : 'Mage for hire'} title={contract ? contract.name : sitting ? EXAM.name : mode.kind === 'school' ? MAGIC[mode.school].hall : mode.kind === 'tower' ? 'The Tower' : mode.kind === 'lodge' ? 'Lantern House' : mode.kind === 'room' ? 'Your Room' : mode.kind === 'study' ? 'Venn’s Room' : 'Magacia'} note={cover.note} progress={cover.k} tint={mode.kind === 'school' ? ELEMENT_COLOR[mode.school] : look.orb} />
+          <LoadingScreen kicker={contract && NIGHT_IDS.includes(contract.id) ? (contract.id === RECORDS ? 'At night · with Perrin' : contract.id === BELL ? 'The second day · with Perrin' : contract.id === EMBERS ? 'At night · with Grandmaster Venn' : 'What you’ve found out so far') : contract?.hunt ? 'Side quest · on your own' : contract ? `Contract · ${NATIONS[contract.employer].name}` : sitting || mode.kind === 'tower' ? 'The Concord of Magacia' : mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' ? 'Where the mages for hire live' : mode.kind === 'school' ? `School of ${mode.school}` : 'Mage for hire'} title={contract ? contract.name : sitting ? EXAM.name : mode.kind === 'school' ? MAGIC[mode.school].hall : mode.kind === 'tower' ? 'The Tower' : mode.kind === 'lodge' ? 'Lantern House' : mode.kind === 'room' ? 'Your Room' : mode.kind === 'study' ? 'Venn’s Room' : 'Magacia'} note={cover.note} progress={cover.k} tint={mode.kind === 'school' ? ELEMENT_COLOR[mode.school] : look.orb} />
         </Animated.View>
       )}
       <Animated.View pointerEvents="none" style={[styles.whiteout, { opacity: whiteout }]} />

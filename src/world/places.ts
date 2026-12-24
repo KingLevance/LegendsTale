@@ -81,6 +81,7 @@ export const PIECES: Record<string, PieceDef> = {
   marker: post('grave', 1, 0.35, 1.2, 25),
   coffin: post('grave', 0.75, 0.8, 1, 90, { half: 0.6, along: 'z' }),
   coffinopen: post('grave', 0.75, 0.8, 0.7, 90, { half: 0.6, along: 'z' }),
+  tombopen: post('grave', 1, 0.95, 1, 200, { half: 0.6, along: 'z' }),
   shrinecandles: post('grave', 1.2, 0.7, 2, 140),
   altar: post('grave', 1.9, 1.9, 1.2, 420),
   ribs: post('grave', 9, 2.4, 6, 520, { half: 1.4, along: 'z' }),
@@ -126,7 +127,7 @@ export const GROW = 1.5;
     a helmet); what they pick up, push or sit on is only a little bigger. */
 const KIN: [number, string][] = [
   [1.1, 'scarecrow sign'],
-  [1.2, 'well fence fencebroken graveA graveB graveC coffin coffinopen postlantern postskull stonepile shrine shrinecandles'],
+  [1.2, 'well fence fencebroken graveA graveB graveC coffin coffinopen tombopen postlantern postskull stonepile shrine shrinecandles'],
   [1.3, 'wagon wagonhay cart merchant altar palisade catapult barrel keg cannon'],
   [1.4, 'crates hay rail target headstone marker lumber'],
   [1.5, 'stonefence rack'],
@@ -160,6 +161,7 @@ export function grown(L: Place): Place {
     ...L,
     points: L.points?.map(([x, z]): P => [x * G, z * G]),
     holds: L.holds.map(([x, z]): P => [x * G, z * G]),
+    ...(L.spots && { spots: Object.fromEntries(Object.entries(L.spots).map(([k, all]) => [k, all.map(([x, z]): P => [x * G, z * G])])) }),
     pieces: L.pieces.map(at),
     decor: L.decor.map((o) => ({ ...at(o), s: o.s * (BIG_DECOR.has(o.m) ? G : (DECOR[o.m] ?? 1.15)) })),
     fields: L.fields.map((f) => ({ ...at(f), w: f.w * G, d: f.d * G })),
@@ -244,6 +246,8 @@ export interface Place {
   mirrored?: boolean;
   /** Where a few can stand off many: bridges, gates, gaps. */
   holds: P[];
+  /** Spots a story's script wants, by name (see search.ts, embers.ts, tombs.ts). */
+  spots?: Record<string, P[]>;
   /** Who lives there, and how many. */
   life: Partial<Record<Creature, number>>;
 }
@@ -644,6 +648,82 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     L.looks = { tree: [['fir2', 1.19], ['fir3', 0.9], ['fir1', 1.54], ['dead1', 1.3]], rock: [['rock1', 1.5], ['rock4', 1.3]] };
     L.life = { hare: 4, crow: 5 };
   },
+  // The Concord's Record House, out in the woods: a railed yard, three buildings full of copies, and things to hide behind.
+  // It's crept round one night (search.ts), and burned down on another (embers.ts), with the same doors and the same gate.
+  recordhouse(p, r) {
+    const L = p.place;
+    L.spots = {
+      start: [[-3, 47]],
+      // (At each of the three doors; and the gap in the rails at the back.)
+      finds: [[-11.6, 12], [11.6, -8], [0, -28.4]],
+      out: [[21, -47]],
+      // Where each guard walks, up and down.
+      r0: [[-7, 25], [-10, 12], [-7, 0]],
+      r1: [[16, 25], [4, 19], [12, 8]],
+      r2: [[7, 4], [10, -8], [6, -20]],
+      r3: [[-22, -6], [-10, -11], [-2, -10]],
+      r4: [[-15, -26], [-1, -25], [13, -26]],
+      r5: [[22, -22], [23, -34], [12, -37]],
+      cart: [[0, 25]],
+      boxes: [[-11.4, 16.5], [-11.4, 7], [11.4, -4], [11.4, -12.6], [4.6, -28], [-5, -28]],
+      // (Where Selwyn's people come in.)
+      ways: [[-26, -24], [27, 10], [21, -44], [-4, 38], [4, -2]],
+    };
+    p.road(2.2, [-6, 100], [-3, 47], [0, 31], [0, 4], [0, -28]).road(1.5, [0, 12], [-12, 12]).road(1.5, [0, -8], [12, -8]).road(1.3, [2, -26], [18, -38], [21, -47], [30, -70]);
+    p.flat(0, 8, 27).flat(0, -22, 27).field('paved', 0, -4, 6, 6, 0, true).field('paved', 0, -28, 9, 3.4);
+    p.dyed('#5b6f8f').put('house', -19, 12, 0.25, 0.92).put('house', 19, -8, 0.75, 0.92).dyed('#8a3f3a').put('townhall', 0, -38, 0, 0.9).of();
+    // The rails, with a gate in the front of them and a gap at the back.
+    p.wall('fence', [-30, 31], [-4, 31]).wall('fence', [4, 31], [30, 31]).wall('fence', [-30, 31], [-30, -47]).wall('fence', [30, 31], [30, -47]).wall('fence', [-30, -47], [17.5, -47]).wall('fence', [24.5, -47], [30, -47]);
+    p.arch(0, 31, 0, 2.2).put('postlantern', -5.4, 33, 0.25).put('postlantern', 5.4, 33, 0.75).put('sign', 6, 41, 0.9);
+    // What there is to keep behind.
+    p.wall('stonefence', [-3.4, 22], [-3.4, 9]).wall('stonefence', [2.6, 10], [2.6, -3]).wall('stonefence', [-15, -3], [-4, -3.6]).wall('stonefence', [-9, -17], [6, -17]).wall('stonefence', [15, -21], [15, -33]);
+    p.put('crates', -14, 20.6, 0.1).put('crates', -12.6, 21.4, 0.3, 0.8).put('crates', 14.6, 0.6, 0.6).put('crates', 7, 13, 0.2).put('crates', 8.6, 12.6, 0.5, 0.8).put('crates', -8, -31, 0.4).put('crates', 9, -30.4, 0.8).put('barrel', -13.4, 4).put('barrel', 14, -15).put('barrel', 7.6, -30.8);
+    p.put('wagon', 6, 23, 0.4).put('cart', -20, -14, 0.3).put('lumber', -23, 0, 0.24).put('lumber', 22, 5, 0.27).put('stonepile', 24, 20).put('stonepile', -20, -20).put('well', 0, -4, 0.1, 0.9).put('postlantern', -9, -23, 0.25).put('postlantern', 9, -23, 0.75).put('postlantern', -9.6, 17.6, 0.5, 0.9).put('postlantern', 9.6, -1, 0.5, 0.9);
+    // An orchard gone wild, and hedges against the walls.
+    p.put('tree1a', -23, 24, 0.3).put('autumn', 22, 25, 0.1).put('tree1b', -23, -31, 0.6).put('autumn', -12, -41, 0.2).put('tree1a', 13, -42, 0.8).put('autumn', 24, -13.5, 0.5).put('tree7b', -24, 4.6, 0.4);
+    for (const [x, z] of [[-14, 26], [10, 27], [-26, 14], [26, -2], [-26, -40], [6, -43], [-6, -43], [-17, -8], [17, 12]]) p.lay(['bush1', 'bush2', 'bush3'][Math.floor(r() * 3)], x, z, r(), 1.1);
+    p.strew(['flowers'], -18, 26, 5, 5).strew(['flowers'], 22, 16, 5, 4).strew(['crate', 'sack'], 0, -31, 5, 3).lay('bench', 4.6, 3, 0.75).lay('bench', -6, -28.6, 0);
+    p.clear(0, 14, 32).clear(0, -26, 34).clear(-3, 47, 5);
+    p.put('cragC', -46, 16, 0.3, 1.1).put('cragB', 47, -30, 0.6, 1.1).put('menhir', 12, 58).put('menhir', -14, 62);
+    L.cover = 150;
+    L.kinds = ['tree', 'tree', 'tree', 'tree', 'rock'];
+    L.looks = { tree: [['tree1a', 1.2], ['fir2', 1.19], ['autumn', 0.95], ['fir1', 1.5]], rock: [['rock1', 1.4], ['rock4', 1.2]] };
+    L.life = { hare: 5, bat: 8, crow: 4 };
+  },
+  // The Kings' Hill, above the old crypt: a processional way up it, a tomb at every turn, and the guards he had carved.
+  // (`tombs`: where you stand to read each one, from the bottom to the top. `guards`: the statues, in the order they wake.)
+  kingshill(p, r) {
+    const L = p.place;
+    const at: P[] = [[-14, 54], [14, 42], [-14, 27], [14, 15], [-14, 0], [14, -12], [-14, -27]];
+    L.spots = {
+      start: [[0, 76]],
+      tombs: [...at.map(([x, z]): P => [x * 0.5, z]), [0, -79]],
+      guards: [[-5, 36], [5, 34], [-5, 31], [-5, -6], [5, -4], [-5, -18], [5, -20], [-6, -37], [6, -37], [-6, -44], [6, -44]],
+    };
+    const way: P[] = [[0, 100], [0, 76], [0, 48], [0, 20], [0, -8], [0, -36], [0, -80]];
+    p.road(3.2, ...way);
+    for (const [x, z] of at) p.flat(x, z, 8).road(1.6, [0, z], [x * 0.6, z]).field('paved', x * 0.72, z, 3.4, 3.2).put('crypt', x * 1.12, z, x < 0 ? 0.25 : 0.75).put('tombopen', x * 0.72, z, x < 0 ? 0.25 : 0.75).put('shrinecandles', x * 0.78, z + 4, x < 0 ? 0.25 : 0.75).put('columnflag', x * 0.72, z - 4.4);
+    // The way up, lined.
+    for (const z of [68, 61]) for (const k of [-1, 1]) p.put('obelisk', 7 * k, z, 0, 0.5);
+    p.arch(0, 64.5, 0, 2);
+    for (const z of [47, 21, 7, -33]) for (const k of [-1, 1]) p.put('postlantern', 4.6 * k, z, 0.5 - 0.25 * k);
+    p.wall('stonefence', [-24, 62], [-24, 34], [3]).wall('stonefence', [24, 60], [24, 26], [2]).wall('stonefence', [-24, 18], [-24, -14], [1, 4]).wall('stonefence', [24, 6], [24, -26], [3]);
+    // The top: a round court, columns about it, and the one tomb that oughtn't to be there yet.
+    p.flat(0, -62, 21).field('paved', 0, -62, 17, 17, 0, true).ring(['column', 'column', 'columnflag'], 0, -62, 19, 13, 0.06, 0.44).ring(['column', 'columnflag', 'column'], 0, -62, 19, 13, 0.56, 0.94);
+    p.flat(0, -84, 10).put('church', 0, -91, 0, 0.8).put('tombopen', 0, -82, 0, 1.2).put('shrinecandles', -5, -83).put('shrinecandles', 5, -83).dyed('#e0b13c', 'gilt').put('obelisk', -9, -82, 0, 0.62).put('obelisk', 9, -82, 0, 0.62).of();
+    // Older graves on the slopes, and the trees somebody still trims.
+    const old = ['graveA', 'headstone', 'graveB', 'marker', 'graveC'];
+    for (const [x, z] of [[-34, 44], [34, 34], [-36, 8], [36, -4], [-34, -34]]) for (let i = 0; i < 7; i++) p.put(old[i % 5], x + ((i % 4) - 1.5) * 4.2, z + (Math.floor(i / 4) - 0.5) * 6, 0.02 * (r() - 0.5) * 4);
+    for (const z of [58, 34, 9, -18]) for (const k of [-1, 1]) p.put('fir3', 21 * k, z + 3 * k, r(), 0.9);
+    for (const [x, z] of [[-9, 47], [9, 34], [-9, 20], [9, 7], [-9, -7], [9, -19]]) p.lay('bush2', x, z, r(), 1).lay('flowers', x * 1.2, z + 2, r()).lay('flowers', x * 1.5, z - 2, r());
+    p.strew(['stones'], 0, -62, 17, 6, 0.5, -0.25).put('ribs', 42, -48, 0.2, 0.8).put('cragB', -48, -56, 0.2, 1.2).put('cragC', 48, 58, 0.6, 1.1).put('wagon', 5, 80, 0.35);
+    for (const [, z] of way) p.clear(0, z, 9);
+    p.clear(0, -62, 24);
+    L.cover = 84;
+    L.kinds = ['tree', 'tree', 'tree', 'rock', 'pillar'];
+    L.looks = { tree: [['fir3', 0.9], ['autumn', 0.95], ['tree1b', 1.1], ['fir2', 1.1]], rock: [['rock1', 1.4], ['cairn', 1]], pillar: [['menhir', 1.2], ['column', 1.25]] };
+    L.life = { crow: 10, dove: 8, hare: 6 };
+  },
   // Inside Emeric Lorne's head (see mind.ts): the crypt he's really in, and round it, each off by itself in the mist, what
   // he remembers. (`holds`: the village and the three children in it; where he was given the first license; the top of
   // the street and the bottom; the seat, and the barrel by it.)
@@ -748,6 +828,7 @@ export function placeFor(contract: string, r: () => number, mirror: boolean): Pl
     for (const o of [...L.cuts, ...L.banks, ...L.roads]) o.pts = o.pts.map(([x, z]) => [-x, z]);
     if (L.points) L.points = L.points.map(([x, z]) => [-x, z]);
     L.holds = L.holds.map(([x, z]) => [-x, z]);
+    for (const k in L.spots) L.spots[k] = L.spots[k].map(([x, z]) => [-x, z]);
   }
   return L;
 }

@@ -34,6 +34,7 @@ export const SFX_FILES = {
   equip: [require('../../assets/audio/sfx/equip.wav')],
   victory: [require('../../assets/audio/sfx/victory.wav')],
   defeat: [require('../../assets/audio/sfx/defeat.wav')],
+  bell: [require('../../assets/audio/sfx/bell.wav')],
   page: [require('../../assets/audio/sfx/page.wav')],
   bow: [require('../../assets/audio/sfx/bow.wav')],
   cast_fire: [require('../../assets/audio/sfx/cast_fire.wav')],

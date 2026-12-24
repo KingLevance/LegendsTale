@@ -189,6 +189,7 @@ const GAIN: Record<SfxId, number> = {
   equip: 0.5,
   victory: 0.8,
   defeat: 0.7,
+  bell: 0.9,
   page: 0.5,
   bow: 0.4,
   cast_fire: 0.6,

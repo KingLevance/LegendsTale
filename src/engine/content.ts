@@ -231,6 +231,22 @@ export const CAUSES: ContractDef[] = [
   c({ id: 'errand', name: 'An Errand at Hollin', description: 'The Concord wants you to burn a Frostmark village while you’re dressed as an Aurelian soldier. Aurelia will get the blame, and it will start a war. Your warning should have gotten everybody out.', kind: 'raid', tier: 4, rank: 0, employer: 'aurelia', enemy: 'frostmark', biome: 'snow', like: 'pass', allies: 5, enemies: 8, reserves: 3, difficulty: 2.8, pay: 1600, renown: 700, xp: 900 }),
 ];
 
+/** What there is to do between the big battles (see records.ts): only while it's time for each. */
+export const NIGHTS: ContractDef[] = [
+  c({ id: 'records', name: 'The Record House', description: 'The Concord keeps a copy of everything it writes in a walled yard out in the woods. Sneak in with Perrin tonight, and find out what’s in there. There’s no fighting in this one: stay out of the light of the guards’ lanterns.', kind: 'raid', tier: 3, rank: 0, employer: 'verdane', biome: 'plains', like: 'recordhouse', allies: 0, enemies: 0, reserves: 1, difficulty: 1, pay: 0, renown: 300, xp: 500 }),
+  c({ id: 'bell', name: 'The Evening Bell', description: 'Both armies at Drakmoor Gate have stopped for an hour, to carry off their wounded. When the evening bell rings, they’ll open a second letter. Show both captains the first ones before it does.', kind: 'front', tier: 4, rank: 0, employer: 'verdane', enemy: 'drakmoor', biome: 'ruins', like: 'gate', allies: 14, enemies: 15, reserves: 100, difficulty: 3.6, pay: 1200, renown: 500, xp: 700 }),
+  c({ id: 'embers', name: 'Burning the Records', description: 'Arbiter Selwyn’s people are burning down the Record House, so that nobody can ever prove what the Concord did. Carry the boxes of records to Venn’s cart before the fire gets them. Nobody’s paying you for this one.', kind: 'raid', tier: 4, rank: 0, employer: 'verdane', biome: 'plains', like: 'recordhouse', allies: 0, enemies: 0, reserves: 1, difficulty: 3, pay: 0, renown: 500, xp: 800 }),
+  c({
+    id: 'tombs', name: 'The Kings’ Hill', description: 'Eight kings of Aurelia have tombs on this hill, and the words on all of them are in the same handwriting. Go up the hill, and read the stone on every tomb.', kind: 'raid', tier: 4, rank: 0, employer: 'aurelia', biome: 'plains', like: 'kingshill', allies: 0, enemies: 0, reserves: 1, difficulty: 3.2, pay: 0, renown: 500, xp: 800,
+    hunt: {
+      name: 'The Kings’ Keeper', element: 'light', model: 'blackKnight', as: 'knight', scale: 2.3, hp: 60, moves: ['ring', 'lines', 'marks'], at: [0, -62], seek: 'Read the stone on every tomb', sign: '#ffe0a0',
+      hello: ['You’ve read the stones. The King told me not to let anybody leave who had.'],
+      half: ['He told me to wait here until he came back. I’ve been waiting for two hundred years.'],
+      end: ['Then I don’t have to wait anymore. Thank you.'],
+    },
+  }),
+];
+
 /** Speaker Rime, off up the road with a lantern (see LANTERN in heir.ts): only while there's somebody to follow. */
 export const LANTERNS: ContractDef[] = [
   c({ id: 'lantern', name: 'After Speaker Rime', description: 'Speaker Rime wants to burn four villages, and nobody knows which. She’s gone up into the Frostmark hills by herself tonight. Follow her lantern, and find out where she’s going. There’s no fighting in this one: stay back, and don’t let her see you.', kind: 'raid', tier: 3, rank: 0, employer: 'frostmark', biome: 'snow', like: 'eskerfell', allies: 0, enemies: 0, reserves: 1, difficulty: 1, pay: 0, renown: 300, xp: 500 }),
@@ -246,7 +262,7 @@ export const KINGS: ContractDef[] = [
     nobody hires you for it, and it pays nothing but the license. */
 export const EXAM = c({ id: 'exam', name: 'The License Exam', description: 'Learn the ropes with Grandmaster Venn, then spar with the other candidate, Perrin Rook.', kind: 'raid', tier: 1, rank: 0, employer: 'aurelia', biome: 'plains', allies: 0, enemies: 0, reserves: 1, difficulty: 1, pay: 0, renown: 0, xp: 0 });
 
-export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries([...CONTRACTS, ...HUNTS, ...CAUSES, ...LANTERNS, ...KINGS, EXAM].map((x) => [x.id, x]));
+export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries([...CONTRACTS, ...HUNTS, ...CAUSES, ...NIGHTS, ...LANTERNS, ...KINGS, EXAM].map((x) => [x.id, x]));
 
 /** The Concord's share of every contract, paid on top of the fee by whoever does the hiring. */
 export const TITHE = 0.15;

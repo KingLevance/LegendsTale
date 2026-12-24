@@ -46,14 +46,15 @@ describe('Lantern House', () => {
     expect(trackedGoal(s.hero)!.board).toBe(CONTRACT_BY_ID[contract].name);
     expect(ways(s)).toEqual(['contracts', 'leave', 'leave', 'leave']);
   });
-  const done = { caused: true, settled: true, founder: true, rime: true };
+  const done = { caused: true, settled: true, founder: true, saved: true, rime: true };
   it.each([
     ['how to begin', { choice: 'overthrow', heard: undefined }],
     ['the invitation', { heard: undefined, invited: undefined }],
     ['the letter Venn didn’t write', { caused: true, settled: true }],
     ['the plan', { ...done, choice: 'overthrow', rime: undefined }],
     ['the licenses', { ...done, choice: 'overthrow' }],
-    ['the King’s letter', { ...done, pick: JOBS.uphold[1].id, helped: true, warned: 2 }],
+    ['the drawings', { ...done, pick: JOBS.uphold[1].id, helped: true, warned: 2 }],
+    ['the King’s letter', { ...done, pick: JOBS.uphold[1].id, helped: true, warned: 2, stones: true, tombed: true }],
   ] as [string, Partial<Story>][])('has Venn’s room in it, where the secrets are told, and not at the board: %s', (_, story) => {
     const { hero } = start(story);
     expect(vennWaiting(hero)).toBe(true);

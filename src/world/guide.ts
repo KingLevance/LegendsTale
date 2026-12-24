@@ -2,6 +2,7 @@
    to be dealt with; and a few words of what that is. (How it's drawn is in guideview.ts.) */
 import type { Goal } from '../engine/goal';
 import { whoAt } from './arena';
+import { nightWay } from './night';
 import type { Sim } from './sim';
 
 export interface Way {
@@ -52,14 +53,24 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
     return best;
   };
   const foes = () => sim.units.filter((u) => u.team === 1 && u.state !== 'dead' && !((u.down ?? 0) > 0));
+  // (The nights between have scripts of their own, and know what's next.)
+  if (b.night) {
+    const next = nightWay(b.night, sim);
+    if (next) return to(next.at, next.near, next.say);
+    if (b.night.kind === 'records') return null;
+  }
   // (A hunt's about one thing: where it is, and then it.)
-  if (b.hunt && !b.hunt.who) return to(b.hunt.lair, 6, b.hunt.def.seek);
+  if (b.hunt && !b.hunt.who && !b.night) return to(b.hunt.lair, 6, b.hunt.def.seek);
   if (b.hunt?.who && b.hunt.who.state !== 'dead') return to(b.hunt.who, 12, `Beat ${b.hunt.def.name}`);
   if (b.sunder?.stage === 'posts') {
     const post = nearest(b.sunder.posts.filter((q) => !q.done));
     if (post) return to(post, 5, 'Put out the post');
   }
   if (b.siege?.stage === 'case') return to(b.siege, 3, 'Get the courier’s bag');
+  if (b.siege?.stage === 'run') return to(b.siege.camp, 8, 'Take the bag back to camp');
+  if (b.siege?.stage === 'meet' && b.siege.captain) return to(b.siege.captain, 4, 'Show the League’s captain');
+  if (b.siege?.stage === 'cross' && b.siege.marshal) return to(b.siege.marshal, 4, 'Show Drakmoor’s marshal');
+  if (b.siege?.day === 2 && !b.siege.turned) return null;
   const torch = b.cause && nearest(b.cause.torches.map((q) => q.u).filter((u) => u.state !== 'dead'));
   if (torch) return to(torch, 10, 'Stop the torches');
   const turned = !!b.siege?.turned || !!b.sunder && b.sunder.stage !== 'posts';

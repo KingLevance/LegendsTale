@@ -1,6 +1,7 @@
 /* Every type the game rules use. The engine is plain TypeScript with no React Native imports, so it runs under Jest
    as-is and the real-time world (src/world) can report what happens to it as Actions. */
 import type { Ending } from './after';
+import type { Found } from './records';
 import type { Path, Story } from './story';
 
 
@@ -310,7 +311,7 @@ export interface ContractResult {
   report?: BattleReport;
   /** Perrin Rook was there: you beat them, they fought beside you, or neither was settled. */
   rival?: 'beaten' | 'beside' | 'met';
-  /** The courier's papers have been read, at Drakmoor Gate (see story.ts). */
+  /** Whatever there was to be read there has been (see records.ts). */
   papers?: boolean;
   /** What you did about the King (see after.ts). */
   ending?: Ending;
@@ -357,6 +358,8 @@ export interface Payout {
   missed?: boolean;
   /** You've been to Drakmoor Gate, and know. */
   revealed?: boolean;
+  /** Something else you've found out along the way (see FOUND in records.ts). */
+  found?: Found;
   /** Hollin's burned, or hasn't; and the Sundering's settled: on which road. */
   caused?: Path;
   settled?: Path;
@@ -394,6 +397,8 @@ export type Action =
   | { type: 'recalled' }
   /** What Mr. Sallow had under the counter. */
   | { type: 'rubbing' }
+  /** Worked out whose handwriting it is, at the fountain. */
+  | { type: 'match' }
   /** Told Perrin, at the fountain; and had whatever it is Venn's got for you. */
   | { type: 'choose'; path: Path }
   | { type: 'heard' }

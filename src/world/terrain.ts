@@ -34,6 +34,8 @@ export const GROUNDS: Record<string, GroundLook> = {
   mind: { road: '#b9aebb', stone: '#bdb5c6', till: '#8d8194', furrows: false, sheet: '#8a8494', icy: false, grass: { much: 0.6, tall: 0.55, tip: '#e2dcb8' }, water: ['#b9c4d6', '#7484a4', '#ffffff'] },
   eskerfell: { road: '#a9b6cc', stone: '#97a5bb', till: '#8898b0', furrows: false, sheet: '#9fd4ee', icy: true, grass: { much: 0.16, tall: 0.5, tip: '#cddbe4' }, water: ['#a8dcee', '#3b7fae', '#ffffff'] },
   nest: { road: '#a3b2c9', stone: '#8fa0b8', till: '#8898b0', furrows: false, sheet: '#8ccbe8', icy: true, grass: { much: 0.18, tall: 0.55, tip: '#cddbe4' }, water: ['#9ad4ec', '#34719e', '#ffffff'] },
+  recordhouse: { road: '#b39a72', stone: '#a7a49c', till: '#6d5236', furrows: false, sheet: '#4b4440', icy: false, grass: { much: 0.95, tall: 0.6, tip: '#a9c96a' }, water: ['#6fa4b6', '#21507d', '#d8ebff'] },
+  kingshill: { road: '#d6c49c', stone: '#cfc6b4', till: '#8a6a48', furrows: false, sheet: '#6a5f58', icy: false, grass: { much: 0.9, tall: 0.5, tip: '#d8d87c' }, water: ['#6fc4c6', '#2179ad', '#e8fbff'] },
   gate: { road: '#97826c', stone: '#8f8680', till: '#5b4636', furrows: false, sheet: '#38302f', icy: false, grass: { much: 0.45, tall: 0.5, tip: '#c7a866' }, water: ['#8a9a90', '#3c5058', '#e8dcc8'] },
   sundering: { road: '#8f7f98', stone: '#857a94', till: '#574a66', furrows: false, sheet: '#3a3148', icy: false, grass: { much: 0.3, tall: 0.55, tip: '#b79ad0' }, water: ['#8a6fe0', '#2a1f66', '#d9c8ff'] },
 };

@@ -19,6 +19,8 @@ const ROWS: Record<string, Row[]> = {
   nest: [['peaks', 18, '#6d8cc0', 0.45], ['peaks', 11, '#567aae', 0.55], ['firs', 5, '#48688a', 0.65]],
   mind: [['peaks', 11, '#cfc6dc', 0.3], ['city', 9, '#c2b6d2', 0.4], ['dead', 5.5, '#ab9fbe', 0.5]],
   eskerfell: [['peaks', 22, '#6d8cc0', 0.45], ['peaks', 13, '#567aae', 0.55], ['firs', 6.5, '#48688a', 0.68]],
+  recordhouse: [['peaks', 9, '#6f86b4', 0.4], ['hills', 6, '#5c7f86', 0.5], ['firs', 7, '#3f6a56', 0.66]],
+  kingshill: [['peaks', 12, '#93a3d2', 0.4], ['city', 10, '#b9a07c', 0.5], ['hills', 4.5, '#8fa878', 0.55]],
   gate: [['peaks', 13, '#8a5f5c', 0.45], ['city', 15, '#6a4246', 0.62], ['city', 8, '#4c2f36', 0.74]],
   sundering: [['shards', 22, '#6a4c9a', 0.55], ['peaks', 14, '#5a4288', 0.6], ['isles', 8, '#432f6c', 0.72]],
 };

@@ -3,6 +3,7 @@
 import { rng } from '../engine/rng';
 import { EXAM } from '../engine/content';
 import { KING } from '../engine/after';
+import { EMBERS, RECORDS } from '../engine/records';
 import { isCause, LANTERN_ID } from '../engine/story';
 import { ELEMENTS, MAGIC } from '../engine/schools';
 import type { Biome, ContractDef, Element } from '../engine/types';
@@ -435,6 +436,10 @@ const LANDS: Record<string, Partial<Land>> = {
   // Eskerfell: a fold in the hills, and a road up it.
   mind: { levels: 2, step: 1.4, hollows: 0, mounds: 2, crags: 0 },
   eskerfell: { valley: 7, levels: 2, step: 1.4, crisp: 0.3, mounds: 3, hollows: 0, crags: 2, gathered: 0.55 },
+  // The Record House: a level yard in the woods.
+  recordhouse: { base: 2.6, levels: 1, step: 1, roll: 0.2, mounds: 3, moundH: 3, hollows: 0, crags: 0, gathered: 0.45 },
+  // The Kings' Hill: up all the way, and falling off to either side.
+  kingshill: { base: 3.4, climb: 15, levels: 2, step: 1.2, crisp: 0.4, roll: 0.25, mounds: 2, moundH: 2.4, hollows: 0, crags: 1, gathered: 0.6 },
   // The gate stands on high ground: you storm it uphill, terrace by terrace.
   gate: { base: 2.4, climb: 4.5, levels: 2, step: 1.2, span: 120, crisp: 0.6, mounds: 2, moundH: 2.6, hollows: 0, crags: 1 },
   // The Sundering: the land has split, and the sea has come into the cracks.
@@ -769,5 +774,5 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
   }
   // (The fountain's in its place whichever way you've come to the square.)
   if (contract.id === KING.overthrow) obstacles.unshift(...squareOf());
-  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, place: place ?? undefined, contract: contract.like ?? contract.id, night: isCause(contract.id) || contract.id === KING.overthrow || contract.id === LANTERN_ID, obstacles, spawns, points, stations: [] };
+  return { kind: 'battle', biome: contract.biome, halfX, halfZ, round: false, heightAt, slopeAt, grid, land, seed, place: place ?? undefined, contract: contract.like ?? contract.id, night: isCause(contract.id) || contract.id === KING.overthrow || contract.id === LANTERN_ID || contract.id === RECORDS || contract.id === EMBERS, obstacles, spawns, points, stations: [] };
 }

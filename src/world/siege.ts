@@ -1,9 +1,19 @@
-/* The Siege of Drakmoor Gate, once you have all six of Perrin's clues (act three; what's said is in engine/story.ts).
+/* Drakmoor Gate, once you have all six of Perrin's clues (act three; what's said is in engine/story.ts and records.ts).
+   It takes two days. The first is the siege:
 
      front    the siege, as anybody would find it, with Perrin beside you
      case     a courier goes down with a Concord seal on their bag: go and get it
      reading  the world stands still while you read what was in it
-     turn     you look up, and nobody's fighting: both armies are round you in a ring
+     run      the Concord's own guards want it back: get to your camp with it
+     home     ...and you have
+
+   And the second is the evening bell, a few nights later:
+
+     meet     the armies have stopped for an hour, and stand facing each other: show the League's captain the letters
+     captain  (being shown them)
+     cross    over to the other side, to Drakmoor's marshal
+     marshal  (being shown them), and the bell goes
+     turn     both armies are round you in a ring
      waves    they come out of it at you, a few at a time, from both sides
      arrive   Arbiter Selwyn, who'd rather do it herself (see arbiter.ts)
      duel     ...and twice in it, a seal over the whole field that only Perrin's ward keeps out
@@ -12,13 +22,15 @@
 
    From the turn on it isn't a front any more: there are no reserves or banners in it, only the four times Perrin can get
    you back up. The sim runs it (`stepSiege`); Perrin's own part is the same as on any contract (see rival.ts). */
+import { RUN, TRUCE } from '../engine/records';
 import { SIEGE, type Said } from '../engine/story';
 import { ARB_ARRIVE, calmArb, SEAL_TIME, SEAL_WIDE, WARD_WIDE, type ArbMove } from './arbiter';
-import { say, type Rival } from './rival';
+import { say, sayNext, type Rival } from './rival';
 import type { Sim, Unit } from './sim';
 
-export type SiegeStage = 'front' | 'case' | 'reading' | 'turn' | 'waves' | 'arrive' | 'duel' | 'yield' | 'out' | 'done';
+export type SiegeStage = 'front' | 'case' | 'reading' | 'run' | 'home' | 'meet' | 'captain' | 'cross' | 'marshal' | 'turn' | 'waves' | 'arrive' | 'duel' | 'yield' | 'out' | 'done';
 export interface Siege {
+  day: 1 | 2;
   stage: SiegeStage;
   /** Seconds into that, and that you've been on the field. */
   t: number;
@@ -41,7 +53,11 @@ export interface Siege {
   ward: { x: number; z: number };
   away: boolean;
   /** Said already. */
-  told: Partial<Record<'long' | 'nobody', boolean>>;
+  told: Partial<Record<'long' | 'nobody' | 'second' | 'bell', boolean>>;
+  /** Your camp, on the first day; and whoever each army has speaking for it, on the second. */
+  camp: { x: number; z: number };
+  captain: Unit | null;
+  marshal: Unit | null;
 }
 /** What it may ask of the sim. */
 export interface SiegeKit {
@@ -59,6 +75,10 @@ export interface SiegeKit {
   lock(u: Unit): void;
   put(u: Unit, x: number, z: number): void;
   hurt(share: number, by: Unit): void;
+  /** The Concord's guards, so many of them, about a spot; and off they go again. */
+  guards(x: number, z: number, n: number): void;
+  dismiss(): void;
+  bell(): void;
   /** Her seal comes down on her own side as well: whoever's in reach is knocked flat, and some don't get up. */
   topple(x: number, z: number, r: number): void;
   feed(text: string): void;
@@ -77,7 +97,12 @@ const SEAL_HARM = 0.85;
 const ALOFT = 4.5;
 export const SECOND_WINDS = 4;
 
-export const makeSiege = (): Siege => ({ stage: 'front', t: 0, clock: 0, x: 0, z: 0, r: RING, read: false, turned: false, wave: 0, pause: 0, boss: null, seals: 0, seal: -1, ward: { x: 0, z: 0 }, away: false, told: {} });
+/** How far off the camp the second lot of guards are waiting, and how near is home. */
+const CUT_OFF = 46;
+const HOME = 13;
+const CLOSE = 4.2;
+
+export const makeSiege = (day: 1 | 2 = 1, camp = { x: 0, z: 0 }): Siege => ({ day, camp, captain: null, marshal: null, stage: day === 1 ? 'front' : 'meet', t: 0, clock: 0, x: 0, z: 0, r: RING, read: false, turned: false, wave: 0, pause: 0, boss: null, seals: 0, seal: -1, ward: { x: 0, z: 0 }, away: false, told: {} });
 
 /** The least health she can be brought to for now. */
 export const floorOf = (s: Siege, u: Unit) => u.maxHp * (SEALS[s.seals] ?? DONE);
@@ -143,6 +168,62 @@ export function stepSiege(s: Siege, r: Rival, sim: Sim, dt: number, kit: SiegeKi
   }
   if (s.stage === 'reading') {
     if (!s.read) return null;
+    // Between you and where they've come from: which is to say, not between you and your camp.
+    const a = Math.atan2(p.x - s.camp.x, p.z - s.camp.z);
+    kit.guards(p.x + Math.sin(a) * 9, p.z + Math.cos(a) * 9, 5);
+    kit.feed('The Concord wants its bag back!');
+    say(r, RUN.first);
+    to(s, 'run');
+    return null;
+  }
+  if (s.stage === 'run') {
+    const dx = p.x - s.camp.x;
+    const dz = p.z - s.camp.z;
+    const far = Math.hypot(dx, dz);
+    if (!here) return null;
+    hint(r, `Take the bag back to your camp · ${Math.round(far / 5) * 5} m`, 0.5);
+    if (!s.told.second && far < CUT_OFF && s.t > 3) {
+      s.told.second = true;
+      // (In the way, but with room to go round them.)
+      kit.guards(s.camp.x + (dx / far) * Math.max(HOME + 6, far - 13), s.camp.z + (dz / far) * Math.max(HOME + 6, far - 13), 6);
+      say(r, RUN.second);
+    }
+    if (far > HOME) return null;
+    r.hintLeft = 0;
+    kit.dismiss();
+    say(r, RUN.home);
+    to(s, 'home');
+    return null;
+  }
+  if (s.stage === 'home') {
+    if (s.t > 1.5 && quiet(r)) to(s, 'done');
+    return null;
+  }
+
+  // --- The second day.
+  if (s.stage === 'meet' || s.stage === 'cross') {
+    const u = (s.stage === 'meet' ? s.captain : s.marshal)!;
+    const far = Math.hypot(p.x - u.x, p.z - u.z);
+    if (!here || !p.onGround) return null;
+    if (quiet(r) || s.stage === 'cross') hint(r, s.stage === 'meet' ? 'Show the letters to the League’s captain' : 'Show the letters to Drakmoor’s marshal', 0.5);
+    if (far > CLOSE || (s.stage === 'meet' && s.t < 1)) return null;
+    r.hintLeft = 0;
+    sayNext(r, s.stage === 'meet' ? TRUCE.captain : TRUCE.marshal);
+    to(s, s.stage === 'meet' ? 'captain' : 'marshal');
+    return { x: u.x, z: u.z };
+  }
+  if (s.stage === 'captain') {
+    if (s.t > 0.5 && quiet(r)) to(s, 'cross');
+    return null;
+  }
+  if (s.stage === 'marshal') {
+    if (!s.told.bell && s.t > 0.5 && !r.queue.length) {
+      s.told.bell = true;
+      kit.bell();
+      kit.feed('The evening bell is ringing.');
+    }
+    if (s.t < 0.5 || !quiet(r)) return null;
+    s.read = true;
     s.turned = true;
     kit.surround(s);
     say(r, SIEGE.turn);
@@ -327,5 +408,7 @@ function wardSpot(s: Siege, p: { x: number; z: number }) {
 /** The line over the fight, once it's turned. */
 export function siegeLabel(s: Siege, left: number): string | null {
   if (s.stage === 'waves') return left > 0 ? `Both armies · ${left} coming at you` : 'Both armies';
+  if (s.stage === 'run' || s.stage === 'home') return 'The courier’s bag';
+  if (s.day === 2 && !s.turned) return 'The truce';
   return s.turned ? (s.stage === 'duel' ? 'The Concord' : 'Surrounded') : null;
 }

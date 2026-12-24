@@ -35,6 +35,8 @@ const PAINTS: Record<string, Paint> = {
   nest: { leaves: ['#41705f', '#507a68'], snow: 0.9, stone: '#8c9cb2', wash: ['#6d86a8', 0.16] },
   mind: { leaves: ['#b98f6a', '#a8a07c', '#94889c'], stone: '#c0bacb', wash: ['#b9b0cc', 0.18] },
   eskerfell: { leaves: ['#3f7a5c', '#356b54', '#41705f'], snow: 0.95, stone: '#8c9cb2', wash: ['#5b6c8c', 0.2] },
+  recordhouse: { leaves: ['#4f7f45', '#5f8f4a', '#a8763a', '#3f6f48'], stone: '#a3a3a6' },
+  kingshill: { leaves: ['#4f8d4c', '#c98a3c', '#7bb044', '#3f7a4c'], stone: '#d3cab8' },
   gate: { leaves: ['#9a5a30', '#84603a', '#7a6a44'], stone: '#9c938e', wash: ['#6b5148', 0.16] },
   sundering: { leaves: ['#6a5a78', '#7a5f6a'], stone: '#8d8299', wash: ['#5b4a78', 0.22] },
   // Magacia: pale stone, and blossom among the green.
@@ -352,6 +354,17 @@ const MADE: Record<string, () => THREE.BufferGeometry> = {
   obelisk: once('obelisk', () => {
     const box = (r0: number, r1: number, h: number, y: number, c: string, low = 1) => shade(new THREE.CylinderGeometry(r1, r0, h, 4, 1).rotateY(Math.PI / 4).translate(0, y + h / 2, 0), c, low);
     return mergeGeometries([box(0.82, 0.78, 0.3, 0, '#8a8680'), box(0.62, 0.58, 0.2, 0.3, '#77736c'), box(0.5, 0.33, 2.5, 0.5, '#a5a098', 0.8), box(0.47, 0.46, 0.08, 1.2, '#6d6961'), box(0.41, 0.405, 0.08, 2.1, '#6d6961'), box(0.34, 0.0, 0.5, 3, '#e8b23c')])!;
+  }),
+  // A king's tomb, of cut stone, with its lid pushed half off, and nobody in it.
+  tombopen: once('tombopen', () => {
+    const block = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, low = 1) => shade(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), c, low);
+    const lid = [block(1.28, 0.14, 2.5, 0, 0, 0, '#b4aea2'), block(0.86, 0.1, 2.06, 0, 0.14, 0, '#a29c90'), block(0.1, 0.05, 1.3, 0, 0.24, 0, '#d9a83a'), block(0.5, 0.05, 0.1, 0, 0.24, -0.32, '#d9a83a')];
+    return mergeGeometries([
+      block(1.5, 0.16, 2.7, 0, 0, 0, '#7d786f'),
+      ...[-1, 1].flatMap((k) => [block(0.17, 0.66, 2.36, 0.5 * k, 0.16, 0, '#a5a098', 0.7), block(0.83, 0.66, 0.17, 0, 0.16, 1.095 * k, '#a5a098', 0.7), block(0.05, 0.1, 2.2, 0.6 * k, 0.5, 0, '#d9a83a')]),
+      block(0.83, 0.02, 2.02, 0, 0.17, 0, '#15130f'),
+      ...lid.map((g) => g.rotateZ(-0.62).rotateY(0.14).translate(0.93, 0.42, 0.1)),
+    ])!;
   }),
   // Flags on a string, from one lamp to the next.
   bunting: once('bunting', () => {

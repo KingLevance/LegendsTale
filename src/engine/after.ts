@@ -159,19 +159,17 @@ export const PICKING: Record<Path, { lines: string[]; ask: string; note: string 
 export const SUMMONS: Record<Path, { lines: string[]; given: Clue }> = {
   overthrow: {
     lines: [
-      'You’d better sit down. There’s a letter for you, in that same old handwriting.',
-      'It’s from the person who was taking our magic. It’s Emeric Lorne. He’s the mage who founded this city, three hundred years ago, and he’s still alive!',
-      'He’s the King of Aurelia. He’s been the last nine kings of Aurelia, one after the other. Our magic is what’s been keeping him alive.',
+      'You’d better sit down. There’s a letter for you, in that same old handwriting, and this time he’s signed it. It says “Emeric Lorne.” You were right about him!',
+      'Our magic is what’s kept him alive for three hundred years. We stopped it when we canceled the licenses, so now he’s dying.',
       'And he’s coming here tonight. He told me to clear the square, so nobody gets hurt. The kids are hiding in the Undercroft with Nan.',
     ],
     given: { title: 'A letter from the King', text: '“I will be in the square at nightfall, and I will come alone. You have cut off the magic that keeps me alive, and I have to take it back. I’m sorry. Emeric Lorne.”' },
   },
   uphold: {
     lines: [
-      'Is the door shut? Good. It’s here. The King of Aurelia is sending for you. He wants you to meet him tonight, at the old crypt.',
-      'And Pell’s worked out where the missing magic goes. It’s the licenses! Each one takes a little of our magic every day, and it all goes to him.',
+      'Is the door shut? Good. It’s here. The King of Aurelia is sending for you. He wants you to meet him tonight, at the old crypt. And he’s signed it “Emeric Lorne.” You were right about him!',
+      'Pell’s worked out where the missing magic goes. It’s the licenses! Each one takes a little of our magic every day, and it all goes to him. That’s how he’s lived for three hundred years.',
       'It’s my stamp that does it. They told me never to ask why it got warm, so I never did. I stamped yours. I’m so sorry.',
-      'His real name’s Emeric Lorne. He’s the mage who founded this city, three hundred years ago. He’s been the last nine kings of Aurelia, and our magic is what’s kept him alive.',
       'You don’t have to go. But this is what you did it all for, isn’t it? Please be careful.',
     ],
     given: { title: 'An invitation', text: '“You have done everything I asked. Come to the old crypt tonight, and I’ll tell you who I am and what I want from you. Emeric Lorne.”' },

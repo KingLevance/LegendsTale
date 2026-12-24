@@ -13,7 +13,7 @@ import type { UnitKind } from '../engine/types';
 import type { RookMove } from './rook';
 import type { Sim, Unit } from './sim';
 
-export type Speaker = 'venn' | Voice;
+export type Speaker = Voice;
 export const SPEAKER: Record<Speaker, { name: string; color: string }> = {
   venn: { name: 'Grandmaster Venn', color: '#e9c46a' },
   you: { name: 'You', color: '#ffffff' },
@@ -21,6 +21,7 @@ export const SPEAKER: Record<Speaker, { name: string; color: string }> = {
   arbiter: { name: 'Arbiter Selwyn', color: '#ffd36a' },
   captain: { name: 'A captain', color: '#ffb3a0' },
   soldier: { name: 'A soldier', color: '#cfe0ff' },
+  marshal: { name: 'Drakmoor’s marshal', color: '#ff9a8a' },
   warden: { name: 'Concord Warden', color: '#fff0c4' },
   villager: { name: 'A villager', color: '#bfe6ff' },
   raider: { name: 'A raider', color: '#ffb3a0' },

@@ -4,6 +4,7 @@ import { KINGS_SPELL, KINGS_SWORD } from './after';
 import { OUTFITS, SCHOOLS, SPELLS } from './content';
 import { FROM_ROBE } from './outfits';
 import { stockUp } from './testing';
+import type { Story } from './story';
 import type { GameState, OutfitId } from './types';
 
 /** A hero from when robes did the work and outfits were only for show. */
@@ -23,6 +24,15 @@ function dress(h: Robed) {
   if (h.appearance) h.appearance.outfit = null;
   delete h.robes;
   delete h.loadout.robe;
+}
+
+/** The story used to be told over fewer nights than it is now (see records.ts). Whoever's already heard what one of the
+    new ones tells isn't sent back for it. (And whoever hasn't goes on from the first thing they haven't heard: nothing
+    they've done is undone.) */
+function catchUp(at: Story) {
+  if (at.revealed) at.letters = at.matched = at.searched = true;
+  if (at.choice === 'overthrow' && (at.rime || at.pick || at.helped || at.summoned || at.ending)) at.saved = true;
+  if (at.summoned || at.ending) at.stones = at.tombed = true;
 }
 
 export function serialize(state: GameState): string {
@@ -49,6 +59,7 @@ export function deserialize(raw: string | null): GameState | null {
     // (Told about Hollin at the board, before there was a tower to be told it in, and not been yet: asked up there now.)
     const at = s.hero.story;
     if (at?.choice === 'uphold' && at.heard && !at.invited && !at.caused) delete at.heard;
+    if (at) catchUp(at);
     s.hero = stockUp(s.hero);
     return s as GameState;
   } catch {
