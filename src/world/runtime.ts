@@ -146,7 +146,7 @@ export interface HudSnapshot {
   tint: string | null;
   /** The spell just read off a scroll, for as long as the news of it shows. */
   scroll: SpellId | null;
-  cut: { key: number; name: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
+  cut: { key: number; name: string; note?: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
 }
 
 /** Where a point in the world lands on screen (0..1 across and down), or null if it's behind the camera. */
@@ -709,7 +709,7 @@ export class WorldRuntime {
       unarmed: !!b?.stalk || (b?.king?.stage === 'mind' && !b.king.mind!.armed) || beaten,
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,
-      cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
+      cut: ((c) => (c ? { key: c.key, name: c.name, note: c.note, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }
 }

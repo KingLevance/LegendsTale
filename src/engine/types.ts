@@ -22,6 +22,8 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   | 'scalesoftruth'
   // Locusts, that keep them busy (locusts.ts, spells9.ts).
   | 'locustswarm'
+  // Snow, and what gets up out of it (snowfield.ts, whiteout.ts).
+  | 'whiteout'
   // Emeric Lorne's own (spells6.ts).
   | 'blooddraw';
 

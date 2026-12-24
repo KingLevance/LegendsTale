@@ -348,7 +348,7 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
     emissive: glowing ? new THREE.Color('#7df9ff') : new THREE.Color('#000000'),
     emissiveIntensity: glowing ? 1.2 : 0,
   });
-  plastic(mat);
+  plastic(mat, true);
   const cloth = !!(dye && areas?.length && s.map);
   const tone = !!((skin || hair) && bare?.length && s.map);
   if (cloth || tone) {

@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Arena, Obstacle } from './arena';
 import { Cover, CoverPart, plastic, RIM_LIGHT } from './art';
 import { modelNow } from './models';
+import { snowy } from './snow';
 import type { Coat } from './places';
 
 /** How a map paints what stands on it. */
@@ -69,6 +70,7 @@ function material(clear: boolean): THREE.MeshPhongMaterial {
   outgoingLight += uRim * rim;
 }
 #include <opaque_fragment>`);
+    snowy(shader);
   };
   m.customProgramCacheKey = () => `legendstale-scenery-${clear}`;
   return m;

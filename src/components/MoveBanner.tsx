@@ -7,13 +7,14 @@ import { Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions, View
 const native = Platform.OS !== 'web';
 const commas = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-export function MoveBanner({ name, spell, color, seconds, hits, dealt, total }: { name: string; spell?: boolean; color: string; seconds: number; hits: number; dealt: number; total: boolean }) {
+export function MoveBanner({ name, note, spell, color, seconds, hits, dealt, total }: { name: string; note?: string; spell?: boolean; color: string; seconds: number; hits: number; dealt: number; total: boolean }) {
   const { width, height } = useWindowDimensions();
   const bar = Math.round(height * 0.085);
   const side = Math.max(20, width * 0.06);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Frame name={name} spell={spell} color={color} seconds={seconds} width={width} height={height} />
+      {note ? <Note key={note} note={note} color={color} left={side} bottom={bar + height * 0.06} /> : null}
       {hits >= 2 || total ? (
         <View style={[styles.count, { right: side, top: bar + height * 0.16 }]}>
           {hits >= 2 ? (
@@ -77,6 +78,29 @@ const Frame = memo(function Frame({ name, spell, color, seconds, width, height }
         <Text style={[styles.name, { textShadowColor: color }]}>{name.toUpperCase()}</Text>
       </Animated.View>
     </>
+  );
+});
+
+/** Something more to say of it once it's known (a line over, a line under: how many, and what for): in where the name was,
+    and gone again. */
+const Note = memo(function Note({ note, color, left, bottom }: { note: string; color: string; left: number; bottom: number }) {
+  const [k] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.sequence([
+      Animated.timing(k, { toValue: 1, duration: 260, easing: Easing.out(Easing.back(1.5)), useNativeDriver: native }),
+      Animated.delay(2000),
+      Animated.timing(k, { toValue: 2, duration: 240, easing: Easing.in(Easing.cubic), useNativeDriver: native }),
+    ]).start();
+  }, [k]);
+  const style = useMemo(() => [styles.card, { left, bottom, opacity: k.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 1, 0] }), transform: [{ translateX: k.interpolate({ inputRange: [0, 1, 2], outputRange: [-120, 0, 60] }) }] }], [k, left, bottom]);
+  const [over, under] = note.split('\n');
+  return (
+    <Animated.View style={style}>
+      <View style={[styles.stripe, { backgroundColor: color }]} />
+      <View style={[styles.stripeThin, { backgroundColor: '#ffffff' }]} />
+      <Text style={styles.sub}>{over.toUpperCase()}</Text>
+      <Text style={[styles.name, { textShadowColor: color }]}>{(under ?? '').toUpperCase()}</Text>
+    </Animated.View>
   );
 });
 

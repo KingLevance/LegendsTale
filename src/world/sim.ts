@@ -42,6 +42,8 @@ import './moves9';
 import './moves10';
 import './moves7';
 import './tidewyrm';
+import './whiteout';
+import { melt, type Snow } from './snowfield';
 import './spellcuts4';
 import './spellcuts5';
 import './fangs';
@@ -624,6 +626,8 @@ export interface Battle {
 export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'watch'; x: number; z: number; now?: boolean } | { type: 'recalled' };
 
 export interface Sim {
+  /** Snow lying on the field (snowfield.ts). */
+  snow?: Snow;
   /** Who in the city has something to say to you (see `waiting` in engine/quests.ts), by station and school. */
   marks?: Record<string, 'step' | 'offer'>;
   /** Up in the tower, while they're talking: who, who's looked at, and where the order is. */
@@ -5719,6 +5723,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   sim.worn = stats;
   flushPops(sim, dt);
   if (sim.cut) return stepCut(sim, input, stats, dt);
+  if (sim.snow && !melt(sim.snow, dt)) sim.snow = undefined;
   // The courier's papers: nothing moves till you've read them.
   const reading = sim.battle?.siege;
   if (reading?.stage === 'reading' && !reading.read) return [];
@@ -5988,7 +5993,7 @@ function aftershock(sim: Sim, c: Cut, def: CutDef, stats: BattleStats) {
   // (From where its greatest crater was blown, if it dug any: a blow often lands well past where the foe stood.)
   const x = c.pit?.x ?? (def.around ? c.px : c.ax);
   const z = c.pit?.z ?? (def.around ? c.pz : c.az);
-  const R = def.blast ?? def.area * 1.5;
+  const R = c.blast ?? def.blast ?? def.area * 1.5;
   levelCover(sim, x, z, R, full, c.element);
   if (def.duel) return;
   for (const u of sim.units) {

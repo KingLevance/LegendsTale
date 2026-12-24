@@ -7,6 +7,7 @@ import type { Arena } from './arena';
 import { paint, RIM_LIGHT } from './art';
 import { NOISE } from './noise';
 import { fieldDepth, lineDist } from './places';
+import { snowyGrass, snowyGround } from './snow';
 
 export interface GroundLook {
   road: string;
@@ -216,6 +217,7 @@ ${NOISE}
   outgoingLight += uRim * rimmed * 0.5;
 }
 #include <opaque_fragment>`);
+    snowyGround(shader);
   };
   m.customProgramCacheKey = () => 'legendstale-ground';
   return m;
@@ -341,6 +343,7 @@ vK = aK;
       shader.fragmentShader = 'varying float vK;\nuniform vec3 uTip;\n' + shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb * 0.7, diffuseColor.rgb * 0.72 + uTip * 0.56, vK);')
         // (Both faces of a blade take the light alike.)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+      snowyGrass(shader);
     };
     mat.customProgramCacheKey = () => 'legendstale-grass';
     this.mesh = new THREE.InstancedMesh(whole, mat, TILES * EACH);

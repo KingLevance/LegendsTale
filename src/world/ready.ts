@@ -12,6 +12,7 @@ const BY_SPELL: Partial<Record<SpellId, Needs>> = {
   scalesoftruth: { judge: 1, skyhole: 1, rift: 1 },
   locustswarm: { locusts: 1 },
   tidewyrm: { sea: 1, nightsky: 1, wyrm: 1, surge: 3, waterball: 1, downpour: 1 },
+  whiteout: { snowkin: 1, drift: 1, snowball: 1, snowstar: 1, snowburst: 4 },
   grudgestar: { grudge: 1, dome: 1, crag: 6 },
   blooddraw: { bloodball: 1, splashcrown: 1, drops: 1, lily: 1, sickle: 1, blossom: 1, oak: 1, root: 1, foliage: 1, pool: 1 },
 };

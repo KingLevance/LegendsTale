@@ -344,6 +344,19 @@ export type PropKind =
   // (props18.ts.) `h` locusts, each `ny` long, `r` round (x,y,z); on their way there from (tx,ty,tz) by `k` (0..1), and
   // off and away by `m` (0..1). `nx`: which cloud of them it is.
   | 'locusts'
+  // (props24.ts.) What got up out of the snow, its feet at (x,y,z), `r` tall, faced (nx,nz): `m`, which of them (see SNOW_TIERS
+  // in snowfield.ts); `h`, how far into its timetable (see snowway.ts); `ny`, how far it's gone on its feet, in its own
+  // heights; `k`: gone back to snow (0..1). The snowman's head, once it's off, at (tx,ty,tz), turned over by `ny`.
+  | 'snowkin'
+  // Snow heaped up on (x,y,z): `r` out (`ny` of that the way (nx,nz) lies), `h` tall, broken open by `k`; `m`: which one it is.
+  | 'drift'
+  // A ball of it, `r` from its middle to its edge, rolled by `m` (radians) the way (nx,nz) lies.
+  | 'snowball'
+  // A star of ice, `r` out, grown by `h` (0..4: each whole one a finer kind), `k` lights round it, turned by `m`, burning by `ny`.
+  | 'snowstar'
+  // Snow thrown up from (x,y,z), `h` seconds ago, to `r` out: along the ground (`k` 0) to straight up (1), blown (nx,nz) metres a
+  // second; `m`: which one it is.
+  | 'snowburst'
   // (props16.ts.) A black star, `r` from its heart to its skin, lightning running under it; `k`: how big it's grown (0..1).
   | 'grudge';
 
@@ -438,6 +451,10 @@ export interface Cut {
   /** The move, its name on the banner, its element and colours. */
   id: string;
   name: string;
+  /** How far this one's blast reaches, where that's not always the same (see CutDef). */
+  blast?: number;
+  /** Something more to say, once it's known (under the banner's count). */
+  note?: string;
   /** A great spell's cutaway (not a weapon's special move). */
   spell?: boolean;
   /** The weapon in the caster's hand (its id). */

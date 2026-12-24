@@ -46,6 +46,7 @@ import { Rubble } from './rubble';
 import type { CutProp, CutVictim, PropKind } from './cutaway';
 import { CutStage, warmCutMaterials } from './cutscene';
 import { Bolts, Particles } from './vfx';
+import { Snowfall } from './snow';
 import { LatticeView } from './latticeview';
 
 /** What the scene needs to know that the sim doesn't: colours. */
@@ -494,6 +495,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   thunderfang: { clip: 'Spellcast_Shoot', time: 0.4 },
   hundredpalms: { clip: 'Unarmed_Melee_Attack_Punch_A', time: 0.3 },
   tidewyrm: { clip: 'Spellcast_Raise', time: 1.2 },
+  whiteout: { clip: 'Spellcast_Raise', time: 1.2 },
   blackpyre: { clip: 'Spellcast_Shoot', time: 0.5 },
   gravemoon: { clip: 'Spellcast_Raise', time: 1.4 },
   stormdrake: { clip: 'Spellcast_Raise', time: 1.4 },
@@ -835,6 +837,7 @@ export class WorldScene {
   private ward: THREE.Mesh;
   private wardMat: THREE.ShaderMaterial;
   private lattice = new LatticeView();
+  private snowfall = new Snowfall();
   private units = new Map<number, UnitView>();
   /** Figures nobody is using just now, by kind and side. */
   private spare = new Map<string, UnitView[]>();
@@ -1086,7 +1089,7 @@ export class WorldScene {
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
     }
 
-    this.scene.add(this.lattice.mesh);
+    this.scene.add(this.lattice.mesh, this.snowfall.mesh);
     this.wardMat = wardMaterial('#ffe27a');
     this.ward = new THREE.Mesh(this.fx.sphere, this.wardMat);
     this.ward.scale.set(1.5, 1.6, 1.5);
@@ -2620,6 +2623,7 @@ export class WorldScene {
     if (this.chamber) glows.push(this.chamber.glow);
     if (this.lodge) glows.push(this.lodge.glow);
     glows.push(...cutGlows);
+    this.snowfall.update(sim.snow, dt);
     const night = this.stage.darkness();
     this.light.dim(night.k, night.tint, night.drain);
     this.backdrop?.update(night.k, !!sim.cut?.alone && sim.cut.dark > 0.5);
@@ -2646,7 +2650,9 @@ export class WorldScene {
 
     // --- Coins and motes left on the field.
     // (Nor banners nor coins, while a move has taken them somewhere dark apart from the battle.)
-    const apart = !!sim.cut?.alone && sim.cut.dark > 0.5;
+    // (Nor for a creature of the snow's to come up under, or the lens to be put behind.)
+    const apart = !!sim.cut?.alone && (sim.cut.dark > 0.5 || !!sim.snow);
+    if (this.life) this.life.group.visible = !apart;
     this.pickups.forEach((mesh, i) => {
       const k = sim.pickups[i];
       mesh.visible = !!k && !apart && (k.life > 4 || Math.sin(this.clock * 14) > 0); // blink before vanishing
@@ -3846,6 +3852,7 @@ export class WorldScene {
     this.mist?.dispose();
     this.deck?.dispose();
     this.bolts.dispose();
+    this.snowfall.dispose();
     this.guide.dispose();
     geos.forEach((g) => g.dispose());
     this.haloMats.forEach((m) => mats.add(m));

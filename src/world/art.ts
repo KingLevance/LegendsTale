@@ -7,6 +7,7 @@ import { ELEMENT_COLOR } from '../engine/content';
 import { ELEMENTS } from '../engine/schools';
 import type { Biome, UnitKind } from '../engine/types';
 import { rng } from '../engine/rng';
+import { snowy } from './snow';
 import { Arena, Obstacle, PORTAL_AT } from './arena';
 
 /**
@@ -23,7 +24,8 @@ export function paint(color: THREE.ColorRepresentation, extra: THREE.MeshPhongMa
 export const RIM_LIGHT = { value: new THREE.Color(0.18, 0.18, 0.18) };
 
 /** A faint rim of light where a surface turns away from you, tinted by the sky: it rounds things off. */
-export function plastic(m: THREE.MeshPhongMaterial) {
+/** (`people`: snow only dusts them; see snow.ts.) */
+export function plastic(m: THREE.MeshPhongMaterial, people = false) {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRim = RIM_LIGHT;
     shader.fragmentShader = 'uniform vec3 uRim;\n' + shader.fragmentShader.replace(
@@ -34,8 +36,9 @@ export function plastic(m: THREE.MeshPhongMaterial) {
 }
 #include <opaque_fragment>`,
     );
+    snowy(shader, people);
   };
-  m.customProgramCacheKey = () => 'legendstale-plastic';
+  m.customProgramCacheKey = () => (people ? 'legendstale-plastic-people' : 'legendstale-plastic');
 }
 
 export function glow(color: THREE.ColorRepresentation, opacity = 1): THREE.MeshBasicMaterial {
