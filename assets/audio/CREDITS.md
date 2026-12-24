@@ -1,6 +1,13 @@
 # Sound credits
 
 - Combat, portal and interface effects: **SFX Kit by Wyzowl**, CC0 1.0 (public domain), from the `@fastmotion/sfx` npm package. Converted to mono WAV.
+- **The great moves, the blasts of each element, and the slam, boom, rumble, finisher, thunder, clang, drum, dive and charge**
+  (`voices/`): mixed by `scripts/make-voices.py` from tones made there and these recordings, all CC0 1.0 (public domain), from
+  OpenGameArt.org:
+  - rubberduck: "100 CC0 SFX", "100 CC0 SFX #2", "80 CC0 RPG SFX", "25 CC0 bang / firework SFX", "75 CC0 breaking / falling / hit
+    SFX", "40 CC0 water / splash / slime SFX", "80 CC0 creature SFX", "80 CC0 creature SFX #2", "100 CC0 metal and wood SFX"
+  - artisticdude: "Swishes Sound Pack", "Freeze Spell"; StarNinjas: "Cave In"; NenadSimic: "Muffled Distant Explosion"; Joth: "Chunky
+    Explosion"; EZduzziteh: "Explosions"; WuxiaScrub: "Rain & Long Thunder"; qubodup: "Earth Element Magic Spell"; Zodik: "Deep Choir"
 - Elemental cast sounds, block, bow, magic hit and explosion: made for Godwars (our own).
 - The locusts (`swarm.wav`): our own, made by `scripts/make-swarm.py`.
 - Music, all CC0 1.0 (public domain), from OpenGameArt.org. Each was levelled and converted to AAC (`.m4a`):
@@ -10,3 +17,8 @@
     https://opengameart.org/content/town-theme-rpg.
   - `music/boss.m4a`: **"The Final Battle"** by skrjablin, https://opengameart.org/content/the-final-battle. Its
     quiet passages were brought up a little (gentle compression) so they carry over a fight.
+  - `music/sundering.m4a`: **"Determined Pursuit"** by Emma_MA, https://opengameart.org/content/determined-pursuit-epic-orchestra-loop
+  - `music/king.m4a`: **"The Fire Dragon"** (loop) by Umplix, https://opengameart.org/content/the-fire-dragon
+  - `music/memory.m4a`: **"Lament for a Warrior's Soul"** by RandomMind, https://opengameart.org/content/fantasy-lament-for-a-warriors-soul.
+    Faded out before its last quiet minute, so it comes round again.
+  - `music/after.m4a`: **"Epic Endgame Cinematic"** by cynicmusic, https://opengameart.org/content/epic-endgame-cinematic

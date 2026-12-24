@@ -50,7 +50,17 @@ export const RANKS: RankDef[] = [
   { name: 'Adept', renown: 1000 },
   { name: 'Magus', renown: 2200 },
   { name: 'Archmage', renown: 4500 },
+  // Past what the guild ever expected of anybody: each of these is worth something of its own.
+  { name: 'Sage', renown: 8000, perk: 'Your spells cost 8% less mana.' },
+  { name: 'Oracle', renown: 14000, perk: 'Your special move is ready 15% sooner.' },
+  { name: 'Ascendant', renown: 23000, perk: 'Your spells come back 10% sooner.' },
+  { name: 'Legend', renown: 36000, perk: 'Everything you cast is 10% stronger.' },
 ];
+/** What the ranks past Archmage are worth, by the rank it takes (see `perk`): what's off a spell's mana and its
+    cooldown, and what's added to the special move's meter and to your power. */
+export const PERKS = { thrift: { rank: 6, by: 0.08 }, surge: { rank: 7, by: 0.15 }, ease: { rank: 8, by: 0.1 }, power: { rank: 9, by: 0.1 } } as const;
+/** As far as a mage can go. (Anybody who'd got further before there was an end to it keeps what they have.) */
+export const MAX_LEVEL = 100;
 
 export const SCHOOLS: Record<School, { name: string; description: string; spell: SpellId; color: string }> = {
   fire: { name: 'School of Embers', description: 'Burns hot and hits hard. Starts with Firebolt.', spell: 'firebolt', color: '#ff7a3d' },
@@ -233,7 +243,7 @@ export const KINGS: ContractDef[] = [
 
 /** The exam for a Mage License, held in the Concord's own ring (see world/exam.ts). It isn't on the board with the rest:
     nobody hires you for it, and it pays nothing but the license. */
-export const EXAM = c({ id: 'exam', name: 'The License Exam', description: 'Learn the ropes with Guildmaster Venn, then spar with the other candidate, Perrin Rook.', kind: 'raid', tier: 1, rank: 0, employer: 'aurelia', biome: 'plains', allies: 0, enemies: 0, reserves: 1, difficulty: 1, pay: 0, renown: 0, xp: 0 });
+export const EXAM = c({ id: 'exam', name: 'The License Exam', description: 'Learn the ropes with Grandmaster Venn, then spar with the other candidate, Perrin Rook.', kind: 'raid', tier: 1, rank: 0, employer: 'aurelia', biome: 'plains', allies: 0, enemies: 0, reserves: 1, difficulty: 1, pay: 0, renown: 0, xp: 0 });
 
 export const CONTRACT_BY_ID: Record<string, ContractDef> = Object.fromEntries([...CONTRACTS, ...HUNTS, ...CAUSES, ...LANTERNS, ...KINGS, EXAM].map((x) => [x.id, x]));
 

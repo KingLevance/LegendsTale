@@ -331,7 +331,7 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
     return [
       { title: 'Emeric Lorne', text: 'He’s buried in the crypt. He died thinking that it was all finally over.' },
       { title: 'Perrin Rook', text: 'Perrin turns up at every war to fight against you, and can’t remember who you are. They’ve written it on the back of their hand, so they don’t forget why they’re angry: “MY FRIEND TOOK THE CHAIR.”' },
-      { title: 'Guildmaster Venn', text: 'Venn’s forgotten your name, and is very embarrassed about it. It says “LIKES THE BISCUITS” at the top of all your forms.' },
+      { title: 'Grandmaster Venn', text: 'Venn’s forgotten your name, and is very embarrassed about it. It says “LIKES THE BISCUITS” at the top of all your forms.' },
       { title: 'Arbiter Selwyn', text: 'She gets her orders from the chair again. She’s looked you up in the files twice, and the page is always blank.' },
       { title: 'Speaker Rime', text: 'She’s doing very well. She’s sent you another plan, with more villages in it. One day you’ll need somebody to take your place, and she’s ready.' },
       { title: 'The nations', text: `There are fewer wars now, and you choose each one carefully. People still die in them. ${path === 'uphold' && job ? 'You’ve kept the form from the first one you ever chose.' : ''}`.trim() },
@@ -354,7 +354,7 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
           ? 'Perrin runs the Concord now, and has a letter in their desk that can throw you out of it. They still haven’t forgiven you. But in the summer they went back to Eskerfell to mend the well, and they asked you to come and carry the bucket.'
           : 'Perrin looks after all thirty-one kids at the school now. They’ll still come on a job with you, if somebody else can do bedtime. In the summer they went back to Eskerfell and mended the well.',
     },
-    { title: 'Guildmaster Venn', text: 'Venn’s writing to every family that lost somebody because of a forged letter, to tell them the truth. They sign every one with their own name. It’ll take about six years.' },
+    { title: 'Grandmaster Venn', text: 'Venn’s writing to every family that lost somebody because of a forged letter, to tell them the truth. They sign every one with their own name. It’ll take about six years.' },
     {
       title: 'Arbiter Selwyn',
       text:

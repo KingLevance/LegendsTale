@@ -6,6 +6,7 @@ import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { dismissProblem, useProblem } from '../errors';
 import { GameProvider } from '../store/GameProvider';
+import { useBusy } from '../ui/busy';
 import { colors } from '../ui/theme';
 import { applyUpdate, useUpdateReady } from '../updates';
 
@@ -30,7 +31,9 @@ function ProblemBanner() {
 
 function UpdateBanner() {
   const ready = useUpdateReady();
-  if (!ready) return null;
+  // (Not in the middle of a fight: it'd be over at a tap.)
+  const busy = useBusy();
+  if (!ready || busy) return null;
   return (
     <Pressable style={[styles.banner, { backgroundColor: colors.surfaceAlt }]} onPress={() => void applyUpdate()}>
       <Text style={styles.bannerText}>An update is ready. Tap to restart.</Text>

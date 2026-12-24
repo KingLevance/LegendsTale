@@ -3,7 +3,8 @@
 import { Redirect, router } from 'expo-router';
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { loadSoundSettings, playSfx, preloadSfx, setMusic } from '../audio/sound';
+import { loadSoundSettings, playSfx, preloadSfx, readyVoices, setMusic } from '../audio/sound';
+import { voicesOf } from '../audio/voices';
 import { BattleHud, ExamHud, HubHud, MyDraw, Weighed } from '../components/Hud';
 import { MoveBanner } from '../components/MoveBanner';
 import { AfterPanel, KingPanel, LicensePanel, NotebookPanel, PapersPanel, PayoutPanel, RookPanel, SkipPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
@@ -12,8 +13,8 @@ import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Inventory, Trial } from '../components/Inventory';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, STAFFS } from '../engine/content';
-import { KING } from '../engine/after';
-import { CAUSE, LANTERN_ID, letterFor, storyOf, towerOpen, vennWaiting } from '../engine/story';
+import { isKing, KING } from '../engine/after';
+import { CAUSE, LANTERN_ID, letterFor, storyOf, SUNDERING, towerOpen, vennWaiting } from '../engine/story';
 import { MAGIC } from '../engine/schools';
 import { resonanceOf, robeColorOf, seenAs } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
@@ -23,6 +24,7 @@ import { LoadingScreen } from '../ui/LoadingScreen';
 import { colors } from '../ui/theme';
 import type { Station } from '../world/arena';
 import { GameCanvas } from '../world/GameCanvas';
+import { specialFor } from '../world/sim';
 import { attachKeyboard } from '../world/keyboard';
 import { mark } from '../ui/marks';
 import { Mode, WorldRuntime } from '../world/runtime';
@@ -30,6 +32,7 @@ import type { Look } from '../world/scene';
 import { PushBack } from '../components/PushBack';
 import { PadCard, PadHelp } from '../components/PadHelp';
 import { usePad } from '../pad/usePad';
+import { setBusy } from '../ui/busy';
 import { tick } from '../ui/haptics';
 import { PadLayer } from '../ui/Press';
 import { SPEAKER } from '../world/exam';
@@ -214,8 +217,14 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     go({ kind: 'hub' });
   };
 
-  // Sound: the town's song in Magacia, the battle's on a contract (the boss's when it comes), and the small sounds of
-  // coin, panels and how a contract ended.
+  const fighting = (!!contract && !payout) || (sitting && !hud.over);
+  useEffect(() => {
+    setBusy(fighting);
+    return () => setBusy(false);
+  }, [fighting]);
+
+  // Sound: the town's song in Magacia, the battle's on a contract (the boss's when it comes, and the story's great
+  // moments their own), and the small sounds of coin, panels and how a contract ended.
   useEffect(() => {
     void loadSoundSettings();
     preloadSfx();
@@ -225,7 +234,11 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const bout = hud.exam?.fight ?? 'none';
   const rivalry = hud.rival?.foe != null;
   // (There's nothing playing up on the road to Eskerfell but the snow.)
-  useEffect(() => setMusic(contract?.id === LANTERN_ID || hud.sneaking ? null : contract ? (bossFight || rivalry ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town'), [contract, bossFight, rivalry, bout, hud.sneaking]);
+  const song = telling ? 'after' : hud.musing ? 'memory' : contract?.id === LANTERN_ID || hud.sneaking ? null : contract ? (isKing(contract.id) ? 'king' : contract.id === SUNDERING ? 'sundering' : bossFight || rivalry ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town';
+  useEffect(() => setMusic(song), [song]);
+  // (What you're carrying, ready to be heard: each great move has sounds of its own.)
+  const heard = voicesOf([specialFor(state.hero.loadout), ...state.hero.loadout.spells]).join();
+  useEffect(() => readyVoices(heard ? heard.split(',') : []), [heard]);
   const loot = hud.loot;
   useEffect(() => {
     if (loot > 0) playSfx('coin');

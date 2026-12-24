@@ -4,14 +4,13 @@ import { lessonFor, STARTERS } from './forms';
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
 import { CAUSE, CHOICE, choosing, climbing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
-import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, OPEN_CONTRACTS, OUTFITS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
+import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, MAX_LEVEL, OPEN_CONTRACTS, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
 import type { Loadout, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, GameState, Hero, Payout, School } from './types';
 
 const LOG_LIMIT = 30;
 
-/** Experience needed to go from `level` to the next. */
 export const DEFAULT_APPEARANCE: Appearance = { hat: true, cape: true, weapon: true, robeColor: null, hatColor: null, capeColor: null, skin: null, hair: null, hairColor: null, outfit: null, headwear: 'own' };
 
 /** How the hero looks (an older save without a wardrobe gets the defaults). */
@@ -34,9 +33,13 @@ export function robeColorOf(hero: Pick<Hero, 'appearance' | 'loadout'>): string 
   return appearanceOf(hero).robeColor ?? outfitSeen(hero).color;
 }
 
+/** Experience needed to go from `level` to the next: steeper and steeper to begin with, and a steady climb from 20 on, so
+    the top is a long way off and not out of reach. */
 export function xpToNext(level: number): number {
-  return Math.round(60 * Math.pow(level, 1.5));
+  return Math.round(level <= 20 ? 60 * Math.pow(level, 1.5) : 60 * Math.pow(20, 1.5) + 60 * (level - 20));
 }
+/** Nowhere further to go. */
+export const topLevel = (hero: Pick<Hero, 'level'>) => hero.level >= MAX_LEVEL;
 
 /** Index into RANKS for an amount of renown. */
 export function rankOf(renown: number): number {
@@ -57,6 +60,10 @@ export interface BattleStats {
   /** Seconds between staff bolts. */
   rate: number;
   speed: number;
+  /** What the ranks past Archmage bring (see PERKS): off a spell's mana, off its cooldown, and on the special's meter. */
+  thrift: number;
+  ease: number;
+  surge: number;
   /** The share of the harm you do that comes back as health, and of a close blow that goes back to who struck it. */
   leech?: number;
   thorns?: number;
@@ -84,7 +91,8 @@ export function resonanceOf(hero: Pick<Hero, 'loadout'>): number {
 }
 
 /** What the hero brings to a fight: level, weapon and outfit together. */
-/** How much quicker on their feet each rank makes them (Novice 1, Archmage +25%). */
+/** How much quicker on their feet each rank makes them (Novice 1, Archmage +25%, and no quicker after that: any faster and
+    there'd be no steering them). */
 export const RANK_SPEED = 0.05;
 
 export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'renown' | 'storied' | 'story'>>): BattleStats {
@@ -92,16 +100,21 @@ export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick
   const worn = OUTFITS[hero.loadout.outfit];
   const n = hero.level - 1;
   const resonance = resonanceOf(hero);
+  const rank = rankOf(hero.renown ?? 0);
+  const perk = (what: keyof typeof PERKS) => (rank >= PERKS[what].rank ? PERKS[what].by : 0);
   // (All of your own magic, once there's nobody taking a share of it.)
   const whole = hero.story?.ending ? WHOLE : { power: 0, mana: 0 };
   return {
     maxHp: 100 + 14 * n + worn.hp,
     maxMana: 100 + 6 * n + worn.mana + whole.mana,
     manaRegen: 6 + 0.4 * n + worn.regen,
-    power: Math.round(staff.power * (1 + 0.07 * n) * RESONANCE_POWER[resonance] * (1 + worn.power) * (1 + whole.power) * (hero.storied?.includes(staff.id) ? 1 + STORIED : 1) * 10) / 10,
+    power: Math.round(staff.power * (1 + 0.07 * n) * RESONANCE_POWER[resonance] * (1 + worn.power) * (1 + whole.power) * (1 + perk('power')) * (hero.storied?.includes(staff.id) ? 1 + STORIED : 1) * 10) / 10,
     ward: worn.ward,
     rate: staff.rate / (1 + worn.haste),
-    speed: 7 * (1 + RANK_SPEED * rankOf(hero.renown ?? 0)) * (1 + worn.speed),
+    speed: 7 * (1 + RANK_SPEED * Math.min(5, rank)) * (1 + worn.speed),
+    thrift: perk('thrift'),
+    ease: perk('ease'),
+    surge: perk('surge'),
     leech: worn.leech,
     thorns: worn.thorns,
     resonance,
@@ -210,10 +223,11 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
   let hero: Hero = { ...state.hero, tithed: (state.hero.tithed ?? 0) + tithe, gold: state.hero.gold + gold, renown: state.hero.renown + renown, xp: state.hero.xp + xp, kills: state.hero.kills + kills };
   const rankBefore = rankOf(state.hero.renown);
   let levelsGained = 0;
-  while (hero.xp >= xpToNext(hero.level)) {
+  while (!topLevel(hero) && hero.xp >= xpToNext(hero.level)) {
     hero = { ...hero, xp: hero.xp - xpToNext(hero.level), level: hero.level + 1 };
     levelsGained++;
   }
+  if (topLevel(hero)) hero = { ...hero, xp: 0 };
   // Spoils: a win may turn up a piece of gear you don't own yet, never above what your new rank could buy.
   let drop: string | null = null;
   let dropId: Payout['dropId'];

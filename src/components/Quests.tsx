@@ -15,7 +15,7 @@ import { OUTFIT_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 import { outfitDetail } from './Inventory';
 
-const NAME: Record<string, string> = { orla: 'Orla', bim: 'Shaper Bim', venn: 'Guildmaster Venn' };
+const NAME: Record<string, string> = { orla: 'Orla', bim: 'Shaper Bim', venn: 'Grandmaster Venn' };
 export const nameOf = (who: string) => NAME[who] ?? MAGIC[who as QuestId].teacher;
 
 /** What comes with a step: the weapon, the clothes, the gold. */

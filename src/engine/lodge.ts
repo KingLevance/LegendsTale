@@ -66,7 +66,7 @@ export function tansySays(hero: Hero): string {
 /** At Perrin's door, with nothing to leave. */
 export const knock = (hero: Hero) => (rookInTown(hero) ? '(Perrin’s not in. They’re probably out by the fountain.)' : '(Nobody answers. It’s dark under the door.)');
 
-/** Guildmaster Venn's room, down at the end of the hall. It's a good deal bigger than yours, and it's where anything's said
+/** Grandmaster Venn's room, down at the end of the hall. It's a good deal bigger than yours, and it's where anything's said
     that isn't for the whole square to hear. The first time you're in it: */
 export const HOSTED: TowerLine[] = [
   { who: 'venn', view: 'venn', text: 'Come in, come in! You look surprised. You didn’t think somebody as high up in the Concord as me would live here, did you?' },

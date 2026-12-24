@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { MUSIC_FILES, MusicId, SFX_FILES, SfxId } from './files';
+import { MUSIC_FILES, MusicId, SFX_FILES, SfxId, VOICE_FILES } from './files';
 
 export type { MusicId, SfxId };
 
@@ -101,9 +101,12 @@ export function testSound(): Promise<'ok' | 'missing' | string> {
 export interface SoundSettings {
   music: number;
   sfx: number;
+  /** The phone's own shaking (see haptics.ts): 0 is off. */
+  buzz: number;
 }
 const KEY = 'legendstale.sound';
-let settings: SoundSettings = { music: 0.75, sfx: 1 };
+let settings: SoundSettings = { music: 0.75, sfx: 1, buzz: 1 };
+export const buzzing = () => settings.buzz > 0;
 const listeners = new Set<(s: SoundSettings) => void>();
 let loaded = false;
 
@@ -114,7 +117,7 @@ export function loadSoundSettings(): Promise<void> {
     .then((raw) => {
       if (!raw) return;
       const s = JSON.parse(raw) as Partial<SoundSettings>;
-      settings = { music: clamp01(s.music ?? settings.music), sfx: clamp01(s.sfx ?? settings.sfx) };
+      settings = { music: clamp01(s.music ?? settings.music), sfx: clamp01(s.sfx ?? settings.sfx), buzz: clamp01(s.buzz ?? 1) };
       listeners.forEach((l) => l(settings));
       applyMusicVolume();
     })
@@ -154,18 +157,26 @@ const GAIN: Record<SfxId, number> = {
   hit_heavy: 0.7,
   hurt: 0.7,
   block: 0.5,
-  clang_big: 0.7,
-  slam: 0.9,
-  finisher: 1,
-  thunder: 0.85,
-  drum: 0.8,
-  boom: 0.8,
-  explosion: 0.7,
-  rumble: 0.7,
+  clang_big: 0.5,
+  slam: 0.6,
+  finisher: 0.85,
+  thunder: 0.7,
+  drum: 0.6,
+  boom: 0.65,
+  explosion: 0.6,
+  blast_fire: 0.7,
+  blast_frost: 0.65,
+  blast_storm: 0.7,
+  blast_arcane: 0.65,
+  blast_earth: 0.7,
+  blast_wind: 0.6,
+  blast_shadow: 0.7,
+  blast_light: 0.6,
+  rumble: 0.45,
   swarm: 0.32,
-  charge: 0.75,
+  charge: 0.45,
   portal_open: 0.8,
-  dive: 0.6,
+  dive: 0.45,
   gather: 0.55,
   appear: 0.6,
   poof: 0.5,
@@ -231,6 +242,8 @@ export function playSfx(id: SfxId, vol = 1) {
   if (now - (lastPlayed.get(id) ?? 0) < GAP_MS) return;
   while (recent.length && now - recent[0] > 100) recent.shift();
   if (recent.length >= BURST) return;
+  // (Under a great blow, and in the beat before it, everything else keeps its voice down.)
+  if (now < hushed.till) vol *= hushed.to;
   lastPlayed.set(id, now);
   recent.push(now);
   const began = clock();
@@ -271,7 +284,7 @@ export function preloadSfx() {
     // Then the songs a fight will want, so the first battle doesn't open one as it begins.
     if (k >= ids.length) {
       try {
-        for (const id of Object.keys(MUSIC_FILES) as MusicId[]) {
+        for (const id of EVERYDAY) {
           if (tracks.has(id)) continue;
           const player = a.createAudioPlayer(MUSIC_FILES[id] as number, PLAYER_OPTIONS);
           player.loop = true;
@@ -288,7 +301,102 @@ export function preloadSfx() {
   setTimeout(tick, 300);
 }
 
+// ---------------------------------------------------------------- the great moves' own
+
+const voices = new Map<string, { rise: Player; hit: Player }>();
+const RISE_GAIN = 0.75;
+const hushed = { till: 0, to: 1 };
+/** Everything else down to `to` for `ms`. */
+function hush(ms: number, to: number) {
+  hushed.till = Date.now() + ms;
+  hushed.to = to;
+}
+
+function voice(id: string, a: AudioLib) {
+  let v = voices.get(id);
+  if (!v && VOICE_FILES[id]) voices.set(id, (v = { rise: a.createAudioPlayer(VOICE_FILES[id].rise, PLAYER_OPTIONS), hit: a.createAudioPlayer(VOICE_FILES[id].hit, PLAYER_OPTIONS) }));
+  return v;
+}
+
+let wanted: string[] = [];
+/** Have these moves' sounds ready to play (what you're carrying), and let go of any others. */
+export function readyVoices(ids: string[]) {
+  const a = audio();
+  if (!a) return;
+  wanted = ids;
+  for (const [id, v] of voices) {
+    if (ids.includes(id)) continue;
+    voices.delete(id);
+    try {
+      v.rise.remove();
+      v.hit.remove();
+    } catch {
+      // ignore
+    }
+  }
+  // (One at a time, so nothing's held up.)
+  const next = () => {
+    const id = wanted === ids ? ids.find((i) => !voices.has(i) && VOICE_FILES[i]) : undefined;
+    if (!id) return;
+    const began = clock();
+    try {
+      voice(id, a);
+    } catch {
+      return;
+    }
+    spent += clock() - began;
+    setTimeout(next, 150);
+  };
+  setTimeout(next, 400);
+}
+
+/** A great move's rise, the beat of quiet after it (`hold`, in seconds), and its blow. The music makes way for all three. */
+export function playVoice(id: string, part: 'rise' | 'hush' | 'hit', hold = 0) {
+  const a = audio();
+  if (!a || suspended) return;
+  if (part === 'hush') {
+    hush(hold * 1000 + 80, 0.25);
+    return duck(0, hold + 0.1);
+  }
+  const began = clock();
+  try {
+    const v = voice(id, a);
+    if (v && settings.sfx > 0) {
+      if (part === 'hit' && v.rise.playing) v.rise.pause();
+      const p = v[part];
+      p.volume = Math.min(1, (part === 'rise' ? RISE_GAIN : 1) * settings.sfx);
+      void p.seekTo(0).catch(() => {});
+      p.play();
+    }
+  } catch (e) {
+    lastError = e instanceof Error ? e.message : String(e);
+  }
+  spent += clock() - began;
+  if (part === 'rise') duck(0.45, hold);
+  else {
+    hush(260, 0.35);
+    duck(0.12, 1.1);
+  }
+}
+/** The move's over (or was cut short): nothing goes on rising. */
+export function endVoice(id: string) {
+  const v = voices.get(id);
+  try {
+    if (v?.rise.playing) v.rise.pause();
+  } catch {
+    // ignore
+  }
+}
+
 // ---------------------------------------------------------------- music
+
+/** The music's own quiet, under a great move: how loud it is now, where it's going, and till when. */
+const ducked = { level: 1, to: 1, till: 0 };
+function duck(to: number, seconds: number) {
+  ducked.to = to;
+  ducked.till = Date.now() + seconds * 1000;
+  if (current && !fader) fader = setInterval(fade, 50);
+}
 
 interface Track {
   id: MusicId;
@@ -304,10 +412,12 @@ let fader: ReturnType<typeof setInterval> | null = null;
 let suspended = false;
 
 /** How loud each song sits. */
-const MUSIC_GAIN: Record<MusicId, number> = { town: 0.55, battle: 0.5, boss: 0.55 };
+const MUSIC_GAIN: Record<MusicId, number> = { town: 0.55, battle: 0.5, boss: 0.55, sundering: 0.55, king: 0.55, memory: 0.5, after: 0.5 };
+/** The ones to have ready from the start. (The rest are each for one part of the story, and loaded when it comes.) */
+const EVERYDAY: MusicId[] = ['town', 'battle', 'boss'];
 /** Songs that start from the top every time (the rest pick up where they left off). */
-const RESTART: Partial<Record<MusicId, boolean>> = { battle: true, boss: true };
-const FADE_SECONDS: Record<MusicId, number> = { town: 2.5, battle: 1.2, boss: 0.6 };
+const RESTART: Partial<Record<MusicId, boolean>> = { battle: true, boss: true, sundering: true, king: true, memory: true, after: true };
+const FADE_SECONDS: Record<MusicId, number> = { town: 2.5, battle: 1.2, boss: 0.6, sundering: 1.2, king: 0.6, memory: 3, after: 2.5 };
 
 /** Change the music (null for silence): the old song fades out as the new one fades in. */
 export function setMusic(id: MusicId | null) {
@@ -363,6 +473,10 @@ function unlockWeb() {
 function fade() {
   const began = clock();
   let busy = false;
+  // (Down out of the way at once; back over a second and a half.)
+  const to = Date.now() < ducked.till ? ducked.to : 1;
+  ducked.level = ducked.level > to ? Math.max(to, ducked.level - 0.25) : Math.min(to, ducked.level + 0.035);
+  if (ducked.level !== 1 || Date.now() < ducked.till) busy = true;
   for (const t of tracks.values()) {
     // Every change moves at the pace of the song coming in: a fight cuts in fast, the calm drifts back slowly.
     const rate = 0.05 / FADE_SECONDS[current ?? t.id];
@@ -383,7 +497,7 @@ function fade() {
       }
     }
     try {
-      t.player.volume = t.level * MUSIC_GAIN[t.id] * settings.music;
+      t.player.volume = t.level * MUSIC_GAIN[t.id] * settings.music * ducked.level;
       if (t.level <= 0 && t.player.playing) t.player.pause();
     } catch {
       // ignore
@@ -429,6 +543,8 @@ export function silenceForRestart(): () => void {
   tracks.clear();
   for (const p of pools.values()) p.players.forEach(drop);
   pools.clear();
+  for (const v of voices.values()) [v.rise, v.hit].forEach(drop);
+  voices.clear();
   return () => setMusic(was);
 }
 

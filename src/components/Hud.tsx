@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ELEMENT_COLOR, NATIONS, RANKS, SPELLS } from '../engine/content';
 import { MAGIC } from '../engine/schools';
 import { letterFor, storyOf, towerOpen } from '../engine/story';
-import { rankOf, RESONANCE_NAME, RESONANCE_POWER, xpToNext } from '../engine/game';
+import { rankOf, RESONANCE_NAME, RESONANCE_POWER, topLevel, xpToNext } from '../engine/game';
 import type { ContractDef, Element, GameState, SpellId } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { SPELL_ICON, STATION_ICON } from '../ui/icons';
@@ -82,9 +82,9 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
           </Text>
           <Bar value={hero.renown - RANKS[rank].renown} max={next ? next.renown - RANKS[rank].renown : 1} color={colors.trim} />
           <Text style={styles.small}>{next ? `Renown ${hero.renown} / ${next.renown} to ${next.name}` : `Renown ${hero.renown} · the highest rank`}</Text>
-          <Bar value={hero.xp} max={xpToNext(hero.level)} color={colors.accent} height={6} />
+          <Bar value={topLevel(hero) ? 1 : hero.xp} max={topLevel(hero) ? 1 : xpToNext(hero.level)} color={colors.accent} height={6} />
           <Text style={styles.small}>
-            Level {hero.level} · <Text style={{ color: colors.gold }}>{hero.gold} gold</Text>
+            Level {hero.level}{topLevel(hero) ? ' (max)' : ''} · <Text style={{ color: colors.gold }}>{hero.gold} gold</Text>
           </Text>
         </View>
         <Tracker hero={hero} onPress={onNotes} />

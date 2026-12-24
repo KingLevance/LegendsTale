@@ -21,7 +21,9 @@ import { Hall } from './halls';
 import { atHour, HALLS, PLAZA } from './places';
 import type { Arena, Crater, Obstacle } from './arena';
 import { warmFx } from './fxkit';
-import { playSfx, SfxId } from '../audio/sound';
+import { endVoice, playSfx, playVoice, SfxId } from '../audio/sound';
+import { HUSH, riseAt, VOICED } from '../audio/voices';
+import { jolt, quake, tremble } from '../ui/haptics';
 import { Backdrop } from './backdrop';
 import { Life } from './life';
 import { Scenery } from './scenery';
@@ -891,7 +893,7 @@ export class WorldScene {
   private bolts = new Bolts();
   private lastEffect = 0;
   /** What was so last frame, for the sounds that mark a change (a portal opening, a special move beginning...). */
-  private heard = { travel: '', gate: false, intro: 0, spin: -1, cut: false, hits: 0, total: false, flash: 0, casts: 0 };
+  private heard = { travel: '', gate: false, intro: 0, spin: -1, cut: '', at: 0, shook: 0, hits: 0, total: false, flash: 0, casts: 0 };
   private shake = 0;
   private emitCarry = 0;
   private fx = {
@@ -1928,22 +1930,43 @@ export class WorldScene {
     h.travel = kind;
     // A special move: power gathering, each blow inside it, and the finisher.
     const cut = sim.cut;
-    if (cut && !h.cut) {
-      playSfx('charge');
+    const own = cut && VOICED[cut.id];
+    if (h.cut && cut?.id !== h.cut) endVoice(h.cut);
+    if (cut && cut.id !== h.cut) {
+      if (!own) playSfx('charge');
       h.hits = 0;
       h.total = false;
+      h.at = -1;
     }
+    if (cut && own) {
+      // Its own rise, a beat of nothing, and its blow (see voices.ts); and all three felt in the hand.
+      const from = riseAt(cut.id);
+      const till = own.blow - HUSH;
+      const now = (t: number) => h.at < t && cut.t >= t;
+      if (now(from)) playVoice(cut.id, 'rise', till - from);
+      if (now(till)) playVoice(cut.id, 'hush', HUSH);
+      if (now(own.blow)) {
+        playVoice(cut.id, 'hit');
+        quake();
+      } else if (cut.t > from && cut.t < till) tremble((cut.t - from) / (till - from));
+      else if (cut.t < from || cut.t > own.blow + 0.8) {
+        if (sim.feel.impact > 0) jolt(true);
+        else if (sim.feel.shake > 0.8 && h.shook <= 0.8) jolt();
+      }
+      h.at = cut.t;
+    } else if (sim.feel.shake > 0.55 && h.shook <= 0.55) jolt(sim.feel.shake > 0.85);
+    h.shook = sim.feel.shake;
     if (cut) {
       if (cut.hits > h.hits) playSfx('hit_spell', 0.8);
       h.hits = cut.hits;
-      if (cut.total && !h.total) {
+      if (cut.total && !h.total && !own) {
         playSfx('finisher');
         if (cut.element === 'storm') playSfx('thunder');
         else if (cut.element === 'fire') playSfx('explosion');
       }
       h.total = !!cut.total;
     }
-    h.cut = !!cut;
+    h.cut = cut?.id ?? '';
   }
 
   private startEffect(e: Effect, sim: Sim) {

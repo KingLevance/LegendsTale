@@ -124,7 +124,7 @@ describe('the License exam', () => {
     const sim: Sim = makeExamSim(1, battleStats(newGame(1, 'A', 'fire').hero));
     step(sim, makeInput(), battleStats(newGame(1, 'A', 'fire').hero), newGame(1, 'A', 'fire').hero.loadout, DT);
     const v = examView(sim.battle!.exam!);
-    expect(v.who).toBe('Guildmaster Venn');
+    expect(v.who).toBe('Grandmaster Venn');
     expect(v.parts).toBe(10);
   });
 

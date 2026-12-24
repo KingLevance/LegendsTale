@@ -951,6 +951,8 @@ export const mend = (share: number) => restoring?.(share);
 export const smite = (share: number) => smiting?.(share);
 /** Something heard, from where it happens. */
 export function sound(id: string, x: number, z: number, reach = 60, vol = 1) {
+  // (Each element goes off with a sound of its own.)
+  if ((id === 'explosion' || id === 'boom') && C?.element) id = `blast_${C.element}`;
   Q.push({ type: 'sound', id, x, z, reach, vol });
 }
 /** The light goes out of the world a little for a spell (0..1), toward a colour: say so every frame it should. */

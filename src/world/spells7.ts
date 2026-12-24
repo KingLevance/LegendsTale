@@ -130,7 +130,7 @@ defineAct('grudgestar.feed', 0.4, () => {
   bolt(c.ax, c.ay, c.az, g.x, g.y, g.z, 0.08 + 0.12 * k, 0.2, '#ff9ad0');
   for (let i = 0; i < 3; i++) streak(c.ax + (rnd(i) - 0.5) * 0.7, c.ay + (rnd(i, 1) - 0.5) * 0.9, c.az + (rnd(i, 2) - 0.5) * 0.7, g.x, g.y, g.z, 0.06 + 0.05 * k, 0.24, i ? '#ff6fb8' : '#ffffff');
   card({ tile: 'ripples', x: g.x, y: g.y, z: g.z, size: g.r * 2.4, grow: 1.6, life: 0.28, hot: 0.8, alpha: 0.7, color: '#ff9ad0' });
-  sound('hit_magic', c.ax, c.az, 45, 0.3 + 0.4 * k);
+  sound('hit_spell', c.ax, c.az, 45, 0.3 + 0.4 * k);
 });
 
 /** It goes off, at the size it had got to. (`count`: how big, in hundredths; `rad`: how far it reaches.) */

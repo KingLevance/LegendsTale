@@ -137,6 +137,8 @@ export interface HudSnapshot {
   way: string | null;
   /** There's nobody to fight: you're following somebody. */
   sneaking: boolean;
+  /** Going about in the King's memories. */
+  musing: boolean;
   /** Nothing to attack with, just now; and what the whole picture's washed with (see mind.ts). */
   unarmed: boolean;
   /** Nowhere to dash to, and nothing to dash from (see `dashless`). */
@@ -270,8 +272,8 @@ export class WorldRuntime {
     this.view = { ...this.loadout, spells: up };
     up.forEach((id, i) => {
       p.spellCd[i] = id ? Math.max(0, (this.readyAt.get(id) ?? now) - now) : 0;
-      this.spellCooldowns[i] = (id && SPELLS[id].cooldown) || 1;
-      this.spellMana[i] = id ? SPELLS[id].mana : Infinity;
+      this.spellCooldowns[i] = (id && SPELLS[id].cooldown * (1 - this.stats.ease)) || 1;
+      this.spellMana[i] = id ? SPELLS[id].mana * (1 - this.stats.thrift) : Infinity;
     });
   }
 
@@ -701,6 +703,7 @@ export class WorldRuntime {
       dark: !!b?.stalk?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
       guides: !b?.stalk && !b?.king,
       way: ((w) => (w && Math.hypot(w.x - p.x, w.z - p.z) > w.near + 0.75 ? w.say : null))(this.way()),
+      musing: b?.king?.stage === 'mind',
       sneaking: !!b?.stalk || b?.king?.stage === 'mind' || beaten,
       noDash: !!b && dashless(b),
       unarmed: !!b?.stalk || (b?.king?.stage === 'mind' && !b.king.mind!.armed) || beaten,

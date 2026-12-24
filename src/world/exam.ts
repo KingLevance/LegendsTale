@@ -1,5 +1,5 @@
 /* The License exam: how a new mage learns to fight, and where the story starts. Two candidates (you, and Perrin Rook),
-   one examiner (Guildmaster Venn), one ring. First each of the things your hands have to know, one at a time and at your
+   one examiner (Grandmaster Venn), one ring. First each of the things your hands have to know, one at a time and at your
    own pace; then a few constructs that hit back, with Rook beside you; then Rook.
 
    This holds the script and works out where you are in it. The sim runs it (`stepExam`, in place of a battle's winning
@@ -15,7 +15,7 @@ import type { Sim, Unit } from './sim';
 
 export type Speaker = 'venn' | Voice;
 export const SPEAKER: Record<Speaker, { name: string; color: string }> = {
-  venn: { name: 'Guildmaster Venn', color: '#e9c46a' },
+  venn: { name: 'Grandmaster Venn', color: '#e9c46a' },
   you: { name: 'You', color: '#ffffff' },
   rook: { name: 'Perrin Rook', color: '#b79cff' },
   arbiter: { name: 'Arbiter Selwyn', color: '#ffd36a' },

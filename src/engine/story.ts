@@ -271,21 +271,21 @@ export function papers(hero: Hero): Paper[] {
       over: 'THE CONCORD · OUR SECRET AGENTS',
       title: 'Beside the four rulers',
       body: ['Aurelia: Chancellor Osric Vale, 34 years. Drakmoor: Counselor Ilse Krane, 26 years. The Verdane League: Treasurer Bastian Loom, 19 years. The Frostmark Clans: Speaker Hedda Rime, 40 years.', 'All four are completely trusted. Nobody suspects them.'],
-      sign: 'Copied out by Venn, Guildmaster',
+      sign: 'Copied out by Venn, Grandmaster',
       rook: 'These are the closest advisers to all four rulers, and they all secretly work for the Concord. Speaker Rime’s one of them! She was a friend of my family. She gave me my name!',
     },
     {
       over: 'CONTRACT · AURELIA AGAINST THE FROSTMARK CLANS',
       title: 'The next war: the Sundering',
       body: ['It begins nineteen days from now. Both sides will pay us fifteen percent. Expected deaths: four hundred.', 'To start it, our mages will burn a Frostmark village at night, in Aurelian coats. Speaker Rime will tell the Clans that Aurelia did it. We did the same at Eskerfell, eleven years ago.'],
-      sign: 'Copied out by Venn, Guildmaster. The original isn’t signed.',
+      sign: 'Copied out by Venn, Grandmaster. The original isn’t signed.',
       rook: 'Eskerfell’s my village. For eleven years I thought Aurelia burned it. It was the Concord! And now they’re going to do it to somebody else!',
     },
     {
       over: 'YOUR FILE',
       title: hero.name,
       body: [`Contracts won: ${wars}. Our share: ${tithe} gold. Notes: Reliable. Doesn’t ask questions.`, 'Perrin Rook. Notes: Has started asking questions.', 'Neither of them is to leave the gate alive.'],
-      sign: 'Copied out by Venn, Guildmaster',
+      sign: 'Copied out by Venn, Grandmaster',
       rook: 'That’s us. They sent us here to... Wait. Do you hear that? Everybody’s stopped fighting.',
     },
   ];
@@ -314,7 +314,7 @@ export const AFTER_GATE = [
   'So I’m asking you. Do we bring the Concord down, or do we leave it standing?',
 ];
 
-/** Guildmaster Venn at the board. */
+/** Grandmaster Venn at the board. */
 const VENN = ['These are the jobs that came in this week. Have a look and tell me which one you want.', 'I’m two weeks behind on these and I haven’t had lunch. Please, take one off my hands.', 'Careful, the ink’s still wet on that one. Do any of them look good to you?', 'You know, the stamp I use on the licenses gets warm every time. I asked about it once, and they told me never to ask again. Anyway! Which job do you want?'];
 const VENN_AFTER = ['You’re back. I’m glad, I really am. I know you’ve seen my handwriting. Please don’t ask me about it today.', 'I know what you want to ask me. I’m not ready to talk about it yet. I’m sorry.', 'You look tired. Are you eating? Take whichever job you like.'];
 /** (With a secret to tell you, they won't do it there: it's up in their room. See lodge.ts.) */

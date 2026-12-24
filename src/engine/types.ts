@@ -133,6 +133,8 @@ export interface RankDef {
   name: string;
   /** Renown needed to hold this rank. */
   renown: number;
+  /** What comes with it, in words (what it does is in PERKS). */
+  perk?: string;
 }
 
 export interface NationDef {

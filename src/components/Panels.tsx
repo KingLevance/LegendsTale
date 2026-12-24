@@ -8,7 +8,7 @@ import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { boardTab, type BoardTab, oldHunts, openContracts, storyContracts } from '../engine/board';
 import { trackedGoal } from '../engine/goal';
-import { battleStats, contractLock, rankOf, resonanceNote, spellLock } from '../engine/game';
+import { battleStats, contractLock, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { bimSays, lessonFor } from '../engine/forms';
 import { stepsDone, underWay, type Who, wordWith } from '../engine/quests';
@@ -302,7 +302,7 @@ export function LicensePanel({ hero, first, onDone }: { hero: Hero; first: boole
         <View style={styles.licenseRule} />
         <Text style={styles.licenseName}>{hero.name}</Text>
         <Text style={styles.licenseBody}>is licensed to take up contracts for any nation that asks, by leave of the Concord, and for the good of the peace.</Text>
-        <Text style={styles.licenseSign}>Venn, Guildmaster</Text>
+        <Text style={styles.licenseSign}>Venn, Grandmaster</Text>
         <View style={styles.licenseRule} />
         {first ? (
           <Text style={styles.licenseBody}>
@@ -613,7 +613,7 @@ function VennPanel({ hero, onSay, dispatch, onClose }: { hero: Hero; onSay: (n: 
     return (
       <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
         <View style={[styles.slip, styles.license]}>
-          <Text style={styles.licenseOver}>FROM GUILDMASTER VENN</Text>
+          <Text style={styles.licenseOver}>FROM GRANDMASTER VENN</Text>
           <Text style={[styles.licenseTitle, styles.paperTitle]}>{given!.title}</Text>
           <View style={styles.licenseRule} />
           <Text style={styles.licenseBody}>{given!.text}</Text>
@@ -629,9 +629,9 @@ function VennPanel({ hero, onSay, dispatch, onClose }: { hero: Hero; onSay: (n: 
       </View>
     );
   return (
-    <Pressable onPress={() => setI(i + 1)} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 18, backgroundColor: 'transparent' }]} accessibilityRole="button" accessibilityLabel={`Guildmaster Venn: ${lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+    <Pressable onPress={() => setI(i + 1)} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 18, backgroundColor: 'transparent' }]} accessibilityRole="button" accessibilityLabel={`Grandmaster Venn: ${lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.talk}>
-        <Text style={[styles.talkWho, { color: SPEAKER.venn.color }]}>Guildmaster Venn</Text>
+        <Text style={[styles.talkWho, { color: SPEAKER.venn.color }]}>Grandmaster Venn</Text>
         <Text style={styles.talkText}>{lines[i]}</Text>
         <Text style={styles.talkMore}>Tap to go on</Text>
       </View>
@@ -881,8 +881,8 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
               ) : null}
               {payout.scroll && <Text style={[styles.payLine, { color: ELEMENT_COLOR[SPELLS[payout.scroll].element] }]}>Learned from a scroll: {SPELLS[payout.scroll].name}!</Text>}
               {payout.drop && <Text style={[styles.payLine, { color: ELEMENT_COLOR.storm }]}>{payout.dropId && payout.dropId in OUTFITS ? `You’ve got the pattern of a new form: ${payout.drop}!` : `Found in the spoils: ${payout.drop}!`}</Text>}
-              {payout.levelsGained > 0 && <Text style={[styles.payLine, { color: colors.accent }]}>Level up!</Text>}
-              {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}!</Text>}
+              {payout.levelsGained > 0 && <Text style={[styles.payLine, { color: colors.accent }]}>{topLevel(hero) ? `Level ${hero.level}. That’s as high as it goes!` : `Level up! You’re level ${hero.level}.`}</Text>}
+              {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}! {RANKS.find((r) => r.name === payout.rankUp)?.perk ?? ''}</Text>}
             </View>
           </View>
           {payout.quests && <QuestNews moved={payout.quests} />}

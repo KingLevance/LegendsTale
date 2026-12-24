@@ -6,7 +6,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Press as Pressable, Scroll as ScrollView } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DYES, ELEMENT_COLOR, FREE_GEAR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
-import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, spellsKnown } from '../engine/game';
+import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, spellsKnown, topLevel } from '../engine/game';
 import { canLayer } from '../engine/forms';
 import { questFor, STORIED } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
@@ -193,8 +193,11 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
             {hero.name}
           </Text>
           <Text style={styles.muted}>
-            {RANKS[rankOf(hero.renown)].name} · level {hero.level} · <Text style={{ color: colors.gold }}>{hero.gold} gold</Text>
+            {RANKS[rankOf(hero.renown)].name} · level {hero.level}{topLevel(hero) ? ' (max)' : ''} · <Text style={{ color: colors.gold }}>{hero.gold} gold</Text>
           </Text>
+          {RANKS.slice(0, rankOf(hero.renown) + 1).some((r) => r.perk) && (
+            <Text style={styles.muted}>{RANKS.slice(0, rankOf(hero.renown) + 1).flatMap((r) => (r.perk ? [`${r.name}: ${r.perk}`] : [])).join(' ')}</Text>
+          )}
         </View>
         <Text style={styles.muted}>Set</Text>
         {[0, 1, 2].map((n) => {

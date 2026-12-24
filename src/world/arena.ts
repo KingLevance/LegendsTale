@@ -227,7 +227,7 @@ export function makeHub(rook = false, from?: Element | 'tower' | 'lodge'): Arena
     return { x, z, rot: (-h / 12) * Math.PI * 2 };
   };
   const stations: Station[] = [
-    { id: 'contracts', name: 'Guild Contract Board', keeper: 'Guildmaster Venn', ...spot(0, 31), color: '#e9c46a' },
+    { id: 'contracts', name: 'Guild Contract Board', keeper: 'Grandmaster Venn', ...spot(0, 31), color: '#e9c46a' },
     { id: 'staffs', name: 'Orla’s Arcane Arms', keeper: 'Orla', ...spot(3, 32.6), color: '#d8433a' },
     { id: 'robes', name: 'The Changing Room', keeper: 'Shaper Bim', ...spot(9, 32.6), color: '#d13fa8' },
   ];
@@ -339,7 +339,7 @@ export function makeRoom(): Arena {
 /** ...and Venn's, which is a good deal bigger. */
 export function makeStudy(): Arena {
   const stations: Station[] = [
-    { id: 'venn', name: 'Guildmaster Venn', keeper: 'Guildmaster Venn', x: 1.6, z: -2.6, stand: VENN_AT, rot: 0, color: '#e9c46a' },
+    { id: 'venn', name: 'Grandmaster Venn', keeper: 'Grandmaster Venn', x: 1.6, z: -2.6, stand: VENN_AT, rot: 0, color: '#e9c46a' },
     { id: 'leave', name: 'Lantern House', keeper: '', x: 0, z: 9.4, rot: Math.PI, color: '#ffc46a' },
   ];
   const obstacles = [thing(VENN_AT[0], VENN_AT[1], 0.5, 1.8)];

@@ -327,7 +327,7 @@ function blackpyre() {
 
   // ---- And out.
   if (on(BP.out)) {
-    sound('swish', p.x, p.z, 60, 1);
+    sound('swing', p.x, p.z, 60, 1);
     sound('hit_heavy', p.x, p.z, 60, 0.6);
     flash(0.12);
     shake(0.35);

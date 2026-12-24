@@ -3183,7 +3183,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   }
 
   // The special move: once its meter is full, a press unleashes it.
-  surgeRate = (SPECIALS_READY ? 3 : 1) / (stats.power * SURGE_DAMAGE);
+  surgeRate = ((SPECIALS_READY ? 3 : 1) * (1 + stats.surge)) / (stats.power * SURGE_DAMAGE);
   if (input.special) {
     input.special = false;
     if ((sim.battle ? !sim.battle.result : inYard(sim)) && p.surge >= 1 && startCut(sim, stats, loadout, input.camYaw)) return [];
@@ -3354,12 +3354,13 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     }
     if (!id || p.spellCd[i] > 0) continue;
     const spell = SPELLS[id];
-    if (p.mana < spell.mana) continue;
+    const cost = spell.mana * (1 - stats.thrift);
+    if (p.mana < cost) continue;
     if (!castSpell(sim, spell, input.camYaw, stats, loadout.staff)) continue;
     sim.used = spell.name;
-    p.mana -= spell.mana;
+    p.mana -= cost;
     // (The star's begins when it's gone.)
-    p.spellCd[i] = id === 'grudgestar' ? 0 : spell.cooldown;
+    p.spellCd[i] = id === 'grudgestar' ? 0 : spell.cooldown * (1 - stats.ease);
     face(spell.id);
     p.charge = 0;
   }

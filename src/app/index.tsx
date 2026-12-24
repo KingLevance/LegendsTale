@@ -13,6 +13,7 @@ import { seenAs, newGame, rankOf, resonanceOf, robeColorOf } from '../engine/gam
 import { testing } from '../engine/testing';
 import type { GameState, School } from '../engine/types';
 import { useGame } from '../store/GameProvider';
+import { canBuzz } from '../ui/haptics';
 import { Icon, Signed } from '../ui/Icon';
 import { SPELL_ICON } from '../ui/icons';
 import { LoadingScreen } from '../ui/LoadingScreen';
@@ -255,6 +256,11 @@ function SoundRow({ onCredits }: { onCredits: () => void }) {
           <Pressable onPress={() => setSoundSettings({ music: s.music > 0 ? 0 : 0.75 })} accessibilityRole="switch" accessibilityState={{ checked: s.music > 0 }} style={styles.textButton}>
             <Text style={styles.textButtonLabel}>Music: {s.music > 0 ? 'On' : 'Off'}</Text>
           </Pressable>
+          {canBuzz() && (
+            <Pressable onPress={() => setSoundSettings({ buzz: s.buzz > 0 ? 0 : 1 })} accessibilityRole="switch" accessibilityState={{ checked: s.buzz > 0 }} style={styles.textButton}>
+              <Text style={styles.textButtonLabel}>Vibration: {s.buzz > 0 ? 'On' : 'Off'}</Text>
+            </Pressable>
+          )}
         </>
       ) : (
         <Text style={[styles.textButtonLabel, styles.textButton]}>Sound arrives with the next app build</Text>
@@ -282,7 +288,8 @@ const CREDITS: { what: string; who: string; license?: string }[] = [
   { what: 'Hit and explosion animations', who: '"Hit Animation" and "2D Explosion Animations #2" by Sinestesia (OpenGameArt)', license: 'CC0 1.0' },
   { what: 'Slash effects', who: '"Slash Effect Collection" by MetaShinryu (OpenGameArt)', license: 'CC0 1.0' },
   { what: 'Sound effects', who: 'SFX Kit by Wyzowl', license: 'CC0 1.0' },
-  { what: 'Music', who: '"Battle Theme A" and "Town Theme RPG" by cynicmusic (cynicmusic.com, pixelsphere.org); "The Final Battle" by skrjablin. From OpenGameArt.', license: 'CC0 1.0' },
+  { what: 'Great spells, heard', who: 'Mixed for the game from recordings on OpenGameArt by rubberduck, artisticdude, StarNinjas, NenadSimic, Joth, EZduzziteh, WuxiaScrub, qubodup and Zodik', license: 'CC0 1.0' },
+  { what: 'Music', who: '"Battle Theme A" and "Town Theme RPG" by cynicmusic (cynicmusic.com, pixelsphere.org); "The Final Battle" by skrjablin; "Determined Pursuit" by Emma_MA; "The Fire Dragon" by Umplix; "Lament for a Warrior’s Soul" by RandomMind; "Epic Endgame Cinematic" by cynicmusic. From OpenGameArt.', license: 'CC0 1.0' },
   { what: 'Spell sounds', who: 'Made for the game' },
 ];
 

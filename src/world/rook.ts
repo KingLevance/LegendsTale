@@ -569,7 +569,7 @@ defineAct('rook.leap', TELL.leap + 0.7, () => {
   const z = m.gz;
   const y = ground(x, z);
   if (on(0)) {
-    sound('jump', u.x, u.z, 50, 1);
+    sound('cast_whoosh', u.x, u.z, 50, 1);
     sound('charge', u.x, u.z, 60, 0.8);
     ringOut(st.c.ax, st.c.az, 1, 9, 0.4, { color: STORM });
     sparks(st.c.ax, y + 0.4, st.c.az, 20, 9, { life: 0.5, size: 0.3, color: '#ffffff', fadeTo: STORM, gravity: 6, drag: 2 });
