@@ -1,5 +1,6 @@
 /* Title screen: Magacia lives behind it, with your mage in the plaza. Continue your career, or name a new mage and pick
-   a school of magic (the mage shows each one off as you pick it). */
+   a school of magic (the mage shows each one off as you pick it). There's room for a few mages: the row at the top of
+   the panel goes from one to another. */
 import { router, useIsFocused } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { playSfx, setSoundSettings, soundAvailable, useSoundSettings } from '../audio/sound';
@@ -31,7 +32,7 @@ function lookOf(state: GameState): Look {
 let opened = false;
 
 export default function TitleScreen() {
-  const { state, loading } = useGame();
+  const { state, slot, loading } = useGame();
   // Up from the first moment until the town behind the menu is drawn; the menu waits under it and makes its entrance
   // as it lifts. (`held` ends as it starts to fade, `boot` when it has gone.)
   const [boot, setBoot] = useState<{ k: number; note: string } | null>(() => (opened ? null : { k: 0.03, note: 'Opening your ledger…' }));
@@ -52,7 +53,7 @@ export default function TitleScreen() {
   return (
     <View style={styles.fill}>
       {/* A new mage, or a returning one, gets a fresh world behind the menu. */}
-      {!loading && <Title key={state ? `hero-${state.hero.name}` : 'new'} held={held} onLoad={loaded} onOpen={lift} />}
+      {!loading && <Title key={state ? `hero-${slot}-${state.hero.name}` : `new-${slot}`} held={held} onLoad={loaded} onOpen={lift} />}
       {boot && (
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: veil }]} pointerEvents={held ? 'auto' : 'none'}>
           <LoadingScreen kicker="Mage for hire" title="LEGENDSTALE" note={boot.note} progress={boot.k} />
@@ -63,7 +64,7 @@ export default function TitleScreen() {
 }
 
 function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, note: string) => void; onOpen: () => void }) {
-  const { state, dispatch, startNewGame, abandonGame } = useGame();
+  const { state, saves, slot, choose, dispatch, startNewGame, abandonGame } = useGame();
   const [name, setName] = useState('');
   const [school, setSchool] = useState<School>('fire');
   const [retiring, setRetiring] = useState(false);
@@ -123,6 +124,13 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
       {/* The panel, on the right. */}
       <Animated.View style={[styles.panel, { width: panelWidth, top: insets.top + 14, bottom: insets.bottom + 14, right: insets.right + 18 }, slide]}>
         <ScrollView contentContainerStyle={styles.panelBody} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          {!credits && saves.some((s) => s) && (
+            <View style={styles.mages}>
+              {saves.map((s, i) => (
+                <MageTab key={i} mage={s} on={i === slot} onPress={() => i !== slot && choose(i)} />
+              ))}
+            </View>
+          )}
           {credits ? (
             <Credits onBack={() => setCredits(false)} />
           ) : hero ? (
@@ -201,6 +209,30 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
         </ScrollView>
       </Animated.View>
     </View>
+  );
+}
+
+/** One of the mages kept here, to be played; or room for another. */
+function MageTab({ mage, on, onPress }: { mage: GameState | null; on: boolean; onPress: () => void }) {
+  const hero = mage?.hero;
+  const tint = hero ? SCHOOLS[hero.school].color : colors.trim;
+  return (
+    <Pressable
+      onPress={() => {
+        playSfx('tap');
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={hero ? `Play ${hero.name}, level ${hero.level}` : 'New mage'}
+      style={[styles.mage, { borderColor: on ? tint : 'rgba(255,255,255,0.1)' }, on && { backgroundColor: `${tint}26` }]}
+    >
+      {hero ? <Icon name={SPELL_ICON(SCHOOLS[hero.school].spell)} size={24} /> : <Text style={styles.magePlus}>+</Text>}
+      <Text style={[styles.mageName, on && { color: colors.text }]} numberOfLines={1}>
+        {hero ? hero.name : 'New'}
+      </Text>
+      {hero && <Text style={styles.mageLevel}>Lv {hero.level}</Text>}
+    </Pressable>
   );
 }
 
@@ -312,6 +344,11 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   panelBody: { padding: 16, gap: 8, flexGrow: 1, justifyContent: 'center' },
+  mages: { flexDirection: 'row', gap: 6 },
+  mage: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 2, paddingVertical: 4, paddingHorizontal: 4, backgroundColor: 'rgba(255,255,255,0.04)' },
+  magePlus: { color: colors.trim, fontSize: 22, fontWeight: '900', lineHeight: 24 },
+  mageName: { color: colors.muted, fontSize: 11, fontWeight: '800' },
+  mageLevel: { color: colors.muted, fontSize: 10, fontWeight: '700' },
   kicker: { color: colors.trim, fontSize: 11, fontWeight: '900', letterSpacing: 2 },
   label: { color: colors.muted, fontSize: 11, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase', marginTop: 2 },
   input: { backgroundColor: 'rgba(255,255,255,0.07)', borderColor: 'rgba(255,255,255,0.16)', borderWidth: 1, color: colors.text, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9, fontSize: 16, fontWeight: '600' },

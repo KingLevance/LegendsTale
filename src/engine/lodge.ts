@@ -18,7 +18,7 @@ export function tour(hero: Hero): TowerLine[] {
       : { who: 'tansy', view: 'tansy', text: 'You must be the new one! I’m Mrs. Tansy, and I look after Lantern House. Every mage for hire in Magacia lives here.' },
     { who: 'tansy', view: 'up', text: 'We’ve got eleven hundred rooms, on forty floors.' },
     { who: 'you', view: 'up', text: 'Forty? It only had three from the street!' },
-    { who: 'tansy', view: 'up', text: 'It’s magic, dear. The inside is much, much bigger than the outside. The city only gave us room for one building, so we made it a good one.' },
+    { who: 'tansy', view: 'up', text: 'It’s magic, dear. The inside is much, much bigger than the outside. Every building in Magacia does it, but we’re the biggest. The city only gave us room for one house, so we made it a good one.' },
     rookInTown(hero)
       ? { who: 'rook', view: 'neighbor', text: 'Hey, we’re neighbors! That’s my door, right next to yours. If you hear talking at night, it’s only me. I practice conversations.' }
       : { who: 'tansy', view: 'neighbor', text: 'That’s Perrin Rook’s room, right next door to yours. Nobody’s seen Perrin in days, but every morning the bed’s been slept in. I haven’t told anybody.' },

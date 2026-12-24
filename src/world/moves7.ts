@@ -1,8 +1,8 @@
-/* The scythe's Crimson Requiem and the Demon Sword's three moves (Blood Eclipse, Rend Reality, Heavenbreak), each a
+/* The scythe's Crimson Requiem and the Demon Sword's two (Blood Eclipse, Rend Reality), each a
    scene of this game's own making with the caster in it throughout. See moves.ts for how a move reads. */
 import { act, apart, march, actOn, bladeTip, showAll,
-  AX, AZ, beats, blaze, bolt, bonus, impact, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, streak, stand, tumble, up, vx, vz, X, Z } from './cutaway';
-import { defineMove, gather, gy, hitFx, setBlast, setDuel, shock, wham } from './moves';
+  AX, AZ, beats, blaze, bolt, bonus, impact, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, streak, stand, tumble, up, vx, vz, X, Z } from './cutaway';
+import { defineMove, gather, hitFx, setBlast, setDuel, shock, wham } from './moves';
 import { floor } from './spells';
 import { SLICES_PER_SOUL } from './soulblade';
 
@@ -673,8 +673,8 @@ function blitzTimes(T: number) {
   const back = go + st.c.victims.length * 0.13;
   return { go, back, cut: back + 0.75 };
 }
-const blitzing = () => st.c.blade === 'demonblade' && st.c.victims.length > 0;
-function blitz(T: number, at: (v: CutVictim) => Mark, lift = 0, burst?: (v: CutVictim, i: number) => void): number {
+export const blitzing = () => st.c.blade === 'demonblade' && st.c.victims.length > 0;
+export function blitz(T: number, at: (v: CutVictim) => Mark, lift = 0, burst?: (v: CutVictim, i: number) => void): number {
   const c = st.c;
   const t = st.t;
   const n = c.victims.length;
@@ -777,7 +777,7 @@ function midst(at: (v: CutVictim) => Mark): Mark {
 }
 /** The blitz's shots: over the caster's shoulder at those caught for the wind-up and the cuts opening; close beside
  *  them, side on, for the blitz itself. */
-function blitzShot(phase: number, at: (v: CutVictim) => Mark, lift: number) {
+export function blitzShot(phase: number, at: (v: CutVictim) => Mark, lift: number) {
   const c = st.c;
   const m = midst(at);
   const dx = m.x - c.px;
@@ -1154,216 +1154,3 @@ function riftrend() {
   }
 }
 defineMove('riftrend', 'Rend Reality', riftrend, 12.7, 20, 8);
-
-/**
- * Heavenbreak (a spell), cut to its reference clip's timing. A sigil draws itself on the ground round the caster;
- * the sword is raised and a red moon stands up in the sky; red lightning runs from the blade along the ground and
- * comes down out of the sky among those caught. A spark is thrown up into the sky, climbing in a spiral, and there
- * it opens into a vast sigil over the whole field. It comes down. Everything goes red, and the world breaks like
- * glass; after, the caster stands alone on a red plain under a red sky, pieces of it still coming down.
- */
-function heavenbreak() {
-  const c = st.c;
-  const t = st.t;
-  c.color = BLOOD;
-  c.core = BLOOD_CORE;
-  const B1 = 0.6; // closer: the sword raised
-  const B2 = 1.0; // the moon; the lightning
-  const B3 = 3.3; // the wings flare
-  const B4 = 4.0; // a spark thrown up
-  const B5 = 6.0; // it opens into the sigil in the sky
-  const B6 = 7.4; // the line frame
-  const B7 = 7.6; // the sigil comes down
-  const B8 = 8.7; // the red flood
-  const B9 = 9.0; // the world breaks
-  const B10 = 10.2; // the red plain
-  const sx = Math.sin(c.yaw);
-  const cz = Math.cos(c.yaw);
-  const qx = cz;
-  const qz = -sx;
-  const g0 = ground(c.px, c.pz);
-  const g = (st.c.mem[0] ??= gy()); // (as it was before it's broken: the shots stand on it)
-  dark(t < B2 ? 0.7 * sm(seg(0, B1)) : t < B9 ? 0.85 : 0.92, t < B9 ? VOID : '#6a0012');
-  if (t > 0.25 && t < c.dur - 0.4) apart();
-  blaze(1);
-  slow(t < B9 ? 0.03 : blitzing() ? 0.12 : 0.4);
-  stand(c.px, c.pz, c.yaw);
-  const px = st.p.x;
-  const pz = st.p.z;
-  if (on(0)) {
-    act('2H_Melee_Idle', B1, true);
-    sound('cast_dark', px, pz, 80, 1);
-  }
-  // The sigil on the ground.
-  if (t > 0.15 && t < B9) {
-    const pr = prop(4, 'circle', px, g0 + 0.1, pz, 7 * easeOut(seg(0.15, 0.7)), 1, BLOOD);
-    pr.h = 0.4;
-  }
-  if (on(0.15)) sound('appear', px, pz, 90, 1);
-  if (on(B1)) {
-    act('Spellcast_Raise', B2 - B1 + 0.2, true);
-    sound('charge', px, pz, 100, 1);
-  }
-  // The moon.
-  const moonX = AX(26);
-  const moonZ = AZ(26);
-  if (t > B2 && t < B9) {
-    prop(10, 'orb', moonX, g + 22, moonZ, 20, 0.85 * sm(seg(B2, B2 + 0.5)), BLOOD);
-  }
-  if (on(B2)) {
-    act('1H_Melee_Attack_Stab', 0.4, true);
-    wham(0.6, BLOOD_CORE);
-    sound('thunder', px, pz, 130, 1);
-  }
-  if (on(B2 + 0.4)) act('Blocking', B3 - B2 - 0.4, true);
-  // Lightning: from the blade along the ground to them, and down out of the sky among them.
-  if (t > B2 && t < B4) {
-    beats(B2, B4, 22, (i) => {
-      const v = V(i);
-      const tx = v ? vx(v) : c.ax + (rnd(i, 1) - 0.5) * 8;
-      const tz = v ? vz(v) : c.az + (rnd(i, 2) - 0.5) * 8;
-      const bx = px + sx * 1.2 + qx * 0.4;
-      const bz = pz + cz * 1.2 + qz * 0.4;
-      if (i % 2 === 0) bolt(bx, ground(bx, bz) + 0.3, bz, tx, ground(tx, tz) + 0.2, tz, 0.22, 0.2, BLOOD_CORE);
-      else bolt(tx + (rnd(i, 3) - 0.5) * 3, g + 26, tz + (rnd(i, 4) - 0.5) * 3, tx, ground(tx, tz), tz, 0.3, 0.2, BLOOD_CORE);
-      if (v) {
-        chip(v, 0.025);
-        hitFx(tx, midY(v), tz, 1.6, BLOOD_CORE);
-      }
-      if (i % 3 === 0) sound('cast_lightning', tx, tz, 110, 0.7);
-    });
-    shake(0.12);
-  }
-  if (on(B3)) {
-    cinders(px, up(0.8), pz, 40, 6);
-    shock(px, pz, 10, 0.4, 0, BLOOD, 'puffRing');
-    sound('cast_whoosh', px, pz, 90, 1);
-  }
-  // The spark, thrown up, climbing in a spiral; the sigil in the sky.
-  // (The sigil opens round the moon, centred on it; it comes down on the field.)
-  const sigX = moonX;
-  const sigZ = moonZ;
-  const sigY = g + 22;
-  const skyX = AX(4);
-  const skyZ = AZ(4);
-  if (on(B4)) {
-    act('Throw', 0.6, true);
-    sound('cast_fire', px, pz, 100, 1);
-  }
-  if (t > B4 + 0.25 && t < B5 + 0.1) {
-    const k = easeOut(seg(B4 + 0.25, B5));
-    const a = k * TAU * 3;
-    const r = 1.6 * (1 - k * 0.6);
-    const ox = lerp(px + sx * 0.6, sigX, k) + qx * Math.cos(a) * r;
-    const oy = lerp(up(1.1), sigY, k) + Math.sin(a) * r * 0.3;
-    const oz = lerp(pz + cz * 0.6, sigZ, k) + qz * Math.cos(a) * r;
-    prop(11, 'orb', ox, oy, oz, 0.9, 1, BLOOD);
-    if (Math.floor(t * 30) % 2 === 0) cinders(ox, oy, oz, 4, 1);
-    ribbon(12, lerp(px + sx * 0.6, sigX, k), oy, lerp(pz + cz * 0.6, sigZ, k), ox, oy, oz, -3.5, 0.25, 0.8, BLOOD_CORE, sx, 0.6, cz);
-  }
-  if (t > B5 && t < B9) {
-    const fall = easeIn(seg(B7, B8));
-    const y = lerp(sigY, g + 0.4, fall);
-    const cx = lerp(sigX, skyX, fall);
-    const cz2 = lerp(sigZ, skyZ, fall);
-    const pr = prop(13, 'circle', cx, y, cz2, 3 + 24 * easeOut(seg(B5, B5 + 1)), 1, BLOOD_CORE);
-    pr.h = -0.5;
-    if (t < B7) card({ tile: 'heptagram', x: sigX, y: sigY, z: sigZ, size: 2 + 48 * easeOut(seg(B5, B5 + 1)), life: 0.05, hot: 0.8, alpha: 0.6, spin: 0.4, color: BLOOD });
-  }
-  if (on(B5)) {
-    wham(0.7, BLOOD_CORE);
-    sound('portal_open', sigX, sigZ, 140, 1);
-    sound('rumble', sigX, sigZ, 140, 1);
-  }
-  if (on(B6)) {
-    frame(0.08, BLOOD);
-    sound('finisher', px, pz, 130, 0.6);
-  }
-  // It comes down: the red flood; those caught lifted, arms flung out.
-  if (on(B7)) {
-    lines(1);
-    sound('dive', skyX, skyZ, 140, 1);
-  }
-  each((v, i) => {
-    if (t < B7) hold(v, v.hx, v.hy, v.hz);
-    else if (t < B9) hold(v, v.hx, v.hy + 1.6 * easeOut(seg(B7, B8)), v.hz, false, 0.2 * i);
-  });
-  if (t > B7 && t < B9) {
-    beats(B7, B9, 10, (i) => bolt(skyX + (rnd(i, 5) - 0.5) * 20, g + 20, skyZ + (rnd(i, 6) - 0.5) * 20, skyX + (rnd(i, 7) - 0.5) * 16, g, skyZ + (rnd(i, 8) - 0.5) * 16, 0.35, 0.2, BLOOD_CORE));
-    shake(0.3);
-  }
-  if (on(B8)) {
-    wham(1.2, BLOOD_CORE);
-    floor('ragged', skyX, skyZ, 26, c.dur - B8, { grow: 1.2, color: BLOOD, hot: 1 });
-    card({ tile: 'flare', x: skyX, y: g + 1, z: skyZ, size: 40, life: 0.4, face: 'ground', hot: 1, color: '#ff7a3a' });
-    light(skyX, g + 4, skyZ, 18, 60, 1, '#ff5a3a');
-    sound('explosion', skyX, skyZ, 140, 1);
-    crater(skyX, skyZ, 7);
-  }
-  // The world breaks.
-  if (t > B9 && t < c.dur) prop(14, 'shards', px + sx * 3, g + 4, pz + cz * 3, 14, 1 - seg(B10 + 2, c.dur), BLOOD).h = easeOut(seg(B9, B10 + 2.5));
-  if (on(B9)) {
-    wham(2, BLOOD_CORE);
-    flash(1);
-    shake(1);
-    each((v, i) => {
-      // (With the Demon Sword in hand this leaves them alive: the blitz that follows is what fells them.)
-      if (blitzing()) chip(v, 0.55);
-      else finish(v, 0.7);
-      hitFx(vx(v), midY(v), vz(v), 3, BLOOD_CORE);
-      // (Without the blitz to follow, they're thrown on out away from the caster, in front of the last shots, and come
-      // down on the red plain before it ends; thrown back from the sigil's fall they went over the caster's head and
-      // out of every shot, to drop out of nowhere once it was over.)
-      if (blitzing()) fling(v, skyX, skyZ, 6 + (i % 3) * 2, 6 + (i % 2) * 3, 0.15);
-      else fling(v, px, pz, 3 + (i % 3), 5 + (i % 2) * 2, 0.1);
-    });
-    act('Idle', c.dur - B9, true);
-    sound('clang_big', px, pz, 140, 1);
-    sound('finisher', px, pz, 140, 1);
-  }
-  if (t > B9) {
-    beats(B9, c.dur, 26, (i) => card({ tile: 'glint', x: px + (rnd(i, 9) - 0.5) * 16, y: g + 6 + rnd(i, 10) * 6, z: pz + (rnd(i, 11) - 0.5) * 16, size: 0.6 + rnd(i, 12) * 0.8, life: 2, vy: -3, spin: 3, hot: 1, color: BLOOD_CORE }));
-    if (Math.floor(t * 30) % 3 === 0) cinders(px + (rnd(Math.floor(t * 30), 13) - 0.5) * 10, g + 0.3, pz + (rnd(Math.floor(t * 30), 14) - 0.5) * 10, 3, 1.5);
-  }
-
-  // Wide behind as the sigil draws; low beside for the raised sword; low behind and to the left under the moon and
-  // the lightning; low behind for the throw; up after the spark and the sigil; wide as it comes down; beside as it
-  // breaks; and drawing back over the red plain.
-  if (t < B1) camAt(X(-5, 0.6), g0 + 3.4, Z(-5, 0.6), X(1), g0 + 0.4, Z(1), 14, 0);
-  else if (t < B2) {
-    camAt(X(-2.6, 2.6), g0 + 0.8, Z(-2.6, 2.6), px, up(0.8), pz, 10, 0.03);
-    key(4, '#ffd8dc', 8);
-  } else if (t < B4) {
-    const k = seg(B2, B4);
-    camAt(X(-5 + 0.8 * k, -3), g0 + 1, Z(-5 + 0.8 * k, -3), X(6), g0 + 3, Z(6), 16, -0.02);
-    key(3.5, '#ffd8dc', 10);
-  } else if (t < B4 + 0.7) {
-    camAt(X(-3.2, 1.2), g0 + 0.6, Z(-3.2, 1.2), X(4), g0 + 3, Z(4), 14, 0.02);
-    key(4, '#ffd8dc', 8);
-  } else if (t < B6) {
-    const k = t < B5 ? easeOut(seg(B4 + 0.25, B5)) : 1;
-    camAt(X(-5, 1.5), g0 + 0.8, Z(-5, 1.5), lerp(skyX, sigX, k), lerp(up(1), sigY, k), lerp(skyZ, sigZ, k), 20, 0);
-  } else if (t < B8 + 0.3) {
-    const k = sm(seg(B7, B8));
-    camAt(X(-8, 3), g0 + 2, Z(-8, 3), lerp(sigX, skyX, k), lerp(sigY, g + 4, k), lerp(sigZ, skyZ, k), 18, 0.02);
-  }
-  else if (t < B10) {
-    camAt(px + qx * 4 - sx * 3, g + 1.5, pz + qz * 4 - cz * 3, skyX, g + 3, skyZ, 16, 0.03);
-    key(4, '#ffb0b8', 10);
-  } else {
-    const k = sm(seg(B10, c.dur));
-    // (Over the caster to where the foes come down.)
-    camAt(X(-6 - 6 * k, 2), g0 + 1.2 + 2 * k, Z(-6 - 6 * k, 2), X(blitzing() ? 0 : 5), g0 + 1, Z(blitzing() ? 0 : 5), 14, 0);
-  }
-  // The Demon Sword: while they hang in the air over the broken world, a blitz through every one of them; when the
-  // cuts open they're thrown again. (Seen wide, from behind and off to the side.)
-  const inAir = (v: CutVictim) => ({ x: v.u.x, y: v.u.y + v.u.def.scale * 0.9, z: v.u.z });
-  // (When the cuts open they're struck down out of the air, and the world runs again so they hit the ground.)
-  const bp = blitz(B9 + 0.6, inAir, 0, (v, i) => {
-    finish(v, 0.3);
-    fling(v, px, pz, 2 + (i % 3), -14, 0);
-  });
-  if (bp) blitzShot(bp, inAir, 0);
-  if (blitzing() && t > blitzTimes(B9 + 0.6).cut) slow(0.8);
-}
-defineMove('heavenbreak', 'Heavenbreak', heavenbreak, 14.3, 22, 9);

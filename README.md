@@ -110,7 +110,7 @@ src/world/              The real-time 3D world
   renderer.ts           three.js on expo-gl, for phones and the web
   input.ts / keyboard.ts    Shared input state; keyboard and mouse on web
 src/components/         HUDs, shop and contract panels, touch controls
-src/store/              React context around the reducer, with autosave
+src/store/              React context around the reducer: up to four mages kept, and autosave
 src/errors.ts           Shows errors on screen instead of crashing
 src/updates.ts          Over-the-air update checks (expo-updates)
 ```

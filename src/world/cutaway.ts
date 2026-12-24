@@ -254,6 +254,15 @@ export type PropKind =
   | 'skyfire'
   // Burning scraps of it coming down round (x,y,z), out to `r`.
   | 'skyash'
+  // (props20.ts.) The sky as a sheet of glass, the moon in it the way (tx,ty,tz) lies (if `ny`): `r` of a cut across it (0..1),
+  // the two sides slid by `m`; cracked by `h`, out from there; `k` of it fallen; `nz`: how bright what's behind it is.
+  | 'glasssky'
+  // Panes of it coming down about (x,y,z), out to `r`: `h` seconds since the first let go, over `nx` seconds; `k`: broken;
+  // `m`: only one of them, this big.
+  | 'panes'
+  // That moon, a plate `r` out facing (nx,ny,nz), the cut in it lying toward (tx,ty,tz); `h`: all of it (0), the upper half (1)
+  // or the lower (-1); `k`: cracked and alight; `m`: gone to dust.
+  | 'flatmoon'
   // (props11.ts.) The land burnt black about (x,z), `r` out, `h` of it so far (0..1), a line of fire at its edge; `k`: the fire in its
   // cracks.
   | 'blackland'

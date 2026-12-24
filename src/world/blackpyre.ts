@@ -52,9 +52,9 @@ function blackpyre() {
   c.core = PYRE_CORE;
   bareHands();
   const AT = Math.min(from, -9.5);
-  const MID = 5; // (where the sun hangs and the drop lands: just beyond where they stood)
-  const HIGH = g0 + 17;
-  const SUN = 6.6;
+  const MID = 13; // (where the sun hangs and the drop lands: well beyond where they stood)
+  const HIGH = g0 + 35; // (it's a sun: it's got to be looked up at)
+  const SUN = 8.6;
   const lit = t < BP.out + 0.12;
   dark(lit ? 0.6 * sm(seg(0, 0.6)) + 0.37 * sm(seg(BP.touch + 0.3, BP.torn - 0.3)) * (1 - 0.3 * seg(BP.gone, BP.gone + 0.05)) : 0.85 * (1 - easeOut(seg(BP.out + 0.12, BP.end - 0.3))), NIGHT);
   if (t < BP.end - 0.06) apart();
@@ -92,7 +92,7 @@ function blackpyre() {
     const out_ = SUN * (1.75 + 0.22 * (i % 3)) * (1 - shut);
     const d = MID + Math.cos(w) * out_;
     const e = Math.sin(w) * out_;
-    const y = lerp(v.hy, g0 + 12 + 0.7 * Math.sin(t * 2 + i * 1.7), lift);
+    const y = lerp(v.hy, g0 + 13 + 0.7 * Math.sin(t * 2 + i * 1.7), lift);
     hold(v, lerp(lerp(v.hx, PX(Math.cos(a0) * spread, Math.sin(a0) * spread), lift), PX(d, e), drawn), lerp(y, HIGH + (Math.cos(w) * 0.8 - Math.sin(w) * 0.2) * out_, drawn), lerp(lerp(v.hz, PZ(Math.cos(a0) * spread, Math.sin(a0) * spread), lift), PZ(d, e), drawn), true, 2.2 * lift + 4 * shut, Math.max(0.03, 1 - 1.02 * shut));
     v.stance = { ...flow(0, [[0, HUNG]]) };
     if (t < BP.fist && tick(15)) sparks(v.x, v.y + 0.6, v.z, 1, 0.8, { life: 0.7, size: 0.3, color: PYRE_CORE, fadeTo: PYRE, drag: 2 });
@@ -157,7 +157,7 @@ function blackpyre() {
     s.tz = SZ - PZ(-14);
     if (t > BP.gone + 0.06) {
       // (Behind the pyre, from there on, so it stands black against it.)
-      const e = last ? eye(me - 3.3, -1.35, 1) : eye(-15, 30, 3);
+      const e = last ? eye(me - 3.3, -1.35, 1) : eye(MID - 20, 32, 3);
       s.tx = PX(MID) - e.x;
       s.tz = PZ(MID) - e.z;
       s.ty = Math.hypot(s.tx, s.tz) * (last ? 0.4 : 0.3);
@@ -183,7 +183,7 @@ function blackpyre() {
   const LAND = 27;
   const stood = 1 - shut; // (every fire there is, put out when the hand shuts)
   if (t > BP.land && t < BP.end) {
-    const s = prop(4, 'blackland', PX(1), g0, PZ(1), t < BP.gone ? LAND : 38, 1 - seg(BP.out + 0.05, BP.out + 0.7), PYRE);
+    const s = prop(4, 'blackland', PX(4), g0, PZ(4), t < BP.gone ? LAND : 42, 1 - seg(BP.out + 0.05, BP.out + 0.7), PYRE);
     s.h = easeOut(seg(BP.land, BP.land + 1.5));
     s.k = t < BP.hit ? 1 - 0.9 * shut : lerp(1.3, 0.6, seg(BP.hit + 0.6, BP.back));
   }
@@ -227,7 +227,7 @@ function blackpyre() {
     s.h = 0.7 + 0.35 * come + 0.5 * shut;
     s.k = sm(seg(BP.near - 1.3, BP.near)) * (1 - 0.5 * shut);
     s.m = 0.2 + 1.2 * shut;
-    light(PX(MID), HIGH - 4, PZ(MID), 16 * come, 60, 0.08, PYRE);
+    light(PX(MID - 4), HIGH - 14, PZ(MID - 4), 18 * come, 70, 0.08, PYRE);
     // (What's loose on the ground goes up to it.)
     if (tick(14)) {
       const a = rnd(Math.floor(t * 14), 5) * TAU;
@@ -359,19 +359,21 @@ function blackpyre() {
     // Behind the caster: them going up to it, and it coming down to them.
     const k = sm(seg(BP.up + 0.35, BP.near));
     const q = sm(seg(BP.near, BP.fist));
-    const e = eye(me - lerp(9.5, 7.6, k) + 0.8 * q, lerp(2.9, 2.2, k), 1.0, 0.5);
-    camAt(e.x, e.y, e.z, PX(MID), g0 + lerp(9, 10.6, k), PZ(MID), 10);
+    const e = eye(me - lerp(9.5, 11, k) + 1.2 * q, lerp(2.9, 2.2, k), 0.9, 0.5);
+    camAt(e.x, e.y, e.z, PX(MID), g0 + lerp(10, 15.5, k), PZ(MID), lerp(10, 17, k));
     key(4, '#c9a2ff', 11);
   } else if (t < BP.gone + 0.06) {
     // The hand against it, shut.
-    const e = eye(me - 3, 1.7, 0.6);
-    camAt(e.x, up(0.4), e.z, PX(me + 1, -0.1), up(1.35), PZ(me + 1, -0.1), 8, 0.05);
+    // (From down behind them, looking up along the arm.)
+    const e = eye(me - 2.1, 0.5, 0.4, 0.35);
+    camAt(e.x, e.y, e.z, PX(me + 0.6, -0.1), up(1.35), PZ(me + 0.6, -0.1), 14, 0.05);
     key(4, '#d9b8ff', 7);
   } else if (t < BP.back) {
     // Off to the side: the whole empty field and one thing falling. Then this.
     const k = sm(seg(BP.hit, BP.back));
-    const e = eye(-9 - 9 * k, 19 + 17 * k, 2.4 + 2.6 * k, 1.4);
-    camAt(e.x, e.y, e.z, PX(lerp(-1, 1, k)), t < BP.hit ? g0 + 6.5 : g0 + 6.5 + 7.5 * sm(seg(BP.hit, BP.hit + 0.8)), PZ(lerp(-1, 1, k)), 8);
+    // (Down with it as it falls.)
+    const e = eye(MID - 15 - 9 * k, 25 + 13 * k, 2.4 + 2.6 * k, 1.4);
+    camAt(e.x, e.y, e.z, PX(MID - 5 + k), t < BP.hit ? g0 + lerp(18, 7, fallen) : g0 + 7 + 7.5 * sm(seg(BP.hit, BP.hit + 0.8)), PZ(MID - 5 + k), lerp(14, 8, fallen));
   } else {
     // Their face over the flame again; and look what's behind them.
     const k = sm(seg(BP.back, BP.end));
