@@ -87,7 +87,7 @@ interface Here {
 const burst = (x: number, y: number, z: number, n: number, speed: number, size = 0.16) => sparks(x, y, z, n, speed, { life: 1, size, color: SNOW, fadeTo: ICE, gravity: 9, drag: 0.6, spread: 0.5 });
 
 function whiteout() {
-  const { c, t, p, sim } = st;
+  const { c, t, sim } = st;
   c.color = ICE;
   c.core = SNOW;
   const [sx, cz] = [Math.sin(c.yaw), Math.cos(c.yaw)];
