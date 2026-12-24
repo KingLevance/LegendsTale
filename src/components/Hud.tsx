@@ -87,11 +87,12 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
           </Text>
         </View>
         <Tracker hero={hero} onPress={onNotes} />
-        {hud.used ? <Text pointerEvents="none" style={styles.used}>Last used: {hud.used}</Text> : null}
         </View>
         <View pointerEvents="none" style={styles.place}>
           <Text style={styles.placeName}>{lodge ? (lodge === 'room' ? 'YOUR ROOM' : 'LANTERN HOUSE') : tower ? 'THE TOWER' : school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Text>
           <Text style={styles.small}>{lodge ? (lodge === 'room' ? 'Lantern House' : 'Where the mages for hire live') : tower ? 'Where the Concord meets' : school ? `School of ${school} magic` : 'City of mages for hire'}</Text>
+          {/* (Here, and not under the quest: that corner's full, with the jump button right below it.) */}
+          {hud.used ? <Text style={styles.used}>Last used: {hud.used}</Text> : null}
         </View>
         <View style={styles.corners}>
           <GuideButton on={!hero.unguided} onPress={onGuide} />
@@ -410,7 +411,7 @@ const styles = StyleSheet.create({
   panel: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, width: 236, gap: 3 },
   name: { color: colors.text, fontWeight: '800', fontSize: 13 },
   small: { color: colors.muted, fontSize: 11 },
-  used: { color: '#fff8ea', fontSize: 11, fontWeight: '700', marginTop: 4, marginLeft: 4, textShadowColor: '#000', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
+  used: { color: '#fff8ea', fontSize: 11, fontWeight: '700', marginTop: 2, textShadowColor: '#000', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
   // (No box behind it: the figures stand on their own, shadowed, as the move banner's total does.)
   dealt: { alignItems: 'flex-end', paddingHorizontal: 8, paddingVertical: 3 },
   dealtLabel: { color: '#fff8ea', fontSize: 8, fontWeight: '900', letterSpacing: 1.5, textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },

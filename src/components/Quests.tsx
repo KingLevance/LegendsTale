@@ -272,16 +272,27 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
   );
 }
 
-/** The one being followed, on the screen in Magacia: what to do next. */
+/** The one being followed, on the screen in Magacia: what to do next. (Never more than four lines of it: the jump button's
+    right below. It's wider than the panel it hangs from, without pushing what's beside that along.) */
 export function Tracker({ hero, onPress }: { hero: Hero; onPress: () => void }) {
   const g = trackedGoal(hero);
   if (!g) return null;
   return (
-    <Pressable onPress={onPress} style={[styles.tracker, { borderLeftColor: g.color }]} accessibilityRole="button" accessibilityLabel={`${g.title}: ${g.goal}`}>
-      <Text style={styles.trackName}>{g.title}</Text>
-      <Text style={styles.trackGoal}>{g.goal}</Text>
-      {g.board && <Text style={styles.trackBoard}>On the Guild Board, under {g.side ? 'Side quests' : 'Main quest'}: {g.board}</Text>}
-    </Pressable>
+    <View pointerEvents="box-none" style={styles.trackRoom}>
+      <Pressable onPress={onPress} style={[styles.tracker, { borderLeftColor: g.color }]} accessibilityRole="button" accessibilityLabel={`${g.title}: ${g.goal}`}>
+        <Text style={styles.trackName} numberOfLines={1}>
+          {g.title}
+        </Text>
+        <Text style={styles.trackGoal} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>
+          {g.goal}
+        </Text>
+        {g.board && (
+          <Text style={styles.trackBoard} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            Guild Board, {g.side ? 'Side quests' : 'Main quest'}: {g.board}
+          </Text>
+        )}
+      </Pressable>
+    </View>
   );
 }
 
@@ -330,7 +341,8 @@ const styles = StyleSheet.create({
   about: { color: colors.text, fontSize: 13, fontWeight: '500', lineHeight: 18 },
   past: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   small: { color: colors.muted, fontSize: 12.5, lineHeight: 18 },
-  tracker: { marginTop: 5, maxWidth: 236, backgroundColor: 'rgba(24,20,56,0.78)', borderLeftWidth: 4, borderRadius: radius.sm, paddingVertical: 5, paddingHorizontal: 9 },
+  trackRoom: { width: 300, marginRight: -80, alignItems: 'flex-start' },
+  tracker: { marginTop: 5, maxWidth: 300, backgroundColor: 'rgba(24,20,56,0.78)', borderLeftWidth: 4, borderRadius: radius.sm, paddingVertical: 5, paddingHorizontal: 9 },
   trackName: { color: colors.trim, fontSize: 11.5, fontWeight: '900' },
   trackBoard: { color: '#ffd24a', fontSize: 11.5, fontWeight: '800', marginTop: 1 },
   trackGoal: { color: colors.text, fontSize: 12, fontWeight: '600', lineHeight: 16 },
