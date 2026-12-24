@@ -69,7 +69,7 @@ describe('Scales of Truth', () => {
     expect(sim.cut?.id).toBe('scales.for');
     expect(sim.acts?.some((a) => a.id === 'scalesoftruth') ?? false).toBe(false);
     const hp = p.hp;
-    run(sim, input, 8);
+    run(sim, input, 10);
     expect(sim.cut).toBeNull();
     expect(lost(foes)).toBeGreaterThan(stats.power * 30 * foes.length);
     expect(p.hp).toBeGreaterThanOrEqual(hp);
@@ -115,7 +115,7 @@ describe('Scales of Truth', () => {
       sim.player.scales!.done = done;
       judge(sim, input);
       expect(sim.cut?.id).toBe(done ? 'scales.for' : 'scales.against');
-      run(sim, input, 8);
+      run(sim, input, 10);
       expect(sim.cut ?? null).toBeNull();
     }
   });

@@ -28,8 +28,8 @@ export const RISING: Record<string, Meeting> = {
   border: {
     side: 'foe',
     hello: ['Oh, you’re joking. It’s you?', 'Drakmoor hired me this morning. I didn’t know you’d be here, I swear.'],
-    yield: ['Stop, stop, you’ve got me! Can I show you something, though?', 'This is my contract. Look at the seal, and look at the date. It’s exactly the same as yours.', 'So the Concord sent us both here, to fight each other. That’s strange, isn’t it?'],
-    clue: { title: 'One seal, two armies', text: 'Perrin’s contract is from Drakmoor and yours is from Aurelia, but they have the same Concord seal and the same date.' },
+    yield: ['Stop, stop, you’ve got me! Hang on, you’ve dropped something. Is this your contract?', 'That’s funny. The Concord sealed this on the same day as mine. I’ve got mine here somewhere. There, look!', 'So on one day they hired you out to one side and me to the other, and sent us here to fight. That’s strange, isn’t it?'],
+    clue: { title: 'One seal, two armies', text: 'Perrin’s contract is from Drakmoor and yours is from Aurelia, but the Concord sealed them both on the same day. Perrin only noticed because you dropped yours in the fight.' },
     after: ['Are we still friends? My ribs hurt, if that helps.', 'It was the King’s counsellor who sent for me. Ilse Krane, she’s been there for ever. She said she’d had a feeling they’d need a mage.', 'Hang on to your contract, will you? I want to see if it happens again.'],
   },
   bog: {

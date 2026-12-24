@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { SPELLS } from '../../engine/content';
 import { battleStats } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
-import { GRUDGE_BREAKS, GRUDGE_PULLS, grudgeDrain, grudgeSize } from '../grudge';
+import { GRUDGE_BREAKS, GRUDGE_PULLS, grudgeDrain, grudgeSize, moveGrudge, raiseGrudge } from '../grudge';
 import { makeInput } from '../input';
 import { makeBattleSim, makeHubSim, Sim, step, Unit } from '../sim';
 
@@ -39,6 +39,20 @@ const strikes = (u: Unit, damage: number) => Object.assign(u, { state: 'windup',
 const lost = (us: Unit[]) => us.reduce((n, u) => n + 1e5 - u.hp, 0);
 
 describe('Grudgestar', () => {
+  it('keeps well out from you, and further from the lens than from what is ahead', () => {
+    for (const held of [0, 1, 3]) {
+      const g = raiseGrudge(0, 1, 0, 0, 0, 0);
+      g.held = held;
+      for (let i = 0; i < 1200; i++) {
+        moveGrudge(g, DT, 0, 0, 0, 0);
+        if (i > 300) expect(Math.hypot(g.x, g.z) - g.r).toBeGreaterThan(1.6);
+        // (The lens is off along +z: the star goes by on that side nearer in, and overhead.)
+        if (i > 300 && g.z > 2 + g.r) expect(g.y - g.r).toBeGreaterThan(1.8);
+        if (i > 300) expect(g.z).toBeLessThan(6);
+      }
+    }
+  });
+
   it('takes a blow in your place, and grows by it', () => {
     const { sim, foes, input, p } = starred(1.4);
     const hp = p.hp;
@@ -92,14 +106,24 @@ describe('Grudgestar', () => {
     expect(burst(0, 14)).toBe(0);
   });
 
-  it('shocks whoever comes near it, drawing them in once it is big enough', () => {
+  it('shocks whoever comes near it, and drags them after it once it is big enough', () => {
     const { sim, foes, input, p } = starred(7);
-    run(sim, input, 1.5);
-    expect(Math.hypot(foes[0].x - p.x, foes[0].z - p.z)).toBeGreaterThan(6.5);
+    // How far the foe's carried toward the star, step by step, over a couple of seconds.
+    const dragged = (seconds: number) => {
+      const [u, g] = [foes[0], p.grudge!];
+      let sum = 0;
+      for (let i = 0; i < seconds / DT; i++) {
+        const [x, z] = [u.x, u.z];
+        run(sim, input, DT);
+        const d = Math.hypot(g.x - x, g.z - z);
+        sum += ((u.x - x) * (g.x - x) + (u.z - z) * (g.z - z)) / d;
+      }
+      return sum;
+    };
+    expect(Math.abs(dragged(1.5))).toBeLessThan(0.3);
     p.grudge!.held = 3;
-    run(sim, input, 2);
+    expect(dragged(2)).toBeGreaterThan(1.5);
     expect(lost(foes)).toBeGreaterThan(0);
-    expect(Math.hypot(foes[0].x - p.x, foes[0].z - p.z)).toBeLessThan(6);
   });
 
   it('breaks what stands in its way when it is big, and not before', () => {
