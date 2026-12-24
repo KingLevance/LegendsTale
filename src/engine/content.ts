@@ -59,6 +59,11 @@ export const RANKS: RankDef[] = [
 /** What the ranks past Archmage are worth, by the rank it takes (see `perk`): what's off a spell's mana and its
     cooldown, and what's added to the special move's meter and to your power. */
 export const PERKS = { thrift: { rank: 6, by: 0.08 }, surge: { rank: 7, by: 0.15 }, ease: { rank: 8, by: 0.1 }, power: { rank: 9, by: 0.1 } } as const;
+/** How many dashes a mage has in them at once, by rank, and how long each takes to come back (seconds: a little less with
+    every rank). */
+export const DASHES = [1, 1, 2, 2, 2, 3, 3, 3, 4, 4];
+export const DASH_BACK = 1.8;
+export const DASH_EASE = 0.045;
 /** As far as a mage can go. (Anybody who'd got further before there was an end to it keeps what they have.) */
 export const MAX_LEVEL = 100;
 

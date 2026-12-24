@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
-import { CONTRACT_BY_ID, MAX_LEVEL, PERKS, RANKS } from '../content';
-import { battleStats, newGame, rankOf, reduce, topLevel, xpToNext } from '../game';
+import { CONTRACT_BY_ID, DASHES, MAX_LEVEL, PERKS, RANKS } from '../content';
+import { battleStats, newGame, rankGift, rankOf, reduce, topLevel, xpToNext } from '../game';
 import type { GameState } from '../types';
 
 const at = (over: Partial<GameState['hero']>): GameState => {
@@ -37,5 +37,19 @@ describe('going further', () => {
     expect(as(9).speed).toBe(as(5).speed);
     expect(rankOf(1e9)).toBe(RANKS.length - 1);
     expect(CONTRACT_BY_ID.gate).toBeTruthy();
+  });
+
+  it('every rank dashes more often than the last, and never fewer in a row', () => {
+    const h = at({}).hero;
+    const all = RANKS.map((r) => battleStats({ ...h, renown: r.renown }));
+    expect(DASHES).toHaveLength(RANKS.length);
+    expect(all[0]).toMatchObject({ dashes: 1, dashBack: 1.8 });
+    expect(all.at(-1)!.dashes).toBe(4);
+    all.forEach((s, i) => {
+      if (!i) return;
+      expect(s.dashes).toBeGreaterThanOrEqual(all[i - 1].dashes);
+      expect(s.dashBack).toBeLessThan(all[i - 1].dashBack);
+      expect(rankGift(i)).toMatch(/dash/);
+    });
   });
 });

@@ -88,7 +88,6 @@ const GLIDE_FALL = 7;
 /** A dash: this far, over this long (off like a shot, easing into your run), and this soon again. */
 const BLINK_DISTANCE = 8.5;
 const BLINK_TIME = 0.24;
-export const BLINK_COOLDOWN = 1.8;
 /** Pressed a little too soon (still in the air, or not quite ready), a jump or a dash waits this long for its moment. */
 const EARLY = 0.22;
 /** How quickly you come up to speed, and pull up (a share a second). */
@@ -190,6 +189,8 @@ const LAND_RADIUS = 6;
 export const BEAM_TIME = 1.9;
 export const BEAM_GATE = 12;
 const RETURN_HEIGHT = 22;
+/** How many dashes there are to be had just now. */
+export const dashesLeft = (cd: number, s: Pick<BattleStats, 'dashes' | 'dashBack'>) => s.dashes - Math.ceil(cd / s.dashBack - 1e-6);
 // The special move's meter fills by this many times your power in harm done (and a little more for each foe felled).
 const SURGE_DAMAGE = 45;
 const SURGE_KILL = 0.03;
@@ -254,6 +255,7 @@ export interface Player {
   /** What was cast last (the staff, or a spell's id), and how many casts so far: a new count is a new cast. */
   castWhat: string;
   casts: number;
+  /** Until every dash is back. (They come back one after another: see `dashesLeft`.) */
   blinkCd: number;
   safe: number;
   speed: number;
@@ -3409,14 +3411,14 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   if (p.bound > 0) p.early.blink = p.early.jump = 0;
   if (sim.battle && dashless(sim.battle)) p.early.blink = 0;
   input.blink = input.jump = false;
-  if (p.early.blink > 0 && p.blinkCd === 0) {
+  if (p.early.blink > 0 && !p.dash && dashesLeft(p.blinkCd, stats) > 0) {
     // A dash the way you're steering (or, standing still, the way you're looking), stopping short of anything solid.
     p.early.blink = 0;
     const l = Math.hypot(p.early.x, p.early.z);
     if (l > 0.1) p.dash = { x: p.early.x / l, z: p.early.z / l, t: 0 };
     else p.dash = p.steer.age < STEERED ? { x: p.steer.x, z: p.steer.z, t: 0 } : { x: -sy, z: -cy, t: 0 };
     effect(sim, 'blink', 'arcane', p.x, p.y + 1, p.z, 1.2, 0.35);
-    p.blinkCd = BLINK_COOLDOWN;
+    p.blinkCd += stats.dashBack;
     // (It breaks off whatever was being wound up; a blow straight after it is a blow of its own.)
     p.charge = p.plunge = p.lunge = 0;
     p.casting = 0;

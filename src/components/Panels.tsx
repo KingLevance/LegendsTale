@@ -8,7 +8,7 @@ import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { boardTab, type BoardTab, oldHunts, openContracts, storyContracts } from '../engine/board';
 import { trackedGoal } from '../engine/goal';
-import { battleStats, contractLock, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
+import { battleStats, contractLock, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { bimSays, lessonFor } from '../engine/forms';
 import { stepsDone, underWay, type Who, wordWith } from '../engine/quests';
@@ -926,7 +926,7 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
               {payout.scroll && <Text style={[styles.payLine, { color: ELEMENT_COLOR[SPELLS[payout.scroll].element] }]}>Learned from a scroll: {SPELLS[payout.scroll].name}!</Text>}
               {payout.drop && <Text style={[styles.payLine, { color: ELEMENT_COLOR.storm }]}>{payout.dropId && payout.dropId in OUTFITS ? `You’ve got the pattern of a new form: ${payout.drop}!` : `Found in the spoils: ${payout.drop}!`}</Text>}
               {payout.levelsGained > 0 && <Text style={[styles.payLine, { color: colors.accent }]}>{topLevel(hero) ? `Level ${hero.level}. That’s as high as it goes!` : `Level up! You’re level ${hero.level}.`}</Text>}
-              {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}! {RANKS.find((r) => r.name === payout.rankUp)?.perk ?? ''}</Text>}
+              {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}! {rankGift(RANKS.findIndex((r) => r.name === payout.rankUp))}</Text>}
             </View>
           </View>
           {payout.quests && <QuestNews moved={payout.quests} />}

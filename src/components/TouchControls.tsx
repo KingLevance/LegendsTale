@@ -105,8 +105,8 @@ const SLIDE_START = 6;
 const SLIDE_REACH = 14;
 
 /** All that the controls show or go by of the battle's state. (Anything more they come to use has to be added here.) */
-type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'clash' | 'cut' | 'exam' | 'lock' | 'slices' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'wheel'>;
-const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, h.clash !== null, !!h.cut, h.exam?.teach, !!h.lock, h.slices, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
+type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'clash' | 'cut' | 'dashes' | 'exam' | 'lock' | 'slices' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'wheel'>;
+const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, h.clash !== null, !!h.cut, h.dashes, h.exam?.teach, !!h.lock, h.slices, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
 type Props = { input: Input; hud: Shown; spellIcons: (string | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => boolean; onFlick?: (side: 1 | -1) => boolean; lookOnly?: boolean; noFight?: boolean; noDash?: boolean };
 
 /** Drawn again only when something on them has changed, not each time a foe is hurt or a number ticks over elsewhere on the
@@ -436,6 +436,12 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
           </View>
         );
       })}
+      {/* How many dashes you've got in you, along the bottom of the button (once it's ever more than one). */}
+      {!away && hud.dashes[1] > 1 && buttons.map((b) => b.id === 'blink' && (
+        <View key="dashes" pointerEvents="none" style={[styles.dashes, { left: b.x - 40, top: b.y + b.r - 5 }, unseen && styles.unseen]} accessibilityLabel={`${hud.dashes[0]} of ${hud.dashes[1]} dashes ready`}>
+          {Array.from({ length: hud.dashes[1] }, (_, i) => <View key={i} style={[styles.pip, i < hud.dashes[0] && styles.pipOn]} />)}
+        </View>
+      ))}
       {pad && !away && !unseen && buttons.map((b) => <PadMark key={b.id} of={ON_PAD[b.id]} kind={pad as PadKind} style={{ position: 'absolute', left: b.x + b.r * 0.7 - 13, top: b.y + b.r * 0.7 - 13 }} />)}
       {/* The souls in the Demon Sword: how many swings are left that hurl a slice. Beside the staff, clear of the thumb. */}
       {hud.stored > 0 && hub && !away && !unseen && (
@@ -536,6 +542,9 @@ const styles = StyleSheet.create({
   unseen: { opacity: 0 },
   ready: { borderColor: '#ffe27a', borderWidth: 3, shadowColor: '#ffe27a', shadowOpacity: 0.9, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
   cooling: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(6,4,20,0.72)' },
+  dashes: { position: 'absolute', width: 80, flexDirection: 'row', justifyContent: 'center', gap: 3 },
+  pip: { width: 11, height: 11, borderRadius: 5.5, backgroundColor: '#1a1638', borderWidth: 2, borderColor: '#0b0820' },
+  pipOn: { backgroundColor: '#7fd4ff' },
   stickBase: {
     position: 'absolute',
     width: STICK_RADIUS * 2,

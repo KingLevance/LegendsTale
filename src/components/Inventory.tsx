@@ -195,6 +195,9 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
           <Text style={styles.muted}>
             {RANKS[rankOf(hero.renown)].name} · level {hero.level}{topLevel(hero) ? ' (max)' : ''} · <Text style={{ color: colors.gold }}>{hero.gold} gold</Text>
           </Text>
+          <Text style={styles.muted}>
+            {now.dashes === 1 ? '1 dash' : `${now.dashes} dashes`}, {now.dashes === 1 ? 'back' : 'one back every'} {now.dashes === 1 ? 'in ' : ''}{now.dashBack.toFixed(1)}s
+          </Text>
           {RANKS.slice(0, rankOf(hero.renown) + 1).some((r) => r.perk) && (
             <Text style={styles.muted}>{RANKS.slice(0, rankOf(hero.renown) + 1).flatMap((r) => (r.perk ? [`${r.name}: ${r.perk}`] : [])).join(' ')}</Text>
           )}

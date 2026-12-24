@@ -31,7 +31,7 @@ import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
 import { huntLabel, huntTalk, huntView } from './hunt';
-import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
+import { aimTarget, dashesLeft, depart, deploy, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
 /** What's marked, on the way to your desk, or Perrin's door, or Mrs. Tansy: Lantern House itself, and then whatever's in it. */
@@ -84,7 +84,9 @@ export interface HudSnapshot {
   /** Round the wheel: the spell just before the three on the buttons and the one just after, and how far it's turned. */
   peek: [SpellId | null, SpellId | null];
   turn: number;
+  /** How far off the next dash is, with none to spend (0: there's one); how many there are, and out of how many. */
   blinkCd: number;
+  dashes: [number, number];
   down: number;
   lives: number;
   tickets: [number, number] | null;
@@ -679,7 +681,8 @@ export class WorldRuntime {
       wheel: this.ring().length,
       peek: this.peek(),
       turn: this.turn,
-      blinkCd: steps(Math.min(1, p.blinkCd / BLINK_COOLDOWN)),
+      blinkCd: steps(Math.max(0, Math.min(1, p.blinkCd / this.stats.dashBack - this.stats.dashes + 1))),
+      dashes: [Math.max(0, dashesLeft(p.blinkCd, this.stats)), this.stats.dashes],
       perf: perfShown ? `${this.perf.fps} fps · battle ${this.perf.sim.toFixed(1)} · scene ${this.perf.scene.toFixed(1)} · draw ${this.perf.draw.toFixed(1)} · gpu ${this.perf.gpu.toFixed(1)} ms · detail ${4 - this.perf.quality}/4${this.perf.stalls ? `\nstalls ${this.perf.stalls}` : ''}` : null,
       down: p.down,
       lives: p.lives,

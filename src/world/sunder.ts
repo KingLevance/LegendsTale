@@ -177,6 +177,13 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
       p.z = s.z + ((p.z - s.z) * s.r) / d;
     }
   }
+  // (Nor for Perrin, whichever side they're on: a stride past it at most, thrown or dodging.)
+  const w = s.turned ? r.rook : null;
+  const out = w ? Math.hypot(w.x - s.x, w.z - s.z) : 0;
+  if (w && out > s.r + 1) {
+    w.x = s.x + ((w.x - s.x) * (s.r + 1)) / out;
+    w.z = s.z + ((w.z - s.z) * (s.r + 1)) / out;
+  }
   // What's on its way down lands.
   for (const f of s.falling) {
     if ((f.t -= dt) > 0) continue;

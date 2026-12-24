@@ -5,7 +5,7 @@ import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
 import { BELL, EMBERS, FOUND, NIGHT_IDS, RECORDS } from './records';
 import { CAUSE, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
-import { CONTRACT_BY_ID, CONTRACTS, FREE_GEAR, MAX_LEVEL, OPEN_CONTRACTS, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
+import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OPEN_CONTRACTS, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
 import type { Loadout, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, GameState, Hero, Payout, School } from './types';
@@ -49,6 +49,9 @@ export function rankOf(renown: number): number {
   return r;
 }
 
+/** What a rank brings, in words. */
+export const rankGift = (rank: number) => [RANKS[rank].perk, DASHES[rank] > (DASHES[rank - 1] ?? 1) ? `You can dash ${DASHES[rank]} times in a row now.` : 'Your dash comes back sooner.'].filter(Boolean).join(' ');
+
 export interface BattleStats {
   maxHp: number;
   maxMana: number;
@@ -61,6 +64,9 @@ export interface BattleStats {
   /** Seconds between staff bolts. */
   rate: number;
   speed: number;
+  /** Dashes to spend, one after another, and how long each takes to come back. */
+  dashes: number;
+  dashBack: number;
   /** What the ranks past Archmage bring (see PERKS): off a spell's mana, off its cooldown, and on the special's meter. */
   thrift: number;
   ease: number;
@@ -113,6 +119,8 @@ export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick
     ward: worn.ward,
     rate: staff.rate / (1 + worn.haste),
     speed: 7 * (1 + RANK_SPEED * Math.min(5, rank)) * (1 + worn.speed),
+    dashes: DASHES[rank],
+    dashBack: DASH_BACK * (1 - DASH_EASE * rank),
     thrift: perk('thrift'),
     ease: perk('ease'),
     surge: perk('surge'),

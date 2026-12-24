@@ -177,4 +177,26 @@ describe('the dash', () => {
     f.go(0.1);
     expect(f.p.dash).not.toBeNull();
   });
+
+  it('a higher rank has several in a row, one at a time, and they come back one at a time', () => {
+    const f = field();
+    Object.assign(f.r['stats'], { dashes: 3, dashBack: 1.4 });
+    let n = 0;
+    let was = 0;
+    const press = (t: number) => f.go(t, () => {
+      f.r.input.blink = true;
+      if (f.p.blinkCd > was) n++;
+      was = f.p.blinkCd;
+    });
+    press(1);
+    expect(n).toBe(3);
+    expect(f.r.hud().dashes).toEqual([0, 3]);
+    expect(f.r.hud().blinkCd).toBeGreaterThan(0);
+    f.r.input.blink = false;
+    f.go(0.9);
+    expect(f.r.hud().dashes).toEqual([1, 3]);
+    expect(f.r.hud().blinkCd).toBe(0);
+    f.go(4);
+    expect(f.r.hud().dashes).toEqual([3, 3]);
+  });
 });
