@@ -1,5 +1,5 @@
-// What Black Pyre and Genesis (spellcuts7.ts) are made of: fire that's black at its heart and burns only along its edges,
-// the land gone the same way, a black sun with a ring of fire about it; and a sky with everything still to come in it, a
+// What Black Pyre (blackpyre.ts) and Genesis (spellcuts7.ts) are made of: the land burnt black, with the fire still down in
+// its cracks, a black sun with a ring of fire about it; and a sky with everything still to come in it, a
 // galaxy, a new star and its worlds, the end of the star, and what comes down of it. See cutaway.ts for what each
 // kind's numbers mean. (These shaders write the screen's own colours.)
 
@@ -12,10 +12,8 @@ import { LAID, screen } from './props7';
 import { FLAT_VERT, ON_GROUND, sheet } from './props8';
 
 export function lookFor11(kind: PropKind): Look | null {
-  if (kind === 'pyre') return pyre();
   if (kind === 'blackland') return blackland();
   if (kind === 'blacksun') return blacksun();
-  if (kind === 'umbra') return umbra();
   if (kind === 'cosmos') return cosmos();
   if (kind === 'galaxy') return galaxy();
   if (kind === 'newstar') return newstar();
@@ -37,94 +35,7 @@ const card = () => new THREE.PlaneGeometry(1, 1);
 const numbered = <G extends THREE.BufferGeometry>(g: G, n: number) => g.setAttribute('aN', new THREE.InstancedBufferAttribute(Float32Array.from({ length: n }, (_, i) => i), 1)) as G;
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Black fire.
-
-const FLAMES = new THREE.CylinderGeometry(1, 1, 1, 56, 26, true).translate(0, 0.5, 0);
-
-function pyre(): Look {
-  const g = new THREE.Group();
-  const uniforms = { uT: { value: 0 }, uA: { value: 1 }, uH: { value: 1 }, uR: { value: 1 }, uWall: { value: 0 }, uSeed: { value: 0 }, uC: { value: new THREE.Color() } };
-  const make = (side: THREE.Side, order: number) => {
-    const mat = new THREE.ShaderMaterial({
-      ...LAID,
-      side,
-      uniforms,
-      vertexShader: `
-uniform float uT, uH, uR, uWall, uSeed;
-varying vec2 vUv;
-varying float vFoot, vFace;
-void main() {
-  vUv = uv;
-  float v = uv.y, a = uv.x * 6.2831853;
-  // A pyre narrows to a tip that sways; a wall stands up straight, and flares a little at the top.
-  float wide = mix(mix(1.0, 0.1, pow(v, 0.75)) * (1.0 + 0.1 * sin(a * 3.0 + v * 7.0 - uT * 6.0 + uSeed)), 1.0 + 0.12 * v, uWall);
-  float sink = min(0.8 + 0.12 * uR, uH * 0.12);
-  vec3 p = vec3(sin(a) * wide * uR, v * (uH + sink) - sink, cos(a) * wide * uR);
-  float sway = (1.0 - uWall) * v * v * uR * 0.5;
-  p.x += sin(uT * 2.3 + uSeed + v * 4.0) * sway;
-  p.z += cos(uT * 1.9 + uSeed * 1.7 + v * 3.0) * sway;
-  vFoot = v;
-  vec4 w = modelMatrix * vec4(p, 1.0);
-  vec3 look = cameraPosition - w.xyz;
-  vFace = abs(dot(normalize(vec2(sin(a), cos(a))), normalize(look.xz)));
-  gl_Position = projectionMatrix * viewMatrix * w;
-}`,
-      fragmentShader: `
-varying vec2 vUv;
-varying float vFoot, vFace;
-uniform float uT, uA, uH, uR, uSeed;
-uniform vec3 uC;
-${NOISE}
-void main() {
-  // Tongues: so many round it that each is about as broad as a man, whatever its size.
-  float many = max(6.0, floor(uR * 4.2));
-  float tall = clamp(uH / max(uR, 0.2) * 0.62, 1.3, 7.0);
-  float rise = uT * (1.4 + 1.6 / max(uH * 0.4, 0.6));
-  // (Bent as they rise, so none goes straight up.)
-  float u = vUv.x * many + 1.1 * (noise(vec2(3.0 + uSeed, vFoot * tall * 1.4 - rise * 0.8), 4096.0) - 0.5);
-  float n = 0.62 * noise(vec2(u + 0.0, vFoot * tall - rise + uSeed), many) + 0.38 * noise(vec2(u * 2.0 + 3.0, vFoot * tall * 2.3 - rise * 1.9 + uSeed), many * 2.0);
-  // (Its outline is as ragged as its top: thinner toward where it turns away.)
-  float side = 1.0 - smoothstep(0.0, 0.62, vFace);
-  float f = n * 1.45 + 0.1 - pow(vFoot, 0.85) * 1.12 - side * side * (0.45 + 0.5 * vFoot);
-  if (f < 0.0) discard;
-  // Its edge burns; behind the edge it's darker than what's behind it; a few veins of the light run up through it.
-  float edge = 1.0 - smoothstep(0.02, 0.2, f);
-  float line = 1.0 - smoothstep(0.0, 0.06, f);
-  // (And inside it tongues of the light, long and thin, going up and gone.)
-  float lick = noise(vec2(u * 2.0 + 9.0, vFoot * tall * 0.9 - rise * 1.5 + uSeed * 2.0), many * 2.0);
-  float lick2 = noise(vec2(u * 4.0 + 3.0, vFoot * tall * 1.6 - rise * 2.2 - uSeed), many * 4.0);
-  float vein = pow(smoothstep(0.42, 0.95, 0.6 * lick + 0.4 * lick2), 1.4) * (0.35 + 0.75 * vFoot) * 1.1;
-  vec3 col = vec3(0.035, 0.012, 0.065);
-  col += uC * (edge * 0.95 + vein);
-  col = mix(col, mix(uC, vec3(1.0), 0.72), line);
-  float low = smoothstep(0.0, 0.1, vFoot);
-  col += uC * (1.0 - low) * 0.5;
-  float al = uA * smoothstep(0.0, 0.025, f);
-  gl_FragColor = vec4(col * al, al * mix(0.96, 0.35, edge * 0.7));
-}`,
-    });
-    const m = new THREE.Mesh(FLAMES, mat);
-    m.frustumCulled = false;
-    m.renderOrder = order;
-    g.add(m);
-  };
-  make(THREE.BackSide, 3);
-  make(THREE.FrontSide, 4);
-  return {
-    obj: g,
-    pose(pr, t) {
-      g.visible = pr.a > 0.01 && pr.h > 0.02 && pr.r > 0.02;
-      g.position.set(pr.x, pr.y, pr.z);
-      uniforms.uT.value = t;
-      uniforms.uA.value = pr.a;
-      uniforms.uH.value = pr.h;
-      uniforms.uR.value = pr.r;
-      uniforms.uWall.value = pr.k;
-      uniforms.uSeed.value = pr.m * 7.31;
-      screen(uniforms.uC, pr.color);
-    },
-  };
-}
+// The ground gone black, and a black sun. (The fire itself is in props19.ts.)
 
 function blackland(): Look {
   const mat = new THREE.ShaderMaterial({
@@ -246,63 +157,6 @@ void main() {
       u.uGlow.value = pr.h;
       u.uRoll.value = pr.m;
       screen(u.uC, pr.color);
-    },
-  };
-}
-
-function umbra(): Look {
-  const uniforms = { uT: { value: 0 }, uA: { value: 1 }, uGone: { value: 0 }, uC: { value: new THREE.Color() } };
-  const mat = new THREE.ShaderMaterial({
-    ...LAID,
-    side: THREE.FrontSide,
-    uniforms,
-    vertexShader: `
-uniform float uT;
-varying vec3 vP, vN, vV;
-${NOISE}
-void main() {
-  vP = position;
-  float b = noise(position.xz * 3.0 + position.y * 2.0 + uT * 0.7, 4096.0);
-  vec4 w = modelMatrix * vec4(position * (0.93 + 0.14 * b), 1.0);
-  vN = normalize(mat3(modelMatrix) * normal);
-  vV = cameraPosition - w.xyz;
-  gl_Position = projectionMatrix * viewMatrix * w;
-}`,
-    fragmentShader: `
-varying vec3 vP, vN, vV;
-uniform float uT, uA, uGone;
-uniform vec3 uC;
-${NOISE}
-void main() {
-  float a = atan(vP.x, vP.z);
-  vec2 q = vec2(cos(a), sin(a)) * (2.4 - 1.2 * vP.y) + vec2(0.0, vP.y * 3.0 - uT * 1.5);
-  float n = 0.6 * noise(q * 1.7, 4096.0) + 0.4 * noise(q * 4.3 + 7.0, 4096.0);
-  // (It goes from the top down, eaten through.)
-  float left = n * 0.8 + 0.25 + (1.0 - vP.y) * 0.45 - uGone * 1.6;
-  if (left < 0.0) discard;
-  float lip = (1.0 - smoothstep(0.0, 0.09, left)) * step(0.01, uGone);
-  float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
-  float up_ = noise(vec2(cos(a), sin(a)) * 9.0 + vec2(vP.y * 1.5, -vP.y * 2.6 + uT * 3.4), 4096.0) * 0.6 + noise(vec2(sin(a), cos(a)) * 21.0 + vP.y * 3.0 - uT * 4.0, 4096.0) * 0.4;
-  float vein = smoothstep(0.5, 0.85, up_);
-  vec3 col = vec3(0.025, 0.008, 0.05) + uC * (vein * 0.75 + rim * 0.85);
-  col = mix(col, mix(uC, vec3(1.0), 0.75), max(lip, vein * vein * 0.45));
-  col += mix(uC, vec3(1.0), 0.6) * pow(rim, 3.0);
-  gl_FragColor = vec4(col * uA, uA);
-}`,
-  });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 22, 0, Math.PI * 2, 0, Math.PI * 0.56), mat);
-  m.frustumCulled = false;
-  m.renderOrder = 5;
-  return {
-    obj: m,
-    pose(pr, t) {
-      m.visible = pr.a > 0.01 && pr.r > 0.01;
-      m.position.set(pr.x, pr.y, pr.z);
-      m.scale.setScalar(pr.r);
-      uniforms.uT.value = t;
-      uniforms.uA.value = pr.a;
-      uniforms.uGone.value = pr.h;
-      screen(uniforms.uC, pr.color);
     },
   };
 }

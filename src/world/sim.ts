@@ -47,6 +47,7 @@ import './fangs';
 import './palms';
 import './spellcuts6';
 import './spellcuts7';
+import './blackpyre';
 import './spells';
 import './spells2';
 import './spells3';

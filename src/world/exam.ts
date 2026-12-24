@@ -55,13 +55,13 @@ export const STAGES: Stage[] = [
     id: 'intro',
     say: [
       ['venn', 'Right, is this everyone? Two of you. Lovely, we might even finish before lunch.'],
-      ['venn', 'I’m Venn, I run the Guild for the Concord. Do what I ask, don’t set fire to the audience, and you’ll go home with a license.'],
-      ['rook', 'Hi! Perrin. I’ve been up since four, so if I fall over just step round me.'],
+      ['venn', 'I’m Venn. I run the Mages’ Guild for the Concord, the people in charge of all the mages. Do what I ask, don’t set fire to the audience, and you’ll go home with a license.'],
+      ['rook', 'Hi! I’m Perrin. I’ve been up since four, so if I fall over, just step around me.'],
     ],
   },
   { id: 'walk', say: [['venn', 'We’ll start easy. See those lights? Go and stand in them, one after the other.']], task: 'Left thumb moves you. Drag on the right to look around.', need: 3, teach: ['move', 'look'] },
   { id: 'strike', say: [['venn', 'Practice dummies. Somebody spent all week making them, so naturally I’d like you to hit them.'], ['rook', 'You can just hold it down, by the way. It took me ages to work that out.']], task: 'Hold the attack button to land blows.', need: 6, teach: ['cast'] },
-  { id: 'heavy', say: [['venn', 'Now a big one. Wind it up properly before you let go, and it’ll go straight through a guard.']], task: 'Hold the heavy button until it glows, then let go.', need: 1, teach: ['heavy'], well: ['rook', 'Ow. I felt that from over here.'] },
+  { id: 'heavy', say: [['venn', 'Now a big one. Hold it until it glows, then let go. It’ll break right through a guard.']], task: 'Hold the heavy button until it glows, then let go.', need: 1, teach: ['heavy'], well: ['rook', 'Ow. I felt that from over here.'] },
   { id: 'dash', say: [['rook', 'If something nasty’s coming, don’t stand there being brave. Get out of the way. That’s what I do.']], task: 'Flick your left thumb, or tap the dash button.', need: 2, teach: ['blink'] },
   { id: 'air', say: [['venn', 'Now jump, and hit something on the way down. It does count, I checked.']], task: 'Tap jump, then attack in the air.', need: 1, teach: ['jump', 'cast'] },
   { id: 'lock', say: [['venn', 'Pick one and keep your eyes on it, then swap to another. You’ll be glad of this when there are forty of them.']], task: 'Tap the lock button. Then flick the view sideways to switch.', need: 2, teach: ['target'] },
@@ -73,7 +73,7 @@ export const STAGES: Stage[] = [
     id: 'face',
     say: [
       ['venn', 'Last bit, and then I can have my lunch. You two have to fight each other. I know. I don’t write the rules.'],
-      ['rook', 'I’m not going to go easy on you, all right? I need this. I haven’t really got anywhere to go back to.'],
+      ['rook', 'I’m not going to go easy on you, all right? I need this license. My village burned down, so I haven’t got a home to go back to.'],
     ],
   },
   { id: 'duel', say: [], task: 'Beat Perrin Rook.' },
@@ -81,8 +81,8 @@ export const STAGES: Stage[] = [
     id: 'end',
     say: [
       ['rook', 'All right, all right, I’m done! That was brilliant. Where did you learn to do that?'],
-      ['rook', 'Venn, can I ask you something? The war that burned down my village. Who started it? Nobody will tell me.'],
-      ['venn', 'Oh, that was a long time ago, Perrin. Come on, let’s get you two your paperwork. Don’t worry about the small print, nobody’s ever read it.'],
+      ['rook', 'Venn, can I ask you something? There was a war, and it burned down my village. Who started it? Nobody will ever tell me.'],
+      ['venn', 'Oh, that was a long time ago, Perrin. Come on, let’s get you two your licenses. Don’t worry about the small print. Nobody ever reads it.'],
     ],
   },
 ];

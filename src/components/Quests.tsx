@@ -7,7 +7,7 @@ import { LESSON, lessonFor, lessonGoal, STARTERS } from '../engine/forms';
 import { trackedGoal } from '../engine/goal';
 import { nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
-import { storyGoal } from '../engine/story';
+import { storyGoal, storySoFar } from '../engine/story';
 import type { Action, ContractDef, Hero, OutfitId } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, WEAPON_ICON } from '../ui/icons';
@@ -177,6 +177,12 @@ export function MainQuest({ hero, dispatch, onAccept }: { hero: Hero; dispatch: 
           <Text style={styles.now}>◆ {lesson.goal}</Text>
         </View>
       )}
+      <View style={[styles.card, { gap: 6 }]}>
+        <Text style={styles.name}>The story so far</Text>
+        {storySoFar(hero).map((line) => (
+          <Text key={line} style={styles.about}>{line}</Text>
+        ))}
+      </View>
       {main ? (
         <View style={[styles.card, { borderColor: '#b79cff' }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

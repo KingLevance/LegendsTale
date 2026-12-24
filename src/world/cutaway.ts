@@ -243,17 +243,23 @@ export type PropKind =
   | 'stillwater'
   // The moon, `r` across the middle, turned by `m`, cracked by `k`.
   | 'silvermoon'
-  // (props11.ts.) Black fire, alight only along its edges, standing on (x,y,z): `r` round, `h` tall; `k` 0 a pyre coming to
-  // a point, 1 a wall standing in a ring. `m`: which one it is.
-  | 'pyre'
-  // The land burnt black about (x,z), `r` out, `h` of it so far (0..1), a line of fire at its edge; `k`: the fire in its
+  // (props19.ts.) Black fire, alight only along its edges, standing on (x,y,z): `r` wide, `h` tall, drawn up thin by `k`;
+  // `m`: which one it is.
+  | 'blackfire'
+  // A field of it, out to `r` round (x,y,z): `h` of the way there (0..1), drawn up thin by `k`; `m`: how it's strewn;
+  // `ny`: how big each is.
+  | 'wildfire'
+  // The sky burning like paper, from the way (tx,ty,tz) lies: `h` of it gone (0..1); `k`: how bright what's behind it is;
+  // `m`: and how brightly it blazes about the middle.
+  | 'skyfire'
+  // Burning scraps of it coming down round (x,y,z), out to `r`.
+  | 'skyash'
+  // (props11.ts.) The land burnt black about (x,z), `r` out, `h` of it so far (0..1), a line of fire at its edge; `k`: the fire in its
   // cracks.
   | 'blackland'
   // A black sun at (x,y,z), `r` across the middle, turned to the lens: `h` its glow, `k` the disc of fire about it, tipped
   // by `m`.
   | 'blacksun'
-  // A dome of black fire over (x,y,z), `r` out, eaten away from the top by `h` (0..1).
-  | 'umbra'
   // The sky full of stars and their clouds, all round the lens: `h` of it unfolded (0..1) from the way (tx,ty,tz) lies;
   // `k`: turned to gold; `m`: turned about.
   | 'cosmos'

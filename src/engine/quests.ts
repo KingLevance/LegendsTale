@@ -172,7 +172,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
       talk('light', 'Talk to Amity Bell in the Morning Room.', [
         'Good morning! Can I ask you something odd? How do I look? No, really, I’ve no idea. I haven’t got a mirror. Nobody on this side of the plaza has, they’ve all gone.',
         'The big one’s gone from the hall, too. The Dawnglass. It had kept a bit of every sunrise since the place was built, and I used to do my hair in it.',
-        'I’d go and look for it, but I’ve got the infants all week. Would you ask around for me? Try Bim first. Nobody knows more people who care what they look like.',
+        'I’d go and look for it, but I’ve got the little ones all week. Would you ask around for me? Try Bim first. Nobody knows more people who care what they look like.',
       ]),
       talk('bim', 'Ask Bim at the Changing Room about the missing mirrors.', [
         'Mine went on Tuesday. I’ve been telling people what they look like instead, and it isn’t going well.',
@@ -185,7 +185,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
         'Take the Dawnglass back to Amity Bell.',
         [
           'You’ve found it! Oh. Oh no. Has my hair been like this the whole time? Did everyone know?',
-          'I think you should have it, actually. I got on much better when I was guessing, and the infants liked the bow.',
+          'I think you should have it, actually. I got on much better when I was guessing, and the little ones liked the bow.',
           'It gives back whatever you put in, so stand behind it if anyone’s cross with you. And smile at it in the mornings, it’s used to that.',
         ],
         { staff: 'dawnmirror', gold: 250 },

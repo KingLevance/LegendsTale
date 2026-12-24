@@ -4,7 +4,8 @@
    passes the lock to the next foe that way, and two fingers pinch the camera in and out. The buttons are drawn underneath and never take touches themselves.
 
    Left thumb: the stick (it follows the thumb, and turns the camera as you run to one side), with jump and dash at the
-   edge of the screen; a quick flick on the left is a dash that way. Up near the top on the left, a drag turns the camera. Right thumb: the staff (hold to keep casting),
+   edge of the screen; a swipe anywhere on the left half is a dash that way (see swipe.ts), even out of a run. Up near the top on
+   the left, a slow drag turns the camera. Right thumb: the staff (hold to keep casting),
    with your spells round it. Slide your thumb off the staff onto a spell and it goes off as you reach it (with a click
    in the hand, a sound, and a flash), and on to the next one; slide back onto the staff to keep casting.
 
@@ -17,6 +18,7 @@ import { nope, thump, tick } from '../ui/haptics';
 import { mark } from '../ui/marks';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clampCamera, Input } from '../world/input';
+import { dashOf, follow, type Path, startPath, swiped } from '../world/swipe';
 import { Icon, Signed } from '../ui/Icon';
 import type { HudSnapshot } from '../world/runtime';
 
@@ -33,11 +35,8 @@ const STICK_RADIUS = 56;
 const STICK_DEAD = 0.1;
 const STICK_FULL = 0.82;
 /** The stick starts in this much of the screen from the left, below this much of it from the top. */
-const STICK_WIDE = 0.42;
+const STICK_WIDE = 0.5;
 const STICK_TOP = 0.26;
-/** A thumb on and off the left again this quickly (ms), having gone this far (points), is a dash. */
-const FLICK_TIME = 190;
-const FLICK_FAR = 28;
 /** A drag of the view this quick and this far to the side, while locked on, passes the lock along. */
 const PASS_TIME = 260;
 const PASS_FAR = 36;
@@ -73,7 +72,10 @@ function layoutButtons(width: number, height: number, right: number, bottom: num
   ];
 }
 
-type Look = { kind: 'look'; x: number; y: number; sx: number; sy: number; at: number; moved: number; speed: number; pinched: boolean };
+type Look = { kind: 'look'; x: number; y: number; sx: number; sy: number; at: number; moved: number; speed: number; pinched: boolean; swipe?: Swipe };
+/** A touch on the left, that may turn out to be a swipe: its path, which way the camera faced as it began, and how far it has
+    itself turned the camera (to be given back). */
+type Swipe = { path: Path; yaw: number; turned: number; tipped: number };
 /** A finger on a button. On the staff it may slide off: `sliding` once it's left the staff, `over` the button it's on. */
 type Press = { kind: 'button'; id: ButtonId; x: number; y: number; sliding?: boolean; over?: ButtonId | null; turn?: Turn };
 /** A thumb turning the spell wheel: the angle round the staff it was last at, and whether it has gone a notch yet (or
@@ -84,7 +86,7 @@ type Turn = { a: number; spun: boolean; moved: boolean; fired?: boolean };
     thumb stays put, not at the lift. */
 const HELD_SPELLS = ['latticeward'];
 const HOLD_FIRE = 120;
-type Touch = { kind: 'stick'; ox: number; oy: number; at: number; sx: number; sy: number } | Press | Look | { kind: 'wheel'; turn: Turn };
+type Touch = { kind: 'stick'; ox: number; oy: number; swipe: Swipe } | Press | Look | { kind: 'wheel'; turn: Turn };
 /** One notch of the wheel, in radians of thumb travel round the staff; and how far a tap may wander. */
 const NOTCH = 0.42;
 const WHEEL_SLOP = 16;
@@ -194,6 +196,24 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
     playSfx('tap', 0.5);
   };
 
+  /** When it happened by the screen's own clock: by ours, a frame that ran long makes a quick swipe look slow. */
+  const when = (t: { timestamp: number }, e: GestureResponderEvent) => t.timestamp || e.timeStamp;
+  const beginSwipe = (at: number, x: number, y: number): Swipe => ({ path: startPath(at, x, y), yaw: inputRef.current.camYaw, turned: 0, tipped: 0 });
+  /** The touch has lifted: if it was a swipe, dash that way, and take back whatever it did to the view. */
+  const dashed = (s: Swipe, at: number, x: number, y: number) => {
+    const way = swiped(s.path, at, x, y);
+    if (!way) return false;
+    const i = inputRef.current;
+    const d = dashOf(way, i.camYaw - s.yaw);
+    i.blink = true;
+    i.blinkX = d.x;
+    i.blinkY = d.y;
+    i.lookYaw -= s.turned;
+    i.lookPitch -= s.tipped;
+    if (hud.blinkCd < 0.12) thump();
+    return true;
+  };
+
   const onStart = (e: GestureResponderEvent) => {
     const i = inputRef.current;
     for (const t of e.nativeEvent.changedTouches) {
@@ -231,12 +251,12 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
       } else if (wheel && onRing(x, y)) {
         touches.current.set(String(t.identifier), { kind: 'wheel', turn: { a: angle(x, y), spun: false, moved: false } });
       } else if (!lookOnly && x < width * STICK_WIDE && y > height * STICK_TOP && ![...touches.current.values()].some((v) => v.kind === 'stick')) {
-        touches.current.set(String(t.identifier), { kind: 'stick', ox: x, oy: y, sx: x, sy: y, at: e.timeStamp });
+        touches.current.set(String(t.identifier), { kind: 'stick', ox: x, oy: y, swipe: beginSwipe(when(t, e), x, y) });
         base.setValue({ x, y });
         knob.setValue({ x: 0, y: 0 });
         setStick(true);
       } else {
-        touches.current.set(String(t.identifier), { kind: 'look', x, y, sx: x, sy: y, at: e.timeStamp, moved: e.timeStamp, speed: 0, pinched: false });
+        touches.current.set(String(t.identifier), { kind: 'look', x, y, sx: x, sy: y, at: e.timeStamp, moved: e.timeStamp, speed: 0, pinched: false, swipe: !lookOnly && x < width * STICK_WIDE ? beginSwipe(when(t, e), x, y) : undefined });
       }
     }
     syncButtons();
@@ -252,6 +272,7 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
       const s = touches.current.get(String(t.identifier));
       if (!s) continue;
       if (s.kind === 'stick') {
+        follow(s.swipe.path, when(t, e), t.pageX, t.pageY);
         let dx = t.pageX - s.ox;
         let dy = t.pageY - s.oy;
         const d = Math.hypot(dx, dy);
@@ -304,6 +325,11 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
         const gain = 1 + (LOOK_FLICK - 1) * Math.min(1, Math.max(0, (s.speed - 220) / 900));
         i.lookYaw -= dx * LOOK_YAW * gain;
         i.lookPitch += dy * LOOK_PITCH * gain;
+        if (s.swipe) {
+          follow(s.swipe.path, when(t, e), t.pageX, t.pageY);
+          s.swipe.turned -= dx * LOOK_YAW * gain;
+          s.swipe.tipped += dy * LOOK_PITCH * gain;
+        }
         i.lookAge = 0;
         s.x = t.pageX;
         s.y = t.pageY;
@@ -333,14 +359,10 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
         i.moveX = 0;
         i.moveY = 0;
         setStick(false);
-        const dx = t.pageX - s.sx;
-        const dy = t.pageY - s.sy;
-        if (lifted && e.timeStamp - s.at < FLICK_TIME && Math.hypot(dx, dy) > FLICK_FAR) {
-          i.blink = true;
-          i.blinkX = dx;
-          i.blinkY = -dy;
-          if (hud.blinkCd < 0.12) thump();
-        }
+        // (Lifted or not: a swipe that runs off the edge of the glass is taken from us by the phone.)
+        dashed(s.swipe, when(t, e), t.pageX, t.pageY);
+      } else if (s?.kind === 'look' && s.swipe && !s.pinched && dashed(s.swipe, when(t, e), t.pageX, t.pageY)) {
+        // (Up near the top, or with the other thumb already on the stick: a dash all the same.)
       } else if (lifted && s?.kind === 'look' && !s.pinched && hud.lock && e.timeStamp - s.at < PASS_TIME && Math.abs(t.pageX - s.sx) > PASS_FAR && Math.abs(t.pageX - s.sx) > Math.abs(t.pageY - s.sy) * 1.5) {
         if (onFlick?.(t.pageX > s.sx ? 1 : -1)) tick();
       } else if (lifted && s?.kind === 'look' && !s.pinched && e.timeStamp - s.at < TAP_TIME && Math.hypot(t.pageX - s.sx, t.pageY - s.sy) < TAP_SLOP) {

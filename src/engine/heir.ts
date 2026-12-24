@@ -14,21 +14,21 @@ export type Adviser = 'vale' | 'krane' | 'loom' | 'rime';
 
 /** The plan. (It's the coats that say it's the same hand as Eskerfell and Hollin, and the names that say whose.) */
 export const PLAN = {
-  over: 'THE NEXT WAR',
-  title: 'Four villages',
+  over: 'A PLAN FOR THE NEXT WAR',
+  title: 'Burn four villages',
   body: [
-    'One in each nation, all on the same night, by people in the neighbors’ coats. Leave a coat where they’ll find it, as at Eskerfell and Hollin. Expected losses: four thousand.',
-    'I’ve not written down which villages. Somebody got word to the last one.',
-    'A stone for each of them afterwards, with the children’s names on it. I can do the Frostmark ones from memory.',
+    'We burn one village in each nation, all on the same night. Our people wear a neighbor’s uniform and leave a coat behind, just like at Eskerfell and Hollin. Expected deaths: four thousand.',
+    'I haven’t written down which villages, because somebody warned the last one.',
+    'Afterwards, we should put up a memorial stone in each place, with the children’s names on it. I already know all the Frostmark children’s names by heart.',
   ],
 };
 export const ASK = 'Whose plan is it?';
 /** The four it could be; and what's wrong with it, if it isn't them. */
 export const SUSPECTS: { id: Adviser; name: string; means: string; no?: string }[] = [
-  { id: 'vale', name: 'Chancellor Vale', means: 'Thirty-one years at the court of Aurelia.', no: 'Vale’s hardly been outside the palace in thirty-one years. He wouldn’t know the name of one child in one village.' },
-  { id: 'krane', name: 'Counsellor Krane', means: 'Twenty-six years with the King of Drakmoor.', no: 'Krane’s never lived anywhere but Drakmoor. How would she know the Frostmark children by name?' },
-  { id: 'rime', name: 'Speaker Rime', means: 'Forty years among the Clans.' },
-  { id: 'loom', name: 'Treasurer Loom', means: 'Nineteen years doing the League’s books.', no: 'Loom would have put down what the coats cost. And it’s Frostmark names this person knows, not the League’s.' },
+  { id: 'vale', name: 'Chancellor Vale', means: 'The King of Aurelia’s adviser for thirty-one years.', no: 'Vale has hardly left the palace in thirty-one years. He wouldn’t know the names of any village children.' },
+  { id: 'krane', name: 'Counselor Krane', means: 'The King of Drakmoor’s adviser for twenty-six years.', no: 'Krane has never lived anywhere but Drakmoor. She wouldn’t know the names of the Frostmark children.' },
+  { id: 'rime', name: 'Speaker Rime', means: 'She’s spoken for the Frostmark Clans for forty years.' },
+  { id: 'loom', name: 'Treasurer Loom', means: 'He’s looked after the Verdane League’s money for nineteen years.', no: 'Loom lives in the League. Whoever wrote this knows the Frostmark children by name, so it isn’t him.' },
 ];
 
 export interface Heir {
@@ -43,66 +43,66 @@ export interface Heir {
 export const HEIR: Record<Path, Heir> = {
   overthrow: {
     before: [
-      ['venn', 'The Arbiter’s got away. She came back here first, though, and wrote it all up for whoever it is, twelve pages, with you in it. She left it on the chair. I looked this morning, and it’s gone.'],
-      ['venn', 'And they’ve brought the cart in. Vale and Speaker Rime are in the cellar till somebody decides what to do with them. There was one bag between them, and neither of them will say whose it is.'],
-      ['venn', 'There’s an order in it, in that old handwriting, and it isn’t one I’ve ever copied. “I shall want somebody to take my place soon. There are two of you I’d have, and it will go to whichever chooses the next war.”'],
-      ['venn', 'And then there’s this. Somebody had already chosen. It’s all in capitals, so I can’t tell you whose writing it is. Would you read it? I only got as far as the number.'],
+      ['venn', 'Arbiter Selwyn got away. But first she wrote a report about what you did, and left it on the empty chair for whoever’s in charge. This morning it was gone, so they know all about you.'],
+      ['venn', 'Chancellor Vale and Speaker Rime are locked up downstairs. They had one bag between them, and neither of them will say whose it is.'],
+      ['venn', 'There’s an order inside, in that old handwriting. “I will need somebody to take my place soon. I have chosen two people. It will go to whichever of them plans the next war.” I think you’re one of the two.'],
+      ['venn', 'And this is a plan for the next war, so the other one has already written theirs. There’s no name on it. Could you read it, and work out who it was? I couldn’t get past the number of deaths.'],
     ],
-    sign: 'In capitals, and not signed',
+    sign: 'In capital letters, with no name',
     face: [
-      ['you', 'It’s yours. You named half the children in the Clans, Perrin told me. And it’s the coats. Eskerfell and Hollin were both done just the same way.'],
-      ['rime', 'Hello, dear. Mind your head, it’s a very low ceiling. Yes, they were all mine. I did wonder if anybody would notice.'],
-      ['you', 'You cried at the funeral. We thought you’d only been told to break the news.'],
-      ['rime', 'I did cry. I’d named most of them. But somebody had to choose a village, and I thought it would be kinder coming from a person who knew them.'],
-      ['you', 'And these four?'],
-      ['rime', 'That was for Friday. It can’t go ahead without me, I never told anyone which ones. So you’ve stopped it, dear, if that’s what you came to hear.'],
-      ['rime', 'It’s him I feel sorry for, whoever he is. He only had the two of us. He’ll have nobody at all now, and he sounded so tired.'],
+      ['you', 'It’s your plan. Perrin told me that you name the children in the Clans, so you’d know all their names. And Eskerfell and Hollin were both burned the same way.'],
+      ['rime', 'Hello, dear. Yes, I planned all of them. I wondered if anybody would ever notice.'],
+      ['you', 'You cried at the funeral for Eskerfell! We thought the Concord had only told you what to say afterwards.'],
+      ['rime', 'I did cry. I’d named most of those children. But somebody had to choose a village, and I thought it should be somebody who’d be sorry about it.'],
+      ['you', 'And what about these four villages?'],
+      ['rime', 'It was going to be on Friday. But I never told anybody which villages I’d picked, so it can’t happen without me. You’ve stopped it, dear.'],
+      ['rime', 'I feel sorry for whoever’s in charge. He only had two people who could take his place. You’ve turned against him, and I’m in here. Now he’s got nobody.'],
     ],
-    note: { title: 'Nobody left', text: 'Whoever gives the orders wanted somebody to take their place, and there were only two they’d have: you, and Speaker Rime. She planned Eskerfell, and Hollin, and four more villages for Friday. She’s locked up, and you’ve brought the Concord down, so now there’s nobody.' },
+    note: { title: 'Nobody to take his place', text: 'Whoever’s in charge wanted somebody to take his place, and he’d chosen two people: you and Speaker Rime. Rime planned the burning of Eskerfell and Hollin, and she was going to burn four more villages on Friday. Now she’s in prison and you’re against him, so he has nobody left.' },
   },
   uphold: {
     before: [
-      ['arbiter', 'Ah, there you are. I’ve had a new one off the chair this morning, and it’s rather a surprise. He wants somebody to take his place. No, I don’t know who he is. I’ve never asked, it isn’t my department.'],
-      ['arbiter', 'He’s got it down to two, both of them ours, and you’re one. It will go to whichever of you chooses the next war. I can’t tell you who the other one is, I’m afraid. That would be irregular.'],
-      ['arbiter', 'This is what they’ve sent in. I’ve put a bit of card over the name. You’re to have first go, but if you’d rather not, we’ll simply use this one.'],
-      ['arbiter', 'I’d sooner it was yours, if I’m honest. Four fires, and everybody’s cross for a year, and then it all has to be done again. One proper war between two of them, and they’d still be hating each other in a hundred years. It would save us such a lot of work.'],
+      ['arbiter', 'There you are. There was a new order on the chair this morning. Whoever’s in charge wants somebody to take his place. I don’t know who he is. I’ve never met him.'],
+      ['arbiter', 'He’s picked two people from the Concord, and you’re one of them. Whoever plans the next war gets the job. I’m not allowed to tell you who the other person is.'],
+      ['arbiter', 'This is their plan. I’ve covered up the name. You get to go first, but if you don’t choose a war, we’ll use this one.'],
+      ['arbiter', 'I’d rather use yours, to be honest. If we burn four villages, people will be angry for a year, and then we’ll have to do it all again. One big war would keep two nations hating each other for a hundred years.'],
     ],
-    sign: 'There’s a bit of card over the name',
+    sign: 'The name has been covered up',
     follow: [
-      ['you', 'It’s Speaker Rime. She named half the children in the Clans, Perrin told me. And it’s the coats. Hollin was done exactly the same way as Eskerfell.'],
-      ['venn', 'I was in the corridor. Sorry. She’s only just gone by! She had her big coat on, and a lantern, and she said she was off up into the hills to see to something.'],
-      ['venn', 'So if she’s gone to look at those four villages, you’d find out which they are. And then somebody could be told, couldn’t they?'],
-      ['venn', 'Do keep well back, though. She’s ever so nice, and she frightens the life out of me.'],
+      ['you', 'It’s Speaker Rime. Perrin told me that she names the children in the Clans, so she’d know all their names. And Hollin was burned the same way as Eskerfell.'],
+      ['venn', 'Sorry, I was listening. She just walked past! She had a lantern, and she said she had something to do up in the hills.'],
+      ['venn', 'Maybe she’s going to look at the four villages she picked. If you follow her, you’d find out which ones they are, and then we could warn them!'],
+      ['venn', 'Don’t let her see you, though. She’s always so nice, and she scares me to death.'],
     ],
     face: [
-      ['rime', 'Hello, dear. I did think I heard somebody. Come into the light, would you?'],
-      ['you', 'This isn’t one of the four villages. This is Eskerfell.'],
-      ['rime', 'No, I wouldn’t go near those. Somebody might follow me. I come up here once a month to do the stone. The snow gets in the letters.'],
-      ['you', 'It’s your plan, the one with the card over the name. And so was Hollin. And so was this.'],
-      ['rime', 'Yes, they were all mine. I did wonder if anybody would notice.'],
-      ['you', 'You cried at the funeral. Perrin told me. We thought you’d only been told to break the news.'],
-      ['rime', 'I did cry. I’d named most of them. But somebody had to choose a village, and I thought it would be kinder coming from a person who knew them.'],
-      ['rime', 'There’s a space at the bottom, look. That was for Perrin. I’d already had the P done, and then somebody came and said there was one left.'],
-      ['you', 'Which four villages? I could stop you, you know. Right now.'],
-      ['rime', 'Stop me? We’re on the same side, dear. We all want the same thing, that nobody ever hunts a mage again. We don’t go round hurting each other. We’re not monsters.'],
-      ['rime', 'And if you did, you wouldn’t be one of us any more, would you? You’d have to start all over again. So, will you be choosing one, or shall I? I never mind.'],
+      ['rime', 'Hello, dear. I thought I heard somebody. Come into the light, so I can see you.'],
+      ['you', 'This isn’t one of the four villages. This is Eskerfell, where Perrin grew up.'],
+      ['rime', 'That’s right. I’d never go near the four villages, in case somebody followed me. I come here every month to clean the memorial stone. The snow gets into the letters.'],
+      ['you', 'The plan to burn four villages is yours. So was Hollin. And so was this.'],
+      ['rime', 'Yes, I planned all of them. I wondered if anybody would ever notice.'],
+      ['you', 'You cried at the funeral! Perrin told me. We thought the Concord had only told you what to say afterwards.'],
+      ['rime', 'I did cry. I’d named most of those children. But somebody had to choose a village, and I thought it should be somebody who’d be sorry about it.'],
+      ['rime', 'See the space at the bottom of the stone? That was for Perrin’s name. They’d already carved the P when I heard that one child had lived.'],
+      ['you', 'Tell me which four villages. I could stop you right now.'],
+      ['rime', 'You won’t, dear. We’re on the same side. We both want to keep mages safe, and the Concord doesn’t hurt its own people.'],
+      ['rime', 'If you hurt me, they’d throw you out, and you’d never meet whoever’s in charge. So, will you choose the next war, or shall I? I don’t mind.'],
     ],
-    note: { title: 'You, or Speaker Rime', text: 'Whoever gives the orders wants somebody to take their place, and it’s you or Speaker Rime. You followed her into the hills to find out which four villages she meant, and she’d only gone up to Eskerfell, to look after the stone. She chose Eskerfell, and Hollin, and nobody can warn the next ones. If you don’t choose the next war, hers is the one they’ll use, and she’ll be the one who’s sent for.' },
+    note: { title: 'You or Speaker Rime', text: 'Whoever’s in charge wants somebody to take his place, and it will be you or Speaker Rime. She planned the burning of Eskerfell and Hollin, and she wants to burn four more villages. She won’t say which, so nobody can warn them. If you don’t choose the next war, the Concord will use her plan, and she’ll be the one in charge.' },
   },
 };
 
 /** Following her: what you say to yourself, and what she says at each place she stops (she thinks she's by herself). */
 export const LANTERN: { hello: Said[]; stops: { said: Said[]; then?: Said[] }[]; caught: Said[][]; lost: Said[] } = {
-  hello: [['you', 'There’s her lantern. I’ll stay well back, and see which way she goes.']],
+  hello: [['you', 'There’s her lantern. I’ll stay well back and see where she goes.']],
   stops: [
-    { said: [['rime', 'Evening, Marta. I named all three of yours, do you remember? The little one sneezed on me.']] },
-    { said: [['rime', 'That was the baker’s. Nobody’s been up to sweep it. I’ll have to ask somebody.']], then: [['you', 'Nobody lives here. There isn’t a roof on any of it.']] },
-    { said: [['rime', 'That bucket never did hang straight. Everybody used to moan about it.']], then: [['you', 'A well with a wonky bucket. Perrin told me about that. This is Eskerfell.']] },
+    { said: [['rime', 'Good evening, Marta. I named all three of your children, do you remember? The little one sneezed on me.']] },
+    { said: [['rime', 'This was the bakery. Nobody’s come to clean it up. I’ll have to ask somebody.']], then: [['you', 'She’s talking to people who aren’t there. Nobody lives here. All the houses have burned down.']] },
+    { said: [['rime', 'That bucket always did hang crooked. Everybody complained about it.']], then: [['you', 'A well with a crooked bucket. Perrin told me about that. This is Eskerfell!']] },
   ],
   caught: [
-    [['rime', 'Is somebody there? You’ll catch your death, whoever you are.']],
+    [['rime', 'Is somebody there? You’ll catch a cold out here, whoever you are.']],
     [['rime', 'There it is again. I’m sure I heard somebody.']],
-    [['rime', 'If you’re a fox, I haven’t got anything for you.']],
+    [['rime', 'If you’re a fox, I haven’t got any food for you.']],
   ],
-  lost: [['you', 'I’ve lost her. I’ll have to go back to where I last saw the lantern.']],
+  lost: [['you', 'I’ve lost her. I’ll go back to where I last saw the lantern.']],
 };

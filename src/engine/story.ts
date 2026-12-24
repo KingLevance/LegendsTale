@@ -3,8 +3,9 @@
    notebook. (The whole story is in STORY.md. How a meeting plays out on the field is in world/rival.ts.)
 
    The contracts can be taken in any order, so nothing said on one leans on another. */
-import { free, isKing, jobOf, KING, PERRIN_AFTER, PICKING, SUMMONS, VENN_AFTER_ALL, type Ending } from './after';
+import { ENDING, free, isKing, jobOf, KING, PERRIN_AFTER, PICKING, SUMMONS, VENN_AFTER_ALL, type Ending } from './after';
 import { SPELLS } from './content';
+import { HEIR } from './heir';
 import type { Hero, SpellId } from './types';
 
 export interface Clue {
@@ -27,57 +28,57 @@ export interface Meeting {
 export const RISING: Record<string, Meeting> = {
   border: {
     side: 'foe',
-    hello: ['Oh, you’re joking. It’s you?', 'Drakmoor hired me this morning. I didn’t know you’d be here, I swear.'],
-    yield: ['Stop, stop, you’ve got me! Hang on, you’ve dropped something. Is this your contract?', 'That’s funny. The Concord sealed this on the same day as mine. I’ve got mine here somewhere. There, look!', 'So on one day they hired you out to one side and me to the other, and sent us here to fight. That’s strange, isn’t it?'],
-    clue: { title: 'One seal, two armies', text: 'Perrin’s contract is from Drakmoor and yours is from Aurelia, but the Concord sealed them both on the same day. Perrin only noticed because you dropped yours in the fight.' },
-    after: ['Are we still friends? My ribs hurt, if that helps.', 'It was the King’s counsellor who sent for me. Ilse Krane, she’s been there for ever. She said she’d had a feeling they’d need a mage.', 'Hang on to your contract, will you? I want to see if it happens again.'],
+    hello: ['Oh no, it’s you! Drakmoor hired me this morning. I didn’t know you’d be on the other side!', 'A job’s a job, though. Sorry in advance!'],
+    yield: ['Okay, okay, you win! Wait, you dropped your contract. Look at the date on it.', 'Mine has the same date. The Concord hired me out to Drakmoor and hired you out to Aurelia, on the same day.', 'They knew we’d end up fighting each other. Why would they do that?'],
+    clue: { title: 'The Concord hired out both sides', text: 'You were hired to fight for Aurelia, and Perrin was hired to fight for Drakmoor. The Concord approved both contracts on the same day, so it knew two of its own mages would be fighting each other.' },
+    after: ['No hard feelings about the fight, right? My ribs will be fine.', 'The person who hired me was Ilse Krane. She’s the King of Drakmoor’s closest adviser, and she sent for a mage before the fighting had even started. It’s like she knew it was coming.', 'Hang on to your contracts from now on. I want to see if this happens again.'],
   },
   bog: {
     side: 'ally',
-    hello: ['Oh good, we’re on the same side! I brought sandwiches, but I think I dropped them in the bog.'],
+    hello: ['Oh good, we’re on the same side this time! I brought sandwiches, but I dropped them in the swamp.'],
     waves: {
-      2: ['Wait, look what they’re wearing. That one’s Aurelian, and that’s a Drakmoor coat.'],
-      3: ['Treasurer Loom told me himself, nobody’s ever fought out here. And he’s run the League’s books for nineteen years! So where did all these soldiers come from?'],
+      2: ['Look at what these dead people are wearing. That’s an Aurelian uniform, and that one’s from Drakmoor. They were soldiers!'],
+      3: ['So there was a battle here. But the League’s treasurer, Mr. Loom, told me nobody’s ever fought on this road. He’s either wrong or he’s lying.'],
     },
-    clue: { title: 'A battle nobody recorded', text: 'Aurelian and Drakmoor soldiers are buried together under the marsh road, and the League says there was never a battle there.' },
-    after: ['I asked at the Guild about the marsh road. They told me there’d never been a battle there.', 'Then somebody wrote my name down. I didn’t love that.'],
+    clue: { title: 'A battle nobody will admit to', text: 'The dead under the marsh road were soldiers from Aurelia and Drakmoor, so there was a battle here once. Treasurer Loom, who keeps the Verdane League’s records, says there never was. Somebody is hiding it.' },
+    after: ['I asked about that battle at the Guild. They said it never happened, and then they wrote down my name for asking.', 'All those people died, and somebody wants it forgotten. I don’t like it.'],
   },
   dunes: {
     side: 'foe',
-    hello: ['Hello again. The League’s paying me this time, so, um, sorry in advance.', 'Did they give you a choice of jobs? They only had this one for me.'],
-    yield: ['Ow. Fine, you win. I’m full of sand.', 'I was sitting on one of the League’s crates earlier and the paint came off. There’s a Concord seal under it, and Treasurer Loom’s signed for the lot.', 'So I had a poke round Drakmoor’s camp last night, and theirs have got one too.'],
-    clue: { title: 'Under the paint', text: 'The League’s supply crates and Drakmoor’s both have a Concord seal under the paint. Somebody is feeding both armies, and somebody trusted in each camp is signing for it.' },
-    after: ['Who sells food to both sides of a war?', 'I mean, I know who. I just don’t know why, and it’s keeping me up at night.'],
+    hello: ['Hi again. The Verdane League hired me this time, so I have to fight you. Sorry!', 'This was the only job they’d give me. Was it the same for you?'],
+    yield: ['Okay, you win. But I found something, and you need to hear it.', 'The League’s food crates have the Concord’s seal on them, with paint over it. I sneaked into Drakmoor’s camp last night, and theirs do too.', 'The Concord is secretly feeding both armies. It’s helping both sides keep fighting!'],
+    clue: { title: 'Feeding both armies', text: 'The food crates in both camps have the Concord’s seal hidden under a coat of paint. The Concord is secretly supplying both armies, and that keeps the war going.' },
+    after: ['If those armies ran out of food, the war would be over. So the Concord must want it to keep going.', 'The Concord gets a share of every contract. More war means more contracts. I really hope that isn’t the reason.'],
   },
   crypt: {
     side: 'ally',
     hello: ['I hate this place already. Can we stick together? Please?'],
     waves: {
-      2: ['There are carvings down here. It’s mages in chains, and soldiers from all over holding on to them.'],
-      3: ['In this one the soldiers are fighting each other. And look, there’s somebody in a robe behind every king, sort of leaning in.'],
-      4: ['The last one’s gone. Somebody’s taken a chisel to it, and they were in a hurry.'],
+      2: ['There are pictures carved into the walls. Look, soldiers from every nation are putting mages in chains. They used to hunt us!'],
+      3: ['In the next one, the nations have stopped hunting mages, and they’re fighting each other. And somebody in a robe is whispering to every king.'],
+      4: ['The last picture’s gone. Somebody smashed it. They didn’t want anyone to see how the story ends.'],
     },
-    clue: { title: 'The missing panel', text: 'The crypt’s carvings show every nation hunting mages together, and then fighting each other, with a robed figure whispering behind every king. Someone has chiselled off the last one.' },
-    after: ['Did you know they used to hunt us? All of them, together. I’ve been at school here since I was nine and nobody ever said a word.', 'You’d think it would have come up.', 'And did you look in the big tomb, right at the bottom? It’s got a king’s name on it, and there’s nobody in it. It’s never even been used.'],
+    clue: { title: 'The missing picture', text: 'The crypt’s carvings show all the nations hunting mages together. Then somebody in a robe whispers to every king, and the nations start fighting each other instead. The last picture has been smashed on purpose.' },
+    after: ['Every nation used to hunt mages, and nobody at school ever told us. That’s a really big thing to leave out.', 'I think the people in robes were mages. I think they got the kings to fight each other, so they’d leave us alone.', 'And there’s a huge tomb at the bottom with a king’s name on it, but it’s empty. Nobody was ever buried there. I can’t figure that one out.'],
   },
   pass: {
     side: 'foe',
-    hello: ['You must be freezing. I am, and I was born up here! I’ve gone soft.', 'I nearly didn’t take this one, they’re my own clans. Aurelia says they started it, though. What did they tell you?'],
-    yield: ['All right, you win. I can’t feel my hands anyway.', 'Can I show you something? He’s one of the Aurelians who burned the toll house. That’s what everyone up here is so angry about.', 'And he’s got a Concord license in his boot. He’s not Aurelian, he’s one of us! He just put the coat on!'],
-    clue: { title: 'Who struck first', text: 'Aurelia says the Clans struck first and the Clans say it was Aurelia. But one of the “Aurelians” who burned the Clans’ toll house had a Concord mage’s license in his boot.' },
-    after: ['Ours started like that too, you know. Eskerfell, it’s only two valleys over. Men in Aurelian coats, in the middle of the night.', 'I was nine. Old Speaker Rime told everyone it was Aurelia, and she’d named half the children in the clans, so nobody asked.'],
+    hello: ['You must be freezing. I grew up here, and I’m freezing!', 'Aurelia hired me, and I nearly said no, because the Frostmark Clans are my own people. Aurelia says the Clans started this. What did the Clans tell you?'],
+    yield: ['All right, you win. I have to show you something.', 'The Clans went to war because Aurelian soldiers burned down one of their toll houses. This man is one of the ones who did it.', 'But he’s got a mage’s license from the Concord in his boot. He isn’t a soldier at all! He’s one of our mages, dressed up as one!'],
+    clue: { title: 'Mages dressed as soldiers', text: 'The Clans went to war because men in Aurelian coats burned down their toll house. One of those men was carrying a Concord license. He was a mage in disguise, so the Concord did it, and let Aurelia take the blame.' },
+    after: ['My village was burned down when I was nine. It was called Eskerfell. People saw men in Aurelian coats that night, just like this time.', 'Speaker Rime told everybody that Aurelia did it. She speaks for all the Clans, so nobody questioned it. Now I’m starting to.'],
   },
   nest: {
     side: 'ally',
-    hello: ['They’ve lost four patrols up here. Four! Don’t wander off on me.'],
+    hello: ['The Clans have sent four patrols up here, and not one of them came back. Stay close to me.'],
     waves: {
-      2: ['This one’s still got her orders on her. It’s the clan chiefs’ seal, passed on by Speaker Rime.'],
-      3: ['That can’t be right. It’s dated the day before any of the dead got up.'],
-      4: ['Then whoever wrote it knew. They knew, and they sent them anyway.'],
-      5: ['I’m going to find out who wrote this. I don’t care how much trouble I get into.'],
+      2: ['This soldier still has her orders on her. They say, “The dead have woken up in the barrow. Go and stop them.” Speaker Rime gave them out.'],
+      3: ['Wait, look at the date. When this was written, the dead hadn’t woken up yet. That happened the day after!'],
+      4: ['So whoever wrote it already knew it was going to happen. They sent those soldiers up here to die.'],
+      5: ['I’m going to find out who wrote this letter. I don’t care how much trouble I get into.'],
     },
-    clue: { title: 'Orders for the dead', text: 'The lost patrols were sent to the barrow in the chiefs’ name, by an order dated the day before the dead first got up. Perrin doesn’t think a chief wrote it.' },
-    after: ['I kept the letter. Whoever wrote it has lovely handwriting, which somehow makes it worse.', 'I’d know it if I saw it again.'],
+    clue: { title: 'Orders written too early', text: 'The lost patrols were sent to fight the dead in the barrow. But their orders were written the day before the dead woke up. Whoever wrote them knew what was coming, and sent the soldiers to die.' },
+    after: ['I kept the letter. The handwriting’s really neat and beautiful, and I’ll know it if I ever see it again.', 'Whoever wrote it sent four patrols to die. I want to know why.'],
   },
 };
 export const CLUES = Object.keys(RISING);
@@ -97,7 +98,7 @@ export const FELL = { foe: ['Oh no. Sorry! Are you coming back?', 'That looked l
 export const KNEE = ['Ow. Give me a second, I’m fine.', 'I’m all right! I’m all right. Mostly.'];
 
 /** Back in Magacia, once you've found all six. */
-export const ALL_SIX = ['Six jobs, and you scratch any one of them and there’s the Concord underneath. I’m not imagining it, am I?', 'They’re sending everyone to Drakmoor Gate next. And I mean everyone, I’ve asked around.', 'I’m going to keep an eye on whoever’s carrying the orders. Will you watch my back?'];
+export const ALL_SIX = ['Let’s put it all together. The Concord hires mages out to both sides, it feeds both armies, and it burns things down to get the fighting started. The Concord is causing these wars.', 'What we don’t know is who’s giving the orders, or why.', 'The next big battle is at Drakmoor Gate. Meet me there. We’ll find whoever’s carrying the orders and read them for ourselves.'];
 
 export interface Story {
   /** The clues you have, by the contract each came from, in the order you found them. */
@@ -181,7 +182,7 @@ export function plazaTalk(hero: Hero): string[] {
   if (s.revealed) return AFTER_GATE;
   if (CLUES.every((id) => s.clues.includes(id))) return ALL_SIX;
   const last = s.last && RISING[s.last];
-  if (!last) return ['We did it! I keep taking mine out to look at it.', 'I suppose I’ll see you out there. Hopefully we’ll be on the same side.'];
+  if (!last) return ['We did it! We’re real mages now! I keep taking my license out to look at it.', 'I guess I’ll see you out there. I hope we’re on the same side.'];
   if (!s.clues.includes(s.last!)) return last.side === 'foe' ? ['We never got to finish that one, and there’s something I wanted to show you.', 'Will you take the job again? I’ll try to be there.'] : ['We nearly had that! I’ll go back if you will.'];
   return last.after;
 }
@@ -205,31 +206,31 @@ export const rookInTown = (hero: Hero) => {
 export type Voice = 'you' | 'rook' | 'arbiter' | 'captain' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'rime' | 'king' | 'emeric' | 'husk' | 'friend' | 'child' | 'nan' | 'sallow' | 'jory';
 export type Said = string | [Voice, string];
 export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | 'arrive' | 'seal' | 'safe' | 'long' | 'seal2' | 'nobody' | 'yield' | 'end', Said[]> = {
-  hello: ['Oh good, you made it! I asked to be on your side this time, and nobody even argued. Is that odd?', 'Keep an eye out for whoever’s carrying the orders. That’s who I want a word with.'],
-  courier: ['Look, over there! That courier’s down. That’s the King of Drakmoor’s seal on the bag, so why were they coming from our side?', 'You go and get it. I’ll keep them off you!'],
-  turn: ['Why’s everyone stopped?', 'They’re all looking at us. Why are they all looking at us?', ['captain', 'New orders, from the King himself! The mages have sold us! Both of them, there!'], ['soldier', 'Ours says the same! It’s the mages!']],
-  first: ['Back to back! You take that half, I’ll take this one!'],
-  second: ['They’re coming from both sides! They were killing each other a minute ago!'],
+  hello: ['You made it! I asked to fight on your side, and for once they just said yes. That’s a little strange.', 'Watch for a courier, somebody carrying letters. We need to see those orders.'],
+  courier: ['That courier’s down! The bag has the King of Drakmoor’s seal on it, but they came from our side. Why would our side be carrying the enemy King’s orders?', 'Go and get the bag! I’ll keep the soldiers off you!'],
+  turn: ['Why did everybody stop fighting?', 'They’re all looking at us.', ['captain', 'New orders from the King! The two mages have betrayed us! Kill them both!'], ['soldier', 'Our orders say the same thing! Get the mages!']],
+  first: ['Both armies are after us! Stand with your back to mine!'],
+  second: ['Here come more, from both sides! They were fighting each other a minute ago!'],
   arrive: [
-    ['arbiter', 'Thank you, everyone, that’s plenty. Mages are the Concord’s business, so if you’d just hold the circle, I’ll see to these two myself.'],
-    ['arbiter', 'Good afternoon. Arbiter Selwyn, from the Concord. I’m so sorry about this, it really should have been done by post.'],
-    'You were going to kill us by post?!',
-    ['arbiter', 'You’ve opened a sealed letter, you see, and that’s clause nine. Shall we get started?'],
+    ['arbiter', 'Thank you, everyone. That’s enough. The Concord deals with its own mages, so I’ll handle these two myself.'],
+    ['arbiter', 'I’m Arbiter Selwyn. I enforce the Concord’s rules. I’m sorry about this. You were both very good workers.'],
+    'You told two whole armies to kill us?!',
+    ['arbiter', 'You opened a sealed letter, and now you know what’s in it. I can’t let you walk away with that.'],
   ],
-  seal: [['arbiter', 'I’m afraid I’m going to have to close the file.'], 'That’s way too big! Get over here! Get behind me!'],
-  safe: ['She hit her own soldiers! Did you see that? She didn’t even look!'],
-  long: [['arbiter', 'This is taking rather longer than I’d allowed for.']],
-  seal2: [['arbiter', 'Once more, then, and properly this time.'], 'She’s doing it again! Over here, quick!'],
-  nobody: [['arbiter', 'Captain, I’ll need a few of your people. Captain?'], 'They’re not coming. I think they’ve had enough of you.'],
+  seal: [['arbiter', 'Hold still, please. This will be over in a moment.'], 'That’s going to hit everything! Get over here, inside my ward!'],
+  safe: ['She hit her own soldiers! She didn’t even look!'],
+  long: [['arbiter', 'You’re both a good deal stronger than your files say.']],
+  seal2: [['arbiter', 'Once more, then.'], 'She’s doing it again! Get inside my ward, quick!'],
+  nobody: [['arbiter', 'Captain, I need more of your soldiers. Captain?'], 'They’re not going to help you anymore. You just blew half of them up!'],
   yield: [
-    ['arbiter', 'All right. All right, you can stop now.'],
-    ['arbiter', 'I expect you think it’s about the gold. Well, some of it is. But do you know what they did with mages before there was a Concord?'],
-    ['arbiter', 'They hunted us, all of them, together. It’s the only thing they ever agreed on. So we keep them busy with each other.'],
-    ['arbiter', 'It doesn’t take much. One of us at every king’s elbow, somebody he’s trusted for years, and a letter in the right handwriting.'],
-    'You burned Eskerfell. My whole village is gone because you wanted somebody kept busy.',
-    ['arbiter', 'Yes. I’ve read that file. I am sorry, for whatever that’s worth to you.'],
+    ['arbiter', 'All right. You’ve won. Please stop.'],
+    ['arbiter', 'You think we start wars for the money. That’s part of it. But do you know what the nations did to mages, before there was a Concord?'],
+    ['arbiter', 'They hunted us. All four nations, together. So for three hundred years we’ve kept them fighting each other. While they’re busy with that, they leave mages alone.'],
+    ['arbiter', 'It isn’t hard. Every ruler has an adviser they trust, and that adviser secretly works for us. We forge a letter, and the adviser swears it’s real.'],
+    'You burned Eskerfell. That was my village. You did that just to start a war?',
+    ['arbiter', 'Yes. I’ve read the file. I am sorry, if that’s worth anything to you.'],
   ],
-  end: ['Nobody’s moving. I don’t think anyone’s told them what to do next.', 'Come on. Let’s go home before somebody does.'],
+  end: ['The soldiers aren’t stopping us. There’s nobody left to give them orders.', 'Come on. Let’s go home before that changes.'],
 };
 
 /** What was in the courier's bag (all of it in the hand that wrote your license). */
@@ -247,69 +248,69 @@ export function papers(hero: Hero): Paper[] {
   const tithe = Math.round(hero.tithed ?? 0).toLocaleString('en-US');
   return [
     {
-      over: 'SEALED · THE KING OF DRAKMOOR, TO HIS MARSHAL',
+      over: 'SEALED · ORDERS FROM THE KING OF DRAKMOOR',
       title: 'Hold the gate until the evening bell',
-      body: ['The League’s second column won’t arrive. We’ve seen to that.', 'You’ll lose about four hundred, which is within what we agreed.'],
-      sign: 'For Counsellor Krane, to put in front of the King',
-      rook: 'That’s the King of Drakmoor’s own seal. Only he hasn’t seen it yet, it’s still got to be put in front of him. So who wrote it?',
+      body: ['The League’s second army won’t arrive in time to attack you. We’ve made sure of that.', 'You will lose about four hundred soldiers. That’s the number we agreed on.'],
+      sign: 'Give this to Counselor Krane, who will hand it to the King',
+      rook: 'These are orders from the King of Drakmoor, but the King hasn’t seen them yet. Somebody else wrote them for him. They’re fake!',
     },
     {
-      over: 'SEALED · THE COUNCIL OF THE VERDANE LEAGUE, TO ITS CAPTAIN-GENERAL',
-      title: 'Press the gate until the evening bell',
-      body: ['Drakmoor’s reserves won’t arrive. We’ve seen to that.', 'You’ll lose about four hundred, which is within what we agreed.'],
-      sign: 'For Treasurer Loom, to put in front of the Council',
-      rook: 'It’s the same letter! They’re at war, and it’s the same letter, and it’s the writing from the barrow. Have you got your license on you? Look at how they’ve done your name.',
+      over: 'SEALED · ORDERS FROM THE COUNCIL OF THE VERDANE LEAGUE',
+      title: 'Attack the gate until the evening bell',
+      body: ['Drakmoor’s extra soldiers won’t arrive in time to help them. We’ve made sure of that.', 'You will lose about four hundred soldiers. That’s the number we agreed on.'],
+      sign: 'Give this to Treasurer Loom, who will hand it to the Council',
+      rook: 'It’s the same letter, sent to the other army! And I know this handwriting. It’s the letter from the barrow. Wait, get out your license. It’s the same as on there, too. That’s Venn’s handwriting!',
     },
     {
-      over: 'THE CONCORD · LONG POSTINGS',
-      title: 'At the four courts',
-      body: ['Aurelia: Chancellor Osric Vale, 31 years. Drakmoor: Counsellor Ilse Krane, 26. The League: Treasurer Bastian Loom, 19. Frostmark: Speaker Hedda Rime, 40.', 'All well trusted. None suspected.'],
-      sign: 'Copied fair by Venn, Guildmaster',
-      rook: 'They’re all Concord. All of them, for years. Hedda Rime named me! She came to our house and held me up and gave me my name!',
+      over: 'THE CONCORD · OUR SECRET AGENTS',
+      title: 'Beside the four rulers',
+      body: ['Aurelia: Chancellor Osric Vale, 31 years. Drakmoor: Counselor Ilse Krane, 26 years. The Verdane League: Treasurer Bastian Loom, 19 years. The Frostmark Clans: Speaker Hedda Rime, 40 years.', 'All four are completely trusted. Nobody suspects them.'],
+      sign: 'Copied out by Venn, Guildmaster',
+      rook: 'These are the closest advisers to all four rulers, and they all secretly work for the Concord. Speaker Rime’s one of them! She was a friend of my family. She gave me my name!',
     },
     {
-      over: 'CONTRACT · AURELIA AND THE FROSTMARK CLANS',
-      title: 'The Sundering',
-      body: ['To begin nineteen days from today. Fee to the Concord: fifteen parts in the hundred, from both sides. Expected losses: four hundred.', 'Cause: a Frostmark village, by night, in Aurelian coats. As at Eskerfell, eleven years ago. Speaker Rime to break the news.'],
-      sign: 'Copied fair by Venn, Guildmaster. The original isn’t signed.',
-      rook: 'Eskerfell’s mine. That’s where I’m... It wasn’t Aurelia. It was never Aurelia. And they’re going to do it again!',
+      over: 'CONTRACT · AURELIA AGAINST THE FROSTMARK CLANS',
+      title: 'The next war: the Sundering',
+      body: ['It begins nineteen days from now. Both sides will pay us fifteen percent. Expected deaths: four hundred.', 'To start it, our mages will burn a Frostmark village at night, in Aurelian coats. Speaker Rime will tell the Clans that Aurelia did it. We did the same at Eskerfell, eleven years ago.'],
+      sign: 'Copied out by Venn, Guildmaster. The original isn’t signed.',
+      rook: 'Eskerfell’s my village. For eleven years I thought Aurelia burned it. It was the Concord! And now they’re going to do it to somebody else!',
     },
     {
-      over: 'ACCOUNTS',
+      over: 'YOUR FILE',
       title: hero.name,
-      body: [`Contracts won: ${wars}. Tithe received: ${tithe} gold. Remarks: Reliable. Doesn’t ask questions.`, 'Perrin Rook. Remarks: Has started asking questions.', 'Close both accounts at the gate.'],
-      sign: 'Copied fair by Venn, Guildmaster',
-      rook: 'Close both... Hang on. Can you hear that? I can’t hear any fighting.',
+      body: [`Contracts won: ${wars}. Our share: ${tithe} gold. Notes: Reliable. Doesn’t ask questions.`, 'Perrin Rook. Notes: Has started asking questions.', 'Neither of them is to leave the gate alive.'],
+      sign: 'Copied out by Venn, Guildmaster',
+      rook: 'That’s us. They sent us here to... Wait. Do you hear that? Everybody’s stopped fighting.',
     },
   ];
 }
 /** On the pay slip, once you're out. */
-export const REVEAL: Clue = { title: 'The courier’s bag', text: 'Venn forged the orders for both armies, and the Concord’s own people, at each king’s elbow, passed them on. The kings don’t know. Nor did the soldiers who were told to kill you.' };
+export const REVEAL: Clue = { title: 'The Concord starts the wars', text: 'Venn forges orders for both armies, and a trusted adviser who secretly works for the Concord hands them over as if they were real. The rulers have no idea, and neither did the soldiers who were told to kill you.' };
 export const NOTES = {
-  sundering: { title: 'The Sundering', text: 'A war between Aurelia and the Clans, sold by the Concord nineteen days before it was due to start. The cause is to be a Frostmark village, burned at night by Concord mages in Aurelian coats.' },
-  courts: { title: 'The four advisers', text: 'Vale in Aurelia, Krane in Drakmoor, Loom in the League and Rime among the Clans. The kings have trusted them for decades. All four belong to the Concord.' },
-  eskerfell: { title: 'Eskerfell', text: 'Perrin’s village, in the Frostmark hills. It was burned eleven years ago to start a war. Perrin was nine, and was told it was Aurelia.' },
-  selwyn: { title: 'What Selwyn said', text: 'The nations hunted mages together, once, and it’s the only thing they ever agreed on. The Concord keeps them fighting each other so they never do it again.' },
-  rubbing: { title: 'The last panel', text: 'Mr. Sallow’s rubbing of the crypt’s missing carving. The founders of Magacia are handing a sword to every king, and the chains are lying on the floor behind them. One of the kings has the same face as the founder giving him the sword. Mr. Sallow thinks the carver was in a hurry.' },
-  chair: { title: 'The chair nobody sits in', text: 'The Concord’s orders turn up on an empty chair at the end of the table. They’re not signed, and the writing’s very old. They come from Aurelia, which is where Pell says everybody’s missing magic goes. Whoever does well gets sent for, so you’re going to do well.' },
-  letters: { title: 'The same last line', text: 'Aurelia’s letter said the Clans had burned their own village. The Clans’ letter said Aurelia had done it. Both of them ended “meet them at the Sundering, and don’t hear any messengers”.' },
-  founder: { title: 'The letter Venn didn’t write', text: 'It’s from the King of Aurelia, in the same old-fashioned hand as Magacia’s founding charter. Emeric Lorne wrote that, three hundred years ago, when he stopped the hunts. The record books don’t say what became of him.' },
+  sundering: { title: 'The Sundering', text: 'This is the Concord’s next war, Aurelia against the Frostmark Clans. To start it, Concord mages will burn a Frostmark village while they’re dressed as Aurelian soldiers.' },
+  courts: { title: 'The four advisers', text: 'Each ruler’s most trusted adviser secretly works for the Concord: Chancellor Vale in Aurelia, Counselor Krane in Drakmoor, Treasurer Loom in the Verdane League, and Speaker Rime among the Frostmark Clans.' },
+  eskerfell: { title: 'Eskerfell', text: 'This was Perrin’s village. The Concord burned it eleven years ago to start a war, and blamed Aurelia. Perrin was nine, and has believed it ever since.' },
+  selwyn: { title: 'Why the Concord does it', text: 'All the nations used to hunt mages together. Selwyn says the Concord keeps them at war with each other so that they’ll never do it again.' },
+  rubbing: { title: 'What the missing picture showed', text: 'Mr. Sallow made a copy of the crypt’s last carving before it was smashed. It shows the mages who founded Magacia giving every king a sword, so that the kings would fight each other. One of the kings has the same face as one of the founders. Mr. Sallow thinks the carver made a mistake.' },
+  chair: { title: 'The empty chair', text: 'The Concord’s orders appear on an empty chair, and nobody signs them. Even Arbiter Selwyn doesn’t know who writes them. They come from Aurelia, which is also where everybody’s missing magic is going. Whoever does good work gets to meet the person in charge, so you’re going to do good work until you find out who it is.' },
+  letters: { title: 'Two forged letters', text: 'Aurelia’s letter said the Clans had burned their own village and blamed Aurelia for it. The Clans’ letter said Aurelia had burned it. Both were in the same handwriting, and both ended with the same line: “Don’t listen to any messengers.”' },
+  founder: { title: 'The letter Venn didn’t write', text: 'This letter really did come from the King of Aurelia, so he knows what the Concord is doing. His handwriting matches the charter that founded Magacia. Emeric Lorne wrote that charter three hundred years ago, after he stopped the hunts. How can a king today have the same handwriting?' },
 };
 
 /** Perrin, back at the fountain. */
 export const AFTER_GATE = [
-  'I keep thinking about what Selwyn said. What if it’s true? What if the wars stop, and they all come after us?',
-  'And then I think about Eskerfell, and Speaker Rime crying at the funeral, and I want to pull the whole place down with my hands.',
-  'And who tells Selwyn what to do? She’s got a stamp for everything, and those orders weren’t signed by anybody. There’s got to be somebody.',
-  'Pell’s got a feather on a string that’s supposed to show where everybody’s magic keeps going. It points at Aurelia. I don’t know if that’s the same thing. It feels like the same thing.',
-  'And nobody’s come for us! Venn says the Arbiter won’t lift a finger without a new order, and she’s asked for one, and nobody’s answered. It’s like somebody’s waiting to see what we do.',
-  'I’ve been round and round it. I haven’t slept. I walked past Venn this morning and I said hello, like an idiot.',
-  'So I’m asking you, because I can’t do it on my own. What are you going to do?',
+  'I keep thinking about what Selwyn said. If the wars stop, what if the nations start hunting mages again?',
+  'But then I think about Eskerfell. The Concord burned my home, and lied to me about it for eleven years. I want to tear the whole place down.',
+  'We still don’t know who’s in charge, either. Selwyn follows orders, but nobody signs them. There’s somebody above her.',
+  'And Scribe Pell says everybody’s magic is slowly draining away, and it’s all going to Aurelia. I think the two things are connected, but I can’t prove it.',
+  'Nobody’s come to arrest us. Venn says Selwyn’s waiting for new orders, and there haven’t been any. I think whoever it is wants to see what we’ll do.',
+  'I’ve been up all night going back and forth, and I can’t decide this on my own.',
+  'So I’m asking you. Do we bring the Concord down, or do we leave it standing?',
 ];
 
 /** Guildmaster Venn at the board. */
-const VENN = ['This is what’s come in this week. Have a look and tell me which one you fancy.', 'I’m two weeks behind on these and I haven’t had lunch. Go on, take one off my hands.', 'Mind the ink, that one’s still wet. What do you think, anything there for you?', 'It’s a funny old thing, the license stamp. It goes warm when you use it. I did ask about that once, and I was told not to. Anyway! Which one do you fancy?'];
-const VENN_AFTER = ['Oh. You’re back. That’s good, that’s, um. There’s a new one at the bottom. I need to go and find my other pen.', 'I’d stop and talk, but I’m ever so busy. No, I know. I know what you’re going to ask. Please don’t.', 'You look thin. Are you eating? Sorry. Take whichever one you like, I won’t watch.'];
+const VENN = ['These are the jobs that came in this week. Have a look and tell me which one you want.', 'I’m two weeks behind on these and I haven’t had lunch. Please, take one off my hands.', 'Careful, the ink’s still wet on that one. Do any of them look good to you?', 'You know, the stamp I use on the licenses gets warm every time. I asked about it once, and they told me never to ask again. Anyway! Which job do you want?'];
+const VENN_AFTER = ['You’re back. I’m glad, I really am. I know you’ve seen my handwriting. Please don’t ask me about it today.', 'I know what you want to ask me. I’m not ready to talk about it yet. I’m sorry.', 'You look tired. Are you eating? Take whichever job you like.'];
 export const vennSays = (hero: Hero) => {
   const n = Object.values(hero.completed).reduce((a, k) => a + k, 0);
   const { choice, revealed, ending } = storyOf(hero);
@@ -318,7 +319,7 @@ export const vennSays = (hero: Hero) => {
 };
 
 /** What Mr. Sallow has under the counter, the first time you come in after the gate. */
-export const SALLOW = ['Shut the door a minute, would you? I’ve had this under the counter for thirty years.', 'I used to do rubbings, down in the old crypt. This one’s of the last carving. I did it the week before somebody took a chisel to it.', 'I’m not brave, I’m afraid. I just kept it. You take it. And have this too, you may need it more than I do.'];
+export const SALLOW = ['Shut the door for a minute, would you? I’ve kept this hidden under the counter for thirty years.', 'You know the smashed picture in the old crypt? I made a copy of it, a week before somebody destroyed it. It shows mages giving a sword to every king.', 'I was too scared to show it to anybody. I want you to have it. And take this scroll as well, you may need it more than I do.'];
 /** The scroll that comes with it: the best of his that you don't know. */
 export function sallowScroll(hero: Hero): SpellId | null {
   const left = Object.values(SPELLS).filter((s) => s.element === 'shadow' && !s.archived && !s.secret && !hero.spells.includes(s.id));
@@ -382,58 +383,58 @@ export interface Choice {
 export const CHOICE: Record<Path, Choice> = {
   overthrow: {
     label: 'Bring the Concord down',
-    means: 'Stop the wars. Nobody knows what the nations will do about mages after that.',
+    means: 'Stop the wars for good. Nobody knows if the nations will start hunting mages again.',
     reply: [
-      'Right. Right, okay. I thought you’d say that. I think I was hoping you’d say that, until you did.',
-      'Only I helped Wren look for the register this morning, and there are thirty-one infants on it. Who looks after them, if the kings stop being busy with each other?',
-      'When I was nine this was the only door anyone opened. I can’t help you shut it. I’m sorry, I really can’t.',
-      'So I’m going to go and stand in front of it. Please don’t come to the Sundering. But you’re going to, aren’t you?',
+      'Okay. I thought you’d say that. Part of me was hoping you would.',
+      'But there are thirty-one little kids at the school here. If the nations turn on mages again, the Concord is the only thing protecting them.',
+      'When I lost my home, this city was the only place that took me in. I can’t help you tear it down.',
+      'So I have to stand in your way. Please don’t come to the Sundering. But you’re going to, aren’t you?',
     ],
     venn1: [
-      'I heard. The whole square heard, Perrin isn’t quiet. No, sit down, please, before I lose my nerve.',
-      'I do all the letters. I’ve been five different kings, I’m very good at it. And every time, I made one extra and put it in the lunch cupboard. I never knew what for. I think it was for this.',
-      'Take them to the Sundering, and let the two sides hold theirs up next to each other. They’ll see it’s all me.',
-      'But you’ve got to go to Hollin first. It’s a village, at the foot of the Pass, and it’s tonight. They’ve already drawn the coats from stores. Please run.',
+      'I heard what you told Perrin. Sit down for a minute, before I lose my nerve.',
+      'I’m the one who forges the letters. I can copy every king’s handwriting. And every time I did it, I made one extra copy and hid it in my lunch cupboard.',
+      'Take the copies to the Sundering. If the two armies hold their letters side by side, they’ll see that the same person wrote both.',
+      'But go to Hollin first. It’s a little Frostmark village, and the Concord is going to burn it down tonight to start the war. Please hurry.',
     ],
-    given: { title: 'Venn’s other copies', text: 'Every letter Venn has forged for the Concord, both sides of every war, out of the lunch cupboard. It smells a bit of cheese.' },
+    given: { title: 'Venn’s copies', text: 'Venn kept a copy of every letter they ever forged for the Concord, for both sides of every war. They’re proof. They also smell a bit like cheese.' },
     venn2: [
-      'You’re back! You’re both back. Sorry, I’ve got something in my eye. I’ve been putting the letters in order, for when somebody wants to come and shout at me about them.',
-      'And I’ve got one left over. It’s from the King of Aurelia, eleven years ago, the week before Eskerfell. I do all the kings. I didn’t do this one.',
-      'He wrote it himself. So he knew, didn’t he? He’s the only one of them who knew. And Pell’s feather has been pointing at his palace all week.',
-      'And look at how he does his F. Nobody’s written an F like that for hundreds of years. There’s one just like it on the founding charter, in the glass case. Isn’t that odd?',
+      'You’re both back safe! I’m so glad.',
+      'I’ve been sorting through all the letters I forged, and I found one that I didn’t write. It’s from the King of Aurelia, from the week before Eskerfell burned.',
+      'So he wrote it himself. The other rulers were tricked, but he wasn’t. He knew all about Eskerfell. And Pell says the missing magic is going straight to his palace.',
+      'And look at the handwriting. It’s exactly the same as on the charter that founded this city, and that’s three hundred years old. How is that possible?',
     ],
-    venn: ['I’ve had two lunches today. I’m not even hungry, I just thought I’d better have them while I can.', 'Are you going today? You don’t have to tell me. Tell me when you’re back, though, would you?', 'I keep going to copy things out, and then I just sit there with the pen.'],
-    posted: 'Aurelia and the Clans are drawn up over Hollin, and the Concord’s advisers are telling each of them it was the other’s fault. You’ve got all of Venn’s letters in your bag.',
-    settled: { title: 'The Sundering, called off', text: 'Two armies held their letters up side by side, saw one person’s handwriting, and went home. Vale and Rime are in a cart with a blanket over it. Perrin thinks you’ve made a terrible mistake, and very much hopes you haven’t.' },
-    paid: 'Both armies had a whip-round. There’s a button in it.',
+    venn: ['I haven’t forged a single letter all week. I just sit here holding the pen.', 'Are you going today? You don’t have to tell me. Just let me know when you’re back safe, would you?', 'I’ve had two lunches today. I eat when I’m nervous.'],
+    posted: 'Aurelia and the Clans are about to go to war over Hollin. The Concord’s advisers have told each army that the other one did it. You have Venn’s copies in your bag, and they prove it’s all a lie.',
+    settled: { title: 'The Sundering, called off', text: 'You showed both armies their letters, and they saw that one person had written both. They went home without fighting. Vale and Rime have been arrested. Perrin is still afraid of what will happen to mages now.' },
+    paid: 'Both armies chipped in to pay you. There’s a button in there.',
   },
   uphold: {
     label: 'Keep it standing',
-    means: 'Stay on the Concord’s side, and get close enough to find out who’s really giving the orders. You can’t tell Perrin why.',
+    means: 'Go on working for the Concord, so you can get close enough to find out who’s really giving the orders. You can’t tell Perrin why.',
     reply: [
-      'Oh. No, that’s... You’ve thought about it. I can see you have.',
-      'It’s just, there was a well in our village with a wonky bucket, and everybody used to moan about it. I still know all their names. Somebody signed for that.',
-      'I can’t go back to taking jobs. I’d know who was next. So I’m going to go and tell them, both armies. I’m going to stand in the middle and read them the lot.',
-      'They’ll send you to stop me, won’t they? It’s all right. I’d rather it was you.',
+      'Oh. You really mean it, don’t you?',
+      'They burned my village. I still remember everybody’s names. I remember our well, and the bucket that always hung crooked. And you want to go on working for them?',
+      'I can’t do that. I’m going to go to the Sundering, and I’m going to read those letters out loud to both armies.',
+      'They’ll send you to stop me, won’t they? If it has to be somebody, I’d rather it was you.',
     ],
     venn1: [
-      'Oh, thank goodness. I’ve opened your account again, look, I’ve put “error” next to where it was closed. I’ve never been so pleased to write “error”.',
-      'The Arbiter doesn’t decide anything, you know. She gets it off the chair at the end of the table. Nobody sits in it, I dust it every morning, and there’s an order on it. They’re never signed, and the writing’s ever so old.',
-      'They come in the Aurelian post. And Pell says that’s where the magic’s going, the bit everybody’s missing, so I think it might be the same person. I think you thought so too.',
-      'She says whoever does well gets sent for, by whoever it is. And she’s got an errand for you, up at Hollin. It’s a village, at the foot of the Pass, and it’s tonight. It’s for the Sundering. There’s, um. There’s a coat.',
-      'I don’t want to know about the coat. I just do the letters. If you see Perrin, would you be kind? They never finished their biscuit.',
+      'Oh, thank goodness. The Concord’s taken you back. They’ve canceled the order to have you killed.',
+      'There’s something you should know. Selwyn doesn’t make the decisions. Her orders just appear on an empty chair at the end of the table, and nobody signs them.',
+      'They come in the mail from Aurelia. Pell says that’s where everybody’s missing magic is going, too. I think it’s all the same person.',
+      'Selwyn says that if you do good work, that person sends for you. So if you want to find out who it is, you’ll have to do what they ask.',
+      'And the first job’s a terrible one. They want you to put on an Aurelian coat and burn down a village called Hollin. It’s tonight. I’m so sorry.',
     ],
-    given: { title: 'The Arbiter’s warrant', text: 'Leave to act for the Concord at Hollin and at the Sundering, “until the matter is closed”. It’s in Venn’s best handwriting, and there’s a tea stain on it.' },
+    given: { title: 'Permission from the Arbiter', text: 'This says you’re allowed to act for the Concord at Hollin and at the Sundering. It’s in Venn’s best handwriting, and there’s a tea stain on it.' },
     venn2: [
-      'Something’s come for you. It’s from the King of Aurelia. He says that was very nicely done, and he’ll be sending for you.',
-      'Only I do all the kings. It’s my job, I’ve got a pen for each of them. I’ve never seen this before in my life.',
-      'So he wrote it himself. And he knows about Hollin, it’s in the second line. And it’s the same writing as the orders on the chair!',
-      'And look at how he does his F. Nobody’s written an F like that for hundreds of years. There’s one just like it on the founding charter, in the glass case. I’m going to go and have my lunch.',
+      'A letter came for you. It’s from the King of Aurelia. He says you did good work, and he’ll be sending for you soon.',
+      'But I’m the one who forges the King’s letters, and I didn’t write this. He wrote it himself.',
+      'And it’s the same handwriting as the orders on the empty chair! The King of Aurelia is the one giving the orders!',
+      'Here’s the strangest part. It also matches the charter that founded this city, and that’s three hundred years old. How can it be the same person?',
     ],
-    venn: ['Everything’s gone back to normal, hasn’t it? It feels normal. Does it feel normal to you?', 'I’ve got your forms ready, there’s only nine. It used to be six, but you’re important now.', 'I left a biscuit out by the fountain. I know. I just thought, in case.'],
-    posted: 'Aurelia and the Clans were due to start this morning, and they haven’t. Somebody has read both armies their letters and run the Concord’s advisers out of camp. The Arbiter would like a word with them, and with you.',
-    settled: { title: 'The Sundering, as arranged', text: 'The advisers are back, and the war went ahead, a day late, because you told a captain that Perrin had made it all up. Half of them believed Perrin and went home anyway. The page said four hundred. It was sixty-one.' },
-    paid: 'From the Arbiter, with her thanks, and a form to say you’ve had them.',
+    venn: ['Everything’s gone back to normal, hasn’t it? So why do I feel so terrible?', 'I’ve got your forms ready. There are nine of them now, because you’re important.', 'I leave a biscuit by the fountain every night, in case Perrin comes past. It’s always gone in the morning.'],
+    posted: 'Aurelia and the Clans were supposed to start fighting this morning. Then Perrin read both armies their forged letters, and they stopped. The Concord wants you to beat Perrin and get the war going again.',
+    settled: { title: 'The Sundering, as planned', text: 'You told both armies that Perrin’s proof was fake, and the war went ahead. But half of the soldiers believed Perrin and went home. The Concord had planned for four hundred deaths. There were sixty-one.' },
+    paid: 'From Arbiter Selwyn, with her thanks.',
   },
 };
 
@@ -441,74 +442,74 @@ type SunderSaid = Record<'hello' | 'last' | 'read' | 'first' | 'second' | 'arriv
 export const SUNDER: Record<Path, SunderSaid> = {
   overthrow: {
     hello: [
-      ['arbiter', 'Good morning. I’d rather hoped it wouldn’t be you. Both armies are quite happy with what they’ve been told, so please don’t go showing anybody any letters.'],
-      ['arbiter', 'Chancellor, Speaker, would you keep them away from the men? Thank you.'],
+      ['arbiter', 'Good morning. I’d hoped it wouldn’t be you. Both armies believe what we’ve told them, and I need it to stay that way.'],
+      ['arbiter', 'Chancellor Vale, Speaker Rime, keep that mage away from the soldiers, please.'],
     ],
-    last: [['arbiter', 'Oh dear. Forty years, some of those took us. I’ll need to send for some people.']],
+    last: [['arbiter', 'Oh dear. It took us forty years to get those advisers in place. I’ll have to send in my guards.']],
     read: [
-      ['captain', 'Everyone, quiet! Ours is from King Anselm. “The Clans have burned one of their own villages, and blamed us for it. Meet them at the Sundering, and don’t hear any messengers.”'],
-      ['soldier', 'Ours is from the chiefs. “Aurelia came to Hollin in the night and burned it, as they did at Eskerfell. Meet them at the Sundering, and don’t hear any messengers.”'],
-      ['captain', 'That last bit’s the same. It’s word for word. Hold them up next to each other. It’s the same writing!'],
-      ['captain', 'I’ve got my father’s in my pocket, from the war he didn’t come back from. It’s the same hand. It was never the King at all.'],
+      ['captain', 'Quiet, everyone! Our letter’s from King Anselm. “The Clans burned their own village and blamed us for it. March to the Sundering, and don’t listen to any messengers.”'],
+      ['soldier', 'Ours is from our chiefs. “Aurelia burned Hollin in the night. March to the Sundering, and don’t listen to any messengers.”'],
+      ['captain', 'That last line’s exactly the same. Hold them side by side. It’s the same handwriting!'],
+      ['captain', 'They’re both fakes. Somebody tricked us into fighting each other!'],
     ],
-    first: [['warden', 'By order of the Concord, everyone back to your places.'], ['captain', 'No, I don’t think so. Shields up, all of you, and look after that mage!']],
-    second: [['warden', 'This is your last notice! Back to your places!'], ['soldier', 'You go back to yours!']],
+    first: [['warden', 'By order of the Concord, go back to your places and fight!'], ['captain', 'No. We’re not fighting for you anymore. Shields up, everyone, and protect that mage!']],
+    second: [['warden', 'This is your last warning! Go back and fight!'], ['soldier', 'You go and fight!']],
     arrive: [
-      'Hello. They gave me a coat. It’s really itchy.',
-      'I know what they’ve done. I know it better than anybody here. But if they go, who’s left between that lot and the infants?',
-      'So I can’t let you. I’m sorry. I practised saying that all morning, and it was much better in the mirror.',
+      'Hi. They gave me a Concord coat. It’s really itchy.',
+      'I know what the Concord did. I know it better than anybody. But if it’s gone, who’s going to protect those kids when the nations come for us?',
+      'So I can’t let you do this. I’m sorry.',
     ],
-    half: ['Selwyn showed me this one. I don’t even like it!'],
-    clash: ['All right! Everything you’ve got, then, and everything I’ve got!'],
-    lost: ['Sorry! Sorry, are you all right? Just stay down, please, and it’s finished!'],
+    half: ['Selwyn taught me this one. I don’t even like it!'],
+    clash: ['All right! Everything you’ve got, against everything I’ve got!'],
+    lost: ['Sorry! Are you okay? Please just stay down, and it’ll be over!'],
     won: ['Oh no.'],
     yield: [
-      'That’s me done. That’s all of it. Ow, my arm.',
-      'They’re not coming for us, are they? They’ve had the whole thing read out, and they’re just sort of standing there.',
-      ['captain', 'We’ve got a harvest in three weeks and nobody at home to bring it in. Do either of you do weather?'],
-      'I was so sure. I’m still a bit sure, if I’m honest. I hope you’re right. I really do.',
-      'I’ve got to go and tell the infants something. I’ll work out what on the way.',
+      'That’s it. I can’t fight anymore.',
+      'Wait. Those soldiers know everything now, and they’re not attacking us. They’re just standing there.',
+      ['captain', 'Why would we attack you? You just stopped us from killing each other. We’d like to go home now.'],
+      'I was so sure they’d turn on us. I’m still scared they will. I really hope you’re right.',
+      'I’m going back to the school. Somebody has to tell the kids what happened.',
     ],
-    end: [['soldier', 'So is that it? Can we go home?'], ['captain', 'I think that’s it. I think we can just go home.']],
+    end: [['soldier', 'So is that it? Can we go home?'], ['captain', 'That’s it. We can go home.']],
   },
   uphold: {
     hello: [
-      ['arbiter', 'Ah, you came! I’m so glad. I’ve had the most dreadful morning.'],
-      ['arbiter', 'Your friend has read both armies their letters and run our people out of camp. Now they’ve joined up, which is exactly what we can’t have.'],
-      ['arbiter', 'If you’d clear each command post, I’ll bring our people back in with a better story. Do mind yourself, they’re rather cross.'],
+      ['arbiter', 'You’re here! Good. We have a problem.'],
+      ['arbiter', 'Perrin read both armies the letters and chased our people out. Now the two armies have made friends, and that ruins the whole plan.'],
+      ['arbiter', 'Take back the three command posts. I’ll bring our people in behind you, with a better story.'],
     ],
-    last: [['arbiter', 'And that’s all three. You really are very good at this.']],
+    last: [['arbiter', 'That’s all three. You really are very good at this.']],
     read: [
-      'Stop! Everybody stop, please! I’ve got one more page!',
-      '“The Sundering. Cause: a Frostmark village, by night, in Aurelian coats. Expected losses: four hundred.” That’s you! You’re the four hundred!',
-      'And look at the date! It’s from before the fire! How did they know about it, if they didn’t do it?',
-      ['captain', 'Both our letters said not to hear any messengers. Word for word. I did think that was funny.'],
-      ['captain', 'Then we’re not moving till this is settled. Whichever of you two mages is still standing, that’s who we’ll listen to.'],
-      ['arbiter', 'Well. That’s irregular.'],
+      'Stop! Everybody, please listen! I’ve got one more page!',
+      '“The Sundering. To start it, burn a Frostmark village at night, in Aurelian coats. Expected deaths: four hundred.” That’s you! They planned for four hundred of you to die!',
+      'And look at the date! This was written before the fire. The Concord knew about it because the Concord did it!',
+      ['captain', 'Both our letters did say not to listen to any messengers. I thought that was strange.'],
+      ['captain', 'Then we’re not moving until we know who’s lying. You two mages can settle it. We’ll listen to whichever of you is left standing.'],
+      ['arbiter', 'Well. This isn’t how it’s supposed to go.'],
     ],
-    first: [['captain', 'Some of mine don’t want to wait, though. I can’t say I blame them.'], ['arbiter', 'I’ll take the ones at the back.']],
-    second: [['soldier', 'That one works for them! Get the mage!']],
+    first: [['captain', 'Some of my soldiers don’t want to wait. They blame you for this.'], ['arbiter', 'I’ll take the ones at the back.']],
+    second: [['soldier', 'That mage works for the Concord! Get them!']],
     arrive: [
-      ['arbiter', 'I’ll leave you two to it. I’m late for a meeting about this.'],
-      'I knew they’d send you. I did sort of hope for somebody I could beat.',
-      'You know what they are. You read the same letters I did, I was looking over your shoulder. I just don’t get it.',
-      'They burned Hollin, you know. I was standing as close to them as I am to you, and I couldn’t even see who it was.',
-      'I’m not cross. I am, actually. I’m really, really cross. Sorry.',
+      ['arbiter', 'I’ll leave you two to it.'],
+      'I knew they’d send you. I was sort of hoping for somebody I could beat.',
+      'You read the same letters I did. You know what they are. Why are you still helping them?',
+      'They burned Hollin. I was there. I was standing right in front of the one who did it, and I couldn’t see their face.',
+      'I’m so angry with you. Let’s just get this over with.',
     ],
-    half: ['Do you hear that? That’s what it sounded like, when I was nine!'],
-    clash: ['All of it, then! This is for everyone at that stupid well!'],
+    half: ['Do you hear that? That’s what it sounded like the night my village burned!'],
+    clash: ['Everything I’ve got, then! This is for everyone in Eskerfell!'],
     lost: ['Stay down! Please! I don’t want to do that again!'],
     won: ['Oh no.'],
     yield: [
-      'All right. You win. You always win, it’s really annoying.',
-      ['captain', 'We said we’d listen to whoever was left standing. So is it real, that page? The one with Hollin on it?'],
-      ['you', 'No. Perrin wrote it after the fire. Anybody can put an old date on something.'],
-      'What? No I didn’t! You were there! You read it out of the same bag as me!',
-      'They stopped, though. Did you see? For about ten minutes there wasn’t a war. I did that.',
-      ['arbiter', 'Thank you both. Everyone back to your places, please, we’re running a day late.'],
-      'I’m not going to stop, you know. I’m going to turn up at every single one of these. I just thought it was fair to tell you.',
+      'All right. You win. You always win.',
+      ['captain', 'We said we’d listen to whoever was left standing. So tell us. Is that page real?'],
+      ['you', 'No. Perrin wrote it after the fire, and put an old date on it.'],
+      'What? That’s a lie! You were there! You read it out of the same bag I did!',
+      'For ten whole minutes there wasn’t a war. I did that. And you just started it again.',
+      ['arbiter', 'Thank you both. Everyone back to your places, please. The war can begin.'],
+      'I’m not giving up. Whatever war they send you to next, I’m going to be there to stop it.',
     ],
-    end: [['soldier', 'Half of ours are going home, Captain. They say they believed the other one.'], ['soldier', 'So do we carry on, then?'], ['captain', 'I suppose we carry on. I can’t think why.']],
+    end: [['soldier', 'Half of ours are going home, Captain. They say they believe the other mage.'], ['soldier', 'So do we still have to fight?'], ['captain', 'I suppose we do. I couldn’t tell you why.']],
   },
 };
 
@@ -516,54 +517,84 @@ export const SUNDER: Record<Path, SunderSaid> = {
     when you've seen to it. */
 export const POSTS: Record<Path, { keeper: string; voice?: Voice; done: Said[] }[]> = {
   overthrow: [
-    { keeper: 'Chancellor Vale', done: [['vale', 'My lords, it’s a forgery! I have served this crown for thirty-one years!'], ['captain', 'Then why’s it in the same writing as the one you handed me this morning?']] },
-    { keeper: 'The Royal Herald', done: [['soldier', 'That’s our king’s herald. Hang on, he’s got the other lot’s coat on underneath. He’s been doing both!']] },
-    { keeper: 'Speaker Rime', done: [['rime', 'I held you when you were born, half of you. Would I lie to you?'], ['soldier', 'It says here you did, Speaker. It says Eskerfell, and it says your name.']] },
+    { keeper: 'Chancellor Vale', done: [['vale', 'That letter’s a forgery! I have served this crown for thirty-one years!'], ['captain', 'Then why’s it in the same handwriting as the orders you gave me this morning?']] },
+    { keeper: 'The Royal Herald', done: [['soldier', 'That’s our king’s messenger, and he’s wearing the enemy’s coat under his own. He’s been lying to both sides!']] },
+    { keeper: 'Speaker Rime', done: [['rime', 'I’ve known most of you since the day you were born. Would I lie to you?'], ['soldier', 'It says here you did, Speaker. It’s got your name on it, right next to Eskerfell.']] },
   ],
   uphold: [
-    { keeper: 'Aurelian Captain', done: [['vale', 'You’ve been lied to, my lords! It’s a forgery, and it’s a Frostmark one. They wanted your swords down before they struck!'], ['soldier', 'I knew it. I knew they were being too nice.']] },
-    { keeper: 'Rebel Captain', done: [['arbiter', 'A fresh letter for each side, there we are. The ink’s still wet, so do hold it by the edges.']] },
-    { keeper: 'Frostmark Captain', done: [['rime', 'It was Aurelia, my dears. It’s always Aurelia. I’ve never told you wrong, have I?'], ['soldier', 'No, Speaker.']] },
+    { keeper: 'Aurelian Captain', done: [['vale', 'You’ve been tricked! Those letters are fake, and the Clans made them! They wanted you to put your swords down, so they could attack!'], ['soldier', 'I knew it. I knew they were being too nice.']] },
+    { keeper: 'Rebel Captain', done: [['arbiter', 'Here we are, a new letter for each side. Careful, the ink’s still wet.']] },
+    { keeper: 'Frostmark Captain', done: [['rime', 'It was Aurelia, my dears. It’s always Aurelia. I’ve never lied to you, have I?'], ['soldier', 'No, Speaker.']] },
   ],
 };
 
 /** Hollin, the night it burns. */
 export const HOLLIN: Record<Path, Record<'hello' | 'second' | 'third' | 'end' | 'after', Said[]>> = {
   overthrow: {
-    hello: [['villager', 'Aurelians! What do they want up here? We haven’t got anything!'], ['villager', 'They’ve got torches! Keep them off the houses!']],
-    second: [['raider', 'There’s a mage here. Nobody told us there’d be a mage.'], ['villager', 'This one’s dropped his license. What’s an Aurelian doing with a mage’s license?']],
-    third: [['raider', 'It’s got to be done before it’s light. Burn what you can, and leave a coat where they’ll find it.']],
+    hello: [['villager', 'Aurelian soldiers! What do they want with us? We haven’t got anything!'], ['villager', 'They’ve got torches! Keep them away from the houses!']],
+    second: [['raider', 'There’s a mage here! Nobody told us there’d be a mage!'], ['villager', 'This one dropped a mage’s license! They’re not soldiers at all!']],
+    third: [['raider', 'Hurry up! Burn what you can, and leave an Aurelian coat where they’ll find it!']],
     end: [
-      'I saw the smoke. Is everybody out? Did you count them?',
-      'I read it on a page, and I knew it was true, and I still didn’t really... It’s the smell. It’s exactly the same smell.',
-      ['villager', 'Speaker Rime’s had a letter already. She’s told all the clans it was Aurelia. They march in the morning.'],
-      'She did that for us, too. She cried and everything.',
-      'I hate this. I hate them. But there are thirty-one infants down in that school, and if it all comes out, it’s them people will come for. I don’t know what else to do. I’m sorry.',
+      'I saw the smoke. Did everybody get out?',
+      'It smells exactly the same as the night Eskerfell burned.',
+      ['villager', 'Speaker Rime’s already told all the Clans that Aurelia did this. They’re marching to war in the morning.'],
+      'She did the same thing to us. She even cried at the funeral.',
+      'I hate the Concord. But if people find out that mages did this, they’ll come for all of us, even the kids at the school. I still can’t help you. I’m sorry.',
     ],
-    after: [['villager', 'Will they listen, if you tell them? The armies?'], ['villager', 'You’d better go. Here, take the coat with you. Somebody ought to see it.']],
+    after: [['villager', 'Can you tell the armies the truth? Will they listen to you?'], ['villager', 'You’d better hurry. Take this coat with you. They ought to see it.']],
   },
   uphold: {
-    hello: [['arbiter', 'That business at the gate’s been withdrawn, by the way. It was only an order. I’m told this one’s to see whether you can be relied on. No, I’ve never met him, nobody has.'], ['arbiter', 'Here’s your coat. It’s Aurelian, so do try to look cross. And do keep the hood up and the scarf on, we can’t have anybody knowing you. Five houses, please, and then straight home.'], ['arbiter', 'Everyone should have been got out by now. I’m almost sure somebody was asked to do that.']],
-    second: [['villager', 'It’s Aurelia! It’s the Aurelians!']],
-    third: [['villager', 'Where are Hanne’s boys? Has anyone got Hanne’s boys?'], 'I’ve got them! I’ve got both of them, they’re all right! Keep going, up the hill!'],
+    hello: [['arbiter', 'The order to kill you has been canceled. Tonight’s a test, to see if you can be trusted. I don’t know who’s testing you. I’ve never met them, and neither has anybody else.'], ['arbiter', 'Here’s your Aurelian coat. Keep the hood up and the scarf on, so nobody knows it’s you. Burn five houses, and then go straight home.'], ['arbiter', 'The houses look empty. Somebody must have warned them. It doesn’t matter, we only need the fire.']],
+    second: [['villager', 'It’s Aurelia! Aurelian soldiers are burning the village!']],
+    third: [['villager', 'Where are Hanne’s boys? Has anyone seen Hanne’s boys?'], 'I’ve got them! They’re both all right! Keep going, up the hill!'],
     end: [
       'Is that everybody? Count them again. Please, just count them again.',
-      'Somebody put a note under my door. It just said Hollin, tonight, get everyone out. If they hadn’t...',
-      'And you, in the coat! Yes, you! There are forty people up that hill with no shoes on!',
-      'Take that scarf off and let me look at you. No. No, I didn’t think you would.',
-      'There wasn’t a face last time, either. I used to lie there and try to remember one, and it was only ever the coat.',
-      'I’m going to go and tell them all of it, both armies, every letter. And you can tell whoever sent you that I said so.',
+      'Somebody put a note under my door, telling me to get everyone out of here tonight. If they hadn’t, all these people would be dead.',
+      'Hey! You, in the coat! There are forty people up that hill with no homes because of you!',
+      'Take off that scarf and show me your face. No? I didn’t think so.',
+      'The people who burned my village wore that same coat. I never saw their faces, either.',
+      'I’m going to tell both armies the truth. You can tell that to whoever sent you.',
     ],
-    after: [['arbiter', 'All done? Splendid. Speaker Rime will have the letter in time for breakfast. Do hand the coat back in, they count them.']],
+    after: [['arbiter', 'Well done. Speaker Rime will tell the Clans that Aurelia did it, and then we’ll have our war. Do hand the coat back in.']],
   },
 };
 /** What you do about it before you go, on the one road: Perrin's never told who from, till the end. */
-export const DOOR = { over: 'UNDER PERRIN’S DOOR', title: 'Hollin. Tonight. Get everyone out.', text: 'You’ve done it in capitals, with the wrong hand, and you haven’t signed it. If Perrin knew it was you they’d come and ask you about it, loudly, in the square, and you’d never find out who’s behind that chair.', button: 'Slip it under the door' };
+export const DOOR = { over: 'UNDER PERRIN’S DOOR', title: 'Hollin. Tonight. Get everyone out.', text: 'You have to do the job, but you can make sure nobody gets hurt. You write in capitals with the wrong hand, so Perrin won’t know it’s from you. If Perrin found out, the secret would be out too, and you’d never learn who’s giving the orders.', button: 'Slip it under the door' };
 /** What came of it, for the pay slip and the notebook. */
 export const CAUSED: Record<Path, Clue> = {
-  overthrow: { title: 'Hollin', text: 'Concord mages in Aurelian coats came to burn a Frostmark village. You drove them off, but Speaker Rime had her letter written before they set out. The clans march anyway.' },
-  uphold: { title: 'Hollin', text: 'You put on an Aurelian coat and burned a Frostmark village. Everyone got out, because Perrin had found a note under their door. They looked straight at you, and never saw who it was. By breakfast, the clans had sworn to make Aurelia pay.' },
+  overthrow: { title: 'Hollin, saved', text: 'Concord mages dressed as Aurelian soldiers came to burn a Frostmark village, and you drove them off. Speaker Rime told the Clans that Aurelia did it anyway, so they’re still marching to war.' },
+  uphold: { title: 'Hollin, burned', text: 'You burned a Frostmark village for the Concord, dressed as an Aurelian soldier. Nobody died, because your note told Perrin to get everyone out. Perrin saw you there, but didn’t know it was you. Now the Clans blame Aurelia, and they’re marching to war.' },
 };
+
+/** The story up to now, in a few plain sentences, for whoever's lost the thread of it. */
+export function storySoFar(hero: Hero): string[] {
+  const s = storyOf(hero);
+  const up = s.choice === 'uphold';
+  if (hero.licensed === false) return ['Nations at war hire mages to fight for them. To get hired, you need a license from the Concord, the people in charge of all the mages.'];
+  if (!s.revealed) {
+    const n = s.clues.length;
+    if (!n) return ['You’ve got your mage’s license, and so has Perrin, who took the exam with you. The Concord hires you out to the nations, and keeps a share of what they pay.', 'When Perrin was nine, a war burned down their village. They want to know who started it, and nobody will say.'];
+    return [
+      'You and Perrin keep getting hired for the same wars, and strange things keep turning up. They all seem to lead back to the Concord.',
+      ...s.clues.slice(-2).map((id) => RISING[id].clue.text),
+      ...(n === CLUES.length ? ['It looks like the Concord is starting these wars. You need proof, and you need to know who’s giving the orders.'] : []),
+    ];
+  }
+  const known = 'The Concord starts the wars on purpose. It forges letters to each nation’s army, and burns villages and blames them on somebody else. It believes that if the nations ever stop fighting each other, they’ll go back to hunting mages.';
+  if (!s.choice) return [known, 'It burned down Perrin’s village, Eskerfell, and it tried to have you both killed for finding out. Nobody knows who’s really in charge.'];
+  const side = up
+    ? 'You’re still working for the Concord, because its secret leader only meets people who do good work, and you want to find out who it is. You haven’t told Perrin, who thinks you’ve taken the Concord’s side.'
+    : 'You’ve decided to bring the Concord down. Perrin’s scared that nobody would protect mages without it, and is trying to stop you.';
+  if (!s.caused) return [known, side, up ? 'The Concord’s next war is Aurelia against the Frostmark Clans. To start it, they want you to burn a village called Hollin.' : 'The Concord’s next war is Aurelia against the Frostmark Clans. To start it, they’re going to burn a village called Hollin tonight.'];
+  if (!s.settled) return [side, CAUSED[s.choice].text];
+  if (!s.founder) return [side, CHOICE[s.choice].settled.text];
+  const king = 'Venn found out that the King of Aurelia knows what the Concord’s been doing. He has the same handwriting as Emeric Lorne, the mage who founded Magacia three hundred years ago, and nobody can explain how.';
+  if (!s.rime) return [CHOICE[s.choice].settled.text, king];
+  if (!s.summoned) return [king, HEIR[s.choice].note.text, ...(s.helped ? [jobOf(s.choice, s.pick)!.done.text] : [])];
+  const who = 'Emeric Lorne founded Magacia three hundred years ago. He’s also the King of Aurelia, and he’s the one who’s been giving the Concord its orders. Every mage’s license takes a little of their magic, and it’s kept him alive all this time.';
+  if (!s.ending) return [who, up ? 'He wants you to take his place, and he’s sent for you. This is what you’ve been working toward.' : 'You had the licenses canceled, so now he’s dying. He’s coming to Magacia to take everybody’s magic back.'];
+  return [who, ENDING[s.ending].told.text];
+}
 
 /** What to do next in the story, for the corner of the screen and the notebook. */
 export function storyGoal(hero: Hero): { title: string; goal: string; contract?: string } | null {
@@ -571,20 +602,20 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   if (hero.licensed === false) return { title: 'The License', goal: 'Sit the License Exam, with Venn at the Guild Board.' };
   if (!s.revealed) {
     const left = CLUES.filter((id) => !s.clues.includes(id)).length;
-    if (left) return { title: 'Something Doesn’t Add Up', goal: `Win contracts with Perrin on them, and find out what’s going on: ${CLUES.length - left} of ${CLUES.length}.` };
+    if (left) return { title: 'Something Doesn’t Add Up', goal: `Win contracts that Perrin’s on, and collect the clues: ${CLUES.length - left} of ${CLUES.length}.` };
     return { title: 'Drakmoor Gate', goal: 'Meet Perrin at the Siege of Drakmoor Gate.', contract: GATE };
   }
   if (!s.choice) return { title: 'The Choice', goal: 'Perrin’s waiting by the fountain for your answer.' };
-  if (!s.heard) return { title: 'The Choice', goal: 'See Venn, at the Guild Board.' };
-  if (!s.caused) return { title: 'The Cause', goal: s.choice === 'overthrow' ? 'Get to Hollin before the Concord burns it.' : 'Put on the coat, and see to Hollin.', contract: CAUSE[s.choice] };
-  if (s.settled && !s.founder) return { title: 'One Letter Left Over', goal: 'See Venn, at the Guild Board.' };
-  if (!s.settled) return { title: 'The Sundering', goal: s.choice === 'overthrow' ? 'Show both armies the letters, and stop the war.' : 'Get the war back on. Perrin will be there.', contract: SUNDERING };
+  if (!s.heard) return { title: 'The Choice', goal: 'See Venn at the Guild Board, and find out how to begin.' };
+  if (!s.caused) return { title: 'The Cause', goal: s.choice === 'overthrow' ? 'Go to Hollin tonight, and stop the Concord from burning it down.' : 'Burn down Hollin in the Aurelian coat, after warning Perrin.', contract: CAUSE[s.choice] };
+  if (s.settled && !s.founder) return { title: 'The Letter Venn Didn’t Write', goal: 'Venn’s found something strange. Go to the Guild Board.' };
+  if (!s.settled) return { title: 'The Sundering', goal: s.choice === 'overthrow' ? 'Show both armies the forged letters, and stop the war.' : 'Beat Perrin, and get the war going again.', contract: SUNDERING };
   if (s.ending) return null;
   const up = s.choice === 'uphold';
-  if (heirWaiting(hero)) return { title: up ? 'One of Two' : 'One Bag Between Them', goal: up ? 'Selwyn’s waiting for you, at the Guild Board.' : 'See Venn, at the Guild Board.' };
-  if (following(hero)) return { title: 'After Speaker Rime', goal: 'Follow her into the hills, and find out where she’s going.', contract: LANTERN_ID };
-  if (!s.pick) return { title: up ? 'A Chair That Wobbles' : 'Three Real Letters', goal: 'See Venn, at the Guild Board.' };
-  if (!s.helped) return { title: up ? 'The Next War' : 'Work That Isn’t War', goal: up ? `See it done: ${jobOf(s.choice, s.pick)!.label}.` : `${jobOf(s.choice, s.pick)!.label}.`, contract: s.pick };
-  if (!s.summoned) return { title: 'One More Letter', goal: 'See Venn, at the Guild Board.' };
-  return { title: 'Emeric Lorne', goal: up ? 'Meet the King of Aurelia at the old crypt.' : 'Meet the King of Aurelia in the square, at nightfall.', contract: KING[s.choice] };
+  if (heirWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: up ? 'Selwyn has new orders for you, at the Guild Board.' : 'Venn’s found a plan for the next war. Go to the Guild Board.' };
+  if (following(hero)) return { title: 'After Speaker Rime', goal: 'Follow her into the hills without being seen, and find out which villages she’s going to burn.', contract: LANTERN_ID };
+  if (!s.pick) return { title: up ? 'Choose a War' : 'Three Real Letters', goal: up ? 'Choose the next war, with Venn at the Guild Board.' : 'Venn has letters for you from three nations. Go to the Guild Board.' };
+  if (!s.helped) return { title: up ? 'The Next War' : 'Work That Isn’t War', goal: up ? `Fight in the war you chose: ${jobOf(s.choice, s.pick)!.label}.` : `${jobOf(s.choice, s.pick)!.label}.`, contract: s.pick };
+  if (!s.summoned) return { title: 'A Letter from the King', goal: 'Venn has a letter for you. Go to the Guild Board.' };
+  return { title: 'Emeric Lorne', goal: up ? 'Meet Emeric, the King of Aurelia, at the old crypt.' : 'Stop Emeric, the King of Aurelia, in Magacia’s square.', contract: KING[s.choice] };
 }

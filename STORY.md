@@ -13,9 +13,9 @@ For about 300 years, since Magacia was founded, the Concord has started the wars
 The motive: mages were once hunted. The founders kept the nations at each other's throats so they would never unite against magic. It began as survival and became a business.
 
 How it's done (an army doesn't take orders from a guild that rents out mages, so nobody asks it to):
-- **The advisers.** Long ago the Concord sent four of its own to the four courts, and they've worked their way up since: **Chancellor Vale** (Aurelia), **Quartermaster Krane** (Drakmoor), **Factor Loom** (the Verdane League) and **Speaker Rime** (Frostmark). Everyone trusts them, and nobody at home knows who they write to. The Concord's file on them is headed "Long postings".
+- **The advisers.** Long ago the Concord sent four of its own to the four courts, and they've worked their way up since: **Chancellor Vale** (Aurelia), **Counselor Krane** (Drakmoor), **Treasurer Loom** (the Verdane League) and **Speaker Rime** (Frostmark). Everyone trusts them, and nobody at home knows who they write to. The Concord's file on them is headed "Our secret agents".
 - **The forged letters.** Venn writes each side a letter from its own king or chiefs, or one it seems to have caught from the enemy. The adviser is the one who says it's genuine, and what ought to be done about it.
-- **The cause.** Where a war needs a reason, the Concord makes one: a village burned in somebody else's coats. **Eskerfell**, Perrin's village in Frostmark, was one of these. Perrin finds that out in act 3, from the words "as at Eskerfell".
+- **The cause.** Where a war needs a reason, the Concord makes one: a village burned in somebody else's coats. **Eskerfell**, Perrin's village in Frostmark, was one of these. Perrin finds that out in act 3, from the contract for the Sundering, which says the same was done there.
 
 Clues from the first day:
 - Every payout shows a Concord tithe, and `hero.tithed` keeps the total for the reveal.
@@ -23,7 +23,7 @@ Clues from the first day:
 - You are always hired by the outnumbered side.
 
 ## The two letters
-Both armies have the same letter at the Sundering but for who's blamed, and both end "meet them at the Sundering, and don't hear any messengers". The proof is the contract from the courier's bag: it names the cause ("a Frostmark village, by night, in Aurelian coats") and the losses (four hundred) before Hollin burned.
+Both armies have the same letter at the Sundering but for who's blamed, and both end "March to the Sundering, and don't listen to any messengers". The proof is the contract from the courier's bag: it names the cause ("a Frostmark village, by night, in Aurelian coats") and the losses (four hundred) before Hollin burned.
 
 ## The rival: Perrin Rook (they/them)
 A spear fighter in a worn dark coat, with storm magic: precise in a fight, and warm, awkward and a bit too talkative out of one. War (they thought) burned their village, Eskerfell, when they were nine and Magacia took them in, so they carry a reason for each side of the choice from the start.
@@ -81,7 +81,14 @@ Rook always takes the opposite path to yours:
    - After peace, the old fronts on the board are war games with blunted swords.
 
 ## How people talk
-The first draft was all clipped one-liners and sounded written by a machine. Write what a person would say out loud: whole sentences, contractions, small complaints, something on their mind other than the plot. No aphorisms, no "X. Y. Z." lists, no cryptic hints for their own sake.
+It has to be easy to follow on a phone, in the middle of a fight, by somebody who hasn't played for a week. In this order:
+1. **Say it plainly.** A clue says what was found, and then what it means ("Look at the date. The dead hadn't woken up yet." "So whoever wrote it knew, and sent them to die."). Never leave the player to work out the point.
+2. **Say who.** A name comes with what they do until everybody knows them: "Ilse Krane, the King of Drakmoor's closest adviser". Not "they", "somebody" or "the other one" if it can be a name.
+3. **Keep jokes out of the lines that carry the plot.** One before or after is fine.
+4. Short, whole sentences with contractions, the way a person talks out loud. Everyday American words. No sayings, no hints for their own sake, no understatement that hides what happened, no em dashes, no lists of clipped fragments.
+
+The notebook starts with "The story so far" (`storySoFar` in `src/engine/story.ts`): change it whenever the plot changes.
+
 - **Venn**: harried, kindly, always behind schedule and thinking about lunch. The kindness is real, which is why it matters when they change the subject.
 - **Perrin**: friendly, nervous, chatty, honest to a fault. Notices things and can't leave them alone. Gets quieter when it's about home.
 

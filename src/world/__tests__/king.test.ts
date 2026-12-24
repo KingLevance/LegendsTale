@@ -151,7 +151,7 @@ describe('Emeric Lorne', () => {
     let result: ContractResult | null = null;
     let n = 0;
     let asked = 0;
-    const r = play(KING[path], hero, 5, rivalFor(hero, KING[path], 5), (sim, t, events) => {
+    const r = play(KING[path], hero, 8, rivalFor(hero, KING[path], 8), (sim, t, events) => {
       const k = sim.battle!.king!;
       const v = sim.battle!.rival!;
       at[`${k.stage}${k.phase}`] ??= Math.round(t);
