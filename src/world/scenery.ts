@@ -358,7 +358,7 @@ const MADE: Record<string, () => THREE.BufferGeometry> = {
   // A king's tomb, of cut stone, with its lid pushed half off, and nobody in it.
   tombopen: once('tombopen', () => {
     const block = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, low = 1) => shade(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), c, low);
-    const lid = [block(1.28, 0.14, 2.5, 0, 0, 0, '#b4aea2'), block(0.86, 0.1, 2.06, 0, 0.14, 0, '#a29c90'), block(0.1, 0.05, 1.3, 0, 0.24, 0, '#d9a83a'), block(0.5, 0.05, 0.1, 0, 0.24, -0.32, '#d9a83a')];
+    const lid = [block(1.28, 0.14, 2.5, 0, 0, 0, '#b4aea2'), block(0.86, 0.1, 2.06, 0, 0.14, 0, '#a29c90'), ...[0.42, 0.24].map((r, i) => shade(new THREE.CylinderGeometry(r, r, 0.05 + i * 0.03, 20).translate(0, 0.26, -0.5), i ? '#a29c90' : '#d9a83a')), block(0.5, 0.05, 0.08, 0, 0.24, 0.35, '#d9a83a'), block(0.36, 0.05, 0.08, 0, 0.24, 0.55, '#d9a83a')];
     return mergeGeometries([
       block(1.5, 0.16, 2.7, 0, 0, 0, '#7d786f'),
       ...[-1, 1].flatMap((k) => [block(0.17, 0.66, 2.36, 0.5 * k, 0.16, 0, '#a5a098', 0.7), block(0.83, 0.66, 0.17, 0, 0.16, 1.095 * k, '#a5a098', 0.7), block(0.05, 0.1, 2.2, 0.6 * k, 0.5, 0, '#d9a83a')]),

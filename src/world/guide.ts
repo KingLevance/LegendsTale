@@ -70,7 +70,7 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
   if (b.siege?.stage === 'run') return to(b.siege.camp, 8, 'Take the bag back to camp');
   if (b.siege?.stage === 'meet' && b.siege.captain) return to(b.siege.captain, 4, 'Show the League’s captain');
   if (b.siege?.stage === 'cross' && b.siege.marshal) return to(b.siege.marshal, 4, 'Show Drakmoor’s marshal');
-  if (b.siege?.day === 2 && !b.siege.turned) return null;
+  if (b.siege && (b.siege.stage === 'reading' || b.siege.stage === 'home' || (b.siege.day === 2 && !b.siege.turned))) return null;
   const torch = b.cause && nearest(b.cause.torches.map((q) => q.u).filter((u) => u.state !== 'dead'));
   if (torch) return to(torch, 10, 'Stop the torches');
   const turned = !!b.siege?.turned || !!b.sunder && b.sunder.stage !== 'posts';

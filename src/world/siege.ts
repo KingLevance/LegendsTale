@@ -182,7 +182,7 @@ export function stepSiege(s: Siege, r: Rival, sim: Sim, dt: number, kit: SiegeKi
     const far = Math.hypot(dx, dz);
     if (!here) return null;
     hint(r, `Take the bag back to your camp · ${Math.round(far / 5) * 5} m`, 0.5);
-    if (!s.told.second && far < CUT_OFF && s.t > 3) {
+    if (!s.told.second && far > HOME && far < CUT_OFF && s.t > 3) {
       s.told.second = true;
       // (In the way, but with room to go round them.)
       kit.guards(s.camp.x + (dx / far) * Math.max(HOME + 6, far - 13), s.camp.z + (dz / far) * Math.max(HOME + 6, far - 13), 6);

@@ -5,7 +5,9 @@ import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
 import { AFTER_GATE, CLUES, comparing, gateReady, nightNow, plazaTalk, rivalFor, SALLOW, sallowScroll, sallowWaiting, SIEGE, vennSays } from '../../engine/story';
 import { BELL, HAND, RUN, searchPapers, TRUCE } from '../../engine/records';
 import type { Hero } from '../../engine/types';
-import { makeHubSim, dig, step } from '../sim';
+import { makeHubSim, dig, step, type Sim } from '../sim';
+import { makeSiege, stepSiege, type SiegeKit } from '../siege';
+import type { Rival } from '../rival';
 import { makeInput } from '../input';
 import { SEAL_TIME } from '../arbiter';
 import { GEAR, play } from './botPlay';
@@ -54,6 +56,18 @@ describe('the siege of Drakmoor Gate', () => {
     for (const line of [...words(SIEGE.courier), ...words(RUN.first), ...words(RUN.home)]) expect(said).toContain(line);
     expect(said).not.toContain(words(SIEGE.arrive)[0]);
     expect(['S', 'A', 'B', 'C']).toContain(r.grade);
+  });
+
+  it('is home at once if you’re stood right on the spot in your camp (however you got there)', () => {
+    const s = Object.assign(makeSiege(1, { x: 5, z: 5 }), { stage: 'run', t: 10 });
+    const sent: number[] = [];
+    let gone = 0;
+    const kit = { guards: (x: number, z: number) => void sent.push(x, z), dismiss: () => void gone++ } as unknown as SiegeKit;
+    const sim = { player: { x: 5, z: 5, down: 0, travel: null }, battle: {} } as unknown as Sim;
+    stepSiege(s, { queue: [], line: null, hintLeft: 0 } as unknown as Rival, sim, 0.03, kit);
+    expect(s.stage).toBe('home');
+    expect(gone).toBe(1);
+    expect(sent).toEqual([]);
   });
 
   it('plays through the second: both captains, the bell, both armies, the Arbiter and her seals, and out', () => {

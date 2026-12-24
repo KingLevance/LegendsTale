@@ -103,6 +103,7 @@ export function stepSearch(s: Search, r: Rival, sim: Sim, dt: number, kit: Night
     if (door && s.search > LOOKING) {
       door.is = 'gone';
       s.page = `search${s.found}`;
+      r.hintLeft = 0;
       s.search = 0;
       s.safe = { x: door.x, z: door.z };
       kit.sound('page', p.x, p.z);
