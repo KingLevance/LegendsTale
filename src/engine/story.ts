@@ -205,7 +205,7 @@ export const rookInTown = (hero: Hero) => {
   return !s.choice || free(s.ending);
 };
 
-export type Voice = 'you' | 'rook' | 'arbiter' | 'captain' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'rime' | 'king' | 'emeric' | 'husk' | 'friend' | 'child' | 'nan' | 'sallow' | 'jory';
+export type Voice = 'you' | 'rook' | 'arbiter' | 'captain' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'krane' | 'rime' | 'king' | 'emeric' | 'husk' | 'friend' | 'child' | 'nan' | 'sallow' | 'jory';
 export type Said = string | [Voice, string];
 export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | 'arrive' | 'seal' | 'safe' | 'long' | 'seal2' | 'nobody' | 'yield' | 'end', Said[]> = {
   hello: ['You made it! I asked to fight on your side, and for once they just said yes. That’s a little strange.', 'Watch for a courier, somebody carrying letters. We need to see those orders.'],
@@ -344,10 +344,13 @@ export const choosing = (hero: Hero) => !!storyOf(hero).revealed && !storyOf(her
 /** Venn has something for you, the first time you're at the board after that. */
 export const vennWaiting = (hero: Hero) => {
   const s = storyOf(hero);
-  return !!s.choice && ((!s.heard && !(s.choice === 'uphold' && s.invited)) || (!!s.settled && !s.founder) || heirWaiting(hero) || picking(hero) || (!!s.helped && !s.summoned));
+  return !!s.choice && ((!s.heard && !(s.choice === 'uphold' && s.invited)) || (!!s.settled && !s.founder) || (s.choice !== 'uphold' && (heirWaiting(hero) || picking(hero))) || (!!s.helped && !s.summoned));
 };
 /** You've been asked up to the Concord's tower, and haven't been yet (see tower.ts). */
 export const climbing = (hero: Hero) => storyOf(hero).choice === 'uphold' && !!storyOf(hero).invited && !storyOf(hero).heard;
+/** ...or it's the Concord's own business, and that's only ever talked about up there: the first order, the one about who's
+    next in the chair, and which war it's to be. */
+export const towerWaiting = (hero: Hero) => storyOf(hero).choice === 'uphold' && !storyOf(hero).ending && (climbing(hero) || heirWaiting(hero) || picking(hero));
 /** They'll let you in at the door. */
 export const towerOpen = (hero: Hero) => {
   const s = storyOf(hero);
@@ -434,7 +437,7 @@ export const CHOICE: Record<Path, Choice> = {
     ],
     given: { title: 'An invitation', text: 'Please come to the Concord’s tower, under the castle, behind the Guild Board. Come alone, and don’t tell anybody. Signed, Arbiter Selwyn.' },
     venn2: [
-      'A letter came for you. It’s from the King of Aurelia. He says you did good work, and he’ll be sending for you soon.',
+      'Come close, and keep your voice down. A letter came for you. It’s from the King of Aurelia. He says you did good work, and he’ll be sending for you soon.',
       'But I’m the one who forges the King’s letters, and I didn’t write this. He wrote it himself.',
       'And it’s the same handwriting as the orders on the empty chair! The King of Aurelia is the one giving the orders!',
       'Here’s the strangest part. It also matches the charter that founded this city, and that’s three hundred years old. How can it be the same person?',
@@ -622,9 +625,9 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   if (!s.settled) return { title: 'The Sundering', goal: s.choice === 'overthrow' ? 'Show both armies the forged letters, and stop the war.' : 'Beat Perrin, and get the war going again.', contract: SUNDERING };
   if (s.ending) return null;
   const up = s.choice === 'uphold';
-  if (heirWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: up ? 'Selwyn has new orders for you, at the Guild Board.' : 'Venn’s found a plan for the next war. Go to the Guild Board.' };
+  if (heirWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: up ? 'Selwyn has a new order for you, up in the Concord’s tower.' : 'Venn’s found a plan for the next war. Go to the Guild Board.' };
   if (following(hero)) return { title: 'After Speaker Rime', goal: 'Follow her into the hills without being seen, and find out which villages she’s going to burn.', contract: LANTERN_ID };
-  if (!s.pick) return { title: up ? 'Choose a War' : 'Three Real Letters', goal: up ? 'Choose the next war, with Venn at the Guild Board.' : 'Venn has letters for you from three nations. Go to the Guild Board.' };
+  if (!s.pick) return { title: up ? 'Choose a War' : 'Three Real Letters', goal: up ? 'Choose the next war, up in the Concord’s tower.' : 'Venn has letters for you from three nations. Go to the Guild Board.' };
   if (!s.helped) return { title: up ? 'The Next War' : 'Work That Isn’t War', goal: up ? `Fight in the war you chose: ${jobOf(s.choice, s.pick)!.label}.` : `${jobOf(s.choice, s.pick)!.label}.`, contract: s.pick };
   if (!s.summoned) return { title: 'A Letter from the King', goal: 'Venn has a letter for you. Go to the Guild Board.' };
   return { title: 'Emeric Lorne', goal: up ? 'Meet Emeric, the King of Aurelia, at the old crypt.' : 'Stop Emeric, the King of Aurelia, in Magacia’s square.', contract: KING[s.choice] };

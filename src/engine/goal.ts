@@ -3,7 +3,7 @@
 import { CONTRACT_BY_ID, ELEMENT_COLOR } from './content';
 import { lessonGoal } from './forms';
 import { nextStep, underWay, type Who } from './quests';
-import { choosing, climbing, storyGoal, storyOf } from './story';
+import { choosing, storyGoal, storyOf, towerWaiting } from './story';
 import type { Hero } from './types';
 
 export interface Goal {
@@ -25,7 +25,7 @@ export function trackedGoal(hero: Hero): Goal | null {
   const main = storyGoal(hero);
   const q = underWay(hero)[0];
   // (The story, once it's got going, unless you've said you'd rather follow something else.)
-  if (main && (!q || !(hero.aside ?? !storyOf(hero).revealed))) return { title: main.title, goal: main.goal, color: STORY, who: choosing(hero) ? 'rook' : climbing(hero) ? 'arbiter' : 'venn', board: main.contract && CONTRACT_BY_ID[main.contract].name };
+  if (main && (!q || !(hero.aside ?? !storyOf(hero).revealed))) return { title: main.title, goal: main.goal, color: STORY, who: choosing(hero) ? 'rook' : towerWaiting(hero) ? 'arbiter' : 'venn', board: main.contract && CONTRACT_BY_ID[main.contract].name };
   if (!q) return null;
   const step = nextStep(hero, q.id)!;
   return { title: q.name, side: true, goal: step.goal, color: ELEMENT_COLOR[q.id], who: step.kind === 'talk' ? step.who : 'venn', board: step.kind === 'talk' ? undefined : CONTRACT_BY_ID[step.contract].name };

@@ -32,20 +32,27 @@ export const TOWER: TowerLine[] = [
 /** What she hands you. */
 export const PERMISSION: Clue = { title: 'Permission from the Arbiter', text: 'This says you’re allowed to act for the Concord at Hollin and at the Sundering. Selwyn signed it. The order from the chair has no name on it at all.' };
 
+/** Act five: which war's next. The four of them are at the table, and one of them would sooner you couldn't decide. */
+export const WAR: TowerLine[] = [
+  { who: 'arbiter', view: 'room', text: 'Come in. We have to decide on the next war, and this time it’s up to you.' },
+  { who: 'krane', view: 'krane', text: 'There are three to choose from. We know where and when each one will happen, and we’ve written all of it down.' },
+  { who: 'rime', view: 'rime', text: 'There’s always the other plan, dear, if you can’t make up your mind. Four villages, and nobody knows which ones.' },
+  { who: 'arbiter', view: 'chair', text: 'If you don’t choose, we’ll use that plan. Then whoever wrote it takes over, and gets that chair.' },
+  { who: 'you', view: 'you', text: '(Nobody can warn those four villages. But if I choose one of the other wars, I’ll know where it is, and I can warn people.)' },
+];
+
 /** Selwyn, if you go back up. */
 export function selwynSays(hero: Hero): string {
   const s = storyOf(hero);
   if (!s.caused) return 'It’s tonight. Go to Hollin, keep your hood up, and come straight back.';
   if (!s.settled) return 'Perrin has stopped the war by reading those letters out loud. Go to the Sundering, and get it started again.';
   if (!s.founder) return 'You did good work at the Sundering. I wrote it all down and left it on the chair, and this morning it was gone.';
-  if (heirWaiting(hero)) return 'There’s a new order, and it’s about you. Meet me at the Guild Board, and I’ll explain.';
-  if (following(hero)) return 'Speaker Rime isn’t here. She goes up into the hills once a month, and she never says why.';
-  if (!s.pick) return 'We’re all waiting to hear which war you choose. Tell Venn, at the Guild Board.';
+  if (following(hero)) return 'Speaker Rime isn’t back yet. She goes up into the hills once a month, and she never says why.';
   if (!s.helped) return 'You’ve chosen your war. Now go and fight in it.';
   if (!s.summoned) return 'There’s nothing on the chair for me today. But I think Venn’s got a letter for you.';
   return 'So you’ve been sent for. I’ve taken orders from that chair for years, and nobody’s ever sent for me.';
 }
-/** Whose chairs round the table are taken. */
+/** Whose chairs round the table are taken. (Nobody's, when it's about one of them.) */
 export const ADVISERS = ['vale', 'krane', 'loom', 'rime'] as const;
-export const seated = (hero: Hero): string[] => ADVISERS.filter((a) => a !== 'rime' || !following(hero));
+export const seated = (hero: Hero): string[] => heirWaiting(hero) ? [] : ADVISERS.filter((a) => a !== 'rime' || !following(hero));
 

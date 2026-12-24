@@ -12,8 +12,8 @@ import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { bimSays, lessonFor } from '../engine/forms';
 import { stepsDone, underWay, wordWith } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
-import { type Adviser, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
-import { PERMISSION, selwynSays, TOWER, type TowerLine } from '../engine/tower';
+import { type Adviser, AFTER_HER, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
+import { PERMISSION, selwynSays, TOWER, type TowerLine, WAR } from '../engine/tower';
 import { playSfx } from '../audio/sound';
 import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, DOOR, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
@@ -551,9 +551,6 @@ function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Acti
   // (Before there's any picking to be done, on the other road: what's to be done about the licenses.)
   const [stamp, setStamp] = useState(() => picking(hero) && storyOf(hero).choice === 'overthrow');
   const lines = stamp ? STAMP.lines : said;
-  // (And about the war you've picked.)
-  const [left, setLeft] = useState(false);
-  const { choice, pick } = storyOf(hero);
   if (stamp && i >= lines.length)
     return (
       <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
@@ -573,43 +570,7 @@ function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Acti
         </View>
       </View>
     );
-  if (i >= lines.length && !given) {
-    const job = jobOf(choice, pick);
-    if (job?.note && !left)
-      return (
-        <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
-          <View style={[styles.slip, styles.license]}>
-            <Text style={styles.licenseOver}>{UNDER.over}</Text>
-            <Text style={[styles.licenseTitle, styles.paperTitle]}>{job.note}</Text>
-            <View style={styles.licenseRule} />
-            <Text style={styles.licenseBody}>{UNDER.text}</Text>
-            <Btn label={UNDER.button} kind="primary" onPress={() => setLeft(true)} />
-          </View>
-        </View>
-      );
-    return (
-      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
-        <View style={[styles.slip, { maxWidth: 600, gap: 7 }]}>
-          <Text style={styles.title}>{job ? job.label : PICKING[choice!].ask}</Text>
-          {job ? (
-            <>
-              <Text style={[styles.choiceMeans, { textAlign: 'center' }]}>
-                {PICKING[choice!].note} {CONTRACT_BY_ID[job.id].name} is at the top of the board.
-              </Text>
-              <Btn label="To the board" kind="primary" onPress={onClose} />
-            </>
-          ) : (
-            JOBS[choice!].map((j) => (
-              <Pressable key={j.id} onPress={() => dispatch({ type: 'pick', id: j.id })} style={[styles.choice, { paddingVertical: 8 }]} accessibilityRole="button" accessibilityLabel={`${j.label}. ${j.means}`}>
-                <Text style={styles.choiceName}>{j.label}</Text>
-                <Text style={styles.choiceMeans}>{j.means}</Text>
-              </Pressable>
-            ))
-          )}
-        </View>
-      </View>
-    );
-  }
+  if (i >= lines.length && !given) return <PickPanel hero={hero} dispatch={dispatch} button="To the board" onDone={onClose} />;
   if (i >= lines.length)
     return (
       <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
@@ -640,6 +601,47 @@ function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Acti
   );
 }
 
+/** Which of the three: and, on the one road, what you do about it before you go. */
+function PickPanel({ hero, dispatch, button, onDone }: { hero: Hero; dispatch: (a: Action) => void; button: string; onDone: () => void }) {
+  const [left, setLeft] = useState(false);
+  const { choice, pick } = storyOf(hero);
+  const job = jobOf(choice, pick);
+  if (job?.note && !left)
+    return (
+      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
+        <View style={[styles.slip, styles.license]}>
+          <Text style={styles.licenseOver}>{UNDER.over}</Text>
+          <Text style={[styles.licenseTitle, styles.paperTitle]}>{job.note}</Text>
+          <View style={styles.licenseRule} />
+          <Text style={styles.licenseBody}>{UNDER.text}</Text>
+          <Btn label={UNDER.button} kind="primary" onPress={() => setLeft(true)} />
+        </View>
+      </View>
+    );
+  return (
+    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
+      <View style={[styles.slip, { maxWidth: 600, gap: 7 }]}>
+        <Text style={styles.title}>{job ? job.label : PICKING[choice!].ask}</Text>
+        {job ? (
+          <>
+            <Text style={[styles.choiceMeans, { textAlign: 'center' }]}>
+              {PICKING[choice!].note} {CONTRACT_BY_ID[job.id].name} is at the top of the Guild Board.
+            </Text>
+            <Btn label={button} kind="primary" onPress={onDone} />
+          </>
+        ) : (
+          JOBS[choice!].map((j) => (
+            <Pressable key={j.id} onPress={() => dispatch({ type: 'pick', id: j.id })} style={[styles.choice, { paddingVertical: 8 }]} accessibilityRole="button" accessibilityLabel={`${j.label}. ${j.means}`}>
+              <Text style={styles.choiceName}>{j.label}</Text>
+              <Text style={styles.choiceMeans}>{j.means}</Text>
+            </Pressable>
+          ))
+        )}
+      </View>
+    </View>
+  );
+}
+
 /** A paper you've been handed, or are leaving for somebody. */
 function Paper({ over, title, text, button, onDone }: { over: string; title: string; text: string; button: string; onDone: () => void }) {
   return (
@@ -657,8 +659,8 @@ function Paper({ over, title, text, button, onDone }: { over: string; title: str
 
 /** Up in the Concord's tower: the order, as it comes, and what you do about it before you go; or a word from Selwyn. */
 export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onView: (c: { n: number; who: string; view: TowerLine['view']; order?: 'chair' | 'hand' } | null) => void; dispatch: (a: Action) => void; onDone: () => void }) {
-  const [asked] = useState(() => climbing(hero));
-  const [lines] = useState<TowerLine[]>(() => (asked ? TOWER : [{ who: 'arbiter', view: 'selwyn', text: selwynSays(hero) }]));
+  const [asked] = useState(() => (climbing(hero) ? 'order' : heirWaiting(hero) ? 'heir' : picking(hero) ? 'war' : null));
+  const [lines] = useState<TowerLine[]>(() => (asked === 'order' ? TOWER : asked === 'war' ? WAR : asked ? HEIR.uphold.before.map(([, text]) => ({ who: 'arbiter', view: 'selwyn', order: 'hand', text })) : [{ who: 'arbiter', view: 'selwyn', text: selwynSays(hero) }]));
   const [i, setI] = useState(0);
   const line: TowerLine | undefined = lines[i];
   // (The room's shown whoever's talking, and carries on while they do.)
@@ -669,6 +671,18 @@ export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onV
     if (at.view === 'order') playSfx('appear');
   }, [i, lines]);
   useEffect(() => () => view(null), []);
+  if (asked === 'heir')
+    return (
+      <HeirPanel
+        path="uphold"
+        onSay={(n, who) => onView({ n, who, view: who === 'you' ? 'you' : 'selwyn', order: 'hand' })}
+        onDone={() => {
+          dispatch({ type: 'heir' });
+          onDone();
+        }}
+      />
+    );
+  if (!line && asked === 'war') return <PickPanel hero={hero} dispatch={dispatch} button="Go" onDone={onDone} />;
   if (!line && i === lines.length) return <Paper over="FROM ARBITER SELWYN" {...PERMISSION} button="Take it" onDone={() => setI(i + 1)} />;
   if (!line)
     return (
@@ -692,11 +706,17 @@ export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onV
 }
 
 /** The other one who's up for the King's place: a plan, whose it must be, and having it out with her. */
-function HeirPanel({ path, onDone }: { path: Path; onDone: () => void }) {
+function HeirPanel({ path, onSay, onDone }: { path: Path; onSay?: (n: number, who: string) => void; onDone: () => void }) {
   const { before, sign, face, follow = face } = HEIR[path];
-  const [stage, setStage] = useState<'before' | 'plan' | 'who' | 'face'>('before');
+  const [stage, setStage] = useState<'before' | 'plan' | 'who' | 'face' | 'after'>('before');
   const [i, setI] = useState(0);
   const [wrong, setWrong] = useState<Adviser[]>([]);
+  // (Up in the tower, whoever's talking has the picture.)
+  const say = useEffectEvent((n: number, who: string) => onSay?.(n, who));
+  useEffect(() => {
+    if (stage === 'before' || stage === 'face') say(i + (stage === 'face' ? 50 : 0), (stage === 'before' ? HEIR[path].before : (HEIR[path].follow ?? HEIR[path].face))[i][0]);
+  }, [stage, i, path]);
+  if (stage === 'after') return <Paper {...AFTER_HER} onDone={onDone} />;
   if (stage === 'plan')
     return (
       <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
@@ -750,9 +770,9 @@ function HeirPanel({ path, onDone }: { path: Path; onDone: () => void }) {
   }
   const lines = stage === 'before' ? before : follow;
   const [who, text] = lines[i];
-  const next = () => (i < lines.length - 1 ? setI(i + 1) : stage === 'before' ? setStage('plan') : onDone());
+  const next = () => (i < lines.length - 1 ? setI(i + 1) : stage === 'before' ? setStage('plan') : path === 'uphold' ? setStage('after') : onDone());
   return (
-    <Pressable onPress={next} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`${SPEAKER[who].name}: ${text}`} {...{ dataSet: { panel: '1' } }}>
+    <Pressable onPress={next} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: onSay ? 'transparent' : 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`${SPEAKER[who].name}: ${text}`} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.talk}>
         <Text style={[styles.talkWho, { color: SPEAKER[who].color }]}>{SPEAKER[who].name}</Text>
         <Text style={styles.talkText}>{text}</Text>

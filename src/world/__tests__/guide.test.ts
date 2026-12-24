@@ -4,7 +4,7 @@ import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, newGame, rankOf, reduce } from '../../engine/game';
 import { trackedGoal } from '../../engine/goal';
 import { nextStep, QUEST_LIST, waiting } from '../../engine/quests';
-import { seated, TOWER } from '../../engine/tower';
+import { seated, TOWER, WAR } from '../../engine/tower';
 import type { Hero } from '../../engine/types';
 import { whoAt } from '../arena';
 import { wayOf } from '../guide';
@@ -53,7 +53,7 @@ describe('the arrow', () => {
     expect(makeHubSim(stats, false, 'tower').player.z).toBeLessThan(-38);
     // (One of the four's not at the table while she's up in the hills.)
     expect([seated(told).length, seated(hero({ story: { ...told.story!, founder: true, traced: true } }))]).toEqual([4, ['vale', 'krane', 'loom']]);
-    for (const line of TOWER) expect(line.text).not.toMatch(/['"—]/);
+    for (const line of [...TOWER, ...WAR]) expect(line.text).not.toMatch(/['"—]/);
     expect(at(hero({ licensed: false }), false)).toBe('contracts');
   });
   it('points at a banner that isn’t yours on a front, and at the nearest of them once they all are', () => {

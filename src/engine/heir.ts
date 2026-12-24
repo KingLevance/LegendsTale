@@ -31,11 +31,14 @@ export const SUSPECTS: { id: Adviser; name: string; means: string; no?: string }
   { id: 'loom', name: 'Treasurer Loom', means: 'He’s looked after the Verdane League’s money for nineteen years.', no: 'Loom lives in the League. Whoever wrote this knows the Frostmark children by name, so it isn’t him.' },
 ];
 
+/** (Uphold: what you decide to do about it, and don't tell Selwyn.) */
+export const AFTER_HER = { over: 'WHAT YOU DON’T TELL SELWYN', title: 'Follow her', text: 'Rime might be going to look at the four villages she picked. If you follow her lantern without being seen, you could find out which ones they are, and warn them in time.', button: 'Go after her' };
+
 export interface Heir {
   /** How you come to have it; what's at the bottom of it; and having it out with her. */
   before: Told[];
   sign: string;
-  /** (Uphold: she's not there to be asked. She's gone off up the road, and you go after her: see LANTERN.) */
+  /** (Uphold: she's not there to be asked. She's gone off up the road, and you go after her: see AFTER_HER and LANTERN.) */
   follow?: Told[];
   face: [Voice, string][];
   note: Clue;
@@ -62,7 +65,8 @@ export const HEIR: Record<Path, Heir> = {
   },
   uphold: {
     before: [
-      ['arbiter', 'There you are. There was a new order on the chair this morning. Whoever’s in charge wants somebody to take his place. I don’t know who he is. I’ve never met him.'],
+      ['arbiter', 'Shut the door, please. I’ve sent the four advisers out, so nobody can hear us.'],
+      ['arbiter', 'There was a new order on the chair this morning. Whoever’s in charge wants somebody to take his place. I don’t know who he is. I’ve never met him.'],
       ['arbiter', 'He’s picked two people from the Concord, and you’re one of them. Whoever plans the next war gets the job. I’m not allowed to tell you who the other person is.'],
       ['arbiter', 'This is their plan. I’ve covered up the name. You get to go first, but if you don’t choose a war, we’ll use this one.'],
       ['arbiter', 'I’d rather use yours, to be honest. If we burn four villages, people will be angry for a year, and then we’ll have to do it all again. One big war would keep two nations hating each other for a hundred years.'],
@@ -70,9 +74,8 @@ export const HEIR: Record<Path, Heir> = {
     sign: 'The name has been covered up',
     follow: [
       ['you', 'It’s Speaker Rime. Perrin told me that she names the children in the Clans, so she’d know all their names. And Hollin was burned the same way as Eskerfell.'],
-      ['venn', 'Sorry, I was listening. She just walked past! She had a lantern, and she said she had something to do up in the hills.'],
-      ['venn', 'Maybe she’s going to look at the four villages she picked. If you follow her, you’d find out which ones they are, and then we could warn them!'],
-      ['venn', 'Don’t let her see you, though. She’s always so nice, and she scares me to death.'],
+      ['arbiter', 'I’m not allowed to tell you if you’re right. But when I sent her out, she took a lantern and went off up into the hills by herself.'],
+      ['arbiter', 'She’s always so nice to everybody. I don’t know why she frightens me.'],
     ],
     face: [
       ['rime', 'Hello, dear. I thought I heard somebody. Come into the light, so I can see you.'],

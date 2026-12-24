@@ -25,6 +25,7 @@ export const SPEAKER: Record<Speaker, { name: string; color: string }> = {
   villager: { name: 'A villager', color: '#bfe6ff' },
   raider: { name: 'A raider', color: '#ffb3a0' },
   vale: { name: 'Chancellor Vale', color: '#ffd36a' },
+  krane: { name: 'Counselor Krane', color: '#ff9a8a' },
   rime: { name: 'Speaker Rime', color: '#9fdcff' },
   king: { name: 'Emeric Lorne', color: '#ffc46a' },
   emeric: { name: 'Emeric, at thirty-four', color: '#fff0c8' },

@@ -3,7 +3,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { contractLock, newGame, reduce } from '../../engine/game';
-import { CAUSE, CHOICE, climbing, CLUES, HOLLIN, POSTS, plazaTalk, RISING, rivalFor, type Path, type Said, SUNDER, SETTLED_GOLD, storyGoal, storyOf, towerOpen, vennHas, vennWaiting } from '../../engine/story';
+import { CAUSE, CHOICE, climbing, CLUES, HOLLIN, POSTS, plazaTalk, RISING, rivalFor, type Path, type Said, SUNDER, SETTLED_GOLD, storyGoal, storyOf, towerOpen, towerWaiting, vennHas, vennWaiting } from '../../engine/story';
 import { deserialize, serialize } from '../../engine/saveFormat';
 import { trackedGoal } from '../../engine/goal';
 import type { GameState, Hero } from '../../engine/types';
@@ -59,7 +59,7 @@ describe('the choice', () => {
     expect(vennHas(s.hero).lines).toBe(CHOICE[path].venn2);
     s = reduce(s, { type: 'heard' });
     expect(storyOf(s.hero)).toMatchObject({ choice: path, settled: true, founder: true });
-    expect(vennWaiting(s.hero)).toBe(true);
+    expect([vennWaiting(s.hero), towerWaiting(s.hero)]).toEqual([path === 'overthrow', path === 'uphold']);
     expect(storyGoal(s.hero)!.contract).toBeUndefined();
     // Going back for the other road changes nothing.
     expect(rivalFor(s.hero, 'sundering', 1)).toBeNull();

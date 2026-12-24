@@ -152,11 +152,8 @@ export const PICKING: Record<Path, { lines: string[]; ask: string; note: string 
     note: 'Venn will find somebody to help the other two.',
   },
   uphold: {
-    lines: [
-      'So you have a seat on the Concord now. That means you have to choose the next war.',
-      'I’m sorry you couldn’t find out which villages Rime’s going to burn. These three wars are horrible too, but we know where and when they’ll happen, so somebody could be warned.',
-      'If you don’t choose one, they’ll use Rime’s plan. Then she’ll be the one who takes over, and nothing will ever change.',
-    ],
+    // (It isn't Venn who asks: it's done up in the tower. See WAR in tower.ts.)
+    lines: [],
     ask: 'Which war is next?',
     note: 'The Concord drops the other two, and Speaker Rime’s plan with them.',
   },
@@ -173,7 +170,7 @@ export const SUMMONS: Record<Path, { lines: string[]; given: Clue }> = {
   },
   uphold: {
     lines: [
-      'It’s here. The King of Aurelia is sending for you. He wants you to meet him tonight, at the old crypt.',
+      'Come close, so nobody hears us. It’s here. The King of Aurelia is sending for you. He wants you to meet him tonight, at the old crypt.',
       'And Pell’s worked out where the missing magic goes. It’s the licenses! Each one takes a little of our magic every day, and it all goes to him.',
       'It’s my stamp that does it. They told me never to ask why it got warm, so I never did. I stamped yours. I’m so sorry.',
       'His real name’s Emeric Lorne. He’s the mage who founded this city, three hundred years ago. He’s been the last nine kings of Aurelia, and our magic is what’s kept him alive.',

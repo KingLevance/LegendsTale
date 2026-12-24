@@ -3,10 +3,12 @@
 import { describe, expect, it } from '@jest/globals';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, KING, KINGS_SPELL, KINGS_SWORD, LORNE, PICKING, SUMMONS } from '../../engine/after';
 import { MEMORIES } from '../../engine/mind';
+import { trackedGoal } from '../../engine/goal';
 import { HEIR, SUSPECTS } from '../../engine/heir';
+import { seated } from '../../engine/tower';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
-import { CLUES, following, heirWaiting, LANTERN_ID, otherPath, type Path, picking, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, vennHas, vennSays, vennWaiting } from '../../engine/story';
+import { CLUES, following, heirWaiting, LANTERN_ID, otherPath, type Path, picking, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, towerWaiting, vennHas, vennSays, vennWaiting } from '../../engine/story';
 import { deserialize, serialize } from '../../engine/saveFormat';
 import type { ContractResult, GameState, Hero } from '../../engine/types';
 import { BLOOD, BLOODS, rollBlood } from '../blood';
@@ -34,14 +36,15 @@ describe('act five', () => {
     const lock = (s: GameState, id: string) => contractLock(s.hero, CONTRACT_BY_ID[id]);
     let s = start(path);
     const job = JOBS[path][1];
-    expect(vennWaiting(s.hero)).toBe(true);
+    // (Venn asks, on the one road. On the other it's the Concord's own business, and it's done up in its tower.)
+    expect([vennWaiting(s.hero), towerWaiting(s.hero)]).toEqual([path === 'overthrow', path === 'uphold']);
     expect(vennHas(s.hero)).toEqual({ lines: PICKING[path].lines });
     // (It's a question: there's no going on without an answer, and not with one that isn't on the table.)
     expect(reduce(s, { type: 'heard' })).toBe(s);
     expect(reduce(s, { type: 'pick', id: 'gate' })).toBe(s);
     s = reduce(s, { type: 'pick', id: job.id });
     expect(reduce(s, { type: 'pick', id: JOBS[path][0].id })).toBe(s);
-    expect(vennWaiting(s.hero)).toBe(false);
+    expect(vennWaiting(s.hero) || towerWaiting(s.hero)).toBe(false);
     expect(storyGoal(s.hero)!.contract).toBe(job.id);
     expect(rivalFor(s.hero, job.id, 1)).toMatchObject({ job: path, side: path === 'overthrow' ? 'ally' : 'foe' });
     s = won(s, job.id, { rival: 'met' });
@@ -98,7 +101,9 @@ describe('act five', () => {
 describe('the other one', () => {
   it.each(ROADS)('has to be found out before there’s any choosing: %s', (path) => {
     const s = start(path, { rime: undefined });
-    expect(heirWaiting(s.hero) && vennWaiting(s.hero)).toBe(true);
+    expect([heirWaiting(s.hero), vennWaiting(s.hero), towerWaiting(s.hero), trackedGoal(s.hero)!.who]).toEqual([true, path === 'overthrow', path === 'uphold', path === 'uphold' ? 'arbiter' : 'venn']);
+    // (The four are sent out of the room for that, and they're all back for the choosing.)
+    if (path === 'uphold') expect([seated(s.hero).length, seated(start(path).hero).length]).toEqual([0, 4]);
     expect(storyGoal(s.hero)).not.toBeNull();
     expect(reduce(s, { type: 'heard' })).toBe(s);
     expect(reduce(s, { type: 'pick', id: JOBS[path][0].id })).toBe(s);
@@ -106,7 +111,7 @@ describe('the other one', () => {
     expect(heirWaiting(after.hero)).toBe(false);
     if (path === 'uphold') {
       // (You know whose it is; now she's to be followed, and there's no choosing till you've been.)
-      expect(picking(after.hero) || vennWaiting(after.hero)).toBe(false);
+      expect(picking(after.hero) || vennWaiting(after.hero) || towerWaiting(after.hero)).toBe(false);
       expect(storyGoal(after.hero)!.contract).toBe(LANTERN_ID);
       expect(contractLock(after.hero, CONTRACT_BY_ID[LANTERN_ID])).toBeNull();
       const end = (victory: boolean) => reduce(after, { type: 'contractFinished', result: { contract: LANTERN_ID, victory, kills: 0, loot: 0, rival: 'met' } });
