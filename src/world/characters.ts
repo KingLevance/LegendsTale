@@ -175,8 +175,21 @@ function prepare(name: ModelName, hero = false): Prepared | null {
       const isPos = t.name.slice(dot + 1) === 'position';
       const d = isPos ? moved.get(t.name.slice(0, dot)) : undefined;
       const grow = isPos && big !== 1 && t.name.slice(0, dot) === 'hips';
-      if (!d && !grow) return t;
+      // (Any other joint's place is told from its place on the smaller skeleton: the larger one keeps its own, and moves
+      // from there by as much for its size. Else a cast that sets the shoulders draws them in to a slight figure's, and
+      // the arms with them into the chest.)
+      const own = isPos && big !== 1 && !grow ? scene.getObjectByName(t.name.slice(0, dot))?.position : undefined;
+      const theirs = own && modelNow('anims')?.scene.getObjectByName(t.name.slice(0, dot))?.position;
+      if (!d && !grow && !theirs) return t;
       const c = t.clone();
+      if (own && theirs) {
+        for (let i = 0; i < c.values.length; i += 3) {
+          c.values[i] = own.x + (c.values[i] - theirs.x) * big;
+          c.values[i + 1] = own.y + (c.values[i + 1] - theirs.y) * big;
+          c.values[i + 2] = own.z + (c.values[i + 2] - theirs.z) * big;
+        }
+        return c;
+      }
       if (grow) for (let i = 0; i < c.values.length; i++) c.values[i] *= big;
       if (!d) return c;
       for (let i = 0; i < c.values.length; i += 3) {
