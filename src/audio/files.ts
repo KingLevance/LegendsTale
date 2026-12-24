@@ -1,5 +1,5 @@
 /* Every sound in the game. Combat, portal and interface sounds are from the SFX Kit by Wyzowl (CC0); the elemental
-   casts, the block and the bow are the ones made for Godwars; the music is three CC0 pieces from OpenGameArt. See
+   casts, the block, the bow and the locusts are our own; the music is three CC0 pieces from OpenGameArt. See
    assets/audio/CREDITS.md. */
 
 export const SFX_FILES = {
@@ -41,6 +41,7 @@ export const SFX_FILES = {
   cast_lightning: [require('../../assets/audio/sfx/cast_lightning.wav')],
   cast_dark: [require('../../assets/audio/sfx/cast_dark.wav')],
   cast_light: [require('../../assets/audio/sfx/cast_light.wav')],
+  swarm: [require('../../assets/audio/sfx/swarm.wav')],
   cast_wind: [require('../../assets/audio/sfx/cast_wind.wav')],
 } as const;
 

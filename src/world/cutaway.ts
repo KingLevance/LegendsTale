@@ -307,6 +307,9 @@ export type PropKind =
   // `nx` (-1: against you, to 1), its sword as bright as `nz`; `h`: its wings spread wider (0..1); `k`: the sword raised
   // overhead (0..1); `m`: brought down on (tx,ty,tz).
   | 'judge'
+  // (props18.ts.) `h` locusts, each `ny` long, `r` round (x,y,z); on their way there from (tx,ty,tz) by `k` (0..1), and
+  // off and away by `m` (0..1). `nx`: which cloud of them it is.
+  | 'locusts'
   // (props16.ts.) A black star, `r` from its heart to its skin, lightning running under it; `k`: how big it's grown (0..1).
   | 'grudge';
 
@@ -520,6 +523,8 @@ export interface ActKit extends CutKit {
   freeze(u: Unit, sec: number): void;
   /** Jolted: unable to act for this long. */
   stun(u: Unit, sec: number): void;
+  /** Locusts on them, for this long (the great, not so long): they fight nobody, and swat. Says whether they mind. */
+  pester(u: Unit, sec: number): boolean;
   /** Drawn toward a point by this many steps; or thrown back from it. */
   pull(u: Unit, x: number, z: number, by: number): void;
   shove(u: Unit, x: number, z: number, by: number): void;

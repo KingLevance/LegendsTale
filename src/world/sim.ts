@@ -55,6 +55,8 @@ import './spells5';
 import './spells6';
 import './spells7';
 import './spells8';
+import './spells9';
+import { SWARM_GREAT, whim } from './locusts';
 import { type Scales, setScales, verdict, WEIGHING, weigh, weighDone, weighTaken } from './scales';
 import { GRUDGE_FULL, Grudge, grudgeBurst, grudgeDrain, moveGrudge, raiseGrudge } from './grudge';
 import { BALL, BALL_DRAIN, BALL_UP, endLattice, isShut, Lattice, latticeUp, makeScreen, PLATE_OUT, raiseLattice, Screen, screenUp, stepLattice, strikeScreen, takeBlow, turnScreen } from './lattice';
@@ -389,6 +391,8 @@ export interface Unit {
   /** An enemy mage's plate of hexagons (see lattice.ts); and when it last stopped a blow. */
   screen?: Screen;
   screened?: number;
+  /** Seconds left of having locusts all over him (see locusts.ts): he's after nobody, and swats. */
+  pester?: number;
   /** One of yours who can hear your drum: seconds left of hitting harder and faster. */
   roused?: number;
   /** A training dummy in Magacia's yard: where it stands (it walks back there, and gets up again there). */
@@ -774,6 +778,20 @@ export function inYard(sim: Sim): boolean {
   return !!y && !sim.battle && Math.hypot(sim.player.x - y.x, sim.player.z - y.z) < y.r + 0.5;
 }
 
+/** Locusts all over him: he staggers this way and that, whichever way he was going, and has no eyes for anybody. */
+function flail(sim: Sim, u: Unit, dt: number) {
+  Object.assign(u, { target: null, retarget: 0.15, brace: 0, chain: 0, charge: 0, retreat: 0 });
+  if (u.state !== 'move') u.state = 'move';
+  const turn = Math.floor(sim.time / 0.8 + whim(u.uid, 3));
+  const way = whim(u.uid, turn) * Math.PI * 2;
+  if (!u.perch && whim(u.uid, turn + 0.5) < 0.62) {
+    const v = u.def.speed * 0.34 * (u.slow > 0 ? 0.5 : 1) * dt;
+    moveBody(sim.arena, u, Math.sin(way) * v, Math.cos(way) * v, 0.45 * u.def.scale);
+    u.moving = true;
+  }
+  u.yaw = way + 0.6 * Math.sin(sim.time * 3 + u.uid);
+}
+
 /** A training dummy: takes what it's given, goes flying, falls, gets up, walks back to its spot; never fights. */
 function stepDummy(sim: Sim, u: Unit, dt: number) {
   u.flash = Math.max(0, u.flash - dt);
@@ -794,8 +812,10 @@ function stepDummy(sim: Sim, u: Unit, dt: number) {
     damageUnit(sim, u, u.burnDps * dt, true, 'arcane', true);
     if ((u.state as UnitState) === 'dead') return;
   }
+  if (u.pester) u.pester = Math.max(0, u.pester - dt);
   if (u.down > 0) u.down -= dt;
   else if (u.stun > 0) u.stun -= dt;
+  else if (u.pester) flail(sim, u, dt);
   else {
     const dx = home.x - u.x;
     const dz = home.z - u.z;
@@ -2648,6 +2668,8 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
     targets = [target, ...near.slice(0, 3)];
   }
   if (spell.blood) p.hp = Math.max(Math.min(p.hp, 1), p.hp - stats.maxHp * spell.blood);
+  // (Nobody's mind is on you any more.)
+  if (spell.id === 'locustswarm') sim.menace = 0;
   if (spell.id === 'scalesoftruth') p.scales = setScales(p.x, p.z, camYaw);
   if (spell.id === 'grudgestar') p.grudge = raiseGrudge(sim.time, pow, p.x, p.y, p.z, p.yaw + Math.PI / 2);
   if (spell.id === 'blooddraw') {
@@ -2779,6 +2801,13 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       if (u.state === 'dead' || !movable(u)) return;
       u.stun = Math.max(u.stun, sec);
       if (u.state === 'windup') u.state = 'move';
+    },
+    pester(u, sec) {
+      // (A king they don't trouble.)
+      if (u.state === 'dead' || u.rook?.king || u.look === 'husk' || duelling(sim, u)) return false;
+      const great = u.def.kind === 'boss' || !!u.rook;
+      u.pester = Math.max(u.pester ?? 0, great ? Math.min(sec, SWARM_GREAT) : sec);
+      return true;
     },
     pull(u, x, z, by) {
       if (u.state === 'dead' || !movable(u)) return;
@@ -4476,7 +4505,7 @@ function openAttack(sim: Sim, u: Unit, t: Unit | 'player', tx: number, tz: numbe
 /** The one struck at sees it coming and makes up his mind: guard up to catch it, a hop back out of reach, or neither. */
 function foresee(sim: Sim, u: Unit, t: Unit) {
   u.fate = 0;
-  if (duelling(sim, u) || t.state === 'dead' || t.state === 'windup' || t.stun > 0 || t.down > 0 || t.air > 0 || (t.frozen ?? 0) > 0) return;
+  if (duelling(sim, u) || t.state === 'dead' || t.state === 'windup' || t.stun > 0 || t.down > 0 || t.air > 0 || (t.frozen ?? 0) > 0 || t.pester) return;
   // (Only one who's looking his way; and a heavy blow is harder to turn, a quick second one harder to see.)
   if (Math.cos(t.yaw - Math.atan2(u.x - t.x, u.z - t.z)) <= 0.5) return;
   const r = sim.random();
@@ -4495,6 +4524,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   if (sim.nav && u.air === 0 && !u.perch && sim.arena.heightAt(u.x, u.z) < -0.3) u.wet = WET_TIME;
   else if (u.wet) u.wet = Math.max(0, u.wet - dt);
   if (u.roused) u.roused = Math.max(0, u.roused - dt);
+  if (u.pester) u.pester = u.state === 'dead' ? 0 : Math.max(0, u.pester - dt);
   if (u.strung && u.state !== 'dead' && (u.strung -= dt) <= 0) {
     unstring(u);
     startAct(sim, 'strung.snap', 'shadow', { x: u.x, y: u.y, z: u.z, pow: u.snap ?? 0, targets: [u] });
@@ -4521,6 +4551,12 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
       if (u.rook.role === 'still' && !u.rook.clash) u.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, 6 * dt);
       Object.assign(u, { y: sim.arena.heightAt(u.x, u.z) + (u.leap ?? 0), down: 0, stun: 0, air: 0, vy: 0 });
       if (u.rook.king === 'shade' && u.state !== 'move' && (u.timer -= dt) <= 0) u.state = 'move';
+      return;
+    }
+    // (Swatting: whatever they'd in mind waits. In the middle of something, or up in the air, they see it through first.)
+    if (u.pester && u.state === 'move' && !u.leap) {
+      flail(sim, u, dt);
+      u.y = sim.arena.heightAt(u.x, u.z);
       return;
     }
     if (u.rook.arb) {
@@ -4615,6 +4651,13 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   const boss = u.def.kind === 'boss';
   const radius = 0.45 * u.def.scale;
   const done = () => (u.y = arena.heightAt(u.x, u.z));
+
+  // --- Locusts all over him: nothing else matters till they've gone.
+  if (u.pester && u.down <= 0 && u.stun <= 0) {
+    flail(sim, u, dt);
+    u.y = u.perch ? arena.heightAt(u.perch.x, u.perch.z) + (u.perch.perch ?? 3) : arena.heightAt(u.x, u.z);
+    return;
+  }
 
   // --- Up on a tower: it looks for a target, and shoots; and that's all. (Unless something has dragged it off there.)
   if (u.perch && Math.hypot(u.x - u.perch.x, u.z - u.perch.z) > 1.2) u.perch = undefined;

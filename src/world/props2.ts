@@ -14,6 +14,7 @@ import { lookFor15 } from './props15';
 import { lookFor16 } from './props16';
 import { judge } from './props17';
 import { lookFor14 } from './props14';
+import { lookFor18 } from './props18';
 import { lookFor3 } from './props3';
 
 export interface Look {
@@ -79,6 +80,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'kettle' || kind === 'glass' || kind === 'cross' || kind === 'crownblade') return lookFor14(kind);
   if (kind === 'oak' || kind === 'root') return lookFor13(kind);
   if (kind === 'grudge') return lookFor16(kind);
+  if (kind === 'locusts') return lookFor18(kind);
   if (kind === 'judge') return judge();
   const wet = lookFor15(kind);
   if (wet) return wet;

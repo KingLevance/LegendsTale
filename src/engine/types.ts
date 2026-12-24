@@ -20,6 +20,8 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   | 'grudgestar'
   // The judge that weighs you against them (scales.ts, spells8.ts).
   | 'scalesoftruth'
+  // Locusts, that keep them busy (locusts.ts, spells9.ts).
+  | 'locustswarm'
   // Emeric Lorne's own (spells6.ts).
   | 'blooddraw';
 

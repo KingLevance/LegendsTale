@@ -6,6 +6,7 @@ import { GLOW_LAYER, GLOWING, PostFx, isLight, lying, setGround, soften, standsU
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STAFF_SPILL } from './staffs';
+import { swatting } from './swat';
 import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
 import { HALL_R, SEA_LEVEL, whoAt } from './arena';
@@ -403,6 +404,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   dawnsentinel: { clip: 'Spellcast_Raise', time: 0.9 },
   latticeward: { clip: 'Spellcast_Shoot', time: 0.35 },
   scalesoftruth: { clip: 'Spellcast_Raise', time: 0.9 },
+  locustswarm: { clip: 'Spellcast_Raise', time: 0.7 },
   grudgestar: { clip: 'Spellcast_Raise', time: 0.6 },
   blooddraw: { clip: 'Spellcast_Raise', time: 0.9 },
   pyrebeast: { clip: 'Spellcast_Raise', time: 1.4 },
@@ -483,6 +485,8 @@ interface UnitView {
   cheer: number;
   hits: number;
   floored: number;
+  /** How far into swatting at locusts it is (0..1). */
+  swat?: number;
   /** When (by the scene's clock) the blow it is throwing lands. */
   strikeAt: number;
   /** Where the point of its blade was when it last left a streak, and when. */
@@ -2927,7 +2931,8 @@ export class WorldScene {
     body.root.rotation.z = 0;
     if (caught) this.poseCaught(u, v, caught);
     if (ch) {
-      ch.stance = caught?.stance ?? null;
+      v.swat = Math.min(1, Math.max(0, (v.swat ?? 0) + (u.pester && !v.floored && !(u.frozen ?? 0) ? dt * 5 : -dt * 7)));
+      ch.stance = caught?.stance ?? (v.swat > 0.01 && !v.floored ? swatting(this.clock, u.uid, v.swat) : null);
       if (v.bare !== !!caught?.bare) {
         v.bare = !!caught?.bare;
         // (A soldier's arms are drawn in one with him, carried on these two bones: shrunk to nothing, so are they.)

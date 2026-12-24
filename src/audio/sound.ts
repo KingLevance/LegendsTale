@@ -162,6 +162,7 @@ const GAIN: Record<SfxId, number> = {
   boom: 0.8,
   explosion: 0.7,
   rumble: 0.7,
+  swarm: 0.32,
   charge: 0.75,
   portal_open: 0.8,
   dive: 0.6,

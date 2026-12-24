@@ -90,6 +90,7 @@ const ICONS = {
   latticeward: ['arcane', ''],
   scalesoftruth: ['light', ''],
   grudgestar: ['storm', ''],
+  locustswarm: ['earth', ''],
   blooddraw: ['blood', ''],
   drum: ['earth', ''],
   mirror: ['light', ''],
