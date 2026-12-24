@@ -140,22 +140,22 @@ export type PropKind =
   // torn wide at 1, leaning `k` radians to the right; `m`: how ragged its edge is (0 a clean eye, 1 all teeth). A black
   // sun shows through it once it's open.
   | 'tear'
-  // A black sun ringed in red, `r` across, turned to the camera. `k`: a line of horizon under it, `k` times as wide as
-  // the sun, `h` below its middle. `m` set: no sun, only that line.
-  | 'eclipse'
   // A hand of shadow on an arm of black strands, from its root at (x,y,z) to what it takes hold of at (tx,ty,tz): the
   // hand `r` long, the arm arched `h` high, its palm toward (nx,ny,nz); `m`: which hand (1 or -1); `k`: how the grip
   // glows.
   | 'claw'
-  // A demon's hand on a thick arm: the elbow at (x,y,z), the wrist at (tx,ty,tz), the palm turned to (nx,ny,nz), the
-  // hand `r` long; `m` below zero for a left hand; `k` how bright it burns where it grips.
-  | 'demonhand'
   // A soul torn out of its body: its head at (x,y,z), streaming away behind to (tx,ty,tz); `r` its size (a man's: 1.7),
   // `h` how far it's drawn out thin (0..1), looking toward (nx,nz).
   | 'soul'
-  // Another world, closed all round: a still black sea `r` across from its middle (x,y,z), under a sky burning red
-  // at the horizon. Shown while `a` is over a half.
-  | 'realm'
+  // (props21.ts.) Another world: a sky of torn red cloth, a black sun low in it toward `k` (radians), over a still black sea
+  // at the height `ty`. `m` 0: all round, the sun swollen by `h` (0..1), a wave `r` out over the sea from (tx,tz). `m` 1: seen
+  // through a tear in this one, its middle at (x,y,z), facing (nx,nz), `r` from there to either end, open by `h`, `tz` from
+  // the middle to a lip when that's 1. `m` 2: it's the other world the tear's in, and this one that's seen through it.
+  | 'rend'
+  // (props21.ts.) A giant's clawed hand on its arm: the elbow at (x,y,z), the wrist at (tx,ty,tz), the palm turned to
+  // (nx,ny,nz), the hand `r` long, its fingers closed by `h` (0 flat, 1 a fist); `k` its heat; `m` below zero for the other
+  // hand, and 2 for one that's only seen where the tear is open.
+  | 'titanhand'
   // A great barbed blade of crystal from its pommel at (x,y,z) to its point at (tx,ty,tz): `r` how broad for its
   // length (1: as made), turned about its length by `h` radians.
   | 'greatblade'

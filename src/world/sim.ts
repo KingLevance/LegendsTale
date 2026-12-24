@@ -50,6 +50,7 @@ import './spellcuts6';
 import './spellcuts7';
 import './blackpyre';
 import './heavenbreak';
+import './rend';
 import './spells';
 import './spells2';
 import './spells3';

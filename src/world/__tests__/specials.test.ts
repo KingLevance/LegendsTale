@@ -5,6 +5,7 @@ import type { Obstacle } from '../arena';
 import { cutDef } from '../cutaway';
 import { makeInput } from '../input';
 import { makeBattleSim, Sim, specialFor, step, Unit } from '../sim';
+import { RR } from '../rend';
 
 const hero = newGame(1, 'Aria', 'fire').hero;
 const stats = battleStats(hero);
@@ -121,6 +122,25 @@ describe('special moves', () => {
     expect(mark.y - sim.arena.heightAt(mark.x, mark.z)).toBeLessThan(1);
   });
 
+  it('Rend Reality fells nobody till they are dropped back out of it, and leaves the caster where they stood', () => {
+    const { sim, foes } = crowd(4);
+    const l: Loadout = { ...withStaff('wand'), spells: ['riftrend', 'frostnova', 'spark'] };
+    Object.assign(sim.player, { x: 0, z: 30, y: sim.arena.heightAt(0, 30), mana: 1e6 });
+    foes.forEach((u, i) => Object.assign(u, { x: (i - 1) * 1.5, z: 20, y: sim.arena.heightAt(0, 20), hp: 40, maxHp: 40 }));
+    const input = makeInput();
+    input.spells[0] = true;
+    step(sim, input, stats, l, 1 / 30);
+    const caught = sim.cut!.victims.map((v) => v.u);
+    expect(caught.length).toBeGreaterThan(0);
+    while (sim.cut && sim.cut.t < RR.land - 0.1) {
+      expect(caught.every((u) => u.state !== 'dead')).toBe(true);
+      step(sim, makeInput(), stats, l, 1 / 30);
+    }
+    for (let i = 0; i < 300 && sim.cut; i++) step(sim, makeInput(), stats, l, 1 / 30);
+    expect(caught.every((u) => u.state === 'dead')).toBe(true);
+    expect(Math.hypot(sim.player.x, sim.player.z - 30)).toBeLessThan(0.5);
+  });
+
   // Rend Reality: with the Demon Sword the souls go into the blade, and its swings hurl slices while they last.
   it.each([['demonblade', true], ['manasword', false]] as [StaffId, boolean][])('Rend Reality with %s: souls in the blade: %s', (staff, fed) => {
     const { sim, foes } = crowd(4);
@@ -150,7 +170,7 @@ describe('special moves', () => {
     const aside: Obstacle = { ...tree, x: 2.6, z: 17 };
     const clear: Obstacle = { ...tree, x: 14, z: 17 };
     sim.arena.obstacles.push(tree, aside, clear);
-    const ground = sim.arena.heightAt(0, 15);
+    const ground = sim.arena.heightAt(0, 10);
     const swing = makeInput();
     swing.cast = true;
     step(sim, swing, stats, l, 1 / 30);
@@ -159,8 +179,8 @@ describe('special moves', () => {
     expect(!!tree.broken).toBe(fed);
     expect(!!aside.broken).toBe(fed);
     expect(!!clear.broken).toBe(false);
-    // And it leaves a trench in the ground behind it.
-    expect(sim.arena.heightAt(0, 15) < ground - 0.4).toBe(fed);
+    // And it leaves a trench in the ground behind it. (Looked for beyond the scar the spell itself has left.)
+    expect(sim.arena.heightAt(0, 10) < ground - 0.4).toBe(fed);
     // That's one gone; the rest keep, however long you wait, and each swing after is one more, till there are none.
     const left = Math.max(0, slices - 1);
     expect(sim.player.slices).toBe(left);
