@@ -120,7 +120,11 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
   // With `lookOnly` (the wardrobe's open) there are no buttons and no stick: anywhere you drag turns the camera.
   // With `noFight` there's only what moves you; with `noDash`, a swipe's no more than a drag.
   const all = lookOnly ? [] : layoutButtons(width, height, insets.right, insets.bottom, insets.left);
-  const buttons = all.filter((b) => (b.id === 'blink' ? !noDash : b.id === 'jump' || !noFight));
+  // (Only what there is to press is there to be pressed: the special, the heavy and the lock-on are for battle and the
+  // training ground, a spell's button for a spell, and coming or going by portal there's none of it. Anywhere else, a thumb
+  // there turns the camera.)
+  const there = (b: Btn) => (b.id === 'blink' ? !noDash : b.id === 'jump' ? true : noFight ? false : ['special', 'target', 'heavy'].includes(b.id) ? !!hud.special : !b.id.startsWith('spell') || !!spellIcons[Number(b.id.slice(5))]);
+  const buttons = hud.travel === null ? all.filter(there) : [];
   const touches = useRef(new Map<string, Touch>());
   // Where the stick and its knob are drawn: moved without drawing the rest of the controls again for every report.
   const [stick, setStick] = useState(false);
@@ -305,7 +309,7 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
         s.pinched = true;
       } else if (s.kind === 'button' && s.id === 'cast') {
         // Off the staff and on to a spell?
-        const home = buttons.find((b) => b.id === 'cast')!;
+        const home = layoutButtons(width, height, insets.right, insets.bottom, insets.left)[0]; // (The staff: it may be gone by now.)
         const out = Math.hypot(t.pageX - home.x, t.pageY - home.y) > home.r + SLIDE_START;
         if (out !== !!s.sliding) {
           s.sliding = out;
@@ -415,8 +419,6 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
         </>
       )}
       {!away && buttons.map((b) => {
-        // The special move and the lock-on are for battle only.
-        if ((b.id === 'special' || b.id === 'target' || b.id === 'heavy') && !hud.special) return null;
         const f = face(b);
         const ready = (b.id === 'special' && hud.surge >= 1) || (b.id === 'target' && !!hud.lock) || (b.id === 'heavy' && hud.charged);
         const down = pressed.has(b.id);
@@ -434,7 +436,7 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
           </View>
         );
       })}
-      {pad && !away && !unseen && buttons.map((b) => ((b.id === 'special' || b.id === 'target' || b.id === 'heavy') && !hud.special) || (b.id.startsWith('spell') && !spellIcons[Number(b.id.slice(5))]) ? null : <PadMark key={b.id} of={ON_PAD[b.id]} kind={pad as PadKind} style={{ position: 'absolute', left: b.x + b.r * 0.7 - 13, top: b.y + b.r * 0.7 - 13 }} />)}
+      {pad && !away && !unseen && buttons.map((b) => <PadMark key={b.id} of={ON_PAD[b.id]} kind={pad as PadKind} style={{ position: 'absolute', left: b.x + b.r * 0.7 - 13, top: b.y + b.r * 0.7 - 13 }} />)}
       {/* The souls in the Demon Sword: how many swings are left that hurl a slice. Beside the staff, clear of the thumb. */}
       {hud.stored > 0 && hub && !away && !unseen && (
         <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - 16 }]} accessibilityLabel={`${hud.stored} damage stored`}>
