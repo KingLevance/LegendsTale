@@ -154,7 +154,7 @@ const MAX_PICKUPS = 40;
 const NEUTRAL = new THREE.Color('#f2f2f2');
 
 /** Which shelf a figure is put away on: its kind and side (and one of its own for a knight of light). */
-const shelfOf = (u: Unit) => (u.look ? `${u.look}:${u.def.scale}` : `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.warden ? ':warden' : u.rook?.king ? `:${u.rook.king === 'lorne' ? 'lorne' : 'king'}` : u.rook?.arb ? ':arbiter' : u.rook ? ':rook' : ''}`);
+const shelfOf = (u: Unit) => (u.look ? `${u.look}:${u.def.scale}:${u.look in MANY ? u.who! % MANY[u.look as 'kid'].length : ''}` : `${u.def.kind}:${sideOf(u)}${u.sworn ? ':sworn' : u.warden ? ':warden' : u.rook?.king ? `:${u.rook.king === 'lorne' ? 'lorne' : 'king'}` : u.rook?.arb ? ':arbiter' : u.rook ? ':rook' : ''}`);
 
 const CHARACTER_OF: Record<UnitKind, CharacterKind> = {
   soldier: 'knight',
@@ -276,9 +276,25 @@ const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number
   study: [3.4, 3.1, 7.4, -0.6, 1.5, -5],
   guest: [2.3, 1.85, -3.4, -0.4, 0.78, -0.8],
 };
+/** His own people, not all the same; and the children, with nothing in their hands. */
+const FRIENDS = [
+  FRIEND_LOOK,
+  { ...FRIEND_LOOK, dye: '#8d7a4c', capeDye: '#5f6f8a', hair: 'loose' as const, hairColor: '#3f2a20', skin: '#f4b993', seed: 0.15 },
+  { ...FRIEND_LOOK, dye: '#a5674a', capeDye: '#8a6a44', hair: 'beard' as const, hairColor: '#aeb4c0', skin: '#dda36c', seed: 0.65 },
+  { ...FRIEND_LOOK, dye: '#7d8a6a', capeDye: '#a5674a', hair: 'curls' as const, hairColor: '#1d1a20', skin: '#5f3722', seed: 0.8 },
+  { ...FRIEND_LOOK, dye: '#c7a86a', capeDye: '#6b5a48', hair: 'tied' as const, hairColor: '#d0672a', skin: '#f8d8c4', seed: 0.3 },
+];
+const KID_LOOK = { tip: '#ffe3a0', weapon: 'none' as const, staff: undefined, blade: '#ffe3a0', trim: '#8a6a44', hat: false, cape: false, child: true };
+const KIDS = [
+  { ...KID_LOOK, dye: '#c98a4a', capeDye: '#c98a4a', hair: 'short' as const, hairColor: '#ecc46a', skin: '#f8d8c4', seed: 0.2 },
+  { ...KID_LOOK, dye: '#6f8a9a', capeDye: '#6f8a9a', hair: 'buns' as const, hairColor: '#3f2a20', skin: '#a2683f', seed: 0.5 },
+  { ...KID_LOOK, dye: '#93a05c', capeDye: '#93a05c', hair: 'curls' as const, hairColor: '#d0672a', skin: '#f4b993', seed: 0.75 },
+];
+const MANY = { friend: FRIENDS, kid: KIDS };
+const lookOf = (u: Unit) => (u.look === 'friend' || u.look === 'kid' ? MANY[u.look][u.who! % MANY[u.look].length] : LOOKS[u.look as Exclude<Unit['look'], 'kid' | undefined>]);
 const LOOKS = { rime: RIME_LOOK, friend: FRIEND_LOOK, faded: FADED_LOOK, husk: HUSK_LOOK, blank: BLANK_LOOK };
-const LOOK_GLOW = { rime: '#5f8fb8', friend: '#c09a60', faded: '#cfd4e4', husk: '#6a38c8', blank: '#ece6ff' };
-type RookLook = (typeof LOOKS)[keyof typeof LOOKS] | typeof RIME_LOOK | typeof ROOK_LOOK | typeof ARBITER_LOOK | typeof KING_LOOK | typeof LORNE_LOOK;
+const LOOK_GLOW = { rime: '#5f8fb8', friend: '#c09a60', kid: '#c09a60', faded: '#cfd4e4', husk: '#6a38c8', blank: '#ece6ff' };
+type RookLook = (typeof LOOKS)[keyof typeof LOOKS] | (typeof FRIENDS)[number] | (typeof KIDS)[number] | typeof RIME_LOOK | typeof ROOK_LOOK | typeof ARBITER_LOOK | typeof KING_LOOK | typeof LORNE_LOOK;
 /** (The first three are the King's, with a sword in his hand.) */
 const ARBITER_BLOWS: Record<number, string> = { 0: '1H_Melee_Attack_Slice_Diagonal', 1: '1H_Melee_Attack_Slice_Horizontal', 2: '2H_Melee_Attack_Spin', 3: 'Spellcast_Raise', 4: 'Spellcast_Shoot' };
 /** Rook, hired with you: on a contract, on your side (not in the exam). */
@@ -1736,7 +1752,7 @@ export class WorldScene {
       return v;
     }
     this.built++;
-    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.look ? LOOKS[u.look] : u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden);
+    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.look ? lookOf(u) : u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden);
     this.scene.add(v.body.root);
     this.units.set(u.uid, v);
     return v;
@@ -1753,7 +1769,7 @@ export class WorldScene {
   private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: RookLook, warden = false): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = rook ? this.makeBody('mage', rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody((kind === 'boss' && this.contract?.hunt?.as) || CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : this.modelOf(kind, side) }, () =>
+    const body = rook ? this.makeBody('mage', 'child' in rook ? { ...rook, scale } : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody((kind === 'boss' && this.contract?.hunt?.as) || CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : this.modelOf(kind, side) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);

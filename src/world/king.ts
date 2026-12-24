@@ -126,7 +126,7 @@ export interface KingKit {
   rook(x: number, z: number): Unit;
   arbiter(x: number, z: number): Unit;
   /** Somebody he remembers, or doesn't quite. */
-  folk(look: 'friend' | 'faded' | 'soldier', x: number, z: number, scale: number): Unit;
+  folk(look: 'friend' | 'faded' | 'soldier' | 'kid', x: number, z: number, scale: number, who?: number): Unit;
   fall(u: Unit): void;
   /** You're somewhere else, looking at this; and you've been far enough in not to have to do it again. */
   you(x: number, z: number, look: { x: number; z: number }): void;

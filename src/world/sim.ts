@@ -389,7 +389,9 @@ export interface Unit {
   going?: { x: number; z: number; near: number };
   torch?: boolean;
   /** Somebody in particular, who isn't dressed as the rest are. */
-  look?: 'rime' | 'friend' | 'faded' | 'husk' | 'blank';
+  look?: 'rime' | 'friend' | 'faded' | 'kid' | 'husk' | 'blank';
+  /** ...and which of them (nobody in particular: whichever comes next). */
+  who?: number;
   /** One of theirs on your puppet strings: seconds left of it (its `team` is yours meanwhile), and what it's hurt by when
       they snap. */
   strung?: number;
@@ -1577,11 +1579,11 @@ function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, even
       u.team = 0;
       return u;
     },
-    folk(look, x, z, scale) {
+    folk(look, x, z, scale, who) {
       const u = spawnUnit(sim, 0, look === 'soldier' ? 'soldier' : 'mage', x, z, b.contract.difficulty);
       u.def = { ...u.def, name: look === 'soldier' ? 'Karrow Soldier' : 'Somebody he knew', scale: u.def.scale * scale };
       if (look === 'soldier') u.side = 1;
-      else Object.assign(u, { look, screen: undefined });
+      else Object.assign(u, { look, screen: undefined, who: who ?? u.uid });
       return u;
     },
     fall: (u) => void Object.assign(u, { state: 'dead', timer: 1e9, going: undefined, hp: 0 }),

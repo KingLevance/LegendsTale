@@ -239,6 +239,22 @@ describe('Emeric Lorne', () => {
     expect(down).toEqual(['up', 'tomb', 'up', 'rest', 'up']);
   });
 
+  it('has children in it who are the size of children, and people who are not', () => {
+    const { hero } = sent('uphold');
+    const kids = new Map<number, number>();
+    const grown = new Set<number>();
+    let n = 0;
+    play(KING.uphold, hero, 5, rivalFor(hero, KING.uphold, 5), (sim) => {
+      const k = sim.battle!.king!;
+      if (k.stage === 'clash' && n++ % 5 === 0) k.tapped = true;
+      if (k.mind?.room === 'hunts') for (const c of k.mind.children) kids.set(c.u.uid, c.u.def.scale);
+      for (const u of sim.units) if (u.look === 'friend') grown.add(u.def.scale);
+    }, 400);
+    expect(kids.size).toBe(3);
+    for (const s of kids.values()) expect(s).toBeLessThan(0.7);
+    expect([...grown]).toEqual([1]);
+  });
+
   it('only has to be gone through once: his head', () => {
     let s = sent('uphold');
     const seen: string[] = [];

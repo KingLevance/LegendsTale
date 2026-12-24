@@ -52,6 +52,9 @@ export const VEIL = 0.75;
 const LIFT = 0.35;
 const FROM = 24;
 const REACH: Record<Room, number> = { tomb: 17, hunts: 23, license: 13, crowns: 31, seat: 19 };
+/** How big the children are (a grown-up's 1): the one who can count to twenty, the one who knows what was promised, and
+ *  the one with a shoe gone. */
+const KID = [0.54, 0.66, 0.6];
 const quiet = (r: Rival) => !r.line && !r.queue.length;
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 const round = (c: Spot, a: number, d: number): Spot => ({ x: c.x + Math.sin(a) * d, z: c.z + Math.cos(a) * d });
@@ -90,8 +93,8 @@ function enter(k: King, m: Mind, r: Rival, sim: Sim, kit: KingKit, room: Room): 
   const at = room === 'hunts' ? s[0] : room === 'license' ? s[4] : room === 'crowns' ? { x: (s[5].x + s[6].x) / 2, z: (s[5].z + s[6].z) / 2 } : room === 'seat' ? s[7] : k.mid;
   Object.assign(k, { x: at.x, z: at.z, r: REACH[room] });
   r.hintLeft = 0;
-  const folk = (look: 'friend' | 'faded', q: Spot, to: Spot, scale = 1) => {
-    const u = kit.folk(look, q.x, q.z, scale);
+  const folk = (look: 'friend' | 'faded' | 'kid', q: Spot, to: Spot, scale = 1, who?: number) => {
+    const u = kit.folk(look, q.x, q.z, scale, who);
     stand(u, u, to);
     m.crowd.push(u);
     return u;
@@ -110,8 +113,8 @@ function enter(k: King, m: Mind, r: Rival, sim: Sim, kit: KingKit, room: Room): 
       folk('friend', q, i % 3 ? at : round(at, (i / 9) * Math.PI * 2, 9));
     }
     him(round(at, 0.5, 7), at);
-    for (const q of s.slice(1, 4)) {
-      const u = folk('friend', q, round(q, Math.atan2(q.x - at.x, q.z - at.z), 5), 0.66);
+    for (const [i, q] of s.slice(1, 4).entries()) {
+      const u = folk('kid', q, round(q, Math.atan2(q.x - at.x, q.z - at.z), 5), KID[i], i);
       m.children.push({ u, got: false });
     }
     kit.act('mind.fires', 'fire', at.x, at.z, { rad: 21 });
@@ -128,7 +131,8 @@ function enter(k: King, m: Mind, r: Rival, sim: Sim, kit: KingKit, room: Room): 
     const a = Math.atan2(s[6].x - s[5].x, s[6].z - s[5].z);
     for (let i = 0; i < n; i++) {
       const q = round(round(s[5], a, 7 + (i * (far(s[5], s[6]) - 12)) / n), a + Math.PI / 2, (i % 2 ? 1 : -1) * 4.2);
-      folk(m.pass === 2 ? 'faded' : 'friend', q, round(q, a + Math.PI, 6), i === 2 && !m.pass ? 0.7 : 1);
+      const kid = i === 2 && !m.pass;
+      folk(m.pass === 2 ? 'faded' : kid ? 'kid' : 'friend', q, round(q, a + Math.PI, 6), kid ? KID[0] : 1);
     }
     say(r, MEMORIES.crowns.hello[m.pass]);
   } else if (room === 'seat') {

@@ -556,6 +556,8 @@ export interface CharacterOpts {
   headwear?: ModelName | 'crown' | 'straw';
   /** Overall size (the sim's unit scale). */
   scale?: number;
+  /** A child: the head's bigger for the rest of them. */
+  child?: boolean;
   seed?: number;
   /** The hero only: a demon's sword (a black blade with teeth of crystal) and wings of red crystal at the back. */
   demon?: boolean;
@@ -1130,6 +1132,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       } else if (marching && (lower.curName === 'Walking_A' || lower.curName === 'Running_A')) ch.release();
       marching = !!ch.gait;
       tick(dt);
+      if (opts.child) head?.scale.setScalar(1.2);
       loose.update(dt, root, lower.held, upper.busy > 0 || lower.busy > 0);
       if (bowHold) {
         // (Turned upright in the hand as it comes up to shoot, and level again as it's lowered.)
