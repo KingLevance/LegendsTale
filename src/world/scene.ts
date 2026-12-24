@@ -1298,6 +1298,7 @@ export class WorldScene {
       f.lag += dt;
       if ((far > 26 - this.quality * 8 && (this.frameNo + i) % 3) || (f.body.root.userData.unseen && (this.frameNo + i) % 12)) continue;
       ch.locomote(pace, false);
+      ch.far = far > 14;
       ch.update(f.lag);
       f.lag = 0;
     }

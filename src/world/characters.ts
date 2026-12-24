@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { swingArms } from './armswing';
 import { shed } from './bones';
+import { hangCloak, type Cloak } from './cloak';
 import { Loose } from './loose';
 import { Poser } from './poser';
 import { standIn } from './post';
@@ -141,74 +142,6 @@ const WHOLE: [number, number, number, number][] = [[0, 0, 1, 1]];
 // (Not the paladin's helm: there's no head under it, it is the head.)
 const HEADGEAR = /^(?!Paladin_).*_(Hat|Helmet|Hood|Crown)$/;
 const CAPE = /_(Cape|Cloak)$/;
-/** What a cape hung on a hinge must keep outside of: each a bone, and how far the body stands out round it. */
-const UNDER_CAPE: [string, number][] = [['hips', 0.2], ['upperlegl', 0.17], ['upperlegr', 0.17], ['lowerlegl', 0.15], ['lowerlegr', 0.15], ['footl', 0.13], ['footr', 0.13], ['lowerarml', 0.1], ['lowerarmr', 0.1], ['wristl', 0.1], ['wristr', 0.1]];
-
-/** How far out a cape must swing on its hinge, for how he stands. (Everything's measured from the hinge, in the space of
- *  the chest it hangs from: down the spine, and out behind.) */
-function drapeOf(cloth: THREE.Mesh, hinge: THREE.Group, root: THREE.Object3D, body: THREE.Object3D) {
-  const chest = hinge.parent!;
-  // The cape as it's made: how long it is, how wide, and how far out behind the hinge its inside is all the way down.
-  const STEPS = 12;
-  const p = cloth.geometry.getAttribute('position');
-  const v = new THREE.Vector3();
-  let long = 0.01;
-  let wide = 0;
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).multiply(cloth.scale).add(cloth.position);
-    long = Math.max(long, -v.y);
-    wide = Math.max(wide, Math.abs(v.x));
-  }
-  const inside = new Array<number>(STEPS + 1).fill(Infinity);
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).multiply(cloth.scale).add(cloth.position);
-    if (Math.abs(v.x) > wide * 0.6) continue;
-    const n = Math.max(0, Math.min(STEPS, Math.round((-v.y / long) * STEPS)));
-    inside[n] = Math.min(inside[n], -v.z);
-  }
-  for (let n = 1; n <= STEPS; n++) if (inside[n] === Infinity) inside[n] = inside[n - 1] === Infinity ? 0 : inside[n - 1];
-  const bones = UNDER_CAPE.flatMap(([name, r]) => {
-    const o = body.getObjectByName(name) ?? body.getObjectByName(name.replace(/([lr])$/, '.$1'));
-    return o ? [{ o, r }] : [];
-  });
-  const up = new THREE.Vector3();
-  const on = new THREE.Vector3();
-  const size = new THREE.Vector3();
-  const inv = new THREE.Matrix4();
-  const said = { lean: 0, clear: 0 };
-  /** How far he's bent over (his cape would be left standing out behind him, or, bent back, lying up his spine); and the
-   *  least it can be out by and be clear of him, and (his feet on it: `ground`) of the ground. */
-  return (ground: boolean) => {
-    root.updateMatrixWorld(true);
-    chest.matrixWorld.extractBasis(on, up, size);
-    const scale = up.length();
-    up.divideScalar(scale);
-    on.set(0, 0, 1).transformDirection(root.matrixWorld);
-    const lean = Math.atan2(up.dot(on), Math.max(0.05, up.y));
-    let at = -0.5;
-    if (ground) {
-      v.setFromMatrixPosition(hinge.matrixWorld);
-      const high = (v.y - root.matrixWorld.elements[13]) / scale - 0.03;
-      if (high < long) at = Math.max(at, Math.acos(Math.max(0, high / long)) - lean);
-    }
-    inv.copy(chest.matrixWorld).invert();
-    const body1 = root.scale.x / scale; // (what a metre of him is, in the chest's own measure)
-    for (const { o, r } of bones) {
-      v.setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv).sub(hinge.position);
-      const r1 = r * body1;
-      if (Math.abs(v.x) > wide + r1 * 0.3) continue;
-      const out = Math.hypot(v.y, v.z);
-      if (out > long + r1 || out < 0.05) continue;
-      const down = Math.max(0.12 * long, -v.y);
-      const n = Math.max(0, Math.min(STEPS, Math.round((out / long) * STEPS)));
-      at = Math.max(at, Math.atan2(r1 - v.z, down) - Math.atan2(inside[n], (n / STEPS) * long || 0.01));
-    }
-    said.lean = lean;
-    said.clear = Math.min(1.9, at);
-    return said;
-  };
-}
-
 const HEADGEAR_OR_CAPE = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak)$/;
 const prepared = new Map<string, Prepared | null>();
 
@@ -539,6 +472,8 @@ export interface Character {
   /** Set by a scripted move: walking or running, this far along (metres), the feet kept to the ground covered. */
   gait?: { clip: string; metres: number } | null;
   update(dt: number): void;
+  /** Too far off for his cape to be worth moving every frame. */
+  far?: boolean;
   /** A shoulder cannon's recoil, this long from now (nothing, for anyone without one). */
   kick(delay: number): void;
 }
@@ -806,28 +741,20 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     }
   }
 
-  // A cape left a piece of its own (a mage's) hangs stiff from the chest, and a runner's heels kick back through it. It's
-  // hung instead from a hinge along its top edge, and streams out behind as he moves (see update below).
-  let hinge: THREE.Group | null = null;
-  const cloth = meshes.find((m) => CAPE.test(m.name) && m.visible && !(m as THREE.SkinnedMesh).isSkinnedMesh);
-  if (cloth?.parent) {
-    cloth.geometry.computeBoundingBox();
-    const bb = cloth.geometry.boundingBox;
-    if (bb) {
-      // (The chest bone's y runs up the spine and its z out of the front: the top edge, on the side nearest the back.)
-      const top = new THREE.Vector3(0, bb.max.y, bb.max.z).multiply(cloth.scale).add(cloth.position);
-      hinge = new THREE.Group();
-      hinge.position.copy(top);
-      cloth.parent.add(hinge);
-      cloth.position.sub(top);
-      hinge.add(cloth);
+  // A mage's cape is cloth (see cloak.ts). (A soldier's, one of a crowd, is folded into his body below, and stays as made.)
+  let cloak: Cloak | null = null;
+  let owed = 0;
+  let idleFrames = 2;
+  const cloth = kind === 'mage' ? meshes.find((m) => /_Cape$/.test(m.name) && m.visible) : undefined;
+  const back = body.getObjectByName('chest');
+  if (cloth && back) {
+    cloak = hangCloak(cloth, back, root, body, ((opts.seed ?? 0) * 0.37) % 1);
+    if (cloak) {
+      cloth.removeFromParent();
+      casters.splice(casters.indexOf(cloth), 1, cloak.mesh);
+      back.add(cloak.mesh);
     }
   }
-  let lift = 0;
-  let flutter = (opts.seed ?? 0) % 6.28;
-  const drape = hinge && cloth ? drapeOf(cloth, hinge, root, body) : null;
-  let fall = 0;
-  let clear = 0;
   // A demon's wings, out of the back of the chest (whose y runs up the spine and z out of the front), at the figure's
   // own size whatever the bone's.
   let wings: ReturnType<typeof crystalWings> | null = null;
@@ -877,6 +804,17 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     holder.scale.setScalar(1 / fit);
     holder.add(w);
     slot.add(holder);
+    if (cloak && slot === right && kind === 'mage' && opts.weapon === 'staff') {
+      // (A staff's butt sticks out behind him at the hip: the cape goes over it.)
+      let low = 0;
+      w.traverse((o) => {
+        const g = (o as THREE.Mesh).geometry;
+        if (!g) return;
+        if (!g.boundingBox) g.computeBoundingBox();
+        low = Math.min(low, g.boundingBox!.min.y + o.position.y);
+      });
+      cloak.over(w, new THREE.Vector3(0, low, 0), new THREE.Vector3());
+    }
   }
   const chains = held.chains && right && left ? liveChains(root, [right, left], held.chains) : null;
   const carry = acrossHold && right ? backCarry(root, body, acrossHold, right) : null;
@@ -1120,13 +1058,6 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         const cur = upper.curName;
         carry.update(dt, lower.held || ((upper.busy > 0 || lower.busy > 0) && cur !== 'Hit_A' && cur !== 'Block' && !cur.startsWith('Dodge')));
       }
-      if (hinge) {
-        // Walking it lifts a little, running it streams, falling it flies up behind him: eased, and never quite still.
-        const want = base === 'Jump_Idle' ? 1.1 : base === 'Running_A' ? 0.36 : base === 'Walking_A' ? 0.15 : 0;
-        lift += (want - lift) * Math.min(1, dt * (want > lift ? 7 : 3.5));
-        flutter += dt * (3 + lift * 13);
-        hinge.rotation.x = lift * (1 + 0.16 * Math.sin(flutter) + 0.07 * Math.sin(flutter * 2.3));
-      }
       const free = ch.ease && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
       rest?.update(dt, free, going);
       for (const s of spin) {
@@ -1160,13 +1091,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       else if (!under && sprint > 0.01) under = sprinting(sprint);
       if (open > 0.01 && !ch.stance) under = reading(under, open, ch.tome?.cast ?? null);
       if (under) (poser ??= new Poser(root, body)).apply(under);
-      if (drape && hinge) {
-        // However he's held, his cape hangs down from his back and outside his legs, not through them.
-        const set = !!(ch.stance || lower.held);
-        const to = set || carried ? drape((ch.stance?.hang ?? 0) < 0.5) : null;
-        fall += ((set && to ? -to.lean * 0.85 : 0) - fall) * (1 - Math.exp(-9 * dt));
-        if (to) clear += (to.clear - clear) * (1 - Math.exp(-(to.clear > clear ? 70 : 12) * dt));
-        hinge.rotation.x = Math.max(-0.5, Math.min(1.9, Math.max(hinge.rotation.x + fall, to ? clear : -9)));
+      if (cloak) {
+        owed += dt;
+        if (!ch.far || ++idleFrames % 3 === 0 || !owed) {
+          cloak.update(owed);
+          owed = 0;
+        }
       }
       // (Last: they hang from wherever all that has put the hands.)
       threads?.update(dt);
