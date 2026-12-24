@@ -16,9 +16,12 @@ export const MEMORIES = {
       'Stop! Don’t you dare sit in that chair! I followed you all the way here! I had a whole speech ready, and now I’m out of breath!',
     ],
     arbiter: [
-      ['arbiter', 'Perrin Rook, you’re under arrest. I followed you here, and I’ve got the form. Wait. Is that the King of Aurelia? What’s he doing here?'],
-      ['king', 'You must be Selwyn. I’m the one who leaves your orders on the chair. It’s nice to meet you at last.'],
-      ['arbiter', 'It was you? I’ve followed those orders for twenty years, sir. I never knew who was writing them.'],
+      ['arbiter', 'Perrin Rook, you’re under arrest. I followed you here, and I’ve got the form. Wait. Is that the King of Aurelia? Forgive me, Your Majesty. I didn’t see you there.'],
+      ['king', 'You must be Arbiter Selwyn. I’m the one who leaves your orders on the chair. It’s nice to meet you at last.'],
+      ['arbiter', 'Then it’s you I’ve been serving, Your Majesty. I’ve carried out every one of your orders for twenty years, and I never knew your name. It’s the greatest honor of my life to meet you.'],
+      ['king', 'Please, stand up. When you’ve seen what those orders were for, you may wish you’d never knelt to me.'],
+      ['arbiter', 'As you wish, Your Majesty.'],
+      'Hold on. He gives the orders? The King does? And you’re kneeling to him?',
       ['king', 'You’d better all come. I’m going to take you into my memory, to find out why I started this. Would you take my hand?'],
     ],
     hint: 'Take his hand.',
@@ -85,7 +88,7 @@ export const MEMORIES = {
       ],
       [
         ['king', 'There should be a note here, too. I was very busy that week. I meant to leave one the next time.'],
-        ['arbiter', 'You didn’t, sir. I’ve read all the files. There was never another warning.'],
+        ['arbiter', 'I’m afraid you didn’t, Your Majesty. I’ve read all the files. There was never another warning.'],
       ],
       [
         ['king', 'There’s a sign here, but I can’t read it. Was this place important?'],
@@ -112,9 +115,9 @@ export const MEMORIES = {
     husk: [
       ['husk', 'Send the letters to both armies. Don’t sign them. Expected deaths: four hundred.'],
       ['emeric', 'That’s the part of him that gives the orders. It’s forgotten why it started, so it just keeps going. Please stop it. I’m not strong enough to do it by myself.'],
-      ['arbiter', 'Is that an order, sir?'],
+      ['arbiter', 'Is that an order, Your Majesty?'],
       ['emeric', 'Yes. I suppose it is.'],
-      ['arbiter', 'Then it’s the first one anybody’s ever given me face to face. And it’s the first one I’ve ever liked. Stand back, please.'],
+      ['arbiter', 'Then I’ll carry it out gladly. It’s the first one anybody’s ever given me face to face, and it’s the first one I’ve been proud of. Stand back, please.'],
     ],
     /** Back again, having seen all that. */
     skip: [['husk', 'Send the letters to both armies. Don’t sign them. Expected deaths: four hundred.']],

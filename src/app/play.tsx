@@ -263,7 +263,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const spellIcons = hud.spells.map((id) => (id ? SPELL_ICON(id) : null));
   const peekIcons = hud.peek.map((id) => (id ? SPELL_ICON(id) : null));
 
-  const talking = !!panel && (panel.id === 'arbiter' || LODGE_PANEL.has(panel.id));
+  const talking = !!panel && (panel.id === 'arbiter' || panel.id === 'venn' || LODGE_PANEL.has(panel.id));
   return (
     <View style={styles.root}>
       {/* A new world builds a fresh scene. (Each of these needs a key of its own: two alike and React can leave the old

@@ -639,6 +639,8 @@ export class WorldRuntime {
     // (In steps, so the display is only redrawn when something on it has changed.)
     const steps = (x: number) => Math.round(x * 25) / 25;
     const cd = p.spellCd.map((c, i) => steps(Math.min(1, c / this.spellCooldowns[i]))) as [number, number, number];
+    // (He's beaten, and there's only talking left to do.)
+    const beaten = !!b?.king && ['kneel', 'rest', 'choose', 'after'].includes(b.king.stage);
     return {
       hp: Math.ceil(p.hp),
       maxHp: this.stats.maxHp,
@@ -692,8 +694,8 @@ export class WorldRuntime {
       dark: !!b?.stalk?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
       guides: !b?.stalk && !b?.king,
       way: ((w) => (w && Math.hypot(w.x - p.x, w.z - p.z) > w.near + 0.75 ? w.say : null))(this.way()),
-      sneaking: !!b?.stalk || b?.king?.stage === 'mind',
-      unarmed: !!b?.stalk || (b?.king?.stage === 'mind' && !b.king.mind!.armed),
+      sneaking: !!b?.stalk || b?.king?.stage === 'mind' || beaten,
+      unarmed: !!b?.stalk || (b?.king?.stage === 'mind' && !b.king.mind!.armed) || beaten,
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,
       cut: ((c) => (c ? { key: c.key, name: c.name, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STAFF_SPILL } from './staffs';
 import { swatting } from './swat';
+import { kneeling } from './stance';
 import { ROLL_TIME, rolledOver, rolling } from './roll';
 import type { Tome } from './tome';
 import { ELEMENT_COLOR, ELEMENT_CORE, HAIR_COLORS, HAIRED, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
@@ -550,6 +551,8 @@ interface UnitView {
   floored: number;
   /** How far into swatting at locusts it is (0..1). */
   swat?: number;
+  /** How far down on one knee (0..1). */
+  knelt?: number;
   /** How far through a roll it was, last frame (0: not rolling). */
   rolls?: number;
   /** When (by the scene's clock) the blow it is throwing lands. */
@@ -758,6 +761,9 @@ export class WorldScene {
   private lodge: Lodge | null = null;
   /** How far the picture's gone over to your bed. */
   private abed = 0;
+  private homage = 0;
+  private shotAt = new THREE.Vector3();
+  private shotOf = new THREE.Vector3();
   private skyGate: ReturnType<typeof makeSkyPortal> | null = null;
   private gateOpen = 0;
   /** Whether a sky portal is open now (each new one opens with a flash). */
@@ -2214,6 +2220,26 @@ export class WorldScene {
       cam.position.set(cam.position.x + (-2.2 + sx - cam.position.x) * k, cam.position.y + (3 - cam.position.y) * k, cam.position.z + (1.7 + sz - cam.position.z) * k);
       cam.lookAt(look);
     }
+    // (Selwyn, on one knee to the King: from the side, with the two of them in it, and whichever side you aren't.)
+    const court = sim.battle?.king;
+    const homage = !!court?.arbiter?.rook?.kneel && !!court.who;
+    this.homage += ((homage ? 1 : 0) - this.homage) * (1 - Math.exp(-(homage ? 3.2 : 4.5) * dt));
+    if (homage) {
+      const { arbiter: s, who: u } = court;
+      const [mx, mz] = [(s!.x + u!.x) / 2, (s!.z + u!.z) / 2];
+      const far = Math.hypot(u!.x - s!.x, u!.z - s!.z) || 1;
+      const [ox, oz] = [(u!.z - s!.z) / far, -(u!.x - s!.x) / far];
+      const near = (p.x - mx) * ox + (p.z - mz) * oz > 0 ? -1 : 1;
+      const out = 3.6 + far * 0.42;
+      this.shotAt.set(mx + ox * near * out, sim.arena.heightAt(mx, mz) + 1.5, mz + oz * near * out);
+      this.shotOf.set(mx, sim.arena.heightAt(mx, mz) + 1.5, mz);
+    }
+    if (this.homage > 0.002) {
+      const k = this.homage;
+      const look = cam.getWorldDirection(this.tmp).multiplyScalar(6).add(cam.position).lerp(this.shotOf, k);
+      cam.position.lerp(this.shotAt, k);
+      cam.lookAt(look);
+    }
     let fov = this.stage.aim(sim, cam, dt);
     // (The opening shot of the first drop takes the camera over, lens and all.)
     this.introDt = dt;
@@ -3165,7 +3191,8 @@ export class WorldScene {
     v.rolls = rolls;
     if (ch) {
       v.swat = Math.min(1, Math.max(0, (v.swat ?? 0) + (u.pester && !v.floored && !(u.frozen ?? 0) ? dt * 5 : -dt * 7)));
-      ch.stance = caught?.stance ?? (rolls > 0 && !v.floored ? rolling(rolls) : v.swat > 0.01 && !v.floored ? swatting(this.clock, u.uid, v.swat) : null);
+      v.knelt = Math.min(1, Math.max(0, (v.knelt ?? 0) + (u.rook?.kneel ? dt : -dt) / 0.9));
+      ch.stance = caught?.stance ?? (rolls > 0 && !v.floored ? rolling(rolls) : v.swat > 0.01 && !v.floored ? swatting(this.clock, u.uid, v.swat) : v.knelt > 0.005 ? kneeling(v.knelt) : null);
       if (v.bare !== !!caught?.bare) {
         v.bare = !!caught?.bare;
         // (A soldier's arms are drawn in one with him, carried on these two bones: shrunk to nothing, so are they.)

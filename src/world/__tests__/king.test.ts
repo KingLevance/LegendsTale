@@ -225,6 +225,20 @@ describe('Emeric Lorne', () => {
     expect(names).toContain(0);
   });
 
+  it('has Selwyn on one knee to him when he says whose orders they were, and to say goodbye, and up again after', () => {
+    const { hero } = sent('uphold');
+    const down: string[] = [];
+    let n = 0;
+    play(KING.uphold, hero, 5, rivalFor(hero, KING.uphold, 5), (sim) => {
+      const k = sim.battle!.king!;
+      if (k.stage === 'clash' && n++ % 5 === 0) k.tapped = true;
+      if (k.stage === 'choose') k.ending = 'open';
+      const at = k.arbiter?.rook!.kneel ? (k.mind?.room ?? k.stage) : 'up';
+      if (down[down.length - 1] !== at) down.push(at);
+    }, 900);
+    expect(down).toEqual(['up', 'tomb', 'up', 'rest', 'up']);
+  });
+
   it('only has to be gone through once: his head', () => {
     let s = sent('uphold');
     const seen: string[] = [];

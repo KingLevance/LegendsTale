@@ -72,6 +72,7 @@ export function follow(k: King, sim: Sim, dt: number, kit: KingKit, look?: Spot,
     const at = { x: p.x - Math.sin(p.yaw) * 1.8 + Math.cos(p.yaw) * side * wide, z: p.z - Math.cos(p.yaw) * 1.8 - Math.sin(p.yaw) * side * wide };
     const d = far(at, w);
     w.rook!.home = { x: w.x, z: w.z };
+    if (w.rook!.stay) return;
     if (d > 15) return kit.put(w, at.x, at.z);
     if (!keepUp(w, at.x, at.z, dt, kit.walk)) w.rook!.mark = look ?? { x: p.x + Math.sin(p.yaw) * 6, z: p.z + Math.cos(p.yaw) * 6 };
   });
@@ -156,6 +157,11 @@ function rise(k: King, m: Mind, r: Rival, kit: KingKit) {
   m.t = 0;
 }
 
+/** Which line of it Selwyn kneels at. */
+const KNEELS = MEMORIES.tomb.arbiter.findIndex((l) => typeof l !== 'string' && l[1].includes('honor of my life'));
+/** Where to look to have the both of them. */
+const beside2 = (p: Spot, a: Spot, b: Spot): Look => ({ x: p.x + ((a.x + b.x) / 2 - p.x) * 1.5, z: p.z + ((a.z + b.z) / 2 - p.z) * 1.5 });
+
 /** One step of it: 'fight' when there's nothing left to do but that; or something for the camera to come round to. */
 export function stepMind(k: King, m: Mind, r: Rival, sim: Sim, dt: number, kit: KingKit): Look | 'fight' | null {
   const p = sim.player;
@@ -177,7 +183,7 @@ export function stepMind(k: King, m: Mind, r: Rival, sim: Sim, dt: number, kit: 
     return null;
   }
   const { room, step } = m;
-  follow(k, sim, dt, kit, room !== 'tomb' && !quiet(r) ? (m.self ?? undefined) : undefined);
+  follow(k, sim, dt, kit, quiet(r) ? undefined : room === 'tomb' ? k.who! : (m.self ?? undefined));
 
   if (room === 'tomb') {
     const u = k.who!;
@@ -200,15 +206,29 @@ export function stepMind(k: King, m: Mind, r: Rival, sim: Sim, dt: number, kit: 
     } else if (step === 1) {
       if (!quiet(r)) return null;
       const a = Math.atan2(u.x - p.x, u.z - p.z);
-      k.arbiter = kit.arbiter(p.x + Math.cos(a) * 3 - Math.sin(a), p.z - Math.sin(a) * 3 - Math.cos(a));
+      // (Between you and him, off to one side of the way.)
+      k.arbiter = kit.arbiter(u.x - Math.sin(a) * 3.4 + Math.cos(a) * 1.5, u.z - Math.cos(a) * 3.4 - Math.sin(a) * 1.5);
+      k.arbiter.rook!.mark = { x: k.rook!.x, z: k.rook!.z };
       kit.act('arbiter.flit', 'light', k.arbiter.x, k.arbiter.z);
       if (m.skip) {
         away('seat');
         return null;
       }
+      k.arbiter.rook!.stay = true;
       say(r, MEMORIES.tomb.arbiter);
       next(2);
-    } else if (quiet(r)) {
+      return beside2(p, k.arbiter, u);
+    } else if (!quiet(r)) {
+      // (Down on one knee, once it's plain whose orders they've been, and up when he says so.)
+      const at = MEMORIES.tomb.arbiter.findIndex((l) => (typeof l === 'string' ? l : l[1]) === r.line);
+      const s = k.arbiter!.rook!;
+      if (at > 0) s.mark = { x: u.x, z: u.z };
+      const was = s.kneel;
+      if (at >= 0) s.kneel = at === KNEELS || at === KNEELS + 1;
+      if (s.kneel) p.bound = Math.max(p.bound ?? 0, 0.2);
+      if (s.kneel && !was) return beside2(p, k.arbiter!, u);
+    } else {
+      Object.assign(k.arbiter!.rook!, { stay: false, kneel: false });
       m.marks = [u];
       hint(r, MEMORIES.tomb.hint);
       if (far(p, u) < 3) {

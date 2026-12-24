@@ -46,6 +46,9 @@ export interface RookMind {
   phase: 1 | 2;
   /** How much they've learned from losing to you (0 to 3). */
   grown: number;
+  /** (Selwyn, to the King.) Down on one knee; and staying where they are, though you've moved off. */
+  kneel?: boolean;
+  stay?: boolean;
   /** What they'll do next, whatever they'd have chosen. */
   next?: RookMove;
   /** How hard they hit you (1; less after each time you fall). */

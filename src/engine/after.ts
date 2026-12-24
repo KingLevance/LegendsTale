@@ -257,7 +257,7 @@ export const LORNE: Record<Path, KingSaid> = {
       ['you', 'Sixty-one at the Sundering, and {toll} in the war I chose. It was the only way to get close to him. If I’d told you, it would have all been for nothing.'],
       ['you', 'And if I hadn’t chosen a war, they’d have used Speaker Rime’s plan. She was going to burn four villages in one night. She’s the one who picked Eskerfell, Perrin.'],
       'But she gave me my name.',
-      ['arbiter', 'I delivered the order to burn Eskerfell. I never even asked what it was for. I’d like to sit down.'],
+      ['arbiter', 'I delivered the order to burn Eskerfell. I was so proud to serve that I never asked what it was for. I’m ashamed of that.'],
       'You all had reasons. I just saw his, and they were really good ones. It’s still what you did.',
       ['king', 'Yes. It is. Thank you for saying it.'],
     ],
@@ -267,6 +267,7 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'Take my sword, too. I gave a sword to every king, to keep them fighting, and I kept the best one. It’s called the Sword of Nine Kings, after the nine I pretended to be.'],
       ['king', 'There’s a scroll with it. That’s my blood magic, the way I first wrote it, when it only hurt the person casting it.'],
       ['king', 'I don’t have to do this anymore, do I? Then I’d like to go now. I’m not scared at all.'],
+      ['arbiter', 'Goodbye, Your Majesty. You can rest now. We’ll look after the city.'],
     ],
     after: [
       'He’s gone. He only looked about thirty.',

@@ -424,6 +424,8 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
   }
   if (k.stage === 'rest') {
     const gone = (u.leap ?? 0) >= 60;
+    // (Selwyn's down on one knee for the last of it, till he's gone.)
+    if (k.arbiter && r.line && r.voice === 'arbiter') k.arbiter.rook!.kneel = true;
     if (!quiet(r)) return null;
     if (k.step === 0) {
       k.step = 1;
@@ -438,6 +440,7 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
     }
     if (k.step === 1 && k.t > REST + 2) {
       k.step = 2;
+      if (k.arbiter) k.arbiter.rook!.kneel = false;
       say(r, said.after!);
       return beside(p, k.rook!);
     }

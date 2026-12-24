@@ -58,6 +58,12 @@ export function between(a: Stance, b: Stance, k: number): Stance {
   return o;
 }
 
+/** Down on one knee with the head bowed, a hand to the heart, and what's in the other stood up beside them; `k` of the way
+ *  there from whatever the clip has them doing. */
+const KNELT: Stance = { ...REST, drop: 0.6, lean: 0.34, nod: 0.45, r: [-0.52, -0.05, 0.46], rt: [-0.04, 1, 0.06], l: [-0.22, -0.42, 0.42], rf: [-0.24, 0.12, -0.72], lf: [0.26, 0, 0.5] };
+const CLIP: Stance = { ...REST, drop: 0, walk: 1, rs: 1, ls: 1 };
+export const kneeling = (k: number) => between(CLIP, KNELT, k * k * (3 - 2 * k));
+
 /** Where a line of stances has the body at time `t`. */
 export function flow(t: number, line: Beat[]): Stance {
   let i = 0;
