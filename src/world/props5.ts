@@ -1,6 +1,5 @@
-// Props for the Demon Sword's moves: a rip in the air, the hands of shadow that pull it open, the black sun seen
-// through it, the great blade drawn out of it, and a world breaking like glass. See cutaway.ts for what each kind's
-// numbers mean.
+// Props for the Demon Sword's moves: hands of shadow, a great barbed blade, and a world breaking like glass. See cutaway.ts
+// for what each kind's numbers mean.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -21,7 +20,6 @@ const q1 = new THREE.Quaternion();
 const m4 = new THREE.Matrix4();
 const sc = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
-const clamp = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** A number in 0..1 that's always the same for the same `i` and `salt`. */
 const hash = (i: number, salt = 0) => {
   const s = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
@@ -29,135 +27,12 @@ const hash = (i: number, salt = 0) => {
 };
 
 export function lookFor5(kind: PropKind, lent: Lent): Look | null {
-  if (kind === 'tear') return tear();
   if (kind === 'claw') return claw();
   if (kind === 'soul') return soul(lent);
   if (kind === 'greatblade') return greatblade(lent);
   if (kind === 'shards') return shards();
   return lookFor6(kind);
 }
-
-// ---------------------------------------------------------------------------------------------------------------------
-// A rip in the air.
-
-const T_N = 72;
-const BAR = new THREE.PlaneGeometry(1, 1);
-
-function tear(): Look {
-  const g = new THREE.Group();
-  // The dark through it: a fan from its middle out to its edge.
-  const fillGeo = new THREE.BufferGeometry();
-  const fillPos = new Float32Array((T_N + 1) * 3);
-  const fillIdx: number[] = [];
-  for (let i = 0; i < T_N; i++) fillIdx.push(0, 1 + i, 1 + ((i + 1) % T_N));
-  fillGeo.setAttribute('position', new THREE.BufferAttribute(fillPos, 3));
-  fillGeo.setIndex(fillIdx);
-  const fillMat = new THREE.MeshBasicMaterial({ color: '#070002', transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide });
-  const fill = new THREE.Mesh(fillGeo, fillMat);
-  // Its burning edge: a band outward from the rim (white at the rim, its colour beyond, gone at the outside), and a
-  // thinner one inward.
-  const edgeGeo = new THREE.BufferGeometry();
-  const edgePos = new Float32Array(T_N * 3 * 3);
-  const edgeCol = new Float32Array(T_N * 3 * 4);
-  const edgeIdx: number[] = [];
-  for (let i = 0; i < T_N; i++) {
-    const a = i * 3;
-    const b = ((i + 1) % T_N) * 3;
-    edgeIdx.push(a, b, a + 1, b, b + 1, a + 1, a, a + 2, b, b, a + 2, b + 2);
-  }
-  edgeGeo.setAttribute('position', new THREE.BufferAttribute(edgePos, 3));
-  edgeGeo.setAttribute('color', new THREE.BufferAttribute(edgeCol, 4));
-  edgeGeo.setIndex(edgeIdx);
-  const edgeMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
-  const edge = new THREE.Mesh(edgeGeo, edgeMat);
-  fill.frustumCulled = edge.frustumCulled = false;
-  fill.renderOrder = 1;
-  edge.renderOrder = 2;
-  // (Shut, it's a line of light.)
-  const slitMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
-  const slitGlow = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
-  const slit = new THREE.Mesh(BAR, slitMat);
-  const slit2 = new THREE.Mesh(BAR, slitGlow);
-  slit.renderOrder = slit2.renderOrder = 3;
-  const flat = new THREE.Group();
-  flat.add(fill, edge, slit2, slit);
-  // What's seen through it: a black sun ringed in red.
-  const ring = new CardSprite(false, 7);
-  const haze = new CardSprite(false, 6);
-  const wash = new CardSprite(false, 0);
-  g.add(wash.mesh, flat, haze.mesh, ring.mesh);
-  return {
-    obj: g,
-    pose(pr, t, camera) {
-      const open = clamp(pr.h);
-      const L = pr.r * 0.5;
-      const W = pr.r * (0.006 + 0.3 * open);
-      const jag = pr.m;
-      flat.position.set(pr.x, pr.y, pr.z);
-      flat.quaternion.copy(camera.quaternion);
-      flat.rotateZ(-pr.k);
-      c1.set(pr.color);
-      const glow = pr.r * (0.03 + 0.035 * open) * (1 + 0.25 * Math.sin(t * 31));
-      for (let i = 0; i < T_N; i++) {
-        const s = (i / T_N) * Math.PI * 2;
-        const sn = Math.sin(s);
-        // (Pointed at both ends; torn, its edge is all teeth, and never still.)
-        const tooth = jag * open * ((hash(i, 1) - 0.5) * 0.5 + (hash(i, 2) > 0.8 ? 0.45 : 0) + 0.08 * Math.sin(t * 9 + i * 2.3));
-        const x = Math.sign(sn) * Math.pow(Math.abs(sn), 1.25) * W * (1 + tooth);
-        const y = Math.cos(s) * L * (1 + tooth * 0.25);
-        const len = Math.hypot(x, y) || 1;
-        const ox = (x / len) * glow * (1 + 2.2 * jag * open * hash(i, 3));
-        const oy = (y / len) * glow * (1 + 2.2 * jag * open * hash(i, 3));
-        fillPos[(1 + i) * 3] = x;
-        fillPos[(1 + i) * 3 + 1] = y;
-        const e = i * 9;
-        edgePos[e] = x;
-        edgePos[e + 1] = y;
-        edgePos[e + 3] = x + ox;
-        edgePos[e + 4] = y + oy;
-        edgePos[e + 6] = x - ox * 0.35;
-        edgePos[e + 7] = y - oy * 0.35;
-        const k = i * 12;
-        const flick = 0.75 + 0.25 * Math.sin(t * 23 + i * 1.9);
-        edgeCol[k] = edgeCol[k + 1] = edgeCol[k + 2] = 1;
-        edgeCol[k] = 1;
-        edgeCol[k + 1] = 0.82 + 0.18 * c1.g;
-        edgeCol[k + 2] = 0.8 + 0.2 * c1.b;
-        edgeCol[k + 3] = pr.a * flick;
-        edgeCol[k + 4] = c1.r;
-        edgeCol[k + 5] = c1.g;
-        edgeCol[k + 6] = c1.b;
-        edgeCol[k + 7] = 0;
-        edgeCol[k + 8] = c1.r;
-        edgeCol[k + 9] = c1.g;
-        edgeCol[k + 10] = c1.b;
-        edgeCol[k + 11] = 0;
-      }
-      fillGeo.attributes.position.needsUpdate = true;
-      edgeGeo.attributes.position.needsUpdate = true;
-      edgeGeo.attributes.color.needsUpdate = true;
-      fillMat.opacity = pr.a;
-      edgeMat.opacity = 1;
-      const shut = clamp(1 - open * 5) * pr.a;
-      slit.visible = slit2.visible = shut > 0.01;
-      slit.scale.set(pr.r * 0.022, pr.r * 1.02, 1);
-      slit2.scale.set(pr.r * 0.09, pr.r * 1.08, 1);
-      slitMat.opacity = shut;
-      slitGlow.color.copy(c1);
-      slitGlow.opacity = shut * 0.6;
-      // (The sun shows once the gap is wide enough to hold it.)
-      const near = clamp((60 - pr.r) / 30);
-      const sun = clamp((open - 0.3) / 0.4) * pr.a * near;
-      const size = W * 1.15;
-      ring.show('ring', pr.x, pr.y, pr.z, size, '#ff2a30', sun, camera, { hot: 0.9 });
-      haze.show('light', pr.x, pr.y, pr.z, size * 1.5, pr.color, sun * 0.4, camera, { hot: 0.2 });
-      wash.show('light', pr.x, pr.y, pr.z, pr.r * (0.5 + 0.9 * open), pr.color, pr.a * 0.55 * near, camera, { hot: 0.4 });
-    },
-  };
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// The black sun.
 
 // ---------------------------------------------------------------------------------------------------------------------
 // A hand of shadow on an arm of black strands.

@@ -18,6 +18,7 @@ import { lookFor18 } from './props18';
 import { lookFor19 } from './props19';
 import { lookFor20 } from './props20';
 import { lookFor21 } from './props21';
+import { lookFor22 } from './props22';
 import { lookFor3 } from './props3';
 
 export interface Look {
@@ -87,6 +88,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'skyfire' || kind === 'blackfire' || kind === 'wildfire' || kind === 'skyash') return lookFor19(kind);
   if (kind === 'glasssky' || kind === 'panes' || kind === 'flatmoon') return lookFor20(kind);
   if (kind === 'rend' || kind === 'titanhand') return lookFor21(kind);
+  if (kind === 'totality' || kind === 'sunsword') return lookFor22(kind);
   if (kind === 'judge') return judge();
   const wet = lookFor15(kind);
   if (wet) return wet;

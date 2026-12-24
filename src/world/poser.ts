@@ -181,7 +181,7 @@ export class Poser {
         // (A staff lies along the fist, most else out past the thumb: whichever way it's hung there, its own y.)
         // (A sword is set in it at a slant: it's the blade itself that's to be pointed. The scenes made for the lighter ones
         // point them by the hand, and are left so.)
-        lies(l.slot.getObjectByName('kinghilt') ?? (s.pump ? l.slot.getObjectByName('hilt') : null) ?? l.slot.children[0] ?? l.slot, qw);
+        lies(l.slot.getObjectByName('kinghilt') ?? (s.pump || s.edge > 0.5 ? l.slot.getObjectByName('hilt') : null) ?? l.slot.children[0] ?? l.slot, qw);
         e.set(0, 1, 0).applyQuaternion(qw);
         this.from(h.set(0, 0, 0), s.rt, 1, g).normalize();
         turn(l.end, q.setFromUnitVectors(e, g).slerp(NONE, 1 - held));

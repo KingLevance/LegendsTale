@@ -136,11 +136,7 @@ export type PropKind =
   // A burning moon, `r` across: mottled, cracked with dark, a corona round it. `h` is its heat: 0 a dull red, 1
   // white-hot. `k`: how much of it is still black (1: a ball of night with fire only at its heart; 0: all fire).
   | 'moon'
-  // (These are in props5.ts.) A rip in the air at (x,y,z), turned to the camera: `r` long, a slit of light at `h` 0 and
-  // torn wide at 1, leaning `k` radians to the right; `m`: how ragged its edge is (0 a clean eye, 1 all teeth). A black
-  // sun shows through it once it's open.
-  | 'tear'
-  // A hand of shadow on an arm of black strands, from its root at (x,y,z) to what it takes hold of at (tx,ty,tz): the
+  // (These are in props5.ts.) A hand of shadow on an arm of black strands, from its root at (x,y,z) to what it takes hold of at (tx,ty,tz): the
   // hand `r` long, the arm arched `h` high, its palm toward (nx,ny,nz); `m`: which hand (1 or -1); `k`: how the grip
   // glows.
   | 'claw'
@@ -156,6 +152,13 @@ export type PropKind =
   // (nx,ny,nz), the hand `r` long, its fingers closed by `h` (0 flat, 1 a fist); `k` its heat; `m` below zero for the other
   // hand, and 2 for one that's only seen where the tear is open.
   | 'titanhand'
+  // (props22.ts.) The sun going out, the way (nx,nz) lies: `h` of it still to be covered (1..0), the night come by `k`; `m`: its
+  // ring gone red; `tx`: that running down the sky; `ty`: what covers it broken up; `tz`: day come back, this far out from it
+  // (radians).
+  | 'totality'
+  // What came down out of it, from (x,y,z) to (tx,ty,tz), `h` of the way there. `m` 0: a sword, `r` from its middle to its
+  // edge, white-hot by `k`; 1: a rope of it, pouring; 2: a wall of it standing on that line, `r` tall (`h`: how far up).
+  | 'sunsword'
   // A great barbed blade of crystal from its pommel at (x,y,z) to its point at (tx,ty,tz): `r` how broad for its
   // length (1: as made), turned about its length by `h` radians.
   | 'greatblade'

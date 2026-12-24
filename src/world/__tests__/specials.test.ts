@@ -142,6 +142,32 @@ describe('special moves', () => {
   });
 
   // Rend Reality: with the Demon Sword the souls go into the blade, and its swings hurl slices while they last.
+  it('Blood Eclipse: the sun goes out and comes back, and everyone is left where they can be', () => {
+    const { sim, foes } = crowd(4);
+    const l = withStaff('demonblade');
+    Object.assign(sim.player, { x: 0, z: 30, y: sim.arena.heightAt(0, 30), surge: 1 });
+    foes.forEach((u, i) => Object.assign(u, { x: (i - 1) * 1.5, z: 20, y: sim.arena.heightAt(0, 20), hp: 1e6, maxHp: 1e6 }));
+    const seen: { t: number; over: number; night: number; dawn: number; blade: boolean }[] = [];
+    step(sim, special(), stats, l, 1 / 30);
+    step(sim, makeInput(), stats, l, 1 / 30); // (its script runs from the frame after it's called for)
+    for (let i = 0; i < 1200 && sim.cut; i++) {
+      const sky = sim.cut.props.find((p) => p.on && p.kind === 'totality')!;
+      seen.push({ t: sim.cut.t, over: sky.h, night: sky.k, dawn: sky.tz, blade: sim.cut.props.some((p) => p.on && p.kind === 'sunsword' && p.m === 0) });
+      step(sim, makeInput(), stats, l, 1 / 30);
+    }
+    expect(sim.cut).toBeNull();
+    // Broad day, then none of the sun left and the whole of the night; and at the end of it, day again.
+    expect(seen[0]).toMatchObject({ over: 1, blade: false });
+    expect(seen[0].night).toBeLessThan(0.05);
+    expect(seen.some((s) => s.over === 0 && s.night === 1)).toBe(true);
+    expect(seen.some((s) => s.blade)).toBe(true);
+    expect(seen[seen.length - 1]).toMatchObject({ over: 1, night: 0 });
+    // The caster's where they were, and those who lived through it are on the field and not under it.
+    expect(Math.hypot(sim.player.x, sim.player.z - 30)).toBeLessThan(0.5);
+    for (let i = 0; i < 90; i++) step(sim, makeInput(), stats, l, 1 / 30);
+    for (const u of foes) expect(Math.abs(u.y - sim.arena.heightAt(u.x, u.z))).toBeLessThan(3);
+  });
+
   it.each([['demonblade', true], ['manasword', false]] as [StaffId, boolean][])('Rend Reality with %s: souls in the blade: %s', (staff, fed) => {
     const { sim, foes } = crowd(4);
     const l: Loadout = { ...withStaff(staff), spells: ['riftrend', 'frostnova', 'spark'] };
