@@ -4,13 +4,12 @@ import { describe, expect, it } from '@jest/globals';
 import { ENDINGS, JOBS, KING } from '../../engine/after';
 import { storyContracts } from '../../engine/board';
 import { CONTRACT_BY_ID } from '../../engine/content';
-import { contractLock, newGame, reduce } from '../../engine/game';
+import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
 import { trackedGoal } from '../../engine/goal';
 import { BELL, EMBERS, RECORDS, TOMBS } from '../../engine/records';
 import { deserialize, serialize } from '../../engine/saveFormat';
 import { CAUSE, choosing, CLUES, comparing, GATE, gateReady, heirWaiting, LANTERN_ID, letterFor, nightNow, type Path, picking, rivalFor, sallowWaiting, type Story, storyGoal, storyOf, storySoFar, SUNDERING, towerWaiting, vennWaiting } from '../../engine/story';
 import type { GameState, Hero } from '../../engine/types';
-import { battleStats } from '../../engine/game';
 import { makeBattleSim } from '../sim';
 
 const ROADS: Path[] = ['overthrow', 'uphold'];

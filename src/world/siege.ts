@@ -100,7 +100,7 @@ export const SECOND_WINDS = 4;
 /** How far off the camp the second lot of guards are waiting, and how near is home. */
 const CUT_OFF = 46;
 const HOME = 13;
-const CLOSE = 4.2;
+const CLOSE = 5;
 
 export const makeSiege = (day: 1 | 2 = 1, camp = { x: 0, z: 0 }): Siege => ({ day, camp, captain: null, marshal: null, stage: day === 1 ? 'front' : 'meet', t: 0, clock: 0, x: 0, z: 0, r: RING, read: false, turned: false, wave: 0, pause: 0, boss: null, seals: 0, seal: -1, ward: { x: 0, z: 0 }, away: false, told: {} });
 

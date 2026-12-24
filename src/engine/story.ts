@@ -257,7 +257,7 @@ export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | '
     ['arbiter', 'Thank you, everyone. That’s enough. The Concord deals with its own mages, so I’ll handle these two myself.'],
     ['arbiter', 'I’m Arbiter Selwyn. I enforce the Concord’s rules. I’m sorry about this. You were both very good workers.'],
     'You told two whole armies to kill us?!',
-    ['arbiter', 'You opened a sealed letter, and you broke into our records. I can’t let you walk away with what you know.'],
+    ['arbiter', 'You took a bag that belongs to us, and now there’s a page missing from our Record House. I can’t let you walk away with what you know.'],
   ],
   seal: [['arbiter', 'Hold still, please. This will be over in a moment.'], 'That’s going to hit everything! Get over here, inside my ward!'],
   safe: ['She hit her own soldiers! She didn’t even look!'],

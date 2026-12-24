@@ -16,7 +16,7 @@ import { MAGIC } from '../engine/schools';
 import { type Adviser, AFTER_HER, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
 import { PERMISSION, selwynSays, TOWER, type TowerLine, WAR } from '../engine/tower';
 import { HOSTED, hostSays } from '../engine/lodge';
-import { BELL, EMBERS, FOUND, HAND, MATCHED, NIGHT_IDS, pagesFor, RECORDS, STONES } from '../engine/records';
+import { FOUND, HAND, MATCHED, NIGHT_IDS, nightKind, pagesFor, RECORDS, STONES } from '../engine/records';
 import { playSfx } from '../audio/sound';
 import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, comparing, GATE, gateReady, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
@@ -271,9 +271,6 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   );
 }
 
-/** What's not really a contract: who's with you, and what sort of a night it is. */
-const NIGHT_DETAIL = (id: string, hero: Hero) => (id === RECORDS ? 'With Perrin · no fighting' : id === BELL ? 'With Perrin · both armies' : id === EMBERS ? 'With Grandmaster Venn · nobody’s hired you for this one' : `${storyOf(hero).choice === 'overthrow' ? 'With Perrin' : 'On your own'} · nobody’s hired you for this one`);
-
 /** One contract on the board. */
 function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef; peace: boolean; onAccept: (c: ContractDef, other?: boolean) => void }) {
   const story = storyOf(hero);
@@ -288,7 +285,7 @@ function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef;
       active={c.id === storyGoal(hero)?.contract}
       icon={c.hunt && !night ? 'hunt' : c.id === LANTERN_ID || c.id === RECORDS ? 'lantern' : c.kind === 'front' ? 'front' : 'raid'}
       name={`${c.name}  ${'★'.repeat(c.tier)}`}
-      detail={night ? NIGHT_DETAIL(c.id, hero) : c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${c.hunt ? 'Hunt, on your own' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
+      detail={night ? nightKind(c.id, storyOf(hero).choice) : c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${c.hunt ? 'Hunt, on your own' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
       description={picked && c.id === picked.id ? picked.means : c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
     >
       {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}

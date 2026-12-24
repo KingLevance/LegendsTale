@@ -1,12 +1,11 @@
 /* Drakmoor Gate, both days of it: the bot plays each from the drop to the way home. */
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID, SPELLS } from '../../engine/content';
-import { contractLock, newGame, reduce } from '../../engine/game';
+import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
 import { AFTER_GATE, CLUES, comparing, gateReady, nightNow, plazaTalk, rivalFor, SALLOW, sallowScroll, sallowWaiting, SIEGE, vennSays } from '../../engine/story';
 import { BELL, HAND, RUN, searchPapers, TRUCE } from '../../engine/records';
 import type { Hero } from '../../engine/types';
 import { makeHubSim, dig, step } from '../sim';
-import { battleStats } from '../../engine/game';
 import { makeInput } from '../input';
 import { SEAL_TIME } from '../arbiter';
 import { GEAR, play } from './botPlay';

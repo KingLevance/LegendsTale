@@ -18,29 +18,33 @@ export const TOMBS = 'tombs';
 /** The four of them. */
 export const NIGHT_IDS: string[] = [RECORDS, BELL, EMBERS, TOMBS];
 
+/** What sort of a night it is, and who's with you, for the board. */
+export const nightKind = (id: string, path?: Path) =>
+  id === RECORDS ? 'With Perrin · no fighting' : id === BELL ? 'With Perrin · both armies' : `${id === EMBERS ? 'With Grandmaster Venn' : path === 'overthrow' ? 'With Perrin' : 'On your own'} · nobody’s hired you for this one`;
+
 // ---- The courier's bag -------------------------------------------------------------------------------------------------
 
 export const gatePapers = (): Paper[] => [
   {
-    over: 'SEALED · ORDERS FROM THE KING OF DRAKMOOR',
+    over: 'COPY · ORDERS FROM THE KING OF DRAKMOOR',
     title: 'Hold the gate until the evening bell tomorrow',
     body: ['The League’s second army won’t arrive in time to attack you. We’ve made sure of that. You will lose about four hundred soldiers, which is the number we agreed on.', 'When the bell rings, stop fighting and open the second letter.'],
-    sign: 'Give this to Counselor Krane, who will hand it to the King',
-    rook: 'These are orders from the King of Drakmoor, but the King hasn’t seen them yet. Somebody else wrote them for him. They’re fake!',
+    sign: 'Copy for the Record House. The first one went to Counselor Krane, who will say it’s from the King.',
+    rook: 'This is what Drakmoor’s army was sent this morning. They think it’s from their King, but he didn’t write it. It’s a fake!',
   },
   {
-    over: 'SEALED · ORDERS FROM THE COUNCIL OF THE VERDANE LEAGUE',
+    over: 'COPY · ORDERS FROM THE COUNCIL OF THE VERDANE LEAGUE',
     title: 'Attack the gate until the evening bell tomorrow',
     body: ['Drakmoor’s extra soldiers won’t arrive in time to help them. We’ve made sure of that. You will lose about four hundred soldiers, which is the number we agreed on.', 'When the bell rings, stop fighting and open the second letter.'],
-    sign: 'Give this to Treasurer Loom, who will hand it to the Council',
-    rook: 'It’s the same letter, sent to the other army! And I’ve seen this handwriting before. It’s the same as the letter from the barrow.',
+    sign: 'Copy for the Record House. The first one went to Treasurer Loom, who will say it’s from the Council.',
+    rook: 'And this is what our side was sent. It’s the same letter! And I’ve seen this handwriting before. It’s the same as the letter from the barrow.',
   },
 ];
 /** Then the Concord's own people come for it, and it's back to your camp with the bag. */
 export const RUN: Record<'first' | 'second' | 'home', Said[]> = {
   first: [['warden', 'That bag belongs to the Concord. Hand it over, please.'], 'Those are Concord guards! Take the bag back to our camp, quick! I’ll slow them down!'],
   second: [['warden', 'Stop! You aren’t allowed to read that!'], 'Don’t stop! We’re nearly at the tents!'],
-  home: ['We made it. They won’t try anything here, in front of the whole camp.', 'Both letters say to open a second letter tomorrow, when the bell rings. But there’s no second letter in the bag. I don’t like that.', 'Keep these safe. I’m going to find out whose handwriting this is. Come and find me by the fountain.'],
+  home: ['We made it. They won’t try anything here, in front of the whole camp.', 'Both letters say to open a second letter tomorrow, when the bell rings.', 'But there’s no second letter in this bag. The armies must already have it. I don’t like that.', 'Keep these safe. I’m going to find out whose handwriting this is. Come and find me by the fountain.'],
 };
 
 // ---- Whose hand it is --------------------------------------------------------------------------------------------------
@@ -60,7 +64,7 @@ export const HAND: { before: string[]; ask: string; look: string; with: { id: st
     'It’s the same on mine. But Grandmaster Venn writes the licenses. Venn’s the one who’s been forging the letters!',
     'Venn always asks me if I’ve eaten. Why would Venn do this?',
     'We can’t just ask. If the Concord’s behind all of it, they’d know about us in five minutes.',
-    'But Venn has to keep a copy of everything, and all the copies go to the Concord’s Record House. It’s out in the woods, an hour from here.',
+    'But it says “Copy for the Record House” at the bottom of both letters. That’s where the Concord keeps everything Venn writes. It’s out in the woods, an hour from here.',
     'Let’s go tonight. We’ll have to sneak in. If the guards see us, the Concord will know that we know.',
   ],
 };
@@ -116,14 +120,14 @@ export function searchPapers(hero: Hero): Paper[] {
 export const TRUCE: Record<'hello' | 'captain' | 'marshal' | 'turn', Said[]> = {
   hello: ['They’ve stopped for an hour to carry off the wounded. When the bell rings, they’ll open that second letter.', 'Show the League’s captain first. We were fighting for the League yesterday, so they ought to listen to us.'],
   captain: [
-    ['you', 'Captain, these are your orders from yesterday. And this is what Drakmoor was sent.'],
+    ['you', 'Captain, this is a copy of your orders from yesterday. And this one went to Drakmoor.'],
     ['captain', 'It’s the same letter. It’s even got the same number of dead on it. Who wrote this?'],
     'The Concord did! They wrote both of them. Please, whatever the second letter says, don’t do it.',
     ['captain', 'Show it to Drakmoor’s marshal, over there. If they’ll stop, so will we.'],
   ],
   marshal: [
     ['marshal', 'You’ve got a nerve, walking over here. What do you want?'],
-    ['you', 'This is the letter you were sent yesterday, and this is the one the League was sent. The same person wrote them both.'],
+    ['you', 'This is a copy of the orders you were sent yesterday, and this one went to the League. The same person wrote them both.'],
     ['marshal', 'It does look like the same writing. But that’s the King’s own seal on it.'],
     ['marshal', 'There’s the bell. I’m sorry, but I have my orders. I have to open the second letter now.'],
   ],
