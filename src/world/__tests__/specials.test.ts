@@ -168,6 +168,45 @@ describe('special moves', () => {
     for (const u of foes) expect(Math.abs(u.y - sim.arena.heightAt(u.x, u.z))).toBeLessThan(3);
   });
 
+  it.each([['demonblade', 3], ['demonblade', 12], ['manasword', 3]] as [StaffId, number][])('Heavenbreak with %s on %i: nobody left behind in it', (staff, many) => {
+    const { sim, foes } = crowd(many);
+    const sword = staff === 'demonblade';
+    const l: Loadout = { ...withStaff(staff), spells: ['heavenbreak', 'frostnova', 'spark'] };
+    Object.assign(sim.player, { x: 0, z: 30, y: sim.arena.heightAt(0, 30), mana: 1e6 });
+    foes.forEach((u, i) => Object.assign(u, { x: ((i % 4) - 1) * 1.5, z: 20 - Math.floor(i / 4), hp: 1e6, maxHp: 1e6 }));
+    for (const u of foes) u.y = sim.arena.heightAt(u.x, u.z);
+    const input = makeInput();
+    input.spells[0] = true;
+    step(sim, input, stats, l, 1 / 30);
+    const cut = sim.cut!;
+    expect(cut.id).toBe('heavenbreak');
+    const moon = () => cut.props.filter((p) => p.on && p.kind === 'flatmoon');
+    let [between, shut, high] = [0, false, 0];
+    for (let i = 0; i < 1200 && sim.cut; i++) {
+      step(sim, makeInput(), stats, l, 1 / 30);
+      const [a, b] = moon();
+      if (!sword || !a || !b || cut.t < 9.5) continue;
+      // Everyone hangs in the gap between the halves, with neither in front of them; and the caster never goes through one.
+      if (cut.t > 10.2 && cut.t < 12.6) {
+        for (const v of cut.victims) {
+          expect(Math.abs(v.x - (a.x + b.x) / 2)).toBeLessThan(6);
+          high = Math.max(high, v.y - sim.arena.heightAt(v.x, v.z));
+        }
+        expect(Math.abs(sim.player.x - (a.x + b.x) / 2)).toBeLessThan(8);
+        between++;
+      }
+      if (cut.t > 13.3 && cut.t < 14) shut = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.01;
+    }
+    expect(sim.cut).toBeNull();
+    expect(cut.t).toBeCloseTo(sword ? 16.6 : 14.8, 0);
+    expect(cut.total).toBe(true);
+    expect([between > 50, shut, high > 5]).toEqual([sword, sword, sword]);
+    for (const v of cut.victims) expect(v.dealt / v.full).toBeGreaterThan(0.95);
+    expect(Math.hypot(sim.player.x, sim.player.z - 30)).toBeLessThan(6);
+    for (let i = 0; i < 90; i++) step(sim, makeInput(), stats, l, 1 / 30);
+    for (const v of cut.victims) expect(Math.abs(v.u.y - sim.arena.heightAt(v.u.x, v.u.z))).toBeLessThan(3);
+  });
+
   it.each([['demonblade', true], ['manasword', false]] as [StaffId, boolean][])('Rend Reality with %s: souls in the blade: %s', (staff, fed) => {
     const { sim, foes } = crowd(4);
     const l: Loadout = { ...withStaff(staff), spells: ['riftrend', 'frostnova', 'spark'] };
