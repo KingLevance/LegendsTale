@@ -624,20 +624,25 @@ describe('travel by portal', () => {
     expect(witness.state).toBe('windup');
     let caught = 0;
     let landed1 = 0;
+    let rolled = 0;
     let together = 0;
     for (let i = 0; i < 30 * 3.2; i++) {
       const was = [witness.guard, duel.guard, witness.hp, duel.hp];
+      const up = !duel.roll;
       step(sim, makeInput(), stats, loadout, 1 / 30);
       for (const [f, g, h] of [[witness, was[0], was[2]], [duel, was[1], was[3]]] as [Unit, number, number][]) {
         if (f.guard > g) caught++;
         else if (f.hp < h) landed1++;
       }
+      if (up && duel.roll) rolled++;
       if (i > 3 && witness.state === 'windup' && duel.state === 'windup') together++;
     }
-    expect(caught).toBeGreaterThanOrEqual(3);
+    expect(caught).toBeGreaterThanOrEqual(2);
+    // (And one, a great overhead one, his foe rolls right out from under.)
+    expect(rolled).toBe(1);
     expect(landed1).toBeGreaterThanOrEqual(1);
     // (Not a flurry: each blow has a beat after it, to be seen going through and what it did, before the answer.)
-    expect(caught + landed1).toBeGreaterThanOrEqual(4);
+    expect(caught + landed1).toBeGreaterThanOrEqual(3);
     expect(caught + landed1).toBeLessThanOrEqual(6);
     expect(together).toBe(0);
     expect(witness.target).toBe(duel);

@@ -171,6 +171,9 @@ const LOCK_REACH = 44;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** A new run of luck. */
+const anew = () => Math.floor(Math.random() * 1e9);
+
 export class WorldRuntime {
   readonly sim: Sim;
   readonly input = makeInput();
@@ -224,7 +227,7 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed));
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew()) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed));
     if (testing(state.hero)) this.sim.lots = 0;
     this.turnUp();
     // Out of a school's door, looking across the plaza.

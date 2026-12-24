@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STAFF_SPILL } from './staffs';
 import { swatting } from './swat';
+import { ROLL_TIME, rolledOver, rolling } from './roll';
 import type { Tome } from './tome';
 import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
@@ -232,6 +233,10 @@ const ROOK_BLOWS: Record<number, string> = { 0: '2H_Melee_Attack_Stab', 2: '2H_M
 const SOLO_BACK = 16;
 const INTRO_BACK = 2.5;
 const INTRO_OUT = 3.3;
+/** How high up him (a man of 1) he turns over about, in a roll. */
+const ROLL_MID = 0.72;
+/** ...and how much lower he is at the bottom of it. */
+const ROLL_LOW = 0.52;
 /** How a fighter stands with a foe in front of him and no blow in hand: on guard, not at ease. (Not a champion:
     his long axe held out at the ready would be through the man in front of him.) */
 const ON_GUARD: Partial<Record<UnitKind, string>> = { soldier: 'Unarmed_Idle', fiend: 'Unarmed_Idle' };
@@ -488,6 +493,8 @@ interface UnitView {
   floored: number;
   /** How far into swatting at locusts it is (0..1). */
   swat?: number;
+  /** How far through a roll it was, last frame (0: not rolling). */
+  rolls?: number;
   /** When (by the scene's clock) the blow it is throwing lands. */
   strikeAt: number;
   /** Where the point of its blade was when it last left a streak, and when. */
@@ -1923,6 +1930,8 @@ export class WorldScene {
       switch (s.element) {
         case 'fire':
           P.emit({ x, y, z, spread: big ? 1.6 : 0.8, life: big ? 0.6 : 0.32, size: s.size * (big ? 1.6 : 2.2), color: '#ffd27a', fadeTo: '#d8301a', gravity: -3, drag: 3 });
+          // (The great one the battle opens on burns all over.)
+          if (s.over) for (let j = 0; j < 2; j++) P.emit({ x: x + (Math.random() - 0.5) * 1.3, y: y + (Math.random() - 0.4) * 1.3, z: z + (Math.random() - 0.5) * 1.3, spread: 1.2, life: 0.55, size: s.size * 1.5, grow: -0.6, color: '#ffbe5c', fadeTo: '#e8481c', gravity: -4, drag: 2.5 });
           if (big && Math.random() < 0.35) P.emit({ x, y, z, spread: 0.8, life: 1.2, size: s.size * 2.5, grow: 2.2, color: '#c4bab4', fadeTo: '#f2eeea', alpha: 0.28, gravity: -1.5, drag: 2, glow: false });
           break;
         case 'frost':
@@ -2151,6 +2160,15 @@ export class WorldScene {
       const striking = u.state === 'windup' || (u.state === 'recover' && u.timer > u.def.rate * 0.6);
       // Mid-stride, the two halves of a step turn about (each soldier in his own time).
       const pose = striking ? POSE.strike : u.moving ? (Math.floor(this.clock * 3.2 + u.uid * 0.37) % 2 ? POSE.strideA : POSE.strideB) : POSE.stand;
+      const over = (u.roll ?? 0) > 0 ? rolledOver(1 - u.roll! / ROLL_TIME) : 0;
+      if (over) {
+        // (Rolling: turned about his middle, brought low.)
+        const m = 0.9 * s;
+        const [rx, ry, rz] = [at.x - Math.sin(u.yaw) * m * Math.sin(over), u.y + 0.65 * s - m * Math.cos(over), at.z - Math.cos(u.yaw) * m * Math.sin(over)];
+        crowd.blob(at.x, u.y, at.z, 1.25 * s, sim.arena.slopeAt?.(at.x, at.z, this.slope));
+        if (!this.mid.has(u.uid) || !crowd.stamp(u.def.kind, sideOf(u), POSE.strike, rx, ry, rz, u.yaw, over, s * 0.8)) crowd.pawn(sideOf(u), rx, ry, rz, u.yaw, over, s * 0.8);
+        continue;
+      }
       const y = u.y + (u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) * 0.1 * s : 0);
       crowd.blob(at.x, u.y, at.z, 1.25 * s, sim.arena.slopeAt?.(at.x, at.z, this.slope));
       if (!this.mid.has(u.uid) || !crowd.stamp(u.def.kind, sideOf(u), pose, at.x, y, at.z, u.yaw, 0, s)) crowd.pawn(sideOf(u), at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
@@ -2295,7 +2313,7 @@ export class WorldScene {
         // A meteor: a glowing rock, tumbling.
         mesh.material = this.rockMat;
         mesh.geometry = this.fx.rock;
-        mesh.scale.setScalar(s.size * 0.85);
+        mesh.scale.setScalar(s.size * (s.over ? 0.5 : 0.85));
         mesh.rotation.set(this.clock * 3, this.clock * 2, 0);
       } else if (s.element === 'frost') {
         mesh.material = this.shotMat('frostCore');
@@ -2972,9 +2990,13 @@ export class WorldScene {
     body.root.scale.setScalar(v.size);
     body.root.rotation.z = 0;
     if (caught) this.poseCaught(u, v, caught);
+    // Rolling clear of something: over and up again (0..1).
+    const rolls = !caught && (u.roll ?? 0) > 0 && u.air <= 0 && u.down <= 0 ? 1 - u.roll! / ROLL_TIME : 0;
+    if (rolls > 0) this.tumble(u, v, rolls, dt);
+    v.rolls = rolls;
     if (ch) {
       v.swat = Math.min(1, Math.max(0, (v.swat ?? 0) + (u.pester && !v.floored && !(u.frozen ?? 0) ? dt * 5 : -dt * 7)));
-      ch.stance = caught?.stance ?? (v.swat > 0.01 && !v.floored ? swatting(this.clock, u.uid, v.swat) : null);
+      ch.stance = caught?.stance ?? (rolls > 0 && !v.floored ? rolling(rolls) : v.swat > 0.01 && !v.floored ? swatting(this.clock, u.uid, v.swat) : null);
       if (v.bare !== !!caught?.bare) {
         v.bare = !!caught?.bare;
         // (A soldier's arms are drawn in one with him, carried on these two bones: shrunk to nothing, so are they.)
@@ -3178,6 +3200,24 @@ export class WorldScene {
   }
 
   /** Someone caught in a special move: laid out, turned head over heels (about their middle), shrunk, as it says. */
+  /** Head over heels, this far through it (see roll.ts): turned about his middle, near enough, as he goes along. */
+  private tumble(u: Unit, v: UnitView, k: number, dt: number) {
+    const root = v.body.root;
+    const turn = rolledOver(k);
+    const m = ROLL_MID * u.def.scale;
+    root.rotation.x = turn;
+    // (Curled up, he's lower to the ground than he is tall: his back goes along it, he doesn't fly.)
+    root.position.y += m - m * Math.cos(turn) - u.def.scale * (ROLL_LOW * (0.5 - 0.5 * Math.cos(turn)) + 0.18 * Math.max(0, -Math.sin(turn)));
+    root.position.x -= Math.sin(v.yaw) * m * Math.sin(turn);
+    root.position.z -= Math.cos(v.yaw) * m * Math.sin(turn);
+    if (dt <= 0) return;
+    const was = v.rolls ?? 0;
+    if (was === 0) this.sound('swing', u.x, u.z, 16, 0.45);
+    // The dust off the ground, as his back meets it and as his feet do.
+    for (const at of [0.32, 0.78])
+      if (was < at && k >= at) for (let i = 0; i < 5; i++) this.particles.emit({ x: u.x + (Math.random() - 0.5) * 0.7, y: u.y + 0.15, z: u.z + (Math.random() - 0.5) * 0.7, spread: 1.4, life: 0.7, size: 0.55, grow: 1.8, color: '#cbbfa8', alpha: 0.35, gravity: -0.4, drag: 2.5, glow: false });
+  }
+
   private poseCaught(u: Unit, v: UnitView, c: CutVictim) {
     const root = v.body.root;
     root.scale.setScalar(v.size * c.scale);

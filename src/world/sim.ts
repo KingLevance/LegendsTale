@@ -1,6 +1,7 @@
 /* The real-time world: the mage, the armies, spells in flight. It knows nothing about three.js or React, so it can be
    tested. In Magacia (the hub) there is no battle, only walking and talking; on a contract, `battle` holds the fight.
    Each step returns events for the runtime to act on (a station talked to, a contract finished). */
+import { rolledFar, ROLL_FAR, ROLL_TIME } from './roll';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, NATIONS, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { BattleStats } from '../engine/game';
 import { isKing, KING } from '../engine/after';
@@ -322,6 +323,8 @@ export interface Travel {
   dive?: number;
   /** The first drop opens on the fight from one of your soldiers' eyes: seconds into that, before you fall. */
   intro?: number;
+  /** Those below have seen you coming down on them (see scatter). */
+  cleared?: boolean;
 }
 
 /** A portal: Magacia's beside the board (upright), or one torn open in the sky over a fight. `power` 0..1 is how
@@ -406,6 +409,9 @@ export interface Unit {
   dodgeX: number;
   dodgeZ: number;
   dodgeCd: number;
+  /** Rolling clear of something (see roll.ts), the same way: seconds left of it, and how far it takes him. */
+  roll?: number;
+  rollFar?: number;
   /** Badly hurt: seconds left of falling back to regroup (once per life). */
   retreat: number;
   fled: boolean;
@@ -518,6 +524,8 @@ export interface Projectile {
   /** A stone from a siege engine: how fast it's drawn down (it's lobbed), and what it does to what's built. */
   fall?: number;
   wreck?: number;
+  /** Lobbed clean over whatever stands between: nothing stops it till there's only this much of its life left. */
+  over?: number;
 }
 
 export type EffectKind = 'burst' | 'nova' | 'zap' | 'heal' | 'blink' | 'ward' | 'slash' | 'land' | 'deflect';
@@ -737,17 +745,18 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
 /** On the field and on your feet: something the other side can see, aim at and hit. */
 const present = (p: Player) => p.down === 0 && !p.travel;
 
-/** Magacia: nobody to fight, four stations to visit. */
-export function makeHubSim(stats: BattleStats, rook = false, from?: Element): Sim {
-  return visit(makeHub(rook, from), stats);
+/** Magacia: nobody to fight, four stations to visit. (`seed`: a new one each visit, or its luck runs the same way every time: the same blood drawn, in the same
+    order, whenever you go to the yard.) */
+export function makeHubSim(stats: BattleStats, rook = false, from?: Element, seed = 1): Sim {
+  return visit(makeHub(rook, from), stats, seed);
 }
 /** Inside one of its schools. */
-export function makeSchoolSim(stats: BattleStats, school: Element): Sim {
-  return visit(makeSchool(school), stats);
+export function makeSchoolSim(stats: BattleStats, school: Element, seed = 1): Sim {
+  return visit(makeSchool(school), stats, seed);
 }
-function visit(arena: Arena, stats: BattleStats): Sim {
+function visit(arena: Arena, stats: BattleStats, seed: number): Sim {
   const gate: Gate | null = arena.portal ? { ...arena.portal, sky: false, power: 0, closing: false } : null;
-  const sim: Sim = { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(1), nextId: 1, menace: 0, witness: null };
+  const sim: Sim = { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed), nextId: 1, menace: 0, witness: null };
   // The training yard's dummies: a Champion in the middle, soldiers and an archer round it.
   const y = arena.yard;
   if (y) {
@@ -2238,6 +2247,7 @@ function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, 
     if (u.team === team || u.state === 'dead') continue;
     const d = Math.hypot(u.x - x, u.z - z);
     if (d >= radius + u.def.scale * 0.5 || d < inner) continue;
+    if (!fromPlayer && (u.roll ?? 0) > 0) continue; // (rolling clear of it)
     damageUnit(sim, u, damage * (o.flat ? 1 : 1 - 0.4 * Math.min(1, d / radius)), fromPlayer, element);
     if (u.screened === sim.time && (u.state as UnitState) !== 'dead' && screenUp(u.screen!, sim.time)) continue; // (none of it reached him)
     caught.push(u);
@@ -3940,7 +3950,37 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
     Object.assign(foe, { x: s.x, z: s.z, y: sim.arena.heightAt(s.x, s.z), yaw: Math.atan2(best.x - s.x, best.z - s.z), target: best, state: 'recover', timer: 0.55, brace: 0.57, stun: 0, dodge: 0, retreat: 0, rally: 0 });
     Object.assign(best, { yaw: Math.atan2(s.x - best.x, s.z - best.z), state: 'windup', timer: 0.45, stun: 0, dodge: 0, retreat: 0, rally: 0 });
     keepClear(sim, [best, foe], 0, true);
+    fireball(sim, best, foe);
   }
+}
+
+/** Behind the pair the opening shot is on, two more fights are going on; and a ball of fire comes down out of the sky on
+    them, and they all dive clear of it. */
+const FIRE_FALL = 1.1;
+function fireball(sim: Sim, a: Unit, b: Unit) {
+  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  const fx = (b.x - a.x) / d;
+  const fz = (b.z - a.z) / d;
+  // (The way the picture looks past them: see introShot.)
+  const wx = (fx + fz) * Math.SQRT1_2;
+  const wz = (fz - fx) * Math.SQRT1_2;
+  // (Out in the open to the right of them, not behind them.)
+  const at = freeSpot(sim.arena, (a.x + b.x) / 2 + wx * 6.8 - wz * 2.9, (a.z + b.z) / 2 + wz * 6.8 + wx * 2.9, 1.5);
+  const near = (team: Team) => sim.units.filter((u) => u.team === team && u !== a && u !== b && !u.rook && !u.perch && u.state !== 'dead' && (u.def.kind === 'soldier' || u.def.kind === 'fiend') && Math.hypot(u.x - at.x, u.z - at.z) < 26).sort((p, q) => Math.hypot(p.x - at.x, p.z - at.z) - Math.hypot(q.x - at.x, q.z - at.z));
+  const [ours, theirs] = [near(0), near(1)];
+  for (let i = 0; i < Math.min(2, ours.length, theirs.length); i++) {
+    const s = i ? 1.7 : -1.7;
+    for (const [u, t, k] of [[ours[i], theirs[i], -0.8], [theirs[i], ours[i], 0.8]] as [Unit, Unit, number][]) {
+      const q = freeSpot(sim.arena, at.x + wz * s + wx * k, at.z - wx * s + wz * k, 0.45 * u.def.scale);
+      Object.assign(u, { x: q.x, z: q.z, y: sim.arena.heightAt(q.x, q.z), target: t, retarget: 1.5, state: 'recover', timer: 0.2 + (k > 0 ? 0.5 : 0), yaw: Math.atan2(wx * -k, wz * -k), stun: 0, down: 0, brace: 0, dodge: 0, dodgeCd: 0, retreat: 0, rally: 0 });
+    }
+  }
+  for (const u of sim.units) if (Math.hypot(u.x - at.x, u.z - at.z) < 5) u.dodgeCd = 0;
+  const x = at.x + wx * 20;
+  const z = at.z + wz * 20;
+  const g = 16;
+  const rise = sim.arena.heightAt(at.x, at.z) - (sim.arena.heightAt(x, z) + 13);
+  sim.projectiles.push({ id: sim.nextId++, team: 1, fromPlayer: false, x, y: sim.arena.heightAt(x, z) + 13, z, vx: (at.x - x) / FIRE_FALL, vy: rise / FIRE_FALL + (g * FIRE_FALL) / 2, vz: (at.z - z) / FIRE_FALL, damage: 12, radius: 3, element: 'fire', size: 1.15, life: FIRE_FALL + 1, over: 1.2, fall: g, owner: 0 });
 }
 
 /** How likely each kind is to hop aside from a missile it sees coming (skeletons are nimble; champions and bosses don't bother). */
@@ -4194,12 +4234,81 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
 }
 
 /** See a missile coming close and, sometimes, hop out of its way. */
+/** Off he goes, rolling towards (dx, dz), or as near that way as there's room for: whatever he was doing is dropped. */
+function rollAway(sim: Sim, u: Unit, dx: number, dz: number, far = ROLL_FAR) {
+  const d = Math.hypot(dx, dz) || 1;
+  const r = 0.45 * u.def.scale;
+  let best: [number, number] = [dx / d, dz / d];
+  let most = -1;
+  // (Straight there; or, with a rock or a wall in the way, bent round to one side of it.)
+  for (const a of [0, 0.7, -0.7, 1.3, -1.3]) {
+    const x = (dx * Math.cos(a) - dz * Math.sin(a)) / d;
+    const z = (dx * Math.sin(a) + dz * Math.cos(a)) / d;
+    let clear = far;
+    for (const o of coverNear(sim.arena, u.x, u.z)) {
+      if (o.broken) continue;
+      const along = (o.x - u.x) * x + (o.z - u.z) * z;
+      if (along > 0 && along - o.r < clear && Math.abs((o.x - u.x) * z - (o.z - u.z) * x) < o.r + r) clear = Math.max(0, along - o.r - r);
+    }
+    if (clear <= most + 0.4) continue;
+    most = clear;
+    best = [x, z];
+    if (clear >= far) break;
+  }
+  u.roll = ROLL_TIME;
+  u.rollFar = far;
+  u.dodge = 0;
+  [u.dodgeX, u.dodgeZ] = best;
+  u.dodgeCd = 3 + (u.uid % 4) * 0.5;
+  u.yaw = Math.atan2(best[0], best[1]);
+  u.brace = u.chain = 0;
+  if (u.state === 'windup') u.state = 'move';
+}
+/** Whoever is watching the battle open from the sky sees it at its liveliest. */
+const opening = (sim: Sim) => sim.player.travel?.kind === 'drop' && sim.player.travel.intro !== undefined;
+/** Who rolls (not champions, nor Warlords: nor a mage in his robes), and how often from something about to come down on
+    their heads that they've time to see. */
+const rolls = (u: Unit) => u.def.kind === 'soldier' || u.def.kind === 'fiend' || u.def.kind === 'archer' || u.def.kind === 'spitter';
+const ROLL_CLEAR = 0.7;
+/** A stone (or a ball of fire) on its way down to him, or a Warlord's slam: he throws himself clear. */
+function rollClear(sim: Sim, u: Unit, slams: Unit[]) {
+  if (u.dodgeCd > 0 || (u.every ?? 1) > 1 || (u.roll ?? 0) > 0 || !rolls(u)) return;
+  const from = (x: number, z: number) => {
+    const d = Math.hypot(u.x - x, u.z - z);
+    if (!opening(sim) && sim.random() >= ROLL_CLEAR) u.dodgeCd = 1.2;
+    else rollAway(sim, u, d > 0.1 ? u.x - x : Math.sin(u.uid), d > 0.1 ? u.z - z : Math.cos(u.uid));
+  };
+  for (const m of sim.projectiles) {
+    if (!m.fall) continue;
+    // Where it comes down, and when.
+    const up = m.y - u.y;
+    const t = (m.vy + Math.sqrt(Math.max(0, m.vy * m.vy + 2 * m.fall * up))) / m.fall;
+    if (t < 0.12 || t > (m.over ? 0.38 : 0.5)) continue;
+    const x = m.x + m.vx * t;
+    const z = m.z + m.vz * t;
+    if (Math.hypot(u.x - x, u.z - z) < m.radius + 0.6) return from(x, z);
+  }
+  for (const o of slams) if (o.team !== u.team && o.state === 'windup' && o.timer < 0.42 && Math.hypot(u.x - o.x, u.z - o.z) < 6.6) return from(o.x, o.z);
+}
+/** You, coming down out of the sky: your own side dive out from under you, and those of theirs quick enough. */
+function scatter(sim: Sim) {
+  const p = sim.player;
+  const tr = p.travel;
+  if (tr?.kind !== 'drop' || tr.cleared || p.vy > -15 || p.y - sim.arena.heightAt(p.x, p.z) > -p.vy * 0.5) return;
+  tr.cleared = true;
+  for (const u of sim.units) {
+    const d = Math.hypot(u.x - p.x, u.z - p.z);
+    if (d > LAND_RADIUS || u.state === 'dead' || !rolls(u) || u.stun > 0 || u.down > 0 || u.air > 0 || u.uid === sim.witness || sim.random() >= (u.team === 0 ? 0.85 : 0.25)) continue;
+    rollAway(sim, u, d > 0.1 ? u.x - p.x : 1, u.z - p.z);
+  }
+}
+
 function dodgeMissiles(sim: Sim, u: Unit) {
   const skill = DODGE[u.def.kind];
   // (Nor does anyone too far off for you to see it bother.)
   if (!skill || u.dodgeCd > 0 || u.state === 'windup' || (u.every ?? 1) > 1) return;
   for (const m of sim.projectiles) {
-    if (m.team === u.team) continue;
+    if (m.team === u.team || m.fall) continue;
     const rx = u.x - m.x;
     const rz = u.z - m.z;
     if (rx > 14 || rx < -14 || rz > 14 || rz < -14) continue;
@@ -4219,6 +4328,11 @@ function dodgeMissiles(sim: Sim, u: Unit) {
     if (sx * mx + sz * mz < 0) {
       sx = -sx;
       sz = -sz;
+    }
+    // (Something with a blast to it, or now and then a plain arrow, he goes right down and over to get clear of.)
+    if (rolls(u) && (m.radius > 0 || (u.uid + m.id) % 2 === 0)) {
+      rollAway(sim, u, sx, sz);
+      return;
     }
     u.dodge = 0.3;
     u.dodgeX = sx;
@@ -4343,6 +4457,8 @@ const WINDUP_TIME = 0.5;
     between blows they shift round each other rather than stand and wait. */
 const COMBO: Partial<Record<UnitKind, number>> = { soldier: 0.38, fiend: 0.3, brute: 0.3 };
 const EVADE: Partial<Record<UnitKind, number>> = { soldier: 0.14, fiend: 0.22, archer: 0.3, spitter: 0.2, mage: 0.2 };
+/** ...and how often he rolls right out from under a heavy one. */
+const ROLL_HEAVY = 0.42;
 /** How long each blow takes to land from its start, as a share of the kind's usual windup: plain, quick, heavy, riposte. */
 const SWING_TIME = [1, 0.66, 1.3, 0.6];
 /** Flat on its back for this long (the last part of it getting up). */
@@ -4433,11 +4549,15 @@ function duelling(sim: Sim, u: Unit, pair = duel(sim)): Unit | null {
   return u === pair[0] ? pair[1] : u === pair[1] ? pair[0] : null;
 }
 
-/** Is the next blow of that fight one that's caught (two in three are)? `count`: it's landing now, so count it. */
+/** What comes of the next blow of that fight: two caught, the third (a great overhead one) rolled out from under, and
+    the answer to that one gets home; and so on. */
+const DUEL = ['caught', 'caught', 'roll', 'lands'] as const;
+const duelNext = (sim: Sim) => DUEL[(sim.duelBlows ?? 0) % DUEL.length];
+/** Is it one that's caught? `count`: it's landing now, so count it. */
 function duelCaught(sim: Sim, count = false): boolean {
-  const n = (sim.duelBlows ?? 0) + 1;
-  if (count) sim.duelBlows = n;
-  return n % 3 !== 0;
+  const caught = duelNext(sim) === 'caught';
+  if (count) sim.duelBlows = (sim.duelBlows ?? 0) + 1;
+  return caught;
 }
 
 /** That pair (the soldier, then his foe), while the shot is on them. */
@@ -4510,13 +4630,17 @@ function foresee(sim: Sim, u: Unit, t: Unit) {
   if (Math.cos(t.yaw - Math.atan2(u.x - t.x, u.z - t.z)) <= 0.5) return;
   const r = sim.random();
   const parry = (PARRY[t.def.kind] ?? 0) * (u.swing === 2 ? 0.6 : u.swing === 1 ? 0.7 : 1);
+  // (A great overhead blow he'd sooner be nowhere near.)
+  const slip = Math.max(EVADE[t.def.kind] ?? 0, u.swing === 2 && rolls(t) ? ROLL_HEAVY : 0) * (opening(sim) ? 1.6 : 1);
   if (r < parry) {
     u.fate = 1;
     t.brace = u.timer + 0.12;
-  } else if (r < parry + (EVADE[t.def.kind] ?? 0) && t.dodgeCd <= 0) u.fate = 2;
+  } else if (r < parry + slip && t.dodgeCd <= 0) u.fate = 2;
 }
 
 function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<Unit | 'player', number>, tac: Tactics) {
+  // (A roll that's caught by something after all is over.)
+  if (u.roll && (u.state === 'dead' || u.down > 0 || u.stun > 0 || u.air > 0 || u.vy > 0 || (u.frozen ?? 0) > 0 || u.pester)) u.roll = 0;
   u.flash = Math.max(0, u.flash - dt);
   u.slow = Math.max(0, u.slow - dt);
   if (u.frozen) u.frozen = Math.max(0, u.frozen - dt);
@@ -4710,6 +4834,20 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
     return done();
   }
 
+  // --- Rolling clear: over and up again, and nothing else.
+  rollClear(sim, u, tac.slams);
+  if ((u.roll ?? 0) > 0) {
+    const k = 1 - u.roll! / ROLL_TIME;
+    u.roll = Math.max(0, u.roll! - dt);
+    if (u.state === 'recover') u.timer -= dt;
+    const v = (rolledFar(1 - u.roll / ROLL_TIME) - rolledFar(k)) * u.rollFar! * (u.slow > 0 ? 0.7 : 1);
+    moveBody(arena, u, u.dodgeX * v, u.dodgeZ * v, radius);
+    // (Up again, and round to face whoever it was.)
+    const at = u.target === 'player' ? p : u.target;
+    if (u.roll < ROLL_TIME * 0.14 && at) u.yaw = Math.atan2(at.x - u.x, at.z - u.z);
+    return done();
+  }
+
   // --- Guard up for a blow it has seen coming: squared up to whoever is throwing it, and nothing else.
   if (u.brace > 0 && u.state !== 'windup') {
     u.brace -= dt;
@@ -4809,7 +4947,19 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
         u.moving = true;
       }
       // (And the one who means to slip it goes just as it comes in.)
-      if (u.fate === 2 && u.timer < 0.17 && t.dodge <= 0 && t.state !== 'windup' && t.stun <= 0 && t.down <= 0) {
+      const pair = duelling(sim, u, tac.duel) === t;
+      const over = (pair ? duelNext(sim) === 'roll' : u.swing === 2 || (t.uid + t.blows) % 3 === 1) && rolls(t);
+      if ((pair ? over : u.fate === 2 && over) && u.fate !== 3 && u.timer < 0.3 && (t.roll ?? 0) <= 0 && t.dodge <= 0 && t.state !== 'windup' && t.stun <= 0 && t.down <= 0) {
+        // Down and out from under it, off to one side, and it hits the ground where he was.
+        u.fate = 3;
+        u.chain = 0;
+        const bx = (t.x - u.x) / (td || 1);
+        const bz = (t.z - u.z) / (td || 1);
+        // (In the opening shot, across the front of the picture.)
+        const s = pair ? -1 : t.uid % 2 ? 1 : -1;
+        rollAway(sim, t, bz * s + bx * 0.45, -bx * s + bz * 0.45, pair ? 2.5 : ROLL_FAR * 0.85);
+        if (pair) sim.duelBlows = (sim.duelBlows ?? 0) + 1;
+      } else if (!over && u.fate === 2 && u.timer < 0.17 && t.dodge <= 0 && t.state !== 'windup' && t.stun <= 0 && t.down <= 0) {
         u.fate = 3;
         const side = (t.uid + t.blows) % 3 === 0 ? (t.uid % 2 ? 0.8 : -0.8) : 0;
         const bx = (t.x - u.x) / (td || 1);
@@ -4837,7 +4987,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
           shoot(sim, u.team, false, from, to, 32, u.damage, 0, u.def.kind === 'spitter' ? 'spit' : u.def.kind === 'mage' ? 'arcane' : 'arrow', u.def.kind === 'mage' ? 0.26 : 0.16).owner = u.uid;
         } else if (boss) {
           burst(sim, u.team, false, u.x, u.y + 0.3, u.z, 6, u.damage, 'fire', stats);
-        } else if (td < reach + 0.8 && u.fate !== 3) {
+        } else if (td < reach + 0.8 && u.fate !== 3 && (t === 'player' || (t.roll ?? 0) <= 0)) {
           if (t === 'player') damagePlayer(sim, u.damage, stats, u, u);
           else hold = strike(sim, u, t, td);
         } else u.chain = 0; // (cut air: out of reach by now, or slipped)
@@ -4863,6 +5013,11 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
           // (A beat first, for the blow to be seen going through and what it did to him: then his answer.)
           partner.state = 'recover';
           partner.timer = partner.guard > 0.3 ? 0.14 : 0.26;
+          // (Rolled clear of it: he comes up off the ground and straight back in, before the other's sword is free.)
+          if ((partner.roll ?? 0) > 0) {
+            partner.timer = partner.roll! + 0.02;
+            u.timer = 1.7;
+          }
         }
       }
     }
@@ -4877,7 +5032,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
     u.yaw = Math.atan2(tx - u.x, tz - u.z);
     if (td > reach) walk(sim, u, tx, tz, 0, 1, dt);
     else if (foe.state !== 'windup') {
-      startAttack(u, tx, tz, WINDUP_TIME);
+      startAttack(u, tx, tz, WINDUP_TIME, duelNext(sim) === 'roll' ? 2 : 0);
       // (One he's to catch, he sees coming: his shield is up before it lands, not after.)
       if (duelCaught(sim)) foe.brace = u.timer + 0.12;
     }
@@ -5117,7 +5272,7 @@ function missileHits(sim: Sim, m: Projectile): [Unit | 'player' | 'world' | null
     if (Math.abs(o.x - m.x) < reach && Math.abs(o.z - m.z) < reach && m.y < g + o.h && Math.hypot(o.x - m.x, o.z - m.z) < reach) return ['world', o];
   }
   const touches = (u: Unit) => {
-    if (u.team === m.team || u.state === 'dead' || m.pierce?.includes(u.uid)) return false;
+    if (u.team === m.team || u.state === 'dead' || (!m.fromPlayer && (u.roll ?? 0) > 0.1) || m.pierce?.includes(u.uid)) return false;
     const r = u.def.scale * 0.6 + m.size;
     return Math.abs(u.x - m.x) < r && Math.abs(u.z - m.z) < r && m.y > u.y - 0.2 && m.y < u.y + u.def.scale * 2.1;
   };
@@ -5166,7 +5321,7 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
           m.vy = 0;
         }
       }
-      [hit, struck] = missileHits(sim, m);
+      [hit, struck] = m.over && m.life > m.over ? [null, null] : missileHits(sim, m);
       if (m.cleave && struck && struck.hp !== undefined) {
         damageObstacle(sim, struck, Infinity, m.x - m.vx, m.z - m.vz);
         hit = struck = null;
@@ -5198,6 +5353,17 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
       sim.cues.push({ type: 'sparks', x: m.x, y: my, z: m.z, count: 14, speed: 9, emit: { life: 0.9, size: 0.45, color: '#8a7355', gravity: 16, drag: 1, glow: false }, ring: false });
       sim.cues.push({ type: 'sparks', x: m.x, y: my, z: m.z, count: 7, speed: 4, emit: { life: 1.8, size: 1.8, grow: 2.2, color: '#cbbfa8', alpha: 0.5, gravity: -0.5, drag: 2, glow: false }, ring: false });
       sim.cues.push({ type: 'sound', id: 'boom', x: m.x, z: m.z, reach: 55, vol: 0.6 });
+    } else if (m.over) {
+      // The one the battle opens on: a great gout of fire, earth and smoke.
+      burst(sim, m.team, false, m.x, my, m.z, m.radius, m.damage, 'fire', stats);
+      const y = my + 0.3;
+      sim.cues.push({ type: 'sparks', x: m.x, y, z: m.z, count: 16, speed: 8, emit: { life: 0.65, size: 1.25, grow: 0.8, color: '#ffb347', fadeTo: '#c8321a', gravity: -3, drag: 2.6 }, ring: false });
+      sim.cues.push({ type: 'sparks', x: m.x, y, z: m.z, count: 22, speed: 13, emit: { life: 1, size: 0.34, color: '#ffd27a', fadeTo: '#d8301a', gravity: 15, drag: 0.8 }, ring: false });
+      sim.cues.push({ type: 'sparks', x: m.x, y, z: m.z, count: 14, speed: 9, emit: { life: 1, size: 0.45, color: '#7a6248', gravity: 17, drag: 0.8, glow: false }, ring: false });
+      sim.cues.push({ type: 'sparks', x: m.x, y: y + 0.6, z: m.z, count: 14, speed: 4.5, emit: { life: 2.2, size: 2.2, grow: 2.2, color: '#6d645e', fadeTo: '#c9c2bb', alpha: 0.5, gravity: -1.2, drag: 1.8, glow: false }, ring: false });
+      sim.cues.push({ type: 'light', x: m.x, y: y + 1, z: m.z, color: '#ffa040', power: 34, reach: 20, life: 0.5 });
+      sim.cues.push({ type: 'scorch', x: m.x, z: m.z, r: 2.4 });
+      sim.cues.push({ type: 'sound', id: 'explosion', x: m.x, z: m.z, reach: 60, vol: 0.8 });
     } else if (m.radius > 0) burst(sim, m.team, m.fromPlayer, m.x, my, m.z, m.radius, m.damage, m.element, stats, { show: !m.spell });
     else {
       if (m.element !== 'arrow' && !m.spell) effect(sim, 'burst', m.element, m.x, m.y, m.z, 0.9, 0.25);
@@ -5517,6 +5683,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   stepActs(sim, stats, dt);
   // While you hang in the air on the way in, the fight below all but stops.
   dt *= fightPace(sim);
+  if (b) scatter(sim);
 
   sim.menace *= Math.exp(-dt / 8);
   if (b && !over) {
