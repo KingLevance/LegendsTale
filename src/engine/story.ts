@@ -317,7 +317,10 @@ export const AFTER_GATE = [
 /** Guildmaster Venn at the board. */
 const VENN = ['These are the jobs that came in this week. Have a look and tell me which one you want.', 'I’m two weeks behind on these and I haven’t had lunch. Please, take one off my hands.', 'Careful, the ink’s still wet on that one. Do any of them look good to you?', 'You know, the stamp I use on the licenses gets warm every time. I asked about it once, and they told me never to ask again. Anyway! Which job do you want?'];
 const VENN_AFTER = ['You’re back. I’m glad, I really am. I know you’ve seen my handwriting. Please don’t ask me about it today.', 'I know what you want to ask me. I’m not ready to talk about it yet. I’m sorry.', 'You look tired. Are you eating? Take whichever job you like.'];
+/** (With a secret to tell you, they won't do it there: it's up in their room. See lodge.ts.) */
+const VENN_AWAY = 'Not out here. Anybody could be listening. Meet me in my room, in Lantern House, and I’ll tell you there.';
 export const vennSays = (hero: Hero) => {
+  if (vennWaiting(hero)) return VENN_AWAY;
   const n = Object.values(hero.completed).reduce((a, k) => a + k, 0);
   const { choice, revealed, ending } = storyOf(hero);
   const list = ending ? VENN_AFTER_ALL[free(ending) ? 'free' : 'sit'] : choice ? CHOICE[choice].venn : revealed ? VENN_AFTER : VENN;
@@ -345,7 +348,7 @@ export type Path = 'overthrow' | 'uphold';
 export const otherPath = (p: Path): Path => (p === 'overthrow' ? 'uphold' : 'overthrow');
 /** Perrin's asked, and is still waiting to be told. */
 export const choosing = (hero: Hero) => !!storyOf(hero).revealed && !storyOf(hero).choice;
-/** Venn has something for you, the first time you're at the board after that. */
+/** Venn has something for you, in their room at Lantern House. */
 export const vennWaiting = (hero: Hero) => {
   const s = storyOf(hero);
   return !!s.choice && ((!s.heard && !(s.choice === 'uphold' && s.invited)) || (!!s.settled && !s.founder) || (s.choice !== 'uphold' && (heirWaiting(hero) || picking(hero))) || (!!s.helped && !s.summoned));
@@ -415,7 +418,7 @@ export const CHOICE: Record<Path, Choice> = {
     ],
     venn1: [
       'I heard what you told Perrin. Sit down for a minute, before I lose my nerve.',
-      'I’m the one who forges the letters. I can copy every king’s handwriting. And every time I did it, I made one extra copy and hid it in my lunch cupboard.',
+      'I’m the one who forges the letters. I can copy every king’s handwriting. And every time I did it, I made one extra copy and hid it over there, in my lunch cupboard.',
       'Take the copies to the Sundering. If the two armies hold their letters side by side, they’ll see that the same person wrote both.',
       'But go to Hollin first. It’s a little Frostmark village, and the Concord is going to burn it down tonight to start the war. Please hurry.',
     ],
@@ -426,7 +429,7 @@ export const CHOICE: Record<Path, Choice> = {
       'So he wrote it himself. The other rulers were tricked, but he wasn’t. He knew all about Eskerfell. And Pell says the missing magic is going straight to his palace.',
       'And look at the handwriting. It’s exactly the same as on the charter that founded this city, and that’s three hundred years old. How is that possible?',
     ],
-    venn: ['I haven’t forged a single letter all week. I just sit here holding the pen.', 'Are you going today? You don’t have to tell me. Just let me know when you’re back safe, would you?', 'I’ve had two lunches today. I eat when I’m nervous.'],
+    venn: ['Here’s this week’s jobs. If you want to talk about anything else, come up to my room.', 'Are you going today? You don’t have to tell me. Just let me know when you’re back safe, would you?', 'I’ve had two lunches today. I eat when I’m nervous.'],
     posted: 'Aurelia and the Clans are about to go to war over Hollin. The Concord’s advisers have told each army that the other one did it. You have Venn’s copies in your bag, and they prove it’s all a lie.',
     settled: { title: 'The Sundering, called off', text: 'You showed both armies their letters, and they saw that one person had written both. They went home without fighting. Vale and Rime have been arrested. Perrin is still afraid of what will happen to mages now.' },
     paid: 'Both armies chipped in to pay you. There’s a button in there.',
@@ -449,7 +452,7 @@ export const CHOICE: Record<Path, Choice> = {
     ],
     given: { title: 'An invitation', text: 'Please come to the Concord’s tower, under the castle, behind the Guild Board. Come alone, and don’t tell anybody. Signed, Arbiter Selwyn.' },
     venn2: [
-      'Come close, and keep your voice down. A letter came for you. It’s from the King of Aurelia. He says you did good work, and he’ll be sending for you soon.',
+      'Shut the door behind you, please. A letter came for you. It’s from the King of Aurelia. He says you did good work, and he’ll be sending for you soon.',
       'But I’m the one who forges the King’s letters, and I didn’t write this. He wrote it himself.',
       'And it’s the same handwriting as the orders on the empty chair! Selwyn brings those down to me to copy out, so I’d know it anywhere. The King of Aurelia is the one giving the orders!',
       'Here’s the strangest part. It also matches the charter that founded this city, and that’s three hundred years old. How can it be the same person?',
@@ -630,17 +633,17 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   }
   if (!s.choice) return { title: 'The Choice', goal: 'Perrin’s waiting by the fountain for your answer.' };
   if (climbing(hero)) return { title: 'The Invitation', goal: 'Go up to the Concord’s tower. The door is under the castle, behind the Guild Board.' };
-  if (!s.heard) return { title: 'The Choice', goal: 'See Venn at the Guild Board, and find out how to begin.' };
+  if (!s.heard) return { title: 'The Choice', goal: 'Venn wants to talk to you in private. Go to Venn’s room, in Lantern House.' };
   if (letterFor(hero)) return { title: 'A Warning', goal: s.wrote ? 'Slip the letter under Perrin’s door, in Lantern House.' : 'Write Perrin a warning, at the desk in your room in Lantern House.' };
   if (!s.caused) return { title: 'The Cause', goal: s.choice === 'overthrow' ? 'Go to Hollin tonight, and stop the Concord from burning it down.' : 'Perrin’s been warned. Go and burn down Hollin, in the Aurelian coat.', contract: CAUSE[s.choice] };
-  if (s.settled && !s.founder) return { title: 'The Letter Venn Didn’t Write', goal: 'Venn’s found something strange. Go to the Guild Board.' };
+  if (s.settled && !s.founder) return { title: 'The Letter Venn Didn’t Write', goal: 'Venn’s found something strange. Go to Venn’s room, in Lantern House.' };
   if (!s.settled) return { title: 'The Sundering', goal: s.choice === 'overthrow' ? 'Show both armies the forged letters, and stop the war.' : 'Beat Perrin, and get the war going again.', contract: SUNDERING };
   if (s.ending) return null;
   const up = s.choice === 'uphold';
-  if (heirWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: up ? 'Selwyn has a new order for you, up in the Concord’s tower.' : 'Venn’s found a plan for the next war. Go to the Guild Board.' };
+  if (heirWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: up ? 'Selwyn has a new order for you, up in the Concord’s tower.' : 'Venn’s found a plan for the next war. Go to Venn’s room, in Lantern House.' };
   if (following(hero)) return { title: 'After Speaker Rime', goal: 'Follow her into the hills without being seen, and find out which villages she’s going to burn.', contract: LANTERN_ID };
-  if (!s.pick) return { title: up ? 'Choose a War' : 'Three Real Letters', goal: up ? 'Choose the next war, up in the Concord’s tower.' : 'Venn has letters for you from three nations. Go to the Guild Board.' };
+  if (!s.pick) return { title: up ? 'Choose a War' : 'Three Real Letters', goal: up ? 'Choose the next war, up in the Concord’s tower.' : 'Venn has letters for you from three nations. Go to Venn’s room, in Lantern House.' };
   if (!s.helped) return { title: up ? 'The Next War' : 'Work That Isn’t War', goal: up ? `Fight in the war you chose: ${jobOf(s.choice, s.pick)!.label}.` : `${jobOf(s.choice, s.pick)!.label}.`, contract: s.pick };
-  if (!s.summoned) return { title: 'A Letter from the King', goal: 'Venn has a letter for you. Go to the Guild Board.' };
+  if (!s.summoned) return { title: 'A Letter from the King', goal: 'Venn has a letter for you. Go to Venn’s room, in Lantern House.' };
   return { title: 'Emeric Lorne', goal: up ? 'Meet Emeric, the King of Aurelia, at the old crypt.' : 'Stop Emeric, the King of Aurelia, in Magacia’s square.', contract: KING[s.choice] };
 }

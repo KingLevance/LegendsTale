@@ -5,9 +5,9 @@ import { following, heirWaiting, storyOf, type Clue, type Voice } from './story'
 import type { Hero } from './types';
 
 /** Who, or what, the picture's of. */
-export type View = 'tansy' | 'up' | 'neighbor' | 'mine' | 'paper' | 'slip' | 'room' | 'selwyn' | 'chair' | 'vale' | 'krane' | 'loom' | 'rime' | 'you' | 'order';
+export type View = 'venn' | 'study' | 'guest' | 'tansy' | 'up' | 'neighbor' | 'mine' | 'paper' | 'slip' | 'room' | 'selwyn' | 'chair' | 'vale' | 'krane' | 'loom' | 'rime' | 'you' | 'order';
 export interface TowerLine {
-  who: Voice;
+  who: Voice | 'venn';
   text: string;
   view: View;
   /** The order's here: on the chair, or in Selwyn's hand. (Or, in Lantern House, there's a note going under a door.) */

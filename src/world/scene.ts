@@ -251,7 +251,7 @@ const SEAT_HIGH = 0.14;
 /** Doors, and desks, with nobody standing at them. */
 /** What's taken off to lie down in. */
 const WORN = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak)$/;
-const UNKEPT = new Set(['school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed']);
+const UNKEPT = new Set(['school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed', 'study']);
 /** Where each of them's seen from, and what's looked at: x, y, z, and x, y, z. */
 const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number]> = {
   room: [1.5, 3, 8.4, -0.1, 0.4, -6],
@@ -270,6 +270,10 @@ const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number
   mine: [-7.6, 2, -5.2, -13, 1.1, -7.7],
   slip: [-5.2, 1.5, -9.3, -7, 0.45, -12.6],
   paper: [2.3, 1.85, -6.3, -0.25, 0.75, -4.5],
+  // (And in Venn's room: Venn, the room, and you.)
+  venn: [0.7, 1.8, -1.2, 2.45, 0.78, -4.4],
+  study: [3.4, 3.1, 7.4, -0.6, 1.5, -5],
+  guest: [2.3, 1.85, -3.4, -0.4, 0.78, -0.8],
 };
 const LOOKS = { rime: RIME_LOOK, friend: FRIEND_LOOK, faded: FADED_LOOK, husk: HUSK_LOOK, blank: BLANK_LOOK };
 const LOOK_GLOW = { rime: '#5f8fb8', friend: '#c09a60', faded: '#cfd4e4', husk: '#6a38c8', blank: '#ece6ff' };
@@ -1006,7 +1010,7 @@ export class WorldScene {
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {
         if (UNKEPT.has(s.id)) return;
-        const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : s.id === 'arbiter' ? ARBITER_LOOK : { dye: s.color, tip: s.school ? ELEMENT_COLOR[s.school] : '#ffe27a', seed: i * 0.37, ...PEOPLE[s.school ?? s.id] }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
+        const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : s.id === 'arbiter' ? ARBITER_LOOK : { dye: s.color, tip: s.school ? ELEMENT_COLOR[s.school] : '#ffe27a', seed: i * 0.37, ...PEOPLE[s.school ?? (s.id === 'venn' ? 'contracts' : s.id)] }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
         const [x, z] = s.stand ?? [s.x * 1.08, s.z * 1.08];
         body.root.position.set(x, arena.heightAt(x, z) + (s.id === 'teacher' ? 0.1 : 0), z);
         body.root.rotation.y = Math.atan2(-x, -z);
@@ -1331,7 +1335,7 @@ export class WorldScene {
 
   /** Who else is about: people walking round the plaza and stopping to talk, or a school's students. */
   private gatherFolk(arena: Arena) {
-    if (arena.tower || arena.lodge?.place === 'room') return;
+    if (arena.tower || (arena.lodge && arena.lodge.place !== 'hall')) return;
     const add = (color: string, x: number, z: number, yaw: number, walk?: { r: number; a: number; v: number }) => {
       const n = this.folk.length;
       const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color, hair: HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length], hairColor: HAIR_COLORS[(n * 5) % HAIR_COLORS.length].color }, () => wizardRig(this.geo, color, '#ffe27a'));
@@ -3427,7 +3431,7 @@ export class WorldScene {
     let best = max;
     if (sim.arena.school || sim.arena.tower || sim.arena.lodge) {
       // (Indoors: never through the wall.)
-      const R = (sim.arena.walk ?? HALL_R) - (sim.arena.lodge?.place === 'room' ? 0.7 : 1.5);
+      const R = (sim.arena.walk ?? HALL_R) - (sim.arena.lodge?.place === 'room' ? 0.7 : 1.7);
       const m = p.x * dx + p.z * dz;
       const q = dx * dx + dz * dz || 1;
       return Math.max(2.4, Math.min(max, (-m + Math.sqrt(Math.max(0, m * m - q * (p.x * p.x + p.z * p.z - R * R)))) / q));

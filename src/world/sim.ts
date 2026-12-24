@@ -12,7 +12,7 @@ import { makeCause, stepCause, type Cause, type CauseKit } from './cause';
 import { floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
 import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
-import { BED, Arena, crater, keepInHub, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeTower, Obstacle, Station, TOPPLES } from './arena';
+import { BED, Arena, crater, keepInHub, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
 import { GROW } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { command, Order, station } from './command';
@@ -767,9 +767,10 @@ export function makeSchoolSim(stats: BattleStats, school: Element, seed = 1): Si
 export function makeTowerSim(stats: BattleStats, council: string[], seed = 1): Sim {
   return visit(makeTower(council), stats, seed);
 }
-/** In Lantern House: its hall, or your own room. */
-export const makeLodgeSim = (stats: BattleStats, perrin: boolean, from?: 'room', seed = 1): Sim => visit(makeLodge(perrin, from), stats, seed);
+/** In Lantern House: its hall, your own room, or Venn's. */
+export const makeLodgeSim = (stats: BattleStats, perrin: boolean, from?: 'room' | 'study', seed = 1): Sim => visit(makeLodge(perrin, from), stats, seed);
 export const makeRoomSim = (stats: BattleStats, seed = 1): Sim => visit(makeRoom(), stats, seed);
+export const makeStudySim = (stats: BattleStats, seed = 1): Sim => visit(makeStudy(), stats, seed);
 function visit(arena: Arena, stats: BattleStats, seed: number): Sim {
   const gate: Gate | null = arena.portal ? { ...arena.portal, sky: false, power: 0, closing: false } : null;
   const sim: Sim = { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed), nextId: 1, menace: 0, witness: null };

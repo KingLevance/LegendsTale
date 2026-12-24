@@ -329,6 +329,8 @@ function step(state: GameState, action: Action): GameState {
       return climbing(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), heard: true } } } : state;
     case 'housed':
       return hero.housed ? state : { ...state, hero: { ...hero, housed: true } };
+    case 'hosted':
+      return hero.hosted ? state : { ...state, hero: { ...hero, hosted: true } };
     case 'write':
       return letterFor(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), wrote: true } } } : state;
     case 'slip': {

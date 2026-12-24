@@ -66,6 +66,24 @@ export function tansySays(hero: Hero): string {
 /** At Perrin's door, with nothing to leave. */
 export const knock = (hero: Hero) => (rookInTown(hero) ? '(Perrin’s not in. They’re probably out by the fountain.)' : '(Nobody answers. It’s dark under the door.)');
 
+/** Guildmaster Venn's room, down at the end of the hall. It's a good deal bigger than yours, and it's where anything's said
+    that isn't for the whole square to hear. The first time you're in it: */
+export const HOSTED: TowerLine[] = [
+  { who: 'venn', view: 'venn', text: 'Come in, come in! You look surprised. You didn’t think somebody as high up in the Concord as me would live here, did you?' },
+  { who: 'you', view: 'guest', text: 'I thought you’d live in the castle.' },
+  { who: 'venn', view: 'venn', text: 'They did offer. But the castle has four hundred stairs. From here I can walk to the Guild Board in my slippers, and anybody who needs me knows where to find me.' },
+  { who: 'you', view: 'study', text: 'This is a lot bigger than my room.' },
+  { who: 'venn', view: 'study', text: 'It is, isn’t it? I told Mrs. Tansy I needed the space for my paperwork. Most of it’s for my lunches.' },
+];
+/** ...and any time there's nothing in particular to say. */
+export function hostSays(hero: Hero): string {
+  const { choice, revealed, ending } = storyOf(hero);
+  if (ending) return free(ending) ? 'There’s nothing hanging on that string now but my socks. I can’t tell you how nice that is.' : 'Hello! Is this your room? I thought it was mine. My slippers are here.';
+  if (choice) return choice === 'overthrow' ? 'I haven’t forged a single letter all week. I just sit here holding the pen.' : 'I’ve still got letters to forge for them. I feel sick every time I finish one.';
+  if (revealed) return 'I expect you’ve worked out what those papers on the string are. I’m sorry. I’m not ready to talk about it yet.';
+  return 'Borrow any book you like. But please don’t touch the pens on the desk, or the papers on the string. They’re for work.';
+}
+
 /** Somebody new to the city is sent to see their room before anything else. */
 export const houseGoal = (hero: Hero): Goal | null =>
   hero.licensed !== false && !hero.housed && !hero.shaping && !hero.story && !Object.keys(hero.completed).length && !underWay(hero).length

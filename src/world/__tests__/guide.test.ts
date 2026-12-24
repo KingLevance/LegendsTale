@@ -43,7 +43,7 @@ describe('the arrow', () => {
       return sim.arena.stations.find((o) => o.x === w.x && o.z === w.z)!.id;
     };
     expect(at(hero({ story: revealed }), true)).toBe('rook');
-    expect(at(hero({ story: { ...revealed!, choice: 'uphold' } }), false)).toBe('contracts');
+    expect(at(hero({ story: { ...revealed!, choice: 'uphold' } }), false)).toBe('lodge');
     // Asked up to the tower: to its door, up to Selwyn once you're in, and out again when she's told you.
     const asked = hero({ story: { ...revealed!, choice: 'uphold', invited: true } });
     const told = hero({ story: { ...asked.story!, heard: true, warned: 1 } });

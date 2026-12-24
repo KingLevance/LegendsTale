@@ -4,18 +4,19 @@ import { JOBS } from '../../engine/after';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
 import { trackedGoal } from '../../engine/goal';
-import { knock, letter, tansySays, tour } from '../../engine/lodge';
-import { CAUSE, CLUES, letterFor, storyOf, type Story } from '../../engine/story';
+import { HOSTED, hostSays, knock, letter, tansySays, tour } from '../../engine/lodge';
+import { CAUSE, CLUES, letterFor, storyOf, type Story, storyGoal, vennSays, vennWaiting } from '../../engine/story';
+import { deserialize, serialize } from '../../engine/saveFormat';
 import type { GameState } from '../../engine/types';
 import { BED } from '../arena';
 import { wayOf } from '../guide';
 import { makeInput } from '../input';
-import { lieDown, makeHubSim, makeLodgeSim, makeRoomSim, step } from '../sim';
+import { lieDown, makeHubSim, makeLodgeSim, makeRoomSim, makeStudySim, step } from '../sim';
 
 const game = newGame(3, 'Aria', 'fire');
 const start = (story?: Partial<Story>): GameState => ({ ...game, hero: { ...game.hero, licensed: true, renown: 9000, shaping: story ? 3 : undefined, story: story && { clues: [...CLUES], met: 7, beaten: 3, revealed: true, rubbing: true, choice: 'uphold', invited: true, heard: true, ...story } } });
 const stats = battleStats(game.hero);
-const ways = (s: GameState) => [makeHubSim(stats), makeLodgeSim(stats, false), makeRoomSim(stats)].map((sim) => {
+const ways = (s: GameState) => [makeHubSim(stats), makeLodgeSim(stats, false), makeRoomSim(stats), makeStudySim(stats)].map((sim) => {
   const w = wayOf(sim, trackedGoal(s.hero));
   return sim.arena.stations.find((q) => q.x === w?.x && q.z === w?.z)?.id;
 });
@@ -35,15 +36,38 @@ describe('Lantern House', () => {
     const lock = () => contractLock(s.hero, CONTRACT_BY_ID[contract]);
     expect(letterFor(s.hero)).toBe(which);
     expect(lock()).toMatch('Warn Perrin');
-    expect(ways(s)).toEqual(['lodge', 'mine', 'desk']);
+    expect(ways(s)).toEqual(['lodge', 'mine', 'desk', 'leave']);
     // (There's nothing to leave till it's written.)
     expect(reduce(s, { type: 'slip' })).toBe(s);
     s = reduce(s, { type: 'write' });
-    expect(ways(s)).toEqual(['lodge', 'neighbor', 'leave']);
+    expect(ways(s)).toEqual(['lodge', 'neighbor', 'leave', 'leave']);
     s = reduce(s, { type: 'slip' });
     expect([letterFor(s.hero), storyOf(s.hero).wrote, lock()]).toEqual([null, undefined, null]);
     expect(trackedGoal(s.hero)!.board).toBe(CONTRACT_BY_ID[contract].name);
-    expect(ways(s)).toEqual(['contracts', 'leave', 'leave']);
+    expect(ways(s)).toEqual(['contracts', 'leave', 'leave', 'leave']);
+  });
+  const done = { caused: true, settled: true, founder: true, rime: true };
+  it.each([
+    ['how to begin', { choice: 'overthrow', heard: undefined }],
+    ['the invitation', { heard: undefined, invited: undefined }],
+    ['the letter Venn didn’t write', { caused: true, settled: true }],
+    ['the plan', { ...done, choice: 'overthrow', rime: undefined }],
+    ['the licenses', { ...done, choice: 'overthrow' }],
+    ['the King’s letter', { ...done, pick: JOBS.uphold[1].id, helped: true, warned: 2 }],
+  ] as [string, Partial<Story>][])('has Venn’s room in it, where the secrets are told, and not at the board: %s', (_, story) => {
+    const { hero } = start(story);
+    expect(vennWaiting(hero)).toBe(true);
+    expect(trackedGoal(hero)!.who).toBe('study');
+    expect(storyGoal(hero)!.goal).toMatch('Venn’s room');
+    expect(ways(start(story))).toEqual(['lodge', 'study', 'leave', 'venn']);
+    // (All that's said out there is where to go.)
+    expect(vennSays(hero)).toMatch('my room');
+  });
+  it('is somewhere Venn’s only surprised you once', () => {
+    const s = reduce(start(), { type: 'hosted' });
+    expect(s.hero.hosted).toBe(true);
+    expect(reduce(s, { type: 'hosted' })).toBe(s);
+    expect(deserialize(serialize(s))!.hero.hosted).toBe(true);
   });
   it('has a bed to lie on, till you go to do something else', () => {
     const sim = makeRoomSim(stats);
@@ -75,6 +99,7 @@ describe('Lantern House', () => {
     const said = [...tour(start().hero), ...tour(start({}).hero)].map((l) => l.text);
     for (const h of [start().hero, start({}).hero]) said.push(tansySays(h), knock(h));
     for (const j of JOBS.uphold) said.push(...war(j.id).think, war(j.id).left);
+    said.push(...HOSTED.map((l) => l.text), hostSays(start().hero), hostSays(start({}).hero), hostSays(start({ choice: undefined }).hero), hostSays(start({ choice: 'overthrow' }).hero), hostSays(start({ ending: 'sit' }).hero), hostSays(start({ ending: 'spare' }).hero));
     for (const text of said) expect(text).not.toMatch(/['"—]/);
   });
 });

@@ -17,7 +17,7 @@ import type { Ending } from '../engine/after';
 import { choosing, type Path, rivalFor, rookInTown, storyOf, towerWaiting, vennWaiting } from '../engine/story';
 import { seated } from '../engine/tower';
 import type { Action, Element, GameState, Loadout, SpellId } from '../engine/types';
-import { DESK_Z, doorOf, HALL_R, NEIGHBOR, type Station } from './arena';
+import { DESK_Z, doorOf, HALL_R, NEIGHBOR, type Station, VENN_AT } from './arena';
 import { CHARGE_FULL } from './arms2';
 import { BLOODS, LOT, type Blood } from './blood';
 import { BLOOD_CUT, READ } from './moves15';
@@ -30,13 +30,13 @@ import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
 import { huntLabel, huntView } from './hunt';
-import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
+import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
 /** What's marked, on the way to your desk, or Perrin's door, or Mrs. Tansy: Lantern House itself, and then whatever's in it. */
-const indoorsAt = (who?: string): Record<string, 'step'> => (who === 'tansy' ? { lodge: 'step', tansy: 'step' } : who === 'desk' ? { lodge: 'step', mine: 'step', desk: 'step' } : who === 'door' ? { lodge: 'step', door: 'step' } : {});
+const indoorsAt = (who?: string): Record<string, 'step'> => (who === 'tansy' ? { lodge: 'step', tansy: 'step' } : who === 'desk' ? { lodge: 'step', mine: 'step', desk: 'step' } : who === 'door' ? { lodge: 'step', door: 'step' } : who === 'study' ? { lodge: 'step', study: 'step', host: 'step' } : {});
 
-export type Mode = { kind: 'hub'; from?: Element | 'tower' | 'lodge' } | { kind: 'lodge'; from?: 'room' } | { kind: 'room' } | { kind: 'school'; school: Element } | { kind: 'tower' } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean };
+export type Mode = { kind: 'hub'; from?: Element | 'tower' | 'lodge' } | { kind: 'lodge'; from?: 'room' | 'study' } | { kind: 'room' } | { kind: 'study' } | { kind: 'school'; school: Element } | { kind: 'tower' } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean };
 
 /** What the HUD shows, read a few times a second. */
 /** Whether the frame-rate readout is showing: tap the health panel in battle to bring it up or put it away. */
@@ -233,7 +233,7 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew()) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed));
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew()) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed));
     if (testing(state.hero)) this.sim.lots = 0;
     this.turnUp();
     // Out of a school's door, looking across the plaza.
@@ -304,7 +304,7 @@ export class WorldRuntime {
     const before = this.loadout;
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
-    this.sim.marks = this.sim.battle ? undefined : { ...(lessonFor(state.hero) && { bim: lessonFor(state.hero) === 'first' ? 'offer' : 'step' }), ...waiting(state.hero, rankOf(state.hero.renown)), ...(vennWaiting(state.hero) && { venn: 'step' }), ...(choosing(state.hero) && { rook: 'step' }), ...(towerWaiting(state.hero) && { arbiter: 'step' }), ...indoorsAt(trackedGoal(state.hero)?.who) };
+    this.sim.marks = this.sim.battle ? undefined : { ...(lessonFor(state.hero) && { bim: lessonFor(state.hero) === 'first' ? 'offer' : 'step' }), ...waiting(state.hero, rankOf(state.hero.renown)), ...(choosing(state.hero) && { rook: 'step' }), ...(towerWaiting(state.hero) && { arbiter: 'step' }), ...(vennWaiting(state.hero) && indoorsAt('study')), ...indoorsAt(trackedGoal(state.hero)?.who) };
     this.told = !!storyOf(state.hero).choice;
     this.goal = trackedGoal(state.hero);
     this.trying = state.hero.shaping === 1;
@@ -352,7 +352,8 @@ export class WorldRuntime {
       const [x, z] = doorOf(NEIGHBOR, HALL_R - 1.3);
       const a = (NEIGHBOR / 12) * Math.PI * 2;
       Object.assign(p, { x: x + Math.cos(a) * 1.5, z: z - Math.sin(a) * 1.5, yaw: a, vx: 0, vz: 0 });
-    } else if (council && !this.sim.council) Object.assign(p, { x: 0, z: lodge === 'room' ? DESK_Z + 1.25 : lodge ? 0.4 : 3.9, yaw: Math.PI, vx: 0, vz: 0 });
+    } else if (council && !this.sim.council && lodge === 'study') Object.assign(p, { x: -0.5, z: -0.9, yaw: Math.atan2(VENN_AT[0] + 0.5, VENN_AT[1] + 0.9), vx: 0, vz: 0 });
+    else if (council && !this.sim.council) Object.assign(p, { x: 0, z: lodge === 'room' ? DESK_Z + 1.25 : lodge ? 0.4 : 3.9, yaw: Math.PI, vx: 0, vz: 0 });
     if (!council && this.sim.council) Object.assign(this.input, { camYaw: p.yaw + Math.PI, camPitch: 0.2 });
     this.sim.council = council;
   }

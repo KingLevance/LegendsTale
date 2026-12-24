@@ -134,7 +134,7 @@ export const STAMP = {
     'I can cancel every one of them at once. But whoever’s been taking the magic is going to notice, and they might come here. So I wanted to ask you first. Should I do it?',
   ],
   over: 'EVERY LICENSE IN MAGACIA',
-  title: 'Cancelled',
+  title: 'Canceled',
   text: 'From now on, everybody keeps their own magic. Whoever’s been taking it, over in Aurelia, will get nothing, and they’ll want to know who stopped it.',
   button: 'Cancel them',
 };
@@ -168,7 +168,7 @@ export const SUMMONS: Record<Path, { lines: string[]; given: Clue }> = {
   },
   uphold: {
     lines: [
-      'Come close, so nobody hears us. It’s here. The King of Aurelia is sending for you. He wants you to meet him tonight, at the old crypt.',
+      'Is the door shut? Good. It’s here. The King of Aurelia is sending for you. He wants you to meet him tonight, at the old crypt.',
       'And Pell’s worked out where the missing magic goes. It’s the licenses! Each one takes a little of our magic every day, and it all goes to him.',
       'It’s my stamp that does it. They told me never to ask why it got warm, so I never did. I stamped yours. I’m so sorry.',
       'His real name’s Emeric Lorne. He’s the mage who founded this city, three hundred years ago. He’s been the last nine kings of Aurelia, and our magic is what’s kept him alive.',

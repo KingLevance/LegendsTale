@@ -102,7 +102,7 @@ describe('act five', () => {
 describe('the other one', () => {
   it.each(ROADS)('has to be found out before there’s any choosing: %s', (path) => {
     const s = start(path, { rime: undefined });
-    expect([heirWaiting(s.hero), vennWaiting(s.hero), towerWaiting(s.hero), trackedGoal(s.hero)!.who]).toEqual([true, path === 'overthrow', path === 'uphold', path === 'uphold' ? 'arbiter' : 'venn']);
+    expect([heirWaiting(s.hero), vennWaiting(s.hero), towerWaiting(s.hero), trackedGoal(s.hero)!.who]).toEqual([true, path === 'overthrow', path === 'uphold', path === 'uphold' ? 'arbiter' : 'study']);
     // (The four are sent out of the room for that, and they're all back for the choosing.)
     if (path === 'uphold') expect([seated(s.hero).length, seated(start(path).hero).length]).toEqual([0, 4]);
     expect(storyGoal(s.hero)).not.toBeNull();

@@ -38,29 +38,31 @@ export interface Heir {
   /** How you come to have it; what's at the bottom of it; and having it out with her. */
   before: Told[];
   sign: string;
-  /** (Uphold: she's not there to be asked. She's gone off up the road, and you go after her: see AFTER_HER and LANTERN.) */
+  /** (Overthrow: she's in a cell, and you go down there with Venn. Uphold: she's not there to be asked. She's gone off up the road, and you go after her: see AFTER_HER and LANTERN.) */
   follow?: Told[];
   face: [Voice, string][];
   note: Clue;
 }
+const CELL: [Voice, string][] = [
+  ['you', 'It’s your plan. Perrin told me that you name the children in the Clans, so you’d know all their names. And Eskerfell and Hollin were both burned the same way.'],
+  ['rime', 'Hello, dear. Yes, I planned all of them. I wondered if anybody would ever notice.'],
+  ['you', 'You cried at the funeral for Eskerfell! We thought the Concord had only told you what to say afterwards.'],
+  ['rime', 'I did cry. I’d named most of those children. But somebody had to choose a village, and I thought it should be somebody who’d be sorry about it.'],
+  ['you', 'And what about these four villages?'],
+  ['rime', 'It was going to be on Friday. But I never told anybody which villages I’d picked, so it can’t happen without me. You’ve stopped it, dear.'],
+  ['rime', 'I feel sorry for whoever’s in charge. He only had two people who could take his place. You’ve turned against him, and I’m in here. Now he’s got nobody.'],
+];
 export const HEIR: Record<Path, Heir> = {
   overthrow: {
     before: [
       ['venn', 'Arbiter Selwyn got away. But first she wrote a report about what you did, and left it on the empty chair for whoever’s in charge. This morning it was gone, so they know all about you.'],
-      ['venn', 'Chancellor Vale and Speaker Rime are locked up downstairs. They had one bag between them, and neither of them will say whose it is.'],
+      ['venn', 'Chancellor Vale and Speaker Rime are locked up under the castle. They had one bag between them, and neither of them will say whose it is.'],
       ['venn', 'There’s an order inside, in that old handwriting. “I will need somebody to take my place soon. I have chosen two people. It will go to whichever of them plans the next war.” I think you’re one of the two.'],
       ['venn', 'And this is a plan for the next war, so the other one has already written theirs. There’s no name on it. Could you read it, and work out who it was? I couldn’t get past the number of deaths.'],
     ],
     sign: 'In capital letters, with no name',
-    face: [
-      ['you', 'It’s your plan. Perrin told me that you name the children in the Clans, so you’d know all their names. And Eskerfell and Hollin were both burned the same way.'],
-      ['rime', 'Hello, dear. Yes, I planned all of them. I wondered if anybody would ever notice.'],
-      ['you', 'You cried at the funeral for Eskerfell! We thought the Concord had only told you what to say afterwards.'],
-      ['rime', 'I did cry. I’d named most of those children. But somebody had to choose a village, and I thought it should be somebody who’d be sorry about it.'],
-      ['you', 'And what about these four villages?'],
-      ['rime', 'It was going to be on Friday. But I never told anybody which villages I’d picked, so it can’t happen without me. You’ve stopped it, dear.'],
-      ['rime', 'I feel sorry for whoever’s in charge. He only had two people who could take his place. You’ve turned against him, and I’m in here. Now he’s got nobody.'],
-    ],
+    follow: [['venn', 'Speaker Rime? But she’s so nice to everybody! Come on, let’s go down to the cells and ask her.'], ...CELL],
+    face: CELL,
     note: { title: 'Nobody to take his place', text: 'Whoever’s in charge wanted somebody to take his place, and he’d chosen two people: you and Speaker Rime. Rime planned the burning of Eskerfell and Hollin, and she was going to burn four more villages on Friday. Now she’s in prison and you’re against him, so he has nobody left.' },
   },
   uphold: {

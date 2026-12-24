@@ -255,6 +255,8 @@ export interface Hero {
   shaping?: 1 | 2 | 3;
   /** They've been shown round Lantern House (see lodge.ts). */
   housed?: boolean;
+  /** ...and they've been in Venn's room there, and been surprised at it. */
+  hosted?: boolean;
   /** Playtesting with everything there is (see testing.ts): what they really have, and had on. */
   kept?: Pick<Hero, 'staffs' | 'outfits' | 'spells' | 'loadout' | 'sets' | 'set'>;
   /** Contracts won since the spoils last had a weapon or an outfit in them. */
@@ -394,6 +396,7 @@ export type Action =
   | { type: 'ordered' }
   /** (Shown round Lantern House; a warning for Perrin written, and put under the door: see lodge.ts.) */
   | { type: 'housed' }
+  | { type: 'hosted' }
   | { type: 'write' }
   | { type: 'slip' }
   | { type: 'heir' }

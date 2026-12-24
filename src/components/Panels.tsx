@@ -14,6 +14,7 @@ import { stepsDone, underWay, type Who, wordWith } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
 import { type Adviser, AFTER_HER, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
 import { PERMISSION, selwynSays, TOWER, type TowerLine, WAR } from '../engine/tower';
+import { HOSTED, hostSays } from '../engine/lodge';
 import { playSfx } from '../audio/sound';
 import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, GATE, gateReady, NOTES, papers, type Path, picking, plazaTalk, REVEAL, RISING, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
@@ -122,7 +123,6 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const lesson = station.id === 'robes' && lessonFor(hero);
   const [later, setLater] = useState(false);
   const [page, setPage] = useState<BoardTab>(() => boardTab(hero));
-  const [talking, setTalking] = useState(() => !station.school && station.id === 'contracts' && vennWaiting(hero));
   if (word && (!word.offer || listening) && !(station.school === 'shadow' && sallowWaiting(hero)))
     return (
       <QuestTalk
@@ -227,18 +227,6 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     );
   }
 
-  if (talking && heirWaiting(hero))
-    return (
-      <HeirPanel
-        path={storyOf(hero).choice!}
-        onDone={() => {
-          setTalking(false);
-          dispatch({ type: 'heir' });
-        }}
-      />
-    );
-  // (Asked up to the tower: you're off, and the board can wait.)
-  if (talking) return <VennPanel hero={hero} dispatch={dispatch} onClose={() => (storyOf(hero).choice === 'uphold' && !storyOf(hero).heard ? onClose() : setTalking(false))} />;
   const story = storyOf(hero);
   // (Nobody's at war any more. The armies still turn out for a mage who wants the practice, though.)
   const peace = (story.settled && story.choice === 'overthrow') || free(story.ending);
@@ -544,13 +532,62 @@ function SallowPanel({ hero, onTake }: { hero: Hero; onTake: () => void }) {
   );
 }
 
+/** Up in Venn's room: the first time you've seen it, and then whatever it is that couldn't be said at the board. */
+export function StudyPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onView: (c: { n: number; who: string; view: TowerLine['view'] } | null) => void; dispatch: (a: Action) => void; onDone: () => void }) {
+  const [asked] = useState(() => (!vennWaiting(hero) ? null : heirWaiting(hero) ? 'heir' : 'venn'));
+  const [lines] = useState<TowerLine[]>(() => (!hero.hosted ? HOSTED : asked ? [] : [{ who: 'venn', view: 'venn', text: hostSays(hero) }]));
+  const [i, setI] = useState(0);
+  const line: TowerLine | undefined = lines[i];
+  const view = useEffectEvent(onView);
+  useEffect(() => {
+    if (lines[i]) view({ n: i, who: lines[i].who, view: lines[i].view });
+  }, [i, lines]);
+  useEffect(() => () => view(null), []);
+  const say = (n: number, who: string) => onView({ n: n + 100, who, view: who === 'you' ? 'guest' : 'venn' });
+  if (line)
+    return (
+      <Pressable
+        onPress={() => {
+          const last = i === lines.length - 1;
+          if (last && lines === HOSTED) dispatch({ type: 'hosted' });
+          if (last && !asked) onDone();
+          else setI(i + 1);
+        }}
+        style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 18, backgroundColor: 'transparent' }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${SPEAKER[line.who].name}: ${line.text} Tap to go on`}
+        {...{ dataSet: { panel: '1' } }}
+      >
+        <View style={styles.talk}>
+          <Text style={[styles.talkWho, { color: SPEAKER[line.who].color }]}>{SPEAKER[line.who].name}</Text>
+          <Text style={styles.talkText}>{line.text}</Text>
+          <Text style={styles.talkMore}>Tap to go on</Text>
+        </View>
+      </Pressable>
+    );
+  if (asked === 'heir')
+    return (
+      <HeirPanel
+        path={storyOf(hero).choice!}
+        onSay={say}
+        onDone={() => {
+          dispatch({ type: 'heir' });
+          onDone();
+        }}
+      />
+    );
+  return <VennPanel hero={hero} onSay={say} dispatch={dispatch} onClose={onDone} />;
+}
+
 /** Venn, with something for you, and what it is; or with a question, and it's yours to answer. */
-function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Action) => void; onClose: () => void }) {
+function VennPanel({ hero, onSay, dispatch, onClose }: { hero: Hero; onSay: (n: number, who: string) => void; dispatch: (a: Action) => void; onClose: () => void }) {
   const [{ lines: said, given }] = useState(() => vennHas(hero));
   const [i, setI] = useState(0);
   // (Before there's any picking to be done, on the other road: what's to be done about the licenses.)
   const [stamp, setStamp] = useState(() => picking(hero) && storyOf(hero).choice === 'overthrow');
   const lines = stamp ? STAMP.lines : said;
+  const say = useEffectEvent(onSay);
+  useEffect(() => say(i + (stamp ? 0 : 50), 'venn'), [i, stamp]);
   if (stamp && i >= lines.length)
     return (
       <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
@@ -570,7 +607,7 @@ function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Acti
         </View>
       </View>
     );
-  if (i >= lines.length && !given) return <PickPanel hero={hero} dispatch={dispatch} button="To the board" onDone={onClose} />;
+  if (i >= lines.length && !given) return <PickPanel hero={hero} dispatch={dispatch} button="Go" onDone={onClose} />;
   if (i >= lines.length)
     return (
       <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
@@ -591,9 +628,9 @@ function VennPanel({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Acti
       </View>
     );
   return (
-    <Pressable onPress={() => setI(i + 1)} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`Guildmaster Venn: ${lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+    <Pressable onPress={() => setI(i + 1)} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 18, backgroundColor: 'transparent' }]} accessibilityRole="button" accessibilityLabel={`Guildmaster Venn: ${lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.talk}>
-        <Text style={styles.talkWho}>Guildmaster Venn</Text>
+        <Text style={[styles.talkWho, { color: SPEAKER.venn.color }]}>Guildmaster Venn</Text>
         <Text style={styles.talkText}>{lines[i]}</Text>
         <Text style={styles.talkMore}>Tap to go on</Text>
       </View>
@@ -686,13 +723,13 @@ export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onV
 }
 
 /** The other one who's up for the King's place: a plan, whose it must be, and having it out with her. */
-function HeirPanel({ path, onSay, onDone }: { path: Path; onSay?: (n: number, who: string) => void; onDone: () => void }) {
+function HeirPanel({ path, onSay, onDone }: { path: Path; onSay: (n: number, who: string) => void; onDone: () => void }) {
   const { before, sign, face, follow = face } = HEIR[path];
   const [stage, setStage] = useState<'before' | 'plan' | 'who' | 'face' | 'after'>('before');
   const [i, setI] = useState(0);
   const [wrong, setWrong] = useState<Adviser[]>([]);
-  // (Up in the tower, whoever's talking has the picture.)
-  const say = useEffectEvent((n: number, who: string) => onSay?.(n, who));
+  // (Whoever's talking has the picture. Only on the one road she's in a cell, a long way under Venn's room, and it's dark down there.)
+  const say = useEffectEvent((n: number, who: string) => onSay(n, who));
   useEffect(() => {
     if (stage === 'before' || stage === 'face') say(i + (stage === 'face' ? 50 : 0), (stage === 'before' ? HEIR[path].before : (HEIR[path].follow ?? HEIR[path].face))[i][0]);
   }, [stage, i, path]);
@@ -750,9 +787,10 @@ function HeirPanel({ path, onSay, onDone }: { path: Path; onSay?: (n: number, wh
   }
   const lines = stage === 'before' ? before : follow;
   const [who, text] = lines[i];
+  const cell = stage === 'face' && path === 'overthrow' && i > 0;
   const next = () => (i < lines.length - 1 ? setI(i + 1) : stage === 'before' ? setStage('plan') : path === 'uphold' ? setStage('after') : onDone());
   return (
-    <Pressable onPress={next} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: onSay ? 'transparent' : 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`${SPEAKER[who].name}: ${text}`} {...{ dataSet: { panel: '1' } }}>
+    <Pressable onPress={next} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 18, backgroundColor: cell ? '#080618' : 'transparent' }]} accessibilityRole="button" accessibilityLabel={`${SPEAKER[who].name}: ${text}`} {...{ dataSet: { panel: '1' } }}>
       <View style={styles.talk}>
         <Text style={[styles.talkWho, { color: SPEAKER[who].color }]}>{SPEAKER[who].name}</Text>
         <Text style={styles.talkText}>{text}</Text>

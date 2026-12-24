@@ -67,7 +67,7 @@ function CornerButton({ label, onPress, icon }: { label: string; onPress: () => 
   );
 }
 
-export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, tower, lodge, borrowed }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; tower?: boolean; lodge?: 'lodge' | 'room'; borrowed?: string }) {
+export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, tower, lodge, borrowed }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; tower?: boolean; lodge?: 'lodge' | 'room' | 'study'; borrowed?: string }) {
   const { hero } = state;
   const rank = rankOf(hero.renown);
   const next = RANKS[rank + 1];
@@ -89,8 +89,8 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
         <Tracker hero={hero} onPress={onNotes} />
         </View>
         <View pointerEvents="none" style={styles.place}>
-          <Text style={styles.placeName}>{lodge ? (lodge === 'room' ? 'YOUR ROOM' : 'LANTERN HOUSE') : tower ? 'THE TOWER' : school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Text>
-          <Text style={styles.small}>{lodge ? (lodge === 'room' ? 'Lantern House' : 'Where the mages for hire live') : tower ? 'Where the Concord meets' : school ? `School of ${school} magic` : 'City of mages for hire'}</Text>
+          <Text style={styles.placeName}>{lodge ? (lodge === 'room' ? 'YOUR ROOM' : lodge === 'study' ? 'VENN’S ROOM' : 'LANTERN HOUSE') : tower ? 'THE TOWER' : school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Text>
+          <Text style={styles.small}>{lodge ? (lodge !== 'lodge' ? 'Lantern House' : 'Where the mages for hire live') : tower ? 'Where the Concord meets' : school ? `School of ${school} magic` : 'City of mages for hire'}</Text>
           {/* (Here, and not under the quest: that corner's full, with the jump button right below it.) */}
           {hud.used ? <Text style={styles.used}>Last used: {hud.used}</Text> : null}
         </View>
@@ -112,7 +112,7 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
               <Icon name={STATION_ICON[hud.near.id]} size={26} />
               <Text style={styles.talkText}>{hud.near.name}</Text>
             </View>
-            <Text style={styles.small}>{hud.near.id === 'bed' ? (hud.lying ? 'Tap to get up' : 'Tap to lie down') : hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'lodge' || hud.near.id === 'mine' ? 'Tap to go in' : hud.near.id === 'neighbor' ? (storyOf(hero).wrote ? 'Tap to slip the letter under it' : 'Tap to knock') : hud.near.id === 'desk' ? (letterFor(hero) && !storyOf(hero).wrote ? 'Tap to write to Perrin' : 'Tap to read your notebook') : hud.near.id === 'tower' ? (towerOpen(hero) ? 'Tap to go in' : 'By invitation only') : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
+            <Text style={styles.small}>{hud.near.id === 'bed' ? (hud.lying ? 'Tap to get up' : 'Tap to lie down') : hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'lodge' || hud.near.id === 'mine' || hud.near.id === 'study' ? 'Tap to go in' : hud.near.id === 'neighbor' ? (storyOf(hero).wrote ? 'Tap to slip the letter under it' : 'Tap to knock') : hud.near.id === 'desk' ? (letterFor(hero) && !storyOf(hero).wrote ? 'Tap to write to Perrin' : 'Tap to read your notebook') : hud.near.id === 'tower' ? (towerOpen(hero) ? 'Tap to go in' : 'By invitation only') : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
           </Pressable>
         ) : hud.way ? null : (
           <Text style={styles.hint} pointerEvents="none">
