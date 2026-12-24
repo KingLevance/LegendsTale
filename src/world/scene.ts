@@ -402,6 +402,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   rampart: { clip: 'Spellcast_Raise', time: 0.6 },
   dawnsentinel: { clip: 'Spellcast_Raise', time: 0.9 },
   latticeward: { clip: 'Spellcast_Shoot', time: 0.35 },
+  scalesoftruth: { clip: 'Spellcast_Raise', time: 0.9 },
   grudgestar: { clip: 'Spellcast_Raise', time: 0.6 },
   blooddraw: { clip: 'Spellcast_Raise', time: 0.9 },
   pyrebeast: { clip: 'Spellcast_Raise', time: 1.4 },

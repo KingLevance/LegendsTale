@@ -230,6 +230,28 @@ export function MyDraw({ lot }: { lot: NonNullable<HudSnapshot['drawn']> }) {
   );
 }
 
+/** Scales of Truth: which way they lean, and how long there is to change it. */
+export function Weighed({ scales }: { scales: NonNullable<HudSnapshot['scales']> }) {
+  const { lean, left } = scales;
+  const says = Math.abs(lean) < 0.05 ? 'IN THE BALANCE' : lean > 0 ? 'IN YOUR FAVOUR' : 'AGAINST YOU';
+  const color = Math.abs(lean) < 0.05 ? '#ffffff' : lean > 0 ? '#ffd860' : '#ff7a6a';
+  return (
+    <View pointerEvents="none" style={styles.weighed} accessibilityLabel={`Scales of Truth: ${says.toLowerCase()}, ${left} seconds left`}>
+      <Text style={[styles.weighedSays, { color }]}>
+        {says} · {left}
+      </Text>
+      <View style={styles.weighedRow}>
+        <Text style={[styles.weighedEnd, { color: '#ff9a8c', textAlign: 'right' }]}>TAKEN</Text>
+        <View style={styles.weighedBar}>
+          <View style={[styles.weighedFill, lean < 0 ? { right: '50%', backgroundColor: '#ff5a4a' } : { left: '50%', backgroundColor: '#ffc93c' }, { width: `${Math.abs(lean) * 50}%` }]} />
+          <View style={styles.weighedMid} />
+        </View>
+        <Text style={[styles.weighedEnd, { color: '#ffe08a' }]}>DEALT</Text>
+      </View>
+    </View>
+  );
+}
+
 function RivalTalk({ rival, clash, lot, onHurry }: { rival: NonNullable<HudSnapshot['rival']>; clash: number | null; lot: HudSnapshot['lot']; onHurry: () => void }) {
   return (
     <View pointerEvents="box-none" style={styles.rivalTalk}>
@@ -431,6 +453,13 @@ const styles = StyleSheet.create({
   way: { position: 'absolute', left: 0, right: 0, bottom: 6, alignItems: 'center' },
   wayText: { color: '#ffe81a', fontSize: 14, fontWeight: '900', textShadowColor: '#2a2200', textShadowRadius: 3, textShadowOffset: { width: 1, height: 1 } },
   drawn: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center' },
+  weighed: { position: 'absolute', left: 0, right: 0, top: 74, alignItems: 'center', gap: 3 },
+  weighedSays: { fontSize: 13, fontWeight: '900', letterSpacing: 1.5, ...hudTheme.shadow },
+  weighedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  weighedEnd: { width: 44, fontSize: 10, fontWeight: '900', letterSpacing: 1, ...hudTheme.shadow },
+  weighedBar: { width: 150, height: 11, borderRadius: 6, borderWidth: 2, borderColor: '#ffe9b0', backgroundColor: 'rgba(20,14,34,0.75)', overflow: 'hidden' },
+  weighedFill: { position: 'absolute', top: 0, bottom: 0 },
+  weighedMid: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 2, marginLeft: -1, backgroundColor: '#ffffff' },
   lot: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 50, marginTop: 4 },
   // (A square with one sharp corner, stood on its end.)
   drop: { width: 38, height: 38, borderRadius: 19, borderTopLeftRadius: 2, borderWidth: 2, borderColor: '#ffffff', backgroundColor: '#fff4f4', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '45deg' }] },

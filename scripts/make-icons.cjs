@@ -88,6 +88,7 @@ const ICONS = {
   rampart: ['earth', ''],
   dawnsentinel: ['light', ''],
   latticeward: ['arcane', ''],
+  scalesoftruth: ['light', ''],
   grudgestar: ['storm', ''],
   blooddraw: ['blood', ''],
   drum: ['earth', ''],

@@ -303,6 +303,10 @@ export type PropKind =
   | 'sickle'
   // The dark of nowhere, filling the picture behind (x,y,z), `color` at the top of it; `k`: streaks of light down it.
   | 'murk'
+  // (props17.ts.) The judge of Scales of Truth, its feet at (x,y,z), `r` tall, turned toward (tx,tz): its scales tipped by
+  // `nx` (-1: against you, to 1), its sword as bright as `nz`; `h`: its wings spread wider (0..1); `k`: the sword raised
+  // overhead (0..1); `m`: brought down on (tx,ty,tz).
+  | 'judge'
   // (props16.ts.) A black star, `r` from its heart to its skin, lightning running under it; `k`: how big it's grown (0..1).
   | 'grudge';
 
@@ -578,6 +582,8 @@ export interface CutKit {
 export interface MoveKit extends CutKit {
   /** You, and everyone of yours near you, get back so much of your whole health (0..1). */
   restore(share: number): void;
+  /** You lose so much of your whole health (0..1), whatever guards you; but never the last of it. */
+  smite(share: number): void;
 }
 
 /** A move's cutaway: the script, how long it runs, how far off its foe may be, and how wide it catches others round
@@ -607,6 +613,7 @@ let S: Sim;
 let C: Cut;
 let K: CutKit;
 let restoring: MoveKit['restore'] | null = null;
+let smiting: MoveKit['smite'] | null = null;
 let A: ActKit;
 let Q: Cue[];
 let F: Feel;
@@ -632,6 +639,7 @@ export function emptyFeel(): Feel {
 /** Play one frame of the cutaway under way. */
 export function runCut(sim: Sim, kit: MoveKit, cues: Cue[], feel: Feel, def: CutDef, real: number) {
   restoring = kit.restore;
+  smiting = kit.smite;
   const c = sim.cut!;
   S = sim;
   C = c;
@@ -900,6 +908,8 @@ export function crater(x: number, z: number, r: number) {
 }
 /** (A cutaway.) You and yours get back so much of your health (0..1). */
 export const mend = (share: number) => restoring?.(share);
+/** Its caster struck by it. (Only a great move's.) */
+export const smite = (share: number) => smiting?.(share);
 /** Something heard, from where it happens. */
 export function sound(id: string, x: number, z: number, reach = 60, vol = 1) {
   Q.push({ type: 'sound', id, x, z, reach, vol });

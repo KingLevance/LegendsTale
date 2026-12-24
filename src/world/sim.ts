@@ -54,6 +54,8 @@ import { BLOOD, BLOODS, RED, rollBlood } from './blood';
 import './spells5';
 import './spells6';
 import './spells7';
+import './spells8';
+import { type Scales, setScales, verdict, WEIGHING, weigh, weighDone, weighTaken } from './scales';
 import { GRUDGE_FULL, Grudge, grudgeBurst, grudgeDrain, moveGrudge, raiseGrudge } from './grudge';
 import { BALL, BALL_DRAIN, BALL_UP, endLattice, isShut, Lattice, latticeUp, makeScreen, PLATE_OUT, raiseLattice, Screen, screenUp, stepLattice, strikeScreen, takeBlow, turnScreen } from './lattice';
 
@@ -295,6 +297,8 @@ export interface Player {
   lattice?: Lattice | null;
   /** The star that takes your blows for you, while it's up (see grudge.ts). */
   grudge?: Grudge | null;
+  /** The scales you and they are being weighed in, while they are (see scales.ts). */
+  scales?: Scales | null;
   /** Held where you stand by the Arbiter's seal: seconds left of it. */
   bound?: number;
 }
@@ -610,6 +614,8 @@ export interface Sim {
   mendNext?: number;
   /** Playtesting: how many times you've drawn blood (see castSpell). */
   lots?: number;
+  /** Your power, while the scales are up (see scales.ts). */
+  power?: number;
   /** The name of the last spell or special move you used (shown small on the HUD, to tell them apart). */
   used?: string;
   arena: Arena;
@@ -1773,6 +1779,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     // (No more than it had left.)
     const real = Math.min(amount, u.hp + amount);
     u.popAmt += real;
+    if (sim.player.scales) weighDone(sim.player.scales, real, sim.power ?? 1);
     const r = sim.battle?.report;
     if (r && !sim.battle!.rival?.last) {
       r.dealt += real;
@@ -2004,6 +2011,39 @@ function holdGrudge(sim: Sim, input: Input, loadout: Loadout, stats: BattleStats
   letGrudgeGo(sim, loadout);
 }
 
+/** You're weighed, till it's time; and then it finds for you or against you, and the world stops to see it done. */
+function beWeighed(sim: Sim, input: Input, loadout: Loadout, stats: BattleStats, dt: number) {
+  const p = sim.player;
+  const s = p.scales!;
+  const b = sim.battle;
+  if (p.down > 0 || b?.result) {
+    p.scales = null;
+    return;
+  }
+  sim.power = stats.power;
+  weigh(s, dt, p.x, p.z, input.camYaw);
+  s.y = sim.arena.heightAt(s.x, s.z);
+  if (s.t < WEIGHING || b?.sunder?.clash || b?.king?.clash) return;
+  p.scales = null;
+  // (Nobody strikes you in the training yard, so there it's doing nothing at all that it holds against you.)
+  const v = verdict(inYard(sim) && s.done < 0.03 ? { done: 0, taken: 0.6 } : s);
+  if (!v) {
+    if (b) feed(b, 'The scales found nothing to weigh.');
+    return;
+  }
+  // (The judge that's been standing there steps into the scene: there's only one of it.)
+  sim.acts = sim.acts?.filter((a) => a.id !== 'scalesoftruth');
+  const id = v.kind === 'for' ? 'scales.for' : 'scales.against';
+  const def = cutDef(id)!;
+  if (b) feed(b, v.kind === 'for' ? 'The scales find for you!' : 'The scales find against you!');
+  beginCut(sim, id, def, 'light', ELEMENT_COLOR_OF.light, v.kind === 'for' ? stats.power * v.worth : 0, input.camYaw, true, loadout.staff);
+  if (v.kind === 'for') return;
+  // (It's you it's come for: you're the heart of it, looking up at it, and nobody else is caught.)
+  const c = sim.cut!;
+  p.yaw = c.yaw = Math.atan2(s.x - p.x, s.z - p.z);
+  Object.assign(c, { ax: p.x, ay: p.y, az: p.z, dist: 0, victims: [], count: v.worth });
+}
+
 /** The lattice, if it's up: how much of the blow gets past it. (`by`: whoever struck it, to be answered.) */
 function latticed(sim: Sim, amount: number, stats: BattleStats, from?: { x: number; z: number }, by?: Unit): number {
   const p = sim.player;
@@ -2105,6 +2145,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   if (left <= 0) return;
   pop(sim, { x: p.x, y: p.y + 2.3, z: p.z, amount: left, kind: 'taken', element: '' });
   if (sim.battle) sim.battle.report.taken += Math.min(left, p.hp);
+  if (p.scales) weighTaken(p.scales, Math.min(left, p.hp), stats.maxHp);
   p.hp -= left;
   p.flash = 0.25;
   if (p.hp > 0) return;
@@ -2122,7 +2163,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   p.travel = { kind: 'up', t: 0, amount: 0, x0: p.x, z0: p.z };
   p.lit = false;
   p.slices = p.stored = 0;
-  p.lattice = p.grudge = null;
+  p.lattice = p.grudge = p.scales = null;
   p.casting = p.bound = 0;
   sim.gate = { x: p.x, y: p.y + BEAM_GATE, z: p.z, yaw: 0, sky: true, power: 0, closing: false };
   if (b.contract.kind === 'front' && !b.sunder) {
@@ -2607,6 +2648,7 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
     targets = [target, ...near.slice(0, 3)];
   }
   if (spell.blood) p.hp = Math.max(Math.min(p.hp, 1), p.hp - stats.maxHp * spell.blood);
+  if (spell.id === 'scalesoftruth') p.scales = setScales(p.x, p.z, camYaw);
   if (spell.id === 'grudgestar') p.grudge = raiseGrudge(sim.time, pow, p.x, p.y, p.z, p.yaw + Math.PI / 2);
   if (spell.id === 'blooddraw') {
     // (Playtesting, you're shown each in turn, the rarest first.)
@@ -2987,7 +3029,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   }
   if (p.travel) {
     p.lit = false;
-    p.grudge = null;
+    p.grudge = p.scales = null;
     const events = stepTravel(sim, input, stats, dt);
     if (p.travel) return events;
   }
@@ -2996,6 +3038,10 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   for (let i = 0; i < 3; i++) if (i !== shutBy) p.spellCd[i] = Math.max(0, p.spellCd[i] - dt);
   if (p.lattice) holdLattice(sim, input, loadout, dt);
   if (p.grudge) holdGrudge(sim, input, loadout, stats, dt);
+  if (p.scales) {
+    beWeighed(sim, input, loadout, stats, dt);
+    if (sim.cut) return [];
+  }
   if (p.shieldTime > 0) {
     p.shieldTime = Math.max(0, p.shieldTime - dt);
     if (p.shieldTime === 0) p.shield = 0;
@@ -5675,6 +5721,14 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
   input.spells.fill(false);
   input.moveX = input.moveY = 0;
   const kit: MoveKit = {
+    smite(share) {
+      const take = Math.min(p.hp - 1, stats.maxHp * share);
+      if (take <= 0) return;
+      p.hp -= take;
+      p.flash = 0.25;
+      pop(sim, { x: p.x, y: p.y + 2.3, z: p.z, amount: take, kind: 'taken', element: '' });
+      if (sim.battle) sim.battle.report.taken += take;
+    },
     restore(share) {
       p.hp = Math.min(stats.maxHp, p.hp + stats.maxHp * share);
       for (const u of sim.units) if (u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < 40) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * share);

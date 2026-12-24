@@ -50,6 +50,7 @@ export const MODEL_FILES = {
   mWaterwyrm: require('../../assets/models/m_waterwyrm.glb'),
   mSpiritarcher: require('../../assets/models/m_spiritarcher.glb'),
   mPhoenix: require('../../assets/models/m_phoenix.glb'),
+  mJudge: require('../../assets/models/m_judge.glb'),
 } as const;
 /* eslint-enable @typescript-eslint/no-require-imports */
 

@@ -18,6 +18,8 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   | 'latticeward'
   // The star that takes your blows for you (grudge.ts, spells7.ts).
   | 'grudgestar'
+  // The judge that weighs you against them (scales.ts, spells8.ts).
+  | 'scalesoftruth'
   // Emeric Lorne's own (spells6.ts).
   | 'blooddraw';
 

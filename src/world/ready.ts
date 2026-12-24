@@ -9,6 +9,7 @@ const BY_STAFF: Partial<Record<StaffId, Needs>> = { ninecrown: { kingecho: 9, cr
 /** Which blood it'll be is luck, so all of the rare kinds: one of each thing they're made of (each has paint of its own
     to be worked out, and more of the same are quick). */
 const BY_SPELL: Partial<Record<SpellId, Needs>> = {
+  scalesoftruth: { judge: 1 },
   grudgestar: { grudge: 1, dome: 1, crag: 6 },
   blooddraw: { bloodball: 1, splashcrown: 1, drops: 1, lily: 1, sickle: 1, blossom: 1, oak: 1, root: 1, foliage: 1, pool: 1 },
 };

@@ -20,6 +20,7 @@ import type { Station } from './arena';
 import { CHARGE_FULL } from './arms2';
 import { BLOODS, LOT, type Blood } from './blood';
 import { BLOOD_CUT, READ } from './moves15';
+import { lean, WEIGHING } from './scales';
 import { DRAW } from './spells6';
 import { propsOf } from './ready';
 import { examView, hurry, type ExamView } from './exam';
@@ -119,6 +120,8 @@ export interface HudSnapshot {
   lot: { type: Blood; up: boolean } | null;
   /** The same, in yours. */
   drawn: { type: Blood; up: boolean } | null;
+  /** The Scales of Truth, while they're weighing you: how they lean (-1 against you, to 1), and seconds to the verdict. */
+  scales: { lean: number; left: number } | null;
   /** The King's beaten, and what happens next is up to you. */
   choosing: Path | null;
   /** It's gone dark, for a moment (see stalk.ts). */
@@ -193,7 +196,7 @@ export class WorldRuntime {
   shift: number | null = null;
   private savedCamera: { yaw: number; pitch: number; distance: number } | null = null;
   private stats: BattleStats;
-  private loadout: Loadout;
+  loadout: Loadout;
   /** The loadout as the battle sees it: the three spells turned up on the wheel in its three slots. */
   private view: Loadout;
   /** How far the wheel is turned, and when each spell off the buttons will be ready again (by the battle's clock). */
@@ -648,6 +651,7 @@ export class WorldRuntime {
       // (It goes by slower and slower, till it stops.)
       lot: ((l) => (l ? { up: l.up, type: l.up ? l.type : passing(l.t / LOT) } : null))(b?.king?.lot),
       drawn: drawnNow(this.sim),
+      scales: p.scales ? { lean: Math.round(lean(p.scales) * 40) / 40, left: Math.max(0, Math.ceil(WEIGHING - p.scales.t)) } : null,
       dark: !!b?.stalk?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
       guides: !b?.stalk && !b?.king,
       way: ((w) => (w && Math.hypot(w.x - p.x, w.z - p.z) > w.near + 0.75 ? w.say : null))(this.way()),
