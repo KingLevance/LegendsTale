@@ -481,6 +481,12 @@ export class WorldRuntime {
   }
 
   /** The exam: on to the next thing being said. */
+  /** One more push, with your light against theirs (see PushBack.tsx). */
+  pushBack() {
+    const s = this.sim.battle?.sunder ?? this.sim.battle?.king;
+    if (s?.stage === 'clash') s.tapped = true;
+  }
+
   hurryExam() {
     const e = this.sim.battle?.exam;
     if (e) hurry(e);

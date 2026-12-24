@@ -8,6 +8,7 @@ import { deserialize, serialize } from '../../engine/saveFormat';
 import { trackedGoal } from '../../engine/goal';
 import type { GameState, Hero } from '../../engine/types';
 import { GEAR, play } from './botPlay';
+import { SPEAKER } from '../exam';
 
 const base = newGame(1, 'Bot', 'fire').hero;
 const asked = { ...base, ...GEAR[5], licensed: true, renown: 9000, story: { clues: [...CLUES], met: 7, beaten: 3, revealed: true } } as Hero;
@@ -137,6 +138,8 @@ describe('the Sundering', () => {
         // (In the ring with you; a duel can stray over the edge of it.)
         if (s.stage !== 'duel') expect(Math.hypot(v.rook!.x - s.x, v.rook!.z - s.z)).toBeLessThan(s.r + 3);
       }
+      // And so are the two who send them back to it.
+      if (path === 'uphold' && s.stage === 'yield' && (v.voice === 'vale' || v.voice === 'rime') && v.line) expect(sim.units.some((u) => u.def.name === SPEAKER[v.voice].name && Math.hypot(u.x - s.x, u.z - s.z) < 9)).toBe(true);
       // Selwyn's legs know it when she's walking.
       const a = s.arbiter;
       if (a) {

@@ -100,8 +100,8 @@ const SLIDE_START = 6;
 const SLIDE_REACH = 14;
 
 /** All that the controls show or go by of the battle's state. (Anything more they come to use has to be added here.) */
-type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'cut' | 'exam' | 'lock' | 'slices' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'wheel'>;
-const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, !!h.cut, h.exam?.teach, !!h.lock, h.slices, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
+type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'clash' | 'cut' | 'exam' | 'lock' | 'slices' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'wheel'>;
+const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, h.clash !== null, !!h.cut, h.exam?.teach, !!h.lock, h.slices, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
 type Props = { input: Input; hud: Shown; spellIcons: (string | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => boolean; onFlick?: (side: 1 | -1) => boolean; lookOnly?: boolean; noFight?: boolean };
 
 /** Drawn again only when something on them has changed, not each time a foe is hurt or a number ticks over elsewhere on the
@@ -392,7 +392,8 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
   // (During a special move they stay where they are, only unseen: taking a dozen views off the screen and putting
   // them back is work for the screen's own thread at the very moment the move should start.)
   const away = hud.travel !== null;
-  const unseen = hud.cut !== null;
+  // (Nor with everything in one last push: there's one great button for that, over all of these. See PushBack.)
+  const unseen = hud.cut !== null || hud.clash !== null;
   return (
     <View style={StyleSheet.absoluteFill} onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onCancel}>
       {wheel && !away && !unseen && hub && (

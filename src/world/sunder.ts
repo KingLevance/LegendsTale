@@ -17,6 +17,7 @@
    The sim runs it (`stepSunder`), with what the siege already had (see siege.ts). */
 import { POSTS, SUNDER, type Path } from '../engine/story';
 import { GOLD, STAR_TELL, STAR_WIDE } from './arbiter';
+import { SPEAKER } from './exam';
 import { beats, card, defineAct, during, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st, streak } from './cutaway';
 import { say, sayNext, type Rival } from './rival';
 import { ARRIVE, BOLT_WIDE, keepUp, TELL } from './rook';
@@ -93,6 +94,8 @@ export interface SunderKit extends SiegeKit {
   giveUp(u: Unit): void;
   /** One of the Concord's own, back where they were. */
   adviser(name: string, x: number, z: number): void;
+  /** The same, out of the crowd to where everybody can see them. */
+  forward(name: string, x: number, z: number): void;
 }
 
 const NEAR = 4.4;
@@ -427,7 +430,6 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
       Object.assign(u, { state: 'windup', timer: 1.1, swing: 0 });
       u.blows++;
     }
-    hint(r, 'Tap attack! Push it back at them!', 0.4);
     if (c.t < LEAD) {
       s.tapped = false;
       return null;
@@ -454,6 +456,11 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
       sim.lock = null;
       say(r, [...said.won, ...said.yield]);
       to(s, 'yield');
+      // (Those who'll set it all going again are the ones both armies take their orders from.)
+      if (up) for (const [name, side] of [[SPEAKER.vale.name, 1], [SPEAKER.rime.name, -1]] as const) {
+        const a = Math.atan2(u.x - p.x, u.z - p.z);
+        kit.forward(name, s.x - Math.sin(a) * 1.5 + Math.cos(a) * side * 4.2, s.z - Math.cos(a) * 1.5 - Math.sin(a) * side * 4.2);
+      }
       return { x: u.x, z: u.z };
     }
     s.tries++;

@@ -1648,6 +1648,14 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
       Object.assign(u, { def: { ...u.def, name }, look: name === SPEAKER.rime.name ? 'rime' : undefined, warden: true, keeper: true, post: { x: at.x, z: at.z } });
       startAct(sim, 'arbiter.flit', 'light', { x: u.x, y: u.y, z: u.z, pow: 0 });
     },
+    forward(name, x, z) {
+      let u = sim.units.find((o) => o.def.name === name && o.state !== 'dead');
+      if (!u) {
+        this.adviser(name, x, z);
+        u = sim.units[sim.units.length - 1];
+      }
+      Object.assign(u, { team: 0, post: freeSpot(arena, x, z, 0.6), cheer: 0, down: 0, stun: 0 });
+    },
     wardens(n) {
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + s.wave;

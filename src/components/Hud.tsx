@@ -254,7 +254,7 @@ export function Weighed({ scales }: { scales: NonNullable<HudSnapshot['scales']>
   );
 }
 
-function RivalTalk({ rival, clash, lot, onHurry }: { rival: NonNullable<HudSnapshot['rival']>; clash: number | null; lot: HudSnapshot['lot']; onHurry: () => void }) {
+function RivalTalk({ rival, lot, onHurry }: { rival: NonNullable<HudSnapshot['rival']>; lot: HudSnapshot['lot']; onHurry: () => void }) {
   return (
     <View pointerEvents="box-none" style={styles.rivalTalk}>
       {rival.foe !== null && (
@@ -269,12 +269,6 @@ function RivalTalk({ rival, clash, lot, onHurry }: { rival: NonNullable<HudSnaps
           <Text style={[styles.sayText, { fontSize: 13, lineHeight: 17 }]}>{rival.text}</Text>
         </Pressable>
       ) : null}
-      {clash !== null && (
-        <View pointerEvents="none" style={styles.clash} accessibilityLabel={`Pushing back: ${Math.round(clash * 100)}%`}>
-          <View style={{ width: `${clash * 100}%`, backgroundColor: '#ffe27a' }} />
-          <View style={{ flex: 1, backgroundColor: '#a47cff' }} />
-        </View>
-      )}
       {lot && <BloodDrop lot={lot} />}
       {rival.hint ? (
         <Text pointerEvents="none" style={styles.warn}>
@@ -362,7 +356,7 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
             </Text>
           )}
           {hud.scroll && <ScrollCard id={hud.scroll} />}
-          {hud.rival ? <RivalTalk rival={hud.rival} clash={hud.clash} lot={hud.lot} onHurry={onHurry} /> : hud.feed.map((line, i) => (
+          {hud.rival ? <RivalTalk rival={hud.rival} lot={hud.lot} onHurry={onHurry} /> : hud.feed.map((line, i) => (
             <Text key={`${i}${line}`} style={[styles.feed, { opacity: 1 - i * 0.3 }]} numberOfLines={1}>
               {line}
             </Text>
@@ -394,7 +388,7 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
         </View>
       </View>
       {hud.drawn && <MyDraw lot={hud.drawn} />}
-      <WaySays text={hud.way} />
+      {hud.clash === null && <WaySays text={hud.way} />}
       {hud.down > 0 && !hud.over && (
         <View pointerEvents="none" style={styles.down}>
           <Text style={styles.downTitle}>The portal has you!</Text>
@@ -406,7 +400,6 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
 }
 
 const styles = StyleSheet.create({
-  clash: { flexDirection: 'row', width: 300, maxWidth: '100%', height: 14, borderRadius: 7, overflow: 'hidden', borderWidth: 2, borderColor: '#fff6e0', marginTop: 4 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
   panel: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, width: 236, gap: 3 },
   name: { color: colors.text, fontWeight: '800', fontSize: 13 },

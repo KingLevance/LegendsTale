@@ -1021,7 +1021,7 @@ function push(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit): { x: numbe
       w.blows++;
     }
   }
-  hint(r, 'Tap attack! Everybody’s behind you, push!', 0.4);
+  hint(r, 'Everybody’s behind you!', 0.4);
   if (c.t < LEAD) {
     k.tapped = false;
     return null;
