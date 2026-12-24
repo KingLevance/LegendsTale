@@ -11,7 +11,7 @@ import { ROLL_TIME, rolledOver, rolling } from './roll';
 import type { Tome } from './tome';
 import { ELEMENT_COLOR, ELEMENT_CORE, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
-import { CHAIR_Z, doorOf, HALL_R, NEIGHBOR, SEA_LEVEL, SEATS, whoAt } from './arena';
+import { BED, CHAIR_Z, doorOf, HALL_R, NEIGHBOR, SEA_LEVEL, SEATS, whoAt } from './arena';
 import { crest } from './crest';
 import { Chamber } from './chamber';
 import { Lodge } from './lodge';
@@ -37,7 +37,7 @@ import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
 import type { Way } from './guide';
 import { Guide } from './guideview';
-import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LOOK_UP, PULL_TIME, Sim, Team, Unit, fightPace } from './sim';
+import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LIES, LOOK_UP, PULL_TIME, Sim, Team, Unit, fightPace } from './sim';
 import { Rubble } from './rubble';
 import type { CutProp, CutVictim, PropKind } from './cutaway';
 import { CutStage, warmCutMaterials } from './cutscene';
@@ -230,7 +230,9 @@ const COUNCIL: Record<string, NonNullable<Parameters<typeof makeCharacter>[1]>> 
 };
 const SEAT_HIGH = 0.14;
 /** Doors, and desks, with nobody standing at them. */
-const UNKEPT = new Set(['school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk']);
+/** What's taken off to lie down in. */
+const WORN = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak)$/;
+const UNKEPT = new Set(['school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed']);
 /** Where each of them's seen from, and what's looked at: x, y, z, and x, y, z. */
 const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number]> = {
   room: [1.5, 3, 8.4, -0.1, 0.4, -6],
@@ -698,7 +700,7 @@ export class WorldScene {
   private shape: OutfitId = 'wizard';
   private morph = -1;
   private cocoon: Record<'shell' | 'ring', THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>> | null = null;
-  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false, charge: 0, shut: false };
+  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false, charge: 0, shut: false, lying: false, pose: '' };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
   private staffId: StaffId = 'wand';
@@ -731,6 +733,8 @@ export class WorldScene {
   private chamber: Chamber | null = null;
   /** ...or Lantern House. */
   private lodge: Lodge | null = null;
+  /** How far the picture's gone over to your bed. */
+  private abed = 0;
   private skyGate: ReturnType<typeof makeSkyPortal> | null = null;
   private gateOpen = 0;
   /** Whether a sky portal is open now (each new one opens with a flash). */
@@ -2177,6 +2181,16 @@ export class WorldScene {
       cam.position.set(x + (lx - x) * k, y + (ly - y) * k, z + (lz - z) * k);
       cam.lookAt(lx, ly, lz);
     } else this.saidN = -1;
+    // (On your bed: from the foot of it, looking down on you, and swaying a little.)
+    this.abed += ((p.bed && p.bed.up === null ? 1 : 0) - this.abed) * (1 - Math.exp(-(p.bed ? 2.6 : 4) * dt));
+    if (this.abed > 0.002) {
+      const k = this.abed;
+      const [sx, sz] = [0.25 * Math.sin(this.clock * 0.21), 0.2 * Math.sin(this.clock * 0.16)];
+      const look = cam.getWorldDirection(this.tmp).multiplyScalar(5).add(cam.position);
+      look.set(look.x + (BED.lie.x + 0.35 - look.x) * k, look.y + (0.95 - look.y) * k, look.z + (-0.75 - look.z) * k);
+      cam.position.set(cam.position.x + (-2.2 + sx - cam.position.x) * k, cam.position.y + (3 - cam.position.y) * k, cam.position.z + (1.7 + sz - cam.position.z) * k);
+      cam.lookAt(look);
+    }
     let fov = this.stage.aim(sim, cam, dt);
     // (The opening shot of the first drop takes the camera over, lens and all.)
     this.introDt = dt;
@@ -2474,7 +2488,7 @@ export class WorldScene {
       if (this.book) glows.push({ x: this.bookPos.x, y: this.bookPos.y, z: this.bookPos.z, color: this.bookGlow, power: 3 + hs.castGlow * 10, reach: 5 });
       else if (this.weapon === 'sword') {
         if (hs.blade > 0.05) glows.push({ x: p.x + Math.sin(p.yaw) * 0.6, y: p.y + 1.4, z: p.z + Math.cos(p.yaw) * 0.6, color: this.bladeColor, power: (5 + hs.swing * 8) * hs.blade, reach: 6 });
-      } else if (this.weaponShown && !sim.cut?.bare) glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + hs.castGlow * 9, reach: 5 });
+      } else if (this.weaponShown && !sim.cut?.bare && !p.bed) glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + hs.castGlow * 9, reach: 5 });
     }
     if (this.beamGlow > 0.02) glows.push({ x: p.x, y: p.y + 2, z: p.z, color: '#c9a8ff', power: 30 * this.beamGlow, reach: 10 });
     const g = sim.gate;
@@ -2567,6 +2581,17 @@ export class WorldScene {
     });
   }
 
+  /** Your hat and cape off for the night, or on again. */
+  private undress(off: boolean) {
+    this.hero.root.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh || !WORN.test(o.name)) return;
+      if (off) {
+        o.userData.worn = o.visible;
+        o.visible = false;
+      } else if (o.userData.worn !== undefined) o.visible = o.userData.worn;
+    });
+  }
+
   private drawHero(sim: Sim, dt: number) {
     const p = sim.player;
     const h = this.hero;
@@ -2580,7 +2605,13 @@ export class WorldScene {
     const cut = sim.cut;
     const waiting = tr?.kind === 'drop' && tr.intro !== undefined && tr.intro < INTRO_TIME;
     h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden;
-    for (const arm of h.ch?.arms ?? []) arm.visible = !cut?.bare;
+    // (On your bed there's nothing in your hands, and your hat and cape are off.)
+    const lying = !!p.bed;
+    for (const arm of h.ch?.arms ?? []) arm.visible = !cut?.bare && !lying;
+    if (lying !== hs.lying) {
+      hs.lying = lying;
+      this.undress(lying);
+    }
     h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0), p.z);
     // (Turning takes a moment, not a frame, unless a script or a journey has you.)
     if (cut || tr || Number.isNaN(hs.yaw)) hs.yaw = p.yaw;
@@ -2631,7 +2662,19 @@ export class WorldScene {
         else ch.whole('Death_A', 0.8, true);
         ch.jolt(-1.6);
       } else if (!down && hs.down) ch.release();
-      else if (!down) {
+      else if (p.bed) {
+        const pose = p.bed.up !== null ? 'up' : p.bed.t < LIES ? 'down' : 'still';
+        if (pose !== hs.pose) {
+          if (pose === 'still') ch.release();
+          else ch.whole(pose === 'up' ? 'Lie_StandUp' : 'Lie_Down', pose === 'up' ? 0.8 : LIES, true);
+        }
+        hs.pose = pose;
+        ch.locomote(0, false, { idle: 'Lie_Idle' });
+      } else if (!down) {
+        if (hs.pose) {
+          hs.pose = '';
+          ch.release();
+        }
         if (p.casts !== hs.casts) {
           const c = CAST[p.castWhat] ?? CAST.staff;
           if (c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
@@ -2684,7 +2727,7 @@ export class WorldScene {
       }
       ch.stance = cut?.stance ?? null;
       ch.gait = cut?.gait ?? null;
-      ch.ease = !cut && !p.travel && p.down === 0;
+      ch.ease = !cut && !p.travel && p.down === 0 && !lying;
       if (this.book) {
         const k = this.bookCast;
         if (k) {
@@ -2741,15 +2784,15 @@ export class WorldScene {
         (ch.tipHalo.material as THREE.MeshBasicMaterial).opacity = 0.3 + hs.castGlow * 0.4 + this.resonance * 0.02;
         // (Each sheds something of its own: flame off a brazier, sparks, frost.)
         const s = STAFF_SPILL[this.staffId] ?? { rate: 8, vy: 0.8, size: 0.18, life: 0.6, spread: 0.3 };
-        if (dt > 0 && Math.random() < dt * s.rate) {
+        if (dt > 0 && !lying && Math.random() < dt * s.rate) {
           ch.tip.getWorldPosition(this.tmp);
           this.particles.emit({ x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, vy: s.vy, spread: s.spread, life: s.life, size: s.size, color: '#ffffff', fadeTo: m.color, drag: 1 });
         }
       }
       // (Nor does a weapon that's been put away glow or burn where it would have been.)
-      if (this.resonance > 0 && dt > 0 && !down && !cut?.bare) this.resonate(dt, h.root.position.x, h.root.position.y, h.root.position.z, ch.busy());
+      if (this.resonance > 0 && dt > 0 && !down && !lying && !cut?.bare) this.resonate(dt, h.root.position.x, h.root.position.y, h.root.position.z, ch.busy());
       // A scythe burns: flame licking up off the blade, more of it while it's being swung.
-      if (ch.aura && dt > 0 && !down && !cut?.bare) {
+      if (ch.aura && dt > 0 && !down && !lying && !cut?.bare) {
         // (In a cinematic's close shots a full fire of it would hide whoever holds it: as much as the move asks for.)
         const hot = (ch.busy() ? 34 : 17) * (cut ? 0.12 + 0.88 * cut.blaze : 1);
         for (const at of ch.aura) {
@@ -2826,7 +2869,7 @@ export class WorldScene {
     const p = sim.player;
     const hs = this.heroState;
     // (In a move that puts the book in your hand, or makes something else of it, it isn't at your shoulder too.)
-    b.group.visible = this.hero.root.visible && p.down === 0 && !sim.cut?.bare;
+    b.group.visible = this.hero.root.visible && p.down === 0 && !sim.cut?.bare && !p.bed;
     const fx = Math.sin(p.yaw);
     const fz = Math.cos(p.yaw);
     const lx = Math.cos(p.yaw);

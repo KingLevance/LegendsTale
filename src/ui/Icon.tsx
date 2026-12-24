@@ -130,6 +130,7 @@ const ICONS: Record<string, ImageSourcePropType> = {
   contracts: require('../../assets/icons/contracts.png'),
   signpost: require('../../assets/icons/signpost.png'),
   notes: require('../../assets/icons/notes.png'),
+  bed: require('../../assets/icons/bed.png'),
   bag: require('../../assets/icons/bag.png'),
   menu: require('../../assets/icons/menu.png'),
   retreat: require('../../assets/icons/retreat.png'),

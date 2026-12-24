@@ -12,7 +12,7 @@ import { makeCause, stepCause, type Cause, type CauseKit } from './cause';
 import { floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
 import type { BattleReport, ContractDef, ContractResult, Element, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
-import { Arena, crater, keepInHub, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeTower, Obstacle, Station, TOPPLES } from './arena';
+import { BED, Arena, crater, keepInHub, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeTower, Obstacle, Station, TOPPLES } from './arena';
 import { GROW } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { command, Order, station } from './command';
@@ -225,6 +225,8 @@ export interface Pop {
 }
 
 export interface Player {
+  /** Lying on your bed: for how long, and, getting up again, how long since you began to. */
+  bed?: { t: number; up: number | null } | null;
   x: number;
   y: number;
   z: number;
@@ -3072,12 +3074,40 @@ function armed(p: Player, weapon: StaffDef): boolean {
   return true;
 }
 
+/** How long it takes to lie down, and to get up. */
+export const LIES = 0.9;
+const RISES = 0.8;
+/** Down on your bed; or, if you're on it, up. */
+export function lieDown(sim: Sim) {
+  const p = sim.player;
+  if (p.bed) p.bed.up ??= 0;
+  else if (sim.arena.lodge?.place === 'room') p.bed = { t: 0, up: null };
+}
+/** On your bed: you stay there till you go to do anything else. */
+function stepLying(p: Player, input: Input, dt: number) {
+  const b = p.bed!;
+  b.t += dt;
+  if (b.up !== null) b.up += dt;
+  else if (b.t > LIES && (Math.hypot(input.moveX, input.moveY) > 0.3 || input.jump || input.blink || input.cast || input.heavy || input.special || input.spells.some(Boolean))) b.up = 0;
+  input.jump = input.blink = input.special = false;
+  input.spells.fill(false);
+  // (Over the side of it: up first and then across, going; the other way about, getting up.)
+  const k = b.up === null ? Math.min(1, b.t / (LIES * 0.7)) : 1 - Math.min(1, b.up / RISES);
+  const e = k * k * (3 - 2 * k);
+  Object.assign(p, { x: BED.x + (BED.lie.x - BED.x) * e, z: BED.z + (BED.lie.z - BED.z) * e, y: BED.lie.y * Math.min(1, e * 1.8), yaw: BED.lie.yaw, vx: 0, vz: 0, vy: 0, speed: 0, dash: null, charge: 0, lit: false, onGround: true });
+  if (b.up !== null && b.up >= RISES) Object.assign(p, { bed: null, y: 0, yaw: Math.PI / 2 });
+}
+
 function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
   const p = sim.player;
   const arena = sim.arena;
   p.flash = Math.max(0, p.flash - dt);
   p.safe = Math.max(0, p.safe - dt);
   p.casting = Math.max(0, p.casting - dt);
+  if (p.bed) {
+    stepLying(p, input, dt);
+    return [];
+  }
   p.staffCd = Math.max(0, p.staffCd - dt);
   p.blinkCd = Math.max(0, p.blinkCd - dt);
   p.stormCd = Math.max(0, p.stormCd - dt);

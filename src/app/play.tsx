@@ -140,6 +140,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     if (s.id === 'school') go({ kind: 'school', school: s.school! });
     else if (s.id === 'leave') go(mode.kind === 'room' ? { kind: 'lodge', from: 'room' } : { kind: 'hub', from: mode.kind === 'lodge' ? 'lodge' : s.school ?? 'tower' });
     else if (s.id === 'lodge') go({ kind: 'lodge' });
+    else if (s.id === 'bed') runtime.lie();
     // (You're shown round before you're let loose in it.)
     else if (s.id === 'mine' && state.hero.housed) go({ kind: 'room' });
     else if (s.id === 'desk' && (!letterFor(state.hero) || storyOf(state.hero).wrote)) setNotes(true);

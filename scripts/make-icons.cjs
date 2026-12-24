@@ -131,6 +131,7 @@ const ICONS = {
   // --- The corners of the screen, the contract board, and small signs beside words
   signpost: ['light', ''],
   notes: ['earth', ''],
+  bed: ['royal', ''],
   bag: ['life', ''],
   menu: ['steel', ''],
   retreat: ['blood', ''],

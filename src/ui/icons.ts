@@ -10,4 +10,4 @@ export const SPELL_ICON = (id: SpellId): string => id;
 
 export const WEAPON_ICON: Record<WeaponKind, string> = { staff: 'staff', grimoire: 'grimoire', sword: 'sword', chains: 'chains', scythe: 'scythe', gauntlets: 'gauntlets', bow: 'bow', spear: 'spear', daggers: 'daggers', hammer: 'hammer', fans: 'fans', talismans: 'talismans', cannon: 'cannon', drum: 'drum', mirror: 'mirror', strings: 'puppet' };
 
-export const STATION_ICON: Record<StationId, string> = { contracts: 'contracts', staffs: 'staff', school: 'grimoire', teacher: 'grimoire', leave: 'contracts', tower: 'contracts', arbiter: 'staff', lodge: 'lantern', tansy: 'lantern', mine: 'lantern', neighbor: 'spear', desk: 'notes', robes: 'robes', rook: 'spear' };
+export const STATION_ICON: Record<StationId, string> = { contracts: 'contracts', staffs: 'staff', school: 'grimoire', teacher: 'grimoire', leave: 'contracts', tower: 'contracts', arbiter: 'staff', lodge: 'lantern', tansy: 'lantern', mine: 'lantern', neighbor: 'spear', desk: 'notes', bed: 'bed', robes: 'robes', rook: 'spear' };

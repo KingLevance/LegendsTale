@@ -112,7 +112,7 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
               <Icon name={STATION_ICON[hud.near.id]} size={26} />
               <Text style={styles.talkText}>{hud.near.name}</Text>
             </View>
-            <Text style={styles.small}>{hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'lodge' || hud.near.id === 'mine' ? 'Tap to go in' : hud.near.id === 'neighbor' ? (storyOf(hero).wrote ? 'Tap to slip the letter under it' : 'Tap to knock') : hud.near.id === 'desk' ? (letterFor(hero) && !storyOf(hero).wrote ? 'Tap to write to Perrin' : 'Tap to read your notebook') : hud.near.id === 'tower' ? (towerOpen(hero) ? 'Tap to go in' : 'By invitation only') : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
+            <Text style={styles.small}>{hud.near.id === 'bed' ? (hud.lying ? 'Tap to get up' : 'Tap to lie down') : hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'lodge' || hud.near.id === 'mine' ? 'Tap to go in' : hud.near.id === 'neighbor' ? (storyOf(hero).wrote ? 'Tap to slip the letter under it' : 'Tap to knock') : hud.near.id === 'desk' ? (letterFor(hero) && !storyOf(hero).wrote ? 'Tap to write to Perrin' : 'Tap to read your notebook') : hud.near.id === 'tower' ? (towerOpen(hero) ? 'Tap to go in' : 'By invitation only') : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
           </Pressable>
         ) : hud.way ? null : (
           <Text style={styles.hint} pointerEvents="none">

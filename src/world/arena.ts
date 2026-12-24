@@ -88,9 +88,9 @@ export interface Crater {
 const COVER_HP: Partial<Record<ObstacleKind, number>> = { tree: 100, cactus: 55, rock: 190, wall: 150, pillar: 220, crystal: 60 };
 
 /** (`school`: a school's door; `teacher`: whoever teaches in it; `tower`: the Concord's door; `arbiter`: Selwyn, up in it;
-    `leave`: the way out again; `lodge`: Lantern House's door; and in it, whoever keeps it, your door, Perrin's, and your
-    desk.) */
-export type StationId = 'staffs' | 'robes' | 'contracts' | 'rook' | 'school' | 'teacher' | 'tower' | 'arbiter' | 'leave' | 'lodge' | 'tansy' | 'mine' | 'neighbor' | 'desk';
+    `leave`: the way out again; `lodge`: Lantern House's door; and in it, whoever keeps it, your door, Perrin's, your
+    desk, and your bed.) */
+export type StationId = 'staffs' | 'robes' | 'contracts' | 'rook' | 'school' | 'teacher' | 'tower' | 'arbiter' | 'leave' | 'lodge' | 'tansy' | 'mine' | 'neighbor' | 'desk' | 'bed';
 
 export interface Station {
   id: StationId;
@@ -299,6 +299,8 @@ export const doorOf = (bay: number, out = HALL_R): [number, number] => [Math.sin
 export const NEIGHBOR = 7;
 export const MINE = 8;
 export const DESK_Z = -5.5;
+/** Your bed: where you stand by it, and where you lie on it (how high, and which way you'd be facing, stood up). */
+export const BED = { x: -3.3, z: -0.4, lie: { x: -5.1, y: 0.8, z: -0.8, yaw: 0 } };
 export const ROOM_R = 7.4;
 const thing = (x: number, z: number, r: number, h: number): Obstacle => ({ kind: 'prop', x, z, r, h, rot: 0, s: 1 });
 /** Lantern House: the hall at the bottom of it. (`from`: you've just come out of your room.) */
@@ -321,6 +323,7 @@ export function makeLodge(perrin: boolean, from?: 'room'): Arena {
 export function makeRoom(): Arena {
   const stations: Station[] = [
     { id: 'desk', name: 'Your Desk', keeper: '', x: 0, z: DESK_Z + 1, rot: 0, color: '#ffc46a' },
+    { id: 'bed', name: 'Your Bed', keeper: '', x: BED.x, z: BED.z, rot: 0, color: '#ffc46a' },
     { id: 'leave', name: 'Lantern House', keeper: '', x: 0, z: 6, rot: Math.PI, color: '#ffc46a' },
   ];
   const obstacles = [thing(-0.6, DESK_Z, 0.65, 1), thing(0.6, DESK_Z, 0.65, 1), thing(-4.9, -1.4, 1.2, 0.8), thing(-4.9, 0.6, 1.2, 0.8), thing(5.4, -2.6, 1, 2), thing(5.6, 1.6, 0.8, 2)];

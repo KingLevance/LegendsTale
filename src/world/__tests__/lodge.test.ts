@@ -7,8 +7,10 @@ import { trackedGoal } from '../../engine/goal';
 import { knock, letter, tansySays, tour } from '../../engine/lodge';
 import { CAUSE, CLUES, letterFor, storyOf, type Story } from '../../engine/story';
 import type { GameState } from '../../engine/types';
+import { BED } from '../arena';
 import { wayOf } from '../guide';
-import { makeHubSim, makeLodgeSim, makeRoomSim } from '../sim';
+import { makeInput } from '../input';
+import { lieDown, makeHubSim, makeLodgeSim, makeRoomSim, step } from '../sim';
 
 const game = newGame(3, 'Aria', 'fire');
 const start = (story?: Partial<Story>): GameState => ({ ...game, hero: { ...game.hero, licensed: true, renown: 9000, shaping: story ? 3 : undefined, story: story && { clues: [...CLUES], met: 7, beaten: 3, revealed: true, rubbing: true, choice: 'uphold', invited: true, heard: true, ...story } } });
@@ -42,6 +44,30 @@ describe('Lantern House', () => {
     expect([letterFor(s.hero), storyOf(s.hero).wrote, lock()]).toEqual([null, undefined, null]);
     expect(trackedGoal(s.hero)!.board).toBe(CONTRACT_BY_ID[contract].name);
     expect(ways(s)).toEqual(['contracts', 'leave', 'leave']);
+  });
+  it('has a bed to lie on, till you go to do something else', () => {
+    const sim = makeRoomSim(stats);
+    const p = sim.player;
+    const input = makeInput();
+    const run = (s: number) => {
+      for (let i = 0; i < s * 60; i++) step(sim, input, stats, game.hero.loadout, 1 / 60);
+    };
+    const bed = sim.arena.stations.find((s) => s.id === 'bed')!;
+    Object.assign(p, { x: bed.x, z: bed.z });
+    run(0.1);
+    expect(sim.near?.id).toBe('bed');
+    lieDown(sim);
+    run(3);
+    expect([p.x, p.z]).toEqual([BED.lie.x, BED.lie.z]);
+    expect(sim.near?.id).toBe('bed');
+    input.moveX = 1;
+    run(1.5);
+    expect(p.bed).toBeNull();
+    expect([p.y, p.x > BED.x]).toEqual([0, true]);
+    // (Nowhere but in your own room.)
+    const out = makeHubSim(stats);
+    lieDown(out);
+    expect(out.player.bed ?? null).toBeNull();
   });
   it('says it plainly, and writes the place and the day', () => {
     const war = (id: string) => letter(start({ warned: 1, caused: true, settled: true, founder: true, rime: true, pick: id }).hero)!;

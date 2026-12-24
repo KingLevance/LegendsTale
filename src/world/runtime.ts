@@ -30,7 +30,7 @@ import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
 import { huntLabel, huntView } from './hunt';
-import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
+import { aimTarget, BLINK_COOLDOWN, depart, deploy, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
 /** What's marked, on the way to your desk, or Perrin's door, or Mrs. Tansy: Lantern House itself, and then whatever's in it. */
@@ -98,6 +98,8 @@ export interface HudSnapshot {
   dealt: number;
   feed: string[];
   near: Station | null;
+  /** Lying on your bed. */
+  lying: boolean;
   over: boolean;
   /** The foe you're locked on to. */
   lock: { name: string; hp: number; maxHp: number } | null;
@@ -333,6 +335,11 @@ export class WorldRuntime {
       this.shift = null;
       p.lit = false;
     }
+  }
+
+  /** Down on your bed, or up off it. */
+  lie() {
+    lieDown(this.sim);
   }
 
   /** Up in the tower: they're talking, and this is what's to be seen of it (nothing: they've finished). */
@@ -656,6 +663,7 @@ export class WorldRuntime {
       dealt: this.dealtShown(),
       feed: b ? b.feed.slice(0, 3) : [],
       near: this.sim.near,
+      lying: !!p.bed,
       over: !!b?.result,
       lock: ((u) => (u ? { name: u.def.name, hp: Math.ceil(u.hp), maxHp: u.maxHp } : null))(lockedUnit(this.sim)),
       travel: p.travel?.kind === 'out' || p.travel?.kind === 'away' ? 'out' : p.travel?.kind === 'drop' ? 'drop' : null,

@@ -43,6 +43,7 @@ export class Lodge {
   private flights: { mesh: THREE.Object3D; v: number }[] = [];
   private lanterns: THREE.Object3D | null = null;
   private note: THREE.Mesh;
+  private cat: THREE.Mesh | null = null;
 
   constructor(place: 'hall' | 'room', quilt = '#3f7fa8') {
     const lit: Geo[] = [];
@@ -171,10 +172,12 @@ export class Lodge {
     const R = ROOM_R + 0.3;
     const HIGH = 4;
     for (let i = 0; i < 16; i++) {
-      // Boards, cut to the round.
+      // Boards, run on under the wall.
       const x = -R + ((i + 0.5) / 16) * 2 * R;
-      lit.push(box((2 * R) / 16 - 0.03, 0.04, 2 * Math.sqrt(R * R - x * x), x, 0, 0, shade('#b98458', 0.88 + ((i * 7) % 5) * 0.05)));
+      const near = Math.max(0, Math.abs(x) - R / 16);
+      lit.push(box((2 * R) / 16 - 0.03, 0.04, 2 * Math.sqrt(R * R - near * near), x, 0, 0, shade('#b98458', 0.88 + ((i * 7) % 5) * 0.05)));
     }
+    lit.push(tint(new THREE.CircleGeometry(R + 0.2, 36).rotateX(-Math.PI / 2).translate(0, -0.03, 0), DARK));
     lit.push(inside(new THREE.CylinderGeometry(R, R, HIGH, 36, 1, true).translate(0, HIGH / 2, 0), '#d8b48e', 0.85), inside(new THREE.CylinderGeometry(R - 0.08, R - 0.08, 1.1, 36, 1, true).translate(0, 0.55, 0), WOOD));
     for (const [y, r] of [[1.1, 0.07], [HIGH, 0.16]]) lit.push(tint(new THREE.TorusGeometry(R - 0.05, r, 5, 40).rotateX(Math.PI / 2).translate(0, y, 0), DARK));
     lit.push(inside(new THREE.ConeGeometry(R + 0.1, 2.8, 36, 1, true).translate(0, HIGH + 1.4, 0), '#8f6a8a', 1));
@@ -203,8 +206,12 @@ export class Lodge {
     // The bed, and somebody else's cat.
     lit.push(box(1.9, 0.36, 3.3, -4.9, 0.32, -0.4, WOOD), box(1.75, 0.24, 3.1, -4.9, 0.6, -0.4, CREAM), box(1.86, 0.2, 2.1, -4.9, 0.68, 0.12, quilt), box(1.88, 0.21, 0.3, -4.9, 0.69, -0.85, GOLD), box(1.3, 0.22, 0.6, -4.9, 0.8, -1.55, '#ffffff'), box(2, 1.5, 0.16, -4.9, 0.75, -2.1, DARK), box(2, 0.8, 0.16, -4.9, 0.4, 1.3, DARK));
     const FUR = '#3a3440';
-    lit.push(tint(new THREE.SphereGeometry(0.34, 10, 7).scale(1.2, 0.62, 1).translate(-4.6, 0.95, 0.5), FUR), bead(0.19, -4.24, 1, 0.72, FUR), tint(new THREE.TorusGeometry(0.36, 0.06, 5, 12, 3).rotateX(Math.PI / 2).translate(-4.6, 0.84, 0.52), FUR));
-    for (const x of [-4.34, -4.15]) lit.push(tint(new THREE.ConeGeometry(0.06, 0.13, 4).translate(x, 1.19, 0.72), FUR));
+    const cat: Geo[] = [];
+    cat.push(tint(new THREE.SphereGeometry(0.34, 10, 7).scale(1.2, 0.62, 1).translate(-4.6, 0.95, 0.5), FUR), bead(0.19, -4.24, 1, 0.72, FUR), tint(new THREE.TorusGeometry(0.36, 0.06, 5, 12, 3).rotateX(Math.PI / 2).translate(-4.6, 0.84, 0.52), FUR));
+    for (const x of [-4.34, -4.15]) cat.push(tint(new THREE.ConeGeometry(0.06, 0.13, 4).translate(x, 1.19, 0.72), FUR));
+    this.cat = new THREE.Mesh(mergeGeometries(cat.map((g) => (g.index ? g.toNonIndexed() : g).translate(4.6, -0.78, -0.5)))!, paint('#ffffff', { vertexColors: true }));
+    this.cat.position.set(-4.5, 0.78, 0.55);
+    this.group.add(this.cat);
     // Somewhere for your clothes, somewhere for your books, and a hook for your hat.
     lit.push(box(1.1, 2.9, 1.9, 5.9, 1.45, -2.6, WOOD, 0.85), box(0.06, 2.5, 0.84, 5.33, 1.45, -3.05, DARK), box(0.06, 2.5, 0.84, 5.33, 1.45, -2.15, DARK), box(1.2, 0.16, 2.1, 5.9, 2.95, -2.6, GOLD));
     lit.push(box(0.7, 2.7, 2, 6.4, 1.35, 1.7, DARK));
@@ -218,6 +225,8 @@ export class Lodge {
   }
 
   update(dt: number, clock: number, council: Sim['council']) {
+    // (Fast asleep.)
+    if (this.cat) this.cat.scale.set(1, 1 + 0.045 * Math.sin(clock * 1.6), 1 + 0.015 * Math.sin(clock * 1.6));
     for (const f of this.flights) f.mesh.rotation.y += f.v * dt;
     if (this.lanterns) {
       this.lanterns.position.y = 0.35 * Math.sin(clock * 0.5);

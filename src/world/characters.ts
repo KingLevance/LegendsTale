@@ -652,6 +652,7 @@ function headwear(from: ModelName | 'crown' | 'straw', hatDye: string | undefine
     hat.scale.setScalar(head);
     hat.rotation.x = h.tilt;
     hat.castShadow = true;
+    hat.name = 'Made_Hat';
     return hat;
   }
   let src: THREE.Mesh | undefined;
