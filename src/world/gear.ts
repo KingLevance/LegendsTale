@@ -174,6 +174,7 @@ export function makeHilt(color: string, demon = false, crown = false): { hilt: T
   hilt.add(blade);
   // Held in a relaxed low guard: angled forward and out from the fist, not straight down into the ground.
   hilt.rotation.z = 1.25;
+  hilt.name = 'hilt';
   return { hilt, blade };
 }
 

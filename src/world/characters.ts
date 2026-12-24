@@ -3,6 +3,7 @@
    its hand. Its animation runs in two halves: the legs keep walking or running while the arms cast or swing, so the
    mage can fire on the move. */
 import * as THREE from 'three';
+import { swingArms } from './armswing';
 import { shed } from './bones';
 import { Loose } from './loose';
 import { Poser } from './poser';
@@ -196,6 +197,7 @@ function prepare(name: ModelName, hero = false): Prepared | null {
       upper.set(clip.name, new THREE.AnimationClip(clip.name + '#up', clip.duration, clip.tracks.filter(isUpper).map(eased(clip.name))));
       lower.set(clip.name, new THREE.AnimationClip(clip.name + '#low', clip.duration, clip.tracks.filter((t) => !isUpper(t) && bones.has(t.name.slice(0, t.name.lastIndexOf('.')))).map(eased(clip.name))));
     }
+    swingArms(scene, upper, lower);
     out = { scene, moved, upper, lower };
   } catch (e) {
     console.warn(`could not prepare model ${name}`, e);
@@ -533,15 +535,30 @@ export function twistOf(clip: string): number {
 const JOG: Stance = { ...REST, drop: 0, walk: 1, rs: 1, ls: 1 };
 /** A walk with a wand: down at the side and swinging a little, its tip ahead (the clip would have it up on the shoulder
  *  like a hoe). */
-const AMBLE: Stance = { ...JOG, r: [-0.26, -0.9, 0.12], rs: 0.45, rt: [-0.08, -0.45, 0.9] };
+/** ...and at a run: pumped with the arm, the tip ahead of it and out from the face. */
+const DASHING: Stance = { ...JOG, pump: 1, r: [-0.26, -0.68, 0.16], rs: 0.99, rt: [-0.32, 0.16, 0.92] };
+const AMBLE: Stance = { ...JOG, pump: 1, r: [-0.26, -0.9, 0.12], rs: 0.8, rt: [-0.08, -0.45, 0.9] };
+/** A tall staff at either: level at the side, its head up ahead, the arm hardly swinging (it'd sweep it through a hat). */
+const LEVEL: Stance = { ...JOG, pump: 1, r: [-0.36, -0.74, 0.1], rs: 0.3, rt: [-0.16, 0.24, 0.95] };
+/** Fists the size of buckets: kept apart, or they'd knock together. */
+const APART: Stance = { ...JOG, pump: 1, r: [-0.52, -0.6, 0.24], l: [0.52, -0.6, 0.24], rs: 0.45, ls: 0.45 };
+/** Two blades: out from the hips, and out of the face. */
+const BLADES: Stance = { ...JOG, pump: 1, r: [-0.44, -0.68, 0.14], l: [0.44, -0.68, 0.14], rs: 0.6, ls: 0.6, rt: [-0.35, 0.05, 0.92] };
+/** A sword: the arm pumps, the blade stays low, ahead and out to the side. */
+const SABRE: Stance = { ...JOG, pump: 1, r: [-0.38, -0.72, 0.1], rs: 0.7, rt: [-0.5, -0.12, 0.86] };
+/** Two open fans: held wide and low, clear of the chest and chin. */
+const FANNED: Stance = { ...JOG, pump: 1, r: [-0.58, -0.62, 0.06], l: [0.58, -0.62, 0.06], rs: 0.55, ls: 0.55 };
+/** How what's in the hands is carried on the move, where the arms' own swing won't do: walking, and running. */
+const onTheMove = (weapon: CharacterOpts['weapon'], staff: CharacterOpts['staff']): [Stance, Stance] | null =>
+  weapon === 'staff' ? (staff === 'wand' ? [AMBLE, DASHING] : [LEVEL, LEVEL]) : weapon === 'gauntlets' ? [APART, APART] : weapon === 'daggers' ? [BLADES, BLADES] : weapon === 'fans' ? [FANNED, FANNED] : weapon === 'sword' ? [SABRE, SABRE] : null;
 const SPRINT: Stance = { ...REST, drop: 0, walk: 1, lean: 0.42, nod: -0.42, r: [-0.42, -0.24, -0.86], l: [0.42, -0.24, -0.86], rt: [-0.36, -0.1, -0.92] };
 const DROP: Stance = { ...REST, drop: 0, walk: 1, lean: 0.24, nod: -0.24, r: [-0.36, -0.88, -0.1], l: [0.36, -0.88, -0.1] };
 const sprinting = (k: number) => (k < 0.45 ? between(JOG, DROP, k / 0.45) : between(DROP, SPRINT, (k - 0.45) / 0.55));
 
-/** The walk was made for a toy soldier: knees to the belt, arms swinging up to the chin. This much of each joint's
- *  swing about its middle is kept. */
+/** The walk was made for a toy soldier, knees to the belt: this much of each joint's swing about its middle is kept.
+ *  (The arms are made afresh: see armswing.ts.) */
 const SWING: Record<string, Record<string, number>> = {
-  Walking_A: { upperarml: 0.48, upperarmr: 0.42, lowerarml: 0.7, lowerarmr: 0.5, lowerlegl: 0.8, lowerlegr: 0.8 },
+  Walking_A: { lowerlegl: 0.8, lowerlegr: 0.8 },
 };
 /** A turning track with only `k` of its swing left. */
 function calmed(t: THREE.KeyframeTrack, k: number): THREE.KeyframeTrack {
@@ -823,7 +840,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const loose = new Loose(body, opts.seed ?? 0);
   // How far a stride carries it: the paces above were matched to legs half as long again as the models' own, and
   // longer legs cover more ground a step (played at the old pace, the feet skate backward under it).
-  const wand = kind === 'mage' && opts.weapon === 'staff' && opts.staff === 'wand';
+  const carried = kind === 'mage' ? onTheMove(opts.weapon, opts.staff) : null;
   const shinobi = kind === 'mage' && name === 'ninja' && !held.slung && !held.shoulder;
   const reach = (opts.scale ?? 1) * (proportions().legs / 1.5);
   // (Standing about, no two quite in step nor at quite the same pace; on the move, the pace is the ground's.)
@@ -853,6 +870,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   // How far into the ninja's run it is, and whether a script has it walking (see `gait`).
   let sprint = 0;
   let amble = 0;
+  let hurry = 0;
   let marching = false;
   const ch: Character = {
     root,
@@ -1028,10 +1046,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       const flat = shinobi && base === 'Running_A' && !ch.stance && !carry && !lower.held && upper.busy <= 0 && lower.busy <= 0;
       sprint += ((flat ? 1 : 0) - sprint) * (1 - Math.exp(-(flat ? 8 : 13) * dt));
-      const easy = wand && base === 'Walking_A' && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
+      const quick = base === 'Running_A';
+      hurry += ((quick ? 1 : 0) - hurry) * (1 - Math.exp(-8 * dt));
+      const easy = carried && (base === 'Walking_A' || (quick && !shinobi)) && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
       amble += ((easy ? 1 : 0) - amble) * (1 - Math.exp(-(easy ? 7 : 16) * dt));
       if (ch.stance) (poser ??= new Poser(root, body)).apply(ch.stance);
-      else if (sprint <= 0.01 && amble > 0.01) (poser ??= new Poser(root, body)).apply(between(JOG, AMBLE, amble));
+      else if (carried && sprint <= 0.01 && amble > 0.01) (poser ??= new Poser(root, body)).apply(between(JOG, between(carried[0], carried[1], hurry), amble));
       else if (sprint > 0.01) (poser ??= new Poser(root, body)).apply(sprinting(sprint));
       // (Last: they hang from wherever all that has put the hands.)
       threads?.update(dt);

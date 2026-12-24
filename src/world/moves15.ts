@@ -35,7 +35,7 @@ const ARMS_UP: Partial<Stance> = { drop: 0.06, lean: -0.28, r: [-0.4, 0.88, 0.1]
 const THROWN: Partial<Stance> = { drop: 0.5, lean: 0.65, r: [-0.2, -0.05, 0.95], l: [0.2, -0.05, 0.95], rp: 1, lp: 1, rf: [-0.5, 0, -0.5], lf: [0.45, 0, 0.5], nod: -0.45 };
 const EASY: Partial<Stance> = { drop: 0.04, r: [-0.34, -0.88, 0.1], l: [0.34, -0.88, 0.1], rf: [-0.32, 0, 0], lf: [0.32, 0, 0.05] };
 /** Walking under it, the arms going with the stride. */
-const WALKING: Partial<Stance> = { ...EASY, walk: 1, rs: 0.45, ls: 1, rt: [-0.08, -0.45, 0.9] };
+const WALKING: Partial<Stance> = { ...EASY, walk: 1, rs: 0.8, ls: 1, rt: [-0.08, -0.45, 0.9] };
 const ONE_UP: Partial<Stance> = { drop: 0.05, lean: -0.15, r: [-0.38, -0.82, 0.08], l: [0.18, 0.95, 0.12], rf: [-0.36, 0, 0], lf: [0.36, 0, 0.08], nod: -0.35 };
 /** How far `x` is from `a` to `b` (0..1). */
 const span = (a: number, b: number, x: number) => Math.max(0, Math.min(1, (x - a) / (b - a)));

@@ -156,7 +156,7 @@ export class Poser {
       const arm = at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c));
       this.from(a, w, arm, g);
       if (swing > 0) g.lerp(at(l.end, e), swing);
-      const behind = s.walk > 0 ? Math.min(1, Math.max(0, -w[2] * 1.6)) * (1 - swing) : 0;
+      const behind = s.walk > 0 && !s.pump ? Math.min(1, Math.max(0, -w[2] * 1.6)) * (1 - swing) : 0;
       if (behind > 0) {
         // (Out behind on the run. Down to the side first and back from there, so the shoulder always rolls the same way
         // round, wherever the stride has the arm; and the elbow, back there, points up.)
@@ -165,7 +165,8 @@ export class Poser {
         this.bend(l, g, h.copy(F).multiplyScalar(-1).addScaledVector(L, 0.4 * l.side));
         g.copy(to);
         h.copy(F).multiplyScalar(-1).addScaledVector(L, 0.4 * l.side).lerp(d.copy(U).addScaledVector(L, 0.5 * l.side), behind);
-      } else h.copy(U).multiplyScalar(-1).addScaledVector(L, 0.6 * l.side).addScaledVector(F, -0.3);
+      } else if (s.pump) h.copy(F).multiplyScalar(-1).addScaledVector(U, -0.35).addScaledVector(L, 0.3 * l.side);
+      else h.copy(U).multiplyScalar(-1).addScaledVector(L, 0.6 * l.side).addScaledVector(F, -0.3);
       this.bend(l, g, h);
       if (open > 0) {
         // The palm: fingers up, the heel of the hand driven out along the arm.
@@ -178,8 +179,9 @@ export class Poser {
       const held = l.side < 0 ? Math.min(1, Math.hypot(...s.rt)) : 0;
       if (held > 0.01) {
         // (A staff lies along the fist, most else out past the thumb: whichever way it's hung there, its own y.)
-        // (The King's sword is set in it at a slant: it's the blade itself that's to be pointed.)
-        lies(l.slot.getObjectByName('kinghilt') ?? l.slot.children[0] ?? l.slot, qw);
+        // (A sword is set in it at a slant: it's the blade itself that's to be pointed. The scenes made for the lighter ones
+        // point them by the hand, and are left so.)
+        lies(l.slot.getObjectByName('kinghilt') ?? (s.pump ? l.slot.getObjectByName('hilt') : null) ?? l.slot.children[0] ?? l.slot, qw);
         e.set(0, 1, 0).applyQuaternion(qw);
         this.from(h.set(0, 0, 0), s.rt, 1, g).normalize();
         turn(l.end, q.setFromUnitVectors(e, g).slerp(NONE, 1 - held));
