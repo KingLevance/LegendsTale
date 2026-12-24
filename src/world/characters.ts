@@ -7,7 +7,7 @@ import { shed } from './bones';
 import { Loose } from './loose';
 import { Poser } from './poser';
 import { standIn } from './post';
-import type { Stance } from './stance';
+import { between, REST, type Stance } from './stance';
 import { Leg, legLift, rebuild } from './rig';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -178,6 +178,11 @@ function prepare(name: ModelName, hero = false): Prepared | null {
       }
       return c;
     };
+    const eased = (clip: string) => (t: THREE.KeyframeTrack) => {
+      const at = t.name.lastIndexOf('.');
+      const k = t.name.slice(at) === '.quaternion' ? SWING[clip]?.[t.name.slice(0, at)] : undefined;
+      return k === undefined ? shift(t) : calmed(t, k);
+    };
     // The bones of the upper body: the spine and everything hung from it (arms, head).
     const upperBones = new Set<string>();
     scene.getObjectByName('spine')?.traverse((o) => upperBones.add(o.name));
@@ -188,8 +193,8 @@ function prepare(name: ModelName, hero = false): Prepared | null {
     scene.traverse((o) => bones.add(o.name));
     for (const clip of modelNow('anims')?.animations ?? gltf.animations) {
       const isUpper = (t: THREE.KeyframeTrack) => upperBones.has(t.name.slice(0, t.name.lastIndexOf('.')));
-      upper.set(clip.name, new THREE.AnimationClip(clip.name + '#up', clip.duration, clip.tracks.filter(isUpper).map(shift)));
-      lower.set(clip.name, new THREE.AnimationClip(clip.name + '#low', clip.duration, clip.tracks.filter((t) => !isUpper(t) && bones.has(t.name.slice(0, t.name.lastIndexOf('.')))).map(shift)));
+      upper.set(clip.name, new THREE.AnimationClip(clip.name + '#up', clip.duration, clip.tracks.filter(isUpper).map(eased(clip.name))));
+      lower.set(clip.name, new THREE.AnimationClip(clip.name + '#low', clip.duration, clip.tracks.filter((t) => !isUpper(t) && bones.has(t.name.slice(0, t.name.lastIndexOf('.')))).map(eased(clip.name))));
     }
     out = { scene, moved, upper, lower };
   } catch (e) {
@@ -436,6 +441,8 @@ export interface Character {
   ease: boolean;
   /** Set by a special move's script: the body held in this stance, over whatever clip plays (null: let go). */
   stance: Stance | null;
+  /** Set by a scripted move: walking or running, this far along (metres), the feet kept to the ground covered. */
+  gait?: { clip: string; metres: number } | null;
   update(dt: number): void;
   /** A shoulder cannon's recoil, this long from now (nothing, for anyone without one). */
   kick(delay: number): void;
@@ -521,7 +528,40 @@ export function twistOf(clip: string): number {
   return 0;
 }
 
-const BASE_SPEED = { walk: 2.6, run: 5.6 };
+/** The ninja's run: bent low into it, both arms streaming straight out behind (the legs, and with JOG everything, left
+ *  as the clip has them). */
+const JOG: Stance = { ...REST, drop: 0, walk: 1, rs: 1, ls: 1 };
+/** A walk with a wand: down at the side and swinging a little, its tip ahead (the clip would have it up on the shoulder
+ *  like a hoe). */
+const AMBLE: Stance = { ...JOG, r: [-0.26, -0.9, 0.12], rs: 0.45, rt: [-0.08, -0.45, 0.9] };
+const SPRINT: Stance = { ...REST, drop: 0, walk: 1, lean: 0.42, nod: -0.42, r: [-0.24, 0.16, -0.95], l: [0.24, 0.16, -0.95], rt: [-0.12, 0.1, -1] };
+
+/** The walk was made for a toy soldier: knees to the belt, arms swinging up to the chin. This much of each joint's
+ *  swing about its middle is kept. */
+const SWING: Record<string, Record<string, number>> = {
+  Walking_A: { upperarml: 0.48, upperarmr: 0.42, lowerarml: 0.7, lowerarmr: 0.5, lowerlegl: 0.8, lowerlegr: 0.8 },
+};
+/** A turning track with only `k` of its swing left. */
+function calmed(t: THREE.KeyframeTrack, k: number): THREE.KeyframeTrack {
+  const c = t.clone();
+  const n = c.values.length / 4;
+  const mid = new THREE.Vector4();
+  const q = new THREE.Quaternion();
+  for (let i = 0; i < n; i++) {
+    const o = i * 4;
+    const way = c.values[0] * c.values[o] + c.values[1] * c.values[o + 1] + c.values[2] * c.values[o + 2] + c.values[3] * c.values[o + 3] < 0 ? -1 : 1;
+    mid.x += way * c.values[o];
+    mid.y += way * c.values[o + 1];
+    mid.z += way * c.values[o + 2];
+    mid.w += way * c.values[o + 3];
+  }
+  mid.normalize();
+  const m = new THREE.Quaternion(mid.x, mid.y, mid.z, mid.w);
+  for (let i = 0; i < n; i++) m.clone().slerp(q.fromArray(c.values, i * 4), k).toArray(c.values, i * 4);
+  return c;
+}
+
+const BASE_SPEED = { walk: 0.95, back: 2.6, run: 4.6, aside: 3.36 };
 /** How the hero stands with a weapon that isn't simply let hang: the clip, and whether it's carried so on the move. */
 const STANCE: Partial<Record<NonNullable<CharacterOpts['weapon']>, { idle: string; carry?: boolean; air?: boolean }>> = {
   spear: { idle: '2H_Melee_Idle', carry: true },
@@ -781,6 +821,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const loose = new Loose(body, opts.seed ?? 0);
   // How far a stride carries it: the paces above were matched to legs half as long again as the models' own, and
   // longer legs cover more ground a step (played at the old pace, the feet skate backward under it).
+  const wand = kind === 'mage' && opts.weapon === 'staff' && opts.staff === 'wand';
+  const shinobi = kind === 'mage' && name === 'ninja' && !held.slung && !held.shoulder;
   const reach = (opts.scale ?? 1) * (proportions().legs / 1.5);
   // (Standing about, no two quite in step nor at quite the same pace; on the move, the pace is the ground's.)
   const pace = 0.94 + 0.12 * (((((opts.seed ?? 0) * 0.618) % 1) + 1) % 1);
@@ -806,10 +848,15 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   };
 
   let poser: Poser | null = null;
+  // How far into the ninja's run it is, and whether a script has it walking (see `gait`).
+  let sprint = 0;
+  let amble = 0;
+  let marching = false;
   const ch: Character = {
     root,
     animated: true,
     stance: null,
+    gait: null,
     flash,
     tip: held.tip,
     tipHalo: held.tipHalo,
@@ -828,13 +875,13 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       else if (how?.dir && speed > 0.4) {
         // (Facing one way and going another: a shuffle, whatever the pace.)
         clip = how.dir === 'back' ? 'Walking_Backwards' : how.dir === 'left' ? 'Running_Strafe_Left' : 'Running_Strafe_Right';
-        rate = Math.min(1.4, Math.max(0.55, speed / (how.dir === 'back' ? BASE_SPEED.walk : BASE_SPEED.run * 0.6) / reach));
-      } else if (speed > 3.2) {
+        rate = Math.min(1.4, Math.max(0.55, speed / (how.dir === 'back' ? BASE_SPEED.back : BASE_SPEED.aside) / reach));
+      } else if (speed > 2.4) {
         clip = 'Running_A';
         rate = Math.min(1.6, Math.max(0.7, speed / BASE_SPEED.run / reach));
       } else if (speed > 0.4) {
         clip = 'Walking_A';
-        rate = Math.min(1.5, Math.max(0.6, speed / BASE_SPEED.walk / reach));
+        rate = Math.min(1.9, Math.max(0.6, speed / BASE_SPEED.walk / reach));
       }
       base = clip;
       baseSpeed = rate;
@@ -925,6 +972,20 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         lance.position.y = u >= 1 ? 0 : 0.75 * out * out * (3 - 2 * out) * (1 - back * back * (3 - 2 * back));
         if (u >= 1) stabFor = 0;
       }
+      if (ch.gait) {
+        // (Its place in the stride is the ground it's covered: the feet can't slide.)
+        const { clip, metres } = ch.gait;
+        const steps = metres / ((clip === 'Walking_A' ? BASE_SPEED.walk : BASE_SPEED.run) * reach);
+        for (const l of [upper, lower]) {
+          if (l.curName !== clip) l.play(clip, { loop: true, speed: 0, fade: 0.15 });
+          if (l.cur) {
+            l.cur.timeScale = 0;
+            l.cur.time = steps % l.length(clip);
+          }
+          l.held = true;
+        }
+      } else if (marching && (lower.curName === 'Walking_A' || lower.curName === 'Running_A')) ch.release();
+      marching = !!ch.gait;
       tick(dt);
       loose.update(dt, root, lower.held, upper.busy > 0 || lower.busy > 0);
       if (bowHold) {
@@ -963,7 +1024,13 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         wings.left.rotation.y = 0.35 + open;
         wings.right.rotation.y = -0.35 - open;
       }
+      const flat = shinobi && base === 'Running_A' && !ch.stance && !carry && !lower.held && upper.busy <= 0 && lower.busy <= 0;
+      sprint += ((flat ? 1 : 0) - sprint) * (1 - Math.exp(-(flat ? 9 : 16) * dt));
+      const easy = wand && base === 'Walking_A' && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
+      amble += ((easy ? 1 : 0) - amble) * (1 - Math.exp(-(easy ? 7 : 16) * dt));
       if (ch.stance) (poser ??= new Poser(root, body)).apply(ch.stance);
+      else if (sprint <= 0.01 && amble > 0.01) (poser ??= new Poser(root, body)).apply(between(JOG, AMBLE, amble));
+      else if (sprint > 0.01) (poser ??= new Poser(root, body)).apply(between(JOG, SPRINT, sprint));
       // (Last: they hang from wherever all that has put the hands.)
       threads?.update(dt);
     },

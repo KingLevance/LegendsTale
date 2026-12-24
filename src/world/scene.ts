@@ -2546,6 +2546,7 @@ export class WorldScene {
         if (p.dash && dt > 0) for (let i = 0; i < 5; i++) this.particles.emit({ x: p.x - p.dash.x * i * 0.35 + (Math.random() - 0.5) * 0.5, y: p.y + 0.3 + Math.random() * 1.6, z: p.z - p.dash.z * i * 0.35 + (Math.random() - 0.5) * 0.5, vx: p.dash.x * 5, vz: p.dash.z * 5, spread: 0.3, life: 0.32, size: 0.32, color: '#ffffff', fadeTo: '#a46bff', drag: 5 });
       }
       ch.stance = cut?.stance ?? null;
+      ch.gait = cut?.gait ?? null;
       ch.ease = !cut && !p.travel && p.down === 0;
       ch.update(dt);
       if (cut) {

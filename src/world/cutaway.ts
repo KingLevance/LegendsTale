@@ -15,7 +15,7 @@ import type { Card } from './fxkit';
 import type { Emit } from './vfx';
 import type { Obstacle } from './arena';
 import type { Sim, Unit } from './sim';
-import type { Stance } from './stance';
+import { flow, type Stance } from './stance';
 
 /** What a script can put in the world besides effects: things that last and move as it says. */
 export type PropKind =
@@ -365,6 +365,8 @@ export interface CutVictim {
   scale: number;
   /** Frozen solid (drawn in ice). */
   iced: boolean;
+  /** One of the great, thrown off its feet: from where (see `fell`). */
+  off?: [number, number, number];
   /** Turned to silver (drawn pale and shining). */
   silver?: boolean;
   /** The head turned from where the body faces (radians, to the left). */
@@ -443,6 +445,8 @@ export interface Cut {
   roll: number;
   /** The caster held in this stance, over whatever clip plays. */
   stance?: Stance | null;
+  /** The caster on the move: which gait, and how far they've gone. */
+  gait?: { clip: string; metres: number } | null;
   /** The one the shots are about (a uid; -1 for none): the others caught in the move are kept out of the lens's way
    *  like any bystander. */
   star: number;
@@ -645,6 +649,7 @@ export function runCut(sim: Sim, kit: MoveKit, cues: Cue[], feel: Feel, def: Cut
   c.lift = 0;
   c.tilt = c.roll = 0;
   c.stance = null;
+  c.gait = null;
   c.star = -1;
   c.alone = false;
   c.shown = false;
@@ -801,6 +806,9 @@ export function actOn(v: CutVictim, clip: string, dur: number, hold = false) {
 }
 /** Hold the caster in a stance (say so every frame it should be). */
 export const pose = (s: Stance) => (C.stance = s);
+/** The caster walking (or running), this far along since they set off: say so every frame of it. The feet keep to the
+ *  ground covered. (A stance over it wants its `walk`, `rs`, `ls`, or the legs and arms are the stance's.) */
+export const march = (metres: number, clip: 'Walking_A' | 'Running_A' = 'Walking_A') => (C.gait = { clip, metres });
 /** The caster's weapon blazes with power (0..1). */
 export const blaze = (k: number) => (C.blaze = clamp01(k));
 /** Tip the caster forward (a somersault as it runs up) and over to the side, about their middle. */
@@ -1040,6 +1048,31 @@ export function hold(v: CutVictim, x: number, y: number, z: number, flat = false
   // Never under the land (a script's height is for flat ground; slopes would bury the feet).
   v.y = Math.max(y, K.ground(x, z));
   v.z = z;
+}
+/** Take hold of someone as `hold` does, the great along with the rest: for a power there's no standing up to. (Give them
+ *  back with `fell`.) */
+export function seize(v: CutVictim, x: number, y: number, z: number, scale = 1) {
+  hold(v, x, y, z, false, 0, scale);
+  if (v.big) Object.assign(v, { held: true, flat: false, x, y: Math.max(y, K.ground(x, z)), z });
+}
+const THROWN_UP: Partial<Stance> = { lean: -0.4, r: [-0.9, 0.3, 0.2], l: [0.85, 0.45, 0.2], rf: [-0.35, -0.7, 0.45], lf: [0.3, -0.85, -0.15], hang: 1, nod: 0.2 };
+const ON_A_KNEE: Partial<Stance> = { drop: 0.55, lean: 0.6, r: [-0.45, -0.7, 0.45], l: [0.4, -0.65, 0.5], rf: [-0.35, 0, -0.45], lf: [0.4, 0, 0.35], nod: 0.3 };
+/** One of the great, let go at `at` from wherever it was held: up, over, and down hard where it stood, on one knee till
+ *  it's got its breath. Say so every frame from `at` on. */
+export function fell(v: CutVictim, at: number, up = 5, time = 0.95) {
+  if (!v.big || T < at) return;
+  if (T0 < at || !v.off) v.off = [v.u.x, v.u.y, v.u.z];
+  v.scale = 1;
+  v.spin = 0;
+  v.iced = false;
+  const k = clamp01((T - at) / time);
+  const [x, y, z] = [lerp(v.off[0], v.hx, k), lerp(v.off[1], v.hy, k * k) + 4 * up * k * (1 - k), lerp(v.off[2], v.hz, k)];
+  Object.assign(v, { held: true, flat: false, x, y: Math.max(y, K.ground(x, z)), z });
+  v.stance = flow(T, [[at, THROWN_UP], [at + time - 0.12, THROWN_UP], [at + time + 0.06, ON_A_KNEE], [at + time + 1.1, ON_A_KNEE], [at + time + 1.9, { drop: 0.1 }]]);
+  if (T0 < at + time && T >= at + time) {
+    sound('slam', v.hx, v.hz, 130, 1);
+    shake(0.8);
+  }
 }
 /** Everyone stays where they stood. */
 export const pin = () => each((v) => hold(v, v.hx, v.hy, v.hz));

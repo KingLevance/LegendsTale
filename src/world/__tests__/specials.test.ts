@@ -85,7 +85,8 @@ describe('special moves', () => {
     step(sim, special(), stats, l, 1 / 30);
     step(sim, makeInput(), stats, l, 1 / 30);
     expect(sim.cut).toBeTruthy();
-    expect(sim.cues.some((c) => c.type === 'anim' && c.who === 'hero')).toBe(true);
+    // (Or it sets off walking: that's told by how far it's gone, not by a clip to play.)
+    expect(!!sim.cut!.gait || sim.cues.some((c) => c.type === 'anim' && c.who === 'hero')).toBe(true);
   });
 
   it.each(staffs)('%s unleashes %s: the world holds, blows land inside it, only the finisher fells', (staff, id) => {

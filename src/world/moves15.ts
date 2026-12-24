@@ -7,7 +7,7 @@
    AB negative, The Last Drop: one time in a hundred. It falls, and every other drop there is gets up and waits on you.
    See moves.ts for how a move reads. */
 import { RED, splash } from './blood';
-import { act, aside, actOn, apart, beats, blaze, camAt, card, chip, crater, crush, dark, drain, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, mend, midY, on, pose, prop, propTo, punch, ribbon, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, vx, vz } from './cutaway';
+import { act, aside, actOn, apart, beats, blaze, camAt, card, chip, crater, crush, dark, drain, each, easeIn, easeOut, finish, flash, fling, fell, ground, impact, key, lerp, light, lines, march, mend, midY, on, pose, prop, propTo, punch, ribbon, rnd, seg, seize, shake, showAll, slow, sm, sound, sparks, st, stand, vx, vz } from './cutaway';
 import { defineMove, hitFx, pillar, setBlast, shock } from './moves';
 import { draw, felt, heave } from './moves2';
 import { HUNG, stage, WARY } from './moves8';
@@ -34,6 +34,8 @@ const ARMS_OUT: Partial<Stance> = { drop: 0.16, lean: -0.12, r: [-0.95, 0.05, 0.
 const ARMS_UP: Partial<Stance> = { drop: 0.06, lean: -0.28, r: [-0.4, 0.88, 0.1], l: [0.4, 0.88, 0.1], rf: [-0.4, 0, -0.1], lf: [0.4, 0, 0.1], nod: -0.4 };
 const THROWN: Partial<Stance> = { drop: 0.5, lean: 0.65, r: [-0.2, -0.05, 0.95], l: [0.2, -0.05, 0.95], rp: 1, lp: 1, rf: [-0.5, 0, -0.5], lf: [0.45, 0, 0.5], nod: -0.45 };
 const EASY: Partial<Stance> = { drop: 0.04, r: [-0.34, -0.88, 0.1], l: [0.34, -0.88, 0.1], rf: [-0.32, 0, 0], lf: [0.32, 0, 0.05] };
+/** Walking under it, the arms going with the stride. */
+const WALKING: Partial<Stance> = { ...EASY, walk: 1, rs: 0.45, ls: 1, rt: [-0.08, -0.45, 0.9] };
 const ONE_UP: Partial<Stance> = { drop: 0.05, lean: -0.15, r: [-0.38, -0.82, 0.08], l: [0.18, 0.95, 0.12], rf: [-0.36, 0, 0], lf: [0.36, 0, 0.08], nod: -0.35 };
 /** How far `x` is from `a` to `b` (0..1). */
 const span = (a: number, b: number, x: number) => Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -223,6 +225,7 @@ function scythes() {
   each((v, i) => {
     v.u.flash = Math.min(v.u.flash, 0.05);
     if (on(0)) actOn(v, 'Idle', c.dur, true);
+    fell(v, RS.hit, 7);
     if (t >= RS.hit) return;
     // (Caught on the rim and carried round; and left in a heap, right in its way.)
     const got = sm(seg(RS.spin, RS.spin + 0.35));
@@ -234,8 +237,7 @@ function scythes() {
     const heap = { x: PX((i % 3) * 1.1 - 1, (((i * 5) % 7) - 3) * 0.8), z: PZ((i % 3) * 1.1 - 1, (((i * 5) % 7) - 3) * 0.8) };
     const x = lerp(p.x + Math.sin(a) * r, heap.x, drop);
     const z = lerp(p.z + Math.cos(a) * r, heap.z, drop);
-    hold(v, x, ground(x, z) + got * (1 - easeIn(drop)) * (0.9 + 0.5 * Math.sin(t * 6 + i)) + 5 * Math.sin(drop * Math.PI), z);
-    if (v.big) return;
+    seize(v, x, ground(x, z) + got * (1 - easeIn(drop)) * (0.9 + 0.5 * Math.sin(t * 6 + i)) + 5 * Math.sin(drop * Math.PI), z);
     v.u.yaw = got > 0 && drop <= 0 ? a + Math.PI / 2 : Math.atan2(p.x - v.hx, p.z - v.hz);
     v.stance = flow(t, [[0, WARY], [RS.spin, WARY], [RS.spin + 0.2, HUNG], [RS.edge - 0.3, HUNG], [RS.edge - 0.15, KNELT], [RS.end, KNELT]]);
   });
@@ -338,8 +340,9 @@ function tree() {
     r.k = 0.3;
     r.m = i;
     r.nz = 1;
-    if (v && t > TA.catch - 0.1 && !v.big) {
-      const w = propTo(18 + i, 'root', x + 0.75, lay(x, z) - 0.1, z + 0.3, x - 0.35, v.y + 1.15, z - 0.2, 0.2, gone, RED);
+    if (v && t > TA.catch - 0.1) {
+      const s = v.u.def.scale;
+      const w = propTo(18 + i, 'root', x + 0.75 * s, lay(x, z) - 0.1, z + 0.3 * s, x - 0.35 * s, v.y + 1.15 * s, z - 0.2 * s, 0.2 * s, gone, RED);
       w.h = easeOut(seg(TA.catch - 0.1, TA.catch + 0.15));
       w.k = 0.5;
       w.m = i + 7;
@@ -458,11 +461,11 @@ function tree() {
   each((v, i) => {
     v.u.flash = Math.min(v.u.flash, 0.05);
     if (on(0)) actOn(v, 'Idle', c.dur, true);
+    fell(v, TA.burst, 2);
     if (t >= TA.burst) return;
     const far = Math.hypot(v.hx - c.ax, v.hz - c.az) || 1;
     const r = Math.min(far, 6);
-    hold(v, c.ax + ((v.hx - c.ax) / far) * r, g0, c.az + ((v.hz - c.az) / far) * r);
-    if (v.big) return;
+    seize(v, c.ax + ((v.hx - c.ax) / far) * r, g0, c.az + ((v.hz - c.az) / far) * r);
     v.u.yaw = Math.atan2(p.x - v.x, p.z - v.z);
     const shiver = t > TA.drink ? 0.06 * Math.sin(t * 34 + i * 2) : 0;
     v.stance = { ...REST, ...flow(t, [[0, WARY], [TA.run + 0.25, { ...WARY, lean: 0.4, nod: 0.6 }], [TA.catch, { ...WARY, lean: -0.2, r: [-0.7, 0.4, 0.3], l: [0.7, 0.5, 0.2] }], [TA.sprout + 0.9, { ...WARY, nod: -0.7 }], [TA.drink + 0.1, { ...WARY, nod: -0.5 }], [TA.drink + 0.7, KNELT], [TA.end, { ...KNELT, lean: 1, nod: 0.6 }]]) };
@@ -682,17 +685,17 @@ function undertow() {
   each((v, i) => {
     v.u.flash = Math.min(v.u.flash, 0.05);
     if (on(0)) actOn(v, 'Idle', c.dur, true);
+    fell(v, UT.up, 9);
     if (t >= UT.up) return;
     const far = Math.hypot(v.hx - c.ax, v.hz - c.az);
     const turn = t > UT.still ? 1.9 * (t - UT.still) : 0;
     const a = Math.atan2(v.hx - c.ax, v.hz - c.az) + i * 0.4 * sm(whirl) - 13 * whirl * whirl - turn;
     const inside = sm(seg(UT.shut - 0.5, UT.shut + 0.3));
     const k = size / FULL;
-    const r = lerp(lerp(Math.max(far, 2 + 6 * seg(UT.wide, UT.wide + 0.5)), Math.min(2.6, 0.9 + 0.35 * i), sm(whirl)), (3 + 2.6 * rnd(i, 21)) * k, inside);
+    const r = lerp(lerp(Math.max(far, 2 + 6 * seg(UT.wide, UT.wide + 0.5)), Math.min(2.6, 0.9 + 0.35 * i), sm(whirl)), (v.big ? 0.8 : 3 + 2.6 * rnd(i, 21)) * k, inside);
     const mid = t < UT.shut ? { x: c.ax, y: g0 + FULL - 0.4, z: c.az } : ball;
     const [x, z] = [lerp(c.ax, mid.x, inside) + Math.sin(a) * r, lerp(c.az, mid.z, inside) + Math.cos(a) * r];
-    hold(v, x, lerp(ground(x, z), mid.y - 1 * k + 5.5 * (rnd(i, 22) - 0.5) * k + 0.5 * Math.sin(t * 2 + i * 2) * k, inside), z, false, 0, t > UT.drop - 0.8 ? 0.001 : Math.max(0.001, t < G[0] ? 1 : Math.min(1, k * 1.35)));
-    if (v.big) return;
+    seize(v, x, lerp(ground(x, z), mid.y - v.u.def.scale * k + (v.big ? 0 : 5.5 * (rnd(i, 22) - 0.5) * k) + 0.5 * Math.sin(t * 2 + i * 2) * k, inside), z, t > UT.drop - 0.8 ? 0.001 : Math.max(0.001, t < G[0] ? 1 : Math.min(1, k * 1.35)));
     v.u.yaw = a - Math.PI / 2;
     v.stance = flow(t, [[0, WARY], [UT.wide, WARY], [UT.wide + 0.3, HUNG], [UT.still - 0.2, HUNG], [UT.still + 0.1, { ...WARY, drop: 0.4, nod: -0.7 }], [UT.shut - 0.4, { ...WARY, drop: 0.3, nod: -0.8 }], [UT.shut, HUNG], [UT.end, HUNG]]);
     if (inside > 0.5) v.stance = { ...REST, ...v.stance, tip: 0.6 * Math.sin(t * 2.5 + i * 1.7) };
@@ -765,12 +768,13 @@ const FARS = 20;
 
 function last() {
   const FIST: Partial<Stance> = { ...CLOSED, drop: 0.2, lean: 0.12, l: [0.02, 0.1, 0.72] };
-  const { c, t, PX, PZ, g0, eye, d: d0, p, h: h0, tick, n } = begin(12, [[LD.let, { ...OFFERED, lp: 0.6, l: [0.1, -0.2, 0.82], nod: 0.35 }], [LD.touch, { ...OFFERED, l: [0.1, -0.25, 0.8], nod: 0.4 }], [LD.touch + 0.5, EASY], [LD.hung + 0.5, EASY], [LD.hung + 0.95, { ...OFFERED, nod: 0 }], [LD.turn - 0.1, { ...OFFERED, nod: 0 }], [LD.turn + 0.35, { ...OFFERED, lp: 0, l: [0.2, 0.3, 0.75], nod: -0.1 }], [LD.shut - 0.06, { ...OFFERED, lp: 0, l: [0.2, 0.36, 0.72], nod: -0.1 }], [LD.shut + 0.06, FIST], [LD.bloom, FIST], [LD.bloom + 0.3, EASY], [LD.snap - 0.3, EASY], [LD.snap - 0.04, ONE_UP], [LD.snap + 0.5, ONE_UP], [LD.near + 0.3, OFFERED], [LD.end - 0.4, OFFERED], [LD.end, EASY]]);
+  const { c, t, PX, PZ, g0, eye, d: d0, p, h: h0, tick, n } = begin(12, [[LD.let, { ...OFFERED, lp: 0.6, l: [0.1, -0.2, 0.82], nod: 0.35 }], [LD.touch, { ...OFFERED, l: [0.1, -0.25, 0.8], nod: 0.4 }], [LD.touch + 0.5, EASY], [LD.hung - 0.12, EASY], [LD.hung + 0.08, WALKING], [LD.hung + 0.6, WALKING], [LD.hung + 1.05, { ...WALKING, l: OFFERED.l, lp: 1, ls: 0 }], [LD.turn - 0.18, { ...WALKING, l: OFFERED.l, lp: 1, ls: 0 }], [LD.turn + 0.06, { ...OFFERED, nod: 0 }], [LD.turn + 0.35, { ...OFFERED, lp: 0, l: [0.2, 0.3, 0.75], nod: -0.1 }], [LD.shut - 0.06, { ...OFFERED, lp: 0, l: [0.2, 0.36, 0.72], nod: -0.1 }], [LD.shut + 0.06, FIST], [LD.bloom, FIST], [LD.bloom + 0.3, EASY], [LD.snap - 0.3, EASY], [LD.snap - 0.04, ONE_UP], [LD.snap + 0.5, ONE_UP], [LD.near + 0.3, OFFERED], [LD.end - 0.4, OFFERED], [LD.end, EASY]]);
   // (In among it all, a few steps.)
+  const STEPS = 2.1;
   const stroll = sm(seg(LD.hung - 0.1, LD.turn));
-  const d = d0 + 3.6 * stroll;
+  const d = d0 + STEPS * stroll;
   if (stroll > 0) stand(PX(d), PZ(d), c.yaw);
-  if (on(LD.hung - 0.1)) act('Walking_A', LD.turn - LD.hung + 0.1, true);
+  if (stroll > 0 && t < LD.turn) march(STEPS * stroll);
   if (on(LD.turn)) act('Idle', c.dur - LD.turn, true);
   const h = { x: PX(d + 0.85, 0.16), y: p.y + 1.22, z: PZ(d + 0.85, 0.16) };
   if (t >= READ.go) {
@@ -932,14 +936,14 @@ function last() {
   each((v, i) => {
     v.u.flash = Math.min(v.u.flash, 0.05);
     if (on(0)) actOn(v, 'Idle', c.dur, true);
+    fell(v, LD.bloom, 8);
     if (t >= LD.bloom) return;
     const far = Math.hypot(v.hx - c.ax, v.hz - c.az) || 1;
     const r = Math.min(far, 5.5);
     const up = (0.7 + 0.9 * rnd(i, 5)) * sm(seg(LD.rise + 0.2, LD.hung)) + 0.1 * Math.sin(t * 1.7 + i) * seg(LD.rise, LD.hung);
     const [x, z] = [c.ax + ((v.hx - c.ax) / far) * r, c.az + ((v.hz - c.az) / far) * r];
-    hold(v, x, ground(x, z) + up, z);
+    seize(v, x, ground(x, z) + up, z);
     v.u.yaw = Math.atan2(p.x - x, p.z - z);
-    if (v.big) return;
     v.look = t > LD.turn && t < LD.shut ? 0.9 * Math.sin(t * 9 + i * 2) : t > LD.touch && t < LD.rise + 0.4 ? 0.6 * Math.sin(t * 5 + i * 2) : 0;
     v.stance = flow(t, [[0, WARY], [LD.rise, WARY], [LD.rise + 0.5, { ...HUNG, lean: -0.3, nod: -0.5 }], [LD.end, { ...HUNG, lean: -0.25, nod: -0.2 }]]);
   });
@@ -967,7 +971,8 @@ function last() {
   } else if (t < LD.shut - 0.03) {
     // From where they are. All of them, everywhere, pointing here.
     const k = sm(seg(LD.turn, LD.shut));
-    const o = eye(lerp(2.2, 1.6, k), 1.2, 2, 1.2);
+    // (From in front of one of the great, who'd have the lens between its knees.)
+    const o = c.victims.some((v) => v.big) ? eye(lerp(-3.4, -3.9, k), 2.2, 2.2, 1.2) : eye(lerp(2.2, 1.6, k), 1.2, 2, 1.2);
     camAt(o.x, o.y, o.z, PX(lerp(-7, -5, k)), g0 + lerp(3, 7, k), PZ(lerp(-7, -5, k)), 32, lerp(-0.12, 0.08, k));
     key(3, '#ffffff', 26);
   } else if (t < LD.tower) {

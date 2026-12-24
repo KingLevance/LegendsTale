@@ -114,8 +114,8 @@ export class Poser {
       lies(l.end, this.soles[i].q);
     });
     // The hips.
-    if (s.drop) {
-      at(this.hips, a).addScaledVector(U, -s.drop * long);
+    if (s.drop && s.walk < 1) {
+      at(this.hips, a).addScaledVector(U, -s.drop * (1 - s.walk) * long);
       this.hips.position.copy(this.hips.parent!.worldToLocal(a));
       this.hips.updateWorldMatrix(false, true);
     }
@@ -131,14 +131,15 @@ export class Poser {
       if (s.look) turn(this.head, q.setFromAxisAngle(U, s.look));
       if (s.nod) turn(this.head, q.setFromAxisAngle(L, s.nod));
     }
-    this.legs.forEach((l, i) => {
+    if (s.walk < 0.999) this.legs.forEach((l, i) => {
       const w = l.side < 0 ? s.rf : s.lf;
       const sole = this.soles[i];
       const lift = b.subVectors(sole.at, O).dot(U);
       // On the floor, or hanging from the hip.
       g.copy(O).addScaledVector(L, w[0] * long).addScaledVector(F, w[2] * long).addScaledVector(U, lift + w[1] * long);
       if (s.hang > 0) g.lerp(this.from(at(l.top, a), w, long, e), s.hang);
-      h.copy(F).addScaledVector(L, 0.35 * l.side).addScaledVector(U, 0.2);
+      if (s.walk > 0) g.lerp(sole.at, s.walk);
+      h.copy(F).addScaledVector(L, 0.35 * l.side * (1 - s.walk)).addScaledVector(U, 0.2);
       this.bend(l, g, h);
       if (s.hang < 1) {
         lies(l.end, qw).slerp(sole.q, 1 - s.hang);
@@ -150,8 +151,11 @@ export class Poser {
     for (const l of this.arms) {
       const w = l.side < 0 ? s.r : s.l;
       const open = l.side < 0 ? s.rp : s.lp;
+      const swing = l.side < 0 ? s.rs : s.ls;
+      if (swing > 0.999) continue;
       const arm = at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c));
       this.from(a, w, arm, g);
+      if (swing > 0) g.lerp(at(l.end, e), swing);
       h.copy(U).multiplyScalar(-1).addScaledVector(L, 0.6 * l.side).addScaledVector(F, -0.3);
       this.bend(l, g, h);
       if (open > 0) {

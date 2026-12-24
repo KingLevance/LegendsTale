@@ -1,6 +1,6 @@
 /* The scythe's Crimson Requiem and the Demon Sword's three moves (Blood Eclipse, Rend Reality, Heavenbreak), each a
    scene of this game's own making with the caster in it throughout. See moves.ts for how a move reads. */
-import { act, apart, actOn, bladeTip, showAll,
+import { act, apart, march, actOn, bladeTip, showAll,
   AX, AZ, beats, blaze, bolt, bonus, impact, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, midY, on, pin, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, streak, stand, tumble, up, vx, vz, X, Z } from './cutaway';
 import { defineMove, gather, gy, hitFx, setBlast, setDuel, shock, wham } from './moves';
 import { floor } from './spells';
@@ -345,7 +345,7 @@ function harvest() {
     sound('finisher', fx, fz, 130, 1);
   }
   // Walking away; the last look.
-  if (on(H17)) act('Walking_A', H18 - H17, true);
+  if (t >= H17 && t < H18) march(1.3 * (t - H17));
   if (on(H18)) {
     act('2H_Melee_Idle', c.dur - H18, true);
     sound('cast_dark', px, pz, 80, 0.8);
@@ -445,12 +445,12 @@ function bloodeclipse() {
   if (t < 1.1) {
     const k = sm(seg(0, 1.1));
     stand(lerp(c.px, P1x, k), lerp(c.pz, P1z, k), c.yaw);
+    march(Math.hypot(P1x - c.px, P1z - c.pz) * k);
   } else stand(P1x - sx * back, P1z - cz * back, c.yaw);
   const px = st.p.x;
   const pz = st.p.z;
   const g = ground(px, pz);
   if (on(0)) {
-    act('Walking_A', 1.1, true);
     sound('cast_dark', c.px, c.pz, 80, 1);
   }
   if (on(0.5)) {

@@ -158,6 +158,26 @@ describe('the spells', () => {
     }
   });
 
+  it.each([['AB−', 'blood.last', 0.8], ['B−', 'blood.undertow', 6], ['A−', 'blood.scythes', 0.3]] as const)('Blood Draw takes even a warlord up with the rest for %s, and puts it back where it stood', (type, name, high) => {
+    const { sim } = knot(4);
+    const boss = sim.units.find((u) => u.team === 1)!;
+    boss.def = { ...boss.def, kind: 'boss', scale: 2.4 };
+    boss.hp = boss.maxHp = 1e6;
+    sim.player.safe = 99;
+    sim.lots = BLOODS.length - 1 - BLOODS.indexOf(type);
+    let top = 0;
+    let left: { x: number; y: number; z: number; hx: number; hy: number; hz: number } | null = null;
+    cast(sim, 'blooddraw', 17, () => {
+      const v = sim.cut?.victims.find((o) => o.u === boss);
+      if (!v || sim.cut?.id !== name) return;
+      top = Math.max(top, boss.y - v.hy);
+      left = { x: boss.x, y: boss.y, z: boss.z, hx: v.hx, hy: v.hy, hz: v.hz };
+    });
+    expect(left).toBeTruthy();
+    expect(top).toBeGreaterThan(high);
+    expect(Math.hypot(left!.x - left!.hx, left!.y - left!.hy, left!.z - left!.hz)).toBeLessThan(0.1);
+  });
+
   it('Grasping Dark gives you back some of what it takes', () => {
     const { sim } = knot(8);
     sim.player.hp = 1;
