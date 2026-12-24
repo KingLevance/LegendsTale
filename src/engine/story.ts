@@ -89,6 +89,8 @@ export const AGAIN = {
 };
 /** They've lost to you before, and been thinking about it. */
 export const PRACTISED = 'I’ve been practising, just so you know.';
+/** Their side's lost the war round them, and they haven't gone home. */
+export const STAYED = 'Everyone else has run off! I’ve still got to talk to you, though, so come on, let’s finish this.';
 /** You went down: to them, or with them beside you. */
 export const FELL = { foe: ['Oh no. Sorry! Are you coming back?', 'That looked like it really hurt. Take a minute.', 'I’ll be here!'], ally: ['I’ve got them! Go, go!', 'Get back here quick, there are loads of them!'] };
 /** They've taken one hit too many. */

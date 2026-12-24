@@ -1,7 +1,7 @@
 /* Perrin Rook on a contract: the bot plays each of the six with them there. */
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID, CONTRACTS } from '../../engine/content';
-import { newGame, reduce } from '../../engine/game';
+import { battleStats, newGame, reduce } from '../../engine/game';
 import { ALL_SIX, CLUES, plazaTalk, RISING, rivalFor } from '../../engine/story';
 import type { Hero } from '../../engine/types';
 import { GEAR, play } from './botPlay';
@@ -37,6 +37,53 @@ describe('Perrin Rook on a contract', () => {
       expect(['S', 'A', 'B', 'C']).toContain(r.grade);
     });
   }
+});
+
+describe('a war won before Perrin is beaten', () => {
+  const strong = { ...base, level: 30, loadout: { staff: 'ninecrown', outfit: 'regalia', spells: ['meteor', 'fireball', 'chainlightning'] } } as Hero;
+  for (const [when, at] of [['the moment it starts', 1], ['in the middle of the duel', 0]] as const) {
+    it(`waits for the two of you, their army gone ${when}`, () => {
+      let from = 0;
+      let to = 0;
+      let rival: string | undefined;
+      let spent = false;
+      const r = play('border', { ...base, ...GEAR[1] } as Hero, 11, rivalFor(base, 'border', 11), (sim, t, events) => {
+        const b = sim.battle!;
+        const v = b.rival!;
+        if (v.stage === 'here' && !from) from = t;
+        if (v.stage === 'yield' && !to) to = t;
+        if (!spent && !sim.player.travel && (at ? t > 8 : v.stage === 'here')) {
+          spent = true;
+          b.tickets = [40, 0];
+        }
+        for (const e of events) if (e.type === 'finished') rival = e.result.rival;
+      });
+      if (process.env.BOT_REPORT) console.log(when, JSON.stringify({ ...r, duel: Math.round(to - from) }));
+      expect(r.result).toBe('victory');
+      expect(rival).toBe('beaten');
+      expect(to - from).toBeLessThan(75);
+    });
+  }
+
+  it('is over the old way once you’ve had what they came to say', () => {
+    const r = play('border', strong, 12, { ...rivalFor(base, 'border', 12)!, again: true }, (sim, t) => {
+      if (t > 12) sim.battle!.tickets[1] = 0;
+    });
+    expect(r.result).toBe('victory');
+    expect(r.seconds).toBeLessThan(16);
+  });
+
+  it('is a shorter fight with better gear than the job needs, and never a walk-over', () => {
+    const lasts = (hero: Hero) => {
+      let hp = 0;
+      play('border', hero, 11, rivalFor(base, 'border', 11), (sim) => void (hp ||= sim.battle!.rival!.rook?.maxHp ?? 0), 60);
+      return hp / battleStats(hero).power;
+    };
+    const plain = lasts(base);
+    expect(plain).toBeCloseTo(76, 0);
+    expect(lasts(strong)).toBeLessThan(plain / 3);
+    expect(lasts(strong)).toBeGreaterThan(8);
+  });
 });
 
 describe('the notebook', () => {

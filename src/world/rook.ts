@@ -103,7 +103,7 @@ const SWEEP_REACH = 4.7;
 const HARM = { lunge: 0.13, stab: 0.07, sweep: 0.12, bolt: 0.11, leap: 0.2, vanish: 0.13 };
 const STAGGER = 0.13;
 /** The most a single special move or great spell takes off them. */
-const RIDE = 0.2;
+const RIDE = 0.28;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 

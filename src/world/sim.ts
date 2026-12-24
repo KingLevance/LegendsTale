@@ -19,7 +19,7 @@ import { makeArb, stepArb, strikeArb } from './arbiter';
 import { floorOfKing, KING_LIVES, makeKing, stepKing, strikeKing, type King, type KingKit } from './king';
 import { LAIR_NEAR, makeHunt, say, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
 import { floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
-import { makeRival, Rival, RivalKit, stepRival, warnRival } from './rival';
+import { lastStand, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
 import { makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
 import { Input, makeInput } from './input';
 import './arms';
@@ -179,6 +179,16 @@ const ROOK_HP = 60;
 /** ...against you on a front, and more each time you've beaten them; and beside you on a raid: this many times a
     champion's. */
 const ROOK_WAR_HP = 76;
+/** The power a mage with gear that fits each tier of contract has (see GEAR in the tests' bot), and how much of any more
+    than that Perrin's a match for: better gear than the job needs makes it a shorter fight, if never a walk-over. */
+const PAR_POWER = [10, 27, 43, 51, 83];
+const KEEP_UP = 0.35;
+const matched = (power: number, tier: number) => {
+  const par = PAR_POWER[Math.min(tier, PAR_POWER.length) - 1];
+  return power <= par ? power : par * Math.pow(power / par, KEEP_UP);
+};
+/** How much harder your blows land on them once they're the last one standing. */
+const ROOK_SPENT = 1.5;
 /** Arbiter Selwyn's. */
 const ARB_HP = 100;
 /** ...and the King's, over all three parts of it. */
@@ -1130,7 +1140,7 @@ function rivalKit(sim: Sim, b: Battle, stats: BattleStats): RivalKit {
   return {
     spawn(team, x, z) {
       const s = freeSpot(sim.arena, x, z, 0.6);
-      if (team === 1) return spawnRook(sim, 1, s.x, s.z, stats, stats.power * ROOK_WAR_HP * (1 + ROOK_WAR_GROW * (b.rival?.call.grown ?? 0)));
+      if (team === 1) return spawnRook(sim, 1, s.x, s.z, stats, matched(stats.power, contract.tier) * ROOK_WAR_HP * (1 + ROOK_WAR_GROW * (b.rival?.call.grown ?? 0)));
       const scale = Math.pow(contract.difficulty, 0.96) * 1.05 * 1.3;
       const u = spawnRook(sim, 0, s.x, s.z, stats, UNITS.brute.hp * scale * ROOK_ALLY_HP);
       u.damage = UNITS.brute.damage * scale;
@@ -1725,6 +1735,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   if (u.rook?.king && sim.battle?.king) amount = fromPlayer ? strikeKing(sim.battle.king, u, amount, sim.cut?.key) : 0;
   else if (u.rook?.arb && fromPlayer && amount > 0) amount = strikeArb(u, amount, sim.cut?.key);
   else if (u.rook && u.team === 1 && fromPlayer && amount > 0 && !tick) {
+    if (sim.battle?.rival?.last) amount *= ROOK_SPENT;
     const s = strikeRook(u, amount, heavy, sim.cut?.key);
     if (s.broke) word(sim, u, 'GUARD BROKEN', 'storm');
     amount = s.through;
@@ -1759,7 +1770,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     const real = Math.min(amount, u.hp + amount);
     u.popAmt += real;
     const r = sim.battle?.report;
-    if (r) {
+    if (r && !sim.battle!.rival?.last) {
       r.dealt += real;
       r.best = Math.max(r.best, real);
     }
@@ -4477,7 +4488,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
     if (u.sworn || u.keeper || (u.warden && u.team === 1)) return;
     u.timer -= dt;
     // Fronts send in reinforcements while a side has any left.
-    if (u.timer <= 0 && b.contract.kind === 'front' && b.tickets[u.team] > 0) {
+    if (u.timer <= 0 && b.contract.kind === 'front' && b.tickets[u.team] > 0 && !(u.team === 1 && b.rival?.last)) {
       const m = laneMuster(sim, u);
       u.perch = undefined;
       u.wayAt = undefined;
@@ -5185,6 +5196,8 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
     }
   }
   if (b.rival && !b.result) stepRival(b.rival, sim, dt, rivalKit(sim, b, stats));
+  // (The field's won, and graded as it was won: what's left is between you and Perrin.)
+  if (b.rival?.last) b.report.time -= counted;
   const events: SimEvent[] = [];
   if (b.siege && b.rival && !b.result) {
     const look = stepSiege(b.siege, b.rival, sim, dt, siegeKit(sim, b, stats));
@@ -5272,6 +5285,11 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, d
     if (b.rival?.stage === 'yield') return [];
     // (Nor is the siege won before you've seen what's in the courier's bag.)
     if (b.siege) b.tickets[1] = Math.max(1, b.tickets[1]);
+    // (Nor a front Perrin's on, before they've told you what they came to.)
+    if (b.rival && owed(b.rival)) {
+      if (b.tickets[1] <= 0) lastStand(b.rival, rivalKit(sim, b, stats));
+      if (b.rival.last) b.tickets = [Math.max(1, b.tickets[0]), Math.max(1, b.tickets[1])];
+    }
     if (b.tickets[1] <= 0) b.result = 'victory';
     else if (b.tickets[0] <= 0) b.result = 'defeat';
   } else {

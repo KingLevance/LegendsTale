@@ -9,7 +9,7 @@
 
    The sim runs it (`stepRival`) and the screen shows what `rivalView` says. */
 import { jobOf } from '../engine/after';
-import { AGAIN, FELL, GATE, KNEE, PRACTISED, RISING, SIEGE, type Meeting, type RivalCall, type Said, type Voice } from '../engine/story';
+import { AGAIN, FELL, GATE, KNEE, PRACTISED, RISING, SIEGE, STAYED, type Meeting, type RivalCall, type Said, type Voice } from '../engine/story';
 import { reading, SPEAKER } from './exam';
 import { ARRIVE, type RookMove } from './rook';
 import type { Sim, Unit } from './sim';
@@ -39,6 +39,8 @@ export interface Rival {
   knee: number;
   /** Lines used up, so none comes twice running. */
   said: number;
+  /** The war's won but for them: their army's spent, and it isn't over till the two of you have settled it. */
+  last?: boolean;
 }
 
 /** What it may ask of the sim. */
@@ -71,6 +73,21 @@ const APART = 34;
 const ROOM = 11.5;
 
 export const makeRival = (call: RivalCall): Rival => ({ call, rook: null, stage: 'wait', t: 0, clock: 0, line: null, lineLeft: 0, voice: 'rook', queue: [], hint: '', hintLeft: 0, outcome: undefined, wave: 1, surge: 0, away: true, knee: 0, said: 0 });
+
+/** Whether they've still got something to tell you, that you'll only hear by beating them: the war waits for it. (Won
+ *  too soon, with an army felled at a stroke, it'd be over with them hardly scratched, and the story stuck.) */
+export const owed = (r: Rival) => r.call.side === 'foe' && !r.call.path && !r.call.again && (r.stage === 'wait' || r.stage === 'arrive' || r.stage === 'here');
+/** Their army's spent, and there's only them left. */
+export function lastStand(r: Rival, kit: Pick<RivalKit, 'feed' | 'lock'>) {
+  if (r.last) return;
+  r.last = true;
+  kit.feed('Their line’s broken! Only Perrin Rook is left.');
+  r.hint = 'You’ve won the field. Now beat Perrin!';
+  r.hintLeft = 5;
+  if (r.stage !== 'here') return;
+  sayNext(r, [STAYED]);
+  if (r.rook) kit.lock(r.rook);
+}
 
 export function say(r: Rival, lines: Said[]) {
   r.queue = [...lines];
@@ -162,7 +179,7 @@ export function stepRival(r: Rival, sim: Sim, dt: number, kit: RivalKit) {
         if (p.down > 0) {
           say(r, oneOf(r, FELL.foe));
           m.ease = Math.max(0.5, m.ease * 0.85);
-          u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.1);
+          if (!r.last) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.1);
         }
         Object.assign(m, { role: 'still', bolts: [], home: { x: u.x, z: u.z }, mark: { x: p.x, z: p.z } });
         Object.assign(u, { state: 'move', timer: 0, leap: 0, brace: 0 });
@@ -181,7 +198,7 @@ export function stepRival(r: Rival, sim: Sim, dt: number, kit: RivalKit) {
     Object.assign(u, { state: 'move', timer: 0, brace: 0, leap: 0, stun: 0, down: 0, burn: 0, slow: 0, frozen: 0 });
     Object.assign(m, { role: 'still', bolts: [], home: { x: u.x, z: u.z }, mark: { x: p.x, z: p.z } });
     const lost = kit.dismay(DISMAY);
-    kit.feed(`Perrin Rook is beaten! ${lost} of their reserves lose heart.`);
+    kit.feed(r.last ? 'Perrin Rook is beaten!' : `Perrin Rook is beaten! ${lost} of their reserves lose heart.`);
     say(r, call.again ? oneOf(r, AGAIN.foe.yield) : meet.yield!);
     to(r, 'yield');
   } else if (r.stage === 'yield' && u && m) {
