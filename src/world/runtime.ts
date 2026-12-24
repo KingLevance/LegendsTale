@@ -139,8 +139,8 @@ export interface HudSnapshot {
   way: string | null;
   /** There's nobody to fight: you're following somebody. */
   sneaking: boolean;
-  /** Going about in the King's memories. */
-  musing: boolean;
+  /** What's to be heard, where it isn't what any fight has (see play.tsx). */
+  mood: 'memory' | 'sundering' | 'boss' | null;
   /** Nothing to attack with, just now; and what the whole picture's washed with (see mind.ts). */
   unarmed: boolean;
   /** Nowhere to dash to, and nothing to dash from (see `dashless`). */
@@ -185,6 +185,16 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** A new run of luck. */
 const anew = () => Math.floor(Math.random() * 1e9);
+
+/** The story's own music: the King's memories and his tombs, the hour's truce, and both armies (or a fire) all round you. */
+function moodOf(b: Sim['battle']): HudSnapshot['mood'] {
+  if (b?.king?.stage === 'mind') return 'memory';
+  if (b?.night?.kind === 'embers') return 'sundering';
+  if (b?.night?.kind === 'tombs') return b.night.stage === 'keeper' ? 'boss' : 'memory';
+  const s = b?.siege;
+  if (s?.day !== 2) return null;
+  return s.stage === 'duel' ? 'boss' : s.turned && s.stage !== 'yield' && s.stage !== 'out' ? 'sundering' : 'memory';
+}
 
 export class WorldRuntime {
   readonly sim: Sim;
@@ -706,7 +716,7 @@ export class WorldRuntime {
       dark: !!b?.stalk?.dark || !!b?.night?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
       guides: !b?.stalk && !b?.king,
       way: ((w) => (w && Math.hypot(w.x - p.x, w.z - p.z) > w.near + 0.75 ? w.say : null))(this.way()),
-      musing: b?.king?.stage === 'mind',
+      mood: moodOf(b),
       sneaking: !!b?.stalk || b?.night?.kind === 'records' || b?.king?.stage === 'mind' || beaten,
       noDash: !!b && dashless(b),
       unarmed: !!b?.stalk || b?.night?.kind === 'records' || (b?.king?.stage === 'mind' && !b.king.mind!.armed) || beaten,

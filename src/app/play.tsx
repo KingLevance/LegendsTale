@@ -235,7 +235,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const bout = hud.exam?.fight ?? 'none';
   const rivalry = hud.rival?.foe != null;
   // (There's nothing playing up on the road to Eskerfell but the snow.)
-  const song = telling ? 'after' : hud.musing ? 'memory' : contract?.id === LANTERN_ID || hud.sneaking ? null : contract ? (isKing(contract.id) ? 'king' : contract.id === SUNDERING ? 'sundering' : bossFight || rivalry ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town';
+  const song = telling ? 'after' : hud.mood ? hud.mood : contract?.id === LANTERN_ID || hud.sneaking ? null : contract ? (isKing(contract.id) ? 'king' : contract.id === SUNDERING ? 'sundering' : bossFight || rivalry ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town';
   useEffect(() => setMusic(song), [song]);
   // (What you're carrying, ready to be heard: each great move has sounds of its own.)
   const heard = voicesOf([specialFor(state.hero.loadout), ...state.hero.loadout.spells]).join();
