@@ -41,7 +41,7 @@ import './moves8';
 import './moves9';
 import './moves10';
 import './moves7';
-import './spellcuts3';
+import './tidewyrm';
 import './spellcuts4';
 import './spellcuts5';
 import './fangs';

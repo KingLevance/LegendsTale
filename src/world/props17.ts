@@ -224,6 +224,12 @@ void main() {
   halo.position.set(0, 1.76, -0.14);
   halo.renderOrder = 4;
   body.add(halo);
+  // And all round it, from behind, faintly.
+  const haze = glow.clone();
+  const aura = new THREE.Mesh(halo.geometry, haze);
+  aura.renderOrder = -1;
+  aura.frustumCulled = false;
+  obj.add(aura);
   for (const c of heaps) obj.add(c.mesh);
 
   const q = new THREE.Quaternion();
@@ -272,12 +278,13 @@ void main() {
   const swing = { x: loose(), z: loose() };
   const facing = loose();
   const all = [hangs.S, hangs.H, swing].flatMap((l) => [l.x, l.z]);
-  const was = { t: -99, k: -1, yaw: 0, at: new THREE.Vector3(), S: new THREE.Vector3(), H: new THREE.Vector3(), blade: new THREE.Vector3() };
+  const was = { t: -99, k: -1, yaw: 0, at: new THREE.Vector3(), S: new THREE.Vector3(), H: new THREE.Vector3() };
   const go = new THREE.Vector3();
   const speed = { S: new THREE.Vector3(), H: new THREE.Vector3() };
-  /** Which way the blade's edge is going, and how fast. */
-  const lead = new THREE.Vector3(1, 0, 0);
-  let fast = 0;
+  /** Which way the blade's going to cut, and which way its edge is. */
+  const lead = new THREE.Vector3();
+  const palm2 = new THREE.Vector3();
+  const keen = new THREE.Vector3(0, 0, 1);
 
   return {
     obj,
@@ -414,21 +421,23 @@ void main() {
         body.worldToLocal(v).sub(hand);
         const far = v.length() * 1.03;
         w.set(now.blade[0], now.blade[1], now.blade[2]).normalize().lerp(v.normalize(), now.sent).normalize();
-        // (Turned so that its edge leads, when it's going anywhere.)
-        if (dt > 0) {
-          side.copy(w).sub(was.blade).multiplyScalar(1 / dt);
-          const rate = side.length();
-          fast += (clamp(rate / 5, 0, 1) - fast) * Math.min(1, dt * 24);
-          if (rate > 0.3) lead.lerp(side.multiplyScalar((side.dot(lead) < 0 ? -1 : 1) / rate), Math.min(1, dt * 24)).normalize();
-        } else if (anew) {
-          fast = 0;
-          lead.copy(X);
+        // (Its edge to whatever's before it, never its flat; and turned, ahead of a cut, to lie along the way of it.)
+        lead.set(0, 0, 0);
+        if (now.sent < 1) for (let i = 0; i < 5; i++) {
+          const [b0, b1] = [holds(what, pr.m + i * 0.07, pr.nx).blade, holds(what, pr.m + i * 0.07 + 0.05, pr.nx).blade];
+          mid.set(b0[0], b0[1], b0[2]).normalize();
+          palm2.set(b1[0], b1[1], b1[2]).normalize().sub(mid).multiplyScalar(20);
+          const rate = palm2.length();
+          if (rate > 1.2) lead.addScaledVector(palm2, ((palm2.z + 0.2 * palm2.y < 0 ? -1 : 1) * Math.min(1, (rate - 1.2) / 4)) / rate);
         }
-        was.blade.copy(w);
-        side.copy(X).multiplyScalar((1 - fast) * (lead.x < 0 ? -1 : 1)).addScaledVector(lead, fast);
+        side.copy(Z).multiplyScalar(0.35).addScaledVector(lead, 1);
         side.addScaledVector(w, -side.dot(w));
-        if (side.lengthSq() < 1e-4) side.copy(Z);
+        // (Point straight at them: its edge down.)
+        if (side.lengthSq() < 0.02) side.set(0, -1, 0).addScaledVector(w, w.y);
         side.normalize();
+        if (anew) keen.copy(side);
+        else keen.lerp(side, 1 - Math.exp(-dt * 16));
+        side.copy(keen).addScaledVector(w, -keen.dot(w)).normalize();
         face.crossVectors(side, w).normalize();
         sword.quaternion.setFromRotationMatrix(basis.makeBasis(side, w, face));
         const long = lerp3(long0, far, now.sent) * pr.nz;
@@ -483,6 +492,11 @@ void main() {
       // A light behind its head.
       halo.scale.setScalar(1 + 0.35 * pr.nz + 0.03 * Math.sin(t * 2));
       glow.uniforms.uA.value = a * (0.55 + 0.45 * pr.nz);
+      v.copy(camera.position).sub(aura.position.set(pr.x, pr.y + pr.r * 0.56, pr.z)).normalize();
+      aura.position.addScaledVector(v, -pr.r * 0.45);
+      aura.quaternion.copy(camera.quaternion);
+      aura.scale.set(pr.r * 1.75, pr.r * 2, 1);
+      haze.uniforms.uA.value = a * (0.42 + 0.05 * Math.sin(t * 1.6) + 0.15 * pr.nz);
       obj.visible = a > 0.01;
     },
   };

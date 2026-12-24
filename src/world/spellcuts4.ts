@@ -1,7 +1,9 @@
-/* The great spells, second telling (see spellcuts3.ts): Gravemoon, Skyfang Drake and Abyss Orbs, each a long scene of
+/* The great spells, second telling (see spellcuts.ts): Gravemoon, Skyfang Drake and Abyss Orbs, each a long scene of
    this game's own making with the caster in it throughout. */
+import * as THREE from 'three';
 import { act, actOn, apart, aside, key, punch,
   beside, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, grip, gripL, ground, hold, lerp, light, lines, midY, on, pose, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, streak, up, vanish, X, Z, bareHands, showAll } from './cutaway';
+import { drakeway, END, OFF, PACE, RING, THICK } from './drakeway';
 import { boom, defineMove, gy, hitFx, setBlast, shock, wham } from './moves';
 import { heave } from './moves2';
 import { THROWN, WARY } from './moves8';
@@ -9,6 +11,7 @@ import { fires, floor, jolt } from './spells';
 import { type Beat, flow } from './stance';
 
 const TAU = Math.PI * 2;
+const dw = new THREE.Vector3();
 const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -811,31 +814,35 @@ function stormdrake() {
   }
   if (on(S7 + 0.7)) sound('thunder', px, pz, 78, 1);
   // 7.67–13.67: the drakes. First one head, close; then two winding round the ball.
-  // (Round it outside the cloud, or there'd be no seeing them; one a little above, the other below, a third of the ring
-  // long.)
-  const RING = BALL * 2.25;
-  const drakeAt = (i: number, tt = t) => {
-    const s = tt * 0.75 + (i ? Math.PI : 0);
-    return { s, x: bX + Math.cos(s) * RING, y: bY + (i ? -4 : 4), z: bZ + Math.sin(s) * RING };
+  // (Round it outside the cloud, or there'd be no seeing them; one a little above, the other below. Then each leaves the
+  // ring, noses over, and comes down round the other, gathering speed, to strike home together: all one way, drakeway.ts.)
+  const OUT = 12.6;
+  // (How far along it is; what the ring's pace would leave undone by the end, made up by going faster.)
+  const drakeAt = (i: number) => OFF[i] + PACE * (t - OUT) + (END[i] - 5 - OFF[i] - PACE * (S13 - OUT)) * seg(OUT, S13) ** 2;
+  /** Where along (and aside of) drake `i`'s way, in the world. */
+  const onWay = (i: number, far: number) => {
+    const p = drakeway(i, far, dw);
+    return { x: bX + cz * p.x + sx * p.z, y: bY + p.y, z: bZ - sx * p.x + cz * p.z };
   };
   const drake = (i: number, a: number) => {
-    const h = drakeAt(i);
-    const pr = propTo(5 + i, 'serpent', h.x, h.y, h.z, h.x, h.y, h.z, 1.7, a, SKY_BLUE);
-    pr.nx = bX;
-    pr.ny = bY;
-    pr.nz = bZ;
-    pr.k = 2.25;
-    pr.h = i ? -3 : 3;
-    if (Math.floor(t * 20) % 3 === i) arcs(h.x, h.y, h.z, 4, 6);
+    const far = drakeAt(i);
+    const h = onWay(i, far);
+    const n = onWay(i, far - 9);
+    // (Its light's over its shoulders, not in its face.)
+    const pr = propTo(5 + i, 'serpent', bX, bY, bZ, n.x, n.y + 5, n.z, THICK, a, SKY_BLUE);
+    pr.nx = sx;
+    pr.nz = cz;
+    pr.h = far;
+    pr.m = i;
+    if (t > S12 || Math.floor(t * 20) % 3 === i) arcs(h.x, h.y, h.z, 3, 6);
   };
-  if (t > S8 && t < S12) {
-    const a = seg(S8, S8 + 0.3);
-    drake(0, a);
+  if (t > S8 && t < S13) {
+    drake(0, seg(S8, S8 + 0.3));
     if (t > S9 - 0.2) drake(1, seg(S9 - 0.2, S9 + 0.2));
   }
   if (on(S8)) sound('thunder', bX, bZ, 78, 1);
   if (on(S9)) sound('cast_lightning', bX, bZ, 78, 1);
-  // 13.0: the arm comes down, lightning running along it; 13.67: the drakes dive, one then the other.
+  // 13.0: the arm comes down, lightning running along it; 13.67: the drakes dive.
   if (on(S11)) {
     act('2H_Melee_Attack_Chop', 0.9, true);
     sound('cast_whoosh', px, pz, 28, 1);
@@ -844,20 +851,6 @@ function stormdrake() {
     // (Down out of the ball into the hand that calls them.)
     if (Math.floor(t * 30) % 2 === 0) bolt(bX + (rnd(Math.floor(t * 30), 14) - 0.5) * 6, bY - BALL * 0.7, bZ + (rnd(Math.floor(t * 30), 15) - 0.5) * 6, hand.x, hand.y, hand.z, 0.14, 0.1, SKY_CORE);
     arcs(px + sx * 0.4, up(0.6), pz + cz * 0.4, 2, 4);
-  }
-  if (t > S12 && t < S13) for (let i = 0; i < 2; i++) {
-    // (Steadily, so they're seen the whole way down, only gathering speed at the last.)
-    const q = seg(S12 - 0.2 + i * 0.12, S13);
-    const k = 0.55 * q + 0.45 * q * q;
-    const side = i ? -1 : 1;
-    const sxo = bX + qx * side * 6;
-    const szo = bZ + qz * side * 6;
-    const hx = lerp(sxo, fx, k);
-    const hy = lerp(bY, fy, k);
-    const hz = lerp(szo, fz, k);
-    // (Its whole length streaming down behind its head, out of the cloud.)
-    propTo(5 + i, 'serpent', hx + qx * side * 10 - sx * 14, hy + 52, hz + qz * side * 10 - cz * 14, hx, hy + 4, hz, 1.8, 1, SKY_BLUE).h = 2;
-    arcs(hx, hy, hz, 3, 7);
   }
   if (on(S12)) sound('dive', fx, fz, 78, 1);
   // 14.33: whiteout; 14.67: the burst on the foe; 15.0: the dome on the horizon.
@@ -955,19 +948,20 @@ function stormdrake() {
     camAt(px - sx * 3.2 - qx * 1.5, up(0.4), pz - cz * 3.2 - qz * 1.5, bX, bY - 4, bZ, -2);
   } else if (t < S9) {
     // The drake's head, coming round at the lens, its body behind it.
-    const h = drakeAt(0);
-    const ax = -Math.sin(h.s);
-    const az = Math.cos(h.s);
-    camAt(h.x + ax * 21 + Math.cos(h.s) * 11, h.y + 2.5, h.z + az * 21 + Math.sin(h.s) * 11, h.x + ax * 3, h.y, h.z + az * 3, -12);
+    const far = drakeAt(0);
+    const h = onWay(0, far);
+    const on = onWay(0, far + 15);
+    const [ox, oz] = [(on.x - bX) / RING, (on.z - bZ) / RING]; // (out from the ball)
+    camAt(on.x + ox * 9, on.y + 2, on.z + oz * 9, h.x + ox * 1, h.y, h.z + oz * 1, -12);
   } else if (t < S11) {
     // The two of them round the ball, the camera drifting round with them.
     const a = (seg(S9, S11) - 0.5) * 0.5;
     const ox = sx * Math.cos(a) - qx * Math.sin(a);
     const oz = cz * Math.cos(a) - qz * Math.sin(a);
-    camAt(bX - ox * 62 + qx * 6, bY + 9, bZ - oz * 62 + qz * 6, bX, bY, bZ, -5);
+    camAt(bX - ox * 57 + qx * 6, bY + 9, bZ - oz * 57 + qz * 6, bX, bY, bZ, -4);
   } else if (t < S12) {
-    // Pulled out behind the caster: the arm coming down, the ball and both drakes over the field ahead.
-    camAt(px - sx * 7 - qx * 4, up(0.2) + 0.6, pz - cz * 7 - qz * 4, lerp(px, bX, 0.6), lerp(up(1), bY, 0.55), lerp(pz, bZ, 0.6), 4);
+    // Low behind the caster, looking up past them: the arm coming down, the ball and both drakes over it.
+    camAt(px - sx * 2.6 - qx * 1.3, up(0.3), pz - cz * 2.6 - qz * 1.3, px + sx * 7.4, up(0.3) + 9, pz + cz * 7.4, 16);
   } else if (t < S13) {
     // Wide: both drakes diving from the sky onto the foe, the caster small below.
     const mx = lerp(bX, fx, 0.5);

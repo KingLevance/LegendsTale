@@ -59,6 +59,9 @@ const LEADS_A: Partial<Stance> = { drop: 0.08, lean: 0, twist: 0.2, r: [-0.25, 0
 const LEADS_B: Partial<Stance> = { ...LEADS_A, twist: -0.2, r: [-0.6, -0.1, 0.6], l: [0.25, 0.5, 0.75] };
 const CLOSED: Partial<Stance> = { drop: 0.15, lean: 0.08, r: [0.06, 0.12, 0.62], l: [0.4, -0.75, 0.05], rf: [-0.32, 0, 0.14], lf: [0.32, 0, -0.14], nod: 0.1 };
 
+/** How small those taken up among the worlds are. */
+const WEE = 0.45;
+
 const gleam = (x: number, y: number, z: number, n: number, speed: number, spread = 0.2) => sparks(x, y, z, n, speed, { life: 0.9, size: 0.24, color: '#ffffff', fadeTo: GOLD, drag: 1.5, spread });
 
 /** The worlds going round the new star: how far out, how big, how fast, where it begins, and which it is. */
@@ -252,9 +255,13 @@ function genesis() {
   const strike = (frac: number, size = 1.8) => each((v) => {
     chip(v, frac);
     v.u.flash = Math.min(v.u.flash, 0.04);
-    hitFx(vx(v), midY(v), vz(v), size, GOLD_CORE);
+    const k = v.scale;
+    hitFx(vx(v), midY(v) - (1 - k) * v.u.def.scale * 1.1, vz(v), size * k, GOLD_CORE);
   });
   const lands = (i: number) => GN.rain + 0.15 + 0.13 * i;
+  // (Up there they're small, so the star and its worlds are vast: smaller all the way up, and themselves again as they
+  // fall, well before they're down.)
+  const small = 1 - (1 - WEE) * sm(seg(GN.taken + 0.1, GN.far)) * (1 - sm(seg(GN.nova + 0.1, GN.rain - 0.4)));
   each((v, i) => {
     if (t >= GN.last) return;
     if (t < GN.taken) {
@@ -268,26 +275,26 @@ function genesis() {
       const a = i * 2.4;
       const r = 0.8 + 0.7 * Math.sqrt(i);
       const g = easeOut(seg(GN.taken, GN.taken + 0.4));
-      hold(v, lerp(v.hx, PX(Math.cos(a) * r, Math.sin(a) * r), g), v.hy + 1.5 * g + 62 * k, lerp(v.hz, PZ(Math.cos(a) * r, Math.sin(a) * r), g), true, 3);
+      hold(v, lerp(v.hx, PX(Math.cos(a) * r, Math.sin(a) * r), g), v.hy + 1.5 * g + 62 * k, lerp(v.hz, PZ(Math.cos(a) * r, Math.sin(a) * r), g), true, 3, v.big ? 1 : small);
     } else if (t < GN.nova) {
       // Round the star, between its worlds.
       const r = (i % 2 ? 15.6 : 11) * (1 - 0.8 * falls);
       const a = homeA + 0.9 + i * 1.15 + (i % 2 ? 0.75 : 1.15) * (t - GN.far) + 4 * falls;
       const at = spot(r, a, 0.5 * Math.sin(t * 1.4 + i * 2));
-      hold(v, at.x, at.y, at.z, true, 1.6, 1);
-      if (tick(12)) gleam(at.x, at.y + 0.5, at.z, 1, 0.6);
+      hold(v, at.x, at.y, at.z, true, 1.6, v.big ? 1 : small);
+      if (tick(12)) sparks(at.x, at.y + 0.5 * small, at.z, 1, 0.6 * small, { life: 0.9, size: 0.24 * small, color: '#ffffff', fadeTo: GOLD, drag: 1.5, spread: 0.2 * small });
     } else {
       // Thrown out of its end, each burning; and down, where they stood.
       const at = lands(i);
       const k = seg(GN.nova + 0.3, at);
-      if (t < at) hold(v, lerp(PX(-2), v.hx, k), lerp(g0 + 60, v.hy, k), lerp(PZ(-2), v.hz, k), true, 7);
+      if (t < at) hold(v, lerp(PX(-2), v.hx, k), lerp(g0 + 60, v.hy, k), lerp(PZ(-2), v.hz, k), true, 7, v.big ? 1 : small);
       else {
         const b = seg(at, at + 0.4);
         hold(v, v.hx, v.hy + 1.1 * Math.sin(Math.PI * b), v.hz, true, b < 1 ? 2 : 0);
       }
       if (t > GN.fall && t < at) {
-        card({ tile: 'flare', x: v.x, y: v.y + 0.6, z: v.z, size: 2.8, life: 0.06, face: 'camera', color: GOLD_CORE, hot: 1 });
-        if (tick(24)) card({ tile: 'flame', x: v.x, y: v.y + 1.2, z: v.z, size: 2.6, grow: 0.4, life: 0.4, face: 'camera', color: GOLD, hot: 0.9 });
+        card({ tile: 'flare', x: v.x, y: v.y + 0.6 * small, z: v.z, size: 2.8 * small, life: 0.06, face: 'camera', color: GOLD_CORE, hot: 1 });
+        if (tick(24)) card({ tile: 'flame', x: v.x, y: v.y + 1.2 * small, z: v.z, size: 2.6 * small, grow: 0.4, life: 0.4, face: 'camera', color: GOLD, hot: 0.9 });
       }
       if (on(at)) {
         crater(v.hx, v.hz, 1.8);
@@ -535,9 +542,9 @@ function genesis() {
   } else if (near) {
     // Close by them, going round with them, the star behind.
     const k = seg(GN.near, GN.old);
-    const a = homeA + 0.9 + 1.15 + 0.75 * (t - GN.far) - 0.42;
-    const e = spot(20.6 - 0.8 * k, a, 1.7 - 0.6 * k);
-    const at = spot(9.5, a + 0.27, 0);
+    const a = homeA + 0.9 + 1.15 + 0.75 * (t - GN.far) - 0.3;
+    const e = spot(18.8 - 0.6 * k, a, 1.1 - 0.5 * k);
+    const at = spot(10, a + 0.35, 0.1);
     camAt(e.x, e.y, e.z, at.x, at.y, at.z, 0, 0.08);
     key(1.6, '#ffe8c0', 8);
   } else if (t < GN.nova) {
@@ -549,7 +556,8 @@ function genesis() {
   } else if (t < GN.rain - 0.1) {
     // The ground again, and all the sky coming down.
     const k = sm(seg(GN.nova, GN.rain));
-    const e = eye(home - lerp(6.5, 8.5, k), lerp(2.6, 3.4, k), 1.4, 0.7);
+    // (Rising as it goes back: there may be a wall behind them.)
+    const e = eye(home - lerp(6.5, 8.5, k), lerp(2.6, 3.4, k), lerp(1.4, 2.9, Math.min(1, k * 2)), 0.7);
     camAt(e.x, e.y, e.z, PX(14), g0 + lerp(17, 13, k), PZ(14), 12);
     key(3, '#ffe6b8', 12);
   } else if (t < GN.under) {

@@ -57,6 +57,8 @@ export const MODEL_FILES = {
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 export type ModelName = keyof typeof MODEL_FILES;
+/** What a great spell calls up: loaded before a battle for whoever carries it, and for the rest once it's begun. */
+export const SUMMONED: Record<string, ModelName> = { colossus: 'mColossus', stormdrake: 'mStormdrake', heavenpiercer: 'mSpiritarcher', pyrebeast: 'mPhoenix', tidewyrm: 'mWaterwyrm', scalesoftruth: 'mJudge' };
 
 // GLTFLoader reads a GLB's JSON with TextDecoder, which not every JavaScript engine on a phone has.
 const g = globalThis as { TextDecoder?: unknown };

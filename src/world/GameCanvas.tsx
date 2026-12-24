@@ -6,10 +6,11 @@ import { soundCost } from '../audio/sound';
 import { mark, marksBetween } from '../ui/marks';
 import { colors } from '../ui/theme';
 import { CHARACTER_MODELS, rosterModels } from './characters';
-import { modelNow, preloadModels } from './models';
+import { modelNow, preloadModels, SUMMONED } from './models';
 import { createRenderer } from './renderer';
 import { perfOn, type WorldRuntime } from './runtime';
 import { heroModels, Look, WorldScene } from './scene';
+import { specialFor } from './sim';
 
 /** Phones with more than this many pixels to the point draw the world at this density instead (the menus stay sharp). */
 const MAX_DENSITY = 2;
@@ -71,10 +72,10 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     };
     const quiet = c ? 'Mustering the armies…' : runtime.sim.arena.tower ? 'Climbing the stairs…' : runtime.sim.arena.school ? 'Finding a seat…' : 'Waking the townsfolk…';
     onLoad?.(0.05, quiet);
-    const models = preloadModels(['places', ...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.like ?? c?.id), ...(c?.hunt ? [c.hunt.model] : []), ...heroModels(runtime.look ?? look), ...(runtime.loadout.spells.includes('scalesoftruth') ? (['mJudge'] as const) : [])], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
+    const models = preloadModels(['places', ...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.like ?? c?.id), ...(c?.hunt ? [c.hunt.model] : []), ...heroModels(runtime.look ?? look), ...[...runtime.loadout.spells, specialFor(runtime.loadout)].flatMap((id) => (id && SUMMONED[id]) || [])], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
     await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);
-    // (The great summons' models: not waited for. Until one has loaded, its spell draws the simple shape instead.)
-    void models.then(() => preloadModels(['paladin', 'mColossus', 'mStormdrake', 'mSpiritarcher', 'mPhoenix', 'mWaterwyrm', 'mJudge'], undefined, true));
+    // (The great summons' models: only waited for by whoever carries the spell, or the weapon whose special move it is.)
+    void models.then(() => preloadModels(['paladin', ...Object.values(SUMMONED)], undefined, true));
     if (!alive.current) return;
     await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.arena.school || runtime.sim.arena.tower ? 'Lighting the candles…' : 'Raising Magacia…');
     if (!alive.current) return;

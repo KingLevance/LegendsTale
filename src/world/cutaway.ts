@@ -159,6 +159,22 @@ export type PropKind =
   // What came down out of it, from (x,y,z) to (tx,ty,tz), `h` of the way there. `m` 0: a sword, `r` from its middle to its
   // edge, white-hot by `k`; 1: a rope of it, pouring; 2: a wall of it standing on that line, `r` tall (`h`: how far up).
   | 'sunsword'
+  // (props23.ts.) A night sky, `a` of it come, with a great moon the way (nx,nz) lies; `h`: day come back this far out from it
+  // (radians).
+  | 'nightsky'
+  // A sea about (x,z), its level `y`, as far as it's come (`r`) from where it began (tx,tz); the moon the way (nx,nz) lies.
+  // `h`: how far it's sunk in the middle, turning; `k`, `m`: how far out a wave on it has got, and how tall it is; `ny`: how
+  // plain to see something under it is (0..1), going round, and `ty`: where it's got to (radians).
+  | 'sea'
+  // The Tidewyrm, going its way (`m`: which; see wyrmway.ts) about (x,y,z), faced (nx,nz): its head `h` along it, the rest of
+  // it `tx` long, `r` thick; `ty`: lit from inside; `k`: gone back to water (0..1).
+  | 'wyrm'
+  // Water thrown up in a wall round (x,y,z): `r` out, `h` tall, leaning out by `k` at the top, turning by `nx`; `m`: how torn.
+  | 'surge'
+  // A ball of water, `r` from its middle to its edge; `h`: how wild it is (0: hardly; 0.1: very).
+  | 'waterball'
+  // Rain, `a` of it, down to `y`.
+  | 'downpour'
   // A great barbed blade of crystal from its pommel at (x,y,z) to its point at (tx,ty,tz): `r` how broad for its
   // length (1: as made), turned about its length by `h` radians.
   | 'greatblade'

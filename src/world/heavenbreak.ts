@@ -688,7 +688,7 @@ function heavenbreak() {
       sound('slam', PX(4), PZ(4), 160, 1);
       sound('hit_heavy', PX(4), PZ(4), 160, 1);
       shock(PX(SHUT_D), PZ(SHUT_D), 30, 0.9, 0, SHINE);
-      card({ tile: 'lance', x: PX(SHUT_D + 0.5), y: SHUT_Y, z: PZ(SHUT_D + 0.5), size: 2.4, tall: SHUT_R * 2.2, life: 0.35, hot: 1, color: SHINE });
+      card({ tile: 'lance', x: PX(SHUT_D + 0.5), y: SHUT_Y, z: PZ(SHUT_D + 0.5), size: 2.4, tall: (SHUT_R * 2.8) / 2.4, life: 0.35, hot: 1, color: SHINE });
       for (let i = 0; i < 18; i++) card({ tile: 'glint', x: PX(SHUT_D + 0.6), y: g0 + 18 * rnd(i, 61), z: PZ(SHUT_D + 0.6), size: 0.5 + 0.6 * rnd(i, 62), life: 1, vx: cz * (rnd(i, 63) - 0.5) * 22 + sx * 4, vy: 5 * rnd(i, 64), vz: -sx * (rnd(i, 63) - 0.5) * 22 + cz * 4, spin: 6, hot: 1, color: SHINE });
     }
     // A breath; every cut there, faint, waiting to open.
@@ -723,7 +723,8 @@ function heavenbreak() {
     // Not a sound; only the cut, one line of light all the way down it, getting wider.
     if (t > HS.land + 0.15 && t < HS.cut) {
       const k = seg(HS.land + 0.15, HS.cut);
-      card({ tile: 'lance', x: PX(SHUT_D - 0.8), y: SHUT_Y, z: PZ(SHUT_D - 0.8), size: 0.5 + 2 * k * k, tall: SHUT_R * 2.1 * easeOut(Math.min(1, k * 2.5)), life: 0.05, hot: 1, color: SHINE });
+      const wide = 0.9 + 2 * k * k;
+      card({ tile: 'lance', x: PX(SHUT_D - 0.8), y: SHUT_Y, z: PZ(SHUT_D - 0.8), size: wide, tall: (SHUT_R * 2.8 * easeOut(Math.min(1, k * 2.5))) / wide, life: 0.05, hot: 1, color: SHINE });
       light(PX(1), g0 + 6, PZ(1), 4 + 8 * k, 26, 0.06, SHINE);
     }
     if (on(HS.cut - 0.12)) sound('block', p.x, p.z, 120, 1);

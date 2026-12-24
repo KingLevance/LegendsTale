@@ -81,7 +81,7 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs, Heavenbreak) follows; only Crescent Gale is an Act (`src/world/spells3.ts`). Add new spells after the
   second book's thirty-two (the test slices the books by position). Blood Draw (`spells6.ts`) is eight in one, chosen
   by the roll in `castSpell`; `secret` in its row keeps it out of the teachers' lists and the spoils.
-- Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts3.ts` to `spellcuts6.ts`, `moves7.ts`), registered with
+- Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts4.ts` to `spellcuts7.ts`, `tidewyrm.ts`, `moves7.ts`), registered with
   `defineMove` under the spell's id. `castSpell` looks for `cutDef(spell.id)` first and, finding one, plays it through
   `beginCut(..., spell = true)` like a special move (the banner says GREAT SPELL; the surge meter is untouched). A big
   spell belongs here: seen from the gameplay camera, behind the caster, it reads as small and cheap however much is

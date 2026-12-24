@@ -4,12 +4,14 @@
    sparks, lights and lightning the script asks for. The scene calls this each frame; the script (moves.ts) only says
    what is so, and this makes it seen. */
 import * as THREE from 'three';
+import { NOISE } from './noise';
 import type { Cue, CutProp, PropOwner, Cut, Feel, PropKind } from './cutaway';
 import { emptyFeel, emptyProps } from './cutaway';
 import { CardSprite, FxCards } from './fxkit';
 import type { Glow, Lighting } from './lighting';
 import { lookFor } from './props2';
 import { terrain } from './props3';
+import { styleOf } from './sigil';
 import type { Sim } from './sim';
 import type { Bolts, Particles } from './vfx';
 
@@ -158,22 +160,18 @@ uniform float uCore;
 uniform vec3 uColor;
 varying vec2 vUv;
 varying float vEdge;
-float fh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float fn(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(fh(i), fh(i + vec2(1.0, 0.0)), f.x), mix(fh(i + vec2(0.0, 1.0)), fh(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+${NOISE}
 void main() {
-  // Tongues of it racing along its length, twisting a little as they go.
-  vec2 q = vec2(vUv.x * 7.0 + vUv.y * 0.35, vUv.y * 1.3 - uTime * uSpeed);
-  float n = fn(q) * 0.55 + fn(q * 2.1 + 5.0) * 0.3 + fn(q * 4.7 + 2.0) * 0.15;
-  float tongue = smoothstep(0.35, 0.8, n);
+  // Tongues of it racing along its length, twisting and swaying as they go: long thin threads of light, finer ones in them.
+  float run = vUv.y - uTime * uSpeed * 0.77;
+  float sway = vUv.y * 0.05 + 0.32 * noise(vec2(run * 0.9, 3.0), 4096.0) + 0.1 * noise(vec2(run * 2.7, 8.0), 4096.0);
+  float x = fract(vUv.x + sway);
+  float n = noise(vec2(x * 7.0, run * 0.55), 7.0) * 0.45 + noise(vec2(x * 19.0, run * 0.9 + 5.0), 19.0) * 0.33 + noise(vec2(x * 47.0, run * 1.7 + 2.0), 47.0) * 0.22;
+  float tongue = smoothstep(0.28, 0.78, n);
   // The core faces you white-hot; the edges are the colour, ragged where the tongues thin out.
   float face = pow(vEdge, 1.6);
   vec3 col = mix(uColor, vec3(1.0), clamp(face * uCore + tongue * 0.3, 0.0, 1.0));
-  float a = (0.25 + 0.75 * tongue) * mix(0.55, 1.0, face) * uAlpha;
+  float a = (0.42 + 0.58 * tongue) * mix(0.55, 1.0, face) * uAlpha;
   gl_FragColor = vec4(col * a, a);
 }`;
 function flowMat(speed: number, core: number, wobble: number, taper: number) {
@@ -936,16 +934,15 @@ function pillar(): Look {
 
 function circle(): Look {
   const g = new THREE.Group();
-  const sigil = new CardSprite(false, 4);
-  const ring = new CardSprite(false, 4);
+  // (Drawn by the shader, so it's sharp however wide it is and however near: see sigil.ts. Its layers turn by themselves.)
+  const sigil = new CardSprite(false, 4, true);
   const wash = new CardSprite(false, 4);
-  g.add(wash.mesh, sigil.mesh, ring.mesh);
+  g.add(wash.mesh, sigil.mesh);
   return {
     obj: g,
     pose(pr, t, camera) {
       wash.show('light', pr.x, pr.y, pr.z, pr.r * 2.6, pr.color, pr.a * 0.3, camera, { face: 'ground' });
-      sigil.show('sigil', pr.x, pr.y + 0.02, pr.z, pr.r * 2, pr.color, pr.a, camera, { face: 'ground', rot: t * 0.6, hot: 0.8 });
-      ring.show('ring', pr.x, pr.y + 0.04, pr.z, pr.r * 2.2, pr.color, pr.a * 0.8, camera, { face: 'ground', rot: -t * 0.4, hot: 0.8 });
+      sigil.show('sigil', pr.x, pr.y + 0.03, pr.z, pr.r * 2.1, pr.color, pr.a, camera, { face: 'ground', hot: 0.7, body: 0.55, t, style: styleOf(pr.color) });
     },
   };
 }
@@ -1048,7 +1045,7 @@ function tome(): Look {
   const book = new THREE.Group();
   book.add(left, right);
   const glowS = new CardSprite();
-  const sigil = new CardSprite();
+  const sigil = new CardSprite(false, 5, true);
   g.add(book, glowS.mesh, sigil.mesh);
   return {
     obj: g,
@@ -1064,7 +1061,7 @@ function tome(): Look {
       cover.emissive.set(pr.color).multiplyScalar(0.1);
       g.visible = pr.a > 0.01;
       glowS.show('light', pr.x, pr.y + pr.r * 0.5, pr.z, pr.r * 1.8, pr.color, pr.a * pr.h * 0.45, camera, { hot: 0.6 });
-      sigil.show('sigil', pr.x, pr.y + pr.r * 0.25, pr.z, pr.r * 1.6, pr.color, pr.a * pr.h * 0.8, camera, { face: 'ground', rot: t * 1.5, hot: 1 });
+      sigil.show('sigil', pr.x, pr.y + pr.r * 0.25, pr.z, pr.r * 1.6, pr.color, pr.a * pr.h * 0.8, camera, { face: 'ground', rot: t * 1.2, hot: 1, t });
     },
   };
 }

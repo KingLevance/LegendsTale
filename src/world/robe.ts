@@ -100,7 +100,7 @@ function strung(geo: THREE.BufferGeometry, bones: THREE.Bone[]): THREE.BufferGeo
 /** What it's made of: lit partly from within by its own colours, gilt round its edges against the sky, its hem burning away
  *  into light. */
 export function lightCloth(map: THREE.Texture | null) {
-  const mat = new THREE.MeshLambertMaterial({ map, transparent: true, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.4 });
+  const mat = new THREE.MeshLambertMaterial({ map, transparent: true, side: THREE.DoubleSide, emissive: '#fff1d6', emissiveMap: map, emissiveIntensity: 0.52 });
   const time = { value: 0 };
   mat.onBeforeCompile = (s) => {
     s.uniforms.uT = time;
@@ -115,7 +115,7 @@ ${s.fragmentShader.replace(
   diffuseColor.a *= 1.0 - smoothstep(0.5, 0.86, worn);
   if (diffuseColor.a < 0.02) discard;
   float rim = 1.0 - abs(dot(normalize(vViewPosition), normal));
-  totalEmissiveRadiance += vec3(1.0, 0.76, 0.34) * (rim * rim * rim * 0.42) + vec3(1.0, 0.8, 0.42) * glow * 0.95;`,
+  totalEmissiveRadiance += vec3(1.0, 0.76, 0.34) * (rim * rim * (0.72 + 0.12 * sin(uT * 1.6))) + vec3(1.0, 0.8, 0.42) * glow * 0.95;`,
 )}`;
   };
   mat.customProgramCacheKey = () => 'judge-cloth';

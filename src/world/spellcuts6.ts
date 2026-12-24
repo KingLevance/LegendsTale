@@ -1,4 +1,4 @@
-/* The great spells, second telling (see spellcuts3.ts): Skyfall Spiral and Genesis, each a scene
+/* The great spells, second telling (see spellcuts.ts): Skyfall Spiral and Genesis, each a scene
    of this game's own making with the caster in it throughout. */
 import { act, apart, beside, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, up, X, Z } from './cutaway';
 import { defineMove, gy, hitFx, wham } from './moves';

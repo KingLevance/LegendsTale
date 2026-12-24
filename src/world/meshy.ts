@@ -525,25 +525,26 @@ export function makePhoenix(): Phoenix | null {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The storm's drake: every point of it knows where it lies along its spine (0 tail, 1 head) and how far up, aside and
-// along from there, in units of its own thickness (worked out in Blender: scripts/meshy-prep.py). Here it's laid
-// along any line, its head kept its own size and the rest stretched to fit.
+// along from there, in units of its own thickness (worked out in Blender: scripts/meshy-prep.py, and then
+// scripts/straighten-drake.py). Here it's laid along any line, its head kept its own size and the rest stretched to fit.
 
 export interface Drake {
   obj: THREE.Mesh;
   mat: THREE.MeshLambertMaterial;
   /** Lay it along `pts` (tail to head), `r` thick, alive at `t`: rolling as it goes, its legs paddling, its fins, tail
    *  and whiskers trailing after it. */
-  lay(pts: THREE.Vector3[], r: number, t: number): number;
+  /** (`backs`: which way its back is at each of `pts`, if that's known: 97 of them, evenly along it.) */
+  lay(pts: THREE.Vector3[], r: number, t: number, backs?: THREE.Vector3[]): number;
   /** Points along the crest of its back, tail to head, where it burns. */
   fire: THREE.Vector3[];
 }
 
 const DRAKE_FIRE = 13;
 
-/** A serpent laid along a line: the storm's drake (as long, tail to neck, as 40 of its thicknesses),
+/** A serpent laid along a line: the storm's drake (as long, tail to neck, as 42 of its thicknesses: scripts/straighten-drake.py),
  *  or the wyrm of water (26). Its head is one hard piece carried on the end of the line, straight on from the neck. */
 export function makeDrake(water = false): Drake | null {
-  const DRAKE_LEN = water ? 26 : 40;
+  const DRAKE_LEN = water ? 26 : 42.16;
   const s = solid(water ? 'mWaterwyrm' : 'mStormdrake');
   if (!s) return null;
   const { geo } = s;
@@ -574,7 +575,7 @@ export function makeDrake(water = false): Drake | null {
     obj,
     mat,
     fire,
-    lay(pts, r0, t) {
+    lay(pts, r0, t, backs) {
       // The line, resampled evenly along its length, with a frame at each point: along it, up (as near the sky's as it
       // can be), and aside.
       const m = pts.length - 1;
@@ -598,6 +599,7 @@ export function makeDrake(water = false): Drake | null {
         if (i) U[i].copy(U[i - 1]).addScaledVector(up, 0.1);
         // (Standing on end at the start: its back away from where it's going, so it comes up on top as it arches over.)
         else U[i].set(pts[0].x - pts[m].x, 0, pts[0].z - pts[m].z).normalize().multiplyScalar(T[i].y).add(up);
+        if (backs) U[i].copy(backs[i]);
         U[i].addScaledVector(T[i], -U[i].dot(T[i]));
         if (U[i].lengthSq() < 1e-3) U[i].set(1, 0, 0).addScaledVector(T[i], -T[i].x);
         U[i].normalize();
@@ -605,7 +607,7 @@ export function makeDrake(water = false): Drake | null {
       }
       // (Rolling a little from side to side, the roll running back along it.)
       for (let i = 0; i <= SEG; i++) {
-        const roll = 0.3 * Math.sin((i / SEG) * 8 - t * 2.8);
+        const roll = 0.14 * Math.sin((i / SEG) * 8 - t * 2.8);
         a.copy(U[i]).multiplyScalar(Math.cos(roll)).addScaledVector(S[i], Math.sin(roll));
         S[i].multiplyScalar(Math.cos(roll)).addScaledVector(U[i], -Math.sin(roll));
         U[i].copy(a);
@@ -626,13 +628,17 @@ export function makeDrake(water = false): Drake | null {
         let tt = al.getX(v);
         if (s01 > 0.999) {
           // The head's whiskers and frills, trailing.
-          const w = Math.abs(ss) - 1.5;
+          const w = Math.abs(ss) - (water ? 1.2 : 1.5);
           if (w > 0) uu += 0.22 * Math.min(2, w) * Math.sin(t * 4.2 - w * 1.3);
+        } else if (water) {
+          // (No legs to it: only the fin down its back ripples, more toward its edge.)
+          if (uu > 1) ss += 0.35 * (uu - 1) * Math.sin(t * 4.2 + s01 * 34);
         } else {
-          // Its legs, paddling (the two of a pair by turns); its crest, rippling; its tail, sweeping.
-          if (uu < -1.2) tt += 0.45 * Math.min(2, -1.2 - uu) * Math.sin(t * 3.4 + s01 * 9 + (ss > 0 ? Math.PI : 0));
-          else if (uu > 1.2) ss += 0.3 * Math.min(2, uu - 1.2) * Math.sin(t * 5 + s01 * 26);
-          if (s01 < 0.16) ss += (0.16 - s01) * 9 * Math.sin(t * 3 + s01 * 12);
+          // Its legs, paddling slowly, more toward the claws (the two of a pair by turns); its crest, rippling (but for
+          // the mane, which is the skull's).
+          const low = -uu - 1.1;
+          if (low > 0) tt += 0.4 * ((low * low) / (low + 0.7)) * Math.sin(t * 2.6 + s01 * 9) * Math.max(-1, Math.min(1, ss * 1.6));
+          else if (uu > 1.1) ss += 0.16 * (uu - 1.1) * Math.min(1, (1 - s01) * 14) * Math.sin(t * 3.6 + s01 * 30);
         }
         uu *= r;
         ss *= r;
