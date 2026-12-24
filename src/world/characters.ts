@@ -528,13 +528,15 @@ export function twistOf(clip: string): number {
   return 0;
 }
 
-/** The ninja's run: bent low into it, both arms streaming straight out behind (the legs, and with JOG everything, left
- *  as the clip has them). */
+/** The ninja's run: bent low into it, both arms streaming out behind, down and a little apart (the legs, and with JOG
+ *  everything, left as the clip has them). They get there down past the hips (DROP), never straight through. */
 const JOG: Stance = { ...REST, drop: 0, walk: 1, rs: 1, ls: 1 };
 /** A walk with a wand: down at the side and swinging a little, its tip ahead (the clip would have it up on the shoulder
  *  like a hoe). */
 const AMBLE: Stance = { ...JOG, r: [-0.26, -0.9, 0.12], rs: 0.45, rt: [-0.08, -0.45, 0.9] };
-const SPRINT: Stance = { ...REST, drop: 0, walk: 1, lean: 0.42, nod: -0.42, r: [-0.24, 0.16, -0.95], l: [0.24, 0.16, -0.95], rt: [-0.12, 0.1, -1] };
+const SPRINT: Stance = { ...REST, drop: 0, walk: 1, lean: 0.42, nod: -0.42, r: [-0.42, -0.24, -0.86], l: [0.42, -0.24, -0.86], rt: [-0.36, -0.1, -0.92] };
+const DROP: Stance = { ...REST, drop: 0, walk: 1, lean: 0.24, nod: -0.24, r: [-0.36, -0.88, -0.1], l: [0.36, -0.88, -0.1] };
+const sprinting = (k: number) => (k < 0.45 ? between(JOG, DROP, k / 0.45) : between(DROP, SPRINT, (k - 0.45) / 0.55));
 
 /** The walk was made for a toy soldier: knees to the belt, arms swinging up to the chin. This much of each joint's
  *  swing about its middle is kept. */
@@ -1025,12 +1027,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         wings.right.rotation.y = -0.35 - open;
       }
       const flat = shinobi && base === 'Running_A' && !ch.stance && !carry && !lower.held && upper.busy <= 0 && lower.busy <= 0;
-      sprint += ((flat ? 1 : 0) - sprint) * (1 - Math.exp(-(flat ? 9 : 16) * dt));
+      sprint += ((flat ? 1 : 0) - sprint) * (1 - Math.exp(-(flat ? 8 : 13) * dt));
       const easy = wand && base === 'Walking_A' && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
       amble += ((easy ? 1 : 0) - amble) * (1 - Math.exp(-(easy ? 7 : 16) * dt));
       if (ch.stance) (poser ??= new Poser(root, body)).apply(ch.stance);
       else if (sprint <= 0.01 && amble > 0.01) (poser ??= new Poser(root, body)).apply(between(JOG, AMBLE, amble));
-      else if (sprint > 0.01) (poser ??= new Poser(root, body)).apply(between(JOG, SPRINT, sprint));
+      else if (sprint > 0.01) (poser ??= new Poser(root, body)).apply(sprinting(sprint));
       // (Last: they hang from wherever all that has put the hands.)
       threads?.update(dt);
     },

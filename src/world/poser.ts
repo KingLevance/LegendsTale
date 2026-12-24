@@ -156,7 +156,16 @@ export class Poser {
       const arm = at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c));
       this.from(a, w, arm, g);
       if (swing > 0) g.lerp(at(l.end, e), swing);
-      h.copy(U).multiplyScalar(-1).addScaledVector(L, 0.6 * l.side).addScaledVector(F, -0.3);
+      const behind = s.walk > 0 ? Math.min(1, Math.max(0, -w[2] * 1.6)) * (1 - swing) : 0;
+      if (behind > 0) {
+        // (Out behind on the run. Down to the side first and back from there, so the shoulder always rolls the same way
+        // round, wherever the stride has the arm; and the elbow, back there, points up.)
+        const to = c.copy(g).clone();
+        this.from(at(l.top, a), [0.3 * l.side, -0.9, -0.1], arm, g);
+        this.bend(l, g, h.copy(F).multiplyScalar(-1).addScaledVector(L, 0.4 * l.side));
+        g.copy(to);
+        h.copy(F).multiplyScalar(-1).addScaledVector(L, 0.4 * l.side).lerp(d.copy(U).addScaledVector(L, 0.5 * l.side), behind);
+      } else h.copy(U).multiplyScalar(-1).addScaledVector(L, 0.6 * l.side).addScaledVector(F, -0.3);
       this.bend(l, g, h);
       if (open > 0) {
         // The palm: fingers up, the heel of the hand driven out along the arm.
