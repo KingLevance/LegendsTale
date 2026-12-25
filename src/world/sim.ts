@@ -2111,7 +2111,8 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   // The harm you do fills your special move's meter (not the move's own, though).
   if (fromPlayer && u.team === 1) sim.menace += Math.min(amount, u.hp + amount) / u.maxHp;
   if (fromPlayer && u.team === 1 && !sim.cut) sim.player.surge = Math.min(1, sim.player.surge + Math.min(amount, u.hp + amount) * surgeRate + (u.hp <= 0 ? SURGE_KILL : 0));
-  u.flash = fromPlayer ? 0.26 : 0.18;
+  // (Not for burning, which would be one long flash of it.)
+  if (!tick) u.flash = fromPlayer ? 0.26 : 0.18;
   if (element === 'frost') u.slow = 3.5;
   if (element === 'fire') {
     u.burn = 3;
