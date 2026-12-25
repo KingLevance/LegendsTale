@@ -62,6 +62,9 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   earn a B or better on every contract, so if combat numbers change and that test fails, retune `parDps` there.
 - Touch input is a single full-screen layer (`src/components/TouchControls.tsx`) because React Native gives only one
   responder at a time; keyboard and mouse on web are in `src/world/keyboard.ts`. Both write into the shared `Input`.
+- Where the fighting buttons are is all in `src/ui/buttons.ts` (its test keeps them on every screen and off each other). There
+  are two layouts, `standard` and `ring`, chosen on the title screen and kept on the device (`src/ui/layout.ts`): place
+  anything near them by `staffAt` and `footOf`, not by a number.
 - When `GameState` changes shape, bump `version` and migrate in `src/engine/saveFormat.ts`, or old saves are dropped.
 - Original characters, names and art only: the references are for genre and feel, not things to copy. Third-party
   assets must be CC0 or similarly free, and credited in `assets/models/CREDITS.md` (or `assets/audio/`), the README,

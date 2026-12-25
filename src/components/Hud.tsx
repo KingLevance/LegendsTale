@@ -4,6 +4,8 @@ import React from 'react';
 import { type LayoutChangeEvent, Pressable as Plain, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Press as Pressable } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { footOf } from '../ui/buttons';
+import { useButtonLayout } from '../ui/layout';
 import { ELEMENT_COLOR, NATIONS, RANKS, SPELLS } from '../engine/content';
 import { MAGIC } from '../engine/schools';
 import { letterFor, storyOf, towerOpen } from '../engine/story';
@@ -288,8 +290,10 @@ const Warn = ({ children }: { children: string }) => (
     see `tap` in runtime.ts.) */
 function Subtitle({ rival }: { rival: NonNullable<HudSnapshot['rival']> }) {
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const layout = useButtonLayout();
   return (
-    <View pointerEvents="none" style={[styles.subtitle, { left: insets.left + 92, right: insets.right + 215, bottom: Math.max(7, insets.bottom - 11) }]}>
+    <View pointerEvents="none" style={[styles.subtitle, { left: insets.left + 92, right: footOf(layout, width, height, insets), bottom: Math.max(7, insets.bottom - 11) }]}>
       <Say who={rival.who} color={rival.color} label={`${rival.who}: ${rival.text}`} style={styles.subtitleIn}>
         {rival.text!}
       </Say>

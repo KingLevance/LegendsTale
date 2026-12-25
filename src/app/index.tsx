@@ -3,6 +3,7 @@
    the panel goes from one to another. */
 import { router, useIsFocused } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
+import { setButtonLayout, useButtonLayout } from '../ui/layout';
 import { playSfx, setSoundSettings, soundAvailable, useSoundSettings } from '../audio/sound';
 import { Animated, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { usePad } from '../pad/usePad';
@@ -207,7 +208,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
               <BigButton label="Begin" onPress={begin} />
             </>
           )}
-          {!credits && <SoundRow onCredits={() => setCredits(true)} />}
+          {!credits && <SettingsRow onCredits={() => setCredits(true)} />}
           {!credits && hero ? (
             <Pressable onPress={retire} accessibilityRole="button" style={styles.textButton}>
               <Text style={[styles.textButtonLabel, retiring && { color: paper.bad }]}>{retiring ? 'Tap again to retire this mage for good' : 'Retire this mage'}</Text>
@@ -247,10 +248,11 @@ function MageTab({ mage, on, onPress }: { mage: GameState | null; on: boolean; o
   );
 }
 
-/** The settings under the panel: sound and music, each on or off (kept on the device), and the credits. Says so if
+/** The settings under the panel: sound and music, each on or off, where the fighting buttons go (all kept on the device), and the credits. Says so if
     this copy of the app was built before sound. */
-function SoundRow({ onCredits }: { onCredits: () => void }) {
+function SettingsRow({ onCredits }: { onCredits: () => void }) {
   const s = useSoundSettings();
+  const layout = useButtonLayout();
   return (
     <View style={styles.settings}>
       {soundAvailable() ? (
@@ -262,6 +264,18 @@ function SoundRow({ onCredits }: { onCredits: () => void }) {
       ) : (
         <Text style={page.soft}>Sound arrives with the next app build</Text>
       )}
+      <Pressable
+        onPress={() => {
+          playSfx('tap');
+          setButtonLayout(layout === 'ring' ? 'standard' : 'ring');
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={layout === 'ring' ? 'Buttons: all on the ring' : 'Buttons: standard'}
+        hitSlop={5}
+        style={styles.setting}
+      >
+        <Text style={styles.settingText}>Buttons: {layout === 'ring' ? 'Ring' : 'Standard'}</Text>
+      </Pressable>
       <Pressable onPress={onCredits} accessibilityRole="button" hitSlop={5} style={styles.setting}>
         <Text style={styles.settingText}>Credits</Text>
       </Pressable>

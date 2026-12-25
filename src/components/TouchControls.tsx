@@ -9,6 +9,8 @@
    with your spells round it. Slide your thumb off the staff onto a spell and it goes off as you reach it (with a click
    in the hand, a sound, and a flash), and on to the next one; slide back onto the staff to keep casting.
 
+   Or the whole of the right hand's on the one ring round the staff (see buttons.ts).
+
    Carrying more than three spells, the three spell buttons are a wheel: swipe round them (starting on one, or on the
    ring they sit on) and the next spells turn up, one for every notch; a spell button you only tap goes off as you lift.
    Hold one still instead and it's a card that tells you what it is, and nothing's cast (see SpellTags.tsx). */
@@ -28,14 +30,8 @@ import { PadMark } from '../ui/PadMark';
 import type { SpellTag } from '../engine/rarity';
 import { FitMark, SpellCard, SpellNames } from './SpellTags';
 import { fonts } from '../ui/theme';
-
-type ButtonId = 'cast' | 'spell0' | 'spell1' | 'spell2' | 'blink' | 'jump' | 'special' | 'target' | 'heavy';
-interface Btn {
-  id: ButtonId;
-  x: number;
-  y: number;
-  r: number;
-}
+import { type Btn, type ButtonId, layoutButtons, PEEK, RING, TURNS } from '../ui/buttons';
+import { useButtonLayout } from '../ui/layout';
 
 const STICK_RADIUS = 56;
 /** The stick: nothing in the middle this far out (a share of its radius), and everything by this far. */
@@ -58,26 +54,6 @@ const LOOK_DEADZONE = 0.4;
 /** A touch that lifts this quickly without wandering this far (in points) is a tap. */
 const TAP_TIME = 300;
 const TAP_SLOP = 14;
-
-/** The staff button sits under the right thumb, with the spells fanned around it; jump and dash sit at the left edge,
-    by the left thumb. */
-function layoutButtons(width: number, height: number, right: number, bottom: number, left: number): Btn[] {
-  const lx = left + 50;
-  const ax = width - right - 78;
-  const ay = height - bottom - 74;
-  const fan = (deg: number, dist: number) => ({ x: ax - Math.cos((deg * Math.PI) / 180) * dist, y: ay - Math.sin((deg * Math.PI) / 180) * dist });
-  return [
-    { id: 'cast', x: ax, y: ay, r: 44 },
-    { id: 'spell0', ...fan(-8, 96), r: 30 },
-    { id: 'spell1', ...fan(40, 100), r: 30 },
-    { id: 'spell2', ...fan(88, 96), r: 30 },
-    { id: 'target', ...fan(24, 182), r: 27 },
-    { id: 'special', ...fan(78, 196), r: 34 },
-    { id: 'heavy', ...fan(50, 174), r: 29 },
-    { id: 'jump', x: lx, y: height * 0.54, r: 30 },
-    { id: 'blink', x: lx, y: Math.min(height - bottom - 44, height * 0.54 + 92), r: 30 },
-  ];
-}
 
 /** Which button of a controller does the same. */
 const ON_PAD: Record<ButtonId, string> = { cast: 'r2', heavy: 'l2', spell0: 'square', spell1: 'triangle', spell2: 'circle', target: 'l1', special: 'up', jump: 'cross', blink: 'r1' };
@@ -125,9 +101,10 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const pad = usePadKind();
+  const layout = useButtonLayout();
   // With `lookOnly` (the wardrobe's open) there are no buttons and no stick: anywhere you drag turns the camera.
   // With `noFight` there's only what moves you; with `noDash`, a swipe's no more than a drag.
-  const all = lookOnly ? [] : layoutButtons(width, height, insets.right, insets.bottom, insets.left);
+  const all = lookOnly ? [] : layoutButtons(layout, width, height, insets);
   // (Only what there is to press is there to be pressed: the special, the heavy and the lock-on are for battle and the
   // training ground, a spell's button for a spell, and coming or going by portal there's none of it. Anywhere else, a thumb
   // there turns the camera.)
@@ -198,7 +175,7 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
     if (!hub) return false;
     const d = Math.hypot(x - hub.x, y - hub.y);
     const deg = (angle(x, y) * 180) / Math.PI;
-    return d > RING_IN && d < RING_OUT && deg > -45 && deg < 130;
+    return d > RING_IN && d < RING_OUT && deg > TURNS[layout][0] && deg < TURNS[layout][1];
   };
   /** The thumb has moved round the staff: a notch for every NOTCH of it (the spells follow the thumb). */
   const turnWheel = (turn: Turn, x: number, y: number, from: { x: number; y: number }) => {
@@ -330,7 +307,7 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
         s.pinched = true;
       } else if (s.kind === 'button' && s.id === 'cast') {
         // Off the staff and on to a spell?
-        const home = layoutButtons(width, height, insets.right, insets.bottom, insets.left)[0]; // (The staff: it may be gone by now.)
+        const home = layoutButtons(layout, width, height, insets)[0]; // (The staff: it may be gone by now.)
         const out = Math.hypot(t.pageX - home.x, t.pageY - home.y) > home.r + SLIDE_START;
         if (out !== !!s.sliding) {
           s.sliding = out;
@@ -427,15 +404,17 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
   const away = hud.travel !== null;
   // (Nor with everything in one last push: there's one great button for that, over all of these. See PushBack.)
   const unseen = hud.cut !== null || hud.clash !== null;
+  const peek = PEEK[layout];
+  const peeking = peekIcons[peek.next];
   return (
     <View style={StyleSheet.absoluteFill} onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onCancel}>
-      {wheel && !away && !unseen && hub && (
+      {(wheel || (layout === 'ring' && buttons.some((b) => b.id === 'heavy'))) && !away && !unseen && hub && (
         <>
-          <View pointerEvents="none" style={[styles.ring, { left: hub.x - 98, top: hub.y - 98 }]} />
-          {/* The spell about to come on at the top end of the arc, faint: turn until the one you want is on a button. */}
-          {peekIcons[1] && (
-            <View pointerEvents="none" style={[styles.peek, { left: hub.x - Math.cos((128 * Math.PI) / 180) * 96 - 17, top: hub.y - Math.sin((128 * Math.PI) / 180) * 96 - 17 }]}>
-              <Icon name={peekIcons[1]} size={28} />
+          <View pointerEvents="none" style={[styles.ring, { left: hub.x - RING, top: hub.y - RING }]} />
+          {/* The spell about to come on at the end of the arc, faint: turn until the one you want is on a button. */}
+          {wheel && peeking && (
+            <View pointerEvents="none" style={[styles.peek, { left: hub.x - Math.cos((peek.deg * Math.PI) / 180) * 96 - 17, top: hub.y - Math.sin((peek.deg * Math.PI) / 180) * 96 - 17 }]}>
+              <Icon name={peeking} size={28} />
             </View>
           )}
         </>

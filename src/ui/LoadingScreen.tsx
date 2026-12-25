@@ -14,6 +14,7 @@ const GATE = 118;
 const TIPS = [
   'Spells that share your weapon’s element make it resonate, and hit harder.',
   'Slide your thumb from the attack button onto a spell to cast it.',
+  'You can have all your fighting buttons on one ring. Change Buttons on the title screen.',
   'Tap a foe to lock on to them. Tap again to let go.',
   'Your side wears blue. Theirs wears red.',
   'What a battle breaks stays broken until the battle is over.',
