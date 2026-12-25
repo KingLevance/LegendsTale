@@ -8,7 +8,7 @@ export const VOICED: Record<string, { blow: number; rise: number }> = {
   sunfall: { blow: 2.22, rise: 1.5 },
   blazetale: { blow: 5.77, rise: 2.6 },
   barrage: { blow: 5.77, rise: 1 },
-  pyrebeast: { blow: 13.2, rise: 3 },
+  pyrebeast: { blow: 13.95, rise: 3 },
   beginnersluck: { blow: 6.97, rise: 1.8 },
   elderwood: { blow: 6.12, rise: 2.6 },
   fullstop: { blow: 6.12, rise: 2.4 },

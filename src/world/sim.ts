@@ -50,7 +50,7 @@ import './tidewyrm';
 import './whiteout';
 import { melt, type Snow } from './snowfield';
 import './spellcuts4';
-import './spellcuts5';
+import './pyrebeast';
 import './fangs';
 import './palms';
 import './spellcuts6';

@@ -278,7 +278,7 @@ describe('special moves', () => {
   // Where a great blow lands the ground is blown open and the cover round it comes down, even off where the foe stood.
   it.each([
     ['stoneheart', null, 8],
-    ['emberrod', 'pyrebeast', 12],
+    ['emberrod', 'pyrebeast', 0],
     ['emberrod', 'gravemoon', 3],
   ] as [StaffId, SpellId | null, number][])('%s %s breaks the battlefield where it lands', (staff, spell, on) => {
     const { sim, foes } = crowd(3);

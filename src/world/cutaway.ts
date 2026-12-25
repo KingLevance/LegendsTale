@@ -130,9 +130,6 @@ export type PropKind =
   // A great maned beast of fire on all fours, `r` tall at the shoulder, standing on (x,y,z) and looking toward
   // (tx,tz); its jaws open by `h` (0..1), `k` rears its head back (0..1).
   | 'lion'
-  // A great bird of fire, `r` long from tail root to breast (its wings each half again as long), its middle at
-  // (x,y,z), flying toward (tx,tz); its beak opens by `h` (0..1), `k` raises and spreads its wings (0..1).
-  | 'phoenix'
   // A burning moon, `r` across: mottled, cracked with dark, a corona round it. `h` is its heat: 0 a dull red, 1
   // white-hot. `k`: how much of it is still black (1: a ball of night with fire only at its heart; 0: all fire).
   | 'moon'
@@ -357,6 +354,25 @@ export type PropKind =
   // Snow thrown up from (x,y,z), `h` seconds ago, to `r` out: along the ground (`k` 0) to straight up (1), blown (nx,nz) metres a
   // second; `m`: which one it is.
   | 'snowburst'
+  // (phoenix.ts.) The phoenix of Pyre Beast, four of `r` across its wings, its middle at (x,y,z), its beak toward (tx,ty,tz) and
+  // leaned over by `m`: `nx` 0 the one that's ridden, 1 the little one; `h`: how far into the spell's timetable (see
+  // phoenixway.ts); `k`: hotter by this; `ny`, `nz`: how fast it's going, that way and up (which blows the fire off it).
+  | 'phoenix'
+  // The same of nothing but fire, and vast; `k`: burnt away, from the tips in (0..1).
+  | 'firebird'
+  // (props25.ts.) The end of the day, `a` of it come, the sun low the way (nx,nz) lies. `m`: seen from over the clouds (1), or
+  // under them (0); and `k`: something bright over them the way (tx,ty,tz) lies, burning through (from 0.25 on).
+  | 'emberdusk'
+  // A sea of cloud about (x,z), its level `y`, that sun on it; lit from beneath at (tx,tz) by `k`, and open there `h` wide.
+  // `m`: the lens is in it (0..1).
+  | 'cloudsea'
+  // Burning feathers come down round (x,y,z) and stood there on their points, `r` out, as tall as from `y` to `ty`: `h`
+  // seconds since the first; `k`: burnt away (0..1); `m`: how much hotter.
+  | 'quills'
+  // The fire round something falling very fast, its nose at (x,y,z), drawn out to (tx,ty,tz), `r` round; `k`: hotter by this.
+  | 'stoop'
+  // A wall of fire round (x,y,z), `r` out and `h` tall, on the ground wherever that goes; `k`: dying down (0..1).
+  | 'firewall'
   // (props16.ts.) A black star, `r` from its heart to its skin, lightning running under it; `k`: how big it's grown (0..1).
   | 'grudge';
 
