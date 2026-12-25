@@ -23,6 +23,7 @@ import { say, sayNext, type Rival } from './rival';
 import { ARRIVE, BOLT_WIDE, keepUp, TELL } from './rook';
 import { RING, type SiegeKit } from './siege';
 import type { Sim, Unit } from './sim';
+import { landed } from './wings';
 import { felt, floor, jolt, ringOut, STORM, strike } from './spells';
 
 export type SunderStage = 'posts' | 'read' | 'waves' | 'arrive' | 'duel' | 'clash' | 'yield' | 'out' | 'done';
@@ -194,7 +195,7 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
   if (up) beside(s, sim, dt, kit, here);
 
   if (s.stage === 'posts') {
-    if (r.said === 0 && here && p.onGround) {
+    if (r.said === 0 && here && landed(p)) {
       r.said = 1;
       say(r, said.hello);
     }
@@ -218,7 +219,7 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
       }
     }
     if (!near) {
-      if (s.t < 2.5 || !here || !p.onGround || !quiet(r)) return null;
+      if (s.t < 2.5 || !here || !quiet(r) || !landed(p)) return null;
       Object.assign(s, kit.open());
       s.turned = true;
       s.falling = [];
@@ -405,7 +406,7 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
         kit.act(up ? 'sunder.bolt' : 'sunder.star', x, z);
       }
     }
-    if (left > LAST + 0.002 || !p.onGround || p.dash || (m.move !== 'idle' && m.move !== 'rest')) return null;
+    if (left > LAST + 0.002 || p.dash || (m.move !== 'idle' && m.move !== 'rest') || !landed(p)) return null;
     // The last of it. The two of you go to either end.
     s.falling = [];
     still(u);
@@ -521,7 +522,7 @@ function beside(s: Sunder, sim: Sim, dt: number, kit: SunderKit, here: boolean) 
   const x = p.x - Math.cos(p.yaw) * 3;
   const z = p.z + Math.sin(p.yaw) * 3;
   const d = Math.hypot(x - u.x, z - u.z);
-  if (here && p.onGround && d > 16) {
+  if (here && (p.onGround || p.wings?.open) && d > 16) {
     kit.act('arbiter.flit', u.x, u.z);
     kit.put(u, x, z);
     kit.act('arbiter.flit', u.x, u.z);

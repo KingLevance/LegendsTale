@@ -39,6 +39,12 @@ export interface Wings {
 
 export const makeWings = (): Wings => ({ open: false, held: 0, fresh: true, beats: 0, stroke: 0, rush: 0, fast: 0, bank: 0, roll: null });
 
+/** On your feet? A scene's waiting for you to be: if you're on the wing they fold, and down you come to it. */
+export function landed(p: { onGround: boolean; wings?: Wings | null }): boolean {
+  if (!p.onGround && p.wings) p.wings.open = false;
+  return p.onGround;
+}
+
 interface Flier {
   y: number;
   vx: number;

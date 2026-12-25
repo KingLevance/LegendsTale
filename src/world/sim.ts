@@ -3547,11 +3547,10 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     p.casting = 0;
     p.early.cast = false;
     p.safe = Math.max(p.safe, BLINK_SAFE);
-    if (wings) {
+    if (wings?.open) {
       // (On the wing it's one hard stroke, and over you go.)
       const side = p.dash.x * cy - p.dash.z * sy;
       wings.roll = { t: 0, side: side > 0.2 ? 1 : side < -0.2 ? -1 : wings.beats % 2 ? 1 : -1 };
-      wings.open = wings.fresh = true;
       wings.beats++;
       wings.rush = 1;
       sim.cues.push({ type: 'sound', id: 'cast_whoosh', x: p.x, z: p.z, reach: 40, vol: 0.7 });
@@ -3560,7 +3559,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   if (p.dash) {
     const d = p.dash;
     const far = (t: number) => 1 - (1 - Math.min(1, t / BLINK_TIME)) ** 1.8;
-    const go = BLINK_DISTANCE * (wings ? WING_DASH : 1) * (far(d.t + dt) - far(d.t));
+    const go = BLINK_DISTANCE * (wings?.open ? WING_DASH : 1) * (far(d.t + dt) - far(d.t));
     d.t += dt;
     // (In short steps, so nothing thin is gone through.)
     const n = Math.max(1, Math.ceil(go / 0.8));
@@ -3570,7 +3569,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     if (input.cast) p.early.cast = true;
     if (d.t >= BLINK_TIME || went < go * 0.25) p.dash = null;
     // (Out of it at a run.)
-    const out = stats.speed * (wings ? CRUISE * 1.4 : 1);
+    const out = stats.speed * (wings?.open ? CRUISE * 1.4 : 1);
     p.vx = d.x * out;
     p.vz = d.z * out;
     p.blinked = 0;
@@ -3632,7 +3631,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       const dz = u.z - p.z;
       const d = Math.hypot(dx, dz);
       const gap = Math.max(0, d - u.def.scale * 0.5 - (CLOSE[weapon.kind] ?? 2) * 0.6);
-      if (wings && p.plunge >= PLUNGE_HANG && p.plunge < 1.2) {
+      if (wings?.open && p.plunge >= PLUNGE_HANG && p.plunge < 1.2) {
         // (Off the wing: one straight line down to them, there and on the ground at the same moment.)
         const h = Math.max(0.1, p.y - ground);
         const time = Math.max(h / PLUNGE_SPEED, gap / STOOP_SPEED, dt);
@@ -3656,13 +3655,13 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     p.vx = ((p.x - roof.o.x) / d) * 9;
     p.vz = ((p.z - roof.o.z) / d) * 9;
   }
-  if (wings && p.plunge > 0 && (p.y <= ground || onRoof)) {
+  if (wings && p.plunge > 0 && (onRoof || (wings.open && p.y <= ground))) {
     // A stoop: struck, and thrown back up off it, on the wing again.
     if (!onRoof) p.y = ground;
     p.plunge = 0;
     p.aired = false;
     strikeOut(sim, 'air', weapon, input.camYaw, stats.power, 1, 0);
-    Object.assign(wings, { open: true, fresh: true, held: 0, rush: Math.max(wings.rush, 0.5), beats: wings.beats + 1 });
+    Object.assign(wings, { fresh: true, held: 0, rush: Math.max(wings.rush, 0.5), beats: wings.beats + 1 });
     p.vy = STOOP_BOUNCE;
     p.vx = Math.sin(p.yaw) * stats.speed;
     p.vz = Math.cos(p.yaw) * stats.speed;
@@ -3737,13 +3736,13 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     const u = lockedUnit(sim) ?? aimTarget(sim, input.camYaw, 0.9);
     return !!u && Math.hypot(u.x - p.x, u.z - p.z) < STOOP_REACH;
   };
-  const aloft = cast && !p.onGround && !p.aired && p.y - ground > 0.9 && !(wings && (p.slices > 0 || !stooped()));
+  const aloft = cast && !p.onGround && !p.aired && p.y - ground > 0.9 && !(wings && (p.slices > 0 || (wings.open && !stooped())));
   if (cast && p.staffCd === 0 && fight && p.charge === 0 && (aloft || p.blinked < DASH_WINDOW) && armed(p, weapon)) {
     if (aloft) {
       p.aired = true;
       if (CLOSE[weapon.kind]) {
-        const u = lockedUnit(sim) ?? aimTarget(sim, input.camYaw, wings ? 0.9 : 0.7);
-        p.mark = u && Math.hypot(u.x - p.x, u.z - p.z) < (wings ? STOOP_REACH : PLUNGE_REACH) ? u.uid : 0;
+        const u = lockedUnit(sim) ?? aimTarget(sim, input.camYaw, wings?.open ? 0.9 : 0.7);
+        p.mark = u && Math.hypot(u.x - p.x, u.z - p.z) < (wings?.open ? STOOP_REACH : PLUNGE_REACH) ? u.uid : 0;
         p.plunge = dt;
         p.staffCd = RECOVER;
         face(`air.${weapon.kind}`);

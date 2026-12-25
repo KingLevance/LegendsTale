@@ -238,7 +238,7 @@ function beside(r: Rival, sim: Sim, dt: number, kit: RivalKit, here: boolean) {
     if (p.down > 0) say(r, oneOf(r, FELL.ally));
   }
   // Left behind (or you've been dropped somewhere else): they come to you by the quick way.
-  if (here && p.onGround && m.role === 'fight' && !u.leap && Math.hypot(u.x - p.x, u.z - p.z) > APART) {
+  if (here && (p.onGround || p.wings?.open) && m.role === 'fight' && !u.leap && Math.hypot(u.x - p.x, u.z - p.z) > APART) {
     kit.act('rook.vanish', u.x, u.z);
     kit.put(u, p.x + Math.cos(p.yaw) * 3, p.z - Math.sin(p.yaw) * 3);
     kit.act('rook.vanish', u.x, u.z);

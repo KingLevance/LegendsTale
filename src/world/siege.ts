@@ -27,6 +27,7 @@ import { SIEGE, type Said } from '../engine/story';
 import { ARB_ARRIVE, calmArb, SEAL_TIME, SEAL_WIDE, WARD_WIDE, type ArbMove } from './arbiter';
 import { say, sayNext, type Rival } from './rival';
 import type { Sim, Unit } from './sim';
+import { landed } from './wings';
 
 export type SiegeStage = 'front' | 'case' | 'reading' | 'run' | 'home' | 'meet' | 'captain' | 'cross' | 'marshal' | 'turn' | 'waves' | 'arrive' | 'duel' | 'yield' | 'out' | 'done';
 export interface Siege {
@@ -151,8 +152,9 @@ export function stepSiege(s: Siege, r: Rival, sim: Sim, dt: number, kit: SiegeKi
   }
 
   if (s.stage === 'front') {
-    if (!here || !p.onGround || !quiet(r) || s.clock < COME.least) return null;
+    if (!here || !quiet(r) || s.clock < COME.least) return null;
     if (s.clock < COME.time && b.tickets[1] > b.contract.reserves * 7 * COME.left) return null;
+    if (!landed(p)) return null;
     Object.assign(s, kit.open());
     kit.bag(s.x, s.z);
     kit.feed('A Concord courier has gone down!');
@@ -204,9 +206,9 @@ export function stepSiege(s: Siege, r: Rival, sim: Sim, dt: number, kit: SiegeKi
   if (s.stage === 'meet' || s.stage === 'cross') {
     const u = (s.stage === 'meet' ? s.captain : s.marshal)!;
     const far = Math.hypot(p.x - u.x, p.z - u.z);
-    if (!here || !p.onGround) return null;
+    if (!here) return null;
     if (quiet(r) || s.stage === 'cross') hint(r, s.stage === 'meet' ? 'Show the letters to the League’s captain' : 'Show the letters to Drakmoor’s marshal', 0.5);
-    if (far > CLOSE || (s.stage === 'meet' && s.t < 1)) return null;
+    if (far > CLOSE || (s.stage === 'meet' && s.t < 1) || !landed(p)) return null;
     r.hintLeft = 0;
     sayNext(r, s.stage === 'meet' ? TRUCE.captain : TRUCE.marshal);
     to(s, s.stage === 'meet' ? 'captain' : 'marshal');

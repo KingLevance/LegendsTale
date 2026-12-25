@@ -12,6 +12,7 @@ import { beats, card, defineAct, light, rnd, seg, sound, sparks, st } from './cu
 import { say, sayNext, type Rival } from './rival';
 import { ARRIVE } from './rook';
 import type { Sim, Unit } from './sim';
+import { landed } from './wings';
 
 export interface House {
   o: Obstacle;
@@ -82,7 +83,7 @@ export function stepCause(s: Cause, r: Rival, sim: Sim, dt: number, kit: CauseKi
   const hint = (text: string, time = 0.5) => Object.assign(r, { hint: text, hintLeft: time });
   if (s.stage === 'raid') {
     if (r.said === 0) {
-      if (!here || !p.onGround) return null;
+      if (!here || !landed(p)) return null;
       r.said = 1;
       say(r, said.hello);
     }
@@ -123,7 +124,7 @@ export function stepCause(s: Cause, r: Rival, sim: Sim, dt: number, kit: CauseKi
         hint(nd < NEAR ? 'Setting it alight...' : `Get to a house and stand by it · ${Math.max(5, Math.round(nd / 5) * 5)} m`);
         return null;
       }
-      if (!here || !p.onGround || !quiet(r) || s.houses.some((h) => h.hold < LIGHT)) return null;
+      if (!here || !quiet(r) || s.houses.some((h) => h.hold < LIGHT) || !landed(p)) return null;
       kit.scatter();
     } else {
       s.torches = s.torches.filter((q) => q.u.state !== 'dead');
@@ -160,7 +161,7 @@ export function stepCause(s: Cause, r: Rival, sim: Sim, dt: number, kit: CauseKi
         if (s.wave === 3) sayNext(r, said.third);
         return null;
       }
-      if (!quiet(r) || !p.onGround) return null;
+      if (!quiet(r) || !landed(p)) return null;
     }
     r.hintLeft = 0;
     // Perrin, in front of you (and to one side, so you aren't in the way of them).

@@ -3,6 +3,7 @@ import { battleStats, newGame } from '../../engine/game';
 import type { Loadout, StaffId } from '../../engine/types';
 import { type Input, makeInput } from '../input';
 import { makeBattleSim, makeSchoolSim, type Sim, step } from '../sim';
+import { landed } from '../wings';
 
 const stats = battleStats(newGame(1, 'Aria', 'fire').hero);
 const FPS = 60;
@@ -179,6 +180,33 @@ describe('the wings', () => {
     expect(f.p.wings?.open).toBe(true);
     f.run(0.5);
     expect(up(f.sim)).toBeGreaterThan(2);
+  });
+
+  it('stay shut for a plain jump: a blow out of it, or a dash, ends on the ground as ever', () => {
+    for (const what of ['cast', 'blink'] as const) {
+      const f = field();
+      const foe = makeBattleSim('border', 5, stats).units.filter((u) => u.team === 1)[0];
+      Object.assign(foe, { x: 0, z: 17, y: f.sim.arena.heightAt(0, 17), state: 'windup', timer: 999, hp: 9999, maxHp: 9999 });
+      f.sim.units = [foe];
+      f.tap();
+      f.run(0.2);
+      f.run(0.02, { [what]: true });
+      f.run(1.5, { cast: false });
+      expect([what, f.p.onGround]).toEqual([what, true]);
+    }
+  });
+
+  it('set you down when a scene is waiting for you', () => {
+    const f = flying();
+    f.run(2, { jump: true, jumpHeld: true });
+    f.run(0.5, { jumpHeld: false });
+    let secs = 0;
+    while (!landed(f.p) && secs < 5) {
+      f.run(1 / FPS);
+      secs += 1 / FPS;
+    }
+    expect(f.p.onGround).toBe(true);
+    expect(secs).toBeLessThan(2.5);
   });
 
   it('are only the Demon Sword’s, and only out of doors', () => {

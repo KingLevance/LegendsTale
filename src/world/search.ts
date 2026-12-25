@@ -12,6 +12,7 @@ import { SEARCH } from '../engine/records';
 import { far, hint, quiet, type NightBase, type NightKit, type Spot } from './night';
 import { say, type Rival } from './rival';
 import type { Sim, Unit } from './sim';
+import { landed } from './wings';
 
 export interface Guard {
   u: Unit;
@@ -68,7 +69,7 @@ export function stepSearch(s: Search, r: Rival, sim: Sim, dt: number, kit: Night
 
   if (s.stage === 'hello') {
     if (r.said === 0) {
-      if (!here || !p.onGround || s.t < 0.8) return null;
+      if (!here || s.t < 0.8 || !landed(p)) return null;
       r.said = 1;
       say(r, SEARCH.hello);
       return s.guards[0].u;

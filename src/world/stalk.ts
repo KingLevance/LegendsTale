@@ -11,6 +11,7 @@
 import { HEIR, LANTERN } from '../engine/heir';
 import { say, sayNext, type Rival } from './rival';
 import type { Sim, Unit } from './sim';
+import { landed } from './wings';
 
 type Spot = { x: number; z: number };
 export interface Stalk {
@@ -74,7 +75,7 @@ export function stepStalk(s: Stalk, r: Rival, sim: Sim, dt: number, kit: StalkKi
   s.far = Math.hypot(u.x - p.x, u.z - p.z);
   if (r.said === 0) {
     face(s.yaw);
-    if (!here || !p.onGround || s.t < 1.2) return null;
+    if (!here || s.t < 1.2 || !landed(p)) return null;
     r.said = 1;
     say(r, LANTERN.hello);
     to('walk');

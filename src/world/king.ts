@@ -36,6 +36,7 @@ import { atHour, HALLS } from './places';
 import { say, type Rival } from './rival';
 import { ARRIVE, BOLT_WIDE, TELL } from './rook';
 import type { Sim, Unit } from './sim';
+import { landed } from './wings';
 import { felt, floor, jolt, ringOut, STORM, strike } from './spells';
 import type { Clash } from './sunder';
 import { BLOOD, LIGHT_WIDE, LOT, BT, MEND_TIME, RED, rollBlood, THORN, TIDE_WIDE, VEIN_SPEED, type Blood } from './blood';
@@ -268,7 +269,7 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
   if (k.stage !== 'done' && k.stage !== 'after') m.mark = { x: p.x, z: p.z };
 
   if (k.stage === 'hello') {
-    if (!here || !p.onGround) return null;
+    if (!here || !landed(p)) return null;
     if (r.said === 0) {
       r.said = 1;
       // (Wherever you've come down, he's between you and the middle of it.)
@@ -320,7 +321,7 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
       k.away = false;
       fight(k, kit, 1.2);
     }
-    if (u.hp <= u.maxHp * (FLOOR[k.phase] + 0.002) && p.onGround && !p.dash) {
+    if (u.hp <= u.maxHp * (FLOOR[k.phase] + 0.002) && !p.dash && landed(p)) {
       still(k, kit);
       sim.lock = null;
       if (k.phase === 3) {

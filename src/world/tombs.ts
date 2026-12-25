@@ -12,6 +12,7 @@ import type { Path } from '../engine/story';
 import { far, hint, quiet, type NightBase, type NightKit, type Spot } from './night';
 import { say, sayNext, type Rival } from './rival';
 import type { Sim, Unit } from './sim';
+import { landed } from './wings';
 
 export interface Tombs extends NightBase {
   kind: 'tombs';
@@ -37,7 +38,7 @@ export function stepTombs(s: Tombs, r: Rival, sim: Sim, _dt: number, kit: NightK
   const said = HILL[s.path];
 
   if (s.stage === 'hello') {
-    if (!here || !p.onGround) return null;
+    if (!here || !landed(p)) return null;
     // (With Perrin there, it's them that says it: see `beside` in rival.ts.)
     if (s.path === 'uphold') {
       r.outcome = 'met';

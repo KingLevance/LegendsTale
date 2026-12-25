@@ -12,6 +12,7 @@ import { FIRE } from '../engine/records';
 import { far, hint, quiet, type NightBase, type NightKit, type Spot, type Thing } from './night';
 import { say, sayNext, type Rival } from './rival';
 import type { Sim, Unit } from './sim';
+import { landed } from './wings';
 
 export interface Embers extends NightBase {
   kind: 'embers';
@@ -60,7 +61,7 @@ export function stepEmbers(s: Embers, r: Rival, sim: Sim, dt: number, kit: Night
 
   if (s.stage === 'hello') {
     if (r.said === 0) {
-      if (!here || !p.onGround) return null;
+      if (!here || !landed(p)) return null;
       r.said = 1;
       say(r, FIRE.hello);
       to('hello');
