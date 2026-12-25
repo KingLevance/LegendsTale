@@ -4,7 +4,8 @@
      tomb      Perrin's come to stop you, and Selwyn to arrest Perrin
      hunts     three hundred years ago. The mages had all promised never to use magic on a person, and they kept to it. He
                was the first who didn't
-     license   the first one: his friends gave it to him, and he'd asked. They could stay as they were; he'd be the other thing
+     license   how he stopped the hunts: a weapon for every ruler, that looked like giving in and was a trap. Then the first
+               license: his friends gave it to him, and he'd asked. They could stay as they were; he'd be the other thing
      crowns    the same street, over and over. Each time he grows himself back there's a bit more missing
      seat      what's left of him in the middle of it all, and what won't let him go */
 import type { Said } from './story';
@@ -53,7 +54,11 @@ export const MEMORIES = {
   license: {
     label: 'The first license',
     hello: [
-      ['king', 'After that, I killed the King of Karrow and took his throne, so that he could never hunt us again. Then I came home, badly hurt. I was dying.'],
+      ['king', 'I’d saved one village, but I couldn’t fight four armies. So I went to the rulers of all four nations, and told each one that the mages surrendered. As a gift, I gave each of them a weapon that would win any fight.'],
+      'You gave them weapons? They were killing you!',
+      ['king', 'They thought it was a surrender, but it was a trap. I told each ruler that nobody else had a weapon like that. So they all thought they could beat the other three, and they stopped hunting us to fight each other.'],
+      ['king', 'My friends helped me make the weapons, because they thought we were buying peace. I didn’t tell them that the weapons had to be fed with people’s lives. It was the first lie I ever told them.'],
+      ['king', 'The King of Karrow’s was a sword, and he fed it nearly everybody in his own country. So I killed him, and took his throne. Then I came home, badly hurt. I was dying.'],
       ['emeric', 'If I die, there’ll be another king, and he’ll send more soldiers. And you’ll all just stand there and let them kill you!'],
       ['emeric', 'And I don’t want to die. I’m really scared.'],
     ],

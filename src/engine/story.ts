@@ -56,11 +56,11 @@ export const RISING: Record<string, Meeting> = {
     hello: ['I hate this place already. Can we stick together? Please?'],
     waves: {
       2: ['There are pictures carved into the walls. Look, soldiers from every nation are putting mages in chains. They used to hunt us!'],
-      3: ['In the next one, the nations have stopped hunting mages, and they’re fighting each other. And somebody in a robe is whispering to every king.'],
+      3: ['In the next one, the nations have stopped hunting mages, and they’re fighting each other. And somebody in a robe is whispering to the leader of every nation.'],
       4: ['The last picture’s gone. Somebody smashed it. They didn’t want anyone to see how the story ends.'],
     },
-    clue: { title: 'The missing picture', text: 'The crypt’s carvings show all the nations hunting mages together. Then somebody in a robe whispers to every king, and the nations start fighting each other instead. The last picture has been smashed on purpose.' },
-    after: ['Every nation used to hunt mages, and nobody at school ever told us. That’s a really big thing to leave out.', 'I think the people in robes were mages. I think they got the kings to fight each other, so they’d leave us alone.', 'And there’s a huge tomb at the bottom with a king’s name on it, but it’s empty. Nobody was ever buried there. I can’t figure that one out.'],
+    clue: { title: 'The missing picture', text: 'The crypt’s carvings show all the nations hunting mages together. Then somebody in a robe whispers to the leader of every nation, and the nations start fighting each other instead. The last picture has been smashed on purpose.' },
+    after: ['Every nation used to hunt mages, and nobody at school ever told us. That’s a really big thing to leave out.', 'I think the people in robes were mages. I think they got the nations to fight each other, so they’d leave us alone.', 'And there’s a huge tomb at the bottom with a king’s name on it, but it’s empty. Nobody was ever buried there. I can’t figure that one out.'],
   },
   pass: {
     side: 'foe',
@@ -292,7 +292,7 @@ export const NOTES = {
   courts: { title: 'The four advisers', text: 'Each ruler’s most trusted adviser secretly works for the Concord: Chancellor Vale in Aurelia, Counselor Krane in Drakmoor, Treasurer Loom in the Verdane League, and Speaker Rime among the Frostmark Clans.' },
   eskerfell: { title: 'Eskerfell', text: 'This was Perrin’s village. The Concord burned it eleven years ago to start a war, and blamed Aurelia. Perrin was nine, and has believed it ever since.' },
   selwyn: { title: 'Why the Concord does it', text: 'All the nations used to hunt mages together. Selwyn says the Concord keeps them at war with each other so that they’ll never do it again.' },
-  rubbing: { title: 'What the missing picture showed', text: 'Mr. Sallow made a copy of the crypt’s last carving before it was smashed. It shows the mages who founded Magacia giving every king a sword, so that the kings would fight each other. One of the kings has the same face as one of the founders. Mr. Sallow thinks the carver made a mistake.' },
+  rubbing: { title: 'What the missing picture showed', text: 'Mr. Sallow made a copy of the crypt’s last carving before it was smashed. It shows the mages who founded Magacia on their knees, giving a weapon to the leader of every nation. It looks like they’re surrendering. But in the picture before it, somebody’s whispering to each leader, and after that the nations only fight each other. The weapons were a trap. One of the leaders is a king, and he has the same face as one of the founders. Mr. Sallow thinks the carver made a mistake.' },
   chair: { title: 'The empty chair', text: 'The Concord’s orders appear on an empty chair, and nobody signs them. Even Arbiter Selwyn doesn’t know who writes them. Whoever does good work gets to meet the person in charge, so you’re going to do good work until you find out who it is.' },
   letters: { title: 'Two forged letters', text: 'Aurelia’s letter said the Clans had burned their own village and blamed Aurelia for it. The Clans’ letter said Aurelia had burned it. Both were in the same handwriting, and both ended with the same line: “Don’t listen to any messengers.”' },
   founder: { title: 'The letter Venn didn’t write', text: 'This letter really did come from the King of Aurelia, so he knows what the Concord is doing. His handwriting matches the charter that founded Magacia. Emeric Lorne wrote that charter three hundred years ago, after he stopped the hunts. How can a king today have the same handwriting?' },
@@ -327,7 +327,7 @@ export const vennSays = (hero: Hero) => {
 };
 
 /** What Mr. Sallow has under the counter, the first time you come in after the gate. */
-export const SALLOW = ['Shut the door for a minute, would you? I’ve kept this hidden under the counter for thirty years.', 'You know the smashed picture in the old crypt? I made a copy of it, a week before somebody destroyed it. It shows mages giving a sword to every king.', 'I was too scared to show it to anybody. I want you to have it. And take this scroll as well, you may need it more than I do.'];
+export const SALLOW = ['Shut the door for a minute, would you? I’ve kept this hidden under the counter for thirty years.', 'You know the smashed picture in the old crypt? I made a copy of it, a week before somebody destroyed it. It shows mages kneeling down, and giving a weapon to the leader of every nation. Why would they give presents to the people who were hunting them?', 'I was too scared to show it to anybody. I want you to have it. And take this scroll as well, you may need it more than I do.'];
 /** The scroll that comes with it: the best of his that you don't know. */
 export function sallowScroll(hero: Hero): SpellId | null {
   const left = Object.values(SPELLS).filter((s) => s.element === 'shadow' && !s.archived && !s.secret && !hero.spells.includes(s.id));
@@ -417,7 +417,7 @@ export const CHOICE: Record<Path, Choice> = {
     ],
     venn1: [
       'I heard what you told Perrin. Sit down for a minute, before I lose my nerve.',
-      'I’m the one who forges the letters. I can copy every king’s handwriting. And every time I did it, I made one extra copy and hid it over there, in my lunch cupboard.',
+      'I’m the one who forges the letters. I can copy the handwriting of every ruler there is. And every time I did it, I made one extra copy and hid it over there, in my lunch cupboard.',
       'You only had one pair of letters at the gate, and nobody believed you. This time you’ll have all of them. Take them to the Sundering. If the two armies hold their letters side by side, they’ll see that the same person wrote both.',
       'But go to Hollin first. It’s a little Frostmark village, and the Concord is going to burn it down tonight to start the war. Please hurry.',
     ],

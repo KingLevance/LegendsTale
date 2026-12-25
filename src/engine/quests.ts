@@ -206,12 +206,13 @@ export const QUESTS: Record<QuestId, QuestDef> = {
       ]),
       talk('arcane', 'Ask Scribe Pell at the Gilded Grimoire about a black sword.', [
         'A black sword. There’s nothing under B, and nothing under S. Hang on, there’s something here under K, and somebody’s crossed it out.',
-        'They’ve crossed it out very hard. You can still read it from the back, though, if you hold it up to the window. “To the King of Karrow, one sword, with the compliments of the city.”',
+        'They’ve crossed it out very hard. You can still read it from the back, though, if you hold it up to the window. “To the King of Karrow, one sword, as a gift. You’ve won. The mages surrender.”',
         'I’ve worked here for thirty years and I’ve never heard of a Karrow. There are four kingdoms. Everybody knows there are four.',
         'Orla might know the sword, even if she doesn’t know the king. And could I have that page back when you’re done? I’m not supposed to have shown you.',
       ]),
       talk('orla', 'Ask Orla about the King of Karrow’s sword.', [
         'Where did you hear about that? My gran used to tell us that one to make us go to bed.',
+        'In those days every nation hunted mages. So the mages told the King of Karrow that he’d won, and gave him a sword to prove it. He was so pleased with it that he never asked why they’d made it so good.',
         'It was the best sword anyone ever made. You could win any fight you liked with it, and all it wanted was feeding. So the king fed it his enemies, and then he ran out of enemies.',
         'So he fed it Karrow. He fed it nearly every town he had, till there wasn’t enough left to call a country.',
         'It wasn’t the sword that got him, though. My gran said it was a mage, and by the morning there was somebody new in his chair, and a new name for what was left. That’s why you won’t find Karrow on a map. She’d never say what the new name was.',
@@ -231,7 +232,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
         [
           'You’ve got it on your back, haven’t you? I can hear it. Well, I can’t, and that’s the thing, it’s gone quiet. I’m sorry to say I think it likes you.',
           'There were clothes with it as well. I’ve given them a wash for you. The tail came up lovely.',
-          'I keep thinking about that page of Pell’s. Somebody made that thing on purpose, and wrapped it up, and gave it to a king with the compliments of the city. They meant this city. They meant us.',
+          'I keep thinking about that page of Pell’s. It says that the mages surrendered, but it wasn’t a surrender at all. Somebody gave the king that sword because they knew what it would do to him. And it was a mage. It was one of us.',
           'I’ve let my tea go cold. Off you go. And please don’t feed it anybody you know.',
         ],
         { outfit: 'hellkin', gold: 400 },
