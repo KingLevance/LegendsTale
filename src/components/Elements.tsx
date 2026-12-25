@@ -8,8 +8,8 @@ import type { ContractDef, Element, Loadout } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { ELEMENT_ICON } from '../ui/icons';
 import { Press, Scroll, useTurn } from '../ui/Press';
-import { colors } from '../ui/theme';
-import { TurnMark } from './Filters';
+import { TurnMark } from '../ui/kit';
+import { fonts, INK, onPaper, paper, type } from '../ui/theme';
 
 const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -40,9 +40,9 @@ export function FoeMarks({ c }: { c: ContractDef }) {
     <View style={styles.foes}>
       {foes.map((f) => (
         <View key={f.who} style={styles.foe}>
-          <Mark of={f.element} />
+          <Mark of={f.element} size={18} />
           <Text style={styles.foeName}>{f.who}</Text>
-          <WeakTo of={f.element} size={16} />
+          <WeakTo of={f.element} size={17} color={paper.soft} />
         </View>
       ))}
     </View>
@@ -79,7 +79,7 @@ const Line = ({ of, why }: { of: Element; why: string }) => (
   <View style={styles.row}>
     <Mark of={of} size={24} />
     <Text style={styles.text}>
-      <Text style={{ color: ELEMENT_COLOR[of], fontWeight: '900' }}>{upper(of)}.</Text> {why}
+      <Text style={{ color: onPaper(ELEMENT_COLOR[of]), fontFamily: fonts.heavy }}>{upper(of)}.</Text> {why}
     </Text>
   </View>
 );
@@ -95,13 +95,13 @@ export function ElementChart({ loadout }: { loadout: Loadout }) {
   return (
     <View style={styles.chart}>
       <View style={{ width: WIDE, height: WIDE }}>
-        {good.map((e) => <Beat key={e} from={at} to={WHEEL.indexOf(e)} color={colors.good} />)}
-        {bad.map((e) => <Beat key={e} from={WHEEL.indexOf(e)} to={at} color="#ff8a6a" />)}
+        {good.map((e) => <Beat key={e} from={at} to={WHEEL.indexOf(e)} color={paper.good} />)}
+        {bad.map((e) => <Beat key={e} from={WHEEL.indexOf(e)} to={at} color={paper.bad} />)}
         <Text pointerEvents="none" style={styles.rule}>Each one beats the next two, clockwise</Text>
         {WHEEL.map((e, i) => {
           const { x, y } = spotAt(i);
           return (
-            <Press key={e} onPress={() => setOn(e)} style={[styles.spot, { left: x - SPOT / 2, top: y - SPOT / 2 }, good.includes(e) && { borderColor: colors.good }, bad.includes(e) && { borderColor: '#ff8a6a' }, e === on && styles.spotOn]} accessibilityRole="button" accessibilityLabel={`${upper(e)}: beats ${beats(e).join(' and ')}, beaten by ${beatenBy(e).join(' and ')}`} accessibilityState={{ selected: e === on }}>
+            <Press key={e} onPress={() => setOn(e)} style={[styles.spot, { left: x - SPOT / 2, top: y - SPOT / 2 }, good.includes(e) && { borderColor: paper.good }, bad.includes(e) && { borderColor: paper.bad }, e === on && styles.spotOn]} accessibilityRole="button" accessibilityLabel={`${upper(e)}: beats ${beats(e).join(' and ')}, beaten by ${beatenBy(e).join(' and ')}`} accessibilityState={{ selected: e === on }}>
               <Icon name={ELEMENT_ICON[e]} size={36} />
             </Press>
           );
@@ -110,13 +110,13 @@ export function ElementChart({ loadout }: { loadout: Loadout }) {
         <View style={[styles.turn, { right: 0 }]}><TurnMark of="r2" /></View>
       </View>
       <Scroll style={{ flex: 1 }} contentContainerStyle={{ gap: 5, paddingBottom: 8 }}>
-        <Text style={[styles.head, { color: colors.good }]}>{upper(on)} is strong against (×{STRONG} damage):</Text>
+        <Text style={[styles.head, { color: paper.good }]}>{upper(on)} is strong against (×{STRONG} damage):</Text>
         <Line of={good[0]} why={WHY[on][0]} />
         <Line of={good[1]} why={WHY[on][1]} />
-        <Text style={[styles.head, { color: '#ff8a6a' }]}>{upper(on)} is weak against (×{WEAK} damage):</Text>
+        <Text style={[styles.head, { color: paper.bad }]}>{upper(on)} is weak against (×{WEAK} damage):</Text>
         <Line of={bad[0]} why={WHY[bad[0]][0]} />
         <Line of={bad[1]} why={WHY[bad[1]][1]} />
-        <Text style={[styles.head, { color: colors.gold }]}>Your form: {form.name}{form.element ? `, ${form.element}` : ''}</Text>
+        <Text style={[styles.head, { color: paper.gold }]}>Your form: {form.name}{form.element ? `, ${form.element}` : ''}</Text>
         <Text style={styles.text}>{formNote(form.element)}</Text>
       </Scroll>
     </View>
@@ -125,18 +125,18 @@ export function ElementChart({ loadout }: { loadout: Loadout }) {
 
 const styles = StyleSheet.create({
   weak: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  weakText: { fontWeight: '700' },
+  weakText: { fontFamily: fonts.heavy },
   foes: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 3, marginVertical: 3 },
   foe: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  foeName: { color: colors.text, fontSize: 11.5, fontWeight: '800' },
-  chart: { flex: 1, flexDirection: 'row', gap: 12 },
-  line: { position: 'absolute', height: 3, borderRadius: 2 },
-  tip: { position: 'absolute', width: 0, height: 0, borderTopWidth: 6, borderBottomWidth: 6, borderLeftWidth: 10, borderTopColor: 'transparent', borderBottomColor: 'transparent' },
-  rule: { position: 'absolute', left: WIDE / 2 - 45, top: WIDE / 2 - 22, width: 90, color: colors.muted, fontSize: 11, lineHeight: 14, fontWeight: '700', textAlign: 'center' },
-  spot: { position: 'absolute', width: SPOT, height: SPOT, borderRadius: SPOT / 2, borderWidth: 3, borderColor: 'transparent', backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
-  spotOn: { borderColor: '#ffffff', backgroundColor: '#574da8' },
+  foeName: { ...type.small, fontFamily: fonts.heavy, color: paper.text, fontSize: 12 },
+  chart: { flex: 1, flexDirection: 'row', gap: 12, padding: 8, paddingBottom: 0 },
+  line: { position: 'absolute', height: 4, borderRadius: 2 },
+  tip: { position: 'absolute', width: 0, height: 0, borderTopWidth: 7, borderBottomWidth: 7, borderLeftWidth: 11, borderTopColor: 'transparent', borderBottomColor: 'transparent' },
+  rule: { ...type.small, position: 'absolute', left: WIDE / 2 - 45, top: WIDE / 2 - 22, width: 90, color: paper.soft, textAlign: 'center' },
+  spot: { position: 'absolute', width: SPOT, height: SPOT, borderRadius: SPOT / 2, borderWidth: 3, borderColor: paper.edge, backgroundColor: paper.card, alignItems: 'center', justifyContent: 'center' },
+  spotOn: { borderColor: INK, backgroundColor: '#ffd046' },
   turn: { position: 'absolute', top: 0 },
-  head: { fontSize: 11.5, fontWeight: '900', marginTop: 3 },
+  head: { ...type.name, fontSize: 13, lineHeight: 17, marginTop: 3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  text: { flex: 1, color: colors.text, fontSize: 11.5, lineHeight: 15 },
+  text: { ...type.small, flex: 1, fontSize: 12, color: paper.text },
 });

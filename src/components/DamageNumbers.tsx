@@ -6,6 +6,7 @@
 import React, { memo, useCallback, useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { thump } from '../ui/haptics';
+import { fonts } from '../ui/theme';
 import type { ScreenPop, WorldRuntime } from '../world/runtime';
 
 const ELEMENT: Record<string, string> = { fire: '#ffb347', frost: '#9be8ff', storm: '#fff06b', arcane: '#dcb8ff', light: '#fff4c2', earth: '#e8b765', wind: '#8ff5cc', shadow: '#d884ff' };
@@ -84,7 +85,7 @@ const PopText = memo(function PopText({ pop, onDone }: { pop: Shown; onDone: (id
           left: pop.x * width - (word ? 110 : 60) + (word ? 0 : pop.dx),
           width: word ? 220 : 120,
           letterSpacing: word ? 1.5 : 0,
-          fontStyle: word ? 'italic' : 'normal',
+          fontFamily: word ? fonts.slant : fonts.title,
           top: pop.y * height - size - (says ? 19 : 0),
           fontSize: size,
           color,
@@ -106,6 +107,6 @@ const PopText = memo(function PopText({ pop, onDone }: { pop: Shown; onDone: (id
 });
 
 const styles = StyleSheet.create({
-  n: { position: 'absolute', width: 120, textAlign: 'center', fontWeight: '900', textShadowOffset: { width: 0, height: 1.5 }, textShadowRadius: 3 },
+  n: { position: 'absolute', width: 120, textAlign: 'center', textShadowOffset: { width: 0, height: 1.5 }, textShadowRadius: 3 },
   says: { fontSize: 16, lineHeight: 19, letterSpacing: 0.5 },
 });

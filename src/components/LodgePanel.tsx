@@ -8,7 +8,8 @@ import { knock, letter, tansySays, tour } from '../engine/lodge';
 import { storyOf } from '../engine/story';
 import type { TowerLine } from '../engine/tower';
 import type { Action, Hero } from '../engine/types';
-import { colors, radius, spacing } from '../ui/theme';
+import { Enter, Sheet, Speech } from '../ui/kit';
+import { fonts, paper } from '../ui/theme';
 import { SPEAKER } from '../world/exam';
 import { Btn } from './Panels';
 
@@ -57,15 +58,7 @@ export function LodgePanel({ at, hero, onView, dispatch, onDone }: Props) {
         }}
       />
     ) : null;
-  return (
-    <Pressable onPress={() => (i < lines.length - 1 || at === 'desk' ? setI(i + 1) : finish())} style={styles.under} accessibilityRole="button" accessibilityLabel={`${SPEAKER[line.who].name}: ${line.text} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
-      <View style={styles.talk}>
-        <Text style={[styles.who, { color: SPEAKER[line.who].color }]}>{SPEAKER[line.who].name}</Text>
-        <Text style={styles.text}>{line.text}</Text>
-        <Text style={styles.more}>Tap to go on</Text>
-      </View>
-    </Pressable>
-  );
+  return <Speech dim="transparent" who={SPEAKER[line.who].name} color={SPEAKER[line.who].color} text={line.text} onPress={() => (i < lines.length - 1 || at === 'desk' ? setI(i + 1) : finish())} />;
 }
 
 /** The page, and you writing on it with the hand you don't use: a line each time you tap. */
@@ -88,8 +81,9 @@ function Writing({ lines, onDone }: { lines: string[]; onDone: () => void }) {
     setN(0);
   };
   return (
-    <Pressable onPress={next} style={styles.middle} accessibilityRole="button" accessibilityLabel={done ? lines.join(' ') : 'Tap to write'} {...{ dataSet: { panel: '1' } }}>
-      <View style={styles.page}>
+    <Pressable onPress={next} ring={false} style={styles.middle} accessibilityRole="button" accessibilityLabel={done ? lines.join(' ') : 'Tap to write'} {...{ dataSet: { panel: '1' } }}>
+      <Enter>
+      <Sheet plain style={styles.page} inner={styles.pageIn}>
         {lines.map((line, k) => (
           <View key={line} style={styles.line}>
             {[...line].map((c, j) => (
@@ -100,22 +94,19 @@ function Writing({ lines, onDone }: { lines: string[]; onDone: () => void }) {
             ))}
           </View>
         ))}
-        <View style={styles.foot}>{done ? <Btn label="Fold it up" kind="primary" onPress={onDone} /> : <Text style={styles.write}>{busy ? ' ' : begun ? 'Tap to write the next line' : 'Tap to write'}</Text>}</View>
-      </View>
+        <View style={styles.foot}>{done ? <Btn label="Fold it up" kind="primary" size={40} onPress={onDone} /> : <Text style={styles.write}>{busy ? ' ' : begun ? 'Tap to write the next line' : 'Tap to write'}</Text>}</View>
+      </Sheet>
+      </Enter>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  under: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 18 },
-  middle: { ...StyleSheet.absoluteFill, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(8,6,24,0.35)', padding: 12 },
-  talk: { width: '100%', maxWidth: 520, backgroundColor: colors.surface, borderColor: '#b79cff', borderWidth: 2, borderRadius: radius.lg, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, gap: 4 },
-  who: { fontSize: 13, fontWeight: '900', letterSpacing: 0.6 },
-  text: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22 },
-  more: { color: colors.muted, fontSize: 11.5, textAlign: 'right' },
-  page: { backgroundColor: '#f6ead0', borderRadius: 4, paddingVertical: 20, paddingHorizontal: 30, minWidth: 380, maxWidth: 620, borderWidth: 1, borderColor: '#cdb98e', transform: [{ rotate: '-1.2deg' }] },
+  middle: { ...StyleSheet.absoluteFill, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(12,6,34,0.35)', padding: 12 },
+  page: { minWidth: 380, maxWidth: 620, transform: [{ rotate: '-1.2deg' }] },
+  pageIn: { paddingVertical: 20, paddingHorizontal: 30 },
   line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginVertical: 3 },
-  letter: { fontSize: 27, fontWeight: '700', color: '#2b2340' },
+  letter: { fontFamily: fonts.body, fontSize: 28, lineHeight: 36, color: '#2b2340' },
   foot: { alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 10 },
-  write: { color: '#8a7650', fontSize: 14, fontWeight: '700' },
+  write: { fontFamily: fonts.heavy, color: paper.soft, fontSize: 14 },
 });

@@ -12,7 +12,8 @@ import { storyGoal, storySoFar } from '../engine/story';
 import type { Action, ContractDef, Element, Hero, OutfitId } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, weaponIcon } from '../ui/icons';
-import { colors, radius, spacing } from '../ui/theme';
+import { Button, Enter, page, Rule, Scrim, Sheet, Speech } from '../ui/kit';
+import { fonts, INK, paper, radius, spacing, type } from '../ui/theme';
 import { FoeMarks } from './Elements';
 import { outfitDetail } from './Inventory';
 
@@ -54,40 +55,35 @@ export function QuestTalk({ hero, quest, step, offer, onDone, onClose }: { hero:
   const who = nameOf(step.who);
   const color = ELEMENT_COLOR[giver(quest)];
   if (i < step.lines.length)
-    return (
-      <Pressable onPress={() => setI(i + 1)} style={[styles.scrim, styles.low]} accessibilityRole="button" accessibilityLabel={`${who}: ${step.lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
-        <View style={[styles.talk, { borderColor: color }]}>
-          <Text style={[styles.who, { color }]}>{who}</Text>
-          <Text style={styles.said}>{step.lines[i]}</Text>
-          <Text style={styles.more}>
-            Tap to go on · {i + 1} of {step.lines.length}
-          </Text>
-        </View>
-      </Pressable>
-    );
+    return <Speech who={who} color={color} text={step.lines[i]} more={`Tap to go on · ${i + 1} of ${step.lines.length}`} onPress={() => setI(i + 1)} />;
   const n = stepsDone(hero, quest.id);
   const next = quest.steps[n + 1];
   return (
-    <View style={[styles.scrim, styles.mid]} {...{ dataSet: { panel: '1' } }}>
-      <View style={styles.paper}>
-        <Text style={styles.over}>{next ? (offer ? 'A FAVOUR' : 'WHAT’S NEXT') : 'DONE'}</Text>
-        <Text style={styles.title}>{quest.name}</Text>
-        {step.gives && <Gifts gives={step.gives} had={!!step.gives.staff && hero.staffs.includes(step.gives.staff)} />}
-        {next && <Text style={styles.goal}>{next.goal}</Text>}
-        <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
-          {offer && (
-            <Pressable onPress={onClose} style={[styles.btn, styles.plain]} accessibilityRole="button">
-              <Text style={styles.btnText}>Not just now</Text>
-            </Pressable>
-          )}
-          <Pressable onPress={onDone} style={styles.btn} accessibilityRole="button">
-            <Text style={styles.btnText}>{offer ? 'I’ll do it' : step.gives ? 'Thank you' : 'Right'}</Text>
-          </Pressable>
-        </View>
+    <Handed over={next ? (offer ? 'A FAVOUR' : 'WHAT’S NEXT') : 'DONE'} title={quest.name}>
+      {step.gives && <Gifts gives={step.gives} had={!!step.gives.staff && hero.staffs.includes(step.gives.staff)} />}
+      {next && <Text style={styles.goal}>{next.goal}</Text>}
+      <View style={{ flexDirection: 'row', gap: 12, justifyContent: 'center' }}>
+        {offer && <Button label="Not just now" size={40} onPress={onClose} />}
+        <Button label={offer ? 'I’ll do it' : step.gives ? 'Thank you' : 'Right'} kind="primary" size={40} onPress={onDone} />
       </View>
-    </View>
+    </Handed>
   );
 }
+/** What it comes to, once they've said it: on a sheet of its own. */
+const Handed = ({ over, title, wide, children }: { over: string; title?: string; wide?: boolean; children: React.ReactNode }) => (
+  <Scrim style={{ alignItems: 'center', justifyContent: 'center' }}>
+    <Enter style={{ width: wide ? 580 : 430, maxWidth: '100%' }}>
+      <Sheet inner={{ gap: 9 }}>
+        <View style={{ alignItems: 'center' }}>
+          <Text style={[page.over, { letterSpacing: 2 }]}>{over}</Text>
+          {title ? <Text style={[page.title, { fontSize: 23, lineHeight: 28, textAlign: 'center' }]}>{title}</Text> : null}
+        </View>
+        <Rule />
+        {children}
+      </Sheet>
+    </Enter>
+  </Scrim>
+);
 
 const SHAPE = '#ff8ae0';
 
@@ -98,64 +94,38 @@ export function LessonTalk({ hero, onPick, onDone, onClose }: { hero: Hero; onPi
   const [part] = useState(() => lessonFor(hero) ?? 'second');
   const lines = LESSON[part];
   if (i < lines.length)
-    return (
-      <Pressable onPress={() => setI(i + 1)} style={[styles.scrim, styles.low]} accessibilityRole="button" accessibilityLabel={`${NAME.bim}: ${lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
-        <View style={[styles.talk, { borderColor: SHAPE }]}>
-          <Text style={[styles.who, { color: SHAPE }]}>{NAME.bim}</Text>
-          <Text style={styles.said}>{lines[i]}</Text>
-          <Text style={styles.more}>
-            Tap to go on · {i + 1} of {lines.length}
-          </Text>
-        </View>
-      </Pressable>
-    );
+    return <Speech who={NAME.bim} color={SHAPE} text={lines[i]} more={`Tap to go on · ${i + 1} of ${lines.length}`} onPress={() => setI(i + 1)} />;
   if (part === 'first')
     return (
-      <View style={[styles.scrim, styles.mid]} {...{ dataSet: { panel: '1' } }}>
-        <View style={[styles.paper, { width: 560 }]}>
-          <Text style={styles.over}>YOUR FIRST SHAPE</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {STARTERS.map((id) => {
-              const o = OUTFITS[id];
-              return (
-                <Pressable key={id} onPress={() => onPick(id)} style={styles.shape} accessibilityRole="button" accessibilityLabel={`Take the shape of the ${o.name}`}>
-                  <Icon name={OUTFIT_ICON(id)} size={62} />
-                  <Text style={[styles.giftName, { textAlign: 'center' }]}>{o.name}</Text>
-                  <Text style={[styles.giftText, { textAlign: 'center', fontWeight: '800' }]}>{o.good}</Text>
-                  <Text style={[styles.giftText, { textAlign: 'center' }]}>{outfitDetail(o)}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Pressable onPress={onClose} style={[styles.btn, styles.plain, { alignSelf: 'center' }]} accessibilityRole="button">
-            <Text style={styles.btnText}>Not just now</Text>
-          </Pressable>
+      <Handed over="YOUR FIRST SHAPE" wide>
+        <View style={{ flexDirection: 'row', gap: 9 }}>
+          {STARTERS.map((id) => {
+            const o = OUTFITS[id];
+            return (
+              <Pressable key={id} onPress={() => onPick(id)} style={styles.shape} accessibilityRole="button" accessibilityLabel={`Take the shape of the ${o.name}`}>
+                <Icon name={OUTFIT_ICON(id)} size={66} />
+                <Text style={[styles.giftName, { textAlign: 'center' }]}>{o.name}</Text>
+                <Text style={[styles.giftText, { textAlign: 'center', fontFamily: fonts.heavy }]}>{o.good}</Text>
+                <Text style={[page.soft, { textAlign: 'center' }]}>{outfitDetail(o)}</Text>
+              </Pressable>
+            );
+          })}
         </View>
-      </View>
+        <Button label="Not just now" size={36} onPress={onClose} />
+      </Handed>
     );
   return (
-    <View style={[styles.scrim, styles.mid]} {...{ dataSet: { panel: '1' } }}>
-      <View style={styles.paper}>
-        <Text style={styles.over}>LEARNED</Text>
-        <Text style={styles.title}>One under another</Text>
-        <Text style={styles.goal}>Hold one form for what it does, and wear the look of any other. It’s under Look, in your inventory.</Text>
-        <Text style={styles.giftText}>Beat things out on contracts to get the patterns of new forms.</Text>
-        <Pressable onPress={onDone} style={[styles.btn, { alignSelf: 'center' }]} accessibilityRole="button">
-          <Text style={styles.btnText}>Thank you</Text>
-        </Pressable>
-      </View>
-    </View>
+    <Handed over="LEARNED" title="One under another">
+      <Text style={styles.goal}>Hold one form for what it does, and wear the look of any other. It’s under Look, in your inventory.</Text>
+      <Text style={[styles.giftText, { textAlign: 'center' }]}>Beat things out on contracts to get the patterns of new forms.</Text>
+      <Button label="Thank you" kind="primary" size={40} onPress={onDone} />
+    </Handed>
   );
 }
 
 /** The arrow and the note on the screen are for this one, from now on. */
-function FollowButton({ name, onPress }: { name: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={[styles.btn, styles.plain]} accessibilityRole="button" accessibilityLabel={`Follow ${name}`}>
-      <Text style={styles.btnText}>Follow</Text>
-    </Pressable>
-  );
-}
+const FollowButton = ({ name, onPress }: { name: string; onPress: () => void }) => <Button label="Follow" says={`Follow ${name}`} onPress={onPress} />;
+const SetOut = ({ c, onPress }: { c: ContractDef; onPress: () => void }) => <Button label="Set out" says={`Set out for ${c.name}`} kind="primary" onPress={onPress} />;
 
 /** What sort of a fight it is, where, and what it pays. */
 function workOf(hero: Hero, c: ContractDef): string {
@@ -171,36 +141,32 @@ export function MainQuest({ hero, dispatch, onAccept }: { hero: Hero; dispatch: 
   return (
     <>
       {lesson && (
-        <View style={[styles.card, { borderColor: SHAPE }]}>
+        <View style={[page.card, styles.on, { borderLeftColor: SHAPE }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View style={[styles.dot, { backgroundColor: SHAPE }]} />
-            <Text style={[styles.name, { flex: 1 }]}>{lesson.title}</Text>
+            <Text style={[page.name, { flex: 1 }]}>{lesson.title}</Text>
           </View>
           <Text style={styles.now}>◆ {lesson.goal}</Text>
         </View>
       )}
-      <View style={[styles.card, { gap: 6 }]}>
-        <Text style={styles.name}>The story so far</Text>
+      <View style={[page.card, { gap: 5 }]}>
+        <Text style={page.name}>The story so far</Text>
         {storySoFar(hero).map((line) => (
-          <Text key={line} style={styles.about}>{line}</Text>
+          <Text key={line} style={page.body}>{line}</Text>
         ))}
       </View>
       {main ? (
-        <View style={[styles.card, { borderColor: '#b79cff' }]}>
+        <View style={[page.card, styles.on, { borderLeftColor: '#b79cff' }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View style={[styles.dot, { backgroundColor: '#b79cff' }]} />
-            <Text style={[styles.name, { flex: 1 }]}>{main.title}</Text>
+            <Text style={[page.name, { flex: 1 }]}>{main.title}</Text>
             {trackedGoal(hero)?.side && <FollowButton name={main.title} onPress={() => dispatch({ type: 'track', id: 'story' })} />}
             {main.contract && onAccept && !contractLock(hero, CONTRACT_BY_ID[main.contract]) && (
-              <Pressable onPress={() => onAccept(CONTRACT_BY_ID[main.contract!])} style={styles.btn} accessibilityRole="button" accessibilityLabel={`Set out for ${CONTRACT_BY_ID[main.contract].name}`}>
-                <Text style={styles.btnText}>Set out</Text>
-              </Pressable>
+              <SetOut c={CONTRACT_BY_ID[main.contract!]} onPress={() => onAccept(CONTRACT_BY_ID[main.contract!])} />
             )}
           </View>
           <Text style={styles.now}>◆ {main.goal}</Text>
         </View>
       ) : (
-        <Text style={styles.small}>You’ve seen the story through to the end. Its last fights are still up on the Guild Board, if you’d like another go at them.</Text>
+        <Text style={page.soft}>You’ve seen the story through to the end. Its last fights are still up on the Guild Board, if you’d like another go at them.</Text>
       )}
     </>
   );
@@ -219,28 +185,25 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
         const n = stepsDone(hero, q.id);
         const step = nextStep(hero, q.id)!;
         return (
-          <View key={q.id} style={[styles.card, { borderColor: followed === q.id ? colors.trim : colors.border }]}>
+          <View key={q.id} style={[page.card, styles.on, { borderLeftColor: ELEMENT_COLOR[giver(q)] }, followed === q.id && { backgroundColor: paper.cardOn }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={[styles.dot, { backgroundColor: ELEMENT_COLOR[giver(q)] }]} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.name}>{q.name}</Text>
-                <Text style={styles.small}>For {MAGIC[giver(q)].teacher}{followed === q.id ? ' · Following' : ''}</Text>
+                <Text style={page.name}>{q.name}</Text>
+                <Text style={page.soft}>For {MAGIC[giver(q)].teacher}{followed === q.id ? ' · Following' : ''}</Text>
               </View>
               {followed !== q.id && !lessonGoal(hero) && <FollowButton name={q.name} onPress={() => dispatch({ type: 'track', id: q.id })} />}
               {step.kind !== 'talk' && onAccept && !contractLock(hero, CONTRACT_BY_ID[step.contract]) && (
-                <Pressable onPress={() => onAccept(CONTRACT_BY_ID[step.contract])} style={styles.btn} accessibilityRole="button" accessibilityLabel={`Set out for ${CONTRACT_BY_ID[step.contract].name}`}>
-                  <Text style={styles.btnText}>Set out</Text>
-                </Pressable>
+                <SetOut c={CONTRACT_BY_ID[step.contract]} onPress={() => onAccept(CONTRACT_BY_ID[step.contract])} />
               )}
             </View>
-            <Text style={styles.about}>{q.about}</Text>
+            <Text style={page.body}>{q.about}</Text>
             <Text style={styles.now}>◆ {step.goal}</Text>
-            {step.kind !== 'talk' && <Text style={styles.small}>{workOf(hero, CONTRACT_BY_ID[step.contract])}</Text>}
+            {step.kind !== 'talk' && <Text style={page.soft}>{workOf(hero, CONTRACT_BY_ID[step.contract])}</Text>}
             {step.kind !== 'talk' && <FoeMarks c={CONTRACT_BY_ID[step.contract]} />}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name={weaponIcon(STAFFS[q.staff])} size={26} />
-              <Text style={[styles.small, { flex: 1 }]}>
-                At the end of it: <Text style={{ color: colors.trim, fontWeight: '900' }}>{STAFFS[q.staff].name}</Text>, which nobody sells
+              <Text style={[page.soft, { flex: 1 }]}>
+                At the end of it: <Text style={{ color: paper.head, fontFamily: fonts.heavy }}>{STAFFS[q.staff].name}</Text>, which nobody sells
               </Text>
             </View>
             {q.steps.slice(1, n).map((s) => (
@@ -251,12 +214,12 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
           </View>
         );
       })}
-      {!active.length && <Text style={styles.small}>You haven’t got a side quest on just now. The weapons nobody sells all belong to somebody, and it’s usually one of the eight teachers who knows about it.</Text>}
+      {!active.length && <Text style={page.soft}>You haven’t got a side quest on just now. The weapons nobody sells all belong to somebody, and it’s usually one of the eight teachers who knows about it.</Text>}
       {open.map((q) => (
-        <Text key={q.id} style={[styles.small, { paddingHorizontal: spacing.md }]}>
+        <Text key={q.id} style={[page.soft, { paddingHorizontal: spacing.md }]}>
           {rank >= q.rank ? (
             <>
-              <Text style={{ color: '#7fd4ff', fontWeight: '900' }}>! </Text>
+              <Text style={{ color: paper.link, fontFamily: fonts.title, fontSize: 15 }}>! </Text>
               {MAGIC[giver(q)].teacher} has something to ask you, at {MAGIC[giver(q)].hall.replace(/^The/, 'the')}.
             </>
           ) : (
@@ -282,7 +245,8 @@ export function Tracker({ hero, onPress }: { hero: Hero; onPress: () => void }) 
   if (!g) return null;
   return (
     <View pointerEvents="box-none" style={styles.trackRoom}>
-      <Pressable onPress={onPress} style={[styles.tracker, { borderLeftColor: g.color }]} accessibilityRole="button" accessibilityLabel={`${g.title}: ${g.goal}`}>
+      <Pressable onPress={onPress} style={styles.tracker} accessibilityRole="button" accessibilityLabel={`${g.title}: ${g.goal}`}>
+        <View style={[styles.tag, { backgroundColor: g.color }]} />
         <Text style={styles.trackName} numberOfLines={1}>
           {g.title}
         </Text>
@@ -307,8 +271,8 @@ export function QuestNews({ moved }: { moved: { id: QuestId; step: number }[] })
         const q = QUESTS[id];
         const gives = q.steps[step].gives;
         return (
-          <View key={id} style={[styles.paper, { width: 262, paddingVertical: 8, gap: 5 }]}>
-            <Text style={styles.over}>{q.name.toUpperCase()}</Text>
+          <View key={id} style={[page.card, { gap: 5 }]}>
+            <Text style={page.over}>{q.name.toUpperCase()}</Text>
             {gives && <Gifts gives={gives} />}
             <Text style={[styles.goal, { textAlign: 'left' }]}>{q.steps[step + 1]?.goal ?? 'That’s the end of it.'}</Text>
           </View>
@@ -319,34 +283,20 @@ export function QuestNews({ moved }: { moved: { id: QuestId; step: number }[] })
 }
 
 const styles = StyleSheet.create({
-  scrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center' },
-  low: { justifyContent: 'flex-end', paddingBottom: 26, paddingHorizontal: 16, backgroundColor: 'rgba(8,6,24,0.28)' },
-  mid: { justifyContent: 'center', padding: 16, backgroundColor: 'rgba(8,6,24,0.6)' },
-  talk: { width: '100%', maxWidth: 560, backgroundColor: colors.surface, borderWidth: 2, borderRadius: radius.lg, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, gap: 4 },
-  who: { fontSize: 13, fontWeight: '900', letterSpacing: 0.6 },
-  said: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22 },
-  more: { color: colors.muted, fontSize: 11.5, textAlign: 'right' },
-  paper: { width: 400, maxWidth: '100%', backgroundColor: '#efe3c4', borderColor: '#a8842f', borderWidth: 2, borderRadius: radius.md, padding: spacing.lg, gap: 10 },
-  over: { color: '#8a6a1f', fontSize: 10, fontWeight: '900', letterSpacing: 1.8 },
-  title: { color: '#5a2f86', fontSize: 20, fontWeight: '900' },
-  goal: { color: '#4d3f24', fontSize: 14, fontWeight: '700', lineHeight: 19 },
-  shape: { flex: 1, alignItems: 'center', gap: 3, backgroundColor: '#fbf3dc', borderColor: '#a8842f', borderWidth: 1.5, borderRadius: radius.md, padding: 8 },
+  goal: { ...type.body, fontSize: 14.5, lineHeight: 19, color: paper.text, textAlign: 'center' },
+  shape: { flex: 1, alignItems: 'center', gap: 2, backgroundColor: paper.card, borderColor: INK, borderWidth: 2, borderBottomWidth: 4, borderRadius: 13, padding: 8 },
   gift: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  giftName: { color: '#5a2f86', fontSize: 16, fontWeight: '900' },
-  giftText: { color: '#4d3f24', fontSize: 12.5, fontWeight: '600', lineHeight: 17 },
-  btn: { backgroundColor: '#9a7420', borderRadius: radius.sm, paddingVertical: 8, paddingHorizontal: 16, alignItems: 'center' },
-  plain: { backgroundColor: colors.border },
-  btnText: { color: '#fffaf0', fontWeight: '900', fontSize: 13 },
-  card: { backgroundColor: colors.surfaceAlt, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 9, gap: 4 },
-  dot: { width: 12, height: 12, borderRadius: 6 },
-  name: { color: colors.text, fontSize: 15, fontWeight: '900' },
-  now: { color: '#ffe9b0', fontSize: 13.5, fontWeight: '700', lineHeight: 18 },
-  about: { color: colors.text, fontSize: 13, fontWeight: '500', lineHeight: 18 },
-  past: { color: colors.muted, fontSize: 12, lineHeight: 17 },
-  small: { color: colors.muted, fontSize: 12.5, lineHeight: 18 },
-  trackRoom: { width: 300, marginRight: -80, alignItems: 'flex-start' },
-  tracker: { marginTop: 5, maxWidth: 300, backgroundColor: 'rgba(24,20,56,0.78)', borderLeftWidth: 4, borderRadius: radius.sm, paddingVertical: 5, paddingHorizontal: 9 },
-  trackName: { color: colors.trim, fontSize: 11.5, fontWeight: '900' },
-  trackBoard: { color: '#ffd24a', fontSize: 11.5, fontWeight: '800', marginTop: 1 },
-  trackGoal: { color: colors.text, fontSize: 12, fontWeight: '600', lineHeight: 16 },
+  giftName: { ...type.name, fontSize: 17, lineHeight: 21, color: paper.head },
+  giftText: { ...type.body, color: paper.text },
+  // (Whose it is, down the side of it.)
+  on: { borderLeftWidth: 7, gap: 3 },
+  now: { ...type.body, fontFamily: fonts.heavy, color: paper.gold, fontSize: 13.5, lineHeight: 18 },
+  past: { ...type.small, fontSize: 12, color: paper.good },
+  trackRoom: { width: 300, marginRight: -52, alignItems: 'flex-start' },
+  // A slip of parchment, pinned under the corner.
+  tracker: { marginTop: 4, marginLeft: 6, maxWidth: 292, backgroundColor: 'rgba(250,238,206,0.94)', borderWidth: 2, borderColor: INK, borderRadius: radius.sm, paddingVertical: 3, paddingLeft: 13, paddingRight: 9, minHeight: 40, justifyContent: 'center' },
+  tag: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 7, borderTopLeftRadius: 6, borderBottomLeftRadius: 6, borderRightWidth: 1.5, borderColor: INK },
+  trackName: { ...type.name, fontSize: 13, lineHeight: 16, color: paper.head },
+  trackBoard: { ...type.small, fontFamily: fonts.heavy, color: paper.gold, lineHeight: 14.5 },
+  trackGoal: { ...type.small, fontSize: 12, lineHeight: 15, color: paper.text },
 });

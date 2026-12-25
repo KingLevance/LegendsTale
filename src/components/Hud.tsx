@@ -7,25 +7,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ELEMENT_COLOR, NATIONS, RANKS, SPELLS } from '../engine/content';
 import { MAGIC } from '../engine/schools';
 import { letterFor, storyOf, towerOpen } from '../engine/story';
-import { rankOf, RESONANCE_NAME, RESONANCE_POWER, topLevel, xpToNext } from '../engine/game';
+import { outfitSeen, rankOf, RESONANCE_NAME, RESONANCE_POWER, topLevel, xpToNext } from '../engine/game';
 import { titled } from '../engine/stairgifts';
-import type { ContractDef, Element, GameState, SpellId } from '../engine/types';
-import { Icon, Signed } from '../ui/Icon';
-import { SPELL_ICON, stationIcon } from '../ui/icons';
+import type { ContractDef, Element, GameState, Hero, SpellId } from '../engine/types';
+import { Icon } from '../ui/Icon';
+import { OUTFIT_ICON, SPELL_ICON, stationIcon } from '../ui/icons';
+import { Amount, Art, Bar, Button, Enter, Outlined, Pill, Plate, Say } from '../ui/kit';
 import { Mark, WeakTo } from './Elements';
 import { Tracker } from './Quests';
-import { colors, hud as hudTheme, radius, spacing } from '../ui/theme';
+import { colors, fonts, GOLD, grad, INK, radius, shade, spacing, type } from '../ui/theme';
 import { BLOOD } from '../world/blood';
 import { SPEAKER, type ExamView } from '../world/exam';
 import { togglePerf, type HudSnapshot } from '../world/runtime';
-
-function Bar({ value, max, color, height = 9 }: { value: number; max: number; color: string; height?: number }) {
-  return (
-    <View style={[styles.bar, { height, borderRadius: height / 2 }]}>
-      <View style={[styles.fill, { width: `${Math.max(0, Math.min(1, value / max)) * 100}%`, backgroundColor: color }]} />
-    </View>
-  );
-}
 
 function Frame({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -43,11 +36,41 @@ const CORNER = 44;
 function WaySays({ text }: { text: string | null }) {
   return text ? (
     <View pointerEvents="none" style={styles.way}>
-      <Text style={styles.wayText} numberOfLines={1}>
-        {text}
-      </Text>
+      <Outlined style={styles.wayText} line={1.5}>{text}</Outlined>
     </View>
   ) : null;
+}
+
+/** You, in the corner: the form you're in, and your level on a shield. */
+const Face = ({ hero, size = 52 }: { hero: Hero; size?: number }) => (
+  <View accessible accessibilityLabel={`Level ${hero.level}`} style={{ width: size, height: size + 6 }}>
+    <Icon name={OUTFIT_ICON(outfitSeen(hero).id)} size={size} />
+    <View style={styles.level}>
+      <Art of="level" w={25} h={26.5} style={StyleSheet.absoluteFill} />
+      <Text style={styles.levelText}>{hero.level}</Text>
+    </View>
+  </View>
+);
+/** A line of something that's true just now, under your bars. */
+const Note = ({ children, color = colors.text, icon }: { children: React.ReactNode; color?: string; icon?: string }) => (
+  <Pill style={styles.note}>
+    {icon ? <Icon name={icon} size={15} /> : null}
+    <Text style={[styles.noteText, { color }]}>{children}</Text>
+  </Pill>
+);
+/** Health, mana, and the special move. */
+function Vitals({ hud, hero, special }: { hud: HudSnapshot; hero: Hero; special: boolean }) {
+  const ready = hud.surge >= 1;
+  return (
+    <View style={styles.vitals}>
+      <Face hero={hero} />
+      <View style={styles.bars}>
+        <Bar of="hp" lag value={hud.hp} max={hud.maxHp} height={18} label={`${hud.hp}/${hud.maxHp}${hud.shield > 0 ? `  +${hud.shield}` : ''}`} />
+        <Bar of="mana" value={hud.mana} max={hud.maxMana} height={15} label={`${hud.mana}/${hud.maxMana}`} />
+        {special ? <Bar of={ready ? 'ready' : 'surge'} value={hud.surge} max={1} height={15} label={ready ? `${hud.special} ready!` : `${hud.special} ${Math.floor(hud.surge * 100)}%`} /> : null}
+      </View>
+    </View>
+  );
 }
 
 /** The arrow: shown, or not. */
@@ -70,6 +93,15 @@ function CornerButton({ label, onPress, icon }: { label: string; onPress: () => 
   );
 }
 
+const TALK = grad('#5a45c8', '#7a66ec', '#5a45c8 55%', '#4433a0');
+const Hint = ({ children }: { children: string }) => (
+  <View pointerEvents="none">
+    <Pill style={styles.hint}>
+      <Text style={styles.hintText}>{children}</Text>
+    </Pill>
+  </View>
+);
+
 export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, tower, lodge, borrowed }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; tower?: boolean; lodge?: 'lodge' | 'room' | 'study'; borrowed?: string }) {
   const { hero } = state;
   const rank = rankOf(hero.renown);
@@ -78,22 +110,25 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
     <Frame>
       <View pointerEvents="box-none" style={styles.top}>
         <View pointerEvents="box-none">
-        <View pointerEvents="none" style={styles.panel}>
-          <Text style={styles.name}>
-            {titled(hero)} · {RANKS[rank].name}
-          </Text>
-          <Bar value={hero.renown - RANKS[rank].renown} max={next ? next.renown - RANKS[rank].renown : 1} color={colors.trim} />
-          <Text style={styles.small}>{next ? `Renown ${hero.renown} / ${next.renown} to ${next.name}` : `Renown ${hero.renown} · the highest rank`}</Text>
-          <Bar value={topLevel(hero) ? 1 : hero.xp} max={topLevel(hero) ? 1 : xpToNext(hero.level)} color={colors.accent} height={6} />
-          <Text style={styles.small}>
-            Level {hero.level}{topLevel(hero) ? ' (max)' : ''} · <Text style={{ color: colors.gold }}>{hero.gold} gold</Text>
-          </Text>
+        <View pointerEvents="none" style={styles.you}>
+          <View style={styles.youFace}>
+            <Face hero={hero} size={58} />
+          </View>
+          <Plate inner={styles.youIn}>
+            <View style={styles.youTop}>
+              <Text style={styles.name} numberOfLines={1}>{titled(hero)}</Text>
+              <Amount of="coin" size={16} text={{ fontSize: 13.5 }}>{hero.gold.toLocaleString('en-US')}</Amount>
+            </View>
+            <Text style={styles.rank} numberOfLines={1}>{RANKS[rank].name}{topLevel(hero) ? ' · highest level' : ''}</Text>
+            <Bar of="gold" value={hero.renown - RANKS[rank].renown} max={next ? next.renown - RANKS[rank].renown : 1} height={14} label={next ? `${hero.renown} / ${next.renown} to ${next.name}` : `Renown ${hero.renown}`} />
+            <Bar of="xp" value={topLevel(hero) ? 1 : hero.xp} max={topLevel(hero) ? 1 : xpToNext(hero.level)} height={8} />
+          </Plate>
         </View>
         <Tracker hero={hero} onPress={onNotes} />
         </View>
         <View pointerEvents="none" style={styles.place}>
-          <Text style={styles.placeName}>{lodge ? (lodge === 'room' ? 'YOUR ROOM' : lodge === 'study' ? 'VENN’S ROOM' : 'LANTERN HOUSE') : tower ? 'THE TOWER' : school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Text>
-          <Text style={styles.small}>{lodge ? (lodge !== 'lodge' ? 'Lantern House' : 'Where the mages for hire live') : tower ? 'Where the Concord meets' : school ? `School of ${school} magic` : 'City of mages for hire'}</Text>
+          <Outlined style={styles.placeName}>{lodge ? (lodge === 'room' ? 'YOUR ROOM' : lodge === 'study' ? 'VENN’S ROOM' : 'LANTERN HOUSE') : tower ? 'THE TOWER' : school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Outlined>
+          <Text style={styles.placeSub}>{lodge ? (lodge !== 'lodge' ? 'Lantern House' : 'Where the mages for hire live') : tower ? 'Where the Concord meets' : school ? `School of ${school} magic` : 'City of mages for hire'}</Text>
           {/* (Here, and not under the quest: that corner's full, with the jump button right below it.) */}
           {hud.used ? <Text style={styles.used}>Last used: {hud.used}</Text> : null}
         </View>
@@ -106,21 +141,21 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
       </View>
       <View pointerEvents="box-none" style={styles.bottomCenter}>
         {hud.yard && (borrowed || !hud.way) ? (
-          <Text style={styles.hint} pointerEvents="none">
-            {borrowed ? `Trying out: ${borrowed} · ` : 'Training yard · '}special always ready · no spell cooldowns
-          </Text>
+          <Hint>{`${borrowed ? `Trying out: ${borrowed} · ` : 'Training yard · '}special always ready · no spell cooldowns`}</Hint>
         ) : hud.near ? (
-          <Pressable onPress={onTalk} style={styles.talk} accessibilityRole="button" accessibilityLabel={`Visit ${hud.near.name}`}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Icon name={stationIcon(hud.near)} size={26} />
-              <Text style={styles.talkText}>{hud.near.name}</Text>
+          <Enter key={hud.near.name}>
+          <Pressable onPress={onTalk} style={[styles.talk, GOLD]} accessibilityRole="button" accessibilityLabel={`Visit ${hud.near.name}`}>
+            <View style={[styles.talkIn, TALK]}>
+              <Icon name={stationIcon(hud.near)} size={40} />
+              <View style={{ flexShrink: 1 }}>
+                <Text style={styles.talkText} numberOfLines={1}>{hud.near.name}</Text>
+                <Text style={styles.talkSub}>{hud.near.id === 'bed' ? (hud.lying ? 'Tap to get up' : 'Tap to lie down') : hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'lodge' || hud.near.id === 'mine' || hud.near.id === 'study' ? 'Tap to go in' : hud.near.id === 'neighbor' ? (storyOf(hero).wrote ? 'Tap to slip the letter under it' : 'Tap to knock') : hud.near.id === 'desk' ? (letterFor(hero) && !storyOf(hero).wrote ? 'Tap to write to Perrin' : 'Tap to read your notebook') : hud.near.id === 'tower' ? (towerOpen(hero) ? 'Tap to go in' : 'By invitation only') : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
+              </View>
             </View>
-            <Text style={styles.small}>{hud.near.id === 'bed' ? (hud.lying ? 'Tap to get up' : 'Tap to lie down') : hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'lodge' || hud.near.id === 'mine' || hud.near.id === 'study' ? 'Tap to go in' : hud.near.id === 'neighbor' ? (storyOf(hero).wrote ? 'Tap to slip the letter under it' : 'Tap to knock') : hud.near.id === 'desk' ? (letterFor(hero) && !storyOf(hero).wrote ? 'Tap to write to Perrin' : 'Tap to read your notebook') : hud.near.id === 'tower' ? (towerOpen(hero) ? 'Tap to go in' : 'By invitation only') : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
           </Pressable>
+          </Enter>
         ) : hud.way ? null : (
-          <Text style={styles.hint} pointerEvents="none">
-            {lodge || tower ? 'The door’s behind you.' : school ? `Talk to ${MAGIC[school].teacher} to learn a spell. The door’s behind you.` : 'Learn a spell at one of the eight schools, then take a contract at the Guild Board.'}
-          </Text>
+          <Hint>{lodge || tower ? 'The door’s behind you.' : school ? `Talk to ${MAGIC[school].teacher} to learn a spell. The door’s behind you.` : 'Learn a spell at one of the eight schools, then take a contract at the Guild Board.'}</Hint>
         )}
       </View>
       {hud.drawn && <MyDraw lot={hud.drawn} />}
@@ -132,51 +167,39 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
 function Banner({ owner, progress, mine, theirs }: { owner: -1 | 0 | 1; progress: number; mine: string; theirs: string }) {
   const side = progress >= 0 ? mine : theirs;
   return (
-    <View style={[styles.pip, { borderColor: owner === 0 ? mine : owner === 1 ? theirs : '#ddd' }]}>
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${Math.abs(progress) * 100}%`, backgroundColor: side }} />
+    <View style={[styles.flag, { backgroundColor: owner === 0 ? mine : owner === 1 ? theirs : '#fff4d8' }]}>
+      <View style={styles.flagIn}>
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${Math.abs(progress) * 100}%`, backgroundColor: side }} />
+      </View>
     </View>
   );
 }
 
 /** The License exam: what Venn or Rook is saying (a tap moves it on), what you're to do and how much of it is done; and,
     against Rook, their health. */
-export function ExamHud({ hud, exam, onHurry, onSkip }: { hud: HudSnapshot; exam: ExamView; onHurry: () => void; onSkip: () => void }) {
+export function ExamHud({ hud, hero, exam, onHurry, onSkip }: { hud: HudSnapshot; hero: Hero; exam: ExamView; onHurry: () => void; onSkip: () => void }) {
   return (
     <Frame>
       <View pointerEvents="box-none" style={styles.top}>
-        <View pointerEvents="none" style={[styles.panel, { width: 172 }]}>
-          <Bar value={hud.hp} max={hud.maxHp} color={colors.hp} height={11} />
-          <Text style={styles.small}>Health {hud.hp}/{hud.maxHp}</Text>
-          <Bar value={hud.mana} max={hud.maxMana} color={colors.mana} />
-          <Text style={styles.small}>Mana {hud.mana}/{hud.maxMana}</Text>
-          {exam.fight !== 'none' || exam.teach.includes('special') ? (
-            <>
-              <Bar value={hud.surge} max={1} color={hud.surge >= 1 ? '#ffe27a' : '#b388ff'} />
-              <Text style={[styles.small, hud.surge >= 1 && { color: '#ffe27a', fontWeight: '800' }]}>{hud.surge >= 1 ? `${hud.special} ready!` : hud.special}</Text>
-            </>
-          ) : null}
+        <View pointerEvents="none" accessible accessibilityLabel={`Health ${hud.hp} of ${hud.maxHp}, mana ${hud.mana} of ${hud.maxMana}`}>
+          <Vitals hud={hud} hero={hero} special={exam.fight !== 'none' || exam.teach.includes('special')} />
         </View>
 
         <View pointerEvents="box-none" style={styles.exam}>
           {exam.foe !== null && (
             <View pointerEvents="none" style={styles.rival} accessibilityLabel={`Perrin Rook, ${Math.round(exam.foe * 100)}% health`}>
-              <Text style={styles.rivalName}>PERRIN ROOK</Text>
-              <Bar value={exam.foe} max={1} color="#a47cff" height={10} />
+              <Outlined style={styles.rivalName}>PERRIN ROOK</Outlined>
+              <Bar lag value={exam.foe} max={1} color="#a47cff" height={15} />
             </View>
           )}
           {exam.who ? (
-            <Pressable onPress={onHurry} style={[styles.say, { borderColor: exam.color }]} accessibilityRole="button" accessibilityLabel={`${exam.who}: ${exam.text} Tap to go on`}>
-              <Text style={[styles.sayWho, { color: exam.color }]}>{exam.who}</Text>
-              <Text style={styles.sayText}>{exam.text}</Text>
-            </Pressable>
+            <Say who={exam.who} color={exam.color} onPress={onHurry} label={`${exam.who}: ${exam.text} Tap to go on`}>
+              {exam.text}
+            </Say>
           ) : null}
-          {exam.hint ? (
-            <Text pointerEvents="none" style={styles.warn}>
-              {exam.hint}
-            </Text>
-          ) : null}
+          {exam.hint ? <Warn>{exam.hint}</Warn> : null}
           {exam.task && exam.foe === null ? (
-            <View pointerEvents="none" style={[styles.task, exam.done && styles.taskDone]}>
+            <Plate style={{ alignSelf: 'center' }} tint={exam.done ? '#2fb84c' : '#ffb02a'} inner={styles.task}>
               <Text style={styles.taskText}>
                 {exam.done ? '✓  ' : ''}
                 {exam.task}
@@ -188,15 +211,13 @@ export function ExamHud({ hud, exam, onHurry, onSkip }: { hud: HudSnapshot; exam
                   ))}
                 </View>
               ) : null}
-            </View>
+            </Plate>
           ) : null}
         </View>
 
         <View style={{ alignItems: 'flex-end', gap: 4 }} pointerEvents="box-none">
-          <Pressable onPress={onSkip} style={styles.skip} accessibilityRole="button" accessibilityLabel="Skip the exam">
-            <Text style={[styles.skipText, { fontSize: 14, fontWeight: '800' }]}>Skip</Text>
-          </Pressable>
-          <Text style={[styles.small, hudTheme.shadow]} pointerEvents="none">
+          <Button label="Skip" says="Skip the exam" onPress={onSkip} size={38} />
+          <Text style={styles.part} pointerEvents="none">
             Part {Math.max(1, exam.part)} of {exam.parts}
           </Text>
         </View>
@@ -242,9 +263,7 @@ export function Weighed({ scales }: { scales: NonNullable<HudSnapshot['scales']>
   const color = Math.abs(lean) < 0.05 ? '#ffffff' : lean > 0 ? '#ffd860' : '#ff7a6a';
   return (
     <View pointerEvents="none" style={styles.weighed} accessibilityLabel={`Scales of Truth: ${says.toLowerCase()}, ${left} seconds left`}>
-      <Text style={[styles.weighedSays, { color }]}>
-        {says} · {left}
-      </Text>
+      <Outlined style={[styles.weighedSays, { color }]}>{`${says} · ${left}`}</Outlined>
       <View style={styles.weighedRow}>
         <Text style={[styles.weighedEnd, { color: '#ff9a8c', textAlign: 'right' }]}>TAKEN</Text>
         <View style={styles.weighedBar}>
@@ -257,31 +276,32 @@ export function Weighed({ scales }: { scales: NonNullable<HudSnapshot['scales']>
   );
 }
 
+const Warn = ({ children }: { children: string }) => (
+  <View pointerEvents="none">
+    <Outlined style={styles.warn}>{children}</Outlined>
+  </View>
+);
+
 function RivalTalk({ rival, lot, onHurry }: { rival: NonNullable<HudSnapshot['rival']>; lot: HudSnapshot['lot']; onHurry: () => void }) {
   return (
     <View pointerEvents="box-none" style={styles.rivalTalk}>
       {rival.foe !== null && (
         <View pointerEvents="none" style={styles.rival} accessibilityLabel={`${rival.name}, ${Math.round(rival.foe * 100)}% health`}>
           <View style={styles.rivalRow}>
-            {rival.element && <Mark of={rival.element} size={18} />}
-            <Text style={styles.rivalName}>{rival.name.toUpperCase()}</Text>
+            {rival.element && <Mark of={rival.element} size={22} />}
+            <Outlined style={styles.rivalName}>{rival.name.toUpperCase()}</Outlined>
             {rival.element && <WeakTo of={rival.element} size={18} />}
           </View>
-          <Bar value={rival.foe} max={1} color={rival.name === SPEAKER.arbiter.name || rival.name === SPEAKER.king.name ? '#ffc94a' : rival.who === rival.name ? rival.color : '#a47cff'} height={9} />
+          <Bar lag value={rival.foe} max={1} color={rival.name === SPEAKER.arbiter.name || rival.name === SPEAKER.king.name ? '#ffc94a' : rival.who === rival.name ? rival.color : '#a47cff'} height={15} />
         </View>
       )}
       {rival.text ? (
-        <Pressable onPress={onHurry} style={[styles.say, { borderColor: rival.color, paddingVertical: 5 }]} accessibilityRole="button" accessibilityLabel={`${rival.who}: ${rival.text} Tap to go on`}>
-          {(rival.foe === null || rival.who !== rival.name) && <Text style={[styles.sayWho, { color: rival.color }]}>{rival.who}</Text>}
-          <Text style={[styles.sayText, { fontSize: 13, lineHeight: 17 }]}>{rival.text}</Text>
-        </Pressable>
+        <Say who={rival.foe === null || rival.who !== rival.name ? rival.who : null} color={rival.color} onPress={onHurry} label={`${rival.who}: ${rival.text} Tap to go on`}>
+          {rival.text}
+        </Say>
       ) : null}
       {lot && <BloodDrop lot={lot} />}
-      {rival.hint ? (
-        <Text pointerEvents="none" style={styles.warn}>
-          {rival.hint}
-        </Text>
-      ) : null}
+      {rival.hint ? <Warn>{rival.hint}</Warn> : null}
     </View>
   );
 }
@@ -290,43 +310,42 @@ function RivalTalk({ rival, lot, onHurry }: { rival: NonNullable<HudSnapshot['ri
 function ScrollCard({ id }: { id: SpellId }) {
   const s = SPELLS[id];
   return (
-    <View pointerEvents="none" style={[styles.say, styles.scroll, { borderColor: ELEMENT_COLOR[s.element] }]} accessibilityLabel={`Scroll found. You've learned ${s.name}`}>
-      <Icon name={SPELL_ICON(id)} size={34} />
-      <View>
-        <Text style={[styles.sayWho, { color: ELEMENT_COLOR[s.element] }]}>Scroll found! You’ve learned</Text>
-        <Text style={styles.scrollName}>{s.name}</Text>
+    <Enter style={{ alignSelf: 'center' }}>
+      <View pointerEvents="none" accessible accessibilityLabel={`Scroll found. You've learned ${s.name}`}>
+        <Plate inner={styles.scroll} tint={ELEMENT_COLOR[s.element]}>
+          <Icon name={SPELL_ICON(id)} size={36} />
+          <View>
+            <Text style={styles.scrollOver}>Scroll found! You’ve learned</Text>
+            <Text style={styles.scrollName}>{s.name}</Text>
+          </View>
+        </Plate>
       </View>
-    </View>
+    </Enter>
   );
 }
 
-export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }: { hud: HudSnapshot; contract: ContractDef; guided: boolean; onGuide: () => void; onRetreat: () => void; onHurry: () => void }) {
+/** The lives you've left. */
+const Lives = ({ of }: { of: number }) => (
+  <View style={styles.lives} accessible accessibilityLabel={`${of} ${of === 1 ? 'life' : 'lives'} left`}>
+    {Array.from({ length: Math.max(0, of) }, (_, i) => <Art key={i} of="heart" w={17} />)}
+  </View>
+);
+
+export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onHurry }: { hud: HudSnapshot; hero: Hero; contract: ContractDef; guided: boolean; onGuide: () => void; onRetreat: () => void; onHurry: () => void }) {
   const mine = NATIONS[contract.employer];
   const theirs = contract.enemy ? NATIONS[contract.enemy] : null;
   return (
     <Frame>
       <View pointerEvents="box-none" style={styles.top}>
-        <Plain style={[styles.panel, { width: 190 }, hud.sneaking && { opacity: 0 }]} onPress={togglePerf} accessibilityLabel="Health and mana">
-          <Bar value={hud.hp} max={hud.maxHp} color={colors.hp} height={11} />
-          <Text style={styles.small}>
-            Health {hud.hp}/{hud.maxHp}
-            {hud.shield > 0 ? ` · shield ${hud.shield}` : ''}
-          </Text>
-          <Bar value={hud.mana} max={hud.maxMana} color={colors.mana} />
-          <Text style={styles.small}>
-            Mana {hud.mana}/{hud.maxMana}
-          </Text>
-          {hud.special ? (
-            <>
-              <Bar value={hud.surge} max={1} color={hud.surge >= 1 ? '#ffe27a' : '#b388ff'} />
-              <Signed name="special" style={[styles.small, hud.surge >= 1 && { color: '#ffe27a', fontWeight: '800' }]}>{hud.surge >= 1 ? `${hud.special} ready!` : `${hud.special} ${Math.floor(hud.surge * 100)}%`}</Signed>
-            </>
-          ) : null}
-          {hud.resonance > 0 ? <Text style={[styles.small, { color: '#ffe27a', fontWeight: '800' }]}>✦ {RESONANCE_NAME[hud.resonance]} · power +{Math.round((RESONANCE_POWER[hud.resonance] - 1) * 100)}%</Text> : null}
-          {hud.slices > 0 ? <Signed name="sword" style={[styles.small, { color: '#ff7a86', fontWeight: '800' }]}>Souls in the blade · {hud.slices} {hud.slices === 1 ? 'slice' : 'slices'}</Signed> : null}
-          {hud.stored > 0 ? <Text style={[styles.small, { color: '#fff0b8', fontWeight: '800' }]}>In the mirror · {hud.stored} damage</Text> : null}
-          {hud.perf ? <Text style={styles.small}>{hud.perf}</Text> : null}
-          {hud.used ? <Text style={styles.small}>Last used: {hud.used}</Text> : null}
+        <Plain style={hud.sneaking && { opacity: 0 }} onPress={togglePerf} accessibilityLabel="Health and mana">
+          <Vitals hud={hud} hero={hero} special={!!hud.special} />
+          <View style={styles.notes}>
+            {hud.resonance > 0 ? <Note color="#ffe27a">✦ {RESONANCE_NAME[hud.resonance]} · power +{Math.round((RESONANCE_POWER[hud.resonance] - 1) * 100)}%</Note> : null}
+            {hud.slices > 0 ? <Note color="#ff9aa2" icon="sword">Souls in the blade · {hud.slices} {hud.slices === 1 ? 'slice' : 'slices'}</Note> : null}
+            {hud.stored > 0 ? <Note color="#fff0b8">In the mirror · {hud.stored} damage</Note> : null}
+            {hud.perf ? <Note>{hud.perf}</Note> : null}
+            {hud.used ? <Text style={styles.used} numberOfLines={1}>Last used: {hud.used}</Text> : null}
+          </View>
         </Plain>
 
         <View pointerEvents="box-none" style={styles.score}>
@@ -349,18 +368,18 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
               </View>
               <View style={styles.scoreRow}>
                 <View style={{ flex: 1 }}>
-                  <Bar value={hud.tickets[0]} max={hud.reserves} color={mine.color} height={6} />
+                  <Bar value={hud.tickets[0]} max={hud.reserves} color={mine.color} height={10} />
                 </View>
-                <View style={{ width: 8 }} />
-                <View style={{ flex: 1, transform: [{ scaleX: -1 }] }}>
-                  <Bar value={hud.tickets[1]} max={hud.reserves} color={theirs.color} height={6} />
+                <View style={{ flex: 1 }}>
+                  <Bar flip value={hud.tickets[1]} max={hud.reserves} color={theirs.color} height={10} />
                 </View>
               </View>
             </>
           ) : (
-            <Text style={styles.count}>
-              {hud.sneaking ? hud.siege?.label : hud.siege?.label ? `${hud.siege.label} · ${'♥\uFE0E'.repeat(Math.max(0, hud.lives))}` : `Wave ${hud.wave}/${hud.waves} · ${hud.foesLeft} left · ${'♥\uFE0E'.repeat(Math.max(0, hud.lives))}`}
-            </Text>
+            <Plate style={{ alignSelf: 'center' }} inner={styles.wave}>
+              <Text style={styles.waveText}>{hud.sneaking || hud.siege?.label ? hud.siege?.label : `Wave ${hud.wave}/${hud.waves} · ${hud.foesLeft} left`}</Text>
+              {!hud.sneaking && <Lives of={hud.lives} />}
+            </Plate>
           )}
           {hud.scroll && <ScrollCard id={hud.scroll} />}
           {hud.rival ? <RivalTalk rival={hud.rival} lot={hud.lot} onHurry={onHurry} /> : hud.feed.map((line, i) => (
@@ -371,13 +390,13 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
           {hud.lock && !(hud.rival && hud.rival.foe !== null && hud.lock.name === hud.rival.name) && (
             <View style={styles.lock}>
               <View style={styles.lockRow}>
-                {hud.lock.element ? <Mark of={hud.lock.element} /> : <Text style={styles.lockName}>◆</Text>}
+                {hud.lock.element ? <Mark of={hud.lock.element} size={18} /> : <Icon name="target" size={18} />}
                 <Text style={[styles.lockName, { flexShrink: 1 }]} numberOfLines={1}>
                   {hud.lock.name}
                 </Text>
                 {hud.lock.element && <WeakTo of={hud.lock.element} />}
               </View>
-              <Bar value={hud.lock.hp} max={hud.lock.maxHp} color={colors.hp} height={6} />
+              <Bar of="hp" lag value={hud.lock.hp} max={hud.lock.maxHp} height={10} />
             </View>
           )}
           {!hud.lock && hud.facing && hud.rival?.foe == null && (
@@ -397,9 +416,13 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
             <CornerButton label="Retreat" onPress={onRetreat} icon="retreat" />
           </View>
           {!hud.sneaking && (
-            <Signed name="fallen" style={[styles.small, hudTheme.shadow]}>
-              {hud.kills} · <Text style={{ color: colors.gold }}>{hud.loot}g</Text>
-            </Signed>
+            <Pill style={{ gap: 9 }}>
+              <View style={styles.tally}>
+                <Icon name="fallen" size={17} />
+                <Text style={styles.tallyText}>{hud.kills}</Text>
+              </View>
+              <Amount of="coin" size={16} text={{ fontSize: 14 }}>{hud.loot}</Amount>
+            </Pill>
           )}
           {!hud.sneaking && <View pointerEvents="none" style={styles.dealt} accessibilityLabel={`Damage done: ${hud.dealt}`}>
             <Text style={styles.dealtLabel}>DAMAGE</Text>
@@ -411,8 +434,8 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
       {hud.clash === null && <WaySays text={hud.way} />}
       {hud.down > 0 && !hud.over && (
         <View pointerEvents="none" style={styles.down}>
-          <Text style={styles.downTitle}>The portal has you!</Text>
-          <Text style={styles.small}>{hud.tickets || hud.lives > 0 ? `Back through it in ${Math.ceil(hud.down)}…` : 'Out of lives: it’s taking you home.'}</Text>
+          <Outlined style={styles.downTitle}>The portal has you!</Outlined>
+          <Text style={styles.placeSub}>{hud.tickets || hud.lives > 0 ? `Back through it in ${Math.ceil(hud.down)}…` : 'Out of lives: it’s taking you home.'}</Text>
         </View>
       )}
     </Frame>
@@ -421,72 +444,87 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
-  panel: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, width: 236, gap: 3 },
-  name: { color: colors.text, fontWeight: '800', fontSize: 13 },
-  small: { color: colors.muted, fontSize: 11 },
-  used: { color: '#fff8ea', fontSize: 11, fontWeight: '700', marginTop: 2, textShadowColor: '#000', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
+  you: { flexDirection: 'row', alignItems: 'center', width: 248 },
+  youFace: { zIndex: 1, marginRight: -17 },
+  youIn: { width: 200, paddingLeft: 21, paddingRight: 7, paddingVertical: 4, gap: 2 },
+  youTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  level: { position: 'absolute', left: -3, bottom: 0, width: 25, height: 26.5, alignItems: 'center', justifyContent: 'center' },
+  levelText: { ...shade, fontFamily: fonts.title, fontSize: 11.5, lineHeight: 15, color: '#ffffff', marginBottom: 2, textShadowRadius: 1 },
+  vitals: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  bars: { width: 146, gap: 1 },
+  notes: { alignItems: 'flex-start', gap: 2, marginTop: 2 },
+  note: { paddingHorizontal: 8, paddingVertical: 0.5 },
+  noteText: { ...type.small, fontFamily: fonts.heavy, fontSize: 11, lineHeight: 15 },
+  name: { ...type.name, flex: 1, fontSize: 15, lineHeight: 18, color: colors.text },
+  rank: { ...type.small, fontFamily: fonts.heavy, color: colors.trim, fontSize: 11, lineHeight: 13 },
+  used: { ...type.small, ...shade, fontFamily: fonts.heavy, color: '#fff8ea', fontSize: 11 },
   // (No box behind it: the figures stand on their own, shadowed, as the move banner's total does.)
-  dealt: { alignItems: 'flex-end', paddingHorizontal: 8, paddingVertical: 3 },
-  dealtLabel: { color: '#fff8ea', fontSize: 8, fontWeight: '900', letterSpacing: 1.5, textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
-  dealtValue: { color: '#ffe9a0', fontSize: 17, fontWeight: '900', fontStyle: 'italic', fontVariant: ['tabular-nums'], textShadowColor: '#000', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 }, paddingHorizontal: 6, marginHorizontal: -6, paddingVertical: 3, marginVertical: -3 },
-  bar: { backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' },
-  fill: { height: '100%' },
-  place: { alignItems: 'center' },
-  placeName: { color: colors.trim, fontWeight: '900', fontSize: 18, letterSpacing: 4, ...hudTheme.shadow },
-  corner: { width: CORNER, height: CORNER, alignItems: 'center', justifyContent: 'center' },
-  skip: { backgroundColor: hudTheme.panel, borderColor: hudTheme.rim, borderWidth: 1, borderRadius: radius.md, width: 64, height: 44, alignItems: 'center', justifyContent: 'center' },
-  skipText: { color: colors.text },
-  struck: { position: 'absolute', width: 46, height: 5, borderRadius: 3, borderWidth: 1, borderColor: '#140c06', backgroundColor: '#ff4a4a', transform: [{ rotate: '-45deg' }] },
+  dealt: { alignItems: 'flex-end', paddingHorizontal: 4 },
+  dealtLabel: { ...shade, color: '#fff8ea', fontFamily: fonts.heavy, fontSize: 9, lineHeight: 11, letterSpacing: 1.4 },
+  dealtValue: { ...shade, color: '#ffe07a', fontFamily: fonts.slant, fontSize: 20, lineHeight: 24, paddingHorizontal: 6, marginHorizontal: -6 },
+  place: { alignItems: 'center', flexShrink: 1 },
+  placeName: { color: colors.trim, fontSize: 21, lineHeight: 25, letterSpacing: 2.5 },
+  placeSub: { ...type.small, ...shade, fontFamily: fonts.heavy, fontSize: 12, color: colors.text, marginTop: -2 },
+  corner: { width: CORNER, height: CORNER, alignItems: 'center', justifyContent: 'center', borderRadius: CORNER / 2 },
+  part: { ...type.small, ...shade, fontFamily: fonts.heavy, color: colors.text },
+  struck: { position: 'absolute', width: 46, height: 6, borderRadius: 3, borderWidth: 1.5, borderColor: INK, backgroundColor: '#ff4a4a', transform: [{ rotate: '-45deg' }] },
   corners: { flexDirection: 'row', gap: spacing.sm },
-  bottomCenter: { position: 'absolute', left: 0, right: 0, bottom: 18, alignItems: 'center' },
-  talk: { backgroundColor: 'rgba(138,106,31,0.92)', borderColor: colors.trim, borderWidth: 2, borderRadius: radius.lg, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, alignItems: 'center' },
-  talkText: { color: colors.text, fontWeight: '800', fontSize: 15 },
-  hint: { color: colors.text, fontSize: 13, ...hudTheme.shadow },
+  bottomCenter: { position: 'absolute', left: 0, right: 0, bottom: 14, alignItems: 'center' },
+  talk: { borderRadius: 17, borderWidth: 2, borderColor: INK, padding: 2.5 },
+  talkIn: { flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 12.5, borderWidth: 1.5, borderColor: INK, paddingLeft: 7, paddingRight: 18, paddingVertical: 4 },
+  talkText: { ...type.name, ...shade, fontSize: 17, lineHeight: 21, color: '#ffffff', textShadowRadius: 1 },
+  talkSub: { ...type.small, fontFamily: fonts.heavy, color: '#ffe9a8', fontSize: 12 },
+  hint: { paddingHorizontal: 14, paddingVertical: 4 },
+  hintText: { ...type.body, color: colors.text },
   score: { flex: 1, maxWidth: 420, alignItems: 'center', gap: 3 },
   scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch' },
-  side: { flex: 1, fontWeight: '800', fontSize: 11, ...hudTheme.shadow },
-  count: { color: colors.text, fontWeight: '900', fontSize: 15, ...hudTheme.shadow },
+  side: { ...shade, flex: 1, fontFamily: fonts.title, fontSize: 13, lineHeight: 17 },
+  count: { ...shade, color: colors.text, fontFamily: fonts.title, fontSize: 20, lineHeight: 24, fontVariant: ['tabular-nums'] },
+  wave: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 2 },
+  waveText: { fontFamily: fonts.title, color: colors.text, fontSize: 15, lineHeight: 20 },
+  lives: { flexDirection: 'row', gap: 1 },
+  tally: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  tallyText: { fontFamily: fonts.title, color: colors.text, fontSize: 14, lineHeight: 17 },
   pips: { flexDirection: 'row', gap: 4 },
-  pip: { width: 16, height: 20, borderRadius: 4, borderWidth: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
-  scroll: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
-  scrollName: { color: '#fff', fontSize: 17, fontWeight: '900' },
-  feed: { color: colors.text, fontSize: 12, ...hudTheme.shadow },
+  // (A banner on its pole, seen from here: whose it is round the edge, and how far it's turned filling it.)
+  flag: { width: 19, height: 23, borderWidth: 1.5, borderColor: INK, borderRadius: 4, borderBottomLeftRadius: 9.5, borderBottomRightRadius: 9.5, padding: 2 },
+  flagIn: { flex: 1, borderRadius: 2, borderBottomLeftRadius: 6, borderBottomRightRadius: 6, backgroundColor: 'rgba(40,26,60,0.6)', overflow: 'hidden' },
+  scroll: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 16 },
+  scrollOver: { ...type.small, fontFamily: fonts.heavy, color: '#fff0c8' },
+  scrollName: { ...type.title, ...shade, fontSize: 18, lineHeight: 22, color: '#ffffff', textShadowRadius: 1 },
+  feed: { ...type.small, ...shade, fontFamily: fonts.heavy, color: colors.text, fontSize: 12.5, lineHeight: 16 },
   rivalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   lockRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
-  facing: { width: undefined, borderColor: 'rgba(255,255,255,0.18)', paddingVertical: 2 },
-  lock: { minWidth: 160, maxWidth: 260, gap: 2, marginTop: 2, backgroundColor: hudTheme.panel, borderColor: 'rgba(255,106,74,0.7)', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 4 },
-  lockName: { color: '#ff8a6a', fontWeight: '800', fontSize: 12, textAlign: 'center' },
+  facing: { minWidth: undefined, borderColor: 'rgba(255,207,74,0.55)', paddingVertical: 1 },
+  lock: { minWidth: 170, maxWidth: 270, gap: 2, marginTop: 2, backgroundColor: 'rgba(24,14,58,0.82)', borderColor: '#ff7a5a', borderWidth: 2, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 3 },
+  lockName: { color: '#ffb09a', fontFamily: fonts.title, fontSize: 13.5, lineHeight: 17, textAlign: 'center' },
   exam: { flex: 1, maxWidth: 430, alignItems: 'center', gap: 6 },
-  say: { backgroundColor: hudTheme.panel, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 7, alignSelf: 'stretch' },
-  sayWho: { fontSize: 11, fontWeight: '900', letterSpacing: 0.6 },
-  sayText: { color: colors.text, fontSize: 14, fontWeight: '600', lineHeight: 19 },
-  task: { backgroundColor: 'rgba(138,106,31,0.9)', borderColor: colors.trim, borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: 5, alignItems: 'center', gap: 4 },
-  taskDone: { backgroundColor: 'rgba(38,122,66,0.92)', borderColor: colors.good },
-  taskText: { color: colors.text, fontSize: 13, fontWeight: '800', textAlign: 'center' },
-  dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: '#ffe9a8' },
+  task: { paddingHorizontal: 14, paddingVertical: 4, alignItems: 'center', gap: 4 },
+  taskText: { ...shade, color: '#ffffff', fontFamily: fonts.title, fontSize: 14.5, lineHeight: 18, textAlign: 'center', textShadowRadius: 1 },
+  dot: { width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: INK, backgroundColor: 'rgba(40,20,10,0.5)' },
   dotOn: { backgroundColor: '#ffe27a' },
-  warn: { color: '#ffb27a', fontSize: 14, fontWeight: '900', textAlign: 'center', ...hudTheme.shadow },
-  rival: { alignSelf: 'stretch', gap: 3 },
-  rivalTalk: { alignSelf: 'stretch', alignItems: 'center', gap: 4, marginTop: 2 },
-  way: { position: 'absolute', left: 0, right: 0, bottom: 6, alignItems: 'center' },
-  wayText: { color: '#ffe81a', fontSize: 14, fontWeight: '900', textShadowColor: '#2a2200', textShadowRadius: 3, textShadowOffset: { width: 1, height: 1 } },
+  warn: { color: '#ffb27a', fontSize: 16, lineHeight: 20 },
+  rival: { alignSelf: 'stretch', gap: 1 },
+  rivalTalk: { alignSelf: 'stretch', alignItems: 'center', gap: 4 },
+  way: { position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' },
+  wayText: { color: '#ffe81a', fontSize: 15, lineHeight: 19 },
   drawn: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center' },
-  weighed: { position: 'absolute', left: 0, right: 0, top: 74, alignItems: 'center', gap: 3 },
-  weighedSays: { fontSize: 13, fontWeight: '900', letterSpacing: 1.5, ...hudTheme.shadow },
+  weighed: { position: 'absolute', left: 0, right: 0, top: 74, alignItems: 'center', gap: 2 },
+  weighedSays: { fontSize: 16, lineHeight: 20, letterSpacing: 1 },
   weighedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  weighedEnd: { width: 44, fontSize: 10, fontWeight: '900', letterSpacing: 1, ...hudTheme.shadow },
-  weighedBar: { width: 150, height: 11, borderRadius: 6, borderWidth: 2, borderColor: '#ffe9b0', backgroundColor: 'rgba(20,14,34,0.75)', overflow: 'hidden' },
+  weighedEnd: { ...shade, width: 50, fontFamily: fonts.title, fontSize: 12, lineHeight: 15 },
+  weighedBar: { width: 160, height: 15, borderRadius: 8, borderWidth: 2, borderColor: INK, backgroundColor: '#43305c', overflow: 'hidden' },
   weighedFill: { position: 'absolute', top: 0, bottom: 0 },
-  weighedMid: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 2, marginLeft: -1, backgroundColor: '#ffffff' },
+  weighedMid: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 3, marginLeft: -1.5, backgroundColor: '#ffffff' },
   lot: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 50, marginTop: 4 },
   // (A square with one sharp corner, stood on its end.)
-  drop: { width: 38, height: 38, borderRadius: 19, borderTopLeftRadius: 2, borderWidth: 2, borderColor: '#ffffff', backgroundColor: '#fff4f4', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '45deg' }] },
+  drop: { width: 38, height: 38, borderRadius: 19, borderTopLeftRadius: 2, borderWidth: 2.5, borderColor: '#ffffff', backgroundColor: '#fff4f4', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '45deg' }] },
   dropFill: { position: 'absolute', left: -12, right: -12, bottom: -12, backgroundColor: '#e02440', transform: [{ rotate: '-45deg' }] },
-  dropType: { transform: [{ rotate: '-45deg' }], color: '#3a0410', fontSize: 14, fontWeight: '900' },
-  lotName: { color: '#ffb3bd', fontSize: 15, fontWeight: '900', ...hudTheme.shadow },
-  lotOdds: { color: '#ffffff', fontSize: 11, fontWeight: '700', ...hudTheme.shadow },
-  rivalName: { color: '#d9c8ff', fontSize: 12, fontWeight: '900', letterSpacing: 3, textAlign: 'center', ...hudTheme.shadow },
+  dropType: { transform: [{ rotate: '-45deg' }], color: '#3a0410', fontFamily: fonts.title, fontSize: 14, lineHeight: 18 },
+  lotName: { ...shade, color: '#ffc4cc', fontFamily: fonts.title, fontSize: 17, lineHeight: 21 },
+  lotOdds: { ...type.small, ...shade, fontFamily: fonts.heavy, color: '#ffffff' },
+  rivalName: { color: '#ffe3a0', fontSize: 16, lineHeight: 20, letterSpacing: 1.6 },
   // Low on the screen, out of the way of the beam and the portal above.
   down: { position: 'absolute', bottom: 22, left: 0, right: 0, alignItems: 'center' },
-  downTitle: { color: '#e6d6ff', fontSize: 22, fontWeight: '900', ...hudTheme.shadow },
+  downTitle: { color: '#eadcff', fontSize: 24, lineHeight: 29 },
 });

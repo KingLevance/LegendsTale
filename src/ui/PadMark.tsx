@@ -1,6 +1,7 @@
 /* A button of a controller, drawn small: the shapes and letters printed on it (a PlayStation pad's, or an Xbox one's). */
 import React from 'react';
 import { type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { fonts } from './theme';
 
 const PS: Record<string, { t: string; color?: string }> = {
   cross: { t: '✕', color: '#9ec3ff' },
@@ -41,8 +42,8 @@ export function PadMark({ of, kind, style }: { of: string; kind: 'ps' | 'other';
 }
 
 const styles = StyleSheet.create({
-  mark: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: '#14112c', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.7)' },
-  text: { color: '#ffffff', fontSize: 11, lineHeight: 18, fontWeight: '900' },
+  mark: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: '#221d3a', borderWidth: 1.5, borderColor: '#efe9ff' },
+  text: { color: '#ffffff', fontFamily: fonts.heavy, fontSize: 11.5, lineHeight: 18 },
   long: { paddingHorizontal: 5 },
   arrow: { width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderBottomWidth: 9, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: '#ffffff' },
 });

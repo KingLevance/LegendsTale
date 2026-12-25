@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useSyncEx
 import { Pressable, type PressableProps, ScrollView, type ScrollViewProps, StyleSheet, View } from 'react-native';
 import { glassTouched } from '../pad/usePad';
 import { addRoll, addSpot, addTurn, pickedSpot, type Rect, type Roll, type Spot, type Turn, watchFocus } from '../pad/focus';
+import { INK } from './theme';
 
 const Layer = createContext(0);
 /** What's in here lies over everything outside it: a window (or, `flat`, just part of what's outside). `on` false: it's
@@ -109,7 +110,9 @@ export function Shown({ on = true, children }: { on?: boolean; children: React.R
 let ids = 0;
 const BACK = new Set(['Close', 'Done', 'Back', 'Let me think', 'Keep going', 'Not yet']);
 
-export function Press({ first = false, back, children, onPress, disabled, ...rest }: PressableProps & { first?: boolean; back?: boolean }) {
+/** `ring`: how round the ring that shows it's picked is, if its own corners don't say; or false, for the whole screen as a
+ *  button (which has the controller's mark on it somewhere instead). */
+export function Press({ first = false, back, ring, children, onPress, disabled, ...rest }: PressableProps & { first?: boolean; back?: boolean; ring?: number | false }) {
   const layer = useContext(Layer);
   const roll = useContext(Rolls);
   const id = useMemo(() => ++ids, []);
@@ -133,15 +136,18 @@ export function Press({ first = false, back, children, onPress, disabled, ...res
     };
     return addSpot(spot);
   }, [can, id, layer, first, isBack, roll]);
-  const on = useSyncExternalStore(watchFocus, () => pickedSpot() === id, () => false);
+  const on = useSyncExternalStore(watchFocus, () => ring !== false && pickedSpot() === id, () => false);
   const flat = on && typeof rest.style !== 'function' ? StyleSheet.flatten(rest.style) : null;
+  const round = Number(ring || (flat?.borderRadius ?? 10));
   return (
     <Pressable ref={ref} onPress={onPress} disabled={disabled} onPressIn={glassTouched} {...rest}>
       {on
         ? (s) => (
             <>
               {typeof children === 'function' ? children(s) : children}
-              <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.on, { borderRadius: Math.max(0, Number(flat?.borderRadius ?? 10) - 1) }]} />
+              <View pointerEvents="none" style={[styles.ring, { borderRadius: round + 4 }]}>
+                <View style={[styles.on, { borderRadius: round + 2 }]} />
+              </View>
             </>
           )
         : children}
@@ -150,5 +156,7 @@ export function Press({ first = false, back, children, onPress, disabled, ...res
 }
 
 const styles = StyleSheet.create({
-  on: { borderWidth: 3, borderColor: '#ffe27a', backgroundColor: 'rgba(255,226,122,0.16)' },
+  // (Ice blue in a dark line, since nothing else is: it's as plain on parchment as on the world, and on gold.)
+  ring: { position: 'absolute', left: -4, right: -4, top: -4, bottom: -4, borderWidth: 2, borderColor: INK },
+  on: { flex: 1, borderWidth: 3, borderColor: '#6ff0ff', backgroundColor: 'rgba(111,240,255,0.16)' },
 });

@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { playSfx } from '../audio/sound';
 import { tick } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
+import { Outlined } from '../ui/kit';
+import { fonts, GOLD, grad, INK, shade } from '../ui/theme';
 import { usePadKind } from '../pad/usePad';
 
 export function PushBack({ k, them, icon, onPush }: { k: number; them: string; icon: string; onPush: () => void }) {
@@ -40,20 +42,22 @@ export function PushBack({ k, them, icon, onPush }: { k: number; them: string; i
       accessibilityLabel={`Tap fast to push back. ${Math.round(k * 100)}%`}
       onAccessibilityTap={push}>
       <View pointerEvents="none" style={styles.low}>
-        <Text style={styles.title}>{pad ? `PRESS ${pad === 'ps' ? '✕' : 'A'}, FAST!` : 'TAP ANYWHERE, FAST!'}</Text>
+        <Outlined style={styles.title}>{pad ? `PRESS ${pad === 'ps' ? '✕' : 'A'}, FAST!` : 'TAP ANYWHERE, FAST!'}</Outlined>
         <View style={styles.row}>
           <Text style={[styles.end, { color: '#ffe27a', textAlign: 'right' }]}>YOU</Text>
-          <View style={[styles.bar, losing && { borderColor: '#ff7a6a' }]}>
-            <View style={{ width: `${k * 100}%`, backgroundColor: '#ffd447' }} />
-            <View style={styles.meet} />
-            <View style={{ flex: 1, backgroundColor: '#8d5cff' }} />
+          <View style={[styles.rim, GOLD, losing && { backgroundColor: '#ff5a4a', ...grad('#ff5a4a', '#ff9a8a', '#d8203a') }]}>
+            <View style={styles.bar}>
+              <View style={[{ width: `${k * 100}%` }, YOURS]} />
+              <View style={styles.meet} />
+              <View style={[{ flex: 1 }, THEIRS]} />
+            </View>
           </View>
           <Text style={[styles.end, { color: '#d9c8ff' }]}>{them}</Text>
         </View>
       </View>
       <View pointerEvents="none" style={[styles.spot, { right: right + 20, bottom: bottom + 16 }]}>
           <Animated.View style={[styles.ripple, { opacity: beat.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }), transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) }] }]} />
-          <Animated.View style={[styles.button, { transform: [{ scale: Animated.add(beat.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.07, 1] }), hit.interpolate({ inputRange: [0, 1], outputRange: [0, -0.16] })) }] }]}>
+          <Animated.View style={[styles.button, BLUE, { transform: [{ scale: Animated.add(beat.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.07, 1] }), hit.interpolate({ inputRange: [0, 1], outputRange: [0, -0.16] })) }] }]}>
             <Icon name={icon} size={72} />
             <Text style={styles.tap}>{pad ? (pad === 'ps' ? '✕' : 'A') : 'TAP!'}</Text>
           </Animated.View>
@@ -63,17 +67,20 @@ export function PushBack({ k, them, icon, onPush }: { k: number; them: string; i
 }
 
 const R = 64;
-const shadow = { textShadowColor: '#000', textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } } as const;
+const YOURS = grad('#ffc93c', '#fff0a0', '#ffc93c 48%', '#ee9a10');
+const THEIRS = grad('#8d5cff', '#c9a8ff', '#8d5cff 48%', '#6426c8');
+const BLUE = grad('#2f6fe0', '#6fb4ff', '#2f6fe0 55%', '#1c48b0');
 const styles = StyleSheet.create({
   all: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', alignItems: 'center' },
   low: { alignItems: 'center', paddingBottom: 20, gap: 6 },
-  title: { color: '#ffffff', fontSize: 26, fontWeight: '900', fontStyle: 'italic', letterSpacing: 1, paddingHorizontal: 8, ...shadow },
+  title: { color: '#ffffff', fontFamily: fonts.slant, fontSize: 28, lineHeight: 34, letterSpacing: 1, paddingHorizontal: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  end: { width: 90, fontSize: 14, fontWeight: '900', letterSpacing: 1.5, ...shadow },
-  bar: { flexDirection: 'row', width: 320, height: 20, borderRadius: 10, overflow: 'hidden', borderWidth: 2, borderColor: '#fff6e0' },
+  end: { width: 90, fontFamily: fonts.title, fontSize: 16, lineHeight: 20, letterSpacing: 1.2, ...shade },
+  rim: { borderRadius: 15, borderWidth: 2, borderColor: INK, padding: 2.5 },
+  bar: { flexDirection: 'row', width: 312, height: 20, borderRadius: 10.5, overflow: 'hidden', borderWidth: 2, borderColor: INK, backgroundColor: INK },
   meet: { width: 4, backgroundColor: '#ffffff' },
   spot: { width: R * 2, height: R * 2, position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   ripple: { position: 'absolute', width: R * 2, height: R * 2, borderRadius: R, borderWidth: 5, borderColor: '#ffe27a' },
-  button: { width: R * 2, height: R * 2, borderRadius: R, alignItems: 'center', justifyContent: 'center', backgroundColor: '#2f6fe0', borderWidth: 5, borderColor: '#ffe27a' },
-  tap: { color: '#ffffff', fontSize: 20, fontWeight: '900', letterSpacing: 1, marginTop: -4, ...shadow },
+  button: { width: R * 2, height: R * 2, borderRadius: R, alignItems: 'center', justifyContent: 'center', borderWidth: 5, borderColor: '#ffc93c' },
+  tap: { color: '#ffffff', fontFamily: fonts.title, fontSize: 22, lineHeight: 26, letterSpacing: 1, marginTop: -4, ...shade },
 });

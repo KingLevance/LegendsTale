@@ -5,8 +5,8 @@ import { SPELLS } from '../engine/content';
 import { type Drawn, MAP_WIDE, OWN, PALACE, PELL_GOLD, pellSays, pellScroll, PLACES, type Telling } from '../engine/feather';
 import { MAGIC } from '../engine/schools';
 import type { Hero } from '../engine/types';
-import { Press as Pressable } from '../ui/Press';
-import { colors, radius, spacing } from '../ui/theme';
+import { Enter, Sheet, Speech } from '../ui/kit';
+import { fonts } from '../ui/theme';
 
 const TALL = 172;
 const WIDE = Math.round(TALL * MAP_WIDE);
@@ -41,7 +41,8 @@ function Line({ from, color, thick = 2.5 }: { from: { x: number; y: number }; co
 function Chart({ page, hung }: { page: Drawn; hung: string[] }) {
   const lines = hung.slice(0, page.lines ?? 0);
   return (
-    <View style={styles.map}>
+    <Enter>
+    <Sheet inner={styles.map}>
       {LANDS.map((l) => (
         <Text key={l.name} style={[styles.land, { color: l.color, left: l.x * WIDE - 60, top: l.y * TALL - 7 }]}>
           {l.name}
@@ -63,8 +64,9 @@ function Chart({ page, hung }: { page: Drawn; hung: string[] }) {
         </React.Fragment>
       ))}
       {page.cross && <View style={[styles.ring, at(PALACE, 11)]} />}
-      {page.own && <Text style={[styles.place, { left: PALACE.x * WIDE - 104, top: PALACE.y * TALL - 7, color: '#8c1f12', fontWeight: '900', textAlign: 'right', width: 88 }]}>The palace</Text>}
-    </View>
+      {page.own && <Text style={[styles.place, { left: PALACE.x * WIDE - 104, top: PALACE.y * TALL - 7, color: '#8c1f12', textAlign: 'right', width: 88 }]}>The palace</Text>}
+    </Sheet>
+    </Enter>
   );
 }
 
@@ -77,29 +79,22 @@ export function PellPanel({ hero, telling, onDone }: { hero: Hero; telling: Tell
   const last = i === pages.length - 1;
   const scroll = telling === 'cross' && last ? pellScroll(hero) : null;
   return (
-    <Pressable onPress={() => (last ? onDone() : setI(i + 1))} style={styles.scrim} accessibilityRole="button" accessibilityLabel={`${MAGIC.arcane.teacher}: ${page.text} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
-      {page.lines !== undefined && <Chart page={page} hung={hung} />}
-      <View style={styles.talk}>
-        <Text style={styles.who}>{MAGIC.arcane.teacher}</Text>
-        <Text style={styles.text}>{page.text}</Text>
-        {telling === 'cross' && last && <Text style={styles.gift}>{scroll ? `A scroll: you’ve learned ${SPELLS[scroll].name}.` : `${PELL_GOLD} gold.`}</Text>}
-        {telling === 'ask' && last && <Text style={styles.gift}>You’ve got Pell’s feather. It’ll be marked, on contracts you share with Perrin.</Text>}
-        <Text style={styles.more}>Tap to go on</Text>
-      </View>
-    </Pressable>
+    <Speech
+      small
+      who={MAGIC.arcane.teacher}
+      color="#b79cff"
+      text={page.text}
+      note={telling === 'cross' && last ? (scroll ? `A scroll: you’ve learned ${SPELLS[scroll].name}.` : `${PELL_GOLD} gold.`) : telling === 'ask' && last ? 'You’ve got Pell’s feather. It’ll be marked, on contracts you share with Perrin.' : null}
+      over={page.lines !== undefined && <Chart page={page} hung={hung} />}
+      onPress={() => (last ? onDone() : setI(i + 1))}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  scrim: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', alignItems: 'center', gap: 8, paddingBottom: 18, backgroundColor: 'rgba(8,6,24,0.28)' },
-  map: { width: WIDE, height: TALL, backgroundColor: '#efe3c4', borderColor: '#a8842f', borderWidth: 2, borderRadius: radius.md, overflow: 'hidden' },
-  land: { position: 'absolute', width: 120, textAlign: 'center', fontSize: 9, fontWeight: '900', letterSpacing: 1.4, opacity: 0.75 },
-  place: { position: 'absolute', width: 100, textAlign: 'center', fontSize: 9.5, fontWeight: '800', color: '#5b2a1a' },
+  map: { width: WIDE, height: TALL, paddingHorizontal: 0, paddingVertical: 0 },
+  land: { position: 'absolute', width: 120, textAlign: 'center', fontFamily: fonts.title, fontSize: 10.5, letterSpacing: 1.2, opacity: 0.8 },
+  place: { position: 'absolute', width: 100, textAlign: 'center', fontFamily: fonts.heavy, fontSize: 10, color: '#5b2a1a' },
   dot: { position: 'absolute', width: 8, height: 8, borderRadius: 4 },
   ring: { position: 'absolute', width: 22, height: 22, borderRadius: 11, borderWidth: 3, borderColor: '#8c1f12' },
-  talk: { width: '100%', maxWidth: 520, backgroundColor: colors.surface, borderColor: '#b79cff', borderWidth: 2, borderRadius: radius.lg, paddingHorizontal: spacing.xl, paddingVertical: 10, gap: 3 },
-  who: { color: '#b79cff', fontSize: 14, fontWeight: '900' },
-  text: { color: colors.text, fontSize: 15, lineHeight: 20, fontWeight: '600' },
-  gift: { color: colors.trim, fontSize: 13, fontWeight: '800' },
-  more: { color: colors.muted, fontSize: 11, textAlign: 'right' },
 });
