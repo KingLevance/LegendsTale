@@ -5,6 +5,10 @@ import { nextFrame, once, place } from './bones';
 import { GLOW_LAYER, GLOWING, PostFx, isLight, lying, setGround, soften, standsUp } from './post';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { stepsLit } from './stairfall';
+import { drawnAt, StoneRings, UNDER } from './stonerings';
+import { litSteps } from './stairarms';
+import { pointed, WEARER } from './shadeway';
 import { STAFF_SPILL } from './staffs';
 import { swatting } from './swat';
 import { kneeling } from './stance';
@@ -901,7 +905,9 @@ export class WorldScene {
   private rubble: Rubble | null = null;
   /** The battlefield's ground as drawn (craters are dug into it: see `redig`), its colours as first painted, how
       burnt each corner of it is, and the grass and stones strewn over it. */
-  private land: { geo: THREE.BufferGeometry; base: Float32Array; burn: Float32Array; burnt: THREE.Color; earth: string } | null = null;
+  private land: { geo: THREE.BufferGeometry; base: Float32Array; burn: Float32Array; burnt: THREE.Color; earth: string; under?: Float32Array } | null = null;
+  /** The steps Mind the Step leaves in it (see stonerings.ts); `land.under`: how far under them the bare ground's drawn. */
+  private rings = new StoneRings();
   private dressing: THREE.Group | null = null;
   /** What stands on the field, its grass, its horizon, and what lives there (see scenery.ts, terrain.ts, life.ts). */
   private scenery: Scenery | null = null;
@@ -1024,7 +1030,7 @@ export class WorldScene {
     this.bars.fill[0].renderOrder = this.bars.fill[1].renderOrder = 1;
     this.scene.add(this.bars.back, ...this.bars.fill);
 
-    this.scene.add(this.buildGround(sim));
+    this.scene.add(this.buildGround(sim), this.rings.group);
     if (pal.mist) {
       this.mist = new Mist(pal.mist.color);
       this.mist.setDensity((this.misty = pal.banks ?? MIST));
@@ -1167,6 +1173,7 @@ export class WorldScene {
     if (this.morph < 0) this.shape = app?.outfit ?? 'wizard';
     this.tipColor.set(look.orb);
     this.auraColor.set(look.orb).lerp(VIOLET, 0.5);
+    if (look.weapon === 'longshadow') this.auraColor.set(STAFFS.longshadow.color!); // (that one burns like a sunset)
     const gear = STAFFS[look.weapon ?? 'wand'];
     const shown = app?.weapon !== false;
     this.weapon = gear.kind;
@@ -1180,6 +1187,7 @@ export class WorldScene {
     const own = app?.outfit;
     const king = own === 'oldking';
     this.heroDress = { size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : own === 'kingsfear' ? dreaded : undefined, gild: look.forged ? gild : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
+    WEARER.hat = pointed(this.heroDress);
     this.hero = this.makeBody('mage', this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     if (this.aura?.form === own) this.aura?.moved();
     else {
@@ -1615,6 +1623,19 @@ export class WorldScene {
     return { cloth, ring, mat, ringMat, group: g, x, z };
   }
 
+  /** Ten rings of steps, laid on ground that's just been let down for them (or, where it wouldn't go, drawn on it). */
+  private layTiers(arena: Arena, d: Crater) {
+    const { land } = this;
+    const { grid } = arena;
+    if (!land || !grid) return;
+    const P = land.geo.attributes.position.array as Float32Array;
+    const was = d.flat ? arena.heightAt : (x: number, z: number) => drawnAt(grid, (n) => P[n * 3 + 1] + (land.under?.[n] ?? 0), x, z);
+    this.rings.lay(d, was, arena.heightAt);
+    if (d.flat) return;
+    const under = (land.under ??= new Float32Array(grid.h.length));
+    for (let j = 0, n = 0; j <= grid.rows; j++) for (let i = 0; i <= grid.cols; i++, n++) if (Math.hypot(grid.x0 + i * grid.cell - d.x, grid.z0 + j * grid.cell - d.z) < d.r * 1.03) under[n] = UNDER;
+  }
+
   /** A crater has been blown in the field (see `dig` in sim.ts): the ground there is drawn again as it now lies,
       burnt bare, what grew on it is gone, and the rubble has its say. A banner caught in one keeps its footing, its
       ring laid over the broken ground. */
@@ -1638,7 +1659,10 @@ export class WorldScene {
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
         const n = j * wide + i;
-        P[n * 3 + 1] = grid.h[n];
+        // (Whatever steps were laid there are blown up with it, or gone as it fills in; and the ground's drawn where it is.)
+        const { under } = land;
+        if (under?.[n] && !d.tiers) under[n] = d.mend ? Math.min(under[n], Math.max(0, h0[n] - grid.h[n])) : Math.hypot(grid.x0 + i * grid.cell - d.x, grid.z0 + j * grid.cell - d.z) < d.r * 1.1 ? 0 : under[n];
+        P[n * 3 + 1] = grid.h[n] - (under?.[n] ?? 0);
         // Burnt where it was dug (and a little way out over the lip), and where it's been dug before.
         const k = Math.hypot(grid.x0 + i * grid.cell - d.x, grid.z0 + j * grid.cell - d.z) / d.r;
         // (Bare earth right over the thrown-up lip, its edge ragged, so the hole stands out from the grass round it.)
@@ -1690,6 +1714,8 @@ export class WorldScene {
     pos.needsUpdate = col.needsUpdate = nor.needsUpdate = true;
     if (land.geo.attributes.burn) land.geo.attributes.burn.needsUpdate = true;
     this.map?.survey(d.x, d.z, reach);
+    if (d.mend) this.rings.mend(d.x, d.z, reach, arena.heightAt);
+    else if (!d.tiers) this.rings.gone(d.x, d.z, d.r * 1.05);
     if (d.mend) return; // (filling in: nothing new's been blown up)
     this.grass?.dig(d.x, d.z, reach);
     this.scenery?.dig(d.x, d.z, d.r);
@@ -1712,7 +1738,7 @@ export class WorldScene {
       for (let k = 0; k < ring.count; k++) ring.setY(k, arena.heightAt(b.x + ring.getX(k), b.z + ring.getZ(k)) - y);
       ring.needsUpdate = true;
     }
-    this.rubble?.dig(d.x, d.z, d.r, land.earth, d.cut);
+    this.rubble?.dig(d.x, d.z, d.r, land.earth, d.cut, d.tiers ? d.way : undefined);
   }
 
   /** Who is drawn as a whole figure for the next few frames: the nearest to you (or to the camera, when it's off
@@ -2644,9 +2670,14 @@ export class WorldScene {
     this.life?.update(dt, this.clock, sim, cam.position, this.size[1] / (2 * Math.tan((cam.fov * Math.PI) / 360)), this.stage.darkness().k);
     const dug = sim.arena.dug;
     if (dug?.length) {
-      for (const d of dug) this.redig(sim.arena, d);
+      for (const d of dug) {
+        if (d.tiers) this.layTiers(sim.arena, d);
+        if (!d.flat) this.redig(sim.arena, d);
+        else if (d.way !== undefined) this.rubble?.sweep(d.x, d.z, d.r, d.way);
+      }
       dug.length = 0;
     }
+    this.rings.update(dt, cut?.id === 'mindthestep' ? cut.t : null, sim.arena.kind === 'hub');
     this.rubble?.update(dt, this.clock, cut ? { x: cut.shot.x, z: cut.shot.z } : p, (a) => (this.shake = Math.max(this.shake, a)), this.camera.position, !!cut);
     this.scenery?.update(dt, cam.position.x, cam.position.z, p, 1 - this.quality * 0.1);
     this.grass?.update(this.clock, cam.position, p, this.frameNo < 3, !!cut);
@@ -2935,6 +2966,7 @@ export class WorldScene {
         } else this.bookUse = Math.max(0, this.bookUse - dt);
         ch.tome = ch.ease && !sim.cut && (sim.battle || this.bookUse > 0) ? { cast: this.bookCast } : null;
       }
+      if (ch.steps) litSteps(ch.steps, cut ? (cut.id === 'mindthestep' ? stepsLit(cut.t) : 0) : (p.steps?.n ?? 0));
       ch.update(dt);
       if (cut) {
         // (For a script that puts something in their hand: where that is now.)
@@ -3740,6 +3772,7 @@ export class WorldScene {
       time it's drawn with, and that is a stall of up to a second if it happens in the middle of the opening shot. */
   prewarm(renderer: THREE.WebGLRenderer, battle: boolean, sim?: Sim, props: [PropKind, number][] = []) {
     if (sim) this.stock(sim);
+    if (props.some(([k]) => k === 'lightstair')) this.rings.stock();
     this.stage.ready(props, this.camera);
     // (The figures in stock aren't in the scene: in for a moment, every one, so their meshes and bones are ready too.)
     const stocked: THREE.Object3D[] = [];
@@ -3956,6 +3989,7 @@ export class WorldScene {
     this.crowd.dispose();
     this.stage.dispose();
     this.light.dispose();
+    this.rings.dispose();
     this.rubble?.dispose();
     this.scenery?.dispose();
     this.map?.dispose();

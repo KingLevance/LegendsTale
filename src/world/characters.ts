@@ -20,6 +20,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { glow, paint, plastic } from './art';
 import { makeHilt } from './gear';
 import { holder, HOLDS } from './hold';
+import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import type { HairId, StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
@@ -493,6 +494,8 @@ export interface Character {
   blade?: THREE.Group;
   /** The nine names up a king's sword, the first by the hand: which of them are lit is up to the scene. */
   names?: THREE.Object3D[];
+  /** The lights up the back of the Tenth Step's blade: how many of them show is up to the scene, too. */
+  steps?: THREE.Mesh;
   /** Places on a weapon that burns (along a scythe's blade): the scene lights wisps of flame at them. */
   aura?: THREE.Object3D[];
   /** What it has in its hands, the right then the left (whichever there are): a resonant weapon's light is hung on them. */
@@ -912,7 +915,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   if (chains) casters.push(...chains.meshes);
   const threads = held.threads && held.right && held.left ? liveThreads(root, [held.right, held.left], held.threads) : null;
   // How it's held at rest (see hold.ts). (Slid within the hand by what it's hung from: a thrust moves the piece itself.)
-  const hold = kind === 'mage' && opts.weapon ? HOLDS[opts.weapon === 'staff' && opts.staff ? opts.staff : opts.weapon] : undefined;
+  const hold = kind === 'mage' && opts.weapon ? (HOLDS[opts.staff ?? ''] ?? HOLDS[opts.weapon]) : undefined;
   const rest = hold ? holder(root, body, hold, held.right?.parent ?? undefined) : null;
   let going = false;
   const spin = (held.spin ?? []).map((s) => ({ ...s, y: s.o.position.y, t: 0 }));
@@ -1013,6 +1016,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     casters,
     blade: held.blade,
     names: held.names,
+    steps: held.steps,
     aura: held.aura,
     arms: [held.right, held.left, held.shoulder?.g, held.slung].filter((o): o is THREE.Object3D => !!o),
     hand: right,
@@ -2253,6 +2257,8 @@ interface Held {
   tipHalo?: THREE.Mesh;
   blade?: THREE.Group;
   names?: THREE.Object3D[];
+  /** The lights up the back of the Tenth Step's blade (see stairarms.ts). */
+  steps?: THREE.Mesh;
   /** Spirit chains: the colour of the live chain that hangs from each hand. */
   chains?: string;
   /** A puppeteer's crosses: the colour of the threads that hang from them. */
@@ -2277,6 +2283,12 @@ function armsFor(opts: CharacterOpts): Held | null {
   switch (opts.weapon) {
     case 'scythe':
     {
+      if (opts.staff === 'longshadow') {
+        const dusk = longShadow(opts.blade ?? tint, opts.trim ?? '#c08a3e');
+        const at = DUSK_AT.map(([x, y]) => new THREE.Object3D().translateX(x).translateY(y));
+        dusk.add(...at);
+        return { right: dusk, packed: true, across: true, aura: at };
+      }
       const scythe = packed('scythe', tint, 1.25);
       // (It burns along the blade's edge, out to its point.)
       const aura = [[-0.2, 1.2], [-0.5, 1.22], [-0.8, 1.15], [-1.08, 1.03], [-1.33, 0.91], [0.05, 0.75], [0.05, 0.2]].map(([x, y]) => new THREE.Object3D().translateX(x).translateY(y));
@@ -2289,6 +2301,10 @@ function armsFor(opts: CharacterOpts): Held | null {
     case 'bow':
       return { left: packed('bow', tint, 1.3), packed: true, leftTurn: BOW_REST, leftAim: BOW_AIM };
     case 'spear': {
+      if (opts.staff === 'tenthstep') {
+        const { g, steps } = tenthStep(opts.blade ?? tint, opts.trim ?? '#e6b84a');
+        return { right: g, thrust: g, packed: true, steps };
+      }
       const spear = packed('spear', tint, 1.15);
       return { right: spear, thrust: spear, packed: true };
     }

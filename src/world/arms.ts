@@ -52,6 +52,7 @@ export function struck(reach: number, arc: number, mult: number, o: Blow = {}): 
     }
   }
   if (hit.length) {
+    st.kit.landed?.();
     st.kit.stop(0.025 + 0.02 * (o.size ?? 1));
     shake(0.22 * (o.size ?? 1));
     if (!o.quiet) sound((o.size ?? 1) > 1.4 ? 'hit_heavy' : 'hit', p.x, p.z, 40, 0.8);
@@ -447,6 +448,7 @@ export function quake(d: number, r: number, mult: number, stun: number, big: boo
   const y = ground(x, z);
   const hit = st.kit.blast(x, y, z, r, pw() * mult, big ? 1 : 0.3, false);
   for (const u of hit) st.kit.stun(u, stun);
+  if (hit.length) st.kit.landed?.();
   floor('impact', x, z, r * 1.5, 2.4, { rot: rnd(st.c.key) * TAU, alpha: 0.85, color: '#2a1c10', body: 1, hot: 0 });
   floor('crackle', x, z, r * 1.2, 0.5, { grow: 1.6, rot: rnd(st.c.key + 1) * TAU, hot: 1 });
   ringOut(x, z, 1, r * 2.1, 0.4);

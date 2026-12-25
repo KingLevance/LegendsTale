@@ -18,7 +18,7 @@ import { makeCause, stepCause, type Cause, type CauseKit } from './cause';
 import { floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
 import type { BattleReport, ContractDef, ContractResult, Element, HuntDef, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
-import { BED, Arena, crater, keepInHub, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
+import { BED, Arena, crater, keepInHub, keptGround, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
 import { GROW } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { command, Order, station } from './command';
@@ -41,6 +41,9 @@ import './moves11';
 import './moves12';
 import './moves13';
 import './moves14';
+import './afraid';
+import './mindthestep';
+import { climbed, climbOn, cooled, type Lit } from './stairblows';
 import { BLOOD_CUT } from './moves15';
 import './moves5';
 import './moves6';
@@ -323,6 +326,8 @@ export interface Player {
   scales?: Scales | null;
   /** Held where you stand by the Arbiter's seal: seconds left of it. */
   bound?: number;
+  /** With the Tenth Step in hand: how many of its steps are lit, and how long since the last was (see stairblows.ts). */
+  steps?: Lit;
 }
 
 /** Leaving Magacia ('out': pulled into the portal), beamed up off the field after falling ('up'), not on the field
@@ -2815,22 +2820,20 @@ const DIG_MIN = 3;
     pieces whatever it had left, and whoever and whatever lay there finds the new floor. Not in the camps, nor under
     what can't be broken. `cut`: a stretch of a cut along the ground, shallow (see `crater`). The scene is told through
     `arena.dug`. Says whether the ground gave. */
-export function dig(sim: Sim, x: number, z: number, r: number, cut?: { deep: number; cap: number }): boolean {
+export function dig(sim: Sim, x: number, z: number, r: number, cut?: { deep: number; cap: number; tiers?: boolean; way?: number }): boolean {
   const arena = sim.arena;
   if (!arena.grid || r < DIG_MIN) return false;
   if (arena.kind === 'hub') {
     // Magacia's own ground never gives, but for the training yard's: that does, and mends itself (see `mendYard`).
     const y = arena.yard;
     if (!y) return false;
-    r = Math.min(r, (y.r - Math.hypot(x - y.x, z - y.z)) / 1.2);
+    if (!cut?.tiers) r = Math.min(r, (y.r - Math.hypot(x - y.x, z - y.z)) / 1.2);
     if (r < DIG_MIN) return false;
     sim.mendAt = sim.time + YARD_REST;
   }
-  const keep = arena.spawns.map((q) => ({ x: q.x, z: q.z, r: 12 }));
-  for (const o of arena.obstacles) if (o.maxHp === undefined) keep.push({ x: o.x, z: o.z, r: o.r + 1.5 });
-  if (crater(arena, x, z, r, keep, cut) < (cut ? 0.05 : 0.2)) return false;
+  if (crater(arena, x, z, r, keptGround(arena), cut) < (cut ? 0.05 : 0.2)) return false;
   // (A cut along the ground leaves what it fells lying, instead of blowing it to pieces.)
-  if (!cut) for (const o of arena.obstacles) {
+  if (!cut || cut.tiers) for (const o of arena.obstacles) {
     if (o.maxHp === undefined || Math.hypot(o.x - x, o.z - z) > r * 0.95 + o.r * 0.5) continue;
     if (!o.broken) damageObstacle(sim, o, Infinity, x, z);
     o.blown = true;
@@ -2839,7 +2842,7 @@ export function dig(sim: Sim, x: number, z: number, r: number, cut?: { deep: num
   for (const u of sim.units) if (u.air === 0 && u.vy <= 0 && Math.hypot(u.x - x, u.z - z) < reach) u.y = arena.heightAt(u.x, u.z);
   for (const q of sim.pickups) if (Math.hypot(q.x - x, q.z - z) < reach) q.y = arena.heightAt(q.x, q.z);
   const dug = (arena.dug ??= []);
-  dug.push(cut ? { x, z, r, cut: true } : { x, z, r });
+  dug.push(cut?.tiers ? { x, z, r, tiers: true, way: cut.way } : cut ? { x, z, r, cut: true } : { x, z, r });
   if (dug.length > 24) dug.shift();
   return true;
 }
@@ -3071,6 +3074,8 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
   if (!acts?.length) return;
   const p = sim.player;
   let el: Element = 'arcane';
+  // (Which blow it is that's playing, if it's one that climbs: once each.)
+  let counts: string | null = null;
   // (Nor one whose plate has just stopped the blow.)
   const movable = (u: Unit) => u.def.kind !== 'boss' && !duelling(sim, u) && !(u.screen && u.screened === sim.time && screenUp(u.screen, sim.time));
   const kit: ActKit = {
@@ -3230,6 +3235,10 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       for (const u of heard) u.roused = Math.max(u.roused ?? 0, sec);
       return heard;
     },
+    landed() {
+      if (p.steps && counts !== null && climbOn(p.steps, counts)) startAct(sim, 'echo.tenth', 'light', { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pow: stats.power });
+      counts = null;
+    },
     stop(sec) {
       sim.hitstop = Math.max(sim.hitstop ?? 0, sec);
     },
@@ -3252,6 +3261,7 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
   // (A script may start another: it plays from the next step.)
   for (const a of acts.slice()) {
     el = a.c.element;
+    counts = a.id;
     heavy = HEAVY_ACT.test(a.id);
     runAct(sim, kit, sim.cues, sim.feel, a, actDef(a.id)!, dt);
   }
@@ -3336,7 +3346,8 @@ function strikeOut(sim: Sim, how: 'heavy' | 'air' | 'dash', weapon: StaffDef, ca
     }
   }
   const color = weapon.kind === 'sword' ? (weapon.color ?? ELEMENT_COLOR_OF[weapon.element]) : undefined;
-  startAct(sim, `${how}.${weapon.kind}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow, rad: k, count: how === 'heavy' ? p.stored : 0, color, core: color && paler(color, 0.75), targets: target ? [target] : [] });
+  startAct(sim, `${how}.${weapon.kind}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow: pow * climbed(p.steps), rad: k, count: how === 'heavy' ? p.stored : 0, color, core: color && paler(color, 0.75), targets: target ? [target] : [] });
+  if (weapon.id === 'longshadow') startAct(sim, `shade.${how}`, 'shadow', { x: p.x, y: p.y, z: p.z, yaw, pow, rad: k });
   p.yaw = yaw;
   p.staffCd = RECOVER;
   p.combo = 0;
@@ -3452,6 +3463,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   if (weapon.id !== 'demonblade') p.slices = 0;
   p.behind = weapon.kind === 'mirror';
   if (!p.behind) p.stored = 0;
+  p.steps = weapon.id === 'tenthstep' ? cooled(p.steps, dt) : undefined;
   if (p.lit) {
     // (Fed on souls, it asks nothing of you.)
     if (p.slices <= 0 && weapon.id !== 'ninecrown') p.mana -= BLADE_DRAIN * dt;
@@ -3837,7 +3849,8 @@ function armAttack(sim: Sim, weapon: StaffDef, camYaw: number, stats: BattleStat
       }
     }
   }
-  startAct(sim, `arm.${weapon.kind}${step}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow: stats.power, targets: target ? [target] : [] });
+  startAct(sim, `arm.${weapon.kind}${step}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow: stats.power * climbed(p.steps), targets: target ? [target] : [] });
+  if (weapon.id === 'longshadow') startAct(sim, `shade.arm${step}`, 'shadow', { x: p.x, y: p.y, z: p.z, yaw, pow: stats.power });
   return { what: `${weapon.kind}${step}`, yaw };
 }
 
@@ -6338,13 +6351,15 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
     crush(x, z, R) {
       for (const o of sim.arena.obstacles) if (Math.hypot(o.x - x, o.z - z) < R + o.r * 0.5) damageObstacle(sim, o, Infinity, x, z);
     },
-    dig(x, z, r) {
+    dig(x, z, r, tiers, way) {
       // A special move's finishing blow goes half as wide again, and takes more than the ground: everyone near who
       // wasn't its mark is thrown clear of it and hurt, cover comes down, and the move and those it holds stand on the
       // new floor. (Where the ground won't break, in a camp or by a crag, the rest of it still happens.)
-      const wide = r * 1.5;
+      // (Ten rings of steps go exactly so far and so deep; where they can't, they're drawn on the ground.)
+      const wide = tiers === undefined ? r * 1.5 : r;
       if (!c.pit || r > c.pit.r) c.pit = { x, z, r };
-      const gave = dig(sim, x, z, wide);
+      const gave = tiers === undefined ? dig(sim, x, z, wide) : tiers > 0 && dig(sim, x, z, r, { deep: tiers, cap: 5.5, tiers: true, way });
+      if (tiers !== undefined && !gave) (sim.arena.dug ??= []).push({ x, z, r, tiers: true, flat: true, way });
       const held = new Set(c.victims.map((v) => v.u));
       const full = c.victims[0]?.full ?? stats.power * (c.spell ? (SPELLS[c.id as SpellId]?.potency ?? def.worth) : def.worth);
       for (const u of sim.units) {

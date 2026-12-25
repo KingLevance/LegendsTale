@@ -83,6 +83,12 @@ export interface Crater {
   cut?: boolean;
   /** Not a crater at all: the training yard's ground filling in again. */
   mend?: boolean;
+  /** Ten rings of steps, one inside the other, going down to the middle (see `tiersAt`); `flat`: it wouldn't give, and they're
+      only drawn on it. */
+  tiers?: boolean;
+  /** (Of those: which way they went in there. They'll be walking back out the other way, so no rubble's left lying in it.) */
+  way?: number;
+  flat?: boolean;
 }
 
 /** How much each kind of cover can take before it breaks (times its size). */
@@ -464,7 +470,7 @@ const DIG_LIP = 0.9;
     left alone (the camps, the banners, whatever can't be broken), each out to its radius and easing in over a few
     paces beyond. A cut along the ground is a row of shallow ones: `cut` is how deep each, and how deep in all. Returns
     how far the ground went down at its deepest. */
-export function crater(arena: Arena, x: number, z: number, r: number, keep: Crater[], cut?: { deep: number; cap: number }): number {
+export function crater(arena: Arena, x: number, z: number, r: number, keep: Crater[], cut?: { deep: number; cap: number; tiers?: boolean }): number {
   const grid = arena.grid;
   if (!grid || r <= 0) return 0;
   const { cell, cols, rows, h } = grid;
@@ -493,6 +499,14 @@ export function crater(arena: Arena, x: number, z: number, r: number, keep: Crat
       const rough = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
       const by = deep * g * (0.8 + 0.4 * (rough - Math.floor(rough)));
       const was = h[n];
+      if (cut?.tiers) {
+        // (Cut, not blown: an even fall to the middle, with no lip to it. The steps themselves are laid on it: see stonerings.ts.)
+        const down = Math.max(0, Math.min(1, 1.05 - k));
+        const to = Math.min(was, Math.max(SEA_LEVEL + 0.2, h0[n] - cap, was - deep * g * down));
+        h[n] = to;
+        most = Math.max(most, was - to);
+        continue;
+      }
       const bowl = k < 1 ? Math.pow(1 - k * k, 1.3) : 0;
       let to = Math.max(Math.min(was, POOL_BED), Math.min(was, h0[n] - cap), was - by * bowl);
       const lip = Math.exp(-(((k - 1.12) / 0.2) ** 2));
@@ -502,6 +516,40 @@ export function crater(arena: Arena, x: number, z: number, r: number, keep: Crat
     }
   }
   return most;
+}
+
+const NEAR = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+/** Where the ground's left alone: the camps, and whatever can't be broken. */
+export function keptGround(arena: Arena): Crater[] {
+  const keep: Crater[] = arena.spawns.map((q) => ({ x: q.x, z: q.z, r: 12 }));
+  for (const o of arena.obstacles) if (o.maxHp === undefined) keep.push({ x: o.x, z: o.z, r: o.r + 1.5 });
+  return keep;
+}
+
+/** Ten rings of steps in the ground, one inside the other: where (a corner of the grid, so that the middle's the lowest of it;
+    and one that'll give, if there's any within a few paces), how far out they can go there, and how deep (0: not at all, only
+    drawn on it: Magacia's plaza, a camp, and ground that's hardly over the sea). */
+export function tiersAt(arena: Arena, x: number, z: number, r: number): { x: number; z: number; r: number; deep: number } {
+  const { grid, yard } = arena;
+  if (!grid) return { x, z, r, deep: 0 };
+  const keep = arena.kind === 'hub' ? [] : keptGround(arena);
+  // (A banner goes down with the ground. It's only no place to come down on: a couple of paces from it will do.)
+  for (const q of arena.points) keep.push({ x: q.x, z: q.z, r: -1.6 });
+  let at = { x, z };
+  let best = -1;
+  for (let q = 0; q < 25; q++) {
+    // (Nearest first, near enough: the middle one, those round it, and those round them.)
+    const [i, j] = q === 0 ? [0, 0] : q < 9 ? NEAR[q - 1] : [Math.round(2.4 * Math.sin((q - 9) * 0.3927)), Math.round(2.4 * Math.cos((q - 9) * 0.3927))];
+    const c = { x: grid.x0 + (Math.round((x - grid.x0) / grid.cell) + i) * grid.cell, z: grid.z0 + (Math.round((z - grid.z0) / grid.cell) + j) * grid.cell };
+    let gives = 1;
+    for (const k of keep) gives = Math.min(gives, (Math.hypot(c.x - k.x, c.z - k.z) - k.r) / 5);
+    if (gives <= best) continue;
+    [best, at] = [gives, c];
+    if (gives >= 1 || arena.kind === 'hub') break;
+  }
+  const wide = arena.kind !== 'hub' ? r : yard ? Math.min(r, yard.r - Math.hypot(at.x - yard.x, at.z - yard.z) - 1) : 0;
+  const deep = Math.min(3.2, 0.31 * wide, arena.heightAt(at.x, at.z) - SEA_LEVEL - 0.3);
+  return wide < 7 || deep < 0.5 || best < 0.8 ? { ...at, r, deep: 0 } : { ...at, r: wide, deep };
 }
 
 /** A battlefield for a contract: a long field with your side at +z, theirs at -z, and cover scattered between. */

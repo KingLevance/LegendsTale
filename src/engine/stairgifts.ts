@@ -105,8 +105,7 @@ const LADDER_ROWS: GiftRow[] = [
   // 2
   gain('mana', 5), { perk: 'head' }, gain('fury', 5), { trail: 'snow' }, { forge: ['titanfists'] },
   gain('heart', 3), { scroll: ['supernova', 'absolutezero', 'starfall', 'singularity'] }, gain('ease', 2), { purse: true },
-  // SWAP: stands in for the Stair's own first weapon.
-  { staff: ['worldbreaker', 'moonbook', 'demonblade'] },
+  { staff: ['tenthstep'] },
   // 3
   gain('might', 2), { title: 'outofbreath' }, gain('quick', 2), { perk: 'rest' }, { forge: ['skypiercer'] },
   gain('feet', 7), { trail: 'petals' }, gain('heart', 3), { perk: 'again' }, { form: 'karrow' },
@@ -120,8 +119,7 @@ const LADDER_ROWS: GiftRow[] = [
   // 6
   gain('quick', 2), { trail: 'goldleaf' }, gain('heart', 4), { perk: 'again' }, { forge: ['reaper'] },
   gain('spring', 7), { title: 'neighbor' }, gain('might', 3), { purse: true },
-  // SWAP: stands in for the Stair's own second weapon.
-  { staff: ['stoneheart', 'abyssbook', 'runecodex'] },
+  { staff: ['longshadow'] },
   // 7
   gain('guard', 3), { perk: 'key' }, gain('mana', 7), { scroll: ['whiteout', 'stormdrake', 'genesis', 'halo'] }, { forge: ['spiritchains'] },
   gain('heart', 4), { trail: 'static' }, gain('fury', 7), { perk: 'rest' }, { form: 'starself' },

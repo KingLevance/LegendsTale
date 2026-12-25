@@ -390,7 +390,25 @@ export type PropKind =
   // awake by `a`: `h` seconds since they came within its reach. `k` 1: looking in at the door.
   | 'echostone'
   // (props16.ts.) A black star, `r` from its heart to its skin, lightning running under it; `k`: how big it's grown (0..1).
-  | 'grudge';
+  | 'grudge'
+  // (lightstair.ts.) Ten steps of light, going up from (x,y,z) the way (nx,nz) lies: `r` how far off what they go over is, the
+  // ground there at `ty`, bowed out to one side by `k`; `h` seconds into the move they're in (see stairfall.ts). What's left of
+  // one, once it's broken, goes to (tx,tz), at the height `m`.
+  | 'lightstair'
+  // The Tenth Step itself, out of anybody's hand: its grip at (x,y,z), its blade toward (tx,ty,tz), turned about its length by
+  // `h`; `k` of its steps lit.
+  | 'loosestep'
+  // Its blade in light: from its point at (x,y,z) up to (tx,ty,tz), `r` broad, `h` steps up the back of it; `k`: how bright.
+  | 'steplance'
+  // (stairprops.ts.) An echo of whoever holds the Tenth Step, its feet at (x,y,z), `r` tall, facing (tx,tz): `h` 0 drawn back .. 1 struck
+  // upward, 2 run through.
+  | 'stairecho'
+  // (shadeprops.ts.) Somebody's shadow, with a scythe: its feet at (x,y,z), its head the way (nx,nz) lies, `h` long and `r` broad
+  // (for each of its own height); `k`: how far it's got up off the ground (radians), and `ny` how far its head lags behind that;
+  // doing what it does `m` seconds into the `ty`th thing it can do (see shadeway.ts); `tz`: how its edge burns.
+  | 'shade'
+  // The whole sky as the sun goes down the way (nx,nz) lies: `h` how high it stands (radians), `k` how late it's got.
+  | 'lowsun';
 
 /** Whose props are being drawn: which way they face, and what drawing them tells the script back. */
 export interface PropOwner {
@@ -635,6 +653,8 @@ export interface ActKit extends CutKit {
   rouse(r: number, sec: number): Unit[];
   /** The world hangs for an instant (a great blow landing). */
   stop(sec: number): void;
+  /** One of the arms' own blows has landed on somebody (the Tenth Step counts them). */
+  landed?(): void;
   /** The caster is gone from where they stand and is at (x,z) instead (or the nearest clear ground to it), and can't be
    *  touched for a moment. */
   leap(x: number, z: number): void;
@@ -663,8 +683,9 @@ export interface CutKit {
   /** Throw someone: up at `vy` (hanging `hang` seconds at the top), along the ground at (kx, kz). */
   launch(u: Unit, vy: number, hang: number, kx: number, kz: number): void;
   ground(x: number, z: number): number;
-  /** Break the ground open in a crater `r` wide (nothing under that is wide enough). Says whether it gave. */
-  dig(x: number, z: number, r: number): boolean;
+  /** Break the ground open in a crater `r` wide (nothing under that is wide enough). Says whether it gave. `tiers`: let it down
+   *  in ten rings of steps instead, exactly `r` out and this deep (see `tiersAt` in arena.ts; 0: only draw them on it). */
+  dig(x: number, z: number, r: number, tiers?: number, way?: number): boolean;
   /** Whatever cover stands within `R` breaks. */
   crush(x: number, z: number, R: number): void;
 }
@@ -996,6 +1017,8 @@ export const crush = (x: number, z: number, R: number) => K.crush(x, z, R);
 export function crater(x: number, z: number, r: number) {
   K.dig(x, z, r);
 }
+/** The ground let down in ten rings of steps, one inside the other, `deep` at the middle. */
+export const tiers = (x: number, z: number, r: number, deep: number, way: number) => K.dig(x, z, r, deep, way);
 /** (A cutaway.) You and yours get back so much of your health (0..1). */
 export const mend = (share: number) => restoring?.(share);
 /** Its caster struck by it. (Only a great move's.) */

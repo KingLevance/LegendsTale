@@ -84,6 +84,7 @@ export class Rubble {
   private states: CoverState[] = [];
   private chunks: Chunk[] = [];
   private chunkMesh: THREE.InstancedMesh;
+  private lane: { x: number; z: number; r: number; nx: number; nz: number } | null = null;
   private nextChunk = 0;
   private scorches: THREE.InstancedMesh;
   private nextScorch = 0;
@@ -320,13 +321,17 @@ export class Rubble {
 
   /** A crater has been blown here (the ground is already dug): clods of earth go up out of it, what had fallen there
       goes to pieces, the rubble lying in it is thrown out again, and the burns that were on that ground go with it.
-      `cut`: only a stretch of a cut along the ground: a few clods, and what's falling now is let fall. */
-  dig(x: number, z: number, r: number, earth: string, cut = false) {
+      `cut`: only a stretch of a cut along the ground: a few clods, and what's falling now is let fall.
+      `way`: rings of steps, which somebody's about to walk up out of, the way they came: nothing's left lying in it. */
+  dig(x: number, z: number, r: number, earth: string, cut = false, way?: number) {
+    const tidy = way !== undefined;
+    this.lane = null;
+    if (tidy) this.sweep(x, z, r, way);
     const h = this.arena.heightAt;
     for (const st of this.states) {
       const o = st.o;
       if (st.gone || st.brokeAt < 0 || (cut && !st.settled) || Math.hypot(o.x - x, o.z - z) > r + o.r) continue;
-      this.shatter(st, h(o.x, o.z), this.cover.colors.get(o) ?? ['#999999'], cut ? 0.7 : 1.9);
+      this.shatter(st, h(o.x, o.z), this.cover.colors.get(o) ?? ['#999999'], cut || tidy ? 0.7 : 1.9);
     }
     // (A cut only stirs what's lying there; a blast throws it.)
     const stir = cut ? 0.35 : 1;
@@ -348,7 +353,7 @@ export class Rubble {
       cleared = true;
     }
     if (cleared) this.scorches.instanceMatrix.needsUpdate = true;
-    const n = cut ? 4 : Math.round(Math.min(24, 6 + r * 1.5));
+    const n = tidy ? 0 : cut ? 4 : Math.round(Math.min(24, 6 + r * 1.5));
     const dark = '#' + this.color.set(earth).multiplyScalar(0.6).getHexString();
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -450,6 +455,22 @@ export class Rubble {
     if (this.chunkMesh.instanceColor) this.chunkMesh.instanceColor.needsUpdate = true;
   }
 
+  /** Somebody's about to walk out of there, `r` and a bit from (x,z), with their back to `way`: nothing's to be left lying in it. */
+  sweep(x: number, z: number, r: number, way: number) {
+    this.lane = { x, z, r: r + 6.5, nx: Math.sin(way), nz: Math.cos(way) };
+    for (const c of this.chunks) if (this.inLane(c)) c.still = false;
+  }
+
+  /** Which side of the way out a piece lies on, if it's in it (0: it isn't). */
+  private inLane(c: Chunk): number {
+    const w = this.lane;
+    if (!w) return 0;
+    const [dx, dz] = [c.x - w.x, c.z - w.z];
+    const along = -(dx * w.nx + dz * w.nz);
+    const e = dx * w.nz - dz * w.nx;
+    return along < -4.5 || along > w.r || Math.abs(e) > 2.4 + c.size * 0.5 ? 0 : e < 0 ? -1 : 1;
+  }
+
   private stepChunks(dt: number) {
     const h = this.arena.heightAt;
     let moved = false;
@@ -469,7 +490,12 @@ export class Rubble {
         c.vx *= 0.6;
         c.vz *= 0.6;
         c.spin *= 0.6;
-        if (c.vy === 0 && Math.abs(c.vx) + Math.abs(c.vz) < 0.25) c.still = true;
+        const side = this.inLane(c);
+        if (side && this.lane) {
+          c.vx += side * this.lane.nz * 3;
+          c.vz -= side * this.lane.nx * 3;
+          c.spin = 5;
+        } else if (c.vy === 0 && Math.abs(c.vx) + Math.abs(c.vz) < 0.25) c.still = true;
       }
       c.angle += c.spin * dt;
       this.q.setFromAxisAngle(c.axis, c.angle);

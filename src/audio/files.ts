@@ -85,6 +85,8 @@ export const VOICE_FILES: Record<string, { rise: number; hit: number }> = {
   gravemoon: { rise: require('../../assets/audio/voices/rise_gravemoon.m4a'), hit: require('../../assets/audio/voices/hit_gravemoon.m4a') },
   longwaydown: { rise: require('../../assets/audio/voices/rise_longwaydown.m4a'), hit: require('../../assets/audio/voices/hit_longwaydown.m4a') },
   bloodeclipse: { rise: require('../../assets/audio/voices/rise_bloodeclipse.m4a'), hit: require('../../assets/audio/voices/hit_bloodeclipse.m4a') },
+  mindthestep: { rise: require('../../assets/audio/voices/rise_mindthestep.m4a'), hit: require('../../assets/audio/voices/hit_mindthestep.m4a') },
+  afraidofthedark: { rise: require('../../assets/audio/voices/rise_afraidofthedark.m4a'), hit: require('../../assets/audio/voices/hit_afraidofthedark.m4a') },
   ninefold: { rise: require('../../assets/audio/voices/rise_ninefold.m4a'), hit: require('../../assets/audio/voices/hit_ninefold.m4a') },
   harvest: { rise: require('../../assets/audio/voices/rise_harvest.m4a'), hit: require('../../assets/audio/voices/hit_harvest.m4a') },
   curtaincall: { rise: require('../../assets/audio/voices/rise_curtaincall.m4a'), hit: require('../../assets/audio/voices/hit_curtaincall.m4a') },

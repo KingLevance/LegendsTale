@@ -30,11 +30,12 @@ const fight = (sim: Sim, staff: StaffId, seconds: number, each?: () => void) => 
 };
 
 describe('the arms', () => {
-  it('there are thirteen of them, each a kind of its own, each with a special move of its own', () => {
-    expect(ARMED.length).toBe(13);
+  it('there are thirteen kinds of them, and two more off the King’s Stair, each with a special move of its own', () => {
+    expect(ARMED.length).toBe(15);
     expect(new Set(ARMED.map((id) => STAFFS[id].kind)).size).toBe(13);
+    expect(new Set(ARMED.filter((id) => STAFFS[id].from !== 'stair').map((id) => STAFFS[id].kind)).size).toBe(13);
     const moves = ARMED.map((id) => specialFor(withStaff(id)));
-    expect(new Set(moves).size).toBe(13);
+    expect(new Set(moves).size).toBe(15);
     for (const m of moves) expect(cutDef(m)).toBeTruthy();
   });
 
@@ -73,8 +74,9 @@ describe('the arms', () => {
 });
 
 // The other three ways to strike (arms2.ts), with one weapon of every kind.
-const KINDS = [...new Map((Object.keys(STAFFS) as StaffId[]).map((id) => [STAFFS[id].kind, id] as const)).entries()];
-describe.each(KINDS)('%s: heavy, from the air, out of a blink', (kind, staff) => {
+const KINDS = [...new Map((Object.keys(STAFFS) as StaffId[]).filter((id) => STAFFS[id].from !== 'stair').map((id) => [STAFFS[id].kind, id] as const)).entries()];
+const STAIR = (Object.keys(STAFFS) as StaffId[]).filter((id) => STAFFS[id].from === 'stair').map((id) => [STAFFS[id].kind, id] as const);
+describe.each([...KINDS, ...STAIR])('%s: heavy, from the air, out of a blink', (kind, staff) => {
   /** Runs the sim and says what the foe lost. */
   const run = (dist: number, seconds: number, drive: (i: ReturnType<typeof makeInput>, t: number, sim: Sim) => void) => {
     const { sim, foe } = duel(dist);
