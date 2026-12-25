@@ -609,7 +609,7 @@ function crystalWings(color: string): { group: THREE.Group; left: THREE.Group; r
   const shard = new THREE.OctahedronGeometry(1, 0);
   const halves: THREE.Group[] = [];
   const glowMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
-  const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.45) });
+  const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.12) });
   for (const side of [1, -1]) {
     const half = new THREE.Group();
     const glows: THREE.BufferGeometry[] = [];

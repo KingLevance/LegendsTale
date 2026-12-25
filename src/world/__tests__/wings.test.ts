@@ -85,6 +85,16 @@ describe('the wings', () => {
     expect(Math.hypot(f.p.vx, f.p.vz)).toBeLessThan(0.3);
   });
 
+  it('keep your speed through a climb, with the stick let go of', () => {
+    const f = flying();
+    f.run(1.6, { moveY: 1 });
+    const s = Math.hypot(f.p.vx, f.p.vz);
+    const at = f.p.y;
+    f.run(1, { moveY: 0, jump: true, jumpHeld: true });
+    expect(f.p.y).toBeGreaterThan(at + 6);
+    expect(Math.hypot(f.p.vx, f.p.vz)).toBeGreaterThan(s * 0.65);
+  });
+
   it('come round in a curve, never at once', () => {
     const f = flying();
     f.run(1.5, { moveY: 1 });

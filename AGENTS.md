@@ -131,8 +131,10 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   its deed: 0 stand, 1 draw, 2 loose, 3 raise, 4 chop, 5 thrust), `eye` (`.h` 0 shut to 1 open), `behemoth` (`.h` fans
   its tails), `serpent` (a dragon along a Bezier from the prop's start to its head; the head is about 7 × r long, so
   keep the lens 15 or more away) and `pool`. Don't put the camera inside a `cloud` prop: the frame goes white.
-- Flight: `Input.jumpHeld` (the jump button or Space held). With the Demon Sword (`winged` in `stepPlayer`), holding
-  jump in the air climbs at `FLY_RISE` to `FLY_CEILING` above the ground; letting go glides down at `GLIDE_FALL`.
+- Flight (the Demon Sword): `src/world/wings.ts` has the button and the flying (`Player.wings`, null on the ground); the
+  stoop, the dash and roofs are in `stepPlayer`. While it isn't null, `moveBody` is given a height (`over`) and lets you
+  past whatever's lower. The body's lean is `leanInto` in `scene.ts`; the wings' beat and the pose, `ch.wing` in
+  `characters.ts`. Its test is `wings.test.ts`.
 - A weapon can name its own special move with `StaffDef.special` (the Demon Sword's `bloodeclipse`), over the one its
   kind and element would give. The Demon Sword's wings are `crystalWings` in `characters.ts` (`opts.demon`), on the
   chest bone; a +x half is swept back by a positive turn about y. A dark chain prop (lightness under 0.2) is drawn as a

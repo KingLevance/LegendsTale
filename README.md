@@ -59,7 +59,7 @@ With a game controller, see below.
 | Attack (staff bolt, grimoire pages, sword swing) | 🪄 / 📖 / ⚔️ (hold) | Hold the mouse button, or J |
 | Spells | The three buttons around it (hold Lattice Ward for the full ball) | 1 2 3, or Q E R (hold the same) |
 | Dash | The dash button (it goes the way you were steering), or a quick flick on the left of the screen, that way | Shift |
-| Jump (with the Demon Sword's wings: jump, then hold to fly; let go to glide down) | ⤒ | Space |
+| Jump (with the Demon Sword's wings: jump twice to fly; look up or down to climb or dive, hold jump to climb, tap it to drop; strike to swoop on a foe; dash to roll) | ⤒ | Space |
 | Talk | Tap the prompt | F, or click the prompt |
 | Inventory | The green bag, top right in Magacia | Click the green bag |
 | Lock on | The lock button, or tap a foe; the button again lets go. Flick the view sideways to pass it to the next foe that way | Click a foe, or T / Tab to cycle; X lets go |

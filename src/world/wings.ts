@@ -120,8 +120,8 @@ export function soar(w: Wings, p: Flier, a: Air) {
     p.vx = Math.sin(now + turned) * next;
     p.vz = Math.cos(now + turned) * next;
   } else {
-    // Let go of: they brake you to a hover.
-    const k = Math.exp(-2.4 * dt);
+    // Let go of: they brake you to a hover. (Not while you're climbing: on a phone it's the same thumb that does both.)
+    const k = Math.exp((a.held ? -0.35 : -2.4) * dt);
     p.vx *= k;
     p.vz *= k;
   }
