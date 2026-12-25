@@ -8,12 +8,9 @@ import { forgedBy, giftAfter, giftAt, type GainId, type GiftKind, giftWords, isB
 import type { Hero, OutfitId, SpellId, StaffId, WeaponKind } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, weaponIcon } from '../ui/icons';
-import { Press, Shown, useTurn } from '../ui/Press';
-import { colors, radius, spacing } from '../ui/theme';
-import { TurnMark } from './Filters';
-
-/** The Stair's own colour, as a form from it is edged in the wardrobe. */
-const STAIR_TINT = '#c79bff';
+import { page as leaf, Rays, Tabs } from '../ui/kit';
+import { Shown } from '../ui/Press';
+import { fonts, paper, radius, spacing, type } from '../ui/theme';
 
 const GAIN_ICON: Record<GainId, string> = { heart: 'mend', might: 'heavy', mana: 'drop', spring: 'vacuumblades', ease: 'chronolock', fury: 'special', guard: 'ward', quick: 'blink', feet: 'shoe' };
 const PERK_ICON: Record<PerkId, string> = { head: 'jump', again: 'dice', wide: 'bag', life: 'phoenix', rest: 'bed', key: 'key' };
@@ -69,7 +66,7 @@ const best = (hero: Hero, steps: number[], n: number) => [...steps].sort((a, b) 
 function Gift({ g, first, over, dim }: { g: StairGift; first?: boolean; over?: string; dim?: boolean }) {
   const { name, kind } = giftWords(g);
   return (
-    <View style={[styles.gift, first && styles.giftNext]} accessible accessibilityLabel={`${over ? `${over}. ` : ''}Step ${g.step}. ${kind}: ${name}. ${about(g)}`}>
+    <View style={[leaf.card, styles.gift, first && leaf.cardOn]} accessible accessibilityLabel={`${over ? `${over}. ` : ''}Step ${g.step}. ${kind}: ${name}. ${about(g)}`}>
       <View style={(!!g.instead || dim) && { opacity: 0.45 }}>
         <Badge g={g} size={40} />
       </View>
@@ -91,7 +88,7 @@ export function AtTheTop({ hero }: { hero: Hero }) {
       <View style={{ opacity: 0.5 }}>
         <Icon name={OUTFIT_ICON('kingsfear')} size={26} />
       </View>
-      <Text style={[styles.line, { flex: 1, marginTop: 0 }]}>
+      <Text style={[styles.line, { flex: 1, marginTop: 0, color: '#f3dcc4' }]}>
         <Text style={styles.topName}>Step {TOP}: {name}.</Text> The best form there is, and the last thing between here and the roof.
       </Text>
     </View>
@@ -133,28 +130,15 @@ const pagesOf = (hero: Hero) => (reached(hero) >= TOP ? [...TENS, ROUNDS.length]
 /** The ten steps they're on. */
 export const pageFor = (hero: Hero) => Math.min(pagesOf(hero).length - 1, Math.floor(reached(hero) / STEPS.length));
 
-/** Along the top of all of it: ten steps at a time, one time round to a page; and what's at the end of them. */
+/** Along the top of all of it: ten steps at a time, one time round to a page. */
 export function LadderPages({ hero, page, onPick }: { hero: Hero; page: number; onPick: (page: number) => void }) {
   const far = reached(hero);
-  const pages = pagesOf(hero);
-  useTurn('pages', pages, page, onPick);
   return (
-    <>
-      <View style={styles.pages}>
-        <TurnMark of="l1" />
-        {pages.map((i) => {
-          const on = i === page;
-          const done = i < ROUNDS.length && far >= (i + 1) * 10;
-          return (
-            <Press key={i} first={on} onPress={() => onPick(i)} style={[styles.page, done && styles.pageDone, on && styles.pageOn]} accessibilityRole="button" accessibilityLabel={i < ROUNDS.length ? `Steps ${i * 10 + 1} to ${i * 10 + 10}` : 'Past the top'} accessibilityState={{ selected: on }}>
-              <Text style={[styles.pageText, on && { color: '#2a1d05' }]} numberOfLines={1}>{i < ROUNDS.length ? `${i * 10 + 1}–${i * 10 + 10}` : '101+'}</Text>
-            </Press>
-          );
-        })}
-        <TurnMark of="r1" />
-      </View>
-      {page < ROUNDS.length - 1 && <AtTheTop hero={hero} />}
-    </>
+    <Tabs
+      of={pagesOf(hero).map((id) => ({ id, label: id < ROUNDS.length ? `${id * 10 + 1}–${id * 10 + 10}` : '101+', says: id < ROUNDS.length ? `Steps ${id * 10 + 1} to ${id * 10 + 10}` : 'Past the top', done: id < ROUNDS.length && far >= (id + 1) * 10 }))}
+      on={page}
+      onPick={onPick}
+    />
   );
 }
 
@@ -168,6 +152,7 @@ export function Ladder({ hero, page }: { hero: Hero; page: number }) {
   const [next] = nextAndBig(hero);
   return (
     <>
+      {page < ROUNDS.length - 1 && <AtTheTop hero={hero} />}
       <View style={styles.bar}>
         <Text style={[styles.over, { flex: 1 }]}>{page < ROUNDS.length ? `STEPS ${page * 10 + 1} TO ${page * 10 + 10} · “${ROUNDS[page].name.toUpperCase()}”` : 'PAST THE TOP'}</Text>
         {page < ROUNDS.length && <Text style={styles.kind}>{won} of 10 won</Text>}
@@ -192,19 +177,19 @@ function Rung({ hero, step, next }: { hero: Hero; step: number; next: boolean })
   const top = step === TOP;
   const who = whoOn(step);
   return (
-    <View style={[styles.row, big && styles.big, top && styles.crown, next && styles.giftNext, had && styles.had]} accessible accessibilityLabel={`Step ${step}, ${who}. ${kind}: ${name}. ${had ? 'Won.' : owed ? 'Waiting for you on the board.' : ''} ${about(g, had)}`}>
-      <Text style={[styles.number, !big && { fontSize: 16 }, had && { color: colors.good }]}>{step}</Text>
+    <View style={[styles.row, big && styles.big, top && styles.crown, next && leaf.cardOn, had && styles.had]} accessible accessibilityLabel={`Step ${step}, ${who}. ${kind}: ${name}. ${had ? 'Won.' : owed ? 'Waiting for you on the board.' : ''} ${about(g, had)}`}>
+      <Text style={[styles.number, !big && { fontSize: 16 }, top && { color: '#ffd24a' }, had && { color: paper.good }]}>{step}</Text>
       <View style={!had && !!g.instead && { opacity: 0.45 }}>
         <Badge g={g} size={top ? 58 : big ? 42 : 30} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={[styles.name, !big && { fontSize: 13 }, top && { fontSize: 18, color: colors.trim }]}>
-          {name} <Text style={styles.kind}>{kind}</Text>
+        <Text style={[styles.name, !big && { fontSize: 14 }, top && { fontSize: 19, lineHeight: 23, color: '#ffd24a' }]}>
+          {name} <Text style={[styles.kind, top && { color: '#e8a24a' }]}>{kind}</Text>
         </Text>
-        <Text style={styles.line}>{about(g, had)}</Text>
-        {big && <Text style={styles.who}>For beating {top ? 'yourself, the way he saw you' : who.startsWith('You') ? `yourself${who.slice(3).toLowerCase()}` : who.replace(/^The /, 'the ')}</Text>}
+        <Text style={[styles.line, top && { color: '#f3dcc4' }]}>{about(g, had)}</Text>
+        {big && <Text style={[styles.who, top && { color: '#e8a24a' }]}>For beating {top ? 'yourself, the way he saw you' : who.startsWith('You') ? `yourself${who.slice(3).toLowerCase()}` : who.replace(/^The /, 'the ')}</Text>}
       </View>
-      <Text style={[styles.mark, had ? { color: colors.good } : next ? { color: colors.trim } : null]}>{had ? '✓ Won' : owed ? 'Yours: take it at the board' : next ? 'Next' : ''}</Text>
+      <Text style={[styles.mark, had ? { color: paper.good } : next ? { color: paper.gold } : null]}>{had ? '✓ Won' : owed ? 'Yours: take it at the board' : next ? 'Next' : ''}</Text>
     </View>
   );
 }
@@ -245,7 +230,7 @@ export function StepGift({ hero, at, got, children }: { hero: Hero; at: number; 
             <Badge g={g} size={26} />
             <View style={{ flex: 1 }}>
               <Text style={styles.step}>{i ? 'NEXT BIG ONE' : 'NEXT'} · STEP {g.step}</Text>
-              <Text style={[styles.name, { fontSize: 12.5 }]} numberOfLines={1}>{nameOf(g)}</Text>
+              <Text style={[styles.name, { fontSize: 14, lineHeight: 17 }]} numberOfLines={1}>{nameOf(g)}</Text>
             </View>
           </View>
         ))}
@@ -264,12 +249,13 @@ export function Summit({ hero, children }: { hero: Hero; children: React.ReactNo
       <Text style={styles.summitOver}>STEP {TOP} · THE TOP OF THE KING’S STAIR</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
         <View style={styles.halo}>
+          <Rays size={210} color="#ff9a2e" style={styles.haloRays} />
           <Icon name={OUTFIT_ICON('kingsfear')} size={118} />
         </View>
         <View style={{ flexShrink: 1, gap: 5 }}>
           <Text style={styles.summitName}>{name}</Text>
           <Text style={styles.summitLine}>He built this whole place so he could practice for you, and he never once got past the bottom. All nine crowns are yours now.</Text>
-          <Text style={styles.wonLine}>{line} It’s in your inventory.</Text>
+          <Text style={[styles.wonLine, { color: '#f3dcc4' }]}>{line} It’s in your inventory.</Text>
           <Text style={styles.summitTitle}>{hero.name} {TITLES.scared.after}</Text>
         </View>
       </View>
@@ -283,13 +269,13 @@ export function WonGifts({ hero, gifts }: { hero: Hero; gifts: number[] }) {
   const shown = best(hero, gifts, 4);
   const rest = gifts.filter((n) => !shown.some((g) => g.step === n));
   return (
-    <View style={[styles.won, { width: 290, flexDirection: 'column', alignItems: 'stretch', gap: 5 }]}>
+    <View style={[styles.won, { flexDirection: 'column', alignItems: 'stretch', gap: 5 }]}>
       <Text style={styles.wonOver}>WON ON THE STAIR</Text>
       {shown.map((g) => (
         <View key={g.step} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Badge g={g} size={rest.length ? 28 : 34} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.wonName, { fontSize: 14.5 }]}>{nameOf(g)}</Text>
+            <Text style={[styles.wonName, { fontSize: 15, lineHeight: 18 }]}>{nameOf(g)}</Text>
             <Text style={styles.wonLine}>Step {g.step} · {g.instead ? `you’d already got ${giftWords(g).name}` : giftWords(g).kind.toLowerCase()}</Text>
           </View>
         </View>
@@ -305,41 +291,37 @@ export function nextGiftLine(hero: Hero): string {
 }
 
 const styles = StyleSheet.create({
-  strip: { backgroundColor: 'rgba(199,155,255,0.08)', borderColor: STAIR_TINT, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, gap: spacing.sm, marginTop: -2 },
+  strip: { backgroundColor: 'rgba(125,70,200,0.12)', borderColor: '#8a55d6', borderWidth: 1.5, borderRadius: radius.md, padding: spacing.sm, gap: spacing.sm, marginTop: -2 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  over: { color: STAIR_TINT, fontSize: 11, fontWeight: '900', letterSpacing: 1.4 },
+  over: { ...type.over, color: '#6a2fb5' },
   cards: { flexDirection: 'row', gap: spacing.sm },
-  gift: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm },
-  giftNext: { borderColor: colors.trim },
-  step: { color: colors.accent, fontSize: 10.5, fontWeight: '900', letterSpacing: 0.8 },
-  name: { color: colors.text, fontSize: 14, fontWeight: '800' },
-  kind: { color: colors.accent, fontSize: 11.5, fontWeight: '700' },
-  line: { color: colors.muted, fontSize: 11.5, lineHeight: 15.5, marginTop: 1 },
-  who: { color: '#8f88c4', fontSize: 11, marginTop: 1 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: 'rgba(20,10,24,0.75)', borderColor: '#8a4a1a', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-  topName: { color: '#e8a24a', fontWeight: '900' },
-  pages: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  page: { flex: 1, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.border, borderRadius: radius.sm, borderWidth: 2, borderColor: 'transparent' },
-  pageDone: { backgroundColor: 'rgba(95,224,122,0.22)' },
-  pageOn: { backgroundColor: colors.trim },
-  pageText: { color: colors.text, fontSize: 12.5, fontWeight: '900' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderColor: 'transparent', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 4 },
-  big: { backgroundColor: colors.surfaceAlt, borderColor: colors.border, paddingVertical: spacing.sm },
-  crown: { backgroundColor: '#1c1016', borderColor: '#c8702a', borderWidth: 2 },
-  had: { backgroundColor: 'rgba(95,224,122,0.08)', borderColor: 'rgba(95,224,122,0.4)' },
-  number: { color: colors.trim, fontSize: 20, fontWeight: '900', width: 38, textAlign: 'center' },
-  mark: { color: colors.muted, fontSize: 12, fontWeight: '800', maxWidth: 90, textAlign: 'right' },
-  foot: { color: colors.muted, fontSize: 12, textAlign: 'center', paddingVertical: 4 },
-  won: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: '#3a2a5c', borderColor: colors.trim, borderWidth: 2, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 7 },
-  wonOver: { color: colors.trim, fontSize: 10.5, fontWeight: '900', letterSpacing: 1.6 },
-  wonName: { color: colors.text, fontSize: 18, fontWeight: '900' },
-  wonLine: { color: '#d9d0f2', fontSize: 11.5, lineHeight: 15 },
+  gift: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  step: { ...type.over, fontSize: 10.5, letterSpacing: 0.7, color: paper.link },
+  name: { ...type.name, color: paper.text },
+  kind: { ...type.small, color: paper.link },
+  line: { ...type.small, color: paper.soft, marginTop: 1 },
+  who: { ...type.small, fontSize: 11, color: '#6a2fb5', marginTop: 1 },
+  // (Not for paper: what's up there's in the dark.)
+  top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: '#2a1420', borderColor: '#b8620a', borderWidth: 2, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+  topName: { fontFamily: fonts.heavy, color: '#ffb52e' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderColor: 'transparent', borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 4 },
+  big: { backgroundColor: 'rgba(255,250,232,0.86)', borderColor: paper.edge, paddingVertical: spacing.sm },
+  crown: { backgroundColor: '#2a1420', borderColor: '#ff9a2e', borderWidth: 2.5 },
+  had: { backgroundColor: 'rgba(40,160,70,0.14)', borderColor: 'rgba(29,122,51,0.55)' },
+  number: { fontFamily: fonts.title, color: paper.gold, fontSize: 21, width: 40, textAlign: 'center' },
+  mark: { ...type.small, fontFamily: fonts.heavy, color: paper.soft, fontSize: 12, maxWidth: 90, textAlign: 'right' },
+  foot: { ...type.small, color: paper.soft, textAlign: 'center', paddingVertical: 4 },
+  won: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: paper.cardOn, borderColor: '#e08a00', borderWidth: 2.5, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 6 },
+  wonOver: { ...type.over, color: paper.gold },
+  wonName: { ...type.name, fontSize: 18, lineHeight: 22, color: paper.head },
+  wonLine: { ...type.small, color: paper.text },
   next: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   coming: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  summit: { alignItems: 'center', gap: spacing.md, maxWidth: 640, backgroundColor: 'rgba(16,7,12,0.94)', borderColor: '#ffb52e', borderWidth: 3, borderRadius: radius.lg, paddingHorizontal: 26, paddingVertical: 16 },
-  summitOver: { color: '#ffb52e', fontSize: 12, fontWeight: '900', letterSpacing: 2.4 },
-  summitName: { color: '#ffe9b0', fontSize: 27, fontWeight: '900' },
-  summitLine: { color: '#f3dcc4', fontSize: 13.5, lineHeight: 18.5 },
-  summitTitle: { color: '#ffb52e', fontSize: 15, fontWeight: '900' },
-  halo: { borderRadius: 70, borderWidth: 4, borderColor: '#ff7a1e', padding: 4, backgroundColor: '#2a0f0a' },
+  summit: { alignItems: 'center', gap: spacing.md, maxWidth: 640, backgroundColor: 'rgba(32,12,20,0.96)', borderColor: '#ffb52e', borderWidth: 4, borderRadius: radius.lg, paddingHorizontal: 26, paddingVertical: 14, overflow: 'hidden' },
+  summitOver: { ...type.over, color: '#ffb52e', fontSize: 12, letterSpacing: 2.2 },
+  summitName: { fontFamily: fonts.title, color: '#ffe9b0', fontSize: 29, lineHeight: 34 },
+  summitLine: { ...type.body, fontSize: 14, lineHeight: 18.5, color: '#f3dcc4' },
+  summitTitle: { fontFamily: fonts.slant, color: '#ffb52e', fontSize: 17, lineHeight: 21 },
+  halo: { borderRadius: 70, borderWidth: 4, borderColor: '#ff9a2e', padding: 4, backgroundColor: '#3a1410' },
+  haloRays: { position: 'absolute', left: -46, top: -46, opacity: 0.5 },
 });

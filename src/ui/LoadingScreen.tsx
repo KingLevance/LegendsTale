@@ -4,12 +4,12 @@
 import React, { memo, useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from './theme';
+import { Art, Backing, Enter, Outlined, Pill } from './kit';
+import { colors, GOLD, grad, INK, shade, type } from './theme';
 
 const NATIVE = Platform.OS !== 'web';
-const BAR = 220;
-const GATE = 96;
-const STUD = 8;
+const BAR = 268;
+const GATE = 118;
 
 const TIPS = [
   'Spells that share your weapon’s element make it resonate, and hit harder.',
@@ -30,8 +30,8 @@ const TIPS = [
   'Pinch with two fingers to pull the camera in or out.',
 ];
 
-/** `progress` runs from 0 to 1; `tint` is the colour the gate glows (your magic's). */
-export const LoadingScreen = memo(function LoadingScreen({ kicker, title, note, progress, tint = '#b79cff' }: { kicker: string; title: string; note: string; progress: number; tint?: string }) {
+/** `progress` runs from 0 to 1; `tint` is the colour the gate glows (your magic's). Without a `title`, it's the game's own. */
+export const LoadingScreen = memo(function LoadingScreen({ kicker, title, note, progress, tint = '#b79cff' }: { kicker: string; title?: string; note: string; progress: number; tint?: string }) {
   const insets = useSafeAreaInsets();
   const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]);
   const [spin] = useState(() => new Animated.Value(0));
@@ -65,61 +65,67 @@ export const LoadingScreen = memo(function LoadingScreen({ kicker, title, note, 
   }, [bar, progress, shown]);
 
   const turn = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  const back = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-720deg'] });
   return (
-    <View style={styles.root}>
-      {/* A soft light behind the gate (three steps of it: no gradients here). */}
-      {[460, 320, 200].map((d) => (
-        <View key={d} style={[styles.halo, { width: d, height: d, borderRadius: d / 2, backgroundColor: tint }]} />
-      ))}
+    <View style={styles.root} testID="loading">
+      <Backing of="night" />
       <View style={styles.middle}>
-        <View style={styles.gate}>
-          <Animated.View style={[styles.glow, { backgroundColor: tint, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.12, 0.3] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1.06] }) }] }]} />
-          <Animated.View style={[styles.outer, { transform: [{ rotate: turn }] }]}>
-            <View style={[styles.stud, { top: -STUD / 2 - 1, left: (GATE - 4 - STUD) / 2 }]} />
-            <View style={[styles.stud, { bottom: -STUD / 2 - 1, left: (GATE - 4 - STUD) / 2 }]} />
-            <View style={[styles.stud, { left: -STUD / 2 - 1, top: (GATE - 4 - STUD) / 2 }]} />
-            <View style={[styles.stud, { right: -STUD / 2 - 1, top: (GATE - 4 - STUD) / 2 }]} />
-          </Animated.View>
-          <Animated.View style={[styles.inner, { borderColor: tint, transform: [{ rotate: back }] }]} />
-          <Animated.View style={[styles.core, { transform: [{ rotate: '45deg' }, { scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.1] }) }] }]} />
-        </View>
-        <Text style={styles.kicker} numberOfLines={1}>
-          {kicker.toUpperCase()}
-        </Text>
-        <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>
-          {title}
-        </Text>
-        <View style={styles.track}>
-          <Animated.View style={[styles.fill, { transform: [{ translateX: bar.interpolate({ inputRange: [0, 1], outputRange: [-BAR, 0] }) }] }]} />
+        {title ? (
+          <>
+            <View style={styles.gate}>
+              <Animated.View style={[styles.glow, { backgroundColor: tint, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.3, 0.6] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.84, 1] }) }] }]} />
+              <Animated.View style={[styles.core, { backgroundColor: tint, transform: [{ rotate: '45deg' }, { scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.1] }) }] }]} />
+              <Animated.View style={{ position: 'absolute', transform: [{ rotate: turn }] }}>
+                <Art of="gate" w={GATE} />
+              </Animated.View>
+            </View>
+            <Text style={styles.kicker} numberOfLines={1}>
+              {kicker.toUpperCase()}
+            </Text>
+            <Outlined style={styles.title} line={2.5}>{title}</Outlined>
+          </>
+        ) : (
+          <>
+            <Art of="logo" w={352} h={170} />
+            <Text style={[styles.kicker, { marginBottom: 6 }]}>{kicker.toUpperCase()}</Text>
+          </>
+        )}
+        <View style={[styles.rim, GOLD]}>
+          <View style={styles.track}>
+            <Animated.View style={[styles.fill, FILL, { transform: [{ translateX: bar.interpolate({ inputRange: [0, 1], outputRange: [-BAR, 0] }) }] }]} />
+          </View>
         </View>
         <Text style={styles.note} numberOfLines={1}>
           {note}
         </Text>
       </View>
-      <Text style={[styles.tip, { bottom: insets.bottom + 14, left: insets.left + 24, right: insets.right + 24 }]} numberOfLines={2}>
-        <Text style={styles.tipLabel}>TIP </Text>
-        {tip}
-      </Text>
+      <View style={[styles.tips, { bottom: insets.bottom + 10, left: insets.left + 24, right: insets.right + 24 }]}>
+        <Enter delay={250}>
+          <Pill style={styles.tip}>
+            <Art of="spark" w={18} />
+            <Text style={styles.tipText} numberOfLines={2}>
+              {tip}
+            </Text>
+          </Pill>
+        </Enter>
+      </View>
     </View>
   );
 });
+const FILL = grad('#ffc02a', '#fff6b8', '#ffd84a 45%', '#ffb31a 52%', '#e88a00');
 
 const styles = StyleSheet.create({
   root: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  halo: { position: 'absolute', opacity: 0.045 },
-  middle: { alignItems: 'center', paddingBottom: 18 },
-  gate: { width: GATE + 24, height: GATE + 24, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  glow: { position: 'absolute', width: GATE + 20, height: GATE + 20, borderRadius: (GATE + 20) / 2 },
-  outer: { position: 'absolute', width: GATE, height: GATE, borderRadius: GATE / 2, borderWidth: 2, borderColor: 'rgba(233,196,106,0.7)' },
-  stud: { position: 'absolute', width: STUD, height: STUD, backgroundColor: colors.trim, transform: [{ rotate: '45deg' }] },
-  inner: { position: 'absolute', width: GATE - 28, height: GATE - 28, borderRadius: (GATE - 28) / 2, borderWidth: 3, borderStyle: 'dashed' },
-  core: { width: 18, height: 18, backgroundColor: colors.trim, borderRadius: 3 },
-  kicker: { color: colors.trim, fontSize: 11, fontWeight: '900', letterSpacing: 3 },
-  title: { color: colors.text, fontSize: 28, fontWeight: '900', letterSpacing: 1, marginTop: 4, maxWidth: 520, textAlign: 'center' },
-  track: { width: BAR, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden', marginTop: 14 },
-  fill: { width: BAR, height: 4, borderRadius: 2, backgroundColor: colors.trim },
-  note: { color: colors.muted, fontSize: 12, fontWeight: '600', marginTop: 8, minHeight: 16 },
-  tip: { position: 'absolute', color: colors.muted, fontSize: 12, textAlign: 'center' },
-  tipLabel: { color: colors.trim, fontWeight: '900', letterSpacing: 2 },
+  middle: { alignItems: 'center', paddingBottom: 34 },
+  gate: { width: GATE, height: GATE, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  glow: { position: 'absolute', width: GATE - 26, height: GATE - 26, borderRadius: (GATE - 26) / 2 },
+  core: { width: 24, height: 24, borderRadius: 4, borderWidth: 2.5, borderColor: '#fff9e8' },
+  kicker: { ...type.over, ...shade, color: colors.trim, fontSize: 12.5, lineHeight: 17, letterSpacing: 3 },
+  title: { color: colors.text, fontSize: 33, lineHeight: 40, letterSpacing: 0.6 },
+  rim: { borderRadius: 13, borderWidth: 2, borderColor: INK, padding: 2.5, marginTop: 8 },
+  track: { width: BAR, height: 15, borderRadius: 8, borderWidth: 1.5, borderColor: INK, backgroundColor: '#2c1f5e', overflow: 'hidden' },
+  fill: { width: BAR, height: 15 },
+  note: { ...type.body, ...shade, color: colors.text, marginTop: 6, minHeight: 18 },
+  tips: { position: 'absolute', alignItems: 'center' },
+  tip: { paddingHorizontal: 14, paddingVertical: 5, maxWidth: 640 },
+  tipText: { ...type.body, color: colors.text, flexShrink: 1 },
 });

@@ -343,6 +343,13 @@ that it no longer fits, update the script; don't just delete it.
   game (`preloadModels(…, true)`, `warmFxQuietly`), a sliver to a frame. Nothing heavy may be worked out as a module is
   read: that holds up the opening for everybody. Phones run JavaScript without a compiler, so time it that way
   (Chrome with `--js-flags=--jitless`), with great spells equipped.
+- Anything on the glass is made of `src/ui/kit.tsx` and the tokens in `src/ui/theme.ts`; don't style a screen from
+  scratch. Over the world while it's moving: small night enamel (`Plate`, `Pill`, `Bar`, `Say`). Once it's stopped to be
+  read: parchment (`Book` with `Tabs` and `page.card`s, `Sheet`, `Speech` for anybody talking, `Ribbon`), with `paper`'s
+  colours, and `onPaper(color)` for a colour that was meant for the dark. To press: `Button`, `Choice`, or a `Press` (with
+  `ring` if its own corners don't say how round the controller's ring should be). Text takes a style from `type`, or a
+  family from `fonts`, and never a `fontWeight` or `fontStyle` beside it. `Outlined` is for a few words that hardly ever
+  change. The art's in `assets/ui`, drawn by `scripts/make-ui.cjs`.
 - Loading screens are one component, `src/ui/LoadingScreen.tsx`, shown by whoever hosts a `GameCanvas` (the title at
   launch, `play.tsx` for Magacia and for a battle after the portal). The canvas shows nothing of its own while loading:
   it reports progress through `onLoad` and calls `onReady` after its first drawn frame (or on failing to start). In

@@ -4,8 +4,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePadKind, usePadSeen } from '../pad/usePad';
 import { PadMark } from '../ui/PadMark';
-import { Press } from '../ui/Press';
-import { colors } from '../ui/theme';
+import { Book, page, Pill, Scrim } from '../ui/kit';
+import { colors, fonts, paper, type } from '../ui/theme';
 
 const LEFT: [string[] | string, string][] = [
   ['Left stick', 'Move'],
@@ -42,18 +42,14 @@ export function PadHelp({ onClose }: { onClose: () => void }) {
     </View>
   );
   return (
-    <View style={styles.scrim} {...{ dataSet: { panel: '1' } }}>
-      <View style={styles.window}>
-        <Text style={styles.title}>Controller</Text>
-        <View style={{ flexDirection: 'row', gap: 22 }}>
+    <Scrim style={{ alignItems: 'center', justifyContent: 'center' }}>
+      <Book title="Controller" onClose={onClose}>
+        <View style={[page.roll, styles.columns]}>
           {column(LEFT)}
           {column(RIGHT)}
         </View>
-        <Press onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-          <Text style={styles.closeText}>Close</Text>
-        </Press>
-      </View>
-    </View>
+      </Book>
+    </Scrim>
   );
 }
 
@@ -76,6 +72,7 @@ export function PadCard() {
   if (!up) return null;
   return (
     <View pointerEvents="none" style={[styles.card, { top: top + 58 }]} accessibilityLiveRegion="polite">
+      <Pill style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 7 }}>
       <Text style={styles.cardText}>{seen ? 'Controller connected' : 'Controller disconnected'}</Text>
       {seen && (
         <>
@@ -83,21 +80,18 @@ export function PadCard() {
           <Text style={styles.cardText}>what the buttons do</Text>
         </>
       )}
+      </Pill>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scrim: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,6,24,0.7)' },
-  window: { padding: 16, gap: 12, borderRadius: 16, backgroundColor: '#1a1636', borderWidth: 2, borderColor: colors.trim, alignItems: 'center' },
-  title: { color: colors.text, fontSize: 20, fontWeight: '900' },
-  column: { width: 300, gap: 4 },
+  columns: { flexDirection: 'row', gap: 18, paddingHorizontal: 16 },
+  column: { width: 300, gap: 3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 28 },
   marks: { width: 88, flexDirection: 'row', justifyContent: 'flex-end', gap: 3 },
-  stick: { color: '#ffe27a', fontSize: 13, fontWeight: '800' },
-  does: { flex: 1, color: colors.text, fontSize: 14 },
-  close: { paddingHorizontal: 26, paddingVertical: 9, borderRadius: 10, backgroundColor: '#2f6fe0' },
-  closeText: { color: '#ffffff', fontSize: 15, fontWeight: '800' },
-  card: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: 'rgba(14,11,36,0.9)', borderWidth: 1, borderColor: 'rgba(255,226,122,0.6)' },
-  cardText: { color: '#fff8ea', fontSize: 14, fontWeight: '700' },
+  stick: { ...type.name, color: paper.head, fontSize: 14 },
+  does: { ...type.body, flex: 1, color: paper.text, fontSize: 14 },
+  card: { position: 'absolute', alignSelf: 'center' },
+  cardText: { fontFamily: fonts.heavy, color: colors.text, fontSize: 14, lineHeight: 19 },
 });

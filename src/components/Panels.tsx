@@ -1,10 +1,9 @@
 /* The windows that open over the world: the three shops, the guild's contract board, and the pay slip after a
    contract. */
-import React, { useEffect, useEffectEvent, useState } from 'react';
+import React, { memo, useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Press as Pressable, Scroll as ScrollView, useTurn } from '../ui/Press';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
+import { Press as Pressable, Scroll as ScrollView } from '../ui/Press';
+import { CONTRACT_BY_ID, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { boardTab, type BoardTab, oldHunts, openContracts, storyContracts } from '../engine/board';
 import { type BoonId, BOONS, payFor, REST, STAIR, startFrom, SUMMIT, TOP_GOLD } from '../engine/climb';
@@ -24,64 +23,36 @@ import { HOSTED, hostSays } from '../engine/lodge';
 import { FOUND, HAND, MATCHED, NIGHT_IDS, nightKind, pagesFor, RECORDS, STONES } from '../engine/records';
 import { playSfx } from '../audio/sound';
 import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, comparing, GATE, gateReady, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
-import type { Action, ContractDef, Element, GameState, Hero, Payout, SpellDef } from '../engine/types';
+import type { Action, ContractDef, Element, GameState, Hero, OutfitId, Payout, SpellDef, StaffId } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, stationIcon, weaponIcon } from '../ui/icons';
-import { colors, radius, spacing } from '../ui/theme';
+import { Amount, Art, Book, Button, type ButtonKind, CountUp, Enter, page as leaf, Plate, Rays, Ribbon, Rule, Scrim, Sheet, Speech, Tabs } from '../ui/kit';
+import { fonts, INK, onPaper, paper, radius, spacing, type } from '../ui/theme';
 import { whoAt, type Station } from '../world/arena';
 import type { ClimbView } from '../world/climb';
 import { SPEAKER } from '../world/exam';
 import { FoeMarks } from './Elements';
-import { type Filter, Filters, passes, TurnMark } from './Filters';
+import { type Filter, Filters, passes } from './Filters';
 import { outfitDetail } from './Inventory';
 import { GiftStrip, gotHere, Ladder, LadderPages, nextGiftLine, pageFor, StepGift, Summit, WonGifts } from './Stair';
 import { LessonTalk, MainQuest, QuestNews, QuestTalk, SideQuests } from './Quests';
 
-export function Btn({ label, onPress, kind = 'plain', disabled }: { label: string; onPress?: () => void; kind?: 'plain' | 'primary' | 'on'; disabled?: boolean }) {
-  return (
-    <Pressable onPress={disabled ? undefined : onPress} style={[styles.btn, kind === 'primary' && styles.btnPrimary, kind === 'on' && styles.btnOn, disabled && styles.btnOff]} accessibilityRole="button" accessibilityLabel={label}>
-      <Text style={styles.btnText}>{label}</Text>
-    </Pressable>
-  );
-}
+export const Btn = ({ label, onPress, kind = 'plain', disabled, size }: { label: string; onPress?: () => void; kind?: ButtonKind; disabled?: boolean; size?: number }) => <Button label={label} onPress={onPress} kind={kind} disabled={disabled} size={size} />;
 
-/** The pages of a window, along the top of it. */
-function Tabs<T extends string>({ of, on, onPick }: { of: { id: T; label: string }[]; on: T; onPick: (id: T) => void }) {
-  useTurn('pages', of.map((t) => t.id), on, onPick);
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <TurnMark of="l1" />
-      {of.map((t) => (
-        <Btn key={t.id} label={t.label} kind={on === t.id ? 'primary' : 'plain'} onPress={() => onPick(t.id)} />
-      ))}
-      <TurnMark of="r1" />
-    </View>
-  );
-}
 /** (With how many there are on, if there are any.) */
 const sideLabel = (hero: Hero) => `Side quests${underWay(hero).length ? ` (${underWay(hero).length})` : ''}`;
 
-function Window({ title, icon, subtitle, right, tabs, page, onClose, children }: { title: string; icon?: string; subtitle: string; right?: string; tabs?: React.ReactNode; page?: string; onClose: () => void; children: React.ReactNode }) {
-  const insets = useSafeAreaInsets();
+/** A window: a book lying open. (`page`: which is showing, for it to begin at the top of.) */
+function Window({ title, icon, subtitle, right, tabs, page, onClose, children }: { title: string; icon?: string; subtitle: string; right?: React.ReactNode; tabs?: React.ReactNode; page?: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    // `data-panel` tells the web mouse controls that clicks in here aren't for the world.
-    <View style={[styles.scrim, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 10, paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }]} {...{ dataSet: { panel: '1' } }}>
-      <View style={styles.window}>
-        <View style={styles.header}>
-          <Icon name={icon} size={40} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.title}>{title}</Text>
-            <Text style={styles.muted}>{subtitle}</Text>
-          </View>
-          {right && <Text style={styles.gold}>{right}</Text>}
-          <Btn label="Close" onPress={onClose} />
-        </View>
-        {tabs}
-        <ScrollView key={page} contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.sm }}>{children}</ScrollView>
-      </View>
-    </View>
+    <Scrim style={{ alignItems: 'center' }}>
+      <Book title={title} icon={icon} subtitle={subtitle} tabs={tabs} onClose={onClose} style={styles.window} head={right}>
+        <ScrollView key={page} contentContainerStyle={leaf.roll}>{children}</ScrollView>
+      </Book>
+    </Scrim>
   );
 }
+const Purse = ({ hero }: { hero: Hero }) => <Amount of="coin" size={24}>{num(hero.gold)}</Amount>;
 
 /** Buy, or say plainly why not. */
 function BuyButton({ hero, price, rank, verb = 'Buy', onBuy }: { hero: Hero; price: number; rank: number; verb?: string; onBuy: () => void }) {
@@ -97,26 +68,25 @@ function LearnButton({ hero, spell, onLearn }: { hero: Hero; spell: SpellDef; on
   return (
     <View style={{ alignItems: 'flex-end', gap: 3 }}>
       {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label={spell.price ? `Learn · ${spell.price}g` : 'Learn · free'} kind="primary" disabled={hero.gold < spell.price} onPress={onLearn} />}
-      {lock ? <Text style={styles.muted}>{spell.price}g</Text> : null}
+      {lock ? <Text style={leaf.soft}>{spell.price}g</Text> : null}
     </View>
   );
 }
 
 function Row({ icon, name, detail, foes, description, children, active }: { icon: string; name: string; detail: string; foes?: React.ReactNode; description: string; children: React.ReactNode; active?: boolean }) {
   return (
-    <View style={[styles.row, active && styles.rowActive]}>
-      <Icon name={icon} size={38} />
+    <View style={[leaf.card, styles.row, active && leaf.cardOn]}>
+      <Icon name={icon} size={46} />
       <View style={{ flex: 1 }}>
-        <Text style={styles.rowName}>{name}</Text>
-        <Text style={styles.detail}>{detail}</Text>
+        <Text style={leaf.name}>{name}</Text>
+        <Text style={leaf.link}>{detail}</Text>
         {foes}
-        <Text style={styles.muted}>{description}</Text>
+        <Text style={leaf.soft}>{description}</Text>
       </View>
       <View style={styles.rowActions}>{children}</View>
     </View>
   );
 }
-
 
 function spellDetail(s: SpellDef, power: number, weapon: string, form?: Element): string {
   const { school, what, cost } = spellWords(s, power * inFormOf(s, form));
@@ -128,7 +98,7 @@ function spellDetail(s: SpellDef, power: number, weapon: string, form?: Element)
 
 export function StationPanel({ station, state, dispatch, onClose, onAccept, onExam }: { station: Station; state: GameState; dispatch: (a: Action) => void; onClose: () => void; onAccept: (c: ContractDef, other?: boolean) => void; onExam: () => void }) {
   const { hero } = state;
-  const gold = `${hero.gold} gold`;
+  const gold = <Purse hero={hero} />;
   const title = station.name;
   const badge = stationIcon(station);
   const power = battleStats(hero).power;
@@ -163,7 +133,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   if (station.id === 'staffs') {
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “Have a swing of anything you like. A better one makes all your spells hit harder, too.”`} right={gold} tabs={<Filters on={only} onPick={setOnly} magic />} page={only} onClose={onClose}>
-        <Text style={styles.muted}>There’s more than this about. Some weapons only turn up in the spoils of a contract, and a few belong to people who’d have to be asked: try the teachers.</Text>
+        <Text style={leaf.soft}>There’s more than this about. Some weapons only turn up in the spoils of a contract, and a few belong to people who’d have to be asked: try the teachers.</Text>
         {Object.values(STAFFS).filter((s) => ((s.from ?? 'shop') === 'shop' || hero.staffs.includes(s.id)) && passes(only, hero.staffs.includes(s.id), s.element)).map((s) => {
           const owned = hero.staffs.includes(s.id);
           const equipped = hero.loadout.staff === s.id;
@@ -228,7 +198,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “${lines[hero.spells.length % lines.length]}”`} right={gold} tabs={<Filters on={only} onPick={setOnly} mine="Learned" />} page={only} onClose={onClose}>
         {asks}
-        <Text style={styles.muted}>{resonanceNote(hero)}</Text>
+        <Text style={leaf.soft}>{resonanceNote(hero)}</Text>
         {Object.values(SPELLS).filter((s) => !s.archived && !s.secret && s.element === station.school && passes(only, hero.spells.includes(s.id))).sort((a, b) => a.rank - b.rank || a.price - b.price).map((s) => {
           const owned = hero.spells.includes(s.id);
           const slot = hero.loadout.spells.indexOf(s.id);
@@ -263,7 +233,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     { id: 'contracts', label: 'Contracts' },
   ];
   return (
-    <Window title={title} icon={badge} subtitle={`${station.keeper}: “${vennSays(hero)}”`} right={`${RANKS[rankOf(hero.renown)].name} · ${hero.renown} renown`} tabs={<Tabs of={pages} on={page} onPick={setPage} />} page={page} onClose={onClose}>
+    <Window title={title} icon={badge} subtitle={`${station.keeper}: “${vennSays(hero)}”`} right={<Amount of="fame" size={22} text={{ fontSize: 14 }}>{`${RANKS[rankOf(hero.renown)].name} · ${hero.renown}`}</Amount>} tabs={<Tabs of={pages} on={page} onPick={setPage} />} page={page} onClose={onClose}>
       {page === 'main' && (
         <>
           <MainQuest hero={hero} dispatch={dispatch} />
@@ -274,13 +244,13 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
       {page === 'side' && (
         <>
           <SideQuests hero={hero} dispatch={dispatch} onAccept={onAccept} />
-          {again.length > 0 && <Text style={[styles.muted, { marginTop: 6 }]}>Hunts you’ve finished, if you’d like another go:</Text>}
+          {again.length > 0 && <Text style={[leaf.soft, { marginTop: 6 }]}>Hunts you’ve finished, if you’d like another go:</Text>}
           {list(again)}
         </>
       )}
       {page === 'contracts' && (
         <>
-          <Text style={styles.muted}>{peace ? 'Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.' : 'Paid work for any mage with a license. Take these as often as you like, for the gold and the renown.'}</Text>
+          <Text style={leaf.soft}>{peace ? 'Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.' : 'Paid work for any mage with a license. Take these as often as you like, for the gold and the renown.'}</Text>
           {openContracts(hero).map((c) => (
             <React.Fragment key={c.id}>
               <ContractRow hero={hero} c={c} peace={peace} onAccept={onAccept} />
@@ -339,42 +309,79 @@ function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef;
 /** The exam's end: the license itself. (`first`: they've just earned it; otherwise it was practice.) */
 export function LicensePanel({ hero, first, onDone }: { hero: Hero; first: boolean; onDone: () => void }) {
   return (
-    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
-      <View style={[styles.slip, styles.license]}>
-        <Text style={styles.licenseOver}>THE CONCORD OF MAGACIA</Text>
-        <Text style={styles.licenseTitle}>MAGE LICENSE</Text>
-        <View style={styles.licenseRule} />
-        <Text style={styles.licenseName}>{hero.name}</Text>
-        <Text style={styles.licenseBody}>is licensed to take up contracts for any nation that asks, by leave of the Concord, and for the good of the peace.</Text>
-        <Text style={styles.licenseSign}>Venn, Grandmaster</Text>
-        <View style={styles.licenseRule} />
-        {first ? (
-          <Text style={styles.licenseBody}>
-            Stipend: {STIPEND.gold} gold. Concord tithe: {STIPEND.tithe}. Yours: {STIPEND.gold - STIPEND.tithe} gold.
-          </Text>
-        ) : (
-          <Text style={styles.licenseBody}>You already hold this one. Practice noted.</Text>
-        )}
-        <Text style={styles.small}>The bearer gives up, for the upkeep of the peace, fifteen parts in the hundred of every fee, and a little of themselves daily.</Text>
-        <Btn label="Into Magacia" kind="primary" onPress={onDone} />
+    <Letter over="THE CONCORD OF MAGACIA" title="MAGE LICENSE">
+      <Text style={styles.licenseName}>{hero.name}</Text>
+      <Text style={styles.letterText}>is licensed to take up contracts for any nation that asks, by leave of the Concord, and for the good of the peace.</Text>
+      <Text style={styles.sign}>Venn, Grandmaster</Text>
+      <Rule />
+      {first ? (
+        <Text style={styles.letterText}>
+          Stipend: {STIPEND.gold} gold. Concord tithe: {STIPEND.tithe}. Yours: {STIPEND.gold - STIPEND.tithe} gold.
+        </Text>
+      ) : (
+        <Text style={styles.letterText}>You already hold this one. Practice noted.</Text>
+      )}
+      <Text style={styles.small}>The bearer gives up, for the upkeep of the peace, fifteen parts in the hundred of every fee, and a little of themselves daily.</Text>
+      <View style={styles.stamp}>
+        <Icon name="exam" size={58} />
       </View>
-    </View>
+      <Btn label="Into Magacia" kind="primary" size={40} onPress={onDone} />
+    </Letter>
+  );
+}
+
+/** Something written, held up to be read: what it is, a title, a line across, and the rest. (`below`: under the sheet.) */
+function Letter({ over, title, wide, below, children }: { over: string; title: string; wide?: boolean; below?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Scrim style={styles.middle}>
+      <LetterSheet over={over} title={title} wide={wide}>{children}</LetterSheet>
+      {below}
+    </Scrim>
+  );
+}
+const LetterSheet = ({ over, title, wide, children }: { over: string; title: string; wide?: boolean; children: React.ReactNode }) => (
+  <Enter style={[styles.letter, wide && { maxWidth: 560 }]}>
+    <Sheet inner={styles.letterIn}>
+      <Text style={styles.letterOver}>{over}</Text>
+      <Text style={[styles.letterTitle, wide && { fontSize: 21, lineHeight: 25 }]}>{title}</Text>
+      <Rule />
+      {children}
+    </Sheet>
+  </Enter>
+);
+/** Something to be decided: the question, and whatever there is to choose from. */
+const Ask = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <Scrim style={styles.middle}>
+    <Enter style={styles.ask}>
+      <Sheet inner={styles.askIn}>
+        <Text style={styles.askTitle}>{title}</Text>
+        {children}
+      </Sheet>
+    </Enter>
+  </Scrim>
+);
+const BOON_ICON: Record<BoonId, string> = { might: 'heavy', heart: 'mend', spring: 'drop', thirst: 'fallen', haste: 'chronolock', feet: 'shoe', fury: 'special', swift: 'blink', chance: 'phoenix' };
+/** One of the answers. (`boon`: with its picture, one of three abreast.) */
+function Answer({ name, means, onPress, out, half, boon }: { name: string; means: string; onPress: () => void; out?: boolean; half?: boolean; boon?: BoonId }) {
+  return (
+    <Pressable onPress={onPress} disabled={out} style={[styles.answer, half && { width: '48.5%' }, !!boon && styles.boon, out && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={`${name}. ${means}`}>
+      {boon ? <Icon name={BOON_ICON[boon]} size={52} /> : null}
+      <Text style={styles.answerName}>{name}</Text>
+      <Text style={[styles.answerText, !!boon && { textAlign: 'center' }]}>{means}</Text>
+    </Pressable>
   );
 }
 
 /** Leaving the exam early. */
 export function SkipPanel({ first, onStay, onLeave }: { first: boolean; onStay: () => void; onLeave: () => void }) {
   return (
-    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
-      <View style={[styles.slip, { maxWidth: 420 }]}>
-        <Text style={styles.title}>Leave the exam?</Text>
-        <Text style={[styles.muted, { textAlign: 'center', fontSize: 13 }]}>{first ? 'You’ll get your license either way. You can come back to the exam any time at the Guild Contract Board.' : 'You can sit it again any time at the Guild Contract Board.'}</Text>
-        <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: 6 }}>
-          <Btn label="Keep going" kind="primary" onPress={onStay} />
-          <Btn label="Leave" onPress={onLeave} />
-        </View>
+    <Ask title="Leave the exam?">
+      <Text style={styles.askText}>{first ? 'You’ll get your license either way. You can come back to the exam any time at the Guild Contract Board.' : 'You can sit it again any time at the Guild Contract Board.'}</Text>
+      <View style={styles.pair}>
+        <Btn label="Keep going" kind="primary" size={40} onPress={onStay} />
+        <Btn label="Leave" size={40} onPress={onLeave} />
       </View>
-    </View>
+    </Ask>
   );
 }
 
@@ -382,34 +389,92 @@ export function SkipPanel({ first, onStay, onLeave }: { first: boolean; onStay: 
 const num = (n: number) => Math.round(n).toLocaleString('en-US');
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-/** How the contract was fought: the grade in a seal, and the figures behind it. */
-function ReportCard({ payout }: { payout: Payout }) {
-  const { report: r, grade } = payout;
-  if (!r || !grade) return null;
-  const tint = GRADE_COLOR[grade];
+/** One of the figures: what it is, over what it's of. */
+const Figure = ({ n, of }: { n: string; of: string }) => (
+  <View style={styles.figure} accessible accessibilityLabel={`${n} ${of}`}>
+    <Text style={styles.figureN} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{n}</Text>
+    <Text style={styles.figureOf} numberOfLines={1}>{of}</Text>
+  </View>
+);
+/** How the contract was fought: the grade, stamped on it, and the figures behind it. */
+const ReportCard = memo(function ReportCard({ payout, calm }: { payout: Payout; calm: boolean }) {
+  const { report: r, grade, kills } = payout;
+  if (!r || !grade) return calm ? <Text style={leaf.soft}>Nobody fought anybody</Text> : <Figure n={num(kills)} of={kills === 1 ? 'foe felled' : 'foes felled'} />;
   return (
-    <View style={styles.card}>
-      <View style={[styles.seal, { borderColor: tint, backgroundColor: `${tint}22` }]} accessibilityLabel={`Grade ${grade}`}>
-        <Text style={[styles.sealLetter, { color: tint }]}>{grade}</Text>
+    <View style={styles.report}>
+      <View style={styles.graded}>
+        {(grade === 'S' || grade === 'A') && <Rays size={170} color={grade === 'S' ? '#ffb31a' : '#6fd86a'} style={styles.graderays} />}
+        <Enter drop delay={380}>
+          <View accessible accessibilityLabel={`Grade ${grade}`}>
+            <Art of={`seal_${grade}`} w={104} />
+          </View>
+        </Enter>
+        <Text style={[styles.gradeWord, { color: grade === 'S' ? paper.gold : onPaper(GRADE_COLOR[grade]) }]}>{GRADE_WORD[grade]}</Text>
+        {payout.newBest ? (
+          <Enter delay={700}>
+            <Text style={styles.newBest}>New best!</Text>
+          </Enter>
+        ) : null}
       </View>
-      <View style={{ gap: 2 }}>
-        <Text style={[styles.cardWord, { color: tint }]}>
-          {GRADE_WORD[grade]}
-          {payout.newBest ? '  ·  New best!' : ''}
-        </Text>
-        <Text style={styles.cardBig}>
-          {num(r.dealt)} <Text style={styles.cardUnit}>damage done</Text>
-        </Text>
-        <Text style={styles.cardLine}>
-          {num(payout.perMinute ?? 0)} a minute · biggest hit {num(r.best)}
-        </Text>
-        <Text style={styles.cardLine}>
-          {num(r.taken)} taken · {r.falls === 0 ? 'never fell' : r.falls === 1 ? 'fell once' : `fell ${r.falls} times`} · {clock(r.time)}
-        </Text>
+      <View style={styles.figures}>
+        <View style={styles.dealt}>
+          <CountUp to={r.dealt} delay={250} style={[styles.dealtN, r.dealt >= 1e6 && styles.dealtBig]} />
+          <Text style={styles.dealtOf}>damage done</Text>
+        </View>
+        <View style={styles.figureRow}>
+          <Figure n={num(payout.perMinute ?? 0)} of="a minute" />
+          <Figure n={num(r.best)} of="biggest hit" />
+          <Figure n={num(kills)} of={kills === 1 ? 'foe felled' : 'foes felled'} />
+        </View>
+        <View style={styles.figureRow}>
+          <Figure n={num(r.taken)} of="damage taken" />
+          <Figure n={r.falls === 0 ? 'Never' : r.falls === 1 ? 'Once' : `${r.falls} times`} of="you fell" />
+          <Figure n={clock(r.time)} of="time" />
+        </View>
       </View>
     </View>
   );
+});
+
+/** Something that came of it, with its picture: on a card, or (`small`) in a line. */
+interface Win {
+  picture?: 'level' | 'fame';
+  icon?: string;
+  over: string;
+  name: string;
+  text?: string;
+  n?: number;
 }
+const Won = ({ picture, icon, over, name, text, n, delay, small }: Win & { delay: number; small?: boolean }) => {
+  const size = small ? 24 : 38;
+  return (
+    <Enter delay={delay}>
+      <View style={[styles.won, small && styles.wonSmall]} accessible accessibilityLabel={`${over.toLowerCase()}: ${name} ${text ?? ''}`}>
+        {icon ? <Icon name={icon} size={size} /> : (
+          <View style={styles.wonArt}>
+            <Art of={picture!} w={size} h={picture === 'level' ? size * 1.06 : size} />
+            {n !== undefined && <Text style={[styles.wonN, small && { fontSize: 11, lineHeight: 14 }]}>{n}</Text>}
+          </View>
+        )}
+        <View style={!small && { flex: 1 }}>
+          <Text style={[leaf.over, small && styles.wonOver]}>{over}</Text>
+          <Text style={[styles.wonName, small && { fontSize: 14, lineHeight: 17 }]}>{name}</Text>
+          {text ? <Text style={leaf.soft}>{text}</Text> : null}
+        </View>
+      </View>
+    </Enter>
+  );
+};
+/** What you were paid: a purse, a name for yourself, and what you've learned by it. */
+const Paid = ({ of, n, what, delay }: { of: 'coin' | 'fame' | 'gem'; n: number; what: string; delay: number }) => (
+  <Enter delay={delay}>
+    <Plate inner={styles.paid}>
+      <Art of={of} w={24} />
+      <CountUp to={n} delay={delay} before="+" style={styles.paidN} />
+      <Text style={styles.paidOf}>{what}</Text>
+    </Plate>
+  </Enter>
+);
 
 /** Your notebook: what doesn't add up, and what you've yet to find. */
 export function NotebookPanel({ hero, dispatch, onAccept, onClose }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void; onClose: () => void }) {
@@ -441,19 +506,19 @@ function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onC
   return (
     <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : letters ? 'Somebody wrote all of it, and you’re getting close.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} tabs={tabs} page="clues" onClose={onClose}>
       {(revealed ? [...since, ...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, REVEAL, ...pell, ...first] : [...pell, ...first]).map((n) => (
-        <View key={n.title} style={styles.note}>
+        <View key={n.title} style={leaf.card}>
           <Text style={styles.noteTitle}>{n.title}</Text>
           <Text style={styles.noteText}>{n.text}</Text>
         </View>
       ))}
       {clues.map((id) => (
-        <View key={id} style={styles.note}>
+        <View key={id} style={leaf.card}>
           <Text style={styles.noteTitle}>{RISING[id].clue.title}</Text>
           <Text style={styles.noteText}>{RISING[id].clue.text}</Text>
           <Text style={styles.noteFrom}>{CONTRACT_BY_ID[id].name}</Text>
         </View>
       ))}
-      <View style={styles.note}>
+      <View style={leaf.card}>
         <Text style={styles.noteTitle}>The tithe</Text>
         <Text style={styles.noteText}>The Concord has taken {num(hero.tithed ?? 0)} gold on the wars you’ve fought in so far.</Text>
       </View>
@@ -478,84 +543,62 @@ export function RookPanel({ hero, dispatch, onDone }: { hero: Hero; dispatch: (a
   const [wrong, setWrong] = useState<string[]>([]);
   if (asked && comparing(hero))
     return (
-      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
-        <View style={[styles.slip, { maxWidth: 600, gap: 7 }]}>
-          <Text style={styles.title}>{HAND.ask}</Text>
-          <Text style={[styles.choiceMeans, { textAlign: 'center' }]}>{HAND.look}</Text>
-          {wrong.length > 0 && <Text style={[styles.choiceMeans, { textAlign: 'center', color: SPEAKER.rook.color }]}>{HAND.with.find((s) => s.id === wrong[wrong.length - 1])!.no}</Text>}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, justifyContent: 'center' }}>
-            {HAND.with.map((s) => {
-              const out = wrong.includes(s.id);
-              return (
-                <Pressable
-                  key={s.id}
-                  disabled={out}
-                  onPress={() => {
-                    if (s.no) return setWrong([...wrong, s.id]);
-                    setLines(HAND.after);
-                    setI(0);
-                    setAsked(false);
-                    dispatch({ type: 'match' });
-                  }}
-                  style={[styles.choice, { width: '48%', paddingVertical: 8, opacity: out ? 0.4 : 1 }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${s.name}. ${s.means}`}
-                >
-                  <Text style={styles.choiceName}>{s.name}</Text>
-                  <Text style={styles.choiceMeans}>{s.means}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+      <Ask title={HAND.ask}>
+        <Text style={styles.askText}>{HAND.look}</Text>
+        {wrong.length > 0 && <Text style={[styles.askText, { color: onPaper(SPEAKER.rook.color) }]}>{HAND.with.find((s) => s.id === wrong[wrong.length - 1])!.no}</Text>}
+        <View style={styles.answers}>
+          {HAND.with.map((s) => (
+            <Answer
+              key={s.id}
+              half
+              name={s.name}
+              means={s.means}
+              out={wrong.includes(s.id)}
+              onPress={() => {
+                if (s.no) return setWrong([...wrong, s.id]);
+                setLines(HAND.after);
+                setI(0);
+                setAsked(false);
+                dispatch({ type: 'match' });
+              }}
+            />
+          ))}
         </View>
-      </View>
+      </Ask>
     );
   const ask = choosing(hero) || comparing(hero);
   if (asked && choosing(hero))
     return (
-      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
-        <View style={[styles.slip, { maxWidth: 560, gap: 10 }]}>
-          <Text style={styles.title}>{path ? CHOICE[path].label : 'What are you going to do?'}</Text>
-          {path ? (
-            <>
-              <Text style={[styles.noteText, { textAlign: 'center', color: colors.text }]}>{CHOICE[path].means} Perrin will take the other side, and you can’t take this back.</Text>
-              <View style={{ flexDirection: 'row', gap: spacing.md }}>
-                <Btn label="Let me think" onPress={() => setPath(null)} />
-                <Btn
-                  label="I’m sure"
-                  kind="primary"
-                  onPress={() => {
-                    setLines(CHOICE[path].reply);
-                    setI(0);
-                    setAsked(false);
-                    dispatch({ type: 'choose', path });
-                  }}
-                />
-              </View>
-            </>
-          ) : (
-            <>
-              {(['overthrow', 'uphold'] as const).map((p) => (
-                <Pressable key={p} onPress={() => setPath(p)} style={styles.choice} accessibilityRole="button" accessibilityLabel={`${CHOICE[p].label}. ${CHOICE[p].means}`}>
-                  <Text style={styles.choiceName}>{CHOICE[p].label}</Text>
-                  <Text style={styles.choiceMeans}>{CHOICE[p].means}</Text>
-                </Pressable>
-              ))}
-              <Btn label="Not yet" onPress={onDone} />
-            </>
-          )}
-        </View>
-      </View>
+      <Ask title={path ? CHOICE[path].label : 'What are you going to do?'}>
+        {path ? (
+          <>
+            <Text style={styles.askText}>{CHOICE[path].means} Perrin will take the other side, and you can’t take this back.</Text>
+            <View style={styles.pair}>
+              <Btn label="Let me think" size={40} onPress={() => setPath(null)} />
+              <Btn
+                label="I’m sure"
+                kind="primary"
+                size={40}
+                onPress={() => {
+                  setLines(CHOICE[path].reply);
+                  setI(0);
+                  setAsked(false);
+                  dispatch({ type: 'choose', path });
+                }}
+              />
+            </View>
+          </>
+        ) : (
+          <>
+            {(['overthrow', 'uphold'] as const).map((p) => (
+              <Answer key={p} name={CHOICE[p].label} means={CHOICE[p].means} onPress={() => setPath(p)} />
+            ))}
+            <Btn label="Not yet" size={38} onPress={onDone} />
+          </>
+        )}
+      </Ask>
     );
-  return (
-    <Pressable onPress={() => (!last ? setI(i + 1) : ask ? setAsked(true) : onDone())} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`${SPEAKER[who].name}: ${line} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
-      <View style={styles.talk}>
-        <Text style={[styles.talkWho, who !== 'rook' && { color: SPEAKER[who].color }]}>{SPEAKER[who].name}</Text>
-        <Text style={styles.talkText}>{line}</Text>
-        <Text style={styles.talkMore}>{!last ? 'Tap to go on' : comparing(hero) ? 'Tap to compare them' : ask ? 'Tap to answer' : 'Tap to go'}</Text>
-      </View>
-    </Pressable>
-  );
+  return <Speech who={SPEAKER[who].name} color={SPEAKER[who].color} text={line} more={!last ? 'Tap to go on' : comparing(hero) ? 'Tap to compare them' : ask ? 'Tap to answer' : 'Tap to go'} onPress={() => (!last ? setI(i + 1) : ask ? setAsked(true) : onDone())} />;
 }
 
 /** What's been found (the courier's bag, or a page out of the Record House), a page at a time, with whoever's there reading
@@ -567,26 +610,26 @@ export function PapersPanel({ which, hero, onDone }: { which: string; hero: Hero
   const page = pages[i];
   const by = SPEAKER[page.by ?? 'rook'];
   return (
-    <Pressable onPress={() => (last ? onDone() : setI(i + 1))} style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'rgba(8,6,24,0.78)' }]} accessibilityRole="button" accessibilityLabel={`${page.title}. ${page.body.join(' ')} ${page.sign}. ${by.name}: ${page.rook} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
-      <View style={[styles.slip, styles.license, styles.paper]}>
-        <Text style={[styles.licenseOver, { letterSpacing: 1.4, textAlign: 'center' }]}>{page.over}</Text>
-        <Text style={[styles.licenseTitle, styles.paperTitle]}>{page.title}</Text>
-        <View style={styles.licenseRule} />
-        {page.body.map((line) => (
-          <Text key={line} style={styles.licenseBody}>
-            {line}
-          </Text>
-        ))}
-        <Text style={styles.licenseSign}>{page.sign}</Text>
-      </View>
-      <View style={[styles.talk, { paddingVertical: 9 }]}>
-        <Text style={[styles.talkWho, page.by && { color: by.color }]}>{by.name}</Text>
-        <Text style={[styles.talkText, { fontSize: 14.5, lineHeight: 19 }]}>{page.rook}</Text>
-        <Text style={styles.talkMore}>
-          {last ? 'Tap to look up' : 'Tap to read the next one'}{pages.length > 1 ? ` · ${i + 1} of ${pages.length}` : ''}
-        </Text>
-      </View>
-    </Pressable>
+    <Speech
+      small
+      dim="rgba(12,6,34,0.72)"
+      who={by.name}
+      color={by.color}
+      text={page.rook}
+      more={`${last ? 'Tap to look up' : 'Tap to read the next one'}${pages.length > 1 ? ` · ${i + 1} of ${pages.length}` : ''}`}
+      label={`${page.title}. ${page.body.join(' ')} ${page.sign}. ${by.name}: ${page.rook} Tap to go on`}
+      onPress={() => (last ? onDone() : setI(i + 1))}
+      over={
+        <LetterSheet key={i} over={page.over} title={page.title} wide>
+          {page.body.map((line) => (
+            <Text key={line} style={styles.letterText}>
+              {line}
+            </Text>
+          ))}
+          <Text style={styles.sign}>{page.sign}</Text>
+        </LetterSheet>
+      }
+    />
   );
 }
 
@@ -597,26 +640,13 @@ function SallowPanel({ hero, onTake }: { hero: Hero; onTake: () => void }) {
   const scroll = sallowScroll(hero);
   if (last)
     return (
-      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
-        <View style={[styles.slip, styles.license]}>
-          <Text style={styles.licenseOver}>A RUBBING, IN CHARCOAL</Text>
-          <Text style={[styles.licenseTitle, styles.paperTitle]}>{NOTES.rubbing.title}</Text>
-          <View style={styles.licenseRule} />
-          <Text style={styles.licenseBody}>{NOTES.rubbing.text}</Text>
-          {scroll ? <Text style={styles.licenseSign}>And a scroll: {SPELLS[scroll].name}</Text> : null}
-          <Btn label="Take it" kind="primary" onPress={onTake} />
-        </View>
-      </View>
+      <Letter over="A RUBBING, IN CHARCOAL" title={NOTES.rubbing.title}>
+        <Text style={styles.letterText}>{NOTES.rubbing.text}</Text>
+        {scroll ? <Text style={styles.sign}>And a scroll: {SPELLS[scroll].name}</Text> : null}
+        <Btn label="Take it" kind="primary" size={40} onPress={onTake} />
+      </Letter>
     );
-  return (
-    <Pressable onPress={() => setI(i + 1)} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 26, backgroundColor: 'rgba(8,6,24,0.28)' }]} accessibilityRole="button" accessibilityLabel={`Mr. Sallow: ${SALLOW[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
-      <View style={styles.talk}>
-        <Text style={styles.talkWho}>{MAGIC.shadow.teacher}</Text>
-        <Text style={styles.talkText}>{SALLOW[i]}</Text>
-        <Text style={styles.talkMore}>Tap to go on</Text>
-      </View>
-    </Pressable>
-  );
+  return <Speech who={MAGIC.shadow.teacher} color={SPEAKER.sallow.color} text={SALLOW[i]} onPress={() => setI(i + 1)} />;
 }
 
 /** Up in Venn's room: the first time you've seen it, and then whatever it is that couldn't be said at the board. */
@@ -633,24 +663,18 @@ export function StudyPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onV
   const say = (n: number, who: string) => onView({ n: n + 100, who, view: who === 'you' ? 'guest' : 'venn' });
   if (line)
     return (
-      <Pressable
+      <Speech
+        dim="transparent"
+        who={SPEAKER[line.who].name}
+        color={SPEAKER[line.who].color}
+        text={line.text}
         onPress={() => {
           const last = i === lines.length - 1;
           if (last && lines === HOSTED) dispatch({ type: 'hosted' });
           if (last && !asked) onDone();
           else setI(i + 1);
         }}
-        style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 18, backgroundColor: 'transparent' }]}
-        accessibilityRole="button"
-        accessibilityLabel={`${SPEAKER[line.who].name}: ${line.text} Tap to go on`}
-        {...{ dataSet: { panel: '1' } }}
-      >
-        <View style={styles.talk}>
-          <Text style={[styles.talkWho, { color: SPEAKER[line.who].color }]}>{SPEAKER[line.who].name}</Text>
-          <Text style={styles.talkText}>{line.text}</Text>
-          <Text style={styles.talkMore}>Tap to go on</Text>
-        </View>
-      </Pressable>
+      />
     );
   if (asked === 'heir')
     return (
@@ -677,52 +701,34 @@ function VennPanel({ hero, onSay, dispatch, onClose }: { hero: Hero; onSay: (n: 
   useEffect(() => say(i + (stamp ? 0 : 50), 'venn'), [i, stamp]);
   if (stamp && i >= lines.length)
     return (
-      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
-        <View style={[styles.slip, styles.license]}>
-          <Text style={styles.licenseOver}>{STAMP.over}</Text>
-          <Text style={[styles.licenseTitle, styles.paperTitle]}>{STAMP.title}</Text>
-          <View style={styles.licenseRule} />
-          <Text style={styles.licenseBody}>{STAMP.text}</Text>
-          <Btn
-            label={STAMP.button}
-            kind="primary"
-            onPress={() => {
-              setStamp(false);
-              setI(0);
-            }}
-          />
-        </View>
-      </View>
+      <Letter over={STAMP.over} title={STAMP.title}>
+        <Text style={styles.letterText}>{STAMP.text}</Text>
+        <Btn
+          label={STAMP.button}
+          kind="primary"
+          size={40}
+          onPress={() => {
+            setStamp(false);
+            setI(0);
+          }}
+        />
+      </Letter>
     );
   if (i >= lines.length && !given) return <PickPanel hero={hero} dispatch={dispatch} button="Go" onDone={onClose} />;
   if (i >= lines.length)
     return (
-      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
-        <View style={[styles.slip, styles.license]}>
-          <Text style={styles.licenseOver}>FROM GRANDMASTER VENN</Text>
-          <Text style={[styles.licenseTitle, styles.paperTitle]}>{given!.title}</Text>
-          <View style={styles.licenseRule} />
-          <Text style={styles.licenseBody}>{given!.text}</Text>
-          <Btn
-            label="Take it"
-            kind="primary"
-            onPress={() => {
-              dispatch({ type: 'heard' });
-              onClose();
-            }}
-          />
-        </View>
-      </View>
+      <Paper
+        over="FROM GRANDMASTER VENN"
+        title={given!.title}
+        text={given!.text}
+        button="Take it"
+        onDone={() => {
+          dispatch({ type: 'heard' });
+          onClose();
+        }}
+      />
     );
-  return (
-    <Pressable onPress={() => setI(i + 1)} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 18, backgroundColor: 'transparent' }]} accessibilityRole="button" accessibilityLabel={`Grandmaster Venn: ${lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
-      <View style={styles.talk}>
-        <Text style={[styles.talkWho, { color: SPEAKER.venn.color }]}>Grandmaster Venn</Text>
-        <Text style={styles.talkText}>{lines[i]}</Text>
-        <Text style={styles.talkMore}>Tap to go on</Text>
-      </View>
-    </Pressable>
-  );
+  return <Speech dim="transparent" who={SPEAKER.venn.name} color={SPEAKER.venn.color} text={lines[i]} onPress={() => setI(i + 1)} />;
 }
 
 /** Which of the three. */
@@ -730,43 +736,28 @@ function PickPanel({ hero, dispatch, button, onDone }: { hero: Hero; dispatch: (
   const { choice, pick } = storyOf(hero);
   const job = jobOf(choice, pick);
   return (
-    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
-      <View style={[styles.slip, { maxWidth: 600, gap: 7 }]}>
-        <Text style={styles.title}>{job ? job.label : PICKING[choice!].ask}</Text>
-        {job ? (
-          <>
-            <Text style={[styles.choiceMeans, { textAlign: 'center' }]}>
-              {PICKING[choice!].note}{choice === 'overthrow' && ` ${CONTRACT_BY_ID[job.id].name} is at the top of the Guild Board.`}
-            </Text>
-            <Btn label={button} kind="primary" onPress={onDone} />
-          </>
-        ) : (
-          JOBS[choice!].map((j) => (
-            <Pressable key={j.id} onPress={() => dispatch({ type: 'pick', id: j.id })} style={[styles.choice, { paddingVertical: 8 }]} accessibilityRole="button" accessibilityLabel={`${j.label}. ${j.means}`}>
-              <Text style={styles.choiceName}>{j.label}</Text>
-              <Text style={styles.choiceMeans}>{j.means}</Text>
-            </Pressable>
-          ))
-        )}
-      </View>
-    </View>
+    <Ask title={job ? job.label : PICKING[choice!].ask}>
+      {job ? (
+        <>
+          <Text style={styles.askText}>
+            {PICKING[choice!].note}{choice === 'overthrow' && ` ${CONTRACT_BY_ID[job.id].name} is at the top of the Guild Board.`}
+          </Text>
+          <Btn label={button} kind="primary" size={40} onPress={onDone} />
+        </>
+      ) : (
+        JOBS[choice!].map((j) => <Answer key={j.id} name={j.label} means={j.means} onPress={() => dispatch({ type: 'pick', id: j.id })} />)
+      )}
+    </Ask>
   );
 }
 
 /** A paper you've been handed, or are leaving for somebody. */
-function Paper({ over, title, text, button, onDone }: { over: string; title: string; text: string; button: string; onDone: () => void }) {
-  return (
-    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
-      <View style={[styles.slip, styles.license]}>
-        <Text style={styles.licenseOver}>{over}</Text>
-        <Text style={[styles.licenseTitle, styles.paperTitle]}>{title}</Text>
-        <View style={styles.licenseRule} />
-        <Text style={styles.licenseBody}>{text}</Text>
-        <Btn label={button} kind="primary" onPress={onDone} />
-      </View>
-    </View>
-  );
-}
+const Paper = ({ over, title, text, button, onDone }: { over: string; title: string; text: string; button: string; onDone: () => void }) => (
+  <Letter over={over} title={title}>
+    <Text style={styles.letterText}>{text}</Text>
+    <Btn label={button} kind="primary" size={40} onPress={onDone} />
+  </Letter>
+);
 
 /** Up in the Concord's tower: the order, as it comes; or a word from Selwyn. */
 export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onView: (c: { n: number; who: string; view: TowerLine['view']; order?: TowerLine['order'] } | null) => void; dispatch: (a: Action) => void; onDone: () => void }) {
@@ -798,15 +789,7 @@ export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onV
           dispatch({ type: 'ordered' });
           onDone();
         }} />;
-  return (
-    <Pressable onPress={() => (asked || i < lines.length - 1 ? setI(i + 1) : onDone())} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 18, backgroundColor: 'transparent' }]} accessibilityRole="button" accessibilityLabel={`${SPEAKER[line.who].name}: ${line.text} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
-      <View style={styles.talk}>
-        <Text style={[styles.talkWho, { color: SPEAKER[line.who].color }]}>{SPEAKER[line.who].name}</Text>
-        <Text style={styles.talkText}>{line.text}</Text>
-        <Text style={styles.talkMore}>Tap to go on</Text>
-      </View>
-    </Pressable>
-  );
+  return <Speech dim="transparent" who={SPEAKER[line.who].name} color={SPEAKER[line.who].color} text={line.text} onPress={() => (asked || i < lines.length - 1 ? setI(i + 1) : onDone())} />;
 }
 
 /** The other one who's up for the King's place: a plan, whose it must be, and having it out with her. */
@@ -823,95 +806,65 @@ function HeirPanel({ path, onSay, onDone }: { path: Path; onSay: (n: number, who
   if (stage === 'after') return <Paper {...AFTER_HER} onDone={onDone} />;
   if (stage === 'plan')
     return (
-      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
-        <View style={[styles.slip, styles.license, styles.paper]}>
-          <Text style={styles.licenseOver}>{PLAN.over}</Text>
-          <Text style={[styles.licenseTitle, styles.paperTitle]}>{PLAN.title}</Text>
-          <View style={styles.licenseRule} />
-          {PLAN.body.map((line) => (
-            <Text key={line} style={styles.licenseBody}>
-              {line}
-            </Text>
-          ))}
-          <Text style={styles.licenseSign}>{sign}</Text>
-          <Btn label={ASK} kind="primary" onPress={() => setStage('who')} />
-        </View>
-      </View>
+      <Letter over={PLAN.over} title={PLAN.title} wide>
+        {PLAN.body.map((line) => (
+          <Text key={line} style={styles.letterText}>
+            {line}
+          </Text>
+        ))}
+        <Text style={styles.sign}>{sign}</Text>
+        <Btn label={ASK} kind="primary" size={38} onPress={() => setStage('who')} />
+      </Letter>
     );
   if (stage === 'who') {
     const last = wrong[wrong.length - 1];
     return (
-      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
-        <View style={[styles.slip, { maxWidth: 600, gap: 7 }]}>
-          <Text style={styles.title}>{ASK}</Text>
-          <Text style={[styles.choiceMeans, { textAlign: 'center' }]}>{last ? SUSPECTS.find((s) => s.id === last)!.no : 'It’s one of the four advisers. Think about what the person who wrote it knows.'}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, justifyContent: 'center' }}>
-            {SUSPECTS.map((s) => {
-              const out = wrong.includes(s.id);
-              return (
-                <Pressable
-                  key={s.id}
-                  disabled={out}
-                  onPress={() => {
-                    if (s.no) return setWrong([...wrong, s.id]);
-                    setI(0);
-                    setStage('face');
-                  }}
-                  style={[styles.choice, { width: '48%', paddingVertical: 8, opacity: out ? 0.4 : 1 }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${s.name}. ${s.means}`}
-                >
-                  <Text style={styles.choiceName}>{s.name}</Text>
-                  <Text style={styles.choiceMeans}>{s.means}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Btn label="Read it again" onPress={() => setStage('plan')} />
+      <Ask title={ASK}>
+        <Text style={styles.askText}>{last ? SUSPECTS.find((s) => s.id === last)!.no : 'It’s one of the four advisers. Think about what the person who wrote it knows.'}</Text>
+        <View style={styles.answers}>
+          {SUSPECTS.map((s) => (
+            <Answer
+              key={s.id}
+              half
+              name={s.name}
+              means={s.means}
+              out={wrong.includes(s.id)}
+              onPress={() => {
+                if (s.no) return setWrong([...wrong, s.id]);
+                setI(0);
+                setStage('face');
+              }}
+            />
+          ))}
         </View>
-      </View>
+        <Btn label="Read it again" onPress={() => setStage('plan')} />
+      </Ask>
     );
   }
   const lines = stage === 'before' ? before : follow;
   const [who, text] = lines[i];
   const cell = stage === 'face' && path === 'overthrow' && i > 0;
   const next = () => (i < lines.length - 1 ? setI(i + 1) : stage === 'before' ? setStage('plan') : path === 'uphold' ? setStage('after') : onDone());
-  return (
-    <Pressable onPress={next} style={[styles.scrim, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 18, backgroundColor: cell ? '#080618' : 'transparent' }]} accessibilityRole="button" accessibilityLabel={`${SPEAKER[who].name}: ${text}`} {...{ dataSet: { panel: '1' } }}>
-      <View style={styles.talk}>
-        <Text style={[styles.talkWho, { color: SPEAKER[who].color }]}>{SPEAKER[who].name}</Text>
-        <Text style={styles.talkText}>{text}</Text>
-        <Text style={styles.talkMore}>Tap to go on</Text>
-      </View>
-    </Pressable>
-  );
+  return <Speech dim={cell ? '#080618' : 'transparent'} who={SPEAKER[who].name} color={SPEAKER[who].color} text={text} onPress={next} />;
 }
 
 /** He's beaten: what happens to him, or to the seat, is up to you. The world stands still for it. */
 export function KingPanel({ path, onChoose }: { path: Path; onChoose: (e: Ending) => void }) {
   const [e, setE] = useState<Ending | null>(null);
   return (
-    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
-      <View style={[styles.slip, { maxWidth: 560, gap: 10 }]}>
-        <Text style={styles.title}>{e ? ENDING[e].label : path === 'uphold' ? 'What are you going to do with the chair?' : 'What are you going to do with him?'}</Text>
-        {e ? (
-          <>
-            <Text style={[styles.choiceMeans, { textAlign: 'center' }]}>{ENDING[e].means} You can’t take this back.</Text>
-            <View style={{ flexDirection: 'row', gap: spacing.md }}>
-              <Btn label="Let me think" onPress={() => setE(null)} />
-              <Btn label="I’m sure" kind="primary" onPress={() => onChoose(e)} />
-            </View>
-          </>
-        ) : (
-          ENDINGS[path].map((q) => (
-            <Pressable key={q} onPress={() => setE(q)} style={styles.choice} accessibilityRole="button" accessibilityLabel={`${ENDING[q].label}. ${ENDING[q].means}`}>
-              <Text style={styles.choiceName}>{ENDING[q].label}</Text>
-              <Text style={styles.choiceMeans}>{ENDING[q].means}</Text>
-            </Pressable>
-          ))
-        )}
-      </View>
-    </View>
+    <Ask title={e ? ENDING[e].label : path === 'uphold' ? 'What are you going to do with the chair?' : 'What are you going to do with him?'}>
+      {e ? (
+        <>
+          <Text style={styles.askText}>{ENDING[e].means} You can’t take this back.</Text>
+          <View style={styles.pair}>
+            <Btn label="Let me think" size={40} onPress={() => setE(null)} />
+            <Btn label="I’m sure" kind="primary" size={40} onPress={() => onChoose(e)} />
+          </View>
+        </>
+      ) : (
+        ENDINGS[path].map((q) => <Answer key={q} name={ENDING[q].label} means={ENDING[q].means} onPress={() => setE(q)} />)
+      )}
+    </Ask>
   );
 }
 
@@ -932,30 +885,28 @@ export function StairPanel({ hero, climb, onPick }: { hero: Hero; climb: ClimbVi
   // (The top of it, the first time: that's all there is to look at, till you've had enough of looking.)
   if (at === SUMMIT && !owed && got.includes(at) && !seen)
     return (
-      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12, backgroundColor: 'rgba(8,3,6,0.35)' }]} {...{ dataSet: { panel: '1' } }}>
+      <Scrim style={[styles.middle, { backgroundColor: 'rgba(8,3,6,0.35)' }]}>
         <Summit hero={hero}>
-          <Btn label="Carry on" kind="primary" onPress={() => setSeen(true)} />
+          <Btn label="Carry on" kind="primary" size={40} onPress={() => setSeen(true)} />
         </Summit>
-      </View>
+      </Scrim>
     );
   return (
-    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
-      <View style={[styles.slip, { width: '100%', maxWidth: 640, maxHeight: '100%' }]}>
-        <ScrollView style={{ flexGrow: 0, width: '100%' }} contentContainerStyle={{ alignItems: 'center', gap: 8 }}>
-          <Text style={styles.title}>{owed ? `Before you start: ${owed} to pick` : `Step ${at} won`}</Text>
-          <Text style={[styles.muted, { textAlign: 'center' }]}>
+    <Scrim style={styles.middle}>
+      <Enter style={styles.step}>
+        <Sheet style={{ flexShrink: 1 }} inner={{ flexShrink: 1, paddingHorizontal: 0, paddingVertical: 0 }}>
+        <ScrollView style={{ flexGrow: 0, width: '100%' }} contentContainerStyle={styles.stepIn}>
+          <Text style={styles.askTitle}>{owed ? `Before you start: ${owed} to pick` : `Step ${at} won`}</Text>
+          <Text style={[leaf.soft, { textAlign: 'center', fontSize: 12.5, lineHeight: 16.5 }]}>
             {owed ? `You’re starting from step ${at}${dealt ? `, with ${dealt} ${dealt === 1 ? 'thing' : 'things'} already for the steps below it` : ''}. ` : `So far: ${num(pay.gold)} gold · ${num(pay.renown)} renown · ${num(pay.xp)} XP. You keep it even if you fall. `}Next up: {next}
           </Text>
           <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
             {offer.map((id) => (
-              <Pressable key={id} onPress={() => onPick(id)} style={[styles.choice, styles.boon]} accessibilityRole="button" accessibilityLabel={`${BOONS[id].name}. ${BOONS[id].means}`}>
-                <Text style={styles.choiceName}>{BOONS[id].name}</Text>
-                <Text style={styles.choiceMeans}>{BOONS[id].means}</Text>
-              </Pressable>
+              <Answer key={id} boon={id} name={BOONS[id].name} means={BOONS[id].means} onPress={() => onPick(id)} />
             ))}
           </View>
           {(swaps > 0 || !owed) && (
-            <View style={{ flexDirection: 'row', gap: spacing.md }}>
+            <View style={styles.pair}>
               {swaps > 0 && <Btn label={`Swap these for others (${swaps} left)`} onPress={() => onPick('again')} />}
               {!owed && <Btn label="Go home with what you’ve won" onPress={() => onPick('leave')} />}
             </View>
@@ -963,10 +914,11 @@ export function StairPanel({ hero, climb, onPick }: { hero: Hero; climb: ClimbVi
           <StepGift hero={hero} at={at} got={got}>
             <Btn label="See all" onPress={() => setLadder(true)} />
           </StepGift>
-          {kept.length > 0 && <Text style={[styles.muted, { textAlign: 'center', fontSize: 11 }]}>You’ve got: {kept.map(([id, n]) => `${BOONS[id].name}${n > 1 ? ` ×${n}` : ''}`).join(' · ')}</Text>}
+          {kept.length > 0 && <Text style={[leaf.soft, { textAlign: 'center' }]}>You’ve got: {kept.map(([id, n]) => `${BOONS[id].name}${n > 1 ? ` ×${n}` : ''}`).join(' · ')}</Text>}
         </ScrollView>
-      </View>
-    </View>
+        </Sheet>
+      </Enter>
+    </Scrim>
   );
 }
 
@@ -976,16 +928,13 @@ function EpiloguePanel({ pages, onDone }: { pages: Clue[]; onDone: () => void })
   const last = i >= pages.length - 1;
   const page = pages[i];
   return (
-    <Pressable onPress={() => (last ? onDone() : setI(i + 1))} style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,6,24,0.3)' }]} accessibilityRole="button" accessibilityLabel={`${page.title}. ${page.text} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
-      <View style={[styles.slip, styles.license, styles.paper, { gap: 9 }]}>
-        <Text style={styles.licenseOver}>WHAT CAME AFTER</Text>
-        <Text style={[styles.licenseTitle, styles.paperTitle]}>{page.title}</Text>
-        <View style={styles.licenseRule} />
-        <Text style={[styles.licenseBody, { fontSize: 15, lineHeight: 21 }]}>{page.text}</Text>
-        <Text style={styles.licenseSign}>
+    <Pressable ring={false} onPress={() => (last ? onDone() : setI(i + 1))} style={[StyleSheet.absoluteFill, styles.middle, { backgroundColor: 'rgba(12,6,34,0.3)' }]} accessibilityRole="button" accessibilityLabel={`${page.title}. ${page.text} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+      <LetterSheet key={i} over="WHAT CAME AFTER" title={page.title} wide>
+        <Text style={[styles.letterText, { fontSize: 15.5, lineHeight: 21 }]}>{page.text}</Text>
+        <Text style={styles.sign}>
           {last ? 'Tap to go home' : 'Tap to go on'} · {i + 1} of {pages.length}
         </Text>
-      </View>
+      </LetterSheet>
     </Pressable>
   );
 }
@@ -1001,133 +950,159 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
   const c = CONTRACT_BY_ID[payout.contract];
   const told = payout.settled ? CHOICE[payout.settled].settled : payout.caused ? CAUSED[payout.caused] : payout.followed ? HEIR.uphold.note : payout.helped ? (jobOf(story.choice, payout.helped)?.done ?? null) : payout.ended ? ENDING[payout.ended].told : payout.found ? FOUND[payout.found] : null;
   const calm = !!payout.followed || payout.found === 'searched';
+const news = !!(payout.clue || payout.revealed || payout.quests || payout.feather || payout.climb?.gifts || told);
+  const title = payout.climb ? (payout.climb.to >= payout.climb.from ? `STEP ${payout.climb.to}` : 'BACK DOWN') : payout.followed ? 'ESKERFELL' : calm ? 'NOBODY SAW YOU' : payout.victory ? 'VICTORY' : 'DEFEAT';
+  const drop = payout.dropId;
+  const form = !!drop && drop in OUTFITS;
+  const wins: Win[] = [
+    payout.levelsGained > 0 && { picture: 'level' as const, n: hero.level, over: 'LEVEL UP', name: `You’re level ${hero.level}!`, text: topLevel(hero) ? 'That’s as high as it goes.' : undefined },
+    payout.rankUp && { picture: 'fame' as const, over: 'THE GUILD NAMES YOU', name: `${payout.rankUp}!`, text: rankGift(RANKS.findIndex((r) => r.name === payout.rankUp)) },
+    payout.scroll && { icon: SPELL_ICON(payout.scroll), over: 'LEARNED FROM A SCROLL', name: `${SPELLS[payout.scroll].name}!` },
+    payout.drop && { icon: form ? OUTFIT_ICON(drop as OutfitId) : drop && drop in STAFFS ? weaponIcon(STAFFS[drop as StaffId]) : 'purse', over: form ? 'THE PATTERN OF A NEW FORM' : 'FOUND IN THE SPOILS', name: `${payout.drop}!` },
+  ].filter((w) => !!w);
+  // (If there's something to be read, that has the side of it, and what you've won goes small under what you're paid.)
+  const beside = news || wins.length > 0;
   return (
-    <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center' }]} {...{ dataSet: { panel: '1' } }}>
-      <View style={styles.slip}>
-        <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.climb ? (payout.climb.to >= payout.climb.from ? `STEP ${payout.climb.to}` : 'BACK DOWN') : payout.followed ? 'ESKERFELL' : calm ? 'NOBODY SAW YOU' : payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
-        <Text style={styles.muted}>{c?.name}</Text>
-        {payout.climb && <Text style={[styles.payLine, { color: colors.trim }]}>{payout.climb.topped ? `You beat yourself, at the top! +${num(TOP_GOLD)} gold for that. The stairs go on, if you do.` : payout.newBest ? 'That’s the furthest you’ve ever got!' : `The furthest you’ve got is step ${payout.climb.best}.`}</Text>}
-        <View style={payout.clue || payout.revealed || payout.quests || payout.feather || payout.climb?.gifts || told ? styles.beside : styles.stack}>
-          <View style={styles.stack}>
-            <ReportCard payout={payout} />
-            <View style={styles.pay}>
-              <Text style={styles.payLine}>
-                <Text style={{ color: colors.gold }}>+{payout.gold} gold</Text> · +{payout.renown} renown · +{payout.xp} XP
-              </Text>
-              <Text style={styles.muted}>
-                {calm ? 'Nobody fought anybody' : `${payout.kills} ${payout.kills === 1 ? 'foe' : 'foes'} felled`}{payout.climb && payout.report ? ` · ${num(payout.report.dealt)} damage · ${clock(payout.report.time)}` : payout.victory ? '' : ' · a quarter fee for showing up'}
-              </Text>
-              {payout.tithe ? (
-                <Text style={styles.muted}>
-                  Concord tithe: {payout.tithe} gold, paid by {c ? NATIONS[c.employer].name : 'your employer'}
-                </Text>
-              ) : null}
-              {payout.scroll && <Text style={[styles.payLine, { color: ELEMENT_COLOR[SPELLS[payout.scroll].element] }]}>Learned from a scroll: {SPELLS[payout.scroll].name}!</Text>}
-              {payout.drop && <Text style={[styles.payLine, { color: ELEMENT_COLOR.storm }]}>{payout.dropId && payout.dropId in OUTFITS ? `You’ve got the pattern of a new form: ${payout.drop}!` : `Found in the spoils: ${payout.drop}!`}</Text>}
-              {payout.levelsGained > 0 && <Text style={[styles.payLine, { color: colors.accent }]}>{topLevel(hero) ? `Level ${hero.level}. That’s as high as it goes!` : `Level up! You’re level ${hero.level}.`}</Text>}
-              {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}! {rankGift(RANKS.findIndex((r) => r.name === payout.rankUp))}</Text>}
-              {payout.climb && <Text style={styles.muted}>{nextGiftLine(hero)}</Text>}
-            </View>
-          </View>
-          {payout.quests && <QuestNews moved={payout.quests} />}
-          {payout.feather && (
-            <View style={[styles.note, { width: 262, gap: 4 }]}>
-              <Text style={styles.noteOver}>PELL’S FEATHER</Text>
-              <Text style={styles.noteText}>{payout.feather < ENOUGH ? 'It pointed toward Aurelia. That’s one line. Hang it up in one more place.' : 'That’s two lines. Take the feather back to Scribe Pell, and see where they cross.'}</Text>
-            </View>
-          )}
-          {payout.climb?.gifts && <WonGifts hero={hero} gifts={payout.climb.gifts} />}
-          {told ? (
-            <View style={[styles.note, { width: 262, gap: 4 }]}>
-              <Text style={styles.noteTitle}>{told.title}</Text>
-              <Text style={styles.noteText}>{told.text}</Text>
-              {payout.settled && (
-                <Text style={styles.noteText}>
-                  And {num(SETTLED_GOLD)} gold. {CHOICE[payout.settled].paid}
-                </Text>
+    <Scrim style={styles.middle}>
+      {payout.victory && !calm ? <Rays size={620} style={styles.rays} /> : null}
+      <Enter style={[styles.slip, { width: beside ? 740 : 560 }]}>
+        <Sheet style={{ flexShrink: 1, marginTop: 21 }} inner={styles.slipIn}>
+          <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={styles.slipRoll} showsVerticalScrollIndicator={false}>
+            <Text style={styles.contract}>{c?.name}</Text>
+            {payout.climb && <Text style={styles.payLine}>{payout.climb.topped ? `You beat yourself, at the top! +${num(TOP_GOLD)} gold for that. The stairs go on, if you do.` : payout.newBest ? 'That’s the furthest you’ve ever got!' : `The furthest you’ve got is step ${payout.climb.best}.`}</Text>}
+            <View style={beside ? styles.beside : { gap: 9 }}>
+              <View style={{ flex: beside ? 1 : undefined, gap: 9 }}>
+                <ReportCard payout={payout} calm={calm} />
+                <View style={styles.pay}>
+                  <Paid of="coin" n={payout.gold} what="gold" delay={650} />
+                  <Paid of="fame" n={payout.renown} what="renown" delay={800} />
+                  <Paid of="gem" n={payout.xp} what="XP" delay={950} />
+                </View>
+                {news && wins.length > 0 && (
+                  <View style={styles.pay}>
+                    {wins.map((w, n) => <Won key={w.over} small {...w} delay={1000 + n * 150} />)}
+                  </View>
+                )}
+                {payout.victory || payout.climb || calm ? null : <Text style={styles.aside}>A quarter fee for showing up</Text>}
+                {payout.tithe ? (
+                  <Text style={styles.aside}>
+                    Concord tithe: {payout.tithe} gold, paid by {c ? NATIONS[c.employer].name : 'your employer'}
+                  </Text>
+                ) : null}
+                {payout.climb && <Text style={styles.aside}>{nextGiftLine(hero)}</Text>}
+              </View>
+              {beside && (
+                <View style={styles.side}>
+                  {!news && wins.map((w, n) => <Won key={w.over} {...w} delay={1000 + n * 150} />)}
+                  <Enter delay={420} style={{ gap: 8 }}>
+                    {payout.quests && <QuestNews moved={payout.quests} />}
+                    {payout.feather && (
+                      <Told over="PELL’S FEATHER">{payout.feather < ENOUGH ? 'It pointed toward Aurelia. That’s one line. Hang it up in one more place.' : 'That’s two lines. Take the feather back to Scribe Pell, and see where they cross.'}</Told>
+                    )}
+                    {payout.climb?.gifts && <WonGifts hero={hero} gifts={payout.climb.gifts} />}
+                    {told ? (
+                      <Told title={told.title} more={[payout.settled && `And ${num(SETTLED_GOLD)} gold. ${CHOICE[payout.settled].paid}`, payout.ended && `And ${num(ENDED_GOLD)} gold, the Sword of Nine Kings, and the scroll that was with it: you’ve learned Blood Draw. ${payout.ended === 'sit' ? 'Everybody’s magic is yours now' : 'Your magic’s all your own now'}: ${Math.round(WHOLE.power * 100)}% more power, and ${WHOLE.mana} more mana.`]}>
+                        {told.text}
+                      </Told>
+                    ) : payout.revealed ? (
+                      <Told over="PAID IN FULL" title={REVEAL.title} more={['Your fee was paid by the Concord, the day before you signed.']}>
+                        {REVEAL.text}
+                      </Told>
+                    ) : payout.clue ? (
+                      <Told over="SOMETHING DOESN’T ADD UP" title={RISING[payout.clue].clue.title}>
+                        {RISING[payout.clue].clue.text}
+                      </Told>
+                    ) : null}
+                  </Enter>
+                </View>
               )}
-              {payout.ended && (
-                <Text style={styles.noteText}>
-                  And {num(ENDED_GOLD)} gold, the Sword of Nine Kings, and the scroll that was with it: you’ve learned Blood Draw. {payout.ended === 'sit' ? 'Everybody’s magic is yours now' : 'Your magic’s all your own now'}: {Math.round(WHOLE.power * 100)}% more power, and {WHOLE.mana} more mana.
-                </Text>
-              )}
             </View>
-          ) : payout.revealed ? (
-            <View style={[styles.note, { width: 262, gap: 4 }]}>
-              <Text style={styles.noteOver}>PAID IN FULL</Text>
-              <Text style={styles.noteTitle}>{REVEAL.title}</Text>
-              <Text style={styles.noteText}>{REVEAL.text}</Text>
-              <Text style={styles.noteText}>Your fee was paid by the Concord, the day before you signed.</Text>
-            </View>
-          ) : payout.clue ? (
-            <View style={[styles.note, { width: 262, gap: 4 }]}>
-              <Text style={styles.noteOver}>SOMETHING DOESN’T ADD UP</Text>
-              <Text style={styles.noteTitle}>{RISING[payout.clue].clue.title}</Text>
-              <Text style={styles.noteText}>{RISING[payout.clue].clue.text}</Text>
-            </View>
-          ) : payout.missed ? (
-            <Text style={styles.muted}>Perrin Rook had something to tell you. {payout.victory ? 'Beat them next time to hear it.' : 'Win this one to hear it.'}</Text>
-          ) : null}
-        </View>
-        {payout.ended ? <Btn label="What came after" kind="primary" onPress={onAfter} /> : <Btn label="Return to Magacia" kind="primary" onPress={onDone} />}
-      </View>
-    </View>
+            {!told && !payout.revealed && !payout.clue && payout.missed ? <Text style={styles.aside}>Perrin Rook had something to tell you. {payout.victory ? 'Beat them next time to hear it.' : 'Win this one to hear it.'}</Text> : null}
+          </ScrollView>
+          <Btn label={payout.ended ? 'What came after' : 'Return to Magacia'} kind="primary" size={40} onPress={payout.ended ? onAfter : onDone} />
+        </Sheet>
+        <Ribbon of={calm ? 'royal' : payout.climb ? 'sky' : payout.victory ? 'ruby' : 'slate'} size={27} style={styles.result}>
+          {title}
+        </Ribbon>
+      </Enter>
+    </Scrim>
   );
 }
+/** What you've found out by it, on a slip of its own. */
+const Told = ({ over, title, more = [], children }: { over?: string; title?: string; more?: (string | false | undefined)[]; children: string }) => (
+  <View style={[leaf.card, { gap: 3 }]}>
+    {over ? <Text style={leaf.over}>{over}</Text> : null}
+    {title ? <Text style={styles.noteTitle}>{title}</Text> : null}
+    {[children, ...more].map((t) => t && <Text key={t} style={styles.noteText}>{t}</Text>)}
+  </View>
+);
 
 const styles = StyleSheet.create({
-  choice: { width: '100%', backgroundColor: colors.surfaceAlt, borderColor: colors.trim, borderWidth: 1.5, borderRadius: radius.md, paddingVertical: 11, paddingHorizontal: 14, gap: 2 },
-  boon: { flex: 1, width: undefined, minHeight: 88 },
-  choiceName: { color: colors.trim, fontSize: 16, fontWeight: '900' },
-  choiceMeans: { color: colors.text, fontSize: 13, lineHeight: 18 },
-  scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8,6,24,0.62)' },
-  window: { flex: 1, alignSelf: 'center', width: '100%', maxWidth: 820, backgroundColor: colors.surface, borderColor: colors.trim, borderWidth: 2, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  title: { color: colors.text, fontSize: 17, fontWeight: '900' },
-  muted: { color: colors.muted, fontSize: 11.5 },
-  gold: { color: colors.gold, fontWeight: '800', fontSize: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm },
-  rowActive: { borderColor: colors.trim },
-  rowName: { color: colors.text, fontWeight: '800', fontSize: 14 },
-  detail: { color: colors.accent, fontSize: 11.5 },
-  rowActions: { flexDirection: 'row', gap: 6, alignItems: 'center', maxWidth: 240, justifyContent: 'flex-end' },
-  locked: { color: colors.muted, fontSize: 11.5, textAlign: 'right', maxWidth: 170 },
-  btn: { backgroundColor: colors.border, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: 8, minWidth: 36, alignItems: 'center' },
-  btnPrimary: { backgroundColor: '#9a7420' },
-  btnOn: { backgroundColor: '#2f8a4a' },
-  btnOff: { opacity: 0.4 },
-  btnText: { color: colors.text, fontWeight: '800', fontSize: 13 },
-  slip: { backgroundColor: colors.surface, borderColor: colors.trim, borderWidth: 2, borderRadius: radius.lg, paddingVertical: spacing.md, paddingHorizontal: spacing.xl, alignItems: 'center', gap: 6, minWidth: 340 },
-  result: { fontSize: 30, fontWeight: '900', letterSpacing: 5 },
-  pay: { alignItems: 'center', gap: 3, marginVertical: 2 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, paddingVertical: 8, paddingHorizontal: spacing.md, marginTop: 2 },
-  seal: { width: 74, height: 74, borderRadius: 37, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },
-  sealLetter: { fontSize: 46, fontWeight: '900', lineHeight: 52 },
-  cardWord: { fontSize: 12, fontWeight: '900', letterSpacing: 1.5, textTransform: 'uppercase' },
-  cardBig: { color: colors.text, fontSize: 20, fontWeight: '900' },
-  cardUnit: { color: colors.muted, fontSize: 12, fontWeight: '700' },
-  cardLine: { color: colors.muted, fontSize: 12, fontWeight: '600' },
-  license: { backgroundColor: '#efe3c4', borderColor: '#a8842f', maxWidth: 430 },
-  paper: { maxWidth: 520, paddingVertical: 9 },
-  paperTitle: { fontSize: 20, letterSpacing: 0.5, textAlign: 'center' },
-  licenseOver: { color: '#8a6a1f', fontSize: 11, fontWeight: '900', letterSpacing: 2.5 },
-  licenseTitle: { color: '#3a2c12', fontSize: 28, fontWeight: '900', letterSpacing: 4 },
-  licenseRule: { height: 1.5, alignSelf: 'stretch', backgroundColor: '#c9ac66', marginVertical: 2 },
-  licenseName: { color: '#5a2f86', fontSize: 24, fontWeight: '900', fontStyle: 'italic' },
-  licenseBody: { color: '#4d3f24', fontSize: 13, fontWeight: '600', textAlign: 'center', lineHeight: 18 },
-  small: { color: '#8a7a52', fontSize: 9, fontWeight: '600', textAlign: 'center' },
-  licenseSign: { color: '#6d5522', fontSize: 14, fontStyle: 'italic', fontWeight: '700' },
-  beside: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  stack: { alignItems: 'center', gap: 6 },
-  note: { backgroundColor: '#efe3c4', borderColor: '#a8842f', borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 8, gap: 2 },
-  noteOver: { color: '#8a6a1f', fontSize: 10, fontWeight: '900', letterSpacing: 1.8 },
-  noteTitle: { color: '#5a2f86', fontSize: 15, fontWeight: '900' },
-  noteText: { color: '#4d3f24', fontSize: 13, fontWeight: '600', lineHeight: 18 },
-  noteFrom: { color: '#8a6a1f', fontSize: 11.5, fontStyle: 'italic', fontWeight: '700' },
-  locked2: { color: colors.muted, fontSize: 12.5, paddingHorizontal: spacing.md },
-  talk: { width: '100%', maxWidth: 520, backgroundColor: colors.surface, borderColor: '#b79cff', borderWidth: 2, borderRadius: radius.lg, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, gap: 4 },
-  talkWho: { color: '#b79cff', fontSize: 13, fontWeight: '900', letterSpacing: 0.6 },
-  talkText: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22 },
-  talkMore: { color: colors.muted, fontSize: 11.5, textAlign: 'right' },
-  payLine: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  middle: { alignItems: 'center', justifyContent: 'center' },
+  window: { flex: 1, width: '100%', maxWidth: 840 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  rowActions: { flexDirection: 'row', gap: 7, alignItems: 'center', maxWidth: 260, justifyContent: 'flex-end' },
+  locked: { ...type.small, fontFamily: fonts.heavy, color: paper.soft, textAlign: 'right', maxWidth: 150 },
+  pair: { flexDirection: 'row', gap: 14, justifyContent: 'center', marginTop: 3 },
+  // Something to decide.
+  ask: { width: '100%', maxWidth: 610 },
+  askIn: { alignItems: 'center', gap: 8, paddingHorizontal: 18 },
+  askTitle: { ...type.title, color: paper.head, textAlign: 'center' },
+  askText: { ...type.body, fontSize: 14, lineHeight: 18.5, color: paper.text, textAlign: 'center', maxWidth: 500 },
+  answers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
+  answer: { width: '100%', backgroundColor: paper.card, borderColor: INK, borderWidth: 2, borderBottomWidth: 4, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 14, gap: 1 },
+  boon: { flex: 1, width: undefined, alignItems: 'center' },
+  answerName: { ...type.name, fontSize: 17, lineHeight: 21, color: paper.head },
+  answerText: { ...type.body, color: paper.text },
+  step: { width: '100%', maxWidth: 660, maxHeight: '100%' },
+  stepIn: { alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  // Something to be read.
+  letter: { maxWidth: 460, width: '100%' },
+  letterIn: { alignItems: 'center', gap: 5, paddingHorizontal: 24 },
+  letterOver: { ...type.over, color: paper.gold, letterSpacing: 2, textAlign: 'center' },
+  letterTitle: { ...type.title, fontSize: 24, lineHeight: 28, color: paper.text, textAlign: 'center' },
+  letterText: { ...type.body, fontSize: 13.5, lineHeight: 18, color: paper.text, textAlign: 'center' },
+  licenseName: { fontFamily: fonts.slant, fontSize: 28, lineHeight: 33, color: paper.head },
+  small: { ...type.small, fontSize: 10, lineHeight: 13, color: paper.soft, textAlign: 'center' },
+  sign: { fontFamily: fonts.slant, fontSize: 15, lineHeight: 19, color: paper.gold, textAlign: 'center' },
+  stamp: { position: 'absolute', right: 14, bottom: 12, transform: [{ rotate: '-12deg' }] },
+  noteTitle: { ...type.name, color: paper.head },
+  noteText: { ...type.body, color: paper.text },
+  noteFrom: { fontFamily: fonts.slant, fontSize: 13, lineHeight: 17, color: paper.gold },
+  locked2: { ...type.small, fontSize: 12.5, color: paper.soft, paddingHorizontal: spacing.md },
+  // How it went.
+  rays: { position: 'absolute', opacity: 0.55 },
+  slip: { maxWidth: '100%', maxHeight: '100%' },
+  slipIn: { flexShrink: 1, paddingTop: 27, paddingBottom: 9, paddingHorizontal: 14, gap: 8 },
+  slipRoll: { gap: 7, paddingBottom: 2 },
+  result: { position: 'absolute', top: 0 },
+  contract: { ...type.name, fontSize: 16, color: paper.text, textAlign: 'center' },
+  payLine: { ...type.name, fontSize: 14.5, color: paper.gold, textAlign: 'center' },
+  aside: { ...type.small, fontSize: 12, color: paper.soft, textAlign: 'center' },
+  beside: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  side: { width: '37%', maxWidth: 262, gap: 6 },
+  report: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  graded: { width: 116, alignItems: 'center' },
+  graderays: { position: 'absolute', left: -27, top: -35, opacity: 0.75 },
+  gradeWord: { fontFamily: fonts.title, fontSize: 15.5, lineHeight: 19, textAlign: 'center' },
+  newBest: { fontFamily: fonts.slant, fontSize: 14, lineHeight: 17, color: paper.bad },
+  figures: { flex: 1, gap: 5 },
+  dealt: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'center', columnGap: 7 },
+  dealtN: { fontFamily: fonts.title, fontSize: 37, lineHeight: 42, color: paper.bad },
+  dealtBig: { fontSize: 31, lineHeight: 36 },
+  dealtOf: { ...type.name, color: paper.soft, fontSize: 15 },
+  figureRow: { flexDirection: 'row', gap: 5 },
+  figure: { flex: 1, alignItems: 'center', backgroundColor: 'rgba(255,250,232,0.86)', borderColor: paper.edge, borderWidth: 1.5, borderRadius: 9, paddingVertical: 3, paddingHorizontal: 4 },
+  figureN: { fontFamily: fonts.title, fontSize: 16.5, lineHeight: 20, color: paper.text },
+  figureOf: { ...type.small, fontSize: 11, lineHeight: 13.5, color: paper.soft },
+  pay: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  paid: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 5, paddingRight: 8, paddingVertical: 2 },
+  paidN: { fontFamily: fonts.title, fontSize: 18, lineHeight: 22, color: '#ffe27a' },
+  paidOf: { ...type.small, fontFamily: fonts.heavy, fontSize: 12, color: '#fff9e8' },
+  won: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: paper.cardOn, borderColor: '#e08a00', borderWidth: 2, borderRadius: radius.md, paddingHorizontal: 9, paddingVertical: 3 },
+  wonArt: { alignItems: 'center', justifyContent: 'center' },
+  wonN: { position: 'absolute', fontFamily: fonts.title, fontSize: 17, lineHeight: 21, color: '#ffffff' },
+  wonOver: { fontSize: 9, lineHeight: 12, letterSpacing: 0.8 },
+  wonSmall: { gap: 5, paddingHorizontal: 7, paddingVertical: 0 },
+  wonName: { ...type.name, color: paper.head },
 });

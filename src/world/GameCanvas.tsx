@@ -4,7 +4,7 @@ import React, { memo, useEffect, useRef, useState } from 'react';
 import { Animated, PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
 import { soundCost } from '../audio/sound';
 import { mark, marksBetween } from '../ui/marks';
-import { colors } from '../ui/theme';
+import { colors, type } from '../ui/theme';
 import { warmFxQuietly } from './fxkit';
 import { CHARACTER_MODELS, rosterModels, TOWN_MODELS, YARD_MODELS } from './characters';
 import { STAIR_MODELS } from './climb';
@@ -328,8 +328,8 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
 
 const styles = StyleSheet.create({
   error: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.bg },
-  errorTitle: { color: colors.text, fontSize: 20, fontWeight: '800', marginBottom: 8 },
-  errorText: { color: colors.muted, fontSize: 13, textAlign: 'center' },
+  errorTitle: { ...type.title, color: colors.text, marginBottom: 8 },
+  errorText: { ...type.body, color: colors.muted, textAlign: 'center' },
 });
 
 /** Never re-renders from its parent: the runtime drives every frame. (Give it a new `key` for a new world.) */

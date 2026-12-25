@@ -6,6 +6,7 @@ import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 import type { Fit } from '../engine/affinity';
 import type { SpellTag } from '../engine/rarity';
 import { Icon } from '../ui/Icon';
+import { colors, fonts, INK, shade, type } from '../ui/theme';
 
 const NATIVE = Platform.OS !== 'web';
 /** How long the names stay once there's no more reason to show them (ms). */
@@ -65,21 +66,20 @@ export function SpellCard({ tag, right, bottom }: { tag: SpellTag; right: number
   );
 }
 
-const shade = { textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } };
 const styles = StyleSheet.create({
-  fit: { position: 'absolute', width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: '#0b0820', backgroundColor: '#ffd42e', alignItems: 'center', justifyContent: 'center' },
+  fit: { position: 'absolute', width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: INK, backgroundColor: '#ffd42e', alignItems: 'center', justifyContent: 'center' },
   fitWeak: { backgroundColor: '#8d8ca3' },
   arrow: { width: 0, height: 0, borderLeftWidth: 5, borderRightWidth: 5, borderBottomWidth: 8, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: '#2a1500' },
   arrowDown: { transform: [{ rotate: '180deg' }], borderBottomColor: '#17152c' },
   tag: { position: 'absolute', width: WIDE, alignItems: 'center' },
-  name: { color: '#fff', fontSize: 11, fontWeight: '900', paddingHorizontal: 2, ...shade, textShadowRadius: 5 },
-  amount: { color: '#ffe9a8', fontSize: 10, fontWeight: '900', backgroundColor: 'rgba(14,11,36,0.82)', borderRadius: 6, overflow: 'hidden', paddingHorizontal: 5, paddingVertical: 1 },
-  card: { position: 'absolute', width: 232, gap: 3, padding: 10, borderRadius: 14, borderWidth: 2, backgroundColor: 'rgba(20,15,50,0.94)' },
+  name: { ...shade, color: '#fff', fontFamily: fonts.title, fontSize: 12.5, lineHeight: 16, paddingHorizontal: 3 },
+  amount: { color: '#ffe9a8', fontFamily: fonts.heavy, fontSize: 10.5, lineHeight: 14, backgroundColor: 'rgba(24,14,58,0.86)', borderWidth: 1, borderColor: INK, borderRadius: 7, overflow: 'hidden', paddingHorizontal: 5 },
+  card: { position: 'absolute', width: 236, gap: 2, padding: 10, borderRadius: 14, borderWidth: 3, backgroundColor: 'rgba(36,24,96,0.96)' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardName: { color: '#fff', fontSize: 16, fontWeight: '900' },
-  rarity: { fontSize: 11.5, fontWeight: '900' },
-  big: { color: '#ffe9a8', fontSize: 20, fontWeight: '900' },
-  of: { color: '#cfcaf0', fontSize: 12, fontWeight: '700' },
-  small: { color: '#cfcaf0', fontSize: 11.5 },
-  hint: { color: '#9a94c8', fontSize: 10.5 },
+  cardName: { fontFamily: fonts.title, color: '#fff', fontSize: 17, lineHeight: 21 },
+  rarity: { ...type.small, fontFamily: fonts.heavy },
+  big: { fontFamily: fonts.title, color: '#ffe27a', fontSize: 22, lineHeight: 26 },
+  of: { ...type.body, color: colors.muted },
+  small: { ...type.small, color: colors.muted },
+  hint: { ...type.small, fontSize: 11, color: '#b3a9e0' },
 });
