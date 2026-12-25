@@ -115,12 +115,12 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
             <Face hero={hero} size={58} />
           </View>
           <Plate inner={styles.youIn}>
+            <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{titled(hero)}</Text>
             <View style={styles.youTop}>
-              <Text style={styles.name} numberOfLines={1}>{titled(hero)}</Text>
+              <Text style={styles.rank} numberOfLines={1}>{RANKS[rank].name}{topLevel(hero) ? ' · highest level' : ''}</Text>
               <Amount of="coin" size={16} text={{ fontSize: 13.5 }}>{hero.gold.toLocaleString('en-US')}</Amount>
             </View>
-            <Text style={styles.rank} numberOfLines={1}>{RANKS[rank].name}{topLevel(hero) ? ' · highest level' : ''}</Text>
-            <Bar of="gold" value={hero.renown - RANKS[rank].renown} max={next ? next.renown - RANKS[rank].renown : 1} height={14} label={next ? `${hero.renown} / ${next.renown} to ${next.name}` : `Renown ${hero.renown}`} />
+            <Bar of="gold" value={hero.renown - RANKS[rank].renown} max={next ? next.renown - RANKS[rank].renown : 1} height={14} label={next ? `${hero.renown.toLocaleString('en-US')} / ${next.renown.toLocaleString('en-US')} to ${next.name}` : `Renown ${hero.renown.toLocaleString('en-US')}`} />
             <Bar of="xp" value={topLevel(hero) ? 1 : hero.xp} max={topLevel(hero) ? 1 : xpToNext(hero.level)} height={8} />
           </Plate>
         </View>
@@ -353,7 +353,7 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
             <>
               <View style={styles.scoreRow}>
                 <Text style={styles.side} numberOfLines={1}>
-                  {mine.name}
+                  {mine.name.replace('Kingdom of ', '')}
                 </Text>
                 <Text style={styles.count}>{hud.tickets[0]}</Text>
                 <View style={styles.pips}>
@@ -363,7 +363,7 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
                 </View>
                 <Text style={styles.count}>{hud.tickets[1]}</Text>
                 <Text style={[styles.side, { textAlign: 'right' }]} numberOfLines={1}>
-                  {theirs.name}
+                  {theirs.name.replace('Kingdom of ', '')}
                 </Text>
               </View>
               <View style={styles.scoreRow}>
@@ -426,7 +426,7 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
           )}
           {!hud.sneaking && <View pointerEvents="none" style={styles.dealt} accessibilityLabel={`Damage done: ${hud.dealt}`}>
             <Text style={styles.dealtLabel}>DAMAGE</Text>
-            <Text style={styles.dealtValue}>{hud.dealt.toLocaleString('en-US')}</Text>
+            <Text style={[styles.dealtValue, hud.dealt >= 1e6 && { fontSize: 16 }]}>{hud.dealt.toLocaleString('en-US')}</Text>
           </View>}
         </View>
       </View>
@@ -447,7 +447,7 @@ const styles = StyleSheet.create({
   you: { flexDirection: 'row', alignItems: 'center', width: 248 },
   youFace: { zIndex: 1, marginRight: -17 },
   youIn: { width: 200, paddingLeft: 21, paddingRight: 7, paddingVertical: 4, gap: 2 },
-  youTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  youTop: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -2 },
   level: { position: 'absolute', left: -3, bottom: 0, width: 25, height: 26.5, alignItems: 'center', justifyContent: 'center' },
   levelText: { ...shade, fontFamily: fonts.title, fontSize: 11.5, lineHeight: 15, color: '#ffffff', marginBottom: 2, textShadowRadius: 1 },
   vitals: { flexDirection: 'row', alignItems: 'center', gap: 3 },
@@ -455,8 +455,8 @@ const styles = StyleSheet.create({
   notes: { alignItems: 'flex-start', gap: 2, marginTop: 2 },
   note: { paddingHorizontal: 8, paddingVertical: 0.5 },
   noteText: { ...type.small, fontFamily: fonts.heavy, fontSize: 11, lineHeight: 15 },
-  name: { ...type.name, flex: 1, fontSize: 15, lineHeight: 18, color: colors.text },
-  rank: { ...type.small, fontFamily: fonts.heavy, color: colors.trim, fontSize: 11, lineHeight: 13 },
+  name: { ...type.name, fontSize: 15, lineHeight: 18, color: colors.text },
+  rank: { ...type.small, flex: 1, fontFamily: fonts.heavy, color: colors.trim, fontSize: 11.5, lineHeight: 15 },
   used: { ...type.small, ...shade, fontFamily: fonts.heavy, color: '#fff8ea', fontSize: 11 },
   // (No box behind it: the figures stand on their own, shadowed, as the move banner's total does.)
   dealt: { alignItems: 'flex-end', paddingHorizontal: 4 },
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
   hintText: { ...type.body, color: colors.text },
   score: { flex: 1, maxWidth: 420, alignItems: 'center', gap: 3 },
   scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch' },
-  side: { ...shade, flex: 1, fontFamily: fonts.heavy, fontSize: 12, lineHeight: 16, color: colors.text },
+  side: { ...shade, flex: 1, fontFamily: fonts.title, fontSize: 14, lineHeight: 18, color: colors.text },
   count: { ...shade, color: colors.text, fontFamily: fonts.title, fontSize: 20, lineHeight: 24, fontVariant: ['tabular-nums'] },
   wave: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 2 },
   waveText: { fontFamily: fonts.title, color: colors.text, fontSize: 15, lineHeight: 20 },

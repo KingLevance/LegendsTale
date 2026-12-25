@@ -118,7 +118,7 @@ function Tile({ icon, name, rim, dot, on, picked, owned, crown, onPress }: { cro
   return (
     <Pressable onPress={onPress} style={[styles.tile, { borderColor: rim }, picked && styles.tileOn]} accessibilityRole="button" accessibilityLabel={`${name}${on ? ', equipped' : owned ? '' : ', not yours yet'}`} accessibilityState={{ selected: picked }}>
       <View style={!owned && { opacity: 0.38 }}>
-        <WeaponIcon icon={icon} size={47} forged={crown} />
+        <WeaponIcon icon={icon} size={46} forged={crown} />
       </View>
       {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
       {on ? <Text style={styles.worn}>✓</Text> : !owned ? <View style={styles.lock}><Icon name="lock" size={18} /></View> : null}
@@ -148,6 +148,8 @@ export function outfitDetail(o: OutfitDef): string {
 export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: { state: GameState; dispatch: (a: Action) => void; trial: Trial | null; onTrial: (t: Trial | null) => void; onKeep: () => void; onClose: () => void }) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const wide = Math.min(560, Math.max(430, width * 0.6));
+  const small = wide < 480;
   const [tab, setTab] = useState<Tab>('weapon');
   const { hero } = state;
   const { loadout } = hero;
@@ -187,15 +189,15 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
 
   return (
     // `data-panel` tells the web mouse controls that clicks in here aren't for the world.
-    <View style={[styles.panel, { width: Math.min(560, width * 0.6), top: insets.top + 8, bottom: insets.bottom + 8, right: insets.right + 10 }]} {...{ dataSet: { panel: '1' } }}>
+    <View style={[styles.panel, { width: wide, top: insets.top + 8, bottom: insets.bottom + 8, right: insets.right + 10 }]} {...{ dataSet: { panel: '1' } }}>
       <Book
         style={{ flex: 1 }}
         title={titled(hero)}
-        subtitle={`${RANKS[rankOf(hero.renown)].name} · level ${hero.level}${topLevel(hero) ? ' (max)' : ''}`}
+        subtitle={`${RANKS[rankOf(hero.renown)].name} · level ${hero.level}${topLevel(hero) ? ' (max)' : ''}${small ? ` · ${hero.gold.toLocaleString('en-US')} gold` : ''}`}
         tabs={<Tabs of={TABS} on={tab} onPick={show} />}
         head={
           <>
-            <Amount of="coin" size={19}>{hero.gold.toLocaleString('en-US')}</Amount>
+            {!small && <Amount of="coin" size={19}>{hero.gold.toLocaleString('en-US')}</Amount>}
             <View style={styles.sets}>
               <Text style={styles.setOf}>Set</Text>
               {[0, 1, 2].map((n) => {
@@ -373,13 +375,13 @@ const styles = StyleSheet.create({
   set: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: INK, backgroundColor: '#5a47bc', alignItems: 'center', justifyContent: 'center' },
   setOn: { backgroundColor: '#ffd046' },
   setText: { fontFamily: fonts.title, fontSize: 15, lineHeight: 19, color: colors.text },
-  filters: { paddingHorizontal: 9, paddingTop: 8 },
+  filters: { paddingHorizontal: 7, paddingTop: 8 },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6 },
   check: { fontFamily: fonts.title, color: paper.good, fontSize: 18, paddingHorizontal: 4 },
   hats: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   gear: { flex: 1, flexDirection: 'row' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 8, paddingRight: 4 },
-  tile: { width: 57, height: 57, borderRadius: 13, borderWidth: 2.5, backgroundColor: paper.card, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 56, height: 56, borderRadius: 13, borderWidth: 2.5, backgroundColor: paper.card, alignItems: 'center', justifyContent: 'center' },
   tileOn: { backgroundColor: '#ffd95e', borderColor: INK, borderWidth: 3 },
   dot: { position: 'absolute', left: 3, top: 3, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: INK },
   worn: { ...shade, position: 'absolute', right: 3, bottom: 0, color: '#7dff8a', fontSize: 16, fontWeight: '900' },

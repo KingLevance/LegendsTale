@@ -343,7 +343,7 @@ const LetterSheet = ({ over, title, wide, children }: { over: string; title: str
   <Enter style={[styles.letter, wide && { maxWidth: 560 }]}>
     <Sheet inner={styles.letterIn}>
       <Text style={styles.letterOver}>{over}</Text>
-      <Text style={styles.letterTitle}>{title}</Text>
+      <Text style={[styles.letterTitle, wide && { fontSize: 21, lineHeight: 25 }]}>{title}</Text>
       <Rule />
       {children}
     </Sheet>
@@ -418,7 +418,7 @@ const ReportCard = memo(function ReportCard({ payout, calm }: { payout: Payout; 
       </View>
       <View style={styles.figures}>
         <View style={styles.dealt}>
-          <CountUp to={r.dealt} delay={250} style={styles.dealtN} />
+          <CountUp to={r.dealt} delay={250} style={[styles.dealtN, r.dealt >= 1e6 && styles.dealtBig]} />
           <Text style={styles.dealtOf}>damage done</Text>
         </View>
         <View style={styles.figureRow}>
@@ -1067,15 +1067,16 @@ const styles = StyleSheet.create({
   payLine: { ...type.name, fontSize: 14.5, color: paper.gold, textAlign: 'center' },
   aside: { ...type.small, fontSize: 12, color: paper.soft, textAlign: 'center' },
   beside: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  side: { width: 262, gap: 8 },
+  side: { width: '37%', maxWidth: 262, gap: 8 },
   report: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   graded: { width: 116, alignItems: 'center' },
   graderays: { position: 'absolute', left: -27, top: -35, opacity: 0.75 },
   gradeWord: { fontFamily: fonts.title, fontSize: 15.5, lineHeight: 19, textAlign: 'center' },
   newBest: { fontFamily: fonts.slant, fontSize: 14, lineHeight: 17, color: paper.bad },
   figures: { flex: 1, gap: 5 },
-  dealt: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 7 },
+  dealt: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'center', columnGap: 7 },
   dealtN: { fontFamily: fonts.title, fontSize: 37, lineHeight: 42, color: paper.bad },
+  dealtBig: { fontSize: 31, lineHeight: 36 },
   dealtOf: { ...type.name, color: paper.soft, fontSize: 15 },
   figureRow: { flexDirection: 'row', gap: 5 },
   figure: { flex: 1, alignItems: 'center', backgroundColor: 'rgba(255,250,232,0.86)', borderColor: paper.edge, borderWidth: 1.5, borderRadius: 9, paddingVertical: 3, paddingHorizontal: 4 },

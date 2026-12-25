@@ -134,7 +134,7 @@ const FILLS = {
   mana: grad('#2f86f0', '#8fd2ff', '#3f9bff 48%', '#1c6fe0 52%', '#1450b8'),
   surge: grad('#9a5cff', '#d9b8ff', '#a86bff 48%', '#8440ee 52%', '#6426c8'),
   ready: grad('#ffc02a', '#fff6b8', '#ffd84a 48%', '#ffb31a 52%', '#e88a00'),
-  gold: grad('#ffc02a', '#fff0a0', '#ffc93c 48%', '#f5a012 52%', '#c87408'),
+  gold: grad('#dc860e', '#ffce5a', '#ea9a1c 48%', '#d27c0a 52%', '#a85a06'),
   xp: grad('#28b8f0', '#a8f2ff', '#4fd2ff 48%', '#1ea4e8 52%', '#0f78c0'),
 };
 /** How much of something there is. It eases to where it's going, and `lag` leaves what's just been lost showing pale for a
@@ -260,7 +260,7 @@ export function Tabs<T extends string | number>({ of, on, onPick }: { of: { id: 
     <View style={styles.tabs}>
       <TurnMark of="l1" />
       {of.map((t) => (
-        <Press key={t.id} first={t.id === on} onPress={() => onPick(t.id)} hitSlop={{ top: 8 }} style={[styles.tab, of.length > 6 && styles.tabMany, t.done && styles.tabDone, t.id === on && styles.tabOn]} accessibilityRole="button" accessibilityLabel={t.says ?? t.label} accessibilityState={{ selected: t.id === on }}>
+        <Press key={t.id} first={t.id === on} onPress={() => onPick(t.id)} hitSlop={{ top: 8 }} style={[styles.tab, of.length > 4 && styles.tabSome, of.length > 6 && styles.tabMany, t.done && styles.tabDone, t.id === on && styles.tabOn]} accessibilityRole="button" accessibilityLabel={t.says ?? t.label} accessibilityState={{ selected: t.id === on }}>
           <Text style={[styles.tabText, t.id === on && { color: paper.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
             {t.label}
           </Text>
@@ -389,7 +389,7 @@ function Next({ children }: { children: string }) {
 export function Speech({ who, color, text, more = 'Tap to go on', note, dim = 'rgba(12,6,34,0.28)', small, over, onPress, label }: { who: string; color: string; text: string; more?: string; note?: string | null; dim?: string; small?: boolean; over?: React.ReactNode; onPress: () => void; label?: string }) {
   const insets = useSafeAreaInsets();
   return (
-    <Press onPress={onPress} ring={false} style={[styles.speech, { backgroundColor: dim, paddingBottom: Math.max(14, insets.bottom), paddingLeft: insets.left + 12, paddingRight: insets.right + 12 }]} accessibilityRole="button" accessibilityLabel={label ?? `${who}: ${text} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+    <Press onPress={onPress} ring={false} style={[styles.speech, { backgroundColor: dim, paddingBottom: Math.max(11, insets.bottom), paddingLeft: insets.left + 12, paddingRight: insets.right + 12 }]} accessibilityRole="button" accessibilityLabel={label ?? `${who}: ${text} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
       {over}
       <Enter key={who} style={styles.speechBox}>
         <Sheet inner={styles.speechIn}>
@@ -417,7 +417,7 @@ const styles = StyleSheet.create({
   lost: { backgroundColor: '#ffe9c0' },
   gloss: { position: 'absolute', left: 0, right: 0, top: 0, height: '45%', backgroundColor: 'rgba(255,255,255,0.32)' },
   barText: { ...shade, position: 'absolute', left: 5, right: 5, top: 0, color: '#ffffff', textAlign: 'center', fontFamily: fonts.title, letterSpacing: 0.2, textShadowRadius: 2 },
-  barDark: { color: '#4a2200', textShadowColor: 'rgba(255,250,210,0.8)' },
+  barDark: { color: '#4a2200', textShadowColor: 'rgba(255,250,210,0.8)', textShadowRadius: 1, textShadowOffset: { width: 0, height: 1 } },
   nameplate: { alignSelf: 'flex-start', borderRadius: 9, borderWidth: 2, borderColor: INK, padding: 1.5 },
   nameplateIn: { borderRadius: 5.5, borderWidth: 1, borderColor: INK, paddingHorizontal: 11, paddingVertical: 1 },
   nameplateText: { ...shade, fontFamily: fonts.title, fontSize: 14, lineHeight: 18, color: '#ffffff', textShadowRadius: 1 },
@@ -441,7 +441,8 @@ const styles = StyleSheet.create({
   choiceText: { fontFamily: fonts.heavy, fontSize: 12.5, lineHeight: 17, color: paper.text },
   tabs: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, paddingHorizontal: 10, marginBottom: -6, zIndex: 1 },
   tab: { flexShrink: 1, height: 34, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 13, backgroundColor: '#5a47bc', borderWidth: 2, borderBottomWidth: 0, borderColor: INK, borderTopLeftRadius: 11, borderTopRightRadius: 11 },
-  tabMany: { flex: 1, paddingHorizontal: 2 },
+  tabSome: { paddingHorizontal: 7, minWidth: 58 },
+  tabMany: { flex: 1, minWidth: 0, paddingHorizontal: 2 },
   tabDone: { backgroundColor: '#1f8a3c' },
   tabOn: { height: 38, backgroundColor: '#f1dfb4' },
   tabText: { fontFamily: fonts.title, fontSize: 14, lineHeight: 18, color: colors.text },

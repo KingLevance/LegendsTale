@@ -80,7 +80,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const look = lookOf(state ?? newGame(1, '', 'fire'));
-  const panelWidth = Math.min(410, Math.max(320, width * 0.45));
+  const panelWidth = Math.min(410, Math.max(340, width * 0.45));
   const logo = Math.min(352, width - insets.left - insets.right - panelWidth - 40);
 
   // The panel and the name slide in as the screen opens (once the loading screen is lifting, when the game has just started).
@@ -122,7 +122,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
       {/* The name, top left, over the sky. */}
       <Animated.View pointerEvents="none" accessible accessibilityLabel="LegendsTale. Mage for hire" style={[styles.logo, { top: insets.top + 8, left: insets.left + 16, width: logo }, drop]}>
         <Art of="logo" w={logo} h={(logo * 170) / 352} />
-        <Text style={styles.tagline}>Mage for hire · Wars fought · Fees negotiable</Text>
+        <Text style={[styles.tagline, logo < 310 && { fontSize: 13 }]} numberOfLines={1}>Mage for hire · Wars fought · Fees negotiable</Text>
       </Animated.View>
 
       {/* The panel, on the right. */}
@@ -236,12 +236,12 @@ function MageTab({ mage, on, onPress }: { mage: GameState | null; on: boolean; o
       accessibilityLabel={hero ? `Play ${hero.name}, level ${hero.level}` : 'New mage'}
       style={[styles.mage, on && styles.mageOn]}
     >
-      {hero ? <Icon name={SPELL_ICON(SCHOOLS[hero.school].spell)} size={28} /> : <Text style={[styles.magePlus, on && { color: paper.gold }]}>+</Text>}
+      {hero ? <Icon name={SPELL_ICON(SCHOOLS[hero.school].spell)} size={24} /> : <Text style={[styles.magePlus, on && { color: paper.gold }]}>+</Text>}
       <View style={{ flexShrink: 1 }}>
         <Text style={[styles.mageName, on && { color: paper.text }]} numberOfLines={1}>
           {hero ? hero.name : 'New'}
         </Text>
-        {hero && <Text style={[styles.mageLevel, on && { color: paper.soft }]}>Lv {hero.level}</Text>}
+        {hero && <Text style={[styles.mageLevel, on && { color: paper.soft }]} numberOfLines={1}>Lv {hero.level}</Text>}
       </View>
     </Pressable>
   );
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   panelBody: { padding: 12, paddingTop: 11, gap: 8, flexGrow: 1, justifyContent: 'center' },
   // (The mages stand up out of the top of the page, as a book's tabs do.)
   mages: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, paddingHorizontal: 8, marginBottom: -6, zIndex: 1 },
-  mage: { flex: 1, flexDirection: 'row', height: 44, gap: 5, alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: 12, borderTopRightRadius: 12, borderWidth: 2, borderBottomWidth: 0, borderColor: INK, paddingHorizontal: 5, backgroundColor: '#5a47bc' },
+  mage: { flex: 1, flexDirection: 'row', height: 44, gap: 3, alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: 12, borderTopRightRadius: 12, borderWidth: 2, borderBottomWidth: 0, borderColor: INK, paddingHorizontal: 3, backgroundColor: '#5a47bc' },
   mageOn: { height: 49, backgroundColor: '#f1dfb4' },
   magePlus: { fontFamily: fonts.title, color: colors.trim, fontSize: 24, lineHeight: 28 },
   mageName: { fontFamily: fonts.title, color: colors.text, fontSize: 14, lineHeight: 17 },
@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
   heroRank: { ...type.name, fontSize: 14, lineHeight: 18 },
   stats: { flexDirection: 'row', gap: 6 },
   stat: { flex: 1, backgroundColor: 'rgba(255,250,232,0.86)', borderWidth: 1.5, borderColor: paper.edge, borderRadius: 10, paddingVertical: 4, paddingHorizontal: 3, alignItems: 'center' },
-  statValue: { fontFamily: fonts.title, color: paper.text, fontSize: 19, lineHeight: 23 },
+  statValue: { fontFamily: fonts.title, color: paper.text, fontSize: 18, lineHeight: 22 },
   statLabel: { ...type.small, fontSize: 11, lineHeight: 13.5, color: paper.soft, textAlign: 'center' },
   textButton: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12 },
   textButtonLabel: { ...type.body, color: paper.soft, textDecorationLine: 'underline' },
