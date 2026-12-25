@@ -2,6 +2,7 @@
    trails as he moves, swings after him as he turns, and lies over his back and legs instead of going through them. The
    cape the model came with is stretched over the net, thickness and all. */
 import * as THREE from 'three';
+import { backOf, fitCape } from './capefit';
 
 /** Points across, and down. */
 const ACROSS = 5;
@@ -27,9 +28,14 @@ const OVER: [string, string, number, number, number, number][] = [
   ['upperlegr', 'lowerlegr', 0, 0.2, 0.2, 0.9],
   ['lowerlegl', 'footl', 0.17, 0.14, 0.15, 0.5],
   ['lowerlegr', 'footr', 0.17, 0.14, 0.15, 0.5],
-  ['lowerarml', 'wristl', 0.12, 0.12, 0.12, 0.5],
-  ['lowerarmr', 'wristr', 0.12, 0.12, 0.12, 0.5],
+  ['upperarml', 'lowerarml', 0.08, 0.17, 0.15, 0.85],
+  ['upperarmr', 'lowerarmr', 0.08, 0.17, 0.15, 0.85],
+  ['lowerarml', 'wristl', 0.17, 0.14, 0.15, 0.85],
+  ['lowerarmr', 'wristr', 0.17, 0.14, 0.15, 0.85],
 ];
+
+/** How far under the neck it's hung. */
+const COLLAR = 0.05;
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
@@ -64,13 +70,19 @@ function shapeOf(cloth: THREE.Mesh, chest: THREE.Object3D, times: number): THREE
   const turn = new THREE.Matrix3().getNormalMatrix(to);
   const v = new THREE.Vector3();
   // One entry to a corner: place, way it faces, and where on the paint.
+  // (The same corner's kept once, however many triangles it's in: they come here with one of their own for each.)
   const pts: number[][] = [];
-  for (let i = 0; i < at.count; i++) {
+  const same = new Map<string, number>();
+  const which = Array.from({ length: at.count }, (_, i) => {
     const p = v.fromBufferAttribute(at, i).applyMatrix4(to).toArray();
     const n = nr ? v.fromBufferAttribute(nr, i).applyMatrix3(turn).normalize().toArray() : [0, 0, -1];
-    pts.push([...p, ...n, uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0]);
-  }
-  let idx = g.index ? Array.from(g.index.array) : pts.map((_, i) => i);
+    const pt = [...p, ...n, uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0];
+    const key = pt.map((q) => Math.round(q * 500)).join();
+    let k = same.get(key);
+    if (k === undefined) same.set(key, (k = pts.push(pt) - 1));
+    return k;
+  });
+  let idx = g.index ? Array.from(g.index.array, (i) => which[i]) : which;
   for (let t = 0; t < times; t++) {
     const mid = new Map<number, number>();
     const half = (a: number, b: number) => {
@@ -101,9 +113,25 @@ function shapeOf(cloth: THREE.Mesh, chest: THREE.Object3D, times: number): THREE
 
 /** Hang `cloth` (a figure's cape, off its model) from his chest. (Null if it isn't one that can be.) */
 export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.Object3D, body: THREE.Object3D, seed = 0): Cloak | null {
-  const count = cloth.geometry.getAttribute('position').count;
-  const geo = shapeOf(cloth, chest, count < 90 ? 1 : 0);
+  const sheet = (cloth.geometry.index ?? cloth.geometry.getAttribute('position')).count < 200 * 3;
+  const geo = shapeOf(cloth, chest, sheet ? 1 : 0);
   if (!geo) return null;
+  // Cut to him first (see capefit.ts). (But for one that's more than a sheet of cloth, with its clasps and
+  // its lining; and one that's cut to go under a quiver.)
+  let skin: THREE.SkinnedMesh | undefined;
+  body.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (m.isSkinnedMesh && m !== cloth && m.geometry.getAttribute('position').count > (skin?.geometry.getAttribute('position').count ?? 0)) skin = m;
+  });
+  const neck = body.getObjectByName('head');
+  if (skin && neck && sheet && !cloth.name.startsWith('Ranger')) {
+    root.updateMatrixWorld(true);
+    const his = backOf(skin, chest);
+    if (his) {
+      fitCape(geo.getAttribute('position').array as Float32Array, his, chest.worldToLocal(new THREE.Vector3().setFromMatrixPosition(neck.matrixWorld)).y - COLLAR);
+      geo.computeVertexNormals();
+    }
+  }
   const at = geo.getAttribute('position') as THREE.BufferAttribute;
   const nr = geo.getAttribute('normal') as THREE.BufferAttribute;
   const V = at.count;
@@ -519,9 +547,10 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
         o.b.setFromMatrixPosition(o.q.matrixWorld);
       }
       for (const o of arms) {
-        o.k = 0.5 + 0.5 * this.tuck;
-        o.ra = o.rb = 0.12 + 0.06 * this.tuck;
-        o.w = 0.12 + 0.08 * this.tuck;
+        o.k = 0.85 + 0.15 * this.tuck;
+        o.ra = 0.17;
+        o.rb = 0.14 + 0.03 * this.tuck;
+        o.w = 0.15 + 0.05 * this.tuck;
         if (this.tuck > 0) o.b.lerp(o.a, -0.5 * this.tuck);
       }
       for (const h of held) {
