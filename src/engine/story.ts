@@ -5,6 +5,7 @@
    The contracts can be taken in any order, so nothing said on one leans on another. */
 import { ENDING, free, isKing, jobOf, KING, PERRIN_AFTER, PICKING, SUMMONS, VENN_AFTER_ALL, type Ending } from './after';
 import { SPELLS } from './content';
+import { ENOUGH, featherLeft, pellWaiting, type Feather } from './feather';
 import { HEIR } from './heir';
 import { BELL, EMBERS, FOUND, HAND, MATCHED, RECORDS, STONES, TOMBS, TRUCE } from './records';
 import type { Hero, SpellId } from './types';
@@ -117,6 +118,8 @@ export interface Story {
   searched?: boolean;
   revealed?: boolean;
   rubbing?: boolean;
+  /** Scribe Pell's feather: where you've hung it, and what it's shown (see feather.ts). */
+  feather?: Feather;
   /** Act four: what you told Perrin at the fountain; that you've had what Venn's got for you; and how the Sundering was
       settled; and that Venn's shown you the one letter that isn't in their hand. */
   choice?: Path;
@@ -206,7 +209,7 @@ export function rivalFor(hero: Hero, contract: string, seed: number, other = fal
 export function plazaTalk(hero: Hero): string[] {
   const s = storyOf(hero);
   if (s.ending) return PERRIN_AFTER[s.ending];
-  if (s.revealed) return AFTER_GATE;
+  if (s.revealed) return s.feather?.crossed ? AFTER_GATE.map((l) => (l.startsWith('And Scribe Pell') ? AND_PELL : l)) : AFTER_GATE;
   if (s.searched) return BEFORE_BELL;
   if (s.matched) return BEFORE_RECORDS;
   if (s.letters) return HAND.before;
@@ -312,6 +315,9 @@ export const AFTER_GATE = [
   'I’ve been up all night going back and forth, and I can’t decide this on my own.',
   'So I’m asking you. Do we bring the Concord down, or do we leave it standing?',
 ];
+
+/** (Said instead, to whoever hung the feather up.) */
+export const AND_PELL = 'And there’s what you and Scribe Pell found out. Everybody’s magic is slowly draining away, and it’s all going to Aurelia. I think the two things are connected, but I can’t prove it.';
 
 /** Grandmaster Venn at the board. */
 const VENN = ['These are the jobs that came in this week. Have a look and tell me which one you want.', 'I’m two weeks behind on these and I haven’t had lunch. Please, take one off my hands.', 'Careful, the ink’s still wet on that one. Do any of them look good to you?', 'You know, the stamp I use on the licenses gets warm every time. I asked about it once, and they told me never to ask again. Anyway! Which job do you want?'];
@@ -607,6 +613,7 @@ export function storySoFar(hero: Hero): string[] {
     if (!n) return ['You’ve got your mage’s license, and so has Perrin, who took the exam with you. The Concord hires you out to the nations, and keeps a share of what they pay.', 'When Perrin was nine, a war burned down their village. They want to know who started it, and nobody will say.'];
     return [
       'You and Perrin keep getting hired for the same wars, and strange things keep turning up. They all seem to lead back to the Concord.',
+      ...(s.feather?.crossed ? ['Every mage in Magacia is losing a little magic, and Scribe Pell’s feather shows that it’s all going to Aurelia.'] : s.feather ? ['Every mage in Magacia is losing a little magic, and nobody knows where it’s going. Scribe Pell gave you a feather that can find out.'] : []),
       ...s.clues.slice(-2).map((id) => RISING[id].clue.text),
       ...(n === CLUES.length ? ['It looks like the Concord is starting these wars. You need proof, and you need to know who’s giving the orders.'] : []),
     ];
@@ -631,15 +638,21 @@ export function storySoFar(hero: Hero): string[] {
 }
 
 /** What to do next in the story, for the corner of the screen and the notebook. */
-export function storyGoal(hero: Hero): { title: string; goal: string; contract?: string } | null {
+export function storyGoal(hero: Hero): { title: string; goal: string; contract?: string; pell?: boolean } | null {
   const s = storyOf(hero);
   if (hero.licensed === false) return { title: 'The License', goal: 'Sit the License Exam, with Venn at the Guild Board.' };
   if (!s.revealed) {
     const left = CLUES.filter((id) => !s.clues.includes(id)).length;
+    // (Pell's feather comes along on the same contracts. Whoever'd found all six before there was one isn't kept back for it.)
+    const pell = pellWaiting(hero);
+    if (pell === 'ask' && left) return { title: 'A Tiny Bit Lighter', goal: 'Scribe Pell’s worried about everybody’s magic. Go to the Gilded Grimoire.', pell: true };
+    if (pell === 'cross') return { title: 'A Tiny Bit Lighter', goal: 'Take the feather back to Scribe Pell, at the Gilded Grimoire, and see where the lines cross.', pell: true };
+    const hang = featherLeft(hero);
     if (comparing(hero)) return { title: 'Whose Handwriting Is It?', goal: 'Take the two letters to Perrin, by the fountain.' };
     if (s.searched) return { title: 'The Evening Bell', goal: 'Go back to Drakmoor Gate, and show both captains the letters before the bell rings.', contract: BELL };
     if (s.matched) return { title: 'The Record House', goal: 'Sneak into the Concord’s Record House with Perrin, and find out what they’re hiding.', contract: RECORDS };
-    if (left) return { title: 'Something Doesn’t Add Up', goal: `Win contracts that Perrin’s on, and collect the clues: ${CLUES.length - left} of ${CLUES.length}.` };
+    if (left) return { title: 'Something Doesn’t Add Up', goal: `Win contracts that Perrin’s on, and collect the clues: ${CLUES.length - left} of ${CLUES.length}.${hang ? ` Hang up Pell’s feather on the way: ${ENOUGH - hang} of ${ENOUGH}.` : ''}` };
+    if (hang) return { title: 'A Tiny Bit Lighter', goal: `Hang up Pell’s feather in ${hang === 1 ? 'one more place' : 'two places'}. Any contract you’ve been on with Perrin will do.` };
     return { title: 'Drakmoor Gate', goal: 'Meet Perrin at the Siege of Drakmoor Gate.', contract: GATE };
   }
   if (!s.choice) return { title: 'The Choice', goal: 'Perrin’s waiting by the fountain for your answer.' };
@@ -647,6 +660,7 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   if (!s.heard) return { title: 'The Choice', goal: 'Venn wants to talk to you in private. Go to Venn’s room, in Lantern House.' };
   if (letterFor(hero)) return { title: 'A Warning', goal: s.wrote ? 'Slip the letter under Perrin’s door, in Lantern House.' : 'Write Perrin a warning, at the desk in your room in Lantern House.' };
   if (!s.caused) return { title: 'The Cause', goal: s.choice === 'overthrow' ? 'Go to Hollin tonight, and stop the Concord from burning it down.' : 'Perrin’s been warned. Go and burn down Hollin, in the Aurelian coat.', contract: CAUSE[s.choice] };
+  if (s.settled && !s.founder && pellWaiting(hero)) return { title: 'Where the Feather Points', goal: 'Scribe Pell knows where everybody’s magic is going. Go to the Gilded Grimoire.', pell: true };
   if (s.settled && !s.founder) return { title: 'The Letter Venn Didn’t Write', goal: 'Venn’s found something strange. Go to Venn’s room, in Lantern House.' };
   if (!s.settled) return { title: 'The Sundering', goal: s.choice === 'overthrow' ? 'Show both armies the forged letters, and stop the war.' : 'Beat Perrin, and get the war going again.', contract: SUNDERING };
   if (s.ending) return null;

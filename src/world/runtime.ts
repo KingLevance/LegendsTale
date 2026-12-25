@@ -2,6 +2,7 @@
    stats and loadout, and turns what happened into reducer actions or callbacks for the screen. */
 import type { BoonId } from '../engine/climb';
 import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
+import { hangsAt } from '../engine/feather';
 import { battleStats, BattleStats, rankOf, scrollFor } from '../engine/game';
 import { nightLabel } from './night';
 import { siegeLabel } from './siege';
@@ -263,7 +264,7 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew()) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from);
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew()) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from, !mode.other && hangsAt(state.hero, mode.contract));
     if (testing(state.hero)) this.sim.lots = 0;
     this.turnUp();
     // Out of a school's door, looking across the plaza.

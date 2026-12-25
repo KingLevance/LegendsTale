@@ -7,7 +7,7 @@ import { STAFFS } from '../engine/content';
 import { forgedBy, giftAfter, giftAt, type GainId, type GiftKind, giftWords, isBig, nextAndBig, owedGifts, type PerkId, reached, type StairGift, TITLES, TOP, whoOn } from '../engine/stairgifts';
 import type { Hero, OutfitId, SpellId, StaffId, WeaponKind } from '../engine/types';
 import { Icon } from '../ui/Icon';
-import { OUTFIT_ICON, SPELL_ICON, WEAPON_ICON } from '../ui/icons';
+import { OUTFIT_ICON, SPELL_ICON, weaponIcon } from '../ui/icons';
 import { Press, Shown, useTurn } from '../ui/Press';
 import { colors, radius, spacing } from '../ui/theme';
 import { TurnMark } from './Filters';
@@ -19,15 +19,15 @@ const GAIN_ICON: Record<GainId, string> = { heart: 'mend', might: 'heavy', mana:
 const PERK_ICON: Record<PerkId, string> = { head: 'jump', again: 'dice', wide: 'bag', life: 'phoenix', rest: 'bed', key: 'key' };
 function iconOf(g: StairGift): string {
   if (g.kind === 'form') return OUTFIT_ICON(g.id as OutfitId);
-  if (g.kind === 'staff') return WEAPON_ICON[STAFFS[g.id as StaffId].kind];
+  if (g.kind === 'staff') return weaponIcon(STAFFS[g.id as StaffId]);
   if (g.kind === 'scroll') return SPELL_ICON(g.id as SpellId);
-  if (g.kind === 'forge') return g.id === 'all' ? 'hammer' : WEAPON_ICON[STAFFS[forgedBy(g)[0]].kind];
+  if (g.kind === 'forge') return g.id === 'all' ? 'hammer' : weaponIcon(STAFFS[forgedBy(g)[0]]);
   if (g.kind === 'gain') return GAIN_ICON[g.id as GainId];
   if (g.kind === 'perk') return PERK_ICON[g.id as PerkId];
   return g.kind === 'purse' ? 'purse' : g.kind === 'mark' ? 'kingsmark' : g.kind;
 }
 /** A weapon's badge, with a small crown on it once it's been kingforged. */
-export function WeaponIcon({ kind, icon = WEAPON_ICON[kind!], size, forged }: { kind?: WeaponKind; icon?: string; size: number; forged?: boolean }) {
+export function WeaponIcon({ icon, size, forged }: { icon: string; size: number; forged?: boolean }) {
   return (
     <View>
       <Icon name={icon} size={size} />

@@ -19,6 +19,7 @@ import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, TrailId,
 import { BED, CHAIR_Z, doorOf, HALL_R, NEIGHBOR, SEA_LEVEL, SEATS, whoAt } from './arena';
 import { crest } from './crest';
 import { Chamber } from './chamber';
+import { FeatherView } from './featherview';
 import { NightView } from './nightview';
 import { Lodge } from './lodge';
 import type { View } from '../engine/tower';
@@ -809,6 +810,7 @@ export class WorldScene {
   /** ...or Lantern House. */
   private lodge: Lodge | null = null;
   private night: NightView | null = null;
+  private feather: FeatherView | null = null;
   /** How far the picture's gone over to your bed. */
   private abed = 0;
   private homage = 0;
@@ -2744,6 +2746,8 @@ export class WorldScene {
     // The nights between have a few things of their own (see nightview.ts).
     const { night: errand } = sim.battle ?? {};
     if (errand) (this.night ??= new NightView(this.scene, sim, errand)).update(sim, errand, dt, this.clock, glows, (e) => this.particles.emit(e));
+    const post = sim.battle?.feather;
+    if (post) (this.feather ??= new FeatherView(this.scene, post, sim.arena.heightAt(post.x, post.z))).update(post, dt, this.clock, glows);
     // What's being hunted, till it's found: something going up from where it is, to be seen over the trees.
     const den = sim.battle?.hunt;
     if (sim.battle?.climb) this.readyStep(sim);

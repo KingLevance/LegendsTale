@@ -6,6 +6,7 @@
    being asked, so a quest that's been turned down (or never heard) isn't in there at all.
 
    (How people talk is in STORY.md. What the hunted do in a fight is in world/hunt.ts.) */
+import { pellWaiting } from './feather';
 import { MAGIC } from './schools';
 import type { ContractDef, Element, Hero, HuntDef, OutfitId, StaffId } from './types';
 
@@ -408,7 +409,7 @@ export const HUNTS: ContractDef[] = [
     end: ['All right. You carry it, then.', 'We’ll come if you need us. We’re all still here.'],
   }),
   foe('overdue', 'One More Page', 'Mortimer’s at the back of the ruins with a candle. He’s been about to go to bed for two hundred years.', { like: 'crypt', biome: 'ruins', tier: 3, employer: 'aurelia' }, {
-    name: 'Mortimer', element: 'arcane', model: 'necromancer', as: 'boneMage', scale: 1.7, hp: 85, moves: ['marks', 'grasp', 'lines', 'marks'], at: [0, -52], seek: 'Look for the candle, at the back of the ruins', sign: '#ffc46a',
+    name: 'Mortimer', element: 'shadow', model: 'necromancer', as: 'boneMage', scale: 1.7, hp: 85, moves: ['marks', 'grasp', 'lines', 'marks'], at: [0, -52], seek: 'Look for the candle, at the back of the ruins', sign: '#ffc46a',
     guards: { name: 'Footnote', say: 'Will you all deal with this, please? I’m reading.', tell: 'Nothing gets through to Mortimer till his footnotes are dealt with!' },
     hello: ['Shh! I’m nearly at the end.', 'I’ve only got a page left. I’ve only ever got a page left.'],
     half: ['Don’t tell me what happens!'],
@@ -447,6 +448,8 @@ export function waiting(hero: Hero, rank: number): Partial<Record<Who, 'step' | 
     const w = wordWith(hero, rank, who);
     if (w) out[who] = w.offer ? 'offer' : 'step';
   }
+  // (Scribe Pell's part of the story too.)
+  if (pellWaiting(hero)) out.arcane = 'step';
   // (And the board, when a contract's what's next.)
   if (underWay(hero).some((q) => nextStep(hero, q.id)?.kind !== 'talk')) out.venn ??= 'step';
   return out;

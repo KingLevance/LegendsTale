@@ -20,10 +20,12 @@ const BG = {
   royal: ['#ff70dc', '#d2109e', '#44033a'],
   bone: ['#9cc8ae', '#48806a', '#0e2620'],
   dark: ['#6a5c98', '#2e2250', '#0a0616'],
+  // (Shadow's, for the one that's written in blood.)
+  bloodink: ['#50186e', '#190329', '#080010'],
 };
 /** The sign on each badge, top and bottom: white, but gold bolts for storm, a glow in the dark for shadow, gold on ivory
     for light. */
-const INK = { storm: ['#fff45a', '#ffc400'], shadow: ['#ff9cff', '#d930ff'], light: ['#ffae00', '#e06a00'] };
+const INK = { storm: ['#fff45a', '#ffc400'], shadow: ['#ff9cff', '#d930ff'], light: ['#ffae00', '#e06a00'], bloodink: ['#ff5a6c', '#e0001e'] };
 
 const FLAME = 'M50 12 C58 28 76 38 74 60 C73 76 61 88 50 88 C39 88 27 76 26 60 C25 47 35 42 37 29 C44 35 46 40 46 47 C52 38 53 25 50 12 Z';
 const BOLT = 'M58 8 L26 54 L45 54 L38 92 L74 42 L54 42 Z';
@@ -91,7 +93,7 @@ const ICONS = {
   scalesoftruth: ['light', ''],
   grudgestar: ['storm', ''],
   locustswarm: ['earth', ''],
-  blooddraw: ['blood', ''],
+  blooddraw: ['bloodink', ''],
   drum: ['earth', ''],
   mirror: ['light', ''],
   puppet: ['shadow', ''],
@@ -174,6 +176,10 @@ const ICONS = {
   robes: ['royal', `<path d="M36 10 L50 20 L64 10 L90 30 L78 46 L70 40 V90 H30 V40 L22 46 L10 30 Z"/><path d="M50 20 V90" stroke="#32b85a" stroke-width="4"/>`],
 };
 
+// The kinds of weapon there are of more than one element have a badge for each (see weaponIcon in ui/icons.ts).
+for (const [kind, of] of Object.entries({ staff: ['arcane', 'fire', 'storm', 'frost', 'earth'], grimoire: ['arcane', 'fire', 'storm', 'frost', 'shadow'], sword: ['arcane', 'shadow'], spear: ['storm', 'light'] }))
+  for (const e of of) ICONS[`${kind}_${e}`] = [e, ''];
+
 /* The glyphs are game-icons.net's (CC BY 3.0: Lorc, Delapouite and the other contributors), picked per icon in
    icon-glyphs.json (those named "(own)" there, are our own); the hand-drawn shapes above only choose each badge's colours now. */
 const GLYPHS = require('./icon-glyphs.json').bodies;
@@ -181,7 +187,7 @@ const GLYPHS = require('./icon-glyphs.json').bodies;
 const svg = ([bg], id) => {
   const [a, b, c] = BG[bg];
   const [top, low] = INK[bg] ?? ['#ffffff', '#ffffff'];
-  const body = GLYPHS[id].replace(/fill="currentColor"/g, '');
+  const body = GLYPHS[GLYPHS[id] ? id : id.split('_')[0]].replace(/fill="currentColor"/g, '');
   // (Flat, full colours with hard-edged shade and shine, like a cartoon: a haze over it all washes them out.)
   return `<svg xmlns="http://www.w3.org/2000/svg" id="${id}" viewBox="0 0 128 128" width="144" height="144">
   <defs>
@@ -205,7 +211,7 @@ const svg = ([bg], id) => {
   <g clip-path="url(#c${id})">
     <circle cx="64" cy="64" r="53" fill="url(#g${id})"/>
     <path d="M0 64 A64 58 0 0 0 128 64 V128 H0 Z M11 64 A53 45 0 0 0 117 64 V128 H11 Z" fill="${c}" opacity=".22"/>
-    <path d="M20 46 A48 48 0 0 1 108 46 A56 42 0 0 0 20 46 Z" fill="#fff" opacity="${bg === 'shadow' ? 0.2 : 0.42}"/>
+    <path d="M20 46 A48 48 0 0 1 108 46 A56 42 0 0 0 20 46 Z" fill="#fff" opacity="${bg === 'shadow' || bg === 'bloodink' ? 0.2 : 0.42}"/>
   </g>
   <g mask="url(#m${id})"><g transform="translate(24 23) scale(.157)" fill="url(#i${id})" filter="url(#f${id})">${body}</g></g>
 </svg>`;

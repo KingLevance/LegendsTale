@@ -23,7 +23,7 @@ import { MAGIC } from '../engine/schools';
 import { resonanceOf, robeColorOf, seenAs } from '../engine/game';
 import type { Action, ContractDef, GameState } from '../engine/types';
 import { useGame } from '../store/GameProvider';
-import { SPELL_ICON, WEAPON_ICON } from '../ui/icons';
+import { SPELL_ICON, weaponIcon } from '../ui/icons';
 import { LoadingScreen } from '../ui/LoadingScreen';
 import { colors } from '../ui/theme';
 import type { Station } from '../world/arena';
@@ -333,9 +333,9 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           world mounted, still running and drawing underneath the new one.) */}
       <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
-      {!talking && !telling && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} tags={tags} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} noDash={hud.noDash} />}
+      {!talking && !telling && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} tags={tags} peekIcons={peekIcons} castIcon={weaponIcon(STAFFS[staff])} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} noDash={hud.noDash} />}
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} note={hud.cut.note} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
-      {hud.clash !== null && !hud.over ? <PushBack k={hud.clash} them={hud.rival?.name === SPEAKER.king.name ? 'EMERIC' : 'PERRIN'} icon={WEAPON_ICON[STAFFS[staff].kind]} onPush={() => runtime.pushBack()} /> : null}
+      {hud.clash !== null && !hud.over ? <PushBack k={hud.clash} them={hud.rival?.name === SPEAKER.king.name ? 'EMERIC' : 'PERRIN'} icon={weaponIcon(STAFFS[staff])} onPush={() => runtime.pushBack()} /> : null}
       {hud.scales && !hud.cut ? <Weighed scales={hud.scales} /> : null}
       {hud.cut && hud.drawn ? <MyDraw lot={hud.drawn} /> : null}
       <PadLayer flat on={!hud.cut}>

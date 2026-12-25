@@ -11,7 +11,7 @@ import { MAGIC } from '../engine/schools';
 import { storyGoal, storySoFar } from '../engine/story';
 import type { Action, ContractDef, Element, Hero, OutfitId } from '../engine/types';
 import { Icon } from '../ui/Icon';
-import { OUTFIT_ICON, WEAPON_ICON } from '../ui/icons';
+import { OUTFIT_ICON, weaponIcon } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 import { FoeMarks } from './Elements';
 import { outfitDetail } from './Inventory';
@@ -27,7 +27,7 @@ export function Gifts({ gives, had }: { gives: Gift; had?: boolean }) {
     <View style={{ gap: 6 }}>
       {staff && (
         <View style={styles.gift}>
-          <Icon name={WEAPON_ICON[staff.kind]} size={44} />
+          <Icon name={weaponIcon(staff)} size={44} />
           <View style={{ flex: 1 }}>
             <Text style={styles.giftName}>{staff.name}</Text>
             <Text style={styles.giftText}>{had ? 'You had one already, but now you know its story: ' : 'It’s yours, and you know its story: '}+{Math.round(STORIED * 100)}% power.</Text>
@@ -238,7 +238,7 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
             {step.kind !== 'talk' && <Text style={styles.small}>{workOf(hero, CONTRACT_BY_ID[step.contract])}</Text>}
             {step.kind !== 'talk' && <FoeMarks c={CONTRACT_BY_ID[step.contract]} />}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Icon name={WEAPON_ICON[STAFFS[q.staff].kind]} size={26} />
+              <Icon name={weaponIcon(STAFFS[q.staff])} size={26} />
               <Text style={[styles.small, { flex: 1 }]}>
                 At the end of it: <Text style={{ color: colors.trim, fontWeight: '900' }}>{STAFFS[q.staff].name}</Text>, which nobody sells
               </Text>

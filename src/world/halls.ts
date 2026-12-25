@@ -84,7 +84,9 @@ export class Hall {
       const n = [16, 48, 20, 24, 32, 36][k];
       for (let i = 0; i < n; i++) lit.push(tint(new THREE.RingGeometry(r0, rings[k + 1], 3, 1, (i / n) * TAU, TAU / n).rotateX(-Math.PI / 2), k === 1 ? color : '#' + new THREE.Color(R.floor[(i + k) % 2]).multiplyScalar(0.92 + r() * 0.12).getHexString()));
     });
-    lit.push(tint(new THREE.CircleGeometry(2.75, 32).rotateX(-Math.PI / 2), R.trim));
+    // (Let down a little below the flags it goes under: at the same height the two flickered through each other all round
+    // the foot of whatever's in the middle.)
+    lit.push(tint(new THREE.CircleGeometry(2.75, 48).rotateX(-Math.PI / 2).translate(0, -0.05, 0), R.trim));
     // A runner from the door to the desk, round the middle.
     for (const [z0, z1] of [[5.4, 14.4], [-8.2, -5.4]]) lit.push(box(2.6, 0.03, z1 - z0, 0, 0.025, (z0 + z1) / 2, color), box(2, 0.03, z1 - z0, 0, 0.035, (z0 + z1) / 2, R.trim));
     // The teacher's step.

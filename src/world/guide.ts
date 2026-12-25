@@ -60,6 +60,8 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
     if (next) return to(next.at, next.near, next.say);
     if (b.night.kind === 'records') return null;
   }
+  // (Pell's feather first: it's by where you came down, and it's a moment's work.)
+  if (b.feather && b.feather.read < 0) return to(b.feather, 2.6, 'Hang up Pell’s feather');
   // (A hunt's about one thing: where it is, and then it.)
   if (b.hunt && !b.hunt.who && !b.night) return to(b.hunt.lair, 6, b.hunt.def.seek);
   if (b.hunt?.who && b.hunt.who.state !== 'dead') return to(b.hunt.who, 12, `Beat ${b.hunt.def.name}`);

@@ -4,6 +4,7 @@ import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, KINGS_SPELL, KINGS_SWORD
 import { lessonFor, STARTERS } from './forms';
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
 import { BELL, EMBERS, FOUND, NIGHT_IDS, RECORDS } from './records';
+import { ENOUGH, hangsAt, PELL_GOLD, pellScroll, pellWaiting, PLACES } from './feather';
 import { CAUSE, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
 import { payFor, STAIR, STEPS, TOP_GOLD } from './climb';
@@ -410,6 +411,16 @@ function step(state: GameState, action: Action): GameState {
       const has = { ...hero, story: { ...storyOf(hero), rubbing: true } };
       return withLog({ ...state, hero: id ? learn(has, id) : has }, `Mr. Sallow gave you a rubbing${id ? `, and a scroll: ${SPELLS[id].name}` : ''}.`);
     }
+    case 'feather': {
+      if (pellWaiting(hero) !== action.telling) return state;
+      const s = storyOf(hero);
+      const f = s.feather ?? { hung: [] };
+      if (action.telling === 'ask') return withLog({ ...state, hero: { ...hero, story: { ...s, feather: f } } }, 'Scribe Pell gave you a feather on a string, to hang up in two places.');
+      if (action.telling === 'palace') return withLog({ ...state, hero: { ...hero, story: { ...s, feather: { ...f, palace: true } } } }, 'Everybody’s missing magic is going to the King’s palace, in Aurelia.');
+      const id = pellScroll(hero);
+      const has = { ...hero, gold: hero.gold + (id ? 0 : PELL_GOLD), story: { ...s, feather: { ...f, crossed: true } } };
+      return withLog({ ...state, hero: id ? learn(has, id) : has }, `The two lines cross in Aurelia. Scribe Pell gave you ${id ? `a scroll: ${SPELLS[id].name}` : `${PELL_GOLD} gold`}.`);
+    }
     case 'match':
       return comparing(hero) ? withLog({ ...state, hero: { ...hero, story: { ...storyOf(hero), matched: true } } }, 'The forged letters are in Grandmaster Venn’s handwriting.') : state;
     case 'choose':
@@ -496,6 +507,13 @@ function step(state: GameState, action: Action): GameState {
       if (last && !hero.spells.includes(last)) state = reduce(state, { type: 'foundScroll', id: last });
       const { hero: paid, payout } = settle(state, c, action.result.victory, Math.max(0, action.result.kills), Math.max(0, action.result.loot), action.result.report, action.result.climb);
       const told = tell(paid, c.id, action.result.victory, action.result);
+      // (It's been hung up, however the fight went.)
+      if (action.result.feather && hangsAt(told.hero, c.id)) {
+        const s = storyOf(told.hero);
+        const hung = [...s.feather!.hung, c.id];
+        told.hero = { ...told.hero, story: { ...s, feather: { ...s.feather!, hung } } };
+        payout.feather = hung.length;
+      }
       const quests = payout.victory ? questsWon(told.hero, c.id) : { hero: told.hero, moved: [] };
       Object.assign(payout, told.note, last && { scroll: last }, quests.moved.length && { quests: quests.moved });
       const lines = payout.followed ? ['You followed Speaker Rime to Eskerfell.'] : payout.found === 'searched' ? ['You got into the Concord’s Record House, and out again.'] : payout.climb ? [`You won ${payout.climb.to - payout.climb.from + 1} ${payout.climb.to === payout.climb.from ? 'step' : 'steps'} of the King’s Stair: +${payout.gold} gold, +${payout.renown} renown.`] : [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
@@ -506,6 +524,7 @@ function step(state: GameState, action: Action): GameState {
       if (payout.ended) lines.push(`${ENDING[payout.ended].told.title}: +${ENDED_GOLD} gold, the Sword of Nine Kings, and a scroll: ${SPELLS[KINGS_SPELL].name}.`);
       if (payout.found && payout.found !== 'searched') lines.push(`You found something out: ${FOUND[payout.found].title}.`);
       if (payout.revealed) lines.push('You know what the Concord is now.');
+      if (payout.feather) lines.push(`You hung up Scribe Pell’s feather at ${PLACES[c.id].name}: ${payout.feather} of ${ENOUGH}.`);
       if (payout.clue) lines.push(`Something doesn’t add up: ${RISING[payout.clue].clue.title}.`);
       return withLog({ ...state, hero: quests.hero, outings: state.outings + 1, lastPayout: payout }, ...lines);
     }

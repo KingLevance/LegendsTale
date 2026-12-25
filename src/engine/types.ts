@@ -337,6 +337,8 @@ export interface ContractResult {
   rival?: 'beaten' | 'beside' | 'met';
   /** Whatever there was to be read there has been (see records.ts). */
   papers?: boolean;
+  /** Pell's feather was hung up there, and it pointed somewhere (see feather.ts). */
+  feather?: boolean;
   /** What you did about the King (see after.ts). */
   ending?: Ending;
   /** A scroll that turned up: read in the fighting, or still lying there when it was won. */
@@ -382,6 +384,8 @@ export interface Payout {
       and you never heard it. */
   clue?: string;
   missed?: boolean;
+  /** Pell's feather was hung up there: how many places that makes. */
+  feather?: number;
   /** You've been to Drakmoor Gate, and know. */
   revealed?: boolean;
   /** Something else you've found out along the way (see FOUND in records.ts). */
@@ -429,6 +433,8 @@ export type Action =
   | { type: 'recalled' }
   /** What Mr. Sallow had under the counter. */
   | { type: 'rubbing' }
+  /** Scribe Pell's told you about the feather, or what it's shown. */
+  | { type: 'feather'; telling: 'ask' | 'cross' | 'palace' }
   /** Worked out whose handwriting it is, at the fountain. */
   | { type: 'match' }
   /** Told Perrin, at the fountain; and had whatever it is Venn's got for you. */

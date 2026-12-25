@@ -27,6 +27,8 @@ import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_
 import { makeArb, stepArb, strikeArb } from './arbiter';
 import { dashless, floorOfKing, KING_LIVES, makeKing, stepKing, strikeKing, type King, type KingKit } from './king';
 import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, STAIR_R, stepClimb, wonSteps } from './climb';
+import { pullFrom } from '../engine/feather';
+import { type FeatherPost, makePost, stepPost } from './featherpost';
 import { LAIR_NEAR, makeHunt, say, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
 import { floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
 import { lastStand, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
@@ -659,6 +661,8 @@ export interface Battle {
   night?: Night;
   /** What this contract's out to put down, if it's one of its own (see hunt.ts). */
   hunt?: Hunt;
+  /** Somewhere to hang Pell's feather, if you've got it with you. */
+  feather?: FeatherPost;
   /** The King's Stair (see climb.ts). */
   climb?: Climb;
   /** A scroll one of their champions is carrying: the spell on it, and what's become of it. It falls when you fell one. */
@@ -1237,7 +1241,7 @@ function huntOver(sim: Sim, h: Hunt, u: Unit) {
 }
 
 /** A battlefield with both sides mustered for the given contract. */
-export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null, scroll: SpellId | null = null, from = 1): Sim {
+export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null, scroll: SpellId | null = null, from = 1, feather = false): Sim {
   const contract = CONTRACT_BY_ID[contractId];
   const arena = makeBattlefield(contract, seed);
   const front = contract.kind === 'front';
@@ -1306,6 +1310,8 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     sim.player.y = arena.heightAt(sim.player.x, sim.player.z);
     return sim;
   }
+  // (Not far from where you come down, and off to the side of the way everybody's going.)
+  if (feather) battle.feather = makePost(front ? freeSpot(arena, a.x + 13, a.z - 24, 3) : freeSpot(arena, -12, 9, 3), pullFrom(contractId));
   if (scroll) battle.scroll = { id: scroll, is: 'held', at: 0 };
   return sim;
 }
@@ -6026,6 +6032,11 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
   const counted = !b.result && p.travel?.kind !== 'drop' ? dt : 0;
   b.report.time += counted;
   sim.dt = dt;
+  if (b.feather && !b.result && !p.travel && p.down <= 0) {
+    const at = stepPost(b.feather, p, Math.hypot(p.vx, p.vz) < 0.6, dt);
+    if (at) feed(b, at === 'read' ? 'The feather’s pointing toward Aurelia. That’s one line for Pell!' : 'Stand still, and let the feather settle...');
+    if (at === 'read') sim.cues.push({ type: 'sparks', x: b.feather.x, y: sim.arena.heightAt(b.feather.x, b.feather.z) + 2.4, z: b.feather.z, count: 26, speed: 4, emit: { life: 0.9, size: 0.3, color: '#ffe27a', gravity: -1, drag: 1.5 }, ring: false });
+  }
   if (b.hunt) {
     talkHunt(b.hunt, dt);
     // It's where it is: go there, and it comes out.
@@ -6171,7 +6182,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
   if (!b.result) return events;
   const calm = b.stalk || night?.kind === 'records';
   if (!calm) feed(b, b.result === 'victory' ? 'Victory!' : 'Defeat.');
-  return [...events, { type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, ...(!calm && { report: { ...b.report } }), ...(b.climb && { climb: { from: b.climb.from, to: wonSteps(b.climb) } }), rival: b.rival?.outcome, papers: b.siege?.read, ending: b.king?.ending ?? undefined, scroll: b.scroll && (b.scroll.is === 'read' || (b.scroll.is === 'lying' && b.result === 'victory')) ? b.scroll.id : undefined } }];
+  return [...events, { type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, ...(!calm && { report: { ...b.report } }), ...(b.climb && { climb: { from: b.climb.from, to: wonSteps(b.climb) } }), rival: b.rival?.outcome, papers: b.siege?.read, ...(b.feather && b.feather.read >= 0 && { feather: true }), ending: b.king?.ending ?? undefined, scroll: b.scroll && (b.scroll.is === 'read' || (b.scroll.is === 'lying' && b.result === 'victory')) ? b.scroll.id : undefined } }];
 }
 
 export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {

@@ -14,7 +14,9 @@ import { trackedGoal } from '../engine/goal';
 import { battleStats, contractLock, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { bimSays, lessonFor } from '../engine/forms';
+import { ENOUGH, FEATHER_NOTE, pellWaiting } from '../engine/feather';
 import { stepsDone, underWay, type Who, wordWith } from '../engine/quests';
+import { PellPanel } from './Feather';
 import { MAGIC } from '../engine/schools';
 import { type Adviser, AFTER_HER, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
 import { PERMISSION, selwynSays, TOWER, type TowerLine, WAR } from '../engine/tower';
@@ -24,7 +26,7 @@ import { playSfx } from '../audio/sound';
 import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, comparing, GATE, gateReady, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, Element, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
-import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
+import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, weaponIcon } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 import { whoAt, type Station } from '../world/arena';
 import type { ClimbView } from '../world/climb';
@@ -139,7 +141,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const [page, setPage] = useState<BoardTab>(() => boardTab(hero));
   const [ladder, setLadder] = useState(false);
   const [only, setOnly] = useState<Filter>('all');
-  if (word && (!word.offer || listening) && !(station.school === 'shadow' && sallowWaiting(hero)))
+  if (word && (!word.offer || listening) && !(station.school === 'shadow' && sallowWaiting(hero)) && !(station.school === 'arcane' && pellWaiting(hero)))
     return (
       <QuestTalk
         key={`${word.quest.id}${stepsDone(hero, word.quest.id)}`}
@@ -172,7 +174,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
                 ? `Power ${powerOf(hero, s.id)} · a swing every ${s.rate}s · turns missiles back · ${s.id === 'ninecrown' ? 'never runs out' : 'drinks mana while lit'}`
                 : `Power ${powerOf(hero, s.id)} · a bolt every ${s.rate}s · ${s.element}`;
           return (
-            <Row key={s.id} icon={WEAPON_ICON[s.kind]} name={isForged(hero, s.id) ? `${s.name}  ♛` : s.name} detail={detail} description={s.description} active={equipped}>
+            <Row key={s.id} icon={weaponIcon(s)} name={isForged(hero, s.id) ? `${s.name}  ♛` : s.name} detail={detail} description={s.description} active={equipped}>
               {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Equip" onPress={() => dispatch({ type: 'equipStaff', id: s.id })} /> : <BuyButton hero={hero} price={s.price} rank={s.rank} onBuy={() => dispatch({ type: 'buyStaff', id: s.id })} />}
             </Row>
           );
@@ -221,6 +223,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     const school = MAGIC[station.school];
     const { revealed, choice, ending } = storyOf(hero);
     const lines = ending ? [school.after[free(ending) ? 'free' : 'sit']] : choice ? [school.chosen[choice], ...school.since] : revealed ? school.since : school.hello;
+    if (station.school === 'arcane' && pellWaiting(hero)) return <PellPanel key={pellWaiting(hero)!} hero={hero} telling={pellWaiting(hero)!} onDone={() => dispatch({ type: 'feather', telling: pellWaiting(hero)! })} />;
     if (station.school === 'shadow' && sallowWaiting(hero)) return <SallowPanel hero={hero} onTake={() => dispatch({ type: 'rubbing' })} />;
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “${lines[hero.spells.length % lines.length]}”`} right={gold} tabs={<Filters on={only} onPick={setOnly} mine="Learned" />} page={only} onClose={onClose}>
@@ -428,7 +431,8 @@ export function NotebookPanel({ hero, dispatch, onAccept, onClose }: { hero: Her
 }
 
 function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onClose: () => void }) {
-  const { clues, revealed, rubbing, choice, invited, heard, caused, settled, founder, rime, pick, helped, summoned, ending, letters, matched, searched, saved, stones, tombed } = storyOf(hero);
+  const { clues, revealed, rubbing, choice, invited, heard, caused, settled, founder, rime, pick, helped, summoned, ending, letters, matched, searched, saved, stones, tombed, feather } = storyOf(hero);
+  const pell: Clue[] = [...(feather?.palace ? [FEATHER_NOTE.palace] : []), ...(feather?.crossed ? [FEATHER_NOTE.crossed] : [])];
   const done = helped && jobOf(choice, pick)?.done;
   const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(tombed ? [FOUND.tombed] : []), ...(stones && choice ? [STONES[choice].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(saved && choice === 'overthrow' ? [FOUND.saved] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(choice === 'uphold' ? (heard ? [PERMISSION, NOTES.chair] : invited ? [CHOICE.uphold.given] : []) : heard ? [CHOICE[choice!].given] : [])];
   const left = CLUES.filter((id) => !clues.includes(id));
@@ -436,7 +440,7 @@ function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onC
   const first: Clue[] = [...(searched ? [NOTES.eskerfell, NOTES.courts, NOTES.sundering] : []), ...(matched ? [MATCHED] : []), ...(letters ? [FOUND.letters] : [])];
   return (
     <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : letters ? 'Somebody wrote all of it, and you’re getting close.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} tabs={tabs} page="clues" onClose={onClose}>
-      {(revealed ? [...since, ...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, REVEAL, ...first] : first).map((n) => (
+      {(revealed ? [...since, ...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, REVEAL, ...pell, ...first] : [...pell, ...first]).map((n) => (
         <View key={n.title} style={styles.note}>
           <Text style={styles.noteTitle}>{n.title}</Text>
           <Text style={styles.noteText}>{n.text}</Text>
@@ -1003,7 +1007,7 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
         <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.climb ? (payout.climb.to >= payout.climb.from ? `STEP ${payout.climb.to}` : 'BACK DOWN') : payout.followed ? 'ESKERFELL' : calm ? 'NOBODY SAW YOU' : payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
         <Text style={styles.muted}>{c?.name}</Text>
         {payout.climb && <Text style={[styles.payLine, { color: colors.trim }]}>{payout.climb.topped ? `You beat yourself, at the top! +${num(TOP_GOLD)} gold for that. The stairs go on, if you do.` : payout.newBest ? 'That’s the furthest you’ve ever got!' : `The furthest you’ve got is step ${payout.climb.best}.`}</Text>}
-        <View style={payout.clue || payout.revealed || payout.quests || payout.climb?.gifts || told ? styles.beside : styles.stack}>
+        <View style={payout.clue || payout.revealed || payout.quests || payout.feather || payout.climb?.gifts || told ? styles.beside : styles.stack}>
           <View style={styles.stack}>
             <ReportCard payout={payout} />
             <View style={styles.pay}>
@@ -1026,6 +1030,12 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
             </View>
           </View>
           {payout.quests && <QuestNews moved={payout.quests} />}
+          {payout.feather && (
+            <View style={[styles.note, { width: 262, gap: 4 }]}>
+              <Text style={styles.noteOver}>PELL’S FEATHER</Text>
+              <Text style={styles.noteText}>{payout.feather < ENOUGH ? 'It pointed toward Aurelia. That’s one line. Hang it up in one more place.' : 'That’s two lines. Take the feather back to Scribe Pell, and see where they cross.'}</Text>
+            </View>
+          )}
           {payout.climb?.gifts && <WonGifts hero={hero} gifts={payout.climb.gifts} />}
           {told ? (
             <View style={[styles.note, { width: 262, gap: 4 }]}>

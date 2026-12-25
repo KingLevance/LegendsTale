@@ -215,6 +215,12 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   pack weapons' own material, adds a flare on a beat at level 2, and light climbing off the ground with a ring on
   each beat at level 3. It is all drawn with the shared particle pool: no new draw calls. The wardrobe, the spell
   shop and the battle HUD say what level you're at and mark matching spells with ✦.
+- Pell's feather is part of the main story, not one of `QUESTS`: when it's asked for, and every word of it, is in
+  `src/engine/feather.ts` (`pellWaiting` is what's next), saved as `story.feather`. On the field it's `battle.feather`
+  (`world/featherpost.ts`, drawn by `featherview.ts`). Nobody who's already got the six clues is sent back for it.
+- A weapon's badge is `weaponIcon(staff)`: the kinds that come in more than one element (`staff`, `grimoire`, `sword`,
+  `spear`) have a badge for each (`staff_fire`). A badge is always the color of its element. A new one of those kinds, in an
+  element it hasn't come in before, needs its badge made (`scripts/make-icons.cjs`) and registered in `Icon.tsx`.
 - What beats what is the `WHEEL` in `src/engine/affinity.ts`, and so is which nation's soldiers, and which of the dead, are
   what. A form's element is in its row in `outfits.ts`, a hunt's or a step's in theirs. It's all worked out in `damageUnit`
   and `damagePlayer`, so a new spell needs nothing done; a new form or foe wants an `element`. A test that measures what a
