@@ -1,6 +1,7 @@
 /* Everything drawn. It reads the simulation each frame and never changes it: the ground and props are built once, the
    figures, missiles and effects are moved to match the sim. */
 import { GATE_UP, ironGate } from './holdfast';
+import { oldStump } from './woodprops';
 import { namesLeft } from './king';
 import { nextFrame, once, place } from './bones';
 import { GLOW_LAYER, GLOWING, PostFx, isLight, lying, setGround, soften, standsUp } from './post';
@@ -967,6 +968,7 @@ export class WorldScene {
   /** What was so last frame, for the sounds that mark a change (a portal opening, a special move beginning...). */
   private irongate?: THREE.Group;
   private gateUp = 0;
+  private stump?: THREE.Object3D;
   private heard = { travel: '', gate: false, intro: 0, spin: -1, cut: '', at: 0, shook: 0, hits: 0, total: false, flash: 0, casts: 0 };
   private shake = 0;
   private emitCarry = 0;
@@ -2818,6 +2820,11 @@ export class WorldScene {
         if (dt > 0) this.particles.emit({ x: at.x + (Math.random() - 0.5) * 7, y: this.irongate.position.y + 0.2, z: at.z, vy: -1, spread: 0.6, life: 0.7, size: 0.5, grow: 1.4, color: '#a89478', alpha: 0.4, drag: 1, glow: false });
       }
     }
+    const left = sim.battle?.stump;
+    if (left && !this.stump) {
+      this.stump = oldStump(left.x, sim.arena.heightAt(left.x, left.z), left.z);
+      this.scene.add(this.stump);
+    }
     // What's being hunted, till it's found: something going up from where it is, to be seen over the trees.
     const den = sim.battle?.hunt;
     if (sim.battle?.climb) this.readyStep(sim);
@@ -3203,7 +3210,7 @@ export class WorldScene {
       m.emissiveIntensity = shine > 0 ? shine : p.flash > 0 ? 0.3 : 0;
     }
     this.lattice.update(sim, this.camera.position, !!sim.cut);
-    this.ties.update(sim.cut ? undefined : sim.ties, this.clock);
+    this.ties.update(sim.cut && sim.cut.id !== 'manyroots' ? undefined : sim.ties, this.clock);
     // (A form with a dash of its own is seen doing it: what keeps it safe for that long isn't drawn over it.)
     const warded = (p.shield > 0 || (p.safe > 0.3 && !(dashes.own && (dashes.on || dashes.since < 0.1)))) && !sim.cut;
     this.ward.visible = warded;

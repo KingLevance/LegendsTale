@@ -688,6 +688,8 @@ export interface Battle {
   hunt?: Hunt;
   /** A gate that's shut for as long as they've got hold of it: what's in your way (broken, once it's up). */
   shut?: Obstacle[];
+  /** What's left of Elderhay's tree. */
+  stump?: Obstacle;
   /** Somewhere to hang Pell's feather, if you've got it with you. */
   feather?: FeatherPost;
   /** The King's Stair (see climb.ts). */
@@ -1343,6 +1345,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
       battle.shut = [-2.6, 0, 2.6].map((dx) => ({ kind: 'part', x: dx, z: -14 * GROW, r: 1.45, h: 9, rot: 0, s: 1 }));
       arena.obstacles.push(...battle.shut);
     }
+    if (contractId === 'elderhay') arena.obstacles.push((battle.stump = { kind: 'part', x: 0, z: -60 * GROW, r: 5, h: 4.5, rot: 0, s: 1 }));
   }
   if (contractId === STAIR) {
     battle.climb = makeClimb(from, stats.climber);
@@ -6742,6 +6745,7 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
   if (c.t < c.dur) return [];
   // Over: the world takes up where it was, and you're given a moment.
   sim.cut = null;
+  if (c.after) startAct(sim, c.after, c.element, { x: c.ax, y: c.ay, z: c.az, yaw: c.yaw, pow: 0 });
   // (A move can carry you, or whoever it takes, out over the edge of a ring: it sets them down inside.)
   if (sim.arena.ring) {
     Object.assign(p, inRing(sim.arena.ring, p.x, p.z));

@@ -520,6 +520,27 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     L.looks = { tree: [['tree1a', 1.61], ['tree1b', 1.47], ['tree1c', 0.94], ['tree7b', 1.03]], rock: [['rock1', 1.5], ['rock3', 1.7], ['rock2', 1.2]] };
     L.life = { sheep: 16, crow: 10, gull: 5, fish: 5, horse: 4, hare: 5 };
   },
+  // Elderhay: a town nobody's lived in since its tree came down, with more trees in it now than houses. (The stump's stood
+  // there by the sim, and drawn by woodprops.ts.)
+  elderhay(p) {
+    const L = p.place;
+    p.road(2.4, [0, 100], [7, 62], [-3, 30], [3, 4], [0, -40]).road(1.6, [-3, 30], [-36, 24]).road(1.6, [3, 4], [36, -6]);
+    // Its green, where all the towns used to meet: a flag for each of them, and somewhere to sit.
+    p.flat(0, -54, 27, 2.6).clear(0, -54, 24).field('paved', 0, -59, 12.5, 12.5, 0, true).field('paved', 0, -34, 3, 14);
+    p.dyed('#3fae5a').ring(['columnflag'], 0, -60, 17, 4, 0.1, 0.9).of();
+    for (const k of [0.1, 0.32, 0.68, 0.9]) p.lay('bench', Math.sin(k * TAU) * 13, -60 + Math.cos(k * TAU) * 13, k + 0.5);
+    // The town, gone green; and what's come up through the floors of it.
+    p.dyed('#6f8f3e').put('townhall', -27, -34, 0.18, 0.95).put('home', 22, -30, 0.78).put('house', -15, -10, 0.22).put('home', 17, 10, 0.76).put('tavern', -17, 18, 0.3).put('house', 15, 40, 0.7).put('home', -14, 48, 0.28).of();
+    p.lay('ruin', 19, -9, 0.6, 5.8).lay('ruin', -30, 4, 0.2, 5.6).lay('ruin', 30, 26, 0.8, 5.4).lay('ruin', -15, 66, 0.4, 5.4);
+    [[19, -9], [-30, 4], [30, 26], [-15, 66], [8, 22], [-6, 40], [6.5, -13], [-9, 4], [11, 56], [-24, -18], [28, -18], [-31, -46], [31, -47], [-22, -66], [23, -68], [0, -80]].forEach(([x, z], i) => p.put(['tree1a', 'tree1b', 'tree7b'][i % 3], x, z, i * 0.37, 1.15 + 0.1 * (i % 4)));
+    p.wall('stonefence', [-12, 26], [-12, 38], [1]).wall('stonefence', [11, 14], [11, 32], [0, 3]).wall('fence', [22, -20], [34, -20], [1], 'fencebroken');
+    p.put('well', 9, -2, 0.1).put('cart', -8, -14, 0.4).put('postlantern', -6, 16, 0.25).put('postlantern', 7, 34, 0.75).put('postlantern', -5, -28, 0.25).put('postlantern', 5, -28, 0.75);
+    p.strew(['bush1', 'bush2', 'bush3'], 0, 10, 26, 18).strew(['bush1', 'bush3'], 0, -30, 20, 8).strew(['flowers'], 0, -58, 17, 9).strew(['bush3', 'stones'], 0, -60, 14, 6);
+    L.cover = 100;
+    L.kinds = ['tree', 'tree', 'tree', 'rock'];
+    L.looks = { tree: [['tree1a', 1.61], ['tree1b', 1.47], ['tree1c', 0.94], ['tree7b', 1.03]], rock: [['rock1', 1.5], ['rock3', 1.7]] };
+    L.life = { crow: 8, dove: 12, hare: 8 };
+  },
   // The old road through the marsh, sunk to its kerbs, and what was lost along it.
   bog(p) {
     const L = p.place;

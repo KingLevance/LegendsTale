@@ -25,6 +25,7 @@ export const VOICED: Record<string, { blow: number; rise: number }> = {
   abyssorbs: { blow: 11.33, rise: 2.8 },
   thunderfang: { blow: 10.4, rise: 2.6 },
   ironremembers: { blow: 10.72, rise: 3 },
+  manyroots: { blow: 13.47, rise: 2.6 },
   winterkeeps: { blow: 13.05, rise: 3 },
   zero: { blow: 2.47, rise: 1.5 },
   moonread: { blow: 7.02, rise: 2.8 },

@@ -80,6 +80,7 @@ export const VOICE_FILES: Record<string, { rise: number; hit: number }> = {
   abyssorbs: { rise: require('../../assets/audio/voices/rise_abyssorbs.m4a'), hit: require('../../assets/audio/voices/hit_abyssorbs.m4a') },
   thunderfang: { rise: require('../../assets/audio/voices/rise_thunderfang.m4a'), hit: require('../../assets/audio/voices/hit_thunderfang.m4a') },
   ironremembers: { rise: require('../../assets/audio/voices/rise_ironremembers.m4a'), hit: require('../../assets/audio/voices/hit_ironremembers.m4a') },
+  manyroots: { rise: require('../../assets/audio/voices/rise_manyroots.m4a'), hit: require('../../assets/audio/voices/hit_manyroots.m4a') },
   winterkeeps: { rise: require('../../assets/audio/voices/rise_winterkeeps.m4a'), hit: require('../../assets/audio/voices/hit_winterkeeps.m4a') },
   zero: { rise: require('../../assets/audio/voices/rise_zero.m4a'), hit: require('../../assets/audio/voices/hit_zero.m4a') },
   moonread: { rise: require('../../assets/audio/voices/rise_moonread.m4a'), hit: require('../../assets/audio/voices/hit_moonread.m4a') },

@@ -35,6 +35,7 @@ const PAINTS: Record<string, Paint> = {
   nest: { leaves: ['#41705f', '#507a68'], snow: 0.9, stone: '#8c9cb2', wash: ['#6d86a8', 0.16] },
   mind: { leaves: ['#b98f6a', '#a8a07c', '#94889c'], stone: '#c0bacb', wash: ['#b9b0cc', 0.18] },
   eskerfell: { leaves: ['#3f7a5c', '#356b54', '#41705f'], snow: 0.95, stone: '#8c9cb2', wash: ['#5b6c8c', 0.2] },
+  elderhay: { leaves: ['#4f8d3c', '#6aa848', '#3f7a3a', '#7bb044'], stone: '#a7ab98', wash: ['#5f8f4a', 0.16] },
   recordhouse: { leaves: ['#4f7f45', '#5f8f4a', '#a8763a', '#3f6f48'], stone: '#a3a3a6' },
   kingshill: { leaves: ['#4f8d4c', '#c98a3c', '#7bb044', '#3f7a4c'], stone: '#d3cab8' },
   gate: { leaves: ['#9a5a30', '#84603a', '#7a6a44'], stone: '#9c938e', wash: ['#6b5148', 0.16] },

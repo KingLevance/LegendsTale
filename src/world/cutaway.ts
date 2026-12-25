@@ -433,7 +433,14 @@ export type PropKind =
   // it, `k` of the way along.
   | 'ironchain'
   // One sword (`m` 0) or one helmet (1), `r` long, turned over by `k`.
-  | 'irontake';
+  | 'irontake'
+  // (woodprops.ts.) A tree on (x,y,z), `r` tall, `h` of it grown (0..1) and `nx` as thick as it'll be. `m`: what time of year it is
+  // (each whole number's a spring: blossom, leaf, gold, bare). `ny`: cut through, and how far out the light's got in the cut (0:
+  // it isn't); `k`: how far over it's gone (radians), toward (tx,tz); `nz`: how many of its leaves it's lost; `ty`: how far the
+  // moss has got; `color`: the light it's in.
+  | 'greatwood'
+  // Ferns and young trees from (x,z) to (tx,tz) and all round there, `r` out to either side, `h` of them up (0..1).
+  | 'undergrowth';
 
 /** Whose props are being drawn: which way they face, and what drawing them tells the script back. */
 export interface PropOwner {
@@ -530,6 +537,8 @@ export interface Cut {
   blast?: number;
   /** Something more to say, once it's known (under the banner's count). */
   note?: string;
+  /** What it leaves going when it's over: a blow's script (see `defineAct`), begun where the move was. */
+  after?: string;
   /** Whose sounds it has, when it isn't the same every time (see voices.ts). */
   voice?: string;
   /** A great spell's cutaway (not a weapon's special move). */
