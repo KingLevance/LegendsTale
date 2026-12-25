@@ -56,6 +56,13 @@ function flat(points: number[]): THREE.BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
+/** Something made of light: corners in threes, each with how bright it is there (none at all is not there at all, so an edge
+    left dark is a soft one). */
+function glowing(points: number[][]): THREE.BufferGeometry {
+  const g = flat(points.flatMap((p) => p.slice(0, 3)));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(points.flatMap((p) => [p[3], p[3], p[3]]), 3));
+  return g;
+}
 const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
 const cone = (r: number, h: number, n = 6) => new THREE.ConeGeometry(r, h, n).translate(0, h / 2, 0);
 const V = (x: number, y: number) => new THREE.Vector2(x, y);
@@ -138,7 +145,18 @@ const SHAPES = {
     for (let i = 0; i < 8; i++) {
       const k = i / 7;
       const len = 0.75 + 0.75 * Math.sin(Math.PI * (0.2 + 0.62 * k));
-      g.push(dyed(new THREE.OctahedronGeometry(0.5, 0).scale(0.21, len, 0.05).translate(0, len * 0.42, 0).rotateZ(-(0.55 + 1.5 * k)).translate(0.1 + 0.5 * k, 0.24 - 0.12 * k, 0), '#ffffff'));
+      const wide = 0.17;
+      const [root, l, r, tip, mid] = [[0, -0.05, 0, 0.8], [-wide, len * 0.55, 0.03, 0.12], [wide, len * 0.55, 0.03, 0.12], [0, len, 0, 0.05], [0, len * 0.4, -0.02, 1]];
+      g.push(glowing([root, l, mid, l, tip, mid, tip, r, mid, r, root, mid]).rotateZ(-(0.55 + 1.5 * k)).translate(0.02 + 0.42 * k, 0.24 - 0.12 * k, 0.012 * i));
+    }
+    return join(...g);
+  },
+  // A falling star, coming at +z: bright at the front, and nothing by the end of its tail.
+  comet: () => {
+    const g: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 4; i++) {
+      const strip = (w: number, z: number, tail: number, k: number) => [w, -w].flatMap((x) => [[0, 0, z, k], [x, 0, z - 0.12, 0], [0, 0, tail, 0], [0, 0, z, k], [0, 0, z + 0.1, 0], [x, 0, z - 0.12, 0]]);
+      g.push(glowing([...strip(0.5, 0.36, -0.5, 0.75), ...strip(0.2, 0.38, -0.2, 1)]).rotateZ((i * Math.PI) / 4));
     }
     return join(...g);
   },
@@ -965,7 +983,7 @@ const SCRIPTS: Record<Exclude<DashId, 'poof'>, Script> = {
       // Thrown open, swept back by the going; shut and gone when it's over.
       const k = spring(d.t / 0.09) * (1 - 0.4 * sm(since / 0.28));
       const sweep = 0.35 + 0.5 * sm(d.t / LONG) + since * 2.4;
-      for (const s of [1, -1]) d.big(s > 0 ? 0 : 1, d.x - d.dx * 0.28 + d.dz * s * 0.12, d.y + 1.45 + 0.2 * on, d.z - d.dz * 0.28 - d.dx * s * 0.12, d.yaw + s * sweep, 0.2, 0, s * 1.8 * k, 1.8 * k, 1, '#ffcf5e', 0.95 * on);
+      for (const s of [1, -1]) d.big(s > 0 ? 0 : 1, d.x - d.dx * 0.28 + d.dz * s * 0.12, d.y + 1.0 + 0.15 * on, d.z - d.dz * 0.28 - d.dx * s * 0.12, d.yaw + s * sweep, 0.2, 0, s * 1.75 * k, 1.75 * k, 1, '#ffdf8c', on);
     },
   },
   coins: {
@@ -1294,7 +1312,7 @@ const SCRIPTS: Record<Exclude<DashId, 'poof'>, Script> = {
   comet: {
     bits: 'star',
     lit: true,
-    prop: 'streak',
+    prop: 'comet',
     litProp: true,
     begin(d) {
       d.leave(0, 0.5, 'stars', '#2a2f8f', '#c4ccff');
@@ -1314,8 +1332,8 @@ const SCRIPTS: Record<Exclude<DashId, 'poof'>, Script> = {
     put(d, on) {
       const long = Math.min(3.4, Math.max(0.6, d.far)) * (0.3 + 0.7 * on);
       const y = d.y + 1.1;
-      d.big(0, d.x - d.dx * long * 0.42, y, d.z - d.dz * long * 0.42, d.yaw, 0, 0, 0.62 * on, 0.62 * on, long, d.def.color, 0.8 * on);
-      if (d.on) d.big(1, d.x - d.dx * long * 0.12, y, d.z - d.dz * long * 0.12, d.yaw, 0, d.t * 12, 0.42, 0.42, long * 0.5, '#ffffff');
+      d.big(0, d.x - d.dx * long * 0.42, y, d.z - d.dz * long * 0.42, d.yaw, 0, d.t * 5, 1.5 * on, 1.5 * on, long, d.def.color, on);
+      if (d.on) d.big(1, d.x - d.dx * long * 0.2, y, d.z - d.dz * long * 0.2, d.yaw, 0, -d.t * 9, 0.8, 0.8, long * 0.55, '#ffffff');
     },
   },
   nearer: {
