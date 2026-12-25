@@ -24,7 +24,7 @@ export function attachKeyboard(runtime: WorldRuntime): () => void {
   const down = (e: KeyboardEvent) => {
     if (typing(e)) return;
     held.add(e.code);
-    if (e.code === 'Space') input.jump = input.jumpHeld = true;
+    if (e.code === 'Space' && !e.repeat) input.jump = input.jumpHeld = true;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.blink = true;
     if (e.code === 'KeyF') input.interact = true;
     if ((e.code === 'KeyG' || e.code === 'KeyV') && !e.repeat) input.special = true;

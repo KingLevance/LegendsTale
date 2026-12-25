@@ -632,7 +632,7 @@ export class WorldRuntime {
       else {
         // Running to one side: it comes round with you, and so a run bends the way you push.
         const push = Math.max(0, Math.abs(i.moveX) - STICK_SLACK) / (1 - STICK_SLACK);
-        want = -Math.sign(i.moveX) * push * STICK_TURN * (1 - 0.6 * Math.max(0, -i.moveY));
+        want = -Math.sign(i.moveX) * push * STICK_TURN * (p.wings?.open ? 1.35 : 1) * (1 - 0.6 * Math.max(0, -i.moveY));
       }
     }
     this.turning += (want * ease - this.turning) * (1 - Math.exp(-12 * dt));

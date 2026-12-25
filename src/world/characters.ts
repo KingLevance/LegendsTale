@@ -533,6 +533,10 @@ export interface Character {
   busy(): boolean;
   /** Nothing to do but stand there (not in a cinematic, nor falling out of the sky): what's held may be carried at rest. */
   ease: boolean;
+  /** On crystal wings, and off the ground: how they're doing (null: they're only at his back). */
+  wing: Aloft | null;
+  /** Near the points of those wings, left and right (for the light they leave behind). */
+  tips?: [THREE.Object3D, THREE.Object3D];
   /** With a grimoire, and a use for it: held open over the left hand (see tome.ts), and what's being cast from it. */
   tome: { cast: Tome | null } | null;
   /** How far the left hand is up under it (0..1). */
@@ -546,6 +550,13 @@ export interface Character {
   far?: boolean;
   /** A shoulder cannon's recoil, this long from now (nothing, for anyone without one). */
   kick(delay: number): void;
+}
+
+/** What the wings are doing: open or folded, how many strokes they've beaten, and how near they are to full speed (0..1). */
+export interface Aloft {
+  open: boolean;
+  beats: number;
+  fast: number;
 }
 
 export interface CharacterOpts {
@@ -662,6 +673,9 @@ const FANNED: Stance = { ...JOG, pump: 1, r: [-0.58, -0.62, 0.06], l: [0.58, -0.
 const onTheMove = (weapon: CharacterOpts['weapon'], staff: CharacterOpts['staff']): [Stance, Stance] | null =>
   weapon === 'staff' ? (staff === 'wand' ? [AMBLE, DASHING] : [LEVEL, LEVEL]) : weapon === 'gauntlets' ? [APART, APART] : weapon === 'daggers' ? [BLADES, BLADES] : weapon === 'fans' ? [FANNED, FANNED] : weapon === 'sword' ? [SABRE, SABRE] : null;
 const SPRINT: Stance = { ...REST, drop: 0, walk: 1, lean: 0.42, nod: -0.42, r: [-0.42, -0.24, -0.86], l: [0.42, -0.24, -0.86], rt: [-0.36, -0.1, -0.92] };
+/** On the wing, hanging there; and flat out. (The whole of him is tipped over into it by the scene.) */
+const HANGING: Stance = { ...REST, drop: 0, hang: 1, lean: 0.06, nod: 0.12, r: [-0.52, -0.72, 0.2], l: [0.56, -0.66, 0.22], rt: [-0.5, -0.5, 0.7], rf: [-0.14, -0.96, -0.12], lf: [0.16, -0.72, -0.1] };
+const STREAMING: Stance = { ...REST, drop: 0, hang: 1, lean: -0.12, nod: -0.62, r: [-0.42, -0.84, -0.3], l: [0.42, -0.84, -0.3], rt: [-0.2, -0.95, -0.2], rf: [-0.1, -0.98, -0.16], lf: [0.12, -0.94, -0.3] };
 const DROP: Stance = { ...REST, drop: 0, walk: 1, lean: 0.24, nod: -0.24, r: [-0.36, -0.88, -0.1], l: [0.36, -0.88, -0.1] };
 const sprinting = (k: number) => (k < 0.45 ? between(JOG, DROP, k / 0.45) : between(DROP, SPRINT, (k - 0.45) / 0.55));
 
@@ -848,6 +862,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   }
   // A demon's wings, out of the back of the chest (whose y runs up the spine and z out of the front), at the figure's
   // own size whatever the bone's.
+  const tips: THREE.Object3D[] = [];
   let wings: ReturnType<typeof crystalWings> | null = null;
   const chest = opts.demon ? body.getObjectByName('chest') : undefined;
   if (chest) {
@@ -862,8 +877,22 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     wings.group.scale.multiplyScalar(1.15);
     wings.group.position.set(0, 0.02 * f, -0.24 * f);
     chest.add(wings.group);
+    [wings.left, wings.right].forEach((half, i) => {
+      const tip = new THREE.Object3D();
+      tip.position.set((i ? -1 : 1) * 1.42, 0.62, -0.3);
+      half.add(tip);
+      tips.push(tip);
+    });
   }
+  const wide = wings?.group.scale.x ?? 1;
   let beat = 0;
+  // In the air on them: how far into it he is, how fast that is, and the stroke under way.
+  let soar = 0;
+  let swift = 0;
+  let spread = 0;
+  let sweep = 0.35;
+  let stroke = 9;
+  let beaten = 0;
 
   // Weapons in hand.
   const right = body.getObjectByName('handslotr');
@@ -1022,6 +1051,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     hand: right,
     ease: true,
     tome: null,
+    wing: null,
+    tips: tips.length ? (tips as [THREE.Object3D, THREE.Object3D]) : undefined,
     get reading() {
       return open;
     },
@@ -1196,12 +1227,29 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       gun?.update(dt, free);
       slung?.update(dt);
       if (wings) {
-        // A slow beat, quicker and wider in the air.
-        beat += dt * (base === 'Jump_Idle' ? 6 : 1.6);
-        const open = (base === 'Jump_Idle' ? 0.32 : 0.1) * Math.sin(beat);
-        // (The +x half is swept back by turning it positively about y, the -x half negatively.)
-        wings.left.rotation.y = 0.35 + open;
-        wings.right.rotation.y = -0.35 - open;
+        // At his back, a slow beat. In the air they're thrown wide: fanning while he hangs there, held out flat at
+        // speed, and at each stroke hauled up and driven down; folded, they're swept right back.
+        const w = ch.wing;
+        const up = !!w?.open;
+        if (w && w.beats !== beaten) [beaten, stroke] = [w.beats, 0];
+        stroke += dt / 0.46;
+        swift += (Math.min(1, w?.fast ?? 0) - swift) * (1 - Math.exp(-8 * dt));
+        spread += ((up ? 1 : 0) - spread) * (1 - Math.exp(-(up ? 13 : 9) * dt));
+        const calm = 1 - swift;
+        beat += dt * (1.6 + spread * (1.5 + 5.5 * calm));
+        let to = w && !up ? 1.15 : 0.35 + 0.1 * Math.sin(beat);
+        if (up) {
+          to = 0.12 + 0.18 * calm + (0.07 + 0.36 * calm) * Math.sin(beat);
+          if (stroke < 1) {
+            const k = stroke < 0.28 ? 1 : stroke < 0.62 ? Math.cos((Math.PI * (stroke - 0.28)) / 0.34) : -0.5 - 0.5 * Math.cos((Math.PI * (stroke - 0.62)) / 0.38);
+            to = 0.12 + (k > 0 ? 0.85 : 0.6) * k;
+          }
+        }
+        sweep += (to - sweep) * (1 - Math.exp(-(up ? 22 : 9) * dt));
+        // (The +x half is swept back by turning it positively about y, the -x half negatively; raised, about z.)
+        wings.left.rotation.set(0, sweep, -0.22 * spread * swift);
+        wings.right.rotation.set(0, -sweep, 0.22 * spread * swift);
+        wings.group.scale.setScalar(wide * (1 + 0.45 * spread));
       }
       const flat = shinobi && base === 'Running_A' && !ch.stance && !carry && !lower.held && upper.busy <= 0 && lower.busy <= 0;
       sprint += ((flat ? 1 : 0) - sprint) * (1 - Math.exp(-(flat ? 8 : 13) * dt));
@@ -1213,7 +1261,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       const casting = !!ch.tome?.cast && (ch.tome.cast.hold || ch.tome.cast.t < ch.tome.cast.time);
       const held1 = !!ch.tome && !ch.stance && !lower.held && (lower.busy <= 0 || casting);
       open += ((held1 ? 1 : 0) - open) * (1 - Math.exp(-(held1 ? 11 : 16) * dt));
+      // On the wing: hanging from them, one knee up; or stretched out along the way he's going, arms swept back.
+      const fly = !!ch.wing?.open && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
+      soar += ((fly ? 1 : 0) - soar) * (1 - Math.exp(-(fly ? 8 : 16) * dt));
       let under = ch.stance;
+      if (!under && soar > 0.01) under = between(JOG, between(HANGING, STREAMING, swift), soar);
       if (!under && carried && sprint <= 0.01 && amble > 0.01) under = between(JOG, between(carried[0], carried[1], hurry), amble);
       else if (!under && sprint > 0.01) under = sprinting(sprint);
       if (open > 0.01 && !ch.stance) under = reading(under, open, ch.tome?.cast ?? null);

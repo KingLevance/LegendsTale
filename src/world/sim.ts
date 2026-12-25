@@ -76,6 +76,7 @@ import './spells7';
 import './spells8';
 import './spells9';
 import { SWARM_GREAT, whim } from './locusts';
+import { CRUISE, makeWings, ROLL, soar, wingButton, type Wings } from './wings';
 import { type Scales, setScales, verdict, WEIGHING, weigh, weighDone, weighTaken } from './scales';
 import { GRUDGE_FULL, Grudge, grudgeBurst, grudgeDrain, moveGrudge, raiseGrudge } from './grudge';
 import { BALL, BALL_DRAIN, BALL_UP, endLattice, isShut, Lattice, latticeUp, makeScreen, PLATE_OUT, raiseLattice, Screen, screenUp, stepLattice, strikeScreen, takeBlow, turnScreen } from './lattice';
@@ -86,11 +87,12 @@ const GRAVITY = 24;
 const FALL_PULL = 2.6;
 const MAX_HANG = 0.08;
 const JUMP_SPEED = 9;
-/** Wings (the Demon Sword's): holding jump in the air climbs at this speed, up to this high over the ground, and hovers. */
-const FLY_RISE = 8;
-const FLY_CEILING = 16;
-/** Let go, the wings slow your fall to this. */
-const GLIDE_FALL = 7;
+/** On the wing (see wings.ts): how much further a dash goes; how far off a foe may be to be stooped on, how fast you go at
+    them over the ground, and how you're thrown up off them again. */
+const WING_DASH = 1.6;
+const STOOP_REACH = 18;
+const STOOP_SPEED = 40;
+const STOOP_BOUNCE = 17;
 /** A dash: this far, over this long (off like a shot, easing into your run), and this soon again. */
 const BLINK_DISTANCE = 8.5;
 const BLINK_TIME = 0.24;
@@ -317,6 +319,8 @@ export interface Player {
       air has been struck; and seconds left of hanging there while you do. */
   plunge: number;
   aired: boolean;
+  /** With the Demon Sword, and off the ground: its wings, open or folded. */
+  wings?: Wings | null;
   hover: number;
   /** The shield of hexagons, while it's up and for a moment after (see lattice.ts). */
   lattice?: Lattice | null;
@@ -2006,12 +2010,26 @@ function examKit(sim: Sim, stats: BattleStats, loadout: Loadout): ExamKit {
   };
 }
 
+const topOf = (arena: Arena, o: Obstacle) => arena.heightAt(o.x, o.z) + Math.max(o.h, o.of?.h ?? 0);
+/** The tallest thing standing at (x, z), if there is one. */
+function roofAt(arena: Arena, x: number, z: number): { o: Obstacle; top: number } | null {
+  let best: { o: Obstacle; top: number } | null = null;
+  for (const o of coverNear(arena, x, z)) {
+    if (o.broken || Math.hypot(o.x - x, o.z - z) >= o.r + PLAYER_RADIUS) continue;
+    const top = topOf(arena, o);
+    if (!best || top > best.top) best = { o, top };
+  }
+  return best;
+}
+
 /** Move by (dx, dz), sliding along obstacles and staying inside the arena. Returns how far it actually got. */
-function moveBody(arena: Arena, b: { x: number; z: number }, dx: number, dz: number, radius: number): number {
+function moveBody(arena: Arena, b: { x: number; z: number }, dx: number, dz: number, radius: number, over?: number): number {
   // Anything that has ended up inside an obstacle (shoved there, say) is put back at its edge first.
   // (One look-up does for the whole move: nobody goes further in a step than the squares' lists reach.)
-  const cover = coverNear(arena, b.x, b.z);
-  const short = dx < 3 && dx > -3 && dz < 3 && dz > -3 ? cover : undefined;
+  // (`over`: as high up as this, and whatever doesn't reach it isn't in the way.)
+  const all = coverNear(arena, b.x, b.z);
+  const cover = over === undefined ? all : all.filter((o) => topOf(arena, o) > over);
+  const short = over !== undefined || (dx < 3 && dx > -3 && dz < 3 && dz > -3) ? cover : undefined;
   for (const o of cover) {
     if (o.broken) continue;
     const ox = b.x - o.x;
@@ -3410,7 +3428,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   stepGate(sim, dt);
   if (p.travel || p.down > 0 || sim.cut) {
     p.charge = p.plunge = p.hover = p.vx = p.vz = 0;
-    p.dash = null;
+    p.dash = p.wings = null;
   }
   if (p.travel) {
     p.lit = false;
@@ -3478,6 +3496,20 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     if (!(latticeUp(p.lattice) && p.lattice.held) && !p.grudge) p.mana = Math.min(stats.maxMana, p.mana + stats.manaRegen * dt);
   }
 
+  // The Demon Sword's wings: yours whenever you're off the ground out of doors.
+  if (weapon.id !== 'demonblade' || p.onGround || arena.school || arena.tower || arena.lodge) p.wings = null;
+  else p.wings ??= makeWings();
+  const wings = p.wings;
+  if (wings) {
+    if (p.plunge === 0) {
+      if (wingButton(wings, p, input.jump, input.jumpHeld, dt)) sim.cues.push({ type: 'sound', id: input.jump ? 'cast_whoosh' : 'swing_heavy', x: p.x, z: p.z, reach: 40, vol: input.jump ? 0.5 : 0.28 });
+      input.jump = false;
+    }
+    if (wings.roll && (wings.roll.t += dt) >= ROLL) wings.roll = null;
+  }
+  // (How high up you are, for what's too low to be in your way: only on the wing, or just off it.)
+  const over = wings ? p.y + 0.05 : undefined;
+
   // --- Movement, relative to where the camera looks.
   const sy = Math.sin(input.camYaw);
   const cy = Math.cos(input.camYaw);
@@ -3515,54 +3547,72 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     p.casting = 0;
     p.early.cast = false;
     p.safe = Math.max(p.safe, BLINK_SAFE);
+    if (wings) {
+      // (On the wing it's one hard stroke, and over you go.)
+      const side = p.dash.x * cy - p.dash.z * sy;
+      wings.roll = { t: 0, side: side > 0.2 ? 1 : side < -0.2 ? -1 : wings.beats % 2 ? 1 : -1 };
+      wings.open = wings.fresh = true;
+      wings.beats++;
+      wings.rush = 1;
+      sim.cues.push({ type: 'sound', id: 'cast_whoosh', x: p.x, z: p.z, reach: 40, vol: 0.7 });
+    }
   }
   if (p.dash) {
     const d = p.dash;
     const far = (t: number) => 1 - (1 - Math.min(1, t / BLINK_TIME)) ** 1.8;
-    const go = BLINK_DISTANCE * (far(d.t + dt) - far(d.t));
+    const go = BLINK_DISTANCE * (wings ? WING_DASH : 1) * (far(d.t + dt) - far(d.t));
     d.t += dt;
     // (In short steps, so nothing thin is gone through.)
     const n = Math.max(1, Math.ceil(go / 0.8));
     let went = 0;
-    for (let i = 0; i < n; i++) went += moveBody(arena, p, (d.x * go) / n, (d.z * go) / n, PLAYER_RADIUS);
+    for (let i = 0; i < n; i++) went += moveBody(arena, p, (d.x * go) / n, (d.z * go) / n, PLAYER_RADIUS, over);
     p.vy = Math.max(0, p.vy);
     if (input.cast) p.early.cast = true;
     if (d.t >= BLINK_TIME || went < go * 0.25) p.dash = null;
     // (Out of it at a run.)
-    p.vx = d.x * stats.speed;
-    p.vz = d.z * stats.speed;
+    const out = stats.speed * (wings ? CRUISE * 1.4 : 1);
+    p.vx = d.x * out;
+    p.vz = d.z * out;
     p.blinked = 0;
   }
   if (p.lunge > 0) {
     // A sword swing's dash at the foe.
     const step = Math.min(p.lunge, 22 * dt);
-    p.lunge = moveBody(arena, p, p.lungeX * step, p.lungeZ * step, PLAYER_RADIUS) < step * 0.5 ? 0 : p.lunge - step;
+    p.lunge = moveBody(arena, p, p.lungeX * step, p.lungeZ * step, PLAYER_RADIUS, over) < step * 0.5 ? 0 : p.lunge - step;
   }
   // Out of the fight you run: it comes on as the last of them falls behind, and goes as the next comes near.
   let near = sim.battle ? 1e9 : 0;
   if (sim.battle) for (const u of sim.units) if (u.team === 1 && u.state !== 'dead') near = Math.min(near, Math.hypot(u.x - p.x, u.z - p.z));
   const stride = 1 + (STRIDE - 1) * Math.min(1, Math.max(0, (near - 13) / 9));
-  const winged = weapon.id === 'demonblade';
-  const flying = winged && !p.onGround;
+  const flying = !!wings?.open && p.plunge === 0;
   const going = mag > 0.05;
-  const v = going ? stats.speed * mag * (p.casting > 0 || isShut(p.lattice) ? 0.7 : 1) * (flying ? 1.35 : 1) * stride * (p.bound > 0 ? 0.12 : 1) : 0;
+  const v = going ? stats.speed * mag * (p.casting > 0 || isShut(p.lattice) ? 0.7 : 1) * stride * (p.bound > 0 ? 0.12 : 1) : 0;
   const dashing = p.blinked === 0;
-  const take = dashing ? 0 : 1 - Math.exp(-(going ? PICK_UP : p.onGround ? PULL_UP : flying ? 6 : DRIFT) * dt);
-  p.vx += (wx * v - p.vx) * take;
-  p.vz += (wz * v - p.vz) * take;
+  const take = dashing ? 0 : 1 - Math.exp(-(going ? PICK_UP : p.onGround ? PULL_UP : DRIFT) * dt);
+  if (flying && !dashing) {
+    // (The ground just ahead counts too, and a roof you'd all but clear: they lift you over.)
+    const [ax, az] = [p.x + p.vx * 0.35, p.z + p.vz * 0.35];
+    const roofs = [roofAt(arena, p.x, p.z), roofAt(arena, ax, az)].filter((r) => r && r.top - p.y < 3).map((r) => r!.top);
+    soar(wings, p, { dt, speed: stats.speed * (p.bound > 0 ? 0.12 : 1), wx, wz, mag, lookX: -sy, lookZ: -cy, pitch: input.camPitch, held: input.jumpHeld, busy: p.casting > 0, ground: Math.max(arena.heightAt(p.x, p.z), arena.heightAt(ax, az)), roof: roofs.length ? Math.max(...roofs) : null });
+  } else if (!dashing) {
+    p.vx += (wx * v - p.vx) * take;
+    p.vz += (wz * v - p.vz) * take;
+  }
   if (!going && Math.hypot(p.vx, p.vz) < 0.15) p.vx = p.vz = 0;
-  if ((p.vx || p.vz) && !dashing) moveBody(arena, p, p.vx * dt, p.vz * dt, PLAYER_RADIUS);
+  if ((p.vx || p.vz) && !dashing) moveBody(arena, p, p.vx * dt, p.vz * dt, PLAYER_RADIUS, over);
   if (p.casting === 0) {
     const u = lockedUnit(sim);
     const dx = u ? u.x - p.x : 0;
     const dz = u ? u.z - p.z : 0;
     const d = Math.hypot(dx, dz);
     // (Locked on: squared up to them and stepping round, unless you've turned to run.)
-    if (u && d > 0.5 && d < SQUARE_UP && (!going || (wx * dx + wz * dz) / d > -0.6)) p.yaw = Math.atan2(dx, dz);
+    if (flying && !p.dash && Math.hypot(p.vx, p.vz) > 3) p.yaw = Math.atan2(p.vx, p.vz);
+    else if (u && d > 0.5 && d < SQUARE_UP && (!going || (wx * dx + wz * dz) / d > -0.6)) p.yaw = Math.atan2(dx, dz);
     else if (p.dash) p.yaw = Math.atan2(p.dash.x, p.dash.z);
     else if (going) p.yaw = Math.atan2(wx, wz);
   }
   p.speed = Math.min(1, Math.hypot(p.vx, p.vz) / (stats.speed * stride * 0.7 + 1e-3)) * (dashing ? 1 : mag) * stats.speed * stride;
+  if (flying) p.speed = Math.hypot(p.vx, p.vz);
 
   const ground = arena.heightAt(p.x, p.z);
   if (p.early.jump > 0 && p.onGround) {
@@ -3575,30 +3625,54 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     p.plunge += dt;
     p.safe = Math.max(p.safe, 0.2);
     p.vy = p.plunge < PLUNGE_HANG ? 3 : -PLUNGE_SPEED;
+    let pace = 34;
     const u = p.mark ? sim.units.find((o) => o.uid === p.mark && o.state !== 'dead') : undefined;
     if (u) {
       const dx = u.x - p.x;
       const dz = u.z - p.z;
       const d = Math.hypot(dx, dz);
-      const go = Math.min(Math.max(0, d - u.def.scale * 0.5 - (CLOSE[weapon.kind] ?? 2) * 0.6), 34 * dt);
-      if (go > 0) moveBody(arena, p, (dx / d) * go, (dz / d) * go, PLAYER_RADIUS);
+      const gap = Math.max(0, d - u.def.scale * 0.5 - (CLOSE[weapon.kind] ?? 2) * 0.6);
+      if (wings && p.plunge >= PLUNGE_HANG && p.plunge < 1.2) {
+        // (Off the wing: one straight line down to them, there and on the ground at the same moment.)
+        const h = Math.max(0.1, p.y - ground);
+        const time = Math.max(h / PLUNGE_SPEED, gap / STOOP_SPEED, dt);
+        p.vy = -h / time;
+        pace = gap / time;
+      }
+      const go = Math.min(gap, pace * dt);
+      if (go > 0) moveBody(arena, p, (dx / d) * go, (dz / d) * go, PLAYER_RADIUS, over);
       if (d > 0.5) p.yaw = Math.atan2(dx, dz);
     }
   } else if (p.hover > 0) p.vy += (1.2 - p.vy) * Math.min(1, 12 * dt);
-  else if (flying && input.jumpHeld) {
-    // Held up by the wings: climb to the ceiling, then hover there (bobbing a little).
-    const want = p.y - ground < FLY_CEILING ? FLY_RISE : (FLY_CEILING - (p.y - ground)) * 2;
-    p.vy += (want - p.vy) * Math.min(1, 5 * dt);
-  } else {
-    if (!p.dash) p.vy -= GRAVITY * dt;
-    if (flying) p.vy = Math.max(p.vy, -GLIDE_FALL);
-  }
+  else if (!p.dash && !flying) p.vy -= GRAVITY * dt;
   p.y += p.vy * dt;
-  if (p.y <= ground) {
+  const roof = wings && !flying ? roofAt(arena, p.x, p.z) : null;
+  const onRoof = !!roof && p.y <= roof.top && p.y - p.vy * dt >= roof.top - 0.6;
+  if (onRoof) {
+    // Come down on a roof: there's nowhere to stand up there, so off you slide.
+    const d = Math.hypot(p.x - roof.o.x, p.z - roof.o.z) || 1;
+    p.y = roof.top;
+    p.vy = 0;
+    p.vx = ((p.x - roof.o.x) / d) * 9;
+    p.vz = ((p.z - roof.o.z) / d) * 9;
+  }
+  if (wings && p.plunge > 0 && (p.y <= ground || onRoof)) {
+    // A stoop: struck, and thrown back up off it, on the wing again.
+    if (!onRoof) p.y = ground;
+    p.plunge = 0;
+    p.aired = false;
+    strikeOut(sim, 'air', weapon, input.camYaw, stats.power, 1, 0);
+    Object.assign(wings, { open: true, fresh: true, held: 0, rush: Math.max(wings.rush, 0.5), beats: wings.beats + 1 });
+    p.vy = STOOP_BOUNCE;
+    p.vx = Math.sin(p.yaw) * stats.speed;
+    p.vz = Math.cos(p.yaw) * stats.speed;
+    sim.cues.push({ type: 'sound', id: 'cast_whoosh', x: p.x, z: p.z, reach: 40, vol: 0.5 });
+  } else if (p.y <= ground) {
     p.y = ground;
     p.vy = 0;
     p.onGround = true;
     p.aired = false;
+    p.wings = null;
     if (p.plunge > 0) {
       p.plunge = 0;
       strikeOut(sim, 'air', weapon, input.camYaw, stats.power, 1, 0);
@@ -3658,13 +3732,18 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     face(`charge.${weapon.kind}`);
     startAct(sim, 'charge', weapon.element, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pow: 0, color: weapon.kind === 'sword' ? weapon.color : undefined });
   }
-  const aloft = !p.onGround && !p.aired && p.y - ground > 0.9 && !(winged && (input.jumpHeld || p.slices > 0));
+  // (On the wing, a blow is a stoop on whoever's in reach of one; there being nobody, it's a cut at the air.)
+  const stooped = () => {
+    const u = lockedUnit(sim) ?? aimTarget(sim, input.camYaw, 0.9);
+    return !!u && Math.hypot(u.x - p.x, u.z - p.z) < STOOP_REACH;
+  };
+  const aloft = cast && !p.onGround && !p.aired && p.y - ground > 0.9 && !(wings && (p.slices > 0 || !stooped()));
   if (cast && p.staffCd === 0 && fight && p.charge === 0 && (aloft || p.blinked < DASH_WINDOW) && armed(p, weapon)) {
     if (aloft) {
       p.aired = true;
       if (CLOSE[weapon.kind]) {
-        const u = lockedUnit(sim) ?? aimTarget(sim, input.camYaw, 0.7);
-        p.mark = u && Math.hypot(u.x - p.x, u.z - p.z) < PLUNGE_REACH ? u.uid : 0;
+        const u = lockedUnit(sim) ?? aimTarget(sim, input.camYaw, wings ? 0.9 : 0.7);
+        p.mark = u && Math.hypot(u.x - p.x, u.z - p.z) < (wings ? STOOP_REACH : PLUNGE_REACH) ? u.uid : 0;
         p.plunge = dt;
         p.staffCd = RECOVER;
         face(`air.${weapon.kind}`);
@@ -3871,6 +3950,7 @@ function landSwing(sim: Sim, stats: BattleStats) {
   let cut = 0;
   for (const u of sim.units) {
     if (u.team !== 1 || u.state === 'dead' || !inArc(u.x, u.z, u.def.scale * 0.5)) continue;
+    if (p.wings && p.y - u.y > 2.5 + u.def.scale * 2) continue; // (from up there it only cuts air)
     if (cut++ < 6) {
       // The cut seen on them: a slash of light across the chest, and sparks.
       const y = u.y + u.def.scale * 1.1;

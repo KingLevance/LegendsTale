@@ -28,6 +28,7 @@ import type { Arena, Crater, Obstacle } from './arena';
 import { warmFx } from './fxkit';
 import { endVoice, playSfx, playVoice, SfxId } from '../audio/sound';
 import { HUSH, riseAt, VOICED } from '../audio/voices';
+import { ROLL } from './wings';
 import { jolt, quake, tremble } from '../ui/haptics';
 import { Backdrop } from './backdrop';
 import { Life } from './life';
@@ -892,6 +893,9 @@ export class WorldScene {
   private focusV = new THREE.Vector3();
   /** How far the lens has opened for a dash. */
   private rush = 0;
+  /** On the wing: how far into it (0..1), how near to full speed, how far over (nose down, and into the turn), and the
+      light off the points of the wings. */
+  private wing = { k: 0, fast: 0, tilt: 0, roll: 0, trails: [] as SwingTrail[] };
   private spin: THREE.Object3D[] = [];
   private saidN = -1;
   private saidFor = 0;
@@ -1213,6 +1217,10 @@ export class WorldScene {
     } else if (shown && gear.kind === 'sword') {
       this.swingTrail = new SwingTrail(gear.color ?? '#4fd8ff');
       this.scene.add(this.swingTrail.mesh);
+      if (gear.id === 'demonblade') {
+        this.wing.trails = [0, 1].map(() => new SwingTrail(gear.color ?? '#ff2438'));
+        for (const t of this.wing.trails) this.scene.add(t.mesh);
+      }
     }
     this.hero.root.add(this.ward);
     this.scene.add(this.hero.root);
@@ -1287,6 +1295,7 @@ export class WorldScene {
     this.scene.remove(this.hero.root);
     if (this.book) this.scene.remove(this.book.group);
     if (this.swingTrail) this.scene.remove(this.swingTrail.mesh);
+    for (const t of this.wing.trails.splice(0)) this.scene.remove(t.mesh);
     this.heroState.lit = false;
     this.heroState.blade = 0;
     this.buildHero(look);
@@ -2326,7 +2335,7 @@ export class WorldScene {
     const sy = Math.sin(camYaw);
     const cy = Math.cos(camYaw);
     // Pull the camera in (smoothly) rather than let a tree or a house come between it and you.
-    const want = this.clearDistance(sim, sy * Math.cos(input.camPitch), cy * Math.cos(input.camPitch), input.camDistance);
+    const want = this.clearDistance(sim, sy * Math.cos(input.camPitch), cy * Math.cos(input.camPitch), input.camDistance + 3 * this.wing.fast);
     this.camDistance += (want - this.camDistance) * Math.min(1, (want < this.camDistance ? 14 : 4) * Math.max(dt, 0.016));
     // Falling in from the sky, the camera hangs back and above, looking down on where you'll land.
     this.dropView += ((p.travel?.kind === 'drop' ? 1 : 0) - this.dropView) * Math.min(1, 2.5 * dt);
@@ -2404,6 +2413,12 @@ export class WorldScene {
     if (this.rush > 0.01 && !cut && this.introWeight === 0) {
       cam.fov = fov + 7 * this.rush;
       cam.updateProjectionMatrix();
+    }
+    // On the wing: the lens opens with speed, and the horizon leans a little into the turn.
+    if (this.wing.fast > 0.01 && !cut && this.introWeight === 0) {
+      cam.fov = fov + 7 * this.rush + 9 * this.wing.fast ** 2;
+      cam.updateProjectionMatrix();
+      cam.rotateZ(-0.13 * this.wing.roll * this.wing.fast);
     }
     if (shot !== fov || this.introWeight > 0) {
       fov = cam.fov = shot;
@@ -2865,6 +2880,13 @@ export class WorldScene {
       h.root.rotation.set(cut.tilt, p.yaw, cut.roll, 'YXZ');
       this.tmp.set(0, mid, 0).applyEuler(h.root.rotation);
       h.root.position.add(off.set(-this.tmp.x, mid - this.tmp.y, -this.tmp.z));
+    } else if (this.leanInto(p, dt, !!cut)) {
+      // On the wing: tipped over the way they're going, and into the turn, about the middle.
+      const roll = p.wings?.roll;
+      const u = roll ? roll.t / ROLL : 0;
+      h.root.rotation.set(this.wing.tilt, hs.yaw, this.wing.roll + (roll ? roll.side * Math.PI * 2 * (1 - (1 - u) ** 2) : 0), 'YZX');
+      this.tmp.set(0, 0.95, 0).applyEuler(h.root.rotation);
+      h.root.position.add(off.set(-this.tmp.x, 0.95 - this.tmp.y, -this.tmp.z));
     } else if (h.root.rotation.order !== 'XYZ') h.root.rotation.set(0, hs.yaw + (h.ch?.round ?? 0), 0, 'XYZ');
     if (tr?.kind !== 'drop') hs.slam = false;
     const down = p.down > 0;
@@ -2928,7 +2950,7 @@ export class WorldScene {
           else ch.release();
         }
         else if (p.deflects !== hs.deflects && !ch.busy()) ch.gesture('Block', 0.3);
-        else if (p.blinkCd > hs.blinkCd + 0.5) {
+        else if (p.blinkCd > hs.blinkCd + 0.5 && !p.wings) {
           const d = p.dash ?? { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
           const fwd = d.x * Math.sin(p.yaw) + d.z * Math.cos(p.yaw);
           const left = d.x * Math.cos(p.yaw) - d.z * Math.sin(p.yaw);
@@ -2954,6 +2976,7 @@ export class WorldScene {
       }
       ch.stance = cut?.stance ?? null;
       ch.gait = cut?.gait ?? null;
+      ch.wing = !cut && !p.travel && p.wings ? { open: p.wings.open && p.plunge === 0, beats: p.wings.beats, fast: p.wings.fast } : null;
       ch.ease = !cut && !p.travel && p.down === 0 && !lying;
       if (this.book) {
         const k = this.bookCast;
@@ -2968,6 +2991,7 @@ export class WorldScene {
       }
       if (ch.steps) litSteps(ch.steps, cut ? (cut.id === 'mindthestep' ? stepsLit(cut.t) : 0) : (p.steps?.n ?? 0));
       ch.update(dt);
+      this.wingLight(ch, p, dt);
       if (cut) {
         // (For a script that puts something in their hand: where that is now.)
         const slot = h.root.getObjectByName('handslotr');
@@ -3069,6 +3093,41 @@ export class WorldScene {
       this.ward.scale.setScalar(1.55 + Math.sin(this.clock * 6) * 0.04);
       this.ward.scale.y *= 1.1;
     }
+  }
+
+  /** How far over they are on the wing. False when they're upright (and off it). */
+  private leanInto(p: Sim['player'], dt: number, cut: boolean): boolean {
+    const w = this.wing;
+    const on = !!p.wings?.open && !p.travel && p.down === 0 && !cut;
+    const ease = (r: number) => 1 - Math.exp(-r * dt);
+    w.k += ((on ? 1 : 0) - w.k) * ease(on ? 8 : 14);
+    w.fast += ((on ? Math.min(1, p.wings!.fast) : 0) - w.fast) * ease(5);
+    // (Flat out they lie along it; climbing they come up, going down they go over further; striking, half upright.)
+    const steep = on ? Math.atan2(p.vy, Math.max(6, Math.hypot(p.vx, p.vz))) : 0;
+    const want = !on ? 0 : p.plunge > 0 ? 0.55 : (0.08 + 1.12 * w.fast ** 1.3 - steep * (0.25 + 0.75 * w.fast)) * (p.casting > 0 ? 0.45 : 1);
+    w.tilt += (Math.max(-0.25, Math.min(2, want)) - w.tilt) * ease(8);
+    w.roll += ((on ? -Math.max(-0.85, Math.min(0.85, p.wings!.bank * 0.27)) : 0) - w.roll) * ease(9);
+    return w.k > 0.01;
+  }
+
+  /** The light the points of the wings draw through the air, and what comes off them at a stroke. */
+  private beaten = 0;
+  private wingLight(ch: Character, p: Sim['player'], dt: number) {
+    const { trails, fast } = this.wing;
+    if (!trails.length || !ch.tips || dt <= 0) return;
+    const open = !!ch.wing?.open;
+    if (open || this.wing.k > 0.01) ch.root.updateMatrixWorld(true);
+    const stroke = open && p.wings!.beats !== this.beaten;
+    this.beaten = p.wings?.beats ?? 0;
+    trails.forEach((t, i) => {
+      const at = ch.tips![i];
+      const tip = at.getWorldPosition(this.tmp2);
+      const base = at.parent!.localToWorld(this.tmp.copy(at.position).multiplyScalar(0.86));
+      t.push(base, tip, open && (fast > 0.55 || p.wings!.roll) ? 0.8 : 0, dt);
+      if (!open) return;
+      if (stroke) this.particles.burst(tip.x, tip.y, tip.z, 7, 3.2, { life: 0.5, size: 0.17, color: '#ffd0d4', fadeTo: this.bladeColor, drag: 3 });
+      else if (Math.random() < dt * (5 + 22 * fast)) this.particles.emit({ x: tip.x, y: tip.y, z: tip.z, spread: 0.6, life: 0.7, size: 0.15, color: '#ff9aa4', fadeTo: this.bladeColor, gravity: -0.6, drag: 1.5 });
+    });
   }
 
   /** The mana sword: the blade grows out of the hilt when lit (and gutters when it runs dry), hums, and leaves a ribbon
