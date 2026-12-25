@@ -1,4 +1,4 @@
-/* The Guild Board, sorted: the story's own work, the side quests, and the contracts anybody can take. Each contract is
+/* The Contract Board, sorted: the story's own work, the side quests, and the contracts anybody can take. Each contract is
    under one of them and no other, so nobody sets out on the wrong sort of thing by mistake. */
 import { CAUSES, CONTRACT_BY_ID, CONTRACTS, HUNTS, KINGS, LANTERNS, STAIRS } from './content';
 import { contractLock } from './game';

@@ -166,7 +166,7 @@ export function MainQuest({ hero, dispatch, onAccept }: { hero: Hero; dispatch: 
           <Text style={styles.now}>◆ {main.goal}</Text>
         </View>
       ) : (
-        <Text style={page.soft}>You’ve seen the story through to the end. Its last fights are still up on the Guild Board, if you’d like another go at them.</Text>
+        <Text style={page.soft}>You’ve seen the story through to the end. Its last fights are still up on the Contract Board, if you’d like another go at them.</Text>
       )}
     </>
   );
@@ -264,7 +264,7 @@ export function Tracker({ hero, onPress, dispatch }: { hero: Hero; onPress: () =
         </Text>
         {g.board && (
           <Text style={styles.trackBoard} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-            Guild Board, {g.side ? 'Side quests' : 'Main quest'}: {g.board}
+            Contract Board, {g.side ? 'Side quests' : 'Main quest'}: {g.board}
           </Text>
         )}
       </Pressable>

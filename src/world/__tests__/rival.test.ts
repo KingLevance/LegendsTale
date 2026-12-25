@@ -32,7 +32,7 @@ describe('Perrin Rook on a contract', () => {
       expect(r.result).toBe('victory');
       expect(rival).toBe(RISING[id].side === 'foe' ? 'beaten' : 'beside');
       // Everything they came to say gets said.
-      const all = [...RISING[id].hello, ...(RISING[id].yield ?? []), ...Object.values(RISING[id].waves ?? {}).flat()];
+      const all = [...RISING[id].hello, ...(RISING[id].yield ?? []), ...Object.values(RISING[id].waves ?? {}).flat(), ...(RISING[id].found ?? [])];
       for (const line of all) expect(said).toContain(line);
       expect(['S', 'A', 'B', 'C']).toContain(r.grade);
     });

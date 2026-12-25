@@ -21,8 +21,8 @@ export const LESSON = {
     'Come in, come in. I used to sell coats in here, you know, but people would keep asking me for one that made them braver. So now I don’t bother with the coat.',
     'Here’s what they don’t tell you at the exam. Your magic isn’t in your hands, it runs all the way through you. So if you change your shape, your magic changes along with it.',
     'Take a knight’s shape, and you’ll be as hard to knock over as a knight. Take a walking skeleton’s, and you’ll have more magic than you know what to do with, and a stiff wind will have you over.',
-    'It’s always a trade like that, so think about how you like to fight. And it’s still you in there. You’ll want your own breakfast, and you can put it down whenever you like.',
-    'Right, let’s do one! These three are easy on the knees. Pick whichever you like the look of, and you can keep it.',
+    'It’s always a trade like that, so think about how you like to fight. And it’s still you in there. You’ll still want your own breakfast. And you can go back to your own shape whenever you like.',
+    'Right, let’s do one! These three are easy ones to start with. Pick whichever you like the look of, and you can keep it.',
   ],
   second: [
     'Well? It’s strange the first time, isn’t it? Mine was a heron. I stood on one leg for a week afterwards.',

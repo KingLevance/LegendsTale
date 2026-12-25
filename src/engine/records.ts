@@ -28,16 +28,16 @@ export const gatePapers = (): Paper[] => [
   {
     over: 'COPY · ORDERS FROM THE KING OF DRAKMOOR',
     title: 'Hold the gate until the evening bell tomorrow',
-    body: ['The League’s second army won’t arrive in time to attack you. We’ve made sure of that. You will lose about four hundred soldiers, which is the number we agreed on.', 'When the bell rings, stop fighting and open the second letter.'],
-    sign: 'Copy for the Record House. The first one went to Counselor Krane, who will say it’s from the King.',
-    rook: 'This is what Drakmoor’s army was sent this morning. They think it’s from their King, but he didn’t write it. It’s a fake!',
+    body: ['Keep fighting until the bell, and don’t fall back. When the bell rings, stop fighting and open the second letter.'],
+    sign: 'Copy for the Record House. Drakmoor’s adviser will say it’s from the King. Expected deaths: four hundred, which is the number we agreed on.',
+    rook: 'This is the Concord’s own copy of what Drakmoor’s army was sent this morning. Drakmoor thinks it’s from their King, but he didn’t write it. It’s a fake!',
   },
   {
     over: 'COPY · ORDERS FROM THE COUNCIL OF THE VERDANE LEAGUE',
     title: 'Attack the gate until the evening bell tomorrow',
-    body: ['Drakmoor’s extra soldiers won’t arrive in time to help them. We’ve made sure of that. You will lose about four hundred soldiers, which is the number we agreed on.', 'When the bell rings, stop fighting and open the second letter.'],
-    sign: 'Copy for the Record House. The first one went to Treasurer Loom, who will say it’s from the Council.',
-    rook: 'And this is what our side was sent. It’s the same letter! And I’ve seen this handwriting before. It’s the same as the letter from the barrow.',
+    body: ['Keep fighting until the bell, and don’t fall back. When the bell rings, stop fighting and open the second letter.'],
+    sign: 'Copy for the Record House. The League’s adviser will say it’s from the Council. Expected deaths: four hundred, which is the number we agreed on.',
+    rook: 'And this is what our side was sent. It’s word for word the same, with the same note at the bottom! And I’ve seen this handwriting before. It’s the same as the letter from the barrow.',
   },
 ];
 /** Then the Concord's own people come for it, and it's back to your camp with the bag. */
@@ -50,7 +50,7 @@ export const RUN: Record<'first' | 'second' | 'home', Said[]> = {
 // ---- Whose hand it is --------------------------------------------------------------------------------------------------
 
 export const HAND: { before: string[]; ask: string; look: string; with: { id: string; name: string; means: string; no?: string }[]; after: Said[] } = {
-  before: ['I laid both letters out on my bed last night, next to the one from the barrow. The same person wrote all three.', 'They came from Magacia, so it has to be somebody who lives here. I’ve collected some things that people have written.', 'Have a look at the letter, and tell me which one matches.'],
+  before: ['Let me see those two letters again. I’ve brought the one from the barrow. Look, the same person wrote all three.', 'They came from Magacia, so it has to be somebody who lives here. I’ve collected some things that people have written.', 'Have a look at the letter, and tell me which one matches.'],
   ask: 'Whose handwriting is it?',
   look: 'The writing on the forged letters is small and very neat. Every g ends in a little curl.',
   with: [
@@ -61,9 +61,9 @@ export const HAND: { before: string[]; ask: string; look: string; with: { id: st
   ],
   after: [
     ['you', 'It’s my license. Look at the g’s. They’re exactly the same.'],
-    'It’s the same on mine. But Grandmaster Venn writes the licenses. Venn’s the one who’s been forging the letters!',
+    'It’s the same on mine. I’ve looked at my license a hundred times, and I never saw it! Grandmaster Venn writes the licenses. So Venn’s the one who’s been forging the letters!',
     'Venn always asks me if I’ve eaten. Why would Venn do this?',
-    'We can’t just ask. If the Concord’s behind all of it, they’d know about us in five minutes.',
+    'We can’t just ask Venn. If Venn’s in on it, we’re finished.',
     'But it says “Copy for the Record House” at the bottom of both letters. That’s where the Concord keeps everything Venn writes. It’s out in the woods, an hour from here.',
     'Let’s go tonight. We’ll have to sneak in. If the guards see us, the Concord will know that we know.',
   ],
@@ -75,8 +75,8 @@ export const SEARCH: { hello: Said[]; found: Said[][]; caught: Said[][]; out: Sa
   hello: ['That’s the Record House. There are three buildings, and a gold light over each door that’s got papers behind it.', 'The guards all carry lanterns. Stay out of the light, and they won’t see us. No magic, either. They’d hear it.'],
   // (Once each is read and put away.)
   found: [
-    ['Speaker Rime told everybody that Aurelia burned my village. She cried at the funeral. Was she lying the whole time?', 'Let’s keep looking. I want to know everything.'],
-    ['There’s one more building, right at the back. Come on.'],
+    ['Speaker Rime told everybody that Aurelia burned my village. She cried at the funeral! Was she lying the whole time?', 'Let’s keep looking. I want to know everything.'],
+    ['Every page says “Copied out by Venn.” So Venn only writes down what somebody else decides.', 'There’s one more building, right at the back. Come on.'],
     ['I was nine. I’ve been angry at Aurelia for eleven years, and they didn’t even do it.', ['you', 'I’m so sorry, Perrin.'], 'I’m taking this page with me. People need to see it.', 'The two armies are still at Drakmoor Gate. They’ll stop fighting when the evening bell rings, and then they’ll open that second letter.', 'So let’s get there before it rings. If we show both captains the same letter, they’ll have to believe us.'],
   ],
   caught: [
@@ -94,9 +94,9 @@ export function searchPapers(hero: Hero): Paper[] {
     {
       over: 'THE CONCORD · OUR SECRET AGENTS',
       title: 'Beside the four rulers',
-      body: ['Aurelia: Chancellor Osric Vale, 34 years. Drakmoor: Counselor Ilse Krane, 26 years. The Verdane League: Treasurer Bastian Loom, 19 years. The Frostmark Clans: Speaker Hedda Rime, 40 years.', 'All four are completely trusted. Nobody suspects them.'],
+      body: ['The King of Aurelia’s adviser has worked for us for 34 years. The King of Drakmoor’s adviser, 26 years. The Verdane League’s adviser, 19 years. The Frostmark Clans’ adviser, Speaker Rime, 40 years.', 'Their rulers do whatever they suggest.'],
       sign: 'Copied out by Venn, Grandmaster',
-      rook: 'These are the closest advisers to all four rulers, and they all secretly work for the Concord. Speaker Rime’s one of them! She was a friend of my family. She gave me my name!',
+      rook: 'Every ruler’s closest adviser secretly works for the Concord. And Speaker Rime’s one of them! She was a friend of my family. She gave me my name!',
     },
     {
       over: 'THE CONCORD · FILES ON OUR MAGES',
@@ -108,7 +108,7 @@ export function searchPapers(hero: Hero): Paper[] {
     {
       over: 'CONTRACT · AURELIA AGAINST THE FROSTMARK CLANS',
       title: 'The next war: the Sundering',
-      body: ['It begins nineteen days from now. Both sides will pay us fifteen percent. Expected deaths: four hundred.', 'To start it, our mages will burn a Frostmark village at night, in Aurelian coats. Speaker Rime will tell the Clans that Aurelia did it. We did the same at Eskerfell, eleven years ago.'],
+      body: ['The war at Frostmark Pass is nearly over. A bigger one begins in three days, in the valley called the Sundering. Both sides will pay us fifteen percent. Expected deaths: four hundred.', 'To start it, our mages will burn the Frostmark village of Hollin at night, in Aurelian coats. Speaker Rime will tell the Clans that Aurelia did it. We did the same at Eskerfell, eleven years ago.'],
       sign: 'Copied out by Venn, Grandmaster. The original isn’t signed.',
       rook: 'Eskerfell’s my village. I thought Aurelia burned it. It was the Concord! And now they’re going to do it to somebody else!',
     },
@@ -121,7 +121,7 @@ export const TRUCE: Record<'hello' | 'captain' | 'marshal' | 'turn', Said[]> = {
   hello: ['They’ve stopped for an hour to carry off the wounded. When the bell rings, they’ll open that second letter.', 'Show the League’s captain first. We were fighting for the League yesterday, so they ought to listen to us.'],
   captain: [
     ['you', 'Captain, this is a copy of your orders from yesterday. And this one went to Drakmoor.'],
-    ['captain', 'It’s the same letter. It’s even got the same number of dead on it. Who wrote this?'],
+    ['captain', 'They’re the same, word for word. They’ve even got the same number of dead at the bottom. Who wrote this?'],
     'The Concord did! They wrote both of them. Please, whatever the second letter says, don’t do it.',
     ['captain', 'Show it to Drakmoor’s marshal, over there. If they’ll stop, so will we.'],
   ],
@@ -133,9 +133,9 @@ export const TRUCE: Record<'hello' | 'captain' | 'marshal' | 'turn', Said[]> = {
   ],
   turn: [
     'No, wait! Don’t open it!',
-    ['marshal', '“The two mages who fight for the League have betrayed us all. Don’t believe anything they show you. Kill them both.”'],
-    ['captain', 'Ours says the same thing. Get those mages!'],
-    'That’s why they wanted us both here!',
+    ['marshal', '“Two mages will come to you with false letters. They have betrayed us all. Don’t believe anything they show you. Kill them both.”'],
+    ['captain', 'Ours says the same thing. It said they’d come with letters, and here they are. Get those mages!'],
+    'It knew what we’d do! That’s why they wanted us both here!',
   ],
 };
 
@@ -151,10 +151,10 @@ export function pagesFor(which: string, hero: Hero): Paper[] {
 
 export type Found = 'letters' | 'searched' | 'saved' | 'tombed';
 export const FOUND: Record<Found, Clue> = {
-  letters: { title: 'The same letter, twice', text: 'Both armies at Drakmoor Gate were sent the same orders, in the same handwriting. They’re to fight until the evening bell, lose about four hundred soldiers each, and then open a second letter. Neither ruler wrote them.' },
+  letters: { title: 'The same letter, twice', text: 'Both armies at Drakmoor Gate were sent the same orders, in the same handwriting. They’re to fight until the evening bell, and then open a second letter. A note at the bottom says how many soldiers are expected to die: four hundred on each side. Neither ruler wrote them.' },
   searched: { title: 'What’s in the Record House', text: 'The Concord secretly has an adviser next to every ruler. It burned down Eskerfell, Perrin’s village, and it’s going to burn another village to start its next war. It also made sure that you and Perrin would both be at Drakmoor Gate.' },
-  saved: { title: 'An order in the King’s handwriting', text: 'Selwyn’s people tried to burn the Concord’s records, and you and Venn got most of them out. One is an order from the King of Aurelia. He needs somebody to take his place soon, and he’s chosen two people. It will go to whichever of them plans the next war.' },
-  tombed: { title: 'The empty tombs', text: 'Every king’s tomb is empty, and King Anselm already has one, even though he’s alive. It’s been the same man every time. He has the same handwriting as Emeric Lorne, so he must be the mage who founded Magacia three hundred years ago.' },
+  saved: { title: 'Somebody to take over', text: 'Selwyn’s people tried to burn the Concord’s records, and you and Venn got most of them out. One is an order in that old-fashioned handwriting. Whoever’s in charge of the Concord wants somebody to take over, and is watching two people. One of them has a plan for the next war. The other one is you.' },
+  tombed: { title: 'The empty tombs', text: 'Every king’s tomb is empty, and every stone is in the handwriting from the Concord’s orders. It’s been one man all along. He’s the King of Aurelia, he’s in charge of the Concord, and he’s Emeric Lorne, the mage who founded Magacia three hundred years ago.' },
 };
 export const MATCHED: Clue = { title: 'Venn’s handwriting', text: 'The forged letters are in the same handwriting as your license. Grandmaster Venn wrote them.' };
 
@@ -174,12 +174,12 @@ export const FIRE: { hello: Said[]; first: Said[]; boxes: Said[][]; waves: Said[
   order: {
     over: 'AN ORDER · NOT SIGNED',
     title: 'Somebody to take my place',
-    body: ['I will need somebody to take my place soon. I have chosen two people who work for the Concord.', 'It will go to whichever of them plans the next war.'],
-    sign: 'In the same old handwriting as the King’s letter',
-    rook: 'It’s him again. It’s the King of Aurelia. He isn’t only helping the Concord. He’s the one in charge of it!',
+    body: ['I am tired, and I forget things. I need somebody strong to take my place.', 'I am watching two people. One of them has a plan for the next war. The other one has just stopped a war, and I want to see what they do next.'],
+    sign: 'In the same old-fashioned handwriting as the order to burn Eskerfell',
+    rook: 'It’s that handwriting again. Whoever’s in charge of the Concord wrote this! And look at the second one. Somebody who’s just stopped a war. That’s you!',
     by: 'venn',
   },
-  end: [['you', 'He’s chosen two people. Who are they?'], ['venn', 'It doesn’t say. But there are a lot more boxes to go through. Let’s get out of here, and come up to my room when you’re ready.']],
+  end: [['you', 'Then who’s the other one? Who’s got a plan for the next war?'], ['venn', 'It doesn’t say. But there are a lot more boxes to go through. Let’s get out of here, and come up to my room when you’re ready.']],
 };
 
 // ---- The Kings' Hill -----------------------------------------------------------------------------------------------------
@@ -188,21 +188,21 @@ export const FIRE: { hello: Said[]; first: Said[]; boxes: Said[][]; waves: Said[
 export const STONES: Record<Path, { lines: string[]; given: Clue }> = {
   overthrow: {
     lines: [
-      'I’ve been going through the boxes we saved, and I found these. They’re drawings of tombs, one for every king of Aurelia since our city was founded.',
-      'Every king wrote the words for his own tomb. And it’s all in the same handwriting, every single one! How can that be?',
-      'Most of them are on the Kings’ Hill, above the old crypt. Would you go and look at them for me?',
+      'I’ve been going through the boxes we saved, and I found these, right next to that order. They’re drawings of tombs, one for every king of Aurelia since our city was founded.',
+      'Why would the Concord keep drawings of kings’ tombs? There’s writing on every stone, but it’s too small to read in a drawing.',
+      'Most of them are on the Kings’ Hill, above the old crypt. Would you go and read them for me?',
       'I told Perrin about it. I hope that’s all right. They said they’d meet you there.',
     ],
-    given: { title: 'Drawings of nine tombs', text: 'Nine kings of Aurelia each wrote the words for their own tomb, and all nine are in the same handwriting. One is the empty tomb that Perrin found in the old crypt. The other eight are on the Kings’ Hill.' },
+    given: { title: 'Drawings of nine tombs', text: 'The Concord kept drawings of the tombs of nine kings of Aurelia, and Venn doesn’t know why. One is the empty tomb that Perrin found in the old crypt. The other eight are on the Kings’ Hill.' },
   },
   uphold: {
     lines: [
-      'I had to take some forms out to the Record House, and I found these. They’re drawings of tombs, one for every king of Aurelia since our city was founded.',
-      'Every king wrote the words for his own tomb. And it’s all in the same handwriting, every single one! How can that be?',
-      'Most of them are on the Kings’ Hill, above the old crypt. Somebody ought to go and look at them.',
+      'I had to take some forms out to the Record House, and I found these in the box where the orders are kept. They’re drawings of tombs, one for every king of Aurelia since our city was founded.',
+      'Why would the Concord keep drawings of kings’ tombs? There’s writing on every stone, but it’s too small to read in a drawing.',
+      'Most of them are on the Kings’ Hill, above the old crypt. Somebody ought to go and read them.',
       'Go by yourself, and please don’t tell Selwyn. If she asks, I’ll say you’re having lunch with me.',
     ],
-    given: { title: 'Drawings of nine tombs', text: 'Nine kings of Aurelia each wrote the words for their own tomb, and all nine are in the same handwriting. One is the empty tomb that Perrin found in the old crypt. The other eight are on the Kings’ Hill.' },
+    given: { title: 'Drawings of nine tombs', text: 'The Concord kept drawings of the tombs of nine kings of Aurelia, and Venn doesn’t know why. One is the empty tomb that Perrin found in the old crypt. The other eight are on the Kings’ Hill.' },
   },
 };
 type Hill = { hello: Said[]; stones: Said[][]; wake: Said[]; top: Said[]; end: Said[] };
@@ -215,31 +215,33 @@ const CARVED = [
   '“King Edmund. He asked for no funeral.” So nobody ever saw a body.',
   '“King Corwin. He asked for no funeral.” It’s empty again.',
   '“King Tobias. He forgot a great many things.” There’s nobody in here, either.',
-  '“King Anselm.” But King Anselm’s still alive! Why has he already got a tomb?',
+  '“King Anselm.” But Anselm’s the King of Aurelia right now, and he’s alive! Why has he already got a tomb?',
 ];
 const stones = (more: Record<number, Said[]> = {}): Said[][] => CARVED.map((text, i) => [['you', text], ...(more[i] ?? [])]);
 export const HILL: Record<Path, Hill> = {
   overthrow: {
     hello: ['Hi. Venn told me about the tombs. The one in the crypt was empty, so I’ve been wondering about the others.', 'There are eight of them, all the way up the hill. You read the stones, and I’ll look inside.'],
-    stones: stones({ 1: ['None of them had any children? Then who got to be the next king?'], 4: ['No children, no funeral, and no body. This is really strange.'] }),
+    stones: stones({ 0: [['you', 'I know this handwriting. It’s the same as the orders Venn found.']], 1: ['None of them had any children? Then who got to be the next king?'], 4: ['No children, no funeral, and no body. This is really strange.'] }),
     wake: ['The statues are moving! Look out!'],
     top: [
       'They’re all empty, and it’s the same handwriting on every stone. I think they’re all the same man.',
-      ['you', 'He gets old, he pretends to die, and he comes back as the next king.'],
-      'But that would make him three hundred years old!',
-      ['you', 'That’s when Emeric Lorne founded Magacia. And the King’s handwriting is the same as Emeric’s.'],
+      ['you', 'He gets old, he pretends to die, and he comes back as the next king, with a new face. A strong enough mage could do that.'],
+      ['you', 'And he writes the Concord’s orders. The King of Aurelia is the one in charge!'],
+      'But that would make him three hundred years old! That’s as old as Magacia.',
+      'Hang on. I’ve seen this writing too. The city’s first charter hangs by the Contract Board, and at school we had to copy it out every year. Emeric Lorne wrote it!',
       'Something’s getting up. It’s the big one!',
     ],
-    end: ['So Emeric Lorne is the King of Aurelia. The man who founded our city is the one who burned down my village.', ['you', 'We have to tell Venn.'], 'You go. I’m going to stay with the kids tonight. If he’s lived that long, I don’t know what he can do.'],
+    end: ['So Emeric Lorne is the King of Aurelia, and he runs the Concord. The man who founded our city is the one who burned down my village.', ['you', 'We have to tell Venn.'], 'You go. I’m going to stay with the kids tonight. If he’s lived that long, I don’t know what he can do.'],
   },
   uphold: {
     hello: [['you', 'There are eight tombs, all the way up the hill. I’ll start with this one and read them all.']],
-    stones: stones({ 1: [['you', 'If neither of them had any children, who got to be the next king?']], 4: [['you', 'No children, no funeral, and no body.']] }),
+    stones: stones({ 0: [['you', 'I know this handwriting. It’s the same as the letter Venn gave me, and the orders on the empty chair.']], 1: [['you', 'If neither of them had any children, who got to be the next king?']], 4: [['you', 'No children, no funeral, and no body.']] }),
     wake: [['you', 'Those statues are moving!']],
     top: [
       ['you', 'They’re all empty, and it’s the same handwriting on every stone. They’re all the same man.'],
-      ['you', 'He gets old, he pretends to die, and he comes back as the next king. He’s been doing it for three hundred years.'],
-      ['you', 'That’s when Emeric Lorne founded Magacia. And the King’s handwriting is the same as Emeric’s.'],
+      ['you', 'He gets old, he pretends to die, and he comes back as the next king, with a new face. He’s been doing it for three hundred years.'],
+      ['you', 'And he writes the Concord’s orders. The King of Aurelia is the one in charge!'],
+      ['you', 'Three hundred years. That’s as old as Magacia. And I’ve seen this writing in one more place: on the city’s first charter, on the wall by the Contract Board. Emeric Lorne wrote that.'],
       ['you', 'What’s that noise? The big one’s getting up!'],
     ],
     end: [['you', 'So Emeric Lorne is the King of Aurelia, and he’s the one who’s been giving the Concord its orders.'], ['you', 'He’s going to find out that I’ve been here. I’d better go and tell Venn.']],

@@ -376,7 +376,7 @@ function Answer({ name, means, onPress, out, half, boon }: { name: string; means
 export function SkipPanel({ first, onStay, onLeave }: { first: boolean; onStay: () => void; onLeave: () => void }) {
   return (
     <Ask title="Leave the exam?">
-      <Text style={styles.askText}>{first ? 'You’ll get your license either way. You can come back to the exam any time at the Guild Contract Board.' : 'You can sit it again any time at the Guild Contract Board.'}</Text>
+      <Text style={styles.askText}>{first ? 'You’ll get your license either way. You can come back to the exam any time at the Contract Board.' : 'You can sit it again any time at the Contract Board.'}</Text>
       <View style={styles.pair}>
         <Btn label="Keep going" kind="primary" size={40} onPress={onStay} />
         <Btn label="Leave" size={40} onPress={onLeave} />
@@ -572,7 +572,7 @@ export function RookPanel({ hero, dispatch, onDone }: { hero: Hero; dispatch: (a
       <Ask title={path ? CHOICE[path].label : 'What are you going to do?'}>
         {path ? (
           <>
-            <Text style={styles.askText}>{CHOICE[path].means} Perrin will take the other side, and you can’t take this back.</Text>
+            <Text style={styles.askText}>{CHOICE[path].means} You can’t take this back.</Text>
             <View style={styles.pair}>
               <Btn label="Let me think" size={40} onPress={() => setPath(null)} />
               <Btn
@@ -740,7 +740,7 @@ function PickPanel({ hero, dispatch, button, onDone }: { hero: Hero; dispatch: (
       {job ? (
         <>
           <Text style={styles.askText}>
-            {PICKING[choice!].note}{choice === 'overthrow' && ` ${CONTRACT_BY_ID[job.id].name} is at the top of the Guild Board.`}
+            {PICKING[choice!].note}{choice === 'overthrow' && ` ${CONTRACT_BY_ID[job.id].name} is at the top of the Contract Board.`}
           </Text>
           <Btn label={button} kind="primary" size={40} onPress={onDone} />
         </>
@@ -997,7 +997,7 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
                   <Enter delay={420} style={{ gap: 8 }}>
                     {payout.quests && <QuestNews moved={payout.quests} />}
                     {payout.feather && (
-                      <Told over="PELL’S FEATHER">{payout.feather < ENOUGH ? 'It pointed toward Aurelia. That’s one line. Hang it up in one more place.' : 'That’s two lines. Take the feather back to Scribe Pell, and see where they cross.'}</Told>
+                      <Told over="PELL’S FEATHER">{payout.feather < ENOUGH ? 'It’s pointing at something a long way off. That’s one line. Hang it up in one more place.' : 'That’s two lines. Take the feather back to Scribe Pell, and see where they cross.'}</Told>
                     )}
                     {payout.climb?.gifts && <WonGifts hero={hero} gifts={payout.climb.gifts} />}
                     {told ? (
@@ -1005,7 +1005,7 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
                         {told.text}
                       </Told>
                     ) : payout.revealed ? (
-                      <Told over="PAID IN FULL" title={REVEAL.title} more={['Your fee was paid by the Concord, the day before you signed.']}>
+                      <Told over="PAID IN FULL" title={REVEAL.title} more={['The Concord paid your fee before the battle. It didn’t expect you to come back for it.']}>
                         {REVEAL.text}
                       </Told>
                     ) : payout.clue ? (

@@ -26,7 +26,7 @@ const TIPS = [
   'Every form has its own strengths. Change shape to suit how you want to fight.',
   'Wind on a burning foe makes a firestorm.',
   'Fire beats frost, and frost beats wind. Look under Elements in your inventory for the rest.',
-  'Before you leave, check the Guild Board to see what your enemies are weak to.',
+  'Before you leave, check the Contract Board to see what your enemies are weak to.',
   'Your form has an element too. Match it to your weapon and spells to hit harder.',
   'Pinch with two fingers to pull the camera in or out.',
 ];

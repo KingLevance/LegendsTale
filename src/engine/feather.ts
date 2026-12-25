@@ -84,8 +84,7 @@ export function pellSays(hero: Asked, telling: Telling): Drawn[] {
     ...(mine ? [] : [{ text: 'You know that everybody’s magic has been getting lighter? I made a feather on a string that gets pulled along by it, so I could find out where it’s going. It pointed at Aurelia.', lines: 0 }]),
     { text: '“Somewhere in Aurelia” wasn’t good enough for me. So I went over there with the feather, and I hung it up in three more places.', lines: mine },
     { text: 'All three lines go to the same building. It’s the King’s palace.', lines: mine, own: true, cross: true },
-    { text: 'And here’s something odd. While I had the old books out, I looked up Emeric Lorne, who founded this city three hundred years ago. There’s no record of him ever dying.', lines: mine, own: true, cross: true },
-    { text: 'I don’t know if those two things go together. But I thought you should hear both of them.', lines: mine, own: true, cross: true },
+    { text: 'I don’t know what a king wants with our magic. But I thought you should hear it.', lines: mine, own: true, cross: true },
   ];
 }
 /** Where Pell hung it, over there. */

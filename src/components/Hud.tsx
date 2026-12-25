@@ -166,7 +166,7 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
           </Pressable>
           </Enter>
         ) : hud.way ? null : (
-          <Hint>{lodge || tower ? 'The door’s behind you.' : school ? `Talk to ${MAGIC[school].teacher} to learn a spell. The door’s behind you.` : 'Learn a spell at one of the eight schools, then take a contract at the Guild Board.'}</Hint>
+          <Hint>{lodge || tower ? 'The door’s behind you.' : school ? `Talk to ${MAGIC[school].teacher} to learn a spell. The door’s behind you.` : 'Learn a spell at one of the eight schools, then take a contract at the Contract Board.'}</Hint>
         )}
       </View>
       {hud.drawn && <MyDraw lot={hud.drawn} />}

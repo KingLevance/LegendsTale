@@ -43,6 +43,8 @@ export interface Rival {
   said: number;
   /** The war's won but for them: their army's spent, and it isn't over till the two of you have settled it. */
   last?: boolean;
+  /** Beside you, with the last wave down: they've started on what they found. */
+  told?: boolean;
 }
 
 /** What it may ask of the sim. */
@@ -91,6 +93,23 @@ export function lastStand(r: Rival, kit: Pick<RivalKit, 'feed' | 'lock'>) {
   if (r.rook) kit.lock(r.rook);
 }
 
+/** Beside you, and the last wave's down: what they found, said once, in the quiet. The win waits till they've finished
+ *  (a tap hurries them, as ever). */
+export function lastWord(r: Rival): boolean {
+  const { call } = r;
+  if (call.side !== 'ally' || call.again || call.path || call.staged) return false;
+  if (!r.told) {
+    r.told = true;
+    const found = meeting(call).found;
+    if (found) {
+      sayNext(r, found);
+      r.hint = 'Perrin’s found something';
+      r.hintLeft = 4;
+    }
+  }
+  return !!r.line || r.queue.length > 0;
+}
+
 export function say(r: Rival, lines: Said[]) {
   r.queue = [...lines];
   r.line = null;
@@ -113,7 +132,7 @@ export function warnRival(r: Rival, move: RookMove) {
   r.hintLeft = 3;
 }
 /** (The siege has a script of its own: see siege.ts.) */
-const meeting = (call: RivalCall): Pick<Meeting, 'hello' | 'yield' | 'waves'> => (call.job ? jobOf(call.job, call.contract)! : call.contract === GATE ? { hello: SIEGE.hello as string[] } : call.contract === BELL ? { hello: TRUCE.hello as string[] } : call.contract === TOMBS ? { hello: HILL[call.road ?? 'overthrow'].hello as string[] } : RISING[call.contract]);
+const meeting = (call: RivalCall): Pick<Meeting, 'hello' | 'yield' | 'waves' | 'found'> => (call.job ? jobOf(call.job, call.contract)! : call.contract === GATE ? { hello: SIEGE.hello as string[] } : call.contract === BELL ? { hello: TRUCE.hello as string[] } : call.contract === TOMBS ? { hello: HILL[call.road ?? 'overthrow'].hello as string[] } : RISING[call.contract]);
 function to(r: Rival, stage: Rival['stage']) {
   r.stage = stage;
   r.t = 0;

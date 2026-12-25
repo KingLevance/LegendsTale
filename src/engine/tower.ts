@@ -22,11 +22,11 @@ export const TOWER: TowerLine[] = [
   { who: 'arbiter', view: 'chair', text: 'None of us. Whoever that chair belongs to is in charge. Nobody has ever seen them sit in it.' },
   { who: 'arbiter', view: 'selwyn', text: 'The orders just appear on the chair, and they’re never signed. I don’t know who writes them. They say that if you do good work, you get to meet that person. I never have.' },
   { who: 'arbiter', view: 'order', order: 'chair', text: 'There. That’s how it always happens. Nobody move, please.' },
-  { who: 'arbiter', view: 'selwyn', order: 'hand', text: 'It says: “Burn down the village of Hollin tonight. Wear Aurelian coats, so that the Frostmark Clans blame Aurelia and go to war. Send the mage you spared.”' },
+  { who: 'arbiter', view: 'selwyn', order: 'hand', text: 'It says: “Burn down the village of Hollin tonight. Wear Aurelian coats, so that the Frostmark Clans blame Aurelia and go to war. Send the mage from the gate.”' },
   { who: 'arbiter', view: 'selwyn', order: 'hand', text: 'That’s you.' },
   { who: 'you', view: 'you', text: 'People live there!' },
   { who: 'rime', view: 'rime', text: 'Forty of them, dear. I know all their names. When it’s done, I’ll tell the Clans that Aurelia did it.' },
-  { who: 'arbiter', view: 'selwyn', order: 'hand', text: 'If the nations are fighting each other, they can’t hunt mages. That’s why we do this. So, will you go?' },
+  { who: 'arbiter', view: 'selwyn', order: 'hand', text: 'We can’t stop now. If people ever find out that mages started the wars, they’ll hunt us again. So, will you go?' },
   { who: 'you', view: 'chair', text: 'Yes. I’ll go.' },
 ];
 /** What she hands you. */
@@ -37,7 +37,7 @@ export const WAR: TowerLine[] = [
   { who: 'arbiter', view: 'room', text: 'Come in. We have to decide on the next war, and this time it’s up to you.' },
   { who: 'krane', view: 'krane', text: 'There are three to choose from. We know where and when each one will happen, and we’ve written all of it down.' },
   { who: 'rime', view: 'rime', text: 'There’s always the other plan, dear, if you can’t make up your mind. Four villages, and nobody knows which ones.' },
-  { who: 'arbiter', view: 'chair', text: 'If you don’t choose, we’ll use that plan. Then whoever wrote it takes over, and gets that chair.' },
+  { who: 'arbiter', view: 'chair', text: 'If you don’t choose, we’ll use that plan. Then whoever wrote it gets that chair, and you don’t.' },
   { who: 'you', view: 'you', text: '(Nobody can warn those four villages. But if I choose one of the other wars, I’ll know where it is, and I can warn people.)' },
 ];
 

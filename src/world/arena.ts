@@ -236,7 +236,7 @@ export function makeHub(rook = false, from?: Element | 'tower' | 'lodge'): Arena
     return { x, z, rot: (-h / 12) * Math.PI * 2 };
   };
   const stations: Station[] = [
-    { id: 'contracts', name: 'Guild Contract Board', keeper: 'Grandmaster Venn', ...spot(0, 31), color: '#e9c46a' },
+    { id: 'contracts', name: 'Contract Board', keeper: 'Grandmaster Venn', ...spot(0, 31), color: '#e9c46a' },
     { id: 'staffs', name: 'Orla’s Arcane Arms', keeper: 'Orla', ...spot(3, 32.6), color: '#d8433a' },
     { id: 'robes', name: 'The Changing Room', keeper: 'Shaper Bim', ...spot(9, 32.6), color: '#d13fa8' },
   ];

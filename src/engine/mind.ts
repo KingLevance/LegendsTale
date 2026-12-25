@@ -17,12 +17,11 @@ export const MEMORIES = {
       'Stop! Don’t you dare sit in that chair! I followed you all the way here! I had a whole speech ready, and now I’m out of breath!',
     ],
     arbiter: [
-      ['arbiter', 'Perrin Rook, you’re under arrest. I followed you here, and I’ve got the form. Wait. Is that the King of Aurelia? Forgive me, Your Majesty. I didn’t see you there.'],
+      ['arbiter', 'Perrin Rook, you’re under arrest. I followed you here, and I’ve got the form. Wait. Is that the King of Aurelia?'],
       ['king', 'You must be Arbiter Selwyn. I’m the one who leaves your orders on the chair. It’s nice to meet you at last.'],
-      ['arbiter', 'Then it’s you I’ve been serving, Your Majesty. I’ve carried out every one of your orders for twenty years, and I never knew your name. It’s the greatest honor of my life to meet you.'],
+      ['arbiter', 'Then it’s you I’ve served for twenty years, Your Majesty, and I never knew your name. It’s the greatest honor of my life to meet you.'],
       ['king', 'Please, stand up. When you’ve seen what those orders were for, you may wish you’d never knelt to me.'],
-      ['arbiter', 'As you wish, Your Majesty.'],
-      'Hold on. He gives the orders? The King does? And you’re kneeling to him?',
+      'Hold on. He gives the orders? The King does? And she’s kneeling to him? She tried to kill us!',
       ['king', 'You’d better all come. I’m going to take you into my memory, to find out why I started this. Would you take my hand?'],
     ],
     hint: 'Take his hand.',
@@ -30,7 +29,7 @@ export const MEMORIES = {
   hunts: {
     label: 'Three hundred years ago',
     hello: [
-      ['king', 'This is my first memory. It’s three hundred years ago, before there was a Concord. Mages lived in villages like this one, and the King of Karrow sent soldiers to hunt us.'],
+      ['king', 'This is my first memory. It’s three hundred years ago, before there was a Concord. Mages lived in villages like this one, and the nations sent soldiers to hunt us.'],
       'They’re burning it down! This is just what happened to Eskerfell!',
       ['king', 'That young man with all the hair is me. Three children were still hiding by the houses, and I went to get them. I think you’ll have to do it now, or the memory won’t go on.'],
     ],
@@ -54,11 +53,10 @@ export const MEMORIES = {
   license: {
     label: 'The first license',
     hello: [
-      ['king', 'I’d saved one village, but I couldn’t fight four armies. So I went to the rulers of all four nations, and told each one that the mages surrendered. As a gift, I gave each of them a weapon that would win any fight.'],
+      ['king', 'I’d saved one village, but I couldn’t fight four armies. So I went to the rulers of all four nations, and told each one that the mages gave up. As a present, I gave each of them a weapon that would win any fight.'],
       'You gave them weapons? They were killing you!',
-      ['king', 'They thought it was a surrender, but it was a trap. I told each ruler that nobody else had a weapon like that. So they all thought they could beat the other three, and they stopped hunting us to fight each other.'],
-      ['king', 'My friends helped me make the weapons, because they thought we were buying peace. I didn’t tell them that the weapons had to be fed with people’s lives. It was the first lie I ever told them.'],
-      ['king', 'The King of Karrow’s was a sword, and he fed it nearly everybody in his own country. So I killed him, and took his throne. Then I came home, badly hurt. I was dying.'],
+      ['king', 'It was a trap. I told each ruler that nobody else had a weapon like that. So they each thought they could beat the other three, and they stopped hunting us to fight each other. That’s how the wars began.'],
+      ['king', 'One king used his sword on nearly everybody in his own country. So I killed him, and took his throne, and I named what was left Aurelia. Then I came home, badly hurt. I was dying.'],
       ['emeric', 'If I die, there’ll be another king, and he’ll send more soldiers. And you’ll all just stand there and let them kill you!'],
       ['emeric', 'And I don’t want to die. I’m really scared.'],
     ],
@@ -114,15 +112,15 @@ export const MEMORIES = {
     hint: 'Go and see who’s by the barrel.',
     venn: [
       ['you', 'This is one of my memories. It’s the morning I got my license, and that’s Venn. But why doesn’t Venn have a face?'],
-      ['emeric', 'You’re starting to forget people, too. It happens to anybody who comes near that chair.'],
+      ['emeric', 'You’re starting to forget people, too. It’s what happens to whoever takes his place, and it’s already started.'],
       'So if you took his place, this would happen to you! You’d forget everybody! You’d forget me!',
     ],
     husk: [
       ['husk', 'Send the letters to both armies. Don’t sign them. Expected deaths: four hundred.'],
       ['emeric', 'That’s the part of him that gives the orders. It’s forgotten why it started, so it just keeps going. Please stop it. I’m not strong enough to do it by myself.'],
-      ['arbiter', 'Your Majesty, I’m Arbiter Selwyn. I came into your memory with these two, from the tomb. I only met you today, but I’ve carried out your orders for twenty years. Is that an order?'],
+      ['arbiter', 'Your Majesty, I’m Arbiter Selwyn. I’ve carried out your orders for twenty years. Is that an order?'],
       ['emeric', 'Yes. I suppose it is.'],
-      ['arbiter', 'Then I’ll carry it out gladly. All the others were notes, left for me on a chair. This is the first one I’ve heard you say out loud, and it’s the first one I’ve been proud of. Stand back, please.'],
+      ['arbiter', 'Then I’ll carry it out gladly. It’s the first one I’ve been proud of. Stand back, please.'],
     ],
     /** Back again, having seen all that. */
     skip: [['husk', 'Send the letters to both armies. Don’t sign them. Expected deaths: four hundred.']],

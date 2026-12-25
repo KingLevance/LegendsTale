@@ -44,7 +44,7 @@ export interface Job {
 const SORRY = [
   'Venn told me about the licenses. They’ve been taking magic from everybody, even the little kids. I fought you to protect the very thing that was hurting them.',
   'I said sorry to all thirty-one of them. They didn’t know what I was talking about. One of them gave me half a biscuit.',
-  'And Venn told me about Speaker Rime. She gave me my name, and then she picked my village to burn. I can’t talk about that yet. Let’s just work.',
+  'And I keep hearing Speaker Rime, down in that cell. She gave me my name, and then she picked my village to burn. I can’t talk about that yet. Let’s just work.',
 ];
 export const JOBS: Record<Path, Job[]> = {
   overthrow: [
@@ -55,9 +55,9 @@ export const JOBS: Record<Path, Job[]> = {
       hello: ['Hello. Wren said you’d gone out on your own, so I came to help.', 'I brought sandwiches again. I’m not dropping them this time.', ...SORRY],
       waves: {
         2: ['See those carts waiting behind us? They’re full of food. There aren’t any weapons in there, I checked.'],
-        3: ['That’s Treasurer Loom driving the first one! He told the League he’s been working for the Concord for nineteen years. Now he wants to help put it right.'],
+        3: ['That’s the League’s adviser driving the first one! He stood up and told them he’s been working for the Concord for nineteen years. Now he wants to help put it right.'],
       },
-      done: { title: 'The marsh road, open', text: 'Food is getting through to Drakmoor for the first time in nineteen years. Loom confessed everything to the League, and drove the first cart himself. They’ve let him go on doing the books, with somebody watching him.' },
+      done: { title: 'The marsh road, open', text: 'Food is getting through to Drakmoor for the first time in nineteen years. The League’s adviser confessed everything, and drove the first cart himself. They’ve let him go on doing the books, with somebody watching him.' },
       later: 'There’s an inn on the marsh road now. They’ve named it after you, and the soup’s terrible.',
     },
     {
@@ -67,10 +67,10 @@ export const JOBS: Record<Path, Job[]> = {
       hello: ['I still hate this place. I’m back on your side, though, so that’s something.', ...SORRY],
       waves: {
         2: ['There’s a line of people outside, waiting to see the carvings. They’re soldiers from every nation, all standing around together!'],
-        3: ['Ilse Krane brought them here. She stood up in front of everybody and told the King of Drakmoor that she’d been spying on him for the Concord for twenty-six years.'],
+        3: ['Drakmoor’s adviser brought them here. She stood up in front of everybody and told her King that she’d been spying on him for the Concord for twenty-six years.'],
         4: ['He’s making her show people around and explain what it all means. After that, he’ll decide what to do with her.'],
       },
-      done: { title: 'The crypt, open to visitors', text: 'People come from every nation to see the carvings and learn what really happened. Ilse Krane confessed to the King of Drakmoor, and now she gives the tours. Mr. Sallow’s copy hangs where the last picture used to be.' },
+      done: { title: 'The crypt, open to visitors', text: 'People come from every nation to see the carvings and learn what really happened. Drakmoor’s adviser confessed to her King, and now she gives the tours. Mr. Sallow’s copy hangs where the smashed picture used to be.' },
       later: 'The crypt gets so many visitors that they’ve put in a second staircase. Mr. Sallow brings the biscuits.',
     },
     {
@@ -84,7 +84,7 @@ export const JOBS: Record<Path, Job[]> = {
         5: ['That’s everybody on the list. Let’s carry them down slowly, okay?'],
       },
       done: { title: 'The patrols, brought home', text: 'All twenty-six soldiers are buried at the foot of the pass, under their own names. The Clans made Speaker Rime read every name out loud, because it was her order that sent them there.' },
-      later: 'The Clans keep a lamp lit in the pass for the lost patrols. There’s a second one next to it, and that one’s for you.',
+      later: 'The Clans keep a lamp lit in the pass for the lost patrols. Every spring they ask you to come and light it.',
     },
   ],
   uphold: [
@@ -115,7 +115,7 @@ export const JOBS: Record<Path, Job[]> = {
       label: 'The Clans against Aurelia',
       means: 'They’ll fight over Hollin, the village you burned. The Concord expects two and a half thousand people to die.',
       note: 'The Pass, on Thursday. Send home everyone you can.',
-      hello: ['You chose this war. There were three to choose from, and you picked the one with my people in it.', 'I’ve sent home everybody who’d listen to me. A lot of them have known me since I was little.', 'They’re fighting over Hollin. I told them it wasn’t really Aurelia, it was only somebody wearing the coat. They won’t believe me.'],
+      hello: ['You chose this war. I’ve seen the form, and it’s got your name on it. Of all the places you could have picked, you picked my people.', 'I’ve sent home everybody who’d listen to me. A lot of them have known me since I was little.', 'They’re fighting over Hollin. I told them it wasn’t really Aurelia, it was only somebody wearing the coat. The ones who are left don’t believe me.'],
       yield: ['Okay. I’m done.', 'I keep looking at everybody’s boots. I never saw the face of whoever burned Hollin. I just remember their boots.'],
       toll: 'eighty-eight',
       done: { title: 'The war you chose', text: 'You chose a war between the Clans and Aurelia. The Concord expected two and a half thousand deaths. You warned Perrin, and Perrin got most of the soldiers to go home, so there were eighty-eight.' },
@@ -131,11 +131,11 @@ export const STAMP = {
     'Pell’s worked out where the missing magic goes. It’s the licenses! Every license takes a little of its owner’s magic every day, and sends it to the King’s palace in Aurelia. Even the little kids’ learner’s licenses do it.',
     'It’s my stamp that does it. They told me never to ask why it got warm, so I never did. I’ve stamped eleven hundred licenses. I stamped yours. I’m so sorry.',
     'The teachers had a vote, and they all want the licenses canceled. Nan’s hands have hurt for thirty years, and it turns out it was her license all along.',
-    'I can cancel every one of them at once. But whoever’s been taking the magic is going to notice, and they might come here. So I wanted to ask you first. Should I do it?',
+    'I can cancel every one of them at once. Whoever’s been taking the magic is going to notice, and they might come here. But it’s your license too, so I wanted you to be the one to say it.',
   ],
   over: 'EVERY LICENSE IN MAGACIA',
   title: 'Canceled',
-  text: 'From now on, everybody keeps their own magic. Whoever’s been taking it, over in Aurelia, will get nothing, and they’ll want to know who stopped it.',
+  text: 'From now on, everybody keeps their own magic. Whoever’s been taking it, at the King’s palace in Aurelia, will get nothing, and they’ll want to know who stopped it.',
   button: 'Cancel them',
 };
 export const PICKING: Record<Path, { lines: string[]; ask: string; note: string }> = {
@@ -185,37 +185,33 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'I stayed alive by taking a little magic through every license. Now you’ve stopped that, and I have about a week left. I’m afraid of dying. I won’t pretend I’m not.'],
       ['you', 'Why did you do all this? Why did you start the wars?'],
       ['king', 'I had a very good reason, but I’ve forgotten it. I lose some of my memory each time I come back. All I have is a note that I wrote to myself. It says, “If you stop, they’ll start again.” So I can’t stop.'],
-      ['king', 'I wanted you or Speaker Rime to take my place. I ordered your death at the gate to see if you could survive it, and you did. But now you’ve turned against me, and she’s in prison.'],
-      ['king', 'So I have to go on, and I need magic to do it. I’m going to take it from everybody in this city, all at once. I’m so sorry.'],
+      ['king', 'I wanted you or Speaker Rime to take my place. I had both armies turn on you at the gate, to see if you could survive it, and you did. But then you turned against me, and now she’s in prison.'],
+      ['king', 'So I have to go on, and I need magic to do it. I’m going to take it from everybody in this city, all at once. Most of them won’t live through it. I’m so sorry.'],
       ['king', 'Be careful of my blood magic. I never taught it to anybody. Even I can’t choose which spell comes out.'],
     ],
     pour: [['king', 'You’re very strong. I’ll have to use what I’ve taken.'], ['king', 'All this light is magic that I took from people. I used to know every one of their names.']],
-    face: [['king', 'There goes the last face I borrowed. All nine kings’ names have gone from the sword.'], ['king', 'This is what I really look like. I was thirty-four.']],
+    face: [['king', 'There goes the last face I borrowed.'], ['king', 'This is what I really look like. I was thirty-four.']],
     seal: [['king', 'That’s enough. Hold still, please, and I’ll make it quick.']],
-    rook: ['I’m here! Sorry I’m late, I had to make sure all the kids were safe!', 'I asked you who’d protect them if the Concord was gone. It turns out it’s us! Now push!'],
+    rook: ['I’m here! Sorry I’m late, I had to make sure all the kids were safe!', 'I kept asking who’d protect them. It turns out it’s us! Now push!'],
     help: [['nan', 'You let go of that one, love, and leave my students alone!'], ['sallow', 'I kept quiet for thirty years. I’m not going to be quiet anymore!'], ['jory', 'Stand back, everyone! Here comes the lightning!']],
     fell: [['king', 'Stay down. There’s no shame in it.']],
     lost: [['king', 'I’ve had three hundred years of practice. Please don’t get up.']],
     won: [['king', 'Oh. Well done.']],
     kneel: [
       ['king', 'It’s so quiet. Wait. I remember now. I remember why I did it.'],
-      ['king', 'The nations hunted us. Mages had sworn never to hurt anybody, so they just stood there and died. I broke that promise to save them. I decided I’d do the terrible things, so that nobody else would have to.'],
-      ['king', 'When I was dying, my friends each gave me a little of their magic to keep me alive. I asked them first. Later on, I stopped asking.'],
+      ['king', 'The nations hunted us. Mages had promised never to hurt anybody, so they just stood there and died. I broke that promise to save them.'],
+      ['king', 'I couldn’t fight four armies. So I told each ruler that the mages gave up, and I gave each one a magic weapon as a present. I told each of them that nobody else had one.'],
+      'So they each thought they could beat the others, and they fought each other and left mages alone. That’s what the smashed picture showed. It was a trap!',
+      ['king', 'Yes. And I’ve kept them fighting ever since. I decided I’d do the terrible things, so that no other mage would ever have to.'],
       ['king', 'I remember all of it now. I remember Eskerfell. You had a well there, Perrin, and the bucket hung crooked.'],
       'Don’t. You don’t get to talk about our well.',
       'Why were they wearing your coats? You’re the King of Aurelia! Why didn’t you just send your own soldiers?',
-      ['king', 'Because my soldiers had to believe that Aurelia was innocent. Nobody marches off to war over something they did themselves. Both sides had to think that they were in the right.'],
-      ['king', 'Look, people are coming out of their houses. There are soldiers here, too, from Aurelia. They know you’re mages, and nobody’s hunting you.'],
-      ['king', 'My note was wrong. I was so sure they’d start again that I never stopped to find out.'],
-      ['king', 'And you all stood up to me, even Mr. Sallow. You didn’t need me to protect you at all.'],
+      ['king', 'Because my soldiers had to believe that Aurelia was innocent. Nobody marches off to war over something they did themselves.'],
+      ['king', 'Look, people are coming out of their houses. There are soldiers here, too, from Aurelia. They all know what mages did. They’ve known since the Sundering. And nobody’s hunting you.'],
+      ['king', 'My note was wrong. I was so sure they’d start again that I never stopped to find out. And you all stood up to me, even Mr. Sallow. You never needed me to protect you.'],
       'You stole magic from little kids! I fought for the Concord because I thought it was keeping them safe!',
-      ['king', 'I know. I told myself that it was only a little from each of them. It was still stealing.'],
-      'He only looks about thirty. I really thought I’d feel better than this.',
-      ['king', 'Take my sword. When the four nations were hunting us, I told each of their rulers that we surrendered, and gave each one a magic weapon as a gift. I told each of them that nobody else had one.'],
-      'So they all thought they could win, and they fought each other instead of hunting mages. It was a trap!',
-      ['king', 'Yes. And I kept the best one for myself. It’s called the Sword of Nine Kings, after the nine I pretended to be.'],
-      ['king', 'There’s a scroll with it. That’s my blood magic, the way I first wrote it, when it only hurt the person casting it.'],
-      ['king', 'I still have some of the magic I took. You can take it back now, and I’ll die. Or you can let it run out by itself, and I’ll live until spring. It’s up to you.'],
+      ['king', 'I know. My first friends gave me their magic to keep me alive, and I asked them first. Later on, I stopped asking. It was stealing.'],
+      ['king', 'I still have some of the magic I took. You can take it back now, and I’ll die tonight. Or you can let it run out by itself, and I’ll live until spring. It’s up to you.'],
     ],
   },
   // (In the crypt; and then in his head: see mind.ts. What's fought is what's left of him when the rest has gone.)
@@ -223,7 +219,7 @@ export const LORNE: Record<Path, KingSaid> = {
     hello: [
       ['king', 'You came. Good. Watch the step.'],
       ['king', 'I’m Emeric Lorne. I founded Magacia, and I’ve been the last nine kings of Aurelia. Each time one of them got old, I pretended to die, and came back as the next. That empty tomb was one of mine.'],
-      ['king', 'Every license sends me a little magic, and that’s what keeps me alive. But I’m tired, and I want you to take my place. I ordered your death at the gate to see if you could survive it, and you did.'],
+      ['king', 'Every license sends me a little magic, and that’s what keeps me alive. But I’m tired, and I want you to take my place. I had both armies turn on you at the gate, to see if you could survive it, and you did.'],
       ['king', 'I know you’ve been leaving warnings for your friend. I don’t mind. I used to do that too, a long time ago.'],
       ['you', 'Why did you do all this? Why did you start the wars?'],
       ['king', 'I had a very good reason, but I’ve forgotten it. It must still be in my memory somewhere. You could come in and help me look.'],
@@ -236,7 +232,7 @@ export const LORNE: Record<Path, KingSaid> = {
       ['emeric', 'I’ve been scared of you for three hundred years, and you’re only a part of me!'],
       'He’s helping us! He’s actually helping! Come on, push!',
     ],
-    help: [['arbiter', 'I’m with you! On three!']],
+    help: [['arbiter', 'I’m with you! On three!'], 'She tried to kill us, and now she’s counting for us! Fine! Three!'],
     fell: [['emeric', 'Get up, please! We’re only in my memory! It hurts, but it can’t kill you!']],
     lost: [['emeric', 'No, you nearly had it! Get up, quickly!']],
     won: [['emeric', 'Oh. Listen. It’s gone quiet.']],
@@ -254,18 +250,17 @@ export const LORNE: Record<Path, KingSaid> = {
       'What if I’d been asleep? What if I’d been out? All those people would have died!',
       ['you', 'I know.'],
       'And at the Sundering, you looked right at me and called me a liar. And then you chose another war. People died, both times.',
-      ['you', 'Sixty-one at the Sundering, and {toll} in the war I chose. It was the only way to get close to him. If I’d told you, it would have all been for nothing.'],
+      ['you', 'Sixty-one at the Sundering, and {toll} in the war I chose. It was the only way to get close to him. And I couldn’t tell you. You can’t hide anything, Perrin. Selwyn would have seen it on your face.'],
       ['you', 'And if I hadn’t chosen a war, they’d have used Speaker Rime’s plan. She was going to burn four villages in one night. She’s the one who picked Eskerfell, Perrin.'],
       'But she gave me my name.',
       ['arbiter', 'I delivered the order to burn Eskerfell. I was so proud to serve that I never asked what it was for. I’m ashamed of that.'],
-      'You all had reasons. I just saw his, and they were really good ones. It’s still what you did.',
+      'So he gave the order, Rime picked my village, and you carried the letter. You all had reasons. It’s still what you did.',
       ['king', 'Yes. It is. Thank you for saying it.'],
     ],
     rest: [
       ['king', 'There are three of you. I tried to do it all on my own. I think that was my mistake.'],
       ['king', 'Whoever sits in this chair next takes my place, as the head of the Concord and the ruler of Aurelia. The rules are all in the city’s charter. You can change them. Here’s a pen.'],
-      ['king', 'Take my sword, too. When I made the weapons for the four rulers, I made a fifth one, and I kept it for myself. It’s the best of them. It’s called the Sword of Nine Kings, after the nine I pretended to be.'],
-      ['king', 'There’s a scroll with it. That’s my blood magic, the way I first wrote it, when it only hurt the person casting it.'],
+      ['king', 'Take my sword, too. It’s the fifth weapon, the one I kept for myself. It’s called the Sword of Nine Kings, after the nine I pretended to be. My blood magic is on the scroll tied to it.'],
       ['king', 'I don’t have to do this anymore, do I? Then I’d like to go now. I’m not scared at all.'],
       ['arbiter', 'Goodbye, Your Majesty. You can rest now. We’ll look after the city.'],
     ],
@@ -288,14 +283,14 @@ export interface EndingSaid {
 export const ENDING: Record<Ending, EndingSaid> = {
   finish: {
     label: 'Take it back now',
-    means: 'Emeric dies tonight, and everybody gets back the magic he took from them.',
-    said: [['king', 'Thank you. Please be quick. I’m not as brave as I look.'], 'It’s going back! Look, it’s going in at all the windows!', ['nan', 'Well, I never. My hands have stopped hurting.']],
-    told: { title: 'The lights in the windows', text: 'You took back all the magic Emeric Lorne had stolen in three hundred years, and it went home to the people it came from. Every window in Magacia lit up at once. When the last one did, he was gone.' },
+    means: 'Emeric dies tonight, and the magic he’s still holding goes back to the mages of Magacia.',
+    said: [['king', 'Thank you. Take my sword. It’s called the Sword of Nine Kings, and I never want to see it again. Please be quick. I’m not as brave as I look.'], 'It’s going back! Look, it’s going in at all the windows!', ['nan', 'Well, I never. My hands have stopped hurting.']],
+    told: { title: 'The lights in the windows', text: 'You took back the magic Emeric Lorne was still holding, and it went home to the mages of Magacia. Every window in the city lit up at once. When the last one did, he was gone.' },
   },
   spare: {
     label: 'Let him live until spring',
-    means: 'He’ll live as an ordinary man for one last winter, and answer for everything he did.',
-    said: [['king', 'Are you sure? I’ve forgotten how to be ordinary. What do people eat for breakfast?'], ['nan', 'Porridge. Come on, love, up you get. You can start by peeling some carrots.'], 'I’m still really angry with him. I’m going to be angry with him every day till spring.'],
+    means: 'He keeps the last of the magic he took, and lives as an ordinary man until spring. Nobody gets that part back, but he’ll have to answer for everything he did.',
+    said: [['king', 'Are you sure? Then take my sword. It’s called the Sword of Nine Kings, and ordinary men don’t carry one. I’ve forgotten how to be ordinary. What do people eat for breakfast?'], ['nan', 'Porridge. Come on, love, up you get. You can start by peeling some carrots.'], 'I’m still really angry with him. I’m going to be angry with him every day till spring.'],
     told: { title: 'One last winter', text: 'You let Emeric Lorne live out the little magic he had left. He has a room above the Undercroft, and people come there every day to ask him about what he did.' },
   },
   sit: {
@@ -325,8 +320,8 @@ export const free = (e: Ending | undefined) => !!e && e !== 'sit';
 /** What became of everyone, a page at a time. */
 export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
   const job = jobOf(path, pick);
-  const advisers = 'Vale and Rime are both in prison. Rime’s allowed visitors from the Clans, but nobody has come.';
-  const kraneLoom = 'Ilse Krane shows people around the crypt and tells every one of them what she did. Loom still does the League’s books, with somebody watching him.';
+  const advisers = 'Speaker Rime and Aurelia’s adviser are both in prison. Rime’s allowed visitors from the Clans, but nobody has come.';
+  const kraneLoom = 'Drakmoor’s adviser shows people around the crypt and tells every one of them what she did. The League’s adviser still does its books, with somebody watching him.';
   if (ending === 'sit')
     return [
       { title: 'Emeric Lorne', text: 'He’s buried in the crypt. He died thinking that it was all finally over.' },
@@ -344,7 +339,7 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
         ending === 'finish'
           ? 'He’s buried in the crypt, in the tomb he’d kept for himself. A lot of people went to the funeral, and some of them only went to make sure.'
           : ending === 'spare'
-            ? 'He lived until April. He peeled carrots in the Undercroft, badly, and whenever anybody asked him what he’d done, he told them all of it.'
+            ? 'He has a room above the Undercroft, and he won’t see the summer. He peels carrots, badly, and whenever anybody asks him what he did, he tells them all of it.'
             : 'He’s buried in the crypt, with his real name on the tomb this time. Perrin’s still angry with him, and goes up there every Sunday to tell him so.',
     },
     {
@@ -367,9 +362,9 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
       ? [
           { title: 'Hollin', text: 'You told everybody the truth from the palace steps: that you burned Hollin, that you lied about Perrin’s page, and that you chose a war. You asked the Clans to decide your punishment. They made you rebuild Hollin with your own hands, and you did.' },
           { title: 'The crown', text: 'Emeric always chose the next ruler of Aurelia, and this time he chose you. The coronation took four hours, and nobody had warned you about the shoes.' },
-          { title: 'The nations', text: 'Every nation has a seat at the table now, and the Clans have the first one. Drakmoor’s building a wall, because a ruler with a whole city of mages makes them nervous. But they send somebody to every meeting, and lately he’s been bringing a cake.' },
+          { title: 'The nations', text: 'Everybody knows what mages did now, and nobody has hunted one. Every nation has a seat at the table, and the Clans have the first one. Drakmoor’s building a wall, just in case. But they send somebody to every meeting, and lately he’s been bringing a cake.' },
         ]
-      : [{ title: 'The nations', text: 'Aurelia doesn’t have a king anymore. Each town sends one person to a big meeting, and they decide things together. In March two nations had an argument about a fence, and they came to Magacia to ask for help with it, and not for an army. Nobody’s hunting mages.' }]),
+      : [{ title: 'The nations', text: 'Aurelia doesn’t have a king anymore. Each town sends one person to a big meeting, and they decide things together. In March two nations had an argument about a fence, and they came to Magacia to ask for help with it, and not for an army. Everybody knows what mages did, and nobody’s hunting them.' }]),
     { title: 'You', text: `${job ? `${job.later} ` : ''}Your magic’s all your own now, for the first time since you got your license.${path === 'uphold' ? ' You’ll get old, like everybody else. You found a gray hair on Tuesday, and Perrin laughed about it for a whole minute.' : ' There’s a lot more of it than you thought.'}` },
   ];
   return pages;

@@ -11,7 +11,7 @@ const hero = (over: Partial<Hero> = {}): Hero => ({ ...newGame(1, 'Aria', 'fire'
 const ids = (cs: { id: string }[]) => cs.map((c) => c.id);
 const story = { clues: [...ids(CONTRACTS).filter((c) => c !== GATE && c !== SUNDERING)], revealed: true, choice: 'uphold', heard: true, caused: true } as unknown as Hero['story'];
 
-describe('the Guild Board', () => {
+describe('the Contract Board', () => {
   it('has each contract under one heading and no other', () => {
     for (const h of [hero(), hero({ story }), hero({ quests: { earth: 2 }, completed: { bramble: 1, pit: 2 } })]) {
       const all = [...ids(storyContracts(h)), ...ids(openContracts(h)), ...ids(oldHunts(h))];

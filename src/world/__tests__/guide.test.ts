@@ -28,7 +28,7 @@ describe('the arrow', () => {
         const way = wayOf(city, goal)!;
         const s = city.arena.stations.find((o) => o.x === way.x && o.z === way.z)!;
         expect(whoAt(s)).toBe(step.kind === 'talk' ? step.who : 'venn');
-        expect(way.say).toBe(step.kind === 'talk' ? `Talk to ${s.keeper}` : `Take “${goal.board}” at the Guild Board`);
+        expect(way.say).toBe(step.kind === 'talk' ? `Talk to ${s.keeper}` : `Take “${goal.board}” at the Contract Board`);
         // In a school: its teacher, if that's who it is; if not, the door.
         const hall = makeSchoolSim(stats, 'wind');
         const in_ = wayOf(hall, goal)!;

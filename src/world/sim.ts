@@ -31,7 +31,7 @@ import { pullFrom } from '../engine/feather';
 import { type FeatherPost, makePost, stepPost } from './featherpost';
 import { LAIR_NEAR, makeHunt, say, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
 import { floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
-import { lastStand, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
+import { lastStand, lastWord, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
 import { makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
 import { Input, makeInput } from './input';
 import { ARRIVED, comingBy, isComing, ROOM, SHORT, type Way } from './arrivals';
@@ -1478,7 +1478,7 @@ function wardens(sim: Sim, x: number, z: number, n: number, r: number, hard: num
     const a = (i / n) * Math.PI * 2;
     const kind: UnitKind = i % 5 === 4 ? 'brute' : i % 3 === 1 ? 'mage' : 'soldier';
     const u = spawnUnit(sim, 1, kind, x + Math.sin(a) * r, z + Math.cos(a) * r, hard);
-    Object.assign(u, { def: { ...u.def, name: kind === 'mage' ? 'Concord Mage' : 'Concord Warden' }, element: CONCORD, warden: true, target: 'player', lane: 0 });
+    Object.assign(u, { def: { ...u.def, name: kind === 'mage' ? 'Concord Mage' : 'Concord Guard' }, element: CONCORD, warden: true, target: 'player', lane: 0 });
     men.push(u);
   }
   return men;
@@ -1561,7 +1561,7 @@ function startNight(sim: Sim, b: Battle, call: RivalCall | null) {
     }
     const guards = Object.keys(spots).filter((k) => /^r\d$/.test(k)).map((k) => {
       const u = spawnUnit(sim, 0, 'soldier', spots[k][0].x, spots[k][0].z, 1);
-      Object.assign(u, { def: { ...u.def, name: 'Concord Warden', speed: 3.4 }, warden: true, torch: true });
+      Object.assign(u, { def: { ...u.def, name: 'Concord Guard', speed: 3.4 }, warden: true, torch: true });
       return u;
     });
     b.night = makeSearch(spots, guards);
@@ -2009,7 +2009,7 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
         const a = (i / n) * Math.PI * 2 + s.wave;
         const kind: UnitKind = i % 4 === 0 ? 'brute' : i % 2 ? 'mage' : 'soldier';
         const u = spawnUnit(sim, 1, kind, s.x + Math.sin(a) * (s.r - 3), s.z + Math.cos(a) * (s.r - 3), b.contract.difficulty);
-        u.def = { ...u.def, name: kind === 'mage' ? 'Concord Mage' : 'Concord Warden' };
+        u.def = { ...u.def, name: kind === 'mage' ? 'Concord Mage' : 'Concord Guard' };
         u.element = CONCORD;
         u.warden = true;
         if (i % 2 === 0) startAct(sim, 'arbiter.flit', 'light', { x: u.x, y: u.y, z: u.z, pow: 0 });
@@ -6152,7 +6152,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
   sim.dt = dt;
   if (b.feather && !b.result && !p.travel && p.down <= 0) {
     const at = stepPost(b.feather, p, Math.hypot(p.vx, p.vz) < 0.6, dt);
-    if (at) feed(b, at === 'read' ? 'The feather’s pointing toward Aurelia. That’s one line for Pell!' : 'Stand still, and let the feather settle...');
+    if (at) feed(b, at === 'read' ? 'The feather’s pointing at something a long way off. That’s one line for Pell!' : 'Stand still, and let the feather settle...');
     if (at === 'read') sim.cues.push({ type: 'sparks', x: b.feather.x, y: sim.arena.heightAt(b.feather.x, b.feather.z) + 2.4, z: b.feather.z, count: 26, speed: 4, emit: { life: 0.9, size: 0.3, color: '#ffe27a', gravity: -1, drag: 1.5 }, ring: false });
   }
   if (b.hunt) {
@@ -6282,8 +6282,11 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
       // (Not till they've said the last of it.)
       // (Nor till you've been to look for it.)
       if (b.hunt && (!b.hunt.who || b.hunt.line || b.hunt.queue.length)) return [];
-      if (b.wave >= b.waves) b.result = 'victory';
-      else if (b.waveTimer <= 0) {
+      if (b.wave >= b.waves) {
+        // (Nor till Perrin's shown you what they found: it's quiet now, and there's time to look.)
+        if (b.rival && lastWord(b.rival)) return [];
+        b.result = 'victory';
+      } else if (b.waveTimer <= 0) {
         b.waveTimer = 4;
         feed(b, 'Wave cleared. Catch your breath...');
       } else {

@@ -188,8 +188,9 @@ describe('Emeric Lorne', () => {
     expect(r.result).toBe('victory');
     expect(result).toMatchObject({ rival: 'beaten', victory: true, ending });
     // (All eight of them, the sword and the blood, and everything there is to say.)
-    // (With Perrin and Selwyn beside you it can be over before he's got to the last of them.)
-    expect(Object.keys(moves).length).toBeGreaterThanOrEqual(path === 'uphold' ? 8 : 10);
+    // (With Perrin and Selwyn beside you it can be over before he's got to the last of them. And on the other road the
+    // first four come up in whatever order they're shuffled into, so a quick first part can miss one of them.)
+    expect(Object.keys(moves).length).toBeGreaterThanOrEqual(path === 'uphold' ? 8 : 9);
     expect(moves).toMatchObject({ sword: expect.any(Number), blood: expect.any(Number) });
     const { hello, pour, face, seal, rook, kneel, rest = [], after = [] } = LORNE[path];
     const mind = path === 'uphold' ? MIND : [];

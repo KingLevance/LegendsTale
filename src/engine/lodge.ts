@@ -38,7 +38,7 @@ export function letter(hero: Hero): Letter | null {
   const which = letterFor(hero);
   if (which === 'hollin')
     return {
-      think: ['(I have to do this job, but I can make sure nobody gets hurt. If I warn Perrin, they’ll get everyone out.)', '(I’ll write it in capitals, with the wrong hand. Nobody can know it’s from me, or I’ll never find out who’s giving the orders.)'],
+      think: ['(I have to do this job, but I can make sure nobody gets hurt. If I warn Perrin, they’ll get everyone out.)', '(I’ll write it in capitals, with the wrong hand. Perrin can’t know it’s from me. Perrin can’t hide anything, and Selwyn would see it on their face.)'],
       lines: ['HOLLIN.', 'TONIGHT.', 'GET EVERYONE OUT.'],
       left: '(Nobody saw me. Now Perrin just has to find it in time.)',
     };
@@ -71,7 +71,7 @@ export const knock = (hero: Hero) => (rookInTown(hero) ? '(Perrin’s not in. Th
 export const HOSTED: TowerLine[] = [
   { who: 'venn', view: 'venn', text: 'Come in, come in! You look surprised. You didn’t think somebody as high up in the Concord as me would live here, did you?' },
   { who: 'you', view: 'guest', text: 'I thought you’d live in the castle.' },
-  { who: 'venn', view: 'venn', text: 'They did offer. But the castle has four hundred stairs. From here I can walk to the Guild Board in my slippers, and anybody who needs me knows where to find me.' },
+  { who: 'venn', view: 'venn', text: 'They did offer. But the castle has four hundred stairs. From here I can walk to the Contract Board in my slippers, and anybody who needs me knows where to find me.' },
   { who: 'you', view: 'study', text: 'This is a lot bigger than my room.' },
   { who: 'venn', view: 'study', text: 'It is, isn’t it? I told Mrs. Tansy I needed the space for my paperwork. Most of it’s for my lunches.' },
 ];

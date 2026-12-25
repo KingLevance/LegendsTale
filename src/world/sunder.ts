@@ -274,7 +274,7 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
       const n = s.posts.filter((q) => q.done).length;
       kit.act(up ? 'sunder.mend' : 'sunder.break', near.x, near.z);
       if (up && s.arbiter) kit.put(s.arbiter, near.x - 1.6, near.z - 1);
-      if (up && n0 !== 1) kit.adviser(n0 ? 'Speaker Rime' : 'Chancellor Vale', near.x + 1.4, near.z + 0.8);
+      if (up && n0 !== 1) kit.adviser(n0 ? 'Speaker Rime' : 'Aurelia’s Adviser', near.x + 1.4, near.z + 0.8);
       kit.over(n === s.posts.length ? 1 : 0.34);
       kit.feed(up ? `Post ${n} of ${s.posts.length}. They think the letters were a trick!` : `Post ${n} of ${s.posts.length}. They’re coming over to you!`);
       sayNext(r, n === s.posts.length ? [...done, ...said.last] : done);
