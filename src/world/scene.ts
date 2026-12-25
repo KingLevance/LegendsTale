@@ -500,6 +500,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   locustswarm: { clip: 'Spellcast_Raise', time: 0.7 },
   grudgestar: { clip: 'Spellcast_Raise', time: 0.6 },
   blooddraw: { clip: 'Spellcast_Raise', time: 0.9 },
+  longwaydown: { clip: 'Walking_A', time: 0.6 },
   pyrebeast: { clip: 'Spellcast_Raise', time: 1.4 },
   skyspiral: { clip: 'Unarmed_Melee_Attack_Kick', time: 0.5 },
   thunderfang: { clip: 'Spellcast_Shoot', time: 0.4 },

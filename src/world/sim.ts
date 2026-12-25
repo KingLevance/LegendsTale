@@ -53,6 +53,7 @@ import './whiteout';
 import { melt, type Snow } from './snowfield';
 import './spellcuts4';
 import './pyrebeast';
+import './longwaydown';
 import './fangs';
 import './palms';
 import './spellcuts6';

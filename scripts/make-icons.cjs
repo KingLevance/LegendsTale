@@ -158,6 +158,7 @@ const ICONS = {
   outfitGravecrown: ['shadow', `<path d="M50 26 C30 26 20 40 20 56 C20 66 25 73 32 76 V88 H68 V76 C75 73 80 66 80 56 C80 40 70 26 50 26 Z"/><circle cx="38" cy="56" r="8" fill="#2a0a4a"/><circle cx="62" cy="56" r="8" fill="#2a0a4a"/><path d="M26 24 L30 6 L40 18 L50 4 L60 18 L70 6 L74 24 Z" fill="#ffd24a"/>`],
   outfitWarchief: ['life', `<path d="M50 12 C30 12 22 28 22 46 C22 66 32 84 50 84 C68 84 78 66 78 46 C78 28 70 12 50 12 Z"/><path d="M22 40 L6 30 L20 54 Z M78 40 L94 30 L80 54 Z"/><path d="M36 70 L32 52 L42 66 Z M64 70 L68 52 L58 66 Z" fill="#0c5228"/><path d="M32 40 H44 M56 40 H68" stroke="#0c5228" stroke-width="6" stroke-linecap="round"/>`],
   whiteout: ['frost', ''],
+  longwaydown: ['earth', ''],
   // --- What's on the King's Stair (stairgifts.ts), besides its forms, weapons and scrolls
   purse: ['arcane', ''],
   kingsmark: ['royal', ''],

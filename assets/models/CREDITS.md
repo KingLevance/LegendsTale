@@ -41,6 +41,9 @@ drake and the wyrm given their spine coordinates (see `src/world/meshy.ts`). The
 `scripts/rig-judge.py`; the scales and the sword it holds are made in the game (`src/world/props17.ts`). The four that get
 up out of the snow were given their bones by `scripts/rig-snow.py` and packed by `scripts/pack-snow.mjs`.
 
+`m_echoes.glb` (the six stone figures in The Long Way Down) is nobody new: it's six of the characters credited above, as the
+game dresses them, cut down and with their pictures left off (`scripts/pack-echoes.mjs`).
+
 ## The animals
 
 `m_animals.glb` (two cats, one of them asleep, a sheep, a hare, a frog, a horse, a crow, a dove, a gull, a vulture and a bat) is original to this

@@ -26,7 +26,9 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   // Snow, and what gets up out of it (snowfield.ts, whiteout.ts).
   | 'whiteout'
   // Emeric Lorne's own (spells6.ts).
-  | 'blooddraw';
+  | 'blooddraw'
+  // The King's: only ever won, on his Stair (longwaydown.ts).
+  | 'longwaydown';
 
 /** What the mage wears: how they look, and what it does for them (see outfits.ts). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin'

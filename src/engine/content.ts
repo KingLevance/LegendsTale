@@ -151,6 +151,8 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   whiteout: spell({ id: 'whiteout', name: 'Whiteout', description: 'Snow comes down over the whole field, and lies. Then something gets up out of it. A few foes in the snow get a snowman; more, a wolf; more again, a yeti. Bring a crowd, and it is the oldest winter there is.', element: 'frost', kind: 'blast', potency: 6.2, mana: 66, cooldown: 24, radius: 24, jumps: 0, price: 4600, rank: 4 }),
   // Emeric Lorne's own school, which he never taught to anybody (its eight are in world/spells6.ts).
   blooddraw: spell({ id: 'blooddraw', name: 'Blood Draw', description: 'Open your hand and see which kind of blood comes up. Each of the eight is a different spell, they come up as often as they do in people, and the rarer it is the worse it is for them. It costs a little of yours.', element: 'shadow', kind: 'blast', potency: 1, mana: 0, blood: 0.07, cooldown: 13, radius: 0, jumps: 0, price: 0, rank: 4, secret: true }),
+  // (Nobody teaches it or sells it: the scroll's won on the King's Stair, and nowhere else.)
+  longwaydown: spell({ id: 'longwaydown', name: 'The Long Way Down', description: 'You put your foot on a step that isn’t there, and then it is. Everybody the King was ever scared of is waiting on the way up, and you’re waiting at the top. It’s a long way down.', element: 'earth', kind: 'blast', potency: 7.8, mana: 86, cooldown: 30, radius: 18, jumps: 0, price: 0, rank: 4, secret: true }),
 };
 /** What a spell does and what it costs, in a few words, for a mage of this much power. */
 export function spellWords(s: SpellDef, power: number): { school: string; what: string; cost: string } {

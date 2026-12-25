@@ -425,7 +425,7 @@ export class CutStage {
         const look = build(kind);
         // (Asked for once with all it can have: a king's sword is only made when he first holds it.)
         if (kind === 'kingecho') look.pose(Object.assign(pr, { kind, nx: have.length, k: 1, m: 1 }), 0, camera, FLAT);
-        if (kind === 'snowkin') look.pose(Object.assign(pr, { kind, m: -1 }), 0, camera, FLAT);
+        if (kind === 'snowkin' || kind === 'echostone') look.pose(Object.assign(pr, { kind, m: -1 }), 0, camera, FLAT);
         look.obj.visible = false;
         this.group.add(look.obj);
         have.push(look);

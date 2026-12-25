@@ -32,6 +32,7 @@ export const VOICED: Record<string, { blow: number; rise: number }> = {
   mountainfall: { blow: 7.02, rise: 0.95 },
   earthdrum: { blow: 6.42, rise: 0.85 },
   gravemoon: { blow: 17.88, rise: 3 },
+  longwaydown: { blow: 16.17, rise: 3 },
   bloodeclipse: { blow: 8.03, rise: 0.55 },
   ninefold: { blow: 8.07, rise: 1.8 },
   harvest: { blow: 6.72, rise: 2.6 },
