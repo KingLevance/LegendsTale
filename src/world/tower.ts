@@ -8,7 +8,7 @@ import { NOISE } from './noise';
 import type { Look } from './props2';
 import { terrain } from './props3';
 import { chance, LAID } from './props7';
-import { CLOUD, FALL, GATHERS, LIFT, LW, MEETS, R, STUB, TALL, WAITING } from './stairway';
+import { CLOUD, FALL, GATHERS, LIFT, LW, MEETS, R, ROUND as WIND, STUB, TALL, WAITING } from './stairway';
 import { stonekin } from './stonekin';
 
 export const lookForStair = (kind: PropKind): Look | null =>
@@ -84,11 +84,11 @@ function laid(): Stones {
   }
   // The stair, on round and up: never through a landing, or anyone on it.
   for (let i = 0; ; i++) {
-    const y = MEETS.h + 0.42 * (i + 1);
+    const y = MEETS.h + WIND.rise * (i + 1);
     if (y > TALL - 1) break;
-    const a = MEETS.a - 0.115 * (i + 1);
+    const a = MEETS.a - WIND.turn * (i + 1);
     if (WAITING.some((p) => y > p.high - 2 && y < p.high + 5.5 && Math.abs(Math.atan2(Math.sin(a - p.a), Math.cos(a - p.a))) < 0.62)) continue;
-    put(a, R + 1.3, y - 0.15, 0.95, 0.3, 1.9, 2, y < 13 ? 0 : born(y, n) + 0.1);
+    put(a, WIND.r, y - 0.15, 0.95, 0.3, 1.9, 2, y < 13 ? 0 : born(y, n) + 0.1);
   }
   // And what it all stands on, that nobody's meant to see.
   for (let i = 0; i < 40; i++) {

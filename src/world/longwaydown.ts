@@ -8,7 +8,7 @@ import {
 } from './cutaway';
 import { boom, defineMove, setBlast, shock } from './moves';
 import { CRANED, FLAT, HUNG, stage, THROWN, WARY } from './moves8';
-import { BOTTOM, flight, lensAt, lensHigh, LIFT, LW, MEETS, OUT, type Post, R, STUB, sunk, TALL, TOP, WAITING } from './stairway';
+import { ARRIVED, BOTTOM, flight, lensAt, lensHigh, LIFT, LW, MEETS, OUT, type Post, R, ROUND, STUB, sunk, TALL, TOP, WAITING } from './stairway';
 import { type Beat, flow, type Stance } from './stance';
 
 type S = Partial<Stance>;
@@ -159,18 +159,28 @@ function longwaydown() {
   const outZ = PZ(D0 - OFF, E0);
   const [w0, w1] = [CHAIR - 0.75, -OFF]; // (from in front of the chair, to the ground)
   if (!seated) {
-    // Up the first of them, and away.
+    // Up the first of them, and away; and at the wall, on round it by the tower's own, till that's between them and the lens.
     const first = sm(seg(LW.step + 0.1, LW.step + 0.4));
-    const gone1 = first + sm(seg(LW.step2 - 0.08, LW.step2 + 0.24)) + sm(seg(LW.step3 - 0.06, LW.step3 + 0.25)) + (steps - 3) * easeIn(seg(LW.run, 4.35)) ** 0.75;
-    const d = first * 0.62 + Math.max(0, gone1 - 1) * run;
-    const k = Math.max(0, d - 0.62) / long;
+    const gone1 = first + sm(seg(LW.step2 - 0.08, LW.step2 + 0.24)) + sm(seg(LW.step3 - 0.06, LW.step3 + 0.25)) + (steps - 3) * easeIn(seg(LW.run, ARRIVED)) ** 0.75;
+    const q = Math.max(0, t - ARRIVED) * Math.max(9, Math.min(14, ((steps - 3) * 1.5) / (ARRIVED - LW.run)));
+    const d = first * 0.62 + Math.max(0, gone1 - 1) * run + q * ROUND.long;
+    const k = Math.min(1, Math.max(0, d - 0.62) / long);
     const x = first < 1 ? PX(from + 0.62 * first) : PX(fd, fe) + (PX(md, me) - PX(fd, fe)) * k;
     const z = first < 1 ? PZ(from + 0.62 * first) : PZ(fd, fe) + (PZ(md, me) - PZ(fd, fe)) * k;
     if (t > LW.step + 0.12) march(d, t > LW.run + 0.3 ? 'Running_A' : 'Walking_A');
     stand(x, z, first < 1 ? c.yaw : Math.atan2(ux, uz));
     // (On whichever step it is, not through it.)
     c.lift = Math.max(0, g1 + rise(gone1) - st.p.y);
-    if (t > 4.35) vanish();
+    if (q > 0) {
+      const a = MEETS.a - ROUND.turn * q;
+      const [p, ahead] = [at(a, ROUND.r, 0), at(a - 0.1, ROUND.r, 0)];
+      const [ox, oz] = [ahead.x - p.x, ahead.z - p.z];
+      const o = Math.hypot(ox, oz);
+      const come1 = sm(Math.min(1, q / 1.6));
+      stand(p.x, p.z, Math.atan2(lerp(ux, ox / o, come1), lerp(uz, oz / o, come1)));
+      c.lift = Math.max(0, gM + MEETS.h + ROUND.rise * (q + 0.35 * come1) - st.p.y);
+      if (a < lensAt(t) - ROUND.hid) vanish();
+    }
   } else if (t < LW.walk) {
     const up1 = sm(seg(LW.rise, LW.rise + 0.35));
     stand(PX(D0 + lerp(CHAIR, w0, up1), E0), PZ(D0 + lerp(CHAIR, w0, up1), E0), c.yaw + Math.PI);
