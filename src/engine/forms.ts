@@ -54,6 +54,7 @@ export function lessonGoal(hero: Hero): Goal | null {
 export function bimSays(hero: Hero): string {
   const { ending } = storyOf(hero);
   // (The King's Stair, and what's to be had there: one time in two, once it's up.)
+  if (ending && hero.outfits.includes('kingsfear') && hero.outfits.length % 2) return 'Would you mind standing over there? No, further. It’s wonderful work, really, and I’d like to stop looking at it now.';
   if (ending && hero.outfits.some((id) => OUTFITS[id]?.from === 'stair')) {
     if (hero.outfits.length % 2) return 'You didn’t get that last one from me! I’ve no idea how it’s done. I walked all the way round you and couldn’t find a seam. I’ve had to sit down.';
   } else if (ending && (hero.stair ?? hero.outfits.length) % 2) return 'They’re giving out shapes on the King’s Stair, did you hear? Better than any of mine. I’d go up and get one myself, but the first fellow you meet is an orc with a hammer.';

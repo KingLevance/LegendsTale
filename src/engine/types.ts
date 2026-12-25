@@ -31,7 +31,10 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
 /** What the mage wears: how they look, and what it does for them (see outfits.ts). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin'
   // Won on the King's Stair (stairgifts.ts).
-  | 'coldwarden' | 'karrow' | 'oldking' | 'starself';
+  | 'coldwarden' | 'karrow' | 'oldking' | 'starself' | 'kingsfear';
+/** What can be won on the King's Stair to leave behind you, and to be called (see stairgifts.ts). */
+export type TrailId = 'embers' | 'snow' | 'petals' | 'bubbles' | 'goldleaf' | 'static' | 'soot' | 'colors';
+export type TitleId = 'uninvited' | 'outofbreath' | 'headache' | 'baddream' | 'neighbor' | 'twicecrowned' | 'stillhere' | 'nearly' | 'scared';
 /** Where a weapon or an outfit comes from: a shop, the spoils of a contract, somebody's thanks (see quests.ts), or a step
     of the King's Stair (stairgifts.ts). */
 export type Source = 'shop' | 'found' | 'quest' | 'won' | 'stair';
@@ -267,6 +270,8 @@ export interface Hero {
       they've not been shown on a pay slip yet. */
   gifts?: Record<number, string>;
   newGifts?: number[];
+  /** Weapons that have been kingforged there ('all': every one of them). */
+  forged?: (StaffId | 'all')[];
   /** They've been shown round Lantern House (see lodge.ts). */
   housed?: boolean;
   /** ...and they've been in Venn's room there, and been surprised at it. */
@@ -308,6 +313,9 @@ export interface Appearance {
   outfit: OutfitId | null;
   /** Which hat, when one is shown (missing from older saves: the outfit's own). */
   headwear: HatId;
+  /** Won on the King's Stair: what they leave behind them, and what goes after their name (none, if they've not said). */
+  trail?: TrailId | null;
+  title?: TitleId | null;
 }
 
 export interface ContractResult {

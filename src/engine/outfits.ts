@@ -39,8 +39,10 @@ export const OUTFITS: Record<OutfitId, OutfitDef> = {
   // them, and nothing worse than the ones that were for that.
   coldwarden: o({ id: 'coldwarden', name: 'Cold Warden', description: 'Ice all the way through, with a very long memory. Your tea won’t stay hot in this one.', good: 'The hardest there is to put down', hp: 380, mana: 60, ward: 14, regen: 2, power: 0.1, thorns: 0.7, dyes: 'none', price: 0, rank: 5, from: 'stair' }),
   karrow: o({ id: 'karrow', name: 'What Ate Karrow', description: 'It ate a whole country once, crowns and all, and a few of the crowns still follow it about. Have a proper breakfast first.', good: 'Drinks back 7% of your damage', hp: 240, mana: 60, ward: 6, speed: 0.05, power: 0.18, leech: 0.07, dyes: 'none', price: 0, rank: 5, from: 'stair' }),
-  oldking: o({ id: 'oldking', name: 'The Old King', description: 'The King of Aurelia at his very best, long before his back went. People will try to kneel, so walk quickly.', good: 'The strongest magic there is', hp: 150, mana: 200, ward: 6, regen: 6, power: 0.32, color: '#2c4a9e', hat: 'crown', hats: true, bare: true, price: 0, rank: 5, from: 'stair' }),
-  starself: o({ id: 'starself', name: 'Your Own Echo', description: 'It’s you, made out of the night sky. It knows everything you know, and it looks as if it slept better.', good: 'The quickest, and good at everything', hp: 200, mana: 120, ward: 6, regen: 3, speed: 0.18, haste: 0.2, power: 0.2, leech: 0.03, color: '#3a3f8f', hats: true, bare: true, price: 0, rank: 5, from: 'stair' }),
+  oldking: o({ id: 'oldking', name: 'The Old King', description: 'The King of Aurelia at his very best, long before his back went. People will try to kneel, so walk quickly.', good: 'Stronger magic than any king’s', hp: 150, mana: 200, ward: 6, regen: 6, power: 0.32, color: '#2c4a9e', hat: 'crown', hats: true, bare: true, price: 0, rank: 5, from: 'stair' }),
+  starself: o({ id: 'starself', name: 'Your Own Echo', description: 'It’s you, made out of the night sky. It knows everything you know, and it looks as if it slept better.', good: 'Very quick, and good at everything', hp: 200, mana: 120, ward: 6, regen: 3, speed: 0.18, haste: 0.2, power: 0.2, leech: 0.03, color: '#3a3f8f', hats: true, bare: true, price: 0, rank: 5, from: 'stair' }),
+  // (And the last of it, off the hundredth step: better than any of them at every single thing.)
+  kingsfear: o({ id: 'kingsfear', name: 'What Scared the King', description: 'It’s you, the way he saw you every night for three hundred years. All nine of his crowns are broken, and they go where you go. You look great.', good: 'The best there is, at everything', hp: 440, mana: 240, ward: 17, regen: 8, speed: 0.2, haste: 0.24, power: 0.4, leech: 0.08, thorns: 0.8, color: '#1c1426', hats: true, bare: true, price: 0, rank: 5, from: 'stair' }),
 };
 
 /** Ways of wearing your hair, for any form with a bare head of its own (HAIRED). */
@@ -56,7 +58,7 @@ export const HAIR: Record<HairId, { id: HairId; name: string }> = {
   mane: { id: 'mane', name: 'Long, with a beard' },
   beard: { id: 'beard', name: 'Bald, with a beard' },
 };
-export const HAIRED = new Set<OutfitId>(['wizard', 'regalia', 'duelist', 'wayfarer', 'witch', 'knight', 'ninja', 'wildheart', 'vampire', 'oldking', 'starself']);
+export const HAIRED = new Set<OutfitId>(['wizard', 'regalia', 'duelist', 'wayfarer', 'witch', 'knight', 'ninja', 'wildheart', 'vampire', 'oldking', 'starself', 'kingsfear']);
 export const HAIR_COLORS: { name: string; color: string }[] = [
   { name: 'Black', color: '#1d1a20' },
   { name: 'Dark brown', color: '#3f2a20' },

@@ -18,6 +18,7 @@ import { Icon, Signed } from '../ui/Icon';
 import { SPELL_ICON } from '../ui/icons';
 import { LoadingScreen } from '../ui/LoadingScreen';
 import { colors } from '../ui/theme';
+import { isForged, titled } from '../engine/stairgifts';
 import { GameCanvas } from '../world/GameCanvas';
 import type { Look } from '../world/scene';
 import { ShowcaseRuntime } from '../world/showcase';
@@ -28,7 +29,7 @@ const INK = '#2a1d05';
 
 function lookOf(state: GameState): Look {
   const { staff } = state.hero.loadout;
-  return { robe: robeColorOf(state.hero), appearance: seenAs(state.hero), orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'], weapon: staff, resonance: resonanceOf(state.hero) };
+  return { robe: robeColorOf(state.hero), appearance: seenAs(state.hero), orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'], weapon: staff, resonance: resonanceOf(state.hero), forged: isForged(state.hero, staff) };
 }
 
 /** The opening loading screen is shown once a launch: come back to the title later and Magacia is already in memory. */
@@ -142,7 +143,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
             <>
               <Text style={styles.kicker}>WELCOME BACK</Text>
               <Text style={styles.heroName} numberOfLines={1}>
-                {hero.name}
+                {titled(hero)}
               </Text>
               <Text style={[styles.heroRank, { color: SCHOOLS[hero.school].color }]}>
                 {RANKS[rankOf(hero.renown)].name} of the {SCHOOLS[hero.school].name}

@@ -8,6 +8,7 @@ import { ELEMENT_COLOR, NATIONS, RANKS, SPELLS } from '../engine/content';
 import { MAGIC } from '../engine/schools';
 import { letterFor, storyOf, towerOpen } from '../engine/story';
 import { rankOf, RESONANCE_NAME, RESONANCE_POWER, topLevel, xpToNext } from '../engine/game';
+import { titled } from '../engine/stairgifts';
 import type { ContractDef, Element, GameState, SpellId } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { SPELL_ICON, STATION_ICON } from '../ui/icons';
@@ -78,7 +79,7 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
         <View pointerEvents="box-none">
         <View pointerEvents="none" style={styles.panel}>
           <Text style={styles.name}>
-            {hero.name} · {RANKS[rank].name}
+            {titled(hero)} · {RANKS[rank].name}
           </Text>
           <Bar value={hero.renown - RANKS[rank].renown} max={next ? next.renown - RANKS[rank].renown : 1} color={colors.trim} />
           <Text style={styles.small}>{next ? `Renown ${hero.renown} / ${next.renown} to ${next.name}` : `Renown ${hero.renown} · the highest rank`}</Text>

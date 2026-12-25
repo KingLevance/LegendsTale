@@ -566,6 +566,8 @@ export interface CharacterOpts {
   size?: number;
   /** Made of night sky (see `starlit` in aura.ts), whoever they are. */
   starlit?: (m: THREE.Material) => void;
+  /** What's in their hands has been kingforged (see `gild` in finery.ts). */
+  gild?: (o: THREE.Object3D) => void;
   /** A child: the head's bigger for the rest of them. */
   child?: boolean;
   seed?: number;
@@ -851,6 +853,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const right = body.getObjectByName('handslotr');
   const left = body.getObjectByName('handslotl');
   const held = weaponsFor(kind, opts);
+  if (opts.gild) for (const o of [held.right, held.left, held.shoulder?.g, held.slung]) if (o) opts.gild(o);
   let bowHold: THREE.Group | null = null;
   let aim = 0;
   let acrossHold: THREE.Group | null = null;
@@ -889,7 +892,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       cloak.over(w, new THREE.Vector3(0, low, 0), new THREE.Vector3());
     }
   }
-  const chains = held.chains && right && left ? liveChains(root, [right, left], held.chains) : null;
+  // (They were gold to begin with: made over, the links are white-hot and the hooks on the ends are gold.)
+  const chains = held.chains && right && left ? liveChains(root, [right, left], opts.gild ? '#fff4d2' : held.chains) : null;
+  if (opts.gild) chains?.meshes.slice(1).forEach(opts.gild);
   const carry = acrossHold && right ? backCarry(root, body, acrossHold, right) : null;
   if (chains) casters.push(...chains.meshes);
   const threads = held.threads && held.right && held.left ? liveThreads(root, [held.right, held.left], held.threads) : null;

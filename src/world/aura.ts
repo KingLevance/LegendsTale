@@ -1,6 +1,6 @@
 /* What hangs about the forms from the King's Stair, that no other form has: ice turning in the air round the Cold Warden,
-   the crowns that What Ate Karrow swallowed still trailing after it, the nine lights at the Old King's back, and the
-   stars your own echo leaves behind. One mesh each at the most, drawn in one go, and the rest out of the sparks there
+   the crowns that What Ate Karrow swallowed still trailing after it, the nine lights at the Old King's back, the
+   stars your own echo leaves behind, and the nine broken crowns that go round behind What Scared the King. One mesh each at the most, drawn in one go, and the rest out of the sparks there
    already are (see vfx.ts). Whoever wears one says where they are; this never moves them. */
 import * as THREE from 'three';
 import type { OutfitId } from '../engine/types';
@@ -8,11 +8,11 @@ import { paint } from './art';
 import { crownGeometry } from './characters';
 import type { Particles } from './vfx';
 
-export type AuraForm = 'coldwarden' | 'karrow' | 'oldking' | 'starself';
-export const hasAura = (id: OutfitId | null | undefined): id is AuraForm => id === 'coldwarden' || id === 'karrow' || id === 'oldking' || id === 'starself';
+export type AuraForm = 'coldwarden' | 'karrow' | 'oldking' | 'starself' | 'kingsfear';
+export const hasAura = (id: OutfitId | null | undefined): id is AuraForm => id === 'coldwarden' || id === 'karrow' || id === 'oldking' || id === 'starself' || id === 'kingsfear';
 
 /** How much bigger than an ordinary mage each of them stands. (Not so much that a saddle or a close-up is wrong for them.) */
-export const AURA_SIZE: Partial<Record<AuraForm, number>> = { coldwarden: 1.1, karrow: 1.07, oldking: 1.06 };
+export const AURA_SIZE: Partial<Record<AuraForm, number>> = { coldwarden: 1.1, karrow: 1.07, oldking: 1.06, kingsfear: 1.12 };
 
 /** What each throws off its hands with a spell or a blow. */
 const HANDS: Record<AuraForm, { color: string; fadeTo: string }> = {
@@ -20,6 +20,7 @@ const HANDS: Record<AuraForm, { color: string; fadeTo: string }> = {
   karrow: { color: '#e9b8ff', fadeTo: '#5a12a8' },
   oldking: { color: '#fff6d8', fadeTo: '#ffb52e' },
   starself: { color: '#ffffff', fadeTo: '#7f8cff' },
+  kingsfear: { color: '#fff3c0', fadeTo: '#ff5a10' },
 };
 
 export interface AuraFrame {
@@ -35,6 +36,8 @@ export interface AuraFrame {
   shown: boolean;
   /** In a special move, whose own lights come first, and whose camera may be a foot from their nose. */
   cut: boolean;
+  /** The crowns coming over from whoever had them last (0 to 1: how far), who was standing there. */
+  from?: { x: number; y: number; z: number; k: number };
 }
 
 const at = new THREE.Vector3();
@@ -60,13 +63,31 @@ export class Aura {
   private stepped = 0;
   private left = 0;
   private flare = 0;
+  /** What burns in the face of it, and the ring the crowns go round on. */
+  private eyes: THREE.Group | null = null;
+  private ring: THREE.Mesh | null = null;
   private bones = new Map<string, THREE.Object3D | null>();
 
   constructor(readonly form: AuraForm) {
-    const n = form === 'coldwarden' ? 7 : form === 'karrow' ? 5 : form === 'oldking' ? 9 : 0;
+    const n = form === 'coldwarden' ? 7 : form === 'karrow' ? 5 : form === 'oldking' || form === 'kingsfear' ? 9 : 0;
     if (!n) return;
     if (form === 'coldwarden') this.mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0).scale(0.34, 1, 0.24), paint('#a9e6ff', { emissive: '#1f86d8', emissiveIntensity: 0.55, shininess: 90, specular: '#ffffff', flatShading: true }), n);
     else if (form === 'karrow') this.mesh = new THREE.InstancedMesh(crownGeometry(), paint('#f0c23c', { emissive: '#6a3a00', emissiveIntensity: 0.4, shininess: 70, side: THREE.DoubleSide }), n);
+    else if (form === 'kingsfear') {
+      this.mesh = new THREE.InstancedMesh(brokenCrown(), paint('#ffc93f', { emissive: '#a24a00', emissiveIntensity: 0.55, shininess: 90, specular: '#fff0c0', side: THREE.DoubleSide, flatShading: true }), n);
+      this.ring = new THREE.Mesh(brokenRing(), new THREE.MeshBasicMaterial({ color: '#ff8a1e', transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      this.ring.frustumCulled = false;
+      this.mesh.add(this.ring);
+      this.eyes = new THREE.Group();
+      const eye = new THREE.SphereGeometry(0.066, 8, 6).scale(1.45, 0.66, 0.6);
+      const lit = new THREE.MeshBasicMaterial({ color: '#ffd257', toneMapped: false });
+      for (const side of [-1, 1]) {
+        const m = new THREE.Mesh(eye, lit);
+        m.position.x = side * 0.2;
+        m.rotation.z = side * 0.38;
+        this.eyes.add(m);
+      }
+    }
     // (Laid over what's behind as well as added to it: only added, against a bright sky they were white, not gold.)
     else this.mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0).scale(0.17, 1, 0.1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false }), n);
     this.mesh.frustumCulled = false;
@@ -77,6 +98,7 @@ export class Aura {
   /** They've been made afresh (another hat, another weapon): their bones are new ones. */
   moved() {
     this.bones.clear();
+    this.eyes?.removeFromParent();
   }
 
   private bone(root: THREE.Object3D, name: string): THREE.Object3D | null {
@@ -108,19 +130,24 @@ export class Aura {
     const hb = this.bone(root, 'head');
     if (hb) hb.getWorldPosition(head);
     else head.set(x, y + 1.6, z);
+    if (this.eyes && !this.eyes.parent && hb) {
+      this.eyes.position.set(0, 0.3, 0.43);
+      hb.add(this.eyes);
+    }
     if (this.mesh) {
       this.mesh.visible = this.seen > 0.02;
-      if (this.mesh.visible) this.place(t, x, y, z, yaw);
+      if (this.mesh.visible) this.place(t, x, y, z, yaw, f.from);
     }
     if (!f.shown || dt <= 0) return;
     const some = f.cut ? 0.25 : 1;
     if (this.form === 'coldwarden') this.cold(f, P, some);
     else if (this.form === 'karrow') this.hungry(P, dt, some, x, y, z);
     else if (this.form === 'oldking') this.royal(f, P, some);
+    else if (this.form === 'kingsfear') this.dreadful(f, P, some);
     else this.starry(f, P, some);
   }
 
-  private place(t: number, x: number, y: number, z: number, yaw: number) {
+  private place(t: number, x: number, y: number, z: number, yaw: number, from?: AuraFrame['from']) {
     const mesh = this.mesh!;
     const n = mesh.count;
     const k = this.seen;
@@ -141,6 +168,27 @@ export class Aura {
         at.set(x + Math.sin(a) * r, y + 1.15 + 0.6 * Math.sin(i * 2.2 + 0.4) + 0.1 * Math.sin(t * 1.4 + i * 3), z + Math.cos(a) * r);
         q.setFromEuler(e.set(0.5 * Math.sin(t * 0.6 + i), t * 0.8 + i, 0.6 * Math.cos(t * 0.5 + i * 2)));
         s.setScalar(0.27 * k);
+      } else if (this.form === 'kingsfear') {
+        // All nine of his, in a wheel as tall as you are, going round behind your back: slowly, and never quite level.
+        const a = t * 0.16 + part * Math.PI * 2;
+        const r = WHEEL + 0.05 * Math.sin(t * 0.9 + i * 1.9) + this.flare * 0.34;
+        const ox = Math.sin(a) * r;
+        const fx = Math.sin(yaw);
+        const fz = Math.cos(yaw);
+        const back = 0.62 + 0.06 * Math.sin(t * 1.1 + i * 2.3);
+        at.set(x - fx * back + fz * ox, y + 1.55 + Math.cos(a) * r, z - fz * back - fx * ox);
+        q.setFromEuler(e.set(0, yaw, 0, 'YXZ')).multiply(turn.setFromAxisAngle(FORWARD, -a)).multiply(tilt.setFromEuler(e.set(0.42 + 0.12 * Math.sin(t * 0.7 + i * 2.7), i * 2.4 + t * 0.25, 0.1 * Math.sin(i * 4.1), 'XYZ')));
+        let big = 0.36 * (0.92 + 0.16 * ((i * 5) % 4) / 3 + 0.12 * this.flare) * k;
+        if (from) {
+          // (One after another, over the top, from where they were.)
+          const kk = Math.min(1, Math.max(0, from.k * 1.9 - part * 0.9));
+          const go = kk * kk * (3 - 2 * kk);
+          const b = part * Math.PI * 2 + t;
+          at.set(from.x + Math.sin(b) * 1.5, from.y + 0.7 + 2.4 * Math.min(1, from.k * 6) * (0.6 + 0.4 * Math.sin(i * 2.2)), from.z + Math.cos(b) * 1.5).lerp(s.set(x - fx * back + fz * ox, y + 1.55 + Math.cos(a) * r, z - fz * back - fx * ox), go);
+          at.y += Math.sin(Math.PI * go) * 3.2;
+          big = 0.36 * k * (1 + 0.6 * Math.sin(Math.PI * go));
+        }
+        s.setScalar(big);
       } else {
         // Nine of them, one for each king, stood in a ring behind the head, and turning about as fast as a clock's hand.
         const a = t * 0.12 + part * Math.PI * 2;
@@ -160,6 +208,13 @@ export class Aura {
       e.order = 'XYZ';
     }
     mesh.instanceMatrix.needsUpdate = true;
+    if (this.ring) {
+      this.ring.visible = !from || from.k > 0.75;
+      this.ring.position.set(x - Math.sin(yaw) * 0.62, y + 1.55, z - Math.cos(yaw) * 0.62);
+      this.ring.rotation.set(0, yaw, -t * 0.16, 'YXZ');
+      this.ring.scale.setScalar(k * (1 + this.flare * 0.25));
+      (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.2 * Math.sin(t * 2.1) + 0.25 * this.flare;
+    }
     if (mesh.instanceColor && this.form === 'oldking') mesh.instanceColor.needsUpdate = true;
   }
 
@@ -224,7 +279,33 @@ export class Aura {
     }
   }
 
+  /** Dark pouring off the back of them and along the ground, sparks going up through it, and a black footprint with fire
+      in it. */
+  private dreadful(f: AuraFrame, P: Particles, some: number) {
+    const { x, y, z } = f.root.position;
+    const bx = -Math.sin(f.yaw);
+    const bz = -Math.cos(f.yaw);
+    for (let n = due(15 * some, f.dt); n > 0; n--) {
+      const o = (Math.random() - 0.5) * 0.9;
+      P.emit({ x: x + bx * 0.3 - bz * o, y: y + 0.25 + Math.random() * 1.2, z: z + bz * 0.3 + bx * o, vx: bx * 0.5, vy: -0.25, vz: bz * 0.5, spread: 0.2, life: 1.2, size: 0.62, grow: 1.9, color: '#170d1c', fadeTo: '#060308', alpha: 0.42, drag: 0.5, glow: false });
+    }
+    for (let n = due(30 * some, f.dt); n > 0; n--) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.35 + Math.random() * 0.75;
+      P.emit({ x: x + Math.sin(a) * r, y: y + 0.1 + Math.random() * 0.7, z: z + Math.cos(a) * r, vy: 1.5, spread: 0.2, life: 1.3, size: 0.2, color: '#ffe9a0', fadeTo: '#ff3b08', alpha: 0.95, drag: 0.3 });
+    }
+    this.stepped += f.onGround ? f.speed * f.dt : 0;
+    if (this.stepped > 1.9 && !f.cut) {
+      this.stepped = 0;
+      P.ring(x, y + 0.06, z, 12, 2.1, { life: 0.55, size: 0.24, color: '#ffc84a', fadeTo: '#d8300a', drag: 3.5, vy: -0.25 });
+      P.ring(x, y + 0.1, z, 7, 1.2, { life: 0.9, size: 0.6, grow: 1.6, color: '#170d1c', fadeTo: '#060308', alpha: 0.45, drag: 2.5, vy: -0.2, glow: false });
+    }
+  }
+
   dispose() {
+    this.eyes?.removeFromParent();
+    this.ring?.geometry.dispose();
+    (this.ring?.material as THREE.Material | undefined)?.dispose();
     this.mesh?.geometry.dispose();
     (this.mesh?.material as THREE.Material | undefined)?.dispose();
     this.mesh?.dispose();
@@ -234,6 +315,52 @@ export class Aura {
 const FORWARD = new THREE.Vector3(0, 0, 1);
 const PALE = new THREE.Color('#fff2c8');
 const turn = new THREE.Quaternion();
+const tilt = new THREE.Quaternion();
+/** How far out the crowns go round. */
+const WHEEL = 1.42;
+
+/** A crown with a piece out of it: whatever of a whole one isn't in the gap, and the two ends of the break bent out. */
+function brokenCrown(): THREE.BufferGeometry {
+  const whole = crownGeometry();
+  const p = whole.attributes.position as THREE.BufferAttribute;
+  const n = whole.attributes.normal as THREE.BufferAttribute;
+  const pos: number[] = [];
+  const nor: number[] = [];
+  for (let i = 0; i < p.count; i += 3) {
+    const cx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3;
+    const cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+    const cy = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3;
+    const a = Math.atan2(cx, cz);
+    if (Math.abs(a) < 0.52 + 0.9 * (cy + 0.08)) continue;
+    // (Bent, the more the nearer to the break.)
+    const bend = 1 + 0.32 * Math.max(0, 1.5 - Math.abs(a)) ** 2;
+    for (let k = i; k < i + 3; k++) {
+      pos.push(p.getX(k) * bend, p.getY(k) + 0.05 * (bend - 1), p.getZ(k) * bend);
+      nor.push(n.getX(k), n.getY(k), n.getZ(k));
+    }
+  }
+  whole.dispose();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+}
+/** The ring they're on: thin, and broken in nine places, between one crown and the next. */
+function brokenRing(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const tube = new THREE.TorusGeometry(WHEEL, 0.017, 4, 126).toNonIndexed();
+  const p = tube.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i += 3) {
+    const a = Math.atan2(p.getX(i), p.getY(i));
+    const near = Math.abs((((a / (Math.PI * 2)) * 9 + 9.5) % 1) - 0.5) * 2;
+    if (near < 0.42) continue;
+    for (let k = i; k < i + 3; k++) pos.push(p.getX(k), p.getY(k), p.getZ(k));
+  }
+  tube.dispose();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
 
 /** The time, for the stars in whoever's made of them (one clock for them all). */
 export const STARS_TIME = { value: 0 };
@@ -268,5 +395,38 @@ float starAt(vec2 p, float size) {
     );
   };
   mat.customProgramCacheKey = () => `${key}-starlit`;
+  mat.needsUpdate = true;
+}
+/** Make a figure's paint into what the King used to see: as black as the inside of a chimney, with fire showing through the
+    cracks in it. The cracks stay where they are on the body (they go by how it was made, before it's posed), and the fire
+    runs up through them. */
+export function dreaded(mat: THREE.Material) {
+  if (mat.userData.dreaded) return;
+  mat.userData.dreaded = true;
+  const was = mat.onBeforeCompile;
+  const key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (shader, renderer) => {
+    was.call(mat, shader, renderer);
+    shader.uniforms.uStars = STARS_TIME;
+    shader.vertexShader = 'varying vec3 vMade;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMade = position;');
+    shader.fragmentShader = 'uniform float uStars;\nvarying vec3 vMade;\n' + shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `{
+  float face = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+  float edge = pow(1.0 - face, 5.0);
+  float lum = clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.0, 1.0);
+  vec3 p = vMade * 2.9;
+  p += 0.55 * sin(p.yzx * 1.7 + 1.3) + 0.3 * sin(p.zxy * 3.9);
+  float vein = min(abs(sin(p.x + sin(p.y * 1.3))), min(abs(sin(p.y * 1.1 + 2.0 * sin(p.z * 0.8))) , abs(sin(p.z * 1.2 + sin(p.x * 1.6) + 1.0))) + 0.05);
+  float run = 0.55 + 0.45 * sin(vMade.y * 5.0 - uStars * 2.4 + 2.0 * sin(p.x * 0.6));
+  float hot = smoothstep(0.06, 0.0, vein) * run;
+  float haze = smoothstep(0.26, 0.0, vein) * run;
+  vec3 black = vec3(0.008, 0.005, 0.013) + vec3(0.05, 0.03, 0.065) * lum * clamp(0.35 + 0.65 * normal.y, 0.0, 1.0) + outgoingLight * 0.02;
+  outgoingLight = black + vec3(1.0, 0.74, 0.26) * hot * 1.35 + vec3(0.85, 0.16, 0.02) * haze * 0.38 + vec3(1.0, 0.36, 0.06) * edge * 0.5 + totalEmissiveRadiance;
+}
+#include <opaque_fragment>`,
+    );
+  };
+  mat.customProgramCacheKey = () => `${key}-dreaded`;
   mat.needsUpdate = true;
 }

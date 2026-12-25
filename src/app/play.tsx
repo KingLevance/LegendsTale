@@ -15,6 +15,7 @@ import { Inventory, Trial } from '../components/Inventory';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, STAFFS } from '../engine/content';
 import { isKing, KING } from '../engine/after';
 import { STAIR } from '../engine/climb';
+import { isForged } from '../engine/stairgifts';
 import { BELL, EMBERS, NIGHT_IDS, RECORDS } from '../engine/records';
 import { CAUSE, LANTERN_ID, letterFor, storyOf, SUNDERING, towerOpen, vennWaiting } from '../engine/story';
 import { MAGIC } from '../engine/schools';
@@ -279,6 +280,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     return () => clearInterval(t);
   }, [runtime]);
 
+  const forged = isForged(state.hero, staff);
   const look: Look = useMemo(
     () => ({
       robe,
@@ -286,10 +288,11 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       weapon: staff,
       appearance,
       resonance,
+      forged,
       // (Your side is always blue and theirs red, whoever's flag they march under: who's who at a glance.)
       teams: ['#3f7fe0', '#d8433a'],
     }),
-    [robe, staff, appearance, resonance],
+    [robe, staff, appearance, resonance, forged],
   );
   // Gear changed (in a shop or the wardrobe): the hero is rebuilt in place, the world carries on.
   useEffect(() => runtime.setLook(look), [runtime, look]);

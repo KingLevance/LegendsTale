@@ -1,6 +1,6 @@
 /* The King's Stair: who's on it, what it gives you, and going up it. */
 import { describe, expect, it } from '@jest/globals';
-import { BOONS, type BoonId, offerOf, owedAt, payFor, startFrom, STAIR, stepAt, STEPS, TOP_GOLD } from '../../engine/climb';
+import { BOONS, type BoonId, dealt, offerOf, owedAt, payFor, PICKS, ROUNDS, startFrom, STAIR, stepAt, STEPS, SUMMIT, TOP_GOLD } from '../../engine/climb';
 import { STAIRS } from '../../engine/content';
 import { openContracts } from '../../engine/board';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
@@ -9,7 +9,7 @@ import { boosted, hardAt, makeClimb, STAIR_R } from '../climb';
 import { wayOf } from '../guide';
 import { makeInput } from '../input';
 import { damageObstacle, makeBattleSim, type Sim, type SimEvent, step } from '../sim';
-import { GEAR } from './botPlay';
+import { climber, GEAR, goUp } from './botPlay';
 
 const hero = (level = 30) => ({ ...newGame(1, 'Bot', 'fire').hero, ...GEAR[4], level, licensed: true, story: { clues: [], met: 0, beaten: 0, revealed: true, settled: true, choice: 'overthrow', ending: 'overthrow' } }) as unknown as Hero;
 const up = (from = 1, h = hero()) => {
@@ -130,12 +130,87 @@ describe('the King’s Stair', () => {
 
   it('gets harder all the way up, and goes round again past the top', () => {
     const own = battleStats(hero());
-    for (let n = 2; n <= 40; n++) {
-      expect(hardAt(n, own).blow).toBeGreaterThan(hardAt(n - 1, own).blow);
-      if (n > STEPS.length) expect(hardAt(n, own).hp).toBeGreaterThan(hardAt(n - STEPS.length, own).hp * 1.2);
+    for (let n = 2; n <= 140; n++) {
+      // (But for what comes after the top, which is only the next one.)
+      if (n !== SUMMIT + 1) expect(hardAt(n, own).blow).toBeGreaterThan(hardAt(n - 1, own).blow);
+      if (n > STEPS.length && n !== SUMMIT + STEPS.length) expect(hardAt(n, own).hp).toBeGreaterThan(hardAt(n - STEPS.length, own).hp * (n > SUMMIT ? 1.1 : 1.2));
     }
-    expect(stepAt(11).name).toBe(STEPS[0].name);
+    // (Quicker, too, and never so quick there's nothing to be done about it; and no one blow's the end of you, if you've
+    // got what you'd have won by then.)
+    for (const n of [10, 25, 50, 75, 100]) {
+      const mage = battleStats(climber(n));
+      const c = makeClimb(startFrom(n - 1), mage.climber);
+      for (let i = 0; i < c.owed; i++) c.boons.push((['might', 'heart', 'haste'] as const)[i % 3]);
+      const { harm, blow, quick } = hardAt(n, mage);
+      const full = boosted(c, mage).maxHp;
+      expect([n, (0.13 * harm * mage.maxHp) / full < 0.75, blow / full < 0.4, quick > 0.3]).toEqual([n, true, true, true]);
+    }
   });
+
+  it('isn’t the same twice, ten times round', () => {
+    const names = Array.from({ length: SUMMIT }, (_, i) => stepAt(i + 1).name);
+    expect(new Set(names).size).toBe(SUMMIT);
+    for (let n = STEPS.length + 1; n <= SUMMIT; n++) {
+      const [was, now] = [STEPS[(n - 1) % STEPS.length], stepAt(n)];
+      expect(now.scale).toBeGreaterThan(was.scale);
+      expect(now.scale).toBeLessThanOrEqual(3.6);
+      expect(now.hello).not.toEqual(was.hello);
+      // (Something besides their size: more of what they do, or somebody with them, or a guard to call.)
+      expect([n, now.moves.length > was.moves.length || (now.with?.length ?? 0) > (was.with?.length ?? 0) || !!now.guards !== !!was.guards || !!was.with || now.name.includes('Friend')]).toEqual([n, true]);
+      for (const w of now.with ?? []) expect(w.name).not.toBe('You');
+    }
+    expect(ROUNDS).toHaveLength(SUMMIT / STEPS.length);
+    expect([stepAt(100).name, stepAt(100).you, stepAt(100).guards?.name]).toEqual(['You at Last', true, 'Broken Crown']);
+    // (And past that it just goes on.)
+    expect(stepAt(131).name).toBe(stepAt(91).name);
+  });
+
+  it('gives whoever starts a long way up most of what they’re owed without asking', () => {
+    expect([makeClimb(6), makeClimb(96)].map((c) => [c.owed, c.boons.length])).toEqual([[3, 0], [PICKS, owedAt(96) - PICKS]]);
+    for (const n of [0, 5, 24, 60]) {
+      const got = dealt(n);
+      expect(got).toHaveLength(n);
+      for (const id of Object.keys(BOONS) as BoonId[]) expect(got.filter((b) => b === id).length).toBeLessThanOrEqual(BOONS[id].most);
+      expect(got).not.toContain('chance');
+    }
+  });
+
+  it('lets whoever’s won it start with more, swap what they’re offered, and be offered four', () => {
+    const { go, c, sim } = up(1, { ...hero(), gifts: Object.fromEntries([2, 12, 37, 94].map((n) => [n, 'x'])) } as Hero);
+    expect([c.wide, c.swaps, c.owed, sim.player.lives]).toEqual([4, 1, 1, up().sim.player.lives + 1]);
+    go(1);
+    expect(c.offer).toHaveLength(4);
+    c.picked = 'again';
+    go(0.1);
+    expect([c.stage, c.swaps, c.boons.length, c.offer.length]).toEqual(['choose', 0, 0, 4]);
+    // (And there's no more where that came from.)
+    const same = [...c.offer];
+    c.picked = 'again';
+    go(0.1);
+    expect([c.offer, c.swaps]).toEqual([same, 0]);
+    c.picked = c.offer[0];
+    go(2);
+    expect([c.stage, c.at, c.boons.length]).toEqual(['fight', 1, 1]);
+  });
+
+  it('can be got to the top of, by somebody who’s won everything on the way, and it’s a proper fight', () => {
+    const all: string[] = [];
+    const lengths: number[] = [];
+    for (const from of [21, 41, 61, 81, 100]) {
+      const { took, result } = goUp(from, 1, climber(from));
+      all.push(`${from}: ${took.map((t) => `${t.all}s, ${t.cost} healths, ${t.falls} falls`).join()} ${result ?? ''}`);
+      expect([from, took.length]).toEqual([from, 1]);
+      lengths.push(took[0].all);
+    }
+    if (process.env.SEE) console.log(all.join('\n'));
+    // (Longer all the way; and three minutes or so at the top, special moves and all, not ten.)
+    for (let i = 1; i < lengths.length; i++) expect(lengths[i]).toBeGreaterThan(lengths[i - 1]);
+    expect(lengths[4]).toBeGreaterThan(110);
+    expect(lengths[4]).toBeLessThan(260);
+    // (Somebody who's come up without any of it doesn't get past them.)
+    const bare = goUp(100, 1, { ...climber(1), level: 60 });
+    expect([bare.took.length, bare.result]).toEqual([0, 'defeat']);
+  }, 120000);
 
   it('can be gone up by a strong mage, who’s kept inside the ring the whole way', () => {
     const h = hero(60);

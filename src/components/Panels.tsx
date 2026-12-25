@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { boardTab, type BoardTab, oldHunts, openContracts, storyContracts } from '../engine/board';
-import { type BoonId, BOONS, payFor, REST, STAIR, startFrom, TOP_GOLD } from '../engine/climb';
+import { type BoonId, BOONS, payFor, REST, STAIR, startFrom, SUMMIT, TOP_GOLD } from '../engine/climb';
+import { isForged, perksOf, powerOf } from '../engine/stairgifts';
 import { trackedGoal } from '../engine/goal';
 import { battleStats, contractLock, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
@@ -29,7 +30,7 @@ import type { ClimbView } from '../world/climb';
 import { SPEAKER } from '../world/exam';
 import { type Filter, Filters, passes, TurnMark } from './Filters';
 import { outfitDetail } from './Inventory';
-import { GiftStrip, gotHere, Ladder, nextGiftLine, StepGift, WonGifts } from './Stair';
+import { GiftStrip, gotHere, Ladder, LadderPages, nextGiftLine, pageFor, StepGift, Summit, WonGifts } from './Stair';
 import { LessonTalk, MainQuest, QuestNews, QuestTalk, SideQuests } from './Quests';
 
 export function Btn({ label, onPress, kind = 'plain', disabled }: { label: string; onPress?: () => void; kind?: 'plain' | 'primary' | 'on'; disabled?: boolean }) {
@@ -162,12 +163,12 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
           const equipped = hero.loadout.staff === s.id;
           const detail =
             s.kind === 'grimoire'
-              ? `Power ${s.power} · homing pages every ${s.rate}s · a page storm every 4th · ${s.element}`
+              ? `Power ${powerOf(hero, s.id)} · homing pages every ${s.rate}s · a page storm every 4th · ${s.element}`
               : s.kind === 'sword'
-                ? `Power ${s.power} · a swing every ${s.rate}s · turns missiles back · ${s.id === 'ninecrown' ? 'never runs out' : 'drinks mana while lit'}`
-                : `Power ${s.power} · a bolt every ${s.rate}s · ${s.element}`;
+                ? `Power ${powerOf(hero, s.id)} · a swing every ${s.rate}s · turns missiles back · ${s.id === 'ninecrown' ? 'never runs out' : 'drinks mana while lit'}`
+                : `Power ${powerOf(hero, s.id)} · a bolt every ${s.rate}s · ${s.element}`;
           return (
-            <Row key={s.id} icon={WEAPON_ICON[s.kind]} name={s.name} detail={detail} description={s.description} active={equipped}>
+            <Row key={s.id} icon={WEAPON_ICON[s.kind]} name={isForged(hero, s.id) ? `${s.name}  ♛` : s.name} detail={detail} description={s.description} active={equipped}>
               {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Equip" onPress={() => dispatch({ type: 'equipStaff', id: s.id })} /> : <BuyButton hero={hero} price={s.price} rank={s.rank} onBuy={() => dispatch({ type: 'buyStaff', id: s.id })} />}
             </Row>
           );
@@ -292,9 +293,10 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
 
 /** Everything there is to be won on the King's Stair. */
 function LadderWindow({ hero, onClose }: { hero: Hero; onClose: () => void }) {
+  const [page, setPage] = useState(pageFor(hero));
   return (
-    <Window title="The King’s Stair" icon="kingsmark" subtitle="Win a step and what’s on it is yours to keep, even if you fall on the next one." onClose={onClose}>
-      <Ladder hero={hero} />
+    <Window title="The King’s Stair" icon="kingsmark" subtitle="Win a step and what’s on it is yours to keep, even if you fall on the next one." tabs={<LadderPages hero={hero} page={page} onPick={setPage} />} page={`${page}`} onClose={onClose}>
+      <Ladder hero={hero} page={page} />
     </Window>
   );
 }
@@ -309,6 +311,7 @@ function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef;
   const night = NIGHT_IDS.includes(c.id);
   const stair = c.id === STAIR;
   const top = hero.stair ?? 0;
+  const from = perksOf(hero).key ? top + 1 : startFrom(top);
   const who = c.enemy ? `${NATIONS[c.employer].name} vs ${NATIONS[c.enemy].name}` : `For the ${NATIONS[c.employer].name}`;
   return (
     <Row
@@ -320,7 +323,7 @@ function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef;
     >
       {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}
       {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label={stair ? (top >= REST ? 'From step 1' : 'Go up') : wins && c.hunt ? 'Go again' : 'Accept'} kind="primary" onPress={() => onAccept(c)} />}
-      {stair && !lock && top >= REST && <Btn label={`From step ${startFrom(top)}`} kind="primary" onPress={() => onAccept(c, false, startFrom(top))} />}
+      {stair && !lock && top >= REST && <Btn label={`From step ${from}`} kind="primary" onPress={() => onAccept(c, false, from)} />}
     </Row>
   );
 }
@@ -904,9 +907,10 @@ export function KingPanel({ path, onChoose }: { path: Path; onChoose: (e: Ending
 }
 
 /** On the King's Stair, between one step and the next: something to take on with you, or home. */
-export function StairPanel({ hero, climb, onPick }: { hero: Hero; climb: ClimbView; onPick: (what: BoonId | 'leave') => void }) {
+export function StairPanel({ hero, climb, onPick }: { hero: Hero; climb: ClimbView; onPick: (what: BoonId | 'leave' | 'again') => void }) {
   const [ladder, setLadder] = useState(false);
-  const { at, won, offer, have, owed, next } = climb;
+  const [seen, setSeen] = useState(false);
+  const { at, won, offer, have, owed, next, dealt, swaps } = climb;
   const kept = (Object.keys(BOONS) as BoonId[]).map((id) => [id, have.filter((h) => h === id).length] as const).filter(([, n]) => n);
   const pay = payFor(at - won + 1, at);
   const got = gotHere(hero, at, won === 1);
@@ -916,13 +920,22 @@ export function StairPanel({ hero, climb, onPick }: { hero: Hero; climb: ClimbVi
     if (any) playSfx('victory');
   }, [any]);
   if (ladder) return <LadderWindow hero={hero} onClose={() => setLadder(false)} />;
+  // (The top of it, the first time: that's all there is to look at, till you've had enough of looking.)
+  if (at === SUMMIT && !owed && got.includes(at) && !seen)
+    return (
+      <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12, backgroundColor: 'rgba(8,3,6,0.35)' }]} {...{ dataSet: { panel: '1' } }}>
+        <Summit hero={hero}>
+          <Btn label="Carry on" kind="primary" onPress={() => setSeen(true)} />
+        </Summit>
+      </View>
+    );
   return (
     <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
       <View style={[styles.slip, { width: '100%', maxWidth: 640, maxHeight: '100%' }]}>
         <ScrollView style={{ flexGrow: 0, width: '100%' }} contentContainerStyle={{ alignItems: 'center', gap: 8 }}>
           <Text style={styles.title}>{owed ? `Before you start: ${owed} to pick` : `Step ${at} won`}</Text>
           <Text style={[styles.muted, { textAlign: 'center' }]}>
-            {owed ? `You’re starting from step ${at}. ` : `So far: ${num(pay.gold)} gold · ${num(pay.renown)} renown · ${num(pay.xp)} XP. You keep it even if you fall. `}Next up: {next}
+            {owed ? `You’re starting from step ${at}${dealt ? `, with ${dealt} ${dealt === 1 ? 'thing' : 'things'} already for the steps below it` : ''}. ` : `So far: ${num(pay.gold)} gold · ${num(pay.renown)} renown · ${num(pay.xp)} XP. You keep it even if you fall. `}Next up: {next}
           </Text>
           <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
             {offer.map((id) => (
@@ -932,11 +945,16 @@ export function StairPanel({ hero, climb, onPick }: { hero: Hero; climb: ClimbVi
               </Pressable>
             ))}
           </View>
+          {(swaps > 0 || !owed) && (
+            <View style={{ flexDirection: 'row', gap: spacing.md }}>
+              {swaps > 0 && <Btn label={`Swap these for others (${swaps} left)`} onPress={() => onPick('again')} />}
+              {!owed && <Btn label="Go home with what you’ve won" onPress={() => onPick('leave')} />}
+            </View>
+          )}
           <StepGift hero={hero} at={at} got={got}>
             <Btn label="See all" onPress={() => setLadder(true)} />
           </StepGift>
-          {kept.length > 0 && <Text style={[styles.muted, { textAlign: 'center' }]}>You’ve got: {kept.map(([id, n]) => `${BOONS[id].name}${n > 1 ? ` ×${n}` : ''}`).join(' · ')}</Text>}
-          {!owed && <Btn label="Go home with what you’ve won" onPress={() => onPick('leave')} />}
+          {kept.length > 0 && <Text style={[styles.muted, { textAlign: 'center', fontSize: 11 }]}>You’ve got: {kept.map(([id, n]) => `${BOONS[id].name}${n > 1 ? ` ×${n}` : ''}`).join(' · ')}</Text>}
         </ScrollView>
       </View>
     </View>

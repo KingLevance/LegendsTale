@@ -2,7 +2,7 @@
    tested. In Magacia (the hub) there is no battle, only walking and talking; on a contract, `battle` holds the fight.
    Each step returns events for the runtime to act on (a station talked to, a contract finished). */
 import { rolledFar, ROLL_FAR, ROLL_TIME } from './roll';
-import { STAIR, stepAt } from '../engine/climb';
+import { STAIR, stepAt, SUMMIT } from '../engine/climb';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, NATIONS, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { BattleStats } from '../engine/game';
 import { isKing, KING } from '../engine/after';
@@ -401,6 +401,8 @@ export interface Unit {
   torch?: boolean;
   /** Somebody in particular, who isn't dressed as the rest are. */
   look?: 'rime' | 'friend' | 'faded' | 'kid' | 'husk' | 'blank' | 'venn' | 'you';
+  /** ...at the top of the King's Stair, the way he saw you. */
+  dread?: boolean;
   /** A figure that isn't what its kind usually has (on the King's Stair, where there's somebody new on every step). */
   figure?: Pick<HuntDef, 'model' | 'as'>;
   /** Only a statue, so far (see tombs.ts); and made of stone, up and about or not. */
@@ -1130,14 +1132,14 @@ function arriveStep(sim: Sim, b: Battle, n: number, x: number, z: number, own: B
     const u = spawnUnit(sim, 1, 'boss', x, z, 1);
     Object.assign(u, { def: { ...u.def, name: o.name, scale: o.scale }, summoned: true, yaw: Math.atan2(sim.player.x - u.x, sim.player.z - u.z), stun: 1.6, damage: hard.blow * share });
     u.hp = u.maxHp = Math.round(hard.hp * share);
-    if (you) u.look = 'you';
+    if (you) Object.assign(u, { look: 'you', dread: n === SUMMIT });
     else u.figure = { model: o.model, as: o.as };
     startAct(sim, 'hunt.arrive', def.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
     return u;
   };
   const u = (b.hunt.who = up(def, x, z, 1, def.you));
   setLock(sim, u.uid);
-  if (def.with) up(def.with, x + 6, z + 2, 0.45);
+  def.with?.forEach((w, i) => up(w, x + (i ? -6 : 6), z + 2, def.with!.length > 1 ? 0.32 : 0.45));
   say(b.hunt, def.hello);
 }
 /** What going up it asks of the world (see climb.ts). */
@@ -1263,7 +1265,8 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     battle.feed = []; // (what you're to do is at the top of the screen: see huntLabel)
   }
   if (contractId === STAIR) {
-    battle.climb = makeClimb(from);
+    battle.climb = makeClimb(from, stats.climber);
+    sim.player.lives += stats.climber?.life ?? 0;
     battle.feed = [];
     sim.units = [];
     arena.ring = STAIR_R;
@@ -2453,6 +2456,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   if (guarded(sim, amount, stats, from)) return;
   if (begrudged(sim, amount, stats, from)) return;
   amount = latticed(sim, amount, stats, from, by);
+  amount *= 1 - (stats.guard ?? 0);
   if (amount <= 0) return;
   // (And some bite whoever's close enough to hit you.)
   if (by && stats.thorns && !by.rook && Math.hypot(by.x - p.x, by.z - p.z) < 4.5) damageUnit(sim, by, amount * stats.thorns, true, 'earth');

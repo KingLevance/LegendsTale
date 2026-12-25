@@ -266,12 +266,21 @@ that it no longer fits, update the script; don't just delete it.
   `HATS` in content.ts) is the rigid hat mesh off another figure's head, or one of two made in characters.ts (crown,
   straw hat), set on the same `head` bone. Only outfits marked `hats` in `OUTFITS` take one (the others' headgear is
   their head). A model the hero needs that isn't loaded yet is fetched before the hero is rebuilt (`heroModels`).
-- What there is to win on the King's Stair is the `LADDER` in `src/engine/stairgifts.ts`: by step, a form, or a weapon or
-  spell (the first on its list they haven't got; if they've got them all, or the form, it's gold, and every preview says
-  so). It's given the moment the step is won (`stepWon`, sent by the runtime) and written in `hero.gifts`, and nothing is
-  worked out from where a climb started. A save from before gets what it's owed at the board (`claimStair`), or with the
-  next step won. A form won there is `from: 'stair'`; what hangs about it is in `src/world/aura.ts` (one mesh and the
+- What there is to win on the King's Stair is the `LADDER` in `src/engine/stairgifts.ts`, one thing for each of a hundred
+  steps: a form, a weapon or spell (the first on its list they haven't got; if they've got them all, or the form, it's gold,
+  and every preview says so), a weapon to be kingforged, a small gain, help for the climb, a trail, a title or a purse; past
+  that a purse or a mark every fifth. It's given the moment the step is won (`stepWon`, sent by the runtime) and written in
+  `hero.gifts`, and nothing is worked out from where a climb started. A save from before gets what it's owed at the board
+  (`claimStair`), or with the next step won. Gains, perks, trails and titles aren't saved: they're read off `hero.gifts`
+  and the ladder (`gainsOf`, `perksOf`, ...), so moving a row moves what old saves have. Gains stop at `GAINS[..].most`.
+- A kingforged weapon is not another entry in `STAFFS`: it's an id in `hero.forged` (or 'all'), a power from `FORGED` read
+  by `powerOf`, and gold laid over the weapon's own paint by `gild` (`src/world/finery.ts`; it clones the materials). Show
+  a weapon's power with `powerOf(hero, id)`, never `STAFFS[id].power`. Trails are in finery.ts too, out of the shared sparks.
+- A form won there is `from: 'stair'`; what hangs about it is in `src/world/aura.ts` (one mesh, two for the last, and the
   shared sparks, hidden in special moves), and `HERO_BUILD` (characters.ts) is a golem's build for when it's the hero.
+- Who's on the Stair past the tenth step is `STEPS` told again by `ROUNDS` (`src/engine/climb.ts`); how hard, `hardAt`
+  (`src/world/climb.ts`). To retune it, send the bot up with `goUp(from, steps, climber(from), seed)` (botPlay.ts:
+  `climber` has everything there was to win on the way): it says how long each step took and what it cost.
 - On a front your side is outnumbered on purpose: `UNDERDOG` (sim.ts) is its share of the enemy's field strength, made
   up for by `VETERANS` (each ally tougher) and `HERO_KILL` (what a foe you fell costs their reserves). The three are
   set together against `bot.test.ts`; the reserves are even. Raids were already outnumbered and are unchanged.

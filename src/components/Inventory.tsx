@@ -5,12 +5,13 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Press as Pressable, Scroll as ScrollView, useTurn } from '../ui/Press';
 import { type Filter, Filters, passes, TurnMark } from './Filters';
+import { WeaponIcon } from './Stair';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DYES, ELEMENT_COLOR, FREE_GEAR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
 import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, topLevel } from '../engine/game';
 import { canLayer } from '../engine/forms';
 import { questFor, STORIED } from '../engine/quests';
-import { stepOf } from '../engine/stairgifts';
+import { forgedAt, isForged, stepOf, titled, TITLES, titlesOf, TRAILS, trailsOf } from '../engine/stairgifts';
 import { MAGIC } from '../engine/schools';
 import type { Action, Appearance, GameState, OutfitDef, OutfitId, SpellId, StaffDef, StaffId, WeaponKind } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
@@ -99,6 +100,7 @@ const STATS: { label: string; of: (s: BattleStats) => number; show: (n: number) 
   { label: 'Speed', of: (s) => s.speed, show: (n) => n.toFixed(1) },
   { label: 'Dashes', of: (s) => s.dashes, show: (n) => `${n}` },
   { label: 'Dash back in', of: (s) => s.dashBack, show: (n) => `${n.toFixed(1)}s` },
+  { label: 'Harm taken', of: (s) => -(s.guard ?? 0) * 100, show: (n) => `${Math.round(n)}%`, some: true },
   { label: 'Life drain', of: (s) => (s.leech ?? 0) * 100, show: (n) => `${Math.round(n)}%`, some: true },
   { label: 'Thorns', of: (s) => (s.thorns ?? 0) * 100, show: (n) => `${Math.round(n)}%`, some: true },
 ];
@@ -125,11 +127,11 @@ function Stats({ now, then }: { now: BattleStats; then: BattleStats }) {
 
 const RIM: Record<OutfitDef['from'], string> = { shop: '#7d77b8', found: '#5cc8ff', quest: '#ffc94a', won: '#ff8a5c', stair: '#c79bff' };
 
-function Tile({ icon, name, rim, dot, on, picked, owned, onPress }: { icon: string; name: string; rim: string; dot?: string; on: boolean; picked: boolean; owned: boolean; onPress: () => void }) {
+function Tile({ icon, name, rim, dot, on, picked, owned, crown, onPress }: { crown?: boolean; icon: string; name: string; rim: string; dot?: string; on: boolean; picked: boolean; owned: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={[styles.tile, { borderColor: rim }, picked && styles.tileOn]} accessibilityRole="button" accessibilityLabel={`${name}${on ? ', equipped' : owned ? '' : ', not yours yet'}`} accessibilityState={{ selected: picked }}>
       <View style={!owned && { opacity: 0.38 }}>
-        <Icon name={icon} size={50} />
+        <WeaponIcon icon={icon} size={50} forged={crown} />
       </View>
       {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
       {on ? <Text style={styles.worn}>✓</Text> : !owned ? <View style={styles.lock}><Icon name="lock" size={18} /></View> : null}
@@ -166,6 +168,8 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
   const seen = outfitSeen(hero);
   const now = useMemo(() => battleStats(hero), [hero]);
   const power = now.power;
+  const trails = trailsOf(hero);
+  const titles = titlesOf(hero);
   const element = STAFFS[loadout.staff].element;
   const style = (a: Partial<Appearance>) => dispatch({ type: 'setAppearance', appearance: a });
   const carry = (id: SpellId) => dispatch({ type: 'toggleSpell', id });
@@ -200,7 +204,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title} numberOfLines={1}>
-            {hero.name}
+            {titled(hero)}
           </Text>
           <Text style={styles.muted}>
             {RANKS[rankOf(hero.renown)].name} · level {hero.level}{topLevel(hero) ? ' (max)' : ''} · <Text style={{ color: colors.gold }}>{hero.gold} gold</Text>
@@ -231,7 +235,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
         <View style={styles.gear}>
           <ScrollView key={tab + only} style={{ flex: 1.12 }} contentContainerStyle={styles.tiles}>
             {tab === 'weapon'
-              ? order(Object.values(STAFFS), hero.staffs).filter((w) => passes(only, hero.staffs.includes(w.id), w.element)).map((w) => <Tile key={w.id} icon={WEAPON_ICON[w.kind]} name={w.name} rim={RIM[w.from ?? 'shop']} dot={ELEMENT_COLOR[w.element]} on={loadout.staff === w.id} picked={staff.id === w.id} owned={hero.staffs.includes(w.id)} onPress={() => onTrial(w.id === loadout.staff ? null : { staff: w.id })} />)
+              ? order(Object.values(STAFFS), hero.staffs).filter((w) => passes(only, hero.staffs.includes(w.id), w.element)).map((w) => <Tile key={w.id} icon={WEAPON_ICON[w.kind]} name={w.name} rim={RIM[w.from ?? 'shop']} dot={ELEMENT_COLOR[w.element]} on={loadout.staff === w.id} picked={staff.id === w.id} owned={hero.staffs.includes(w.id)} crown={isForged(hero, w.id)} onPress={() => onTrial(w.id === loadout.staff ? null : { staff: w.id })} />)
               : order(Object.values(OUTFITS), hero.outfits).filter((o) => passes(only, hero.outfits.includes(o.id))).map((o) => <Tile key={o.id} icon={OUTFIT_ICON(o.id)} name={o.name} rim={RIM[o.from]} on={loadout.outfit === o.id} picked={outfit.id === o.id} owned={hero.outfits.includes(o.id)} onPress={() => onTrial(o.id === loadout.outfit ? null : { outfit: o.id })} />)}
           </ScrollView>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
@@ -252,6 +256,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
               </Pressable>
             )}
             {tab === 'weapon' && hero.storied?.includes(staff.id) && <Text style={[styles.detail, { color: '#ffc94a', fontWeight: '900' }]}>✦ Storied: +{Math.round(STORIED * 100)}% power</Text>}
+            {tab === 'weapon' && (isForged(hero, staff.id) ? <Text style={[styles.detail, { color: '#ffc94a', fontWeight: '900' }]}>♛ Kingforged: made over in gold, as strong as the best</Text> : hero.stair ? <Text style={styles.detail}>It can be kingforged: King’s Stair, step {forgedAt(staff.id)}</Text> : null)}
             <Stats now={now} then={then} />
             {RANKS.slice(0, rankOf(hero.renown) + 1).map((r) => r.perk && <Text key={r.name} style={styles.muted}><Text style={{ color: colors.gold, fontWeight: '800' }}>{r.name}:</Text> {r.perk}</Text>)}
             <Text style={styles.muted}>{def.description}</Text>
@@ -338,6 +343,28 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
             <Text style={styles.section}>Show</Text>
             <Toggle label="Cape" on={look.cape} onChange={(cape) => style({ cape })} />
             <Toggle label="Weapon" on={look.weapon} onChange={(weapon) => style({ weapon })} />
+            {trails.length > 0 && (
+              <>
+                <Text style={styles.section}>Trail</Text>
+                <View style={styles.hats}>
+                  <Pick label="None" on={!look.trail} onPress={() => style({ trail: null })} />
+                  {trails.map((t) => (
+                    <Pick key={t} label={TRAILS[t].name} on={look.trail === t} onPress={() => style({ trail: t })} />
+                  ))}
+                </View>
+              </>
+            )}
+            {titles.length > 0 && (
+              <>
+                <Text style={styles.section}>What people call you</Text>
+                <View style={styles.hats}>
+                  <Pick label={`Just ${hero.name}`} on={!look.title} onPress={() => style({ title: null })} />
+                  {titles.map((t) => (
+                    <Pick key={t} label={TITLES[t].after} on={look.title === t} onPress={() => style({ title: t })} />
+                  ))}
+                </View>
+              </>
+            )}
             <Text style={styles.section}>Clothes colour</Text>
             {seen.dyes !== 'all' && <Text style={styles.muted}>{seen.dyes === 'cape' ? 'Only this one’s cape takes a dye.' : 'This one won’t take a dye.'}</Text>}
             <Dyes value={look.robeColor} own={seen.color ?? '#8d86c9'} ownLabel="Its own" onPick={(robeColor) => style({ robeColor })} />

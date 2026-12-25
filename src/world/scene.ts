@@ -11,7 +11,7 @@ import { kneeling } from './stance';
 import { ROLL_TIME, rolledOver, rolling } from './roll';
 import type { Tome } from './tome';
 import { ELEMENT_COLOR, ELEMENT_CORE, HAIR_COLORS, HAIRED, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
-import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, UnitKind, WeaponKind } from '../engine/types';
+import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, TrailId, UnitKind, WeaponKind } from '../engine/types';
 import { BED, CHAIR_Z, doorOf, HALL_R, NEIGHBOR, SEA_LEVEL, SEATS, whoAt } from './arena';
 import { crest } from './crest';
 import { Chamber } from './chamber';
@@ -35,10 +35,11 @@ import type { ModelName } from './models';
 import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, paletteOf, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
 import { CAMERA_DISTANCE } from './input';
-import { Aura, AURA_SIZE, hasAura, starlit, STARS_TIME } from './aura';
+import { Aura, AURA_SIZE, dreaded, hasAura, starlit, STARS_TIME } from './aura';
+import { gild, GOLD_TIME, leaveTrail } from './finery';
 import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel, twistOf } from './characters';
 import { stepAt } from '../engine/climb';
-import { RISE } from './climb';
+import { CROWNING, RISE } from './climb';
 import { Crowd, POSE, sideOf, stockOf } from './crowd';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
@@ -58,7 +59,7 @@ import { LatticeView } from './latticeview';
 const MORPH = [0.42, 1.15] as const;
 
 /** Which figure each outfit puts on the hero. */
-const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling', coldwarden: 'frostGolem', karrow: 'boneGolem', oldking: 'mage', starself: 'mage' };
+const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling', coldwarden: 'frostGolem', karrow: 'boneGolem', oldking: 'mage', starself: 'mage', kingsfear: 'mage' };
 /** Whose head each hat comes off (or which is made in characters.ts); none for the outfit's own. */
 const HAT_FROM: Record<HatId, ModelName | 'crown' | 'straw' | undefined> = { own: undefined, wizard: 'mage', helm: 'knight', furs: 'barbarian', hood: 'skeletonRogue', ragged: 'skeletonMage', horned: 'skeletonWarrior', crown: 'crown', straw: 'straw' };
 /** The hat an appearance puts on, if not its outfit's own (only on an outfit whose head is bare under its hat). */
@@ -90,6 +91,8 @@ export interface Look {
   appearance?: Appearance;
   /** How hard the weapon rings with the spells carried: 0 to 3 (resonanceOf in game.ts). */
   resonance?: number;
+  /** It's been kingforged (see stairgifts.ts). */
+  forged?: boolean;
 }
 
 const SHOT_COLOR: Record<string, string> = { ...ELEMENT_COLOR, arrow: '#f4ead2', spit: '#9be35a' };
@@ -762,6 +765,10 @@ export class WorldScene {
   private book: Book | null = null;
   /** What hangs about a form from the King's Stair. */
   private aura: Aura | null = null;
+  /** ...and about whoever's at the top of the King's Stair, till it's yours. */
+  private dread: { aura: Aura; uid: number; x: number; y: number; z: number; t: number } | null = null;
+  private forged = false;
+  private leaving: TrailId | null = null;
   private bookGlow = new THREE.Color();
   private bookPos = new THREE.Vector3();
   private bookVel = new THREE.Vector3();
@@ -1162,13 +1169,15 @@ export class WorldScene {
     const shown = app?.weapon !== false;
     this.weapon = gear.kind;
     this.staffId = gear.id;
+    this.forged = !!look.forged && shown;
+    this.leaving = app?.trail ?? null;
     this.weaponShown = shown;
     if (gear.color) this.bladeColor.set(gear.color);
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
     // (Those from the King's Stair are bigger than most, and have more about them: see aura.ts.)
     const own = app?.outfit;
     const king = own === 'oldking';
-    this.heroDress = { size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
+    this.heroDress = { size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : own === 'kingsfear' ? dreaded : undefined, gild: look.forged ? gild : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
     this.hero = this.makeBody('mage', this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     if (this.aura?.form === own) this.aura?.moved();
     else {
@@ -1185,6 +1194,7 @@ export class WorldScene {
     if (shown && gear.kind === 'grimoire') {
       this.bookGlow.set(ELEMENT_COLOR[gear.element]);
       this.book = makeBook(gear.color ?? '#7a4e2c', gear.trim ?? '#d6a35c', ELEMENT_COLOR[gear.element]);
+      if (look.forged) gild(this.book.group);
       this.bookPlaced = false;
       this.bookCast = null;
       this.bookUse = 0;
@@ -1759,12 +1769,43 @@ export class WorldScene {
     if (!c || c.stage !== 'choose' || this.readied === c.at) return;
     this.readied = c.at;
     const def = stepAt(c.owed ? c.at : c.at + 1);
-    for (const f of [...(def.you ? [] : [def]), ...(def.with ? [def.with] : [])]) {
+    for (const f of [...(def.you ? [] : [def]), ...(def.with ?? [])]) {
       const key = `${f.model}:${f.as}:${f.scale}`;
       if (!this.spare.get(key)?.length) this.spare.set(key, [this.buildView('boss', 1, f.scale, 7, false, undefined, false, f)]);
     }
   }
   private readied = -1;
+  /** The top of the King's Stair: the crowns go round behind whoever's there; and once they're beaten, they come over to
+      you. */
+  private lookOut(sim: Sim, dt: number, hero: THREE.Object3D, yaw: number) {
+    const u = sim.units.find((o) => o.dread);
+    if (!u && !this.dread) return;
+    if (u && this.dread?.uid !== u.uid) {
+      this.endDread();
+      this.dread = { aura: new Aura('kingsfear'), uid: u.uid, x: u.x, y: u.y, z: u.z, t: 0 };
+      this.scene.add(this.dread.aura.mesh!);
+    }
+    const d = this.dread!;
+    const v = u && this.units.get(u.uid);
+    const base = { dt, clock: this.clock, onGround: true, dashing: false, cut: !!sim.cut };
+    if (u && u.state !== 'dead') {
+      Object.assign(d, { x: u.x, y: u.y, z: u.z });
+      if (v) d.aura.update({ ...base, root: v.body.root, yaw: v.body.root.rotation.y, speed: Math.hypot(u.vx, u.vz), shown: v.body.root.visible }, this.particles);
+      return;
+    }
+    // (They hang where he fell till he's finished talking.)
+    const c = sim.battle?.climb;
+    if (!sim.cut && c?.stage !== 'fight') d.t += dt;
+    const k = Math.min(1, d.t / CROWNING);
+    d.aura.update({ ...base, root: hero, yaw, speed: 0, shown: true, from: { x: d.x, y: d.y, z: d.z, k } }, this.particles);
+    if (d.t > CROWNING + 1.6 && !sim.units.some((o) => o.dread)) this.endDread();
+  }
+  private endDread() {
+    if (!this.dread) return;
+    this.scene.remove(this.dread.aura.mesh!);
+    this.dread.aura.dispose();
+    this.dread = null;
+  }
   private dusk = new THREE.Color();
   /** What you're wearing, as your figure's made from it. */
   private heroDress!: Parameters<typeof makeCharacter>[1];
@@ -1795,7 +1836,7 @@ export class WorldScene {
       return v;
     }
     this.built++;
-    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.look === 'you' ? (this.heroDress as RookLook) : u.look ? lookOf(u) : u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden, u.figure);
+    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.look === 'you' ? ((u.dread ? { ...this.heroDress, outfit: 'mage', starlit: dreaded, size: undefined, headwear: undefined, hat: true, cape: true, dye: undefined, hatDye: undefined, capeDye: undefined } : this.heroDress) as RookLook) : u.look ? lookOf(u) : u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden, u.figure);
     this.scene.add(v.body.root);
     this.units.set(u.uid, v);
     return v;
@@ -1812,7 +1853,7 @@ export class WorldScene {
   private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: RookLook, warden = false, figure: Unit['figure'] = kind === 'boss' ? this.contract?.hunt : undefined): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = rook ? this.makeBody('mage', 'child' in rook || rook === this.heroDress ? { ...rook, scale } : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : (figure?.model ?? this.modelOf(kind, side)) }, () =>
+    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : monster ? undefined : team, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : (figure?.model ?? this.modelOf(kind, side)) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
@@ -2963,8 +3004,16 @@ export class WorldScene {
       if (h.rig.orb) h.rig.orb.scale.setScalar(p.casting > 0 ? 1.7 : 1 + Math.sin(this.clock * 4) * 0.1);
     }
     if (this.book) this.drawBook(sim, shrink, dt);
-    STARS_TIME.value = this.clock % 1000;
+    STARS_TIME.value = GOLD_TIME.value = this.clock % 1000;
     this.aura?.update({ dt, clock: this.clock, root: h.root, yaw: hs.yaw, speed: Math.hypot(p.vx, p.vz), onGround: p.onGround, dashing: !!p.dash, shown: h.root.visible && !down && !lying && !tr && !cut?.bare && this.morph < 0, cut: !!cut }, this.particles);
+    const about = dt > 0 && h.root.visible && !down && !lying && !cut && this.morph < 0;
+    if (this.leaving && about && !tr) leaveTrail(this.leaving, this.particles, { dt, clock: this.clock, x: h.root.position.x, y: h.root.position.y, z: h.root.position.z, speed: Math.hypot(p.vx, p.vz), vx: p.vx, vz: p.vz, dashing: !!p.dash });
+    // (Gold dust off a kingforged weapon, now and then.)
+    if (this.forged && about && this.resAt.length && Math.random() < dt * 20) {
+      const q = this.resAt[Math.floor(Math.random() * this.resAt.length)].getWorldPosition(this.tmp);
+      this.particles.emit({ x: q.x, y: q.y, z: q.z, vy: -0.25, spread: 0.18, life: 0.9, size: 0.2, grow: 0.3, color: '#fff6cf', fadeTo: '#ffb52e', alpha: 1, drag: 1 });
+    }
+    this.lookOut(sim, dt, h.root, hs.yaw);
     hs.casts = p.casts;
     hs.charge = p.charge;
     hs.deflects = p.deflects;
@@ -3900,6 +3949,7 @@ export class WorldScene {
         });
     this.particles.dispose();
     this.aura?.dispose();
+    this.endDread();
     this.post?.dispose();
     this.crowd.dispose();
     this.stage.dispose();

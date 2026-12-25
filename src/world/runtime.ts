@@ -537,7 +537,7 @@ export class WorldRuntime {
   }
 
   /** The King's Stair: that one; or enough, and home with what you've won. */
-  pick(what: BoonId | 'leave') {
+  pick(what: BoonId | 'leave' | 'again') {
     const c = this.sim.battle?.climb;
     if (c?.stage === 'choose') c.picked ??= what;
   }

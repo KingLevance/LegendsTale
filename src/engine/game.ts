@@ -6,11 +6,11 @@ import { BELL, EMBERS, FOUND, NIGHT_IDS, RECORDS } from './records';
 import { CAUSE, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
 import { payFor, STAIR, STEPS, TOP_GOLD } from './climb';
-import { giftAt, giftGold, giftWords, MARK_POWER, marksOf, owedGifts, purseOf } from './stairgifts';
+import { forgedBy, gainsOf, giftAt, giftGold, giftWords, MARK_POWER, marksOf, owedGifts, type Perks, perksOf, powerOf, purseOf, TOP } from './stairgifts';
 import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OPEN_CONTRACTS, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
-import type { Loadout, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, GameState, Hero, Payout, School } from './types';
+import type { Loadout, TitleId, TrailId, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, GameState, Hero, Payout, School } from './types';
 
 const LOG_LIMIT = 30;
 
@@ -76,6 +76,9 @@ export interface BattleStats {
   /** The share of the harm you do that comes back as health, and of a close blow that goes back to who struck it. */
   leech?: number;
   thorns?: number;
+  /** The share of any harm that never gets to them; and what they've won to help them on the King's Stair. */
+  guard?: number;
+  climber?: Perks;
   /** How hard the weapon rings with the spells carried (see resonanceOf): 0 to 3. Its share is already in `power`. */
   resonance: number;
 }
@@ -104,7 +107,7 @@ export function resonanceOf(hero: Pick<Hero, 'loadout'>): number {
     there'd be no steering them). */
 export const RANK_SPEED = 0.05;
 
-export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'renown' | 'storied' | 'story' | 'gifts'>>): BattleStats {
+export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'renown' | 'storied' | 'story' | 'gifts' | 'forged'>>): BattleStats {
   const staff = STAFFS[hero.loadout.staff];
   const worn = OUTFITS[hero.loadout.outfit];
   const n = hero.level - 1;
@@ -115,21 +118,25 @@ export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick
   const whole = hero.story?.ending ? WHOLE : { power: 0, mana: 0 };
   // (The King's marks: only on what came from his Stair.)
   const marks = worn.from === 'stair' || staff.from === 'stair' ? MARK_POWER * marksOf(hero) : 0;
+  // (And whatever they've won there to keep: see GAINS.)
+  const more = gainsOf(hero);
   return {
-    maxHp: 100 + 14 * n + worn.hp,
-    maxMana: 100 + 6 * n + worn.mana + whole.mana,
-    manaRegen: 6 + 0.4 * n + worn.regen,
-    power: Math.round(staff.power * (1 + 0.07 * n) * RESONANCE_POWER[resonance] * (1 + worn.power) * (1 + marks) * (1 + whole.power) * (1 + perk('power')) * (hero.storied?.includes(staff.id) ? 1 + STORIED : 1) * 10) / 10,
+    maxHp: Math.round((100 + 14 * n + worn.hp) * (1 + more.heart)),
+    maxMana: Math.round((100 + 6 * n + worn.mana + whole.mana) * (1 + more.mana)),
+    manaRegen: (6 + 0.4 * n + worn.regen) * (1 + more.spring),
+    power: Math.round(powerOf(hero, staff.id) * (1 + 0.07 * n) * RESONANCE_POWER[resonance] * (1 + worn.power) * (1 + marks) * (1 + more.might) * (1 + whole.power) * (1 + perk('power')) * (hero.storied?.includes(staff.id) ? 1 + STORIED : 1) * 10) / 10,
     ward: worn.ward,
-    rate: staff.rate / (1 + worn.haste),
+    rate: staff.rate / ((1 + worn.haste) * (1 + more.quick)),
     speed: 7 * (1 + RANK_SPEED * Math.min(5, rank)) * (1 + worn.speed),
     dashes: DASHES[rank],
-    dashBack: DASH_BACK * (1 - DASH_EASE * rank),
+    dashBack: DASH_BACK * (1 - DASH_EASE * rank) * (1 - more.feet),
     thrift: perk('thrift'),
-    ease: perk('ease'),
-    surge: perk('surge'),
+    ease: perk('ease') + more.ease * (1 - perk('ease')),
+    surge: perk('surge') + more.fury,
     leech: worn.leech,
     thorns: worn.thorns,
+    ...(more.guard && { guard: more.guard }),
+    ...(hero.gifts && { climber: perksOf(hero) }),
     resonance,
   };
 }
@@ -203,12 +210,17 @@ function claim(hero: Hero, to: number): Hero {
     if (!g.instead && g.kind === 'form') next = { ...next, outfits: [...next.outfits, g.id as OutfitDef['id']] };
     if (!g.instead && g.kind === 'staff') next = { ...next, staffs: [...next.staffs, g.id as StaffDef['id']] };
     if (!g.instead && g.kind === 'scroll') next = learn(next, g.id as SpellId);
+    if (g.kind === 'forge') next = { ...next, staffs: [...next.staffs, ...(g.fresh ?? [])], forged: [...(next.forged ?? []), ...(g.id === 'all' ? ['all' as const] : forgedBy(g))] };
+    // (The first of a sort goes straight on, so there's something to see: after that it's up to them.)
+    if (g.kind === 'trail' && next.appearance?.trail === undefined) next = { ...next, appearance: { ...appearanceOf(next), trail: g.id as TrailId } };
+    if (g.kind === 'title' && next.appearance?.title === undefined) next = { ...next, appearance: { ...appearanceOf(next), title: g.id as TitleId } };
+    if (step === TOP) next = { ...next, appearance: { ...appearanceOf(next), title: 'scared' } };
     hero = { ...next, gifts: { ...hero.gifts, [step]: g.instead ? 'gold' : (g.id ?? g.kind) }, newGifts: [...(hero.newGifts ?? []), step] };
   }
   return hero;
 }
 /** ...and what the log says about those. */
-const claimed = (hero: Hero, steps: number[]) => steps.map((n) => `Step ${n} of the King’s Stair: ${hero.gifts![n] === 'gold' ? `${giftGold(n)} gold` : giftWords(giftAt(hero, n)!).name}.`);
+const claimed = (hero: Hero, steps: number[]) => (steps.length > 4 ? [`Took ${steps.length} things won on the King’s Stair, up to step ${steps[steps.length - 1]}.`] : steps.map((n) => `Step ${n} of the King’s Stair: ${hero.gifts![n] === 'gold' ? `${giftGold(n)} gold` : giftWords(giftAt(hero, n)!).name}.`));
 
 /** The scroll someone on the other side is carrying on this contract, if anyone is: a spell you don't know, and it may
     be beyond what any teacher would show you yet. */
