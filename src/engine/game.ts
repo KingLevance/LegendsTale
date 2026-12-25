@@ -479,6 +479,8 @@ function step(state: GameState, action: Action): GameState {
       return { ...state, hero: setTesting(hero, action.on) };
     case 'guide':
       return { ...state, hero: { ...hero, unguided: !hero.unguided } };
+    case 'note':
+      return { ...state, hero: { ...hero, unnoted: !hero.unnoted } };
     case 'useSet': {
       // What's on goes into its own place, and the other set comes out of its: a set not used yet starts as what's on.
       const at = hero.set ?? 0;

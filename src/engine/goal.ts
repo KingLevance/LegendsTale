@@ -3,7 +3,7 @@
 import { CONTRACT_BY_ID, ELEMENT_COLOR } from './content';
 import { lessonGoal } from './forms';
 import { houseGoal } from './lodge';
-import { giver, nextStep, underWay, type Who } from './quests';
+import { giver, nextStep, QUEST_LIST, type QuestId, underWay, type Who } from './quests';
 import { choosing, comparing, letterFor, storyGoal, storyOf, towerWaiting, vennWaiting } from './story';
 import type { Hero } from './types';
 
@@ -19,6 +19,16 @@ export interface Goal {
   side?: boolean;
 }
 const STORY = '#b79cff';
+
+/** Everything you could be following just now, always in the same order, and which of them you are: for going round them
+ *  one at a time. (None while there's a lesson to be got through: that comes first.) */
+export function following(hero: Hero): { ids: (QuestId | 'story')[]; at: number } {
+  const now = trackedGoal(hero);
+  if (!now || houseGoal(hero) || lessonGoal(hero)) return { ids: [], at: 0 };
+  const on = underWay(hero);
+  const ids = [...(storyGoal(hero) ? ['story' as const] : []), ...QUEST_LIST.filter((q) => on.includes(q)).map((q) => q.id)];
+  return { ids, at: Math.max(0, ids.indexOf(now.side ? on[0].id : 'story')) };
+}
 
 export function trackedGoal(hero: Hero): Goal | null {
   const lesson = houseGoal(hero) ?? lessonGoal(hero);

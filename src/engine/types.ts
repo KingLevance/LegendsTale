@@ -268,6 +268,8 @@ export interface Hero {
   aside?: boolean;
   /** They'd sooner not have the arrow on the ground that shows the way. */
   unguided?: boolean;
+  /** Nor the note in the corner that says what they're on. */
+  unnoted?: boolean;
   /** How far they've got with changing shape: 1 with one to try out, 2 once it's been tried, 3 when Bim's done (see
       forms.ts). */
   shaping?: 1 | 2 | 3;
@@ -459,6 +461,8 @@ export type Action =
   | { type: 'lesson'; pick?: OutfitId }
   /** The arrow on the ground, put away or got out again. */
   | { type: 'guide' }
+  /** The note of what you're on, the same. */
+  | { type: 'note' }
   /** Every weapon, outfit and spell to try, or back to your own. */
   | { type: 'testing'; on: boolean }
   | { type: 'toggleSpell'; id: SpellId }

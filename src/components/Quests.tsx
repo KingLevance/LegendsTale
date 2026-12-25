@@ -5,14 +5,14 @@ import { Press as Pressable } from '../ui/Press';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, OUTFITS, RANKS, STAFFS } from '../engine/content';
 import { contractLock, rankOf } from '../engine/game';
 import { LESSON, lessonFor, lessonGoal, STARTERS } from '../engine/forms';
-import { trackedGoal } from '../engine/goal';
+import { following, trackedGoal } from '../engine/goal';
 import { giver, nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
 import { storyGoal, storySoFar } from '../engine/story';
 import type { Action, ContractDef, Element, Hero, OutfitId } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, weaponIcon } from '../ui/icons';
-import { Button, Enter, page, Rule, Scrim, Sheet, Speech } from '../ui/kit';
+import { Art, Button, Enter, page, Rule, Scrim, Sheet, Speech } from '../ui/kit';
 import { fonts, INK, paper, radius, spacing, type } from '../ui/theme';
 import { FoeMarks } from './Elements';
 import { outfitDetail } from './Inventory';
@@ -239,10 +239,19 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
 }
 
 /** The one being followed, on the screen in Magacia: what to do next. (Never more than four lines of it: the jump button's
-    right below. It's wider than the panel it hangs from, without pushing what's beside that along.) */
-export function Tracker({ hero, onPress }: { hero: Hero; onPress: () => void }) {
+    right below. It's wider than the panel it hangs from, without pushing what's beside that along.) Beside it, a button to
+    put it away, and one to go on to the next thing you could be following, if there's more than the one. */
+export function Tracker({ hero, onPress, dispatch }: { hero: Hero; onPress: () => void; dispatch: (a: Action) => void }) {
   const g = trackedGoal(hero);
   if (!g) return null;
+  const { ids, at } = following(hero);
+  if (hero.unnoted)
+    return (
+      <Pressable onPress={() => dispatch({ type: 'note' })} hitSlop={8} style={styles.trackShow} accessibilityRole="button" accessibilityLabel="Show quest">
+        <View style={[styles.tag, { backgroundColor: g.color }]} />
+        <Text style={styles.trackName}>Show quest</Text>
+      </Pressable>
+    );
   return (
     <View pointerEvents="box-none" style={styles.trackRoom}>
       <Pressable onPress={onPress} style={styles.tracker} accessibilityRole="button" accessibilityLabel={`${g.title}: ${g.goal}`}>
@@ -259,6 +268,19 @@ export function Tracker({ hero, onPress }: { hero: Hero; onPress: () => void }) 
           </Text>
         )}
       </Pressable>
+      <View pointerEvents="box-none" style={styles.trackSide}>
+        <Pressable onPress={() => dispatch({ type: 'note' })} hitSlop={{ top: 6, right: 12, left: 3 }} style={styles.trackButton} accessibilityRole="button" accessibilityLabel="Hide quest">
+          <View style={styles.trackDash} />
+        </Pressable>
+        {ids.length > 1 && (
+          <Pressable onPress={() => dispatch({ type: 'track', id: ids[(at + 1) % ids.length] })} hitSlop={{ bottom: 8, right: 12, left: 3 }} style={styles.trackButton} accessibilityRole="button" accessibilityLabel={`Next quest: following ${at + 1} of ${ids.length}`}>
+            <Art of="next" w={13} h={11} style={{ transform: [{ rotate: '-90deg' }] }} />
+            <Text style={styles.trackCount}>
+              {at + 1}/{ids.length}
+            </Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -292,9 +314,14 @@ const styles = StyleSheet.create({
   on: { borderLeftWidth: 7, gap: 3 },
   now: { ...type.body, fontFamily: fonts.heavy, color: paper.gold, fontSize: 13.5, lineHeight: 18 },
   past: { ...type.small, fontSize: 12, color: paper.good },
-  trackRoom: { width: 300, marginRight: -52, alignItems: 'flex-start' },
+  trackRoom: { width: 342, marginRight: -94, flexDirection: 'row', alignItems: 'flex-start' },
+  trackSide: { marginTop: 4, marginLeft: 5, gap: 4 },
+  trackButton: { width: 34, height: 32, borderRadius: 10, borderWidth: 2, borderColor: INK, backgroundColor: 'rgba(250,238,206,0.94)', alignItems: 'center', justifyContent: 'center' },
+  trackDash: { width: 14, height: 4, borderRadius: 2, backgroundColor: paper.head },
+  trackCount: { ...type.small, fontFamily: fonts.heavy, fontSize: 10, lineHeight: 12, color: paper.text },
+  trackShow: { marginTop: 4, marginLeft: 6, alignSelf: 'flex-start', backgroundColor: 'rgba(250,238,206,0.94)', borderWidth: 2, borderColor: INK, borderRadius: radius.sm, paddingVertical: 5, paddingLeft: 14, paddingRight: 10 },
   // A slip of parchment, pinned under the corner.
-  tracker: { marginTop: 4, marginLeft: 6, maxWidth: 292, backgroundColor: 'rgba(250,238,206,0.94)', borderWidth: 2, borderColor: INK, borderRadius: radius.sm, paddingVertical: 3, paddingLeft: 13, paddingRight: 9, minHeight: 40, justifyContent: 'center' },
+  tracker: { marginTop: 4, marginLeft: 6, flexShrink: 1, maxWidth: 292, backgroundColor: 'rgba(250,238,206,0.94)', borderWidth: 2, borderColor: INK, borderRadius: radius.sm, paddingVertical: 3, paddingLeft: 13, paddingRight: 9, minHeight: 40, justifyContent: 'center' },
   tag: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 7, borderTopLeftRadius: 6, borderBottomLeftRadius: 6, borderRightWidth: 1.5, borderColor: INK },
   trackName: { ...type.name, fontSize: 13, lineHeight: 16, color: paper.head },
   trackBoard: { ...type.small, fontFamily: fonts.heavy, color: paper.gold, lineHeight: 14.5 },

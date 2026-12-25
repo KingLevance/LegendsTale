@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { boardTab, oldHunts, openContracts, storyContracts } from '../board';
 import { CONTRACTS } from '../content';
 import { newGame, reduce } from '../game';
-import { trackedGoal } from '../goal';
+import { following, trackedGoal } from '../goal';
 import { QUEST_LIST } from '../quests';
 import { GATE, SUNDERING } from '../story';
 import type { Hero } from '../types';
@@ -32,6 +32,24 @@ describe('the Guild Board', () => {
     expect([boardTab(s.hero), trackedGoal(s.hero)!.title]).toEqual(['side', 'Something Warm']);
     s = reduce(s, { type: 'track', id: 'story' });
     expect(boardTab(s.hero)).toBe('main');
+  });
+  it('goes round everything you could be following and back to where it began, and puts the note away', () => {
+    let s = { ...newGame(1, 'Aria', 'fire'), hero: hero({ story, quests: { earth: 2, clans: 1 }, tracked: 'earth', shaping: 3 }) };
+    const { ids, at } = following(s.hero);
+    expect(ids.slice().sort()).toEqual(['clans', 'earth', 'story']);
+    const seen: string[] = [];
+    for (let i = 0, k = at; i < 3; i++) {
+      seen.push(trackedGoal(s.hero)!.title);
+      k = (k + 1) % ids.length;
+      s = reduce(s, { type: 'track', id: ids[k] });
+      expect(following(s.hero)).toEqual({ ids, at: k });
+    }
+    expect(new Set(seen).size).toBe(3);
+    expect(trackedGoal(s.hero)!.title).toBe(seen[0]);
+    s = reduce(s, { type: 'note' });
+    expect(s.hero.unnoted).toBe(true);
+    expect(trackedGoal(s.hero)!.title).toBe(seen[0]);
+    expect(reduce(s, { type: 'note' }).hero.unnoted).toBe(false);
   });
   it('says what every side quest is about', () => {
     for (const q of QUEST_LIST) expect(q.about.length).toBeGreaterThan(60);

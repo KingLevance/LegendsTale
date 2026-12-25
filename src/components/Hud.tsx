@@ -9,7 +9,7 @@ import { MAGIC } from '../engine/schools';
 import { letterFor, storyOf, towerOpen } from '../engine/story';
 import { outfitSeen, rankOf, RESONANCE_NAME, RESONANCE_POWER, topLevel, xpToNext } from '../engine/game';
 import { titled } from '../engine/stairgifts';
-import type { ContractDef, Element, GameState, Hero, SpellId } from '../engine/types';
+import type { Action, ContractDef, Element, GameState, Hero, SpellId } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, stationIcon } from '../ui/icons';
 import { Amount, Art, Bar, Button, Enter, Outlined, Pill, Plate, Say } from '../ui/kit';
@@ -101,7 +101,7 @@ const Hint = ({ children }: { children: string }) => (
   </View>
 );
 
-export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, tower, lodge, borrowed }: { state: GameState; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; tower?: boolean; lodge?: 'lodge' | 'room' | 'study'; borrowed?: string }) {
+export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, tower, lodge, borrowed }: { state: GameState; dispatch: (a: Action) => void; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; tower?: boolean; lodge?: 'lodge' | 'room' | 'study'; borrowed?: string }) {
   const { hero } = state;
   const rank = rankOf(hero.renown);
   const next = RANKS[rank + 1];
@@ -123,7 +123,7 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
             <Bar of="xp" value={topLevel(hero) ? 1 : hero.xp} max={topLevel(hero) ? 1 : xpToNext(hero.level)} height={8} />
           </Plate>
         </View>
-        <Tracker hero={hero} onPress={onNotes} />
+        <Tracker hero={hero} onPress={onNotes} dispatch={dispatch} />
         </View>
         <View pointerEvents="none" style={styles.place}>
           <Outlined style={styles.placeName}>{lodge ? (lodge === 'room' ? 'YOUR ROOM' : lodge === 'study' ? 'VENN’S ROOM' : 'LANTERN HOUSE') : tower ? 'THE TOWER' : school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Outlined>
