@@ -1,7 +1,7 @@
 /* The heads-up displays over the world: one for Magacia (who you are, what you can afford, who's nearby to talk to)
    and one for battle (health and mana, how the fight is going, news from the field). */
 import React from 'react';
-import { Pressable as Plain, StyleSheet, Text, View } from 'react-native';
+import { type LayoutChangeEvent, Pressable as Plain, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Press as Pressable } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ELEMENT_COLOR, NATIONS, RANKS, SPELLS } from '../engine/content';
@@ -26,6 +26,15 @@ function Frame({ children }: { children: React.ReactNode }) {
       {children}
     </View>
   );
+}
+
+/** How much of the top of the screen's taken up in the middle, as a share of it, each time that changes: whatever's drawn over
+    a foe's head keeps below it (see plate.ts). */
+type Taken = (share: number) => void;
+function useTaken(onTaken: Taken) {
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  return (e: LayoutChangeEvent) => onTaken((insets.top + spacing.sm + e.nativeEvent.layout.height + 3) / height);
 }
 
 /** How big the badges in the corner of the screen are. */
@@ -175,7 +184,7 @@ function Banner({ owner, progress, mine, theirs }: { owner: -1 | 0 | 1; progress
 }
 
 /** The License exam: what Venn or Rook is saying (a tap moves it on), what you're to do and how much of it is done. */
-export function ExamHud({ hud, hero, exam, onHurry, onSkip }: { hud: HudSnapshot; hero: Hero; exam: ExamView; onHurry: () => void; onSkip: () => void }) {
+export function ExamHud({ hud, hero, exam, onHurry, onSkip, onTaken }: { hud: HudSnapshot; hero: Hero; exam: ExamView; onHurry: () => void; onSkip: () => void; onTaken: Taken }) {
   return (
     <Frame>
       <View pointerEvents="box-none" style={styles.top}>
@@ -183,7 +192,7 @@ export function ExamHud({ hud, hero, exam, onHurry, onSkip }: { hud: HudSnapshot
           <Vitals hud={hud} hero={hero} special={exam.fight !== 'none' || exam.teach.includes('special')} />
         </View>
 
-        <View pointerEvents="box-none" style={styles.exam}>
+        <View pointerEvents="box-none" style={styles.exam} onLayout={useTaken(onTaken)}>
           {exam.who ? (
             <Say who={exam.who} color={exam.color} onPress={onHurry} label={`${exam.who}: ${exam.text} Tap to go on`}>
               {exam.text}
@@ -274,10 +283,25 @@ const Warn = ({ children }: { children: string }) => (
   </View>
 );
 
-function RivalTalk({ rival, lot, onHurry }: { rival: NonNullable<HudSnapshot['rival']>; lot: HudSnapshot['lot']; onHurry: () => void }) {
+/** What's said to you in the middle of a fight: along the foot of the screen, between the buttons, where it hides nobody's
+    face. (It's only to be read, not pressed: that's where your thumb steers from. A tap on it still gets through to go on:
+    see `tap` in runtime.ts.) */
+function Subtitle({ rival }: { rival: NonNullable<HudSnapshot['rival']> }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View pointerEvents="none" style={[styles.subtitle, { left: insets.left + 92, right: insets.right + 215, bottom: Math.max(7, insets.bottom - 11) }]}>
+      <Say who={rival.who} color={rival.color} label={`${rival.who}: ${rival.text}`} style={styles.subtitleIn}>
+        {rival.text!}
+      </Say>
+    </View>
+  );
+}
+
+/** `up`: what they say goes at the top after all, with something else going on at the bottom. */
+function RivalTalk({ rival, lot, up, onHurry }: { rival: NonNullable<HudSnapshot['rival']>; lot: HudSnapshot['lot']; up: boolean; onHurry: () => void }) {
   return (
     <View pointerEvents="box-none" style={styles.rivalTalk}>
-      {rival.text ? (
+      {rival.text && up ? (
         <Say who={rival.who} color={rival.color} onPress={onHurry} label={`${rival.who}: ${rival.text} Tap to go on`}>
           {rival.text}
         </Say>
@@ -313,7 +337,7 @@ const Lives = ({ of }: { of: number }) => (
   </View>
 );
 
-export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onHurry }: { hud: HudSnapshot; hero: Hero; contract: ContractDef; guided: boolean; onGuide: () => void; onRetreat: () => void; onHurry: () => void }) {
+export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onHurry, onTaken }: { hud: HudSnapshot; hero: Hero; contract: ContractDef; guided: boolean; onGuide: () => void; onRetreat: () => void; onHurry: () => void; onTaken: Taken }) {
   const mine = NATIONS[contract.employer];
   const theirs = contract.enemy ? NATIONS[contract.enemy] : null;
   return (
@@ -330,7 +354,7 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
           </View>
         </Plain>
 
-        <View pointerEvents="box-none" style={styles.score}>
+        <View pointerEvents="box-none" style={styles.score} onLayout={useTaken(onTaken)}>
           {hud.tickets && theirs ? (
             <>
               <View style={styles.scoreRow}>
@@ -364,7 +388,7 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
             </Plate>
           )}
           {hud.scroll && <ScrollCard id={hud.scroll} />}
-          {hud.rival ? <RivalTalk rival={hud.rival} lot={hud.lot} onHurry={onHurry} /> : hud.feed.map((line, i) => (
+          {hud.rival ? <RivalTalk rival={hud.rival} lot={hud.lot} up={hud.clash !== null} onHurry={onHurry} /> : hud.feed.map((line, i) => (
             <Text key={`${i}${line}`} style={[styles.feed, { opacity: 1 - i * 0.3 }]} numberOfLines={1}>
               {line}
             </Text>
@@ -392,7 +416,7 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
         </View>
       </View>
       {hud.drawn && <MyDraw lot={hud.drawn} />}
-      {hud.clash === null && <WaySays text={hud.way} />}
+      {hud.clash === null && (hud.rival?.text ? <Subtitle rival={hud.rival} /> : <WaySays text={hud.way} />)}
       {hud.down > 0 && !hud.over && (
         <View pointerEvents="none" style={styles.down}>
           <Outlined style={styles.downTitle}>The portal has you!</Outlined>
@@ -460,6 +484,8 @@ const styles = StyleSheet.create({
   dot: { width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: INK, backgroundColor: 'rgba(40,20,10,0.5)' },
   dotOn: { backgroundColor: '#ffe27a' },
   warn: { color: '#ffb27a', fontSize: 16, lineHeight: 20 },
+  subtitle: { position: 'absolute', alignItems: 'center' },
+  subtitleIn: { alignSelf: 'center', maxWidth: 430, marginRight: 0 },
   rivalTalk: { alignSelf: 'stretch', alignItems: 'center', gap: 4 },
   way: { position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' },
   wayText: { color: '#ffe81a', fontSize: 15, lineHeight: 19 },

@@ -427,6 +427,11 @@ export class WorldRuntime {
       lock isn't lost to a stray touch.) */
   tap(nx: number, ny: number): Unit | null {
     const { sim, project } = this;
+    // (On what somebody's saying, at the foot of the screen: go on.)
+    if ((sim.battle?.rival?.line || sim.battle?.hunt?.line) && ny > 0.74 && nx < 0.7) {
+      this.hurryExam();
+      return null;
+    }
     if (!sim.battle || !project || sim.player.down > 0) return null;
     let best: Unit | null = null;
     let bs = Infinity;
@@ -536,6 +541,8 @@ export class WorldRuntime {
     if (e) hurry(e);
     const r = this.sim.battle?.rival;
     if (r) hurryRival(r);
+    const h = this.sim.battle?.hunt;
+    if (h?.line) h.lineLeft = Math.min(h.lineLeft, 0.01);
   }
 
   /** The courier's papers have been read, and put away. */
@@ -619,8 +626,13 @@ export class WorldRuntime {
   /** Who has their name and their health over their head: whoever it's a duel with, and whoever else you're on. */
   marked: Marked[] = [];
   /** How far down from the top of the screen it's taken up, in points: by the score, by what's been happening, by somebody
-      talking. */
+      talking. (`taken` is what the screen says it is, once it's been laid out.) */
   busy = 62;
+  private taken = 62;
+  /** (As a share of how tall the screen is: 402 points of it, as the plates have it.) */
+  take(share: number) {
+    this.taken = Math.min(170, share * 402);
+  }
   private mark() {
     const { sim } = this;
     const duel = duelFoe(sim);
@@ -632,8 +644,7 @@ export class WorldRuntime {
     if (duel) now.push({ u: duel, duel: true, locked: lock === duel });
     if (on && on !== duel) now.push({ u: on, duel: false, locked: lock === on });
     if (now.length !== was.length || now.some((m, i) => m.u !== was[i].u || m.duel !== was[i].duel || m.locked !== was[i].locked)) this.marked = now;
-    const b = sim.battle;
-    this.busy = b?.rival?.line || b?.hunt?.line || b?.exam?.line ? 158 : 62 + 18 * Math.min(3, b?.feed.length ?? 0);
+    this.busy = sim.player.scales ? Math.max(this.taken, 122) : this.taken;
   }
   private faced: Unit | null = null;
   private facing: HudSnapshot['facing'] = null;
@@ -777,7 +788,8 @@ export class WorldRuntime {
       kills: b?.kills ?? 0,
       loot: b?.loot ?? 0,
       dealt: this.dealtShown(),
-      feed: b ? b.feed.slice(0, 3) : [],
+      // (In a duel only the newest: the rest would come down over whoever it's with.)
+      feed: b ? b.feed.slice(0, duelFoe(this.sim) ? 1 : 3) : [],
       near: this.sim.near,
       lying: !!p.bed,
       over: !!b?.result,

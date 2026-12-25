@@ -161,14 +161,18 @@ export const Bar = memo(function Bar({ value, max, of, color, height = 12, label
     if (step > 0) was.setValue(k);
     else Animated.timing(was, { toValue: k, duration: 420, delay: 320, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }).start();
   }, [k, at, was, lag]);
-  const slide = (v: Animated.Value) => ({ transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-wide, 0] }) }] });
+  const slide = (v: Animated.Value, back = 0) => ({ transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-wide - back, -back] }) }] });
+  // (Both round at the end, and the pale one a hair behind: or its corners stick out past the other's.)
+  const end = { borderTopRightRadius: height / 2, borderBottomRightRadius: height / 2 };
+  // (As big as goes in, to the end of it: some of the special moves have long names.)
+  const size = Math.min(12, height - 4.5) * Math.min(1, label && wide ? (wide - 12) / (label.length * Math.min(12, height - 4.5) * 0.59) : 1);
   return (
     <View style={[styles.bar, { height, borderRadius: height / 2 }, flip && styles.flip]}>
       <View style={[styles.track, { borderRadius: height / 2 }]} onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
-        {wide > 0 && lag && <Animated.View style={[styles.fill, styles.lost, slide(was)]} />}
-        {wide > 0 && <Animated.View style={[styles.fill, { borderTopRightRadius: height / 2, borderBottomRightRadius: height / 2 }, of ? FILLS[of] : { backgroundColor: color }, slide(at)]}>{!of && <View style={styles.gloss} />}</Animated.View>}
+        {wide > 0 && lag && <Animated.View style={[styles.fill, styles.lost, end, slide(was, 1)]} />}
+        {wide > 0 && <Animated.View style={[styles.fill, end, of ? FILLS[of] : { backgroundColor: color }, slide(at)]}>{!of && <View style={styles.gloss} />}</Animated.View>}
         {label ? (
-          <Text numberOfLines={1} style={[styles.barText, of === 'ready' && styles.barDark, { fontSize: Math.min(12, height - 4.5), lineHeight: height - 4 }]}>
+          <Text numberOfLines={1} style={[styles.barText, of === 'ready' && styles.barDark, { fontSize: size, lineHeight: height - 4 }]}>
             {label}
           </Text>
         ) : null}
@@ -189,13 +193,25 @@ export const NamePlate = ({ name, color, style }: { name: string; color: string;
 );
 
 /** What somebody says while there's a fight on. */
-export function Say({ who, color, children, onPress, label }: { who?: string | null; color: string; children: string; onPress: () => void; label: string }) {
-  return (
-    <Press onPress={onPress} style={styles.say} accessibilityRole="button" accessibilityLabel={label}>
+export function Say({ who, color, children, onPress, label, style }: { who?: string | null; color: string; children: string; onPress?: () => void; label: string; style?: StyleProp<ViewStyle> }) {
+  const said = (
+    <>
       <View style={[styles.sayIn, !!who && { paddingTop: 11 }]}>
         <Text style={styles.sayText}>{children}</Text>
       </View>
       {who ? <NamePlate name={who} color={color} style={styles.sayWho} /> : null}
+    </>
+  );
+  // (With nothing to press, your thumbs go straight through it.)
+  if (!onPress)
+    return (
+      <View pointerEvents="none" style={[styles.say, style]} accessible accessibilityLabel={label} accessibilityLiveRegion="polite">
+        {said}
+      </View>
+    );
+  return (
+    <Press onPress={onPress} style={[styles.say, style]} accessibilityRole="button" accessibilityLabel={label}>
+      {said}
     </Press>
   );
 }
