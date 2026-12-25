@@ -2,8 +2,10 @@
 import { describe, expect, it } from '@jest/globals';
 import { STAFFS } from '../../engine/content';
 import { battleStats } from '../../engine/game';
+import { questFor, QUESTS } from '../../engine/quests';
 import type { Loadout, StaffId } from '../../engine/types';
 import { makeInput } from '../input';
+import { LEFT, MR } from '../manyroots';
 import { shareOut, type Tie, TIE_LONG, TIE_SHARE, TIES_MOST, tieUp } from '../rootties';
 import { makeBattleSim, type Sim, startAct, step, type Unit } from '../sim';
 
@@ -110,7 +112,53 @@ describe('Commonwood', () => {
     expect(sim.ties).toHaveLength(0);
   });
 
-  it('can’t be bought', () => {
+  it('grows the whole tree: they’re all tied, nobody falls before it does, and something’s left growing', () => {
+    const { sim, foes } = field([[0, 8], [2, 9], [-2, 10], [4, 8]], 1);
+    sim.player.surge = 1;
+    const input = makeInput();
+    input.special = true;
+    step(sim, input, stats, using('commonwood'), 1 / 30);
+    expect(sim.cut?.id).toBe('manyroots');
+    const tied = new Set<Unit>();
+    let [felled, away, home] = [Infinity, 0, true];
+    const idle = makeInput();
+    while (sim.cut) {
+      const t = sim.cut.t;
+      step(sim, idle, stats, using('commonwood'), 1 / 30);
+      for (const q of sim.ties ?? []) tied.add(q.a).add(q.b);
+      if (foes.some((f) => f.state === 'dead')) felled = Math.min(felled, t);
+      if (sim.player.disc) away++;
+      home = !sim.player.disc;
+    }
+    expect(tied.size).toBe(foes.length);
+    expect(felled).toBeGreaterThan(MR.land - 0.1);
+    expect(foes.every((f) => f.state === 'dead')).toBe(true);
+    expect(away).toBeGreaterThan(200); // (it's out of the hand for most of it)
+    expect(home).toBe(true);
+    expect(sim.acts!.some((a) => a.id.startsWith('manyroots.after'))).toBe(true);
+    run(sim, LEFT + 0.5);
+    expect(sim.acts!.some((a) => a.id.startsWith('manyroots.after'))).toBe(false);
+  });
+
+  it('is Wren’s to tell you of, and nobody sells it', () => {
+    expect(questFor('commonwood')).toMatchObject({ id: 'league', from: 'wind', after: 'wind' });
     expect(STAFFS.commonwood).toMatchObject({ from: 'quest', price: 0, kind: 'ring', element: 'earth' });
+  });
+});
+
+describe('A Piece Each', () => {
+  it('has the stump of the tree at Elderhay, solid, and Ashdown close by it but not in it', () => {
+    const sim = makeBattleSim('elderhay', 3, stats);
+    const { stump, hunt } = sim.battle!;
+    expect(sim.arena.obstacles).toContain(stump);
+    const d = Math.hypot(hunt!.lair.x - stump!.x, hunt!.lair.z - stump!.z);
+    expect(d).toBeGreaterThan(stump!.r + 6);
+    expect(d).toBeLessThan(30);
+    expect(makeBattleSim('nightwatch', 3, stats).battle!.stump).toBeUndefined();
+  });
+  it('gets a piece from every town before Orla puts it together', () => {
+    const { steps } = QUESTS.league;
+    const last = steps.findIndex((s) => s.kind === 'talk' && /four pieces/.test(s.goal));
+    expect(steps.slice(0, last).filter((s) => s.kind !== 'talk').map((s) => 'contract' in s && s.contract)).toEqual(['bog', 'nightwatch', 'elderhay']);
   });
 });

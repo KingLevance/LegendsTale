@@ -206,6 +206,12 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
 - Holdfast (`flailblows.ts` its blows, `holdfast.ts` its look and its chain, `ironremembers.ts` and `ironprops.ts` its special
   move) counts who it fells in `Player.iron`, and `TAKES` says which blows count. Its chain hangs and drags by itself
   (`liveFlail`) unless a script says where the ball is with `ballAt`, every step it has it: `step` forgets it each time.
+- Commonwood (`ringblows.ts` its blows, `commonwood.ts` its look, `rootties.ts` who's tied to whom, `tieview.ts` how that's
+  drawn, `manyroots.ts` and `woodprops.ts` its special move) is out of the hand while `Player.disc` is set, and `step` forgets
+  that each time: whatever's got it says where it is with `fly`, every step. A new blow of yours ends the one before, so
+  there's only ever one ring. `tieUp` ties two together (at most `TIES_MOST`), and `shareOut` is the only place a blow
+  crosses a tie, once, so it can't go round in circles. A stance with the ring in it wants its own `rt` and `rk`. A cut that
+  leaves something growing on the field sets `Cut.after` to an act. Elderhay's stump (`Battle.stump`) is `oldStump`.
 - Winterkeep (`axeblows.ts` its blows, `frostaxe.ts` its look, `winterkeeps.ts` and `frostprops.ts` its special move)
   leaves whoever it fells standing: `Unit.kept` is how long they've left (less than 0: broken, and not drawn). They're
   dead all the same, and have been paid for; `stillKept` in `sim.ts` only puts off their falling over. `KEEPS` says which

@@ -514,7 +514,7 @@ export const HUNTS: ContractDef[] = [
     end: ['All right, you win. Nobody can say I just gave it away.', 'You look after it now. I’m going to bed.'],
   }),
   foe('elderhay', 'The Last Mayor of Elderhay', 'Everybody left Elderhay a long time ago, except for the mayor who let the giant tree be cut down. Ashdown still has the last piece, and wants the other three.', { biome: 'plains', tier: 3, employer: 'verdane' }, {
-    name: 'Mayor Ashdown', element: 'earth', model: 'plantWarrior', as: 'warlord', dye: '#c9a25a', scale: 2.2, hp: 105, moves: ['grasp', 'marks', 'ring', 'lines'], at: [0, -45], seek: 'Mayor Ashdown is by the stump of the giant tree', sign: '#9dea4e',
+    name: 'Mayor Ashdown', element: 'earth', model: 'plantWarrior', as: 'warlord', dye: '#c9a25a', scale: 2.2, hp: 86, moves: ['marks', 'lines', 'grasp', 'marks'], at: [0, -45], seek: 'Mayor Ashdown is by the stump of the giant tree', sign: '#9dea4e',
     guards: { name: 'Elderhay Councilor', say: 'Councilors, please stand up. We’re taking a vote.', tell: 'Mayor Ashdown can’t be hurt while the councilors are standing!' },
     hello: ['You’ve brought the other three pieces. Give them to me, please.', 'I let them cut our tree down. If I have all four, I can grow it back.'],
     half: ['I know what it would do to the towns! I just want to see it again!'],
