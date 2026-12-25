@@ -641,7 +641,7 @@ export interface Battle {
 }
 
 
-export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'watch'; x: number; z: number; now?: boolean } | { type: 'recalled' };
+export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'stepWon'; step: number } | { type: 'watch'; x: number; z: number; now?: boolean } | { type: 'recalled' };
 
 export interface Sim {
   /** Snow lying on the field (snowfield.ts). */
@@ -1141,7 +1141,7 @@ function arriveStep(sim: Sim, b: Battle, n: number, x: number, z: number, own: B
   say(b.hunt, def.hello);
 }
 /** What going up it asks of the world (see climb.ts). */
-function climbKit(sim: Sim, b: Battle, own: BattleStats, stats: BattleStats): ClimbKit {
+function climbKit(sim: Sim, b: Battle, own: BattleStats, stats: BattleStats, events: SimEvent[]): ClimbKit {
   const p = sim.player;
   return {
     come: (n, x, z) => arriveStep(sim, b, n, x, z, own),
@@ -1160,6 +1160,7 @@ function climbKit(sim: Sim, b: Battle, own: BattleStats, stats: BattleStats): Cl
     },
     life: () => void p.lives++,
     feed: (line) => feed(b, line),
+    won: (step) => void events.push({ type: 'stepWon', step }),
   };
 }
 /** Everything that's been knocked down stands up again, and the ground fills in. */
@@ -5917,7 +5918,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
   } else if (b.climb) {
     const c = b.climb;
     if (c.quit || (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up')) b.result = 'defeat';
-    else if (!p.travel && !(p.down > 0) && stepClimb(c, p, dt, sim.random, climbKit(sim, b, own, stats))) b.result = 'victory';
+    else if (!p.travel && !(p.down > 0) && stepClimb(c, p, dt, sim.random, climbKit(sim, b, own, stats, events))) b.result = 'victory';
   } else if (b.contract.kind === 'front') {
     // Banners swing towards whichever side has more bodies standing by them.
     let held0 = 0;

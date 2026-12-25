@@ -6,6 +6,7 @@ import { BELL, EMBERS, FOUND, NIGHT_IDS, RECORDS } from './records';
 import { CAUSE, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
 import { payFor, STAIR, STEPS, TOP_GOLD } from './climb';
+import { giftAt, giftGold, giftWords, MARK_POWER, marksOf, owedGifts, purseOf } from './stairgifts';
 import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OPEN_CONTRACTS, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
@@ -103,7 +104,7 @@ export function resonanceOf(hero: Pick<Hero, 'loadout'>): number {
     there'd be no steering them). */
 export const RANK_SPEED = 0.05;
 
-export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'renown' | 'storied' | 'story'>>): BattleStats {
+export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'renown' | 'storied' | 'story' | 'gifts'>>): BattleStats {
   const staff = STAFFS[hero.loadout.staff];
   const worn = OUTFITS[hero.loadout.outfit];
   const n = hero.level - 1;
@@ -112,11 +113,13 @@ export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick
   const perk = (what: keyof typeof PERKS) => (rank >= PERKS[what].rank ? PERKS[what].by : 0);
   // (All of your own magic, once there's nobody taking a share of it.)
   const whole = hero.story?.ending ? WHOLE : { power: 0, mana: 0 };
+  // (The King's marks: only on what came from his Stair.)
+  const marks = worn.from === 'stair' || staff.from === 'stair' ? MARK_POWER * marksOf(hero) : 0;
   return {
     maxHp: 100 + 14 * n + worn.hp,
     maxMana: 100 + 6 * n + worn.mana + whole.mana,
     manaRegen: 6 + 0.4 * n + worn.regen,
-    power: Math.round(staff.power * (1 + 0.07 * n) * RESONANCE_POWER[resonance] * (1 + worn.power) * (1 + whole.power) * (1 + perk('power')) * (hero.storied?.includes(staff.id) ? 1 + STORIED : 1) * 10) / 10,
+    power: Math.round(staff.power * (1 + 0.07 * n) * RESONANCE_POWER[resonance] * (1 + worn.power) * (1 + marks) * (1 + whole.power) * (1 + perk('power')) * (hero.storied?.includes(staff.id) ? 1 + STORIED : 1) * 10) / 10,
     ward: worn.ward,
     rate: staff.rate / (1 + worn.haste),
     speed: 7 * (1 + RANK_SPEED * Math.min(5, rank)) * (1 + worn.speed),
@@ -191,6 +194,22 @@ export function spellLock(hero: Pick<Hero, 'renown' | 'level'>, id: SpellId): st
 /** A new spell known: it goes straight onto the wheel. */
 const learn = (h: Hero, id: SpellId): Hero => ({ ...h, spells: [...h.spells, id], loadout: { ...h.loadout, spells: [...h.loadout.spells.filter((s) => s), id] } });
 
+/** What's on the King's Stair for them, up to step `to`, if they haven't had it: theirs from now on, whatever happens. */
+function claim(hero: Hero, to: number): Hero {
+  for (const step of owedGifts(hero, to)) {
+    const g = giftAt(hero, step)!;
+    const purse = g.kind === 'purse' ? purseOf(step) : null;
+    let next: Hero = { ...hero, gold: hero.gold + (purse?.gold ?? g.instead ?? 0), renown: hero.renown + (purse?.renown ?? 0) };
+    if (!g.instead && g.kind === 'form') next = { ...next, outfits: [...next.outfits, g.id as OutfitDef['id']] };
+    if (!g.instead && g.kind === 'staff') next = { ...next, staffs: [...next.staffs, g.id as StaffDef['id']] };
+    if (!g.instead && g.kind === 'scroll') next = learn(next, g.id as SpellId);
+    hero = { ...next, gifts: { ...hero.gifts, [step]: g.instead ? 'gold' : (g.id ?? g.kind) }, newGifts: [...(hero.newGifts ?? []), step] };
+  }
+  return hero;
+}
+/** ...and what the log says about those. */
+const claimed = (hero: Hero, steps: number[]) => steps.map((n) => `Step ${n} of the King’s Stair: ${hero.gifts![n] === 'gold' ? `${giftGold(n)} gold` : giftWords(giftAt(hero, n)!).name}.`);
+
 /** The scroll someone on the other side is carrying on this contract, if anyone is: a spell you don't know, and it may
     be beyond what any teacher would show you yet. */
 export function scrollFor(hero: Hero, contract: string, seed: number): SpellId | null {
@@ -248,6 +267,13 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
     levelsGained++;
   }
   if (topLevel(hero)) hero = { ...hero, xp: 0 };
+  // (Whatever was on the way up has been had already, as each step was won: this is for showing it, and to be sure of it.)
+  let gifts: number[] = [];
+  if (climb) {
+    const { newGifts, ...rest } = claim(hero, Math.max(best, climb.to));
+    gifts = newGifts ?? [];
+    hero = rest;
+  }
   // Spoils: a win may turn up a piece of gear you don't own yet, never above what your new rank could buy.
   let drop: string | null = null;
   let dropId: Payout['dropId'];
@@ -276,7 +302,7 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
     }
   }
   const rankAfter = rankOf(hero.renown);
-  const payout: Payout = { contract: c.id, victory, gold, renown, xp, kills, drop, ...(dropId && { dropId }), tithe, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null, ...(climb && { climb: { ...climb, best: Math.max(best, climb.to), ...(topped && { topped }) }, newBest: climb.to > best, report }) };
+  const payout: Payout = { contract: c.id, victory, gold, renown, xp, kills, drop, ...(dropId && { dropId }), tithe, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null, ...(climb && { climb: { ...climb, best: Math.max(best, climb.to), ...(topped && { topped }), ...(gifts.length && { gifts }) }, newBest: climb.to > best, report }) };
   // The grade: for how you fought with what you went in with.
   if (report && !climb) {
     const g = gradeOf(c, report, victory, battleStats(state.hero).maxHp);
@@ -345,6 +371,16 @@ function step(state: GameState, action: Action): GameState {
       // (Theirs from that moment, however the contract goes.)
       if (hero.spells.includes(action.id)) return state;
       return withLog({ ...state, hero: learn(hero, action.id) }, `Learned ${SPELLS[action.id].name} from a scroll.`);
+    case 'stepWon':
+    case 'claimStair': {
+      // (What's owed for steps won before there was anything on them comes with the first of either.)
+      const next = claim(hero, Math.max(hero.stair ?? 0, action.type === 'stepWon' ? action.step : 0));
+      if (next === hero) return state;
+      const fresh = next.newGifts!.slice(hero.newGifts?.length ?? 0);
+      // (Taken at the board, they've been seen.)
+      if (action.type === 'claimStair') delete next.newGifts;
+      return withLog({ ...state, hero: next }, ...claimed(next, fresh));
+    }
     case 'recalled':
       // (However it goes from here, you needn't be shown it all twice.)
       return storyOf(hero).recalled ? state : { ...state, hero: { ...hero, story: { ...storyOf(hero), recalled: true } } };

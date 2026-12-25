@@ -360,7 +360,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
       {hud.siege?.reading && !hud.over && <PapersPanel key={hud.siege.reading} which={hud.siege.reading} hero={state.hero} onDone={() => runtime.putAway()} />}
       {hud.choosing && !hud.over && <KingPanel path={hud.choosing} onChoose={(e) => runtime.decide(e)} />}
-      {hud.climb && !hud.over && !hud.cut && <StairPanel key={`${hud.climb.at}${hud.climb.owed}`} climb={hud.climb} onPick={(what) => runtime.pick(what)} />}
+      {hud.climb && !hud.over && !hud.cut && <StairPanel key={`${hud.climb.at}${hud.climb.owed}`} hero={state.hero} climb={hud.climb} onPick={(what) => runtime.pick(what)} />}
       {payout && !telling && <PayoutPanel hero={state.hero} payout={payout} onDone={home} onAfter={afterwards} />}
       {payout?.ended && telling && held === null && <AfterPanel hero={state.hero} ending={payout.ended} onDone={told} />}
       {padHelp && <PadHelp onClose={() => setPadHelp(false)} />}

@@ -68,6 +68,12 @@ const OWN_BUILD: Partial<Record<ModelName, Proportions>> = {
   orcBrute: { legs: 1.12, torso: 0.94, head: 1.5 },
   blackKnight: { legs: 1.25, torso: 1, head: 1.22 },
 };
+/** ...and these have another for when it's you in there: a golem ten feet tall can be all shoulders with a head like a
+    pea, but at your own height it has to be thick in the leg, and have a face you can see. */
+const HERO_BUILD: Partial<Record<ModelName, Proportions>> = {
+  frostGolem: { legs: 1.2, torso: 0.92, head: 1.3 },
+  boneGolem: { legs: 1.22, torso: 0.92, head: 1.3 },
+};
 
 /** How the bodies are stretched from the models' own chibi build: legs and torso longer, head smaller (1 = as made). */
 export interface Proportions {
@@ -179,7 +185,7 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
       if (m.isMesh) m.geometry = toCreasedNormals(m.geometry, (80 * Math.PI) / 180);
     });
     // Taller and leaner, made into the model's own rest pose (no bone is scaled, so nothing shears as it moves).
-    const moved = rebuild(scene, OWN_BUILD[name] ?? proportions());
+    const moved = rebuild(scene, (hero && HERO_BUILD[name]) || OWN_BUILD[name] || proportions());
     if (plain) {
       prepared.set(key, (out = { ...plain, scene, moved }));
       return out;
@@ -556,6 +562,10 @@ export interface CharacterOpts {
   headwear?: ModelName | 'crown' | 'straw';
   /** Overall size (the sim's unit scale). */
   scale?: number;
+  /** The hero only: the figure this much bigger than it'd be, and what's in its hands the same as ever. */
+  size?: number;
+  /** Made of night sky (see `starlit` in aura.ts), whoever they are. */
+  starlit?: (m: THREE.Material) => void;
   /** A child: the head's bigger for the rest of them. */
   child?: boolean;
   seed?: number;
@@ -674,7 +684,7 @@ const STANCE: Partial<Record<NonNullable<CharacterOpts['weapon']>, { idle: strin
 const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 2);
 
 /** Hats made here, in the space of a head bone (the neck at 0, the crown of the head near 1, its widest about 0.6). */
-function crownGeometry(): THREE.BufferGeometry {
+export function crownGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.47, 0.44, 0.16, 18, 1, true).toNonIndexed()];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
@@ -735,7 +745,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const root = new THREE.Group();
   const body = cloneSkinned(prep.scene) as THREE.Group;
   shed(body);
-  const fit = MODEL_FIT[name] ?? 1;
+  const own = MODEL_FIT[name] ?? 1;
+  const fit = own * (opts.size ?? 1);
   body.scale.setScalar(MODEL_SCALE * fit);
   // The longer legs: the clips set the hips for the short ones (see the tick, below).
   const hipsBone = body.getObjectByName('hips');
@@ -793,13 +804,15 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     const worn = headwear(opts.headwear, opts.hatDye, opts.dye);
     if (worn) {
       for (const m of meshes) if (HEADGEAR.test(m.name)) m.visible = false;
-      worn.position.multiplyScalar(1 / fit);
-      worn.scale.multiplyScalar(1 / fit);
+      worn.position.multiplyScalar(1 / own);
+      worn.scale.multiplyScalar(1 / own);
       head.add(worn);
       casters.push(worn);
       flash.push(worn.material as THREE.MeshPhongMaterial);
     }
   }
+
+  if (opts.starlit) for (const m of flash) opts.starlit(m);
 
   // A mage's cape is cloth (see cloak.ts). (A soldier's, one of a crowd, is folded into his body below, and stays as made.)
   let cloak: Cloak | null = null;

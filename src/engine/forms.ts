@@ -5,6 +5,7 @@
    `hero.shaping` is how far along that is: 1 with a new shape to try, 2 once it's been tried, 3 when he's done. (What the
    forms are is in outfits.ts. That's what they were called before Bim gave up selling coats.) */
 import { free } from './after';
+import { OUTFITS } from './outfits';
 import type { Goal } from './goal';
 import { underWay } from './quests';
 import { storyOf } from './story';
@@ -52,6 +53,10 @@ export function lessonGoal(hero: Hero): Goal | null {
 /** What he says when there's nothing left to teach. */
 export function bimSays(hero: Hero): string {
   const { ending } = storyOf(hero);
+  // (The King's Stair, and what's to be had there: one time in two, once it's up.)
+  if (ending && hero.outfits.some((id) => OUTFITS[id]?.from === 'stair')) {
+    if (hero.outfits.length % 2) return 'You didn’t get that last one from me! I’ve no idea how it’s done. I walked all the way round you and couldn’t find a seam. I’ve had to sit down.';
+  } else if (ending && (hero.stair ?? hero.outfits.length) % 2) return 'They’re giving out shapes on the King’s Stair, did you hear? Better than any of mine. I’d go up and get one myself, but the first fellow you meet is an orc with a hammer.';
   if (free(ending)) return 'Nine kings, and it was him every time! I offered to do shapes for the palace once, and he wouldn’t let me past the door. I thought it was my shoes.';
   const lines = [
     'Stand still a second and let me look at you. They’re all good for something, so think about how you fight.',

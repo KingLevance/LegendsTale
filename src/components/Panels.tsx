@@ -29,6 +29,7 @@ import type { ClimbView } from '../world/climb';
 import { SPEAKER } from '../world/exam';
 import { type Filter, Filters, passes, TurnMark } from './Filters';
 import { outfitDetail } from './Inventory';
+import { GiftStrip, gotHere, Ladder, nextGiftLine, StepGift, WonGifts } from './Stair';
 import { LessonTalk, MainQuest, QuestNews, QuestTalk, SideQuests } from './Quests';
 
 export function Btn({ label, onPress, kind = 'plain', disabled }: { label: string; onPress?: () => void; kind?: 'plain' | 'primary' | 'on'; disabled?: boolean }) {
@@ -131,6 +132,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const lesson = station.id === 'robes' && lessonFor(hero);
   const [later, setLater] = useState(false);
   const [page, setPage] = useState<BoardTab>(() => boardTab(hero));
+  const [ladder, setLadder] = useState(false);
   const [only, setOnly] = useState<Filter>('all');
   if (word && (!word.offer || listening) && !(station.school === 'shadow' && sallowWaiting(hero)))
     return (
@@ -236,6 +238,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     );
   }
 
+  if (ladder) return <LadderWindow hero={hero} onClose={() => setLadder(false)} />;
   const story = storyOf(hero);
   // (Nobody's at war any more. The armies still turn out for a mage who wants the practice, though.)
   const peace = (story.settled && story.choice === 'overthrow') || free(story.ending);
@@ -270,10 +273,28 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
       {page === 'contracts' && (
         <>
           <Text style={styles.muted}>{peace ? 'Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.' : 'Paid work for any mage with a license. Take these as often as you like, for the gold and the renown.'}</Text>
-          {list(openContracts(hero))}
+          {openContracts(hero).map((c) => (
+            <React.Fragment key={c.id}>
+              <ContractRow hero={hero} c={c} peace={peace} onAccept={onAccept} />
+              {c.id === STAIR && (
+                <GiftStrip hero={hero} take={<Btn label="Take them" kind="primary" onPress={() => (playSfx('victory'), dispatch({ type: 'claimStair' }))} />}>
+                  <Btn label="See all the rewards" onPress={() => setLadder(true)} />
+                </GiftStrip>
+              )}
+            </React.Fragment>
+          ))}
           {hero.licensed !== false && exam}
         </>
       )}
+    </Window>
+  );
+}
+
+/** Everything there is to be won on the King's Stair. */
+function LadderWindow({ hero, onClose }: { hero: Hero; onClose: () => void }) {
+  return (
+    <Window title="The King’s Stair" icon="kingsmark" subtitle="Win a step and what’s on it is yours to keep, even if you fall on the next one." onClose={onClose}>
+      <Ladder hero={hero} />
     </Window>
   );
 }
@@ -883,27 +904,40 @@ export function KingPanel({ path, onChoose }: { path: Path; onChoose: (e: Ending
 }
 
 /** On the King's Stair, between one step and the next: something to take on with you, or home. */
-export function StairPanel({ climb, onPick }: { climb: ClimbView; onPick: (what: BoonId | 'leave') => void }) {
+export function StairPanel({ hero, climb, onPick }: { hero: Hero; climb: ClimbView; onPick: (what: BoonId | 'leave') => void }) {
+  const [ladder, setLadder] = useState(false);
   const { at, won, offer, have, owed, next } = climb;
   const kept = (Object.keys(BOONS) as BoonId[]).map((id) => [id, have.filter((h) => h === id).length] as const).filter(([, n]) => n);
   const pay = payFor(at - won + 1, at);
+  const got = gotHere(hero, at, won === 1);
+  // (Once, not again on coming back from looking at the rest.)
+  const any = got.length > 0;
+  useEffect(() => {
+    if (any) playSfx('victory');
+  }, [any]);
+  if (ladder) return <LadderWindow hero={hero} onClose={() => setLadder(false)} />;
   return (
     <View style={[styles.scrim, { alignItems: 'center', justifyContent: 'center', padding: 12 }]} {...{ dataSet: { panel: '1' } }}>
-      <View style={[styles.slip, { maxWidth: 640, gap: 8 }]}>
-        <Text style={styles.title}>{owed ? `Before you start: ${owed} to pick` : `Step ${at} won`}</Text>
-        <Text style={[styles.muted, { textAlign: 'center' }]}>
-          {owed ? `You’re starting from step ${at}. ` : `So far: ${num(pay.gold)} gold · ${num(pay.renown)} renown · ${num(pay.xp)} XP. You keep it even if you fall. `}Next up: {next}
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
-          {offer.map((id) => (
-            <Pressable key={id} onPress={() => onPick(id)} style={[styles.choice, styles.boon]} accessibilityRole="button" accessibilityLabel={`${BOONS[id].name}. ${BOONS[id].means}`}>
-              <Text style={styles.choiceName}>{BOONS[id].name}</Text>
-              <Text style={styles.choiceMeans}>{BOONS[id].means}</Text>
-            </Pressable>
-          ))}
-        </View>
-        {kept.length > 0 && <Text style={[styles.muted, { textAlign: 'center' }]}>You’ve got: {kept.map(([id, n]) => `${BOONS[id].name}${n > 1 ? ` ×${n}` : ''}`).join(' · ')}</Text>}
-        {!owed && <Btn label="Go home with what you’ve won" onPress={() => onPick('leave')} />}
+      <View style={[styles.slip, { width: '100%', maxWidth: 640, maxHeight: '100%' }]}>
+        <ScrollView style={{ flexGrow: 0, width: '100%' }} contentContainerStyle={{ alignItems: 'center', gap: 8 }}>
+          <Text style={styles.title}>{owed ? `Before you start: ${owed} to pick` : `Step ${at} won`}</Text>
+          <Text style={[styles.muted, { textAlign: 'center' }]}>
+            {owed ? `You’re starting from step ${at}. ` : `So far: ${num(pay.gold)} gold · ${num(pay.renown)} renown · ${num(pay.xp)} XP. You keep it even if you fall. `}Next up: {next}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
+            {offer.map((id) => (
+              <Pressable key={id} onPress={() => onPick(id)} style={[styles.choice, styles.boon]} accessibilityRole="button" accessibilityLabel={`${BOONS[id].name}. ${BOONS[id].means}`}>
+                <Text style={styles.choiceName}>{BOONS[id].name}</Text>
+                <Text style={styles.choiceMeans}>{BOONS[id].means}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <StepGift hero={hero} at={at} got={got}>
+            <Btn label="See all" onPress={() => setLadder(true)} />
+          </StepGift>
+          {kept.length > 0 && <Text style={[styles.muted, { textAlign: 'center' }]}>You’ve got: {kept.map(([id, n]) => `${BOONS[id].name}${n > 1 ? ` ×${n}` : ''}`).join(' · ')}</Text>}
+          {!owed && <Btn label="Go home with what you’ve won" onPress={() => onPick('leave')} />}
+        </ScrollView>
       </View>
     </View>
   );
@@ -946,7 +980,7 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
         <Text style={[styles.result, { color: payout.victory ? colors.good : colors.hp }]}>{payout.climb ? (payout.climb.to >= payout.climb.from ? `STEP ${payout.climb.to}` : 'BACK DOWN') : payout.followed ? 'ESKERFELL' : calm ? 'NOBODY SAW YOU' : payout.victory ? 'VICTORY' : 'DEFEAT'}</Text>
         <Text style={styles.muted}>{c?.name}</Text>
         {payout.climb && <Text style={[styles.payLine, { color: colors.trim }]}>{payout.climb.topped ? `You beat yourself, at the top! +${num(TOP_GOLD)} gold for that. The stairs go on, if you do.` : payout.newBest ? 'That’s the furthest you’ve ever got!' : `The furthest you’ve got is step ${payout.climb.best}.`}</Text>}
-        <View style={payout.clue || payout.revealed || payout.quests || told ? styles.beside : styles.stack}>
+        <View style={payout.clue || payout.revealed || payout.quests || payout.climb?.gifts || told ? styles.beside : styles.stack}>
           <View style={styles.stack}>
             <ReportCard payout={payout} />
             <View style={styles.pay}>
@@ -965,9 +999,11 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
               {payout.drop && <Text style={[styles.payLine, { color: ELEMENT_COLOR.storm }]}>{payout.dropId && payout.dropId in OUTFITS ? `You’ve got the pattern of a new form: ${payout.drop}!` : `Found in the spoils: ${payout.drop}!`}</Text>}
               {payout.levelsGained > 0 && <Text style={[styles.payLine, { color: colors.accent }]}>{topLevel(hero) ? `Level ${hero.level}. That’s as high as it goes!` : `Level up! You’re level ${hero.level}.`}</Text>}
               {payout.rankUp && <Text style={[styles.payLine, { color: colors.trim }]}>The guild names you {payout.rankUp}! {rankGift(RANKS.findIndex((r) => r.name === payout.rankUp))}</Text>}
+              {payout.climb && <Text style={styles.muted}>{nextGiftLine(hero)}</Text>}
             </View>
           </View>
           {payout.quests && <QuestNews moved={payout.quests} />}
+          {payout.climb?.gifts && <WonGifts hero={hero} gifts={payout.climb.gifts} />}
           {told ? (
             <View style={[styles.note, { width: 262, gap: 4 }]}>
               <Text style={styles.noteTitle}>{told.title}</Text>
@@ -1021,7 +1057,7 @@ const styles = StyleSheet.create({
   rowActive: { borderColor: colors.trim },
   rowName: { color: colors.text, fontWeight: '800', fontSize: 14 },
   detail: { color: colors.accent, fontSize: 11.5 },
-  rowActions: { flexDirection: 'row', gap: 6, alignItems: 'center', maxWidth: 190, justifyContent: 'flex-end' },
+  rowActions: { flexDirection: 'row', gap: 6, alignItems: 'center', maxWidth: 240, justifyContent: 'flex-end' },
   locked: { color: colors.muted, fontSize: 11.5, textAlign: 'right', maxWidth: 170 },
   btn: { backgroundColor: colors.border, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: 8, minWidth: 36, alignItems: 'center' },
   btnPrimary: { backgroundColor: '#9a7420' },

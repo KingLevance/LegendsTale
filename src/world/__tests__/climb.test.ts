@@ -8,7 +8,7 @@ import type { GameState, Hero } from '../../engine/types';
 import { boosted, hardAt, makeClimb, STAIR_R } from '../climb';
 import { wayOf } from '../guide';
 import { makeInput } from '../input';
-import { damageObstacle, makeBattleSim, type Sim, step } from '../sim';
+import { damageObstacle, makeBattleSim, type Sim, type SimEvent, step } from '../sim';
 import { GEAR } from './botPlay';
 
 const hero = (level = 30) => ({ ...newGame(1, 'Bot', 'fire').hero, ...GEAR[4], level, licensed: true, story: { clues: [], met: 0, beaten: 0, revealed: true, settled: true, choice: 'overthrow', ending: 'overthrow' } }) as unknown as Hero;
@@ -51,7 +51,10 @@ describe('the King’s Stair', () => {
     damageObstacle(sim, o, 1e6, o.x + 5, o.z);
     expect(o.broken).toBe(true);
     down(sim);
-    go(12);
+    // (Said once, as it's won: that's what whatever's on the step is given by.)
+    const said: SimEvent[] = [];
+    for (let t = 0; t < 12; t += 1 / 30) said.push(...step(sim, makeInput(), stats, hero().loadout, 1 / 30));
+    expect(said.filter((e) => e.type === 'stepWon')).toEqual([{ type: 'stepWon', step: 1 }]);
     expect(c.stage).toBe('choose');
     expect(new Set(c.offer).size).toBe(3);
     const t = sim.time;

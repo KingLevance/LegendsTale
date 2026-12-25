@@ -27,6 +27,10 @@ const ICONS: Record<string, ImageSourcePropType> = {
   wear_gravecrown: require('../../assets/icons/wear_gravecrown.png'),
   wear_warchief: require('../../assets/icons/wear_warchief.png'),
   wear_hellkin: require('../../assets/icons/wear_hellkin.png'),
+  wear_coldwarden: require('../../assets/icons/wear_coldwarden.png'),
+  wear_karrow: require('../../assets/icons/wear_karrow.png'),
+  wear_oldking: require('../../assets/icons/wear_oldking.png'),
+  wear_starself: require('../../assets/icons/wear_starself.png'),
   firebolt: require('../../assets/icons/firebolt.png'),
   fireball: require('../../assets/icons/fireball.png'),
   meteor: require('../../assets/icons/meteor.png'),
@@ -145,6 +149,8 @@ const ICONS: Record<string, ImageSourcePropType> = {
   testing: require('../../assets/icons/testing.png'),
   fallen: require('../../assets/icons/fallen.png'),
   robes: require('../../assets/icons/robes.png'),
+  purse: require('../../assets/icons/purse.png'),
+  kingsmark: require('../../assets/icons/kingsmark.png'),
 };
 
 export function Icon({ name, size }: { name?: string | null; size: number }) {

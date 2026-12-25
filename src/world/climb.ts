@@ -91,6 +91,8 @@ export interface ClimbKit {
   heal(share: number): void;
   life(): void;
   feed(line: string): void;
+  /** That's step `n` won, and whatever's on it is yours (see engine/stairgifts.ts). */
+  won(n: number): void;
 }
 export interface Climber {
   x: number;
@@ -121,6 +123,7 @@ export function stepClimb(c: Climb, p: Climber, dt: number, random: () => number
     if (c.t > 0.5 && kit.clear()) {
       go('won');
       kit.feed(`Step ${c.at} won!`);
+      kit.won(c.at);
     }
   } else if (c.stage === 'won') {
     if (c.t > WON) {

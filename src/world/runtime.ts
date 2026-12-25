@@ -577,6 +577,7 @@ export class WorldRuntime {
       // (The exam pays in paper: the screen sees it's over, and hands you your license.)
       else if (e.type === 'finished' && this.mode.kind !== 'exam') this.dispatch({ type: 'contractFinished', result: e.result });
       else if (e.type === 'scroll') this.dispatch({ type: 'foundScroll', id: e.id });
+      else if (e.type === 'stepWon') this.dispatch({ type: 'stepWon', step: e.step });
       else if (e.type === 'recalled') this.dispatch({ type: 'recalled' });
       else if (e.type === 'watch') {
         this.watch = { x: e.x, z: e.z, time: 1.5 };

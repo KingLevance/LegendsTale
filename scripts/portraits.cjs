@@ -31,7 +31,9 @@ const hat = (i) => new RegExp(`id: '${i}'.*?hat: '(\\w+)'`).exec(src)?.[1] ?? 'o
         for (const o of sc.children) if (o !== me && !o.isLight && !o.target) o.visible = o.isLight || o === me;
         const { x, y, z } = me.position;
         cam.fov = 26; cam.near = 0.1; cam.updateProjectionMatrix();
-        cam.position.set(x + 1.5, y + 1.95, z + 3.9); cam.lookAt(x, y + 1.62, z); cam.updateMatrixWorld();
+        // (As high as their face is: a golem's is a good way up.)
+        const h = me.getObjectByName('head'), up = h ? Math.max(0, h.matrixWorld.elements[13] - y - 1.4) : 0;
+        cam.position.set(x + 1.5, y + 1.95 + up, z + 3.9 + up); cam.lookAt(x, y + 1.62 + up, z); cam.updateMatrixWorld();
       }
       d(sc, cam, ...a);
     };

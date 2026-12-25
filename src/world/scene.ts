@@ -35,6 +35,7 @@ import type { ModelName } from './models';
 import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, paletteOf, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
 import { CAMERA_DISTANCE } from './input';
+import { Aura, AURA_SIZE, hasAura, starlit, STARS_TIME } from './aura';
 import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel, twistOf } from './characters';
 import { stepAt } from '../engine/climb';
 import { RISE } from './climb';
@@ -57,7 +58,7 @@ import { LatticeView } from './latticeview';
 const MORPH = [0.42, 1.15] as const;
 
 /** Which figure each outfit puts on the hero. */
-const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling' };
+const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling', coldwarden: 'frostGolem', karrow: 'boneGolem', oldking: 'mage', starself: 'mage' };
 /** Whose head each hat comes off (or which is made in characters.ts); none for the outfit's own. */
 const HAT_FROM: Record<HatId, ModelName | 'crown' | 'straw' | undefined> = { own: undefined, wizard: 'mage', helm: 'knight', furs: 'barbarian', hood: 'skeletonRogue', ragged: 'skeletonMage', horned: 'skeletonWarrior', crown: 'crown', straw: 'straw' };
 /** The hat an appearance puts on, if not its outfit's own (only on an outfit whose head is bare under its hat). */
@@ -759,6 +760,8 @@ export class WorldScene {
   private weaponShown = true;
   private bladeColor = new THREE.Color('#4fd8ff');
   private book: Book | null = null;
+  /** What hangs about a form from the King's Stair. */
+  private aura: Aura | null = null;
   private bookGlow = new THREE.Color();
   private bookPos = new THREE.Vector3();
   private bookVel = new THREE.Vector3();
@@ -1162,8 +1165,18 @@ export class WorldScene {
     this.weaponShown = shown;
     if (gear.color) this.bladeColor.set(gear.color);
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
-    this.heroDress = { dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, skin: app?.skin ?? undefined, hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || undefined, hairColor: app?.hairColor ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
+    // (Those from the King's Stair are bigger than most, and have more about them: see aura.ts.)
+    const own = app?.outfit;
+    const king = own === 'oldking';
+    this.heroDress = { size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
     this.hero = this.makeBody('mage', this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
+    if (this.aura?.form === own) this.aura?.moved();
+    else {
+      if (this.aura?.mesh) this.scene.remove(this.aura.mesh);
+      this.aura?.dispose();
+      this.aura = hasAura(own) ? new Aura(own) : null;
+      if (this.aura?.mesh) this.scene.add(this.aura.mesh);
+    }
     this.heroHead = undefined;
     this.heroLeft = undefined;
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
@@ -2830,7 +2843,10 @@ export class WorldScene {
           if (p.castWhat.includes('sword')) hs.swing = 1;
           if (p.castWhat === 'page' || p.castWhat === 'fan' || p.castWhat === 'storm') hs.flip = 0;
           if (p.castWhat === 'storm') hs.spin = 1;
-          if (!p.castWhat.startsWith('charge')) this.castSparks(ch, hs.castColor);
+          if (!p.castWhat.startsWith('charge')) {
+            this.castSparks(ch, hs.castColor);
+            if (!cut) this.aura?.cast(h.root, this.particles);
+          }
         } else if (hs.charge > 0 && p.charge === 0) ch.release();
         // (The lattice held shut: the hand stays up to it.)
         else if (!!p.lattice?.held !== hs.shut) {
@@ -2947,6 +2963,8 @@ export class WorldScene {
       if (h.rig.orb) h.rig.orb.scale.setScalar(p.casting > 0 ? 1.7 : 1 + Math.sin(this.clock * 4) * 0.1);
     }
     if (this.book) this.drawBook(sim, shrink, dt);
+    STARS_TIME.value = this.clock % 1000;
+    this.aura?.update({ dt, clock: this.clock, root: h.root, yaw: hs.yaw, speed: Math.hypot(p.vx, p.vz), onGround: p.onGround, dashing: !!p.dash, shown: h.root.visible && !down && !lying && !tr && !cut?.bare && this.morph < 0, cut: !!cut }, this.particles);
     hs.casts = p.casts;
     hs.charge = p.charge;
     hs.deflects = p.deflects;
@@ -3881,6 +3899,7 @@ export class WorldScene {
           for (const x of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) mats.add(x);
         });
     this.particles.dispose();
+    this.aura?.dispose();
     this.post?.dispose();
     this.crowd.dispose();
     this.stage.dispose();

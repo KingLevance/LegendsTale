@@ -29,9 +29,12 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   | 'blooddraw';
 
 /** What the mage wears: how they look, and what it does for them (see outfits.ts). */
-export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin';
-/** Where a weapon or an outfit comes from: a shop, the spoils of a contract, or somebody's thanks (see quests.ts). */
-export type Source = 'shop' | 'found' | 'quest' | 'won';
+export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin'
+  // Won on the King's Stair (stairgifts.ts).
+  | 'coldwarden' | 'karrow' | 'oldking' | 'starself';
+/** Where a weapon or an outfit comes from: a shop, the spoils of a contract, somebody's thanks (see quests.ts), or a step
+    of the King's Stair (stairgifts.ts). */
+export type Source = 'shop' | 'found' | 'quest' | 'won' | 'stair';
 /** What's on your head: the outfit's own hat, or one of the others. */
 /** A way of wearing your hair (see HAIR in outfits.ts). */
 export type HairId = 'tied' | 'short' | 'waves' | 'loose' | 'high' | 'buns' | 'curls' | 'goatee' | 'mane' | 'beard';
@@ -260,6 +263,10 @@ export interface Hero {
   shaping?: 1 | 2 | 3;
   /** The most steps of the King's Stair they've ever won (see climb.ts). */
   stair?: number;
+  /** What they've had for it, by step: what it was, or 'gold' in place of it (see stairgifts.ts); and which of those
+      they've not been shown on a pay slip yet. */
+  gifts?: Record<number, string>;
+  newGifts?: number[];
   /** They've been shown round Lantern House (see lodge.ts). */
   housed?: boolean;
   /** ...and they've been in Venn's room there, and been surprised at it. */
@@ -378,8 +385,9 @@ export interface Payout {
   score?: number;
   perMinute?: number;
   newBest?: boolean;
-  /** The King's Stair: the step started from, the last one won, and whether you'd ever been to the top of it before. */
-  climb?: { from: number; to: number; best: number; topped?: boolean };
+  /** The King's Stair: the step started from, the last one won, whether you'd ever been to the top of it before, and the
+      steps that had something on them for you. */
+  climb?: { from: number; to: number; best: number; topped?: boolean; gifts?: number[] };
 }
 
 export interface GameState {
@@ -400,6 +408,9 @@ export type Action =
   /** Taught by a school's teacher, for gold; or read off a scroll found on the field, for nothing. */
   | { type: 'buySpell'; id: SpellId }
   | { type: 'foundScroll'; id: SpellId }
+  /** A step of the King's Stair won, while you're still up there; and whatever's owed you for steps won long since. */
+  | { type: 'stepWon'; step: number }
+  | { type: 'claimStair' }
   | { type: 'recalled' }
   /** What Mr. Sallow had under the counter. */
   | { type: 'rubbing' }

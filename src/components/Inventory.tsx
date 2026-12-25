@@ -10,6 +10,7 @@ import { DYES, ELEMENT_COLOR, FREE_GEAR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFIT
 import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, topLevel } from '../engine/game';
 import { canLayer } from '../engine/forms';
 import { questFor, STORIED } from '../engine/quests';
+import { stepOf } from '../engine/stairgifts';
 import { MAGIC } from '../engine/schools';
 import type { Action, Appearance, GameState, OutfitDef, OutfitId, SpellId, StaffDef, StaffId, WeaponKind } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
@@ -122,7 +123,7 @@ function Stats({ now, then }: { now: BattleStats; then: BattleStats }) {
   );
 }
 
-const RIM: Record<OutfitDef['from'], string> = { shop: '#7d77b8', found: '#5cc8ff', quest: '#ffc94a', won: '#ff8a5c' };
+const RIM: Record<OutfitDef['from'], string> = { shop: '#7d77b8', found: '#5cc8ff', quest: '#ffc94a', won: '#ff8a5c', stair: '#c79bff' };
 
 function Tile({ icon, name, rim, dot, on, picked, owned, onPress }: { icon: string; name: string; rim: string; dot?: string; on: boolean; picked: boolean; owned: boolean; onPress: () => void }) {
   return (
@@ -139,6 +140,7 @@ function Tile({ icon, name, rim, dot, on, picked, owned, onPress }: { icon: stri
 /** Where to get what isn't yours. */
 export function whereFrom(d: Pick<StaffDef | OutfitDef, 'id' | 'rank' | 'price' | 'from'>, shop: string): string {
   if (d.from === 'won') return 'It belongs to somebody, and he’s still using it. You’ll meet him at the end of the story.';
+  if (d.from === 'stair') return `Won on the King’s Stair${stepOf(d.id) ? `, step ${stepOf(d.id)}` : ''}. The Stair goes up on the Guild Board once the story’s over.`;
   const form = d.id in OUTFITS;
   if (d.from === 'found') return `${form ? 'You’d have to beat one to get its pattern. It turns up' : 'Turns up'} in the spoils of ${d.rank > 1 ? `tier ${d.rank} contracts and harder` : 'any contract'}.`;
   if (d.from === 'quest') {

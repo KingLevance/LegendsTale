@@ -155,6 +155,8 @@ Eight quests, one to a teacher (`src/engine/quests.ts`), each ending with a weap
 ## The King’s Stair (built)
 Something to do once it's all over, on either road (`src/engine/climb.ts` for who's there and what it pays, `src/world/climb.ts` for how it goes). Emeric had a tower in the clouds that nobody knew about. There's an echo on every step of it, of somebody he was scared of, and he went up there to practice on them. You go up alone, one step at a time, and pick something to take on with you after each. Who's there: the Pit Champion, the Captain of the Ridge, the Count, the Bramble, the Cold Warden, the Bone Scholar, the King's Keeper (and the Captain), What Ate Karrow, the Two Champions, and last of all you: he was more scared of you than of anybody. Then it's round again, and worse. They're echoes, so it doesn't matter who's already been beaten, or how.
 
+Some of the echoes leave something behind when they're beaten, and it's yours whatever happens on the next step (`src/engine/stairgifts.ts`). Four of them are shapes nobody can teach: the Cold Warden, What Ate Karrow (with other people's crowns still following it about), the Old King at his best with nine lights at his back, and last of all your own echo, which is you made out of the night sky. Bim walks all round you looking for the seam, and has to sit down.
+
 ## Ideas kept for later
 - Battlefields keep their scars.
 - Grudges can turn to trust, which decides who stands with you.

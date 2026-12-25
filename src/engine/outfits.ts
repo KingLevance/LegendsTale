@@ -16,7 +16,7 @@ export const OUTFITS: Record<OutfitId, OutfitDef> = {
   wayfarer: o({ id: 'wayfarer', name: 'Wayfarer', description: 'Somebody who’s walked a very long way and didn’t mind. There’s a quiver, and you’ll never need it.', good: 'A bit of everything', hp: 35, mana: 25, ward: 1, speed: 0.03, dyes: 'cape', hats: true, bare: true, price: 280, rank: 0, from: 'shop' }),
   witch: o({ id: 'witch', name: 'Hedge Witch', description: 'Red hair, round glasses and a hat with room in it. The pockets are full of string, and you don’t remember putting it there.', good: 'Mana that keeps coming', hp: 10, mana: 50, regen: 2.5, hats: true, bare: true, price: 340, rank: 0, from: 'shop' }),
   knight: o({ id: 'knight', name: 'Spellblade', description: 'Broad shoulders and a plumed helm, for mages who like the front line. Doors feel smaller.', good: 'Tough, a little slow', hp: 90, ward: 4, speed: -0.04, hats: true, bare: true, price: 650, rank: 1, from: 'shop' }),
-  ninja: o({ id: 'ninja', name: 'Nightrunner', description: 'Dark cloth, a red sash and very quiet knees. The headband was somebody else’s idea.', good: 'The fastest there is', hp: 25, speed: 0.14, haste: 0.08, bare: true, price: 850, rank: 1, from: 'shop' }),
+  ninja: o({ id: 'ninja', name: 'Nightrunner', description: 'Dark cloth, a red sash and very quiet knees. The headband was somebody else’s idea.', good: 'Very fast, and very quiet', hp: 25, speed: 0.14, haste: 0.08, bare: true, price: 850, rank: 1, from: 'shop' }),
   cleric: o({ id: 'cleric', name: 'Ironveil Sister', description: 'A nun, with mail on under the habit and studs on her knuckles. She was a very particular sort of nun.', good: 'Steady: health, mana and ward', hp: 70, mana: 30, ward: 3, regen: 1, bare: true, price: 950, rank: 1, from: 'shop' }),
   paladin: o({ id: 'paladin', name: 'Dawnguard', description: 'Bright plate and a winged great helm. You shine even at dusk, so it’s hard to get to sleep.', good: 'A wall you can wear', hp: 140, ward: 7, speed: -0.04, dyes: 'cape', price: 1900, rank: 2, from: 'shop' }),
   regalia: o({ id: 'regalia', name: 'Gilded Mage', description: 'Cloth of gold and a crown. People stand up when you come in, and then don’t know what to do.', good: 'The best Bim has to teach', hp: 150, mana: 80, ward: 6, regen: 2, power: 0.06, color: '#e8c14a', hat: 'crown', hats: true, bare: true, price: 3600, rank: 4, from: 'shop' }),
@@ -35,6 +35,12 @@ export const OUTFITS: Record<OutfitId, OutfitDef> = {
   warchief: o({ id: 'warchief', name: 'Warchief', description: 'An orc chieftain, tusks and all. Soup takes some practice.', good: 'More health than anyone needs', hp: 260, ward: 4, power: 0.04, speed: -0.03, dyes: 'none', price: 0, rank: 4, from: 'found' }),
   // Earned.
   hellkin: o({ id: 'hellkin', name: 'Hellkin', description: 'Horns, a tail and a very old leather vest. It came with the sword, and it seems to have opinions.', good: 'Power, and 4% of it back as health', hp: 90, speed: 0.05, power: 0.14, leech: 0.04, bare: true, price: 0, rank: 3, from: 'quest' }),
+  // Won on the King's Stair (stairgifts.ts), and better than anything above: each does its own thing better than any of
+  // them, and nothing worse than the ones that were for that.
+  coldwarden: o({ id: 'coldwarden', name: 'Cold Warden', description: 'Ice all the way through, with a very long memory. Your tea won’t stay hot in this one.', good: 'The hardest there is to put down', hp: 380, mana: 60, ward: 14, regen: 2, power: 0.1, thorns: 0.7, dyes: 'none', price: 0, rank: 5, from: 'stair' }),
+  karrow: o({ id: 'karrow', name: 'What Ate Karrow', description: 'It ate a whole country once, crowns and all, and a few of the crowns still follow it about. Have a proper breakfast first.', good: 'Drinks back 7% of your damage', hp: 240, mana: 60, ward: 6, speed: 0.05, power: 0.18, leech: 0.07, dyes: 'none', price: 0, rank: 5, from: 'stair' }),
+  oldking: o({ id: 'oldking', name: 'The Old King', description: 'The King of Aurelia at his very best, long before his back went. People will try to kneel, so walk quickly.', good: 'The strongest magic there is', hp: 150, mana: 200, ward: 6, regen: 6, power: 0.32, color: '#2c4a9e', hat: 'crown', hats: true, bare: true, price: 0, rank: 5, from: 'stair' }),
+  starself: o({ id: 'starself', name: 'Your Own Echo', description: 'It’s you, made out of the night sky. It knows everything you know, and it looks as if it slept better.', good: 'The quickest, and good at everything', hp: 200, mana: 120, ward: 6, regen: 3, speed: 0.18, haste: 0.2, power: 0.2, leech: 0.03, color: '#3a3f8f', hats: true, bare: true, price: 0, rank: 5, from: 'stair' }),
 };
 
 /** Ways of wearing your hair, for any form with a bare head of its own (HAIRED). */
@@ -50,7 +56,7 @@ export const HAIR: Record<HairId, { id: HairId; name: string }> = {
   mane: { id: 'mane', name: 'Long, with a beard' },
   beard: { id: 'beard', name: 'Bald, with a beard' },
 };
-export const HAIRED = new Set<OutfitId>(['wizard', 'regalia', 'duelist', 'wayfarer', 'witch', 'knight', 'ninja', 'wildheart', 'vampire']);
+export const HAIRED = new Set<OutfitId>(['wizard', 'regalia', 'duelist', 'wayfarer', 'witch', 'knight', 'ninja', 'wildheart', 'vampire', 'oldking', 'starself']);
 export const HAIR_COLORS: { name: string; color: string }[] = [
   { name: 'Black', color: '#1d1a20' },
   { name: 'Dark brown', color: '#3f2a20' },

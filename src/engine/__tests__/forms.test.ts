@@ -46,5 +46,10 @@ describe('changing shape', () => {
     const { hero } = start();
     expect(bimSays(hero)).not.toContain('Nine kings');
     expect(bimSays({ ...hero, story: { clues: [], met: 0, beaten: 0, ending: 'sit' } as never })).not.toContain('Nine kings');
+    // (And that there's a better class of shape about, once there's somewhere to get one.)
+    const after = { ...hero, story: { clues: [], met: 0, beaten: 0, ending: 'overthrow' } as never };
+    expect(bimSays({ ...after, stair: 1 })).toContain('King’s Stair');
+    expect(bimSays({ ...after, stair: 5, outfits: ['wizard', 'knight', 'coldwarden'] })).toContain('from me');
+    expect(bimSays({ ...after, stair: 2 })).toContain('Nine kings');
   });
 });

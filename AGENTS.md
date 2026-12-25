@@ -266,6 +266,12 @@ that it no longer fits, update the script; don't just delete it.
   `HATS` in content.ts) is the rigid hat mesh off another figure's head, or one of two made in characters.ts (crown,
   straw hat), set on the same `head` bone. Only outfits marked `hats` in `OUTFITS` take one (the others' headgear is
   their head). A model the hero needs that isn't loaded yet is fetched before the hero is rebuilt (`heroModels`).
+- What there is to win on the King's Stair is the `LADDER` in `src/engine/stairgifts.ts`: by step, a form, or a weapon or
+  spell (the first on its list they haven't got; if they've got them all, or the form, it's gold, and every preview says
+  so). It's given the moment the step is won (`stepWon`, sent by the runtime) and written in `hero.gifts`, and nothing is
+  worked out from where a climb started. A save from before gets what it's owed at the board (`claimStair`), or with the
+  next step won. A form won there is `from: 'stair'`; what hangs about it is in `src/world/aura.ts` (one mesh and the
+  shared sparks, hidden in special moves), and `HERO_BUILD` (characters.ts) is a golem's build for when it's the hero.
 - On a front your side is outnumbered on purpose: `UNDERDOG` (sim.ts) is its share of the enemy's field strength, made
   up for by `VETERANS` (each ally tougher) and `HERO_KILL` (what a foe you fell costs their reserves). The three are
   set together against `bot.test.ts`; the reserves are even. Raids were already outnumbered and are unchanged.
