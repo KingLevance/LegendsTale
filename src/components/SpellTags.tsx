@@ -3,6 +3,7 @@
    the staff to pick one. Then they're gone. Hold a spell down and there's a card with the rest of it. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
+import type { Fit } from '../engine/affinity';
 import type { SpellTag } from '../engine/rarity';
 import { Icon } from '../ui/Icon';
 
@@ -12,6 +13,13 @@ const LINGER = 2600;
 const WIDE = 124;
 
 export const Stars = ({ of, size = 8 }: { of: SpellTag['rarity']; size?: number }) => <Text style={{ color: of.color, fontSize: size, letterSpacing: 0.5 }}>{'★'.repeat(of.stars)}</Text>;
+
+/** Strong against them, or weak: an arrow up or down at the shoulder of its button, centered on (x, y). */
+export const FitMark = ({ fit, x, y }: { fit: Fit; x: number; y: number }) => (
+  <View pointerEvents="none" style={[styles.fit, { left: x - 10, top: y - 10 }, fit < 0 && styles.fitWeak]} accessibilityLabel={fit > 0 ? 'Strong against them' : 'Weak against them'}>
+    <View style={[styles.arrow, fit < 0 && styles.arrowDown]} />
+  </View>
+);
 
 /** `turned` changes with whatever's on the buttons; `held` keeps them up. */
 export function SpellNames({ tags, at, turned, held }: { tags: (SpellTag | null)[]; at: ({ x: number; y: number; r: number } | undefined)[]; turned: string; held: boolean }) {
@@ -59,6 +67,10 @@ export function SpellCard({ tag, right, bottom }: { tag: SpellTag; right: number
 
 const shade = { textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } };
 const styles = StyleSheet.create({
+  fit: { position: 'absolute', width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: '#0b0820', backgroundColor: '#ffd42e', alignItems: 'center', justifyContent: 'center' },
+  fitWeak: { backgroundColor: '#8d8ca3' },
+  arrow: { width: 0, height: 0, borderLeftWidth: 5, borderRightWidth: 5, borderBottomWidth: 8, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: '#2a1500' },
+  arrowDown: { transform: [{ rotate: '180deg' }], borderBottomColor: '#17152c' },
   tag: { position: 'absolute', width: WIDE, alignItems: 'center' },
   name: { color: '#fff', fontSize: 11, fontWeight: '900', paddingHorizontal: 2, ...shade, textShadowRadius: 5 },
   amount: { color: '#ffe9a8', fontSize: 10, fontWeight: '900', backgroundColor: 'rgba(14,11,36,0.82)', borderRadius: 6, overflow: 'hidden', paddingHorizontal: 5, paddingVertical: 1 },

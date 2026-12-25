@@ -117,6 +117,8 @@ export interface OutfitDef {
   description: string;
   /** What it's good for, in a few words. */
   good: string;
+  /** What it's made of, if it's anything in particular (see affinity.ts). */
+  element?: Element;
   hp: number;
   mana: number;
   /** Damage taken is reduced by this much, flat. */

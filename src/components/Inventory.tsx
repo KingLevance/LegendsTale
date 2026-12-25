@@ -4,14 +4,16 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Press as Pressable, Scroll as ScrollView, useTurn } from '../ui/Press';
+import { ElementChart, Mark } from './Elements';
 import { type Filter, Filters, passes, TurnMark } from './Filters';
 import { WeaponIcon } from './Stair';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DYES, ELEMENT_COLOR, FREE_GEAR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
 import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, topLevel } from '../engine/game';
+import { formNote } from '../engine/affinity';
 import { canLayer } from '../engine/forms';
 import { giver, questFor, QUESTS, STORIED } from '../engine/quests';
-import { inOrder, type Rarity, rarityOf, type SpellOrder } from '../engine/rarity';
+import { inFormOf, inOrder, type Rarity, rarityOf, type SpellOrder } from '../engine/rarity';
 import { forgedAt, isForged, stepOf, titled, TITLES, titlesOf, TRAILS, trailsOf } from '../engine/stairgifts';
 import { MAGIC } from '../engine/schools';
 import type { Action, Appearance, GameState, OutfitDef, OutfitId, SpellId, StaffDef, StaffId, WeaponKind } from '../engine/types';
@@ -21,11 +23,12 @@ import { colors, radius, spacing } from '../ui/theme';
 import { cutDef } from '../world/cutaway';
 import { specialFor } from '../world/sim';
 
-type Tab = 'weapon' | 'outfit' | 'spells' | 'look';
+type Tab = 'weapon' | 'outfit' | 'spells' | 'elements' | 'look';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'weapon', label: 'Weapons' },
   { id: 'outfit', label: 'Forms' },
   { id: 'spells', label: 'Spells' },
+  { id: 'elements', label: 'Elements' },
   { id: 'look', label: 'Look' },
 ];
 const PAGES = TABS.map((t) => t.id);
@@ -156,7 +159,7 @@ export function whereFrom(d: Pick<StaffDef | OutfitDef, 'id' | 'rank' | 'price' 
 /** What a form does, in one line. */
 export function outfitDetail(o: OutfitDef): string {
   const pct = (n: number, what: string) => (n ? `${n > 0 ? '+' : '−'}${Math.abs(Math.round(n * 100))}% ${what}` : '');
-  return [o.hp && `+${o.hp} health`, o.mana && `+${o.mana} mana`, o.regen && `+${o.regen} mana/s`, o.ward && `ward ${o.ward}`, pct(o.power, 'power'), pct(o.haste, 'attack speed'), pct(o.speed, 'speed'), o.leech && `drains ${Math.round(o.leech * 100)}%`, o.thorns && 'thorns'].filter(Boolean).join(' · ');
+  return [o.element && `${o.element} form`, o.hp && `+${o.hp} health`, o.mana && `+${o.mana} mana`, o.regen && `+${o.regen} mana/s`, o.ward && `ward ${o.ward}`, pct(o.power, 'power'), pct(o.haste, 'attack speed'), pct(o.speed, 'speed'), o.leech && `drains ${Math.round(o.leech * 100)}%`, o.thorns && 'thorns'].filter(Boolean).join(' · ');
 }
 
 export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: { state: GameState; dispatch: (a: Action) => void; trial: Trial | null; onTrial: (t: Trial | null) => void; onKeep: () => void; onClose: () => void }) {
@@ -232,17 +235,20 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
         ))}
         <TurnMark of="r1" />
       </View>
-      {tab !== 'look' && <Filters key={tab} on={only} onPick={(f) => setPicks({ ...picks, [tab]: f })} magic={tab !== 'outfit'} mine={tab === 'spells' ? 'Equipped' : 'Yours'} rest={tab === 'spells' ? 'Put away' : 'Not yet'} />}
+      {tab !== 'look' && tab !== 'elements' && <Filters key={tab} on={only} onPick={(f) => setPicks({ ...picks, [tab]: f })} magic mine={tab === 'spells' ? 'Equipped' : 'Yours'} rest={tab === 'spells' ? 'Put away' : 'Not yet'} />}
       {gear ? (
         <View style={styles.gear}>
           <ScrollView key={tab + only} style={{ flex: 1.12 }} contentContainerStyle={styles.tiles}>
             {tab === 'weapon'
               ? order(Object.values(STAFFS), hero.staffs).filter((w) => passes(only, hero.staffs.includes(w.id), w.element)).map((w) => <Tile key={w.id} icon={WEAPON_ICON[w.kind]} name={w.name} rim={RIM[w.from ?? 'shop']} dot={ELEMENT_COLOR[w.element]} on={loadout.staff === w.id} picked={staff.id === w.id} owned={hero.staffs.includes(w.id)} crown={isForged(hero, w.id)} onPress={() => onTrial(w.id === loadout.staff ? null : { staff: w.id })} />)
-              : order(Object.values(OUTFITS), hero.outfits).filter((o) => passes(only, hero.outfits.includes(o.id))).map((o) => <Tile key={o.id} icon={OUTFIT_ICON(o.id)} name={o.name} rim={RIM[o.from]} on={loadout.outfit === o.id} picked={outfit.id === o.id} owned={hero.outfits.includes(o.id)} onPress={() => onTrial(o.id === loadout.outfit ? null : { outfit: o.id })} />)}
+              : order(Object.values(OUTFITS), hero.outfits).filter((o) => passes(only, hero.outfits.includes(o.id), o.element)).map((o) => <Tile key={o.id} icon={OUTFIT_ICON(o.id)} name={o.name} rim={RIM[o.from]} dot={o.element && ELEMENT_COLOR[o.element]} on={loadout.outfit === o.id} picked={outfit.id === o.id} owned={hero.outfits.includes(o.id)} onPress={() => onTrial(o.id === loadout.outfit ? null : { outfit: o.id })} />)}
           </ScrollView>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
             <Text style={styles.pickName}>{def.name}</Text>
-            <Text style={[styles.detail, { color: RIM[def.from ?? 'shop'] }]}>{tab === 'weapon' ? `${KIND_NAME[staff.kind]} · ${staff.element}` : outfit.good}</Text>
+            <View style={styles.made}>
+              {def.element && <Mark of={def.element} size={18} />}
+              <Text style={[styles.detail, { flex: 1, color: RIM[def.from ?? 'shop'] }]}>{tab === 'weapon' ? `${KIND_NAME[staff.kind]} · ${staff.element}` : `${outfit.element ? `${outfit.element[0].toUpperCase()}${outfit.element.slice(1)} form · ` : ''}${outfit.good}`}</Text>
+            </View>
             {on ? (
               <Text style={styles.wearing}>✓ {tab === 'weapon' ? 'Equipped' : 'You’re holding it'}</Text>
             ) : owned || FREE_GEAR ? (
@@ -260,12 +266,15 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
             {tab === 'weapon' && hero.storied?.includes(staff.id) && <Text style={[styles.detail, { color: '#ffc94a', fontWeight: '900' }]}>✦ Storied: +{Math.round(STORIED * 100)}% power</Text>}
             {tab === 'weapon' && (isForged(hero, staff.id) ? <Text style={[styles.detail, { color: '#ffc94a', fontWeight: '900' }]}>♛ Kingforged: made over in gold, as strong as the best</Text> : hero.stair ? <Text style={styles.detail}>It can be kingforged: King’s Stair, step {forgedAt(staff.id)}</Text> : null)}
             <Stats now={now} then={then} />
+            {tab === 'outfit' && <Text style={styles.muted}>{formNote(outfit.element)}</Text>}
             {RANKS.slice(0, rankOf(hero.renown) + 1).map((r) => r.perk && <Text key={r.name} style={styles.muted}><Text style={{ color: colors.gold, fontWeight: '800' }}>{r.name}:</Text> {r.perk}</Text>)}
             <Text style={styles.muted}>{def.description}</Text>
             {tab === 'weapon' && <Text style={styles.muted}>Special move: <Text style={{ color: colors.text, fontWeight: '800' }}>{cutDef(specialFor({ ...loadout, staff: staff.id }))?.name}</Text></Text>}
             {tab === 'weapon' && <Text style={[styles.muted, resonanceOf(hero) > 0 && on && { color: ELEMENT_COLOR[element] }]}>{on ? resonanceNote(hero) : ''}</Text>}
           </ScrollView>
         </View>
+      ) : tab === 'elements' ? (
+        <ElementChart loadout={loadout} />
       ) : (
       <ScrollView key={tab + only} contentContainerStyle={styles.list}>
         {tab === 'spells' && <Text style={[styles.muted, resonanceOf(hero) > 0 && { color: ELEMENT_COLOR[element], fontWeight: '800' }]}>{resonanceNote(hero)}</Text>}
@@ -283,7 +292,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
             {spells
               .map((s) => {
                 const slot = loadout.spells.indexOf(s.id);
-                const words = spellWords(s, power);
+                const words = spellWords(s, power * inFormOf(s, now.form));
                 return (
                   <Item key={s.id} icon={SPELL_ICON(s.id)} name={s.name} rarity={rarityOf(s)} detail={`${s.element === element ? '✦ ' : ''}${words.school} · ${words.what} · ${words.cost} · ${s.cooldown}s`} active={slot >= 0}>
                     <View style={styles.slots}>
@@ -413,6 +422,7 @@ const styles = StyleSheet.create({
   worn: { position: 'absolute', right: 3, bottom: 0, color: colors.good, fontSize: 15, fontWeight: '900', textShadowColor: '#000', textShadowRadius: 3 },
   lock: { position: 'absolute', right: 2, bottom: 2 },
   pickName: { color: colors.text, fontWeight: '900', fontSize: 15 },
+  made: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   wearing: { color: colors.good, fontWeight: '900', fontSize: 12.5 },
   equip: { backgroundColor: '#9a7420', borderRadius: radius.sm, paddingVertical: 8, alignItems: 'center' },
   stats: { backgroundColor: 'rgba(0,0,0,0.25)', borderRadius: radius.md, paddingVertical: 5, paddingHorizontal: 8 },

@@ -13,6 +13,7 @@ import type { Action, ContractDef, Element, Hero, OutfitId } from '../engine/typ
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
+import { FoeMarks } from './Elements';
 import { outfitDetail } from './Inventory';
 
 const NAME: Record<string, string> = { orla: 'Orla', bim: 'Shaper Bim', venn: 'Grandmaster Venn' };
@@ -235,6 +236,7 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
             <Text style={styles.about}>{q.about}</Text>
             <Text style={styles.now}>◆ {step.goal}</Text>
             {step.kind !== 'talk' && <Text style={styles.small}>{workOf(hero, CONTRACT_BY_ID[step.contract])}</Text>}
+            {step.kind !== 'talk' && <FoeMarks c={CONTRACT_BY_ID[step.contract]} />}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name={WEAPON_ICON[STAFFS[q.staff].kind]} size={26} />
               <Text style={[styles.small, { flex: 1 }]}>

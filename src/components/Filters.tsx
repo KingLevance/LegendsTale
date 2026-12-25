@@ -7,12 +7,12 @@ import { ELEMENTS } from '../engine/schools';
 import type { Element } from '../engine/types';
 import { usePadKind } from '../pad/usePad';
 import { Icon } from '../ui/Icon';
+import { ELEMENT_ICON } from '../ui/icons';
 import { PadMark } from '../ui/PadMark';
 import { Press, useTurn } from '../ui/Press';
 import { colors, radius } from '../ui/theme';
 
 export type Filter = 'all' | 'mine' | 'rest' | Element;
-const SIGN: Record<Element, string> = { fire: 'fireball', frost: 'frostshard', storm: 'spark', earth: 'earthenfangs', wind: 'galecrescent', shadow: 'graspingdark', light: 'halo', arcane: 'arcaneorb' };
 const name = (f: string) => f[0].toUpperCase() + f.slice(1);
 
 /** Does this belong in it? */
@@ -33,7 +33,7 @@ export function Filters({ on, onPick, mine = 'Yours', rest = 'Not yet', magic = 
       <TurnMark of="l2" />
       {all.map((f) => (
         <Press key={f} onPress={() => onPick(f)} style={[words[f] ? styles.word : styles.sign, on === f && (words[f] ? styles.wordOn : { borderColor: '#ffffff', backgroundColor: ELEMENT_COLOR[f as Element] })]} accessibilityRole="button" accessibilityLabel={`Show ${words[f] ?? name(f)}`} accessibilityState={{ selected: on === f }}>
-          {words[f] ? <Text style={[styles.text, on === f && styles.textOn]}>{words[f]}</Text> : <Icon name={SIGN[f as Element]} size={22} />}
+          {words[f] ? <Text style={[styles.text, on === f && styles.textOn]}>{words[f]}</Text> : <Icon name={ELEMENT_ICON[f as Element]} size={22} />}
         </Press>
       ))}
       <TurnMark of="r2" />

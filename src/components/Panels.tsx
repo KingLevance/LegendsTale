@@ -8,7 +8,7 @@ import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { boardTab, type BoardTab, oldHunts, openContracts, storyContracts } from '../engine/board';
 import { type BoonId, BOONS, payFor, REST, STAIR, startFrom, SUMMIT, TOP_GOLD } from '../engine/climb';
-import { rarityOf } from '../engine/rarity';
+import { inFormOf, rarityOf } from '../engine/rarity';
 import { isForged, perksOf, powerOf } from '../engine/stairgifts';
 import { trackedGoal } from '../engine/goal';
 import { battleStats, contractLock, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
@@ -22,13 +22,14 @@ import { HOSTED, hostSays } from '../engine/lodge';
 import { FOUND, HAND, MATCHED, NIGHT_IDS, nightKind, pagesFor, RECORDS, STONES } from '../engine/records';
 import { playSfx } from '../audio/sound';
 import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, comparing, GATE, gateReady, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
-import type { Action, ContractDef, GameState, Hero, Payout, SpellDef } from '../engine/types';
+import type { Action, ContractDef, Element, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 import { whoAt, type Station } from '../world/arena';
 import type { ClimbView } from '../world/climb';
 import { SPEAKER } from '../world/exam';
+import { FoeMarks } from './Elements';
 import { type Filter, Filters, passes, TurnMark } from './Filters';
 import { outfitDetail } from './Inventory';
 import { GiftStrip, gotHere, Ladder, LadderPages, nextGiftLine, pageFor, StepGift, Summit, WonGifts } from './Stair';
@@ -99,13 +100,14 @@ function LearnButton({ hero, spell, onLearn }: { hero: Hero; spell: SpellDef; on
   );
 }
 
-function Row({ icon, name, detail, description, children, active }: { icon: string; name: string; detail: string; description: string; children: React.ReactNode; active?: boolean }) {
+function Row({ icon, name, detail, foes, description, children, active }: { icon: string; name: string; detail: string; foes?: React.ReactNode; description: string; children: React.ReactNode; active?: boolean }) {
   return (
     <View style={[styles.row, active && styles.rowActive]}>
       <Icon name={icon} size={38} />
       <View style={{ flex: 1 }}>
         <Text style={styles.rowName}>{name}</Text>
         <Text style={styles.detail}>{detail}</Text>
+        {foes}
         <Text style={styles.muted}>{description}</Text>
       </View>
       <View style={styles.rowActions}>{children}</View>
@@ -114,8 +116,8 @@ function Row({ icon, name, detail, description, children, active }: { icon: stri
 }
 
 
-function spellDetail(s: SpellDef, power: number, weapon: string): string {
-  const { school, what, cost } = spellWords(s, power);
+function spellDetail(s: SpellDef, power: number, weapon: string, form?: Element): string {
+  const { school, what, cost } = spellWords(s, power * inFormOf(s, form));
   const extra = s.kind === 'chain' ? ` · leaps ×${s.jumps}` : s.radius > 0 ? ` · ${s.radius}m burst` : '';
   // (A spell of your weapon's own element is marked: carrying it raises the weapon's resonance.)
   const r = rarityOf(s);
@@ -228,7 +230,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
           const owned = hero.spells.includes(s.id);
           const slot = hero.loadout.spells.indexOf(s.id);
           return (
-            <Row key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={spellDetail(s, power, STAFFS[hero.loadout.staff].element)} description={s.description} active={slot >= 0}>
+            <Row key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={spellDetail(s, power, STAFFS[hero.loadout.staff].element, OUTFITS[hero.loadout.outfit].element)} description={s.description} active={slot >= 0}>
               {owned ? (
                 <Btn label={slot >= 0 ? 'Carried' : 'Carry'} kind={slot >= 0 ? 'on' : 'plain'} onPress={() => dispatch({ type: 'toggleSpell', id: s.id })} />
               ) : (
@@ -321,6 +323,7 @@ function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef;
       icon={(c.hunt && !night) || stair ? 'hunt' : c.id === LANTERN_ID || c.id === RECORDS ? 'lantern' : c.kind === 'front' ? 'front' : 'raid'}
       name={`${c.name}  ${'★'.repeat(c.tier)}`}
       detail={stair ? `One after another, on your own · ${top ? `best: step ${top}` : 'nobody’s tried it yet'}` : night ? nightKind(c.id, storyOf(hero).choice) : c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${c.hunt ? 'Hunt, on your own' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
+      foes={<FoeMarks c={c} />}
       description={picked && c.id === picked.id ? picked.means : c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
     >
       {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}

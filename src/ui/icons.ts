@@ -1,6 +1,9 @@
 /* Which icon stands for what: names of the badges in Icon.tsx. */
-import type { OutfitId, SpellId, WeaponKind } from '../engine/types';
+import type { Element, OutfitId, SpellId, WeaponKind } from '../engine/types';
 import type { StationId } from '../world/arena';
+
+/** Each kind of magic, by the best known of its spells. */
+export const ELEMENT_ICON: Record<Element, string> = { fire: 'fireball', frost: 'frostshard', storm: 'spark', earth: 'earthenfangs', wind: 'galecrescent', shadow: 'graspingdark', light: 'halo', arcane: 'arcaneorb' };
 
 /** Every outfit has its portrait. */
 export const OUTFIT_ICON = (id: OutfitId): string => `wear_${id}`;
