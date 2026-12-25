@@ -374,7 +374,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
       ]),
       talk('arcane', 'Ask Scribe Pell what the piece of wood is.', [
         'Oh, I know what this is! It’s been sawed, look, here and here. It’s a quarter of a ring. It’s in the League’s council papers from three hundred years ago, when all four nations were hunting mages.',
-        'The League had a giant tree back then, in a town called Elderhay, and all the towns used to meet under it. Then the mages surrendered. They offered to turn the heart of that tree into a weapon that would win any fight, and they promised that nobody else would have one.',
+        'The League had a giant tree in a town called Elderhay, and all its towns used to meet there. Then the mages surrendered. They offered to make a weapon out of the heart of that tree. It would win any fight, and nobody else would have one.',
         'It was Elderhay’s tree, so the mayor had to decide. That was Rowan Ashdown. Ashdown said yes, they cut the tree down, and the mages made a throwing ring out of it. They called it Commonwood, because it was meant to belong to everybody.',
         'Then the towns couldn’t agree on who should look after it. None of them trusted the others with it. So they sawed it in four, and each town took a piece home: Larkwell, Threeferry, Corncross and Elderhay.',
         'It doesn’t say why it would start growing. Orla’s family know about weapons like this. Try her.',
