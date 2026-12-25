@@ -51,12 +51,12 @@ function Item({ icon, name, rarity, detail, active, onPress, children }: { icon?
 function Dyes({ value, own, ownLabel, onPick }: { value: string | null; own: string; ownLabel: string; onPick: (c: string | null) => void }) {
   return (
     <View style={styles.dyes}>
-      <Pressable onPress={() => onPick(null)} style={[styles.dyeOwn, value === null && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={ownLabel}>
+      <Pressable onPress={() => onPick(null)} hitSlop={6} style={[styles.dyeOwn, value === null && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={ownLabel}>
         <View style={[styles.dyeDot, { backgroundColor: own }]} />
         <Text style={styles.dyeName}>{ownLabel}</Text>
       </Pressable>
       {DYES.map((d) => (
-        <Pressable key={d.color} onPress={() => onPick(d.color)} style={[styles.dye, { backgroundColor: d.color }, value === d.color && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={d.name} />
+        <Pressable key={d.color} onPress={() => onPick(d.color)} hitSlop={4} style={[styles.dye, { backgroundColor: d.color }, value === d.color && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={d.name} />
       ))}
     </View>
   );
@@ -293,7 +293,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
             <View style={styles.dyes}>
               {SKIN_TONES.map((s) => {
                 const on = (look.skin ?? null) === (s.own ? null : s.color);
-                return <Pressable key={s.color} onPress={() => style({ skin: s.own ? null : s.color })} style={[styles.dye, { backgroundColor: s.color }, on && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={`Skin: ${s.name}`} accessibilityState={{ selected: on }} />;
+                return <Pressable key={s.color} onPress={() => style({ skin: s.own ? null : s.color })} hitSlop={4} style={[styles.dye, { backgroundColor: s.color }, on && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={`Skin: ${s.name}`} accessibilityState={{ selected: on }} />;
               })}
             </View>
             {!seen.bare && <Text style={page.soft}>This form covers you up: your skin shows on the ones with a bare face.</Text>}
@@ -309,7 +309,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
                 <View style={styles.dyes}>
                   <Choice label="Its own color" on={!look.hairColor} onPress={() => style({ hairColor: null })} />
                   {HAIR_COLORS.map((h) => (
-                    <Pressable key={h.color} onPress={() => style({ hairColor: h.color })} style={[styles.dye, { backgroundColor: h.color }, look.hairColor === h.color && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={`Hair: ${h.name}`} accessibilityState={{ selected: look.hairColor === h.color }} />
+                    <Pressable key={h.color} onPress={() => style({ hairColor: h.color })} hitSlop={4} style={[styles.dye, { backgroundColor: h.color }, look.hairColor === h.color && styles.dyeOn]} accessibilityRole="button" accessibilityLabel={`Hair: ${h.name}`} accessibilityState={{ selected: look.hairColor === h.color }} />
                   ))}
                 </View>
                 {look.hat && seen.hats && <Text style={page.soft}>A hat covers most of it. Choose None below to see it all.</Text>}

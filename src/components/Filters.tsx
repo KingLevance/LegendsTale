@@ -28,7 +28,7 @@ export function Filters({ on, onPick, mine = 'Yours', rest = 'Not yet', magic = 
     <View style={styles.row}>
       <TurnMark of="l2" />
       {all.map((f) => (
-        <Press key={f} onPress={() => onPick(f)} hitSlop={6} style={[words[f] ? styles.word : styles.sign, pad && (words[f] ? styles.wordClose : styles.signClose), on === f && (words[f] ? styles.wordOn : { borderColor: INK, backgroundColor: ELEMENT_COLOR[f as Element] })]} accessibilityRole="button" accessibilityLabel={`Show ${words[f] ?? name(f)}`} accessibilityState={{ selected: on === f }}>
+        <Press key={f} onPress={() => onPick(f)} hitSlop={7} style={[words[f] ? styles.word : styles.sign, pad && (words[f] ? styles.wordClose : styles.signClose), on === f && (words[f] ? styles.wordOn : { borderColor: INK, backgroundColor: ELEMENT_COLOR[f as Element] })]} accessibilityRole="button" accessibilityLabel={`Show ${words[f] ?? name(f)}`} accessibilityState={{ selected: on === f }}>
           {words[f] ? <Text style={[styles.text, on === f && styles.textOn]}>{words[f]}</Text> : <Icon name={ELEMENT_ICON[f as Element]} size={pad ? 21 : 24} />}
         </Press>
       ))}

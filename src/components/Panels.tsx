@@ -409,7 +409,7 @@ const ReportCard = memo(function ReportCard({ payout, calm }: { payout: Payout; 
             <Art of={`seal_${grade}`} w={104} />
           </View>
         </Enter>
-        <Text style={[styles.gradeWord, { color: onPaper(GRADE_COLOR[grade]) }]}>{GRADE_WORD[grade]}</Text>
+        <Text style={[styles.gradeWord, { color: grade === 'S' ? paper.gold : onPaper(GRADE_COLOR[grade]) }]}>{GRADE_WORD[grade]}</Text>
         {payout.newBest ? (
           <Enter delay={700}>
             <Text style={styles.newBest}>New best!</Text>
@@ -436,19 +436,35 @@ const ReportCard = memo(function ReportCard({ payout, calm }: { payout: Payout; 
   );
 });
 
-/** Something that came of it, with its picture. */
-const Won = ({ picture, over, name, text, delay }: { picture: React.ReactNode; over: string; name: string; text?: string; delay: number }) => (
-  <Enter delay={delay}>
-    <View style={styles.wonIn}>
-      {picture}
-      <View style={{ flex: 1 }}>
-        <Text style={leaf.over}>{over}</Text>
-        <Text style={styles.wonName}>{name}</Text>
-        {text ? <Text style={leaf.soft}>{text}</Text> : null}
+/** Something that came of it, with its picture: on a card, or (`small`) in a line. */
+interface Win {
+  picture?: 'level' | 'fame';
+  icon?: string;
+  over: string;
+  name: string;
+  text?: string;
+  n?: number;
+}
+const Won = ({ picture, icon, over, name, text, n, delay, small }: Win & { delay: number; small?: boolean }) => {
+  const size = small ? 24 : 38;
+  return (
+    <Enter delay={delay}>
+      <View style={[styles.won, small && styles.wonSmall]} accessible accessibilityLabel={`${over.toLowerCase()}: ${name} ${text ?? ''}`}>
+        {icon ? <Icon name={icon} size={size} /> : (
+          <View style={styles.wonArt}>
+            <Art of={picture!} w={size} h={picture === 'level' ? size * 1.06 : size} />
+            {n !== undefined && <Text style={[styles.wonN, small && { fontSize: 11, lineHeight: 14 }]}>{n}</Text>}
+          </View>
+        )}
+        <View style={!small && { flex: 1 }}>
+          <Text style={[leaf.over, small && styles.wonOver]}>{over}</Text>
+          <Text style={[styles.wonName, small && { fontSize: 14, lineHeight: 17 }]}>{name}</Text>
+          {text ? <Text style={leaf.soft}>{text}</Text> : null}
+        </View>
       </View>
-    </View>
-  </Enter>
-);
+    </Enter>
+  );
+};
 /** What you were paid: a purse, a name for yourself, and what you've learned by it. */
 const Paid = ({ of, n, what, delay }: { of: 'coin' | 'fame' | 'gem'; n: number; what: string; delay: number }) => (
   <Enter delay={delay}>
@@ -934,10 +950,18 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
   const c = CONTRACT_BY_ID[payout.contract];
   const told = payout.settled ? CHOICE[payout.settled].settled : payout.caused ? CAUSED[payout.caused] : payout.followed ? HEIR.uphold.note : payout.helped ? (jobOf(story.choice, payout.helped)?.done ?? null) : payout.ended ? ENDING[payout.ended].told : payout.found ? FOUND[payout.found] : null;
   const calm = !!payout.followed || payout.found === 'searched';
-  const beside = !!(payout.clue || payout.revealed || payout.quests || payout.feather || payout.climb?.gifts || told || payout.levelsGained > 0 || payout.rankUp || payout.scroll || payout.drop);
+const news = !!(payout.clue || payout.revealed || payout.quests || payout.feather || payout.climb?.gifts || told);
   const title = payout.climb ? (payout.climb.to >= payout.climb.from ? `STEP ${payout.climb.to}` : 'BACK DOWN') : payout.followed ? 'ESKERFELL' : calm ? 'NOBODY SAW YOU' : payout.victory ? 'VICTORY' : 'DEFEAT';
   const drop = payout.dropId;
   const form = !!drop && drop in OUTFITS;
+  const wins: Win[] = [
+    payout.levelsGained > 0 && { picture: 'level' as const, n: hero.level, over: 'LEVEL UP', name: `You’re level ${hero.level}!`, text: topLevel(hero) ? 'That’s as high as it goes.' : undefined },
+    payout.rankUp && { picture: 'fame' as const, over: 'THE GUILD NAMES YOU', name: `${payout.rankUp}!`, text: rankGift(RANKS.findIndex((r) => r.name === payout.rankUp)) },
+    payout.scroll && { icon: SPELL_ICON(payout.scroll), over: 'LEARNED FROM A SCROLL', name: `${SPELLS[payout.scroll].name}!` },
+    payout.drop && { icon: form ? OUTFIT_ICON(drop as OutfitId) : drop && drop in STAFFS ? weaponIcon(STAFFS[drop as StaffId]) : 'purse', over: form ? 'THE PATTERN OF A NEW FORM' : 'FOUND IN THE SPOILS', name: `${payout.drop}!` },
+  ].filter((w) => !!w);
+  // (If there's something to be read, that has the side of it, and what you've won goes small under what you're paid.)
+  const beside = news || wins.length > 0;
   return (
     <Scrim style={styles.middle}>
       {payout.victory && !calm ? <Rays size={620} style={styles.rays} /> : null}
@@ -954,6 +978,11 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
                   <Paid of="fame" n={payout.renown} what="renown" delay={800} />
                   <Paid of="gem" n={payout.xp} what="XP" delay={950} />
                 </View>
+                {news && wins.length > 0 && (
+                  <View style={styles.pay}>
+                    {wins.map((w, n) => <Won key={w.over} small {...w} delay={1000 + n * 150} />)}
+                  </View>
+                )}
                 {payout.victory || payout.climb || calm ? null : <Text style={styles.aside}>A quarter fee for showing up</Text>}
                 {payout.tithe ? (
                   <Text style={styles.aside}>
@@ -964,23 +993,7 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
               </View>
               {beside && (
                 <View style={styles.side}>
-                  {payout.levelsGained > 0 && (
-                    <Won
-                      delay={1100}
-                      picture={
-                        <View style={styles.level}>
-                          <Art of="level" w={44} h={46.5} style={StyleSheet.absoluteFill} />
-                          <Text style={styles.levelN}>{hero.level}</Text>
-                        </View>
-                      }
-                      over="LEVEL UP"
-                      name={`You’re level ${hero.level}!`}
-                      text={topLevel(hero) ? 'That’s as high as it goes.' : undefined}
-                    />
-                  )}
-                  {payout.rankUp && <Won delay={1250} picture={<Art of="fame" w={44} />} over="THE GUILD NAMES YOU" name={`${payout.rankUp}!`} text={rankGift(RANKS.findIndex((r) => r.name === payout.rankUp))} />}
-                  {payout.scroll && <Won delay={1400} picture={<Icon name={SPELL_ICON(payout.scroll)} size={46} />} over="LEARNED FROM A SCROLL" name={`${SPELLS[payout.scroll].name}!`} />}
-                  {payout.drop && <Won delay={1550} picture={<Icon name={form ? OUTFIT_ICON(drop as OutfitId) : drop && drop in STAFFS ? weaponIcon(STAFFS[drop as StaffId]) : 'purse'} size={46} />} over={form ? 'THE PATTERN OF A NEW FORM' : 'FOUND IN THE SPOILS'} name={`${payout.drop}!`} />}
+                  {!news && wins.map((w, n) => <Won key={w.over} {...w} delay={1000 + n * 150} />)}
                   <Enter delay={420} style={{ gap: 8 }}>
                     {payout.quests && <QuestNews moved={payout.quests} />}
                     {payout.feather && (
@@ -1067,7 +1080,7 @@ const styles = StyleSheet.create({
   payLine: { ...type.name, fontSize: 14.5, color: paper.gold, textAlign: 'center' },
   aside: { ...type.small, fontSize: 12, color: paper.soft, textAlign: 'center' },
   beside: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  side: { width: '37%', maxWidth: 262, gap: 8 },
+  side: { width: '37%', maxWidth: 262, gap: 6 },
   report: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   graded: { width: 116, alignItems: 'center' },
   graderays: { position: 'absolute', left: -27, top: -35, opacity: 0.75 },
@@ -1086,8 +1099,10 @@ const styles = StyleSheet.create({
   paid: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 5, paddingRight: 8, paddingVertical: 2 },
   paidN: { fontFamily: fonts.title, fontSize: 18, lineHeight: 22, color: '#ffe27a' },
   paidOf: { ...type.small, fontFamily: fonts.heavy, fontSize: 12, color: '#fff9e8' },
-  wonIn: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: paper.cardOn, borderColor: '#e08a00', borderWidth: 2, borderRadius: radius.md, paddingHorizontal: 9, paddingVertical: 5 },
+  won: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: paper.cardOn, borderColor: '#e08a00', borderWidth: 2, borderRadius: radius.md, paddingHorizontal: 9, paddingVertical: 3 },
+  wonArt: { alignItems: 'center', justifyContent: 'center' },
+  wonN: { position: 'absolute', fontFamily: fonts.title, fontSize: 17, lineHeight: 21, color: '#ffffff' },
+  wonOver: { fontSize: 9, lineHeight: 12, letterSpacing: 0.8 },
+  wonSmall: { gap: 5, paddingHorizontal: 7, paddingVertical: 0 },
   wonName: { ...type.name, color: paper.head },
-  level: { width: 44, height: 46.5, alignItems: 'center', justifyContent: 'center' },
-  levelN: { fontFamily: fonts.title, fontSize: 19, lineHeight: 23, color: '#ffffff', marginBottom: 3 },
 });

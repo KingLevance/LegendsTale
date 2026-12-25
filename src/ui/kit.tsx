@@ -239,7 +239,7 @@ export const Shut = ({ onPress }: { onPress: () => void }) => (
 /** One of a handful of things to choose between, small: on, or not. */
 export function Choice({ label, says = label, on, onPress, grow }: { label: string; says?: string; on: boolean; onPress: () => void; grow?: boolean }) {
   return (
-    <Press onPress={onPress} hitSlop={5} style={[styles.choice, on && styles.choiceOn, grow && { flex: 1 }]} accessibilityRole="button" accessibilityLabel={says} accessibilityState={{ selected: on }}>
+    <Press onPress={onPress} hitSlop={7} style={[styles.choice, on && styles.choiceOn, grow && { flex: 1 }]} accessibilityRole="button" accessibilityLabel={says} accessibilityState={{ selected: on }}>
       <Text style={[styles.choiceText, on && { color: '#ffffff' }]} numberOfLines={1}>
         {label}
       </Text>
@@ -260,7 +260,7 @@ export function Tabs<T extends string | number>({ of, on, onPick }: { of: { id: 
     <View style={styles.tabs}>
       <TurnMark of="l1" />
       {of.map((t) => (
-        <Press key={t.id} first={t.id === on} onPress={() => onPick(t.id)} hitSlop={{ top: 8 }} style={[styles.tab, of.length > 4 && styles.tabSome, of.length > 6 && styles.tabMany, t.done && styles.tabDone, t.id === on && styles.tabOn]} accessibilityRole="button" accessibilityLabel={t.says ?? t.label} accessibilityState={{ selected: t.id === on }}>
+        <Press key={t.id} first={t.id === on} onPress={() => onPick(t.id)} hitSlop={{ top: 8, bottom: 4 }} style={[styles.tab, of.length > 4 && styles.tabSome, of.length > 6 && styles.tabMany, t.done && styles.tabDone, t.id === on && styles.tabOn]} accessibilityRole="button" accessibilityLabel={t.says ?? t.label} accessibilityState={{ selected: t.id === on }}>
           <Text style={[styles.tabText, t.id === on && { color: paper.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
             {t.label}
           </Text>

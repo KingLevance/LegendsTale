@@ -9,7 +9,7 @@ import { Icon } from '../ui/Icon';
 import { ELEMENT_ICON } from '../ui/icons';
 import { Press, Scroll, useTurn } from '../ui/Press';
 import { TurnMark } from '../ui/kit';
-import { fonts, INK, onPaper, paper, type } from '../ui/theme';
+import { fonts, INK, onPaper, paper, shade, type } from '../ui/theme';
 
 const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -21,11 +21,11 @@ export const Mark = ({ of, size = 16 }: { of: Element; size?: number }) => (
 );
 
 /** What does more to it. */
-export function WeakTo({ of, size = 15, color = '#ffe9a8' }: { of: Element; size?: number; color?: string }) {
+export function WeakTo({ of, size = 15, color }: { of: Element; size?: number; color?: string }) {
   const [a, b] = beatenBy(of);
   return (
     <View style={styles.weak} accessibilityLabel={`Weak to ${a} and ${b}`}>
-      <Text style={[styles.weakText, { color, fontSize: Math.max(10, size - 4.5) }]}>weak to</Text>
+      <Text style={[styles.weakText, color ? { color } : shade, { fontSize: Math.max(10, size - 4.5) }]}>weak to</Text>
       <Mark of={a} size={size} />
       <Mark of={b} size={size} />
     </View>
@@ -125,7 +125,7 @@ export function ElementChart({ loadout }: { loadout: Loadout }) {
 
 const styles = StyleSheet.create({
   weak: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  weakText: { fontFamily: fonts.heavy },
+  weakText: { color: '#ffe9a8', fontFamily: fonts.heavy },
   foes: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 3, marginVertical: 3 },
   foe: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   foeName: { ...type.small, fontFamily: fonts.heavy, color: paper.text, fontSize: 12 },
