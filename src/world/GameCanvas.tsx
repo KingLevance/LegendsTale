@@ -9,14 +9,13 @@ import { warmFxQuietly } from './fxkit';
 import { CHARACTER_MODELS, rosterModels, TOWN_MODELS, YARD_MODELS } from './characters';
 import { STAIR_MODELS } from './climb';
 import { modelNow, preloadModels, SUMMONED } from './models';
+import { type Box, pixelsOf, shrunk, TURNING, upright } from './picture';
 import { createRenderer } from './renderer';
 import { perfOn, type WorldRuntime } from './runtime';
 import { heroModels, Look, WorldScene } from './scene';
 import { specialFor } from './sim';
 
-/** Phones with more than this many pixels to the point draw the world at this density instead (the menus stay sharp). */
-const MAX_DENSITY = 2;
-const DRAW_SCALE = Platform.OS === 'web' ? 1 : Math.max(1, PixelRatio.get() / MAX_DENSITY);
+const DRAW_SCALE = Platform.OS === 'web' ? 1 : shrunk(PixelRatio.get());
 
 /** How much was being drawn when the last world closed (see WorldScene.pace): a phone that was struggling there isn't made
     to find it out all over again in the next. */
@@ -35,7 +34,15 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
   const alive = useRef(true);
   const opened = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  const [box, setBox] = useState<Box | null>(null);
+  // (A phone that's still turning on to its side is given a moment to finish, before the view's made: see picture.ts.)
+  const [waited, setWaited] = useState(Platform.OS === 'web');
+  useEffect(() => {
+    const t = setTimeout(() => setWaited(true), TURNING);
+    return () => clearTimeout(t);
+  }, []);
+  const laid = useRef<Box | null>(null);
+  const [made, setMade] = useState(false);
 
   useEffect(() => {
     alive.current = true;
@@ -57,7 +64,10 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
   }, [runtime]);
 
   const onContextCreate = async (gl: ExpoWebGLRenderingContext) => {
+    // How big the picture is now. (On a phone, `gl` only knows how big it was to begin with.)
+    const size = () => (Platform.OS === 'web' || !laid.current ? { w: gl.drawingBufferWidth, h: gl.drawingBufferHeight } : pixelsOf(laid.current, PixelRatio.get()));
     const born = (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
+    setMade(true); // (There to stay, now, whichever way the phone's turned.)
     if (!backdrop) mark('3d-opened');
     // The characters load first (quickly after the first time); if they take too long, the simple figures stand in.
     // (With them, the soldiers of whichever nations are fighting this battle, and the dead of wherever a raid is.)
@@ -86,8 +96,9 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.arena.school || runtime.sim.arena.tower ? 'Lighting the candles…' : 'Raising Magacia…');
     if (!alive.current) return;
     try {
-      const renderer = (rendererRef.current = createRenderer(gl));
-      const ws = new WorldScene(runtime.sim, runtime.look ?? look, gl.drawingBufferWidth, gl.drawingBufferHeight, backdrop);
+      let { w, h } = size();
+      const renderer = (rendererRef.current = createRenderer(gl, w, h));
+      const ws = new WorldScene(runtime.sim, runtime.look ?? look, w, h, backdrop);
       sceneRef.current = ws;
       // Nothing should stall the first time it's shown (least of all in the middle of a special move).
       // (A phone's graphics run on a thread of their own, a queue behind the game: `wait` holds the game until that
@@ -108,8 +119,6 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
       let lookVersion = runtime.lookVersion;
       let shifted = runtime.shift ?? shift;
       if (shifted) ws.setShift(shifted);
-      let w = gl.drawingBufferWidth;
-      let h = gl.drawingBufferHeight;
       const project = (x: number, y: number, z: number) => ws.project(x, y, z);
       runtime.setProjector(project, w / h);
       // Automated browser tests can reach the running game.
@@ -233,9 +242,9 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
           }
           runtime.frame(dt);
           const t1 = clock();
-          if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h) {
-            w = gl.drawingBufferWidth;
-            h = gl.drawingBufferHeight;
+          const is = size();
+          if (is.w !== w || is.h !== h) {
+            ({ w, h } = is);
             mark('3d-resized');
             renderer.setSize(w, h, false);
             ws.resize(w, h);
@@ -300,11 +309,12 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     <>
       <View style={StyleSheet.absoluteFill} onLayout={(e) => {
         mark('3d-layout');
-        setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
+        laid.current = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height };
+        setBox(laid.current);
       }}>
         {/* Drawn a little smaller on the sharpest screens and stretched to fit: over a million fewer pixels a frame, and
             nothing the eye can tell apart at arm's length. (Scaled about its middle, so it's set in by half the saving.) */}
-        {box && <GLView style={DRAW_SCALE === 1 ? StyleSheet.absoluteFill : { position: 'absolute', left: (box.w - box.w / DRAW_SCALE) / 2, top: (box.h - box.h / DRAW_SCALE) / 2, width: box.w / DRAW_SCALE, height: box.h / DRAW_SCALE, transform: [{ scale: DRAW_SCALE }] }} onContextCreate={onContextCreate} msaaSamples={4} />}
+        {box && (made || waited || !upright(box)) && <GLView style={DRAW_SCALE === 1 ? StyleSheet.absoluteFill : { position: 'absolute', left: (box.w - box.w / DRAW_SCALE) / 2, top: (box.h - box.h / DRAW_SCALE) / 2, width: box.w / DRAW_SCALE, height: box.h / DRAW_SCALE, transform: [{ scale: DRAW_SCALE }] }} onContextCreate={onContextCreate} msaaSamples={4} />}
       </View>
       {error && (
         <View style={styles.error} pointerEvents="none">

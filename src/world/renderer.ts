@@ -4,9 +4,7 @@ import type { ExpoWebGLRenderingContext } from 'expo-gl';
 import * as THREE from 'three';
 import { installLook } from './look';
 
-export function createRenderer(gl: ExpoWebGLRenderingContext): THREE.WebGLRenderer {
-  const w = gl.drawingBufferWidth;
-  const h = gl.drawingBufferHeight;
+export function createRenderer(gl: ExpoWebGLRenderingContext, w: number, h: number): THREE.WebGLRenderer {
   const realCanvas = (gl as unknown as { canvas?: HTMLCanvasElement }).canvas;
   const native = !(realCanvas && typeof realCanvas.addEventListener === 'function');
   const canvas = native
