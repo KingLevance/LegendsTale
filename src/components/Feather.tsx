@@ -1,5 +1,5 @@
 /* Scribe Pell and the feather: what Pell has to say, with the map out on the table and the lines being drawn on it. */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { SPELLS } from '../engine/content';
 import { type Drawn, MAP_WIDE, OWN, PALACE, PELL_GOLD, pellSays, pellScroll, PLACES, type Telling } from '../engine/feather';
@@ -53,7 +53,7 @@ function Chart({ page, hung }: { page: Drawn; hung: string[] }) {
         <React.Fragment key={id}>
           <Line from={PLACES[id]} color="#c0392b" />
           <View style={[styles.dot, at(PLACES[id], 4), { backgroundColor: '#c0392b' }]} />
-          <Text style={[styles.place, { left: PLACES[id].x * WIDE - 50, top: PLACES[id].y * TALL + (PLACES[id].y > 0.85 ? -18 : 4) }]}>{PLACES[id].name.replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())}</Text>
+          <Text style={[styles.place, { left: PLACES[id].x * WIDE - 107, top: PLACES[id].y * TALL - 7, textAlign: 'right' }]}>{PLACES[id].name.replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())}</Text>
         </React.Fragment>
       ))}
       {page.own && OWN.map((p) => (
@@ -70,8 +70,8 @@ function Chart({ page, hung }: { page: Drawn; hung: string[] }) {
 
 export function PellPanel({ hero, telling, onDone }: { hero: Hero; telling: Telling; onDone: () => void }) {
   // (As it was when you came in: saying it changes what's to be said.)
-  const pages = useRef(pellSays(hero, telling)).current;
-  const hung = useRef(hero.story?.feather?.hung ?? []).current;
+  const [pages] = useState(() => pellSays(hero, telling));
+  const [hung] = useState(() => hero.story?.feather?.hung ?? []);
   const [i, setI] = useState(0);
   const page = pages[i];
   const last = i === pages.length - 1;

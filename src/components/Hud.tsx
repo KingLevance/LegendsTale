@@ -11,7 +11,7 @@ import { rankOf, RESONANCE_NAME, RESONANCE_POWER, topLevel, xpToNext } from '../
 import { titled } from '../engine/stairgifts';
 import type { ContractDef, Element, GameState, SpellId } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
-import { SPELL_ICON, STATION_ICON } from '../ui/icons';
+import { SPELL_ICON, stationIcon } from '../ui/icons';
 import { Mark, WeakTo } from './Elements';
 import { Tracker } from './Quests';
 import { colors, hud as hudTheme, radius, spacing } from '../ui/theme';
@@ -112,7 +112,7 @@ export function HubHud({ state, hud, onTalk, onMenu, onWardrobe, onNotes, onGuid
         ) : hud.near ? (
           <Pressable onPress={onTalk} style={styles.talk} accessibilityRole="button" accessibilityLabel={`Visit ${hud.near.name}`}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Icon name={STATION_ICON[hud.near.id]} size={26} />
+              <Icon name={stationIcon(hud.near)} size={26} />
               <Text style={styles.talkText}>{hud.near.name}</Text>
             </View>
             <Text style={styles.small}>{hud.near.id === 'bed' ? (hud.lying ? 'Tap to get up' : 'Tap to lie down') : hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'lodge' || hud.near.id === 'mine' || hud.near.id === 'study' ? 'Tap to go in' : hud.near.id === 'neighbor' ? (storyOf(hero).wrote ? 'Tap to slip the letter under it' : 'Tap to knock') : hud.near.id === 'desk' ? (letterFor(hero) && !storyOf(hero).wrote ? 'Tap to write to Perrin' : 'Tap to read your notebook') : hud.near.id === 'tower' ? (towerOpen(hero) ? 'Tap to go in' : 'By invitation only') : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>

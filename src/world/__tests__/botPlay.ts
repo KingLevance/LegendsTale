@@ -75,10 +75,10 @@ export function play(contract: string, hero: Hero, seed: number, call: RivalCall
 /** A mage who's been up the King's Stair as far as step `n`, with all they'd have won below it, as good as they get. */
 export function climber(n: number, more: Partial<Hero> = {}): Hero {
   let s = newGame(1, 'Bot', 'fire');
-  s = { ...s, hero: { ...s.hero, level: Math.min(100, 40 + 3 * n), renown: 1e6, licensed: true, staffs: ['wand', 'abyssbook'], story: { clues: [], met: 0, beaten: 0, revealed: true, settled: true, choice: 'overthrow', ending: 'spare' } } as Hero };
+  s = { ...s, hero: { ...s.hero, level: Math.min(100, 40 + 3 * n), renown: 1e6, licensed: true, staffs: ['wand', 'aethercannon'], story: { clues: [], met: 0, beaten: 0, revealed: true, settled: true, choice: 'overthrow', ending: 'spare' } } as Hero };
   if (n > 1) s = reduce(s, { type: 'stepWon', step: n - 1 });
   const outfit = (['kingsfear', 'starself', 'oldking', 'karrow', 'coldwarden'] as const).find((o) => s.hero.outfits.includes(o)) ?? 'wizard';
-  return { ...s.hero, loadout: { staff: 'abyssbook', outfit, spells: ['singularity', 'thousandblades', 'prismray'] }, ...more };
+  return { ...s.hero, loadout: { staff: 'aethercannon', outfit, spells: ['singularity', 'thousandblades', 'prismray'] }, ...more };
 }
 /** Up the Stair from `from`, for `steps` steps or till they've fallen for the last time: how long each took, and how much of
     their health it cost. They keep off, go round, dash when they can and jump the waves: about as well as a careful player

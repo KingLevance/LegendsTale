@@ -17,4 +17,7 @@ const OF_EACH = new Set<WeaponKind>(['staff', 'grimoire', 'sword', 'spear']);
 /** A weapon's badge, in its own element's colour. */
 export const weaponIcon = (w: Pick<StaffDef, 'kind' | 'element'>): string => (OF_EACH.has(w.kind) ? `${w.kind}_${w.element}` : WEAPON_ICON[w.kind]);
 
-export const STATION_ICON: Record<StationId, string> = { contracts: 'contracts', staffs: 'staff', school: 'grimoire', teacher: 'grimoire', leave: 'contracts', tower: 'contracts', arbiter: 'staff', lodge: 'lantern', tansy: 'lantern', mine: 'lantern', neighbor: 'spear', desk: 'notes', study: 'lantern', venn: 'contracts', bed: 'bed', robes: 'robes', rook: 'spear' };
+const STATION_ICON: Record<StationId, string> = { contracts: 'contracts', staffs: 'staff', school: 'grimoire', teacher: 'grimoire', leave: 'contracts', tower: 'contracts', arbiter: 'staff', lodge: 'lantern', tansy: 'lantern', mine: 'lantern', neighbor: 'spear', desk: 'notes', study: 'lantern', venn: 'contracts', bed: 'bed', robes: 'robes', rook: 'spear' };
+
+/** The badge for whoever or whatever you're standing by: a school's door and its teacher have their own element's. */
+export const stationIcon = (s: { id: StationId; school?: Element }): string => ((s.id === 'school' || s.id === 'teacher') && s.school ? ELEMENT_ICON[s.school] : STATION_ICON[s.id]);

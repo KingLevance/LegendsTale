@@ -4,13 +4,15 @@ import * as THREE from 'three';
 import type { Glow } from './lighting';
 import { type FeatherPost } from './featherpost';
 
-const TALL = 2.9;
+const TALL = 3.5;
 const OUT = 0.62;
 const STRING = 0.75;
 const RING = 2.4;
 const GOLD = '#ffe08a';
 /** How far off the thread goes. */
 const FAR = 130;
+/** (Bigger than a feather is, so it can be seen what it's doing.) */
+const BIG = 1.55;
 
 function feather(): THREE.BufferGeometry {
   // Hung by the quill: a leaf of a thing, bowed a little, with a few splits in it.
@@ -45,7 +47,7 @@ export class FeatherView {
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, OUT + 0.3, 6).rotateZ(Math.PI / 2).translate(OUT / 2 - 0.05, TALL - 0.08, 0), wood);
     pole.castShadow = arm.castShadow = true;
     const string = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, STRING, 4).translate(0, -STRING / 2, 0), new THREE.MeshBasicMaterial({ color: '#efe2c4' }));
-    const quill = new THREE.Mesh(feather().translate(0, -STRING, 0), new THREE.MeshPhongMaterial({ color: '#ffffff', emissive: '#c9b98a', emissiveIntensity: 0.55, side: THREE.DoubleSide }));
+    const quill = new THREE.Mesh(feather().scale(BIG, BIG, BIG).translate(0, -STRING, 0), new THREE.MeshPhongMaterial({ color: '#ffffff', emissive: '#c9b98a', emissiveIntensity: 0.55, side: THREE.DoubleSide }));
     this.hung.add(string, quill);
     this.hung.position.set(OUT, TALL - 0.1, 0);
     this.hung.rotation.order = 'YXZ';
@@ -69,7 +71,8 @@ export class FeatherView {
     const ribbon = new THREE.BufferGeometry();
     ribbon.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     ribbon.setIndex(at);
-    this.thread = new THREE.Mesh(ribbon, new THREE.MeshBasicMaterial({ ...lit, opacity: 0 }));
+    // (Laid over what's behind it and not added to it: against a bright sky that came out white.)
+    this.thread = new THREE.Mesh(ribbon, new THREE.MeshBasicMaterial({ ...lit, color: '#ffc83a', blending: THREE.NormalBlending, opacity: 0 }));
     this.thread.frustumCulled = false;
     all.add(pole, arm, this.hung, this.ring, this.thread);
     scene.add(all);
@@ -81,7 +84,9 @@ export class FeatherView {
     const loose = (1 - f.k) ** 1.5;
     const out = pulled * pulled * (3 - 2 * pulled);
     this.hung.rotation.y = f.yaw + loose * Math.sin(clock * 1.7) * 2.4 + out * 0.05 * Math.sin(clock * 9);
-    this.hung.rotation.x = -(loose * (0.35 + 0.3 * Math.sin(clock * 3.1)) + out * (1.42 + 0.05 * Math.sin(clock * 13)));
+    this.hung.rotation.x = -(loose * (0.35 + 0.3 * Math.sin(clock * 3.1)) + out * (1.2 + 0.05 * Math.sin(clock * 13)));
+    // (Turned on its string to show its face, or from the side there'd be nothing of it to see.)
+    this.hung.children[1].rotation.y = 0.5 * Math.sin(clock * 2.3) * loose + out * 1.1;
     this.ring.visible = f.read < 1;
     this.ring.scale.setScalar(1 - 0.72 * f.k);
     this.ring.material.opacity = (0.45 + 0.2 * Math.sin(clock * 4) + 0.3 * f.k) * (1 - pulled);

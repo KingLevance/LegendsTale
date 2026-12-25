@@ -26,7 +26,7 @@ import { playSfx } from '../audio/sound';
 import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, comparing, GATE, gateReady, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, Element, GameState, Hero, Payout, SpellDef } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
-import { OUTFIT_ICON, SPELL_ICON, STATION_ICON, weaponIcon } from '../ui/icons';
+import { OUTFIT_ICON, SPELL_ICON, stationIcon, weaponIcon } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 import { whoAt, type Station } from '../world/arena';
 import type { ClimbView } from '../world/climb';
@@ -130,7 +130,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const { hero } = state;
   const gold = `${hero.gold} gold`;
   const title = station.name;
-  const badge = STATION_ICON[station.id];
+  const badge = stationIcon(station);
   const power = battleStats(hero).power;
   // Somebody with something to say about a quest: at once if you came to ask, or when you ask them what it is.
   const who = whoAt(station);

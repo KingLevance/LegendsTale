@@ -50,7 +50,7 @@ describe('Lantern House', () => {
   it.each([
     ['how to begin', { choice: 'overthrow', heard: undefined }],
     ['the invitation', { heard: undefined, invited: undefined }],
-    ['the letter Venn didn’t write', { caused: true, settled: true }],
+    ['the letter Venn didn’t write', { caused: true, settled: true, feather: { hung: ['bog', 'pass'], crossed: true, palace: true } }],
     ['the plan', { ...done, choice: 'overthrow', rime: undefined }],
     ['the licenses', { ...done, choice: 'overthrow' }],
     ['the drawings', { ...done, pick: JOBS.uphold[1].id, helped: true, warned: 2 }],
