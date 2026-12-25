@@ -53,6 +53,7 @@ import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
 import type { Way } from './guide';
 import { Guide } from './guideview';
+import { type Marked, Plates } from './plate';
 import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LIES, LOOK_UP, PULL_TIME, Sim, Team, Unit, fightPace } from './sim';
 import { type CutName, isCut } from './cuts';
 import { Rubble } from './rubble';
@@ -817,6 +818,10 @@ export class WorldScene {
   /** Magacia: the schools' crests, who's walking about; or the inside of a school. */
   /** Over whoever in the city has something to say to you: gold if you came to ask, blue if they did. */
   private guide = new Guide();
+  /** Over the heads of whoever you're on: who has one now, and how much of the top of the screen to keep clear of (in points). */
+  private plates = new Plates();
+  marked: readonly Marked[] = [];
+  busy = 62;
   private marks: { who: string; mark: THREE.Group; ink: THREE.MeshBasicMaterial; y: number }[] = [];
   private crests: { sign: THREE.Mesh; y: number; rot: number; ring: THREE.Mesh }[] = [];
   private folk: { body: Body; walk?: { r: number; a: number; v: number }; wait: number; lag: number }[] = [];
@@ -1168,7 +1173,7 @@ export class WorldScene {
     this.lockGem = part(new THREE.OctahedronGeometry(0.24, 0).scale(1, 1.5, 1), lockMat);
     this.lockGem.renderOrder = 9;
     this.lockMarks.visible = this.lockGem.visible = false;
-    this.scene.add(this.lockMarks, this.lockGem, this.guide.group);
+    this.scene.add(this.lockMarks, this.lockGem, this.guide.group, this.plates.group);
     this.focus.set(sim.player.x, sim.player.y, sim.player.z);
 
     for (let i = 0; i < MAX_SHOTS; i++) {
@@ -2605,7 +2610,8 @@ export class WorldScene {
     // --- The ring under whatever you're aiming at; or, when you've locked on, the lock marker.
     const locked = !!aim && aim.uid === sim.lock && !cut;
     this.aimRing.visible = !!aim && !locked && !cut;
-    this.lockMarks.visible = this.lockGem.visible = locked;
+    this.lockMarks.visible = locked;
+    this.lockGem.visible = locked && !this.marked.some((m) => m.u === aim);
     if (aim && locked) {
       const s = aim.def.scale * (0.7 + Math.sin(this.clock * 6) * 0.08);
       this.lockMarks.position.set(aim.x, aim.y + aim.def.scale * 1.05, aim.z);
@@ -2841,6 +2847,7 @@ export class WorldScene {
     }
     this.mist?.update(dt, this.focus, cam.position, cam.quaternion, sim.arena.heightAt, night.k, this.clock);
     this.guide.update(sim, way, cam, dt);
+    this.plates.update(this.marked, cam, dt, this.busy, !!cut || this.introWeight > 0.15 || !!sim.player.travel);
 
     // --- Coins and motes left on the field.
     // (Nor banners nor coins, while a move has taken them somewhere dark apart from the battle.)
@@ -3713,7 +3720,8 @@ export class WorldScene {
     if (besideYou(u) && dist < 45 && Math.random() < dt * 16)
       this.particles.emit({ x: u.x + (Math.random() - 0.5) * 0.9, y: u.y + 0.3 + Math.random() * 1.7, z: u.z + (Math.random() - 0.5) * 0.9, vy: 1.4, life: 0.6, size: 0.24, color: '#ffffff', fadeTo: ROOK_LOOK.tip, gravity: -1 });
     // Health bar over the head, facing the camera; hidden far away so the field stays readable.
-    if (dist <= (besideYou(u) ? 40 : 26) && (u.hp < u.maxHp || besideYou(u)) && (!u.rook || besideYou(u)) && !cutting && this.bars.n < BARS_MAX) {
+    // (Whoever you're on has theirs with their name: see plate.ts.)
+    if (dist <= (besideYou(u) ? 40 : 26) && !this.marked.some((m) => m.u === u) && (u.hp < u.maxHp || besideYou(u)) && (!u.rook || besideYou(u)) && !cutting && this.bars.n < BARS_MAX) {
       const b = this.bars;
       const size = u.def.kind === 'boss' ? 3 : u.rook ? 1.7 : 1.1;
       const f = Math.max(0.02, u.hp / u.maxHp);
@@ -4165,6 +4173,7 @@ export class WorldScene {
     this.bolts.dispose();
     this.snowfall.dispose();
     this.guide.dispose();
+    this.plates.dispose();
     geos.forEach((g) => g.dispose());
     this.haloMats.forEach((m) => mats.add(m));
     // (The pictures on them too, though the next world will want most of them again: each has been listening for its end

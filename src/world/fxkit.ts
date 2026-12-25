@@ -12,19 +12,20 @@ import { FX_ATLAS_JPEG, FX_BOOM, FX_HIT, FX_TILE } from './fxAtlas';
 import { FX2_ATLAS_JPEG, FX2_COLS, FX2_ROWS, FX2_TILE, FX_BLAST, FX_FIRE } from './fxAtlas2';
 import { FX3_ATLAS_JPEG, FX3_TILE } from './fxAtlas3';
 import { decodeJpeg, type Picture, unpack } from './jpeg';
+import { PLATE_JPEG } from './plateAtlas';
 import { DRAW, DRAWN, isDrawn } from './sigil';
 
 export type FxTile = keyof typeof FX_TILE | keyof typeof FX2_TILE | keyof typeof FX3_TILE;
 export type Flipbook = 'hit' | 'boom' | 'blast' | 'fire';
 const BOOKS = { hit: FX_HIT, boom: FX_BOOM, blast: FX_BLAST, fire: FX_FIRE };
 /** The pictures: the atlases and the flipbooks. */
-type Sheet = 'atlas' | 'atlas2' | 'atlas3' | Flipbook;
+type Sheet = 'atlas' | 'atlas2' | 'atlas3' | 'plates' | Flipbook;
 /** What a card's drawn with: one of those, or the shader's own pen, for what has hard edges (see sigil.ts). Smoke is always
     a picture. */
 type Source = Sheet | 'drawn';
 const sourceOf = (tile: FxTile | undefined, b: Flipbook | undefined, smoke: boolean): Source => (!b && !smoke && tile && isDrawn(tile) ? 'drawn' : sheetOf(tile, b));
-const SHEETS: Sheet[] = ['atlas', 'atlas2', 'atlas3', 'hit', 'boom', 'blast', 'fire'];
-const JPEG: Record<Sheet, string> = { atlas: FX_ATLAS_JPEG, atlas2: FX2_ATLAS_JPEG, atlas3: FX3_ATLAS_JPEG, hit: FX_HIT.jpeg, boom: FX_BOOM.jpeg, blast: FX_BLAST.jpeg, fire: FX_FIRE.jpeg };
+const SHEETS: Sheet[] = ['atlas', 'atlas2', 'atlas3', 'plates', 'hit', 'boom', 'blast', 'fire'];
+const JPEG: Record<Sheet, string> = { atlas: FX_ATLAS_JPEG, atlas2: FX2_ATLAS_JPEG, atlas3: FX3_ATLAS_JPEG, plates: PLATE_JPEG, hit: FX_HIT.jpeg, boom: FX_BOOM.jpeg, blast: FX_BLAST.jpeg, fire: FX_FIRE.jpeg };
 const sheetOf = (tile: FxTile | undefined, b: Flipbook | undefined): Sheet => b ?? (tile === undefined ? 'atlas' : tile in FX2_TILE ? 'atlas2' : tile in FX3_TILE ? 'atlas3' : 'atlas');
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -91,6 +92,8 @@ export function warmFx(): THREE.Texture[] {
 
 /** The thrown slash's picture, for the look that draws it with a shader of its own (see slash.ts). */
 export const sliceMap = () => sheet('atlas3');
+/** The letters and badges over your enemies' heads (see plate.ts). */
+export const plateMap = () => sheet('plates');
 
 /** Where a tile (or a flipbook's frame) sits in its texture: u, v of its top-left corner and its width and height. */
 function rectOf(tile: FxTile | undefined, b: Flipbook | undefined, frame: number, out: THREE.Vector4) {

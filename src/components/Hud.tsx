@@ -13,11 +13,10 @@ import type { ContractDef, Element, GameState, Hero, SpellId } from '../engine/t
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, stationIcon } from '../ui/icons';
 import { Amount, Art, Bar, Button, Enter, Outlined, Pill, Plate, Say } from '../ui/kit';
-import { Mark, WeakTo } from './Elements';
 import { Tracker } from './Quests';
-import { colors, fonts, GOLD, grad, INK, radius, shade, spacing, type } from '../ui/theme';
+import { colors, fonts, GOLD, grad, INK, shade, spacing, type } from '../ui/theme';
 import { BLOOD } from '../world/blood';
-import { SPEAKER, type ExamView } from '../world/exam';
+import type { ExamView } from '../world/exam';
 import { togglePerf, type HudSnapshot } from '../world/runtime';
 
 function Frame({ children }: { children: React.ReactNode }) {
@@ -175,8 +174,7 @@ function Banner({ owner, progress, mine, theirs }: { owner: -1 | 0 | 1; progress
   );
 }
 
-/** The License exam: what Venn or Rook is saying (a tap moves it on), what you're to do and how much of it is done; and,
-    against Rook, their health. */
+/** The License exam: what Venn or Rook is saying (a tap moves it on), what you're to do and how much of it is done. */
 export function ExamHud({ hud, hero, exam, onHurry, onSkip }: { hud: HudSnapshot; hero: Hero; exam: ExamView; onHurry: () => void; onSkip: () => void }) {
   return (
     <Frame>
@@ -186,12 +184,6 @@ export function ExamHud({ hud, hero, exam, onHurry, onSkip }: { hud: HudSnapshot
         </View>
 
         <View pointerEvents="box-none" style={styles.exam}>
-          {exam.foe !== null && (
-            <View pointerEvents="none" style={styles.rival} accessibilityLabel={`Perrin Rook, ${Math.round(exam.foe * 100)}% health`}>
-              <Outlined style={styles.rivalName}>PERRIN ROOK</Outlined>
-              <Bar lag value={exam.foe} max={1} color="#a47cff" height={15} />
-            </View>
-          )}
           {exam.who ? (
             <Say who={exam.who} color={exam.color} onPress={onHurry} label={`${exam.who}: ${exam.text} Tap to go on`}>
               {exam.text}
@@ -285,18 +277,8 @@ const Warn = ({ children }: { children: string }) => (
 function RivalTalk({ rival, lot, onHurry }: { rival: NonNullable<HudSnapshot['rival']>; lot: HudSnapshot['lot']; onHurry: () => void }) {
   return (
     <View pointerEvents="box-none" style={styles.rivalTalk}>
-      {rival.foe !== null && (
-        <View pointerEvents="none" style={styles.rival} accessibilityLabel={`${rival.name}, ${Math.round(rival.foe * 100)}% health`}>
-          <View style={styles.rivalRow}>
-            {rival.element && <Mark of={rival.element} size={22} />}
-            <Outlined style={styles.rivalName}>{rival.name.toUpperCase()}</Outlined>
-            {rival.element && <WeakTo of={rival.element} size={18} />}
-          </View>
-          <Bar lag value={rival.foe} max={1} color={rival.name === SPEAKER.arbiter.name || rival.name === SPEAKER.king.name ? '#ffc94a' : rival.who === rival.name ? rival.color : '#a47cff'} height={15} />
-        </View>
-      )}
       {rival.text ? (
-        <Say who={rival.foe === null || rival.who !== rival.name ? rival.who : null} color={rival.color} onPress={onHurry} label={`${rival.who}: ${rival.text} Tap to go on`}>
+        <Say who={rival.who} color={rival.color} onPress={onHurry} label={`${rival.who}: ${rival.text} Tap to go on`}>
           {rival.text}
         </Say>
       ) : null}
@@ -387,27 +369,6 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
               {line}
             </Text>
           ))}
-          {hud.lock && !(hud.rival && hud.rival.foe !== null && hud.lock.name === hud.rival.name) && (
-            <View style={styles.lock}>
-              <View style={styles.lockRow}>
-                {hud.lock.element ? <Mark of={hud.lock.element} size={18} /> : <Icon name="target" size={18} />}
-                <Text style={[styles.lockName, { flexShrink: 1 }]} numberOfLines={1}>
-                  {hud.lock.name}
-                </Text>
-                {hud.lock.element && <WeakTo of={hud.lock.element} />}
-              </View>
-              <Bar of="hp" lag value={hud.lock.hp} max={hud.lock.maxHp} height={10} />
-            </View>
-          )}
-          {!hud.lock && hud.facing && hud.rival?.foe == null && (
-            <View style={[styles.lock, styles.lockRow, styles.facing]}>
-              <Mark of={hud.facing.element} />
-              <Text style={[styles.lockName, { color: colors.text, flexShrink: 1 }]} numberOfLines={1}>
-                {hud.facing.name}
-              </Text>
-              <WeakTo of={hud.facing.element} />
-            </View>
-          )}
         </View>
 
         <View style={{ alignItems: 'flex-end', gap: 4 }} pointerEvents="box-none">
@@ -493,18 +454,12 @@ const styles = StyleSheet.create({
   scrollOver: { ...type.small, fontFamily: fonts.heavy, color: '#fff0c8' },
   scrollName: { ...type.title, ...shade, fontSize: 18, lineHeight: 22, color: '#ffffff', textShadowRadius: 1 },
   feed: { ...type.small, ...shade, fontFamily: fonts.heavy, color: colors.text, fontSize: 12.5, lineHeight: 16 },
-  rivalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  lockRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
-  facing: { minWidth: undefined, borderColor: 'rgba(255,207,74,0.55)', paddingVertical: 1 },
-  lock: { minWidth: 170, maxWidth: 270, gap: 2, marginTop: 2, backgroundColor: 'rgba(24,14,58,0.82)', borderColor: '#ff7a5a', borderWidth: 2, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-  lockName: { color: '#ffb09a', fontFamily: fonts.title, fontSize: 13.5, lineHeight: 17, textAlign: 'center' },
   exam: { flex: 1, maxWidth: 430, alignItems: 'center', gap: 6 },
   task: { paddingHorizontal: 14, paddingVertical: 4, alignItems: 'center', gap: 4 },
   taskText: { ...shade, color: '#ffffff', fontFamily: fonts.title, fontSize: 14.5, lineHeight: 18, textAlign: 'center', textShadowRadius: 1 },
   dot: { width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: INK, backgroundColor: 'rgba(40,20,10,0.5)' },
   dotOn: { backgroundColor: '#ffe27a' },
   warn: { color: '#ffb27a', fontSize: 16, lineHeight: 20 },
-  rival: { alignSelf: 'stretch', gap: 1 },
   rivalTalk: { alignSelf: 'stretch', alignItems: 'center', gap: 4 },
   way: { position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' },
   wayText: { color: '#ffe81a', fontSize: 15, lineHeight: 19 },
@@ -523,7 +478,6 @@ const styles = StyleSheet.create({
   dropType: { transform: [{ rotate: '-45deg' }], color: '#3a0410', fontFamily: fonts.title, fontSize: 14, lineHeight: 18 },
   lotName: { ...shade, color: '#ffc4cc', fontFamily: fonts.title, fontSize: 17, lineHeight: 21 },
   lotOdds: { ...type.small, ...shade, fontFamily: fonts.heavy, color: '#ffffff' },
-  rivalName: { color: '#ffe3a0', fontSize: 16, lineHeight: 20, letterSpacing: 1.6 },
   // Low on the screen, out of the way of the beam and the portal above.
   down: { position: 'absolute', bottom: 22, left: 0, right: 0, alignItems: 'center' },
   downTitle: { color: '#eadcff', fontSize: 24, lineHeight: 29 },

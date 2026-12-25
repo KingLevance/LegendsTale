@@ -23,9 +23,9 @@ import { BED, Arena, crater, keepInHub, keptGround, makeBattlefield, makeHub, ma
 import { GROW } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { command, Order, station } from './command';
-import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, SPEAKER, stepExam, warn } from './exam';
+import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, SPEAKER, stageOf, stepExam, warn } from './exam';
 import { makeArb, stepArb, strikeArb } from './arbiter';
-import { dashless, floorOfKing, KING_LIVES, makeKing, stepKing, strikeKing, type King, type KingKit } from './king';
+import { dashless, kingFights, floorOfKing, KING_LIVES, makeKing, stepKing, strikeKing, type King, type KingKit } from './king';
 import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, STAIR_R, stepClimb, wonSteps } from './climb';
 import { pullFrom } from '../engine/feather';
 import { type FeatherPost, makePost, stepPost } from './featherpost';
@@ -2972,6 +2972,17 @@ export function lockedUnit(sim: Sim): Unit | null {
   const u = sim.units.find((o) => o.uid === sim.lock);
   if (!u || u.state === 'dead' || u.team !== 1 || Math.hypot(u.x - sim.player.x, u.z - sim.player.z) > LOCK_RANGE) return null;
   return u;
+}
+
+/** Whoever it's you against, if there's anybody: their name and health are up all the while (see plate.ts). */
+export function duelFoe(sim: Sim): Unit | null {
+  const b = sim.battle;
+  if (!b || b.result) return null;
+  const hunted = b.hunt?.who && !b.hunt.over ? b.hunt.who : null;
+  const r = b.rival;
+  const rook = r && r.call.side === 'foe' && (r.stage === 'here' || r.stage === 'arrive') ? r.rook : null;
+  const u = b.exam ? (stageOf(b.exam).id === 'duel' ? b.exam.rook : null) : b.night && hunted ? hunted : r ? (b.king ? (kingFights(b.king) ? b.king.who : rook) : b.siege?.stage === 'duel' ? b.siege.boss : rook) : hunted;
+  return u && u.state !== 'dead' ? u : null;
 }
 
 /** Lock on to a foe (or let go, with null). Only the other side can be locked on to. */

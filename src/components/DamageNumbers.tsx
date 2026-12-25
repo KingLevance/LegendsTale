@@ -41,7 +41,7 @@ export function DamageNumbers({ runtime }: { runtime: WorldRuntime }) {
         }
       }
       setShown((list) => {
-        const more = fresh.map((p) => ({ ...p, id: next++, dx: (Math.random() - 0.5) * 36 }));
+        const more = fresh.map((p) => ({ ...p, id: next++, dx: p.beside ? (Math.random() < 0.5 ? -1 : 1) * (58 + Math.random() * 18) : (Math.random() - 0.5) * 36 }));
         const all = [...list, ...more];
         return all.length > MOST ? all.slice(all.length - MOST) : all;
       });

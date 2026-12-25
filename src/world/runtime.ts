@@ -35,7 +35,8 @@ import type { Look } from './scene';
 import { cutDef } from './cutaway';
 import { type ClimbView, climbLabel, climbView } from './climb';
 import { huntLabel, huntTalk, huntView } from './hunt';
-import { aimTarget, dashesLeft, depart, deploy, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
+import type { Marked } from './plate';
+import { aimTarget, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
 /** What's marked, on the way to your desk, or Perrin's door, or Mrs. Tansy: Lantern House itself, and then whatever's in it. */
@@ -113,7 +114,7 @@ export interface HudSnapshot {
   lying: boolean;
   over: boolean;
   /** The foe you're locked on to. */
-  lock: { name: string; hp: number; maxHp: number; element?: Element } | null;
+  lock: { name: string; element?: Element } | null;
   /** ...or whoever you're only facing, if they're made of anything in particular. */
   facing: { name: string; element: Element } | null;
   /** Travelling by portal: no fighting (and the controls step aside) until you've landed. */
@@ -178,6 +179,8 @@ export interface ScreenPop {
   /** Strong, or weak; and whether to say so. */
   fit?: Fit;
   say?: boolean;
+  /** Off to one side of there. */
+  beside?: boolean;
 }
 
 export type Projector = (x: number, y: number, z: number) => { x: number; y: number } | null;
@@ -606,10 +609,31 @@ export class WorldRuntime {
     }
     this.aim = this.sim.battle && this.sim.player.down === 0 && !this.sim.player.travel ? aimTarget(this.sim, i.camYaw) : null;
     this.face();
+    this.mark();
   }
 
   /** Who the screen says you're facing. (It stays up a moment after you've turned away, and one Soldier's as good as the
       next: it isn't to flicker as the crosshair goes along a line of them.) */
+  /** Who has their name and their health over their head: whoever it's a duel with, and whoever else you're on. */
+  marked: Marked[] = [];
+  /** How far down from the top of the screen it's taken up, in points: by the score, by what's been happening, by somebody
+      talking. */
+  busy = 62;
+  private mark() {
+    const { sim } = this;
+    const duel = duelFoe(sim);
+    const lock = lockedUnit(sim);
+    const on = lock ?? (this.facing && this.faced?.state !== 'dead' ? this.faced : null);
+    const was = this.marked;
+    // (The same list as long as it's the same people: it's looked at for everybody on the field.)
+    const now: Marked[] = [];
+    if (duel) now.push({ u: duel, duel: true, locked: lock === duel });
+    if (on && on !== duel) now.push({ u: on, duel: false, locked: lock === on });
+    if (now.length !== was.length || now.some((m, i) => m.u !== was[i].u || m.duel !== was[i].duel || m.locked !== was[i].locked)) this.marked = now;
+    const b = sim.battle;
+    this.busy = b?.rival?.line || b?.hunt?.line || b?.exam?.line ? 158 : 62 + 18 * Math.min(3, b?.feed.length ?? 0);
+  }
+  private faced: Unit | null = null;
   private facing: HudSnapshot['facing'] = null;
   private facedAt = 0;
   private face() {
@@ -618,9 +642,13 @@ export class WorldRuntime {
     if (u?.element && u.team === 1) {
       const was = this.facing;
       // (Somebody else has to be there for a moment before it changes to them.)
-      if (was?.element === u.element && was.name === u.def.name) this.facedAt = now;
+      if (was?.element === u.element && was.name === u.def.name) {
+        this.facedAt = now;
+        this.faced = u;
+      }
       else if (!was || now - this.facedAt > 0.3) {
         this.facing = { name: u.def.name, element: u.element };
+        this.faced = u;
         this.facedAt = now;
       }
     } else if (this.facing && now - this.facedAt > 1.2) this.facing = null;
@@ -677,10 +705,12 @@ export class WorldRuntime {
     const project = this.project;
     if (!project) return [];
     const out: ScreenPop[] = [];
+    // (To one side of whoever has a name over their head, so it can still be read.)
+    const named = (n: Pop) => (n.kind === 'dealt' || n.kind === 'kill') && this.marked.some(({ u }) => Math.hypot(u.x - n.x, u.z - n.z) < u.def.scale * 0.8);
     for (const n of list) {
       const at = project(n.x, n.y, n.z);
       if (!at || at.x < -0.05 || at.x > 1.05 || at.y < -0.05 || at.y > 1.05) continue;
-      out.push({ x: at.x, y: at.y, amount: n.amount, kind: n.kind, element: n.element, word: n.word, fit: n.fit, say: n.say });
+      out.push({ x: at.x, y: at.y, amount: n.amount, kind: n.kind, element: n.element, word: n.word, fit: n.fit, say: n.say, beside: named(n) });
     }
     return out;
   }
@@ -749,7 +779,7 @@ export class WorldRuntime {
       near: this.sim.near,
       lying: !!p.bed,
       over: !!b?.result,
-      lock: ((u) => (u ? { name: u.def.name, hp: Math.ceil(u.hp), maxHp: u.maxHp, element: u.element } : null))(lockedUnit(this.sim)),
+      lock: ((u) => (u ? { name: u.def.name, element: u.element } : null))(lockedUnit(this.sim)),
       facing: this.facing,
       travel: p.travel?.kind === 'out' || p.travel?.kind === 'away' ? 'out' : p.travel?.kind === 'drop' ? 'drop' : null,
       lit: p.lit,
