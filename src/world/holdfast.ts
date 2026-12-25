@@ -122,6 +122,8 @@ export function hoard(swords: number, helms: number, sword: number, helm: number
 // The haft, and the ball itself.
 
 const ring = (y: number, r: number, thick: number) => new THREE.TorusGeometry(r, thick, 6, 12).rotateX(Math.PI / 2).translate(0, y, 0);
+/** How far up the haft that pin is. */
+const PIN = 1.15;
 const haftGeo = once(() =>
   joined([
     tinted(new THREE.CylinderGeometry(0.05, 0.056, 1.24, 9).translate(0, 0.3, 0), '#4b2f22'),
@@ -130,8 +132,12 @@ const haftGeo = once(() =>
     ...[-0.3, 0.32, 0.56, 0.9].map((y) => tinted(ring(y, 0.062, 0.026), '#4c525c')),
     tinted(new THREE.CylinderGeometry(0.083, 0.07, 0.3, 8).translate(0, 0.78, 0), '#3b4048'),
     ...[0, 1, 2, 3].map((i) => tinted(new THREE.BoxGeometry(0.03, 0.62, 0.02).translate(0, 0.62, 0.062).rotateY((i * Math.PI) / 2 + 0.4), '#565d68')),
-    // (The eye the chain's made fast to.)
-    tinted(new THREE.TorusGeometry(0.075, 0.026, 6, 12).translate(0, 1.0, 0), '#6d747e'),
+    // (What the chain's made fast to: a collar, a fork stood in it, and a pin through the fork.)
+    tinted(new THREE.CylinderGeometry(0.108, 0.1, 0.075, 10).translate(0, 0.93, 0), '#c08a3a'),
+    ...[-1, 1].map((q) => tinted(new THREE.BoxGeometry(0.042, 0.23, 0.13).translate(q * 0.088, 1.05, 0), '#7f8896')),
+    ...[-1, 1].map((q) => tinted(new THREE.CylinderGeometry(0.065, 0.065, 0.042, 10).rotateZ(Math.PI / 2).translate(q * 0.088, 1.165, 0), '#7f8896')),
+    tinted(new THREE.CylinderGeometry(0.03, 0.03, 0.28, 8).rotateZ(Math.PI / 2).translate(0, PIN, 0), '#c08a3a'),
+    ...[-1, 1].map((q) => tinted(new THREE.SphereGeometry(0.048, 8, 6).translate(q * 0.135, PIN, 0), '#e0ad55')),
     tinted(new THREE.SphereGeometry(0.08, 8, 6).scale(1, 0.8, 1).translate(0, -0.35, 0), '#3b4048'),
   ]),
 );
@@ -144,7 +150,7 @@ export function flailHaft(trim: string): { g: THREE.Group; tip: THREE.Object3D }
   const rag = new THREE.Mesh(ragGeo(), ragMat(trim));
   rag.castShadow = true;
   const tip = new THREE.Object3D();
-  tip.position.y = 1.07;
+  tip.position.y = PIN;
   g.add(body, rag, tip);
   return { g, tip };
 }
@@ -182,6 +188,8 @@ export const ballSize = (iron: number) => BALL + BALL_GROWS * Math.min(1, iron /
 // ---------------------------------------------------------------------------------------------------------------------
 // The two of them hung together, and alive.
 
+const SHACKLE = 1.3;
+const BRONZE = new THREE.Color(2.4, 1.25, 0.42);
 const LINKS = 8;
 const LONG = CHAIN_HANGS / LINKS;
 /** (Paid out, for a blow: no more links than this.) */
@@ -214,6 +222,7 @@ export function liveFlail(root: THREE.Group, tip: THREE.Object3D, glow: string, 
   const links = new THREE.InstancedMesh(linkGeo(), ironMat(), MOST);
   links.frustumCulled = false;
   links.castShadow = true;
+  for (let i = 0; i < MOST; i++) links.setColorAt(i, i ? HUES[0] : BRONZE);
   const ball = new THREE.Group();
   const core = new THREE.Mesh(coreGeo(), ironMat());
   core.castShadow = true;
@@ -353,8 +362,17 @@ export function liveFlail(root: THREE.Group, tip: THREE.Object3D, glow: string, 
         return out;
       };
       at(0, a1);
-      q1.identity();
-      c1.set(0, 1, 0);
+      // (The first of them's the shackle: half as big again, bronze, and hung on the pin, which goes through it side on.)
+      at(1 / count, b1);
+      c1.subVectors(b1, a1);
+      if (c1.lengthSq() < 1e-9) c1.set(0, -1, 0);
+      c1.normalize();
+      t1.setFromMatrixColumn(tip.matrixWorld, 0).normalize();
+      t1.addScaledVector(c1, -t1.dot(c1));
+      if (t1.lengthSq() < 0.01) t1.set(c1.y, -c1.x, 0.1).addScaledVector(c1, -(0.1 * c1.z));
+      t1.normalize();
+      m1.makeBasis(u1.crossVectors(c1, t1), c1, t1);
+      q1.setFromRotationMatrix(m1);
       for (let i = 0; i < count; i++) {
         at((i + 1) / count, b1);
         u1.subVectors(b1, a1);
@@ -363,7 +381,10 @@ export function liveFlail(root: THREE.Group, tip: THREE.Object3D, glow: string, 
         q1.premultiply(turn.setFromUnitVectors(c1, u1));
         c1.copy(u1);
         const long = Math.max(0.6, a1.distanceTo(b1) / (0.165 * unit));
-        m1.compose(u1.addVectors(a1, b1).multiplyScalar(0.5), i % 2 ? q2.copy(q1).multiply(quarter) : q1, s1.set(unit, unit * Math.min(1.7, long), unit)).premultiply(inv);
+        if (i === 0) m1.compose(u1.copy(a1).addScaledVector(c1, 0.075 * unit), q1, s1.setScalar(unit * SHACKLE)).premultiply(inv);
+        else m1.compose(u1.addVectors(a1, b1).multiplyScalar(0.5), i % 2 ? q2.copy(q1).multiply(quarter) : q1, s1.set(unit, unit * Math.min(1.7, long), unit)).premultiply(inv);
+        // (The next of them hangs from the far end of the shackle: none drawn in the middle of it.)
+        if (i && u1.distanceToSquared(h1) < (0.16 * unit) ** 2) m1.makeScale(0, 0, 0);
         links.setMatrixAt(i, m1);
         a1.copy(b1);
       }

@@ -18,11 +18,11 @@ export const lookForFrost = (kind: PropKind): Look | null => (kind === 'clansman
 
 /** How tall one is, as made. */
 const TALL = 2.3;
-/** Axe on the shoulder; its foot on the ground, both hands on it; held up to the sky; drawn back; and through them. */
+/** Axe on the shoulder; stood at arm's length beside them, its foot on the ground (well clear of a head that nods); held up to the sky; drawn back; and through them. */
 export const CLAN: Stance[] = (
   [
     { drop: 0.04, r: [-0.32, -0.3, 0.5], rt: [-0.5, 0.55, -0.66], l: [0.36, -0.88, 0.1], rf: [-0.34, 0, 0.05], lf: [0.34, 0, -0.05] },
-    { drop: 0.04, lean: 0.06, r: [0.0, -0.36, 0.6], rt: [0, 1, 0.05], l: [0.02, -0.5, 0.58], rf: [-0.4, 0, 0.04], lf: [0.4, 0, 0] },
+    { drop: 0.04, lean: 0.03, r: [-0.92, -0.2, 0.25], rt: [-0.1, 1, 0], l: [0.34, -0.9, 0.08], rf: [-0.4, 0, 0.04], lf: [0.4, 0, 0] },
     { drop: 0.02, lean: -0.16, r: [-0.24, 0.94, 0.1], rt: [-0.12, 1, 0], l: [0.62, 0.3, 0.3], rf: [-0.38, 0, -0.1], lf: [0.38, 0, 0.12], nod: -0.3 },
     { drop: 0.3, lean: -0.05, twist: -0.6, r: [-0.4, 0.5, -0.3], rt: [-0.2, 0.5, -0.85], l: [0.1, 0.55, 0.3], rf: [-0.45, 0, -0.4], lf: [0.45, 0, 0.4], nod: -0.1 },
     { drop: 0.45, lean: 0.6, twist: 0.4, r: [0.05, -0.35, 0.9], rt: [0.05, -0.15, 1], l: [0.05, -0.5, 0.75], rf: [-0.4, 0, -0.55], lf: [0.45, 0, 0.55], nod: -0.3 },
