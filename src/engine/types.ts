@@ -217,6 +217,8 @@ export interface ContractDef {
   employer: NationId;
   /** Fronts only: the army you face. */
   enemy?: NationId;
+  /** Who's really behind it, where that isn't the nation whose colors are on the field: said on its card, and as it loads, in place of the nations. */
+  from?: string;
   biome: Biome;
   /** Soldiers on the field per side (front), or allies in your warband (raid). */
   allies: number;

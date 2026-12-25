@@ -284,7 +284,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     after: 'frost',
     steps: [
       talk('frost', 'Talk to Ivo Thaw in the Stillwater Rooms.', [
-        'I went up to the barrow. I thought I should see where Hesper finished up, and I took her a flask of tea.',
+        'I went up to the barrow. I thought I should see where Hesper finished up. She was my teacher, you remember. I took her a flask of tea.',
         'We had it wrong, you know. That thing you fought wasn’t what she’d shut in. She’d left it there on guard. There’s another door, right at the back, and that’s the one she was worried about.',
         'It’s much older than she was. It’s covered in Clan writing, and I can’t read a word of it, so I took a rubbing. Would you show it to Scribe Pell for me?',
       ]),

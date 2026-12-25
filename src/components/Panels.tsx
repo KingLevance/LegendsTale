@@ -289,7 +289,7 @@ function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef;
   const stair = c.id === STAIR;
   const top = hero.stair ?? 0;
   const from = perksOf(hero).key ? top + 1 : startFrom(top);
-  const who = c.enemy ? `${NATIONS[c.employer].name} vs ${NATIONS[c.enemy].name}` : `For the ${NATIONS[c.employer].name}`;
+  const who = c.from ?? (c.enemy ? `${NATIONS[c.employer].name} vs ${NATIONS[c.enemy].name}` : `For the ${NATIONS[c.employer].name}`);
   return (
     <Row
       active={c.id === storyGoal(hero)?.contract}
@@ -984,7 +984,7 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
                   </View>
                 )}
                 {payout.victory || payout.climb || calm ? null : <Text style={styles.aside}>A quarter fee for showing up</Text>}
-                {payout.tithe ? (
+                {payout.tithe && !c?.from ? (
                   <Text style={styles.aside}>
                     Concord tithe: {payout.tithe} gold, paid by {c ? NATIONS[c.employer].name : 'your employer'}
                   </Text>
