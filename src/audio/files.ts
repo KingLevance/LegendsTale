@@ -83,6 +83,7 @@ export const VOICE_FILES: Record<string, { rise: number; hit: number }> = {
   mountainfall: { rise: require('../../assets/audio/voices/rise_mountainfall.m4a'), hit: require('../../assets/audio/voices/hit_mountainfall.m4a') },
   earthdrum: { rise: require('../../assets/audio/voices/rise_earthdrum.m4a'), hit: require('../../assets/audio/voices/hit_earthdrum.m4a') },
   gravemoon: { rise: require('../../assets/audio/voices/rise_gravemoon.m4a'), hit: require('../../assets/audio/voices/hit_gravemoon.m4a') },
+  longwaydown: { rise: require('../../assets/audio/voices/rise_longwaydown.m4a'), hit: require('../../assets/audio/voices/hit_longwaydown.m4a') },
   bloodeclipse: { rise: require('../../assets/audio/voices/rise_bloodeclipse.m4a'), hit: require('../../assets/audio/voices/hit_bloodeclipse.m4a') },
   ninefold: { rise: require('../../assets/audio/voices/rise_ninefold.m4a'), hit: require('../../assets/audio/voices/hit_ninefold.m4a') },
   harvest: { rise: require('../../assets/audio/voices/rise_harvest.m4a'), hit: require('../../assets/audio/voices/hit_harvest.m4a') },

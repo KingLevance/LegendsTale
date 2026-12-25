@@ -80,7 +80,8 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   A third book (Rend Reality, Genesis, Crescent Gale, Pyre Beast, Skyfall Spiral, Twin Thunderfangs, Hundredfold
   Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs, Heavenbreak, Whiteout) follows; only Crescent Gale is an Act (`src/world/spells3.ts`). Add new spells after the
   second book's thirty-two (the test slices the books by position). Blood Draw (`spells6.ts`) is eight in one, chosen
-  by the roll in `castSpell`; `secret` in its row keeps it out of the teachers' lists and the spoils.
+  by the roll in `castSpell`; `secret` in its row keeps it out of the teachers' lists and the spoils. The Long Way Down
+  is `secret` too: it's won on the King's Stair and nowhere else.
 - Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts4.ts` to `spellcuts7.ts`, `tidewyrm.ts`, `whiteout.ts`, `pyrebeast.ts`, `moves7.ts`), registered with
   `defineMove` under the spell's id. `castSpell` looks for `cutDef(spell.id)` first and, finding one, plays it through
   `beginCut(..., spell = true)` like a special move (the banner says GREAT SPELL; the surge meter is untouched). A big
@@ -94,6 +95,14 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
 - Pyre Beast's times, its phoenix's path and how it holds itself are tables in `src/world/phoenixway.ts`; the phoenix is
   drawn in `phoenix.ts` (one model, bent in the vertex shader: the one ridden, the vast one and the little one), its
   other props are in `props25.ts` and the script in `pyrebeast.ts`. Upright, its wings go up and down with `sweep`.
+- The Long Way Down (`longwaydown`) is the King's Stair, built under whoever's caught and brought down on them. When
+  everything in it happens, who's waiting at which height and how the caught go up are the tables in
+  `src/world/stairway.ts`; the stones, the steps, the top and the sky are in `tower.ts` (the stones are one instanced
+  mesh, moved in the vertex shader: `lift`, `sink` and a scatter worked out once at the blow), the six stone figures at
+  the doors in `stonekin.ts`, the script in `longwaydown.ts`. The figures are the game's own foes, simplified, with light
+  and dark in the vertices and no textures: `scripts/pack-echoes.mjs` takes them out of the running game. Its sounds are
+  mixed from the ones already in `assets/audio/voices` by `scripts/mix-tower-voice.sh`. A boss isn't put inside the
+  tower: it goes up a little to one side, so it can be set down where it stood.
 - Reference clips are the script. When the user gives a clip for a move, match it frame by frame: the same length, the
   same beats in the same order and timing, the same choreography and camera cuts. Pull a 3–4 fps sheet of the clip, write
   the beat list with times, and code to it. Use this game's own characters, creatures, effects and names: never a

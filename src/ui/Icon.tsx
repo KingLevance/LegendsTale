@@ -90,6 +90,7 @@ const ICONS: Record<string, ImageSourcePropType> = {
   whiteout: require('../../assets/icons/whiteout.png'),
   blackpyre: require('../../assets/icons/blackpyre.png'),
   gravemoon: require('../../assets/icons/gravemoon.png'),
+  longwaydown: require('../../assets/icons/longwaydown.png'),
   stormdrake: require('../../assets/icons/stormdrake.png'),
   abyssorbs: require('../../assets/icons/abyssorbs.png'),
   blooddraw: require('../../assets/icons/blooddraw.png'),

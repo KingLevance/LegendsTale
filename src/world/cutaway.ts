@@ -373,6 +373,22 @@ export type PropKind =
   | 'stoop'
   // A wall of fire round (x,y,z), `r` out and `h` tall, on the ground wherever that goes; `k`: dying down (0..1).
   | 'firewall'
+  // (tower.ts; stairway.ts for its sums.) The tower of The Long Way Down, its foot at (x,y,z), its front the way (nx,nz) lies: `h`
+  // seconds into the spell, picked up off the ground by `k` (0..1), its gold lit by `a`; `m`: its stones gone into the
+  // ground (0..1), the lowest of which is at `ty`; `ny`: which cast it is.
+  | 'kingtower'
+  // Steps from (x,y,z) on the way (nx,nz) lies, `tx` of them, `r` from one to the next and `m` up all told, the steepest first by
+  // `ny` (1: all alike): `h` of them come, `k` of those gone again.
+  | 'kingsteps'
+  // The floor at the top of it, its middle at (x,y,z), and the King's chair on that, facing (nx,nz): the trapdoor open by
+  // `h`; gone to bits by `k`, into the ground at `ty`.
+  | 'kingtop'
+  // The sky it goes up through, `a` of it come: `k` from day to midnight; the chair, and its stars, the way (nx,nz) lies; the
+  // clouds that far over `y`.
+  | 'stairsky'
+  // (stonekin.ts.) One of those waiting on it (`m`: see WAITING in stairway.ts), its feet at (x,y,z), `r` tall, faced (nx,nz),
+  // awake by `a`: `h` seconds since they came within its reach. `k` 1: looking in at the door.
+  | 'echostone'
   // (props16.ts.) A black star, `r` from its heart to its skin, lightning running under it; `k`: how big it's grown (0..1).
   | 'grudge';
 
