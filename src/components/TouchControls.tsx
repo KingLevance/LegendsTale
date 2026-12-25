@@ -468,7 +468,8 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
           })}
         </View>
       ))}
-      {pad && !away && !unseen && buttons.map((b) => <PadMark key={b.id} of={ON_PAD[b.id]} kind={pad as PadKind} style={{ position: 'absolute', left: b.x + b.r * 0.7 - 13, top: b.y + b.r * 0.7 - 13 }} />)}
+      {/* (A spell's is at the top of it: its name comes up along the bottom.) */}
+      {pad && !away && !unseen && buttons.map((b) => <PadMark key={b.id} of={ON_PAD[b.id]} kind={pad as PadKind} style={{ position: 'absolute', left: b.x + b.r * (b.id.startsWith('spell') ? -0.75 : 0.7) - 13, top: b.y + b.r * (b.id.startsWith('spell') ? -0.75 : 0.7) - 13 }} />)}
       {/* The souls in the Demon Sword: how many swings are left that hurl a slice. Beside the staff, clear of the thumb. */}
       {hud.stored > 0 && hub && !away && !unseen && (
         <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - 16 }]} accessibilityLabel={`${hud.stored} damage stored`}>
