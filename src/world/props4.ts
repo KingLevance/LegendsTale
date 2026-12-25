@@ -1,6 +1,6 @@
 // Props for moves that are choreography first: the stroke a blade leaves behind it (a ribbon that follows the path of
 // the swing rather than a card stamped in the air), afterimages of the one moving too fast to follow, the Pyre
-// Lion and the Pyre Phoenix. See cutaway.ts for what each kind's numbers mean.
+// Lion. See cutaway.ts for what each kind's numbers mean.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -9,10 +9,7 @@ import type { PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
 import { kingSword } from './gear';
 import type { Lent, Look } from './props2';
-import { makePhoenix, type Phoenix } from './meshy';
-import { modelNow } from './models';
 import { likeness, veilMat } from './props3';
-import { featherMat, leafGeometry, setFeather, sweptGeometry } from './organic';
 import { lookFor5 } from './props5';
 import { between, REST, type Stance } from './stance';
 
@@ -30,7 +27,6 @@ export function lookFor4(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'echo') return echo();
   if (kind === 'kingecho') return echo(true);
   if (kind === 'lion') return lion(lent);
-  if (kind === 'phoenix') return phoenix(lent);
   if (kind === 'moon') return moon(lent);
   return lookFor5(kind, lent);
 }
@@ -420,254 +416,6 @@ function lion(lent: Lent): Look {
         glint[i].show('light', v1.x, v1.y, v1.z, pr.r * 0.22, '#ffe890', pr.a * 0.35, camera, { hot: 0.6 });
       }
       wash.show('light', pr.x, pr.y + pr.r * 0.8, pr.z, pr.r * 4, pr.color, pr.a * 0.2, camera, { hot: 0.3 });
-    },
-  };
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// The Pyre Phoenix.
-
-/** Its body, 1 long from tail root to breast, looking along +z: one smooth surface from the root of the tail through a
-    deep breast and a long neck to its head, ending where the beak begins. */
-const PHX_BODY = sweptGeometry(
-  [
-    [0, 0.02, -0.52],
-    [0, 0, -0.3],
-    [0, 0.02, -0.05],
-    [0, 0.07, 0.2],
-    [0, 0.17, 0.37],
-    [0, 0.32, 0.48],
-    [0, 0.46, 0.57],
-    [0, 0.54, 0.66],
-    [0, 0.535, 0.76],
-    [0, 0.51, 0.83],
-  ],
-  [0.05, 0.19, 0.26, 0.27, 0.19, 0.12, 0.1, 0.12, 0.09, 0.035],
-  40,
-  14,
-  0.92,
-);
-/** The beak (upper, then lower, hinged), hooked; and its eyes. */
-const PHX_BEAK = new THREE.ConeGeometry(0.045, 0.22, 10).translate(0, 0.11, 0).rotateX(FWD + 0.35);
-const PHX_JAW = new THREE.ConeGeometry(0.03, 0.15, 8).translate(0, 0.075, 0).rotateX(FWD + 0.5);
-const PHX_EYES = mergeGeometries([1, -1].map((s) => put(ball(0.022), s * 0.07, 0.56, 0.72, 0, s * 0.4, 0, 1.6, 0.7, 0.8)))!;
-/** The leading edge of a wing, out along +x from the shoulder: a long tapering bone the feathers hang from. */
-const PHX_BONE = sweptGeometry(
-  [
-    [0, 0, 0],
-    [0.55, 0.06, 0.06],
-    [1.1, 0.03, 0.02],
-    [1.75, -0.04, -0.12],
-  ],
-  [0.075, 0.06, 0.045, 0.012],
-  20,
-  8,
-  0.7,
-);
-const FEATHER = leafGeometry(0.3, 10, 0.1);
-/** Each wing's feathers: coverts along the bone, secondaries under them, primaries fanned from the hand. */
-const COVERTS = 10;
-const SECONDARIES = 11;
-const PRIMARIES = 9;
-const WING_F = COVERTS + SECONDARIES + PRIMARIES;
-const PHX_TAIL = 11;
-const CREST = 5;
-
-function phoenix(lent: Lent): Look {
-  const g = new THREE.Group();
-  const hide = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#000000', transparent: true, fog: false });
-  const rimMat = lent.softMat(1.1, 1.6);
-  const hot = new THREE.MeshBasicMaterial({ color: '#fff6d0', transparent: true, fog: false });
-  const plume = featherMat();
-  const plumeGlow = featherMat(true);
-  const root = new THREE.Group();
-  const body = new THREE.Mesh(PHX_BODY, hide);
-  const bodyRim = new THREE.Mesh(PHX_BODY, rimMat);
-  bodyRim.scale.setScalar(1.06);
-  const beak = new THREE.Mesh(PHX_BEAK, hot);
-  beak.position.set(0, 0.52, 0.8);
-  const hinge = new THREE.Group();
-  hinge.position.set(0, 0.5, 0.79);
-  hinge.add(new THREE.Mesh(PHX_JAW, hot));
-  const crest = new THREE.InstancedMesh(FEATHER, plume, CREST);
-  root.add(body, bodyRim, beak, hinge, new THREE.Mesh(PHX_EYES, hot), crest);
-  const wings: THREE.Group[] = [];
-  const feathers: THREE.InstancedMesh[] = [];
-  for (const s of [1, -1]) {
-    const w = new THREE.Group();
-    w.position.set(s * 0.16, 0.16, 0.14);
-    w.scale.x = s;
-    const f = new THREE.InstancedMesh(FEATHER, plume, WING_F);
-    const fg = new THREE.InstancedMesh(FEATHER, plumeGlow, WING_F);
-    w.add(new THREE.Mesh(PHX_BONE, hide), new THREE.Mesh(PHX_BONE, rimMat), f, fg);
-    wings.push(w);
-    feathers.push(f, fg);
-    root.add(w);
-  }
-  const tail = new THREE.InstancedMesh(FEATHER, plume, PHX_TAIL);
-  const tailGlow = new THREE.InstancedMesh(FEATHER, plumeGlow, PHX_TAIL);
-  root.add(tail, tailGlow);
-  for (const m of [crest, tail, tailGlow, ...feathers]) m.frustumCulled = false;
-  root.traverse((o) => (o.renderOrder = 4));
-  const glint = [new CardSprite(), new CardSprite()];
-  const wash = new CardSprite();
-  g.add(root, wash.mesh, glint[0].mesh, glint[1].mesh);
-  const m4 = new THREE.Matrix4();
-  const sc = new THREE.Vector3();
-  const at = new THREE.Vector3();
-  const fy = new THREE.Vector3();
-  const fz = new THREE.Vector3();
-  const fx = new THREE.Vector3();
-  const tint = new THREE.Color();
-  /** Lay feather `i` of `mesh` from its quill at (x,y,z) along (dx,dy,dz), its face turned to (ux,uy,uz). */
-  const feather = (mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, ux: number, uy: number, uz: number, len: number, wide: number) => {
-    fy.set(dx, dy, dz).normalize();
-    fz.set(ux, uy, uz).addScaledVector(fy, -fy.dot(fz.set(ux, uy, uz))).normalize();
-    fx.crossVectors(fy, fz);
-    m4.makeBasis(fx, fy, fz);
-    m4.scale(sc.set(len * wide, len, len));
-    m4.setPosition(at.set(x, y, z));
-    mesh.setMatrixAt(i, m4);
-  };
-  // The phoenix modelled whole, once it has loaded: it takes the place of the shape of feathers.
-  let whole: Phoenix | null = null;
-  let halo: THREE.Mesh | null = null;
-  const flames: CardSprite[] = [];
-  return {
-    obj: g,
-    pose(pr, t, camera, cut) {
-      const dx = pr.tx - pr.x;
-      const dz = pr.tz - pr.z;
-      const yaw = dx * dx + dz * dz > 1e-4 ? Math.atan2(dx, dz) : cut.yaw;
-      const beat = Math.sin(t * 3.4);
-      if (!whole && modelNow('mPhoenix')) {
-        whole = makePhoenix();
-        if (whole) {
-          for (const o of root.children) o.visible = false;
-          whole.obj.renderOrder = 4;
-          // A soft glow round it, the same shape a little larger: it shines.
-          halo = new THREE.Mesh(whole.obj.geometry, rimMat);
-          rimMat.uniforms.uPush.value = 0.022;
-          halo.renderOrder = 5;
-          halo.frustumCulled = false;
-          root.add(whole.obj, halo);
-          for (let i = 0; i < whole.fire.length; i++) {
-            const f = new CardSprite();
-            flames.push(f);
-            g.add(f.mesh);
-          }
-        }
-      }
-      if (whole) {
-        root.position.set(pr.x, pr.y - beat * 0.05 * pr.r, pr.z);
-        // (Never quite still: it rolls and pitches a little on the air.)
-        // (Its nose the way it's going, up or down, and leaning into a turn to its right by `m`.)
-        root.rotation.set(-0.08 + 0.05 * Math.sin(t * 1.3) - Math.atan2(pr.ty - pr.y, Math.hypot(dx, dz) || 1), yaw, 0.05 * Math.sin(t * 0.9) - pr.m, 'YXZ');
-        root.scale.setScalar(pr.r);
-        // Its wings: raised and spread by `k`, beating slow and deep.
-        whole.flap(t * 3.4, 0.55 * (1 - 0.35 * pr.k), 0.1 + 0.3 * pr.k, 0.08 - 0.06 * pr.k);
-        whole.mat.opacity = pr.a;
-        whole.mat.color.set('#ffe2b0');
-        whole.mat.emissive.set('#ffb050').lerp(c1.set(pr.color), 0.3).multiplyScalar(0.62 + 0.1 * Math.sin(t * 7));
-        lent.setSoft(rimMat, c1.set(pr.color).lerp(c2.set('#ffd070'), 0.3), pr.a * 0.4);
-        g.updateMatrixWorld(true);
-        // Flames riding its wing edges and tail, flickering.
-        whole.fire.forEach((p, i) => {
-          v1.copy(p);
-          root.localToWorld(v1);
-          const fl = 0.75 + 0.25 * Math.sin(t * 13 + i * 2.1);
-          flames[i].show('flame', v1.x, v1.y + pr.r * 0.08, v1.z, pr.r * (i % 3 ? 0.32 : 0.45) * fl, i % 2 ? '#ffb040' : '#ff6a20', pr.a * 0.85, camera, { hot: 0.9, face: 'camera' });
-        });
-        for (let i = 0; i < 2; i++) {
-          v1.set((i ? 1 : -1) * 0.05, whole.head.y + 0.02, whole.head.z - 0.08);
-          root.localToWorld(v1);
-          glint[i].show('light', v1.x, v1.y, v1.z, pr.r * 0.08, '#ffe890', pr.a * 0.45, camera, { hot: 0.6 });
-        }
-        wash.show('light', pr.x, pr.y, pr.z, pr.r * 4.5, pr.color, pr.a * 0.22, camera, { hot: 0.3 });
-        return;
-      }
-      root.position.set(pr.x, pr.y - beat * 0.05 * pr.r, pr.z);
-      root.rotation.set(-0.08, yaw, 0);
-      root.scale.setScalar(pr.r);
-      // The wings: raised and spread by `k`, beating slow and deep.
-      const lift = 0.1 + 0.4 * pr.k + beat * 0.36 * (1 - 0.5 * pr.k);
-      wings[0].rotation.z = lift;
-      wings[1].rotation.z = lift;
-      hinge.rotation.x = 0.7 * pr.h;
-      tint.set(pr.color);
-      hide.color.copy(tint).multiplyScalar(0.6);
-      hide.emissive.copy(tint).multiplyScalar(0.75);
-      hide.opacity = hot.opacity = pr.a;
-      lent.setSoft(rimMat, c1.set(pr.color).lerp(c2.set('#fff0b0'), 0.45), pr.a * 0.9);
-      c2.copy(tint).lerp(c1.set('#ff2a10'), 0.45);
-      setFeather(plume, '#fff3c4', c2, pr.a, t);
-      setFeather(plumeGlow, '#fff3c4', c2, pr.a * 0.35, t + 0.4);
-      // Each wing, in its own frame (out along +x, back along -z, up +y): its feathers, rippling as it beats.
-      const spread = 0.6 + 0.4 * pr.k;
-      for (let s = 0; s < 2; s++) {
-        const f = feathers[s * 2];
-        const fg = feathers[s * 2 + 1];
-        for (let i = 0; i < WING_F; i++) {
-          let x: number, y: number, z: number, ddx: number, ddz: number, len: number, wide: number;
-          if (i < COVERTS) {
-            const u = i / (COVERTS - 1);
-            x = 0.08 + u * 1.25;
-            y = 0.035;
-            z = 0.03;
-            ddx = 0.15 + 0.2 * u;
-            ddz = -1;
-            len = 0.32 + 0.06 * Math.sin(u * 3);
-            wide = 1.25;
-          } else if (i < COVERTS + SECONDARIES) {
-            const u = (i - COVERTS) / (SECONDARIES - 1);
-            x = 0.06 + u * 1.08;
-            y = 0;
-            z = 0;
-            ddx = 0.1 + 0.35 * u;
-            ddz = -1;
-            len = 0.62 + 0.18 * u;
-            wide = 1.1;
-          } else {
-            const u = (i - COVERTS - SECONDARIES) / (PRIMARIES - 1);
-            const a = (0.35 + 1.0 * u) * spread;
-            x = 1.12 + u * 0.62;
-            y = -0.02 - 0.03 * u;
-            z = -0.02 - 0.08 * u;
-            ddx = Math.sin(a);
-            ddz = -Math.cos(a);
-            len = 0.85 + 0.45 * u;
-            wide = 0.85;
-          }
-          const ripple = 0.08 * Math.sin(t * 3.4 - x * 2.2);
-          feather(f, i, x, y, z, ddx, -0.06 + ripple, ddz, 0, 1, 0.05, len, wide);
-          feather(fg, i, x, y, z, ddx, -0.06 + ripple, ddz, 0, 1, 0.05, len * 1.12, wide * 1.3);
-        }
-        f.instanceMatrix.needsUpdate = fg.instanceMatrix.needsUpdate = true;
-      }
-      // The tail: long feathers fanned out behind and down, the middle ones longest, swaying.
-      for (let i = 0; i < PHX_TAIL; i++) {
-        const u = i / (PHX_TAIL - 1) - 0.5;
-        const sway = Math.sin(t * 2.1 + i * 0.7) * 0.12;
-        const a = u * (0.9 + 0.3 * pr.k) + sway;
-        const len = 1.25 + 0.75 * (1 - Math.abs(u) * 2) + 0.1 * Math.sin(t * 3 + i);
-        feather(tail, i, u * 0.08, -0.01, -0.48, Math.sin(a), -0.28 + 0.1 * Math.sin(t * 1.7 + i), -Math.cos(a), 0, 1, 0, len, 0.75);
-        feather(tailGlow, i, u * 0.08, -0.01, -0.48, Math.sin(a), -0.28 + 0.1 * Math.sin(t * 1.7 + i), -Math.cos(a), 0, 1, 0, len * 1.1, 1);
-      }
-      tail.instanceMatrix.needsUpdate = tailGlow.instanceMatrix.needsUpdate = true;
-      // A crest thrown back from its head.
-      for (let i = 0; i < CREST; i++) {
-        const u = i / (CREST - 1) - 0.5;
-        feather(crest, i, u * 0.05, 0.6, 0.64, u * 0.6, 0.75 + 0.05 * Math.sin(t * 5 + i), -1, 1, 0, 0, 0.32 + 0.12 * (1 - Math.abs(u) * 2), 0.7);
-      }
-      crest.instanceMatrix.needsUpdate = true;
-      // Its eyes burn through everything.
-      g.updateMatrixWorld(true);
-      for (let i = 0; i < 2; i++) {
-        v1.set((i ? 1 : -1) * 0.07, 0.56, 0.73);
-        root.localToWorld(v1);
-        glint[i].show('light', v1.x, v1.y, v1.z, pr.r * 0.1, '#ffe890', pr.a * 0.45, camera, { hot: 0.6 });
-      }
-      wash.show('light', pr.x, pr.y, pr.z, pr.r * 4.5, pr.color, pr.a * 0.22, camera, { hot: 0.3 });
     },
   };
 }

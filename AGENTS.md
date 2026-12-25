@@ -81,7 +81,7 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs, Heavenbreak, Whiteout) follows; only Crescent Gale is an Act (`src/world/spells3.ts`). Add new spells after the
   second book's thirty-two (the test slices the books by position). Blood Draw (`spells6.ts`) is eight in one, chosen
   by the roll in `castSpell`; `secret` in its row keeps it out of the teachers' lists and the spoils.
-- Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts4.ts` to `spellcuts7.ts`, `tidewyrm.ts`, `whiteout.ts`, `moves7.ts`), registered with
+- Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts4.ts` to `spellcuts7.ts`, `tidewyrm.ts`, `whiteout.ts`, `pyrebeast.ts`, `moves7.ts`), registered with
   `defineMove` under the spell's id. `castSpell` looks for `cutDef(spell.id)` first and, finding one, plays it through
   `beginCut(..., spell = true)` like a special move (the banner says GREAT SPELL; the surge meter is untouched). A big
   spell belongs here: seen from the gameplay camera, behind the caster, it reads as small and cheap however much is
@@ -91,6 +91,9 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   `snowway.ts` (timetables and poses), how its bones follow in `snowkin.ts`, its props in `props24.ts`, and the script
   in `whiteout.ts`. The snow lying about is `Sim.snow`, drawn by `snow.ts`: any new material that stands outdoors gets
   it by calling `snowy(shader)` in its `onBeforeCompile` (those made with `paint` and `plastic` have it already).
+- Pyre Beast's times, its phoenix's path and how it holds itself are tables in `src/world/phoenixway.ts`; the phoenix is
+  drawn in `phoenix.ts` (one model, bent in the vertex shader: the one ridden, the vast one and the little one), its
+  other props are in `props25.ts` and the script in `pyrebeast.ts`. Upright, its wings go up and down with `sweep`.
 - Reference clips are the script. When the user gives a clip for a move, match it frame by frame: the same length, the
   same beats in the same order and timing, the same choreography and camera cuts. Pull a 3–4 fps sheet of the clip, write
   the beat list with times, and code to it. Use this game's own characters, creatures, effects and names: never a
