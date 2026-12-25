@@ -41,7 +41,9 @@ import { type DashFrame, Dashes } from './dashes';
 import { modelNow } from './models';
 import type { ModelName } from './models';
 import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, paletteOf, part, Rig, soldierRig, paint, wizardRig } from './art';
-import { Book, BLADE_LENGTH, makeBook, makeSkyPortal, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
+import { Book, BLADE_LENGTH, makeBook, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
+import { Portal, type Vista } from './portals';
+import { isComing } from './arrivals';
 import { CAMERA_DISTANCE } from './input';
 import { Aura, AURA_SIZE, dreaded, hasAura, starlit, STARS_TIME } from './aura';
 import { gild, GOLD_TIME, leaveTrail } from './finery';
@@ -54,7 +56,7 @@ import type { Input } from './input';
 import type { Way } from './guide';
 import { Guide } from './guideview';
 import { type Marked, Plates } from './plate';
-import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, INTRO_TIME, LIES, LOOK_UP, PULL_TIME, Sim, Team, Unit, fightPace } from './sim';
+import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, Gate, INTRO_TIME, LIES, LOOK_UP, PULL_TIME, Sim, Team, Unit, fightPace } from './sim';
 import { type CutName, isCut } from './cuts';
 import { Rubble } from './rubble';
 import type { CutProp, CutVictim, PropKind } from './cutaway';
@@ -837,7 +839,11 @@ export class WorldScene {
   private homage = 0;
   private shotAt = new THREE.Vector3();
   private shotOf = new THREE.Vector3();
-  private skyGate: ReturnType<typeof makeSkyPortal> | null = null;
+  private skyGate: Portal | null = null;
+  /** What fills Magacia's gate, and where it's been turned to. */
+  private hubGate: Portal | null = null;
+  private bound: Gate['to'];
+  private there: Vista | undefined;
   private gateOpen = 0;
   /** Whether a sky portal is open now (each new one opens with a flash). */
   private gateLive = false;
@@ -2086,7 +2092,7 @@ export class WorldScene {
     const own = cut && VOICED[id];
     if (h.cut && id !== h.cut) endVoice(h.cut);
     if (cut && id !== h.cut) {
-      if (!own) playSfx('charge');
+      if (!own && !isComing(cut.id)) playSfx('charge');
       h.hits = 0;
       h.total = false;
       h.at = -1;
@@ -2856,7 +2862,7 @@ export class WorldScene {
     if (this.life) this.life.group.visible = !apart;
     this.pickups.forEach((mesh, i) => {
       const k = sim.pickups[i];
-      mesh.visible = !!k && !apart && (k.life > 4 || Math.sin(this.clock * 14) > 0); // blink before vanishing
+      mesh.visible = !!k && !apart && !(cut && (k.x - cam.position.x) ** 2 + (k.z - cam.position.z) ** 2 < 36) && (k.life > 4 || Math.sin(this.clock * 14) > 0); // blink before vanishing
       if (!k) return;
       mesh.geometry = k.kind === 'gold' ? this.fx.coin : k.kind === 'scroll' || k.kind === 'bag' ? this.fx.scroll : this.fx.mote;
       mesh.material = this.pickupMats[k.kind];
@@ -3352,12 +3358,19 @@ export class WorldScene {
     const g = sim.gate;
     const P = this.particles;
     const hp = this.hubPortal;
-    if (hp) {
-      const power = g && !g.sky ? g.power : 0;
-      hp.face.uniforms.uTime.value = this.clock;
-      hp.face.uniforms.uPower.value = power;
-      hp.disc.scale.setScalar(1 + power * 0.22 + Math.sin(this.clock * 3) * 0.015);
-      hp.ring.emissiveIntensity = 0.9 + power * 2.5;
+    if (hp && g && !g.sky) {
+      const power = g.power;
+      hp.seam.emissiveIntensity = 0.8 + power * 2.2 + Math.sin(this.clock * 2.4) * 0.15;
+      // (A school at a time, round it, till all eight are lit: and then it clears, and there's the place.)
+      hp.gems.forEach((m, i) => (m.emissiveIntensity = 0.3 + 2.4 * smooth01(power * 9 - i)));
+      this.hubGate ??= new Portal(false);
+      if (!this.hubGate.obj.parent) this.scene.add(this.hubGate.obj);
+      if (g.to && this.bound !== g.to) {
+        this.bound = g.to;
+        const there = paletteOf(g.to as Arena);
+        this.there = { high: there.skyTop, low: there.horizon, land: `#${new THREE.Color(there.groundA).multiplyScalar(0.55).getHexString()}`, towers: false };
+      }
+      this.hubGate.show({ x: g.x, y: g.y, z: g.z, nx: Math.sin(g.yaw), ny: 0, nz: Math.cos(g.yaw), r: 1.56 + 0.05 * power, open: 1, power: 0.12 + 0.75 * power, color: this.tipColor, clear: g.to ? smooth01((power - 0.35) / 0.5) : 0, vista: this.there, marks: 0 }, this.clock, this.camera);
       if (g && power > 0.05 && dt > 0) {
         const c = Math.cos(g.yaw);
         const sn = Math.sin(g.yaw);
@@ -3384,10 +3397,8 @@ export class WorldScene {
       }
     }
     if (g && g.sky) {
-      if (!this.skyGate) {
-        this.skyGate = makeSkyPortal('#9b6bff');
-        this.scene.add(this.skyGate.group);
-      }
+      const sg = (this.skyGate ??= new Portal());
+      if (!sg.obj.parent) this.scene.add(sg.obj);
       if (!this.gateLive) {
         // Each one tears open with a flash.
         this.gateLive = true;
@@ -3396,16 +3407,10 @@ export class WorldScene {
       }
       this.gateOpen = g.closing ? Math.min(this.gateOpen, g.power) : Math.min(1, this.gateOpen + dt * 2.2);
       const k = this.gateOpen * this.gateOpen * (3 - 2 * this.gateOpen);
-      const sg = this.skyGate;
-      sg.group.visible = k > 0.01;
-      sg.group.position.set(g.x, g.y, g.z);
+      sg.obj.visible = k > 0.01;
       // (The first arrival's portal is a great tear in the sky, to be seen from the ground.)
-      sg.group.scale.setScalar((0.05 + k) * (sim.player.travel?.intro !== undefined ? 3 : 1));
-      sg.group.rotation.y = this.clock * 0.4;
-      sg.face.uniforms.uTime.value = this.clock;
-      sg.face.uniforms.uPower.value = 0.5 + 0.5 * k;
-      sg.face.uniforms.uOpacity.value = k;
-      sg.ring.opacity = 0.95 * k;
+      const wide = 3 * (sim.player.travel?.intro !== undefined ? 3 : 1);
+      sg.show({ x: g.x, y: g.y, z: g.z, nx: 0, ny: -1, nz: 0, r: wide, open: k, power: g.closing ? 0.9 : 0.5, color: this.tipColor }, this.clock, this.camera);
       if (dt > 0 && k > 0.2 && sim.player.travel?.kind !== 'up' && Math.random() < dt * 30) {
         const a = Math.random() * Math.PI * 2;
         const r = Math.sqrt(Math.random()) * 2.8 * k;
@@ -3413,7 +3418,7 @@ export class WorldScene {
       }
     } else {
       this.gateLive = false;
-      if (this.skyGate) this.skyGate.group.visible = false;
+      if (this.skyGate) this.skyGate.obj.visible = false;
     }
   }
 
@@ -3961,7 +3966,7 @@ export class WorldScene {
       this.warm = new THREE.Group();
       const speck = new THREE.PlaneGeometry(0.01, 0.01);
       for (const m of warmCutMaterials()) this.warm.add(new THREE.Mesh(speck, m));
-      this.warm.add(makeSkyPortal('#ffffff').group);
+      this.warm.add(new Portal().obj);
       this.warm.position.set(0, -50, 0);
       this.warm.scale.setScalar(0.01);
     }

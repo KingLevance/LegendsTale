@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { paint, portalMaterial } from './art';
+import { paint } from './art';
 
 const part = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0) => {
   const m = new THREE.Mesh(geo, mat);
@@ -288,16 +288,3 @@ export class SwingTrail {
 
 export const PAGE_GEOMETRY = new THREE.PlaneGeometry(0.75, 1);
 export const pageMaterial = () => new THREE.MeshBasicMaterial({ color: '#fff4d6', side: THREE.DoubleSide });
-
-/** A portal torn open in the sky: a glowing ring around a spiral face, lying flat and facing down. */
-export function makeSkyPortal(color: string): { group: THREE.Group; face: THREE.ShaderMaterial; ring: THREE.MeshBasicMaterial } {
-  const group = new THREE.Group();
-  const face = portalMaterial(color, '#fff6ff');
-  const disc = part(new THREE.CircleGeometry(3, 48).rotateX(Math.PI / 2), face);
-  disc.renderOrder = 2;
-  const ring = additive(color, 0.95);
-  const rim = part(new THREE.TorusGeometry(3.05, 0.22, 10, 56).rotateX(Math.PI / 2), ring);
-  const outer = part(new THREE.TorusGeometry(3.6, 0.06, 6, 56).rotateX(Math.PI / 2), additive('#ffffff', 0.5));
-  group.add(disc, rim, outer);
-  return { group, face, ring };
-}

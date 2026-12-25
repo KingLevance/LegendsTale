@@ -188,7 +188,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     const pulled = runtime.depart(() => {
       go(next);
       Animated.timing(whiteout, { toValue: 0, duration: 450, delay: 80, useNativeDriver: NATIVE }).start();
-    });
+    }, c);
     if (!pulled) return go(next);
     setHud(runtime.hud());
     Animated.timing(whiteout, { toValue: 1, duration: 450, delay: 2150, useNativeDriver: NATIVE }).start();
@@ -334,7 +334,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
       {!talking && !telling && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} tags={tags} peekIcons={peekIcons} castIcon={weaponIcon(STAFFS[staff])} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} noDash={hud.noDash} />}
-      {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} note={hud.cut.note} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
+      {hud.cut?.name ? <MoveBanner key={hud.cut.key} name={hud.cut.name} note={hud.cut.note} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {hud.clash !== null && !hud.over ? <PushBack k={hud.clash} them={hud.rival?.name === SPEAKER.king.name ? 'EMERIC' : 'PERRIN'} icon={weaponIcon(STAFFS[staff])} onPush={() => runtime.pushBack()} /> : null}
       {hud.scales && !hud.cut ? <Weighed scales={hud.scales} /> : null}
       {hud.cut && hud.drawn ? <MyDraw lot={hud.drawn} /> : null}

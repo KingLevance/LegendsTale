@@ -20,7 +20,7 @@ import type { Ending } from '../engine/after';
 import { choosing, type Path, rivalFor, rookInTown, storyOf, towerWaiting, vennWaiting } from '../engine/story';
 import { seated } from '../engine/tower';
 import type { Fit } from '../engine/affinity';
-import type { Action, Element, GameState, Loadout, SpellId } from '../engine/types';
+import type { Action, ContractDef, Element, GameState, Loadout, SpellId } from '../engine/types';
 import { DESK_Z, doorOf, HALL_R, NEIGHBOR, type Station, VENN_AT } from './arena';
 import { CHARGE_FULL } from './arms2';
 import { BLOODS, LOT, type Blood } from './blood';
@@ -36,6 +36,7 @@ import { cutDef } from './cutaway';
 import { type ClimbView, climbLabel, climbView } from './climb';
 import { huntLabel, huntTalk, huntView } from './hunt';
 import type { Marked } from './plate';
+import { dealWays } from './arrivals';
 import { aimTarget, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
@@ -279,7 +280,7 @@ export class WorldRuntime {
       this.input.camYaw = Math.atan2(p.x, p.z);
     }
     // You arrive by portal over a fight that's already started.
-    if (mode.kind === 'battle') deploy(this.sim, this.stats, this.view);
+    if (mode.kind === 'battle') deploy(this.sim, this.stats, this.view, dealWays(), this.input);
   }
 
   /** The spells carried, round the wheel. */
@@ -325,8 +326,9 @@ export class WorldRuntime {
   }
 
   /** Magacia: into the guild's portal, then `then` once it has you. */
-  depart(then: () => void): boolean {
+  depart(then: () => void, to?: ContractDef): boolean {
     if (!depart(this.sim)) return false;
+    if (to) this.sim.gate!.to = { biome: to.biome, contract: to.like ?? to.id };
     this.onDeparted = then;
     // Turn the camera to watch from behind as you're pulled in.
     const g = this.sim.gate!;
@@ -781,7 +783,7 @@ export class WorldRuntime {
       over: !!b?.result,
       lock: ((u) => (u ? { name: u.def.name, element: u.element } : null))(lockedUnit(this.sim)),
       facing: this.facing,
-      travel: p.travel?.kind === 'out' || p.travel?.kind === 'away' ? 'out' : p.travel?.kind === 'drop' ? 'drop' : null,
+      travel: p.travel?.kind === 'out' || p.travel?.kind === 'away' ? 'out' : p.travel?.kind === 'drop' || p.travel?.kind === 'come' ? 'drop' : null,
       lit: p.lit,
       intro: p.travel?.kind === 'drop' && p.travel.intro !== undefined && (p.travel.spin === undefined || p.travel.spin < 1),
       surge: Math.floor(p.surge * 50) / 50,

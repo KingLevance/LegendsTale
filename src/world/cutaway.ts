@@ -34,6 +34,9 @@ export type PropKind =
   | 'blade'
   // (props12.ts.) A clump of ice out of the ground, `h` tall, `r` wide, leaning away from (tx,tz).
   | 'spire'
+  // (portals.ts.) A portal about (x,y,z), `r` out to its edge, facing (tx,ty,tz), `h` of it open (0..1), working this hard
+  // (`k`), with the other end of it seen this clearly (`m`: at 0, only a tunnel of light).
+  | 'portal'
   // A shell of light, `r` across.
   | 'dome'
   // A dark thunderhead, `r` across.

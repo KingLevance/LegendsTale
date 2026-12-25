@@ -1,6 +1,7 @@
 /* More props for the stage (see cutscene.ts): what the arms and the newer spells are drawn with. A chain of light, an
    arrow of it, a blade of force, a paper seal, a whirlwind, and the weapons themselves grown huge and made of light
    (the meshes are the hero's own, from the weapons pack). Each is posed afresh every frame from its CutProp. */
+import { lookForPortal } from './portals';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CutProp, PropOwner, PropKind } from './cutaway';
@@ -82,6 +83,7 @@ const isArm = (k: PropKind): k is 'scythe' | 'fist' | 'spear' | 'hammer' | 'dagg
 const PIECE = { scythe: 'scythe', fist: 'fistR', spear: 'spear', hammer: 'hammerGreat', dagger: 'dagger' } as const;
 
 export function lookFor(kind: PropKind, lent: Lent): Look | null {
+  if (kind === 'portal') return lookForPortal();
   if (kind === 'chain') return chain(lent);
   if (kind === 'shackles') return shackles();
   if (kind === 'arrow') return arrow(lent);

@@ -437,38 +437,41 @@ export function buildDressing(arena: Arena): THREE.Group {
   return group;
 }
 
-// A portal's face: a disc of slowly turning spiral light that spins faster (and burns brighter) as `uPower` rises.
-
-export function portalMaterial(color: string, core = '#ffffff'): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uPower: { value: 0 }, uColor: { value: new THREE.Color(color) }, uCore: { value: new THREE.Color(core) }, uOpacity: { value: 1 } },
-    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `
-      varying vec2 vUv;
-      uniform float uTime, uPower, uOpacity;
-      uniform vec3 uColor, uCore;
-      void main() {
-        vec2 p = vUv * 2.0 - 1.0;
-        float r = length(p);
-        if (r > 1.0) discard;
-        float a = atan(p.y, p.x);
-        float spiral = sin(a * 3.0 + r * 11.0 - uTime * (2.5 + uPower * 10.0));
-        float band = smoothstep(0.1, 1.0, spiral);
-        vec3 col = mix(uColor, uCore, clamp((1.0 - r) * (0.5 + uPower * 0.6) + band * 0.3, 0.0, 1.0));
-        float alpha = (0.5 + 0.35 * band) * smoothstep(1.0, 0.82, r) + (1.0 - r) * uPower * 0.5;
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0) * uOpacity);
-      }`,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-}
-
 /** What in Magacia isn't a model: the guild's board and its portal, and the fountain. */
 export interface HubPortal {
-  ring: THREE.MeshPhongMaterial;
-  face: THREE.ShaderMaterial;
-  disc: THREE.Mesh;
+  /** The channel cut round the inside of its stones, and the eight schools' gems set in them (lit one by one as it wakes). */
+  seam: THREE.MeshPhongMaterial;
+  gems: THREE.MeshPhongMaterial[];
+}
+
+/** The stones of it: sixteen, shouldered together in a ring, over two steps; every other one with a school's gem in it. */
+function gateStones(): HubPortal & { group: THREE.Group } {
+  const group = new THREE.Group();
+  const stone = paint('#d9d0c4');
+  const trim = paint('#d8a94a', { shininess: 90 });
+  const seam = paint('#8f5cff', { emissive: '#8f5cff', emissiveIntensity: 0.9 });
+  const N = 16;
+  const wedge = (a: number, wide: number, r0: number, r1: number, deep: number) => {
+    const s = new THREE.Shape();
+    s.absarc(0, 0, r1, a - wide, a + wide, false);
+    s.absarc(0, 0, r0, a + wide, a - wide, true);
+    return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 3 }).translate(0, 0, -deep / 2);
+  };
+  const half = Math.PI / N;
+  const [ring, keys]: THREE.BufferGeometry[][] = [[], []];
+  // (Every other stone stands out a little: the ones with a gem.)
+  for (let i = 0; i < N; i++) (i % 2 ? ring : keys).push(wedge(half * 2 * i + Math.PI / 2, half - 0.022, 1.64, i % 2 ? 2.08 : 2.2, i % 2 ? 0.46 : 0.6));
+  group.add(part(mergeGeometries([...ring, ...keys]), stone, 0, 0, 0, true));
+  group.add(part(new THREE.TorusGeometry(1.62, 0.055, 10, 64), seam));
+  group.add(part(mergeGeometries([0.27, -0.27].map((z) => new THREE.TorusGeometry(1.7, 0.035, 8, 64).translate(0, 0, z))), trim));
+  const gems = ELEMENTS.map((e, i) => {
+    const m = paint(ELEMENT_COLOR[e], { emissive: ELEMENT_COLOR[e], emissiveIntensity: 0.35, shininess: 120 });
+    const a = Math.PI / 2 - (i / 8) * Math.PI * 2;
+    const g = new THREE.OctahedronGeometry(0.13, 0).scale(0.85, 1.25, 0.6).rotateZ(a - Math.PI / 2);
+    group.add(part(mergeGeometries([0.34, -0.34].map((z) => g.clone().translate(Math.cos(a) * 1.93, Math.sin(a) * 1.93, z))), m));
+    return m;
+  });
+  return { group, seam, gems };
 }
 
 export function buildHubProps(obstacles: Obstacle[], heightAt: (x: number, z: number) => number): { group: THREE.Group; spin: THREE.Object3D[]; portal: HubPortal | null } {
@@ -490,13 +493,10 @@ export function buildHubProps(obstacles: Obstacle[], heightAt: (x: number, z: nu
       [-1.8, -0.6, 0.6, 1.8].forEach((px, i) => g.add(part(new THREE.BoxGeometry(0.9, 1.2, 0.05), paper, px, 2.7 + (i % 2) * 0.3, 0.16)));
       g.add(part(new THREE.ConeGeometry(3.4, 0.9, 4).rotateY(Math.PI / 4), roof, 0, 4.5, 0));
       // The portal that carries hired mages to the front (it wakes up when one steps through: see the scene).
-      const ringMat = paint('#7b4fd0', { emissive: '#7b4fd0', emissiveIntensity: 0.9 });
-      const face = portalMaterial('#9b6bff', '#f3e8ff');
-      const ring = part(new THREE.TorusGeometry(1.7, 0.22, 16, 48), ringMat, PORTAL_AT.x, PORTAL_AT.y, PORTAL_AT.z);
-      const disc = part(new THREE.CircleGeometry(1.55, 48), face, PORTAL_AT.x, PORTAL_AT.y, PORTAL_AT.z);
-      disc.renderOrder = 2;
-      g.add(ring, disc, part(new RoundedBoxGeometry(3.2, 0.3, 1.2, 3, 0.1), stone, PORTAL_AT.x, 0.15, PORTAL_AT.z));
-      portal = { ring: ringMat, face, disc };
+      const gate = gateStones();
+      gate.group.position.set(PORTAL_AT.x, PORTAL_AT.y, PORTAL_AT.z);
+      g.add(gate.group, part(new RoundedBoxGeometry(4.2, 0.24, 2.4, 3, 0.08), stone, PORTAL_AT.x, 0.06, PORTAL_AT.z), part(new RoundedBoxGeometry(3.3, 0.26, 1.5, 3, 0.08), stone, PORTAL_AT.x, 0.24, PORTAL_AT.z));
+      portal = gate;
     } else if (o.kind === 'fountain') {
       g.add(part(new THREE.CylinderGeometry(3.6, 3.9, 0.9, 48), stone, 0, 0.45, 0, true), part(new THREE.CylinderGeometry(3.2, 3.2, 0.1, 48), glow('#6fd3ff', 0.85), 0, 0.92, 0));
       g.add(part(new THREE.CylinderGeometry(0.5, 0.8, 2.2, 24), stone, 0, 1.4, 0, true));

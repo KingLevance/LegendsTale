@@ -363,8 +363,8 @@ void main() {
         else b.wait = 1;
         b.step += dt * Math.min(b.fear > 0 ? 21 : 9, sp * g.stride);
       }
-      // (Too far off to be seen: not drawn at all.)
-      if (off > 62 * 62) continue;
+      // (Too far off to be seen: not drawn at all. Nor right in front of the lens while a scene's playing.)
+      if (off > 62 * 62 || (sim.cut && off < 25)) continue;
       // At a bolt it bounds (hares and frogs never do anything else): off the ground once a stride, up at the front and
       // then at the back. Stood still, it has its head down in the grass for a while, or looks about.
       const bound = b.fear > 0 || b.kind === 'hare' || b.kind === 'frog';

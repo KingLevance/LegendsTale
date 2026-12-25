@@ -13,6 +13,9 @@ function field(...foes: [number, number][]) {
   const { sim } = r;
   sim.gate = null;
   sim.witness = null;
+  // (However it was you came: there's no telling which way it'll be.)
+  sim.cut = null;
+  r.input.camYaw = 0;
   const p = sim.player;
   Object.assign(p, { travel: null, onGround: true, vy: 0, hp: 1e6 });
   p.y = sim.arena.heightAt(p.x, p.z);

@@ -42,8 +42,14 @@ const ART = {
 
 /** One of the pictures. */
 export const Art = ({ of, w, h = w, style }: { of: keyof typeof ART; w: number; h?: number; style?: StyleProp<ImageStyle> }) => <Image source={ART[of]} style={[{ width: w, height: h }, style]} accessible={false} />;
-/** ...or one stretched over the whole of what it's in. */
-export const Backing = ({ of }: { of: 'paper' | 'leather' | 'night' }) => <Image source={ART[of]} resizeMode={of === 'night' ? 'cover' : 'stretch'} style={[StyleSheet.absoluteFill, styles.whole]} accessible={false} />;
+/** ...or one stretched over the whole of what it's in. (In a frame of its own, held by its edges: on a phone a picture told
+    to be '100%' of a padded box is only as big as what's inside the padding. A browser gives it the lot, so it looks right
+    there either way.) */
+export const Backing = ({ of }: { of: 'paper' | 'leather' | 'night' }) => (
+  <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Image source={ART[of]} resizeMode={of === 'night' ? 'cover' : 'stretch'} style={styles.whole} accessible={false} />
+  </View>
+);
 
 /** Comes in: up a little and into place (or, `drop`, stamped down from above it). Nothing's drawn by JavaScript after it
     starts. */

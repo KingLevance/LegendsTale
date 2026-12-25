@@ -18,7 +18,7 @@ import { makeCause, stepCause, type Cause, type CauseKit } from './cause';
 import { floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
 import { against, borne, CONCORD, fit, type Fit, foeElement, inForm, WHEEL } from '../engine/affinity';
-import type { BattleReport, ContractDef, ContractResult, Element, HuntDef, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
+import type { BattleReport, ContractDef, ContractResult, Element, HuntDef, Loadout, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind, WeaponKind } from '../engine/types';
 import { BED, Arena, crater, keepInHub, keptGround, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
 import { GROW } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
@@ -34,6 +34,7 @@ import { floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, tak
 import { lastStand, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
 import { makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
 import { Input, makeInput } from './input';
+import { ARRIVED, comingBy, isComing, ROOM, SHORT, type Way } from './arrivals';
 import './arms';
 import { CHARGE_FULL } from './arms2';
 import { MOVE_OF } from './moves';
@@ -352,9 +353,9 @@ export interface Player {
 
 /** Leaving Magacia ('out': pulled into the portal), beamed up off the field after falling ('up'), not on the field
     ('away'), falling from a portal over the fight ('drop'), and the moment after hitting the ground ('land'). `amount`
-    is how far along it is, 0..1. `back` marks a return after falling, from `height` up. */
+    is how far along it is, 0..1. ('come': one of the other ways in, all of it in its script: see arrivals.ts.) `back` marks a return after falling, from `height` up. */
 export interface Travel {
-  kind: 'out' | 'up' | 'away' | 'drop' | 'land';
+  kind: 'out' | 'up' | 'away' | 'drop' | 'land' | 'come';
   t: number;
   amount: number;
   x0: number;
@@ -381,6 +382,8 @@ export interface Gate {
   sky: boolean;
   power: number;
   closing: boolean;
+  /** Magacia's: where it's been turned to, once you've somewhere to go. */
+  to?: Pick<Arena, 'biome' | 'contract'>;
 }
 
 export type UnitState = 'move' | 'windup' | 'recover' | 'dead';
@@ -732,6 +735,8 @@ export interface Sim {
   witness: number | null;
   /** Where the portal has dropped you this battle, and where you last fell: it opens somewhere else each time. */
   drops?: { x: number; z: number }[];
+  /** The ways you come to this one: the first, then for each time you come back (none: out of the sky, always). */
+  coming?: { ways: Way[]; staff: StaffId };
   /** Where the last firestorm went up, and when. */
   whirl?: { x: number; z: number; at: number };
   /** The last thing said over a foe, and when. */
@@ -4240,7 +4245,7 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
       return [];
     }
     case 'away':
-      if (tr.back) comeBack(sim, stats, dt);
+      if (tr.back) comeBack(sim, stats, dt, input);
       return [];
     case 'out': {
       if (!g) {
@@ -4303,6 +4308,8 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
       }
       return [];
     }
+    case 'come':
+      return [];
     case 'land':
       tr.amount = Math.min(1, tr.t / 0.6);
       if (tr.t >= 0.6) p.travel = null;
@@ -4312,7 +4319,7 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
 
 /** Hitting the ground from the sky: a shockwave that hurts and flattens everything of theirs close by (half as hard
     coming back after a fall, but with a couple of seconds' grace to get your bearings). */
-function land(sim: Sim, stats: BattleStats, back = false) {
+function land(sim: Sim, stats: BattleStats, back = false, way: Way = 'sky') {
   const p = sim.player;
   const damage = stats.power * (back ? 2 : 4);
   p.travel = { kind: 'land', t: 0, amount: 0, x0: p.x, z0: p.z };
@@ -4338,7 +4345,7 @@ function land(sim: Sim, stats: BattleStats, back = false) {
     u.charge = 0;
   }
   for (const o of sim.arena.obstacles) if (Math.hypot(o.x - p.x, o.z - p.z) < LAND_RADIUS + o.r) damageObstacle(sim, o, damage, p.x, p.z);
-  if (sim.battle) feed(sim.battle, back ? 'Back through the portal!' : 'A mage for hire drops in from the sky!');
+  if (sim.battle) feed(sim.battle, back ? 'Back through the portal!' : ARRIVED[way]);
 }
 
 /** Somewhere to drop back in: by one of your side, wherever they are on the field, not into the middle of a crowd of foes,
@@ -4388,7 +4395,7 @@ function anySpot(sim: Sim): { x: number; z: number } {
 
 /** Waiting in the portal after a fall. Once the time's up (if the fight's still on, and on a raid you've a life left), a
     portal opens somewhere over your side (never the same place twice running) and you drop back in. */
-function comeBack(sim: Sim, stats: BattleStats, dt: number) {
+function comeBack(sim: Sim, stats: BattleStats, dt: number, input: Input) {
   const p = sim.player;
   const b = sim.battle;
   p.down = Math.max(0.01, p.down - dt);
@@ -4399,8 +4406,31 @@ function comeBack(sim: Sim, stats: BattleStats, dt: number) {
   (sim.drops ??= []).push(s);
   const ground = arena.heightAt(s.x, s.z);
   Object.assign(p, { x: s.x, z: s.z, y: ground + RETURN_HEIGHT, vy: 0, onGround: false, hp: stats.maxHp, mana: stats.maxMana, down: 0 });
+  const way = sim.coming?.ways[(sim.drops.length - 1) % sim.coming.ways.length] ?? 'sky';
+  if (way !== 'sky') return come(sim, way, input, true);
   p.travel = { kind: 'drop', t: 0, amount: 0, x0: s.x, z0: s.z, back: true, height: RETURN_HEIGHT };
   sim.gate = { x: s.x, y: ground + RETURN_HEIGHT + 2, z: s.z, yaw: 0, sky: true, power: 1, closing: false };
+}
+
+/** In by one of the other ways (see arrivals.ts): where you stand, toward the thick of them. */
+function come(sim: Sim, way: Way, input: Input | null, back = false) {
+  const p = sim.player;
+  const id = comingBy(way);
+  const s = STAFFS[sim.coming!.staff];
+  let [x, z, n] = [0, 0, 0];
+  for (const u of sim.units) if (u.team === 1 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < 30) [x, z, n] = [x + u.x, z + u.z, n + 1];
+  const camYaw = n ? Math.atan2(p.x - x / n, p.z - z / n) : p.yaw + Math.PI;
+  beginCut(sim, id, cutDef(id)!, s.element, ELEMENT_COLOR_OF[s.element], 0, camYaw, false, s.id);
+  const c = sim.cut!;
+  p.y = sim.arena.heightAt(p.x, p.z);
+  // (Toward all of them, not whoever's nearest: and it takes hold of nobody who won't be thrown.)
+  Object.assign(c, { py: p.y, yaw: camYaw + Math.PI, voice: id });
+  c.victims = c.victims.filter((v) => !v.big && !v.u.rook && !v.u.look && !v.u.perch);
+  if (back) c.t = SHORT[id];
+  p.travel = { kind: 'come', t: 0, amount: 0, x0: p.x, z0: p.z, back };
+  sim.gate = null;
+  sim.witness = null;
+  if (input) input.camYaw = camYaw;
 }
 
 /** Magacia: step into the guild's portal. It pulls you in, and a 'departed' event follows once you're through. */
@@ -4465,7 +4495,7 @@ function hotSpot(sim: Sim): { x: number; z: number } {
 
 /** Arriving on a contract: the fight starts without you, and a few seconds in a portal tears open in the sky over the
     thick of it and drops you in. */
-export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
+export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout, ways?: Way[], input: Input | null = null) {
   // (You don't come out of the sky behind somebody you're trying not to be noticed by. You walked.)
   if (sim.battle?.stalk || sim.battle?.night?.kind === 'records') return;
   const p = sim.player;
@@ -4483,8 +4513,10 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout) {
   const at = freeSpot(sim.arena, hot.x, hot.z, PLAYER_RADIUS);
   const ground = sim.arena.heightAt(at.x, at.z);
   Object.assign(p, { x: at.x, z: at.z, y: ground + DROP_HEIGHT, vy: 0, onGround: false, yaw: Math.PI });
-  p.travel = { kind: 'drop', t: 0, amount: 0, x0: at.x, z0: at.z, intro: 0 };
   sim.drops = [at];
+  sim.coming = ways && { ways, staff: loadout.staff };
+  if (ways && ways[0] !== 'sky') return come(sim, ways[0], input);
+  p.travel = { kind: 'drop', t: 0, amount: 0, x0: at.x, z0: at.z, intro: 0 };
   // (The portal opens part-way through the opening shot.)
   sim.gate = null;
   // Whose eyes it's seen through: one of yours in the thick of it, as near where you'll land as can be.
@@ -6608,6 +6640,16 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
     },
   };
   runCut(sim, kit, sim.cues, sim.feel, def, dt);
+  // (On the way in: down, and it goes through them just as falling on them would.)
+  const coming = isComing(c.id);
+  if (coming) {
+    if (c.total && !c.swept) {
+      c.swept = true;
+      const { travel } = p;
+      land(sim, stats, travel?.back, c.id.slice(5) as Way);
+      p.travel = travel;
+    } else if (!c.swept) clearRing(sim, c.px, c.pz, ROOM[c.id], dt, (u) => c.id === 'come.rise' && u.team === 1);
+  }
   // The finisher lands (or the move ends without one): its blast takes everyone in reach, not only those it held.
   if (!c.swept && (c.total || c.t >= c.dur)) {
     c.swept = true;
@@ -6655,6 +6697,10 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
   if (sim.arena.ring) {
     Object.assign(p, inRing(sim.arena.ring, p.x, p.z));
     for (const u of sim.units) Object.assign(u, inRing(sim.arena.ring, u.x, u.z));
+  }
+  if (coming) {
+    Object.assign(p, freeSpot(sim.arena, p.x, p.z, PLAYER_RADIUS));
+    p.travel = null;
   }
   p.y = sim.arena.heightAt(p.x, p.z);
   p.safe = Math.max(p.safe, 0.8);
