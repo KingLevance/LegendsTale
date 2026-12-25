@@ -11,6 +11,7 @@ import { DYES, ELEMENT_COLOR, FREE_GEAR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFIT
 import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, topLevel } from '../engine/game';
 import { canLayer } from '../engine/forms';
 import { questFor, STORIED } from '../engine/quests';
+import { inOrder, type Rarity, rarityOf, type SpellOrder } from '../engine/rarity';
 import { forgedAt, isForged, stepOf, titled, TITLES, titlesOf, TRAILS, trailsOf } from '../engine/stairgifts';
 import { MAGIC } from '../engine/schools';
 import type { Action, Appearance, GameState, OutfitDef, OutfitId, SpellId, StaffDef, StaffId, WeaponKind } from '../engine/types';
@@ -30,12 +31,12 @@ const TABS: { id: Tab; label: string }[] = [
 const PAGES = TABS.map((t) => t.id);
 const KIND_NAME: Record<WeaponKind, string> = { staff: 'Staff', grimoire: 'Grimoire', sword: 'Sword', chains: 'Chains', scythe: 'Scythe', gauntlets: 'Gauntlets', bow: 'Bow', spear: 'Spear', daggers: 'Daggers', hammer: 'Hammer', fans: 'War fans', talismans: 'Seals', cannon: 'Cannon', drum: 'Drum', mirror: 'Mirror', strings: 'Strings' };
 
-function Item({ icon, name, detail, active, onPress, children }: { icon?: string; name: string; detail: string; active: boolean; onPress?: () => void; children?: React.ReactNode }) {
+function Item({ icon, name, rarity, detail, active, onPress, children }: { icon?: string; name: string; rarity?: Rarity; detail: string; active: boolean; onPress?: () => void; children?: React.ReactNode }) {
   return (
-    <Pressable onPress={onPress} style={[styles.item, active && styles.itemOn]} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: active }}>
+    <Pressable onPress={onPress} style={[styles.item, active && styles.itemOn, rarity && { borderLeftColor: rarity.color, borderLeftWidth: 4 }]} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: active }}>
       <Icon name={icon} size={32} />
       <View style={{ flex: 1 }}>
-        <Text style={styles.name}>{name}</Text>
+        <Text style={styles.name}>{name}{rarity ? <Text style={{ color: rarity.color, fontSize: 11 }}>{'  '}{'★'.repeat(rarity.stars)} {rarity.name}</Text> : null}</Text>
         <Text style={styles.detail}>{detail}</Text>
       </View>
       {children ?? (active ? <Text style={styles.check}>✓</Text> : null)}
@@ -181,7 +182,8 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
   useTurn('pages', PAGES, tab, show);
   const [picks, setPicks] = useState<Partial<Record<Tab, Filter>>>({});
   const only = picks[tab] ?? 'all';
-  const spells = Object.values(SPELLS).filter((s) => hero.spells.includes(s.id) && !s.archived && passes(only, loadout.spells.includes(s.id), s.element));
+  const [by, setBy] = useState<SpellOrder>('school');
+  const spells = inOrder(Object.values(SPELLS).filter((s) => hero.spells.includes(s.id) && !s.archived && passes(only, loadout.spells.includes(s.id), s.element)), by);
 
   // What's picked: what's being tried on, or else what's worn.
   const staff = STAFFS[trial?.staff ?? loadout.staff];
@@ -269,10 +271,13 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
         {tab === 'spells' && <Text style={[styles.muted, resonanceOf(hero) > 0 && { color: ELEMENT_COLOR[element], fontWeight: '800' }]}>{resonanceNote(hero)}</Text>}
         {tab === 'spells' && (
           <>
-            <Text style={styles.muted}>Carry as many as you like. Three are on your buttons at a time: swipe round them for the rest.</Text>
+            <Text style={styles.muted}>Carry as many as you like. Three are on your buttons at a time: swipe round them for the rest, and hold one down to see what it is.</Text>
             <View style={styles.hats}>
               <Pick label={only === 'all' ? `Equip all (${spells.length})` : `Equip these (${spells.length})`} on={false} onPress={() => dispatch({ type: 'carryAll', on: true, of: spells.map((s) => s.id) })} />
               <Pick label={only === 'all' ? 'Unequip all' : 'Unequip these'} on={false} onPress={() => dispatch({ type: 'carryAll', on: false, of: spells.map((s) => s.id) })} />
+            </View>
+            <View style={styles.hats}>
+              {(['school', 'rarity', 'damage'] as const).map((o) => <Pick key={o} label={`By ${o}`} on={by === o} onPress={() => setBy(o)} />)}
             </View>
             {!spells.length && <Text style={styles.muted}>Nothing here. Try another of the buttons above.</Text>}
             {spells
@@ -280,7 +285,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
                 const slot = loadout.spells.indexOf(s.id);
                 const words = spellWords(s, power);
                 return (
-                  <Item key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={`${s.element === element ? '✦ ' : ''}${words.school} · ${words.what} · ${words.cost} · ${s.cooldown}s`} active={slot >= 0}>
+                  <Item key={s.id} icon={SPELL_ICON(s.id)} name={s.name} rarity={rarityOf(s)} detail={`${s.element === element ? '✦ ' : ''}${words.school} · ${words.what} · ${words.cost} · ${s.cooldown}s`} active={slot >= 0}>
                     <View style={styles.slots}>
                       <Pressable onPress={() => carry(s.id)} style={[styles.slot, slot >= 0 && { backgroundColor: ELEMENT_COLOR[s.element], borderColor: '#fff' }]} accessibilityRole="button" accessibilityLabel={`${slot >= 0 ? 'Put away' : 'Carry'} ${s.name}`}>
                         <Text style={[styles.slotText, slot >= 0 && { color: '#1a1530' }]}>{slot >= 0 ? `${slot + 1}` : '+'}</Text>

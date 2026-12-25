@@ -16,6 +16,7 @@ import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, STAFFS } from '../engine/
 import { isKing, KING } from '../engine/after';
 import { STAIR } from '../engine/climb';
 import { isForged } from '../engine/stairgifts';
+import { tagOf } from '../engine/rarity';
 import { BELL, EMBERS, NIGHT_IDS, RECORDS } from '../engine/records';
 import { CAUSE, LANTERN_ID, letterFor, storyOf, SUNDERING, towerOpen, vennWaiting } from '../engine/story';
 import { MAGIC } from '../engine/schools';
@@ -297,6 +298,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   // Gear changed (in a shop or the wardrobe): the hero is rebuilt in place, the world carries on.
   useEffect(() => runtime.setLook(look), [runtime, look]);
   const spellIcons = hud.spells.map((id) => (id ? SPELL_ICON(id) : null));
+  const tags = hud.spells.map((id) => (id ? tagOf(id, hud.power) : null));
   const peekIcons = hud.peek.map((id) => (id ? SPELL_ICON(id) : null));
 
   const [padHelp, setPadHelp] = useState(false);
@@ -331,7 +333,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           world mounted, still running and drawing underneath the new one.) */}
       <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
-      {!talking && !telling && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} noDash={hud.noDash} />}
+      {!talking && !telling && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} tags={tags} peekIcons={peekIcons} castIcon={WEAPON_ICON[STAFFS[staff].kind]} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} noDash={hud.noDash} />}
       {hud.cut ? <MoveBanner key={hud.cut.key} name={hud.cut.name} note={hud.cut.note} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {hud.clash !== null && !hud.over ? <PushBack k={hud.clash} them={hud.rival?.name === SPEAKER.king.name ? 'EMERIC' : 'PERRIN'} icon={WEAPON_ICON[STAFFS[staff].kind]} onPush={() => runtime.pushBack()} /> : null}
       {hud.scales && !hud.cut ? <Weighed scales={hud.scales} /> : null}

@@ -83,6 +83,8 @@ export interface HudSnapshot {
   /** The spells on the three buttons now, and how many are on the wheel in all. */
   spells: (SpellId | null)[];
   wheel: number;
+  /** How strong you are at the moment, with whatever you've picked up on the Stair. */
+  power: number;
   /** Round the wheel: the spell just before the three on the buttons and the one just after, and how far it's turned. */
   peek: [SpellId | null, SpellId | null];
   turn: number;
@@ -689,6 +691,7 @@ export class WorldRuntime {
       mana: Math.floor(p.mana),
       maxMana: this.stats.maxMana,
       resonance: this.stats.resonance,
+      power: stats.power,
       slices: p.slices,
       stored: Math.round(p.stored),
       charged: p.charge >= CHARGE_FULL,

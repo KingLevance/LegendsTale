@@ -1,0 +1,73 @@
+/* How rare a spell is, and what it does, in as few words as will fit by a thumb: for the names that come up by the spell
+   buttons, the card you get for holding one, and the lists. (No React here.) */
+import { SPELLS } from './content';
+import type { SpellDef, SpellId } from './types';
+
+export interface Rarity {
+  name: string;
+  color: string;
+  stars: number;
+}
+/** By the rank it's taught at; and past them all, the ones nobody teaches. */
+export const RARITIES: Rarity[] = [
+  { name: 'Common', color: '#c9cede', stars: 1 },
+  { name: 'Uncommon', color: '#6fe08a', stars: 2 },
+  { name: 'Rare', color: '#5cb8ff', stars: 3 },
+  { name: 'Epic', color: '#cf8bff', stars: 4 },
+  { name: 'Legendary', color: '#ffc94a', stars: 5 },
+  { name: 'Mythic', color: '#ff6b8f', stars: 6 },
+];
+export const rarityOf = (s: Pick<SpellDef, 'rank' | 'secret'>): Rarity => RARITIES[s.secret ? RARITIES.length - 1 : Math.min(RARITIES.length - 2, s.rank)];
+
+const n = (x: number) => Math.round(x).toLocaleString('en-US');
+
+/** What it'd do in this mage's hands, in a word or two: a number if there's one to give. */
+export function amountOf(s: SpellDef, power: number): { amount: string; of: string } {
+  const a = s.potency * power;
+  if (s.id === 'blooddraw') return { amount: '1 of 8', of: 'which one’s luck' };
+  if (s.id === 'locustswarm') return { amount: 'Distracts', of: 'no damage' };
+  if (s.id === 'scalesoftruth') return { amount: `${n(a)}+`, of: 'damage' };
+  if (s.id === 'grudgestar') return { amount: `${n(a)}+`, of: 'damage, more the more it takes' };
+  if (s.id === 'rampart') return { amount: n(a * 0.8 * 7), of: 'blocked, by seven stones' };
+  if (s.kind === 'heal') return { amount: `+${n(a)}`, of: 'health' };
+  if (s.id === 'latticeward') return { amount: n(a), of: 'blocked by each plate' };
+  if (s.kind === 'ward') return { amount: n(a), of: 'blocked' };
+  if (s.kind === 'raise') return { amount: n(a * 0.3), of: 'damage a blow, from a helper' };
+  return { amount: n(a), of: 'damage' };
+}
+
+/** Who it reaches. */
+export function reachOf(s: SpellDef): string {
+  if (s.kind === 'chain') return `Leaps to ${s.jumps} more`;
+  if (s.kind === 'volley') return 'A spread of missiles';
+  if (s.kind === 'ward') return 'Guards you';
+  if (s.kind === 'heal') return s.radius ? `You and friends within ${s.radius} m` : 'You';
+  if (s.kind === 'raise') return '';
+  if (!s.radius) return 'Where you’re aiming';
+  return `${s.kind === 'nova' ? 'All round you' : 'Everyone'} within ${s.radius} m`;
+}
+
+/** One of the buttons' tags. */
+export interface SpellTag {
+  id: SpellId;
+  name: string;
+  rarity: Rarity;
+  amount: string;
+  of: string;
+  reach: string;
+  cost: string;
+}
+export function tagOf(id: SpellId, power: number): SpellTag {
+  const s = SPELLS[id];
+  const cost = s.blood ? `${Math.round(s.blood * 100)}% health` : `${s.mana} mana`;
+  return { id, name: s.name, rarity: rarityOf(s), ...amountOf(s, power), reach: reachOf(s), cost: `${cost} · ${s.cooldown}s` };
+}
+
+/** The orders a list of them can go in. (By damage: what's no blow at all goes last.) */
+export type SpellOrder = 'school' | 'rarity' | 'damage';
+const hurts = (s: SpellDef) => (s.kind === 'heal' || s.kind === 'ward' || s.kind === 'raise' || s.id === 'blooddraw' ? -1 : s.potency);
+export function inOrder(all: SpellDef[], by: SpellOrder): SpellDef[] {
+  if (by === 'school') return all;
+  const [first, then] = by === 'rarity' ? [(s: SpellDef) => rarityOf(s).stars, hurts] : [hurts, (s: SpellDef) => rarityOf(s).stars];
+  return [...all].sort((a, b) => first(b) - first(a) || then(b) - then(a));
+}

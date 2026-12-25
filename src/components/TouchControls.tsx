@@ -10,7 +10,8 @@
    in the hand, a sound, and a flash), and on to the next one; slide back onto the staff to keep casting.
 
    Carrying more than three spells, the three spell buttons are a wheel: swipe round them (starting on one, or on the
-   ring they sit on) and the next spells turn up, one for every notch; a spell button you only tap goes off as you lift. */
+   ring they sit on) and the next spells turn up, one for every notch; a spell button you only tap goes off as you lift.
+   Hold one still instead and it's a card that tells you what it is, and nothing's cast (see SpellTags.tsx). */
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { Animated, GestureResponderEvent, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { playSfx } from '../audio/sound';
@@ -23,6 +24,8 @@ import { Icon, Signed } from '../ui/Icon';
 import type { HudSnapshot } from '../world/runtime';
 import { glassTouched, type PadKind, usePadKind } from '../pad/usePad';
 import { PadMark } from '../ui/PadMark';
+import type { SpellTag } from '../engine/rarity';
+import { SpellCard, SpellNames } from './SpellTags';
 
 type ButtonId = 'cast' | 'spell0' | 'spell1' | 'spell2' | 'blink' | 'jump' | 'special' | 'target' | 'heavy';
 interface Btn {
@@ -86,11 +89,14 @@ type Press = { kind: 'button'; id: ButtonId; x: number; y: number; sliding?: boo
 /** A thumb turning the spell wheel: the angle round the staff it was last at, and whether it has gone a notch yet (or
     wandered far enough that it's no tap). */
 /** (`fired`: held still, and its spell has gone off without waiting for the lift.) */
-type Turn = { a: number; spun: boolean; moved: boolean; fired?: boolean };
+/** (`read`: held still longer than a tap, and its card's up. It isn't cast.) */
+type Turn = { a: number; spun: boolean; moved: boolean; fired?: boolean; read?: boolean };
 /** A spell that does more for being held (its button's badge is its id): on the wheel, it's off this soon (ms) if the
     thumb stays put, not at the lift. */
 const HELD_SPELLS = ['latticeward'];
 const HOLD_FIRE = 120;
+/** Any other's card is up this soon. */
+const HOLD_READ = 420;
 type Touch = { kind: 'stick'; ox: number; oy: number; swipe: Swipe } | Press | Look | { kind: 'wheel'; turn: Turn };
 /** One notch of the wheel, in radians of thumb travel round the staff; and how far a tap may wander. */
 const NOTCH = 0.42;
@@ -107,13 +113,13 @@ const SLIDE_REACH = 14;
 /** All that the controls show or go by of the battle's state. (Anything more they come to use has to be added here.) */
 type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'clash' | 'cut' | 'dashes' | 'exam' | 'lock' | 'slices' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'wheel'>;
 const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, h.clash !== null, !!h.cut, h.dashes, h.exam?.teach, !!h.lock, h.slices, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
-type Props = { input: Input; hud: Shown; spellIcons: (string | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => boolean; onFlick?: (side: 1 | -1) => boolean; lookOnly?: boolean; noFight?: boolean; noDash?: boolean };
+type Props = { input: Input; hud: Shown; spellIcons: (string | null)[]; tags?: (SpellTag | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => boolean; onFlick?: (side: 1 | -1) => boolean; lookOnly?: boolean; noFight?: boolean; noDash?: boolean };
 
 /** Drawn again only when something on them has changed, not each time a foe is hurt or a number ticks over elsewhere on the
     screen. (What a tap, a lock and a flick do is settled when the world is made: see its key in play.tsx.) */
-export const TouchControls = memo(Controls, (a, b) => a.input === b.input && a.lookOnly === b.lookOnly && a.noFight === b.noFight && a.noDash === b.noDash && a.castIcon === b.castIcon && String(a.spellIcons) === String(b.spellIcons) && String(a.peekIcons) === String(b.peekIcons) && shown(a.hud) === shown(b.hud));
+export const TouchControls = memo(Controls, (a, b) => a.input === b.input && a.lookOnly === b.lookOnly && a.noFight === b.noFight && a.noDash === b.noDash && a.castIcon === b.castIcon && JSON.stringify(a.tags) === JSON.stringify(b.tags) && String(a.spellIcons) === String(b.spellIcons) && String(a.peekIcons) === String(b.peekIcons) && shown(a.hud) === shown(b.hud));
 
-function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', onTap, onLock, onFlick, lookOnly = false, noFight = false, noDash = false }: Props) {
+function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon = 'staff', onTap, onLock, onFlick, lookOnly = false, noFight = false, noDash = false }: Props) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const pad = usePadKind();
@@ -133,6 +139,8 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
   const [pressed, setPressed] = useState<Set<ButtonId>>(new Set());
   // A slide off the staff, as drawn: where the thumb is, and a flash on whatever it last set off.
   const [slide, setSlide] = useState<{ x: number; y: number } | null>(null);
+  // The spell whose card is up.
+  const [reading, setReading] = useState<ButtonId | null>(null);
   const [burst, setBurst] = useState<{ id: ButtonId; n: number; ok: boolean } | null>(null);
   // The shared Input (one per world, never replaced) is written to from touch handlers on purpose: the frame loop reads it.
   const inputRef = useRef(input);
@@ -193,6 +201,10 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
   /** The thumb has moved round the staff: a notch for every NOTCH of it (the spells follow the thumb). */
   const turnWheel = (turn: Turn, x: number, y: number, from: { x: number; y: number }) => {
     if (Math.hypot(x - from.x, y - from.y) > WHEEL_SLOP) turn.moved = true;
+    if (turn.moved && turn.read) {
+      turn.read = false;
+      setReading(null);
+    }
     const a = angle(x, y);
     const d = Math.atan2(Math.sin(a - turn.a), Math.cos(a - turn.a));
     if (Math.abs(d) < NOTCH) return;
@@ -257,6 +269,13 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
               inputRef.current.spells[slot] = true;
               syncButtons();
             }, HOLD_FIRE);
+          else
+            setTimeout(() => {
+              if (turn.moved || touches.current.get(touch) !== press) return;
+              turn.read = true;
+              tick();
+              setReading(b.id);
+            }, HOLD_READ);
         }
         else if (b.id !== 'cast') i.spells[Number(b.id.slice(5))] = true;
       } else if (wheel && onRing(x, y)) {
@@ -363,8 +382,9 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
       touches.current.delete(String(t.identifier));
       if (s?.kind === 'button' && s.id === 'cast') setSlide(null);
       if (s?.kind === 'button' && s.id === 'jump') inputRef.current.jumpHeld = false;
-      // A spell tapped (not swiped) on the wheel goes off now.
-      if (lifted && s?.kind === 'button' && s.turn && !s.turn.moved && !s.turn.fired) inputRef.current.spells[Number(s.id.slice(5))] = true;
+      if (s?.kind === 'button' && s.turn?.read) setReading(null);
+      // A spell tapped (not swiped, nor held to be read) on the wheel goes off now.
+      if (lifted && s?.kind === 'button' && s.turn && !s.turn.moved && !s.turn.fired && !s.turn.read) inputRef.current.spells[Number(s.id.slice(5))] = true;
       if (s?.kind === 'stick') {
         const i = inputRef.current;
         i.moveX = 0;
@@ -424,11 +444,12 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
         const down = pressed.has(b.id);
         // (A spell the thumb is sliding over swells up under it.)
         const lifted = down && b.id !== 'cast' && slide !== null;
+        const rim = b.id.startsWith('spell') ? tags[Number(b.id.slice(5))]?.rarity.color : undefined;
         return (
           <View
             key={b.id}
             pointerEvents="none"
-            style={[styles.button, { left: b.x - b.r, top: b.y - b.r, width: b.r * 2, height: b.r * 2, borderRadius: b.r }, b.id === 'cast' && styles.cast, ready && !unseen && styles.ready, down && styles.buttonDown, f.dim && styles.dim, { transform: [{ scale: lifted ? 1.22 : down ? 0.92 : 1 }] }, unseen && styles.unseen]}
+            style={[styles.button, { left: b.x - b.r, top: b.y - b.r, width: b.r * 2, height: b.r * 2, borderRadius: b.r }, b.id === 'cast' && styles.cast, !!rim && { borderColor: rim, borderWidth: 3.5 }, ready && !unseen && styles.ready, down && styles.buttonDown, f.dim && styles.dim, { transform: [{ scale: lifted ? 1.22 : down ? 0.92 : 1 }] }, unseen && styles.unseen]}
           >
             <Icon name={f.label} size={b.r * 2 - 6} />
             {/* The cooldown drains away from the top. */}
@@ -463,6 +484,8 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
       )}
       {!away && !unseen && hud.exam?.teach.map((id) => <Nudge key={id} at={id === 'move' ? { x: insets.left + 150, y: height * 0.68, r: 44 } : id === 'look' ? { x: width * 0.63, y: height * 0.6, r: 40 } : buttons.find((b) => b.id === id)} label={id === 'move' ? (pad ? 'LEFT STICK' : 'MOVE') : id === 'look' ? (pad ? 'RIGHT STICK' : 'LOOK') : undefined} />)}
       {slide && !away && !unseen && <Trail from={buttons.find((b) => b.id === 'cast')} to={slide} />}
+      {hub && !away && !unseen && tags.some(Boolean) && <SpellNames tags={tags} at={[0, 1, 2].map((i) => buttons.find((b) => b.id === `spell${i}`))} turned={tags.map((t) => t?.id).join()} held={slide !== null} />}
+      {reading && hub && !away && !unseen && tags[Number(reading.slice(5))] && <SpellCard tag={tags[Number(reading.slice(5))]!} right={width - hub.x + 146} bottom={height - hub.y + 98} />}
       {burst && !away && !unseen && <Burst key={burst.n} at={buttons.find((b) => b.id === burst.id)} ok={burst.ok} />}
       {stick && (
         <Animated.View pointerEvents="none" style={[styles.stickBase, { left: -STICK_RADIUS, top: -STICK_RADIUS, transform: base.getTranslateTransform() }]}>

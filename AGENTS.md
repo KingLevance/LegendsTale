@@ -225,6 +225,9 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
 - The camera is the player's first: `Input.lookAge` is zeroed by any drag, and nothing else steers the camera (lock
   on, the swing after a dash) until `LOOK_HOLD` seconds after. Drag feel is `LOOK_YAW`, `LOOK_PITCH` and
   `LOOK_FLICK` in `TouchControls.tsx`.
+- What a spell button says about itself (name, rarity, what it would do) comes from `tagOf` in `src/engine/rarity.ts` and is
+  drawn by `SpellTags.tsx`: names for a moment when the wheel turns, a card when one's held. A new spell whose number isn't
+  plain damage needs a line in `amountOf`. Anything new `TouchControls` goes by has to be in its `memo` comparison.
 - Before the app reloads itself into an update, `silenceForRestart()` lets go of every sound player: they belong to
   the phone, and a song left playing carries on under the restarted app's.
 - Run `npm test`, `npx tsc --noEmit` and `npx expo lint` before declaring a task done.

@@ -8,6 +8,7 @@ import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { boardTab, type BoardTab, oldHunts, openContracts, storyContracts } from '../engine/board';
 import { type BoonId, BOONS, payFor, REST, STAIR, startFrom, SUMMIT, TOP_GOLD } from '../engine/climb';
+import { rarityOf } from '../engine/rarity';
 import { isForged, perksOf, powerOf } from '../engine/stairgifts';
 import { trackedGoal } from '../engine/goal';
 import { battleStats, contractLock, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
@@ -117,7 +118,8 @@ function spellDetail(s: SpellDef, power: number, weapon: string): string {
   const { school, what, cost } = spellWords(s, power);
   const extra = s.kind === 'chain' ? ` · leaps ×${s.jumps}` : s.radius > 0 ? ` · ${s.radius}m burst` : '';
   // (A spell of your weapon's own element is marked: carrying it raises the weapon's resonance.)
-  return `${s.element === weapon ? '✦ ' : ''}${school} · ${what[0].toUpperCase()}${what.slice(1)}${extra} · ${cost} · ${s.cooldown}s`;
+  const r = rarityOf(s);
+  return `${'★'.repeat(r.stars)} ${r.name} · ${s.element === weapon ? '✦ ' : ''}${school} · ${what[0].toUpperCase()}${what.slice(1)}${extra} · ${cost} · ${s.cooldown}s`;
 }
 
 export function StationPanel({ station, state, dispatch, onClose, onAccept, onExam }: { station: Station; state: GameState; dispatch: (a: Action) => void; onClose: () => void; onAccept: (c: ContractDef, other?: boolean) => void; onExam: () => void }) {
