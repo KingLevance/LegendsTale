@@ -6,17 +6,17 @@ import { CONTRACT_BY_ID, ELEMENT_COLOR, OUTFITS, RANKS, STAFFS } from '../engine
 import { contractLock, rankOf } from '../engine/game';
 import { LESSON, lessonFor, lessonGoal, STARTERS } from '../engine/forms';
 import { trackedGoal } from '../engine/goal';
-import { nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
+import { giver, nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
 import { storyGoal, storySoFar } from '../engine/story';
-import type { Action, ContractDef, Hero, OutfitId } from '../engine/types';
+import type { Action, ContractDef, Element, Hero, OutfitId } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, WEAPON_ICON } from '../ui/icons';
 import { colors, radius, spacing } from '../ui/theme';
 import { outfitDetail } from './Inventory';
 
 const NAME: Record<string, string> = { orla: 'Orla', bim: 'Shaper Bim', venn: 'Grandmaster Venn' };
-export const nameOf = (who: string) => NAME[who] ?? MAGIC[who as QuestId].teacher;
+export const nameOf = (who: string) => NAME[who] ?? MAGIC[who as Element].teacher;
 
 /** What comes with a step: the weapon, the clothes, the gold. */
 export function Gifts({ gives, had }: { gives: Gift; had?: boolean }) {
@@ -51,7 +51,7 @@ export function Gifts({ gives, had }: { gives: Gift; had?: boolean }) {
 export function QuestTalk({ hero, quest, step, offer, onDone, onClose }: { hero: Hero; quest: QuestDef; step: Step & { kind: 'talk' }; offer: boolean; onDone: () => void; onClose: () => void }) {
   const [i, setI] = useState(0);
   const who = nameOf(step.who);
-  const color = ELEMENT_COLOR[quest.id];
+  const color = ELEMENT_COLOR[giver(quest)];
   if (i < step.lines.length)
     return (
       <Pressable onPress={() => setI(i + 1)} style={[styles.scrim, styles.low]} accessibilityRole="button" accessibilityLabel={`${who}: ${step.lines[i]} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
@@ -210,7 +210,7 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
   const active = underWay(hero);
   const followed = trackedGoal(hero)?.side ? active[0].id : null;
   const rank = rankOf(hero.renown);
-  const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0).sort((a, b) => a.rank - b.rank);
+  const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0 && (!q.after || questDone(hero, q.after))).sort((a, b) => a.rank - b.rank);
   const done = QUEST_LIST.filter((q) => questDone(hero, q.id));
   return (
     <>
@@ -220,10 +220,10 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
         return (
           <View key={q.id} style={[styles.card, { borderColor: followed === q.id ? colors.trim : colors.border }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={[styles.dot, { backgroundColor: ELEMENT_COLOR[q.id] }]} />
+              <View style={[styles.dot, { backgroundColor: ELEMENT_COLOR[giver(q)] }]} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>{q.name}</Text>
-                <Text style={styles.small}>For {MAGIC[q.id].teacher}{followed === q.id ? ' · Following' : ''}</Text>
+                <Text style={styles.small}>For {MAGIC[giver(q)].teacher}{followed === q.id ? ' · Following' : ''}</Text>
               </View>
               {followed !== q.id && !lessonGoal(hero) && <FollowButton name={q.name} onPress={() => dispatch({ type: 'track', id: q.id })} />}
               {step.kind !== 'talk' && onAccept && !contractLock(hero, CONTRACT_BY_ID[step.contract]) && (
@@ -255,11 +255,11 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
           {rank >= q.rank ? (
             <>
               <Text style={{ color: '#7fd4ff', fontWeight: '900' }}>! </Text>
-              {MAGIC[q.id].teacher} has something to ask you, at {MAGIC[q.id].hall.replace(/^The/, 'the')}.
+              {MAGIC[giver(q)].teacher} has something to ask you, at {MAGIC[giver(q)].hall.replace(/^The/, 'the')}.
             </>
           ) : (
             <>
-              {MAGIC[q.id].teacher} might have something for a mage of the rank of {RANKS[q.rank].name}.
+              {MAGIC[giver(q)].teacher} might have something for a mage of the rank of {RANKS[q.rank].name}.
             </>
           )}
         </Text>

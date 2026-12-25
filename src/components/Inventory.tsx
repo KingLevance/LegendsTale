@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DYES, ELEMENT_COLOR, FREE_GEAR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
 import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, topLevel } from '../engine/game';
 import { canLayer } from '../engine/forms';
-import { questFor, STORIED } from '../engine/quests';
+import { giver, questFor, QUESTS, STORIED } from '../engine/quests';
 import { inOrder, type Rarity, rarityOf, type SpellOrder } from '../engine/rarity';
 import { forgedAt, isForged, stepOf, titled, TITLES, titlesOf, TRAILS, trailsOf } from '../engine/stairgifts';
 import { MAGIC } from '../engine/schools';
@@ -29,7 +29,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'look', label: 'Look' },
 ];
 const PAGES = TABS.map((t) => t.id);
-const KIND_NAME: Record<WeaponKind, string> = { staff: 'Staff', grimoire: 'Grimoire', sword: 'Sword', chains: 'Chains', scythe: 'Scythe', gauntlets: 'Gauntlets', bow: 'Bow', spear: 'Spear', daggers: 'Daggers', hammer: 'Hammer', fans: 'War fans', talismans: 'Seals', cannon: 'Cannon', drum: 'Drum', mirror: 'Mirror', strings: 'Strings' };
+const KIND_NAME: Record<WeaponKind, string> = { staff: 'Staff', grimoire: 'Grimoire', sword: 'Sword', chains: 'Chains', scythe: 'Scythe', gauntlets: 'Gauntlets', bow: 'Bow', spear: 'Spear', daggers: 'Daggers', hammer: 'Hammer', axe: 'Axe', fans: 'War fans', talismans: 'Seals', cannon: 'Cannon', drum: 'Drum', mirror: 'Mirror', strings: 'Strings' };
 
 function Item({ icon, name, rarity, detail, active, onPress, children }: { icon?: string; name: string; rarity?: Rarity; detail: string; active: boolean; onPress?: () => void; children?: React.ReactNode }) {
   return (
@@ -148,7 +148,7 @@ export function whereFrom(d: Pick<StaffDef | OutfitDef, 'id' | 'rank' | 'price' 
   if (d.from === 'found') return `${form ? 'You’d have to beat one to get its pattern. It turns up' : 'Turns up'} in the spoils of ${d.rank > 1 ? `tier ${d.rank} contracts and harder` : 'any contract'}.`;
   if (d.from === 'quest') {
     const q = questFor(d.id);
-    return `It can’t be ${form ? 'taught' : 'bought'}. ${q ? `Ask ${MAGIC[q.id].teacher}, at ${MAGIC[q.id].hall.replace(/^The/, 'the')}${q.rank ? `, once you’re an ${RANKS[q.rank].name} or better`.replace('an J', 'a J') : ''}.` : 'Somebody in one of the schools knows about it.'}`;
+    return `It can’t be ${form ? 'taught' : 'bought'}. ${q ? `Ask ${MAGIC[giver(q)].teacher}, at ${MAGIC[giver(q)].hall.replace(/^The/, 'the')}${q.rank ? `, once you’re an ${RANKS[q.rank].name} or better`.replace('an J', 'a J') : ''}${q.after ? `, and after “${QUESTS[q.after].name}”` : ''}.` : 'Somebody in one of the schools knows about it.'}`;
   }
   return `${shop} ${form ? 'teaches' : 'sells'} it: ${d.price} gold${d.rank ? `, to a mage of the rank of ${RANKS[d.rank].name}` : ''}.`;
 }

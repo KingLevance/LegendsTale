@@ -30,12 +30,12 @@ const fight = (sim: Sim, staff: StaffId, seconds: number, each?: () => void) => 
 };
 
 describe('the arms', () => {
-  it('there are thirteen kinds of them, and two more off the King’s Stair, each with a special move of its own', () => {
-    expect(ARMED.length).toBe(15);
-    expect(new Set(ARMED.map((id) => STAFFS[id].kind)).size).toBe(13);
-    expect(new Set(ARMED.filter((id) => STAFFS[id].from !== 'stair').map((id) => STAFFS[id].kind)).size).toBe(13);
+  it('there are fourteen kinds of them, and two more off the King’s Stair, each with a special move of its own', () => {
+    expect(ARMED.length).toBe(16);
+    expect(new Set(ARMED.map((id) => STAFFS[id].kind)).size).toBe(14);
+    expect(new Set(ARMED.filter((id) => STAFFS[id].from !== 'stair').map((id) => STAFFS[id].kind)).size).toBe(14);
     const moves = ARMED.map((id) => specialFor(withStaff(id)));
-    expect(new Set(moves).size).toBe(15);
+    expect(new Set(moves).size).toBe(16);
     for (const m of moves) expect(cutDef(m)).toBeTruthy();
   });
 

@@ -32,7 +32,14 @@ A save from before any of the newer ones is moved on past whatever it had alread
 - **Magacia**: the city where every mage of note lives. It runs on a tithe: a share of every contract a mage takes.
 - **The Concord** (the name means "peace"): Magacia's governing body. It licenses mages and posts the nations' requests for help. No license, no contracts.
 - **Lantern House** (words in `src/engine/lodge.ts`, the place in `src/world/lodge.ts`): where every mage for hire lives, kept by Mrs. Tansy. It's one ordinary building from the street, and forty floors and eleven hundred rooms inside, because the city only gave them room for one. You've a room with a desk in it, and Perrin's is next door. Somebody new is sent there first, and Perrin comes out to say hello. Straight across from the way in is **Venn's room**, a good deal bigger than yours: two floors of books, a bed with curtains, the lunch cupboard, and the desk where the letters are forged, with the wet ones hung on a string. Venn could have had rooms in the castle, but this is handier for the Guild Board, and says so the first time you're in there and look surprised.
-- **The nations** (Aurelia, Drakmoor, the Verdane League, the Frostmark Clans) fight each other and hire mages to do it.
+- **The nations** (Aurelia, Drakmoor, the Verdane League, the Frostmark Clans) fight each other and hire mages to do it. Each has one strong trait, and what it did with the weapon Emeric gave it shows that trait (see "The other three weapons"):
+
+  | Nation | Motto | Run by | What it's like |
+  | --- | --- | --- | --- |
+  | **Aurelia** | By sun and shield | A king | **Proud.** It believes its own story, and is sure it's always the innocent side. It was Karrow once, and doesn't know. Knights. |
+  | **Drakmoor** | Iron remembers | A king | **Never lets go.** Tough and disciplined, and it never forgets a grudge. A great iron gate, and people who go hungry. Black knights and orc champions. |
+  | **The Verdane League** | Many roots, one tree | A council | **Clever, and trusts nobody.** Trading towns: everything's a deal. Food and money. Rogues and rangers. |
+  | **The Frostmark Clans** | Winter keeps its own | Their chiefs, with a Speaker | **Loyal and stubborn.** Mountain people. They look after each other, and bury their dead by name. Barbarians. Perrin's people. |
 
 ## The secret
 For about 300 years, since Magacia was founded, the Concord has started the wars it profits from.
@@ -140,7 +147,7 @@ The notebook starts with "The story so far" (`storySoFar` in `src/engine/story.t
 Teachers, one to a hall on the plaza: fire, the Kiln, Odile Marrow (has set fire to most things); frost, the Stillwater Rooms, Ivo Thaw (patient, his tea's always frozen); storm, the Lightning House, Jory Flint (struck eleven times, feels great); earth, the Undercroft, Nan Haddow (soup); wind, the Weathercock, Wren Tolliver (has lost the lesson plan); shadow, the Long Dark, Mr. Sallow (gentle, lonely, biscuits); light, the Morning Room, Amity Bell (a lot before breakfast); arcane, the Gilded Grimoire, Scribe Pell (it's on the floor somewhere). The Concord pays their wages, which will matter when it comes to choosing.
 
 ## The weapons nobody sells (built)
-Eight quests, one to a teacher (`src/engine/quests.ts`), each ending with a weapon that's "storied": it hits harder because you know where it came from. All of them are about somebody who's been waiting, or hanging on to something, for too long.
+Nine quests, one to a teacher and a second for Ivo (`src/engine/quests.ts`), each ending with a weapon that's "storied": it hits harder because you know where it came from. All of them are about somebody who's been waiting, or hanging on to something, for too long.
 - **Wren, The Lesson Plan** (Gale Fans): find the pages that blew out of the window.
 - **Odile, Second Place** (Titan Gauntlets): get them back from Grusk, who beat Odile six years ago and can't take them off.
 - **Nan, Something Warm** (Stoneheart Staff): its coal's been taken by the Bramble King, who was cold.
@@ -148,18 +155,19 @@ Eight quests, one to a teacher (`src/engine/quests.ts`), each ending with a weap
 - **Amity, Nobody in the Glass** (Dawnglass Mirror): Count Vesper has taken every mirror in the city and isn't in any of them.
 - **Mr. Sallow, With the Compliments of the City** (Demon Sword, and the Hellkin form): see below.
 - **Ivo, Keep the Tea Warm** (Archmage's Staff): the last archmage, Hesper Vane, went up to the barrow forty years ago and told Ivo to keep the tea warm. That's why it's always frozen.
+- **Ivo again, They Said No** (Winterkeep; once Ivo's first is done): there's a second door behind the Warden, which Hesper had left on guard. Three hundred years ago the Clans were sent an axe that wins any fight, asked what it eats, and said no. Chief Hild sat down in front of it so nobody could ever pick it up, and all three hundred and twelve of the clan went in with her. She gives it to you because you don't ask what it does. (Orla says how it was made. Nobody says who sent it.)
 - **Pell, Two Hundred Years Overdue** (Abyssal Grimoire): Mortimer has been about to finish the chapter for two centuries.
 
 **Why the nations got weapons.** All four nations were hunting mages, together, and Emeric couldn't fight four armies. So he went to each of their rulers and gave in: you've won, here's a gift, a weapon that wins any fight. (Say "rulers" or "leaders", never "kings": Karrow, now Aurelia, and Drakmoor have a king, but the Verdane League and the Frostmark Clans don't. And "weapons", not "swords": Karrow's was a sword.) They took it because it looked like a surrender, and because they'd wanted magic of their own all along. He told each one that nobody else had one, so each thought they could beat the other three, and the hunt stopped within a week. The weapons want feeding with people's lives, so whoever had one couldn't stop. The other mages helped make them, thinking they were buying peace; he never told them about the feeding, which was his first lie to his own people. The order: the hunts, the weapons, Karrow eaten, Emeric kills its king and takes the throne, the first license, Magacia. It's said in his memories (uphold), when he gives you his sword (overthrow), on Mr. Sallow's copy of the carving, and by Pell and Orla in the black sword quest.
 
-**The other three weapons (still to make).** Placeholders: nobody in the game says what they are, or where they went, so they're free to be anything.
+**The other three weapons.** Two are still to make: nobody in the game says anything about those yet, so what's here is only the plan.
 
 | Given to | Weapon | What it is | Where it is now |
 | --- | --- | --- | --- |
 | The King of Karrow (now Aurelia) | Karrowmaw, the Demon Sword (`demonblade`) | A sword that ate a country | Built: the black sword quest |
-| The King of Drakmoor | *To come* | *Not decided* | *Not decided* |
-| The Verdane League | *To come* | *Not decided* | *Not decided* |
-| The Frostmark Clans | *To come* | *Not decided* | *Not decided* |
+| The King of Drakmoor | *To come.* An iron flail | The swords and helmets of everybody it beats stick to the ball, so it grows all fight; its special move drops it, as big as a house | Still in use: it's the weight on the chain that holds Drakmoor's gate shut |
+| The Verdane League | *To come.* A throwing ring, cut from the heart of a giant tree | It goes from one enemy to the next and roots them together; its special move grows the whole tree | The council couldn't agree who should hold it, so they cut it up, and each town has a piece. The quest is to collect them |
+| The chief of the Frostmark Clans | Winterkeep (`winterkeep`) | A great axe of black ice. Whoever it fells stays standing, frozen, till you shatter them all | Built: the Clans' quest. They never used it |
 | Himself | The Sword of Nine Kings (`ninecrown`) | The fifth, and the best | Built: he gives it to you at the end |
 
 What each of them has to keep to: Emeric made it, with the other mages helping; it wins any fight; it has to be fed with people's lives; and whoever took it thought theirs was the only one. They needn't be swords. Each wants a special move and a quest of its own, as the Demon Sword has.

@@ -43,6 +43,8 @@ import './moves13';
 import './moves14';
 import './afraid';
 import './mindthestep';
+import { BREAK_WIDE, KEEPS, KEPT, KEPT_MOST } from './axeblows';
+import './winterkeeps';
 import { climbed, climbOn, cooled, type Lit } from './stairblows';
 import { BLOOD_CUT } from './moves15';
 import './moves5';
@@ -160,6 +162,7 @@ export const ARMS: Partial<Record<WeaponKind, ArmStep[]>> = {
   talismans: [{ rate: 1 }, { rate: 1 }, { rate: 1.6 }],
   spear: [{ rate: 1, dash: 3.4 }, { rate: 1, dash: 3.4 }, { rate: 1.6, dash: 2.6 }],
   scythe: [{ rate: 1, dash: 2.4 }, { rate: 1, dash: 2.4 }, { rate: 1.7, dash: 2.4 }],
+  axe: [{ rate: 1, dash: 2.4 }, { rate: 1, dash: 2.4 }, { rate: 1.7, dash: 2.4 }],
   hammer: [{ rate: 1, dash: 2.2 }, { rate: 1, dash: 2.2 }, { rate: 1.6, dash: 2.6 }],
   cannon: [{ rate: 1 }, { rate: 1 }, { rate: 1.5 }],
   drum: [{ rate: 1, dash: 3 }, { rate: 1, dash: 3 }, { rate: 1.9, dash: 2.6 }],
@@ -394,6 +397,9 @@ export interface Unit {
   flash: number;
   /** Seconds left frozen solid (drawn in ice; it does nothing till it thaws). */
   frozen?: number;
+  /** Felled by Winterkeep: seconds left of standing there in ice, though it's dead (less than nothing: broken, and there's
+      nothing left of it to see). */
+  kept?: number;
   /** Seconds left soaked (it has waded, or the ice on it was melted): lightning goes through it to the next. */
   wet?: number;
   /** When (sim time) one element last met another on it. */
@@ -861,11 +867,13 @@ function stepDummy(sim: Sim, u: Unit, dt: number) {
   u.flash = Math.max(0, u.flash - dt);
   u.slow = Math.max(0, u.slow - dt);
   if (u.frozen) u.frozen = Math.max(0, u.frozen - dt);
+  if (u.kept !== undefined && u.state !== 'dead') u.kept = undefined;
   if (u.wet) u.wet = Math.max(0, u.wet - dt);
   u.moving = false;
   if (fly(sim, u, dt)) return;
   const home = u.home!;
   if (u.state === 'dead') {
+    if (stillKept(u, dt)) return;
     u.timer = Math.min(u.timer, 2) - dt;
     if (u.timer <= 0) Object.assign(u, { x: home.x, z: home.z, hp: u.maxHp, state: 'move', timer: 0, burn: 0, down: 0, stun: 0, slow: 0 });
     u.y = sim.arena.heightAt(u.x, u.z);
@@ -2148,6 +2156,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   }
   if (u.hp > 0) return;
   u.state = 'dead';
+  if (fromPlayer && !tick && keepable(sim, u)) keep(sim, u);
   if (h && h.who === u) huntOver(sim, h, u);
   u.timer = RESPAWN + sim.random() * 3;
   u.target = null;
@@ -2173,6 +2182,18 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     const kind: Pickup['kind'] = roll < 0.5 ? 'gold' : roll < 0.75 ? 'mana' : roll < 0.9 ? 'health' : 'gold';
     if (roll < 0.9 || fromPlayer) sim.pickups.push({ id: sim.nextId++, kind, x: u.x, y: u.y, z: u.z, amount: kind === 'gold' ? Math.round(u.def.bounty * b.contract.tier * (0.6 + sim.random() * 0.8)) : 1, life: 25 });
   }
+}
+
+/** A blow of Winterkeep's is landing. (Whose blow is being struck: see stepActs.) */
+let keeps = false;
+/** Whether it's one that would be kept: no great one, nor anybody in particular. */
+const keepable = (sim: Sim, u: Unit) => keeps && !sim.cut && u.team === 1 && u.def.kind !== 'boss' && !u.rook && !u.look && !u.perch && !duelling(sim, u);
+/** Dead, and stood there all the same. (No more than so many: the one who's stood longest goes over.) */
+function keep(sim: Sim, u: Unit) {
+  const all = sim.units.filter((o) => (o.kept ?? 0) > 0);
+  if (all.length >= KEPT_MOST) all.sort((a, b) => a.kept! - b.kept!)[0].kept = 0;
+  u.kept = KEPT;
+  u.frozen = u.stun = u.down = 0;
 }
 
 /** Who might be carrying one: champions, monsters and mages. */
@@ -2273,7 +2294,13 @@ function punchy(sim: Sim, u: Unit, real: number) {
     sim.hitstop = Math.max(sim.hitstop ?? 0, dead ? 0.07 : 0.02 + 0.04 * share);
   }
   if (!light || duelling(sim, u)) return;
-  if (dead) {
+  if (dead && keepable(sim, u)) {
+    // (Not off its feet: it's gone hard where it stands.)
+    const y = u.y + u.def.scale * 1.1;
+    sim.cues.push({ type: 'card', card: { tile: 'spikes', x: u.x, y, z: u.z, size: 1.5 * u.def.scale, grow: 1.8, life: 0.22, color: '#dff6ff', hot: 1, rot: real * 2 } });
+    sim.cues.push({ type: 'sparks', x: u.x, y, z: u.z, count: 12, speed: 4, emit: { life: 0.6, size: 0.22, color: '#ffffff', fadeTo: '#8fdcff', gravity: 6, drag: 2 }, ring: false });
+    sim.cues.push({ type: 'sound', id: 'cast_ice', x: u.x, z: u.z, reach: 40, vol: 0.8 });
+  } else if (dead) {
     // Off their feet and away from you.
     u.vy = 6.5 + 3 * share;
     u.hang = 0;
@@ -3078,7 +3105,7 @@ function startAct(sim: Sim, id: string, element: Element, o: { x: number; y: num
 
 /** The scripts whose blows are heavy enough to break ice: any weapon's heavy blow or one out of the air, and whatever the
     hammer and the gauntlets do. */
-const HEAVY_ACT = /^(heavy|air)\.|\.(hammer|gauntlets)$|^(hammer|gauntlets)/;
+const HEAVY_ACT = /^(heavy|air)\.|\.(hammer|gauntlets|axe)$|^(hammer|gauntlets)/;
 
 /** What stands on the field has changed: work out afresh what's near where. */
 function regrid(arena: Arena) {
@@ -3257,6 +3284,16 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       if (p.steps && counts !== null && climbOn(p.steps, counts)) startAct(sim, 'echo.tenth', 'light', { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pow: stats.power });
       counts = null;
     },
+    breakKept(x, z, r, damage) {
+      const far = (u: Unit) => Math.hypot(u.x - x, u.z - z);
+      const all = sim.units.filter((u) => u.state === 'dead' && (u.kept ?? 0) > 0 && far(u) < r).sort((a, b) => far(a) - far(b));
+      // (One after another, outward; and none of them thaws while it's waiting.)
+      all.forEach((u, i) => {
+        u.kept = Math.max(u.kept!, 2.5);
+        startAct(sim, 'axe.break', 'frost', { x: u.x, y: u.y, z: u.z, pow: damage, rad: BREAK_WIDE, count: 0.1 + 0.018 * far(u) + 0.03 * i, targets: [u] });
+      });
+      return all.length;
+    },
     stop(sec) {
       sim.hitstop = Math.max(sim.hitstop ?? 0, sec);
     },
@@ -3281,9 +3318,10 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
     el = a.c.element;
     counts = a.id;
     heavy = HEAVY_ACT.test(a.id);
+    keeps = KEEPS.test(a.id);
     runAct(sim, kit, sim.cues, sim.feel, a, actDef(a.id)!, dt);
   }
-  heavy = false;
+  heavy = keeps = false;
   sim.acts = acts.filter((a) => a.c.t < a.c.dur);
 }
 
@@ -3342,7 +3380,7 @@ const PLUNGE_SPEED = 42;
 const PLUNGE_REACH = 9;
 /** The weapons that fight close: they come down with you, and close on a foe with a heavy blow or out of a blink. How
     near each wants to be. (The rest loose theirs from where you are.) */
-const CLOSE: Partial<Record<WeaponKind, number>> = { gauntlets: 1.5, daggers: 1.6, spear: 3, scythe: 2.6, hammer: 2.4, chains: 4, sword: 2, drum: 2.6, mirror: 1.8 };
+const CLOSE: Partial<Record<WeaponKind, number>> = { gauntlets: 1.5, daggers: 1.6, spear: 3, scythe: 2.6, hammer: 2.4, axe: 2.6, chains: 4, sword: 2, drum: 2.6, mirror: 1.8 };
 
 /** One of those three, struck: aimed as any blow is, its script started. `far`: how far off a foe may be to be closed on. */
 function strikeOut(sim: Sim, how: 'heavy' | 'air' | 'dash', weapon: StaffDef, camYaw: number, pow: number, k: number, far: number): number {
@@ -5077,12 +5115,19 @@ function foresee(sim: Sim, u: Unit, t: Unit) {
   } else if (r < parry + slip && t.dodgeCd <= 0) u.fate = 2;
 }
 
+/** Whether it's standing there in ice yet (and that much nearer thawing). */
+function stillKept(u: Unit, dt: number): boolean {
+  if (!((u.kept ?? 0) > 0)) return false;
+  u.kept = Math.max(0, u.kept! - dt);
+  return u.kept > 0;
+}
 function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<Unit | 'player', number>, tac: Tactics) {
   // (A roll that's caught by something after all is over.)
   if (u.roll && (u.state === 'dead' || u.down > 0 || u.stun > 0 || u.air > 0 || u.vy > 0 || (u.frozen ?? 0) > 0 || u.pester)) u.roll = 0;
   u.flash = Math.max(0, u.flash - dt);
   u.slow = Math.max(0, u.slow - dt);
   if (u.frozen) u.frozen = Math.max(0, u.frozen - dt);
+  if (u.kept !== undefined && u.state !== 'dead') u.kept = undefined;
   // (Wading soaks it.)
   if (sim.nav && u.air === 0 && !u.perch && sim.arena.heightAt(u.x, u.z) < -0.3) u.wet = WET_TIME;
   else if (u.wet) u.wet = Math.max(0, u.wet - dt);
@@ -5193,6 +5238,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   const p = sim.player;
   const arena = sim.arena;
   if (u.state === 'dead') {
+    if (stillKept(u, dt)) return;
     if (u.sworn || u.keeper || (u.warden && u.team === 1)) return;
     u.timer -= dt;
     // Fronts send in reinforcements while a side has any left.

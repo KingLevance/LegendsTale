@@ -408,7 +408,18 @@ export type PropKind =
   // doing what it does `m` seconds into the `ty`th thing it can do (see shadeway.ts); `tz`: how its edge burns.
   | 'shade'
   // The whole sky as the sun goes down the way (nx,nz) lies: `h` how high it stands (radians), `k` how late it's got.
-  | 'lowsun';
+  | 'lowsun'
+  // (frostprops.ts.) One of the Clans' dead with their axe, his feet at (x,y,z), `r` tall, facing (nx,nz). `h`: 0 it's on his
+  // shoulder, 1 stood before him, 2 held up, 3 drawn back, 4 brought through. `m`: walking (1) or running (2), `k` metres so
+  // far; `ty`: his head bowed.
+  | 'clansman'
+  // Rank on rank of them, the middle of the first at (x,z), facing (nx,nz), `r` apart. `m`: 0 stood, 1 marching, 2 axes up,
+  // 3 running, `k` metres so far; `h`: how many ranks have come out of the white (0..1), `ty` how bright their eyes are; `tx`:
+  // how many metres on they're gone again (0: they aren't).
+  | 'clanranks'
+  // Winterkeep made of nothing but ice, the hand's place on it back from (x,y,z), its foot, toward (tx,ty,tz); `r` long; its
+  // edge toward (nx,ny,nz); `h` of it made, from the foot up.
+  | 'iceaxe';
 
 /** Whose props are being drawn: which way they face, and what drawing them tells the script back. */
 export interface PropOwner {
@@ -655,6 +666,8 @@ export interface ActKit extends CutKit {
   stop(sec: number): void;
   /** One of the arms' own blows has landed on somebody (the Tenth Step counts them). */
   landed?(): void;
+  /** Everyone Winterkeep has kept within `r` breaks, the nearest first, and each does `damage` to those round it. Says how many. */
+  breakKept?(x: number, z: number, r: number, damage: number): number;
   /** The caster is gone from where they stand and is at (x,z) instead (or the nearest clear ground to it), and can't be
    *  touched for a moment. */
   leap(x: number, z: number): void;

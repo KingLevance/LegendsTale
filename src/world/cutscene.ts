@@ -491,9 +491,10 @@ export class CutStage {
     }
     // And whoever a spell has frozen solid (the ice thinning as they thaw).
     for (const u of sim.units) {
-      if (!u.frozen || u.state === 'dead' || n >= this.shells.length) continue;
+      const kept = u.state === 'dead' && (u.kept ?? 0) > 0;
+      if ((!kept && (!u.frozen || u.state === 'dead')) || n >= this.shells.length) continue;
       const m = this.shells[n++];
-      const sc = u.def.scale * Math.min(1, 0.5 + u.frozen * 2);
+      const sc = u.def.scale * (kept ? 1.04 : Math.min(1, 0.5 + u.frozen! * 2));
       m.visible = true;
       m.position.set(u.x, u.y + u.def.scale * 1.05, u.z);
       m.scale.set(0.85 * sc, 1.35 * sc, 0.85 * sc);

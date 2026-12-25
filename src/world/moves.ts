@@ -91,6 +91,7 @@ export const MOVE_OF: Record<Exclude<WeaponKind, 'staff'> | Element, string> = {
   drum: 'earthdrum',
   mirror: 'thousanddawns',
   strings: 'curtaincall',
+  axe: 'winterkeeps',
 };
 
 // ---------------------------------------------------------------------------------------------------------------------

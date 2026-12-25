@@ -1,4 +1,4 @@
-/* The weapons nobody sells. Each of the eight teachers knows where one is, and each has a reason for asking you: talk to
+/* The weapons nobody sells. Each of the eight teachers knows where one is (Ivo Thaw knows of two), and each has a reason for asking you: talk to
    people, find out what it was, win a contract or hunt something down, and it's yours. A weapon you've earned this way is
    "storied" (you know where it came from) and hits harder for it, so a quest is worth doing even for one you already have.
 
@@ -11,7 +11,7 @@ import type { ContractDef, Element, Hero, HuntDef, OutfitId, StaffId } from './t
 
 /** Who can be talked to: a teacher, or somebody with a stall. */
 export type Who = Element | 'orla' | 'bim' | 'venn';
-export type QuestId = Element;
+export type QuestId = Element | 'clans';
 export interface Gift {
   staff?: StaffId;
   outfit?: OutfitId;
@@ -27,6 +27,9 @@ export interface QuestDef {
   staff: StaffId;
   /** The rank it's offered at. */
   rank: number;
+  /** Which teacher asks, when it isn't the one it's named after; and what they have to have had from you first. */
+  from?: Element;
+  after?: QuestId;
   steps: Step[];
 }
 
@@ -270,6 +273,47 @@ export const QUESTS: Record<QuestId, QuestDef> = {
       ),
     ],
   },
+  clans: {
+    id: 'clans',
+    name: 'They Said No',
+    about: 'Ivo Thaw went up to the barrow to pay his respects, and found another door at the back of it. There’s old Clan writing on it, a lot of names, and something very cold behind.',
+    staff: 'winterkeep',
+    rank: 2,
+    from: 'frost',
+    after: 'frost',
+    steps: [
+      talk('frost', 'Talk to Ivo Thaw in the Stillwater Rooms.', [
+        'I went up to the barrow. I thought I should see where Hesper finished up, and I took her a flask of tea.',
+        'We had it wrong, you know. That thing you fought wasn’t what she’d shut in. She’d left it there on guard. There’s another door, right at the back, and that’s the one she was worried about.',
+        'It’s much older than she was. It’s covered in Clan writing, and I can’t read a word of it, so I took a rubbing. Would you show it to Scribe Pell for me?',
+      ]),
+      talk('arcane', 'Ask Scribe Pell to read the writing from the second door.', [
+        'This is three hundred years old, from when all four nations were hunting mages. It starts, “The mages have surrendered. They sent our chief an axe, and they said it would win us any fight.”',
+        'Then it says, “We asked what it eats. They would not tell us. So we said no.”',
+        'The rest of it is names. I’ve counted them, and there are three hundred and twelve. I think these are the people who’re buried behind that door.',
+        'I don’t understand why saying no would kill anybody, though. Orla’s family have been smiths since before Magacia was built. She might know.',
+      ]),
+      talk('orla', 'Ask Orla about the axe the Clans turned down.', [
+        'So that’s where it went. My gran knew about that axe. It was called Winterkeep, and it was made the same way as the sword that ruined Karrow. You feed it people, and it wins your wars.',
+        'You can’t melt a thing like that, and if you throw it away, somebody finds it. The Clans were losing badly by then. Sooner or later, one of them would’ve picked it up.',
+        'So the chief had it carried into the barrow, and she sat down in front of it so nobody could get past her. Her name was Hild. The whole clan went in after her, and they shut the door behind them.',
+        'It was never fed, not once. Gran said it changed, being shut in with them for all that time. It doesn’t eat people. It just keeps them where they are.',
+        'If that door’s giving out, then somebody will get that axe. I’d rather it was you. You’ll have to ask her for it, though, and I don’t think she’ll say yes straight away.',
+      ]),
+      hunt('hild', 'Go through the second door, and ask Chief Hild for the axe.'),
+      talk(
+        'frost',
+        'Tell Ivo Thaw what was behind the second door.',
+        [
+          'She just gave it to you? After three hundred years? You must have said the right thing. Or you didn’t say the wrong one.',
+          'All four nations were offered something like that, and the Clans were the only ones who asked what it would cost. I’ve lived up here all my life and nobody ever told me. I’d have been a lot politer to them.',
+          'I’m going to have those names cut again, properly, where people can see them. You look after the axe. When it’s quiet, I think you can hear them.',
+          'I’ve put the kettle on, by the way. Old habits.',
+        ],
+        { staff: 'winterkeep', gold: 500 },
+      ),
+    ],
+  },
   arcane: {
     id: 'arcane',
     name: 'Two Hundred Years Overdue',
@@ -302,6 +346,8 @@ export const QUESTS: Record<QuestId, QuestDef> = {
   },
 };
 export const QUEST_LIST = Object.values(QUESTS);
+/** Whose it is: the teacher who asks. */
+export const giver = (q: QuestDef): Element => q.from ?? (q.id as Element);
 /** The quest that leads to a weapon, or an outfit. */
 export const questFor = (id: string): QuestDef | undefined => QUEST_LIST.find((q) => q.staff === id || q.steps.some((s) => s.gives?.outfit === id));
 /** What earning a weapon by its quest does for its power. */
@@ -354,6 +400,13 @@ export const HUNTS: ContractDef[] = [
     half: ['You’re very warm. Please stop it.'],
     end: ['She isn’t coming back, is she?'],
   }),
+  foe('hild', 'Behind the Second Door', 'Three hundred and twelve people went into the barrow to keep something shut in there. They’re still doing it.', { like: 'nest', biome: 'snow', tier: 3, employer: 'frostmark' }, {
+    name: 'Chief Hild', element: 'frost', model: 'barbarian', as: 'champion', scale: 2.1, hp: 105, moves: ['lines', 'ring', 'marks', 'grasp'], at: [0, -34], seek: 'Find the second door, at the back of the barrow', sign: '#bdf0ff',
+    guards: { name: 'Hild’s Clan', say: 'On your feet, everyone. Somebody’s come for it.', tell: 'Chief Hild can’t be hurt while her clan’s standing with her!' },
+    hello: ['Put it down. I don’t care who you are, we said no.', 'My people could have won with this, and I let them lose. You’re not having it.'],
+    half: ['You haven’t asked me what it does. Everybody asks that first.'],
+    end: ['All right. You carry it, then.', 'We’ll come if you need us. We’re all still here.'],
+  }),
   foe('overdue', 'One More Page', 'Mortimer’s at the back of the ruins with a candle. He’s been about to go to bed for two hundred years.', { like: 'crypt', biome: 'ruins', tier: 3, employer: 'aurelia' }, {
     name: 'Mortimer', element: 'arcane', model: 'necromancer', as: 'boneMage', scale: 1.7, hp: 85, moves: ['marks', 'grasp', 'lines', 'marks'], at: [0, -52], seek: 'Look for the candle, at the back of the ruins', sign: '#ffc46a',
     guards: { name: 'Footnote', say: 'Will you all deal with this, please? I’m reading.', tell: 'Nothing gets through to Mortimer till his footnotes are dealt with!' },
@@ -370,6 +423,8 @@ type Asked = Pick<Hero, 'quests' | 'tracked'>;
 export const stepsDone = (hero: Asked, id: QuestId) => hero.quests?.[id] ?? 0;
 export const questDone = (hero: Asked, id: QuestId) => stepsDone(hero, id) >= QUESTS[id].steps.length;
 /** What's next on it: undefined once it's done. (Before it's begun, that's being asked.) */
+/** Whether they'd ask it of you yet. */
+export const ripe = (hero: Asked, rank: number, q: QuestDef) => rank >= q.rank && (!q.after || questDone(hero, q.after));
 export const nextStep = (hero: Asked, id: QuestId): Step | undefined => QUESTS[id].steps[stepsDone(hero, id)];
 /** Those under way: the one being followed first. */
 export const underWay = (hero: Asked): QuestDef[] => QUEST_LIST.filter((q) => stepsDone(hero, q.id) > 0 && !questDone(hero, q.id)).sort((a, b) => Number(b.id === hero.tracked) - Number(a.id === hero.tracked));
@@ -381,8 +436,8 @@ export function wordWith(hero: Hero, rank: number, who: Who): { quest: QuestDef;
     const step = nextStep(hero, quest.id);
     if (step?.kind === 'talk' && step.who === who) return { quest, step, offer: false };
   }
-  const quest = QUESTS[who as QuestId];
-  if (quest && rank >= quest.rank && stepsDone(hero, quest.id) === 0) return { quest, step: quest.steps[0] as Step & { kind: 'talk' }, offer: true };
+  const quest = QUEST_LIST.find((q) => giver(q) === who && stepsDone(hero, q.id) === 0 && ripe(hero, rank, q));
+  if (quest) return { quest, step: quest.steps[0] as Step & { kind: 'talk' }, offer: true };
   return null;
 }
 /** Everyone with something to say: who to mark in the city, and whether you came to ask or they did. */

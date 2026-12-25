@@ -11,7 +11,7 @@ describe('what is made before a hero’s own magic is wanted', () => {
   it('is all nine kings, for whoever carries their sword, and nobody else', () => {
     expect(Object.fromEntries(propsOf('ninecrown', []))).toMatchObject({ kingecho: 9 });
     expect(asked('moves14')).toContain('kingecho');
-    for (const id of Object.keys(STAFFS) as StaffId[]) if (id !== 'ninecrown' && STAFFS[id].from !== 'stair') expect(propsOf(id, ['firebolt'])).toEqual([]);
+    for (const id of Object.keys(STAFFS) as StaffId[]) if (id !== 'ninecrown' && id !== 'winterkeep' && STAFFS[id].from !== 'stair') expect(propsOf(id, ['firebolt'])).toEqual([]);
   });
 
   it('is the steps of light and the echoes on them, and the shadow and its sunset, for whoever carries what was won on the Stair', () => {
@@ -21,6 +21,11 @@ describe('what is made before a hero’s own magic is wanted', () => {
       const wanted = new Set(files.flatMap((f) => [...asked(f)]));
       for (const k of kinds) expect(wanted).toContain(k);
     }
+  });
+
+  it('is the Clans’ dead, their axe and all its ice, for whoever carries Winterkeep', () => {
+    const have = propsOf('winterkeep', ['firebolt']).map(([k]) => k as string);
+    expect(have.sort()).toEqual([...asked('winterkeeps')].sort());
   });
 
   // (A new kind of thing in one of the rare blood spells and not in the list is a stall the first time it's drawn.)

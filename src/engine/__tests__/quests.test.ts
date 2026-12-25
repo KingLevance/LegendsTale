@@ -2,7 +2,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID, HUNTS, OUTFITS, STAFFS } from '../content';
 import { battleStats, contractLock, newGame, rankOf, reduce } from '../game';
-import { nextStep, QUEST_LIST, questDone, questFor, stepsDone, STORIED, underWay, waiting, wordWith } from '../quests';
+import { giver, nextStep, QUEST_LIST, questDone, questFor, QUESTS, stepsDone, STORIED, underWay, waiting, wordWith } from '../quests';
 import type { GameState } from '../types';
 
 const start = (renown = 5000): GameState => {
@@ -22,6 +22,11 @@ describe('quests', () => {
   it('walks each from being asked to the end, one step at a time, with somebody always marked', () => {
     for (const q of QUEST_LIST) {
       let s = start();
+      // (Some of them are only asked of somebody who's done another.)
+      if (q.after) {
+        expect(wordWith(s.hero, 5, giver(q))?.quest.id).not.toBe(q.id);
+        s = { ...s, hero: { ...s.hero, quests: { [q.after]: QUESTS[q.after].steps.length } } };
+      }
       q.steps.forEach((step, i) => {
         expect(stepsDone(s.hero, q.id)).toBe(i);
         const rank = rankOf(s.hero.renown);

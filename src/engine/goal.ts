@@ -3,7 +3,7 @@
 import { CONTRACT_BY_ID, ELEMENT_COLOR } from './content';
 import { lessonGoal } from './forms';
 import { houseGoal } from './lodge';
-import { nextStep, underWay, type Who } from './quests';
+import { giver, nextStep, underWay, type Who } from './quests';
 import { choosing, comparing, letterFor, storyGoal, storyOf, towerWaiting, vennWaiting } from './story';
 import type { Hero } from './types';
 
@@ -29,5 +29,5 @@ export function trackedGoal(hero: Hero): Goal | null {
   if (main && (!q || !(hero.aside ?? !(storyOf(hero).letters || storyOf(hero).revealed)))) return { title: main.title, goal: main.goal, color: STORY, who: choosing(hero) || comparing(hero) ? 'rook' : towerWaiting(hero) ? 'arbiter' : vennWaiting(hero) ? 'study' : letterFor(hero) ? (storyOf(hero).wrote ? 'door' : 'desk') : 'venn', board: main.contract && CONTRACT_BY_ID[main.contract].name };
   if (!q) return null;
   const step = nextStep(hero, q.id)!;
-  return { title: q.name, side: true, goal: step.goal, color: ELEMENT_COLOR[q.id], who: step.kind === 'talk' ? step.who : 'venn', board: step.kind === 'talk' ? undefined : CONTRACT_BY_ID[step.contract].name };
+  return { title: q.name, side: true, goal: step.goal, color: ELEMENT_COLOR[giver(q)], who: step.kind === 'talk' ? step.who : 'venn', board: step.kind === 'talk' ? undefined : CONTRACT_BY_ID[step.contract].name };
 }

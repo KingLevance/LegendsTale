@@ -375,6 +375,9 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   hammer0: { clip: '2H_Melee_Attack_Chop', time: 0.6 },
   hammer1: { clip: '2H_Melee_Attack_Slice', time: 0.55 },
   hammer2: { clip: 'Melee_1H_Attack_Jump_Chop', time: 0.85, whole: true },
+  axe0: { clip: '2H_Melee_Attack_Slice', time: 0.62, whole: true },
+  axe1: { clip: '2H_Melee_Attack_Chop', time: 0.6, whole: true, from: 0.1 },
+  axe2: { clip: '2H_Melee_Attack_Spin', time: 0.75, whole: true },
   cannon0: { clip: '2H_Ranged_Shoot', time: 0.4, kick: 0.14 },
   cannon1: { clip: '2H_Ranged_Shoot', time: 0.4, kick: 0.14 },
   cannon2: { clip: '2H_Ranged_Shoot', time: 0.6, kick: 0.32 },
@@ -400,6 +403,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   'charge.spear': { clip: '2H_Melee_Attack_Stab', time: 0.9, hold: 0.24 },
   'charge.scythe': { clip: '2H_Melee_Attack_Slice', time: 0.9, hold: 0.24 },
   'charge.hammer': { clip: '2H_Melee_Attack_Chop', time: 0.9, hold: 0.3 },
+  'charge.axe': { clip: '2H_Melee_Attack_Chop', time: 0.9, hold: 0.3 },
   'charge.cannon': { clip: '2H_Ranged_Aiming', time: 0.9, hold: 0.5 },
   'heavy.staff': { clip: 'Spellcast_Shoot', time: 0.5, whole: true },
   'heavy.grimoire': { clip: 'Spellcast_Shoot', time: 0.7, whole: true },
@@ -413,6 +417,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   'heavy.spear': { clip: '2H_Melee_Attack_Stab', time: 0.55, whole: true, from: 0.24 },
   'heavy.scythe': { clip: '2H_Melee_Attack_Spin', time: 0.6, whole: true },
   'heavy.hammer': { clip: '2H_Melee_Attack_Chop', time: 0.55, whole: true, from: 0.3 },
+  'heavy.axe': { clip: '2H_Melee_Attack_Chop', time: 0.55, whole: true, from: 0.3 },
   'heavy.cannon': { clip: '2H_Ranged_Aiming', time: 0.95, kick: 0.02 },
   'air.staff': { clip: 'Spellcast_Raise', time: 0.5 },
   'air.grimoire': { clip: 'Spellcast_Raise', time: 0.6 },
@@ -426,6 +431,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   'air.spear': { clip: '2H_Melee_Attack_Chop', time: 0.5, whole: true },
   'air.scythe': { clip: '2H_Melee_Attack_Chop', time: 0.55, whole: true },
   'air.hammer': { clip: '2H_Melee_Attack_Chop', time: 0.6, whole: true },
+  'air.axe': { clip: '2H_Melee_Attack_Chop', time: 0.6, whole: true },
   'air.cannon': { clip: '2H_Ranged_Shoot', time: 0.4, kick: 0 },
   'dash.staff': { clip: '2H_Melee_Attack_Spin', time: 0.45, whole: true },
   'dash.grimoire': { clip: 'Spellcast_Shoot', time: 0.4, whole: true },
@@ -439,6 +445,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   'dash.spear': { clip: '2H_Melee_Attack_Stab', time: 0.4, whole: true, from: 0.2 },
   'dash.scythe': { clip: '2H_Melee_Attack_Slice', time: 0.45, whole: true, from: 0.15 },
   'dash.hammer': { clip: '2H_Melee_Attack_Slice', time: 0.5, whole: true, from: 0.15 },
+  'dash.axe': { clip: '2H_Melee_Attack_Slice', time: 0.5, whole: true, from: 0.15 },
   'dash.cannon': { clip: '2H_Ranged_Shoot', time: 0.45, kick: 0 },
   'charge.drum': { clip: 'Dualwield_Melee_Attack_Chop', time: 0.9, hold: 0.28 },
   'charge.mirror': { clip: 'Blocking', time: 0.9, hold: 0.5 },
@@ -3396,6 +3403,20 @@ export class WorldScene {
     body.root.userData.rest = false;
     // (The names on the King's sword go out one at a time.)
     if (ch?.names && this.nines !== undefined) for (let i = 0; i < 9; i++) ch.names[i].visible = i < this.nines;
+    if (!alive && u.kept && ch) {
+      // (Kept by Winterkeep: stood as the blow left him, in ice; and once that's broken there's nothing of him left.)
+      body.root.visible = u.kept > 0;
+      body.root.position.set(u.x, u.y, u.z);
+      v.deadFor = u.kept < 0 ? v.deadFor + dt : 0;
+      if (u.kept < 0) v.state = 'dead';
+      body.root.userData.rest = true;
+      for (const m of body.flash) {
+        m.emissive.set('#7fdcff');
+        m.emissiveIntensity = 0.62;
+      }
+      if (u.kept > 0 && dt > 0 && dist < 30 && Math.random() < dt * 5) this.particles.emit({ x: u.x + (Math.random() - 0.5) * u.def.scale, y: u.y + Math.random() * 2 * u.def.scale, z: u.z + (Math.random() - 0.5) * u.def.scale, vy: -0.4, life: 0.9, size: 0.2, color: '#ffffff', fadeTo: '#8fdcff', gravity: 0.6 });
+      return;
+    }
     if (!alive) {
       v.deadFor += dt;
       // The fallen lie a while, then sink away.

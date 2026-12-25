@@ -8,6 +8,6 @@ export const OUTFIT_ICON = (id: OutfitId): string => `wear_${id}`;
 /** Every spell has a badge of its own, under its id. */
 export const SPELL_ICON = (id: SpellId): string => id;
 
-export const WEAPON_ICON: Record<WeaponKind, string> = { staff: 'staff', grimoire: 'grimoire', sword: 'sword', chains: 'chains', scythe: 'scythe', gauntlets: 'gauntlets', bow: 'bow', spear: 'spear', daggers: 'daggers', hammer: 'hammer', fans: 'fans', talismans: 'talismans', cannon: 'cannon', drum: 'drum', mirror: 'mirror', strings: 'puppet' };
+export const WEAPON_ICON: Record<WeaponKind, string> = { staff: 'staff', grimoire: 'grimoire', sword: 'sword', chains: 'chains', scythe: 'scythe', gauntlets: 'gauntlets', bow: 'bow', spear: 'spear', daggers: 'daggers', hammer: 'hammer', fans: 'fans', talismans: 'talismans', cannon: 'cannon', drum: 'drum', mirror: 'mirror', strings: 'puppet', axe: 'axe' };
 
 export const STATION_ICON: Record<StationId, string> = { contracts: 'contracts', staffs: 'staff', school: 'grimoire', teacher: 'grimoire', leave: 'contracts', tower: 'contracts', arbiter: 'staff', lodge: 'lantern', tansy: 'lantern', mine: 'lantern', neighbor: 'spear', desk: 'notes', study: 'lantern', venn: 'contracts', bed: 'bed', robes: 'robes', rook: 'spear' };

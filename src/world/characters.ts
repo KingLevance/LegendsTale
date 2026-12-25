@@ -20,6 +20,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { glow, paint, plastic } from './art';
 import { makeHilt } from './gear';
 import { holder, HOLDS } from './hold';
+import { frostAxe } from './frostaxe';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import type { HairId, StaffId, WeaponKind } from '../engine/types';
@@ -2364,6 +2365,8 @@ function armsFor(opts: CharacterOpts): Held | null {
       return { right: packed('dagger', tint, 1.25), left: packed('dagger', tint, 1.25), packed: true };
     case 'hammer':
       return { right: packed('hammerGreat', tint, 1.3), packed: true };
+    case 'axe':
+      return { right: frostAxe(opts.blade ?? '#bdf0ff', opts.trim ?? '#7b1f2b'), packed: true };
     case 'chains':
       return { right: cuff(), left: cuff(), chains: opts.blade ?? tint };
     case 'fans':
