@@ -49,7 +49,7 @@ export const CLOUD = 19;
 /** When the caster gets there; and the stair from there on, round the wall: how far out, and for each step how far round, how
     far along and how far up. `hid`: this far round from the lens, there's a tower in the way. */
 export const ARRIVED = 4.35;
-export const ROUND = { r: R + 1.3, turn: 0.115, long: 0.725, rise: 0.42, hid: 2.02 };
+export const ROUND = { r: R + 1.3, turn: 0.115, long: 0.725, rise: 0.42, hid: 2.3 };
 
 /** The lens goes a little way round it and back, on the way up. */
 export const lensAt = (t: number) => 0.5 * Math.sin(Math.PI * Math.max(0, Math.min(1, (t - LW.grown) / (LW.over + 0.6 - LW.grown))));
