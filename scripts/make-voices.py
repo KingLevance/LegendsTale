@@ -127,6 +127,8 @@ VOICES = {
                  lambda: mix((rec(BIG, 0.42), 1), (rec(ROCKS, 0.6, 1.8), 0.7, 0.05), (rec(CRACKS, 0.4), 0.8), (sub(3.2, 70, 23, 2.4), 1), (rec('slam_02', 0.35), 0.9), (choir(notes(-12, 0, 7, 12, 19), 4) * fall(4, 2.6), 0.4)), 3.4),
     'mountainfall': (0.95, lambda d: mix((up(wind(d, 3000, 180, 0.5), 1.4), 1), (up(chord(notes(-7, 0, 7), d, (200, 2500), up=-0.4)), 0.5)),
                      lambda: mix((rec(CRACKS, 0.45), 1), (rec(ROCKS, 0.75, 1.8), 0.8, 0.05), (rec(PLATE, 0.45), 0.7), (sub(2.3, 85, 26), 1), (rec(BANG, 0.5), 0.6)), 2.4),
+    'longwaydown': (2.2, lambda d: mix((up(lay(rec(ROCKS, 0.6), d), 1.4), 0.8), (up(rec(TIMBER, 0.45, 0, d)), 0.4), (up(wind(d, 250, 3800, 0.5)), 0.7), (up(chord(notes(0, 0, 7, 12), d, (200, 3200), up=-0.6)), 0.5)),
+                    lambda: mix((rec(PLATE, 0.4), 0.8), (rec(CRACKS, 0.42), 1), (rec(BIG, 0.5), 0.8), (sub(2.8, 80, 25, 2.6), 1), (rec(ROCKS, 0.7, 1.8), 0.8, 0.06), (rec(TOLL, 0.5), 0.35, 0.05)), 3.0),
     'earthdrum': (0.85, lambda d: mix((beats('bfh1_hit_02', run(10, d, 1.6), 0.8, [0.4 + 0.06 * i for i in range(10)]), 1), (up(chord(notes(0, 0, 7), d, (200, 1800))), 0.4)),
                   lambda: mix((rec('bfh1_hit_02', 0.4), 1), (sub(2.6, 75, 29, 2.8), 1), (rec('slam_02', 0.4), 0.8), (rec(ROCKS, 0.9, 1.8), 0.5, 0.08), (rec(GONG, 0.4), 0.45)), 2.4),
     'gravemoon': (3.0, lambda d: mix((up(chord(notes(-12, *DREAD), d, (90, 2600), up=0.4)), 0.8), (up(lay(rec(ROCKS, 0.7), d)), 0.5), (up(wind(d, 150, 1800, 0.5)), 0.5), (up(lay(rec(CHOIR, 0.7, 52), d)), 0.5)),
@@ -134,6 +136,8 @@ VOICES = {
     # The dark.
     'bloodeclipse': (0.55, lambda d: mix((up(chord(notes(-2, *DREAD), d, (300, 6000), up=0.6), 1.4), 0.9), (up(sparks(d, 14, 2500, -1), 1.2), 0.4)),
                      lambda: mix((rec(BLADE, 0.4), 0.7), (rec(BIG, 0.6), 0.9), (sub(2.8, 100, 25, 3), 1), (choir(notes(-2, *DREAD), 4) * fall(4, 2.6), 0.6), (wind(0.6, 7000, 300, 0.6) * fall(0.6, 3), 0.6)), 3.2),
+    'afraidofthedark': (2.8, lambda d: mix((up(choir(notes(-5, *DREAD), d, 0.12), 1.6), 0.8), (up(chord(notes(-17, *DREAD), d, (90, 1800), up=0.3)), 0.7), (up(rec(DEEP, 0.55, 0, d, True)), 0.4), (up(wind(d, 200, 2600, 0.5)), 0.5)),
+                        lambda: mix((rec(BIG, 0.42), 1), (rec(BLADE, 0.32), 0.7), (sub(3.2, 85, 23, 2.4), 1), (rec(FAR, 0.5), 0.7), (choir(notes(-5, *DREAD), 4) * fall(4, 2.4), 0.55), (rec(ROCKS, 0.8, 1.8), 0.4, 0.08)), 3.4),
     'ninefold': (1.8, lambda d: mix((beats('item_wood_01', [d * i / 9 for i in range(9)], 0.7, [0.4 + 0.07 * i for i in range(9)]), 0.8), (up(choir(notes(5, 0, 1, 7), d, 0.2)), 0.7)),
                  lambda: mix((rec(GONG, 0.4), 0.9), (sub(2.2, 90, 30), 1), (rec(FAR, 0.7), 0.9), (beats('book_01', [0, 0.06, 0.13], 0.8), 0.4), (choir(notes(5, 0, 1, 7), 3) * fall(3, 3), 0.5)), 2.8),
     'harvest': (2.6, lambda d: mix((beats('swish-9', run(8, d), 0.35), 0.8), (up(chord(notes(-4, *MINOR), d, (200, 3500), up=0.25, trem=5)), 0.7), (up(beats('bfh1_hit_02', [i * 0.52 for i in range(5)], 0.9)[: round(d * SR)]), 0.6)),

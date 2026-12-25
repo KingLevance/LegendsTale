@@ -31,12 +31,12 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
 /** What the mage wears: how they look, and what it does for them (see outfits.ts). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin';
 /** Where a weapon or an outfit comes from: a shop, the spoils of a contract, or somebody's thanks (see quests.ts). */
-export type Source = 'shop' | 'found' | 'quest' | 'won';
+export type Source = 'shop' | 'found' | 'quest' | 'won' | 'stair';
 /** What's on your head: the outfit's own hat, or one of the others. */
 /** A way of wearing your hair (see HAIR in outfits.ts). */
 export type HairId = 'tied' | 'short' | 'waves' | 'loose' | 'high' | 'buns' | 'curls' | 'goatee' | 'mane' | 'beard';
 export type HatId = 'own' | 'wizard' | 'helm' | 'furs' | 'hood' | 'ragged' | 'horned' | 'crown' | 'straw';
-export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword' | 'demonblade' | 'ninecrown' | 'stoneheart' | 'spiritchains' | 'reaper' | 'titanfists' | 'dawnbow' | 'skypiercer' | 'twinfangs' | 'worldbreaker' | 'galefans' | 'sealtags' | 'aethercannon' | 'wardrum' | 'dawnmirror' | 'heartstrings';
+export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword' | 'demonblade' | 'ninecrown' | 'stoneheart' | 'spiritchains' | 'reaper' | 'titanfists' | 'dawnbow' | 'skypiercer' | 'twinfangs' | 'worldbreaker' | 'galefans' | 'sealtags' | 'aethercannon' | 'wardrum' | 'dawnmirror' | 'heartstrings' | 'tenthstep' | 'longshadow';
 /** What a weapon is: a staff (fires bolts), a grimoire (floats beside you and throws homing pages), the mana sword (a
     blade of light that burns mana while it's lit), or one of the arms (each fights its own way: see ARMS in sim.ts). */
 export type WeaponKind = 'staff' | 'grimoire' | 'sword' | 'chains' | 'scythe' | 'gauntlets' | 'bow' | 'spear' | 'daggers' | 'hammer' | 'fans' | 'talismans' | 'cannon' | 'drum' | 'mirror' | 'strings';

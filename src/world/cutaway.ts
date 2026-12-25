@@ -374,7 +374,19 @@ export type PropKind =
   // A wall of fire round (x,y,z), `r` out and `h` tall, on the ground wherever that goes; `k`: dying down (0..1).
   | 'firewall'
   // (props16.ts.) A black star, `r` from its heart to its skin, lightning running under it; `k`: how big it's grown (0..1).
-  | 'grudge';
+  | 'grudge'
+  // (stairprops.ts.) The tower of The Long Way Down, stood on (x,y,z), `h` seconds into the move (see stairfall.ts, which has
+  // where every stone of it is); it falls the way (nx,nz) lies. One stone more at (tx,ty,tz), rolled over by `m`, `k` big.
+  | 'stairtower'
+  // An echo of whoever holds the Tenth Step, its feet at (x,y,z), `r` tall, facing (tx,tz): `h` 0 drawn back .. 1 struck
+  // upward, 2 run through, 3 at rest with its glaive stood by it.
+  | 'stairecho'
+  // (shadeprops.ts.) Somebody's shadow, with a scythe: its feet at (x,y,z), its head the way (nx,nz) lies, `h` long and `r` broad
+  // (for each of its own height); `k`: how far it's got up off the ground (radians), and `ny` how far its head lags behind that;
+  // doing what it does `m` seconds into the `ty`th thing it can do (see shadeway.ts); `tz`: how its edge burns.
+  | 'shade'
+  // The whole sky as the sun goes down the way (nx,nz) lies: `h` how high it stands (radians), `k` how late it's got.
+  | 'lowsun';
 
 /** Whose props are being drawn: which way they face, and what drawing them tells the script back. */
 export interface PropOwner {
@@ -619,6 +631,8 @@ export interface ActKit extends CutKit {
   rouse(r: number, sec: number): Unit[];
   /** The world hangs for an instant (a great blow landing). */
   stop(sec: number): void;
+  /** One of the arms' own blows has landed on somebody (the Tenth Step counts them). */
+  landed?(): void;
   /** The caster is gone from where they stand and is at (x,z) instead (or the nearest clear ground to it), and can't be
    *  touched for a moment. */
   leap(x: number, z: number): void;

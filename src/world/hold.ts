@@ -36,6 +36,8 @@ export const HOLDS: Record<string, Hold> = {
   hammer: { r: { at: [-0.3, -0.36, 0.5], thumb: [-0.62, 0.3, -0.72], fist: [0.35, 0.72, 0.5] }, moving: true, slip: 0.16 },
   // Its foot on the ground, its head above yours (and leaning out from it).
   spear: { r: { at: [-0.66, -0.48, 0.34], thumb: [-0.15, 0.98, 0.02], fist: [0.35, 0, 0.94] }, slip: 0.2 },
+  // (Heavier, and stood further out, clear of the widest brim.)
+  tenthstep: { r: { at: [-0.76, -0.46, 0.36], thumb: [-0.22, 0.97, 0.03], fist: [0.35, 0.05, 0.94] }, slip: 0.2 },
   // Upright in the left hand; the right at rest near the string.
   bow: { l: { at: [0.34, -0.62, 0.5], thumb: [0.12, 0.96, 0.24], fist: [-0.15, -0.24, 0.96] } },
   // One blade forward, one low and back.

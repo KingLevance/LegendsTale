@@ -171,6 +171,15 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   moves the palm): solved once, the shaft sat forward of its mark, through the back of the neck.
   A giant weapon of light (`great()` in `props2.ts`) is turned about its own length by the prop's `.h`, which is a
   heading in the world: add the caster's `c.yaw` to it, or the blade faces wherever the map happens to point.
+- Two more arms are won on the King's Stair (`from: 'stair'`: never sold, never in the spoils): the Tenth Step (a spear) and
+  the Long Shadow (a scythe). Their models are built in code to the pack's own sizes (`stairarms.ts`; `armsFor` picks them
+  by `opts.staff`), they fight with their kind's blows, and what each does besides is in `stairblows.ts`. The glaive
+  counts blows that land (`kit.landed`, called by `struck` and `quake`: a script that hurts any other way has to call it
+  itself) on `player.steps`; the scythe starts a second Act, `shade.<blow>`, beside every blow. Their specials are
+  `longwaydown.ts` and `afraid.ts`. In each the timetable is a module of its own that draws nothing (`stairfall.ts`,
+  `shadeway.ts`), which the script puts people by and the props (`stairprops.ts`, `shadeprops.ts`) put stones and shadow by,
+  so a beat's moved in one place. The sim imports those two, so they mustn't import three. The `shade` is drawn as shapes
+  in its shader (crisp at any size), on a sheet that follows the ground and hinges up off it.
 - Battlefields aren't flat (`makeBattlefield` in `arena.ts`). Each contract has its own lie of the land (`LAND_OF`
   by biome, `LANDS` by contract id: shelves and banks, swells, dunes, a valley, a climb, knolls, hollows that hold
   water), with level ground kept round each muster and banner. The heights are measured once into `arena.grid` (2-unit

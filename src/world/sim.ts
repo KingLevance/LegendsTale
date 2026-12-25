@@ -41,6 +41,9 @@ import './moves11';
 import './moves12';
 import './moves13';
 import './moves14';
+import './afraid';
+import './longwaydown';
+import { climbed, climbOn, cooled, type Lit } from './stairblows';
 import { BLOOD_CUT } from './moves15';
 import './moves5';
 import './moves6';
@@ -322,6 +325,8 @@ export interface Player {
   scales?: Scales | null;
   /** Held where you stand by the Arbiter's seal: seconds left of it. */
   bound?: number;
+  /** With the Tenth Step in hand: how many of its steps are lit, and how long since the last was (see stairblows.ts). */
+  steps?: Lit;
 }
 
 /** Leaving Magacia ('out': pulled into the portal), beamed up off the field after falling ('up'), not on the field
@@ -3065,6 +3070,8 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
   if (!acts?.length) return;
   const p = sim.player;
   let el: Element = 'arcane';
+  // (Which blow it is that's playing, if it's one that climbs: once each.)
+  let counts: string | null = null;
   // (Nor one whose plate has just stopped the blow.)
   const movable = (u: Unit) => u.def.kind !== 'boss' && !duelling(sim, u) && !(u.screen && u.screened === sim.time && screenUp(u.screen, sim.time));
   const kit: ActKit = {
@@ -3224,6 +3231,10 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       for (const u of heard) u.roused = Math.max(u.roused ?? 0, sec);
       return heard;
     },
+    landed() {
+      if (p.steps && counts !== null && climbOn(p.steps, counts)) startAct(sim, 'echo.tenth', 'light', { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pow: stats.power });
+      counts = null;
+    },
     stop(sec) {
       sim.hitstop = Math.max(sim.hitstop ?? 0, sec);
     },
@@ -3246,6 +3257,7 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
   // (A script may start another: it plays from the next step.)
   for (const a of acts.slice()) {
     el = a.c.element;
+    counts = a.id;
     heavy = HEAVY_ACT.test(a.id);
     runAct(sim, kit, sim.cues, sim.feel, a, actDef(a.id)!, dt);
   }
@@ -3330,7 +3342,8 @@ function strikeOut(sim: Sim, how: 'heavy' | 'air' | 'dash', weapon: StaffDef, ca
     }
   }
   const color = weapon.kind === 'sword' ? (weapon.color ?? ELEMENT_COLOR_OF[weapon.element]) : undefined;
-  startAct(sim, `${how}.${weapon.kind}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow, rad: k, count: how === 'heavy' ? p.stored : 0, color, core: color && paler(color, 0.75), targets: target ? [target] : [] });
+  startAct(sim, `${how}.${weapon.kind}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow: pow * climbed(p.steps), rad: k, count: how === 'heavy' ? p.stored : 0, color, core: color && paler(color, 0.75), targets: target ? [target] : [] });
+  if (weapon.id === 'longshadow') startAct(sim, `shade.${how}`, 'shadow', { x: p.x, y: p.y, z: p.z, yaw, pow, rad: k });
   p.yaw = yaw;
   p.staffCd = RECOVER;
   p.combo = 0;
@@ -3446,6 +3459,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   if (weapon.id !== 'demonblade') p.slices = 0;
   p.behind = weapon.kind === 'mirror';
   if (!p.behind) p.stored = 0;
+  p.steps = weapon.id === 'tenthstep' ? cooled(p.steps, dt) : undefined;
   if (p.lit) {
     // (Fed on souls, it asks nothing of you.)
     if (p.slices <= 0 && weapon.id !== 'ninecrown') p.mana -= BLADE_DRAIN * dt;
@@ -3831,7 +3845,8 @@ function armAttack(sim: Sim, weapon: StaffDef, camYaw: number, stats: BattleStat
       }
     }
   }
-  startAct(sim, `arm.${weapon.kind}${step}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow: stats.power, targets: target ? [target] : [] });
+  startAct(sim, `arm.${weapon.kind}${step}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow: stats.power * climbed(p.steps), targets: target ? [target] : [] });
+  if (weapon.id === 'longshadow') startAct(sim, `shade.arm${step}`, 'shadow', { x: p.x, y: p.y, z: p.z, yaw, pow: stats.power });
   return { what: `${weapon.kind}${step}`, yaw };
 }
 

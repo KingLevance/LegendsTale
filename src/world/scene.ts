@@ -5,6 +5,9 @@ import { nextFrame, once, place } from './bones';
 import { GLOW_LAYER, GLOWING, PostFx, isLight, lying, setGround, soften, standsUp } from './post';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { stepsUp } from './stairfall';
+import { litSteps } from './stairarms';
+import { pointed, WEARER } from './shadeway';
 import { STAFF_SPILL } from './staffs';
 import { swatting } from './swat';
 import { kneeling } from './stance';
@@ -1154,7 +1157,7 @@ export class WorldScene {
     const app = look.appearance;
     if (this.morph < 0) this.shape = app?.outfit ?? 'wizard';
     this.tipColor.set(look.orb);
-    this.auraColor.set(look.orb).lerp(VIOLET, 0.5);
+    this.auraColor.set(look.orb).lerp(VIOLET, look.weapon === 'longshadow' ? 0 : 0.5); // (that one burns like a sunset)
     const gear = STAFFS[look.weapon ?? 'wand'];
     const shown = app?.weapon !== false;
     this.weapon = gear.kind;
@@ -1163,6 +1166,7 @@ export class WorldScene {
     if (gear.color) this.bladeColor.set(gear.color);
     const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
     this.heroDress = { dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? undefined, skin: app?.skin ?? undefined, hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || undefined, hairColor: app?.hairColor ?? undefined, outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
+    WEARER.hat = pointed(this.heroDress);
     this.hero = this.makeBody('mage', this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.heroHead = undefined;
     this.heroLeft = undefined;
@@ -2876,6 +2880,7 @@ export class WorldScene {
         } else this.bookUse = Math.max(0, this.bookUse - dt);
         ch.tome = ch.ease && !sim.cut && (sim.battle || this.bookUse > 0) ? { cast: this.bookCast } : null;
       }
+      if (ch.steps) litSteps(ch.steps, cut ? (cut.id === 'longwaydown' ? stepsUp(cut.t) : 0) : (p.steps?.n ?? 0));
       ch.update(dt);
       if (cut) {
         // (For a script that puts something in their hand: where that is now.)
