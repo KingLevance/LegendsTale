@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { NATIONS } from '../../engine/content';
-import { BADGE, BAR, layOut, LETTER, placed } from '../plate';
+import { layoutButtons } from '../../ui/buttons';
+import { BADGE, BAR, EDGE, layEdge, layOut, LETTER, placed, POINT, sideOf } from '../plate';
 import { BADGES, GLYPHS, SHEET, TILE } from '../plateAtlas';
 
 const HALF = 1;
@@ -49,5 +50,38 @@ describe('the plate over an enemy’s head', () => {
     expect(at(0, 9, 4, 1, 158)!.y).toBeLessThan(p.y);
     const side = at(8.6, 0, 8)!;
     expect(side.x + 65 * side.k).toBeLessThanOrEqual(HALF * ASPECT);
+  });
+});
+
+describe('the bar at the edge of the screen, for a foe you can’t see', () => {
+  it('is on the side they’re on, and doesn’t hop about while they’re right behind you', () => {
+    expect(sideOf(-6, -2, 0)).toBe(-1);
+    expect(sideOf(6, -2, -1)).toBe(1);
+    expect(sideOf(0.2, -8, -1)).toBe(-1);
+    expect(sideOf(-0.2, -8, 1)).toBe(1);
+  });
+
+  it('points that way, with their health and what they’re made of', () => {
+    const [left, right] = [layEdge('earth', -1), layEdge('earth', 1)];
+    expect(right.map((s) => s.is)).toEqual([POINT, BAR, BADGE]);
+    expect(Math.sign(left[0].at[2])).toBe(-1);
+    expect(Math.sign(right[0].at[2])).toBe(1);
+    expect(layEdge(undefined, 1)).toHaveLength(2);
+  });
+
+  it('is clear of every button, on a phone with a notch and one without, either way they’re laid out', () => {
+    for (const [w, h, inset, bottom] of [[874, 402, 62, 21], [667, 375, 0, 0], [844, 390, 47, 21], [932, 430, 59, 21]]) {
+      const k = h / 402;
+      const [top, foot] = [(EDGE.top - 4 - EDGE.point * 1.35) * k, (EDGE.top + EDGE.long + 3 + EDGE.badge) * k];
+      const half = (EDGE.badge / 2) * k;
+      for (const layout of ['standard', 'ring'] as const) {
+        for (const b of layoutButtons(layout, w, h, { left: inset, right: inset, bottom })) {
+          for (const x of [inset + EDGE.off * k, w - inset - EDGE.off * k]) {
+            const [dx, dy] = [Math.max(0, Math.abs(b.x - x) - half), Math.max(0, top - b.y, b.y - foot)];
+            expect(`${layout} ${w} ${b.id} ${Math.hypot(dx, dy) >= b.r}`).toBe(`${layout} ${w} ${b.id} true`);
+          }
+        }
+      }
+    }
   });
 });

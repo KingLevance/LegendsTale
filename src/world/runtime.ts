@@ -629,9 +629,12 @@ export class WorldRuntime {
       talking. (`taken` is what the screen says it is, once it's been laid out.) */
   busy = 62;
   private taken = 62;
+  /** How far in from the left and the right of the screen it's clear of the notch, in the same points. */
+  sides: [number, number] = [0, 0];
   /** (As a share of how tall the screen is: 402 points of it, as the plates have it.) */
-  take(share: number) {
+  take(share: number, sides: [number, number] = [0, 0]) {
     this.taken = Math.min(170, share * 402);
+    this.sides = [sides[0] * 402, sides[1] * 402];
   }
   private mark() {
     const { sim } = this;

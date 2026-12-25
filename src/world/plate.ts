@@ -21,6 +21,7 @@ export interface Marked {
 export const LETTER = 0;
 export const BADGE = 1;
 export const BAR = 2;
+export const POINT = 3;
 /** All in points, as on a phone (see TALL), from the middle of its foot. */
 export interface Square {
   x: number;
@@ -114,6 +115,26 @@ export function placed(x: number, y: number, z: number, half: number, aspect: nu
   return { x: Math.max(-most, Math.min(most, px)), y: Math.min(half - floor * point - p.tall * k, py), k };
 }
 
+/** The bar at the edge of the screen for whoever it's a duel with, while they're where you can't see them: how long and how wide
+    it is, how far in from the edge (or from the notch), and how far down the top of it is. (All clear of the buttons, either way
+    they're laid out, and of what's in the corners.) */
+export const EDGE = { long: 60, wide: 10, off: 8, top: 113, badge: 18, point: 13 };
+/** They're gone this long before it comes up: a foe who dashes past isn't gone. */
+export const GONE = 0.22;
+/** Which side they're nearer round by: -1 the left, 1 the right. (It keeps to the side it's on while they're right behind you.) */
+export const sideOf = (x: number, z: number, was: number) => (Math.abs(x) < Math.abs(z) * 0.12 && was ? was : x < 0 ? -1 : 1);
+
+/** That, set out, from the middle of it: a point the way they are, their health, and what they're made of. */
+export function layEdge(element: Element | undefined, side: number): Square[] {
+  const { long, wide, badge: b, point } = EDGE;
+  const out: Square[] = [
+    { x: -point / 2, y: long / 2 + 4, w: point, h: point * 1.35, at: side < 0 ? [1, 0, -1, 1] : [0, 0, 1, 1], is: POINT, color: COLORS.duel },
+    { x: -wide / 2, y: -long / 2, w: wide, h: long, at: [0, 0, 1, 1], is: BAR, color: '#ff4a42' },
+  ];
+  if (element) badge(out, element, b, -b / 2, -long / 2 - b - 3);
+  return out;
+}
+
 const MOST = 48;
 const vertex = /* glsl */ `
 attribute vec3 aInk;
@@ -148,6 +169,11 @@ void main() {
     vec2 q = fract(vUv * ${(SHEET / TILE).toFixed(1)}) * 2.0 - 1.0;
     a = 1.0 - smoothstep(0.93, 1.0, length(q));
     c = pow(t, vec3(2.2));
+  } else if (vIs > 2.5) {
+    vec2 q = vec2(vUv.x, abs(vUv.y - 0.5) * 2.0);
+    float d = (1.0 - q.x) - q.y;
+    a = smoothstep(0.0, 0.14, min(d, q.x));
+    c = mix(DARK, vInk, smoothstep(0.14, 0.32, min(d, q.x)));
   } else {
     vec2 q = (vUv - 0.5) * uBar;
     float r = uBar.y * 0.5;
@@ -165,14 +191,15 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** One of them, for whoever it's given. */
-class PlateView {
-  private at = new THREE.BufferAttribute(new Float32Array(MOST * 12), 3);
-  private uv = new THREE.BufferAttribute(new Float32Array(MOST * 8), 2);
-  private ink = new THREE.BufferAttribute(new Float32Array(MOST * 12), 3);
-  private is = new THREE.BufferAttribute(new Float32Array(MOST * 4), 1);
+/** Squares, drawn. */
+class Sheet {
+  private at: THREE.BufferAttribute;
+  private uv: THREE.BufferAttribute;
+  private ink: THREE.BufferAttribute;
+  private is: THREE.BufferAttribute;
   private geo = new THREE.BufferGeometry();
-  private mat = new THREE.ShaderMaterial({
+  private color = new THREE.Color();
+  readonly mat = new THREE.ShaderMaterial({
     uniforms: { uSheet: { value: plateMap() }, uShow: { value: 0 }, uHp: { value: 1 }, uWas: { value: 1 }, uBar: { value: new THREE.Vector2(1, 1) } },
     vertexShader: vertex,
     fragmentShader: fragment,
@@ -183,17 +210,14 @@ class PlateView {
     forceSinglePass: true,
   });
   readonly mesh = new THREE.Mesh(this.geo, this.mat);
-  private plate: Plate | null = null;
-  private said = '';
-  private who: Marked | null = null;
-  /** How long since they were last hurt. */
-  private since = 9;
-  private color = new THREE.Color();
-  private v = new THREE.Vector3();
 
-  constructor() {
+  constructor(private most: number) {
+    this.at = new THREE.BufferAttribute(new Float32Array(most * 12), 3);
+    this.uv = new THREE.BufferAttribute(new Float32Array(most * 8), 2);
+    this.ink = new THREE.BufferAttribute(new Float32Array(most * 12), 3);
+    this.is = new THREE.BufferAttribute(new Float32Array(most * 4), 1);
     const idx: number[] = [];
-    for (let i = 0; i < MOST; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
+    for (let i = 0; i < most; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
     this.geo.setIndex(idx);
     for (const [n, a] of [['position', this.at], ['uv', this.uv], ['aInk', this.ink], ['aIs', this.is]] as const) this.geo.setAttribute(n, a);
     this.mesh.frustumCulled = false;
@@ -201,10 +225,101 @@ class PlateView {
     this.mesh.renderOrder = 990;
   }
 
+  /** (`up`: a bar stood on its end.) */
+  write(squares: readonly Square[], bar: { w: number; h: number }, up = false) {
+    const n = Math.min(this.most, squares.length);
+    for (let i = 0; i < n; i++) {
+      const s = squares[i];
+      const c = this.color.set(s.color);
+      for (let k = 0; k < 4; k++) {
+        const [r, t] = [k & 1, k >> 1];
+        this.at.setXYZ(i * 4 + k, s.x + r * s.w, s.y + t * s.h, 0);
+        // (The sheet's rows run from the top down.)
+        const [a, b] = up && s.is === BAR ? [t, r] : [r, 1 - t];
+        this.uv.setXY(i * 4 + k, s.at[0] + a * s.at[2], s.at[1] + b * s.at[3]);
+        this.ink.setXYZ(i * 4 + k, c.r, c.g, c.b);
+        this.is.setX(i * 4 + k, s.is);
+      }
+    }
+    for (const a of [this.at, this.uv, this.ink, this.is]) a.needsUpdate = true;
+    this.geo.setDrawRange(0, n * 6);
+    this.mat.uniforms.uBar.value.set(bar.w, bar.h);
+  }
+
+  /** At (x, y) in the plane in front of the lens, `k` to a point. */
+  put(cam: THREE.PerspectiveCamera, x: number, y: number, k: number) {
+    this.mesh.quaternion.copy(cam.quaternion);
+    this.mesh.position.set(x, y, -OFF).applyQuaternion(cam.quaternion).add(cam.position);
+    this.mesh.scale.setScalar(k);
+  }
+
+  dispose() {
+    this.geo.dispose();
+    this.mat.dispose();
+  }
+}
+
+/** The bar at the edge of the screen. */
+class EdgeView {
+  private sheet = new Sheet(3);
+  readonly mesh = this.sheet.mesh;
+  private side = 0;
+  private gone = 0;
+  private said = '';
+
+  /** `foe`: whoever it's for, and where they are as the lens sees them, if they're out of sight. `hp`: what they've got, and had. */
+  update(foe: { element: Element | undefined; x: number; z: number } | null, hp: [number, number], cam: THREE.PerspectiveCamera, dt: number, half: number, sides: readonly [number, number]) {
+    const u = this.sheet.mat.uniforms;
+    this.gone = foe ? this.gone + dt : 0;
+    const on = !!foe && this.gone > GONE;
+    if (foe && (on || !u.uShow.value)) {
+      this.side = sideOf(foe.x, foe.z, this.side);
+      const key = `${foe.element ?? ''}|${this.side}`;
+      if (key !== this.said) {
+        this.said = key;
+        this.sheet.write(layEdge(foe.element, this.side), { w: EDGE.long, h: EDGE.wide }, true);
+      }
+    }
+    u.uShow.value = Math.max(0, Math.min(1, u.uShow.value + (on ? dt : -dt) * 7));
+    this.mesh.visible = u.uShow.value > 0;
+    if (!this.mesh.visible) return;
+    [u.uHp.value, u.uWas.value] = hp;
+    const k = (half * 2) / TALL;
+    const inset = sides[this.side < 0 ? 0 : 1];
+    this.sheet.put(cam, this.side * (half * cam.aspect - (inset + EDGE.off) * k), half - (EDGE.top + EDGE.long / 2) * k, k);
+  }
+
+  off() {
+    this.sheet.mat.uniforms.uShow.value = 0;
+    this.gone = 0;
+    this.mesh.visible = false;
+  }
+
+  dispose() {
+    this.sheet.dispose();
+  }
+}
+
+/** One of them, for whoever it's given. */
+class PlateView {
+  private sheet = new Sheet(MOST);
+  readonly mesh = this.sheet.mesh;
+  private plate: Plate | null = null;
+  private said = '';
+  private who: Marked | null = null;
+  /** How long since they were last hurt. */
+  private since = 9;
+  private v = new THREE.Vector3();
+
+  /** (`edge`: for when they're out of sight.) */
+  constructor(private edge?: EdgeView) {}
+
   /** `m`: whoever it's for now, if anybody; and if there's nobody, it goes, from over whoever it was. */
-  update(m: Marked | null, cam: THREE.PerspectiveCamera, dt: number, floor: number, off: boolean) {
-    const u = this.mat.uniforms;
+  update(m: Marked | null, cam: THREE.PerspectiveCamera, dt: number, floor: number, off: boolean, sides: readonly [number, number]) {
+    const half = OFF * Math.tan((cam.fov * Math.PI) / 360);
+    const u = this.sheet.mat.uniforms;
     if (off) {
+      this.edge?.off();
       u.uShow.value = 0;
       this.who = null;
       this.mesh.visible = false;
@@ -222,6 +337,7 @@ class PlateView {
     const who = this.who;
     this.mesh.visible = !!who && u.uShow.value > 0;
     if (!this.mesh.visible) {
+      this.edge?.off();
       this.who = null;
       return;
     }
@@ -232,16 +348,14 @@ class PlateView {
     u.uHp.value = hp;
     if (hp >= u.uWas.value) u.uWas.value = hp;
     else if (this.since > 0.3) u.uWas.value = Math.max(hp, u.uWas.value - dt * 1.4);
-    const half = OFF * Math.tan((cam.fov * Math.PI) / 360);
     const at = this.v.set(foe.x, foe.y + foe.def.scale * 2.25 + 0.25, foe.z).applyMatrix4(cam.matrixWorldInverse);
     const p = placed(at.x, at.y, -at.z, half, cam.aspect, this.plate!, duel ? 1.18 : 1, floor);
+    this.edge?.update(m && !p ? { element: foe.element, x: at.x, z: at.z } : null, [hp, u.uWas.value], cam, dt, half, sides);
     if (!p) {
       this.mesh.visible = false;
       return;
     }
-    this.mesh.quaternion.copy(cam.quaternion);
-    this.mesh.position.set(p.x, p.y, -OFF).applyQuaternion(cam.quaternion).add(cam.position);
-    this.mesh.scale.setScalar(p.k);
+    this.sheet.put(cam, p.x, p.y, p.k);
   }
 
   private write({ u, duel, locked }: Marked) {
@@ -249,50 +363,37 @@ class PlateView {
     if (key === this.said) return;
     this.said = key;
     const p = (this.plate = layOut(u.def.name, u.element, duel, locked));
-    const n = Math.min(MOST, p.squares.length);
-    for (let i = 0; i < n; i++) {
-      const s = p.squares[i];
-      const c = this.color.set(s.color);
-      for (let k = 0; k < 4; k++) {
-        const [r, t] = [k & 1, k >> 1];
-        this.at.setXYZ(i * 4 + k, s.x + r * s.w, s.y + t * s.h, 0);
-        // (The sheet's rows run from the top down.)
-        this.uv.setXY(i * 4 + k, s.at[0] + r * s.at[2], s.at[1] + (1 - t) * s.at[3]);
-        this.ink.setXYZ(i * 4 + k, c.r, c.g, c.b);
-        this.is.setX(i * 4 + k, s.is);
-      }
-    }
-    for (const a of [this.at, this.uv, this.ink, this.is]) a.needsUpdate = true;
-    this.geo.setDrawRange(0, n * 6);
-    this.mat.uniforms.uBar.value.set(p.bar.w, p.bar.h);
+    this.sheet.write(p.squares, p.bar);
   }
 
   dispose() {
-    this.geo.dispose();
-    this.mat.dispose();
+    this.sheet.dispose();
   }
 }
 
 /** One for whoever it's a duel with, and one for whoever else you're on. */
 export class Plates {
   readonly group = new THREE.Group();
-  private duel = new PlateView();
+  private edge = new EdgeView();
+  private duel = new PlateView(this.edge);
   private other = new PlateView();
   private floor = 62;
 
   constructor() {
-    this.group.add(this.duel.mesh, this.other.mesh);
+    this.group.add(this.edge.mesh, this.duel.mesh, this.other.mesh);
   }
 
   /** (Once the lens is where it'll be for the frame.) `busy`: how far down the screen's taken up, in points;
-      `off`: none at all, for a special move or the opening shot. */
-  update(marked: readonly Marked[], cam: THREE.PerspectiveCamera, dt: number, busy: number, off: boolean) {
+      `off`: none at all, for a special move or the opening shot; `sides`: how far in from the left and the right it's clear
+      of the notch, in points. */
+  update(marked: readonly Marked[], cam: THREE.PerspectiveCamera, dt: number, busy: number, off: boolean, sides: readonly [number, number]) {
     this.floor += (busy - this.floor) * (1 - Math.exp(-10 * dt));
-    this.duel.update(marked.find((m) => m.duel) ?? null, cam, dt, this.floor, off);
-    this.other.update(marked.find((m) => !m.duel) ?? null, cam, dt, this.floor, off);
+    this.duel.update(marked.find((m) => m.duel) ?? null, cam, dt, this.floor, off, sides);
+    this.other.update(marked.find((m) => !m.duel) ?? null, cam, dt, this.floor, off, sides);
   }
 
   dispose() {
+    this.edge.dispose();
     this.duel.dispose();
     this.other.dispose();
   }

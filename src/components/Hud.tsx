@@ -31,12 +31,13 @@ function Frame({ children }: { children: React.ReactNode }) {
 }
 
 /** How much of the top of the screen's taken up in the middle, as a share of it, each time that changes: whatever's drawn over
-    a foe's head keeps below it (see plate.ts). */
-type Taken = (share: number) => void;
+    a foe's head keeps below it (see plate.ts). `sides`: and how far in from the left and the right it's clear of the notch, the
+    same way. */
+type Taken = (share: number, sides: [number, number]) => void;
 function useTaken(onTaken: Taken) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  return (e: LayoutChangeEvent) => onTaken((insets.top + spacing.sm + e.nativeEvent.layout.height + 3) / height);
+  return (e: LayoutChangeEvent) => onTaken((insets.top + spacing.sm + e.nativeEvent.layout.height + 3) / height, [insets.left / height, insets.right / height]);
 }
 
 /** How big the badges in the corner of the screen are. */

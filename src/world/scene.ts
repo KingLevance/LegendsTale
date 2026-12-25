@@ -830,6 +830,7 @@ export class WorldScene {
   private plates = new Plates();
   marked: readonly Marked[] = [];
   busy = 62;
+  sides: readonly [number, number] = [0, 0];
   private marks: { who: string; mark: THREE.Group; ink: THREE.MeshBasicMaterial; y: number }[] = [];
   private crests: { sign: THREE.Mesh; y: number; rot: number; ring: THREE.Mesh }[] = [];
   private folk: { body: Body; walk?: { r: number; a: number; v: number }; wait: number; lag: number }[] = [];
@@ -2872,7 +2873,7 @@ export class WorldScene {
     }
     this.mist?.update(dt, this.focus, cam.position, cam.quaternion, sim.arena.heightAt, night.k, this.clock);
     this.guide.update(sim, way, cam, dt);
-    this.plates.update(this.marked, cam, dt, this.busy, !!cut || this.introWeight > 0.15 || !!sim.player.travel);
+    this.plates.update(this.marked, cam, dt, this.busy, !!cut || this.introWeight > 0.15 || !!sim.player.travel, this.sides);
 
     // --- Coins and motes left on the field.
     // (Nor banners nor coins, while a move has taken them somewhere dark apart from the battle.)
