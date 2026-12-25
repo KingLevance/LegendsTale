@@ -203,6 +203,11 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   gathered into places of one kind, `crag`s are unbreakable landmarks, `tent`s are the camps, and `buildDressing` in
   `art.ts` scatters grass, stones and flowers that nothing collides with (three instanced meshes). To see a map:
   the overhead-and-ground captures with the mist off. A new contract needs a `LANDS` entry or it gets its biome's.
+- Winterkeep (`axeblows.ts` its blows, `frostaxe.ts` its look, `winterkeeps.ts` and `frostprops.ts` its special move)
+  leaves whoever it fells standing: `Unit.kept` is how long they've left (less than 0: broken, and not drawn). They're
+  dead all the same, and have been paid for; `stillKept` in `sim.ts` only puts off their falling over. `KEEPS` says which
+  blows do it, and `ActKit.breakKept` breaks them. A quest that isn't the first of the teacher who gives it has `from`
+  and `after` in `quests.ts`: use `giver(q)`, not `q.id`, for whose it is.
 - Resonance (`resonanceOf` in `engine/game.ts`): each of the three carried spells that is of the weapon's own element
   is a level. `battleStats` multiplies the weapon's power by `RESONANCE_POWER[level]` (so everything cast is
   stronger), and the screens hand the level to the scene in `Look.resonance`: `resonate()` in `scene.ts` hangs a haze

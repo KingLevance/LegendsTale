@@ -45,7 +45,7 @@ describe('Winterkeep', () => {
 
   it('is the only one that does', () => {
     const { sim, foes } = field([[0, 3]]);
-    run(sim, 1.2, true, 'titanmaul');
+    run(sim, 1.2, true, 'worldbreaker');
     expect(foes[0].state).toBe('dead');
     expect(foes[0].kept).toBeUndefined();
   });

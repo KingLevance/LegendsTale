@@ -52,10 +52,10 @@ export function Scroll({ children, onScroll, onLayout, onContentSizeChange, ...r
         return size.current.box;
       },
       more: () => [at.current, size.current.tall - (size.current.box?.h ?? 0) - at.current],
-      show: (r) => {
+      show: (r, quick) => {
         look((_x, y, _w, h) => {
-          if (r.y < y + 6) to(at.current - (y + 6 - r.y), true);
-          else if (r.y + r.h > y + h - 6) to(at.current + r.y + r.h - (y + h - 6), true);
+          if (r.y < y + 6) to(at.current - (y + 6 - r.y), !quick);
+          else if (r.y + r.h > y + h - 6) to(at.current + r.y + r.h - (y + h - 6), !quick);
         });
       },
       by: (n) => to(at.current + n, false),

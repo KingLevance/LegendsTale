@@ -3,7 +3,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { playSfx } from '../audio/sound';
 import type { Input } from '../world/input';
 import { drive, fresh, release, stick, type World } from './drive';
-import { go, goBack, inWindow, isOver, overWorld, pressPicked, scrollBy, settle, turn } from './focus';
+import { go, goBack, goingOn, inWindow, isOver, overWorld, pressPicked, scrollBy, settle, turn } from './focus';
 import { B, type Pad } from './buttons';
 import { readPad } from './pad';
 
@@ -27,9 +27,11 @@ export const usePadSeen = () => useSyncExternalStore(watch, () => seen, () => fa
 /** The glass has been touched: the marks for the controller go, till it's used again. */
 export const glassTouched = () => say(null, seen);
 
-/** Held over, a direction goes again after this long, and then this often (seconds). */
-const AGAIN = 0.38;
-const OFTEN = 0.13;
+/** Held over, a direction goes again after this long (seconds), and then faster and faster (see goingOn). */
+const AGAIN = 0.34;
+/** How fast the right stick runs a list along: at first, and once it's been held over a moment (points a second). */
+const ROLL = 1000;
+const ROLLING = 3400;
 
 /** `world`: what it plays (none on the title screen). `camera`: the view to turn behind a window. `help`: the button for it. */
 export function usePad(on: boolean, world: (() => World) | null, extra: { camera?: () => Input | null; help?: () => void } = {}) {
@@ -42,6 +44,8 @@ export function usePad(on: boolean, world: (() => World) | null, extra: { camera
     const was = fresh();
     let way = '';
     let wait = 0;
+    let again = 0;
+    let rolling = 0;
     let last = 0;
     let raf = 0;
     let inside = false;
@@ -103,11 +107,14 @@ export function usePad(on: boolean, world: (() => World) | null, extra: { camera
       wait = dir === way ? wait - dt : 0;
       if (dir && wait <= 0) {
         const [dx, dy] = dir.split(',').map(Number);
-        go(dx, dy);
-        wait = dir === way ? OFTEN : AGAIN;
+        again = dir === way ? again + 1 : 0;
+        const on = goingOn(Math.max(0, again - 1));
+        go(dx, dy, again ? on.leap : 1);
+        wait = again ? on.wait : AGAIN;
       }
       way = dir;
-      if (Math.abs(r.y) > 0.05) scrollBy(-r.y * 900 * dt);
+      rolling = Math.abs(r.y) > 0.8 ? rolling + dt : 0;
+      if (Math.abs(r.y) > 0.05) scrollBy(-r.y * Math.abs(r.y) * (ROLL + (ROLLING - ROLL) * Math.min(1, rolling / 0.9)) * dt);
       const view = x.camera?.();
       if (view && Math.abs(r.x) > 0.05) view.lookYaw -= r.x * 2.6 * dt;
       const page = hit(B.l1) ? -1 : hit(B.r1) ? 1 : 0;

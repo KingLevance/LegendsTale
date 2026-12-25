@@ -14,10 +14,6 @@ const joined = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts.map(flat
 const ring = (y: number, r: number, thick = 0.018) => new THREE.TorusGeometry(r, thick, 6, 14).rotateX(Math.PI / 2).translate(0, y, 0);
 const V = (x: number, y: number) => new THREE.Vector2(x, y);
 
-/** The whole length of it, butt to tip, and where along that the hand is. */
-export const AXE_LONG = 2.86;
-export const AXE_GRIP = 1.02;
-
 /** Its edge: from the point of the beard, out round the belly of it, up to the horn. */
 const EDGE = new THREE.CubicBezierCurve(V(-0.5, 0.55), V(-1.06, 0.92), V(-1.08, 1.5), V(-0.42, 1.94));
 const blade = () => {

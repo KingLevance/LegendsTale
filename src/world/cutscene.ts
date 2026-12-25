@@ -494,10 +494,11 @@ export class CutStage {
       const kept = u.state === 'dead' && (u.kept ?? 0) > 0;
       if ((!kept && (!u.frozen || u.state === 'dead')) || n >= this.shells.length) continue;
       const m = this.shells[n++];
-      const sc = u.def.scale * (kept ? 1.04 : Math.min(1, 0.5 + u.frozen! * 2));
+      const sc = u.def.scale * (kept ? 0.94 : Math.min(1, 0.5 + u.frozen! * 2));
       m.visible = true;
       m.position.set(u.x, u.y + u.def.scale * 1.05, u.z);
-      m.scale.set(0.85 * sc, 1.35 * sc, 0.85 * sc);
+      // (Closer about those Winterkeep keeps: there may be a dozen, stood all round you.)
+      m.scale.set((kept ? 0.62 : 0.85) * sc, 1.35 * sc, (kept ? 0.62 : 0.85) * sc);
       m.rotation.y = u.uid;
     }
     for (let i = n; i < this.shells.length; i++) this.shells[i].visible = false;

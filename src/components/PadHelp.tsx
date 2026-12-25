@@ -16,6 +16,7 @@ const LEFT: [string[] | string, string][] = [
   [['left', 'right'], 'Turn the spell wheel'],
   [['up'], 'Special move'],
   [['l1', 'r1'], 'In menus: change tab'],
+  ['Right stick', 'In menus: scroll fast'],
 ];
 const RIGHT: [string[] | string, string][] = [
   [['cross'], 'Jump, and talk to people'],

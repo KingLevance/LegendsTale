@@ -401,7 +401,7 @@ export const HUNTS: ContractDef[] = [
     end: ['She isn’t coming back, is she?'],
   }),
   foe('hild', 'Behind the Second Door', 'Three hundred and twelve people went into the barrow to keep something shut in there. They’re still doing it.', { like: 'nest', biome: 'snow', tier: 3, employer: 'frostmark' }, {
-    name: 'Chief Hild', element: 'frost', model: 'barbarian', as: 'champion', scale: 2.1, hp: 105, moves: ['lines', 'ring', 'marks', 'grasp'], at: [0, -34], seek: 'Find the second door, at the back of the barrow', sign: '#bdf0ff',
+    name: 'Chief Hild', element: 'frost', model: 'barbarian', as: 'champion', dye: '#a9dcf6', holds: 'winterkeep', scale: 2.1, hp: 105, moves: ['lines', 'ring', 'marks', 'grasp'], at: [0, -34], seek: 'Find the second door, at the back of the barrow', sign: '#bdf0ff',
     guards: { name: 'Hild’s Clan', say: 'On your feet, everyone. Somebody’s come for it.', tell: 'Chief Hild can’t be hurt while her clan’s standing with her!' },
     hello: ['Put it down. I don’t care who you are, we said no.', 'My people could have won with this, and I let them lose. You’re not having it.'],
     half: ['You haven’t asked me what it does. Everybody asks that first.'],

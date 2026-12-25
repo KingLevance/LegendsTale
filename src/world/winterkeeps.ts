@@ -3,11 +3,11 @@
    and then all of them. They go through whoever's there, and leave them stood in ice; and then it's quiet, and you and the
    chief swing it together. (See moves.ts and moves8.ts for how a move reads, frostprops.ts for what's seen.) */
 import {
-  act, actOn, apart, camAt, card, chip, crater, crush, type CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, impact, key, lerp, light, lines, on, pose, prop, propTo, punch, rnd,
-  seg, seize, shake, showAll, slow, sm, smite, sound, sparks, st, stand,
+  act, actOn, apart, aside, camAt, card, chip, crater, crush, type CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, impact, key, lerp, light, lines, on, pose, prop, propTo, punch, rnd,
+  seg, seize, shake, showAll, slow, sm, sound, sparks, st, stand,
 } from './cutaway';
 import { see, shot } from './clearshot';
-import { AXE_GRIP, AXE_LONG } from './frostaxe';
+import { AXE_GRIP, AXE_LONG } from './axeblows';
 import { defineMove, setBlast, shock } from './moves';
 import { freshSnow } from './snowfield';
 import { shatter } from './spells';
@@ -95,9 +95,11 @@ function winterkeeps() {
   const n = Math.floor(t * 30);
   const tick = (hz: number) => Math.floor(t * hz) !== Math.floor((t - st.dt) * hz);
 
-  slow(t > WK.land + 0.05 ? lerp(0.5, 0.08, seg(WK.land + 0.4, WK.land + 1.2)) : 0.02);
+  // (Let go of long enough for them all to come down again; and then held, for goodbye.)
+  slow(t > WK.land + 0.05 ? lerp(0.85, 0.03, seg(WK.land + 1, WK.land + 1.35)) : 0.02);
   if (t < WK.land) apart();
-  showAll();
+  if (t < WK.out || (t >= WK.white && t < WK.past) || t >= WK.bow - 0.35) aside();
+  else showAll();
   stand(c.px, c.pz, c.yaw);
   if (on(0)) act('Idle', WK.end, true);
   pose(flow(t, BODY));
@@ -120,8 +122,13 @@ function winterkeeps() {
     snow.age = 0;
   }
   const whited = sm(seg(WK.out + 0.4, WK.white + 0.2));
-  const clears = sm(seg(WK.hush - 0.3, WK.hush + 0.5));
-  dark(lerp(0.74 * whited, 0.3, clears) * (1 - sm(seg(WK.land, WK.land + 0.5))), PALE);
+  // (It comes across in sheets, behind you: whatever's back there comes out of that, and nothing else is to be seen.)
+  if (t > WK.white - 0.5 && t < WK.hush - 0.4 && tick(t < WK.come + 0.5 ? 15 : 9)) for (let i = 0; i < 2; i++) {
+    const [d, e] = [-15 - 5 * rnd(n, 61 + i), (rnd(n, 63 + i) - 0.5) * 40];
+    card({ tile: 'smoke', smoke: true, x: X(d, e), y: g0 + 1.5 + 3.5 * rnd(n, 65 + i), z: Z(d, e), size: 13, grow: 1.4, life: 2.4, color: '#dde9f5', alpha: 0.75, vx: cz * 3, vz: -sx * 3, rot: rnd(n, 67 + i) * TAU, spin: 0.15 });
+  }
+  // (White all the while they're there; and then the cold blue of the evening after.)
+  dark(t < WK.hush ? 0.74 * whited : 0.62 * (1 - 0.7 * sm(seg(WK.land, WK.land + 0.6)) - 0.3 * seg(WK.fade, WK.end)), t < WK.hush ? PALE : '#1d3f63');
 
   if (on(WK.lift - 0.2)) sound('swing_heavy', p.x, p.z, 80, 0.8);
   if (on(WK.drive)) {
@@ -146,7 +153,7 @@ function winterkeeps() {
       const e = road ? (i % 2 ? 1 : -1) * (0.9 + 1.1 * rnd(i, 6)) : Math.sin(a) * (4.6 + 2 * rnd(i, 5));
       const k = easeOut(Math.min(1, Math.max(0, (run - d) / 1.6))) * (1 - seg(WK.white, WK.eyes));
       if (k <= 0) continue;
-      const s = propTo(20 + i, 'spire', X(d, e), G(d, e), Z(d, e), X(d + 2, e * 1.4), 0, Z(d + 2, e * 1.4), 0.45 + 0.35 * rnd(i, 7), 1);
+      const s = propTo(16 + i, 'spire', X(d, e), G(d, e), Z(d, e), X(d + 2, e * 1.4), 0, Z(d + 2, e * 1.4), 0.45 + 0.35 * rnd(i, 7), 1);
       s.h = (road ? 1.4 : 2.6) * (0.6 + 0.7 * rnd(i, 8)) * k;
     }
     if (t < WK.meets && tick(24)) {
@@ -183,7 +190,7 @@ function winterkeeps() {
   const ran = Math.max(0, t - WK.go) * RUN * easeOut(seg(WK.go, WK.go + 0.35));
   const until = D + 13;
   if (t >= WK.come && t < WK.hush + 0.2) {
-    const front: [number, number][] = [[-2.3, -2.6], [-2.9, 4.6], [-3.4, -5.6], [-3.9, 0.9]];
+    const front: [number, number][] = [[-2.3, -2.7], [-2.9, 4.9], [-3.4, -5.8], [-4.4, 7.6]];
     front.forEach(([d0, e], i) => {
       const d = d0 - steps + marched + ran * (1 + 0.04 * i);
       const see = seg(WK.come + 0.15 * i, WK.come + 0.6 + 0.15 * i) * Math.min(1, Math.max(0, (until - d) / 4));
@@ -317,7 +324,6 @@ function winterkeeps() {
     for (const s of ['finisher', 'explosion', 'slam', 'cast_ice', 'clang_big']) sound(s, mx, mz, 200, 1);
     crush(mx, mz, 7);
     crater(mx, mz, 8);
-    smite(0.9);
     shock(mx, mz, 38, 0.8, 0, SNOW, 'shock');
     shock(mx, mz, 26, 0.6, 0.06, ICE, 'puffRing');
     light(mx, gM + 3, mz, 14, 46, 0.9, ICE);
@@ -362,7 +368,7 @@ function winterkeeps() {
   } else if (t < WK.past + 0.1) {
     // All of them; and past the lens.
     const k = sm(seg(WK.raise - 0.1, WK.go));
-    camAt(X(6.6 + 0.6 * k, 0.4), g0 + 0.95, Z(6.6 + 0.6 * k, 0.4), X(-2, 0.8), g0 + 2.2 + 0.2 * k, Z(-2, 0.8), 14, 0.02);
+    camAt(X(6 + 0.6 * k, 0.5), g0 + 1.15, Z(6 + 0.6 * k, 0.5), X(-2, 0.9), g0 + 2 + 0.2 * k, Z(-2, 0.9), 14, 0.02);
     key(2.2, '#e8f4ff', 14);
   } else if (t < WK.hush) {
     // Through them.
@@ -377,12 +383,12 @@ function winterkeeps() {
   } else if (t < WK.swing) {
     // It comes together over them, behind.
     const k = sm(seg(WK.haul + 0.35, WK.swing));
-    shot(6, k, (q, s) => see(X(D - 3 + 1.5 * q, s * (5.2 + 1.2 * q)), g0 + 0.9, Z(D - 3 + 1.5 * q, s * (5.2 + 1.2 * q)), X(-1.5), g0 + lerp(4, 11.5, q), Z(-1.5), 22, 0.05 * (1 - q)));
-    key(2.6, '#e8f4ff', 22);
+    shot(6, k, (q, s) => see(X(-6 - 1 * q, s * (11 + 5 * q)), g0 + 0.7, Z(-6 - 1 * q, s * (11 + 5 * q)), X(-2.5 - 4 * q), g0 + lerp(2.4, 9.5, q), Z(-2.5 - 4 * q), 30, 0.05 * (1 - q)));
+    key(3.4, '#cfe8ff', 26);
   } else if (t < WK.bow - 0.35) {
     // From far enough off to see it all come down.
     const k = sm(seg(WK.land, WK.bow - 0.35));
-    shot(7, k, (q, s) => see(X(D * 0.42 - 1.5 * q, s * (25 + 1.5 * q)), Math.max(g0, gM) + 5.6, Z(D * 0.42 - 1.5 * q, s * (25 + 1.5 * q)), X(D * 0.42), Math.max(g0, gM) + lerp(8.5, 3.4, sm(seg(WK.swing + 0.1, WK.land + 0.1))), Z(D * 0.42), 14, 0.02, 2.5));
+    shot(7, k, (q, s) => see(X(D * 0.42 - 1.5 * q, s * (23 + 1.5 * q)), Math.max(g0, gM) + 2.6, Z(D * 0.42 - 1.5 * q, s * (23 + 1.5 * q)), X(D * 0.42), Math.max(g0, gM) + lerp(9, 3.2, sm(seg(WK.swing + 0.1, WK.land + 0.1))), Z(D * 0.42), 20, 0.02, 2.5));
     key(2.4, '#e8f4ff', 30);
   } else {
     // And him, before he goes.

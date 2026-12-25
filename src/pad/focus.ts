@@ -20,8 +20,8 @@ export interface Spot {
 }
 /** Something that scrolls. */
 export interface Roll {
-  /** Bring this into sight. */
-  show(r: Rect): void;
+  /** Bring this into sight (`quick`: at once, with another coming right behind it). */
+  show(r: Rect, quick?: boolean): void;
   by(n: number): void;
   /** Where it is on the screen, as last seen; and how much more of it there is, up and down. */
   box(): Rect | null;
@@ -157,7 +157,12 @@ export function settle(active: boolean) {
   pick((all.find((s) => s.first) ?? all.find((s) => !s.back) ?? all[0])?.id ?? null);
 }
 
-export function go(dx: number, dy: number) {
+/** How a direction that's held over goes on, the `n`th time it goes again: how long till the next (seconds), and how many
+    at a stride. It gathers speed, so that the foot of a long list is never far. */
+export const goingOn = (n: number) => ({ wait: Math.max(0.05, 0.13 * 0.86 ** n), leap: n < 7 ? 1 : n < 14 ? 2 : 3 });
+
+/** On to the next, that way (or, down a list, `leap` of them at once). */
+export function go(dx: number, dy: number, leap = 1) {
   const all = here();
   const now = picked === null ? undefined : spots.get(picked);
   if (!now) return;
@@ -168,11 +173,12 @@ export function go(dx: number, dy: number) {
     if (!from) return;
     const f = from as Rect;
     const mine = now.roll;
+    const find = (id: number) => rects.find((r) => r.id === id)!;
     const to = (id: number) => {
-      const it = rects.find((r) => r.id === id)!;
+      const it = find(id);
       last = { layer: now.layer, r: it.r, roll: it.roll };
       pick(id);
-      it.roll?.show(it.r);
+      it.roll?.show(it.r, leap > 1);
     };
     if (mine) {
       const inside = rects.filter((q) => q.roll === mine);
@@ -184,7 +190,9 @@ export function go(dx: number, dy: number) {
       }
       // Everything it scrolls with first, however far to the side: only from the end of it does it go on out. Sideways,
       // only along the same row.
-      const id = nextTo(f, dx ? inside.filter((q) => q.r.y < f.y + f.h && q.r.y + q.r.h > f.y) : inside, dx, dy);
+      let id = nextTo(f, dx ? inside.filter((q) => q.r.y < f.y + f.h && q.r.y + q.r.h > f.y) : inside, dx, dy);
+      // (More than one at a time only ever down the list: it stops at the foot of it.)
+      for (let n = 1; dy && n < leap && id !== null; n++) id = nextTo(find(id).r, inside, dx, dy) ?? id;
       if (id !== null) return to(id);
       const [above, below] = mine.more();
       if (dy && (dy < 0 ? above : below) > 4) return mine.by(dy * 110);

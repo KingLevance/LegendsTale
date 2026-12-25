@@ -2409,7 +2409,7 @@ function weaponsFor(kind: CharacterKind, opts: CharacterOpts): Held {
     case 'knight':
       return { right: sword(), left: shield(opts.dye ?? '#3f7fe0') };
     case 'champion':
-      return { right: axe(true) };
+      return { right: opts.staff === 'winterkeep' ? frostAxe('#bdf0ff', '#7b1f2b') : axe(true) };
     case 'archer':
       return { right: crossbow() };
     case 'minion':

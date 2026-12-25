@@ -186,6 +186,9 @@ export interface HuntDef {
   model: 'barbarian' | 'orcBrute' | 'plantWarrior' | 'blackKnight' | 'vampire' | 'boneGolem' | 'frostGolem' | 'necromancer';
   as: 'warlord' | 'champion' | 'knight' | 'boneMage';
   scale: number;
+  /** What colour it wears (its side's, if not said), and one of your own weapons for it to be holding. */
+  dye?: string;
+  holds?: StaffId;
   /** Its health, in blows of your weapon. */
   hp: number;
   moves: HuntMove[];

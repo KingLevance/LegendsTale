@@ -2,7 +2,7 @@ import { describe, expect, test } from '@jest/globals';
 import { makeInput } from '../../world/input';
 import { B, fromNative, fromWeb, type Pad } from '../buttons';
 import { drive, fresh, release, stick, type World } from '../drive';
-import { addRoll, addSpot, addTurn, go, goBack, inWindow, nextTo, overWorld, pickedSpot, pressPicked, type Rect, type Roll, scrollBy, settle, type Spot, turn } from '../focus';
+import { addRoll, addSpot, addTurn, go, goBack, goingOn, inWindow, nextTo, overWorld, pickedSpot, pressPicked, type Rect, type Roll, scrollBy, settle, type Spot, turn } from '../focus';
 
 const pad = (over: Partial<Pad> = {}, ...down: number[]): Pad => ({ lx: 0, ly: 0, rx: 0, ry: 0, kind: 'ps', held: down.reduce((n, b) => n | (1 << b), 0), ...over });
 function world(over: Partial<World> = {}) {
@@ -189,6 +189,26 @@ describe('a controller, about a window', () => {
     // What's written over the first of them is brought into sight, and then it's on out to the tabs.
     for (let i = 0; i < 3 && pickedSpot()! < 90; i++) go(0, -1);
     expect(l.at()).toBe(0);
+    expect(pickedSpot()).toBeGreaterThanOrEqual(90);
+    l.off();
+  });
+
+  test('held over, it gathers speed, and stops at the end of the list', () => {
+    let t = 0.34;
+    let rows = 1;
+    for (let n = 0; rows < 60; n++) (t += goingOn(n).wait), (rows += goingOn(n).leap);
+    expect(t).toBeLessThan(2.6);
+    expect(goingOn(0)).toEqual({ wait: 0.13, leap: 1 });
+    const l = list();
+    while (pickedSpot() !== 3) go(pickedSpot()! < 90 ? 1 : 0, 1), pickedSpot() === 2 && go(0, 1);
+    go(0, 1, 3);
+    expect(pickedSpot()).toBe(6);
+    for (let i = 0; i < 3; i++) go(0, 1, 3);
+    expect(pickedSpot()).toBe(12);
+    // (And never a leap out of the list from the middle of it.)
+    for (let i = 0; i < 3; i++) go(0, -1, 3);
+    expect(pickedSpot()).toBe(3);
+    for (let i = 0; i < 5; i++) go(0, -1);
     expect(pickedSpot()).toBeGreaterThanOrEqual(90);
     l.off();
   });

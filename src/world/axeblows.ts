@@ -11,6 +11,9 @@ const TAU = Math.PI * 2;
 const ICE = '#8fdcff';
 const PALE = '#eafaff';
 
+/** The whole length of it, butt to tip, and where along that the hand is. */
+export const AXE_LONG = 2.86;
+export const AXE_GRIP = 1.02;
 /** How long one's kept, how many at once, how far off the blow that breaks them is felt, and what each does then (in blows
     of yours), and how far round it. */
 export const KEPT = 16;
@@ -33,7 +36,7 @@ function spikes(slot: number, n: number, x: number, z: number, wide: number, tal
   }
 }
 function cold(x: number, z: number, wide: number) {
-  floor('puffRing', x, z, wide * 0.6, 0.5, { grow: 2.6, color: PALE, alpha: 0.7 });
+  floor('puffRing', x, z, wide * 0.6, 0.5, { grow: 2.6, color: '#c4e6f8', alpha: 0.45 });
   sparks(x, ground(x, z) + 0.4, z, 14, 6, { life: 0.6, size: 0.22, color: '#ffffff', fadeTo: ICE, gravity: 9, drag: 1.4 }, true);
   sound('cast_ice', x, z, 40, 0.7);
 }
@@ -99,13 +102,12 @@ defineAct('heavy.axe', 1.5, () => {
     for (const u of st.kit.foes(x, z, 4.4 + 1.6 * k)) {
       st.kit.hurt(u, pw() * 4.6, false);
       impact(u.x, chest(u), u.z, 2);
-      st.kit.freeze(u, 0.7 + 0.9 * k);
     }
     st.kit.landed?.();
     breakAll(x, z);
     cold(x, z, 5);
-    ringOut(x, z, 2, 14 + 10 * k, 0.5, { color: PALE });
-    light(x, ground(x, z) + 1.5, z, 9, 18, 0.35, ICE);
+    ringOut(x, z, 2, 14 + 10 * k, 0.5, { color: ICE, alpha: 0.6, hot: 0.3 });
+    light(x, ground(x, z) + 1.5, z, 5, 14, 0.3, ICE);
     st.kit.stop(0.05 + 0.05 * k);
     shake(0.5 + 0.5 * k);
     punch(0.5 + 0.4 * k);
@@ -121,9 +123,15 @@ defineAct('heavy.axe', 1.5, () => {
     const t0 = 0.24 + 0.06 * i;
     const [x, z] = at(5.6 + 1.9 * i, (i % 2 ? 0.5 : -0.5) * (1 + 0.2 * i));
     spikes(7 + i * 2, 2, x, z, 0.7, 2.6 + 0.2 * i, t0, 1.45, c.key + i);
-    if (on(t0)) for (const u of st.kit.foes(x, z, 1.9)) {
-      st.kit.hurt(u, pw() * 1.3, false);
-      st.kit.freeze(u, 0.8);
+    if (on(t0)) for (const u of st.kit.foes(x, z, 1.9)) st.kit.hurt(u, pw() * 1.3, false);
+  }
+  // (Frozen only once it's all gone by: ice breaks at the next heavy thing that hits it, and that's to be your next blow.)
+  if (on(0.62)) {
+    const far = 5.6 + 1.9 * n;
+    for (const u of st.kit.foes(c.px, c.pz, far)) {
+      const [dx, dz] = [u.x - c.px, u.z - c.pz];
+      const d = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw);
+      if (d > 0 && Math.abs(dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)) < (d < 6 ? 4.2 : 2.4)) st.kit.freeze(u, 0.8 + 0.9 * k);
     }
   }
 });
@@ -177,10 +185,10 @@ defineAct('axe.break', 1.5, () => {
     impact(o.x, chest(o), o.z, 1.2, ICE);
   }
   shatter(u.x, y, u.z, 1.7 * s);
-  card({ tile: 'spikes', x: u.x, y, z: u.z, size: 2.6 * s, grow: 2, life: 0.2, hot: 1, color: PALE, rot: rnd(u.uid) * TAU });
-  beats(t0, t0 + 0.001, 1, () => floor('debris', u.x, u.z, 2 * s, 0.8, { grow: 2.2, color: '#bfeaff', hot: 0.4 }));
-  sparks(u.x, y, u.z, 18, 9, { life: 0.8, size: 0.3, color: '#ffffff', fadeTo: ICE, gravity: 15, drag: 0.8 });
-  light(u.x, y, u.z, 6, 12, 0.25, ICE);
+  card({ tile: 'spikes', x: u.x, y, z: u.z, size: 2 * s, grow: 1.8, life: 0.16, hot: 0.5, alpha: 0.7, color: ICE, rot: rnd(u.uid) * TAU });
+  beats(t0, t0 + 0.001, 1, () => floor('debris', u.x, u.z, 2 * s, 0.8, { grow: 2.2, color: '#bfeaff', alpha: 0.7 }));
+  sparks(u.x, y, u.z, 11, 9, { life: 0.8, size: 0.3, color: '#ffffff', fadeTo: ICE, gravity: 15, drag: 0.8 });
+  light(u.x, y, u.z, 2.5, 9, 0.2, ICE);
   sound('cast_ice', u.x, u.z, 60, 0.9);
   sound('hit_heavy', u.x, u.z, 50, 0.5);
   shake(0.22);

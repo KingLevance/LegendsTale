@@ -3,10 +3,11 @@
 // each kind's numbers mean.
 
 import * as THREE from 'three';
+import { AXE_GRIP, AXE_LONG } from './axeblows';
 import { makeCharacter } from './characters';
 import { freeze, lighten } from './crowd';
 import { ground, type PropKind } from './cutaway';
-import { AXE_GRIP, AXE_LONG, axeWhole } from './frostaxe';
+import { axeWhole } from './frostaxe';
 import { CRACK, NOISE } from './noise';
 import type { Look } from './props2';
 import { likeness, veilMat } from './props3';
@@ -93,7 +94,7 @@ function clansman(): Look {
 
 // ---------------------------------------------------------------------------------------------------------------------
 
-export const FILES = 9;
+export const FILES = 11;
 export const ROWS = 5;
 const MANY = FILES * ROWS;
 /** How they stand: with their axes on their shoulders, two halves of a stride, axes up, two halves of a run. */
@@ -209,6 +210,8 @@ void main() {
         const r2 = Math.sin(i * 78.233) * 0.5;
         const e0 = f * pr.r + r1 * 0.5 + (row % 2 ? pr.r / 2 : 0);
         const d = -row * pr.r * 1.05 + r2 * 0.6 + (pr.m === 3 ? pr.k * (0.9 + 0.2 * r1) : pr.k);
+        // (Round you and whoever's beside you, not through you.)
+        if (pr.m === 3 && e0 > -1.5 && e0 < 3.3) continue;
         const x = pr.x + sx * d + cz * e0;
         const z = pr.z + cz * d - sx * e0;
         // (Out of the white, those in front first; and gone again once they're as far as they were going.)
@@ -277,8 +280,8 @@ void main() {
   float day = 0.5 + 0.5 * max(0.0, dot(n, normalize(vec3(0.35, 0.85, 0.3))));
   float m = crack(vP.xy * 3.2 + 30.0 + 0.3 * grain);
   float vein = 1.0 - smoothstep(0.02, 0.07, m);
-  vec3 deep = vec3(0.05, 0.2, 0.36);
-  vec3 col = mix(deep, uC * 0.75, 0.35 + 0.35 * grain) * day + uC * rim * 0.9 + vec3(0.8, 0.96, 1.0) * vein * 0.55;
+  vec3 deep = vec3(0.12, 0.36, 0.6);
+  vec3 col = mix(deep, uC * 0.85, 0.4 + 0.4 * grain) * day + uC * rim * 0.9 + vec3(0.8, 0.96, 1.0) * vein * 0.55;
   col = mix(col, vec3(1.0), smoothstep(0.1, 0.0, come) * step(uGrow, 0.999));
   float a = uA * mix(0.86, 1.0, rim);
   gl_FragColor = vec4(col * a, a);

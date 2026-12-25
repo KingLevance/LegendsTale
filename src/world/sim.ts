@@ -420,7 +420,7 @@ export interface Unit {
   /** ...at the top of the King's Stair, the way he saw you. */
   dread?: boolean;
   /** A figure that isn't what its kind usually has (on the King's Stair, where there's somebody new on every step). */
-  figure?: Pick<HuntDef, 'model' | 'as'>;
+  figure?: Pick<HuntDef, 'model' | 'as' | 'dye' | 'holds'>;
   /** Only a statue, so far (see tombs.ts); and made of stone, up and about or not. */
   statue?: boolean;
   stone?: boolean;
@@ -3052,7 +3052,7 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
 }
 
 /** Begin a spell's script (see cutaway.ts: Act). Its heart is where it's aimed, or where its missile landed. */
-function startAct(sim: Sim, id: string, element: Element, o: { x: number; y: number; z: number; yaw?: number; pow: number; rad?: number; count?: number; targets?: Unit[]; color?: string; core?: string }): boolean {
+export function startAct(sim: Sim, id: string, element: Element, o: { x: number; y: number; z: number; yaw?: number; pow: number; rad?: number; count?: number; targets?: Unit[]; color?: string; core?: string }): boolean {
   const def = actDef(id);
   if (!def) return false;
   const p = sim.player;

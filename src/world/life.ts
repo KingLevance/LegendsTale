@@ -114,10 +114,11 @@ void main() {
 };
 
 /** How each gets about: at a graze and at a bolt (metres a second), how high it hops, what scares it from how far, and how
-    quickly its legs go for the ground it covers. */
-const GAIT: Partial<Record<Creature, { slow: number; fast: number; hop: number; shy: number; stride: number }>> = {
+    quickly its legs go for the ground it covers; and how much bigger than it was modelled. */
+const GAIT: Partial<Record<Creature, { size?: number; slow: number; fast: number; hop: number; shy: number; stride: number }>> = {
   sheep: { slow: 0.5, fast: 5.2, hop: 0.22, shy: 5, stride: 9 },
-  horse: { slow: 0.6, fast: 9, hop: 0.3, shy: 5, stride: 4.5 },
+  // (Big enough to ride, and you're over two metres tall.)
+  horse: { size: 1.5, slow: 0.9, fast: 11, hop: 0.45, shy: 6, stride: 3 },
   hare: { slow: 1.2, fast: 8.5, hop: 0.42, shy: 8, stride: 6 },
   cat: { slow: 0.9, fast: 6, hop: 0.12, shy: 1.6, stride: 8 },
   frog: { slow: 0.3, fast: 3.2, hop: 0.26, shy: 3.5, stride: 7 },
@@ -378,7 +379,7 @@ void main() {
       const air = Math.max(0, Math.sin(b.step + 0.6));
       const hop = sp > 0 && bound ? air * g.hop * (b.fear > 0 ? 1 : 0.35) : 0;
       this.e.set(bound ? -Math.cos(b.step + 0.6) * 0.2 * b.amp : 0, b.yaw, 0, 'YXZ');
-      h.mesh.setMatrixAt(n, this.m.compose(this.v.set(b.x, this.arena.heightAt(b.x, b.z) + hop, b.z), this.q.setFromEuler(this.e), this.s.setScalar(0.9 + (b.i % 4) * 0.07)));
+      h.mesh.setMatrixAt(n, this.m.compose(this.v.set(b.x, this.arena.heightAt(b.x, b.z) + hop, b.z), this.q.setFromEuler(this.e), this.s.setScalar((g.size ?? 1) * (0.9 + (b.i % 4) * 0.07))));
     }
     for (const b of this.birds) {
       const def = BIRD[b.kind]!;
