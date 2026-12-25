@@ -5,7 +5,7 @@ import React, { memo, useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Art, Backing, Enter, Outlined, Pill } from './kit';
-import { colors, fonts, GOLD, grad, INK, shade, type } from './theme';
+import { colors, GOLD, grad, INK, shade, type } from './theme';
 
 const NATIVE = Platform.OS !== 'web';
 const BAR = 268;

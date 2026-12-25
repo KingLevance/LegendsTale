@@ -78,7 +78,7 @@ function toned(hex: string, light: number, least: number): string {
   const h = !d ? 0.72 : ((hi === r ? (g - b) / d + 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4) % 6) / 6;
   const s = !d ? 0.12 : Math.max(least, d / (1 - Math.abs(hi + lo - 1) || 1));
   // (Yellows and greens look lighter than they are.)
-  const l = light * (h > 0.1 && h < 0.5 ? 0.86 : 1);
+  const l = light * (h > 0.15 && h < 0.5 ? 0.86 : 1);
   const out = `hsl(${Math.round(h * 360)}, ${Math.round(Math.min(1, s) * 100)}%, ${Math.round(l * 100)}%)`;
   shades.set(key, out);
   return out;

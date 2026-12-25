@@ -286,7 +286,7 @@ const CREDITS: { what: string; who: string; license?: string }[] = [
   { what: 'Animals', who: 'The cats, horses, sheep, hares, frogs and birds of every map: made for this game with Meshy AI (meshy.ai) and finished in Blender', license: 'Original' },
   { what: 'Great summons', who: 'The colossus, storm drake, water wyrm, archer of light, phoenix, winged judge, snowman, snow wolf, yeti and mammoth: made for this game with Meshy AI (meshy.ai) and finished in Blender', license: 'Original' },
   { what: 'Icons', who: 'Glyphs from game-icons.net, by Lorc, Delapouite and the other contributors (set in the game\'s badges)', license: 'CC BY 3.0' },
-  { what: 'Typefaces', who: 'Sansita by Omnibus-Type (Pablo Cosgaya and the Omnibus-Type team) and Nunito by The Nunito Project Authors (Vernon Adams, Cyreal, Jacques Le Bailly). Changed: cut down to the letters the game uses.', license: 'SIL Open Font License 1.1' },
+  { what: 'Typefaces', who: 'Sansita by The Sansita Project Authors (Omnibus-Type) and Nunito by The Nunito Project Authors. Changed: cut down to the letters the game uses.', license: 'SIL Open Font License 1.1' },
   { what: 'Weapons', who: 'KayKit Fantasy Weapons Bits, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Spell effects', who: 'Particle Pack by Kenney (kenney.nl)', license: 'CC0 1.0' },
   { what: 'Fire and blast effects', who: '"FlameBlast" and "Fire" sprite sheets from Babylon.js Assets by the Babylon.js team (github.com/BabylonJS/Assets). Changed: turned to greyscale and resized.', license: 'CC BY 4.0 (creativecommons.org/licenses/by/4.0)' },
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
   panel: { position: 'absolute' },
   panelBody: { padding: 12, paddingTop: 11, gap: 8, flexGrow: 1, justifyContent: 'center' },
   // (The mages stand up out of the top of the page, as a book's tabs do.)
-  mages: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, paddingHorizontal: 8, marginBottom: -8, zIndex: 1 },
+  mages: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, paddingHorizontal: 8, marginBottom: -6, zIndex: 1 },
   mage: { flex: 1, flexDirection: 'row', height: 44, gap: 5, alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: 12, borderTopRightRadius: 12, borderWidth: 2, borderBottomWidth: 0, borderColor: INK, paddingHorizontal: 5, backgroundColor: '#5a47bc' },
   mageOn: { height: 49, backgroundColor: '#f1dfb4' },
   magePlus: { fontFamily: fonts.title, color: colors.trim, fontSize: 24, lineHeight: 28 },

@@ -263,7 +263,7 @@ export function Weighed({ scales }: { scales: NonNullable<HudSnapshot['scales']>
   const color = Math.abs(lean) < 0.05 ? '#ffffff' : lean > 0 ? '#ffd860' : '#ff7a6a';
   return (
     <View pointerEvents="none" style={styles.weighed} accessibilityLabel={`Scales of Truth: ${says.toLowerCase()}, ${left} seconds left`}>
-      <Outlined style={[styles.weighedSays, { color }]}>{`${says} · ${left}`}</Outlined>
+      <Outlined style={[styles.weighedSays, { color }]}>{`${says}: ${left}`}</Outlined>
       <View style={styles.weighedRow}>
         <Text style={[styles.weighedEnd, { color: '#ff9a8c', textAlign: 'right' }]}>TAKEN</Text>
         <View style={styles.weighedBar}>
@@ -352,7 +352,7 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
           {hud.tickets && theirs ? (
             <>
               <View style={styles.scoreRow}>
-                <Text style={[styles.side, { color: mine.color }]} numberOfLines={1}>
+                <Text style={styles.side} numberOfLines={1}>
                   {mine.name}
                 </Text>
                 <Text style={styles.count}>{hud.tickets[0]}</Text>
@@ -362,7 +362,7 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
                   ))}
                 </View>
                 <Text style={styles.count}>{hud.tickets[1]}</Text>
-                <Text style={[styles.side, { color: theirs.color, textAlign: 'right' }]} numberOfLines={1}>
+                <Text style={[styles.side, { textAlign: 'right' }]} numberOfLines={1}>
                   {theirs.name}
                 </Text>
               </View>
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
   hintText: { ...type.body, color: colors.text },
   score: { flex: 1, maxWidth: 420, alignItems: 'center', gap: 3 },
   scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch' },
-  side: { ...shade, flex: 1, fontFamily: fonts.title, fontSize: 13, lineHeight: 17 },
+  side: { ...shade, flex: 1, fontFamily: fonts.heavy, fontSize: 12, lineHeight: 16, color: colors.text },
   count: { ...shade, color: colors.text, fontFamily: fonts.title, fontSize: 20, lineHeight: 24, fontVariant: ['tabular-nums'] },
   wave: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 2 },
   waveText: { fontFamily: fonts.title, color: colors.text, fontSize: 15, lineHeight: 20 },

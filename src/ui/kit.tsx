@@ -162,7 +162,7 @@ export const Bar = memo(function Bar({ value, max, of, color, height = 12, label
         {wide > 0 && lag && <Animated.View style={[styles.fill, styles.lost, slide(was)]} />}
         {wide > 0 && <Animated.View style={[styles.fill, { borderTopRightRadius: height / 2, borderBottomRightRadius: height / 2 }, of ? FILLS[of] : { backgroundColor: color }, slide(at)]}>{!of && <View style={styles.gloss} />}</Animated.View>}
         {label ? (
-          <Text numberOfLines={1} style={[styles.barText, { fontSize: Math.min(12, height - 4.5), lineHeight: height - 4 }]}>
+          <Text numberOfLines={1} style={[styles.barText, of === 'ready' && styles.barDark, { fontSize: Math.min(12, height - 4.5), lineHeight: height - 4 }]}>
             {label}
           </Text>
         ) : null}
@@ -186,7 +186,7 @@ export const NamePlate = ({ name, color, style }: { name: string; color: string;
 export function Say({ who, color, children, onPress, label }: { who?: string | null; color: string; children: string; onPress: () => void; label: string }) {
   return (
     <Press onPress={onPress} style={styles.say} accessibilityRole="button" accessibilityLabel={label}>
-      <View style={[styles.sayIn, !!who && { paddingTop: 9 }]}>
+      <View style={[styles.sayIn, !!who && { paddingTop: 11 }]}>
         <Text style={styles.sayText}>{children}</Text>
       </View>
       {who ? <NamePlate name={who} color={color} style={styles.sayWho} /> : null}
@@ -260,7 +260,7 @@ export function Tabs<T extends string | number>({ of, on, onPick }: { of: { id: 
     <View style={styles.tabs}>
       <TurnMark of="l1" />
       {of.map((t) => (
-        <Press key={t.id} first={t.id === on} onPress={() => onPick(t.id)} hitSlop={{ top: 8 }} style={[styles.tab, t.done && styles.tabDone, t.id === on && styles.tabOn]} accessibilityRole="button" accessibilityLabel={t.says ?? t.label} accessibilityState={{ selected: t.id === on }}>
+        <Press key={t.id} first={t.id === on} onPress={() => onPick(t.id)} hitSlop={{ top: 8 }} style={[styles.tab, of.length > 6 && styles.tabMany, t.done && styles.tabDone, t.id === on && styles.tabOn]} accessibilityRole="button" accessibilityLabel={t.says ?? t.label} accessibilityState={{ selected: t.id === on }}>
           <Text style={[styles.tabText, t.id === on && { color: paper.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
             {t.label}
           </Text>
@@ -417,10 +417,12 @@ const styles = StyleSheet.create({
   lost: { backgroundColor: '#ffe9c0' },
   gloss: { position: 'absolute', left: 0, right: 0, top: 0, height: '45%', backgroundColor: 'rgba(255,255,255,0.32)' },
   barText: { ...shade, position: 'absolute', left: 5, right: 5, top: 0, color: '#ffffff', textAlign: 'center', fontFamily: fonts.title, letterSpacing: 0.2, textShadowRadius: 2 },
+  barDark: { color: '#4a2200', textShadowColor: 'rgba(255,250,210,0.8)' },
   nameplate: { alignSelf: 'flex-start', borderRadius: 9, borderWidth: 2, borderColor: INK, padding: 1.5 },
   nameplateIn: { borderRadius: 5.5, borderWidth: 1, borderColor: INK, paddingHorizontal: 11, paddingVertical: 1 },
   nameplateText: { ...shade, fontFamily: fonts.title, fontSize: 14, lineHeight: 18, color: '#ffffff', textShadowRadius: 1 },
-  say: { alignSelf: 'stretch', borderRadius: radius.md, marginTop: 9 },
+  // (Clear of the special move's button, at the right.)
+  say: { alignSelf: 'stretch', borderRadius: radius.md, marginTop: 9, marginRight: 26 },
   sayIn: { backgroundColor: 'rgba(28,18,72,0.9)', borderWidth: 2, borderColor: colors.trim, borderRadius: radius.md, paddingHorizontal: 11, paddingVertical: 5 },
   sayText: { ...type.body, color: colors.text, fontSize: 13, lineHeight: 16.5 },
   sayWho: { position: 'absolute', left: 9, top: -11, transform: [{ scale: 0.88 }] },
@@ -437,13 +439,14 @@ const styles = StyleSheet.create({
   choice: { minHeight: 30, justifyContent: 'center', alignItems: 'center', backgroundColor: paper.card, borderColor: paper.line, borderWidth: 1.5, borderRadius: 9, paddingHorizontal: 10 },
   choiceOn: { backgroundColor: '#5b37c4', borderColor: INK, borderWidth: 2, paddingHorizontal: 9.5 },
   choiceText: { fontFamily: fonts.heavy, fontSize: 12.5, lineHeight: 17, color: paper.text },
-  tabs: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, paddingHorizontal: 10, marginBottom: -8, zIndex: 1 },
-  tab: { flexShrink: 1, height: 36, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 13, backgroundColor: '#5a47bc', borderWidth: 2, borderBottomWidth: 0, borderColor: INK, borderTopLeftRadius: 11, borderTopRightRadius: 11 },
+  tabs: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, paddingHorizontal: 10, marginBottom: -6, zIndex: 1 },
+  tab: { flexShrink: 1, height: 34, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 13, backgroundColor: '#5a47bc', borderWidth: 2, borderBottomWidth: 0, borderColor: INK, borderTopLeftRadius: 11, borderTopRightRadius: 11 },
+  tabMany: { flex: 1, paddingHorizontal: 2 },
   tabDone: { backgroundColor: '#1f8a3c' },
-  tabOn: { height: 40, backgroundColor: '#f1dfb4' },
+  tabOn: { height: 38, backgroundColor: '#f1dfb4' },
   tabText: { fontFamily: fonts.title, fontSize: 14, lineHeight: 18, color: colors.text },
   book: { borderRadius: radius.lg + 3, borderWidth: 2, borderColor: INK, padding: 3 },
-  cover: { flex: 1, borderRadius: radius.lg - 2, borderWidth: 1.5, borderColor: INK, padding: 9, gap: 8, overflow: 'hidden', backgroundColor: colors.surface },
+  cover: { flex: 1, borderRadius: radius.lg - 2, borderWidth: 1.5, borderColor: INK, padding: 9, paddingTop: 7, gap: 6, overflow: 'hidden', backgroundColor: colors.surface },
   corner: { position: 'absolute' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6 },
   headTitle: { ...type.title, ...shade, color: colors.trim },

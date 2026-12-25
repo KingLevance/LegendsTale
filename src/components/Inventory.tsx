@@ -118,7 +118,7 @@ function Tile({ icon, name, rim, dot, on, picked, owned, crown, onPress }: { cro
   return (
     <Pressable onPress={onPress} style={[styles.tile, { borderColor: rim }, picked && styles.tileOn]} accessibilityRole="button" accessibilityLabel={`${name}${on ? ', equipped' : owned ? '' : ', not yours yet'}`} accessibilityState={{ selected: picked }}>
       <View style={!owned && { opacity: 0.38 }}>
-        <WeaponIcon icon={icon} size={50} forged={crown} />
+        <WeaponIcon icon={icon} size={47} forged={crown} />
       </View>
       {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
       {on ? <Text style={styles.worn}>✓</Text> : !owned ? <View style={styles.lock}><Icon name="lock" size={18} /></View> : null}
@@ -213,7 +213,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
       {tab !== 'look' && tab !== 'elements' && <View style={styles.filters}><Filters key={tab} on={only} onPick={(f) => setPicks({ ...picks, [tab]: f })} magic mine={tab === 'spells' ? 'Equipped' : 'Yours'} rest={tab === 'spells' ? 'Put away' : 'Not yet'} /></View>}
       {gear ? (
         <View style={styles.gear}>
-          <ScrollView key={tab + only} style={{ flex: 1.12 }} contentContainerStyle={styles.tiles}>
+          <ScrollView key={tab + only} style={{ flex: 1.2 }} contentContainerStyle={styles.tiles}>
             {tab === 'weapon'
               ? order(Object.values(STAFFS), hero.staffs).filter((w) => passes(only, hero.staffs.includes(w.id), w.element)).map((w) => <Tile key={w.id} icon={weaponIcon(w)} name={w.name} rim={RIM[w.from ?? 'shop']} dot={ELEMENT_COLOR[w.element]} on={loadout.staff === w.id} picked={staff.id === w.id} owned={hero.staffs.includes(w.id)} crown={isForged(hero, w.id)} onPress={() => onTrial(w.id === loadout.staff ? null : { staff: w.id })} />)
               : order(Object.values(OUTFITS), hero.outfits).filter((o) => passes(only, hero.outfits.includes(o.id), o.element)).map((o) => <Tile key={o.id} icon={OUTFIT_ICON(o.id)} name={o.name} rim={RIM[o.from]} dot={o.element && ELEMENT_COLOR[o.element]} on={loadout.outfit === o.id} picked={outfit.id === o.id} owned={hero.outfits.includes(o.id)} onPress={() => onTrial(o.id === loadout.outfit ? null : { outfit: o.id })} />)}
@@ -281,7 +281,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onKeep, onClose }: 
             <Text style={page.soft}>Only for looks: the form you’re holding still does its job underneath, and hidden gear too.</Text>
             <Text style={styles.section}>Look like</Text>
             {!canLayer(hero) && <Text style={page.soft}>You can hold one form and look like another, but it takes learning. Finish Bim’s lesson, at the Changing Room.</Text>}
-            {canLayer(hero) && <View style={styles.tiles}>
+            {canLayer(hero) && <View style={styles.hats}>
               {[hero.loadout.outfit, ...hero.outfits.filter((id) => id !== hero.loadout.outfit)].map((id) => {
                 const own = id === hero.loadout.outfit;
                 return <Tile key={id} icon={OUTFIT_ICON(id)} name={own ? `${OUTFITS[id].name}, as it is` : OUTFITS[id].name} rim={own ? '#f0a81a' : RIM.shop} on={own} picked={seen.id === id} owned onPress={() => style({ outfit: own ? null : id })} />;
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
   hats: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   gear: { flex: 1, flexDirection: 'row' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 8, paddingRight: 4 },
-  tile: { width: 62, height: 62, borderRadius: 13, borderWidth: 2.5, backgroundColor: paper.card, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 57, height: 57, borderRadius: 13, borderWidth: 2.5, backgroundColor: paper.card, alignItems: 'center', justifyContent: 'center' },
   tileOn: { backgroundColor: '#ffd95e', borderColor: INK, borderWidth: 3 },
   dot: { position: 'absolute', left: 3, top: 3, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: INK },
   worn: { ...shade, position: 'absolute', right: 3, bottom: 0, color: '#7dff8a', fontSize: 16, fontWeight: '900' },
@@ -402,5 +402,5 @@ const styles = StyleSheet.create({
   dyeOwn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: paper.card, borderRadius: 16, paddingHorizontal: 10, height: 32, borderWidth: 1.5, borderColor: paper.line },
   dyeName: { fontFamily: fonts.heavy, fontSize: 12.5, lineHeight: 17, color: paper.text },
   dyeDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: INK },
-  dyeOn: { borderColor: '#ffb31c', borderWidth: 4 },
+  dyeOn: { borderColor: '#5b37c4', borderWidth: 4 },
 });
