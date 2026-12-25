@@ -119,6 +119,11 @@ export class Poser {
       this.hips.position.copy(this.hips.parent!.worldToLocal(a));
       this.hips.updateWorldMatrix(false, true);
     }
+    if (s.sink && s.walk > 0) {
+      at(this.hips, a).addScaledVector(U, -s.sink * s.walk * long);
+      this.hips.position.copy(this.hips.parent!.worldToLocal(a));
+      this.hips.updateWorldMatrix(false, true);
+    }
     if (s.hip) turn(this.hips, q.setFromAxisAngle(U, s.hip));
     // The trunk, half at the waist and half at the chest; the head.
     for (const bone of [this.spine, this.chest]) {
@@ -131,10 +136,12 @@ export class Poser {
       if (s.look) turn(this.head, q.setFromAxisAngle(U, s.look));
       if (s.nod) turn(this.head, q.setFromAxisAngle(L, s.nod));
     }
-    if (s.walk < 0.999) this.legs.forEach((l, i) => {
+    if (s.walk < 0.999 || s.sink || s.rh || s.lh) this.legs.forEach((l, i) => {
       const w = l.side < 0 ? s.rf : s.lf;
       const sole = this.soles[i];
       const lift = b.subVectors(sole.at, O).dot(U);
+      const high = l.side < 0 ? s.rh : s.lh;
+      if (high) sole.at.addScaledVector(U, high * s.walk * long);
       // On the floor, or hanging from the hip.
       g.copy(O).addScaledVector(L, w[0] * long).addScaledVector(F, w[2] * long).addScaledVector(U, lift + w[1] * long);
       if (s.hang > 0) g.lerp(this.from(at(l.top, a), w, long, e), s.hang);

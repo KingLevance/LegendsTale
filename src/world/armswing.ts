@@ -25,6 +25,9 @@ const AT_EASE: Swing = { back: [0.2, -0.93, 0.08], mid: [0.21, -0.92, 0.12], fro
 /** How much of it the right does (there's something in it, as a rule). */
 const RIGHT = 0.85;
 const FRAMES = 16;
+/** Where in each of these clips the left foot's furthest forward (radians, of a whole turn a stride). It's the same for
+ *  every figure, near enough: they have the clips in common. */
+export const STRIDE: Record<string, number> = {};
 const BONES = ['spine', 'chest', 'upperarml', 'lowerarml', 'upperarmr', 'lowerarmr'];
 
 /** The hand's place, `f` from the back of the swing (-1) to the front (1), dipping past the hip. */
@@ -61,6 +64,7 @@ export function swingArms(scene: THREE.Object3D, upper: Map<string, THREE.Animat
       cos += (l - r) * Math.cos(a);
     }
     const size = Math.hypot(sin, cos) || 1;
+    if (!still) STRIDE[name] ??= Math.atan2(sin, cos);
     const poser = new Poser(scene, scene);
     const values = BONES.map(() => [] as number[]);
     const times: number[] = [];

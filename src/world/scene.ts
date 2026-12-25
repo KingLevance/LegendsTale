@@ -35,6 +35,7 @@ import { Life } from './life';
 import { Scenery } from './scenery';
 import { Grass, GROUNDS, GroundMap, groundPaint, waterPaint } from './terrain';
 import { CloudDeck, DECK_REACH, Mist } from './mist';
+import { type DashFrame, Dashes } from './dashes';
 import { modelNow } from './models';
 import type { ModelName } from './models';
 import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, paletteOf, part, Rig, soldierRig, paint, wizardRig } from './art';
@@ -679,6 +680,7 @@ function beamMaterial(color: string) {
   });
 }
 
+const NOT_TAKEN = { hidden: false, lift: 0, tilt: 0, roll: 0 };
 const smooth01 = (k: number) => {
   const c = Math.min(1, Math.max(0, k));
   return c * c * (3 - 2 * c);
@@ -780,6 +782,12 @@ export class WorldScene {
   private aura: Aura | null = null;
   /** ...and about whoever's at the top of the King's Stair, till it's yours. */
   private dread: { aura: Aura; uid: number; x: number; y: number; z: number; t: number } | null = null;
+  /** How the form they're in dashes, if it isn't the usual way (see dashes.ts). */
+  private dashes = new Dashes();
+  private ownDashes = new Set<number>();
+  private arena: Arena;
+  private landAt = (x: number, z: number) => this.arena.heightAt(x, z);
+  private dashing: DashFrame = { dt: 0, clock: 0, x: 0, y: 0, z: 0, yaw: 0, dash: null, ground: this.landAt, root: this.scene };
   private forged = false;
   private leaving: TrailId | null = null;
   private bookGlow = new THREE.Color();
@@ -994,7 +1002,7 @@ export class WorldScene {
 
   /** `behind`: only the picture behind a menu, where nobody casts anything. */
   constructor(sim: Sim, look: Look, width: number, height: number, behind = false) {
-    const arena = sim.arena;
+    const arena = (this.arena = sim.arena);
     this.contract = sim.battle?.contract;
     const pal = paletteOf(arena);
     this.teamColors = [new THREE.Color(look.teams[0]), new THREE.Color(look.teams[1])];
@@ -1125,7 +1133,7 @@ export class WorldScene {
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
     }
 
-    this.scene.add(this.lattice.mesh, this.snowfall.mesh);
+    this.scene.add(this.lattice.mesh, this.snowfall.mesh, this.dashes.group);
     this.wardMat = wardMaterial('#ffe27a');
     this.ward = new THREE.Mesh(this.fx.sphere, this.wardMat);
     this.ward.scale.set(1.5, 1.6, 1.5);
@@ -1197,9 +1205,10 @@ export class WorldScene {
     // (Those from the King's Stair are bigger than most, and have more about them: see aura.ts.)
     const own = app?.outfit;
     const king = own === 'oldking';
-    this.heroDress = { size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : own === 'kingsfear' ? dreaded : undefined, gild: look.forged ? gild : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
+    this.heroDress = { form: own ?? 'wizard', size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : own === 'kingsfear' ? dreaded : undefined, gild: look.forged ? gild : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
     WEARER.hat = pointed(this.heroDress);
     this.hero = this.makeBody('mage', this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
+    this.dashes.dress(own ?? 'wizard', this.hero.ch);
     if (this.aura?.form === own) this.aura?.moved();
     else {
       if (this.aura?.mesh) this.scene.remove(this.aura.mesh);
@@ -1880,7 +1889,7 @@ export class WorldScene {
       return v;
     }
     this.built++;
-    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.look === 'you' ? ((u.dread ? { ...this.heroDress, outfit: 'mage', starlit: dreaded, size: undefined, headwear: undefined, hat: true, cape: true, dye: undefined, hatDye: undefined, capeDye: undefined } : this.heroDress) as RookLook) : u.look ? lookOf(u) : u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden, u.figure);
+    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.look === 'you' ? ((u.dread ? { ...this.heroDress, form: 'kingsfear', outfit: 'mage', starlit: dreaded, size: undefined, headwear: undefined, hat: true, cape: true, dye: undefined, hatDye: undefined, capeDye: undefined } : this.heroDress) as RookLook) : u.look ? lookOf(u) : u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden, u.figure);
     this.scene.add(v.body.root);
     this.units.set(u.uid, v);
     return v;
@@ -2109,7 +2118,16 @@ export class WorldScene {
         if (e.element !== 'arcane') this.sound('cast_lightning', e.x, e.z, 50);
       }
       else if (e.kind === 'heal' || e.kind === 'ward') this.sound('shimmer', e.x, e.z, 40);
-      else if (e.kind === 'blink') this.sound('blink', e.x, e.z, 40);
+      else if (e.kind === 'blink') {
+        // (The hero's own dash, done as their form does it: nothing of the usual puff.)
+        const own = this.dashes.own && !!sim.player.dash && !sim.player.wings?.open;
+        if (own) {
+          if (this.ownDashes.size > 8) this.ownDashes.clear();
+          this.ownDashes.add(e.id);
+        }
+        if (own) for (const [id, vol] of this.dashes.def.sound ?? [['blink', 1]]) this.sound(id as SfxId, e.x, e.z, 40, vol);
+        else this.sound('blink', e.x, e.z, 40);
+      }
       else if (e.kind === 'land') this.sound('slam', e.x, e.z, 80);
       else if (e.kind === 'deflect') this.sound('block', e.x, e.z, 40);
     }
@@ -2181,6 +2199,7 @@ export class WorldScene {
       case 'slash':
         break;
       case 'blink':
+        if (this.ownDashes.has(e.id)) break;
         L.flash(e.x, e.y, e.z, '#b48cff', 9, 5, 0.3);
         P.burst(e.x, e.y, e.z, 26, 5, { life: 0.5, size: 0.45, color: '#ffffff', fadeTo: '#a46bff', drag: 4 });
         P.emit({ x: e.x, y: e.y, z: e.z, life: 0.25, size: 3, grow: 0.3, color: '#e6d4ff', fadeTo: '#7b4fd0' });
@@ -2680,7 +2699,8 @@ export class WorldScene {
     this.effects.forEach((slot, i) => {
       const e = sim.effects[i];
       slot.mesh.visible = !!e;
-      if (e) this.drawEffect(slot, e);
+      if (e && !(e.kind === 'blink' && this.ownDashes.has(e.id))) this.drawEffect(slot, e);
+      else slot.mesh.visible = false;
     });
     for (let i = shown; i < this.shotProps.length; i++) this.shotProps[i].on = false;
     const cutGlows = this.stage.update(sim, cam, this.bolts, this.particles, dt, this.clock, this.shotProps);
@@ -2847,8 +2867,21 @@ export class WorldScene {
     const fade = tr?.kind === 'up' ? smooth01((tr.t - 0.35) / 1.0) : 0;
     // In a special move: raised as it says, and gone when moving too fast to see.
     const cut = sim.cut;
+    // (A dash their form has its own way of doing: where that has them, before they're put anywhere.)
+    const dashes = this.dashes;
+    const at = this.dashing;
+    at.dt = dt;
+    at.clock = this.clock;
+    at.x = p.x;
+    at.y = p.y;
+    at.z = p.z;
+    at.yaw = Number.isNaN(hs.yaw) ? p.yaw : hs.yaw;
+    at.dash = cut || tr || p.down > 0 || p.wings?.open ? null : p.dash;
+    at.root = h.root;
+    const held = dashes.update(at, this.particles, this.light);
+    const gone = cut || tr ? NOT_TAKEN : dashes.taken;
     const waiting = tr?.kind === 'drop' && tr.intro !== undefined && tr.intro < INTRO_TIME;
-    h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden && !sim.aloft;
+    h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden && !sim.aloft && !gone.hidden;
     // (On your bed there's nothing in your hands, and your hat and cape are off.)
     const lying = !!p.bed;
     for (const arm of h.ch?.arms ?? []) arm.visible = !cut?.bare && !lying;
@@ -2856,10 +2889,15 @@ export class WorldScene {
       hs.lying = lying;
       this.undress(lying);
     }
-    h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0), p.z);
+    h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0) + gone.lift, p.z);
     // (Turning takes a moment, not a frame, unless a script or a journey has you.)
     if (cut || tr || Number.isNaN(hs.yaw)) hs.yaw = p.yaw;
-    else hs.yaw += Math.atan2(Math.sin(p.yaw - hs.yaw), Math.cos(p.yaw - hs.yaw)) * (1 - Math.exp(-20 * dt));
+    else {
+      // (Some dashes have to be faced; it's round to it at once, and back after as ever.)
+      const faced = dashes.on && dashes.own && !dashes.back && !dashes.def.glides;
+      const to = faced ? dashes.yaw : p.yaw;
+      hs.yaw += Math.atan2(Math.sin(to - hs.yaw), Math.cos(to - hs.yaw)) * (1 - Math.exp(-(faced ? 60 : 20) * dt));
+    }
     h.root.rotation.y = hs.yaw + fade * fade * 5 + (cut ? 0 : (h.ch?.round ?? 0));
     const shrink = tr?.kind === 'out' ? 1 - 0.92 * tr.amount * tr.amount : 1;
     if (tr?.kind === 'land' && hs.travel === 'drop') {
@@ -2892,6 +2930,11 @@ export class WorldScene {
       const roll = p.wings?.roll;
       const u = roll ? roll.t / ROLL : 0;
       h.root.rotation.set(this.wing.tilt, hs.yaw, this.wing.roll + (roll ? roll.side * Math.PI * 2 * (1 - (1 - u) ** 2) : 0), 'YZX');
+      this.tmp.set(0, 0.95, 0).applyEuler(h.root.rotation);
+      h.root.position.add(off.set(-this.tmp.x, 0.95 - this.tmp.y, -this.tmp.z));
+    } else if (gone.tilt || gone.roll) {
+      // Tipped over by a dash, about the middle.
+      h.root.rotation.set(gone.tilt, hs.yaw, gone.roll, 'YXZ');
       this.tmp.set(0, 0.95, 0).applyEuler(h.root.rotation);
       h.root.position.add(off.set(-this.tmp.x, 0.95 - this.tmp.y, -this.tmp.z));
     } else if (h.root.rotation.order !== 'XYZ') h.root.rotation.set(0, hs.yaw + (h.ch?.round ?? 0), 0, 'XYZ');
@@ -2961,7 +3004,9 @@ export class WorldScene {
           const d = p.dash ?? { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
           const fwd = d.x * Math.sin(p.yaw) + d.z * Math.cos(p.yaw);
           const left = d.x * Math.cos(p.yaw) - d.z * Math.sin(p.yaw);
-          ch.whole(Math.abs(fwd) >= Math.abs(left) ? (fwd < 0 ? 'Dodge_Backward' : 'Dodge_Forward') : left > 0 ? 'Dodge_Left' : 'Dodge_Right', 0.38);
+          // (Held in a shape of the form's own, it's laid over standing still: see `dash` in characters.ts.)
+          if (held) ch.whole('Idle', 0.3);
+          else ch.whole(Math.abs(fwd) >= Math.abs(left) ? (fwd < 0 ? 'Dodge_Backward' : 'Dodge_Forward') : left > 0 ? 'Dodge_Left' : 'Dodge_Right', 0.38);
         }
         else if (p.flash > hs.flash + 0.05 && !ch.busy()) ch.gesture('Hit_A', 0.4);
         if (p.flash > hs.flash + 0.05) ch.jolt(-0.9, Math.random() - 0.5);
@@ -2979,10 +3024,11 @@ export class WorldScene {
         }
         ch.locomote(p.speed, !p.onGround, { dir });
         // A dash leaves light behind it.
-        if (p.dash && dt > 0) for (let i = 0; i < 5; i++) this.particles.emit({ x: p.x - p.dash.x * i * 0.35 + (Math.random() - 0.5) * 0.5, y: p.y + 0.3 + Math.random() * 1.6, z: p.z - p.dash.z * i * 0.35 + (Math.random() - 0.5) * 0.5, vx: p.dash.x * 5, vz: p.dash.z * 5, spread: 0.3, life: 0.32, size: 0.32, color: '#ffffff', fadeTo: '#a46bff', drag: 5 });
+        if (p.dash && dt > 0 && (!dashes.own || p.wings?.open)) for (let i = 0; i < 5; i++) this.particles.emit({ x: p.x - p.dash.x * i * 0.35 + (Math.random() - 0.5) * 0.5, y: p.y + 0.3 + Math.random() * 1.6, z: p.z - p.dash.z * i * 0.35 + (Math.random() - 0.5) * 0.5, vx: p.dash.x * 5, vz: p.dash.z * 5, spread: 0.3, life: 0.32, size: 0.32, color: '#ffffff', fadeTo: '#a46bff', drag: 5 });
       }
       ch.stance = cut?.stance ?? null;
       ch.gait = cut?.gait ?? null;
+      ch.dash = held;
       ch.wing = !cut && !p.travel && p.wings ? { open: p.wings.open && p.plunge === 0, beats: p.wings.beats, fast: p.wings.fast } : null;
       ch.ease = !cut && !p.travel && p.down === 0 && !lying;
       if (this.book) {
@@ -3092,7 +3138,8 @@ export class WorldScene {
       m.emissiveIntensity = shine > 0 ? shine : p.flash > 0 ? 0.3 : 0;
     }
     this.lattice.update(sim, this.camera.position, !!sim.cut);
-    const warded = (p.shield > 0 || p.safe > 0.3) && !sim.cut;
+    // (A form with a dash of its own is seen doing it: what keeps it safe for that long isn't drawn over it.)
+    const warded = (p.shield > 0 || (p.safe > 0.3 && !(dashes.own && (dashes.on || dashes.since < 0.1)))) && !sim.cut;
     this.ward.visible = warded;
     if (warded) {
       this.wardMat.uniforms.uTime.value = this.clock;
@@ -4064,6 +4111,7 @@ export class WorldScene {
         });
     this.particles.dispose();
     this.aura?.dispose();
+    this.dashes.dispose();
     this.endDread();
     this.post?.dispose();
     this.crowd.dispose();
