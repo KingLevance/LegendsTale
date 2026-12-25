@@ -55,6 +55,8 @@ interface Chunk {
   size: number;
   /** Come to rest: it stays where it is. */
   still: boolean;
+  /** How much of it's shown (0..1): what's lying right up against a cut's camera gets out of the way. */
+  shown: number;
 }
 
 /** A dark smudge, darkest in the middle, for scorch marks. */
@@ -164,7 +166,7 @@ export class Rubble {
   private rising = new Map<CoverState, number>();
 
   /** `wide`: in a special move's cutaway, cover right up to (and round) what the camera looks at steps aside too. */
-  update(dt: number, clock: number, near: { x: number; z: number }, shake: (amount: number) => void, eye?: { x: number; z: number }, wide = false) {
+  update(dt: number, clock: number, near: { x: number; z: number }, shake: (amount: number) => void, eye?: { x: number; y: number; z: number }, wide = false) {
     const ex = eye ? near.x - eye.x : 0;
     const ez = eye ? near.z - eye.z : 0;
     const el = Math.hypot(ex, ez) || 1;
@@ -212,7 +214,7 @@ export class Rubble {
         if (k >= 1) this.rising.delete(st);
       }
     }
-    this.stepChunks(dt);
+    this.stepChunks(dt, wide ? eye : undefined);
   }
 
   private breakApart(st: CoverState, clock: number, near: { x: number; z: number }, shake: (amount: number) => void) {
@@ -450,7 +452,7 @@ export class Rubble {
       i = this.nextChunk;
       this.nextChunk = (i + 1) % MAX_CHUNKS;
     }
-    this.chunks[i] = { x, y, z, vx, vy, vz, axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), angle: 0, spin: 4 + Math.random() * 8, size, still: false };
+    this.chunks[i] = { x, y, z, vx, vy, vz, axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), angle: 0, spin: 4 + Math.random() * 8, size, still: false, shown: 1 };
     this.chunkMesh.setColorAt(i, this.color.set(color));
     if (this.chunkMesh.instanceColor) this.chunkMesh.instanceColor.needsUpdate = true;
   }
@@ -471,12 +473,28 @@ export class Rubble {
     return along < -4.5 || along > w.r || Math.abs(e) > 2.4 + c.size * 0.5 ? 0 : e < 0 ? -1 : 1;
   }
 
-  private stepChunks(dt: number) {
+  private lay(c: Chunk, i: number) {
+    const s = Math.max(0.001, c.size * c.shown);
+    this.q.setFromAxisAngle(c.axis, c.angle);
+    this.m.compose(this.v.set(c.x, c.y, c.z), this.q, this.s.set(s, s * 0.8, s));
+    this.chunkMesh.setMatrixAt(i, this.m);
+  }
+
+  private stepChunks(dt: number, eye?: { x: number; y: number; z: number }) {
     const h = this.arena.heightAt;
     let moved = false;
     for (let i = 0; i < this.chunks.length; i++) {
       const c = this.chunks[i];
-      if (c.still) continue;
+      const d = eye ? Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z) - c.size : 9;
+      const shown = d >= 3.4 ? 1 : d <= 1.7 ? 0 : (d - 1.7) / 1.7;
+      if (c.still) {
+        if (shown === c.shown) continue;
+        c.shown = shown;
+        moved = true;
+        this.lay(c, i);
+        continue;
+      }
+      c.shown = shown;
       moved = true;
       c.vy -= 22 * dt;
       c.x += c.vx * dt;
@@ -498,9 +516,7 @@ export class Rubble {
         } else if (c.vy === 0 && Math.abs(c.vx) + Math.abs(c.vz) < 0.25) c.still = true;
       }
       c.angle += c.spin * dt;
-      this.q.setFromAxisAngle(c.axis, c.angle);
-      this.m.compose(this.v.set(c.x, c.y, c.z), this.q, this.s.set(c.size, c.size * 0.8, c.size));
-      this.chunkMesh.setMatrixAt(i, this.m);
+      this.lay(c, i);
     }
     this.chunkMesh.count = this.chunks.length;
     if (moved) this.chunkMesh.instanceMatrix.needsUpdate = true;
