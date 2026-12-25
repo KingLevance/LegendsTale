@@ -180,6 +180,8 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   `shadeway.ts`), which the script puts people by and the props (`stairprops.ts`, `shadeprops.ts`) put stones and shadow by,
   so a beat's moved in one place. The sim imports those two, so they mustn't import three. The `shade` is drawn as shapes
   in its shader (crisp at any size), on a sheet that follows the ground and hinges up off it.
+  Their shots go through `shot` in `clearshot.ts`, which tries each from the other side and from higher up as well and keeps
+  the one with least standing in the way: use it for any shot that has to work on every map.
 - Battlefields aren't flat (`makeBattlefield` in `arena.ts`). Each contract has its own lie of the land (`LAND_OF`
   by biome, `LANDS` by contract id: shelves and banks, swells, dunes, a valley, a climb, knolls, hollows that hold
   water), with level ground kept round each muster and banner. The heights are measured once into `arena.grid` (2-unit

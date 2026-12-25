@@ -1,6 +1,6 @@
 /* The Long Shadow's Afraid of the Dark. (See moves.ts for how a cut reads, shadeway.ts for the shadow's own timetable and
    what it does by it, shadeprops.ts for how it's drawn.) */
-import { act, actOn, apart, back, blaze, card, chip, crater, crush, dark, drain, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, on, pose, prop, punch, rnd, seg, shake, slow, sm, sound, sparks, st, stand } from './cutaway';
+import { act, actOn, apart, back, blaze, card, chip, crater, crush, dark, drain, each, easeIn, easeOut, fell, finish, flash, fling, frame, ground, key, lerp, light, lines, on, pose, prop, punch, rnd, seg, seize, shake, slow, sm, sound, sparks, st, stand } from './cutaway';
 import type { CutVictim } from './cutaway';
 import { see, shot } from './clearshot';
 import { defineMove, hitFx, setBlast, shock } from './moves';
@@ -21,8 +21,9 @@ const PUZZLED: Partial<Stance> = { ...STOOD, lean: 0.16, nod: 0.5, look: -0.1 };
 const BACKED: Partial<Stance> = { drop: 0.24, lean: -0.12, r: [-0.58, -0.4, 0.4], rt: [-0.12, 1, -0.05], l: [0.62, -0.4, 0.5], rf: [-0.44, 0, -0.42], lf: [0.4, 0, 0.3], nod: 0.35 };
 const AWED: Partial<Stance> = { ...BACKED, lean: -0.24, nod: -0.42, l: [0.55, -0.1, 0.55] };
 const DUCKED: Partial<Stance> = { drop: 0.6, lean: 0.55, r: [-0.6, -0.4, 0.4], rt: [-0.1, 1, 0], l: [0.24, 0.62, 0.5], rf: [-0.5, 0, 0.4], lf: [0.5, 0, -0.45], nod: 0.35 };
-const SHOULDERED: Partial<Stance> = { drop: 0.04, twist: -0.08, r: [-0.3, -0.34, 0.52], rt: [-0.62, 0.62, -0.5], l: [0.38, -0.88, 0.02], rf: [-0.4, 0, 0.14], lf: [0.34, 0, -0.1], nod: 0.02 };
-const ASIDE: Partial<Stance> = { ...SHOULDERED, nod: 0.42, look: 0.22, lean: 0.06 };
+// (The arms left to how a scythe's carried when nobody's fighting: across the shoulders. See `backCarry` in characters.ts.)
+const SHOULDERED: Partial<Stance> = { ...STOOD, rt: [0, 0, 0], rs: 1, ls: 1, nod: -0.04 };
+const ASIDE: Partial<Stance> = { ...SHOULDERED, nod: 0.24, look: -0.12 };
 const BODY: Beat[] = [
   [0, STOOD],
   [AD.cut1 + 0.05, STOOD],
@@ -197,6 +198,8 @@ function afraid() {
     if (t < AD.day) sparks(X(d * H, -e * broad), ground(X(d * H, -e * broad), Z(d * H, -e * broad)) + 0.4, Z(d * H, -e * broad), 3, 2, { life: 1.3, size: 0.26, color: DUSK, fadeTo: '#4a1a80', gravity: -2, drag: 1.2 });
   }
   if (on(AD.day)) sound('cast_light', px, pz, 150, 0.8);
+  // (Let go of, so that it goes up where it's kept.)
+  if (on(AD.shoulder - 0.25)) act('Idle', 0.05);
   if (on(AD.shoulder)) sound('swing', px, pz, 100, 0.8);
   if (on(AD.shoulder + 0.42)) sound('block', px, pz, 100, 0.35);
   // (The shadow, catching up.)
@@ -213,8 +216,7 @@ function afraid() {
       const run = 1.6 * sm(seg(from, from + 1));
       const trip = (at: number) => (t > at && t < at + 0.7 ? 0.75 * Math.sin(Math.PI * seg(at, at + 0.4)) : 0);
       const y = v.hy + trip(AD.cut1) + trip(AD.cut2);
-      hold(v, v.hx + Math.sin(away) * run, y, v.hz + Math.cos(away) * run);
-      if (v.big) return;
+      seize(v, v.hx + Math.sin(away) * run, y, v.hz + Math.cos(away) * run);
       v.u.yaw = home;
       v.roll = 0.9 * (trip(AD.cut1) - trip(AD.cut2)) * (i % 2 ? 1 : 0.7);
       if (on(AD.cut1)) actOn(v, 'Hit_B', 0.5, true);
@@ -235,6 +237,8 @@ function afraid() {
       fling(v, X(D - 2, side * -0.5), Z(D - 2, side * -0.5), 8 + 3 * rnd(i, 25), 10 + 4 * rnd(i, 26), 0.1);
       if (i < 4) sound(i % 2 ? 'hit_heavy' : 'hit_2', v.hx, v.hz, 140, 0.8);
     }
+    // (One of the great goes up, and comes down on a knee where they were; and stays there till it's over.)
+    fell(v, AD.burst, 3);
   });
 
   // --- The lens.
@@ -279,8 +283,8 @@ function afraid() {
     key(3, '#ffc890', 20);
   } else {
     // Them, and it, on the ground in front of them.
-    shot(9, sm(seg(AD.day - 0.1, AD.caught)), (k, s) => at(4.9 - 0.4 * k, s * (3 - 0.5 * k), g0 + 2.9, X(0.75), g0 + 0.95, Z(0.75), 2, 0));
-    key(3.4, '#fff0d8', 9);
+    shot(9, sm(seg(AD.day - 0.1, AD.caught)), (k, s) => at(4.9 - 0.4 * k, s * (3 - 0.5 * k), g0 + 2.5, X(0.75), g0 + 0.95, Z(0.75), 2, 0));
+    key(1.2, '#fff0d8', 7);
   }
 }
 defineMove('afraidofthedark', 'Afraid of the Dark', afraid, AD.end, 20, 8, 33);

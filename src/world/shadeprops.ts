@@ -218,7 +218,7 @@ void main() {
   float toward = 0.5 + 0.5 * dot(normalize(d.xz + 0.0001), normalize(uSun.xz));
   float t2 = toward * toward;
   // Afternoon, and then the end of it: brass at the edge of the world, blood over that, and night on its way from the far side.
-  vec3 noon = mix(mix(vec3(0.86, 0.8, 0.66), vec3(1.0, 0.88, 0.62), t2), vec3(0.36, 0.55, 0.8), smoothstep(0.0, 0.5, high));
+  vec3 noon = mix(mix(vec3(0.5, 0.63, 0.76), vec3(0.66, 0.7, 0.68), t2), vec3(0.27, 0.46, 0.74), smoothstep(0.0, 0.5, high));
   vec3 low = mix(vec3(0.4, 0.2, 0.3), vec3(1.0, 0.44, 0.13), t2);
   vec3 mid = mix(vec3(0.2, 0.11, 0.25), vec3(0.78, 0.17, 0.13), t2);
   vec3 late = mix(mix(low, mid, smoothstep(0.02, 0.26, high)), vec3(0.075, 0.045, 0.14), smoothstep(0.16, 0.7, high));
@@ -227,13 +227,13 @@ void main() {
   float round1 = atan(d.x, d.z);
   float bar = noise(vec2(round1 * 1.6 + 30.0 + uT * 0.004, d.y * 17.0 + 4.0), 4096.0) * 0.6 + noise(vec2(round1 * 5.0 + 60.0, d.y * 44.0 + 9.0), 4096.0) * 0.4;
   float there = smoothstep(0.52, 0.74, bar) * smoothstep(0.03, 0.1, d.y) * (1.0 - smoothstep(0.34, 0.6, d.y));
-  c = mix(c, mix(vec3(1.0, 0.96, 0.88), mix(vec3(0.24, 0.1, 0.2), vec3(0.98, 0.3, 0.1), t2 * (1.4 - bar)), uLate), there * 0.75);
+  c = mix(c, mix(vec3(0.8, 0.82, 0.82), mix(vec3(0.24, 0.1, 0.2), vec3(0.98, 0.3, 0.1), t2 * (1.4 - bar)), uLate), there * 0.75);
   // The sun: the lower, the greater and the redder.
   float s = acos(clamp(dot(d, uSun), -1.0, 1.0));
   float wide = mix(0.06, 0.2, uLate);
   float disc = 1.0 - smoothstep(wide * 0.985, wide * 1.015, s);
   vec3 fire = mix(vec3(1.0, 0.98, 0.86), mix(vec3(1.0, 0.2, 0.06), vec3(1.0, 0.62, 0.2), clamp((d.y - uSun.y) / wide * 0.5 + 0.55, 0.0, 1.0)), uLate);
-  c += mix(vec3(0.4, 0.34, 0.2), vec3(0.75, 0.22, 0.05), uLate) * (0.75 * exp(-max(0.0, s - wide) * 7.0) + 0.25 * exp(-s * 1.8));
+  c += mix(vec3(0.2, 0.17, 0.1), vec3(0.75, 0.22, 0.05), uLate) * (0.75 * exp(-max(0.0, s - wide) * 7.0) + 0.25 * exp(-s * 1.8));
   c = mix(c, fire, disc * (1.0 - 0.55 * there * uLate));
   gl_FragColor = vec4(min(c, vec3(1.15)) * uA, uA);
 }`,

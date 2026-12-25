@@ -1157,7 +1157,8 @@ export class WorldScene {
     const app = look.appearance;
     if (this.morph < 0) this.shape = app?.outfit ?? 'wizard';
     this.tipColor.set(look.orb);
-    this.auraColor.set(look.orb).lerp(VIOLET, look.weapon === 'longshadow' ? 0 : 0.5); // (that one burns like a sunset)
+    this.auraColor.set(look.orb).lerp(VIOLET, 0.5);
+    if (look.weapon === 'longshadow') this.auraColor.set(STAFFS.longshadow.color!); // (that one burns like a sunset)
     const gear = STAFFS[look.weapon ?? 'wand'];
     const shown = app?.weapon !== false;
     this.weapon = gear.kind;

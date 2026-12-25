@@ -23,6 +23,10 @@ const KNOCKED: Partial<Stance> = { ...STOOD, drop: 0.16, lean: 0.12, r: [-0.56, 
 const WATCHING: Partial<Stance> = { ...STOOD, lean: -0.16, nod: -0.5 };
 const BACK: Partial<Stance> = { drop: 0.42, hip: -0.25, lean: 0.2, twist: -1.0, r: [-0.72, -0.3, 0.02], l: [-0.1, -0.35, 0.62], rt: [-0.62, 0.12, -0.78], rf: [-0.6, 0, -0.3], lf: [0.46, 0, 0.5], look: 0.7, nod: -0.12 };
 const THROUGH: Partial<Stance> = { drop: 0.5, hip: 0.3, lean: 0.36, twist: 1.0, r: [0.5, -0.24, 0.62], l: [0.72, -0.36, 0.16], rt: [0.94, 0.05, 0.34], rf: [-0.5, 0, 0.5], lf: [0.55, 0, -0.5], look: -0.7, nod: -0.1 };
+// (Level all the way round, out to their right and past the front of them: straight from the one to the other, it'd go up over
+// their head and down again.)
+const ROUND: Partial<Stance> = { ...BACK, twist: -0.45, r: [-0.7, -0.28, 0.4], l: [0.05, -0.36, 0.66], rt: [-0.86, 0.04, 0.5], look: 0.3 };
+const ACROSS: Partial<Stance> = { ...THROUGH, twist: 0.3, r: [-0.15, -0.26, 0.82], l: [0.42, -0.38, 0.5], rt: [0.12, 0.02, 0.99], look: -0.2 };
 const RESTED: Partial<Stance> = { ...STOOD, drop: 0.08, lean: 0.12, l: [0.2, -0.5, 0.5], rf: [-0.34, 0, 0], lf: [0.26, 0.6, 0.86], nod: 0.16 };
 const STEPPING: Partial<Stance> = { ...RESTED, lean: -0.04, lf: [0.28, 0.95, 0.6], nod: 0.24 };
 const BODY: Beat[] = [
@@ -35,6 +39,8 @@ const BODY: Beat[] = [
   [LW.wind, WATCHING],
   [LW.wind + 0.35, BACK],
   [LW.swing, BACK],
+  [LW.swing + 0.06, ROUND],
+  [LW.swing + 0.12, ACROSS],
   [LW.cut + 0.03, THROUGH],
   [LW.lean + 0.5, THROUGH],
   [LW.down, WATCHING],
@@ -391,8 +397,12 @@ function longwaydown() {
   } else if (t < LW.wind + 0.08) {
     // And over the edge of it.
     const k = sm(seg(LW.look + 0.32, LW.wind));
-    const e = 1.9 * far;
-    camAt(X(D - 1.9 - 0.7 * k, e), gB + TOP + 2.7 + 0.3 * k, Z(D - 1.9 - 0.7 * k, e), X(1.4, 0), g0, Z(1.4, 0), 4, 0.06 * far);
+    // (Past the shoulder of whoever's there: further round a big one.)
+    let bulk = 0;
+    for (const v of c.victims) bulk = Math.max(bulk, v.u.def.scale - 1);
+    const e = (1.9 + 1.5 * bulk) * far;
+    const h1 = gB + TOP + 2.7 + 0.3 * k + 0.9 * bulk;
+    camAt(X(D - 1.9 - 0.7 * k, e), h1, Z(D - 1.9 - 0.7 * k, e), X(1.4, 0), g0, Z(1.4, 0), 4, 0.06 * far);
     key(5, '#fff2dc', 9);
   } else if (t < LW.cut + 0.02) {
     // Them, a very long way down.
@@ -415,7 +425,7 @@ function longwaydown() {
   } else {
     // The stone, and whose feet it comes to, with the rest going out behind them.
     shot(7, sm(seg(LW.roll, LW.foot)), (k, s) => see(X(-2.2 + 0.5 * k, far * s * (5 - 0.8 * k)), g0 + 1.5, Z(-2.2 + 0.5 * k, far * s * (5 - 0.8 * k)), X(1.6 - 0.5 * k, 0), g0 + 1.05, Z(1.6 - 0.5 * k, 0), 0, 0));
-    key(3, '#fff2dc', 9);
+    key(1.6, '#fff2dc', 8);
   }
 }
 /** Kicking, all the way up. */
