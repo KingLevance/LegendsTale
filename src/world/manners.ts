@@ -1,0 +1,554 @@
+/* How each form moves: what it does when it dashes, how it runs, how it stands about, and how it carries what's in its
+   hands. One row a form, and nothing here but numbers: characters.ts lays the running and the standing over the clips
+   (see `bear`), and dashes.ts draws the dash. All of it is looks. How far a dash goes, how long it takes and how long
+   nothing can hit you is the same for everybody (sim.ts).
+
+   A new form needs a row in MANNERS (the test says so if it's forgotten), and a dash: one there is already, or a way of its
+   own (a row in DASHES here and a script of the same name in dashes.ts).
+
+   Every way is the figure's own: x to its left, y up, z the way it faces (see stance.ts). */
+import { ELEMENT_COLOR, ELEMENT_CORE } from '../engine/content';
+import type { OutfitId, WeaponKind } from '../engine/types';
+import type { SfxId } from '../audio/sound';
+import type { Hold } from './hold';
+import { blank, type Stance, type Three } from './stance';
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dashes.
+
+export type DashId =
+  | 'poof' | 'lunge' | 'tumble' | 'broom' | 'charge' | 'afterimage' | 'halos' | 'wings' | 'coins' | 'shade' | 'windup'
+  | 'bearcrawl' | 'leaves' | 'bats' | 'burrow' | 'swoop' | 'stampede' | 'bones' | 'husk' | 'throne' | 'leap' | 'rift'
+  | 'shatter' | 'jaws' | 'carpet' | 'comet' | 'nearer';
+
+export interface DashDef {
+  /** Its colours: what glows, and the hot middle of it. */
+  color: string;
+  core: string;
+  /** How the body's held through it (none: the usual hop). */
+  pose?: Partial<Stance>;
+  /** Not to be seen on the way: gone from where it was, and there at the other end. */
+  gone?: boolean;
+  /** Tipped over forward, at the most of it (radians: a whole turn is a somersault); how high off the ground, likewise, and
+      whether that's a bound (up and down again) or it's kept up there the whole way. */
+  tilt?: number;
+  hop?: number;
+  bound?: boolean;
+  /** Goes any way at all without turning to face it: it isn't using its legs. */
+  glides?: boolean;
+  /** Comes up out of the ground at the other end, from this far down. */
+  rises?: number;
+  /** How many of the figure's shapes it leaves about (three at the most: each is the whole of it drawn again). */
+  ghosts?: number;
+  /** What it sounds like, and how loud (the usual one, if it isn't said). */
+  sound?: [SfxId, number][];
+}
+
+const of = (el: keyof typeof ELEMENT_COLOR) => ({ color: ELEMENT_COLOR[el] as string, core: ELEMENT_CORE[el] as string });
+/** Head down and the near shoulder first, what's in the hand kept out of the way behind. */
+const RAM: Partial<Stance> = { drop: 0.16, lean: 0.62, twist: 0.5, hip: 0.2, nod: -0.3, look: -0.5, r: [-0.05, -0.55, 0.5], l: [0.45, -0.6, -0.4], rt: [-0.7, 0.3, -0.6], rf: [-0.16, 0.05, 0.5], lf: [0.2, 0.12, -0.75] };
+
+export const DASHES: Record<DashId, DashDef> = {
+  // The one everybody starts with: gone in a puff of violet, and out of it at the other end. (scene.ts does it.)
+  poof: { color: '#a46bff', core: '#ffffff' },
+  // The point out in front, the other arm thrown back, along one straight line of light.
+  lunge: { ...of('storm'), pose: { drop: 0.34, lean: 0.3, twist: 0.55, hip: 0.45, nod: -0.22, look: -0.75, r: [-0.02, 0.02, 0.99], l: [0.55, 0.28, -0.72], rt: [0, 0.02, 1], edge: 1, rf: [-0.1, 0, 0.78], lf: [0.12, 0, -0.85] }, sound: [['swing', 0.7]] },
+  // Over once, tucked up small, in a scatter of dust.
+  tumble: { color: '#cdb489', core: '#efe2c4', pose: { drop: 0.5, lean: 0.9, nod: 0.7, r: [-0.2, -0.35, 0.62], l: [0.2, -0.35, 0.62], rt: [-0.95, 0.1, 0.1], rf: [-0.14, -0.42, 0.42], lf: [0.14, -0.42, 0.42], hang: 1 }, tilt: Math.PI * 2, hop: 0.22, bound: true, sound: [['cast_whoosh', 0.45]] },
+  // On the broom, and off it again.
+  broom: { ...of('fire'), pose: { drop: 0.12, lean: 0.5, nod: -0.4, r: [-0.05, -0.5, 0.7], l: [0.1, -0.5, 0.62], rt: [-0.8, 0.2, -0.5], rf: [-0.2, -0.62, -0.42], lf: [0.2, -0.62, -0.42], hang: 1 }, tilt: 0.18, hop: 0.42, sound: [['cast_whoosh', 0.7]] },
+  // A shoulder, and a bow wave.
+  charge: { ...of('arcane'), pose: RAM, sound: [['swing_heavy', 0.6]] },
+  // Three of you still on the way.
+  afterimage: { ...of('wind'), pose: { drop: 0.3, lean: 0.95, nod: -0.75, r: [-0.4, 0.05, -0.9], l: [0.4, 0.05, -0.9], rt: [-0.2, 0.25, -0.95], rf: [-0.12, 0.05, 0.62], lf: [0.14, 0.3, -0.95] }, ghosts: 3, sound: [['blink', 0.35], ['swing', 0.5]] },
+  // Fist first, and through three gold rings one after another.
+  halos: { ...of('light'), color: '#ffd76a', pose: { drop: 0.1, lean: 0.35, twist: 0.5, nod: -0.2, look: -0.4, r: [0.02, 0.1, 0.98], l: [0.3, -0.5, 0.1], rt: [0.1, 0.5, 0.8], rf: [-0.12, 0, 0.55], lf: [0.14, 0.2, -0.75] }, sound: [['cast_light', 0.55]] },
+  // A pair of wings, for as long as it takes.
+  wings: { ...of('light'), color: '#ffe38a', pose: { drop: 0.06, lean: 0.42, nod: -0.35, r: [-0.4, -0.6, -0.35], l: [0.02, -0.1, 0.7], rt: [-0.5, 0.2, -0.85], rf: [-0.12, 0.1, 0.35], lf: [0.14, 0.3, -0.7] }, hop: 0.18, sound: [['cast_light', 0.6]] },
+  // Nothing left of you but the money.
+  coins: { color: '#ffcf3f', core: '#fff3b8', gone: true, sound: [['coin', 0.8]] },
+  // Down into your own shadow, and along the ground.
+  shade: { ...of('shadow'), color: '#7a3cc0', gone: true, rises: 1.1, sound: [['cast_dark', 0.5]] },
+  // At attention the whole way, on whatever's left in the spring.
+  windup: { glides: true, ...of('storm'), pose: { drop: 0, lean: -0.1, nod: -0.06, r: [-0.18, -0.98, 0.02], l: [0.18, 0.55, 0.42], rt: [-0.1, 0.98, 0.1], rf: [-0.1, 0, 0.12], lf: [0.1, 0, -0.12] }, sound: [['block', 0.35], ['cast_whoosh', 0.4]] },
+  // Down on all fours.
+  bearcrawl: { ...of('frost'), pose: { drop: 0.42, lean: 1.0, nod: -0.85, r: [-0.24, -0.45, 0.86], l: [0.24, -0.62, 0.72], rt: [-0.75, 0.35, 0.3], rf: [-0.3, 0.12, -0.5], lf: [0.3, 0, -0.15] }, hop: 0.2, bound: true, sound: [['swing_heavy', 0.6]] },
+  // A gust, and a great many leaves.
+  leaves: { ...of('earth'), color: '#6fbf3a', core: '#e9ffb0', gone: true, sound: [['cast_wind', 0.6]] },
+  bats: { ...of('shadow'), color: '#8a1030', core: '#ff9ab0', gone: true, sound: [['swarm', 0.5]] },
+  // Under, and up again, and the thorns come up after.
+  burrow: { ...of('earth'), gone: true, rises: 1.5, sound: [['rumble', 0.6]] },
+  // Arms for wings, chest to the ground.
+  swoop: { ...of('wind'), color: '#5fb8ff', core: '#eaf8ff', pose: { drop: 0, lean: 0.35, nod: -0.7, r: [-0.94, 0.12, -0.2], l: [0.94, 0.12, -0.2], rt: [-0.4, 0, -0.9], rf: [-0.14, -0.9, -0.35], lf: [0.14, -0.86, -0.4], hang: 1 }, tilt: 0.85, hop: 0.5, sound: [['cast_wind', 0.6]] },
+  // The ground doesn't get out of the way in time.
+  stampede: { ...of('storm'), pose: { ...RAM, lean: 0.72, drop: 0.22 }, sound: [['slam', 0.45]] },
+  // To bits, and together again.
+  bones: { ...of('arcane'), gone: true, sound: [['block', 0.4], ['blink', 0.3]] },
+  // The armor stays behind a moment, with nobody in it.
+  husk: { ...of('frost'), pose: { drop: 0.1, lean: 0.5, nod: -0.4, twist: -0.25, r: [-0.45, -0.62, -0.5], l: [0.15, -0.1, 0.9], rt: [-0.4, -0.35, -0.85], edge: 1, rf: [-0.14, 0, 0.6], lf: [0.16, 0.15, -0.8] }, ghosts: 1, sound: [['cast_ice', 0.45]] },
+  // Why walk?
+  throne: { glides: true, ...of('shadow'), color: '#9a5cff', pose: { drop: 0.42, lean: -0.12, nod: 0.05, r: [-0.36, -0.52, 0.52], l: [0.36, -0.52, 0.52], rt: [0, 0.98, 0.15], rf: [-0.2, -0.5, 0.62], lf: [0.2, -0.5, 0.62], hang: 1 }, hop: 0.12, sound: [['cast_dark', 0.55]] },
+  // Up, and down on it hard.
+  leap: { ...of('fire'), pose: { drop: 0.1, lean: 0.25, nod: -0.1, r: [-0.35, 0.8, 0.3], l: [0.4, 0.75, 0.35], rt: [-0.4, 0.6, -0.6], rf: [-0.28, -0.6, 0.35], lf: [0.28, -0.75, -0.35], hang: 1 }, hop: 0.95, bound: true, sound: [['swing_heavy', 0.7]] },
+  // In at one tear and out at another.
+  rift: { ...of('shadow'), color: '#ff2a3c', core: '#ffb0a0', gone: true, sound: [['cast_dark', 0.6]] },
+  // A statue, for a moment; then a great deal of ice, going the same way.
+  shatter: { ...of('frost'), gone: true, ghosts: 1, sound: [['cast_ice', 0.7]] },
+  // It opens, and you're in there; and then it opens somewhere else.
+  jaws: { ...of('shadow'), color: '#8a2be2', gone: true, sound: [['hit_heavy', 0.5], ['cast_dark', 0.4]] },
+  // Nobody hurries a king: the floor does the going.
+  carpet: { glides: true, color: '#ffc34a', core: '#fff6d8', pose: { drop: 0, lean: -0.12, nod: 0.02, r: [-0.46, -0.55, 0.42], l: [0.14, -0.62, -0.42], rt: [-0.1, 0.99, 0.02], rf: [-0.11, 0, 0.04], lf: [0.11, 0, -0.04] }, sound: [['shimmer', 0.5]] },
+  // A falling star, going along instead.
+  comet: { ...of('arcane'), color: '#7f8cff', core: '#ffffff', gone: true, ghosts: 1, sound: [['blink', 0.4], ['shimmer', 0.35]] },
+  // He'd blink, and it'd be closer.
+  nearer: { glides: true, color: '#ff5a10', core: '#ffd257', pose: { drop: 0, lean: 0, nod: 0.24, r: [-0.4, -0.88, 0.06], l: [0.4, -0.88, 0.06], rt: [-0.3, -0.4, 0.85], rf: [-0.14, 0, 0.05], lf: [0.14, 0, -0.05] }, ghosts: 3, sound: [['cast_dark', 0.5]] },
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+// Running and standing.
+
+/** An arm's swing: from its shoulder (arm's lengths, x out to its own side), at the back of it, by the hip, and in front. */
+export interface ArmSwing {
+  back: Three;
+  mid: Three;
+  front: Three;
+}
+/** Laid over the run (and the walk): all of it added to what the clip does, so nothing's the same for being this. */
+export interface Going {
+  /** Bent forward, the head up or down again, tipped to the right; the hips lower. */
+  lean?: number;
+  nod?: number;
+  tip?: number;
+  sink?: number;
+  /** With each footfall: down into it; over onto that foot; the shoulders round with it; feet picked up higher. */
+  bob?: number;
+  sway?: number;
+  twist?: number;
+  step?: number;
+  /** ...the left higher than the right by this much (a limp). */
+  limp?: number;
+  /** What the hands do, when there's nothing in them. (The left, as a rule; the right too, if that's empty.) */
+  arm?: ArmSwing;
+  /** Going side-on: the trunk turned so far to the left, and the face kept to the front. */
+  side?: number;
+  /** Not on its feet at all: they hang behind, so far back, and it comes along an inch or two up. */
+  drift?: number;
+}
+export interface Standing {
+  /** Legs, trunk, head; `l`: the left hand, if it's empty. (`r` is left to how the thing in it is held: hold.ts.) */
+  pose: Partial<Stance>;
+  /** Breathing, or whatever it does instead: how much, and how often (a second). */
+  breath?: number;
+  rate?: number;
+  /** Side to side. */
+  sway?: number;
+  /** How it looks about: like clockwork, like a bird, or for something. */
+  look?: 'clockwork' | 'bird' | 'search';
+  drift?: number;
+}
+
+export interface Manner {
+  dash: DashId;
+  run?: Going;
+  idle?: Standing;
+  /** How it carries things (see CARRIES). */
+  carry?: CarryId;
+}
+
+const HEAVY_ARMS: ArmSwing = { back: [0.42, -0.72, -0.34], mid: [0.44, -0.86, 0.06], front: [0.34, -0.72, 0.46] };
+const WIDE = { rf: [-0.4, 0, 0.02] as Three, lf: [0.4, 0, 0.06] as Three, walk: 0 };
+const BEHIND: Three = [0.12, -0.6, -0.4];
+
+export const MANNERS: Record<OutfitId, Manner> = {
+  // You. (Nothing over the usual: it's what the rest are different from.)
+  wizard: { dash: 'poof' },
+  duelist: {
+    dash: 'lunge',
+    carry: 'enGarde',
+    run: { lean: -0.02, sink: 0.05, side: 0.42, arm: { back: [0.3, -0.62, -0.42], mid: [0.3, -0.72, -0.2], front: [0.3, -0.7, 0.05] } },
+    idle: { pose: { hip: 0.5, twist: 0.3, look: -0.72, drop: 0.07, l: BEHIND, rf: [-0.06, 0, 0.34], lf: [0.16, 0, -0.3], walk: 0 }, breath: 0.02, rate: 0.45 },
+  },
+  wayfarer: {
+    dash: 'tumble',
+    run: { bob: 0.05, sway: 0.05, lean: 0.05, step: 0.05, arm: { back: [0.36, -0.66, -0.5], mid: [0.4, -0.85, 0], front: [0.2, -0.5, 0.62] } },
+    idle: { pose: { hip: -0.18, tip: 0.05, drop: 0.03, l: [-0.2, -0.2, 0.42], lf: [0.32, 0, 0.16], rf: [-0.2, 0, -0.04], walk: 0 }, breath: 0.015 },
+  },
+  witch: {
+    dash: 'broom',
+    run: { step: 0.2, bob: 0.06, twist: 0.14, sway: 0.06, lean: -0.16, nod: 0.06, arm: { back: [0.5, -0.62, -0.26], mid: [0.56, -0.7, 0.02], front: [0.42, -0.58, 0.44] } },
+    idle: { pose: { hip: 0.2, twist: -0.12, tip: -0.07, drop: 0.03, l: [0.42, -0.5, 0.1], rf: [-0.24, 0, 0.12], lf: [0.26, 0, -0.03], walk: 0 }, sway: 0.025, rate: 0.35 },
+  },
+  knight: {
+    dash: 'charge',
+    run: { lean: 0.12, nod: -0.1, bob: 0.07, sway: 0.09, twist: 0.1, sink: 0.04, arm: HEAVY_ARMS },
+    idle: { pose: { lean: -0.05, nod: 0.03, drop: 0.03, l: [0.4, -0.5, 0.12], ...WIDE, rf: [-0.34, 0, 0.1], lf: [0.34, 0, -0.04] }, breath: 0.02 },
+  },
+  // (Its own run it had already: bent low, arms streaming. See `shinobi` in characters.ts.)
+  ninja: {
+    dash: 'afterimage',
+    carry: 'low',
+    idle: { pose: { drop: 0.16, sink: 0.16, lean: 0.24, nod: -0.24, hip: -0.3, twist: -0.1, look: 0.36, l: [0.24, -0.42, 0.62], lf: [0.3, 0, 0.36], rf: [-0.3, 0, -0.32], walk: 0 }, breath: 0.015, rate: 0.5 },
+  },
+  cleric: {
+    dash: 'halos',
+    // (Her skirts held out of the way, and no nonsense.)
+    run: { lean: 0.1, nod: 0.04, sink: 0.05, twist: 0.05, arm: { back: [0.34, -0.8, -0.02], mid: [0.33, -0.84, 0.08], front: [0.31, -0.82, 0.18] } },
+    idle: { pose: { nod: 0.1, l: [-0.16, -0.44, 0.44], rf: [-0.16, 0, 0], lf: [0.16, 0, 0.04], walk: 0 }, breath: 0.012, rate: 0.25 },
+  },
+  paladin: {
+    dash: 'wings',
+    carry: 'sceptre',
+    run: { lean: -0.2, nod: 0.08, bob: 0.06, sway: 0.09, sink: 0.03, twist: 0.1, arm: HEAVY_ARMS },
+    idle: { pose: { lean: -0.08, nod: 0.05, ...WIDE, l: [0.42, -0.52, 0.08] }, breath: 0.015, rate: 0.25 },
+  },
+  regalia: {
+    dash: 'coins',
+    carry: 'sceptre',
+    run: { lean: -0.3, nod: 0.1, twist: -0.1, step: 0.08, arm: { back: [0.3, -0.72, -0.22], mid: [0.34, -0.8, 0.02], front: [0.36, -0.7, 0.3] } },
+    idle: { pose: { lean: -0.08, nod: -0.02, tip: -0.03, hip: 0.18, l: BEHIND, rf: [-0.18, 0, 0.18], lf: [0.2, 0, -0.06], walk: 0 }, breath: 0.012, rate: 0.25 },
+  },
+  ranger: {
+    dash: 'shade',
+    carry: 'low',
+    run: { lean: 0.26, nod: -0.24, sink: 0.13, twist: 0.05, arm: { back: [0.3, -0.62, -0.5], mid: [0.26, -0.8, -0.05], front: [0.16, -0.62, 0.42] } },
+    idle: { pose: { drop: 0.1, lean: 0.17, nod: -0.08, hip: 0.22, look: -0.2, l: [-0.14, -0.42, 0.42], rf: [-0.2, 0, 0.24], lf: [0.26, 0, -0.18], walk: 0 }, breath: 0.012, rate: 0.3, look: 'search' },
+  },
+  toysoldier: {
+    dash: 'windup',
+    carry: 'shouldered',
+    run: { lean: -0.3, nod: 0.14, step: 0.26, arm: { back: [0.16, -0.9, -0.4], mid: [0.16, -0.99, 0.02], front: [0.1, -0.34, 0.9] } },
+    idle: { pose: { lean: -0.07, l: [0.2, -0.99, 0], rf: [-0.12, 0, 0], lf: [0.12, 0, 0], walk: 0 }, breath: 0, look: 'clockwork' },
+  },
+  wildheart: {
+    dash: 'bearcrawl',
+    carry: 'shoulder',
+    run: { lean: 0.2, nod: -0.18, sink: 0.07, bob: 0.06, sway: 0.09, twist: 0.14, arm: { back: [0.5, -0.6, -0.36], mid: [0.54, -0.8, 0.1], front: [0.3, -0.45, 0.7] } },
+    idle: { pose: { drop: 0.08, lean: 0.16, nod: -0.14, l: [0.46, -0.8, 0.2], ...WIDE }, breath: 0.045, rate: 0.4 },
+  },
+  druid: {
+    dash: 'leaves',
+    carry: 'sceptre',
+    // (Picks its feet up, as deer do.)
+    run: { step: 0.24, bob: 0.03, lean: -0.08, nod: 0.04, arm: { back: [0.46, -0.66, -0.22], mid: [0.5, -0.74, 0.08], front: [0.42, -0.6, 0.4] } },
+    idle: { pose: { l: [0.42, -0.52, 0.46], lp: 0.5, rf: [-0.24, 0, 0], lf: [0.24, 0, 0.08], walk: 0 }, sway: 0.045, rate: 0.16, breath: 0.02 },
+  },
+  vampire: {
+    dash: 'bats',
+    // Its feet are only for show.
+    run: { drift: 0.55, lean: 0.24, nod: -0.24, arm: { back: [0.02, -0.34, 0.5], mid: [0, -0.32, 0.52], front: [0, -0.3, 0.54] } },
+    idle: { pose: { lean: -0.05, nod: 0.09, hip: 0.24, look: -0.18, l: [-0.02, -0.4, 0.44], rf: [-0.1, 0, 0.12], lf: [0.14, 0, -0.08], walk: 0 }, breath: 0, sway: 0.012, rate: 0.12 },
+  },
+  thornling: {
+    dash: 'burrow',
+    // (Rocks along from root to root.)
+    run: { sway: 0.15, sink: 0.06, bob: 0.05, twist: 0.1, nod: 0.08, arm: { back: [0.6, -0.6, -0.1], mid: [0.66, -0.66, 0.1], front: [0.56, -0.56, 0.34] } },
+    // Asleep.
+    idle: { pose: { nod: 0.38, lean: 0.12, drop: 0.08, l: [0.42, -0.86, 0.14], ...WIDE }, breath: 0.06, rate: 0.16, sway: 0.03 },
+  },
+  skywarden: {
+    dash: 'swoop',
+    run: { lean: 0.22, nod: -0.26, step: 0.1, arm: { back: [0.5, 0.06, -0.84], mid: [0.62, -0.02, -0.76], front: [0.58, -0.14, -0.74] } },
+    idle: { pose: { lean: -0.09, nod: 0.04, drop: 0.04, l: [0.42, -0.78, -0.22], rf: [-0.2, 0, 0.1], lf: [0.22, 0, 0], walk: 0 }, breath: 0.015, look: 'bird' },
+  },
+  blackiron: {
+    dash: 'stampede',
+    carry: 'drag',
+    run: { lean: 0.08, nod: -0.02, sink: 0.05, bob: 0.08, sway: 0.09, twist: 0.12, arm: HEAVY_ARMS },
+    idle: { pose: { lean: 0.07, nod: 0.12, drop: 0.05, l: [0.46, -0.8, 0.14], ...WIDE }, breath: 0.03, rate: 0.22 },
+  },
+  lich: {
+    dash: 'bones',
+    // One leg's never been quite right since.
+    run: { lean: 0.16, nod: 0.05, tip: 0.1, sway: 0.09, bob: 0.05, limp: 0.12, twist: 0.1, arm: { back: [0.06, -0.44, 0.52], mid: [0.08, -0.36, 0.6], front: [0.06, -0.26, 0.7] } },
+    idle: { pose: { lean: 0.14, nod: 0.12, tip: 0.1, look: 0.2, hip: 0.1, l: [0.3, -0.88, 0.24], rf: [-0.2, 0, 0], lf: [0.22, 0, 0.16], walk: 0 }, breath: 0, sway: 0.05, rate: 0.3 },
+  },
+  dread: {
+    dash: 'husk',
+    carry: 'drag',
+    run: { lean: 0.14, nod: 0.02, sway: 0.05, twist: 0.08, bob: 0.03, arm: { back: [0.36, -0.86, -0.22], mid: [0.36, -0.92, 0.02], front: [0.34, -0.88, 0.24] } },
+    // (It doesn't breathe. It hasn't the need.)
+    idle: { pose: { lean: 0.1, nod: 0.2, l: [0.36, -0.92, 0.1], rf: [-0.26, 0, 0.16], lf: [0.3, 0, -0.1], walk: 0 }, breath: 0 },
+  },
+  gravecrown: {
+    dash: 'throne',
+    carry: 'sceptre',
+    run: { drift: 0.3, lean: -0.1, nod: 0.06, arm: { back: [0.34, -0.5, 0.4], mid: [0.34, -0.48, 0.42], front: [0.34, -0.46, 0.44] } },
+    idle: { pose: { lean: -0.06, nod: 0.08, l: [0.34, -0.56, 0.42], lp: 0.25 }, drift: 0.12, breath: 0, sway: 0.02, rate: 0.14 },
+  },
+  warchief: {
+    dash: 'leap',
+    carry: 'shoulder',
+    run: { lean: 0.1, nod: -0.08, sink: 0.04, bob: 0.08, sway: 0.13, twist: 0.13, arm: HEAVY_ARMS },
+    idle: { pose: { drop: 0.05, lean: 0.03, tip: 0.04, l: [0.44, -0.55, 0.2], ...WIDE }, breath: 0.035, rate: 0.28, sway: 0.03 },
+  },
+  hellkin: {
+    dash: 'rift',
+    carry: 'low',
+    run: { lean: 0.32, nod: -0.32, sink: 0.08, twist: 0.08, arm: { back: [0.52, -0.16, -0.8], mid: [0.58, -0.26, -0.7], front: [0.52, -0.38, -0.58] } },
+    idle: { pose: { hip: -0.26, tip: 0.06, lean: 0.08, nod: -0.03, look: 0.24, drop: 0.06, l: [0.5, -0.6, 0.34], lf: [0.32, 0, 0.2], rf: [-0.24, 0, -0.14], walk: 0 }, breath: 0.025, rate: 0.3, sway: 0.02 },
+  },
+  coldwarden: {
+    dash: 'shatter',
+    run: { sink: 0.03, bob: 0.07, sway: 0.1, twist: 0.05, nod: 0.03, arm: { back: [0.5, -0.76, -0.22], mid: [0.54, -0.82, 0.05], front: [0.46, -0.74, 0.34] } },
+    idle: { pose: { nod: 0.1, l: [0.5, -0.8, 0.1], ...WIDE }, breath: 0 },
+  },
+  karrow: {
+    dash: 'jaws',
+    run: { lean: 0.32, nod: -0.3, sink: 0.08, bob: 0.06, sway: 0.08, twist: 0.14, arm: { back: [0.46, -0.6, 0.1], mid: [0.4, -0.45, 0.5], front: [0.22, -0.2, 0.85] } },
+    idle: { pose: { drop: 0.09, lean: 0.28, nod: -0.2, l: [0.4, -0.62, 0.42], ...WIDE }, breath: 0.05, rate: 0.45, look: 'search' },
+  },
+  oldking: {
+    dash: 'carpet',
+    carry: 'sceptre',
+    // (Bolt upright, one hand behind him. It isn't running. It's arriving soon.)
+    run: { lean: -0.34, nod: 0.14, twist: -0.1, arm: { back: [0.06, -0.5, -0.62], mid: [0.08, -0.52, -0.58], front: [0.12, -0.54, -0.52] } },
+    idle: { pose: { lean: -0.08, nod: -0.02, l: BEHIND, rf: [-0.18, 0, 0.1], lf: [0.18, 0, -0.02], walk: 0 }, breath: 0.012, rate: 0.2 },
+  },
+  starself: {
+    dash: 'comet',
+    // There isn't quite enough of it to keep it down.
+    run: { step: 0.2, bob: -0.08, lean: -0.12, nod: 0.02, arm: { back: [0.5, -0.6, -0.36], mid: [0.56, -0.66, -0.02], front: [0.46, -0.5, 0.36] } },
+    idle: { pose: { nod: -0.06, l: [0.46, -0.74, 0.1], lp: 0.2 }, drift: 0.1, breath: 0.01, sway: 0.03, rate: 0.16 },
+  },
+  kingsfear: {
+    dash: 'nearer',
+    // Chin down, looking up at you; and its hands don't do anything at all, only hang there, open.
+    run: { lean: -0.22, nod: 0.3, twist: -0.06, arm: { back: [0.42, -0.86, -0.16], mid: [0.44, -0.88, 0.02], front: [0.42, -0.86, 0.2] } },
+    idle: { pose: { nod: 0.24, lean: -0.02, l: [0.42, -0.86, 0.12], lp: 0.15, rf: [-0.2, 0, 0], lf: [0.2, 0, 0.05], walk: 0 }, breath: 0.008, rate: 0.12, sway: 0.01 },
+  },
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+// Carrying things.
+
+export type CarryId = 'enGarde' | 'low' | 'sceptre' | 'shouldered' | 'shoulder' | 'drag';
+/** What's in the hand, as far as this goes: a wand's a different thing from a staff. */
+export type Kept = Exclude<WeaponKind, 'staff'> | 'staff' | 'wand';
+interface Carry {
+  /** Standing (and on the move too, if it says so): see hold.ts. */
+  hold?: Hold;
+  /** On the move: the right hand, and the way the thing in it points. */
+  move?: Pick<Stance, 'r' | 'rs' | 'rt'>;
+}
+/** A hand round a sword's grip, by where the blade's to point and (roughly) where the back of the hand is. (The hilts are set in
+    the hand at a slant, 68 degrees round from the fist toward the thumb: so it's worked back from the blade.) */
+export function gripped(at: Three, blade: Three, back: Three): NonNullable<Hold['r']> {
+  const unit = (v: Three): Three => {
+    const n = Math.hypot(...v);
+    return [v[0] / n, v[1] / n, v[2] / n];
+  };
+  const b = unit(blade);
+  const on = b[0] * back[0] + b[1] * back[1] + b[2] * back[2];
+  const n = unit([back[0] - b[0] * on, back[1] - b[1] * on, back[2] - b[2] * on]);
+  const [c, d] = [0.927, 0.375];
+  return { at, thumb: [c * b[0] - d * n[0], c * b[1] - d * n[1], c * b[2] - d * n[2]], fist: [d * b[0] + c * n[0], d * b[1] + c * n[1], d * b[2] + c * n[2]] };
+}
+/** By manner, and by what it is; anything not here is carried as everybody carries it. (A sword's given
+    by its blade; a staff lies along the fist, the other way about, with its head behind it: most else along the thumb.) */
+export const CARRIES: Record<CarryId, Partial<Record<Kept, Carry>>> = {
+  // The point toward them, always. (He stands side-on, so that's well round to the right of the way his chest is.)
+  enGarde: {
+    sword: { hold: { r: gripped([-0.58, -0.46, 0.4], [-0.57, 0.32, 0.76], [-0.79, -0.5, -0.24]) } },
+    wand: { hold: { r: { at: [-0.58, -0.44, 0.4], thumb: [0.5, 0.68, -0.53], fist: [0.44, -0.73, -0.52] } } },
+  },
+  // Behind, and out of the light.
+  low: {
+    sword: { hold: { r: gripped([-0.5, -0.76, -0.12], [-0.38, -0.16, -0.91], [0.59, -0.6, -0.48]) }, move: { r: [-0.42, -0.66, -0.2], rs: 0.35, rt: [-0.42, 0.02, -0.9] } },
+    wand: { move: { r: [-0.36, -0.7, -0.1], rs: 0.55, rt: [-0.35, -0.35, -0.86] } },
+  },
+  // Stood up at arm's length, as if it meant something.
+  sceptre: {
+    staff: { hold: { r: { at: [-0.6, -0.46, 0.5], thumb: [0.3, 0.05, 0.95], fist: [0.12, -0.99, 0] }, slip: -0.1 } },
+    wand: { hold: { r: { at: [-0.34, -0.36, 0.56], thumb: [0.6, 0.1, 0.78], fist: [0.08, -0.99, 0.02] } } },
+    sword: { hold: { r: gripped([-0.46, -0.52, 0.46], [-0.1, 0.97, 0.2], [-0.72, 0.13, 0.63]) } },
+  },
+  // Up against the shoulder, on parade.
+  shouldered: {
+    staff: { hold: { r: { at: [-0.4, -0.56, 0.42], thumb: [0.2, 0.05, 0.97], fist: [0.2, -0.97, 0.1] }, moving: true, slip: -0.05 } },
+    wand: { hold: { r: { at: [-0.3, -0.5, 0.42], thumb: [0.4, 0.05, 0.9], fist: [0.12, -0.98, 0.1] }, moving: true } },
+    sword: { hold: { r: gripped([-0.34, -0.55, 0.4], [-0.16, 0.98, -0.06], [-0.72, 0.24, 0.6]), moving: true } },
+    spear: { hold: { r: { at: [-0.44, -0.52, 0.42], thumb: [-0.16, 0.98, -0.03], fist: [0.35, 0, 0.94] }, slip: 0.1 } },
+  },
+  // Over it, like a side of beef.
+  shoulder: {
+    sword: { hold: { r: gripped([-0.34, -0.3, 0.5], [-0.24, 0.5, -0.83], [-0.72, 0.57, 0.31]), moving: true } },
+    staff: { hold: { r: { at: [-0.34, -0.4, 0.46], thumb: [0.3, 0.75, 0.5], fist: [0.66, -0.36, 0.64] }, moving: true } },
+  },
+  // Too much trouble to lift till it's wanted.
+  drag: {
+    sword: { hold: { r: gripped([-0.5, -0.8, -0.08], [-0.36, -0.36, -0.86], [0.59, -0.6, -0.48]) }, move: { r: [-0.44, -0.78, -0.12], rs: 0.3, rt: [-0.4, -0.3, -0.86] } },
+  },
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+
+const swing = (s: ArmSwing, f: number, side: number, out: Three) => {
+  const b = (f * (f - 1)) / 2;
+  const m = 1 - f * f;
+  const n = (f * (f + 1)) / 2;
+  for (let i = 0; i < 3; i++) out[i] = b * s.back[i] + m * s.mid[i] + n * s.front[i];
+  out[0] *= side;
+};
+const mix = (out: Three, to: Three, k: number) => {
+  for (let i = 0; i < 3; i++) out[i] += (to[i] - out[i]) * k;
+};
+const FEET: Three[] = [[-0.12, -0.9, 0], [0.12, -0.88, 0]];
+
+/** What the body's doing, for one frame of it. */
+export interface Now {
+  /** Seconds, by its own clock. */
+  t: number;
+  /** Where the stride is: 1 as the left foot's furthest forward, -1 the right (0: not on the move), and how that's going. */
+  f: number;
+  df: number;
+  /** How much of its run there is, and of its standing about (0..1 each). */
+  moving: number;
+  still: number;
+  /** ...and how much of either the arms may have (none, with a blow or a cast in them), and the trunk (some). */
+  arms: number;
+  trunk: number;
+  /** Which hands have nothing in them. */
+  right: boolean;
+  left: boolean;
+  /** Both on the one thing (or each with its own): the arms are left as they are. */
+  both: boolean;
+}
+
+const arm: Three = [0, 0, 0];
+const foot: Three = [0, 0, 0];
+/** A form's way of moving, laid over a stance (which is written over). */
+export function bear(s: Stance, m: Manner, n: Now): Stance {
+  const { t, f, df } = n;
+  const g = m.run;
+  const go = g ? n.moving : 0;
+  let lp = s.lp;
+  let sink = 0;
+  let walk = s.walk;
+  let hang = s.hang;
+  if (g && go > 0.001) {
+    const by = go * n.trunk;
+    s.lean += (g.lean ?? 0) * by;
+    s.nod += (g.nod ?? 0) * by;
+    s.tip += ((g.tip ?? 0) - (g.sway ?? 0) * f) * by;
+    s.twist += (g.twist ?? 0) * -f * by;
+    s.look += (g.twist ?? 0) * f * by - (g.side ?? 0) * by;
+    s.twist += (g.side ?? 0) * by;
+    sink += ((g.sink ?? 0) + (g.bob ?? 0) * f * f) * go;
+    const step = g.step ?? 0;
+    s.lh += (step + (g.limp ?? 0)) * Math.max(0, df) * go;
+    s.rh += step * Math.max(0, -df) * go;
+    if (g.arm) {
+      s.pump = Math.max(s.pump, go);
+      if (n.left) {
+        swing(g.arm, -f, 1, arm);
+        lay(s, 'l', arm, go * n.arms);
+      }
+      if (n.right) {
+        swing(g.arm, f, -1, arm);
+        lay(s, 'r', arm, go * n.arms);
+      } else if (!n.both) {
+        // (With something in it: it's carried as it's carried, and swings about that as much as the form's other arm would
+        // let it. Which way the thing points is its own affair: see `rt`.)
+        swing(g.arm, f, -1, arm);
+        const share = 0.55 * go * n.arms;
+        for (let i = 0; i < 3; i++) s.r[i] += (arm[i] - g.arm.mid[i] * (i ? 1 : -1)) * share;
+      }
+    }
+    if (g.drift) {
+      sink -= (0.03 + 0.025 * Math.sin(t * 2.1)) * go;
+      hover(s, g.drift, t, claim(go, walk));
+      walk *= 1 - go;
+      hang = Math.max(hang, go);
+    }
+  }
+  const i = m.idle;
+  const st = i ? n.still : 0;
+  if (i && st > 0.001) {
+    const p = i.pose;
+    const beat = Math.sin(t * (i.rate ?? 0.3) * Math.PI * 2);
+    const by = st * n.trunk;
+    s.lean += ((p.lean ?? 0) + (i.breath ?? 0) * beat) * by;
+    s.nod += ((p.nod ?? 0) - (i.breath ?? 0) * 0.7 * beat) * by;
+    s.tip += ((p.tip ?? 0) + (i.sway ?? 0) * Math.sin(t * (i.rate ?? 0.3) * Math.PI)) * by;
+    s.twist += (p.twist ?? 0) * by;
+    s.hip += (p.hip ?? 0) * by;
+    s.look += ((p.look ?? 0) + about(i.look, t)) * by;
+    sink += (p.drop ?? 0) * st;
+    if (p.l && n.left) {
+      const was = lay(s, 'l', p.l, st * n.arms);
+      lp += ((p.lp ?? 0) - lp) * was;
+    }
+    if (p.l && n.right) {
+      arm[0] = -p.l[0];
+      arm[1] = p.l[1];
+      arm[2] = p.l[2];
+      lay(s, 'r', arm, st * n.arms);
+    }
+    if (i.drift) {
+      sink -= (0.05 + 0.03 * Math.sin(t * 1.5)) * st;
+      hover(s, i.drift, t, claim(st, walk));
+      walk *= 1 - st;
+      hang = Math.max(hang, st);
+    } else if (p.walk === 0) {
+      const k = claim(st, walk);
+      if (p.rf) mix(s.rf, p.rf, k);
+      if (p.lf) mix(s.lf, p.lf, k);
+      walk *= 1 - st;
+      hang *= 1 - st;
+    }
+  }
+  s.walk = walk;
+  s.hang = hang;
+  s.lp = lp;
+  if (sink) {
+    s.sink += sink;
+    s.drop += sink;
+  }
+  return s;
+}
+/** How far to take a limb's place to a new one, that's to have `by` of it, when the clips have `clips` of it now and
+    whatever's under this has the rest. */
+function claim(by: number, clips: number): number {
+  const rest = (1 - by) * (1 - clips);
+  return by + rest > 0 ? by / (by + rest) : 0;
+}
+/** A hand taken to its place by so much, out of whatever else has it (the clips, or the stance under this). */
+function lay(s: Stance, side: 'l' | 'r', to: Three, by: number): number {
+  const rs = side === 'l' ? s.ls : s.rs;
+  const k = claim(by, rs);
+  mix(s[side], to, k);
+  if (side === 'l') s.ls = rs * (1 - by);
+  else s.rs = rs * (1 - by);
+  return k;
+}
+/** The feet let hang, `back` behind, not quite together and never quite still. */
+function hover(s: Stance, back: number, t: number, by: number) {
+  for (let j = 0; j < 2; j++) {
+    foot[0] = FEET[j][0];
+    foot[1] = FEET[j][1] + back * 0.18;
+    foot[2] = -back - 0.05 * j + 0.05 * Math.sin(t * 1.7 + j * 1.9);
+    mix(j ? s.lf : s.rf, foot, by);
+  }
+}
+/** Which way the head's turned, of its own accord. */
+function about(how: Standing['look'], t: number): number {
+  if (!how) return 0;
+  // (Clockwork goes from one place to the next, and stops there; a bird's quicker, and doesn't care to be seen at it.)
+  const every = how === 'clockwork' ? 1.1 : how === 'bird' ? 0.8 : 2.6;
+  const n = Math.floor(t / every);
+  const at = (i: number) => Math.sin(i * 12.9898 + 4.1) * 0.5 + (how === 'clockwork' ? 0 : Math.sin(i * 5.3) * 0.25);
+  const quick = how === 'search' ? 0.7 : 0.09;
+  const k = Math.min(1, (t - n * every) / quick);
+  const e = k * k * (3 - 2 * k);
+  return (at(n - 1) + (at(n) - at(n - 1)) * e) * (how === 'search' ? 0.6 : 0.8);
+}
+
+/** How a dash holds the body, whole, made once. */
+const HELD = new Map<DashId, Stance>();
+export function dashPose(id: DashId): Stance | null {
+  const p = DASHES[id].pose;
+  if (!p) return null;
+  let s = HELD.get(id);
+  if (!s) HELD.set(id, (s = blank({ drop: 0, edge: 1, ...p })));
+  return s;
+}

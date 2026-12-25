@@ -3,13 +3,13 @@
    its hand. Its animation runs in two halves: the legs keep walking or running while the arms cast or swing, so the
    mage can fire on the move. */
 import * as THREE from 'three';
-import { swingArms } from './armswing';
+import { STRIDE, swingArms } from './armswing';
 import { shed } from './bones';
 import { hangCloak, type Cloak } from './cloak';
 import { Loose } from './loose';
 import { Poser } from './poser';
 import { standIn } from './post';
-import { between, REST, type Stance } from './stance';
+import { between, blank, REST, toward, type Stance } from './stance';
 import { reading, type Tome } from './tome';
 import { CUTS, cutAt, type CutName, LETTING_GO, roundAt } from './cuts';
 import { headOf } from './hair';
@@ -20,10 +20,11 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { glow, paint, plastic } from './art';
 import { makeHilt } from './gear';
 import { holder, HOLDS } from './hold';
+import { bear, CARRIES, type Kept, MANNERS, type Now } from './manners';
 import { frostAxe } from './frostaxe';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
-import type { HairId, StaffId, WeaponKind } from '../engine/types';
+import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
 
 export type CharacterKind = 'mage' | 'knight' | 'archer' | 'champion' | 'minion' | 'boneMage' | 'warlord' | 'warMage';
@@ -544,6 +545,8 @@ export interface Character {
   readonly reading: number;
   /** Set by a special move's script: the body held in this stance, over whatever clip plays (null: let go). */
   stance: Stance | null;
+  /** Dashing, and held so (null: not, or not any more: it's let go of over the next moment). */
+  dash: Stance | null;
   /** Set by a scripted move: walking or running, this far along (metres), the feet kept to the ground covered. */
   gait?: { clip: string; metres: number } | null;
   update(dt: number): void;
@@ -588,6 +591,8 @@ export interface CharacterOpts {
   outfit?: ModelName;
   /** The hero only: in place of the outfit's own hat, the one off this figure's head, or one made here. */
   headwear?: ModelName | 'crown' | 'straw';
+  /** Which form it is, for how it moves (see manners.ts); as everybody does, if not given. */
+  form?: OutfitId;
   /** Overall size (the sim's unit scale). */
   scale?: number;
   /** The hero only: the figure this much bigger than it'd be, and what's in its hands the same as ever. */
@@ -706,6 +711,10 @@ function calmed(t: THREE.KeyframeTrack, k: number): THREE.KeyframeTrack {
 }
 
 const BASE_SPEED = { walk: 0.95, back: 2.6, run: 4.6, aside: 3.36 };
+const nearer = (k: number, to: number, rate: number, dt: number) => k + (to - k) * (1 - Math.exp(-rate * dt));
+const soft = (k: number) => k * k * (3 - 2 * k);
+/** Whatever's held in the right hand alone, and leaves the left with nothing to do. */
+const ONE_HANDED = new Set<Kept>(['staff', 'wand', 'sword', 'hammer', 'axe', 'talismans', 'scythe']);
 /** How the hero stands with a weapon that isn't simply let hang: the clip, and whether it's carried so on the move. */
 const STANCE: Partial<Record<NonNullable<CharacterOpts['weapon']>, { idle: string; carry?: boolean; air?: boolean }>> = {
   spear: { idle: '2H_Melee_Idle', carry: true },
@@ -945,7 +954,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   if (chains) casters.push(...chains.meshes);
   const threads = held.threads && held.right && held.left ? liveThreads(root, [held.right, held.left], held.threads) : null;
   // How it's held at rest (see hold.ts). (Slid within the hand by what it's hung from: a thrust moves the piece itself.)
-  const hold = kind === 'mage' && opts.weapon ? (HOLDS[opts.staff ?? ''] ?? HOLDS[opts.weapon]) : undefined;
+  // (And a form may have its own way with it: see manners.ts.)
+  const manner = kind === 'mage' && opts.form ? MANNERS[opts.form] : null;
+  const kept: Kept | null = !opts.weapon || opts.weapon === 'none' ? null : opts.weapon === 'staff' && opts.staff === 'wand' ? 'wand' : opts.weapon;
+  const way = manner?.carry && kept && opts.staff !== 'tenthstep' ? CARRIES[manner.carry][kept] : undefined;
+  const hold = kind === 'mage' && opts.weapon ? (way?.hold ?? HOLDS[opts.staff ?? ''] ?? HOLDS[opts.weapon]) : undefined;
   const rest = hold ? holder(root, body, hold, held.right?.parent ?? undefined) : null;
   let going = false;
   const spin = (held.spin ?? []).map((s) => ({ ...s, y: s.o.position.y, t: 0 }));
@@ -998,7 +1011,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const loose = new Loose(body, opts.seed ?? 0);
   // How far a stride carries it: the paces above were matched to legs half as long again as the models' own, and
   // longer legs cover more ground a step (played at the old pace, the feet skate backward under it).
-  const carried = kind === 'mage' ? onTheMove(opts.weapon, opts.staff) : null;
+  const usual = kind === 'mage' ? onTheMove(opts.weapon, opts.staff) : null;
+  const carried: typeof usual = way?.hold?.moving ? null : usual && way?.move ? [{ ...usual[0], ...way.move }, { ...usual[1], ...way.move }] : usual;
   const shinobi = kind === 'mage' && name === 'ninja' && !held.slung && !held.shoulder;
   const reach = (opts.scale ?? 1) * (proportions().legs / 1.5);
   // (Standing about, no two quite in step nor at quite the same pace; on the move, the pace is the ground's.)
@@ -1035,11 +1049,20 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   let hurry = 0;
   let marching = false;
   let open = 0;
+  // A form's own way of going about (see manners.ts): how much of its run there is just now, how much of its standing about,
+  // and how much of the arms and the trunk it has; and how far into a dash's own shape the body is.
+  const now: Now = { t: (opts.seed ?? 0) * 3.7, f: 0, df: 0, moving: 0, still: 0, arms: 0, trunk: 1, right: !kept, left: !kept || ONE_HANDED.has(kept), both: !!kept && !ONE_HANDED.has(kept) };
+  const share = { moving: 0, still: 0, arms: 0 };
+  const borne = blank();
+  const dashed = blank();
+  let into = 0;
+  let shape: Stance | null = null;
   const ch: Character = {
     root,
     animated: true,
     stance: null,
     gait: null,
+    dash: null,
     flash,
     tip: held.tip,
     tipHalo: held.tipHalo,
@@ -1269,6 +1292,29 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (!under && soar > 0.01) under = between(JOG, between(HANGING, STREAMING, swift), soar);
       if (!under && carried && sprint <= 0.01 && amble > 0.01) under = between(JOG, between(carried[0], carried[1], hurry), amble);
       else if (!under && sprint > 0.01) under = sprinting(sprint);
+      if (manner && !ch.stance) {
+        // (Off the ground, on the wing, in a tumble or a script, it's as everybody is.)
+        const own = ch.ease && !fly && !lower.held && lower.busy <= 0;
+        const strides = base === 'Running_A' || base === 'Walking_A';
+        const moves = own && going && base !== 'Jump_Idle';
+        const stands = own && !going && base !== 'Lie_Idle';
+        const drifts = !!manner.run?.drift;
+        now.t += dt;
+        // (Let go of slowly at first, and taken up so: it's the eased share that's worn.)
+        share.moving = nearer(share.moving, moves ? (base === 'Running_A' || drifts ? 1 : 0.6) : 0, own ? 9 : 18, dt);
+        share.still = nearer(share.still, stands ? 1 : 0, stands ? 6 : own ? 10 : 18, dt);
+        share.arms = nearer(share.arms, own && upper.busy <= 0 && !cutting ? 1 : 0, upper.busy > 0 ? 20 : 7, dt);
+        now.moving = soft(share.moving);
+        now.still = soft(share.still);
+        now.arms = soft(share.arms);
+        now.trunk = nearer(now.trunk, upper.busy > 0 || cutting ? 0.35 : 1, 9, dt);
+        const turned = strides ? (lower.time() / Math.max(0.01, lower.length(base))) * Math.PI * 2 - (STRIDE[base] ?? 0) : 0;
+        // (Out of its stride, the swing it had dies away: it isn't dropped.)
+        const dying = Math.exp(-9 * dt);
+        now.f = strides ? Math.cos(turned) : now.f * dying;
+        now.df = strides ? -Math.sin(turned) : now.df * dying;
+        if (now.moving > 0.004 || now.still > 0.004) under = bear(toward(borne, under ?? JOG, JOG, 0), manner, now);
+      }
       if (open > 0.01 && !ch.stance) under = reading(under, open, ch.tome?.cast ?? null);
       stride += ((going ? 1 : 0) - stride) * (1 - Math.exp(-14 * dt));
       if (cutting) {
@@ -1284,6 +1330,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         lastCut = between(about, pose, k * k * (3 - 2 * k));
         under = lastCut;
       }
+      if (ch.dash) shape = ch.dash;
+      into += ((ch.dash && !ch.stance ? 1 : 0) - into) * (1 - Math.exp(-(ch.dash ? 45 : 9) * dt));
+      if (ch.stance) into = 0;
+      if (shape && into > 0.004) under = toward(dashed, under ?? JOG, shape, soft(into));
       if (under) (poser ??= new Poser(root, body)).apply(under);
       if (cloak) {
         owed += dt;

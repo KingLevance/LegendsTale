@@ -1,0 +1,142 @@
+import { describe, expect, it, jest } from '@jest/globals';
+import * as THREE from 'three';
+import { OUTFITS } from '../../engine/content';
+import type { OutfitId } from '../../engine/types';
+import type { Character } from '../characters';
+import { Dashes, SCRIPTED } from '../dashes';
+import type { Lighting } from '../lighting';
+import { bear, CARRIES, DASHES, dashPose, type DashId, gripped, MANNERS, type Now } from '../manners';
+import { blank, type Three } from '../stance';
+import type { Particles } from '../vfx';
+
+// (Three's addons are modules of the new kind, which Jest can't read without a flag: any one of the parts will do for the whole
+// here, where nothing's looked at.)
+jest.mock('three/addons/utils/BufferGeometryUtils.js', () => ({ mergeGeometries: (g: unknown[]) => g[0], mergeVertices: (g: unknown) => g }), { virtual: true });
+jest.mock('three/addons/geometries/RoundedBoxGeometry.js', () => ({ RoundedBoxGeometry: class {} }), { virtual: true });
+
+const FORMS = Object.keys(OUTFITS) as OutfitId[];
+const now = (over: Partial<Now> = {}): Now => ({ t: 1.3, f: 1, df: 0, moving: 0, still: 0, arms: 1, trunk: 1, right: false, left: true, both: false, ...over });
+const long = (v: Three) => Math.hypot(...v);
+const numbers = (s: object) => Object.values(s).flat() as number[];
+
+describe('how each form moves', () => {
+  it('has a row for every form there is, and no others', () => {
+    expect(Object.keys(MANNERS).sort()).toEqual([...FORMS].sort());
+  });
+
+  it('gives each form a dash nobody else has, and leaves the plain mage the usual one', () => {
+    expect(MANNERS.wizard).toEqual({ dash: 'poof' });
+    const dashes = FORMS.map((f) => MANNERS[f].dash);
+    expect(new Set(dashes).size).toBe(dashes.length);
+    expect([...dashes].sort()).toEqual(Object.keys(DASHES).sort());
+  });
+
+  it('has a way of drawing every dash, and no more than three shapes left behind', () => {
+    expect(['poof', ...SCRIPTED].sort()).toEqual(Object.keys(DASHES).sort());
+    for (const d of Object.values(DASHES)) expect(d.ghosts ?? 0).toBeLessThanOrEqual(3);
+  });
+
+  it('is nothing at all when none of it is asked for', () => {
+    for (const f of FORMS) expect(bear(blank(), MANNERS[f], now())).toEqual(blank());
+  });
+
+  it('keeps to numbers, and hands within reach, at every part of the stride and standing', () => {
+    for (const f of FORMS)
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        for (const part of [{ moving: 1 }, { still: 1 }, { moving: 0.5, still: 0.4 }]) {
+          const s = bear(blank(), MANNERS[f], now({ t: i * 0.7, f: Math.cos(a), df: -Math.sin(a), right: true, ...part }));
+          expect(numbers(s).every(Number.isFinite)).toBe(true);
+          expect(Math.max(long(s.r), long(s.l))).toBeLessThan(1.12);
+        }
+      }
+  });
+
+  it('swings each empty hand against the leg on its own side', () => {
+    for (const f of FORMS) {
+      if (!MANNERS[f].run?.arm) continue;
+      const fore = bear(blank(), MANNERS[f], now({ moving: 1, f: 1 })).l[2];
+      const back = bear(blank(), MANNERS[f], now({ moving: 1, f: -1 })).l[2];
+      expect(back).toBeGreaterThan(fore);
+    }
+  });
+
+  it('leaves both arms be when they have one thing between them, or are casting', () => {
+    for (const f of FORMS)
+      for (const busy of [{ both: true, left: false }, { arms: 0 }]) {
+        const s = bear(blank(), MANNERS[f], now({ moving: 1, ...busy }));
+        expect([s.r, s.l]).toEqual([blank().r, blank().l]);
+      }
+  });
+
+  it('works a grip back from where the blade is to point', () => {
+    // (68 degrees round from the fist to the thumb is how the hilts are set in the hand.)
+    const g = gripped([0, 0, 0], [0, 3, 4], [-1, 0, 0]);
+    expect(g.fist.reduce((n, v, i) => n + v * g.thumb[i], 0)).toBeCloseTo(0, 2);
+    const blade = [0, 1, 2].map((i) => 0.927 * g.thumb[i] + 0.375 * g.fist[i]);
+    [0, 0.6, 0.8].forEach((v, i) => expect(blade[i]).toBeCloseTo(v, 2));
+    for (const c of Object.values(CARRIES)) for (const k of Object.values(c)) if (k?.hold?.r) expect(long(k.hold.r.at)).toBeLessThan(1);
+  });
+});
+
+describe('the dashes', () => {
+  const quiet = { emit() {}, burst() {}, ring() {} } as unknown as Particles;
+  const light = { flash() {} } as unknown as Lighting;
+  /** Something with bones and a skin, to leave shapes of. */
+  function figure(): Character {
+    const g = new THREE.BoxGeometry(0.4, 1.8, 0.3);
+    const n = g.attributes.position.count;
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(n * 4), 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(n * 4).fill(0.25), 4));
+    const m = new THREE.SkinnedMesh(g, new THREE.MeshBasicMaterial());
+    const bone = new THREE.Bone();
+    m.add(bone);
+    m.bind(new THREE.Skeleton([bone]));
+    const root = new THREE.Group();
+    root.add(m);
+    return { root } as unknown as Character;
+  }
+
+  it('each begins, goes and is cleared away again, and the figure is left as it was found', () => {
+    const all = new Dashes();
+    for (const f of FORMS) {
+      const ch = figure();
+      all.dress(f, ch);
+      const id: DashId = MANNERS[f].dash;
+      const at = { dt: 1 / 60, clock: 0, x: 0, y: 0, z: 0, yaw: 0, dash: null as { x: number; z: number; t: number } | null, ground: () => 0, root: ch.root };
+      const step = () => all.update({ ...at, clock: (at.clock += 1 / 60) }, quiet, light);
+      for (let i = 0; i < 5; i++) step();
+      at.dash = { x: 0, z: 1, t: 0.24 };
+      let seen = 0;
+      for (let i = 0; i < 15; i++) {
+        at.z += 8.5 / 15;
+        const held = step();
+        expect(held).toBe(id === 'poof' ? null : dashPose(id));
+        expect(all.taken.hidden).toBe(!!DASHES[id].gone && id !== 'poof');
+        seen = Math.max(seen, all.group.children.filter((o) => o.visible).length);
+      }
+      at.dash = null;
+      step();
+      expect(all.taken.hidden).toBe(false);
+      for (let i = 0; i < 120; i++) step();
+      expect(all.taken).toEqual({ hidden: false, lift: 0, tilt: 0, roll: 0 });
+      expect(all.group.children.filter((o) => o.visible)).toEqual([]);
+      // (Nothing of the one before is left hanging about when the form's changed.)
+      if (id === 'poof') expect(seen).toBe(0);
+      expect(all.group.children.length).toBeLessThanOrEqual(4 + 2 + 3);
+    }
+    all.dispose();
+  });
+
+  it('does not turn anybody round who is backing away from a foe', () => {
+    const all = new Dashes();
+    const ch = figure();
+    all.dress('knight', ch);
+    const at = { dt: 1 / 60, clock: 0, x: 0, y: 0, z: 0, yaw: 0, dash: null as { x: number; z: number; t: number } | null, ground: () => 0, root: ch.root };
+    all.update(at, quiet, light);
+    expect(all.update({ ...at, z: -0.5, dash: { x: 0, z: -1, t: 0.24 } }, quiet, light)).toBeNull();
+    expect(all.back).toBe(true);
+    expect(all.taken.tilt).toBeCloseTo(0);
+    all.dispose();
+  });
+});

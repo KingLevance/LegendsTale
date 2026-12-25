@@ -323,6 +323,12 @@ that it no longer fits, update the script; don't just delete it.
   a weapon's power with `powerOf(hero, id)`, never `STAFFS[id].power`. Trails are in finery.ts too, out of the shared sparks.
 - A form won there is `from: 'stair'`; what hangs about it is in `src/world/aura.ts` (one mesh, two for the last, and the
   shared sparks, hidden in special moves), and `HERO_BUILD` (characters.ts) is a golem's build for when it's the hero.
+- How a form moves is its row in `MANNERS` (`src/world/manners.ts`: dash, run, idle, carry), numbers only; `bear` lays the
+  run and the idle over the clips in characters.ts, and `src/world/dashes.ts` draws the dash. A new form needs a row there
+  (`manners.test.ts` fails without one) and a dash nobody else has: a row in `DASHES` and a script of the same name in
+  dashes.ts. Looks only: how far, how long and how safe is sim.ts, the same for all. Say where a sword's to point with
+  `gripped` (its hilt's set in the hand at a slant). Anything a dash draws comes out of what `Dashes` already has (one lot
+  of small things, one big one, three shapes of the figure), so nothing's compiled in a fight.
 - Who's on the Stair past the tenth step is `STEPS` told again by `ROUNDS` (`src/engine/climb.ts`); how hard, `hardAt`
   (`src/world/climb.ts`). To retune it, send the bot up with `goUp(from, steps, climber(from), seed)` (botPlay.ts:
   `climber` has everything there was to win on the way): it says how long each step took and what it cost.

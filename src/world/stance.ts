@@ -39,15 +39,20 @@ export interface Stance {
   ls: number;
   /** The arms are pumping as they do on the run: elbows out behind, wherever the hands are. */
   pump: number;
+  /** Over legs left to the clip: the hips this much lower (a share of the leg's length), the knees bent for it and the
+      feet still where the clip has them; and each foot picked up this much higher. */
+  sink: number;
+  rh: number;
+  lh: number;
 }
 
-export const REST: Stance = { drop: 0.04, hip: 0, lean: 0, twist: 0, tip: 0, nod: 0, look: 0, r: [-0.3, -0.9, 0.12], l: [0.3, -0.9, 0.12], rp: 0, lp: 0, rt: [0, 0, 0], edge: 0, rf: [-0.32, 0, 0], lf: [0.32, 0, 0], hang: 0, walk: 0, rs: 0, ls: 0, pump: 0 };
+export const REST: Stance = { drop: 0.04, hip: 0, lean: 0, twist: 0, tip: 0, nod: 0, look: 0, r: [-0.3, -0.9, 0.12], l: [0.3, -0.9, 0.12], rp: 0, lp: 0, rt: [0, 0, 0], edge: 0, rf: [-0.32, 0, 0], lf: [0.32, 0, 0], hang: 0, walk: 0, rs: 0, ls: 0, pump: 0, sink: 0, rh: 0, lh: 0 };
 
 /** One place in a line of stances: when, and what (anything not said is as at rest). `cut`: there at once, with no
  *  going between it and the one before. */
 export type Beat = [at: number, pose: Partial<Stance>, cut?: 'cut'];
 
-const NUMS = ['drop', 'hip', 'lean', 'twist', 'tip', 'nod', 'look', 'rp', 'lp', 'edge', 'hang', 'walk', 'rs', 'ls', 'pump'] as const;
+const NUMS = ['drop', 'hip', 'lean', 'twist', 'tip', 'nod', 'look', 'rp', 'lp', 'edge', 'hang', 'walk', 'rs', 'ls', 'pump', 'sink', 'rh', 'lh'] as const;
 const WAYS = ['r', 'l', 'rf', 'lf', 'rt'] as const;
 
 /** The stance `k` of the way from one to another. */
@@ -57,6 +62,19 @@ export function between(a: Stance, b: Stance, k: number): Stance {
   for (const w of WAYS) o[w] = [a[w][0] + (b[w][0] - a[w][0]) * k, a[w][1] + (b[w][1] - a[w][1]) * k, a[w][2] + (b[w][2] - a[w][2]) * k];
   return o;
 }
+
+/** The same, put into `out` (which may be either of them), so that nothing's made: for what's done every frame. */
+export function toward(out: Stance, a: Stance, b: Stance, k: number): Stance {
+  for (const n of NUMS) out[n] = a[n] + (b[n] - a[n]) * k;
+  for (const w of WAYS) for (let i = 0; i < 3; i++) out[w][i] = a[w][i] + (b[w][i] - a[w][i]) * k;
+  return out;
+}
+/** A stance of its own, to be written over. */
+export const blank = (from: Partial<Stance> = {}): Stance => {
+  const s = { ...REST, ...from };
+  for (const w of WAYS) s[w] = [...s[w]];
+  return s;
+};
 
 /** Down on one knee with the head bowed, a hand to the heart, and what's in the other stood up beside them; `k` of the way
  *  there from whatever the clip has them doing. */
