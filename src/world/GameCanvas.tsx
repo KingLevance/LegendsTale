@@ -5,7 +5,8 @@ import { Animated, PixelRatio, Platform, StyleSheet, Text, View } from 'react-na
 import { soundCost } from '../audio/sound';
 import { mark, marksBetween } from '../ui/marks';
 import { colors } from '../ui/theme';
-import { CHARACTER_MODELS, rosterModels } from './characters';
+import { warmFxQuietly } from './fxkit';
+import { CHARACTER_MODELS, rosterModels, TOWN_MODELS, YARD_MODELS } from './characters';
 import { STAIR_MODELS } from './climb';
 import { modelNow, preloadModels, SUMMONED } from './models';
 import { createRenderer } from './renderer';
@@ -73,16 +74,20 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     };
     const quiet = c ? 'Mustering the armies…' : runtime.sim.arena.tower ? 'Climbing the stairs…' : runtime.sim.arena.school ? 'Finding a seat…' : 'Waking the townsfolk…';
     onLoad?.(0.05, quiet);
-    const models = preloadModels(['places', ...CHARACTER_MODELS, ...rosterModels(c?.employer, c?.enemy, c?.like ?? c?.id), ...(c?.hunt ? [c.hunt.model] : []), ...(runtime.sim.battle?.climb ? STAIR_MODELS : []), ...heroModels(runtime.look ?? look), ...[...runtime.loadout.spells, specialFor(runtime.loadout)].flatMap((id) => (id && SUMMONED[id]) || [])], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
+    // (Only a fight waits for what the hero's spells call up, or the weapon's special move: each is most of a second to
+    // unpack on a phone, and somebody carrying the greatest of them had to sit through five before they saw the title.)
+    const summons = [...runtime.loadout.spells, specialFor(runtime.loadout)].flatMap((id) => (id && SUMMONED[id]) || []);
+    const wanted = c ? [...CHARACTER_MODELS, ...rosterModels(c.employer, c.enemy, c.like ?? c.id), ...(c.hunt ? [c.hunt.model] : []), ...(runtime.sim.battle?.climb ? STAIR_MODELS : []), ...summons] : [...TOWN_MODELS, ...(!backdrop && runtime.sim.units.length ? YARD_MODELS : [])];
+    const models = preloadModels(['places', ...wanted, ...heroModels(runtime.look ?? look)], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
     await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);
-    // (The great summons' models: only waited for by whoever carries the spell, or the weapon whose special move it is.)
-    void models.then(() => preloadModels(['mAnimals', 'paladin', ...Object.values(SUMMONED).flat()], undefined, true));
+    // (The rest come in behind the game: what's about in the town first, then what's likeliest to be wanted next.)
+    void models.then(warmFxQuietly).then(() => preloadModels(['mAnimals', ...YARD_MODELS, ...summons, ...CHARACTER_MODELS, 'paladin', ...Object.values(SUMMONED).flat()], undefined, true));
     if (!alive.current) return;
     await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.arena.school || runtime.sim.arena.tower ? 'Lighting the candles…' : 'Raising Magacia…');
     if (!alive.current) return;
     try {
       const renderer = (rendererRef.current = createRenderer(gl));
-      const ws = new WorldScene(runtime.sim, runtime.look ?? look, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      const ws = new WorldScene(runtime.sim, runtime.look ?? look, gl.drawingBufferWidth, gl.drawingBufferHeight, backdrop);
       sceneRef.current = ws;
       // Nothing should stall the first time it's shown (least of all in the middle of a special move).
       // (A phone's graphics run on a thread of their own, a queue behind the game: `wait` holds the game until that

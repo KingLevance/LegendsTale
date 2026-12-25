@@ -23,19 +23,24 @@ const WAYS = [
  *  it's caught; and back at the sea. */
 const STEP = 24;
 const upAt = (i: number) => i * STEP;
-const made = WAYS.map((points, way) => {
+const lay = (points: THREE.Vector3[], way: number) => {
   const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
   const n = (points.length - 1) * STEP;
   const at = Array.from({ length: n + 1 }, (_, i) => curve.getPoint(i / n));
   // (No bend tighter than it can go round: worn down till it's smooth.)
-  for (let k = 0; k < 500; k++) {
-    let [px, py, pz] = [at[0].x, at[0].y, at[0].z];
-    for (let i = 1; i < n; i++) {
-      const [p, q] = [at[i], at[i + 1]];
-      const [x, y, z] = [p.x, p.y, p.z];
-      p.set((px + 2 * x + q.x) / 4, (py + 2 * y + q.y) / 4, (pz + 2 * z + q.z) / 4);
-      [px, py, pz] = [x, y, z];
+  for (const c of ['x', 'y', 'z'] as const) {
+    const a = Float64Array.from(at, (p) => p[c]);
+    for (let k = 0; k < 500; k++) {
+      let before = a[0];
+      let here = a[1];
+      for (let i = 1; i < n; i++) {
+        const after = a[i + 1];
+        a[i] = (before + 2 * here + after) / 4;
+        before = here;
+        here = after;
+      }
     }
+    at.forEach((p, i) => (p[c] = a[i]));
   }
   const far = [0];
   for (let i = 1; i <= n; i++) far.push(far[i - 1] + at[i].distanceTo(at[i - 1]));
@@ -59,16 +64,24 @@ const made = WAYS.map((points, way) => {
       square(up[i], back[i].on);
     }
   return { at, far, up };
-});
-const upTo = (way: number, i: number) => made[way].far[i * STEP];
-export const MARK = { sea: upTo(0, 3), coil: upTo(0, 7), coiled: upTo(0, 18), top: upTo(0, 22), prey: upTo(0, 24) + 8, dive: upTo(0, 26) };
-export const BOW = { sea: upTo(1, 2), over: upTo(1, 5), down: upTo(1, 9) };
+};
+// (Worked out when somebody's first about to call it, behind the loading screen, and not as the game opens: a fifth of a
+// second on a phone, and most never will.)
+let laid: ReturnType<typeof lay>[] | null = null;
+export const ways = () => (laid ??= WAYS.map(lay));
+const upTo = (way: number, i: number) => ways()[way].far[i * STEP];
+const marks = () => ({ sea: upTo(0, 3), coil: upTo(0, 7), coiled: upTo(0, 18), top: upTo(0, 22), prey: upTo(0, 24) + 8, dive: upTo(0, 26) });
+const bows = () => ({ sea: upTo(1, 2), over: upTo(1, 5), down: upTo(1, 9) });
+let marked: ReturnType<typeof marks> | null = null;
+let bowed: ReturnType<typeof bows> | null = null;
+export const MARK = () => (marked ??= marks());
+export const BOW = () => (bowed ??= bows());
 /** How far its snout is ahead of where its neck ends, in its own thicknesses. */
 export const SNOUT = 5.8;
 
 /** Where it is, `s` along the way: right, up, on (and which way its back is). */
 export function along(way: number, s: number, out: THREE.Vector3, back?: THREE.Vector3): THREE.Vector3 {
-  const { at, far, up } = made[way];
+  const { at, far, up } = ways()[way];
   let [a, b] = [0, far.length - 1];
   const d = Math.max(0, Math.min(far[b], s));
   while (b - a > 1) {

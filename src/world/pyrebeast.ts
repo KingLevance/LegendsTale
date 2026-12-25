@@ -8,7 +8,7 @@ import {
 } from './cutaway';
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { CRANED, FLAT, HUNG, stage, WARY } from './moves8';
-import { CLOUDS, PB, R, saddle, track, wayAt } from './phoenixway';
+import { CLOUDS, leapAt, PB, R, saddle, track, wayAt } from './phoenixway';
 import { fires } from './spells';
 import { type Beat, flow, type Stance } from './stance';
 
@@ -33,6 +33,7 @@ const WHISTLED: Partial<Stance> = { ...HELD, lean: -0.12, l: [-0.16, 0.12, 0.42]
 const GLANCED: Partial<Stance> = { ...HELD, twist: 0.35, look: 0.85, nod: -0.1 };
 const CROUCHED: Partial<Stance> = { drop: 0.62, lean: 0.62, twist: 0.15, r: [-0.62, -0.35, -0.55], l: [0.6, -0.35, -0.55], rf: [-0.32, 0, 0.2], lf: [0.34, 0, -0.26], nod: -0.35 };
 const SPRUNG: Partial<Stance> = { lean: -0.15, r: [-0.75, 0.6, 0.25], l: [0.75, 0.55, 0.25], rf: [-0.2, -0.95, -0.25], lf: [0.22, -0.55, 0.5], hang: 1, nod: 0.05 };
+const TUCKED: Partial<Stance> = { lean: 0.3, r: [-0.85, 0.2, 0.2], l: [0.85, 0.25, 0.15], rf: [-0.22, -0.5, 0.4], lf: [0.24, -0.62, 0.05], hang: 1, nod: 0.4 };
 const REACHING: Partial<Stance> = { lean: 0.35, r: [-0.75, -0.05, 0.4], l: [0.75, -0.05, 0.4], rf: [-0.3, -0.75, 0.35], lf: [0.32, -0.7, 0.2], hang: 1, nod: 0.3 };
 /** On its back: taking the weight of it; low, a hand in its feathers; flat along its neck, going up; and stood up. */
 const TOOK: Partial<Stance> = { drop: 0.78, lean: 0.85, r: [-0.3, -0.75, 0.45], l: [0.6, -0.2, 0.3], rf: [-0.42, 0, 0.34], lf: [0.42, 0, -0.36], nod: -0.45 };
@@ -111,8 +112,8 @@ function pyrebeast() {
   // ---- The caster.
   const rides = t >= PB.aboard && t < PB.tip;
   const mine: Beat[] = [
-    [0, STOOD], [PB.arm - 0.12, { ...STOOD, drop: 0.12 }], [PB.arm + 0.3, HELD], [PB.whistle - 0.18, HELD], [PB.whistle, WHISTLED], [PB.whistle + 0.4, WHISTLED], [PB.whistle + 0.75, HELD], [2.2, HELD], [2.5, GLANCED], [3.0, GLANCED],
-    [PB.crouch, HELD], [PB.leap - 0.2, CROUCHED], [PB.leap, CROUCHED], [PB.leap + 0.14, SPRUNG], [PB.leap + 0.5, SPRUNG], [PB.aboard - 0.04, REACHING], [PB.aboard + 0.14, TOOK], [PB.aboard + 0.5, RODE], [PB.beat + 0.1, RODE], [PB.beat + 0.45, CLUNG],
+    [0, STOOD], [PB.arm - 0.12, { ...STOOD, drop: 0.12 }], [PB.arm + 0.3, HELD], [PB.whistle - 0.18, HELD], [PB.whistle, WHISTLED], [PB.whistle + 0.4, WHISTLED], [PB.whistle + 0.75, HELD], [2.2, HELD], [2.45, GLANCED], [2.85, GLANCED],
+    [PB.crouch, HELD], [PB.leap - 0.2, CROUCHED], [PB.leap, CROUCHED], [PB.leap + 0.14, SPRUNG], [PB.leap + 0.3, SPRUNG], [PB.leap + 0.5, TUCKED], [PB.leap + 0.7, TUCKED], [PB.aboard - 0.1, REACHING], [PB.aboard + 0.14, TOOK], [PB.aboard + 0.5, RODE], [PB.beat + 0.1, RODE], [PB.beat + 0.45, CLUNG],
     [8.5, CLUNG], [PB.top - 0.25, RODE], [PB.top + 0.05, CREST], [PB.tip - 0.4, CREST], [PB.tip - 0.08, COILED], [PB.tip + 0.16, SENT], [PB.tip + 0.55, SENT], [PB.tip + 0.95, SPREAD], [PB.gone, SPREAD],
     [PB.blow, SPREAD], [PB.land - 1, DRIFTED], [PB.land - 0.06, DRIFTED], [PB.land + 0.08, LANDED], [PB.land + 0.4, LANDED], [PB.land + 0.75, GAZED], [PB.sweep, GAZED], [PB.sweep + 0.2, BRACED], [PB.ash + 0.2, BRACED], [PB.ash + 0.7, GAZED],
     [PB.stir - 0.2, { ...GAZED, nod: -0.1 }], [PB.stir + 0.75, STOOD], [PB.stir + 1.15, PERCH], [PB.perch - 0.02, PERCH], [PB.perch + 0.12, DIPPED], [PB.perch + 0.45, { ...PERCH, look: -0.6 }], [PB.off - 0.3, { ...PERCH, look: -0.6 }], [PB.off - 0.12, DIPPED],
@@ -121,31 +122,34 @@ function pyrebeast() {
   pose(flow(t, mine));
   if (t < PB.leap) stand(c.px, c.pz);
   else if (t < PB.tip) {
-    // Up; and down on its back as it comes under; and with it from there.
-    const s = saddle(t, way, w.climb, w.lean, R);
-    const [x, y, z] = [bx + s.x, by + s.y, bz + s.z];
-    const k = seg(PB.leap, PB.aboard);
+    // Up, high, and it goes under them, head first; down on its back, behind its neck; and with it from there.
+    const own = saddle(t, way, w.climb, w.lean, R);
+    // (Come down a little far on, and carried back to where they'll ride.)
+    const slip = 0.5 * (1 - easeOut(seg(PB.aboard, PB.aboard + 0.4)));
+    let [px, py, pz] = [bx + own.x + Math.sin(way) * slip, by + own.y, bz + own.z + Math.cos(way) * slip];
+    if (!rides) {
+      const w1 = wayAt(PB.aboard, from, level, side);
+      const s1 = saddle(PB.aboard, yaw0, w1.climb, w1.lean, R);
+      const j = leapAt(t, g0 + w1.h + s1.y - g1);
+      px = lerp(c.px, PX(w1.d, w1.e) + s1.x + sx * slip, j.along);
+      pz = lerp(c.pz, PZ(w1.d, w1.e) + s1.z + cz * slip, j.along);
+      py = g1 + j.high;
+    }
     const tip1 = rides ? -w.climb * seg(PB.aboard, PB.aboard + 0.3) : 0;
     tumble(tip1, 0);
     // (Tipped about their middle: the feet stay where they are.)
     const half = c.ph * 0.5;
     const back = half * Math.sin(tip1);
-    const ox = Math.sin(way) * back;
-    const oz = Math.cos(way) * back;
-    const oy = half * (Math.cos(tip1) - 1);
-    const px = lerp(c.px, x, sm(k) * 0.5 + 0.5 * k) + ox;
-    const pz = lerp(c.pz, z, sm(k) * 0.5 + 0.5 * k) + oz;
-    const py = lerp(g1, y, k * k) + 4 * 2.1 * k * (1 - k) + oy;
-    stand(px, pz, yaw0, 0);
-    c.lift = Math.max(0, py - st.p.y);
+    stand(px + Math.sin(way) * back, pz + Math.cos(way) * back, yaw0, 0);
+    c.lift = Math.max(0, py + half * (Math.cos(tip1) - 1) - st.p.y);
   } else if (t < PB.gone) {
-    // Off its back, and falling after it.
+    // Up off its back, and falling after it.
     const w0 = wayAt(PB.tip, from, level, side);
     const s0 = saddle(PB.tip, yaw0, w0.climb, w0.lean, R);
     const a = t - PB.tip;
-    const d = -4.6 * a;
+    const d = 2 * a; // (up and a little on, and it goes from under them: clear of its tail as that comes up)
     stand(PX(w0.d, w0.e) + s0.x + sx * d, PZ(w0.d, w0.e) + s0.z + cz * d, yaw0);
-    c.lift = g0 + w0.h + s0.y + 3.4 * a - 7.5 * a * a - st.p.y;
+    c.lift = g0 + w0.h + s0.y + 5 * a - 7.5 * a * a - st.p.y;
     tumble(lerp(0, 1.0, sm(seg(PB.tip + 0.5, PB.tip + 1.05))) - 0.35 * Math.sin(Math.PI * seg(PB.tip, PB.tip + 0.6)), 0);
   } else {
     // Down on the hot air it threw up, and on to the near edge of what it did.
@@ -536,7 +540,9 @@ function pyrebeast() {
     showAll();
     const k = sm(seg(PB.answer, 3.85));
     const u = sm(seg(PB.beat + 0.2, PB.cloud));
-    const e = eye(from + lerp(lerp(2.9, 8.5, k), 6, u), lerp(lerp(-1.6, -10, k), -11, u) * side, level * (1 - u) + lerp(1.15, 3.1, k), 0.8);
+    // (And up, to look down on to its back as they land there, over the near wing.)
+    const over1 = sm(seg(3.75, 4.75)) * (1 - sm(seg(5.05, PB.beat + 0.1)));
+    const e = eye(from + lerp(lerp(2.9, 8.5, k), 6, u), lerp(lerp(-1.6, -10, k), -11, u) * side, level * (1 - u) + lerp(1.15, 3.1, k) + 4.2 * over1, 0.8);
     const m = sm(seg(2.7, 4.2)); // (off them, and on to it)
     const low = 1 - seg(4.6, 5.8);
     const mx = lerp(PX(from - 1.2, 1.2 * side), lerp(bx, p.x, 0.35 * low), m);

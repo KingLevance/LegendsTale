@@ -6,9 +6,9 @@ export const PB = {
   arm: 0.3, // an arm held up, as a falconer does
   whistle: 0.95, // two fingers to the mouth
   answer: 1.6, // a second sun comes up behind them
-  crouch: 3.35, // it's nearly on them: down on bent knees
-  leap: 3.95, // up
-  aboard: 4.8, // and it's under them
+  crouch: 3.12, // it's nearly on them: down on bent knees
+  leap: 3.68, // up, high, and it ducks its head and goes under them
+  aboard: 4.8, // and down on its back, behind its neck
   beat: 5.65, // one great beat, over the foe
   cloud: 7.2, // up into the clouds
   top: 9.55, // and out over them, wings wide against the sun
@@ -60,11 +60,14 @@ const TOP = CLOUDS + 21;
 const WAY = [
   [PB.answer - 0.2, -96, 17, 27, 1, -0.16, 0],
   [2.3, -58, 12, 17, 1, -0.24, -0.22],
-  [3.1, -27, 5.5, 7.6, 1, -0.2, -0.3],
-  [3.75, -9.5, 1.2, 3.1, 1, 0.02, -0.16],
-  [4.35, -2.6, 0.1, 2.7, 1, 0.2, 0],
-  [PB.aboard, 0.9, 0, 2.75, 1, 0.16, 0],
-  [5.25, 1.6, 0, 3.6, 0.62, 0.22, 0],
+  [3.1, -27.5, 5.5, 7.4, 1, -0.2, -0.3],
+  // (Low and flat under the caster, who's in the air over it; and it gives as they come down.)
+  [3.68, -11.5, 1, 2.9, 1, -0.04, -0.14],
+  [4, -6.1, 0.2, 2.45, 1, 0, 0],
+  [4.4, -1.6, 0, 2.45, 1, 0.03, 0],
+  [PB.aboard, 1.5, 0, 2.6, 1, 0.08, 0],
+  [PB.aboard + 0.16, 2.4, 0, 2.25, 0.97, 0.1, 0],
+  [5.25, 2.2, 0, 3.4, 0.68, 0.22, 0],
   [PB.beat + 0.1, 1.5, 0, 6.6, 0.1, 0.62, 0],
   [6.4, 6, 0, 16.5, 0, 0.95, 0.05],
   [PB.cloud, 12.5, 0, CLOUDS - 9, 0, 1.05, 0.1],
@@ -102,10 +105,12 @@ type Row = [t: number, beats: number, amp: number, lift: number, curl: number, s
 const GREAT: Row[] = [
   [PB.answer - 0.2, 0, 0.35, 0.05, 0.05, 0.75, 0, 1.15, 1.42, 0.3],
   [2.4, 0.75, 0.5, 0.08, 0.08, 0.7, 0, 1.15, 1.42, 0.12],
-  [3.1, 1.75, 0.42, 0.1, 0.08, 0.75, 0, 1.1, 1.4, 0.04],
-  // (Wings up and wide to brake, as it comes under them; and down, taking the weight of them.)
-  [3.95, 2.25, 0.42, 0.2, 0.16, 0.45, 0, 0.95, 1.12, 0],
-  [PB.aboard - 0.05, 2.75, 0.36, 0.08, 0.05, 0.5, 0, 1, 1.24, 0],
+  [3.1, 1.75, 0.42, 0.1, 0.08, 0.75, 0, 1.0, 1.4, 0.04],
+  // (Wings up and wide and its head down, as it goes under them; then wings down, taking the weight of them, and its head up.)
+  [3.68, 2.15, 0.4, 0.16, 0.12, 0.5, 0, 0.1, 1.42, 0],
+  [3.92, 2.3, 0.36, 0.16, 0.12, 0.45, 0, -0.3, 1.45, 0],
+  [4.6, 2.48, 0.3, 0.12, 0.08, 0.45, 0, -0.26, 1.42, 0],
+  [PB.aboard + 0.06, 2.7, 0.3, 0.08, 0.05, 0.5, 0, -0.05, 1.38, 0],
   [PB.beat - 0.35, 3.2, 0.62, 0.24, 0.16, 0.45, 0, 1.05, 1.28, 0.05],
   [PB.beat + 0.12, 3.75, 0.78, 0.06, 0, 0.5, 0, 1.05, 1.32, 0],
   [6.35, 4.7, 0.6, 0.12, 0.08, 0.6, 0, 1.05, 1.36, 0.05],
@@ -157,18 +162,32 @@ export function birdPose(which: number, t: number): BirdPose {
   return posed;
 }
 
-/** Where a rider's feet go, from its middle: this far on from there toward its head, and this far up out of its back
- *  (as it stands, in its own measure: a quarter of the way across its wings is 1). */
-const SADDLE = { on: 0.13, up: 0.17 };
+/** Where a rider's feet go, from its middle: this far on from there toward its head (behind it: clear of its neck, however
+ *  far back that's lifted), and this far up out of its back (as it stands, in its own measure: a quarter of the way across
+ *  its wings is 1). */
+const SADDLE = { on: -0.33, up: 0.25 };
 /** The same out in the world: `yaw` the way it's going, `climb` its nose up, `lean` over to its right, `r` its size. */
 export function saddle(t: number, yaw: number, climb: number, lean: number, r: number) {
-  const a = birdPose(0, t).pitch;
+  const b = birdPose(0, t);
+  const a = b.pitch;
+  const back = SADDLE.up - 0.07 * b.amp * Math.sin(b.beats * Math.PI * 2); // (up and down with it: phoenix.ts)
   // (Lying at `a`: on is mostly forward, and up mostly up.)
-  const f0 = SADDLE.on * Math.sin(a) - SADDLE.up * Math.cos(a);
-  const u0 = SADDLE.on * Math.cos(a) + SADDLE.up * Math.sin(a);
+  const f0 = SADDLE.on * Math.sin(a) - back * Math.cos(a);
+  const u0 = SADDLE.on * Math.cos(a) + back * Math.sin(a);
   const u1 = u0 * Math.cos(lean);
   const right = u0 * Math.sin(lean);
   const f = f0 * Math.cos(climb) - u1 * Math.sin(climb);
   const u = f0 * Math.sin(climb) + u1 * Math.cos(climb);
   return { x: r * (Math.sin(yaw) * f - Math.cos(yaw) * right), y: r * u, z: r * (Math.cos(yaw) * f + Math.sin(yaw) * right) };
+}
+
+/** How high the caster's feet go over the ground they leave, at the top of the leap: over its neck, and to spare. */
+const OVER = 6;
+/** The caster in the air, `leap` to `aboard`: how far along to where they come down (0..1), and how high over where they
+ *  left, for a landing `down` over it. (As anything thrown goes: up, and over, and down.) */
+export function leapAt(t: number, down: number) {
+  const k = Math.min(1, Math.max(0, (t - PB.leap) / (PB.aboard - PB.leap)));
+  const top = Math.max(OVER, down + 1);
+  const up = 2 * top + 2 * Math.sqrt(top * (top - down));
+  return { along: k * (0.5 + 0.5 * k), high: up * k - (up - down) * k * k };
 }

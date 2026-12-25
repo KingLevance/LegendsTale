@@ -260,7 +260,7 @@ const FLAT_ICE = new THREE.MeshPhongMaterial({ color: '#d8f6ff', emissive: '#6fd
 
 export class CutStage {
   readonly group = new THREE.Group();
-  private cards = new FxCards(440);
+  private cards: FxCards;
   /** The props' looks, by kind: as many of each as have ever been wanted at once (see STOCK). */
   private pool = new Map<PropKind, Look[]>();
   private used = new Map<PropKind, number>();
@@ -290,7 +290,8 @@ export class CutStage {
   /** The move playing now (or last played: kept for the glide back). */
   cut: Cut | null = null;
 
-  constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+  constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, later = false) {
+    this.cards = new FxCards(440, later);
     scene.add(this.group, this.cards.group, camera);
     // What the spells show all the time is made now (and so readied with everything else, behind the loading screen),
     // not the first time a spell wants it.
