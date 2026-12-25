@@ -1,5 +1,6 @@
 /* Everything drawn. It reads the simulation each frame and never changes it: the ground and props are built once, the
    figures, missiles and effects are moved to match the sim. */
+import { GATE_UP, ironGate } from './holdfast';
 import { namesLeft } from './king';
 import { nextFrame, once, place } from './bones';
 import { GLOW_LAYER, GLOWING, PostFx, isLight, lying, setGround, soften, standsUp } from './post';
@@ -377,6 +378,9 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   hammer0: { clip: '2H_Melee_Attack_Chop', time: 0.6 },
   hammer1: { clip: '2H_Melee_Attack_Slice', time: 0.55 },
   hammer2: { clip: 'Melee_1H_Attack_Jump_Chop', time: 0.85, whole: true },
+  flail0: { clip: '1H_Melee_Attack_Slice_Horizontal', time: 0.52 },
+  flail1: { clip: '1H_Melee_Attack_Slice_Diagonal', time: 0.52 },
+  flail2: { clip: '1H_Melee_Attack_Chop', time: 0.72, whole: true },
   axe0: { clip: '2H_Melee_Attack_Slice', time: 0.62, whole: true },
   axe1: { clip: '2H_Melee_Attack_Chop', time: 0.6, whole: true, from: 0.1 },
   axe2: { clip: '2H_Melee_Attack_Spin', time: 0.75, whole: true },
@@ -405,6 +409,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   'charge.spear': { clip: '2H_Melee_Attack_Stab', time: 0.9, hold: 0.24 },
   'charge.scythe': { clip: '2H_Melee_Attack_Slice', time: 0.9, hold: 0.24 },
   'charge.hammer': { clip: '2H_Melee_Attack_Chop', time: 0.9, hold: 0.3 },
+  'charge.flail': { clip: 'Spellcast_Raise', time: 0.9, hold: 0.45 },
   'charge.axe': { clip: '2H_Melee_Attack_Chop', time: 0.9, hold: 0.3 },
   'charge.cannon': { clip: '2H_Ranged_Aiming', time: 0.9, hold: 0.5 },
   'heavy.staff': { clip: 'Spellcast_Shoot', time: 0.5, whole: true },
@@ -419,6 +424,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   'heavy.spear': { clip: '2H_Melee_Attack_Stab', time: 0.55, whole: true, from: 0.24 },
   'heavy.scythe': { clip: '2H_Melee_Attack_Spin', time: 0.6, whole: true },
   'heavy.hammer': { clip: '2H_Melee_Attack_Chop', time: 0.55, whole: true, from: 0.3 },
+  'heavy.flail': { clip: '1H_Melee_Attack_Chop', time: 0.55, whole: true, from: 0.25 },
   'heavy.axe': { clip: '2H_Melee_Attack_Chop', time: 0.55, whole: true, from: 0.3 },
   'heavy.cannon': { clip: '2H_Ranged_Aiming', time: 0.95, kick: 0.02 },
   'air.staff': { clip: 'Spellcast_Raise', time: 0.5 },
@@ -433,6 +439,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   'air.spear': { clip: '2H_Melee_Attack_Chop', time: 0.5, whole: true },
   'air.scythe': { clip: '2H_Melee_Attack_Chop', time: 0.55, whole: true },
   'air.hammer': { clip: '2H_Melee_Attack_Chop', time: 0.6, whole: true },
+  'air.flail': { clip: '1H_Melee_Attack_Chop', time: 0.6, whole: true },
   'air.axe': { clip: '2H_Melee_Attack_Chop', time: 0.6, whole: true },
   'air.cannon': { clip: '2H_Ranged_Shoot', time: 0.4, kick: 0 },
   'dash.staff': { clip: '2H_Melee_Attack_Spin', time: 0.45, whole: true },
@@ -447,6 +454,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   'dash.spear': { clip: '2H_Melee_Attack_Stab', time: 0.4, whole: true, from: 0.2 },
   'dash.scythe': { clip: '2H_Melee_Attack_Slice', time: 0.45, whole: true, from: 0.15 },
   'dash.hammer': { clip: '2H_Melee_Attack_Slice', time: 0.5, whole: true, from: 0.15 },
+  'dash.flail': { clip: '2H_Melee_Attack_Spin', time: 0.45, whole: true },
   'dash.axe': { clip: '2H_Melee_Attack_Slice', time: 0.5, whole: true, from: 0.15 },
   'dash.cannon': { clip: '2H_Ranged_Shoot', time: 0.45, kick: 0 },
   'charge.drum': { clip: 'Dualwield_Melee_Attack_Chop', time: 0.9, hold: 0.28 },
@@ -941,6 +949,8 @@ export class WorldScene {
   private bolts = new Bolts();
   private lastEffect = 0;
   /** What was so last frame, for the sounds that mark a change (a portal opening, a special move beginning...). */
+  private irongate?: THREE.Group;
+  private gateUp = 0;
   private heard = { travel: '', gate: false, intro: 0, spin: -1, cut: '', at: 0, shook: 0, hits: 0, total: false, flash: 0, casts: 0 };
   private shake = 0;
   private emitCarry = 0;
@@ -2768,6 +2778,22 @@ export class WorldScene {
     if (errand) (this.night ??= new NightView(this.scene, sim, errand)).update(sim, errand, dt, this.clock, glows, (e) => this.particles.emit(e));
     const post = sim.battle?.feather;
     if (post) (this.feather ??= new FeatherView(this.scene, post, sim.arena.heightAt(post.x, post.z))).update(post, dt, this.clock, glows);
+    const shut = sim.battle?.shut;
+    if (shut) {
+      const [, at] = shut;
+      if (!this.irongate) {
+        this.irongate = ironGate();
+        this.irongate.position.set(at.x, sim.arena.heightAt(at.x, at.z), at.z);
+        this.scene.add(this.irongate);
+        this.gateUp = 0;
+      }
+      if (at.broken && this.gateUp < 1) {
+        // (Up by jerks, a pull at a time.)
+        this.gateUp = Math.min(1, this.gateUp + dt * 0.4 * (0.35 + Math.abs(Math.sin(this.clock * 5))));
+        this.irongate.position.y = sim.arena.heightAt(at.x, at.z) + GATE_UP * this.gateUp;
+        if (dt > 0) this.particles.emit({ x: at.x + (Math.random() - 0.5) * 7, y: this.irongate.position.y + 0.2, z: at.z, vy: -1, spread: 0.6, life: 0.7, size: 0.5, grow: 1.4, color: '#a89478', alpha: 0.4, drag: 1, glow: false });
+      }
+    }
     // What's being hunted, till it's found: something going up from where it is, to be seen over the trees.
     const den = sim.battle?.hunt;
     if (sim.battle?.climb) this.readyStep(sim);
@@ -3047,6 +3073,15 @@ export class WorldScene {
         ch.tome = ch.ease && !sim.cut && (sim.battle || this.bookUse > 0) ? { cast: this.bookCast } : null;
       }
       if (ch.steps) litSteps(ch.steps, cut ? (cut.id === 'mindthestep' ? stepsLit(cut.t) : 0) : (p.steps?.n ?? 0));
+      if (ch.flail) {
+        const f = ch.flail;
+        [f.at, f.iron, f.hidden] = [p.ball ?? null, p.iron, !!cut?.bare || lying];
+        // (Dragged along behind: a furrow of dust, and sparks off the stones.)
+        if (f.drag > 2.5 && dt > 0 && Math.random() < dt * 26) {
+          this.particles.emit({ x: f.spot.x, y: f.spot.y + 0.12, z: f.spot.z, vx: 0, vz: 0, spread: 0.6, life: 0.6, size: 0.55, grow: 1.8, color: '#b09a78', alpha: 0.4, drag: 2, glow: false });
+          if (Math.random() < 0.4) this.particles.emit({ x: f.spot.x, y: f.spot.y + 0.1, z: f.spot.z, vx: 0, vy: 2.5, vz: 0, spread: 1.6, life: 0.3, size: 0.12, color: '#ffffff', fadeTo: '#ff9a3c', gravity: 9, drag: 1 });
+        }
+      }
       ch.update(dt);
       this.wingLight(ch, p, dt);
       if (cut) {

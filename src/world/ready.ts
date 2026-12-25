@@ -5,7 +5,7 @@ import type { PropKind } from './cutaway';
 
 type Needs = Partial<Record<PropKind, number>>;
 /** The nine kings, each a whole figure with a sword of his own; ten steps of light, and an echo; a shadow, and its sunset; the Clans' dead. */
-const BY_STAFF: Partial<Record<StaffId, Needs>> = { ninecrown: { kingecho: 9, crownblade: 1 }, tenthstep: { lightstair: 1, loosestep: 1, steplance: 1, stairecho: 1 }, longshadow: { shade: 2, lowsun: 1 }, winterkeep: { clansman: 5, clanranks: 1, iceaxe: 1, spire: 24, snowburst: 4 } };
+const BY_STAFF: Partial<Record<StaffId, Needs>> = { ninecrown: { kingecho: 9, crownblade: 1 }, tenthstep: { lightstair: 1, loosestep: 1, steplance: 1, stairecho: 1 }, longshadow: { shade: 2, lowsun: 1 }, holdfast: { irontide: 1, ironball: 1, ironchain: 1, irontake: 4, cloudsea: 1, emberdusk: 1 }, winterkeep: { clansman: 5, clanranks: 1, iceaxe: 1, spire: 24, snowburst: 4 } };
 /** Which blood it'll be is luck, so all of the rare kinds: one of each thing they're made of (each has paint of its own
     to be worked out, and more of the same are quick). */
 const BY_SPELL: Partial<Record<SpellId, Needs>> = {

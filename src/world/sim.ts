@@ -48,6 +48,9 @@ import './afraid';
 import './mindthestep';
 import { BREAK_WIDE, KEEPS, KEPT, KEPT_MOST } from './axeblows';
 import './winterkeeps';
+import type { BallAt } from './holdfast';
+import { IRON_MOST, TAKES, weighed, wind as windFlail } from './flailblows';
+import './ironremembers';
 import { climbed, climbOn, cooled, type Lit } from './stairblows';
 import { BLOOD_CUT } from './moves15';
 import './moves5';
@@ -165,6 +168,7 @@ export const ARMS: Partial<Record<WeaponKind, ArmStep[]>> = {
   talismans: [{ rate: 1 }, { rate: 1 }, { rate: 1.6 }],
   spear: [{ rate: 1, dash: 3.4 }, { rate: 1, dash: 3.4 }, { rate: 1.6, dash: 2.6 }],
   scythe: [{ rate: 1, dash: 2.4 }, { rate: 1, dash: 2.4 }, { rate: 1.7, dash: 2.4 }],
+  flail: [{ rate: 1, dash: 3.4 }, { rate: 1, dash: 3.4 }, { rate: 1.8, dash: 3.4 }],
   axe: [{ rate: 1, dash: 2.4 }, { rate: 1, dash: 2.4 }, { rate: 1.7, dash: 2.4 }],
   hammer: [{ rate: 1, dash: 2.2 }, { rate: 1, dash: 2.2 }, { rate: 1.6, dash: 2.6 }],
   cannon: [{ rate: 1 }, { rate: 1 }, { rate: 1.5 }],
@@ -305,6 +309,9 @@ export interface Player {
   /** The Demon Sword: how many slices are left in it from the souls it took in Rend Reality (each swing hurls one). They
       keep until they're used, it's put away, or you fall. */
   slices: number;
+  /** Holdfast: how many have left their swords and helmets on the ball this fight; and, while a blow has it, where it is. */
+  iron: number;
+  ball?: BallAt | null;
   /** The mirror: what has gone into it and not come out yet (see `guarded`). */
   stored: number;
   /** Is it a mirror you carry? */
@@ -661,6 +668,8 @@ export interface Battle {
   night?: Night;
   /** What this contract's out to put down, if it's one of its own (see hunt.ts). */
   hunt?: Hunt;
+  /** A gate that's shut for as long as they've got hold of it: what's in your way (broken, once it's up). */
+  shut?: Obstacle[];
   /** Somewhere to hang Pell's feather, if you've got it with you. */
   feather?: FeatherPost;
   /** The King's Stair (see climb.ts). */
@@ -794,6 +803,7 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
     stormCd: 0,
     lit: false,
     slices: 0,
+    iron: 0,
     stored: 0,
     mark: 0,
     litIdle: 0,
@@ -1234,6 +1244,10 @@ function arrive(sim: Sim, h: Hunt, b: Battle, x: number, z: number) {
 /** And is put down: whatever was with them goes too. */
 function huntOver(sim: Sim, h: Hunt, u: Unit) {
   h.over = true;
+  if (sim.battle?.shut) {
+    for (const o of sim.battle.shut) o.broken = true;
+    sim.cues.push({ type: 'sound', id: 'chain', x: sim.battle.shut[1].x, z: sim.battle.shut[1].z, reach: 120, vol: 1 });
+  }
   Object.assign(h, { marks: [], lines: [], waves: [], grasp: null, move: 'none', hint: null });
   say(h, h.def.end);
   for (const o of sim.units) if (o !== u && o.team === 1 && o.state !== 'dead') damageUnit(sim, o, o.hp + 1, false, h.def.element, true); // (no shield keeps it off)
@@ -1284,10 +1298,12 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   } else {
     garrison(sim);
     // A raid starts with your warband already well down the field.
-    Object.assign(sim.player, freeSpot(arena, 0, 20, PLAYER_RADIUS));
+    // (Drakmoor's gate is half way up it already, and you come to that by the road.)
+    const down = contractId === 'chainhouse' ? 54 : 20;
+    Object.assign(sim.player, freeSpot(arena, 0, down, PLAYER_RADIUS));
     sim.player.y = arena.heightAt(sim.player.x, sim.player.z);
     const band = contract.allies * 2;
-    armyKinds(band).forEach((k, i) => spawnUnit(sim, 0, k, (i - (band - 1) / 2) * 3, 10, allyScale * 1.3));
+    armyKinds(band).forEach((k, i) => spawnUnit(sim, 0, k, (i - (band - 1) / 2) * 3, down - 10, allyScale * 1.3));
     spawnWave(sim, battle);
   }
   if (call) battle.rival = makeRival(call);
@@ -1299,6 +1315,11 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     const [x, z] = contract.hunt.at;
     battle.hunt = makeHunt(contract, freeSpot(arena, x * GROW * (arena.place?.mirrored ? -1 : 1), z * GROW, 2));
     battle.feed = []; // (what you're to do is at the top of the screen: see huntLabel)
+    // (Drakmoor's gate, shut till whoever's got its chain lets go.)
+    if (contractId === 'chainhouse') {
+      battle.shut = [-2.6, 0, 2.6].map((dx) => ({ kind: 'part', x: dx, z: -14 * GROW, r: 1.45, h: 9, rot: 0, s: 1 }));
+      arena.obstacles.push(...battle.shut);
+    }
   }
   if (contractId === STAIR) {
     battle.climb = makeClimb(from, stats.climber);
@@ -2188,6 +2209,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   if (u.hp > 0) return;
   u.state = 'dead';
   if (fromPlayer && !tick && keepable(sim, u)) keep(sim, u);
+  if (fromPlayer && takes && !sim.cut && u.team === 1) take(sim, u);
   if (h && h.who === u) huntOver(sim, h, u);
   u.timer = RESPAWN + sim.random() * 3;
   u.target = null;
@@ -2225,6 +2247,16 @@ function keep(sim: Sim, u: Unit) {
   if (all.length >= KEPT_MOST) all.sort((a, b) => a.kept! - b.kept!)[0].kept = 0;
   u.kept = KEPT;
   u.frozen = u.stun = u.down = 0;
+}
+
+/** A blow of Holdfast's is landing (the same way). */
+let takes = false;
+/** Their sword's on the ball now, and so is their helmet. */
+function take(sim: Sim, u: Unit) {
+  const p = sim.player;
+  if (p.iron >= IRON_MOST) return;
+  p.iron++;
+  startAct(sim, 'flail.take', 'earth', { x: u.x, y: u.y, z: u.z, pow: 0, rad: Math.min(1.6, u.def.scale) });
 }
 
 /** Who might be carrying one: champions, monsters and mages. */
@@ -3147,7 +3179,7 @@ export function startAct(sim: Sim, id: string, element: Element, o: { x: number;
 
 /** The scripts whose blows are heavy enough to break ice: any weapon's heavy blow or one out of the air, and whatever the
     hammer and the gauntlets do. */
-const HEAVY_ACT = /^(heavy|air)\.|\.(hammer|gauntlets|axe)$|^(hammer|gauntlets)/;
+const HEAVY_ACT = /^(heavy|air)\.|\.(hammer|gauntlets|axe|flail)$|^(hammer|gauntlets)/;
 
 /** What stands on the field has changed: work out afresh what's near where. */
 function regrid(arena: Arena) {
@@ -3361,9 +3393,10 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
     counts = a.id;
     heavy = HEAVY_ACT.test(a.id);
     keeps = KEEPS.test(a.id);
+    takes = TAKES.test(a.id);
     runAct(sim, kit, sim.cues, sim.feel, a, actDef(a.id)!, dt);
   }
-  heavy = keeps = false;
+  heavy = keeps = takes = false;
   sim.acts = acts.filter((a) => a.c.t < a.c.dur);
 }
 
@@ -3422,7 +3455,7 @@ const PLUNGE_SPEED = 42;
 const PLUNGE_REACH = 9;
 /** The weapons that fight close: they come down with you, and close on a foe with a heavy blow or out of a blink. How
     near each wants to be. (The rest loose theirs from where you are.) */
-const CLOSE: Partial<Record<WeaponKind, number>> = { gauntlets: 1.5, daggers: 1.6, spear: 3, scythe: 2.6, hammer: 2.4, axe: 2.6, chains: 4, sword: 2, drum: 2.6, mirror: 1.8 };
+const CLOSE: Partial<Record<WeaponKind, number>> = { gauntlets: 1.5, daggers: 1.6, spear: 3, scythe: 2.6, hammer: 2.4, axe: 2.6, flail: 3.6, chains: 4, sword: 2, drum: 2.6, mirror: 1.8 };
 
 /** One of those three, struck: aimed as any blow is, its script started. `far`: how far off a foe may be to be closed on. */
 function strikeOut(sim: Sim, how: 'heavy' | 'air' | 'dash', weapon: StaffDef, camYaw: number, pow: number, k: number, far: number): number {
@@ -3444,7 +3477,7 @@ function strikeOut(sim: Sim, how: 'heavy' | 'air' | 'dash', weapon: StaffDef, ca
     }
   }
   const color = weapon.kind === 'sword' ? (weapon.color ?? ELEMENT_COLOR_OF[weapon.element]) : undefined;
-  startAct(sim, `${how}.${weapon.kind}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow: pow * climbed(p.steps), rad: k, count: how === 'heavy' ? p.stored : 0, color, core: color && paler(color, 0.75), targets: target ? [target] : [] });
+  startAct(sim, `${how}.${weapon.kind}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow: pow * climbed(p.steps) * (weapon.kind === 'flail' ? weighed(p.iron) : 1), rad: k, count: how === 'heavy' ? p.stored : 0, color, core: color && paler(color, 0.75), targets: target ? [target] : [] });
   if (weapon.id === 'longshadow') startAct(sim, `shade.${how}`, 'shadow', { x: p.x, y: p.y, z: p.z, yaw, pow, rad: k });
   p.yaw = yaw;
   p.staffCd = RECOVER;
@@ -3559,6 +3592,9 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   const weapon = STAFFS[loadout.staff];
   if (weapon.kind !== 'sword') p.lit = false;
   if (weapon.id !== 'demonblade') p.slices = 0;
+  if (weapon.kind !== 'flail') p.iron = 0;
+  else if (p.charge > 0) windFlail(p, p.charge);
+  else if (p.plunge > 0) p.ball = { x: -Math.sin(p.yaw) * 0.6, y: 3.6, z: -Math.cos(p.yaw) * 0.6 };
   p.behind = weapon.kind === 'mirror';
   if (!p.behind) p.stored = 0;
   p.steps = weapon.id === 'tenthstep' ? cooled(p.steps, dt) : undefined;
@@ -4007,7 +4043,7 @@ function armAttack(sim: Sim, weapon: StaffDef, camYaw: number, stats: BattleStat
       }
     }
   }
-  startAct(sim, `arm.${weapon.kind}${step}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow: stats.power * climbed(p.steps), targets: target ? [target] : [] });
+  startAct(sim, `arm.${weapon.kind}${step}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow: stats.power * climbed(p.steps) * (weapon.kind === 'flail' ? weighed(p.iron) : 1), targets: target ? [target] : [] });
   if (weapon.id === 'longshadow') startAct(sim, `shade.arm${step}`, 'shadow', { x: p.x, y: p.y, z: p.z, yaw, pow: stats.power });
   return { what: `${weapon.kind}${step}`, yaw };
 }
@@ -6187,6 +6223,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
 
 export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
   const own = stats;
+  sim.player.ball = null; // (a blow says where it is every step it has it)
   // (On the King's Stair there's what you've been given, too.)
   if (sim.battle?.climb) stats = boosted(sim.battle.climb, stats);
   sim.worn = stats;

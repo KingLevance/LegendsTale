@@ -158,6 +158,7 @@ const GAIN: Record<SfxId, number> = {
   hurt: 0.7,
   block: 0.5,
   clang_big: 0.5,
+  chain: 0.45,
   slam: 0.6,
   finisher: 0.85,
   thunder: 0.7,

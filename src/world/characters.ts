@@ -21,6 +21,7 @@ import { glow, paint, plastic } from './art';
 import { makeHilt } from './gear';
 import { holder, HOLDS } from './hold';
 import { bear, CARRIES, type Kept, MANNERS, type Now } from './manners';
+import { flailHaft, liveFlail, type LiveFlail } from './holdfast';
 import { frostAxe } from './frostaxe';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
@@ -498,6 +499,8 @@ export interface Character {
   names?: THREE.Object3D[];
   /** The lights up the back of the Tenth Step's blade: how many of them show is up to the scene, too. */
   steps?: THREE.Mesh;
+  /** The ball on its chain, if that's what it holds: where a blow has it, and how much is stuck to it, are up to the scene. */
+  flail?: LiveFlail;
   /** Places on a weapon that burns (along a scythe's blade): the scene lights wisps of flame at them. */
   aura?: THREE.Object3D[];
   /** What it has in its hands, the right then the left (whichever there are): a resonant weapon's light is hung on them. */
@@ -714,7 +717,7 @@ const BASE_SPEED = { walk: 0.95, back: 2.6, run: 4.6, aside: 3.36 };
 const nearer = (k: number, to: number, rate: number, dt: number) => k + (to - k) * (1 - Math.exp(-rate * dt));
 const soft = (k: number) => k * k * (3 - 2 * k);
 /** Whatever's held in the right hand alone, and leaves the left with nothing to do. */
-const ONE_HANDED = new Set<Kept>(['staff', 'wand', 'sword', 'hammer', 'axe', 'talismans', 'scythe']);
+const ONE_HANDED = new Set<Kept>(['staff', 'wand', 'sword', 'hammer', 'axe', 'flail', 'talismans', 'scythe']);
 /** How the hero stands with a weapon that isn't simply let hang: the clip, and whether it's carried so on the move. */
 const STANCE: Partial<Record<NonNullable<CharacterOpts['weapon']>, { idle: string; carry?: boolean; air?: boolean }>> = {
   spear: { idle: '2H_Melee_Idle', carry: true },
@@ -953,6 +956,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const carry = acrossHold && right ? backCarry(root, body, acrossHold, right) : null;
   if (chains) casters.push(...chains.meshes);
   const threads = held.threads && held.right && held.left ? liveThreads(root, [held.right, held.left], held.threads) : null;
+  const flail = held.flail ? liveFlail(root, held.flail, opts.blade ?? '#ff9a3c', opts.gild) : null;
   // How it's held at rest (see hold.ts). (Slid within the hand by what it's hung from: a thrust moves the piece itself.)
   // (And a form may have its own way with it: see manners.ts.)
   const manner = kind === 'mage' && opts.form ? MANNERS[opts.form] : null;
@@ -1070,6 +1074,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     blade: held.blade,
     names: held.names,
     steps: held.steps,
+    flail: flail ?? undefined,
     aura: held.aura,
     arms: [held.right, held.left, held.shoulder?.g, held.slung].filter((o): o is THREE.Object3D => !!o),
     hand: right,
@@ -1248,6 +1253,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         if (s.bob) s.o.position.y = s.y + Math.sin(s.t * 1.7) * s.bob;
       }
       chains?.update(dt);
+      flail?.update(dt);
       gun?.update(dt, free);
       slung?.update(dt);
       if (wings) {
@@ -1354,6 +1360,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   ch.locomote(0, false);
   tick((opts.seed ?? 0) % 1.07);
   chains?.update(0);
+  flail?.update(0);
   threads?.update(0);
   gun?.update(0, false);
   slung?.update(0);
@@ -2364,6 +2371,8 @@ interface Held {
   steps?: THREE.Mesh;
   /** Spirit chains: the colour of the live chain that hangs from each hand. */
   chains?: string;
+  /** A flail: the place at the top of the haft that its chain hangs from. */
+  flail?: THREE.Object3D;
   /** A puppeteer's crosses: the colour of the threads that hang from them. */
   threads?: string;
   /** A spear: the piece that's driven through the hands in a thrust. */
@@ -2417,6 +2426,10 @@ function armsFor(opts: CharacterOpts): Held | null {
       return { right: packed('hammerGreat', tint, 1.3), packed: true };
     case 'axe':
       return { right: frostAxe(opts.blade ?? '#bdf0ff', opts.trim ?? '#7b1f2b'), packed: true };
+    case 'flail': {
+      const { g, tip } = flailHaft(opts.trim ?? '#7d1f1a');
+      return { right: g, packed: true, flail: tip };
+    }
     case 'chains':
       return { right: cuff(), left: cuff(), chains: opts.blade ?? tint };
     case 'fans':
@@ -2459,6 +2472,10 @@ function weaponsFor(kind: CharacterKind, opts: CharacterOpts): Held {
     case 'knight':
       return { right: sword(), left: shield(opts.dye ?? '#3f7fe0') };
     case 'champion':
+      if (opts.staff === 'holdfast') {
+        const { g, tip } = flailHaft('#7d1f1a');
+        return { right: g, flail: tip };
+      }
       return { right: opts.staff === 'winterkeep' ? frostAxe('#bdf0ff', '#7b1f2b') : axe(true) };
     case 'archer':
       return { right: crossbow() };

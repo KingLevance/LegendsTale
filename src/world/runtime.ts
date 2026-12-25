@@ -74,6 +74,8 @@ export interface HudSnapshot {
   resonance: number;
   /** How many slices the souls in the Demon Sword are still good for (0: none). */
   slices: number;
+  /** How much there is on Holdfast's ball (0: nothing). */
+  iron: number;
   /** What the mirror has taken in and not given back (0: nothing). */
   stored: number;
   /** The heavy blow being held is wound all the way. */
@@ -719,6 +721,7 @@ export class WorldRuntime {
       resonance: this.stats.resonance,
       power: stats.power,
       slices: p.slices,
+      iron: p.iron,
       stored: Math.round(p.stored),
       charged: p.charge >= CHARGE_FULL,
       shield: Math.ceil(p.shield),

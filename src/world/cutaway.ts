@@ -419,7 +419,18 @@ export type PropKind =
   | 'clanranks'
   // Winterkeep made of nothing but ice, the hand's place on it back from (x,y,z), its foot, toward (tx,ty,tz); `r` long; its
   // edge toward (nx,ny,nz); `h` of it made, from the foot up.
-  | 'iceaxe';
+  | 'iceaxe'
+  // (ironprops.ts.) Holdfast's ball as big as it likes, `r` round, turned `k` about (nx,ny,nz); `h`: how much it's got on it
+  // (0..1); `m`: how many of the helmets have opened their eyes, those toward (tx,ty,tz) first; `a`, over 1: how hot it is.
+  | 'ironball'
+  // Every sword and helmet within `r` of (x,y,z). `m` 0: `h` of the way (0..1) from lying there to being at (tx,ty,tz). `m` 1:
+  // thrown out of there `h` seconds ago, and stood where they've come down; `k`: sunk into the ground (0..1).
+  | 'irontide'
+  // A chain from (x,y,z) to (tx,ty,tz), `r` to a link, bowed by `h` metres the way (nx,ny,nz) goes; and a kink of `m` metres in
+  // it, `k` of the way along.
+  | 'ironchain'
+  // One sword (`m` 0) or one helmet (1), `r` long, turned over by `k`.
+  | 'irontake';
 
 /** Whose props are being drawn: which way they face, and what drawing them tells the script back. */
 export interface PropOwner {

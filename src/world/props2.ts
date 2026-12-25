@@ -21,6 +21,7 @@ import { lookFor21 } from './props21';
 import { lookFor22 } from './props22';
 import { lookFor23 } from './props23';
 import { lookForFrost } from './frostprops';
+import { lookForIron } from './ironprops';
 import { lookFor24 } from './props24';
 import { lookFor25 } from './props25';
 import { lookFor3 } from './props3';
@@ -104,6 +105,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'stairecho') return lookForEcho(kind);
   if (kind === 'lightstair' || kind === 'loosestep' || kind === 'steplance') return lookForLight(kind);
   if (kind === 'clansman' || kind === 'clanranks' || kind === 'iceaxe') return lookForFrost(kind);
+  if (kind === 'ironball' || kind === 'irontide' || kind === 'ironchain' || kind === 'irontake') return lookForIron(kind);
   if (kind === 'shade' || kind === 'lowsun') return lookForShade(kind);
   if (kind === 'judge') return judge();
   const wet = lookFor15(kind);

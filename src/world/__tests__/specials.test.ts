@@ -66,6 +66,7 @@ describe('special moves', () => {
     ['tenthstep', 'mindthestep'],
     ['longshadow', 'afraidofthedark'],
     ['winterkeep', 'winterkeeps'],
+    ['holdfast', 'ironremembers'],
     ['ninecrown', 'ninekings'],
     ['titanfists', 'barrage'],
     ['dawnbow', 'heavenpiercer'],

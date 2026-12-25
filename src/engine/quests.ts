@@ -1,4 +1,4 @@
-/* The weapons nobody sells. Each of the eight teachers knows where one is (Ivo Thaw knows of two), and each has a reason for asking you: talk to
+/* The weapons nobody sells. Each of the eight teachers knows where one is (Ivo Thaw and Nan Haddow know of two), and each has a reason for asking you: talk to
    people, find out what it was, win a contract or hunt something down, and it's yours. A weapon you've earned this way is
    "storied" (you know where it came from) and hits harder for it, so a quest is worth doing even for one you already have.
 
@@ -12,7 +12,7 @@ import type { ContractDef, Element, Hero, HuntDef, OutfitId, StaffId } from './t
 
 /** Who can be talked to: a teacher, or somebody with a stall. */
 export type Who = Element | 'orla' | 'bim' | 'venn';
-export type QuestId = Element | 'clans';
+export type QuestId = Element | 'clans' | 'gate';
 export interface Gift {
   staff?: StaffId;
   outfit?: OutfitId;
@@ -315,6 +315,48 @@ export const QUESTS: Record<QuestId, QuestDef> = {
       ),
     ],
   },
+  gate: {
+    id: 'gate',
+    name: 'Bread for Drakmoor',
+    about: 'Nan Haddow’s sister cooks for the gatekeepers in Drakmoor. The gate’s been shut for a month, nobody can get it open, and the city’s running out of food.',
+    staff: 'holdfast',
+    rank: 3,
+    from: 'earth',
+    after: 'earth',
+    steps: [
+      talk('earth', 'Talk to Nan Haddow in the Undercroft.', [
+        'I’ve got a sister in Drakmoor, love. Bess. She cooks for the gatekeepers, and I’ve sent her a cart of bread every month for thirty years.',
+        'This month the cart came back, and all the bread was still on it. The great gate’s shut, and it won’t open. It won’t open for carts, and it won’t open for anybody.',
+        'Drakmoor can’t grow enough to feed itself. If that gate stays shut, there’s a whole city in there that’s going to starve.',
+        'Orla’s family made half the iron in that country. Would you go and ask her what’s wrong with it?',
+      ]),
+      talk('orla', 'Ask Orla why Drakmoor’s gate won’t open.', [
+        'There’s no lock on that gate. There’s a chain, and there’s a great iron weight on the end of it, and the weight’s what holds it shut.',
+        'My gran got a good look at it once. She said it isn’t a weight at all. It’s a flail, and it’s called Holdfast. A king of Drakmoor was given it three hundred years ago, and it was made the same way as the sword that ruined Karrow.',
+        'It keeps the sword and the helmet of everybody it beats, so every fight makes it heavier. In the end nobody could lift it. So they hung it on the gate, and they thought that was the end of it.',
+        'But it still needs feeding. All of them do. If nobody’s been using it, then what’s it been eating? Ask Scribe Pell. Drakmoor writes everything down.',
+      ]),
+      talk('arcane', 'Ask Scribe Pell for Drakmoor’s records about the gate.', [
+        'Drakmoor’s records! They’re wonderful. They never throw anything away. Here we are: “Keepers of the Gate”. It’s a list of everybody who’s ever looked after that chain.',
+        'Oh. Oh, that’s not good. There’s a new gatekeeper every year, for nearly three hundred years. None of them ever retired. It just says “died at the gate”, over and over.',
+        'That’s how it’s been fed. Whoever holds the chain, it takes them, a little bit at a time. And I don’t think anybody up there’s noticed. They only think it’s an unlucky job.',
+        'The last one’s different, though. His name’s Dunstan, and he’s been there for nineteen years. There’s a note here from last month. It says, “He won’t let go of the chain, and he won’t let us near him.”',
+        'I think he’s worked it out. If he never lets go, it can’t have anybody else.',
+      ]),
+      hunt('chainhouse', 'Go to Drakmoor’s gate, and get the chain away from Dunstan.'),
+      talk(
+        'earth',
+        'Tell Nan Haddow that the gate’s open.',
+        [
+          'Bess wrote to me! The gate’s wide open, and the carts are going in. She says the line for bread goes all the way around the square.',
+          'And there’s a big quiet man sitting by her oven. He keeps opening and closing his hands. She’s told him that he’s staying for as long as he likes.',
+          'Nineteen years, love. He did that so nobody else would have to, and he never told a soul. Somebody should’ve asked him.',
+          'You keep hold of that flail, so nobody hangs it on a gate again. And if it ever feels like it’s the one keeping hold of you, put it down and come and have some soup.',
+        ],
+        { staff: 'holdfast', gold: 500 },
+      ),
+    ],
+  },
   arcane: {
     id: 'arcane',
     name: 'Two Hundred Years Overdue',
@@ -407,6 +449,13 @@ export const HUNTS: ContractDef[] = [
     hello: ['Put it down. I don’t care who you are, we said no.', 'My people could have won with this, and I let them lose. You’re not having it.'],
     half: ['You haven’t asked me what it does. Everybody asks that first.'],
     end: ['All right. You carry it, then.', 'We’ll come if you need us. We’re all still here.'],
+  }),
+  foe('chainhouse', 'The Weight on the Gate', 'Drakmoor’s great gate won’t open. The man who looks after the chain hasn’t let go of it for nineteen years.', { like: 'gate', biome: 'ruins', tier: 3, employer: 'drakmoor' }, {
+    name: 'Dunstan', element: 'earth', model: 'blackKnight', as: 'champion', dye: '#b9a58c', holds: 'holdfast', scale: 2.2, hp: 110, moves: ['ring', 'grasp', 'lines', 'ring'], at: [0, -7], seek: 'Go up the road to the great gate', sign: '#ff9a3c',
+    guards: { name: 'Old Gatekeeper', say: 'Gatekeepers! Take hold of the chain with me!', tell: 'Dunstan can’t be hurt while the old gatekeepers have hold of the chain!' },
+    hello: ['The gate’s shut. Go home, please.', 'If I let go of this, it’ll take somebody else. So I’m not letting go.'],
+    half: ['Don’t pull it! You don’t know what it does to people!'],
+    end: ['It’s let go of me. Look, I can open my hands.', 'Can somebody open the gate now? Everybody’s hungry.'],
   }),
   foe('overdue', 'One More Page', 'Mortimer’s at the back of the ruins with a candle. He’s been about to go to bed for two hundred years.', { like: 'crypt', biome: 'ruins', tier: 3, employer: 'aurelia' }, {
     name: 'Mortimer', element: 'shadow', model: 'necromancer', as: 'boneMage', scale: 1.7, hp: 85, moves: ['marks', 'grasp', 'lines', 'marks'], at: [0, -52], seek: 'Look for the candle, at the back of the ruins', sign: '#ffc46a',

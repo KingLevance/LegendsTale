@@ -64,6 +64,7 @@ EVERYDAY = {
     'finisher': (2.4, lambda: mix((rec(BANG, 0.6), 0.9), (rec('bfh1_hit_02', 0.5), 0.8), (sub(1.8, 120, 32), 0.9), (chord(notes(12, *OPEN), 2.2, (5000, 250)) * fall(2.2, 3), 0.4))),
     'thunder': (3.0, lambda: mix((rec(THUNDER, 0.95, 0.8), 1), (crack(0.18, 1800), 0.5), (rec(SKY, 0.9, 22.4, 2.8) * fall(2.8, 2.5), 0.5), (sub(1.0, 90, 40), 0.4))),
     'clang_big': (1.7, lambda: mix((rec(PLATE, 0.6), 0.8), (rec(BLADE, 0.7), 0.7), (rec(CLANG, 0.6), 0.8), (bell(hz(26), 1.6, 1.4, 0.05), 0.35))),
+    'chain': (1.0, lambda: mix((rec(CHAIN, 0.9), 1), (rec(CHAIN, 1.3), 0.4, 0.12), (sub(0.4, 120, 60), 0.3))),
     'drum': (1.3, lambda: mix((rec('bfh1_hit_02', 0.55), 1), (sub(0.9, 110, 46), 0.9), (rec('slam_02', 0.6), 0.4))),
     'dive': (1.3, lambda: mix((wind(1.2, 500, 3200, 0.5) * swell(1.2, 1.2), 0.9), (rec('sfx100v2_air_02', 0.9), 0.4), (chord(notes(12, 0, 7), 1.2, (300, 2500), up=0.5) * swell(1.2), 0.3))),
     'charge': (1.2, lambda: mix((chord(notes(12, 0, 7, 12), 1.15, (400, 6000), up=0.6) * swell(1.15, 1.5), 0.8), (wind(1.15, 400, 4500, 0.4) * swell(1.15, 1.4), 0.6))),
@@ -116,6 +117,8 @@ VOICES = {
     # Ice and water.
     'zero': (1.5, lambda d: mix((up(lay(rec(ICE, 0.8), d)), 0.8), (up(chord(notes(36, 0, 7, 14), d, (1500, 9000), up=0.3)), 0.5)),
              lambda: mix((rec(GLASS, 0.5), 1), (rec('bfh1_glass_breaking_04', 0.6), 0.6, 0.05), (rec(SHARDS, 0.6), 0.6, 0.2), (sub(1.7, 100, 34), 0.9), (bell(hz(36), 3), 0.4), (bell(hz(43.3), 2.6), 0.3)), 2.6),
+    'ironremembers': (3.0, lambda d: mix((beats(CHAIN, run(8, d, 1.6), 0.8, [0.3 + 0.08 * i for i in range(8)]), 0.7), (up(chord(notes(0, *MINOR), d, (120, 2600), up=0.3)), 0.7), (up(wind(d, 200, 3200, 0.4)), 0.6), (last(rec(FAR, 0.5), d), 0.4)),
+                      lambda: mix((rec(PLATE, 0.32), 1), (rec(BANG, 0.42), 0.9), (rec('slam_02', 0.4), 1), (rec(ROCKS, 0.7, 1.9), 0.6, 0.12), (sub(3.2, 78, 23, 2.4), 1), (bell(hz(7), 5, 1.2), 0.6), (rec(CLANG, 0.5), 0.6, 0.25), (rec(BLADE, 0.6), 0.45, 0.55), (rec(CLANG, 0.75), 0.4, 0.9)), 3.4),
     'winterkeeps': (3.0, lambda d: mix((up(choir(notes(0, 0, 7, 12), d, 0.4), 1.4), 0.8), (up(lay(rec(ICE, 0.6), d)), 0.6), (up(wind(d, 300, 3600, 0.4)), 0.5), (beats('slam_02', [0.0, 0.8, 1.6, 2.4], 0.4), 0.6)),
                     lambda: mix((rec(GLASS, 0.36), 1), (rec(FAR, 0.45), 0.9), (rec('bfh1_glass_breaking_04', 0.45), 0.8, 0.06), (rec(SHARDS, 0.5), 0.7, 0.2), (sub(3.2, 80, 23, 2.4), 1), (bell(hz(12), 5), 0.6), (choir(notes(0, 0, 7, 12), 4.4) * fall(4.4, 2.3), 0.6)), 3.8),
     'moonread': (2.8, lambda d: mix((glints(d, notes(36, 0, 3, 7, 10), 18, True), 0.6), (up(choir(notes(24, *MINOR), d)), 0.7), (up(wind(d, 400, 3000, 0.35)), 0.4)),

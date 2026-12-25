@@ -18,6 +18,7 @@ import { playSfx } from '../audio/sound';
 import { nope, thump, tick } from '../ui/haptics';
 import { mark } from '../ui/marks';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { IRON_MOST } from '../world/flailblows';
 import { clampCamera, Input } from '../world/input';
 import { dashOf, follow, type Path, startPath, swiped } from '../world/swipe';
 import { Icon, Signed } from '../ui/Icon';
@@ -111,8 +112,8 @@ const SLIDE_START = 6;
 const SLIDE_REACH = 14;
 
 /** All that the controls show or go by of the battle's state. (Anything more they come to use has to be added here.) */
-type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'clash' | 'cut' | 'dashes' | 'exam' | 'lock' | 'slices' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'wheel'>;
-const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, h.clash !== null, !!h.cut, h.dashes, h.exam?.teach, !!h.lock, h.slices, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
+type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'clash' | 'cut' | 'dashes' | 'exam' | 'iron' | 'lock' | 'slices' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'wheel'>;
+const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, h.clash !== null, !!h.cut, h.dashes, h.exam?.teach, !!h.lock, h.slices, h.iron, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
 type Props = { input: Input; hud: Shown; spellIcons: (string | null)[]; tags?: (SpellTag | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => boolean; onFlick?: (side: 1 | -1) => boolean; lookOnly?: boolean; noFight?: boolean; noDash?: boolean };
 
 /** Drawn again only when something on them has changed, not each time a foe is hurt or a number ticks over elsewhere on the
@@ -480,6 +481,12 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
         <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - 16 }]} accessibilityLabel={`${hud.stored} damage stored`}>
           <Text style={[styles.slicesCount, { color: '#fff0b8' }]}>{hud.stored}</Text>
           <Text style={styles.slicesLabel}>IN THE MIRROR</Text>
+        </View>
+      )}
+      {hud.iron > 0 && hub && !away && !unseen && (
+        <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - 16 }]} accessibilityLabel={`${hud.iron} on the ball`}>
+          <Text style={[styles.slicesCount, { color: '#ffb35c' }]}>{hud.iron}</Text>
+          <Text style={styles.slicesLabel}>{hud.iron >= IRON_MOST ? 'BALL IS FULL' : 'ON THE BALL'}</Text>
         </View>
       )}
       {hud.slices > 0 && hub && !away && !unseen && (
