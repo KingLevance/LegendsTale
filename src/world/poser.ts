@@ -202,6 +202,15 @@ export class Poser {
         e.set(0, 1, 0).applyQuaternion(qw);
         this.from(h.set(0, 0, 0), s.rt, 1, g).normalize();
         turn(l.end, q.setFromUnitVectors(e, g).slerp(NONE, 1 - held));
+        // (Rolled about that, so that the knuckles point as asked.)
+        const flat = Math.min(1, Math.hypot(...s.rk)) * held;
+        if (flat > 0.01) {
+          h.set(1, 0, 0).applyQuaternion(lies(l.slot, qw));
+          h.addScaledVector(g, -h.dot(g)).normalize();
+          this.from(b.set(0, 0, 0), s.rk, 1, e);
+          e.addScaledVector(g, -e.dot(g));
+          if (e.lengthSq() > 1e-4) turn(l.end, q.setFromAxisAngle(g, Math.atan2(c.crossVectors(h, e.normalize()).dot(g), h.dot(e)) * flat));
+        }
       }
     }
   }

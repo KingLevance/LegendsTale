@@ -59,6 +59,7 @@ import { Guide } from './guideview';
 import { type Marked, Plates } from './plate';
 import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, Gate, INTRO_TIME, LIES, LOOK_UP, PULL_TIME, Sim, Team, Unit, fightPace } from './sim';
 import { type CutName, isCut } from './cuts';
+import { TieView } from './tieview';
 import { Rubble } from './rubble';
 import type { CutProp, CutVictim, PropKind } from './cutaway';
 import { CutStage, warmCutMaterials } from './cutscene';
@@ -799,6 +800,7 @@ export class WorldScene {
   private dread: { aura: Aura; uid: number; x: number; y: number; z: number; t: number } | null = null;
   /** How the form they're in dashes, if it isn't the usual way (see dashes.ts). */
   private dashes = new Dashes();
+  private ties = new TieView();
   private ownDashes = new Set<number>();
   private arena: Arena;
   private landAt = (x: number, z: number) => this.arena.heightAt(x, z);
@@ -1159,7 +1161,7 @@ export class WorldScene {
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
     }
 
-    this.scene.add(this.lattice.mesh, this.snowfall.mesh, this.dashes.group);
+    this.scene.add(this.lattice.mesh, this.snowfall.mesh, this.dashes.group, this.ties.group);
     this.wardMat = wardMaterial('#ffe27a');
     this.ward = new THREE.Mesh(this.fx.sphere, this.wardMat);
     this.ward.scale.set(1.5, 1.6, 1.5);
@@ -3024,7 +3026,7 @@ export class WorldScene {
         }
         if (p.casts !== hs.casts) {
           const c = CAST[p.castWhat] ?? CAST.staff;
-          if (isCut(p.castWhat)) ch.cut(p.castWhat);
+          if (isCut(p.castWhat)) ch.cut(p.castWhat, undefined, ch.ring ? p.pace : 1);
           else if (c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
           else if (c.whole) ch.whole(c.clip, c.time, false, c.from);
           else ch.gesture(c.clip, c.time, { from: c.from, then: c.then });
@@ -3096,6 +3098,7 @@ export class WorldScene {
         ch.tome = ch.ease && !sim.cut && (sim.battle || this.bookUse > 0) ? { cast: this.bookCast } : null;
       }
       if (ch.steps) litSteps(ch.steps, cut ? (cut.id === 'mindthestep' ? stepsLit(cut.t) : 0) : (p.steps?.n ?? 0));
+      if (ch.ring) ch.ring.at = p.disc ?? null;
       if (ch.flail) {
         const f = ch.flail;
         [f.at, f.iron, f.hidden] = [p.ball ?? null, p.iron, !!cut?.bare || lying];
@@ -3200,6 +3203,7 @@ export class WorldScene {
       m.emissiveIntensity = shine > 0 ? shine : p.flash > 0 ? 0.3 : 0;
     }
     this.lattice.update(sim, this.camera.position, !!sim.cut);
+    this.ties.update(sim.cut ? undefined : sim.ties, this.clock);
     // (A form with a dash of its own is seen doing it: what keeps it safe for that long isn't drawn over it.)
     const warded = (p.shield > 0 || (p.safe > 0.3 && !(dashes.own && (dashes.on || dashes.since < 0.1)))) && !sim.cut;
     this.ward.visible = warded;

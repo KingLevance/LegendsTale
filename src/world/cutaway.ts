@@ -680,6 +680,8 @@ export interface ActKit extends CutKit {
   stop(sec: number): void;
   /** One of the arms' own blows has landed on somebody (the Tenth Step counts them). */
   landed?(): void;
+  /** A root between these two, for so long: what hurts one hurts the other, and neither gets far from the other (see rootties.ts). */
+  tie?(a: Unit, b: Unit, sec?: number): void;
   /** Everyone Winterkeep has kept within `r` breaks, the nearest first, and each does `damage` to those round it. Says how many. */
   breakKept?(x: number, z: number, r: number, damage: number): number;
   /** The caster is gone from where they stand and is at (x,z) instead (or the nearest clear ground to it), and can't be

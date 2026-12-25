@@ -44,10 +44,10 @@ export type Source = 'shop' | 'found' | 'quest' | 'won' | 'stair';
 /** A way of wearing your hair (see HAIR in outfits.ts). */
 export type HairId = 'tied' | 'short' | 'waves' | 'loose' | 'high' | 'buns' | 'curls' | 'goatee' | 'mane' | 'beard';
 export type HatId = 'own' | 'wizard' | 'helm' | 'furs' | 'hood' | 'ragged' | 'horned' | 'crown' | 'straw';
-export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword' | 'demonblade' | 'ninecrown' | 'stoneheart' | 'spiritchains' | 'reaper' | 'titanfists' | 'dawnbow' | 'skypiercer' | 'twinfangs' | 'worldbreaker' | 'galefans' | 'sealtags' | 'aethercannon' | 'wardrum' | 'dawnmirror' | 'heartstrings' | 'tenthstep' | 'longshadow' | 'winterkeep' | 'holdfast';
+export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword' | 'demonblade' | 'ninecrown' | 'stoneheart' | 'spiritchains' | 'reaper' | 'titanfists' | 'dawnbow' | 'skypiercer' | 'twinfangs' | 'worldbreaker' | 'galefans' | 'sealtags' | 'aethercannon' | 'wardrum' | 'dawnmirror' | 'heartstrings' | 'tenthstep' | 'longshadow' | 'winterkeep' | 'holdfast' | 'commonwood';
 /** What a weapon is: a staff (fires bolts), a grimoire (floats beside you and throws homing pages), the mana sword (a
     blade of light that burns mana while it's lit), or one of the arms (each fights its own way: see ARMS in sim.ts). */
-export type WeaponKind = 'staff' | 'grimoire' | 'sword' | 'chains' | 'scythe' | 'gauntlets' | 'bow' | 'spear' | 'daggers' | 'hammer' | 'fans' | 'talismans' | 'cannon' | 'drum' | 'mirror' | 'strings' | 'axe' | 'flail';
+export type WeaponKind = 'staff' | 'grimoire' | 'sword' | 'chains' | 'scythe' | 'gauntlets' | 'bow' | 'spear' | 'daggers' | 'hammer' | 'fans' | 'talismans' | 'cannon' | 'drum' | 'mirror' | 'strings' | 'axe' | 'flail' | 'ring';
 export type NationId = 'aurelia' | 'drakmoor' | 'verdane' | 'frostmark';
 export type Biome = 'plains' | 'desert' | 'snow' | 'ruins';
 export type UnitKind = 'soldier' | 'archer' | 'brute' | 'fiend' | 'spitter' | 'boss' | 'mage';

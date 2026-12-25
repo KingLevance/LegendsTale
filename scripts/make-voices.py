@@ -34,6 +34,12 @@ def last(x, d):
     return np.pad(x, (round(d * SR) - len(x), 0))
 
 
+def flutter(x, f0, f1, k=0.75):
+    """Beating as something turning does, from so many times a second to so many."""
+    f = np.linspace(f0, f1, len(x))
+    return x * (1 - k * (0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(f) / SR)))
+
+
 GLASS, SHARDS, ICE = 'bfh1_glass_breaking_03', 'bfh1_glass_falling_02', 'freeze'
 SPLASH, WAVES, BUBBLES = 'splash_07', 'loop_water_02', 'loop_bubbles_1'
 FLAME, FLARE = 'spell_fire_03', 'spell_fire_04'
@@ -65,6 +71,9 @@ EVERYDAY = {
     'thunder': (3.0, lambda: mix((rec(THUNDER, 0.95, 0.8), 1), (crack(0.18, 1800), 0.5), (rec(SKY, 0.9, 22.4, 2.8) * fall(2.8, 2.5), 0.5), (sub(1.0, 90, 40), 0.4))),
     'clang_big': (1.7, lambda: mix((rec(PLATE, 0.6), 0.8), (rec(BLADE, 0.7), 0.7), (rec(CLANG, 0.6), 0.8), (bell(hz(26), 1.6, 1.4, 0.05), 0.35))),
     'chain': (1.0, lambda: mix((rec(CHAIN, 0.9), 1), (rec(CHAIN, 1.3), 0.4, 0.12), (sub(0.4, 120, 60), 0.3))),
+    'ringthrow': (0.8, lambda: mix((flutter(wind(0.7, 900, 3600, 0.5) * fall(0.7, 2.2), 26, 13), 1), (rec('sfx100v2_air_01', 1.1), 0.5), (sub(0.3, 130, 70), 0.3))),
+    'ringcatch': (0.6, lambda: mix((rec('bfh1_hit_02', 1.5), 0.8), (rec(TIMBER, 1.7, 0, 0.12) * fall(0.12, 2), 0.6), (bell(hz(28), 0.4, 1.3) * fall(0.4, 3), 0.35), (sub(0.22, 170, 90), 0.5))),
+    'rootcreak': (1.1, lambda: mix((flutter(rec(TIMBER, 0.55, 0, 1.0) * fall(1.0, 1.6), 17, 11, 0.5), 1), (rec(ROCKS, 1.3, 1.9, 0.6), 0.35), (sub(0.5, 100, 48), 0.6))),
     'drum': (1.3, lambda: mix((rec('bfh1_hit_02', 0.55), 1), (sub(0.9, 110, 46), 0.9), (rec('slam_02', 0.6), 0.4))),
     'dive': (1.3, lambda: mix((wind(1.2, 500, 3200, 0.5) * swell(1.2, 1.2), 0.9), (rec('sfx100v2_air_02', 0.9), 0.4), (chord(notes(12, 0, 7), 1.2, (300, 2500), up=0.5) * swell(1.2), 0.3))),
     'charge': (1.2, lambda: mix((chord(notes(12, 0, 7, 12), 1.15, (400, 6000), up=0.6) * swell(1.15, 1.5), 0.8), (wind(1.15, 400, 4500, 0.4) * swell(1.15, 1.4), 0.6))),

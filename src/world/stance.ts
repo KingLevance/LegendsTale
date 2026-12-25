@@ -25,6 +25,8 @@ export interface Stance {
   lp: number;
   /** The way what the right hand holds stands (out past the thumb); nothing said, however the wrist lies. */
   rt: Three;
+  /** ...and the way its knuckles do, if that matters (something flat's held, and it's to lie so). */
+  rk: Three;
   /** ...and (1) it's a sword's blade that's pointed so, not the hand that's round it (they're set at a slant). */
   edge: number;
   /** Each foot, in leg's lengths: on the ground, from under the figure's middle (y: raised off it)... */
@@ -49,14 +51,14 @@ export interface Stance {
   lh: number;
 }
 
-export const REST: Stance = { drop: 0.04, hip: 0, lean: 0, twist: 0, tip: 0, nod: 0, look: 0, r: [-0.3, -0.9, 0.12], l: [0.3, -0.9, 0.12], rp: 0, lp: 0, rt: [0, 0, 0], edge: 0, rf: [-0.32, 0, 0], lf: [0.32, 0, 0], hang: 0, walk: 0, rs: 0, ls: 0, pump: 0, back: 0, sink: 0, rh: 0, lh: 0 };
+export const REST: Stance = { drop: 0.04, hip: 0, lean: 0, twist: 0, tip: 0, nod: 0, look: 0, r: [-0.3, -0.9, 0.12], l: [0.3, -0.9, 0.12], rp: 0, lp: 0, rt: [0, 0, 0], rk: [0, 0, 0], edge: 0, rf: [-0.32, 0, 0], lf: [0.32, 0, 0], hang: 0, walk: 0, rs: 0, ls: 0, pump: 0, back: 0, sink: 0, rh: 0, lh: 0 };
 
 /** One place in a line of stances: when, and what (anything not said is as at rest). `cut`: there at once, with no
  *  going between it and the one before. */
 export type Beat = [at: number, pose: Partial<Stance>, cut?: 'cut'];
 
 const NUMS = ['drop', 'hip', 'lean', 'twist', 'tip', 'nod', 'look', 'rp', 'lp', 'edge', 'hang', 'walk', 'rs', 'ls', 'pump', 'back', 'sink', 'rh', 'lh'] as const;
-const WAYS = ['r', 'l', 'rf', 'lf', 'rt'] as const;
+const WAYS = ['r', 'l', 'rf', 'lf', 'rt', 'rk'] as const;
 
 /** The stance `k` of the way from one to another. */
 export function between(a: Stance, b: Stance, k: number): Stance {

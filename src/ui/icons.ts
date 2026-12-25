@@ -11,7 +11,7 @@ export const OUTFIT_ICON = (id: OutfitId): string => `wear_${id}`;
 /** Every spell has a badge of its own, under its id. */
 export const SPELL_ICON = (id: SpellId): string => id;
 
-const WEAPON_ICON: Record<WeaponKind, string> = { staff: 'staff', grimoire: 'grimoire', sword: 'sword', chains: 'chains', scythe: 'scythe', gauntlets: 'gauntlets', bow: 'bow', spear: 'spear', daggers: 'daggers', hammer: 'hammer', fans: 'fans', talismans: 'talismans', cannon: 'cannon', drum: 'drum', mirror: 'mirror', strings: 'puppet', axe: 'axe', flail: 'flail' };
+const WEAPON_ICON: Record<WeaponKind, string> = { staff: 'staff', grimoire: 'grimoire', sword: 'sword', chains: 'chains', scythe: 'scythe', gauntlets: 'gauntlets', bow: 'bow', spear: 'spear', daggers: 'daggers', hammer: 'hammer', fans: 'fans', talismans: 'talismans', cannon: 'cannon', drum: 'drum', mirror: 'mirror', strings: 'puppet', axe: 'axe', flail: 'flail', ring: 'throwring' };
 /** The kinds there are of more than one element: a badge for each. */
 const OF_EACH = new Set<WeaponKind>(['staff', 'grimoire', 'sword', 'spear']);
 /** A weapon's badge, in its own element's colour. */
