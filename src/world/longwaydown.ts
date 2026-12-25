@@ -162,15 +162,16 @@ function longwaydown() {
     // Up the first of them, and away; and at the wall, on round it by the tower's own, till that's between them and the lens.
     const first = sm(seg(LW.step + 0.1, LW.step + 0.4));
     const gone1 = first + sm(seg(LW.step2 - 0.08, LW.step2 + 0.24)) + sm(seg(LW.step3 - 0.06, LW.step3 + 0.25)) + (steps - 3) * easeIn(seg(LW.run, ARRIVED)) ** 0.75;
-    const q = Math.max(0, t - ARRIVED) * Math.max(9, Math.min(14, ((steps - 3) * 1.5) / (ARRIVED - LW.run)));
-    const d = first * 0.62 + Math.max(0, gone1 - 1) * run + q * ROUND.long;
+    const more = Math.max(0, t - ARRIVED) * Math.max(7, Math.min(10, ((steps - 3) * 1.5 * run) / (ARRIVED - LW.run)));
+    const d = first * 0.62 + Math.max(0, gone1 - 1) * run + more;
+    const q = Math.max(0, d - 0.62 - long) / ROUND.long;
     const k = Math.min(1, Math.max(0, d - 0.62) / long);
     const x = first < 1 ? PX(from + 0.62 * first) : PX(fd, fe) + (PX(md, me) - PX(fd, fe)) * k;
     const z = first < 1 ? PZ(from + 0.62 * first) : PZ(fd, fe) + (PZ(md, me) - PZ(fd, fe)) * k;
     if (t > LW.step + 0.12) march(d, t > LW.run + 0.3 ? 'Running_A' : 'Walking_A');
     stand(x, z, first < 1 ? c.yaw : Math.atan2(ux, uz));
     // (On whichever step it is, not through it.)
-    c.lift = Math.max(0, g1 + rise(gone1) - st.p.y);
+    c.lift = Math.max(0, g1 + rise(gone1 + more / run) - st.p.y);
     if (q > 0) {
       const a = MEETS.a - ROUND.turn * q;
       const [p, ahead] = [at(a, ROUND.r, 0), at(a - 0.1, ROUND.r, 0)];
