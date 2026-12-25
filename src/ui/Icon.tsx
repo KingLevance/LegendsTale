@@ -130,6 +130,7 @@ const ICONS: Record<string, ImageSourcePropType> = {
   hammer: require('../../assets/icons/hammer.png'),
   axe: require('../../assets/icons/axe.png'),
   flail: require('../../assets/icons/flail.png'),
+  throwring: require('../../assets/icons/throwring.png'),
   fans: require('../../assets/icons/fans.png'),
   talismans: require('../../assets/icons/talismans.png'),
   cannon: require('../../assets/icons/cannon.png'),

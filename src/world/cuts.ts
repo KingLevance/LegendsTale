@@ -5,7 +5,7 @@
    (Laid over whatever the legs are doing, by the poser: see characters.ts.) */
 import { REST, type Stance } from './stance';
 
-export type CutName = 'sword0' | 'sword1' | 'sword2' | 'charge.sword' | 'heavy.sword' | 'air.sword' | 'dash.sword';
+export type CutName = `${'sword' | 'ring'}${0 | 1 | 2}` | `${'charge' | 'heavy' | 'air' | 'dash'}.${'sword' | 'ring'}`;
 export interface Cut {
   /** Each place the body goes through, and when; the blow lands at `hit`. */
   line: [at: number, pose: Partial<Stance>][];
@@ -44,6 +44,49 @@ const PLANTED: Partial<Stance> = { drop: 0.55, lean: 0.66, nod: -0.4, r: [0.12, 
 /** Drawn from the hip as they go past. */
 const SHEATHED: Partial<Stance> = { ...DOWN4, drop: 0.4, lean: 0.42, r: [0.6, -0.5, 0.3], rt: [0.35, -0.2, -0.92] };
 
+// The throwing ring. It's thrown as a discus is, palm down, from the feet up through the hips and the shoulder; the arm goes on
+// after it, the hand comes up open to meet it, and it's taken in on the way back round into the next throw. (`rt`: the thumb, along
+// the rim; `rk`: the knuckles, out toward the ring's middle.)
+const COIL: Partial<Stance> = { drop: 0.26, hip: -0.38, twist: -0.92, lean: 0.12, tip: 0.1, look: 1.12, r: [-0.74, -0.06, -0.42], rt: [-0.76, 0.25, 0.6], rk: [-0.62, 0.05, -0.78], l: [0.12, -0.02, 0.8], rf: [-0.36, 0, -0.42], lf: [0.3, 0, 0.34] };
+const WHIP: Partial<Stance> = { drop: 0.24, hip: 0.06, twist: -0.1, lean: 0.2, look: 0.15, r: [-0.62, 0, 0.76], rt: [0.6, 0.3, 0.74], rk: [-0.75, 0.05, 0.66], l: [0.6, -0.25, 0.25], rf: [-0.34, 0, -0.3], lf: [0.32, 0, 0.36] };
+const SENT: Partial<Stance> = { drop: 0.28, hip: 0.3, twist: 0.5, lean: 0.28, look: -0.5, r: [0.1, 0.02, 0.98], rt: [0.98, 0.1, -0.1], rk: [0.1, 0, 0.99], l: [0.66, -0.3, -0.3], rf: [-0.3, 0, -0.4], lf: [0.34, 0, 0.42] };
+const PAST: Partial<Stance> = { drop: 0.26, hip: 0.34, twist: 0.85, lean: 0.22, look: -0.85, r: [0.62, -0.06, 0.55], rt: [0.5, 0.2, -0.8], rk: [0.8, 0, 0.55], l: [0.6, -0.4, -0.45], rf: [-0.28, 0, -0.36], lf: [0.34, 0, 0.42] };
+/** Up to meet it, across him; and in with it, his weight going back onto the other foot. */
+const MEET1: Partial<Stance> = { drop: 0.16, hip: 0.12, twist: 0.4, lean: 0.04, look: -0.4, r: [0.3, 0.12, 0.9], rt: [0.6, 0.7, -0.35], rk: [0.4, 0.1, 0.9], l: [0.62, -0.42, 0.1], rf: [-0.32, 0, -0.2], lf: [0.32, 0, 0.32] };
+const TOOK1: Partial<Stance> = { drop: 0.28, hip: 0.3, twist: 0.86, lean: 0.1, look: -0.85, r: [0.55, -0.02, 0.42], rt: [0.12, 0.35, -0.93], rk: [0.98, 0.1, 0.1], l: [0.62, -0.42, -0.42], rf: [-0.3, 0, 0.3], lf: [0.36, 0, -0.34] };
+/** The other way: out from across him, backhanded. */
+const BACKHAND: Partial<Stance> = { drop: 0.24, hip: 0, twist: 0.2, lean: 0.18, look: -0.15, r: [0.12, 0.04, 0.96], rt: [0.98, 0.16, -0.1], rk: [0.1, 0, 0.99], l: [0.6, -0.4, 0.05], rf: [-0.32, 0, 0.34], lf: [0.34, 0, -0.3] };
+const FLUNG: Partial<Stance> = { drop: 0.26, hip: -0.26, twist: -0.45, lean: 0.18, look: 0.5, r: [-0.72, 0.1, 0.64], rt: [0.5, 0.3, 0.8], rk: [-0.75, 0.1, 0.62], l: [0.5, -0.36, 0.5], rf: [-0.34, 0, 0.4], lf: [0.34, 0, -0.36] };
+const WIDE: Partial<Stance> = { drop: 0.22, hip: -0.3, twist: -0.78, lean: 0.06, look: 0.85, r: [-0.92, 0.12, 0.06], rt: [-0.12, 0.3, 0.94], rk: [-0.98, 0.1, 0], l: [0.3, -0.34, 0.66], rf: [-0.34, 0, 0.38], lf: [0.34, 0, -0.32] };
+const MEET2: Partial<Stance> = { drop: 0.14, hip: -0.14, twist: -0.35, lean: 0.02, look: 0.4, r: [-0.5, 0.18, 0.82], rt: [0.4, 0.75, 0.5], rk: [-0.55, 0.1, 0.82], l: [0.4, -0.45, 0.35], rf: [-0.34, 0, 0.1], lf: [0.32, 0, 0] };
+const TOOK2: Partial<Stance> = { ...COIL, drop: 0.24, twist: -0.85, r: [-0.78, -0.04, -0.3] };
+/** All the way round with it at the end of his arm, and let go with everything he has. */
+const TURN0: Partial<Stance> = { drop: 0.34, hip: -0.3, twist: -0.7, lean: 0.16, look: 0.8, r: [-0.92, -0.06, -0.18], rt: [-0.2, 0.25, 0.94], rk: [-0.96, -0.05, -0.2], l: [0.5, -0.1, 0.55], rf: [-0.38, 0, -0.14], lf: [0.36, 0, 0.16] };
+const TURN1: Partial<Stance> = { drop: 0.4, hip: -0.1, twist: -0.35, lean: 0.22, look: 0.4, r: [-0.98, 0.02, 0.05], rt: [0, 0.25, 0.97], rk: [-0.99, 0, 0.05], l: [0.86, -0.1, 0.05], rf: [-0.4, 0, 0], lf: [0.4, 0, 0] };
+const HURLED: Partial<Stance> = { drop: 0.44, hip: 0.32, twist: 0.6, lean: 0.4, look: -0.62, r: [0.16, 0.1, 0.97], rt: [0.97, 0.15, -0.15], rk: [0.15, 0.1, 0.98], l: [0.72, -0.2, -0.45], rf: [-0.32, 0.12, -0.62], lf: [0.38, 0, 0.5] };
+const AFTER: Partial<Stance> = { drop: 0.42, hip: 0.4, twist: 1, lean: 0.36, look: -1, r: [0.66, 0.04, 0.4], rt: [0.35, 0.2, -0.9], rk: [0.9, 0, 0.4], l: [0.62, -0.3, -0.55], rf: [-0.3, 0.02, -0.4], lf: [0.38, 0, 0.52] };
+const BRACED: Partial<Stance> = { drop: 0.24, hip: 0, twist: 0.05, lean: 0.1, look: 0, r: [-0.34, 0.24, 0.88], rt: [0.3, 0.94, 0.1], rk: [-0.3, 0.1, 0.95], l: [0.24, 0.05, 0.84], rf: [-0.36, 0, 0.34], lf: [0.36, 0, -0.36] };
+/** (It has some weight behind it now: he's driven back on his heels, and round.) */
+const HEAVED: Partial<Stance> = { drop: 0.46, hip: -0.3, twist: -0.75, lean: -0.06, look: 0.8, r: [-0.66, -0.05, 0.12], rt: [-0.3, 0.5, 0.8], rk: [-0.92, 0, -0.35], l: [0.1, -0.1, 0.8], rf: [-0.38, 0, -0.5], lf: [0.34, 0, 0.42] };
+const STOOD: Partial<Stance> = { ...HEAVED, drop: 0.24, hip: -0.2, twist: -0.5, lean: 0.04, look: 0.5, r: [-0.66, -0.4, 0.14] };
+/** Drawn right back and low, to be bowled. */
+const LOW: Partial<Stance> = { drop: 0.5, hip: -0.4, twist: -0.85, lean: 0.42, look: 0.95, nod: -0.1, r: [-0.6, -0.42, -0.62], rt: [-0.3, 0.72, -0.6], rk: [-0.35, -0.45, -0.8], l: [0.1, -0.05, 0.86], rf: [-0.38, 0, -0.58], lf: [0.34, 0, 0.5] };
+const SWUNG: Partial<Stance> = { drop: 0.54, hip: 0, twist: -0.1, lean: 0.5, look: 0.1, r: [-0.4, -0.72, 0.5], rt: [-0.1, 0.55, 0.8], rk: [0, -0.8, 0.6], l: [0.62, -0.1, -0.1], rf: [-0.34, 0, -0.5], lf: [0.36, 0, 0.54] };
+const BOWLED: Partial<Stance> = { drop: 0.48, hip: 0.25, twist: 0.35, lean: 0.34, look: -0.35, r: [-0.05, 0.12, 0.98], rt: [0.1, 0.98, -0.1], rk: [0, 0.1, 0.98], l: [0.6, -0.1, -0.6], rf: [-0.34, 0.1, -0.66], lf: [0.36, 0, 0.54] };
+const HIGHUP: Partial<Stance> = { drop: 0.38, hip: 0.3, twist: 0.5, lean: 0.16, look: -0.5, r: [0.1, 0.62, 0.72], rt: [0.1, 0.7, -0.7], rk: [0, 0.7, 0.7], l: [0.5, -0.3, -0.6], rf: [-0.34, 0, -0.52], lf: [0.36, 0, 0.5] };
+/** (A fist shut on nothing, hauled in to the chest: that's the roots, drawing tight.) */
+const HAULED: Partial<Stance> = { drop: 0.44, hip: -0.2, twist: -0.5, lean: -0.08, look: 0.5, r: [-0.34, -0.3, 0.3], rt: [0.2, 0.95, 0.2], rk: [0.1, -0.1, 0.98], l: [0.2, -0.1, 0.8], rf: [-0.36, 0, -0.5], lf: [0.36, 0, 0.5] };
+/** Off the ground: both knees up under him, the ring over his head; and down. */
+const OVERHEAD: Partial<Stance> = { drop: 0.05, hip: -0.2, twist: -0.6, lean: -0.22, nod: 0.2, look: 0.6, r: [-0.4, 0.78, -0.3], rt: [-0.72, 0.1, 0.68], rk: [-0.35, 0.72, -0.58], l: [0.2, 0.3, 0.8], rf: [-0.28, -0.55, -0.32], lf: [0.26, -0.4, 0.22], hang: 1 };
+const HURLDOWN: Partial<Stance> = { drop: 0.1, hip: 0.2, twist: 0.5, lean: 0.5, look: -0.45, r: [0.08, -0.15, 0.95], rt: [0.95, 0.1, 0.2], rk: [0.05, -0.5, 0.85], l: [0.6, 0, -0.5], rf: [-0.28, -0.7, -0.35], lf: [0.26, -0.55, 0.05], hang: 1 };
+const HANGS: Partial<Stance> = { drop: 0.1, hip: 0.25, twist: 0.7, lean: 0.4, look: -0.6, r: [0.5, -0.45, 0.6], rt: [0.8, 0.5, -0.2], rk: [0.5, -0.4, 0.75], l: [0.75, 0.15, -0.35], rf: [-0.24, -0.8, -0.2], lf: [0.26, -0.6, 0.1], hang: 1 };
+const MEET3: Partial<Stance> = { drop: 0.1, twist: -0.1, lean: 0.05, r: [-0.44, 0.35, 0.8], rt: [0.45, 0.8, 0.35], rk: [-0.45, 0.2, 0.88], l: [0.5, 0, 0.4], rf: [-0.28, -0.8, -0.1], lf: [0.28, -0.7, 0.1], hang: 0.4 };
+/** From under, out of the dash; and up over his head after it. */
+const SCOOP: Partial<Stance> = { drop: 0.52, hip: -0.1, twist: -0.4, lean: 0.55, look: 0.4, r: [-0.46, -0.72, 0.1], rt: [-0.75, 0.1, 0.65], rk: [-0.2, -0.85, 0.3], l: [0.62, -0.05, 0.1], rf: [-0.36, 0, 0.5], lf: [0.36, 0, -0.52] };
+const TOSSED: Partial<Stance> = { drop: 0.02, hip: 0.1, twist: 0.2, lean: -0.24, nod: -0.2, look: -0.15, r: [-0.16, 0.86, 0.45], rt: [-0.95, 0, -0.2], rk: [0, 0.9, 0.4], l: [0.56, -0.5, -0.25], rf: [-0.3, 0, 0.3], lf: [0.32, 0, -0.34] };
+const LOOKUP: Partial<Stance> = { drop: 0.1, lean: -0.2, nod: -0.25, r: [-0.4, 0.62, 0.42], rt: [-0.7, 0.35, 0.6], rk: [-0.4, 0.7, 0.5], l: [0.5, -0.35, 0.35], rf: [-0.34, 0, 0.28], lf: [0.34, 0, -0.32] };
+const SNATCHED: Partial<Stance> = { drop: 0.44, hip: -0.2, twist: -0.6, lean: 0.24, look: 0.6, r: [-0.72, -0.3, 0.16], rt: [-0.2, 0.45, 0.85], rk: [-0.9, -0.2, -0.1], l: [0.3, -0.1, 0.72], rf: [-0.38, 0, -0.38], lf: [0.36, 0, 0.42] };
+
 export const CUTS: Record<CutName, Cut> = {
   sword0: { line: [[0, HIGH], [0.07, HIGH], [0.12, DOWN1], [0.155, DOWN2], [0.21, DOWN3], [0.32, DOWN4], [0.5, DOWN4]], hit: 0.14, off: 0.4 },
   sword1: { line: [[0, DOWN4], [0.07, DOWN4], [0.12, BACK1], [0.155, BACK2], [0.21, BACK3], [0.32, BACK4], [0.5, BACK4]], hit: 0.14, off: 0.4 },
@@ -52,13 +95,21 @@ export const CUTS: Record<CutName, Cut> = {
   'heavy.sword': { line: [[0, COILED], [0.05, COILED], [0.11, LOOSED1], [0.16, LOOSED2], [0.23, LOOSED3], [0.6, LOOSED3]], hit: 0.12, off: 0.46 },
   'air.sword': { line: [[0, RAISED], [0.12, RAISED], [0.165, OVER], [0.205, FELLED], [0.27, PLANTED], [0.6, PLANTED]], hit: 0.2, off: 0.5 },
   'dash.sword': { line: [[0, SHEATHED], [0.04, SHEATHED], [0.08, BACK1], [0.12, BACK2], [0.18, BACK3], [0.5, BACK3]], hit: 0.09, off: 0.36 },
+  // (Let go at `hit`, and caught when THROWS in ringblows.ts says.)
+  ring0: { line: [[0, COIL], [0.06, COIL], [0.1, WHIP], [0.13, SENT], [0.2, PAST], [0.3, PAST], [0.5, MEET1], [0.56, MEET1], [0.64, TOOK1], [0.72, TOOK1]], hit: 0.13, off: 0.74 },
+  ring1: { line: [[0, TOOK1], [0.06, TOOK1], [0.1, BACKHAND], [0.13, FLUNG], [0.2, WIDE], [0.3, WIDE], [0.5, MEET2], [0.56, MEET2], [0.64, TOOK2], [0.72, TOOK2]], hit: 0.13, off: 0.74 },
+  ring2: { line: [[0, COIL], [0.05, COIL], [0.1, TURN0], [0.25, TURN1], [0.32, HURLED], [0.41, AFTER], [0.6, AFTER], [0.82, BRACED], [0.92, BRACED], [1, HEAVED], [1.1, STOOD]], hit: 0.32, off: 1.12, round: [0.05, 0.33] },
+  'charge.ring': { line: [[0, COIL], [0.32, LOW]], hit: 0.32 },
+  'heavy.ring': { line: [[0, LOW], [0.05, LOW], [0.11, SWUNG], [0.15, BOWLED], [0.24, HIGHUP], [0.6, HIGHUP], [0.7, MEET1], [0.79, HAULED], [0.9, HAULED], [1, BRACED], [1.06, BRACED], [1.14, HEAVED], [1.3, STOOD]], hit: 0.15, off: 1.3 },
+  'air.ring': { line: [[0, OVERHEAD], [0.07, OVERHEAD], [0.12, HURLDOWN], [0.22, HANGS], [0.55, HANGS], [0.78, MEET3], [0.86, MEET3], [0.94, SNATCHED], [1.02, SNATCHED]], hit: 0.12, off: 1 },
+  'dash.ring': { line: [[0, SCOOP], [0.03, SCOOP], [0.1, TOSSED], [0.2, TOSSED], [0.5, LOOKUP], [0.64, LOOKUP], [0.72, SNATCHED], [0.86, SNATCHED]], hit: 0.07, off: 0.86 },
 };
 export const isCut = (what: string): what is CutName => what in CUTS;
 /** How long it takes to let go of one. */
 export const LETTING_GO = 0.2;
 
 const NUMS = ['drop', 'hip', 'lean', 'twist', 'tip', 'nod', 'look', 'edge', 'hang'] as const;
-const WAYS = ['r', 'l', 'rf', 'lf', 'rt'] as const;
+const WAYS = ['r', 'l', 'rf', 'lf', 'rt', 'rk'] as const;
 /** Where a cut has the body at time `t`. (Straight on through each place without stopping at it: a blow that eases into
  *  and out of every pose on its way is no blow.) */
 export function cutAt(c: Cut, t: number): Stance {

@@ -122,6 +122,7 @@ const HALL_LIGHT: Record<string, Partial<Palette>> = {
 /** Each battlefield's own light and air, where it isn't just what its country usually has. */
 const PLACE_LIGHT: Record<string, Partial<Palette>> = {
   // A bright farming morning, clear enough to see the hills.
+  elderhay: { mist: { color: '#d2e8d8', near: 26, far: 72 }, groundA: '#5f9647', groundB: '#86ad52', banks: 0.3, shore: '#b9ad78', bank: '#7a6844' },
   border: { mist: { color: '#cfe4f0', near: 24, far: 66 }, groundA: '#79a952', groundB: '#9bb95e', banks: 0.3, shore: '#cdb981', bank: '#8f7448' },
   // Magacia: a clear golden afternoon, the towers standing up out of a little haze.
   magacia: { skyTop: '#3a82e6', horizon: '#ffe3c2', mist: { color: '#f3e0d0', near: 46, far: 108 }, groundA: '#86b552', groundB: '#a9c664', sun: '#ffdfb0', sunPower: 3.1, sunAt: [140, 50], skyLight: '#d0dcf6', groundLight: '#c3a374', ambient: 1.5, fill: '#dfe2f5', fillPower: 0.95, exposure: 1, clouds: 0.2, banks: 0.06, shore: '#ecd9a8', bank: '#b39a72' },

@@ -49,8 +49,12 @@ import './afraid';
 import './mindthestep';
 import { BREAK_WIDE, KEEPS, KEPT, KEPT_MOST } from './axeblows';
 import './winterkeeps';
+import './manyroots';
+import './ringblows';
 import type { BallAt } from './holdfast';
 import { IRON_MOST, TAKES, weighed, wind as windFlail } from './flailblows';
+import type { Disc } from './ringblows';
+import { shareOut, stepTies, tieUp, type Tie } from './rootties';
 import './ironremembers';
 import { climbed, climbOn, cooled, type Lit } from './stairblows';
 import { BLOOD_CUT } from './moves15';
@@ -171,6 +175,7 @@ export const ARMS: Partial<Record<WeaponKind, ArmStep[]>> = {
   spear: [{ rate: 1, dash: 3.4 }, { rate: 1, dash: 3.4 }, { rate: 1.6, dash: 2.6 }],
   scythe: [{ rate: 1, dash: 2.4 }, { rate: 1, dash: 2.4 }, { rate: 1.7, dash: 2.4 }],
   flail: [{ rate: 1, dash: 3.4 }, { rate: 1, dash: 3.4 }, { rate: 1.8, dash: 3.4 }],
+  ring: [{ rate: 1 }, { rate: 1 }, { rate: 1.75 }],
   axe: [{ rate: 1, dash: 2.4 }, { rate: 1, dash: 2.4 }, { rate: 1.7, dash: 2.4 }],
   hammer: [{ rate: 1, dash: 2.2 }, { rate: 1, dash: 2.2 }, { rate: 1.6, dash: 2.6 }],
   cannon: [{ rate: 1 }, { rate: 1 }, { rate: 1.5 }],
@@ -314,6 +319,11 @@ export interface Player {
   /** Holdfast: how many have left their swords and helmets on the ball this fight; and, while a blow has it, where it is. */
   iron: number;
   ball?: BallAt | null;
+  /** The Commonwood: where it is while it's thrown (none: in the hand), and which throw has it (see ringblows.ts). */
+  disc?: Disc | null;
+  thrown?: number;
+  /** How fast the blow under way is gone through (1: as it's written). */
+  pace?: number;
   /** The mirror: what has gone into it and not come out yet (see `guarded`). */
   stored: number;
   /** Is it a mirror you carry? */
@@ -411,6 +421,8 @@ export interface Unit {
   retarget: number;
   /** Seconds left of being slowed, of burning (and how hard), and of the hit flash. */
   slow: number;
+  /** Tied to somebody by a root, and slow for it: till then (see rootties.ts). */
+  tied?: number;
   burn: number;
   burnDps: number;
   flash: number;
@@ -676,6 +688,8 @@ export interface Battle {
   hunt?: Hunt;
   /** A gate that's shut for as long as they've got hold of it: what's in your way (broken, once it's up). */
   shut?: Obstacle[];
+  /** What's left of Elderhay's tree. */
+  stump?: Obstacle;
   /** Somewhere to hang Pell's feather, if you've got it with you. */
   feather?: FeatherPost;
   /** The King's Stair (see climb.ts). */
@@ -760,6 +774,8 @@ export interface Sim {
   /** Spells under way (each a script: see cutaway.ts and spells.ts), and seconds for which the world hangs because a
       great blow has just landed. */
   acts?: Act[];
+  /** Who of theirs is tied to whom, by the Commonwood's roots. */
+  ties?: Tie[];
   hitstop?: number;
   /** When (by `clock`) a blow of yours last made the world catch (so a flurry doesn't hold it still). */
   punchAt?: number;
@@ -1329,6 +1345,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
       battle.shut = [-2.6, 0, 2.6].map((dx) => ({ kind: 'part', x: dx, z: -14 * GROW, r: 1.45, h: 9, rot: 0, s: 1 }));
       arena.obstacles.push(...battle.shut);
     }
+    if (contractId === 'elderhay') arena.obstacles.push((battle.stump = { kind: 'part', x: 0, z: -60 * GROW, r: 5, h: 4.5, rot: 0, s: 1 }));
   }
   if (contractId === STAIR) {
     battle.climb = makeClimb(from, stats.climber);
@@ -2215,6 +2232,8 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     u.burn = 3;
     u.burnDps = Math.max(u.burnDps, amount * 0.12);
   }
+  // (Roots carry it on to whoever they're tied to.)
+  if (fromPlayer && !tick && !sim.cut && sim.ties?.length) shareOut(sim.ties, u, amount, (o, n) => damageUnit(sim, o, n, true, element, true));
   if (u.hp > 0) return;
   u.state = 'dead';
   if (fromPlayer && !tick && keepable(sim, u)) keep(sim, u);
@@ -3377,6 +3396,9 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
     landed() {
       if (p.steps && counts !== null && climbOn(p.steps, counts)) startAct(sim, 'echo.tenth', 'light', { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pow: stats.power });
       counts = null;
+    },
+    tie(a, b, sec) {
+      tieUp((sim.ties ??= []), a, b, sec);
     },
     breakKept(x, z, r, damage) {
       const far = (u: Unit) => Math.hypot(u.x - x, u.z - z);
@@ -4968,7 +4990,7 @@ function walk(sim: Sim, u: Unit, gx: number, gz: number, stopAt: number, pace: n
   const quick = u.roused ? 1.2 : 1;
   // (With no foe to mind, at the double: it's a long field.)
   const free = sim.battle && !u.target ? STRIDE : 1;
-  const v = u.def.speed * (u.slow > 0 ? 0.5 : 1) * wet * pace * free * quick * dt;
+  const v = u.def.speed * (u.slow > 0 || (u.tied ?? 0) > sim.time ? 0.5 : 1) * wet * pace * free * quick * dt;
   let [fx, fz] = steer(sim.arena, u, hx, hz, radius);
   if (u.sidestep > 0) {
     // Stuck a moment ago: go round.
@@ -6283,7 +6305,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
 
 export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
   const own = stats;
-  sim.player.ball = null; // (a blow says where it is every step it has it)
+  sim.player.ball = sim.player.disc = null; // (a blow says where it is every step it has it)
   // (On the King's Stair there's what you've been given, too.)
   if (sim.battle?.climb) stats = boosted(sim.battle.climb, stats);
   sim.worn = stats;
@@ -6333,6 +6355,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   }
   events.push(...stepPlayer(sim, input, stats, loadout, dt));
   stepActs(sim, stats, dt);
+  if (sim.ties?.length) stepTies(sim.ties, dt, sim.time, (u) => u.def.kind === 'boss' || !!duelling(sim, u), (u, dx, dz) => moveBody(sim.arena, u, dx, dz, 0.45 * u.def.scale));
   // While you hang in the air on the way in, the fight below all but stops.
   dt *= fightPace(sim);
   if (b) scatter(sim);
@@ -6722,6 +6745,7 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
   if (c.t < c.dur) return [];
   // Over: the world takes up where it was, and you're given a moment.
   sim.cut = null;
+  if (c.after) startAct(sim, c.after, c.element, { x: c.ax, y: c.ay, z: c.az, yaw: c.yaw, pow: 0 });
   // (A move can carry you, or whoever it takes, out over the edge of a ring: it sets them down inside.)
   if (sim.arena.ring) {
     Object.assign(p, inRing(sim.arena.ring, p.x, p.z));

@@ -429,6 +429,8 @@ const LAND_OF: Record<Biome, Land> = {
 const LANDS: Record<string, Partial<Land>> = {
   // The border: low farmland, down to a river.
   border: { base: 1.7, levels: 2, step: 1.5, span: 130, mounds: 5, moundH: 4, hollows: 0, crags: 2 },
+  // Elderhay: a town in a wood.
+  elderhay: { base: 2, levels: 2, step: 1.2, crisp: 0.3, mounds: 3, moundH: 3, hollows: 0, crags: 1, gathered: 0.6 },
   // Magacia: an island town, on terraces.
   magacia: { base: 1.6, levels: 1, step: 1, roll: 0.2, mounds: 0, hollows: 0, crags: 0, gathered: 0.5 },
   // The Concord's ring: a level court on a low hill outside the city.

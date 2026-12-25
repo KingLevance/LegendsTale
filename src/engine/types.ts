@@ -44,10 +44,10 @@ export type Source = 'shop' | 'found' | 'quest' | 'won' | 'stair';
 /** A way of wearing your hair (see HAIR in outfits.ts). */
 export type HairId = 'tied' | 'short' | 'waves' | 'loose' | 'high' | 'buns' | 'curls' | 'goatee' | 'mane' | 'beard';
 export type HatId = 'own' | 'wizard' | 'helm' | 'furs' | 'hood' | 'ragged' | 'horned' | 'crown' | 'straw';
-export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword' | 'demonblade' | 'ninecrown' | 'stoneheart' | 'spiritchains' | 'reaper' | 'titanfists' | 'dawnbow' | 'skypiercer' | 'twinfangs' | 'worldbreaker' | 'galefans' | 'sealtags' | 'aethercannon' | 'wardrum' | 'dawnmirror' | 'heartstrings' | 'tenthstep' | 'longshadow' | 'winterkeep' | 'holdfast';
+export type StaffId = 'wand' | 'oakstaff' | 'emberrod' | 'stormcaller' | 'archstaff' | 'wornbook' | 'hearthbook' | 'runecodex' | 'moonbook' | 'abyssbook' | 'manasword' | 'demonblade' | 'ninecrown' | 'stoneheart' | 'spiritchains' | 'reaper' | 'titanfists' | 'dawnbow' | 'skypiercer' | 'twinfangs' | 'worldbreaker' | 'galefans' | 'sealtags' | 'aethercannon' | 'wardrum' | 'dawnmirror' | 'heartstrings' | 'tenthstep' | 'longshadow' | 'winterkeep' | 'holdfast' | 'commonwood';
 /** What a weapon is: a staff (fires bolts), a grimoire (floats beside you and throws homing pages), the mana sword (a
     blade of light that burns mana while it's lit), or one of the arms (each fights its own way: see ARMS in sim.ts). */
-export type WeaponKind = 'staff' | 'grimoire' | 'sword' | 'chains' | 'scythe' | 'gauntlets' | 'bow' | 'spear' | 'daggers' | 'hammer' | 'fans' | 'talismans' | 'cannon' | 'drum' | 'mirror' | 'strings' | 'axe' | 'flail';
+export type WeaponKind = 'staff' | 'grimoire' | 'sword' | 'chains' | 'scythe' | 'gauntlets' | 'bow' | 'spear' | 'daggers' | 'hammer' | 'fans' | 'talismans' | 'cannon' | 'drum' | 'mirror' | 'strings' | 'axe' | 'flail' | 'ring';
 export type NationId = 'aurelia' | 'drakmoor' | 'verdane' | 'frostmark';
 export type Biome = 'plains' | 'desert' | 'snow' | 'ruins';
 export type UnitKind = 'soldier' | 'archer' | 'brute' | 'fiend' | 'spitter' | 'boss' | 'mage';
@@ -185,7 +185,7 @@ export interface HuntDef {
   name: string;
   element: Element;
   /** Its figure (a name in world/models.ts), and which of ours it's armed like. */
-  model: 'barbarian' | 'orcBrute' | 'plantWarrior' | 'blackKnight' | 'vampire' | 'boneGolem' | 'frostGolem' | 'necromancer';
+  model: 'barbarian' | 'orcBrute' | 'plantWarrior' | 'blackKnight' | 'vampire' | 'boneGolem' | 'frostGolem' | 'necromancer' | 'rogueHooded';
   as: 'warlord' | 'champion' | 'knight' | 'boneMage';
   scale: number;
   /** What colour it wears (its side's, if not said), and one of your own weapons for it to be holding. */
@@ -262,8 +262,8 @@ export interface Hero {
   /** The weapons they've earned by finding out where they came from (they hit harder for it: see quests.ts). */
   storied?: StaffId[];
   /** How many steps of each quest are done, by whose it is; and the one being followed. */
-  quests?: Partial<Record<Element | 'clans' | 'gate', number>>;
-  tracked?: Element | 'clans' | 'gate';
+  quests?: Partial<Record<Element | 'clans' | 'gate' | 'league', number>>;
+  tracked?: Element | 'clans' | 'gate' | 'league';
   /** Whether that's been picked over the story (or the story over it), if you've said. */
   aside?: boolean;
   /** They'd sooner not have the arrow on the ground that shows the way. */
@@ -373,7 +373,7 @@ export interface Payout {
   /** A piece of gear found in the spoils, if any. */
   drop: string | null;
   /** The quests it moved on, and which step of each it was. */
-  quests?: { id: Element | 'clans' | 'gate'; step: number }[];
+  quests?: { id: Element | 'clans' | 'gate' | 'league'; step: number }[];
   /** Which it is, if it's a weapon or an outfit. */
   dropId?: StaffId | OutfitId;
   /** A spell learned from a scroll that turned up in the fighting. */
@@ -455,8 +455,8 @@ export type Action =
   | { type: 'equipOutfit'; id: OutfitId }
   | { type: 'useSet'; n: number }
   // (`step`: which one of the quest's it is, so a second tap can't take two.)
-  | { type: 'quest'; id: Element | 'clans' | 'gate'; step: number }
-  | { type: 'track'; id: Element | 'clans' | 'gate' | 'story' }
+  | { type: 'quest'; id: Element | 'clans' | 'gate' | 'league'; step: number }
+  | { type: 'track'; id: Element | 'clans' | 'gate' | 'league' | 'story' }
   /** The next bit of Bim's lesson: `pick` is the shape to start with. */
   | { type: 'lesson'; pick?: OutfitId }
   /** The arrow on the ground, put away or got out again. */

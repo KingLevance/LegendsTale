@@ -34,6 +34,12 @@ def last(x, d):
     return np.pad(x, (round(d * SR) - len(x), 0))
 
 
+def flutter(x, f0, f1, k=0.75):
+    """Beating as something turning does, from so many times a second to so many."""
+    f = np.linspace(f0, f1, len(x))
+    return x * (1 - k * (0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(f) / SR)))
+
+
 GLASS, SHARDS, ICE = 'bfh1_glass_breaking_03', 'bfh1_glass_falling_02', 'freeze'
 SPLASH, WAVES, BUBBLES = 'splash_07', 'loop_water_02', 'loop_bubbles_1'
 FLAME, FLARE = 'spell_fire_03', 'spell_fire_04'
@@ -65,6 +71,9 @@ EVERYDAY = {
     'thunder': (3.0, lambda: mix((rec(THUNDER, 0.95, 0.8), 1), (crack(0.18, 1800), 0.5), (rec(SKY, 0.9, 22.4, 2.8) * fall(2.8, 2.5), 0.5), (sub(1.0, 90, 40), 0.4))),
     'clang_big': (1.7, lambda: mix((rec(PLATE, 0.6), 0.8), (rec(BLADE, 0.7), 0.7), (rec(CLANG, 0.6), 0.8), (bell(hz(26), 1.6, 1.4, 0.05), 0.35))),
     'chain': (1.0, lambda: mix((rec(CHAIN, 0.9), 1), (rec(CHAIN, 1.3), 0.4, 0.12), (sub(0.4, 120, 60), 0.3))),
+    'ringthrow': (0.8, lambda: mix((flutter(wind(0.7, 900, 3600, 0.5) * fall(0.7, 2.2), 26, 13), 1), (rec('sfx100v2_air_01', 1.1), 0.5), (sub(0.3, 130, 70), 0.3))),
+    'ringcatch': (0.6, lambda: mix((rec('bfh1_hit_02', 1.5), 0.8), (rec(TIMBER, 1.7, 0, 0.12) * fall(0.12, 2), 0.6), (bell(hz(28), 0.4, 1.3) * fall(0.4, 3), 0.35), (sub(0.22, 170, 90), 0.5))),
+    'rootcreak': (1.1, lambda: mix((flutter(rec(TIMBER, 0.55, 0, 1.0) * fall(1.0, 1.6), 17, 11, 0.5), 1), (rec(ROCKS, 1.3, 1.9, 0.6), 0.35), (sub(0.5, 100, 48), 0.6))),
     'drum': (1.3, lambda: mix((rec('bfh1_hit_02', 0.55), 1), (sub(0.9, 110, 46), 0.9), (rec('slam_02', 0.6), 0.4))),
     'dive': (1.3, lambda: mix((wind(1.2, 500, 3200, 0.5) * swell(1.2, 1.2), 0.9), (rec('sfx100v2_air_02', 0.9), 0.4), (chord(notes(12, 0, 7), 1.2, (300, 2500), up=0.5) * swell(1.2), 0.3))),
     'charge': (1.2, lambda: mix((chord(notes(12, 0, 7, 12), 1.15, (400, 6000), up=0.6) * swell(1.15, 1.5), 0.8), (wind(1.15, 400, 4500, 0.4) * swell(1.15, 1.4), 0.6))),
@@ -121,6 +130,8 @@ VOICES = {
                       lambda: mix((rec(PLATE, 0.32), 1), (rec(BANG, 0.42), 0.9), (rec('slam_02', 0.4), 1), (rec(ROCKS, 0.7, 1.9), 0.6, 0.12), (sub(3.2, 78, 23, 2.4), 1), (bell(hz(7), 5, 1.2), 0.6), (rec(CLANG, 0.5), 0.6, 0.25), (rec(BLADE, 0.6), 0.45, 0.55), (rec(CLANG, 0.75), 0.4, 0.9)), 3.4),
     'winterkeeps': (3.0, lambda d: mix((up(choir(notes(0, 0, 7, 12), d, 0.4), 1.4), 0.8), (up(lay(rec(ICE, 0.6), d)), 0.6), (up(wind(d, 300, 3600, 0.4)), 0.5), (beats('slam_02', [0.0, 0.8, 1.6, 2.4], 0.4), 0.6)),
                     lambda: mix((rec(GLASS, 0.36), 1), (rec(FAR, 0.45), 0.9), (rec('bfh1_glass_breaking_04', 0.45), 0.8, 0.06), (rec(SHARDS, 0.5), 0.7, 0.2), (sub(3.2, 80, 23, 2.4), 1), (bell(hz(12), 5), 0.6), (choir(notes(0, 0, 7, 12), 4.4) * fall(4.4, 2.3), 0.6)), 3.8),
+    'manyroots': (2.6, lambda d: mix((up(flutter(lay(rec(TIMBER, 0.42), d), 9, 24, 0.55), 1.5), 0.9), (beats(TIMBER, run(6, d, 1.5), 0.6, [0.3, 0.4, 0.5, 0.65, 0.8, 1]), 0.7), (up(wind(d, 180, 2600, 0.45)), 0.7), (up(chord(notes(-5, *OPEN), d, (120, 2400), up=-0.3)), 0.5)),
+                  lambda: mix((rec(TIMBER, 0.34), 1), (rec('bfh1_falling_04', 0.5), 0.7, 0.08), (rec(FAR, 0.5), 0.9), (rec('slam_02', 0.4), 1), (sub(3.2, 76, 23, 2.4), 1), (rec(CRACKS, 0.55), 0.6, 0.1), (wind(2.6, 4200, 500, 0.6) * fall(2.6, 1.8), 0.5, 0.15), (chord(notes(7, *OPEN), 4, (3000, 200)) * fall(4, 2.4), 0.35)), 3.4),
     'moonread': (2.8, lambda d: mix((glints(d, notes(36, 0, 3, 7, 10), 18, True), 0.6), (up(choir(notes(24, *MINOR), d)), 0.7), (up(wind(d, 400, 3000, 0.35)), 0.4)),
                  lambda: mix((bell(hz(24), 4.5), 0.8), (bell(hz(39), 3.5), 0.4, 0.06), (rec(GLASS, 0.55), 0.6), (sub(2.2, 80, 34), 0.9), (choir(notes(24, *MINOR), 3.8) * fall(3.8, 2.6), 0.5)), 3.2),
     'stormfang': (1.6, lambda d: mix((beats('blade_03', run(12, d), 0.8), 0.6), (up(lay(rec(ICE, 0.9), d)), 0.6), (up(sparks(d, 40, 3000, -1)), 0.5)),

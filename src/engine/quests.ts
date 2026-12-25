@@ -1,4 +1,4 @@
-/* The weapons nobody sells. Each of the eight teachers knows where one is (Ivo Thaw and Nan Haddow know of two), and each has a reason for asking you: talk to
+/* The weapons nobody sells. Each of the eight teachers knows where one is (Ivo Thaw, Nan Haddow and Wren Tolliver know of two), and each has a reason for asking you: talk to
    people, find out what it was, win a contract or hunt something down, and it's yours. A weapon you've earned this way is
    "storied" (you know where it came from) and hits harder for it, so a quest is worth doing even for one you already have.
 
@@ -12,7 +12,7 @@ import type { ContractDef, Element, Hero, HuntDef, OutfitId, StaffId } from './t
 
 /** Who can be talked to: a teacher, or somebody with a stall. */
 export type Who = Element | 'orla' | 'bim' | 'venn';
-export type QuestId = Element | 'clans' | 'gate';
+export type QuestId = Element | 'clans' | 'gate' | 'league';
 export interface Gift {
   staff?: StaffId;
   outfit?: OutfitId;
@@ -357,6 +357,56 @@ export const QUESTS: Record<QuestId, QuestDef> = {
       ),
     ],
   },
+  league: {
+    id: 'league',
+    name: 'A Piece Each',
+    about: 'Wren Tolliver’s hometown is being pulled down by roots, and everybody in it’s too tired to get out of bed. It all started with a piece of wood that’s been in the town hall for three hundred years.',
+    staff: 'commonwood',
+    rank: 3,
+    from: 'wind',
+    after: 'wind',
+    steps: [
+      talk('wind', 'Talk to Wren Tolliver at the Weathercock.', [
+        'I need some help, and for once I haven’t lost anything. It’s about the town I grew up in. It’s called Larkwell, it’s in the Verdane League, and my aunt’s the mayor.',
+        'She sent me this box. There’s an old piece of wood in it, and a note that says, “Please get this away from us.” I left it on my table last night, and by this morning it had put roots through the floor.',
+        'She says there are roots like that all over Larkwell, and they’re pulling the houses down. Everybody who lives there is tired all the time, too. Some of them can’t get out of bed.',
+        'It’s been in the town hall for three hundred years, and nobody remembers what it is. Would you take it to Scribe Pell, and find out?',
+      ]),
+      talk('arcane', 'Ask Scribe Pell what the piece of wood is.', [
+        'Oh, I know what this is! It’s been sawed, look, here and here. It’s a quarter of a ring. It’s in the League’s council papers from three hundred years ago, when all four nations were hunting mages.',
+        'The League had a giant tree in a town called Elderhay, and all its towns used to meet there. Then the mages surrendered. They offered to make a weapon out of the heart of that tree. It would win any fight, and nobody else would have one.',
+        'It was Elderhay’s tree, so the mayor had to decide. That was Rowan Ashdown. Ashdown said yes, they cut the tree down, and the mages made a throwing ring out of it. They called it Commonwood, because it was meant to belong to everybody.',
+        'Then the towns couldn’t agree on who should look after it. None of them trusted the others with it. So they sawed it in four, and each town took a piece home: Larkwell, Threeferry, Corncross and Elderhay.',
+        'It doesn’t say why it would start growing. Orla’s family know about weapons like this. Try her.',
+      ]),
+      talk('orla', 'Ask Orla why the piece of wood is growing roots.', [
+        'My gran told me about this ring. It was made the same way as the sword that ruined Karrow. It wins your wars for you, and it lives on people. I don’t think anybody told the League about that part.',
+        'Sawing it up didn’t stop it. Every piece has been living off its own town, a little bit at a time. That’s why everybody in Larkwell’s so tired.',
+        'And the roots are the four pieces looking for each other. They want to be one ring again, and they’ll pull down every town in between to do it. So bring me all four, and I’ll put it back together. Then it can leave those people alone.',
+        'You’ve got Larkwell’s piece already. I’d start with Threeferry. They’ll trade you anything for anything over there, and what they want is for somebody to clear the dead off the marsh road.',
+      ]),
+      win('bog', 'Win Marsh Road Bones, and Threeferry will trade you its piece.'),
+      hunt('nightwatch', 'Go to Corncross, and get its piece from Captain Fennick.'),
+      hunt('elderhay', 'Go to Elderhay, and get the last piece from Mayor Ashdown.'),
+      talk('orla', 'Take all four pieces to Orla.', [
+        'Is that all four? Hold it still for me. I’m going to pin it together with bronze.',
+        'There. Did you see that? It’s put out a leaf. It’s stopped pulling, too. I think that’s all it wanted.',
+        'So Rowan Ashdown was still there, after all this time, trying to grow that tree back. Well, it’s made from the heart of it. If you throw it as hard as you can, I think it might grow again, for a minute or so.',
+        'It’ll still want feeding, like all of them do. But if you’re out there fighting with it, it won’t need anybody’s town. Go and tell Wren.',
+      ]),
+      talk(
+        'wind',
+        'Tell Wren Tolliver that the ring’s in one piece.',
+        [
+          'I just got a letter from my aunt! All the roots in Larkwell dried up in one night, and everybody’s out of bed. She says they’re having a dance, because nobody’s sleepy.',
+          'All four towns want to know who’s got the ring now. I was worried about that. None of them would ever let one of the others have it.',
+          'So I told them it’s you, and that you’re not from any of them. They held a vote, and all four said yes. My aunt says it’s the first thing they’ve agreed on in three hundred years.',
+          'So it’s yours. And if you do get that tree to grow, please don’t do it in here. I’ve only just had the floor fixed.',
+        ],
+        { staff: 'commonwood', gold: 500 },
+      ),
+    ],
+  },
   arcane: {
     id: 'arcane',
     name: 'Two Hundred Years Overdue',
@@ -456,6 +506,19 @@ export const HUNTS: ContractDef[] = [
     hello: ['The gate’s shut. Go home, please.', 'If I let go of this, it’ll take somebody else. So I’m not letting go.'],
     half: ['Don’t pull it! You don’t know what it does to people!'],
     end: ['It’s let go of me. Look, I can open my hands.', 'Can somebody open the gate now? Everybody’s hungry.'],
+  }),
+  foe('nightwatch', 'The Night Watch at Corncross', 'Captain Fennick has guarded Corncross’s piece of the ring for eleven nights without any sleep, because she doesn’t trust anybody else to do it.', { like: 'border', biome: 'plains', tier: 2, employer: 'verdane' }, {
+    name: 'Captain Fennick', element: 'wind', model: 'rogueHooded', as: 'knight', dye: '#3fae5a', scale: 1.9, hp: 112, moves: ['lines', 'ring', 'lines', 'marks'], at: [-8, -48], seek: 'Captain Fennick is in the watch camp, over the bridge', sign: '#9dea4e',
+    hello: ['Stop there! Did Threeferry send you? Everybody wants our piece.', 'I’ve been awake for eleven nights looking after this. You’ll have to beat me for it.'],
+    half: ['I wasn’t asleep! I was resting my eyes!'],
+    end: ['All right, you win. Nobody can say I just gave it away.', 'You look after it now. I’m going to bed.'],
+  }),
+  foe('elderhay', 'The Last Mayor of Elderhay', 'Everybody left Elderhay a long time ago, except for the mayor who let the giant tree be cut down. Ashdown still has the last piece, and wants the other three.', { biome: 'plains', tier: 3, employer: 'verdane' }, {
+    name: 'Mayor Ashdown', element: 'earth', model: 'plantWarrior', as: 'warlord', dye: '#c9a25a', scale: 2.2, hp: 86, moves: ['marks', 'lines', 'grasp', 'marks'], at: [0, -45], seek: 'Mayor Ashdown is by the stump of the giant tree', sign: '#9dea4e',
+    guards: { name: 'Elderhay Councilor', say: 'Councilors, please stand up. We’re taking a vote.', tell: 'Mayor Ashdown can’t be hurt while the councilors are standing!' },
+    hello: ['You’ve brought the other three pieces. Give them to me, please.', 'I let them cut our tree down. If I have all four, I can grow it back.'],
+    half: ['I know what it would do to the towns! I just want to see it again!'],
+    end: ['Take it, then. I’ve held on to it for too long.', 'If you ever get it to grow, let people sit under it.'],
   }),
   foe('overdue', 'One More Page', 'Mortimer’s at the back of the ruins with a candle. He’s been about to go to bed for two hundred years.', { like: 'crypt', biome: 'ruins', tier: 3, employer: 'aurelia' }, {
     name: 'Mortimer', element: 'shadow', model: 'necromancer', as: 'boneMage', scale: 1.7, hp: 85, moves: ['marks', 'grasp', 'lines', 'marks'], at: [0, -52], seek: 'Look for the candle, at the back of the ruins', sign: '#ffc46a',

@@ -21,6 +21,7 @@ import { glow, paint, plastic } from './art';
 import { makeHilt } from './gear';
 import { holder, HOLDS } from './hold';
 import { aloft, bear, CARRIES, type Kept, MANNERS, type Now } from './manners';
+import { liveRing, ringInHand, type LiveRing } from './commonwood';
 import { flailHaft, liveFlail, type LiveFlail } from './holdfast';
 import { frostAxe } from './frostaxe';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
@@ -501,6 +502,8 @@ export interface Character {
   steps?: THREE.Mesh;
   /** The ball on its chain, if that's what it holds: where a blow has it, and how much is stuck to it, are up to the scene. */
   flail?: LiveFlail;
+  /** The ring, if that's what's thrown: where a blow has it. */
+  ring?: LiveRing;
   /** Places on a weapon that burns (along a scythe's blade): the scene lights wisps of flame at them. */
   aura?: THREE.Object3D[];
   /** What it has in its hands, the right then the left (whichever there are): a resonant weapon's light is hung on them. */
@@ -513,7 +516,7 @@ export interface Character {
       clip already gone, the rest played over the time given); `then`: another to follow it at once. */
   gesture(clip: string, duration: number, opts?: { at?: number; fade?: number; from?: number; then?: { clip: string; time: number } }): void;
   /** A cut with a sword (see cuts.ts), over whatever the legs are doing. (`windup`: how long till it lands, if not its own.) */
-  cut(name: CutName, windup?: number): void;
+  cut(name: CutName, windup?: number, pace?: number): void;
   /** How far round a cut has turned it, past the way it faces. */
   readonly round: number;
   /** The blow itself is going through (not drawn back for it, nor done with it); null when there's no cut. */
@@ -719,7 +722,7 @@ const BASE_SPEED = { walk: 0.95, back: 2.6, run: 4.6, aside: 3.36 };
 const nearer = (k: number, to: number, rate: number, dt: number) => k + (to - k) * (1 - Math.exp(-rate * dt));
 const soft = (k: number) => k * k * (3 - 2 * k);
 /** Whatever's held in the right hand alone, and leaves the left with nothing to do. */
-const ONE_HANDED = new Set<Kept>(['staff', 'wand', 'sword', 'hammer', 'axe', 'flail', 'talismans', 'scythe']);
+const ONE_HANDED = new Set<Kept>(['staff', 'wand', 'sword', 'hammer', 'axe', 'flail', 'ring', 'talismans', 'scythe']);
 /** How the hero stands with a weapon that isn't simply let hang: the clip, and whether it's carried so on the move. */
 const STANCE: Partial<Record<NonNullable<CharacterOpts['weapon']>, { idle: string; carry?: boolean; air?: boolean }>> = {
   spear: { idle: '2H_Melee_Idle', carry: true },
@@ -959,6 +962,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   if (chains) casters.push(...chains.meshes);
   const threads = held.threads && held.right && held.left ? liveThreads(root, [held.right, held.left], held.threads) : null;
   const flail = held.flail ? liveFlail(root, held.flail, opts.blade ?? '#ff9a3c', opts.gild) : null;
+  const ring = held.ring ? liveRing(root, held.ring, opts.blade ?? '#9dea4e') : null;
   // How it's held at rest (see hold.ts). (Slid within the hand by what it's hung from: a thrust moves the piece itself.)
   // (And a form may have its own way with it: see manners.ts.)
   const manner = kind === 'mage' && opts.form ? MANNERS[opts.form] : null;
@@ -1032,7 +1036,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   };
 
   // The cut being made, how far into it, and what it began from; and whether the legs are under way.
-  let cutting: { name: CutName; t: number; slow: number; from: Stance | null } | null = null;
+  let cutting: { name: CutName; t: number; slow: number; pace: number; from: Stance | null } | null = null;
   let lastCut: Stance = REST;
   let stride = 0;
   // A gesture to follow the one that's playing, as soon as it's done.
@@ -1081,6 +1085,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     names: held.names,
     steps: held.steps,
     flail: flail ?? undefined,
+    ring: ring ?? undefined,
     aura: held.aura,
     arms: [held.right, held.left, held.shoulder?.g, held.slung].filter((o): o is THREE.Object3D => !!o),
     hand: right,
@@ -1099,13 +1104,13 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       const { hit, off } = CUTS[cutting.name];
       return off !== undefined && cutting.t > hit * 0.6 && cutting.t < off;
     },
-    cut(name, windup) {
+    cut(name, windup, pace = 1) {
       if (lower.held) ch.release();
       next = null;
       upper.busy = lower.busy = 0;
       const c = CUTS[name];
       // (From wherever the last one had got to.)
-      cutting = { name, t: 0, slow: windup ? c.hit / windup : 1, from: cutting ? lastCut : null };
+      cutting = { name, t: 0, slow: windup ? c.hit / windup : 1, pace, from: cutting ? lastCut : null };
       loose.swing(windup ?? c.hit, 0.5, 0);
     },
     locomote(speed, airborne, how) {
@@ -1248,7 +1253,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       if (cutting) {
         const c = CUTS[cutting.name];
-        cutting.t += dt * (cutting.t < c.hit ? cutting.slow : 1);
+        cutting.t += (dt * (cutting.t < c.hit ? cutting.slow : 1)) / cutting.pace;
         if (ch.stance || (c.off !== undefined && cutting.t >= c.off + LETTING_GO)) cutting = null;
       }
       const free = ch.ease && !cutting && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
@@ -1364,6 +1369,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       // (Last: they hang from wherever all that has put the hands.)
       threads?.update(dt);
+      ring?.update(dt);
     },
     kick(delay) {
       gun?.kick(delay);
@@ -2387,6 +2393,8 @@ interface Held {
   chains?: string;
   /** A flail: the place at the top of the haft that its chain hangs from. */
   flail?: THREE.Object3D;
+  /** A throwing ring: the piece that leaves the hand. */
+  ring?: THREE.Group;
   /** A puppeteer's crosses: the colour of the threads that hang from them. */
   threads?: string;
   /** A spear: the piece that's driven through the hands in a thrust. */
@@ -2443,6 +2451,10 @@ function armsFor(opts: CharacterOpts): Held | null {
     case 'flail': {
       const { g, tip } = flailHaft(opts.trim ?? '#7d1f1a');
       return { right: g, packed: true, flail: tip };
+    }
+    case 'ring': {
+      const { g, ring } = ringInHand(opts.blade ?? '#9dea4e');
+      return { right: g, packed: true, ring };
     }
     case 'chains':
       return { right: cuff(), left: cuff(), chains: opts.blade ?? tint };

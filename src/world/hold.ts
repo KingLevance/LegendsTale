@@ -38,6 +38,8 @@ export const HOLDS: Record<string, Hold> = {
   axe: { r: { at: [-0.36, -0.36, 0.5], thumb: [-0.66, 0.34, -0.66], fist: [0.3, 0.75, 0.5] }, moving: true, slip: 0.1 },
   // Low and out to the side, its head well forward: the ball's on the ground beside you, and clear of your legs.
   flail: { r: { at: [-0.56, -0.52, 0.4], thumb: [-0.42, 0.3, 0.86], fist: [0.1, -0.95, 0.38] }, moving: true },
+  // Held by the rim at your side, stood on its edge, the rest of it out ahead.
+  ring: { r: { at: [-0.62, -0.66, 0.34], thumb: [-0.16, 0.96, -0.2], fist: [-0.26, 0.1, 0.96] }, moving: true },
   // Its foot on the ground, its head above yours (and leaning out from it).
   spear: { r: { at: [-0.66, -0.48, 0.34], thumb: [-0.15, 0.98, 0.02], fist: [0.35, 0, 0.94] }, slip: 0.2 },
   // (Heavier, and stood further out, clear of the widest brim.)
