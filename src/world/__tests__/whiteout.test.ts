@@ -24,7 +24,7 @@ function thrown(n: number, boss = 0, dist = 10) {
   sim.arena.obstacles.length = 0;
   foes.forEach((u, i) => {
     const r = i ? 1.2 * Math.sqrt(i) + 0.6 : 0;
-    Object.assign(u, { def: boss && !i ? { ...def, kind: 'boss', scale: boss } : def, x: sim.player.x + Math.cos(i * 2.4) * r, z: sim.player.z - dist + Math.sin(i * 2.4) * r, state: 'windup', timer: 999, hp: HP, maxHp: HP });
+    Object.assign(u, { def: boss && !i ? { ...def, kind: 'boss', scale: boss } : def, x: sim.player.x + Math.cos(i * 2.4) * r, z: sim.player.z - dist + Math.sin(i * 2.4) * r, state: 'windup', timer: 999, hp: HP, maxHp: HP, element: undefined });
     u.y = sim.arena.heightAt(u.x, u.z);
   });
   const input = makeInput();

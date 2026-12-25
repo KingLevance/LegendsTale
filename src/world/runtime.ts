@@ -18,6 +18,7 @@ import { type Way, wayOf } from './guide';
 import type { Ending } from '../engine/after';
 import { choosing, type Path, rivalFor, rookInTown, storyOf, towerWaiting, vennWaiting } from '../engine/story';
 import { seated } from '../engine/tower';
+import type { Fit } from '../engine/affinity';
 import type { Action, Element, GameState, Loadout, SpellId } from '../engine/types';
 import { DESK_Z, doorOf, HALL_R, NEIGHBOR, type Station, VENN_AT } from './arena';
 import { CHARGE_FULL } from './arms2';
@@ -109,7 +110,9 @@ export interface HudSnapshot {
   lying: boolean;
   over: boolean;
   /** The foe you're locked on to. */
-  lock: { name: string; hp: number; maxHp: number } | null;
+  lock: { name: string; hp: number; maxHp: number; element?: Element } | null;
+  /** ...or whoever you're only facing, if they're made of anything in particular. */
+  facing: { name: string; element: Element } | null;
   /** Travelling by portal: no fighting (and the controls step aside) until you've landed. */
   travel: 'out' | 'drop' | null;
   /** The mana sword's blade is lit (and drinking mana). */
@@ -169,6 +172,9 @@ export interface ScreenPop {
   element: string;
   /** What it says, if it isn't a number. */
   word?: string;
+  /** Strong, or weak; and whether to say so. */
+  fit?: Fit;
+  say?: boolean;
 }
 
 export type Projector = (x: number, y: number, z: number) => { x: number; y: number } | null;
@@ -596,6 +602,25 @@ export class WorldRuntime {
       this.dispatch({ type: 'lesson' });
     }
     this.aim = this.sim.battle && this.sim.player.down === 0 && !this.sim.player.travel ? aimTarget(this.sim, i.camYaw) : null;
+    this.face();
+  }
+
+  /** Who the screen says you're facing. (It stays up a moment after you've turned away, and one Soldier's as good as the
+      next: it isn't to flicker as the crosshair goes along a line of them.) */
+  private facing: HudSnapshot['facing'] = null;
+  private facedAt = 0;
+  private face() {
+    const now = this.sim.clock ?? 0;
+    const u = this.aim;
+    if (u?.element && u.team === 1) {
+      const was = this.facing;
+      // (Somebody else has to be there for a moment before it changes to them.)
+      if (was?.element === u.element && was.name === u.def.name) this.facedAt = now;
+      else if (!was || now - this.facedAt > 0.3) {
+        this.facing = { name: u.def.name, element: u.element };
+        this.facedAt = now;
+      }
+    } else if (this.facing && now - this.facedAt > 1.2) this.facing = null;
   }
 
   /** The camera's turning: what your finger has asked for, paid out smoothly; and, when it's not asking, some help. */
@@ -652,7 +677,7 @@ export class WorldRuntime {
     for (const n of list) {
       const at = project(n.x, n.y, n.z);
       if (!at || at.x < -0.05 || at.x > 1.05 || at.y < -0.05 || at.y > 1.05) continue;
-      out.push({ x: at.x, y: at.y, amount: n.amount, kind: n.kind, element: n.element, word: n.word });
+      out.push({ x: at.x, y: at.y, amount: n.amount, kind: n.kind, element: n.element, word: n.word, fit: n.fit, say: n.say });
     }
     return out;
   }
@@ -720,7 +745,8 @@ export class WorldRuntime {
       near: this.sim.near,
       lying: !!p.bed,
       over: !!b?.result,
-      lock: ((u) => (u ? { name: u.def.name, hp: Math.ceil(u.hp), maxHp: u.maxHp } : null))(lockedUnit(this.sim)),
+      lock: ((u) => (u ? { name: u.def.name, hp: Math.ceil(u.hp), maxHp: u.maxHp, element: u.element } : null))(lockedUnit(this.sim)),
+      facing: this.facing,
       travel: p.travel?.kind === 'out' || p.travel?.kind === 'away' ? 'out' : p.travel?.kind === 'drop' ? 'drop' : null,
       lit: p.lit,
       intro: p.travel?.kind === 'drop' && p.travel.intro !== undefined && (p.travel.spin === undefined || p.travel.spin < 1),

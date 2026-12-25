@@ -25,7 +25,7 @@ import type { HudSnapshot } from '../world/runtime';
 import { glassTouched, type PadKind, usePadKind } from '../pad/usePad';
 import { PadMark } from '../ui/PadMark';
 import type { SpellTag } from '../engine/rarity';
-import { SpellCard, SpellNames } from './SpellTags';
+import { FitMark, SpellCard, SpellNames } from './SpellTags';
 
 type ButtonId = 'cast' | 'spell0' | 'spell1' | 'spell2' | 'blink' | 'jump' | 'special' | 'target' | 'heavy';
 interface Btn {
@@ -470,6 +470,11 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
       ))}
       {/* (A spell's is at the top of it: its name comes up along the bottom.) */}
       {pad && !away && !unseen && buttons.map((b) => <PadMark key={b.id} of={ON_PAD[b.id]} kind={pad as PadKind} style={{ position: 'absolute', left: b.x + b.r * (b.id.startsWith('spell') ? -0.75 : 0.7) - 13, top: b.y + b.r * (b.id.startsWith('spell') ? -0.75 : 0.7) - 13 }} />)}
+      {/* Which of your spells is strong against whoever you're facing, and which is weak. */}
+      {!away && !unseen && buttons.map((b) => {
+        const fit = b.id.startsWith('spell') && tags[Number(b.id.slice(5))]?.fit;
+        return fit ? <FitMark key={`fit${b.id}`} fit={fit} x={b.x + b.r * 0.75} y={b.y - b.r * 0.75} /> : null;
+      })}
       {/* The souls in the Demon Sword: how many swings are left that hurl a slice. Beside the staff, clear of the thumb. */}
       {hud.stored > 0 && hub && !away && !unseen && (
         <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - 16 }]} accessibilityLabel={`${hud.stored} damage stored`}>

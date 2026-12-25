@@ -12,7 +12,7 @@ import { LodgePanel } from '../components/LodgePanel';
 import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Inventory, Trial } from '../components/Inventory';
-import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, STAFFS } from '../engine/content';
+import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, OUTFITS, STAFFS } from '../engine/content';
 import { isKing, KING } from '../engine/after';
 import { STAIR } from '../engine/climb';
 import { isForged } from '../engine/stairgifts';
@@ -298,7 +298,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   // Gear changed (in a shop or the wardrobe): the hero is rebuilt in place, the world carries on.
   useEffect(() => runtime.setLook(look), [runtime, look]);
   const spellIcons = hud.spells.map((id) => (id ? SPELL_ICON(id) : null));
-  const tags = hud.spells.map((id) => (id ? tagOf(id, hud.power) : null));
+  const tags = hud.spells.map((id) => (id ? tagOf(id, hud.power, OUTFITS[outfit].element, hud.lock ? hud.lock.element : hud.facing?.element) : null));
   const peekIcons = hud.peek.map((id) => (id ? SPELL_ICON(id) : null));
 
   const [padHelp, setPadHelp] = useState(false);

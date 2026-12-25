@@ -1,7 +1,8 @@
 /* How rare a spell is, and what it does, in as few words as will fit by a thumb: for the names that come up by the spell
    buttons, the card you get for holding one, and the lists. (No React here.) */
 import { SPELLS } from './content';
-import type { SpellDef, SpellId } from './types';
+import { fit, type Fit, inForm } from './affinity';
+import type { Element, SpellDef, SpellId } from './types';
 
 export interface Rarity {
   name: string;
@@ -56,11 +57,18 @@ export interface SpellTag {
   of: string;
   reach: string;
   cost: string;
+  /** Strong against whoever you're facing, or weak (see affinity.ts). */
+  fit?: Fit;
 }
-export function tagOf(id: SpellId, power: number): SpellTag {
+/** Does it hurt anybody? (What mends or guards you is the same whatever you're wearing and whoever's there.) */
+const harms = (s: SpellDef) => s.kind !== 'heal' && s.kind !== 'ward' && s.kind !== 'raise' && s.id !== 'locustswarm';
+/** What the form you're in makes of it: a share of what it'd be otherwise. */
+export const inFormOf = (s: SpellDef, form?: Element) => (harms(s) ? inForm(s.element, form) : 1);
+/** (`form`, `foe`: what the form you're in is made of, and whoever you're facing.) */
+export function tagOf(id: SpellId, power: number, form?: Element, foe?: Element): SpellTag {
   const s = SPELLS[id];
   const cost = s.blood ? `${Math.round(s.blood * 100)}% health` : `${s.mana} mana`;
-  return { id, name: s.name, rarity: rarityOf(s), ...amountOf(s, power), reach: reachOf(s), cost: `${cost} · ${s.cooldown}s` };
+  return { id, name: s.name, rarity: rarityOf(s), ...amountOf(s, power * inFormOf(s, form)), fit: harms(s) ? fit(s.element, foe) : 0, reach: reachOf(s), cost: `${cost} · ${s.cooldown}s` };
 }
 
 /** The orders a list of them can go in. (By damage: what's no blow at all goes last.) */

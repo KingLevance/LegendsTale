@@ -21,7 +21,7 @@ function knot(dist: number, n = 5) {
   sim.units = foes;
   sim.arena.obstacles.length = 0;
   foes.forEach((foe, i) => {
-    Object.assign(foe, { x: sim.player.x + [0, -2.4, 2.4, -1.2, 1.2][i % 5], z: sim.player.z - dist - (i > 0 ? 1.5 : 0) - (i > 2 ? 1.5 : 0), state: 'windup', timer: 999, hp: 1e5, maxHp: 1e5 });
+    Object.assign(foe, { x: sim.player.x + [0, -2.4, 2.4, -1.2, 1.2][i % 5], z: sim.player.z - dist - (i > 0 ? 1.5 : 0) - (i > 2 ? 1.5 : 0), state: 'windup', timer: 999, hp: 1e5, maxHp: 1e5, element: undefined });
     foe.y = sim.arena.heightAt(foe.x, foe.z);
   });
   return { sim, foes };

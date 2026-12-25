@@ -255,7 +255,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
 export function huntView(h: Hunt, color: string): RivalView | null {
   const u = h.who;
   if (!u) return null;
-  return { who: h.def.name, color, text: h.line, hint: h.hintLeft > 0 ? h.hint : null, foe: h.over ? null : Math.max(0, Math.round((u.hp / u.maxHp) * 100) / 100), name: h.def.name };
+  return { who: h.def.name, color, text: h.line, hint: h.hintLeft > 0 ? h.hint : null, foe: h.over ? null : Math.max(0, Math.round((u.hp / u.maxHp) * 100) / 100), name: h.def.name, element: u.element };
 }
 
 /** ...and when there's somebody else there with something to say about it. */

@@ -1,4 +1,5 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
+import { formLine } from './affinity';
 import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, KINGS_SPELL, KINGS_SWORD, WHOLE } from './after';
 import { lessonFor, STARTERS } from './forms';
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
@@ -10,7 +11,7 @@ import { forgedBy, gainsOf, giftAt, giftGold, giftWords, MARK_POWER, marksOf, ow
 import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OPEN_CONTRACTS, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
-import type { Loadout, TitleId, TrailId, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, GameState, Hero, Payout, School } from './types';
+import type { Loadout, TitleId, TrailId, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, Element, GameState, Hero, Payout, School } from './types';
 
 const LOG_LIMIT = 30;
 
@@ -81,15 +82,21 @@ export interface BattleStats {
   climber?: Perks;
   /** How hard the weapon rings with the spells carried (see resonanceOf): 0 to 3. Its share is already in `power`. */
   resonance: number;
+  /** What the form they're in is made of, if it's anything: what that does for each blow is in affinity.ts. */
+  form?: Element;
 }
 
-/** Resonance: every spell in your three slots that is of your weapon's own element sets the weapon ringing, one level
-    for each. A ringing weapon is stronger (this much of its power, by level), and it shows (see the scene). */
+/** Resonance: how well what you've got on matches. Every spell in your three slots that is of your weapon's own element sets
+    the weapon ringing, one level for each. A ringing weapon is stronger (this much of its power, by level), and it shows
+    (see the scene). The form you're in has an element too, and that's felt blow by blow (see affinity.ts). */
 export const RESONANCE_POWER = [1, 1.1, 1.22, 1.36];
 export const RESONANCE_NAME = ['', 'Resonance I', 'Resonance II', 'Resonance III'];
 
-/** What to tell the player about it: where they stand, and how to raise it. */
+/** What to tell the player about it: where they stand, how to raise it, and what the form they're in does to it. */
 export function resonanceNote(hero: Pick<Hero, 'loadout'>): string {
+  return `${weaponNote(hero)} ${formLine(OUTFITS[hero.loadout.outfit].element, STAFFS[hero.loadout.staff])}`;
+}
+function weaponNote(hero: Pick<Hero, 'loadout'>): string {
   const staff = STAFFS[hero.loadout.staff];
   const n = resonanceOf(hero);
   if (!n) return `No resonance yet. Carry ${staff.element} spells to match your ${staff.name}: each one sets it ringing louder and hitting harder (+10%, +22%, +36% power).`;
@@ -138,6 +145,7 @@ export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick
     ...(more.guard && { guard: more.guard }),
     ...(hero.gifts && { climber: perksOf(hero) }),
     resonance,
+    ...(worn.element && { form: worn.element }),
   };
 }
 

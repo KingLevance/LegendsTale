@@ -12,6 +12,7 @@ import { titled } from '../engine/stairgifts';
 import type { ContractDef, Element, GameState, SpellId } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { SPELL_ICON, STATION_ICON } from '../ui/icons';
+import { Mark, WeakTo } from './Elements';
 import { Tracker } from './Quests';
 import { colors, hud as hudTheme, radius, spacing } from '../ui/theme';
 import { BLOOD } from '../world/blood';
@@ -261,7 +262,11 @@ function RivalTalk({ rival, lot, onHurry }: { rival: NonNullable<HudSnapshot['ri
     <View pointerEvents="box-none" style={styles.rivalTalk}>
       {rival.foe !== null && (
         <View pointerEvents="none" style={styles.rival} accessibilityLabel={`${rival.name}, ${Math.round(rival.foe * 100)}% health`}>
-          <Text style={styles.rivalName}>{rival.name.toUpperCase()}</Text>
+          <View style={styles.rivalRow}>
+            {rival.element && <Mark of={rival.element} size={18} />}
+            <Text style={styles.rivalName}>{rival.name.toUpperCase()}</Text>
+            {rival.element && <WeakTo of={rival.element} size={18} />}
+          </View>
           <Bar value={rival.foe} max={1} color={rival.name === SPEAKER.arbiter.name || rival.name === SPEAKER.king.name ? '#ffc94a' : rival.who === rival.name ? rival.color : '#a47cff'} height={9} />
         </View>
       )}
@@ -365,10 +370,23 @@ export function BattleHud({ hud, contract, guided, onGuide, onRetreat, onHurry }
           ))}
           {hud.lock && !(hud.rival && hud.rival.foe !== null && hud.lock.name === hud.rival.name) && (
             <View style={styles.lock}>
-              <Text style={styles.lockName} numberOfLines={1}>
-                ◆ {hud.lock.name}
-              </Text>
+              <View style={styles.lockRow}>
+                {hud.lock.element ? <Mark of={hud.lock.element} /> : <Text style={styles.lockName}>◆</Text>}
+                <Text style={[styles.lockName, { flexShrink: 1 }]} numberOfLines={1}>
+                  {hud.lock.name}
+                </Text>
+                {hud.lock.element && <WeakTo of={hud.lock.element} />}
+              </View>
               <Bar value={hud.lock.hp} max={hud.lock.maxHp} color={colors.hp} height={6} />
+            </View>
+          )}
+          {!hud.lock && hud.facing && hud.rival?.foe == null && (
+            <View style={[styles.lock, styles.lockRow, styles.facing]}>
+              <Mark of={hud.facing.element} />
+              <Text style={[styles.lockName, { color: colors.text, flexShrink: 1 }]} numberOfLines={1}>
+                {hud.facing.name}
+              </Text>
+              <WeakTo of={hud.facing.element} />
             </View>
           )}
         </View>
@@ -433,7 +451,10 @@ const styles = StyleSheet.create({
   scroll: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   scrollName: { color: '#fff', fontSize: 17, fontWeight: '900' },
   feed: { color: colors.text, fontSize: 12, ...hudTheme.shadow },
-  lock: { width: 160, gap: 2, marginTop: 2, backgroundColor: hudTheme.panel, borderColor: 'rgba(255,106,74,0.7)', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 4 },
+  rivalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  lockRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  facing: { width: undefined, borderColor: 'rgba(255,255,255,0.18)', paddingVertical: 2 },
+  lock: { minWidth: 160, maxWidth: 260, gap: 2, marginTop: 2, backgroundColor: hudTheme.panel, borderColor: 'rgba(255,106,74,0.7)', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 4 },
   lockName: { color: '#ff8a6a', fontWeight: '800', fontSize: 12, textAlign: 'center' },
   exam: { flex: 1, maxWidth: 430, alignItems: 'center', gap: 6 },
   say: { backgroundColor: hudTheme.panel, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 7, alignSelf: 'stretch' },

@@ -11,6 +11,7 @@
 import { jobOf } from '../engine/after';
 import { BELL, HILL, TOMBS, TRUCE } from '../engine/records';
 import { AGAIN, FELL, GATE, KNEE, PRACTISED, RISING, SIEGE, STAYED, type Meeting, type RivalCall, type Said, type Voice } from '../engine/story';
+import type { Element } from '../engine/types';
 import { reading, SPEAKER } from './exam';
 import { ARRIVE, type RookMove } from './rook';
 import type { Sim, Unit } from './sim';
@@ -281,9 +282,11 @@ export interface RivalView {
   /** Whoever you're up against: their health (0 to 1) while it's a duel, and their name. */
   foe: number | null;
   name: string;
+  /** What they're made of, if they're anything in particular (see engine/affinity.ts). */
+  element?: Element;
 }
 export function rivalView(r: Rival, boss?: Unit | null, as: Voice = 'arbiter'): RivalView | null {
   const foe = boss ? Math.max(0, Math.round((boss.hp / boss.maxHp) * 100) / 100) : r.call.side === 'foe' && r.rook && (r.stage === 'here' || r.stage === 'arrive') ? Math.max(0, Math.round((r.rook.hp / r.rook.maxHp) * 100) / 100) : null;
   if (!r.line && foe === null && r.hintLeft <= 0) return null;
-  return { who: SPEAKER[r.voice].name, color: SPEAKER[r.voice].color, text: r.line, hint: r.hintLeft > 0 ? r.hint : null, foe, name: SPEAKER[boss ? as : 'rook'].name };
+  return { who: SPEAKER[r.voice].name, color: SPEAKER[r.voice].color, text: r.line, hint: r.hintLeft > 0 ? r.hint : null, foe, name: SPEAKER[boss ? as : 'rook'].name, element: (boss ?? r.rook)?.element };
 }

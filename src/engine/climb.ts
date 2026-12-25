@@ -9,7 +9,7 @@ import type { HuntDef, HuntMove } from './types';
 export const STAIR = 'stair';
 
 /** One step: who's on it, and anybody who's come with them. (`you`: they look like you do.) */
-type Figure = Pick<HuntDef, 'name' | 'model' | 'as' | 'scale'>;
+type Figure = Pick<HuntDef, 'name' | 'element' | 'model' | 'as' | 'scale'>;
 export interface StairStep extends HuntDef {
   you?: boolean;
   with?: Figure[];
@@ -40,7 +40,7 @@ export const STEPS: StairStep[] = [
     hello: ['He asked me how to live forever. I told him I was busy reading.'], half: ['I’ll have to write this down.'], end: ['How interesting.'],
     again: ['Ah, chapter two.', 'I’ve read up on you. It didn’t take long.', 'You’ve got a whole shelf to yourself now.'] }),
   on({ name: 'The King’s Keeper', element: 'light', model: 'blackKnight', as: 'knight', scale: 2.3, hp: 80, moves: ['ring', 'lines', 'marks'],
-    with: [{ name: 'The Captain of the Ridge', model: 'blackKnight', as: 'warlord', scale: 1.6 }],
+    with: [{ name: 'The Captain of the Ridge', element: 'storm', model: 'blackKnight', as: 'warlord', scale: 1.6 }],
     hello: ['He told me to stop anybody who got this far. He didn’t think anybody would.'], half: ['Captain! Stay with me!'], end: ['You’d better see what’s at the top.'],
     again: ['He asked me how you got past last time. I said stairs.', 'I had one job.', 'I’ve moved my chair up here. It saves time.'] }),
   on({ name: 'What Ate Karrow', element: 'shadow', model: 'boneGolem', as: 'warlord', scale: 2.5, hp: 84, moves: ['marks', 'ring', 'grasp', 'lines'],
@@ -48,7 +48,7 @@ export const STEPS: StairStep[] = [
     hello: ['I ate the whole country he was born in. He still dreams about me.'], half: ['I can still taste it.'], end: ['Tell him I’m gone. He won’t believe you.'],
     again: ['I’m hungry again.', 'I kept a crown back for you.', 'You smell of all the others.'] }),
   on({ name: 'The Two Champions', element: 'fire', model: 'orcBrute', as: 'champion', scale: 2.2, hp: 88, moves: ['lines', 'ring', 'marks'],
-    with: [{ name: 'The Bramble', model: 'plantWarrior', as: 'warlord', scale: 2 }],
+    with: [{ name: 'The Bramble', element: 'earth', model: 'plantWarrior', as: 'warlord', scale: 2 }],
     hello: ['There’s two of us this time. That seems fair.'], half: ['Together! Now!'], end: ['There’s only one step left. You won’t like it.'],
     again: ['We’ve been working on a move.', 'He says hello. He’s shy.', 'Two against one, again. We’re not proud of it.'] }),
   on({ name: 'You', element: 'arcane', model: 'blackKnight', as: 'knight', scale: 1.35, hp: 92, you: true, moves: ['lines', 'marks', 'grasp', 'ring'],
@@ -101,7 +101,7 @@ export function stepAt(n: number): StairStep {
   const last = n === SUMMIT;
   // (Whoever's a few steps down comes too: never you, and never the same one twice.)
   const others = STEPS.filter((s, k) => !s.you && k !== i && s.model !== base.model && !base.with?.some((w) => w.model === s.model));
-  const friends: Figure[] = Array.from({ length: last ? 0 : r.friends }, (_, k) => others[(i + lap + k * 3) % others.length]).map((s) => ({ name: s.name, model: s.model, as: s.as, scale: s.scale * 0.85 }));
+  const friends: Figure[] = Array.from({ length: last ? 0 : r.friends }, (_, k) => others[(i + lap + k * 3) % others.length]).map((s) => ({ name: s.name, element: r.dark ? 'shadow' : s.element, model: s.model, as: s.as, scale: s.scale * 0.85 }));
   const size = last ? 1.75 : Math.min(r.size, 3.5 / base.scale);
   const step: StairStep = {
     ...base,
