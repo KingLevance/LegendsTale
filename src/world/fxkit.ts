@@ -11,7 +11,7 @@ import { BILLOW, feelOf, grain } from './billow';
 import { FX_ATLAS_JPEG, FX_BOOM, FX_HIT, FX_TILE } from './fxAtlas';
 import { FX2_ATLAS_JPEG, FX2_COLS, FX2_ROWS, FX2_TILE, FX_BLAST, FX_FIRE } from './fxAtlas2';
 import { FX3_ATLAS_JPEG, FX3_TILE } from './fxAtlas3';
-import { decodeJpeg } from './jpeg';
+import { decodeJpeg, type Picture, unpack } from './jpeg';
 import { DRAW, DRAWN, isDrawn } from './sigil';
 
 export type FxTile = keyof typeof FX_TILE | keyof typeof FX2_TILE | keyof typeof FX3_TILE;
@@ -49,18 +49,15 @@ const decoded = new Map<string, THREE.DataTexture>();
 function texture(key: string, jpeg: string): THREE.DataTexture {
   const hit = decoded.get(key);
   if (hit) return hit;
-  let w = 1;
-  let h = 1;
-  let data: Uint8Array = new Uint8Array([0, 0, 0, 255]);
   try {
-    const img = decodeJpeg(fromBase64(jpeg));
-    w = img.width;
-    h = img.height;
-    data = img.data;
+    return picture(key, decodeJpeg(fromBase64(jpeg)));
   } catch {
     // (No texture: the cards are dark, added as light, which is to say not seen.)
+    return picture(key, { width: 1, height: 1, data: new Uint8Array([0, 0, 0, 255]) });
   }
-  const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+}
+function picture(key: string, { width, height, data }: Picture): THREE.DataTexture {
+  const t = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
@@ -69,6 +66,23 @@ function texture(key: string, jpeg: string): THREE.DataTexture {
   return t;
 }
 const sheet = (s: Sheet) => texture(s, JPEG[s]);
+
+/** The same behind the game, a sliver to a frame, so they're there by the time they're wanted. */
+export async function warmFxQuietly(): Promise<void> {
+  const now = () => (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
+  for (const s of SHEETS) {
+    if (decoded.has(s)) continue;
+    const work = unpack(fromBase64(JPEG[s]));
+    for (let since = now(); !decoded.has(s); ) {
+      const r = work.next();
+      if (r.done) picture(s, r.value);
+      else if (now() - since > 3) {
+        await new Promise<void>((go) => requestAnimationFrame(() => go()));
+        since = now();
+      }
+    }
+  }
+}
 
 /** Decode every effect picture now (while a fight loads) rather than in the middle of the first spell. */
 export function warmFx(): THREE.Texture[] {
@@ -340,15 +354,26 @@ export class FxCards {
   private flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   private up = new THREE.Vector3(0, 1, 0);
 
-  constructor(size = 140) {
+  /** `later`: none of its pictures made till one's shown (behind the title, where nobody's casting). */
+  constructor(size = 140, later = false) {
     for (let i = 0; i < size; i++) this.cards.push(null);
     this.ages = new Float32Array(size);
     // Every sheet's batch made (and its picture decoded) now, while the world loads, rather than in the middle of a
     // spell. Smoke is only ever a tile.
-    for (const s of [...SHEETS, 'drawn'] as const) this.batches.set(`${s}:0`, batch(s, false));
-    this.batches.set('atlas:1', batch('atlas', true));
-    this.batches.set('atlas2:1', batch('atlas2', true));
-    for (const b of this.batches.values()) this.group.add(b.mesh);
+    if (later) return;
+    for (const s of [...SHEETS, 'drawn'] as const) this.batch(s, false);
+    this.batch('atlas', true);
+    this.batch('atlas2', true);
+  }
+
+  private batch(s: Source, smoke: boolean): Batch {
+    const key = `${s}:${smoke ? 1 : 0}`;
+    let b = this.batches.get(key);
+    if (!b) {
+      this.batches.set(key, (b = batch(s, smoke)));
+      this.group.add(b.mesh);
+    }
+    return b;
   }
 
   /** How many cards are showing (for the readout). */
@@ -387,7 +412,7 @@ export class FxCards {
       }
       live++;
       if (t < 0) continue;
-      const b = this.batches.get(`${sourceOf(c.tile, c.book, !!c.smoke)}:${c.smoke && !c.book ? 1 : 0}`)!;
+      const b = this.batch(sourceOf(c.tile, c.book, !!c.smoke), !!c.smoke && !c.book);
       if (b.n >= BATCH) continue;
       const k = t / c.life;
       const ease = c.even ? k : 1 - (1 - k) * (1 - k) * (1 - k);

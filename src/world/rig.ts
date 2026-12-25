@@ -45,6 +45,45 @@ const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
 const m1 = new THREE.Matrix4();
 
+/** What the rebuild does to every point tied to the same bones by the same shares, in the mesh's own terms: to where it
+    is, and to which way the surface there faces. */
+interface Way {
+  /** Which bones (four, packed in one number), and how much of it is each one's. */
+  to: number;
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  point: number[];
+  facing: number[];
+}
+function wayOf(ties: number[][], rest: THREE.Matrix4[], carry: (b: THREE.Object3D) => THREE.Matrix4, bones: THREE.Bone[], bind: THREE.Matrix4, shapeOf: (b: THREE.Object3D) => THREE.Matrix4 | undefined): Pick<Way, 'point' | 'facing'> {
+  /** Matrices put together, each by its bone's share. */
+  const mix = (of: (k: number) => THREE.Matrix4 | undefined) => {
+    const out = new THREE.Matrix4().multiplyScalar(0);
+    for (const [k, w] of ties) {
+      const e = (of(k) ?? new THREE.Matrix4()).elements;
+      for (let i = 0; i < 16; i++) out.elements[i] += e[i] * w;
+    }
+    // (The shares may come to a hair more or less than one.)
+    out.elements[15] = 1;
+    return out;
+  };
+  const all = ties.reduce((n, t) => n + t[1], 0) || 1;
+  // Where skinning puts such a point at rest, in the world...
+  const M = mix((k) => rest[k]);
+  for (let i = 0; i < 15; i++) M.elements[i] /= all;
+  M.multiply(bind);
+  // ...carried by each bone's reshaping, by its share; and back into the mesh's own terms (the same matrix, which stays
+  // the same at rest: see below).
+  const back = M.clone().invert();
+  const point = back.clone().multiply(mix((k) => carry(bones[k]))).multiply(M);
+  // (A surface's facing goes by the inverse: drawn out one way, it faces more across it.)
+  const turn = new THREE.Matrix3().setFromMatrix4(mix((k) => shapeOf(bones[k])?.clone().invert()));
+  const facing = new THREE.Matrix3().getNormalMatrix(back).multiply(turn).multiply(new THREE.Matrix3().getNormalMatrix(M));
+  return { point: point.elements, facing: facing.elements };
+}
+
 /** Rebuild `scene`'s rest pose to this build (once: it changes the scene's own geometry and bones). Returns, by bone,
     how far each one's rest place moved in its parent's terms: clips that set a bone's place (some set the shoulders'
     and the hips' joints) are moved on by as much. */
@@ -93,6 +132,14 @@ export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.
     return p.copy(fresh.get(b)!).add(v2);
   };
 
+  /** The same, as a matrix. */
+  const carry = (b: THREE.Object3D) => {
+    const out = new THREE.Matrix4().makeTranslation(fresh.get(b)!);
+    const S = shapeOf(b);
+    if (S) out.multiply(S);
+    return out.multiply(m1.makeTranslation(v1.copy(joint.get(b)!).negate()));
+  };
+
   // The meshes: every point where its bones' reshaping carries it, by its weights.
   const skins: THREE.SkinnedMesh[] = [];
   scene.traverse((o) => {
@@ -121,47 +168,43 @@ export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.
     const nor = g.attributes.normal as THREE.BufferAttribute | undefined;
     const si = g.attributes.skinIndex;
     const sw = g.attributes.skinWeight;
-    const M = new THREE.Matrix4();
-    const Minv = new THREE.Matrix4();
-    const N = new THREE.Matrix3();
-    const p = new THREE.Vector3();
-    const q = new THREE.Vector3();
-    const n = new THREE.Vector3();
-    const nq = new THREE.Vector3();
+    // Points tied alike (all of a hat's, most of a forearm's) are carried alike, so what carries them is worked out once
+    // for each way of being tied and used for every point that is. Done point by point, it was half of the time it took
+    // to open the game on a phone, with every townsperson's own head of hair to be made up.
+    const ways = new Map<number, Way[]>();
+    let way: Way | undefined;
+    const p = pos.array as Float32Array;
+    const n = nor?.array as Float32Array | undefined;
     for (let i = 0; i < pos.count; i++) {
-      // Where skinning puts this point at rest (in the world), and the matrix that takes it there.
-      M.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-      for (let k = 0; k < 4; k++) {
-        const w = sw.getComponent(i, k);
-        if (w === 0) continue;
-        const r = rest[si.getComponent(i, k)].elements;
-        for (let e = 0; e < 16; e++) M.elements[e] += r[e] * w;
-      }
-      M.multiply(mesh.bindMatrix);
-      p.fromBufferAttribute(pos, i).applyMatrix4(M);
-      if (nor) n.fromBufferAttribute(nor, i).applyMatrix3(N.getNormalMatrix(M)).normalize();
-      // ...carried by each bone's reshaping, by its share.
-      q.set(0, 0, 0);
-      nq.set(0, 0, 0);
-      for (let k = 0; k < 4; k++) {
-        const w = sw.getComponent(i, k);
-        if (w === 0) continue;
-        const b = sk.bones[si.getComponent(i, k)];
-        q.addScaledVector(place(b, v1.copy(p)), w);
-        if (nor) {
-          const S = shapeOf(b);
-          // (A surface's facing goes by the inverse: drawn out one way, it faces more across it.)
-          nq.addScaledVector(S ? v1.copy(n).applyMatrix4(m1.copy(S).invert()) : v1.copy(n), w);
+      const [a, b, c, d] = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)];
+      const to = (((((si.getX(i) << 7) | (b && si.getY(i))) << 7) | (c && si.getZ(i))) << 7) | (d && si.getW(i));
+      if (!way || way.to !== to || way.a !== a || way.b !== b || way.c !== c || way.d !== d) {
+        let like = ways.get(to);
+        if (!like) ways.set(to, (like = []));
+        way = like.find((w) => w.a === a && w.b === b && w.c === c && w.d === d);
+        if (!way) {
+          const ties = [0, 1, 2, 3].map((k) => [si.getComponent(i, k), sw.getComponent(i, k)]).filter((t) => t[1] !== 0);
+          like.push((way = { to, a, b, c, d, ...wayOf(ties, rest, carry, sk.bones, mesh.bindMatrix, shapeOf) }));
         }
       }
-      // ...and back into the mesh's own terms (the same matrix, which stays the same at rest: see below).
-      Minv.copy(M).invert();
-      q.applyMatrix4(Minv);
-      pos.setXYZ(i, q.x, q.y, q.z);
-      if (nor) {
-        nq.applyMatrix3(N.getNormalMatrix(Minv)).normalize();
-        nor.setXYZ(i, nq.x, nq.y, nq.z);
-      }
+      const e = way.point;
+      const o = i * 3;
+      let [x, y, z] = [p[o], p[o + 1], p[o + 2]];
+      p[o] = e[0] * x + e[4] * y + e[8] * z + e[12];
+      p[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+      p[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      if (!n) continue;
+      const f = way.facing;
+      x = n[o];
+      y = n[o + 1];
+      z = n[o + 2];
+      const nx = f[0] * x + f[3] * y + f[6] * z;
+      const ny = f[1] * x + f[4] * y + f[7] * z;
+      const nz = f[2] * x + f[5] * y + f[8] * z;
+      const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      n[o] = nx / l;
+      n[o + 1] = ny / l;
+      n[o + 2] = nz / l;
     }
     pos.needsUpdate = true;
     if (nor) nor.needsUpdate = true;

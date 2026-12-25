@@ -87,21 +87,20 @@ if (typeof g.TextDecoder === 'undefined') {
   };
 }
 
-/** How many loads somebody is waiting for, with a loading screen up. When there are none, whatever is still coming in (the
-    great summons) is coming in behind the game. */
-let awaited = 0;
+/** The models somebody is waiting for, with a loading screen up. Whatever else is still coming in is coming in behind the
+    game. */
+const awaited = new Map<string, number>();
 
-/** Unpack a picture without holding up the screen: a slice of it at a time, and behind the game only a sliver, once a
-    frame. */
-async function unpacked(jpeg: Uint8Array): Promise<Picture> {
+/** Unpack a model's picture without holding up the screen: a slice of it at a time, and behind the game only a sliver,
+    once a frame (until a loading screen comes up that's waiting for that very one). */
+async function unpacked(jpeg: Uint8Array, name: string): Promise<Picture> {
   const now = () => (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
   const work = unpack(jpeg);
   let since = now();
-  // (Begun quietly, it stays so: it isn't what a loading screen that has come up since is waiting for.)
-  const quiet = !awaited;
   for (;;) {
     const r = work.next();
     if (r.done) return r.value;
+    const quiet = !awaited.has(name);
     if (now() - since < (quiet ? 3 : 30)) continue;
     await new Promise<void>((go) => (quiet ? requestAnimationFrame(() => go()) : setTimeout(go, 0)));
     since = now();
@@ -118,7 +117,7 @@ function jpegTextures(parser: GLTFParser) {
       const img = def.source !== undefined ? json.images[def.source] : undefined;
       if (!img || img.bufferView === undefined || img.mimeType !== 'image/jpeg') return null;
       return parser.getDependency('bufferView', img.bufferView).then(async (buf: ArrayBuffer) => {
-        const raw = await unpacked(new Uint8Array(buf));
+        const raw = await unpacked(new Uint8Array(buf), (parser.options as { path?: string }).path ?? '');
         const tex = new THREE.DataTexture(raw.data, raw.width, raw.height, THREE.RGBAFormat);
         tex.flipY = false; // glTF's texture coordinates start at the image's top row, as the decoded rows do
         tex.colorSpace = THREE.SRGBColorSpace;
@@ -151,7 +150,7 @@ export function loadModel(name: ModelName): Promise<GLTF> {
   let p = loading.get(name);
   if (!p) {
     p = readBytes(MODEL_FILES[name])
-      .then((bytes) => loader.parseAsync(bytes, ''))
+      .then((bytes) => loader.parseAsync(bytes, name))
       .then((gltf) => {
         ready.set(name, gltf);
         return gltf;
@@ -181,7 +180,9 @@ export async function preloadModels(names: ModelName[], onProgress?: (done: numb
     return next();
   };
   if (quietly) return next();
-  awaited++;
+  const mine = [...list];
+  for (const n of mine) awaited.set(n, (awaited.get(n) ?? 0) + 1);
   await Promise.all([next(), next(), next()]);
-  awaited--;
+  for (const n of mine) if (awaited.get(n) === 1) awaited.delete(n);
+    else awaited.set(n, awaited.get(n)! - 1);
 }

@@ -157,7 +157,7 @@ function tidewyrm() {
   if (t > TW.breach + 0.25 && t < TW.take + 0.03) prop(5, 'waterball', fx, lerp(L + 6, ballY, easeOut(upK)), fz, 4.6 * easeOut(seg(TW.breach + 0.25, TW.breach + 0.95)), 0.95, WATER).h = 0.05 * (1 - seg(TW.coil, TW.coil + 0.8)) + 0.08 * seg(TW.take - 0.4, TW.take);
 
   // The wyrm.
-  const S1 = MARK;
+  const S1 = MARK();
   const nose = SNOUT * 2.2;
   if (t > TW.breach - 0.12 && t < TW.slam + 1) {
     const s = t < TW.coil ? lerp(S1.sea - nose - 6, S1.coil + 4, easeOut(seg(TW.breach - 0.12, TW.coil))) : t < TW.turn ? lerp(S1.coil + 4, S1.coiled, seg(TW.coil, TW.turn)) : t < TW.take ? lerp(S1.coiled, S1.prey - nose, 0.35 * seg(TW.turn, TW.take) + 0.65 * easeIn(seg(TW.turn, TW.take))) : lerp(S1.prey - nose, S1.dive - nose + 4, seg(TW.take, TW.slam)) + 88 * Math.max(0, t - TW.slam);
@@ -250,7 +250,7 @@ function tidewyrm() {
   if (t > TW.back - 0.1) {
     // (Clear of the land under its chin.)
     const bed = Math.max(g, ...[2, 5, 8, 11].map((d) => ground(XB(0, d), ZB(0, d)) - 0.5));
-    const s = lerp(BOW.sea - 14, BOW.down, 1 - (1 - seg(TW.back, TW.bowed)) ** 2.2) + 0.12 * Math.sin((t - TW.bowed) * 2.2) * seg(TW.bowed - 0.3, TW.bowed + 0.2);
+    const s = lerp(BOW().sea - 14, BOW().down, 1 - (1 - seg(TW.back, TW.bowed)) ** 2.2) + 0.12 * Math.sin((t - TW.bowed) * 2.2) * seg(TW.bowed - 0.3, TW.bowed + 0.2);
     const gone = seg(TW.gone, TW.gone + 0.95);
     if (gone < 1) {
       const w = prop(2, 'wyrm', px, bed, pz, 1, 1, WATER);

@@ -39,6 +39,10 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
 export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', ...new Set(Object.values(MODEL_OF))];
+/** What Magacia and its rooms are drawn from: everybody there's a mage, but for Perrin, in a hood. (Anybody new who lives
+    there in something else goes here, or they'll be stood in for by a plain shape.) And the training yard's dummies. */
+export const TOWN_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mage', 'rogueHooded'];
+export const YARD_MODELS: ModelName[] = ['knight', 'barbarian'];
 
 /** Each nation fields soldiers of its own, and each haunt its own dead: the model for a kind of figure there, where it
     isn't the usual one. By nation for an army (see NATIONS in content.ts), by contract for a raid's monsters. */
@@ -265,6 +269,8 @@ function behead(scene: THREE.Group, head: THREE.BufferGeometry | null) {
   });
 }
 
+/** By part of a model: the same, in plain numbers and every corner on its own. */
+const unpackedParts = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 /**
  * The arms, legs, body and head are separate skinned meshes on one skeleton: one mesh draws them in one go. Each part
  * comes with its own inverse bind matrices (its compression is folded into them), so each part's vertices are first
@@ -308,14 +314,21 @@ function mergeSkinnedParts(scene: THREE.Group, keep: RegExp | null) {
         consistent = check.elements.every((v, k) => Math.abs(v - p.skeleton.boneInverses[i].elements[k]) < 1e-3);
       }
       if (!consistent) break;
-      const src = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
-      const g = new THREE.BufferGeometry();
-      for (const k of ['position', 'normal', 'uv', 'skinWeight']) {
-        const a = src.getAttribute(k);
-        if (a) g.setAttribute(k, toFloat(a));
+      // (Unpacked once: a dozen townsfolk with a dozen heads of hair all have the one body.)
+      let whole = unpackedParts.get(p.geometry);
+      if (!whole) {
+        const src = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
+        whole = new THREE.BufferGeometry();
+        for (const k of ['position', 'normal', 'uv', 'skinWeight']) {
+          const a = src.getAttribute(k);
+          if (a) whole.setAttribute(k, toFloat(a));
+        }
+        const si = src.getAttribute('skinIndex');
+        if (si) whole.setAttribute('skinIndex', toUint16(si));
+        unpackedParts.set(p.geometry, whole);
       }
-      const si = src.getAttribute('skinIndex');
-      if (si) g.setAttribute('skinIndex', toUint16(si));
+      const g = new THREE.BufferGeometry();
+      for (const [k, a] of Object.entries(whole.attributes)) g.setAttribute(k, k === 'position' || k === 'normal' ? a.clone() : a);
       g.applyMatrix4(M);
       geos.push(g);
     }

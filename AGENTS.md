@@ -269,6 +269,11 @@ that it no longer fits, update the script; don't just delete it.
 - On a front your side is outnumbered on purpose: `UNDERDOG` (sim.ts) is its share of the enemy's field strength, made
   up for by `VETERANS` (each ally tougher) and `HERO_KILL` (what a foe you fell costs their reserves). The three are
   set together against `bot.test.ts`; the reserves are even. Raids were already outnumbered and are unchanged.
+- What a loading screen waits for (`GameCanvas`): the title and Magacia only what's seen as they open (`TOWN_MODELS`, the
+  hero's own form); a battle also its rosters and what the hero's spells call up. Everything else comes in behind the
+  game (`preloadModels(…, true)`, `warmFxQuietly`), a sliver to a frame. Nothing heavy may be worked out as a module is
+  read: that holds up the opening for everybody. Phones run JavaScript without a compiler, so time it that way
+  (Chrome with `--js-flags=--jitless`), with great spells equipped.
 - Loading screens are one component, `src/ui/LoadingScreen.tsx`, shown by whoever hosts a `GameCanvas` (the title at
   launch, `play.tsx` for Magacia and for a battle after the portal). The canvas shows nothing of its own while loading:
   it reports progress through `onLoad` and calls `onReady` after its first drawn frame (or on failing to start). In

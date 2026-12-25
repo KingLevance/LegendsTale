@@ -436,10 +436,15 @@ function Controls({ input, hud, spellIcons, peekIcons = [], castIcon = 'staff', 
           </View>
         );
       })}
-      {/* How many dashes you've got in you, along the bottom of the button (once it's ever more than one). */}
+      {/* How many dashes you've got in you, curved round under the button and clear of it (once it's ever more than one;
+          and round to the left a little, where there's a controller's button marked at its right). */}
       {!away && hud.dashes[1] > 1 && buttons.map((b) => b.id === 'blink' && (
-        <View key="dashes" pointerEvents="none" style={[styles.dashes, { left: b.x - (pad ? 62 : 40), top: b.y + b.r - 5 }, unseen && styles.unseen]} accessibilityLabel={`${hud.dashes[0]} of ${hud.dashes[1]} dashes ready`}>
-          {Array.from({ length: hud.dashes[1] }, (_, i) => <View key={i} style={[styles.pip, i < hud.dashes[0] && styles.pipOn]} />)}
+        <View key="dashes" pointerEvents="none" style={[styles.dashes, { left: b.x, top: b.y }, unseen && styles.unseen]} accessibilityLabel={`${hud.dashes[0]} of ${hud.dashes[1]} dashes ready`}>
+          {Array.from({ length: hud.dashes[1] }, (_, i) => {
+            const a = ((pad ? 128 : 90) + ((hud.dashes[1] - 1) / 2 - i) * 21) * (Math.PI / 180);
+            const out = b.r + 9;
+            return <View key={i} style={[styles.pip, { left: Math.cos(a) * out - 5.5, top: Math.sin(a) * out - 5.5 }, i < hud.dashes[0] && styles.pipOn]} />;
+          })}
         </View>
       ))}
       {pad && !away && !unseen && buttons.map((b) => <PadMark key={b.id} of={ON_PAD[b.id]} kind={pad as PadKind} style={{ position: 'absolute', left: b.x + b.r * 0.7 - 13, top: b.y + b.r * 0.7 - 13 }} />)}
@@ -542,8 +547,8 @@ const styles = StyleSheet.create({
   unseen: { opacity: 0 },
   ready: { borderColor: '#ffe27a', borderWidth: 3, shadowColor: '#ffe27a', shadowOpacity: 0.9, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
   cooling: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(6,4,20,0.72)' },
-  dashes: { position: 'absolute', width: 80, flexDirection: 'row', justifyContent: 'center', gap: 3 },
-  pip: { width: 11, height: 11, borderRadius: 5.5, backgroundColor: '#1a1638', borderWidth: 2, borderColor: '#0b0820' },
+  dashes: { position: 'absolute', width: 0, height: 0 },
+  pip: { position: 'absolute', width: 11, height: 11, borderRadius: 5.5, backgroundColor: '#1a1638', borderWidth: 2, borderColor: '#0b0820' },
   pipOn: { backgroundColor: '#7fd4ff' },
   stickBase: {
     position: 'absolute',

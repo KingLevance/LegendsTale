@@ -964,7 +964,8 @@ export class WorldScene {
   private inCut = false;
   private fov = 62;
 
-  constructor(sim: Sim, look: Look, width: number, height: number) {
+  /** `behind`: only the picture behind a menu, where nobody casts anything. */
+  constructor(sim: Sim, look: Look, width: number, height: number, behind = false) {
     const arena = sim.arena;
     this.contract = sim.battle?.contract;
     const pal = paletteOf(arena);
@@ -998,7 +999,7 @@ export class WorldScene {
     this.particles.setScale(height, this.camera.fov);
     this.light = new Lighting(this.scene, pal);
     setGround((x, z) => arena.heightAt(x, z), arena.halfX, arena.halfZ);
-    this.stage = new CutStage(this.scene, this.camera);
+    this.stage = new CutStage(this.scene, this.camera, behind);
 
     // (The scene's matrices are brought up to date by sweep(), below, which passes over whatever is hidden.)
     this.scene.matrixWorldAutoUpdate = false;
