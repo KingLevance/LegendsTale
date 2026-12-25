@@ -39,6 +39,9 @@ export interface Stance {
   ls: number;
   /** The arms are pumping as they do on the run: elbows out behind, wherever the hands are. */
   pump: number;
+  /** The left hand's behind the back (the right too, if it's been put there): that elbow out to the side, and not down;
+      and where it's put turns with the trunk, so that it's behind it however side-on he stands. */
+  back: number;
   /** Over legs left to the clip: the hips this much lower (a share of the leg's length), the knees bent for it and the
       feet still where the clip has them; and each foot picked up this much higher. */
   sink: number;
@@ -46,13 +49,13 @@ export interface Stance {
   lh: number;
 }
 
-export const REST: Stance = { drop: 0.04, hip: 0, lean: 0, twist: 0, tip: 0, nod: 0, look: 0, r: [-0.3, -0.9, 0.12], l: [0.3, -0.9, 0.12], rp: 0, lp: 0, rt: [0, 0, 0], edge: 0, rf: [-0.32, 0, 0], lf: [0.32, 0, 0], hang: 0, walk: 0, rs: 0, ls: 0, pump: 0, sink: 0, rh: 0, lh: 0 };
+export const REST: Stance = { drop: 0.04, hip: 0, lean: 0, twist: 0, tip: 0, nod: 0, look: 0, r: [-0.3, -0.9, 0.12], l: [0.3, -0.9, 0.12], rp: 0, lp: 0, rt: [0, 0, 0], edge: 0, rf: [-0.32, 0, 0], lf: [0.32, 0, 0], hang: 0, walk: 0, rs: 0, ls: 0, pump: 0, back: 0, sink: 0, rh: 0, lh: 0 };
 
 /** One place in a line of stances: when, and what (anything not said is as at rest). `cut`: there at once, with no
  *  going between it and the one before. */
 export type Beat = [at: number, pose: Partial<Stance>, cut?: 'cut'];
 
-const NUMS = ['drop', 'hip', 'lean', 'twist', 'tip', 'nod', 'look', 'rp', 'lp', 'edge', 'hang', 'walk', 'rs', 'ls', 'pump', 'sink', 'rh', 'lh'] as const;
+const NUMS = ['drop', 'hip', 'lean', 'twist', 'tip', 'nod', 'look', 'rp', 'lp', 'edge', 'hang', 'walk', 'rs', 'ls', 'pump', 'back', 'sink', 'rh', 'lh'] as const;
 const WAYS = ['r', 'l', 'rf', 'lf', 'rt'] as const;
 
 /** The stance `k` of the way from one to another. */

@@ -129,6 +129,8 @@ export interface Going {
   limp?: number;
   /** What the hands do, when there's nothing in them. (The left, as a rule; the right too, if that's empty.) */
   arm?: ArmSwing;
+  /** ...the left being behind the back, that elbow out. */
+  back?: number;
   /** Going side-on: the trunk turned so far to the left, and the face kept to the front. */
   side?: number;
   /** Not on its feet at all: they hang behind, so far back, and it comes along an inch or two up. */
@@ -157,7 +159,8 @@ export interface Manner {
 
 const HEAVY_ARMS: ArmSwing = { back: [0.42, -0.72, -0.34], mid: [0.44, -0.86, 0.06], front: [0.34, -0.72, 0.46] };
 const WIDE = { rf: [-0.4, 0, 0.02] as Three, lf: [0.4, 0, 0.06] as Three, walk: 0 };
-const BEHIND: Three = [0.12, -0.6, -0.4];
+/** A hand in the small of the back (from the way the trunk's turned, not the feet: see `back`). */
+const BEHIND: Three = [-0.15, -0.6, -0.46];
 
 export const MANNERS: Record<OutfitId, Manner> = {
   // You. (Nothing over the usual: it's what the rest are different from.)
@@ -165,8 +168,8 @@ export const MANNERS: Record<OutfitId, Manner> = {
   duelist: {
     dash: 'lunge',
     carry: 'enGarde',
-    run: { lean: -0.02, sink: 0.05, side: 0.42, arm: { back: [0.3, -0.62, -0.42], mid: [0.3, -0.72, -0.2], front: [0.3, -0.7, 0.05] } },
-    idle: { pose: { hip: 0.5, twist: 0.3, look: -0.72, drop: 0.07, l: BEHIND, rf: [-0.06, 0, 0.34], lf: [0.16, 0, -0.3], walk: 0 }, breath: 0.02, rate: 0.45 },
+    run: { lean: -0.02, sink: 0.05, side: 0.42, back: 1, arm: { back: [-0.16, -0.58, -0.5], mid: BEHIND, front: [-0.13, -0.62, -0.42] } },
+    idle: { pose: { hip: 0.5, twist: 0.3, look: -0.72, drop: 0.07, l: BEHIND, back: 1, rf: [-0.06, 0, 0.34], lf: [0.16, 0, -0.3], walk: 0 }, breath: 0.02, rate: 0.45 },
   },
   wayfarer: {
     dash: 'tumble',
@@ -205,7 +208,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     dash: 'coins',
     carry: 'sceptre',
     run: { lean: -0.3, nod: 0.1, twist: -0.1, step: 0.08, arm: { back: [0.3, -0.72, -0.22], mid: [0.34, -0.8, 0.02], front: [0.36, -0.7, 0.3] } },
-    idle: { pose: { lean: -0.08, nod: -0.02, tip: -0.03, hip: 0.18, l: BEHIND, rf: [-0.18, 0, 0.18], lf: [0.2, 0, -0.06], walk: 0 }, breath: 0.012, rate: 0.25 },
+    idle: { pose: { lean: -0.08, nod: -0.02, tip: -0.03, hip: 0.18, l: BEHIND, back: 1, rf: [-0.18, 0, 0.18], lf: [0.2, 0, -0.06], walk: 0 }, breath: 0.012, rate: 0.25 },
   },
   ranger: {
     dash: 'shade',
@@ -301,8 +304,8 @@ export const MANNERS: Record<OutfitId, Manner> = {
     dash: 'carpet',
     carry: 'sceptre',
     // (Bolt upright, one hand behind him. It isn't running. It's arriving soon.)
-    run: { lean: -0.34, nod: 0.14, twist: -0.1, arm: { back: [0.06, -0.5, -0.62], mid: [0.08, -0.52, -0.58], front: [0.12, -0.54, -0.52] } },
-    idle: { pose: { lean: -0.08, nod: -0.02, l: BEHIND, rf: [-0.18, 0, 0.1], lf: [0.18, 0, -0.02], walk: 0 }, breath: 0.012, rate: 0.2 },
+    run: { lean: -0.34, nod: 0.14, twist: -0.1, back: 1, arm: { back: [0.06, -0.5, -0.62], mid: [0.08, -0.52, -0.58], front: [0.12, -0.54, -0.52] } },
+    idle: { pose: { lean: -0.08, nod: -0.02, l: BEHIND, back: 1, rf: [-0.18, 0, 0.1], lf: [0.18, 0, -0.02], walk: 0 }, breath: 0.012, rate: 0.2 },
   },
   starself: {
     dash: 'comet',
@@ -441,7 +444,8 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
       s.pump = Math.max(s.pump, go);
       if (n.left) {
         swing(g.arm, -f, 1, arm);
-        lay(s, 'l', arm, go * n.arms);
+        const was = lay(s, 'l', arm, go * n.arms);
+        s.back += ((g.back ?? 0) - s.back) * was;
       }
       if (n.right) {
         swing(g.arm, f, -1, arm);
@@ -477,6 +481,7 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
     if (p.l && n.left) {
       const was = lay(s, 'l', p.l, st * n.arms);
       lp += ((p.lp ?? 0) - lp) * was;
+      s.back += ((p.back ?? 0) - s.back) * was;
     }
     if (p.l && n.right) {
       arm[0] = -p.l[0];
@@ -503,6 +508,23 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
   if (sink) {
     s.sink += sink;
     s.drop += sink;
+  }
+  return s;
+}
+/** Off the ground: the arms out for balance, low as it goes up and lifting as it comes down, the elbows easy. (The jump
+    the figures came with throws them straight out like a scarecrow's, and turns each forearm about on the way there.) */
+const RISING: Three = [0.5, -0.66, 0.16];
+const FALLING: Three = [0.72, -0.24, 0.2];
+/** `by` of that, over a stance (written over); `up`: 1 going up, 0 coming down; `r`, `l`: which arms are free for it. */
+export function aloft(s: Stance, by: number, up: number, r: boolean, l: boolean, points?: Three): Stance {
+  for (let i = 0; i < 3; i++) arm[i] = FALLING[i] + (RISING[i] - FALLING[i]) * up;
+  s.pump = Math.max(s.pump, by);
+  if (l) s.back *= 1 - lay(s, 'l', arm, by);
+  if (r) {
+    arm[0] *= -1;
+    lay(s, 'r', arm, by);
+    // (How long that is, is how much it's meant.)
+    if (points) mix(s.rt, points, by);
   }
   return s;
 }

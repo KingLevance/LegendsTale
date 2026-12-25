@@ -156,14 +156,20 @@ export class Poser {
       }
     });
     for (const l of this.arms) {
-      const w = l.side < 0 ? s.r : s.l;
+      let w = l.side < 0 ? s.r : s.l;
       const open = l.side < 0 ? s.rp : s.lp;
       const swing = l.side < 0 ? s.rs : s.ls;
       if (swing > 0.999) continue;
+      const tucked = Math.min(1, s.back) * (1 - swing) * (l.side > 0 ? 1 : Math.min(1, Math.max(0, -w[2] * 4 - 0.6)) * Math.min(1, Math.max(0, w[0] * 4 + 1)));
       const arm = at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c));
+      // (Behind the back: whichever way that's turned.)
+      const about = (s.hip + s.twist) * tucked;
+      const [sin, cos] = [Math.sin(about), Math.cos(about)];
+      if (about) w = [w[0] * cos + w[2] * sin, w[1], w[2] * cos - w[0] * sin];
       this.from(a, w, arm, g);
       if (swing > 0) g.lerp(at(l.end, e), swing);
-      const behind = s.walk > 0 && !s.pump ? Math.min(1, Math.max(0, -w[2] * 1.6)) * (1 - swing) : 0;
+      const pump = Math.min(1, s.pump);
+      const behind = s.walk > 0 ? Math.min(1, Math.max(0, -w[2] * 1.6)) * (1 - swing) * (1 - pump) * (1 - tucked) : 0;
       if (behind > 0) {
         // (Out behind on the run. Down to the side first and back from there, so the shoulder always rolls the same way
         // round, wherever the stride has the arm; and the elbow, back there, points up.)
@@ -172,8 +178,12 @@ export class Poser {
         this.bend(l, g, h.copy(F).multiplyScalar(-1).addScaledVector(L, 0.4 * l.side));
         g.copy(to);
         h.copy(F).multiplyScalar(-1).addScaledVector(L, 0.4 * l.side).lerp(d.copy(U).addScaledVector(L, 0.5 * l.side), behind);
-      } else if (s.pump) h.copy(F).multiplyScalar(-1).addScaledVector(U, -0.35).addScaledVector(L, 0.3 * l.side);
-      else h.copy(U).multiplyScalar(-1).addScaledVector(L, 0.6 * l.side).addScaledVector(F, -0.3);
+      } else {
+        // Down and out, as they hang; or out behind, going (and from one to the other as it gets going, not at a stroke).
+        h.copy(U).multiplyScalar(pump * 0.65 - 1).addScaledVector(L, (0.6 - 0.3 * pump) * l.side).addScaledVector(F, -0.3 - 0.7 * pump);
+        // (Behind the back it's out to the side: bent downward there, the forearm looks to have been put on the wrong way.)
+        if (tucked) h.lerp(d.copy(L).multiplyScalar(cos * l.side - 0.25 * sin).addScaledVector(U, -0.12).addScaledVector(F, -sin * l.side - 0.25 * cos), tucked);
+      }
       this.bend(l, g, h);
       if (open > 0) {
         // The palm: fingers up, the heel of the hand driven out along the arm.

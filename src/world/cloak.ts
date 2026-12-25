@@ -39,6 +39,8 @@ export interface Cloak {
   points: Float64Array;
   /** Something long in his hand it's to lie over as well: its two ends, in the space of `by`. */
   over(by: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3): void;
+  /** How far he has a hand behind his back (0..1): it hangs outside of the arm, then, and the hand. */
+  tuck: number;
   update(dt: number): void;
 }
 
@@ -483,9 +485,12 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
     at.needsUpdate = nr.needsUpdate = true;
   };
 
+  const arms = over.filter((o) => o.p.name.startsWith('lowerarm'));
+
   return {
     mesh,
     points: p,
+    tuck: 0,
     over(by, from, to) {
       const o = { p: by, q: by, ra: 0.12, rb: 0.1, w: 0.17, k: 0.7, a: new THREE.Vector3(), b: new THREE.Vector3() };
       over.push(o);
@@ -512,6 +517,12 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
       for (const o of over) {
         o.a.setFromMatrixPosition(o.p.matrixWorld);
         o.b.setFromMatrixPosition(o.q.matrixWorld);
+      }
+      for (const o of arms) {
+        o.k = 0.5 + 0.5 * this.tuck;
+        o.ra = o.rb = 0.12 + 0.06 * this.tuck;
+        o.w = 0.12 + 0.08 * this.tuck;
+        if (this.tuck > 0) o.b.lerp(o.a, -0.5 * this.tuck);
       }
       for (const h of held) {
         h.o.a.copy(h.from).applyMatrix4(h.by.matrixWorld);

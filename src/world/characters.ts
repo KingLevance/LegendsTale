@@ -9,7 +9,7 @@ import { hangCloak, type Cloak } from './cloak';
 import { Loose } from './loose';
 import { Poser } from './poser';
 import { standIn } from './post';
-import { between, blank, REST, toward, type Stance } from './stance';
+import { between, blank, REST, toward, type Stance, type Three } from './stance';
 import { reading, type Tome } from './tome';
 import { CUTS, cutAt, type CutName, LETTING_GO, roundAt } from './cuts';
 import { headOf } from './hair';
@@ -20,7 +20,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { glow, paint, plastic } from './art';
 import { makeHilt } from './gear';
 import { holder, HOLDS } from './hold';
-import { bear, CARRIES, type Kept, MANNERS, type Now } from './manners';
+import { aloft, bear, CARRIES, type Kept, MANNERS, type Now } from './manners';
 import { flailHaft, liveFlail, type LiveFlail } from './holdfast';
 import { frostAxe } from './frostaxe';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
@@ -670,6 +670,8 @@ const DASHING: Stance = { ...JOG, pump: 1, r: [-0.26, -0.68, 0.16], rs: 0.99, rt
 const AMBLE: Stance = { ...JOG, pump: 1, r: [-0.26, -0.9, 0.12], rs: 0.8, rt: [-0.08, -0.45, 0.9] };
 /** A tall staff at either: level at the side, its head up ahead, the arm hardly swinging (it'd sweep it through a hat). */
 const LEVEL: Stance = { ...JOG, pump: 1, r: [-0.36, -0.74, 0.1], rs: 0.3, rt: [-0.16, 0.24, 0.95] };
+/** Which way whatever's in the right hand points, in the air. */
+const AIMED: Three = [-0.4, 0.3, 0.86];
 /** Fists the size of buckets: kept apart, or they'd knock together. */
 const APART: Stance = { ...JOG, pump: 1, r: [-0.52, -0.6, 0.24], l: [0.52, -0.6, 0.24], rs: 0.45, ls: 0.45 };
 /** Two blades: out from the hips, and out of the face. */
@@ -1056,7 +1058,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   // A form's own way of going about (see manners.ts): how much of its run there is just now, how much of its standing about,
   // and how much of the arms and the trunk it has; and how far into a dash's own shape the body is.
   const now: Now = { t: (opts.seed ?? 0) * 3.7, f: 0, df: 0, moving: 0, still: 0, arms: 0, trunk: 1, right: !kept, left: !kept || ONE_HANDED.has(kept), both: !!kept && !ONE_HANDED.has(kept) };
-  const share = { moving: 0, still: 0, arms: 0 };
+  const share = { moving: 0, still: 0, arms: 0, air: 0 };
+  // Off the ground: which arms are free to go out for balance, which way what's in the right hand points meanwhile, and
+  // whether it's on its way up.
+  const held2 = !!hold?.moving || !!stance?.air;
+  const balance = { r: !(held2 && (hold?.r || !hold)) && !carry && !gun, l: !(held2 && (hold?.l || !hold)) && opts.weapon !== 'bow', points: kept ? AIMED : undefined, up: 1, y: 0 };
   const borne = blank();
   const dashed = blank();
   let into = 0;
@@ -1246,7 +1252,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         if (ch.stance || (c.off !== undefined && cutting.t >= c.off + LETTING_GO)) cutting = null;
       }
       const free = ch.ease && !cutting && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
-      rest?.update(dt, free, going);
+      // (A bow's kept upright off the ground too: let go with the arm, it lies across his middle.)
+      rest?.update(dt, free, going && !(opts.weapon === 'bow' && base === 'Jump_Idle'));
       for (const s of spin) {
         s.t += dt;
         s.o.rotation.y = s.t * s.rate;
@@ -1319,7 +1326,13 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         const dying = Math.exp(-9 * dt);
         now.f = strides ? Math.cos(turned) : now.f * dying;
         now.df = strides ? -Math.sin(turned) : now.df * dying;
+        share.air = nearer(share.air, own && base === 'Jump_Idle' ? 1 : 0, own ? 13 : 18, dt);
+        const y = root.position.y;
+        balance.up = nearer(balance.up, y >= balance.y ? 1 : 0, 6, dt);
+        balance.y = y;
+        const air = soft(share.air) * now.arms;
         if (now.moving > 0.004 || now.still > 0.004) under = bear(toward(borne, under ?? JOG, JOG, 0), manner, now);
+        if (air > 0.004) under = aloft(under === borne ? borne : toward(borne, under ?? JOG, JOG, 0), air, balance.up, balance.r, balance.l, balance.points);
       }
       if (open > 0.01 && !ch.stance) under = reading(under, open, ch.tome?.cast ?? null);
       stride += ((going ? 1 : 0) - stride) * (1 - Math.exp(-14 * dt));
@@ -1344,6 +1357,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (cloak) {
         owed += dt;
         if (!ch.far || ++idleFrames % 3 === 0 || !owed) {
+          cloak.tuck = under ? Math.min(1, under.back) * (1 - Math.min(under.ls, 1)) : 0;
           cloak.update(owed);
           owed = 0;
         }

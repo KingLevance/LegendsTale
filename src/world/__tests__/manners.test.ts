@@ -5,7 +5,7 @@ import type { OutfitId } from '../../engine/types';
 import type { Character } from '../characters';
 import { Dashes, SCRIPTED } from '../dashes';
 import type { Lighting } from '../lighting';
-import { bear, CARRIES, DASHES, dashPose, type DashId, gripped, MANNERS, type Now } from '../manners';
+import { aloft, bear, CARRIES, DASHES, dashPose, type DashId, gripped, MANNERS, type Now } from '../manners';
 import { blank, type Three } from '../stance';
 import type { Particles } from '../vfx';
 
@@ -67,6 +67,20 @@ describe('how each form moves', () => {
         const s = bear(blank(), MANNERS[f], now({ moving: 1, ...busy }));
         expect([s.r, s.l]).toEqual([blank().r, blank().l]);
       }
+  });
+
+  it('puts the arms out for balance off the ground, low going up and higher coming down, never straight out', () => {
+    const [up, down] = [1, 0].map((k) => aloft(blank(), 1, k, true, true, [0, 0, 1]));
+    expect(down.l[1]).toBeGreaterThan(up.l[1]);
+    for (const s of [up, down]) {
+      expect(s.r).toEqual([-s.l[0], s.l[1], s.l[2]]);
+      expect(long(s.l)).toBeLessThan(0.9);
+      expect(s.l[1]).toBeLessThan(-0.1);
+      expect(s.rt).toEqual([0, 0, 1]);
+    }
+    // (What's in the hand comes round to it no sooner than the arm; and an arm that's busy is left be.)
+    expect(long(aloft(blank({ rs: 1, ls: 1 }), 0.1, 1, true, true, [0, 0, 1]).rt)).toBeCloseTo(0.1, 6);
+    expect(aloft(blank(), 1, 1, false, true).r).toEqual(blank().r);
   });
 
   it('works a grip back from where the blade is to point', () => {

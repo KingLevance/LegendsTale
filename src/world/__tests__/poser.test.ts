@@ -58,6 +58,21 @@ describe('a figure put into a stance', () => {
     expect(turned.distanceTo(new THREE.Vector3(0, 0.2, 0.7))).toBeLessThan(1e-6);
   });
 
+  // (A duelist stands side-on: put there from the way the feet are, it was out by the hip with the elbow the wrong way about.)
+  it('has a hand behind the back behind it however the trunk is turned, and that elbow out to the side', () => {
+    for (const hip of [0, 0.5, 0.9]) {
+      const { root, all } = figure();
+      new Poser(root, root).apply({ ...REST, hip, twist: 0.3, l: [-0.15, -0.6, -0.46], back: 1 });
+      const at = (n: string) => new THREE.Vector3().setFromMatrixPosition(all[n].matrixWorld);
+      const across = at('upperarml').sub(at('upperarmr')).normalize();
+      const behind = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), across);
+      const [hand, elbow] = [at('handl'), at('lowerarml')].map((v) => v.sub(at('upperarml')));
+      expect(hand.dot(behind)).toBeGreaterThan(0.2);
+      expect(hand.dot(across)).toBeLessThan(0.1);
+      expect(elbow.dot(across)).toBeGreaterThan(0.2);
+    }
+  });
+
   // (Working all of them out again for every bone turned was a sixth of the frame, with nine great kings about.)
   it('does not ask for everything above a bone each time it turns one', () => {
     const { root } = figure();
