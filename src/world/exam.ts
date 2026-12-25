@@ -86,6 +86,7 @@ export const STAGES: Stage[] = [
       ['rook', 'All right, all right, I’m done! That was brilliant. Where did you learn to do that?'],
       ['rook', 'Venn, can I ask you something? Soldiers from Aurelia burned down my village. Why did they do it? Nobody will ever tell me.'],
       ['venn', 'Oh, that was a long time ago, Perrin. Come on, let’s get you two your licenses. Don’t worry about the small print. Nobody ever reads it.'],
+      ['venn', 'Nobody reads the old charter on the wall behind me, either. Emeric Lorne wrote that three hundred years ago, when he founded this city. I walk past it every day.'],
     ],
   },
 ];

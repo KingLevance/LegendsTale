@@ -194,3 +194,12 @@ Each time round is how the King told it afterwards. The first is **As It Happene
 - Concord hunting parties after the choice.
 - Rook using your own spells and specials against you.
 - Sparing or finishing Rook at the end.
+
+**Planted early, so the Kings' Hill is fair.** A second blind read found that the reveal named a man and a paper nobody had heard of. So:
+- Venn mentions the city's first charter, and that Emeric Lorne wrote it when he founded Magacia, on the day you get your license ("Nobody reads it").
+- Venn says the unsigned orders are written like that charter, and has always thought whoever writes them "learned to write from old books". That is why Venn never guessed.
+- King Anselm of Aurelia is named on the first border job and in the Record House.
+- The first king's memory uses his name then, Osric (the first tomb), not Emeric.
+- Selwyn carried the order to Eskerfell and never asked what was in it; she says so at the gate and again in the tomb.
+- The trap at the gate has one account: Selwyn thought it was to keep you quiet; it was Emeric's test.
+- On the uphold road Venn guesses what you're really doing and asks not to be told. Perrin knows you chose the war because Venn showed them the form.

@@ -54,7 +54,7 @@ export const MAGIC: Record<Element, SchoolDef> = {
     teacher: 'Wren Tolliver',
     hello: ['I had a lesson plan, but it blew out of the window, so let’s just see how we go.', 'Hold on to your hat. I say that to everyone, and they never do.', 'Can you help me get my notes down off the ceiling later?', 'It’s much bigger inside than outside, isn’t it? That’s magic, and I love it. I just wish I knew where all the extra ceiling came from. My notes are up there.', 'I’ve got thirty-one learner’s licenses to hand out to the infants, and three of them are on the roof. The licenses, I mean. No, hang on, I’ll count the infants.'],
     since: ['Somebody told me that the Concord starts all the wars, and now I can’t stop thinking about it. Is it true? No, don’t tell me, I’ve got a class in five minutes.'],
-    chosen: { overthrow: 'I told my class they could go home if they were scared. Not one of them went. I nearly did.', uphold: 'There are thirty-one kids in there, and they’re all still safe tonight, thanks to the Concord. So I’m not going to ask you any questions. But I know what you did.' },
+    chosen: { overthrow: 'I told my class they could go home if they were scared. Not one of them went. I nearly did.', uphold: 'There are thirty-one kids in there, and they’re all still safe tonight, thanks to the Concord. So I’m not going to ask you any questions. But Perrin told me what you did at Hollin.' },
     after: { free: 'I can lift the whole ceiling now! Look! Oh. Hang on, I’ll get you a ladder.', sit: 'I have a funny feeling that I should be angry with you. Do you know what it’s about?' },
   },
   shadow: {

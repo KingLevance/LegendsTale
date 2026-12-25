@@ -56,7 +56,7 @@ export const HAND: { before: string[]; ask: string; look: string; with: { id: st
   with: [
     { id: 'nan', name: 'Nan’s soup recipe', means: 'The writing is big and round, and it goes uphill.', no: 'It isn’t Nan. Her writing’s twice that size, and her g’s don’t have a curl.' },
     { id: 'sallow', name: 'Mr. Sallow’s library card', means: 'The writing is thin and shaky.', no: 'It isn’t Mr. Sallow. His hand shakes when he writes, and whoever wrote the letters has a steady hand.' },
-    { id: 'pell', name: 'Scribe Pell’s homework list', means: 'It’s all in capital letters, and very tidy.', no: 'It isn’t Pell. Everything Pell writes is in capitals, and the letters aren’t.' },
+    { id: 'pell', name: 'Scribe Pell’s homework list', means: 'The letters are big and round, and every i has a little circle over it.', no: 'It isn’t Pell. Pell’s writing is big and round, and the letters are small and neat.' },
     { id: 'license', name: 'Your mage’s license', means: 'The writing is small and neat. The g in “Magacia” ends in a curl.' },
   ],
   after: [
@@ -94,7 +94,7 @@ export function searchPapers(hero: Hero): Paper[] {
     {
       over: 'THE CONCORD · OUR SECRET AGENTS',
       title: 'Beside the four rulers',
-      body: ['The King of Aurelia’s adviser has worked for us for 34 years. The King of Drakmoor’s adviser, 26 years. The Verdane League’s adviser, 19 years. The Frostmark Clans’ adviser, Speaker Rime, 40 years.', 'Their rulers do whatever they suggest.'],
+      body: ['King Anselm of Aurelia’s adviser has worked for us for 34 years. The King of Drakmoor’s adviser, 26 years. The Verdane League’s adviser, 19 years. The Frostmark Clans’ adviser, Speaker Rime, 40 years.', 'Their rulers do whatever they suggest.'],
       sign: 'Copied out by Venn, Grandmaster',
       rook: 'Every ruler’s closest adviser secretly works for the Concord. And Speaker Rime’s one of them! She was a friend of my family. She gave me my name!',
     },

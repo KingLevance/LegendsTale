@@ -74,12 +74,12 @@ export const MEMORIES = {
     labels: ['The first crown', 'The fourth crown', 'The ninth crown'],
     hint: 'Walk to the end of the street.',
     folk: [
-      ['Good evening, Emeric! Your boots need mending!', 'You look better, Emeric. You’re not so pale.', 'Emeric! We named the baby after you!'],
+      ['Good evening, Osric! Your boots need mending!', 'You look better, Osric. You’re not so pale.', 'Osric! We named the baby after you!'],
       ['Good evening, Your Majesty.', 'Move aside, everyone, it’s the King.'],
       [],
     ],
     hello: [
-      [['king', 'This is when I was the first king. I’d pretended to die, and come back with a new face. I used to walk down this street every evening, and I knew everybody.']],
+      [['king', 'This is when I was the first king. I’d pretended to die, and come back with a new face and a new name, Osric. I used to walk down this street every evening, and I knew everybody.']],
       [['king', 'This is the same street, when I was the fourth king. Every time I came back, I lost some of my memory. People’s names went first.']],
       [['king', 'And this is me now, the ninth king. I can’t see who anybody is. Can you?'], ['you', 'They haven’t got any faces.']],
     ],

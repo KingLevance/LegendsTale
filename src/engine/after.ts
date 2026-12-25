@@ -63,7 +63,7 @@ export const JOBS: Record<Path, Job[]> = {
     {
       id: 'crypt',
       label: 'Open up the crypt, for Drakmoor',
-      means: 'The carvings down there show how mages were hunted, and how mages started the wars. Drakmoor wants everybody to see them, but the dead are in the way.',
+      means: 'The crypt is in Aurelia. Its carvings show how mages were hunted, and how mages started the wars. Drakmoor’s King wants everybody to see them, but the dead are in the way.',
       hello: ['I still hate this place. I’m back on your side, though, so that’s something.', ...SORRY],
       waves: {
         2: ['There’s a line of people outside, waiting to see the carvings. They’re soldiers from every nation, all standing around together!'],
@@ -93,7 +93,7 @@ export const JOBS: Record<Path, Job[]> = {
       label: 'Aurelia against Drakmoor',
       means: 'They’ll fight over a river crossing. The Concord expects three thousand people to die.',
       note: 'The river crossing, on Thursday. Send home everyone you can.',
-      hello: ['You chose this war. I’ve seen the form, and it’s got your name on it.', 'Somebody warned me it was coming, so I’ve spent two days telling soldiers to go home. A lot of them did.'],
+      hello: ['You chose this war. Venn showed me the form, and it’s got your name on it.', 'Somebody warned me it was coming, so I’ve spent two days telling soldiers to go home. A lot of them did.'],
       yield: ['Okay. You win.', 'They expected three thousand people to die here. It won’t be that many now, because so many of them went home. But some of them are still going to die, and you chose that.'],
       toll: 'ninety-one',
       done: { title: 'The war you chose', text: 'You chose a war between Aurelia and Drakmoor. The Concord expected three thousand deaths. You warned Perrin, and Perrin got most of the soldiers to go home, so there were ninety-one.' },
@@ -104,7 +104,7 @@ export const JOBS: Record<Path, Job[]> = {
       label: 'Drakmoor against the League',
       means: 'They’ll fight over salt. The Concord expects two thousand people to die.',
       note: 'The salt flats, on Thursday. Send home everyone you can.',
-      hello: ['You chose this war. I’ve seen the form, and it’s got your name on it.', 'It’s about salt, and they’ve both got loads of salt! I’ve been telling everybody that for two days, and a lot of them went home.'],
+      hello: ['You chose this war. Venn showed me the form, and it’s got your name on it.', 'It’s about salt, and they’ve both got loads of salt! I’ve been telling everybody that for two days, and a lot of them went home.'],
       yield: ['Okay. You win. I’ve got sand in everything.', 'There’s a cook over there who’s been in three of these wars. She asked me what this one was for. What am I supposed to tell her?'],
       toll: 'sixty-four',
       done: { title: 'The war you chose', text: 'You chose a war between Drakmoor and the Verdane League. The Concord expected two thousand deaths. You warned Perrin, and Perrin got most of the soldiers to go home, so there were sixty-four.' },
@@ -115,7 +115,7 @@ export const JOBS: Record<Path, Job[]> = {
       label: 'The Clans against Aurelia',
       means: 'They’ll fight over Hollin, the village you burned. The Concord expects two and a half thousand people to die.',
       note: 'The Pass, on Thursday. Send home everyone you can.',
-      hello: ['You chose this war. I’ve seen the form, and it’s got your name on it. Of all the places you could have picked, you picked my people.', 'I’ve sent home everybody who’d listen to me. A lot of them have known me since I was little.', 'They’re fighting over Hollin. I told them it wasn’t really Aurelia, it was only somebody wearing the coat. The ones who are left don’t believe me.'],
+      hello: ['You chose this war. Venn showed me the form, and it’s got your name on it. Of all the places you could have picked, you picked my people.', 'I’ve sent home everybody who’d listen to me. A lot of them have known me since I was little.', 'They’re fighting over Hollin. I told them it wasn’t really Aurelia, it was only somebody wearing the coat. The ones who are left don’t believe me.'],
       yield: ['Okay. I’m done.', 'I keep looking at everybody’s boots. I never saw the face of whoever burned Hollin. I just remember their boots.'],
       toll: 'eighty-eight',
       done: { title: 'The war you chose', text: 'You chose a war between the Clans and Aurelia. The Concord expected two and a half thousand deaths. You warned Perrin, and Perrin got most of the soldiers to go home, so there were eighty-eight.' },
@@ -182,10 +182,10 @@ export const LORNE: Record<Path, KingSaid> = {
     hello: [
       ['king', 'Good evening. Thank you for clearing the square. I don’t want anybody else to get hurt.'],
       ['king', 'I’m Emeric Lorne. I founded this city. I’ve also been the last nine kings of Aurelia. Each time one of them got old, I pretended to die, and came back as the next.'],
-      ['king', 'I stayed alive by taking a little magic through every license. Now you’ve stopped that, and I have about a week left. I’m afraid of dying. I won’t pretend I’m not.'],
+      ['king', 'I stayed alive by taking a little magic through every license. Now you’ve stopped that, and what I’ve got left will run out by spring. I’m afraid of dying. I won’t pretend I’m not.'],
       ['you', 'Why did you do all this? Why did you start the wars?'],
       ['king', 'I had a very good reason, but I’ve forgotten it. I lose some of my memory each time I come back. All I have is a note that I wrote to myself. It says, “If you stop, they’ll start again.” So I can’t stop.'],
-      ['king', 'I wanted you or Speaker Rime to take my place. I had both armies turn on you at the gate, to see if you could survive it, and you did. But then you turned against me, and now she’s in prison.'],
+      ['king', 'I wanted you or Speaker Rime to take my place. Selwyn thought the trap at the gate was to keep you quiet. It was my test, to see if you could survive it, and you did. But then you turned against me, and now she’s in prison.'],
       ['king', 'So I have to go on, and I need magic to do it. I’m going to take it from everybody in this city, all at once. Most of them won’t live through it. I’m so sorry.'],
       ['king', 'Be careful of my blood magic. I never taught it to anybody. Even I can’t choose which spell comes out.'],
     ],
@@ -219,7 +219,7 @@ export const LORNE: Record<Path, KingSaid> = {
     hello: [
       ['king', 'You came. Good. Watch the step.'],
       ['king', 'I’m Emeric Lorne. I founded Magacia, and I’ve been the last nine kings of Aurelia. Each time one of them got old, I pretended to die, and came back as the next. That empty tomb was one of mine.'],
-      ['king', 'Every license sends me a little magic, and that’s what keeps me alive. But I’m tired, and I want you to take my place. I had both armies turn on you at the gate, to see if you could survive it, and you did.'],
+      ['king', 'Every license sends me a little magic, and that’s what keeps me alive. But I’m tired, and I want you to take my place. Selwyn thought the trap at the gate was to keep you quiet. It was my test, to see if you could survive it, and you did.'],
       ['king', 'I know you’ve been leaving warnings for your friend. I don’t mind. I used to do that too, a long time ago.'],
       ['you', 'Why did you do all this? Why did you start the wars?'],
       ['king', 'I had a very good reason, but I’ve forgotten it. It must still be in my memory somewhere. You could come in and help me look.'],
@@ -347,7 +347,7 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
       text:
         path === 'uphold'
           ? 'Perrin runs the Concord now, and has a letter in their desk that can throw you out of it. They still haven’t forgiven you. But in the summer they went back to Eskerfell to mend the well, and they asked you to come and carry the bucket.'
-          : 'Perrin looks after all thirty-one kids at the school now. They’ll still come on a job with you, if somebody else can do bedtime. In the summer they went back to Eskerfell and mended the well.',
+          : 'Perrin looks after all thirty-one kids at the school now. Perrin will still come on a job with you, if somebody else can do bedtime. In the summer they’re all going back to Eskerfell, to mend the well.',
     },
     { title: 'Grandmaster Venn', text: 'Venn’s writing to every family that lost somebody because of a forged letter, to tell them the truth. They sign every one with their own name. It’ll take about six years.' },
     {

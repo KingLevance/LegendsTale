@@ -278,7 +278,7 @@ export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | '
     ['arbiter', 'They hunted us. All four nations, together. So three hundred years ago, mages tricked them into fighting each other instead, and we’ve kept it going ever since.'],
     ['arbiter', 'Now we can never stop. If people find out that mages started the wars, they’ll hunt us again.'],
     'So you burned down my village? I was nine!',
-    ['arbiter', 'Yes. I’ve read the file. I am sorry, if that’s worth anything to you.'],
+    ['arbiter', 'Yes. I carried the order there myself, and I never asked what was in it. I am sorry, if that’s worth anything to you.'],
   ],
   end: ['Selwyn’s gone! I don’t think that’s the last we’ll see of her.', 'The soldiers aren’t stopping us. There’s nobody left to give them orders. Come on. Let’s go home before that changes.'],
 };
@@ -315,7 +315,7 @@ const BEFORE_BELL = ['We have to be back at Drakmoor Gate before the evening bel
 export const AFTER_GATE = [
   'I keep thinking about what Selwyn said. If people find out that mages started the wars, they’ll hunt us again.',
   'Thirty-one little kids live at the school. They lost their homes in the wars, the same as I did. If the nations come for mages, they’ll come for them too.',
-  'But the Concord burned Eskerfell, and lied to me about it for eleven years. And in three days it’s going to burn another village.',
+  'But the Concord burned Eskerfell, and lied to me about it for eleven years. And it’s about to burn another village, to start its next war.',
   'I want the burning to stop. But I’m scared to tell anybody the truth. I don’t know how to do both.',
   'And Scribe Pell says everybody’s magic is slowly draining away, and it’s all going to Aurelia. I don’t know if that’s part of this or not.',
   'Nobody’s come to arrest us. Venn says Selwyn’s been told to leave us alone. Somebody above her wants to see what we do next.',
@@ -437,7 +437,7 @@ export const CHOICE: Record<Path, Choice> = {
     venn2: [
       'You’re back safe! I’m so glad.',
       'I’ve been sorting through my copies, and I found a letter that I didn’t write. It’s the real order to burn Eskerfell. Selwyn brings me the orders to copy out, and this one must have got mixed in.',
-      'Nobody signed it. But look at the handwriting. It’s very old-fashioned, and I’ve never met anybody who writes like that. Whoever it is, they’re the one who gives Selwyn her orders.',
+      'Nobody signed it. But look at the handwriting. It’s very old-fashioned, like the old charter by my board. I always thought they’d learned to write from old books. Whoever it is, they’re the one who gives Selwyn her orders.',
       'There’ll be more of it at the Record House. But there’s smoke over the woods! I think Selwyn’s people are burning it down! I’ve got a cart. Will you help me save what we can?',
     ],
     venn: ['Here’s this week’s jobs. If you want to talk about anything else, come up to my room.', 'Are you going today? You don’t have to tell me. Just let me know when you’re back safe, would you?', 'I’ve had two lunches today. I eat when I’m nervous.'],
@@ -456,6 +456,7 @@ export const CHOICE: Record<Path, Choice> = {
     ],
     venn1: [
       'Oh, thank goodness. The Concord’s taken you back. They’ve canceled the order to have you killed.',
+      'You haven’t really gone over to them, have you? You want to find out who gives the orders. Don’t tell me. If I don’t know, I can’t let it slip.',
       'Arbiter Selwyn wants to see you, up in the Concord’s tower. I’ve got your invitation here.',
       'I take the letters I forge up to that door every week, and Selwyn takes them from me on the step. In all these years, they’ve never once let me inside.',
       'They’ve got a job for you. I don’t know what it is, but Selwyn wouldn’t look at me when I asked.',
@@ -464,7 +465,7 @@ export const CHOICE: Record<Path, Choice> = {
     venn2: [
       'Shut the door behind you, please. A letter came for you, and nobody signed it. It says you did good work, and that you’ll be sent for soon.',
       'I didn’t write it. But look at the handwriting. It’s very old-fashioned, and it’s the same as the orders from the empty chair! Selwyn brings those down to me to copy out, so I’d know it anywhere.',
-      'So whoever’s in charge has written to you. That’s what you wanted, isn’t it? I still don’t know who it is. I’ve never met anybody who writes like that.',
+      'So whoever’s in charge has written to you. That’s what you wanted, isn’t it? I still don’t know who it is. They write like the old charter by my board, so I always thought they’d learned from old books.',
     ],
     venn: ['Everything’s gone back to normal, hasn’t it? So why do I feel so terrible?', 'I’ve got your forms ready. There are nine of them now, because you’re important.', 'I leave a biscuit by the fountain every night, in case Perrin comes past. It’s always gone in the morning.'],
     posted: 'Aurelia and the Clans were supposed to start fighting this morning. Then Perrin read both armies their forged letters, and they stopped. The Concord wants you to beat Perrin and get the war going again.',
