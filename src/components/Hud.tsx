@@ -110,7 +110,7 @@ const Hint = ({ children }: { children: string }) => (
   </View>
 );
 
-export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, tower, lodge, borrowed }: { state: GameState; dispatch: (a: Action) => void; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; tower?: boolean; lodge?: 'lodge' | 'room' | 'study'; borrowed?: string }) {
+export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, tower, lodge, borrowed, away }: { /** Something else is up over all this: a talk, a page. */ away?: boolean; state: GameState; dispatch: (a: Action) => void; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; tower?: boolean; lodge?: 'lodge' | 'room' | 'study'; borrowed?: string }) {
   const { hero } = state;
   const rank = rankOf(hero.renown);
   const next = RANKS[rank + 1];
@@ -150,7 +150,7 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
       <View pointerEvents="box-none" style={styles.bottomCenter}>
         {hud.yard && (borrowed || !hud.way) ? (
           <Hint>{`${borrowed ? `Trying out: ${borrowed} · ` : 'Training yard · '}special always ready · no spell cooldowns`}</Hint>
-        ) : hud.near ? (
+        ) : away ? null : hud.near ? (
           <Enter key={hud.near.name}>
           <Pressable onPress={onTalk} style={[styles.talk, GOLD]} accessibilityRole="button" accessibilityLabel={`Visit ${hud.near.name}`}>
             <View style={[styles.talkIn, TALK]}>

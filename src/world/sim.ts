@@ -87,6 +87,7 @@ import './spells9';
 import { SWARM_GREAT, whim } from './locusts';
 import { CRUISE, makeWings, ROLL, soar, wingButton, type Wings } from './wings';
 import { type Scales, setScales, verdict, WEIGHING, weigh, weighDone, weighTaken } from './scales';
+import { SHOCK_GREAT } from './shocked';
 import { GRUDGE_FULL, Grudge, grudgeBurst, grudgeDrain, moveGrudge, raiseGrudge } from './grudge';
 import { BALL, BALL_DRAIN, BALL_UP, endLattice, isShut, Lattice, latticeUp, makeScreen, PLATE_OUT, raiseLattice, Screen, screenUp, stepLattice, strikeScreen, takeBlow, turnScreen } from './lattice';
 
@@ -457,6 +458,8 @@ export interface Unit {
   screened?: number;
   /** Seconds left of having locusts all over him (see locusts.ts): he's after nobody, and swats. */
   pester?: number;
+  /** Seconds left of lightning going through him (see shocked.ts): he can't lift a finger. */
+  shocked?: number;
   /** One of yours who can hear your drum: seconds left of hitting harder and faster. */
   roused?: number;
   /** A training dummy in Magacia's yard: where it stands (it walks back there, and gets up again there). */
@@ -915,6 +918,7 @@ function stepDummy(sim: Sim, u: Unit, dt: number) {
     if ((u.state as UnitState) === 'dead') return;
   }
   if (u.pester) u.pester = Math.max(0, u.pester - dt);
+  if (u.shocked && u.down <= 0) u.shocked = Math.max(0, u.shocked - dt);
   if (u.down > 0) u.down -= dt;
   else if (u.stun > 0) u.stun -= dt;
   else if (u.pester) flail(sim, u, dt);
@@ -5244,7 +5248,7 @@ function stillKept(u: Unit, dt: number): boolean {
 }
 function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<Unit | 'player', number>, tac: Tactics) {
   // (A roll that's caught by something after all is over.)
-  if (u.roll && (u.state === 'dead' || u.down > 0 || u.stun > 0 || u.air > 0 || u.vy > 0 || (u.frozen ?? 0) > 0 || u.pester)) u.roll = 0;
+  if (u.roll && (u.state === 'dead' || u.down > 0 || u.stun > 0 || u.air > 0 || u.vy > 0 || (u.frozen ?? 0) > 0 || u.pester || u.shocked)) u.roll = 0;
   u.flash = Math.max(0, u.flash - dt);
   u.slow = Math.max(0, u.slow - dt);
   if (u.frozen) u.frozen = Math.max(0, u.frozen - dt);
@@ -5254,6 +5258,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   else if (u.wet) u.wet = Math.max(0, u.wet - dt);
   if (u.roused) u.roused = Math.max(0, u.roused - dt);
   if (u.pester) u.pester = u.state === 'dead' ? 0 : Math.max(0, u.pester - dt);
+  if (u.shocked && u.state === 'dead') u.shocked = 0;
   if (u.strung && u.state !== 'dead' && (u.strung -= dt) <= 0) {
     unstring(u);
     startAct(sim, 'strung.snap', 'shadow', { x: u.x, y: u.y, z: u.z, pow: u.snap ?? 0, targets: [u] });
@@ -5282,6 +5287,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
       if (u.rook.king === 'shade' && u.state !== 'move' && (u.timer -= dt) <= 0) u.state = 'move';
       return;
     }
+    if (u.shocked) return convulse(sim, u, dt);
     // (Swatting: whatever they'd in mind waits. In the middle of something, or up in the air, they see it through first.)
     if (u.pester && u.state === 'move' && !u.leap) {
       flail(sim, u, dt);
@@ -5312,6 +5318,14 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     return;
   }
   stepUnitOnFeet(sim, u, stats, dt, crowd, tac);
+}
+
+/** Rooted there, with lightning going through him. */
+function convulse(sim: Sim, u: Unit, dt: number) {
+  u.shocked = Math.max(0, u.shocked! - dt);
+  u.stun = Math.max(0, u.stun - dt);
+  u.brace = u.chain = 0;
+  u.y = u.perch ? sim.arena.heightAt(u.perch.x, u.perch.z) + (u.perch.perch ?? 3) : sim.arena.heightAt(u.x, u.z);
 }
 
 /** Thrown by a special move: up, hanging at the top, and down, carried along; then reeling for a moment. (False if on
@@ -5382,6 +5396,9 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   const boss = u.def.kind === 'boss';
   const radius = 0.45 * u.def.scale;
   const done = () => (u.y = arena.heightAt(u.x, u.z));
+
+  // --- Lightning going through him: he can't so much as turn his head.
+  if (u.shocked && u.down <= 0) return convulse(sim, u, dt);
 
   // --- Locusts all over him: nothing else matters till they've gone.
   if (u.pester && u.down <= 0 && u.stun <= 0) {
@@ -6583,6 +6600,18 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
       p.flash = 0.25;
       pop(sim, { x: p.x, y: p.y + 2.3, z: p.z, amount: take, kind: 'taken', element: '' });
       if (sim.battle) sim.battle.report.taken += take;
+    },
+    jolt(x, z, r, sec, live) {
+      // (A king it doesn't trouble: he's king.ts's to move.)
+      const caught = sim.units.filter((u) => u.team === 1 && u.state !== 'dead' && !u.rook?.king && u.look !== 'husk' && Math.hypot(u.x - x, u.z - z) < r);
+      for (const u of caught) {
+        const s = u.def.kind === 'boss' || u.rook ? sec * SHOCK_GREAT : sec;
+        Object.assign(u, { state: 'move', timer: 0, down: 0, air: 0, vy: 0, kvx: 0, kvz: 0, hang: 0, charge: 0, stun: Math.max(u.stun, s) });
+        if (live) u.shocked = Math.max(u.shocked ?? 0, s);
+        const h = sim.battle?.hunt;
+        if (h?.who === u) Object.assign(h, { move: 'none', wait: Math.max(h.wait, 1.2) });
+      }
+      return caught.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
     },
     restore(share) {
       p.hp = Math.min(stats.maxHp, p.hp + stats.maxHp * share);

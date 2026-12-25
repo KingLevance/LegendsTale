@@ -21,7 +21,7 @@ export const VOICED: Record<string, { blow: number; rise: number }> = {
   verdict: { blow: 2.47, rise: 1.5 },
   wordunbound: { blow: 5.87, rise: 2.6 },
   heavenfall: { blow: 5.17, rise: 1 },
-  stormdrake: { blow: 17.93, rise: 3.2 },
+  stormdrake: { blow: 14.93, rise: 3.2 },
   abyssorbs: { blow: 11.33, rise: 2.8 },
   thunderfang: { blow: 10.4, rise: 2.6 },
   ironremembers: { blow: 10.72, rise: 3 },

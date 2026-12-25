@@ -12,6 +12,7 @@ import { litSteps } from './stairarms';
 import { pointed, WEARER } from './shadeway';
 import { STAFF_SPILL } from './staffs';
 import { swatting } from './swat';
+import { convulsing, sheathe } from './shocked';
 import { kneeling } from './stance';
 import { ROLL_TIME, rolledOver, rolling } from './roll';
 import type { Tome } from './tome';
@@ -607,6 +608,8 @@ interface UnitView {
   floored: number;
   /** How far into swatting at locusts it is (0..1). */
   swat?: number;
+  /** How far locked up he is, with lightning going through him (0..1). */
+  volts?: number;
   /** How far down on one knee (0..1). */
   knelt?: number;
   /** How far through a roll it was, last frame (0: not rolling). */
@@ -2730,6 +2733,13 @@ export class WorldScene {
     const cutGlows = this.stage.update(sim, cam, this.bolts, this.particles, dt, this.clock, this.shotProps);
     this.lodge?.update(dt, this.clock, sim.council);
     this.hall?.update(dt, this.clock, this.particles, this.bolts);
+    // (Lightning going through whoever it has hold of.)
+    let live = 0;
+    for (const u of sim.units) {
+      if (!u.shocked || u.state === 'dead' || live > 40) continue;
+      const d = Math.hypot(u.x - cam.position.x, u.z - cam.position.z);
+      if (d < 45) sheathe(this.bolts, this.clock, u.uid, u.x, u.y, u.z, u.def.scale, live++ < 14 && d < 28);
+    }
     this.chamber?.update(dt, this.clock, this.particles, sim.council, cam);
     this.bolts.end();
     // (In a special move, whatever stands between the camera and what it's looking at steps aside.)
@@ -3556,8 +3566,9 @@ export class WorldScene {
     v.rolls = rolls;
     if (ch) {
       v.swat = Math.min(1, Math.max(0, (v.swat ?? 0) + (u.pester && !v.floored && !(u.frozen ?? 0) ? dt * 5 : -dt * 7)));
+      v.volts = Math.min(1, Math.max(0, (v.volts ?? 0) + (u.shocked && !v.floored ? dt * 14 : -dt * 5)));
       v.knelt = Math.min(1, Math.max(0, (v.knelt ?? 0) + (u.rook?.kneel ? dt : -dt) / 0.9));
-      ch.stance = caught?.stance ?? (rolls > 0 && !v.floored ? rolling(rolls) : v.swat > 0.01 && !v.floored ? swatting(this.clock, u.uid, v.swat) : v.knelt > 0.005 ? kneeling(v.knelt) : null);
+      ch.stance = caught?.stance ?? (rolls > 0 && !v.floored ? rolling(rolls) : v.volts > 0.01 && !v.floored ? convulsing(this.clock, u.uid, v.volts) : v.swat > 0.01 && !v.floored ? swatting(this.clock, u.uid, v.swat) : v.knelt > 0.005 ? kneeling(v.knelt) : null);
       if (v.bare !== !!caught?.bare) {
         v.bare = !!caught?.bare;
         // (A soldier's arms are drawn in one with him, carried on these two bones: shrunk to nothing, so are they.)
@@ -3702,13 +3713,14 @@ export class WorldScene {
       else if (u.stone) m.emissive.set('#8b8d92');
       else if (u.torch) m.emissive.set('#ff8a2a');
       else if (u.warden && !u.slow && !u.burn) m.emissive.set('#ffd36a');
+      else if (u.shocked) m.emissive.set('#5fd0ff');
       else if (u.slow > 0) m.emissive.set('#3aa8ff');
       else if (u.burn > 0) m.emissive.set('#ff5a10');
       else if (u.strung) m.emissive.set('#ff5d8f');
       else if (u.rook) m.emissive.set(u.rook.king === 'lorne' ? '#fff0c8' : u.rook.arb || u.rook.king ? '#ffb84a' : '#7a4cff');
       else m.emissive.copy(this.teamHue[u.side ?? u.team]); // (a wash of its side's colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
-      m.emissiveIntensity = caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.look === 'faded' || u.look === 'blank' ? 0.8 : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.stone ? 0.34 : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;
+      m.emissiveIntensity = u.shocked && u.state !== 'dead' ? 0.12 + 0.5 * Math.abs(Math.sin(this.clock * 31 + u.uid) * Math.sin(this.clock * 11 + u.uid * 2)) : caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.look === 'faded' || u.look === 'blank' ? 0.8 : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.stone ? 0.34 : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;
     }
     // A torch, held up where it can be seen.
     if (u.torch && !u.look && u.state !== 'dead') for (let n = Math.floor(dt * 45 + Math.random()); n > 0; n--) this.particles.emit({ x: u.x + Math.cos(u.yaw) * 0.5, y: u.y + 2, z: u.z - Math.sin(u.yaw) * 0.5, vy: 2.2, spread: 0.22, life: 0.5, size: 0.62, grow: 0.3, color: '#ffd67a', fadeTo: '#ff4a10', alpha: 0.95, drag: 1.2 });
@@ -3718,6 +3730,8 @@ export class WorldScene {
         this.particles.emit({ x: u.x + (Math.random() - 0.5) * 0.8 * u.def.scale, y: u.y + Math.random() * 1.6 * u.def.scale, z: u.z + (Math.random() - 0.5) * 0.8 * u.def.scale, vy: 2, life: 0.5, size: 0.4, color: '#ffd27a', fadeTo: '#d8301a', gravity: -2 });
       if ((u.wet ?? 0) > 0 && Math.random() < dt * 9)
         this.particles.emit({ x: u.x + (Math.random() - 0.5) * 0.9 * u.def.scale, y: u.y + (0.5 + Math.random() * 1.4) * u.def.scale, z: u.z + (Math.random() - 0.5) * 0.9 * u.def.scale, life: 0.5, size: 0.17, color: '#d8f4ff', fadeTo: '#3a9ad8', gravity: 9 });
+      if (u.shocked && Math.random() < dt * 12)
+        this.particles.emit({ x: u.x + (Math.random() - 0.5) * u.def.scale, y: u.y + (0.3 + Math.random() * 1.5) * u.def.scale, z: u.z + (Math.random() - 0.5) * u.def.scale, vx: (Math.random() - 0.5) * 5, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5) * 5, life: 0.35, size: 0.16, color: '#ffffff', fadeTo: '#4fc8ff', gravity: 12 });
       if (u.slow > 0 && Math.random() < dt * 6)
         this.particles.emit({ x: u.x + (Math.random() - 0.5) * u.def.scale, y: u.y + Math.random() * 1.8 * u.def.scale, z: u.z + (Math.random() - 0.5) * u.def.scale, life: 0.7, size: 0.22, color: '#ffffff', fadeTo: '#6fd3ff', gravity: 1 });
     }

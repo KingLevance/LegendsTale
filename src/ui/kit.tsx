@@ -443,11 +443,12 @@ const styles = StyleSheet.create({
   nameplate: { alignSelf: 'flex-start', borderRadius: 9, borderWidth: 2, borderColor: INK, padding: 1.5 },
   nameplateIn: { borderRadius: 5.5, borderWidth: 1, borderColor: INK, paddingHorizontal: 11, paddingVertical: 1 },
   nameplateText: { ...shade, fontFamily: fonts.title, fontSize: 14, lineHeight: 18, color: '#ffffff', textShadowRadius: 1 },
-  // (Clear of the special move's button, at the right.)
-  say: { alignSelf: 'stretch', borderRadius: radius.md, marginTop: 9, marginRight: 26 },
+  // (Whoever's name it is sits up on the edge of it like a tab, clear of the words. Clear of the special move's button, at
+  // the right.)
+  say: { alignSelf: 'stretch', borderRadius: radius.md, marginTop: 19, marginRight: 26 },
   sayIn: { backgroundColor: 'rgba(28,18,72,0.9)', borderWidth: 2, borderColor: colors.trim, borderRadius: radius.md, paddingHorizontal: 11, paddingVertical: 5 },
   sayText: { ...type.body, color: colors.text, fontSize: 13, lineHeight: 16.5 },
-  sayWho: { position: 'absolute', left: 9, top: -11, transform: [{ scale: 0.88 }] },
+  sayWho: { position: 'absolute', left: 8, top: -19.5, transformOrigin: 'left top', transform: [{ scale: 0.82 }] },
   btn: { alignSelf: 'center', borderRadius: 12, backgroundColor: INK, padding: 2 },
   btnOff: { opacity: 0.45 },
   btnLip: { borderRadius: 10 },
@@ -490,8 +491,8 @@ const styles = StyleSheet.create({
   next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, alignSelf: 'flex-end' },
   nextText: { ...type.small, color: paper.soft, fontSize: 12 },
   speech: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', alignItems: 'center', gap: 6 },
-  speechBox: { width: '100%', maxWidth: 560, paddingTop: 14 },
-  speechIn: { paddingHorizontal: 20, paddingTop: 17, paddingBottom: 8, gap: 3 },
+  speechBox: { width: '100%', maxWidth: 560, paddingTop: 22 },
+  speechIn: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8, gap: 3 },
   speechWho: { position: 'absolute', left: 18, top: 0 },
   speechText: { fontFamily: fonts.body, fontSize: 16, lineHeight: 21.5, color: paper.text },
   speechNote: { fontFamily: fonts.heavy, fontSize: 13.5, lineHeight: 18, color: paper.gold },

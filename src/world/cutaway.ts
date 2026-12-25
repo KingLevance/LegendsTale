@@ -722,6 +722,9 @@ export interface MoveKit extends CutKit {
   restore(share: number): void;
   /** You lose so much of your whole health (0..1), whatever guards you; but never the last of it. */
   smite(share: number): void;
+  /** Everyone of theirs still alive within `r` of a point, nearest first, on their feet and held there `sec` seconds (the
+   *  great, not so long), helpless; `live`: with lightning going through them, for all to see. */
+  jolt(x: number, z: number, r: number, sec: number, live: boolean): Unit[];
 }
 
 /** A move's cutaway: the script, how long it runs, how far off its foe may be, and how wide it catches others round
@@ -752,6 +755,7 @@ let C: Cut;
 let K: CutKit;
 let restoring: MoveKit['restore'] | null = null;
 let smiting: MoveKit['smite'] | null = null;
+let jolting: MoveKit['jolt'] | null = null;
 let A: ActKit;
 let Q: Cue[];
 let F: Feel;
@@ -778,6 +782,7 @@ export function emptyFeel(): Feel {
 export function runCut(sim: Sim, kit: MoveKit, cues: Cue[], feel: Feel, def: CutDef, real: number) {
   restoring = kit.restore;
   smiting = kit.smite;
+  jolting = kit.jolt;
   const c = sim.cut!;
   S = sim;
   C = c;
@@ -1050,6 +1055,8 @@ export const tiers = (x: number, z: number, r: number, deep: number, way: number
 export const mend = (share: number) => restoring?.(share);
 /** Its caster struck by it. (Only a great move's.) */
 export const smite = (share: number) => smiting?.(share);
+/** Whoever's still alive near a point, up and held there helpless; `live`: with lightning going through them (see shocked.ts). */
+export const stiffen = (x: number, z: number, r: number, sec: number, live: boolean): Unit[] => jolting?.(x, z, r, sec, live) ?? [];
 /** Something heard, from where it happens. */
 export function sound(id: string, x: number, z: number, reach = 60, vol = 1) {
   // (Each element goes off with a sound of its own.)
