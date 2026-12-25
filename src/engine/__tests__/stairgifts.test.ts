@@ -147,7 +147,9 @@ describe('what’s on the King’s Stair', () => {
     const all = won(start(), last, last).hero;
     for (const s of Object.values(STAFFS)) expect(powerOf(all, s.id)).toBeGreaterThan(s.power);
     // (Up with the best there is, and no further.)
-    for (const s of Object.values(STAFFS)) expect(forgedPower(s)).toBeLessThanOrEqual(50);
+    for (const s of Object.values(STAFFS)) expect(forgedPower(s, true)).toBeLessThanOrEqual(50);
+    // The King's Forge does something for the ones that were forged on the way up, too.
+    for (const [id, p] of Object.entries(FORGED)) expect(powerOf(all, id as keyof typeof STAFFS)).toBeGreaterThan(p!);
   });
 
   it('adds up to no more than it’s meant to, and less than would spoil everything else', () => {

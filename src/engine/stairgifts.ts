@@ -66,16 +66,21 @@ export const TITLES: Record<TitleId, { after: string; line: string }> = {
 /** A name, and what they go by. */
 export const titled = (hero: Pick<Hero, 'name' | 'appearance'>) => (hero.appearance?.title && TITLES[hero.appearance.title] ? `${hero.name} ${TITLES[hero.appearance.title].after}` : hero.name);
 
-/** How strong each weapon is once it's been kingforged, for the ones there's a step for. The quick ones aren't given as much:
+/** How strong each weapon is once it's been kingforged, for the ones there's a step for. The higher the step the more it's
+    worth, so the first of them don't make the Stair's own weapons (20 and 60) look poor. The quick ones aren't given as much:
     they've more blows to spend it on. */
 export const FORGED: Partial<Record<StaffId, number>> = {
+  dawnbow: 30, titanfists: 22, skypiercer: 34, twinfangs: 23, galefans: 32, reaper: 40, spiritchains: 36, aethercannon: 45, wardrum: 41, sealtags: 42, dawnmirror: 39, heartstrings: 39,
+};
+/** ...and once the King's Forge itself is won, and they're all as good as they get. */
+const FULL: Partial<Record<StaffId, number>> = {
   dawnbow: 44, titanfists: 34, skypiercer: 45, twinfangs: 33, galefans: 43, reaper: 48, spiritchains: 44, aethercannon: 50, wardrum: 45, sealtags: 44, dawnmirror: 43, heartstrings: 43,
 };
-/** ...and for any other, once they all are: as good as the best, or a tenth better than it was. */
-export const forgedPower = (s: StaffDef) => FORGED[s.id] ?? Math.max(44, Math.round(s.power * 1.1));
+/** (Any other's as good as the best, or a tenth better than it was.) */
+export const forgedPower = (s: StaffDef, all = false) => (all ? undefined : FORGED[s.id]) ?? FULL[s.id] ?? Math.max(44, Math.round(s.power * 1.1));
 export const isForged = (hero: Partial<Pick<Hero, 'forged'>>, id: StaffId) => !!hero.forged && (hero.forged.includes(id) || hero.forged.includes('all'));
 /** How strong it is in this mage's hands, before anything else is counted. */
-export const powerOf = (hero: Partial<Pick<Hero, 'forged'>>, id: StaffId) => (isForged(hero, id) ? forgedPower(STAFFS[id]) : STAFFS[id].power);
+export const powerOf = (hero: Partial<Pick<Hero, 'forged'>>, id: StaffId) => (isForged(hero, id) ? forgedPower(STAFFS[id], hero.forged!.includes('all')) : STAFFS[id].power);
 
 /** What's on a step. (A weapon or a scroll is the first on its list that you haven't got.) */
 export type GiftRow =
@@ -108,8 +113,7 @@ const LADDER_ROWS: GiftRow[] = [
   // 4
   gain('spring', 6), { scroll: ['eclipse', 'riftrend', 'dawnsentinel', 'stormwrath'] }, gain('might', 3), { title: 'headache' }, { forge: ['twinfangs'] },
   gain('guard', 2), { perk: 'life' }, gain('mana', 6), { trail: 'bubbles' },
-  // SWAP: stands in for the Stair's own spell.
-  { scroll: ['heavenbreak', 'gravemoon', 'scalesoftruth'] },
+  { scroll: ['longwaydown'] },
   // 5: half way
   gain('fury', 6), { purse: true }, gain('heart', 4), { perk: 'head' }, { forge: ['galefans'] },
   gain('ease', 2), { title: 'baddream' }, gain('might', 3), { scroll: ['tidewyrm', 'blackpyre', 'prismray', 'reaperstoll'] }, { form: 'oldking' },
@@ -264,7 +268,7 @@ export function giftWords(g: StairGift): { name: string; kind: string; line: str
   if (g.kind === 'scroll') return { name: SPELLS[g.id as SpellId].name, kind: 'Spell', line: firstOf(SPELLS[g.id as SpellId].description) };
   if (g.kind === 'forge') {
     const ids = forgedBy(g);
-    if (!ids.length) return { name: 'The King’s Forge', kind: 'Kingforged', line: 'Every other weapon you’ve got, or ever get, is made over in gold and as strong as the best.' };
+    if (!ids.length) return { name: 'The King’s Forge', kind: 'Kingforged', line: 'Every weapon you’ve got, or ever get, is made over in gold and as strong as it can be.' };
     const up = and(ids.map((id) => `${ids.length > 1 ? `${STAFFS[id].name} ` : ''}${STAFFS[id].power} to ${FORGED[id]}`));
     return { name: and(ids.map((id) => STAFFS[id].name)), kind: 'Kingforged', line: `Made over in gold, for good. Power ${up}.${g.fresh ? ` ${g.fresh.length < ids.length ? `You get the ${STAFFS[g.fresh[0]].name} too.` : `You haven’t got ${ids.length > 1 ? 'them, so they come' : 'one, so it comes'} with it.`}` : ''}` };
   }
