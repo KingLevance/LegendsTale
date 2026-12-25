@@ -176,8 +176,8 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   by `opts.staff`), they fight with their kind's blows, and what each does besides is in `stairblows.ts`. The glaive
   counts blows that land (`kit.landed`, called by `struck` and `quake`: a script that hurts any other way has to call it
   itself) on `player.steps`; the scythe starts a second Act, `shade.<blow>`, beside every blow. Their specials are
-  `longwaydown.ts` and `afraid.ts`. In each the timetable is a module of its own that draws nothing (`stairfall.ts`,
-  `shadeway.ts`), which the script puts people by and the props (`stairprops.ts`, `shadeprops.ts`) put stones and shadow by,
+  `mindthestep.ts` and `afraid.ts`. In each the timetable is a module of its own that draws nothing (`stairfall.ts`,
+  `shadeway.ts`), which the script puts people by and the props (`lightstair.ts`, `shadeprops.ts`) put light and shadow by,
   so a beat's moved in one place. The sim imports those two, so they mustn't import three. The `shade` is drawn as shapes
   in its shader (crisp at any size), on a sheet that follows the ground and hinges up off it.
   Their shots go through `shot` in `clearshot.ts`, which tries each from the other side and from higher up as well and keeps
@@ -221,6 +221,11 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   things are left alone; one blast digs at most 3.4 deep and the ground never goes more than 5.5 below where it
   began, nor under a pool's bed. Spell `radius` in `content.ts` is the size of everything a spell shows and hits:
   the rank 3 and 4 spells are meant to be enormous (16 to 22), so keep new great spells in that range.
+- Mind the Step lets the ground down in ten rings of steps instead: `tiers()` in `cutaway.ts`, over `tiersAt` in `arena.ts`,
+  which finds the grid corner nearest and how deep it'll go there. The grid's cells are 2 m and the rings are one, so what's
+  dug is a plain cone, and `stonerings.ts` lays the stone over it (one draw call each, at most four), with the ground's own
+  mesh drawn a little lower under it (`land.under` in `scene.ts`). Where the ground won't give, they're only drawn on it.
+  A later crater takes out the rings it reaches, and the yard's go as it mends.
 - Falling on a front costs your army `fallCost` reserves (`sim.ts`): a tenth of what it came with, plus a twentieth
   more for each earlier fall, so five falls lose the battle. Raids keep their three lives. A fall is also ten marks
   off the grade.

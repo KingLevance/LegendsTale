@@ -375,11 +375,17 @@ export type PropKind =
   | 'firewall'
   // (props16.ts.) A black star, `r` from its heart to its skin, lightning running under it; `k`: how big it's grown (0..1).
   | 'grudge'
-  // (stairprops.ts.) The tower of The Long Way Down, stood on (x,y,z), `h` seconds into the move (see stairfall.ts, which has
-  // where every stone of it is); it falls the way (nx,nz) lies. One stone more at (tx,ty,tz), rolled over by `m`, `k` big.
-  | 'stairtower'
-  // An echo of whoever holds the Tenth Step, its feet at (x,y,z), `r` tall, facing (tx,tz): `h` 0 drawn back .. 1 struck
-  // upward, 2 run through, 3 at rest with its glaive stood by it.
+  // (lightstair.ts.) Ten steps of light, going up from (x,y,z) the way (nx,nz) lies: `r` how far off what they go over is, the
+  // ground there at `ty`, bowed out to one side by `k`; `h` seconds into the move they're in (see stairfall.ts). What's left of
+  // one, once it's broken, goes to (tx,tz), at the height `m`.
+  | 'lightstair'
+  // The Tenth Step itself, out of anybody's hand: its grip at (x,y,z), its blade toward (tx,ty,tz), turned about its length by
+  // `h`; `k` of its steps lit.
+  | 'loosestep'
+  // Its blade in light: from its point at (x,y,z) up to (tx,ty,tz), `r` broad, `h` steps up the back of it; `k`: how bright.
+  | 'steplance'
+  // (stairprops.ts.) An echo of whoever holds the Tenth Step, its feet at (x,y,z), `r` tall, facing (tx,tz): `h` 0 drawn back .. 1 struck
+  // upward, 2 run through.
   | 'stairecho'
   // (shadeprops.ts.) Somebody's shadow, with a scythe: its feet at (x,y,z), its head the way (nx,nz) lies, `h` long and `r` broad
   // (for each of its own height); `k`: how far it's got up off the ground (radians), and `ny` how far its head lags behind that;
@@ -661,8 +667,9 @@ export interface CutKit {
   /** Throw someone: up at `vy` (hanging `hang` seconds at the top), along the ground at (kx, kz). */
   launch(u: Unit, vy: number, hang: number, kx: number, kz: number): void;
   ground(x: number, z: number): number;
-  /** Break the ground open in a crater `r` wide (nothing under that is wide enough). Says whether it gave. */
-  dig(x: number, z: number, r: number): boolean;
+  /** Break the ground open in a crater `r` wide (nothing under that is wide enough). Says whether it gave. `tiers`: let it down
+   *  in ten rings of steps instead, exactly `r` out and this deep (see `tiersAt` in arena.ts; 0: only draw them on it). */
+  dig(x: number, z: number, r: number, tiers?: number, way?: number): boolean;
   /** Whatever cover stands within `R` breaks. */
   crush(x: number, z: number, R: number): void;
 }
@@ -994,6 +1001,8 @@ export const crush = (x: number, z: number, R: number) => K.crush(x, z, R);
 export function crater(x: number, z: number, r: number) {
   K.dig(x, z, r);
 }
+/** The ground let down in ten rings of steps, one inside the other, `deep` at the middle. */
+export const tiers = (x: number, z: number, r: number, deep: number, way: number) => K.dig(x, z, r, deep, way);
 /** (A cutaway.) You and yours get back so much of your health (0..1). */
 export const mend = (share: number) => restoring?.(share);
 /** Its caster struck by it. (Only a great move's.) */

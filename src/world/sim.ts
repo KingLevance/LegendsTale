@@ -18,7 +18,7 @@ import { makeCause, stepCause, type Cause, type CauseKit } from './cause';
 import { floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
 import type { BattleReport, ContractDef, ContractResult, Element, HuntDef, Loadout, SpellDef, SpellId, StaffDef, UnitDef, UnitKind, WeaponKind } from '../engine/types';
-import { BED, Arena, crater, keepInHub, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
+import { BED, Arena, crater, keepInHub, keptGround, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
 import { GROW } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { command, Order, station } from './command';
@@ -42,7 +42,7 @@ import './moves12';
 import './moves13';
 import './moves14';
 import './afraid';
-import './longwaydown';
+import './mindthestep';
 import { climbed, climbOn, cooled, type Lit } from './stairblows';
 import { BLOOD_CUT } from './moves15';
 import './moves5';
@@ -2814,22 +2814,20 @@ const DIG_MIN = 3;
     pieces whatever it had left, and whoever and whatever lay there finds the new floor. Not in the camps, nor under
     what can't be broken. `cut`: a stretch of a cut along the ground, shallow (see `crater`). The scene is told through
     `arena.dug`. Says whether the ground gave. */
-export function dig(sim: Sim, x: number, z: number, r: number, cut?: { deep: number; cap: number }): boolean {
+export function dig(sim: Sim, x: number, z: number, r: number, cut?: { deep: number; cap: number; tiers?: boolean; way?: number }): boolean {
   const arena = sim.arena;
   if (!arena.grid || r < DIG_MIN) return false;
   if (arena.kind === 'hub') {
     // Magacia's own ground never gives, but for the training yard's: that does, and mends itself (see `mendYard`).
     const y = arena.yard;
     if (!y) return false;
-    r = Math.min(r, (y.r - Math.hypot(x - y.x, z - y.z)) / 1.2);
+    if (!cut?.tiers) r = Math.min(r, (y.r - Math.hypot(x - y.x, z - y.z)) / 1.2);
     if (r < DIG_MIN) return false;
     sim.mendAt = sim.time + YARD_REST;
   }
-  const keep = arena.spawns.map((q) => ({ x: q.x, z: q.z, r: 12 }));
-  for (const o of arena.obstacles) if (o.maxHp === undefined) keep.push({ x: o.x, z: o.z, r: o.r + 1.5 });
-  if (crater(arena, x, z, r, keep, cut) < (cut ? 0.05 : 0.2)) return false;
+  if (crater(arena, x, z, r, keptGround(arena), cut) < (cut ? 0.05 : 0.2)) return false;
   // (A cut along the ground leaves what it fells lying, instead of blowing it to pieces.)
-  if (!cut) for (const o of arena.obstacles) {
+  if (!cut || cut.tiers) for (const o of arena.obstacles) {
     if (o.maxHp === undefined || Math.hypot(o.x - x, o.z - z) > r * 0.95 + o.r * 0.5) continue;
     if (!o.broken) damageObstacle(sim, o, Infinity, x, z);
     o.blown = true;
@@ -2838,7 +2836,7 @@ export function dig(sim: Sim, x: number, z: number, r: number, cut?: { deep: num
   for (const u of sim.units) if (u.air === 0 && u.vy <= 0 && Math.hypot(u.x - x, u.z - z) < reach) u.y = arena.heightAt(u.x, u.z);
   for (const q of sim.pickups) if (Math.hypot(q.x - x, q.z - z) < reach) q.y = arena.heightAt(q.x, q.z);
   const dug = (arena.dug ??= []);
-  dug.push(cut ? { x, z, r, cut: true } : { x, z, r });
+  dug.push(cut?.tiers ? { x, z, r, tiers: true, way: cut.way } : cut ? { x, z, r, cut: true } : { x, z, r });
   if (dug.length > 24) dug.shift();
   return true;
 }
@@ -6347,13 +6345,15 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
     crush(x, z, R) {
       for (const o of sim.arena.obstacles) if (Math.hypot(o.x - x, o.z - z) < R + o.r * 0.5) damageObstacle(sim, o, Infinity, x, z);
     },
-    dig(x, z, r) {
+    dig(x, z, r, tiers, way) {
       // A special move's finishing blow goes half as wide again, and takes more than the ground: everyone near who
       // wasn't its mark is thrown clear of it and hurt, cover comes down, and the move and those it holds stand on the
       // new floor. (Where the ground won't break, in a camp or by a crag, the rest of it still happens.)
-      const wide = r * 1.5;
+      // (Ten rings of steps go exactly so far and so deep; where they can't, they're drawn on the ground.)
+      const wide = tiers === undefined ? r * 1.5 : r;
       if (!c.pit || r > c.pit.r) c.pit = { x, z, r };
-      const gave = dig(sim, x, z, wide);
+      const gave = tiers === undefined ? dig(sim, x, z, wide) : tiers > 0 && dig(sim, x, z, r, { deep: tiers, cap: 5.5, tiers: true, way });
+      if (tiers !== undefined && !gave) (sim.arena.dug ??= []).push({ x, z, r, tiers: true, flat: true, way });
       const held = new Set(c.victims.map((v) => v.u));
       const full = c.victims[0]?.full ?? stats.power * (c.spell ? (SPELLS[c.id as SpellId]?.potency ?? def.worth) : def.worth);
       for (const u of sim.units) {

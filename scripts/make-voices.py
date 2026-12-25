@@ -127,8 +127,9 @@ VOICES = {
                  lambda: mix((rec(BIG, 0.42), 1), (rec(ROCKS, 0.6, 1.8), 0.7, 0.05), (rec(CRACKS, 0.4), 0.8), (sub(3.2, 70, 23, 2.4), 1), (rec('slam_02', 0.35), 0.9), (choir(notes(-12, 0, 7, 12, 19), 4) * fall(4, 2.6), 0.4)), 3.4),
     'mountainfall': (0.95, lambda d: mix((up(wind(d, 3000, 180, 0.5), 1.4), 1), (up(chord(notes(-7, 0, 7), d, (200, 2500), up=-0.4)), 0.5)),
                      lambda: mix((rec(CRACKS, 0.45), 1), (rec(ROCKS, 0.75, 1.8), 0.8, 0.05), (rec(PLATE, 0.45), 0.7), (sub(2.3, 85, 26), 1), (rec(BANG, 0.5), 0.6)), 2.4),
-    'longwaydown': (2.2, lambda d: mix((up(lay(rec(ROCKS, 0.6), d), 1.4), 0.8), (up(rec(TIMBER, 0.45, 0, d)), 0.4), (up(wind(d, 250, 3800, 0.5)), 0.7), (up(chord(notes(0, 0, 7, 12), d, (200, 3200), up=-0.6)), 0.5)),
-                    lambda: mix((rec(PLATE, 0.4), 0.8), (rec(CRACKS, 0.42), 1), (rec(BIG, 0.5), 0.8), (sub(2.8, 80, 25, 2.6), 1), (rec(ROCKS, 0.7, 1.8), 0.8, 0.06), (rec(TOLL, 0.5), 0.35, 0.05)), 3.0),
+    # (Light, stacking up; and the ten thuds the ground goes down in.)
+    'mindthestep': (2.2, lambda d: mix((up(chord(notes(12, *MAJOR), d, (300, 7000), up=0.5)), 0.8), (up(wind(d, 400, 6500, 0.5), 1.8), 0.8), (glints(d, notes(43, 0, 4, 7, 9), 34, True), 0.5), (up(choir(notes(12, 0, 7, 12), d, 0.15)), 0.4)),
+                    lambda: mix((rec(PLATE, 0.45), 0.7), (rec(BIG, 0.55), 0.9), (beats('slam_02', [0.02 + 0.0906 * i for i in range(10)], 0.6, [0.9 - 0.05 * i for i in range(10)]), 0.9), (sub(2.6, 90, 27, 2.6), 1), (rec(ROCKS, 0.8, 1.8), 0.5, 0.1), (bell(hz(31), 3.2), 0.4), (glints(2.6, notes(43, 0, 4, 7), 26), 0.3)), 2.8),
     'earthdrum': (0.85, lambda d: mix((beats('bfh1_hit_02', run(10, d, 1.6), 0.8, [0.4 + 0.06 * i for i in range(10)]), 1), (up(chord(notes(0, 0, 7), d, (200, 1800))), 0.4)),
                   lambda: mix((rec('bfh1_hit_02', 0.4), 1), (sub(2.6, 75, 29, 2.8), 1), (rec('slam_02', 0.4), 0.8), (rec(ROCKS, 0.9, 1.8), 0.5, 0.08), (rec(GONG, 0.4), 0.45)), 2.4),
     'gravemoon': (3.0, lambda d: mix((up(chord(notes(-12, *DREAD), d, (90, 2600), up=0.4)), 0.8), (up(lay(rec(ROCKS, 0.7), d)), 0.5), (up(wind(d, 150, 1800, 0.5)), 0.5), (up(lay(rec(CHOIR, 0.7, 52), d)), 0.5)),

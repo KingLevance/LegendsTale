@@ -24,6 +24,7 @@ import { lookFor24 } from './props24';
 import { lookFor25 } from './props25';
 import { lookFor3 } from './props3';
 import { lookForShade } from './shadeprops';
+import { lookForLight } from './lightstair';
 import { lookForStair } from './stairprops';
 
 export interface Look {
@@ -97,7 +98,8 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'sea' || kind === 'nightsky' || kind === 'wyrm' || kind === 'surge' || kind === 'waterball' || kind === 'downpour') return lookFor23(kind);
   if (kind === 'snowkin' || kind === 'drift' || kind === 'snowball' || kind === 'snowstar' || kind === 'snowburst') return lookFor24(kind);
   if (kind === 'phoenix' || kind === 'firebird' || kind === 'emberdusk' || kind === 'cloudsea' || kind === 'quills' || kind === 'stoop' || kind === 'firewall') return lookFor25(kind);
-  if (kind === 'stairtower' || kind === 'stairecho') return lookForStair(kind);
+  if (kind === 'stairecho') return lookForStair(kind);
+  if (kind === 'lightstair' || kind === 'loosestep' || kind === 'steplance') return lookForLight(kind);
   if (kind === 'shade' || kind === 'lowsun') return lookForShade(kind);
   if (kind === 'judge') return judge();
   const wet = lookFor15(kind);
