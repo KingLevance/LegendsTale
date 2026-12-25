@@ -969,7 +969,7 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
         <Sheet style={{ flexShrink: 1, marginTop: 21 }} inner={styles.slipIn}>
           <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={styles.slipRoll} showsVerticalScrollIndicator={false}>
             <Text style={styles.contract}>{c?.name}</Text>
-            {payout.climb && <Text style={styles.payLine}>{payout.climb.topped ? `You beat yourself, at the top! +${num(TOP_GOLD)} gold for that. The stairs go on, if you do.` : payout.newBest ? 'That’s the furthest you’ve ever got!' : `The furthest you’ve got is step ${payout.climb.best}.`}</Text>}
+            {payout.climb && <Text style={styles.payLine}>{payout.climb.topped ? `You beat yourself! +${num(TOP_GOLD)} gold for that. That’s ten steps, and there are ${SUMMIT}.` : payout.newBest ? 'That’s the furthest you’ve ever got!' : `The furthest you’ve got is step ${payout.climb.best}.`}</Text>}
             <View style={beside ? styles.beside : { gap: 9 }}>
               <View style={{ flex: beside ? 1 : undefined, gap: 9 }}>
                 <ReportCard payout={payout} calm={calm} />

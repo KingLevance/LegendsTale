@@ -13,51 +13,53 @@ type Figure = Pick<HuntDef, 'name' | 'element' | 'model' | 'as' | 'scale'>;
 export interface StairStep extends HuntDef {
   you?: boolean;
   with?: Figure[];
+  /** Who the King said they were, once he'd told it a few times: nobody he was scared of was ever only a captain. */
+  grand: string;
   /** What they say when you meet them again, further up. */
   again: string[];
 }
 const on = (s: Omit<StairStep, 'at' | 'seek' | 'sign'>): StairStep => ({ ...s, at: [0, 0], seek: '', sign: '#ffffff' });
 
 export const STEPS: StairStep[] = [
-  on({ name: 'The Pit Champion', element: 'fire', model: 'orcBrute', as: 'champion', scale: 1.9, hp: 55, moves: ['ring', 'lines'],
+  on({ name: 'The Pit Champion', grand: 'The Champion of Every Pit', element: 'fire', model: 'orcBrute', as: 'champion', scale: 1.9, hp: 55, moves: ['ring', 'lines'],
     hello: ['The King came to watch me once. He left before the end.'], half: ['Now it’s a fight!'], end: ['Go on up, then. It gets worse.'],
     again: ['You came back! Nobody comes back!', 'I’ve been practicing.', 'Somebody’s feeding me better up here.'] }),
-  on({ name: 'The Captain of the Ridge', element: 'storm', model: 'blackKnight', as: 'warlord', scale: 1.8, hp: 62, moves: ['marks', 'ring', 'marks'],
+  on({ name: 'The Captain of the Ridge', grand: 'The General of the Ridge', element: 'storm', model: 'blackKnight', as: 'warlord', scale: 1.8, hp: 62, moves: ['marks', 'ring', 'marks'],
     hello: ['Halt! Nobody goes up without the King’s say.'], half: ['Hold the line!'], end: ['You may pass.'],
     again: ['Halt! Oh. It’s you.', 'I wrote a report about you. It was mostly swearing.', 'I have to say halt. You know how this goes.'] }),
-  on({ name: 'The Count', element: 'light', model: 'vampire', as: 'knight', scale: 1.5, hp: 66, moves: ['lines', 'grasp', 'marks'],
+  on({ name: 'The Count', grand: 'The Archduke', element: 'light', model: 'vampire', as: 'knight', scale: 1.5, hp: 66, moves: ['lines', 'grasp', 'marks'],
     hello: ['The King and I had dinner every winter for ninety years. He never once turned his back on me.'], half: ['That was my good coat.'], end: ['Tell him he still owes me a dinner.'],
     again: ['I had the coat mended. Please be careful.', 'You look tired. Have you been climbing long?', 'I’ve started looking forward to this.'] }),
-  on({ name: 'The Bramble', element: 'earth', model: 'plantWarrior', as: 'warlord', scale: 2.3, hp: 70, moves: ['marks', 'lines', 'grasp'],
+  on({ name: 'The Bramble', grand: 'The Whole Forest', element: 'earth', model: 'plantWarrior', as: 'warlord', scale: 2.3, hp: 70, moves: ['marks', 'lines', 'grasp'],
     hello: ['He burned my forest down. I grew back.'], half: ['I always grow back!'], end: ['I’ll be here again by spring.'],
     again: ['I said I’d grow back.', 'It’s spring again already.', 'Every time you cut me down, there’s more of me.'] }),
-  on({ name: 'The Cold Warden', element: 'frost', model: 'frostGolem', as: 'warlord', scale: 2.5, hp: 74, moves: ['ring', 'marks', 'grasp'],
+  on({ name: 'The Cold Warden', grand: 'The Warden of All Winter', element: 'frost', model: 'frostGolem', as: 'warlord', scale: 2.5, hp: 74, moves: ['ring', 'marks', 'grasp'],
     guards: { name: 'Frozen Guard', say: 'Get up, all of you.', tell: 'The Warden can’t be hurt while the guards are standing!' },
     hello: ['He couldn’t beat me, so he shut a door on me.'], half: ['You’re letting the warm in.'], end: ['You didn’t need a door.'],
     again: ['You again. Wipe your feet.', 'It’s colder up here. I like it better.', 'I’ve told the guards about you.'] }),
-  on({ name: 'The Bone Scholar', element: 'arcane', model: 'necromancer', as: 'boneMage', scale: 1.7, hp: 74, moves: ['marks', 'grasp', 'lines', 'marks'],
+  on({ name: 'The Bone Scholar', grand: 'The Bone Professor', element: 'arcane', model: 'necromancer', as: 'boneMage', scale: 1.7, hp: 74, moves: ['marks', 'grasp', 'lines', 'marks'],
     guards: { name: 'Footnote', say: 'See to this for me, please.', tell: 'Nothing gets through to the Scholar while the footnotes are up!' },
     hello: ['He asked me how to live forever. I told him I was busy reading.'], half: ['I’ll have to write this down.'], end: ['How interesting.'],
     again: ['Ah, chapter two.', 'I’ve read up on you. It didn’t take long.', 'You’ve got a whole shelf to yourself now.'] }),
-  on({ name: 'The King’s Keeper', element: 'light', model: 'blackKnight', as: 'knight', scale: 2.3, hp: 80, moves: ['ring', 'lines', 'marks'],
+  on({ name: 'The King’s Keeper', grand: 'The Keeper of Every Door', element: 'light', model: 'blackKnight', as: 'knight', scale: 2.3, hp: 80, moves: ['ring', 'lines', 'marks'],
     with: [{ name: 'The Captain of the Ridge', element: 'storm', model: 'blackKnight', as: 'warlord', scale: 1.6 }],
-    hello: ['He told me to stop anybody who got this far. He didn’t think anybody would.'], half: ['Captain! Stay with me!'], end: ['You’d better see what’s at the top.'],
+    hello: ['He told me to stop anybody who got this far. He didn’t think anybody would.'], half: ['Captain! Stay with me!'], end: ['I’m going to have to tell him about this.'],
     again: ['He asked me how you got past last time. I said stairs.', 'I had one job.', 'I’ve moved my chair up here. It saves time.'] }),
-  on({ name: 'What Ate Karrow', element: 'shadow', model: 'boneGolem', as: 'warlord', scale: 2.5, hp: 84, moves: ['marks', 'ring', 'grasp', 'lines'],
+  on({ name: 'What Ate Karrow', grand: 'What Ate Four Countries', element: 'shadow', model: 'boneGolem', as: 'warlord', scale: 2.5, hp: 84, moves: ['marks', 'ring', 'grasp', 'lines'],
     guards: { name: 'Sworn King', say: 'Come here, my kings. We’ve got company.', tell: 'It can’t be hurt while its kings are standing!' },
     hello: ['I ate the whole country he was born in. He still dreams about me.'], half: ['I can still taste it.'], end: ['Tell him I’m gone. He won’t believe you.'],
     again: ['I’m hungry again.', 'I kept a crown back for you.', 'You smell of all the others.'] }),
-  on({ name: 'The Two Champions', element: 'fire', model: 'orcBrute', as: 'champion', scale: 2.2, hp: 88, moves: ['lines', 'ring', 'marks'],
+  on({ name: 'The Two Champions', grand: 'The Two Grand Champions', element: 'fire', model: 'orcBrute', as: 'champion', scale: 2.2, hp: 88, moves: ['lines', 'ring', 'marks'],
     with: [{ name: 'The Bramble', element: 'earth', model: 'plantWarrior', as: 'warlord', scale: 2 }],
-    hello: ['There’s two of us this time. That seems fair.'], half: ['Together! Now!'], end: ['There’s only one step left. You won’t like it.'],
+    hello: ['There’s two of us this time. That seems fair.'], half: ['Together! Now!'], end: ['Wait till you see who’s next.'],
     again: ['We’ve been working on a move.', 'He says hello. He’s shy.', 'Two against one, again. We’re not proud of it.'] }),
-  on({ name: 'You', element: 'arcane', model: 'blackKnight', as: 'knight', scale: 1.35, hp: 92, you: true, moves: ['lines', 'marks', 'grasp', 'ring'],
-    hello: ['He was more scared of you than of anybody.', 'I know everything you’re about to do.'], half: ['I’d have done that too.'], end: ['Good. I’d have been embarrassed otherwise.'],
+  on({ name: 'You', grand: 'You, but Taller', element: 'arcane', model: 'blackKnight', as: 'knight', scale: 1.35, hp: 92, you: true, moves: ['lines', 'marks', 'grasp', 'ring'],
+    hello: ['He was more scared of you than of anybody.', 'I know everything you’re about to do.'], half: ['I’d have done that too.'], end: ['Good. Keep going. He dreamed up a lot more than ten of us.'],
     again: ['I hoped it’d be you.', 'You’ve got better. So have I.', 'I can do this all day. So can you, I suppose.'] }),
 ];
 
 /** Ten times round, and it isn't the same twice: each time it's how the King remembered them later, and he never told it
-    the same way or made anybody smaller. (`as`: what that does to whoever's name it is. `extra`: how many of the things
+    the same way or made anybody smaller. (`as`: what that does to whoever's name it is; the first time, it's their `grand` one. `extra`: how many of the things
     they don't usually do they've learned.) Past the tenth it goes on as the tenth. */
 export interface Round {
   name: string;
@@ -71,7 +73,7 @@ export interface Round {
 }
 export const ROUNDS: Round[] = [
   { name: 'As It Happened', as: '', size: 1, extra: 0, friends: 0 },
-  { name: 'As He Told It Later', as: 'Again', size: 1.12, extra: 1, friends: 0 },
+  { name: 'As He Told It Later', as: '', size: 1.12, extra: 1, friends: 0 },
   { name: 'And They Weren’t Alone', as: 'and a Friend', size: 1.1, extra: 0, friends: 1 },
   { name: 'And There Were Guards', as: 'and the Guards', size: 1.12, extra: 1, friends: 0, guards: true },
   { name: 'And It Was Dark', as: 'in the Dark', size: 1.15, extra: 2, friends: 0, dark: true },
@@ -105,7 +107,7 @@ export function stepAt(n: number): StairStep {
   const size = last ? 1.75 : Math.min(r.size, 3.5 / base.scale);
   const step: StairStep = {
     ...base,
-    name: `${base.name} ${r.as}`,
+    name: r.as ? `${base.name} ${r.as}` : base.grand,
     scale: Math.round(base.scale * size * 100) / 100,
     element: r.dark ? 'shadow' : base.element,
     moves: [...base.moves, ...MOVES.filter((m) => !base.moves.includes(m)), ...MOVES].slice(0, base.moves.length + r.extra),
@@ -176,5 +178,5 @@ export function payFor(from: number, to: number) {
   }
   return all;
 }
-/** The first time you ever stand at the top of the ten. */
+/** The first time you ever beat yourself, on the tenth (it isn't the last: see SUMMIT). */
 export const TOP_GOLD = 5000;

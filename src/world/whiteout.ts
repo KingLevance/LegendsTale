@@ -509,14 +509,20 @@ function snowwolf(h: Here, s: number) {
     const u = [r[2] - 1.6 * Math.sin(Math.PI * k * 0.8), lerp(r[3], SPRUNG[1], k)];
     [x, z] = [lerp(u[0], SPRUNG[0], k), u[1]];
     yaw = veer(to(r[2] - r[0], r[3] - r[1]), to(-SPRUNG[0], -SPRUNG[1]), seg(W.skid, W.crouch));
+  } else if (s > W.leap) {
+    // At whoever called it, and over their head.
+    const k = seg(W.leap, W.over);
+    [x, z] = [lerp(LANDED[0], 0.2, k), lerp(LANDED[1], -h.D - 1.5, k)];
+    y = 4 * 1.9 * k * (1 - k) + 2.6 * k;
+    yaw = caster;
   } else {
     const k = seg(W.spring, W.settle - 0.1);
     [x, z] = [lerp(SPRUNG[0], LANDED[0], k), lerp(SPRUNG[1], LANDED[1], k)];
     y = 4 * 3 * k * (1 - k);
     yaw = veer(to(-SPRUNG[0], -SPRUNG[1]), caster, seg(W.settle + 0.1, W.shake - 0.1));
   }
-  const melted = seg(W.gone, W.end - 0.15);
-  if (shown) {
+  const melted = seg(W.gone, W.over + 0.1);
+  if (shown && s < W.over + 0.12) {
     const [ax, az] = [Math.sin(yaw) * 1.4, Math.cos(yaw) * 1.4];
     h.kin(x, (G(x + ax, z + az) + G(x - ax, z - az)) / 2 + y - 0.05, z, yaw, s, gone, melted);
     // (Snow off its heels.)
@@ -553,7 +559,8 @@ function snowwolf(h: Here, s: number) {
   puff(7, W.skid, -8, 5.6, 4.5, 0.15, 0, -5, 3);
   puff(8, W.strike, 0, 0, 10, 0.12);
   puff(9, W.strike, 0, 0, 6, 0.9);
-  puff(10, W.gone + 0.3, LANDED[0], LANDED[1], 3.6, 0.35);
+  puff(10, W.leap, LANDED[0], LANDED[1], 3, 0.1);
+  puff(4, W.over - 0.06, 0.1, -h.D + 1.6, 3.2, 0.3, 1.2, 0, -7);
 
   // Them: back to back; bowled over; and all in a heap in the middle of the star.
   each((v, i) => {
@@ -621,11 +628,12 @@ function snowwolf(h: Here, s: number) {
     sound('cast_ice', fx, fz, 180, 1);
   }
   if (on(OP.stir + W.settle)) sound('slam', fx, fz, 140, 0.6);
-  if (s > W.shake && s < W.shake + 0.62 && dt > 0) burst(X(LANDED[0], LANDED[1]), g + 3, Z(LANDED[0], LANDED[1]), 9, 5, 0.22);
+  if (s > W.shake && s < W.shake + 0.8 && dt > 0) burst(X(LANDED[0], LANDED[1]), g + 3, Z(LANDED[0], LANDED[1]), 9, 5, 0.22);
   if (on(OP.stir + W.shake)) sound('poof', fx, fz, 140, 0.8);
-  if (on(OP.stir + W.gone + 0.2)) sound('cast_wind', fx, fz, 140, 0.8);
-  if (melted > 0 && melted < 1 && dt > 0) burst(X(x, z) + 2 * (rnd(Math.floor(s * 60), 2) - 0.5), G(x, z) + L * (0.8 - 0.7 * melted), Z(x, z), 7, 2.2, 0.24);
-  pose(flow(s, [[0, DOWN], [W.burst - 0.3, DOWN], [W.burst + 0.2, WIDE], [W.drop, REST], [W.run - 0.1, REST], [W.run + 0.12, BLOWN], [W.skid, BLOWN], [W.settle, REST], [W.look - 0.1, REST], [W.look + 0.25, WAVED], [W.gone + 0.2, WAVED], [W.end - 0.2, REST]]));
+  if (on(OP.stir + W.leap)) sound('dive', c.px, c.pz, 140, 0.7);
+  if (on(OP.stir + W.over - 0.1)) sound('cast_wind', c.px, c.pz, 140, 0.9);
+  if (melted > 0 && melted < 1 && dt > 0) burst(X(x, z) + 2.4 * (rnd(Math.floor(s * 60), 2) - 0.5), G(x, z) + y + L * 0.5, Z(x, z) + 2.4 * (rnd(Math.floor(s * 60), 5) - 0.5), 14, 3.4, 0.26);
+  pose(flow(s, [[0, DOWN], [W.burst - 0.3, DOWN], [W.burst + 0.2, WIDE], [W.drop, REST], [W.run - 0.1, REST], [W.run + 0.12, BLOWN], [W.skid, BLOWN], [W.settle, REST], [W.look - 0.1, REST], [W.look + 0.25, WAVED], [W.bow + 0.1, WAVED], [W.leap + 0.3, WIDE], [W.over + 0.2, BLOWN], [W.end - 0.15, REST]]));
 
   // The shots.
   showAll();
@@ -640,8 +648,8 @@ function snowwolf(h: Here, s: number) {
   } else if (s < W.howl - 0.1) {
     at(6.4, g + 1.6, -9.4, 0, g + 2.4, -4, 8);
   } else if (s < W.drop + 0.02) {
-    // Its whole throat to the sky. (And nobody so great in the way of it.)
-    if (c.victims.some((v) => v.big)) aside();
+    // Its whole throat to the sky. (And nobody in the way of it.)
+    aside();
     const k = seg(W.howl - 0.1, W.drop);
     at(4.7 - 0.5 * k, g + 0.95, 0.4 - 0.6 * k, 0.1, g + 3.6 + 0.3 * k, -5.4, 8, 0.05);
   } else if (s < W.pass[0]) {
@@ -657,7 +665,9 @@ function snowwolf(h: Here, s: number) {
     at(0.5, g + 21, -6, 0, g, 0.4, 6);
   } else if (s < W.spring) {
     const k = sm(seg(W.skid, W.spring));
-    at(-3.6 - 0.6 * k, g + 1.2, 2.6 + 0.8 * k, -7.6, g + lerp(2.4, 2, k), 7.2, 8, 0.03);
+    // (By the land it's on: it may have come round down a bank.)
+    const low = G(SPRUNG[0], SPRUNG[1]);
+    at(-3.6 - 0.6 * k, low + 1.2, 2.6 + 0.8 * k, -7.6, low + lerp(2.4, 2, k), 7.2, 8, 0.03);
   } else if (s < W.settle + 0.35) {
     const k = seg(W.spring, W.strike);
     const o = easeOut(seg(W.strike, W.settle + 0.35));
@@ -665,7 +675,9 @@ function snowwolf(h: Here, s: number) {
   } else {
     const k = sm(seg(W.settle + 0.35, W.look));
     const cg = st.p.y;
-    at(lerp(-2.4, -1.6, k), cg + 2.1, -h.D - lerp(4.4, 3.4, k), lerp(1.1, 1.3, k), cg + 2.1, LANDED[1], 0);
+    // (Low, to have the whole of it against the sky as it comes.)
+    const j = sm(seg(W.leap - 0.1, W.leap + 0.4)) * (1 - sm(seg(W.over, W.over + 0.35)));
+    at(lerp(-3.4, -3, k), cg + 1.7 - 0.5 * j, -h.D - lerp(4.4, 3.6, k) - 0.8 * j, lerp(1.1, 0.3, sm(seg(W.leap, W.over + 0.3))), cg + 2.1 + 1.9 * j, lerp(LANDED[1], -h.D + 1, sm(seg(W.leap, W.over + 0.3))), 14 * j);
     key(3, '#ffffff', 14);
   }
 }

@@ -41,6 +41,8 @@ export interface Pose {
   /** A tail, or a trunk, curled: at its root, along it; and swung to its left. */
   tail?: Turn;
   curl?: number;
+  /** Its hackles up (0..1). */
+  hackle?: number;
   /** How much of a walk or a run there is in it. */
   run?: number;
   /** (The snowman.) Its head off its neck. */
@@ -84,10 +86,13 @@ class Way {
 /** How far behind the rest these run (seconds): a head after its shoulders, a tail after that. */
 const LATE: Partial<Record<keyof Pose, number>> = { head: 0.05, tail: 0.1, curl: 0.12, hl: 0.06, hr: 0.06, jaw: 0.02 };
 
+/** (The wolf's all follow-through: each part of its back a little after the one behind it, and its tail well after.) */
+export const LOOSE: typeof LATE = { spine: 0.02, chest: 0.04, neck: 0.07, head: 0.11, jaw: 0.08, tail: 0.1, curl: 0.18 };
+
 /** A line of poses, to be asked for any one number of them at any time. */
 export class Score {
   private ways = new Map<string, Way>();
-  constructor(line: Line) {
+  constructor(line: Line, private late = LATE) {
     for (const [t, pose] of line)
       for (const [name, v] of Object.entries(pose) as [string, number | number[]][])
         (Array.isArray(v) ? v : [v]).forEach((x, i) => {
@@ -99,11 +104,11 @@ export class Score {
     for (const w of this.ways.values()) w.settle();
   }
   get(name: keyof Pose, t: number): number {
-    return this.ways.get(name)?.at(t - (LATE[name] ?? 0)) ?? 0;
+    return this.ways.get(name)?.at(t - (this.late[name] ?? 0)) ?? 0;
   }
   /** One of the three of a turn, a reach or a step. */
   of(name: keyof Pose, i: number, t: number): number {
-    return this.ways.get(name + i)?.at(t - (LATE[name] ?? 0)) ?? 0;
+    return this.ways.get(name + i)?.at(t - (this.late[name] ?? 0)) ?? 0;
   }
 }
 
@@ -213,46 +218,66 @@ export const WOLF = {
   spring: 6.98,
   strike: 7.42, // where the three lines cross
   settle: 7.8,
-  shake: 8.35, // the snow off its back
-  look: 9.05,
-  gone: 9.55,
-  end: 10.4,
+  shake: 8.2, // the snow off its back
+  look: 9.1, // at you, its head on one side
+  bow: 9.62,
+  leap: 9.9, // at you, and it's snow before it gets there
+  gone: 10.1,
+  over: 10.62,
+  end: 11.35,
 };
 const W = WOLF;
 export const WOLF_LINE: Line = [
-  [0, { y: 0, tip: [0, 0, 0], tall: 0, run: 0, hips: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], jaw: 0, tail: [0, 0, 0], curl: 0, fl: [0, 0, 0], fr: [0, 0, 0], bl: [0, 0, 0], br: [0, 0, 0] }],
-  // Out of the snow: forefeet reaching, hind legs driven back, and folded under it for the ground.
-  [W.burst, { tip: [-0.75, 0, 0], spine: [-0.16, 0, 0], neck: [-0.05, 0, 0], head: [0.35, 0, 0], jaw: 0.1, fl: [0, 0.18, 0.02], fr: [0, 0.12, 0.08], bl: [0, 0.02, -0.16], br: [0, 0, -0.2], tail: [-0.5, 0, 0], curl: -0.2 }],
-  [W.burst + 0.2, { tip: [-0.42, 0, 0], fl: [0, 0.3, 0.28], fr: [0, 0.26, 0.34], bl: [0, 0.06, -0.3], br: [0, 0.03, -0.36], jaw: 0.28 }],
-  [W.burst + 0.42, { tip: [0.12, 0, 0], spine: [0.12, 0, 0], neck: [0.12, 0, 0], head: [-0.1, 0, 0], fl: [0, 0.12, 0.3], fr: [0, 0.1, 0.34], bl: [0, 0.26, -0.05], br: [0, 0.22, -0.1], tail: [-0.9, 0, 0], curl: -0.35 }],
-  [W.land - 0.05, { tip: [0.34, 0, 0], fl: [0, 0.02, 0.2], fr: [0, 0, 0.26], bl: [0, 0.34, 0.14], br: [0, 0.3, 0.06] }],
-  [W.land + 0.1, { y: -0.16, tip: [0.16, 0, 0], spine: [0.22, 0, 0], fl: [0, 0, 0.1], fr: [0, 0, 0.14], bl: [0, 0.06, 0.2], br: [0, 0.02, 0.14], neck: [-0.2, 0, 0], jaw: 0.05 }],
-  // Round on its forefeet, its quarters swung out behind it.
-  [W.turn - 0.18, { y: -0.13, tip: [0, 0, -0.16], chest: [0.05, 0.3, 0], neck: [0, 0.35, 0], hips: [0.12, -0.25, 0], fl: [0.08, 0, 0.12], fr: [0.05, 0, 0.1], bl: [0.05, 0, 0.12], br: [0.1, 0, 0.1], tail: [-0.5, -0.6, 0] }],
-  [W.turn + 0.08, { y: -0.03, tip: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0.05, 0, 0], hips: [0, 0, 0], fl: [0, 0, 0], fr: [0, 0, 0.03], bl: [0, 0, 0], br: [0, 0, -0.05], tail: [0, 0.3, 0], curl: 0 }],
-  // A breath, down first; then its whole throat to the sky.
-  [W.howl - 0.16, { y: -0.05, chest: [0.1, 0, 0], neck: [0.22, 0, 0], head: [0.2, 0, 0], jaw: 0 }],
-  [W.howl + 0.24, { y: 0.015, chest: [-0.16, 0, 0], neck: [-0.42, 0, 0], head: [-0.55, 0, 0], jaw: 0.24, tail: [0.12, 0, 0] }],
-  [W.howl + 0.6, { chest: [-0.2, 0, 0.02], neck: [-0.5, 0.05, 0], head: [-0.6, 0.04, 0], jaw: 0.3 }],
-  [W.drop - 0.15, { chest: [-0.18, 0, 0], neck: [-0.46, -0.04, 0], head: [-0.52, 0, 0], jaw: 0.2, y: 0.01 }],
-  [W.drop + 0.12, { y: -0.09, chest: [0.12, 0, 0], neck: [0.34, 0, 0], head: [0.02, 0, 0], jaw: 0.1, run: 0 }],
-  [W.run - 0.06, { y: -0.16, spine: [0.1, 0, 0], tip: [0.03, 0, 0], neck: [0.3, 0, 0], head: [-0.1, 0, 0], jaw: 0.16, bl: [0, 0, 0.08], br: [0, 0, 0.12], tail: [-0.3, 0, 0], run: 0 }],
-  [W.run + 0.12, { y: -0.06, spine: [0, 0, 0], tip: [0, 0, 0], neck: [0.28, 0, 0], head: [-0.16, 0, 0], jaw: 0.22, run: 1, bl: [0, 0, 0], br: [0, 0, 0], fr: [0, 0, 0], tail: [-0.85, 0, 0], curl: -0.2 }],
-  [W.skid - 0.04, { run: 1, y: -0.06, tip: [0, 0, 0], hips: [0, 0, 0] }],
-  // Sliding, quarters down, forefeet dug in.
-  [W.skid + 0.14, { run: 0, y: -0.15, tip: [-0.13, 0, 0.12], hips: [0.2, 0.3, 0], fl: [0.03, 0, 0.2], fr: [0.03, 0, 0.24], bl: [0, 0, 0.16], br: [0.05, 0, 0.2], neck: [0.1, -0.3, 0], tail: [-0.2, 0.7, 0] }],
-  [W.crouch, { y: -0.14, tip: [0.05, 0, 0], hips: [0, 0, 0], fl: [0, 0, 0.05], fr: [0, 0, 0.1], bl: [0, 0, 0.02], br: [0, 0, 0.06], neck: [0.34, 0, 0], head: [-0.16, 0, 0], jaw: 0.08, tail: [-0.1, 0, 0], curl: 0 }],
-  [W.spring - 0.1, { y: -0.22, tip: [0.02, 0, 0], spine: [0.18, 0, 0], jaw: 0.2, bl: [0, 0, 0.16], br: [0, 0, 0.2] }],
-  [W.spring + 0.06, { y: -0.02, tip: [-0.42, 0, 0], spine: [-0.18, 0, 0], neck: [0.06, 0, 0], head: [0.12, 0, 0], fl: [0, 0.22, 0.14], fr: [0, 0.18, 0.2], bl: [0, 0.02, -0.26], br: [0, 0, -0.3], tail: [-0.7, 0, 0] }],
+  [0, { y: 0, tip: [0, 0, 0], tall: 0, run: 0, hips: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], jaw: 0, tail: [0, 0, 0], curl: 0, hackle: 0.3, fl: [0, 0, 0], fr: [0, 0, 0], bl: [0, 0, 0], br: [0, 0, 0] }],
+  // Out of the snow at full stretch; folded in the air, its back up; and forefeet first to the ground.
+  [W.burst, { tip: [-0.75, 0, 0], hips: [0.1, 0, 0], spine: [-0.2, 0, 0], chest: [-0.1, 0, 0], neck: [0.1, 0, 0], head: [0.25, 0, 0], jaw: 0.1, fl: [0, 0.16, -0.06], fr: [0, 0.1, 0], bl: [0, 0.02, -0.16], br: [0, 0, -0.2], tail: [-0.2, 0, 0], curl: -0.1 }],
+  [W.burst + 0.2, { tip: [-0.4, 0, 0], hips: [-0.12, 0, 0], spine: [-0.32, 0, 0], chest: [-0.16, 0, 0], neck: [0.2, 0, 0], head: [0.1, 0, 0], fl: [0, 0.3, 0.3], fr: [0, 0.24, 0.38], bl: [0, 0.05, -0.32], br: [0, 0.02, -0.38], jaw: 0.3 }],
+  [W.burst + 0.42, { tip: [-0.06, 0, 0], hips: [0.12, 0, 0], spine: [0.3, 0, 0], chest: [-0.08, 0, 0], neck: [-0.05, 0, 0], head: [-0.1, 0, 0], fl: [0, 0.06, 0.18], fr: [0, 0.03, 0.28], bl: [0, 0.16, -0.08], br: [0, 0.12, -0.16], tail: [0.35, 0, 0], curl: 0.15 }],
+  [W.land - 0.05, { tip: [0.26, 0, 0], hips: [0.1, 0, 0], spine: [0.12, 0, 0], chest: [-0.05, 0, 0], neck: [-0.2, 0, 0], fl: [0, 0.01, 0.2], fr: [0, 0, 0.27], bl: [0, 0.18, 0.02], br: [0, 0.14, -0.08] }],
+  [W.land + 0.12, { y: -0.13, tip: [0.05, 0, 0], hips: [0.12, 0, 0], spine: [0.3, 0, 0], chest: [-0.06, 0, 0], neck: [-0.1, 0, 0], head: [-0.15, 0, 0], fl: [0, 0, 0.08], fr: [0, 0, 0.15], bl: [0, 0.06, 0.24], br: [0, 0.02, 0.17], jaw: 0.08, tail: [0.5, 0, 0], curl: 0.2 }],
+  // Round on its forefeet, its quarters swung out behind it and its back bent like a bow.
+  [W.turn - 0.18, { y: -0.14, tip: [0, 0, -0.16], hips: [0.16, -0.34, 0], spine: [0.1, 0.26, 0], chest: [0.05, 0.26, 0], neck: [0, 0.3, 0], head: [-0.05, 0.2, 0], fl: [0.08, 0, 0.12], fr: [0.05, 0, 0.1], bl: [0.05, 0, 0.12], br: [0.1, 0, 0.1], tail: [0.2, -0.6, 0], curl: 0 }],
+  [W.turn + 0.08, { y: -0.03, tip: [0, 0, 0.03], hips: [0, 0.06, 0], spine: [0, -0.04, 0], chest: [0, 0, 0], neck: [0.12, -0.06, 0], head: [0, 0, 0], fl: [0, 0, 0], fr: [0, 0.07, 0.05], bl: [0, 0, 0], br: [0, 0, -0.05], tail: [0.1, 0.5, 0] }],
+  // A breath: down and back over its haunches, its nose to its chest. Then up it goes, from its hips to its nose.
+  [W.howl - 0.18, { y: -0.1, tip: [0, 0, 0], hips: [0.04, 0, 0.03], spine: [0.16, 0.04, 0], chest: [0.06, 0, 0], neck: [0.42, 0.08, 0], head: [0.4, 0, 0], jaw: 0.02, fr: [0, 0, 0.12], fl: [0, 0, 0.02], br: [0, 0, -0.02], tail: [-0.3, -0.2, 0], curl: -0.15, hackle: 0.2 }],
+  [W.howl + 0.06, { y: -0.02, hips: [-0.05, 0, 0], spine: [-0.04, 0, 0], chest: [-0.02, 0, 0], neck: [0.05, 0, 0], head: [0, 0, 0], jaw: 0.08 }],
+  [W.howl + 0.32, { y: -0.03, tip: [-0.02, 0, 0], hips: [-0.05, 0, 0], spine: [-0.12, 0, 0], chest: [-0.24, 0, 0], neck: [-0.62, 0.04, 0.04], head: [-0.62, 0, 0.05], jaw: 0.28, tail: [0.42, 0.1, 0], curl: 0.2, hackle: 1 }],
+  [W.howl + 0.56, { y: -0.045, hips: [-0.03, 0, 0.02], spine: [-0.1, 0.03, 0.02], chest: [-0.2, 0.06, 0.04], neck: [-0.5, 0.16, 0.1], head: [-0.54, 0.1, 0.12], jaw: 0.33, tail: [0.3, -0.2, 0] }],
+  [W.howl + 0.82, { y: -0.03, hips: [-0.05, 0, -0.02], spine: [-0.12, -0.03, -0.02], chest: [-0.26, -0.06, -0.04], neck: [-0.62, -0.14, -0.1], head: [-0.62, -0.08, -0.12], jaw: 0.3, tail: [0.4, 0.15, 0] }],
+  [W.drop - 0.08, { y: 0, tip: [0, 0, 0], hips: [-0.03, 0, 0], spine: [-0.1, 0, 0], chest: [-0.16, 0, 0], neck: [-0.44, -0.02, 0], head: [-0.4, 0, 0], jaw: 0.16, fl: [0, 0, 0.02], fr: [0, 0, 0.12], bl: [0, 0, 0], br: [0, 0, 0] }],
+  // Its head comes down, and one paw rakes back the snow; and the other.
+  [W.drop + 0.1, { y: -0.09, tip: [0.02, 0, 0], hips: [0.02, 0.05, 0], spine: [0.06, -0.05, 0], chest: [0.06, 0, 0.05], neck: [0.36, 0, 0], head: [0, 0, 0], jaw: 0.1, fr: [0, 0.12, 0.18], tail: [0.25, -0.3, 0], curl: 0.1, run: 0 }],
+  [W.drop + 0.2, { fr: [0, 0, 0.02], fl: [0, 0, 0.04], hips: [0.02, -0.1, 0], spine: [0.08, 0.08, 0], chest: [0.06, 0, -0.05], tail: [0.2, 0.35, 0] }],
+  [W.drop + 0.27, { fr: [0, 0, -0.08], fl: [0, 0.11, 0.18] }],
+  [W.run - 0.04, { y: -0.14, tip: [-0.03, 0, 0], hips: [0.06, 0.06, 0], spine: [0.24, -0.04, 0], chest: [-0.06, 0, 0], neck: [0.22, 0, 0], head: [-0.24, 0, 0], jaw: 0.16, fl: [0, 0, 0.1], bl: [0, 0, 0.12], br: [0, 0, 0.18], tail: [0.05, -0.1, 0], run: 0 }],
+  [W.run + 0.12, { y: -0.07, tip: [0, 0, 0], hips: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0.26, 0, 0], head: [-0.2, 0, 0], jaw: 0.24, run: 1, fl: [0, 0, 0], bl: [0, 0, 0], br: [0, 0, 0], fr: [0, 0, 0], tail: [0.62, 0, 0], curl: 0.12, hackle: 0.6 }],
+  [W.skid - 0.04, { run: 1, y: -0.07, tip: [0, 0, 0], hips: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0] }],
+  // Sliding, quarters down and round, forefeet dug in.
+  [W.skid + 0.14, { run: 0, y: -0.13, tip: [-0.12, 0, 0.14], hips: [0.12, 0.3, 0], spine: [0.2, -0.2, 0], chest: [-0.1, -0.2, 0], fl: [0.03, 0, 0.2], fr: [0.03, 0, 0.26], bl: [0, 0, 0.2], br: [0.05, 0, 0.25], neck: [0.02, -0.3, 0], tail: [0.4, 0.8, 0], curl: 0.2 }],
+  // Down on its belly; and its haunches go from side to side, for the spring.
+  [W.crouch, { y: -0.17, tip: [0.03, 0, 0], hips: [0.0, 0.12, 0], spine: [0.08, -0.08, 0], chest: [0.0, 0, 0], fl: [0, 0, 0.08], fr: [0, 0, 0.14], bl: [0, 0, 0.02], br: [0, 0, 0.07], neck: [0.22, 0, 0], head: [-0.24, 0, 0], jaw: 0.08, tail: [0.1, -0.5, 0], curl: 0, hackle: 1 }],
+  [W.crouch + 0.13, { hips: [0.0, -0.15, 0], spine: [0.1, 0.1, 0], tail: [0.1, 0.5, 0], bl: [0, 0.03, 0.06], br: [0, 0, 0.07] }],
+  [W.crouch + 0.24, { hips: [0.02, 0.1, 0], spine: [0.14, -0.08, 0], tail: [0.15, -0.3, 0], bl: [0, 0, 0.12], br: [0, 0.03, 0.12] }],
+  [W.spring - 0.06, { y: -0.17, tip: [-0.02, 0, 0], hips: [0.08, 0, 0], spine: [0.26, 0, 0], chest: [-0.04, 0, 0], neck: [0.1, 0, 0], jaw: 0.2, bl: [0, 0, 0.18], br: [0, 0, 0.22], fl: [0, 0, 0.08], fr: [0, 0, 0.12], tail: [0.1, 0, 0] }],
+  [W.spring + 0.07, { y: -0.02, tip: [-0.42, 0, 0], hips: [-0.1, 0, 0], spine: [-0.32, 0, 0], chest: [-0.16, 0, 0], neck: [0.12, 0, 0], head: [0.1, 0, 0], fl: [0, 0.22, 0.14], fr: [0, 0.18, 0.22], bl: [0, 0.02, -0.28], br: [0, 0, -0.34], tail: [-0.1, 0, 0] }],
   // Forepaws up, and raked down through them as it goes over.
-  [W.strike - 0.12, { tip: [-0.1, 0, 0], fl: [0.02, 0.46, 0.36], fr: [0.02, 0.4, 0.4], jaw: 0.3, bl: [0, 0.1, -0.24], br: [0, 0.08, -0.28], neck: [0.1, 0, 0] }],
-  [W.strike + 0.05, { tip: [0.32, 0, 0], spine: [0.2, 0, 0], fl: [0, 0.02, 0.18], fr: [0, 0, 0.12], neck: [0.3, 0, 0], head: [0.1, 0, 0], jaw: 0.04, bl: [0, 0.26, 0], br: [0, 0.24, -0.04] }],
-  [W.settle - 0.12, { y: -0.17, tip: [0.1, 0, 0], fl: [0, 0, 0.14], fr: [0, 0, 0.1], bl: [0, 0, 0.12], br: [0, 0, 0.08], neck: [0.05, 0, 0] }],
-  [W.settle + 0.3, { y: 0, tip: [0, 0, 0], spine: [0, 0, 0], neck: [-0.08, 0, 0], head: [0, 0, 0], fl: [0, 0, 0], fr: [0, 0, 0.04], bl: [0, 0, 0], br: [0, 0, -0.03], jaw: 0.06, tail: [0, 0, 0], curl: 0 }],
-  [W.shake - 0.06, { y: -0.03, neck: [0.24, 0, 0], head: [0.05, 0, 0] }],
-  [W.shake + 0.5, { neck: [0.1, 0, 0] }],
-  [W.look, { y: 0, neck: [-0.14, 0.55, 0], head: [0, 0.35, 0], jaw: 0, chest: [0, 0.12, 0], tail: [-0.15, 0.25, 0] }],
-  [W.end, { neck: [-0.2, 0.55, 0], head: [-0.12, 0.35, 0] }],
+  [W.strike - 0.12, { tip: [-0.12, 0, 0], hips: [-0.05, 0, 0], spine: [-0.26, 0, 0], chest: [-0.2, 0, 0], fl: [0.02, 0.42, 0.36], fr: [0.02, 0.36, 0.42], jaw: 0.34, bl: [0, 0.08, -0.24], br: [0, 0.05, -0.3], neck: [0.05, 0, 0], head: [-0.05, 0, 0] }],
+  [W.strike + 0.05, { tip: [0.16, 0, 0], hips: [0.12, 0, 0], spine: [0.32, 0, 0], chest: [0.04, 0, 0], fl: [0, 0.02, 0.14], fr: [0, 0, 0.1], neck: [0.2, 0, 0], head: [0.05, 0, 0], jaw: 0.06, bl: [0, 0.16, -0.06], br: [0, 0.12, -0.14], tail: [0.3, 0, 0], curl: 0.2 }],
+  [W.settle - 0.1, { y: -0.14, tip: [0.03, 0, 0], hips: [0.1, 0.08, 0], spine: [0.24, -0.05, 0], chest: [-0.04, 0, 0], fl: [0, 0, 0.12], fr: [0, 0, 0.06], bl: [0, 0, 0.18], br: [0, 0.03, 0.1], neck: [-0.08, 0, 0], head: [-0.1, 0, 0], tail: [0.5, 0.2, 0] }],
+  [W.settle + 0.14, { y: -0.03, tip: [0, 0, 0], hips: [0, 0.1, 0], spine: [0, -0.05, 0], neck: [0.02, 0, 0], fl: [0, 0.08, 0.06], fr: [0, 0, 0], bl: [0, 0, 0.04], br: [0, 0, 0], tail: [0.1, -0.3, 0], curl: 0, hackle: 0.5 }],
+  // Braced, its head down; and shaken from its nose to the end of its tail.
+  [W.shake - 0.02, { y: -0.09, hips: [0.03, 0, 0], spine: [0.06, 0, 0], chest: [0.08, 0, 0], neck: [0.34, 0, 0], head: [0.1, 0, 0], jaw: 0.05, fl: [0.03, 0, 0.05], fr: [0.03, 0, 0.02], bl: [0.03, 0, 0], br: [0.03, 0, -0.04], tail: [0, 0, 0], hackle: 1 }],
+  [W.shake + 0.62, { y: -0.07, neck: [0.22, 0, 0], head: [0.05, 0, 0], chest: [0.05, 0, 0] }],
+  // It looks at whoever called it, its head on one side, and its tail going.
+  [W.look, { y: -0.01, hips: [0.02, 0.05, 0], spine: [0, 0, 0], chest: [-0.08, 0, 0], neck: [-0.24, 0, 0.08], head: [0.02, 0, 0.16], jaw: 0.02, fl: [0, 0.06, 0.05], fr: [0, 0, 0], bl: [0, 0, 0], br: [0, 0, -0.03], tail: [0.4, 0.45, 0], curl: 0.15, hackle: 0.1 }],
+  [W.look + 0.18, { hips: [0.02, -0.05, 0], fl: [0, 0, 0.09], neck: [-0.2, 0, 0.14], head: [0.04, 0, 0.3], tail: [0.4, -0.5, 0] }],
+  [W.look + 0.36, { hips: [0, 0.05, 0], tail: [0.45, 0.5, 0], neck: [-0.2, 0, 0.1], head: [0.02, 0, 0.24] }],
+  // Down on its elbows to play.
+  [W.bow + 0.06, { y: -0.1, tip: [0.17, 0, 0], hips: [0, -0.08, 0], spine: [0.02, 0, 0], chest: [0, 0, 0], neck: [-0.14, 0, 0], head: [-0.2, 0, 0], jaw: 0.14, fl: [0.02, 0, 0.24], fr: [0.02, 0, 0.2], bl: [0, 0, 0], br: [0, 0, 0.02], tail: [0.7, -0.5, 0], curl: 0.2 }],
+  [W.leap - 0.05, { chest: [-0.04, 0, 0], y: -0.16, tip: [-0.03, 0, 0], hips: [0.08, 0, 0], spine: [0.26, 0, 0], neck: [0.05, 0, 0], head: [-0.15, 0, 0], fl: [0, 0, 0.1], fr: [0, 0, 0.06], bl: [0, 0, 0.16], br: [0, 0, 0.2], tail: [0.3, 0.2, 0] }],
+  [W.leap + 0.1, { y: 0, tip: [-0.5, 0, 0], hips: [-0.1, 0, 0], spine: [-0.3, 0, 0], chest: [-0.16, 0, 0], neck: [0.16, 0, 0], head: [0.08, 0, 0], jaw: 0.24, fl: [0, 0.24, 0.24], fr: [0, 0.2, 0.32], bl: [0, 0.02, -0.28], br: [0, 0, -0.34], tail: [0, 0, 0] }],
+  [W.leap + 0.42, { tip: [0.05, 0, 0], hips: [0.1, 0, 0], spine: [0.1, 0, 0], neck: [0, 0, 0], fl: [0, 0.2, 0.3], fr: [0, 0.16, 0.36], bl: [0, 0.12, -0.2], br: [0, 0.08, -0.26], tail: [0.4, 0, 0] }],
+  [W.over, { tip: [0.24, 0, 0] }],
 ];
 
 // ---------------------------------------------------------------------------------------------------- six to nine: the yeti

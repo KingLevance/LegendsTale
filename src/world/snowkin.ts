@@ -6,7 +6,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { modelNow, type ModelName } from './models';
 import { NOISE } from './noise';
 import type { SnowKind } from './snowfield';
-import { DOWN, LINES, MAN, type Pose, Score, STRIDE, WOLF } from './snowway';
+import { DOWN, LINES, LOOSE, MAN, type Pose, Score, STRIDE, WOLF } from './snowway';
 
 const MODEL: Record<SnowKind, ModelName> = { snowman: 'mSnowman', snowwolf: 'mSnowwolf', yeti: 'mYeti', mammoth: 'mMammoth' };
 /** About what each tips over (its height 1). */
@@ -31,6 +31,9 @@ interface Limb {
   c: Joint;
   la: number;
   lb: number;
+  /** Where its first bone hangs, at rest, in what it hangs on; and how big that's measured. */
+  hung: THREE.Vector3;
+  unit: number;
   /** Which way it bends at rest, and each half's lie as a turn (of its own length, and of the plane it bends in). */
   pole: THREE.Vector3;
   ra: THREE.Quaternion;
@@ -75,11 +78,14 @@ export class Kin {
   /** Its feet at 0, facing +z, one unit tall. */
   readonly obj = new THREE.Group();
   readonly mat: THREE.MeshLambertMaterial;
-  readonly own = { uT: { value: 0 }, uGone: { value: 0 }, uFloor: { value: -1e4 }, uFlash: { value: 0 }, uLit: { value: 0.3 } };
+  readonly own = { uT: { value: 0 }, uGone: { value: 0 }, uFloor: { value: -1e4 }, uFlash: { value: 0 }, uLit: { value: 0.3 }, uFur: { value: 0 }, uFlow: { value: 0 }, uBreath: { value: 0 }, uHackle: { value: 0 } };
   private tip = new THREE.Group();
   private joints: Record<string, Joint> = {};
   private limbs: Record<string, Limb> = {};
   private score: Score;
+  /** What it does of itself (the wolf): bent the way it's turning, and its weight left behind when it's thrown up or drops.
+      Worked out from where it's been: see `carry`. */
+  private was = { at: -1, x: 0, y: 0, z: 0, yaw: 0, bend: 0, bendV: 0, sink: 0, sinkV: 0 };
   /** Where its snout, or the top of its head, is now (its own measure): for its breath. */
   readonly face = new THREE.Vector3();
 
@@ -89,7 +95,7 @@ export class Kin {
   }
 
   private constructor(readonly kind: SnowKind, scene: THREE.Object3D) {
-    this.score = new Score(LINES[kind]);
+    this.score = kind === 'snowwolf' ? new Score(LINES[kind], LOOSE) : new Score(LINES[kind]);
     const model = cloneSkinned(scene);
     let map: THREE.Texture | null = null;
     model.traverse((o) => {
@@ -100,7 +106,20 @@ export class Kin {
     this.mat = new THREE.MeshLambertMaterial({ map, emissiveMap: map, emissive: '#ffffff' });
     this.mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, own);
-      s.vertexShader = 'uniform float uGone, uFloor;\nvarying vec3 vKin;\nvarying vec3 vRest;\n' + s.vertexShader.replace(
+      s.vertexShader = 'uniform float uGone, uFloor, uFur, uFlow, uBreath, uHackle;\nvarying vec3 vKin;\nvarying vec3 vRest;\n' + s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+  if (uFur > 0.0) {
+    // A coat, over a body: it runs along it in the wind of its going, its ribs fill, and the ruff stands up.
+    float face = smoothstep(0.54, 0.64, position.z) * smoothstep(0.58, 0.68, position.y);
+    float soft = smoothstep(0.1, 0.32, position.y) * (1.0 - face);
+    transformed += soft * uFur * vec3(sin(position.z * 25.0 + uFlow + position.y * 9.0), 0.6 * sin(position.z * 21.0 + uFlow * 1.13 + position.x * 11.0), 0.0);
+    float ribs = smoothstep(0.38, 0.5, position.y) * smoothstep(-0.14, 0.06, position.z) * smoothstep(0.42, 0.26, position.z);
+    transformed.x += position.x * ribs * uBreath;
+    vec3 off = position - vec3(0.0, 0.70, 0.40);
+    transformed += normalize(off + vec3(0.0, 0.0, -0.12)) * uHackle * smoothstep(0.08, 0.2, length(off)) * smoothstep(0.16, 0.26, position.z) * smoothstep(0.5, 0.66, position.y) * (1.0 - face);
+  }`,
+      ).replace(
         '#include <project_vertex>',
         `vRest = position;
   vec4 kinAt = modelMatrix * vec4(transformed, 1.0);
@@ -184,7 +203,8 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     const n = new THREE.Vector3().crossVectors(along, bend).normalize();
     const da = jb.at.clone().sub(ja.at);
     const db = jc.at.clone().sub(jb.at);
-    this.limbs[a] = { a: ja, b: jb, c: jc, la: da.length(), lb: db.length(), pole, ra: lie(da.clone().normalize(), n, new THREE.Quaternion()).clone().invert(), rb: lie(db.clone().normalize(), n, new THREE.Quaternion()).clone().invert() };
+    const unit = ja.bone.parent!.getWorldScale(new THREE.Vector3()).x;
+    this.limbs[a] = { a: ja, b: jb, c: jc, hung: ja.bone.position.clone(), unit, la: da.length(), lb: db.length(), pole, ra: lie(da.clone().normalize(), n, new THREE.Quaternion()).clone().invert(), rb: lie(db.clone().normalize(), n, new THREE.Quaternion()).clone().invert() };
   }
 
   /** Turn a bone from how what it's on carries it, about its own place. */
@@ -206,10 +226,16 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     j.bone.quaternion.copy(j.under).multiply(q2).multiply(j.lies);
   }
   /** Bend a limb to reach `to`, its joint out toward `pole`. */
-  private reach(name: string, to: THREE.Vector3, pole: THREE.Vector3) {
+  private reach(name: string, to: THREE.Vector3, pole: THREE.Vector3, slid = 0) {
     const l = this.limbs[name];
     const { a, b, c } = l;
-    a.p.copy(a.off).applyQuaternion(a.up!.d).add(a.up!.p);
+    a.p.copy(a.off);
+    if (this.kind === 'snowwolf') {
+      // (A shoulder's not hung on a peg: it goes some way with the paw.)
+      a.p.z += slid;
+      a.bone.position.copy(l.hung).add(v1.set(0, 0, slid / l.unit).applyQuaternion(a.under));
+    }
+    a.p.applyQuaternion(a.up!.d).add(a.up!.p);
     const u = v1.subVectors(to, a.p);
     const far = Math.max(Math.abs(l.la - l.lb) + 0.004, Math.min((l.la + l.lb) * 0.998, u.length()));
     u.normalize();
@@ -223,6 +249,34 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     this.set(a, lie(da, n1, q1).multiply(l.ra));
     const db = v1.subVectors(c.p, b.p).normalize();
     this.set(b, lie(db, n1, q1).multiply(l.rb));
+  }
+
+  /** Its weight, a moment behind it: how bent it is to the way it's turning (its left, +), and how far it's sunk into itself. */
+  private carry(clock: number): typeof this.was {
+    const w = this.was;
+    const e = this.obj.matrixWorld.elements;
+    const size = Math.hypot(e[8], e[9], e[10]) || 1;
+    const [x, y, z, yaw] = [e[12] / size, e[13] / size, e[14] / size, Math.atan2(e[8], e[10])];
+    const dt = clock - w.at;
+    const gone = Math.hypot(x - w.x, z - w.z);
+    if (dt < 0 || dt > 0.3 || gone > 1.5) Object.assign(w, { bend: 0, bendV: 0, sink: 0, sinkV: 0 });
+    else if (dt > 0) {
+      const turned = ((((yaw - w.yaw + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
+      const bend = Math.max(-0.7, Math.min(0.7, (turned / dt) * 0.09));
+      const sink = Math.max(-0.45, Math.min(0.45, ((y - w.y) / dt) * 0.09));
+      // (In small steps: a slow phone's frame is longer than a spring like this can be taken in.)
+      const n = Math.ceil(dt / 0.012);
+      for (let i = 0; i < n; i++) {
+        const h = dt / n;
+        w.bendV += ((bend - w.bend) * 150 - w.bendV * 14) * h;
+        w.bend += w.bendV * h;
+        w.sinkV += ((sink - w.sink) * 130 - w.sinkV * 11) * h;
+        w.sink += w.sinkV * h;
+      }
+      this.own.uFlow.value += dt * (5 + 9 * Math.min(3, gone / dt));
+      this.own.uFur.value += (0.004 + 0.009 * Math.min(1, gone / dt / 1.5 + Math.abs(w.sink) * 2) - this.own.uFur.value) * Math.min(1, dt * 8);
+    }
+    return Object.assign(w, { at: clock, x, y, z, yaw });
   }
 
   /** Bend it as it is at `t` of its timetable, having gone `gone` (in its own heights) on its feet; its head, once it's off, at `head`
@@ -239,32 +293,36 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     const phase = kind === 'snowman' ? 0 : gone / STRIDE[kind];
     const turn = phase * TAU;
     // The round of its going, in its trunk: a run folds and flings it, a walk rolls it from foot to foot.
-    const [gallop, walk] = kind === 'snowwolf' ? [run, 0] : [0, run];
-    this.tip.rotation.set(o('tip', 0) + gallop * 0.11 * Math.sin(turn + 0.6), o('tip', 1), o('tip', 2) + walk * 0.035 * Math.sin(turn));
+    const wolf = kind === 'snowwolf';
+    const [gallop, walk] = wolf ? [run, 0] : [0, run];
+    const { bend, sink } = wolf ? this.carry(clock) : this.was;
+    this.tip.rotation.set(o('tip', 0) + gallop * 0.1 * Math.sin(turn + 0.6), o('tip', 1), o('tip', 2) + walk * 0.035 * Math.sin(turn) - bend * 0.3);
     // (A tip's about its middle; on its feet, a beast that rears does it about its hind ones.)
     const rear = kind === 'mammoth' ? Math.min(0, o('tip', 0)) : 0;
     const hind = kind === 'mammoth' ? -0.2 : 0;
     this.tip.position.set(0, MIDDLE[kind], hind);
     this.tip.children[0].position.z = -hind;
     const hips = J.hips;
-    const y = g('y') + gallop * 0.05 * Math.sin(turn * 1 + 2.2) + walk * 0.012 * Math.sin(turn * 2) + 0.003 * breath;
+    const y = g('y') + gallop * 0.06 * Math.sin(turn * 1 + 2.2) + walk * 0.012 * Math.sin(turn * 2) + 0.003 * breath;
     hips.p.copy(hips.at);
     hips.p.y += y;
     // (Handed to the bone through whatever its rig is laid in.)
     hips.bone.position.copy(hips.bone.userData.at ?? (hips.bone.userData.at = hips.bone.position.clone())).add(v1.set(0, y, 0).applyQuaternion(hips.under).divideScalar(hips.bone.userData.unit ?? (hips.bone.userData.unit = hips.bone.parent!.getWorldScale(v2).x / this.obj.getWorldScale(v3).x || 1)));
-    this.turn('hips', o('hips', 0) - gallop * 0.2 * Math.sin(turn + 1.4), o('hips', 1) + walk * 0.05 * Math.sin(turn), o('hips', 2));
-    this.turn('spine', o('spine', 0) + gallop * 0.3 * Math.sin(turn + 1.4), o('spine', 1), o('spine', 2));
-    const shook = kind === 'snowwolf' ? shaking(t) : 0;
-    this.turn('chest', o('chest', 0) + gallop * 0.12 * Math.sin(turn + 0.8) + 0.012 * breath, o('chest', 1) - walk * 0.08 * Math.sin(turn), o('chest', 2) + shook * 0.22, 1);
-    this.turn('neck', o('neck', 0) - gallop * 0.2 * Math.sin(turn + 0.9), o('neck', 1), o('neck', 2) + shook * 0.2);
-    this.turn('head', o('head', 0) - gallop * 0.1 * Math.sin(turn + 0.5) + walk * 0.05 * Math.sin(turn * 2 + 1) - 0.01 * breath, o('head', 1) + walk * 0.03 * Math.sin(turn), o('head', 2) + shook * -0.45);
+    this.turn('hips', o('hips', 0) - gallop * 0.34 * Math.sin(turn + 1.4), o('hips', 1) + walk * 0.05 * Math.sin(turn) - bend * 0.5, o('hips', 2) + shaking(t, 0.13) * 0.14);
+    this.turn('spine', o('spine', 0) + gallop * 0.5 * Math.sin(turn + 1.4) + sink * 0.25, o('spine', 1) + bend * 0.4, o('spine', 2) + shaking(t, 0.08) * 0.2);
+    this.turn('chest', o('chest', 0) + gallop * 0.16 * Math.sin(turn + 0.8) + 0.012 * breath, o('chest', 1) - walk * 0.08 * Math.sin(turn) + bend * 0.35, o('chest', 2) + shaking(t, 0.04) * 0.26, 1);
+    this.turn('neck', o('neck', 0) - gallop * 0.34 * Math.sin(turn + 0.95) + sink * 0.35, o('neck', 1) + bend * 0.45, o('neck', 2) - shaking(t, 0.02) * 0.4);
+    this.turn('head', o('head', 0) - gallop * 0.1 * Math.sin(turn + 0.5) + walk * 0.05 * Math.sin(turn * 2 + 1) - 0.01 * breath, o('head', 1) + walk * 0.03 * Math.sin(turn) + bend * 0.25, o('head', 2) - shaking(t) * 0.55);
     this.turn('jaw', g('jaw'), 0, 0);
 
     // What trails: a tail, a trunk, each length of it a little after the last.
     const [tx, ty] = [o('tail', 0), o('tail', 1)];
     const curl = g('curl');
-    if (kind === 'snowwolf')
-      for (let i = 1; i <= 3; i++) this.turn('tail' + i, (i === 1 ? tx : curl) + gallop * 0.22 * Math.sin(turn - i * 0.8), ty * (i === 1 ? 0.6 : 0.35) + 0.1 * Math.sin(clock * 1.7 - i * 0.9) * (1 - gallop) + shook * 0.35, 0);
+    if (wolf) {
+      for (let i = 1; i <= 3; i++) this.turn('tail' + i, (i === 1 ? tx : curl) + gallop * 0.26 * Math.sin(turn - i * 0.8) - sink * 0.6, ty * (i === 1 ? 0.6 : 0.4) + 0.1 * Math.sin(clock * 2.3 - i * 0.9) * (1 - gallop) - bend * 0.6 + shaking(t, 0.13 + i * 0.04) * 0.4, 0);
+      this.own.uHackle.value = 0.035 * g('hackle');
+      this.own.uBreath.value = 0.05 * Math.sin(clock * 3.4) + 0.14 * Math.max(0, -o('head', 0));
+    }
     if (kind === 'mammoth')
       for (let i = 1; i <= 5; i++) this.turn('trunk' + i, (i === 1 ? tx * 0.75 : tx * 0.3) + (i > 2 ? curl : curl * 0.25) * 0.62 + 0.035 * Math.sin(clock * 1.3 - i * 0.7) + walk * 0.07 * Math.sin(turn * 2 - i * 0.6), ty * 0.3 + 0.05 * Math.sin(clock * 0.9 - i * 0.8) + walk * 0.05 * Math.sin(turn - i * 0.6), 0);
 
@@ -291,7 +349,7 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     // Legs: feet where they stand, whatever's done over them.
     if (kind === 'yeti')
       for (const [side, k] of SIDES) this.foot('leg' + side, side === 'L' ? 'fl' : 'fr', k, t, run, fract(phase + (side === 'L' ? 0 : 0.5)), 0.1, 0.5, rear);
-    if (kind === 'snowwolf')
+    if (wolf)
       for (const [side, k] of SIDES) {
         const lt = side === 'L';
         this.foot('fup' + side, lt ? 'fl' : 'fr', k, t, run, fract(phase + (lt ? 0.5 : 0.62)), 0.2, 1.1, rear);
@@ -325,7 +383,7 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
       to.y = y * c - z * n + MIDDLE[this.kind];
       to.z = y * n + z * c - 0.2;
     }
-    this.reach(limb, to, l.pole);
+    this.reach(limb, to, l.pole, Math.max(-0.06, Math.min(0.06, (to.z - l.c.at.z) * 0.2)));
     q1.setFromEuler(e1.set(run * f.up * flick * f.roll + lift * (limb[0] === 'h' ? 2.2 : 1.6) - rear, 0, 0));
     this.set(l.c, q1);
   }
@@ -358,8 +416,8 @@ const SIDES = [['L', 1], ['R', -1]] as const;
 const to1 = new THREE.Vector3();
 const pole1 = new THREE.Vector3();
 
-/** The wolf shaking the snow off its back. */
-function shaking(t: number): number {
-  const k = (t - WOLF.shake) / 0.62;
+/** The wolf shaking the snow off its back: it starts at its nose, and gets to the rest of it `late`. */
+function shaking(t: number, late = 0): number {
+  const k = (t - WOLF.shake - late) / 0.72;
   return k <= 0 || k >= 1 ? 0 : Math.sin(k * TAU * 4.5) * Math.sin(Math.PI * k);
 }

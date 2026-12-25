@@ -160,6 +160,9 @@ describe('the King’s Stair', () => {
       for (const w of now.with ?? []) expect(w.name).not.toBe('You');
     }
     expect(ROUNDS).toHaveLength(SUMMIT / STEPS.length);
+    // (Nobody on the first ten talks as if they were the last of it, and nobody's only themselves "again".)
+    for (const s of STEPS) expect([s.name, ...s.hello, ...(s.half ?? []), ...(s.end ?? [])].join(' ')).not.toMatch(/one step left|last step|the top/);
+    expect(names.filter((n) => / Again$/.test(n))).toEqual([]);
     expect([stepAt(100).name, stepAt(100).you, stepAt(100).guards?.name]).toEqual(['You at Last', true, 'Broken Crown']);
     // (And past that it just goes on.)
     expect(stepAt(131).name).toBe(stepAt(91).name);
