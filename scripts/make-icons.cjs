@@ -169,6 +169,7 @@ const ICONS = {
   medic: ['light', ''],
   dowser: ['frost', ''],
   quartermaster: ['wind', ''],
+  windborne: ['wind', ''],
   // --- What's on the King's Stair (stairgifts.ts), besides its forms, weapons and scrolls
   purse: ['arcane', ''],
   kingsmark: ['royal', ''],

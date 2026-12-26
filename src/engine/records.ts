@@ -190,7 +190,7 @@ export const STONES: Record<Path, { lines: string[]; given: Clue }> = {
     lines: [
       'I’ve been going through the boxes we saved, and I found these, right next to that order. They’re drawings of tombs, one for every king of Aurelia since our city was founded.',
       'Why would the Concord keep drawings of kings’ tombs? There’s writing on every stone, but it’s too small to read in a drawing.',
-      'Most of them are on the Kings’ Hill, above the old crypt. Would you go and read them for me?',
+      'Most of them are on the Kings’ Hill, above the old crypt. Nobody’s allowed up there, so nobody’s ever looked. Would you go and read them for me?',
       'I told Perrin about it. I hope that’s all right. He said he’d meet you there.',
     ],
     given: { title: 'Drawings of nine tombs', text: 'The Concord kept drawings of the tombs of nine kings of Aurelia, and Venn doesn’t know why. One is King Aldwin’s, the empty tomb that Perrin found in the old crypt. The other eight are on the Kings’ Hill.' },
@@ -199,7 +199,7 @@ export const STONES: Record<Path, { lines: string[]; given: Clue }> = {
     lines: [
       'I had to take some forms out to the Record House, and I found these in the box where the orders are kept. They’re drawings of tombs, one for every king of Aurelia since our city was founded.',
       'Why would the Concord keep drawings of kings’ tombs? There’s writing on every stone, but it’s too small to read in a drawing.',
-      'Most of them are on the Kings’ Hill, above the old crypt. Somebody ought to go and read them.',
+      'Most of them are on the Kings’ Hill, above the old crypt. Nobody’s allowed up there, so nobody’s ever looked. Somebody ought to go and read them.',
       'Go by yourself, and please don’t tell Selwyn. If she asks, I’ll say you’re having lunch with me.',
     ],
     given: { title: 'Drawings of nine tombs', text: 'The Concord kept drawings of the tombs of nine kings of Aurelia, and Venn doesn’t know why. One is King Aldwin’s, the empty tomb that Perrin found in the old crypt. The other eight are on the Kings’ Hill.' },
@@ -208,7 +208,7 @@ export const STONES: Record<Path, { lines: string[]; given: Clue }> = {
 type Hill = { hello: Said[]; stones: Said[][]; wake: Said[]; top: Said[]; end: Said[] };
 /** The eight, from the bottom of the hill to the top: what's on each. (The first king's is the empty one in the crypt.) */
 const CARVED = [
-  '“King Osric. He had no children.” The lid isn’t even closed. There’s nobody in it.',
+  '“King Osric. He had no children.” There, the seal’s broken. Wait. There’s nobody in it!',
   '“King Bertrand. He had no children.” This one’s empty, too.',
   '“King Halden. He was a stranger here, and the old king chose him.” It’s empty.',
   '“King Leofric. He was a stranger here, and the old king chose him.” That’s the same as the last one.',
@@ -220,28 +220,32 @@ const CARVED = [
 const stones = (more: Record<number, Said[]> = {}): Said[][] => CARVED.map((text, i) => [['you', text], ...(more[i] ?? [])]);
 export const HILL: Record<Path, Hill> = {
   overthrow: {
-    hello: ['Hi. Venn told me about the tombs. The one in the crypt was empty, so I’ve been wondering about the others.', 'There are eight of them, all the way up the hill. You read the stones, and I’ll look inside.'],
+    hello: ['Hi. Venn told me about the tombs. The one in the crypt was empty, so I’ve been wondering about the others.', 'There are eight of them, all the way up the hill, and every lid’s been shut with a magic seal. Why would you lock a tomb?', 'You’re better at seals than me. You break them, and I’ll help you look inside.'],
     stones: stones({ 0: [['you', 'I know this handwriting. It’s the same as the orders Venn found.']], 1: ['None of them had any children? Then who got to be the next king?'], 4: ['No children, no funeral, and no body. This is really strange.'] }),
-    wake: ['The statues are moving! Look out!'],
+    wake: ['The statues are moving! So that’s what happens if you open the tombs. Look out!'],
     top: [
-      'They’re all empty, and it’s the same handwriting on every stone. I think they’re all the same man.',
-      ['you', 'He gets old, he pretends to die, and he comes back as the next king, with a new face. A strong enough mage could do that.'],
-      ['you', 'And he writes the Concord’s orders. The King of Aurelia is the one in charge!'],
-      'But that would make him three hundred years old! That’s as old as Magacia.',
-      'Hang on. I’ve seen this writing too. The city’s first charter hangs by the Contract Board, and at school we had to copy it out every year. Emeric Lorne wrote it!',
+      'They’re all empty. Eight kings, and nobody was ever buried here. So where did they all go?',
+      ['you', 'And it’s the same handwriting on every stone. But the first one’s nearly three hundred years old. How could one person have carved them all?'],
+      'Unless he never died. What if there weren’t eight kings? What if they’re all the same man?',
+      ['you', 'So he gets old, and he pretends to die. Then a stranger turns up, and he’s the next king. Could a mage do that? Could you give yourself a new face?'],
+      'A really strong one could. But this is the writing on the Concord’s orders, too! Then the person in charge of the Concord is… the King of Aurelia?',
+      ['you', 'He’d have to be three hundred years old. That’s as old as Magacia.'],
+      'Hang on. I’ve seen this writing somewhere else. The city’s first charter hangs by the Contract Board, and at school we had to copy it out every year. Emeric Lorne wrote it!',
       'Something’s getting up. It’s the big one!',
     ],
     end: ['So Emeric Lorne is the King of Aurelia, and he runs the Concord. The man who founded our city is the one who burned down my village.', ['you', 'We have to tell Venn.'], 'You go. I’m going to stay with the kids tonight. If he’s lived that long, I don’t know what he can do.'],
   },
   uphold: {
-    hello: [['you', 'There are eight tombs, all the way up the hill. I’ll start with this one and read them all.']],
+    hello: [['you', 'There are eight tombs, all the way up the hill, and every lid’s been shut with a magic seal. Why would you lock a tomb?'], ['you', 'I can break a seal like that. I’ll start with this one.']],
     stones: stones({ 0: [['you', 'I know this handwriting. It’s the same as the letter Venn gave me, and the orders on the empty chair.']], 1: [['you', 'If neither of them had any children, who got to be the next king?']], 4: [['you', 'No children, no funeral, and no body.']] }),
-    wake: [['you', 'Those statues are moving!']],
+    wake: [['you', 'Those statues are moving! They must be here to stop anybody who opens the tombs.']],
     top: [
-      ['you', 'They’re all empty, and it’s the same handwriting on every stone. They’re all the same man.'],
-      ['you', 'He gets old, he pretends to die, and he comes back as the next king, with a new face. He’s been doing it for three hundred years.'],
-      ['you', 'And he writes the Concord’s orders. The King of Aurelia is the one in charge!'],
-      ['you', 'Three hundred years. That’s as old as Magacia. And I’ve seen this writing in one more place: on the city’s first charter, on the wall by the Contract Board. Emeric Lorne wrote that.'],
+      ['you', 'They’re all empty. Eight kings, and nobody was ever buried here. So where did they all go?'],
+      ['you', 'And it’s the same handwriting on every stone. But the first one’s nearly three hundred years old. How could one person have carved them all?'],
+      ['you', 'Unless he never died. What if there weren’t eight kings? What if they’re all the same man?'],
+      ['you', 'He gets old, and he pretends to die. Then a stranger turns up, and he’s the next king. A strong enough mage could give himself a new face.'],
+      ['you', 'But this is the writing on the Concord’s orders, too. Then the person in charge of the Concord is… the King of Aurelia?'],
+      ['you', 'Three hundred years. That’s as old as Magacia. Wait. I’ve seen this writing in one more place: on the city’s first charter, by the Contract Board. Emeric Lorne wrote that!'],
       ['you', 'What’s that noise? The big one’s getting up!'],
     ],
     end: [['you', 'So Emeric Lorne is the King of Aurelia, and he’s the one who’s been giving the Concord its orders.'], ['you', 'He’s going to find out that I’ve been here. I’d better go and tell Venn who he is.']],

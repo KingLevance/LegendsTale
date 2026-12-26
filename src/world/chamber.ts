@@ -17,9 +17,8 @@ const GOLD = '#d9a63a';
 const WOOD = '#4a2c20';
 const WALL = '#3d3f6b';
 const STONE = '#e6dcc6';
-/** Where the order hangs over the seat, and where Selwyn holds it. */
+/** Where the order hangs over the seat. (Selwyn holds it in her left hand.) */
 const ON_CHAIR = new THREE.Vector3(0, 1.75, CHAIR_Z + 0.55);
-const IN_HAND = new THREE.Vector3(2.25, 1.28, -7.35);
 
 export class Chamber {
   readonly group = new THREE.Group();
@@ -30,6 +29,7 @@ export class Chamber {
   /** How long since it came. */
   private since = Infinity;
   private had: 'chair' | 'hand' | undefined;
+  private up = new THREE.Vector3();
 
   constructor() {
     const lit: THREE.BufferGeometry[] = [];
@@ -140,7 +140,7 @@ export class Chamber {
     this.group.add(this.order, this.halo);
   }
 
-  update(dt: number, clock: number, particles: Particles, council: Sim['council'], camera: THREE.Camera) {
+  update(dt: number, clock: number, particles: Particles, council: Sim['council'], camera: THREE.Camera, hand?: THREE.Object3D, facing = 0) {
     const at = council?.order === 'door' ? undefined : council?.order;
     if (at !== this.had) {
       if (at === 'chair') {
@@ -160,11 +160,17 @@ export class Chamber {
     this.order.visible = this.halo.visible = !!at;
     if (!at) return;
     const hung = at === 'chair';
-    this.order.position.copy(hung ? ON_CHAIR : IN_HAND);
-    if (hung) this.order.position.y += 0.06 * Math.sin(clock * 1.8);
-    // (Hers to read, so its back is to the table.)
-    this.order.rotation.set(hung ? 0 : -0.5, hung ? 0.25 * Math.sin(clock * 0.9) : -0.33, 0);
-    this.order.scale.setScalar(hung ? Math.min(1, 0.2 + this.since * 4) : 0.75);
+    if (hung || !hand) {
+      this.order.position.copy(ON_CHAIR);
+      this.order.position.y += 0.06 * Math.sin(clock * 1.8);
+      this.order.rotation.set(0, 0.25 * Math.sin(clock * 0.9), 0);
+    } else {
+      // (Held by its bottom edge, and tipped back to be read: so it goes wherever the hand does.)
+      hand.getWorldPosition(this.order.position);
+      this.order.rotation.set(-0.55, facing, 0, 'YXZ');
+      this.order.position.add(this.up.set(0, 0.15, 0.02).applyEuler(this.order.rotation));
+    }
+    this.order.scale.setScalar(hung ? Math.min(1, 0.2 + this.since * 4) : 0.62);
     this.halo.position.copy(this.order.position);
     this.halo.quaternion.copy(camera.quaternion);
     this.halo.scale.setScalar(1 + 2.4 * flash);

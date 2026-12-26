@@ -1,14 +1,16 @@
 /* What's said where nobody's fighting waits till it's been read (see `unhurried` in sim.ts). */
 import { describe, expect, it } from '@jest/globals';
 import { KING } from '../../engine/after';
+import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, newGame } from '../../engine/game';
 import { BELL, EMBERS, RECORDS, TOMBS } from '../../engine/records';
 import { CLUES, LANTERN_ID, rivalFor } from '../../engine/story';
 import type { Hero } from '../../engine/types';
 import { makeInput } from '../input';
 import { BLOWS } from '../palms';
-import { awaits, hurryRival } from '../rival';
-import { deploy, makeBattleSim, step } from '../sim';
+import { huntTalk, huntView, hurryHunt, makeHunt, say as sayHunt, talkHunt } from '../hunt';
+import { awaits, hurryRival, makeRival, say } from '../rival';
+import { deploy, makeBattleSim, step, type Unit } from '../sim';
 import { GEAR } from './botPlay';
 
 type Story = NonNullable<Hero['story']>;
@@ -44,6 +46,29 @@ describe('what’s said where nobody’s fighting', () => {
       go(3, () => !!r.line && r.line !== first);
       expect(r.line).not.toBe(first);
     });
+});
+
+describe('somebody beaten on the Kings’ Hill', () => {
+  it('has the last word till you go on, and so have you after them, and the screen says so', () => {
+    const c = Object.values(CONTRACT_BY_ID).find((q) => q.hunt)!;
+    const h = makeHunt(c, { x: 0, z: 0 });
+    h.who = { hp: 0, maxHp: 10 } as Unit;
+    sayHunt(h, ['One.', 'Two.']);
+    talkHunt(h, 1);
+    expect(huntView(h, '#fff')).toMatchObject({ text: 'One.', waits: false });
+    h.over = h.waits = true;
+    for (let t = 0; t < 20; t++) talkHunt(h, 1);
+    expect(huntView(h, '#fff')).toMatchObject({ text: 'One.', waits: true });
+    hurryHunt(h);
+    talkHunt(h, 0.1);
+    expect(huntView(h, '#fff')).toMatchObject({ text: 'Two.', waits: true });
+    hurryHunt(h);
+    talkHunt(h, 0.1);
+    const r = makeRival(rivalFor(hero(climbed('uphold')), TOMBS, 3)!);
+    r.calm = true;
+    say(r, [['you', 'So it was him.']]);
+    expect(huntTalk(r, huntView(h, '#fff')!)).toMatchObject({ who: 'You', text: 'So it was him.', waits: true });
+  });
 });
 
 describe('Hundredfold Palms', () => {

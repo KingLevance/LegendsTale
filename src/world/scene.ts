@@ -14,7 +14,7 @@ import { pointed, WEARER } from './shadeway';
 import { STAFF_SPILL } from './staffs';
 import { swatting } from './swat';
 import { convulsing, sheathe } from './shocked';
-import { kneeling, tending } from './stance';
+import { between, kneeling, tending } from './stance';
 import { ROLL_TIME, rolledOver, rolling } from './roll';
 import type { Tome } from './tome';
 import { ELEMENT_COLOR, ELEMENT_CORE, HAIR_COLORS, HAIRED, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
@@ -32,7 +32,7 @@ import type { Arena, Crater, Obstacle } from './arena';
 import { warmFx } from './fxkit';
 import { endVoice, playSfx, playVoice, SfxId } from '../audio/sound';
 import { HUSH, riseAt, VOICED } from '../audio/voices';
-import { ROLL } from './wings';
+import { FADING, GALE, GALE_CORE, ROLL } from './wings';
 import { jolt, quake, tremble } from '../ui/haptics';
 import { Backdrop } from './backdrop';
 import { Life } from './life';
@@ -52,7 +52,7 @@ import { gild, GOLD_TIME, leaveTrail } from './finery';
 import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel, twistOf } from './characters';
 import { stepAt } from '../engine/climb';
 import { CROWNING, RISE } from './climb';
-import { SAID, speaking } from './speak';
+import { READING, SAID, speaking } from './speak';
 import { SpearLight } from './spearlight';
 import { coatOf, fadeOf, sideOf } from './coats';
 import { Crowd, POSE, stockOf } from './crowd';
@@ -61,7 +61,7 @@ import type { Input } from './input';
 import type { Way } from './guide';
 import { Guide } from './guideview';
 import { type Marked, Plates } from './plate';
-import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, Gate, INTRO_TIME, LIES, LOOK_UP, type Pickup, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
+import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, EMERGE, Gate, INTRO_TIME, LIES, LOOK_UP, type Pickup, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
 import { type CutName, isCut } from './cuts';
 import { TieView } from './tieview';
 import { Rubble } from './rubble';
@@ -868,6 +868,8 @@ export class WorldScene {
   private gateOpen = 0;
   /** Whether a sky portal is open now (each new one opens with a flash). */
   private gateLive = false;
+  /** How long you've been coming down it, on the first drop. */
+  private gateDown = 0;
   /** Falling in battle: the column of light that draws you up into the portal, and how bright it is. */
   private beam: { group: THREE.Group; core: THREE.ShaderMaterial; haze: THREE.ShaderMaterial } | null = null;
   private beamGlow = 0;
@@ -952,11 +954,11 @@ export class WorldScene {
   private rush = 0;
   /** On the wing: how far into it (0..1), how near to full speed, how far over (nose down, and into the turn), and the
       light off the points of the wings. */
-  private wing = { k: 0, fast: 0, tilt: 0, roll: 0, trails: [] as SwingTrail[] };
+  private wing = { k: 0, fast: 0, tilt: 0, roll: 0, own: false, gale: false, trails: [] as SwingTrail[] };
   private spin: THREE.Object3D[] = [];
   private saidN = -1;
   private saidFor = 0;
-  private keepers: { body: Body; station: string; cheer: number; examiner?: boolean; lag?: number; sits?: boolean; said?: number; point?: number }[] = [];
+  private keepers: { body: Body; station: string; cheer: number; examiner?: boolean; lag?: number; sits?: boolean; said?: number; point?: number; reads?: number }[] = [];
   /** How far through the exam they'd got when they last cheered. */
   private cheered = 0;
   private spearlight?: SpearLight;
@@ -1281,6 +1283,7 @@ export class WorldScene {
       this.swingTrail = new SwingTrail(gear.color ?? '#4fd8ff');
       this.scene.add(this.swingTrail.mesh);
       if (gear.id === 'demonblade') {
+        this.wing.own = true;
         this.wing.trails = [0, 1].map(() => new SwingTrail(gear.color ?? '#ff2438'));
         for (const t of this.wing.trails) this.scene.add(t.mesh);
       }
@@ -1359,6 +1362,7 @@ export class WorldScene {
     if (this.book) this.scene.remove(this.book.group);
     if (this.swingTrail) this.scene.remove(this.swingTrail.mesh);
     for (const t of this.wing.trails.splice(0)) this.scene.remove(t.mesh);
+    this.wing.gale = this.wing.own = false;
     this.heroState.lit = false;
     this.heroState.blade = 0;
     this.buildHero(look);
@@ -1527,7 +1531,7 @@ export class WorldScene {
         at.set(Math.sin(w.a) * w.r, 0, Math.cos(w.a) * w.r);
         at.y = sim.arena.heightAt(at.x, at.z);
         f.body.root.rotation.y = w.a + (Math.PI / 2) * Math.sign(w.v);
-      } else if (ch && !ch.busy() && Math.random() < dt * 0.12) ch.gesture(i % 3 === 0 ? 'Cheer' : 'Interact', 1.4);
+      } else if (ch && !ch.busy() && Math.random() < dt * 0.12) ch.gesture(i % 3 === 0 ? 'Cheer' : 'Interact', 1.4, { easy: true });
       if (!ch || far >= 48) continue;
       // (Those far off move a little less smoothly.)
       f.lag += dt;
@@ -2329,8 +2333,8 @@ export class WorldScene {
         // (With the empty hand: see speak.ts.)
         if (!k.said) k.point = (k.point ?? i) + 1;
         k.said += dt;
-        k.body.ch.stance = speaking(k.said, k.point!);
-        if (!k.body.ch.stance) k.said = undefined;
+        k.body.ch.aside = speaking(k.said, k.point!);
+        if (!k.body.ch.aside) k.said = undefined;
       }
       if (exam && k.body.ch) {
         const at = k.body.root.position;
@@ -2349,8 +2353,8 @@ export class WorldScene {
           const to = far > 0.6 ? Math.atan2(dx, dz) : Math.atan2(p.x - at.x, p.z - at.z);
           const r = k.body.root.rotation;
           r.y += Math.atan2(Math.sin(to - r.y), Math.cos(to - r.y)) * Math.min(1, 6 * dt);
-          if (exam.line?.[0] === 'venn' && !pace && !k.body.ch.busy() && !k.body.ch.stance && Math.random() < dt * 0.5) k.said ??= 0;
-        } else if ((exam.stage !== this.cheered && i % 2) || (!k.body.ch.busy() && Math.random() < dt * 0.04)) k.body.ch.gesture('Cheer', 1.7);
+          if (exam.line?.[0] === 'venn' && !pace && !k.body.ch.busy() && k.said === undefined && Math.random() < dt * 0.5) k.said ??= 0;
+        } else if ((exam.stage !== this.cheered && i % 2) || (!k.body.ch.busy() && Math.random() < dt * 0.04)) k.body.ch.gesture('Cheer', 1.7, { easy: true });
         k.body.ch.locomote(pace, false);
         k.body.ch.update(dt);
         continue;
@@ -2359,10 +2363,17 @@ export class WorldScene {
         // (Whoever's got something to say says it with their hands, too.)
         const c = sim.council;
         if (c && c.n !== k.cheer && c.who === k.station && c.order !== 'hand') {
-          if (c.order) k.body.ch.gesture('Spellcast_Raise', 1.7);
+          if (c.order) k.body.ch.gesture('Spellcast_Raise', 1.7, { easy: true });
           else k.said ??= 0;
         }
         k.cheer = c ? c.n : -1;
+        if (k.station === 'arbiter') {
+          // (With the page in her other hand, she reads from it: out of whatever that hand was doing.)
+          k.reads = Math.min(1, Math.max(0, (k.reads ?? 0) + (c?.order === 'hand' ? dt : -dt) / 0.5));
+          const r = k.reads * k.reads * (3 - 2 * k.reads);
+          const says = k.said === undefined ? null : speaking(k.said, k.point ?? 0);
+          k.body.ch.aside = !r ? says : says ? { pose: between(says.pose, READING, r), k: says.k + (1 - says.k) * r } : { pose: READING, k: r };
+        }
         // (She turns to the chair when it does what it does.)
         if (sim.arena.tower && !k.sits) k.body.root.rotation.y = c?.order === 'chair' ? Math.atan2(-2.7, -1.2) : Math.atan2(-2.7, 11);
         k.body.ch.locomote(0, false, k.sits ? { idle: 'Sit_Chair_Idle' } : undefined);
@@ -2376,7 +2387,7 @@ export class WorldScene {
         if (close && k.cheer < -4) {
           k.said ??= 0;
           k.cheer = SAID;
-        } else if (!k.body.ch.busy() && k.said === undefined && k.station !== 'rook' && Math.random() < dt * 0.06) k.body.ch.gesture(i % 2 ? 'Cheer' : 'Spellcasting', i % 2 ? 1.7 : 1.4);
+        } else if (!k.body.ch.busy() && k.said === undefined && k.station !== 'rook' && Math.random() < dt * 0.06) k.body.ch.gesture(i % 2 ? 'Cheer' : 'Spellcasting', i % 2 ? 1.7 : 1.4, { easy: true });
         // (Behind you, a keeper stirs only now and then: enough to be mid-way through something when you turn.)
         k.lag = (k.lag ?? 0) + dt;
         if (k.body.root.userData.unseen && (this.frameNo + i) % 12) continue;
@@ -2562,7 +2573,7 @@ export class WorldScene {
       if (far > SEEN_RANGE) continue;
       // (In the opening shot, nobody right up against the lens or across the view of the two of them.)
       if (this.introWeight > 0.15 && (Math.hypot(u.x - cam.position.x, u.z - cam.position.z) < 2.2 || (this.introSky < 0.5 && this.inShot(cam.position, this.introPair, this.tmp.set(u.x, u.y, u.z))))) continue;
-      if (cut && (cut.alone || Math.hypot(u.x - cam.position.x, u.z - cam.position.z) < 3 || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), this.tmp.set(u.x, u.y, u.z)))) continue;
+      if (cut && (cut.alone || Math.hypot(u.x - cam.position.x, u.z - cam.position.z) < (p.travel?.kind === 'come' ? 5.5 : 3) || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), this.tmp.set(u.x, u.y, u.z)))) continue;
       // (Those further off take a step only every few frames: glide between, rather than hop.)
       let at = this.crowdAt.get(u);
       if (!at || Math.abs(at.x - u.x) > 4 || Math.abs(at.z - u.z) > 4) this.crowdAt.set(u, (at = { x: u.x, z: u.z }));
@@ -2607,6 +2618,8 @@ export class WorldScene {
         if (uid === sim.witness || uid === foeUid) continue;
         if (Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < 1.8 || (this.introSky < 0.5 && this.inShot(cam.position, this.introPair, r))) v.body.root.visible = false;
       }
+    // (Arriving, the lens is down in the field looking up at you: whoever's by it would fill the side of the picture.)
+    const close = sim.player.travel?.kind === 'come' ? 5.5 : 0;
     if (cut)
       for (const [uid, v] of this.units) {
         // Likewise in a special move: nobody but those caught in it right up against the lens or between it and what
@@ -2631,7 +2644,7 @@ export class WorldScene {
           if (Math.hypot(r.x - eye.x, r.y + sz - eye.y, r.z - eye.z) < 2.6 * sz || (along > 0 && along < len - 1.2 * sz && side < 1.3 * sz)) v.body.root.visible = false;
           continue;
         }
-        if (cut.alone || Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < (cut.star < 0 ? 2.2 : 3) || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), r)) v.body.root.visible = false;
+        if (cut.alone || Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < Math.max(close, cut.star < 0 ? 2.2 : 3) || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), r)) v.body.root.visible = false;
       }
     // (The same goes for whoever's only standing about: Venn and the exam's onlookers, a keeper, townsfolk by the yard.)
     for (const { body } of [...this.keepers, ...this.folk]) {
@@ -2781,7 +2794,10 @@ export class WorldScene {
       const d = Math.hypot(u.x - cam.position.x, u.z - cam.position.z);
       if (d < 45) sheathe(this.bolts, this.clock, u.uid, u.x, u.y, u.z, u.def.scale, live++ < 14 && d < 28);
     }
-    this.chamber?.update(dt, this.clock, this.particles, sim.council, cam);
+    if (this.chamber) {
+      const her = this.keepers.find((k) => k.station === 'arbiter')?.body;
+      this.chamber.update(dt, this.clock, this.particles, sim.council, cam, her?.root.getObjectByName('handl'), her?.root.rotation.y);
+    }
     this.bolts.end();
     // (In a special move, whatever stands between the camera and what it's looking at steps aside.)
     this.life?.update(dt, this.clock, sim, cam.position, this.size[1] / (2 * Math.tan((cam.fov * Math.PI) / 360)), this.stage.darkness().k);
@@ -3005,7 +3021,16 @@ export class WorldScene {
       hs.yaw += Math.atan2(Math.sin(to - hs.yaw), Math.cos(to - hs.yaw)) * (1 - Math.exp(-(faced ? 60 : 20) * dt));
     }
     h.root.rotation.y = hs.yaw + fade * fade * 5 + (cut ? 0 : (h.ch?.round ?? 0));
-    const shrink = tr?.kind === 'out' ? 1 - 0.92 * tr.amount * tr.amount : 1;
+    // (Coming down inside the portal on the first drop: as far off as it's deep, and straight down the middle of it as
+    // he sees it who's looking up at it from below.)
+    const deep = !cut && tr?.kind === 'drop' && tr.intro !== undefined && tr.t < EMERGE ? 1 - tr.t / EMERGE : 0;
+    const near = 1 / (1 + 11 * deep);
+    if (deep) {
+      h.root.position.x += (this.introEye.x - p.x) * (1 - near);
+      h.root.position.z += (this.introEye.z - p.z) * (1 - near);
+      h.root.rotation.y += deep * deep * 7;
+    }
+    const shrink = tr?.kind === 'out' ? 1 - 0.92 * tr.amount * tr.amount : near;
     if (tr?.kind === 'land' && hs.travel === 'drop') {
       hs.squash = 1;
       // Stuck: down into a crouch on impact, then up.
@@ -3021,7 +3046,7 @@ export class WorldScene {
     // (Upright again by the time-to-impact, not a height: at full dive speed 5m goes by in a blink, and they'd land
     // still head first and tip up after. On the ground they're square at once.)
     const ttg = tr?.kind === 'drop' && p.vy < -1 ? height / -p.vy : 9;
-    const dive = tr?.kind === 'drop' && tr.t > 0.3 ? Math.min(1, Math.max(0, (height - 5) / 5)) * Math.min(1, Math.max(0, (ttg - 0.35) / 0.3)) * (1.3 - 1.1 * this.spinView) : 0;
+    const dive = tr?.kind === 'drop' && (tr.t > 0.3 || deep) ? Math.min(1, Math.max(0, (height - 5) / 5)) * Math.min(1, Math.max(0, (ttg - 0.35) / 0.3)) * (1.3 - 1.1 * this.spinView) : 0;
     if (tr?.kind === 'drop') h.root.rotation.x += (dive - h.root.rotation.x) * Math.min(1, 14 * dt);
     else h.root.rotation.x = 0;
     const off = this.turned.set(0, 0, 0); // (how far turning them over has moved where they're drawn from)
@@ -3137,6 +3162,7 @@ export class WorldScene {
       ch.dash = held;
       ch.wing = !cut && !p.travel && p.wings ? { open: p.wings.open && p.plunge === 0, beats: p.wings.beats, fast: p.wings.fast } : null;
       ch.ease = !cut && !p.travel && p.down === 0 && !lying;
+      ch.gale = p.winged && !p.travel && p.down === 0 ? 0.12 + 0.88 * Math.min(1, p.winged / FADING) : 0;
       if (this.book) {
         const k = this.bookCast;
         if (k) {
@@ -3285,7 +3311,18 @@ export class WorldScene {
   private beaten = 0;
   private wingLight(ch: Character, p: Sim['player'], dt: number) {
     const { trails, fast } = this.wing;
+    // (The wind's own, while those are what he's on.)
+    const gale = ch.gale > 0;
+    if (gale !== this.wing.gale) {
+      this.wing.gale = gale;
+      for (const t of trails.splice(0)) this.scene.remove(t.mesh);
+      if (gale || this.wing.own) {
+        trails.push(...[0, 1].map(() => new SwingTrail(gale ? GALE : `#${this.bladeColor.getHexString()}`)));
+        for (const t of trails) this.scene.add(t.mesh);
+      }
+    }
     if (!trails.length || !ch.tips || dt <= 0) return;
+    const [pale, shade] = gale ? ['#ffffff', GALE] : ['#ffd0d4', this.bladeColor];
     const open = !!ch.wing?.open;
     if (open || this.wing.k > 0.01) ch.root.updateMatrixWorld(true);
     const stroke = open && p.wings!.beats !== this.beaten;
@@ -3296,8 +3333,8 @@ export class WorldScene {
       const base = at.parent!.localToWorld(this.tmp.copy(at.position).multiplyScalar(0.86));
       t.push(base, tip, open && (fast > 0.55 || p.wings!.roll) ? 0.8 : 0, dt);
       if (!open) return;
-      if (stroke) this.particles.burst(tip.x, tip.y, tip.z, 7, 3.2, { life: 0.5, size: 0.17, color: '#ffd0d4', fadeTo: this.bladeColor, drag: 3 });
-      else if (Math.random() < dt * (5 + 22 * fast)) this.particles.emit({ x: tip.x, y: tip.y, z: tip.z, spread: 0.6, life: 0.7, size: 0.15, color: '#ff9aa4', fadeTo: this.bladeColor, gravity: -0.6, drag: 1.5 });
+      if (stroke) this.particles.burst(tip.x, tip.y, tip.z, 7, 3.2, { life: 0.5, size: 0.17, color: pale, fadeTo: shade, drag: 3 });
+      else if (Math.random() < dt * (gale && p.winged! < FADING ? 40 : 5 + 22 * fast)) this.particles.emit({ x: tip.x, y: tip.y, z: tip.z, spread: 0.6, life: 0.7, size: 0.15, color: gale ? GALE_CORE : '#ff9aa4', fadeTo: shade, gravity: gale ? 0.5 : -0.6, drag: 1.5 });
     });
   }
 
@@ -3475,7 +3512,21 @@ export class WorldScene {
       sg.obj.visible = k > 0.01;
       // (The first arrival's portal is a great tear in the sky, to be seen from the ground.)
       const wide = 3 * (sim.player.travel?.intro !== undefined ? 3 : 1);
-      sg.show({ x: g.x, y: g.y, z: g.z, nx: 0, ny: -1, nz: 0, r: wide, open: k, power: g.closing ? 0.9 : 0.5, color: this.tipColor }, this.clock, this.camera);
+      // (It works harder and harder as you come down it, and lets go as you're through.)
+      const trS = sim.player.travel;
+      const down = trS?.kind === 'drop' && trS.intro !== undefined && trS.intro >= INTRO_TIME ? trS.t : 0;
+      const surge = down < EMERGE ? (down / EMERGE) ** 2 : Math.exp(-(down - EMERGE) * 3);
+      sg.show({ x: g.x, y: g.y, z: g.z, nx: 0, ny: -1, nz: 0, r: wide * (1 + 0.1 * surge), open: k, power: g.closing ? 0.9 : 0.5 + 0.7 * surge, color: this.tipColor }, this.clock, this.camera);
+      if (down >= EMERGE && this.gateDown < EMERGE) {
+        playSfx('dive', 0.8);
+        this.light.flash(g.x, g.y - 3, g.z, '#e6d8ff', 90, 60, 0.7);
+        for (let i = 0; i < 70; i++) {
+          const a = i * 2.39996;
+          const r = wide * (0.25 + 0.7 * Math.sqrt(Math.random()));
+          P.emit({ x: g.x + Math.cos(a) * r, y: g.y - 0.5, z: g.z + Math.sin(a) * r, vx: Math.cos(a) * 7, vy: -10 - Math.random() * 18, vz: Math.sin(a) * 7, spread: 2, life: 1.1, size: 0.9, color: '#ffffff', fadeTo: i % 2 ? this.tipColor : '#9b6bff', drag: 0.7 });
+        }
+      }
+      this.gateDown = down;
       if (dt > 0 && k > 0.2 && sim.player.travel?.kind !== 'up' && Math.random() < dt * 30) {
         const a = Math.random() * Math.PI * 2;
         const r = Math.sqrt(Math.random()) * 2.8 * k;
@@ -3996,7 +4047,7 @@ export class WorldScene {
     this.introSky = falling ? w : upK;
     this.introUp = falling ? 1 : headK;
     // Zoom: a wide lens on the fight, a long one as he looks up, longer still on you as you fall.
-    const zoomed = falling ? 15 : 46 - 28 * upK;
+    const zoomed = falling ? 18 - 3 * smooth01(tr!.t / EMERGE) : 46 - 28 * upK;
     if (w >= 1) {
       cam.position.copy(eye);
       cam.lookAt(look);

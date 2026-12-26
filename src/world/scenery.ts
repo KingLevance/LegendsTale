@@ -306,6 +306,12 @@ function shade(geo: THREE.BufferGeometry, color: string, low = 1): THREE.BufferG
   return g;
 }
 
+const block = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, low = 1) => shade(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), c, low);
+/** The lid of a king's tomb, its foot at nought: `TOMB_RIM` up, it's shut. */
+export const TOMB_RIM = 0.82;
+export const tombLid = () =>
+  mergeGeometries([block(1.28, 0.14, 2.5, 0, 0, 0, '#b4aea2'), block(0.86, 0.1, 2.06, 0, 0.14, 0, '#a29c90'), ...[0.42, 0.24].map((r, i) => shade(new THREE.CylinderGeometry(r, r, 0.05 + i * 0.03, 20).translate(0, 0.26, -0.5), i ? '#a29c90' : '#d9a83a')), block(0.5, 0.05, 0.08, 0, 0.24, 0.35, '#d9a83a'), block(0.36, 0.05, 0.08, 0, 0.24, 0.55, '#d9a83a')])!;
+
 /** The few pieces no pack has. */
 const made = new Map<string, THREE.BufferGeometry>();
 const once = (name: string, make: () => THREE.BufferGeometry) => () => {
@@ -356,17 +362,14 @@ const MADE: Record<string, () => THREE.BufferGeometry> = {
     const box = (r0: number, r1: number, h: number, y: number, c: string, low = 1) => shade(new THREE.CylinderGeometry(r1, r0, h, 4, 1).rotateY(Math.PI / 4).translate(0, y + h / 2, 0), c, low);
     return mergeGeometries([box(0.82, 0.78, 0.3, 0, '#8a8680'), box(0.62, 0.58, 0.2, 0.3, '#77736c'), box(0.5, 0.33, 2.5, 0.5, '#a5a098', 0.8), box(0.47, 0.46, 0.08, 1.2, '#6d6961'), box(0.41, 0.405, 0.08, 2.1, '#6d6961'), box(0.34, 0.0, 0.5, 3, '#e8b23c')])!;
   }),
-  // A king's tomb, of cut stone, with its lid pushed half off, and nobody in it.
-  tombopen: once('tombopen', () => {
-    const block = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, low = 1) => shade(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), c, low);
-    const lid = [block(1.28, 0.14, 2.5, 0, 0, 0, '#b4aea2'), block(0.86, 0.1, 2.06, 0, 0.14, 0, '#a29c90'), ...[0.42, 0.24].map((r, i) => shade(new THREE.CylinderGeometry(r, r, 0.05 + i * 0.03, 20).translate(0, 0.26, -0.5), i ? '#a29c90' : '#d9a83a')), block(0.5, 0.05, 0.08, 0, 0.24, 0.35, '#d9a83a'), block(0.36, 0.05, 0.08, 0, 0.24, 0.55, '#d9a83a')];
-    return mergeGeometries([
+  // A king's tomb, of cut stone, and nobody in it. (Its lid's another thing: see `tombLid`.)
+  tomb: once('tomb', () =>
+    mergeGeometries([
       block(1.5, 0.16, 2.7, 0, 0, 0, '#7d786f'),
       ...[-1, 1].flatMap((k) => [block(0.17, 0.66, 2.36, 0.5 * k, 0.16, 0, '#a5a098', 0.7), block(0.83, 0.66, 0.17, 0, 0.16, 1.095 * k, '#a5a098', 0.7), block(0.05, 0.1, 2.2, 0.6 * k, 0.5, 0, '#d9a83a')]),
       block(0.83, 0.02, 2.02, 0, 0.17, 0, '#15130f'),
-      ...lid.map((g) => g.rotateZ(-0.62).rotateY(0.14).translate(0.93, 0.42, 0.1)),
-    ])!;
-  }),
+    ])!,
+  ),
   // Flags on a string, from one lamp to the next.
   bunting: once('bunting', () => {
     const bits: THREE.BufferGeometry[] = [];

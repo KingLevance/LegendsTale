@@ -89,8 +89,8 @@ const SLIDE_START = 6;
 const SLIDE_REACH = 14;
 
 /** All that the controls show or go by of the battle's state. (Anything more they come to use has to be added here.) */
-type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'clash' | 'cut' | 'dashes' | 'exam' | 'iron' | 'lock' | 'slices' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'wheel'>;
-const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, h.clash !== null, !!h.cut, h.dashes, h.exam?.teach, !!h.lock, h.slices, h.iron, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
+type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'clash' | 'cut' | 'dashes' | 'exam' | 'iron' | 'lock' | 'slices' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'winged' | 'wheel'>;
+const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, h.clash !== null, !!h.cut, h.dashes, h.exam?.teach, !!h.lock, h.slices, h.winged, h.iron, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
 type Props = { input: Input; hud: Shown; spellIcons: (string | null)[]; tags?: (SpellTag | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => boolean; onFlick?: (side: 1 | -1) => boolean; lookOnly?: boolean; noFight?: boolean; noDash?: boolean };
 
 /** Drawn again only when something on them has changed, not each time a foe is hurt or a number ticks over elsewhere on the
@@ -459,6 +459,12 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
         return fit ? <FitMark key={`fit${b.id}`} fit={fit} x={b.x + b.r * 0.75} y={b.y - b.r * 0.75} /> : null;
       })}
       {/* The souls in the Demon Sword: how many swings are left that hurl a slice. Beside the staff, clear of the thumb. */}
+      {hud.winged > 0 && hub && !away && !unseen && (
+        <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - (hud.slices || hud.iron || hud.stored ? 72 : 16) }]} accessibilityLabel={`${hud.winged} seconds of flight left`}>
+          <Text style={[styles.slicesCount, { color: hud.winged <= 6 ? '#ffb35c' : '#9ff5dc' }]}>{hud.winged}</Text>
+          <Text style={styles.slicesLabel}>FLIGHT TIME</Text>
+        </View>
+      )}
       {hud.stored > 0 && hub && !away && !unseen && (
         <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - 16 }]} accessibilityLabel={`${hud.stored} damage stored`}>
           <Text style={[styles.slicesCount, { color: '#fff0b8' }]}>{hud.stored}</Text>

@@ -10,7 +10,7 @@ import { makeBattleSim, Sim, step } from '../sim';
 const ALL = Object.keys(SPELLS) as SpellId[];
 /** The second book (spells2.ts): everything after the first fifteen. */
 const BOOK2 = ALL.slice(15, 47);
-const BOOK3 = ALL.slice(47).filter((id) => SPELLS[id].kind !== 'raise' && SPELLS[id].kind !== 'gather' && id !== 'latticeward' && !SPELLS[id].secret);
+const BOOK3 = ALL.slice(47).filter((id) => SPELLS[id].kind !== 'raise' && SPELLS[id].kind !== 'gather' && SPELLS[id].kind !== 'wings' && id !== 'latticeward' && !SPELLS[id].secret);
 const knows = (id: SpellId): Loadout => ({ staff: 'wand', outfit: 'wizard', spells: [id, 'frostnova', 'spark'] });
 const stats = battleStats({ level: 1, loadout: knows('firebolt') });
 

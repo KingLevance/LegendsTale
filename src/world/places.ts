@@ -81,7 +81,7 @@ export const PIECES: Record<string, PieceDef> = {
   marker: post('grave', 1, 0.35, 1.2, 25),
   coffin: post('grave', 0.75, 0.8, 1, 90, { half: 0.6, along: 'z' }),
   coffinopen: post('grave', 0.75, 0.8, 0.7, 90, { half: 0.6, along: 'z' }),
-  tombopen: post('grave', 1, 0.95, 1, 200, { half: 0.6, along: 'z' }),
+  tomb: post('grave', 1, 0.95, 1, 200, { half: 0.6, along: 'z' }),
   shrinecandles: post('grave', 1.2, 0.7, 2, 140),
   altar: post('grave', 1.9, 1.9, 1.2, 420),
   ribs: post('grave', 9, 2.4, 6, 520, { half: 1.4, along: 'z' }),
@@ -127,7 +127,7 @@ export const GROW = 1.5;
     a helmet); what they pick up, push or sit on is only a little bigger. */
 const KIN: [number, string][] = [
   [1.1, 'scarecrow sign'],
-  [1.2, 'well fence fencebroken graveA graveB graveC coffin coffinopen tombopen postlantern postskull stonepile shrine shrinecandles'],
+  [1.2, 'well fence fencebroken graveA graveB graveC coffin coffinopen tomb postlantern postskull stonepile shrine shrinecandles'],
   [1.3, 'wagon wagonhay cart merchant altar palisade catapult barrel keg cannon'],
   [1.4, 'crates hay rail target headstone marker lumber'],
   [1.5, 'stonefence rack'],
@@ -736,7 +736,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     };
     const way: P[] = [[0, 100], [0, 76], [0, 48], [0, 20], [0, -8], [0, -36], [0, -80]];
     p.road(3.2, ...way);
-    for (const [x, z] of at) p.flat(x, z, 8).road(1.6, [0, z], [x * 0.6, z]).field('paved', x * 0.72, z, 3.4, 3.2).put('crypt', x * 1.12, z, x < 0 ? 0.25 : 0.75).put('tombopen', x * 0.72, z, x < 0 ? 0.25 : 0.75).put('shrinecandles', x * 0.78, z + 4, x < 0 ? 0.25 : 0.75).put('columnflag', x * 0.72, z - 4.4);
+    for (const [x, z] of at) p.flat(x, z, 8).road(1.6, [0, z], [x * 0.6, z]).field('paved', x * 0.72, z, 3.4, 3.2).put('crypt', x * 1.12, z, x < 0 ? 0.25 : 0.75).put('tomb', x * 0.72, z, x < 0 ? 0.25 : 0.75).put('shrinecandles', x * 0.78, z + 4, x < 0 ? 0.25 : 0.75).put('columnflag', x * 0.72, z - 4.4);
     // The way up, lined.
     for (const z of [68, 61]) for (const k of [-1, 1]) p.put('obelisk', 7 * k, z, 0, 0.5);
     p.arch(0, 64.5, 0, 2);
@@ -744,7 +744,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     p.wall('stonefence', [-24, 62], [-24, 34], [3]).wall('stonefence', [24, 60], [24, 26], [2]).wall('stonefence', [-24, 18], [-24, -14], [1, 4]).wall('stonefence', [24, 6], [24, -26], [3]);
     // The top: a round court, columns about it, and the one tomb that oughtn't to be there yet.
     p.flat(0, -62, 21).field('paved', 0, -62, 17, 17, 0, true).ring(['column', 'column', 'columnflag'], 0, -62, 19, 13, 0.06, 0.44).ring(['column', 'columnflag', 'column'], 0, -62, 19, 13, 0.56, 0.94);
-    p.flat(0, -84, 10).put('church', 0, -91, 0, 0.8).put('tombopen', 0, -82, 0, 1.2).put('shrinecandles', -5, -83).put('shrinecandles', 5, -83).dyed('#e0b13c', 'gilt').put('obelisk', -9, -82, 0, 0.62).put('obelisk', 9, -82, 0, 0.62).of();
+    p.flat(0, -84, 10).put('church', 0, -91, 0, 0.8).put('tomb', 0, -82, 0, 1.2).put('shrinecandles', -5, -83).put('shrinecandles', 5, -83).dyed('#e0b13c', 'gilt').put('obelisk', -9, -82, 0, 0.62).put('obelisk', 9, -82, 0, 0.62).of();
     // Older graves on the slopes, and the trees somebody still trims.
     const old = ['graveA', 'headstone', 'graveB', 'marker', 'graveC'];
     for (const [x, z] of [[-34, 44], [34, 34], [-36, 8], [36, -4], [-34, -34]]) for (let i = 0; i < 7; i++) p.put(old[i % 5], x + ((i % 4) - 1.5) * 4.2, z + (Math.floor(i / 4) - 0.5) * 6, 0.02 * (r() - 0.5) * 4);

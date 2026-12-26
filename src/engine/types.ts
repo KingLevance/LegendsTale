@@ -34,7 +34,8 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   | 'mercenary'
   | 'medic'
   | 'dowser'
-  | 'quartermaster';
+  | 'quartermaster'
+  | 'windborne';
 
 /** What the mage wears: how they look, and what it does for them (see outfits.ts). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin'
@@ -67,6 +68,7 @@ export type SpellKind =
   | 'volley' // a fan of missiles (`jumps` of them)
   | 'chain' // strikes a target, then leaps to others close by
   | 'gather' // brings what's lying on the field to you
+  | 'wings' // wings of your own, for a while
   | 'heal' // mends the caster and nearby allies
   | 'ward'; // a shield that soaks up damage for a while
 
@@ -101,6 +103,8 @@ export interface SpellDef {
   /** Taught by nobody, and in nobody's spoils: it has to be given to you. */
   secret?: boolean;
   gathers?: GatherDef;
+  /** How long you can fly for (seconds). */
+  flies?: number;
   /** What it costs you in health: a share of all you could have. (It never takes the last of it.) */
   blood?: number;
 }

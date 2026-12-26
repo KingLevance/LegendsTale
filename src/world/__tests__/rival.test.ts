@@ -84,6 +84,19 @@ describe('a war won before Perrin is beaten', () => {
     expect(lasts(strong)).toBeLessThan(plain / 3);
     expect(lasts(strong)).toBeGreaterThan(8);
   });
+
+  it('is nobody’s short fight in the war you picked, whatever field you picked for it', () => {
+    let hp = 0;
+    let duel = 0;
+    const r = play('border', strong, 5, { contract: 'border', side: 'foe', again: false, grown: 3, seed: 5, job: 'uphold' }, (sim) => {
+      const v = sim.battle!.rival!;
+      hp ||= v.rook?.maxHp ?? 0;
+      if (v.stage === 'here') duel += 1 / 30;
+    });
+    expect(hp / battleStats(strong).power).toBeGreaterThan(130);
+    expect(duel).toBeGreaterThan(20);
+    expect(r.result).toBe('victory');
+  });
 });
 
 describe('the notebook', () => {

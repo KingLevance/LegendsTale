@@ -68,6 +68,28 @@ describe('the ways in', () => {
       expect(sim.battle!.feed.some((f) => f.startsWith('A mage for hire'))).toBe(true);
     });
 
+  it('comes back out of the sky from the other side of the portal, once it’s open', () => {
+    const { sim, input } = arrive(['bolt', 'sky']);
+    const p = sim.player;
+    for (let t = 0; t < 20 && (sim.cut || p.travel); t += DT) step(sim, input, stats, KNOWS, DT);
+    p.travel = { kind: 'away', t: 0, amount: 0, x0: p.x, z0: p.z, back: true };
+    p.down = 0.05;
+    for (let i = 0; i < 10 && !sim.cut; i++) step(sim, input, stats, KNOWS, DT);
+    expect(sim.cut?.id).toBe('come.sky');
+    let seen = false;
+    for (let t = 0; t < 20 && (sim.cut || p.travel); t += DT) {
+      step(sim, input, stats, KNOWS, DT);
+      const gate = sim.cut?.props[0];
+      if (!sim.cut || sim.cut.hidden || seen) continue;
+      seen = true;
+      expect(gate!.h).toBeGreaterThan(0.9);
+      expect(p.y + sim.cut.lift).toBeGreaterThan(gate!.y - 1.5);
+    }
+    expect(seen).toBe(true);
+    expect(p.travel).toBeNull();
+    expect(sim.battle!.feed.some((f) => f === 'Back through the portal!')).toBe(true);
+  });
+
   it('comes back after a fall by the next of them, cut short', () => {
     const { sim, input } = arrive(['bolt', 'door']);
     const p = sim.player;

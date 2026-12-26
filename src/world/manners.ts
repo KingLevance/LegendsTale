@@ -276,8 +276,9 @@ export const MANNERS: Record<OutfitId, Manner> = {
   gravecrown: {
     dash: 'throne',
     carry: 'sceptre',
-    run: { drift: 0.3, lean: -0.1, nod: 0.06, arm: { back: [0.34, -0.5, 0.4], mid: [0.34, -0.48, 0.42], front: [0.34, -0.46, 0.44] } },
-    idle: { pose: { lean: -0.06, nod: 0.08, l: [0.34, -0.56, 0.42], lp: 0.25 }, drift: 0.12, breath: 0, sway: 0.02, rate: 0.14 },
+    // (A king in a procession, whatever he's late for: head up, shoulders back, and every step put down as if it were his ground.)
+    run: { lean: -0.3, nod: 0.12, sway: 0.05, bob: 0.05, twist: 0.1, step: 0.08, arm: { back: [0.36, -0.82, -0.3], mid: [0.4, -0.9, 0.04], front: [0.3, -0.74, 0.44] } },
+    idle: { pose: { lean: -0.06, nod: 0.08, l: [0.34, -0.56, 0.42], lp: 0.25, rf: [-0.2, 0, 0.04], lf: [0.2, 0, 0.1], walk: 0 }, breath: 0, sway: 0.02, rate: 0.14 },
   },
   warchief: {
     dash: 'leap',

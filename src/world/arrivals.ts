@@ -24,10 +24,10 @@ export const ARRIVED: Record<Way, string> = {
   rise: 'A mage for hire comes up through the ground!',
 };
 /** How far in each is taken up when you're only coming back: past the setting of the scene. */
-export const SHORT: Record<string, number> = { 'come.comet': 0.75, 'come.bolt': 0.65, 'come.door': 0.3, 'come.rise': 0.35 };
+export const SHORT: Record<string, number> = { 'come.sky': 0, 'come.comet': 0.75, 'come.bolt': 0.65, 'come.door': 0.3, 'come.rise': 0.35 };
 /** How wide a space is kept clear for it till it's down (nobody of either side stands in the way of the lens, or of you; but
     where the ground goes from under them it's only your own who get off it). */
-export const ROOM: Record<string, number> = { 'come.comet': 5, 'come.bolt': 4.5, 'come.door': 5.5, 'come.rise': 5 };
+export const ROOM: Record<string, number> = { 'come.sky': 4.5, 'come.comet': 5, 'come.bolt': 4.5, 'come.door': 5.5, 'come.rise': 5 };
 
 const VIOLET = '#8f5cff';
 
@@ -87,6 +87,71 @@ function handBack(from: number, to: number, yaw0: number, d0: number, pitch0: nu
   const { p } = st;
   cam(p.x, p.y + 1.35 + 0.35 * k, p.z, lerp(yaw0, yaw0 < 0 ? -Math.PI : Math.PI, k), lerp(d0, 7.5, k), lerp(pitch0, 0.32, k), fov0 * (1 - k));
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Back out of the sky, after a fall (the first time's a longer way down: see stepTravel in sim.ts). Seen from the ground:
+// it opens, something's coming, and then it's you.
+const SK = { tear: 0.05, coming: 0.35, out: 0.8, turn: 1.12, crash: 1.45, end: 2.5 };
+const SKY_UP = 17;
+defineCut('come.sky', {
+  name: '',
+  dur: SK.end,
+  reach: 0,
+  area: 0,
+  worth: 0,
+  run() {
+    const { c, t } = st;
+    slow(t < SK.crash ? 0.45 : during(SK.crash, SK.crash + 0.2) ? 0.1 : 1);
+    const g0 = ground(c.px, c.pz);
+    const top = g0 + SKY_UP;
+    const open = easeOut(seg(SK.tear, SK.tear + 0.5)) * (1 - sm(seg(SK.turn, SK.crash + 0.2)));
+    const surge = seg(SK.coming, SK.out) * (1 - seg(SK.out, SK.turn));
+    gate(0, c.px, top, c.pz, c.px, g0, c.pz, 3.6 * (1 + 0.12 * surge), open, 0.4 + surge);
+    if (open > 0.02) light(c.px, top - 1.5, c.pz, (4 + 6 * surge) * open, 26, 0.1, VIOLET);
+    if (on(SK.tear)) {
+      sound('portal_open', c.px, c.pz, 200, 1);
+      flare(c.px, top - 0.3, c.pz, 5, 0.4);
+    }
+    if (during(SK.coming, SK.out)) prop(1, 'orb', c.px, top - 0.1, c.pz, 1.5 * surge * surge, 1);
+    // (It's hidden by the portal itself till it's through: it starts from the other side of it.)
+    const k = seg(SK.out - 0.06, SK.crash);
+    const lift = (SKY_UP + 1.8) * (1 - 0.4 * k - 0.6 * k * k);
+    stand(c.px, c.pz, c.yaw, lift);
+    if (t < SK.out - 0.06) vanish();
+    else if (t < SK.crash) {
+      tumble(1.45 * (1 - sm(seg(SK.turn, SK.crash - 0.06))));
+      if (t < SK.turn) pose({ ...REST, hang: 1, lean: 0.1, nod: -0.6, r: [-0.6, -0.4, -0.6], l: [0.6, -0.4, -0.6], rf: [-0.14, -0.95, -0.15], lf: [0.16, -0.9, -0.3] });
+      sparks(c.px, g0 + lift + 1, c.pz, 4, 1.6, { life: 0.7, size: 0.4, color: c.core, fadeTo: c.color, drag: 1 });
+      sparks(c.px, g0 + lift + 1, c.pz, 1, 1.2, { life: 1.1, size: 0.7, color: VIOLET, fadeTo: '#2a1d42', drag: 1.4 });
+    }
+    if (on(SK.out)) {
+      sound('appear', c.px, c.pz, 200, 1);
+      sound('dive', c.px, c.pz, 200, 1);
+      flare(c.px, top - 0.5, c.pz, 7, 0.35, '#ffffff');
+      for (let i = 0; i < 20; i++) {
+        const a = i * 2.4;
+        sparks(c.px + Math.sin(a) * 2.4, top - 0.2, c.pz + Math.cos(a) * 2.4, 3, 6, { life: 0.8, size: 0.4, color: '#ffffff', fadeTo: c.color, gravity: 14, drag: 0.6 });
+      }
+      shake(0.3);
+    }
+    if (on(SK.turn)) act('2H_Melee_Attack_Chop', 0.42, true);
+    if (during(SK.out, SK.crash)) lines(0.7);
+    if (on(SK.crash)) {
+      act('Jump_Land', 0.6);
+      down(1);
+      crush(c.px, c.pz, 3);
+      boom(c.px, g0 + 0.6, c.pz, 3.6);
+      shock(c.px, c.pz, 18, 0.6);
+      sound('explosion', c.px, c.pz, 200, 0.8);
+      sound('slam', c.px, c.pz, 200, 1);
+    }
+    if (t < SK.crash + 0.1) {
+      const { x, z } = lookout(0, 9.6, 0.5);
+      const j = sm(seg(SK.out, SK.crash - 0.05));
+      camAt(x, ground(x, z) + 1.4, z, c.px, lerp(top - 2.5, g0 + Math.max(0, lift) + 1.1, j), c.pz, 14 - 8 * j);
+    } else handBack(SK.crash + 0.1, SK.end, c.mem[0] || 0.01, 6.6, 0.08);
+  },
+});
 
 // ---------------------------------------------------------------------------------------------------------------
 // A star, that comes in from behind your own lines and ploughs up the ground among them.

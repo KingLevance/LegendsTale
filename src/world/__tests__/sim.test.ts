@@ -571,7 +571,8 @@ describe('travel by portal', () => {
     expect(sim.witness).toBeNull();
     run(sim, makeInput(), 1);
     expect(sim.gate?.sky).toBe(true);
-    run(sim, makeInput(), 1.5);
+    // (There's a moment of being seen to come, first.)
+    run(sim, makeInput(), 1.8);
     expect(sim.player.y).toBeLessThan(sim.gate!.y - 2.1);
   });
   it("Magacia's portal pulls you in, then you're gone", () => {

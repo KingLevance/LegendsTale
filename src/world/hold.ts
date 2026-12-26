@@ -109,11 +109,11 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
       laid = false;
       for (const l of arms) l.bones.forEach((o, i) => o.quaternion.copy(l.was[i]));
     },
-    /** `free`: nothing else has a claim on the arms; `going`: on the move. */
-    update(dt: number, free: boolean, going: boolean) {
+    /** `free`: nothing else has a claim on the arms; `going`: on the move; `easy`: whatever has a claim on them is in no hurry. */
+    update(dt: number, free: boolean, going: boolean, easy = false) {
       calm = free ? calm + dt : 0;
       const want = calm > 0.25 && (hold.moving || !going) ? 1 : 0;
-      on += (want - on) * Math.min(1, dt * (want ? 7 : free ? 9 : 30));
+      on += (want - on) * Math.min(1, dt * (want ? 7 : free || easy ? 9 : 30));
       const k = on * on * (3 - 2 * on);
       if (held && hold.slip) held.position.y = hold.slip * k;
       if (on < 0.004) return;

@@ -45,6 +45,10 @@ export interface Hunt {
   line: string | null;
   lineLeft: number;
   queue: string[];
+  /** You've gone on from it (see `lastWords`). */
+  read?: boolean;
+  /** What they say when they're down waits for you. (Not on the King's Stair: there's always somebody else to come.) */
+  waits?: boolean;
   hint: string | null;
   hintLeft: number;
   /** When you were last told that they're guarded. */
@@ -85,10 +89,18 @@ export function say(h: Hunt, lines: string[]) {
   h.lineLeft = 0;
   h.line = null;
 }
+/** They're down, and there's nobody left to fight: what they say to you then waits till you go on. */
+export const lastWords = (h: Hunt) => !!h.waits && h.over && (!!h.line || h.queue.length > 0);
+/** On to the next thing they've to say. */
+export function hurryHunt(h: Hunt) {
+  h.lineLeft = Math.min(h.lineLeft, 0.01);
+  h.read = !!h.line;
+}
 /** What's being said, a line at a time, for as long as it takes to read. */
 export function talkHunt(h: Hunt, dt: number) {
   h.hintLeft = Math.max(0, h.hintLeft - dt);
-  if ((h.lineLeft -= dt) > 0) return;
+  if ((h.lineLeft -= dt) > 0 || (lastWords(h) && h.line && !h.read)) return;
+  h.read = false;
   h.line = h.queue.shift() ?? null;
   h.lineLeft = h.line ? 1.3 + h.line.length * 0.048 : 0;
 }
@@ -255,13 +267,13 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
 export function huntView(h: Hunt, color: string): RivalView | null {
   const u = h.who;
   if (!u) return null;
-  return { who: h.def.name, color, text: h.line, hint: h.hintLeft > 0 ? h.hint : null, foe: h.over ? null : Math.max(0, Math.round((u.hp / u.maxHp) * 100) / 100), name: h.def.name, waits: false, element: u.element };
+  return { who: h.def.name, color, text: h.line ?? (lastWords(h) ? h.queue[0] : null), hint: h.hintLeft > 0 ? h.hint : null, foe: h.over ? null : Math.max(0, Math.round((u.hp / u.maxHp) * 100) / 100), name: h.def.name, waits: lastWords(h), element: u.element };
 }
 
 /** ...and when there's somebody else there with something to say about it. */
 export function huntTalk(r: Rival, v: RivalView): RivalView {
-  const said = r.line && !v.text ? rivalView(r) : null;
-  return said ? { ...v, who: said.who, color: said.color, text: said.text } : v;
+  const said = v.text ? null : rivalView(r);
+  return said?.text ? { ...v, who: said.who, color: said.color, text: said.text, waits: said.waits } : v;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

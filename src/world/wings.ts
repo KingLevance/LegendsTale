@@ -17,6 +17,10 @@ const STROKE = 0.5;
 /** The camera looks down past this (or up past that) and you go down (or up) the way it's looking. */
 const DOWNWARD = 0.55;
 const UPWARD = 0.14;
+/** Windborne's wings: their colours; and with this long left they're going (they thin out, and shed). */
+export const GALE = '#3fdcae';
+export const GALE_CORE = '#effff9';
+export const FADING = 6;
 /** How long the roll of a dash in the air takes. */
 export const ROLL = 0.5;
 

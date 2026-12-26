@@ -16,11 +16,15 @@ export const SAID = 2.3;
 const soft = (k: number) => k * k * (3 - 2 * k);
 const share = (t: number, from: number, to: number) => soft(Math.min(1, Math.max(0, (t - from) / (to - from))));
 
-/** How they stand `t` seconds into the `n`th thing they've said; null once the hand's down again. */
-export function speaking(t: number, n: number): Stance | null {
+/** What the hand's doing `t` seconds into the `n`th thing they've said, and how far it's up into it; null once it's down
+    again. (It's laid over however they're standing, so what they stand like is never let go of: see `aside`.) */
+export function speaking(t: number, n: number): { pose: Stance; k: number } | null {
   if (t < 0 || t >= SAID) return null;
   const [a, b] = WAYS[Math.abs(n) % WAYS.length];
   // (Up, a beat on the word and back off it, a smaller one, and down.)
   const beat = share(t, 0.4, 0.65) - 0.7 * share(t, 0.75, 1.05) + 0.4 * share(t, 1.1, 1.3) - 0.5 * share(t, 1.35, 1.6);
-  return between(LEFT_ALONE, between(a, b, beat), share(t, 0, 0.45) * (1 - share(t, SAID - 0.7, SAID)));
+  return { pose: between(a, b, beat), k: share(t, 0, 0.45) * (1 - share(t, SAID - 0.7, SAID)) };
 }
+
+/** A page held up in front of them, to be read from. (Where it is in the hand: see chamber.ts.) */
+export const READING: Stance = say([-0.02, -0.3, 0.62], { nod: 0.2, look: 0.08, lp: 0 });

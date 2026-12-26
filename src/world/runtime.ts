@@ -34,7 +34,7 @@ import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
 import { type ClimbView, climbLabel, climbView } from './climb';
-import { huntLabel, huntTalk, huntView } from './hunt';
+import { huntLabel, huntTalk, huntView, hurryHunt, lastWords } from './hunt';
 import type { Marked } from './plate';
 import { dealWays } from './arrivals';
 import { aimTarget, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
@@ -76,6 +76,8 @@ export interface HudSnapshot {
   resonance: number;
   /** How many slices the souls in the Demon Sword are still good for (0: none). */
   slices: number;
+  /** Seconds left of Windborne (0: none). */
+  winged: number;
   /** How much there is on Holdfast's ball (0: nothing). */
   iron: number;
   /** What the mirror has taken in and not given back (0: nothing). */
@@ -216,9 +218,11 @@ const anew = () => Math.floor(Math.random() * 1e9);
 export function moodOf(b: Sim['battle']): HudSnapshot['mood'] {
   if (b?.king?.stage === 'mind') return 'memory';
   if (b?.night?.kind === 'records') return 'sneak';
-  // (Till you're done following her. What's said at the stone has only the snow behind it.)
+  // (Till you're done with going unseen: and then something quiet, for what's said. Never nothing at all: after the
+  // sneaking music, silence sounds like something's broken.)
   if (b?.cause?.stage === 'hunt') return 'sneak';
-  if (b?.stalk) return ['stone', 'talk', 'done'].includes(b.stalk.stage) ? null : 'sneak';
+  if (b?.cause && ['held', 'after', 'done'].includes(b.cause.stage)) return 'memory';
+  if (b?.stalk) return ['stone', 'talk', 'done'].includes(b.stalk.stage) ? 'memory' : 'sneak';
   if (b?.night?.kind === 'embers') return 'sundering';
   if (b?.night?.kind === 'tombs') return b.night.stage === 'keeper' ? 'boss' : 'memory';
   const s = b?.siege;
@@ -555,7 +559,7 @@ export class WorldRuntime {
     const r = this.sim.battle?.rival;
     if (r) hurryRival(r);
     const h = this.sim.battle?.hunt;
-    if (h?.line) h.lineLeft = Math.min(h.lineLeft, 0.01);
+    if (h) hurryHunt(h);
   }
 
   /** The courier's papers have been read, and put away. */
@@ -604,8 +608,8 @@ export class WorldRuntime {
     if (this.told) rookLeaves(this.sim);
     // (Somebody at the exam is talking to you: it all goes on, but for you.)
     // (And so is somebody in the middle of a truce.)
-    const { exam, rival } = this.sim.battle ?? {};
-    if ((exam && heeding(exam)) || (rival && awaits(rival) && !this.sim.battle!.result)) {
+    const { exam, rival, hunt } = this.sim.battle ?? {};
+    if ((exam && heeding(exam)) || (((rival && awaits(rival)) || (hunt && lastWords(hunt))) && !this.sim.battle!.result)) {
       i.moveX = i.moveY = i.lookYaw = i.lookPitch = i.spin = 0;
       i.heavy = i.cast = i.jump = i.jumpHeld = i.blink = i.special = i.interact = false;
       i.spells.fill(false);
@@ -790,6 +794,7 @@ export class WorldRuntime {
       resonance: this.stats.resonance,
       power: stats.power,
       slices: p.slices,
+      winged: Math.ceil(p.winged ?? 0),
       iron: p.iron,
       stored: Math.round(p.stored),
       charged: p.charge >= CHARGE_FULL,

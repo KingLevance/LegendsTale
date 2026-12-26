@@ -242,7 +242,6 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const bossFight = !!contract && contract.kind === 'raid' && hud.waves > 0 && hud.wave >= hud.waves;
   const bout = hud.exam?.fight ?? 'none';
   const rivalry = hud.rival?.foe != null;
-  // (There's nothing playing at Eskerfell but the snow, once you're done sneaking up the road to it.)
   const song = telling ? 'after' : hud.mood ? hud.mood : contract?.id === LANTERN_ID || hud.sneaking ? null : contract ? (isKing(contract.id) ? 'king' : contract.id === SUNDERING ? 'sundering' : bossFight || rivalry ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town';
   useEffect(() => setMusic(song), [song]);
   // (What you're carrying, ready to be heard: each great move has sounds of its own.)

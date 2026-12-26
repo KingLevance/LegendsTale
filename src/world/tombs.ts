@@ -83,7 +83,9 @@ export function stepTombs(s: Tombs, r: Rival, sim: Sim, _dt: number, kit: NightK
     next.is = 'gone';
     say(r, said.stones[s.read]);
     s.read++;
-    kit.sound('page', p.x, p.z);
+    // (And the seal on it goes, and the lid with it: see nightview.ts.)
+    kit.sound('slam', next.x, next.z);
+    kit.sound('shimmer', next.x, next.z);
     kit.feed(`${s.read} of ${s.things.length} stones read`);
     const n = WAKES[s.read];
     if (s.read === s.things.length) to('top');

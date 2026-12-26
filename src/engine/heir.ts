@@ -71,7 +71,7 @@ export const HEIR: Record<Path, Heir> = {
       ['arbiter', 'Shut the door, please. I’ve sent the four advisers out, so nobody can hear us.'],
       ['arbiter', 'There was a new order on the chair this morning. Whoever’s in charge wants somebody to take his place. I don’t know who he is. I’ve never met him.'],
       ['arbiter', 'He’s picked two people from the Concord, and you’re one of them. He’ll take whichever of you plans the next war. I’m not allowed to tell you who the other person is.'],
-      ['arbiter', 'This is their plan. I’ve covered up the name. You get to go first, but if you don’t choose a war, we’ll use this one.'],
+      ['arbiter', 'This is the other person’s plan. I’ve covered up their name. You get to go first, but if you don’t choose a war, we’ll use this one.'],
       ['arbiter', 'I’d rather use yours, to be honest. Burning four villages makes people angry for a year, and then we have to do it all again. One big war lasts much longer.'],
     ],
     sign: 'The name has been covered up',

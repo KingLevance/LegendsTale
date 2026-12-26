@@ -21,6 +21,6 @@ describe('which spell is which', () => {
     for (const by of ['school', 'rarity', 'damage'] as const) expect(new Set(inOrder(all, by)).size).toBe(all.length);
     const stars = inOrder(all, 'rarity').map((s) => rarityOf(s).stars);
     expect(stars).toEqual([...stars].sort((a, b) => b - a));
-    expect(inOrder(all, 'damage').at(-1)!.kind).toMatch(/heal|ward|raise|blast|gather/);
+    expect(inOrder(all, 'damage').at(-1)!.kind).toMatch(/heal|ward|raise|blast|gather|wings/);
   });
 });

@@ -21,6 +21,8 @@ function play(seed: number, run: (sim: Sim, input: Input, t: number) => void, un
   const said: string[] = [];
   let result: { victory: boolean } | undefined;
   let hunted = 0;
+  let winged = false;
+  let aloft = false;
   let cast = 0;
   for (let t = 0; t < until && !result; t += 1 / 30) {
     const input = makeInput();
@@ -28,6 +30,12 @@ function play(seed: number, run: (sim: Sim, input: Input, t: number) => void, un
     const p = sim.player;
     readOn(sim);
     p.hp = stats.maxHp;
+    // (Up on the wind when he comes, if you like: it won't carry you.)
+    if (s.hush && !p.travel && !winged) {
+      winged = true;
+      p.winged = 40;
+    }
+    if (s.hush && winged) aloft ||= !!p.wings?.open;
     // (Walked to each house; and trying every button there is, once he's about.)
     const next = s.houses.find((h) => !h.lost);
     if (s.stage === 'raid' && next && !p.travel && p.onGround && t % 3 < 1.6) Object.assign(p, { x: next.o.x + next.o.r + 1.5, z: next.o.z });
@@ -44,6 +52,7 @@ function play(seed: number, run: (sim: Sim, input: Input, t: number) => void, un
     const { line } = sim.battle!.rival!;
     if (line && said[said.length - 1] !== line) said.push(line);
   }
+  expect(aloft).toBe(false);
   return { sim, said, result, hunted, cast, s: sim.battle!.cause! };
 }
 const walk = (sim: Sim, input: Input, at: { x: number; z: number }) => {

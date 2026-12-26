@@ -193,6 +193,16 @@ export class Poser {
         h.copy(U).multiplyScalar(pump * 0.65 - 1).addScaledVector(L, (0.6 - 0.3 * pump) * l.side).addScaledVector(F, -0.3 - 0.7 * pump);
         // (Behind the back it's out to the side: bent downward there, the forearm looks to have been put on the wrong way.)
         if (tucked) h.lerp(d.copy(TA).multiplyScalar(l.side).addScaledVector(TU, -0.12).addScaledVector(TF, -0.25), tucked);
+        // (And the nearer it is to being let go of, the nearer to where it's going to be then. The hand did that and the
+        // elbow didn't: whoever put a hand out to talk had that arm bent, and straight again, all at once.)
+        const own = Math.min(1, Math.max(0, swing * 2 - 1)) * (1 - pump);
+        if (own > 0) {
+          const s0 = at(l.top, a);
+          e.subVectors(at(l.end, c), s0).normalize();
+          d.subVectors(at(l.mid, b), s0);
+          d.addScaledVector(e, -d.dot(e));
+          if (d.lengthSq() > 1e-10) h.normalize().lerp(d.normalize(), own * own * (3 - 2 * own));
+        }
       }
       this.bend(l, g, h);
       if (open > 0) {

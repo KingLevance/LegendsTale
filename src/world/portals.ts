@@ -85,6 +85,19 @@ const fragmentShader = `
     float k = (g.y - h) / (w * 4.2);
     return max(s, step(0.0, k) * step(abs(g.x - x), w * 1.5 * (1.0 - k)));
   }
+  float hash(float n) { return fract(sin(n * 12.9898 + 4.1) * 43758.5453); }
+  float stroke(vec2 p, vec2 a, vec2 b) { vec2 e = b - a; return length(p - a - e * clamp(dot(p - a, e) / dot(e, e), 0.0, 1.0)); }
+  // One of the marks round it, in a box from -1 to 1: how far from its nearest line. A stave, and what's crossed on it.
+  float rune(vec2 p, float h) {
+    float side = hash(h + 9.0) < 0.5 ? -1.0 : 1.0;
+    float d = stroke(p, vec2(0.0, -0.85), vec2(0.0, 0.85));
+    if (hash(h) < 0.5) d = min(d, abs(length(p - vec2(0.0, 0.3)) - 0.42));
+    else d = min(d, min(stroke(p, vec2(0.0, 0.8), vec2(0.6 * side, 0.25)), stroke(p, vec2(0.6 * side, 0.25), vec2(0.0, -0.1))));
+    if (hash(h + 3.0) < 0.6) d = min(d, stroke(p, vec2(-0.6, -0.35 - 0.3 * side), vec2(0.6, -0.35 + 0.3 * side)));
+    else d = min(d, stroke(p, vec2(-0.45, -0.8), vec2(0.45, -0.8)));
+    if (hash(h + 6.0) < 0.4) d = min(d, length(p - vec2(-0.7 * side, 0.45)) - 0.08);
+    return d;
+  }
   void main() {
     // It opens as a crack, up and down first and then out.
     vec2 q = vP / vec2(mix(0.03, 1.0, smoothstep(0.2, 1.0, uOpen)), mix(0.2, 1.0, smoothstep(0.0, 0.6, uOpen)));
@@ -153,11 +166,11 @@ const fragmentShader = `
 
     // The ring of marks round it, turning.
     float R = length(vP);
-    float s = (atan(vP.y, vP.x) / TAU + uTime * 0.012) * 26.0;
-    vec2 cell = vec2(fract(s), (R - 1.42) / 0.13);
-    vec2 bit = floor(cell * vec2(5.0, 5.0));
-    float mark = step(0.0, cell.y) * step(cell.y, 1.0) * step(1.0, bit.x) * step(bit.x, 3.0) * step(0.5, n(vec2(floor(mod(s, 26.0)) * 0.37 + bit.x * 0.21, bit.y * 0.19 + 0.1)));
-    float hoop = smoothstep(0.012, 0.004, abs(R - 1.38)) + smoothstep(0.018, 0.006, abs(R - 1.6));
+    float px = fwidth(R);
+    float s = (atan(vP.y, vP.x) / TAU + uTime * 0.012) * 40.0;
+    float mark = 0.0;
+    if (abs(R - 1.49) < 0.1) mark = smoothstep(0.13 + px * 16.0, 0.13 - px * 6.0, rune(vec2((fract(s) - 0.5) * 0.234, R - 1.49) / 0.066, floor(mod(s, 40.0))));
+    float hoop = smoothstep(0.006 + px, 0.004, abs(R - 1.38)) + smoothstep(0.009 + px, 0.006, abs(R - 1.6));
     edge += (uFire * 0.6 + 0.4) * (mark + hoop) * uMarks * smoothstep(0.7, 1.0, uOpen) * 0.85;
 
     float m = smoothstep(0.015, -0.015, d);

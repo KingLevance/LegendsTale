@@ -90,6 +90,7 @@ import './spells7';
 import './spells8';
 import './spells9';
 import './spells10';
+import './spells11';
 import { CAUGHT, caught, type Gather, MOTE, startGather, stepGathers } from './gather';
 import { SWARM_GREAT, whim } from './locusts';
 import { CRUISE, makeWings, ROLL, soar, wingButton, type Wings } from './wings';
@@ -110,6 +111,9 @@ const WING_DASH = 1.6;
 const STOOP_REACH = 18;
 const STOOP_SPEED = 40;
 const STOOP_BOUNCE = 17;
+/** Windborne: how hard it throws you up, and how fast you come down once it's gone. */
+const WIND_LIFT = 24;
+const LET_DOWN = 5.5;
 /** A dash: this far, over this long (off like a shot, easing into your run), and this soon again. */
 const BLINK_DISTANCE = 8.5;
 const BLINK_TIME = 0.24;
@@ -206,7 +210,9 @@ export const SPIN_TIME = 3.0;
 // the portal tears open overhead (GATE_OPEN in), and you fall out of it (INTRO_TIME in).
 export const LOOK_UP = 3.4;
 export const GATE_OPEN = 4.0;
-export const INTRO_TIME = 5.6;
+export const INTRO_TIME = 5.25;
+/** ...having been seen coming, from far down inside it, for this long. */
+export const EMERGE = 0.75;
 const SPIN_AT = 46;
 const SPIN_PACE = 0.12;
 /** Seconds over which the dive (and the world's clock) gets back up to speed afterwards. */
@@ -246,6 +252,8 @@ const ARB_HP = 100;
 /** ...and the King's, over all three parts of it. */
 const KING_HP = 310;
 const ROOK_WAR_GROW = 0.14;
+/** ...and in the war you picked, over what he'd have on any other day. */
+const ROOK_LAST = 1.3;
 const ROOK_ALLY_HP = 2.2;
 /** What a whole health bar's worth of one of their moves does to a foe, in blows of a champion. */
 const ROOK_ALLY_BLOW = 4.5;
@@ -356,8 +364,11 @@ export interface Player {
       air has been struck; and seconds left of hanging there while you do. */
   plunge: number;
   aired: boolean;
-  /** With the Demon Sword, and off the ground: its wings, open or folded. */
+  /** With the Demon Sword (or Windborne), and off the ground: the wings, open or folded. */
   wings?: Wings | null;
+  /** Seconds left of Windborne's; and they're gone, and you're being let down gently. */
+  winged?: number;
+  settling?: boolean;
   hover: number;
   /** The shield of hexagons, while it's up and for a moment after (see lattice.ts). */
   lattice?: Lattice | null;
@@ -1296,6 +1307,7 @@ function arrive(sim: Sim, h: Hunt, b: Battle, x: number, z: number) {
 /** And is put down: whatever was with them goes too. */
 function huntOver(sim: Sim, h: Hunt, u: Unit) {
   h.over = true;
+  h.waits = !sim.battle?.climb;
   if (sim.battle?.shut) {
     for (const o of sim.battle.shut) o.broken = true;
     sim.cues.push({ type: 'sound', id: 'chain', x: sim.battle.shut[1].x, z: sim.battle.shut[1].z, reach: 120, vol: 1 });
@@ -1307,7 +1319,7 @@ function huntOver(sim: Sim, h: Hunt, u: Unit) {
 }
 
 /** The least hard any of the wars picked late in the story is. (The first contracts are easier than this for whoever's just starting.) */
-const LATE_JOB = 1.4;
+const LATE_JOB = 2.8;
 /** A battlefield with both sides mustered for the given contract. */
 export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null, scroll: SpellId | null = null, from = 1, feather = false): Sim {
   const posted = CONTRACT_BY_ID[contractId];
@@ -1411,7 +1423,9 @@ function rivalKit(sim: Sim, b: Battle, stats: BattleStats): RivalKit {
   return {
     spawn(team, x, z) {
       const s = freeSpot(sim.arena, x, z, 0.6);
-      if (team === 1) return spawnRook(sim, 1, s.x, s.z, stats, matched(stats.power, contract.tier) * ROOK_WAR_HP * (1 + ROOK_WAR_GROW * (b.rival?.call.grown ?? 0)));
+      // (In the war you picked, he's a match for whoever you are by then, on whatever field it is.)
+      const health = b.rival?.call.job ? stats.power * ROOK_LAST : matched(stats.power, contract.tier);
+      if (team === 1) return spawnRook(sim, 1, s.x, s.z, stats, health * ROOK_WAR_HP * (1 + ROOK_WAR_GROW * (b.rival?.call.grown ?? 0)));
       const scale = Math.pow(contract.difficulty, 0.96) * 1.05 * 1.3;
       const u = spawnRook(sim, 0, s.x, s.z, stats, UNITS.brute.hp * scale * ROOK_ALLY_HP);
       u.damage = UNITS.brute.damage * scale;
@@ -1525,8 +1539,8 @@ function fence(sim: Sim, s: { x: number; z: number; r: number }, dt: number) {
     const out = (u.vx * dx + u.vz * dz) / d;
     if (out > 0) Object.assign(u, { vx: u.vx - (out * dx) / d, vz: u.vz - (out * dz) / d });
     // (A rock in the way: round it, then.)
-    const at = u.outside > 2.5 && over > 0.5 ? freeSpot(sim.arena, s.x + (dx / d) * (s.r - 4), s.z + (dz / d) * (s.r - 4), 0.5 * u.def.scale) : null;
-    const k = 1 - Math.min(over, 7 * dt) / d;
+    const at = u.outside > 1.2 && over > 0.5 ? freeSpot(sim.arena, s.x + (dx / d) * (s.r - 4), s.z + (dz / d) * (s.r - 4), 0.5 * u.def.scale) : null;
+    const k = 1 - Math.min(over, Math.max(7, over * 2) * dt) / d;
     Object.assign(u, at ?? { x: s.x + dx * k, z: s.z + dz * k });
     if (over > 0.5) u.moving = true;
     u.y = sim.arena.heightAt(u.x, u.z) + (u.leap ?? 0) + u.air;
@@ -3224,6 +3238,9 @@ function aimPoints(sim: Sim, camYaw: number, target: Unit | null, speed: number)
   return { from, to: { x, y: sim.arena.heightAt(x, z) + target.def.scale * 0.9, z } };
 }
 
+/** Somewhere there's room to fly. */
+const skyOver = ({ arena }: Sim) => !arena.school && !arena.tower && !arena.lodge;
+
 function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats, blade: string): boolean {
   // Every spell is a script (spells.ts): this only says where it's aimed, at whom, and what it's worth.
   const p = sim.player;
@@ -3244,7 +3261,7 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
   let targets: Unit[] = target ? [target] : [];
   const yaw = target ? Math.atan2(target.x - p.x, target.z - p.z) : Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
   const living = (u: Unit) => u.team === 1 && u.state !== 'dead';
-  if (spell.kind === 'nova' || spell.kind === 'heal' || spell.kind === 'ward' || spell.kind === 'raise' || spell.kind === 'gather') at = { x: p.x, y: p.y, z: p.z };
+  if (spell.kind === 'nova' || spell.kind === 'heal' || spell.kind === 'ward' || spell.kind === 'raise' || spell.kind === 'gather' || spell.kind === 'wings') at = { x: p.x, y: p.y, z: p.z };
   else if (spell.kind === 'chain') {
     // Lightning needs something to strike (a wider look around than a missile gets), then leaps to whoever is nearest
     // the one it last struck.
@@ -3470,6 +3487,14 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       const g = startGather(d);
       (p.gathers ??= []).push(g);
       return g;
+    },
+    wings(sec) {
+      if (!skyOver(sim)) return;
+      p.winged = sec;
+      p.settling = p.onGround = false;
+      p.plunge = 0;
+      p.wings = { ...makeWings(), open: true, beats: 1, rush: 0.4 };
+      p.vy = WIND_LIFT;
     },
     ward(amount) {
       p.shield = amount;
@@ -3726,6 +3751,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   if (p.travel || p.down > 0 || sim.cut) {
     p.charge = p.plunge = p.hover = p.vx = p.vz = 0;
     p.dash = p.wings = null;
+    if (!sim.cut) p.winged = 0;
   }
   if (p.travel) {
     p.lit = false;
@@ -3799,12 +3825,18 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     if (!(latticeUp(p.lattice) && p.lattice.held) && !p.grudge) p.mana = Math.min(stats.maxMana, p.mana + stats.manaRegen * dt);
   }
 
-  // The Demon Sword's wings: yours whenever you're off the ground out of doors.
-  if (weapon.id !== 'demonblade' || p.onGround || arena.school || arena.tower || arena.lodge) p.wings = null;
+  // The Demon Sword's wings, or the wind's: yours whenever you're off the ground out of doors. (Not with Perrin about: he'd
+  // know you by them.)
+  const had = p.winged ?? 0;
+  p.winged = sim.battle?.cause?.hush ? 0 : Math.max(0, had - dt);
+  if (p.onGround) p.settling = false;
+  else if ((had > 0 && !p.winged && weapon.id !== 'demonblade') || (sim.battle?.cause?.hush && p.wings)) p.settling = true;
+  if (!(weapon.id === 'demonblade' || p.winged || p.settling) || p.onGround || !skyOver(sim)) p.wings = null;
   else p.wings ??= makeWings();
   const wings = p.wings;
+  if (wings && p.settling) wings.open = false;
   if (wings) {
-    if (p.plunge === 0) {
+    if (p.plunge === 0 && !p.settling) {
       if (wingButton(wings, p, input.jump, input.jumpHeld, dt)) sim.cues.push({ type: 'sound', id: input.jump ? 'cast_whoosh' : 'swing_heavy', x: p.x, z: p.z, reach: 40, vol: input.jump ? 0.5 : 0.28 });
       input.jump = false;
     }
@@ -3947,6 +3979,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     }
   } else if (p.hover > 0) p.vy += (1.2 - p.vy) * Math.min(1, 12 * dt);
   else if (!p.dash && !flying) p.vy -= GRAVITY * dt;
+  if (p.settling && p.plunge === 0) p.vy = Math.max(p.vy, -LET_DOWN);
   p.y += p.vy * dt;
   const roof = wings && !flying ? roofAt(arena, p.x, p.z) : null;
   const onRoof = !!roof && p.y <= roof.top && p.y - p.vy * dt >= roof.top - 0.6;
@@ -4039,7 +4072,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     const u = lockedUnit(sim) ?? aimTarget(sim, input.camYaw, 0.9);
     return !!u && Math.hypot(u.x - p.x, u.z - p.z) < STOOP_REACH;
   };
-  const aloft = cast && !p.onGround && !p.aired && p.y - ground > 0.9 && !(wings && (p.slices > 0 || (wings.open && !stooped())));
+  const aloft = cast && !p.onGround && !p.aired && p.y - ground > 0.9 && !(wings && (p.slices > 0 || (wings.open && (!CLOSE[weapon.kind] || !stooped()))));
   if (cast && p.staffCd === 0 && fight && p.charge === 0 && (aloft || p.blinked < DASH_WINDOW) && armed(p, weapon)) {
     if (aloft) {
       p.aired = true;
@@ -4453,7 +4486,11 @@ function stepTravel(sim: Sim, input: Input, stats: BattleStats, dt: number): Sim
         // Hanging in the air while the world crawls below.
         tr.spin = Math.min(1, tr.spin! + dt / SPIN_TIME);
         p.vy += (-2.2 - p.vy) * Math.min(1, 6 * dt);
-      } else if (tr.t < 0.45) p.vy = -3;
+      } else if (!tr.back && tr.t < EMERGE) {
+        // (Not out of it yet: then all at once.)
+        p.vy = 0;
+        if (tr.t + dt >= EMERGE) p.vy = -22;
+      } else if (tr.back && tr.t < 0.45) p.vy = -3;
       else {
         const sy = Math.sin(input.camYaw);
         const cy = Math.cos(input.camYaw);
@@ -4578,7 +4615,7 @@ function comeBack(sim: Sim, stats: BattleStats, dt: number, input: Input) {
   const ground = arena.heightAt(s.x, s.z);
   Object.assign(p, { x: s.x, z: s.z, y: ground + RETURN_HEIGHT, vy: 0, onGround: false, hp: stats.maxHp, mana: stats.maxMana, down: 0 });
   const way = sim.coming?.ways[(sim.drops.length - 1) % sim.coming.ways.length] ?? 'sky';
-  if (way !== 'sky') return come(sim, way, input, true);
+  if (sim.coming) return come(sim, way, input, true);
   p.travel = { kind: 'drop', t: 0, amount: 0, x0: s.x, z0: s.z, back: true, height: RETURN_HEIGHT };
   sim.gate = { x: s.x, y: ground + RETURN_HEIGHT + 2, z: s.z, yaw: 0, sky: true, power: 1, closing: false };
 }

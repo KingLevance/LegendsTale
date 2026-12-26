@@ -48,6 +48,24 @@ describe('a figure put into a stance', () => {
     }
   });
 
+  it('lets go of an arm with the elbow where it’ll be once it has', () => {
+    const { root, all } = figure();
+    for (const s of ['l', 'r'] as const) all[`lowerarm${s}`].rotation.set(-0.5, 0, 0.3);
+    const poser = new Poser(root, root);
+    const elbows = () => ['lowerarml', 'lowerarmr'].map((n) => new THREE.Vector3().setFromMatrixPosition(all[n].matrixWorld));
+    root.updateWorldMatrix(true, true);
+    let was = elbows();
+    // (Out to the side and up from however the clip has it, a frame at a time: no frame of it may jump.)
+    for (let i = 1; i <= 40; i++) {
+      const k = i / 40;
+      poser.apply({ ...REST, drop: 0, walk: 1, l: [0.24, -0.36, 0.62], r: [-0.24, -0.36, 0.62], ls: 1 - k, rs: 1 - k });
+      const now = elbows();
+      now.forEach((e, j) => expect(e.distanceTo(was[j])).toBeLessThan(4 * 0.05));
+      was = now;
+      poser.undo();
+    }
+  });
+
   it('puts the hand where it was asked for', () => {
     const { root, all } = figure();
     const len = 4 * (all.lowerarmr.position.length() + all.handr.position.length());

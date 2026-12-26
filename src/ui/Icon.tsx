@@ -101,6 +101,7 @@ const ICONS: Record<string, ImageSourcePropType> = {
   medic: require('../../assets/icons/medic.png'),
   dowser: require('../../assets/icons/dowser.png'),
   quartermaster: require('../../assets/icons/quartermaster.png'),
+  windborne: require('../../assets/icons/windborne.png'),
   stormdrake: require('../../assets/icons/stormdrake.png'),
   abyssorbs: require('../../assets/icons/abyssorbs.png'),
   blooddraw: require('../../assets/icons/blooddraw.png'),

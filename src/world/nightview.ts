@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import type { Glow } from './lighting';
 import type { Night, Spot } from './night';
+import type { Obstacle } from './arena';
+import { TOMB_RIM, tombLid } from './scenery';
 import { LIT, stackAt } from './search';
 import type { Sim } from './sim';
 
@@ -93,7 +95,34 @@ function box(parts: [number, number, number, number, number, number, string][] =
   return m;
 }
 
+/** What holds a lid down till it's broken: a magic circle over it, with a star in it, and a line of light all round where
+    it shuts. */
+function seal(): THREE.Mesh {
+  const parts: THREE.BufferGeometry[] = [0.56, 0.47, 0.13].map((r) => new THREE.RingGeometry(r - 0.028, r, 40).rotateX(-Math.PI / 2).translate(0, 0.32, 0));
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    parts.push(new THREE.BoxGeometry(0.47 * Math.sqrt(3), 0.004, 0.026).translate(0, 0.32, 0.47 / 2).rotateY(a));
+    parts.push(new THREE.CircleGeometry(0.04, 10).rotateX(-Math.PI / 2).translate(Math.sin(a) * 0.68, 0.32, Math.cos(a) * 0.68));
+  }
+  for (const k of [-1, 1]) parts.push(new THREE.BoxGeometry(0.03, 0.035, 2.56).translate(0.645 * k, 0, 0), new THREE.BoxGeometry(1.32, 0.035, 0.03).translate(0, 0, 1.265 * k));
+  const pos = parts.flatMap((g) => [...g.toNonIndexed().getAttribute('position').array]);
+  parts.forEach((g) => g.dispose());
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#b48cff', transparent: true, fog: false, side: THREE.DoubleSide }));
+}
+/** How long a lid takes to go, once the seal on it has. */
+const SLIDES = 1.1;
+const soft = (k: number) => k * k * (3 - 2 * k);
+interface Lid {
+  of: Obstacle;
+  hung: THREE.Group;
+  lid: THREE.Mesh;
+  seal: THREE.Mesh;
+  t: number;
+}
+
 export class NightView {
+  private lids: Lid[] = [];
   private pools: THREE.Mesh[] = [];
   private boxes: THREE.Mesh[] = [];
   private shafts: THREE.Mesh[] = [];
@@ -118,6 +147,26 @@ export class NightView {
       });
     });
     if (n.kind === 'records') for (const g of n.guards) this.pools.push(this.add(pool('#ffb24a'), !!g));
+    if (n.kind === 'tombs') {
+      const all = sim.arena.obstacles.filter((o) => o.model === 'tomb');
+      const g = tombLid();
+      const stone = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8, specular: '#1c1a18' });
+      for (const q of n.things) {
+        const of = all.reduce((a, b) => (Math.hypot(b.x - q.x, b.z - q.z) < Math.hypot(a.x - q.x, a.z - q.z) ? b : a));
+        const lid = new THREE.Mesh(g, stone);
+        lid.castShadow = lid.receiveShadow = true;
+        lid.rotation.order = 'YZX';
+        const hung = new THREE.Group();
+        const s = seal();
+        lid.add(s);
+        hung.add(lid);
+        hung.position.set(of.x, sim.arena.heightAt(of.x, of.z), of.z);
+        hung.rotation.y = of.rot;
+        hung.scale.setScalar((of.k ?? 1) * of.s);
+        scene.add(hung);
+        this.lids.push({ of, hung, lid, seal: s, t: 0 });
+      }
+    }
     if (n.kind === 'embers') {
       for (const q of n.things) this.boxes.push(this.add(box(), !!q));
       const near = sim.arena.obstacles.filter((o) => o.model === 'wagon').sort((a, b) => Math.hypot(a.x - n.cart.x, a.z - n.cart.z) - Math.hypot(b.x - n.cart.x, b.z - n.cart.z))[0];
@@ -156,6 +205,29 @@ export class NightView {
         if (d < 46) glows.push({ x: g.u.x + Math.sin(g.yaw) * 1.6, y: g.u.y + 1.9, z: g.u.z + Math.cos(g.yaw) * 1.6, color: '#ffb858', power: 26, reach: 11 });
       });
     }
+    // The lids: shut, till the stone's been read and the seal's gone; then off to the side, and down against it.
+    this.lids.forEach((l, i) => {
+      l.hung.visible = !l.of.broken;
+      const m = l.seal.material as THREE.MeshBasicMaterial;
+      if (n.things[i].is === 'there') {
+        m.color.set('#b48cff').multiplyScalar(0.8 + 0.25 * Math.sin(clock * 2.4 + i));
+        l.lid.position.set(0, TOMB_RIM, 0);
+        return;
+      }
+      if (l.t === 0) {
+        const { x, y, z } = l.hung.position;
+        for (let k = 0; k < 34; k++) emit({ x: x + (Math.random() - 0.5) * 2.4, y: y + 1.3, z: z + (Math.random() - 0.5) * 2.4, vy: 1 + Math.random() * 3, spread: 2.4, life: 0.9, size: 0.34, color: '#ffffff', fadeTo: '#8f5cff', gravity: 3, drag: 1.5 });
+      }
+      l.t = Math.min(SLIDES, l.t + dt);
+      const k = l.t / SLIDES;
+      const [off, tip] = [soft(Math.min(1, k / 0.6)), Math.max(0, (k - 0.5) / 0.5) ** 2];
+      l.lid.position.set(0.72 * off + 0.21 * tip, TOMB_RIM - 0.4 * tip, 0.1 * off);
+      l.lid.rotation.set(0, 0.14 * off, -0.62 * tip);
+      m.color.set('#ffffff');
+      m.opacity = Math.max(0, 1 - l.t / 0.35);
+      l.seal.visible = m.opacity > 0;
+      if (l.seal.visible) glows.push({ x: l.hung.position.x, y: l.hung.position.y + 1.8, z: l.hung.position.z, color: '#b48cff', power: 40 * m.opacity, reach: 14 });
+    });
     // (At the Record House you stand by the box, and the light's on the box.)
     const lies = (q: Spot, i: number) => (n.kind === 'records' ? stackAt(q, n.faces[i])[0] : q);
     n.things.forEach((q, i) => {

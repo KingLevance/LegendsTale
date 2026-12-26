@@ -21,6 +21,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { glow, paint, plastic } from './art';
 import { makeHilt } from './gear';
 import { holder, HOLDS } from './hold';
+import { type Gale, galeWings } from './galewings';
 import { aloft, bear, CARRIES, type Kept, MANNERS, type Now } from './manners';
 import { liveRing, ringInHand, type LiveRing } from './commonwood';
 import { flailHaft, liveFlail, type LiveFlail } from './holdfast';
@@ -427,6 +428,10 @@ float within(vec4 r, vec2 p) { return step(r.x, p.x) * step(p.x, r.z) * step(r.y
 // ---------------------------------------------------------------------------------------------------------------
 // The halves of the animation
 
+/** How long an arm takes to go up into a wave or a shrug, and down again. */
+const RAISED = 0.3;
+const LOWERED = 0.6;
+
 class Layer {
   cur: THREE.AnimationAction | null = null;
   curName = '';
@@ -516,7 +521,7 @@ export interface Character {
   locomote(speed: number, airborne: boolean, how?: { dir?: 'back' | 'left' | 'right'; idle?: string }): void;
   /** The arms only: a cast or a swing, over this many seconds. `from`: joined part-way through (that share of the
       clip already gone, the rest played over the time given); `then`: another to follow it at once. */
-  gesture(clip: string, duration: number, opts?: { at?: number; fade?: number; from?: number; then?: { clip: string; time: number } }): void;
+  gesture(clip: string, duration: number, opts?: { at?: number; fade?: number; from?: number; then?: { clip: string; time: number }; easy?: boolean }): void;
   /** A cut with a sword (see cuts.ts), over whatever the legs are doing. (`windup`: how long till it lands, if not its own.) */
   cut(name: CutName, windup?: number, pace?: number): void;
   /** How far round a cut has turned it, past the way it faces. */
@@ -547,6 +552,10 @@ export interface Character {
   wing: Aloft | null;
   /** Near the points of those wings, left and right (for the light they leave behind). */
   tips?: [THREE.Object3D, THREE.Object3D];
+  /** How much there is of Windborne's wings (0: none): they're made when they're first wanted (see galewings.ts). */
+  gale: number;
+  /** Something done with one hand (talking, holding a page up) over however they're standing, `k` of the way into it. */
+  aside: { pose: Stance; k: number } | null;
   /** With a grimoire, and a use for it: held open over the left hand (see tome.ts), and what's being cast from it. */
   tome: { cast: Tome | null } | null;
   /** How far the left hand is up under it (0..1). */
@@ -896,34 +905,65 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   // A demon's wings, out of the back of the chest (whose y runs up the spine and z out of the front), at the figure's
   // own size whatever the bone's.
   const tips: THREE.Object3D[] = [];
-  let wings: ReturnType<typeof crystalWings> | null = null;
-  const chest = opts.demon ? body.getObjectByName('chest') : undefined;
-  if (chest) {
-    wings = crystalWings(opts.blade ?? '#ff2438');
+  let wings: { group: THREE.Group; left: THREE.Group; right: THREE.Group } | null = null;
+  const chest = kind === 'mage' ? body.getObjectByName('chest') : undefined;
+  /** Hung on his back; says how big that makes them. */
+  const hang = (w: NonNullable<typeof wings>): number => {
     root.updateMatrixWorld(true);
     const ws = new THREE.Vector3();
     const rs = new THREE.Vector3();
-    chest.getWorldScale(ws);
+    chest!.getWorldScale(ws);
     root.getWorldScale(rs);
     const f = rs.x / (ws.x || 1);
-    wings.group.scale.setScalar(f);
-    wings.group.scale.multiplyScalar(1.15);
-    wings.group.position.set(0, 0.02 * f, -0.24 * f);
-    chest.add(wings.group);
-    [wings.left, wings.right].forEach((half, i) => {
+    w.group.scale.setScalar(f * 1.15);
+    w.group.position.set(0, 0.02 * f, -0.24 * f);
+    chest!.add(w.group);
+    return f * 1.15;
+  };
+  let wide = 1;
+  const crystal = opts.demon && chest ? crystalWings(opts.blade ?? '#ff2438') : null;
+  if (crystal) {
+    wings = crystal;
+    wide = hang(crystal);
+    [crystal.left, crystal.right].forEach((half, i) => {
       const tip = new THREE.Object3D();
       tip.position.set((i ? -1 : 1) * 1.42, 0.62, -0.3);
       half.add(tip);
       tips.push(tip);
     });
   }
-  const wide = wings?.group.scale.x ?? 1;
+  let gale: Gale | null = null;
+  let blown = 0;
+  /** Windborne's come, or gone again: the figure's own (if it has any) are put away for them. */
+  const wear = (on: boolean) => {
+    if (on === !!gale || !chest) return;
+    if (on) {
+      gale = galeWings();
+      wide = hang(gale);
+      wings = gale;
+      if (crystal) crystal.group.visible = false;
+      ch.tips = gale.tips as [THREE.Object3D, THREE.Object3D];
+      // (Bones with nothing on them are hidden: see below.)
+      for (let o: THREE.Object3D | null = chest; o && o !== root; o = o.parent) o.visible = true;
+      return;
+    }
+    gale!.group.removeFromParent();
+    gale!.dispose();
+    gale = null;
+    wings = crystal;
+    if (crystal) {
+      crystal.group.visible = true;
+      wide = hang(crystal);
+    }
+    ch.tips = tips.length ? (tips as [THREE.Object3D, THREE.Object3D]) : undefined;
+  };
   let beat = 0;
   // In the air on them: how far into it he is, how fast that is, and the stroke under way.
   let soar = 0;
   let swift = 0;
   let spread = 0;
   let sweep = 0.35;
+  let flex = 0;
   let stroke = 9;
   let beaten = 0;
 
@@ -1067,6 +1107,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     }
   };
 
+  /** The last thing done with the arms was nothing urgent: they come up into it, and go down again, in their own time. */
+  let leisurely = false;
   let poser: Poser | null = null;
   // How far into the ninja's run it is, and whether a script has it walking (see `gait`).
   let sprint = 0;
@@ -1107,6 +1149,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     ease: true,
     tome: null,
     wing: null,
+    gale: 0,
+    aside: null,
     tips: tips.length ? (tips as [THREE.Object3D, THREE.Object3D]) : undefined,
     get reading() {
       return open;
@@ -1153,7 +1197,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         else {
           // Back in step with the legs.
           const resync = upper.curName !== clip;
-          upper.play(clip, { loop: true, speed: rate, fade: 0.26, at: resync ? lower.time() : undefined });
+          upper.play(clip, { loop: true, speed: rate, fade: leisurely ? LOWERED : 0.26, at: resync ? lower.time() : undefined });
         }
       }
     },
@@ -1161,16 +1205,18 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       cutting = null;
       if (lower.held || !upper.has(clip)) return;
       next = o.then ?? null;
+      leisurely = !!o.easy;
       if (o.from) {
         upper.play(clip, { loop: false, duration: duration / (1 - o.from), fade: o.fade ?? 0.08, at: o.from * upper.length(clip) });
         upper.busy = duration;
       } else {
-        upper.play(clip, { loop: false, duration, fade: o.fade ?? 0.08, at: o.at });
+        upper.play(clip, { loop: false, duration, fade: o.fade ?? (leisurely ? RAISED : 0.08), at: o.at });
         upper.busy = duration * (1 - (o.at ?? 0) / Math.max(0.01, (upper.cur?.getClip().duration ?? 1)));
       }
       struck(clip, upper.busy);
     },
     whole(clip, duration, hold = false, from = 0) {
+      leisurely = false;
       cutting = null;
       next = null;
       for (const l of [upper, lower]) {
@@ -1181,6 +1227,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       struck(clip, duration);
     },
     strike(clip, windup, hitAt, wholeBody, follow = 1) {
+      leisurely = false;
       cutting = null;
       if (!upper.has(clip) || (!wholeBody && lower.held)) return 0;
       next = null;
@@ -1196,6 +1243,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       return total;
     },
     wind(clip, time, to) {
+      leisurely = false;
       cutting = null;
       if (!upper.has(clip)) return;
       next = null;
@@ -1273,7 +1321,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       const free = ch.ease && !cutting && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
       // (A bow's kept upright off the ground too: let go with the arm, it lies across his middle.)
-      rest?.update(dt, free, going && !(opts.weapon === 'bow' && base === 'Jump_Idle'));
+      rest?.update(dt, free, going && !(opts.weapon === 'bow' && base === 'Jump_Idle'), leisurely);
       for (const s of spin) {
         s.t += dt;
         s.o.rotation.y = s.t * s.rate;
@@ -1283,6 +1331,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       flail?.update(dt);
       gun?.update(dt, free);
       slung?.update(dt);
+      if (ch.gale > 0) wear(true);
+      if (gale) {
+        blown += (ch.gale - blown) * (1 - Math.exp(-(ch.gale > blown ? 7 : 4) * dt));
+        if (!ch.gale && blown < 0.02) wear(false);
+      } else blown = 0;
       if (wings) {
         // At his back, a slow beat. In the air they're thrown wide: fanning while he hangs there, held out flat at
         // speed, and at each stroke hauled up and driven down; folded, they're swept right back.
@@ -1294,7 +1347,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         spread += ((up ? 1 : 0) - spread) * (1 - Math.exp(-(up ? 13 : 9) * dt));
         const calm = 1 - swift;
         beat += dt * (1.6 + spread * (1.5 + 5.5 * calm));
-        let to = w && !up ? 1.15 : 0.35 + 0.1 * Math.sin(beat);
+        let to = w && !up ? 1.15 : (gale ? 0.95 : 0.35) + 0.1 * Math.sin(beat);
         if (up) {
           to = 0.12 + 0.18 * calm + (0.07 + 0.36 * calm) * Math.sin(beat);
           if (stroke < 1) {
@@ -1302,7 +1355,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
             to = 0.12 + (k > 0 ? 0.85 : 0.6) * k;
           }
         }
+        const from = sweep;
         sweep += (to - sweep) * (1 - Math.exp(-(up ? 22 : 9) * dt));
+        // (The ends of the feathers come after the rest.)
+        if (dt > 0) flex += (Math.max(-0.34, Math.min(0.34, ((sweep - from) / dt) * 0.055)) - flex) * (1 - Math.exp(-14 * dt));
+        gale?.update(dt, blown, flex);
         // (The +x half is swept back by turning it positively about y, the -x half negatively; raised, about z.)
         wings.left.rotation.set(0, sweep, -0.22 * spread * swift);
         wings.right.rotation.set(0, -sweep, 0.22 * spread * swift);
@@ -1354,6 +1411,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         if (now.moving > 0.004 || now.still > 0.004) under = bear(toward(borne, under ?? JOG, JOG, 0), manner, now);
         if (air > 0.004) under = aloft(under === borne ? borne : toward(borne, under ?? JOG, JOG, 0), air, balance.up, balance.r, balance.l, balance.points);
       }
+      if (ch.aside && ch.aside.k > 0.001 && !ch.stance) under = toward(borne, under ?? JOG, ch.aside.pose, ch.aside.k);
       if (open > 0.01 && !ch.stance) under = reading(under, open, ch.tome?.cast ?? null);
       stride += ((going ? 1 : 0) - stride) * (1 - Math.exp(-14 * dt));
       if (cutting) {

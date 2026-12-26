@@ -684,6 +684,8 @@ export interface ActKit extends CutKit {
   mend(amount: number, r: number): Unit[];
   /** What's lying about gets up and comes to you (see gather.ts). */
   gather(d: GatherDef): Gather;
+  /** Wings to fly on for this many seconds, and up you go (see wings.ts). */
+  wings(sec: number): void;
   ward(amount: number): void;
   /** The shield of hexagons goes up, each plate of it good for `worth` (see lattice.ts). */
   lattice(worth: number): void;

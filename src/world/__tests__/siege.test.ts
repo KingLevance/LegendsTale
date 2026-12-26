@@ -106,10 +106,10 @@ describe('the siege of Drakmoor Gate', () => {
     expect([...walked.values()].filter((d) => d > 4)).toHaveLength(0);
   });
 
-  it('has Selwyn in the ring with you, whatever knocks her about', () => {
-    const p0 = { t: 0, out: 0, worst: 0, far: 0 };
+  it.each([1, 2, 5])('has Selwyn in the ring with you, whatever knocks her about (seed %i)', (seed) => {
+    const p0 = { t: 0, out: 0, worst: 0 };
     let thrown = 0;
-    play(BELL, knows, 5, rivalFor(knows, BELL, 5), (sim, t) => {
+    play(BELL, knows, seed, rivalFor(knows, BELL, seed), (sim, t) => {
       const b = sim.battle!;
       const s = b.siege!;
       const p = sim.player;
@@ -124,15 +124,14 @@ describe('the siege of Drakmoor Gate', () => {
         Object.assign(u, { x: s.x + Math.sin(a) * 27, z: s.z + Math.cos(a) * 27 });
         p0.t = t;
       } else if (t > p0.t + 4) {
-        // (Knocked against the line, or round a rock at it, she's a step over it for a moment, and no more than that.)
-        p0.out = off > s.r ? p0.out + 1 / 30 : 0;
+        // (Knocked against the line, or round a rock at it, or off on a leap of her own, she's over it for a moment, and no
+        // more than that. Walking in at the start of it, and stood there beaten at the end, she's where she's put.)
+        p0.out = s.stage === 'duel' && off > s.r ? p0.out + 1 / 30 : 0;
         p0.worst = Math.max(p0.worst, p0.out);
-        p0.far = Math.max(p0.far, off - s.r);
       }
     }, 260);
     expect(thrown).toBeGreaterThan(3);
     expect(p0.worst).toBeLessThan(1);
-    expect(p0.far).toBeLessThan(2);
   });
 
   it('waits for you to go on, with nobody fighting', () => {

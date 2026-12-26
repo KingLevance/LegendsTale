@@ -22,6 +22,8 @@ export const LETTER = 0;
 export const BADGE = 1;
 export const BAR = 2;
 export const POINT = 3;
+/** A letter without the dark round it. */
+const INK = 4;
 /** All in points, as on a phone (see TALL), from the middle of its foot. */
 export interface Square {
   x: number;
@@ -48,8 +50,10 @@ const COLORS = { name: '#ffffff', locked: '#ffd84a', duel: '#ffe3a0', weak: '#f3
 
 const known = (text: string) => [...text].filter((c) => c === ' ' || GLYPHS[c]);
 const SPACE = 0.24;
+/** A little more between them than they'd have on a page: there's a dark edge round each. */
+const APART = 0.03;
 /** How far along a line of it goes. */
-const lengthOf = (text: string, size: number) => known(text).reduce((n, c) => n + (c === ' ' ? SPACE * size : (GLYPHS[c][3] / EM) * size), 0);
+const lengthOf = (text: string, size: number) => known(text).reduce((n, c) => n + (c === ' ' ? SPACE * size : (GLYPHS[c][3] / EM + APART) * size), 0);
 /** A line of letters from `x` on, standing on `y`. */
 function line(out: Square[], text: string, size: number, x: number, y: number, color: string) {
   const k = size / EM;
@@ -60,7 +64,7 @@ function line(out: Square[], text: string, size: number, x: number, y: number, c
     }
     const [gx, gy, w, on] = GLYPHS[c];
     out.push({ x: x - BOX.pad * k, y: y - (BOX.tall - BOX.up) * k, w: w * k, h: BOX.tall * k, at: [gx / SHEET, gy / SHEET, w / SHEET, BOX.tall / SHEET], is: LETTER, color });
-    x += on * k;
+    x += on * k + APART * size;
   }
 }
 const badge = (out: Square[], e: Element, size: number, x: number, y: number) =>
@@ -135,7 +139,7 @@ export function layEdge(element: Element | undefined, side: number): Square[] {
   return out;
 }
 
-const MOST = 48;
+const MOST = 96;
 const vertex = /* glsl */ `
 attribute vec3 aInk;
 attribute float aIs;
@@ -169,6 +173,9 @@ void main() {
     vec2 q = fract(vUv * ${(SHEET / TILE).toFixed(1)}) * 2.0 - 1.0;
     a = 1.0 - smoothstep(0.93, 1.0, length(q));
     c = pow(t, vec3(2.2));
+  } else if (vIs > 3.5) {
+    a = smoothstep(0.58, 0.86, t.g);
+    c = vInk;
   } else if (vIs > 2.5) {
     vec2 q = vec2(vUv.x, abs(vUv.y - 0.5) * 2.0);
     float d = (1.0 - q.x) - q.y;
@@ -226,7 +233,9 @@ class Sheet {
   }
 
   /** (`up`: a bar stood on its end.) */
-  write(squares: readonly Square[], bar: { w: number; h: number }, up = false) {
+  write(set: readonly Square[], bar: { w: number; h: number }, up = false) {
+    // (The letters again, over the dark edges of all of them: each one's fell on the letter before it.)
+    const squares = [...set, ...set.filter((s) => s.is === LETTER).map((s) => ({ ...s, is: INK }))];
     const n = Math.min(this.most, squares.length);
     for (let i = 0; i < n; i++) {
       const s = squares[i];
