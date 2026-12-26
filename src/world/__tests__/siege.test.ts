@@ -105,6 +105,35 @@ describe('the siege of Drakmoor Gate', () => {
     expect([...walked.values()].filter((d) => d > 4)).toHaveLength(0);
   });
 
+  it('has Selwyn in the ring with you, whatever knocks her about', () => {
+    const p0 = { t: 0, out: 0, worst: 0, far: 0 };
+    let thrown = 0;
+    play(BELL, knows, 5, rivalFor(knows, BELL, 5), (sim, t) => {
+      const b = sim.battle!;
+      const s = b.siege!;
+      const p = sim.player;
+      const to = s.stage === 'meet' ? s.captain : s.stage === 'cross' ? s.marshal : null;
+      if (to && s.t > 6 && !p.travel) Object.assign(p, { x: to.x, z: to.z + (s.stage === 'meet' ? -2 : 2) });
+      const u = s.boss;
+      if (!u) return;
+      const off = Math.hypot(u.x - s.x, u.z - s.z);
+      // (Hurled out through the soldiers, every few seconds.)
+      if (t > p0.t + 6) {
+        const a = thrown++ * 1.7;
+        Object.assign(u, { x: s.x + Math.sin(a) * 27, z: s.z + Math.cos(a) * 27 });
+        p0.t = t;
+      } else if (t > p0.t + 4) {
+        // (Knocked against the line, or round a rock at it, she's a step over it for a moment, and no more than that.)
+        p0.out = off > s.r ? p0.out + 1 / 30 : 0;
+        p0.worst = Math.max(p0.worst, p0.out);
+        p0.far = Math.max(p0.far, off - s.r);
+      }
+    }, 260);
+    expect(thrown).toBeGreaterThan(3);
+    expect(p0.worst).toBeLessThan(1);
+    expect(p0.far).toBeLessThan(2);
+  });
+
   it('waits for you to go on, with nobody fighting', () => {
     const r = { ...makeRival(rivalFor(knows, BELL, 3)!), calm: true };
     const sim = { player: { x: 0, z: 0, down: 0, travel: null }, battle: { siege: {} } } as unknown as Sim;

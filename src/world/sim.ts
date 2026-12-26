@@ -10,12 +10,12 @@ import { BELL, EMBERS, NIGHT_IDS, RECORDS } from '../engine/records';
 import { GATE, isCause, LANTERN_ID, POSTS, type RivalCall } from '../engine/story';
 import type { View } from '../engine/tower';
 import { makeEmbers } from './embers';
-import { type Night, type NightKit, stepNight } from './night';
+import { calmNight, type Night, type NightKit, stepNight } from './night';
 import { makeSearch } from './search';
-import { behind, makeStalk, stepStalk, type Stalk, type StalkKit } from './stalk';
+import { behind, calmStalk, makeStalk, type Stalk, type StalkKit, stepStalk } from './stalk';
 import { makeTombs } from './tombs';
 import { makeCause, stepCause, type Cause, type CauseKit } from './cause';
-import { floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
+import { calmSunder, floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
 import { against, borne, CONCORD, fit, type Fit, foeElement, inForm, WHEEL } from '../engine/affinity';
 import type { BattleReport, ContractDef, ContractResult, Element, HuntDef, Loadout, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind, WeaponKind } from '../engine/types';
@@ -25,7 +25,7 @@ import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, empt
 import { command, Order, station } from './command';
 import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, SPEAKER, stageOf, stepExam, warn } from './exam';
 import { makeArb, stepArb, strikeArb } from './arbiter';
-import { dashless, kingFights, floorOfKing, KING_LIVES, makeKing, stepKing, strikeKing, type King, type KingKit } from './king';
+import { calmKing, dashless, floorOfKing, type King, KING_LIVES, kingFights, type KingKit, makeKing, stepKing, strikeKing } from './king';
 import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, STAIR_R, stepClimb, wonSteps } from './climb';
 import { pullFrom } from '../engine/feather';
 import { type FeatherPost, makePost, stepPost } from './featherpost';
@@ -1506,6 +1506,9 @@ function fence(sim: Sim, s: { x: number; z: number; r: number }, dt: number) {
       continue;
     }
     u.outside = (u.outside ?? 0) + dt;
+    // (Thrown at the line, they come up against it.)
+    const out = (u.vx * dx + u.vz * dz) / d;
+    if (out > 0) Object.assign(u, { vx: u.vx - (out * dx) / d, vz: u.vz - (out * dz) / d });
     // (A rock in the way: round it, then.)
     const at = u.outside > 2.5 && over > 0.5 ? freeSpot(sim.arena, s.x + (dx / d) * (s.r - 4), s.z + (dz / d) * (s.r - 4), 0.5 * u.def.scale) : null;
     const k = 1 - Math.min(over, 7 * dt) / d;
@@ -6253,6 +6256,17 @@ function giveOrders(sim: Sim, b: Battle) {
   }
 }
 
+/** Nobody's fighting, or about to: what's said waits for you to go on. (Everything else is said over the noise.) */
+function unhurried(b: Battle, r: Rival): boolean {
+  if (b.siege) return calmSiege(b.siege);
+  if (b.sunder) return calmSunder(b.sunder);
+  if (b.king) return calmKing(b.king);
+  if (b.cause) return b.cause.stage !== 'raid';
+  if (b.night) return calmNight(b.night);
+  if (b.stalk) return calmStalk(b.stalk);
+  return !!r.told;
+}
+
 function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
   const p = sim.player;
   if (b.exam) {
@@ -6280,7 +6294,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
       spawnWave(sim, b);
     }
   }
-  if (b.rival) b.rival.calm = !!b.siege && calmSiege(b.siege) && p.down === 0 && !p.travel;
+  if (b.rival) b.rival.calm = p.down === 0 && !p.travel && unhurried(b, b.rival);
   if (b.rival && !b.result) stepRival(b.rival, sim, dt, rivalKit(sim, b, stats));
   // (The field's won, and graded as it was won: what's left is between you and Perrin.)
   if (b.rival?.last) b.report.time -= counted;

@@ -5,8 +5,8 @@ import { gradeOf, parDps } from '../../engine/grade';
 import type { RivalCall } from '../../engine/story';
 import type { Hero } from '../../engine/types';
 import { makeInput } from '../input';
-import { hurryRival } from '../rival';
 import { deploy, makeBattleSim, step, type Sim, type SimEvent, type Unit } from '../sim';
+import { readOn } from './readOn';
 
 /** Gear that fits each tier. */
 export const GEAR: Record<number, Partial<Hero>> = {
@@ -30,8 +30,7 @@ export function play(contract: string, hero: Hero, seed: number, call: RivalCall
   for (; t < most && !sim.battle!.result; t += 1 / 30) {
     const p = sim.player;
     // (It reads as fast as anybody, and goes on.)
-    const talk = sim.battle!.rival;
-    if (talk?.calm && talk.line && talk.lineLeft <= 0) hurryRival(talk);
+    readOn(sim);
     if (p.down > 0 && !wasDown) falls++;
     wasDown = p.down > 0;
     let near: Unit | null = null;

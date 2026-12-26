@@ -300,7 +300,7 @@ export interface Paper {
 export const REVEAL: Clue = { title: 'The Concord starts the wars', text: 'Venn forges orders for both armies, and each ruler’s adviser hands them over as if they were real. The advisers secretly work for the Concord. The rulers have no idea, and neither did the soldiers who were told to kill you.' };
 export const NOTES = {
   sundering: { title: 'The Sundering', text: 'The Sundering is the dry valley between Aurelia and the Frostmark Clans, and the Concord’s next war will be fought there. To start it, Concord mages will burn a Frostmark village while they’re dressed as Aurelian soldiers.' },
-  courts: { title: 'The four advisers', text: 'Every ruler has one adviser they trust the most, and all four of those advisers secretly work for the Concord. The Frostmark Clans’ adviser is Speaker Rime, who gave Perrin their name.' },
+  courts: { title: 'The four advisers', text: 'Every ruler has one adviser they trust the most, and all four of those advisers secretly work for the Concord. The Frostmark Clans’ adviser is Speaker Rime, who gave Perrin his name.' },
   eskerfell: { title: 'Eskerfell', text: 'This was Perrin’s village. The Concord burned it eleven years ago to start a war, and blamed Aurelia. Perrin was nine, and has believed it ever since.' },
   selwyn: { title: 'Why the Concord does it', text: 'All the nations used to hunt mages together. Mages tricked them into fighting each other instead, and the Concord has kept it going ever since. Selwyn says it can never stop: if people find out that mages started the wars, they’ll hunt mages again.' },
   rubbing: { title: 'What the missing picture showed', text: 'Mr. Sallow copied the crypt’s smashed carving a week before somebody destroyed it. It shows the mages who founded Magacia on their knees, giving a weapon to the leader of every nation. It looks like they’re giving up. But in the very next picture, the nations have stopped hunting mages and started fighting each other. Why would a present do that?' },
@@ -449,7 +449,7 @@ export const CHOICE: Record<Path, Choice> = {
   },
   uphold: {
     label: 'Keep it standing',
-    means: 'Go back to work for the Concord, so you can get close enough to find out who’s giving the orders. You can’t tell Perrin why. Perrin can’t hide anything, and the Concord would see it on their face. So Perrin will think you’ve gone over to them.',
+    means: 'Go back to work for the Concord, so you can get close enough to find out who’s giving the orders. You can’t tell Perrin why. Perrin can’t hide anything, and the Concord would see it on his face. So Perrin will think you’ve gone over to them.',
     reply: [
       'Oh. You’re going back to work for them. You really mean it, don’t you?',
       'They burned my village. I still remember everybody’s names. I remember our well, and the bucket that always hung crooked.',
@@ -619,7 +619,7 @@ export function storySoFar(hero: Hero): string[] {
       if (!s.searched) return [gate, MATCHED.text, 'The Concord keeps copies of everything Venn writes in its Record House, out in the woods.'];
       return [FOUND.searched.text, gate, 'If you show both captains their letters before the evening bell rings, they might stop fighting.'];
     }
-    if (!n) return ['You’ve got your mage’s license, and so has Perrin, who took the exam with you. The Concord hires you out to the four nations (Aurelia, Drakmoor, the Verdane League and the Frostmark Clans), and keeps a share of what they pay.', 'When Perrin was nine, soldiers from Aurelia burned down their village. Perrin wants to know why.'];
+    if (!n) return ['You’ve got your mage’s license, and so has Perrin, who took the exam with you. The Concord hires you out to the four nations (Aurelia, Drakmoor, the Verdane League and the Frostmark Clans), and keeps a share of what they pay.', 'When Perrin was nine, soldiers from Aurelia burned down his village. He wants to know why.'];
     return [
       'You and Perrin keep getting hired for the same wars, and strange things keep turning up.',
       ...(s.feather?.crossed ? ['Every mage in Magacia is losing a little magic, and Scribe Pell’s feather shows that it’s all going to Aurelia.'] : s.feather ? ['Every mage in Magacia is losing a little magic, and nobody knows where it’s going. Scribe Pell gave you a feather that can find out.'] : []),

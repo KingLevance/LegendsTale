@@ -28,6 +28,8 @@ export interface Guard {
 export interface Search extends NightBase {
   kind: 'records';
   stage: 'hello' | 'sneak' | 'read' | 'caught' | 'out' | 'done';
+  /** Perrin's saying what's in the last page you found. */
+  telling: boolean;
   guards: Guard[];
   out: Spot;
   /** Where you're put back to. */
@@ -55,7 +57,7 @@ export function makeSearch(spots: Record<string, Spot[]>, units: Unit[]): Search
     return { u, route, at: 1, way: 1, wait: 0, yaw: Math.atan2(route[1].x - route[0].x, route[1].z - route[0].z), light: { ...route[0] } };
   });
   const start = spots.start[0];
-  return { kind: 'records', stage: 'hello', t: 0, x: start.x, z: start.z, things: spots.finds.map((q) => ({ ...q, is: 'there' })), page: null, dark: false, guards, out: spots.out[0], safe: start, seen: 0, again: 0, search: 0, found: 0 };
+  return { kind: 'records', telling: false, stage: 'hello', t: 0, x: start.x, z: start.z, things: spots.finds.map((q) => ({ ...q, is: 'there' })), page: null, dark: false, guards, out: spots.out[0], safe: start, seen: 0, again: 0, search: 0, found: 0 };
 }
 
 const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -64,6 +66,12 @@ export function stepSearch(s: Search, r: Rival, sim: Sim, dt: number, kit: Night
   const p = sim.player;
   const here = p.down === 0 && !p.travel;
   const to = (stage: Search['stage']) => void Object.assign(s, { stage, t: 0 });
+  // (Perrin's telling you what you've found: nobody comes round the corner while you're reading it.)
+  if (s.telling && quiet(r)) s.telling = false;
+  if (s.telling) {
+    follow(r, sim, kit);
+    return null;
+  }
   for (const g of s.guards) walkGuard(g, dt);
   follow(r, sim, kit);
 
@@ -126,6 +134,7 @@ export function stepSearch(s: Search, r: Rival, sim: Sim, dt: number, kit: Night
     s.found++;
     const last = s.found === s.things.length;
     if (last) r.queue.push(...SEARCH.out);
+    s.telling = true;
     to(last ? 'out' : 'sneak');
     return null;
   }

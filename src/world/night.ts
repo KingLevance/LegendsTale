@@ -62,6 +62,8 @@ export const quiet = (r: Rival) => !r.line && !r.queue.length;
 export const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 export const hint = (r: Rival, text: string, time = 0.3) => void Object.assign(r, { hint: text, hintLeft: time });
 
+/** Nobody's after you: there's time to read. */
+export const calmNight = (n: Night) => (n.kind === 'records' ? n.stage === 'hello' || n.stage === 'read' || n.telling : n.kind === 'embers' ? n.stage !== 'carry' && n.stage !== 'hold' : n.stage !== 'fight' && n.stage !== 'keeper');
 export function stepNight(n: Night, r: Rival, sim: Sim, dt: number, kit: NightKit): Spot | null {
   n.t += dt;
   return n.kind === 'records' ? stepSearch(n, r, sim, dt, kit) : n.kind === 'embers' ? stepEmbers(n, r, sim, dt, kit) : stepTombs(n, r, sim, dt, kit);

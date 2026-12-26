@@ -145,6 +145,8 @@ export const makeSunder = (path: Path, points: { x: number; z: number }[]): Sund
 
 export const floorOfRook = (s: Sunder, u: Unit) => u.maxHp * (s.stage === 'duel' ? LAST : DONE);
 const quiet = (r: Rival) => !r.line && !r.queue.length;
+/** Nobody's fighting: the last post's done, or it's the two of you talking. */
+export const calmSunder = (s: Sunder) => (s.stage === 'posts' ? s.posts.every((q) => q.done) : s.stage !== 'waves' && s.stage !== 'duel' && s.stage !== 'clash');
 function to(s: Sunder, stage: SunderStage) {
   s.stage = stage;
   s.t = 0;

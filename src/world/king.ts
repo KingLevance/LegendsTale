@@ -222,6 +222,8 @@ export function strikeKing(k: King, u: Unit, amount: number, cut?: number): numb
   return through;
 }
 /** Whether he can be hit; and whether there's somebody there to be shown on the bar. */
+/** He isn't at you, and nor's anything of his: there's time to read. */
+export const calmKing = (k: King) => k.stage !== 'duel' && k.stage !== 'clash' && (k.stage !== 'seal' || !!k.helped);
 export const kingFights = (k: King) => k.stage === 'duel' || k.stage === 'pour' || k.stage === 'face' || k.stage === 'seal' || k.stage === 'clash';
 
 /** Whatever he had in hand, gone. */

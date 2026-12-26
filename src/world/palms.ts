@@ -1,6 +1,6 @@
 /* Hundredfold Palms: fought hand to hand, every stance of it given limb by limb (see stance.ts), for the one striking
    and the one struck. */
-import { act, actOn, apart, bareHands, beats, camAt, card, chip, crater, CutVictim, dark, each, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, on, pose, prop, propTo, punch, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, tap, up, vanish, vx, vz } from './cutaway';
+import { act, actOn, apart, bareHands, beats, camAt, card, chip, crater, CutVictim, dark, each, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, on, ON_A_KNEE, pose, prop, seize, propTo, punch, ribbon, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, tap, up, vanish, vx, vz } from './cutaway';
 import { defineMove, hitFx, setBlast, shock, wham } from './moves';
 import { type Beat, flow, glide, type Stance } from './stance';
 
@@ -29,8 +29,14 @@ const SWEEP: Partial<Stance> = { drop: 0.5, lean: 0.35, twist: -0.9, r: [-0.95, 
 const RISING: Partial<Stance> = { drop: 0.1, lean: -0.25, twist: 0.5, r: [0, 0.95, 0.35], l: [0.6, -0.5, -0.3], rp: 0.8, rf: [-0.3, 0.75, 0.75], lf: [0.25, 0, -0.2], nod: -0.5 };
 const DOWN_R: Partial<Stance> = { lean: 0.85, twist: 0.4, r: [0, -0.8, 0.6], l: [0.6, 0.65, -0.3], rp: 0.5, lp: 0.5, rf: [-0.25, -0.45, 0.5], lf: [0.3, -0.7, -0.5], hang: 1, nod: 0.1 };
 const DOWN_L: Partial<Stance> = { ...DOWN_R, twist: -0.4, l: [0, -0.8, 0.6], r: [-0.6, 0.65, -0.3] };
-/** Under the one they've thrown up, both hands to him. */
-const LIFT: Partial<Stance> = { drop: 0.15, lean: -0.1, r: [-0.15, 0.55, 0.75], l: [0.15, 0.55, 0.75], rp: 0.7, lp: 0.7, rf: [-0.4, 0, 0.3], lf: [0.4, 0, -0.3], nod: -0.15 };
+/** The same palms in the air, on one who's up there too. */
+const AIR_R: Partial<Stance> = { ...RIGHT, drop: 0, lean: 0.25, rf: [-0.2, -0.6, 0.55], lf: [0.25, -0.75, -0.45], hang: 1 };
+const AIR_L: Partial<Stance> = { ...LEFT, drop: 0, lean: 0.25, lf: [0.2, -0.6, 0.55], rf: [-0.25, -0.75, -0.45], hang: 1 };
+/** Down with him into the ground, the palm still on him. */
+const SLAM: Partial<Stance> = { drop: 0.72, lean: 0.95, twist: 0.3, r: [0.05, -0.7, 0.7], l: [0.6, 0.55, -0.4], rp: 0.9, lp: 0.5, rf: [-0.35, 0, 0.6], lf: [0.4, 0, -0.75], nod: -0.1 };
+/** One palm up into him from underneath, and the other. */
+const UP_R: Partial<Stance> = { drop: 0.12, lean: -0.05, twist: 0.35, r: [0, 0.85, 0.55], l: [0.4, -0.15, 0.35], rp: 0.9, lp: 0.7, rf: [-0.4, 0, 0.3], lf: [0.4, 0, -0.3], nod: -0.35 };
+const UP_L: Partial<Stance> = { drop: 0.12, lean: -0.05, twist: -0.35, l: [0, 0.85, 0.55], r: [-0.4, -0.15, 0.35], lp: 0.9, rp: 0.7, lf: [0.4, 0, 0.3], rf: [-0.4, 0, -0.3], nod: -0.35 };
 /** The last palm, drawn right back; and driven out. */
 const DRAWN: Partial<Stance> = { drop: 0.45, lean: 0.12, hip: -0.65, twist: -0.85, r: [-0.5, 0.15, -0.6], l: [0.05, 0.1, 0.95], rp: 0.9, lp: 0.9, rf: [-0.4, 0, -0.8], lf: [0.35, 0, 0.7], look: 1.1, nod: -0.05 };
 const LAST: Partial<Stance> = { drop: 0.5, lean: 0.28, hip: 0.5, twist: 0.7, r: [0.05, 0.1, 1], l: [0.6, -0.2, -0.65], rp: 1, lp: 0.5, rf: [-0.3, 0, 0.95], lf: [0.4, 0, -0.9], look: -0.7, nod: -0.15 };
@@ -71,6 +77,50 @@ const K1 = 9.2; // into the ground, head first
 const K2 = 9.95; // over, and still
 const DUR = 11.4;
 
+/** Every palm that lands: when; which of the stances above it's struck in; which way they're facing for it; and where on him
+ *  it lands (on from where he stood, to the caster's left, and up). Where they stand is worked out from that, and from how
+ *  far that stance reaches: so the hand's on him each time, and never short of him. (Measured off the figures themselves.) */
+type Palm = keyof typeof REACH;
+const REACH = {
+  R: [0.78, 0, 1.11], L: [0.78, 0, 1.09], lowR: [0.93, 0, 0.64], lowL: [0.92, 0, 0.64], airR: [0.75, 0, 1.2], airL: [0.75, 0, 1.2],
+  downR: [0.61, -0.1, 0.69], downL: [0.61, 0.1, 0.69], slam: [0.6, 0, 0.3], upR: [0.45, -0.1, 1.4], upL: [0.45, 0.1, 1.4], rising: [0.25, -0.2, 1.67],
+} as const;
+const HANDS: Record<Palm, Partial<Stance>> = { R: RIGHT, L: LEFT, lowR: LUNGE_R, lowL: LUNGE_L, airR: AIR_R, airL: AIR_L, downR: DOWN_R, downL: DOWN_L, slam: SLAM, upR: UP_R, upL: UP_L, rising: RISING };
+const FROM_R = Math.PI / 2;
+const FROM_L = -Math.PI / 2;
+const BACK = Math.PI;
+interface Blow { at: number; by: Palm; face: number; on: [number, number, number]; n: number; s: number }
+export const BLOWS: Blow[] = [
+  { at: 1.75, by: 'R', face: 0, on: [-0.12, 0, 1.1], n: 2, s: 1.6 },
+  { at: 2.42, by: 'L', face: 0, on: [-0.04, 0, 1.1], n: 1, s: 1 },
+  { at: 2.6, by: 'R', face: 0, on: [0.25, -0.06, 1.1], n: 0, s: 1 },
+  { at: 2.78, by: 'L', face: 0, on: [0.05, 0, 1.1], n: 1, s: 1 },
+  { at: 2.98, by: 'R', face: 0, on: [0.2, 0.02, 1.1], n: 0, s: 1.1 },
+  { at: 3.42, by: 'lowR', face: 0, on: [-0.1, 0, 0.88], n: 4, s: 1.4 },
+  { at: 3.82, by: 'lowR', face: FROM_R, on: [0.06, -0.22, 0.64], n: 2, s: 1.2 },
+  { at: 4.11, by: 'lowL', face: FROM_L, on: [0.12, 0.28, 0.64], n: 2, s: 1.2 },
+  { at: 4.42, by: 'lowR', face: FROM_R, on: [-0.06, -0.24, 0.6], n: 4, s: 1.7 },
+  // (Thirty-two. Up there with him, a palm for each; from one side, and from the other.)
+  { at: 4.6, by: 'airL', face: FROM_R, on: [0, 0.1, 2.3], n: 1, s: 1 },
+  { at: 4.67, by: 'airR', face: FROM_R, on: [0, 0, 2.3], n: 0, s: 1 },
+  { at: 4.74, by: 'airL', face: FROM_R, on: [0, 0, 2.2], n: 1, s: 1.1 },
+  { at: 4.81, by: 'airR', face: FROM_R, on: [0, 0, 2.1], n: 0, s: 1 },
+  { at: 4.87, by: 'airL', face: FROM_L, on: [0, 0.4, 2], n: 1, s: 1 },
+  { at: 4.93, by: 'airR', face: FROM_L, on: [0, 0.4, 2], n: 0, s: 1 },
+  { at: 4.99, by: 'airL', face: FROM_L, on: [0, 0.4, 2], n: 0, s: 1.1 },
+  // From above, and all the way down.
+  { at: 5.07, by: 'downR', face: BACK, on: [0, 0, 2.2], n: 4, s: 1.2 },
+  { at: 5.14, by: 'downL', face: BACK, on: [0, 0, 2.1], n: 3, s: 1.2 },
+  { at: 5.21, by: 'downR', face: BACK, on: [0, 0, 1.6], n: 3, s: 1.2 },
+  { at: 5.3, by: 'slam', face: BACK, on: [0, -0.1, 0.42], n: 1, s: 1.6 },
+  // Up off it, from underneath.
+  { at: 5.5, by: 'upR', face: BACK, on: [0, 0, 1.3], n: 1, s: 0.9 },
+  { at: 5.61, by: 'upL', face: BACK, on: [-0.1, 0, 1.4], n: 1, s: 0.9 },
+  { at: 5.72, by: 'upR', face: BACK, on: [-0.3, 0, 1.4], n: 0, s: 0.9 },
+  { at: 5.83, by: 'upL', face: BACK, on: [-0.5, 0, 1.45], n: 0, s: 0.9 },
+  { at: 6.05, by: 'rising', face: 0.2, on: [-0.3, 0, 1.75], n: 0, s: 2.4 },
+];
+
 /**
  * Hundredfold Palms. Crouched, blue fire about their feet; the light goes out of the world, the hands go round, and they sink
  * into a stance with one hand to the ground; a leap in, and the first palm holds. Four, seen from beside the foe; the
@@ -107,38 +157,69 @@ function hundredpalms() {
   slow(t < K2 ? 0.03 : lerp(0.08, 0.5, seg(K2, DUR)));
 
   // ---- The one striking: where, how high, which way (from the way the move goes), and in what stance.
+  // (He's as big as he is: the palm's on the front of him, however far out that comes.)
+  const bulk = 0.18 * (size - 1);
+  const mark = (b: Blow): [number, number, number] => {
+    const [cf, sf] = [Math.cos(b.face), Math.sin(b.face)];
+    // (Low, from the front, it's the leg of anybody that size.)
+    return [b.on[0] - cf * bulk, b.on[1] - sf * bulk + (b.at === 3.42 ? 0.35 * (size - 1) : 0), b.at > D3 ? b.on[2] + (b.on[2] > 1.7 ? size - 1 : bulk) : b.on[2]];
+  };
+  const at = (i: number, when = BLOWS[i].at): number[] => {
+    const b = BLOWS[i];
+    const [f, l, h] = REACH[b.by];
+    const [cf, sf] = [Math.cos(b.face), Math.sin(b.face)];
+    const [md, me, mh] = mark(b);
+    // (On the ground they keep to it.)
+    return [when, md - cf * f + sf * l, me - sf * f - cf * l, i < 9 ? 0 : b.by === 'slam' ? 0.55 * (size - 1) : Math.max(0, mh - h), b.face];
+  };
   const [d, e, lift, face] = glide(t, [
     [0, -5.2, 0, 0, 0],
     [A3, -5.2, 0, 0, 0],
     [1.57, -3, 0, 0.75, 0],
-    [1.73, -1.05 * size, 0, 0.1, 0],
-    [B1, -0.85 * size, 0, 0, 0],
-    [2.95, -0.7, 0.05, 0, 0],
+    at(0),
+    at(0, B1 - 0.03),
+    at(1),
+    at(2),
+    at(3),
+    at(4),
+    at(4, 3.02),
     [C1, -1.1, -0.6, 0, -0.5],
     [-3.2, -1.25, -3, 0, 1.4],
-    [3.36, -1.1, -0.5, 0, 0.5],
-    [3.5, -1.05, 0.15, 0, -0.2],
+    [3.3, -1.2, -0.5, 0, 0.5],
+    at(5),
+    at(5, 3.5),
     [3.7, -1.3, 2.9, 0, 1.3],
-    [-3.74, -0.35, -2.6, 0, Math.PI / 2],
-    [3.82, -0.3, -1.15 * size, 0, Math.PI / 2],
-    [3.97, -0.3, -1.2 * size, 0, Math.PI / 2],
-    [-4.03, -0.3, 2.6, 0, -Math.PI / 2],
-    [4.11, -0.25, 1.15 * size, 0, -Math.PI / 2],
-    [4.24, -0.25, 1.2 * size, 0, -Math.PI / 2],
-    [-4.32, -0.2, -2.8, 0, Math.PI / 2],
-    [4.42, -0.1, -1.15 * size, 0, Math.PI / 2],
-    [4.52, -0.1, -1.25 * size, 0, Math.PI / 2],
-    [-4.56, -0.9, 1.9, 0, -2],
-    [4.68, -1.05, 0.1, 0, 0],
-    [4.8, -1, -0.1, 0, 0.3],
-    [4.92, -0.9, -2.4, 0, -1.6],
-    [-E1, 0.55, 0, 2.3, Math.PI],
-    [E2, 0.5, 0, 1.15, Math.PI],
-    [E3, 1.05, 0, 0.5, Math.PI],
-    [5.55, 1.1, 0, 0, Math.PI],
-    [5.9, 0.75, 0, 0, Math.PI],
-    [-5.94, -0.35, -0.55, 0, 0.2],
-    [6.1, -0.3, -0.6, 0.1, 0],
+    [-3.74, 0, -2.6, 0, FROM_R],
+    at(6),
+    at(6, 3.94),
+    [-4.03, 0.1, 2.6, 0, FROM_L],
+    at(7),
+    at(7, 4.22),
+    [-4.32, -0.05, -2.8, 0, FROM_R],
+    at(8),
+    at(8, 4.5),
+    at(9),
+    at(10),
+    at(11),
+    at(12),
+    [-4.84, 0, 1.9, 0.9, FROM_L],
+    at(13),
+    at(14),
+    at(15),
+    [-E1, 0.6, 0, 2.3, BACK],
+    at(16),
+    at(17),
+    at(18),
+    at(19),
+    at(19, E3 - 0.02),
+    at(20),
+    at(21),
+    at(22),
+    at(23),
+    at(23, 5.9),
+    [-5.94, -0.6, -0.2, 0, 0.2],
+    at(24),
+    at(24, 6.16),
     [6.3, -0.6, -0.5, 0, 0],
     [H1, -0.7, -0.5, 0, 0],
     [-(H1 + 0.001), -0.7, 0, 60, 0],
@@ -149,7 +230,7 @@ function hundredpalms() {
     [DUR, away - 0.8, 0, 0, 0],
   ]);
   stand(PX(d, e), PZ(d, e), c.yaw + face, lift);
-  if ((t > 3.97 && t < 4.03) || (t > 4.25 && t < 4.32) || (t > 4.93 && t < E1)) vanish();
+  if ((t > 3.97 && t < 4.03) || (t > 4.25 && t < 4.32) || (t > 4.825 && t < 4.84)) vanish();
   const mine: Beat[] = [
     [0, GUARD],
     [A1, GUARD],
@@ -171,7 +252,8 @@ function hundredpalms() {
     [2.98, RIGHT],
     [3.2, SWEEP, 'cut'],
     [3.42, LUNGE_R],
-    [3.56, SWEEP],
+    [3.5, LUNGE_R],
+    [3.6, SWEEP],
     [3.74, LEAP, 'cut'],
     [3.82, LUNGE_R],
     [3.97, LUNGE_R],
@@ -181,16 +263,14 @@ function hundredpalms() {
     [4.32, LEAP, 'cut'],
     [4.42, LUNGE_R],
     [4.52, LUNGE_R],
-    [4.56, SWEEP, 'cut'],
-    [4.7, RISING],
-    [4.82, SWEEP],
+    ...BLOWS.slice(9, 13).map((b): Beat => [b.at, HANDS[b.by]]),
+    [4.84, AIR_R, 'cut'],
+    ...BLOWS.slice(13, 16).map((b): Beat => [b.at, HANDS[b.by]]),
     [E1, { ...DOWN_R, lean: 0.4, r: [-0.4, 0.8, 0.1] }, 'cut'],
-    [5.08, DOWN_R],
-    [5.17, DOWN_L],
-    [E2, DOWN_R],
-    [E3, LEAP],
-    [5.56, LIFT],
-    [5.9, { ...LIFT, r: [-0.15, 0.8, 0.55], l: [0.15, 0.8, 0.55] }],
+    ...BLOWS.slice(16, 20).map((b): Beat => [b.at, HANDS[b.by]]),
+    [E3 - 0.02, SLAM],
+    ...BLOWS.slice(20, 24).map((b): Beat => [b.at, HANDS[b.by]]),
+    [5.9, UP_L],
     [5.94, { ...LOW, twist: -0.5 }, 'cut'],
     [6.05, RISING],
     [6.24, RISING],
@@ -237,9 +317,14 @@ function hundredpalms() {
     [5.18, 0, 0.05, 1, -0.6, 1.5, 0],
     [E2, 0, 0, -0.55, -1.45, 1.57, 0],
     [E3 - 0.03, 0, 0, -0.55, -1.45, 1.57, 0],
-    [5.56, -0.1, 0, 0.75, 0.25, 1.35, 0],
-    [5.92, -0.75, 0.05, 1.0, 0.35, 1.5, 0],
-    [6.03, -0.4, 0.1, 1.15, 0.2, 1.5, 0],
+    [5.5, 0, 0, 0.2, 0.15, 1.35, 0],
+    [5.58, -0.08, 0, 0.36, 0.2, 1.45, 0],
+    [5.63, -0.15, 0.02, 0.3, 0.25, 1.4, 0],
+    [5.7, -0.26, 0.02, 0.42, 0.25, 1.5, 0],
+    [5.74, -0.32, 0.03, 0.36, 0.3, 1.45, 0],
+    [5.81, -0.45, 0.03, 0.48, 0.3, 1.5, 0],
+    [5.92, -0.6, 0.05, 0.55, 0.35, 1.5, 0],
+    [6.05, -0.4, 0.05, 0.7, 0.2, 1.5, 0],
     [6.2, 1.2, 0.5, 2.7, -4, 1.2, 0],
     [6.45, 4.5, 0.6, 1.9, -9, 0.8, 0],
     [6.6, 6.2, 0.5, 0.2, -12, 0.4, 0],
@@ -317,13 +402,18 @@ function hundredpalms() {
       const dd = crashD + further;
       const x = PX(dd, over[0]);
       const z = PZ(dd, over[0]);
-      hold(v, x, 0, z, false, over[2]);
+      // (Even one of the great goes with it; and gets up again after, if there's anything left of him.)
+      (v.big ? seize : hold)(v, x, 0, z);
+      const rise = v.big ? easeOut(seg(DUR - 0.65, DUR - 0.1)) : 0;
+      v.spin = lerp(over[2], TAU, rise);
       // (Shaken by each palm while they're coming fast.)
       const shiver = close && t < G0 ? (rnd(Math.floor(t * 30), 3) - 0.5) * 0.05 : 0;
-      v.y = ground(x, z) + over[1] * (over[1] > 0 ? 1 : size) + shiver;
-      v.roll = over[3];
+      // (Off the ground, the bigger he is the more of him there is over where he's held: he's held lower for it.)
+      const low = 0.5 * (size - 1) * seg(D3, 4.6) * (1 - seg(6.05, 6.3)) * Math.min(1, Math.max(0, over[1] / 0.3));
+      v.y = ground(x, z) - low + over[1] * (over[1] > 0 ? 1 : size) * (1 - rise) + shiver;
+      v.roll = over[3] * (1 - rise);
       v.u.yaw += over[4];
-      v.stance = flow(t, his);
+      v.stance = flow(t, v.big ? [...his, [DUR - 0.65, CURLED], [DUR - 0.1, ON_A_KNEE]] : his);
       v.bare = t > A4;
     } else if (t < I1) {
       // (Standing back on the far side of it, out of the way of the two of them.)
@@ -349,9 +439,10 @@ function hundredpalms() {
 
   // ---- What a palm does: blue force splashing off the far side of where it lands.
   const splash = (x: number, y: number, z: number, s: number, dx: number, dy: number, dz: number, salt: number) => {
-    card({ book: 'blast', x: x + dx * 0.3 * s, y: y + dy * 0.3 * s, z: z + dz * 0.3 * s, size: s * 1.5, life: 0.36, color: PALM, hot: 0.35, rot: rnd(salt, 4) * TAU, vx: dx * 2, vy: dy * 2, vz: dz * 2 });
-    card({ tile: 'flare', x, y, z, size: s * 0.9, life: 0.1, color: PALM_CORE, hot: 1 });
-    card({ tile: 'wisp', x: x + dx * 0.5 * s, y: y + dy * 0.5 * s, z: z + dz * 0.5 * s, size: s, grow: 1.7, life: 0.4, color: PALM, hot: 0.3, body: 0.5, rot: rnd(salt, 5) * TAU, vx: dx * 3, vy: dy * 3 + 0.6, vz: dz * 3 });
+    // (A burst no bigger than the hand where it's struck him, so that's seen; the rest of it behind him.)
+    card({ book: 'blast', x: x + dx * 0.75, y: y + dy * 0.75, z: z + dz * 0.75, size: s * 1.4, life: 0.36, color: PALM, hot: 0.35, rot: rnd(salt, 4) * TAU, vx: dx * 2, vy: dy * 2, vz: dz * 2 });
+    card({ tile: 'flare', x, y, z, size: s * 0.6, life: 0.1, color: PALM_CORE, hot: 1 });
+    card({ tile: 'wisp', x: x + dx * 0.95, y: y + dy * 0.95, z: z + dz * 0.95, size: s, grow: 1.7, life: 0.4, color: PALM, hot: 0.3, body: 0.5, rot: rnd(salt, 5) * TAU, vx: dx * 3, vy: dy * 3 + 0.6, vz: dz * 3 });
     sparks(x, y, z, 9, 5, { life: 0.4, size: 0.15, color: PALM_CORE, fadeTo: PALM, gravity: 1, drag: 2.5 });
     light(x, y, z, 2.2, 5, 0.12, PALM);
   };
@@ -413,26 +504,29 @@ function hundredpalms() {
     streak(px - sx * 1.5, up(0.4), pz - cz * 1.5, px, up(0.5), pz, 0.09, 0.14, PALM);
   }
   if (on(A4)) {
-    thump(2, true);
     frame(0.05, '#ffffff');
     flash(0.5);
     shake(0.7);
-    splash(PX(0.1), chest, PZ(0.1), 1.6, sx, 0.1, cz, 1);
   }
   if (t > A4 && t < B1 - 0.05) {
     lines(1);
     punch(0.35);
     if (Math.floor(t * 30) % 3 === 0) card({ tile: 'burst', x: PX(-0.2), y: chest, z: PZ(-0.2), size: 6, grow: 1.3, life: 0.14, color: '#fff7d8', hot: 0.6, alpha: 0.4, rot: rnd(Math.floor(t * 30), 8) * TAU });
   }
-  // 2.27: four, close beside them.
-  const FOUR: [number, number][] = [[2.42, 0.25], [2.78, -0.15]];
-  FOUR.forEach(([at, y], i) => {
-    if (!on(at)) return;
-    thump(1);
-    shake(0.25);
-    splash(fx - sx * 0.25, chest + y, fz - cz * 0.25, 1, sx * 0.5 - qx * 0.5, i ? -0.3 : 0.6, cz * 0.5 - qz * 0.5, 10 + i);
+  // ---- Each palm, where it lands: the force of it goes on through him, out of the far side.
+  BLOWS.forEach((b, i) => {
+    if (!on(b.at)) return;
+    const [md, me, mh] = mark(b);
+    const heavy = b.s > 1.3;
+    thump(b.n, heavy);
+    if (i) shake(heavy ? 0.6 : 0.28);
+    const [cf, sf] = [Math.cos(b.face), Math.sin(b.face)];
+    // (On the way it's struck; up, from underneath; and down.)
+    const dy = b.by[0] === 'd' || b.by === 'slam' ? -0.8 : b.by[0] === 'u' || b.by === 'rising' ? 1 : i === 5 || i === 8 ? 0.6 : 0.1;
+    const flat = Math.abs(dy) > 0.7 ? 0.35 : 0.9;
+    splash(PX(md, me), g0 + mh, PZ(md, me), b.s, (sx * cf + qx * sf) * flat, dy, (cz * cf + qz * sf) * flat, 10 + i);
   });
-  for (const [i, at] of [2.6, 2.98].entries()) if (on(at)) splash(fx - sx * 0.2, chest + 0.1 + i * 0.3, fz - cz * 0.2, 1.1, sx * 0.4 + qx * 0.3, 0.7, cz * 0.4 + qz * 0.3, 14 + i);
+  // 2.27: four, close beside them.
   stroke(20, 2.3, 0.18, 1, 0.62, -2.2, 3.4, 0.2);
   stroke(21, 2.5, 0.16, 1, 0.55, 1.6, -3, -0.2);
   stroke(20, 2.86, 0.18, 1.05, 0.6, -1.8, 3.4, 0.25);
@@ -441,19 +535,7 @@ function hundredpalms() {
   stroke(21, 3.34, 0.36, 1.2, 0.72, 2.6, -4.8, -0.35);
   stroke(22, 3.46, 0.3, 1.5, 0.45, -1.4, 3.8, 0.15);
   if (on(3.22)) sound('swing', px, pz, 60, 1);
-  if (on(3.42)) {
-    thump(4, true);
-    shake(0.45);
-    splash(fx - sx * 0.35, chest, fz - cz * 0.35, 1.4, sx * 0.4, 0.8, cz * 0.4, 20);
-  }
   // 3.72: sixteen: low, from their right; low, from their left; and from the right again, and he's off his feet.
-  const SIDES: [number, number, number][] = [[3.82, 1, 2], [4.11, -1, 2], [4.42, 1, 4]];
-  SIDES.forEach(([at, s, n], i) => {
-    if (!on(at)) return;
-    thump(n, i === 2);
-    shake(i === 2 ? 0.6 : 0.35);
-    splash(fx - qx * 0.3 * s, chest - (i === 1 ? 0.45 : 0.1), fz - qz * 0.3 * s, i === 2 ? 1.7 : 1.2, qx * s * 0.7, i === 2 ? 0.7 : 0.15, qz * s * 0.7, 30 + i);
-  });
   for (const [at, s] of [[3.74, -1], [4.03, 1], [4.32, -1]] as const) {
     if (!on(at)) continue;
     // (A streak along the ground as they come in, and dust off their heels.)
@@ -465,37 +547,17 @@ function hundredpalms() {
   stroke(20, 4.56, 0.22, 1.35, 0.75, 1.5, -3.6, 0.5);
   stroke(21, 4.64, 0.2, 1.2, 0.95, -1.6, 3.4, 0.4);
   stroke(22, 4.8, 0.2, 1.4, 0.6, 1.4, -3.6, -0.4);
-  if (t > D3 && t < E1) beats(D3 + 0.06, E1 - 0.04, 7, (i) => {
-    thump(i < 3 ? 1 : 0);
-    const a = rnd(i, 40) * TAU;
-    splash(fx + qx * Math.cos(a) * 0.6 - sx * 0.3, chest + Math.sin(a) * 0.45, fz + qz * Math.cos(a) * 0.6 - cz * 0.3, 1 + rnd(i, 41) * 0.5, qx * Math.cos(a), Math.sin(a), qz * Math.cos(a), 40 + i);
-    if (i % 2 === 0) shake(0.3);
-  });
-  // 5.02: thirty-two, driven down from above, into the ground; and up off it, all the way to the lens.
-  if (t > E1 && t < E2) beats(E1 + 0.05, E2 - 0.02, 5, (i) => {
-    thump(2);
-    const s = i % 2 ? 1 : -1;
-    splash(fx + qx * 0.4 * s - sx * 0.2, chest + 0.35, fz + qz * 0.4 * s - cz * 0.2, 1.2, qx * s * 0.7, 0.25, qz * s * 0.7, 50 + i);
-  });
+  // Driven down from above, into the ground; and up off it, all the way to the lens.
   if (on(E2)) {
-    thump(1, true);
     shake(1);
     crater(PX(0), PZ(0), 1.2);
     shock(PX(0), PZ(0), 7, 0.45, 0, '#e8dcc4', 'puffRing');
-    splash(PX(0), g0 + 0.6, PZ(0), 2, 0, 1, 0, 60);
     sparks(PX(0), g0 + 0.3, PZ(0), 20, 6, { life: 0.8, size: 0.22, color: DUST, fadeTo: '#5a4c38', gravity: 12, drag: 0.6 });
     sound('slam', fx, fz, 110, 1);
   }
-  if (t > E3 && t < G0 - 0.08) beats(E3 + 0.06, G0 - 0.1, 4, (i) => {
-    thump(i < 2 ? 1 : 0); // (thirty-two)
-    const s = i % 2 ? 1 : -1;
-    splash(fx + sx * 0.3 + qx * 0.5 * s, chest - 0.1, fz + cz * 0.3 + qz * 0.5 * s, 0.9, qx * s, 0.4, qz * s, 64 + i);
-  });
-  if (on(6.03)) {
-    thump(0, true);
+  if (on(6.05)) {
     shake(0.8);
     flash(0.25);
-    splash(fx, chest, fz, 2.4, sx * 0.4, 0.9, cz * 0.4, 70);
     sound('cast_wind', px, pz, 100, 1);
   }
   stroke(20, 5.95, 0.3, 1.2, 0.6, 1.2, -3.2, 0.9, PALM);

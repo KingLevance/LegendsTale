@@ -31,6 +31,8 @@ export interface Stalk {
   /** Times you've had to try again; and the furthest stop she's said her piece at. */
   again: number;
   told: number;
+  /** The two of you are still talking: she's in no hurry to be off. */
+  hello?: boolean;
   /** It's gone dark (while you're both put back). */
   dark: boolean;
 }
@@ -53,6 +55,8 @@ const BEHIND = 17;
 export const makeStalk = (who: Unit, stops: Spot[]): Stalk => ({ stage: 'walk', t: 0, who, stops, at: 1, yaw: Math.atan2(stops[1].x - stops[0].x, stops[1].z - stops[0].z), seen: 0, lost: 0, far: 0, again: 0, told: 0, dark: false });
 const quiet = (r: Rival) => !r.line && !r.queue.length;
 const toward = (a: Spot, b: Spot) => Math.atan2(b.x - a.x, b.z - a.z);
+/** She's stopped, and out of earshot; or it's the two of you talking. */
+export const calmStalk = (s: Stalk) => !!s.hello || s.stage === 'stop' || s.stage === 'stone' || s.stage === 'talk';
 /** How far back down the road you're put, from where she sets off. */
 export function behind(s: Stalk): Spot {
   const from = s.stops[s.at - 1];
@@ -78,15 +82,23 @@ export function stepStalk(s: Stalk, r: Rival, sim: Sim, dt: number, kit: StalkKi
     if (!here || s.t < 1.2 || !landed(p)) return null;
     r.said = 1;
     say(r, LANTERN.hello);
+    s.hello = true;
     to('walk');
     return { x: u.x, z: u.z };
+  }
+  if (s.hello) {
+    face(s.yaw);
+    s.t = 0;
+    s.hello = !quiet(r);
+    return null;
   }
   const goal = s.stops[s.at];
   const last = s.at === s.stops.length - 1;
 
   if (s.stage === 'walk' || s.stage === 'stop' || s.stage === 'look') {
     let much = 0;
-    if (here) {
+    // (Not while you're stood still for what's being said.)
+    if (here && !(r.calm && !quiet(r))) {
       if (s.far < NEAR) much += 1.1;
       if (p.casting > 0 && s.far < SIGHT) much += 2;
       if (s.stage === 'look' && s.t > GRACE && s.far < SIGHT && (Math.hypot(p.vx, p.vz) > 0.9 || !p.onGround) && kit.clear(u, p)) much += 1.8;

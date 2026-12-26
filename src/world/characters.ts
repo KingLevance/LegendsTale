@@ -12,6 +12,7 @@ import { standIn } from './post';
 import { between, blank, REST, toward, type Stance, type Three } from './stance';
 import { reading, type Tome } from './tome';
 import { CUTS, cutAt, type CutName, LETTING_GO, roundAt } from './cuts';
+import { gownOn } from './gown';
 import { headOf } from './hair';
 import { Leg, legLift, rebuild } from './rig';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -607,6 +608,8 @@ export interface CharacterOpts {
   starlit?: (m: THREE.Material) => void;
   /** What's in their hands has been kingforged (see `gild` in finery.ts). */
   gild?: (o: THREE.Object3D) => void;
+  /** A long skirt, and the colour round its hem (see gown.ts). */
+  gown?: [cloth: string, trim: string];
   /** A child: the head's bigger for the rest of them. */
   child?: boolean;
   seed?: number;
@@ -845,6 +848,17 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     // vertex and bone the first time each figure is shown, which is a stutter as a company comes into view.)
     (m as THREE.SkinnedMesh).boundingSphere = BOUNDS.clone();
     casters.push(m);
+  }
+
+  const like = opts.gown && meshes.find((m) => (m as THREE.SkinnedMesh).isSkinnedMesh && !CAPE.test(m.name) && !HEADGEAR.test(m.name));
+  const gown = like && gownOn(like as THREE.SkinnedMesh, ...opts.gown!);
+  if (gown) {
+    gown.castShadow = true;
+    gown.frustumCulled = false;
+    gown.boundingSphere = BOUNDS.clone();
+    like.parent!.add(gown);
+    flash.push(gown.material as THREE.MeshPhongMaterial);
+    casters.push(gown);
   }
 
   // A hat from another wardrobe: the outfit's own comes off, and the other is set on the same head (every figure stands

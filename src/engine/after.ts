@@ -297,7 +297,7 @@ export const ENDING: Record<Ending, EndingSaid> = {
     label: 'Keep it as it is',
     means: 'You become the new Emeric. You’ll live for hundreds of years on other people’s magic, wear the crown and choose the wars. You’ve seen what that did to him, and Perrin will never forgive you.',
     said: [['arbiter', 'Please don’t. You saw what it did to him.'], 'No! Get up! We only just got him out of that chair!', 'I’ll stop you. I don’t care how long it takes, I’m going to... That’s strange. I can’t remember your name.'],
-    told: { title: 'The new king', text: 'Emeric Lorne is dead, and you’ve taken his place. You can feel the magic from every license in Magacia flowing into you. People are already forgetting who you are. Perrin walked home furious, and by the time they got there, they couldn’t remember why.' },
+    told: { title: 'The new king', text: 'Emeric Lorne is dead, and you’ve taken his place. You can feel the magic from every license in Magacia flowing into you. People are already forgetting who you are. Perrin walked home furious, and by the time he got there, he couldn’t remember why.' },
   },
   open: {
     label: 'Change it, out in the open',
@@ -325,7 +325,7 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
   if (ending === 'sit')
     return [
       { title: 'Emeric Lorne', text: 'He’s buried in the crypt. He died thinking that it was all finally over.' },
-      { title: 'Perrin Rook', text: 'Perrin turns up at every war to fight against you, and can’t remember who you are. They’ve written it on the back of their hand, so they don’t forget why they’re angry: “MY FRIEND TOOK THE CHAIR.”' },
+      { title: 'Perrin Rook', text: 'Perrin turns up at every war to fight against you, and can’t remember who you are. He’s written it on the back of his hand, so he doesn’t forget why he’s angry: “MY FRIEND TOOK THE CHAIR.”' },
       { title: 'Grandmaster Venn', text: 'Venn’s forgotten your name, and is very embarrassed about it. It says “LIKES THE BISCUITS” at the top of all your forms.' },
       { title: 'Arbiter Selwyn', text: 'She gets her orders from the chair again. She’s looked you up in the files twice, and the page is always blank.' },
       { title: 'Speaker Rime', text: 'She’s doing very well. She’s sent you another plan, with more villages in it. One day you’ll need somebody to take your place, and she’s ready.' },
@@ -346,8 +346,8 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
       title: 'Perrin Rook',
       text:
         path === 'uphold'
-          ? 'Perrin runs the Concord now, and has a letter in their desk that can throw you out of it. They still haven’t forgiven you. But in the summer they went back to Eskerfell to mend the well, and they asked you to come and carry the bucket.'
-          : 'Perrin looks after all thirty-one kids at the school now. Perrin will still come on a job with you, if somebody else can do bedtime. In the summer they’re all going back to Eskerfell, to mend the well.',
+          ? 'Perrin runs the Concord now, and has a letter in his desk that can throw you out of it. He still hasn’t forgiven you. But in the summer he went back to Eskerfell to mend the well, and he asked you to come and carry the bucket.'
+          : 'Perrin looks after all thirty-one kids at the school now. He’ll still come on a job with you, if somebody else can do bedtime. In the summer they’re all going back to Eskerfell, to mend the well.',
     },
     { title: 'Grandmaster Venn', text: 'Venn’s writing to every family that lost somebody because of a forged letter, to tell them the truth. They sign every one with their own name. It’ll take about six years.' },
     {

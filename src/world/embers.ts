@@ -56,7 +56,8 @@ export function stepEmbers(s: Embers, r: Rival, sim: Sim, dt: number, kit: Night
   const v = s.venn;
   // (Stays by the cart, and watches you.)
   v.going = { x: p.x, z: p.z, near: 1e3 };
-  s.clock += dt;
+  // (The fire waits for Venn to finish.)
+  if (s.stage !== 'hello') s.clock += dt;
   if (s.dry.length && s.clock > CATCHES[CATCHES.length - s.dry.length]) kit.burn(s.dry.shift()!);
 
   if (s.stage === 'hello') {

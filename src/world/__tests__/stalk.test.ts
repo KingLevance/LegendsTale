@@ -6,6 +6,7 @@ import type { Hero } from '../../engine/types';
 import { makeInput, type Input } from '../input';
 import { moodOf } from '../runtime';
 import { deploy, makeBattleSim, step, type Sim } from '../sim';
+import { readOn } from './readOn';
 
 /* After Speaker Rime: up the road behind her lantern, and to the stone (see stalk.ts). */
 const hero: Hero = { ...newGame(3, 'Aria', 'fire').hero, licensed: true, level: 14, story: { clues: [], met: 9, beaten: 4, revealed: true, choice: 'uphold', heard: true, caused: true, settled: true, founder: true, traced: true } };
@@ -20,6 +21,7 @@ function follow(seed: number, drive: (sim: Sim, input: Input, t: number) => void
   let t = 0;
   for (; t < until && !result; t += 1 / 30) {
     const input = makeInput();
+    readOn(sim);
     drive(sim, input, t);
     for (const e of step(sim, input, stats, hero.loadout, 1 / 30)) if (e.type === 'finished') result = e.result;
     const { line } = sim.battle!.rival!;

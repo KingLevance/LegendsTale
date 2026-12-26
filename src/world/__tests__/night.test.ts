@@ -13,6 +13,7 @@ import type { Search } from '../search';
 import { deploy, makeBattleSim, step, type Sim, type Unit } from '../sim';
 import type { Tombs } from '../tombs';
 import { GEAR } from './botPlay';
+import { readOn } from './readOn';
 
 const base = { ...newGame(3, 'Aria', 'fire').hero, ...GEAR[4], licensed: true } as Hero;
 const with_ = (story: Partial<NonNullable<Hero['story']>>): Hero => ({ ...base, story: { clues: [...CLUES], met: 9, beaten: 4, letters: true, matched: true, ...story } });
@@ -32,6 +33,8 @@ function play(contract: string, hero: Hero, seed: number, drive: (sim: Sim, inpu
   for (; t < until && !result; t += 1 / 30) {
     const input = makeInput();
     if (sim.battle!.night!.page) sim.battle!.night!.page = null;
+    // (It reads as fast as anybody, and goes on.)
+    readOn(sim);
     drive(sim, input, t);
     for (const e of step(sim, input, stats, hero.loadout, 1 / 30)) if (e.type === 'finished') result = e.result;
     const { line } = sim.battle!.rival!;

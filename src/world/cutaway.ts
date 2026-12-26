@@ -1246,7 +1246,7 @@ export function seize(v: CutVictim, x: number, y: number, z: number, scale = 1) 
   if (v.big) Object.assign(v, { held: true, flat: false, x, y: Math.max(y, K.ground(x, z)), z });
 }
 const THROWN_UP: Partial<Stance> = { lean: -0.4, r: [-0.9, 0.3, 0.2], l: [0.85, 0.45, 0.2], rf: [-0.35, -0.7, 0.45], lf: [0.3, -0.85, -0.15], hang: 1, nod: 0.2 };
-const ON_A_KNEE: Partial<Stance> = { drop: 0.55, lean: 0.6, r: [-0.45, -0.7, 0.45], l: [0.4, -0.65, 0.5], rf: [-0.35, 0, -0.45], lf: [0.4, 0, 0.35], nod: 0.3 };
+export const ON_A_KNEE: Partial<Stance> = { drop: 0.55, lean: 0.6, r: [-0.45, -0.7, 0.45], l: [0.4, -0.65, 0.5], rf: [-0.35, 0, -0.45], lf: [0.4, 0, 0.35], nod: 0.3 };
 /** One of the great, let go at `at` from wherever it was held: up, over, and down hard where it stood, on one knee till
  *  it's got its breath. Say so every frame from `at` on. */
 export function fell(v: CutVictim, at: number, up = 5, time = 0.95) {

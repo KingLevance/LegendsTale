@@ -233,8 +233,8 @@ const RIPOSTE: Partial<Record<UnitKind, string>> = { soldier: 'Block_Attack', fi
 const ROOK_LOOK = { dye: '#3a3450', tip: '#b79cff', weapon: 'spear' as const, staff: 'skypiercer' as const, blade: STAFFS.skypiercer.color, trim: STAFFS.skypiercer.trim, outfit: 'rogueHooded' as const, hat: false, hair: 'waves' as const, hairColor: '#c9602a', skin: '#f8d8c4', capeDye: '#2b2740', seed: 0.4 };
 /** ...and in the coat the Concord gave them (see sunder.ts). */
 const ROOK_COAT = { ...ROOK_LOOK, dye: '#f1e8d6', capeDye: '#c9962f' };
-/** Arbiter Selwyn (see arbiter.ts): the Concord's white and gold, and an archmage's staff. */
-const ARBITER_LOOK = { dye: '#f1e8d6', tip: '#ffd36a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: STAFFS.archstaff.color, trim: STAFFS.archstaff.trim, capeDye: '#c9962f', hat: false, hair: 'short' as const, hairColor: '#f3f4f8', skin: '#5f3722', seed: 0.7 };
+/** Arbiter Selwyn (see arbiter.ts): the Concord's white and gold, long white hair and a gown to the ground, and an archmage's staff. */
+const ARBITER_LOOK = { dye: '#ffffff', tip: '#ffd36a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: STAFFS.archstaff.color, trim: STAFFS.archstaff.trim, capeDye: '#c9962f', hat: false, hair: 'waves' as const, gown: ['#e9dfcc', '#d9a63c'] as [string, string], hairColor: '#f3f4f8', skin: '#5f3722', seed: 0.7 };
 /** The King of Aurelia (see king.ts): royal blue, and a crown he never liked. And who's under it: a young man in a robe that
     was old three hundred years ago. */
 const KING_LOOK = { dye: '#2c4a9e', tip: '#ffe9a8', weapon: 'sword' as const, staff: 'ninecrown' as const, blade: '#ffd98a', trim: '#e0b13c', headwear: 'crown' as const, hair: 'mane' as const, hairColor: '#c3c6cf', skin: '#c2855a', capeDye: '#8c1f3c', seed: 0.2 };

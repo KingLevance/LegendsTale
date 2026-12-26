@@ -191,7 +191,7 @@ export const STONES: Record<Path, { lines: string[]; given: Clue }> = {
       'I’ve been going through the boxes we saved, and I found these, right next to that order. They’re drawings of tombs, one for every king of Aurelia since our city was founded.',
       'Why would the Concord keep drawings of kings’ tombs? There’s writing on every stone, but it’s too small to read in a drawing.',
       'Most of them are on the Kings’ Hill, above the old crypt. Would you go and read them for me?',
-      'I told Perrin about it. I hope that’s all right. They said they’d meet you there.',
+      'I told Perrin about it. I hope that’s all right. He said he’d meet you there.',
     ],
     given: { title: 'Drawings of nine tombs', text: 'The Concord kept drawings of the tombs of nine kings of Aurelia, and Venn doesn’t know why. One is King Aldwin’s, the empty tomb that Perrin found in the old crypt. The other eight are on the Kings’ Hill.' },
   },

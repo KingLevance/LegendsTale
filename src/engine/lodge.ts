@@ -38,15 +38,15 @@ export function letter(hero: Hero): Letter | null {
   const which = letterFor(hero);
   if (which === 'hollin')
     return {
-      think: ['(I have to do this job, but I can make sure nobody gets hurt. If I warn Perrin, they’ll get everyone out.)', '(I’ll write it in capitals, with the wrong hand. Perrin can’t know it’s from me. Perrin can’t hide anything, and Selwyn would see it on their face.)'],
+      think: ['(I have to do this job, but I can make sure nobody gets hurt. If I warn Perrin, he’ll get everyone out.)', '(I’ll write it in capitals, with the wrong hand. Perrin can’t know it’s from me. Perrin can’t hide anything, and Selwyn would see it on his face.)'],
       lines: ['HOLLIN.', 'TONIGHT.', 'GET EVERYONE OUT.'],
       left: '(Nobody saw me. Now Perrin just has to find it in time.)',
     };
   if (which === 'war')
     return {
-      think: ['(I know where this war’s going to be, and when. If I tell Perrin, they can get people out before it starts.)', '(I’ll use the wrong hand again. Perrin still can’t know it’s from me.)'],
+      think: ['(I know where this war’s going to be, and when. If I tell Perrin, he can get people out before it starts.)', '(I’ll use the wrong hand again. Perrin still can’t know it’s from me.)'],
       lines: jobOf('uphold', storyOf(hero).pick)!.note!.toUpperCase().split(/(?<=[.,]) /),
-      left: '(Mrs. Tansy says Perrin still sneaks in at night to sleep. They’ll find it.)',
+      left: '(Mrs. Tansy says Perrin still sneaks in at night to sleep. He’ll find it.)',
     };
   return null;
 }
@@ -54,7 +54,7 @@ export function letter(hero: Hero): Letter | null {
 /** Mrs. Tansy, the rest of the time. */
 export function tansySays(hero: Hero): string {
   const { choice, ending } = storyOf(hero);
-  if (free(ending)) return 'Perrin’s home again! I can hear them practicing conversations through the wall. I’ve missed it.';
+  if (free(ending)) return 'Perrin’s home again! I can hear him practicing conversations through the wall. I’ve missed it.';
   if (choice) return 'Nobody’s seen Perrin in days, but every morning the bed’s been slept in. I haven’t told anybody.';
   const lines = [
     'If you get lost, just ask the stairs. They’ll take you to the right floor, as long as you’re polite.',
@@ -64,7 +64,7 @@ export function tansySays(hero: Hero): string {
   return lines[Object.values(hero.completed).reduce((a, k) => a + k, 0) % lines.length];
 }
 /** At Perrin's door, with nothing to leave. */
-export const knock = (hero: Hero) => (rookInTown(hero) ? '(Perrin’s not in. They’re probably out by the fountain.)' : '(Nobody answers. It’s dark under the door.)');
+export const knock = (hero: Hero) => (rookInTown(hero) ? '(Perrin’s not in. He’s probably out by the fountain.)' : '(Nobody answers. It’s dark under the door.)');
 
 /** Grandmaster Venn's room, down at the end of the hall. It's a good deal bigger than yours, and it's where anything's said
     that isn't for the whole square to hear. The first time you're in it: */

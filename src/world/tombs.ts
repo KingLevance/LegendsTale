@@ -22,6 +22,8 @@ export interface Tombs extends NightBase {
   /** The statues, in the order they wake, and how many have. */
   statues: Unit[];
   woken: number;
+  /** So many more are to wake, once this stone's been read. */
+  stirring: number;
   /** The keeper's up. */
   up: boolean;
 }
@@ -29,7 +31,7 @@ const REACH = 3.4;
 /** After how many stones they wake, and how many of them. */
 const WAKES: Record<number, number> = { 2: 3, 5: 4, 7: 4 };
 
-export const makeTombs = (path: Path, spots: Record<string, Spot[]>, statues: Unit[]): Tombs => ({ kind: 'tombs', path, stage: 'hello', t: 0, ...spots.start[0], things: spots.tombs.map((q) => ({ ...q, is: 'there' })), page: null, dark: false, read: 0, statues, woken: 0, up: false });
+export const makeTombs = (path: Path, spots: Record<string, Spot[]>, statues: Unit[]): Tombs => ({ kind: 'tombs', path, stage: 'hello', stirring: 0, t: 0, ...spots.start[0], things: spots.tombs.map((q) => ({ ...q, is: 'there' })), page: null, dark: false, read: 0, statues, woken: 0, up: false });
 
 export function stepTombs(s: Tombs, r: Rival, sim: Sim, _dt: number, kit: NightKit): Spot | null {
   const p = sim.player;
@@ -57,6 +59,19 @@ export function stepTombs(s: Tombs, r: Rival, sim: Sim, _dt: number, kit: NightK
   }
   if (s.stage === 'climb') {
     if (!here) return null;
+    if (s.stirring && quiet(r)) {
+      if (!s.woken) sayNext(r, said.wake);
+      for (const u of s.statues.slice(s.woken, s.woken + s.stirring)) {
+        Object.assign(u, { statue: undefined, team: 1, going: undefined, stun: 1.2 });
+        kit.act('arbiter.flit', u.x, u.z);
+        kit.sound('slam', u.x, u.z);
+      }
+      s.woken += s.stirring;
+      s.stirring = 0;
+      kit.feed('The statues are moving!');
+      to('fight');
+      return null;
+    }
     const next = s.things[s.read];
     const d = far(p, next);
     if (d > REACH) {
@@ -72,17 +87,7 @@ export function stepTombs(s: Tombs, r: Rival, sim: Sim, _dt: number, kit: NightK
     kit.feed(`${s.read} of ${s.things.length} stones read`);
     const n = WAKES[s.read];
     if (s.read === s.things.length) to('top');
-    else if (n) to('fight');
-    if (n) {
-      if (!s.woken) sayNext(r, said.wake);
-      for (const u of s.statues.slice(s.woken, s.woken + n)) {
-        Object.assign(u, { statue: undefined, team: 1, going: undefined, stun: 1.2 });
-        kit.act('arbiter.flit', u.x, u.z);
-        kit.sound('slam', u.x, u.z);
-      }
-      s.woken += n;
-      kit.feed('The statues are moving!');
-    }
+    else s.stirring = n ?? 0;
     return null;
   }
   if (s.stage === 'top') {
