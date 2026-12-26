@@ -345,6 +345,12 @@ export type PropKind =
   // (props18.ts.) `h` locusts, each `ny` long, `r` round (x,y,z); on their way there from (tx,ty,tz) by `k` (0..1), and
   // off and away by `m` (0..1). `nx`: which cloud of them it is.
   | 'locusts'
+  // (props26.ts.) Black lightning from (x,y,z) to (tx,ty,tz), its edges lit by `color`: `r` how far it strays to either side,
+  // `h` how thick it is (of that), `k` how much of it has come (0..1). `m`: any number, to tell one from the next.
+  | 'blackbolt'
+  // A dark weight going out from (x,y,z), `r` out so far: a shell you see through, black veins in its skin and a line of
+  // `color` where it meets the ground.
+  | 'pall'
   // (props24.ts.) What got up out of the snow, its feet at (x,y,z), `r` tall, faced (nx,nz): `m`, which of them (see SNOW_TIERS
   // in snowfield.ts); `h`, how far into its timetable (see snowway.ts); `ny`, how far it's gone on its feet, in its own
   // heights; `k`: gone back to snow (0..1). The snowman's head, once it's off, at (tx,ty,tz), turned over by `ny`.

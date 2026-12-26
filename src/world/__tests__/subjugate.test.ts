@@ -8,7 +8,7 @@ import { giftAt, owedGifts, stepOf } from '../../engine/stairgifts';
 import type { Loadout } from '../../engine/types';
 import { makeInput } from '../input';
 import { makeBattleSim, makeHubSim, type Sim, step, type Unit } from '../sim';
-import { fateOf, KNEEL_TIME, KNEELS, OUT, REACH, SJ, tally } from '../subjugate';
+import { fateOf, KNEEL_TIME, KNEELS, OUT, PAUSE, REACH, SJ, tally } from '../subjugate';
 
 const KNOWS: Loadout = { staff: 'wand', outfit: 'wizard', spells: ['subjugate'] };
 const stats = battleStats({ level: 60, loadout: KNOWS });
@@ -54,6 +54,7 @@ describe('Subjugate', () => {
     const { foes, note } = look([0.5, OUT - 0.1, 8, 40]);
     expect(foes.map((u) => u.state === 'dead')).toEqual([true, true, false, false]);
     expect(foes.map((u) => (u.cowed ?? 0) > 0)).toEqual([false, false, true, false]);
+    expect(foes[3].stun).toBeGreaterThan(PAUSE - 0.25);
     // (No harm to whoever's left.)
     for (const u of foes.slice(2)) expect(u.hp).toBe(u.maxHp);
     expect(note).toBe('1 on one knee, 1 still standing\n2 OUT COLD');
@@ -68,6 +69,8 @@ describe('Subjugate', () => {
     const { sim, foes, run } = look([8]);
     const u = foes[0];
     const { x, z } = u;
+    // (All of it, from when you can move again: the scene doesn't eat into it.)
+    expect(Math.abs(u.cowed! - KNEEL_TIME)).toBeLessThan(0.25);
     run(1.5);
     expect(Math.hypot(u.x - x, u.z - z)).toBeLessThan(0.3);
     expect(u.stun).toBeGreaterThan(0);
@@ -111,7 +114,7 @@ describe('Subjugate', () => {
     const sim = makeHubSim(stats);
     const y = sim.arena.yard!;
     Object.assign(sim.player, { x: y.x, z: y.z, y: sim.arena.heightAt(y.x, y.z), mana: 999 });
-    for (let i = 0; i < 30 * 7; i++) {
+    for (let i = 0; i < 30 * (SJ.end + 1); i++) {
       const input = makeInput();
       input.spells[0] = i < 3;
       step(sim, input, stats, KNOWS, DT);

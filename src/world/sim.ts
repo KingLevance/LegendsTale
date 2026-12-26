@@ -70,7 +70,7 @@ import { melt, type Snow } from './snowfield';
 import './spellcuts4';
 import './pyrebeast';
 import './longwaydown';
-import { type Fate, fateOf, KNEEL_TIME, PAUSE } from './subjugate';
+import { type Fate, fateOf, KNEEL_TIME, PAUSE, toGo } from './subjugate';
 import './fangs';
 import './palms';
 import './spellcuts6';
@@ -2295,8 +2295,9 @@ function subdue(sim: Sim, u: Unit, power: number): Fate | null {
   }
   // (A king it doesn't trouble: he's king.ts's to move. Nor two who are locked blade to blade.)
   if (king || paired) return 'stood';
-  Object.assign(u, { state: 'move', timer: 0, charge: 0, brace: 0, chain: 0, roll: 0, stun: Math.max(u.stun, fate === 'stood' ? PAUSE : KNEEL_TIME) });
-  if (fate !== 'stood') u.cowed = KNEEL_TIME;
+  const scene = toGo(sim.cut?.t ?? Infinity);
+  Object.assign(u, { state: 'move', timer: 0, charge: 0, brace: 0, chain: 0, roll: 0, stun: Math.max(u.stun, scene + (fate === 'stood' ? PAUSE : KNEEL_TIME)) });
+  if (fate !== 'stood') u.cowed = scene + KNEEL_TIME;
   if (h?.who === u) Object.assign(h, { move: 'none', wait: Math.max(h.wait, u.stun + 0.3) });
   return fate === 'out' ? 'knelt' : fate;
 }

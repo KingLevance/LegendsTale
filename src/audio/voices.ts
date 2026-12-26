@@ -36,7 +36,7 @@ export const VOICED: Record<string, { blow: number; rise: number }> = {
   earthdrum: { blow: 6.42, rise: 0.85 },
   gravemoon: { blow: 17.88, rise: 3 },
   longwaydown: { blow: 16.17, rise: 3 },
-  subjugate: { blow: 1.97, rise: 1.5 },
+  subjugate: { blow: 2.72, rise: 2.4 },
   bloodeclipse: { blow: 8.03, rise: 0.55 },
   mindthestep: { blow: 8.35, rise: 2.2 },
   afraidofthedark: { blow: 9.26, rise: 2.8 },

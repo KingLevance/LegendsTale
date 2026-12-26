@@ -11,6 +11,7 @@ const BY_STAFF: Partial<Record<StaffId, Needs>> = { ninecrown: { kingecho: 9, cr
 const BY_SPELL: Partial<Record<SpellId, Needs>> = {
   scalesoftruth: { judge: 1, skyhole: 1, rift: 1 },
   locustswarm: { locusts: 1 },
+  subjugate: { blackbolt: 20, pall: 1, skyhole: 1 },
   tidewyrm: { sea: 1, nightsky: 1, wyrm: 1, surge: 3, waterball: 1, downpour: 1 },
   whiteout: { snowkin: 1, drift: 1, snowball: 1, snowstar: 1, snowburst: 4 },
   pyrebeast: { phoenix: 1, firebird: 1, emberdusk: 1, cloudsea: 1, quills: 1, stoop: 1, firewall: 2, rift: 1, blackland: 1 },

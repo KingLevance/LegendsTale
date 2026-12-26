@@ -16,6 +16,7 @@ import { lookFor16 } from './props16';
 import { judge } from './props17';
 import { lookFor14 } from './props14';
 import { lookFor18 } from './props18';
+import { lookFor26 } from './props26';
 import { lookFor19 } from './props19';
 import { lookFor20 } from './props20';
 import { lookFor21 } from './props21';
@@ -97,6 +98,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'oak' || kind === 'root') return lookFor13(kind);
   if (kind === 'grudge') return lookFor16(kind);
   if (kind === 'locusts') return lookFor18(kind);
+  if (kind === 'blackbolt' || kind === 'pall') return lookFor26(kind);
   if (kind === 'skyfire' || kind === 'blackfire' || kind === 'wildfire' || kind === 'skyash') return lookFor19(kind);
   if (kind === 'glasssky' || kind === 'panes' || kind === 'flatmoon') return lookFor20(kind);
   if (kind === 'rend' || kind === 'titanhand') return lookFor21(kind);
