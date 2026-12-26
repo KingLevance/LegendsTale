@@ -36,7 +36,7 @@ export const MAGIC: Record<Element, SchoolDef> = {
   storm: {
     hall: 'The Lightning House',
     teacher: 'Jory Flint',
-    hello: ['If your hair starts standing up, just take two steps to the left. You’ll be fine.', 'Did you hear that one? That was a good one! Sorry, what did you need?', 'I’ve been hit eleven times and I feel great. Ready to learn something?', 'It’s way bigger inside, right? That’s magic! I asked for a taller ceiling, so there’d be room for the lightning, and they just gave me one!'],
+    hello: ['If your hair starts standing up, just take two steps to the left. You’ll be fine.', 'Did you hear that one? That was a good one! Sorry, what did you need?', 'I’ve been hit by lightning eleven times and I feel great. Ready to learn something?', 'It’s way bigger inside, right? That’s magic! I asked for a taller ceiling, so there’d be room for the lightning, and they just gave me one!'],
     since: ['You were at Drakmoor Gate, weren’t you? People say the Concord tried to have you killed. There must be a good reason for it. Right?'],
     chosen: { overthrow: 'So it’s all true? The Concord really does start the wars? Right. If anybody comes after you, stand near my roof. I’ll take care of them.', uphold: 'I knew the Concord had a good reason! They do have one, don’t they? You’d tell me if they didn’t?' },
     after: { free: 'I got hit by lightning again on Tuesday, and I actually felt it! I’d forgotten that it hurts! Isn’t that great?', sit: 'I had something really important to ask you, and I’ve forgotten it. I’m sure it’ll come back to me.' },

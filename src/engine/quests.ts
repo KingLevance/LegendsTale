@@ -59,7 +59,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
         'And if you find the page with the shopping on, tell Wren I’ve still got some of that thread. It’s on there twice.',
       ]),
       talk('storm', 'Ask Jory Flint at the Lightning House what went over the roof.', [
-        'That was a lesson plan? I thought it was a kite! It went up past the rod and I got such a good one off it.',
+        'That was a lesson plan? I thought it was a kite! It went up past my lightning rod, and the biggest bolt I’ve seen all year came down and hit it.',
         'It’s mostly ash now, sorry. There was one page that got away, though. It went over the wall, out towards the border.',
         'I’d look up the banner poles. Things always end up on a banner pole.',
       ]),
@@ -145,9 +145,9 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     rank: 1,
     steps: [
       talk('storm', 'Talk to Jory Flint at the Lightning House.', [
-        'You know I’ve been hit eleven times? I want to tell you about the one that missed.',
-        'I was up at Frostmark Pass with the rod in the air, minding my own business, and it came down and it turned! It went off sideways over the ridge to somebody else!',
-        'There’s something up there that’s better at it than me, and it’s been bothering me for a year. Ivo grew up near there. Would you ask him? He says I’m too loud.',
+        'You know I’ve been hit by lightning eleven times? I want to tell you about the bolt that missed.',
+        'I was up at Frostmark Pass with my lightning rod in the air, minding my own business. The bolt came down, and then it turned! It went off sideways over the ridge, to somebody else!',
+        'Somebody up there is better at catching lightning than I am, and it’s been bothering me for a year. Ivo grew up near there. Would you ask him? He says I’m too loud.',
       ]),
       talk('frost', 'Ask Ivo Thaw in the Stillwater Rooms who’s up on the ridge.', [
         'Well, he is too loud. Shut the door, please.',
@@ -161,7 +161,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
         'Tell Jory Flint what was on the ridge.',
         [
           'Sixty years? In all that weather? And I thought I was keen.',
-          'Is that the spear? Can I hold it? No. No, you’re right, that’d be twelve.',
+          'Is that the spear? Can I hold it? No. No, you’re right. I’d get hit by lightning again, and that’d be twelve.',
           'You’d better keep it, then. It’s your watch now, isn’t it? If it starts humming, just hold it a bit further away from your face.',
         ],
         { staff: 'skypiercer', gold: 250 },
