@@ -306,7 +306,7 @@ export const NOTES = {
   rubbing: { title: 'What the missing picture showed', text: 'Mr. Sallow copied the crypt’s smashed carving a week before somebody destroyed it. It shows the mages who founded Magacia on their knees, giving a weapon to the leader of every nation. It looks like they’re giving up. But in the very next picture, the nations have stopped hunting mages and started fighting each other. Why would a present do that?' },
   chair: { title: 'The empty chair', text: 'The Concord’s orders appear on an empty chair, and nobody signs them. Even Arbiter Selwyn doesn’t know who writes them. Whoever does good work gets to meet the person in charge, so you’re going to do good work until you find out who it is.' },
   letters: { title: 'Two forged letters', text: 'Aurelia’s letter said the Clans had burned their own village and blamed Aurelia for it. The Clans’ letter said Aurelia had burned it. Both were in the same handwriting, and both ended with the same line: “Don’t listen to any messengers.”' },
-  founder: { title: 'The letter Venn didn’t write', text: 'Venn has a letter that they didn’t forge. Nobody signed it, and the handwriting is very old-fashioned. It’s the same writing as the orders that Selwyn brings Venn to copy out. Whoever wrote it is in charge of the Concord, and Venn has no idea who that is.' },
+  founder: { title: 'The letter Venn didn’t write', text: 'Venn has a letter that he didn’t forge. Nobody signed it, and the handwriting is very old-fashioned. It’s the same writing as the orders that Selwyn brings Venn to copy out. Whoever wrote it is in charge of the Concord, and Venn has no idea who that is.' },
 };
 
 /** Perrin at the fountain, if you're not off yet. */
@@ -435,7 +435,7 @@ export const CHOICE: Record<Path, Choice> = {
       'You only had one pair of letters at the gate, and nobody believed you. This time you’ll have all of them. Take them to the Sundering. If the two armies hold their letters side by side, they’ll see that the same person wrote both.',
       'But go to Hollin first. It’s the Frostmark village from that page you found, and the Concord is going to burn it down tonight to start the war. Please hurry.',
     ],
-    given: { title: 'Venn’s copies', text: 'Venn kept a copy of every letter they ever forged for the Concord, for both sides of every war. They’re proof. They also smell a bit like cheese.' },
+    given: { title: 'Venn’s copies', text: 'Venn kept a copy of every letter he ever forged for the Concord, for both sides of every war. They’re proof. They also smell a bit like cheese.' },
     venn2: [
       'You’re back safe! I’m so glad.',
       'I’ve been sorting through my copies, and I found a letter that I didn’t write. It’s the real order to burn Eskerfell. Selwyn brings me the orders to copy out, and this one must have got mixed in.',

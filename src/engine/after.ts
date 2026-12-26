@@ -349,7 +349,7 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
           ? 'Perrin runs the Concord now, and has a letter in his desk that can throw you out of it. He still hasn’t forgiven you. But in the summer he went back to Eskerfell to mend the well, and he asked you to come and carry the bucket.'
           : 'Perrin looks after all thirty-one kids at the school now. He’ll still come on a job with you, if somebody else can do bedtime. In the summer they’re all going back to Eskerfell, to mend the well.',
     },
-    { title: 'Grandmaster Venn', text: 'Venn’s writing to every family that lost somebody because of a forged letter, to tell them the truth. They sign every one with their own name. It’ll take about six years.' },
+    { title: 'Grandmaster Venn', text: 'Venn’s writing to every family that lost somebody because of a forged letter, to tell them the truth. He signs every one with his own name. It’ll take about six years.' },
     {
       title: 'Arbiter Selwyn',
       text:

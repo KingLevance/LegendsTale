@@ -135,7 +135,7 @@ It has to be easy to follow on a phone, in the middle of a fight, by somebody wh
 
 The notebook starts with "The story so far" (`storySoFar` in `src/engine/story.ts`): change it whenever the plot changes.
 
-- **Venn**: harried, kindly, always behind schedule and thinking about lunch. The kindness is real, which is why it matters when they change the subject.
+- **Venn**: harried, kindly, always behind schedule and thinking about lunch. The kindness is real, which is why it matters when he changes the subject.
 - **Perrin**: friendly, nervous, chatty, honest to a fault. Notices things and can't leave them alone. Gets quieter when it's about home.
 
 - **Selwyn**: courteous, tidy, treats all of it as paperwork that's got a bit behind. Never raises her voice. Believes it, too.
