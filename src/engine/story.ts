@@ -442,7 +442,7 @@ export const CHOICE: Record<Path, Choice> = {
     ],
     venn: ['Here’s this week’s jobs. If you want to talk about anything else, come up to my room.', 'Are you going today? You don’t have to tell me. Just let me know when you’re back safe, would you?', 'I’ve had two lunches today. I eat when I’m nervous.'],
     posted: 'Aurelia and the Clans are about to go to war over Hollin, in the valley they call the Sundering. The Concord’s advisers have told each army that the other one did it. You have Venn’s copies in your bag, and they prove it’s all a lie.',
-    settled: { title: 'The Sundering, called off', text: 'You showed both armies their letters, and they saw that one person had written both. They chased off the Concord’s guards, and then they went home. Speaker Rime and Aurelia’s adviser have been arrested. Perrin is still afraid of what will happen to mages now.' },
+    settled: { title: 'The Sundering, called off', text: 'You showed both armies their letters, and they saw that one person had written both. They chased off the Concord’s guards, and then they went home. Speaker Rime and Aurelia’s adviser have been arrested. The Concord’s people have run away from their castle in Magacia, and the teachers have taken it over. Perrin is still afraid of what will happen to mages now.' },
     paid: 'Both armies chipped in to pay you. There’s a button in there.',
   },
   uphold: {
@@ -495,7 +495,7 @@ export const SUNDER: Record<Path, SunderSaid> = {
       'I know what the Concord did. I know it better than anybody. But now every soldier here knows that mages did it. Once they’ve had time to think, they’ll come for us, and for the kids.',
       'I have to make them think you were lying. So I can’t let you win. I’m sorry.',
     ],
-    half: ['Selwyn taught me this one. I don’t even like it!'],
+    half: ['Selwyn taught me this one. I can’t stand her, but she’s the only other person trying to keep this quiet!'],
     clash: ['All right! Everything you’ve got, against everything I’ve got!'],
     lost: ['Sorry! Are you okay? Please just stay down, and it’ll be over!'],
     won: ['Oh no.'],
@@ -539,7 +539,7 @@ export const SUNDER: Record<Path, SunderSaid> = {
     won: ['Oh no.'],
     yield: [
       'All right. You win. You always win.',
-      ['captain', 'We said we’d listen to whoever was left standing. So tell us. Is that page real?'],
+      ['captain', 'I don’t like who you work for. But we said we’d listen to whoever was left standing. So tell us. Is that page real?'],
       ['you', '(Selwyn’s watching. If I say yes, I’m finished, and I’ll never find out who’s in charge.)'],
       ['you', 'No. Perrin wrote it after the fire, and put an old date on it.'],
       'What? That’s a lie! You were there! We found it in the Record House together!',
@@ -588,7 +588,7 @@ export const HOLLIN: Record<Path, Record<'hello' | 'second' | 'third' | 'end' | 
     third: [['villager', 'Where are Hanne’s boys? Has anyone seen Hanne’s boys?'], 'I’ve got them! They’re both all right! Keep going, up the hill!'],
     end: [
       'Is that everybody? Count them again. Please, just count them again.',
-      'I knew the Concord was going to burn Hollin, but I didn’t know when. Then somebody put a note under my door, saying it was tonight. If they hadn’t, all these people would be dead.',
+      'I knew the Concord was going to burn Hollin, but I didn’t know which night. Then somebody put a note under my door, saying it was tonight. If they hadn’t, all these people would be dead.',
       'Hey! You, in the coat! There are forty people up that hill with no homes because of you!',
       'Take off that scarf and show me your face. No? I didn’t think so.',
       'You’re about as tall as a friend of mine. But my friend would never do this.',

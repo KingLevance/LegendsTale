@@ -174,9 +174,9 @@ export const FIRE: { hello: Said[]; first: Said[]; boxes: Said[][]; waves: Said[
   order: {
     over: 'AN ORDER · NOT SIGNED',
     title: 'Somebody to take my place',
-    body: ['I am tired, and I forget things. I need somebody strong to take my place.', 'I am watching two people. One of them has a plan for the next war. The other one has just stopped a war, and I want to see what they do next.'],
+    body: ['I am tired, and I forget things. I need somebody strong to take my place.', 'I am watching two people. One of them has a plan for the next war. The other one has just saved a village, and I want to see what they do next.'],
     sign: 'In the same old-fashioned handwriting as the order to burn Eskerfell',
-    rook: 'It’s that handwriting again. Whoever’s in charge of the Concord wrote this! And look at the second one. Somebody who’s just stopped a war. That’s you!',
+    rook: 'It’s that handwriting again. Whoever’s in charge of the Concord wrote this! And look at the second one. Somebody who’s just saved a village. That’s you!',
     by: 'venn',
   },
   end: [['you', 'Then who’s the other one? Who’s got a plan for the next war?'], ['venn', 'It doesn’t say. But there are a lot more boxes to go through. Let’s get out of here, and come up to my room when you’re ready.']],
@@ -244,6 +244,6 @@ export const HILL: Record<Path, Hill> = {
       ['you', 'Three hundred years. That’s as old as Magacia. And I’ve seen this writing in one more place: on the city’s first charter, on the wall by the Contract Board. Emeric Lorne wrote that.'],
       ['you', 'What’s that noise? The big one’s getting up!'],
     ],
-    end: [['you', 'So Emeric Lorne is the King of Aurelia, and he’s the one who’s been giving the Concord its orders.'], ['you', 'He’s going to find out that I’ve been here. I’d better go and tell Venn.']],
+    end: [['you', 'So Emeric Lorne is the King of Aurelia, and he’s the one who’s been giving the Concord its orders.'], ['you', 'He’s going to find out that I’ve been here. I’d better go and tell Venn who he is.']],
   },
 };

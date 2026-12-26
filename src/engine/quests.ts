@@ -229,7 +229,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
       talk('shadow', 'Tell Mr. Sallow what was in the Hollow King’s tomb.', [
         'An empty scabbard. Oh dear. And the lid was broken from the inside, you said?',
         'Then it isn’t lost, it’s got up. You can’t feed something a whole kingdom and expect it to go on being a sword. It’ll have a mouth by now. I expect it’s got legs.',
-        'It’s been saying its name under my floor. It calls itself Karrowmaw. It’s gone back to the last place it ate, because it can’t think of anywhere else to go.',
+        'I can still hear it at night, saying its name, but it’s a long way off now. It calls itself Karrowmaw. It’s gone back to the last place it ate, because it can’t think of anywhere else to go.',
         'You don’t have to do this, you know. But if you’re going to, have something to eat first. Here, take two.',
       ]),
       hunt('karrow', 'Go to what’s left of Karrow, and put an end to Karrowmaw.', { staff: 'demonblade' }),
@@ -311,7 +311,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
         'Tell Ivo Thaw what was behind the second door.',
         [
           'She just gave it to you? After three hundred years? You must have said the right thing. Or you didn’t say the wrong one.',
-          'All four nations were offered something like that, and the Clans were the only ones who asked what it would cost. I’ve lived up here all my life and nobody ever told me. I’d have been a lot politer to them.',
+          'All four nations were offered something like that, and the Clans were the only ones who asked what it would cost. I’m from the Clans myself, and nobody ever told me. I’d have been a lot politer to them.',
           'I’m going to have those names cut again, properly, where people can see them. You look after the axe. When it’s quiet, I think you can hear them.',
           'I’ve put the kettle on, by the way. Old habits.',
         ],
@@ -322,7 +322,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
   gate: {
     id: 'gate',
     name: 'Bread for Drakmoor',
-    about: 'Nan Haddow’s sister cooks for the gatekeepers in Drakmoor. The gate’s been shut for a month, nobody can get it open, and the city’s running out of food.',
+    about: 'Nan Haddow’s sister cooks for the gatekeepers in Drakmoor. The gate’s been shut ever since the siege, nobody can get it open, and the city’s running out of food.',
     staff: 'holdfast',
     rank: 3,
     from: 'earth',
@@ -383,7 +383,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
         'The League had a giant tree in a town called Elderhay, and all its towns used to meet there. Then the mages surrendered. They offered to make a weapon out of the heart of that tree. It would win any fight, and nobody else would have one.',
         'It was Elderhay’s tree, so the mayor had to decide. That was Rowan Ashdown. Ashdown said yes, they cut the tree down, and the mages made a throwing ring out of it. They called it Commonwood, because it was meant to belong to everybody.',
         'Then the towns couldn’t agree on who should look after it. None of them trusted the others with it. So they sawed it in four, and each town took a piece home: Larkwell, Threeferry, Corncross and Elderhay.',
-        'It doesn’t say why it would start growing. Orla’s family know about weapons like this. Try her.',
+        'It doesn’t say why it would start growing. Orla makes weapons here in the city, and her family know about things like this. Try her.',
       ]),
       talk('orla', 'Ask Orla why the piece of wood is growing roots.', [
         'My gran told me about this ring. It was made the same way as the sword that ruined Karrow, a country that isn’t there anymore. It wins your wars for you, and it lives on people. I don’t think anybody told the League about that part.',

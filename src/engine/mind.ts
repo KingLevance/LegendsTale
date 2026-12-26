@@ -98,7 +98,7 @@ export const MEMORIES = {
         'It says Eskerfell! This is my village! I was nine! You burned it down, and you don’t even remember its name!',
         ['king', 'No. I’m so sorry. I don’t remember it at all.'],
         'The people who did it were wearing your country’s coats! Why didn’t you just send your own soldiers?',
-        ['king', 'Because my soldiers had to believe that Aurelia was innocent. Nobody marches off to war over something they did themselves. So I sent mages, in Aurelian coats. My own soldiers never knew, and neither did my adviser.'],
+        ['king', 'Because my soldiers had to believe that Aurelia was innocent. Nobody marches off to war over something they did themselves. So I sent mages, in Aurelian coats. My own soldiers never knew.'],
       ],
     ],
   },
@@ -112,7 +112,7 @@ export const MEMORIES = {
     hint: 'Go and see who’s by the barrel.',
     venn: [
       ['you', 'This is one of my memories. It’s the morning I got my license, and that’s Venn. But why doesn’t Venn have a face?'],
-      ['emeric', 'You’re starting to forget people, too. It’s what happens to whoever takes his place, and it’s already started.'],
+      ['emeric', 'You’re starting to forget people, too. He’s been getting you ready to take his place, and that’s what it does to you.'],
       'So if you took his place, this would happen to you! You’d forget everybody! You’d forget me!',
     ],
     husk: [
