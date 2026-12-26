@@ -70,7 +70,7 @@ export const MAX_LEVEL = 100;
 
 export const SCHOOLS: Record<School, { name: string; description: string; spell: SpellId; color: string }> = {
   fire: { name: 'School of Embers', description: 'Burns hot and hits hard. Starts with Firebolt.', spell: 'firebolt', color: '#ff7a3d' },
-  frost: { name: 'School of Rime', description: 'Slows whatever it touches. Starts with Frost Shard.', spell: 'frostshard', color: '#6fd3ff' },
+  frost: { name: 'School of Frost', description: 'Slows whatever it touches. Starts with Frost Shard.', spell: 'frostshard', color: '#6fd3ff' },
   storm: { name: 'School of Tempests', description: 'Lightning that leaps between foes. Starts with Spark.', spell: 'spark', color: '#c79bff' },
 };
 

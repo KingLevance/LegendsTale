@@ -49,7 +49,7 @@ const CELL: [Voice, string][] = [
   ['rook', 'You cried at the funeral for Eskerfell! I was nine. I stood right next to you!'],
   ['rime', 'I did cry, Perrin. I’d named most of those children. But somebody had to choose a village, and I thought it should be somebody who’d be sorry about it.'],
   ['you', 'And what about these four villages?'],
-  ['rime', 'It was going to be on Friday. But I never told anybody which villages I’d picked, and nobody takes orders from a prison cell. You worked it out just in time, dear.'],
+  ['rime', 'It was going to be on Friday. But I never told anybody which villages I’d picked, and nobody takes orders from a prison cell. So nobody’s going to burn anything, dear.'],
   ['rime', 'I feel sorry for whoever’s in charge. He only had two people who could take his place. You’ve turned against him, and I’m in here. Now he’s got nobody.'],
   ['rook', 'She gave me my name. I can’t be down here anymore. I’m going back to the kids.'],
 ];
@@ -58,11 +58,11 @@ export const HEIR: Record<Path, Heir> = {
     before: [
       ['venn', 'I’ve been thinking about that order we saved. Whoever’s in charge is watching two people, and one of them is you.'],
       ['venn', 'The other one has a plan for the next war. And I think I’ve found it.'],
-      ['venn', 'Speaker Rime and Aurelia’s adviser are locked up under the castle. They had one bag between them, and neither of them will say whose it is. This was inside.'],
+      ['venn', 'The teachers are running the castle now. They’ve locked up Speaker Rime and Aurelia’s adviser underneath it. The two of them had one bag, and neither will say whose it is. This was inside.'],
       ['venn', 'It’s a plan for a war, and there’s no name on it. Could you read it, and work out who wrote it? I couldn’t get past the number of deaths.'],
     ],
     sign: 'In capital letters, with no name',
-    follow: [['venn', 'Speaker Rime? But she’s so nice to everybody! Come on, let’s go down to the cells and ask her. I’ve sent for Perrin. They ought to hear this.'], ...CELL],
+    follow: [['venn', 'Speaker Rime? I knew she told lies for the Concord. I never knew she picked the villages! Come on, let’s go down to the cells and ask her. I’ve sent for Perrin. They ought to hear this.'], ...CELL],
     face: CELL,
     note: { title: 'Nobody to take his place', text: 'Whoever’s in charge wanted somebody to take his place, and he was watching two people: you and Speaker Rime. Rime planned the burning of Eskerfell and Hollin, and she was going to burn four more villages on Friday. Now she’s in prison and you’re against him, so he has nobody left.' },
   },

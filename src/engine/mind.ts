@@ -74,12 +74,12 @@ export const MEMORIES = {
     labels: ['The first crown', 'The fourth crown', 'The ninth crown'],
     hint: 'Walk to the end of the street.',
     folk: [
-      ['Good evening, Osric! Your boots need mending!', 'You look better, Osric. You’re not so pale.', 'Osric! We named the baby after you!'],
+      ['Good evening, Aldwin! Your boots need mending!', 'You look better, Aldwin. You’re not so pale.', 'Aldwin! We named the baby after you!'],
       ['Good evening, Your Majesty.', 'Move aside, everyone, it’s the King.'],
       [],
     ],
     hello: [
-      [['king', 'This is when I was the first king. I’d pretended to die, and come back with a new face and a new name, Osric. I used to walk down this street every evening, and I knew everybody.']],
+      [['king', 'This is when I was the first king. I’d pretended to die, and come back with a new face and a new name, Aldwin. I used to walk down this street every evening, and I knew everybody.']],
       [['king', 'This is the same street, when I was the fourth king. Every time I came back, I lost some of my memory. People’s names went first.']],
       [['king', 'And this is me now, the ninth king. I can’t see who anybody is. Can you?'], ['you', 'They haven’t got any faces.']],
     ],
@@ -98,7 +98,7 @@ export const MEMORIES = {
         'It says Eskerfell! This is my village! I was nine! You burned it down, and you don’t even remember its name!',
         ['king', 'No. I’m so sorry. I don’t remember it at all.'],
         'The people who did it were wearing your country’s coats! Why didn’t you just send your own soldiers?',
-        ['king', 'Because my soldiers had to believe that Aurelia was innocent. Nobody marches off to war over something they did themselves. So I sent mages, in Aurelian coats. My own soldiers never knew.'],
+        ['king', 'Because my soldiers had to believe that Aurelia was innocent. Nobody marches off to war over something they did themselves. So I sent mages, in Aurelian coats. My own soldiers never knew, and neither did my adviser.'],
       ],
     ],
   },

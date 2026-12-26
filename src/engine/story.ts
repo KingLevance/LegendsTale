@@ -32,7 +32,7 @@ export interface Meeting {
 export const RISING: Record<string, Meeting> = {
   border: {
     side: 'foe',
-    hello: ['Oh no, it’s you! Drakmoor hired me this morning. I didn’t know you’d be on the other side!', 'A job’s a job, though. Sorry in advance!'],
+    hello: ['Oh no, it’s you! Drakmoor hired me yesterday. I didn’t know you’d be on the other side!', 'A job’s a job, though. Sorry in advance!'],
     yield: ['Okay, okay, you win! Wait, you dropped your contract. Look at the date on it.', 'Mine has the same date. That’s the day before the fighting started here!', 'The Concord hired us both out for a war that hadn’t begun yet. How did it know there was going to be one?'],
     clue: { title: 'Hired before the war began', text: 'You were hired to fight for Aurelia, and Perrin was hired to fight for Drakmoor. Both contracts were signed the day before the fighting started. The Concord knew there was going to be a war.' },
     after: ['No hard feelings about the fight, right? My ribs will be fine.', 'I asked some of the Drakmoor soldiers. Their King’s adviser sent for a mage before anybody had attacked anybody.', 'Hang on to your contracts from now on. I want to see if this happens again.'],
@@ -65,14 +65,14 @@ export const RISING: Record<string, Meeting> = {
     },
     found: ['It’s gone quiet. Look at the walls. There are pictures carved all the way along.', 'In this one, soldiers from every nation are putting mages in chains. They used to hunt us!', 'And in this one, the nations have stopped hunting mages, and they’re fighting each other.', 'The picture in between is gone. Somebody smashed it, so nobody could see what changed.'],
     clue: { title: 'The missing picture', text: 'The crypt’s carvings show all the nations hunting mages together. Then they stop, and start fighting each other instead. The picture that showed what changed has been smashed on purpose.' },
-    after: ['Every nation used to hunt mages, and nobody at school ever told us. That’s a really big thing to leave out.', 'Something made them stop, and fight each other instead. I want to know what was in that picture.', 'And next to the Hollow King’s tomb there’s a bigger one, with a different king’s name on it. It’s empty. Nobody was ever buried in it.'],
+    after: ['Every nation used to hunt mages, and nobody at school ever told us. That’s a really big thing to leave out.', 'Something made them stop, and fight each other instead. I want to know what was in that picture.', 'And next to the Hollow King’s tomb there’s a bigger one. It says “King Aldwin” on it, but it’s empty. Nobody was ever buried in it.'],
   },
   pass: {
     side: 'foe',
     hello: ['You must be freezing. I grew up here, and I’m freezing!', 'Aurelia hired me. I nearly said no, after what they did to my village. But I wanted to get into their camp and ask some questions. They say the Clans started this. What did the Clans tell you?'],
     yield: ['All right, you win. I have to tell you something.', 'The Clans went to war because Aurelian soldiers burned down one of their toll houses. One of the men who did it is in our camp, and I got a good look at him.', 'He isn’t a soldier at all. He’s a mage from Magacia! I’ve seen him at the Contract Board, and he’s got a Concord license in his boot!'],
     clue: { title: 'Mages dressed as soldiers', text: 'The Clans went to war because men in Aurelian coats burned down their toll house. One of those men was a Concord mage in disguise. So the Concord did it, and let Aurelia take the blame.' },
-    after: ['My village was burned down when I was nine. It was called Eskerfell. I was the only one who got out. I saw men in Aurelian coats that night, just like this time.', 'I had nowhere to go, so Nan took me in at her school in Magacia, the Undercroft. Thirty-one little kids live there now, and every one of them lost their home in a war too. I read to them at bedtime.', 'Speaker Rime was the one who told everybody that Aurelia burned Eskerfell. She speaks for all the Clans, and she names every baby that’s born there. She named me. But she’s the one who said Aurelia burned that toll house, too.'],
+    after: ['My village was burned down when I was nine. It was called Eskerfell. I was the only one who got out. I saw men in Aurelian coats that night, just like this time.', 'I had nowhere to go, so Nan took me in at her school in Magacia, the Undercroft. Thirty-one little kids live there now, and every one of them lost their home in a war too. I read to them at bedtime.', 'Speaker Rime was the one who told everybody that Aurelia burned Eskerfell. She speaks for the chiefs of all the Clans, and she names every baby that’s born there. She named me. But she’s the one who said Aurelia burned that toll house, too.'],
   },
   nest: {
     side: 'ally',
@@ -280,7 +280,7 @@ export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | '
     'So you burned down my village? I was nine!',
     ['arbiter', 'Yes. I carried the order there myself, and I never asked what was in it. I am sorry, if that’s worth anything to you.'],
   ],
-  end: ['Selwyn’s gone! I don’t think that’s the last we’ll see of her.', 'The soldiers aren’t stopping us. There’s nobody left to give them orders. Come on. Let’s go home before that changes.'],
+  end: ['Selwyn’s gone! I don’t think that’s the last we’ll see of her.', 'The soldiers aren’t stopping us. Nobody’s giving them orders anymore. Come on. Let’s go home before that changes.'],
 };
 
 /** Something with writing on it that you've stopped to read (all of it in the hand that wrote your license): what was in the
@@ -588,7 +588,7 @@ export const HOLLIN: Record<Path, Record<'hello' | 'second' | 'third' | 'end' | 
     third: [['villager', 'Where are Hanne’s boys? Has anyone seen Hanne’s boys?'], 'I’ve got them! They’re both all right! Keep going, up the hill!'],
     end: [
       'Is that everybody? Count them again. Please, just count them again.',
-      'Somebody put a note under my door, telling me to get everyone out of here tonight. If they hadn’t, all these people would be dead.',
+      'I knew the Concord was going to burn Hollin, but I didn’t know when. Then somebody put a note under my door, saying it was tonight. If they hadn’t, all these people would be dead.',
       'Hey! You, in the coat! There are forty people up that hill with no homes because of you!',
       'Take off that scarf and show me your face. No? I didn’t think so.',
       'You’re about as tall as a friend of mine. But my friend would never do this.',

@@ -193,7 +193,7 @@ export const STONES: Record<Path, { lines: string[]; given: Clue }> = {
       'Most of them are on the Kings’ Hill, above the old crypt. Would you go and read them for me?',
       'I told Perrin about it. I hope that’s all right. They said they’d meet you there.',
     ],
-    given: { title: 'Drawings of nine tombs', text: 'The Concord kept drawings of the tombs of nine kings of Aurelia, and Venn doesn’t know why. One is the empty tomb that Perrin found in the old crypt. The other eight are on the Kings’ Hill.' },
+    given: { title: 'Drawings of nine tombs', text: 'The Concord kept drawings of the tombs of nine kings of Aurelia, and Venn doesn’t know why. One is King Aldwin’s, the empty tomb that Perrin found in the old crypt. The other eight are on the Kings’ Hill.' },
   },
   uphold: {
     lines: [
@@ -202,7 +202,7 @@ export const STONES: Record<Path, { lines: string[]; given: Clue }> = {
       'Most of them are on the Kings’ Hill, above the old crypt. Somebody ought to go and read them.',
       'Go by yourself, and please don’t tell Selwyn. If she asks, I’ll say you’re having lunch with me.',
     ],
-    given: { title: 'Drawings of nine tombs', text: 'The Concord kept drawings of the tombs of nine kings of Aurelia, and Venn doesn’t know why. One is the empty tomb that Perrin found in the old crypt. The other eight are on the Kings’ Hill.' },
+    given: { title: 'Drawings of nine tombs', text: 'The Concord kept drawings of the tombs of nine kings of Aurelia, and Venn doesn’t know why. One is King Aldwin’s, the empty tomb that Perrin found in the old crypt. The other eight are on the Kings’ Hill.' },
   },
 };
 type Hill = { hello: Said[]; stones: Said[][]; wake: Said[]; top: Said[]; end: Said[] };

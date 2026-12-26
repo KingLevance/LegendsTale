@@ -295,7 +295,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
         'I don’t understand why saying no would kill anybody, though. Orla’s family have been smiths since before Magacia was built. She might know.',
       ]),
       talk('orla', 'Ask Orla about the axe the Clans turned down.', [
-        'So that’s where it went. My gran knew about that axe. It was called Winterkeep, and it was made the same way as the sword that ruined Karrow. You feed it people, and it wins your wars.',
+        'So that’s where it went. My gran knew about that axe. It was called Winterkeep, and it was made the same way as the sword that ruined Karrow, a country that isn’t there anymore. You feed it people, and it wins your wars.',
         'You can’t melt a thing like that, and if you throw it away, somebody finds it. The Clans were losing badly by then. Sooner or later, one of them would’ve picked it up.',
         'So the chief had it carried into the barrow, and she sat down in front of it so nobody could get past her. Her name was Hild. The whole clan went in after her, and they shut the door behind them.',
         'It was never fed, not once. Gran said it changed, being shut in with them for all that time. It doesn’t eat people. It just keeps them where they are.',
@@ -332,7 +332,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
       ]),
       talk('orla', 'Ask Orla why Drakmoor’s gate won’t open.', [
         'There’s no lock on that gate. There’s a chain, and there’s a great iron weight on the end of it, and the weight’s what holds it shut.',
-        'My gran got a good look at it once. She said it isn’t a weight at all. It’s a flail, and it’s called Holdfast. A king of Drakmoor was given it three hundred years ago, and it was made the same way as the sword that ruined Karrow.',
+        'My gran got a good look at it once. She said it isn’t a weight at all. It’s a flail, and it’s called Holdfast. A king of Drakmoor was given it three hundred years ago, and it was made the same way as the sword that ruined Karrow, a country that isn’t there anymore.',
         'It keeps the sword and the helmet of everybody it beats, so every fight makes it heavier. In the end nobody could lift it. So they hung it on the gate, and they thought that was the end of it.',
         'But it still needs feeding. All of them do. If nobody’s been using it, then what’s it been eating? Ask Scribe Pell. Drakmoor writes everything down.',
       ]),
@@ -380,7 +380,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
         'It doesn’t say why it would start growing. Orla’s family know about weapons like this. Try her.',
       ]),
       talk('orla', 'Ask Orla why the piece of wood is growing roots.', [
-        'My gran told me about this ring. It was made the same way as the sword that ruined Karrow. It wins your wars for you, and it lives on people. I don’t think anybody told the League about that part.',
+        'My gran told me about this ring. It was made the same way as the sword that ruined Karrow, a country that isn’t there anymore. It wins your wars for you, and it lives on people. I don’t think anybody told the League about that part.',
         'Sawing it up didn’t stop it. Every piece has been living off its own town, a little bit at a time. That’s why everybody in Larkwell’s so tired.',
         'And the roots are the four pieces looking for each other. They want to be one ring again, and they’ll pull down every town in between to do it. So bring me all four, and I’ll put it back together. Then it can leave those people alone.',
         'You’ve got Larkwell’s piece already. I’d start with Threeferry. They’ll trade you anything for anything over there, and what they want is for somebody to clear the dead off the marsh road.',

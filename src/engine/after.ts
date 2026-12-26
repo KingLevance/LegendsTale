@@ -129,7 +129,7 @@ export const jobOf = (path: Path | undefined, id: string | undefined) => (path &
 export const STAMP = {
   lines: [
     'Pell’s worked out where the missing magic goes. It’s the licenses! Every license takes a little of its owner’s magic every day, and sends it to the King’s palace in Aurelia. Even the little kids’ learner’s licenses do it.',
-    'It’s my stamp that does it. They told me never to ask why it got warm, so I never did. I’ve stamped eleven hundred licenses. I stamped yours. I’m so sorry.',
+    'It’s my stamp that does it. They told me never to ask why it got warm, so I never did. It was even in the small print, and I told you that nobody reads it. I stamped yours. I’m so sorry.',
     'The teachers had a vote, and they all want the licenses canceled. Nan’s hands have hurt for thirty years, and it turns out it was her license all along.',
     'I can cancel every one of them at once. Whoever’s been taking the magic is going to notice, and they might come here. But it’s your license too, so I wanted you to be the one to say it.',
   ],
@@ -169,7 +169,7 @@ export const SUMMONS: Record<Path, { lines: string[]; given: Clue }> = {
     lines: [
       'Is the door shut? Good. It’s here. The King of Aurelia is sending for you. He wants you to meet him tonight, at the old crypt. And he’s signed it “Emeric Lorne.” You were right about him!',
       'Pell’s worked out where the missing magic goes. It’s the licenses! Each one takes a little of our magic every day, and it all goes to him. That’s how he’s lived for three hundred years.',
-      'It’s my stamp that does it. They told me never to ask why it got warm, so I never did. I stamped yours. I’m so sorry.',
+      'It’s my stamp that does it. They told me never to ask why it got warm, so I never did. It was even in the small print! I stamped yours. I’m so sorry.',
       'You don’t have to go. But this is what you did it all for, isn’t it? Please be careful.',
     ],
     given: { title: 'An invitation', text: '“You have done everything I asked. Come to the old crypt tonight, and I’ll tell you who I am and what I want from you. Emeric Lorne.”' },
@@ -183,8 +183,8 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'Good evening. Thank you for clearing the square. I don’t want anybody else to get hurt.'],
       ['king', 'I’m Emeric Lorne. I founded this city. I’ve also been the last nine kings of Aurelia. Each time one of them got old, I pretended to die, and came back as the next.'],
       ['king', 'I stayed alive by taking a little magic through every license. Now you’ve stopped that, and what I’ve got left will run out by spring. I’m afraid of dying. I won’t pretend I’m not.'],
-      ['you', 'Why did you do all this? Why did you start the wars?'],
-      ['king', 'I had a very good reason, but I’ve forgotten it. I lose some of my memory each time I come back. All I have is a note that I wrote to myself. It says, “If you stop, they’ll start again.” So I can’t stop.'],
+      ['you', 'Selwyn told me you started the wars to stop the nations from hunting us. Is that true?'],
+      ['king', 'I don’t know. I had a very good reason, but I’ve forgotten it. I lose some of my memory each time I come back. All I have is a note that I wrote to myself. It says, “If you stop, they’ll start again.” So I can’t stop.'],
       ['king', 'I wanted you or Speaker Rime to take my place. Selwyn thought the trap at the gate was to keep you quiet. It was my test, to see if you could survive it, and you did. But then you turned against me, and now she’s in prison.'],
       ['king', 'So I have to go on, and I need magic to do it. I’m going to take it from everybody in this city, all at once. Most of them won’t live through it. I’m so sorry.'],
       ['king', 'Be careful of my blood magic. I never taught it to anybody. Even I can’t choose which spell comes out.'],
@@ -206,8 +206,8 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'I remember all of it now. I remember Eskerfell. You had a well there, Perrin, and the bucket hung crooked.'],
       'Don’t. You don’t get to talk about our well.',
       'Why were they wearing your coats? You’re the King of Aurelia! Why didn’t you just send your own soldiers?',
-      ['king', 'Because my soldiers had to believe that Aurelia was innocent. Nobody marches off to war over something they did themselves.'],
-      ['king', 'Look, people are coming out of their houses. There are soldiers here, too, from Aurelia. They all know what mages did. They’ve known since the Sundering. And nobody’s hunting you.'],
+      ['king', 'Because my soldiers had to believe that Aurelia was innocent. Nobody marches off to war over something they did themselves. Even my own adviser never knew it was me.'],
+      ['king', 'Look, people are coming out of their houses. There are soldiers here, too. Some of mine must have followed me from Aurelia. They all know what mages did. They’ve known since the Sundering. And nobody’s hunting you.'],
       ['king', 'My note was wrong. I was so sure they’d start again that I never stopped to find out. And you all stood up to me, even Mr. Sallow. You never needed me to protect you.'],
       'You stole magic from little kids! I fought for the Concord because I thought it was keeping them safe!',
       ['king', 'I know. My first friends gave me their magic to keep me alive, and I asked them first. Later on, I stopped asking. It was stealing.'],
@@ -221,8 +221,8 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'I’m Emeric Lorne. I founded Magacia, and I’ve been the last nine kings of Aurelia. Each time one of them got old, I pretended to die, and came back as the next. That empty tomb was one of mine.'],
       ['king', 'Every license sends me a little magic, and that’s what keeps me alive. But I’m tired, and I want you to take my place. Selwyn thought the trap at the gate was to keep you quiet. It was my test, to see if you could survive it, and you did.'],
       ['king', 'I know you’ve been leaving warnings for your friend. I don’t mind. I used to do that too, a long time ago.'],
-      ['you', 'Why did you do all this? Why did you start the wars?'],
-      ['king', 'I had a very good reason, but I’ve forgotten it. It must still be in my memory somewhere. You could come in and help me look.'],
+      ['you', 'Selwyn told me you started the wars to stop the nations from hunting us. Is that true?'],
+      ['king', 'I don’t know. I had a very good reason, but I’ve forgotten it. It must still be in my memory somewhere. You could come in and help me look.'],
     ],
     pour: [['husk', 'Collect all the magic. Take it from everybody.'], ['emeric', 'It’s draining the licenses! All that light is people’s magic! And watch out for the blood!']],
     face: [['husk', 'This king has no face.'], ['emeric', 'That’s all nine kings gone, and there’s nobody left underneath. Keep going!']],
@@ -265,7 +265,7 @@ export const LORNE: Record<Path, KingSaid> = {
       ['arbiter', 'Goodbye, Your Majesty. You can rest now. We’ll look after the city.'],
     ],
     after: [
-      'He’s gone. He only looked about thirty.',
+      'He’s gone. He looked young again, at the end.',
       'So now it’s you, me and that chair. What are you going to do with it? And tell me the truth this time.',
     ],
   },
@@ -362,9 +362,9 @@ export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
       ? [
           { title: 'Hollin', text: 'You told everybody the truth from the palace steps: that you burned Hollin, that you lied about Perrin’s page, and that you chose a war. You asked the Clans to decide your punishment. They made you rebuild Hollin with your own hands, and you did.' },
           { title: 'The crown', text: 'Emeric always chose the next ruler of Aurelia, and this time he chose you. The coronation took four hours, and nobody had warned you about the shoes.' },
-          { title: 'The nations', text: 'Everybody knows what mages did now, and nobody has hunted one. Every nation has a seat at the table, and the Clans have the first one. Drakmoor’s building a wall, just in case. But they send somebody to every meeting, and lately he’s been bringing a cake.' },
+          { title: 'The nations', text: 'Everybody knows what mages did now, and nobody has hunted one. It was mages who told them the truth, and they remember that. Every nation has a seat at the table, and the Clans have the first one. Drakmoor’s building a wall, just in case. But they send somebody to every meeting, and lately he’s been bringing a cake.' },
         ]
-      : [{ title: 'The nations', text: 'Aurelia doesn’t have a king anymore. Each town sends one person to a big meeting, and they decide things together. In March two nations had an argument about a fence, and they came to Magacia to ask for help with it, and not for an army. Everybody knows what mages did, and nobody’s hunting them.' }]),
+      : [{ title: 'The nations', text: 'Aurelia doesn’t have a king anymore. Each town sends one person to a big meeting, and they decide things together. In March two nations had an argument about a fence, and they came to Magacia to ask for help with it, and not for an army. Everybody knows what mages did, and nobody’s hunting them. It was a mage who told them the truth and stopped the war, and they remember that.' }]),
     { title: 'You', text: `${job ? `${job.later} ` : ''}Your magic’s all your own now, for the first time since you got your license.${path === 'uphold' ? ' You’ll get old, like everybody else. You found a gray hair on Tuesday, and Perrin laughed about it for a whole minute.' : ' There’s a lot more of it than you thought.'}` },
   ];
   return pages;

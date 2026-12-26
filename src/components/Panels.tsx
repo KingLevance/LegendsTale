@@ -311,7 +311,7 @@ export function LicensePanel({ hero, first, onDone }: { hero: Hero; first: boole
   return (
     <Letter over="THE CONCORD OF MAGACIA" title="MAGE LICENSE">
       <Text style={styles.licenseName}>{hero.name}</Text>
-      <Text style={styles.letterText}>is licensed to take up contracts for any nation that asks, by leave of the Concord, and for the good of the peace.</Text>
+      <Text style={styles.letterText}>has the Concord’s permission to take contracts from any nation that asks, for the good of the peace.</Text>
       <Text style={styles.sign}>Venn, Grandmaster</Text>
       <Rule />
       {first ? (
@@ -321,7 +321,7 @@ export function LicensePanel({ hero, first, onDone }: { hero: Hero; first: boole
       ) : (
         <Text style={styles.letterText}>You already hold this one. Practice noted.</Text>
       )}
-      <Text style={styles.small}>The bearer gives up, for the upkeep of the peace, fifteen parts in the hundred of every fee, and a little of themselves daily.</Text>
+      <Text style={styles.small}>The bearer gives the Concord fifteen percent of every fee, and a little of themselves every day.</Text>
       <View style={styles.stamp}>
         <Icon name="exam" size={58} />
       </View>

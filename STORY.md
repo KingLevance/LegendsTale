@@ -199,7 +199,7 @@ Each time round is how the King told it afterwards. The first is **As It Happene
 - Venn mentions the city's first charter, and that Emeric Lorne wrote it when he founded Magacia, on the day you get your license ("Nobody reads it").
 - Venn says the unsigned orders are written like that charter, and has always thought whoever writes them "learned to write from old books". That is why Venn never guessed.
 - King Anselm of Aurelia is named on the first border job and in the Record House.
-- The first king's memory uses his name then, Osric (the first tomb), not Emeric.
+- The first king's memory uses his name then, Aldwin, not Emeric. Aldwin's is the empty tomb in the crypt, and Perrin reads the name out there. (Osric, the first tomb on the hill, was the second king.)
 - Selwyn carried the order to Eskerfell and never asked what was in it; she says so at the gate and again in the tomb.
 - The trap at the gate has one account: Selwyn thought it was to keep you quiet; it was Emeric's test.
 - On the uphold road Venn guesses what you're really doing and asks not to be told. Perrin knows you chose the war because Venn showed them the form.
