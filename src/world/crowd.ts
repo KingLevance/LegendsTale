@@ -9,10 +9,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UNITS } from '../engine/content';
 import type { UnitKind } from '../engine/types';
 import type { Character } from './characters';
-import type { Sim, Team, Unit } from './sim';
-
-/** Whose colours a fighter wears (on your strings or not). */
-export const sideOf = (u: Unit): Team => (u.strung ? 1 : (u.side ?? u.team));
+import { fadeOf, sideOf } from './coats';
+import type { Sim, Team } from './sim';
 
 /** Every figure a place will need near you, for `full` whole ones at once: how many of each kind and side to have made
     behind the loading screen. A figure and its kind's stamps made as they come into view are up to half a second's
@@ -274,11 +272,13 @@ export class Crowd {
 
   constructor(
     private scene: THREE.Scene,
-    private tints: [THREE.Color, THREE.Color],
+    /** Yours, theirs and neither's: those deep in the mist, everybody's cloth, and the glow on them. */
+    private tints: THREE.Color[],
+    private dyes: THREE.Color[],
     /** A figure of this kind and side to take the poses from (null while its model isn't there yet). */
     private make: (kind: string, team: number) => Character | null,
     private blow: (kind: string) => CrowdPose,
-    private hues: [THREE.Color, THREE.Color],
+    private hues: THREE.Color[],
     private hueLevel: number,
   ) {
     const body = new THREE.CapsuleGeometry(0.36, 0.42, 3, 8).translate(0, 0.72, 0);
@@ -379,6 +379,50 @@ export class Crowd {
     return made;
   }
 
+  /** The same soldiers in another coat: the shapes are shared, and only the paint's their own. */
+  private coated(near: boolean, kind: string, team: number, coat: number): Stamp[] | null | undefined {
+    const from = near ? this.stampsOf(kind, team) : this.light.get(`${kind}:${team}`);
+    if (coat === team || !from) return from;
+    const into: Map<string, Stamp[] | null> = near ? this.stamps : this.light;
+    const key = `${kind}:${team}:${coat}`;
+    const had = into.get(key);
+    if (had) return had;
+    const made = from.map((s) => ({
+      n: 0,
+      max: s.max,
+      meshes: s.meshes.map((m) => {
+        const mesh = new THREE.InstancedMesh(m.geometry, this.recoat(m.material as THREE.MeshPhongMaterial, team, coat), s.max);
+        mesh.count = 0;
+        mesh.frustumCulled = false;
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        this.scene.add(mesh);
+        return mesh;
+      }),
+    }));
+    into.set(key, made);
+    return made;
+  }
+  private coats = new Map<string, THREE.Material>();
+  private recoat(mat: THREE.MeshPhongMaterial, team: number, coat: number): THREE.Material {
+    const key = `${mat.uuid}:${coat}`;
+    const had = this.coats.get(key);
+    if (had) return had;
+    const m = mat.clone();
+    // (A copy leaves these behind. Kept the same, it's the same shader, and there's none to be made in the middle of a fight.)
+    const uDye = { value: this.dyes[coat] };
+    const uFade = { value: fadeOf(team, coat) };
+    m.onBeforeCompile = (shader, renderer) => {
+      mat.onBeforeCompile(shader, renderer);
+      if (shader.uniforms.uDye) shader.uniforms.uDye = uDye;
+      if (shader.uniforms.uFade) shader.uniforms.uFade = uFade;
+    };
+    m.customProgramCacheKey = () => mat.customProgramCacheKey();
+    m.emissive.copy(this.hues[coat]);
+    this.coats.set(key, m);
+    this.plains.push(m);
+    return m;
+  }
+
   begin() {
     this.pawnCount = 0;
     this.blobCount = 0;
@@ -402,9 +446,9 @@ export class Crowd {
 
   /** One of the middle ring, as a frozen copy of its model (`near`), or one further off, as a lighter one. False if
       there's none to be had (draw a plain shape). */
-  stamp(near: boolean, kind: string, team: number, pose: number, x: number, y: number, z: number, yaw: number, lean: number, scale: number): boolean {
-    const full = this.stampsOf(kind, team)?.[pose % POSES];
-    const s = near && full && full.n < full.max ? full : this.light.get(`${kind}:${team}`)?.[pose % POSES];
+  stamp(near: boolean, kind: string, team: number, pose: number, x: number, y: number, z: number, yaw: number, lean: number, scale: number, coat = team): boolean {
+    const full = (near || !this.light.has(`${kind}:${team}`)) && this.coated(true, kind, team, coat)?.[pose % POSES];
+    const s = near && full && full.n < full.max ? full : this.coated(false, kind, team, coat)?.[pose % POSES];
     if (!s || s.n >= s.max) return false;
     const m = this.place(x, y, z, yaw, lean, scale);
     for (const mesh of s.meshes) mesh.setMatrixAt(s.n, m);
@@ -412,11 +456,11 @@ export class Crowd {
     return true;
   }
 
-  /** One of those deep in the mist: a plain shape in its side's colour. */
-  pawn(team: number, x: number, y: number, z: number, yaw: number, lean: number, scale: number) {
+  /** One of those deep in the mist: a plain shape in the colour of his coat. */
+  pawn(coat: number, x: number, y: number, z: number, yaw: number, lean: number, scale: number) {
     if (this.pawnCount >= PAWN_MAX) return;
     this.pawns.setMatrixAt(this.pawnCount, this.place(x, y, z, yaw, lean, scale * 1.12));
-    this.pawns.setColorAt(this.pawnCount, this.tints[team]);
+    this.pawns.setColorAt(this.pawnCount, this.tints[coat]);
     this.pawnCount++;
   }
 

@@ -11,6 +11,7 @@ import { awaits, hurryRival, makeRival, rivalView, say, stepRival, type Rival, t
 import { makeInput } from '../input';
 import { SEAL_TIME } from '../arbiter';
 import { GEAR, play } from './botPlay';
+import { coatOf } from '../coats';
 
 const base = newGame(1, 'Bot', 'fire').hero;
 const ready = { ...base, ...GEAR[4], tithed: 1234, licensed: true, story: { clues: [...CLUES], met: 6, beaten: 3 } } as Hero;
@@ -166,6 +167,7 @@ describe('the siege of Drakmoor Gate', () => {
     let far = 0;
     const out: Record<number, number> = {};
     let dome = 0;
+    const coats: Record<string, Set<number>> = {};
     const r = play(BELL, knows, 11, rivalFor(knows, BELL, 11), (sim, t, events) => {
       const b = sim.battle!;
       const s = b.siege!;
@@ -187,6 +189,11 @@ describe('the siege of Drakmoor Gate', () => {
         expect(b.contract.kind).toBe('raid');
       }
       if (s.stage === 'waves') for (const u of sim.units) if (u.team === 1) sides = sides.add(u.side);
+      // (Whoever's for hitting is red, whichever army he came with; whoever isn't is grey. Before that, an army's an army.)
+      for (const u of sim.units) if (!u.rook && u.state !== 'dead') {
+        const is = !s.turned ? `army${u.side ?? u.team}` : u.post ? 'ring' : u.team === 1 ? 'foe' : 'other';
+        (coats[is] ??= new Set()).add(coatOf(u));
+      }
       // (You're kept in the ring, so whoever you've to beat has to come into it.)
       if (s.turned) for (const u of sim.units) if (u.team === 1 && u.state !== 'dead') {
         out[u.uid] = Math.hypot(u.x - s.x, u.z - s.z) > s.r ? (out[u.uid] ?? 0) + 1 / 30 : 0;
@@ -206,6 +213,7 @@ describe('the siege of Drakmoor Gate', () => {
     });
     if (process.env.BOT_REPORT) console.log(JSON.stringify({ ...r, at, ring, far: Math.round(far), rival }), said.join(' | '));
     expect(r.result).toBe('victory');
+    expect(coats).toMatchObject({ army0: new Set([0]), army1: new Set([1]), ring: new Set([2]), foe: new Set([1]) });
     expect(dome).toBeGreaterThan(300);
     expect(ring).toBeGreaterThan(50);
     expect([...sides].sort()).toEqual([0, 1]);

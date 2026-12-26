@@ -25,10 +25,26 @@ export function paint(color: THREE.ColorRepresentation, extra: THREE.MeshPhongMa
 export const RIM_LIGHT = { value: new THREE.Color(0.18, 0.18, 0.18) };
 
 /** A faint rim of light where a surface turns away from you, tinted by the sky: it rounds things off. */
-/** (`people`: snow only dusts them; see snow.ts.) */
+/** (`people`: snow only dusts them; see snow.ts. And the colour can be taken out of them: `userData.fade`, 0 to 1; or, at -1,
+    what's a bold blue made red and what's a bold red made blue: a shield, on somebody who's changed sides.) */
 export function plastic(m: THREE.MeshPhongMaterial, people = false) {
+  const uFade = { value: 0 };
+  if (people) m.userData.fade = uFade;
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRim = RIM_LIGHT;
+    if (people) {
+      shader.uniforms.uFade = uFade;
+      shader.fragmentShader = 'uniform float uFade;\n' + shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0) * (0.13 + 0.62 * dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), max(uFade, 0.0));
+  if (uFade < -0.5) {
+    vec3 k = diffuseColor.rgb;
+    if (k.b > 0.18 && k.r < 0.3 * k.b && k.g < 0.5 * k.b) diffuseColor.rgb = vec3(k.b, 0.28 * k.g, k.r);
+    else if (k.r > 0.18 && k.b < 0.16 * k.r && k.g < 0.16 * k.r) diffuseColor.rgb = vec3(k.b, 3.5 * k.g, k.r);
+  }`,
+      );
+    }
     shader.fragmentShader = 'uniform vec3 uRim;\n' + shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `{

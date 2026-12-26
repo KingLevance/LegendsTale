@@ -466,6 +466,8 @@ export interface Unit {
       place in it (nobody fights them there). */
   side?: Team;
   post?: { x: number; z: number };
+  /** Only standing round it, to see how it comes out: nobody to fight, and nobody to help you (see `coatOf`). */
+  watching?: boolean;
   /** An enemy mage's plate of hexagons (see lattice.ts); and when it last stopped a blow. */
   screen?: Screen;
   screened?: number;
@@ -1769,6 +1771,7 @@ function siegeKit(sim: Sim, b: Battle, stats: BattleStats): SiegeKit {
           u.team = 0;
           u.tends = undefined;
           u.post = { x, z };
+          u.watching = true;
           // (Closing in as you look up.)
           const at = freeSpot(arena, s.x + Math.sin(a) * (R + 4), s.z + Math.cos(a) * (R + 4), 0.5 * u.def.scale);
           Object.assign(u, { x: at.x, z: at.z, hp: u.maxHp, state: 'move', timer: 0, target: null, perch: undefined, wayAt: undefined, way: null, slow: 0, burn: 0, frozen: 0, stun: 0, down: 0, air: 0, vy: 0, hang: 0, dodge: 0, retreat: 0, rally: 0, charge: 0, cheer: 0 });
@@ -1787,7 +1790,7 @@ function siegeKit(sim: Sim, b: Battle, stats: BattleStats): SiegeKit {
       for (const u of [...big, ...rest]) {
         // (Yours were the better soldiers, for being fewer. They're all alike now.)
         if (u.side === 0) u.maxHp = u.hp = Math.round(u.maxHp / VETERANS);
-        Object.assign(u, { post: undefined, team: 1, cheer: 0 });
+        Object.assign(u, { post: undefined, team: 1, cheer: 0, watching: false });
       }
     },
     called: () => sim.units.reduce((n, u) => n + (u.team === 1 && !u.rook && u.state !== 'dead' ? 1 : 0), 0),
@@ -2095,7 +2098,7 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
     rally(n) {
       const men = sim.units.filter((u) => u.post && u.state !== 'dead');
       const skip = Math.max(1, Math.floor(men.length / n));
-      for (let i = 0; i < men.length && i < n * skip; i += skip) Object.assign(men[i], { post: undefined, team: 0, cheer: 0.8 });
+      for (let i = 0; i < men.length && i < n * skip; i += skip) Object.assign(men[i], { post: undefined, team: 0, cheer: 0.8, watching: false });
     },
     stand() {
       for (const u of sim.units) {
@@ -2105,12 +2108,14 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
         u.team = 0;
         const at = freeSpot(arena, s.x + Math.sin(a) * (s.r + 2.2), s.z + Math.cos(a) * (s.r + 2.2), 0.5);
         u.post = at;
+        u.watching = true;
       }
       s.t = 0;
     },
     end(cheer) {
       for (const u of sim.units) {
         if (u.rook || u.state === 'dead') continue;
+        u.watching = false;
         if (cheer) u.cheer = 6;
         else {
           u.post = undefined;

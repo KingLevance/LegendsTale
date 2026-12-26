@@ -382,6 +382,7 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
     // at the middle of its own (so it keeps its warmer shadows, but not its colour).
     const rects = (from: [number, number, number, number][] | undefined, n: number) => Array.from({ length: n }, (_, i) => new THREE.Vector4(...(from?.[i] ?? [-1, -1, -1, -1])));
     const uDye = { value: new THREE.Color(dye ?? '#ffffff') };
+    if (cloth) mat.userData.dye = uDye; // (so a soldier's can be changed on his back: see `coatOf` in coats.ts)
     const uRects = { value: rects(cloth ? areas : undefined, 4) };
     // (Lifted, the dark ones most: what light there is on a face takes them darker than they were chosen, and the eyes
     // and the lines of the face are lost in them.)

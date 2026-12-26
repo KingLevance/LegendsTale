@@ -52,7 +52,9 @@ import { gild, GOLD_TIME, leaveTrail } from './finery';
 import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel, twistOf } from './characters';
 import { stepAt } from '../engine/climb';
 import { CROWNING, RISE } from './climb';
-import { Crowd, POSE, sideOf, stockOf } from './crowd';
+import { SAID, speaking } from './speak';
+import { coatOf, fadeOf, sideOf } from './coats';
+import { Crowd, POSE, stockOf } from './crowd';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
 import type { Way } from './guide';
@@ -586,6 +588,8 @@ const TEAM_HUE = 0.12;
 
 interface UnitView {
   body: Body;
+  /** The coat he's in (see `coatOf`); none yet, for one just brought out. */
+  coat?: number;
   /** Just brought into the scene: placed this frame whatever its turn. */
   fresh: boolean;
   /** What it holds is out of sight (struck from its hands in a special move). */
@@ -945,12 +949,12 @@ export class WorldScene {
   private spin: THREE.Object3D[] = [];
   private saidN = -1;
   private saidFor = 0;
-  private keepers: { body: Body; station: string; cheer: number; examiner?: boolean; lag?: number; sits?: boolean }[] = [];
+  private keepers: { body: Body; station: string; cheer: number; examiner?: boolean; lag?: number; sits?: boolean; said?: number; point?: number }[] = [];
   /** How far through the exam they'd got when they last cheered. */
   private cheered = 0;
-  private teamColors: [THREE.Color, THREE.Color];
+  private teamColors: [THREE.Color, THREE.Color, THREE.Color];
   /** The glow each side's figures carry, so you can tell them apart at a glance (see TEAM_HUE). */
-  private teamHue: [THREE.Color, THREE.Color];
+  private teamHue: [THREE.Color, THREE.Color, THREE.Color];
   private particles = new Particles();
   private rubble: Rubble | null = null;
   /** The battlefield's ground as drawn (craters are dug into it: see `redig`), its colours as first painted, how
@@ -1039,8 +1043,8 @@ export class WorldScene {
     const arena = (this.arena = sim.arena);
     this.contract = sim.battle?.contract;
     const pal = paletteOf(arena);
-    this.teamColors = [new THREE.Color(look.teams[0]), new THREE.Color(look.teams[1])];
-    this.teamHue = [new THREE.Color('#2a5cff'), new THREE.Color('#ff2a1a')];
+    this.teamColors = [new THREE.Color(look.teams[0]), new THREE.Color(look.teams[1]), new THREE.Color('#7b818d')];
+    this.teamHue = [new THREE.Color('#2a5cff'), new THREE.Color('#ff2a1a'), new THREE.Color('#5d6470')];
     if (sim.battle?.exam) {
       // (Conjured armour, not anyone's army: grey, with the violet of what moves it showing through.)
       this.teamColors[1].set('#6a6f8c');
@@ -1049,7 +1053,8 @@ export class WorldScene {
     const haze = new THREE.Color('#8b8f9a');
     this.crowd = new Crowd(
       this.scene,
-      [this.teamColors[0].clone().lerp(haze, 0.35), this.teamColors[1].clone().lerp(haze, 0.35)],
+      this.teamColors.map((c) => c.clone().lerp(haze, 0.35)),
+      this.teamColors,
       (kind, team) => {
         const k = kind as UnitKind;
         const monster = k === 'fiend' || k === 'spitter' || k === 'boss';
@@ -1915,7 +1920,7 @@ export class WorldScene {
     // One somebody else has finished with, if there is one.
     v = this.spare.get(shelfOf(u))?.pop();
     if (v) {
-      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, blows: u.blows, brace: 0, dodge: 0, cheer: 0, floored: 0, knelt: 0, strikeAt: -9, fresh: true });
+      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, blows: u.blows, brace: 0, dodge: 0, cheer: 0, floored: 0, knelt: 0, strikeAt: -9, fresh: true, coat: undefined });
       v.body.ch?.release();
       v.body.root.rotation.set(0, u.yaw, 0);
       this.scene.add(v.body.root);
@@ -2312,6 +2317,13 @@ export class WorldScene {
     const exam = sim.battle?.exam;
     for (const [i, k] of this.keepers.entries()) {
       if (sim.rookGone && k.station === 'rook') k.body.root.visible = false;
+      if (k.said !== undefined && k.body.ch) {
+        // (With the empty hand: see speak.ts.)
+        if (!k.said) k.point = (k.point ?? i) + 1;
+        k.said += dt;
+        k.body.ch.stance = speaking(k.said, k.point!);
+        if (!k.body.ch.stance) k.said = undefined;
+      }
       if (exam && k.body.ch) {
         const at = k.body.root.position;
         let pace = 0;
@@ -2329,7 +2341,7 @@ export class WorldScene {
           const to = far > 0.6 ? Math.atan2(dx, dz) : Math.atan2(p.x - at.x, p.z - at.z);
           const r = k.body.root.rotation;
           r.y += Math.atan2(Math.sin(to - r.y), Math.cos(to - r.y)) * Math.min(1, 6 * dt);
-          if (exam.line?.[0] === 'venn' && !pace && !k.body.ch.busy() && Math.random() < dt * 0.5) k.body.ch.gesture('Interact', 1.3);
+          if (exam.line?.[0] === 'venn' && !pace && !k.body.ch.busy() && !k.body.ch.stance && Math.random() < dt * 0.5) k.said ??= 0;
         } else if ((exam.stage !== this.cheered && i % 2) || (!k.body.ch.busy() && Math.random() < dt * 0.04)) k.body.ch.gesture('Cheer', 1.7);
         k.body.ch.locomote(pace, false);
         k.body.ch.update(dt);
@@ -2338,7 +2350,10 @@ export class WorldScene {
       if ((sim.arena.tower || sim.council) && k.body.ch) {
         // (Whoever's got something to say says it with their hands, too.)
         const c = sim.council;
-        if (c && c.n !== k.cheer && c.who === k.station && c.order !== 'hand') k.body.ch.gesture(c.order ? 'Spellcast_Raise' : 'Interact', c.order ? 1.7 : 1.3);
+        if (c && c.n !== k.cheer && c.who === k.station && c.order !== 'hand') {
+          if (c.order) k.body.ch.gesture('Spellcast_Raise', 1.7);
+          else k.said ??= 0;
+        }
         k.cheer = c ? c.n : -1;
         // (She turns to the chair when it does what it does.)
         if (sim.arena.tower && !k.sits) k.body.root.rotation.y = c?.order === 'chair' ? Math.atan2(-2.7, -1.2) : Math.atan2(-2.7, 11);
@@ -2351,9 +2366,9 @@ export class WorldScene {
         const close = sim.near?.id === k.station;
         k.cheer -= dt;
         if (close && k.cheer < -4) {
-          k.body.ch.gesture('Interact', 1.3);
-          k.cheer = 1.3;
-        } else if (!k.body.ch.busy() && k.station !== 'rook' && Math.random() < dt * 0.06) k.body.ch.gesture(i % 2 ? 'Cheer' : 'Spellcasting', i % 2 ? 1.7 : 1.4);
+          k.said ??= 0;
+          k.cheer = SAID;
+        } else if (!k.body.ch.busy() && k.said === undefined && k.station !== 'rook' && Math.random() < dt * 0.06) k.body.ch.gesture(i % 2 ? 'Cheer' : 'Spellcasting', i % 2 ? 1.7 : 1.4);
         // (Behind you, a keeper stirs only now and then: enough to be mid-way through something when you turn.)
         k.lag = (k.lag ?? 0) + dt;
         if (k.body.root.userData.unseen && (this.frameNo + i) % 12) continue;
@@ -2557,12 +2572,12 @@ export class WorldScene {
         const m = 0.9 * s;
         const [rx, ry, rz] = [at.x - Math.sin(u.yaw) * m * Math.sin(over), u.y + 0.65 * s - m * Math.cos(over), at.z - Math.cos(u.yaw) * m * Math.sin(over)];
         crowd.blob(at.x, u.y, at.z, 1.25 * s, sim.arena.slopeAt?.(at.x, at.z, this.slope));
-        if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), POSE.strike, rx, ry, rz, u.yaw, over, s * 0.8)) crowd.pawn(sideOf(u), rx, ry, rz, u.yaw, over, s * 0.8);
+        if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), POSE.strike, rx, ry, rz, u.yaw, over, s * 0.8, coatOf(u))) crowd.pawn(coatOf(u), rx, ry, rz, u.yaw, over, s * 0.8);
         continue;
       }
       const y = u.y + (u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) * 0.1 * s : 0);
       crowd.blob(at.x, u.y, at.z, 1.25 * s, sim.arena.slopeAt?.(at.x, at.z, this.slope));
-      if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), pose, at.x, y, at.z, u.yaw, 0, s)) crowd.pawn(sideOf(u), at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
+      if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), pose, at.x, y, at.z, u.yaw, 0, s, coatOf(u))) crowd.pawn(coatOf(u), at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
     }
     crowd.end();
     for (const [uid, v] of this.units) if (!seen.has(uid)) this.shelve(uid, v);
@@ -3731,7 +3746,15 @@ export class WorldScene {
     v.cheer = u.cheer;
     // One of theirs winding up a blow at you glows a warning (the rest of the war doesn't flicker with it).
     const warn = u.state === 'windup' && u.team === 1 && !u.rook?.king && (u.target === 'player' || u.def.kind === 'boss');
+    const coat = coatOf(u);
+    // (A change of coat washes over him; one just brought out has it on already.)
+    const wash = v.coat === undefined ? 1 : 1 - Math.exp(-7 * dt);
+    const plain = !u.rook && !u.look && !u.sworn && !u.warden && !u.figure && u.def.kind !== 'boss';
+    v.coat = coat;
     for (const m of body.flash) {
+      if (plain && m.userData.dye) (m.userData.dye as { value: THREE.Color }).value.lerp(this.teamColors[coat], wash);
+      const fade = m.userData.fade as { value: number } | undefined;
+      if (fade) fade.value += ((plain ? fadeOf(sideOf(u), coat) : coat === 2 ? fadeOf(0, 2) : 0) - fade.value) * wash;
       if (u.stone) m.color.set('#6c6e74');
       if (caught?.iced) m.emissive.set('#7fdcff');
       else if (caught?.silver) m.emissive.set('#b4cdf5');
@@ -3747,7 +3770,7 @@ export class WorldScene {
       else if (u.burn > 0) m.emissive.set('#ff5a10');
       else if (u.strung) m.emissive.set('#ff5d8f');
       else if (u.rook) m.emissive.set(u.rook.king === 'lorne' ? '#fff0c8' : u.rook.arb || u.rook.king ? '#ffb84a' : '#7a4cff');
-      else m.emissive.copy(this.teamHue[u.side ?? u.team]); // (a wash of its side's colour: blue for yours, red for theirs)
+      else m.emissive.copy(this.teamHue[coat]); // (a wash of the same colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
       m.emissiveIntensity = u.shocked && u.state !== 'dead' ? 0.12 + 0.5 * Math.abs(Math.sin(this.clock * 31 + u.uid) * Math.sin(this.clock * 11 + u.uid * 2)) : caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.look === 'faded' || u.look === 'blank' ? 0.8 : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.stone ? 0.34 : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : u.slow > 0 || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;
     }
