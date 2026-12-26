@@ -128,6 +128,29 @@ describe('the License exam', () => {
     expect(v.parts).toBe(10);
   });
 
+  it('gives Perrin a dummy of their own to practise on, and nothing to swing at before', () => {
+    const state = newGame(1, 'A', 'fire');
+    const stats = battleStats(state.hero);
+    const sim = makeExamSim(1, stats);
+    const e = sim.battle!.exam!;
+    const i = makeInput();
+    let blows = e.rook.blows;
+    let landed = 0;
+    for (let t = 0; t < 30; t += DT) {
+      hurry(e);
+      if (e.mark) Object.assign(sim.player, e.mark);
+      step(sim, i, stats, state.hero.loadout, DT);
+      const theirs = sim.units.find((u) => u.home && Math.hypot(u.x - e.rook.x, u.z - e.rook.z) < 3.5);
+      if (e.rook.blows > blows) expect(theirs).toBeDefined();
+      blows = e.rook.blows;
+      if (theirs && theirs.flash > 0) landed++;
+    }
+    expect(stageOf(e).id).toBe('strike');
+    expect(landed).toBeGreaterThan(20);
+    // (Theirs, not yours: it doesn't do your lesson for you.)
+    expect(e.count).toBe(0);
+  });
+
   it('waits for Next before moving on, even once the task is done', () => {
     const state = newGame(1, 'A', 'fire');
     const stats = battleStats(state.hero);

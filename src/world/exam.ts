@@ -148,6 +148,7 @@ export const ROOK_START = { x: 3.4, z: 5.5 };
 export const EXAM_RING = 27;
 const LIGHTS = [{ x: 8, z: 3 }, { x: -8, z: -3 }, { x: 0, z: -3 }];
 const POST = { x: 13, z: -5 };
+const ROOKS = { x: 14.8, z: -7.1 };
 
 export const makeExam = (rook: Unit): Exam => ({
   stage: 0,
@@ -231,11 +232,12 @@ function enter(e: Exam, sim: Sim, stats: BattleStats, kit: ExamKit) {
     e.mark = LIGHTS[0];
     kit.light(LIGHTS[0].x, LIGHTS[0].z);
     m.home = POST;
-    m.role = 'post';
-    m.mark = { x: POST.x + 2.2, z: POST.z - 2.6 };
     e.venn = { x: -9, z: 6 };
   } else if (s.id === 'strike') {
-    e.dummies = [kit.spawn('soldier', 0, -10, 'Construct', true), kit.spawn('soldier', -5, -12, 'Construct', true), kit.spawn('soldier', 5, -12, 'Construct', true)];
+    e.dummies = [kit.spawn('soldier', 0, -10, 'Construct', true), kit.spawn('soldier', -5, -12, 'Construct', true), kit.spawn('soldier', 5, -12, 'Construct', true), kit.spawn('soldier', ROOKS.x, ROOKS.z, 'Construct', true)];
+    // (The last of them is Rook's: they get on with their own while you do yours.)
+    m.role = 'post';
+    m.mark = ROOKS;
     for (const u of e.dummies) kit.puff(u.x, u.z);
   } else if (s.id === 'lock') kit.lock(null);
   else if (s.id === 'ready') {

@@ -83,6 +83,8 @@ export interface RookKit {
   /** Fighting beside you: everyone there is to fight; and one of them caught by a move worth `share`. */
   foes(): Unit[];
   harm(foe: Unit, share: number, u: Unit): void;
+  /** A practice blow on the dummy at `at`: it shows, and does nothing. */
+  rap(at: { x: number; z: number }): void;
   /** They're somewhere else, all at once. */
   put(u: Unit, x: number, z: number): void;
   act(id: string, element: Element, o: { x: number; y: number; z: number; yaw?: number; pow: number; rad?: number; targets?: Unit[]; color?: string }): void;
@@ -268,7 +270,10 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
     const hz = m.home.z - u.z;
     const far = Math.hypot(hx, hz);
     if (u.state !== 'move' && (u.timer -= dt) <= 0) {
-      if (u.state === 'windup' && m.role === 'post') kit.act(m.step % 3 === 2 ? 'rook.sweep' : 'rook.stab', 'storm', { x: u.x, y: u.y, z: u.z, yaw: u.yaw, pow: 0, targets: [u] });
+      if (u.state === 'windup' && m.role === 'post') {
+        kit.act(m.step % 3 === 2 ? 'rook.sweep' : 'rook.stab', 'storm', { x: u.x, y: u.y, z: u.z, yaw: u.yaw, pow: 0, targets: [u] });
+        kit.rap(m.mark);
+      }
       u.state = 'move';
     }
     if (far > 0.4) {

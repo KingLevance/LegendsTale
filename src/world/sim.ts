@@ -5329,6 +5329,10 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
         damageUnit(sim, foe, by.damage * ROOK_ALLY_BLOW * share, false, 'storm');
         if ((foe.state as UnitState) !== 'dead' && foe.def.kind !== 'boss') foe.stun = Math.max(foe.stun, 0.5);
       },
+      rap(at) {
+        const it = sim.units.find((o) => o.home && Math.hypot(o.home.x - at.x, o.home.z - at.z) < 0.5);
+        if (it) it.flash = 0.18;
+      },
       put(who, x, z) {
         const s = freeSpot(sim.arena, x, z, 0.6);
         Object.assign(who, { x: s.x, z: s.z, y: sim.arena.heightAt(s.x, s.z) });
