@@ -18,9 +18,12 @@ export interface Edges {
 
 /** The ring the spells sit on: how far out from the staff's centre. */
 export const RING = 98;
-/** The three that aren't spells, on the ring: how big, and how near the edge of the screen they may come. */
+/** The three that aren't spells, on the ring: how big, how near the side of the screen they may come, and how near the
+    foot of it. (Further off there, for what's drawn round them: the ring itself, a controller's mark at the corner of one,
+    the glow at the exam; and a phone's screen is rounded off just there.) */
 const SMALL = 26;
 const EDGE = 6;
+const FOOT = 14;
 /** Round from the left, over the top (degrees): the special next to the spells, where a slide off the staff finds it; the
     heavy, which is held, out at the side; and the lock-on, only ever tapped, at the foot. */
 const ROUND = { special: 134, heavy: 178, target: 222 };
@@ -32,7 +35,7 @@ export function staffAt(layout: ButtonLayout, width: number, height: number, edg
   const y = height - edge.bottom - 74;
   if (layout === 'standard') return { x, y };
   // (Far enough in for the whole of the ring to be on the screen.)
-  return { x: Math.min(x, width - EDGE - SMALL - RING), y: Math.min(y, height - EDGE - SMALL + Math.sin(rad(ROUND.target)) * RING) };
+  return { x: Math.min(x, width - EDGE - SMALL - RING), y: Math.min(y, height - FOOT - SMALL + Math.sin(rad(ROUND.target)) * RING) };
 }
 
 /** The staff button sits under the right thumb, with the spells fanned around it; jump and dash sit at the left edge,

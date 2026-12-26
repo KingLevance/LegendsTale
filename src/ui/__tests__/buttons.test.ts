@@ -24,6 +24,23 @@ describe('the buttons', () => {
         }
       });
 
+  it('keep what’s drawn round them on the ring off the foot of the screen, and out of its rounded corner', () => {
+    const phone: (typeof SCREENS)[number] = ['iPhone 16', 852, 393, { left: 59, right: 59, bottom: 21 }];
+    for (const [name, w, h, edge] of [phone, ...SCREENS]) {
+      const hub = staffAt('ring', w, h, edge);
+      expect(h - hub.y - RING).toBeGreaterThanOrEqual(7);
+      const corner = !edge.right ? 0 : name === 'iPhone mini' ? 44 : name === 'iPhone 16' ? 55 : 62; // (how round each one's screen is)
+      for (const b of layoutButtons('ring', w, h, edge)) {
+        // A controller's mark, at the lower right (see TouchControls), and the glow while it can still be seen.
+        if (b.id.startsWith('spell')) continue;
+        const [x, y] = [b.x + b.r * 0.7, b.y + b.r * 0.7];
+        expect([name, b.id, h - y - 13 >= 8, b.id === 'target' ? h - b.y - b.r * 1.45 >= 0 : true]).toEqual([name, b.id, true, true]);
+        const [dx, dy] = [x - (w - corner), y - (h - corner)];
+        if (dx > 0 && dy > 0) expect([name, b.id, Math.hypot(dx, dy) + 13 <= corner - 4]).toEqual([name, b.id, true]);
+      }
+    }
+  });
+
   it('are all on the one ring when you ask for it, and the next spell waits clear of them', () => {
     for (const [, w, h, edge] of SCREENS) {
       const all = layoutButtons('ring', w, h, edge);

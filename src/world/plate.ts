@@ -118,7 +118,7 @@ export function placed(x: number, y: number, z: number, half: number, aspect: nu
 /** The bar at the edge of the screen for whoever it's a duel with, while they're where you can't see them: how long and how wide
     it is, how far in from the edge (or from the notch), and how far down the top of it is. (All clear of the buttons, either way
     they're laid out, and of what's in the corners.) */
-export const EDGE = { long: 60, wide: 10, off: 8, top: 113, badge: 18, point: 13 };
+export const EDGE = { long: 50, wide: 10, off: 8, top: 113, badge: 18, point: 13 };
 /** They're gone this long before it comes up: a foe who dashes past isn't gone. */
 export const GONE = 0.22;
 /** Which side they're nearer round by: -1 the left, 1 the right. (It keeps to the side it's on while they're right behind you.) */

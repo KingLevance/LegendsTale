@@ -70,7 +70,7 @@ describe('the bar at the edge of the screen, for a foe you can’t see', () => {
   });
 
   it('is clear of every button, on a phone with a notch and one without, either way they’re laid out', () => {
-    for (const [w, h, inset, bottom] of [[874, 402, 62, 21], [667, 375, 0, 0], [844, 390, 47, 21], [932, 430, 59, 21]]) {
+    for (const [w, h, inset, bottom] of [[874, 402, 62, 21], [667, 375, 0, 0], [844, 390, 47, 21], [852, 393, 59, 21], [812, 375, 50, 21], [932, 430, 59, 21]]) {
       const k = h / 402;
       const [top, foot] = [(EDGE.top - 4 - EDGE.point * 1.35) * k, (EDGE.top + EDGE.long + 3 + EDGE.badge) * k];
       const half = (EDGE.badge / 2) * k;

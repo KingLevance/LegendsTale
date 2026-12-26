@@ -449,6 +449,8 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
           })}
         </View>
       ))}
+      {/* (Under what's marked on them, so it can still be read.) */}
+      {!away && !unseen && hud.exam?.teach.map((id) => <Nudge key={id} at={id === 'move' ? { x: insets.left + 150, y: height * 0.68, r: 44 } : id === 'look' ? { x: width * 0.63, y: height * 0.6, r: 40 } : buttons.find((b) => b.id === id)} label={id === 'move' ? (pad ? 'LEFT STICK' : 'MOVE') : id === 'look' ? (pad ? 'RIGHT STICK' : 'LOOK') : undefined} />)}
       {/* (A spell's is at the top of it: its name comes up along the bottom.) */}
       {pad && !away && !unseen && buttons.map((b) => <PadMark key={b.id} of={ON_PAD[b.id]} kind={pad as PadKind} style={{ position: 'absolute', left: b.x + b.r * (b.id.startsWith('spell') ? -0.75 : 0.7) - 13, top: b.y + b.r * (b.id.startsWith('spell') ? -0.75 : 0.7) - 13 }} />)}
       {/* Which of your spells is strong against whoever you're facing, and which is weak. */}
@@ -475,7 +477,6 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
           <Text style={styles.slicesLabel}>{hud.slices === 1 ? 'SLICE LEFT' : 'SLICES LEFT'}</Text>
         </View>
       )}
-      {!away && !unseen && hud.exam?.teach.map((id) => <Nudge key={id} at={id === 'move' ? { x: insets.left + 150, y: height * 0.68, r: 44 } : id === 'look' ? { x: width * 0.63, y: height * 0.6, r: 40 } : buttons.find((b) => b.id === id)} label={id === 'move' ? (pad ? 'LEFT STICK' : 'MOVE') : id === 'look' ? (pad ? 'RIGHT STICK' : 'LOOK') : undefined} />)}
       {slide && !away && !unseen && <Trail from={buttons.find((b) => b.id === 'cast')} to={slide} />}
       {hub && !away && !unseen && tags.some(Boolean) && <SpellNames tags={tags} at={[0, 1, 2].map((i) => buttons.find((b) => b.id === `spell${i}`))} turned={tags.map((t) => t?.id).join()} held={slide !== null} />}
       {reading && hub && !away && !unseen && tags[Number(reading.slice(5))] && <SpellCard tag={tags[Number(reading.slice(5))]!} right={width - hub.x + 146} bottom={height - hub.y + 98} />}
