@@ -21,7 +21,7 @@ const LEFT: [string[] | string, string][] = [
 const RIGHT: [string[] | string, string][] = [
   [['cross'], 'Jump, and talk to people'],
   [['r1'], 'Dash'],
-  [['l1'], 'Lock on. Flick the right stick to change foe'],
+  [['l1'], 'Lock on. Flick the right stick left or right to change foe'],
   [['down'], 'Hurry on what’s being said'],
   [['r3'], 'Camera nearer or farther'],
   [['options'], 'The buttons at the top of the screen'],

@@ -491,9 +491,9 @@ export class WorldRuntime {
     return !!best;
   }
 
-  /** Pass the lock to the next foe over from the one it's on, that way as it looks on the screen: x right (or left, below
-      0), y up (farther off) or down (nearer). Those you can see come first, and those near you or after you. */
-  switchLock(x: number, y = 0): boolean {
+  /** Pass the lock to the next foe over, on that side (1 right, -1 left) of the one it's on. Those you can see come first,
+      and those near you, about as far off as that one, or after you. */
+  switchLock(side: 1 | -1): boolean {
     const now = lockedUnit(this.sim);
     if (!now) return false;
     const p = this.sim.player;
@@ -503,10 +503,8 @@ export class WorldRuntime {
     let bs = Infinity;
     for (const f of this.marks()) {
       if (f.u === now) continue;
-      const right = -wrap(Math.atan2(-(f.u.x - p.x), -(f.u.z - p.z)) - at);
-      const up = 0.35 * Math.log(Math.max(1, f.d) / far);
-      const along = right * x + up * y;
-      const across = Math.abs(right * y - up * x);
+      const along = -side * wrap(Math.atan2(-(f.u.x - p.x), -(f.u.z - p.z)) - at);
+      const across = Math.abs(0.35 * Math.log(Math.max(1, f.d) / far));
       if (along < 0.03) continue;
       const score = along + across * (along > across * 0.6 ? 0.7 : 4) + Math.max(0, f.d - Math.max(far, 12)) * 0.03 + (Math.abs(f.off) > IN_VIEW ? 1.5 : 0) - (f.u.target === 'player' && f.d < 14 ? 0.12 : 0);
       if (score < bs) {
@@ -634,6 +632,7 @@ export class WorldRuntime {
       this.dispatch({ type: 'lesson' });
     }
     this.aim = this.sim.battle && this.sim.player.down === 0 && !this.sim.player.travel ? aimTarget(this.sim, i.camYaw) : null;
+    this.sim.aimed = this.aim?.uid;
     this.face();
     this.mark();
   }

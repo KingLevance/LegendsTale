@@ -315,8 +315,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       noDash: hud.noDash,
       quiet: hud.travel !== null || !!hud.cut,
       lock: () => void (runtime.toggleLock() && tick()),
-      pass: (x, y) => {
-        if (!runtime.switchLock(x, y)) return;
+      pass: (side) => {
+        if (!runtime.switchLock(side)) return;
         playSfx('tap', 0.4);
         tick();
       },

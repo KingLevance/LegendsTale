@@ -734,6 +734,8 @@ export interface Sim {
   near: Station | null;
   /** The foe you've locked on to (its uid), if any: spells go to it wherever the camera looks. */
   lock: number | null;
+  /** Whoever you were aiming at a moment ago, without a lock: it stays on them unless somebody's clearly more in the way. */
+  aimed?: number;
   /** The portal you're travelling by, if there is one. */
   gate: Gate | null;
   /** A special move playing (the world all but held while it does), what it has for the scene to show, and the
@@ -3023,6 +3025,10 @@ export function setLock(sim: Sim, uid: number | null) {
   sim.lock = u && u.team === 1 && u.state !== 'dead' ? u.uid : null;
 }
 
+/** What being the one it's on already is worth (radians; and as a share of how near they are): with two of them side by side
+    it isn't to go to and fro. */
+const AIM_KEEP = 0.07;
+const NEAR_KEEP = 0.75;
 /** The foe the camera is pointed at, if any: closest to the centre of view wins, nearer breaking ties. */
 export function aimTarget(sim: Sim, camYaw: number, cone = AIM_CONE): Unit | null {
   const locked = lockedUnit(sim);
@@ -3042,7 +3048,7 @@ export function aimTarget(sim: Sim, camYaw: number, cone = AIM_CONE): Unit | nul
     // Wide things and close things are easier to aim at.
     const slack = cone + Math.atan2(u.def.scale * 0.6, d);
     if (angle > slack) continue;
-    const score = angle + d * 0.004;
+    const score = angle + d * 0.004 - (u.uid === sim.aimed ? AIM_KEEP : 0);
     if (score < bestScore) {
       bestScore = score;
       best = u;
@@ -3057,8 +3063,9 @@ export function aimTarget(sim: Sim, camYaw: number, cone = AIM_CONE): Unit | nul
     const dz = u.z - p.z;
     const d = Math.hypot(dx, dz);
     if (d > NEAR_AIM_RANGE || d < 0.01 || (dx * fx + dz * fz) / d < NEAR_AIM_COS) continue;
-    if (d < bestScore) {
-      bestScore = d;
+    const score = d * (u.uid === sim.aimed ? NEAR_KEEP : 1);
+    if (score < bestScore) {
+      bestScore = score;
       best = u;
     }
   }

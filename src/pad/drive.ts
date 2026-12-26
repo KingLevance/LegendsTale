@@ -8,12 +8,13 @@ const FULL = 0.94;
 /** How fast a stick held right over turns the view (radians a second). */
 const TURN = 3.3;
 const TIP = 1.9;
-/** How far over the right stick goes (any way) to pass a lock along, and how far back before it can again. Held there, it
-    goes on passing: after this long, and then this often (seconds). */
-const PASS = 0.65;
+/** Passing a lock along takes a flick of the right stick, and nothing less, or a thumb only resting there would do it: from
+    the middle (within this much of it), right over to one side (this far, and this much more across than up or down), and
+    quickly (seconds). Once each time, however long it's held. */
 const PASSED = 0.35;
-const AGAIN = 0.42;
-const EVERY = 0.24;
+const PASS = 0.8;
+const ACROSS = 1.7;
+const FLICK = 0.16;
 /** The camera's three distances, one after another. */
 const ZOOM = [CAMERA_DISTANCE, 12.5, 5.6];
 
@@ -38,8 +39,8 @@ export interface World {
   /** A great move's playing, or you're on your way in or out: there's nothing to press. */
   quiet: boolean;
   lock(): void;
-  /** The lock goes to the next foe that way (as it looks on the screen: x right, y up). */
-  pass(x: number, y: number): void;
+  /** The lock goes to the next foe over on that side of the one it's on. */
+  pass(side: 1 | -1): void;
   talk(): void;
   push(): void;
   hurry(): void;
@@ -49,12 +50,16 @@ export interface World {
 export interface Was {
   held: number;
   moving: boolean;
-  /** The right stick's been used to pass the lock, and hasn't come back yet; and how long till it passes again. */
+  /** The right stick's been used to pass the lock, and hasn't come back to the middle yet. */
   passed: boolean;
-  again: number;
+  /** It can't be a flick till it's been back there (it was over before you'd locked on, or it's had its go); how long it's
+      been away; and whether you were locked on. */
+  spent: boolean;
+  out: number;
+  locked: boolean;
   zoom: number;
 }
-export const fresh = (): Was => ({ held: 0, moving: false, passed: false, again: 0, zoom: 0 });
+export const fresh = (): Was => ({ held: 0, moving: false, passed: false, spent: false, out: 0, locked: false, zoom: 0 });
 
 const SPELLS = [B.square, B.triangle, B.circle] as const;
 
@@ -70,11 +75,20 @@ export function drive(pad: Pad, was: Was, w: World, dt: number) {
   was.moving = move.d > 0;
 
   const look = stick(pad.rx, pad.ry);
-  if (look.d < PASSED) was.passed = false;
-  if (w.locked && look.d > PASS && (!was.passed || (was.again -= dt) <= 0)) {
-    was.again = was.passed ? EVERY : AGAIN;
-    was.passed = true;
-    w.pass(look.x / look.d, -look.y / look.d);
+  if (look.d < PASSED) {
+    was.passed = was.spent = false;
+    was.out = 0;
+  } else {
+    was.out += dt;
+    if (w.locked && !was.locked) was.spent = true;
+  }
+  was.locked = w.locked;
+  if (w.locked && !was.spent && look.d > PASS) {
+    was.spent = true;
+    if (was.out <= FLICK && Math.abs(look.x) > ACROSS * Math.abs(look.y)) {
+      was.passed = true;
+      w.pass(look.x > 0 ? 1 : -1);
+    }
   }
   // (Till it's come back from passing one, it does nothing to the view: not even once there's nobody left to lock on to.)
   if (look.d > 0 && !was.passed) {
@@ -84,7 +98,8 @@ export function drive(pad: Pad, was: Was, w: World, dt: number) {
       i.lookYaw -= look.x * ease * TURN * dt;
       i.lookAge = 0;
     }
-    i.lookPitch -= look.y * ease * TIP * dt;
+    // (Locked on it's only to be tipped on purpose, and not by the slant of a flick.)
+    if (!w.locked || Math.abs(look.y) > Math.abs(look.x)) i.lookPitch -= look.y * ease * TIP * dt;
   }
 
   if (w.clash) {

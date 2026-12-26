@@ -75,7 +75,7 @@ app it needs a build that has `modules/gamepad` in it; on the web it works as it
 
 | | PlayStation | Xbox |
 | --- | --- | --- |
-| Move / look | Left stick / right stick (locked on, flick the right one to pass it along) | The same |
+| Move / look | Left stick / right stick (locked on, flick the right one left or right to pass it along: from the middle, and quickly) | The same |
 | Attack / heavy | R2 / L2 (hold) | RT / LT |
 | Spells | □ △ ○ | X Y B |
 | In menus | Left stick or directions to go about, × to press, ○ for back, right stick to scroll, L1 / R1 for the tabs, L2 / R2 to filter a list | The same: A, B, LB / RB, LT / RT |

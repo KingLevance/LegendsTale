@@ -7,7 +7,7 @@ import { addRoll, addSpot, addTurn, go, goBack, goingOn, inWindow, nextTo, overW
 const pad = (over: Partial<Pad> = {}, ...down: number[]): Pad => ({ lx: 0, ly: 0, rx: 0, ry: 0, kind: 'ps', held: down.reduce((n, b) => n | (1 << b), 0), ...over });
 function world(over: Partial<World> = {}) {
   const said: string[] = [];
-  const w: World = { input: makeInput(), locked: false, clash: false, near: false, noFight: false, noDash: false, quiet: false, lock: () => said.push('lock'), pass: (x, y) => said.push(`pass ${Math.round(x)} ${Math.round(y) + 0}`), talk: () => said.push('talk'), push: () => said.push('push'), hurry: () => said.push('hurry'), ...over };
+  const w: World = { input: makeInput(), locked: false, clash: false, near: false, noFight: false, noDash: false, quiet: false, lock: () => said.push('lock'), pass: (side) => said.push(`pass ${side}`), talk: () => said.push('talk'), push: () => said.push('push'), hurry: () => said.push('hurry'), ...over };
   return { w, said, was: fresh() };
 }
 const DT = 1 / 60;
@@ -80,23 +80,46 @@ describe('a controller, out in the world', () => {
     expect(a.w.input.lookYaw).toBeLessThan(0);
     expect(a.w.input.lookAge).toBe(0);
     const b = world({ locked: true });
+    drive(pad(), b.was, b.w, DT);
     for (let n = 0; n < 5; n++) drive(pad({ rx: 1 }), b.was, b.w, DT);
-    expect(b.said).toEqual(['pass 1 0']);
+    expect(b.said).toEqual(['pass 1']);
     drive(pad(), b.was, b.w, DT);
     drive(pad({ rx: -1 }), b.was, b.w, DT);
-    expect(b.said).toEqual(['pass 1 0', 'pass -1 0']);
-    // Up is to those farther off, and it doesn't tip the view.
-    drive(pad(), b.was, b.w, DT);
-    drive(pad({ ry: -1 }), b.was, b.w, DT);
-    expect(b.said[2]).toBe('pass 0 1');
-    expect(b.w.input.lookPitch).toBe(0);
-    // Held, it goes on to the next, and the next.
-    for (let t = 0; t < 1; t += DT) drive(pad({ ry: -1 }), b.was, b.w, DT);
-    expect(b.said.length).toBe(6);
+    expect(b.said).toEqual(['pass 1', 'pass -1']);
+    // Held there it's still only the once.
+    for (let t = 0; t < 2; t += DT) drive(pad({ rx: -1 }), b.was, b.w, DT);
+    expect(b.said).toHaveLength(2);
     // The last of them down with the stick still over: the view stays put until it's let go.
     b.w.locked = false;
     drive(pad({ rx: 1 }), b.was, b.w, DT);
     expect(b.w.input.lookYaw).toBe(0);
+  });
+
+  test('the lock isn’t passed by anything but a flick to one side', () => {
+    const run = (path: (t: number) => Partial<Pad>, secs = 1, from: Partial<World> = { locked: true }) => {
+      const a = world(from);
+      drive(pad(), a.was, a.w, DT);
+      for (let t = 0; t < secs; t += DT) drive(pad(path(t)), a.was, a.w, DT);
+      return a;
+    };
+    // Up or down tips the view, and that's all.
+    const tipped = run(() => ({ ry: -1 }));
+    expect(tipped.said).toEqual([]);
+    expect(tipped.w.input.lookPitch).not.toBe(0);
+    // A thumb leant on it, slowly over; resting part of the way; and over at a slant.
+    expect(run((t) => ({ rx: Math.min(1, t * 2) })).said).toEqual([]);
+    expect(run(() => ({ rx: 0.7 })).said).toEqual([]);
+    expect(run(() => ({ rx: 0.75, ry: 0.66 })).said).toEqual([]);
+    // As fast as a thumb does it, though, it is.
+    expect(run((t) => ({ rx: Math.min(1, t / 0.12) })).said).toEqual(['pass 1']);
+    // Turning to face them, and locking on with the stick still over: it stays on them, till it's let go and flicked.
+    const c = run(() => ({ rx: 1 }), 0.5, { locked: false });
+    c.w.locked = true;
+    for (let n = 0; n < 30; n++) drive(pad({ rx: 1 }), c.was, c.w, DT);
+    expect(c.said).toEqual([]);
+    drive(pad(), c.was, c.w, DT);
+    drive(pad({ rx: 1 }), c.was, c.w, DT);
+    expect(c.said).toEqual(['pass 1']);
   });
 
   test('light against light, any of the big buttons pushes', () => {

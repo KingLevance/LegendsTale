@@ -110,17 +110,27 @@ describe('locking on', () => {
     expect(f.sim.lock).toBe(f.foes[2].uid);
   });
 
-  it('a flick goes to somebody you can see over somebody behind you, and up or down to those farther or nearer', () => {
+  it('a flick goes to somebody you can see over somebody behind you, and about as far off', () => {
     const f = field([0, 10], [6, 10], [0.4, 5], [0.4, 24], [2.5, 38], [10, -3]);
     setLock(f.sim, f.foes[0].uid);
     f.r.switchLock(1);
     expect(f.sim.lock).toBe(f.foes[1].uid);
-    setLock(f.sim, f.foes[0].uid);
-    f.r.switchLock(0, -1);
-    expect(f.sim.lock).toBe(f.foes[2].uid);
-    f.r.switchLock(0, 1);
-    f.r.switchLock(0, 1);
-    expect(f.sim.lock).toBe(f.foes[3].uid);
+  });
+
+  it('without a lock, what you’re aiming at stays put with two of them side by side', () => {
+    const f = field([-1, 10], [1, 10]);
+    const seen: number[] = [];
+    for (let n = 0; n < 120; n++) {
+      f.r.input.camYaw = 0.02 * Math.sin(n * 0.7);
+      f.go(D);
+      if (f.r.aim && seen[seen.length - 1] !== f.r.aim.uid) seen.push(f.r.aim.uid);
+    }
+    expect(seen).toHaveLength(1);
+    // Turned to the other on purpose, it goes.
+    const other = f.foes.find((o) => o.uid !== seen[0])!;
+    f.r.input.camYaw = Math.atan2(-(other.x - f.p.x), -(other.z - f.p.z));
+    f.go(D);
+    expect(f.r.aim).toBe(other);
   });
 
   it('the view sets off after the new one at once', () => {
