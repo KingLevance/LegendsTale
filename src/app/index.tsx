@@ -308,7 +308,7 @@ const CREDITS: { what: string; who: string; license?: string }[] = [
   { what: 'Slash effects', who: '"Slash Effect Collection" by MetaShinryu (OpenGameArt)', license: 'CC0 1.0' },
   { what: 'Sound effects', who: 'SFX Kit by Wyzowl', license: 'CC0 1.0' },
   { what: 'Great spells, heard', who: 'Mixed for the game from recordings on OpenGameArt by rubberduck, artisticdude, StarNinjas, NenadSimic, Joth, EZduzziteh, WuxiaScrub, qubodup and Zodik', license: 'CC0 1.0' },
-  { what: 'Music', who: '"Battle Theme A" and "Town Theme RPG" by cynicmusic (cynicmusic.com, pixelsphere.org); "The Final Battle" by skrjablin; "Determined Pursuit" by Emma_MA; "The Fire Dragon" by Umplix; "Lament for a Warrior’s Soul" by RandomMind; "Epic Endgame Cinematic" by cynicmusic. From OpenGameArt.', license: 'CC0 1.0' },
+  { what: 'Music', who: '"Battle Theme A" and "Town Theme RPG" by cynicmusic (cynicmusic.com, pixelsphere.org); "The Final Battle" by skrjablin; "Determined Pursuit" by Emma_MA; "The Fire Dragon" by Umplix; "Lament for a Warrior’s Soul" by RandomMind; "Epic Endgame Cinematic" by cynicmusic; "Deliberate Concealment" by Ivan Stanton (northivanastan). From OpenGameArt.', license: 'CC0 1.0' },
   { what: 'Spell sounds', who: 'Made for the game' },
 ];
 

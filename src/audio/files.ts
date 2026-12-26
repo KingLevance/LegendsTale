@@ -125,6 +125,7 @@ export const MUSIC_FILES = {
   king: require('../../assets/audio/music/king.m4a'),
   memory: require('../../assets/audio/music/memory.m4a'),
   after: require('../../assets/audio/music/after.m4a'),
+  sneak: require('../../assets/audio/music/sneak.m4a'),
 } as const;
 
 export type SfxId = keyof typeof SFX_FILES;

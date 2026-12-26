@@ -156,7 +156,7 @@ export interface HudSnapshot {
   /** There's nobody to fight: you're following somebody. */
   sneaking: boolean;
   /** What's to be heard, where it isn't what any fight has (see play.tsx). */
-  mood: 'memory' | 'sundering' | 'boss' | null;
+  mood: 'memory' | 'sundering' | 'boss' | 'sneak' | null;
   /** Nothing to attack with, just now; and what the whole picture's washed with (see mind.ts). */
   unarmed: boolean;
   /** Nowhere to dash to, and nothing to dash from (see `dashless`). */
@@ -211,9 +211,13 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** A new run of luck. */
 const anew = () => Math.floor(Math.random() * 1e9);
 
-/** The story's own music: the King's memories and his tombs, the hour's truce, and both armies (or a fire) all round you. */
-function moodOf(b: Sim['battle']): HudSnapshot['mood'] {
+/** The story's own music: the King's memories and his tombs, the hour's truce, both armies (or a fire) all round you, and
+    going about where you're not to be seen. */
+export function moodOf(b: Sim['battle']): HudSnapshot['mood'] {
   if (b?.king?.stage === 'mind') return 'memory';
+  if (b?.night?.kind === 'records') return 'sneak';
+  // (Till you're done following her. What's said at the stone has only the snow behind it.)
+  if (b?.stalk) return ['stone', 'talk', 'done'].includes(b.stalk.stage) ? null : 'sneak';
   if (b?.night?.kind === 'embers') return 'sundering';
   if (b?.night?.kind === 'tombs') return b.night.stage === 'keeper' ? 'boss' : 'memory';
   const s = b?.siege;

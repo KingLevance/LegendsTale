@@ -4,6 +4,7 @@ import { battleStats, newGame } from '../../engine/game';
 import { LANTERN_ID, rivalFor, type Said } from '../../engine/story';
 import type { Hero } from '../../engine/types';
 import { makeInput, type Input } from '../input';
+import { moodOf } from '../runtime';
 import { deploy, makeBattleSim, step, type Sim } from '../sim';
 
 /* After Speaker Rime: up the road behind her lantern, and to the stone (see stalk.ts). */
@@ -42,6 +43,15 @@ describe('after Speaker Rime', () => {
     expect((result as { report?: unknown }).report).toBeUndefined();
     expect(s.again).toBe(0);
     for (const line of [LANTERN.hello, ...LANTERN.stops.flatMap((q) => [q.said, q.then ?? []]), HEIR.uphold.face].flatMap(words)) expect(said).toContain(line);
+  });
+
+  it('has sneaking music till you come up to her at the stone, and then only the snow', () => {
+    const heard: Record<string, ReturnType<typeof moodOf>> = {};
+    follow(5, (sim, input) => {
+      heard[sim.battle!.stalk!.stage] = moodOf(sim.battle);
+      tail(18)(sim, input);
+    });
+    expect(heard).toEqual({ walk: 'sneak', stop: 'sneak', look: 'sneak', stone: null, talk: null });
   });
 
   it('notices you if you walk up behind her, and it’s that stretch again', () => {

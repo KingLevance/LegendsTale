@@ -24,3 +24,6 @@
   - `music/memory.m4a`: **"Lament for a Warrior's Soul"** by RandomMind, https://opengameart.org/content/fantasy-lament-for-a-warriors-soul.
     Faded out before its last quiet minute, so it comes round again.
   - `music/after.m4a`: **"Epic Endgame Cinematic"** by cynicmusic, https://opengameart.org/content/epic-endgame-cinematic
+  - `music/sneak.m4a`: **"Deliberate Concealment"** by Ivan Stanton (northivanastan), SC-88 recording by DCG Retrowave,
+    https://opengameart.org/content/deliberate-concealment. Cut on the beat at both ends so it loops, and its quiet passages
+    brought up a little.

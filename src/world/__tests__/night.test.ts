@@ -8,6 +8,7 @@ import type { ContractResult, Hero } from '../../engine/types';
 import type { Embers } from '../embers';
 import { makeInput, type Input } from '../input';
 import { far, nightWay, type Spot } from '../night';
+import { moodOf } from '../runtime';
 import type { Search } from '../search';
 import { deploy, makeBattleSim, step, type Sim, type Unit } from '../sim';
 import type { Tombs } from '../tombs';
@@ -89,6 +90,7 @@ describe('the Record House, at night', () => {
     expect(result!.report).toBeUndefined();
     for (const line of [SEARCH.hello, ...SEARCH.found, SEARCH.out].flatMap(words)) expect(said).toContain(line);
     expect((sim.battle!.night as Search).again).toBeLessThan(6);
+    expect(moodOf(sim.battle)).toBe('sneak');
   });
 
   it('puts you back where you were safe if you stand in the light, and no papers are lost', () => {

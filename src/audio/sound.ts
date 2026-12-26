@@ -417,12 +417,12 @@ let fader: ReturnType<typeof setInterval> | null = null;
 let suspended = false;
 
 /** How loud each song sits. */
-const MUSIC_GAIN: Record<MusicId, number> = { town: 0.55, battle: 0.5, boss: 0.55, sundering: 0.55, king: 0.55, memory: 0.5, after: 0.5 };
+const MUSIC_GAIN: Record<MusicId, number> = { town: 0.55, battle: 0.5, boss: 0.55, sundering: 0.55, king: 0.55, memory: 0.5, after: 0.5, sneak: 0.5 };
 /** The ones to have ready from the start. (The rest are each for one part of the story, and loaded when it comes.) */
 const EVERYDAY: MusicId[] = ['town', 'battle', 'boss'];
 /** Songs that start from the top every time (the rest pick up where they left off). */
-const RESTART: Partial<Record<MusicId, boolean>> = { battle: true, boss: true, sundering: true, king: true, memory: true, after: true };
-const FADE_SECONDS: Record<MusicId, number> = { town: 2.5, battle: 1.2, boss: 0.6, sundering: 1.2, king: 0.6, memory: 3, after: 2.5 };
+const RESTART: Partial<Record<MusicId, boolean>> = { battle: true, boss: true, sundering: true, king: true, memory: true, after: true, sneak: true };
+const FADE_SECONDS: Record<MusicId, number> = { town: 2.5, battle: 1.2, boss: 0.6, sundering: 1.2, king: 0.6, memory: 3, after: 2.5, sneak: 2 };
 
 /** Change the music (null for silence): the old song fades out as the new one fades in. */
 export function setMusic(id: MusicId | null) {
