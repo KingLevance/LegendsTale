@@ -238,8 +238,8 @@ export const MANNERS: Record<OutfitId, Manner> = {
   },
   vampire: {
     dash: 'bats',
-    // Its feet are only for show.
-    run: { drift: 0.55, lean: 0.24, nod: -0.24, arm: { back: [0.02, -0.34, 0.5], mid: [0, -0.32, 0.52], front: [0, -0.3, 0.54] } },
+    // (A prowl: smooth and level, shoulders rolling, long steps, and the free arm low and swept back like the edge of a cloak.)
+    run: { lean: -0.12, nod: 0.02, sink: 0.04, twist: 0.17, sway: 0.035, step: 0.05, arm: { back: [0.42, -0.72, -0.46], mid: [0.46, -0.84, -0.12], front: [0.3, -0.72, 0.4] } },
     idle: { pose: { lean: -0.05, nod: 0.09, hip: 0.24, look: -0.18, l: [-0.02, -0.4, 0.44], rf: [-0.1, 0, 0.12], lf: [0.14, 0, -0.08], walk: 0 }, breath: 0, sway: 0.012, rate: 0.12 },
   },
   thornling: {
