@@ -1,9 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
 import { boardTab, clueOn, oldHunts, openContracts, storyContracts } from '../board';
-import { CONTRACTS } from '../content';
+import { CONTRACT_BY_ID, CONTRACTS, RANKS } from '../content';
 import { contractLock, newGame, reduce } from '../game';
 import { following, trackedGoal } from '../goal';
-import { QUEST_LIST } from '../quests';
+import { nextStep, QUEST_LIST } from '../quests';
 import { GATE, storyGoal, SUNDERING } from '../story';
 import type { Hero } from '../types';
 
@@ -35,6 +35,31 @@ describe('the Contract Board', () => {
     expect(storyGoal(h)!.goal).toBe('Clue 2 of 6: win Border Skirmish, in the Contracts tab. Hang up Pell’s feather there too.');
     expect(storyGoal(at({ completed: { bog: 1, border: 1 } }, ['bog'], { hung: ['bog', 'border'], crossed: true }))!.goal).toBe('Clue 2 of 6: win Border Skirmish again, and beat Perrin this time.');
     expect(clueOn(hero({ story }), bog)).toBeNull();
+  });
+  it('never sends you to a contract that isn’t open: it says which one to win first', () => {
+    let shut = 0;
+    for (const q of QUEST_LIST)
+      for (let n = 1; n < q.steps.length; n++)
+        for (let won = 0; won < 7; won++) {
+          const completed = Object.fromEntries(CONTRACTS.slice(0, won).map((c) => [c.id, 1]));
+          for (const renown of [RANKS[q.rank].renown, 99999]) {
+            const h = hero({ completed, renown, shaping: 3, tracked: q.id, aside: true, quests: { ...(q.after && { [q.after]: 99 }), [q.id]: n } });
+            const step = nextStep(h, q.id)!;
+            const g = trackedGoal(h)!;
+            if (step.kind === 'talk' || !contractLock(h, CONTRACT_BY_ID[step.contract])) {
+              expect(g.shut).toBeUndefined();
+              continue;
+            }
+            shut++;
+            expect(g.board).toBeUndefined();
+            const next = CONTRACTS.find((c) => !contractLock(h, c) && !completed[c.id]);
+            expect(g.goal).toContain(next ? `Win ${next.name} first` : 'Reach the rank of');
+            expect(boardTab(h)).toBe('contracts');
+          }
+        }
+    expect(shut).toBeGreaterThan(4);
+    const lost = hero({ shaping: 3, quests: { wind: QUEST_LIST.find((q) => q.id === 'wind')!.steps.findIndex((s) => s.kind !== 'talk') } });
+    expect(trackedGoal(lost)!.goal).toBe('Border Skirmish isn’t open yet. Win Marsh Road Bones first, in the Contracts tab.');
   });
   it('keeps hunts out of the contracts, and one that’s wanted with its quest', () => {
     const h = hero({ quests: { earth: 2 }, completed: { bramble: 1, pit: 2 } });

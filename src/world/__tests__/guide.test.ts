@@ -1,6 +1,6 @@
 /* The arrow: that it always leads to what's being followed. */
 import { describe, expect, it } from '@jest/globals';
-import { CONTRACT_BY_ID } from '../../engine/content';
+import { CONTRACT_BY_ID, CONTRACTS } from '../../engine/content';
 import { battleStats, newGame, rankOf, reduce } from '../../engine/game';
 import { trackedGoal } from '../../engine/goal';
 import { nextStep, QUEST_LIST, waiting } from '../../engine/quests';
@@ -19,7 +19,8 @@ describe('the arrow', () => {
     for (const q of QUEST_LIST)
       q.steps.forEach((step, i) => {
         if (!i) return;
-        const h = hero({ quests: { [q.id]: i }, tracked: q.id });
+        // (With the contracts all open: for one that isn't yet, see board.test.ts.)
+        const h = hero({ quests: { [q.id]: i }, tracked: q.id, completed: Object.fromEntries(CONTRACTS.map((c) => [c.id, 1])) });
         const goal = trackedGoal(h)!;
         expect([goal.title, goal.goal]).toEqual([q.name, nextStep(h, q.id)!.goal]);
         expect(goal.board).toBe(step.kind === 'talk' ? undefined : CONTRACT_BY_ID[step.contract].name);

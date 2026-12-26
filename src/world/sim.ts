@@ -1279,9 +1279,13 @@ function huntOver(sim: Sim, h: Hunt, u: Unit) {
   startAct(sim, 'hunt.fall', h.def.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
 }
 
+/** The least hard any of the wars picked late in the story is. (The first contracts are easier than this for whoever's just starting.) */
+const LATE_JOB = 1.4;
 /** A battlefield with both sides mustered for the given contract. */
 export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null, scroll: SpellId | null = null, from = 1, feather = false): Sim {
-  const contract = CONTRACT_BY_ID[contractId];
+  const posted = CONTRACT_BY_ID[contractId];
+  // (Back on one near the end of the story, it isn't as gentle as it was for somebody new.)
+  const contract = call?.job ? { ...posted, difficulty: Math.max(posted.difficulty, LATE_JOB) } : posted;
   const arena = makeBattlefield(contract, seed);
   const front = contract.kind === 'front';
   const last = arena.points.length - 1;

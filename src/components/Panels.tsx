@@ -1023,7 +1023,7 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
                 </View>
               )}
             </View>
-            {!told && !payout.revealed && !payout.clue && payout.missed ? <Text style={styles.aside}>Perrin Rook had something to tell you. {payout.victory ? 'Beat them next time to hear it.' : 'Win this one to hear it.'}</Text> : null}
+            {!told && !payout.revealed && !payout.clue && payout.missed ? <Text style={styles.aside}>Perrin Rook had something to tell you. Win this one to hear it.</Text> : null}
           </ScrollView>
           <Btn label={payout.ended ? 'What came after' : 'Return to Magacia'} kind="primary" size={40} onPress={payout.ended ? onAfter : onDone} />
         </Sheet>

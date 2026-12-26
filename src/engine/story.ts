@@ -2,7 +2,8 @@
    raids they've been hired with you. Each of the six leaves you with one thing that doesn't add up, and it goes in your
    notebook. (The whole story is in STORY.md. How a meeting plays out on the field is in world/rival.ts.)
 
-   The contracts can be taken in any order, so nothing said on one leans on another. */
+   The contracts open one at a time (see contractLock in game.ts), but a save from before they did may have won them in any
+   order, so nothing said on one leans on another. */
 import { ENDING, free, isKing, jobOf, KING, PERRIN_AFTER, PICKING, SUMMONS, VENN_AFTER_ALL, type Ending } from './after';
 import { CONTRACTS, SPELLS } from './content';
 import { featherLeft, hangsAt, pellWaiting, type Feather } from './feather';
@@ -648,8 +649,9 @@ export function storySoFar(hero: Hero): string[] {
 /** Whichever of the contracts with a clue in it comes next. */
 const nextJob = (s: Story) => CONTRACTS.find((c) => CLUES.includes(c.id) && !s.clues.includes(c.id))!;
 
-/** Where to go for it, short enough for the corner of the screen. (A fight can be won with Perrin still standing, and the
-    clue's Perrin's to give: then it's back there, and why.) */
+/** Where to go for it, short enough for the corner of the screen. (A win always brings its clue: Perrin has to be beaten, or
+    heard out, before it's won (see `owed` and `lastWord` in world/rival.ts). It's only on a save from before that was so
+    that one's been won without it: then it's back there, and why.) */
 function nextClue(hero: Hero, which: string): string {
   const c = nextJob(storyOf(hero));
   if (hero.completed[c.id]) return `Clue ${which}: win ${c.name} again, and ${RISING[c.id].side === 'foe' ? 'beat Perrin' : 'talk to Perrin'} this time.`;

@@ -1,7 +1,8 @@
 /* The one thing you're being shown on the screen in Magacia: the story, once it's asking something of you, or whichever
    quest you're following. And who to go to about it, which is where the arrow points (see world/guide.ts). */
-import { CONTRACT_BY_ID, ELEMENT_COLOR } from './content';
+import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR } from './content';
 import { lessonGoal } from './forms';
+import { contractLock } from './game';
 import { houseGoal } from './lodge';
 import { giver, nextStep, QUEST_LIST, type QuestId, underWay, type Who } from './quests';
 import { choosing, comparing, letterFor, storyGoal, storyOf, towerWaiting, vennWaiting } from './story';
@@ -17,6 +18,8 @@ export interface Goal {
   board?: string;
   /** It's a side quest, and not the story. */
   side?: boolean;
+  /** ...and what's next on it is on a contract that hasn't opened yet. */
+  shut?: boolean;
 }
 const STORY = '#b79cff';
 
@@ -39,5 +42,11 @@ export function trackedGoal(hero: Hero): Goal | null {
   if (main && (!q || !(hero.aside ?? !(storyOf(hero).letters || storyOf(hero).revealed)))) return { title: main.title, goal: main.goal, color: STORY, who: main.pell ? 'arcane' : choosing(hero) || comparing(hero) ? 'rook' : towerWaiting(hero) ? 'arbiter' : vennWaiting(hero) ? 'study' : letterFor(hero) ? (storyOf(hero).wrote ? 'door' : 'desk') : 'venn', board: main.contract && CONTRACT_BY_ID[main.contract].name };
   if (!q) return null;
   const step = nextStep(hero, q.id)!;
+  // (It's on a contract that isn't open yet: what to do about that comes first, or they'd be sent to a shut door.)
+  const lock = step.kind === 'talk' ? null : contractLock(hero, CONTRACT_BY_ID[step.contract]);
+  if (step.kind !== 'talk' && lock) {
+    const up = CONTRACTS.find((c) => !hero.completed[c.id] && !contractLock(hero, c));
+    return { title: q.name, side: true, shut: true, goal: `${CONTRACT_BY_ID[step.contract].name} isn’t open yet. ${up ? `Win ${up.name}` : lock.replace(/ first$/, '')} first, in the Contracts tab.`, color: ELEMENT_COLOR[giver(q)], who: 'venn' };
+  }
   return { title: q.name, side: true, goal: step.goal, color: ELEMENT_COLOR[giver(q)], who: step.kind === 'talk' ? step.who : 'venn', board: step.kind === 'talk' ? undefined : CONTRACT_BY_ID[step.contract].name };
 }

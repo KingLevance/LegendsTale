@@ -45,4 +45,4 @@ export const oldHunts = (hero: Hero): ContractDef[] =>
   HUNTS.filter((h) => hero.completed[h.id] && !underWay(hero).some((q) => ((s) => s?.kind === 'hunt' && s.contract === h.id)(nextStep(hero, q.id))));
 
 /** Which to open it at: wherever what you're following is. */
-export const boardTab = (hero: Hero): BoardTab => (hero.licensed === false ? 'main' : trackedGoal(hero)?.side ? 'side' : storyGoal(hero)?.contract ? 'main' : 'contracts');
+export const boardTab = (hero: Hero): BoardTab => (hero.licensed === false ? 'main' : trackedGoal(hero)?.shut ? 'contracts' : trackedGoal(hero)?.side ? 'side' : storyGoal(hero)?.contract ? 'main' : 'contracts');
