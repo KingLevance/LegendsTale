@@ -37,18 +37,22 @@ const basis = new THREE.Matrix4();
 function blackbolt(): Look {
   const mat = new THREE.ShaderMaterial({
     ...OVER,
-    uniforms: { uT: { value: 0 }, uA: { value: 1 }, uL: { value: 4 }, uK: { value: 1 }, uW: { value: 0.1 }, uSeed: { value: 0 }, uC: { value: new THREE.Color() } },
+    uniforms: { uT: { value: 0 }, uA: { value: 1 }, uL: { value: 4 }, uK: { value: 1 }, uW: { value: 0.1 }, uSeed: { value: 0 }, uUp: { value: 0 }, uC: { value: new THREE.Color() } },
     vertexShader: `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     // One crooked line of straight pieces, and three that fork off it; all of it somewhere else a dozen times a second.
     fragmentShader: `
 varying vec2 vUv;
-uniform float uT, uA, uL, uK, uW, uSeed;
+uniform float uT, uA, uL, uK, uW, uSeed, uUp;
 uniform vec3 uC;
 ${NOISE}
 float zig(float x, float row) { float i = floor(x); return mix(hash(vec2(i, row)), hash(vec2(i + 1.0, row)), x - i) - 0.5; }
-float path(float s, float row) { return (zig(s * 0.55, row) * 0.95 + zig(s * 1.9 + 7.0, row + 3.0) * 0.34) * smoothstep(0.0, 0.8, s); }
+// (Along the ground it only ever strays up: the ground would cut it off.)
+float path(float s, float row) {
+  float c = (zig(s * 0.55, row) * 0.95 + zig(s * 1.9 + 7.0, row + 3.0) * 0.34) * smoothstep(0.0, 0.8, s);
+  return mix(c, abs(c) * 1.2, uUp);
+}
 float near(float s, float y, float row) {
   float c = path(s, row);
   float lean = (path(s + 0.05, row) - c) / 0.05;
@@ -58,7 +62,9 @@ void main() {
   float row = floor(uT * 12.0) * 5.0 + uSeed * 17.0;
   float s = vUv.x * uL;
   float y = (vUv.y - 0.5) * 2.0;
-  float tip = 1.0 - 0.75 * vUv.x;
+  // (Drawn out to a point at both ends, and gone before it gets there: never cut off square.)
+  float x = vUv.x / max(uK, 0.01);
+  float tip = max(0.02, smoothstep(-0.03, 0.24, x) * (1.0 - 0.45 * x) * (1.0 - smoothstep(0.6, 1.0, x)));
   float d = near(s, y, row) / tip;
   for (int i = 0; i < 3; i++) {
     float f = float(i);
@@ -66,15 +72,15 @@ void main() {
     float go = s - s0;
     float reach = uL * 0.26;
     if (go < 0.0 || go > reach) continue;
-    float way = hash(vec2(f + 9.0, row)) > 0.5 ? 1.0 : -1.0;
+    float way = hash(vec2(f + 9.0, row)) > 0.5 - uUp ? 1.0 : -1.0;
     float c = path(s0, row) + way * go * 0.62 + zig(go * 2.2, row + 20.0 + f) * 0.22 * min(1.0, go * 3.0);
-    d = min(d, abs(y - c) / 1.25 / (0.62 * (1.0 - go / reach) + 0.05) / tip);
+    d = min(d, abs(y - c) / 1.25 / max(0.02, 0.66 * (1.0 - go / reach)) / max(tip, 0.3 * smoothstep(0.0, 0.2, x) * (1.0 - smoothstep(0.85, 1.0, x))));
   }
   float w = uW;
   float core = 1.0 - smoothstep(w * 0.8, w, d);
   float line = smoothstep(w * 0.75, w * 1.05, d) * (1.0 - smoothstep(w * 1.15, w * 1.7, d));
   float glow = exp(-max(0.0, d - w) / (w * 2.2)) * (1.0 - core);
-  float edge = (1.0 - smoothstep(0.75, 1.0, abs(y))) * (1.0 - smoothstep(uK - 0.04, uK, vUv.x));
+  float edge = (1.0 - smoothstep(0.75, 1.0, abs(y))) * smoothstep(0.0, 0.2, x) * (1.0 - smoothstep(0.78, 0.99, x));
   float a = uA * edge * step(0.16, hash(vec2(row, 5.0)));
   vec3 col = uC * glow * 0.95 + mix(uC, vec3(1.0, 0.86, 0.8), 0.6) * line;
   gl_FragColor = vec4(col * a, clamp(core + glow * 0.45, 0.0, 1.0) * a);
@@ -98,6 +104,7 @@ void main() {
       from.addScaledVector(along, long / 2);
       out.subVectors(eye, from);
       side.crossVectors(out, along).normalize();
+      if (pr.nx && side.y < 0) side.negate();
       out.crossVectors(along, side);
       basis.makeBasis(along.multiplyScalar(long), side.multiplyScalar(pr.r * 2), out).setPosition(from);
       mesh.matrix.copy(basis);
@@ -109,6 +116,7 @@ void main() {
       u.uK.value = pr.k;
       u.uW.value = pr.h;
       u.uSeed.value = pr.m;
+      u.uUp.value = pr.nx;
       (u.uC.value as THREE.Color).set(pr.color).convertLinearToSRGB(); // (this shader writes the screen's own colours)
     },
   };

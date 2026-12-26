@@ -346,7 +346,8 @@ export type PropKind =
   // off and away by `m` (0..1). `nx`: which cloud of them it is.
   | 'locusts'
   // (props26.ts.) Black lightning from (x,y,z) to (tx,ty,tz), its edges lit by `color`: `r` how far it strays to either side,
-  // `h` how thick it is (of that), `k` how much of it has come (0..1). `m`: any number, to tell one from the next.
+  // `h` how thick it is (of that), `k` how much of it has come (0..1). `m`: any number, to tell one from the next;
+  // `nx` 1: it's going along the ground, and only strays up from it.
   | 'blackbolt'
   // A dark weight going out from (x,y,z), `r` out so far: a shell you see through, black veins in its skin and a line of
   // `color` where it meets the ground.

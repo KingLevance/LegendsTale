@@ -104,7 +104,7 @@ function black(i: number, n: number, wide: number, thickness: number, a: number,
   for (let j = 0; j < n; j++) {
     const q = Math.floor(st.t * 7 + j * 0.37) + j * 50;
     const [x, y, z, tx, ty, tz] = at(j, q);
-    Object.assign(propTo(i + j, 'blackbolt', x, y, z, tx, ty, tz, wide, a, RED), { h: thickness, k: 1, m: j + 1 });
+    Object.assign(propTo(i + j, 'blackbolt', x, y, z, tx, ty, tz, wide, a, RED), { h: thickness, k: 1, m: j + 1, nx: Math.abs(ty - y) < 0.7 * Math.hypot(tx - x, tz - z) ? 1 : 0 });
   }
 }
 
@@ -155,7 +155,7 @@ defineMove(
       black(0, 5, 0.34, 0.1, seg(S.lift - 0.25, S.eyes), (j, q) => {
         const a = c.yaw + Math.PI * (0.35 + 1.3 * rnd(q, 1)); // (behind you, and to the sides: not over your face)
         const [r, r2] = [0.5 + 0.5 * rnd(q, 2), 1.1 + 1.1 * rnd(q, 3)];
-        return [c.px + Math.sin(a) * r, feet + 0.1 + 1.6 * rnd(q, 4), c.pz + Math.cos(a) * r, c.px + Math.sin(a + 0.5) * r2, feet + 0.4 + 2.4 * rnd(q, 5), c.pz + Math.cos(a + 0.5) * r2];
+        return [c.px + Math.sin(a) * r, feet + 0.35 + 1.4 * rnd(q, 4), c.pz + Math.cos(a) * r, c.px + Math.sin(a + 0.5) * r2, feet + 0.4 + 2.4 * rnd(q, 5), c.pz + Math.cos(a + 0.5) * r2];
       });
     if (on(S.eyes)) {
       sound('clang_big', p.x, p.z, 120, 0.4);
@@ -266,7 +266,7 @@ defineMove(
         const a = rnd(q, 1) * Math.PI * 2;
         const r = 1.2 + 1.8 * rnd(q, 2);
         const [x, z] = [c.px + Math.sin(a) * r, c.pz + Math.cos(a) * r];
-        return [c.px + Math.sin(a) * 0.45, feet + 0.4 + 1.2 * rnd(q, 3), c.pz + Math.cos(a) * 0.45, x, ground(x, z) + 0.1, z];
+        return [c.px + Math.sin(a) * 0.45, feet + 0.4 + 1.2 * rnd(q, 3), c.pz + Math.cos(a) * 0.45, x, ground(x, z) + 0.2, z];
       });
 
     // --- The lens. Up at your hat as it lifts; right in on your eyes; behind you, and all of them in front.
