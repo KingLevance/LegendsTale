@@ -13,8 +13,16 @@
                 wind    drags you in, and then goes off: get away from him
                 shadow  four of him, and only one of them real
                 arcane  a thread that feeds your mana to him: get away, or hit him till he drops it
-              a sword with nine kings' names on it (his; `NAMES`), that go out one at a time:
+              a sword with nine kings' names on it (his; `NAMES`), that go out one at a time. Every other thing he does is
+              done with it:
                 sword   he comes at you and swings it: get back, or get round behind him
+                lunge   from further off, straight down a line at you: step off it
+                guard   his blade up between you, turning whatever's thrown at it, and a lunge out of it: get round
+                        behind him, or put a special move through it
+                crowns  the Nine Crowns, once he's been driven a third of the way down: up he goes, a sword for every
+                        king comes down after you one at a time, and then he does: keep moving, and jump
+              (He watches you, too: `pick` has him choose what suits where you are and what you're doing, and more of
+              whatever's been landing; and he'll sidestep a shot, or have his guard up for it.)
               and a ninth school, that he never let anybody teach (see blood.ts):
                 blood   one of eight spells, whichever kind it comes up as; the rarer, the worse
      pour     a third of the way down, the rest of it comes to him from all over the city
@@ -40,17 +48,20 @@ import { landed } from './wings';
 import { felt, floor, jolt, ringOut, STORM, strike } from './spells';
 import type { Clash } from './sunder';
 import { BLOOD, LIGHT_WIDE, LOT, BT, MEND_TIME, RED, rollBlood, THORN, TIDE_WIDE, VEIN_SPEED, type Blood } from './blood';
-import { follow, makeMind, mindLabel, REST, stepMind, VEIL, type Look, type Mind } from './mind';
+import { makeMind, mindLabel, REST, stepMind, VEIL, type Look, type Mind } from './mind';
 
 export type KingStage = 'hello' | 'mind' | 'wake' | 'rest' | 'duel' | 'pour' | 'face' | 'seal' | 'clash' | 'kneel' | 'choose' | 'after' | 'done';
-type Move = Element | 'sword' | 'blood' | 'rest';
+type Steel = 'sword' | 'lunge' | 'guard' | 'crowns';
+type Move = Element | Steel | 'blood' | 'rest';
 const NTH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
 /** Everyone he's been, first to last: they're down the blade of his sword. The last is who he is just now. */
 export const NAMES = ['Aldwin', 'Osric', 'Bertrand', 'Halden', 'Leofric', 'Edmund', 'Corwin', 'Tobias', 'Anselm'];
-interface Disc { x: number; z: number; r: number; t: number; harm: number }
+interface Disc { x: number; z: number; r: number; t: number; harm: number; by?: Move }
 /** A wall of fire: which way it goes, how far along (from one side of the ring to the other), and where its gap is. */
 interface Wall { yaw: number; s: number; wait: number; gap: number; hit: boolean }
 interface Ring { x: number; z: number; r: number; hit: boolean; speed?: number; harm?: number }
+/** Perrin or Selwyn, fighting him with you: which way off him they are, what they're about, and how many goes they've had. */
+interface Aide { a: number; way: 'round' | 'in' | 'strike'; wait: number; n: number; on: boolean }
 export interface King {
   path: Path;
   stage: KingStage;
@@ -115,9 +126,23 @@ export interface King {
   spots: { x: number; z: number }[];
   mind: Mind | null;
   recalled: boolean;
-  /** Seconds till Perrin or Selwyn next gets a shot in. */
-  aid: number;
-  helpers: boolean;
+  /** What Perrin and Selwyn are each about, in there with you; and which of them's on which side, walking behind. */
+  aides: [Aide, Aide];
+  swap: boolean;
+  /** How often each thing he does has been tried on you, and how often it's told. */
+  tried: Partial<Record<Move, number>>;
+  told: Partial<Record<Move, number>>;
+  /** Seconds till he'll sidestep again, or put his guard up; how many casts of yours he's seen; and whether you're in
+      front of him, and he's turned something of yours on the blade. */
+  flitIn: number;
+  guardIn: number;
+  casts: number;
+  front: boolean;
+  parried: boolean;
+  /** Down a line: from where, which way, how far, and whether it's caught you. */
+  dash: { yaw: number; far: number; gone: number; hit: boolean } | null;
+  /** When (by `done`) the Nine Crowns come again. */
+  crownsAt: number;
   /** Where you came in, to come back to. */
   tomb: { x: number; z: number; r: number; mid: { x: number; z: number } };
 }
@@ -152,7 +177,7 @@ const FLOOR = { 1: 0.68, 2: 0.36, 3: 0.08 } as const;
 const DONE = 0.04;
 const RIDE = 0.12;
 /** Shares of your health. */
-const HARM = { fire: 0.15, frost: 0.13, storm: 0.11, earth: 0.12, light: 0.14, wind: 0.17, shadow: 0.13, sword: 0.14 };
+const HARM = { fire: 0.15, frost: 0.13, storm: 0.11, earth: 0.12, light: 0.14, wind: 0.17, shadow: 0.13, sword: 0.14, lunge: 0.13, blade: 0.09, crown: 0.2, wave: 0.13 };
 const T0 = { fire: 1, frost: 0.95, earth: 0.85, light: 1.05, wind: 1.7, shade: 0.95, pop: 0.7 };
 export const WALL_SPEED = 11.5;
 export const GAP = 3;
@@ -166,6 +191,11 @@ const SHADE_LIFE = 5.2;
 const ROW = { n: 7, gap: 3, wide: 2, each: 0.1 };
 /** The sword: how long it's drawn back, how far it goes, and how far round to either side. */
 export const SLASH = { tell: 0.75, far: 7.8, wide: 1.2, gap: 0.62 };
+/** The lunge: how long it's shown, how long it takes, how wide it is. And how long he'll stand behind his guard. */
+export const LUNGE = { tell: 0.66, time: 0.2, wide: 1.5, far: 15 };
+const GUARD = 1.7;
+/** The Nine Crowns: the first sword, how far apart they come, and how long each is shown; and him after them. */
+export const NINE = { up: 0.95, gap: 0.3, tell: 0.85, wide: 2.5, high: 3.6, over: 13, land: 4.75, warn: 1.15, blow: 5.6 };
 const APART = 8;
 const TAP = 0.058;
 const PUSH = 0.17;
@@ -176,6 +206,9 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const TOLD: Record<Exclude<Move, 'rest' | 'blood'>, string> = {
   sword: 'Here comes the sword! Get back, or get round behind him',
+  lunge: 'He’s coming straight at you! Step off the line',
+  guard: 'His guard’s up! Hit him from behind, or use your special move',
+  crowns: 'The Nine Crowns! Keep moving, then jump when he lands',
   fire: 'A wall of fire! Find the gap and run through it',
   frost: 'Jump the frost as it reaches you',
   storm: 'Lightning, where you are and where you’re going. Keep moving!',
@@ -192,7 +225,8 @@ export const dashless = (b: { king?: King | null; cause?: { hush: boolean } | nu
 export const makeKing = (path: Path, at: { x: number; z: number; r: number; mid: { x: number; z: number } }, again: boolean, toll = 'forty', spots: { x: number; z: number }[] = [], recalled = false): King => ({
   path, stage: 'hello', t: 0, ...at, turned: true, phase: 1, who: null, rook: null, arbiter: null, move: 'rest', moveT: 0, step: 0, wait: 1, deck: [], side: 1, turnIn: 2,
   discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, lot: null, mend: null, last: null, slash: null, done: 0, shades: [], shadeHp: 0, spent: 0, stray: 3, ease: 1, seen: {},
-  clash: null, tries: 0, tapped: false, held: false, tapAt: 0, helped: false, away: false, again, toll, ending: null, spots, mind: null, recalled, aid: 2, helpers: false, tomb: at,
+  clash: null, tries: 0, tapped: false, held: false, tapAt: 0, helped: false, away: false, again, toll, ending: null, spots, mind: null, recalled, tomb: at,
+  aides: [{ a: 2.2, way: 'round', wait: 1.4, n: 0, on: true }, { a: -2, way: 'round', wait: 2.2, n: 0, on: true }], swap: false, tried: {}, told: {}, flitIn: 2, guardIn: 5, casts: 0, front: true, parried: false, dash: null, crownsAt: 0,
 });
 
 /** Where the camera comes round to, for a look at him: a little to one side, or you'd be standing in the way. */
@@ -215,6 +249,10 @@ export const floorOfKing = (k: King, u: Unit) => (u === k.who ? u.maxHp * (k.sta
 export function strikeKing(k: King, u: Unit, amount: number, cut?: number): number {
   if (u !== k.who) return amount;
   if (k.spent > 0) amount *= 1.4;
+  if (k.move === 'guard' && k.front && cut === undefined) {
+    k.parried = true;
+    return amount * 0.12;
+  }
   if (cut === undefined) return amount;
   if (k.ridden?.key !== cut) k.ridden = { key: cut, dealt: 0 };
   const through = Math.min(amount, Math.max(0, u.maxHp * RIDE - k.ridden.dealt));
@@ -229,7 +267,8 @@ export const kingFights = (k: King) => k.stage === 'duel' || k.stage === 'pour' 
 /** Whatever he had in hand, gone. */
 function calm(k: King, kit: KingKit) {
   for (const u of k.shades) kit.remove(u);
-  Object.assign(k, { discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, lot: null, mend: null, last: null, slash: null, shades: [], move: 'rest', moveT: 0, step: 0 });
+  Object.assign(k, { discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, lot: null, mend: null, last: null, slash: null, dash: null, shades: [], move: 'rest', moveT: 0, step: 0 });
+  if (k.who) Object.assign(k.who, { leap: 0, brace: 0 });
 }
 function still(k: King, kit: KingKit) {
   calm(k, kit);
@@ -358,6 +397,7 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
     }
     if (k.t < POUR_TIME || !quiet(r) || !here) return null;
     k.phase = k.stage === 'pour' ? 2 : 3;
+    k.crownsAt = k.done + 3;
     k.deck = [];
     fight(k, kit, 0.5);
     to(k, 'duel');
@@ -487,24 +527,112 @@ export const FACE_AT = 1.7;
 const SEAL_AT = 1.9 + ARRIVE + 0.15;
 const GONE_AT = 3.2;
 
-/** With somebody either side of you, for once: they keep up, and get a shot in where they can. (Not when there's four of
-    him, or they'd be telling you which.) */
+/** With somebody either side of you, for once; and each fights him in their own way. Perrin goes round him just out of
+    reach, and in, and out again; Selwyn keeps well off, moves, and throws light at him three at a time. (They keep out of
+    your way, and right back from what's coming down; and not a blow when there's four of him, or they'd be telling you
+    which.) His better half's no fighter: he keeps to the edge of it, wherever the two of you aren't. */
 function beside3(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
   const u = k.who!;
-  const self = k.mind!.self;
-  if (self) self.rook!.mark = { x: u.x, z: u.z };
+  const p = sim.player;
+  const { self } = k.mind!;
+  /** On their way to a spot at a run, facing where they're going; or there, and facing him. */
+  const run = (w: Unit, x: number, z: number, speed: number, near: number) => {
+    const dx = x - w.x;
+    const dz = z - w.z;
+    const d = Math.hypot(dx, dz);
+    const there = d <= near;
+    if (!there) {
+      const v = Math.min(d, speed * dt) / d;
+      kit.walk(w, dx * v, dz * v);
+    }
+    w.rook!.home = { x: w.x, z: w.z };
+    w.rook!.mark = there || d < 1.2 ? { x: u.x, z: u.z } : { x: w.x + (dx / d) * 5, z: w.z + (dz / d) * 5 };
+    return there;
+  };
+  if (self) {
+    // (Round the edge, away from whichever of you is nearer; and not back and forth.)
+    const out = k.r - 1.6;
+    let a = Math.atan2(self.x - k.x, self.z - k.z);
+    for (const q of [p, u]) {
+      if (Math.hypot(q.x - self.x, q.z - self.z) > 8) continue;
+      a += wrap(a - Math.atan2(q.x - k.x, q.z - k.z)) >= 0 ? 0.3 : -0.3;
+    }
+    run(self, k.x + Math.sin(a) * out, k.z + Math.cos(a) * out, 6.5, 0.6);
+  }
   if (!here) return;
-  follow(k, sim, dt, kit, u, 3.6);
-  for (const w of [k.rook, k.arbiter]) if (w && w.state !== 'move' && (w.timer -= dt) <= 0) w.state = 'move';
-  if (k.move === 'shadow' || (k.aid -= dt) > 0) return;
-  k.aid = 1.3;
-  k.helpers = !k.helpers;
-  const w = k.helpers ? k.rook : k.arbiter;
-  if (!w) return;
-  Object.assign(w, { state: 'windup', timer: 0.5, swing: w === k.rook ? 0 : 4 });
-  w.blows++;
-  kit.act('mind.shot', 'light', w.x, w.z, { targets: [w, u] });
-  u.hp = Math.max(floorOfKing(k, u), u.hp - u.maxHp * 0.003);
+  const yours = Math.atan2(p.x - u.x, p.z - u.z);
+  const hide = k.move === 'shadow';
+  const stay = hide || !!k.pull || k.move === 'crowns' || !!k.dash;
+  ([k.rook, k.arbiter] as const).forEach((w, i) => {
+    if (!w || w.leap) return;
+    const q = k.aides[i];
+    if (w.state !== 'move' && (w.timer -= dt) <= 0) w.state = 'move';
+    q.wait -= dt;
+    if (stay && q.way === 'in') q.way = 'round';
+    if (q.way === 'in') {
+      // Straight in at him.
+      const a = Math.atan2(w.x - u.x, w.z - u.z);
+      if (!run(w, u.x + Math.sin(a) * 2.7, u.z + Math.cos(a) * 2.7, 13.5, 0.3)) return;
+      const big = ++q.n % 3 === 0;
+      Object.assign(q, { way: 'strike', wait: big ? 0.42 : 0.3 });
+      Object.assign(w, { state: 'windup', timer: q.wait, swing: big ? 2 : 0 });
+      w.blows++;
+      return;
+    }
+    if (q.way === 'strike') {
+      w.rook!.home = { x: w.x, z: w.z };
+      w.rook!.mark = { x: u.x, z: u.z };
+      if (q.wait > 0) return;
+      // (And out again, the other side of him from last time.)
+      Object.assign(q, { way: 'round', wait: 2.4 + sim.random() * 1.8, a: (q.n % 2 ? -1 : 1) * (1.7 + sim.random() * 0.9), on: true });
+      if (Math.hypot(w.x - u.x, w.z - u.z) > 4.6 || hide) return;
+      kit.act(w.swing === 2 ? 'rook.sweep' : 'rook.stab', 'storm', w.x, w.z, { yaw: Math.atan2(u.x - w.x, u.z - w.z), targets: [w] });
+      u.hp = Math.max(floorOfKing(k, u), u.hp - u.maxHp * 0.005);
+      return;
+    }
+    // Round him, off to one side of where you are, and never on top of you.
+    const far = (i ? 11 : 6.2) + (stay ? 3 : 0);
+    let a = yours + q.a;
+    let x = u.x + Math.sin(a) * far;
+    let z = u.z + Math.cos(a) * far;
+    const out = Math.hypot(x - k.x, z - k.z) / (k.r - 1.5);
+    if (out > 1) {
+      // (Off the edge of the ring: the other way about, then.)
+      a = yours - q.a;
+      const [x2, z2] = [u.x + Math.sin(a) * far, u.z + Math.cos(a) * far];
+      const less = Math.hypot(x2 - k.x, z2 - k.z) / (k.r - 1.5);
+      if (less < out) [x, z] = [x2, z2];
+      const over = Math.max(1, Math.min(out, less));
+      x = k.x + (x - k.x) / over;
+      z = k.z + (z - k.z) / over;
+    }
+    const near = Math.hypot(x - p.x, z - p.z);
+    if (near < 3.2) {
+      x += ((x - p.x) / (near || 1)) * 3.2;
+      z += ((z - p.z) / (near || 1)) * 3.2;
+    }
+    // (They don't shuffle about after every step he takes.)
+    const off = Math.hypot(x - w.x, z - w.z);
+    if (off > 3.2) q.on = true;
+    if (q.on) q.on = !run(w, x, z, i ? 8 : 9.5, 0.7);
+    else run(w, w.x, w.z, 0, 1);
+    if (hide || q.wait > 0) return;
+    if (!i) {
+      if (!stay) q.way = 'in';
+      return;
+    }
+    if (q.on && off > 6) return;
+    // Three of them, one after another; and somewhere else, for the next.
+    Object.assign(w, { state: 'windup', timer: 0.34, swing: 4 });
+    w.blows++;
+    kit.act('mind.shot', 'light', w.x, w.z, { targets: [w, u] });
+    u.hp = Math.max(floorOfKing(k, u), u.hp - u.maxHp * 0.0015);
+    q.n++;
+    q.wait = 0.3;
+    if (q.n % 3) return;
+    q.wait = 2 + sim.random() * 1.4;
+    q.a = -Math.sign(q.a) * (1.2 + sim.random() * 1.1);
+  });
 }
 const told = (lines: Said[], k: King) => lines.map((l): Said => (typeof l === 'string' ? l : [l[0], l[1].replace('{toll}', k.toll)]));
 
@@ -513,8 +641,13 @@ function hazards(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
   const p = sim.player;
   const u = k.who!;
   const over = p.y - sim.arena.heightAt(p.x, p.z);
-  const hurt = (share: number) => here && kit.hurt(share * k.ease, u);
-  for (const q of k.discs) if ((q.t -= dt) <= 0 && Math.hypot(p.x - q.x, p.z - q.z) < q.r + 0.15 && over < 2.8) hurt(q.harm);
+  /** (He remembers what's worked.) */
+  const hurt = (share: number, by?: Move) => {
+    if (!here) return;
+    if (by) k.told[by] = (k.told[by] ?? 0) + 1;
+    kit.hurt(share * k.ease, u);
+  };
+  for (const q of k.discs) if ((q.t -= dt) <= 0 && Math.hypot(p.x - q.x, p.z - q.z) < q.r + 0.15 && over < 2.8) hurt(q.harm, q.by);
   k.discs = k.discs.filter((q) => q.t > 0);
   for (const w of k.walls) {
     if ((w.wait -= dt) > 0) continue;
@@ -525,7 +658,7 @@ function hazards(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
     if (w.hit || at < was - 0.6 || at > w.s + 0.6) continue;
     if (Math.abs(off - w.gap) < GAP) continue;
     w.hit = true;
-    hurt(HARM.fire);
+    hurt(HARM.fire, 'fire');
   }
   k.walls = k.walls.filter((w) => w.s < k.r);
   for (const w of k.rings) {
@@ -534,7 +667,7 @@ function hazards(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
     const far = Math.hypot(p.x - w.x, p.z - w.z);
     if (w.hit || w.r <= 0 || far < was - 0.5 || far > w.r + 0.3) continue;
     w.hit = true;
-    if (over < 0.55) hurt(w.harm ?? HARM.frost);
+    if (over < 0.55) hurt(w.harm ?? HARM.frost, 'frost');
   }
   k.rings = k.rings.filter((w) => w.r < k.r * 2);
   if (k.sweep) {
@@ -550,7 +683,7 @@ function hazards(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
         const ahead = dx * Math.sin(a) + dz * Math.cos(a);
         if (ahead < 0.5 || ahead > BEAM_FAR || Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) > 0.75 || over > 0.75) continue;
         s.again = 0.8;
-        hurt(s.blood ? BLOOD['A−'].harm : HARM.light);
+        hurt(s.blood ? BLOOD['A−'].harm : HARM.light, 'light');
         break;
       }
     }
@@ -567,7 +700,7 @@ function hazards(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
       kit.drag((dx / d) * v, (dz / d) * v);
     }
     if (k.pull.t >= (blood ? BT.tide : T0.wind)) {
-      if (d < (blood ? TIDE_WIDE : BURST_WIDE) && over < 3) hurt(blood ? BLOOD['B−'].harm : HARM.wind);
+      if (d < (blood ? TIDE_WIDE : BURST_WIDE) && over < 3) hurt(blood ? BLOOD['B−'].harm : HARM.wind, 'wind');
       k.pull = null;
     }
   }
@@ -580,7 +713,7 @@ function hazards(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
   };
   if (k.slash && (k.slash.t += dt) >= SLASH.tell) {
     const d = Math.hypot(p.x - u.x, p.z - u.z);
-    if (d < SLASH.far && over < 2.6 && (d < 1 || Math.abs(wrap(Math.atan2(p.x - u.x, p.z - u.z) - k.slash.yaw)) < SLASH.wide)) hurt(HARM.sword);
+    if (d < SLASH.far && over < 2.6 && (d < 1 || Math.abs(wrap(Math.atan2(p.x - u.x, p.z - u.z) - k.slash.yaw)) < SLASH.wide)) hurt(HARM.sword, 'sword');
     k.slash = null;
   }
   if (k.mend) {
@@ -619,6 +752,38 @@ function hazards(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
   }
 }
 
+/** What he does next: steel and magic by turns, and every fifth thing his own blood. Whichever it is, it's what suits: how
+    far off you are, whether you're standing about, how much you've got left; and what's been landing on you. */
+function pick(k: King, sim: Sim, d: number, over: number): Move {
+  const p = sim.player;
+  const n = ++k.done;
+  if (k.phase > 1 && n >= k.crownsAt) return 'crowns';
+  if (n % 5 === 0) return 'blood';
+  if (n % 2) return d > 9.5 || over > 2.6 ? 'lunge' : 'sword';
+  const fresh: Element[] = ['light', 'shadow', 'wind', 'arcane'];
+  if (!k.deck.length) k.deck = k.phase === 1 ? ['fire', 'frost', 'storm', 'earth'] : [...fresh, 'fire', 'frost', 'storm', 'earth'];
+  const still = Math.hypot(p.vx, p.vz) < 2.5;
+  const suits: Partial<Record<Element, number>> = {
+    fire: d > 9 ? 1.6 : 1,
+    frost: d < 9 ? 1.5 : 0.8,
+    storm: still ? 2.4 : 1,
+    earth: still ? 2 : d > 13 ? 0.5 : 1,
+    light: d < 12 ? 1.4 : 0.8,
+    wind: d > 10 ? 1.8 : d < 5 ? 1.5 : 1,
+    arcane: d < THREAD_FAR - 4 ? 1.3 : 0.4,
+  };
+  // (Never the same thing twice running: what he's done is out of the deck till it's gone round.)
+  let best = k.deck[0];
+  let most = -1;
+  for (const e of k.deck) {
+    const worked = ((k.told[e] ?? 0) + 1) / ((k.tried[e] ?? 0) + 1);
+    const w = (suits[e] ?? 1) * (0.6 + Math.min(1.5, worked)) * (k.phase > 1 && !k.seen[e] ? 5 : 1) * (0.35 + sim.random());
+    if (w > most) [best, most] = [e, w];
+  }
+  k.deck = k.deck.filter((e) => e !== best);
+  return best;
+}
+
 function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
   const p = sim.player;
   const u = k.who!;
@@ -633,13 +798,28 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
     u.blows++;
   };
   const rest = (time: number) => {
+    // (And straight in after it, while you're still busy with it.)
+    if (k.phase > 1 && (k.move === 'fire' || k.move === 'frost' || k.move === 'storm') && sim.random() < 0.55) return begin('lunge');
     k.move = 'rest';
     k.wait = time * (k.phase === 3 ? 0.62 : k.phase === 2 ? 0.8 : 1);
   };
   const disc = (id: string, el: Element, x: number, z: number, wide: number, t: number, harm: number) => {
-    k.discs.push({ x, z, r: wide, t, harm });
+    k.discs.push({ x, z, r: wide, t, harm, by: k.move });
     kit.act(id, el, x, z, { rad: wide });
   };
+  const begin = (next: Move) => {
+    Object.assign(k, { move: next, moveT: 0, step: 0, parried: false });
+    k.tried[next] = (k.tried[next] ?? 0) + 1;
+    if (k.seen[next]) return;
+    k.seen[next] = true;
+    if (next !== 'blood' && next !== 'rest') hint(r, TOLD[next], 4.5);
+  };
+  const over = p.y - sim.arena.heightAt(p.x, p.z);
+  const shot = p.casts !== k.casts;
+  k.casts = p.casts;
+  k.front = Math.abs(wrap(Math.atan2(dx, dz) - u.yaw)) < 1.25;
+  k.flitIn -= dt;
+  k.guardIn -= dt;
   // (There's no more King, and it's getting away from him.)
   if (k.phase === 3 && (k.stray -= dt) <= 0) {
     k.stray = 2.6 + sim.random() * 1.4;
@@ -652,35 +832,44 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
       k.turnIn = 2 + sim.random() * 2.5;
       k.side = k.side === 1 ? -1 : 1;
     }
-    const inward = Math.max(-1, Math.min(1, (d - 9) * 0.4));
-    let gx = (-dz / d) * k.side + (dx / d) * inward;
-    let gz = (dx / d) * k.side + (dz / d) * inward;
+    const { phase } = k;
+    // (He presses you: nearer, and quicker about it, the further down he is.)
+    const inward = Math.max(-1, Math.min(1, (d - (phase === 1 ? 7.5 : 6.5)) * 0.4));
+    let gx = (-dz / d) * k.side + (dx / d) * inward * 1.3;
+    let gz = (dx / d) * k.side + (dz / d) * inward * 1.3;
     const cx = k.x - u.x;
     const cz = k.z - u.z;
     const out = Math.hypot(cx, cz);
-    if (out > k.r * 0.6) {
+    if (out > k.r * 0.7) {
       gx += (cx / out) * 1.5;
       gz += (cz / out) * 1.5;
     }
     const l = Math.hypot(gx, gz) || 1;
-    kit.walk(u, (gx / l) * 2.6 * dt, (gz / l) * 2.6 * dt);
+    const pace = 3 + phase * 0.5;
+    kit.walk(u, (gx / l) * pace * dt, (gz / l) * pace * dt);
     u.moving = true;
+    // Something thrown at him from a way off: his guard's up for it, or he isn't there.
+    if ((shot || p.charge > 0.35) && d > 5.5) {
+      if (k.guardIn <= 0 && sim.random() < 0.3) {
+        k.guardIn = 9 - phase;
+        return begin('guard');
+      }
+      if (k.flitIn <= 0) {
+        k.flitIn = sim.random() < 0.55 ? 5 - phase : 1;
+        if (k.flitIn > 1) {
+          const a = Math.atan2(u.x - p.x, u.z - p.z) + k.side * 0.5;
+          const x = p.x + Math.sin(a) * (d - 1);
+          const z = p.z + Math.cos(a) * (d - 1);
+          if (Math.hypot(x - k.x, z - k.z) < k.r - 1.5) {
+            kit.act('king.flit', 'arcane', u.x, u.z);
+            kit.put(u, x, z);
+            kit.act('king.flit', 'arcane', u.x, u.z);
+          }
+        }
+      }
+    }
     if ((k.wait -= dt) > 0) return;
-    // (Every fourth thing he does is the sword, and every fourth, his own blood.)
-    const own = ++k.done % 4 === 2 ? 'sword' : k.done % 4 === 0 ? 'blood' : null;
-    if (!own && !k.deck.length) {
-      // (What's new comes first, and so does anything you've been too quick for so far; and never the same thing twice running.)
-      const fresh: Element[] = ['light', 'shadow', 'wind', 'arcane'];
-      const old: Element[] = ['fire', 'frost', 'storm', 'earth'];
-      const mix = (list: Element[]) => list.map((e) => [sim.random(), e] as const).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
-      k.deck = k.phase === 1 ? mix(old) : k.phase === 2 && !k.seen.light ? ['light', 'fire', 'shadow', 'frost', 'wind', 'storm', 'arcane', 'earth'] : [...mix(fresh.filter((e) => !k.seen[e])), ...mix([...fresh.filter((e) => k.seen[e]), ...old])];
-    }
-    const next = own ?? k.deck.shift()!;
-    Object.assign(k, { move: next, moveT: 0, step: 0 });
-    if (!k.seen[next]) {
-      k.seen[next] = true;
-      if (next !== 'blood') hint(r, TOLD[next], 4.5);
-    }
+    begin(pick(k, sim, d, over));
   }
   const { phase, moveT: t } = k;
   if (k.move === 'fire') {
@@ -732,7 +921,7 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
         const yaw = first + (i - (rows - 1) / 2) * 0.42;
         for (let j = 0; j < ROW.n; j++) {
           const far = 2.4 + j * ROW.gap;
-          k.discs.push({ x: u.x + Math.sin(yaw) * far, z: u.z + Math.cos(yaw) * far, r: ROW.wide * (0.62 + j * 0.055), t: T0.earth + j * ROW.each, harm: HARM.earth });
+          k.discs.push({ x: u.x + Math.sin(yaw) * far, z: u.z + Math.cos(yaw) * far, r: ROW.wide * (0.62 + j * 0.055), t: T0.earth + j * ROW.each, harm: HARM.earth, by: 'earth' });
         }
         kit.act('king.stone', 'earth', u.x, u.z, { yaw });
       }
@@ -825,11 +1014,20 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
     if (k.step === 0) {
       face(12);
       u.moving = true;
-      kit.walk(u, (dx / d) * Math.min(d, 10 * dt), (dz / d) * Math.min(d, 10 * dt));
+      kit.walk(u, (dx / d) * Math.min(d, 11 * dt), (dz / d) * Math.min(d, 11 * dt));
       if (d > 4.6 && t < 1.1) return;
       k.step = 1;
       k.moveT = SLASH.gap;
       return;
+    }
+    // (After you between one swing and the next; and if you've got right away, down a line at you.)
+    if (!k.slash && k.step > 1 && k.step <= phase) {
+      if (d > SLASH.far + 2.5) return begin('lunge');
+      if (d > 4.2) {
+        face(12);
+        u.moving = true;
+        kit.walk(u, (dx / d) * 9 * dt, (dz / d) * 9 * dt);
+      }
     }
     if (!k.slash && k.step <= phase && t >= SLASH.gap) {
       const yaw = Math.atan2(dx, dz);
@@ -841,6 +1039,102 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
       k.moveT = -SLASH.tell;
     }
     if (!k.slash && k.step > phase && t > 0.35) rest(1);
+  } else if (k.move === 'lunge') {
+    if (k.step === 0) {
+      k.step = 1;
+      // (At where you'll be, not where you are: but he can't turn once he's off.)
+      const yaw = Math.atan2(dx + p.vx * 0.3, dz + p.vz * 0.3);
+      u.yaw = yaw;
+      k.dash = { yaw, far: Math.min(LUNGE.far, d + 3.5), gone: 0, hit: false };
+      cast(LUNGE.tell + 0.08, 0);
+      kit.act('king.lunge', 'arcane', u.x, u.z, { yaw, rad: k.dash.far, targets: [u] });
+    }
+    const s = k.dash;
+    if (s) {
+      u.yaw = s.yaw;
+      if (t < LUNGE.tell) return;
+      const go = Math.min(s.far - s.gone, (s.far / LUNGE.time) * dt);
+      const [sx, sz] = [Math.sin(s.yaw), Math.cos(s.yaw)];
+      if (!s.hit && over < 2.3) {
+        const ahead = dx * sx + dz * sz;
+        if (ahead > -0.8 && ahead < go + 1.6 && Math.abs(dx * sz - dz * sx) < LUNGE.wide) {
+          s.hit = true;
+          k.told.lunge = (k.told.lunge ?? 0) + 1;
+          kit.hurt(HARM.lunge * k.ease, u);
+        }
+      }
+      // (Not out through the edge of it.)
+      if (Math.hypot(u.x + sx * go - k.x, u.z + sz * go - k.z) < k.r - 0.8) kit.walk(u, sx * go, sz * go);
+      s.gone += go;
+      if (s.gone < s.far - 0.01) return;
+      k.dash = null;
+      k.moveT = 0;
+      return;
+    }
+    face(9);
+    if (t < 0.28) return;
+    // (And round with it, if you're still there.)
+    if (phase > 1 && d < SLASH.far) return void Object.assign(k, { move: 'sword', step: phase, moveT: SLASH.gap - 0.12 });
+    rest(0.8);
+  } else if (k.move === 'guard') {
+    if (k.step === 0) {
+      k.step = 1;
+      u.brace = GUARD;
+      kit.act('king.guard', 'arcane', u.x, u.z, { targets: [u] });
+    }
+    // (Slow to turn, behind it: there's a way round.)
+    face(1.6);
+    if (t < GUARD && !(k.parried && t > 0.55) && !(d < 4 && k.front && t > 0.7)) return;
+    u.brace = 0;
+    if (k.parried || k.front) begin(d < 5 ? 'sword' : 'lunge');
+    else rest(0.9);
+  } else if (k.move === 'crowns') {
+    if (k.step === 0) {
+      k.step = 1;
+      // (Back off from you first, across the ring, to where you can see all of it.)
+      const a = d > 1 ? Math.atan2(u.x - p.x, u.z - p.z) : u.yaw + Math.PI;
+      const way = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4].map((q) => ({ x: p.x + Math.sin(a + q) * 11, z: p.z + Math.cos(a + q) * 11 })).find((q) => Math.hypot(q.x - k.x, q.z - k.z) < k.r - 2) ?? k.mid;
+      kit.act('king.flit', 'arcane', u.x, u.z);
+      kit.put(u, way.x, way.z);
+      u.yaw = Math.atan2(p.x - u.x, p.z - u.z);
+      cast(0.9, 3);
+      kit.act('king.crowns', 'light', u.x, u.z, { targets: [u] });
+    }
+    face();
+    // Up off the ground, and a sword for every one of them.
+    if (k.step < 11) u.leap = NINE.high * easeOut(Math.min(1, t / 0.7));
+    const n = k.step - 1;
+    if (n < 9 && t >= NINE.up + n * NINE.gap) {
+      k.step++;
+      // (Where you are, where you're going, and one to either side of the way there.)
+      const lead = n % 3 === 1 ? NINE.tell * 0.8 : n % 3 === 2 ? 0.35 : 0;
+      const side = n % 3 === 2 ? (n % 2 ? 1 : -1) * 3 : 0;
+      const v = Math.hypot(p.vx, p.vz) || 1;
+      const at = { x: p.x + p.vx * lead + (p.vz / v) * side, z: p.z + p.vz * lead - (p.vx / v) * side };
+      k.discs.push({ ...at, r: NINE.wide, t: NINE.tell, harm: HARM.blade, by: 'crowns' });
+      kit.act('king.blade', 'light', at.x, at.z, { rad: NINE.wide, pow: n, targets: [u] });
+    }
+    // And him, on top of you.
+    if (k.step === 10 && t >= NINE.land - NINE.warn) {
+      k.step = 11;
+      const out = Math.max(1, Math.hypot(p.x - k.x, p.z - k.z) / (k.r - 2.5));
+      const at = { x: k.x + (p.x - k.x) / out, z: k.z + (p.z - k.z) / out };
+      kit.act('king.flit', 'arcane', u.x, u.z);
+      kit.put(u, at.x, at.z);
+      u.leap = NINE.over;
+      cast(NINE.warn, 0);
+      k.discs.push({ x: u.x, z: u.z, r: NINE.blow, t: NINE.warn, harm: HARM.crown, by: 'crowns' });
+      // (And out from there along the ground, twice over at the last.)
+      for (let i = 0; i < (phase === 3 ? 2 : 1); i++) k.rings.push({ x: u.x, z: u.z, r: 1.5 - WAVE_SPEED * (NINE.warn + i * 0.7), hit: false, harm: HARM.wave });
+      kit.act('king.landing', 'light', u.x, u.z, { rad: NINE.blow, pow: phase === 3 ? 2 : 1 });
+    }
+    if (k.step === 11 && t > NINE.land - 0.18) u.leap = NINE.over * Math.max(0, (NINE.land - t) / 0.18);
+    if (t < NINE.land + 0.1) return;
+    // (It takes it out of him: that's your chance.)
+    u.leap = 0;
+    k.spent = 2.6;
+    k.crownsAt = k.done + 9;
+    rest(0.8);
   } else if (k.move === 'blood') {
     if (k.step === 0) {
       k.step = 1;
@@ -1319,6 +1613,143 @@ defineAct('king.split', 0.7, () => {
   ringOut(x, z, 0.5, 5, 0.35);
   for (let i = 0; i < 4; i++) card({ tile: 'smoke', x: x + Math.sin(i * 1.6) * 0.5, y: y + 0.6 + i * 0.4, z: z + Math.cos(i * 1.6) * 0.5, size: 1.9, grow: 1.6, life: 0.6, color: '#3a2358', smoke: true });
   sound('blink', x, z, 50, 0.7);
+});
+/** He isn't there; or he is. */
+defineAct('king.flit', 0.5, () => {
+  const { ax: x, ay: y, az: z } = st.c;
+  if (!on(0)) return;
+  sound('dodge', x, z, 40, 0.5);
+  sparks(x, y + 1.3, z, 12, 5, { life: 0.4, size: 0.3, color: '#ffffff', fadeTo: CROWN, gravity: 0, drag: 3 });
+  card({ tile: 'glint', x, y: y + 1.4, z, size: 2.4, life: 0.2, hot: 1, color: CROWN });
+});
+/** Straight at you: the line of it, on the ground, and then him down it. */
+defineAct('king.lunge', LUNGE.tell + 0.6, () => {
+  const { ax: x, az: z, yaw, rad } = st.c as { ax: number; az: number; yaw: number; rad: number };
+  const u = who();
+  const T = LUNGE.tell;
+  const [sx, sz] = [Math.sin(yaw), Math.cos(yaw)];
+  const at = (d: number, s = 0) => [x + sx * d + sz * s, z + sz * d - sx * s] as const;
+  if (st.t < T) {
+    if (on(0)) sound('charge', x, z, 60, 0.6);
+    const a = Math.min(1, st.t * 6);
+    const n = 5;
+    for (const side of [-1, 1]) for (let i = 0; i < n; i++) {
+      const [x0, z0] = at((rad * i) / n, side * LUNGE.wide);
+      const [x1, z1] = at((rad * (i + 1)) / n, side * LUNGE.wide);
+      propTo((side < 0 ? 0 : n) + i, 'beam', x0, ground(x0, z0) + 0.15, z0, x1, ground(x1, z1) + 0.15, z1, 0.12, a, WARN).m = 2;
+    }
+    const [xf, zf] = at(rad * seg(0, T));
+    propTo(n * 2, 'beam', x, ground(x, z) + 0.18, z, xf, ground(xf, zf) + 0.18, zf, 0.45, 0.6 * a, CROWN).m = 2;
+    return;
+  }
+  if (on(T)) {
+    sound('dive', x, z, 80, 0.8);
+    sound('swing_heavy', x, z, 80, 1);
+    ringOut(x, z, 1, 6, 0.3, { color: CROWN });
+    shake(0.3 * felt(x, z));
+  }
+  beats(T, T + LUNGE.time, 6, (i) => {
+    streak(x, u.y + 1.3, z, u.x, u.y + 1.3, u.z, 0.4 - i * 0.04, 0.26, '#fff3d0');
+    sparks(u.x, u.y + 0.4, u.z, 5, 5, { life: 0.4, size: 0.3, color: '#ffffff', fadeTo: CROWN, gravity: 8, drag: 1.4 });
+  });
+  if (on(T + LUNGE.time)) sound('clang_big', u.x, u.z, 60, 0.45);
+});
+/** The blade up between you, and a wall of light off it: whatever comes at the front of it's turned. */
+defineAct('king.guard', GUARD + 0.1, () => {
+  const u = who();
+  const k = king();
+  if (!u || !k || k.move !== 'guard') return;
+  if (on(0)) sound('block', u.x, u.z, 50, 0.7);
+  const a = Math.min(1, st.t * 7) * (0.7 + 0.2 * Math.sin(st.t * 14));
+  const wide = 1.15;
+  for (let i = 0; i < 6; i++) {
+    const [a0, a1] = [lerp(-wide, wide, i / 6), lerp(-wide, wide, (i + 1) / 6)];
+    for (const h of [0.5, 1.5, 2.5]) propTo(i + 6 * Math.floor(h), 'beam', u.x + Math.sin(u.yaw + a0) * 1.7, u.y + h, u.z + Math.cos(u.yaw + a0) * 1.7, u.x + Math.sin(u.yaw + a1) * 1.7, u.y + h, u.z + Math.cos(u.yaw + a1) * 1.7, h === 1.5 ? 0.2 : 0.1, a, CROWN).m = 2;
+  }
+  if (k.parried && on(0.3)) sparks(u.x + Math.sin(u.yaw) * 1.7, u.y + 1.5, u.z + Math.cos(u.yaw) * 1.7, 12, 7, { life: 0.4, size: 0.32, color: '#ffffff', fadeTo: CROWN, gravity: 8, drag: 1.2 });
+});
+/** The Nine Crowns: the nine of them, fanned out behind him like the points of one, till each is let go. */
+const inNine = (n: number, u: Unit, out: number): [number, number, number] => {
+  const a = (n - 4) * 0.36;
+  const back = 0.7;
+  return [u.x - Math.sin(u.yaw) * back + Math.cos(u.yaw) * Math.sin(a) * out, u.y + 1.5 + Math.cos(a) * out, u.z - Math.cos(u.yaw) * back - Math.sin(u.yaw) * Math.sin(a) * out];
+};
+defineAct('king.crowns', NINE.land + 0.2, () => {
+  const u = who();
+  const k = king();
+  if (!u || !k || k.move !== 'crowns') return;
+  if (on(0)) {
+    sound('holy', u.x, u.z, 160, 0.9);
+    sound('rumble', u.x, u.z, 160, 0.8);
+    ringOut(u.x, u.z, 1, 16, 0.6, { color: CROWN });
+  }
+  dusk(0.34 * Math.min(1, st.t * 3) * (1 - seg(NINE.land - 0.2, NINE.land + 0.2)), '#1a1440');
+  if (on(0.5)) sound('finisher', u.x, u.z, 160, 0.7);
+  for (let i = 0; i < 9; i++) {
+    if (st.t > NINE.up + i * NINE.gap) continue;
+    const go = easeOut(seg(0.12 + i * 0.05, 0.5 + i * 0.05));
+    const [x0, y0, z0] = inNine(i, u, 1.5 * go);
+    const [x1, y1, z1] = inNine(i, u, 1.5 * go + 3.4 * go + 0.05);
+    Object.assign(propTo(i, 'crownblade', x0, y0, z0, x1, y1, z1, 1.7, go, i % 2 ? '#5a86ff' : CROWN), { m: 0.6, k: 1, h: u.yaw });
+  }
+  light(u.x, u.y + 2, u.z, 9, 30, 0.08, CROWN);
+});
+/** One of them, down where you were. */
+defineAct('king.blade', NINE.tell + 1, () => {
+  const { ax: x, ay: y, az: z, rad, pow } = st.c as { ax: number; ay: number; az: number; rad: number; pow: number };
+  const u = who();
+  const T = NINE.tell;
+  const k = seg(0, T);
+  if (on(0)) sound('swing', u.x, u.z, 90, 0.5);
+  if (st.t < T) prop(0, 'circle', x, y + 0.1, z, rad, 0.4 + 0.6 * k, WARN);
+  // (Out of its place, over, and point first at the ground.)
+  const L = 3.4;
+  const fade = 1 - seg(T + 0.35, T + 0.9);
+  const from = inNine(pow, u, 3);
+  const up = Math.sin(k * Math.PI) * 5 * (1 - k);
+  const m = k * k;
+  const tip = [lerp(from[0], x, m), lerp(from[1], y - 0.4, m) + up, lerp(from[2], z, m)];
+  const lie = Math.min(1, k * 2.5);
+  const out = [from[0] - u.x, from[1] - u.y - 1.5, from[2] - u.z].map((q) => q / 3);
+  // (From pointing out from him to coming down.)
+  const way = [lerp(out[0], (x - from[0]) * 0.03, lie), lerp(out[1], -1, lie), lerp(out[2], (z - from[2]) * 0.03, lie)];
+  const l = Math.hypot(way[0], way[1], way[2]) || 1;
+  Object.assign(propTo(1, 'crownblade', tip[0] - (way[0] / l) * L, tip[1] - (way[1] / l) * L, tip[2] - (way[2] / l) * L, tip[0], tip[1], tip[2], 1.7, fade, pow % 2 ? '#5a86ff' : CROWN), { m: 0.8, k: 1, h: u.yaw });
+  if (!on(T)) return;
+  floor('crackle', x, z, rad * 2, 0.8, { grow: 1.2, color: CROWN, body: 0.4 });
+  ringOut(x, z, 1, rad * 2.6, 0.32, { color: CROWN });
+  sparks(x, y + 0.5, z, 9, 8, { life: 0.5, size: 0.3, color: '#ffffff', fadeTo: CROWN, gravity: 11, drag: 1.2 });
+  scorch(x, z, 1.4);
+  shake(0.3 * felt(x, z));
+  sound('clang_big', x, z, 80, 0.55);
+  sound('hit_spell', x, z, 80, 0.7);
+});
+/** And him after them. */
+defineAct('king.landing', NINE.warn + 2.6, () => {
+  const { ax: x, ay: y, az: z, rad, pow } = st.c as { ax: number; ay: number; az: number; rad: number; pow: number };
+  const T = NINE.warn;
+  if (st.t < T) {
+    const k = seg(0, T);
+    prop(0, 'circle', x, y + 0.1, z, rad, 0.4 + 0.6 * k, WARN);
+    prop(1, 'circle', x, y + 0.14, z, rad * k, 0.9, CROWN);
+    if (on(T - 0.3)) sound('dive', x, z, 160, 1);
+  }
+  if (on(T)) {
+    erupt(x, z, rad, 9);
+    ringOut(x, z, 1, rad * 3, 0.45, { color: CROWN });
+    scorch(x, z, 3.4);
+    light(x, y + 3, z, 14, 34, 0.35, CROWN);
+    shake(1.1 * felt(x, z));
+    sound('slam', x, z, 170, 1);
+    sound('explosion', x, z, 170, 0.8);
+  }
+  // (The wave of it, along the ground: jump.)
+  for (let i = 0; i < pow; i++) {
+    const r = 1.5 + WAVE_SPEED * (st.t - T - i * 0.7);
+    if (r < 1.5 || r > 26) continue;
+    prop(2 + i * 2, 'circle', x, y + 0.5, z, r * 0.97, 1 - seg(T + i * 0.7 + 1.2, T + i * 0.7 + 1.9), CROWN);
+    prop(3 + i * 2, 'circle', x, y + 0.2, z, r, (1 - seg(T + i * 0.7 + 1.2, T + i * 0.7 + 1.9)), WARN);
+  }
 });
 /** The one that's him. */
 defineAct('king.crown', SHADE_LIFE + 0.2, () => {

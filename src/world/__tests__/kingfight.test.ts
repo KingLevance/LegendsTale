@@ -1,0 +1,102 @@
+/* How the King fights you, and who's in there with you: in his head, on the one road. */
+import { describe, expect, it } from '@jest/globals';
+import { KING } from '../../engine/after';
+import { battleStats, newGame } from '../../engine/game';
+import { CLUES, rivalFor } from '../../engine/story';
+import type { Hero } from '../../engine/types';
+import { makeInput } from '../input';
+import { strikeKing, type King } from '../king';
+import { moodOf } from '../runtime';
+import { deploy, makeBattleSim, step, type Unit } from '../sim';
+import { GEAR, play } from './botPlay';
+import { readOn } from './readOn';
+
+const hero = (recalled?: boolean): Hero => {
+  const game = newGame(1, 'Bot', 'fire');
+  const story = { clues: [...CLUES], met: 9, beaten: 4, revealed: true, rubbing: true, choice: 'uphold', heard: true, caused: true, settled: true, founder: true, rime: true, helped: true, pick: 'crypt', stones: true, tombed: true, summoned: true, recalled };
+  return { ...game.hero, ...GEAR[5], licensed: true, renown: 9000, story } as Hero;
+};
+const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+
+describe('the King, and who’s with you', () => {
+  it('fights with his sword, and brings down the Nine Crowns, and everybody fights in their own way', () => {
+    const moves: string[] = [];
+    const songs = new Set<string | null>();
+    const [rook, selwyn, self, selfOut, held]: number[][] = [[], [], [], [], []];
+    const crowns = new Set<number>();
+    let n = 0;
+    let was = '';
+    let aloft = 0;
+    const r = play(KING.uphold, hero(true), 2, rivalFor(hero(true), KING.uphold, 2), (sim) => {
+      const k = sim.battle!.king!;
+      const p = sim.player;
+      songs.add(moodOf(sim.battle));
+      if (k.stage === 'clash' && n++ % 5 === 0) k.tapped = true;
+      if (k.stage === 'choose') k.ending = 'open';
+      if (k.stage !== 'duel') return void (was = '');
+      if (k.move !== was && k.move !== 'rest') moves.push(k.move);
+      was = k.move;
+      if (k.move === 'crowns') crowns.add(k.phase);
+      else if (k.move === 'rest') expect(k.who!.leap ?? 0).toBe(0);
+      aloft = Math.max(aloft, k.who!.leap ?? 0);
+      if (p.down > 0) return;
+      rook.push(far(k.rook!, k.who!));
+      selwyn.push(far(k.arbiter!, k.who!));
+      held.push(far(k.rook!, p));
+      self.push(far(k.mind!.self!, p));
+      selfOut.push(far(k.mind!.self!, k));
+      for (const w of [k.rook!, k.arbiter!, k.mind!.self!]) expect(far(w, k)).toBeLessThan(k.r + 0.6);
+    });
+    expect(r.result).toBe('victory');
+    const steel = moves.filter((m) => ['sword', 'lunge', 'guard', 'crowns'].includes(m));
+    expect(steel.length / moves.length).toBeGreaterThan(0.45);
+    expect(new Set(moves).size).toBeGreaterThan(8);
+    expect([...crowns]).toEqual(expect.arrayContaining([2, 3]));
+    expect(aloft).toBeGreaterThan(6);
+    // (Perrin's right in there; Selwyn keeps off; neither's trailing after you, and the young one's out of it.)
+    expect(Math.min(...rook)).toBeLessThan(3.4);
+    expect(mean(rook)).toBeLessThan(8.5);
+    expect(mean(selwyn)).toBeGreaterThan(mean(rook) + 1.5);
+    expect(mean(held)).toBeGreaterThan(5.5);
+    expect(mean(self)).toBeGreaterThan(11);
+    expect(mean(selfOut)).toBeGreaterThan(15);
+    expect([...songs]).toEqual(expect.arrayContaining(['king', 'king2', 'king3', 'memory']));
+  });
+
+  it('turns what’s thrown at the front of his guard, and not a special move, nor what comes from behind', () => {
+    const who = { maxHp: 1000 } as Unit;
+    const k = { who, move: 'guard', front: true, spent: 0, parried: false } as unknown as King;
+    expect(strikeKing(k, who, 100)).toBeCloseTo(12);
+    expect(k.parried).toBe(true);
+    expect(strikeKing(k, who, 100, 7)).toBe(100);
+    k.front = false;
+    expect(strikeKing(k, who, 100)).toBe(100);
+  });
+
+  it('has nobody running on the spot behind you while he’s talking, in the first of it', () => {
+    const you = hero();
+    const stats = battleStats(you);
+    const sim = makeBattleSim(KING.uphold, 3, stats, rivalFor(you, KING.uphold, 3));
+    deploy(sim, stats, you.loadout);
+    const input = makeInput();
+    const k = sim.battle!.king!;
+    const go = () => step(sim, input, stats, you.loadout, 1 / 30);
+    // (Through the tomb: whatever's said is read, and his hand's taken.)
+    for (let t = 0; t < 300 && k.mind?.room !== 'hunts'; t += 1 / 30) {
+      readOn(sim);
+      if (k.who && !sim.player.travel && !sim.battle!.rival!.line) Object.assign(sim.player, { x: k.who.x, z: k.who.z + 2.5 });
+      go();
+    }
+    expect(k.mind!.room).toBe('hunts');
+    for (let t = 0; t < 1; t += 1 / 30) go();
+    const pair = [k.rook!, k.arbiter!];
+    const at = pair.map((w) => ({ x: w.x, z: w.z }));
+    for (let t = 0; t < 3; t += 1 / 30) {
+      go();
+      for (const w of pair) expect(w.rook!.gait ?? 0).toBe(0);
+    }
+    pair.forEach((w, i) => expect(far(w, at[i])).toBeLessThan(0.05));
+    expect(sim.battle!.rival!.line).toBeTruthy();
+  });
+});

@@ -122,7 +122,10 @@ export const MUSIC_FILES = {
   battle: require('../../assets/audio/music/battle.m4a'),
   boss: require('../../assets/audio/music/boss.m4a'),
   sundering: require('../../assets/audio/music/sundering.m4a'),
+  // (The King's: one for each part of the fight, and each has more in it than the last.)
   king: require('../../assets/audio/music/king.m4a'),
+  king2: require('../../assets/audio/music/king2.m4a'),
+  king3: require('../../assets/audio/music/king3.m4a'),
   memory: require('../../assets/audio/music/memory.m4a'),
   after: require('../../assets/audio/music/after.m4a'),
   sneak: require('../../assets/audio/music/sneak.m4a'),

@@ -548,6 +548,10 @@ export interface Character {
   busy(): boolean;
   /** Nothing to do but stand there (not in a cinematic, nor falling out of the sky): what's held may be carried at rest. */
   ease: boolean;
+  /** What's held has been put away (see `drawArms` in scene.ts): he stands and goes about as if there were nothing in his hands. */
+  empty: boolean;
+  /** The legs let go of a blow that had the whole of him, to walk: the rest of him goes on with it. */
+  stride(): void;
   /** On crystal wings, and off the ground: how they're doing (null: they're only at his back). */
   wing: Aloft | null;
   /** Near the points of those wings, left and right (for the light they leave behind). */
@@ -1026,6 +1030,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const hold = kind === 'mage' && opts.weapon ? (way?.hold ?? HOLDS[opts.staff ?? ''] ?? HOLDS[opts.weapon]) : undefined;
   const rest = hold ? holder(root, body, hold, held.right?.parent ?? undefined) : null;
   let going = false;
+  const strung = [...(chains?.meshes ?? []), ...(threads?.meshes ?? [])];
   const spin = (held.spin ?? []).map((s) => ({ ...s, y: s.o.position.y, t: 0 }));
   const slung = held.slung ? slungDrum(root, body, held.slung) : null;
   const gun = held.shoulder ? shoulderGun(root, body, held.shoulder.g, held.shoulder.grip) : null;
@@ -1147,6 +1152,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     arms: [held.right, held.left, held.shoulder?.g, held.slung].filter((o): o is THREE.Object3D => !!o),
     hand: right,
     ease: true,
+    empty: false,
     tome: null,
     wing: null,
     gale: 0,
@@ -1174,7 +1180,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     },
     locomote(speed, airborne, how) {
       going = speed > 0.4 || airborne;
-      let clip = how?.idle && upper.has(how.idle) ? how.idle : stance?.idle ?? 'Idle';
+      let clip = how?.idle && upper.has(how.idle) ? how.idle : (!ch.empty && stance?.idle) || 'Idle';
       let rate = pace;
       if (airborne) clip = 'Jump_Idle';
       else if (how?.dir && speed > 0.4) {
@@ -1193,7 +1199,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate, fade: 0.26 });
       if (upper.busy <= 0 && !upper.held) {
         // A long weapon is carried in both hands while the legs run under it; anything else swings with the stride.
-        if ((airborne ? stance?.air : stance?.carry) && upper.has(stance!.idle)) upper.play(stance!.idle, { loop: true, fade: 0.25 });
+        if (!ch.empty && (airborne ? stance?.air : stance?.carry) && upper.has(stance!.idle)) upper.play(stance!.idle, { loop: true, fade: 0.25 });
         else {
           // Back in step with the legs.
           const resync = upper.curName !== clip;
@@ -1266,6 +1272,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     push(windup, k = 1, turn = 0) {
       loose.swing(windup, k, turn);
     },
+    stride() {
+      if (!lower.held && !cutting) lower.busy = 0;
+    },
     busy() {
       return upper.busy > 0 || lower.busy > 0 || lower.held || !!cutting;
     },
@@ -1312,8 +1321,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (carry) {
         // (Down into the hands for a blow or a cast, and for anything the whole body is held in; not for a flinch.)
         const cur = upper.curName;
-        carry.update(dt, lower.held || ((upper.busy > 0 || lower.busy > 0) && cur !== 'Hit_A' && cur !== 'Block' && !cur.startsWith('Dodge')));
+        carry.update(dt, ch.empty || lower.held || ((upper.busy > 0 || lower.busy > 0) && cur !== 'Hit_A' && cur !== 'Block' && !cur.startsWith('Dodge')));
       }
+      now.right = !kept || ch.empty;
+      now.left = !kept || ch.empty || ONE_HANDED.has(kept);
+      now.both = !now.left;
       if (cutting) {
         const c = CUTS[cutting.name];
         cutting.t += (dt * (cutting.t < c.hit ? cutting.slow : 1)) / cutting.pace;
@@ -1321,7 +1333,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       const free = ch.ease && !cutting && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
       // (A bow's kept upright off the ground too: let go with the arm, it lies across his middle.)
-      rest?.update(dt, free, going && !(opts.weapon === 'bow' && base === 'Jump_Idle'), leisurely);
+      rest?.update(dt, free && !ch.empty, going && !(opts.weapon === 'bow' && base === 'Jump_Idle'), leisurely);
       for (const s of spin) {
         s.t += dt;
         s.o.rotation.y = s.t * s.rate;
@@ -1329,7 +1341,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       chains?.update(dt);
       flail?.update(dt);
-      gun?.update(dt, free);
+      gun?.update(dt, free && !ch.empty);
+      for (const m of strung) m.visible = !ch.empty;
       slung?.update(dt);
       if (ch.gale > 0) wear(true);
       if (gale) {
@@ -1364,12 +1377,14 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         wings.left.rotation.set(0, sweep, -0.22 * spread * swift);
         wings.right.rotation.set(0, -sweep, 0.22 * spread * swift);
         wings.group.scale.setScalar(wide * (1 + 0.45 * spread));
+        // (They're the sword's: put away with it, unless he's up on them.)
+        if (crystal && wings === crystal) crystal.group.visible = !ch.empty || up || spread > 0.05;
       }
       const flat = shinobi && base === 'Running_A' && !ch.stance && !carry && !lower.held && upper.busy <= 0 && lower.busy <= 0;
       sprint += ((flat ? 1 : 0) - sprint) * (1 - Math.exp(-(flat ? 8 : 13) * dt));
       const quick = base === 'Running_A';
       hurry += ((quick ? 1 : 0) - hurry) * (1 - Math.exp(-8 * dt));
-      const easy = carried && (base === 'Walking_A' || (quick && !shinobi)) && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
+      const easy = carried && !ch.empty && (base === 'Walking_A' || (quick && !shinobi)) && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
       amble += ((easy ? 1 : 0) - amble) * (1 - Math.exp(-(easy ? 7 : 16) * dt));
       // (A book's held through a blow of its own, though the legs go with it; not through a tumble, or a script.)
       const casting = !!ch.tome?.cast && (ch.tome.cast.hold || ch.tome.cast.t < ch.tome.cast.time);

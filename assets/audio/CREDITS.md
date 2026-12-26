@@ -20,7 +20,8 @@
   - `music/boss.m4a`: **"The Final Battle"** by skrjablin, https://opengameart.org/content/the-final-battle. Its
     quiet passages were brought up a little (gentle compression) so they carry over a fight.
   - `music/sundering.m4a`: **"Determined Pursuit"** by Emma_MA, https://opengameart.org/content/determined-pursuit-epic-orchestra-loop
-  - `music/king.m4a`: **"The Fire Dragon"** (loop) by Umplix, https://opengameart.org/content/the-fire-dragon
+  - `music/king.m4a`, `king2.m4a`, `king3.m4a`: **"Final Stand"** (phase 1, phase 2 with the heavy drums, and phase 4) by
+    Centurion_of_war, https://opengameart.org/content/final-stand-0
   - `music/memory.m4a`: **"Lament for a Warrior's Soul"** by RandomMind, https://opengameart.org/content/fantasy-lament-for-a-warriors-soul.
     Faded out before its last quiet minute, so it comes round again.
   - `music/after.m4a`: **"Epic Endgame Cinematic"** by cynicmusic, https://opengameart.org/content/epic-endgame-cinematic

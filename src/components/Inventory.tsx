@@ -66,12 +66,12 @@ function Dyes({ value, own, ownLabel, onPick }: { value: string | null; own: str
   );
 }
 
-function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+function Toggle({ label, on, onChange, yes = 'Show', no = 'Hide' }: { label: string; on: boolean; onChange: (on: boolean) => void; yes?: string; no?: string }) {
   return (
     <View style={styles.toggle}>
       <Text style={[page.name, { flex: 1 }]}>{label}</Text>
-      <Choice label="Show" on={on} onPress={() => onChange(true)} />
-      <Choice label="Hide" on={!on} onPress={() => onChange(false)} />
+      <Choice label={yes} on={on} onPress={() => onChange(true)} />
+      <Choice label={no} on={!on} onPress={() => onChange(false)} />
     </View>
   );
 }
@@ -394,7 +394,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
         )}
         {tab === 'look' && (
           <>
-            <Text style={page.soft}>Only for looks: the form you’re holding still does its job underneath, and hidden gear too.</Text>
+            <Text style={page.soft}>Only for looks: the form you’re holding still does its job underneath, and hidden gear too. (A weapon that’s only out when it’s used comes out of a little portal, and goes back into it.)</Text>
             <Text style={styles.section}>Look like</Text>
             {!canLayer(hero) && <Text style={page.soft}>You can hold one form and look like another, but it takes learning. Finish Bim’s lesson, at the Changing Room.</Text>}
             {canLayer(hero) && <View style={styles.hats}>
@@ -443,7 +443,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
             {!seen.hats && <Text style={page.soft}>This form’s headgear is part of it: other hats go on the ones with a bare head underneath.</Text>}
             <Text style={styles.section}>Show</Text>
             <Toggle label="Cape" on={look.cape} onChange={(cape) => style({ cape })} />
-            <Toggle label="Weapon" on={look.weapon} onChange={(weapon) => style({ weapon })} />
+            <Toggle label="Weapon" yes="Always" no="When used" on={look.weapon} onChange={(weapon) => style({ weapon })} />
             {trails.length > 0 && (
               <>
                 <Text style={styles.section}>Trail</Text>

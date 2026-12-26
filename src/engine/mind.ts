@@ -30,7 +30,7 @@ export const MEMORIES = {
     label: 'Three hundred years ago',
     hello: [
       ['king', 'This is my first memory. It’s three hundred years ago, before there was a Concord. Mages lived in villages like this one, and the nations sent soldiers to hunt us.'],
-      'They’re burning it down! This is just what happened to Eskerfell!',
+      'They’re burning it down! It’s just like what happened to my village!',
       ['king', 'That young man with all the hair is me. Three children were still hiding by the houses, and I went to get them. I think you’ll have to do it now, or the memory won’t go on.'],
     ],
     hint: 'Find the three children.',
@@ -80,17 +80,17 @@ export const MEMORIES = {
     ],
     hello: [
       [['king', 'This is when I was the first king. I’d pretended to die, and come back with a new face and a new name, Aldwin. I used to walk down this street every evening, and I knew everybody.']],
-      [['king', 'This is the same street, when I was the fourth king. Every time I came back, I lost some of my memory. People’s names went first.']],
-      [['king', 'And this is me now, the ninth king. I can’t see who anybody is. Can you?'], ['you', 'They haven’t got any faces.']],
+      [['king', 'This is when I was the fourth king. It was a different village by then, but in my memory they all look like the same street now. Every time I came back, I lost some of my memory. People’s names went first.']],
+      [['king', 'And this is only eleven years ago. I’m the ninth king, and it’s another village. I can’t see who anybody is. Can you?'], ['you', 'They haven’t got any faces.']],
     ],
     end: [
       [
-        ['king', 'I’d ordered a village to be burned that night, to start a small war and stop a bigger one. But I put a note under the door first, so that everybody could get out.'],
+        ['king', 'I’d ordered this village to be burned that night, to start a small war and stop a bigger one. But I put a note under the door first, so that everybody could get out.'],
         'You left them a warning? Really?',
         ['king', 'Yes. In the beginning, I did it every time.'],
       ],
       [
-        ['king', 'There should be a note here, too. I was very busy that week. I meant to leave one the next time.'],
+        ['king', 'I had this village burned as well. There should be a note here, too, but I was very busy that week. I meant to leave one the next time.'],
         ['arbiter', 'I’m afraid you didn’t, Your Majesty. I’ve read all the files. There was never another warning.'],
       ],
       [

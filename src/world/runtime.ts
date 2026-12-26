@@ -158,7 +158,7 @@ export interface HudSnapshot {
   /** There's nobody to fight: you're following somebody. */
   sneaking: boolean;
   /** What's to be heard, where it isn't what any fight has (see play.tsx). */
-  mood: 'memory' | 'sundering' | 'boss' | 'sneak' | null;
+  mood: 'memory' | 'sundering' | 'boss' | 'sneak' | 'king' | 'king2' | 'king3' | null;
   /** Nothing to attack with, just now; and what the whole picture's washed with (see mind.ts). */
   unarmed: boolean;
   /** Nowhere to dash to, and nothing to dash from (see `dashless`). */
@@ -216,7 +216,12 @@ const anew = () => Math.floor(Math.random() * 1e9);
 /** The story's own music: the King's memories and his tombs, the hour's truce, both armies (or a fire) all round you, and
     going about where you're not to be seen. */
 export function moodOf(b: Sim['battle']): HudSnapshot['mood'] {
-  if (b?.king?.stage === 'mind') return 'memory';
+  if (b?.king) {
+    // (More to it each time there's more to him; and quiet, once it's over.)
+    const { stage, phase } = b.king;
+    if (['mind', 'wake', 'rest', 'kneel', 'choose', 'after', 'done'].includes(stage)) return 'memory';
+    return stage === 'face' || phase === 3 ? 'king3' : stage === 'pour' || phase === 2 ? 'king2' : 'king';
+  }
   if (b?.night?.kind === 'records') return 'sneak';
   // (Till you're done with going unseen: and then something quiet, for what's said. Never nothing at all: after the
   // sneaking music, silence sounds like something's broken.)

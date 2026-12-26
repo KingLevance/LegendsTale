@@ -66,13 +66,20 @@ const stand = (u: Unit, at: Spot, to: Spot) => {
 };
 const wander = (u: Unit, to: Spot, near: number) => (u.going = { x: to.x, z: to.z, near });
 
-/** Perrin and Selwyn, a step behind you and to either side (or where they're told, if there's something to look at). */
+/** Perrin and Selwyn, a step behind you and to either side (or where they're told, if there's something to look at). Each
+    has whichever side's the shorter way for the two of them: turn round, and they don't have to get past each other. */
 export function follow(k: King, sim: Sim, dt: number, kit: KingKit, look?: Spot, wide = 2.3) {
   const p = sim.player;
-  [k.rook, k.arbiter].forEach((w, i) => {
+  const spot = (side: number) => ({ x: p.x - Math.sin(p.yaw) * 1.8 + Math.cos(p.yaw) * side * wide, z: p.z - Math.cos(p.yaw) * 1.8 - Math.sin(p.yaw) * side * wide });
+  const { rook, arbiter } = k;
+  if (rook && arbiter) {
+    const ways = (side: number) => far(spot(side), rook) + far(spot(-side), arbiter);
+    const now = k.swap ? 1 : -1;
+    if (ways(-now) + 1 < ways(now)) k.swap = !k.swap;
+  }
+  [rook, arbiter].forEach((w, i) => {
     if (!w || w.leap) return;
-    const side = i ? 1 : -1;
-    const at = { x: p.x - Math.sin(p.yaw) * 1.8 + Math.cos(p.yaw) * side * wide, z: p.z - Math.cos(p.yaw) * 1.8 - Math.sin(p.yaw) * side * wide };
+    const at = spot(i === (k.swap ? 1 : 0) ? -1 : 1);
     const d = far(at, w);
     w.rook!.home = { x: w.x, z: w.z };
     if (w.rook!.stay) return;

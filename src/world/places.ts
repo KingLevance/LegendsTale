@@ -772,7 +772,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     // A village in Karrow, before there was a Concord: a green, and houses all round it (they're on fire: see mind.ts).
     p.flat(0, 72, 24, 3).field('ash', 0, 72, 9, 9, 0, true);
     [0.1, 0.22, 0.34, 0.45, 0.56, 0.68, 0.8, 0.91].forEach((a, i) => p.put(['home', 'house', 'home', 'tavern'][i % 4], Math.sin(a * TAU) * 20.5, 72 + Math.cos(a * TAU) * 20.5, a + 0.5));
-    p.put('well', -5, 64, 0.2).put('cart', 9, 74, 0.4).put('hay', -14, 71, 0.1).put('barrel', 13, 78).put('crates', -8, 84, 0.3).strew(['stones', 'rubble'], 0, 72, 15, 10, 0.5, -0.2);
+    p.put('well', -5, 64, 0.2).put('cart', 9, 74, 0.4).put('hay', -14, 71, 0.1).put('barrel', 13, 78).put('crates', -8, 84, 0.3); // (Nothing underfoot: everybody's stood about on it.)
     // A hilltop, afterwards, and the house he came home to.
     p.flat(-38, 27, 14, 4).field('meadow', -38, 27, 11, 11, 0, true).put('home', -38, 13, 0).put('stonefence', -47, 24, 0.25).put('stonefence', -29, 24, 0.25).put('postlantern', -43, 34, 0.4).put('postlantern', -33, 34, 0.6).put('autumn', -46, 17, 0, 1.2).put('autumn', -29, 17, 0, 1.2).put('tree1a', -48, 31).put('tree1b', -28, 32).put('barrel', -34, 17.6);
     // The street, and what's at the bottom of it: a door, a sign, and a well with a bucket that never hung straight.

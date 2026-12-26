@@ -347,6 +347,10 @@ const ROLL_LOW = 0.52;
     his long axe held out at the ready would be through the man in front of him.) */
 const ON_GUARD: Partial<Record<UnitKind, string>> = { soldier: 'Unarmed_Idle', fiend: 'Unarmed_Idle' };
 
+/** A blow that has the whole of him, struck on the run: what the arms and the trunk do over legs that go on running. (One he'd
+    turn right round for is brought across him instead; and there's no kicking without a leg to do it with.) */
+const onTheRun = (clip: string) => (clip.includes('Kick') ? null : clip.includes('Spin') ? '2H_Melee_Attack_Slice' : clip.includes('Jump_Chop') ? '2H_Melee_Attack_Chop' : clip);
+
 /** The mage's casts: which clip, over how long. */
 /** (`from`: the clip is joined part-way through, this share of it already gone; `then`: another follows it at once;
     `kick`: a shoulder cannon's recoil, that long after the cast begins: when its shot leaves.) */
@@ -379,7 +383,8 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   talismans0: { clip: 'Throw', time: 0.4 },
   talismans1: { clip: 'Throw', time: 0.4 },
   talismans2: { clip: 'Throw', time: 0.55 },
-  // (A thrust or a sweep of a long weapon is the whole body's: the hips turn and the legs lunge, or it's hardly a blow.)
+  // (A thrust or a sweep of a long weapon is the whole body's: the hips turn and the legs lunge, or it's hardly a blow. Not on
+  // the run, though: see `onTheRun`.)
   spear0: { clip: '2H_Melee_Attack_Stab', time: 0.45, whole: true, from: 0.15 },
   spear1: { clip: '2H_Melee_Attack_Stab', time: 0.45, whole: true, from: 0.15 },
   spear2: { clip: '2H_Melee_Attack_Spin', time: 0.6, whole: true },
@@ -800,11 +805,16 @@ export class WorldScene {
   private shape: OutfitId = 'wizard';
   private morph = -1;
   private cocoon: Record<'shell' | 'ring', THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>> | null = null;
-  private heroState = { casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false, charge: 0, shut: false, lying: false, pose: '' };
+  private heroState = { rooted: false, casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false, charge: 0, shut: false, lying: false, pose: '' };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
   private staffId: StaffId = 'wand';
-  private weaponShown = true;
+  /** The weapon's only out while it's in use (a choice of theirs): how far out it is (0..1), how much longer it's wanted, and
+      the hole in the air it comes out of and goes back into, one to a hand. */
+  private stowed = false;
+  private out = 1;
+  private wanted = 0;
+  private slits: Portal[] = [];
   private bladeColor = new THREE.Color('#4fd8ff');
   private book: Book | null = null;
   /** What hangs about a form from the King's Stair. */
@@ -1235,7 +1245,7 @@ export class WorldScene {
   }
 
   /** The hero, dressed and armed as the look says: their robe and hat dyes, hat and cape on or off, and their weapon
-      (in hand, floating at their side, or hidden). */
+      (in hand, floating at their side, or put away till it's wanted: see drawArms). */
   private buildHero(look: Look) {
     const app = look.appearance;
     if (this.morph < 0) this.shape = app?.outfit ?? 'wizard';
@@ -1243,18 +1253,19 @@ export class WorldScene {
     this.auraColor.set(look.orb).lerp(VIOLET, 0.5);
     if (look.weapon === 'longshadow') this.auraColor.set(STAFFS.longshadow.color!); // (that one burns like a sunset)
     const gear = STAFFS[look.weapon ?? 'wand'];
-    const shown = app?.weapon !== false;
     this.weapon = gear.kind;
     this.staffId = gear.id;
-    this.forged = !!look.forged && shown;
+    this.forged = !!look.forged;
     this.leaving = app?.trail ?? null;
-    this.weaponShown = shown;
+    this.stowed = app?.weapon === false;
+    this.out = this.stowed ? 0 : 1;
+    this.wanted = 0;
     if (gear.color) this.bladeColor.set(gear.color);
-    const weapon = !shown || gear.kind === 'grimoire' ? 'none' : gear.kind;
+    const weapon = gear.kind === 'grimoire' ? 'none' : gear.kind;
     // (Those from the King's Stair are bigger than most, and have more about them: see aura.ts.)
     const own = app?.outfit;
     const king = own === 'oldking';
-    this.heroDress = { form: own ?? 'wizard', size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : own === 'kingsfear' ? dreaded : undefined, gild: look.forged ? gild : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade' && shown, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
+    this.heroDress = { form: own ?? 'wizard', size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : own === 'kingsfear' ? dreaded : undefined, gild: look.forged ? gild : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade', hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
     WEARER.hat = pointed(this.heroDress);
     this.hero = this.makeBody('mage', this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
@@ -1270,7 +1281,7 @@ export class WorldScene {
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
     this.book = null;
     this.swingTrail = null;
-    if (shown && gear.kind === 'grimoire') {
+    if (gear.kind === 'grimoire') {
       this.bookGlow.set(ELEMENT_COLOR[gear.element]);
       this.book = makeBook(gear.color ?? '#7a4e2c', gear.trim ?? '#d6a35c', ELEMENT_COLOR[gear.element]);
       if (look.forged) gild(this.book.group);
@@ -1279,7 +1290,7 @@ export class WorldScene {
       this.bookUse = 0;
       this.bookOut = null;
       this.scene.add(this.book.group);
-    } else if (shown && gear.kind === 'sword') {
+    } else if (gear.kind === 'sword') {
       this.swingTrail = new SwingTrail(gear.color ?? '#4fd8ff');
       this.scene.add(this.swingTrail.mesh);
       if (gear.id === 'demonblade') {
@@ -1291,7 +1302,7 @@ export class WorldScene {
     this.hero.root.add(this.ward);
     this.scene.add(this.hero.root);
     // Resonance: light is hung along whatever's in each hand (or on the book at your side).
-    this.resonance = shown ? Math.max(0, Math.min(3, Math.round(look.resonance ?? 0))) : 0;
+    this.resonance = Math.max(0, Math.min(3, Math.round(look.resonance ?? 0)));
     this.resColor.set(ELEMENT_COLOR[gear.element]);
     this.resCore.set(ELEMENT_CORE[gear.element]);
     this.resAt = [];
@@ -1846,7 +1857,7 @@ export class WorldScene {
     }
     for (let n = 0; i < near.length && n < q.stamps; i++, n++) this.mid.add(near[i][1]);
     // (Somebody in particular is always themselves: there's no one else's figure to draw them with.)
-    for (const u of sim.units) if (u.look && Math.hypot(u.x - p.x, u.z - p.z) < 60) this.full.add(u.uid);
+    for (const u of sim.units) if (u.rook || (u.look && Math.hypot(u.x - p.x, u.z - p.z) < 60)) this.full.add(u.uid);
     if (sim.lock !== null) {
       this.full.add(sim.lock);
       this.nearest.add(sim.lock);
@@ -2568,7 +2579,7 @@ export class WorldScene {
         if (!dead && v.body.root.visible) crowd.blob(u.x, u.y - u.air - (u.leap ?? 0), u.z, 1.25 * u.def.scale * Math.max(0.4, 1 - (u.air + (u.leap ?? 0)) * 0.15), sim.arena.slopeAt?.(u.x, u.z, this.slope));
         continue;
       }
-      if (dead) continue;
+      if (dead || (this.full.has(u.uid) && (u.look || u.rook))) continue; // (or they'd be anybody at all, till they're ready)
       const far = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.position.x, u.z - cam.position.z));
       if (far > SEEN_RANGE) continue;
       // (In the opening shot, nobody right up against the lens or across the view of the two of them.)
@@ -2828,10 +2839,11 @@ export class WorldScene {
     }
     const hs = this.heroState;
     if (p.down === 0 && this.hero.root.visible) {
-      if (this.book) glows.push({ x: this.bookPos.x, y: this.bookPos.y, z: this.bookPos.z, color: this.bookGlow, power: 3 + hs.castGlow * 10, reach: 5 });
+      if (this.out < 0.5) void 0; // (put away)
+      else if (this.book) glows.push({ x: this.bookPos.x, y: this.bookPos.y, z: this.bookPos.z, color: this.bookGlow, power: 3 + hs.castGlow * 10, reach: 5 });
       else if (this.weapon === 'sword') {
         if (hs.blade > 0.05) glows.push({ x: p.x + Math.sin(p.yaw) * 0.6, y: p.y + 1.4, z: p.z + Math.cos(p.yaw) * 0.6, color: this.bladeColor, power: (5 + hs.swing * 8) * hs.blade, reach: 6 });
-      } else if (this.weaponShown && !sim.cut?.bare && !p.bed) glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + hs.castGlow * 9, reach: 5 });
+      } else if (!sim.cut?.bare && !p.bed) glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + hs.castGlow * 9, reach: 5 });
     }
     if (this.beamGlow > 0.02) glows.push({ x: p.x, y: p.y + 2, z: p.z, color: '#c9a8ff', power: 30 * this.beamGlow, reach: 10 });
     const g = sim.gate;
@@ -3006,7 +3018,7 @@ export class WorldScene {
     h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden && !sim.aloft && !gone.hidden;
     // (On your bed there's nothing in your hands, and your hat and cape are off.)
     const lying = !!p.bed;
-    for (const arm of h.ch?.arms ?? []) arm.visible = !cut?.bare && !lying;
+    this.drawArms(sim, dt, !cut?.bare && !lying);
     if (lying !== hs.lying) {
       hs.lying = lying;
       this.undress(lying);
@@ -3104,7 +3116,10 @@ export class WorldScene {
           const c = CAST[p.castWhat] ?? CAST.staff;
           if (isCut(p.castWhat)) ch.cut(p.castWhat, undefined, ch.ring ? p.pace : 1);
           else if (c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
-          else if (c.whole) ch.whole(c.clip, c.time, false, c.from);
+          else if (c.whole && !(p.onGround && p.speed > 1.2 && onTheRun(c.clip))) {
+            ch.whole(c.clip, c.time, false, c.from);
+            hs.rooted = p.onGround && !!onTheRun(c.clip);
+          } else if (c.whole) ch.gesture(onTheRun(c.clip)!, c.time, { from: c.from });
           else ch.gesture(c.clip, c.time, { from: c.from, then: c.then });
           if (this.book) this.bookCast = { way: c.hold !== undefined || c.clip === 'Spellcast_Raise' ? 'raise' : p.castWhat === 'fan' ? 'sweep' : 'throw', t: 0, time: Math.max(0.36, c.time), hold: c.hold !== undefined };
           if (c.kick !== undefined) ch.kick(c.kick);
@@ -3132,6 +3147,7 @@ export class WorldScene {
         }
         else if (p.deflects !== hs.deflects && !ch.busy()) ch.gesture('Block', 0.3);
         else if (p.blinkCd > hs.blinkCd + 0.5 && !p.wings) {
+          hs.rooted = false;
           const d = p.dash ?? { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
           const fwd = d.x * Math.sin(p.yaw) + d.z * Math.cos(p.yaw);
           const left = d.x * Math.cos(p.yaw) - d.z * Math.sin(p.yaw);
@@ -3144,14 +3160,21 @@ export class WorldScene {
         // (Down out of the air: the weight drops into the knees and the spine.)
         if (p.onGround && hs.air) ch.jolt(0.7);
         hs.air = !p.onGround;
-        // (Squared up to a foe you're locked on to: feet the way you're going, face the way you're looking.)
+        // (Squared up to a foe you're locked on to, or striking one way and going another: feet the way you're going, face the
+        // way you're looking.)
         let dir: 'back' | 'left' | 'right' | undefined;
         const v = Math.hypot(p.vx, p.vz);
-        if (sim.lock !== null && v > 1) {
+        if ((sim.lock !== null || p.casting > 0 || p.charge > 0) && v > 1) {
           const fwd = (p.vx * Math.sin(p.yaw) + p.vz * Math.cos(p.yaw)) / v;
           const left = (p.vx * Math.cos(p.yaw) - p.vz * Math.sin(p.yaw)) / v;
           if (fwd < -0.75) dir = 'back';
           else if (Math.abs(left) > 0.7) dir = left > 0 ? 'left' : 'right';
+        }
+        // (Off at a run in the middle of a blow: the legs go, and the rest of him finishes it.)
+        if (hs.rooted && !ch.busy()) hs.rooted = false;
+        if (hs.rooted && p.speed > 1.2) {
+          hs.rooted = false;
+          ch.stride();
         }
         ch.locomote(p.speed, !p.onGround, { dir });
         // A dash leaves light behind it.
@@ -3178,7 +3201,7 @@ export class WorldScene {
       if (ch.ring) ch.ring.at = p.disc ?? null;
       if (ch.flail) {
         const f = ch.flail;
-        [f.at, f.iron, f.hidden] = [p.ball ?? null, p.iron, !!cut?.bare || lying];
+        [f.at, f.iron, f.hidden] = [p.ball ?? null, p.iron, !!cut?.bare || lying || this.out < 0.5];
         // (Dragged along behind: a furrow of dust, and sparks off the stones.)
         if (f.drag > 2.5 && dt > 0 && Math.random() < dt * 26) {
           this.particles.emit({ x: f.spot.x, y: f.spot.y + 0.12, z: f.spot.z, vx: 0, vz: 0, spread: 0.6, life: 0.6, size: 0.55, grow: 1.8, color: '#b09a78', alpha: 0.4, drag: 2, glow: false });
@@ -3231,15 +3254,15 @@ export class WorldScene {
         (ch.tipHalo.material as THREE.MeshBasicMaterial).opacity = 0.3 + hs.castGlow * 0.4 + this.resonance * 0.02;
         // (Each sheds something of its own: flame off a brazier, sparks, frost.)
         const s = STAFF_SPILL[this.staffId] ?? { rate: 8, vy: 0.8, size: 0.18, life: 0.6, spread: 0.3 };
-        if (dt > 0 && !lying && Math.random() < dt * s.rate) {
+        if (dt > 0 && !lying && this.out > 0.6 && Math.random() < dt * s.rate) {
           ch.tip.getWorldPosition(this.tmp);
           this.particles.emit({ x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, vy: s.vy, spread: s.spread, life: s.life, size: s.size, color: '#ffffff', fadeTo: m.color, drag: 1 });
         }
       }
       // (Nor does a weapon that's been put away glow or burn where it would have been.)
-      if (this.resonance > 0 && dt > 0 && !down && !lying && !cut?.bare) this.resonate(dt, h.root.position.x, h.root.position.y, h.root.position.z, ch.busy());
+      if (this.resonance > 0 && dt > 0 && !down && !lying && !cut?.bare && this.out > 0.6) this.resonate(dt, h.root.position.x, h.root.position.y, h.root.position.z, ch.busy());
       // A scythe burns: flame licking up off the blade, more of it while it's being swung.
-      if (ch.aura && dt > 0 && !down && !lying && !cut?.bare) {
+      if (ch.aura && dt > 0 && !down && !lying && !cut?.bare && this.out > 0.6) {
         // (In a cinematic's close shots a full fire of it would hide whoever holds it: as much as the move asks for.)
         const hot = (ch.busy() ? 34 : 17) * (cut ? 0.12 + 0.88 * cut.blaze : 1);
         for (const at of ch.aura) {
@@ -3366,6 +3389,51 @@ export class WorldScene {
     this.swingTrail.push(base, tip, hs.blade > 0.3 && (ch.landing ?? hs.swing > 0) ? 1 : 0, dt);
   }
 
+  /** What's in your hands: there, or (if they'd rather it wasn't on show) only while it's in use. A slit opens in the air at the
+      hand, and the weapon's drawn out of it, in no time at all; and a couple of seconds after the last blow, back in it goes. */
+  private drawArms(sim: Sim, dt: number, shown: boolean) {
+    const ch = this.hero.ch;
+    const p = sim.player;
+    const hs = this.heroState;
+    const { cut } = sim;
+    if (this.stowed) {
+      const struck = p.casts !== hs.casts && !(p.castWhat in SPELLS);
+      const scene = !!cut && !(cut.id in SPELLS);
+      if (struck || scene || p.charge > 0 || p.disc || p.ball || p.slices > 0 || p.deflects !== hs.deflects) this.wanted = 2.4;
+      else this.wanted = Math.max(0, this.wanted - dt);
+      const was = this.out;
+      this.out = scene ? 1 : this.wanted > 0 ? Math.min(1, this.out + dt / 0.13) : Math.max(0, this.out - dt / 0.34);
+      if (dt > 0 && shown && ((was === 0 && this.out > 0 && !scene) || (was === 1 && this.out < 1))) this.sound(was ? 'cast_whoosh' : 'portal_open', p.x, p.z, 14, was ? 0.35 : 0.5);
+    }
+    const k = this.out * this.out * (3 - 2 * this.out);
+    if (ch) ch.empty = this.stowed && this.out < 0.5;
+    const arms = ch?.arms ?? [];
+    for (const arm of arms) {
+      const own = (arm.userData.own ??= arm.scale.x) as number;
+      arm.scale.setScalar(own * Math.max(0.001, k));
+      arm.visible = shown && this.out > 0.01;
+    }
+    // (Open as it goes through, and shut behind it.)
+    const open = this.stowed && shown && this.out > 0 && this.out < 1 && !cut && this.hero.root.visible ? Math.sin(Math.PI * Math.min(1, 0.25 + this.out * 0.6)) : 0;
+    const at = this.book && !arms.length ? [this.book.group] : arms;
+    for (let i = 0; i < Math.max(at.length, this.slits.length); i++) {
+      if (!at[i] || open <= 0) {
+        if (this.slits[i]) this.slits[i].obj.visible = false;
+        continue;
+      }
+      const slit = (this.slits[i] ??= new Portal(false));
+      if (!slit.obj.parent) this.scene.add(slit.obj);
+      slit.obj.visible = true;
+      // (Across the way it points, so that it comes up out of the middle of it.)
+      at[i].updateWorldMatrix(true, false);
+      const from = at[i].getWorldPosition(this.tmp);
+      const way = this.tmp2.set(0, 1, 0).transformDirection(at[i].matrixWorld);
+      if (this.book) way.set(Math.sin(p.yaw), 0.4, Math.cos(p.yaw));
+      slit.show({ x: from.x, y: from.y, z: from.z, nx: way.x, ny: way.y, nz: way.z, r: 0.42, open, power: 0.8, color: this.tipColor, marks: 0 }, this.clock, this.camera);
+      if (dt > 0) for (let n = 0; n < 2; n++) this.particles.emit({ x: from.x + way.x * 0.5 * n, y: from.y + way.y * 0.5 * n, z: from.z + way.z * 0.5 * n, spread: 1.6, life: 0.3, size: 0.16, color: '#ffffff', fadeTo: this.tipColor, gravity: 0, drag: 3 });
+    }
+  }
+
   /** The grimoire floats at your left shoulder on a spring: open in a fight, shut and tucked behind you in town, swung
       out in front as you cast. Its page turns with each cast, and it whirls round for a page storm. */
   private bookOpen = 0;
@@ -3374,7 +3442,7 @@ export class WorldScene {
     const p = sim.player;
     const hs = this.heroState;
     // (In a move that puts the book in your hand, or makes something else of it, it isn't at your shoulder too.)
-    b.group.visible = this.hero.root.visible && p.down === 0 && !sim.cut?.bare && !p.bed;
+    b.group.visible = this.hero.root.visible && p.down === 0 && !sim.cut?.bare && !p.bed && this.out > 0.01;
     const fx = Math.sin(p.yaw);
     const fz = Math.cos(p.yaw);
     const lx = Math.cos(p.yaw);
@@ -3438,7 +3506,7 @@ export class WorldScene {
       }
     }
     b.group.position.copy(this.bookPos);
-    b.group.scale.setScalar(scale * (1.15 - 0.4 * on));
+    b.group.scale.setScalar(scale * (1.15 - 0.4 * on) * Math.max(0.05, this.out));
     hs.spin = Math.max(0, hs.spin - dt * 2);
     const whirl = hs.spin > 0 ? (1 - hs.spin) * (1 - hs.spin) * Math.PI * 4 : 0;
     b.group.rotation.order = 'YXZ';
