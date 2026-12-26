@@ -30,7 +30,7 @@ import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, STAIR_R, stepCli
 import { pullFrom } from '../engine/feather';
 import { type FeatherPost, makePost, stepPost } from './featherpost';
 import { LAIR_NEAR, makeHunt, say, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
-import { floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
+import { calmSiege, floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
 import { lastStand, lastWord, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
 import { makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
 import { Input, makeInput } from './input';
@@ -475,6 +475,12 @@ export interface Unit {
   shocked?: number;
   /** Seconds left of being kept on one knee by a look from you (see subjugate.ts). */
   cowed?: number;
+  /** Down on their knees, seeing to whoever's lying here. */
+  tends?: { x: number; z: number };
+  /** Hurt, but sitting up. */
+  sits?: boolean;
+  /** How long they've been outside the ring you're kept in, on their way into it (see `fence`). */
+  outside?: number;
   /** One of yours who can hear your drum: seconds left of hitting harder and faster. */
   roused?: number;
   /** A training dummy in Magacia's yard: where it stands (it walks back there, and gets up again there). */
@@ -1474,11 +1480,39 @@ function standRound(sim: Sim, u: Unit, dt: number) {
     if (d > 0.4 && s.t < 8) {
       const v = Math.min(d, 3 * dt);
       moveBody(sim.arena, u, (dx / d) * v, (dz / d) * v, 0.4);
-      u.moving = true;
+      // (Something's in the way: this'll do. He isn't to walk on the spot against it.)
+      if (d - Math.hypot(post.x - u.x, post.z - u.z) < v * 0.15) u.post = { x: u.x, z: u.z };
+      else u.moving = true;
     }
-    u.yaw = Math.atan2(s.x - u.x, s.z - u.z);
+    const to = u.tends ?? s;
+    u.yaw = Math.atan2(to.x - u.x, to.z - u.z);
   }
   u.y = sim.arena.heightAt(u.x, u.z);
+}
+
+/** You can't get out of the ring, so whoever's to be beaten has to be in it: they come in from their places round it, an
+    archer too, and nobody's knocked back out or stands off past the line where you couldn't reach them. */
+const IN_BY = 1.2;
+function fence(sim: Sim, s: { x: number; z: number; r: number }, dt: number) {
+  for (const u of sim.units) {
+    // (Perrin's kept in it already, by whichever script they're in.)
+    if (u.team !== 1 || u.post || u.state === 'dead' || (u.rook && !u.rook.arb)) continue;
+    const dx = u.x - s.x;
+    const dz = u.z - s.z;
+    const d = Math.hypot(dx, dz);
+    const over = d - (s.r - IN_BY);
+    if (over <= 0) {
+      u.outside = 0;
+      continue;
+    }
+    u.outside = (u.outside ?? 0) + dt;
+    // (A rock in the way: round it, then.)
+    const at = u.outside > 2.5 && over > 0.5 ? freeSpot(sim.arena, s.x + (dx / d) * (s.r - 4), s.z + (dz / d) * (s.r - 4), 0.5 * u.def.scale) : null;
+    const k = 1 - Math.min(over, 7 * dt) / d;
+    Object.assign(u, at ?? { x: s.x + dx * k, z: s.z + dz * k });
+    if (over > 0.5) u.moving = true;
+    u.y = sim.arena.heightAt(u.x, u.z) + (u.leap ?? 0) + u.air;
+  }
 }
 
 /** So many of the Concord's own, about a spot, and after you. */
@@ -1518,9 +1552,24 @@ function startTruce(sim: Sim, b: Battle, stats: BattleStats) {
   p.lives = SECOND_WINDS;
   const n: [number, number] = [0, 0];
   const place = (u: Unit, x: number, z: number) => {
-    const at = freeSpot(arena, x, z, 0.5 * u.def.scale);
-    Object.assign(u, { ...at, y: arena.heightAt(at.x, at.z), post: at, side: u.side ?? u.team, team: 0, perch: undefined, target: null, yaw: Math.atan2(s.x - at.x, s.z - at.z) });
+    Object.assign(u, { x, z, y: arena.heightAt(x, z), post: { x, z }, side: u.side ?? u.team, team: 0, perch: undefined, target: null, yaw: Math.atan2(s.x - x, s.z - z) });
   };
+  // (A spot each, near that one: two sent to the same would shove each other off it, and back, for as long as anybody looked.)
+  const taken: { x: number; z: number; r: number }[] = [];
+  const seat = (x: number, z: number, r: number, least: number) => {
+    for (let ring = 0; ring < 12; ring++)
+      for (let k = 0; k < (ring ? 6 + ring * 2 : 1); k++) {
+        const a = (k / (6 + ring * 2)) * Math.PI * 2 + ring;
+        const q = { x: x + Math.sin(a) * ring * 0.9, z: z + Math.cos(a) * ring * 0.9, r };
+        if (Math.abs(q.x) > arena.halfX - 3 || Math.abs(q.z) > arena.halfZ - 3 || Math.hypot(q.x - s.x, q.z - s.z) < least) continue;
+        if (blocked(arena, q.x, q.z, r + 0.2) || taken.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < o.r + r + 0.05)) continue;
+        taken.push(q);
+        return q;
+      }
+    return null;
+  };
+  const speaks = [12.5, -12.5].map((z) => seat(s.x, s.z + z, 1.4, 0) ?? { x: s.x, z: s.z + z });
+  const none = new Set<Unit>();
   for (const u of sim.units) {
     // (In an arc behind whoever's speaking for them: yours at your end, and Drakmoor's in front of its gate.)
     const side = u.team;
@@ -1531,29 +1580,43 @@ function startTruce(sim: Sim, b: Battle, stats: BattleStats) {
     while (i >= seats(row)) i -= seats(row++);
     const a = (side === 0 ? 0 : Math.PI) + ((i + (row % 2) / 2) / seats(row) - 0.5) * 2 * WIDE;
     const R = RING + 4 + row * 2.6;
-    place(u, s.x + Math.sin(a) * R, s.z + Math.cos(a) * R);
+    const at = seat(s.x + Math.sin(a) * R, s.z + Math.cos(a) * R, 0.72 * u.def.scale, RING + 2);
+    if (at) place(u, at.x, at.z);
+    else none.add(u);
   }
+  sim.units = sim.units.filter((u) => !none.has(u));
   // Those who can't walk yet, and somebody seeing to each.
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.5;
-    for (const lying of [true, false]) {
-      const u = spawnUnit(sim, i % 2 ? 1 : 0, i % 3 ? 'soldier' : 'archer', s.x + Math.sin(a) * 9, s.z + Math.cos(a) * 9, 1);
-      place(u, s.x + Math.sin(a + (lying ? 0 : 0.18)) * (lying ? 10 : 9.4), s.z + Math.cos(a + (lying ? 0 : 0.18)) * (lying ? 10 : 9.4));
-      if (lying) u.down = WOUNDED;
-    }
+    const at = seat(s.x + Math.sin(a) * 10, s.z + Math.cos(a) * 10, 1.9, 6);
+    if (!at) continue;
+    const [hurt, helper] = [0, 1].map(() => spawnUnit(sim, i % 2 ? 1 : 0, i % 3 ? 'soldier' : 'archer', at.x, at.z, 1));
+    place(hurt, at.x, at.z);
+    hurt.down = WOUNDED;
+    hurt.sits = i % 3 === 2;
+    // (Laid out with their feet to the middle; and knelt at one side of them or the other.)
+    const way = i % 2 ? 1 : -1;
+    const [fx, fz] = [Math.sin(hurt.yaw), Math.cos(hurt.yaw)];
+    const up = hurt.sits ? 0 : CHEST;
+    const chest = { x: at.x - fx * up, z: at.z - fz * up };
+    place(helper, chest.x + fz * way * BESIDE, chest.z - fx * way * BESIDE);
+    helper.tends = chest;
+    helper.yaw = Math.atan2(chest.x - helper.x, chest.z - helper.z);
   }
-  const speaker = (team: Team, name: string, z: number) => {
-    const u = spawnUnit(sim, team, 'brute', s.x, s.z + z, 1);
+  const speaker = (team: Team, name: string, at: { x: number; z: number }) => {
+    const u = spawnUnit(sim, team, 'brute', at.x, at.z, 1);
     u.def = { ...u.def, name };
     u.keeper = true;
-    place(u, s.x, s.z + z);
+    place(u, at.x, at.z);
     return u;
   };
-  s.captain = speaker(0, SPEAKER.captain.name, 12.5);
-  s.marshal = speaker(1, SPEAKER.marshal.name, -12.5);
+  s.captain = speaker(0, SPEAKER.captain.name, speaks[0]);
+  s.marshal = speaker(1, SPEAKER.marshal.name, speaks[1]);
 }
-/** Not getting up today. */
-const WOUNDED = 1e6;
+/** Not getting up today; how far up from where they fell their chest is, and how near whoever's seeing to them kneels. */
+export const WOUNDED = 1e6;
+const CHEST = 0.5;
+const BESIDE = 1.05;
 
 /** One of the nights between (see night.ts): nobody there but whoever its script puts there. */
 function startNight(sim: Sim, b: Battle, call: RivalCall | null) {
@@ -1701,6 +1764,7 @@ function siegeKit(sim: Sim, b: Battle, stats: BattleStats): SiegeKit {
           if (u.strung) unstring(u);
           u.side ??= u.team;
           u.team = 0;
+          u.tends = undefined;
           u.post = { x, z };
           // (Closing in as you look up.)
           const at = freeSpot(arena, s.x + Math.sin(a) * (R + 4), s.z + Math.cos(a) * (R + 4), 0.5 * u.def.scale);
@@ -5921,6 +5985,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   done();
 }
 
+const tended = (u: Unit) => !!u.tends || u.down > WOUNDED / 2;
 /** Bodies don't stand inside each other. */
 function separate(sim: Sim, grid: Map<number, Unit[]>) {
   // Each against those in its own square of the field and the ones round it (not against everyone on it).
@@ -5943,9 +6008,12 @@ function separate(sim: Sim, grid: Map<number, Unit[]>) {
           if (dx > min || dx < -min || dz > min || dz < -min) continue;
           const d = Math.hypot(dx, dz);
           if (d >= min || d < 1e-4) continue;
-          const push = (min - d) * 0.5;
-          moveBody(sim.arena, a, (-dx / d) * push, (-dz / d) * push, 0.45 * a.def.scale);
-          moveBody(sim.arena, c, (dx / d) * push, (dz / d) * push, 0.45 * c.def.scale);
+          // (Somebody lying hurt isn't to be shoved along the ground, nor whoever's seeing to them: it's the other who goes round.)
+          const [ha, hc] = [tended(a), tended(c)];
+          if (ha && hc) continue;
+          const push = min - d;
+          if (!ha) moveBody(sim.arena, a, (-dx / d) * push * (hc ? 1 : 0.5), (-dz / d) * push * (hc ? 1 : 0.5), 0.45 * a.def.scale);
+          if (!hc) moveBody(sim.arena, c, (dx / d) * push * (ha ? 1 : 0.5), (dz / d) * push * (ha ? 1 : 0.5), 0.45 * c.def.scale);
         }
       }
   }
@@ -6212,6 +6280,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
       spawnWave(sim, b);
     }
   }
+  if (b.rival) b.rival.calm = !!b.siege && calmSiege(b.siege) && p.down === 0 && !p.travel;
   if (b.rival && !b.result) stepRival(b.rival, sim, dt, rivalKit(sim, b, stats));
   // (The field's won, and graded as it was won: what's left is between you and Perrin.)
   if (b.rival?.last) b.report.time -= counted;
@@ -6219,6 +6288,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
   if (b.siege && b.rival && !b.result) {
     const look = stepSiege(b.siege, b.rival, sim, dt, siegeKit(sim, b, stats));
     if (look) events.push({ type: 'watch', ...look });
+    if (b.siege.turned) fence(sim, b.siege, dt);
     // (The talking isn't held against you, nor her seals; and there's only the one of her to hit, where the grade looks for a
     // whole army.)
     const s = b.siege;
@@ -6227,6 +6297,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
   if (b.sunder && !b.result) {
     const look = stepSunder(b.sunder, b.rival!, sim, dt, sunderKit(sim, b, stats, loadout));
     if (look) events.push({ type: 'watch', ...look });
+    if (b.sunder.turned) fence(sim, b.sunder, dt);
     // (Nobody's reserves run out: it isn't that sort of war any more. And talk isn't held against you.)
     b.tickets = [Math.max(40, b.tickets[0]), Math.max(40, b.tickets[1])];
     const { stage } = b.sunder;

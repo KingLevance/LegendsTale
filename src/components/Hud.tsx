@@ -432,7 +432,7 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
         </View>
       </View>
       {hud.drawn && <MyDraw lot={hud.drawn} />}
-      {hud.clash === null && (hud.rival?.text ? <Subtitle rival={hud.rival} /> : <WaySays text={hud.way} />)}
+      {hud.clash === null && (hud.rival?.waits ? null : hud.rival?.text ? <Subtitle rival={hud.rival} /> : <WaySays text={hud.way} />)}
       {hud.down > 0 && !hud.over && (
         <View pointerEvents="none" style={styles.down}>
           <Outlined style={styles.downTitle}>The portal has you!</Outlined>

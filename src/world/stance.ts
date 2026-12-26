@@ -87,6 +87,18 @@ const KNELT: Stance = { ...REST, drop: 0.6, lean: 0.34, nod: 0.45, r: [-0.52, -0
 const CLIP: Stance = { ...REST, drop: 0, walk: 1, rs: 1, ls: 1 };
 export const kneeling = (k: number) => between(CLIP, KNELT, k * k * (3 - 2 * k));
 
+/** Down on one knee over somebody hurt, both hands at work on them; `k` of the way there, at time `t`. */
+const TENDED: Stance = { ...REST, drop: 0.6, lean: 0.55, nod: 0.3, r: [-0.1, -0.62, 0.62], l: [0.12, -0.66, 0.56], rf: [-0.24, 0.12, -0.72], lf: [0.3, 0, 0.42] };
+export const tending = (k: number, t: number): Stance => {
+  const s = between(CLIP, TENDED, k * k * (3 - 2 * k));
+  // (Pressing, and tying off; and every so often a look up at their face.)
+  const work = Math.sin(t * 2.6) * 0.07 * k;
+  s.r = [s.r[0], s.r[1] + work, s.r[2]];
+  s.l = [s.l[0], s.l[1] - work, s.l[2] + Math.sin(t * 1.3) * 0.05 * k];
+  s.nod -= Math.max(0, Math.sin(t * 0.55) - 0.6) * 0.8 * k;
+  return s;
+};
+
 /** Where a line of stances has the body at time `t`. */
 export function flow(t: number, line: Beat[]): Stance {
   let i = 0;

@@ -26,6 +26,9 @@ export interface Rival {
   clock: number;
   line: string | null;
   lineLeft: number;
+  /** Nobody's fighting: what's said waits till you go on, with you stood still for it; and you have gone on. */
+  calm?: boolean;
+  read?: boolean;
   /** Whose line it is (Perrin's, unless it says). */
   voice: Voice;
   queue: Said[];
@@ -125,7 +128,10 @@ const oneOf = (r: Rival, lines: string[]) => [lines[(r.call.seed + r.said++) % l
 /** On to the next thing being said (a tap on it). */
 export function hurryRival(r: Rival) {
   r.lineLeft = Math.min(r.lineLeft, 0.01);
+  r.read = !!r.line;
 }
+/** They're talking to you, and it's waiting for you to go on. */
+export const awaits = (r: Rival) => !!r.calm && (!!r.line || r.queue.length > 0);
 export function warnRival(r: Rival, move: RookMove) {
   if (move !== 'vanish') return;
   r.hint = 'Perrin’s gone. Get out of the ring!';
@@ -146,12 +152,13 @@ export function stepRival(r: Rival, sim: Sim, dt: number, kit: RivalKit) {
   r.t += dt;
   r.hintLeft = Math.max(0, r.hintLeft - dt);
   if (here) r.clock += dt;
-  if (r.line && (r.lineLeft -= dt) <= 0) r.line = null;
+  if (r.line && (r.lineLeft -= dt) <= 0 && (!r.calm || r.read)) r.line = null;
   // (Not to nobody: it waits till you've landed. Going down, you still hear them.)
   if (!r.line && r.queue.length && (here || (r.clock > 0 && p.down > 0))) {
     const next = r.queue.shift()!;
     [r.voice, r.line] = typeof next === 'string' ? ['rook', next] : next;
     r.lineLeft = reading(r.line);
+    r.read = false;
   }
   if (call.path || call.staged) return; // (the Sundering has a script of its own: see sunder.ts; and so do the nights between: night.ts)
   if (call.side === 'ally') {
@@ -303,9 +310,15 @@ export interface RivalView {
   name: string;
   /** What they're made of, if they're anything in particular (see engine/affinity.ts). */
   element?: Element;
+  /** What's said stays up until they go on (see `awaits`). */
+  waits: boolean;
 }
 export function rivalView(r: Rival, boss?: Unit | null, as: Voice = 'arbiter'): RivalView | null {
   const foe = boss ? Math.max(0, Math.round((boss.hp / boss.maxHp) * 100) / 100) : r.call.side === 'foe' && r.rook && (r.stage === 'here' || r.stage === 'arrive') ? Math.max(0, Math.round((r.rook.hp / r.rook.maxHp) * 100) / 100) : null;
-  if (!r.line && foe === null && r.hintLeft <= 0) return null;
-  return { who: SPEAKER[r.voice].name, color: SPEAKER[r.voice].color, text: r.line, hint: r.hintLeft > 0 ? r.hint : null, foe, name: SPEAKER[boss ? as : 'rook'].name, element: (boss ?? r.rook)?.element };
+  const waits = awaits(r);
+  if (!r.line && !waits && foe === null && r.hintLeft <= 0) return null;
+  // (What's just about to be said, if nothing is yet: the box isn't to blink between one line and the next.)
+  const next = waits && !r.line ? r.queue[0] : null;
+  const [voice, text]: [Voice, string | null] = next ? (typeof next === 'string' ? ['rook', next] : next) : [r.voice, r.line];
+  return { waits, who: SPEAKER[voice].name, color: SPEAKER[voice].color, text, hint: r.hintLeft > 0 ? r.hint : null, foe, name: SPEAKER[boss ? as : 'rook'].name, element: (boss ?? r.rook)?.element };
 }

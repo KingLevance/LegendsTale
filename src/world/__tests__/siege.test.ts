@@ -7,7 +7,7 @@ import { BELL, HAND, RUN, searchPapers, TRUCE } from '../../engine/records';
 import type { Hero } from '../../engine/types';
 import { makeHubSim, dig, step, type Sim } from '../sim';
 import { makeSiege, stepSiege, type SiegeKit } from '../siege';
-import type { Rival } from '../rival';
+import { awaits, hurryRival, makeRival, rivalView, say, stepRival, type Rival, type RivalKit } from '../rival';
 import { makeInput } from '../input';
 import { SEAL_TIME } from '../arbiter';
 import { GEAR, play } from './botPlay';
@@ -70,6 +70,63 @@ describe('the siege of Drakmoor Gate', () => {
     expect(sent).toEqual([]);
   });
 
+  it('has the two armies standing still in the truce, and somebody kneeling by each of the wounded', () => {
+    let seen = 0;
+    const walked = new Map<number, number>();
+    const last = new Map<number, { x: number; z: number }>();
+    play(BELL, knows, 21, rivalFor(knows, BELL, 21), (sim) => {
+      const b = sim.battle!;
+      const s = b.siege!;
+      const p = sim.player;
+      if (s.turned) {
+        b.result = 'victory';
+        return;
+      }
+      if (!seen++) {
+        const hurt = sim.units.filter((u) => u.down > 1e5);
+        expect(hurt.length).toBeGreaterThan(4);
+        for (const h of hurt) expect(sim.units.filter((u) => u.tends && Math.hypot(u.tends.x - h.x, u.tends.z - h.z) < 1 && u.side === h.side)).toHaveLength(1);
+        // (No two sent to stand in the same place.)
+        const men = sim.units.filter((u) => u.post && !u.tends && u.down <= 0);
+        expect(men.length).toBeGreaterThan(100);
+        for (const u of men) for (const o of men) if (o.uid > u.uid) expect(Math.hypot(u.post!.x - o.post!.x, u.post!.z - o.post!.z)).toBeGreaterThan((u.def.scale + o.def.scale) * 0.72);
+      }
+      for (const u of sim.units) {
+        if (!u.post) continue;
+        const l = last.get(u.uid);
+        if (l) walked.set(u.uid, (walked.get(u.uid) ?? 0) + Math.hypot(u.x - l.x, u.z - l.z));
+        last.set(u.uid, { x: u.x, z: u.z });
+      }
+      const to = s.stage === 'meet' ? s.captain : s.stage === 'cross' ? s.marshal : null;
+      if (to && s.t > 4 && !p.travel) Object.assign(p, { x: to.x, z: to.z + (s.stage === 'meet' ? -2 : 2) });
+    });
+    expect(seen).toBeGreaterThan(100);
+    // (It was thirty-odd of them shoving each other about, as far as thirty-six metres each. Perrin still jogs an elbow.)
+    expect([...walked.values()].filter((d) => d > 4)).toHaveLength(0);
+  });
+
+  it('waits for you to go on, with nobody fighting', () => {
+    const r = { ...makeRival(rivalFor(knows, BELL, 3)!), calm: true };
+    const sim = { player: { x: 0, z: 0, down: 0, travel: null }, battle: { siege: {} } } as unknown as Sim;
+    r.call = { ...r.call, staged: true } as typeof r.call;
+    say(r, ['One.', 'Two.']);
+    expect(awaits(r)).toBe(true);
+    // (The box has the first of them in it from the start.)
+    expect(rivalView(r)).toMatchObject({ waits: true, text: 'One.' });
+    for (let i = 0; i < 900; i++) stepRival(r, sim, 1 / 30, {} as RivalKit);
+    expect(r.line).toBe('One.');
+    hurryRival(r);
+    stepRival(r, sim, 1 / 30, {} as RivalKit);
+    expect(r.line).toBe('Two.');
+    for (let i = 0; i < 900; i++) stepRival(r, sim, 1 / 30, {} as RivalKit);
+    expect(r.line).toBe('Two.');
+    // (With a fight on, it goes by itself, as ever.)
+    r.calm = false;
+    for (let i = 0; i < 900; i++) stepRival(r, sim, 1 / 30, {} as RivalKit);
+    expect(r.line).toBeNull();
+    expect(awaits(r)).toBe(false);
+  });
+
   it('plays through the second: both captains, the bell, both armies, the Arbiter and her seals, and out', () => {
     const said: string[] = [];
     const at: Record<string, number> = {};
@@ -78,6 +135,8 @@ describe('the siege of Drakmoor Gate', () => {
     let shelter = 0;
     let rival: unknown;
     let far = 0;
+    const out: Record<number, number> = {};
+    let dome = 0;
     const r = play(BELL, knows, 11, rivalFor(knows, BELL, 11), (sim, t, events) => {
       const b = sim.battle!;
       const s = b.siege!;
@@ -99,6 +158,16 @@ describe('the siege of Drakmoor Gate', () => {
         expect(b.contract.kind).toBe('raid');
       }
       if (s.stage === 'waves') for (const u of sim.units) if (u.team === 1) sides = sides.add(u.side);
+      // (You're kept in the ring, so whoever you've to beat has to come into it.)
+      if (s.turned) for (const u of sim.units) if (u.team === 1 && u.state !== 'dead') {
+        out[u.uid] = Math.hypot(u.x - s.x, u.z - s.z) > s.r ? (out[u.uid] ?? 0) + 1 / 30 : 0;
+        expect(out[u.uid]).toBeLessThan(3);
+      }
+      // Nothing that matters is said till nobody else can hear it.
+      const secret = [...words(SIEGE.arrive).slice(2), ...words(SIEGE.yield)].includes(v.line ?? '');
+      if (secret) expect(s.hushed).toBe(true);
+      if (s.hushed && sim.acts?.some((a) => a.id === 'arbiter.hush')) dome++;
+      if (s.stage === 'done') expect(s.hushed).toBe(false);
       if (s.seal > 2 && s.seal < SEAL_TIME && !p.travel && p.down === 0) {
         shelter++;
         Object.assign(p, { x: s.ward.x + 1.5, z: s.ward.z });
@@ -108,6 +177,7 @@ describe('the siege of Drakmoor Gate', () => {
     });
     if (process.env.BOT_REPORT) console.log(JSON.stringify({ ...r, at, ring, far: Math.round(far), rival }), said.join(' | '));
     expect(r.result).toBe('victory');
+    expect(dome).toBeGreaterThan(300);
     expect(ring).toBeGreaterThan(50);
     expect([...sides].sort()).toEqual([0, 1]);
     expect(shelter).toBeGreaterThan(0);

@@ -98,7 +98,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'oak' || kind === 'root') return lookFor13(kind);
   if (kind === 'grudge') return lookFor16(kind);
   if (kind === 'locusts') return lookFor18(kind);
-  if (kind === 'blackbolt' || kind === 'pall') return lookFor26(kind);
+  if (kind === 'blackbolt' || kind === 'pall' || kind === 'hush') return lookFor26(kind);
   if (kind === 'skyfire' || kind === 'blackfire' || kind === 'wildfire' || kind === 'skyash') return lookFor19(kind);
   if (kind === 'glasssky' || kind === 'panes' || kind === 'flatmoon') return lookFor20(kind);
   if (kind === 'rend' || kind === 'titanhand') return lookFor21(kind);

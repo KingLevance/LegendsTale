@@ -49,6 +49,8 @@ export interface Siege {
   boss: Unit | null;
   /** How many of her seals you've been through; seconds into the one that's coming down (-1: none is); and where Perrin's
       ward is. */
+  /** Her dome is up over the ring, and nobody outside it can hear what's said. */
+  hushed?: boolean;
   seals: number;
   seal: number;
   ward: { x: number; z: number };
@@ -132,6 +134,8 @@ function to(s: Siege, stage: SiegeStage) {
 }
 /** Said without cutting anyone off. */
 const add = (r: Rival, lines: Said[]) => void r.queue.push(...lines);
+/** Nobody's going to hit you while you read: the truce, and whatever's said round the fights after it. */
+export const calmSiege = (s: Siege) => s.day === 2 && s.stage !== 'waves' && s.stage !== 'duel';
 const quiet = (r: Rival) => !r.line && !r.queue.length;
 
 /** One step. Something for the camera to come round to, if there is. */
@@ -270,6 +274,11 @@ export function stepSiege(s: Siege, r: Rival, sim: Sim, dt: number, kit: SiegeKi
       return null;
     }
     u.rook!.mark = { x: p.x, z: p.z };
+    // (Not a word of the rest till the dome's up.)
+    if (!s.hushed && r.line === (SIEGE.arrive[1] as [string, string])[1]) {
+      s.hushed = true;
+      kit.act('arbiter.hush', s.x, s.z, u);
+    }
     if (!quiet(r) || !here) return null;
     release(rook);
     u.rook!.role = 'duel';
@@ -372,6 +381,7 @@ export function stepSiege(s: Siege, r: Rival, sim: Sim, dt: number, kit: SiegeKi
   }
   if (s.stage === 'out') {
     if (u && s.t > 0.7) {
+      s.hushed = false;
       kit.remove(u);
       s.boss = null;
       add(r, SIEGE.end);

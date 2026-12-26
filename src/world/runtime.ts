@@ -29,7 +29,7 @@ import { lean, WEIGHING } from './scales';
 import { DRAW } from './spells6';
 import { propsOf } from './ready';
 import { examView, heeding, hurry, type ExamView } from './exam';
-import { hurryRival, rivalView, type RivalView } from './rival';
+import { awaits, hurryRival, rivalView, type RivalView } from './rival';
 import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { cutDef } from './cutaway';
@@ -602,7 +602,9 @@ export class WorldRuntime {
     }
     if (this.told) rookLeaves(this.sim);
     // (Somebody at the exam is talking to you: it all goes on, but for you.)
-    if (this.sim.battle?.exam && heeding(this.sim.battle.exam)) {
+    // (And so is somebody in the middle of a truce.)
+    const { exam, rival } = this.sim.battle ?? {};
+    if ((exam && heeding(exam)) || (rival && awaits(rival) && !this.sim.battle!.result)) {
       i.moveX = i.moveY = i.lookYaw = i.lookPitch = i.spin = 0;
       i.heavy = i.cast = i.jump = i.jumpHeld = i.blink = i.special = i.interact = false;
       i.spells.fill(false);

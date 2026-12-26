@@ -352,6 +352,9 @@ export type PropKind =
   // A dark weight going out from (x,y,z), `r` out so far: a shell you see through, black veins in its skin and a line of
   // `color` where it meets the ground.
   | 'pall'
+  // A thin dome of `color`, `r` across, that stops sound: rings spread in it where a voice meets it, and `k` (0..1) is how
+  // much brighter than usual it is.
+  | 'hush'
   // (props24.ts.) What got up out of the snow, its feet at (x,y,z), `r` tall, faced (nx,nz): `m`, which of them (see SNOW_TIERS
   // in snowfield.ts); `h`, how far into its timetable (see snowway.ts); `ny`, how far it's gone on its feet, in its own
   // heights; `k`: gone back to snow (0..1). The snowman's head, once it's off, at (tx,ty,tz), turned over by `ny`.

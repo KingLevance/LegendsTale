@@ -14,7 +14,7 @@ import { pointed, WEARER } from './shadeway';
 import { STAFF_SPILL } from './staffs';
 import { swatting } from './swat';
 import { convulsing, sheathe } from './shocked';
-import { kneeling } from './stance';
+import { kneeling, tending } from './stance';
 import { ROLL_TIME, rolledOver, rolling } from './roll';
 import type { Tome } from './tome';
 import { ELEMENT_COLOR, ELEMENT_CORE, HAIR_COLORS, HAIRED, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
@@ -58,7 +58,7 @@ import type { Input } from './input';
 import type { Way } from './guide';
 import { Guide } from './guideview';
 import { type Marked, Plates } from './plate';
-import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, Gate, INTRO_TIME, LIES, LOOK_UP, PULL_TIME, Sim, Team, Unit, fightPace } from './sim';
+import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, Gate, INTRO_TIME, LIES, LOOK_UP, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
 import { type CutName, isCut } from './cuts';
 import { TieView } from './tieview';
 import { Rubble } from './rubble';
@@ -1915,7 +1915,7 @@ export class WorldScene {
     // One somebody else has finished with, if there is one.
     v = this.spare.get(shelfOf(u))?.pop();
     if (v) {
-      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, blows: u.blows, brace: 0, dodge: 0, cheer: 0, floored: 0, strikeAt: -9, fresh: true });
+      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, blows: u.blows, brace: 0, dodge: 0, cheer: 0, floored: 0, knelt: 0, strikeAt: -9, fresh: true });
       v.body.ch?.release();
       v.body.root.rotation.set(0, u.yaw, 0);
       this.scene.add(v.body.root);
@@ -3592,10 +3592,12 @@ export class WorldScene {
     if (ch) {
       v.swat = Math.min(1, Math.max(0, (v.swat ?? 0) + (u.pester && !v.floored && !(u.frozen ?? 0) ? dt * 5 : -dt * 7)));
       v.volts = Math.min(1, Math.max(0, (v.volts ?? 0) + (u.shocked && !v.floored ? dt * 14 : -dt * 5)));
-      v.knelt = Math.min(1, Math.max(0, (v.knelt ?? 0) + (u.rook?.kneel ? dt : u.cowed ? dt * 3 : -dt) / 0.9));
-      ch.stance = caught?.stance ?? (rolls > 0 && !v.floored ? rolling(rolls) : v.volts > 0.01 && !v.floored ? convulsing(this.clock, u.uid, v.volts) : v.swat > 0.01 && !v.floored ? swatting(this.clock, u.uid, v.swat) : v.knelt > 0.005 ? kneeling(v.knelt) : null);
-      if (v.bare !== !!caught?.bare) {
-        v.bare = !!caught?.bare;
+      v.knelt = Math.min(1, Math.max(0, (v.knelt ?? 0) + (u.tends ? 1 : u.rook?.kneel ? dt : u.cowed ? dt * 3 : -dt) / 0.9));
+      ch.stance = caught?.stance ?? (rolls > 0 && !v.floored ? rolling(rolls) : v.volts > 0.01 && !v.floored ? convulsing(this.clock, u.uid, v.volts) : v.swat > 0.01 && !v.floored ? swatting(this.clock, u.uid, v.swat) : v.knelt > 0.005 ? (u.tends ? tending(v.knelt, this.clock + u.uid * 1.7) : kneeling(v.knelt)) : null);
+      // (Hands free, to see to somebody.)
+      const bare = !!caught?.bare || !!u.tends;
+      if (v.bare !== bare) {
+        v.bare = bare;
         // (A soldier's arms are drawn in one with him, carried on these two bones: shrunk to nothing, so are they.)
         for (const n of ['handslotr', 'handslotl']) ch.root.getObjectByName(n)?.scale.setScalar(v.bare ? 1e-4 : 1);
       }
@@ -3611,7 +3613,9 @@ export class WorldScene {
       const flat = u.down > 0 || u.air > 0.5;
       if (flat && v.floored === 0) {
         // (Off its feet where it stood, it goes down; out of the air, it's down already.)
-        if (u.air > 0.5 || v.state === '') ch.whole('Lie_Idle', 1, true);
+        // (Hurt, and being seen to: laid out flat; or well enough to sit up for it.)
+        if (u.down > WOUNDED / 2) ch.whole(u.sits ? 'Sit_Floor_Idle' : 'Death_A', u.sits ? 4 : 0.05, true);
+        else if (u.air > 0.5 || v.state === '') ch.whole('Lie_Idle', 1, true);
         else ch.whole('Lie_Down', 0.4, true);
         v.floored = 1;
       } else if (v.floored === 1 && u.air <= 0 && u.down < 0.62) {

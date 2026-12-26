@@ -394,6 +394,35 @@ defineAct('arbiter.arrive', ARB_ARRIVE + 0.9, () => {
   shake(0.5 * felt(x, z));
   sound('cast_light', x, z, 110, 1);
 });
+/** A dome over the ring that no sound gets out of, for as long as she's there (siege.ts says till when). */
+const HUSH_RISE = 1.6;
+const HUSH_FALL = 1.2;
+defineAct('arbiter.hush', 1e5, () => {
+  const { ax: x, ay: y, az: z, mem } = st.c;
+  const s = st.sim.battle?.siege;
+  const u = who();
+  if (on(0) && u) {
+    sound('shimmer', u.x, u.z, 90, 1);
+    sound('cast_light', x, z, 110, 0.8);
+    ringOut(u.x, u.z, 1, 8, 0.5, { color: GOLD });
+  }
+  // (Just outside the ring you're kept in, and in front of the first of the soldiers; wider once it is.)
+  const to = (s?.r ?? 17) + 1.3;
+  mem[1] = mem[1] ? mem[1] + (to - mem[1]) * 0.03 : to;
+  if (!s?.hushed && !mem[0]) {
+    mem[0] = st.t;
+    sound('blink', x, z, 90, 0.8);
+  }
+  const gone = mem[0] ? Math.min(1, (st.t - mem[0]) / HUSH_FALL) : 0;
+  if (gone >= 1) {
+    st.c.t = 1e5;
+    return;
+  }
+  if (u && st.t < HUSH_RISE && s?.hushed) prop(1, 'orb', u.x, u.y + 2.9, u.z, 0.35 * Math.sin(Math.PI * seg(0, HUSH_RISE)), 1, GOLD);
+  const p = prop(0, 'hush', x, y, z, mem[1] * easeOut(seg(0.15, HUSH_RISE)) * (1 + 0.08 * gone), (1 - gone) * seg(0.1, 0.5), GOLD);
+  // (Bright as it goes up and as it goes; faint while there's a fight on under it.)
+  p.k = Math.max(1 - seg(HUSH_RISE, HUSH_RISE + 2.5), Math.sin(Math.PI * gone));
+});
 /** And gone, by a door of light. */
 defineAct('arbiter.leave', 1.5, () => {
   const { ax: x, ay: y, az: z } = st.c;

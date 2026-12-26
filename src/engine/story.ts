@@ -264,6 +264,7 @@ export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | '
   second: ['Here come more, from both sides! They were fighting each other yesterday!'],
   arrive: [
     ['arbiter', 'Thank you, everyone. That’s enough. The Concord deals with its own mages, so I’ll handle these two myself.'],
+    ['arbiter', 'First, a soundproof dome. The soldiers can still see us, but they can’t hear a word we say.'],
     ['arbiter', 'I’m Arbiter Selwyn. I enforce the Concord’s rules. I’m sorry about this. You were both very good workers.'],
     'You told two whole armies to kill us?!',
     ['arbiter', 'You two ask too many questions, and now you know that mages start the wars. If people ever find that out, they’ll hunt us all again. I can’t let you walk away.'],
@@ -272,9 +273,9 @@ export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | '
   safe: ['She hit her own soldiers! She didn’t even look!'],
   long: [['arbiter', 'You’re both a good deal stronger than your files say.']],
   seal2: [['arbiter', 'Once more, then.'], 'She’s doing it again! Get inside my ward, quick!'],
-  nobody: [['arbiter', 'Captain, I need more of your soldiers. Captain?'], 'They’re not going to help you anymore. You just blew half of them up!'],
+  nobody: [['arbiter', 'I’m waving for more soldiers. They can see me. Why is nobody coming?'], 'They’re not going to help you anymore. You just blew half of them up!'],
   yield: [
-    ['arbiter', 'All right. You’ve won. Please stop.'],
+    ['arbiter', 'All right. You’ve won. Please stop. The dome is still up, so I can tell you why we do this.'],
     ['arbiter', 'You think we start wars for the money. That’s part of it. But do you know what the nations did to mages, before there was a Concord?'],
     ['arbiter', 'They hunted us. All four nations, together. So three hundred years ago, mages tricked them into fighting each other instead, and we’ve kept it going ever since.'],
     ['arbiter', 'Now we can never stop. If people find out that mages started the wars, they’ll hunt us again.'],

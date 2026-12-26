@@ -336,7 +336,9 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   useEffect(() => runtime.setPaused(paused || padHelp), [runtime, paused, padHelp]);
 
   // (At the exam, somebody's got something to tell you: there's only that to look at till you've read it.)
-  const heeding = !!hud.exam?.waits;
+  // (And the same in the middle of a truce, with nobody fighting.)
+  const spoken = hud.exam?.waits ? hud.exam : hud.rival?.waits ? hud.rival : null;
+  const heeding = !!spoken;
   const talking = !!panel && (panel.id === 'arbiter' || panel.id === 'venn' || LODGE_PANEL.has(panel.id));
   return (
     <View style={styles.root}>
@@ -350,13 +352,13 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {hud.scales && !hud.cut ? <Weighed scales={hud.scales} /> : null}
       {hud.cut && hud.drawn ? <MyDraw lot={hud.drawn} /> : null}
       {/* (Under the corner buttons, so the exam can still be left.) */}
-      {heeding && !paused && !padHelp && !passed && !hud.cut && hud.exam?.who && (
+      {heeding && !paused && !padHelp && !passed && !hud.cut && !hud.over && spoken?.who && (
         <PadLayer>
           <Speech
             dim="transparent"
-            who={hud.exam.who}
-            color={hud.exam.color}
-            text={hud.exam.text}
+            who={spoken.who}
+            color={spoken.color}
+            text={spoken.text ?? ''}
             onPress={() => {
               runtime.hurryExam();
               // (Shown as soon as the world's taken its next step.)

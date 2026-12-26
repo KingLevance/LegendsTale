@@ -10,6 +10,7 @@ import type { Look } from './props2';
 export function lookFor26(kind: PropKind): Look | null {
   if (kind === 'blackbolt') return blackbolt();
   if (kind === 'pall') return pall();
+  if (kind === 'hush') return hush();
   return null;
 }
 
@@ -124,6 +125,69 @@ void main() {
 
 /** (Its skirt goes on down a way, for where the land falls off.) */
 const SHELL = new THREE.SphereGeometry(1, 56, 22, 0, Math.PI * 2, 0, Math.PI * 0.6);
+
+function hush(): Look {
+  const mat = new THREE.ShaderMaterial({
+    ...OVER,
+    uniforms: { uT: { value: 0 }, uA: { value: 1 }, uR: { value: 1 }, uK: { value: 0 }, uC: { value: new THREE.Color() } },
+    vertexShader: `
+varying vec3 vP, vV;
+void main() {
+  vP = position;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vV = cameraPosition - w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`,
+    // Next to nothing where you look through it, a soft edge, a line where it stands, and three rings at a time going out
+    // from wherever a sound has just met it.
+    fragmentShader: `
+varying vec3 vP, vV;
+uniform float uT, uA, uR, uK;
+uniform vec3 uC;
+${NOISE}
+void main() {
+  vec3 n = normalize(vP);
+  float slant = 1.0 - abs(dot(n, normalize(vV)));
+  float rings = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float f = float(i);
+    float beat = uT / 2.4 + f / 3.0;
+    float t = fract(beat);
+    float a = 6.2831853 * hash(vec2(floor(beat), f + 2.0));
+    float h = 0.12 + 0.45 * hash(vec2(floor(beat) + 5.0, f));
+    vec3 at = vec3(sin(a) * sqrt(1.0 - h * h), h, cos(a) * sqrt(1.0 - h * h));
+    float d = distance(n, at);
+    float front = t * 0.75;
+    float wave = 0.5 + 0.5 * cos((d - front) * 70.0);
+    rings += wave * wave * smoothstep(front + 0.02, front - 0.02, d) * smoothstep(front - 0.3, front, d) * (1.0 - t) * smoothstep(0.0, 0.08, t);
+  }
+  float high = vP.y * uR;
+  float foot = exp(-abs(high) / 0.22);
+  float haze = exp(-max(0.0, high) / 3.0);
+  float glow = 0.05 + 0.5 * pow(slant, 3.0) + 0.16 * haze + 0.5 * rings + 0.85 * foot;
+  float a = clamp(glow * (0.55 + 0.75 * uK), 0.0, 0.9) * uA;
+  vec3 col = mix(uC, vec3(1.0, 0.97, 0.86), clamp(0.25 + rings * 0.5 + foot * 0.5, 0.0, 1.0));
+  gl_FragColor = vec4(col * a, a * 0.6);
+}`,
+  });
+  const mesh = new THREE.Mesh(SHELL, mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4;
+  return {
+    obj: mesh,
+    pose(pr, t) {
+      mesh.visible = pr.a > 0.01 && pr.r > 0.01;
+      mesh.position.set(pr.x, pr.y, pr.z);
+      mesh.scale.set(pr.r, pr.r * 0.62, pr.r);
+      const u = mat.uniforms;
+      u.uT.value = t;
+      u.uA.value = pr.a;
+      u.uR.value = pr.r * 0.62;
+      u.uK.value = pr.k;
+      (u.uC.value as THREE.Color).set(pr.color).convertLinearToSRGB(); // (this shader writes the screen's own colours)
+    },
+  };
+}
 
 function pall(): Look {
   const mat = new THREE.ShaderMaterial({
