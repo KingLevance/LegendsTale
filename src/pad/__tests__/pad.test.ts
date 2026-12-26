@@ -7,7 +7,7 @@ import { addRoll, addSpot, addTurn, go, goBack, goingOn, inWindow, nextTo, overW
 const pad = (over: Partial<Pad> = {}, ...down: number[]): Pad => ({ lx: 0, ly: 0, rx: 0, ry: 0, kind: 'ps', held: down.reduce((n, b) => n | (1 << b), 0), ...over });
 function world(over: Partial<World> = {}) {
   const said: string[] = [];
-  const w: World = { input: makeInput(), locked: false, clash: false, near: false, noFight: false, noDash: false, quiet: false, lock: () => said.push('lock'), pass: (s) => said.push(`pass${s}`), talk: () => said.push('talk'), push: () => said.push('push'), hurry: () => said.push('hurry'), ...over };
+  const w: World = { input: makeInput(), locked: false, clash: false, near: false, noFight: false, noDash: false, quiet: false, lock: () => said.push('lock'), pass: (x, y) => said.push(`pass ${Math.round(x)} ${Math.round(y) + 0}`), talk: () => said.push('talk'), push: () => said.push('push'), hurry: () => said.push('hurry'), ...over };
   return { w, said, was: fresh() };
 }
 const DT = 1 / 60;
@@ -81,10 +81,22 @@ describe('a controller, out in the world', () => {
     expect(a.w.input.lookAge).toBe(0);
     const b = world({ locked: true });
     for (let n = 0; n < 5; n++) drive(pad({ rx: 1 }), b.was, b.w, DT);
-    expect(b.said).toEqual(['pass1']);
+    expect(b.said).toEqual(['pass 1 0']);
     drive(pad(), b.was, b.w, DT);
     drive(pad({ rx: -1 }), b.was, b.w, DT);
-    expect(b.said).toEqual(['pass1', 'pass-1']);
+    expect(b.said).toEqual(['pass 1 0', 'pass -1 0']);
+    // Up is to those farther off, and it doesn't tip the view.
+    drive(pad(), b.was, b.w, DT);
+    drive(pad({ ry: -1 }), b.was, b.w, DT);
+    expect(b.said[2]).toBe('pass 0 1');
+    expect(b.w.input.lookPitch).toBe(0);
+    // Held, it goes on to the next, and the next.
+    for (let t = 0; t < 1; t += DT) drive(pad({ ry: -1 }), b.was, b.w, DT);
+    expect(b.said.length).toBe(6);
+    // The last of them down with the stick still over: the view stays put until it's let go.
+    b.w.locked = false;
+    drive(pad({ rx: 1 }), b.was, b.w, DT);
+    expect(b.w.input.lookYaw).toBe(0);
   });
 
   test('light against light, any of the big buttons pushes', () => {

@@ -110,6 +110,29 @@ describe('locking on', () => {
     expect(f.sim.lock).toBe(f.foes[2].uid);
   });
 
+  it('a flick goes to somebody you can see over somebody behind you, and up or down to those farther or nearer', () => {
+    const f = field([0, 10], [6, 10], [0.4, 5], [0.4, 24], [2.5, 38], [10, -3]);
+    setLock(f.sim, f.foes[0].uid);
+    f.r.switchLock(1);
+    expect(f.sim.lock).toBe(f.foes[1].uid);
+    setLock(f.sim, f.foes[0].uid);
+    f.r.switchLock(0, -1);
+    expect(f.sim.lock).toBe(f.foes[2].uid);
+    f.r.switchLock(0, 1);
+    f.r.switchLock(0, 1);
+    expect(f.sim.lock).toBe(f.foes[3].uid);
+  });
+
+  it('the view sets off after the new one at once', () => {
+    const f = field([0, 10], [8, 10]);
+    f.r.toggleLock();
+    f.go(0.5);
+    f.r.switchLock(1);
+    const was = f.off(f.foes[1]);
+    f.go(0.25);
+    expect(f.off(f.foes[1])).toBeLessThan(was * 0.5);
+  });
+
   it('keeps the foe in the middle of the view while you run round it, face to it, and gives way to your finger', () => {
     const f = field([0, 9]);
     f.r.toggleLock();

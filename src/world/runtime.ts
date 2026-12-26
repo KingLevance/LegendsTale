@@ -193,6 +193,8 @@ const LOCK_CONE = 0.08;
 /** Seconds after your finger last turned the camera before it's steered for you again: locked on, and not. */
 const LOCK_HOLD = 0.25;
 const LOOK_HOLD = 0.7;
+/** And how long that takes to come back in. */
+const LOOK_BACK = 0.35;
 /** How fast a drag is paid out (a share a second: within about two frames). */
 const LOOK_EASE = 34;
 /** The stick pushed right over turns the camera this fast (radians a second), so a run can be steered with one thumb;
@@ -201,6 +203,8 @@ const STICK_TURN = 1.35;
 const STICK_SLACK = 0.22;
 /** A lock is taken on someone within this many metres. */
 const LOCK_REACH = 44;
+/** Within this many radians of the middle of the view, a foe's on the screen. */
+const IN_VIEW = 0.8;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -487,19 +491,24 @@ export class WorldRuntime {
     return !!best;
   }
 
-  /** Pass the lock to the next foe over, on that side (1 right, -1 left) of the one it's on. */
-  switchLock(side: 1 | -1): boolean {
+  /** Pass the lock to the next foe over from the one it's on, that way as it looks on the screen: x right (or left, below
+      0), y up (farther off) or down (nearer). Those you can see come first, and those near you or after you. */
+  switchLock(x: number, y = 0): boolean {
     const now = lockedUnit(this.sim);
     if (!now) return false;
     const p = this.sim.player;
     const at = Math.atan2(-(now.x - p.x), -(now.z - p.z));
+    const far = Math.max(1, Math.hypot(now.x - p.x, now.z - p.z));
     let best: Unit | null = null;
     let bs = Infinity;
     for (const f of this.marks()) {
       if (f.u === now) continue;
-      const over = -side * wrap(Math.atan2(-(f.u.x - p.x), -(f.u.z - p.z)) - at);
-      if (over < 0.03 || over > 1.7) continue;
-      const score = over + f.d * 0.025;
+      const right = -wrap(Math.atan2(-(f.u.x - p.x), -(f.u.z - p.z)) - at);
+      const up = 0.35 * Math.log(Math.max(1, f.d) / far);
+      const along = right * x + up * y;
+      const across = Math.abs(right * y - up * x);
+      if (along < 0.03) continue;
+      const score = along + across * (along > across * 0.6 ? 0.7 : 4) + Math.max(0, f.d - Math.max(far, 12)) * 0.03 + (Math.abs(f.off) > IN_VIEW ? 1.5 : 0) - (f.u.target === 'player' && f.d < 14 ? 0.12 : 0);
       if (score < bs) {
         bs = score;
         best = f.u;
@@ -507,7 +516,8 @@ export class WorldRuntime {
     }
     if (best) {
       setLock(this.sim, best.uid);
-      this.input.lookAge = LOCK_HOLD;
+      // (The view sets off after them at once.)
+      this.input.lookAge = LOCK_HOLD + LOOK_BACK;
     }
     return !!best;
   }
@@ -684,7 +694,7 @@ export class WorldRuntime {
     // you, and then the help comes back in gently, not with a jerk.
     i.lookAge += dt;
     const locked = p.down === 0 && !p.travel && !this.sim.cut ? lockedUnit(this.sim) : null;
-    const ease = Math.min(1, Math.max(0, (i.lookAge - (locked ? LOCK_HOLD : LOOK_HOLD)) / 0.35));
+    const ease = Math.min(1, Math.max(0, (i.lookAge - (locked ? LOCK_HOLD : LOOK_HOLD)) / LOOK_BACK));
     let want = 0;
     const toward = (x: number, z: number, cone: number, rate: number, most: number) => {
       const off = wrap(Math.atan2(-(x - p.x), -(z - p.z)) - i.camYaw);

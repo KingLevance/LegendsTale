@@ -833,6 +833,8 @@ export class WorldScene {
   sides: readonly [number, number] = [0, 0];
   private marks: { who: string; mark: THREE.Group; ink: THREE.MeshBasicMaterial; y: number }[] = [];
   private crests: { sign: THREE.Mesh; y: number; rot: number; ring: THREE.Mesh }[] = [];
+  /** Those of them out of the way of a special move's shot. */
+  private cleared = new Set<THREE.Object3D>();
   private folk: { body: Body; walk?: { r: number; a: number; v: number }; wait: number; lag: number }[] = [];
   private hall: Hall | null = null;
   /** ...or the Concord's room, up its tower. */
@@ -2607,6 +2609,16 @@ export class WorldScene {
         }
         if (cut.alone || Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < (cut.star < 0 ? 2.2 : 3) || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), r)) v.body.root.visible = false;
       }
+    // (The same goes for whoever's only standing about: Venn and the exam's onlookers, a keeper, townsfolk by the yard.)
+    for (const { body } of [...this.keepers, ...this.folk]) {
+      const { root } = body;
+      const r = root.position;
+      const blocks = !!cut && (Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < 5 || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), r));
+      if (blocks && root.visible) {
+        root.visible = false;
+        this.cleared.add(root);
+      } else if (!blocks && this.cleared.delete(root)) root.visible = true;
+    }
     if (this.introWeight > 0.15 && sim.witness !== null) {
       const v = this.units.get(sim.witness);
       if (v) {
