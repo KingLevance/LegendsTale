@@ -7,6 +7,7 @@ import type { Loadout, StaffId } from '../../engine/types';
 import { EXAM_RING, examView, hurry, STAGES, stageOf } from '../exam';
 import { makeInput } from '../input';
 import { TELL } from '../rook';
+import { WorldRuntime } from '../runtime';
 import { makeExamSim, setLock, Sim, step } from '../sim';
 
 const DT = 1 / 30;
@@ -181,6 +182,32 @@ describe('the License exam', () => {
     expect(examView(e)).toMatchObject({ done: true, waits: true, text: STAGES[1].say[0][1] });
     next();
     expect(stageOf(e).id).toBe('strike');
+    // One after another, there's never a moment with nobody talking in between.
+    expect(examView(e)).toMatchObject({ waits: true, text: STAGES[2].say[0][1] });
+  });
+
+  it('holds you still while somebody is talking to you, and not after', () => {
+    const r = new WorldRuntime({ kind: 'exam', seed: 1 }, newGame(1, 'Aria', 'fire'), () => {}, () => {});
+    const e = r.sim.battle!.exam!;
+    const p = r.sim.player;
+    const push = () => {
+      const at = { x: p.x, z: p.z };
+      for (let t = 0; t < 0.5; t += 1 / 60) {
+        r.input.moveY = 1;
+        r.input.cast = true;
+        r.frame(1 / 60);
+      }
+      return Math.hypot(p.x - at.x, p.z - at.z);
+    };
+    for (let n = 0; n < 4; n++) {
+      expect(r.hud().exam!.waits).toBe(true);
+      expect(push()).toBeLessThan(0.01);
+      r.hurryExam();
+      r.frame(1 / 60);
+    }
+    expect(stageOf(e).id).toBe('walk');
+    expect(r.hud().exam!.waits).toBe(false);
+    expect(push()).toBeGreaterThan(1);
   });
 
   it('starts everyone new without a license, and lets nobody work without one', () => {

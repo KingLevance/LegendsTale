@@ -38,6 +38,7 @@ import { PadCard, PadHelp } from '../components/PadHelp';
 import { usePad } from '../pad/usePad';
 import { setBusy } from '../ui/busy';
 import { tick } from '../ui/haptics';
+import { Speech } from '../ui/kit';
 import { PadLayer } from '../ui/Press';
 import { SPEAKER } from '../world/exam';
 
@@ -330,6 +331,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   );
   useEffect(() => runtime.setPaused(paused || padHelp), [runtime, paused, padHelp]);
 
+  // (At the exam, somebody's got something to tell you: there's only that to look at till you've read it.)
+  const heeding = !!hud.exam?.waits;
   const talking = !!panel && (panel.id === 'arbiter' || panel.id === 'venn' || LODGE_PANEL.has(panel.id));
   return (
     <View style={styles.root}>
@@ -337,11 +340,27 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           world mounted, still running and drawing underneath the new one.) */}
       <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
-      {!talking && !telling && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} tags={tags} peekIcons={peekIcons} castIcon={weaponIcon(STAFFS[staff])} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} noDash={hud.noDash} />}
+      {!talking && !telling && !heeding && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud} spellIcons={spellIcons} tags={tags} peekIcons={peekIcons} castIcon={weaponIcon(STAFFS[staff])} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} noDash={hud.noDash} />}
       {hud.cut?.name ? <MoveBanner key={hud.cut.key} name={hud.cut.name} note={hud.cut.note} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {hud.clash !== null && !hud.over ? <PushBack k={hud.clash} them={hud.rival?.name === SPEAKER.king.name ? 'EMERIC' : 'PERRIN'} icon={weaponIcon(STAFFS[staff])} onPush={() => runtime.pushBack()} /> : null}
       {hud.scales && !hud.cut ? <Weighed scales={hud.scales} /> : null}
       {hud.cut && hud.drawn ? <MyDraw lot={hud.drawn} /> : null}
+      {/* (Under the corner buttons, so the exam can still be left.) */}
+      {heeding && !paused && !padHelp && !passed && !hud.cut && hud.exam?.who && (
+        <PadLayer>
+          <Speech
+            dim="transparent"
+            who={hud.exam.who}
+            color={hud.exam.color}
+            text={hud.exam.text}
+            onPress={() => {
+              runtime.hurryExam();
+              // (Shown as soon as the world's taken its next step.)
+              setTimeout(() => setHud(runtime.hud()), 40);
+            }}
+          />
+        </PadLayer>
+      )}
       <PadLayer flat on={!hud.cut}>
       {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} hero={dressed.hero} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => (contract.id === STAIR ? runtime.comeDown() : go({ kind: 'hub' }))} onHurry={() => runtime.hurryExam()} onTaken={(share, sides) => runtime.take(share, sides)} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} hero={state.hero} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} onTaken={(share, sides) => runtime.take(share, sides)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && !telling && <HubHud away={paused} borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} dispatch={dispatch} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
       </PadLayer>

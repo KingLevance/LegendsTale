@@ -18,8 +18,6 @@ import { Amount, Art, Bar, Button, Enter, Outlined, Pill, Plate, Say } from '../
 import { Tracker } from './Quests';
 import { colors, fonts, GOLD, grad, INK, shade, spacing, type } from '../ui/theme';
 import { BLOOD } from '../world/blood';
-import { usePadKind } from '../pad/usePad';
-import { PadMark } from '../ui/PadMark';
 import type { ExamView } from '../world/exam';
 import { togglePerf, type HudSnapshot } from '../world/runtime';
 
@@ -188,9 +186,8 @@ function Banner({ owner, progress, mine, theirs }: { owner: -1 | 0 | 1; progress
   );
 }
 
-/** The License exam: what Venn or Rook is saying (there until you press Next, except in a fight), what you're to do and how much of it is done. */
+/** The License exam: what Venn or Rook is saying in the middle of a fight (the rest of the time it's a Speech: see play.tsx), what you're to do and how much of it is done. */
 export function ExamHud({ hud, hero, exam, onHurry, onSkip, onTaken }: { hud: HudSnapshot; hero: Hero; exam: ExamView; onHurry: () => void; onSkip: () => void; onTaken: Taken }) {
-  const pad = usePadKind();
   return (
     <Frame>
       <View pointerEvents="box-none" style={styles.top}>
@@ -199,36 +196,27 @@ export function ExamHud({ hud, hero, exam, onHurry, onSkip, onTaken }: { hud: Hu
         </View>
 
         <View pointerEvents="box-none" style={styles.exam} onLayout={useTaken(onTaken)}>
-          {exam.who ? (
-            <Say who={exam.who} color={exam.color} onPress={exam.waits ? undefined : onHurry} label={`${exam.who}: ${exam.text}${exam.waits ? '' : ' Tap to go on'}`}>
+          {exam.who && !exam.waits ? (
+            <Say who={exam.who} color={exam.color} onPress={onHurry} label={`${exam.who}: ${exam.text} Tap to go on`}>
               {exam.text}
             </Say>
           ) : null}
           {exam.hint ? <Warn>{exam.hint}</Warn> : null}
-          {/* (Side by side: one under the other, they'd reach down over the attack buttons.) */}
-          <View pointerEvents="box-none" style={[styles.asked, exam.waits && { alignSelf: 'stretch' }]}>
-            {exam.task && exam.foe === null ? (
-              <Plate style={{ flexShrink: 1 }} tint={exam.done ? '#2fb84c' : '#ffb02a'} inner={styles.task}>
-                <Text style={styles.taskText}>
-                  {exam.done ? '✓  ' : ''}
-                  {exam.task}
-                </Text>
-                {exam.need > 1 ? (
-                  <View style={styles.pips}>
-                    {Array.from({ length: exam.need }, (_, i) => (
-                      <View key={i} style={[styles.dot, i < exam.count && styles.dotOn]} />
-                    ))}
-                  </View>
-                ) : null}
-              </Plate>
-            ) : null}
-            {exam.waits ? (
-              <View pointerEvents="box-none" style={styles.next}>
-                {pad ? <PadMark of="down" kind={pad} /> : null}
-                <Button label="Next" says="Next" kind="primary" size={38} onPress={onHurry} />
-              </View>
-            ) : null}
-          </View>
+          {exam.task && exam.foe === null && !exam.waits ? (
+            <Plate style={{ alignSelf: 'center' }} tint={exam.done ? '#2fb84c' : '#ffb02a'} inner={styles.task}>
+              <Text style={styles.taskText}>
+                {exam.done ? '✓  ' : ''}
+                {exam.task}
+              </Text>
+              {exam.need > 1 ? (
+                <View style={styles.pips}>
+                  {Array.from({ length: exam.need }, (_, i) => (
+                    <View key={i} style={[styles.dot, i < exam.count && styles.dotOn]} />
+                  ))}
+                </View>
+              ) : null}
+            </Plate>
+          ) : null}
         </View>
 
         <View style={{ alignItems: 'flex-end', gap: 4 }} pointerEvents="box-none">
@@ -496,8 +484,6 @@ const styles = StyleSheet.create({
   scrollName: { ...type.title, ...shade, fontSize: 18, lineHeight: 22, color: '#ffffff', textShadowRadius: 1 },
   feed: { ...type.small, ...shade, fontFamily: fonts.heavy, color: colors.text, fontSize: 12.5, lineHeight: 16 },
   exam: { flex: 1, maxWidth: 430, alignItems: 'center', gap: 6 },
-  asked: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  next: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 'auto', marginRight: 26 },
   task: { paddingHorizontal: 14, paddingVertical: 4, alignItems: 'center', gap: 4 },
   taskText: { ...shade, color: '#ffffff', fontFamily: fonts.title, fontSize: 14.5, lineHeight: 18, textAlign: 'center', textShadowRadius: 1 },
   dot: { width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: INK, backgroundColor: 'rgba(40,20,10,0.5)' },

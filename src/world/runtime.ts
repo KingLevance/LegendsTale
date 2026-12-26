@@ -28,7 +28,7 @@ import { BLOOD_CUT, READ } from './moves15';
 import { lean, WEIGHING } from './scales';
 import { DRAW } from './spells6';
 import { propsOf } from './ready';
-import { examView, hurry, type ExamView } from './exam';
+import { examView, heeding, hurry, type ExamView } from './exam';
 import { hurryRival, rivalView, type RivalView } from './rival';
 import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
@@ -599,6 +599,13 @@ export class WorldRuntime {
       return;
     }
     if (this.told) rookLeaves(this.sim);
+    // (Somebody at the exam is talking to you: it all goes on, but for you.)
+    if (this.sim.battle?.exam && heeding(this.sim.battle.exam)) {
+      i.moveX = i.moveY = i.lookYaw = i.lookPitch = i.spin = 0;
+      i.heavy = i.cast = i.jump = i.jumpHeld = i.blink = i.special = i.interact = false;
+      i.spells.fill(false);
+      i.spellHeld.fill(false);
+    }
     if (i.spin) {
       this.spin(i.spin);
       i.spin = 0;

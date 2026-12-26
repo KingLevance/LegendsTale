@@ -186,8 +186,14 @@ function say(e: Exam, ...lines: Line[]) {
 export function hurry(e: Exam) {
   e.read = !!e.line;
 }
-/** Whether what's said stays up until they press Next. (Not in the middle of a fight: those pass by themselves.) */
-const waits = (e: Exam) => !['trial', 'duel'].includes(stageOf(e).id) || e.leaving > 0;
+/** Whether what's said waits to be read, with you stood still for it. (Not in the middle of a fight: that passes by itself.) */
+const waits = (e: Exam) => stageOf(e).id !== 'duel' && (stageOf(e).id !== 'trial' || e.leaving > 0);
+/** You've only just done it: a moment to see it land, before anybody says anything. */
+const landing = (e: Exam) => e.leaving > 1e-6 && !!stageOf(e).need;
+/** What's being said, or is just about to be. */
+const saying = (e: Exam) => e.line ?? (landing(e) ? null : (e.queue[0] ?? null));
+/** They're talking to you: nothing you press moves you until you've heard them. */
+export const heeding = (e: Exam) => !e.over && waits(e) && !!saying(e);
 
 const living = (list: Unit[]) => list.filter((u) => u.state !== 'dead').length;
 
@@ -290,7 +296,7 @@ export function stepExam(e: Exam, sim: Sim, stats: BattleStats, dt: number, kit:
   // --- What's being said.
   if (e.line && (e.read || ((e.lineLeft -= dt) <= 0 && !waits(e)))) e.line = null;
   e.read = false;
-  if (!e.line && e.queue.length) {
+  if (!e.line && e.queue.length && !landing(e)) {
     e.line = e.queue.shift()!;
     e.lineLeft = reading(e.line[1]);
   }
@@ -368,7 +374,7 @@ export interface ExamView {
   who: string | null;
   color: string;
   text: string;
-  /** It stays up until they press Next. */
+  /** It stays up until they go on (see `heeding`). */
   waits: boolean;
   task: string | null;
   count: number;
@@ -387,13 +393,14 @@ export interface ExamView {
 }
 export function examView(e: Exam): ExamView {
   const s = stageOf(e);
+  const line = saying(e);
   const done = e.leaving > 0 && !!s.need;
   const talk = STAGES.slice(0, e.stage + 1).filter((q) => q.need || q.id === 'duel').length;
   return {
-    who: e.line ? SPEAKER[e.line[0]].name : null,
-    color: e.line ? SPEAKER[e.line[0]].color : '',
-    text: e.line ? e.line[1] : '',
-    waits: !!e.line && waits(e),
+    who: line ? SPEAKER[line[0]].name : null,
+    color: line ? SPEAKER[line[0]].color : '',
+    text: line ? line[1] : '',
+    waits: heeding(e),
     task: s.task ?? null,
     count: e.count,
     need: s.need ?? 0,
