@@ -10,7 +10,7 @@
    The sim runs it (`stepRival`) and the screen shows what `rivalView` says. */
 import { jobOf } from '../engine/after';
 import { BELL, HILL, TOMBS, TRUCE } from '../engine/records';
-import { AGAIN, FELL, GATE, KNEE, PRACTISED, RISING, SIEGE, STAYED, type Meeting, type RivalCall, type Said, type Voice } from '../engine/story';
+import { AGAIN, FELL, GATE, KNEE, PRACTISED, RESCUE, RISING, SIEGE, STAYED, type Meeting, type RivalCall, type Said, type Voice } from '../engine/story';
 import type { Element } from '../engine/types';
 import { reading, SPEAKER } from './exam';
 import { ARRIVE, type RookMove } from './rook';
@@ -42,6 +42,8 @@ export interface Rival {
   away: boolean;
   /** Seconds left on one knee. */
   knee: number;
+  /** Seconds before they'll come to your rescue again. */
+  saveIn?: number;
   /** Lines used up, so none comes twice running. */
   said: number;
   /** The war's won but for them: their army's spent, and it isn't over till the two of you have settled it. */
@@ -281,6 +283,17 @@ function beside(r: Rival, sim: Sim, dt: number, kit: RivalKit, here: boolean) {
   // Your special move, and then theirs.
   if (r.surge >= 1 && p.surge < 1 && m.role === 'fight') m.next = 'leap';
   r.surge = p.surge;
+  // You're in trouble: gone from where they were, and down in the middle of whoever's round you.
+  r.saveIn = (r.saveIn ?? 0) - dt;
+  if (here && r.saveIn <= 0 && m.role === 'fight' && (m.move === 'idle' || m.move === 'rest') && p.hp < (sim.worn?.maxHp ?? 100) * 0.4) {
+    const on = sim.units.filter((f) => f.team === 1 && f.state !== 'dead' && f.target === 'player' && !f.def.ranged && Math.hypot(f.x - p.x, f.z - p.z) < 6);
+    if (on.length >= 2) {
+      r.saveIn = 16;
+      m.next = 'vanish';
+      if (m.move === 'rest') m.wait = 0;
+      if (!r.line && !r.queue.length) say(r, oneOf(r, RESCUE));
+    }
+  }
   // Down, but only to one knee.
   if (m.role === 'fight' && u.hp <= u.maxHp * 0.03) {
     r.knee = KNEE_TIME;

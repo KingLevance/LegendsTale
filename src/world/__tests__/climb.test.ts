@@ -200,10 +200,14 @@ describe('the King’s Stair', () => {
     const all: string[] = [];
     const lengths: number[] = [];
     for (const from of [21, 41, 61, 81, 100]) {
-      const { took, result } = goUp(from, 1, climber(from));
-      all.push(`${from}: ${took.map((t) => `${t.all}s, ${t.cost} healths, ${t.falls} falls`).join()} ${result ?? ''}`);
-      expect([from, took.length]).toEqual([from, 1]);
-      lengths.push(took[0].all);
+      // (Three goes at each: one alone is ten seconds out either way, as luck has it.)
+      const goes = [3, 11, 13].map((seed) => {
+        const { took, result } = goUp(from, 1, climber(from), seed);
+        all.push(`${from}: ${took.map((t) => `${t.all}s, ${t.cost} healths, ${t.falls} falls`).join()} ${result ?? ''}`);
+        expect([from, seed, took.length]).toEqual([from, seed, 1]);
+        return took[0].all;
+      });
+      lengths.push(goes.reduce((a, b) => a + b, 0) / goes.length);
     }
     if (process.env.SEE) console.log(all.join('\n'));
     // (Longer all the way, near enough, but for what they're made of, which can put one ahead of the next; and three minutes or so at the
@@ -215,7 +219,7 @@ describe('the King’s Stair', () => {
     // (Somebody who's come up without any of it doesn't get past them.)
     const bare = goUp(100, 1, { ...climber(1), level: 60 });
     expect([bare.took.length, bare.result]).toEqual([0, 'defeat']);
-  }, 120000);
+  }, 300000);
 
   it('can be gone up by a strong mage, who’s kept inside the ring the whole way', () => {
     const h = hero(60);

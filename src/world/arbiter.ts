@@ -8,11 +8,15 @@
 
    and, twice, her own special: a seal over the whole field, that only Perrin's ward keeps out (siege.ts runs that).
 
+   She's done this for twenty years, and she watches (see wits.ts): the seal's for when you've no dash left to get out of it
+   with, the stars are for anyone standing still or going in a straight line, and whatever's been landing there's more of.
+
    The sim owns the world; this decides, and asks it through an `ArbKit`. */
 import { beats, card, defineAct, during, dusk, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st } from './cutaway';
 import type { RookKit } from './rook';
 import type { Sim, Unit } from './sim';
 import { felt, floor, jolt, ringOut, STORM, strike } from './spells';
+import { bound, type Lore, makeLore, weigh, whole } from './wits';
 
 export type ArbMove = 'idle' | 'rest' | 'lances' | 'stars' | 'bind' | 'step';
 export interface ArbMind {
@@ -40,6 +44,7 @@ export interface ArbMind {
   ease: number;
   ridden?: { key: number; dealt: number };
   seen: Partial<Record<ArbMove, boolean>>;
+  lore: Lore;
 }
 export interface ArbKit extends Pick<RookKit, 'move' | 'hurt' | 'put' | 'act'> {
   /** You're held where you stand, for so long. */
@@ -47,7 +52,7 @@ export interface ArbKit extends Pick<RookKit, 'move' | 'hurt' | 'put' | 'act'> {
   /** The middle of the ring you're all in, and how far across it's safe to step. */
   ring: { x: number; z: number; r: number };
 }
-export const makeArb = (): ArbMind => ({ move: 'rest', t: 0, step: 0, wait: 0.5, last: 'rest', side: 1, turnIn: 2, beams: [], stars: [], bind: null, left: null, close: 0, phase: 1, spent: 0, sealing: false, ease: 1, seen: {} });
+export const makeArb = (): ArbMind => ({ move: 'rest', t: 0, step: 0, wait: 0.5, last: 'rest', side: 1, turnIn: 2, beams: [], stars: [], bind: null, left: null, close: 0, phase: 1, spent: 0, sealing: false, ease: 1, seen: {}, lore: makeLore() });
 
 export const LANCE_TELL = 1.0;
 const LANCE_FAR = 30;
@@ -108,14 +113,19 @@ export function stepArb(sim: Sim, u: Unit, dt: number, kit: ArbKit): ArbMove | n
   }
 
   // What's already been written comes to pass, whatever she's doing now.
+  const hurt = (share: number, by: ArbMove) => {
+    const had = whole(p);
+    kit.hurt(share * m.ease, u);
+    if (whole(p) < had) m.lore.told[by] = (m.lore.told[by] ?? 0) + 1;
+  };
   for (const b of m.beams) {
     if ((b.t -= dt) > 0) continue;
     const ahead = (p.x - b.x) * Math.sin(b.yaw) + (p.z - b.z) * Math.cos(b.yaw);
     const off = Math.abs((p.x - b.x) * Math.cos(b.yaw) - (p.z - b.z) * Math.sin(b.yaw));
-    if (ahead > 0 && ahead < LANCE_FAR && off < LANCE_WIDE && p.y - sim.arena.heightAt(p.x, p.z) < 2.4) kit.hurt(HARM.lance * m.ease, u);
+    if (ahead > 0 && ahead < LANCE_FAR && off < LANCE_WIDE && p.y - sim.arena.heightAt(p.x, p.z) < 2.4) hurt(HARM.lance, 'lances');
   }
   m.beams = m.beams.filter((b) => b.t > 0);
-  for (const s of m.stars) if ((s.t -= dt) <= 0 && Math.hypot(p.x - s.x, p.z - s.z) < STAR_WIDE + 0.2) kit.hurt(HARM.star * m.ease, u);
+  for (const s of m.stars) if ((s.t -= dt) <= 0 && Math.hypot(p.x - s.x, p.z - s.z) < STAR_WIDE + 0.2) hurt(HARM.star, 'stars');
   m.stars = m.stars.filter((s) => s.t > 0);
   if (m.bind) {
     const b = m.bind;
@@ -127,7 +137,7 @@ export function stepArb(sim: Sim, u: Unit, dt: number, kit: ArbKit): ArbMove | n
     }
     if (b.t >= BIND_TELL) {
       if (Math.hypot(p.x - b.x, p.z - b.z) < BIND_WIDE && p.y - sim.arena.heightAt(p.x, p.z) < 2.4) {
-        kit.hurt(HARM.bind * m.ease, u);
+        hurt(HARM.bind, 'bind');
         kit.hold(HELD);
         m.next = 'stars';
         m.wait = Math.min(m.wait, 0.15);
@@ -136,7 +146,7 @@ export function stepArb(sim: Sim, u: Unit, dt: number, kit: ArbKit): ArbMove | n
     }
   }
   if (m.left && (m.left.t -= dt) <= 0) {
-    if (Math.hypot(p.x - m.left.x, p.z - m.left.z) < LEFT_WIDE && p.y - sim.arena.heightAt(p.x, p.z) < 2.6) kit.hurt(HARM.left * m.ease, u);
+    if (Math.hypot(p.x - m.left.x, p.z - m.left.z) < LEFT_WIDE && p.y - sim.arena.heightAt(p.x, p.z) < 2.6) hurt(HARM.left, 'step');
     m.left = null;
   }
 
@@ -148,6 +158,7 @@ export function stepArb(sim: Sim, u: Unit, dt: number, kit: ArbKit): ArbMove | n
   let shown: ArbMove | null = null;
   const choose = (move: ArbMove) => {
     Object.assign(m, { move, t: 0, step: 0, last: move });
+    m.lore.tried[move] = (m.lore.tried[move] ?? 0) + 1;
     if (!m.seen[move]) {
       m.seen[move] = true;
       shown = move;
@@ -180,15 +191,28 @@ export function stepArb(sim: Sim, u: Unit, dt: number, kit: ArbKit): ArbMove | n
     const l = Math.hypot(gx, gz) || 1;
     kit.move(u, (gx / l) * 2.7 * dt, (gz / l) * 2.7 * dt);
     u.moving = true;
-    if ((m.wait -= dt) > 0) return null;
-    if (m.close > 0.7) choose('step');
+    const w = sim.wits;
+    if ((m.wait -= dt * (w?.winded ? 0.8 + 0.3 * m.phase : 1)) > 0) return null;
+    // (The better she knows you, the less time you get up close.)
+    if (m.close > 0.8 - 0.12 * m.phase) choose('step');
     else if (m.next) {
       choose(m.next);
       m.next = undefined;
     } else {
-      const deck: ArbMove[] = m.phase === 1 ? ['lances', 'stars', 'lances', 'bind'] : ['lances', 'stars', 'bind', 'stars', 'bind'];
-      const pick = deck[Math.floor(sim.random() * deck.length)];
-      choose(pick !== m.last ? pick : pick === 'lances' ? 'stars' : 'lances');
+      const still = (w?.still ?? 0) > 0.5;
+      choose(
+        weigh<ArbMove>(
+          {
+            lances: (m.phase === 1 ? 2 : 1.2) * (still ? 1.4 : 1) * (d < 7 ? 1.2 : 1),
+            stars: (m.phase === 1 ? 1 : 2) * (still ? 1.6 : (w?.steady ?? 0) > 0.7 ? 1.4 : 1),
+            bind: (m.phase === 1 ? 1 : 2) * (w?.winded ? 2 : 1) * (w?.busy ? 1.2 : 1),
+          },
+          m.last,
+          m.lore,
+          0.3 + 0.2 * m.phase,
+          sim.random,
+        ),
+      );
     }
   }
   if (m.move === 'lances') {
@@ -213,11 +237,12 @@ export function stepArb(sim: Sim, u: Unit, dt: number, kit: ArbKit): ArbMove | n
     if (m.step < n && m.t >= m.step * gap) {
       // Every third where you are, or where you're going; the rest anywhere about you.
       const i = m.step++;
-      const lead = i % 6 === 3 ? 0.8 : 0;
+      const lead = i % 6 === 3 ? 0.9 : 0;
       const a = sim.random() * Math.PI * 2;
       const far = i % 3 === 0 ? 0 : 3.2 + sim.random() * 5;
-      const x = p.x + p.vx * lead + Math.sin(a) * far;
-      const z = p.z + p.vz * lead + Math.cos(a) * far;
+      const at = lead ? bound(sim, lead) : p;
+      const x = at.x + Math.sin(a) * far;
+      const z = at.z + Math.cos(a) * far;
       m.stars.push({ x, z, t: STAR_TELL });
       kit.act('arbiter.star', 'light', { x, y: sim.arena.heightAt(x, z), z, pow: 0, color: WARN });
     }

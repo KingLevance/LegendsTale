@@ -103,6 +103,8 @@ export const STAYED = 'Everyone else has run off! I’ve still got to talk to yo
 /** You went down: to them, or with them beside you. */
 export const FELL = { foe: ['Oh no. Sorry! Are you coming back?', 'That looked like it really hurt. Take a minute.', 'I’ll be here!'], ally: ['I’ve got them! Go, go!', 'Get back here quick, there are loads of them!'] };
 /** They've taken one hit too many. */
+/** You're going under, and they're coming for whoever's doing it. */
+export const RESCUE = ['Hang on, I’m coming!', 'Get off them! GET OFF!', 'Behind you! No, stay there, I’ve got it!'];
 export const KNEE = ['Ow. Give me a second, I’m fine.', 'I’m all right! I’m all right. Mostly.'];
 
 /** Back in Magacia, once you've found all six. */

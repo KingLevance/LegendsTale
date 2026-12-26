@@ -10,7 +10,12 @@
      vanish  gone in a bolt, and a ring under you: they're back in the middle of it, spear swinging (only once you've
              beaten them on a contract)
 
-   Hired beside you (see rival.ts), they do all of it to whoever's in the way: `fight`.
+   Which of them comes next is what suits the moment, and what's been landing on you (see wits.ts): stand still and there's
+   lightning on you, run in a straight line and it's where you're going, and with no dash left they come straight in. The
+   more often you've beaten them the better they are at all of that; and they'll roll out from under what you throw.
+
+   Hired beside you (see rival.ts), they do all of it to whoever's in the way (`fight`): first of all to whoever's on you,
+   from the other side of them, with whichever move catches the most.
 
    The sim owns the world; this decides, and asks it through a `RookKit`. What each move looks like is a script (an act:
    see cutaway.ts) that only shows: the harm is all done here. */
@@ -19,6 +24,8 @@ import type { ArbMind } from './arbiter';
 import { beats, card, defineAct, during, easeIn, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st, streak } from './cutaway';
 import type { Sim, Unit } from './sim';
 import { felt, floor, jolt, ringOut, STORM, strike } from './spells';
+import { rolledFar, ROLL_TIME } from './roll';
+import { bound, incoming, type Lore, makeLore, weigh, whole } from './wits';
 
 export type RookMove = 'idle' | 'lunge' | 'flurry' | 'bolts' | 'leap' | 'guard' | 'vanish' | 'rest';
 export interface RookMind {
@@ -74,6 +81,12 @@ export interface RookMind {
   /** How fast they're walking along with you, if they are (see keepUp). */
   gait?: number;
   clash?: { k: number; t: number } | null;
+  /** What's been working on you; moves since the last leap; and seconds before they'll roll clear of anything again. */
+  lore: Lore;
+  sinceLeap: number;
+  rollIn: number;
+  /** Beside you: whoever they're on. */
+  on?: number;
 }
 
 export interface RookKit {
@@ -93,7 +106,7 @@ export interface RookKit {
 /** Someone to fight. */
 type Mark = { x: number; y: number; z: number; vx: number; vz: number };
 
-export const makeMind = (x: number, z: number): RookMind => ({ role: 'still', move: 'rest', t: 0, step: 0, wait: 1, guardIn: 3, steady: 0, side: 1, turnIn: 2, hits: [], grown: 0, gx: x, gz: z, last: 'rest', phase: 1, ease: 1, hurt: 0, caught: 0, bolts: [], seen: {}, home: { x, z }, mark: { x, z: z - 3 } });
+export const makeMind = (x: number, z: number): RookMind => ({ role: 'still', move: 'rest', t: 0, step: 0, wait: 1, guardIn: 3, steady: 0, side: 1, turnIn: 2, hits: [], grown: 0, gx: x, gz: z, last: 'rest', phase: 1, ease: 1, hurt: 0, caught: 0, bolts: [], seen: {}, home: { x, z }, mark: { x, z: z - 3 }, lore: makeLore(), sinceLeap: 0, rollIn: 2 });
 
 /** Walking along with you, to a spot that goes where you go: off once it's left them behind, up to speed and down again,
  *  and there before they stop. True while they're on their way (and looking where they're going). */
@@ -198,22 +211,32 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
   const foes = beside ? kit.foes().filter((f) => Math.hypot(f.x - you.x, f.z - you.z) < 30 || Math.hypot(f.x - u.x, f.z - u.z) < 9) : [];
   let p: Mark = you;
   let nd = Infinity;
+  // (The nearest, but for this: whoever's on you, and the more so the worse you're doing; one that's nearly done for, or
+  // can't answer back; whoever you've picked out yourself; and the one they were on already.)
+  const peril = beside ? 1 - Math.min(1, you.hp / (sim.worn?.maxHp ?? 100)) : 0;
+  const was = m.on;
   for (const f of foes) {
-    const near = Math.hypot(f.x - u.x, f.z - u.z) + 0.6 * Math.hypot(f.x - you.x, f.z - you.z);
+    const off = Math.hypot(f.x - you.x, f.z - you.z);
+    let near = Math.hypot(f.x - u.x, f.z - u.z) + 0.6 * off;
+    if (f.target === 'player') near -= (off < 7 ? 3 : f.def.ranged ? 2 : 0) + 8 * Math.max(0, peril - 0.35);
+    near -= 3 * (1 - f.hp / f.maxHp) + (f.stun > 0 || f.down > 0 || (f.frozen ?? 0) > 0 ? 1.5 : 0) + (f.uid === sim.lock ? 2.5 : 0) + (f.uid === was ? 2 : 0);
     if (near < nd) {
       nd = near;
       p = f;
+      m.on = f.uid;
     }
   }
   const dx = p.x - u.x;
   const dz = p.z - u.z;
   const d = Math.hypot(dx, dz) || 1e-3;
   /** Everyone a blow reaches is caught by it (`once`: only the first time in a move). */
-  const lash = (share: number, reaches: (q: Mark) => boolean, once = false) => {
+  const lash = (share: number, reaches: (q: Mark) => boolean, once = false, by: RookMove = m.move) => {
     if (!beside) {
       if ((once && m.hits.includes(0)) || !reaches(you)) return;
       m.hits.push(0);
+      const had = whole(you);
       kit.hurt(share * m.ease, u);
+      if (whole(you) < had) m.lore.told[by] = (m.lore.told[by] ?? 0) + 1;
       return;
     }
     for (const f of foes) {
@@ -241,7 +264,7 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
   // Lightning already called comes down whatever has happened to them since.
   for (const b of m.bolts) {
     b.t -= dt;
-    if (b.t <= 0) lash(HARM.bolt, (q) => Math.hypot(q.x - b.x, q.z - b.z) < BOLT_WIDE + 0.3);
+    if (b.t <= 0) lash(HARM.bolt, (q) => Math.hypot(q.x - b.x, q.z - b.z) < BOLT_WIDE + 0.3, false, 'bolts');
   }
   m.bolts = m.bolts.filter((b) => b.t > 0);
 
@@ -253,7 +276,7 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
     u.down = Math.max(0, u.down - dt);
     if (m.move !== 'rest') rest(m, u, 0.3);
     u.state = 'move';
-    u.leap = 0;
+    u.leap = u.roll = 0;
     land();
     return null;
   }
@@ -265,7 +288,7 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
   };
 
   if (m.role !== 'duel' && m.role !== 'fight') {
-    u.leap = 0;
+    u.leap = u.roll = 0;
     const hx = m.home.x - u.x;
     const hz = m.home.z - u.z;
     const far = Math.hypot(hx, hz);
@@ -302,10 +325,49 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
     return null;
   }
 
+  // --- Over and up again, clear of something: nothing else till it's done.
+  m.rollIn -= dt;
+  if ((u.roll ?? 0) > 0) {
+    const from = rolledFar(1 - u.roll! / ROLL_TIME);
+    u.roll = Math.max(0, u.roll! - dt);
+    const v = (rolledFar(1 - u.roll / ROLL_TIME) - from) * u.rollFar!;
+    kit.move(u, u.dodgeX * v, u.dodgeZ * v);
+    if (u.roll < ROLL_TIME * 0.14) u.yaw = Math.atan2(p.x - u.x, p.z - u.z);
+    land();
+    return null;
+  }
+  const roll = (x: number, z: number, far = 3.6) => {
+    Object.assign(u, { roll: ROLL_TIME, rollFar: far, dodgeX: x, dodgeZ: z, yaw: Math.atan2(x, z), state: 'move', timer: 0, brace: 0 });
+    m.rollIn = (beside ? 2.6 : 6) + sim.random() * 2;
+    // (And straight back at whoever it was, off the end of it.)
+    if (beside || m.grown > 0) m.wait = Math.min(m.wait, beside ? 0.05 : 0.3);
+  };
+  if (m.move === 'idle' && m.rollIn <= 0) {
+    // (Seen coming, and dived out from under; or not. Better at it each time you've beaten them.)
+    const way = incoming(sim, u);
+    const slam = way ? undefined : sim.units.find((o) => o.team !== u.team && o.def.kind === 'boss' && o.state === 'windup' && o.timer < 0.5 && Math.hypot(o.x - u.x, o.z - u.z) < 6.8);
+    if (way || slam) {
+      if (sim.random() >= (beside ? 0.75 : 0.14 + 0.06 * m.grown)) m.rollIn = beside ? 0.8 : 1.8;
+      else {
+        if (way) roll(way.x, way.z);
+        else {
+          const l = Math.hypot(u.x - slam!.x, u.z - slam!.z) || 1;
+          roll((u.x - slam!.x) / l, (u.z - slam!.z) / l, 4.6);
+        }
+        land();
+        return null;
+      }
+    }
+  }
+
   // --- The duel.
   let shown: RookMove | null = null;
+  const seeing = sim.wits;
+  const wit = 0.35 + 0.2 * m.grown;
   const choose = (move: RookMove) => {
     begin(m, u, move);
+    if (!beside) m.lore.tried[move] = (m.lore.tried[move] ?? 0) + 1;
+    m.sinceLeap = move === 'leap' ? 0 : m.sinceLeap + 1;
     if (!m.seen[move]) {
       m.seen[move] = true;
       shown = move;
@@ -333,15 +395,16 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
     // Circling, out of reach, eyes on you.
     face();
     if (u.state !== 'move' && (u.timer -= dt) <= 0) u.state = 'move';
-    if ((m.turnIn -= dt) <= 0) {
-      m.turnIn = 1.4 + sim.random() * 2;
-      m.side = m.side === 1 ? -1 : 1;
-    }
-    const want = beside ? 4.5 : 6.5;
     const nx = dx / d;
     const nz = dz / d;
+    if ((m.turnIn -= dt) <= 0) {
+      m.turnIn = 1.4 + sim.random() * 2;
+      // (Beside you, round to the far side of them from you: whichever of you they turn to, the other's behind them.)
+      m.side = beside ? (nz * ex - nx * ez > 0 ? 1 : -1) : m.side === 1 ? -1 : 1;
+    }
+    const want = beside ? 4.5 : 6.5;
     const inward = d > want + 5 ? 2.4 : Math.max(-1, Math.min(1, (d - want) * 0.7));
-    go(-nz * m.side + nx * inward, nx * m.side + nz * inward, d > want + 5 ? (beside ? 8.5 : 7) : 3.6);
+    go(-nz * m.side + nx * inward, nx * m.side + nz * inward, d > want + 5 ? (beside || d > 18 ? 8.5 : 7) : 3.6);
     m.guardIn -= dt;
     // Someone winding up, or laying into them: the spear comes across.
     if (m.next) {
@@ -350,17 +413,44 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
     } else if (beside) {
       // Beside you there's no weighing it up: the worst of the crowd gets the worst of it.
       if ((m.wait -= dt) <= 0 && d < 24) {
-        const packed = foes.reduce((n, f) => n + (Math.hypot(f.x - p.x, f.z - p.z) < LEAP_WIDE ? 1 : 0), 0);
-        const pick: RookMove = packed >= 4 && m.last !== 'leap' ? 'leap' : d < 5 && m.last !== 'flurry' ? 'flurry' : d < 10 && m.last !== 'lunge' ? 'lunge' : 'bolts';
-        choose(pick);
+        // (Whichever catches the most of them, from where they're standing.)
+        let packed = 0;
+        let row = 0;
+        let near = 0;
+        for (const f of foes) {
+          const x = f.x - u.x;
+          const z = f.z - u.z;
+          const ahead = x * nx + z * nz;
+          if (Math.hypot(f.x - p.x, f.z - p.z) < LEAP_WIDE) packed++;
+          if (ahead > 0 && ahead < LUNGE_FAR + 1.5 && Math.abs(x * nz - z * nx) < 1.1) row++;
+          if (Math.hypot(x, z) < SWEEP_REACH && ahead > 0) near++;
+        }
+        choose(weigh<RookMove>({ leap: packed >= 3 ? packed * 0.9 : 0, flurry: d < 5 ? 1 + near : 0, lunge: d < 10 ? 0.6 + row : 0, bolts: d > 8 ? 2 : 0.8 }, m.last, m.lore, 1, sim.random));
       }
-    } else if (m.guardIn <= 0 && d < 12 && (you.charge > 0 || you.casting > 0) && sim.random() < 2.2 * dt) choose('guard');
-    else if ((m.wait -= dt) <= 0) {
-      const r = sim.random();
-      const pick: RookMove = d < 5 ? (r < 0.62 ? 'flurry' : r < 0.82 ? 'lunge' : 'bolts') : d < 13 ? (r < 0.45 ? 'lunge' : r < 0.78 || m.phase === 1 ? 'bolts' : 'leap') : r < 0.6 ? 'bolts' : 'lunge';
-      // (Not the same twice running, and the leap never long in coming once they mean it.)
-      if (m.grown > 0 && m.last !== 'vanish' && d < 20 && sim.random() < (m.phase === 2 ? 0.34 : 0.2)) choose('vanish');
-      else choose(pick !== m.last ? pick : m.phase === 2 && m.last !== 'leap' ? 'leap' : pick === 'lunge' ? 'bolts' : 'lunge');
+    } else if (m.guardIn <= 0 && d < 12 && (you.casting > 0 || (you.charge > 0 && m.grown < 2)) && sim.random() < 2.2 * dt) choose('guard');
+    else if (you.charge > 0.25 && d < 6.5 && m.rollIn <= 0 && m.grown >= 2 && sim.random() < 3 * dt) roll(-nz * m.side, nx * m.side); // (a heavy one goes through a guard: they've learned that)
+    // (Too far off to be worth it: they come to you, by the quick way if they've got it.)
+    else if (d > 18) {
+      if ((m.wait -= dt) <= 0 && m.grown > 0 && m.last !== 'vanish') choose('vanish');
+    } else if ((m.wait -= dt * (seeing?.winded && d < 14 ? 1.15 + 0.2 * m.grown : 1)) <= 0) {
+      const still = (seeing?.still ?? 0) > 0.5;
+      const open = seeing?.winded || (you.bound ?? 0) > 0;
+      choose(
+        weigh<RookMove>(
+          {
+            flurry: d < 5 ? 2.4 : d < 7.5 && open ? 1.4 : 0,
+            lunge: (d < 3.5 ? 0.5 : d < 13 ? 1.2 : 0.7) * (seeing?.busy || still ? 1.2 : 1) * (open ? 1.5 : 1),
+            bolts: (d < 5 ? 0.45 : d < 13 ? 1 : 1.7) * (still ? 1.7 : 1),
+            // (The leap never long in coming once they mean it.)
+            leap: m.phase === 2 && d < 20 ? (0.4 + 0.3 * m.sinceLeap) * (open || still ? 1.4 : 1) : 0,
+            vanish: m.grown > 0 && d < 20 ? (m.phase === 2 ? 0.8 : 0.5) * (d > 9 ? 1.4 : 1) : 0,
+          },
+          m.last,
+          m.lore,
+          wit,
+          sim.random,
+        ),
+      );
     }
   } else if (m.move === 'lunge') {
     const tell = TELL.lunge * quick;
@@ -370,8 +460,14 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
       kit.act('rook.line', 'storm', { x: u.x, y: u.y, z: u.z, pow: 0, rad: tell, targets: [u], color: warn });
     }
     // (They stop following you a moment before they go: that moment's yours.)
-    if (m.t < tell - 0.2) face(14);
-    else if (m.t >= tell) {
+    if (m.t < tell - 0.2) {
+      // (And once they know you, it's where you're going that they point it.)
+      if (beside || m.grown < 1) face(14);
+      else {
+        const q = bound(sim, 0.12 * m.grown);
+        u.yaw += wrap(Math.atan2(q.x - u.x, q.z - u.z) - u.yaw) * Math.min(1, 14 * dt);
+      }
+    } else if (m.t >= tell) {
       if (m.step === 1) {
         m.step = 2;
         kit.act('rook.dash', 'storm', { x: u.x, y: u.y, z: u.z, yaw: u.yaw, pow: 0, targets: [u] });
@@ -427,8 +523,8 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
       const lead = m.step % 2 ? 0 : 0.75;
       // (Beside you: a different one of them each time.)
       const q: Mark = beside ? (foes.filter((f) => Math.hypot(f.x - u.x, f.z - u.z) < 26)[Math.floor(sim.random() * 8)] ?? p) : p;
-      const x = q.x + q.vx * lead;
-      const z = q.z + q.vz * lead;
+      const to = beside ? { x: q.x + q.vx * lead, z: q.z + q.vz * lead } : bound(sim, lead);
+      const { x, z } = to;
       m.bolts.push({ x, z, t: TELL.bolt });
       kit.act('rook.bolt', 'storm', { x, y: sim.arena.heightAt(x, z), z, pow: 0, color: warn });
       if (m.step++ >= n) rest(m, u, 0.9);

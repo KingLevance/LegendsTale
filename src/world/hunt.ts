@@ -7,6 +7,10 @@
      lines  cracks out from where they stand, then all of them go off: stand between
      grasp  a ring that follows you, stops, and shuts: be out of it
 
+   Once round, each of what they do in turn, so you've seen it all; and after that whichever suits: jump about and it isn't the
+   wave, stand still and it's the cracks, run out of dashes and it's the ring that shuts (see wits.ts). And if that
+   catches you, what's next comes straight after it.
+
    At half their health they've something to say, and do it all faster. Some have others who'll stand in front of them: while
    one of those is up, nothing you do gets through.
 
@@ -16,6 +20,7 @@ import { type Rival, rivalView, type RivalView } from './rival';
 import { beats, card, defineAct, during, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st } from './cutaway';
 import type { Sim, Unit } from './sim';
 import { felt, floor, ringOut } from './spells';
+import { bound, type Lore, makeLore, weigh, whole } from './wits';
 
 export interface Hunt {
   def: HuntDef;
@@ -27,6 +32,9 @@ export interface Hunt {
   step: number;
   wait: number;
   turn: number;
+  last: 'none' | HuntMove;
+  next?: HuntMove;
+  lore: Lore;
   /** Things written on the ground, that haven't happened yet. */
   marks: { x: number; z: number; t: number }[];
   lines: { x: number; z: number; yaw: number; t: number }[];
@@ -58,7 +66,7 @@ export interface Hunt {
 }
 /** Within this of the lair, metres, whatever's in it comes out. */
 export const LAIR_NEAR = 22;
-export const makeHunt = (c: ContractDef, lair: { x: number; z: number }): Hunt => ({ def: c.hunt!, lair, who: null, move: 'none', t: 0, step: 0, wait: 4, turn: 0, marks: [], lines: [], waves: [], grasp: null, half: false, called: 0, guards: [], link: 0, line: null, lineLeft: 0, queue: [], hint: null, hintLeft: 0, told: -9, over: false });
+export const makeHunt = (c: ContractDef, lair: { x: number; z: number }): Hunt => ({ def: c.hunt!, lair, who: null, move: 'none', t: 0, step: 0, wait: 4, turn: 0, last: 'none', lore: makeLore(), marks: [], lines: [], waves: [], grasp: null, half: false, called: 0, guards: [], link: 0, line: null, lineLeft: 0, queue: [], hint: null, hintLeft: 0, told: -9, over: false });
 
 export interface HuntKit {
   hurt(share: number, by: Unit): void;
@@ -121,6 +129,21 @@ export function strikeHunt(h: Hunt, u: Unit, amount: number, yours: boolean, cut
   return through;
 }
 
+/** What suits you, as you are now, of the things they do. */
+function suited(sim: Sim, h: Hunt, d: number, over: number): HuntMove {
+  const w = sim.wits;
+  const still = (w?.still ?? 0) > 0.5;
+  const suits: Record<HuntMove, number> = {
+    marks: still ? 1.5 : (w?.steady ?? 0) > 0.7 ? 1.4 : 1,
+    ring: (d < 14 ? 1.5 : d < 22 ? 0.8 : 0.2) * (over > 1 ? 0.4 : 1),
+    lines: (d < LINE_FAR - 4 ? 1.1 : 0.3) * (still ? 1.6 : 1),
+    grasp: (w?.winded ? 2.4 : 1) * (w?.busy ? 1.2 : 1),
+  };
+  const own: Partial<Record<HuntMove, number>> = {};
+  for (const q of h.def.moves) own[q] = suits[q];
+  return weigh(own, h.last, h.lore, h.half ? 0.9 : 0.6, sim.random);
+}
+
 /** One step of what they do besides fight. True while they're in the middle of it (and nothing else). */
 export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): boolean {
   const p = sim.player;
@@ -133,13 +156,20 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
   const quick = (h.half ? 0.72 : 1) * (h.quick ?? 1);
 
   // What's already written comes to pass, whatever they're doing now.
-  for (const m of h.marks) if ((m.t -= dt) <= 0 && up && Math.hypot(p.x - m.x, p.z - m.z) < MARK_WIDE + 0.2 && over < 3) kit.hurt(HARM.marks, u);
+  const hurt = (share: number, by: HuntMove) => {
+    const had = whole(p);
+    kit.hurt(share, u);
+    const got = whole(p) < had;
+    if (got) h.lore.told[by] = (h.lore.told[by] ?? 0) + 1;
+    return got;
+  };
+  for (const m of h.marks) if ((m.t -= dt) <= 0 && up && Math.hypot(p.x - m.x, p.z - m.z) < MARK_WIDE + 0.2 && over < 3) hurt(HARM.marks, 'marks');
   h.marks = h.marks.filter((m) => m.t > 0);
   for (const l of h.lines) {
     if ((l.t -= dt) > 0 || !up) continue;
     const ahead = (p.x - l.x) * Math.sin(l.yaw) + (p.z - l.z) * Math.cos(l.yaw);
     const off = Math.abs((p.x - l.x) * Math.cos(l.yaw) - (p.z - l.z) * Math.sin(l.yaw));
-    if (ahead > 0 && ahead < LINE_FAR && off < LINE_WIDE && over < 2.6) kit.hurt(HARM.lines, u);
+    if (ahead > 0 && ahead < LINE_FAR && off < LINE_WIDE && over < 2.6) hurt(HARM.lines, 'lines');
   }
   h.lines = h.lines.filter((l) => l.t > 0);
   for (const w of h.waves) {
@@ -148,7 +178,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     const far = Math.hypot(p.x - w.x, p.z - w.z);
     if (up && !w.hit && w.r > 0 && far > was - 0.5 && far <= w.r + 0.3) {
       w.hit = true;
-      if (over < 0.55) kit.hurt(HARM.ring, u);
+      if (over < 0.55) hurt(HARM.ring, 'ring');
     }
   }
   h.waves = h.waves.filter((w) => w.r < WAVE_FAR);
@@ -162,8 +192,13 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     }
     if (g.t >= TELL.grasp) {
       if (up && Math.hypot(p.x - g.x, p.z - g.z) < GRASP_WIDE && over < 2.4) {
-        kit.hurt(HARM.grasp, u);
+        const got = hurt(HARM.grasp, 'grasp');
         kit.hold(1.1);
+        // (Held: and there's something after it. Time enough to be out of that one.)
+        if (got && h.half) {
+          h.next = h.def.moves.includes('marks') ? 'marks' : h.def.moves.find((q) => q !== 'grasp');
+          h.wait = Math.min(h.wait, 0.7);
+        }
       }
       h.grasp = null;
     }
@@ -199,9 +234,14 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     u.blows++;
   };
   if (h.move === 'none') {
-    if (u.state === 'move') h.wait -= dt;
+    // (Out of dashes, you're worth hurrying for.)
+    if (u.state === 'move') h.wait -= dt * (sim.wits?.winded ? 1.25 : 1);
     if (h.wait > 0 || d > 34 || !up || u.state !== 'move' || u.charge > 0) return false;
-    h.move = h.def.moves[h.turn++ % h.def.moves.length];
+    h.move = h.next ?? (h.turn < h.def.moves.length || h.def.moves.length < 3 ? h.def.moves[h.turn % h.def.moves.length] : suited(sim, h, d, over));
+    h.next = undefined;
+    h.turn++;
+    h.last = h.move;
+    h.lore.tried[h.move] = (h.lore.tried[h.move] ?? 0) + 1;
     h.t = 0;
     h.step = 0;
     u.target = 'player';
@@ -224,8 +264,9 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
       const lead = i % 4 === 2 ? 0.7 : 0;
       const a = sim.random() * Math.PI * 2;
       const far = i % 2 === 0 ? 0 : 3 + sim.random() * 4;
-      const x = p.x + p.vx * lead + Math.sin(a) * far;
-      const z = p.z + p.vz * lead + Math.cos(a) * far;
+      const at = lead ? bound(sim, lead) : p;
+      const x = at.x + Math.sin(a) * far;
+      const z = at.z + Math.cos(a) * far;
       h.marks.push({ x, z, t: TELL.marks });
       kit.act('hunt.mark', { x, y: sim.arena.heightAt(x, z), z, pow: 0 });
     }

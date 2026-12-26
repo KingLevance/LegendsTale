@@ -23,6 +23,8 @@ export interface FieldView {
   tickets: [number, number];
   /** Where a few can stand off many: a bridge, a gate, a gap in a wall. */
   holds: { x: number; z: number }[];
+  /** You, and how many soldiers you're worth to whoever's counting. */
+  you?: { x: number; z: number; worth: number };
 }
 
 interface Company {
@@ -55,7 +57,10 @@ export function command(v: FieldView, team: Team, was: Order[] | undefined): Ord
     c.x /= c.n;
     c.z /= c.n;
     for (const u of v.units) if (u.team !== team && u.state !== 'dead' && Math.abs(u.x - c.x) < 18 && Math.abs(u.z - c.z - dir * 6) < 20) c.foes++;
-    c.odds = c.n / Math.max(1, c.foes);
+    // (You count: with yours, or against theirs.)
+    const you = v.you && Math.abs(v.you.x - c.x) < 18 && Math.abs(v.you.z - c.z - dir * (team === 0 ? 0 : 6)) < 20 ? v.you.worth : 0;
+    if (team === 1) c.foes += you;
+    c.odds = (c.n + (team === 0 ? you : 0)) / Math.max(1, c.foes);
   }
   const out: (Order | null)[] = own.map(() => null);
   const near = (x: number, z: number, ok: (c: Company, i: number) => boolean = () => true) => {
@@ -116,7 +121,12 @@ export function command(v: FieldView, team: Team, was: Order[] | undefined): Ord
     }
     // With nobody before it, a company is wasted where it is: it swings in on whoever is fighting next to it.
     const idle = c.n > 0 && c.foes === 0 && next && Math.abs(c.z - level) < 10;
-    if (idle) out[i] = order('flank', next.x + Math.sign(c.x - next.x || 1) * 9, level + dir * 5, -Math.sign(c.x - next.x || 1), 0);
+    // (Unless you're the one doing all the harm: then it's you they come round behind.)
+    const you = v.you;
+    if (team === 1 && you && you.worth >= 7 && c.n > 0 && c.foes <= 2 && Math.hypot(you.x - c.x, you.z - c.z) < 45) {
+      const side = Math.sign(c.x - you.x || 1);
+      out[i] = order('flank', you.x + side * 6, you.z + dir * 3, -side, 0);
+    } else if (idle) out[i] = order('flank', next.x + Math.sign(c.x - next.x || 1) * 9, level + dir * 5, -Math.sign(c.x - next.x || 1), 0);
     else out[i] = order(next ? 'push' : 'take', next ? c.lane : c.lane * 0.4, level);
   });
   return out as Order[];
