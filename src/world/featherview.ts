@@ -1,8 +1,8 @@
-/* Pell's feather, drawn: a stick with a white feather hung from it, a ring on the grass that fills while you keep still
-   beside it, and once it's settled, a thread of light away over the hills to wherever it's all going. */
+/* Pell's feather, drawn: a stick with a hook on it, with a ring on the grass to come and stand in; the white feather, going
+   up out of your hand on to the hook; the ring filling while you keep still beside it, and once it's settled, a thread of light away over the hills to wherever it's all going. */
 import * as THREE from 'three';
 import type { Glow } from './lighting';
-import { type FeatherPost } from './featherpost';
+import { type FeatherPost, HANGS } from './featherpost';
 
 const TALL = 3.5;
 const OUT = 0.62;
@@ -45,6 +45,8 @@ export class FeatherView {
     const wood = new THREE.MeshPhongMaterial({ color: '#8a5f3a', flatShading: true });
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, TALL + 0.5, 7).translate(0, TALL / 2 - 0.25, 0), wood);
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, OUT + 0.3, 6).rotateZ(Math.PI / 2).translate(OUT / 2 - 0.05, TALL - 0.08, 0), wood);
+    // (What it's to go on, left open at the top: there's nothing there till you've put it there.)
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.028, 6, 14, Math.PI * 1.5).rotateZ(Math.PI * 0.75).translate(OUT, TALL - 0.2, 0), new THREE.MeshPhongMaterial({ color: '#e8b64a', emissive: '#7a5210' }));
     pole.castShadow = arm.castShadow = true;
     const string = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, STRING, 4).translate(0, -STRING / 2, 0), new THREE.MeshBasicMaterial({ color: '#efe2c4' }));
     const quill = new THREE.Mesh(feather().scale(BIG, BIG, BIG).translate(0, -STRING, 0), new THREE.MeshPhongMaterial({ color: '#ffffff', emissive: '#c9b98a', emissiveIntensity: 0.55, side: THREE.DoubleSide }));
@@ -74,11 +76,18 @@ export class FeatherView {
     // (Laid over what's behind it and not added to it: against a bright sky that came out white.)
     this.thread = new THREE.Mesh(ribbon, new THREE.MeshBasicMaterial({ ...lit, color: '#ffc83a', blending: THREE.NormalBlending, opacity: 0 }));
     this.thread.frustumCulled = false;
-    all.add(pole, arm, this.hung, this.ring, this.thread);
+    all.add(pole, arm, hook, this.hung, this.ring, this.thread);
     scene.add(all);
   }
 
   update(f: FeatherPost, dt: number, clock: number, glows: Glow[]) {
+    // Out of your hand, and up on to the hook.
+    this.hung.visible = f.up >= 0;
+    const t = Math.min(1, Math.max(0, f.up) / HANGS);
+    const rise = t * t * (3 - 2 * t);
+    const [hx, hz] = f.from ? [f.from.x - f.x, f.from.z - f.z] : [0, 0];
+    this.hung.position.set(hx + (OUT - hx) * rise, 2.2 + (TALL - 0.1 - 2.2) * rise + 0.5 * Math.sin(Math.PI * rise), hz * (1 - rise));
+    this.hung.scale.setScalar(0.55 + 0.45 * rise);
     const pulled = f.read < 0 ? 0 : Math.min(1, f.read / 0.7);
     // Round and round, and to and fro, less and less; and then straight out.
     const loose = (1 - f.k) ** 1.5;
@@ -95,6 +104,6 @@ export class FeatherView {
       this.thread.geometry.setDrawRange(0, Math.floor(40 * Math.min(1, f.read / 0.9)) * 6);
       this.thread.material.opacity = 0.75 * Math.max(0.35, 1 - Math.max(0, f.read - 3) / 6);
     }
-    glows.push({ x: f.x + 0.6, y: this.hung.parent!.position.y + 2, z: f.z, color: GOLD, power: 5 + 8 * out, reach: 8 });
+    glows.push({ x: f.x + 0.6, y: this.hung.parent!.position.y + 2, z: f.z, color: GOLD, power: (f.up < 0 ? 3 : 5) + 8 * out, reach: 8 });
   }
 }

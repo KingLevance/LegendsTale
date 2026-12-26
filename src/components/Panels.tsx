@@ -2,10 +2,10 @@
    contract. */
 import React, { memo, useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Press as Pressable, Scroll as ScrollView } from '../ui/Press';
+import { Press as Pressable, Scroll as ScrollView, Shown } from '../ui/Press';
 import { CONTRACT_BY_ID, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
-import { clueOn, boardTab, type BoardTab, oldHunts, openContracts, storyContracts } from '../engine/board';
+import { clueOn, boardTab, type BoardTab, nextUp, oldHunts, openContracts, storyContracts } from '../engine/board';
 import { type BoonId, BOONS, payFor, REST, STAIR, startFrom, SUMMIT, TOP_GOLD } from '../engine/climb';
 import { inFormOf, rarityOf } from '../engine/rarity';
 import { isForged, perksOf, powerOf } from '../engine/stairgifts';
@@ -222,6 +222,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const peace = (story.settled && story.choice === 'overthrow') || free(story.ending);
   const list = (cs: ContractDef[]) => cs.map((c) => <ContractRow key={c.id} hero={hero} c={c} peace={peace} onAccept={onAccept} />);
   const again = oldHunts(hero);
+  const up = nextUp(hero);
   const exam = (
     <Row icon="exam" name={EXAM.name} detail={hero.licensed === false ? 'Required before any contract' : 'You hold a license · sit it again for practice'} description={EXAM.description}>
       <Btn label={hero.licensed === false ? 'Begin' : 'Practice'} kind={hero.licensed === false ? 'primary' : 'plain'} onPress={onExam} />
@@ -250,10 +251,12 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
       )}
       {page === 'contracts' && (
         <>
-          <Text style={leaf.soft}>{peace ? 'Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.' : 'Paid work for any mage with a license. Win a job and the next one goes up. You can take the old ones again, for the gold and the renown.'}</Text>
+          <Text style={leaf.soft}>{peace ? 'Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.' : 'Paid work for any mage with a license. Win a job and the next one opens under it. You can take the old ones again, for the gold and the renown.'}</Text>
           {openContracts(hero).map((c) => (
             <React.Fragment key={c.id}>
-              <ContractRow hero={hero} c={c} peace={peace} onAccept={onAccept} />
+              <Shown on={c === up} after={0.3}>
+                <ContractRow hero={hero} c={c} next={c === up} peace={peace} onAccept={onAccept} />
+              </Shown>
               {c.id === STAIR && (
                 <GiftStrip hero={hero} take={<Btn label="Take them" kind="primary" onPress={() => (playSfx('victory'), dispatch({ type: 'claimStair' }))} />}>
                   <Btn label="See all the rewards" onPress={() => setLadder(true)} />
@@ -279,7 +282,7 @@ function LadderWindow({ hero, onClose }: { hero: Hero; onClose: () => void }) {
 }
 
 /** One contract on the board. */
-function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef; peace: boolean; onAccept: (c: ContractDef, other?: boolean, from?: number) => void }) {
+function ContractRow({ hero, c, next = false, peace, onAccept }: { hero: Hero; c: ContractDef; next?: boolean; peace: boolean; onAccept: (c: ContractDef, other?: boolean, from?: number) => void }) {
   const story = storyOf(hero);
   const picked = !story.helped && jobOf(story.choice, story.pick);
   const lock = contractLock(hero, c);
@@ -293,7 +296,7 @@ function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef;
   const who = c.from ?? (c.enemy ? `${NATIONS[c.employer].name} vs ${NATIONS[c.enemy].name}` : `For the ${NATIONS[c.employer].name}`);
   return (
     <Row
-      active={c.id === storyGoal(hero)?.contract}
+      active={next || c.id === storyGoal(hero)?.contract}
       icon={(c.hunt && !night) || stair ? 'hunt' : c.id === LANTERN_ID || c.id === RECORDS ? 'lantern' : c.kind === 'front' ? 'front' : 'raid'}
       name={`${c.name}  ${'★'.repeat(c.tier)}`}
       detail={stair ? `One after another, on your own · ${top ? `best: step ${top}` : 'nobody’s tried it yet'}` : night ? nightKind(c.id, storyOf(hero).choice) : c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${c.hunt ? 'Hunt, on your own' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}

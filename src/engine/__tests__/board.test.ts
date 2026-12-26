@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { boardTab, clueOn, oldHunts, openContracts, storyContracts } from '../board';
+import { boardTab, clueOn, nextUp, oldHunts, openContracts, storyContracts } from '../board';
 import { CONTRACT_BY_ID, CONTRACTS, RANKS } from '../content';
 import { contractLock, newGame, reduce } from '../game';
 import { following, trackedGoal } from '../goal';
@@ -22,8 +22,17 @@ describe('the Contract Board', () => {
   });
   it('puts up what can be taken and the one after it, and not the war nobody’s started', () => {
     expect(ids(openContracts(hero()))).toEqual(['bog', 'border']);
-    expect(ids(openContracts(hero({ completed: { bog: 1 } })))).toEqual(['border', 'bog', 'crypt']);
+    expect(ids(openContracts(hero({ completed: { bog: 1 } })))).toEqual(['bog', 'border', 'crypt']);
     expect(ids(openContracts(hero({ renown: 9000, completed: { gate: 1 } })))).not.toContain(SUNDERING);
+  });
+  it('keeps them in the one order however far you’ve got, with the one to do now marked', () => {
+    const order = ids(CONTRACTS).filter((id) => id !== SUNDERING);
+    order.forEach((id, n) => {
+      const h = hero({ renown: 9000, completed: Object.fromEntries(order.slice(0, n).map((o) => [o, 1])) });
+      expect(ids(openContracts(h))).toEqual(order.slice(0, n + 2));
+      expect(nextUp(h)?.id).toBe(id);
+    });
+    expect(nextUp(hero({ renown: 9000, completed: Object.fromEntries(order.map((o) => [o, 1])) }))).toBeUndefined();
   });
   it('says which still have something of the story in them, and sends you back for one you missed', () => {
     const at = (over: Partial<Hero>, clues: string[], feather?: object) => hero({ ...over, story: { clues, met: 1, beaten: 0, feather } as unknown as Hero['story'] });

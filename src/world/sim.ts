@@ -6160,7 +6160,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
   sim.dt = dt;
   if (b.feather && !b.result && !p.travel && p.down <= 0) {
     const at = stepPost(b.feather, p, Math.hypot(p.vx, p.vz) < 0.6, dt);
-    if (at) feed(b, at === 'read' ? 'The feather’s pointing at something a long way off. That’s one line for Pell!' : 'Stand still, and let the feather settle...');
+    if (at) feed(b, at === 'read' ? 'It’s pointing at something far away. That’s one line for Pell!' : 'You’ve hung up Pell’s feather. Stand still till it stops swinging...');
     if (at === 'read') sim.cues.push({ type: 'sparks', x: b.feather.x, y: sim.arena.heightAt(b.feather.x, b.feather.z) + 2.4, z: b.feather.z, count: 26, speed: 4, emit: { life: 0.9, size: 0.3, color: '#ffe27a', gravity: -1, drag: 1.5 }, ring: false });
   }
   if (b.hunt) {

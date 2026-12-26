@@ -87,8 +87,8 @@ export function Scroll({ children, onScroll, onLayout, onContentSizeChange, ...r
   );
 }
 
-/** Wherever this is in a long list, that's where the list opens. */
-export function Shown({ on = true, children }: { on?: boolean; children: React.ReactNode }) {
+/** Wherever this is in a long list, that's where the list opens. (With this much of what's after it too, for how tall it is.) */
+export function Shown({ on = true, after = 0.9, children }: { on?: boolean; after?: number; children: React.ReactNode }) {
   const roll = useContext(Rolls);
   const ref = useRef<View>(null);
   const been = useRef(false);
@@ -98,8 +98,8 @@ export function Shown({ on = true, children }: { on?: boolean; children: React.R
       onLayout={() => {
         if (!on || been.current || !roll) return;
         been.current = true;
-        // (Once the rest of it's been laid out: till then there's nowhere to go. With a little of what's after it, too.)
-        requestAnimationFrame(() => ref.current?.measureInWindow((x, y, w, h) => roll.show({ x, y, w, h: h * 1.9 })));
+        // (Once the rest of it's been laid out: till then there's nowhere to go.)
+        requestAnimationFrame(() => ref.current?.measureInWindow((x, y, w, h) => roll.show({ x, y, w, h: h * (1 + after) })));
       }}
     >
       {children}

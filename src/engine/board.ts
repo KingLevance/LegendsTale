@@ -17,8 +17,9 @@ export function storyContracts(hero: Hero): ContractDef[] {
   const again = [...CAUSES, ...LANTERNS, ...KINGS].filter((c) => !contractLock(hero, c)).map((c) => c.id);
   return [...new Set([...(now ? [now] : []), ...again, ...(storyOf(hero).settled ? [SUNDERING] : [])])].map((id) => CONTRACT_BY_ID[id]);
 }
-/** Anybody's: what you haven't won yet, then what you have (the latest first), and then the next one up, so that there's
-    something to be working toward. Whatever's past that isn't up yet. */
+/** Anybody's, always in the one order, that of the way up them: what you can take, and then the next one after it, so that
+    there's something to be working toward. Whatever's past that isn't up yet. (Which is yours to do now is marked, and the
+    list opens at it: moving it to the top moved all the rest about.) */
 export function openContracts(hero: Hero): ContractDef[] {
   const story = storyContracts(hero);
   // (The King's Stair first, once there is one.)
@@ -27,11 +28,12 @@ export function openContracts(hero: Hero): ContractDef[] {
   const next = all.find((c) => contractLock(hero, c));
   return [
     ...(contractLock(hero, STAIRS) ? [] : [STAIRS]),
-    ...open.filter((c) => !hero.completed[c.id]),
-    ...open.filter((c) => hero.completed[c.id]).reverse(),
+    ...open,
     ...(next && (next.id !== SUNDERING || storyOf(hero).revealed) ? [next] : []),
   ];
 }
+/** The one of them to do now: the first you could take and haven't won. */
+export const nextUp = (hero: Hero): ContractDef | undefined => openContracts(hero).find((c) => c !== STAIRS && !hero.completed[c.id] && !contractLock(hero, c));
 /** What of the story's there is to be had on a contract, or has been: so nobody goes on one again wondering if it counts. */
 export function clueOn(hero: Hero, c: ContractDef): { text: string; todo: boolean } | null {
   const s = storyOf(hero);
