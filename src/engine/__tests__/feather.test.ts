@@ -11,7 +11,7 @@ import type { GameState } from '../types';
 
 const at = (story: Partial<Story>): GameState => {
   const s = newGame(3, 'Aria', 'fire');
-  return { ...s, hero: { ...s.hero, licensed: true, renown: 5000, story: { clues: [], met: 0, beaten: 0, ...story } } };
+  return { ...s, hero: { ...s.hero, licensed: true, bag: { staff: 2, spells: 2 }, renown: 5000, story: { clues: [], met: 0, beaten: 0, ...story } } };
 };
 const win = (s: GameState, contract: string, more: object = {}) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills: 1, loot: 0, rival: 'beaten', feather: hangsAt(s.hero, contract), ...more } });
 

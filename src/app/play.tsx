@@ -167,7 +167,11 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     else if (s.id === 'tower') {
       if (towerOpen(state.hero)) go({ kind: 'tower' });
     }
-    else setPanel(LODGE_PANEL.has(s.id) && !state.hero.housed ? { ...s, id: 'tansy' } : s);
+    else {
+      // (Back at the shop, whatever you'd borrowed goes back too.)
+      if (s.id === 'staffs') setTrial(null);
+      setPanel(LODGE_PANEL.has(s.id) && !state.hero.housed ? { ...s, id: 'tansy' } : s);
+    }
   };
   useEffect(() => {
     door.visit = visit;
@@ -371,7 +375,6 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           dispatch={dispatch}
           trial={trial}
           onTrial={setTrial}
-          onKeep={() => setWardrobe(false)}
           onClose={() => {
             setTrial(null);
             setWardrobe(false);
@@ -383,7 +386,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {panel?.id === 'arbiter' && <TowerPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel?.id === 'venn' && <StudyPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel && LODGE_PANEL.has(panel.id) && <LodgePanel key={panel.id} at={panel.id as 'tansy'} hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
-      {panel && panel.id !== 'rook' && panel.id !== 'arbiter' && panel.id !== 'venn' && !LODGE_PANEL.has(panel.id) && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} />}
+      {panel && panel.id !== 'rook' && panel.id !== 'arbiter' && panel.id !== 'venn' && !LODGE_PANEL.has(panel.id) && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} onTry={(id) => (setTrial({ staff: id }), setPanel(null))} />}
       {leaving && !passed && <SkipPanel first={world.first} onStay={() => setLeaving(false)} onLeave={leaveExam} />}
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
       {hud.siege?.reading && !hud.over && <PapersPanel key={hud.siege.reading} which={hud.siege.reading} hero={state.hero} onDone={() => runtime.putAway()} />}

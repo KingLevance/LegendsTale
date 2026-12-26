@@ -19,7 +19,8 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
   const p = sim.player;
   if (sim.cut || p.travel || p.down > 0) return null;
   if (sim.arena.kind === 'hub') {
-    if (!goal) return null;
+    // (Your bag's on the screen, and not out there: see HubHud.)
+    if (!goal || goal.who === 'bag') return null;
     const at = sim.arena.stations;
     // (Lantern House: up to your own door, and in to the desk; or to Perrin's; or Venn's, and in.)
     const { lodge } = sim.arena;

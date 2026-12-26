@@ -9,6 +9,7 @@ import { CAUSE, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_
 import { setTesting, testing, whileTesting } from './testing';
 import { payFor, STAIR, STEPS, TOP_GOLD } from './climb';
 import { forgedBy, gainsOf, giftAt, giftGold, giftWords, MARK_POWER, marksOf, owedGifts, type Perks, perksOf, powerOf, purseOf, TOP } from './stairgifts';
+import { noticed, shown } from './bag';
 import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
@@ -258,6 +259,7 @@ function buy<T extends string>(state: GameState, owned: T[], def: { id: T; name:
 
 /** The chance of gear in the spoils of a win, before what the contract's tier and a run of bad luck add. */
 const DROP = 0.3;
+const FIRST_FIND: StaffDef['id'] = 'wornbook';
 /** What the spoils of a contract of that tier could still have in them for this mage. */
 export const spoilsOf = (hero: Pick<Hero, 'staffs' | 'outfits'>, tier: number) => [
   ...Object.values(STAFFS).filter((s) => s.from === 'found' && !hero.staffs.includes(s.id) && s.rank <= tier),
@@ -309,7 +311,13 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
     // (The gear that's only to be had this way. The longer you've gone without, the likelier: never five wins running.)
     const dry = hero.dry ?? 0;
     const gear = spoilsOf(hero, c.tier);
-    if (gear.length && random() < DROP + 0.05 * c.tier + 0.15 * dry) {
+    // (The first win of all: another weapon, if they've still only the one they came with, so there's a choice to be made.)
+    const first = !Object.keys(state.hero.completed).length && hero.staffs.length === 1 && !hero.staffs.includes(FIRST_FIND);
+    if (first) {
+      drop = STAFFS[FIRST_FIND].name;
+      dropId = FIRST_FIND;
+      hero = { ...hero, staffs: [...hero.staffs, FIRST_FIND] };
+    } else if (gear.length && random() < DROP + 0.05 * c.tier + 0.15 * dry) {
       const found = gear[Math.floor(random() * gear.length)];
       drop = found.name;
       dropId = found.id;
@@ -322,7 +330,7 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
       if (spells.length && random() < 0.2) {
         const found = spells[Math.floor(random() * spells.length)];
         drop = found.name;
-        hero = { ...hero, spells: [...hero.spells, found.id] };
+        hero = learn(hero, found.id);
       }
     }
   }
@@ -380,7 +388,13 @@ export function reduce(state: GameState, action: Action): GameState {
   return { ...next, hero };
 }
 
+/** One thing happening; and whether they've come by something they've to be shown how to use. */
 function step(state: GameState, action: Action): GameState {
+  const next = act(state, action);
+  return next.hero === state.hero ? next : { ...next, hero: noticed(state.hero, next.hero) };
+}
+
+function act(state: GameState, action: Action): GameState {
   const { hero } = state;
   switch (action.type) {
     case 'buyStaff':
@@ -481,6 +495,8 @@ function step(state: GameState, action: Action): GameState {
       return { ...state, hero: action.id === 'story' ? { ...hero, aside: false } : { ...hero, tracked: action.id, aside: true } };
     case 'testing':
       return { ...state, hero: setTesting(hero, action.on) };
+    case 'bag':
+      return { ...state, hero: shown(hero, action.part) };
     case 'guide':
       return { ...state, hero: { ...hero, unguided: !hero.unguided } };
     case 'note':

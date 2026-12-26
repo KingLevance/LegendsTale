@@ -275,6 +275,8 @@ export interface Hero {
   /** How far they've got with changing shape: 1 with one to try out, 2 once it's been tried, 3 when Bim's done (see
       forms.ts). */
   shaping?: 1 | 2 | 3;
+  /** Being shown how to change what they're carrying: 1 to be shown, 2 once they have been (see bag.ts). */
+  bag?: Partial<Record<'staff' | 'spells' | 'outfit', 1 | 2>>;
   /** The most steps of the King's Stair they've ever won (see climb.ts). */
   stair?: number;
   /** What they've had for it, by step: what it was, or 'gold' in place of it (see stairgifts.ts); and which of those
@@ -463,6 +465,7 @@ export type Action =
   | { type: 'lesson'; pick?: OutfitId }
   /** The arrow on the ground, put away or got out again. */
   | { type: 'guide' }
+  | { type: 'bag'; part: 'staff' | 'spells' | 'outfit' }
   /** The note of what you're on, the same. */
   | { type: 'note' }
   /** Every weapon, outfit and spell to try, or back to your own. */

@@ -7,11 +7,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { footOf } from '../ui/buttons';
 import { useButtonLayout } from '../ui/layout';
 import { ELEMENT_COLOR, NATIONS, RANKS, SPELLS } from '../engine/content';
+import { bagDue } from '../engine/bag';
+import { trackedGoal } from '../engine/goal';
 import { MAGIC } from '../engine/schools';
 import { letterFor, storyOf, towerOpen } from '../engine/story';
 import { outfitSeen, rankOf, RESONANCE_NAME, RESONANCE_POWER, topLevel, xpToNext } from '../engine/game';
 import { titled } from '../engine/stairgifts';
 import type { Action, ContractDef, Element, GameState, Hero, SpellId } from '../engine/types';
+import { usePadKind } from '../pad/usePad';
+import { Glow } from '../ui/Glow';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, stationIcon } from '../ui/icons';
 import { Amount, Art, Bar, Button, Enter, Outlined, Pill, Plate, Say } from '../ui/kit';
@@ -96,9 +100,10 @@ function GuideButton({ on, onPress }: { on: boolean; onPress: () => void }) {
   );
 }
 
-function CornerButton({ label, onPress, icon }: { label: string; onPress: () => void; icon: string }) {
+function CornerButton({ label, onPress, icon, glow = false }: { label: string; onPress: () => void; icon: string; /** It's what you're being asked to press. */ glow?: boolean }) {
   return (
-    <Pressable onPress={onPress} hitSlop={4} style={styles.corner} accessibilityRole="button" accessibilityLabel={label}>
+    <Pressable first={glow} onPress={onPress} hitSlop={4} style={styles.corner} accessibilityRole="button" accessibilityLabel={label}>
+      {glow && <Glow round={CORNER / 2} />}
       <Icon name={icon} size={CORNER} />
     </Pressable>
   );
@@ -117,6 +122,8 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
   const { hero } = state;
   const rank = rankOf(hero.renown);
   const next = RANKS[rank + 1];
+  const packing = trackedGoal(hero)?.who === 'bag' && bagDue(hero).length > 0;
+  const pad = usePadKind();
   return (
     <Frame>
       <View pointerEvents="box-none" style={styles.top}>
@@ -146,12 +153,12 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
         <View style={styles.corners}>
           <GuideButton on={!hero.unguided} onPress={onGuide} />
           <CornerButton label="Notebook" onPress={onNotes} icon="notes" />
-          <CornerButton label="Inventory" onPress={onWardrobe} icon="bag" />
+          <CornerButton label="Inventory" onPress={onWardrobe} icon="bag" glow={packing && !away} />
           <CornerButton label="Menu" onPress={onMenu} icon="menu" />
         </View>
       </View>
       <View pointerEvents="box-none" style={styles.bottomCenter}>
-        {hud.yard && (borrowed || !hud.way) ? (
+        {hud.yard && (borrowed || (!hud.way && !packing)) ? (
           <Hint>{`${borrowed ? `Trying out: ${borrowed} · ` : 'Training yard · '}special always ready · no spell cooldowns`}</Hint>
         ) : away ? null : hud.near ? (
           <Enter key={hud.near.name}>
@@ -165,12 +172,16 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
             </View>
           </Pressable>
           </Enter>
+        ) : borrowed ? (
+          <Hint>{`Trying out: ${borrowed}. Take it out through the arch, to the training yard.`}</Hint>
+        ) : packing ? (
+          <Hint>{pad ? `Press ${pad === 'ps' ? 'Options' : 'the menu button'}, and pick the glowing bag.` : 'Tap the glowing bag, at the top right.'}</Hint>
         ) : hud.way ? null : (
           <Hint>{lodge || tower ? 'The door’s behind you.' : school ? `Talk to ${MAGIC[school].teacher} to learn a spell. The door’s behind you.` : 'Learn a spell at one of the eight schools, then take a contract at the Contract Board.'}</Hint>
         )}
       </View>
       {hud.drawn && <MyDraw lot={hud.drawn} />}
-      {!(hud.yard && borrowed) && <WaySays text={hud.way} />}
+      {!borrowed && <WaySays text={hud.way} />}
     </Frame>
   );
 }

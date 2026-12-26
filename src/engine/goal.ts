@@ -1,5 +1,6 @@
 /* The one thing you're being shown on the screen in Magacia: the story, once it's asking something of you, or whichever
    quest you're following. And who to go to about it, which is where the arrow points (see world/guide.ts). */
+import { bagGoal } from './bag';
 import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR } from './content';
 import { lessonGoal } from './forms';
 import { contractLock } from './game';
@@ -13,7 +14,7 @@ export interface Goal {
   goal: string;
   color: string;
   /** Whoever you'd see about it. (A contract's always the board, and so Venn.) */
-  who: Who | 'rook' | 'yard' | 'arbiter' | 'tansy' | 'desk' | 'door' | 'study';
+  who: Who | 'rook' | 'yard' | 'arbiter' | 'tansy' | 'desk' | 'door' | 'study' | 'bag';
   /** The contract it's done on, if it's one off the board. */
   board?: string;
   /** It's a side quest, and not the story. */
@@ -27,14 +28,14 @@ const STORY = '#b79cff';
  *  one at a time. (None while there's a lesson to be got through: that comes first.) */
 export function following(hero: Hero): { ids: (QuestId | 'story')[]; at: number } {
   const now = trackedGoal(hero);
-  if (!now || houseGoal(hero) || lessonGoal(hero)) return { ids: [], at: 0 };
+  if (!now || houseGoal(hero) || bagGoal(hero) || lessonGoal(hero)) return { ids: [], at: 0 };
   const on = underWay(hero);
   const ids = [...(storyGoal(hero) ? ['story' as const] : []), ...QUEST_LIST.filter((q) => on.includes(q)).map((q) => q.id)];
   return { ids, at: Math.max(0, ids.indexOf(now.side ? on[0].id : 'story')) };
 }
 
 export function trackedGoal(hero: Hero): Goal | null {
-  const lesson = houseGoal(hero) ?? lessonGoal(hero);
+  const lesson = houseGoal(hero) ?? bagGoal(hero) ?? lessonGoal(hero);
   if (lesson) return lesson;
   const main = storyGoal(hero);
   const q = underWay(hero)[0];

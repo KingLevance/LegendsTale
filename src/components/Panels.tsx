@@ -96,7 +96,28 @@ function spellDetail(s: SpellDef, power: number, weapon: string, form?: Element)
   return `${'★'.repeat(r.stars)} ${r.name} · ${s.element === weapon ? '✦ ' : ''}${school} · ${what[0].toUpperCase()}${what.slice(1)}${extra} · ${cost} · ${s.cooldown}s`;
 }
 
-export function StationPanel({ station, state, dispatch, onClose, onAccept, onExam }: { station: Station; state: GameState; dispatch: (a: Action) => void; onClose: () => void; onAccept: (c: ContractDef, other?: boolean) => void; onExam: () => void }) {
+/** What they can't have yet: how many there are, and what it takes, but not what they are. */
+function Unknowns({ needs }: { needs: string[] }) {
+  const all = [...new Set(needs)];
+  if (!all.length) return null;
+  return (
+    <View style={[leaf.card, { gap: 6 }]}>
+      <Text style={leaf.name}>Not for you yet</Text>
+      {all.map((need) => {
+        const n = needs.filter((o) => o === need).length;
+        return (
+          <View key={need} style={styles.unknown} accessible accessibilityLabel={`${n} more, for ${need}`}>
+            {Array.from({ length: n }, (_, i) => <View key={i} style={styles.unknownTile}><Text style={styles.unknownText}>?</Text></View>)}
+            <Signed name="lock" style={leaf.soft}>{need}</Signed>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+const rankNeed = (rank: number) => `Reach the rank of ${RANKS[rank].name}`;
+
+export function StationPanel({ station, state, dispatch, onClose, onAccept, onExam, onTry }: { onTry: (id: StaffId) => void;  station: Station; state: GameState; dispatch: (a: Action) => void; onClose: () => void; onAccept: (c: ContractDef, other?: boolean) => void; onExam: () => void }) {
   const { hero } = state;
   const gold = <Purse hero={hero} />;
   const title = station.name;
@@ -134,7 +155,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “Have a swing of anything you like. A better one makes all your spells hit harder, too.”`} right={gold} tabs={<Filters on={only} onPick={setOnly} magic />} page={only} onClose={onClose}>
         <Text style={leaf.soft}>There’s more than this about. Some weapons only turn up in the spoils of a contract, and a few belong to people who’d have to be asked: try the teachers.</Text>
-        {Object.values(STAFFS).filter((s) => ((s.from ?? 'shop') === 'shop' || hero.staffs.includes(s.id)) && passes(only, hero.staffs.includes(s.id), s.element)).map((s) => {
+        {Object.values(STAFFS).filter((s) => (((s.from ?? 'shop') === 'shop' && (FREE_GEAR || rankOf(hero.renown) >= s.rank)) || hero.staffs.includes(s.id)) && passes(only, hero.staffs.includes(s.id), s.element)).map((s) => {
           const owned = hero.staffs.includes(s.id);
           const equipped = hero.loadout.staff === s.id;
           const detail =
@@ -145,10 +166,16 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
                 : `Power ${powerOf(hero, s.id)} · a bolt every ${s.rate}s · ${s.element}`;
           return (
             <Row key={s.id} icon={weaponIcon(s)} name={isForged(hero, s.id) ? `${s.name}  ♛` : s.name} detail={detail} description={s.description} active={equipped}>
-              {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Equip" onPress={() => dispatch({ type: 'equipStaff', id: s.id })} /> : <BuyButton hero={hero} price={s.price} rank={s.rank} onBuy={() => dispatch({ type: 'buyStaff', id: s.id })} />}
+              {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Equip" onPress={() => dispatch({ type: 'equipStaff', id: s.id })} /> : (
+                <>
+                  <Btn label="Try it" onPress={() => onTry(s.id)} />
+                  <BuyButton hero={hero} price={s.price} rank={s.rank} onBuy={() => dispatch({ type: 'buyStaff', id: s.id })} />
+                </>
+              )}
             </Row>
           );
         })}
+        {!FREE_GEAR && passes(only, false) && <Unknowns needs={Object.values(STAFFS).filter((s) => (s.from ?? 'shop') === 'shop' && !hero.staffs.includes(s.id) && rankOf(hero.renown) < s.rank).sort((a, b) => a.rank - b.rank).map((s) => rankNeed(s.rank))} />}
       </Window>
     );
   }
@@ -176,7 +203,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     };
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “${bimSays(hero)}”`} right={gold} tabs={<Filters on={only} onPick={setOnly} />} page={only} onClose={onClose}>
-        {Object.values(OUTFITS).filter((r) => (r.from === 'shop' || hero.outfits.includes(r.id)) && passes(only, hero.outfits.includes(r.id))).map((r) => {
+        {Object.values(OUTFITS).filter((r) => ((r.from === 'shop' && (FREE_GEAR || rankOf(hero.renown) >= r.rank)) || hero.outfits.includes(r.id)) && passes(only, hero.outfits.includes(r.id))).map((r) => {
           const owned = hero.outfits.includes(r.id);
           const equipped = hero.loadout.outfit === r.id;
           return (
@@ -185,6 +212,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
             </Row>
           );
         })}
+        {!FREE_GEAR && passes(only, false) && <Unknowns needs={Object.values(OUTFITS).filter((r) => r.from === 'shop' && !hero.outfits.includes(r.id) && rankOf(hero.renown) < r.rank).sort((a, b) => a.rank - b.rank).map((r) => rankNeed(r.rank))} />}
       </Window>
     );
   }
@@ -199,7 +227,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “${lines[hero.spells.length % lines.length]}”`} right={gold} tabs={<Filters on={only} onPick={setOnly} mine="Learned" />} page={only} onClose={onClose}>
         {asks}
         <Text style={leaf.soft}>{resonanceNote(hero)}</Text>
-        {Object.values(SPELLS).filter((s) => !s.archived && !s.secret && s.element === station.school && passes(only, hero.spells.includes(s.id))).sort((a, b) => a.rank - b.rank || a.price - b.price).map((s) => {
+        {Object.values(SPELLS).filter((s) => !s.archived && !s.secret && s.element === station.school && (hero.spells.includes(s.id) || !spellLock(hero, s.id)) && passes(only, hero.spells.includes(s.id))).sort((a, b) => a.rank - b.rank || a.price - b.price).map((s) => {
           const owned = hero.spells.includes(s.id);
           const slot = hero.loadout.spells.indexOf(s.id);
           return (
@@ -212,6 +240,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
             </Row>
           );
         })}
+        {passes(only, false) && <Unknowns needs={Object.values(SPELLS).filter((s) => !s.archived && !s.secret && s.element === station.school && !hero.spells.includes(s.id) && spellLock(hero, s.id)).sort((a, b) => a.rank - b.rank).map((s) => `Reach ${spellLock(hero, s.id)}`)} />}
       </Window>
     );
   }
@@ -966,8 +995,8 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
   const wins: Win[] = [
     payout.levelsGained > 0 && { picture: 'level' as const, n: hero.level, over: 'LEVEL UP', name: `You’re level ${hero.level}!`, text: topLevel(hero) ? 'That’s as high as it goes.' : undefined },
     payout.rankUp && { picture: 'fame' as const, over: 'THE GUILD NAMES YOU', name: `${payout.rankUp}!`, text: rankGift(RANKS.findIndex((r) => r.name === payout.rankUp)) },
-    payout.scroll && { icon: SPELL_ICON(payout.scroll), over: 'LEARNED FROM A SCROLL', name: `${SPELLS[payout.scroll].name}!` },
-    payout.drop && { icon: form ? OUTFIT_ICON(drop as OutfitId) : drop && drop in STAFFS ? weaponIcon(STAFFS[drop as StaffId]) : 'purse', over: form ? 'THE PATTERN OF A NEW FORM' : 'FOUND IN THE SPOILS', name: `${payout.drop}!` },
+    payout.scroll && { icon: SPELL_ICON(payout.scroll), over: 'LEARNED FROM A SCROLL', name: `${SPELLS[payout.scroll].name}!`, text: 'It’s on your spell buttons.' },
+    payout.drop && { icon: form ? OUTFIT_ICON(drop as OutfitId) : drop && drop in STAFFS ? weaponIcon(STAFFS[drop as StaffId]) : 'purse', over: form ? 'THE PATTERN OF A NEW FORM' : 'FOUND IN THE SPOILS', name: `${payout.drop}!`, text: drop ? 'It’s in your Inventory, back in Magacia.' : 'It’s on your spell buttons.' },
   ].filter((w) => !!w);
   // (If there's something to be read, that has the side of it, and what you've won goes small under what you're paid.)
   const beside = news || wins.length > 0;
@@ -1052,6 +1081,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowActions: { flexDirection: 'row', gap: 7, alignItems: 'center', maxWidth: 260, justifyContent: 'flex-end' },
   locked: { ...type.small, fontFamily: fonts.heavy, color: paper.soft, textAlign: 'right', maxWidth: 150 },
+  unknown: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 },
+  unknownTile: { width: 32, height: 32, borderRadius: 9, borderWidth: 2, borderColor: paper.line, backgroundColor: 'rgba(120,90,50,0.16)', alignItems: 'center', justifyContent: 'center' },
+  unknownText: { fontFamily: fonts.title, fontSize: 19, lineHeight: 23, color: paper.soft },
   pair: { flexDirection: 'row', gap: 14, justifyContent: 'center', marginTop: 3 },
   // Something to decide.
   ask: { width: '100%', maxWidth: 610 },
