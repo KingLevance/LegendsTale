@@ -159,8 +159,9 @@ export interface Manner {
 
 const HEAVY_ARMS: ArmSwing = { back: [0.42, -0.72, -0.34], mid: [0.44, -0.86, 0.06], front: [0.34, -0.72, 0.46] };
 const WIDE = { rf: [-0.4, 0, 0.02] as Three, lf: [0.4, 0, 0.06] as Three, walk: 0 };
-/** A hand in the small of the back (from the way the trunk's turned, not the feet: see `back`). */
-const BEHIND: Three = [-0.15, -0.6, -0.46];
+/** A hand in the small of the back, the knuckles no further over than the spine (from the way the trunk's turned, not the
+    feet: see `back`). */
+const BEHIND: Three = [0.03, -0.6, -0.56];
 
 export const MANNERS: Record<OutfitId, Manner> = {
   // You. (Nothing over the usual: it's what the rest are different from.)
@@ -168,7 +169,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
   duelist: {
     dash: 'lunge',
     carry: 'enGarde',
-    run: { lean: -0.02, sink: 0.05, side: 0.42, back: 1, arm: { back: [-0.16, -0.58, -0.5], mid: BEHIND, front: [-0.13, -0.62, -0.42] } },
+    run: { lean: -0.02, sink: 0.05, side: 0.42, back: 1, arm: { back: [0.02, -0.58, -0.58], mid: BEHIND, front: [0.04, -0.62, -0.55] } },
     idle: { pose: { hip: 0.5, twist: 0.3, look: -0.72, drop: 0.07, l: BEHIND, back: 1, rf: [-0.06, 0, 0.34], lf: [0.16, 0, -0.3], walk: 0 }, breath: 0.02, rate: 0.45 },
   },
   wayfarer: {
@@ -304,7 +305,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     dash: 'carpet',
     carry: 'sceptre',
     // (Bolt upright, one hand behind him. It isn't running. It's arriving soon.)
-    run: { lean: -0.34, nod: 0.14, twist: -0.1, back: 1, arm: { back: [0.06, -0.5, -0.62], mid: [0.08, -0.52, -0.58], front: [0.12, -0.54, -0.52] } },
+    run: { lean: -0.34, nod: 0.14, twist: -0.1, back: 1, arm: { back: [0.02, -0.58, -0.6], mid: BEHIND, front: [0.05, -0.62, -0.56] } },
     idle: { pose: { lean: -0.08, nod: -0.02, l: BEHIND, back: 1, rf: [-0.18, 0, 0.1], lf: [0.18, 0, -0.02], walk: 0 }, breath: 0.012, rate: 0.2 },
   },
   starself: {
@@ -444,7 +445,8 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
       s.pump = Math.max(s.pump, go);
       if (n.left) {
         swing(g.arm, -f, 1, arm);
-        const was = lay(s, 'l', arm, go * n.arms);
+        // (Behind the back it's there at a walk as well: half swinging, it'd go through him.)
+        const was = lay(s, 'l', arm, (g.back ? Math.min(1, go * 4) : go) * n.arms);
         s.back += ((g.back ?? 0) - s.back) * was;
       }
       if (n.right) {

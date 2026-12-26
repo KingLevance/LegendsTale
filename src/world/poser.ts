@@ -19,6 +19,10 @@ const e = new THREE.Vector3();
 const q = new THREE.Quaternion();
 const qw = new THREE.Quaternion();
 const qp = new THREE.Quaternion();
+/** The trunk's own ways, as it's now turned and bent: across to the left, up it, and out of the front. */
+const TA = new THREE.Vector3();
+const TU = new THREE.Vector3();
+const TF = new THREE.Vector3();
 const at = (o: THREE.Object3D, out: THREE.Vector3) => out.setFromMatrixPosition(o.matrixWorld);
 
 const lost = new THREE.Vector3();
@@ -155,18 +159,24 @@ export class Poser {
         l.end.updateWorldMatrix(false, true);
       }
     });
+    if (s.back > 0) {
+      const [r, l] = [this.arms[0], this.arms[1]];
+      TA.subVectors(at(l.top, a), at(r.top, b)).normalize();
+      TU.addVectors(a, b).multiplyScalar(0.5).sub(at(this.hips, c));
+      TU.addScaledVector(TA, -TU.dot(TA)).normalize();
+      TF.crossVectors(TA, TU);
+    }
     for (const l of this.arms) {
-      let w = l.side < 0 ? s.r : s.l;
+      const w = l.side < 0 ? s.r : s.l;
       const open = l.side < 0 ? s.rp : s.lp;
       const swing = l.side < 0 ? s.rs : s.ls;
       if (swing > 0.999) continue;
       const tucked = Math.min(1, s.back) * (1 - swing) * (l.side > 0 ? 1 : Math.min(1, Math.max(0, -w[2] * 4 - 0.6)) * Math.min(1, Math.max(0, w[0] * 4 + 1)));
       const arm = at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c));
-      // (Behind the back: whichever way that's turned.)
-      const about = (s.hip + s.twist) * tucked;
-      const [sin, cos] = [Math.sin(about), Math.cos(about)];
-      if (about) w = [w[0] * cos + w[2] * sin, w[1], w[2] * cos - w[0] * sin];
       this.from(a, w, arm, g);
+      // (Behind the back: set against the back itself, that it goes wherever that does. By the way the feet are, the
+      // run turned his back away from under it, and he'd his arm in it to the elbow.)
+      if (tucked > 0) g.lerp(e.copy(a).addScaledVector(TA, w[0] * arm).addScaledVector(TU, w[1] * arm).addScaledVector(TF, w[2] * arm), tucked);
       if (swing > 0) g.lerp(at(l.end, e), swing);
       const pump = Math.min(1, s.pump);
       const behind = s.walk > 0 ? Math.min(1, Math.max(0, -w[2] * 1.6)) * (1 - swing) * (1 - pump) * (1 - tucked) : 0;
@@ -182,7 +192,7 @@ export class Poser {
         // Down and out, as they hang; or out behind, going (and from one to the other as it gets going, not at a stroke).
         h.copy(U).multiplyScalar(pump * 0.65 - 1).addScaledVector(L, (0.6 - 0.3 * pump) * l.side).addScaledVector(F, -0.3 - 0.7 * pump);
         // (Behind the back it's out to the side: bent downward there, the forearm looks to have been put on the wrong way.)
-        if (tucked) h.lerp(d.copy(L).multiplyScalar(cos * l.side - 0.25 * sin).addScaledVector(U, -0.12).addScaledVector(F, -sin * l.side - 0.25 * cos), tucked);
+        if (tucked) h.lerp(d.copy(TA).multiplyScalar(l.side).addScaledVector(TU, -0.12).addScaledVector(TF, -0.25), tucked);
       }
       this.bend(l, g, h);
       if (open > 0) {

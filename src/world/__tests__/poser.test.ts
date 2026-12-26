@@ -62,7 +62,9 @@ describe('a figure put into a stance', () => {
   it('has a hand behind the back behind it however the trunk is turned, and that elbow out to the side', () => {
     for (const hip of [0, 0.5, 0.9]) {
       const { root, all } = figure();
-      new Poser(root, root).apply({ ...REST, hip, twist: 0.3, l: [-0.15, -0.6, -0.46], back: 1 });
+      // (The clip under it turns the trunk too, on the run.)
+      all.chest.rotation.y += hip - 0.4;
+      new Poser(root, root).apply({ ...REST, hip, twist: 0.3, l: [0.03, -0.6, -0.56], back: 1 });
       const at = (n: string) => new THREE.Vector3().setFromMatrixPosition(all[n].matrixWorld);
       const across = at('upperarml').sub(at('upperarmr')).normalize();
       const behind = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), across);
