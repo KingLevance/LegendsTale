@@ -5,7 +5,7 @@
    The contracts can be taken in any order, so nothing said on one leans on another. */
 import { ENDING, free, isKing, jobOf, KING, PERRIN_AFTER, PICKING, SUMMONS, VENN_AFTER_ALL, type Ending } from './after';
 import { CONTRACTS, SPELLS } from './content';
-import { ENOUGH, featherLeft, pellWaiting, type Feather } from './feather';
+import { featherLeft, hangsAt, pellWaiting, type Feather } from './feather';
 import { HEIR } from './heir';
 import { BELL, EMBERS, FOUND, HAND, MATCHED, RECORDS, STONES, TOMBS, TRUCE } from './records';
 import type { Hero, SpellId } from './types';
@@ -646,7 +646,15 @@ export function storySoFar(hero: Hero): string[] {
 }
 
 /** Whichever of the contracts with a clue in it comes next. */
-const nextJob = (s: Story) => CONTRACTS.find((c) => CLUES.includes(c.id) && !s.clues.includes(c.id))!.name;
+const nextJob = (s: Story) => CONTRACTS.find((c) => CLUES.includes(c.id) && !s.clues.includes(c.id))!;
+
+/** Where to go for it, short enough for the corner of the screen. (A fight can be won with Perrin still standing, and the
+    clue's Perrin's to give: then it's back there, and why.) */
+function nextClue(hero: Hero, which: string): string {
+  const c = nextJob(storyOf(hero));
+  if (hero.completed[c.id]) return `Clue ${which}: win ${c.name} again, and ${RISING[c.id].side === 'foe' ? 'beat Perrin' : 'talk to Perrin'} this time.`;
+  return `Clue ${which}: win ${c.name}, in the Contracts tab.${hangsAt(hero, c.id) ? ' Hang up Pell’s feather there too.' : ''}`;
+}
 
 /** What to do next in the story, for the corner of the screen and the notebook. */
 export function storyGoal(hero: Hero): { title: string; goal: string; contract?: string; pell?: boolean; job?: boolean } | null {
@@ -662,8 +670,8 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
     if (comparing(hero)) return { title: 'Whose Handwriting Is It?', goal: 'Take the two letters to Perrin, by the fountain.' };
     if (s.searched) return { title: 'The Evening Bell', goal: 'Go back to Drakmoor Gate, and show both captains the letters before the bell rings.', contract: BELL };
     if (s.matched) return { title: 'The Record House', goal: 'Sneak into the Concord’s Record House with Perrin, and find out what they’re hiding.', contract: RECORDS };
-    if (left === CLUES.length && !hang) return { title: 'Mage for Hire', goal: `Take your first job from the Contracts tab at the Contract Board: ${nextJob(s)}.`, job: true };
-    if (left) return { title: 'Something Doesn’t Add Up', goal: `Your next job is in the Contracts tab: ${nextJob(s)}. Clues found: ${CLUES.length - left} of ${CLUES.length}.${hang ? ` Hang up Pell’s feather on the way: ${ENOUGH - hang} of ${ENOUGH}.` : ''}`, job: true };
+    if (left === CLUES.length && !hang) return { title: 'Mage for Hire', goal: `Take your first job from the Contracts tab at the Contract Board: ${nextJob(s).name}.`, job: true };
+    if (left) return { title: 'Something Doesn’t Add Up', goal: nextClue(hero, `${CLUES.length - left + 1} of ${CLUES.length}`), job: true };
     if (hang) return { title: 'A Tiny Bit Lighter', goal: `Hang up Pell’s feather in ${hang === 1 ? 'one more place' : 'two places'}. Any contract you’ve been on with Perrin will do.` };
     return { title: 'Drakmoor Gate', goal: 'Meet Perrin at the Siege of Drakmoor Gate.', contract: GATE };
   }

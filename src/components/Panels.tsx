@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Press as Pressable, Scroll as ScrollView } from '../ui/Press';
 import { CONTRACT_BY_ID, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
-import { boardTab, type BoardTab, oldHunts, openContracts, storyContracts } from '../engine/board';
+import { clueOn, boardTab, type BoardTab, oldHunts, openContracts, storyContracts } from '../engine/board';
 import { type BoonId, BOONS, payFor, REST, STAIR, startFrom, SUMMIT, TOP_GOLD } from '../engine/climb';
 import { inFormOf, rarityOf } from '../engine/rarity';
 import { isForged, perksOf, powerOf } from '../engine/stairgifts';
@@ -283,6 +283,7 @@ function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef;
   const story = storyOf(hero);
   const picked = !story.helped && jobOf(story.choice, story.pick);
   const lock = contractLock(hero, c);
+  const clue = clueOn(hero, c);
   const wins = hero.completed[c.id] ?? 0;
   const best = hero.grades?.[c.id];
   const night = NIGHT_IDS.includes(c.id);
@@ -296,7 +297,12 @@ function ContractRow({ hero, c, peace, onAccept }: { hero: Hero; c: ContractDef;
       icon={(c.hunt && !night) || stair ? 'hunt' : c.id === LANTERN_ID || c.id === RECORDS ? 'lantern' : c.kind === 'front' ? 'front' : 'raid'}
       name={`${c.name}  ${'★'.repeat(c.tier)}`}
       detail={stair ? `One after another, on your own · ${top ? `best: step ${top}` : 'nobody’s tried it yet'}` : night ? nightKind(c.id, storyOf(hero).choice) : c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${c.hunt ? 'Hunt, on your own' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
-      foes={<FoeMarks c={c} />}
+      foes={
+        <>
+          <FoeMarks c={c} />
+          {clue && !lock && <Text style={[leaf.soft, { fontFamily: fonts.heavy, color: clue.todo ? paper.gold : paper.good }]}>{clue.text}</Text>}
+        </>
+      }
       description={picked && c.id === picked.id ? picked.means : c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
     >
       {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}
@@ -1009,7 +1015,7 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
                         {REVEAL.text}
                       </Told>
                     ) : payout.clue ? (
-                      <Told over="SOMETHING DOESN’T ADD UP" title={RISING[payout.clue].clue.title}>
+                      <Told over={`SOMETHING DOESN’T ADD UP · CLUE ${story.clues.length} OF ${CLUES.length}`} title={RISING[payout.clue].clue.title}>
                         {RISING[payout.clue].clue.text}
                       </Told>
                     ) : null}

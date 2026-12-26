@@ -1,10 +1,11 @@
 /* The Contract Board, sorted: the story's own work, the side quests, and the contracts anybody can take. Each contract is
    under one of them and no other, so nobody sets out on the wrong sort of thing by mistake. */
 import { CAUSES, CONTRACT_BY_ID, CONTRACTS, HUNTS, KINGS, LANTERNS, STAIRS } from './content';
+import { hangsAt } from './feather';
 import { contractLock } from './game';
 import { trackedGoal } from './goal';
 import { nextStep, underWay } from './quests';
-import { storyGoal, storyOf, SUNDERING } from './story';
+import { CLUES, storyGoal, storyOf, SUNDERING } from './story';
 import type { ContractDef, Hero } from './types';
 
 export type BoardTab = 'main' | 'side' | 'contracts';
@@ -30,6 +31,14 @@ export function openContracts(hero: Hero): ContractDef[] {
     ...open.filter((c) => hero.completed[c.id]).reverse(),
     ...(next && (next.id !== SUNDERING || storyOf(hero).revealed) ? [next] : []),
   ];
+}
+/** What of the story's there is to be had on a contract, or has been: so nobody goes on one again wondering if it counts. */
+export function clueOn(hero: Hero, c: ContractDef): { text: string; todo: boolean } | null {
+  const s = storyOf(hero);
+  if (!CLUES.includes(c.id) || s.letters || s.revealed || hero.licensed === false) return null;
+  const found = s.clues.includes(c.id);
+  const hang = hangsAt(hero, c.id);
+  return { text: `${found ? '✓ Clue found' : '◆ Perrin has a clue for you here'}${hang ? ' · ◆ Hang up Pell’s feather here' : ''}`, todo: !found || hang };
 }
 /** Hunts done with, for another go. (One that's still wanted is on its quest.) */
 export const oldHunts = (hero: Hero): ContractDef[] =>

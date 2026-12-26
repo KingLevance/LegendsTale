@@ -25,7 +25,7 @@ describe('Pell’s feather', () => {
     expect(trackedGoal(s.hero)?.who).toBe('arcane');
     s = reduce(s, { type: 'feather', telling: 'ask' });
     expect([pellWaiting(s.hero), featherLeft(s.hero)]).toEqual([null, ENOUGH]);
-    expect(storyGoal(s.hero)!.goal).toContain('0 of 2');
+    expect(storyGoal(s.hero)!.goal).toContain('Hang up Pell’s feather there too');
     // (However the fight goes, it's been hung up; and once is enough in one place.)
     s = win(s, CLUES[1], { victory: false });
     expect(s.lastPayout!.feather).toBe(1);

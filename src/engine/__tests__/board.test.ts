@@ -1,10 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
-import { boardTab, oldHunts, openContracts, storyContracts } from '../board';
+import { boardTab, clueOn, oldHunts, openContracts, storyContracts } from '../board';
 import { CONTRACTS } from '../content';
 import { contractLock, newGame, reduce } from '../game';
 import { following, trackedGoal } from '../goal';
 import { QUEST_LIST } from '../quests';
-import { GATE, SUNDERING } from '../story';
+import { GATE, storyGoal, SUNDERING } from '../story';
 import type { Hero } from '../types';
 
 const hero = (over: Partial<Hero> = {}): Hero => ({ ...newGame(1, 'Aria', 'fire').hero, licensed: true, ...over });
@@ -24,6 +24,17 @@ describe('the Contract Board', () => {
     expect(ids(openContracts(hero()))).toEqual(['bog', 'border']);
     expect(ids(openContracts(hero({ completed: { bog: 1 } })))).toEqual(['border', 'bog', 'crypt']);
     expect(ids(openContracts(hero({ renown: 9000, completed: { gate: 1 } })))).not.toContain(SUNDERING);
+  });
+  it('says which still have something of the story in them, and sends you back for one you missed', () => {
+    const at = (over: Partial<Hero>, clues: string[], feather?: object) => hero({ ...over, story: { clues, met: 1, beaten: 0, feather } as unknown as Hero['story'] });
+    const [bog, border] = CONTRACTS;
+    const h = at({ completed: { bog: 1 } }, ['bog'], { hung: [] });
+    expect(clueOn(h, bog)).toEqual({ text: '✓ Clue found · ◆ Hang up Pell’s feather here', todo: true });
+    expect(clueOn(at({}, ['bog'], { hung: ['bog'] }), bog)).toEqual({ text: '✓ Clue found', todo: false });
+    expect(clueOn(h, border)!.text).toMatch(/Perrin has a clue/);
+    expect(storyGoal(h)!.goal).toBe('Clue 2 of 6: win Border Skirmish, in the Contracts tab. Hang up Pell’s feather there too.');
+    expect(storyGoal(at({ completed: { bog: 1, border: 1 } }, ['bog'], { hung: ['bog', 'border'], crossed: true }))!.goal).toBe('Clue 2 of 6: win Border Skirmish again, and beat Perrin this time.');
+    expect(clueOn(hero({ story }), bog)).toBeNull();
   });
   it('keeps hunts out of the contracts, and one that’s wanted with its quest', () => {
     const h = hero({ quests: { earth: 2 }, completed: { bramble: 1, pit: 2 } });
