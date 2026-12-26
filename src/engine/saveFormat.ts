@@ -56,6 +56,9 @@ export function deserialize(raw: string | null): GameState | null {
         s.hero.loadout.spells.push(KINGS_SPELL);
       }
     }
+    // (Step 90 of the Stair had something else on it before Subjugate: whoever's won it already is owed that.)
+    const { gifts } = s.hero;
+    if (gifts?.[90] && gifts[90] !== 'subjugate' && gifts[90] !== 'gold') delete gifts[90];
     // (Told about Hollin at the board, before there was a tower to be told it in, and not been yet: asked up there now.)
     const at = s.hero.story;
     if (at?.choice === 'uphold' && at.heard && !at.invited && !at.caused) delete at.heard;

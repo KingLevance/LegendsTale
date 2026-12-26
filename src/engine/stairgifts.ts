@@ -127,8 +127,9 @@ const LADDER_ROWS: GiftRow[] = [
   gain('ease', 3), { title: 'twicecrowned' }, gain('might', 3), { perk: 'head' }, { forge: ['aethercannon'] },
   gain('quick', 3), { scroll: ['pyrebeast', 'grudgestar', 'worldshaker', 'eyeofstorm'] }, gain('feet', 8), { purse: true }, { forge: ['dawnmirror', 'heartstrings'] },
   // 9
-  gain('heart', 4), { trail: 'soot' }, gain('spring', 7), { perk: 'again' }, { forge: ['wardrum'] },
-  gain('mana', 7), { title: 'stillhere' }, gain('might', 4), { scroll: ['gravemoon', 'scalesoftruth', 'blizzard', 'dawnlances'] }, { forge: ['sealtags'] },
+  gain('heart', 4), { trail: 'soot' }, gain('spring', 7), { perk: 'again' }, { forge: ['wardrum', 'sealtags'] },
+  gain('mana', 7), { title: 'stillhere' }, gain('might', 4), { scroll: ['gravemoon', 'scalesoftruth', 'blizzard', 'dawnlances'] },
+  { scroll: ['subjugate'] },
   // 10
   gain('guard', 3), { purse: true }, gain('ease', 3), { perk: 'wide' }, { forge: 'all' },
   gain('fury', 7), { title: 'nearly' }, gain('quick', 3), { trail: 'colors' }, { form: 'kingsfear', title: 'scared' },

@@ -529,6 +529,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   grudgestar: { clip: 'Spellcast_Raise', time: 0.6 },
   blooddraw: { clip: 'Spellcast_Raise', time: 0.9 },
   longwaydown: { clip: 'Walking_A', time: 0.6 },
+  subjugate: { clip: 'Idle', time: 0.6 },
   pyrebeast: { clip: 'Spellcast_Raise', time: 1.4 },
   skyspiral: { clip: 'Unarmed_Melee_Attack_Kick', time: 0.5 },
   thunderfang: { clip: 'Spellcast_Shoot', time: 0.4 },
@@ -3591,7 +3592,7 @@ export class WorldScene {
     if (ch) {
       v.swat = Math.min(1, Math.max(0, (v.swat ?? 0) + (u.pester && !v.floored && !(u.frozen ?? 0) ? dt * 5 : -dt * 7)));
       v.volts = Math.min(1, Math.max(0, (v.volts ?? 0) + (u.shocked && !v.floored ? dt * 14 : -dt * 5)));
-      v.knelt = Math.min(1, Math.max(0, (v.knelt ?? 0) + (u.rook?.kneel ? dt : -dt) / 0.9));
+      v.knelt = Math.min(1, Math.max(0, (v.knelt ?? 0) + (u.rook?.kneel ? dt : u.cowed ? dt * 3 : -dt) / 0.9));
       ch.stance = caught?.stance ?? (rolls > 0 && !v.floored ? rolling(rolls) : v.volts > 0.01 && !v.floored ? convulsing(this.clock, u.uid, v.volts) : v.swat > 0.01 && !v.floored ? swatting(this.clock, u.uid, v.swat) : v.knelt > 0.005 ? kneeling(v.knelt) : null);
       if (v.bare !== !!caught?.bare) {
         v.bare = !!caught?.bare;

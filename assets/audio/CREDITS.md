@@ -8,7 +8,7 @@
     SFX", "40 CC0 water / splash / slime SFX", "80 CC0 creature SFX", "80 CC0 creature SFX #2", "100 CC0 metal and wood SFX"
   - artisticdude: "Swishes Sound Pack", "Freeze Spell"; StarNinjas: "Cave In"; NenadSimic: "Muffled Distant Explosion"; Joth: "Chunky
     Explosion"; EZduzziteh: "Explosions"; WuxiaScrub: "Rain & Long Thunder"; qubodup: "Earth Element Magic Spell"; Zodik: "Deep Choir"
-  (The Long Way Down's two are some of these laid over one another, by `scripts/mix-tower-voice.sh`.)
+  (The Long Way Down's two are some of these laid over one another, by `scripts/mix-tower-voice.sh`; and Subjugate's two, by `scripts/mix-look-voice.sh`.)
 - Elemental cast sounds, block, bow, magic hit and explosion: made for Godwars (our own).
 - The locusts (`swarm.wav`): our own, made by `scripts/make-swarm.py`.
 - The evening bell (`bell.wav`): our own, made by `scripts/make-bell.py`.

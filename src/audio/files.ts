@@ -91,6 +91,7 @@ export const VOICE_FILES: Record<string, { rise: number; hit: number }> = {
   earthdrum: { rise: require('../../assets/audio/voices/rise_earthdrum.m4a'), hit: require('../../assets/audio/voices/hit_earthdrum.m4a') },
   gravemoon: { rise: require('../../assets/audio/voices/rise_gravemoon.m4a'), hit: require('../../assets/audio/voices/hit_gravemoon.m4a') },
   longwaydown: { rise: require('../../assets/audio/voices/rise_longwaydown.m4a'), hit: require('../../assets/audio/voices/hit_longwaydown.m4a') },
+  subjugate: { rise: require('../../assets/audio/voices/rise_subjugate.m4a'), hit: require('../../assets/audio/voices/hit_subjugate.m4a') },
   bloodeclipse: { rise: require('../../assets/audio/voices/rise_bloodeclipse.m4a'), hit: require('../../assets/audio/voices/hit_bloodeclipse.m4a') },
   mindthestep: { rise: require('../../assets/audio/voices/rise_mindthestep.m4a'), hit: require('../../assets/audio/voices/hit_mindthestep.m4a') },
   afraidofthedark: { rise: require('../../assets/audio/voices/rise_afraidofthedark.m4a'), hit: require('../../assets/audio/voices/hit_afraidofthedark.m4a') },

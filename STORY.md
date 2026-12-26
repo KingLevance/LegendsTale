@@ -186,6 +186,8 @@ Every step has something on it to keep, whatever happens on the next one (`src/e
 
 Each time round is how the King told it afterwards. The first is **As It Happened**. Then it's **As He Told It Later**, and there are more of them, and they had guards, and it was dark, and they were giants, and nobody would help him. The second time round he promotes them (the Count is an Archduke, the Bramble is the Whole Forest: `grand` in climb.ts), and nobody's ever just themselves "again". By the tenth he still dreams about it. So it isn't the same ten people ten times. It's one frightened old man making it worse every time he tells it.
 
+**The ninetieth step** has the last thing he knew that nobody else does (**Subjugate**). He never had to fight most of the people he fought. He looked at them, and that was that. The ones who stayed on their feet are the ones he built the Stair for.
+
 **The hundredth step** is you, the way he dreamed about you: black as the inside of a chimney, fire in the cracks, and all nine of his crowns broken and going round behind you. He never had a word for it. Beat that and the crowns come over to you, one at a time. It's the best shape there is and it's the one that was always yours (**What Scared the King**), and you can go by “Who Scared the King” if you like. Bim asks you to stand a bit further off. Past that there's nothing new up there, only more of it, for whoever wants it.
 
 ## Ideas kept for later

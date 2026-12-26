@@ -26,6 +26,7 @@ const n = (x: number) => Math.round(x).toLocaleString('en-US');
 export function amountOf(s: SpellDef, power: number): { amount: string; of: string } {
   const a = s.potency * power;
   if (s.id === 'blooddraw') return { amount: '1 of 8', of: 'which one’s luck' };
+  if (s.id === 'subjugate') return { amount: 'Knockout', of: 'for anybody much weaker' };
   if (s.id === 'locustswarm') return { amount: 'Distracts', of: 'no damage' };
   if (s.id === 'scalesoftruth') return { amount: `${n(a)}+`, of: 'damage' };
   if (s.id === 'grudgestar') return { amount: `${n(a)}+`, of: 'damage, more the more it takes' };

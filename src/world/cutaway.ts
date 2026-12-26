@@ -10,6 +10,7 @@
    This file is the stage they play on and the words they're written in (`on`, `seg`, `beats`, `cam`, `card`, `chip`,
    `finish`, `hold`, `prop`...). The scripts themselves are in moves.ts. Nothing here touches three.js: what's to be
    seen goes out as cues (cards, sparks, lights, bolts, animations) that the scene picks up. */
+import type { Fate } from './subjugate';
 import type { Element } from '../engine/types';
 import type { Card } from './fxkit';
 import type { Emit } from './vfx';
@@ -736,6 +737,9 @@ export interface MoveKit extends CutKit {
   /** Everyone of theirs still alive within `r` of a point, nearest first, on their feet and held there `sec` seconds (the
    *  great, not so long), helpless; `live`: with lightning going through them, for all to see. */
   jolt(x: number, z: number, r: number, sec: number, live: boolean): Unit[];
+  /** Looked at the way the King used to: out cold, on one knee, or still standing, by how strong they are next to you (see
+   *  subjugate.ts). Nothing, if it's nobody it'd mean anything to. */
+  subdue(u: Unit): Fate | null;
 }
 
 /** A move's cutaway: the script, how long it runs, how far off its foe may be, and how wide it catches others round
@@ -767,6 +771,7 @@ let K: CutKit;
 let restoring: MoveKit['restore'] | null = null;
 let smiting: MoveKit['smite'] | null = null;
 let jolting: MoveKit['jolt'] | null = null;
+let subduing: MoveKit['subdue'] | null = null;
 let A: ActKit;
 let Q: Cue[];
 let F: Feel;
@@ -794,6 +799,7 @@ export function runCut(sim: Sim, kit: MoveKit, cues: Cue[], feel: Feel, def: Cut
   restoring = kit.restore;
   smiting = kit.smite;
   jolting = kit.jolt;
+  subduing = kit.subdue;
   const c = sim.cut!;
   S = sim;
   C = c;
@@ -1062,6 +1068,8 @@ export function crater(x: number, z: number, r: number) {
 }
 /** The ground let down in ten rings of steps, one inside the other, `deep` at the middle. */
 export const tiers = (x: number, z: number, r: number, deep: number, way: number) => K.dig(x, z, r, deep, way);
+/** (A cutaway.) What one look does to them. */
+export const subdue = (u: Unit) => subduing?.(u) ?? null;
 /** (A cutaway.) You and yours get back so much of your health (0..1). */
 export const mend = (share: number) => restoring?.(share);
 /** Its caster struck by it. (Only a great move's.) */

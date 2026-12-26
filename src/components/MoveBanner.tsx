@@ -16,7 +16,7 @@ export function MoveBanner({ name, note, spell, color, seconds, hits, dealt, tot
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Frame name={name} spell={spell} color={color} seconds={seconds} width={width} height={height} />
       {note ? <Note key={note} note={note} color={color} left={side} bottom={bar + height * 0.06} /> : null}
-      {hits >= 2 || total ? (
+      {hits >= 2 || (total && dealt > 0) ? (
         <View style={[styles.count, { right: side, top: bar + height * 0.16 }]}>
           {hits >= 2 ? (
             <View style={styles.countRow}>
@@ -24,7 +24,7 @@ export function MoveBanner({ name, note, spell, color, seconds, hits, dealt, tot
               <Text style={styles.countWord}> HITS</Text>
             </View>
           ) : null}
-          {total ? <Total dealt={dealt} color={color} /> : null}
+          {total && dealt > 0 ? <Total dealt={dealt} color={color} /> : null}
         </View>
       ) : null}
     </View>

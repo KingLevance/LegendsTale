@@ -35,7 +35,7 @@ describe('what’s on the King’s Stair', () => {
       if ('trail' in row) expect(TRAILS[row.trail]).toBeTruthy();
       if ('title' in row) expect(TITLES[row.title!]).toBeTruthy();
       // (Every fifth's a big one, and nothing else is.)
-      expect([step, 'form' in row || 'staff' in row || 'forge' in row || step === 40]).toEqual([step, isBig(step)]);
+      expect([step, 'form' in row || 'staff' in row || 'forge' in row || step === 40 || step === 90]).toEqual([step, isBig(step)]);
     }
     // (And every form that's only to be had there, is; and every weapon has a step it's made over at.)
     for (const o of Object.values(OUTFITS)) if (o.from === 'stair') expect(rowAt(stepOf(o.id)!)).toMatchObject({ form: o.id });

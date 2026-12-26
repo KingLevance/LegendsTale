@@ -70,6 +70,7 @@ import { melt, type Snow } from './snowfield';
 import './spellcuts4';
 import './pyrebeast';
 import './longwaydown';
+import { type Fate, fateOf, KNEEL_TIME, PAUSE } from './subjugate';
 import './fangs';
 import './palms';
 import './spellcuts6';
@@ -472,6 +473,8 @@ export interface Unit {
   pester?: number;
   /** Seconds left of lightning going through him (see shocked.ts): he can't lift a finger. */
   shocked?: number;
+  /** Seconds left of being kept on one knee by a look from you (see subjugate.ts). */
+  cowed?: number;
   /** One of yours who can hear your drum: seconds left of hitting harder and faster. */
   roused?: number;
   /** A training dummy in Magacia's yard: where it stands (it walks back there, and gets up again there). */
@@ -936,6 +939,7 @@ function stepDummy(sim: Sim, u: Unit, dt: number) {
     if ((u.state as UnitState) === 'dead') return;
   }
   if (u.pester) u.pester = Math.max(0, u.pester - dt);
+  if (u.cowed) u.cowed = Math.max(0, u.cowed - dt);
   if (u.shocked && u.down <= 0) u.shocked = Math.max(0, u.shocked - dt);
   if (u.down > 0) u.down -= dt;
   else if (u.stun > 0) u.stun -= dt;
@@ -2201,7 +2205,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   // (Whoever's keeping a post gives up before it comes to that.)
   if (u.keeper && sim.battle?.sunder?.stage === 'posts' && sim.battle.sunder.posts.some((q) => q.by[0] === u)) u.hp = Math.max(1, u.hp);
   if (u.rook) u.hp = Math.max(sim.battle?.king ? floorOfKing(sim.battle.king, u) : sim.battle?.sunder ? floorOfRook(sim.battle.sunder, u) : u.rook.arb && sim.battle?.siege ? floorOf(sim.battle.siege, u) : 1, u.hp); // (nobody dies in the ring)
-  if (fromPlayer && u.team === 1 && amount > 0) {
+  if (fromPlayer && u.team === 1 && amount > 0 && !faints) {
     if (!u.popAmt) {
       u.popAmt = 0;
       u.popAt = sim.clock ?? 0;
@@ -2229,7 +2233,7 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   if (u.hp <= 0 && duelling(sim, u)) u.hp = 1; // (the fight the opening shot is about doesn't end before it's seen)
   if (fromPlayer && u.team === 1 && amount > 0 && !tick && !sim.cut) punchy(sim, u, Math.min(amount, u.hp + amount));
   // The harm you do fills your special move's meter (not the move's own, though).
-  if (fromPlayer && u.team === 1) sim.menace += Math.min(amount, u.hp + amount) / u.maxHp;
+  if (fromPlayer && u.team === 1 && !faints) sim.menace += Math.min(amount, u.hp + amount) / u.maxHp;
   if (fromPlayer && u.team === 1 && !sim.cut) sim.player.surge = Math.min(1, sim.player.surge + Math.min(amount, u.hp + amount) * surgeRate + (u.hp <= 0 ? SURGE_KILL : 0));
   // (Not for burning, which would be one long flash of it.)
   if (!tick) u.flash = fromPlayer ? 0.26 : 0.18;
@@ -2252,10 +2256,10 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   if (u.sworn || u.keeper || (u.warden && !sim.battle?.night)) return; // (it was never one of the army: nobody's reserves pay for it)
   const b = sim.battle;
   if (!b) return;
-  if (b.contract.kind === 'front') b.tickets[u.team] = Math.max(0, b.tickets[u.team] - (fromPlayer && u.team === 1 ? HERO_KILL : 1));
+  if (b.contract.kind === 'front') b.tickets[u.team] = Math.max(0, b.tickets[u.team] - (fromPlayer && u.team === 1 && !faints ? HERO_KILL : 1));
   if (fromPlayer && u.team === 1) {
     b.kills++;
-    if (u.def.kind === 'boss' || u.def.kind === 'brute') feed(b, `You felled ${b.climb && u.def.kind === 'boss' ? u.def.name : `a ${u.def.name}`}!`);
+    if (!faints && (u.def.kind === 'boss' || u.def.kind === 'brute')) feed(b, `You felled ${b.climb && u.def.kind === 'boss' ? u.def.name : `a ${u.def.name}`}!`);
     if (b.scroll?.is === 'held' && SCROLL_BEARERS.has(u.def.kind)) {
       const s = freeSpot(sim.arena, u.x, u.z, 0.5);
       b.scroll.is = 'lying';
@@ -2269,6 +2273,32 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     const kind: Pickup['kind'] = roll < 0.5 ? 'gold' : roll < 0.75 ? 'mana' : roll < 0.9 ? 'health' : 'gold';
     if (roll < 0.9 || fromPlayer) sim.pickups.push({ id: sim.nextId++, kind, x: u.x, y: u.y, z: u.z, amount: kind === 'gold' ? Math.round(u.def.bounty * b.contract.tier * (0.6 + sim.random() * 0.8)) : 1, life: 25 });
   }
+}
+
+/** Nobody's being struck: they're fainting (see `subdue`). It's no harm done, and the line isn't as afraid of it as of a blow. */
+let faints = false;
+/** One look at them (see subjugate.ts): what came of it. (`power`: yours.) */
+function subdue(sim: Sim, u: Unit, power: number): Fate | null {
+  if (u.state === 'dead' || u.team !== 1 || u.post || u.statue || u.look === 'husk') return null;
+  const h = sim.battle?.hunt;
+  const king = !!u.rook?.king;
+  const paired = !!duelling(sim, u);
+  const somebody = !!u.rook || !!u.keeper || !!u.look || !!u.figure || h?.who === u || paired;
+  // (Whoever's only there because somebody shouted for guards isn't staying for this.)
+  const fate: Fate = king ? 'stood' : h?.guards.includes(u) ? 'out' : fateOf(u.maxHp / Math.max(1, power), somebody);
+  if (fate === 'out') {
+    faints = true;
+    damageUnit(sim, u, u.hp + 1, true, 'arcane', true, true);
+    faints = false;
+    u.flash = 0;
+    if ((u.state as UnitState) === 'dead') return fate;
+  }
+  // (A king it doesn't trouble: he's king.ts's to move. Nor two who are locked blade to blade.)
+  if (king || paired) return 'stood';
+  Object.assign(u, { state: 'move', timer: 0, charge: 0, brace: 0, chain: 0, roll: 0, stun: Math.max(u.stun, fate === 'stood' ? PAUSE : KNEEL_TIME) });
+  if (fate !== 'stood') u.cowed = KNEEL_TIME;
+  if (h?.who === u) Object.assign(h, { move: 'none', wait: Math.max(h.wait, u.stun + 0.3) });
+  return fate === 'out' ? 'knelt' : fate;
 }
 
 /** A blow of Winterkeep's is landing. (Whose blow is being struck: see stepActs.) */
@@ -5292,6 +5322,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   if (u.roused) u.roused = Math.max(0, u.roused - dt);
   if (u.pester) u.pester = u.state === 'dead' ? 0 : Math.max(0, u.pester - dt);
   if (u.shocked && u.state === 'dead') u.shocked = 0;
+  if (u.cowed) u.cowed = u.state === 'dead' ? 0 : Math.max(0, u.cowed - dt);
   if (u.strung && u.state !== 'dead' && (u.strung -= dt) <= 0) {
     unstring(u);
     startAct(sim, 'strung.snap', 'shadow', { x: u.x, y: u.y, z: u.z, pow: u.snap ?? 0, targets: [u] });
@@ -6654,6 +6685,7 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
       }
       return caught.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
     },
+    subdue: (u) => subdue(sim, u, stats.power),
     restore(share) {
       p.hp = Math.min(stats.maxHp, p.hp + stats.maxHp * share);
       for (const u of sim.units) if (u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < 40) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * share);
