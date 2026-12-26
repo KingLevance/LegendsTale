@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { CONTRACT_BY_ID, CONTRACTS, DYES, SKIN_TONES, FREE_GEAR, OPEN_CONTRACTS, OUTFITS, RANKS, SPELLS, STAFFS } from '../content';
+import { CONTRACT_BY_ID, CONTRACTS, DYES, SKIN_TONES, FREE_GEAR, OUTFITS, RANKS, SPELLS, STAFFS } from '../content';
 import { seenAs, spoilsOf, scrollFor, spellLock, appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, rankOf, reduce, resonanceOf, robeColorOf } from '../game';
 import { CLUES, gateReady } from '../story';
 import { deserialize, serialize } from '../saveFormat';
@@ -170,20 +170,27 @@ describe('game rules', () => {
     expect(reduce(won, { type: 'dismissPayout' }).lastPayout).toBeNull();
   });
 
-  (OPEN_CONTRACTS ? it : it.skip)('while contracts are open, a newly licensed mage can take any of them', () => {
-    const s = licensed(newGame(1, 'Aria', 'fire'));
-    // (All but the Sundering, which isn't posted until the story's got to it: see siege.test.ts.)
-    expect(CONTRACTS.filter((c) => contractLock(s.hero, c)).map((c) => c.id)).toEqual(['sundering']);
+  it('opens one contract at a time, by winning the one before and the rank that comes with it', () => {
+    let s = licensed(newGame(1, 'Aria', 'fire'));
+    const open = () => CONTRACTS.filter((c) => !contractLock(s.hero, c)).map((c) => c.id);
+    expect(open()).toEqual(['bog']);
+    expect(contractLock(s.hero, CONTRACT_BY_ID.border)).toBe('Win Marsh Road Bones first');
+    // (Once each's enough, with hardly anybody felled by you: nobody has to take the same one again for the rank.)
+    for (const [i, c] of CONTRACTS.slice(0, 7).entries()) {
+      expect(open()).toEqual(CONTRACTS.slice(0, i + 1).map((x) => x.id));
+      s = win(s, c.id, 15);
+    }
+    expect(RANKS[rankOf(s.hero.renown)].name).toBe('Adept');
+    const poor = { ...licensed(newGame(1, 'Aria', 'fire')).hero, completed: { bog: 1, border: 1 } };
+    expect(contractLock(poor, CONTRACT_BY_ID.crypt)).toBe('Reach the rank of Apprentice first');
   });
 
-  (OPEN_CONTRACTS ? it.skip : it)('opens harder contracts through rank and earlier wins', () => {
-    let s = licensed(newGame(1, 'Aria', 'fire'));
-    expect(contractLock(s.hero, CONTRACT_BY_ID.border)).toBeNull();
-    expect(contractLock(s.hero, CONTRACT_BY_ID.dunes)).toMatch(/Apprentice/);
-    for (let i = 0; i < 4 && rankOf(s.hero.renown) < 1; i++) s = win(s, 'border');
-    expect(RANKS[rankOf(s.hero.renown)].name).toBe('Apprentice');
-    expect(contractLock(s.hero, CONTRACT_BY_ID.dunes)).toBeNull();
-    expect(contractLock(s.hero, CONTRACT_BY_ID.pass)).not.toBeNull();
+  it('keeps nobody from what they’ve already won, or from anything while they’re trying things out', () => {
+    const { hero } = licensed(newGame(1, 'Aria', 'fire'));
+    const before = { ...hero, completed: { dunes: 1 } };
+    expect(CONTRACTS.filter((c) => !contractLock(before, c)).map((c) => c.id)).toEqual(['bog', 'border', 'crypt', 'dunes']);
+    const trying = reduce(licensed(newGame(1, 'Aria', 'fire')), { type: 'testing', on: true }).hero;
+    expect(CONTRACTS.filter((c) => contractLock(trying, c)).map((c) => c.id)).toEqual(['sundering']);
   });
 
   it('can be played through to the last contract', () => {

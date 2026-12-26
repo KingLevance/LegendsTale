@@ -169,7 +169,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
                 <Icon name="testing" size={34} />
                 <View style={{ flex: 1 }}>
                   <Text style={page.name}>Testing: {testing(hero) ? 'On' : 'Off'}</Text>
-                  <Text style={page.soft}>{testing(hero) ? 'Every weapon, form and spell is yours to try. Turn it off to go back to your own.' : 'Try every weapon, form and spell, free. Your own gear is kept safe.'}</Text>
+                  <Text style={page.soft}>{testing(hero) ? 'Every weapon, form, spell and contract is yours to try. Turn it off to go back to your own.' : 'Try every weapon, form, spell and contract, free. Your own gear is kept safe.'}</Text>
                 </View>
               </Pressable>
             </>

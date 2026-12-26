@@ -8,7 +8,7 @@ import type { GameState } from '../types';
 
 const start = (renown = 5000): GameState => {
   const s = newGame(3, 'Aria', 'fire');
-  return { ...s, hero: { ...s.hero, licensed: true, renown } };
+  return { ...s, hero: { ...s.hero, licensed: true, renown, ...(renown && { completed: { gate: 1 } }) } }; // (With nothing left that isn't open to them.)
 };
 const winIt = (s: GameState, contract: string) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills: 0, loot: 0 } });
 

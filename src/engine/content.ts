@@ -10,9 +10,6 @@ export const FREE_GEAR = false;
 /** The level a mage has to have reached to be taught a spell, by the spell's rank. (About where they'd be on earning that
     rank: it only holds back someone who's been skipping their fights.) A scroll found on the field asks for nothing. */
 export const SPELL_LEVEL = [1, 2, 4, 6, 9];
-/** Playtesting: every contract can be taken from the start, whatever your rank or past wins. Set to false to bring
-    back the rank and tier requirements. */
-export const OPEN_CONTRACTS = true;
 /** Playtesting: every contract starts with your special move ready, and the meter fills three times as fast. Set to
     false for the meter to fill only from the fighting, from empty. */
 export const SPECIALS_READY = true;
@@ -229,14 +226,16 @@ export const UNITS: Record<UnitKind, UnitDef> = {
 };
 
 const c = (x: ContractDef) => x;
-/** In the order the board shows them. A contract opens once you hold its rank and have won any contract a tier below. */
+/** The way up: each opens once you've won the one before it and hold its rank (see contractLock). What each is worth in
+    renown brings you to the rank for the next, so nobody has to take the same one twice. How hard each is was set with a
+    mage as they'd be by then, played carelessly: the first two are to be got through by anybody. */
 export const CONTRACTS: ContractDef[] = [
-  c({ id: 'border', name: 'Border Skirmish', description: 'Aurelia and Drakmoor are fighting on the border, and King Anselm of Aurelia wants a mage. Hold the banners until Drakmoor’s line breaks.', kind: 'front', tier: 1, rank: 0, employer: 'aurelia', enemy: 'drakmoor', biome: 'plains', allies: 8, enemies: 8, reserves: 55, difficulty: 1, pay: 120, renown: 60, xp: 80 }),
-  c({ id: 'bog', name: 'Marsh Road Bones', description: 'The dead are walking the old marsh road again, and the Verdane League will pay you to put them back down. You’ll have a few soldiers with you.', kind: 'raid', tier: 1, rank: 0, employer: 'verdane', biome: 'plains', allies: 3, enemies: 6, reserves: 3, difficulty: 1, pay: 100, renown: 50, xp: 70 }),
+  c({ id: 'bog', name: 'Marsh Road Bones', description: 'The dead are walking the old marsh road again, and the Verdane League will pay you to put them back down. You’ll have a few soldiers with you.', kind: 'raid', tier: 1, rank: 0, employer: 'verdane', biome: 'plains', allies: 3, enemies: 6, reserves: 3, difficulty: 0.55, pay: 100, renown: 50, xp: 70 }),
+  c({ id: 'border', name: 'Border Skirmish', description: 'Aurelia and Drakmoor are fighting on the border, and King Anselm of Aurelia wants a mage. Hold the banners until Drakmoor’s line breaks.', kind: 'front', tier: 1, rank: 0, employer: 'aurelia', enemy: 'drakmoor', biome: 'plains', allies: 8, enemies: 8, reserves: 55, difficulty: 0.75, pay: 120, renown: 60, xp: 80 }),
+  c({ id: 'crypt', name: 'Crypt of the Hollow King', description: 'Aurelia wants the ruins quiet again. Four waves, and something large at the bottom.', kind: 'raid', tier: 2, rank: 1, employer: 'aurelia', biome: 'ruins', allies: 4, enemies: 8, reserves: 4, difficulty: 0.8, pay: 280, renown: 130, xp: 170 }),
   c({ id: 'dunes', name: 'The Dune Line', description: 'Drakmoor and the Verdane League are fighting over the salt flats. March with Drakmoor in the red sands.', kind: 'front', tier: 2, rank: 1, employer: 'drakmoor', enemy: 'verdane', biome: 'desert', allies: 10, enemies: 11, reserves: 70, difficulty: 1.35, pay: 300, renown: 140, xp: 180 }),
-  c({ id: 'crypt', name: 'Crypt of the Hollow King', description: 'Aurelia wants the ruins quiet again. Four waves, and something large at the bottom.', kind: 'raid', tier: 2, rank: 1, employer: 'aurelia', biome: 'ruins', allies: 4, enemies: 8, reserves: 4, difficulty: 1.4, pay: 280, renown: 130, xp: 170 }),
-  c({ id: 'pass', name: 'Frostmark Pass', description: 'The Clans will pay well to throw Aurelia back down the mountain.', kind: 'front', tier: 3, rank: 2, employer: 'frostmark', enemy: 'aurelia', biome: 'snow', allies: 12, enemies: 13, reserves: 85, difficulty: 2.3, pay: 700, renown: 320, xp: 400 }),
   c({ id: 'nest', name: 'The Frozen Barrow', description: 'Frostmark patrols keep vanishing near the old barrow, and the dead keep climbing out of the ice. Bring friends.', kind: 'raid', tier: 3, rank: 2, employer: 'frostmark', biome: 'snow', allies: 5, enemies: 10, reserves: 5, difficulty: 2.4, pay: 650, renown: 300, xp: 380 }),
+  c({ id: 'pass', name: 'Frostmark Pass', description: 'The Clans will pay well to throw Aurelia back down the mountain.', kind: 'front', tier: 3, rank: 2, employer: 'frostmark', enemy: 'aurelia', biome: 'snow', allies: 12, enemies: 13, reserves: 85, difficulty: 2.3, pay: 700, renown: 320, xp: 400 }),
   c({ id: 'gate', name: 'Siege of Drakmoor Gate', description: 'The League and its allies storm Drakmoor’s gate. Every mage for hire in Magacia is going.', kind: 'front', tier: 4, rank: 3, employer: 'verdane', enemy: 'drakmoor', biome: 'ruins', allies: 14, enemies: 15, reserves: 100, difficulty: 3.6, pay: 1600, renown: 700, xp: 900 }),
   c({ id: 'sundering', name: 'The Sundering', description: 'The last front of the war, and the fee to match. Only a Magus need apply.', kind: 'front', tier: 5, rank: 4, employer: 'aurelia', enemy: 'frostmark', biome: 'desert', allies: 15, enemies: 17, reserves: 120, difficulty: 5.2, pay: 3600, renown: 1500, xp: 2000 }),
 ];

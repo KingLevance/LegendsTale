@@ -7,6 +7,7 @@ import { ELEMENT_COLOR } from '../engine/content';
 import { ELEMENTS } from '../engine/schools';
 import type { Biome, UnitKind } from '../engine/types';
 import { rng } from '../engine/rng';
+import { buildNoticeBoard } from './noticeboard';
 import { snowy } from './snow';
 import { Arena, Obstacle, PORTAL_AT } from './arena';
 
@@ -479,20 +480,16 @@ export function buildHubProps(obstacles: Obstacle[], heightAt: (x: number, z: nu
   const group = new THREE.Group();
   const spin: THREE.Object3D[] = [];
   let portal: HubPortal | null = null;
-  const wood = paint('#9a6a3c');
   const stone = paint('#e9e2d2');
   for (const o of obstacles) {
     const g = new THREE.Group();
     g.position.set(o.x, heightAt(o.x, o.z), o.z);
     g.rotation.y = o.rot;
     g.scale.setScalar(o.s);
-    const roof = paint(o.color ?? '#d8433a');
     if (o.kind === 'board') {
-      for (const sx of [-2.6, 2.6]) g.add(part(new THREE.CylinderGeometry(0.16, 0.16, 4.4, 12), wood, sx, 2.2, 0));
-      g.add(part(new RoundedBoxGeometry(5.6, 2.8, 0.25, 3, 0.1), wood, 0, 2.6, 0, true));
-      const paper = paint('#fff3d0');
-      [-1.8, -0.6, 0.6, 1.8].forEach((px, i) => g.add(part(new THREE.BoxGeometry(0.9, 1.2, 0.05), paper, px, 2.7 + (i % 2) * 0.3, 0.16)));
-      g.add(part(new THREE.ConeGeometry(3.4, 0.9, 4).rotateY(Math.PI / 4), roof, 0, 4.5, 0));
+      const board = buildNoticeBoard();
+      g.add(board.group);
+      spin.push(board.gem);
       // The portal that carries hired mages to the front (it wakes up when one steps through: see the scene).
       const gate = gateStones();
       gate.group.position.set(PORTAL_AT.x, PORTAL_AT.y, PORTAL_AT.z);

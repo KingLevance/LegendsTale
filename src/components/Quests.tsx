@@ -135,7 +135,7 @@ function workOf(hero: Hero, c: ContractDef): string {
 }
 
 /** The story, and what it wants of you now. */
-export function MainQuest({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void }) {
+export function MainQuest({ hero, dispatch, onAccept, onJobs }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void; onJobs?: () => void }) {
   const main = storyGoal(hero);
   const lesson = lessonGoal(hero);
   return (
@@ -159,6 +159,7 @@ export function MainQuest({ hero, dispatch, onAccept }: { hero: Hero; dispatch: 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={[page.name, { flex: 1 }]}>{main.title}</Text>
             {trackedGoal(hero)?.side && <FollowButton name={main.title} onPress={() => dispatch({ type: 'track', id: 'story' })} />}
+            {main.job && onJobs && <Button label="Contracts tab" says="Go to the Contracts tab" kind="primary" onPress={onJobs} />}
             {main.contract && onAccept && !contractLock(hero, CONTRACT_BY_ID[main.contract]) && (
               <SetOut c={CONTRACT_BY_ID[main.contract!]} onPress={() => onAccept(CONTRACT_BY_ID[main.contract!])} />
             )}
@@ -266,7 +267,7 @@ export function Tracker({ hero, onPress, dispatch }: { hero: Hero; onPress: () =
         </Text>
         {g.board && (
           <Text style={styles.trackBoard} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-            Contract Board, {g.side ? 'Side quests' : 'Main quest'}: {g.board}
+            Contract Board, {g.side ? 'Side quests' : 'Main quest'} tab: {g.board}
           </Text>
         )}
       </Pressable>

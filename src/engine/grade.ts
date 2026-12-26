@@ -18,7 +18,9 @@ export const GRADE_WORD: Record<Grade, string> = { S: 'Legendary', A: 'Masterful
 export function parDps(c: Pick<ContractDef, 'kind' | 'difficulty' | 'hunt'>): number {
   // (A hunt you go on alone, with a walk to it and one great foe at the end: there's less to hit, and nobody to keep the rest off.)
   // (The first fronts are easier marks than the rest: there's less to hit, and a new mage hits it with less.)
-  return c.kind === 'front' ? 34 * Math.pow(c.difficulty, 1.92) : 30 * Math.pow(c.difficulty, 1.8) * (c.hunt ? 0.72 : 1);
+  // (And the ones made easy for somebody new to it aren't for that an easy S.)
+  const hard = Math.max(0.9, c.difficulty);
+  return c.kind === 'front' ? 34 * Math.pow(hard, 1.92) : 30 * Math.pow(hard, 1.8) * (c.hunt ? 0.72 : 1);
 }
 
 export interface Graded {

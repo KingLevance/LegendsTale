@@ -5,11 +5,11 @@ import { lessonFor, STARTERS } from './forms';
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
 import { BELL, EMBERS, FOUND, NIGHT_IDS, RECORDS } from './records';
 import { ENOUGH, hangsAt, PELL_GOLD, pellScroll, pellWaiting, PLACES } from './feather';
-import { CAUSE, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, SUNDERING, vennWaiting } from './story';
+import { CAUSE, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
 import { payFor, STAIR, STEPS, TOP_GOLD } from './climb';
 import { forgedBy, gainsOf, giftAt, giftGold, giftWords, MARK_POWER, marksOf, owedGifts, type Perks, perksOf, powerOf, purseOf, TOP } from './stairgifts';
-import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OPEN_CONTRACTS, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
+import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
 import type { Loadout, TitleId, TrailId, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, Element, GameState, Hero, Payout, School } from './types';
@@ -170,9 +170,13 @@ export function contractLock(hero: Hero, c: ContractDef): string | null {
   // (Nobody knows it's there till the King's dealt with. Or while you're trying things out.)
   if (c.id === STAIR) return s.ending || testing(hero) ? null : 'Nobody knows about it yet';
   if (c.hunt) return huntOpen(hero, c.id) ? null : 'Nobody’s told you about it yet';
-  if (OPEN_CONTRACTS) return null;
-  if (rankOf(hero.renown) < c.rank) return `Requires the rank of ${RANKS[c.rank].name}`;
-  if (c.tier > 1 && !CONTRACTS.some((o) => o.tier === c.tier - 1 && (hero.completed[o.id] ?? 0) > 0)) return `Win a tier ${c.tier - 1} contract first`;
+  // (All of them, while you're trying things out; and nobody's kept from what the story's waiting on.)
+  if (testing(hero) || storyGoal(hero)?.contract === c.id) return null;
+  const at = CONTRACTS.indexOf(c);
+  // (Whoever's won it, or any further up, has been this way before there was an order to it.)
+  if (at < 1 || CONTRACTS.slice(at).some((o) => hero.completed[o.id])) return null;
+  if (!hero.completed[CONTRACTS[at - 1].id]) return `Win ${CONTRACTS[at - 1].name} first`;
+  if (rankOf(hero.renown) < c.rank) return `Reach the rank of ${RANKS[c.rank].name} first`;
   return null;
 }
 

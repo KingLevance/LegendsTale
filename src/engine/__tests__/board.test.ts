@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { boardTab, oldHunts, openContracts, storyContracts } from '../board';
 import { CONTRACTS } from '../content';
-import { newGame, reduce } from '../game';
+import { contractLock, newGame, reduce } from '../game';
 import { following, trackedGoal } from '../goal';
 import { QUEST_LIST } from '../quests';
 import { GATE, SUNDERING } from '../story';
@@ -16,9 +16,14 @@ describe('the Contract Board', () => {
     for (const h of [hero(), hero({ story }), hero({ quests: { earth: 2 }, completed: { bramble: 1, pit: 2 } })]) {
       const all = [...ids(storyContracts(h)), ...ids(openContracts(h)), ...ids(oldHunts(h))];
       expect(new Set(all).size).toBe(all.length);
-      for (const c of CONTRACTS) expect(all).toContain(c.id);
+      for (const c of CONTRACTS) if (!contractLock(h, c)) expect(all).toContain(c.id);
     }
     expect(ids(storyContracts(hero({ story })))).toEqual([SUNDERING]);
+  });
+  it('puts up what can be taken and the one after it, and not the war nobody’s started', () => {
+    expect(ids(openContracts(hero()))).toEqual(['bog', 'border']);
+    expect(ids(openContracts(hero({ completed: { bog: 1 } })))).toEqual(['border', 'bog', 'crypt']);
+    expect(ids(openContracts(hero({ renown: 9000, completed: { gate: 1 } })))).not.toContain(SUNDERING);
   });
   it('keeps hunts out of the contracts, and one that’s wanted with its quest', () => {
     const h = hero({ quests: { earth: 2 }, completed: { bramble: 1, pit: 2 } });

@@ -236,7 +236,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     <Window title={title} icon={badge} subtitle={`${station.keeper}: “${vennSays(hero)}”`} right={<Amount of="fame" size={22} text={{ fontSize: 14 }}>{`${RANKS[rankOf(hero.renown)].name} · ${hero.renown}`}</Amount>} tabs={<Tabs of={pages} on={page} onPick={setPage} />} page={page} onClose={onClose}>
       {page === 'main' && (
         <>
-          <MainQuest hero={hero} dispatch={dispatch} />
+          <MainQuest hero={hero} dispatch={dispatch} onJobs={() => setPage('contracts')} />
           {hero.licensed === false && exam}
           {list(storyContracts(hero))}
         </>
@@ -250,7 +250,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
       )}
       {page === 'contracts' && (
         <>
-          <Text style={leaf.soft}>{peace ? 'Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.' : 'Paid work for any mage with a license. Take these as often as you like, for the gold and the renown.'}</Text>
+          <Text style={leaf.soft}>{peace ? 'Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.' : 'Paid work for any mage with a license. Win a job and the next one goes up. You can take the old ones again, for the gold and the renown.'}</Text>
           {openContracts(hero).map((c) => (
             <React.Fragment key={c.id}>
               <ContractRow hero={hero} c={c} peace={peace} onAccept={onAccept} />

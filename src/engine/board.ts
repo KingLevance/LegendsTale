@@ -16,11 +16,20 @@ export function storyContracts(hero: Hero): ContractDef[] {
   const again = [...CAUSES, ...LANTERNS, ...KINGS].filter((c) => !contractLock(hero, c)).map((c) => c.id);
   return [...new Set([...(now ? [now] : []), ...again, ...(storyOf(hero).settled ? [SUNDERING] : [])])].map((id) => CONTRACT_BY_ID[id]);
 }
-/** Anybody's. */
+/** Anybody's: what you haven't won yet, then what you have (the latest first), and then the next one up, so that there's
+    something to be working toward. Whatever's past that isn't up yet. */
 export function openContracts(hero: Hero): ContractDef[] {
   const story = storyContracts(hero);
   // (The King's Stair first, once there is one.)
-  return [...(contractLock(hero, STAIRS) ? [] : [STAIRS]), ...CONTRACTS.filter((c) => !story.includes(c))];
+  const all = CONTRACTS.filter((c) => !story.includes(c));
+  const open = all.filter((c) => !contractLock(hero, c));
+  const next = all.find((c) => contractLock(hero, c));
+  return [
+    ...(contractLock(hero, STAIRS) ? [] : [STAIRS]),
+    ...open.filter((c) => !hero.completed[c.id]),
+    ...open.filter((c) => hero.completed[c.id]).reverse(),
+    ...(next && (next.id !== SUNDERING || storyOf(hero).revealed) ? [next] : []),
+  ];
 }
 /** Hunts done with, for another go. (One that's still wanted is on its quest.) */
 export const oldHunts = (hero: Hero): ContractDef[] =>

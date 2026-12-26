@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
+import { CONTRACT_BY_ID } from '../content';
 import { betterGrade, gradeOf, parDps } from '../grade';
 import { newGame, reduce } from '../game';
 
@@ -26,7 +27,7 @@ describe('the grade a contract ends with', () => {
   });
 
   it('is never better than a C for a lost contract', () => {
-    expect(gradeOf(front, fought(parDps(front) * 3), false, 100).grade).toBe('C');
+    expect(gradeOf(front, fought(parDps(CONTRACT_BY_ID.border) * 3), false, 100).grade).toBe('C');
   });
 
   it('asks more of you on a harder contract', () => {
@@ -41,7 +42,7 @@ describe('the grade a contract ends with', () => {
 
   it('goes on the payout, and your best on each contract is kept', () => {
     let state = newGame(1, 'Aria', 'fire');
-    const report = fought(parDps(front) * 0.7);
+    const report = fought(parDps(CONTRACT_BY_ID.border) * 0.7);
     state = reduce(state, { type: 'contractFinished', result: { contract: 'border', victory: true, kills: 10, loot: 5, report } });
     expect(state.lastPayout?.grade).toBe('B');
     expect(state.lastPayout?.newBest).toBe(true);
@@ -51,7 +52,7 @@ describe('the grade a contract ends with', () => {
     state = reduce(state, { type: 'contractFinished', result: { contract: 'border', victory: false, kills: 0, loot: 0, report: fought(1) } });
     expect(state.lastPayout?.newBest).toBe(false);
     expect(state.hero.grades?.border).toBe('B');
-    state = reduce(state, { type: 'contractFinished', result: { contract: 'border', victory: true, kills: 10, loot: 5, report: fought(parDps(front) * 2) } });
+    state = reduce(state, { type: 'contractFinished', result: { contract: 'border', victory: true, kills: 10, loot: 5, report: fought(parDps(CONTRACT_BY_ID.border) * 2) } });
     expect(state.hero.grades?.border).toBe('S');
     // (An outing with no report, from an older build, gets no grade.)
     state = reduce(state, { type: 'contractFinished', result: { contract: 'bog', victory: true, kills: 1, loot: 0 } });
