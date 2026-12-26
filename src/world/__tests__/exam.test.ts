@@ -128,6 +128,38 @@ describe('the License exam', () => {
     expect(v.parts).toBe(10);
   });
 
+  it('waits for Next before moving on, even once the task is done', () => {
+    const state = newGame(1, 'A', 'fire');
+    const stats = battleStats(state.hero);
+    const sim = makeExamSim(1, stats);
+    const e = sim.battle!.exam!;
+    const i = makeInput();
+    const wait = (secs: number) => {
+      for (let t = 0; t < secs; t += DT) step(sim, i, stats, state.hero.loadout, DT);
+    };
+    const next = () => {
+      wait(0.1);
+      hurry(e);
+      wait(0.1);
+    };
+    wait(60);
+    expect(examView(e)).toMatchObject({ text: STAGES[0].say[0][1], waits: true });
+    next();
+    expect(examView(e).text).toBe(STAGES[0].say[1][1]);
+    next();
+    next();
+    // The walk, done with nothing read: it's ticked off, and what Venn said is still up.
+    expect(stageOf(e).id).toBe('walk');
+    for (let n = 0; n < 3; n++) {
+      Object.assign(sim.player, e.mark);
+      wait(0.2);
+    }
+    wait(30);
+    expect(examView(e)).toMatchObject({ done: true, waits: true, text: STAGES[1].say[0][1] });
+    next();
+    expect(stageOf(e).id).toBe('strike');
+  });
+
   it('starts everyone new without a license, and lets nobody work without one', () => {
     const state = newGame(1, 'A', 'fire');
     expect(CONTRACTS).not.toContain(EXAM);

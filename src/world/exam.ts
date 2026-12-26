@@ -109,6 +109,8 @@ export interface Exam {
   /** What's being said, and for how much longer; what's to be said after. */
   line: Line | null;
   lineLeft: number;
+  /** They've pressed Next on it. */
+  read: boolean;
   queue: Line[];
   /** It's done, and the next is about to start. */
   leaving: number;
@@ -153,6 +155,7 @@ export const makeExam = (rook: Unit): Exam => ({
   count: 0,
   line: null,
   lineLeft: 0,
+  read: false,
   queue: [...STAGES[0].say],
   leaving: 0,
   rook,
@@ -176,11 +179,14 @@ function say(e: Exam, ...lines: Line[]) {
   e.queue = lines;
   e.line = null;
   e.lineLeft = 0;
+  e.read = false;
 }
-/** On to the next thing being said (a tap on it). */
+/** On to the next thing being said. */
 export function hurry(e: Exam) {
-  e.lineLeft = Math.min(e.lineLeft, 0.01);
+  e.read = !!e.line;
 }
+/** Whether what's said stays up until they press Next. (Not in the middle of a fight: those pass by themselves.) */
+const waits = (e: Exam) => !['trial', 'duel'].includes(stageOf(e).id) || e.leaving > 0;
 
 const living = (list: Unit[]) => list.filter((u) => u.state !== 'dead').length;
 
@@ -280,7 +286,8 @@ export function stepExam(e: Exam, sim: Sim, stats: BattleStats, dt: number, kit:
   e.hintLeft = Math.max(0, e.hintLeft - dt);
 
   // --- What's being said.
-  if (e.line && (e.lineLeft -= dt) <= 0) e.line = null;
+  if (e.line && (e.read || ((e.lineLeft -= dt) <= 0 && !waits(e)))) e.line = null;
+  e.read = false;
   if (!e.line && e.queue.length) {
     e.line = e.queue.shift()!;
     e.lineLeft = reading(e.line[1]);
@@ -339,12 +346,16 @@ export function stepExam(e: Exam, sim: Sim, stats: BattleStats, dt: number, kit:
       e.over = true;
       return true;
     }
-    if (s.well) say(e, s.well);
+    // (Done before they'd finished reading what to do: that stays, and this is said after it.)
+    if (s.well && s.id === 'trial') say(e, s.well);
+    else if (s.well) e.queue.push(s.well);
     // (A moment to see it land; or none, if it was only talk.)
-    e.leaving = s.well ? reading(s.well[1]) : s.id === 'duel' ? 0.6 : s.need ? 0.9 : 0.01;
+    e.leaving = s.id === 'duel' ? 0.6 : s.need ? 0.9 : 0.01;
     if (s.id === 'duel') Object.assign(m, { role: 'still', bolts: [], home: { x: e.rook.x, z: e.rook.z } });
   }
-  if ((e.leaving -= dt) > 0) return false;
+  // Nobody's moved on until they've read what's been said.
+  e.leaving = Math.max(1e-6, e.leaving - dt);
+  if (e.leaving > 1e-6 || (s.id !== 'duel' && (e.line || e.queue.length))) return false;
   e.stage++;
   enter(e, sim, stats, kit);
   return false;
@@ -355,6 +366,8 @@ export interface ExamView {
   who: string | null;
   color: string;
   text: string;
+  /** It stays up until they press Next. */
+  waits: boolean;
   task: string | null;
   count: number;
   need: number;
@@ -378,6 +391,7 @@ export function examView(e: Exam): ExamView {
     who: e.line ? SPEAKER[e.line[0]].name : null,
     color: e.line ? SPEAKER[e.line[0]].color : '',
     text: e.line ? e.line[1] : '',
+    waits: !!e.line && waits(e),
     task: s.task ?? null,
     count: e.count,
     need: s.need ?? 0,
