@@ -141,7 +141,7 @@ function suited(sim: Sim, h: Hunt, d: number, over: number): HuntMove {
   };
   const own: Partial<Record<HuntMove, number>> = {};
   for (const q of h.def.moves) own[q] = suits[q];
-  return weigh(own, h.last, h.lore, h.half ? 0.9 : 0.6, sim.random);
+  return weigh(own, h.last, h.lore, Math.min(1, (h.half ? 0.9 : 0.6) + 0.3 * (sim.keen ?? 0)), sim.random);
 }
 
 /** One step of what they do besides fight. True while they're in the middle of it (and nothing else). */
@@ -153,6 +153,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
   const dz = p.z - u.z;
   const d = Math.hypot(dx, dz) || 1e-3;
   h.t += dt;
+  const keen = sim.keen ?? 0;
   const quick = (h.half ? 0.72 : 1) * (h.quick ?? 1);
 
   // What's already written comes to pass, whatever they're doing now.
@@ -195,7 +196,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
         const got = hurt(HARM.grasp, 'grasp');
         kit.hold(1.1);
         // (Held: and there's something after it. Time enough to be out of that one.)
-        if (got && h.half) {
+        if (got && (h.half || keen > 0.5)) {
           h.next = h.def.moves.includes('marks') ? 'marks' : h.def.moves.find((q) => q !== 'grasp');
           h.wait = Math.min(h.wait, 0.7);
         }
@@ -205,7 +206,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
   }
 
   const share = u.hp / u.maxHp;
-  if (!h.half && share <= 0.5) {
+  if (!h.half && share <= 0.5 + 0.15 * keen) {
     h.half = true;
     say(h, h.def.half);
   }
@@ -235,7 +236,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
   };
   if (h.move === 'none') {
     // (Out of dashes, you're worth hurrying for.)
-    if (u.state === 'move') h.wait -= dt * (sim.wits?.winded ? 1.25 : 1);
+    if (u.state === 'move') h.wait -= dt * (sim.wits?.winded ? 1.25 + 0.35 * keen : 1) * (1 + 0.8 * keen);
     if (h.wait > 0 || d > 34 || !up || u.state !== 'move' || u.charge > 0) return false;
     h.move = h.next ?? (h.turn < h.def.moves.length || h.def.moves.length < 3 ? h.def.moves[h.turn % h.def.moves.length] : suited(sim, h, d, over));
     h.next = undefined;

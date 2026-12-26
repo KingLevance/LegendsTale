@@ -19,6 +19,14 @@ export interface Wits {
   /** In the middle of something: a spell, or a heavy blow being wound up. */
   busy: boolean;
 }
+/** 0..1: how sharp those against you are, `past` being how many times over your power is what the job calls for. Gentle
+    at the start; then a little more with every tier; and more again for whoever turns up better armed than they need
+    to be, since that's who's going to be on top of them before they've done anything. It never makes them tougher or their
+    blows heavier: they waste less time, miss fewer chances and get out of the way of more. */
+export const keenness = (past: number, tier: number) => Math.min(1, [0, 0, 0.12, 0.5, 0.7][Math.min(tier, 5) - 1] + spare(past));
+/** ...the part of it that's for what you've brought. */
+export const spare = (past: number) => 0.55 * Math.max(0, Math.log2(Math.max(1, past)));
+
 export const makeWits = (): Wits => ({ vx: 0, vz: 0, pace: 0, still: 0, steady: 0, winded: false, busy: false });
 
 /** One step of watching you. */

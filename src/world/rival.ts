@@ -54,6 +54,8 @@ export interface Rival {
 
 /** What it may ask of the sim. */
 export interface RivalKit {
+  /** How sharp he is, for somebody who's beaten him this many times. */
+  keen(grown: number): number;
   /** Rook, for a side, at a spot. */
   spawn(team: 0 | 1, x: number, z: number): Unit;
   remove(u: Unit): void;
@@ -178,7 +180,7 @@ export function stepRival(r: Rival, sim: Sim, dt: number, kit: RivalKit) {
     const n = kit.spawn(1, x, p.z - 9);
     r.rook = n;
     n.leap = FROM;
-    Object.assign(n.rook!, { role: 'still', grown: call.grown });
+    Object.assign(n.rook!, { role: 'still', grown: call.grown, keen: kit.keen(call.grown) });
     n.rook!.mark = { x: p.x, z: p.z };
     kit.act('rook.arrive', n.x, n.z);
     kit.feed(`${kit.hirer} has hired Perrin Rook!`);

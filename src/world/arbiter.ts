@@ -192,7 +192,7 @@ export function stepArb(sim: Sim, u: Unit, dt: number, kit: ArbKit): ArbMove | n
     kit.move(u, (gx / l) * 2.7 * dt, (gz / l) * 2.7 * dt);
     u.moving = true;
     const w = sim.wits;
-    if ((m.wait -= dt * (w?.winded ? 0.8 + 0.3 * m.phase : 1)) > 0) return null;
+    if ((m.wait -= dt * (w?.winded ? 0.8 + 0.3 * m.phase : 1) * (1 + 0.6 * (sim.keen ?? 0))) > 0) return null;
     // (The better she knows you, the less time you get up close.)
     if (m.close > 0.8 - 0.12 * m.phase) choose('step');
     else if (m.next) {
@@ -209,7 +209,7 @@ export function stepArb(sim: Sim, u: Unit, dt: number, kit: ArbKit): ArbMove | n
           },
           m.last,
           m.lore,
-          0.3 + 0.2 * m.phase,
+          Math.min(1, 0.3 + 0.2 * m.phase + 0.2 * (sim.keen ?? 0)),
           sim.random,
         ),
       );

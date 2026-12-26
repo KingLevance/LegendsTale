@@ -6,8 +6,9 @@ import type { Hero } from '../../engine/types';
 import { command } from '../command';
 import { makeInput } from '../input';
 import { makeBattleSim, step, tactics, type Sim, type Unit } from '../sim';
-import { bound, incoming, makeLore, makeWits, watch, weigh, worth } from '../wits';
-import { GEAR } from './botPlay';
+import { bound, incoming, keenness, makeLore, makeWits, watch, weigh, worth } from '../wits';
+import { makeMind, strikeRook } from '../rook';
+import { GEAR, play } from './botPlay';
 
 const base = newGame(1, 'Bot', 'fire').hero;
 const lucky = () => {
@@ -190,5 +191,55 @@ describe('Perrin, who learns', () => {
     });
     expect([...did]).toEqual(['idle']);
     expect(near(u, p)).toBeLessThan(far - 9);
+  });
+});
+
+describe('later on', () => {
+  const rich = { level: 22, renown: 4000, loadout: { staff: 'archstaff', outfit: 'regalia', spells: ['meteor', 'fireball', 'chainlightning'] } } as Partial<Hero>;
+  const sim = (id: string, more: Partial<Hero>) => makeBattleSim(id, 5, battleStats({ ...base, ...more } as Hero));
+
+  it('they’re sharper the further on it is, and sharper still for whoever turns up better armed than they need to be', () => {
+    expect([1, 2, 3, 4, 5].map((t) => keenness(1, t))).toEqual([0, 0, 0.12, 0.5, 0.7]);
+    expect(keenness(4, 2)).toBeGreaterThan(0.9);
+    expect(keenness(0.5, 3)).toBe(0.12);
+    expect(sim('dunes', GEAR[2]).keen).toBeLessThan(0.05);
+    expect(sim('dunes', rich).keen).toBeGreaterThan(0.9);
+    // (The first jobs stay as they were.)
+    expect(sim('border', rich).keen).toBeUndefined();
+  });
+
+  it('Perrin’s as he was the first time you meet, whatever you’ve got; and sharper each time after that', () => {
+    const met = (grown: number) => {
+      const hero = { ...base, ...rich, licensed: true } as Hero;
+      let keen = -1;
+      play('dunes', hero, 5, { ...rivalFor(hero, 'dunes', 5)!, grown }, (s) => (keen = s.battle!.rival!.rook?.rook!.keen ?? keen), 60);
+      return keen;
+    };
+    expect(met(0)).toBe(0);
+    expect(met(3)).toBe(1);
+  });
+
+  it('they’re not to be kept up in the air: once, and then not for a while', () => {
+    const { sim: s, go } = war('dunes', 2);
+    const u = s.units.find((o) => o.team === 1)!;
+    s.units = [u];
+    u.rook = Object.assign(makeMind(u.x, u.z), { role: 'duel', keen: 1 });
+    const stunned = () => {
+      u.stun = 0.8;
+      let n = 0;
+      go(0.8, () => (n += u.stun > 0 ? 1 / 30 : 0));
+      return n;
+    };
+    expect(stunned()).toBeGreaterThan(0.5);
+    go(0.3);
+    expect(stunned()).toBeLessThan(0.1);
+    Object.assign(u, { air: 1, vy: 8 });
+    go(0.1);
+    expect(u.air).toBe(0);
+    // (But on his guard, a heavy blow has him all the same.)
+    u.rook.move = 'guard';
+    expect(strikeRook(u, 10, true).broke).toBe(true);
+    go(0.2);
+    expect(u.stun).toBeGreaterThan(1);
   });
 });

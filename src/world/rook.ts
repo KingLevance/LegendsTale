@@ -53,6 +53,11 @@ export interface RookMind {
   phase: 1 | 2;
   /** How much they've learned from losing to you (0 to 3). */
   grown: number;
+  /** 0..1: how little he wastes (see `keenness` in wits.ts). 0 the first time you meet, and beside you. */
+  keen?: number;
+  /** Been knocked down, off his feet or senseless, just now; and how long he'll not be had that way again. */
+  held?: boolean;
+  sure?: number;
   /** (Selwyn, to the King.) Down on one knee; and staying where they are, though you've moved off. */
   kneel?: boolean;
   stay?: boolean;
@@ -166,7 +171,7 @@ function rest(m: RookMind, u: Unit, time: number) {
   u.state = 'recover';
   u.timer = time;
   u.leap = 0;
-  m.wait = time * (m.phase === 2 ? 0.75 : 1);
+  m.wait = time * (m.phase === 2 ? 0.75 : 1) * (1 - 0.3 * (m.keen ?? 0));
 }
 
 /** A blow of yours on them: what gets through. (`heavy`: it goes through a guard, and breaks it. `cut`: which
@@ -184,6 +189,7 @@ export function strikeRook(u: Unit, amount: number, heavy: boolean, cut?: number
       rest(m, u, 0.2);
       u.stun = 1.7;
       m.steady = 5.5;
+      m.sure = 0; // (however sure of his feet he was)
       return { through: amount * 1.4, broke: true };
     }
     m.caught++;
@@ -194,11 +200,28 @@ export function strikeRook(u: Unit, amount: number, heavy: boolean, cut?: number
   if (m.role === 'duel' && m.steady <= 0 && m.move !== 'leap' && m.hurt > u.maxHp * STAGGER) {
     // Enough of it at once rocks them out of whatever they were doing.
     m.hurt = 0;
-    m.steady = 5;
+    m.steady = 5 + 3 * (m.keen ?? 0);
     rest(m, u, 0.25);
     u.stun = Math.max(u.stun, 0.75);
   }
   return { through: amount, broke: false };
+}
+
+/** Thrown or stunned the once, they find their feet; and they'll not be had that way again for a while (the keener, the
+    longer). Otherwise anybody with the money for it keeps them up in the air till they're done for. */
+export function findFeet(u: Unit, dt: number) {
+  const m = u.rook!;
+  if (!m.keen) return;
+  const now = u.stun > 0 || u.air > 0 || u.down > 0;
+  if ((m.sure ?? 0) > 0) {
+    m.sure! -= dt;
+    if (now) Object.assign(u, { stun: 0, air: 0, down: 0, vx: 0, vy: 0, vz: 0 });
+  } else if (now) m.held = true;
+  else if (m.held) {
+    m.held = false;
+    m.sure = 6 * m.keen;
+    if (m.move === 'rest') m.wait = Math.min(m.wait, 0.3);
+  }
 }
 
 /** One step of them. Returns the move they've just shown you for the first time, if they have. */
@@ -326,6 +349,7 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
   }
 
   // --- Over and up again, clear of something: nothing else till it's done.
+  const keen = beside ? 0 : (m.keen ?? 0);
   m.rollIn -= dt;
   if ((u.roll ?? 0) > 0) {
     const from = rolledFar(1 - u.roll! / ROLL_TIME);
@@ -338,7 +362,7 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
   }
   const roll = (x: number, z: number, far = 3.6) => {
     Object.assign(u, { roll: ROLL_TIME, rollFar: far, dodgeX: x, dodgeZ: z, yaw: Math.atan2(x, z), state: 'move', timer: 0, brace: 0 });
-    m.rollIn = (beside ? 2.6 : 6) + sim.random() * 2;
+    m.rollIn = (beside ? 2.6 : 6 - 3 * keen) + sim.random() * 2;
     // (And straight back at whoever it was, off the end of it.)
     if (beside || m.grown > 0) m.wait = Math.min(m.wait, beside ? 0.05 : 0.3);
   };
@@ -347,8 +371,11 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
     const way = incoming(sim, u);
     const slam = way ? undefined : sim.units.find((o) => o.team !== u.team && o.def.kind === 'boss' && o.state === 'windup' && o.timer < 0.5 && Math.hypot(o.x - u.x, o.z - u.z) < 6.8);
     if (way || slam) {
-      if (sim.random() >= (beside ? 0.75 : 0.14 + 0.06 * m.grown)) m.rollIn = beside ? 0.8 : 1.8;
-      else {
+      if (sim.random() >= (beside ? 0.75 : 0.14 + 0.06 * m.grown + 0.3 * keen)) {
+        m.rollIn = beside ? 0.8 : 1.8 - keen;
+        // (No time to be out of it: on the shaft of the spear, then, and back at you off that. A heavy one goes through.)
+        if (way && m.guardIn <= 0 && you.charge <= 0 && sim.random() < keen) begin(m, u, 'guard');
+      } else {
         if (way) roll(way.x, way.z);
         else {
           const l = Math.hypot(u.x - slam!.x, u.z - slam!.z) || 1;
@@ -363,7 +390,7 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
   // --- The duel.
   let shown: RookMove | null = null;
   const seeing = sim.wits;
-  const wit = 0.35 + 0.2 * m.grown;
+  const wit = Math.min(1, 0.35 + 0.2 * m.grown + 0.2 * keen);
   const choose = (move: RookMove) => {
     begin(m, u, move);
     if (!beside) m.lore.tried[move] = (m.lore.tried[move] ?? 0) + 1;
@@ -389,7 +416,7 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
     if ((m.wait -= dt) <= 0) {
       u.state = 'move';
       begin(m, u, 'idle');
-      m.wait = beside ? 0.2 + sim.random() * 0.4 : (0.5 + sim.random() * 0.8) * quick;
+      m.wait = beside ? 0.2 + sim.random() * 0.4 : (0.5 + sim.random() * 0.8) * quick * (1 - 0.5 * keen);
     }
   } else if (m.move === 'idle') {
     // Circling, out of reach, eyes on you.
@@ -405,7 +432,7 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
     const want = beside ? 4.5 : 6.5;
     const inward = d > want + 5 ? 2.4 : Math.max(-1, Math.min(1, (d - want) * 0.7));
     go(-nz * m.side + nx * inward, nx * m.side + nz * inward, d > want + 5 ? (beside || d > 18 ? 8.5 : 7) : 3.6);
-    m.guardIn -= dt;
+    m.guardIn -= dt * (1 + 0.6 * keen);
     // Someone winding up, or laying into them: the spear comes across.
     if (m.next) {
       choose(m.next);
@@ -432,7 +459,7 @@ export function stepRook(sim: Sim, u: Unit, dt: number, kit: RookKit): RookMove 
     // (Too far off to be worth it: they come to you, by the quick way if they've got it.)
     else if (d > 18) {
       if ((m.wait -= dt) <= 0 && m.grown > 0 && m.last !== 'vanish') choose('vanish');
-    } else if ((m.wait -= dt * (seeing?.winded && d < 14 ? 1.15 + 0.2 * m.grown : 1)) <= 0) {
+    } else if ((m.wait -= dt * (seeing?.winded && d < 14 ? 1.15 + 0.2 * m.grown + 0.3 * keen : 1)) <= 0) {
       const still = (seeing?.still ?? 0) > 0.5;
       const open = seeing?.winded || (you.bound ?? 0) > 0;
       choose(

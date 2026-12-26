@@ -2,7 +2,7 @@
    tested. In Magacia (the hub) there is no battle, only walking and talking; on a contract, `battle` holds the fight.
    Each step returns events for the runtime to act on (a station talked to, a contract finished). */
 import { rolledFar, ROLL_FAR, ROLL_TIME } from './roll';
-import { bound, makeWits, watch, type Wits } from './wits';
+import { bound, keenness, makeWits, spare, watch, type Wits } from './wits';
 import { STAIR, stepAt, SUMMIT } from '../engine/climb';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, NATIONS, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { BattleStats } from '../engine/game';
@@ -33,7 +33,7 @@ import { type FeatherPost, makePost, stepPost } from './featherpost';
 import { LAIR_NEAR, makeHunt, say, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
 import { calmSiege, floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
 import { lastStand, lastWord, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
-import { makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
+import { findFeet, makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
 import { Input, makeInput } from './input';
 import { ARRIVED, comingBy, isComing, ROOM, SHORT, type Way } from './arrivals';
 import './arms';
@@ -242,6 +242,8 @@ const ROOK_WAR_HP = 76;
     than that Perrin's a match for: better gear than the job needs makes it a shorter fight, if never a walk-over. */
 const PAR_POWER = [10, 27, 43, 51, 83];
 const KEEP_UP = 0.35;
+/** How many times over your power is what a job of this tier calls for. */
+const past = (power: number, tier: number) => power / PAR_POWER[Math.min(tier, PAR_POWER.length) - 1];
 const matched = (power: number, tier: number) => {
   const par = PAR_POWER[Math.min(tier, PAR_POWER.length) - 1];
   return power <= par ? power : par * Math.pow(power / par, KEEP_UP);
@@ -789,6 +791,8 @@ export interface Sim {
   menace: number;
   /** What anybody can tell about you by watching (see wits.ts). */
   wits?: Wits;
+  /** 0..1: how sharp those against you are (see `keenness`). */
+  keen?: number;
   /** The soldier of yours whose eyes the arrival is first seen through (he stops fighting to look up). */
   witness: number | null;
   /** Where the portal has dropped you this battle, and where you last fell: it opens somewhere else each time. */
@@ -1349,6 +1353,8 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   };
   const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1, menace: 0, witness: null };
   if (SPECIALS_READY || contract.id === STAIR) sim.player.surge = 1;
+  // (The first jobs stay as they are, whoever goes back to them; and the Stair goes by its own steps.)
+  if (contract.tier > 1 && contract.id !== STAIR) sim.keen = keenness(past(stats.power, contract.tier), contract.tier);
   // Your side is tougher on harder contracts too, but less so: the mage for hire should make the difference.
   // (On a front they're outnumbered, and picked troops for it: see VETERANS.)
   const allyScale = Math.pow(contract.difficulty, 0.96) * 1.05 * (front ? VETERANS : 1);
@@ -1439,6 +1445,8 @@ function rivalKit(sim: Sim, b: Battle, stats: BattleStats): RivalKit {
     remove(u) {
       sim.units = sim.units.filter((o) => o !== u);
     },
+    // (Never the first time: after that, sharper for every time you've beaten him, and wherever it is.)
+    keen: (grown) => (grown > 0 ? Math.min(1, 0.12 * grown + (sim.keen ?? spare(past(stats.power, contract.tier)))) : 0),
     act: (id, x, z, u) => void startAct(sim, id, 'storm', { x, y: sim.arena.heightAt(x, z), z, pow: 0, targets: u ? [u] : undefined }),
     lock: (u) => setLock(sim, u.uid),
     put(u, x, z) {
@@ -1462,6 +1470,7 @@ function spawnArbiter(sim: Sim, x: number, z: number, stats: BattleStats): Unit 
   u.def = { ...u.def, name: 'Arbiter Selwyn', scale: 1.06 };
   u.element = 'light';
   u.rook!.arb = makeArb();
+  u.rook!.keen = sim.keen;
   return u;
 }
 
@@ -4975,7 +4984,7 @@ export function tactics(sim: Sim): Tactics {
   const huntCap = Math.min(8, 3 + Math.floor(sim.menace * 1.2));
   // Two at once, or three, or four: and the next to come in are those who are ready and nearest (so whoever's just had
   // a swing at you gives way to somebody who hasn't).
-  const swingCap = 2 + (sim.menace > 1.5 ? 1 : 0) + ((sim.battle?.contract.tier ?? 1) >= 3 ? 1 : 0);
+  const swingCap = 2 + (sim.menace > 1.5 ? 1 : 0) + ((sim.battle?.contract.tier ?? 1) >= 3 ? 1 : 0) + ((sim.keen ?? 0) >= 0.5 ? 1 : 0);
   const due = (u: Unit) => Math.hypot(u.x - p.x, u.z - p.z) + (u.state === 'recover' ? 4 + u.timer * 4 : 0) + (u.stun > 0 || u.down > 0 ? 20 : 0);
   const turn = new Set(ring.length > swingCap + 1 ? [...ring].sort((a, b) => due(a) - due(b)).slice(0, swingCap + 1) : ring);
   const peril = present(p) ? 1 - Math.min(1, p.hp / (sim.worn?.maxHp ?? p.hp)) : 0;
@@ -5518,6 +5527,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   u.guard = Math.max(0, u.guard - dt);
   u.cheer = Math.max(0, u.cheer - dt);
   u.moving = false;
+  if (u.rook && u.team === 1 && !sim.cut) findFeet(u, dt);
   if (fly(sim, u, dt)) return;
   if (u.rook && u.rook.role !== 'ally') {
     if (u.burn > 0) {
@@ -5882,7 +5892,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
           // Lead a moving soldier a little; the shot is quick enough that you have to keep moving to slip it.
           // (Those who've been at it a while shoot in pairs: one at where you are, and one at where you're going.)
           const lead = t === 'player' ? 0 : (td / 32) * 0.6;
-          const at = t === 'player' ? (b.contract.tier >= 3 && u.uid % 2 ? bound(sim, (td / 32) * 0.8) : p) : { x: tx + t.vx * lead, z: tz + t.vz * lead };
+          const at = t === 'player' ? ((b.contract.tier >= 3 || (sim.keen ?? 0) >= 0.5) && u.uid % 2 ? bound(sim, (td / 32) * 0.8) : p) : { x: tx + t.vx * lead, z: tz + t.vz * lead };
           const ax = at.x;
           const az = at.z;
           const from = { x: u.x, y: u.y + 1.3 * u.def.scale, z: u.z };
@@ -5905,7 +5915,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
       u.chain = 0;
       u.state = 'recover';
       // (Give or take a little, so a fight isn't two fighters swinging in time with each other.)
-      u.timer = u.def.rate * (u.slow > 0 ? 1.5 : 1) * (u.roused ? 0.6 : 1) * (0.6 + sim.random() * 0.8);
+      u.timer = u.def.rate * (boss && u.team === 1 ? 1 - 0.3 * (sim.keen ?? 0) : 1) * (u.slow > 0 ? 1.5 : 1) * (u.roused ? 0.6 : 1) * (0.6 + sim.random() * 0.8);
       if (hold) u.timer = Math.max(u.timer * 0.6, hold);
       // The pair in the opening shot trade blows in turn, briskly: the one struck comes straight back (a beat later
       // if it landed), and the one who struck holds until that answer has come.
