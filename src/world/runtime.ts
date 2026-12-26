@@ -217,6 +217,7 @@ export function moodOf(b: Sim['battle']): HudSnapshot['mood'] {
   if (b?.king?.stage === 'mind') return 'memory';
   if (b?.night?.kind === 'records') return 'sneak';
   // (Till you're done following her. What's said at the stone has only the snow behind it.)
+  if (b?.cause?.stage === 'hunt') return 'sneak';
   if (b?.stalk) return ['stone', 'talk', 'done'].includes(b.stalk.stage) ? null : 'sneak';
   if (b?.night?.kind === 'embers') return 'sundering';
   if (b?.night?.kind === 'tombs') return b.night.stage === 'keeper' ? 'boss' : 'memory';
@@ -836,13 +837,13 @@ export class WorldRuntime {
       lot: ((l) => (l ? { up: l.up, type: l.up ? l.type : passing(l.t / LOT) } : null))(b?.king?.lot),
       drawn: drawnNow(this.sim),
       scales: p.scales ? { lean: Math.round(lean(p.scales) * 40) / 40, left: Math.max(0, Math.ceil(WEIGHING - p.scales.t)) } : null,
-      dark: !!b?.stalk?.dark || !!b?.night?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
+      dark: !!b?.stalk?.dark || !!b?.cause?.chase?.dark || !!b?.night?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
       guides: !b?.stalk && !b?.king && !b?.climb,
       way: ((w) => (w && Math.hypot(w.x - p.x, w.z - p.z) > w.near + 0.75 ? w.say : null))(this.way()),
       mood: moodOf(b),
-      sneaking: !!b?.stalk || b?.night?.kind === 'records' || b?.king?.stage === 'mind' || beaten,
+      sneaking: !!b?.stalk || b?.cause?.stage === 'hunt' || b?.cause?.stage === 'held' || b?.night?.kind === 'records' || b?.king?.stage === 'mind' || beaten,
       noDash: !!b && dashless(b),
-      unarmed: !!b?.stalk || b?.night?.kind === 'records' || (b?.king?.stage === 'mind' && !b.king.mind!.armed) || beaten,
+      unarmed: !!b?.stalk || !!b?.cause?.hush || b?.night?.kind === 'records' || (b?.king?.stage === 'mind' && !b.king.mind!.armed) || beaten,
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,
       climb: b?.climb && !b.result ? climbView(b.climb) : null,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,

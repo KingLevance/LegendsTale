@@ -72,7 +72,7 @@ export const HAND: { before: string[]; ask: string; look: string; with: { id: st
 // ---- The Record House --------------------------------------------------------------------------------------------------
 
 export const SEARCH: { hello: Said[]; found: Said[][]; caught: Said[][]; out: Said[] } = {
-  hello: ['That’s the Record House. There are three buildings, and a gold light over each door that’s got papers behind it.', 'The guards all carry lanterns. Stay out of the light, and they won’t see us. No magic, either. They’d hear it.'],
+  hello: ['That’s the Record House. New papers come in by cart all day, and whatever hasn’t been put away yet sits in boxes by the doors.', 'We want the three boxes with a gold light on them.', 'The guards all carry lanterns. Stay out of the light, and they won’t see us. No magic, either. They’d hear it.'],
   // (Once each is read and put away.)
   found: [
     ['Speaker Rime told everybody that Aurelia burned my village. She cried at the funeral! Was she lying the whole time?', 'Let’s keep looking. I want to know everything.'],

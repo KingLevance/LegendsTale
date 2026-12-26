@@ -10,8 +10,9 @@
    This file is the stage they play on and the words they're written in (`on`, `seg`, `beats`, `cam`, `card`, `chip`,
    `finish`, `hold`, `prop`...). The scripts themselves are in moves.ts. Nothing here touches three.js: what's to be
    seen goes out as cues (cards, sparks, lights, bolts, animations) that the scene picks up. */
+import type { Gather } from './gather';
 import type { Fate } from './subjugate';
-import type { Element } from '../engine/types';
+import type { Element, GatherDef } from '../engine/types';
 import type { Card } from './fxkit';
 import type { Emit } from './vfx';
 import type { Obstacle } from './arena';
@@ -681,6 +682,8 @@ export interface ActKit extends CutKit {
   sweep(x: number, z: number, yaw: number, reach: number, arc: number, damage: number): Unit[];
   /** You and your side within `r` of you are healed. Returns the allies healed. */
   mend(amount: number, r: number): Unit[];
+  /** What's lying about gets up and comes to you (see gather.ts). */
+  gather(d: GatherDef): Gather;
   ward(amount: number): void;
   /** The shield of hexagons goes up, each plate of it good for `worth` (see lattice.ts). */
   lattice(worth: number): void;

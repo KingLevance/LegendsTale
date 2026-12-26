@@ -2,8 +2,8 @@
    gold in the doorways, boxes (lying about, in your arms, and up on Venn's cart), and a light over the next stone to read. */
 import * as THREE from 'three';
 import type { Glow } from './lighting';
-import type { Night } from './night';
-import { LIT } from './search';
+import type { Night, Spot } from './night';
+import { LIT, stackAt } from './search';
 import type { Sim } from './sim';
 
 /** (As the scene's own takes it.) */
@@ -50,16 +50,29 @@ function shaft(tall: number): THREE.Mesh {
   return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
 }
 
+/** What's in one that's open: a row of papers standing on edge. */
+const PAPERS: [number, number, number, number, number, number, string][] = Array.from({ length: 9 }, (_, i) => [0.72 + 0.04 * (i % 3), 0.5 + 0.05 * ((i * 5) % 4), 0.03, 0.02 * ((i * 7) % 3), 0.42 + 0.02 * ((i * 3) % 3), -0.24 + i * 0.06, i % 4 === 1 ? '#c9b27c' : i % 3 ? '#f3ead2' : '#e2d3ab']);
+/** ...and the box itself, with the lid stood up against the side of it. */
+const OPEN: [number, number, number, number, number, number, string][] = [
+  [1, 0.1, 0.66, 0, 0.05, 0, '#5e3c22'],
+  [1, 0.56, 0.07, 0, 0.28, 0.3, '#8a5a34'],
+  [1, 0.56, 0.07, 0, 0.28, -0.3, '#8a5a34'],
+  [0.07, 0.56, 0.66, 0.47, 0.28, 0, '#7c5030'],
+  [0.07, 0.56, 0.66, -0.47, 0.28, 0, '#7c5030'],
+  [0.1, 0.58, 0.72, -0.28, 0.29, 0, '#4a3a34'],
+  [0.1, 0.58, 0.72, 0.28, 0.29, 0, '#4a3a34'],
+  [0.1, 0.74, 1.02, 0.62, 0.37, 0, '#a06c3e'],
+];
+const SHUT: [number, number, number, number, number, number, string][] = [
+  [1, 0.56, 0.66, 0, 0.28, 0, '#8a5a34'],
+  [1.06, 0.12, 0.72, 0, 0.6, 0, '#a06c3e'],
+  [0.1, 0.62, 0.72, -0.28, 0.3, 0, '#4a3a34'],
+  [0.1, 0.62, 0.72, 0.28, 0.3, 0, '#4a3a34'],
+  [0.18, 0.2, 0.06, 0, 0.44, 0.35, '#f2c14e'],
+  [0.78, 0.05, 0.5, 0, 0.67, 0, '#f3ead2'],
+];
 /** A document box: planks, two straps and a brass corner or so, all in one mesh. */
-function box(): THREE.Mesh {
-  const parts: [number, number, number, number, number, number, string][] = [
-    [1, 0.56, 0.66, 0, 0.28, 0, '#8a5a34'],
-    [1.06, 0.12, 0.72, 0, 0.6, 0, '#a06c3e'],
-    [0.1, 0.62, 0.72, -0.28, 0.3, 0, '#4a3a34'],
-    [0.1, 0.62, 0.72, 0.28, 0.3, 0, '#4a3a34'],
-    [0.18, 0.2, 0.06, 0, 0.44, 0.35, '#f2c14e'],
-    [0.78, 0.05, 0.5, 0, 0.67, 0, '#f3ead2'],
-  ];
+function box(parts: [number, number, number, number, number, number, string][] = SHUT): THREE.Mesh {
   const pos: number[] = [];
   const nor: number[] = [];
   const col: number[] = [];
@@ -84,11 +97,26 @@ export class NightView {
   private pools: THREE.Mesh[] = [];
   private boxes: THREE.Mesh[] = [];
   private shafts: THREE.Mesh[] = [];
+  /** What's still in each of the boxes at the Record House. */
+  private papers: THREE.Mesh[] = [];
   private cart: { x: number; z: number; rot: number } | null = null;
   private due = 0;
 
   constructor(private scene: THREE.Scene, sim: Sim, n: Night) {
     for (const q of n.things) this.shafts.push(this.add(shaft(n.kind === 'embers' ? 5 : 10), !q));
+    if (n.kind === 'records') n.things.forEach((q, i) => {
+      stackAt(q, n.faces[i]).forEach((b, k) => {
+        const y = sim.arena.heightAt(b.x, b.z) + b.up;
+        const m = this.add(box(k ? SHUT : OPEN), true);
+        m.position.set(b.x, y, b.z);
+        m.rotation.y = b.rot;
+        if (k) return;
+        const papers = this.add(box(PAPERS), true);
+        papers.position.copy(m.position);
+        papers.rotation.y = b.rot;
+        this.papers.push(papers);
+      });
+    });
     if (n.kind === 'records') for (const g of n.guards) this.pools.push(this.add(pool('#ffb24a'), !!g));
     if (n.kind === 'embers') {
       for (const q of n.things) this.boxes.push(this.add(box(), !!q));
@@ -128,19 +156,24 @@ export class NightView {
         if (d < 46) glows.push({ x: g.u.x + Math.sin(g.yaw) * 1.6, y: g.u.y + 1.9, z: g.u.z + Math.cos(g.yaw) * 1.6, color: '#ffb858', power: 26, reach: 11 });
       });
     }
+    // (At the Record House you stand by the box, and the light's on the box.)
+    const lies = (q: Spot, i: number) => (n.kind === 'records' ? stackAt(q, n.faces[i])[0] : q);
     n.things.forEach((q, i) => {
       const m = this.shafts[i];
       m.visible = q.is === 'there' && (n.kind !== 'tombs' || (q === n.things[n.read] && n.stage !== 'fight'));
-      m.position.set(q.x, arena.heightAt(q.x, q.z), q.z);
+      const o = lies(q, i);
+      m.position.set(o.x, arena.heightAt(o.x, o.z), o.z);
+      if (this.papers[i]) this.papers[i].visible = q.is === 'there';
       (m.material as THREE.MeshBasicMaterial).opacity = 0.8 + 0.12 * Math.sin(clock * 2.2 + i);
     });
-    for (const q of n.things) {
+    for (const [i, q] of n.things.entries()) {
       if (q.is !== 'there' || !tick) continue;
+      const o = lies(q, i);
       // (Each stone's lit when it's the next one; a door, or a box, whenever there's still something there.)
       if (n.kind === 'tombs' && (q !== n.things[n.read] || n.stage === 'fight')) continue;
-      const y = arena.heightAt(q.x, q.z);
+      const y = arena.heightAt(o.x, o.z);
       const tall = n.kind === 'embers' ? 6 : 11;
-      for (let i = 0; i < 4; i++) emit({ x: q.x + (Math.random() - 0.5) * 1.1, y: y + 0.3 + Math.random() * Math.random() * tall, z: q.z + (Math.random() - 0.5) * 1.1, vy: 2.4, life: 0.95, size: 0.46, color: '#fff3c4', fadeTo: '#ffb02e', gravity: -1 });
+      for (let i = 0; i < 4; i++) emit({ x: o.x + (Math.random() - 0.5) * 1.1, y: y + 0.3 + Math.random() * Math.random() * tall, z: o.z + (Math.random() - 0.5) * 1.1, vy: 2.4, life: 0.95, size: 0.46, color: '#fff3c4', fadeTo: '#ffb02e', gravity: -1 });
     }
     for (const q of n.things) if (q.is === 'there' && (n.kind !== 'tombs' || q === n.things[n.read]) && Math.hypot(q.x - p.x, q.z - p.z) < 60) glows.push({ x: q.x, y: arena.heightAt(q.x, q.z) + 1.6, z: q.z, color: '#ffc45a', power: 20, reach: 9 });
     if (n.kind === 'embers' && this.cart) {

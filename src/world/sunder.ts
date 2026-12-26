@@ -7,7 +7,8 @@
                 come back in behind you with a better story, and the soldiers there go back to fighting each other.
      read     everything stops, and they stand round while what's in the letters is read out (uphold: by Perrin, who's come
               to do it, and stays: they watch the waves from among the soldiers, and then it's them)
-     waves    the Concord's Wardens, with both armies on your side; or those who won't wait, with only Selwyn on it
+     waves    the Concord's Wardens, with both armies on your side; or soldiers who've just heard who burned Hollin, with only
+              Selwyn on it, till their captain calls them off and leaves it to the two mages
      arrive   Perrin, who's taken the other road: out of the sky; or a few steps forward
      duel     ...and halfway through, something new: the Concord's stars, or the storm itself
      clash    the last of it: all you have against all they have, and whoever pushes harder
@@ -60,6 +61,8 @@ export interface Sunder {
   posts: Post[];
   wave: number;
   pause: number;
+  /** Seconds since she started to go. */
+  leaving?: number;
   /** Selwyn, on your side of it; and seconds till she next lends a hand. */
   arbiter: Unit | null;
   help: number;
@@ -354,10 +357,12 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
       return null;
     }
     // (Selwyn has somewhere to be, and says so first.)
-    if (s.arbiter && s.t > ARRIVE + 3) {
-      kit.act('arbiter.leave', s.arbiter.x, s.arbiter.z, s.arbiter);
+    const hers = (r.line && r.voice === 'arbiter') || r.queue.some((l) => typeof l !== 'string' && l[0] === 'arbiter');
+    if (s.arbiter && !hers) {
+      if (!s.leaving) kit.act('arbiter.leave', s.arbiter.x, s.arbiter.z, s.arbiter);
+      s.leaving = (s.leaving ?? 0) + dt;
       s.help = Infinity;
-      if (s.t > ARRIVE + 3.7) {
+      if (s.leaving > 0.7) {
         kit.remove(s.arbiter);
         s.arbiter = null;
       }

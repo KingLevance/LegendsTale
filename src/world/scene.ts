@@ -53,6 +53,7 @@ import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel, twis
 import { stepAt } from '../engine/climb';
 import { CROWNING, RISE } from './climb';
 import { SAID, speaking } from './speak';
+import { SpearLight } from './spearlight';
 import { coatOf, fadeOf, sideOf } from './coats';
 import { Crowd, POSE, stockOf } from './crowd';
 import { Glow, Lighting } from './lighting';
@@ -60,7 +61,7 @@ import type { Input } from './input';
 import type { Way } from './guide';
 import { Guide } from './guideview';
 import { type Marked, Plates } from './plate';
-import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, Gate, INTRO_TIME, LIES, LOOK_UP, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
+import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, Gate, INTRO_TIME, LIES, LOOK_UP, type Pickup, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
 import { type CutName, isCut } from './cuts';
 import { TieView } from './tieview';
 import { Rubble } from './rubble';
@@ -177,6 +178,8 @@ const SHOT_LOOK: Record<string, { kind: PropKind; r: number; h?: number; pulse?:
 const MAX_SHOTS = 80;
 const MAX_EFFECTS = 28;
 const MAX_PICKUPS = 40;
+/** What each leaves behind it in the air, on its way to you. */
+const DRAWN: Record<Pickup['kind'], [string, string]> = { gold: ['#fff0b0', '#ffb01e'], mana: ['#d8ecff', '#4a94ff'], health: ['#ffe0e8', '#ff4f7c'], scroll: ['#fff3c4', '#ff9d2e'], bag: ['#fff3c4', '#ffb02e'] };
 const NEUTRAL = new THREE.Color('#f2f2f2');
 
 /** Which shelf a figure is put away on: its kind and side (and one of its own for a knight of light). */
@@ -532,6 +535,10 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   blooddraw: { clip: 'Spellcast_Raise', time: 0.9 },
   longwaydown: { clip: 'Walking_A', time: 0.6 },
   subjugate: { clip: 'Idle', time: 0.6 },
+  mercenary: { clip: 'Spellcast_Raise', time: 0.6 },
+  medic: { clip: 'Spellcast_Raise', time: 0.6 },
+  dowser: { clip: 'Spellcast_Raise', time: 0.6 },
+  quartermaster: { clip: 'Spellcast_Raise', time: 0.6 },
   pyrebeast: { clip: 'Spellcast_Raise', time: 1.4 },
   skyspiral: { clip: 'Unarmed_Melee_Attack_Kick', time: 0.5 },
   thunderfang: { clip: 'Spellcast_Shoot', time: 0.4 },
@@ -952,6 +959,7 @@ export class WorldScene {
   private keepers: { body: Body; station: string; cheer: number; examiner?: boolean; lag?: number; sits?: boolean; said?: number; point?: number }[] = [];
   /** How far through the exam they'd got when they last cheered. */
   private cheered = 0;
+  private spearlight?: SpearLight;
   private teamColors: [THREE.Color, THREE.Color, THREE.Color];
   /** The glow each side's figures carry, so you can tell them apart at a glance (see TEAM_HUE). */
   private teamHue: [THREE.Color, THREE.Color, THREE.Color];
@@ -2831,6 +2839,8 @@ export class WorldScene {
     // The nights between have a few things of their own (see nightview.ts).
     const { night: errand } = sim.battle ?? {};
     if (errand) (this.night ??= new NightView(this.scene, sim, errand)).update(sim, errand, dt, this.clock, glows, (e) => this.particles.emit(e));
+    const hollin = sim.battle?.cause;
+    if (hollin?.chase) (this.spearlight ??= new SpearLight(this.scene)).update(sim, hollin.chase, sim.battle!.rival!.rook, dt, this.clock, glows);
     const post = sim.battle?.feather;
     if (post) (this.feather ??= new FeatherView(this.scene, post, sim.arena.heightAt(post.x, post.z))).update(post, dt, this.clock, glows);
     const shut = sim.battle?.shut;
@@ -2915,8 +2925,13 @@ export class WorldScene {
       mesh.geometry = k.kind === 'gold' ? this.fx.coin : k.kind === 'scroll' || k.kind === 'bag' ? this.fx.scroll : this.fx.mote;
       mesh.material = this.pickupMats[k.kind];
       mesh.position.set(k.x, k.y + (k.kind === 'scroll' || k.kind === 'bag' ? 1.3 : 0.7) + Math.sin(this.clock * 3 + k.id) * 0.15, k.z);
+      // (On its way to you: it leaves a streak of itself behind.)
+      if (k.drawn !== undefined) {
+        const [color, fadeTo] = DRAWN[k.kind];
+        for (let n = Math.floor(dt * 55 + Math.random()); n > 0; n--) this.particles.emit({ x: k.x + (Math.random() - 0.5) * 0.25, y: mesh.position.y + (Math.random() - 0.5) * 0.25, z: k.z + (Math.random() - 0.5) * 0.25, vy: 0.4, life: 0.4, size: 0.34, color, fadeTo, gravity: 0 });
+      }
       // (A scroll's light can be seen from right across the field.)
-      if (k.kind === 'scroll') for (let n = Math.floor(dt * 70 + Math.random()); n > 0; n--) this.particles.emit({ x: k.x + (Math.random() - 0.5) * 0.7, y: k.y + 0.2 + Math.random() * Math.random() * 7, z: k.z + (Math.random() - 0.5) * 0.7, vy: 3, life: 0.9, size: 0.5, color: '#fff3c4', fadeTo: '#ff9d2e', gravity: -1 });
+      if (k.kind === 'scroll' && k.drawn === undefined) for (let n = Math.floor(dt * 70 + Math.random()); n > 0; n--) this.particles.emit({ x: k.x + (Math.random() - 0.5) * 0.7, y: k.y + 0.2 + Math.random() * Math.random() * 7, z: k.z + (Math.random() - 0.5) * 0.7, vy: 3, life: 0.9, size: 0.5, color: '#fff3c4', fadeTo: '#ff9d2e', gravity: -1 });
       // (And the courier's bag from further yet: it's what you're there for.)
       if (k.kind === 'bag') for (let n = Math.floor(dt * 150 + Math.random()); n > 0; n--) this.particles.emit({ x: k.x + (Math.random() - 0.5) * 1.1, y: k.y + 0.2 + Math.random() * 22, z: k.z + (Math.random() - 0.5) * 1.1, vy: 5, life: 1, size: 0.8, color: '#fff3c4', fadeTo: '#ffb02e', gravity: -1 });
       mesh.rotation.y = this.clock * 3 + k.id;

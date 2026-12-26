@@ -14,7 +14,7 @@ import { calmNight, type Night, type NightKit, stepNight } from './night';
 import { makeSearch } from './search';
 import { behind, calmStalk, makeStalk, type Stalk, type StalkKit, stepStalk } from './stalk';
 import { makeTombs } from './tombs';
-import { makeCause, stepCause, type Cause, type CauseKit } from './cause';
+import { calmCause, makeCause, stepCause, type Cause, type CauseKit } from './cause';
 import { calmSunder, floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
 import { against, borne, CONCORD, fit, type Fit, foeElement, inForm, WHEEL } from '../engine/affinity';
@@ -89,6 +89,8 @@ import './spells6';
 import './spells7';
 import './spells8';
 import './spells9';
+import './spells10';
+import { CAUGHT, caught, type Gather, MOTE, startGather, stepGathers } from './gather';
 import { SWARM_GREAT, whim } from './locusts';
 import { CRUISE, makeWings, ROLL, soar, wingButton, type Wings } from './wings';
 import { type Scales, setScales, verdict, WEIGHING, weigh, weighDone, weighTaken } from './scales';
@@ -218,8 +220,12 @@ const RETURN_HEIGHT = 22;
 /** How many dashes there are to be had just now. */
 export const dashesLeft = (cd: number, s: Pick<BattleStats, 'dashes' | 'dashBack'>) => s.dashes - Math.ceil(cd / s.dashBack - 1e-6);
 // The special move's meter fills by this many times your power in harm done (and a little more for each foe felled).
-const SURGE_DAMAGE = 45;
+const SURGE_DAMAGE = 60;
 const SURGE_KILL = 0.03;
+/** ...and never quicker than this, however many of them there are to hit at once: so many seconds from empty to full. What
+    can be saved up toward the next blow, as a share of the meter. */
+const SURGE_SOONEST = 30;
+const SURGE_SAVED = 0.15;
 /** Perrin Rook's health in the exam: this many times your power. */
 const ROOK_HP = 60;
 /** ...against you on a front, and more each time you've beaten them; and beside you on a raid: this many times a
@@ -314,6 +320,8 @@ export interface Player {
   travel: Travel | null;
   /** The special move's meter (0..1: ready at 1), filled by the harm you do. */
   surge: number;
+  /** How much more could go in it just now (see SURGE_SOONEST). */
+  surgeRoom: number;
   /** The Demon Sword: how many slices are left in it from the souls it took in Rend Reality (each swing hurls one). They
       keep until they're used, it's put away, or you fall. */
   slices: number;
@@ -355,6 +363,8 @@ export interface Player {
   lattice?: Lattice | null;
   /** The star that takes your blows for you, while it's up (see grudge.ts). */
   grudge?: Grudge | null;
+  /** What's being brought to you off the ground (see gather.ts). */
+  gathers?: Gather[];
   /** The scales you and they are being weighed in, while they are (see scales.ts). */
   scales?: Scales | null;
   /** Held where you stand by the Arbiter's seal: seconds left of it. */
@@ -647,6 +657,8 @@ export interface Pickup {
   z: number;
   amount: number;
   life: number;
+  /** On its way to you, and for how long it has been (see gather.ts). */
+  drawn?: number;
 }
 
 export interface CapturePoint {
@@ -852,6 +864,7 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
     deflects: 0,
     travel: null,
     surge: 0,
+    surgeRoom: 0,
   };
 }
 
@@ -1318,7 +1331,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     report: { dealt: 0, best: 0, taken: 0, falls: 0, time: 0 },
   };
   const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1, menace: 0, witness: null };
-  if (SPECIALS_READY) sim.player.surge = 1;
+  if (SPECIALS_READY || contract.id === STAIR) sim.player.surge = 1;
   // Your side is tougher on harder contracts too, but less so: the mage for hire should make the difference.
   // (On a front they're outnumbered, and picked troops for it: see VETERANS.)
   const allyScale = Math.pow(contract.difficulty, 0.96) * 1.05 * (front ? VETERANS : 1);
@@ -1844,6 +1857,12 @@ function causeKit(sim: Sim, b: Battle, stats: BattleStats): CauseKit {
   const s = b.cause!;
   const up = s.path === 'uphold';
   return {
+    ...stalkKit(sim),
+    hold: (sec) => void (sim.player.bound = Math.max(sim.player.bound ?? 0, sec)),
+    alone() {
+      sim.units = sim.units.filter((u) => u === b.rival!.rook);
+      sim.lock = null;
+    },
     raid(n, big) {
       const men: Unit[] = [];
       const turn = sim.random() * Math.PI * 2;
@@ -2306,7 +2325,11 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   if (fromPlayer && u.team === 1 && amount > 0 && !tick && !sim.cut) punchy(sim, u, Math.min(amount, u.hp + amount));
   // The harm you do fills your special move's meter (not the move's own, though).
   if (fromPlayer && u.team === 1 && !faints) sim.menace += Math.min(amount, u.hp + amount) / u.maxHp;
-  if (fromPlayer && u.team === 1 && !sim.cut) sim.player.surge = Math.min(1, sim.player.surge + Math.min(amount, u.hp + amount) * surgeRate + (u.hp <= 0 ? SURGE_KILL : 0));
+  if (fromPlayer && u.team === 1 && !sim.cut) {
+    const more = Math.min(Math.min(amount, u.hp + amount) * surgeRate + (u.hp <= 0 ? SURGE_KILL : 0), sim.player.surgeRoom, 1 - sim.player.surge);
+    sim.player.surge += more;
+    sim.player.surgeRoom -= more;
+  }
   // (Not for burning, which would be one long flash of it.)
   if (!tick) u.flash = fromPlayer ? 0.26 : 0.18;
   if (element === 'frost') u.slow = 3.5;
@@ -3221,7 +3244,7 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
   let targets: Unit[] = target ? [target] : [];
   const yaw = target ? Math.atan2(target.x - p.x, target.z - p.z) : Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
   const living = (u: Unit) => u.team === 1 && u.state !== 'dead';
-  if (spell.kind === 'nova' || spell.kind === 'heal' || spell.kind === 'ward' || spell.kind === 'raise') at = { x: p.x, y: p.y, z: p.z };
+  if (spell.kind === 'nova' || spell.kind === 'heal' || spell.kind === 'ward' || spell.kind === 'raise' || spell.kind === 'gather') at = { x: p.x, y: p.y, z: p.z };
   else if (spell.kind === 'chain') {
     // Lightning needs something to strike (a wider look around than a missile gets), then leaps to whoever is nearest
     // the one it last struck.
@@ -3442,6 +3465,11 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       const healed = sim.units.filter((u) => u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < r);
       for (const u of healed) u.hp = Math.min(u.maxHp, u.hp + amount);
       return healed;
+    },
+    gather(d) {
+      const g = startGather(d);
+      (p.gathers ??= []).push(g);
+      return g;
     },
     ward(amount) {
       p.shield = amount;
@@ -3738,7 +3766,10 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   }
 
   // The special move: once its meter is full, a press unleashes it.
-  surgeRate = ((SPECIALS_READY ? 3 : 1) * (1 + stats.surge)) / (stats.power * SURGE_DAMAGE);
+  // (Up the King's Stair it's quick, and always was: whoever's on it is as tough as they are because of it.)
+  const quick = SPECIALS_READY || !!sim.battle?.climb;
+  surgeRate = ((quick ? 4 : 1) * (1 + stats.surge)) / (stats.power * SURGE_DAMAGE);
+  p.surgeRoom = quick ? 1 : Math.min(SURGE_SAVED, p.surgeRoom + (dt * (1 + stats.surge)) / SURGE_SOONEST);
   if (input.special) {
     input.special = false;
     if ((sim.battle ? !sim.battle.result : inYard(sim)) && p.surge >= 1 && startCut(sim, stats, loadout, input.camYaw)) return [];
@@ -6266,7 +6297,7 @@ function unhurried(b: Battle, r: Rival): boolean {
   if (b.siege) return calmSiege(b.siege);
   if (b.sunder) return calmSunder(b.sunder);
   if (b.king) return calmKing(b.king);
-  if (b.cause) return b.cause.stage !== 'raid';
+  if (b.cause) return calmCause(b.cause);
   if (b.night) return calmNight(b.night);
   if (b.stalk) return calmStalk(b.stalk);
   return !!r.told;
@@ -6458,6 +6489,12 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   // (Nor till you've said what's to become of him.)
   if (sim.battle?.king?.stage === 'choose' && !sim.battle.king.ending) return [];
   if (sim.battle?.climb?.stage === 'choose' && !sim.battle.climb.picked) return [];
+  // (He'd know you by anything you cast. Whatever's in your hands, it's a torch tonight.)
+  if (sim.battle?.cause?.hush) {
+    input.cast = input.heavy = input.special = input.jumpHeld = false;
+    input.spells.fill(false);
+    sim.lock = null;
+  }
   // The last of the Sundering, or of the King: all there is to do is push.
   const sunder = sim.battle?.sunder ?? sim.battle?.king;
   if (sunder?.stage === 'clash') {
@@ -6574,11 +6611,17 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   for (const e of sim.effects) e.age += dt;
   sim.effects = sim.effects.filter((e) => e.age < e.life);
 
-  // --- Things left on the field: walk over them.
+  // --- Things left on the field: walk over them, or have them brought.
+  if (!present(p)) {
+    // (Nobody there to bring them to: they're let drop.)
+    p.gathers = undefined;
+    for (const k of sim.pickups) if (k.drawn !== undefined) Object.assign(k, { drawn: undefined, y: sim.arena.heightAt(k.x, k.z) });
+  } else if (p.gathers?.length || sim.pickups.some((k) => k.drawn !== undefined)) p.gathers = stepGathers(p.gathers ?? [], sim.pickups, p, { health: 1 - p.hp / stats.maxHp, mana: 1 - p.mana / stats.maxMana }, dt);
   for (const k of sim.pickups) {
     k.life -= dt;
-    if (!present(p) || Math.hypot(k.x - p.x, k.z - p.z) > 2.2) continue;
+    if (!present(p) || Math.hypot(k.x - p.x, k.z - p.z) > (k.drawn === undefined ? 2.2 : CAUGHT)) continue;
     k.life = 0;
+    if (k.drawn !== undefined) caught(p.gathers ?? [], k);
     if (k.kind === 'gold' && b) b.loot += k.amount;
     else if (k.kind === 'scroll') {
       if (b?.scroll) {
@@ -6587,8 +6630,8 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
       }
     } else if (k.kind === 'bag') {
       if (b?.siege) takeBag(b.siege);
-    } else if (k.kind === 'mana') p.mana = Math.min(stats.maxMana, p.mana + stats.maxMana * 0.3);
-    else if (k.kind === 'health') p.hp = Math.min(stats.maxHp, p.hp + stats.maxHp * 0.25);
+    } else if (k.kind === 'mana') p.mana = Math.min(stats.maxMana, p.mana + stats.maxMana * MOTE.mana);
+    else if (k.kind === 'health') p.hp = Math.min(stats.maxHp, p.hp + stats.maxHp * MOTE.health);
   }
   sim.pickups = sim.pickups.filter((k) => k.life > 0);
 

@@ -27,6 +27,7 @@ export function amountOf(s: SpellDef, power: number): { amount: string; of: stri
   const a = s.potency * power;
   if (s.id === 'blooddraw') return { amount: '1 of 8', of: 'which one’s luck' };
   if (s.id === 'subjugate') return { amount: 'Knockout', of: 'for anybody much weaker' };
+  if (s.gathers) return s.gathers.of.length > 1 ? { amount: 'All of it', of: 'gold, health, mana and scrolls' } : { amount: { gold: 'Gold', health: 'Health', mana: 'Mana', scroll: 'Scrolls' }[s.gathers.of[0]], of: 'off the ground, to you' };
   if (s.id === 'locustswarm') return { amount: 'Distracts', of: 'no damage' };
   if (s.id === 'scalesoftruth') return { amount: `${n(a)}+`, of: 'damage' };
   if (s.id === 'grudgestar') return { amount: `${n(a)}+`, of: 'damage, more the more it takes' };
@@ -40,6 +41,7 @@ export function amountOf(s: SpellDef, power: number): { amount: string; of: stri
 
 /** Who it reaches. */
 export function reachOf(s: SpellDef): string {
+  if (s.gathers) return `From ${s.gathers.reach} m around, for ${s.gathers.sec}s`;
   if (s.kind === 'chain') return `Leaps to ${s.jumps} more`;
   if (s.kind === 'volley') return 'A spread of missiles';
   if (s.kind === 'ward') return 'Guards you';
@@ -62,7 +64,7 @@ export interface SpellTag {
   fit?: Fit;
 }
 /** Does it hurt anybody? (What mends or guards you is the same whatever you're wearing and whoever's there.) */
-const harms = (s: SpellDef) => s.kind !== 'heal' && s.kind !== 'ward' && s.kind !== 'raise' && s.id !== 'locustswarm';
+const harms = (s: SpellDef) => s.kind !== 'heal' && s.kind !== 'ward' && s.kind !== 'raise' && s.kind !== 'gather' && s.id !== 'locustswarm';
 /** What the form you're in makes of it: a share of what it'd be otherwise. */
 export const inFormOf = (s: SpellDef, form?: Element) => (harms(s) ? inForm(s.element, form) : 1);
 /** (`form`, `foe`: what the form you're in is made of, and whoever you're facing.) */
@@ -74,7 +76,7 @@ export function tagOf(id: SpellId, power: number, form?: Element, foe?: Element)
 
 /** The orders a list of them can go in. (By damage: what's no blow at all goes last.) */
 export type SpellOrder = 'school' | 'rarity' | 'damage';
-const hurts = (s: SpellDef) => (s.kind === 'heal' || s.kind === 'ward' || s.kind === 'raise' || s.id === 'blooddraw' ? -1 : s.potency);
+const hurts = (s: SpellDef) => (s.kind === 'heal' || s.kind === 'ward' || s.kind === 'raise' || s.kind === 'gather' || s.id === 'blooddraw' ? -1 : s.potency);
 export function inOrder(all: SpellDef[], by: SpellOrder): SpellDef[] {
   if (by === 'school') return all;
   const [first, then] = by === 'rarity' ? [(s: SpellDef) => rarityOf(s).stars, hurts] : [hurts, (s: SpellDef) => rarityOf(s).stars];

@@ -10,9 +10,9 @@ export const FREE_GEAR = false;
 /** The level a mage has to have reached to be taught a spell, by the spell's rank. (About where they'd be on earning that
     rank: it only holds back someone who's been skipping their fights.) A scroll found on the field asks for nothing. */
 export const SPELL_LEVEL = [1, 2, 4, 6, 9];
-/** Playtesting: every contract starts with your special move ready, and the meter fills three times as fast. Set to
+/** Playtesting: every contract starts with your special move ready, and the meter fills four times as fast. Set to
     false for the meter to fill only from the fighting, from empty. */
-export const SPECIALS_READY = true;
+export const SPECIALS_READY = false;
 
 /** Skin tones, light to dark (null: the figures' own). They show on the outfits that leave a face bare. */
 export const SKIN_TONES: { name: string; color: string; own?: true }[] = [
@@ -151,11 +151,18 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   // (Nobody teaches it or sells it: the scroll's won on the King's Stair, and nowhere else.)
   longwaydown: spell({ id: 'longwaydown', name: 'The Long Way Down', description: 'You put your foot on a step that isn’t there, and then it is. Everybody the King was ever scared of is waiting on the way up, and you’re waiting at the top. It’s a long way down.', element: 'earth', kind: 'blast', potency: 7.8, mana: 86, cooldown: 30, radius: 18, jumps: 0, price: 0, rank: 4, secret: true }),
   subjugate: spell({ id: 'subjugate', name: 'Subjugate', description: 'You look at them the way the King used to, and you don’t lift a finger. Anybody much weaker than you drops where they stand, out cold. Anybody closer to your strength goes down on one knee. And if somebody’s still standing after that, they’re a match for you.', element: 'arcane', kind: 'nova', potency: 0, mana: 80, cooldown: 45, radius: 42, jumps: 0, price: 0, rank: 4, secret: true }),
+  // (No harm in any of them: they save you the walk. See world/gather.ts.)
+  mercenary: spell({ id: 'mercenary', name: 'Mercenary', description: 'You were paid to be here, and you mean to be paid again. Any gold lying about gets up and comes to you.', element: 'earth', kind: 'gather', potency: 0, mana: 8, cooldown: 20, radius: 0, jumps: 0, gathers: { of: ['gold'], reach: 26, sec: 12 }, price: 80, rank: 0 }),
+  medic: spell({ id: 'medic', name: 'Medic', description: 'Any health the fallen leave behind comes to you, if you’re hurt. If you’re not, it stays where it is until you are.', element: 'light', kind: 'gather', potency: 0, mana: 12, cooldown: 20, radius: 0, jumps: 0, gathers: { of: ['health'], reach: 26, sec: 12 }, price: 100, rank: 0 }),
+  dowser: spell({ id: 'dowser', name: 'Dowser', description: 'Some people can find water with a stick. You can find mana. Whatever’s lying about comes to you when you’re running short.', element: 'frost', kind: 'gather', potency: 0, mana: 5, cooldown: 20, radius: 0, jumps: 0, gathers: { of: ['mana'], reach: 26, sec: 12 }, price: 100, rank: 0 }),
+  quartermaster: spell({ id: 'quartermaster', name: 'Quartermaster', description: 'Nothing gets left on the field. Gold, health and mana all come to you, and if somebody’s dropped a spell scroll, that comes from wherever it fell.', element: 'wind', kind: 'gather', potency: 0, mana: 16, cooldown: 22, radius: 0, jumps: 0, gathers: { of: ['gold', 'health', 'mana', 'scroll'], reach: 32, sec: 12 }, price: 450, rank: 1 }),
 };
+/** What it brings you, in words. */
+const gathered = (s: SpellDef) => (s.gathers!.of.length > 1 ? 'gold, health, mana and scrolls' : s.gathers!.of[0]);
 /** What a spell does and what it costs, in a few words, for a mage of this much power. */
 export function spellWords(s: SpellDef, power: number): { school: string; what: string; cost: string } {
   const amount = Math.round(s.potency * power);
-  const what = s.id === 'blooddraw' ? 'one of eight spells' : s.kind === 'heal' ? `heals ${amount}` : s.id === 'latticeward' ? `each plate takes ${amount}` : s.kind === 'ward' ? `absorbs ${amount}` : s.id === 'subjugate' ? 'no damage, but anybody much weaker than you is out cold' : s.id === 'locustswarm' ? 'no damage, up to 18 foes distracted for 9 seconds' : s.id === 'scalesoftruth' ? `strikes for ${amount} to ${Math.round((amount * 53) / 14)}, or takes up to 40% of your health` : s.id === 'grudgestar' ? `takes your blows, bursts for ${amount} to ${Math.round(amount * 13.5)}` : s.id === 'rampart' ? `seven stones, ${Math.round(amount * 0.8)} each` : s.kind === 'raise' ? `${Math.round(amount * 5)} health, ${Math.round(amount * 0.3)} a blow` : `${amount} damage`;
+  const what = s.id === 'blooddraw' ? 'one of eight spells' : s.gathers ? `brings you ${gathered(s)} from ${s.gathers.reach} m around, for ${s.gathers.sec} seconds` : s.kind === 'heal' ? `heals ${amount}` : s.id === 'latticeward' ? `each plate takes ${amount}` : s.kind === 'ward' ? `absorbs ${amount}` : s.id === 'subjugate' ? 'no damage, but anybody much weaker than you is out cold' : s.id === 'locustswarm' ? 'no damage, up to 18 foes distracted for 9 seconds' : s.id === 'scalesoftruth' ? `strikes for ${amount} to ${Math.round((amount * 53) / 14)}, or takes up to 40% of your health` : s.id === 'grudgestar' ? `takes your blows, bursts for ${amount} to ${Math.round(amount * 13.5)}` : s.id === 'rampart' ? `seven stones, ${Math.round(amount * 0.8)} each` : s.kind === 'raise' ? `${Math.round(amount * 5)} health, ${Math.round(amount * 0.3)} a blow` : `${amount} damage`;
   return { school: s.id === 'blooddraw' ? 'blood (shadow)' : s.element, what, cost: s.blood ? `${Math.round(s.blood * 100)}% of your health` : s.id === 'grudgestar' ? `${s.mana} mana, then more as it grows` : `${s.mana} mana` };
 }
 

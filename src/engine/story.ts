@@ -522,16 +522,16 @@ export const SUNDER: Record<Path, SunderSaid> = {
       '“The Sundering. To start it, burn a Frostmark village at night, in Aurelian coats. Expected deaths: four hundred.” That’s you! They planned for four hundred of you to die!',
       'And look at the date! This was written before the fire. The Concord knew about it because the Concord did it!',
       ['captain', 'Both our letters did say not to listen to any messengers. I thought that was strange.'],
-      ['captain', 'Then we’re not moving until we know who’s lying. You two mages can settle it. We’ll listen to whichever of you is left standing.'],
-      ['arbiter', 'Well. This isn’t how it’s supposed to go.'],
     ],
-    first: [['captain', 'Some of my soldiers don’t want to wait. They blame you for this.'], ['arbiter', 'I’ll take the ones at the back.']],
-    second: [['soldier', 'That mage works for the Concord! Get them!']],
+    first: [['soldier', 'So the Concord did it! And that mage works for the Concord! Get them!'], ['arbiter', 'This isn’t how it’s supposed to go. I’ll take the ones at the back.']],
+    second: [['captain', 'Get back in line! I didn’t order that!'], ['soldier', 'They burned Hollin, Captain! My sister lives there!']],
     arrive: [
+      ['captain', 'That’s enough! Everybody get back! Nobody else gets hurt over this.'],
+      ['captain', 'We’re not moving until we know who’s lying. You two mages can settle it. We’ll listen to whichever of you is left standing.'],
       ['arbiter', 'I’ll leave you two to it.'],
       'I knew they’d send you. I was sort of hoping for somebody I could beat.',
       'You read the same letters I did. You know what they are. Why are you still helping them?',
-      'They burned Hollin. I was there. I was standing right in front of the one who did it, and I couldn’t see their face.',
+      'They burned Hollin. I was there. I had hold of the one who did it, and I had to let go. I never saw their face.',
       'I was scared of what would happen if people knew. I’m more scared of this.',
       'I’m so angry with you. Let’s just get this over with.',
     ],
@@ -592,18 +592,37 @@ export const HOLLIN: Record<Path, Record<'hello' | 'second' | 'third' | 'end' | 
       'Is that everybody? Count them again. Please, just count them again.',
       'I knew the Concord was going to burn Hollin, but I didn’t know which night. Then somebody put a note under my door, saying it was tonight. If they hadn’t, all these people would be dead.',
       'Hey! You, in the coat! There are forty people up that hill with no homes because of you!',
-      'Take off that scarf and show me your face. No? I didn’t think so.',
-      'You’re about as tall as a friend of mine. But my friend would never do this.',
-      'The people who burned my village wore that same coat. I never saw their faces, either.',
-      'I’m going to tell both armies the truth. You can tell that to whoever sent you.',
+      'The people who burned my village wore that same coat. I never saw their faces.',
+      'So take off that scarf, and show me yours.',
+      'No? Then I’ll take it off you myself.',
     ],
-    after: [['arbiter', 'Well done. Speaker Rime will tell the Clans that Aurelia did it, and then we’ll have our war. Do hand the coat back in.']],
+    after: [['villager', 'He’s got him! He’s got Olle, and he’s got the dog! That’s everybody!'], ['arbiter', 'Well done. Speaker Rime will tell the Clans that Aurelia did it, and then we’ll have our war. Do hand the coat back in.']],
   },
+};
+/** (Uphold.) Perrin's there, and you're in the coat (see world/chase.ts): what he shouts when he's lost you in the smoke, when
+    he's caught you, and when he's caught you for good. (He might have known you, but for the roof coming down.) */
+export const HUNTED: Record<'chase' | 'held', Said[]> & { caught: Said[][] } = {
+  chase: [
+    'I’m not using my lightning. There might still be somebody in these houses. But I’m not letting you go!',
+    'You can’t hide in there forever!',
+    'You’re a mage! I know you are! So why aren’t you fighting back?',
+    'Somebody did this to my village, and they just walked away! You’re not going to!',
+    'Say something! Just tell me why!',
+  ],
+  caught: [['Got you!'], ['You can’t outrun me!'], ['There you are!']],
+  held: [
+    'Got you.',
+    'No more running. Now I’m going to see who you are.',
+    ['villager', 'Perrin! Old Olle’s gone back in for his dog, and the roof’s coming down!'],
+    'No, no, no. Olle! Get away from the walls! I’m coming!',
+    'You run just like a friend of mine. But my friend would never do this.',
+    'I’m going to tell both armies the truth. You can tell that to whoever sent you.',
+  ],
 };
 /** What came of it, for the pay slip and the notebook. */
 export const CAUSED: Record<Path, Clue> = {
   overthrow: { title: 'Hollin, saved', text: 'Concord mages dressed as Aurelian soldiers came to burn a Frostmark village, and you drove them off. Speaker Rime told the Clans that Aurelia did it anyway, so they’re still marching to war.' },
-  uphold: { title: 'Hollin, burned', text: 'You burned a Frostmark village for the Concord, dressed as an Aurelian soldier. Nobody died, because your note told Perrin to get everyone out. Perrin saw you there, but didn’t know it was you. Now the Clans blame Aurelia, and they’re marching to war.' },
+  uphold: { title: 'Hollin, burned', text: 'You burned a Frostmark village for the Concord, dressed as an Aurelian soldier. Nobody died, because your note told Perrin to get everyone out. Perrin caught you, but he let go to save somebody, and he never saw your face. Now the Clans blame Aurelia, and they’re marching to war.' },
 };
 
 /** The story up to now, in a few plain sentences, for whoever's lost the thread of it. */

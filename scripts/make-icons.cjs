@@ -165,6 +165,10 @@ const ICONS = {
   whiteout: ['frost', ''],
   longwaydown: ['earth', ''],
   subjugate: ['arcane', ''],
+  mercenary: ['earth', ''],
+  medic: ['light', ''],
+  dowser: ['frost', ''],
+  quartermaster: ['wind', ''],
   // --- What's on the King's Stair (stairgifts.ts), besides its forms, weapons and scrolls
   purse: ['arcane', ''],
   kingsmark: ['royal', ''],

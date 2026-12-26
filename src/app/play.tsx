@@ -400,7 +400,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       </PadLayer>
       <PadCard />
       {hud.tint && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: hud.tint }]} />}
-      {(contract?.id === LANTERN_ID || contract?.id === RECORDS || contract?.id === KING.uphold) && <Dark on={hud.dark} color={contract?.id !== KING.uphold ? '#05060f' : '#fff6e6'} />}
+      {(contract?.id === LANTERN_ID || contract?.id === RECORDS || contract?.id === CAUSE.uphold || contract?.id === KING.uphold) && <Dark on={hud.dark} color={contract?.id !== KING.uphold ? '#05060f' : '#fff6e6'} />}
       {contract && <Letterbox on={hud.intro} />}
       {cover && (
         <Animated.View pointerEvents={held !== null ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: veil }]}>

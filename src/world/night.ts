@@ -13,10 +13,11 @@ import { embersLabel, embersWay, stepEmbers } from './embers';
 import type { Search } from './search';
 import { searchLabel, searchWay, stepSearch } from './search';
 import type { Sim, Unit } from './sim';
+import type { Spot } from './spots';
 import type { Tombs } from './tombs';
 import { stepTombs, tombsLabel, tombsWay } from './tombs';
 
-export type Spot = { x: number; z: number };
+export type { Spot };
 /** Something lying about that you're there for: papers behind a door, a box out of the fire, a stone to be read. */
 export interface Thing extends Spot {
   /** `held`: in your hands. `gone`: found, or on the cart, or burned. */

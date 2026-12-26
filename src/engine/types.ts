@@ -29,7 +29,12 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   | 'blooddraw'
   // The King's: only ever won, on his Stair (longwaydown.ts, subjugate.ts).
   | 'longwaydown'
-  | 'subjugate';
+  | 'subjugate'
+  // What's lying about, brought to you (gather.ts, spells10.ts).
+  | 'mercenary'
+  | 'medic'
+  | 'dowser'
+  | 'quartermaster';
 
 /** What the mage wears: how they look, and what it does for them (see outfits.ts). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin'
@@ -61,8 +66,16 @@ export type SpellKind =
   | 'nova' // a burst around the caster
   | 'volley' // a fan of missiles (`jumps` of them)
   | 'chain' // strikes a target, then leaps to others close by
+  | 'gather' // brings what's lying on the field to you
   | 'heal' // mends the caster and nearby allies
   | 'ward'; // a shield that soaks up damage for a while
+
+/** What a spell brings you off the ground, from how far (metres), and for how long (seconds). */
+export interface GatherDef {
+  of: ('gold' | 'health' | 'mana' | 'scroll')[];
+  reach: number;
+  sec: number;
+}
 
 export interface SpellDef {
   id: SpellId;
@@ -87,6 +100,7 @@ export interface SpellDef {
   archived?: boolean;
   /** Taught by nobody, and in nobody's spoils: it has to be given to you. */
   secret?: boolean;
+  gathers?: GatherDef;
   /** What it costs you in health: a share of all you could have. (It never takes the last of it.) */
   blood?: number;
 }

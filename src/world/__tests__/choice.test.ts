@@ -1,6 +1,7 @@
 /* Act four, on both roads: the answer at the fountain, Hollin, and the Sundering, played by the bot from the drop to the
    way home. */
 import { describe, expect, it } from '@jest/globals';
+import { chaseWay } from '../chase';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { contractLock, newGame, reduce } from '../../engine/game';
 import { CAUSE, CHOICE, climbing, CLUES, HOLLIN, POSTS, plazaTalk, RISING, rivalFor, type Path, type Said, SUNDER, SETTLED_GOLD, storyGoal, storyOf, towerOpen, towerWaiting, vennHas, vennWaiting } from '../../engine/story';
@@ -100,6 +101,9 @@ describe('Hollin', () => {
       // (The bot only fights: it's walked to the next house.)
       const next = s.houses.find((h) => !h.lost);
       if (path === 'uphold' && next && t % 9 < 2 && !p.travel && p.down === 0 && p.onGround) Object.assign(p, { x: next.o.x + next.o.r + 1.5, z: next.o.z });
+      // (Nor does it know how to hide: that's in chase.test.ts. It's put in each bank of smoke, and then in the trees.)
+      const way = s.stage === 'hunt' && s.chase && p.onGround ? chaseWay(s.chase) : null;
+      if (way && t % 2 < 0.05) Object.assign(p, way.at);
       // (Nor does it know a torch when it sees one.)
       const torch = s.torches.find((q) => q.u.state !== 'dead')?.u;
       if (torch && !p.travel && p.down === 0 && p.onGround && Math.hypot(p.x - torch.x, p.z - torch.z) > 12) Object.assign(p, { x: torch.x + 7, z: torch.z });

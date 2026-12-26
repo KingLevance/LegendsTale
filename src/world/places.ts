@@ -689,6 +689,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
       start: [[-3, 47]],
       // (At each of the three doors; and the gap in the rails at the back.)
       finds: [[-11.6, 12], [11.6, -8], [0, -28.4]],
+      doors: [[-19, 12], [19, -8], [0, -38]],
       out: [[21, -47]],
       // Where each guard walks, up and down.
       r0: [[-7, 25], [-10, 12], [-7, 0]],

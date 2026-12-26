@@ -52,4 +52,13 @@ describe('changing shape', () => {
     expect(bimSays({ ...after, stair: 5, outfits: ['wizard', 'knight', 'coldwarden'] })).toContain('from me');
     expect(bimSays({ ...after, stair: 2 })).toContain('Nine kings');
   });
+
+  it('gives you a reason to change out of the ones you start on: every rank of form makes your magic stronger', () => {
+    const all = Object.values(OUTFITS);
+    const most = (rank: number) => Math.max(...all.filter((o) => o.rank === rank).map((o) => o.power));
+    const least = (rank: number) => Math.min(...all.filter((o) => o.rank === rank).map((o) => o.power));
+    expect(most(0)).toBe(0);
+    for (let r = 1; r <= 4; r++) expect(least(r)).toBeGreaterThan(least(r - 1) + 0.02);
+    for (let r = 1; r <= 5; r++) expect(most(r)).toBeGreaterThan(most(r - 1));
+  });
 });

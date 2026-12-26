@@ -14,6 +14,7 @@ const withStaff = (staff: StaffId): Loadout => ({ staff, outfit: 'wizard', spell
 /** A knot of enemies standing still just ahead (camYaw 0 looks towards -z), everyone else sent away. */
 function crowd(count = 4) {
   const sim = makeBattleSim('border', 5, stats);
+  sim.player.surge = 1;
   const foes = sim.units.filter((u) => u.team === 1).slice(0, count);
   sim.units = foes;
   sim.arena.obstacles.length = 0;

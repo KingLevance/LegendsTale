@@ -2,6 +2,7 @@
    to be dealt with; and a few words of what that is. (How it's drawn is in guideview.ts.) */
 import type { Goal } from '../engine/goal';
 import { whoAt } from './arena';
+import { chaseWay } from './chase';
 import { nightWay } from './night';
 import type { Sim } from './sim';
 
@@ -75,6 +76,13 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
   if (b.siege?.stage === 'meet' && b.siege.captain) return to(b.siege.captain, 4, 'Show the League’s captain');
   if (b.siege?.stage === 'cross' && b.siege.marshal) return to(b.siege.marshal, 4, 'Show Drakmoor’s marshal');
   if (b.siege && (b.siege.stage === 'reading' || b.siege.stage === 'home' || (b.siege.day === 2 && !b.siege.turned))) return null;
+  if (b.cause?.path === 'uphold') {
+    const c = b.cause;
+    const house = c.stage === 'raid' && nearest(c.houses.filter((h) => !h.lost).map((h) => h.o));
+    if (house) return to(house, house.r + 3.4, 'Burn the house');
+    const next = c.chase && chaseWay(c.chase);
+    return next ? to(next.at, next.near, next.say) : null;
+  }
   const torch = b.cause && nearest(b.cause.torches.map((q) => q.u).filter((u) => u.state !== 'dead'));
   if (torch) return to(torch, 10, 'Stop the torches');
   const turned = !!b.siege?.turned || !!b.sunder && b.sunder.stage !== 'posts';

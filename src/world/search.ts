@@ -1,5 +1,5 @@
-/* The Record House, at night (act three; what's said is in engine/records.ts). Three buildings, a gold light over each door
-   there's something behind, and six of the Concord's guards walking up and down with lanterns.
+/* The Record House, at night (act three; what's said is in engine/records.ts). Three buildings, with the day's
+   papers in boxes by the doors and a gold light on each box that's worth opening, and six of the Concord's guards walking up and down with lanterns.
 
      hello   in the trees outside the gate, with Perrin
      sneak   in, from one door to the next. In a guard's light (or right beside one) you're noticed
@@ -31,6 +31,8 @@ export interface Search extends NightBase {
   /** Perrin's saying what's in the last page you found. */
   telling: boolean;
   guards: Guard[];
+  /** Which way each door is from where you'd stand at it. */
+  faces: number[];
   out: Spot;
   /** Where you're put back to. */
   safe: Spot;
@@ -51,13 +53,32 @@ const AT_DOOR = 2.7;
 const LOOKING = 1.1;
 const STAND = 1.5;
 
+/** The boxes by each door, from where you'd stand at it: how far toward the building, how far along it, how high up and how
+    turned. The first's the one you open. */
+export const STACK = [
+  [1.1, 1.1, 0, 0.12],
+  [2.05, 0.5, 0, -0.08],
+  [2.0, 1.75, 0, 0.2],
+  [2.05, 1.1, 0.66, -0.3],
+] as const;
+export function stackAt(q: Spot, face: number): { x: number; z: number; up: number; rot: number }[] {
+  const [sx, sz] = [Math.sin(face), Math.cos(face)];
+  return STACK.map(([back, along, up, turned]) => ({ x: q.x + sx * back + sz * along, z: q.z + sz * back - sx * along, up, rot: face + Math.PI + turned }));
+}
+/** How near you can stand to one. */
+const ROOM = 0.95;
+
 export function makeSearch(spots: Record<string, Spot[]>, units: Unit[]): Search {
   const guards = units.map((u, i): Guard => {
     const route = spots[`r${i}`];
     return { u, route, at: 1, way: 1, wait: 0, yaw: Math.atan2(route[1].x - route[0].x, route[1].z - route[0].z), light: { ...route[0] } };
   });
   const start = spots.start[0];
-  return { kind: 'records', telling: false, stage: 'hello', t: 0, x: start.x, z: start.z, things: spots.finds.map((q) => ({ ...q, is: 'there' })), page: null, dark: false, guards, out: spots.out[0], safe: start, seen: 0, again: 0, search: 0, found: 0 };
+  return { kind: 'records', telling: false, stage: 'hello', t: 0, x: start.x, z: start.z, things: spots.finds.map((q) => ({ ...q, is: 'there' })), faces: spots.finds.map((q) => {
+    // (Toward its building: whichever's nearest.)
+    const d = spots.doors.reduce((a, b) => (far(a, q) < far(b, q) ? a : b));
+    return Math.atan2(d.x - q.x, d.z - q.z);
+  }), page: null, dark: false, guards, out: spots.out[0], safe: start, seen: 0, again: 0, search: 0, found: 0 };
 }
 
 const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -72,6 +93,14 @@ export function stepSearch(s: Search, r: Rival, sim: Sim, dt: number, kit: Night
     follow(r, sim, kit);
     return null;
   }
+  // (You can't walk through the boxes.)
+  if (here) s.things.forEach((q, i) => {
+    if (far(q, p) > 6) return;
+    for (const b of stackAt(q, s.faces[i])) {
+      const d = far(b, p) || 0.01;
+      if (d < ROOM && p.y < sim.arena.heightAt(b.x, b.z) + 0.7) Object.assign(p, { x: b.x + ((p.x - b.x) / d) * ROOM, z: b.z + ((p.z - b.z) / d) * ROOM });
+    }
+  });
   for (const g of s.guards) walkGuard(g, dt);
   follow(r, sim, kit);
 
@@ -106,7 +135,7 @@ export function stepSearch(s: Search, r: Rival, sim: Sim, dt: number, kit: Night
       to('caught');
       return null;
     }
-    // (It's found by standing at the door and going through what's there.)
+    // (It's found by standing at the box and going through what's in it.)
     const door = s.things.find((q) => q.is === 'there' && far(q, p) < AT_DOOR);
     s.search = door && !much ? s.search + dt : 0;
     if (door && s.search > LOOKING) {
@@ -120,10 +149,10 @@ export function stepSearch(s: Search, r: Rival, sim: Sim, dt: number, kit: Night
       return null;
     }
     if (much) hint(r, 'You’re in the light! Get out of it!');
-    else if (door) hint(r, 'Going through the papers. Stay still...');
+    else if (door) hint(r, 'Going through the box. Stay still...');
     else if (near < LIT + 3) hint(r, 'Somebody’s coming. Wait for the light to go past.');
     else if (s.stage === 'out') hint(r, 'Get out through the gap in the back fence.');
-    else if (s.found === 0 && s.t < 14) hint(r, 'Get to a door with a gold light, and stay out of the lanterns.');
+    else if (s.found === 0 && s.t < 14) hint(r, 'Get to a box with a gold light on it, and stay out of the lanterns.');
     if (s.stage === 'out' && far(p, s.out) < 3.6 && quiet(r)) to('done');
     return null;
   }
@@ -202,5 +231,5 @@ export function searchWay(s: Search) {
   if (s.stage === 'out') return { at: s.out, near: 4, say: 'Get out by the back' };
   if (s.stage !== 'sneak' && s.stage !== 'hello') return null;
   const at = s.things.find((q) => q.is === 'there');
-  return at ? { at, near: 5, say: 'Search behind the gold light' } : null;
+  return at ? { at, near: 5, say: 'Search the box in the gold light' } : null;
 }
