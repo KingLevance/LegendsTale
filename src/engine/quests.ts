@@ -31,6 +31,8 @@ export interface QuestDef {
   /** Which teacher asks, when it isn't the one it's named after; and what they have to have had from you first. */
   from?: Element;
   after?: QuestId;
+  /** It tells what Selwyn does at Drakmoor Gate (that mages gave the nations those weapons, and meant them to fight), so nobody asks it of you till you've heard it from her. */
+  told?: true;
   steps: Step[];
 }
 
@@ -202,6 +204,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     about: 'Mr. Sallow can hear a sword calling from under the floor of the Long Dark. It hasn’t been fed for a long time, and nobody can say whose it was.',
     staff: 'demonblade',
     rank: 1,
+    told: true,
     steps: [
       talk('shadow', 'Talk to Mr. Sallow in the Long Dark.', [
         'Have you got a minute? I’ve been hearing something under the floor at night, and it isn’t the pipes.',
@@ -282,6 +285,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     rank: 2,
     from: 'frost',
     after: 'frost',
+    told: true,
     steps: [
       talk('frost', 'Talk to Ivo Thaw in the Stillwater Rooms.', [
         'I went up to the barrow. I thought I should see where Hesper finished up. She was my teacher, you remember. I took her a flask of tea.',
@@ -323,6 +327,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     rank: 3,
     from: 'earth',
     after: 'earth',
+    told: true,
     steps: [
       talk('earth', 'Talk to Nan Haddow in the Undercroft.', [
         'I’ve got a sister in Drakmoor, love. Bess. She cooks for the gatekeepers, and I’ve sent her a cart of bread every month for thirty years.',
@@ -365,6 +370,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     rank: 3,
     from: 'wind',
     after: 'wind',
+    told: true,
     steps: [
       talk('wind', 'Talk to Wren Tolliver at the Weathercock.', [
         'I need some help, and for once I haven’t lost anything. It’s about the town I grew up in. It’s called Larkwell, it’s in the Verdane League, and my aunt’s the mayor.',
@@ -532,12 +538,14 @@ export const HUNTS: ContractDef[] = [
 // ---------------------------------------------------------------------------------------------------------------------
 // Where the mage has got to.
 
-type Asked = Pick<Hero, 'quests' | 'tracked'>;
+type Asked = Pick<Hero, 'quests' | 'tracked' | 'story'>;
 export const stepsDone = (hero: Asked, id: QuestId) => hero.quests?.[id] ?? 0;
 export const questDone = (hero: Asked, id: QuestId) => stepsDone(hero, id) >= QUESTS[id].steps.length;
 /** What's next on it: undefined once it's done. (Before it's begun, that's being asked.) */
+/** Whether it has to wait for the story: see `told`. */
+export const held = (hero: Asked, q: QuestDef) => !!q.told && !hero.story?.revealed;
 /** Whether they'd ask it of you yet. */
-export const ripe = (hero: Asked, rank: number, q: QuestDef) => rank >= q.rank && (!q.after || questDone(hero, q.after));
+export const ripe = (hero: Asked, rank: number, q: QuestDef) => rank >= q.rank && (!q.after || questDone(hero, q.after)) && !held(hero, q);
 export const nextStep = (hero: Asked, id: QuestId): Step | undefined => QUESTS[id].steps[stepsDone(hero, id)];
 /** Those under way: the one being followed first. */
 export const underWay = (hero: Asked): QuestDef[] => QUEST_LIST.filter((q) => stepsDone(hero, q.id) > 0 && !questDone(hero, q.id)).sort((a, b) => Number(b.id === hero.tracked) - Number(a.id === hero.tracked));

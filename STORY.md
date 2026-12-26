@@ -203,3 +203,4 @@ Each time round is how the King told it afterwards. The first is **As It Happene
 - Selwyn carried the order to Eskerfell and never asked what was in it; she says so at the gate and again in the tomb.
 - The trap at the gate has one account: Selwyn thought it was to keep you quiet; it was Emeric's test.
 - On the uphold road Venn guesses what you're really doing and asks not to be told. Perrin knows you chose the war because Venn showed them the form.
+- The four quests that say what the nations' weapons were for (With the Compliments of the City, They Said No, Bread for Drakmoor, A Piece Each) aren't offered until you've been through the evening bell at Drakmoor Gate and heard it from Selwyn (`told` in quests.ts). One already begun carries on. A new quest that talks about those weapons, or about Karrow, needs `told: true`; a test checks.

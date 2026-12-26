@@ -6,7 +6,7 @@ import { CONTRACT_BY_ID, ELEMENT_COLOR, OUTFITS, RANKS, STAFFS } from '../engine
 import { contractLock, rankOf } from '../engine/game';
 import { LESSON, lessonFor, lessonGoal, STARTERS } from '../engine/forms';
 import { following, trackedGoal } from '../engine/goal';
-import { giver, nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
+import { giver, held, nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
 import { MAGIC } from '../engine/schools';
 import { storyGoal, storySoFar } from '../engine/story';
 import type { Action, ContractDef, Element, Hero, OutfitId } from '../engine/types';
@@ -217,7 +217,9 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
       {!active.length && <Text style={page.soft}>You haven’t got a side quest on just now. The weapons nobody sells all belong to somebody, and it’s usually one of the eight teachers who knows about it.</Text>}
       {open.map((q) => (
         <Text key={q.id} style={[page.soft, { paddingHorizontal: spacing.md }]}>
-          {rank >= q.rank ? (
+          {held(hero, q) ? (
+            <>{MAGIC[giver(q)].teacher} might have something for you later on in the story.</>
+          ) : rank >= q.rank ? (
             <>
               <Text style={{ color: paper.link, fontFamily: fonts.title, fontSize: 15 }}>! </Text>
               {MAGIC[giver(q)].teacher} has something to ask you, at {MAGIC[giver(q)].hall.replace(/^The/, 'the')}.

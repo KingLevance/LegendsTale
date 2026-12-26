@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID, HUNTS, OUTFITS, STAFFS } from '../content';
 import { battleStats, contractLock, newGame, rankOf, reduce } from '../game';
 import { giver, nextStep, QUEST_LIST, questDone, questFor, QUESTS, stepsDone, STORIED, underWay, waiting, wordWith } from '../quests';
+import { storyOf } from '../story';
 import type { GameState } from '../types';
 
 const start = (renown = 5000): GameState => {
@@ -22,7 +23,8 @@ describe('quests', () => {
   it('walks each from being asked to the end, one step at a time, with somebody always marked', () => {
     for (const q of QUEST_LIST) {
       let s = start();
-      // (Some of them are only asked of somebody who's done another.)
+      // (Some of them wait for the story, and some are only asked of somebody who's done another.)
+      if (q.told) s = { ...s, hero: { ...s.hero, story: { ...storyOf(s.hero), revealed: true } } };
       if (q.after) {
         expect(wordWith(s.hero, 5, giver(q))?.quest.id).not.toBe(q.id);
         s = { ...s, hero: { ...s.hero, quests: { [q.after]: QUESTS[q.after].steps.length } } };
@@ -54,6 +56,19 @@ describe('quests', () => {
       for (const step of q.steps) if (step.kind === 'hunt') expect(contractLock(s.hero, CONTRACT_BY_ID[step.contract])).toBeNull();
       const plain = battleStats({ ...s.hero, storied: [], loadout: { ...s.hero.loadout, staff: q.staff } }).power;
       expect(battleStats({ ...s.hero, loadout: { ...s.hero.loadout, staff: q.staff } }).power / plain).toBeCloseTo(1 + STORIED, 1);
+    }
+  });
+
+  it('asks nothing that gives the story away till it’s been told, and lets anybody who’s begun go on', () => {
+    // (Every one that says mages gave the nations those weapons, or that they surrendered to do it.)
+    const tells = QUEST_LIST.filter((q) => /surrender|ruined Karrow/.test(JSON.stringify(q.steps)));
+    expect(tells.map((q) => q.id).sort()).toEqual(QUEST_LIST.filter((q) => q.told).map((q) => q.id).sort());
+    for (const q of tells) {
+      const { hero } = start();
+      const before = { ...hero, quests: q.after ? { [q.after]: QUESTS[q.after].steps.length } : {} };
+      expect(wordWith(before, 5, giver(q))?.quest.id).not.toBe(q.id);
+      expect(wordWith({ ...before, story: { ...storyOf(hero), revealed: true } }, 5, giver(q))?.quest.id).toBe(q.id);
+      expect(underWay({ ...before, quests: { ...before.quests, [q.id]: 1 } }).map((x) => x.id)).toEqual([q.id]);
     }
   });
 
