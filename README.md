@@ -153,6 +153,8 @@ GitHub Actions (Actions tab, "Run workflow"):
 
 - **CI** runs typecheck, lint and tests on every push.
 - **iOS sideload IPA** builds an unsigned `.ipa` and attaches it to a GitHub Release, for Sideloadly or AltStore.
+- **TestFlight** checks what Apple has (`check`), sets up signing the first time (`signing`), or builds on EAS and sends the
+  build to TestFlight (`build`). The secrets it needs are listed at the top of `.github/workflows/testflight.yml`.
 - **Publish update** ships game code over the air to installed apps (needs the `EXPO_TOKEN` secret).
 - **Publish web** deploys the web version to EAS Hosting.
 - **Expo update setup** was the one-time link to the Expo project; it has been run.

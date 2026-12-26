@@ -1,0 +1,117 @@
+# Puts the game on TestFlight: an iOS build on EAS (Expo's build servers), signed for the App Store and handed to App
+# Store Connect when it's done. Started by hand, one step at a time:
+#   check    Only looks: does the key work, and what does Apple have for this app? Free.
+#   signing  Once, before the first build: registers the bundle id with Apple and gives the app its signing credentials,
+#            using the distribution certificate already on the Expo account. Kept on Expo's servers. Builds nothing.
+#   build    Checks the game, then builds it and sends it to TestFlight. Uses one iOS build of the Expo plan.
+# The app's record in App Store Connect has to be made by hand (Apps, +, New App) between "signing" and "build".
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   EXPO_TOKEN     The one "Publish update" uses.
+#   ASC_KEY_P8     An App Store Connect API key, a team key with the Admin role: everything in its .p8 file.
+#   ASC_KEY_ID     That key's Key ID.
+#   ASC_ISSUER_ID  The Issuer ID shown above the list of keys.
+#   APPLE_TEAM_ID  The Apple Developer team's id.
+# This repository's logs are public: whatever EAS CLI says goes through "testflight.mjs tidy".
+name: TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: What to do
+        type: choice
+        options: [check, signing, build]
+        default: check
+      new_certificate:
+        description: signing only - make a new distribution certificate if the Expo account has none
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+
+jobs:
+  testflight:
+    runs-on: ubuntu-latest
+    # (Mostly waiting for EAS. If this runs out, the build and its submission carry on without it.)
+    timeout-minutes: 300
+    env:
+      EAS_CLI_VERSION: 28.5.0
+      EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      # (EAS CLI only asks this to tell an Enterprise team from the rest.)
+      EXPO_APPLE_TEAM_TYPE: COMPANY_OR_ORGANIZATION
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check for the secrets
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=
+          for name in EXPO_TOKEN ASC_KEY_P8 ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets first (Settings > Secrets and variables > Actions):$missing"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install node modules
+        if: inputs.step != 'check'
+        run: npm ci
+
+      - name: Check the game
+        if: inputs.step == 'build'
+        run: |
+          npx tsc --noEmit
+          npx expo lint
+          npm test
+
+      - name: Unpack the App Store Connect key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          node scripts/testflight.mjs key "$RUNNER_TEMP/asc.p8"
+          echo "EXPO_ASC_API_KEY_PATH=$RUNNER_TEMP/asc.p8" >> "$GITHUB_ENV"
+
+      - name: See what Apple has
+        run: node scripts/testflight.mjs ${{ inputs.step == 'build' && 'ready' || 'look' }}
+
+      - name: Set up signing
+        if: inputs.step == 'signing'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          NEW_CERTIFICATE: ${{ inputs.new_certificate }}
+        run: |
+          command -v expect > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq expect > /dev/null; }
+          expect scripts/testflight-signing.exp "$EAS_CLI_VERSION" 2>&1 | node scripts/testflight.mjs tidy
+
+      - name: Build on EAS and send to TestFlight
+        if: inputs.step == 'build'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npx --yes "eas-cli@$EAS_CLI_VERSION" build --platform ios --profile production --auto-submit \
+            --non-interactive 2>&1 | node scripts/testflight.mjs tidy
+
+      - name: Throw the key away
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc.p8"

@@ -1,0 +1,15 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "production": {
+      "autoIncrement": true,
+      "channel": "production",
+      "node": "24.24.0"
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

@@ -1,0 +1,40 @@
+#!/usr/bin/expect -f
+# Answers the questions `eas credentials:configure-build` asks the first time an app is signed: EAS CLI won't make an app's
+# first credentials without a terminal to ask in, and GitHub's runners haven't one. It says yes to using the distribution
+# certificate already on the Expo account (the other game's) and to making this app its own provisioning profile. It
+# stops at anything else; and at making a new certificate, unless NEW_CERTIFICATE is "true" (Apple allows only a few).
+#   expect scripts/testflight-signing.exp <eas-cli version>
+set timeout 300
+set reused 0
+set profiled 0
+set made 0
+spawn npx --yes eas-cli@[lindex $argv 0] credentials:configure-build --platform ios --profile production
+# (A question is drawn again once it's answered, so each is only answered the first time.)
+expect {
+  "Reuse this distribution certificate?" {
+    if {!$reused} { set reused 1; send "y" }
+    exp_continue
+  }
+  "Generate a new Apple Provisioning Profile?" {
+    if {!$profiled} { set profiled 1; send "y" }
+    exp_continue
+  }
+  "Generate a new Apple Distribution Certificate?" {
+    if {!$made} {
+      if {![info exists env(NEW_CERTIFICATE)] || $env(NEW_CERTIFICATE) ne "true"} {
+        puts "\n::error::The Expo account has no usable distribution certificate. Run again with new_certificate ticked to make one."
+        exit 1
+      }
+      set made 1
+      send "y"
+    }
+    exp_continue
+  }
+  "All credentials are ready to build" { exp_continue }
+  timeout {
+    puts "\n::error::EAS CLI asked something this script doesn't know, or took too long."
+    exit 1
+  }
+  eof
+}
+exit [lindex [wait] 3]

@@ -27,6 +27,7 @@
       "infoPlist": {
         "UIStatusBarHidden": true,
         "UIViewControllerBasedStatusBarAppearance": false,
+        "ITSAppUsesNonExemptEncryption": false,
         "GCSupportsControllerUserInteraction": true,
         "GCSupportedGameControllers": [{ "ProfileName": "ExtendedGamepad" }]
       }
