@@ -114,7 +114,6 @@ export interface King {
   shown: boolean;
   /** Seconds till the next bolt of its own accord (once there's no more King). */
   stray: number;
-  ease: number;
   ridden?: { key: number; dealt: number; open?: boolean };
   seen: Partial<Record<Move, boolean>>;
   clash: Clash | null;
@@ -212,11 +211,8 @@ const LOST = 0.4;
 const SHUT = 0.5;
 const WIDE = 1.75;
 const OPEN = { 1: 1.8, 2: 1.5, 3: 1.3 } as const;
-/** How much harder he hits than what's in HARM; how much of that he lets go of each time you fall; and what he never goes
-    below. */
+/** How much harder he hits than what's in HARM: the same from first to last, however many times you fall. */
 const HEAVY = 1.45;
-const MERCY = 0.94;
-const LEAST = 1.15;
 const FROM = 24;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -240,7 +236,7 @@ const TOLD: Record<Exclude<Move, 'rest' | 'blood'>, string> = {
 export const dashless = (b: { king?: King | null; cause?: { hush: boolean } | null }) => !!b.cause?.hush || !!b.king && ['mind', 'kneel', 'rest', 'choose', 'after'].includes(b.king.stage);
 export const makeKing = (path: Path, at: { x: number; z: number; r: number; mid: { x: number; z: number } }, again: boolean, toll = 'forty', spots: { x: number; z: number }[] = [], recalled = false): King => ({
   path, stage: 'hello', t: 0, ...at, turned: true, phase: 1, who: null, rook: null, arbiter: null, move: 'rest', moveT: 0, step: 0, wait: 1, deck: [], side: 1, turnIn: 2,
-  discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, lot: null, mend: null, last: null, slash: null, done: 0, shades: [], shadeHp: 0, spent: 0, caught: false, shown: false, stray: 3, ease: HEAVY, seen: {},
+  discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, lot: null, mend: null, last: null, slash: null, done: 0, shades: [], shadeHp: 0, spent: 0, caught: false, shown: false, stray: 3, seen: {},
   clash: null, tries: 0, tapped: false, held: false, tapAt: 0, helped: false, away: false, again, toll, ending: null, spots, mind: null, recalled, tomb: at,
   aides: [{ a: 2.2, way: 'round', wait: 1.4, n: 0, on: true }, { a: -2, way: 'round', wait: 2.2, n: 0, on: true }], swap: false, tried: {}, told: {}, flitIn: 2, guardIn: 5, casts: 0, front: true, parried: false, dash: null, crownsAt: 0,
 });
@@ -369,7 +365,6 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
         still(k, kit);
         if (p.down > 0) {
           say(r, said.fell);
-          k.ease = Math.max(LEAST, k.ease * MERCY);
           u.hp = Math.min(u.maxHp * (k.phase === 1 ? 1 : FLOOR[(k.phase - 1) as 1 | 2]), u.hp + u.maxHp * 0.05);
         }
       }
@@ -664,7 +659,7 @@ function hazards(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
     if (!here) return;
     k.caught = true;
     if (by) k.told[by] = (k.told[by] ?? 0) + 1;
-    kit.hurt(share * k.ease, u);
+    kit.hurt(share * HEAVY, u);
   };
   for (const q of k.discs) if ((q.t -= dt) <= 0 && Math.hypot(p.x - q.x, p.z - q.z) < q.r + 0.15 && over < 2.8) hurt(q.harm, q.by);
   k.discs = k.discs.filter((q) => q.t > 0);
@@ -1090,7 +1085,7 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
           s.hit = true;
           k.told.lunge = (k.told.lunge ?? 0) + 1;
           k.caught = true;
-          kit.hurt(HARM.lunge * k.ease, u);
+          kit.hurt(HARM.lunge * HEAVY, u);
         }
       }
       // (Not out through the edge of it.)
