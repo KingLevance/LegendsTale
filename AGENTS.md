@@ -235,6 +235,9 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   A soldier's blows, and how anybody's rocked by one, are in `foeblows.ts`: cut with `tell`, a blow is drawn right back early,
   held, and let go at the last moment, to land on the same beat. Going down and getting up is `falls.ts` (the body tipped about
   its feet, a stance on top). All of these are for whoever's within `WATCHED` metres (`scene.ts`); further off it's the clips.
+  What a body does outside a fight (slipping a note under a door, writing, reading, going through a box, creeping, trying on a
+  coat, fidgeting, listening) is a row in `deeds.ts`, laid over however they're standing through `aside`; `deedOf` says which is
+  yours just now, from what the game or the story's doing. If the words say somebody does something, give them one.
   `poser.ts` works on a small copy of the bones and puts it to the figure once: turning real ones one by one is a third of a
   phone's frame.
 - Resonance (`resonanceOf` in `engine/game.ts`): each of the three carried spells that is of the weapon's own element

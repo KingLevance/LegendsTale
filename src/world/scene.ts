@@ -64,6 +64,7 @@ import { type Marked, Plates } from './plate';
 import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, EMERGE, Gate, INTRO_TIME, LIES, LOOK_UP, type Pickup, PLUNGE_HANG, PLUNGE_SPEED, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
 import { CASTS } from './casts';
 import { type CutName, CUTS, isCut } from './cuts';
+import { deedOf, type DeedId, Doing, FIDGETS, glanceAt, LISTENS, over, regard } from './deeds';
 import { drawnUp, falling, type Fallen, type FallWay, LANDS, rising, RISES } from './falls';
 import { lunging } from './footwork';
 import { TieView } from './tieview';
@@ -301,8 +302,10 @@ const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number
   up: [1.5, 0.9, 6.5, -1.5, 15, -9],
   neighbor: [-3.4, 1.8, -8.4, -6.7, 0.5, -12.7],
   mine: [-7.6, 2, -5.2, -13, 1.1, -7.7],
-  slip: [-5.2, 1.5, -9.3, -7, 0.45, -12.6],
-  paper: [2.3, 1.85, -6.3, -0.25, 0.75, -4.5],
+  // (Those two from his left: that's the hand that does it.)
+  slip: [-8.95, 1.3, -9.3, -6.85, 0.6, -11.9],
+  knock: [-9.1, 1.55, -9.3, -6.9, 0.7, -11.9],
+  paper: [-0.05, 1.8, -7.05, 0.05, 0.78, -4.5],
   // (And in Venn's room: Venn, the room, and you.)
   venn: [0.7, 1.8, -1.2, 2.45, 0.78, -4.4],
   study: [3.4, 3.1, 7.4, -0.6, 1.5, -5],
@@ -880,7 +883,7 @@ export class WorldScene {
   private crests: { sign: THREE.Mesh; y: number; rot: number; ring: THREE.Mesh }[] = [];
   /** Those of them out of the way of a special move's shot. */
   private cleared = new Set<THREE.Object3D>();
-  private folk: { body: Body; walk?: { r: number; a: number; v: number }; wait: number; lag: number }[] = [];
+  private folk: { body: Body; walk?: { r: number; a: number; v: number }; wait: number; lag: number; pair?: number; turn?: number; said?: number; doing?: Doing }[] = [];
   private hall: Hall | null = null;
   /** ...or the Concord's room, up its tower. */
   private chamber: Chamber | null = null;
@@ -991,7 +994,7 @@ export class WorldScene {
   private spin: THREE.Object3D[] = [];
   private saidN = -1;
   private saidFor = 0;
-  private keepers: { body: Body; station: string; cheer: number; examiner?: boolean; lag?: number; sits?: boolean; said?: number; point?: number; reads?: number }[] = [];
+  private keepers: { body: Body; station: string; cheer: number; examiner?: boolean; lag?: number; sits?: boolean; said?: number; point?: number; turn?: number; doing?: Doing; reads?: number }[] = [];
   /** How far through the exam they'd got when they last cheered. */
   private cheered = 0;
   private spearlight?: SpearLight;
@@ -1391,6 +1394,8 @@ export class WorldScene {
   setLook(look: Look) {
     const shape = look.appearance?.outfit ?? 'wizard';
     if (shape !== this.shape) this.morph = 0;
+    // (And a look down at it, once they're in it.)
+    if (shape !== this.shape) this.fresh = true;
     this.shape = shape;
     this.scene.remove(this.hero.root);
     if (this.book) this.scene.remove(this.book.group);
@@ -1514,14 +1519,14 @@ export class WorldScene {
   /** Who else is about: people walking round the plaza and stopping to talk, or a school's students. */
   private gatherFolk(arena: Arena) {
     if (arena.tower || (arena.lodge && arena.lodge.place !== 'hall')) return;
-    const add = (color: string, x: number, z: number, yaw: number, walk?: { r: number; a: number; v: number }) => {
+    const add = (color: string, x: number, z: number, yaw: number, walk?: { r: number; a: number; v: number }, pair?: number) => {
       const n = this.folk.length;
       const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color, hair: HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length], hairColor: HAIR_COLORS[(n * 5) % HAIR_COLORS.length].color }, () => wizardRig(this.geo, color, '#ffe27a'));
       body.root.position.set(x, arena.heightAt(x, z), z);
       body.root.rotation.y = yaw;
       // (Their hats and capes go without shadows of their own: it can't be told, and there are a good many of them.)
       body.root.traverse((o) => void (o.castShadow &&= !!(o as THREE.SkinnedMesh).isSkinnedMesh));
-      this.folk.push({ body, walk, wait: 0, lag: 0 });
+      this.folk.push({ body, walk, wait: 0, lag: 0, pair });
       this.scene.add(body.root);
     };
     if (arena.lodge) {
@@ -1541,9 +1546,20 @@ export class WorldScene {
     for (const [h, out] of [[1.5, 19.2], [6.62, 20], [9.5, 19.4]]) {
       const [x, z] = atHour(h, out);
       const [x2, z2] = atHour(h, out, 1.5);
-      add(dyes[Math.floor(h * 2) % dyes.length], x, z, Math.atan2(x2 - x, z2 - z));
-      add(dyes[Math.floor(h * 2 + 3) % dyes.length], x2, z2, Math.atan2(x - x2, z - z2));
+      add(dyes[Math.floor(h * 2) % dyes.length], x, z, Math.atan2(x2 - x, z2 - z), undefined, this.folk.length - 6);
+      add(dyes[Math.floor(h * 2 + 3) % dyes.length], x2, z2, Math.atan2(x - x2, z - z2), undefined, this.folk.length - 6);
     }
+  }
+
+  /** A little light over somebody's palm, while they've one there (`spark` in deeds.ts). */
+  private sparkle(doing: Doing, who: THREE.Object3D, dt: number, color: string | THREE.Color = '#ffd98a') {
+    if (dt <= 0 || !doing.has('glow') || !who.visible) return;
+    const hand = who.getObjectByName('handslotl');
+    if (!hand) return;
+    const { x, y, z } = hand.getWorldPosition(this.tmp);
+    const about = this.clock * 5;
+    this.particles.emit({ x: x + Math.sin(about) * 0.05, y: y + 0.2, z: z + Math.cos(about) * 0.05, vy: 0.35, spread: 0.12, life: 0.4, size: 0.2, grow: 0.3, color: '#ffffff', fadeTo: color, drag: 1 });
+    if (Math.random() < dt * 9) this.particles.emit({ x, y: y + 0.22, z, vy: 0.9, spread: 0.7, life: 0.6, size: 0.09, color, drag: 1.5 });
   }
 
   private stepFolk(sim: Sim, dt: number) {
@@ -1565,13 +1581,29 @@ export class WorldScene {
         at.set(Math.sin(w.a) * w.r, 0, Math.cos(w.a) * w.r);
         at.y = sim.arena.heightAt(at.x, at.z);
         f.body.root.rotation.y = w.a + (Math.PI / 2) * Math.sign(w.v);
-      } else if (ch && !ch.busy() && Math.random() < dt * 0.12) ch.gesture(i % 3 === 0 ? 'Cheer' : 'Interact', 1.4, { easy: true });
+      }
       if (!ch || far >= 48) continue;
       // (Those far off move a little less smoothly.)
       f.lag += dt;
       if ((far > 26 - this.quality * 8 && (this.frameNo + i) % 3) || (f.body.root.userData.unseen && (this.frameNo + i) % 12)) continue;
       ch.locomote(pace, false);
       ch.far = far > 14;
+      // (Two who've stopped to talk do it turn about; somebody on his own looks about him.)
+      const doing = (f.doing ??= new Doing());
+      if (f.pair !== undefined) {
+        const turn = Math.floor(this.clock / 3.4 + (f.pair >> 1) * 0.37);
+        const mine = (turn + f.pair) % 2 === 0;
+        if (turn !== f.turn) {
+          f.turn = turn;
+          f.said = mine ? 0 : undefined;
+          doing.start(mine ? null : LISTENS[(turn * 5 + f.pair) % LISTENS.length]);
+        }
+        if (f.said !== undefined) f.said += f.lag;
+      } else if (pace) doing.start(null);
+      else if (!doing.id && Math.random() < f.lag * (f.walk ? 0.8 : 0.16)) doing.start(f.walk ? 'gaze' : FIDGETS[Math.floor(Math.random() * FIDGETS.length)]);
+      const does = doing.update(f.lag);
+      ch.aside = over(does, f.said === undefined ? null : speaking(f.said, f.turn! + i));
+      this.sparkle(doing, f.body.root, f.lag);
       ch.update(f.lag);
       f.lag = 0;
     }
@@ -2401,6 +2433,15 @@ export class WorldScene {
           else k.said ??= 0;
         }
         k.cheer = c ? c.n : -1;
+        // (And everybody else at the table looks at whoever it is.)
+        const at = k.body.root;
+        const who = c && c.who !== k.station ? (c.who === 'you' ? p : this.keepers.find((o) => o.station === c.who)?.body.root.position) : null;
+        k.turn = (k.turn ?? 0) + ((who ? glanceAt(at.position.x, at.position.z, at.rotation.y, who.x, who.z) : 0) - (k.turn ?? 0)) * (1 - Math.exp(-(3 + (i % 3)) * dt));
+        if (k.station !== 'arbiter') {
+          const says = k.said === undefined ? null : speaking(k.said, k.point ?? 0);
+          const sees = regard(k.turn);
+          k.body.ch.aside = Math.abs(k.turn) > 0.002 ? over(sees, says) : says;
+        }
         if (k.station === 'arbiter') {
           // (With the page in her other hand, she reads from it: out of whatever that hand was doing.)
           k.reads = Math.min(1, Math.max(0, (k.reads ?? 0) + (c?.order === 'hand' ? dt : -dt) / 0.5));
@@ -2421,11 +2462,18 @@ export class WorldScene {
         if (close && k.cheer < -4) {
           k.said ??= 0;
           k.cheer = SAID;
-        } else if (!k.body.ch.busy() && k.said === undefined && k.station !== 'rook' && Math.random() < dt * 0.06) k.body.ch.gesture(i % 2 ? 'Cheer' : 'Spellcasting', i % 2 ? 1.7 : 1.4, { easy: true });
+        }
+        // (With nobody to talk to, they do what anybody does. They used to cheer.)
+        const doing = (k.doing ??= new Doing());
+        if (k.said !== undefined) doing.start(null);
+        else if (!doing.id && Math.random() < dt * 0.09) doing.start(FIDGETS[Math.floor(Math.random() * (FIDGETS.length - (k.station === 'rook' ? 1 : 0)))]);
         // (Behind you, a keeper stirs only now and then: enough to be mid-way through something when you turn.)
         k.lag = (k.lag ?? 0) + dt;
         if (k.body.root.userData.unseen && (this.frameNo + i) % 12) continue;
         k.body.ch.locomote(0, false);
+        const does = doing.update(k.lag);
+        k.body.ch.aside = over(does, k.said === undefined ? null : speaking(k.said, k.point ?? 0));
+        this.sparkle(doing, k.body.root, k.lag);
         k.body.ch.update(k.lag);
         k.lag = 0;
       } else if (k.body.rig) k.body.rig.body.position.y = Math.sin(this.clock * 2 + i) * 0.04;
@@ -3267,11 +3315,13 @@ export class WorldScene {
           if (Math.random() < 0.4) this.particles.emit({ x: f.spot.x, y: f.spot.y + 0.1, z: f.spot.z, vx: 0, vy: 2.5, vz: 0, spread: 1.6, life: 0.3, size: 0.12, color: '#ffffff', fadeTo: '#ff9a3c', gravity: 9, drag: 1 });
         }
       }
+      this.busyHands(sim, ch, hs.yaw, dt, !cut && !tr && !down && !lying && this.morph < 0);
       ch.update(dt);
       if (ch.feet && ch.feet.dug > 0) {
         this.dust(sim, ch.feet.dug, p.x + p.vx * 0.03, p.y, p.z + p.vz * 0.03, p.vx, p.vz);
         ch.feet.dug = 0;
       }
+      this.holdLeaf(hs.yaw);
       this.wingLight(ch, p, dt);
       if (cut) {
         // (For a script that puts something in their hand: where that is now.)
@@ -3376,6 +3426,68 @@ export class WorldScene {
       this.ward.scale.setScalar(1.55 + Math.sin(this.clock * 6) * 0.04);
       this.ward.scale.y *= 1.1;
     }
+  }
+
+  /** What you're doing with yourself besides fighting: what the story has you at, or what you're saying or looking at; and, left
+      alone for a while with nobody about to be fought, whatever anybody does. (All of it in deeds.ts.) */
+  private doing = new Doing();
+  private asked: DeedId | null = null;
+  private still = 0;
+  private fresh = false;
+  private turned2 = 0;
+  private spoke = -1;
+  private spokeN = -1;
+  private leaf: THREE.Mesh | null = null;
+  private busyHands(sim: Sim, ch: Character, yaw: number, dt: number, free: boolean) {
+    const p = sim.player;
+    const d = this.doing;
+    const c = sim.council;
+    const asked = free ? deedOf(sim) : null;
+    const was = d.t;
+    if (asked !== this.asked) d.start((this.asked = asked));
+    else if (asked) void 0;
+    else if (this.fresh && free && !sim.battle) {
+      this.fresh = false;
+      d.start('tryOn');
+    } else if (!free || sim.battle || c || Math.hypot(p.vx, p.vz) > 0.4 || !p.onGround || ch.busy()) {
+      this.still = 0;
+      d.start(null);
+    } else if ((this.still += dt) > 7 && !d.id) {
+      this.still = 2 - Math.random() * 3;
+      d.start(FIDGETS[Math.floor(Math.random() * FIDGETS.length)]);
+    }
+    const does = d.update(dt);
+    // (Talking, or looking at whoever is.)
+    if (c?.who === 'you' && c.n !== this.spokeN && !asked) this.spoke = 0;
+    this.spokeN = c ? c.n : -1;
+    const says = this.spoke < 0 ? null : speaking(this.spoke, this.spokeN);
+    this.spoke = says ? this.spoke + dt : -1;
+    const at = c && c.who !== 'you' ? this.keepers.find((k) => k.station === c.who)?.body.root.position : null;
+    this.turned2 += ((at ? glanceAt(p.x, p.z, yaw, at.x, at.z) : 0) - this.turned2) * (1 - Math.exp(-4 * dt));
+    ch.aside = over(over(does, Math.abs(this.turned2) > 0.002 ? regard(this.turned2) : null), says);
+    if (d.id === 'knock') for (const t of [0.52, 0.74, 0.96]) if (was < t && d.t >= t) this.sound('tap', p.x, p.z, 40, 1);
+    this.sparkle(d, this.hero.root, dt, this.tipColor);
+    // What's in the hand, if it's a page.
+    const holds = d.has('leaf');
+    if (holds && !this.leaf) {
+      const g = new THREE.PlaneGeometry(0.34, 0.44, 1, 6);
+      this.leaf = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#f6ead0', side: THREE.DoubleSide }));
+      this.scene.add(this.leaf);
+    }
+    if (this.leaf) this.leaf.visible = holds;
+  }
+  /** (After the figure's been put as it's to be: it goes where the hand's got to.) */
+  private holdLeaf(yaw: number) {
+    if (!this.leaf?.visible) return;
+    const hand = this.hero.root.getObjectByName('handslotl');
+    if (!hand) return;
+    const { x, y, z } = hand.getWorldPosition(this.tmp);
+    // (Folded, for the note: and laid flat as it goes down.)
+    const note = this.doing.id === 'slip';
+    const flat = note ? Math.min(1, Math.max(0, (this.doing.t - 1) / 0.45)) : 0;
+    this.leaf.scale.setScalar(note ? 0.72 : 1);
+    this.leaf.position.set(x + Math.sin(yaw) * 0.08, y + 0.14 * (1 - flat), z + Math.cos(yaw) * 0.08);
+    this.leaf.rotation.set(-0.5 - (Math.PI / 2 - 0.5) * flat, yaw + Math.PI, 0, 'YXZ');
   }
 
   /** Kicked up from under a foot driven into the ground: `k` as hard as that gets, the way he was going. */

@@ -408,11 +408,11 @@ export class WorldRuntime {
     const p = this.sim.player;
     // (You're at the foot of the table for it, looking up it at the chair.)
     const lodge = this.sim.arena.lodge?.place;
-    if (council?.view === 'slip' || (council?.view === 'neighbor' && !this.sim.council)) {
-      // (Beside Perrin's door, and looking at it.)
-      const [x, z] = doorOf(NEIGHBOR, HALL_R - 1.3);
+    if (council?.view === 'slip' || council?.view === 'knock') {
+      // (At Perrin's door, near enough to knock on it.)
+      const [x, z] = doorOf(NEIGHBOR, HALL_R - (council.view === 'slip' ? 1.75 : 1.2));
       const a = (NEIGHBOR / 12) * Math.PI * 2;
-      Object.assign(p, { x: x + Math.cos(a) * 1.5, z: z - Math.sin(a) * 1.5, yaw: a, vx: 0, vz: 0 });
+      Object.assign(p, { x, z, yaw: a, vx: 0, vz: 0 });
     } else if (council && !this.sim.council && lodge === 'study') Object.assign(p, { x: -0.5, z: -0.9, yaw: Math.atan2(VENN_AT[0] + 0.5, VENN_AT[1] + 0.9), vx: 0, vz: 0 });
     else if (council && !this.sim.council) Object.assign(p, { x: 0, z: lodge === 'room' ? DESK_Z + 1.25 : lodge ? 0.4 : 3.9, yaw: Math.PI, vx: 0, vz: 0 });
     if (!council && this.sim.council) Object.assign(this.input, { camYaw: p.yaw + Math.PI, camPitch: 0.2 });
