@@ -49,6 +49,12 @@ export function xpToNext(level: number): number {
 }
 /** Nowhere further to go. */
 export const topLevel = (hero: Pick<Hero, 'level'>) => hero.level >= MAX_LEVEL;
+/** So much more experience, and whatever levels that comes to. */
+function wiser(hero: Hero, xp: number): Hero {
+  let next = { ...hero, xp: hero.xp + xp };
+  while (!topLevel(next) && next.xp >= xpToNext(next.level)) next = { ...next, xp: next.xp - xpToNext(next.level), level: next.level + 1 };
+  return topLevel(next) ? { ...next, xp: 0 } : next;
+}
 
 /** Index into RANKS for an amount of renown. */
 export function rankOf(renown: number): number {
@@ -299,14 +305,10 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
   const s = storyOf(state.hero);
   const spared = (!!s.settled && s.choice === 'overthrow') || free(s.ending);
   const tithe = spared || climb ? 0 : Math.round(c.pay * share * TITHE);
-  let hero: Hero = { ...state.hero, ...(climb && climb.to > best && { stair: climb.to }), tithed: (state.hero.tithed ?? 0) + tithe, gold: state.hero.gold + gold, renown: state.hero.renown + renown, xp: state.hero.xp + xp, kills: state.hero.kills + kills };
+  let hero: Hero = { ...state.hero, ...(climb && climb.to > best && { stair: climb.to }), tithed: (state.hero.tithed ?? 0) + tithe, gold: state.hero.gold + gold, renown: state.hero.renown + renown, kills: state.hero.kills + kills };
   const rankBefore = rankOf(state.hero.renown);
-  let levelsGained = 0;
-  while (!topLevel(hero) && hero.xp >= xpToNext(hero.level)) {
-    hero = { ...hero, xp: hero.xp - xpToNext(hero.level), level: hero.level + 1 };
-    levelsGained++;
-  }
-  if (topLevel(hero)) hero = { ...hero, xp: 0 };
+  hero = wiser(hero, xp);
+  const levelsGained = hero.level - state.hero.level;
   // (Whatever was on the way up has been had already, as each step was won: this is for showing it, and to be sure of it.)
   let gifts: number[] = [];
   if (climb) {
@@ -443,6 +445,8 @@ function act(state: GameState, action: Action): GameState {
       const c = action.what;
       let next = landed(hero, c);
       if (next === hero) return state;
+      next = wiser(next, next.fishing!.last!.xp);
+      if (next.level > hero.level) next = { ...next, fishing: { ...next.fishing!, last: { ...next.fishing!.last!, level: next.level } } };
       if (c.kind === 'scroll' && !hero.spells.includes(c.spell)) next = learn(next, c.spell);
       // (Only what's worth remembering: it'd be nothing but biscuits.)
       const { name, line } = catchWords(c);

@@ -2,7 +2,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { playSfx } from '../audio/sound';
-import { ELEMENT_COLOR } from '../engine/content';
 import { AGE_NAME, growing, PET_AGES, PET_ELEMENT, PET_KINDS, petAge, PETS, petsOf, type PetKind, SNACK_IDS, SNACKS } from '../engine/pets';
 import { asker, held, QUESTS, stepsDone } from '../engine/quests';
 import { testing } from '../engine/testing';
@@ -113,7 +112,7 @@ function Pet({ hero, kind, dispatch, onFuss }: { hero: Hero; kind: PetKind; disp
   const more = growing(kind, fed);
   const here = hero.pet === kind;
   return (
-    <View style={[page.card, styles.pet, { borderLeftColor: ELEMENT_COLOR[PET_ELEMENT[kind]] }, here && { backgroundColor: paper.cardOn }]}>
+    <View style={[page.card, styles.pet, here && { backgroundColor: paper.cardOn }]}>
       <View style={{ alignItems: 'center', gap: 4, width: 96 }}>
         <Icon name={`pet_${kind}_${age}`} size={92} />
         <Text style={[page.soft, { textAlign: 'center' }]}>{AGE_NAME[age]} · {PET_ELEMENT[kind][0].toUpperCase() + PET_ELEMENT[kind].slice(1)}</Text>
@@ -168,7 +167,7 @@ export function PetsPage({ hero, dispatch, onFuss }: { hero: Hero; dispatch: (a:
 }
 
 const styles = StyleSheet.create({
-  pet: { flexDirection: 'row', gap: 12, borderLeftWidth: 7, alignItems: 'center' },
+  pet: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   snack: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   count: { ...type.name, fontSize: 15, color: '#fff3c4' },
   does: { ...type.body, fontSize: 13, lineHeight: 17, color: paper.text },

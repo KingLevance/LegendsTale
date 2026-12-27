@@ -14,7 +14,7 @@ import { battleStats, contractLock, rankGift, rankOf, resonanceNote, spellLock, 
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { bimSays, lessonFor } from '../engine/forms';
 import { ENOUGH, FEATHER_NOTE, pellWaiting } from '../engine/feather';
-import { petMeeting, stepsDone, underWay, type Who, wordWith } from '../engine/quests';
+import { busyWith, nextStep, petMeeting, stepsDone, underWay, type Who, wordWith } from '../engine/quests';
 import { PellPanel } from './Feather';
 import { MAGIC } from '../engine/schools';
 import { type Adviser, AFTER_HER, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
@@ -119,6 +119,9 @@ function Unknowns({ needs }: { needs: string[] }) {
 }
 const rankNeed = (rank: number) => `Reach the rank of ${RANKS[rank].name}`;
 
+/** What they've already said about a quest you're on: once for each thing there is to do on it, not every time you want a spell. */
+const heard = new Set<string>();
+
 export function StationPanel({ station, state, dispatch, onClose, onAccept, onExam, onTry }: { onTry: (id: StaffId) => void;  station: Station; state: GameState; dispatch: (a: Action) => void; onClose: () => void; onAccept: (c: ContractDef, other?: boolean) => void; onExam: () => void }) {
   const { hero } = state;
   const gold = <Purse hero={hero} />;
@@ -129,6 +132,10 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const who = whoAt(station);
   const word = who === 'pet' ? petMeeting(hero) : who && who !== 'arbiter' ? wordWith(hero, rankOf(hero.renown), who as Who) : null;
   const [listening, setListening] = useState(false);
+  // (And if you're on something for them, they'll ask after it; then it's the shop, as usual.)
+  const busy = who && who !== 'pet' && who !== 'arbiter' ? busyWith(hero, rankOf(hero.renown), who as Who) : null;
+  const about = busy && `${busy.id}${stepsDone(hero, busy.id)}`;
+  const [asked, setAsked] = useState(() => !about || heard.has(about));
   const lesson = station.id === 'robes' && lessonFor(hero);
   const [later, setLater] = useState(false);
   const [page, setPage] = useState<BoardTab>(() => boardTab(hero));
@@ -145,6 +152,20 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
           onClose();
         }}
         onClose={() => setListening(false)}
+      />
+    );
+  if (busy && about && (!asked || station.id === 'hob') && !(station.school === 'shadow' && sallowWaiting(hero)) && !(station.school === 'arcane' && pellWaiting(hero)))
+    return (
+      <Speech
+        who={station.keeper}
+        color={station.color}
+        text={busy.still}
+        note={nextStep(hero, busy.id)!.goal}
+        onPress={() => {
+          heard.add(about);
+          if (station.id === 'hob') onClose();
+          else setAsked(true);
+        }}
       />
     );
   const asks = word?.offer && (
@@ -233,7 +254,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     if (station.school === 'arcane' && pellWaiting(hero)) return <PellPanel key={pellWaiting(hero)!} hero={hero} telling={pellWaiting(hero)!} onDone={() => dispatch({ type: 'feather', telling: pellWaiting(hero)! })} />;
     if (station.school === 'shadow' && sallowWaiting(hero)) return <SallowPanel hero={hero} onTake={() => dispatch({ type: 'rubbing' })} />;
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “${lines[hero.spells.length % lines.length]}”`} right={gold} tabs={<Filters on={only} onPick={setOnly} mine="Learned" />} page={only} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “${busy ? busy.still : lines[hero.spells.length % lines.length]}”`} right={gold} tabs={<Filters on={only} onPick={setOnly} mine="Learned" />} page={only} onClose={onClose}>
         {asks}
         <Text style={leaf.soft}>{resonanceNote(hero)}</Text>
         {Object.values(SPELLS).filter((s) => !s.archived && !s.secret && s.element === station.school && (hero.spells.includes(s.id) || !spellLock(hero, s.id)) && passes(only, hero.spells.includes(s.id))).sort((a, b) => a.rank - b.rank || a.price - b.price).map((s) => {

@@ -293,7 +293,7 @@ const PEOPLE: Record<string, Person> = {
 };
 const HAIR_KINDS = ['curls', 'tied', 'loose', 'short', 'waves', 'high', 'goatee', 'buns', 'beard'] as const;
 const SEAT_HIGH = 0.14;
-const REED_UP = 0.14;
+const REED_UP = 0.1;
 /** What each thing on the end of a line sounds like. */
 const FISHY: Record<string, [SfxId, number][]> = {
   whoosh: [['cast_whoosh', 0.8]],
@@ -926,7 +926,7 @@ export class WorldScene {
   marked: readonly Marked[] = [];
   busy = 62;
   sides: readonly [number, number] = [0, 0];
-  private marks: { who: string; mark: THREE.Group; ink: THREE.MeshBasicMaterial; y: number }[] = [];
+  private marks: { who: string; mark: THREE.Group; ink: THREE.MeshBasicMaterial; y: number; bang: THREE.Object3D; hook: THREE.Object3D }[] = [];
   private crests: { sign: THREE.Mesh; y: number; rot: number; ring: THREE.Mesh }[] = [];
   /** Those of them out of the way of a special move's shot. */
   private cleared = new Set<THREE.Object3D>();
@@ -1551,12 +1551,25 @@ export class WorldScene {
         edge.scale.x = edge.scale.z = 1.5;
         m.add(edge);
       }
-      mark.add(stem, dot);
-      const [mx, mz] = s.stand ?? [s.x, s.z];
+      // (Or a question mark, in gray, from somebody who's waiting to hear how you got on.)
+      const hook = new THREE.Group();
+      const bow = part(new THREE.TorusGeometry(0.23, 0.092, 8, 16, Math.PI * 1.28), ink);
+      bow.position.y = 0.84;
+      bow.rotation.z = -Math.PI * 0.42;
+      const foot = part(new THREE.CylinderGeometry(0.092, 0.08, 0.24, 8), ink);
+      foot.position.y = 0.41;
+      for (const m of [bow, foot]) {
+        const edge = part(m === bow ? new THREE.TorusGeometry(0.23, 0.145, 8, 16, Math.PI * 1.28) : new THREE.CylinderGeometry(0.145, 0.133, 0.3, 8), rim);
+        m.add(edge);
+      }
+      hook.add(bow, foot);
+      mark.add(stem, dot, hook);
+      // (Over whoever's standing there, and that's a step behind where you'd stop to talk to them.)
+      const [mx, mz] = s.stand ?? (UNKEPT.has(s.id) ? [s.x, s.z] : [s.x * 1.08, s.z * 1.08]);
       const y = arena.heightAt(mx, mz) + (s.id === 'school' ? 3.4 : 3.1);
       mark.position.set(mx, y, mz);
       mark.visible = false;
-      this.marks.push({ who, mark, ink, y });
+      this.marks.push({ who, mark, ink, y, bang: stem, hook });
       this.scene.add(mark);
     }
   }
@@ -2454,9 +2467,13 @@ export class WorldScene {
       const why = sim.marks?.[m.who];
       m.mark.visible = !!why && !sim.council && !sim.aloft;
       if (!why) continue;
-      m.ink.color.set(why === 'step' ? '#ffd24a' : '#7fd4ff');
-      m.mark.position.y = m.y + Math.abs(Math.sin(this.clock * 2.2 + i)) * 0.28;
-      m.mark.rotation.y = this.clock * 1.4;
+      const busy = why === 'busy';
+      m.ink.color.set(busy ? '#b9bcc9' : why === 'step' ? '#ffd24a' : '#7fd4ff');
+      m.bang.visible = !busy;
+      m.hook.visible = busy;
+      // (The gray one keeps still, more or less, and faces you: it isn't asking for anything, and reads the one way round.)
+      m.mark.position.y = m.y + (busy ? Math.sin(this.clock * 1.3 + i) * 0.05 : Math.abs(Math.sin(this.clock * 2.2 + i)) * 0.28);
+      m.mark.rotation.y = busy ? Math.atan2(cam.position.x - m.mark.position.x, cam.position.z - m.mark.position.z) + Math.sin(this.clock * 0.9 + i) * 0.18 : this.clock * 1.4;
     }
     this.stepFolk(sim, dt);
     const exam = sim.battle?.exam;

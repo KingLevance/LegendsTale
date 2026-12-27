@@ -13,6 +13,7 @@ import { type Foot, plainShade, readShade, roundFoot, type Shade } from './conta
 import { modelNow } from './models';
 import { glint, SHINE } from './shine';
 import { snowy } from './snow';
+import { changing } from './changing';
 import type { Coat } from './places';
 
 /** How a map paints what stands on it. */
@@ -366,7 +367,13 @@ const once = (name: string, make: () => THREE.BufferGeometry) => () => {
   if (!made.has(name)) made.set(name, make());
   return made.get(name)!;
 };
+const bims = changing(shade);
 const MADE: Record<string, () => THREE.BufferGeometry> = {
+  // Bim's changing room, and what stands about outside it.
+  changing: once('changing', () => mergeGeometries(bims.room())!),
+  folding: once('folding', () => mergeGeometries(bims.folding())!),
+  trunk: once('trunk', () => mergeGeometries(bims.trunk())!),
+  hatstand: once('hatstand', () => mergeGeometries(bims.hatstand())!),
   // A date palm: a leaning, ringed trunk, and a crown of fronds that arch over and hang.
   palm: once('palm', () => {
     const bits: THREE.BufferGeometry[] = [];

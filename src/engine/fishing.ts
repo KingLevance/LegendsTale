@@ -4,6 +4,9 @@
 
    Two things make a rod or a bait any good: lure (bites come sooner) and luck (what comes up is better). A rod's bought
    once, and kept; bait comes in tins, and one's used up with every catch. What you've got of it all is `hero.fishing`.
+   Reed won't sell the better of it to somebody who's hardly fished: every catch makes them better at it (`skillOf`, ten levels),
+   and gold's no way round that. A catch is worth a little ordinary XP as well, and more the better they are; always a good
+   deal less than fighting for as long (see `xpOf`).
    How a cast goes, moment by moment, is in world/fishing.ts; the dock itself is world/dock.ts. */
 import { SPELLS } from './content';
 import type { Goal } from './goal';
@@ -21,23 +24,25 @@ interface Gear {
   name: string;
   line: string;
   price: number;
+  /** How good at fishing they've to be to buy it. */
+  skill: number;
   lure: number;
   luck: number;
 }
 /** `color`: the rod's own, and its float's. */
 export const RODS: Record<RodId, Gear & { color: string; float: string }> = {
-  spare: { name: 'Reed’s Spare Rod', line: 'It’s a stick, but it’s a good stick.', price: 0, lure: 1, luck: 1, color: '#9a7148', float: '#e8503a' },
-  willow: { name: 'Willow Rod', line: 'It bends a lot. Things bite just to see it bend.', price: 350, lure: 3, luck: 1, color: '#7fa05a', float: '#ffd24a' },
-  copper: { name: 'Copper Rod', line: 'Slow, but it’s always been lucky. Reed won’t say how.', price: 500, lure: 1, luck: 3, color: '#c97a45', float: '#5fd0a8' },
-  heron: { name: 'Heron Rod', line: 'Light as a feather, and very quick.', price: 1500, lure: 5, luck: 2, color: '#8fb4d8', float: '#ff8fb0' },
-  starline: { name: 'Starline Rod', line: 'The line’s spun from starlight. It glows a bit.', price: 3600, lure: 4, luck: 4, color: '#6a5bd0', float: '#ffe27a' },
+  spare: { name: 'Reed’s Spare Rod', line: 'It’s a stick, but it’s a good stick.', price: 0, skill: 1, lure: 1, luck: 1, color: '#9a7148', float: '#e8503a' },
+  willow: { name: 'Willow Rod', line: 'It bends a lot. Things bite just to see it bend.', price: 350, skill: 2, lure: 3, luck: 1, color: '#7fa05a', float: '#ffd24a' },
+  copper: { name: 'Copper Rod', line: 'Slow, but it’s always been lucky. Reed won’t say how.', price: 500, skill: 4, lure: 1, luck: 3, color: '#c97a45', float: '#5fd0a8' },
+  heron: { name: 'Heron Rod', line: 'Light as a feather, and very quick.', price: 1500, skill: 6, lure: 5, luck: 2, color: '#8fb4d8', float: '#ff8fb0' },
+  starline: { name: 'Starline Rod', line: 'The line’s spun from starlight. It glows a bit.', price: 3600, skill: 9, lure: 4, luck: 4, color: '#6a5bd0', float: '#ffe27a' },
 };
 /** How many come in a tin. */
 export const TIN = 10;
 export const BAITS: Record<BaitId, Gear & { color: string }> = {
-  crumbs: { name: 'Cookie Crumbs', line: 'Reed’s lunch, mostly.', price: 40, lure: 2, luck: 0, color: '#d8a860' },
-  pennies: { name: 'Lucky Pennies', line: 'They’re shiny, and somebody wished on every one.', price: 70, lure: 0, luck: 2, color: '#e8a050' },
-  jam: { name: 'Moon Jam', line: 'It’s sticky, it glows, and it works on everything.', price: 150, lure: 2, luck: 2, color: '#b9a0ff' },
+  crumbs: { name: 'Cookie Crumbs', line: 'Reed’s lunch, mostly.', price: 40, skill: 1, lure: 2, luck: 0, color: '#d8a860' },
+  pennies: { name: 'Lucky Pennies', line: 'They’re shiny, and somebody wished on every one.', price: 70, skill: 3, lure: 0, luck: 2, color: '#e8a050' },
+  jam: { name: 'Moon Jam', line: 'It’s sticky, it glows, and it works on everything.', price: 150, skill: 5, lure: 2, luck: 2, color: '#b9a0ff' },
 };
 /** The most there is of either, with the best of both. */
 export const MOST = 6;
@@ -51,7 +56,35 @@ export interface Tackle {
   baits?: Partial<Record<BaitId, number>>;
   /** How many times something's come up. */
   caught?: number;
+  /** What that's come to, toward being better at it (see `skillOf`). */
+  skill?: number;
+  /** What the last one did for them: XP, and a new level of either sort if it came to that (for showing). */
+  last?: { xp: number; skill?: number; level?: number };
 }
+
+// ---- How good at it they are.
+
+/** What it takes to be at each level, from the second up. */
+const SKILL = [40, 130, 270, 460, 700, 1000, 1360, 1800, 2400];
+export const TOP_SKILL = SKILL.length + 1;
+/** What a catch teaches. (Even a boot's practice.) */
+const TEACHES = { biscuit: 10, tart: 18, cake: 40, scroll: 35, gold: 10, junk: 6 };
+/** ...and what it's worth in XP, to a beginner. */
+const WORTH = { biscuit: 6, tart: 10, cake: 25, scroll: 25, gold: 5, junk: 2 };
+const sortOf = (c: Catch): keyof typeof WORTH => (c.kind === 'snack' ? c.snack : c.kind);
+/** (Whoever was fishing before any of this was counted has what they caught to show for it.) */
+const learned = (t: Tackle | undefined) => t?.skill ?? (t?.caught ?? 0) * 11;
+/** Their level, and how far it is to the next (`need`: nought at the top). */
+export function skillOf(t: Tackle | undefined): { level: number; into: number; need: number } {
+  const n = learned(t);
+  const level = SKILL.filter((s) => n >= s).length + 1;
+  const from = SKILL[level - 2] ?? 0;
+  return level === TOP_SKILL ? { level, into: 0, need: 0 } : { level, into: n - from, need: SKILL[level - 1] - from };
+}
+/** The XP in a catch, for somebody this good. */
+export const xpOf = (c: Catch, skill: number): number => Math.round(WORTH[sortOf(c)] * (1 + 0.5 * (skill - 1)));
+/** What Reed starts selling them at a level. */
+export const sellsAt = (skill: number): string[] => [...Object.values(RODS), ...Object.values(BAITS)].filter((g) => skill > 1 && g.skill === skill).map((g) => g.name);
 
 /** What their rod and bait come to between them. */
 export function powerOf(t: Tackle | undefined): { lure: number; luck: number } {
@@ -139,7 +172,9 @@ export function landed(hero: Hero, c: Catch): Hero {
   const t = hero.fishing;
   if (!t) return hero;
   const left = t.bait ? (t.baits?.[t.bait] ?? 0) - 1 : 0;
-  const fishing: Tackle = { ...t, caught: (t.caught ?? 0) + 1, ...(t.bait && { baits: { ...t.baits, [t.bait]: Math.max(0, left) }, bait: left > 0 ? t.bait : undefined }) };
+  const skill = learned(t) + TEACHES[sortOf(c)];
+  const [was, is] = [skillOf(t).level, skillOf({ ...t, skill }).level];
+  const fishing: Tackle = { ...t, caught: (t.caught ?? 0) + 1, skill, last: { xp: xpOf(c, was), ...(is > was && { skill: is }) }, ...(t.bait && { baits: { ...t.baits, [t.bait]: Math.max(0, left) }, bait: left > 0 ? t.bait : undefined }) };
   return {
     ...hero,
     fishing,
@@ -151,12 +186,12 @@ export function landed(hero: Hero, c: Catch): Hero {
 /** Bought from Reed: a rod's the one in your hand from then on; a tin of bait goes on the hook. */
 export function buyRod(hero: Hero, id: RodId): Hero {
   const t = hero.fishing;
-  if (!t || t.rods.includes(id) || hero.gold < RODS[id].price) return hero;
+  if (!t || t.rods.includes(id) || hero.gold < RODS[id].price || skillOf(t).level < RODS[id].skill) return hero;
   return { ...hero, gold: hero.gold - RODS[id].price, fishing: { ...t, rods: [...t.rods, id], rod: id } };
 }
 export function buyBait(hero: Hero, id: BaitId): Hero {
   const t = hero.fishing;
-  if (!t || hero.gold < BAITS[id].price) return hero;
+  if (!t || hero.gold < BAITS[id].price || skillOf(t).level < BAITS[id].skill) return hero;
   return { ...hero, gold: hero.gold - BAITS[id].price, fishing: { ...t, bait: id, baits: { ...t.baits, [id]: (t.baits?.[id] ?? 0) + TIN } } };
 }
 export const holdRod = (hero: Hero, id: RodId): Hero => (hero.fishing?.rods.includes(id) && hero.fishing.rod !== id ? { ...hero, fishing: { ...hero.fishing, rod: id } } : hero);
@@ -192,6 +227,7 @@ export const REED_LATER = 'You’re new! Go and see Mrs. Tansy at Lantern House 
 const IDLE = [
   'Watch the float. When it goes under, pull. That’s all I know, and I’ve been doing this for years.',
   'More lure, and they bite sooner. More luck, and it’s something good. No lure and no luck, and it’s a nice sit down.',
+  'I don’t sell the good rods to just anybody. Catch a few things first. It’s only fair on the rods.',
   'I’ve been thinking about those bottles. Then I had a nap, and that fixed it.',
   'If you see a light coming along under the cloud, get ready. If you see two, tell me. I’d like to see two.',
   'I asked a seagull about the bottles. It knew even less than I did.',

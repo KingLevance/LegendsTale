@@ -25,6 +25,7 @@ import { seated } from '../engine/tower';
 import type { Fit } from '../engine/affinity';
 import { PET_KINDS, type PetKind, petWith } from '../engine/pets';
 import { petsIn } from '../engine/petroom';
+import { SPELL_ICON, weaponIcon } from '../ui/icons';
 import type { Action, ContractDef, Element, GameState, Hero, Loadout, SpellId } from '../engine/types';
 import { DESK_Z, doorOf, HALL_R, NEIGHBOR, type Station, VENN_AT } from './arena';
 import { CHARGE_FULL } from './arms2';
@@ -181,7 +182,7 @@ export interface HudSnapshot {
   tint: string | null;
   /** The spell just read off a scroll, for as long as the news of it shows. */
   scroll: SpellId | null;
-  cut: { key: number; name: string; note?: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
+  cut: { key: number; icon: string; name: string; note?: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
 }
 
 /** Where a point in the world lands on screen (0..1 across and down), or null if it's behind the camera. */
@@ -845,7 +846,9 @@ export class WorldRuntime {
     // (To one side of whoever has a name over their head, so it can still be read.)
     const named = (n: Pop) => (n.kind === 'dealt' || n.kind === 'kill') && this.marked.some(({ u }) => Math.hypot(u.x - n.x, u.z - n.z) < u.def.scale * 0.8);
     for (const n of list) {
-      const at = project(n.x, n.y, n.z);
+      let at = project(n.x, n.y, n.z);
+      // (Why your move wasn't begun is said over you, if whoever it's about can't be seen.)
+      if (n.word === 'NULLIFIED!' && !(at && at.x > 0.12 && at.x < 0.88 && at.y > 0.16 && at.y < 0.9)) at = project(this.sim.player.x, this.sim.player.y + 2.6, this.sim.player.z);
       if (!at || at.x < -0.05 || at.x > 1.05 || at.y < -0.05 || at.y > 1.05) continue;
       out.push({ x: at.x, y: at.y, amount: n.amount, kind: n.kind, element: n.element, word: n.word, fit: n.fit, say: n.say, beside: named(n) });
     }
@@ -951,7 +954,7 @@ export class WorldRuntime {
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,
       climb: b?.climb && !b.result ? climbView(b.climb) : null,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,
-      cut: ((c) => (c ? { key: c.key, name: c.name, note: c.note, spell: !!c.spell, color: c.color, dur: c.dur, hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
+      cut: ((c) => (c ? { key: c.key, icon: c.spell && c.id in SPELLS ? SPELL_ICON(c.id as SpellId) : weaponIcon(STAFFS[this.loadout.staff]), name: c.name, note: c.note, spell: !!c.spell, color: c.color, dur: c.lasts ?? c.dur / (c.pace ?? cutDef(c.id)?.speed ?? 1), hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }
 }

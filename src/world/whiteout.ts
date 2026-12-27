@@ -8,6 +8,7 @@ import {
 import { defineMove, setBoss } from './moves';
 import { HUNG } from './moves8';
 import { audience, krampus, roomFor } from './krampus';
+import { KRAMPUS_LASTS, krampusPace } from './krampusway';
 import { freshSnow, GRUDGE, lord, SNOW_REACH, SNOW_TIERS, snowComes, snowCount, snowTier, snowWorth, track } from './snowfield';
 import { LONG, MAN, OLD, shineAt, TALL, TUSKS, WOLF, YETI } from './snowway';
 import { type Beat, flow, REST as EASE, type Stance } from './stance';
@@ -105,7 +106,10 @@ function whiteout() {
     c.voice = `whiteout.${SNOW_TIERS[i].kind}`;
     c.dur = OP.stir + LONG[SNOW_TIERS[i].kind];
     c.blast = SNOW_TIERS[i].blast;
-    if (SNOW_TIERS[i].kind === 'krampus') c.grudge = GRUDGE;
+    if (SNOW_TIERS[i].kind === 'krampus') {
+      c.grudge = GRUDGE;
+      c.lasts = OP.stir + KRAMPUS_LASTS;
+    }
     each((v) => (v.full *= SNOW_TIERS[i].power * (lord(v.u) ? (c.grudge ?? 1) : 1)));
   }
   const [tier, count] = c.mem;
@@ -116,6 +120,7 @@ function whiteout() {
   const back = f0 ? D - far : 0;
   const [fx, fz] = [c.px + sx * D, c.pz + cz * D];
   const s = t - OP.stir;
+  if (boss) c.pace = krampusPace(s);
 
   const X = (x: number, z: number) => fx + cz * x + sx * z;
   const Z = (x: number, z: number) => fz - sx * x + cz * z;

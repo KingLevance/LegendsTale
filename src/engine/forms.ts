@@ -33,7 +33,7 @@ export const LESSON = {
   ],
 };
 
-/** What he has to teach you just now, if anything. */
+/** What she has to teach you just now, if anything. */
 export const lessonFor = (hero: Hero): 'first' | 'second' | null => (hero.licensed === false ? null : !hero.shaping ? 'first' : hero.shaping === 2 ? 'second' : null);
 
 /** Whether they can wear one form's look over another. (Anybody who already was goes on being able to.) */
@@ -45,12 +45,12 @@ export function lessonGoal(hero: Hero): Goal | null {
   if (hero.licensed === false) return null;
   if (hero.shaping === 1) return goal('Try your new shape out on a dummy, in the training yard.', 'yard');
   if (hero.shaping === 2) return goal('Go back to the Changing Room, and tell Bim how it went.', 'bim');
-  // (Somebody new to the city, with nothing else on yet, is sent to him first.)
+  // (Somebody new to the city, with nothing else on yet, is sent to her first.)
   if (!hero.shaping && !hero.story && !Object.keys(hero.completed).length && !underWay(hero).length) return goal('See Bim at the Changing Room about a new shape.', 'bim');
   return null;
 }
 
-/** What he says when there's nothing left to teach. */
+/** What she says when there's nothing left to teach. */
 export function bimSays(hero: Hero): string {
   const { ending } = storyOf(hero);
   // (The King's Stair, and what's to be had there: one time in two, once it's up.)

@@ -592,10 +592,13 @@ export interface Cut {
   core: string;
   /** Different every cast (varies the little things). */
   key: number;
-  /** Real seconds in, the frame before, and the whole length. */
+  /** Seconds in, the frame before, and the whole length: by its own clock, which goes at `pace` (1: a real second a second). */
   t: number;
   prev: number;
   dur: number;
+  pace?: number;
+  /** How long it is really, where that isn't what `dur` and `pace` come to. */
+  lasts?: number;
   /** How fast the world runs this frame (1: as ever; near 0: held). */
   scale: number;
   /** The caster when it began, and how tall they stand. */
@@ -859,7 +862,7 @@ export function runCut(sim: Sim, kit: MoveKit, cues: Cue[], feel: Feel, def: Cut
   K = kit;
   Q = cues;
   F = feel;
-  const step = real * (def.speed ?? 1);
+  const step = real * (c.pace ?? def.speed ?? 1);
   c.prev = c.t;
   c.t += step;
   T = c.t;

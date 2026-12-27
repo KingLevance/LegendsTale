@@ -44,7 +44,7 @@ const KIND_NAME: Record<WeaponKind, string> = { staff: 'Staff', grimoire: 'Grimo
 
 function Item({ icon, name, rarity, detail, active, onPress, children }: { icon?: string; name: string; rarity?: Rarity; detail: string; active: boolean; onPress?: () => void; children?: React.ReactNode }) {
   return (
-    <Pressable onPress={onPress} style={[page.card, styles.item, active && page.cardOn, rarity && { borderLeftColor: rarity.color, borderLeftWidth: 7 }]} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: active }}>
+    <Pressable onPress={onPress} style={[page.card, styles.item, active && page.cardOn]} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: active }}>
       <Icon name={icon} size={40} />
       <View style={{ flex: 1 }}>
         <Text style={page.name}>{name}{rarity ? <Text style={{ color: onPaper(rarity.color), fontFamily: fonts.heavy, fontSize: 11 }}>{'  '}{'★'.repeat(rarity.stars)} {rarity.name}</Text> : null}</Text>

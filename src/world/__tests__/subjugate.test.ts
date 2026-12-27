@@ -82,9 +82,9 @@ describe('Subjugate', () => {
 
   it('is felt as far as it says, and never by your own side', () => {
     expect(look([0.5], { off: REACH - 4 }).foes[0].state).toBe('dead');
-    const past = look([0.5], { off: REACH + 5 });
-    expect(past.foes[0].state).not.toBe('dead');
-    expect(past.note).toMatch(/NOBODY THERE$/);
+    // (With somebody further off than that behind them; and it isn't begun at all if there's nobody nearer. See `wasted` in sim.ts.)
+    const past = look([0.5, 0.5], { change: ([, far], sim) => ((far.z -= REACH), (far.y = sim.arena.heightAt(far.x, far.z))) });
+    expect(past.foes.map((u) => u.state === 'dead')).toEqual([true, false]);
     for (const u of look([0.5]).ours) expect([u.state === 'dead', u.cowed ?? 0]).toEqual([false, 0]);
   });
 
@@ -100,7 +100,7 @@ describe('Subjugate', () => {
   });
 
   it('looks you in the face wherever you do it from, the middle of a jump included', () => {
-    const { sim, run } = look([0.5]);
+    const { sim, run } = look([0.5, 40]);
     const p = sim.player;
     Object.assign(p, { y: sim.arena.heightAt(p.x, p.z) + 9, mana: 999, surge: 0, spellCd: [0, 0, 0] });
     run(0.1, true);

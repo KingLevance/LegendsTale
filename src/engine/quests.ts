@@ -41,6 +41,8 @@ export interface QuestDef {
   after?: QuestId;
   /** It tells what Selwyn does at Drakmoor Gate (that mages gave the nations those weapons, and meant them to fight), so nobody asks it of you till you've heard it from her. */
   told?: true;
+  /** What they say if you drop in while you're on it (true however far you've got). */
+  still: string;
   steps: Step[];
 }
 
@@ -55,6 +57,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     about: 'Wren Tolliver’s lesson plan for the whole of next term blew out of a window, and the pages came down all over the city. Wren would like them back, and has something good put by for whoever finds them.',
     staff: 'galefans',
     rank: 0,
+    still: 'Any sign of my lesson plan? I’ve had to teach the whole morning from memory. We did ducks.',
     steps: [
       talk('wind', 'Talk to Wren Tolliver at the Weathercock.', [
         'Oh, thank goodness, somebody with legs. You know my lesson plan? I had it this morning, and then I opened a window.',
@@ -91,6 +94,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     about: 'Six years ago Odile Marrow bet a pair of stone gauntlets on a pit fight, and lost. The champion who won them is still wearing them, and Odile wants them back.',
     staff: 'titanfists',
     rank: 0,
+    still: 'Have you got my gauntlets yet? No, no, take your time. I’ve only been waiting for six years.',
     steps: [
       talk('fire', 'Talk to Odile Marrow at the Kiln.', [
         'Do you gamble? Don’t. I had a pair of gauntlets once. They were stone, with a fire in each fist, and I bet them on myself in a pit fight and came second.',
@@ -121,6 +125,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     about: 'Nan Haddow has a staff made of living rock that used to belong to her mother. The coal that kept it warm has gone, and Nan thinks something took it.',
     staff: 'stoneheart',
     rank: 1,
+    still: 'There you are, love. I’ve put a blanket round Mother’s staff, but it’s still as cold as anything without that coal.',
     steps: [
       talk('earth', 'Talk to Nan Haddow in the Undercroft.', [
         'Sit down, love, I want to ask you something, and I don’t ask people for things very often.',
@@ -151,6 +156,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     about: 'A bolt of lightning over Frostmark Pass turned in the air and went to somebody else. Jory Flint wants to know who’s up there, and why it likes them better.',
     staff: 'skypiercer',
     rank: 1,
+    still: 'Found out who’s up there yet? I stood out on the roof all night, and nothing hit me. Nothing! It’s like it’s forgotten me!',
     steps: [
       talk('storm', 'Talk to Jory Flint at the Lightning House.', [
         'You know I’ve been hit by lightning eleven times? I want to tell you about the bolt that missed.',
@@ -182,6 +188,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     about: 'Every mirror on Amity Bell’s side of the plaza has gone missing, and so has the great Dawnglass from the school hall. Somebody’s been collecting them.',
     staff: 'dawnmirror',
     rank: 1,
+    still: 'Good morning! Have you found the Dawnglass? One of the little ones drew me a picture of my hair, and I really hope it’s wrong.',
     steps: [
       talk('light', 'Talk to Amity Bell in the Morning Room.', [
         'Good morning! Can I ask you something odd? How do I look? No, really, I’ve no idea. I haven’t got a mirror. Nobody on this side of the plaza has, they’ve all gone.',
@@ -213,6 +220,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     staff: 'demonblade',
     rank: 1,
     told: true,
+    still: 'I can still hear that sword at night. I’ve tried humming over it. Please be careful, won’t you?',
     steps: [
       talk('shadow', 'Talk to Mr. Sallow in the Long Dark.', [
         'Have you got a minute? I’ve been hearing something under the floor at night, and it isn’t the pipes.',
@@ -260,6 +268,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     about: 'Forty years ago the last archmage went up to the old barrow to shut something in, and asked Ivo Thaw to keep the tea warm. Somebody ought to go and look.',
     staff: 'archstaff',
     rank: 2,
+    still: 'I made the pot again this morning. I’ll go on making it till somebody can tell me what happened to her.',
     steps: [
       talk('frost', 'Talk to Ivo Thaw in the Stillwater Rooms.', [
         'Sit down. I’ll tell you this quickly, while I’m still in the mood to.',
@@ -294,6 +303,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     from: 'frost',
     after: 'frost',
     told: true,
+    still: 'I keep thinking about that second door. I’ve still got chalk all over my good coat from it. Let me know what you find, won’t you?',
     steps: [
       talk('frost', 'Talk to Ivo Thaw in the Stillwater Rooms.', [
         'I went up to the barrow. I thought I should see where Hesper finished up. She was my teacher, you remember. I took her a flask of tea.',
@@ -336,6 +346,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     from: 'earth',
     after: 'earth',
     told: true,
+    still: 'I haven’t heard from Bess, love. I’m baking for that gate opening, so there’ll be a cart ready when it does.',
     steps: [
       talk('earth', 'Talk to Nan Haddow in the Undercroft.', [
         'I’ve got a sister in Drakmoor, love. Bess. She cooks for the gatekeepers, and I’ve sent her a cart of bread every month for thirty years.',
@@ -379,6 +390,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     from: 'wind',
     after: 'wind',
     told: true,
+    still: 'My aunt’s written again. She fell asleep halfway through the letter. Please hurry, if you can.',
     steps: [
       talk('wind', 'Talk to Wren Tolliver at the Weathercock.', [
         'I need some help, and for once I haven’t lost anything. It’s about the town I grew up in. It’s called Larkwell, it’s in the Verdane League, and my aunt’s the mayor.',
@@ -427,6 +439,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     about: 'A book that nobody wrote is two hundred and six years overdue. Scribe Pell thinks it’s time somebody went round to ask for it.',
     staff: 'abyssbook',
     rank: 2,
+    still: 'Still no book? I’ve written Mortimer another letter. That makes four hundred and twelve.',
     steps: [
       talk('arcane', 'Talk to Scribe Pell at the Gilded Grimoire.', [
         'You’re not squeamish about fines, are you? I’ve got a book out that’s two hundred and six years overdue.',
@@ -575,12 +588,19 @@ export function wordWith(hero: Hero, rank: number, who: Who): { quest: QuestDef;
   if (quest) return { quest, step: quest.steps[0] as Step & { kind: 'talk' }, offer: true };
   return null;
 }
-/** Everyone with something to say: who to mark in the city, and whether you came to ask or they did. */
-export function waiting(hero: Hero, rank: number): Partial<Record<Who | 'pet', 'step' | 'offer'>> {
-  const out: Partial<Record<Who | 'pet', 'step' | 'offer'>> = {};
+/** The quest somebody's asked of you that you're still on, when they've nothing else to say: it's what they'll talk about. */
+export function busyWith(hero: Hero, rank: number, who: Who): QuestDef | null {
+  if (hero.licensed === false || wordWith(hero, rank, who)) return null;
+  return underWay(hero).find((q) => asker(q) === who) ?? null;
+}
+/** Everyone with something to say: who to mark in the city, and whether you came to ask, or they did, or they're only waiting
+    to hear how you got on. */
+export function waiting(hero: Hero, rank: number): Partial<Record<Who | 'pet', 'step' | 'offer' | 'busy'>> {
+  const out: Partial<Record<Who | 'pet', 'step' | 'offer' | 'busy'>> = {};
   for (const who of [...(Object.keys(MAGIC) as Element[]), 'orla', 'bim', 'venn', 'hob'] as Who[]) {
     const w = wordWith(hero, rank, who);
     if (w) out[who] = w.offer ? 'offer' : 'step';
+    else if (busyWith(hero, rank, who)) out[who] = 'busy';
   }
   // (Scribe Pell's part of the story too.)
   if (pellWaiting(hero)) out.arcane = 'step';

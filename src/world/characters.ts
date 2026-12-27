@@ -786,21 +786,22 @@ function strawGeometry(): THREE.BufferGeometry {
 }
 /** Soft, blue and out of shape, with a spare float pinned to it: Reed's, on the Sky Dock. */
 function floppyGeometry(): THREE.BufferGeometry {
-  const brim = new THREE.CylinderGeometry(0.53, 1.0, 0.3, 22, 3, true);
+  const brim = new THREE.CylinderGeometry(0.62, 1.06, 0.3, 22, 3, true);
   const at = brim.getAttribute('position');
-  for (let i = 0; i < at.count; i++) at.setY(i, at.getY(i) + 0.16 * Math.sin(Math.atan2(at.getX(i), at.getZ(i)) * 3 + 0.8) * Math.max(0, Math.hypot(at.getX(i), at.getZ(i)) - 0.53));
+  for (let i = 0; i < at.count; i++) at.setY(i, at.getY(i) + 0.16 * Math.sin(Math.atan2(at.getX(i), at.getZ(i)) * 3 + 0.8) * Math.max(0, Math.hypot(at.getX(i), at.getZ(i)) - 0.62));
   return mergeGeometries([
     tint(brim, '#4f86a8'),
-    tint(new THREE.SphereGeometry(0.56, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.84, 1).translate(0, 0.13, 0), '#4f86a8'),
-    tint(new THREE.CylinderGeometry(0.565, 0.57, 0.13, 20, 1, true).translate(0, 0.21, 0), '#f0d9a8'),
-    tint(new THREE.SphereGeometry(0.12, 9, 7).translate(0.4, 0.3, 0.46), '#e8503a'),
-    tint(new THREE.SphereGeometry(0.075, 8, 6).translate(0.42, 0.19, 0.5), '#ffffff'),
+    tint(new THREE.SphereGeometry(0.65, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.76, 1).translate(0, 0.13, 0), '#4f86a8'),
+    tint(new THREE.CylinderGeometry(0.65, 0.662, 0.13, 20, 1, true).translate(0, 0.21, 0), '#f0d9a8'),
+    tint(new THREE.SphereGeometry(0.12, 9, 7).translate(0.45, 0.3, 0.52), '#e8503a'),
+    tint(new THREE.SphereGeometry(0.075, 8, 6).translate(0.47, 0.19, 0.56), '#ffffff'),
   ]);
 }
 type MadeHat = 'crown' | 'straw' | 'floppy';
 /** (`own`: it's coloured already.) */
 const MADE_HATS: Record<MadeHat, { geo: () => THREE.BufferGeometry; color: string; y: number; tilt: number; shine: number; own?: boolean }> = {
-  floppy: { geo: floppyGeometry, color: '#ffffff', y: 0.8, tilt: -0.1, shine: 8, own: true },
+  // (Well down on the head: it's over the hair, not sat on it.)
+  floppy: { geo: floppyGeometry, color: '#ffffff', y: 0.62, tilt: -0.1, shine: 8, own: true },
   crown: { geo: crownGeometry, color: '#f0c23c', y: 0.9, tilt: -0.08, shine: 70 },
   straw: { geo: strawGeometry, color: '#dcbb6a', y: 0.98, tilt: -0.12, shine: 10 },
 };

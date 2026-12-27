@@ -1,39 +1,56 @@
-/* Over a special move's cutaway (after Godwars' ultimate banner): black bars close in top and bottom, the move's name
-   comes in on a slash of its colour and goes again, its blows are counted at the side, and what they came to lands at
-   the end. It runs on its own clock once shown (it's keyed to the cast); the count comes from the HUD. */
+/* Over a special move's cutaway: black bars close in top and bottom, a plate with the move's name comes up in the corner and
+   goes again, its blows are counted at the side, and what they came to lands at the end. (The plate's the same as everything
+   else over the world is made of: see kit.tsx.) It runs on its own clock once shown (it's keyed to the cast); the count comes
+   from the HUD. */
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { fonts, INK, shade as shadow } from '../ui/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon } from '../ui/Icon';
+import { Outlined, Plate } from '../ui/kit';
+import { colors, fonts, type } from '../ui/theme';
 
 const native = Platform.OS !== 'web';
 const commas = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-export function MoveBanner({ name, note, spell, color, seconds, hits, dealt, total }: { name: string; note?: string; spell?: boolean; color: string; seconds: number; hits: number; dealt: number; total: boolean }) {
+export function MoveBanner({ icon, name, note, spell, color, seconds, hits, dealt, total }: { icon: string; name: string; note?: string; spell?: boolean; color: string; seconds: number; hits: number; dealt: number; total: boolean }) {
   const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const bar = Math.round(height * 0.085);
-  const side = Math.max(20, width * 0.06);
+  const side = Math.max(20, width * 0.045);
+  const [left, right] = [Math.max(side, insets.left + 8), Math.max(side, insets.right + 8)];
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Frame name={name} spell={spell} color={color} seconds={seconds} width={width} height={height} />
-      {note ? <Note key={note} note={note} color={color} left={side} bottom={bar + height * 0.06} /> : null}
+      <Frame icon={icon} name={name} spell={spell} color={color} seconds={seconds} bar={bar} left={left} />
+      {note ? <Note key={note} icon={icon} note={note} color={color} left={left} bottom={bar + 14} /> : null}
       {hits >= 2 || (total && dealt > 0) ? (
-        <View style={[styles.count, { right: side, top: bar + height * 0.16 }]}>
+        <View style={[styles.count, { right, top: bar + height * 0.13 }]}>
           {hits >= 2 ? (
             <View style={styles.countRow}>
-              <Text style={[styles.countN, { textShadowColor: color }]}>{hits}</Text>
-              <Text style={styles.countWord}> HITS</Text>
+              <Outlined style={styles.countN}>{String(hits)}</Outlined>
+              <Outlined style={styles.countWord}>hits</Outlined>
             </View>
           ) : null}
-          {total && dealt > 0 ? <Total dealt={dealt} color={color} /> : null}
+          {total && dealt > 0 ? <Total dealt={dealt} /> : null}
         </View>
       ) : null}
     </View>
   );
 }
 
+/** What it is, on a plate: its badge, a word over, and its name. */
+const Card = ({ icon, over, name, color }: { icon: string; over: string; name: string; color: string }) => (
+  <Plate tint={color} inner={styles.card}>
+    <Icon name={icon} size={46} />
+    <View>
+      <Text style={styles.over}>{over}</Text>
+      <Text style={styles.name} numberOfLines={1}>{name}</Text>
+    </View>
+  </Plate>
+);
+
 /** The bars and the move's name: set going once, and left alone while the count beside them changes. (Re-rendered with
     every blow, they rebuilt their animations on the phone's screen thread each time, in the middle of running them.) */
-const Frame = memo(function Frame({ name, spell, color, seconds, width, height }: { name: string; spell?: boolean; color: string; seconds: number; width: number; height: number }) {
+const Frame = memo(function Frame({ icon, name, spell, color, seconds, bar, left }: { icon: string; name: string; spell?: boolean; color: string; seconds: number; bar: number; left: number }) {
   const [bars] = useState(() => new Animated.Value(0));
   const [title] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -46,45 +63,37 @@ const Frame = memo(function Frame({ name, spell, color, seconds, width, height }
     Animated.sequence([
       Animated.delay(100),
       Animated.timing(title, { toValue: 1, duration: 240, easing: Easing.out(Easing.back(1.5)), useNativeDriver: native }),
-      Animated.timing(title, { toValue: 1.15, duration: 1300, easing: Easing.linear, useNativeDriver: native }),
-      Animated.timing(title, { toValue: 2, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: native }),
+      Animated.delay(1500),
+      Animated.timing(title, { toValue: 2, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: native }),
     ]).start();
   }, [bars, title, seconds]);
-  const bar = Math.round(height * 0.085);
-  const side = Math.max(20, width * 0.06);
   const [top, bottom, card] = useMemo(
     () => [
       [styles.bar, { top: 0, height: bar, transform: [{ translateY: bars.interpolate({ inputRange: [0, 1], outputRange: [-bar, 0] }) }] }],
       [styles.bar, { bottom: 0, height: bar, transform: [{ translateY: bars.interpolate({ inputRange: [0, 1], outputRange: [bar, 0] }) }] }],
-      [
-        styles.card,
-        {
-          left: side,
-          bottom: bar + height * 0.06,
-          opacity: title.interpolate({ inputRange: [0, 1, 1.15, 2], outputRange: [0, 1, 1, 0] }),
-          transform: [{ translateX: title.interpolate({ inputRange: [0, 1, 1.15, 2], outputRange: [-width * 0.35, 0, 12, 80] }) }],
-        },
-      ],
+      [styles.at, { left, bottom: bar + 14 }, comes(title)],
     ],
-    [bars, title, bar, side, width, height],
+    [bars, title, bar, left],
   );
   return (
     <>
       <Animated.View style={top} />
       <Animated.View style={bottom} />
       <Animated.View style={card}>
-        <View style={[styles.stripe, { backgroundColor: color }]} />
-        <View style={[styles.stripeThin, { backgroundColor: '#ffc93c' }]} />
-        <Text style={styles.sub}>{spell ? 'GREAT SPELL' : 'SPECIAL MOVE'}</Text>
-        <Text style={[styles.name, { textShadowColor: color }]}>{name.toUpperCase()}</Text>
+        <Card icon={icon} over={spell ? 'Great spell' : 'Special move'} name={name} color={color} />
       </Animated.View>
     </>
   );
 });
+/** Up into its place (at 1), and down out of it again (at 2). */
+const comes = (k: Animated.Value) => ({
+  opacity: k.interpolate({ inputRange: [0, 0.6, 1, 2], outputRange: [0, 1, 1, 0] }),
+  transform: [{ translateY: k.interpolate({ inputRange: [0, 1, 2], outputRange: [26, 0, 18] }) }, { scale: k.interpolate({ inputRange: [0, 1, 2], outputRange: [0.86, 1, 0.94] }) }],
+});
 
 /** Something more to say of it once it's known (a line over, a line under: how many, and what for): in where the name was,
     and gone again. */
-const Note = memo(function Note({ note, color, left, bottom }: { note: string; color: string; left: number; bottom: number }) {
+const Note = memo(function Note({ icon, note, color, left, bottom }: { icon: string; note: string; color: string; left: number; bottom: number }) {
   const [k] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.sequence([
@@ -93,20 +102,17 @@ const Note = memo(function Note({ note, color, left, bottom }: { note: string; c
       Animated.timing(k, { toValue: 2, duration: 240, easing: Easing.in(Easing.cubic), useNativeDriver: native }),
     ]).start();
   }, [k]);
-  const style = useMemo(() => [styles.card, { left, bottom, opacity: k.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 1, 0] }), transform: [{ translateX: k.interpolate({ inputRange: [0, 1, 2], outputRange: [-120, 0, 60] }) }] }], [k, left, bottom]);
+  const style = useMemo(() => [styles.at, { left, bottom }, comes(k)], [k, left, bottom]);
   const [over, under] = note.split('\n');
   return (
     <Animated.View style={style}>
-      <View style={[styles.stripe, { backgroundColor: color }]} />
-      <View style={[styles.stripeThin, { backgroundColor: '#ffc93c' }]} />
-      <Text style={styles.sub}>{over.toUpperCase()}</Text>
-      <Text style={[styles.name, { textShadowColor: color }]}>{(under ?? '').toUpperCase()}</Text>
+      <Card icon={icon} over={over} name={under ?? ''} color={color} />
     </Animated.View>
   );
 });
 
 /** What the blows came to, landing once at the end. */
-const Total = memo(function Total({ dealt, color }: { dealt: number; color: string }) {
+const Total = memo(function Total({ dealt }: { dealt: number }) {
   const [card] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(card, { toValue: 1, duration: 280, easing: Easing.out(Easing.back(2)), useNativeDriver: native }).start();
@@ -114,28 +120,21 @@ const Total = memo(function Total({ dealt, color }: { dealt: number; color: stri
   const style = useMemo(() => ({ alignItems: 'flex-end' as const, opacity: card, transform: [{ scale: card.interpolate({ inputRange: [0, 1], outputRange: [1.9, 1] }) }] }), [card]);
   return (
     <Animated.View style={style}>
-      <View style={[styles.rule, { backgroundColor: color }]} />
-      <Text style={styles.totalN}>{commas(dealt)}</Text>
-      <Text style={styles.totalWord}>DAMAGE</Text>
+      <Outlined style={styles.totalN}>{commas(dealt)}</Outlined>
+      <Outlined style={styles.countWord}>damage</Outlined>
     </Animated.View>
   );
 });
 
-/** Room round glowing italic figures for their glow (and the slant's overhang): a text's shadow is cut off at its own
-    box, which showed as a hard edge down one side of the glow. Taken back with margins, so nothing moves. */
-const room = (x: number, y: number) => ({ paddingHorizontal: x, paddingVertical: y, marginHorizontal: -x, marginVertical: -y });
 const styles = StyleSheet.create({
   bar: { position: 'absolute', left: 0, right: 0, backgroundColor: '#05030a' },
-  card: { position: 'absolute', alignItems: 'flex-start' },
-  stripe: { position: 'absolute', left: -70, right: -30, height: 38, bottom: 3, borderWidth: 2.5, borderColor: INK, opacity: 0.9, transform: [{ skewX: '-22deg' }] },
-  stripeThin: { position: 'absolute', left: -70, right: -50, height: 4, bottom: -5, opacity: 0.95, transform: [{ skewX: '-22deg' }] },
-  sub: { color: '#fff8ea', fontFamily: fonts.heavy, fontSize: 10, letterSpacing: 3, marginBottom: -2, ...shadow },
-  name: { color: '#ffffff', fontSize: 32, fontFamily: fonts.slant, letterSpacing: 1.5, textShadowRadius: 14, textShadowOffset: { width: 0, height: 0 }, ...room(18, 10) },
+  at: { position: 'absolute', maxWidth: '60%' },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingLeft: 6, paddingRight: 16, paddingVertical: 4 },
+  over: { ...type.small, fontFamily: fonts.heavy, fontSize: 12, color: '#ffe9a8' },
+  name: { ...type.name, fontSize: 22, lineHeight: 27, color: '#ffffff' },
   count: { position: 'absolute', alignItems: 'flex-end' },
   countRow: { flexDirection: 'row', alignItems: 'baseline' },
-  countN: { color: '#ffffff', fontSize: 44, fontFamily: fonts.slant, textShadowRadius: 14, textShadowOffset: { width: 0, height: 0 }, ...room(18, 10) },
-  countWord: { color: '#fff8ea', fontSize: 15, fontFamily: fonts.slant, letterSpacing: 2, ...shadow },
-  rule: { height: 3, width: 130, marginTop: 2, marginBottom: 2, transform: [{ skewX: '-22deg' }] },
-  totalN: { color: '#ffe9a0', fontSize: 32, fontFamily: fonts.slant, textShadowColor: INK, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...room(10, 6) },
-  totalWord: { color: '#fff8ea', fontSize: 10, fontFamily: fonts.heavy, letterSpacing: 3, marginTop: -3, ...shadow },
+  countN: { fontSize: 42, lineHeight: 48, color: '#ffffff' },
+  countWord: { fontSize: 16, lineHeight: 20, color: colors.trim },
+  totalN: { fontSize: 32, lineHeight: 38, color: colors.trim },
 });

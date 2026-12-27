@@ -49,6 +49,11 @@ export const KRAMPUS = {
   end: 19.35,
 };
 const K = KRAMPUS;
+/** How fast it goes by, from here on: brisk while he's only coming, or going; a little slower when there's a blow to be seen. */
+const PACE: [number, number][] = [[0, 1.3], [KRAMPUS.back, 1.15], [KRAMPUS.wind, 1.08], [KRAMPUS.rise, 1.3], [KRAMPUS.end, 1]];
+export const krampusPace = (s: number) => PACE.findLast(([from]) => s >= from)?.[1] ?? 1;
+/** How long that makes it, really. */
+export const KRAMPUS_LASTS = PACE.slice(0, -1).reduce((n, [from, pace], i) => n + (PACE[i + 1][0] - from) / pace, 0);
 
 type At = [number, number];
 /** Where he stops, and which way he turns to set it down; where that puts it; and where he came out of. */

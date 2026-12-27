@@ -36,6 +36,11 @@ export const PIECES: Record<string, PieceDef> = {
   tavern: b(5.6, 3.7, 7.8, 650, { burns: true }),
   townhall: b(6, 4.4, 11, 950, { burns: true }),
   market: b(5, 2.5, 4.6, 320, { half: 2.2, burns: true }),
+  // (Bim's: see changing.ts, for these four.)
+  changing: b(1, 1.75, 4.2, 320, { half: 1.4, burns: true }),
+  folding: post('fence', 1, 0.4, 1.4, 60, { half: 0.8, burns: true }),
+  trunk: post('prop', 1, 0.5, 0.8, 60, { burns: true }),
+  hatstand: post('prop', 1, 0.3, 1.6, 40, { burns: true }),
   watermill: b(6, 3.4, 7.2, 560, { burns: true }),
   smithy: b(6, 3.6, 5.6, 620),
   stables: b(5, 3.2, 3, 420, { half: 2, along: 'z', burns: true }),
@@ -354,7 +359,7 @@ export const HALLS: { at: number; school?: Element; m: string; s: number; dye: s
   { at: 10, school: 'frost', m: 'icespire', s: 1.35, dye: '#3fa9ee', coat: 'ice' },
   { at: 11, school: 'arcane', m: 'towerB', s: 0.86, dye: '#e0a92e' },
   { at: 3, m: 'barracks', s: 0.78, dye: '#d8433a' },
-  { at: 9, m: 'market', s: 1.15, dye: '#3fae5a' },
+  { at: 9, m: 'changing', s: 0.84, dye: '#d23c98' },
 ];
 /** The Concord's castle, at the head of the plaza and on a level with it: how far out its middle is, the front of it, and
     where you stand at its door. */
@@ -453,7 +458,7 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     for (const k of [-1, 1]) by(11, 'tree1b', 42, 8.8 * k);
     // The armourer's yard, and the tailor's.
     by(3, 'rack', 37.6, -5.6), by(3, 'rack', 38.4, 5.8), set(3, 'shieldrack', 38.8, 7.8, 0, 1.4), by(3, 'barrel', 37.4, 4), by(3, 'target', 40.4, -8.6);
-    by(9, 'merchant', 39, -7.6, 0.2, 0.8), by(9, 'crates', 37.8, 5.4), by(9, 'barrel', 38.6, 7), set(9, 'streamers', 37.6, -4.6);
+    by(9, 'folding', 38.4, -6.4, 0.06), by(9, 'trunk', 37.4, 5.2, -0.04), by(9, 'hatstand', 38.2, 6.7), set(9, 'streamers', 38.6, -8.6);
     // The Concord's castle, over it all, and a straight road up to its door with their flags along it.
     p.field('paved', ...at(0, 36), 3, 9.4).field('paved', ...at(0, CASTLE.door - 1), 6.6, 2.6);
     p.dyed('#e0b13c', 'gilt').put('castle', ...at(0, CASTLE.out), 0, 0.85);

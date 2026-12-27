@@ -97,7 +97,8 @@ function buildDock(floor: (x: number, z: number) => number): THREE.Group {
     for (const k of [-1, 1]) all.push(box(s * 1.06, s * 0.14, s * 1.06, 0, s / 2 + k * s * 0.43, 0, shade(c, 0.72)), box(s * 1.05, s * 0.9, s * 0.14, 0, s / 2, 0, shade(c, 0.86)));
     for (const g of all) lit.push(g.rotateY(turn).translate(x, y, z));
   };
-  crate(rx, Y, rz, 0.62, 0.1);
+  // (Behind where she's put: sitting, it's her knees that are there, over the edge of it.)
+  crate(rx, Y, rz - 0.33, 0.54, 0.04);
   const [stack, barrel] = [DOCK_THINGS[1], DOCK_THINGS[2]];
   crate(-stack[1], Y, stack[0], 1.05, 0.25);
   crate(-stack[1] + 0.05, Y + 1.05, stack[0] + 0.06, 0.72, -0.3, '#c79a66');
@@ -110,18 +111,20 @@ function buildDock(floor: (x: number, z: number) => number): THREE.Group {
   lit.push(rod(0.2, 0.27, 0.42, rx - 0.85, Y, rz + 0.55, '#7f93a8', 12, 0.8), tint(new THREE.TorusGeometry(0.27, 0.025, 4, 14).rotateX(Math.PI / 2).translate(rx - 0.85, Y + 0.42, rz + 0.55), '#c9d4e0'));
   for (let i = 0; i < 5; i++) lit.push(bead(0.1, rx - 0.85 + Math.sin(i * 1.26) * 0.12, Y + 0.42, rz + 0.55 + Math.cos(i * 1.26) * 0.12, i % 2 ? '#e8c07a' : '#e5a4c4', 6));
   for (let i = 0; i < 3; i++) lit.push(tint(new THREE.TorusGeometry(0.42 - i * 0.03, 0.07, 5, 14).rotateX(Math.PI / 2).translate(4.7, Y + 0.07 + i * 0.12, to - 1.6), i % 2 ? ROPE : shade(ROPE, 0.88)));
-  // The way in: two tall posts, a board hung across them with a hook on it, and a flag.
-  for (const s of [-1, 1]) post(s * (half + 0.55), from - 0.4, 3.5, 0.17);
-  lit.push(box(half * 2 + 2, 0.2, 0.2, 0, Y + 3.4, from - 0.4, POST));
-  lit.push(box(2.9, 0.95, 0.14, 0, Y + 2.7, from - 0.4, '#e9d3a4', 0.9), box(3.1, 0.12, 0.2, 0, Y + 3.18, from - 0.4, shade(POST, 1.2)), box(3.1, 0.12, 0.2, 0, Y + 2.22, from - 0.4, shade(POST, 1.2)));
+  // The way in: two tall posts, a board hung across them with a hook on it, and a flag. (Up over the head of anybody going under it, and
+  // of whoever's looking over their shoulder.)
+  const UP = Y + 2.1;
+  for (const s of [-1, 1]) post(s * (half + 0.55), from - 0.4, 5.6, 0.21);
+  lit.push(box(half * 2 + 2.2, 0.26, 0.26, 0, UP + 3.4, from - 0.4, POST));
+  lit.push(box(2.9, 0.95, 0.14, 0, UP + 2.7, from - 0.4, '#e9d3a4', 0.9), box(3.1, 0.12, 0.2, 0, UP + 3.18, from - 0.4, shade(POST, 1.2)), box(3.1, 0.12, 0.2, 0, UP + 2.22, from - 0.4, shade(POST, 1.2)));
   for (const face of [-1, 1]) {
     const z = from - 0.4 + face * 0.09;
     // (A float, a line, and a biscuit on a hook.)
-    lit.push(bead(0.17, -0.75, Y + 2.78, z, '#e8503a'), box(0.36, 0.09, 0.08, -0.75, Y + 2.77, z, '#ffffff'));
-    lit.push(tint(new THREE.TorusGeometry(0.42, 0.03, 4, 12, Math.PI).translate(-0.32, Y + 2.78, z), '#4a3a30'), rod(0.23, 0.23, 0.08, 0.34, 0, 0, '#dca85e', 12).translate(0, -0.04, 0).rotateX(Math.PI / 2).translate(0.2, Y + 2.62, z));
+    lit.push(bead(0.17, -0.75, UP + 2.78, z, '#e8503a'), box(0.36, 0.09, 0.08, -0.75, UP + 2.77, z, '#ffffff'));
+    lit.push(tint(new THREE.TorusGeometry(0.42, 0.03, 4, 12, Math.PI).translate(-0.32, UP + 2.78, z), '#4a3a30'), rod(0.23, 0.23, 0.08, 0.34, 0, 0, '#dca85e', 12).translate(0, -0.04, 0).rotateX(Math.PI / 2).translate(0.2, UP + 2.62, z));
   }
-  for (const s of [-1, 1]) lamp(lit, glows, s * (half + 0.55), Y + 3.95, from - 0.4, 1.4);
-  const base = Y + 3.6;
+  for (const s of [-1, 1]) lamp(lit, glows, s * (half + 0.55), UP + 3.95, from - 0.4, 1.4);
+  const base = UP + 3.6;
   lit.push(rod(0.05, 0.04, 2.6, 0, base, from - 0.4, '#f7ead0', 6));
   for (let i = 0; i < 4; i++) for (const back of [0, Math.PI]) lit.push(tint(new THREE.PlaneGeometry(0.36, 0.95 - i * 0.2).rotateY(back).translate(0.2 + i * 0.35, Math.sin(i * 1.3) * 0.08, 0).translate(0, base + 2.05, from - 0.4 + Math.sin(i * 1.5) * 0.1), i % 2 ? CLOTH[1] : '#5fb3e8'));
   // And along the path to it: lamps, and a board by the plaza with the way on it.

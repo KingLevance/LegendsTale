@@ -125,7 +125,9 @@ function sack(): Look {
       const way = v2.set(-Math.sin(HIS.yaw) * 0.62, -0.78, -Math.cos(HIS.yaw) * 0.62);
       // (Swung out ahead of him on the way over.)
       const swing = Math.sin(Math.PI * Math.min(1, pr.k * 1.05)) * 0.5;
-      way.lerp(DOWN, 1 - over).addScaledVector(v1.set(Math.sin(HIS.yaw), 0, Math.cos(HIS.yaw)), swing * (1 - over)).normalize();
+      way.lerp(DOWN, 1 - over).addScaledVector(v1.set(Math.sin(HIS.yaw), 0, Math.cos(HIS.yaw)), swing * (1 - over));
+      // (And round the outside of him, from the one to the other: not through him.)
+      way.addScaledVector(v1.set(-Math.cos(HIS.yaw), 0, Math.sin(HIS.yaw)), 1.35 * Math.sin(Math.PI * ss(0.04, 0.98, pr.k))).normalize();
       m.quaternion.copy(q1.setFromUnitVectors(DOWN, way));
       const squash = pr.h || 0;
       m.scale.set(pr.r * (1 + 0.5 * squash), pr.r * (1 - squash), pr.r * (1 + 0.5 * squash));

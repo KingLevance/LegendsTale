@@ -8,15 +8,15 @@ import { LESSON, lessonFor, lessonGoal, STARTERS } from '../engine/forms';
 import { following, trackedGoal } from '../engine/goal';
 import { asker, giver, held, nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
 import { dockGoal } from '../engine/fishing';
-import { PET_ELEMENT, type PetKind, PETS, snackWords } from '../engine/pets';
+import { type PetKind, PETS, snackWords } from '../engine/pets';
 import { tuckGoal } from '../engine/petroom';
 import { MAGIC } from '../engine/schools';
 import { storyGoal, storySoFar } from '../engine/story';
 import type { Action, ContractDef, Element, Hero, OutfitId } from '../engine/types';
 import { Icon } from '../ui/Icon';
-import { OUTFIT_ICON, weaponIcon } from '../ui/icons';
-import { Art, Button, Enter, page, Rule, Scrim, Sheet, Speech } from '../ui/kit';
-import { fonts, INK, paper, radius, spacing, type } from '../ui/theme';
+import { ELEMENT_ICON, OUTFIT_ICON, weaponIcon } from '../ui/icons';
+import { Art, Button, Enter, page, Plate, Rule, Scrim, Sheet, Speech } from '../ui/kit';
+import { colors, fonts, INK, paper, spacing, type } from '../ui/theme';
 import { FoeMarks } from './Elements';
 import { outfitDetail } from './Inventory';
 
@@ -101,7 +101,7 @@ const Handed = ({ over, title, wide, children }: { over: string; title?: string;
 
 const SHAPE = '#ff8ae0';
 
-/** Bim's lesson (see engine/forms.ts): what he has to say, and then your first shape, or the trick with two. */
+/** Bim's lesson (see engine/forms.ts): what she has to say, and then your first shape, or the trick with two. */
 export function LessonTalk({ hero, onPick, onDone, onClose }: { hero: Hero; onPick: (id: OutfitId) => void; onDone: () => void; onClose: () => void }) {
   const [i, setI] = useState(0);
   // (Held on to: it's over as far as the hero's concerned the moment it's taken in.)
@@ -155,7 +155,7 @@ export function MainQuest({ hero, dispatch, onAccept, onJobs }: { hero: Hero; di
   return (
     <>
       {lesson && (
-        <View style={[page.card, styles.on, { borderLeftColor: lesson.color }]}>
+        <View style={[page.card, styles.on]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={[page.name, { flex: 1 }]}>{lesson.title}</Text>
           </View>
@@ -169,7 +169,7 @@ export function MainQuest({ hero, dispatch, onAccept, onJobs }: { hero: Hero; di
         ))}
       </View>
       {main ? (
-        <View style={[page.card, styles.on, { borderLeftColor: '#b79cff' }]}>
+        <View style={[page.card, styles.on]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={[page.name, { flex: 1 }]}>{main.title}</Text>
             {trackedGoal(hero)?.side && <FollowButton name={main.title} onPress={() => dispatch({ type: 'track', id: 'story' })} />}
@@ -198,7 +198,7 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
   return (
     <>
       {dock && (
-        <View style={[page.card, styles.on, { borderLeftColor: dock.color }, trackedGoal(hero)?.who === dock.who && { backgroundColor: paper.cardOn }]}>
+        <View style={[page.card, styles.on, trackedGoal(hero)?.who === dock.who && { backgroundColor: paper.cardOn }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={[page.name, { flex: 1 }]}>{dock.title}</Text>
             {trackedGoal(hero)?.who !== dock.who && !lessonGoal(hero) && !tuckGoal(hero) && <FollowButton name={dock.title} onPress={() => dispatch({ type: 'track', id: 'dock' })} />}
@@ -210,8 +210,9 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
         const n = stepsDone(hero, q.id);
         const step = nextStep(hero, q.id)!;
         return (
-          <View key={q.id} style={[page.card, styles.on, { borderLeftColor: ELEMENT_COLOR[giver(q)] }, followed === q.id && { backgroundColor: paper.cardOn }]}>
+          <View key={q.id} style={[page.card, styles.on, followed === q.id && { backgroundColor: paper.cardOn }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icon name={ELEMENT_ICON[giver(q)]} size={32} />
               <View style={{ flex: 1 }}>
                 <Text style={page.name}>{q.name}</Text>
                 <Text style={page.soft}>For {nameOf(asker(q))}{followed === q.id ? ' · Following' : ''}</Text>
@@ -303,46 +304,48 @@ export function Tracker({ hero, dispatch, pet }: { hero: Hero; dispatch: (a: Act
           }}
           onLayout={(e) => setTall(e.nativeEvent.layout.height > 62)}
           hitSlop={{ top: 6, right: 10, bottom: 2, left: 8 }}
-          style={[styles.slip, open && styles.slipOpen]}
+          style={open && styles.slipOpen}
           accessibilityRole="button"
           accessibilityLabel={open ? `${now}. Hide quest` : `Show quest: ${g.title}`}
         >
-          <View style={[styles.tag, { backgroundColor: g.color }]} />
-          <View style={styles.slipTop}>
-            <Text style={[styles.trackName, { flexShrink: 1 }]} numberOfLines={1}>
-              {g.title}
-            </Text>
-            <Art of="next" w={10} h={8} style={open && { transform: [{ rotate: '180deg' }] }} />
-            {open && ids.length > 1 && (
-              <Pressable onPress={() => dispatch({ type: 'track', id: ids[(at + 1) % ids.length] })} hitSlop={{ top: 10, right: 12, bottom: 12, left: 14 }} style={styles.trackNext} accessibilityRole="button" accessibilityLabel={`Next quest: following ${at + 1} of ${ids.length}`}>
-                <Text style={styles.trackCount}>
-                  {at + 1} of {ids.length}
-                </Text>
-                <Art of="next" w={9} h={7} style={{ transform: [{ rotate: '-90deg' }] }} />
-              </Pressable>
+          <Plate inner={styles.slip}>
+            <View style={styles.slipTop}>
+              <Text style={[styles.trackName, { flexShrink: 1 }]} numberOfLines={1}>
+                {g.title}
+              </Text>
+              <Art of="next" w={10} h={8} style={open && { transform: [{ rotate: '180deg' }] }} />
+              {open && ids.length > 1 && (
+                <Pressable onPress={() => dispatch({ type: 'track', id: ids[(at + 1) % ids.length] })} hitSlop={{ top: 10, right: 12, bottom: 12, left: 14 }} style={styles.trackNext} accessibilityRole="button" accessibilityLabel={`Next quest: following ${at + 1} of ${ids.length}`}>
+                  <Text style={styles.trackCount}>
+                    {at + 1} of {ids.length}
+                  </Text>
+                  <Art of="next" w={9} h={7} style={{ transform: [{ rotate: '-90deg' }] }} />
+                </Pressable>
+              )}
+            </View>
+            {open && (
+              <Text style={styles.trackGoal} numberOfLines={g.board ? 2 : 3} adjustsFontSizeToFit minimumFontScale={0.8}>
+                {g.goal}
+              </Text>
             )}
-          </View>
-          {open && (
-            <Text style={styles.trackGoal} numberOfLines={g.board ? 2 : 3} adjustsFontSizeToFit minimumFontScale={0.8}>
-              {g.goal}
-            </Text>
-          )}
-          {open && g.board && (
-            <Text style={styles.trackBoard} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-              Contract Board: {g.board}
-            </Text>
-          )}
+            {open && g.board && (
+              <Text style={styles.trackBoard} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                Contract Board: {g.board}
+              </Text>
+            )}
+          </Plate>
         </Pressable>
       )}
       {pet && (
-        <Pressable onPress={pet.onPress} hitSlop={{ top: 2, right: 12, bottom: 6, left: 8 }} style={[styles.slip, g && open && tall && { marginLeft: 78 }]} accessibilityRole="button" accessibilityLabel={pet.says}>
-          <View style={[styles.tag, { backgroundColor: ELEMENT_COLOR[PET_ELEMENT[pet.kind]] }]} />
-          <View style={styles.slipTop}>
-            <Icon name="pets" size={16} />
-            <Text style={styles.trackName} numberOfLines={1}>
-              {pet.name}
-            </Text>
-          </View>
+        <Pressable onPress={pet.onPress} hitSlop={{ top: 2, right: 12, bottom: 6, left: 8 }} style={g && open && tall && { marginLeft: 78 }} accessibilityRole="button" accessibilityLabel={pet.says}>
+          <Plate inner={styles.slip}>
+            <View style={styles.slipTop}>
+              <Icon name="pets" size={18} />
+              <Text style={styles.trackName} numberOfLines={1}>
+                {pet.name}
+              </Text>
+            </View>
+          </Plate>
         </Pressable>
       )}
     </View>
@@ -374,19 +377,17 @@ const styles = StyleSheet.create({
   gift: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   giftName: { ...type.name, fontSize: 17, lineHeight: 21, color: paper.head },
   giftText: { ...type.body, color: paper.text },
-  // (Whose it is, down the side of it.)
-  on: { borderLeftWidth: 7, gap: 3 },
+  on: { gap: 3 },
   now: { ...type.body, fontFamily: fonts.heavy, color: paper.gold, fontSize: 13.5, lineHeight: 18 },
   past: { ...type.small, fontSize: 12, color: paper.good },
   corner: { marginTop: 4, marginLeft: 6, width: 240, gap: 4, alignItems: 'flex-start' },
-  // A slip of parchment, pinned under the corner.
-  slip: { maxWidth: '100%', backgroundColor: 'rgba(250,238,206,0.94)', borderWidth: 2, borderColor: INK, borderRadius: radius.sm, paddingVertical: 4, paddingLeft: 14, paddingRight: 9 },
+  // A small plate of the same enamel as the one it's under.
+  slip: { paddingHorizontal: 9, paddingVertical: 3 },
   slipOpen: { alignSelf: 'stretch' },
   slipTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   trackNext: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 'auto' },
-  trackCount: { ...type.small, fontFamily: fonts.heavy, fontSize: 11, lineHeight: 14, color: paper.text },
-  tag: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 7, borderTopLeftRadius: 6, borderBottomLeftRadius: 6, borderRightWidth: 1.5, borderColor: INK },
-  trackName: { ...type.name, fontSize: 13, lineHeight: 16, color: paper.head },
-  trackBoard: { ...type.small, fontFamily: fonts.heavy, color: paper.gold, lineHeight: 14.5 },
-  trackGoal: { ...type.small, fontSize: 12, lineHeight: 15, color: paper.text },
+  trackCount: { ...type.small, fontFamily: fonts.heavy, fontSize: 11, lineHeight: 14, color: colors.muted },
+  trackName: { ...type.name, fontSize: 13.5, lineHeight: 17, color: colors.text },
+  trackBoard: { ...type.small, fontFamily: fonts.heavy, color: colors.trim, lineHeight: 14.5 },
+  trackGoal: { ...type.small, fontSize: 12, lineHeight: 15, color: colors.text },
 });

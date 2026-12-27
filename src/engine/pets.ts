@@ -32,7 +32,7 @@ export const PETS: Record<PetKind, PetDef> = {
     does: ['Growls, and nearby enemies go for him and leave you alone.', 'His paws knock people off their feet.', 'Slams the ground, and everything around him catches fire.'],
   },
   rimehare: {
-    name: 'Button', species: 'Rime Hare', line: 'Very brave, for a rabbit. Don’t say rabbit.',
+    name: 'Button', species: 'Frost Hare', line: 'Very brave, for a rabbit. Don’t say rabbit.',
     does: ['Kicks one enemy, and freezes them solid.', 'Thumps her foot, and freezes everybody near her.', 'Her thump reaches twice as far, and hurts.'],
   },
   skyray: {

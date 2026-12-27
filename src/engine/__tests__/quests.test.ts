@@ -5,7 +5,7 @@ import { boardTab, openContracts } from '../board';
 import { CONTRACT_BY_ID, HUNTS, OUTFITS, STAFFS } from '../content';
 import { battleStats, contractLock, newGame, rankOf, reduce } from '../game';
 import { following, trackedGoal } from '../goal';
-import { animalAbout, asker, giver, nextStep, petMeeting, petWaiting, QUEST_LIST, questDone, questFor, QUESTS, stepsDone, STORIED, underWay, waiting, wordWith } from '../quests';
+import { animalAbout, asker, busyWith, giver, nextStep, petMeeting, petWaiting, QUEST_LIST, questDone, questFor, QUESTS, stepsDone, STORIED, underWay, waiting, wordWith } from '../quests';
 import { CLUES, storyOf, vennSays } from '../story';
 import type { GameState } from '../types';
 
@@ -79,6 +79,26 @@ describe('quests', () => {
       const plain = battleStats({ ...s.hero, storied: [], loadout: { ...s.hero.loadout, staff: q.staff } }).power;
       expect(battleStats({ ...s.hero, loadout: { ...s.hero.loadout, staff: q.staff } }).power / plain).toBeCloseTo(1 + STORIED, 1);
     }
+  });
+
+  it('has whoever asked say something of it while you’re on it, unless they’ve anything else for you', () => {
+    for (const q of QUEST_LIST) {
+      expect(q.still.length).toBeGreaterThan(20);
+      const s = over(start(), q.id);
+      const who = asker(q);
+      const on = { ...s, hero: { ...s.hero, quests: { ...s.hero.quests, [q.id]: 1 } } };
+      const rank = rankOf(on.hero.renown);
+      const why = waiting(on.hero, rank)[who];
+      // (The next step can be with them as well; then that's what they've to say.)
+      expect(why).toBe(wordWith(on.hero, rank, who) ? 'step' : 'busy');
+      expect(busyWith(on.hero, rank, who)?.id ?? null).toBe(why === 'busy' ? q.id : null);
+    }
+    // Not before, and not after; and not when there's another they'd ask.
+    const none = over(start(), 'fire');
+    const rank = rankOf(none.hero.renown);
+    expect(busyWith(none.hero, rank, 'fire')).toBeNull();
+    expect(waiting({ ...none.hero, quests: { fire: 1 } }, rank).fire).toBe('offer');
+    expect(waiting({ ...none.hero, quests: { ...none.hero.quests, fire: 99 } }, rank).fire).toBeUndefined();
   });
 
   it('asks nothing that gives the story away till it’s been told, and lets anybody who’s begun go on', () => {

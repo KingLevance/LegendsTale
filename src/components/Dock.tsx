@@ -3,14 +3,14 @@
 import React, { useEffect, useEffectEvent, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { playSfx } from '../audio/sound';
-import { BAIT_IDS, type BaitId, BAITS, type Catch, catchWords, MEET_REED, MOST, powerOf, REED_LATER, reedSays, ROD_IDS, type RodId, RODS, TIN } from '../engine/fishing';
+import { BAIT_IDS, type BaitId, BAITS, type Catch, catchWords, MEET_REED, MOST, powerOf, REED_LATER, reedSays, ROD_IDS, type RodId, RODS, sellsAt, skillOf, TIN } from '../engine/fishing';
 import type { TowerLine } from '../engine/tower';
 import type { Action, Hero } from '../engine/types';
 import { type PadKind, usePadKind } from '../pad/usePad';
 import { Glow } from '../ui/Glow';
 import { Icon } from '../ui/Icon';
 import { SPELL_ICON } from '../ui/icons';
-import { Amount, Book, Button, Enter, page, Plate, Scrim, Speech, Tabs } from '../ui/kit';
+import { Amount, Bar, Book, Button, Enter, page, Plate, Scrim, Speech, Tabs } from '../ui/kit';
 import { PadMark } from '../ui/PadMark';
 import { Scroll } from '../ui/Press';
 import { fonts, GOLD, grad, INK, paper, shade, type } from '../ui/theme';
@@ -61,6 +61,9 @@ function Pips({ of, n, plus }: { of: 'Lure' | 'Luck'; n: number; plus?: boolean 
   );
 }
 
+/** Not for sale to them yet. */
+const Later = ({ at }: { at: number }) => <Text style={styles.later}>At fishing{'\n'}level {at}</Text>;
+
 type Shelf = 'rods' | 'bait';
 function Shop({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Action) => void; onClose: () => void }) {
   const [on, setOn] = useState<Shelf>('rods');
@@ -68,6 +71,7 @@ function Shop({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Action) =
   useEffect(() => () => void called++, []);
   const t = hero.fishing!;
   const now = powerOf(t);
+  const skill = skillOf(t);
   const buy = (a: Action) => {
     dispatch(a);
     playSfx('coin');
@@ -90,6 +94,10 @@ function Shop({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Action) =
               {`That’s your ${RODS[t.rod].name}${t.bait && bait(t.bait) ? ` with ${BAITS[t.bait].name}` : ', with no bait'}.\n`}
               <Text style={styles.strong}>Lure</Text> makes them bite sooner. <Text style={styles.strong}>Luck</Text> gets you better things.
             </Text>
+            <View style={styles.skill}>
+              <Text style={styles.strong}>Fishing level {skill.level}</Text>
+              <Bar of="xp" value={skill.need ? skill.into : 1} max={skill.need || 1} height={14} label={skill.need ? `${skill.into} / ${skill.need}` : 'As good as it gets'} />
+            </View>
           </View>
           {on === 'rods'
             ? ROD_IDS.map((id) => {
@@ -110,6 +118,8 @@ function Shop({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Action) =
                         <Text style={styles.using}>Using it</Text>
                       ) : t.rods.includes(id) ? (
                         <Button label="Use" says={`Use the ${r.name}`} onPress={() => pick({ type: 'tackle', rod: id })} />
+                      ) : skill.level < r.skill ? (
+                        <Later at={r.skill} />
                       ) : (
                         <Button label={`Buy · ${r.price}g`} says={`Buy the ${r.name} for ${r.price} gold`} kind="primary" disabled={hero.gold < r.price} onPress={() => buy({ type: 'buyRod', id })} />
                       )}
@@ -133,7 +143,7 @@ function Shop({ hero, dispatch, onClose }: { hero: Hero; dispatch: (a: Action) =
                     </View>
                     <View style={[styles.act, { width: 196 }]}>
                       {has ? t.bait === id ? <Button label="Take off" says={`Stop using ${b.name}`} onPress={() => pick({ type: 'tackle', bait: null })} /> : <Button label="Use" says={`Use ${b.name}`} onPress={() => pick({ type: 'tackle', bait: id })} /> : null}
-                      <Button label={`${TIN} for ${b.price}g`} says={`Buy ${TIN} ${b.name} for ${b.price} gold`} kind="primary" disabled={hero.gold < b.price} onPress={() => buy({ type: 'buyBait', id })} />
+                      {skill.level < b.skill ? <Later at={b.skill} /> : <Button label={`${TIN} for ${b.price}g`} says={`Buy ${TIN} ${b.name} for ${b.price} gold`} kind="primary" disabled={hero.gold < b.price} onPress={() => buy({ type: 'buyBait', id })} />}
                     </View>
                   </View>
                 );
@@ -164,6 +174,9 @@ export function FishHud({ hero, fishing: f, onPress }: { hero: Hero; fishing: No
   const bait = t?.bait && t.baits?.[t.bait] ? t.bait : null;
   const now = f.does === 'pull';
   const words = f.got ? catchWords(f.got) : null;
+  const last = t?.last;
+  const sells = last?.skill ? sellsAt(last.skill) : [];
+  const up = [last?.level && `You’re level ${last.level}!`, last?.skill && `Fishing level ${last.skill}!${sells.length ? ` Reed will sell you the ${sells.join(' and the ')} now.` : ''}`].filter(Boolean).join(' ');
   const [name, sub] = f.coming ? ['Something’s coming…', 'Wait for the float to go under'] : f.does === 'idle' ? ['Up it comes!', ''] : SAYS[f.does];
   return (
     <View pointerEvents="box-none" style={styles.fish}>
@@ -174,7 +187,9 @@ export function FishHud({ hero, fishing: f, onPress }: { hero: Hero; fishing: No
             <View style={{ flexShrink: 1 }}>
               <Text style={styles.gotName} numberOfLines={1}>{words.name}</Text>
               <Text style={styles.gotLine}>{words.line}</Text>
+              {up ? <Text style={styles.gotUp}>{up}</Text> : null}
             </View>
+            {last ? <Text style={styles.gotXp}>+{last.xp} XP</Text> : null}
           </Plate>
         </Enter>
       ) : f.miss ? (
@@ -215,6 +230,8 @@ const styles = StyleSheet.create({
   strong: { fontFamily: fonts.heavy, color: paper.text },
   row: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   act: { width: 128, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 7 },
+  skill: { width: 170, gap: 2 },
+  later: { ...type.small, fontFamily: fonts.heavy, color: paper.soft, textAlign: 'right' },
   using: { ...type.small, fontFamily: fonts.heavy, color: '#b05a00' },
   pips: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   pipsName: { ...type.small, fontFamily: fonts.heavy, color: paper.text, width: 52, fontSize: 12.5 },
@@ -224,6 +241,8 @@ const styles = StyleSheet.create({
   miss: { alignItems: 'center', paddingHorizontal: 18, paddingVertical: 5 },
   gotName: { ...type.name, ...shade, fontSize: 17, lineHeight: 21, color: '#ffe9a8' },
   gotLine: { ...type.small, color: '#ffffff', fontSize: 13, lineHeight: 17 },
+  gotUp: { ...type.small, fontFamily: fonts.heavy, color: '#9fe0ff', fontSize: 13, lineHeight: 17 },
+  gotXp: { ...type.name, ...shade, fontSize: 15, lineHeight: 19, color: '#9fe0ff' },
   press: { borderRadius: 17, borderWidth: 2, borderColor: INK, padding: 2.5 },
   pressIn: { flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 12.5, borderWidth: 1.5, borderColor: INK, paddingLeft: 7, paddingRight: 14, paddingVertical: 4, minHeight: 46 },
   pressText: { ...type.name, ...shade, fontSize: 17, lineHeight: 21, color: '#ffffff', textShadowRadius: 1 },

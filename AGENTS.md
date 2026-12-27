@@ -120,6 +120,9 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   - What it's worth: with the free rod, ten minutes' steady fishing is about 13 worth of snacks (an ordinary baby needs 10
     to be a teen) and a scroll every 12 or 13 minutes; with the best rod and bait, about 2.4 times that. Bait costs more
     than the gold that comes up, so it's never a way to earn. Work it out again if you change `odds` or `waitFor`.
+  - Fishing has a level of its own (`skillOf`, 1 to 10, `hero.fishing.skill`), and only catching things raises it. Rods and
+    bait each want a level as well as gold (`skill`): the best rod is about an hour's fishing off, however rich they are. A
+    catch gives ordinary XP too (`xpOf`), more as that level goes up, and always well under what fighting pays for the time.
   - Reed never says where the animals come from, and nobody in the city knows.
   - Magacia's sea is clouds (`GroundLook.cloud`, `cloudPaint` in terrain.ts): the same one flat piece the water was.
 - Pyre Beast's times, its phoenix's path and how it holds itself are tables in `src/world/phoenixway.ts`; the phoenix is

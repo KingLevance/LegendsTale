@@ -783,7 +783,7 @@ export interface Sim {
   casts?: number;
   pushing?: boolean;
   /** Who in the city has something to say to you (see `waiting` in engine/quests.ts), by station and school. */
-  marks?: Record<string, 'step' | 'offer'>;
+  marks?: Record<string, 'step' | 'offer' | 'busy'>;
   /** Up in the tower, while they're talking: who, who's looked at, and where the order is. */
   council?: { n: number; who: string; view: View; order?: 'chair' | 'hand' | 'door' | 'write' } | null;
   /** The city seen from the air, going slowly round over it, and you not in it (what came after is told over this). */

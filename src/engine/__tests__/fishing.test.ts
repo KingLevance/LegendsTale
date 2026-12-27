@@ -1,8 +1,8 @@
 /* Sky fishing: what comes up, what it costs, and who's told about it. */
 import { describe, expect, it } from '@jest/globals';
 import { SPELLS } from '../content';
-import { BAIT_IDS, BAITS, bottled, type Catch, catchWords, dockGoal, JUNK, MEET_REED, MOST, odds, powerOf, reedSays, ROD_IDS, rollCatch, RODS, TIN, waitFor } from '../fishing';
-import { newGame, reduce } from '../game';
+import { BAIT_IDS, BAITS, bottled, type Catch, catchWords, dockGoal, JUNK, MEET_REED, MOST, odds, powerOf, reedSays, ROD_IDS, rollCatch, RODS, sellsAt, skillOf, TIN, TOP_SKILL, waitFor, xpOf } from '../fishing';
+import { newGame, reduce, xpToNext } from '../game';
 import { following, trackedGoal } from '../goal';
 import { rng } from '../rng';
 import { deserialize, serialize } from '../saveFormat';
@@ -13,6 +13,11 @@ const start = (over: Partial<Hero> = {}): GameState => {
   return { ...s, hero: { ...s.hero, licensed: true, housed: true, pets: { emberbear: 0 }, pet: 'emberbear', petroom: { emberbear: 'baby' }, gold: 10000, ...over } };
 };
 const ready = (over: Partial<Hero> = {}) => reduce(start(over), { type: 'firstRod' });
+/** Somebody who's been at it for as long as there is to be. */
+const old = (over: Partial<Hero> = {}): GameState => {
+  const s = ready(over);
+  return { ...s, hero: { ...s.hero, fishing: { ...s.hero.fishing!, skill: 9999 } } };
+};
 
 describe('what comes up', () => {
   it('is something for the pets the first time, whatever the dice say', () => {
@@ -29,11 +34,11 @@ describe('what comes up', () => {
   it('never has the same dud, or a bottle, twice running', () => {
     const random = rng(4);
     const { hero } = ready();
-    const old = { ...hero, fishing: { ...hero.fishing!, caught: 9 } };
+    const seasoned = { ...hero, fishing: { ...hero.fishing!, caught: 9 } };
     let last: Catch | null = null;
     let scrolls = 0;
     for (let n = 0; n < 6000; n++) {
-      const c = rollCatch(old, random, last);
+      const c = rollCatch(seasoned, random, last);
       if (last?.kind === 'junk' && c.kind === 'junk') expect(c.junk).not.toBe(last.junk);
       if (last?.kind === 'scroll') expect(c.kind).not.toBe('scroll');
       if (c.kind === 'scroll') scrolls++;
@@ -101,16 +106,16 @@ describe('what you’ve got to fish with', () => {
     for (const a of [{ type: 'caught', what: { kind: 'gold', gold: 9 } }, { type: 'buyRod', id: 'willow' }, { type: 'buyBait', id: 'jam' }, { type: 'tackle', bait: 'jam' }] as const) expect(reduce(s, a)).toBe(s);
   });
   it('is bought once, kept, and changed whenever you like; and not without the gold', () => {
-    let s = reduce(ready(), { type: 'buyRod', id: 'copper' });
+    let s = reduce(old(), { type: 'buyRod', id: 'copper' });
     expect([s.hero.gold, s.hero.fishing!.rod]).toEqual([10000 - RODS.copper.price, 'copper']);
     expect(reduce(s, { type: 'buyRod', id: 'copper' })).toBe(s);
     s = reduce(s, { type: 'tackle', rod: 'spare' });
     expect(s.hero.fishing).toMatchObject({ rod: 'spare', rods: ['spare', 'copper'] });
     expect(reduce(s, { type: 'tackle', rod: 'starline' })).toBe(s);
-    const poor = ready({ gold: 5 });
+    const poor = old({ gold: 5 });
     for (const id of ROD_IDS) expect(reduce(poor, { type: 'buyRod', id })).toBe(poor);
     for (const id of BAIT_IDS) expect(reduce(poor, { type: 'buyBait', id })).toBe(poor);
-    let b = reduce(ready(), { type: 'buyBait', id: 'jam' });
+    let b = reduce(old(), { type: 'buyBait', id: 'jam' });
     b = reduce(b, { type: 'tackle', bait: null });
     expect([b.hero.fishing!.bait, b.hero.fishing!.baits]).toEqual([undefined, { jam: TIN }]);
   });
@@ -127,6 +132,61 @@ describe('what you’ve got to fish with', () => {
       expect(b).toBeGreaterThan(a + 3);
     }
     for (const id of BAIT_IDS) expect(BAITS[id].lure + BAITS[id].luck).toBeGreaterThan(0);
+  });
+});
+
+describe('being good at it', () => {
+  const cast = (s: GameState, n: number, random: () => number) => {
+    let last: Catch | null = null;
+    for (let k = 0; k < n; k++) s = reduce(s, { type: 'caught', what: (last = rollCatch(s.hero, random, last)) });
+    return s;
+  };
+  it('comes of fishing and nothing else: all the gold there is won’t buy the best rod', () => {
+    const rich = ready({ gold: 1e6, level: 60, renown: 40000 });
+    for (const id of ROD_IDS.slice(1)) expect(reduce(rich, { type: 'buyRod', id })).toBe(rich);
+    expect(reduce(rich, { type: 'buyBait', id: 'jam' })).toBe(rich);
+    expect(reduce(rich, { type: 'buyBait', id: 'crumbs' })).not.toBe(rich);
+    // (The first of them after a few minutes; the last after an hour or so, and never by luck.)
+    for (let n = 0; n < 12; n++) {
+      expect(skillOf(cast(rich, 7, rng(n)).hero.fishing).level).toBeGreaterThanOrEqual(2);
+      expect(skillOf(cast(rich, 100, rng(n)).hero.fishing).level).toBeLessThan(RODS.starline.skill);
+      const s = cast(rich, 230, rng(n));
+      expect(reduce(s, { type: 'buyRod', id: 'starline' }).hero.fishing!.rod).toBe('starline');
+    }
+  });
+  it('goes up a level at a time to the top, with something new for sale along the way, and says how far there is to go', () => {
+    let was = skillOf({ rods: ['spare'], rod: 'spare' });
+    expect(was).toEqual({ level: 1, into: 0, need: 40 });
+    for (let n = 1; n < 3000; n++) {
+      const now = skillOf({ rods: ['spare'], rod: 'spare', skill: n });
+      expect([0, 1]).toContain(now.level - was.level);
+      if (now.need) expect(now.into).toBeLessThan(now.need);
+      was = now;
+    }
+    expect(was).toEqual({ level: TOP_SKILL, into: 0, need: 0 });
+    expect(sellsAt(1)).toEqual([]);
+    expect(Array.from({ length: TOP_SKILL }, (_, i) => sellsAt(i + 1)).flat()).toHaveLength(ROD_IDS.length - 1 + BAIT_IDS.length - 1);
+  });
+  it('counts what was caught before anybody was counting, and takes no rod back', () => {
+    const s = ready();
+    const before: GameState = { ...s, hero: { ...s.hero, fishing: { rods: ['spare', 'starline'], rod: 'spare', caught: 30 } } };
+    expect(skillOf(before.hero.fishing).level).toBe(4);
+    expect(reduce(before, { type: 'tackle', rod: 'starline' }).hero.fishing!.rod).toBe('starline');
+  });
+  it('is worth some XP, which can come to a level, and never what fighting is', () => {
+    const s = ready({ level: 1, xp: xpToNext(1) - 1 });
+    const up = reduce(s, { type: 'caught', what: { kind: 'snack', snack: 'biscuit' } });
+    expect([up.hero.level, up.hero.xp, up.hero.fishing!.last]).toEqual([2, 5, { xp: 6, level: 2 }]);
+    // (A minute of it at the very best there is, against a minute of the least of the fights: 70 for winning, and what's killed on the way, in four or five.)
+    const [a, b] = waitFor(MOST);
+    const minute = (skill: number, luck: number, wait: number) => {
+      const o = odds(luck);
+      const each = (Object.keys(o) as (keyof typeof o)[]).map((k) => o[k] * xpOf(k === 'scroll' ? { kind: k, spell: 'spark' } : k === 'gold' ? { kind: k, gold: 1 } : k === 'junk' ? { kind: k, junk: 'boot' } : { kind: 'snack', snack: k }, skill));
+      return (each.reduce((x, y) => x + y, 0) / Object.values(o).reduce((x, y) => x + y, 0)) * (60 / (wait + 5));
+    };
+    expect(minute(1, 1, 19.5)).toBeLessThan(20);
+    expect(minute(TOP_SKILL, MOST, (a + b) / 2)).toBeLessThan(180); // (The top contracts are 2000 and up.)
+    expect(minute(TOP_SKILL, MOST, (a + b) / 2)).toBeGreaterThan(60);
   });
 });
 
@@ -176,9 +236,9 @@ describe('Reed', () => {
 
 describe('a save', () => {
   it('from before any of this still loads, and one with it in keeps it', () => {
-    const old = start();
-    expect(deserialize(serialize(old))!.hero.fishing).toBeUndefined();
-    const s = reduce(reduce(ready(), { type: 'buyRod', id: 'heron' }), { type: 'buyBait', id: 'pennies' });
+    const before = start();
+    expect(deserialize(serialize(before))!.hero.fishing).toBeUndefined();
+    const s = reduce(reduce(old(), { type: 'buyRod', id: 'heron' }), { type: 'buyBait', id: 'pennies' });
     expect(deserialize(serialize(s))!.hero.fishing).toEqual(s.hero.fishing);
   });
   it('made in testing mode ends with what was really caught, and nothing else', () => {

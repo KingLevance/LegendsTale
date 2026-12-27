@@ -20,10 +20,10 @@ const meet = (pet: PetKind, goal: string, lines: string[]): Step => ({ kind: 'me
 
 /** The rank each is asked at. What's hunted on the way is of the tier to go with it (one more than the rank). */
 const RANK: Record<Element, number> = { fire: 0, light: 0, storm: 1, shadow: 1, arcane: 1, frost: 2, earth: 2, wind: 3 };
-const quest = (e: Element, pet: PetKind, name: string, about: string, steps: Step[], by?: Who): QuestDef => ({ id: `pet-${e}`, name, about, pet, rank: RANK[e], from: e, steps, ...(by && { by }) });
+const quest = (e: Element, pet: PetKind, name: string, about: string, still: string, steps: Step[], by?: Who): QuestDef => ({ id: `pet-${e}`, name, about, still, pet, rank: RANK[e], from: e, steps, ...(by && { by }) });
 
 export const PET_QUESTS: Record<`pet-${Element}`, QuestDef> = {
-  'pet-fire': quest('fire', 'emberbear', 'Paw Prints in the Ash', 'Something’s been getting into Odile Marrow’s kiln at night and eating the coal. It leaves paw prints.', [
+  'pet-fire': quest('fire', 'emberbear', 'Paw Prints in the Ash', 'Something’s been getting into Odile Marrow’s kiln at night and eating the coal. It leaves paw prints.', 'I’ve left some coal out for the bear, just in case. I don’t even mind about the kiln. I mind a bit about the rug.', [
     talk('fire', 'Talk to Odile Marrow in the Kiln.', [
       'Something’s been getting into my kiln at night. I thought it was a student. But students don’t leave paw prints, and they don’t eat the coal.',
       'It’s a bear, and it’s made of fire! It’s only a little one. I’ve taught here for years, and I’ve never seen an animal made out of magic. Nobody knows where it came from.',
@@ -40,11 +40,11 @@ export const PET_QUESTS: Record<`pet-${Element}`, QuestDef> = {
       'It sits down on your foot. It doesn’t look like it’s planning to move.',
     ]),
   ]),
-  'pet-frost': quest('frost', 'rimehare', 'Somebody at the Door', 'Somebody keeps knocking at Ivo Thaw’s door. Whenever he opens it, there’s nobody there, and one of his gloves is missing.', [
+  'pet-frost': quest('frost', 'rimehare', 'Somebody at the Door', 'Somebody keeps knocking at Ivo Thaw’s door. Whenever he opens it, there’s nobody there, and one of his gloves is missing.', 'I’ve left the door open a little, in case it knocks. I’ve still only got the one glove.', [
     talk('frost', 'Talk to Ivo Thaw in the Stillwater Rooms.', [
       'Somebody keeps knocking at my door. I open it, and there’s nobody there. This morning I thought of looking down.',
       'It’s a hare, and it’s made of frost. It thumps its foot when it wants to come in. I don’t know where it came from. I did ask. It thumped.',
-      'I’d have liked it to stay, but it took one of my gloves and left. Bim says he’s been robbed as well. Would you ask him about it?',
+      'I’d have liked it to stay, but it took one of my gloves and left. Bim says she’s been robbed as well. Would you ask her about it?',
     ]),
     talk('bim', 'Ask Bim at the Changing Room what the hare took.', [
       'That hare? It’s had a scarf, two socks and a wig from me. It isn’t wearing them. It’s building something.',
@@ -57,7 +57,7 @@ export const PET_QUESTS: Record<`pet-${Element}`, QuestDef> = {
       'She puts it down on your foot, very carefully. Then she thumps, twice.',
     ]),
   ]),
-  'pet-storm': quest('storm', 'skyray', 'It Came Back to Check', 'Jory Flint was hit by lightning again, and this time the lightning came back to see if he was all right.', [
+  'pet-storm': quest('storm', 'skyray', 'It Came Back to Check', 'Jory Flint was hit by lightning again, and this time the lightning came back to see if he was all right.', 'I’ve been looking up all day, in case that fish comes back! My neck really hurts!', [
     talk('storm', 'Talk to Jory Flint at the Lightning House.', [
       'You won’t believe this! I got hit by lightning this morning, and then it came back to see if I was all right!',
       'It’s a fish! It’s a flat one, with wings, and it’s made of lightning! It lives in the clouds! Nobody’s got any idea where it came from!',
@@ -74,7 +74,7 @@ export const PET_QUESTS: Record<`pet-${Element}`, QuestDef> = {
       'He lets you touch his wing, and all your hair stands on end. He seems to think that’s very funny.',
     ]),
   ]),
-  'pet-earth': quest('earth', 'slatepangolin', 'The Boulder by the Door', 'Nan Haddow has sat on the same boulder every morning for thirty years. Today it got up and left.', [
+  'pet-earth': quest('earth', 'slatepangolin', 'The Boulder by the Door', 'Nan Haddow has sat on the same boulder every morning for thirty years. Today it got up and left.', 'I’ve been sitting on a bucket, love, and it isn’t the same. Let me know how that boulder’s getting on, won’t you?', [
     talk('earth', 'Talk to Nan Haddow in the Undercroft.', [
       'I’ve lost a boulder, love. The big one by the door. I’ve sat on it every morning for thirty years, and today it got up and walked away.',
       'It had scales, love, and a long nose, and it looked ever so worried. I don’t know what gets into a rock to make it do that. Nobody does.',
@@ -91,7 +91,7 @@ export const PET_QUESTS: Record<`pet-${Element}`, QuestDef> = {
       'After a minute, one eye looks out. Then he unrolls, and bumps your leg with his nose.',
     ]),
   ]),
-  'pet-wind': quest('wind', 'windsprite', 'The Wind’s Stopped Talking', 'Hob Merriweather taught wind before Wren Tolliver did. He’s been up on the roof of the Weathercock for twenty-two years, listening to it, and this week it stopped talking to him.', [
+  'pet-wind': quest('wind', 'windsprite', 'The Wind’s Stopped Talking', 'Hob Merriweather taught wind before Wren Tolliver did. He’s been up on the roof of the Weathercock for twenty-two years, listening to it, and this week it stopped talking to him.', 'I’m still listening out for her. Nothing so far. I’m sure I’d notice.', [
     talk('hob', 'Talk to Hob Merriweather, outside the Weathercock.', [
       'Hello there! I’m Hob Merriweather. I used to teach wind, before Wren did. I went up on that roof to fix the weathercock, and I stopped for a minute to listen. That was twenty-two years ago.',
       'I’ve only come down because the wind’s stopped talking to me. It’s never done that before. I think it’s found somebody better to talk to.',
@@ -117,7 +117,7 @@ export const PET_QUESTS: Record<`pet-${Element}`, QuestDef> = {
       'It seems she’s made up her mind. You don’t get a say in it.',
     ]),
   ], 'hob'),
-  'pet-shadow': quest('shadow', 'umbercat', 'The Back Wall', 'Mr. Sallow finally found the back wall of the Long Dark. Then it opened its eyes.', [
+  'pet-shadow': quest('shadow', 'umbercat', 'The Back Wall', 'Mr. Sallow finally found the back wall of the Long Dark. Then it opened its eyes.', 'I’ve put out another saucer. That’s three he’s had off me now. I don’t mind, as long as he’s all right.', [
     talk('shadow', 'Talk to Mr. Sallow in the Long Dark.', [
       'I found the back wall! Well, no. I thought I’d found it, and then it opened its eyes.',
       'It’s a cat, and it’s made of the dark. I’ve no idea where it came from. I put out a saucer of milk, and in the morning the saucer was gone as well.',
@@ -135,7 +135,7 @@ export const PET_QUESTS: Record<`pet-${Element}`, QuestDef> = {
       'He’s put a saucer on your foot.',
     ]),
   ]),
-  'pet-light': quest('light', 'dawnfawn', 'Too Loud for a Deer', 'Something’s been eating Amity Bell’s sunflowers, and they keep growing back bigger. She’d love to meet it, but she keeps scaring it away.', [
+  'pet-light': quest('light', 'dawnfawn', 'Too Loud for a Deer', 'Something’s been eating Amity Bell’s sunflowers, and they keep growing back bigger. She’d love to meet it, but she keeps scaring it away.', 'I’ve planted more sunflowers, in case the deer’s hungry! And I’ve been whispering all day! Can you tell?', [
     talk('light', 'Talk to Amity Bell in the Morning Room.', [
       'Something’s been eating my sunflowers, and they keep growing back bigger! Isn’t that wonderful?',
       'It’s a little deer, and it glows! Nobody knows where it came from! I think it came to see the sunrise!',
@@ -152,7 +152,7 @@ export const PET_QUESTS: Record<`pet-${Element}`, QuestDef> = {
       'She bows back. Then she comes over, and puts her forehead against yours.',
     ]),
   ]),
-  'pet-arcane': quest('arcane', 'starowl', 'Notes in the Margin', 'Somebody’s been correcting the books in the Gilded Grimoire, in very small writing, with a claw.', [
+  'pet-arcane': quest('arcane', 'starowl', 'Notes in the Margin', 'Somebody’s been correcting the books in the Gilded Grimoire, in very small writing, with a claw.', 'I found another of her notes this morning. I’d written “nobody knows”, and she’s put “yet”.', [
     talk('arcane', 'Talk to Scribe Pell at the Gilded Grimoire.', [
       'Somebody’s been correcting my books. They write in the margins, very small, with a claw. And they’re right, which is the annoying part.',
       'It’s an owl, and she’s made of magic. I’ve looked in every book I’ve got, and none of them say how that could happen. She’s written “look harder” in two of them.',
