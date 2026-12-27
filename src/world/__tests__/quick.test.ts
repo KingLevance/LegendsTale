@@ -1,7 +1,7 @@
 /* The quick sums on a shape's corners: to the last bit what three.js makes of them itself. */
 import { describe, expect, it } from '@jest/globals';
 import * as THREE from 'three';
-import { OWN, QUICK } from '../quick';
+import { flat, OWN, QUICK } from '../quick';
 
 const M = new THREE.Matrix4().compose(new THREE.Vector3(1.3, -2.7, 0.4), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.7, -1.1, 2.3)), new THREE.Vector3(1.7, 0.6, 2.1));
 const shapes: [string, () => THREE.BufferGeometry][] = [
@@ -48,6 +48,28 @@ describe('the quick sums', () => {
     const make = () => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Int16Array([0, 9000, -9000, 32767, 1, 2, 300, -4, 5]), 3, true));
     const [[g], [h]] = both(make, OWN.applyMatrix4 as Any, QUICK.applyMatrix4 as Any, (x) => x.attributes.position as THREE.BufferAttribute, new THREE.Matrix4().makeRotationX(0.4));
     expect(numbers(h, 'position')).toEqual(numbers(g, 'position'));
+  });
+
+  it('reads corners out as three does, however they are kept', () => {
+    const woven = new THREE.InterleavedBuffer(Int16Array.from({ length: 60 }, (_, i) => ((i * 7919) % 65536) - 32768), 5);
+    const kept = [new THREE.InterleavedBufferAttribute(woven, 3, 1, true), new THREE.BufferAttribute(Uint8Array.from({ length: 40 }, (_, i) => (i * 37) % 256), 4, true), new THREE.BufferAttribute(Int8Array.from([-128, 127, 5, 0]), 2, true), new THREE.BufferAttribute(Uint16Array.from([1, 65535, 7, 9]), 2), new THREE.BufferAttribute(Float32Array.from([0.1, -4, 7, 9]), 2)];
+    for (const a of kept) {
+      const one = Array.from({ length: a.count * a.itemSize }, (_, i) => a.getComponent(Math.floor(i / a.itemSize), i % a.itemSize));
+      expect(Array.from(flat(a, a.itemSize, Float64Array))).toEqual(one);
+      expect(Array.from(flat(a))).toEqual(one.map(Math.fround));
+    }
+  });
+
+  it('parts the corners of woven shapes as three does', () => {
+    const make = () => {
+      const woven = new THREE.InterleavedBuffer(Int16Array.from({ length: 40 }, (_, i) => i * 700 - 9000), 8);
+      return new THREE.BufferGeometry().setAttribute('position', new THREE.InterleavedBufferAttribute(woven, 3, 0, true)).setAttribute('uv', new THREE.InterleavedBufferAttribute(woven, 2, 4)).setIndex([0, 1, 2, 2, 1, 4, 4, 3, 0]);
+    };
+    const [[, a], [, b]] = both(make, OWN.toNonIndexed as Any, QUICK.toNonIndexed as Any, (x) => x) as [unknown, THREE.BufferGeometry][];
+    for (const k of ['position', 'uv']) {
+      expect(b.attributes[k]).toMatchObject({ itemSize: a.attributes[k].itemSize, normalized: a.attributes[k].normalized });
+      expect((b.attributes[k] as THREE.BufferAttribute).array).toEqual((a.attributes[k] as THREE.BufferAttribute).array);
+    }
   });
 
   it('measures a figure with bones as three does', () => {

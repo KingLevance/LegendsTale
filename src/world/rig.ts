@@ -6,6 +6,7 @@
    and narrowed across it, and the bones set the new lengths apart, every one of them unscaled. The clips only turn the
    bones, so whatever they do, nothing shears. */
 import * as THREE from 'three';
+import { flat } from './quick';
 
 export interface Build {
   legs: number;
@@ -57,7 +58,7 @@ interface Way {
   point: number[];
   facing: number[];
 }
-function wayOf(ties: number[][], rest: THREE.Matrix4[], carry: (b: THREE.Object3D) => THREE.Matrix4, bones: THREE.Bone[], bind: THREE.Matrix4, shapeOf: (b: THREE.Object3D) => THREE.Matrix4 | undefined): Pick<Way, 'point' | 'facing'> {
+function wayOf(ties: number[][], rest: THREE.Matrix4[], carry: (b: THREE.Object3D) => THREE.Matrix4, bones: THREE.Bone[], bind: THREE.Matrix4, unshapeOf: (b: THREE.Object3D) => THREE.Matrix4 | undefined): Pick<Way, 'point' | 'facing'> {
   /** Matrices put together, each by its bone's share. */
   const mix = (of: (k: number) => THREE.Matrix4 | undefined) => {
     const out = new THREE.Matrix4().multiplyScalar(0);
@@ -79,7 +80,7 @@ function wayOf(ties: number[][], rest: THREE.Matrix4[], carry: (b: THREE.Object3
   const back = M.clone().invert();
   const point = back.clone().multiply(mix((k) => carry(bones[k]))).multiply(M);
   // (A surface's facing goes by the inverse: drawn out one way, it faces more across it.)
-  const turn = new THREE.Matrix3().setFromMatrix4(mix((k) => shapeOf(bones[k])?.clone().invert()));
+  const turn = new THREE.Matrix3().setFromMatrix4(mix((k) => unshapeOf(bones[k])));
   const facing = new THREE.Matrix3().getNormalMatrix(back).multiply(turn).multiply(new THREE.Matrix3().getNormalMatrix(M));
   return { point: point.elements, facing: facing.elements };
 }
@@ -112,6 +113,8 @@ export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.
     reshape.set(b, new THREE.Matrix4().set(e[0], e[1], e[2], 0, e[3], e[4], e[5], 0, e[6], e[7], e[8], 0, 0, 0, 0, 1));
   }
   const shapeOf = (b: THREE.Object3D) => reshape.get(b);
+  const undone = new Map([...reshape].map(([b, m]) => [b, m.clone().invert()]));
+  const unshapeOf = (b: THREE.Object3D) => undone.get(b);
   // The new joints: each where its parent's reshaping carries it from the parent's joint.
   const fresh = new Map<THREE.Object3D, THREE.Vector3>();
   for (const b of bones) {
@@ -132,12 +135,16 @@ export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.
     return p.copy(fresh.get(b)!).add(v2);
   };
 
-  /** The same, as a matrix. */
+  /** The same, as a matrix. (Kept: every way of being tied to a bone asks after it. And so is the bone's reshaping undone.) */
+  const carried = new Map<THREE.Object3D, THREE.Matrix4>();
   const carry = (b: THREE.Object3D) => {
+    const has = carried.get(b);
+    if (has) return has;
     const out = new THREE.Matrix4().makeTranslation(fresh.get(b)!);
     const S = shapeOf(b);
     if (S) out.multiply(S);
-    return out.multiply(m1.makeTranslation(v1.copy(joint.get(b)!).negate()));
+    carried.set(b, out.multiply(m1.makeTranslation(v1.copy(joint.get(b)!).negate())));
+    return out;
   };
 
   // The meshes: every point where its bones' reshaping carries it, by its weights.
@@ -160,14 +167,11 @@ export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.
     for (const k of ['position', 'normal']) {
       const was = g.attributes[k];
       if (!was || was.array instanceof Float32Array) continue;
-      const out = new Float32Array(was.count * 3);
-      for (let i = 0; i < was.count; i++) for (let c = 0; c < 3; c++) out[i * 3 + c] = was.getComponent(i, c);
-      g.setAttribute(k, new THREE.BufferAttribute(out, 3));
+      g.setAttribute(k, new THREE.BufferAttribute(flat(was, 3), 3));
     }
     const pos = g.attributes.position as THREE.BufferAttribute;
     const nor = g.attributes.normal as THREE.BufferAttribute | undefined;
-    const si = g.attributes.skinIndex;
-    const sw = g.attributes.skinWeight;
+    const [si, sw] = [flat(g.attributes.skinIndex, 4), flat(g.attributes.skinWeight, 4, Float64Array)];
     // Points tied alike (all of a hat's, most of a forearm's) are carried alike, so what carries them is worked out once
     // for each way of being tied and used for every point that is. Done point by point, it was half of the time it took
     // to open the game on a phone, with every townsperson's own head of hair to be made up.
@@ -176,20 +180,26 @@ export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.
     const p = pos.array as Float32Array;
     const n = nor?.array as Float32Array | undefined;
     for (let i = 0; i < pos.count; i++) {
-      const [a, b, c, d] = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)];
-      const to = (((((si.getX(i) << 7) | (b && si.getY(i))) << 7) | (c && si.getZ(i))) << 7) | (d && si.getW(i));
+      const at = i * 4;
+      const a = sw[at];
+      const b = sw[at + 1];
+      const c = sw[at + 2];
+      const d = sw[at + 3];
+      const to = (((((si[at] << 7) | (b && si[at + 1])) << 7) | (c && si[at + 2])) << 7) | (d && si[at + 3]);
       if (!way || way.to !== to || way.a !== a || way.b !== b || way.c !== c || way.d !== d) {
         let like = ways.get(to);
         if (!like) ways.set(to, (like = []));
         way = like.find((w) => w.a === a && w.b === b && w.c === c && w.d === d);
         if (!way) {
-          const ties = [0, 1, 2, 3].map((k) => [si.getComponent(i, k), sw.getComponent(i, k)]).filter((t) => t[1] !== 0);
-          like.push((way = { to, a, b, c, d, ...wayOf(ties, rest, carry, sk.bones, mesh.bindMatrix, shapeOf) }));
+          const ties = [0, 1, 2, 3].map((k) => [si[at + k], sw[at + k]]).filter((t) => t[1] !== 0);
+          like.push((way = { to, a, b, c, d, ...wayOf(ties, rest, carry, sk.bones, mesh.bindMatrix, unshapeOf) }));
         }
       }
       const e = way.point;
       const o = i * 3;
-      let [x, y, z] = [p[o], p[o + 1], p[o + 2]];
+      let x = p[o];
+      let y = p[o + 1];
+      let z = p[o + 2];
       p[o] = e[0] * x + e[4] * y + e[8] * z + e[12];
       p[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
       p[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];

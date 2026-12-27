@@ -161,17 +161,20 @@ export class Contact {
       const b1 = Math.min(j1, Math.ceil((f.z1 + halfZ) * DOTS - 0.5));
       const { box, n, a } = f.shade;
       const [c, s] = [Math.cos(f.rot) / f.k, Math.sin(f.rot) / f.k];
+      const [box0, box1] = box;
       const [su, sv] = [n / (box[2] - box[0]), n / (box[3] - box[1])];
       for (let j = b0; j < b1; j++) {
         const dz = (j + 0.5) / DOTS - halfZ - f.z;
+        const [ud, vd] = [s * dz, c * dz];
         for (let i = a0; i < a1; i++) {
           const dx = (i + 0.5) / DOTS - halfX - f.x;
-          const u = (c * dx - s * dz - box[0]) * su - 0.5;
-          const v = (s * dx + c * dz - box[1]) * sv - 0.5;
+          const u = (c * dx - ud - box0) * su - 0.5;
+          const v = (s * dx + vd - box1) * sv - 0.5;
           if (u < 0 || v < 0 || u >= n - 1 || v >= n - 1) continue;
           const p = u | 0;
           const q = v | 0;
-          const [fu, fv] = [u - p, v - q];
+          const fu = u - p;
+          const fv = v - q;
           const at = q * n + p;
           const k = (a[at] * (1 - fu) + a[at + 1] * fu) * (1 - fv) + (a[at + n] * (1 - fu) + a[at + n + 1] * fu) * fv;
           open[(j - j0) * across + i - i0] *= 1 - k / 255;

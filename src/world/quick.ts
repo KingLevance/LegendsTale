@@ -6,6 +6,29 @@
 import * as THREE from 'three';
 
 type Attr = THREE.BufferAttribute;
+
+/** What a whole number in a list of this kind is a share of, if it's kept as a share of the most there is (see three's
+    `denormalize`): and whether it can be under nought. */
+const most = (a: ArrayBufferView): [number, boolean] => (a instanceof Uint8Array ? [255, false] : a instanceof Int8Array ? [127, true] : a instanceof Uint16Array ? [65535, false] : a instanceof Int16Array ? [32767, true] : a instanceof Uint32Array ? [4294967295, false] : [1, false]);
+/** An attribute read out into plain numbers, however the file keeps it: `size` to a corner. (The same as asking it for them
+    one at a time; `Into` a Float64Array, to the last bit.) */
+export function flat(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size?: number): Float32Array;
+export function flat(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number, Into: Float64ArrayConstructor): Float64Array;
+export function flat(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size = a.itemSize, Into: Float32ArrayConstructor | Float64ArrayConstructor = Float32Array): Float32Array | Float64Array {
+  const woven = (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as THREE.InterleavedBufferAttribute) : null;
+  const from = (woven ? woven.data.array : a.array) as Float32Array;
+  const step = woven ? woven.data.stride : a.itemSize;
+  const { count } = a;
+  const out = new Into(count * size);
+  const [whole, under] = a.normalized ? most(from) : [1, false];
+  for (let i = 0, at = woven ? woven.offset : 0, o = 0; i < count; i++, at += step)
+    for (let k = 0; k < size; k++) {
+      const v = whole === 1 ? from[at + k] : from[at + k] / whole;
+      out[o++] = under && v < -1 ? -1 : v;
+    }
+  return out;
+}
+
 /** Threes of plain numbers, or null. */
 const plain = (a: { array?: unknown; itemSize: number; normalized: boolean; count: number }): Float32Array | null => (a.array instanceof Float32Array && a.itemSize === 3 && !a.normalized && !(a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute ? a.array : null);
 
@@ -186,31 +209,34 @@ export const QUICK = {
   },
   toNonIndexed(this: THREE.BufferGeometry): THREE.BufferGeometry {
     const { index, attributes } = this;
-    if (!index || Object.keys(this.morphAttributes).length || Object.values(attributes).some((a) => (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute)) return OWN.toNonIndexed.call(this);
+    if (!index || Object.keys(this.morphAttributes).length) return OWN.toNonIndexed.call(this);
     const out = new THREE.BufferGeometry();
     const idx = index.array;
     const n = idx.length;
     for (const name in attributes) {
       const a = attributes[name] as Attr;
-      const from = a.array as Float32Array;
+      const woven = (a as unknown as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as unknown as THREE.InterleavedBufferAttribute) : null;
+      const from = (woven ? woven.data.array : a.array) as Float32Array;
       const size = a.itemSize;
+      const step = woven ? woven.data.stride : size;
+      const first = woven ? woven.offset : 0;
       const to = new (from.constructor as Float32ArrayConstructor)(n * size);
       if (size === 3)
         for (let i = 0, o = 0; i < n; i++, o += 3) {
-          const k = idx[i] * 3;
+          const k = first + idx[i] * step;
           to[o] = from[k];
           to[o + 1] = from[k + 1];
           to[o + 2] = from[k + 2];
         }
       else if (size === 2)
         for (let i = 0, o = 0; i < n; i++, o += 2) {
-          const k = idx[i] * 2;
+          const k = first + idx[i] * step;
           to[o] = from[k];
           to[o + 1] = from[k + 1];
         }
       else
         for (let i = 0, o = 0; i < n; i++) {
-          const k = idx[i] * size;
+          const k = first + idx[i] * step;
           for (let j = 0; j < size; j++) to[o++] = from[k + j];
         }
       out.setAttribute(name, new THREE.BufferAttribute(to, size, a.normalized));
@@ -226,22 +252,23 @@ export const QUICK = {
     this.boundingSphere ??= new THREE.Sphere();
     const ball = this.boundingSphere.makeEmpty();
     const { bones, boneInverses } = this.skeleton;
+    const [at, tied, much] = [flat(position, 3, Float64Array), flat(skinIndex, 4), flat(skinWeight, 4, Float64Array)];
     // (Only the bones there's something hung on: worked out as they're come to.)
     const sums: (number[] | undefined)[] = [];
     const E = this.bindMatrix.elements;
     for (let i = 0; i < position.count; i++) {
-      const px = position.getX(i);
-      const py = position.getY(i);
-      const pz = position.getZ(i);
+      const px = at[i * 3];
+      const py = at[i * 3 + 1];
+      const pz = at[i * 3 + 2];
       const x = E[0] * px + E[4] * py + E[8] * pz + E[12];
       const y = E[1] * px + E[5] * py + E[9] * pz + E[13];
       const z = E[2] * px + E[6] * py + E[10] * pz + E[14];
       const w = E[3] * px + E[7] * py + E[11] * pz + E[15];
       v3.set(0, 0, 0);
-      for (let k = 0; k < 4; k++) {
-        const share = k === 0 ? skinWeight.getX(i) : k === 1 ? skinWeight.getY(i) : k === 2 ? skinWeight.getZ(i) : skinWeight.getW(i);
+      for (let k = i * 4; k < i * 4 + 4; k++) {
+        const share = much[k];
         if (share === 0) continue;
-        const b = k === 0 ? skinIndex.getX(i) : k === 1 ? skinIndex.getY(i) : k === 2 ? skinIndex.getZ(i) : skinIndex.getW(i);
+        const b = tied[k];
         const e = (sums[b] ??= m4.multiplyMatrices(bones[b].matrixWorld, boneInverses[b]).toArray());
         v3.x += (e[0] * x + e[4] * y + e[8] * z + e[12] * w) * share;
         v3.y += (e[1] * x + e[5] * y + e[9] * z + e[13] * w) * share;

@@ -14,6 +14,7 @@ import { modelNow } from './models';
 import { glint, SHINE } from './shine';
 import { snowy } from './snow';
 import type { Coat } from './places';
+import { flat } from './quick';
 
 /** How a map paints what stands on it. */
 interface Paint {
@@ -249,7 +250,9 @@ function painted(name: string, k: number, p: Paint, team: THREE.Color): { geo: T
     c.setRGB(c.r * (1 - 0.6 * shut), c.g * (1 - 0.58 * shut), c.b * (1 - 0.5 * shut));
     foot[i * 2] = y;
     foot[i * 2 + 1] = p === COATS.ice ? 0.9 : leaf ? 0 : golden ? 0.8 : iron && max - Math.min(c.r, c.g, c.b) < 0.3 * max ? 0.7 : 0;
-    out.set([c.r, c.g, c.b], i * 3);
+    out[i * 3] = c.r;
+    out[i * 3 + 1] = c.g;
+    out[i * 3 + 2] = c.b;
     sum.r += c.r / n;
     sum.g += c.g / n;
     sum.b += c.b / n;
@@ -294,13 +297,9 @@ function fromFile(name: string): THREE.BufferGeometry | null {
   const src = mesh.geometry;
   const plain = (key: string, size: number) => {
     const a = src.getAttribute(key);
-    const f = new Float32Array(a.count * size);
-    for (let i = 0; i < a.count; i++) {
-      f[i * size] = a.getX(i);
-      f[i * size + 1] = a.getY(i);
-      f[i * size + 2] = a.getZ(i);
-      if (size > 3) f[i * size + 3] = a.itemSize > 3 ? a.getW(i) : 1;
-    }
+    if (a.itemSize >= size) return new THREE.BufferAttribute(flat(a, size), size);
+    const [f, has] = [new Float32Array(a.count * size).fill(1), flat(a)];
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * size + k] = has[i * a.itemSize + k];
     return new THREE.BufferAttribute(f, size);
   };
   const geo = new THREE.BufferGeometry();
@@ -625,7 +624,8 @@ export class Scenery implements Cover {
           for (const at of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'aFoot'].includes(at)) g.deleteAttribute(at);
           const C = g.getAttribute('color');
           const v = 0.9 + 0.2 * (Math.abs(Math.sin(w.x * 12.9898 + w.z * 78.233) * 43758.5453) % 1);
-          for (let i = 0; i < C.count; i++) C.setXYZ(i, C.getX(i) * v, C.getY(i) * v, C.getZ(i) * v);
+          const own = C.array;
+          for (let i = 0; i < own.length; i++) own[i] *= v;
           const key = `${great ? 1 : 0}${Math.floor((Math.atan2(w.x, w.z) / Math.PI + 1) * 4.999)}${Math.hypot(w.x, w.z) > 54 ? 'far' : ''}`;
           slices.set(key, [...(slices.get(key) ?? []), g]);
         }

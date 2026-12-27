@@ -10,6 +10,7 @@ import { UNITS } from '../engine/content';
 import type { UnitKind } from '../engine/types';
 import type { Character } from './characters';
 import { fadeOf, sideOf } from './coats';
+import { flat } from './quick';
 import type { Sim, Team } from './sim';
 
 /** Every figure a place will need near you, for `full` whole ones at once: how many of each kind and side to have made
@@ -116,13 +117,6 @@ interface Part {
   color: THREE.BufferAttribute | null;
   index: THREE.BufferAttribute;
 }
-/** (Asked of an attribute a number at a time, in whatever form the file keeps it, four poses over, it was most of the
-    cost of making a soldier's stamps.) */
-function read(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number): Float32Array {
-  const out = new Float32Array(a.count * size);
-  for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) out[i * size + k] = a.getComponent(i, k);
-  return out;
-}
 function partOf(m: THREE.SkinnedMesh, mat: THREE.MeshPhongMaterial): Part {
   const { position, normal, uv, color, skinIndex, skinWeight } = m.geometry.attributes;
   const count = position.count;
@@ -131,17 +125,17 @@ function partOf(m: THREE.SkinnedMesh, mat: THREE.MeshPhongMaterial): Part {
   let c: Float32Array | null = null;
   if (!mat.map || mat.vertexColors) {
     const tint = mat.map ? [1, 1, 1] : [mat.color.r, mat.color.g, mat.color.b];
-    const own = mat.vertexColors && color ? read(color, 3) : null;
+    const own = mat.vertexColors && color ? flat(color, 3) : null;
     c = new Float32Array(count * 3);
     for (let i = 0; i < c.length; i++) c[i] = tint[i % 3] * (own ? own[i] : 1);
   }
   const index = m.geometry.index;
   return {
-    pos: read(position, 3),
-    nor: read(normal, 3),
-    si: m.isSkinnedMesh ? Uint16Array.from(read(skinIndex, 4), (k) => k * 16) : null,
-    sw: m.isSkinnedMesh ? read(skinWeight, 4) : null,
-    uv: new THREE.BufferAttribute(uv ? read(uv, 2) : new Float32Array(count * 2), 2),
+    pos: flat(position, 3),
+    nor: flat(normal, 3),
+    si: m.isSkinnedMesh ? Uint16Array.from(flat(skinIndex, 4), (k) => k * 16) : null,
+    sw: m.isSkinnedMesh ? flat(skinWeight, 4) : null,
+    uv: new THREE.BufferAttribute(uv ? flat(uv, 2) : new Float32Array(count * 2), 2),
     color: c && new THREE.BufferAttribute(c, 3),
     index: index ? index.clone() : new THREE.BufferAttribute(Uint32Array.from({ length: count }, (_, i) => i), 1),
   };

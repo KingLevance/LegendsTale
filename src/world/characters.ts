@@ -17,6 +17,7 @@ import { makeGaits } from './gait';
 import { gownOn } from './gown';
 import { tint } from './halls';
 import { headOf } from './hair';
+import { flat } from './quick';
 import { Leg, legLift, rebuild } from './rig';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -302,16 +303,8 @@ function mergeSkinnedParts(scene: THREE.Group, keep: RegExp | null) {
     list.push(m);
     byMat.set(m.material, list);
   });
-  const toFloat = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => {
-    const out = new Float32Array(a.count * a.itemSize);
-    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
-    return new THREE.BufferAttribute(out, a.itemSize);
-  };
-  const toUint16 = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => {
-    const out = new Uint16Array(a.count * a.itemSize);
-    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
-    return new THREE.BufferAttribute(out, a.itemSize);
-  };
+  const toFloat = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => new THREE.BufferAttribute(flat(a), a.itemSize);
+  const toUint16 = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => new THREE.BufferAttribute(Uint16Array.from(flat(a)), a.itemSize);
   for (const parts of byMat.values()) {
     if (parts.length < 2) continue;
     const first = parts[0];

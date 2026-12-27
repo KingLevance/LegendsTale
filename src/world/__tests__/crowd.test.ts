@@ -70,15 +70,14 @@ describe('a figure frozen for the far ranks', () => {
 
   it('is read out once, not once a pose, and never two poses into the same corners', () => {
     const { root, mesh, bones } = figure();
-    const read = jest.spyOn(mesh.geometry.attributes.position, 'getComponent');
     const parts: Parameters<typeof freeze>[2] = new Map();
     const plain = new THREE.MeshPhongMaterial();
     const [[a]] = freeze({ root }, plain, parts);
-    const once = read.mock.calls.length;
+    const once = parts.get(mesh);
     bones[1].rotation.x = 1;
     const [[b]] = freeze({ root }, plain, parts);
-    expect(once).toBeGreaterThan(0);
-    expect(read.mock.calls.length).toBe(once);
+    expect(once).toBeDefined();
+    expect(parts.get(mesh)).toBe(once);
     expect([...a.attributes.position.array]).not.toEqual([...b.attributes.position.array]);
     expect(b.attributes.uv).toBe(a.attributes.uv);
   });
