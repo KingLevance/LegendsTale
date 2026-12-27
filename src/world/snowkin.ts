@@ -7,12 +7,26 @@ import { modelNow, type ModelName } from './models';
 import { NOISE } from './noise';
 import { eyes, HIS } from './props31';
 import type { SnowKind } from './snowfield';
-import { DOWN, LINES, LOOSE, MAN, type Pose, Score, STRIDE, WOLF } from './snowway';
+import { DOWN, LINES, LOOSE, MAN, type Pose, Score, shineAt, SPRUNG, STRIDE, TUSKS, WOLF } from './snowway';
 
 const MODEL: Record<SnowKind, ModelName> = { snowman: 'mSnowman', snowwolf: 'mSnowwolf', yeti: 'mYeti', mammoth: 'mMammoth', krampus: 'mKrampus' };
 /** About what each tips over (its height 1). */
 const MIDDLE: Record<SnowKind, number> = { snowman: 0.3, snowwolf: 0.42, yeti: 0.4, mammoth: 0.3, krampus: 0.5 };
 const TAU = Math.PI * 2;
+/** Where the northern lights come into each, and how dark its coat goes round them; and which way its coat hangs (see the shader). */
+const HEART: Record<SnowKind, [number, number, number]> = { snowman: [0, 0.42, 0.05], snowwolf: [0, 0.68, 0.42], yeti: [0, 0.6, 0.12], mammoth: [0, 0.7, 0.55], krampus: [0, 0.7, 0] };
+const DEEP: Record<SnowKind, number> = { snowman: 0.42, snowwolf: 1, yeti: 0.86, mammoth: 0.8, krampus: 1 };
+/** How blue its paint is to be taken for ice, that the lights fill: from this, to this. (The yeti's blue all over.) */
+const ICY: Record<SnowKind, [number, number]> = { snowman: [0.12, 0.3], snowwolf: [0.03, 0.16], yeti: [0.24, 0.46], mammoth: [0.2, 0.42], krampus: [0.03, 0.16] };
+const HANGS: Record<SnowKind, number> = { snowman: 3, snowwolf: 0, yeti: 1, mammoth: 2, krampus: 0 };
+/** How each length of a back is hung on the one before: how hard it's pulled to where it should be, and how soon it's still. */
+const HUNG_ON: Partial<Record<SnowKind, Record<string, [number, number]>>> = {
+  snowman: { chest: [190, 8.5], head: [150, 6.2] },
+  yeti: { spine: [260, 17], chest: [210, 13], head: [120, 7.8] },
+  mammoth: { spine: [130, 12], chest: [95, 9.5], head: [62, 6.2] },
+};
+/** The points of Old Winter's tusks, at rest. */
+const TIPS = [new THREE.Vector3(0.1, 0.51, 0.81), new THREE.Vector3(-0.1, 0.51, 0.81)];
 /** Where Krampus's eyes are, at rest: his own measure. */
 const EYES = [new THREE.Vector3(0.0215, 0.8395, 0.1), new THREE.Vector3(-0.0215, 0.8395, 0.1)];
 
@@ -81,7 +95,7 @@ export class Kin {
   /** Its feet at 0, facing +z, one unit tall. */
   readonly obj = new THREE.Group();
   readonly mat: THREE.MeshLambertMaterial;
-  readonly own = { uT: { value: 0 }, uGone: { value: 0 }, uFloor: { value: -1e4 }, uFlash: { value: 0 }, uLit: { value: 0.3 }, uFur: { value: 0 }, uFlow: { value: 0 }, uBreath: { value: 0 }, uSpirit: { value: 0 }, uGhost: { value: 0 }, uHackle: { value: 0 }, uEyes: { value: 0 } };
+  readonly own = { uT: { value: 0 }, uGone: { value: 0 }, uFloor: { value: -1e4 }, uFlash: { value: 0 }, uLit: { value: 0.3 }, uFur: { value: 0 }, uFlow: { value: 0 }, uBreath: { value: 0 }, uSpirit: { value: 0 }, uGhost: { value: 0 }, uHackle: { value: 0 }, uEyes: { value: 0 }, uHeart: { value: new THREE.Vector3() }, uDeep: { value: 1 }, uIcy: { value: new THREE.Vector2() }, uHangs: { value: 0 }, uSway: { value: new THREE.Vector3() }, uFlap: { value: 0 }, uWave: { value: new THREE.Vector2() } };
   private tip = new THREE.Group();
   private joints: Record<string, Joint> = {};
   private limbs: Record<string, Limb> = {};
@@ -105,7 +119,11 @@ export class Kin {
   }
 
   private constructor(readonly kind: SnowKind, scene: THREE.Object3D) {
-    this.score = kind === 'snowwolf' ? new Score(LINES[kind], LOOSE) : new Score(LINES[kind]);
+    this.score = new Score(LINES[kind], kind === 'snowwolf' ? LOOSE : SPRUNG[kind]);
+    this.own.uHeart.value.set(...HEART[kind]);
+    this.own.uDeep.value = DEEP[kind];
+    this.own.uIcy.value.set(...ICY[kind]);
+    this.own.uHangs.value = HANGS[kind];
     const model = cloneSkinned(scene);
     let map: THREE.Texture | null = null;
     model.traverse((o) => {
@@ -116,10 +134,33 @@ export class Kin {
     this.mat = new THREE.MeshLambertMaterial({ map, emissiveMap: map, emissive: '#ffffff', transparent: kind === 'snowwolf' });
     this.mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, own);
-      s.vertexShader = 'uniform float uGone, uFloor, uFur, uFlow, uBreath, uHackle;\nvarying vec3 vKin;\nvarying vec3 vRest;\n' + s.vertexShader.replace(
+      s.vertexShader = 'uniform float uGone, uFloor, uFur, uFlow, uBreath, uHackle, uHangs, uFlap;\nuniform vec3 uSway;\nvarying vec3 vKin;\nvarying vec3 vRest;\n' + s.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-  if (uFur > 0.0) {
+  if (uHangs > 0.5) {
+    // What hangs off it comes after it: the yeti's cuffs, beard and cape, Old Winter's skirts and ears; and the snowman, who's
+    // three balls of snow and no bones, all of him.
+    vec3 p = position;
+    float ax = abs(p.x), hang = 0.0, soft = 0.0;
+    if (uHangs < 1.5) {
+      float cuff = smoothstep(0.36, 0.43, ax) * smoothstep(0.44, 0.26, p.y) * smoothstep(0.17, 0.23, p.y);
+      float beard = smoothstep(0.68, 0.57, p.y) * smoothstep(0.5, 0.54, p.y) * smoothstep(0.13, 0.2, p.z);
+      float cape = 0.6 * smoothstep(0.72, 0.6, p.y) * smoothstep(0.5, 0.56, p.y) * smoothstep(0.26, 0.38, ax);
+      float seat = 0.6 * smoothstep(0.36, 0.22, p.y) * smoothstep(0.1, 0.17, p.y) * smoothstep(0.34, 0.28, ax);
+      hang = max(max(cuff, beard), max(cape, seat));
+      soft = smoothstep(0.12, 0.3, p.y) * (1.0 - smoothstep(0.08, 0.14, p.z) * smoothstep(0.6, 0.65, p.y) * smoothstep(0.13, 0.09, ax));
+    } else if (uHangs < 2.5) {
+      hang = smoothstep(0.15, 0.25, ax) * smoothstep(0.56, 0.26, p.y) * smoothstep(0.1, 0.2, p.y) * smoothstep(0.42, 0.34, p.z);
+      soft = 0.7 * smoothstep(0.2, 0.32, p.y) * smoothstep(0.62, 0.52, p.y) * smoothstep(0.42, 0.34, p.z);
+      float ear = smoothstep(0.135, 0.21, ax) * smoothstep(0.56, 0.62, p.y) * smoothstep(0.78, 0.72, p.y) * smoothstep(0.32, 0.36, p.z) * smoothstep(0.52, 0.46, p.z);
+      transformed += ear * vec3(sign(p.x) * uFlap * 0.1, 0.04 * uSway.y, -0.1 * uFlap + 0.08 * uSway.z);
+    } else {
+      transformed.xz += uSway.xz * p.y * p.y * 0.3;
+      transformed.xz *= 1.0 - 0.14 * uSway.y * sin(p.y * 8.5 - 1.2);
+    }
+    transformed += hang * uSway * vec3(0.17, 0.12, 0.17);
+    transformed += (soft + 1.6 * hang) * uFur * vec3(sin(p.y * 23.0 + p.z * 15.0 + uFlow), 0.5 * sin(p.x * 21.0 + p.z * 17.0 + uFlow * 1.13), sin(p.x * 19.0 + p.y * 13.0 + uFlow * 0.8));
+  } else if (uFur > 0.0) {
     // A coat, over a body: it runs along it in the wind of its going, its ribs fill, and the ruff stands up.
     float face = smoothstep(0.54, 0.64, position.z) * smoothstep(0.58, 0.68, position.y);
     float soft = smoothstep(0.1, 0.32, position.y) * (1.0 - face);
@@ -142,7 +183,9 @@ export class Kin {
   vec4 mvPosition = viewMatrix * kinAt;
   gl_Position = projectionMatrix * mvPosition;`,
       );
-      s.fragmentShader = `uniform float uT, uGone, uFlash, uLit, uSpirit, uGhost, uEyes;
+      s.fragmentShader = `uniform float uT, uGone, uFlash, uLit, uSpirit, uGhost, uEyes, uDeep;
+uniform vec3 uHeart;
+uniform vec2 uWave, uIcy;
 varying vec3 vKin;
 varying vec3 vRest;
 ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
@@ -153,23 +196,26 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
   // Light comes round the edges of snow.
   float edge = 1.0 - abs(dot(normalize(vViewPosition), normal));
   totalEmissiveRadiance += vec3(0.5, 0.72, 1.0) * edge * edge * edge * 0.55;
-  // The northern lights, in the wolf: they come in at its throat, and run back through its coat; its ruff's ice, and full of
-  // them; and its feet are only the snow blowing by.
+  // The northern lights: in the wolf they come in at its throat, and run back through its coat; its ruff's ice, and full of
+  // them; and its feet are only the snow blowing by. (The others have theirs from where their hearts are.)
   vec3 lights = vec3(0.0);
   if (uSpirit > 0.0) {
     vec3 q = vRest;
-    float in1 = smoothstep(0.0, 0.35, uSpirit * 1.55 - length(q - vec3(0.0, 0.68, 0.42)));
+    float in1 = smoothstep(0.0, 0.35, uSpirit * 1.55 - length(q - uHeart));
     float f1 = kNoise(vec2(q.z * 4.0 + uT * 1.1, q.y * 5.0 + q.x * 3.0 - uT * 0.3) + 40.0, 4096.0);
     float f2 = kNoise(vec2(q.z * 11.0 + uT * 2.1, q.y * 13.0 - q.x * 6.0 - uT * 0.5) + 90.0, 4096.0);
     float band = smoothstep(0.42, 0.78, f1 * 0.68 + f2 * 0.32);
     float hue = kNoise(vec2(q.z * 2.2 + uT * 0.45, q.y * 2.6 + 7.0) + 20.0, 4096.0);
     lights = mix(vec3(0.08, 0.95, 0.62), vec3(0.16, 0.5, 1.0), smoothstep(0.3, 0.55, hue));
     lights = mix(lights, vec3(0.6, 0.22, 1.0), smoothstep(0.52, 0.75, hue));
-    float ice = smoothstep(0.03, 0.16, diffuseColor.b - diffuseColor.r);
+    float ice = smoothstep(uIcy.x, uIcy.y, diffuseColor.b - diffuseColor.r);
     float pulse = 0.75 + 0.25 * sin(uT * 3.0 - q.z * 6.0);
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.26, 0.38, 0.66), in1 * 0.85);
-    totalEmissiveRadiance = mix(totalEmissiveRadiance, emissiveColor.rgb * vec3(0.07, 0.15, 0.34), in1 * 0.9);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.26, 0.38, 0.66), in1 * 0.85 * uDeep);
+    totalEmissiveRadiance = mix(totalEmissiveRadiance, emissiveColor.rgb * vec3(0.07, 0.15, 0.34), in1 * 0.9 * uDeep);
     totalEmissiveRadiance += in1 * (lights * (band * band * 0.5 + edge * edge * edge * 1.3) * (0.35 + 0.65 * emissiveColor.g) + ice * pulse * mix(lights, vec3(0.4, 0.85, 1.0), 0.4) * emissiveColor.g * 0.5);
+    // A wave of it, going out through all of it from a blow.
+    float ring = (length(q - uHeart) - uWave.x) * 8.0;
+    totalEmissiveRadiance += lights * uWave.y * (exp(-ring * ring) + 0.3 * exp(-uWave.x * 5.0)) * (0.35 + 0.65 * emissiveColor.g);
     diffuseColor.a *= mix(1.0, smoothstep(0.0, 0.2, q.y + (f2 - 0.5) * 0.16 + 0.02), in1 * 0.9);
     if (uGhost > 0.0) lights *= 0.06 + band * band * 0.26 + edge * edge * 0.95 + ice * 0.14;
   }
@@ -246,6 +292,32 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     const db = jc.at.clone().sub(jb.at);
     const unit = ja.bone.parent!.getWorldScale(new THREE.Vector3()).x;
     this.limbs[a] = { a: ja, b: jb, c: jc, hung: ja.bone.position.clone(), unit, la: da.length(), lb: db.length(), pole, ra: lie(da.clone().normalize(), n, new THREE.Quaternion()).clone().invert(), rb: lie(db.clone().normalize(), n, new THREE.Quaternion()).clone().invert() };
+  }
+
+  /** Those that hang on springs: what each length of the back is doing, and how fast. */
+  private hung: Record<string, number[]> = {};
+  /** `turn`, by way of its spring (if it's hung on one). */
+  private follow(name: string, x: number, y: number, z: number) {
+    const on = HUNG_ON[this.kind]?.[name];
+    if (!on) return this.turn(name, x, y, z);
+    const h = this.spring(name, x, y, z, on[0], on[1]);
+    this.turn(name, h[0], h[1], h[2]);
+  }
+  private spring(name: string, x: number, y: number, z: number, k: number, d: number): number[] {
+    const h = (this.hung[name] ??= [x, y, z, 0, 0, 0]);
+    const { dt } = this.was;
+    if (dt < 0) [h[0], h[1], h[2], h[3], h[4], h[5]] = [x, y, z, 0, 0, 0];
+    const n = Math.ceil(Math.max(0, dt) / 0.012);
+    for (let i = 0; i < n; i++) {
+      const s = dt / n;
+      h[3] += ((x - h[0]) * k - h[3] * d) * s;
+      h[4] += ((y - h[1]) * k - h[4] * d) * s;
+      h[5] += ((z - h[2]) * k - h[5] * d) * s;
+      h[0] += h[3] * s;
+      h[1] += h[4] * s;
+      h[2] += h[5] * s;
+    }
+    return h;
   }
 
   /** Turn a bone from how what it's on carries it, about its own place. */
@@ -347,7 +419,7 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     const cry = wolf ? Math.min(1, Math.max(0, -o('head', 0) - 0.3) * 4) : 0;
     this.wind = cry;
     const him = kind === 'krampus';
-    const { bend, sink, rush } = wolf || him ? this.carry(clock) : this.was;
+    const { bend, sink, rush } = this.carry(clock);
     this.tip.rotation.set(o('tip', 0) + gallop * 0.1 * Math.sin(turn + 0.6), o('tip', 1), o('tip', 2) + walk * 0.035 * Math.sin(turn) - bend * 0.3);
     // (A tip's about its middle; on its feet, a beast that rears does it about its hind ones.)
     const rear = kind === 'mammoth' ? Math.min(0, o('tip', 0)) : 0;
@@ -361,10 +433,10 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     // (Handed to the bone through whatever its rig is laid in.)
     hips.bone.position.copy(hips.bone.userData.at ?? (hips.bone.userData.at = hips.bone.position.clone())).add(v1.set(0, y, 0).applyQuaternion(hips.under).divideScalar(hips.bone.userData.unit ?? (hips.bone.userData.unit = hips.bone.parent!.getWorldScale(v2).x / this.obj.getWorldScale(v3).x || 1)));
     this.turn('hips', o('hips', 0) - gallop * 0.34 * Math.sin(turn + 1.4), o('hips', 1) + walk * 0.05 * Math.sin(turn) - bend * 0.5, o('hips', 2) + shaking(t, 0.13) * 0.14);
-    this.turn('spine', o('spine', 0) + gallop * 0.5 * Math.sin(turn + 1.4) + sink * 0.25 - rush * 0.16, o('spine', 1) + bend * 0.4, o('spine', 2) + shaking(t, 0.08) * 0.2);
-    this.turn('chest', o('chest', 0) + gallop * 0.16 * Math.sin(turn + 0.8) + 0.012 * breath - cry * 0.07 * Math.sin(clock * 3.1), o('chest', 1) + cry * 0.05 * Math.sin(clock * 2.2) - walk * 0.08 * Math.sin(turn) + bend * 0.35, o('chest', 2) + shaking(t, 0.04) * 0.26, 1);
+    this.follow('spine', o('spine', 0) + gallop * 0.5 * Math.sin(turn + 1.4) + sink * 0.25 - rush * 0.16, o('spine', 1) + bend * 0.4, o('spine', 2) + shaking(t, 0.08) * 0.2);
+    this.follow('chest', o('chest', 0) + gallop * 0.16 * Math.sin(turn + 0.8) + 0.012 * breath - cry * 0.07 * Math.sin(clock * 3.1), o('chest', 1) + cry * 0.05 * Math.sin(clock * 2.2) - walk * 0.08 * Math.sin(turn) + bend * 0.35, o('chest', 2) + shaking(t, 0.04) * 0.26);
     this.turn('neck', o('neck', 0) - gallop * 0.34 * Math.sin(turn + 0.95) + sink * 0.35 - rush * 0.22 + cry * (0.07 * Math.sin(clock * 3.1 - 0.9) + 0.018 * Math.sin(clock * 27)), o('neck', 1) + bend * 0.45 + cry * 0.08 * Math.sin(clock * 2.2 - 0.6), o('neck', 2) - shaking(t, 0.02) * 0.4);
-    this.turn('head', o('head', 0) - gallop * 0.1 * Math.sin(turn + 0.5) + walk * 0.05 * Math.sin(turn * 2 + 1) - 0.01 * breath - rush * 0.12 + cry * 0.05 * Math.sin(clock * 3.1 - 1.7), o('head', 1) + walk * 0.03 * Math.sin(turn) + bend * 0.25, o('head', 2) - shaking(t) * 0.55);
+    this.follow('head', o('head', 0) - gallop * 0.1 * Math.sin(turn + 0.5) + walk * 0.05 * Math.sin(turn * 2 + 1) - 0.01 * breath - rush * 0.12 + cry * 0.05 * Math.sin(clock * 3.1 - 1.7), o('head', 1) + walk * 0.03 * Math.sin(turn) + bend * 0.25, o('head', 2) - shaking(t) * 0.55);
     this.turn('jaw', g('jaw'), 0, 0);
 
     // What trails: a tail, a trunk, each length of it a little after the last.
@@ -416,6 +488,7 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
         const h = lt ? 'hl' : 'hr';
         this.turn('hand' + side, o(h, 0), o(h, 1), o(h, 2));
       }
+    if (HUNG_ON[kind]) this.trail(t, turn, walk, clock, o('tip', 0), g('y'));
     if (kind === 'snowman') this.offHead(t, g('off'), head, spin);
     // Legs: feet where they stand, whatever's done over them.
     if (kind === 'yeti' || him)
@@ -436,6 +509,35 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     const snout = kind === 'snowwolf' ? v1.set(0, -0.06, 0.25) : kind === 'mammoth' ? v1.set(0, 0.1, 0.25) : v1.set(0, 0.1, 0.12);
     this.face.copy(snout).applyQuaternion(J.head.d).add(J.head.p);
   }
+
+  /** (Those on springs.) Whatever hangs off it, a while after the rest; its ears; and the light in it. */
+  private trail(t: number, turn: number, walk: number, clock: number, tip: number, y: number) {
+    const { was: w, own, last } = this;
+    const by = (now: number, then: number, k: number) => (w.dt > 0 ? Math.max(-1, Math.min(1, ((now - then) / w.dt) * k)) : 0);
+    const [rolled, rose] = [by(tip, last.tip, 0.35), by(y, last.y, 0.5)];
+    if (w.dt !== 0) Object.assign(last, { tip, y });
+    const heavy = this.kind === 'mammoth';
+    const S = this.spring('sway', -w.bend * 1.6 - walk * 0.4 * Math.cos(turn) + 0.05 * Math.sin(clock * 1.7), -w.sink * 1.6 - rose + walk * 0.4 * Math.sin(turn * 2), -w.rush - 0.3 * Math.min(1, Math.max(0, w.pace)) - rolled, heavy ? 46 : 74, heavy ? 3.6 : 5);
+    own.uSway.value.set(S[0], S[1], S[2]).clampScalar(-1.1, 1.1);
+    if (heavy) {
+      // (They fan, slowly; go back against its head as it comes on; and stand right out when it cries.)
+      const cry = Math.min(1, Math.max(0, -this.score.of('head', 0, t) * 2.4));
+      own.uFlap.value = this.spring('ears', 0.35 * Math.max(0, Math.sin(clock * 1.9)) ** 3 + cry * (0.8 + 0.25 * Math.sin(clock * 9)) - 0.2 * walk + 0.35 * walk * Math.sin(turn * 2 + 0.8), 0, 0, 90, 6)[0];
+      if (own.uGhost.value === 0) {
+        this.obj.updateMatrixWorld(true);
+        TIPS.forEach((v, i) => {
+          const to = this.tip.children[0].localToWorld(v1.copy(v).sub(this.joints.head.at).applyQuaternion(this.joints.head.d).add(this.joints.head.p));
+          Object.assign(i ? TUSKS.r : TUSKS.l, { x: to.x, y: to.y, z: to.z });
+        });
+        TUSKS.seen = true;
+      }
+    }
+    if (own.uGhost.value > 0) return;
+    const { spirit, wave, force } = shineAt(this.kind, t);
+    own.uSpirit.value = spirit;
+    own.uWave.value.set(wave, force);
+  }
+  private last = { tip: 0, y: 0 };
 
   /** A foot: set down where it stands, or going round with the others by `run`. */
   private foot(limb: string, step: 'fl' | 'fr' | 'bl' | 'br', side: number, t: number, run: number, u: number, high: number, flick: number, rear: number) {
@@ -524,7 +626,7 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     if (at) this.set(h, q1.setFromAxisAngle(v2.set(1, 0, 0), spin));
   }
 
-  /** The wolf: how much of the northern lights is in it; and, if it's but a ghost, how much of that there is (0: it's no ghost). */
+  /** The wolf (and the ghosts of others of its kind): how much of the northern lights is in it; and, if it's but a ghost, how much of that there is (0: it's no ghost). */
   lights(spirit: number, ghost: number) {
     this.own.uSpirit.value = spirit;
     this.own.uGhost.value = ghost;
@@ -532,6 +634,7 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     if (mat.blending === THREE.AdditiveBlending !== ghost > 0) {
       mat.blending = ghost > 0 ? THREE.AdditiveBlending : THREE.NormalBlending;
       mat.depthWrite = ghost === 0;
+      mat.transparent = ghost > 0 || this.kind === 'snowwolf';
       mat.needsUpdate = true;
     }
     if (this.casts !== (ghost === 0)) {

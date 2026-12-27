@@ -7,7 +7,7 @@ import { NOISE } from './noise';
 import type { Look } from './props2';
 import { LAID } from './props7';
 
-export const lookFor29 = (kind: PropKind): Look | null => (kind === 'northlight' ? northlight() : null);
+export const lookFor29 = (kind: PropKind): Look | null => (kind === 'northlight' ? northlight() : kind === 'northtrail' ? northtrail() : null);
 
 const SHEETS = 3;
 const WIDE = 72;
@@ -92,6 +92,106 @@ void main() {
       own.uDown.value = pr.m;
       own.uHot.value = pr.k;
       own.uA.value = pr.a;
+    },
+  };
+}
+
+/** How many places back a trail remembers. */
+const PAST = 40;
+function northtrail(): Look {
+  const own = { uR: { value: 1 }, uA: { value: 1 }, uT: { value: 0 } };
+  // Each place it's been (and when), the newest first; and two edges to each.
+  const been = Array.from({ length: PAST }, () => ({ x: 0, y: 0, z: 0, t: -99 }));
+  let many = 0;
+  const at = new Float32Array(PAST * 6);
+  const way = new Float32Array(PAST * 6);
+  const side = new Float32Array(PAST * 4);
+  const index: number[] = [];
+  for (let i = 0; i < PAST - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+  const geo = new THREE.BufferGeometry();
+  const parts = { position: new THREE.BufferAttribute(at, 3), way: new THREE.BufferAttribute(way, 3), side: new THREE.BufferAttribute(side, 2) };
+  for (const [name, a] of Object.entries(parts)) geo.setAttribute(name, a.setUsage(THREE.DynamicDrawUsage));
+  geo.setIndex(index);
+  const mat = new THREE.ShaderMaterial({
+    ...LAID,
+    side: THREE.DoubleSide,
+    uniforms: own,
+    vertexShader: `
+attribute vec3 way;
+attribute vec2 side;
+uniform float uR, uT;
+varying vec2 vUv;
+varying vec3 vAt;
+void main() {
+  vec4 mv = viewMatrix * vec4(position, 1.0);
+  vec3 dir = (viewMatrix * vec4(way, 0.0)).xyz;
+  vec3 out1 = cross(dir, mv.xyz);
+  float far = length(out1);
+  // (It widens as it hangs there, and frays.)
+  float wide = uR * smoothstep(0.0, 0.05, side.y) * (0.45 + 0.75 * side.y);
+  mv.xyz += (far > 1e-5 ? out1 / far : vec3(0.0)) * side.x * wide;
+  mv.y += sin(side.y * 9.0 + uT * 3.0) * uR * 0.35 * side.y;
+  vUv = side;
+  vAt = position;
+  gl_Position = projectionMatrix * mv;
+}`,
+    fragmentShader: `
+uniform float uA, uT;
+varying vec2 vUv;
+varying vec3 vAt;
+${NOISE}
+void main() {
+  float old = vUv.y, v = vUv.x * 0.5 + 0.5;
+  float run = noise(vec2(v * 7.0 + 30.0, old * 5.0 - uT * 1.2 + 60.0), 4096.0) * 0.6 + noise(vec2(v * 19.0 + 10.0, old * 9.0 - uT * 2.0 + 20.0), 4096.0) * 0.4;
+  float threads = smoothstep(0.25 + 0.25 * old, 0.8, run);
+  float edge = 1.0 - vUv.x * vUv.x;
+  vec3 c = mix(mix(vec3(0.12, 1.0, 0.66), vec3(0.18, 0.55, 1.0), smoothstep(0.15, 0.55, v)), vec3(0.62, 0.26, 1.0), smoothstep(0.55, 0.95, v));
+  float core = exp(-vUv.x * vUv.x * 26.0) * exp(-old * 5.0);
+  float k = edge * pow(max(0.0, 1.0 - old), 1.4) * (0.3 + 0.95 * threads);
+  gl_FragColor = vec4((c * k * 0.95 + vec3(0.75, 1.0, 0.95) * core * 0.55) * uA, 0.0);
+}`,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.frustumCulled = false;
+  m.renderOrder = 5;
+  return {
+    obj: m,
+    pose(pr, t) {
+      own.uT.value = t;
+      own.uR.value = pr.r;
+      own.uA.value = pr.a;
+      const [now] = been;
+      const far = Math.hypot(pr.x - now.x, pr.y - now.y, pr.z - now.z);
+      // (Not seen for a while, or gone from one place to another: it starts again.)
+      if (!many || t - now.t > 0.25 || t < now.t || far > 14) many = 0;
+      if (!many || far > 0.12) {
+        const last = been.pop()!;
+        last.x = pr.x;
+        last.y = pr.y;
+        last.z = pr.z;
+        last.t = t;
+        been.unshift(last);
+        many = Math.min(PAST, many + 1);
+      } else now.t = t;
+      const n = Math.max(1, many);
+      for (let i = 0; i < PAST; i++) {
+        const b = been[Math.min(i, n - 1)];
+        const [p, q] = [been[Math.max(0, Math.min(i, n - 1) - 1)], been[Math.min(i + 1, n - 1)]];
+        const old = Math.min(1, (t - b.t) / Math.max(0.05, pr.h));
+        for (let e = 0; e < 2; e++) {
+          const o = (i * 2 + e) * 3;
+          at[o] = b.x;
+          at[o + 1] = b.y;
+          at[o + 2] = b.z;
+          way[o] = p.x - q.x;
+          way[o + 1] = p.y - q.y;
+          way[o + 2] = p.z - q.z;
+          side[(i * 2 + e) * 2] = e ? 1 : -1;
+          side[(i * 2 + e) * 2 + 1] = i >= n ? 1 : old;
+        }
+      }
+      parts.position.needsUpdate = parts.way.needsUpdate = parts.side.needsUpdate = true;
+      m.visible = pr.a > 0.01 && many > 1;
     },
   };
 }

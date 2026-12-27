@@ -93,6 +93,14 @@ const LATE: Partial<Record<keyof Pose, number>> = { head: 0.05, tail: 0.1, curl:
 /** (The wolf's all follow-through: each part of its back a little after the one behind it, and its tail well after.) */
 export const LOOSE: typeof LATE = { spine: 0.02, chest: 0.04, neck: 0.07, head: 0.11, jaw: 0.08, tail: 0.1, curl: 0.18 };
 
+/** (The yeti, Old Winter and the snowman hang on springs besides (snowkin.ts), which are late of themselves: they're told a
+    little early, so that a blow still lands when it's due and what runs on after it is theirs.) */
+export const SPRUNG: Partial<Record<SnowKind, typeof LATE>> = {
+  snowman: { chest: -0.03, head: 0, hl: 0.08, hr: 0.08 },
+  yeti: { spine: -0.04, chest: -0.04, head: -0.02, jaw: 0.04, hl: 0.08, hr: 0.08 },
+  mammoth: { spine: -0.06, chest: -0.08, head: -0.06, tail: 0.1, curl: 0.2 },
+};
+
 /** A line of poses, to be asked for any one number of them at any time. */
 export class Score {
   private ways = new Map<string, Way>();
@@ -424,5 +432,35 @@ export const OLD_LINE: Line = [
 ];
 
 export const LINES: Record<SnowKind, Line> = { snowman: MAN_LINE, snowwolf: WOLF_LINE, yeti: YETI_LINE, mammoth: OLD_LINE, krampus: KRAMPUS_LINE };
+/** How much of the northern lights is in one of them at `t`, spreading from its heart (0..1); and the last wave of light to go out
+    from there: how far it's got (its own measure), and how strong it is still. (The wolf's is said by its scene.) */
+export const shine = { spirit: 0, wave: 0, force: 0 };
+const WAVES: Partial<Record<SnowKind, readonly (readonly [number, number])[]>> = {
+  snowman: [[M.pop, 0.7], [M.jab, 0.9], [M.hook, 0.9], [M.clap, 1.2], [M.caught, 0.8], [M.flop, 1.4], [M.tip, 0.7]],
+  yeti: [...Y.beat.map((b) => [b, 1] as const), [Y.roar + 0.08, 1.8], [Y.held, 0.8], [Y.meet, 1.6], [Y.land, 1.1], [Y.thump, 1.2]],
+  mammoth: [[O.heave, 0.6], [O.call + 0.3, 1.5], ...O.steps.map((b) => [b, 1.1] as const), [O.toss, 1.4], [O.stomp, 1.9], [O.touch, 1.3]],
+};
+export function shineAt(kind: SnowKind, t: number): typeof shine {
+  const up = (from: number, over: number) => {
+    const k = Math.min(1, Math.max(0, (t - from) / over));
+    return k * k * (3 - 2 * k);
+  };
+  shine.spirit = shine.wave = shine.force = 0;
+  const waves = WAVES[kind];
+  if (!waves) return shine;
+  if (kind === 'snowman') shine.spirit = 0.22 * up(M.pop, 0.5) + 0.33 * up(M.jab, M.clap - M.jab);
+  // (A quarter of it with every blow on its chest, and the rest of it out of its mouth.)
+  if (kind === 'yeti') shine.spirit = Y.beat.reduce((sum, b) => sum + 0.105 * up(b, 0.12), 0) + 0.58 * up(Y.roar + 0.04, 0.4);
+  if (kind === 'mammoth') shine.spirit = 0.16 * up(O.heave, O.stand - O.heave) + 0.84 * up(O.call + 0.3, 0.8);
+  for (const [at, force] of waves) {
+    if (t < at || t > at + 1.2) continue;
+    shine.wave = (t - at) * 1.5;
+    shine.force = force * Math.exp(-(t - at) * 3.4);
+  }
+  return shine;
+}
+/** The points of Old Winter's tusks, where they were last drawn (the world's measure): what they leave behind them hangs there. */
+export const TUSKS = { seen: false, l: { x: 0, y: 0, z: 0 }, r: { x: 0, y: 0, z: 0 } };
+
 /** How long each has, from when the snow stirs. */
 export const LONG: Record<SnowKind, number> = { snowman: M.end, snowwolf: W.end, yeti: Y.end, mammoth: O.end, krampus: KRAMPUS.end };

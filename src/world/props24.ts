@@ -25,7 +25,9 @@ function snowkin(): Look {
       const i = Math.round(pr.m);
       if (i < 0) {
         // (Behind the loading screen: all of them, to have their paint and their bones ready.)
-        SNOW_TIERS.forEach((tier, j) => (i === -1 || tier.kind === 'snowwolf') && (made[j] ??= Kin.make(tier.kind)) && g.add(made[j]!.obj));
+        SNOW_TIERS.forEach((tier, j) => (i === -1 || tier.kind === 'snowwolf' || tier.kind === 'mammoth') && (made[j] ??= Kin.make(tier.kind)) && g.add(made[j]!.obj));
+        // (There's a herd of Old Winter's, and none of it but light.)
+        if (i < -1) made.forEach((k, j) => k && SNOW_TIERS[j].kind === 'mammoth' && k.lights(1, 1));
         for (const k of made) if (k) k.obj.visible = true;
         return;
       }
@@ -43,6 +45,7 @@ function snowkin(): Look {
       own.uFloor.value = pr.k > 0 ? pr.y - 0.1 : -1e4;
       const manly = SNOW_TIERS[i].kind === 'snowman';
       if (SNOW_TIERS[i].kind === 'snowwolf') kin.lights(pr.ty, pr.tx > 0.5 ? pr.a : 0);
+      if (SNOW_TIERS[i].kind === 'mammoth') kin.lights(1, pr.tx > 0.5 ? pr.a : 0);
       if (SNOW_TIERS[i].kind === 'krampus') {
         kin.him(pr.ty, pr.r, pr.tx);
         HIS.yaw = g.rotation.y;
@@ -57,7 +60,7 @@ function snowkin(): Look {
 
 /** Snow heaped up (a mound of it, breaking open from the top by `k`), or rolled into a ball. */
 function lump(ball: boolean): Look {
-  const own = { uK: { value: 0 }, uWild: { value: 0 }, uWide: { value: 1 } };
+  const own = { uK: { value: 0 }, uWild: { value: 0 }, uWide: { value: 1 }, uGlow: { value: 0 }, uCrack: { value: 0 }, uT: { value: 0 } };
   const mat = new THREE.MeshLambertMaterial({ color: '#dfeaf8', emissive: '#6f8db4', emissiveIntensity: 0.4 });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, own);
@@ -71,7 +74,7 @@ function lump(ball: boolean): Look {
   float out1 = length(position.xz);
   transformed.y = transformed.y * (1.0 - 0.92 * uK * (1.0 - smoothstep(0.35, 0.8, out1))) - 0.06;`}`,
     );
-    s.fragmentShader = `uniform float uWide;\nvarying vec3 vLump;\n${NOISE.replace(/\bnoise\b/g, 'lNoise').replace(/\bhash\b/g, 'lHash')}\n` + s.fragmentShader.replace(
+    s.fragmentShader = `uniform float uWide, uGlow, uCrack, uT;\nvarying vec3 vLump;\n${NOISE.replace(/\bnoise\b/g, 'lNoise').replace(/\bhash\b/g, 'lHash')}\n` + s.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       `#include <normal_fragment_begin>
   {
@@ -80,6 +83,21 @@ function lump(ball: boolean): Look {
     normal = normalize(normal + 0.55 * (vec3(dFdx(g1), dFdy(g1), 0.0) * -6.0));
     diffuseColor.rgb *= 0.88 + 0.22 * g1;
   }`,
+    ).replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+  ${ball ? `if (uGlow > 0.0) {
+    // (There's a light in it, that shows through where it's thin; and it breaks along those.)
+    vec3 cp = vLump * 1.9 + 60.0;
+    float seam = abs(lNoise(cp.xy * 1.3 + cp.z * 0.9, 4096.0) - lNoise(cp.zx * 1.4 - cp.y * 0.8 + 30.0, 4096.0));
+    float vein = 1.0 - smoothstep(0.0, 0.07 + 0.2 * uCrack, seam);
+    float hue = lNoise(cp.xz * 0.9 + uT * 0.6, 4096.0);
+    vec3 north = mix(mix(vec3(0.1, 1.0, 0.66), vec3(0.18, 0.55, 1.0), smoothstep(0.3, 0.55, hue)), vec3(0.62, 0.26, 1.0), smoothstep(0.52, 0.75, hue));
+    float beat = 0.8 + 0.2 * sin(uT * 7.0);
+    diffuseColor.rgb *= 1.0 - 0.55 * uGlow;
+    totalEmissiveRadiance *= 1.0 - 0.6 * uGlow;
+    totalEmissiveRadiance += north * uGlow * beat * (0.16 + 1.1 * vein + 0.5 * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.0)) + mix(north, vec3(1.0), 0.45) * uCrack * vein * 2.2;
+  }` : ''}`,
     );
   };
   mat.customProgramCacheKey = () => `legendstale-lump-${ball}`;
@@ -88,8 +106,9 @@ function lump(ball: boolean): Look {
   m.castShadow = true;
   return {
     obj: m,
-    pose(pr) {
+    pose(pr, t) {
       m.visible = pr.a > 0.01 && pr.r > 0.02;
+      if (ball) [own.uGlow.value, own.uCrack.value, own.uT.value] = [pr.k, pr.ny, t];
       m.position.set(pr.x, pr.y, pr.z);
       if (ball) {
         // (Rolled by `m` the way (nx,nz) lies.)

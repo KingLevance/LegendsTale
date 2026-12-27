@@ -8,7 +8,7 @@ import { makeInput } from '../input';
 import { propsOf } from '../ready';
 import { makeBattleSim, step } from '../sim';
 import { freshSnow, LIES, melt, MELTS, SNOW_REACH, SNOW_TIERS, snowComes, snowCount, snowTier } from '../snowfield';
-import { LINES, LONG, Score } from '../snowway';
+import { LINES, LONG, Score, shineAt, YETI } from '../snowway';
 
 const { readFileSync } = jest.requireActual<{ readFileSync(path: string, as: string): string }>('fs');
 const loadout: Loadout = { staff: 'wand', outfit: 'wizard', spells: ['whiteout', 'frostnova', 'spark'] };
@@ -133,5 +133,26 @@ describe('Whiteout', () => {
     const asked = new Set([...['whiteout', 'krampus'].map((f) => readFileSync(`src/world/${f}.ts`, 'utf8')).join('\n').matchAll(/\bprop(?:To)?\([^,]+(?:\([^)]*\)[^,]*)?, '(\w+)'/g)].map((m) => m[1]));
     expect(Object.keys(Object.fromEntries(propsOf('wand', ['whiteout']))).sort()).toEqual([...asked].sort());
     expect(cutDef('whiteout')).toBeTruthy();
+  });
+
+  it('lights each of them up as it goes, by a wave at a time, and never puts it out before it’s gone', () => {
+    for (const kind of ['snowman', 'yeti', 'mammoth'] as const) {
+      let was = 0;
+      let waves = 0;
+      let far = 9;
+      for (let t = 0; t <= LONG[kind]; t += 1 / 60) {
+        const { spirit, wave, force } = shineAt(kind, t);
+        expect(spirit).toBeGreaterThanOrEqual(was - 1e-9);
+        expect(spirit).toBeLessThanOrEqual(1.01);
+        if (force > 0 && (wave < far || far === 0)) waves++;
+        far = force > 0 ? wave : 9;
+        was = spirit;
+      }
+      expect(was).toBeGreaterThan(kind === 'snowman' ? 0.5 : 0.98);
+      expect(waves).toBeGreaterThan(4);
+    }
+    // (The yeti: a part of it with every blow on its chest.)
+    const after = YETI.beat.map((b) => shineAt('yeti', b + 0.15).spirit);
+    after.slice(1).forEach((a, i) => expect(a).toBeGreaterThan(after[i] + 0.08));
   });
 });

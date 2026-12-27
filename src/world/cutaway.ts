@@ -377,6 +377,9 @@ export type PropKind =
   // (props29.ts.) The northern lights, hung `r` out all round (x,y,z): `h` of them come (0..1); `m`: come down to (tx,ty,tz)
   // (0..1); `k`: how much they flare.
   | 'northlight'
+  // (props29.ts.) The way something's come, in the northern lights: it's at (x,y,z) now, and they hang in the air behind it for
+  // `h` seconds, `r` wide.
+  | 'northtrail'
   // (props30.ts.) A pit of sand on the ground at (x,z), up to `r` out, open by `h` (0..1), turned so far (`m`), gone to
   // stone by `k`; `ny`: how much of `color` there is down in it.
   | 'quicksand'

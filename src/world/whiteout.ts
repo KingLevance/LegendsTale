@@ -9,13 +9,15 @@ import { defineMove, setBoss } from './moves';
 import { HUNG } from './moves8';
 import { audience, krampus, roomFor } from './krampus';
 import { freshSnow, SNOW_REACH, SNOW_TIERS, snowComes, snowCount, snowTier, snowWorth, track } from './snowfield';
-import { LONG, MAN, OLD, TALL, WOLF, YETI } from './snowway';
+import { LONG, MAN, OLD, shineAt, TALL, TUSKS, WOLF, YETI } from './snowway';
 import { type Beat, flow, REST as EASE, type Stance } from './stance';
 
 const TAU = Math.PI * 2;
 const ICE = '#8fd6ff';
 const SNOW = '#f4faff';
 const PALE = '#a9bfd8';
+/** The northern lights: green, blue and violet. */
+const NORTH = ['#2dffb4', '#3aa0ff', '#a455ff'];
 
 const OP = {
   flake: 0.1, // one flake
@@ -329,6 +331,47 @@ function last(h: Here, x: number, z: number, wide: number, hard: number) {
 const battered = (s: number, blows: number[], end: number): Stance =>
   flow(s, [[0, WARY], ...blows.flatMap((b, i): Beat[] => [[b - 0.02, i ? DAZED : WARY], [b + 0.1, REELED], [b + 0.4, DAZED]]), [end, KNEELED], [end + 1.4, KNEELED], [end + 2.4, DAZED]]);
 
+/** Night coming on by `k`, over the whole field, for the northern lights to be seen by. */
+const nightfall = (k: number) => dark(lerp(0.24, 0.8, k), k > 0.3 ? '#0a1636' : PALE);
+/** The lights themselves: out by `sky`, and down in a thread to (x, y, z), its own measure and the world's height, by `down`; `R` off. */
+function northern(h: Here, sky: number, down: number, hot: number, x: number, y: number, z: number, R = 46) {
+  if (sky <= 0) return;
+  const n = propTo(32, 'northlight', h.fx, h.gF - 1, h.fz, h.X(x, z), y, h.Z(x, z), R, 1, ICE);
+  [n.h, n.m, n.k] = [sky, down, hot];
+}
+/** All the light there is in one of them, let go at once, at (x, z). */
+function letGo(h: Here, x: number, z: number, k: number) {
+  const [wx, wz, g] = [h.X(x, z), h.Z(x, z), h.G(x, z)];
+  NORTH.forEach((color, i) => {
+    card({ tile: 'column', x: h.X(x + (i - 1) * 0.8 * k, z), y: g, z: h.Z(x + (i - 1) * 0.8 * k, z), size: (5 - i) * k, tall: (26 - 4 * i) * k, life: 0.75 + 0.15 * i, delay: 0.03 * i, face: 'stand', hot: 0.7, color });
+    card({ tile: 'shock', x: wx, y: g + 0.15 + 0.05 * i, z: wz, size: 3 * k, grow: 9 - 1.5 * i, life: 0.7 + 0.12 * i, delay: 0.05 * i, face: 'ground', hot: 0.6, color });
+    sparks(wx, g + 1.5, wz, Math.round(26 * Math.min(1.3, k)), (11 - 2 * i) * k, { life: 1.6, size: 0.34, color: '#f2fffb', fadeTo: color, gravity: -1.2, drag: 1.5 });
+  });
+  light(wx, g + 4 * k, wz, 22, 40 * k, 0.5, NORTH[0]);
+}
+/** A ring of it going out over the ground from (x, z); a small thing, for a blow or a step. */
+const ripple = (h: Here, x: number, z: number, size: number, i: number) =>
+  card({ tile: 'shock', x: h.X(x, z), y: h.G(x, z) + 0.15, z: h.Z(x, z), size: size * 0.3, grow: 6, life: 0.6, face: 'ground', hot: 0.5, color: NORTH[i % 3] });
+/** (It's light before it's gone, and that goes up: from `tall` of snow, `wide` across, at (x, y, z).) */
+function goingUp(h: Here, s: number, melted: number, x: number, y: number, z: number, wide: number, tall: number) {
+  if (melted <= 0 || melted >= 1 || st.dt <= 0) return;
+  const n = Math.floor(s * 60);
+  const [ox, oz] = [wide * (rnd(n, 21) - 0.5), wide * (rnd(n, 22) - 0.5)];
+  sparks(h.X(x + ox, z + oz), y + tall * rnd(n, 23), h.Z(x + ox, z + oz), 6, 3, { life: 1.5, size: 0.3, color: '#f2fffb', fadeTo: NORTH[n % 3], gravity: -2.4, drag: 1.4, spread: 1.2 });
+}
+/** The way something at (x, y, z) has come (y the world's), hanging in the air behind it `long` seconds. */
+function wake(slot: number, wx: number, wy: number, wz: number, wide: number, long: number, a = 1) {
+  prop(28 + slot, 'northtrail', wx, wy, wz, wide, a, ICE).h = long;
+}
+/** Motes of it off a coat. */
+function motes(h: Here, s: number, much: number, x: number, y: number, z: number, wide: number, tall: number) {
+  if (st.dt <= 0 || much <= 0) return;
+  const n = Math.floor(s * 60);
+  if (rnd(n, 14) > much) return;
+  const [ox, oz] = [wide * (rnd(n, 11) - 0.5), wide * (rnd(n, 13) - 0.5)];
+  sparks(h.X(x + ox, z + oz), y + tall * rnd(n, 12), h.Z(x + ox, z + oz), 2, 0.9, { life: 1.1, size: 0.24, color: '#eafff8', fadeTo: NORTH[n % 3], gravity: -0.9, drag: 1.2, spread: 0.6 });
+}
+
 // ------------------------------------------------------------------------------------------------------------- the snowman
 
 const M = MAN;
@@ -347,6 +390,13 @@ function snowman(h: Here, s: number) {
   h.kin(0, G(0, z) - 0.05 + high, z, Math.PI, s, 0, melted);
   const me = st.c.props[0];
   me.ny = 0;
+  // (There's a light in it, that goes about in it as it's knocked about; and it's evening, for that to be seen.)
+  const LEN = c.dur - OP.stir;
+  const evening = sm(seg(0.2, M.jab)) * (1 - sm(seg(LEN - 1, LEN - 0.05)));
+  nightfall(0.62 * evening);
+  northern(h, 0.8 * sm(seg(M.pop, M.jab)) * (1 - sm(seg(LEN - 1, LEN - 0.1))), 0, 0.3 * seg(M.flop, M.flop + 0.1) * (1 - seg(M.flop + 0.4, M.flop + 1)), 0, g, 0);
+  const { spirit } = shineAt('snowman', s);
+  if (spirit > 0.1 && melted < 1) light(X(0, z), G(0, z) + high + 2, Z(0, z), 2.2 * spirit, 10, 0.07, NORTH[Math.floor(s * 1.3) % 3]);
   // Its head: in its hand, down the lane, up off them, and home.
   const neck = G(0, home[1]) + 0.655 * TALL.snowman;
   if (s > M.bowl && s < M.caught) {
@@ -357,6 +407,8 @@ function snowman(h: Here, s: number) {
     [me.tx, me.ty, me.tz] = [X(x1, z1), y1, Z(x1, z1)];
     me.ny = b > 0 ? 9 * (1 - b) * TAU * 0.22 : -14 * a;
     if (a < 1 && a > 0) burst(X(x1, z1), G(x1, z1) + 0.2, Z(x1, z1), 3, 2.4);
+    // It leaves a light behind it all the way there and back.
+    wake(0, X(x1, z1), y1 + 0.2, Z(x1, z1), 0.85, 0.65);
   }
   if (s < M.swell + 0.12 && s > 0) shake(0.3);
   heap(h, s, home[0], home[1], 2.7, 2.1, M.swell, M.pop, M.land + 0.9);
@@ -414,6 +466,8 @@ function snowman(h: Here, s: number) {
     punch(0.45 * big);
     each((v, i) => who(i) && chip(v, frac));
     burst(X(x, zz), G(x, zz) + 1.6, Z(x, zz), 26, 6, 0.22);
+    ripple(h, x, zz, 6 * big, Math.round(when * 7));
+    sparks(X(x, zz), G(x, zz) + 1.6, Z(x, zz), 12, 7, { life: 0.9, size: 0.3, color: '#f2fffb', fadeTo: NORTH[Math.round(when * 7) % 3], gravity: 1, drag: 1.6 });
     sound('hit_heavy', fx, fz, 160, 1);
   };
   hit(M.jab, (i) => i % 2 === 0, 0.1, 0, 1);
@@ -429,9 +483,11 @@ function snowman(h: Here, s: number) {
   if (s > M.over && s < M.flop) lines(0.6);
   if (on(OP.stir + M.flop)) {
     last(h, 0, FLOP, 3, 0.4);
+    letGo(h, 0, FLOP, 0.7);
     sound('slam', fx, fz, 180, 1);
   }
   if (on(OP.stir + M.gone + 0.3)) sound('poof', fx, fz, 140, 0.8);
+  goingUp(h, s, melted, 0, G(0, FLOP), FLOP, 2.4, TALL.snowman * 0.7);
   if (melted > 0 && melted < 1 && dt > 0) burst(X(0, FLOP), G(0, FLOP) + TALL.snowman * (0.9 - 0.8 * melted), Z(0, FLOP), 5, 1.6, 0.2);
   pose(flow(s, [[0, DOWN], [M.pop, DOWN], [M.pop + 0.4, WIDE], [M.lift, REST], [M.tip - 0.1, REST], [M.tip + 0.2, WAVED], [M.gone + 0.1, WAVED], [M.end - 0.2, REST]]));
 
@@ -481,7 +537,6 @@ const RUNS: [number, number, number, number][] = [[0, -6.2, 0, 11], [9.5, 5.5, -
 const SPRUNG: [number, number] = [-7.2, 7.4];
 const LANDED: [number, number] = [1.7, -5.8];
 /** The colours of what it calls down. */
-const NORTH = ['#2dffb4', '#3aa0ff', '#a455ff'];
 /** (x, z) taken `a` round the middle. */
 const about = (x: number, z: number, a: number): [number, number] => [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)];
 function snowwolf(h: Here, s: number) {
@@ -692,12 +747,7 @@ function snowwolf(h: Here, s: number) {
     last(h, 0, 0, 3.6, 0.6);
     sound('cast_ice', fx, fz, 180, 1);
     // And all that light, let go at once.
-    NORTH.forEach((color, i) => {
-      card({ tile: 'column', x: X((i - 1) * 0.8, 0), y: g, z: Z((i - 1) * 0.8, 0), size: 5 - i, tall: 26 - 4 * i, life: 0.75 + 0.15 * i, delay: 0.03 * i, face: 'stand', hot: 0.7, color });
-      card({ tile: 'shock', x: fx, y: g + 0.15 + 0.05 * i, z: fz, size: 3, grow: 9 - 1.5 * i, life: 0.7 + 0.12 * i, delay: 0.05 * i, face: 'ground', hot: 0.6, color });
-      sparks(fx, g + 1.5, fz, 26, 11 - 2 * i, { life: 1.6, size: 0.34, color: '#f2fffb', fadeTo: color, gravity: -1.2, drag: 1.5 });
-    });
-    light(fx, g + 4, fz, 22, 40, 0.5, NORTH[0]);
+    letGo(h, 0, 0, 1);
   }
   if (on(OP.stir + W.settle)) sound('slam', fx, fz, 140, 0.6);
   if (s > W.shake && s < W.shake + 0.8 && dt > 0) burst(X(LANDED[0], LANDED[1]), g + 3, Z(LANDED[0], LANDED[1]), 9, 5, 0.22);
@@ -796,6 +846,19 @@ function yeti(h: Here, s: number) {
   const yaw = s < Y.stoop ? veer(rising, Math.PI / 2, seg(Y.roar + 0.9, Y.stoop + 0.1)) : s < Y.rise ? veer(Math.PI / 2, face, seg(Y.lift + 0.2, Y.spring)) : veer(face, to(-LAND[0], -h.D - LAND[1]), seg(Y.rise, Y.thump - 0.1));
   const melted = seg(Y.topple + 0.62, Y.end - 0.1);
   h.kin(x, G(x, z) - 0.08 + y, z, yaw, s, (lane - LANE.from) / L, melted);
+  // It gets dark as it gets up. Every blow on its chest lights a quarter of it; and what's in there comes out of its mouth, and
+  // is all over the sky.
+  const LEN = c.dur - OP.stir;
+  const night = sm(seg(0.3, Y.beat[0])) * (1 - 0.3 * sm(seg(Y.rise, Y.thump))) * (1 - sm(seg(LEN - 0.9, LEN - 0.05)));
+  nightfall(night);
+  const { spirit } = shineAt('yeti', s);
+  const roared = seg(Y.roar + 0.08, Y.roar + 0.5);
+  northern(h, (0.25 * seg(Y.beat[0], Y.beat[3]) + 0.75 * sm(roared)) * (1 - sm(seg(LEN - 1, LEN - 0.1))), 0, Math.max(roared * (1 - sm(seg(Y.roar + 0.8, Y.stoop + 0.4))), seg(Y.meet, Y.meet + 0.05) * (1 - seg(Y.meet + 0.2, Y.crash)), seg(Y.crash, Y.crash + 0.08) * (1 - sm(seg(Y.land, Y.rise)))), 0, g + 13.5, 0.4);
+  if (spirit > 0.05 && melted < 1) light(X(x, z), G(x, z) + y + L * 0.6, Z(x, z), 3.4 * spirit, 20, 0.07, NORTH[Math.floor(s * 1.3) % 3]);
+  // (The way it goes up there, and comes down.)
+  if (s > Y.spring && s < Y.land + 0.1) wake(1, X(x, z), G(x, z) + y + L * 0.45, Z(x, z), 1.7, 0.75);
+  if (s > Y.roar) motes(h, s, y > 0.5 ? 1 : 0.5, x, G(x, z) + y + 1, z, L * 0.8, L * 0.8);
+  goingUp(h, s, melted, x + 0.5, G(x, z), z + 2, L, 3);
   heap(h, s, LANE.from, LANE.z, 5, 2.4, 0, Y.left + 0.25, Y.stand + 1.2);
   if (sim.snow && push > 0 && push < 1) track(sim.snow, X(LANE.from + 2, LANE.z), Z(LANE.from + 2, LANE.z), X(lane + 3, LANE.z), Z(lane + 3, LANE.z), 0.8 + 1.5 * pushed, 0);
 
@@ -827,6 +890,11 @@ function yeti(h: Here, s: number) {
     const w = prop(2, 'snowball', X(bx, bz), by, Z(bx, bz), R * seg(Y.stoop + 0.1, Y.push + 0.1), 1, SNOW);
     const d = c.yaw + Math.PI / 2;
     [w.nx, w.nz, w.m] = [Math.sin(d), Math.cos(d), roll];
+    // (It takes the light off the yeti's hands as it's rolled; and it's cracked right through by its fists.)
+    [w.k, w.ny] = [0.15 + 0.6 * pushed + 0.25 * seg(Y.held, Y.heave), 0.25 * seg(Y.heave, Y.meet - 0.03) + 0.75 * seg(Y.meet - 0.03, Y.meet + 0.05)];
+    if (s > Y.pushed) light(X(bx, bz), by, Z(bx, bz), 3 + 6 * w.ny, 18, 0.07, NORTH[Math.floor(s * 2.3) % 3]);
+    if (s > Y.heave) wake(0, X(bx, bz), by, Z(bx, bz), R * 0.8, 0.8);
+    if (s > Y.heave && dt > 0) motes(h, s, 1, bx, by - R * 0.6, bz, R * 1.4, R * 1.2);
   }
 
   // Them: blown into a row by the breath of it; picked up one by one, arms and legs out of the snow; and down with it.
@@ -900,20 +968,38 @@ function yeti(h: Here, s: number) {
     }
   if (on(OP.stir + Y.haul + 0.4)) sound('boom', fx, fz, 170, 0.8);
   if (s > Y.haul && s < Y.stand) shake(0.3);
-  for (const b of Y.beat)
-    if (on(OP.stir + b)) {
-      sound('drum', fx, fz, 180, 1);
-      shake(0.45);
-    }
+  Y.beat.forEach((b, i) => {
+    if (!on(OP.stir + b)) return;
+    sound('drum', fx, fz, 180, 1);
+    shake(0.45);
+    // (Out over the snow from under it, further each time.)
+    ripple(h, x, z, 7 + 2.5 * i, i);
+    light(X(x, z), G(x, z) + L * 0.6, Z(x, z), 9 + 2 * i, 24, 0.22, NORTH[i % 3]);
+  });
   if (on(OP.stir + Y.roar + 0.05)) {
     sound('charge', fx, fz, 200, 1);
     sound('cast_wind', fx, fz, 200, 1);
     each((v) => chip(v, 0.08));
     punch(0.5);
   }
+  if (on(OP.stir + Y.roar + 0.1)) {
+    sound('shimmer', fx, fz, 200, 1);
+    NORTH.forEach((color, i) => card({ tile: 'shock', x: X(x, z), y: G(x, z) + 0.15 + 0.04 * i, z: Z(x, z), size: 3, grow: 12, life: 0.95, delay: 0.13 * i, face: 'ground', hot: 0.6, color }));
+  }
   if (s > Y.roar + 0.05 && s < Y.roar + 0.9) {
     shake(0.6);
     lines(0.5);
+    // What it's crying, going out of its mouth and up.
+    if (dt > 0) {
+      const n = Math.floor(s * 60);
+      const [mx, mz] = [x + 2.2 * Math.sin(yaw), z + 2.2 * Math.cos(yaw)];
+      sparks(X(mx, mz), G(x, z) + L * 0.8, Z(mx, mz), 5, 6, { life: 1.3, size: 0.42, color: '#f2fffb', fadeTo: NORTH[n % 3], gravity: -5, drag: 0.9, spread: 0.5 });
+      if (n % 5 === 0) {
+        // (Up, and off over them: never at the lens.)
+        const [tx, tz] = [x + 26 * (rnd(n, 31) - 0.35), z + 4 + 14 * rnd(n, 32)];
+        streak(X(mx, mz), G(x, z) + L * 0.8, Z(mx, mz), X(tx, tz), g + 15 + 12 * rnd(n, 33), Z(tx, tz), 0.16, 0.5, NORTH[Math.floor(n / 5) % 3]);
+      }
+    }
   }
   if (on(OP.stir + Y.push)) sound('rumble', fx, fz, 180, 1);
   if (push > 0 && push < 1) {
@@ -934,14 +1020,26 @@ function yeti(h: Here, s: number) {
     each((v) => chip(v, 0.14));
     sound('hit_heavy', fx, fz, 190, 1);
     sound('finisher', fx, fz, 190, 0.6);
+    // It cracks, and there's all that in it.
+    NORTH.forEach((color, i) => {
+      card({ tile: 'shock', x: X(0, 0.4), y: meetY, z: Z(0, 0.4), size: 4, grow: 6 - i, life: 0.55 + 0.1 * i, delay: 0.04 * i, face: 'camera', hot: 0.7, color });
+      sparks(X(0, 0.4), meetY, Z(0, 0.4), 22, 13 - 2 * i, { life: 1.2, size: 0.36, color: '#f2fffb', fadeTo: color, gravity: 2, drag: 1.2 });
+    });
+    light(X(0, 0.4), meetY, Z(0, 0.4), 24, 40, 0.4, NORTH[1]);
   }
   if (s > Y.meet && s < Y.crash) lines(0.9);
-  if (on(OP.stir + Y.crash)) last(h, 0, 0, 4.6, 0.8);
+  if (on(OP.stir + Y.crash)) {
+    last(h, 0, 0, 4.6, 0.8);
+    letGo(h, 0, 0, 1.25);
+  }
   if (on(OP.stir + Y.land)) {
     sound('slam', fx, fz, 170, 1);
     shake(0.8);
   }
-  if (on(OP.stir + Y.thump)) sound('drum', fx, fz, 160, 1);
+  if (on(OP.stir + Y.thump)) {
+    sound('drum', fx, fz, 160, 1);
+    ripple(h, x, z, 9, 0);
+  }
   if (on(OP.stir + Y.topple + 0.58)) {
     sound('slam', fx, fz, 170, 1);
     sound('poof', fx, fz, 170, 1);
@@ -1012,7 +1110,35 @@ function oldwinter(h: Here, s: number) {
   // (On what the land comes to under the four of its feet.)
   const y = (G(-2.4, z - 4) + G(2.4, z - 4) + G(-2.4, z + 4) + G(2.4, z + 4)) / 4;
   const melted = seg(O.gone, O.end - 0.1);
-  h.kin(0, y - 0.15, z, Math.PI, s, (HILL.from - z) / L, melted);
+  const me = h.kin(0, y - 0.15, z, Math.PI, s, (HILL.from - z) / L, melted);
+  [me.tx, me.ty] = [0, 0];
+  // Night comes with it. It calls, and the lights come out, and down to it; and there are others where it comes from.
+  const LEN = c.dur - OP.stir;
+  const night = sm(seg(0.2, O.stand)) * (1 - 0.35 * sm(seg(O.still, O.bow))) * (1 - sm(seg(LEN - 1, LEN - 0.05)));
+  nightfall(night);
+  const called = sm(seg(O.call + 0.15, O.call + 0.9));
+  const thread = sm(seg(O.call + 0.3, O.call + 0.75)) * (1 - sm(seg(O.call + 1.15, O.walk + 0.25)));
+  const struck = seg(O.stomp, O.stomp + 0.08) * (1 - sm(seg(O.stomp + 0.5, O.still + 0.4)));
+  northern(h, called * (1 - sm(seg(LEN - 1.1, LEN - 0.1))), thread, Math.max(thread, struck), 0, y + L * 0.86, z - L * 0.55, 66);
+  const { spirit } = shineAt('mammoth', s);
+  if (spirit > 0.05 && melted < 1) light(X(0, z - 6), y + L * 0.55, Z(0, z - 6), 4 * spirit, 34, 0.07, NORTH[Math.floor(s * 1.1) % 3]);
+  if (s > O.call + 0.6) motes(h, s, 0.8, 0, y + 2, z, 13, L * 0.8);
+  goingUp(h, s, melted, 0, y, z, 11, L * 0.75 * (1 - melted));
+  // The herd: two more, that are nothing but light, a step or so behind it. They do as it does; and when it comes down they're gone,
+  // out over the snow.
+  for (const i of [0, 1]) {
+    const a = sm(seg(O.call + 0.75 + 0.2 * i, O.walk + 0.1 + 0.2 * i)) * (1 - seg(O.stomp + 0.02, O.stomp + 0.3));
+    if (a <= 0.01) continue;
+    const side = i ? -1 : 1;
+    const [px, pz] = [side * (11.5 + 1.5 * i), z + 5.5 + 2.5 * i];
+    const w = prop(30 + i, 'snowkin', X(px, pz), y - 0.15, Z(px, pz), L * (0.84 - 0.08 * i), 0.8 * a, ICE);
+    [w.nx, w.nz, w.h, w.ny, w.k, w.m, w.tx, w.ty] = [Math.sin(c.yaw + Math.PI), Math.cos(c.yaw + Math.PI), s < O.high ? s - 0.12 * (i + 1) : s, (HILL.from - z) / L + 0.17 * (i + 1), 0, c.mem[0], 1, 1];
+  }
+  // Its tusks leave their way through the air behind them.
+  if (TUSKS.seen && s > O.walk + 0.1 && s < O.stomp + 0.7) {
+    const quick = Math.max(sm(seg(O.low - 0.1, O.toss)), 0) * (1 - 0.4 * seg(O.stomp, O.stomp + 0.7));
+    [TUSKS.l, TUSKS.r].forEach((p, i) => wake(i, p.x, p.y, p.z, 0.7 + 0.8 * quick, 0.5 + 0.5 * quick, seg(O.walk + 0.1, O.walk + 0.4) * (1 - seg(O.stomp + 0.2, O.stomp + 0.7))));
+  }
   // The hill it was: trees and all.
   heap(h, s, 0, HILL.from, 9.5, 6.2, 0, O.heave + 0.5, O.walk);
   if (on(OP.stir + 0.3)) crush(X(0, HILL.from), Z(0, HILL.from), 9);
@@ -1025,6 +1151,8 @@ function oldwinter(h: Here, s: number) {
       sound('boom', fx, fz, 200, 0.8);
       if (sim.snow) track(sim.snow, X(i % 2 ? 2.6 : -2.6, zz), Z(i % 2 ? 2.6 : -2.6, zz), X(i % 2 ? 2.6 : -2.6, zz - 0.4), Z(i % 2 ? 2.6 : -2.6, zz - 0.4), 1.7, i);
       each((v) => chip(v, 0.04));
+      // (Light, out of the ground, wherever it treads.)
+      for (const k of [0, 1]) ripple(h, i % 2 ? 2.6 : -2.6, zz, 12 + 5 * k, i + k);
     }
     puff(3 + i, b, i % 2 ? 2.6 : -2.6, lerp(HILL.from, HILL.stop, (i + 1) / O.steps.length) - 3.4, 5, 0.1);
   });
@@ -1087,6 +1215,11 @@ function oldwinter(h: Here, s: number) {
   if (s > O.call + 0.2 && s < O.call + 1.1) {
     shake(0.55);
     lines(0.35);
+    if (dt > 0) sparks(X(0, z - L * 0.75), y + L * 0.85, Z(0, z - L * 0.75), 4, 5, { life: 1.4, size: 0.6, color: '#f2fffb', fadeTo: NORTH[Math.floor(s * 60) % 3], gravity: -5, drag: 0.9, spread: 0.8 });
+  }
+  if (on(OP.stir + O.call + 0.45)) {
+    sound('shimmer', fx, fz, 220, 1);
+    NORTH.forEach((color, i) => card({ tile: 'shock', x: X(0, z - 6), y: G(0, z - 6) + 0.15, z: Z(0, z - 6), size: 5, grow: 9, life: 1.1, delay: 0.15 * i, face: 'ground', hot: 0.5, color }));
   }
   if (on(OP.stir + O.toss - 0.1)) sound('swing_heavy', fx, fz, 200, 1);
   if (on(OP.stir + O.toss)) {
@@ -1100,6 +1233,9 @@ function oldwinter(h: Here, s: number) {
   if (s > O.high + 0.12 && s < O.stomp) lines(0.8);
   if (on(OP.stir + O.stomp)) {
     last(h, 0, 0, 6.5, 1.4);
+    letGo(h, 0, 0, 1.7);
+    // And over the whole field, one after another.
+    NORTH.forEach((color, i) => card({ tile: 'shock', x: fx, y: g + 0.3 + 0.1 * i, z: fz, size: 8, grow: 11, life: 1.3, delay: 0.12 + 0.16 * i, face: 'ground', hot: 0.6, color }));
     sound('thunder', fx, fz, 240, 1);
   }
   if (on(OP.stir + O.gone + 0.1)) {
