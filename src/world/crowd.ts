@@ -231,6 +231,30 @@ export function freeze(ch: Pick<Character, 'root'>, plain: THREE.Material, parts
   return out;
 }
 
+/** What each part `freeze` comes back with is painted with, in the same order; and what the figure's made of, told apart from
+    any other by its pictures, its colours and how many corners there are to each piece. */
+function madeOf(ch: Pick<Character, 'root'>, plain: THREE.Material): { paints: THREE.Material[]; of: string } {
+  const painted = new Set<THREE.Material>();
+  let some = false;
+  let of = '';
+  ch.root.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isMesh || !m.visible) return;
+    const mat = m.material as THREE.MeshPhongMaterial;
+    if (!mat.color || mat.transparent) return;
+    of += `|${m.geometry.attributes.position.count},${mat.map?.uuid ?? mat.color.toArray().join()}`;
+    if (mat.map) painted.add(mat);
+    else some = true;
+  });
+  return { paints: some ? [...painted, plain] : [...painted], of };
+}
+
+/** The shapes of a soldier's stamps, near and far, a list of parts to each pose. Kept from one place to the next, for the last
+    few kinds there were: the same men drill in the yard every time you're back, and the same armies are met again. */
+type Cast = { near: THREE.BufferGeometry[][]; far: THREE.BufferGeometry[][] };
+const casts = new Map<string, Cast>();
+const CASTS = 16;
+
 /** A round soft-edged spot, dark in the middle. */
 function blobTexture(): THREE.DataTexture {
   const n = 32;
@@ -338,29 +362,21 @@ export class Crowd {
       // (The plain-coloured parts glow their side's colour, as the whole figures do.)
       const plain = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8, emissive: this.hues[team], emissiveIntensity: this.hueLevel });
       this.plains.push(plain);
-      const shots: [THREE.BufferGeometry, THREE.Material][][] = [];
-      const parts = new Map<THREE.Object3D, Part>();
-      ch.locomote(0, false);
-      ch.update(0.4);
-      shots.push(freeze(ch, plain, parts));
-      ch.locomote(4, false);
-      ch.update(0.5);
-      shots.push(freeze(ch, plain, parts));
-      ch.update(0.36);
-      shots.push(freeze(ch, plain, parts));
-      const b = this.blow(kind);
-      ch.locomote(0, false);
-      ch.whole(b.clip, 1, true);
-      ch.update(Math.min(0.95, b.at + 0.06));
-      shots.push(freeze(ch, plain, parts));
-      const all = (shots: [THREE.BufferGeometry, THREE.Material][][], max: number): Stamp[] =>
+      const { paints, of } = madeOf(ch, plain);
+      const who = key + of;
+      const cast = casts.get(who) ?? this.cast(ch, kind, plain);
+      // (The last used at the end; the longest unused goes.)
+      casts.delete(who);
+      casts.set(who, cast);
+      if (casts.size > CASTS) casts.delete(casts.keys().next().value!);
+      const all = (shots: THREE.BufferGeometry[][], max: number): Stamp[] =>
         shots.map((parts) => ({
           n: 0,
           max,
-          meshes: parts.map(([g, mat]) => {
+          meshes: parts.map((g, k) => {
             // (Its bounds given, not measured from every corner: they're only wanted to sort what's drawn.)
             g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 2.5);
-            const mesh = new THREE.InstancedMesh(g, mat, max);
+            const mesh = new THREE.InstancedMesh(g, paints[k], max);
             mesh.count = 0;
             mesh.frustumCulled = false;
             mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -368,14 +384,35 @@ export class Crowd {
             return mesh;
           }),
         }));
-      made = all(shots, STAMP_MAX);
-      const less = shots[0].map((_, k) => lighten(shots.map((s) => s[k][0]), POSE.strideA, LESS));
-      this.light.set(key, all(shots.map((s, i) => s.map(([, mat], k) => [less[k][i], mat])), FAR_MAX));
+      made = all(cast.near, STAMP_MAX);
+      this.light.set(key, all(cast.far, FAR_MAX));
     } catch {
       made = null; // (a model built some way this can't read: plain shapes will do)
     }
     this.stamps.set(key, made);
     return made;
+  }
+
+  /** The shapes of the four poses, taken from a figure of them. */
+  private cast(ch: Character, kind: string, plain: THREE.Material): Cast {
+    const shots: THREE.BufferGeometry[][] = [];
+    const parts = new Map<THREE.Object3D, Part>();
+    const shoot = () => shots.push(freeze(ch, plain, parts).map(([g]) => g));
+    ch.locomote(0, false);
+    ch.update(0.4);
+    shoot();
+    ch.locomote(4, false);
+    ch.update(0.5);
+    shoot();
+    ch.update(0.36);
+    shoot();
+    const b = this.blow(kind);
+    ch.locomote(0, false);
+    ch.whole(b.clip, 1, true);
+    ch.update(Math.min(0.95, b.at + 0.06));
+    shoot();
+    const less = shots[0].map((_, k) => lighten(shots.map((s) => s[k]), POSE.strideA, LESS));
+    return { near: shots, far: shots.map((s, i) => s.map((_, k) => less[k][i])) };
   }
 
   /** The same soldiers in another coat: the shapes are shared, and only the paint's their own. */
