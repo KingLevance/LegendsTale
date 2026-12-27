@@ -242,11 +242,13 @@ const ROOK_WAR_HP = 76;
     than that Perrin's a match for: better gear than the job needs makes it a shorter fight, if never a walk-over. */
 const PAR_POWER = [10, 27, 43, 51, 83];
 const KEEP_UP = 0.35;
+/** ...and once you've beaten him: by then he's had time to get ready for you. */
+const KEEP_UP_AGAIN = 0.8;
 /** How many times over your power is what a job of this tier calls for. */
 const past = (power: number, tier: number) => power / PAR_POWER[Math.min(tier, PAR_POWER.length) - 1];
-const matched = (power: number, tier: number) => {
+const matched = (power: number, tier: number, keep = KEEP_UP) => {
   const par = PAR_POWER[Math.min(tier, PAR_POWER.length) - 1];
-  return power <= par ? power : par * Math.pow(power / par, KEEP_UP);
+  return power <= par ? power : par * Math.pow(power / par, keep);
 };
 /** How much harder your blows land on them once they're the last one standing. */
 const ROOK_SPENT = 1.5;
@@ -1435,7 +1437,7 @@ function rivalKit(sim: Sim, b: Battle, stats: BattleStats): RivalKit {
     spawn(team, x, z) {
       const s = freeSpot(sim.arena, x, z, 0.6);
       // (In the war you picked, he's a match for whoever you are by then, on whatever field it is.)
-      const health = b.rival?.call.job ? stats.power * ROOK_LAST : matched(stats.power, contract.tier);
+      const health = b.rival?.call.job ? stats.power * ROOK_LAST : matched(stats.power, contract.tier, team === 1 && b.rival?.call.grown ? KEEP_UP_AGAIN : KEEP_UP);
       if (team === 1) return spawnRook(sim, 1, s.x, s.z, stats, health * ROOK_WAR_HP * (1 + ROOK_WAR_GROW * (b.rival?.call.grown ?? 0)));
       const scale = Math.pow(contract.difficulty, 0.96) * 1.05 * 1.3;
       const u = spawnRook(sim, 0, s.x, s.z, stats, UNITS.brute.hp * scale * ROOK_ALLY_HP);
