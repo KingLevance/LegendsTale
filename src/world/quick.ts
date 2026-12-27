@@ -21,11 +21,21 @@ export function flat(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute
   const { count } = a;
   const out = new Into(count * size);
   const [whole, under] = a.normalized ? most(from) : [1, false];
-  for (let i = 0, at = woven ? woven.offset : 0, o = 0; i < count; i++, at += step)
-    for (let k = 0; k < size; k++) {
-      const v = whole === 1 ? from[at + k] : from[at + k] / whole;
-      out[o++] = under && v < -1 ? -1 : v;
-    }
+  const first = woven ? woven.offset : 0;
+  if (whole === 1 && step === size && !first) {
+    out.set(from.length === out.length ? from : from.subarray(0, out.length));
+    return out;
+  }
+  // (A column at a time: there's less to ask at every number.)
+  for (let k = 0; k < size; k++) {
+    if (whole === 1) for (let o = k, at = first + k; o < out.length; o += size, at += step) out[o] = from[at];
+    else if (!under) for (let o = k, at = first + k; o < out.length; o += size, at += step) out[o] = from[at] / whole;
+    else
+      for (let o = k, at = first + k; o < out.length; o += size, at += step) {
+        const v = from[at] / whole;
+        out[o] = v < -1 ? -1 : v;
+      }
+  }
   return out;
 }
 

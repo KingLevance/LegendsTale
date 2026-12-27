@@ -165,7 +165,11 @@ export function fitCape(p: ArrayLike<number> & { [i: number]: number }, back: Ba
   // thickness, and that's kept).
   const was = (h: number) => {
     let w = 1e-3;
-    for (let i = 0; i < p.length; i += 3) w = Math.max(w, Math.abs(q[i]) * (1 - Math.min(1, Math.max(0, Math.abs((top - q[i + 1]) / long - h) - 0.06) * 2.5)));
+    for (let i = 0; i < p.length; i += 3) {
+      // (It only counts for less, further up or down: one no wider than the widest so far needn't be asked.)
+      const wide = Math.abs(q[i]);
+      if (wide > w) w = Math.max(w, wide * (1 - Math.min(1, Math.max(0, Math.abs((top - q[i + 1]) / long - h) - 0.06) * 2.5)));
+    }
     return w;
   };
   const q = Float32Array.from(p);

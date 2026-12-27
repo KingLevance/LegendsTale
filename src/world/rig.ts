@@ -58,13 +58,17 @@ interface Way {
   point: number[];
   facing: number[];
 }
+/** (As it was: nothing moved.) */
+const ASIDE = new THREE.Matrix4().elements;
 function wayOf(ties: number[][], rest: THREE.Matrix4[], carry: (b: THREE.Object3D) => THREE.Matrix4, bones: THREE.Bone[], bind: THREE.Matrix4, unshapeOf: (b: THREE.Object3D) => THREE.Matrix4 | undefined): Pick<Way, 'point' | 'facing'> {
   /** Matrices put together, each by its bone's share. */
   const mix = (of: (k: number) => THREE.Matrix4 | undefined) => {
     const out = new THREE.Matrix4().multiplyScalar(0);
-    for (const [k, w] of ties) {
-      const e = (of(k) ?? new THREE.Matrix4()).elements;
-      for (let i = 0; i < 16; i++) out.elements[i] += e[i] * w;
+    const sum = out.elements;
+    for (let t = 0; t < ties.length; t++) {
+      const w = ties[t][1];
+      const e = of(ties[t][0])?.elements ?? ASIDE;
+      for (let i = 0; i < 16; i++) sum[i] += e[i] * w;
     }
     // (The shares may come to a hair more or less than one.)
     out.elements[15] = 1;
