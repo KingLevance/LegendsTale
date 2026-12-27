@@ -7,6 +7,8 @@ one() {
   local n=$1 tris=9000 tex=1024
   case $n in *_baby) tris=4500 tex=512;; *_teen) tris=6500 tex=512;; esac
   blender -b -P scripts/prep-pets.py -- "$from/$n.glb" "$tmp/$n.glb" $tris $tex 2>&1 | grep -E "PET|PART|rror"
+  # (All but the rays, that are all wing, are given bones.)
+  case $n in skyray_*) ;; *) blender -b -P scripts/rig-pets.py -- "$tmp/$n.glb" "$tmp/${n}_rig.glb" 2>&1 | grep -E "BARE [1-9]|rror"; mv "$tmp/${n}_rig.glb" "$tmp/$n.glb";; esac
   node scripts/pack-snow.mjs "$tmp/$n.glb" "assets/models/pet_$n.glb"
 }
 export -f one; export from tmp

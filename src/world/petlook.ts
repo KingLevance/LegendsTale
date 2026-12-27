@@ -4,10 +4,12 @@
    a baby has a few motes to its name, and a grown one its own weather.
      One body, one mesh of motes and at most one more thing apiece: it's a phone, and there's a battle on. */
 import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { PET_AGES, PET_SIZE, type PetAge, type PetKind } from '../engine/pets';
 import { solid } from './meshy';
-import { loadModel, type ModelName } from './models';
+import { loadModel, modelNow, type ModelName } from './models';
 import { NOISE } from './noise';
+import { PetBody, type PetTold } from './petbones';
 
 export const petModel = (kind: PetKind, age: PetAge) => `pet_${kind}_${age}` as const satisfies ModelName;
 
@@ -404,8 +406,9 @@ export interface PetView {
   obj: THREE.Group;
   kind: PetKind;
   age: PetAge;
-  /** Every frame; `t`: seconds, ever going up. `flash`: 0..1, struck, or called. */
-  update(t: number, flash?: number): void;
+  body: PetBody;
+  /** Every frame. `flash`: 0..1, struck, or called. */
+  update(dt: number, told: PetTold, flash?: number): void;
   dispose(): void;
 }
 
@@ -421,11 +424,36 @@ function wingsLast(geo: THREE.BufferGeometry) {
   geo.setIndex([...solid, ...wings]);
 }
 
+/** The model as drawn: its points plain numbers, where they are at rest; and its bones, if it has any. */
+function fleshOf(name: ModelName): { geo: THREE.BufferGeometry; map: THREE.Texture | null; hung: THREE.Object3D | null; bones: THREE.Bone[] } | null {
+  const gltf = modelNow(name);
+  if (!gltf) return null;
+  let src = null as THREE.SkinnedMesh | null;
+  const hung = cloneSkinned(gltf.scene);
+  hung.updateMatrixWorld(true);
+  hung.traverse((o) => {
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) src ??= o as THREE.SkinnedMesh;
+  });
+  if (!src) {
+    const got = solid(name);
+    return got && { ...got, hung: null, bones: [] };
+  }
+  const { skeleton, geometry, material } = src;
+  const geo = geometry.clone();
+  const n = geo.getAttribute('position').count;
+  const at = new Float32Array(n * 3);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) src.applyBoneTransform(i, v.fromBufferAttribute(geometry.getAttribute('position'), i)).applyMatrix4(src.matrixWorld).toArray(at, i * 3);
+  geo.setAttribute('position', new THREE.BufferAttribute(at, 3));
+  src.removeFromParent();
+  return { geo, map: (material as THREE.MeshStandardMaterial).map ?? null, hung, bones: skeleton.bones };
+}
+
 export async function makePet(kind: PetKind, age: PetAge): Promise<PetView | null> {
   await loadModel(petModel(kind, age));
-  const got = solid(petModel(kind, age));
+  const got = fleshOf(petModel(kind, age));
   if (!got) return null;
-  const { geo, map } = got;
+  const { geo, map, hung, bones } = got;
   if (geo.hasAttribute('color')) {
     geo.setAttribute('aSkin', geo.getAttribute('color'));
     geo.deleteAttribute('color');
@@ -435,25 +463,39 @@ export async function makePet(kind: PetKind, age: PetAge): Promise<PetView | nul
   const way = WAYS[kind];
   const own = { uT: u(0), uAge: u([0.25, 0.6, 1][i]), uFlash: u(0), uGlow: u(v3c(way.glow)), uCore: u(v3c(way.core)) };
   const obj = new THREE.Group();
-  const body = new THREE.Mesh(geo, bodyMaterial(kind, map, own));
-  body.castShadow = true;
-  body.frustumCulled = false;
+  const whole = new THREE.Group();
+  const mat = bodyMaterial(kind, map, own);
+  let flesh: THREE.Mesh;
+  if (hung) {
+    const m = new THREE.SkinnedMesh(geo, mat);
+    whole.add(hung, m);
+    whole.updateMatrixWorld(true);
+    m.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+    flesh = m;
+  } else whole.add((flesh = new THREE.Mesh(geo, mat)));
+  flesh.castShadow = true;
+  flesh.frustumCulled = false;
+  obj.add(whole);
+  obj.updateMatrixWorld(true);
+  const body = new PetBody(kind, age, whole, bones, PET_SIZE[kind][i]);
   const air = motes(kind, geo, way.motes[i], own);
-  const its = i > 0 || SIGN[kind]?.young === undefined ? (i === 2 || SIGN[kind]?.young ? sign(kind, own) : null) : null;
-  obj.add(body, air);
+  const its = i === 2 || (i === 1 && SIGN[kind]?.young) ? sign(kind, own) : null;
+  obj.add(air);
   if (its) obj.add(its);
   obj.scale.setScalar(PET_SIZE[kind][i]);
   return {
-    obj, kind, age,
-    update(t, flash = 0) {
-      own.uT.value = t;
+    obj, kind, age, body,
+    update(dt, told, flash = 0) {
+      own.uT.value += dt;
       own.uFlash.value = flash;
+      body.update(dt, told);
     },
     dispose() {
-      for (const m of [body, air, its]) {
+      for (const m of [flesh, air, its]) {
         m?.geometry.dispose();
         (m?.material as THREE.Material | undefined)?.dispose();
       }
+      (flesh as THREE.SkinnedMesh).skeleton?.dispose();
     },
   };
 }

@@ -8,7 +8,7 @@ from mathutils import Vector
 from mathutils.kdtree import KDTree
 
 src, dst = sys.argv[sys.argv.index('--') + 1:][:2]
-name = os.path.basename(src).split('.')[0]; kind, age = name.split('_')
+name = os.path.basename(src).split('.')[0]; kind, age = name.split('_')[:2]; name = f'{kind}_{age}'
 
 # Every place is the game's, on a model one unit tall: (z, the way it faces; y, up), or (x, y, z). For the four-legged: hips,
 # spine, chest, neck, head, nose; the tail's joints; a front leg's and a hind leg's, down to the toe (each foot's own place is
