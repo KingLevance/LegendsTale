@@ -62,7 +62,7 @@ export const VOICED: Record<string, { blow: number; rise: number; still?: number
   'whiteout.snowwolf': { blow: 11.83, rise: 2.2 },
   'whiteout.yeti': { blow: 12.93, rise: 2.2 },
   'whiteout.mammoth': { blow: 13.47, rise: 3 },
-  'whiteout.krampus': { blow: 19.92, rise: 1.6 },
+  'whiteout.krampus': { blow: 20.12, rise: 1.6 },
 };
 /** When its rise starts. */
 export const riseAt = (id: string) => Math.max(0, VOICED[id].blow - HUSH - VOICED[id].rise);
