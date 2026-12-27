@@ -51,6 +51,8 @@ export interface Pose {
   /** (Krampus.) His sack on his shoulder; and how far his coat stands out from him, of itself. */
   hold?: number;
   flare?: number;
+  /** ...and his weight, off from over his feet: to his left, and forward (his own heights). */
+  go?: [number, number];
 }
 export type Line = [number, Pose][];
 
@@ -99,6 +101,8 @@ export const SPRUNG: Partial<Record<SnowKind, typeof LATE>> = {
   snowman: { chest: -0.03, head: 0, hl: 0.08, hr: 0.08 },
   yeti: { spine: -0.04, chest: -0.04, head: -0.02, jaw: 0.04, hl: 0.08, hr: 0.08 },
   mammoth: { spine: -0.06, chest: -0.08, head: -0.06, tail: 0.1, curl: 0.2 },
+  // (Hips, then back, then shoulders, then the fist: a blow comes up through him.)
+  krampus: { hips: -0.06, spine: -0.055, chest: -0.055, head: -0.01, l: -0.035, r: -0.035, jaw: 0.02, hl: 0.07, hr: 0.07 },
 };
 
 /** A line of poses, to be asked for any one number of them at any time. */

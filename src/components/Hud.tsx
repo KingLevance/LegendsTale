@@ -157,7 +157,8 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
           <CornerButton label="Menu" onPress={onMenu} icon="menu" />
         </View>
       </View>
-      <View pointerEvents="box-none" style={styles.bottomCenter}>
+      {/* (Your pet's by you and you're being shown the way as well: both are to be read.) */}
+      <View pointerEvents="box-none" style={[styles.bottomCenter, hud.near && hud.way && !borrowed ? { bottom: 26 } : null]}>
         {hud.yard && (borrowed || (!hud.way && !packing)) ? (
           <Hint>{`${borrowed ? `Trying out: ${borrowed} · ` : 'Training yard · '}special always ready · no spell cooldowns`}</Hint>
         ) : away ? null : hud.near ? (

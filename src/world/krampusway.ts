@@ -11,30 +11,33 @@ export const KRAMPUS = {
   look: 3.2,
   gone: 3.68, // and he isn't there
   left: 3.95, // where is he?
-  right: 4.65,
-  back: 5.4,
-  found: 5.85, // there
-  turn: 6.5, // the boss knows it
-  one: 6.9,
-  step: 7.12,
-  there: 7.4,
-  two: 7.8,
-  ground: 8.3,
-  bounce: 8.7,
-  slid: 9.2,
-  charge: 9.1,
-  // Hand to hand.
-  clash: 10.0,
-  duck: 10.4,
-  whip: 10.7,
-  hook: 11.05,
-  caught: 11.5, // the boss gets one in
-  wall: 12.1,
-  upper: 12.45,
-  lash: 12.8,
-  lash2: 13.08,
-  butt: 13.45,
-  root: 13.8,
+  right: 4.6,
+  found: 5.3, // there's the boss; and he's by himself
+  // Three times over: gone from wherever he's looked for, and there again with the blow already on its way.
+  back: 5.62, // behind him, off the ground
+  one: 6.4,
+  step: 6.58,
+  there: 6.86, // where he's flying to
+  two: 7.28,
+  step2: 7.44,
+  over: 7.66, // and over him
+  three: 8.04,
+  ground: 8.22,
+  bounce: 8.55,
+  slid: 9.1,
+  lands: 8.5,
+  charge: 9.05,
+  // Hand to hand: one thing at a time.
+  clash: 9.85,
+  miss: 10.5, // the boss's goes through where he was
+  again: 10.62, // and he's over him
+  drop: 10.95,
+  caught: 11.6, // the boss gets one in
+  wall: 12.35, // the snow takes the next
+  upper: 12.8,
+  lash: 13.18, // and gives it back
+  land: 13.42,
+  root: 13.62,
   held: 14.25,
   wind: 14.35,
   blow: 15.5,
@@ -62,16 +65,23 @@ export const N: At = [-0.436, -0.9];
 /** Where he meets him, and where the boss ends up on his feet. */
 const MET: At = [10.5, -5.08];
 const UP: At = [2, -0.97];
-/** Behind him, in the air. */
-const BEHIND: At = [1.35, 1.6];
+/** Behind him, on the line he's to go along; the top of the second, where the third finds him; and where that puts him down. */
+const BEHIND: At = [-1.89, 0.916];
+const PEAK: At = [UP[0] + F[0] * 6.3, UP[1] + F[1] * 6.3];
+const PEAK_Y = 4.2;
 /** Along the fight, from where the boss got up, toward him: the boss, and Krampus. */
 const BOSS_ALONG: [number, number][] = [
-  [K.clash, 0], [K.clash + 0.25, -1.1], [K.whip, -1.1], [K.hook, -1.15], [K.hook + 0.2, -1.5], [K.upper, -1.5], [K.lash, -1.9], [K.lash2, -2.25], [K.butt, -2.3], [K.butt + 0.32, -3.3], [K.blow, -3.3], [K.blow + 0.55, -6.3],
+  [K.clash, 0], [K.clash + 0.3, -1.0], [K.miss - 0.12, -0.9], [K.miss + 0.1, -0.45], [K.drop, -0.5], [K.drop + 0.2, -0.75], [K.caught - 0.15, -0.75], [K.caught, -0.35], [K.wall - 0.1, -0.35], [K.upper, -0.4], [K.lash, -1.1], [K.land, -1.9], [K.root, -2.2], [K.blow, -2.2], [K.blow + 0.55, -5.4],
 ];
 const HIS_ALONG: [number, number][] = [
-  [K.charge, 11.6], [K.clash - 0.02, 1.95], [K.clash + 0.16, 1.8], [K.duck - 0.08, 0.95], [K.whip, 0.95], [K.hook, 0.7], [K.caught, 0.6], [K.caught + 0.26, 1.55], [K.wall - 0.1, 1.2], [K.upper - 0.12, 0.7], [K.upper, 0.35], [K.lash, 0.5], [K.butt - 0.16, -0.1],
-  [K.butt, -0.5], [K.root, -0.5], [K.wind, 0.9], [K.blow - 0.13, 1.0], [K.blow, -1.35], [K.rise, -1.35],
+  [K.charge, 8], [K.clash - 0.02, 2.4], [K.clash + 0.2, 2.2], [K.miss - 0.15, 2.75], [K.miss + 0.05, 2.85], [K.miss + 0.07, 2.9], [K.again, 2.9], [K.drop - 0.14, 2.3], [K.drop, 1.6], [K.drop + 0.3, 2.5], [K.caught - 0.05, 2.0], [K.caught + 0.24, 2.8], [K.wall - 0.1, 3.0], [K.wall + 0.12, 3.0],
+  [K.upper - 0.16, 2.1], [K.upper, 1.35], [K.lash, 1.6], [K.root, 1.6], [K.held, 1.7], [K.wind + 0.3, 1.9], [K.blow - 0.13, 2.0], [K.blow, -0.35], [K.rise, -0.35],
 ];
+/** On his way in through the air: hung there a moment, and then all of it at once. */
+const falls = (s: number, from: number, hit: number) => {
+  const k = seg(s, from, hit);
+  return 0.34 * k + 0.66 * k ** 5;
+};
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const seg = (s: number, a: number, b: number) => (s <= a ? 0 : s >= b ? 1 : (s - a) / (b - a));
 const soft = (k: number) => k * k * (3 - 2 * k);
@@ -97,11 +107,11 @@ export interface Spot {
 export function bossAt(s: number): Spot & { spin: number } {
   const [e, away] = [Math.atan2(F[0], F[1]), Math.atan2(-F[0], -F[1])];
   if (s < K.one) {
-    // Watching him; looking about for him; and round, too late.
+    // Watching him; looking about for him; and starting round, too late.
     const toBag = facing([0, 0], BAG);
     const toEye = facing([0, 0], EYE);
-    const looks = veer(veer(toBag, toEye - 0.75, seg(s, K.gone + 0.25, K.left + 0.5)), toEye + 0.3, seg(s, K.right, K.back));
-    return { x: 0, z: 0, y: 0, yaw: veer(looks, facing([0, 0], BEHIND) - 0.6, seg(s, K.turn, K.one + 0.05)), spin: 0 };
+    const looks = veer(veer(toBag, toEye - 0.5, seg(s, K.gone + 0.25, K.left + 0.5)), Math.atan2(F[0], F[1]) + 0.5, seg(s, K.right, K.found + 0.1));
+    return { x: 0, z: 0, y: 0, yaw: looks + 0.5 * soft(seg(s, K.one - 0.42, K.one)), spin: 0 };
   }
   if (s < K.two) {
     const k = seg(s, K.one, K.two);
@@ -109,26 +119,32 @@ export function bossAt(s: number): Spot & { spin: number } {
     return { x, z, y: 2.5 * k + 4 * 0.9 * k * (1 - k), yaw: away, spin: -1.35 * soft(k) };
   }
   if (s < K.slid + 0.01) {
-    const first = on(UP, F, 4.7);
-    const next = on(UP, F, 2.4);
+    const first = on(UP, F, 5.3);
+    const next = on(UP, F, 2.6);
+    if (s < K.three) {
+      // Back the way he came, and up.
+      const k = 1 - (1 - seg(s, K.two, K.three)) ** 1.8;
+      const [x, z] = between(MET, PEAK, k);
+      return { x, z, y: mix(2.5, PEAK_Y, k), yaw: away, spin: mix(-1.35, -1.75, k) };
+    }
     if (s < K.ground) {
-      const k = seg(s, K.two, K.ground);
-      const [x, z] = between(MET, first, k);
-      return { x, z, y: 2.5 * (1 - k * k), yaw: away, spin: mix(-1.35, -Math.PI, k) };
+      const k = seg(s, K.three, K.ground);
+      const [x, z] = between(PEAK, first, k);
+      return { x, z, y: PEAK_Y * (1 - k ** 1.5), yaw: away, spin: mix(-1.75, -Math.PI / 2, k) };
     }
     if (s < K.bounce) {
       const k = seg(s, K.ground, K.bounce);
       const [x, z] = between(first, next, k);
-      return { x, z, y: 4 * 1.1 * k * (1 - k), yaw: veer(away, e, k), spin: mix(-Math.PI, -2 * Math.PI, k) };
+      return { x, z, y: 4 * 1.2 * k * (1 - k), yaw: veer(away, e, k), spin: mix(-Math.PI / 2, -2 * Math.PI, k) };
     }
     const k = seg(s, K.bounce, K.slid);
     const [x, z] = between(next, UP, 1 - (1 - k) ** 2);
     return { x, z, y: 0, yaw: e, spin: 0 };
   }
   const [x, z] = on(UP, F, along(BOSS_ALONG, s));
-  // (Off his feet, from the uppercut to the second lash of it.)
-  const k = seg(s, K.upper, K.lash2 + 0.1);
-  return { x, z, y: 4 * 0.75 * k * (1 - k), yaw: e, spin: 0 };
+  // (Off his feet, from the uppercut till the snow puts him back on them.)
+  const k = seg(s, K.upper, K.land);
+  return { x, z, y: 4 * 1.15 * k * (1 - k), yaw: e, spin: 0 };
 }
 /** Him; `gone`: how far he's gone on his feet; `step`: how much of him isn't there (1: he's between one place and the next). */
 export function krampusAt(s: number): Spot & { gone: number; step: number } {
@@ -142,24 +158,32 @@ export function krampusAt(s: number): Spot & { gone: number; step: number } {
     return { x, z, y: 0, yaw: veer(walk, SET_YAW, seg(s, K.stop - 0.15, K.set - 0.1)), gone: Math.hypot(x - OUT[0], z - OUT[1]), step: out(K.gone) };
   }
   if (s < K.step + 0.1) {
-    const back = facing(BEHIND, [0, 0]);
-    const k = seg(s, K.one - 0.13, K.one);
-    const [x, z] = between(BEHIND, [BEHIND[0] * 0.72, BEHIND[1] * 0.72], k);
-    return { x, z, y: 1.95 + 0.1 * Math.sin(s * 2.4) + 0.15 * seg(s, K.turn - 0.2, K.one - 0.13) - 1.15 * k, yaw: back + 0.12 * seg(s, K.one, K.one + 0.2), gone: 0, step: Math.max(come(K.back), out(K.step)) };
+    // Behind him: coming down out of the air at the back of his head.
+    const k = falls(s, K.back, K.one) + 0.1 * seg(s, K.one, K.step);
+    const [x, z] = between([BEHIND[0] * 2.1, BEHIND[1] * 2.1], [BEHIND[0] * 0.95, BEHIND[1] * 0.95], k);
+    return { x, z, y: Math.max(0.5, mix(2.7, 0.9, k)), yaw: facing(BEHIND, [0, 0]) + 0.1 * seg(s, K.one, K.one + 0.2), gone: 0, step: Math.max(come(K.back), out(K.step)) };
+  }
+  if (s < K.step2 + 0.05) {
+    const k = falls(s, K.there, K.two) + 0.12 * seg(s, K.two, K.step2);
+    const [x, z] = on(MET, F, mix(3.4, 1.55, k));
+    return { x, z, y: mix(2.6, 1.7, k), yaw: away, gone: 0, step: Math.max(come(K.there), out(K.step2)) };
   }
   if (s < K.charge) {
-    const at = on(MET, F, 1.75);
-    const down = seg(s, K.two + 0.12, K.two + 0.42);
-    const [x, z] = on(at, F, 1.2 * soft(down));
-    return { x, z, y: 1.35 * (1 - down * down), yaw: away, gone: 0, step: come(K.there) };
+    // Over him; and down after him.
+    const k = falls(s, K.over, K.three);
+    const down = seg(s, K.three + 0.1, K.lands);
+    const [x, z] = on(UP, F, mix(mix(6.3 + 2.4, 6.3 + 1.2, k), 8, soft(down)));
+    return { x, z, y: mix(mix(PEAK_Y + 3.4, PEAK_Y + 1.3, k), 0, down * down), yaw: away, gone: 0, step: come(K.over) };
   }
   if (s < K.rise) {
     const d = along(HIS_ALONG, s);
     const [x, z] = on(UP, F, d);
+    // (The boss's blow goes through where he was, and he's coming down on him.)
+    const up = s < K.miss + 0.06 || s > K.drop + 0.3 ? 0 : s < K.drop ? mix(2.5, 1.2, falls(s, K.again, K.drop)) : 1.2 * (1 - seg(s, K.drop + 0.06, K.drop + 0.3) ** 2);
     // (It's further than his legs go round for: he's all but flying.)
-    return { x, z, y: 0, yaw: away, gone: s < K.clash ? (11.6 - d) * 0.62 : 0, step: 0 };
+    return { x, z, y: up, yaw: away, gone: s < K.clash ? (8 - d) * 0.62 : 0, step: s < K.miss + 0.05 ? out(K.miss) : come(K.again) };
   }
-  const from = on(UP, F, -1.35);
+  const from = on(UP, F, -0.35);
   const k = seg(s, K.dash, K.bag);
   const [x, z] = between(from, BAG, soft(k));
   return { x, z, y: 0, yaw: veer(veer(away, facing(from, BAG), seg(s, K.rise, K.dash)), SET_YAW, seg(s, K.bag - 0.12, K.lift - 0.05)), gone: Math.hypot(x - from[0], z - from[1]) * 0.7, step: out(K.away) };
@@ -167,7 +191,7 @@ export function krampusAt(s: number): Spot & { gone: number; step: number } {
 
 export const KRAMPUS_LINE: Line = [
   // Out of the white, bent under it.
-  [0, { y: -0.02, tall: 0, tip: [0, 0, 0], hips: [0, 0, 0], spine: [0.08, 0, 0], chest: [0.16, 0, -0.07], head: [-0.06, 0, 0.05], r: [0.0, 0.34, 0.2], l: [0.42, -0.84, 0.1], hr: [0, 0, 0], hl: [0, 0, 0], fl: [0, 0, 0], fr: [0, 0, 0], run: 1, hold: 1, flare: 0 }],
+  [0, { y: -0.02, tall: 0, tip: [0, 0, 0], hips: [0, 0, 0], spine: [0.08, 0, 0], chest: [0.16, 0, -0.07], head: [-0.06, 0, 0.05], r: [0.0, 0.34, 0.2], l: [0.42, -0.84, 0.1], hr: [0, 0, 0], hl: [0, 0, 0], fl: [0, 0, 0], fr: [0, 0, 0], run: 1, hold: 1, flare: 0, go: [0, 0.02] }],
   [K.stop - 0.25, { run: 1 }],
   [K.stop + 0.05, { run: 0, fl: [0.02, 0, 0.08], fr: [0.03, 0, -0.06], y: -0.02 }],
   // Up off his shoulder, over, and down.
@@ -180,71 +204,70 @@ export const KRAMPUS_LINE: Line = [
   [K.look + 0.2, { head: [0.02, 0, 0], chest: [-0.03, 0, 0] }],
   [K.gone - 0.08, { r: [0.46, -0.84, 0.1], l: [0.46, -0.84, 0.1], y: -0.03, head: [0.06, 0, 0] }],
   [K.gone + 0.1, { fl: [0.02, 0, 0.08], fr: [0.03, 0, -0.06], flare: 0 }],
-  // Over him: hung in the air, looking down.
-  [K.right, { y: 0, chest: [0.12, 0, 0], spine: [0.1, 0, 0], head: [0.14, 0, 0], r: [0.62, -0.72, 0.12], l: [0.62, -0.72, 0.12], fl: [-0.01, 0.05, -0.06], fr: [0, 0.0, -0.13], flare: 0.8 }],
-  [K.found + 0.1, { r: [0.66, -0.68, 0.14], l: [0.66, -0.68, 0.14], head: [0.18, 0, 0], jaw: 0 }],
-  [K.turn - 0.22, { r: [0.68, -0.4, 0.1], l: [0.62, -0.5, 0.35], chest: [0.05, 0, 0] }],
-  [K.one - 0.16, { r: [0.72, 0.42, -0.66], l: [0.35, -0.05, 0.85], chest: [-0.12, -0.85, 0], spine: [-0.05, -0.2, 0], tip: [-0.12, 0, 0], head: [0.25, 0.65, 0] }],
-  [K.one, { r: [-0.15, -0.52, 0.9], l: [0.8, -0.3, -0.45], chest: [0.35, 0.7, 0], spine: [0.15, 0.2, 0], tip: [0.3, 0, 0], head: [0.05, -0.55, 0], fl: [0, 0.1, 0.05], fr: [0, 0.02, -0.2], jaw: 0.2 }],
-  [K.one + 0.14, { r: [-0.7, -0.6, 0.45], chest: [0.4, 0.98, 0.08] }],
-  [K.step + 0.1, { r: [-0.6, -0.5, 0.5], tip: [0.3, 0, 0] }],
-  // And there he is again.
-  [K.there, { l: [0.72, 0.5, -0.62], r: [0.4, 0, 0.85], chest: [-0.15, 0.85, 0], spine: [-0.05, 0.2, 0], tip: [-0.15, 0, 0], head: [0.15, -0.65, 0], fl: [0, 0.03, -0.14], fr: [0, 0.12, 0.02] }],
-  [K.two - 0.14, { l: [0.68, 0.62, -0.72], chest: [-0.22, 0.95, 0], tip: [-0.2, 0, 0] }],
-  [K.two, { l: [-0.15, -0.4, 0.92], r: [0.8, -0.3, -0.5], chest: [0.42, -0.7, 0], spine: [0.15, -0.2, 0], tip: [0.32, 0, 0], head: [0.05, 0.5, 0], jaw: 0.25 }],
-  [K.two + 0.14, { l: [-0.7, -0.7, 0.4], chest: [0.5, -0.95, 0], tip: [0.25, 0, 0] }],
-  // Down, on his haunches; a hoof, scraping.
-  [K.two + 0.42, { tip: [0, 0, 0], y: -0.08, fl: [0.03, 0, 0.08], fr: [0.04, 0, -0.08], flare: 1 }],
-  [K.two + 0.52, { y: -0.2, chest: [0.6, 0, 0], spine: [0.3, 0, 0], head: [-0.45, 0, 0], l: [0.5, -0.8, 0.35], r: [0.5, -0.8, 0.35], jaw: 0, flare: 0.3 }],
-  [K.charge - 0.5, { y: -0.12, chest: [0.45, 0, 0], head: [-0.35, 0, 0], fr: [0.04, 0.07, 0.02], l: [0.6, -0.6, 0.1], r: [0.6, -0.6, 0.1] }],
-  [K.charge - 0.32, { fr: [0.04, 0, -0.2] }],
-  [K.charge - 0.12, { y: -0.17, fr: [0.04, 0, -0.16], chest: [0.6, 0, 0], head: [-0.5, 0, 0], run: 0 }],
-  [K.charge + 0.12, { run: 1.5, y: -0.09, fl: [0, 0, 0], fr: [0, 0, 0], chest: [0.5, 0, 0], spine: [0.28, 0, 0], head: [-0.6, 0, 0], l: [0.45, -0.5, 0.2], r: [0.45, -0.5, 0.2], tip: [0.12, 0, 0] }],
-  [K.clash - 0.3, { run: 1.5, r: [0.6, -0.2, -0.3], l: [0.4, -0.2, 0.7], chest: [0.42, -0.3, 0] }],
-  [K.clash - 0.14, { run: 0, r: [0.62, 0.05, -0.85], l: [0.3, 0.05, 0.9], chest: [0.25, -0.85, 0], spine: [0.15, -0.15, 0], head: [-0.2, 0.7, 0], fl: [0.02, 0, 0.12], fr: [0.04, 0, -0.12] }],
-  [K.clash, { r: [-0.1, -0.05, 1.02], l: [0.75, -0.45, -0.35], chest: [0.32, 0.65, 0], spine: [0.15, 0.15, 0], tip: [0.12, 0, 0], head: [-0.05, -0.6, 0], fl: [0.02, 0, 0.18], fr: [0.05, 0, -0.18], y: -0.09, jaw: 0.2 }],
-  [K.clash + 0.18, { r: [-0.2, -0.05, 0.92], chest: [0.3, 0.7, 0], jaw: 0 }],
-  // Under it; and his other hand's calling something up.
-  [K.duck - 0.05, { y: -0.25, chest: [0.55, -0.1, 0.3], spine: [0.3, 0, 0.15], tip: [0, 0, 0], head: [-0.3, 0.1, 0], r: [0.35, -0.1, 0.6], l: [0.7, -0.6, 0.3] }],
-  [K.duck + 0.08, { y: -0.25, l: [0.9, -0.45, 0.35] }],
-  [K.whip - 0.06, { l: [0.72, 0.62, 0.35], y: -0.14, chest: [0.15, 0.2, -0.05], spine: [0.1, 0, 0], head: [-0.05, 0, 0], hl: [-0.4, 0, 0] }],
-  [K.whip + 0.05, { l: [0.35, 0.1, 0.9] }],
-  [K.hook - 0.14, { l: [0.75, -0.35, -0.55], chest: [0.2, 0.75, 0], spine: [0.15, 0.15, 0], r: [0.25, 0.15, 0.6], y: -0.12, head: [0, -0.55, 0], hl: [0, 0, 0] }],
-  [K.hook, { l: [-0.12, -0.28, 0.98], chest: [0.35, -0.6, 0], spine: [0.15, -0.15, 0], r: [0.5, 0.0, -0.2], head: [0, 0.45, 0], y: -0.12, tip: [0.1, 0, 0] }],
-  [K.hook + 0.15, { l: [-0.3, -0.2, 0.85], chest: [0.3, -0.7, 0] }],
-  [K.caught - 0.14, { r: [0.6, 0.25, -0.55], l: [0.4, -0.1, 0.7], chest: [0.1, -0.7, 0], head: [0, 0.5, 0], tip: [0, 0, 0] }],
-  // One he didn't see coming: and all it gets is a smile.
-  [K.caught, { head: [-0.05, 0.35, 0], chest: [0.05, -0.55, 0], jaw: 0 }],
-  [K.caught + 0.14, { head: [-0.35, 0.95, 0.35], chest: [-0.28, 0.35, 0.2], spine: [-0.15, 0.1, 0.1], tip: [-0.14, 0, 0.1], r: [0.9, 0.1, -0.15], l: [0.9, 0.0, 0.1], fr: [0.05, 0, -0.24], y: -0.06 }],
-  [K.caught + 0.3, { head: [-0.2, 0.85, 0.25], chest: [-0.15, 0.3, 0.1], tip: [-0.06, 0, 0.05] }],
-  [K.wall - 0.16, { head: [0.12, 0, 0], jaw: 0.22, chest: [0.1, 0, 0], spine: [0.1, 0, 0], tip: [0, 0, 0], l: [0.55, -0.45, 0.6], r: [0.55, -0.45, 0.6], fr: [0.05, 0, -0.14], y: -0.08 }],
-  [K.wall - 0.01, { l: [0.35, 0.55, 0.65], r: [0.35, 0.55, 0.65], hl: [-0.7, 0, 0], hr: [-0.7, 0, 0], y: -0.03 }],
-  [K.wall + 0.08, { l: [0.35, 0.5, 0.6], r: [0.35, 0.5, 0.6] }],
+  // Behind him, and the blow's on its way: all of him's stretched out after it, and it comes round slowly, and then it doesn't.
+  [K.back - 0.02, { y: 0, tip: [0.16, 0, 0], hips: [0, -0.35, 0], chest: [-0.2, -1.0, 0.05], spine: [-0.12, -0.25, 0], head: [0.3, 1.0, 0], r: [0.85, 0.55, -0.5], l: [0.35, 0.05, 0.92], fl: [0, 0.17, 0.12], fr: [0.02, 0.1, -0.34], jaw: 0, flare: 1, go: [0, 0] }],
+  [K.back + 0.3, { tip: [0.3, 0, 0], hips: [0, -0.28, 0], chest: [-0.1, -0.88, 0.05], spine: [-0.06, -0.22, 0], head: [0.25, 0.92, 0], r: [0.82, 0.62, -0.36], l: [0.4, 0, 0.88], fl: [0, 0.18, 0.1], fr: [0.02, 0.11, -0.36], jaw: 0.08 }],
+  [K.one - 0.15, { tip: [0.42, 0, 0], hips: [0, -0.15, 0], chest: [0.02, -0.6, 0], spine: [0.02, -0.15, 0], head: [0.15, 0.65, 0], r: [0.72, 0.6, -0.05], l: [0.55, -0.1, 0.65], jaw: 0.18 }],
+  [K.one, { tip: [0.62, 0, 0], hips: [0, 0.25, 0], chest: [0.32, 0.72, 0], spine: [0.15, 0.22, 0], head: [-0.15, -0.65, 0], r: [-0.12, -0.12, 1.02], l: [0.8, -0.2, -0.5], fl: [0, 0.08, -0.12], fr: [0.02, 0.16, -0.3], jaw: 0.3 }],
+  [K.one + 0.15, { tip: [0.7, 0, 0], chest: [0.4, 1.02, 0.08], r: [-0.65, -0.45, 0.6], l: [0.85, 0.1, -0.5] }],
+  // Ahead of him, side on, his left coming round.
+  [K.there - 0.04, { tip: [0.12, 0, 0.1], hips: [0, 0.35, 0], chest: [-0.12, 1.0, 0], spine: [-0.05, 0.25, 0], head: [0.12, -1.0, 0], l: [0.9, 0.3, -0.5], r: [0.4, 0, 0.88], fl: [0.02, 0.08, -0.34], fr: [0, 0.2, 0.1], jaw: 0.05 }],
+  [K.two - 0.14, { tip: [0.26, 0, 0.1], hips: [0, 0.2, 0], chest: [-0.02, 0.72, 0], spine: [0, 0.15, 0], head: [0.05, -0.75, 0], l: [0.95, 0.2, -0.05], r: [0.5, -0.1, 0.7], jaw: 0.15 }],
+  [K.two, { tip: [0.3, 0, -0.08], hips: [0, -0.3, 0], chest: [0.12, -0.72, 0], spine: [0.08, -0.22, 0], head: [-0.1, 0.62, 0], l: [-0.12, 0.35, 0.95], r: [0.85, -0.2, -0.45], fl: [0.02, 0.18, -0.2], fr: [0, 0.08, -0.16], jaw: 0.3 }],
+  [K.two + 0.14, { hips: [0, -0.5, 0], chest: [0.08, -1.1, 0], l: [-0.7, 0.5, 0.5], tip: [0.18, 0, -0.14] }],
+  // Over him, both fists: bent right back, and right over.
+  [K.over - 0.04, { tip: [-0.42, 0, 0], hips: [-0.1, 0, 0], chest: [-0.42, 0, 0], spine: [-0.3, 0, 0], head: [0.72, 0, 0], l: [0.0, 0.85, -0.5], r: [0.0, 0.85, -0.5], fl: [0.01, 0.16, -0.26], fr: [0.01, 0.1, -0.34], jaw: 0.1 }],
+  [K.three - 0.14, { tip: [-0.12, 0, 0], chest: [-0.36, 0, 0], spine: [-0.25, 0, 0], head: [0.6, 0, 0], l: [0.02, 0.98, -0.22], r: [0.02, 0.98, -0.22], jaw: 0.2 }],
+  [K.three, { tip: [0.62, 0, 0], hips: [0.15, 0, 0], chest: [0.5, 0, 0], spine: [0.35, 0, 0], head: [-0.35, 0, 0], l: [0.0, -0.35, 0.92], r: [0.0, -0.35, 0.92], fl: [0.01, 0.2, 0.06], fr: [0.01, 0.16, -0.1], jaw: 0.35 }],
+  [K.three + 0.14, { tip: [0.72, 0, 0], chest: [0.62, 0, 0], l: [0.1, -0.85, 0.5], r: [0.1, -0.85, 0.5], flare: 1 }],
+  // Down, on his haunches, and it goes right through him; and up on to his toes.
+  [K.lands, { tip: [0.05, 0, 0], hips: [0, 0, 0], y: -0.14, chest: [0.35, 0, 0], spine: [0.2, 0, 0], head: [-0.3, 0, 0], l: [0.75, -0.35, 0.2], r: [0.75, -0.35, 0.2], fl: [0.05, 0, 0.1], fr: [0.05, 0, -0.1], jaw: 0.05, flare: 1, tall: 0 }],
+  [K.lands + 0.12, { tip: [0, 0, 0], y: -0.26, chest: [0.62, 0.12, 0], spine: [0.32, 0, 0], head: [-0.6, -0.1, 0], l: [0.5, -0.75, 0.5], r: [0.65, -0.55, -0.35], tall: -0.05, flare: 0.4, go: [0, -0.02] }],
+  [K.charge - 0.12, { y: -0.21, tall: 0, chest: [0.6, 0.3, 0], spine: [0.3, 0.05, 0], head: [-0.6, -0.3, 0], l: [0.45, -0.75, 0.45], r: [0.65, -0.35, -0.6], fl: [0.03, 0, 0.14], fr: [0.05, 0, -0.18], run: 0, go: [0, 0.03] }],
+  [K.charge + 0.12, { run: 1.5, y: -0.09, fl: [0, 0, 0], fr: [0, 0, 0], chest: [0.55, 0, 0], spine: [0.3, 0, 0], head: [-0.65, 0, 0], l: [0.45, -0.5, 0.2], r: [0.45, -0.5, 0.2], tip: [0.16, 0, 0], go: [0, 0.05] }],
+  [K.clash - 0.34, { run: 1.5, r: [0.6, -0.2, -0.3], l: [0.4, -0.2, 0.7], chest: [0.42, -0.3, 0] }],
+  [K.clash - 0.16, { run: 0, r: [0.72, 0.15, -0.8], l: [0.3, 0.05, 0.95], hips: [0, -0.2, 0], chest: [0.12, -0.95, 0], spine: [0.08, -0.2, 0], head: [-0.15, 0.85, 0], fl: [0.02, 0.05, 0.16], fr: [0.04, 0, -0.14], go: [0, -0.04] }],
+  [K.clash, { r: [-0.1, -0.02, 1.02], l: [0.8, -0.4, -0.45], hips: [0, 0.25, 0], chest: [0.32, 0.72, 0], spine: [0.15, 0.2, 0], tip: [0.14, 0, 0], head: [-0.05, -0.75, 0], fl: [0.02, 0, 0.2], fr: [0.05, 0, -0.22], y: -0.1, jaw: 0.25, go: [0, 0.09] }],
+  [K.clash + 0.18, { r: [-0.3, -0.08, 0.9], chest: [0.36, 0.85, 0.06], jaw: 0.05, tip: [0.08, 0, 0] }],
+  // Hands down, swaying: go on, then.
+  [K.miss - 0.2, { r: [0.45, -0.75, 0.15], l: [0.5, -0.7, 0.1], hips: [0, 0, 0], chest: [-0.08, 0.1, 0.12], spine: [-0.04, 0, 0.06], tip: [0, 0, 0], head: [0.05, -0.05, 0.22], fl: [0.03, 0, 0.08], fr: [0.04, 0, -0.1], y: -0.05, jaw: 0.12, go: [0.02, -0.03] }],
+  [K.miss + 0.04, { chest: [-0.16, 0.05, 0.16], head: [0.08, 0, 0.28], go: [0.03, -0.05] }],
+  // And he's over him, an elbow and all his weight behind it.
+  [K.again - 0.02, { tip: [-0.05, 0, 0], hips: [0, -0.3, 0], chest: [-0.25, -0.9, 0], spine: [-0.15, -0.2, 0], head: [0.4, 0.85, 0], r: [0.55, 0.9, -0.2], l: [0.45, 0.0, 0.85], fl: [0, 0.2, 0.12], fr: [0.02, 0.12, -0.32], y: 0, jaw: 0.15, flare: 1, go: [0, 0] }],
+  [K.drop - 0.12, { tip: [0.15, 0, 0], chest: [-0.1, -0.6, 0], head: [0.3, 0.6, 0], r: [0.45, 1.0, 0.05] }],
+  [K.drop, { tip: [0.45, 0, 0], hips: [0, 0.2, 0], chest: [0.42, 0.55, 0], spine: [0.25, 0.15, 0], head: [-0.1, -0.5, 0], r: [-0.02, -0.25, 0.95], l: [0.85, 0.0, -0.4], fl: [0, 0.12, -0.04], fr: [0.02, 0.16, -0.24], jaw: 0.3 }],
+  [K.drop + 0.14, { tip: [0.4, 0, 0], r: [-0.3, -0.8, 0.5], chest: [0.5, 0.75, 0.08] }],
+  // Down again, light, one foot after the other; and a roll of his neck.
+  [K.drop + 0.32, { tip: [0, 0, 0], hips: [0, 0, 0], y: -0.13, chest: [0.25, 0.15, 0], spine: [0.15, 0, 0], head: [-0.1, -0.1, 0], r: [0.5, -0.5, 0.3], l: [0.55, -0.45, 0.35], fl: [0.03, 0, 0.12], fr: [0.05, 0, -0.14], jaw: 0.05, flare: 0.3 }],
+  [K.caught - 0.16, { y: -0.04, chest: [0.0, -0.15, -0.08], spine: [0, 0, 0], head: [0.05, 0.1, -0.2], r: [0.5, -0.65, 0.2], l: [0.5, -0.6, 0.3], go: [-0.02, 0.03] }],
+  // One he didn't see coming: right round after it, and back on his heel. And all it gets is a smile.
+  [K.caught, { head: [-0.02, 0.2, -0.1], chest: [0.02, -0.1, 0], jaw: 0 }],
+  [K.caught + 0.12, { head: [-0.35, 1.1, 0.4], hips: [0, 0.25, 0], chest: [-0.3, 0.6, 0.25], spine: [-0.18, 0.2, 0.12], tip: [-0.14, 0, 0.12], r: [0.75, 0.15, 0.3], l: [0.9, 0.1, -0.2], fr: [0.05, 0, -0.28], fl: [0.03, 0.03, 0.1], y: -0.07, go: [0, -0.08] }],
+  [K.caught + 0.3, { head: [-0.25, 1.05, 0.32], chest: [-0.2, 0.5, 0.18], tip: [-0.08, 0, 0.06], r: [0.55, -0.55, 0.25], l: [0.7, -0.55, 0.0], fl: [0.03, 0, 0.1], go: [0, -0.05] }],
+  [K.wall - 0.3, { head: [0.1, 0.12, 0.12], jaw: 0.24, hips: [0, 0, 0], chest: [0.06, 0.05, 0.03], spine: [0.06, 0, 0], tip: [0, 0, 0], l: [0.5, -0.62, 0.35], r: [0.5, -0.62, 0.35], y: -0.08, go: [0, 0] }],
+  // It comes up at a turn of his hand.
+  [K.wall - 0.02, { l: [0.35, 0.6, 0.72], r: [0.5, -0.5, 0.2], chest: [-0.06, -0.3, -0.04], head: [0.05, 0.25, 0], hl: [-0.7, 0, 0], y: -0.03, go: [0, -0.02] }],
+  [K.wall + 0.1, { l: [0.35, 0.55, 0.7], chest: [-0.02, -0.35, 0], hl: [-0.6, 0, 0] }],
   // Up through the middle of it.
-  [K.upper - 0.13, { y: -0.23, r: [0.35, -0.95, -0.05], l: [0.3, 0.1, 0.7], chest: [0.42, -0.6, 0], spine: [0.25, -0.1, 0], head: [-0.4, 0.5, 0], hl: [0, 0, 0], hr: [0, 0, 0], jaw: 0.1 }],
-  [K.upper, { y: 0.02, r: [-0.1, 0.55, 0.82], l: [0.7, -0.5, -0.3], chest: [-0.18, 0.55, 0], spine: [-0.1, 0.1, 0], head: [-0.25, -0.4, 0], tall: 0.05, fr: [0.03, 0.03, -0.05] }],
-  [K.upper + 0.12, { y: 0.03, r: [-0.05, 0.98, 0.3], tall: 0.04 }],
-  // His hands say where it goes; and it goes there.
-  [K.lash - 0.12, { tall: 0, y: -0.04, r: [0.4, -0.2, 0.6], l: [0.95, 0.35, 0.05], chest: [0, 0.5, 0], spine: [0, 0, 0], head: [0, -0.4, 0], fr: [0.05, 0, -0.14] }],
-  [K.lash, { l: [-0.25, 0.2, 0.92], chest: [0.12, -0.45, 0], head: [0, 0.3, 0] }],
-  [K.lash2 - 0.13, { r: [0.95, 0.35, 0.05], l: [0.1, 0.0, 0.85], chest: [0, -0.55, 0], head: [0, 0.4, 0] }],
-  [K.lash2, { r: [-0.25, 0.2, 0.92], l: [0.7, -0.3, 0.2], chest: [0.12, 0.45, 0], head: [0, -0.3, 0] }],
-  // Hold still.
-  [K.butt - 0.17, { l: [0.2, -0.05, 0.9], r: [0.2, -0.05, 0.9], chest: [-0.36, 0, 0], spine: [-0.2, 0, 0], head: [-0.45, 0, 0], y: -0.02, tip: [-0.08, 0, 0] }],
-  [K.butt, { l: [0.3, -0.1, 0.55], r: [0.3, -0.1, 0.55], chest: [0.5, 0, 0], spine: [0.32, 0, 0], head: [0.42, 0, 0], tip: [0.15, 0, 0], y: -0.08, jaw: 0 }],
-  [K.butt + 0.2, { chest: [0.35, 0, 0], head: [0.2, 0, 0], tip: [0.05, 0, 0] }],
+  [K.upper - 0.15, { y: -0.25, r: [0.4, -0.95, -0.2], l: [0.35, 0.1, 0.75], hips: [0, -0.2, 0], chest: [0.45, -0.7, 0], spine: [0.28, -0.15, 0], head: [-0.4, 0.65, 0], hl: [0, 0, 0], jaw: 0.1, tall: -0.05, go: [0, 0.0] }],
+  [K.upper, { y: 0.03, r: [-0.08, 0.6, 0.82], l: [0.75, -0.45, -0.35], hips: [0, 0.2, 0], chest: [-0.2, 0.62, 0], spine: [-0.12, 0.15, 0], head: [-0.28, -0.5, 0], tall: 0.07, fr: [0.03, 0.03, -0.1], jaw: 0.3, go: [0, 0.08] }],
+  [K.upper + 0.14, { y: 0.05, r: [-0.1, 1.02, 0.15], chest: [-0.28, 0.8, 0], tall: 0.05, jaw: 0.15 }],
+  // His hand says where it goes, and it goes there.
+  [K.lash - 0.12, { tall: 0, y: -0.03, hips: [0, 0, 0], r: [0.4, -0.3, 0.5], l: [0.8, 0.75, 0.05], chest: [-0.05, 0.5, 0], spine: [0, 0.05, 0], head: [-0.15, -0.4, 0], fr: [0.05, 0, -0.14], jaw: 0, go: [0, 0] }],
+  [K.lash, { l: [-0.15, -0.1, 0.95], chest: [0.25, -0.45, 0], spine: [0.12, -0.1, 0], head: [-0.05, 0.4, 0], y: -0.08, go: [0, 0.03] }],
+  [K.lash + 0.14, { l: [-0.35, -0.7, 0.55], chest: [0.3, -0.6, 0] }],
   // Both hands down, and what's under the boss comes up as they do.
   [K.root, { l: [0.45, -0.6, 0.65], r: [0.45, -0.6, 0.65], chest: [0.25, 0, 0], spine: [0.15, 0, 0], head: [-0.05, 0, 0], tip: [0, 0, 0], y: -0.1, hl: [-0.5, 0, 0], hr: [-0.5, 0, 0] }],
-  [K.held - 0.05, { l: [0.55, 0.3, 0.75], r: [0.55, 0.3, 0.75], chest: [-0.12, 0, 0], spine: [-0.05, 0, 0], head: [0.05, 0, 0], y: -0.02, hl: [0.2, 0, 0], hr: [0.2, 0, 0] }],
+  [K.held - 0.05, { go: [0, -0.03], l: [0.55, 0.3, 0.75], r: [0.55, 0.3, 0.75], chest: [-0.12, 0, 0], spine: [-0.05, 0, 0], head: [0.05, 0, 0], y: -0.02, hl: [0.2, 0, 0], hr: [0.2, 0, 0] }],
   // A long pull back.
-  [K.wind + 0.3, { r: [0.72, -0.3, -0.45], l: [0.22, 0.02, 0.96], chest: [0.05, -0.65, 0], spine: [0.05, -0.15, 0], head: [0.02, 0.65, 0], fl: [0.04, 0, 0.17], fr: [0.06, 0, -0.18], y: -0.12, hl: [0, 0, 0], hr: [0, 0, 0], flare: 0.3 }],
-  [K.blow - 0.3, { r: [0.62, -0.05, -0.86], chest: [0.02, -0.92, 0], spine: [0, -0.22, 0], head: [0.05, 0.9, 0], y: -0.18, tip: [-0.08, 0, 0], jaw: 0.05, flare: 1 }],
+  [K.wind + 0.3, { go: [0, -0.06], hips: [0, -0.2, 0], r: [0.72, -0.3, -0.45], l: [0.22, 0.02, 0.96], chest: [0.05, -0.65, 0], spine: [0.05, -0.15, 0], head: [0.02, 0.65, 0], fl: [0.04, 0, 0.17], fr: [0.06, 0, -0.18], y: -0.12, hl: [0, 0, 0], hr: [0, 0, 0], flare: 0.3 }],
+  [K.blow - 0.3, { go: [0, -0.09], hips: [0, -0.3, 0], r: [0.62, -0.05, -0.86], chest: [0.02, -0.92, 0], spine: [0, -0.22, 0], head: [0.05, 0.9, 0], y: -0.18, tip: [-0.08, 0, 0], jaw: 0.05, flare: 1 }],
   [K.blow - 0.13, { r: [0.62, -0.02, -0.9], y: -0.2, chest: [0.05, -0.92, 0] }],
-  [K.blow, { r: [-0.08, -0.05, 1.05], l: [0.8, -0.4, -0.55], chest: [0.34, 0.68, 0], spine: [0.18, 0.2, 0], tip: [0.18, 0, 0], head: [0.0, -0.75, 0], fl: [0.03, 0, 0.26], fr: [0.06, 0, -0.26], y: -0.14, jaw: 0.35, flare: 0.2 }],
+  [K.blow, { go: [0, 0.13], hips: [0, 0.3, 0], r: [-0.08, -0.05, 1.05], l: [0.8, -0.4, -0.55], chest: [0.34, 0.68, 0], spine: [0.18, 0.2, 0], tip: [0.18, 0, 0], head: [0.0, -0.75, 0], fl: [0.03, 0, 0.26], fr: [0.06, 0, -0.26], y: -0.14, jaw: 0.35, flare: 0.2 }],
   [K.blow + 0.18, { r: [-0.14, -0.06, 1.03], chest: [0.34, 0.74, 0], flare: 1 }],
   [K.rise - 0.15, { r: [-0.1, -0.1, 0.98], chest: [0.28, 0.66, 0], y: -0.12, jaw: 0.1, flare: 0.3 }],
   // That's that. Back for it.
-  [K.rise + 0.18, { r: [0.42, -0.82, 0.12], l: [0.42, -0.84, 0.05], chest: [0, 0.1, 0], spine: [0, 0, 0], tip: [0, 0, 0], head: [0.05, 0.1, 0], fl: [0.01, 0, 0.03], fr: [0.02, 0, -0.03], y: -0.01, jaw: 0, flare: 0 }],
+  [K.rise + 0.18, { go: [0, 0], hips: [0, 0, 0], r: [0.42, -0.82, 0.12], l: [0.42, -0.84, 0.05], chest: [0, 0.1, 0], spine: [0, 0, 0], tip: [0, 0, 0], head: [0.05, 0.1, 0], fl: [0.01, 0, 0.03], fr: [0.02, 0, -0.03], y: -0.01, jaw: 0, flare: 0 }],
   [K.dash, { chest: [0.5, 0, 0], spine: [0.25, 0, 0], head: [-0.5, 0, 0], y: -0.16, l: [0.55, -0.6, -0.4], r: [0.55, -0.6, -0.4], run: 0 }],
   [K.dash + 0.1, { run: 1.5, tip: [0.12, 0, 0] }],
   [K.bag - 0.08, { run: 1 }],

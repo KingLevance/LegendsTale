@@ -3,7 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 import { SPELLS } from '../../engine/content';
 import { battleStats } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
-import { bossAt, KRAMPUS as K, krampusAt } from '../krampusway';
+import { hisHeight } from '../krampus';
+import { bossAt, F, KRAMPUS as K, krampusAt } from '../krampusway';
 import { makeInput } from '../input';
 import { makeBattleSim, step } from '../sim';
 
@@ -64,6 +65,37 @@ describe('Krampus', () => {
     for (let i = 1; i < seen.length; i++) {
       if (seen[i].s < 0.1) continue;
       expect(Math.hypot(seen[i].boss[0] - seen[i - 1].boss[0], seen[i].boss[2] - seen[i - 1].boss[2])).toBeLessThan(2);
+    }
+  });
+
+  it('every time he’s gone, he’s there again off the ground and already on his way in', () => {
+    for (const [from, hit] of [[K.back, K.one], [K.there, K.two], [K.over, K.three], [K.again, K.drop]]) {
+      expect(hit - from).toBeLessThan(0.8);
+      let was = Infinity;
+      for (let s = from + 0.05; s <= hit; s += 0.05) {
+        const [him, it] = [krampusAt(s), bossAt(hit)];
+        const off = Math.hypot(him.x - it.x, him.y - it.y - 2, him.z - it.z);
+        expect(him.y).toBeGreaterThan(0.4);
+        // (Never stood waiting: nearer all the while, and most of it at the last.)
+        expect(off).toBeLessThan(was);
+        was = off;
+      }
+    }
+  });
+
+  it('what he hits goes the way he’s hitting, and he keeps to his own side of it after', () => {
+    const along = (p: { x: number; z: number }) => p.x * F[0] + p.z * F[1];
+    expect(along(krampusAt(K.one - 0.1))).toBeLessThan(along(bossAt(K.one)));
+    expect(along(bossAt(K.two))).toBeGreaterThan(along(bossAt(K.one)) + 5);
+    expect(along(krampusAt(K.two - 0.1))).toBeGreaterThan(along(bossAt(K.two)));
+    expect(along(bossAt(K.three))).toBeLessThan(along(bossAt(K.two)));
+    for (let s = K.lands; s < K.blow - 0.1; s += 0.05) expect(along(krampusAt(s))).toBeGreaterThan(along(bossAt(s)) + 0.9);
+  });
+
+  it('is the bigger of the two, but not by much', () => {
+    for (const boss of [3, 4.8, 6]) {
+      expect(hisHeight(boss)).toBeGreaterThan(boss);
+      expect(hisHeight(boss)).toBeLessThan(boss * 1.25);
     }
   });
 
