@@ -6865,6 +6865,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     input.cast = input.heavy = input.special = input.jumpHeld = false;
     input.spells.fill(false);
     sim.lock = null;
+    if (sim.player.shade) Object.assign(sim.player, { shade: null, rising: SURFACES });
   }
   // The last of the Sundering, or of the King: all there is to do is push.
   const sunder = sim.battle?.sunder ?? sim.battle?.king;
