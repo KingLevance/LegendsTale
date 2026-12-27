@@ -188,6 +188,8 @@ VOICES = {
     # The wind.
     'tempest': (2.4, lambda d: mix((up(wind(d, 250, 3800, 0.4), 1.6), 1), (up(wind(d, 500, 1600, 0.12), 1.6), 0.5), (beats('swish-9', run(14, d), 0.6), 0.5)),
                 lambda: mix((wind(2.2, 3000, 160, 0.8) * fall(2.2, 3), 1), (rec('sfx100v2_air_01', 0.7), 0.6), (sub(1.8, 110, 34), 0.9), (rec(BANG, 0.7), 0.5), (chord(notes(19, *OPEN), 2.4, (5000, 300)) * fall(2.4, 3), 0.35)), 2.4),
+    'stillwind': (2.0, lambda d: mix((up(wind(d, 220, 5200, 0.35), 2.4), 1), (up(wind(d, 900, 2400, 0.1), 2.8), 0.45), (up(choir(notes(7, 0, 7, 12), d, 0.5), 2.6), 0.5), (beats('swish-9', run(9, d, 1.8), 0.8), 0.4)),
+                  lambda: mix((beats('swish-9', [0, 0.05, 0.1], 0.3), 0.7), (wind(3, 5200, 140, 0.9) * fall(3, 2.6), 1), (rec('sfx100v2_air_01', 0.5), 0.8), (sub(2.8, 130, 26, 2.8), 1), (rec(BIG, 0.55), 0.7), (choir(notes(7, 0, 7, 12, 16), 4) * fall(4, 2.4), 0.6), (bell(hz(31), 3.2), 0.3)), 3.4),
     # And the light.
     'heavenpiercer': (0.5, lambda d: mix((up(chord(notes(24, *MAJOR), d, (800, 9000), up=0.4), 1.2), 0.8), (up(rec('spring_05', 0.5, back=True)[-round(d * SR):], 1.2), 0.5)),
                       lambda: mix((rec('swish-9', 0.3), 0.6), (rec('spring_03', 0.4), 0.7), (rec(BIG, 0.6), 0.9), (sub(2.6, 150, 27, 3), 1), (choir(notes(24, *MAJOR), 4) * fall(4, 2.6), 0.6), (bell(hz(36), 3.4), 0.4)), 3.2),

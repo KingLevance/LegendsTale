@@ -67,6 +67,7 @@ import './moves10';
 import './moves7';
 import './tidewyrm';
 import './whiteout';
+import './stillwind';
 import { melt, type Snow } from './snowfield';
 import './spellcuts4';
 import './pyrebeast';

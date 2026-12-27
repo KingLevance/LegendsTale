@@ -81,7 +81,7 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   that id, a `CAST` clip in `scene.ts`, and an icon (`scripts/make-icons.cjs`, registered in `src/ui/Icon.tsx`).
   `spells.test.ts` holds each one to roughly its listed worth, so a retune that doubles a spell fails there.
   A third book (Rend Reality, Genesis, Crescent Gale, Pyre Beast, Skyfall Spiral, Twin Thunderfangs, Hundredfold
-  Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs, Heavenbreak, Whiteout) follows; only Crescent Gale is an Act (`src/world/spells3.ts`). Add new spells after the
+  Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs, Heavenbreak, Whiteout, Stillwind) follows; only Crescent Gale is an Act (`src/world/spells3.ts`). Add new spells after the
   second book's thirty-two (the test slices the books by position). Blood Draw (`spells6.ts`) is eight in one, chosen
   by the roll in `castSpell`; `secret` in its row keeps it out of the teachers' lists and the spoils. The Long Way Down
   and Subjugate are `secret` too: they're won on the King's Stair (steps 40 and 90) and nowhere else.
@@ -89,7 +89,7 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   (`OUT`, `KNEELS`), and puts people out through `damageUnit` with `faints` set, so nothing is counted as a blow: no
   damage in the report, no menace, no surge, one reserve each. `cowed` on a unit is how long it's kept on a knee. Its sounds are
   mixed by `scripts/mix-look-voice.sh`.
-- Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts4.ts` to `spellcuts7.ts`, `tidewyrm.ts`, `whiteout.ts`, `pyrebeast.ts`, `moves7.ts`), registered with
+- Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts4.ts` to `spellcuts7.ts`, `tidewyrm.ts`, `whiteout.ts`, `stillwind.ts`, `pyrebeast.ts`, `moves7.ts`), registered with
   `defineMove` under the spell's id. `castSpell` looks for `cutDef(spell.id)` first and, finding one, plays it through
   `beginCut(..., spell = true)` like a special move (the banner says GREAT SPELL; the surge meter is untouched). A big
   spell belongs here: seen from the gameplay camera, behind the caster, it reads as small and cheap however much is

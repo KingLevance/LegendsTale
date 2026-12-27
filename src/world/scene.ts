@@ -550,6 +550,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   hundredpalms: { clip: 'Unarmed_Melee_Attack_Punch_A', time: 0.3 },
   tidewyrm: { clip: 'Spellcast_Raise', time: 1.2 },
   whiteout: { clip: 'Spellcast_Raise', time: 1.2 },
+  stillwind: { clip: 'Idle', time: 0.6 },
   blackpyre: { clip: 'Spellcast_Shoot', time: 0.5 },
   gravemoon: { clip: 'Spellcast_Raise', time: 1.4 },
   stormdrake: { clip: 'Spellcast_Raise', time: 1.4 },
@@ -2141,6 +2142,7 @@ export class WorldScene {
       const from = riseAt(id);
       const till = own.blow - HUSH;
       const now = (t: number) => h.at < t && cut.t >= t;
+      if (own.still !== undefined && now(own.still)) playVoice(id, 'hush', from - own.still);
       if (now(from)) playVoice(id, 'rise', till - from);
       if (now(till)) playVoice(id, 'hush', HUSH);
       if (now(own.blow)) {
