@@ -161,14 +161,22 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
       <View pointerEvents="box-none" style={[styles.bottomCenter, hud.near && hud.way && !borrowed ? { bottom: 26 } : null]}>
         {hud.yard && (borrowed || (!hud.way && !packing)) ? (
           <Hint>{`${borrowed ? `Trying out: ${borrowed} · ` : 'Training yard · '}special always ready · no spell cooldowns`}</Hint>
-        ) : away ? null : hud.near ? (
+        ) : away ? null : hud.near?.id === 'pet' ? (
+          // (It's nearly always by you, so it's a word in the corner of your eye, and not a sign.)
+          <Enter key={hud.near.name}>
+          <Pressable onPress={onTalk} hitSlop={12} style={styles.petTag} accessibilityRole="button" accessibilityLabel={lodge === 'pets' ? `Say hello to ${hud.near.name}` : `Pet or feed ${hud.near.name}`}>
+            <Icon name="pets" size={20} />
+            <Text style={styles.petName} numberOfLines={1}>{hud.near.name}</Text>
+          </Pressable>
+          </Enter>
+        ) : hud.near ? (
           <Enter key={hud.near.name}>
           <Pressable onPress={onTalk} style={[styles.talk, GOLD]} accessibilityRole="button" accessibilityLabel={`Visit ${hud.near.name}`}>
             <View style={[styles.talkIn, TALK]}>
               <Icon name={stationIcon(hud.near)} size={40} />
               <View style={{ flexShrink: 1 }}>
                 <Text style={styles.talkText} numberOfLines={1}>{hud.near.name}</Text>
-                <Text style={styles.talkSub}>{hud.near.id === 'pet' ? (lodge === 'pets' ? 'Tap to say hello' : 'Tap to pet or feed') : hud.near.id === 'meet' ? 'Tap to say hello' : hud.near.id === 'bed' ? (hud.lying ? 'Tap to get up' : 'Tap to lie down') : hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'lodge' || hud.near.id === 'mine' || hud.near.id === 'study' || hud.near.id === 'petroom' ? 'Tap to go in' : hud.near.id === 'neighbor' ? (storyOf(hero).wrote ? 'Tap to slip the letter under it' : 'Tap to knock') : hud.near.id === 'desk' ? (letterFor(hero) && !storyOf(hero).wrote ? 'Tap to write to Perrin' : 'Tap to read your notebook') : hud.near.id === 'tower' ? (towerOpen(hero) ? 'Tap to go in' : 'By invitation only') : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
+                <Text style={styles.talkSub}>{hud.near.id === 'meet' ? 'Tap to say hello' : hud.near.id === 'bed' ? (hud.lying ? 'Tap to get up' : 'Tap to lie down') : hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'lodge' || hud.near.id === 'mine' || hud.near.id === 'study' || hud.near.id === 'petroom' ? 'Tap to go in' : hud.near.id === 'neighbor' ? (storyOf(hero).wrote ? 'Tap to slip the letter under it' : 'Tap to knock') : hud.near.id === 'desk' ? (letterFor(hero) && !storyOf(hero).wrote ? 'Tap to write to Perrin' : 'Tap to read your notebook') : hud.near.id === 'tower' ? (towerOpen(hero) ? 'Tap to go in' : 'By invitation only') : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
               </View>
             </View>
           </Pressable>
@@ -472,6 +480,8 @@ const styles = StyleSheet.create({
   struck: { position: 'absolute', width: 46, height: 6, borderRadius: 3, borderWidth: 1.5, borderColor: INK, backgroundColor: '#ff4a4a', transform: [{ rotate: '-45deg' }] },
   corners: { flexDirection: 'row', gap: spacing.sm },
   bottomCenter: { position: 'absolute', left: 0, right: 0, bottom: 14, alignItems: 'center' },
+  petTag: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 14, paddingLeft: 7, paddingRight: 11, paddingVertical: 3, backgroundColor: 'rgba(24, 18, 44, 0.5)', opacity: 0.88 },
+  petName: { ...type.small, ...shade, fontFamily: fonts.heavy, fontSize: 13, color: '#ffffff' },
   talk: { borderRadius: 17, borderWidth: 2, borderColor: INK, padding: 2.5 },
   talkIn: { flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 12.5, borderWidth: 1.5, borderColor: INK, paddingLeft: 7, paddingRight: 18, paddingVertical: 4 },
   talkText: { ...type.name, ...shade, fontSize: 17, lineHeight: 21, color: '#ffffff', textShadowRadius: 1 },

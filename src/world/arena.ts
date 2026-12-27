@@ -315,14 +315,14 @@ export const PETROOM = 3;
 export const STUDY = 6;
 export const NEIGHBOR = 7;
 export const MINE = 8;
-export const DESK_Z = -5.5;
+export const DESK_Z = -7.5;
 /** Your bed: where you stand by it, and where you lie on it (how high, and which way you'd be facing, stood up). */
-export const BED = { x: -3.3, z: -0.4, lie: { x: -5.1, y: 0.8, z: -0.8, yaw: 0 } };
-export const ROOM_R = 7.4;
-/** Venn's room: how big it is, where the desk is, and where Venn stands. */
-export const STUDY_R = 11;
-export const VENN_DESK = -6.2;
-export const VENN_AT: [number, number] = [2.5, -4.4];
+export const BED = { x: -5.2, z: -0.4, lie: { x: -7, y: 0.8, z: -0.8, yaw: 0 } };
+export const ROOM_R = 9.4;
+/** Venn's room: how big it is (half as big again as yours: you say as much, so keep it so), where the desk is, and where Venn stands. */
+export const STUDY_R = 14;
+export const VENN_DESK = -8.4;
+export const VENN_AT: [number, number] = [2.5, -6.6];
 const thing = (x: number, z: number, r: number, h: number): Obstacle => ({ kind: 'prop', x, z, r, h, rot: 0, s: 1 });
 /** Lantern House: the hall at the bottom of it. (`from`: you've just come out of your room, or Venn's, or the pets'.) */
 export function makeLodge(perrin: boolean, from?: 'room' | 'study' | 'pets'): Arena {
@@ -349,22 +349,22 @@ export function makeRoom(): Arena {
   const stations: Station[] = [
     { id: 'desk', name: 'Your Desk', keeper: '', x: 0, z: DESK_Z + 1, rot: 0, color: '#ffc46a' },
     { id: 'bed', name: 'Your Bed', keeper: '', x: BED.x, z: BED.z, rot: 0, color: '#ffc46a' },
-    { id: 'leave', name: 'Lantern House', keeper: '', x: 0, z: 6, rot: Math.PI, color: '#ffc46a' },
+    { id: 'leave', name: 'Lantern House', keeper: '', x: 0, z: ROOM_R - 1.4, rot: Math.PI, color: '#ffc46a' },
   ];
-  const obstacles = [thing(-0.6, DESK_Z, 0.65, 1), thing(0.6, DESK_Z, 0.65, 1), thing(-4.9, -1.4, 1.2, 0.8), thing(-4.9, 0.6, 1.2, 0.8), thing(5.4, -2.6, 1, 2), thing(5.6, 1.6, 0.8, 2)];
-  return { kind: 'hub', biome: 'city', halfX: ROOM_R, halfZ: ROOM_R, round: true, walk: ROOM_R, lodge: { place: 'room', perrin: false }, contract: 'hall-room', seed: 11, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 3.2 }, { x: 0, z: 3.2 }], points: [], stations };
+  const obstacles = [thing(-0.6, DESK_Z, 0.65, 1), thing(0.6, DESK_Z, 0.65, 1), thing(-6.8, -1.4, 1.2, 0.8), thing(-6.8, 0.6, 1.2, 0.8), thing(7.4, -2.6, 1, 2), thing(7.6, 1.6, 0.8, 2), thing(5, 5, 0.9, 1)];
+  return { kind: 'hub', biome: 'city', halfX: ROOM_R, halfZ: ROOM_R, round: true, walk: ROOM_R, lodge: { place: 'room', perrin: false }, contract: 'hall-room', seed: 11, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 4.4 }, { x: 0, z: 4.4 }], points: [], stations };
 }
 /** ...and Venn's, which is a good deal bigger. */
 export function makeStudy(): Arena {
   const stations: Station[] = [
-    { id: 'venn', name: 'Grandmaster Venn', keeper: 'Grandmaster Venn', x: 1.6, z: -2.6, stand: VENN_AT, rot: 0, color: '#e9c46a' },
-    { id: 'leave', name: 'Lantern House', keeper: '', x: 0, z: 9.4, rot: Math.PI, color: '#ffc46a' },
+    { id: 'venn', name: 'Grandmaster Venn', keeper: 'Grandmaster Venn', x: 1.6, z: VENN_AT[1] + 1.8, stand: VENN_AT, rot: 0, color: '#e9c46a' },
+    { id: 'leave', name: 'Lantern House', keeper: '', x: 0, z: STUDY_R - 1.6, rot: Math.PI, color: '#ffc46a' },
   ];
   const obstacles = [thing(VENN_AT[0], VENN_AT[1], 0.5, 1.8)];
   // The desk; the chairs by the fire, and the table between them; the bed, and the cupboard.
   for (const x of [-1.5, 0, 1.5]) obstacles.push(thing(x, VENN_DESK, 0.85, 1));
-  obstacles.push(thing(6.6, -1.9, 0.9, 1), thing(6.6, 1.9, 0.9, 1), thing(6.9, 0, 0.5, 1), thing(-7.2, -4.9, 1.6, 1), thing(-6.2, -3.7, 1.3, 1), thing(7.6, -7, 1.1, 2));
-  return { kind: 'hub', biome: 'city', halfX: STUDY_R, halfZ: STUDY_R, round: true, walk: STUDY_R, lodge: { place: 'study', perrin: false }, contract: 'hall-study', seed: 12, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 4.2 }, { x: 0, z: 4.2 }], points: [], stations };
+  obstacles.push(thing(9.6, -1.9, 0.9, 1), thing(9.6, 1.9, 0.9, 1), thing(9.9, 0, 0.5, 1), thing(-9.6, -6.6, 1.6, 1), thing(-8.6, -5.4, 1.3, 1), thing(9.8, -9, 1.1, 2));
+  return { kind: 'hub', biome: 'city', halfX: STUDY_R, halfZ: STUDY_R, round: true, walk: STUDY_R, lodge: { place: 'study', perrin: false }, contract: 'hall-study', seed: 12, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 6 }, { x: 0, z: 6 }], points: [], stations };
 }
 
 const COVER: Record<Biome, ObstacleKind[]> = {

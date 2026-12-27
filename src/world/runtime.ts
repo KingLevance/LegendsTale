@@ -5,6 +5,7 @@ import { ELEMENT_COLOR, SPELLS, STAFFS } from '../engine/content';
 import { hangsAt } from '../engine/feather';
 import { battleStats, BattleStats, rankOf, scrollFor } from '../engine/game';
 import { nightLabel } from './night';
+import { COUNTER_Z } from './petroom';
 import { siegeLabel } from './siege';
 import { causeLabel } from './cause';
 import { stalkLabel } from './stalk';
@@ -455,8 +456,8 @@ export class WorldRuntime {
       const [x, z] = doorOf(NEIGHBOR, HALL_R - (council.view === 'slip' ? 1.75 : 1.2));
       const a = (NEIGHBOR / 12) * Math.PI * 2;
       Object.assign(p, { x, z, yaw: a, vx: 0, vz: 0 });
-    } else if (council && !this.sim.council && lodge === 'study') Object.assign(p, { x: -0.5, z: -0.9, yaw: Math.atan2(VENN_AT[0] + 0.5, VENN_AT[1] + 0.9), vx: 0, vz: 0 });
-    else if (council && !this.sim.council) Object.assign(p, { x: 0, z: lodge === 'room' ? DESK_Z + 1.25 : lodge === 'pets' ? -3.4 : lodge ? 0.4 : 3.9, yaw: Math.PI, vx: 0, vz: 0 });
+    } else if (council && !this.sim.council && lodge === 'study') Object.assign(p, { x: VENN_AT[0] - 3, z: VENN_AT[1] + 3.5, yaw: Math.atan2(3, -3.5), vx: 0, vz: 0 });
+    else if (council && !this.sim.council) Object.assign(p, { x: 0, z: lodge === 'room' ? DESK_Z + 1.25 : lodge === 'pets' ? COUNTER_Z + 5.7 : lodge ? 0.4 : 3.9, yaw: Math.PI, vx: 0, vz: 0 });
     if (!council && this.sim.council) Object.assign(this.input, { camYaw: p.yaw + Math.PI, camPitch: 0.2 });
     this.sim.council = council;
   }

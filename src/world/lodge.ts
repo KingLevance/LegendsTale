@@ -4,7 +4,7 @@
 import { catnap } from './animals';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DESK_Z, HALL_R, MINE, NEIGHBOR, PETROOM, ROOM_R, STUDY, STUDY_R, VENN_DESK } from './arena';
+import { BED, DESK_Z, HALL_R, MINE, NEIGHBOR, PETROOM, ROOM_R, STUDY, STUDY_R, VENN_DESK } from './arena';
 import { paint } from './art';
 import { box, rod, tint } from './halls';
 import type { Glow } from './lighting';
@@ -56,7 +56,7 @@ export class Lodge {
     if (place === 'hall') this.hall(lit, glows);
     else if (place === 'study') this.study(lit, glows);
     else this.room(lit, glows, quilt);
-    this.glow = place === 'hall' ? { x: 11, y: 1.6, z: 6.4, color: '#ffa04a', power: 14, reach: 11 } : place === 'study' ? { x: 8.6, y: 1.7, z: 0, color: '#ffa04a', power: 14, reach: 12 } : { x: 0.95, y: 1.7, z: DESK_Z + 0.2, color: '#ffc878', power: 7, reach: 8 };
+    this.glow = place === 'hall' ? { x: 11, y: 1.6, z: 6.4, color: '#ffa04a', power: 14, reach: 11 } : place === 'study' ? { x: STUDY_R - 2.4, y: 1.7, z: 0, color: '#ffa04a', power: 17, reach: 15 } : { x: 0.95, y: 1.7, z: DESK_Z + 0.2, color: '#ffc878', power: 9, reach: 10.5 };
     this.power = this.glow.power;
     const mesh = new THREE.Mesh(mergeGeometries(lit)!, paint('#ffffff', { vertexColors: true }));
     mesh.receiveShadow = true;
@@ -202,7 +202,7 @@ export class Lodge {
 
   private room(lit: Geo[], glows: Geo[], quilt: string) {
     const R = ROOM_R + 0.3;
-    const HIGH = 4;
+    const HIGH = 4.6;
     for (let i = 0; i < 16; i++) {
       // Boards, run on under the wall.
       const x = -R + ((i + 0.5) / 16) * 2 * R;
@@ -215,7 +215,7 @@ export class Lodge {
     lit.push(inside(new THREE.ConeGeometry(R + 0.1, 2.8, 36, 1, true).translate(0, HIGH + 1.4, 0), '#8f6a8a', 1));
     for (let i = 0; i < 6; i++) lit.push(tint(new THREE.CylinderGeometry(0.1, 0.1, Math.hypot(R, 2.8), 5).rotateZ(Math.atan2(R, 2.8)).translate(-R / 2, HIGH + 1.36, 0).rotateY((i / 6) * TAU), DARK));
     // The rug.
-    for (const [r0, r1, c] of [[0, 1.7, quilt], [1.7, 1.95, GOLD], [1.95, 2.5, shade(quilt, 0.7)]] as const) lit.push(tint(new THREE.RingGeometry(r0, r1, 32).rotateX(-Math.PI / 2).translate(0, 0.045, 0.6), c));
+    for (const [r0, r1, c] of [[0, 2.3, quilt], [2.3, 2.6, GOLD], [2.6, 3.3, shade(quilt, 0.7)]] as const) lit.push(tint(new THREE.RingGeometry(r0, r1, 32).rotateX(-Math.PI / 2).translate(0, 0.045, 0.6), c));
     // The window over the desk, and the city outside it, a good deal further down than it ought to be.
     const arch = (w: number, h: number) => new THREE.Shape().moveTo(-w, 0).lineTo(w, 0).lineTo(w, h).absarc(0, h, w, 0, Math.PI, false) as THREE.Shape;
     const wz = -R + 0.42;
@@ -236,30 +236,34 @@ export class Lodge {
     glows.push(tint(new THREE.SphereGeometry(0.08, 7, 6).scale(1, 2, 1).translate(0.95, 1.55, DESK_Z + 0.1), '#ffd27a'));
     for (const [i, c] of ['#a8433a', '#3f7f6a', '#c08a3a'].entries()) lit.push(box(0.62 - i * 0.05, 0.1, 0.44, -0.9, 1.07 + i * 0.1, DESK_Z - 0.1, c));
     // The bed, and somebody else's cat.
-    lit.push(box(1.9, 0.36, 3.3, -4.9, 0.32, -0.4, WOOD), box(1.75, 0.24, 3.1, -4.9, 0.6, -0.4, CREAM), box(1.86, 0.2, 2.1, -4.9, 0.68, 0.12, quilt), box(1.88, 0.21, 0.3, -4.9, 0.69, -0.85, GOLD), box(1.3, 0.22, 0.6, -4.9, 0.8, -1.55, '#ffffff'), box(2, 1.5, 0.16, -4.9, 0.75, -2.1, DARK), box(2, 0.8, 0.16, -4.9, 0.4, 1.3, DARK));
+    const bed = BED.lie.x + 0.2;
+    lit.push(box(1.9, 0.36, 3.3, bed, 0.32, -0.4, WOOD), box(1.75, 0.24, 3.1, bed, 0.6, -0.4, CREAM), box(1.86, 0.2, 2.1, bed, 0.68, 0.12, quilt), box(1.88, 0.21, 0.3, bed, 0.69, -0.85, GOLD), box(1.3, 0.22, 0.6, bed, 0.8, -1.55, '#ffffff'), box(2, 1.5, 0.16, bed, 0.75, -2.1, DARK), box(2, 0.8, 0.16, bed, 0.4, 1.3, DARK));
     const FUR = '#3a3440';
     const cat: Geo[] = [];
     cat.push(tint(new THREE.SphereGeometry(0.34, 10, 7).scale(1.2, 0.62, 1).translate(-4.6, 0.95, 0.5), FUR), bead(0.19, -4.24, 1, 0.72, FUR), tint(new THREE.TorusGeometry(0.36, 0.06, 5, 12, 3).rotateX(Math.PI / 2).translate(-4.6, 0.84, 0.52), FUR));
     for (const x of [-4.34, -4.15]) cat.push(tint(new THREE.ConeGeometry(0.06, 0.13, 4).translate(x, 1.19, 0.72), FUR));
     this.cat = new THREE.Mesh(mergeGeometries(cat.map((g) => (g.index ? g.toNonIndexed() : g).translate(4.6, -0.78, -0.5)))!, paint('#ffffff', { vertexColors: true }));
-    this.cat.position.set(-4.5, 0.78, 0.55);
+    this.cat.position.set(bed + 0.4, 0.78, 0.55);
     this.group.add(this.cat);
     // Somewhere for your clothes, somewhere for your books, and a hook for your hat.
-    lit.push(box(1.1, 2.9, 1.9, 5.9, 1.45, -2.6, WOOD, 0.85), box(0.06, 2.5, 0.84, 5.33, 1.45, -3.05, DARK), box(0.06, 2.5, 0.84, 5.33, 1.45, -2.15, DARK), box(1.2, 0.16, 2.1, 5.9, 2.95, -2.6, GOLD));
-    lit.push(box(0.7, 2.7, 2, 6.4, 1.35, 1.7, DARK));
-    for (let k = 0; k < 24; k++) lit.push(box(0.3, 0.42 + ((k * 5) % 4) * 0.05, 0.17, 6.08, 0.62 + Math.floor(k / 8) * 0.78, 0.98 + (k % 8) * 0.205, DOORS[(k * 5) % DOORS.length]));
-    for (let k = 0; k < 4; k++) lit.push(box(0.6, 0.07, 1.9, 6.2, 0.36 + k * 0.78, 1.7, WOOD));
+    lit.push(box(1.1, 2.9, 1.9, 7.9, 1.45, -2.6, WOOD, 0.85), box(0.06, 2.5, 0.84, 7.33, 1.45, -3.05, DARK), box(0.06, 2.5, 0.84, 7.33, 1.45, -2.15, DARK), box(1.2, 0.16, 2.1, 7.9, 2.95, -2.6, GOLD));
+    lit.push(box(0.7, 2.7, 2, 8.4, 1.35, 1.7, DARK));
+    for (let k = 0; k < 24; k++) lit.push(box(0.3, 0.42 + ((k * 5) % 4) * 0.05, 0.17, 8.08, 0.62 + Math.floor(k / 8) * 0.78, 0.98 + (k % 8) * 0.205, DOORS[(k * 5) % DOORS.length]));
+    for (let k = 0; k < 4; k++) lit.push(box(0.6, 0.07, 1.9, 8.2, 0.36 + k * 0.78, 1.7, WOOD));
+    // And, now there's the room for it, somewhere to sit and read them.
+    lit.push(...chair(quilt).map((g) => g.rotateY(-Math.PI * 0.75).translate(5, 0, 5)), rod(0.42, 0.42, 0.07, 6.5, 0.66, 3.9, WOOD, 14), rod(0.09, 0.07, 0.66, 6.5, 0, 3.9, DARK, 7), box(0.4, 0.09, 0.3, 6.42, 0.78, 3.95, '#a8433a'), box(0.36, 0.08, 0.28, 6.42, 0.865, 3.95, '#3f7f6a'));
+    lamp(lit, glows, 6.72, 1.0, 3.75, 0.9);
     // The door.
     lit.push(box(1.9, 3.1, 0.2, 0, 1.55, R - 0.25, '#2f7f8a', 0.82), box(2.5, 0.26, 0.4, 0, 3.22, R - 0.25, GOLD), bead(0.09, -0.68, 1.45, R - 0.45, GOLD));
     for (const x of [-1.1, 1.1]) lit.push(box(0.26, 3.2, 0.34, x, 1.6, R - 0.25, GOLD));
-    lit.push(rod(0.03, 0.03, 1.4, 0, 3.75, 0, GOLD, 5));
-    lamp(lit, glows, 0, 3.5, 0, 2.2);
+    lit.push(rod(0.03, 0.03, HIGH - 1.45, 0, 4.2, 0, GOLD, 5));
+    lamp(lit, glows, 0, 3.95, 0, 2.6);
   }
 
   /** Venn's: two floors of books, a fire, and a desk where all those letters were written. */
   private study(lit: Geo[], glows: Geo[]) {
     const R = STUDY_R + 0.3;
-    const HIGH = 8.4;
+    const HIGH = 9.2;
     const UP = 4.4;
     const PLUM = '#7a2f45';
     const GREEN = '#4f7d70';
@@ -272,13 +276,13 @@ export class Lodge {
     };
     // The floor, laid in a ring of points, and a carpet nearly as big as your whole room.
     for (let k = 0; k < 5; k++) for (let i = 0; i < 24; i++) lit.push(tint(new THREE.RingGeometry((k * R) / 5, ((k + 1) * R) / 5 + 0.02, 2, 1, (i / 24) * TAU, TAU / 24).rotateX(-Math.PI / 2), shade('#9a6440', (i + k) % 2 ? 0.92 : 1.08)));
-    for (const [r0, r1, c] of [[0, 1, GOLD], [1, 4.2, PLUM], [4.2, 4.45, GOLD], [4.45, 5.2, '#2f4f5a'], [5.2, 5.4, GOLD]] as const) lit.push(tint(new THREE.RingGeometry(r0, r1, 48).rotateX(-Math.PI / 2).translate(0, 0.04, 0.4), c));
-    for (let i = 0; i < 16; i++) lit.push(tint(new THREE.CircleGeometry(0.2, 4).rotateX(-Math.PI / 2).translate(Math.sin((i / 16) * TAU) * 3.5, 0.05, 0.4 + Math.cos((i / 16) * TAU) * 3.5), GOLD));
+    for (const [r0, r1, c] of [[0, 1.2, GOLD], [1.2, 5.4, PLUM], [5.4, 5.7, GOLD], [5.7, 6.6, '#2f4f5a'], [6.6, 6.9, GOLD]] as const) lit.push(tint(new THREE.RingGeometry(r0, r1, 48).rotateX(-Math.PI / 2).translate(0, 0.04, 0.4), c));
+    for (let i = 0; i < 20; i++) lit.push(tint(new THREE.CircleGeometry(0.22, 4).rotateX(-Math.PI / 2).translate(Math.sin((i / 20) * TAU) * 4.5, 0.05, 0.4 + Math.cos((i / 20) * TAU) * 4.5), GOLD));
     // The walls, panelled to waist height, and a ceiling like the inside of a bell, painted with stars.
     lit.push(inside(new THREE.CylinderGeometry(R, R, HIGH, 48, 1, true).translate(0, HIGH / 2, 0), GREEN, 0.85), inside(new THREE.CylinderGeometry(R - 0.08, R - 0.08, 1.2, 48, 1, true).translate(0, 0.6, 0), WOOD));
     for (const [y, r, c] of [[1.2, 0.08, GOLD], [HIGH, 0.22, GOLD], [0.1, 0.14, DARK]] as const) lit.push(tint(new THREE.TorusGeometry(R - 0.06, r, 5, 48).rotateX(Math.PI / 2).translate(0, y, 0), c));
     lit.push(inside(new THREE.SphereGeometry(R + 0.1, 32, 8, 0, TAU, 0, Math.PI / 2).scale(1, 0.38, 1).translate(0, HIGH, 0), '#34406e', 1));
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 90; i++) {
       const [a, e] = [i * 2.4, 0.2 + ((i * 37) % 100) / 78];
       const r = R - 0.15;
       glows.push(tint(new THREE.CircleGeometry(0.05 + ((i * 7) % 4) * 0.018, 5).rotateX(Math.PI / 2).translate(Math.sin(a) * Math.cos(e) * r, HIGH + Math.sin(e) * r * 0.38, Math.cos(a) * Math.cos(e) * r), i % 5 ? '#ffe9b0' : '#ffffff'));
@@ -307,19 +311,19 @@ export class Lodge {
           }
         }
       });
-    for (let i = 0; i < 12; i++) if (i !== 6) shelf(((i + 0.5) / 12) * TAU, 3.6, 2.9, UP);
-    for (const a of [-1.95, -1.55, -1.15, -0.75, 0.62]) shelf(a, 3.3, 3.7, 0);
+    for (let i = 0; i < 12; i++) if (i !== 6) shelf(((i + 0.5) / 12) * TAU, 4.6, 2.9, UP);
+    for (const a of [-1.95, -1.55, -1.15, -0.75, 0.62]) shelf(a, 4.2, 3.7, 0);
     // The ladder up to the gallery.
     for (const x of [-0.42, 0.42]) lit.push(at(-1.35, box(0.09, 4.9, 0.09, 0, 0, 0, GOLD).rotateX(-0.2).translate(x, 2.35, 1.15)));
     for (let k = 0; k < 11; k++) lit.push(at(-1.35, box(0.84, 0.07, 0.08, 0, 0.3 + k * 0.42, 1.55 - k * 0.083, WOOD)));
     // A window three times the size of yours, and the city a long way down outside it.
     const arch = (w: number, h: number) => new THREE.Shape().moveTo(-w, 0).lineTo(w, 0).lineTo(w, h).absarc(0, h, w, 0, Math.PI, false) as THREE.Shape;
     both(Math.PI, (l, g) => {
-      const [W, Y, H] = [2.5, 1.35, 3.1];
-      g.push(tint(new THREE.ShapeGeometry(arch(W, H), 18).translate(0, Y, 0.5), '#3d4f9a'), tint(new THREE.CircleGeometry(0.55, 20).translate(1.15, Y + 4.3, 0.52), '#fff3c8'));
-      for (let i = 0; i < 34; i++) g.push(tint(new THREE.CircleGeometry(0.025 + ((i * 5) % 3) * 0.012, 5).translate(-2.2 + ((i * 47) % 100) / 23, Y + 1.5 + ((i * 29) % 60) / 27, 0.52), '#ffffff'));
-      for (let i = 0; i < 15; i++) {
-        const [x, h] = [-2.28 + i * 0.326, 0.35 + ((i * 7) % 5) * 0.16];
+      const [W, Y, H] = [2.95, 1.35, 3.4];
+      g.push(tint(new THREE.ShapeGeometry(arch(W, H), 18).translate(0, Y, 0.5), '#3d4f9a'), tint(new THREE.CircleGeometry(0.6, 20).translate(1.3, Y + 4.7, 0.52), '#fff3c8'));
+      for (let i = 0; i < 40; i++) g.push(tint(new THREE.CircleGeometry(0.025 + ((i * 5) % 3) * 0.012, 5).translate(-2.55 + ((i * 47) % 100) / 19.5, Y + 1.5 + ((i * 29) % 60) / 27, 0.52), '#ffffff'));
+      for (let i = 0; i < 18; i++) {
+        const [x, h] = [-2.77 + i * 0.326, 0.35 + ((i * 7) % 5) * 0.16];
         g.push(tint(new THREE.PlaneGeometry(0.31, h).translate(x, Y + h / 2, 0.53), '#232b5c'), tint(new THREE.CircleGeometry(0.2, 3).rotateZ(Math.PI / 2).translate(x, Y + 0.05 + h, 0.531), '#2b3468'));
         for (let q = 0; q < 1 + (i % 3); q++) g.push(tint(new THREE.PlaneGeometry(0.05, 0.08).translate(x + (q % 2 ? 0.07 : -0.06), Y + 0.15 + q * 0.17, 0.54), '#ffcf7a'));
       }
@@ -343,11 +347,11 @@ export class Lodge {
     glows.push(tint(new THREE.TorusGeometry(0.16, 0.022, 5, 16).rotateX(Math.PI / 2).translate(-0.55, 1.14, Z + 0.3), '#ff6a4a'));
     lit.push(...chair(PLUM).map((g) => g.translate(0, 0.02, Z - 1.35)));
     // More of the same, hung up on a string to dry, from the bookcase to the window and from the window to the cupboard.
-    for (const [x0, z0, x1, z1] of [[-9.3, -4.2, -3.5, -9.4], [3.5, -9.4, 9.2, -4.6]]) {
-      for (let k = 0; k < 13; k++) {
+    for (const [x0, z0, x1, z1] of [[-11.9, -5.4, -4.6, -11.9], [4.6, -11.9, 11.7, -5.9]]) {
+      for (let k = 0; k < 16; k++) {
         const hang = (t: number): [number, number, number] => [x0 + (x1 - x0) * t, 3.75 - 0.55 * Math.sin(t * Math.PI), z0 + (z1 - z0) * t];
-        const [x, y, z] = hang(k / 13);
-        const [nx, ny, nz] = hang((k + 1) / 13);
+        const [x, y, z] = hang(k / 16);
+        const [nx, ny, nz] = hang((k + 1) / 16);
         const yaw = Math.atan2(z0 - z1, x1 - x0);
         lit.push(box(Math.hypot(nx - x, nz - z), 0.03, 0.03, 0, 0, 0, CREAM).rotateZ(Math.atan2(ny - y, Math.hypot(nx - x, nz - z))).rotateY(yaw).translate((x + nx) / 2, (y + ny) / 2, (z + nz) / 2));
         if (k && k % 5) lit.push(box(0.44, 0.62, 0.02, 0, -0.32, 0, k % 4 ? '#fff6dc' : '#f0dcb4').rotateZ(((k * 5) % 3) * 0.05 - 0.05).rotateY(yaw).translate(x, y, z), box(0.07, 0.13, 0.07, x, y, z, k % 2 ? '#a8433a' : GOLD));
@@ -361,9 +365,9 @@ export class Lodge {
       l.push(rod(0.14, 0.14, 0.34, -1.6, 3.29, 0.5, '#3f6fc0', 10), rod(0.1, 0.16, 0.42, 1.7, 3.29, 0.5, GOLD, 10));
     });
     const seat = (x: number, z: number, a: number, c: string) => lit.push(...chair(c).map((g) => g.rotateY(a).translate(x, 0, z)));
-    seat(6.6, -1.9, 0.75, PLUM);
-    seat(6.6, 1.9, Math.PI - 0.75, '#3f6a5e');
-    lit.push(rod(0.6, 0.6, 0.08, 6.9, 0.72, 0, WOOD, 16), rod(0.12, 0.09, 0.72, 6.9, 0, 0, DARK, 8), rod(0.2, 0.22, 0.2, 6.8, 0.8, 0.1, '#8fc0d8', 10), rod(0.24, 0.24, 0.03, 7.1, 0.8, -0.2, CREAM, 12), bead(0.08, 7.08, 0.86, -0.2, '#c08a3a', 6));
+    seat(9.6, -1.9, 0.75, PLUM);
+    seat(9.6, 1.9, Math.PI - 0.75, '#3f6a5e');
+    lit.push(rod(0.6, 0.6, 0.08, 9.9, 0.72, 0, WOOD, 16), rod(0.12, 0.09, 0.72, 9.9, 0, 0, DARK, 8), rod(0.2, 0.22, 0.2, 9.8, 0.8, 0.1, '#8fc0d8', 10), rod(0.24, 0.24, 0.03, 10.1, 0.8, -0.2, CREAM, 12), bead(0.08, 10.08, 0.86, -0.2, '#c08a3a', 6));
     // The lunch cupboard, standing open. (There's cheese.)
     both((3 * Math.PI) / 4, (l) => {
       l.push(box(2.2, 3.1, 0.12, 0, 1.55, 0.1, '#d8a860'), box(2.4, 0.2, 1, 0, 3.15, 0.45, GOLD), box(2.4, 0.3, 1, 0, 0.15, 0.45, WOOD));
@@ -374,7 +378,7 @@ export class Lodge {
       for (let k = 0; k < 5; k++) l.push(bead(0.13, -0.75 + k * 0.36, 2.51, 0.5, k % 2 ? '#c8443a' : '#8ab04a', 7));
     }, R - 0.6);
     // A bed with curtains round it.
-    const bed = (g: Geo) => g.rotateY(Math.PI / 4).translate(-7, 0, -4.7);
+    const bed = (g: Geo) => g.rotateY(Math.PI / 4).translate(-9.4, 0, -6.4);
     lit.push(...[box(2.7, 0.45, 3.5, 0, 0.36, 0, DARK), box(2.55, 0.3, 3.35, 0, 0.72, 0, CREAM), box(2.66, 0.24, 2.4, 0, 0.82, 0.45, PLUM), box(2.68, 0.25, 0.35, 0, 0.83, -0.65, GOLD), box(0.95, 0.28, 0.62, -0.62, 0.98, -1.25, '#ffffff'), box(0.95, 0.28, 0.62, 0.62, 0.98, -1.25, '#ffffff'), box(2.9, 2, 0.18, 0, 1.2, -1.75, DARK), box(3, 0.3, 3.75, 0, 3.42, 0, PLUM), box(3.1, 0.1, 3.85, 0, 3.28, 0, GOLD)].map(bed));
     for (const x of [-1.32, 1.32]) for (const z of [-1.7, 1.7]) lit.push(bed(box(0.16, 3.3, 0.16, x, 1.65, z, DARK)), bed(rod(0.2, 0.12, 2.4, x * 0.96, 0.9, z * 0.93, PLUM, 7)));
     // The clock, which is always behind.
@@ -386,8 +390,8 @@ export class Lodge {
     lit.push(box(3.2, 3.5, 0.22, 0, 1.75, R - 0.25, PLUM, 0.82), box(0.07, 3.4, 0.28, 0, 1.7, R - 0.27, shade(PLUM, 0.5)), box(4, 0.3, 0.5, 0, 3.62, R - 0.25, GOLD));
     for (const x of [-1.78, 1.78]) lit.push(box(0.34, 3.5, 0.42, x, 1.75, R - 0.25, GOLD));
     for (const x of [-0.22, 0.22]) lit.push(bead(0.09, x, 1.6, R - 0.45, GOLD));
-    lit.push(rod(0.05, 0.05, 4.4, 0, 7.6, 0, GOLD, 6), rod(0.3, 0.12, 0.5, 0, 7.2, 0, GOLD, 10));
-    for (const [r, y, n] of [[1.9, 7.1, 10], [1.05, 7.75, 6]] as const) {
+    lit.push(rod(0.05, 0.05, 5.8, 0, 8.4, 0, GOLD, 6), rod(0.3, 0.12, 0.5, 0, 8, 0, GOLD, 10));
+    for (const [r, y, n] of [[2.5, 7.9, 12], [1.35, 8.6, 7]] as const) {
       lit.push(tint(new THREE.TorusGeometry(r, 0.07, 5, 30).rotateX(Math.PI / 2).translate(0, y, 0), GOLD));
       for (let i = 0; i < n; i++) lamp(lit, glows, Math.sin((i / n) * TAU) * r, y + 0.35, Math.cos((i / n) * TAU) * r, 1.3);
       for (let i = 0; i < 2; i++) lit.push(box(r * 2, 0.06, 0.06, 0, y, 0, GOLD).rotateY((i * Math.PI) / 2));

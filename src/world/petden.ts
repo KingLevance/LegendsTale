@@ -13,7 +13,9 @@ import { against, bead, CREAM, DARK, DOORS, type Geo, GOLD, inside, lamp, paw, s
 import { BALL_R, BED_AT, BED_OUT, BOX, COUNTER_Z, type Den, PAD, PERCH, PETS_R, SWING, TUCK_AT } from './petroom';
 
 const R = PETS_R + 0.3;
-const HIGH = 5.2;
+const HIGH = 5.8;
+/** How high the ring of lamps hangs. */
+const LAMPS = HIGH + 0.7;
 const GREEN = '#3f8f74';
 const flat = (g: Geo, y: number, c: string, x = 0, z = 0) => tint(g.rotateX(-Math.PI / 2).translate(x, y, z), c);
 const stone = (r: number, x: number, y: number, z: number, c: string, n: number) => tint(new THREE.IcosahedronGeometry(r, 0).scale(1.15, 0.8, 1).rotateY(n * 1.7).rotateZ(n * 0.6).translate(x, y, z), c, 0.75);
@@ -163,17 +165,17 @@ export class PetRoom {
       lit.push(box((2 * R) / 26 - 0.03, 0.04, 2 * Math.sqrt(R * R - near * near), x, -0.02, 0, shade('#c4946a', 0.9 + ((i * 7) % 5) * 0.04)));
     }
     lit.push(flat(new THREE.CircleGeometry(R + 0.2, 40), -0.05, DARK));
-    for (const [r0, r1, c] of [[0, 4.3, GREEN], [4.3, 4.55, GOLD], [4.55, 5.3, '#f0dfba'], [5.3, 5.5, GOLD]] as const) lit.push(flat(new THREE.RingGeometry(r0, r1, 48), 0.02, c));
-    lit.push(...paw(2.6, 0, 0.1, 0, '#6fb698').map((g) => g.rotateX(-Math.PI / 2).scale(1, 0.1, 1).translate(0, 0.026, 0)));
+    for (const [r0, r1, c] of [[0, 5.5, GREEN], [5.5, 5.8, GOLD], [5.8, 6.75, '#f0dfba'], [6.75, 7, GOLD]] as const) lit.push(flat(new THREE.RingGeometry(r0, r1, 48), 0.02, c));
+    lit.push(...paw(3.3, 0, 0.1, 0, '#6fb698').map((g) => g.rotateX(-Math.PI / 2).scale(1, 0.1, 1).translate(0, 0.026, 0)));
     // The walls: panelled as high as a grown bear can reach, and prints going all the way round. (The house did those as well.)
     lit.push(inside(new THREE.CylinderGeometry(R, R, HIGH, 48, 1, true).translate(0, HIGH / 2, 0), '#e6cfa4', 0.85), inside(new THREE.CylinderGeometry(R - 0.08, R - 0.08, 1.3, 48, 1, true).translate(0, 0.65, 0), WOOD));
     for (const [y, r, c] of [[1.3, 0.08, DARK], [HIGH, 0.18, DARK], [0.08, 0.12, DARK]] as const) lit.push(tint(new THREE.TorusGeometry(R - 0.06, r, 5, 48).rotateX(Math.PI / 2).translate(0, y, 0), c));
-    for (let i = 0; i < 32; i++) lit.push(...paw(0.27, 0, 0, 0, '#a86f3e', 0.02, 7).map((g) => at((i / 32) * TAU, g.rotateZ(-Math.PI / 2 + (i % 2 ? 0.25 : -0.25)).translate(0, 1.85 + (i % 2) * 0.55, 0), R - 0.06)));
+    for (let i = 0; i < 38; i++) lit.push(...paw(0.27, 0, 0, 0, '#a86f3e', 0.02, 7).map((g) => at((i / 38) * TAU, g.rotateZ(-Math.PI / 2 + (i % 2 ? 0.25 : -0.25)).translate(0, 1.85 + (i % 2) * 0.55, 0), R - 0.06)));
     // The roof, and its beams, and the lamps off the middle of it.
     lit.push(inside(new THREE.ConeGeometry(R + 0.1, 3.4, 48, 1, true).translate(0, HIGH + 1.7, 0), '#5f8f86', 1));
     for (let i = 0; i < 8; i++) lit.push(tint(new THREE.CylinderGeometry(0.11, 0.11, Math.hypot(R, 3.4), 5).rotateZ(Math.atan2(R, 3.4)).translate(-R / 2, HIGH + 1.64, 0).rotateY((i / 8) * TAU + 0.39), DARK));
-    lit.push(rod(0.04, 0.04, 2.6, 0, 5.9, 0, GOLD, 5), tint(new THREE.TorusGeometry(1.7, 0.07, 5, 30).rotateX(Math.PI / 2).translate(0, 5.9, 0), GOLD), box(3.4, 0.06, 0.06, 0, 5.9, 0, GOLD), box(0.06, 0.06, 3.4, 0, 5.9, 0, GOLD));
-    for (let i = 0; i < 8; i++) lamp(lit, glows, Math.sin((i / 8) * TAU) * 1.7, 6.22, Math.cos((i / 8) * TAU) * 1.7, 1.3);
+    lit.push(rod(0.04, 0.04, 2.6, 0, LAMPS, 0, GOLD, 5), tint(new THREE.TorusGeometry(2.1, 0.07, 5, 30).rotateX(Math.PI / 2).translate(0, LAMPS, 0), GOLD), box(4.2, 0.06, 0.06, 0, LAMPS, 0, GOLD), box(0.06, 0.06, 4.2, 0, LAMPS, 0, GOLD));
+    for (let i = 0; i < 8; i++) lamp(lit, glows, Math.sin((i / 8) * TAU) * 2.1, LAMPS + 0.32, Math.cos((i / 8) * TAU) * 2.1, 1.45);
 
     // The eight beds: each with its corner behind it, its own sign over it, and a bowl.
     for (const kind of PET_KINDS) {

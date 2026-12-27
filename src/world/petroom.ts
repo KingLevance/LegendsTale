@@ -8,10 +8,10 @@ import type { Arena, Obstacle, Station } from './arena';
 import { begin, cruise, doing, face, flies, go, leaveOff, makeMate, type Mate, type Moment, MOMENTS, type PetKit, petSize, plays, stage, wrap, type You } from './pet';
 import type { ActId } from './petway';
 
-export const PETS_R = 12.5;
+export const PETS_R = 15;
 /** How far round each one's bed is (from the door, to the right as you'd draw it; a half turn's the counter). */
 export const BED_AT: Record<PetKind, number> = { dawnfawn: 0.72, emberbear: 1.33, starowl: 1.94, windsprite: 2.55, slatepangolin: -0.72, rimehare: -1.33, skyray: -1.94, umbercat: -2.55 };
-export const BED_OUT = 8.8;
+export const BED_OUT = 11.2;
 /** How far across, from its middle, and how thick. */
 export const PAD = 1.7;
 const THICK = 0.06;
@@ -21,16 +21,18 @@ export const bedOf = (kind: PetKind): [number, number] => [Math.sin(BED_AT[kind]
 export const PERCH = 1.2;
 export const SWING = 0.95;
 const HOVER = 0.75;
-export const COUNTER_Z = -9.1;
-export const TUCK_AT: [number, number] = [0, -10.4];
+export const COUNTER_Z = -11.6;
+export const TUCK_AT: [number, number] = [0, -12.9];
 /** The room there is to play in. */
-export const OPEN = 6.4;
+export const OPEN = 8.4;
+/** How far out the ones that fly go round, under the roof. */
+const LAP = 8.6;
 
 export function makePetroom(): Arena {
   const thing = (x: number, z: number, r: number, h: number): Obstacle => ({ kind: 'prop', x, z, r, h, rot: 0, s: 1 });
   const stations: Station[] = [
-    { id: 'tuck', name: 'Mr. Tuck', keeper: 'Mr. Tuck', x: 0, z: -7.4, stand: TUCK_AT, rot: 0, color: '#8fd6b4' },
-    { id: 'leave', name: 'Lantern House', keeper: '', x: 0, z: 10.9, rot: Math.PI, color: '#ffc46a' },
+    { id: 'tuck', name: 'Mr. Tuck', keeper: 'Mr. Tuck', x: 0, z: COUNTER_Z + 1.7, stand: TUCK_AT, rot: 0, color: '#8fd6b4' },
+    { id: 'leave', name: 'Lantern House', keeper: '', x: 0, z: PETS_R - 1.6, rot: Math.PI, color: '#ffc46a' },
   ];
   const obstacles = [...[-1.3, 0, 1.3].map((x) => thing(x, COUNTER_Z, 0.75, 1.2)), thing(...TUCK_AT, 0.5, 1.8)];
   const beds = PET_KINDS.map(bedOf);
@@ -41,7 +43,7 @@ export function makePetroom(): Arena {
     for (const [bx, bz] of beds) y = Math.max(y, THICK * Math.min(1, Math.max(0, (PAD + 0.2 - Math.hypot(x - bx, z - bz)) / 0.3)));
     return y;
   };
-  return { kind: 'hub', biome: 'city', halfX: PETS_R, halfZ: PETS_R, round: true, walk: PETS_R, lodge: { place: 'pets', perrin: false }, contract: 'hall-pets', seed: 13, heightAt, obstacles, spawns: [{ x: 0, z: 5.4 }, { x: 0, z: 5.4 }], points: [], stations };
+  return { kind: 'hub', biome: 'city', halfX: PETS_R, halfZ: PETS_R, round: true, walk: PETS_R, lodge: { place: 'pets', perrin: false }, contract: 'hall-pets', seed: 13, heightAt, obstacles, spawns: [{ x: 0, z: 7.6 }, { x: 0, z: 7.6 }], points: [], stations };
 }
 
 /** What one of them's at: in its bed; off somewhere to see what's there; at the ball; round after another; or up round the ceiling. */
@@ -89,7 +91,7 @@ const amble = (m: Mate) => 0.9 + petSize(m) * 0.55;
 type Dice = { random(): number };
 const spot = (dice: Dice): [number, number] => {
   const [a, r] = [dice.random() * Math.PI * 2, 1.5 + dice.random() * (OPEN - 1.5)];
-  return [Math.sin(a) * r, Math.max(-4.8, Math.cos(a) * r)];
+  return [Math.sin(a) * r, Math.max(COUNTER_Z + 4.3, Math.cos(a) * r)];
 };
 function toBed(g: Guest, dice: Dice) {
   Object.assign(g, { does: 'bed', to: bedOf(g.m.kind), there: false, left: 16 + dice.random() * 10 });
@@ -276,7 +278,7 @@ function lives(g: Guest, den: Den, kit: PetKit, dt: number) {
   if (g.does === 'lap') {
     // Round and round, under the roof.
     const a = Math.atan2(m.x, m.z) + 0.55;
-    on(Math.sin(a) * 6.6, Math.cos(a) * 6.6, 0, 1.6 + petSize(m) * 0.7);
+    on(Math.sin(a) * LAP, Math.cos(a) * LAP, 0, 1.6 + petSize(m) * 0.7);
     if (g.left < 0) next();
     return;
   }

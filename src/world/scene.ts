@@ -20,7 +20,7 @@ import { ROLL_TIME, rolledOver, rolling } from './roll';
 import type { Tome } from './tome';
 import { ELEMENT_COLOR, ELEMENT_CORE, HAIR_COLORS, HAIRED, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, TrailId, UnitKind, WeaponKind } from '../engine/types';
-import { BED, CHAIR_Z, doorOf, HALL_R, NEIGHBOR, SEA_LEVEL, SEATS, whoAt } from './arena';
+import { BED, CHAIR_Z, DESK_Z, doorOf, HALL_R, NEIGHBOR, SEA_LEVEL, SEATS, STUDY_R, VENN_AT, whoAt } from './arena';
 import { crest } from './crest';
 import { Chamber } from './chamber';
 import { FeatherView } from './featherview';
@@ -69,6 +69,7 @@ import { CASTS } from './casts';
 import { type CutName, CUTS, isCut } from './cuts';
 import { type Mate, petSize } from './pet';
 import { PetRoom } from './petden';
+import { PETS_R, TUCK_AT } from './petroom';
 import { makePet, petModel, type PetView } from './petlook';
 import { ACTS } from './petway';
 import { deedOf, type DeedId, Doing, FIDGETS, glanceAt, LISTENS, over, regard } from './deeds';
@@ -315,14 +316,14 @@ const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number
   // (Those two from his left: that's the hand that does it.)
   slip: [-8.95, 1.3, -9.3, -6.85, 0.6, -11.9],
   knock: [-9.1, 1.55, -9.3, -6.9, 0.7, -11.9],
-  paper: [-0.05, 1.8, -7.05, 0.05, 0.78, -4.5],
+  paper: [-0.05, 1.8, DESK_Z - 1.55, 0.05, 0.78, DESK_Z + 1],
   // (And in Venn's room: Venn, the room, and you.)
-  venn: [0.7, 1.8, -1.2, 2.45, 0.78, -4.4],
-  study: [3.4, 3.1, 7.4, -0.6, 1.5, -5],
-  guest: [2.3, 1.85, -3.4, -0.4, 0.78, -0.8],
+  venn: [0.7, 1.8, VENN_AT[1] + 3.2, 2.45, 0.78, VENN_AT[1]],
+  study: [4.3, 3.6, STUDY_R - 3.4, -0.7, 1.6, -6.4],
+  guest: [2.3, 1.85, VENN_AT[1] + 1, -0.4, 0.78, VENN_AT[1] + 3.6],
   // (And in the Pet Room: Mr. Tuck behind his counter, and all of it.)
-  tuck: [1.5, 1.85, -5.6, -0.05, 0.85, -10.2],
-  den: [2.4, 4.2, 10.4, 0, 0.2, -4],
+  tuck: [1.5, 1.85, TUCK_AT[1] + 4.8, -0.05, 0.85, TUCK_AT[1] + 0.2],
+  den: [2.8, 4.6, PETS_R - 2.2, 0, 0.2, -4.8],
 };
 /** His own people, not all the same; and the children, with nothing in their hands. */
 const FRIENDS = [

@@ -8,7 +8,7 @@ import { HOSTED, hostSays, knock, letter, tansySays, tour } from '../../engine/l
 import { CAUSE, CLUES, letterFor, storyOf, type Story, storyGoal, vennSays, vennWaiting } from '../../engine/story';
 import { deserialize, serialize } from '../../engine/saveFormat';
 import type { GameState } from '../../engine/types';
-import { BED } from '../arena';
+import { BED, ROOM_R, STUDY_R } from '../arena';
 import { wayOf } from '../guide';
 import { makeInput } from '../input';
 import { lieDown, makeHubSim, makeLodgeSim, makeRoomSim, makeStudySim, step } from '../sim';
@@ -19,6 +19,11 @@ const stats = battleStats(game.hero);
 const ways = (s: GameState) => [makeHubSim(stats), makeLodgeSim(stats, false), makeRoomSim(stats), makeStudySim(stats)].map((sim) => {
   const w = wayOf(sim, trackedGoal(s.hero));
   return sim.arena.stations.find((q) => q.x === w?.x && q.z === w?.z)?.id;
+});
+
+it('has a good deal more of it for Venn than for you, since you say so', () => {
+  expect(HOSTED.some((l) => /a lot bigger than my room/.test(l.text))).toBe(true);
+  expect(STUDY_R / ROOM_R).toBeGreaterThan(1.4);
 });
 
 describe('Lantern House', () => {

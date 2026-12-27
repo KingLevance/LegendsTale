@@ -10,7 +10,7 @@ import type { Story } from '../../engine/story';
 import type { GameState, Hero } from '../../engine/types';
 import { wayOf } from '../guide';
 import { makeInput } from '../input';
-import { bedOf, OPEN, PETS_R } from '../petroom';
+import { bedOf, COUNTER_Z, OPEN, PETS_R } from '../petroom';
 import { attended, bringPet, closeTo, fedPet, fuss, makeLodgeSim, makePetroomSim, seatPets, type Sim, step } from '../sim';
 
 const base = newGame(3, 'Aria', 'fire');
@@ -67,7 +67,7 @@ describe('the Pet Room', () => {
   it('is lived in: they sleep, potter about and play, and stay in it, and off each other', () => {
     const sim = room(having(ALL));
     // (You're over by the door, out of the way.)
-    Object.assign(sim.player, { x: 0, z: 11 });
+    Object.assign(sim.player, { x: 0, z: PETS_R - 1.5 });
     const did = new Set<string>();
     const was = new Map<PetKind, [number, number]>();
     let jump = 0;
@@ -124,11 +124,11 @@ describe('the Pet Room', () => {
   });
   it('can be walked out of, and into off the hall', () => {
     const sim = room(having({}));
-    Object.assign(sim.player, { x: 0, z: 9.6 });
+    Object.assign(sim.player, { x: 0, z: PETS_R - 2.9 });
     go(sim, 0.1);
     expect(sim.near?.id).toBe('leave');
     // (Mr. Tuck, from over the counter.)
-    Object.assign(sim.player, { x: 0, z: -7.2 });
+    Object.assign(sim.player, { x: 0, z: COUNTER_Z + 1.9 });
     go(sim, 0.1);
     expect(sim.near?.id).toBe('tuck');
     const hall = makeLodgeSim(stats, false, 'pets');
