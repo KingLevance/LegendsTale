@@ -192,9 +192,10 @@ export class Herd {
 
 const TMP = new THREE.Color();
 
-/** A model out of the file, painted for this map (and this army), or null if there's none of that name. */
 /** Pieces with iron in them; and how polished it is. (Gold's told by its colour, whatever it's on.) */
 const IRON = /^(cannon|shieldrack|rack|lantern|postlantern|torch|chest|keg|target|catapult)$/;
+
+/** A model out of the file, painted for this map (and this army), or null if there's none of that name. */
 function painted(name: string, k: number, p: Paint, team: THREE.Color): { geo: THREE.BufferGeometry; colors: string[] } | null {
   const raw = MADE[name]?.() ?? fromFile(name);
   if (!raw) return null;
