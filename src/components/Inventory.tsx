@@ -1,11 +1,12 @@
 /* The inventory: your mage stands on the left, and everything they own is on the right. Weapons and forms are laid out
    as tiles: touch one and the mage tries it out, with what it would do to each of your numbers beside it. (What isn't
    theirs yet is a question mark, that says where to look and not what it is.) There are three
-   sets of gear to change between (weapon, outfit and spells together), the spells you carry, and how you look. */
+   sets of gear to change between (weapon, outfit and spells together), the spells you carry, your pets, and how you look. */
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Press as Pressable, Scroll as ScrollView } from '../ui/Press';
 import { ElementChart, Mark } from './Elements';
+import { PetAbout } from './Pets';
 import { type Filter, Filters, passes } from './Filters';
 import { WeaponIcon } from './Stair';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,10 +16,12 @@ import { formNote } from '../engine/affinity';
 import { bagDue, type BagPart } from '../engine/bag';
 import { canLayer } from '../engine/forms';
 import { usePadKind } from '../pad/usePad';
+import { PET_ELEMENT, PET_KINDS, petAge, type PetKind, PETS, petsOf } from '../engine/pets';
 import { giver, questFor, QUESTS, STORIED } from '../engine/quests';
 import { inFormOf, inOrder, type Rarity, rarityOf, type SpellOrder } from '../engine/rarity';
 import { forgedAt, isForged, stepOf, titled, TITLES, titlesOf, TRAILS, trailsOf } from '../engine/stairgifts';
 import { MAGIC } from '../engine/schools';
+import { storyOf } from '../engine/story';
 import type { Action, Appearance, GameState, OutfitDef, OutfitId, SpellId, StaffDef, StaffId, WeaponKind } from '../engine/types';
 import { Glow } from '../ui/Glow';
 import { Icon, Signed } from '../ui/Icon';
@@ -28,11 +31,12 @@ import { colors, fonts, INK, onPaper, paper, radius, shade, spacing, type } from
 import { cutDef } from '../world/cutaway';
 import { specialFor } from '../world/sim';
 
-type Tab = 'weapon' | 'outfit' | 'spells' | 'elements' | 'look';
+type Tab = 'weapon' | 'outfit' | 'spells' | 'pets' | 'elements' | 'look';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'weapon', label: 'Weapons' },
   { id: 'outfit', label: 'Forms' },
   { id: 'spells', label: 'Spells' },
+  { id: 'pets', label: 'Pets' },
   { id: 'elements', label: 'Elements' },
   { id: 'look', label: 'Look' },
 ];
@@ -196,6 +200,10 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
   const [did, setDid] = useState(false);
   const [put, setPut] = useState<0 | 1 | 2>(0);
   const pad = usePadKind();
+  // (There aren't any to be had till the story's over, and nothing's said of them till then.)
+  const tame = petsOf(hero);
+  const tabs = storyOf(hero).ending || tame.length ? TABS : TABS.filter((t) => t.id !== 'pets');
+  const [petted, setPetted] = useState<PetKind>(hero.pet ?? tame[0] ?? 'emberbear');
   // Something that isn't theirs, that they've asked about.
   const [asked, setAsked] = useState<string | null>(null);
   // (Back from Orla's with something of hers: it's what's yours that's laid out here.)
@@ -290,7 +298,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
         style={{ flex: 1 }}
         title={titled(hero)}
         subtitle={`${RANKS[rankOf(hero.renown)].name} · level ${hero.level}${topLevel(hero) ? ' (max)' : ''}${small ? ` · ${hero.gold.toLocaleString('en-US')} gold` : ''}`}
-        tabs={<Tabs of={TABS} on={tab} onPick={show} />}
+        tabs={<Tabs of={tabs} on={tab} onPick={show} />}
         head={
           <>
             {!small && <Amount of="coin" size={19}>{hero.gold.toLocaleString('en-US')}</Amount>}
@@ -308,7 +316,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
             <Button label="Done" kind="primary" size={36} onPress={onClose} />
           </>
         }>
-      {tab !== 'look' && tab !== 'elements' && <View style={styles.filters}><Filters key={tab} on={only} onPick={(f) => setPicks({ ...picks, [tab]: f })} magic mine={tab === 'spells' ? 'Equipped' : 'Yours'} rest={tab === 'spells' ? 'Put away' : 'Not yet'} /></View>}
+      {tab !== 'look' && tab !== 'elements' && tab !== 'pets' && <View style={styles.filters}><Filters key={tab} on={only} onPick={(f) => setPicks({ ...picks, [tab]: f })} magic mine={tab === 'spells' ? 'Equipped' : 'Yours'} rest={tab === 'spells' ? 'Put away' : 'Not yet'} /></View>}
       {gear ? (
         <View style={styles.gear}>
           <ScrollView key={tab + only} style={{ flex: 1.2 }} contentContainerStyle={styles.tiles}>
@@ -348,6 +356,18 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
             {tab === 'weapon' && <Text style={[page.soft, resonanceOf(hero) > 0 && on && { color: onPaper(ELEMENT_COLOR[element]) }]}>{on ? resonanceNote(hero) : ''}</Text>}
             </>
             )}
+          </ScrollView>
+        </View>
+      ) : tab === 'pets' ? (
+        <View style={styles.gear}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.tiles}>
+            {[...tame, ...PET_KINDS.filter((k) => !tame.includes(k))].map((k) =>
+              tame.includes(k)
+                ? <Tile key={k} icon={`pet_${k}_${petAge(hero, k)}`} name={PETS[k].name} rim={ELEMENT_COLOR[PET_ELEMENT[k]]} on={hero.pet === k} picked={petted === k} onPress={() => setPetted(k)} />
+                : <Unknown key={k} picked={petted === k} onPress={() => setPetted(k)} />)}
+          </ScrollView>
+          <ScrollView key={petted} style={{ flex: 1.2 }} contentContainerStyle={styles.about}>
+            <PetAbout hero={hero} kind={petted} dispatch={dispatch} />
           </ScrollView>
         </View>
       ) : tab === 'elements' ? (

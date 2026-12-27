@@ -4,7 +4,7 @@
 import { router, useIsFocused } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { setButtonLayout, useButtonLayout } from '../ui/layout';
-import { playSfx, setSoundSettings, soundAvailable, useSoundSettings } from '../audio/sound';
+import { loadSoundSettings, playSfx, setMusic, setSoundSettings, soundAvailable, useSoundSettings } from '../audio/sound';
 import { Animated, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { usePad } from '../pad/usePad';
 import { PadLayer, Press as Pressable, Scroll as ScrollView } from '../ui/Press';
@@ -89,6 +89,14 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
     if (!held) Animated.timing(enter, { toValue: 1, duration: 550, delay: 150, useNativeDriver: NATIVE }).start();
   }, [enter, held]);
 
+  // The town's song: it goes straight on into Magacia. (Nothing's played till it's known how loud they like it.)
+  const playing = focused && !held;
+  useEffect(() => {
+    let here = playing;
+    if (playing) void loadSoundSettings().finally(() => here && setMusic('town'));
+    return () => void (here = false);
+  }, [playing]);
+
   // The world fades up from the dark once it's drawn, and the mage shows off their school.
   const ready = () => {
     onOpen();
@@ -169,7 +177,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
                 <Icon name="testing" size={34} />
                 <View style={{ flex: 1 }}>
                   <Text style={page.name}>Testing: {testing(hero) ? 'On' : 'Off'}</Text>
-                  <Text style={page.soft}>{testing(hero) ? 'Every weapon, form, spell and contract is yours to try. Turn it off to go back to your own.' : 'Try every weapon, form, spell and contract, free. Your own gear is kept safe.'}</Text>
+                  <Text style={page.soft}>{testing(hero) ? 'Every weapon, form, spell, pet and contract is yours to try. Turn it off to go back to your own.' : 'Try every weapon, form, spell, pet and contract, free. Your own gear and pets are kept safe.'}</Text>
                 </View>
               </Pressable>
             </>

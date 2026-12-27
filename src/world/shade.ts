@@ -1,11 +1,11 @@
 /* Shadow Travel: you go down into your own shadow and get about as that. Nothing can touch you, and nobody but the great
    ones can see where you've got to. The longer you're down there, the more the next thing of shadow you do is worth: a
-   tenth more for every whole second, for twenty seconds. Do anything (another spell, a blow, a jump, the same button
+   tenth more for every whole second, for ten seconds. Do anything (another spell, a blow, a jump, the same button
    again) and up you come; what you'd stored is yours for a few seconds after, and goes on one spell of shadow, or a
    weapon's special move if the weapon's of shadow. (The rules are here; sim.ts keeps them, spells12.ts shows them.) */
 
 /** The longest you can stay down (seconds), what each of them's worth, and how long what's stored will keep once you're up. */
-export const SHADE_MOST = 20;
+export const SHADE_MOST = 10;
 export const SHADE_EACH = 0.1;
 export const SHADE_KEEPS = 6;
 /** How much faster you go. */

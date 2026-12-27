@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { KINGS_SPELL } from '../after';
 import { OUTFITS, SPELLS, STAFFS } from '../content';
 import { newGame, reduce } from '../game';
+import { PET_KINDS, petAge, petsOf } from '../pets';
 import { deserialize, serialize } from '../saveFormat';
 import type { SpellId, StaffId } from '../types';
 
@@ -24,6 +25,32 @@ describe('testing', () => {
     s = deserialize(serialize(s))!;
     expect(s.hero.spells).toHaveLength(every);
     expect(reduce(s, { type: 'testing', on: false }).hero).toEqual(was.hero);
+  });
+  it('has every pet too, at any age, and gives them back their own as it was', () => {
+    const base = start();
+    const was = { ...base, hero: { ...base.hero, pets: { umbercat: 4 }, pet: 'umbercat' as const, snacks: { biscuit: 2 } } };
+    let s = reduce(was, { type: 'testing', on: true });
+    expect(PET_KINDS.map((k) => petAge(s.hero, k))).toEqual(PET_KINDS.map(() => 'adult'));
+    s = reduce(reduce(s, { type: 'pet', id: 'windsprite' }), { type: 'petAge', id: 'windsprite', age: 'baby' });
+    s = reduce(s, { type: 'feed', id: 'windsprite', snack: 'cake' });
+    expect([s.hero.pet, s.hero.pets?.windsprite]).toEqual(['windsprite', 8]);
+    // (Something else going on, and a night's sleep, and it's all still so.)
+    s = deserialize(serialize(reduce(s, { type: 'quest', id: 'wind', step: 0 })))!;
+    expect([s.hero.pet, s.hero.pets?.windsprite, s.hero.pets?.umbercat]).toEqual(['windsprite', 8, 40]);
+    const off = reduce(s, { type: 'testing', on: false }).hero;
+    expect([off.pets, off.pet, off.snacks]).toEqual([{ umbercat: 4 }, 'umbercat', { biscuit: 2 }]);
+    expect(reduce(was, { type: 'petAge', id: 'umbercat', age: 'adult' }).hero.pets).toEqual({ umbercat: 4 });
+  });
+  it('has them where it was turned on before there were any', () => {
+    for (const mine of [{}, { pets: { emberbear: 1 }, pet: 'emberbear' as const }]) {
+      const on = reduce(start(), { type: 'testing', on: true });
+      const { pets: _p, pet: _q, snacks: _s, ...kept } = on.hero.kept!;
+      const old = { ...on, hero: { ...on.hero, pets: undefined, pet: undefined, snacks: undefined, ...mine, kept } };
+      let s = deserialize(serialize(old))!;
+      expect(petsOf(s.hero)).toHaveLength(PET_KINDS.length);
+      s = deserialize(serialize(s))!;
+      expect(reduce(s, { type: 'testing', on: false }).hero.pets).toEqual(mine.pets);
+    }
   });
   it('keeps what they come by while it’s on', () => {
     const was = start();

@@ -5,8 +5,9 @@ import { playSfx } from '../audio/sound';
 import { ELEMENT_COLOR } from '../engine/content';
 import { AGE_NAME, growing, PET_AGES, PET_ELEMENT, PET_KINDS, petAge, PETS, petsOf, type PetKind, SNACK_IDS, SNACKS } from '../engine/pets';
 import { asker, held, QUESTS, stepsDone } from '../engine/quests';
+import { testing } from '../engine/testing';
 import type { Action, Hero } from '../engine/types';
-import { Icon } from '../ui/Icon';
+import { Icon, Signed } from '../ui/Icon';
 import { Bar, Button, page } from '../ui/kit';
 import { fonts, paper, type } from '../ui/theme';
 import { nameOf } from './Quests';
@@ -22,6 +23,85 @@ export function SnackRow({ snacks }: { snacks: Hero['snacks'] }) {
         </View>
       ))}
     </View>
+  );
+}
+
+/** A button for each sort of snack: press one, and it's eaten. */
+const Snacks = ({ hero, kind, left, dispatch }: { hero: Hero; kind: PetKind; left: number; dispatch: (a: Action) => void }) =>
+  SNACK_IDS.map((id) => {
+    const has = hero.snacks?.[id] ?? 0;
+    return (
+      <Button
+        key={id}
+        icon={id}
+        label={`+${SNACKS[id].worth}`}
+        says={`Feed ${PETS[kind].name} a ${SNACKS[id].name}. You have ${has}`}
+        disabled={!has}
+        onPress={() => {
+          dispatch({ type: 'feed', id: kind, snack: id });
+          playSfx(SNACKS[id].worth >= left ? 'victory' : 'pickup');
+        }}
+      />
+    );
+  });
+
+/** Who to see about one you haven't got (or nothing, if nobody's seen it yet). */
+function petHint(hero: Hero, kind: PetKind): string | null {
+  const q = QUESTS[`pet-${PET_ELEMENT[kind]}`];
+  if (held(hero, q)) return null;
+  return stepsDone(hero, q.id) ? `You’re looking for one for ${nameOf(asker(q))}: “${q.name}”.` : `${nameOf(asker(q))} has seen something odd.`;
+}
+
+/** One of them by itself, down the side of the bag (see Inventory.tsx): yours, or one you've yet to meet. */
+export function PetAbout({ hero, kind, dispatch }: { hero: Hero; kind: PetKind; dispatch: (a: Action) => void }) {
+  if (hero.pets?.[kind] === undefined)
+    return (
+      <>
+        <Text style={styles.mystery}>?</Text>
+        <Text style={styles.pick}>A pet you haven’t met yet</Text>
+        <Signed name="lock" style={page.soft}>{petHint(hero, kind) ?? 'Nobody’s seen this one yet. Help the others first, and somebody will.'}</Signed>
+      </>
+    );
+  const def = PETS[kind];
+  const age = petAge(hero, kind);
+  const n = PET_AGES.indexOf(age);
+  const more = growing(kind, hero.pets[kind]);
+  const here = hero.pet === kind;
+  return (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Icon name={`pet_${kind}_${age}`} size={64} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.pick}>{def.name}</Text>
+          <Text style={page.soft}>{def.species} · {AGE_NAME[age]}</Text>
+          {here && <Text style={styles.withYou}>✓ With you</Text>}
+        </View>
+      </View>
+      <Button wide label={here ? 'Send home' : 'Bring along'} says={here ? `Send ${def.name} home` : `Bring ${def.name} along`} kind={here ? 'plain' : 'primary'} size={36} onPress={() => dispatch({ type: 'pet', id: here ? null : kind })} />
+      {testing(hero) && (
+        <View style={{ flexDirection: 'row', gap: 4 }} accessibilityRole="radiogroup">
+          {PET_AGES.map((a) => <View key={a} style={{ flex: 1 }}><Button wide label={AGE_NAME[a]} says={`Testing: ${def.name} as ${a === 'baby' ? 'a baby' : a === 'teen' ? 'a teen' : 'a grown-up'}`} kind={a === age ? 'primary' : 'plain'} size={30} onPress={() => dispatch({ type: 'petAge', id: kind, age: a })} /></View>)}
+        </View>
+      )}
+      {more ? (
+        <>
+          <Bar of="gold" value={more.share} max={1} height={14} label={`${more.left} more to eat till ${more.next === 'teen' ? 'a teen' : 'fully grown'}`} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            {SNACK_IDS.map((id) => <Text key={id} style={styles.owned}>{hero.snacks?.[id] ?? 0} left</Text>)}
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Snacks hero={hero} kind={kind} left={more.left} dispatch={dispatch} />
+          </View>
+        </>
+      ) : (
+        <Text style={styles.grown}>All grown up.</Text>
+      )}
+      {def.does.map((d, i) => (
+        <Text key={d} style={i <= n ? styles.does : styles.later}>{i <= n ? '◆' : '◇'} {i > n ? `${AGE_NAME[PET_AGES[i]]}: ` : ''}{d}</Text>
+      ))}
+      <Text style={page.soft}>{def.line}</Text>
+      <Text style={page.soft}>Snacks are won on the King’s Stair. Pets come along to ordinary contracts and hunts, but not up the Stair.</Text>
+    </>
   );
 }
 
@@ -55,22 +135,7 @@ function Pet({ hero, kind, dispatch, onFuss }: { hero: Hero; kind: PetKind; disp
             <View style={{ flex: 1 }}>
               <Bar of="gold" value={more.share} max={1} height={14} label={`${more.left} more to eat till ${more.next === 'teen' ? 'a teen' : 'fully grown'}`} />
             </View>
-            {SNACK_IDS.map((id) => {
-              const has = hero.snacks?.[id] ?? 0;
-              return (
-                <Button
-                  key={id}
-                  icon={id}
-                  label={`+${SNACKS[id].worth}`}
-                  says={`Feed ${def.name} a ${SNACKS[id].name}. You have ${has}`}
-                  disabled={!has}
-                  onPress={() => {
-                    dispatch({ type: 'feed', id: kind, snack: id });
-                    playSfx(SNACKS[id].worth >= more.left ? 'victory' : 'pickup');
-                  }}
-                />
-              );
-            })}
+            <Snacks hero={hero} kind={kind} left={more.left} dispatch={dispatch} />
           </View>
         ) : (
           <Text style={styles.grown}>All grown up.</Text>
@@ -89,12 +154,11 @@ export function PetsPage({ hero, dispatch, onFuss }: { hero: Hero; dispatch: (a:
       {mine.map((k) => <Pet key={k} hero={hero} kind={k} dispatch={dispatch} onFuss={onFuss} />)}
       <Text style={page.soft}>You win snacks for them on the King’s Stair: a Spark Biscuit for every step, a Moonberry Tart on every fifth, and a Starfire Cake on every tenth. They come along to ordinary contracts and hunts. They won’t go up the Stair.</Text>
       {rest.map((k) => {
-        const q = QUESTS[`pet-${PET_ELEMENT[k]}`];
-        if (held(hero, q)) return null;
-        return (
+        const hint = petHint(hero, k);
+        return hint && (
           <Text key={k} style={page.soft}>
             <Text style={{ color: paper.link, fontFamily: fonts.title, fontSize: 15 }}>! </Text>
-            {stepsDone(hero, q.id) ? `You’re looking for one for ${nameOf(asker(q))}: “${q.name}”.` : `${nameOf(asker(q))} has seen something odd.`}
+            {hint}
           </Text>
         );
       })}
@@ -108,5 +172,9 @@ const styles = StyleSheet.create({
   count: { ...type.name, fontSize: 15, color: '#fff3c4' },
   does: { ...type.body, fontSize: 13, lineHeight: 17, color: paper.text },
   later: { ...type.body, fontSize: 13, lineHeight: 17, color: paper.soft },
+  pick: { ...type.title, fontSize: 18, lineHeight: 22, color: paper.head },
+  withYou: { ...type.name, color: paper.good, fontSize: 14 },
+  owned: { ...type.small, flex: 1, textAlign: 'center', color: paper.soft, fontSize: 11.5, lineHeight: 14 },
+  mystery: { fontFamily: fonts.title, fontSize: 54, lineHeight: 62, color: paper.soft, alignSelf: 'center' },
   grown: { ...type.body, fontFamily: fonts.heavy, color: paper.gold },
 });

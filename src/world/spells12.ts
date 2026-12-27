@@ -5,6 +5,7 @@
 import { beats, card, defineAct, dusk, easeIn, easeOut, ground, lerp, light, on, prop, propTo, rnd, seg, shake, sm, sound, sparks, st } from './cutaway';
 import type { Unit } from './sim';
 import { casting, floor, ringOut, smoke } from './spells';
+import { SHADE_MOST } from './shade';
 
 const TAU = Math.PI * 2;
 const VIOLET = '#b04dff';
@@ -199,13 +200,13 @@ defineAct('shadowtravel', 21, () => {
   m[1] += (wz - m[1]) * k;
   m[2] += ((dash ? 1.4 : Math.min(1, v / 9)) - m[2]) * k;
   const l = Math.hypot(m[0], m[1]) || 1;
-  const stored = Math.min(1, s.t / 20);
+  const stored = Math.min(1, s.t / SHADE_MOST);
   const beat = 1 - ((s.t % 1) / 0.35 < 1 ? (s.t % 1) / 0.35 : 1);
   const pool = prop(0, 'ink', p.x, p.y, p.z, WIDE * (1 + 0.25 * stored + 0.05 * beat), 1, VIOLET);
   Object.assign(pool, { k: easeOut(seg(0, 0.3)), h: 0.25 + 0.75 * stored + 0.5 * beat, ty: 0, tx: m[2], m: 0, nx: m[0] / l, nz: m[1] / l, ny: Math.max(0.001, sm(seg(0.35, 0.6))) });
   // What it leaves on the ground behind it, that closes up again.
   beats(0.3, 20.4, v > 3 || dash ? 26 : 5, (i) => floor('puff', p.x - (m[0] / l) * 1.1 + (rnd(i, 1) - 0.5) * 0.9, p.z - (m[1] / l) * 1.1 + (rnd(i, 2) - 0.5) * 0.9, 1.3 + rnd(i, 3) * 0.7, 0.5, { smoke: true, color: BLACK, alpha: 0.7, rot: i, grow: 0.5 }));
-  beats(0.5, 20.4, 4 + 14 * stored, (i) => {
+  beats(0.5, SHADE_MOST + 0.4, 4 + 14 * stored, (i) => {
     const a = rnd(i, 4) * TAU;
     card({ tile: 'wisp', x: p.x + Math.sin(a) * 0.8, y: p.y + 0.2, z: p.z + Math.cos(a) * 0.8, size: 0.7 + 0.5 * stored, grow: 0.4, life: 0.6, vy: 1.6 + stored, rot: i, hot: 0.4, alpha: 0.7, color: VIOLET });
   });

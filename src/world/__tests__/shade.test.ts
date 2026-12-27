@@ -60,14 +60,14 @@ describe('Shadow Travel', () => {
     expect(f.p.shade).toBeTruthy();
     f.run(1.6);
     expect(f.p.shade).toBeNull();
-    expect(f.p.steeped!.more).toBeCloseTo(2);
+    expect(f.p.steeped!.more).toBeCloseTo(1);
     expect(f.p.spellCd[0]).toBeGreaterThan(20);
     f.run(SHADE_KEEPS + 0.2);
     expect(f.p.steeped).toBeNull();
   });
 
   it('makes a spell of shadow a tenth stronger for each whole second of it, once, and nothing else', () => {
-    expect([0.9, 1, 7.5, 20, 40].map(steepedBy).map((x) => Math.round(x * 100))).toEqual([0, 10, 70, 200, 200]);
+    expect([0.9, 1, 7.5, 20, 40].map(steepedBy).map((x) => Math.round(x * 100))).toEqual([0, 10, 70, 100, 100]);
     const worth = (slot: number, wait: number) => {
       const f = set(1);
       f.foes[0].stun = 99;

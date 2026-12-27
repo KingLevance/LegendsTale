@@ -1,5 +1,5 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
-import { feed, petAge, PETS, plusSnacks, snackAt, snacksFrom } from './pets';
+import { feed, growsAt, petAge, PETS, plusSnacks, snackAt, snacksFrom } from './pets';
 import { formLine } from './affinity';
 import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, KINGS_SPELL, KINGS_SWORD, WHOLE } from './after';
 import { lessonFor, STARTERS } from './forms';
@@ -380,7 +380,7 @@ function tell(hero: Hero, contract: string, victory: boolean, { rival, papers: r
 /** The spells they can carry, in the order they're listed. */
 export const spellsKnown = (hero: Hero): SpellId[] => Object.values(SPELLS).filter((s) => !s.archived && hero.spells.includes(s.id)).map((s) => s.id);
 
-const WEARING = new Set<Action['type']>(['equipStaff', 'equipOutfit', 'toggleSpell', 'carryAll', 'useSet', 'testing']);
+const WEARING = new Set<Action['type']>(['equipStaff', 'equipOutfit', 'toggleSpell', 'carryAll', 'useSet', 'testing', 'pet', 'feed', 'petAge']);
 
 export function reduce(state: GameState, action: Action): GameState {
   if (!testing(state.hero) || WEARING.has(action.type)) return step(state, action);
@@ -425,6 +425,8 @@ function act(state: GameState, action: Action): GameState {
     }
     case 'pet':
       return action.id === null || hero.pets?.[action.id] !== undefined ? { ...state, hero: { ...hero, pet: action.id } } : state;
+    case 'petAge':
+      return testing(hero) ? { ...state, hero: { ...hero, pets: { ...hero.pets, [action.id]: action.age === 'baby' ? 0 : growsAt(action.id)[action.age === 'teen' ? 0 : 1] } } } : state;
     case 'feed': {
       const next = feed(hero, action.id, action.snack);
       if (next === hero) return state;

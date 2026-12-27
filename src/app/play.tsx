@@ -237,7 +237,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   useEffect(() => {
     void loadSoundSettings();
     preloadSfx();
-    return () => setMusic(null);
+    // (Left playing on the way out: the title screen has a song of its own to go to.)
   }, []);
   const bossFight = !!contract && contract.kind === 'raid' && hud.waves > 0 && hud.wave >= hud.waves;
   const bout = hud.exam?.fight ?? 'none';

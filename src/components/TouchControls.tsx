@@ -461,7 +461,7 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
       {/* The souls in the Demon Sword: how many swings are left that hurl a slice. Beside the staff, clear of the thumb. */}
       {hud.steeped > 0 && hub && !away && !unseen && (
         <View pointerEvents="none" style={[styles.slices, { width: 120, left: hub.x - 256, top: hub.y - (hud.slices || hud.iron || hud.stored ? 96 : 16) }]} accessibilityLabel={`Shadow magic ${Math.round(hud.steeped * 100)}% stronger${hud.under ? '. Press Shadow Travel again to come up' : ''}`}>
-          <Text style={[styles.slicesCount, { color: hud.steeped >= 2 ? '#ff9cff' : '#cf8cff' }]}>+{Math.round(hud.steeped * 100)}%</Text>
+          <Text style={[styles.slicesCount, { color: hud.steeped >= 1 ? '#ff9cff' : '#cf8cff' }]}>+{Math.round(hud.steeped * 100)}%</Text>
           <Text style={styles.slicesLabel}>SHADOW MAGIC</Text>
           {hud.under && <Text style={[styles.slicesLabel, styles.comeUp]}>{'PRESS AGAIN\nTO COME UP'}</Text>}
         </View>

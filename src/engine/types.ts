@@ -1,7 +1,7 @@
 /* Every type the game rules use. The engine is plain TypeScript with no React Native imports, so it runs under Jest
    as-is and the real-time world (src/world) can report what happens to it as Actions. */
 import type { Ending } from './after';
-import type { PetKind, SnackId } from './pets';
+import type { PetAge, PetKind, SnackId } from './pets';
 import type { Found } from './records';
 import type { Path, Story } from './story';
 
@@ -326,7 +326,7 @@ export interface Hero {
   /** ...and they've been in Venn's room there, and been surprised at it. */
   hosted?: boolean;
   /** Playtesting with everything there is (see testing.ts): what they really have, and had on. */
-  kept?: Pick<Hero, 'staffs' | 'outfits' | 'spells' | 'loadout' | 'sets' | 'set'>;
+  kept?: Pick<Hero, 'staffs' | 'outfits' | 'spells' | 'pets' | 'pet' | 'snacks' | 'loadout' | 'sets' | 'set'>;
   /** Contracts won since the spoils last had a weapon or an outfit in them. */
   dry?: number;
   /** How the mage looks, apart from what they have equipped (missing from older saves: the defaults then). */
@@ -475,6 +475,8 @@ export type Action =
   /** Who's to come along (nobody: null); and something to eat, for one of them. */
   | { type: 'pet'; id: PetKind | null }
   | { type: 'feed'; id: PetKind; snack: SnackId }
+  /** Playtesting: a pet at any age you like. */
+  | { type: 'petAge'; id: PetKind; age: PetAge }
   | { type: 'recalled' }
   /** What Mr. Sallow had under the counter. */
   | { type: 'rubbing' }
