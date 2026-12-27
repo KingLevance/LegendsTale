@@ -182,7 +182,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
               </Pressable>
               {hero.kept && (
                 <Pressable onPress={() => dispatch({ type: 'testingOwn', own: !hero.kept!.own })} accessibilityRole="switch" accessibilityState={{ checked: !hero.kept.own }} accessibilityLabel="Full strength" style={[page.card, styles.testing, !hero.kept.own && page.cardOn]}>
-                  <Icon name="might" size={34} />
+                  <Icon name="kingsmark" size={34} />
                   <View style={{ flex: 1 }}>
                     <Text style={page.name}>Full strength: {hero.kept.own ? 'Off' : 'On'}</Text>
                     <Text style={page.soft}>{hero.kept.own ? `You’re testing at your own level, ${hero.level}.` : `You fight like a level ${MAX_LEVEL} mage who’s won the whole King’s Stair.`}</Text>
