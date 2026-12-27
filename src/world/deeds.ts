@@ -106,6 +106,13 @@ export const DEEDS = {
       [2.8, left([0.2, -0.9, 0.16], { nod: -0.14, lean: -0.08 })], [3.2, left([0.2, -0.92, 0.14], { nod: -0.12, lean: -0.08 })], [3.7, AS_THEY_WERE],
     ],
   },
+  // What's in the right hand put away, through a way of its own (`drawArms` in scene.ts): held out to it, let go, and the hand shaken loose.
+  stow: {
+    line: [
+      [0, AS_THEY_WERE], [0.16, from({ rs: 0, r: [-0.6, -0.42, 0.52], rt: [-0.3, 0.86, 0.4], look: -0.3, twist: -0.12 })], [0.36, from({ rs: 0, r: [-0.72, -0.3, 0.44], rt: [-0.4, 0.86, 0.3], look: -0.34, twist: -0.18 })],
+      [0.5, from({ rs: 0, r: [-0.6, -0.6, 0.36], rt: [-0.4, 0.8, 0.4], look: -0.1, twist: -0.06 })], [0.85, AS_THEY_WERE],
+    ],
+  },
   // --- With nothing to do ---
   // Who's about?
   gaze: {

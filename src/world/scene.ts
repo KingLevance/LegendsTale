@@ -352,7 +352,7 @@ const ARBITER_CUTS: CutName[] = ['scythe0', 'scythe1', 'heavy.scythe', 'stormwra
 const ROOK_CUTS: CutName[] = ['spear0', 'spear1', 'heavy.scythe', 'stormwrath'];
 const KING_CUTS: CutName[] = ['sword0', 'sword1', 'sword2'];
 /** ...and how near that is. */
-const WATCHED = 24;
+const WATCHED = 18;
 /** How long a hop aside is (the sim's `dodge`). */
 const HOP = 0.3;
 const ROOK_BLOWS: Record<number, string> = { 0: '2H_Melee_Attack_Stab', 2: '2H_Melee_Attack_Spin', 3: 'Spellcast_Raise' };
@@ -3449,7 +3449,8 @@ export class WorldScene {
     else if (this.fresh && free && !sim.battle) {
       this.fresh = false;
       d.start('tryOn');
-    } else if (!free || sim.battle || c || Math.hypot(p.vx, p.vz) > 0.4 || !p.onGround || ch.busy()) {
+    } else if (free && d.id === 'stow') this.still = 0;
+    else if (!free || sim.battle || c || Math.hypot(p.vx, p.vz) > 0.4 || !p.onGround || ch.busy()) {
       this.still = 0;
       d.start(null);
     } else if ((this.still += dt) > 7 && !d.id) {
@@ -3588,6 +3589,7 @@ export class WorldScene {
       else this.wanted = Math.max(0, this.wanted - dt);
       const was = this.out;
       this.out = scene ? 1 : this.wanted > 0 ? Math.min(1, this.out + dt / 0.13) : Math.max(0, this.out - dt / 0.34);
+      if (dt > 0 && shown && !scene && was === 1 && this.out < 1 && ch && !ch.busy() && !this.book) this.doing.start('stow');
       if (dt > 0 && shown && ((was === 0 && this.out > 0 && !scene) || (was === 1 && this.out < 1))) this.sound(was ? 'cast_whoosh' : 'portal_open', p.x, p.z, 14, was ? 0.35 : 0.5);
     }
     const k = this.out * this.out * (3 - 2 * this.out);
@@ -3914,7 +3916,9 @@ export class WorldScene {
           body.root.rotation.x = 0;
           this.poseCaught(u, v, caught);
         } else if (v.fall) this.layDown(u, v, dt, dist);
-        ch.update(dt);
+        // (Once he's down and lying there, there's nothing more of him to be worked out: he's only to be let sink.)
+        if (!caught && u.air <= 0 && v.deadFor > 1.4) body.root.userData.rest = true;
+        else ch.update(dt);
       }
       v.state = 'dead';
       return;

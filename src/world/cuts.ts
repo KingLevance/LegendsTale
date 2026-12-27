@@ -5,7 +5,7 @@
    (Laid over whatever the legs are doing, by the poser: see characters.ts.) */
 import { type Cast, CASTS } from './casts';
 import { FOE_CUTS, type FoeCut } from './foeblows';
-import { blank, NUMS, REST, type Stance, WAYS } from './stance';
+import { blank, NUMS, type Stance, WAYS } from './stance';
 import { type Swing, SWINGS } from './swings';
 
 type Own = `${'sword' | 'ring'}${0 | 1 | 2}` | `${'charge' | 'heavy' | 'air' | 'dash'}.${'sword' | 'ring'}`;

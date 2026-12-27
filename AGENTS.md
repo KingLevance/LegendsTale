@@ -239,7 +239,9 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   coat, fidgeting, listening) is a row in `deeds.ts`, laid over however they're standing through `aside`; `deedOf` says which is
   yours just now, from what the game or the story's doing. If the words say somebody does something, give them one.
   `poser.ts` works on a small copy of the bones and puts it to the figure once: turning real ones one by one is a third of a
-  phone's frame.
+  phone's frame (and it sets their four numbers without telling three.js, which would work three angles out of them each time). To
+  compare what two builds cost, see to it that both fight the same battle: a spark more in the drawing takes a number out of the
+  same hat as the sim, and it goes another way.
 - Resonance (`resonanceOf` in `engine/game.ts`): each of the three carried spells that is of the weapon's own element
   is a level. `battleStats` multiplies the weapon's power by `RESONANCE_POWER[level]` (so everything cast is
   stronger), and the screens hand the level to the scene in `Look.resonance`: `resonate()` in `scene.ts` hangs a haze

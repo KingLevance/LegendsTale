@@ -24,6 +24,33 @@ const TA = new THREE.Vector3();
 const TU = new THREE.Vector3();
 const TF = new THREE.Vector3();
 const [G1, G2, G3, G4, G5, G6, S0, ELBOW] = [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector3());
+/** A turn's own four numbers. (Asked for by the front door each is a call, and so's each one put back, and then another to tell
+    anybody who's listening; and nobody's listening to these. The two sums done with them here are done hundreds of times a
+    frame, on a phone that runs all this a step at a time.) */
+interface Raw {
+  _x: number;
+  _y: number;
+  _z: number;
+  _w: number;
+}
+/** `m` and then, on top of it, `n` (either may be `out`). */
+function onto(m: Raw, n: Raw, out: Raw) {
+  const { _x: ax, _y: ay, _z: az, _w: aw } = m;
+  const { _x: bx, _y: by, _z: bz, _w: bw } = n;
+  out._x = ax * bw + aw * bx + ay * bz - az * by;
+  out._y = ay * bw + aw * by + az * bx - ax * bz;
+  out._z = az * bw + aw * bz + ax * by - ay * bx;
+  out._w = aw * bw - ax * bx - ay * by - az * bz;
+}
+/** One's numbers put to another, and nobody told. (A thing in the scene that's told works out its three angles over again, with
+    seven sines and a square root: for every bone, twice a frame, and it's only ever by these four that anybody asks. It's put back as
+    it was before the clips run, so the angles are never found to be wrong.) */
+function set(to: Raw, as: Raw) {
+  to._x = as._x;
+  to._y = as._y;
+  to._z = as._z;
+  to._w = as._w;
+}
 /** The one below, as it's worked on: a bone, the thing it hangs from, and where the world has it and which way it lies. Turn
     one through three.js and all that hangs off it is worked out over again, hair, hat, coat and sword and all, for every one of
     the thirty turns it takes to put somebody in a stance; and with a dozen of them near you that was a third of the frame on a
@@ -49,9 +76,22 @@ class Joint {
       o.matrixWorld.decompose(this.at, this.lies, this.size);
       return void this.size.set(1, 1, 1);
     }
-    this.at.copy(o.position).multiply(on.size).applyQuaternion(on.lies).add(on.at);
-    this.lies.multiplyQuaternions(on.lies, o.quaternion);
-    this.size.multiplyVectors(on.size, o.scale);
+    const { size, at, lies } = on;
+    const { position: p, scale } = o;
+    const { _x: x, _y: y, _z: z, _w: w } = lies as unknown as Raw;
+    const px = p.x * size.x;
+    const py = p.y * size.y;
+    const pz = p.z * size.z;
+    const tx = 2 * (y * pz - z * py);
+    const ty = 2 * (z * px - x * pz);
+    const tz = 2 * (x * py - y * px);
+    this.at.x = at.x + px + w * tx + y * tz - z * ty;
+    this.at.y = at.y + py + w * ty + z * tx - x * tz;
+    this.at.z = at.z + pz + w * tz + x * ty - y * tx;
+    onto(lies as unknown as Raw, o.quaternion as unknown as Raw, this.lies as unknown as Raw);
+    this.size.x = size.x * scale.x;
+    this.size.y = size.y * scale.y;
+    this.size.z = size.z * scale.z;
   }
 }
 const at = (o: Joint, out: THREE.Vector3) => out.copy(o.at);
@@ -66,11 +106,30 @@ const held = (hand: Joint, thing: THREE.Object3D, out: THREE.Quaternion) => {
 /** Turn a bone by `by` (a turn in the world) about its own joint. */
 function turn(bone: Joint, by: THREE.Quaternion) {
   bone.turned = true;
-  bone.lies.premultiply(by);
-  for (let i = 0; i < bone.under.length; i++) {
-    const u = bone.under[i];
-    u.lies.premultiply(by);
-    u.at.sub(bone.at).applyQuaternion(by).add(bone.at);
+  const { under } = bone;
+  const raw = by as unknown as Raw;
+  onto(raw, bone.lies as unknown as Raw, bone.lies as unknown as Raw);
+  if (!under.length) return;
+  const { _x: x, _y: y, _z: z, _w: w } = raw;
+  const { x: ox, y: oy, z: oz } = bone.at;
+  const xx = 1 - 2 * (y * y + z * z);
+  const xy = 2 * (x * y - z * w);
+  const xz = 2 * (x * z + y * w);
+  const yx = 2 * (x * y + z * w);
+  const yy = 1 - 2 * (x * x + z * z);
+  const yz = 2 * (y * z - x * w);
+  const zx = 2 * (x * z - y * w);
+  const zy = 2 * (y * z + x * w);
+  const zz = 1 - 2 * (x * x + y * y);
+  for (let i = 0; i < under.length; i++) {
+    const { at: p, lies } = under[i];
+    onto(raw, lies as unknown as Raw, lies as unknown as Raw);
+    const px = p.x - ox;
+    const py = p.y - oy;
+    const pz = p.z - oz;
+    p.x = ox + xx * px + xy * py + xz * pz;
+    p.y = oy + yx * px + yy * py + yz * pz;
+    p.z = oz + zx * px + zy * py + zz * pz;
   }
 }
 /** Shift one, and all that hangs from it. */
@@ -151,7 +210,7 @@ export class Poser {
     this.on = false;
     for (let i = 0; i < this.bones.length; i++) {
       const { o, turned, moved } = this.bones[i];
-      if (turned) o.quaternion.copy(this.kept[i].q);
+      if (turned) set(o.quaternion as unknown as Raw, this.kept[i].q as unknown as Raw);
       if (moved) o.position.copy(this.kept[i].p);
     }
   }
@@ -175,26 +234,24 @@ export class Poser {
     const leg = this.legs[0];
     const long = at(leg.top, a).distanceTo(at(leg.mid, b)) + b.distanceTo(at(leg.end, c));
     // (Where the soles are now, as the clip stands them: flat, and that far off the floor.)
-    this.legs.forEach((l, i) => {
-      at(l.end, this.soles[i].at);
-      this.soles[i].q.copy(l.end.lies);
-    });
+    for (let i = 0; i < 2; i++) {
+      at(this.legs[i].end, this.soles[i].at);
+      this.soles[i].q.copy(this.legs[i].end.lies);
+    }
     // The hips.
     if (s.drop && s.walk < 1) shift(this.hips, a.copy(U).multiplyScalar(-s.drop * (1 - s.walk) * long));
     if (s.sink && s.walk > 0) shift(this.hips, a.copy(U).multiplyScalar(-s.sink * s.walk * long));
     if (s.hip) turn(this.hips, q.setFromAxisAngle(U, s.hip));
     // The trunk, half at the waist and half at the chest; the head.
-    for (const bone of [this.spine, this.chest]) {
+    for (let i = 0; i < 2; i++) {
+      const bone = i ? this.chest : this.spine;
       if (!bone) continue;
-      if (s.twist) turn(bone, q.setFromAxisAngle(U, s.twist * 0.5));
-      if (s.lean) turn(bone, q.setFromAxisAngle(L, s.lean * 0.5));
-      if (s.tip) turn(bone, q.setFromAxisAngle(F, s.tip * 0.5));
+      // (Three turns about the one point, made one: everything from there up goes with each.)
+      if (s.twist || s.lean || s.tip) turn(bone, q.setFromAxisAngle(U, s.twist * 0.5).premultiply(qw.setFromAxisAngle(L, s.lean * 0.5)).premultiply(qp.setFromAxisAngle(F, s.tip * 0.5)));
     }
-    if (this.head) {
-      if (s.look) turn(this.head, q.setFromAxisAngle(U, s.look));
-      if (s.nod) turn(this.head, q.setFromAxisAngle(L, s.nod));
-    }
-    if (s.walk < 0.999 || s.sink || s.rh || s.lh) this.legs.forEach((l, i) => {
+    if (this.head && (s.look || s.nod)) turn(this.head, q.setFromAxisAngle(U, s.look).premultiply(qw.setFromAxisAngle(L, s.nod)));
+    if (s.walk < 0.999 || s.sink || s.rh || s.lh) for (let i = 0; i < 2; i++) {
+      const l = this.legs[i];
       const w = l.side < 0 ? s.rf : s.lf;
       const sole = this.soles[i];
       const lift = b.subVectors(sole.at, O).dot(U);
@@ -203,7 +260,8 @@ export class Poser {
       // On the floor, or hanging from the hip.
       // (Its heel up: over the ball of the foot, which stays where it was.)
       const bent = (l.side < 0 ? s.rb : s.lb) * (1 - s.walk);
-      const [up, on] = bent > 0 ? [Math.sin(bent) * BALL, (1 - Math.cos(bent)) * BALL] : [0, 0];
+      const up = bent > 0 ? Math.sin(bent) * BALL : 0;
+      const on = bent > 0 ? (1 - Math.cos(bent)) * BALL : 0;
       g.copy(O).addScaledVector(L, w[0] * long).addScaledVector(F, (w[2] + on) * long).addScaledVector(U, lift + (w[1] + up) * long);
       if (s.hang > 0) g.lerp(this.from(at(l.top, a), w, long, e), s.hang);
       if (s.walk > 0) g.lerp(sole.at, s.walk);
@@ -214,7 +272,7 @@ export class Poser {
         turn(l.end, qp.copy(l.end.lies).invert().premultiply(qw));
       }
       if (bent) turn(l.end, q.setFromAxisAngle(e.copy(L).applyAxisAngle(U, s.hip), bent));
-    });
+    }
     if (s.back > 0) {
       const [r, l] = [this.arms[0], this.arms[1]];
       TA.subVectors(at(l.top, a), at(r.top, b)).normalize();
@@ -271,7 +329,8 @@ export class Poser {
         e.subVectors(b, a).normalize().lerp(h.copy(U).addScaledVector(F, 0.15).normalize(), open * 0.9).normalize().add(a);
         aim(l.end, a, b, p.copy(e));
       }
-      const [points, flatly] = l.side < 0 ? [s.rt, s.rk] : [s.lt, s.lk];
+      const points = l.side < 0 ? s.rt : s.lt;
+      const flatly = l.side < 0 ? s.rk : s.lk;
       const pointed = (l.side > 0 ? 1 - s.both : 1) * Math.min(1, Math.hypot(points[0], points[1], points[2]));
       if (pointed > 0.01) {
         // (A staff lies along the fist, most else out past the thumb: whichever way it's hung there, its own y.)
@@ -302,7 +361,10 @@ export class Poser {
     // And all of it put to the figure.
     for (let i = 0; i < this.bones.length; i++) {
       const { o, on, turned, moved, lies, at: here } = this.bones[i];
-      if (turned) o.quaternion.copy(on ? qp.copy(on.lies).invert().multiply(lies) : lies);
+      if (turned) {
+        if (on) onto(qp.copy(on.lies).invert() as unknown as Raw, lies as unknown as Raw, o.quaternion as unknown as Raw);
+        else set(o.quaternion as unknown as Raw, lies as unknown as Raw);
+      }
       if (moved && on) o.position.copy(a.copy(here).sub(on.at).applyQuaternion(qp.copy(on.lies).invert()).divide(on.size));
     }
     if (!follows) this.hips.o.updateWorldMatrix(true, true);
