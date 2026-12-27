@@ -18,9 +18,7 @@ const FOOT = 0.32;
 const THICK = 0.55;
 const STONES = 11;
 
-/** Made facing +z, its foot at nothing, its back against the wall. */
-export function buildCastleDoor(): { group: THREE.Group; gem: THREE.Object3D } {
-  const group = new THREE.Group();
+function carve(): [THREE.BufferGeometry, THREE.BufferGeometry] {
   const all: THREE.BufferGeometry[] = [];
   const c = new THREE.Color();
   const add = (geo: THREE.BufferGeometry, color: string, x = 0, y = 0, z = 0) => {
@@ -87,11 +85,20 @@ export function buildCastleDoor(): { group: THREE.Group; gem: THREE.Object3D } {
     const out = W + THICK / 2 + (key ? 0.1 : 0);
     add(g, STONE[i % 3], Math.cos(a) * out, FOOT + SIDE + Math.sin(a) * out, 0.08);
   }
-  group.add(part(mergeGeometries(all), paint('#ffffff', { vertexColors: true, shininess: 22 }), 0, 0, 0, true));
 
   // A lantern's light on either side, and the Concord's gem in the keystone.
   const lights: THREE.BufferGeometry[] = [-1, 1].map((s) => new THREE.SphereGeometry(0.13, 8, 6).scale(1, 1.4, 1).translate(s * (W + THICK / 2), FOOT + SIDE - 0.25, 0.5));
-  group.add(part(mergeGeometries(lights), glow('#ffd98a')));
+  return [mergeGeometries(all), mergeGeometries(lights)];
+}
+
+/** Its shapes, kept once they're made: it's the same one every time you're back in Magacia. */
+let made: [THREE.BufferGeometry, THREE.BufferGeometry] | null = null;
+/** Made facing +z, its foot at nothing, its back against the wall. */
+export function buildCastleDoor(): { group: THREE.Group; gem: THREE.Object3D } {
+  const group = new THREE.Group();
+  const [all, lights] = (made ??= carve());
+  group.add(part(all, paint('#ffffff', { vertexColors: true, shininess: 22 }), 0, 0, 0, true));
+  group.add(part(lights, glow('#ffd98a')));
   const gem = part(new THREE.OctahedronGeometry(0.24, 0).scale(1, 1.5, 0.7), paint('#b79cff', { emissive: '#8f5cff', emissiveIntensity: 0.9 }), 0, FOOT + SIDE + W + THICK / 2 + 0.1, 0.52);
   group.add(gem);
   return { group, gem };

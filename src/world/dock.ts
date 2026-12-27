@@ -39,7 +39,7 @@ function swag(out: Geo[], a: [number, number, number], b: [number, number, numbe
 }
 
 /** The dock. In its own terms x is to the left, looking out, and z out along it from the plaza's edge (see `dockAt`). */
-function buildDock(floor: (x: number, z: number) => number): THREE.Group {
+function carve(floor: (x: number, z: number) => number): [Geo, Geo] {
   const lit: Geo[] = [];
   const glows: Geo[] = [];
   const wood = (i: number) => shade(PLANK, [1, 0.88, 1.08, 0.94, 0.82][i % 5]);
@@ -139,10 +139,27 @@ function buildDock(floor: (x: number, z: number) => number): THREE.Group {
     for (const f of [-1, 1]) g.push(bead(0.13, -0.4, 0.02, f * 0.07, '#e8503a'), box(0.28, 0.07, 0.06, -0.4, 0.01, f * 0.07, '#ffffff'), box(0.7, 0.07, 0.05, 0.2, 0, f * 0.06, '#4a3a30'));
     for (const o of g) lit.push(o.rotateY(-Math.PI / 2 + 0.25).translate(x, y + 2, z));
   }
+  return [mergeGeometries(lit)!, mergeGeometries(glows)!];
+}
+/** The dock's shapes and the tackle's, kept once they're made: they're the same every time you're back in Magacia. */
+let dock: [Geo, Geo] | null = null;
+let tackle: { rods: Record<RodId, Geo>; floats: Record<RodId, Geo>; shapes: Record<Shape, Geo> } | null = null;
+function layOut() {
+  const it = { rods: {} as Record<RodId, Geo>, floats: {} as Record<RodId, Geo>, shapes: {} as Record<Shape, Geo> };
+  for (const id of ROD_IDS) {
+    it.rods[id] = rodGeometry(RODS[id].color, id === 'heron' || id === 'starline');
+    it.floats[id] = floatGeometry(RODS[id].float);
+  }
+  for (const id of Object.keys(SHAPES) as Shape[]) it.shapes[id] = mergeGeometries(SHAPES[id]())!;
+  return it;
+}
+
+function buildDock(floor: (x: number, z: number) => number): THREE.Group {
+  const [lit, glows] = (dock ??= carve(floor));
   const group = new THREE.Group();
-  const deckMesh = new THREE.Mesh(mergeGeometries(lit)!, paint('#ffffff', { vertexColors: true, shininess: 14 }));
+  const deckMesh = new THREE.Mesh(lit, paint('#ffffff', { vertexColors: true, shininess: 14 }));
   deckMesh.receiveShadow = true;
-  group.add(deckMesh, new THREE.Mesh(mergeGeometries(glows)!, new THREE.MeshBasicMaterial({ vertexColors: true })));
+  group.add(deckMesh, new THREE.Mesh(glows, new THREE.MeshBasicMaterial({ vertexColors: true })));
   const [x, z] = dockAt(0);
   group.position.set(x, 0, z);
   group.rotation.y = DOCK_YAW;
@@ -312,9 +329,9 @@ type Say = (what: 'whoosh' | 'land' | 'wake' | 'bite' | 'hook' | 'catch' | 'cake
 export class DockView {
   readonly group = new THREE.Group();
   private skin = paint('#ffffff', { vertexColors: true, shininess: 40 });
-  private rods = {} as Record<RodId, Geo>;
-  private floats = {} as Record<RodId, Geo>;
-  private shapes = {} as Record<Shape, Geo>;
+  private rods: Record<RodId, Geo>;
+  private floats: Record<RodId, Geo>;
+  private shapes: Record<Shape, Geo>;
   private rod: THREE.Mesh;
   private float: THREE.Mesh;
   private prize: THREE.Mesh;
@@ -341,11 +358,7 @@ export class DockView {
   private clock = 0;
 
   constructor(floor: (x: number, z: number) => number) {
-    for (const id of ROD_IDS) {
-      this.rods[id] = rodGeometry(RODS[id].color, id === 'heron' || id === 'starline');
-      this.floats[id] = floatGeometry(RODS[id].float);
-    }
-    for (const id of Object.keys(SHAPES) as Shape[]) this.shapes[id] = mergeGeometries(SHAPES[id]())!;
+    ({ rods: this.rods, floats: this.floats, shapes: this.shapes } = tackle ??= layOut());
     const mesh = (g: Geo) => new THREE.Mesh(g, this.skin);
     this.rod = mesh(this.rods.spare);
     this.rod.rotation.order = 'YXZ';
@@ -367,6 +380,10 @@ export class DockView {
     this.group.add(buildDock(floor), this.rod, this.float, this.prize, this.wake, this.rings, this.lines.mesh, this.theirs, this.bob, this.now);
     this.reedBob.set(...this.over(62, -7.5));
     for (const o of [this.rod, this.float, this.prize, this.wake, this.rings, this.now]) o.visible = false;
+  }
+  /** (The tackle's kept for next time, but let go of by the graphics: whatever's been held up isn't all in the scene to be found.) */
+  dispose() {
+    for (const all of [this.rods, this.floats, this.shapes]) for (const g of Object.values(all)) g.dispose();
   }
   private over(along: number, side: number): [number, number, number] {
     const [x, z] = dockAt(along, side);

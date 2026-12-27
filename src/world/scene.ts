@@ -4876,6 +4876,7 @@ export class WorldScene {
     this.scenery?.dispose();
     this.map?.dispose();
     this.contact?.dispose();
+    this.dock?.dispose();
     this.mist?.dispose();
     this.deck?.dispose();
     this.bolts.dispose();

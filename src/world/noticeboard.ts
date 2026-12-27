@@ -23,8 +23,7 @@ const FOOT = 1.35;
 const HEAD = 3.95;
 const FACE = 0.1;
 
-export function buildNoticeBoard(): { group: THREE.Group; gem: THREE.Object3D } {
-  const group = new THREE.Group();
+function carve(): [THREE.BufferGeometry, THREE.BufferGeometry] {
   const random = rng(4127);
   const all: THREE.BufferGeometry[] = [];
   const c = new THREE.Color();
@@ -168,8 +167,16 @@ export function buildNoticeBoard(): { group: THREE.Group; gem: THREE.Object3D } 
     for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.014, 0.014, 0.36, 4), DARK, x + Math.sin((i / 6) * 6.283) * 0.145, y, z + Math.cos((i / 6) * 6.283) * 0.145);
     lights.push(new THREE.CylinderGeometry(0.115, 0.1, 0.3, 8).translate(x, y, z));
   }
-  group.add(part(mergeGeometries(all), paint('#ffffff', { vertexColors: true, shininess: 26 }), 0, 0, 0, true));
-  group.add(part(mergeGeometries(lights), glow('#ffd98a')));
+  return [mergeGeometries(all), mergeGeometries(lights)];
+}
+
+/** Its shapes, kept once they're made: it's the same one every time you're back in Magacia. */
+let made: [THREE.BufferGeometry, THREE.BufferGeometry] | null = null;
+export function buildNoticeBoard(): { group: THREE.Group; gem: THREE.Object3D } {
+  const group = new THREE.Group();
+  const [all, lights] = (made ??= carve());
+  group.add(part(all, paint('#ffffff', { vertexColors: true, shininess: 26 }), 0, 0, 0, true));
+  group.add(part(lights, glow('#ffd98a')));
 
   // And the Concord's gem, over the ridge.
   const gem = part(new THREE.OctahedronGeometry(0.3, 0).scale(1, 1.55, 1), paint('#b79cff', { emissive: '#8f5cff', emissiveIntensity: 0.9 }), 0, 6.2, 0);

@@ -92,6 +92,10 @@ function material(clear: boolean): THREE.MeshPhongMaterial {
 /** How near a thing has to be to cast a shadow. */
 const SHADOWS = 34;
 
+/** The last town's streets as they were put together (see `slices`), and what of it went into them: you come back to the same
+    one after everything you do, and it's a good part of the work of raising it. */
+let town: { plan: string; laid: Set<string>; slices: Map<string, THREE.BufferGeometry> } | null = null;
+
 export class Herd {
   readonly mesh: THREE.InstancedMesh;
   /** (What rubble.ts asks for of whatever it moves: see CoverPart.) */
@@ -609,7 +613,11 @@ export class Scenery implements Cover {
     const c = new THREE.Color();
     // In town nothing breaks, and there's hardly two buildings alike: they're drawn a slice of the town at a time.
     const slices = new Map<string, THREE.BufferGeometry[]>();
-    for (const { name, side, k, dye, coat, list } of wants.values()) {
+    const plan = arena.dock ? JSON.stringify([own, [...wants].map(([key, { k, list }]) => [key, k, list.map((w) => [w.part, ...w.m.elements])])]) : '';
+    const again = plan && town?.plan === plan ? town : null;
+    const laid = again?.laid ?? new Set<string>();
+    for (const [want, { name, side, k, dye, coat, list }] of wants) {
+      if (again && laid.has(want)) continue;
       const p = coat ? COATS[coat] : own;
       const made = painted(name, k, p, dye ? new THREE.Color(dye) : team[side < 0 ? 0 : side]);
       if (!made) continue;
@@ -619,6 +627,7 @@ export class Scenery implements Cover {
       // (And so nothing's ever a wreck.)
       if (arena.walk && list[0].part === 'wreck') continue;
       if (arena.walk && !name.endsWith('.leaf') && (great || (tall < 1.3 && list.length < 8)) && list.every((w) => w.part !== 'sails')) {
+        laid.add(want);
         for (const w of list) {
           const g = (made.geo.index ? made.geo.toNonIndexed() : made.geo.clone()).applyMatrix4(w.m);
           for (const at of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'aFoot'].includes(at)) g.deleteAttribute(at);
@@ -660,10 +669,11 @@ export class Scenery implements Cover {
       this.herds.push(herd);
       this.group.add(herd.mesh);
     }
-    for (const [key, list] of slices) {
-      const geo = mergeGeometries(list)!;
+    const streets = again?.slices ?? new Map([...slices].map(([key, list]) => [key, mergeGeometries(list)!]));
+    if (plan && !again) town = { plan, laid, slices: streets };
+    for (const [key, geo] of streets) {
       const herd = new Herd(geo, this.mats[+key[0]], 1, 1e4, key[0] === '1' && !key.endsWith('far')); // (the outer streets are too far off for a shadow to be seen)
-      geo.computeBoundingSphere();
+      if (!geo.boundingSphere) geo.computeBoundingSphere();
       herd.mesh.boundingSphere = geo.boundingSphere!.clone();
       herd.mesh.frustumCulled = true;
       herd.setMatrixAt(0, this.m.identity());
