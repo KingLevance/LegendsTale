@@ -9,7 +9,7 @@ const stats = battleStats(newGame(1, 'Aria', 'fire').hero);
 const FPS = 60;
 
 /** On a field with nobody on it, the Demon Sword (or whatever else) in hand. */
-function field(staff: StaffId = 'demonblade', bare = true) {
+function field(staff: StaffId = 'demonblade', bare = true, fed = true) {
   const sim = makeBattleSim('border', 5, stats);
   sim.units = [];
   if (bare) sim.arena.obstacles.length = 0;
@@ -19,6 +19,7 @@ function field(staff: StaffId = 'demonblade', bare = true) {
   const run = (secs: number, set: Partial<Input> = {}, each?: () => void) => {
     Object.assign(i, set);
     for (let n = Math.round(secs * FPS); n > 0; n--) {
+      if (fed) sim.player.souls = 100; // (Or they'd come down hungry: see souls.test.ts.)
       step(sim, i, stats, l, 1 / FPS);
       each?.();
     }

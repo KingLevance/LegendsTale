@@ -363,7 +363,7 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
           <Vitals hud={hud} hero={hero} special={!!hud.special} />
           <View style={styles.notes}>
             {hud.resonance > 0 ? <Note color="#ffe27a">✦ {RESONANCE_NAME[hud.resonance]} · power +{Math.round((RESONANCE_POWER[hud.resonance] - 1) * 100)}%</Note> : null}
-            {hud.slices > 0 ? <Note color="#ff9aa2" icon="sword">Souls in the blade · {hud.slices} {hud.slices === 1 ? 'slice' : 'slices'}</Note> : null}
+            {hud.slices > 0 ? <Note color="#ff9aa2" icon="sword">Souls to hurl · {hud.slices} {hud.slices === 1 ? 'slice' : 'slices'}</Note> : null}
             {hud.stored > 0 ? <Note color="#fff0b8">In the mirror · {hud.stored} damage</Note> : null}
             {hud.perf ? <Note>{hud.perf}</Note> : null}
             {hud.used ? <Text style={styles.used} numberOfLines={1}>Last used: {hud.used}</Text> : null}

@@ -78,6 +78,9 @@ export interface HudSnapshot {
   resonance: number;
   /** How many slices the souls in the Demon Sword are still good for (0: none). */
   slices: number;
+  /** What's in the Demon Sword, of 100 (-1: it's not in hand, or there's no fight on); and whether its wings are feeding on you. */
+  souls: number;
+  bled: boolean;
   /** Seconds left of Windborne (0: none). */
   winged: number;
   /** What's stored for your next spell of shadow (0.4: four tenths more), down in your own or just up out of it. */
@@ -828,6 +831,8 @@ export class WorldRuntime {
       resonance: this.stats.resonance,
       power: stats.power,
       slices: p.slices,
+      souls: p.eater && this.sim.battle ? Math.ceil(p.souls) : -1,
+      bled: !!p.bled,
       winged: Math.ceil(p.winged ?? 0),
       under: !!p.shade && p.shade.t > SHADE_AGAIN,
       steeped: p.shade ? Math.max(0.001, steepedBy(p.shade.t)) : (p.steeped?.more ?? 0),

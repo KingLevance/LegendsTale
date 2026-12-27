@@ -25,8 +25,7 @@ export const EC = {
   hit: 7.3,
   burst: 8.0, // the light comes back, out of the cut
   open: 8.6, // and out of the sun
-  turn: 9.75,
-  end: 11.6,
+  end: 9.9, // (with the day all the way back)
 };
 
 const CALM: Partial<Stance> = { drop: 0.06, r: [-0.42, -0.86, 0.12], rt: [-0.3, -0.4, 0.86], edge: 1, l: [0.4, -0.86, 0.1], rf: [-0.36, 0, 0.08], lf: [0.36, 0, -0.08], nod: 0.2 };
@@ -35,12 +34,12 @@ const LOADED: Partial<Stance> = { drop: 0.3, lean: 0.02, r: [-0.2, 0.84, 0.36], 
 const HELD: Partial<Stance> = { drop: 0.12, lean: -0.2, r: [-0.16, 0.93, 0.16], rt: [0, 1, 0], edge: 1, l: [0.12, 0.88, 0.2], rf: [-0.5, 0, 0.3], lf: [0.5, 0, -0.34], nod: -0.24 };
 const DOWN: Partial<Stance> = { drop: 0.46, lean: 0.62, r: [-0.14, -0.3, 0.92], rt: [0, -0.06, 1], edge: 1, l: [0.12, -0.34, 0.9], rf: [-0.5, 0, 0.62], lf: [0.46, 0, -0.62], nod: -0.3 };
 const DONE: Partial<Stance> = { drop: 0.04, twist: -0.12, r: [-0.62, -0.66, 0.16], rt: [-0.5, -0.72, 0.42], edge: 1, l: [0.36, -0.88, 0], rf: [-0.38, 0, 0.12], lf: [0.36, 0, -0.1], nod: 0.06 };
-const BODY: Beat[] = [[0, CALM], [0.18, CALM], [EC.up, RAISED], [EC.drink, RAISED], [EC.drink + 0.3, LOADED], [EC.rise - 0.05, LOADED], [EC.rise + 0.2, HELD], [EC.swing, HELD], [EC.hit - 0.04, DOWN], [EC.open + 0.5, DOWN], [EC.turn + 0.35, DONE]];
+const BODY: Beat[] = [[0, CALM], [0.18, CALM], [EC.up, RAISED], [EC.drink, RAISED], [EC.drink + 0.3, LOADED], [EC.rise - 0.05, LOADED], [EC.rise + 0.2, HELD], [EC.swing, HELD], [EC.hit - 0.04, DOWN], [EC.open + 0.45, DOWN], [EC.end - 0.1, DONE]];
 
 const embers = (x: number, y: number, z: number, n: number, speed = 2.2) => sparks(x, y, z, n, speed, { life: 1.3, size: 0.26, color: BLOOD_CORE, fadeTo: BLOOD, gravity: -1.6, drag: 1.2 });
 
 /**
- * Blood Eclipse (11.6 s). The caster points the sword at the sun, in broad day, and something black slides over it. The day
+ * Blood Eclipse (9.9 s). The caster points the sword at the sun, in broad day, and something black slides over it. The day
  * goes, and the colour with it; those caught turn round to see. When the last of it's covered there's a hush, and a ring of
  * white fire; then the ring turns red and begins to run, down the sky, and it comes down into the sword. All that was in the
  * sun is in there now, and the caster can barely hold it. It goes up from their hands as a blade that stands across the
@@ -62,11 +61,11 @@ function bloodeclipse() {
   const tick = (hz: number) => Math.floor(t * hz) !== Math.floor((t - st.dt) * hz);
   const D = Math.min(16, Math.max(8, Math.hypot(c.ax - c.px, c.az - c.pz)));
   slow(t < EC.open ? 0.03 : lerp(0.08, 0.95, seg(EC.open, EC.end)));
-  if (t > EC.up && t < EC.turn) apart();
+  if (t > EC.up && t < EC.end - 0.15) apart();
   blaze(1);
   dark((t < EC.total - 0.12 ? 0.6 : 0.82) * night * (1 - dawn), t < EC.red ? '#0b0a12' : '#14030a');
   drain(0.75 * sm(seg(EC.total - 0.4, EC.total)) * (1 - 0.7 * red) * (1 - seg(EC.burst, EC.burst + 0.1)));
-  stand(c.px, c.pz, c.yaw + Math.PI * sm(seg(EC.turn, EC.turn + 0.4)));
+  stand(c.px, c.pz, c.yaw);
   pose(flow(t, BODY));
   const px = c.px;
   const pz = c.pz;
@@ -321,16 +320,11 @@ function bloodeclipse() {
   } else if (t < EC.open) {
     const k = easeOut(seg(EC.burst, EC.open));
     camAt(X(6 - k, -13 - 2 * k), g0 + 2.2, Z(6 - k, -13 - 2 * k), X(11, 0), g0 + 4.2, Z(11, 0), 12, 0.05 * (1 - k));
-  } else if (t < EC.turn) {
+  } else {
     // At their back, as the day comes over them.
-    const k = easeOut(seg(EC.open, EC.turn));
+    const k = easeOut(seg(EC.open, EC.end));
     camAt(X(-5 - 2.5 * k, 2), g0 + 1 + 0.6 * k, Z(-5 - 2.5 * k, 2), X(8), g0 + lerp(6.4, 5, k), Z(8), 12, 0.02);
     key(3, DAY, 12);
-  } else {
-    // Their face, and it over their shoulder.
-    const k = sm(seg(EC.turn, EC.end));
-    camAt(X(-4.1 - 0.6 * k, 1), g0 + 0.9, Z(-4.1 - 0.6 * k, 1), X(1, -0.4), g0 + 2.1, Z(1, -0.4), 8, 0.02);
-    key(3.2, DAY, 7);
   }
 }
 defineMove('bloodeclipse', 'Blood Eclipse', bloodeclipse, EC.end, 20, 8);

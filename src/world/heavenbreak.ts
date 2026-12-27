@@ -4,6 +4,7 @@ import { act, actOn, apart, aside, bareHands, beats, blaze, bonus, camAt, card, 
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { BLOOD, BLOOD_CORE, blitzing } from './moves7';
 import { CRANED, FLAT, HUNG, stage, WARY } from './moves8';
+import { feedBlade, SOULS_TAKEN } from './soulblade';
 import { type Beat, flow, type Stance } from './stance';
 
 const TAU = Math.PI * 2;
@@ -729,6 +730,7 @@ function heavenbreak() {
     }
     if (on(HS.cut - 0.12)) sound('block', p.x, p.z, 120, 1);
     if (on(HS.cut)) {
+      feedBlade(st.p, SOULS_TAKEN * st.c.victims.length);
       impact(0.2);
       flash(1);
       shake(2);

@@ -5,7 +5,7 @@ import { act, actOn, apart, blaze, bladeTip, bonus, camAt, card, chip, crater, c
 import type { CutVictim } from './cutaway';
 import { defineMove, shock, wham } from './moves';
 import { BLOOD, BLOOD_CORE } from './moves7';
-import { SLICES_PER_SOUL } from './soulblade';
+import { feedBlade, SLICES_PER_SOUL, SOULS_TAKEN } from './soulblade';
 import { floor } from './spells';
 import { type Beat, flow, type Stance } from './stance';
 
@@ -404,6 +404,7 @@ function riftrend() {
       sound('finisher', px, pz, 130, 0.9);
       // From here each swing hurls a slice, so many for each soul (see hurlSlice in sim.ts), on top of any still in it.
       st.p.slices += SLICES_PER_SOUL * c.victims.length;
+      feedBlade(st.p, SOULS_TAKEN * c.victims.length);
     }
   }
 

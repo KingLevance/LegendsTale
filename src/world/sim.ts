@@ -100,6 +100,7 @@ import './spells12';
 import { SHADE_AGAIN, SHADE_KEEPS, SHADE_MOST, SHADE_PACE, type Shade, type Steeped, steepedBy, SURFACES } from './shade';
 import { CAUGHT, caught, type Gather, MOTE, startGather, stepGathers } from './gather';
 import { SWARM_GREAT, whim } from './locusts';
+import { bladeFed, burn, burnWings, canFly, SOULS_SLICE, SOULS_START, WINGS_OPEN } from './soulblade';
 import { CRUISE, makeWings, ROLL, soar, wingButton, type Wings } from './wings';
 import { type Scales, setScales, verdict, WEIGHING, weigh, weighDone, weighTaken } from './scales';
 import { SHOCK_GREAT } from './shocked';
@@ -346,6 +347,10 @@ export interface Player {
   /** The Demon Sword: how many slices are left in it from the souls it took in Rend Reality (each swing hurls one). They
       keep until they're used, it's put away, or you fall. */
   slices: number;
+  /** The Demon Sword: how many souls are in it (see soulblade.ts); whether it's in hand; and whether, with none in it, its wings are feeding on you. */
+  souls: number;
+  eater?: boolean;
+  bled?: boolean;
   /** Holdfast: how many have left their swords and helmets on the ball this fight; and, while a blow has it, where it is. */
   iron: number;
   ball?: BallAt | null;
@@ -893,6 +898,7 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
     stormCd: 0,
     lit: false,
     slices: 0,
+    souls: SOULS_START,
     iron: 0,
     stored: 0,
     mark: 0,
@@ -2872,6 +2878,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   p.travel = { kind: 'up', t: 0, amount: 0, x0: p.x, z0: p.z };
   p.lit = false;
   p.slices = p.stored = 0;
+  p.souls = SOULS_START;
   p.lattice = p.grudge = p.scales = null;
   p.casting = p.bound = 0;
   sim.gate = { x: p.x, y: p.y + BEAM_GATE, z: p.z, yaw: 0, sky: true, power: 0, closing: false };
@@ -3659,6 +3666,7 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       return heard;
     },
     landed() {
+      if (counts !== null && p.eater) bladeFed(p, counts);
       if (p.steps && counts !== null && climbOn(p.steps, counts)) startAct(sim, 'echo.tenth', 'light', { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pow: stats.power });
       counts = null;
     },
@@ -3907,7 +3915,8 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   // Mana comes back on its own, except while the sword's lit: that drinks it instead.
   const weapon = STAFFS[loadout.staff];
   if (weapon.kind !== 'sword') p.lit = false;
-  if (weapon.id !== 'demonblade') p.slices = 0;
+  p.eater = weapon.id === 'demonblade';
+  if (!p.eater) p.slices = 0;
   if (weapon.kind !== 'flail') p.iron = 0;
   else if (p.charge > 0) windFlail(p, p.charge);
   else if (p.plunge > 0) p.ball = { x: -Math.sin(p.yaw) * 0.6, y: 3.6, z: -Math.cos(p.yaw) * 0.6 };
@@ -3948,12 +3957,24 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   else p.wings ??= makeWings();
   const wings = p.wings;
   if (wings && p.settling) wings.open = false;
+  // (The Demon Sword's are fed on the souls in it; then on you. Not the wind's, nor anywhere there's no fight on.)
+  const eats = !!wings && p.eater && !p.winged && !p.settling && !!sim.battle && !sim.battle.result;
+  const fed = !eats || canFly(p, stats.maxHp);
+  const beats = wings?.open;
   if (wings) {
-    if (p.plunge === 0 && !p.settling) {
+    if (!fed && !wings.open) input.jump = false;
+    else if (p.plunge === 0 && !p.settling) {
       if (wingButton(wings, p, input.jump, input.jumpHeld, dt)) sim.cues.push({ type: 'sound', id: input.jump ? 'cast_whoosh' : 'swing_heavy', x: p.x, z: p.z, reach: 40, vol: input.jump ? 0.5 : 0.28 });
       input.jump = false;
     }
     if (wings.roll && (wings.roll.t += dt) >= ROLL) wings.roll = null;
+  }
+  p.bled = false;
+  if (eats && wings?.open) {
+    if (!fed) {
+      wings.open = false;
+      sim.cues.push({ type: 'sound', id: 'cast_dark', x: p.x, z: p.z, reach: 40, vol: 0.7 });
+    } else p.bled = burnWings(p, stats.maxHp, beats ? dt : WINGS_OPEN); // (Opening them costs as much as a moment on them, or you'd only have to keep doing that.)
   }
   // (How high up you are, for what's too low to be in your way: only on the wing, or just off it.)
   const over = wings ? p.y + 0.05 : undefined;
@@ -4425,8 +4446,9 @@ function landSwing(sim: Sim, stats: BattleStats, element: Element) {
   if (cut) sim.cues.push({ type: 'sound', id: sw.arc > 3 ? 'hit_heavy' : 'hit', x: p.x, z: p.z, reach: 40, vol: 0.9 });
   if (p.slices > 0) {
     p.slices--;
+    burn(p, SOULS_SLICE);
     hurlSlice(sim, stats, (p.combo + 2) % 3);
-  }
+  } else if (cut && p.eater) bladeFed(p);
 }
 
 /** With souls in the blade a swing doesn't stop at its reach: the cut itself flies on, through everyone and all the

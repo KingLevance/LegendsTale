@@ -3369,6 +3369,14 @@ export class WorldScene {
           ch.blade.localToWorld(this.tmp.set(0, BLADE_LENGTH, 0)).sub(h.root.position).add(off);
           cut.tip = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
         }
+        // None in it, and on the wing: it's you it's drinking.
+        if (p.bled && dt > 0 && !cut) {
+          for (let i = 0; i < 2; i++) {
+            const at = ch.blade.localToWorld(this.tmp.set(0, BLADE_LENGTH * (0.2 + 0.6 * Math.random()), 0));
+            const [x, y, z] = [p.x + (Math.random() - 0.5) * 0.7, p.y + 0.7 + Math.random() * 0.8, p.z + (Math.random() - 0.5) * 0.7];
+            this.particles.emit({ x, y, z, vx: (at.x - x) * 3 + p.vx, vy: (at.y - y) * 3 + p.vy, vz: (at.z - z) * 3 + p.vz, spread: 0.1, life: 0.34, size: 0.3, color: '#ff5a68', fadeTo: '#a00018', alpha: 0.95 });
+          }
+        }
         // Souls in it: they burn along the blade, and pale wisps of them get loose and are drawn back.
         if (p.slices > 0 && dt > 0 && p.down === 0 && !cut?.bare) {
           // (It dims as it empties; at the last few, it gutters.)

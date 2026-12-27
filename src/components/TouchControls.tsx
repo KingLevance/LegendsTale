@@ -89,8 +89,8 @@ const SLIDE_START = 6;
 const SLIDE_REACH = 14;
 
 /** All that the controls show or go by of the battle's state. (Anything more they come to use has to be added here.) */
-type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'clash' | 'cut' | 'dashes' | 'exam' | 'iron' | 'lock' | 'slices' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'winged' | 'steeped' | 'under' | 'wheel'>;
-const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, h.clash !== null, !!h.cut, h.dashes, h.exam?.teach, !!h.lock, h.slices, h.winged, h.steeped, h.under, h.iron, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
+type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'clash' | 'cut' | 'dashes' | 'exam' | 'iron' | 'lock' | 'slices' | 'souls' | 'bled' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'winged' | 'steeped' | 'under' | 'wheel'>;
+const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, h.clash !== null, !!h.cut, h.dashes, h.exam?.teach, !!h.lock, h.slices, h.souls, h.bled, h.winged, h.steeped, h.under, h.iron, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
 type Props = { input: Input; hud: Shown; spellIcons: (string | null)[]; tags?: (SpellTag | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => boolean; onFlick?: (side: 1 | -1) => boolean; lookOnly?: boolean; noFight?: boolean; noDash?: boolean };
 
 /** Drawn again only when something on them has changed, not each time a foe is hurt or a number ticks over elsewhere on the
@@ -460,14 +460,14 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
       })}
       {/* The souls in the Demon Sword: how many swings are left that hurl a slice. Beside the staff, clear of the thumb. */}
       {hud.steeped > 0 && hub && !away && !unseen && (
-        <View pointerEvents="none" style={[styles.slices, { width: 120, left: hub.x - 256, top: hub.y - (hud.slices || hud.iron || hud.stored ? 96 : 16) }]} accessibilityLabel={`Shadow magic ${Math.round(hud.steeped * 100)}% stronger${hud.under ? '. Press Shadow Travel again to come up' : ''}`}>
+        <View pointerEvents="none" style={[styles.slices, { width: 120, left: hub.x - 256, top: hub.y - (hud.souls >= 0 || hud.iron || hud.stored ? 96 : 16) }]} accessibilityLabel={`Shadow magic ${Math.round(hud.steeped * 100)}% stronger${hud.under ? '. Press Shadow Travel again to come up' : ''}`}>
           <Text style={[styles.slicesCount, { color: hud.steeped >= 1 ? '#ff9cff' : '#cf8cff' }]}>+{Math.round(hud.steeped * 100)}%</Text>
           <Text style={styles.slicesLabel}>SHADOW MAGIC</Text>
           {hud.under && <Text style={[styles.slicesLabel, styles.comeUp]}>{'PRESS AGAIN\nTO COME UP'}</Text>}
         </View>
       )}
       {hud.winged > 0 && hub && !away && !unseen && (
-        <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - (hud.slices || hud.iron || hud.stored ? 72 : 16) }]} accessibilityLabel={`${hud.winged} seconds of flight left`}>
+        <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - (hud.souls >= 0 || hud.iron || hud.stored ? 72 : 16) }]} accessibilityLabel={`${hud.winged} seconds of flight left`}>
           <Text style={[styles.slicesCount, { color: hud.winged <= 6 ? '#ffb35c' : '#9ff5dc' }]}>{hud.winged}</Text>
           <Text style={styles.slicesLabel}>FLIGHT TIME</Text>
         </View>
@@ -484,10 +484,13 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
           <Text style={styles.slicesLabel}>{hud.iron >= IRON_MOST ? 'BALL IS FULL' : 'ON THE BALL'}</Text>
         </View>
       )}
-      {hud.slices > 0 && hub && !away && !unseen && (
-        <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - 16 }]} accessibilityLabel={`${hud.slices} slices left`}>
-          <Signed name="sword" size={20} style={styles.slicesCount}>{hud.slices}</Signed>
-          <Text style={styles.slicesLabel}>{hud.slices === 1 ? 'SLICE LEFT' : 'SLICES LEFT'}</Text>
+      {hud.souls >= 0 && hub && !away && !unseen && (
+        <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - (hud.slices ? 30 : 4) }]} accessibilityLabel={`${hud.souls} of 100 souls in the sword${hud.bled ? ', and the wings are taking your health' : ''}${hud.slices ? `, ${hud.slices} slices left` : ''}`}>
+          {hud.slices > 0 && <Signed name="sword" size={20} style={styles.slicesCount}>{hud.slices}</Signed>}
+          <View style={[styles.souls, hud.bled && styles.soulsOut]}>
+            <View style={[styles.soulsIn, { width: `${hud.souls}%` }]} />
+          </View>
+          <Text style={[styles.slicesLabel, hud.bled && { color: '#ff6a74' }]}>{hud.bled ? 'TAKING HEALTH' : 'SOULS'}</Text>
         </View>
       )}
       {slide && !away && !unseen && <Trail from={buttons.find((b) => b.id === 'cast')} to={slide} />}
@@ -563,6 +566,9 @@ const styles = StyleSheet.create({
   thumb: { position: 'absolute', width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: 'rgba(255,233,168,0.9)', backgroundColor: 'rgba(255,226,122,0.18)' },
   slices: { position: 'absolute', width: 92, alignItems: 'center' },
   slicesCount: { color: '#ff5a68', fontFamily: fonts.title, fontSize: 28, fontVariant: ['tabular-nums'], textShadowColor: '#000', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, paddingHorizontal: 6 },
+  souls: { width: 88, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: 'rgba(255,190,196,0.85)', backgroundColor: 'rgba(20,4,10,0.7)', overflow: 'hidden', marginBottom: 3 },
+  soulsIn: { height: '100%', backgroundColor: '#ff2f45' },
+  soulsOut: { borderColor: '#ff2438', backgroundColor: 'rgba(150,0,20,0.8)' },
   slicesLabel: { color: '#fff8ea', fontFamily: fonts.heavy, fontSize: 9.5, letterSpacing: 1.2, textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
   comeUp: { color: '#e2c2ff', textAlign: 'center', lineHeight: 12, marginTop: 2 },
   ring: { position: 'absolute', width: 196, height: 196, borderRadius: 98, borderWidth: 10, borderColor: 'rgba(255,255,255,0.1)' },
