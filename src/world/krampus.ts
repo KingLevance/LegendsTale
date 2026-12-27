@@ -118,6 +118,8 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
   if (boss) {
     seize(boss, X(B.x * q, B.z * q), g(B.x, B.z) + B.y * q, Z(B.x * q, B.z * q));
     boss.spin = B.spin;
+    // (He's turned about his middle, and that's a good way up: laid out flat, he's to be let down on to what he's lying on.)
+    boss.y -= 0.36 * bh * q * Math.abs(Math.sin(B.spin)) * (1 - sm(seg(B.y, 0, 1.8)));
     // (He's chilled to the bone, and he'll have it back when it's over; till then he's to be seen for who he is.)
     c.mem[3] = Math.max(c.mem[3] ?? 0, boss.u.slow);
     boss.u.slow = s > K.end - 0.12 ? c.mem[3] : 0;
