@@ -91,7 +91,7 @@ export interface SiegeKit {
 const COME = { time: 38, least: 12, left: 0.82 };
 export const RING = 17;
 const CALLED = [9, 11];
-/** Her seals, at these shares of her health (she can't be put past one before it's come); and beaten, at this. */
+/** Her seals, at these shares of her health (each comes down when she's that far gone, however fast you got her there); and beaten, at this. */
 const SEALS = [0.62, 0.28];
 const DONE = 0.05;
 const SPENT = 4.5;
@@ -107,8 +107,8 @@ const CLOSE = 5;
 
 export const makeSiege = (day: 1 | 2 = 1, camp = { x: 0, z: 0 }): Siege => ({ day, camp, captain: null, marshal: null, stage: day === 1 ? 'front' : 'meet', t: 0, clock: 0, x: 0, z: 0, r: RING, read: false, turned: false, wave: 0, pause: 0, boss: null, seals: 0, seal: -1, ward: { x: 0, z: 0 }, away: false, told: {} });
 
-/** The least health she can be brought to for now. */
-export const floorOf = (s: Siege, u: Unit) => u.maxHp * (SEALS[s.seals] ?? DONE);
+/** The least health she can be brought to. (Not held up at each seal: hit her hard enough and she's to do both, one after the other.) */
+export const floorOf = (_: Siege, u: Unit) => u.maxHp * DONE;
 /** You've picked up the bag. */
 export function takeBag(s: Siege) {
   if (s.stage === 'case') to(s, 'reading');

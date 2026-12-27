@@ -444,3 +444,10 @@ that it no longer fits, update the script; don't just delete it.
   `keenness(tier)`; and there's no most that one spell can take off anybody. The owner wants getting stronger to be felt:
   a maxed special should wipe the early bosses. If a boss is too easy, give that boss more, don't make it follow the
   player. (Perrin gets better each time he's beaten, and only by that.)
+- No hidden limits on what the player does, either: no share of a blow quietly taken off, no health a boss can't be put
+  below till the next part, nobody who can't be hurt while somebody else is up (guards take the blow, and what's too much
+  for them goes through), no meter that fills slower the further you've got. In the owner's words, a loss should say "I need
+  better gear or spells or maybe a pet and possibly a strategy", never "no matter what I have there's a cap". Make a boss
+  hard with real health and with how they fight (see `pick` in king.ts, `strings` in hunt.ts). A guard you can see and get
+  round, or more for hitting somebody who's open, is fine.
+- The testing switch fights at full strength (`BEST` in game.ts), unless `kept.own`.

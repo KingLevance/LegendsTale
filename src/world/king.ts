@@ -33,7 +33,10 @@
      kneel    beaten. (Uphold: and then he can go.) What happens to him, or to the seat, is up to you (`choose`)
      after    and what you did
 
-   It isn't to be won by standing there and hitting him. He gives very little away while he's on his feet (`SHUT`); get out
+   Everything you hit him with lands in full, always (but for what his guard's up for): what makes him hard is how he fights.
+   He hurries when you're out of dashes or busy with a spell, steps round behind whoever stands and hacks at him, comes after
+   whoever's dodged, aims at where you're going, and does more of what's been landing. And nothing holds him up between one
+   part of it and the next: hit him hard enough and he's that much further down. Get out
    of the way of what he does, all of it, and he's left wide open for a moment, down on a knee with a light round him
    (`spent`), and that's when it tells (`WIDE`). Whatever catches you, there's no opening after.
 
@@ -48,6 +51,7 @@ import { atHour, HALLS } from './places';
 import { say, type Rival } from './rival';
 import { ARRIVE, BOLT_WIDE, TELL } from './rook';
 import type { Sim, Unit } from './sim';
+import { bound } from './wits';
 import { landed } from './wings';
 import { felt, floor, jolt, ringOut, STORM, strike } from './spells';
 import type { Clash } from './sunder';
@@ -111,6 +115,8 @@ export interface King {
   spent: number;
   /** Whether anything's caught you since he began on this; and whether you've been told what that's worth. */
   caught: boolean;
+  /** He's been after you once already, since he began on this. */
+  chased?: boolean;
   shown: boolean;
   /** Seconds till the next bolt of its own accord (once there's no more King). */
   stray: number;
@@ -205,8 +211,7 @@ const TAP = 0.058;
 const PUSH = 0.17;
 const LEAD = 1.1;
 const LOST = 0.4;
-/** What a blow of yours is worth while he's on his feet, and while he's open; and for how long you've got him, each part. */
-const SHUT = 0.5;
+/** What a blow of yours is worth while he's open; and for how long you've got him, each part. */
 const WIDE = 1.75;
 const OPEN = { 1: 1.8, 2: 1.5, 3: 1.3 } as const;
 /** How much harder he hits than what's in HARM: the same from first to last, however many times you fall. */
@@ -253,12 +258,12 @@ function hint(r: Rival, text: string, time: number) {
   r.hint = text;
   r.hintLeft = time;
 }
-/** The least a blow can leave him with, just now. */
-export const floorOfKing = (k: King, u: Unit) => (u === k.who ? u.maxHp * (k.stage === 'duel' ? FLOOR[k.phase] : DONE) : 1);
-/** A blow of yours on him: what gets through. (No one special move settles it.) */
+/** The least a blow can leave him with: only what the end of it needs (it takes the two of you to finish that). */
+export const floorOfKing = (k: King, u: Unit) => (u === k.who ? u.maxHp * DONE : 1);
+/** A blow of yours on him: what gets through. */
 export function strikeKing(k: King, u: Unit, amount: number, cut?: number): number {
   if (u !== k.who) return amount;
-  amount *= k.spent > 0 ? WIDE : SHUT;
+  if (k.spent > 0) amount *= WIDE;
   if (k.move === 'guard' && k.front && cut === undefined) {
     k.parried = true;
     return amount * 0.12;
@@ -770,14 +775,15 @@ function pick(k: King, sim: Sim, d: number, over: number): Move {
   if (n % 2) return d > 9.5 || over > 2.6 ? 'lunge' : 'sword';
   const fresh: Element[] = ['light', 'shadow', 'wind', 'arcane'];
   if (!k.deck.length) k.deck = k.phase === 1 ? ['fire', 'frost', 'storm', 'earth'] : [...fresh, 'fire', 'frost', 'storm', 'earth'];
-  const still = Math.hypot(p.vx, p.vz) < 2.5;
+  const still = Math.hypot(p.vx, p.vz) < 2.5 || (sim.wits?.still ?? 0) > 0.5;
+  const winded = sim.wits?.winded ? 1.6 : 1;
   const suits: Partial<Record<Element, number>> = {
-    fire: d > 9 ? 1.6 : 1,
+    fire: (d > 9 ? 1.6 : 1) * winded,
     frost: d < 9 ? 1.5 : 0.8,
     storm: still ? 2.4 : 1,
     earth: still ? 2 : d > 13 ? 0.5 : 1,
     light: d < 12 ? 1.4 : 0.8,
-    wind: d > 10 ? 1.8 : d < 5 ? 1.5 : 1,
+    wind: (d > 10 ? 1.8 : d < 5 ? 1.5 : 1) * winded,
     arcane: d < THREAD_FAR - 4 ? 1.3 : 0.4,
   };
   // (Never the same thing twice running: what he's done is out of the deck till it's gone round.)
@@ -809,6 +815,11 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
   const rest = (time: number) => {
     // (And straight in after it, while you're still busy with it.)
     if ((k.move === 'fire' || k.move === 'frost' || k.move === 'storm' || k.move === 'earth') && sim.random() < 0.1 + 0.25 * k.phase) return begin('lunge', true);
+    // (You got out of the way of the sword, and that's where he goes next.)
+    if (k.move === 'sword' && !k.caught && k.phase > 1 && !k.chased && sim.random() < 0.2 * k.phase) {
+      k.chased = true;
+      return begin('lunge', true);
+    }
     // (You were out of the way of every bit of it: he's put all he had into that, and he's nowhere.)
     const missed = !k.caught && !['guard', 'arcane', 'shadow', 'blood', 'rest'].includes(k.move);
     if (missed) k.spent = Math.max(k.spent, OPEN[k.phase]);
@@ -825,7 +836,7 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
     kit.act(id, el, x, z, { rad: wide });
   };
   const begin = (next: Move, after = false) => {
-    if (!after) k.caught = false;
+    if (!after) Object.assign(k, { caught: false, chased: false });
     Object.assign(k, { move: next, moveT: 0, step: 0, parried: false });
     k.tried[next] = (k.tried[next] ?? 0) + 1;
     if (k.seen[next]) return;
@@ -841,7 +852,8 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
   // (There's no more King, and it's getting away from him.)
   if (k.phase > 1 && k.move !== 'crowns' && k.spent <= 0 && (k.stray -= dt) <= 0) {
     k.stray = (k.phase === 3 ? 2 : 3.6) + sim.random() * 1.4;
-    disc('sunder.bolt', 'storm', p.x + p.vx * 0.5, p.z + p.vz * 0.5, BOLT_WIDE, TELL.bolt, HARM.storm);
+    const at = bound(sim, 0.6);
+    disc('sunder.bolt', 'storm', at.x, at.z, BOLT_WIDE, TELL.bolt, HARM.storm);
   }
   if (k.move === 'rest') {
     face();
@@ -886,7 +898,21 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
         }
       }
     }
-    if ((k.wait -= dt) > 0) return;
+    // Stood right up against him, hacking away: he isn't there, he's behind you.
+    if ((shot || p.charge > 0.35) && d < 4.5 && k.flitIn <= 0) {
+      k.flitIn = 6 - phase;
+      const x = p.x + (dx / d) * 3;
+      const z = p.z + (dz / d) * 3;
+      if (Math.hypot(x - k.x, z - k.z) < k.r - 1.5) {
+        kit.act('king.flit', 'arcane', u.x, u.z);
+        kit.put(u, x, z);
+        u.yaw = Math.atan2(p.x - x, p.z - z);
+        kit.act('king.flit', 'arcane', u.x, u.z);
+        return begin('sword');
+      }
+    }
+    // (No dashes left, or busy with something: that's when.)
+    if ((k.wait -= dt * (sim.wits?.winded ? 1.8 : 1) * (sim.wits?.busy ? 1.3 : 1)) > 0) return;
     begin(pick(k, sim, d, over));
   }
   const { phase, moveT: t } = k;

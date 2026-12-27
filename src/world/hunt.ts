@@ -12,7 +12,7 @@
    catches you, what's next comes straight after it.
 
    At half their health they've something to say, and do it all faster. Some have others who'll stand in front of them: while
-   one of those is up, nothing you do gets through.
+   one of those is up it takes what you do to them instead, and whatever it can't take goes through (see `shielders`).
 
    The sim owns the world; this decides, and asks it through a `HuntKit`. */
 import type { ContractDef, HuntDef, HuntMove } from '../engine/types';
@@ -70,6 +70,9 @@ export interface Hunt {
   open?: number;
   ends?: boolean;
   shown?: boolean;
+  /** Up the Stair: how many they've strung together, and how long till they'll come right up to you again. */
+  strung?: number;
+  leapIn?: number;
   /** Down, and saying the last of it: the field waits for that. */
   over: boolean;
 }
@@ -97,15 +100,18 @@ const WAVE_FAR = 24;
 const HARM = { marks: 0.11, ring: 0.13, lines: 0.13, grasp: 0.05 };
 /** When they call their guards: at these shares of their health. */
 const CALLS = [0.7, 0.35];
-/** On the Stair, what a blow of yours is worth while they're on their feet, and while they're open: get clear of all of
-    what they've just done, and they are, for this long. */
-const SHUT = 0.72;
+/** On the Stair, what a blow of yours is worth while they're open: get clear of all of what they've just done, and they
+    are, for this long. */
 const WIDE = 1.75;
 const OPEN = 2;
 /** ...how likely they are to do two things at once, by the step; and what goes with what, so there's always a way out of
     both (the ring's jumped, and all the rest you get out from under). */
 const pairs = (n: number) => (n < 4 ? 0 : Math.min(0.85, 0.2 + 0.012 * n));
 const WITH: Record<HuntMove, HuntMove> = { marks: 'ring', ring: 'marks', lines: 'ring', grasp: 'lines' };
+/** ...how likely they are to go straight into another, with nothing in between (likelier, if you've no dashes left); and
+    how far off you can be, from the second time round, before they come and find you. */
+const strings = (n: number, winded: boolean) => (n < 11 ? 0 : Math.min(0.6, 0.1 + 0.003 * n + (winded ? 0.2 : 0)));
+const TOO_FAR = 12;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function say(h: Hunt, lines: string[]) {
@@ -135,12 +141,13 @@ const guarded = (h: Hunt) => h.guards.some((g) => g.state !== 'dead');
 /** What the top of the screen says. */
 export const huntLabel = (h: Hunt, left: number) => (h.who ? `${left} left` : h.def.seek);
 
-/** A blow on them: what gets through. */
+/** Whoever's stood in front of them, to take it for them. */
+export const shielders = (h: Hunt) => h.guards.filter((g) => g.state !== 'dead');
+/** A blow on them, once it's past those: what it comes to. */
 export function strikeHunt(h: Hunt, u: Unit, amount: number, yours: boolean): number {
-  if (guarded(h)) return 0;
   // (It's your fight: the others help, and no more than that.)
   if (!yours) return amount * 0.3;
-  if (h.stair && u === h.who) amount *= (h.open ?? 0) > 0 ? WIDE : SHUT;
+  if (h.stair && u === h.who && (h.open ?? 0) > 0) amount *= WIDE;
   return amount;
 }
 
@@ -290,6 +297,17 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     }
   }
   if (h.move === 'none') {
+    // Keeping your distance: not from them. Here they are, and straight into it.
+    if (h.stair && h.stair > 10 && (h.leapIn = (h.leapIn ?? 5) - dt) <= 0 && d > TOO_FAR && up && !h.ends && (h.open ?? 0) <= 0 && u.state === 'move') {
+      h.leapIn = Math.max(4, 9 - 0.05 * h.stair);
+      const at = bound(sim, 0.4);
+      const [x, z] = [at.x - (dx / d) * 5, at.z - (dz / d) * 5];
+      kit.act('hunt.arrive', { x: u.x, y: u.y, z: u.z, pow: 0 });
+      Object.assign(u, { x, z, y: sim.arena.heightAt(x, z), vx: 0, vz: 0 });
+      kit.act('hunt.arrive', { x, y: u.y, z, pow: 0 });
+      h.wait = 0.25;
+      return true;
+    }
     // (Out of dashes, you're worth hurrying for.)
     // (Between one ordinary blow and the next counts too, or whoever stands right in front of them never sees any of this.)
     const ready = u.state === 'move' || u.state === 'recover';
@@ -302,7 +320,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     h.lore.tried[h.move] = (h.lore.tried[h.move] ?? 0) + 1;
     h.t = 0;
     h.step = 0;
-    h.caught = false;
+    if (!h.strung) h.caught = false;
     // (In the middle of it: late enough that the two don't start as one, and never land as one.)
     h.also = h.stair && sim.random() < pairs(h.stair) ? { move: WITH[h.move], at: 0.5 } : undefined;
     u.target = 'player';
@@ -314,7 +332,11 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
   const rest = () => {
     Object.assign(h, { move: 'none', wait: (h.stair ? 2.1 + sim.random() * 1.1 : 3.4 + sim.random() * 1.6) * quick });
     Object.assign(u, { state: 'move', timer: 0 });
-    if (h.stair) h.ends = true;
+    if (!h.stair) return;
+    // (Another, straight after it; and only when they've done with all of those is there anything for you.)
+    h.strung = (h.strung ?? 0) + 1;
+    if (h.strung < 3 && sim.random() < strings(h.stair, !!sim.wits?.winded)) h.wait = 0.2;
+    else Object.assign(h, { ends: true, strung: 0 });
   };
   const y = u.y;
   if (h.move === 'marks') {

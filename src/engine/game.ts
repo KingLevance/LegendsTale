@@ -114,12 +114,22 @@ export function resonanceOf(hero: Pick<Hero, 'loadout'>): number {
   return Math.min(3, hero.loadout.spells.filter((id) => id && SPELLS[id].element === element).length);
 }
 
+/** As strong as anybody gets, whatever they're carrying: for trying things out (see testing.ts). */
+const BEST = {
+  level: MAX_LEVEL,
+  renown: RANKS[RANKS.length - 1].renown,
+  storied: Object.values(STAFFS).map((d) => d.id),
+  story: { ending: true } as unknown as Hero['story'],
+  gifts: Object.fromEntries(Array.from({ length: TOP }, (_, i) => [i + 1, 'x'])),
+  forged: ['all'] as Hero['forged'],
+};
 /** What the hero brings to a fight: level, weapon and outfit together. */
 /** How much quicker on their feet each rank makes them (Novice 1, Archmage +25%, and no quicker after that: any faster and
     there'd be no steering them). */
 export const RANK_SPEED = 0.05;
 
-export function battleStats(hero: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'renown' | 'storied' | 'story' | 'gifts' | 'forged'>>): BattleStats {
+export function battleStats(who: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'renown' | 'storied' | 'story' | 'gifts' | 'forged' | 'kept'>>): BattleStats {
+  const hero = who.kept && !who.kept.own ? { ...who, ...BEST } : who;
   const staff = STAFFS[hero.loadout.staff];
   const worn = OUTFITS[hero.loadout.outfit];
   const n = hero.level - 1;
@@ -382,7 +392,7 @@ function tell(hero: Hero, contract: string, victory: boolean, { rival, papers: r
 /** The spells they can carry, in the order they're listed. */
 export const spellsKnown = (hero: Hero): SpellId[] => Object.values(SPELLS).filter((s) => !s.archived && hero.spells.includes(s.id)).map((s) => s.id);
 
-const WEARING = new Set<Action['type']>(['equipStaff', 'equipOutfit', 'toggleSpell', 'carryAll', 'useSet', 'testing', 'pet', 'feed', 'petAge']);
+const WEARING = new Set<Action['type']>(['equipStaff', 'equipOutfit', 'toggleSpell', 'carryAll', 'useSet', 'testing', 'testingOwn', 'pet', 'feed', 'petAge']);
 
 export function reduce(state: GameState, action: Action): GameState {
   if (!testing(state.hero) || WEARING.has(action.type)) return step(state, action);
@@ -537,6 +547,8 @@ function act(state: GameState, action: Action): GameState {
       return { ...state, hero: { ...(action.id === 'story' ? { ...hero, aside: false } : { ...hero, tracked: action.id, aside: true }), todock: undefined } };
     case 'testing':
       return { ...state, hero: setTesting(hero, action.on) };
+    case 'testingOwn':
+      return hero.kept ? { ...state, hero: { ...hero, kept: { ...hero.kept, own: action.own || undefined } } } : state;
     case 'bag':
       return { ...state, hero: shown(hero, action.part) };
     case 'guide':

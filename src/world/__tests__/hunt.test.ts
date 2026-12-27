@@ -4,9 +4,9 @@ import { HUNTS } from '../../engine/content';
 import { battleStats, newGame } from '../../engine/game';
 import type { Hero } from '../../engine/types';
 import { wayOf } from '../guide';
-import { huntLabel, strikeHunt } from '../hunt';
+import { huntLabel } from '../hunt';
 import { makeInput } from '../input';
-import { makeBattleSim, step } from '../sim';
+import { damageUnit, makeBattleSim, step } from '../sim';
 import { GEAR, play } from './botPlay';
 
 /** Somebody who's come ready. (The two at the top of it, the wind's, are harder than any job of their tier, and Hob says so:
@@ -57,10 +57,7 @@ describe('the hunted', () => {
       if (h.over) after = Math.max(after, sim.units.filter((u) => u.team === 1 && u.state !== 'dead').length);
       came ||= t;
       for (const g of h.guards) guards.add(g.uid);
-      if (h.guards.some((g) => g.state !== 'dead')) {
-        shielded++;
-        expect(strikeHunt(h, h.who, 100, true)).toBe(0);
-      }
+      if (h.guards.some((g) => g.state !== 'dead')) shielded++;
     });
     if (process.env.BOT_REPORT) console.log(JSON.stringify({ id, ...r, came: Math.round(came), did: [...did], guards: guards.size, shielded: Math.round(shielded / 30) }));
     expect(r.result).toBe('victory');
@@ -73,5 +70,31 @@ describe('the hunted', () => {
     expect(did.size).toBeGreaterThan(0);
     expect(after).toBe(0);
     if (c.hunt!.guards) expect(guards.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('has guards who take a blow for them, and what’s too much for the guards goes through', () => {
+    const c = HUNTS.find((h) => h.id === 'karrow')!;
+    const stats = battleStats(hero(c.tier));
+    const sim = makeBattleSim(c.id, 7, stats);
+    const h = sim.battle!.hunt!;
+    const go = (sec: number) => {
+      for (let t = 0; t < sec; t += 1 / 30) step(sim, makeInput(), stats, hero(c.tier).loadout, 1 / 30);
+    };
+    sim.player.travel = null;
+    Object.assign(sim.player, { x: h.lair.x + 14, z: h.lair.z + 14 });
+    go(0.1);
+    const who = h.who!;
+    who.hp = who.maxHp * 0.69;
+    for (let i = 0; i < 40 && !h.guards.length; i++) {
+      sim.player.hp = 1e6;
+      go(0.2);
+    }
+    expect(h.guards).toHaveLength(3);
+    const was = who.hp;
+    damageUnit(sim, who, 1, true, 'fire');
+    expect(who.hp).toBe(was);
+    damageUnit(sim, who, h.guards.reduce((n, g) => n + g.hp, 0) + 500, true, 'fire', false, true);
+    expect(h.guards.every((g) => g.hp <= 0)).toBe(true);
+    expect(was - who.hp).toBeGreaterThan(400);
   });
 });

@@ -206,7 +206,7 @@ export const PET_HUNTS: [id: string, name: string, description: string, on: Pick
   }],
   ['temper', 'Three Hundred Years of Shouting', 'A storm’s been standing over the border for a week, and it hasn’t moved. If you listen, there are words in it.', { like: 'border', biome: 'plains', tier: 4, employer: 'verdane' }, {
     name: 'The Old Temper', element: 'storm', model: 'necromancer', as: 'boneMage', dye: '#8d93b8', scale: 2.9, hp: 96, moves: ['marks', 'ring', 'lines'], at: [-8, -48], seek: 'Walk into the middle of the storm', sign: '#c8d4ff',
-    guards: { name: 'Gust', say: 'EVERYBODY SHOUT!', tell: 'Nothing gets through the Old Temper while the gusts are still blowing!' },
+    guards: { name: 'Gust', say: 'EVERYBODY SHOUT!', tell: 'The gusts take your hits for the Old Temper! Hit hard enough and it goes right through.' },
     hello: ['THREE HUNDRED YEARS! AND NOBODY EVER LET ME SAY IT!', 'WHERE IS SHE? SHE KNOWS HOW TO SAY THINGS!'],
     half: ['I’M NOT FINISHED!', 'I’VE HARDLY STARTED!'],
     end: ['...', 'Oh. That’s all it was. I feel a lot better, actually.'],
@@ -218,15 +218,15 @@ export const PET_HUNTS: [id: string, name: string, description: string, on: Pick
     end: ['You’ve put my lantern out. It’s very dark now.', 'Do you know, I don’t hate it. It’s restful.'],
   }],
   ['snuffer', 'Lights Out', 'Every lamp on the marsh road has gone out, one after another, and somebody’s telling them good night.', { like: 'bog', biome: 'plains', tier: 1, employer: 'verdane' }, {
-    name: 'Auntie Gloam', element: 'shadow', model: 'necromancer', as: 'boneMage', dye: '#6a4a8a', scale: 2.1, hp: 80, moves: ['marks', 'grasp', 'marks', 'lines'], at: [1, -54], seek: 'Go where the lamps have gone out', sign: '#a35ae0',
-    guards: { name: 'Sleepwalker', say: 'Up you get, dears. There’s a light on.', tell: 'Auntie Gloam can’t be hurt while her sleepwalkers are up!' },
+    name: 'Auntie Gloam', element: 'shadow', model: 'necromancer', as: 'boneMage', dye: '#6a4a8a', scale: 2.1, hp: 68, moves: ['marks', 'grasp', 'marks', 'lines'], at: [1, -54], seek: 'Go where the lamps have gone out', sign: '#a35ae0',
+    guards: { name: 'Sleepwalker', say: 'Up you get, dears. There’s a light on.', tell: 'The sleepwalkers take your hits for Auntie Gloam! Hit hard enough and it goes right through.' },
     hello: ['Put that light out, dear. Some of us are trying to sleep.', 'I’ve nearly got them all. There’s only the little one with the legs.'],
     half: ['It’s so BRIGHT! How’s anybody meant to sleep in this?'],
     end: ['Is that the sun? Is it morning already?', 'Oh. Then I must have slept after all. How lovely.'],
   }],
   ['headmaster', 'Detention', 'There’s a light on in the old crypt, and somebody in there is calling the register. Nobody’s answered it for two hundred years.', { like: 'crypt', biome: 'ruins', tier: 2, employer: 'aurelia' }, {
     name: 'Professor Mould', element: 'arcane', model: 'necromancer', as: 'boneMage', dye: '#5a6a9a', scale: 1.9, hp: 106, moves: ['lines', 'marks', 'marks', 'grasp'], at: [0, -52], seek: 'Somebody’s calling the register', sign: '#b9a0ff',
-    guards: { name: 'Prefect', say: 'Prefects! This one’s out of uniform!', tell: 'Professor Mould can’t be hurt while his prefects are standing!' },
+    guards: { name: 'Prefect', say: 'Prefects! This one’s out of uniform!', tell: 'The prefects take your hits for Professor Mould! Hit hard enough and it goes right through.' },
     hello: ['You’re late. Where’s that bird? She told me I’d spelled “necessary” wrong.', 'I’ve been a teacher for two hundred years, and I’ve never once been wrong.'],
     half: ['Two Cs! It’s always had two Cs!'],
     end: ['One C, and two Ss. I see.', 'Class dismissed. And tell her thank you, please.'],

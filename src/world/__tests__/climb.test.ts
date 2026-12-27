@@ -262,10 +262,16 @@ describe('the King’s Stair', () => {
     }
     expect(seen[0].both).toBe(0);
     expect(seen[1].both).toBeGreaterThan(0);
-    // The same special move does more to somebody who's open.
+    // The same special move does more to somebody who's open, and all of it lands on somebody who isn't.
     const who = { maxHp: 1000 } as Unit;
     const at = (open: number) => strikeHunt({ stair: 9, who, guards: [], open } as unknown as Hunt, who, 9999, true);
-    expect(at(1)).toBeGreaterThan(2 * at(0));
+    expect(at(0)).toBe(9999);
+    expect(at(1)).toBeGreaterThan(1.5 * at(0));
+  });
+
+  it('never holds a special move back for how far up you are', () => {
+    const own = battleStats(hero());
+    for (const at of [1, 50, 100]) expect(boosted({ ...makeClimb(1), at, boons: ['fury'] }, own).surge).toBeCloseTo(own.surge + 0.3);
   });
 
   it('can be gone up by a strong mage, who’s kept inside the ring the whole way', () => {

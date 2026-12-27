@@ -31,7 +31,7 @@ import { calmKing, dashless, floorOfKing, type King, KING_LIVES, kingFights, typ
 import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, STAIR_R, stepClimb, wonSteps } from './climb';
 import { pullFrom } from '../engine/feather';
 import { type FeatherPost, makePost, stepPost } from './featherpost';
-import { LAIR_NEAR, makeHunt, say, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
+import { LAIR_NEAR, makeHunt, say, shielders, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
 import { calmSiege, floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
 import { lastStand, lastWord, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
 import { findFeet, makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
@@ -267,7 +267,7 @@ const ROOK_SPENT = 1.5;
 /** Arbiter Selwyn's. */
 const ARB_HP = 100;
 /** ...and the King's, over all three parts of it. */
-const KING_HP = 400;
+const KING_HP = 580;
 const ROOK_WAR_GROW = 0.14;
 /** ...and in the war you picked, over what he'd have on any other day. */
 const ROOK_LAST = 1.3;
@@ -2405,7 +2405,7 @@ function effect(sim: Sim, kind: EffectKind, element: Effect['element'], x: numbe
 const worthOn = (sim: Sim, u: Unit, element: string) => against(element, u.element) * inForm(element, sim.worn?.form);
 
 /** (`tick`: a trickle, not a blow. `fitted`: what it's made of has been allowed for already.) */
-function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, element: Effect['element'], tick = false, fitted = false) {
+export function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, element: Effect['element'], tick = false, fitted = false) {
   if (u.state === 'dead' || u.post) return;
   if (u.team === 0 && !fromPlayer && amount > 0 && sheltered(sim, u, amount)) return;
   if (u.screen && amount > 0 && !tick && !sim.cut) {
@@ -2428,14 +2428,19 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   }
   const h = sim.battle?.hunt;
   if (h && h.who === u && amount > 0) {
-    amount = strikeHunt(h, u, amount, fromPlayer);
-    if (amount <= 0) {
+    // (Whoever's in front of them takes it, one after another; what's too much for all of them goes through.)
+    for (const g of shielders(h)) {
+      const had = g.hp;
+      damageUnit(sim, g, amount, fromPlayer, element, tick, true);
+      amount -= had - Math.max(0, g.hp);
+      if (amount > 0.5) continue;
       if (fromPlayer && !tick && sim.time > h.told + 0.8) {
         h.told = sim.time;
         word(sim, u, 'GUARDED', 'light');
       }
       return;
     }
+    amount = strikeHunt(h, u, amount, fromPlayer);
   }
   u.hp -= amount;
   // (Whoever's keeping a post gives up before it comes to that.)

@@ -72,7 +72,7 @@ export function hardAt(n: number, own: BattleStats) {
   const past = Math.max(0, n - STEPS.length);
   // (The last ten are up against somebody who's got nearly all there is, and has every weapon made over half way through.)
   const last = n === SUMMIT ? 1.2 : lap >= ROUNDS.length - 1 ? 1.1 : 1;
-  const long = 1 + 1.9 * (1 - Math.exp(-past / 35));
+  const long = 1 + 3.4 * (1 - Math.exp(-past / 35));
   // (Nobody comes here till the story's told, with everything they've won on them: the first steps are for them too.)
   const early = 1 + 0.7 * Math.exp(-(n - 1) / 28);
   return {
@@ -98,9 +98,7 @@ export function boosted(c: Climb, own: BattleStats): BattleStats {
     rate: own.rate / (1 + 0.12 * n('haste')),
     dashes: own.dashes + n('feet'),
     dashBack: own.dashBack * 0.8 ** n('swift'),
-    // (Further up there's far more of them to hit, and the meter fills by the hit: so it fills by less, or it'd be one
-    // special move after another with no fight in between.)
-    surge: (1 + own.surge + 0.3 * n('fury')) / (1 + 0.035 * Math.max(0, c.at - STEPS.length)) - 1,
+    surge: own.surge + 0.3 * n('fury'),
   };
   c.worn = { own, n: c.boons.length, at: c.at, stats };
   return stats;

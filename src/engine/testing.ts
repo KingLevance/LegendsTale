@@ -1,5 +1,7 @@
 /* Playtesting: every weapon, outfit, spell and pet to hand, without spending or earning anything. What the mage really has is
-   put by while it's on, and anything they come by goes to that as well, so turning it off leaves them as they'd have been. */
+   put by while it's on, and anything they come by goes to that as well, so turning it off leaves them as they'd have been.
+   They fight at full strength as well (the top level, with everything the King's Stair ever gives: see `BEST` in game.ts), or
+   they'd be wearing the best there is and hitting like themselves; unless they say otherwise (`kept.own`). */
 import { OUTFITS, SPELLS, STAFFS } from './content';
 import { growsAt, PET_KINDS } from './pets';
 import type { Hero } from './types';
@@ -29,7 +31,8 @@ export function setTesting(h: Hero, on: boolean): Hero {
   if (on === testing(h)) return h;
   if (on) return { ...h, ...all(h), kept: { ...own(h), loadout: h.loadout, sets: h.sets, set: h.set } };
   const { kept, ...rest } = h;
-  return { ...rest, ...kept!, ...given(kept!) };
+  const { own: _, ...was } = kept!;
+  return { ...rest, ...was, ...given(was) };
 }
 /** What the mage really has, with what they're carrying now: for whatever adds to it. */
 const real = (h: Hero): Hero => ({ ...h, ...given(h.kept!) });

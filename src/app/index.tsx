@@ -9,7 +9,7 @@ import { Animated, Platform, StyleSheet, Text, TextInput, useWindowDimensions, V
 import { usePad } from '../pad/usePad';
 import { PadLayer, Press as Pressable, Scroll as ScrollView } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ELEMENT_COLOR, RANKS, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
+import { ELEMENT_COLOR, MAX_LEVEL, RANKS, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
 import { outfitSeen, seenAs, newGame, rankOf, resonanceOf, robeColorOf } from '../engine/game';
 import { testing } from '../engine/testing';
 import type { GameState, School } from '../engine/types';
@@ -180,6 +180,15 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
                   <Text style={page.soft}>{testing(hero) ? 'Every weapon, form, spell, pet and contract is yours to try. Turn it off to go back to your own.' : 'Try every weapon, form, spell, pet and contract, free. Your own gear and pets are kept safe.'}</Text>
                 </View>
               </Pressable>
+              {hero.kept && (
+                <Pressable onPress={() => dispatch({ type: 'testingOwn', own: !hero.kept!.own })} accessibilityRole="switch" accessibilityState={{ checked: !hero.kept.own }} accessibilityLabel="Full strength" style={[page.card, styles.testing, !hero.kept.own && page.cardOn]}>
+                  <Icon name="might" size={34} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={page.name}>Full strength: {hero.kept.own ? 'Off' : 'On'}</Text>
+                    <Text style={page.soft}>{hero.kept.own ? `You’re testing at your own level, ${hero.level}.` : `You fight like a level ${MAX_LEVEL} mage who’s won the whole King’s Stair.`}</Text>
+                  </View>
+                </Pressable>
+              )}
             </>
           ) : (
             <>

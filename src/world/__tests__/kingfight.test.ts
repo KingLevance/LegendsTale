@@ -5,7 +5,7 @@ import { battleStats, newGame } from '../../engine/game';
 import { CLUES, rivalFor } from '../../engine/story';
 import type { Hero } from '../../engine/types';
 import { makeInput } from '../input';
-import { strikeKing, type King } from '../king';
+import { floorOfKing, strikeKing, type King } from '../king';
 import { moodOf } from '../runtime';
 import { deploy, makeBattleSim, step, type Unit } from '../sim';
 import { GEAR, play } from './botPlay';
@@ -67,19 +67,21 @@ describe('the King, and who’s with you', () => {
   it('turns what’s thrown at the front of his guard, and not a special move, nor what comes from behind', () => {
     const who = { maxHp: 1000 } as Unit;
     const k = { who, move: 'guard', front: true, spent: 0, parried: false } as unknown as King;
-    expect(strikeKing(k, who, 100)).toBeCloseTo(6);
+    expect(strikeKing(k, who, 100)).toBeCloseTo(12);
     expect(k.parried).toBe(true);
-    expect(strikeKing(k, who, 100, 7)).toBe(50);
+    expect(strikeKing(k, who, 100, 7)).toBe(100);
     k.front = false;
-    expect(strikeKing(k, who, 100)).toBe(50);
+    expect(strikeKing(k, who, 100)).toBe(100);
   });
 
   it('is wide open when you’ve dodged all of what he did, and only then; and a special move’s worth keeping for it', () => {
     const who = { maxHp: 1000 } as Unit;
     const on = { who, move: 'rest', front: false, spent: 0 } as unknown as King;
     const open = { ...on, spent: 1 } as King;
-    expect(strikeKing(open, who, 100)).toBeGreaterThan(3 * strikeKing(on, who, 100));
-    expect(strikeKing(open, who, 9999, 1)).toBeGreaterThan(2 * strikeKing(on, who, 9999, 1));
+    expect(strikeKing(open, who, 100)).toBeGreaterThan(1.5 * strikeKing(on, who, 100));
+    // (And nothing's ever too much: however big it is, all of it lands, on his feet or off them, whichever part of it he's in.)
+    for (const n of [1, 100, 9999, 1e6]) expect(strikeKing(on, who, n, 1)).toBe(n);
+    for (const stage of ['duel', 'clash'] as const) for (const phase of [1, 2, 3] as const) expect(floorOfKing({ ...on, stage, phase } as King, who)).toBeLessThan(60);
     // Somebody nothing touches, and somebody who's always just been hit.
     const opened = [false, true].map((caught) => {
       let n = 0;

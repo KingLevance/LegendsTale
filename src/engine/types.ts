@@ -335,7 +335,10 @@ export interface Hero {
   /** They'd sooner find the Sky Dock than whatever else they're following. */
   todock?: boolean;
   /** Playtesting with everything there is (see testing.ts): what they really have, and had on. */
-  kept?: Pick<Hero, 'staffs' | 'outfits' | 'spells' | 'pets' | 'pet' | 'snacks' | 'loadout' | 'sets' | 'set'>;
+  kept?: Pick<Hero, 'staffs' | 'outfits' | 'spells' | 'pets' | 'pet' | 'snacks' | 'loadout' | 'sets' | 'set'> & {
+    /** ...but as strong as they really are, and no stronger. */
+    own?: boolean;
+  };
   /** Contracts won since the spoils last had a weapon or an outfit in them. */
   dry?: number;
   /** How the mage looks, apart from what they have equipped (missing from older saves: the defaults then). */
@@ -528,6 +531,7 @@ export type Action =
   | { type: 'note' }
   /** Every weapon, outfit and spell to try, or back to your own. */
   | { type: 'testing'; on: boolean }
+  | { type: 'testingOwn'; own: boolean }
   | { type: 'toggleSpell'; id: SpellId }
   /** Every spell they know carried, or every one put away. */
   /** Every spell you know, or only these of them. */

@@ -34,11 +34,11 @@ export const STEPS: StairStep[] = [
     hello: ['He burned my forest down. I grew back.'], half: ['I always grow back!'], end: ['I’ll be here again by spring.'],
     again: ['I said I’d grow back.', 'It’s spring again already.', 'Every time you cut me down, there’s more of me.'] }),
   on({ name: 'The Cold Warden', grand: 'The Warden of All Winter', element: 'frost', model: 'frostGolem', as: 'warlord', scale: 2.5, hp: 74, moves: ['ring', 'marks', 'grasp'],
-    guards: { name: 'Frozen Guard', say: 'Get up, all of you.', tell: 'The Warden can’t be hurt while the guards are standing!' },
+    guards: { name: 'Frozen Guard', say: 'Get up, all of you.', tell: 'The guards take your hits for the Warden! Hit hard enough and it goes right through.' },
     hello: ['He couldn’t beat me, so he shut a door on me.'], half: ['You’re letting the warm in.'], end: ['You didn’t need a door.'],
     again: ['You again. Wipe your feet.', 'It’s colder up here. I like it better.', 'I’ve told the guards about you.'] }),
   on({ name: 'The Bone Scholar', grand: 'The Bone Professor', element: 'arcane', model: 'necromancer', as: 'boneMage', scale: 1.7, hp: 74, moves: ['marks', 'grasp', 'lines', 'marks'],
-    guards: { name: 'Footnote', say: 'See to this for me, please.', tell: 'Nothing gets through to the Scholar while the footnotes are up!' },
+    guards: { name: 'Footnote', say: 'See to this for me, please.', tell: 'The footnotes take your hits for the Scholar! Hit hard enough and it goes right through.' },
     hello: ['He asked me how to live forever. I told him I was busy reading.'], half: ['I’ll have to write this down.'], end: ['How interesting.'],
     again: ['Ah, chapter two.', 'I’ve read up on you. It didn’t take long.', 'You’ve got a whole shelf to yourself now.'] }),
   on({ name: 'The King’s Keeper', grand: 'The Keeper of Every Door', element: 'light', model: 'blackKnight', as: 'knight', scale: 2.3, hp: 80, moves: ['ring', 'lines', 'marks'],
@@ -46,7 +46,7 @@ export const STEPS: StairStep[] = [
     hello: ['He told me to stop anybody who got this far. He didn’t think anybody would.'], half: ['Captain! Stay with me!'], end: ['I’m going to have to tell him about this.'],
     again: ['He asked me how you got past last time. I said stairs.', 'I had one job.', 'I’ve moved my chair up here. It saves time.'] }),
   on({ name: 'What Ate Karrow', grand: 'What Ate Four Countries', element: 'shadow', model: 'boneGolem', as: 'warlord', scale: 2.5, hp: 84, moves: ['marks', 'ring', 'grasp', 'lines'],
-    guards: { name: 'Sworn King', say: 'Come here, my kings. We’ve got company.', tell: 'It can’t be hurt while its kings are standing!' },
+    guards: { name: 'Sworn King', say: 'Come here, my kings. We’ve got company.', tell: 'Its kings take your hits for it! Hit hard enough and it goes right through.' },
     hello: ['I ate the whole country he was born in. He still dreams about me.'], half: ['I can still taste it.'], end: ['Tell him I’m gone. He won’t believe you.'],
     again: ['I’m hungry again.', 'I kept a crown back for you.', 'You smell of all the others.'] }),
   on({ name: 'The Two Champions', grand: 'The Two Grand Champions', element: 'fire', model: 'orcBrute', as: 'champion', scale: 2.2, hp: 88, moves: ['lines', 'ring', 'marks'],
@@ -86,7 +86,7 @@ export const ROUNDS: Round[] = [
 /** The top of it: past here nobody's got anything new to show you. */
 export const SUMMIT = STEPS.length * ROUNDS.length;
 const MOVES: HuntMove[] = ['marks', 'ring', 'lines', 'grasp'];
-const GUARDS = { name: 'Stair Guard', say: 'Guards! Over here!', tell: 'You can’t hurt them while their guards are standing!' };
+const GUARDS = { name: 'Stair Guard', say: 'Guards! Over here!', tell: 'Their guards take your hits for them! Hit hard enough and it goes right through.' };
 
 /** How many times round that is. */
 export const lapOf = (n: number) => Math.floor((n - 1) / STEPS.length);
@@ -112,7 +112,7 @@ export function stepAt(n: number): StairStep {
     element: r.dark ? 'shadow' : base.element,
     moves: [...base.moves, ...MOVES.filter((m) => !base.moves.includes(m)), ...MOVES].slice(0, base.moves.length + r.extra),
     ...((base.with || friends.length) && { with: [...(base.with ?? []), ...friends].slice(0, 2) }),
-    ...(r.guards && !base.guards && { guards: last ? { ...GUARDS, name: 'Broken Crown', say: 'He gave me all of these. Get up.', tell: 'Nothing gets through while the crowns are standing!' } : GUARDS }),
+    ...(r.guards && !base.guards && { guards: last ? { ...GUARDS, name: 'Broken Crown', say: 'He gave me all of these. Get up.', tell: 'The crowns take your hits! Hit hard enough and it goes right through.' } : GUARDS }),
     hello: last ? ['This is the one he couldn’t sleep after.', 'He didn’t dream about you as you are. He dreamed about this.'] : [base.again[(lap - 1) % base.again.length]],
     ...(last && { half: ['You’re not scared? He was.'], end: ['Then you’d better have it. It was always you.'] }),
   };
