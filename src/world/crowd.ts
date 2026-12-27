@@ -253,7 +253,8 @@ function madeOf(ch: Pick<Character, 'root'>, plain: THREE.Material): { paints: T
     few kinds there were: the same men drill in the yard every time you're back, and the same armies are met again. */
 type Cast = { near: THREE.BufferGeometry[][]; far: THREE.BufferGeometry[][] };
 const casts = new Map<string, Cast>();
-const CASTS = 16;
+/** (Two megabytes or so each: enough for the yard and the last fight.) */
+const CASTS = 10;
 
 /** A round soft-edged spot, dark in the middle. */
 function blobTexture(): THREE.DataTexture {
