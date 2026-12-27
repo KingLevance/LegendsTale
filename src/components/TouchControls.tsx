@@ -91,13 +91,13 @@ const SLIDE_REACH = 14;
 /** All that the controls show or go by of the battle's state. (Anything more they come to use has to be added here.) */
 type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'clash' | 'cut' | 'dashes' | 'exam' | 'iron' | 'lock' | 'slices' | 'souls' | 'bled' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'winged' | 'steeped' | 'under' | 'wheel'>;
 const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, h.clash !== null, !!h.cut, h.dashes, h.exam?.teach, !!h.lock, h.slices, h.souls, h.bled, h.winged, h.steeped, h.under, h.iron, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
-type Props = { input: Input; hud: Shown; spellIcons: (string | null)[]; tags?: (SpellTag | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => boolean; onFlick?: (side: 1 | -1) => boolean; lookOnly?: boolean; noFight?: boolean; noDash?: boolean };
+type Props = { input: Input; hud: Shown; spellIcons: (string | null)[]; tags?: (SpellTag | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => boolean; onFlick?: (side: 1 | -1) => boolean; lookOnly?: boolean; noFight?: boolean; noDash?: boolean; /** Now’s the time to press the staff: it lights up. */ calls?: boolean };
 
 /** Drawn again only when something on them has changed, not each time a foe is hurt or a number ticks over elsewhere on the
     screen. (What a tap, a lock and a flick do is settled when the world is made: see its key in play.tsx.) */
-export const TouchControls = memo(Controls, (a, b) => a.input === b.input && a.lookOnly === b.lookOnly && a.noFight === b.noFight && a.noDash === b.noDash && a.castIcon === b.castIcon && JSON.stringify(a.tags) === JSON.stringify(b.tags) && String(a.spellIcons) === String(b.spellIcons) && String(a.peekIcons) === String(b.peekIcons) && shown(a.hud) === shown(b.hud));
+export const TouchControls = memo(Controls, (a, b) => a.input === b.input && a.lookOnly === b.lookOnly && a.noFight === b.noFight && a.noDash === b.noDash && a.castIcon === b.castIcon && a.calls === b.calls && JSON.stringify(a.tags) === JSON.stringify(b.tags) && String(a.spellIcons) === String(b.spellIcons) && String(a.peekIcons) === String(b.peekIcons) && shown(a.hud) === shown(b.hud));
 
-function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon = 'staff', onTap, onLock, onFlick, lookOnly = false, noFight = false, noDash = false }: Props) {
+function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon = 'staff', onTap, onLock, onFlick, lookOnly = false, noFight = false, noDash = false, calls = false }: Props) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const pad = usePadKind();
@@ -421,7 +421,7 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
       )}
       {!away && buttons.map((b) => {
         const f = face(b);
-        const ready = (b.id === 'special' && hud.surge >= 1) || (b.id === 'target' && !!hud.lock) || (b.id === 'heavy' && hud.charged);
+        const ready = (b.id === 'special' && hud.surge >= 1) || (b.id === 'target' && !!hud.lock) || (b.id === 'heavy' && hud.charged) || (b.id === 'cast' && calls);
         const down = pressed.has(b.id);
         // (A spell the thumb is sliding over swells up under it.)
         const lifted = down && b.id !== 'cast' && slide !== null;

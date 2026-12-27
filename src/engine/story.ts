@@ -256,7 +256,7 @@ export const rookInTown = (hero: Hero) => {
   return !s.choice || free(s.ending);
 };
 
-export type Voice = 'you' | 'venn' | 'rook' | 'arbiter' | 'captain' | 'marshal' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'krane' | 'rime' | 'tansy' | 'king' | 'emeric' | 'husk' | 'friend' | 'child' | 'nan' | 'sallow' | 'jory' | 'tuck';
+export type Voice = 'you' | 'venn' | 'rook' | 'arbiter' | 'captain' | 'marshal' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'krane' | 'rime' | 'tansy' | 'king' | 'emeric' | 'husk' | 'friend' | 'child' | 'nan' | 'sallow' | 'jory' | 'tuck' | 'reed';
 export type Said = string | [Voice, string];
 export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | 'arrive' | 'seal' | 'safe' | 'long' | 'seal2' | 'nobody' | 'yield' | 'end', Said[]> = {
   hello: ['You made it! I asked to fight on your side, and for once they just said yes. That’s a little strange.', 'Watch for a courier, somebody carrying letters. We need to see those orders.'],

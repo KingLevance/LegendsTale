@@ -107,6 +107,21 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   (`sim.den`; no three in it, so it's tested), `src/world/petden.ts` draws it, `src/engine/petroom.ts` is Mr. Tuck's talk.
   Their models are loaded for that room only, and let go of on the way out (`forgetModel`). The world doesn't stop in there
   while a panel's up, as it does everywhere else.
+- Sky fishing (the Sky Dock, off the southwest edge of the plaza, kept by Reed): `src/engine/fishing.ts` has the rods,
+  the baits, what comes up and how often, `hero.fishing`, and Reed's words. `src/world/fishing.ts` has where the dock is,
+  the walkable strips and a cast moment by moment (`sim.fish`, one button for all of it: `press`, `stepFish`). Neither has
+  three in it, and both are tested. `src/world/dock.ts` draws it all, and `src/components/Dock.tsx` is the talk, the
+  shop and what's on the screen while you fish. What to keep true:
+  - Everything on the dock is placed by `dockAt(along, side)`. The bay is cut out of the ground by `shoreline`, after
+    everything else in Magacia has been placed, so moving the dock doesn't move the rest of the city.
+  - `rollCatch` is rolled and saved the moment it's hooked (the `hooked` event), not when it lands in your hands.
+  - A bottle only has a spell a teacher sells for gold, and one you haven't got (`bottled`). In testing mode it goes by
+    `hero.kept.spells`. With none left, there are coins in it.
+  - What it's worth: with the free rod, ten minutes' steady fishing is about 13 worth of snacks (an ordinary baby needs 10
+    to be a teen) and a scroll every 12 or 13 minutes; with the best rod and bait, about 2.4 times that. Bait costs more
+    than the gold that comes up, so it's never a way to earn. Work it out again if you change `odds` or `waitFor`.
+  - Reed never says where the animals come from, and nobody in the city knows.
+  - Magacia's sea is clouds (`GroundLook.cloud`, `cloudPaint` in terrain.ts): the same one flat piece the water was.
 - Pyre Beast's times, its phoenix's path and how it holds itself are tables in `src/world/phoenixway.ts`; the phoenix is
   drawn in `phoenix.ts` (one model, bent in the vertex shader: the one ridden, the vast one and the little one), its
   other props are in `props25.ts` and the script in `pyrebeast.ts`. Upright, its wings go up and down with `sweep`.

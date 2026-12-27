@@ -13,6 +13,8 @@ import { TINT } from './mind';
 import { dashless, kingFights, kingLabel } from './king';
 import { sunderLabel } from './sunder';
 import { type Goal, trackedGoal } from '../engine/goal';
+import { type Catch, powerOf, reedWaiting, rollCatch } from '../engine/fishing';
+import { ARRIVES, DOCK_YAW, dockAt, pressing, SPOT } from './fishing';
 import { lessonFor } from '../engine/forms';
 import { testing } from '../engine/testing';
 import { petWaiting, waiting } from '../engine/quests';
@@ -83,6 +85,8 @@ export interface HudSnapshot {
   /** What's in the Demon Sword, of 100 (-1: it's not in hand, or there's no fight on); and whether its wings are feeding on you. */
   souls: number;
   bled: boolean;
+  /** At the end of the Sky Dock with a rod: what the button does just now (nothing, for a moment: `idle`), and how the last cast went. */
+  fishing: { does: 'cast' | 'wait' | 'pull' | 'idle'; coming: boolean; miss: 'early' | 'late' | null; got: Catch | null; n: number } | null;
   /** Seconds left of Windborne (0: none). */
   winged: number;
   /** What's stored for your next spell of shadow (0.4: four tenths more), down in your own or just up out of it. */
@@ -296,12 +300,14 @@ export class WorldRuntime {
     private dispatch: (a: Action) => void,
     private onInteract: (station: Station) => void,
   ) {
+    this.hero = state.hero;
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
     this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew(), !!storyOf(state.hero).ending) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'pets' ? makePetroomSim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from, !mode.other && hangsAt(state.hero, mode.contract));
     if (testing(state.hero)) this.sim.lots = 0;
     this.pets(state.hero);
+    this.kit(state.hero);
     this.turnUp();
     // Out of a school's door, looking across the plaza.
     if (mode.kind === 'hub' && mode.from) {
@@ -328,6 +334,30 @@ export class WorldRuntime {
     const ate = this.fed && PET_KINDS.find((k) => (hero.pets?.[k] ?? 0) > (this.fed![k] ?? 0));
     if (ate) fedPet(sim, ate);
     this.fed = hero.pets ?? {};
+  }
+  /** What they've got to fish with. */
+  private kit(hero: Hero) {
+    this.hero = hero;
+    const was = this.sim.tackle;
+    const { fishing } = hero;
+    if (!fishing || !this.sim.arena.dock) this.sim.tackle = null;
+    else if (was?.rod !== fishing.rod || was.lure !== powerOf(fishing).lure) this.sim.tackle = { rod: fishing.rod, lure: powerOf(fishing).lure };
+  }
+  private hero: Hero;
+  /** What came up last, and with which cast. */
+  private got: { what: Catch; n: number; at: number } | null = null;
+  /** The button, by way of the screen. */
+  fish() {
+    this.input.interact = true;
+  }
+  private fishing(): HudSnapshot['fishing'] {
+    const { fish: f, near, tackle, council } = this.sim;
+    if (!tackle || council || (!f && near?.id !== 'fish')) return null;
+    // (Up as long as it takes to read, or till something else comes up.)
+    // (Not told before it's in your hands.)
+    const since = this.got ? this.sim.time - this.got.at : 0;
+    const got = this.got && since > ARRIVES && since < (this.got.what.kind === 'snack' ? 3.2 : 4.6) ? this.got : null;
+    return { does: pressing(f ?? null) ?? 'idle', coming: f?.stage === 'wake', miss: (f?.stage === 'miss' && f.why) || null, got: got?.what ?? null, n: got?.n ?? f?.n ?? 0 };
   }
   private fed: NonNullable<Hero['pets']> | null = null;
   /** Make a fuss of whoever's with you (or of that one, in the Pet Room). */
@@ -403,7 +433,8 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     if (!this.sim.battle) this.pets(state.hero);
-    this.sim.marks = this.sim.battle ? undefined : { ...(lessonFor(state.hero) && { bim: lessonFor(state.hero) === 'first' ? 'offer' : 'step' }), ...waiting(state.hero, rankOf(state.hero.renown)), ...(choosing(state.hero) && { rook: 'step' }), ...(towerWaiting(state.hero) && { arbiter: 'step' }), ...(vennWaiting(state.hero) && indoorsAt('study')), ...indoorsAt(trackedGoal(state.hero)?.who) };
+    this.kit(state.hero);
+    this.sim.marks = this.sim.battle ? undefined : { ...(lessonFor(state.hero) && { bim: lessonFor(state.hero) === 'first' ? 'offer' : 'step' }), ...waiting(state.hero, rankOf(state.hero.renown)), ...(choosing(state.hero) && { rook: 'step' }), ...(towerWaiting(state.hero) && { arbiter: 'step' }), ...(vennWaiting(state.hero) && indoorsAt('study')), ...indoorsAt(trackedGoal(state.hero)?.who), ...(reedWaiting(state.hero) && { reed: 'offer' }) };
     this.told = !!storyOf(state.hero).choice;
     this.goal = trackedGoal(state.hero);
     this.trying = state.hero.shaping === 1;
@@ -456,9 +487,16 @@ export class WorldRuntime {
       const [x, z] = doorOf(NEIGHBOR, HALL_R - (council.view === 'slip' ? 1.75 : 1.2));
       const a = (NEIGHBOR / 12) * Math.PI * 2;
       Object.assign(p, { x, z, yaw: a, vx: 0, vz: 0 });
+    } else if (council && this.sim.arena.dock) {
+      // (Out on the dock, in front of Reed, however you'd come up.)
+      const [x, z] = dockAt(SPOT.along - 4.2, SPOT.side - 3.2);
+      const reed = this.sim.arena.stations.find((s) => s.id === 'reed')!;
+      if (!this.sim.council) Object.assign(p, { x, z, y: this.sim.arena.heightAt(x, z), yaw: Math.atan2(reed.x - x, reed.z - z), vx: 0, vz: 0 });
+      this.sim.fish = null;
     } else if (council && !this.sim.council && lodge === 'study') Object.assign(p, { x: VENN_AT[0] - 3, z: VENN_AT[1] + 3.5, yaw: Math.atan2(3, -3.5), vx: 0, vz: 0 });
     else if (council && !this.sim.council) Object.assign(p, { x: 0, z: lodge === 'room' ? DESK_Z + 1.25 : lodge === 'pets' ? COUNTER_Z + 5.7 : lodge ? 0.4 : 3.9, yaw: Math.PI, vx: 0, vz: 0 });
-    if (!council && this.sim.council) Object.assign(this.input, { camYaw: p.yaw + Math.PI, camPitch: 0.2 });
+    // (Off the dock's side of it, looking out to where you'd fish.)
+    if (!council && this.sim.council) Object.assign(this.input, { camYaw: (this.sim.arena.dock ? DOCK_YAW : p.yaw) + Math.PI, camPitch: 0.2 });
     this.sim.council = council;
   }
 
@@ -675,7 +713,13 @@ export class WorldRuntime {
       if (e.type === 'interact') this.onInteract(e.station);
       // (The exam pays in paper: the screen sees it's over, and hands you your license.)
       else if (e.type === 'finished' && this.mode.kind !== 'exam') this.dispatch({ type: 'contractFinished', result: e.result });
-      else if (e.type === 'scroll') this.dispatch({ type: 'foundScroll', id: e.id });
+      else if (e.type === 'hooked') {
+        // (Theirs from this moment, though it's still on its way up.)
+        const what = rollCatch(this.hero, this.sim.random, this.got?.what);
+        this.got = { what, n: this.sim.fish?.n ?? 0, at: this.sim.time };
+        if (this.sim.fish) this.sim.fish.got = what;
+        this.dispatch({ type: 'caught', what });
+      } else if (e.type === 'scroll') this.dispatch({ type: 'foundScroll', id: e.id });
       else if (e.type === 'stepWon') this.dispatch({ type: 'stepWon', step: e.step });
       else if (e.type === 'recalled') this.dispatch({ type: 'recalled' });
       else if (e.type === 'watch') {
@@ -846,6 +890,7 @@ export class WorldRuntime {
       slices: p.slices,
       souls: p.eater && this.sim.battle ? Math.ceil(p.souls) : -1,
       bled: !!p.bled,
+      fishing: this.fishing(),
       winged: Math.ceil(p.winged ?? 0),
       under: !!p.shade && p.shade.t > SHADE_AGAIN,
       steeped: p.shade ? Math.max(0.001, steepedBy(p.shade.t)) : (p.steeped?.more ?? 0),

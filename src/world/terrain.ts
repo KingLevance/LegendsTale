@@ -26,10 +26,12 @@ export interface GroundLook {
   water: [string, string, string];
   /** What the bare ground is, if it isn't turf: sand lies in ripples, and snow in drifts. */
   lies?: 'sand' | 'snow';
+  /** It's cloud all round, and not the sea (see cloudPaint). */
+  cloud?: boolean;
 }
 export const GROUNDS: Record<string, GroundLook> = {
   border: { road: '#b89560', stone: '#a9a194', till: '#7a5636', furrows: true, sheet: '#4b4440', icy: false, grass: { much: 0.95, tall: 0.62, tip: '#c3e06a', reeds: true }, water: ['#6fc4c6', '#2179ad', '#e8fbff'] },
-  magacia: { road: '#dcc79e', stone: '#dccfb8', till: '#8a6a48', furrows: false, sheet: '#6a5f58', icy: false, grass: { much: 0.85, tall: 0.4, tip: '#d3e678' }, water: ['#7fd6d0', '#2183b4', '#f2fdff'] },
+  magacia: { road: '#dcc79e', stone: '#dccfb8', till: '#8a6a48', furrows: false, sheet: '#6a5f58', icy: false, grass: { much: 0.85, tall: 0.4, tip: '#d3e678' }, water: ['#cfdcf6', '#93acdf', '#ffffff'], cloud: true },
   exam: { road: '#d9c39a', stone: '#d8cbb4', till: '#8a6a48', furrows: false, sheet: '#6a5f58', icy: false, grass: { much: 0.6, tall: 0.45, tip: '#d9d97a' }, water: ['#6fc4c6', '#2179ad', '#e8fbff'] },
   stair: { road: '#d8c7b4', stone: '#cabfc6', till: '#8a7a70', furrows: false, sheet: '#6a5f68', icy: false, grass: { much: 0, tall: 0.4, tip: '#d9d0c0' }, water: ['#d8c4dc', '#a897c8', '#ffffff'] },
   bog: { road: '#7f7458', stone: '#77796c', till: '#4f4a36', furrows: false, sheet: '#3f4636', icy: false, grass: { much: 0.85, tall: 0.72, tip: '#a9ad5c', reeds: true }, water: ['#6f8a5c', '#25403a', '#b9c98a'] },
@@ -116,9 +118,11 @@ export class GroundMap {
   /** Note the height of the ground again, round where it's changed. */
   survey(x: number, z: number, r: number) {
     const { arena, w, d } = this;
+    // (What's under the dock, and not the dock.)
+    const at = arena.dock?.floor ?? arena.heightAt;
     for (let j = Math.max(0, Math.floor(z - r + arena.halfZ)); j < Math.min(d, z + r + arena.halfZ); j++)
       for (let i = Math.max(0, Math.floor(x - r + arena.halfX)); i < Math.min(w, x + r + arena.halfX); i++)
-        this.h[(j * w + i) * 4] = Math.max(0, Math.min(255, 128 + arena.heightAt(i + 0.5 - arena.halfX, j + 0.5 - arena.halfZ) * 85));
+        this.h[(j * w + i) * 4] = Math.max(0, Math.min(255, 128 + at(i + 0.5 - arena.halfX, j + 0.5 - arena.halfZ) * 85));
     if (this.heights) this.heights.needsUpdate = true;
   }
 
@@ -365,6 +369,52 @@ float lsFroth;
   return m;
 }
 
+/** What's round Magacia in place of a sea: cloud, all the way out. Soft heaps of it with a crease where they meet, pale on
+    top and blue down between, going slowly by; and thin where it laps at the land. (The colours are a sea's: what's down
+    between, the shade on it, and the tops.) */
+export function cloudPaint(arena: Arena, map: GroundMap, look: GroundLook, clock: { value: number }): THREE.MeshPhongMaterial {
+  const m = new THREE.MeshPhongMaterial({ color: '#ffffff', specular: '#000000', shininess: 1, transparent: true });
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      uHeights: { value: map.heights },
+      uHalf: { value: v2(arena) },
+      uLow: { value: new THREE.Color(look.water[1]) },
+      uMid: { value: new THREE.Color(look.water[0]) },
+      uTop: { value: new THREE.Color(look.water[2]) },
+      uClock: clock,
+    });
+    shader.vertexShader = 'varying vec3 vAt;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+    shader.fragmentShader = `uniform sampler2D uHeights;
+uniform vec2 uHalf;
+uniform vec3 uLow, uMid, uTop;
+uniform float uClock;
+varying vec3 vAt;
+${NOISE}${NOISE_SLOPE}
+// A heap: how high it is there, and which way it falls.
+vec3 lsHeap(vec2 p) { vec3 n = noiseSlope(p, 1e5); float k = 2.0 * n.x - 1.0; return vec3(abs(k), 2.0 * sign(k) * n.yz); }
+` + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+vec2 lsLean;
+{
+  vec2 p = vAt.xz + 3000.0;
+  float off = length(vViewPosition);
+  vec3 a = lsHeap(p * 0.075 + vec2(uClock * 0.011, uClock * 0.006));
+  vec3 b = lsHeap(p * 0.19 + a.yz * 0.12 - vec2(uClock * 0.012, -uClock * 0.018));
+  float near = 1.0 - smoothstep(35.0, 110.0, off);
+  vec3 c = lsHeap(p * 0.52 + b.yz * 0.1 + vec2(uClock * 0.03, 0.0)) * near;
+  float h = a.x * 0.62 + b.x * 0.4 + c.x * 0.16;
+  lsLean = a.yz * 0.34 + b.yz * 0.3 + c.yz * 0.16;
+  vec2 uv = (vAt.xz + uHalf) / (2.0 * uHalf);
+  vec2 inside = step(abs(vAt.xz), uHalf - 1.0);
+  float bed = inside.x * inside.y > 0.5 ? (0.502 - texture2D(uHeights, uv).r) * 3.0 : 1.5;
+  vec3 k = mix(uLow, uMid, smoothstep(0.02, 0.3, h));
+  diffuseColor.rgb = mix(k, uTop, smoothstep(0.22, 0.62, h));
+  diffuseColor.a = smoothstep(0.0, 0.5, bed + (h - 0.4) * 0.3);
+}`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - (viewMatrix * vec4(lsLean.x, 0.0, lsLean.y, 0.0)).xyz);');
+  };
+  m.customProgramCacheKey = () => 'legendstale-cloudsea';
+  return m;
+}
+
 // ------------------------------------------------------------------------------------------------------------- grass
 
 const TILE = 12;
@@ -465,7 +515,7 @@ vK = aK;
       const r3 = (r1 * 5713.7) % 1;
       const x = ti * TILE + ((n % ACROSS) + 0.1 + r1 * 0.8) * STEP;
       const z = tj * TILE + (Math.floor(n / ACROSS) + 0.1 + r2 * 0.8) * STEP;
-      const y = this.arena.heightAt(x, z);
+      const y = (this.arena.dock?.floor ?? this.arena.heightAt)(x, z);
       let tall = 0;
       let wide = 1;
       const edge = Math.abs(x) > this.arena.halfX - 1.5 || Math.abs(z) > this.arena.halfZ - 1.5;

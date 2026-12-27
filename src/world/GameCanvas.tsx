@@ -13,7 +13,7 @@ import { modelNow, preloadModels, SUMMONED } from './models';
 import { type Box, pixelsOf, shrunk, TURNING, upright } from './picture';
 import { createRenderer } from './renderer';
 import { perfOn, type WorldRuntime } from './runtime';
-import { heroModels, Look, WorldScene } from './scene';
+import { heroModels, Look, REED_LOOK, WorldScene } from './scene';
 import { specialFor } from './sim';
 
 const DRAW_SCALE = Platform.OS === 'web' ? 1 : shrunk(PixelRatio.get());
@@ -90,6 +90,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     const summons = [...runtime.loadout.spells, specialFor(runtime.loadout)].flatMap((id) => (id && SUMMONED[id]) || []);
     const wanted = c ? [...CHARACTER_MODELS, ...rosterModels(c.employer, c.enemy, c.like ?? c.id), ...(c.hunt ? [c.hunt.model] : []), ...(runtime.sim.battle?.climb ? STAIR_MODELS : []), ...summons] : [...TOWN_MODELS, ...(!backdrop && runtime.sim.units.length ? YARD_MODELS : [])];
     // (And in the Pet Room, whoever's in there, and who looks after them.)
+    if (runtime.sim.arena.dock) wanted.push(REED_LOOK.outfit);
     if (runtime.sim.den) wanted.push('vampire', ...runtime.sim.den.guests.map((g) => petModel(g.m.kind, g.m.age)));
     const models = preloadModels(['places', ...wanted, ...heroModels(runtime.look ?? look)], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
     await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);

@@ -18,6 +18,10 @@ const left = (l: Three, p: Partial<Stance> = {}) => from({ ls: 0, l, ...p });
 const down = (l: Three, p: Partial<Stance> = {}) => blank({ drop: 0.6, r: [-0.5, -0.2, 0.44], rt: [-0.04, 1, 0.06], l, rf: [-0.24, 0.12, -0.72], lf: [0.28, 0, 0.44], ...p });
 const AS_THEY_WERE = from({});
 
+/** A rod in the right hand, held out over the water; and how it's held the rest of the time. */
+const angler = (r: Three, p: Partial<Stance> = {}) => from({ rs: 0, r, ls: p.l ? 0 : 1, ...p });
+const ANGLING = angler([-0.2, -0.44, 0.55], { nod: 0.05 });
+
 interface Deed {
   /** When, and how they're set then. */
   line: [number, Stance][];
@@ -95,6 +99,24 @@ export const DEEDS = {
   // ...and stood still: right down, and looking out from under his hat.
   crouch: { line: [[0, AS_THEY_WERE], [0.34, left([0.24, -0.66, 0.5], { walk: 0, drop: 0.46, lean: 0.66, nod: -0.5, rf: [-0.26, 0, -0.3], lf: [0.26, 0, 0.3], rb: 0.6 })]], round: [0.34, 0.34] },
   // Bowed under a box that's on his back, a hand up to the rope of it.
+  // Off the end of the Sky Dock (the rod itself's laid from his hand: see dock.ts). Out with it, over the shoulder and away; and
+  // stood there; up on his toes, and all his weight back on it, with a hand out for whatever's coming; and that one got away.
+  cast: {
+    line: [
+      [0, ANGLING], [0.28, angler([-0.34, 0.42, -0.12], { lean: -0.12, twist: -0.3, look: 0.26, l: [0.3, -0.2, 0.55] })],
+      [0.42, angler([-0.16, 0.1, 0.8], { lean: 0.2, twist: 0.2, look: -0.1, l: [0.34, -0.7, 0.1] })], [0.7, angler([-0.18, -0.18, 0.7], { lean: 0.12, twist: 0.1 })], [0.95, ANGLING],
+    ],
+  },
+  angle: { line: [[0, ANGLING], [1.6, angler([-0.2, -0.46, 0.55], { nod: 0.08, lean: 0.03 })], [3.2, ANGLING]], round: [0, 3.2] },
+  strain: { line: [[0, ANGLING], [0.12, angler([-0.14, -0.3, 0.78], { lean: 0.24, nod: 0.1 })], [0.3, angler([-0.16, -0.36, 0.76], { lean: 0.2, nod: 0.1 })]], round: [0.12, 0.3] },
+  heave: {
+    line: [
+      [0, angler([-0.14, -0.3, 0.78], { lean: 0.24 })], [0.2, angler([-0.26, 0.24, 0.42], { lean: -0.24, nod: -0.16, l: [0.26, -0.3, 0.5] })], [0.5, angler([-0.3, 0.1, 0.4], { lean: -0.2, nod: -0.34, l: [0.3, 0.1, 0.6] })],
+      [0.95, angler([-0.3, -0.4, 0.4], { nod: -0.1, l: [0.2, 0.06, 0.66] })], [3, angler([-0.3, -0.42, 0.4], { nod: 0.02, l: [0.2, 0.04, 0.64] })],
+    ],
+    round: [2.9, 3],
+  },
+  missed: { line: [[0, angler([-0.2, 0.1, 0.5], { lean: -0.16 })], [0.3, angler([-0.24, -0.5, 0.5], { nod: 0.34, lean: 0.12, l: [0.36, -0.8, 0.2] })], [0.8, ANGLING]] },
   haul: { line: [[0, AS_THEY_WERE], [0.35, left([-0.06, -0.1, 0.3], { sink: 0.08, lean: 0.36, nod: -0.22 })]], round: [0.35, 0.35] },
   // Something new on: down at one side of it, then the other, arms out; a tug at the front; and that'll do.
   // (What's in the right hand stays where it is: swung about to look at a sleeve, a staff goes through the floor.)
@@ -263,6 +285,14 @@ export class Doing {
 }
 
 type Laid = { pose: Stance; k: number };
+const gripped = { pose: blank(), k: 1 };
+/** Whatever else they're at, the rod stays in their right hand. */
+export function withRod(on: Laid | null): Laid {
+  toward(gripped.pose, ANGLING, on?.pose ?? ANGLING, on?.k ?? 0);
+  gripped.pose.rs = 0;
+  for (let i = 0; i < 3; i++) gripped.pose.r[i] = ANGLING.r[i];
+  return gripped;
+}
 const [first, second] = [blank(), blank()];
 const together: Laid = { pose: second, k: 1 };
 /** One thing laid over another: what they were at, going off, and what they're saying, coming on. */
@@ -295,6 +325,10 @@ export function deedOf(sim: Sim): DeedId | null {
     if (c.order === 'write') return 'write';
     if (c.view === 'paper') return 'think';
     return c.view === 'knock' ? 'knock' : null;
+  }
+  if (sim.tackle && (sim.fish || sim.near?.id === 'fish') && !sim.player.travel) {
+    const s = sim.fish?.stage;
+    return s === 'cast' ? 'cast' : s === 'bite' ? 'strain' : s === 'pull' ? 'heave' : s === 'miss' ? 'missed' : 'angle';
   }
   const b = sim.battle;
   const p = sim.player;

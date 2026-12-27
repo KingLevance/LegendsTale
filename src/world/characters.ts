@@ -15,6 +15,7 @@ import { cocked, CUTS, cutAt, type CutName, LETTING_GO, roundAt } from './cuts';
 import { Footwork, type Going, LEAVES } from './footwork';
 import { makeGaits } from './gait';
 import { gownOn } from './gown';
+import { tint } from './halls';
 import { headOf } from './hair';
 import { Leg, legLift, rebuild } from './rig';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -624,7 +625,7 @@ export interface CharacterOpts {
   /** The hero only: wear another figure altogether (a knight's plate, a skeleton's bones) in place of the mage's. */
   outfit?: ModelName;
   /** The hero only: in place of the outfit's own hat, the one off this figure's head, or one made here. */
-  headwear?: ModelName | 'crown' | 'straw';
+  headwear?: ModelName | MadeHat;
   /** Which form it is, for how it moves (see manners.ts); as everybody does, if not given. */
   form?: OutfitId;
   /** Overall size (the sim's unit scale). */
@@ -783,7 +784,23 @@ export function crownGeometry(): THREE.BufferGeometry {
 function strawGeometry(): THREE.BufferGeometry {
   return mergeGeometries([new THREE.ConeGeometry(1.02, 0.56, 22, 1, true).toNonIndexed(), new THREE.SphereGeometry(0.08, 8, 6).toNonIndexed().translate(0, 0.28, 0), new THREE.TorusGeometry(1.0, 0.03, 5, 22).toNonIndexed().rotateX(Math.PI / 2).translate(0, -0.28, 0)]);
 }
-const MADE_HATS: Record<'crown' | 'straw', { geo: () => THREE.BufferGeometry; color: string; y: number; tilt: number; shine: number }> = {
+/** Soft, blue and out of shape, with a spare float pinned to it: Reed's, on the Sky Dock. */
+function floppyGeometry(): THREE.BufferGeometry {
+  const brim = new THREE.CylinderGeometry(0.53, 1.0, 0.3, 22, 3, true);
+  const at = brim.getAttribute('position');
+  for (let i = 0; i < at.count; i++) at.setY(i, at.getY(i) + 0.16 * Math.sin(Math.atan2(at.getX(i), at.getZ(i)) * 3 + 0.8) * Math.max(0, Math.hypot(at.getX(i), at.getZ(i)) - 0.53));
+  return mergeGeometries([
+    tint(brim, '#4f86a8'),
+    tint(new THREE.SphereGeometry(0.56, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.84, 1).translate(0, 0.13, 0), '#4f86a8'),
+    tint(new THREE.CylinderGeometry(0.565, 0.57, 0.13, 20, 1, true).translate(0, 0.21, 0), '#f0d9a8'),
+    tint(new THREE.SphereGeometry(0.12, 9, 7).translate(0.4, 0.3, 0.46), '#e8503a'),
+    tint(new THREE.SphereGeometry(0.075, 8, 6).translate(0.42, 0.19, 0.5), '#ffffff'),
+  ]);
+}
+type MadeHat = 'crown' | 'straw' | 'floppy';
+/** (`own`: it's coloured already.) */
+const MADE_HATS: Record<MadeHat, { geo: () => THREE.BufferGeometry; color: string; y: number; tilt: number; shine: number; own?: boolean }> = {
+  floppy: { geo: floppyGeometry, color: '#ffffff', y: 0.8, tilt: -0.1, shine: 8, own: true },
   crown: { geo: crownGeometry, color: '#f0c23c', y: 0.9, tilt: -0.08, shine: 70 },
   straw: { geo: strawGeometry, color: '#dcbb6a', y: 0.98, tilt: -0.12, shine: 10 },
 };
@@ -791,12 +808,12 @@ const madeHats = new Map<string, THREE.BufferGeometry>();
 
 /** A hat to wear in place of an outfit's own: off another figure's head (`from`), or made here. A hat with cloth marked
     out for dye takes the hat's dye or else the robe's; any other is itself unless the hat is given a dye of its own. */
-function headwear(from: ModelName | 'crown' | 'straw', hatDye: string | undefined, dye: string | undefined): THREE.Mesh | null {
-  if (from === 'crown' || from === 'straw') {
+function headwear(from: ModelName | MadeHat, hatDye: string | undefined, dye: string | undefined): THREE.Mesh | null {
+  if (from === 'crown' || from === 'straw' || from === 'floppy') {
     const h = MADE_HATS[from];
     let geo = madeHats.get(from);
     if (!geo) madeHats.set(from, (geo = h.geo()));
-    const hat = new THREE.Mesh(geo, paint(hatDye ?? h.color, { shininess: h.shine, side: THREE.DoubleSide }));
+    const hat = new THREE.Mesh(geo, paint(hatDye ?? h.color, { shininess: h.shine, side: THREE.DoubleSide, vertexColors: !!h.own }));
     // (Made to the models' own heads: the rebuild has made every head smaller.)
     const head = proportions().head;
     hat.position.set(0, h.y * head, 0);
