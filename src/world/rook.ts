@@ -176,11 +176,11 @@ function rest(m: RookMind, u: Unit, time: number) {
 
 /** A blow of yours on them: what gets through. (`heavy`: it goes through a guard, and breaks it. `cut`: which
     special move it's part of, if one's playing.) */
-export function strikeRook(u: Unit, amount: number, heavy: boolean, cut?: number): { through: number; broke: boolean } {
+export function strikeRook(u: Unit, amount: number, heavy: boolean, cut?: number, more = 1): { through: number; broke: boolean } {
   const m = u.rook!;
   if (cut !== undefined) {
     if (m.ridden?.key !== cut) m.ridden = { key: cut, dealt: 0 };
-    const through = Math.min(amount, Math.max(0, u.maxHp * RIDE - m.ridden.dealt));
+    const through = Math.min(amount, Math.max(0, u.maxHp * RIDE * more - m.ridden.dealt));
     m.ridden.dealt += through;
     return { through, broke: false };
   }

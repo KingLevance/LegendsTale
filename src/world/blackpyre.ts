@@ -22,9 +22,8 @@ const BP = {
   fist: 8.55, // the hand shut on it
   gone: 9.0, // nothing left of it but a drop
   hit: 9.95, // which lands
-  back: 12.2, // the caster, and what they've lit behind them
-  out: 13.5, // put out between finger and thumb
-  end: 14.9,
+  out: 11.4, // burnt out: and it's straight back to the fight
+  end: 11.9,
 };
 
 const PALM: Partial<Stance> = { drop: 0.08, lean: 0.02, twist: 0.15, r: [-0.42, -0.08, 0.6], rp: -0.8, l: [0.4, -0.85, 0.05], rf: [-0.32, 0, 0.14], lf: [0.32, 0, -0.14], nod: 0.2 };
@@ -34,17 +33,16 @@ const WATCHING: Partial<Stance> = { ...THROWN, drop: 0.05, lean: -0.14, r: [-0.4
 const RISEN: Partial<Stance> = { drop: 0.25, lean: -0.12, r: [-0.75, 0.45, 0.35], l: [0.75, 0.45, 0.35], rp: -0.6, lp: -0.6, rf: [-0.48, 0, 0.25], lf: [0.48, 0, -0.3], nod: -0.3 };
 const REACHING: Partial<Stance> = { drop: 0.15, lean: -0.2, twist: 0.12, r: [-0.2, 0.92, 0.35], l: [0.5, -0.6, -0.15], rf: [-0.45, 0, 0.25], lf: [0.45, 0, -0.3], nod: -0.5 };
 const STOOD: Partial<Stance> = { drop: 0.05, lean: 0, r: [-0.36, -0.88, 0.06], l: [0.36, -0.88, 0.06], rf: [-0.28, 0, 0.08], lf: [0.28, 0, -0.08], nod: 0.1 };
-const SHUT: Partial<Stance> = { ...PALM, r: [-0.36, 0.02, 0.58], rp: 0.5, nod: 0.12 };
 
 const embers = (x: number, y: number, z: number, n: number, spread: number, rise = 3) => sparks(x, y, z, n, 2.5, { life: 1.4, size: 0.2, color: PYRE_CORE, fadeTo: PYRE, gravity: -rise, drag: 0.8, spread });
 
 /**
- * Black Pyre (14.9 s). The caster throws the flame off their palm straight up. It's a spark by the time it meets the sky,
+ * Black Pyre (11.9 s). The caster throws the flame off their palm straight up. It's a spark by the time it meets the sky,
  * and the sky catches like paper: a hole in it, its edge alight, burning wider and wider till there's no sky left, only
  * what was behind it, and burning scraps of it coming down. The ground goes the same way, and everyone on it is taken up in
  * black fire. Out of the hole comes a black sun, and they go round it. The caster shuts a hand on it, and it's a drop, and
- * every fire goes out. It falls. It lands; and there's a pyre from there to where the sky was. The caster has their back to
- * it, the same small flame on their palm; they close their fingers on that, and it all goes out.
+ * every fire goes out. It falls. It lands; and there's a pyre from there to where the sky was. It burns out, and that's
+ * the end of it: no last look at the caster, with whoever's still standing left to get on with it behind them.
  */
 function blackpyre() {
   const { c, t, PX, PZ, g0, eye, from, tick } = stage();
@@ -55,20 +53,19 @@ function blackpyre() {
   const MID = 13; // (where the sun hangs and the drop lands: well beyond where they stood)
   const HIGH = g0 + 51; // (it's a sun: it's got to be looked up at)
   const SUN = 10.6;
-  const lit = t < BP.out + 0.12;
-  dark(lit ? 0.6 * sm(seg(0, 0.6)) + 0.37 * sm(seg(BP.touch + 0.3, BP.torn - 0.3)) * (1 - 0.3 * seg(BP.gone, BP.gone + 0.05)) : 0.85 * (1 - easeOut(seg(BP.out + 0.12, BP.end - 0.3))), NIGHT);
+  const lit = t < BP.out;
+  dark(lit ? 0.6 * sm(seg(0, 0.6)) + 0.37 * sm(seg(BP.touch + 0.3, BP.torn - 0.3)) * (1 - 0.3 * seg(BP.gone, BP.gone + 0.05)) : 0.85 * (1 - sm(seg(BP.out, BP.end - 0.04))), NIGHT);
   if (t < BP.end - 0.06) apart();
   if (t >= BP.toss) showAll();
   else aside();
-  slow(t < BP.hit ? 0.03 : lerp(0.3, 0.8, seg(BP.hit + 0.3, BP.hit + 1.2)));
+  slow(t < BP.hit ? 0.03 : lerp(0.08, 0.4, seg(BP.out, BP.end)));
   if (on(0)) act('Idle', BP.end, true);
 
   // ---- The caster.
-  const last = t >= BP.back;
-  const mine: Beat[] = [[0, STOOD], [BP.lit, PALM], [BP.toss - 0.3, PALM], [BP.toss - 0.08, DIPPED], [BP.toss + 0.12, THROWN], [BP.toss + 0.7, THROWN], [BP.touch + 0.5, WATCHING], [BP.up - 0.3, WATCHING], [BP.up, RISEN], [BP.near - 0.7, RISEN], [BP.near - 0.1, REACHING], [BP.hit - 0.1, REACHING], [BP.back, PALM, 'cut'], [BP.out - 0.05, PALM], [BP.out + 0.1, SHUT], [BP.end - 0.9, SHUT], [BP.end - 0.3, STOOD]];
+  const mine: Beat[] = [[0, STOOD], [BP.lit, PALM], [BP.toss - 0.3, PALM], [BP.toss - 0.08, DIPPED], [BP.toss + 0.12, THROWN], [BP.toss + 0.7, THROWN], [BP.touch + 0.5, WATCHING], [BP.up - 0.3, WATCHING], [BP.up, RISEN], [BP.near - 0.7, RISEN], [BP.near - 0.1, REACHING], [BP.hit + 0.5, REACHING], [BP.out, STOOD]];
   pose(flow(t, mine));
-  const me = last ? AT - 1 : t < BP.toss ? from : lerp(from, AT, sm(seg(BP.toss, BP.toss + 0.3)));
-  stand(PX(me), PZ(me), last ? c.yaw + Math.PI : c.yaw);
+  const me = t < BP.toss ? from : lerp(from, AT, sm(seg(BP.toss, BP.toss + 0.3)));
+  stand(PX(me), PZ(me), c.yaw);
   const p = st.p;
 
   // ---- Those caught.
@@ -105,8 +102,8 @@ function blackpyre() {
 
   // ---- The flame on the palm: at the start of it, and at the end.
   const h = grip();
-  if (t < BP.toss || (last && t < BP.out + 0.12)) {
-    const born = last ? 1 - seg(BP.out, BP.out + 0.1) : easeOut(seg(BP.lit - 0.1, BP.lit + 0.3));
+  if (t < BP.toss) {
+    const born = easeOut(seg(BP.lit - 0.1, BP.lit + 0.3));
     const b = prop(1, 'blackfire', h.x, h.y + 0.05, h.z, 0.22 * born, 1, PYRE);
     b.h = 0.6 * born;
     b.k = 0;
@@ -147,7 +144,7 @@ function blackpyre() {
     if (tick(30)) embers(x, y, z, 2, 0.3 + k, 2);
     light(x, y, z, 6, 14, 0.08, PYRE);
   }
-  const open = t < BP.out ? 0.018 * easeOut(seg(BP.touch, BP.touch + 0.25)) + 0.3 * sm(seg(BP.touch + 0.2, BP.land + 0.2)) + 0.682 * easeIn(seg(BP.land - 0.45, BP.torn)) : 1 - easeIn(seg(BP.out + 0.05, BP.out + 0.6));
+  const open = t < BP.out ? 0.018 * easeOut(seg(BP.touch, BP.touch + 0.25)) + 0.3 * sm(seg(BP.touch + 0.2, BP.land + 0.2)) + 0.682 * easeIn(seg(BP.land - 0.45, BP.torn)) : 1 - easeIn(seg(BP.out, BP.end - 0.03));
   if (t >= BP.touch && open > 0) {
     // (Lit where the spark met it, from wherever it's seen.)
     const s = prop(0, 'skyfire', PX(0), g0, PZ(0), 1, 1, PYRE);
@@ -157,15 +154,15 @@ function blackpyre() {
     s.tz = SZ - PZ(-14);
     if (t > BP.gone + 0.06) {
       // (Behind the pyre, from there on, so it stands black against it.)
-      const e = last ? eye(me - 3.3, -1.35, 1) : eye(MID - 20, 32, 3);
+      const e = eye(MID - 20, 32, 3);
       s.tx = PX(MID) - e.x;
       s.tz = PZ(MID) - e.z;
-      s.ty = Math.hypot(s.tx, s.tz) * (last ? 0.4 : 0.3);
+      s.ty = Math.hypot(s.tx, s.tz) * 0.3;
     }
     s.h = open;
     s.k = t < BP.hit ? 1 - 0.75 * shut : 1.2;
     s.m = t < BP.hit ? 0.12 * seg(BP.gone + 0.06, BP.hit) : (1 + 0.8 * (1 - seg(BP.hit, BP.hit + 0.9)) + 0.07 * Math.sin(t * 11)) * (1 - seg(BP.out, BP.out + 0.12));
-    const a = prop(3, 'skyash', PX(-2), g0 - 1, PZ(-2), 17, sm(seg(BP.touch + 0.9, BP.touch + 1.8)) * (1 - seg(BP.out, BP.out + 0.5)), PYRE);
+    const a = prop(3, 'skyash', PX(-2), g0 - 1, PZ(-2), 17, sm(seg(BP.touch + 0.9, BP.touch + 1.8)) * (1 - seg(BP.out, BP.end - 0.03)), PYRE);
     a.h = 1;
   }
   if (on(BP.touch)) {
@@ -183,9 +180,9 @@ function blackpyre() {
   const LAND = 27;
   const stood = 1 - shut; // (every fire there is, put out when the hand shuts)
   if (t > BP.land && t < BP.end) {
-    const s = prop(4, 'blackland', PX(4), g0, PZ(4), t < BP.gone ? LAND : 42, 1 - seg(BP.out + 0.05, BP.out + 0.7), PYRE);
+    const s = prop(4, 'blackland', PX(4), g0, PZ(4), t < BP.gone ? LAND : 42, 1 - seg(BP.out, BP.end - 0.03), PYRE);
     s.h = easeOut(seg(BP.land, BP.land + 1.5));
-    s.k = t < BP.hit ? 1 - 0.9 * shut : lerp(1.3, 0.6, seg(BP.hit + 0.6, BP.back));
+    s.k = t < BP.hit ? 1 - 0.9 * shut : lerp(1.3, 0.6, seg(BP.hit + 0.6, BP.out));
   }
   if (t > BP.land && t < BP.gone) {
     const w = prop(5, 'wildfire', PX(MID), g0, PZ(MID), 21, stood, PYRE);
@@ -300,7 +297,7 @@ function blackpyre() {
     sound('finisher', PX(MID), PZ(MID), 150, 1);
     sound('boom', PX(MID), PZ(MID), 150, 1);
   }
-  if (t >= BP.hit && lit) {
+  if (t >= BP.hit && t < BP.out + 0.12) {
     // The pyre: as high as the sky was; a skirt of it about the foot; and the whole field alight, out from it.
     const out_ = 1 - easeIn(seg(BP.out, BP.out + 0.12));
     const tall = easeOut(seg(BP.hit, BP.hit + 0.55));
@@ -327,13 +324,9 @@ function blackpyre() {
 
   // ---- And out.
   if (on(BP.out)) {
-    sound('swing', p.x, p.z, 60, 1);
-    sound('hit_heavy', p.x, p.z, 60, 0.6);
-    flash(0.12);
-    shake(0.35);
+    sound('poof', PX(MID), PZ(MID), 150, 1);
     for (let i = 0; i < 4; i++) card({ tile: 'smoke', x: PX(MID + (i - 1.5) * 5, (i % 2 ? 1 : -1) * 4), y: g0 + 5 + 5 * i, z: PZ(MID + (i - 1.5) * 5, (i % 2 ? 1 : -1) * 4), size: 16, life: 1.3, face: 'camera', color: '#2a1838', alpha: 0.5 });
   }
-  if (t > BP.out + 0.05 && t < BP.out + 0.9 && tick(12)) card({ tile: 'smoke', x: h.x, y: h.y + 0.25, z: h.z, size: 0.35, life: 0.7, face: 'camera', color: '#cbb8e0', alpha: 0.35 });
 
   // ---- The shots.
   if (t < BP.toss - 0.02) {
@@ -368,18 +361,12 @@ function blackpyre() {
     const e = eye(me - 2.1, 0.5, 0.4, 0.35);
     camAt(e.x, e.y, e.z, PX(me + 0.6, -0.1), up(1.35), PZ(me + 0.6, -0.1), 14, 0.05);
     key(4, '#d9b8ff', 7);
-  } else if (t < BP.back) {
+  } else {
     // Off to the side: the whole empty field and one thing falling. Then this.
-    const k = sm(seg(BP.hit, BP.back));
+    const k = sm(seg(BP.hit, BP.end + 0.6));
     // (Down with it as it falls.)
     const e = eye(MID - 15 - 9 * k, 25 + 13 * k, 2.4 + 2.6 * k, 1.4);
     camAt(e.x, e.y, e.z, PX(MID - 5 + k), t < BP.hit ? g0 + lerp(25, 7, fallen) : g0 + 7 + 7.5 * sm(seg(BP.hit, BP.hit + 0.8)), PZ(MID - 5 + k), lerp(14, 8, fallen));
-  } else {
-    // Their face over the flame again; and look what's behind them.
-    const k = sm(seg(BP.back, BP.end));
-    const e = eye(me - lerp(3.5, 3.1, k), lerp(-1.5, -1.2, k), 0.95, 0.5);
-    camAt(e.x, e.y, e.z, PX(me, 0.35), up(0.95), PZ(me, 0.35), 6, 0.02);
-    key(8, '#d9b8ff', 9);
   }
 }
 defineMove('blackpyre', 'Black Pyre', blackpyre, BP.end, 22, 12);

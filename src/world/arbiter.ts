@@ -75,13 +75,13 @@ const CLOSE = 4.6;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** A blow of yours on her: what gets through. */
-export function strikeArb(u: Unit, amount: number, cut?: number): number {
+export function strikeArb(u: Unit, amount: number, cut?: number, more = 1): number {
   const m = u.rook!.arb!;
   if (m.spent > 0) amount *= 1.35;
   if (cut === undefined) return amount;
   // (No one special move settles it.)
   if (m.ridden?.key !== cut) m.ridden = { key: cut, dealt: 0 };
-  const through = Math.min(amount, Math.max(0, u.maxHp * RIDE - m.ridden.dealt));
+  const through = Math.min(amount, Math.max(0, u.maxHp * RIDE * more - m.ridden.dealt));
   m.ridden.dealt += through;
   return through;
 }

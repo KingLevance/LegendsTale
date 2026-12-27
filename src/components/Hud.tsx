@@ -124,6 +124,8 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
   const next = RANKS[rank + 1];
   const packing = trackedGoal(hero)?.who === 'bag' && bagDue(hero).length > 0;
   const pad = usePadKind();
+  // (A pet's nearly always by you, so it's a slip in the corner, with the quest, and not a sign.)
+  const pet = hud.near?.id === 'pet' ? hud.near : null;
   return (
     <Frame>
       <View pointerEvents="box-none" style={styles.top}>
@@ -142,7 +144,7 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
             <Bar of="xp" value={topLevel(hero) ? 1 : hero.xp} max={topLevel(hero) ? 1 : xpToNext(hero.level)} height={8} />
           </Plate>
         </View>
-        <Tracker hero={hero} onPress={onNotes} dispatch={dispatch} />
+        <Tracker hero={hero} dispatch={dispatch} pet={pet?.pet && !away ? { kind: pet.pet, name: pet.name, says: lodge === 'pets' ? `Say hello to ${pet.name}` : `Pet or feed ${pet.name}`, onPress: onTalk } : null} />
         </View>
         <View pointerEvents="none" style={styles.place}>
           <Outlined style={styles.placeName}>{lodge ? (lodge === 'room' ? 'YOUR ROOM' : lodge === 'study' ? 'VENN’S ROOM' : lodge === 'pets' ? 'THE PET ROOM' : 'LANTERN HOUSE') : tower ? 'THE TOWER' : school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Outlined>
@@ -158,18 +160,10 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
         </View>
       </View>
       {/* (Your pet's by you and you're being shown the way as well: both are to be read.) */}
-      <View pointerEvents="box-none" style={[styles.bottomCenter, hud.near && hud.way && !borrowed ? { bottom: 26 } : null]}>
+      <View pointerEvents="box-none" style={[styles.bottomCenter, hud.near && !pet && hud.way && !borrowed ? { bottom: 26 } : null]}>
         {hud.yard && (borrowed || (!hud.way && !packing)) ? (
           <Hint>{`${borrowed ? `Trying out: ${borrowed} · ` : 'Training yard · '}special always ready · no spell cooldowns`}</Hint>
-        ) : away ? null : hud.near?.id === 'pet' ? (
-          // (It's nearly always by you, so it's a word in the corner of your eye, and not a sign.)
-          <Enter key={hud.near.name}>
-          <Pressable onPress={onTalk} hitSlop={12} style={styles.petTag} accessibilityRole="button" accessibilityLabel={lodge === 'pets' ? `Say hello to ${hud.near.name}` : `Pet or feed ${hud.near.name}`}>
-            <Icon name="pets" size={20} />
-            <Text style={styles.petName} numberOfLines={1}>{hud.near.name}</Text>
-          </Pressable>
-          </Enter>
-        ) : hud.near ? (
+        ) : away ? null : hud.near && !pet ? (
           <Enter key={hud.near.name}>
           <Pressable onPress={onTalk} style={[styles.talk, GOLD]} accessibilityRole="button" accessibilityLabel={`Visit ${hud.near.name}`}>
             <View style={[styles.talkIn, TALK]}>
@@ -480,8 +474,6 @@ const styles = StyleSheet.create({
   struck: { position: 'absolute', width: 46, height: 6, borderRadius: 3, borderWidth: 1.5, borderColor: INK, backgroundColor: '#ff4a4a', transform: [{ rotate: '-45deg' }] },
   corners: { flexDirection: 'row', gap: spacing.sm },
   bottomCenter: { position: 'absolute', left: 0, right: 0, bottom: 14, alignItems: 'center' },
-  petTag: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 14, paddingLeft: 7, paddingRight: 11, paddingVertical: 3, backgroundColor: 'rgba(24, 18, 44, 0.5)', opacity: 0.88 },
-  petName: { ...type.small, ...shade, fontFamily: fonts.heavy, fontSize: 13, color: '#ffffff' },
   talk: { borderRadius: 17, borderWidth: 2, borderColor: INK, padding: 2.5 },
   talkIn: { flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 12.5, borderWidth: 1.5, borderColor: INK, paddingLeft: 7, paddingRight: 18, paddingVertical: 4 },
   talkText: { ...type.name, ...shade, fontSize: 17, lineHeight: 21, color: '#ffffff', textShadowRadius: 1 },

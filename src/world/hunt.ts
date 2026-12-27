@@ -141,7 +141,7 @@ const guarded = (h: Hunt) => h.guards.some((g) => g.state !== 'dead');
 export const huntLabel = (h: Hunt, left: number) => (h.who ? `${left} left` : h.def.seek);
 
 /** A blow on them: what gets through. */
-export function strikeHunt(h: Hunt, u: Unit, amount: number, yours: boolean, cut?: number): number {
+export function strikeHunt(h: Hunt, u: Unit, amount: number, yours: boolean, cut?: number, more = 1): number {
   if (guarded(h)) return 0;
   // (It's your fight: the others help, and no more than that.)
   if (!yours) return amount * 0.3;
@@ -149,7 +149,7 @@ export function strikeHunt(h: Hunt, u: Unit, amount: number, yours: boolean, cut
   if (cut === undefined) return amount;
   if (h.ridden?.key !== cut) h.ridden = { key: cut, dealt: 0, open: (h.open ?? 0) > 0 };
   const most = !h.stair || u !== h.who ? RIDE : h.ridden.open ? RIDE_WIDE : RIDE_SHUT;
-  const through = Math.min(amount, Math.max(0, u.maxHp * most - h.ridden.dealt));
+  const through = Math.min(amount, Math.max(0, u.maxHp * most * more - h.ridden.dealt));
   h.ridden.dealt += through;
   return through;
 }

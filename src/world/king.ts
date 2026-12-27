@@ -258,7 +258,7 @@ function hint(r: Rival, text: string, time: number) {
 /** The least a blow can leave him with, just now. */
 export const floorOfKing = (k: King, u: Unit) => (u === k.who ? u.maxHp * (k.stage === 'duel' ? FLOOR[k.phase] : DONE) : 1);
 /** A blow of yours on him: what gets through. (No one special move settles it.) */
-export function strikeKing(k: King, u: Unit, amount: number, cut?: number): number {
+export function strikeKing(k: King, u: Unit, amount: number, cut?: number, more = 1): number {
   if (u !== k.who) return amount;
   amount *= k.spent > 0 ? WIDE : SHUT;
   if (k.move === 'guard' && k.front && cut === undefined) {
@@ -267,7 +267,7 @@ export function strikeKing(k: King, u: Unit, amount: number, cut?: number): numb
   }
   if (cut === undefined) return amount;
   if (k.ridden?.key !== cut) k.ridden = { key: cut, dealt: 0, open: k.spent > 0 };
-  const through = Math.min(amount, Math.max(0, u.maxHp * (k.ridden.open ? RIDE.open : RIDE.shut) - k.ridden.dealt));
+  const through = Math.min(amount, Math.max(0, u.maxHp * (k.ridden.open ? RIDE.open : RIDE.shut) * more - k.ridden.dealt));
   k.ridden.dealt += through;
   return through;
 }

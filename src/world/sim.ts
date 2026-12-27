@@ -2367,6 +2367,8 @@ function effect(sim: Sim, kind: EffectKind, element: Effect['element'], x: numbe
 }
 
 /** What a blow of yours is worth against somebody, for what it's made of, what they are and what you're wearing. */
+/** How much more of a great one than any other move can (see each one's RIDE), one that's come for them in particular takes. */
+const RIDDEN = 1.35;
 const worthOn = (sim: Sim, u: Unit, element: string) => against(element, u.element) * inForm(element, sim.worn?.form);
 
 /** (`tick`: a trickle, not a blow. `fitted`: what it's made of has been allowed for already.) */
@@ -2383,17 +2385,18 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   if (fromPlayer && u.team === 1 && !tick && !fitted) amount *= worthOn(sim, u, element);
   // (And in the middle of a war it's between the two of you.)
   if (u.rook && u.team === 1 && !fromPlayer) amount *= 0.12;
-  if (u.rook?.king && sim.battle?.king) amount = fromPlayer ? strikeKing(sim.battle.king, u, amount, sim.cut?.key) : 0;
-  else if (u.rook?.arb && fromPlayer && amount > 0) amount = strikeArb(u, amount, sim.cut?.key);
+  const ridden = sim.cut?.grudge ? RIDDEN : 1;
+  if (u.rook?.king && sim.battle?.king) amount = fromPlayer ? strikeKing(sim.battle.king, u, amount, sim.cut?.key, ridden) : 0;
+  else if (u.rook?.arb && fromPlayer && amount > 0) amount = strikeArb(u, amount, sim.cut?.key, ridden);
   else if (u.rook && u.team === 1 && fromPlayer && amount > 0 && !tick) {
     if (sim.battle?.rival?.last) amount *= ROOK_SPENT;
-    const s = strikeRook(u, amount, heavy, sim.cut?.key);
+    const s = strikeRook(u, amount, heavy, sim.cut?.key, ridden);
     if (s.broke) word(sim, u, 'GUARD BROKEN', 'storm');
     amount = s.through;
   }
   const h = sim.battle?.hunt;
   if (h && h.who === u && amount > 0) {
-    amount = strikeHunt(h, u, amount, fromPlayer, sim.cut?.key);
+    amount = strikeHunt(h, u, amount, fromPlayer, sim.cut?.key, ridden);
     if (amount <= 0) {
       if (fromPlayer && !tick && sim.time > h.told + 0.8) {
         h.told = sim.time;
@@ -7242,7 +7245,7 @@ function levelCover(sim: Sim, x: number, z: number, R: number, full: number, ele
 /** What a move's worth against nobody in particular. */
 function worthOf(sim: Sim, c: Cut, def: CutDef, stats: BattleStats): number {
   const v = c.victims[0];
-  return v ? v.full / worthOn(sim, v.u, c.element) : stats.power * (c.spell ? (SPELLS[c.id as SpellId]?.potency ?? def.worth) : def.worth);
+  return v ? v.full / worthOn(sim, v.u, c.element) / (lord(v.u) ? (c.grudge ?? 1) : 1) : stats.power * (c.spell ? (SPELLS[c.id as SpellId]?.potency ?? def.worth) : def.worth);
 }
 
 /** A move's blast going through everyone in its reach that it wasn't holding (those who stood further off when it

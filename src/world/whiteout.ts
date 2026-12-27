@@ -8,7 +8,7 @@ import {
 import { defineMove, setBoss } from './moves';
 import { HUNG } from './moves8';
 import { audience, krampus, roomFor } from './krampus';
-import { freshSnow, SNOW_REACH, SNOW_TIERS, snowComes, snowCount, snowTier, snowWorth, track } from './snowfield';
+import { freshSnow, GRUDGE, lord, SNOW_REACH, SNOW_TIERS, snowComes, snowCount, snowTier, snowWorth, track } from './snowfield';
 import { LONG, MAN, OLD, shineAt, TALL, TUSKS, WOLF, YETI } from './snowway';
 import { type Beat, flow, REST as EASE, type Stance } from './stance';
 
@@ -105,7 +105,8 @@ function whiteout() {
     c.voice = `whiteout.${SNOW_TIERS[i].kind}`;
     c.dur = OP.stir + LONG[SNOW_TIERS[i].kind];
     c.blast = SNOW_TIERS[i].blast;
-    each((v) => (v.full *= SNOW_TIERS[i].power));
+    if (SNOW_TIERS[i].kind === 'krampus') c.grudge = GRUDGE;
+    each((v) => (v.full *= SNOW_TIERS[i].power * (lord(v.u) ? (c.grudge ?? 1) : 1)));
   }
   const [tier, count] = c.mem;
   const it = SNOW_TIERS[tier];

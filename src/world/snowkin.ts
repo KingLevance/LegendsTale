@@ -18,6 +18,8 @@ const HEART: Record<SnowKind, [number, number, number]> = { snowman: [0, 0.42, 0
 const DEEP: Record<SnowKind, number> = { snowman: 0.42, snowwolf: 1, yeti: 0.86, mammoth: 0.8, krampus: 1 };
 /** How blue its paint is to be taken for ice, that the lights fill: from this, to this. (The yeti's blue all over.) */
 const ICY: Record<SnowKind, [number, number]> = { snowman: [0.12, 0.3], snowwolf: [0.03, 0.16], yeti: [0.24, 0.46], mammoth: [0.2, 0.42], krampus: [0.03, 0.16] };
+/** How much light comes round the edges of it: all of it, for snow. (On a black coat, it's a wet shine.) */
+const RIM: Record<SnowKind, number> = { snowman: 0.55, snowwolf: 0.55, yeti: 0.55, mammoth: 0.55, krampus: 0.07 };
 const HANGS: Record<SnowKind, number> = { snowman: 3, snowwolf: 0, yeti: 1, mammoth: 2, krampus: 0 };
 /** How each length of a back is hung on the one before: how hard it's pulled to where it should be, and how soon it's still. */
 const HUNG_ON: Partial<Record<SnowKind, Record<string, [number, number]>>> = {
@@ -96,7 +98,7 @@ export class Kin {
   /** Its feet at 0, facing +z, one unit tall. */
   readonly obj = new THREE.Group();
   readonly mat: THREE.MeshLambertMaterial;
-  readonly own = { uT: { value: 0 }, uGone: { value: 0 }, uFloor: { value: -1e4 }, uFlash: { value: 0 }, uLit: { value: 0.3 }, uFur: { value: 0 }, uFlow: { value: 0 }, uBreath: { value: 0 }, uSpirit: { value: 0 }, uGhost: { value: 0 }, uHackle: { value: 0 }, uEyes: { value: 0 }, uHeart: { value: new THREE.Vector3() }, uDeep: { value: 1 }, uIcy: { value: new THREE.Vector2() }, uHangs: { value: 0 }, uSway: { value: new THREE.Vector3() }, uFlap: { value: 0 }, uWave: { value: new THREE.Vector2() } };
+  readonly own = { uRim: { value: 0.55 }, uT: { value: 0 }, uGone: { value: 0 }, uFloor: { value: -1e4 }, uFlash: { value: 0 }, uLit: { value: 0.3 }, uFur: { value: 0 }, uFlow: { value: 0 }, uBreath: { value: 0 }, uSpirit: { value: 0 }, uGhost: { value: 0 }, uHackle: { value: 0 }, uEyes: { value: 0 }, uHeart: { value: new THREE.Vector3() }, uDeep: { value: 1 }, uIcy: { value: new THREE.Vector2() }, uHangs: { value: 0 }, uSway: { value: new THREE.Vector3() }, uFlap: { value: 0 }, uWave: { value: new THREE.Vector2() } };
   private tip = new THREE.Group();
   private joints: Record<string, Joint> = {};
   private limbs: Record<string, Limb> = {};
@@ -125,6 +127,7 @@ export class Kin {
     this.own.uDeep.value = DEEP[kind];
     this.own.uIcy.value.set(...ICY[kind]);
     this.own.uHangs.value = HANGS[kind];
+    this.own.uRim.value = RIM[kind];
     const model = cloneSkinned(scene);
     let map: THREE.Texture | null = null;
     model.traverse((o) => {
@@ -184,7 +187,7 @@ export class Kin {
   vec4 mvPosition = viewMatrix * kinAt;
   gl_Position = projectionMatrix * mvPosition;`,
       );
-      s.fragmentShader = `uniform float uT, uGone, uFlash, uLit, uSpirit, uGhost, uEyes, uDeep;
+      s.fragmentShader = `uniform float uT, uGone, uFlash, uLit, uSpirit, uGhost, uEyes, uDeep, uRim;
 uniform vec3 uHeart;
 uniform vec2 uWave, uIcy;
 varying vec3 vKin;
@@ -196,7 +199,7 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
   totalEmissiveRadiance = emissiveColor.rgb * uLit;
   // Light comes round the edges of snow.
   float edge = 1.0 - abs(dot(normalize(vViewPosition), normal));
-  totalEmissiveRadiance += vec3(0.5, 0.72, 1.0) * edge * edge * edge * 0.55;
+  totalEmissiveRadiance += vec3(0.5, 0.72, 1.0) * edge * edge * edge * uRim;
   // The northern lights: in the wolf they come in at its throat, and run back through its coat; its ruff's ice, and full of
   // them; and its feet are only the snow blowing by. (The others have theirs from where their hearts are.)
   vec3 lights = vec3(0.0);

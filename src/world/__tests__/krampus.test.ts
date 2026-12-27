@@ -4,6 +4,7 @@ import { SPELLS } from '../../engine/content';
 import { battleStats } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
 import { hisHeight } from '../krampus';
+import { GRUDGE } from '../snowfield';
 import { bossAt, F, KRAMPUS as K, krampusAt } from '../krampusway';
 import { makeInput } from '../input';
 import { makeBattleSim, step } from '../sim';
@@ -20,7 +21,7 @@ function thrown(crowd: number, off = 12, scale = 2.4, hp = HP) {
   sim.units = foes;
   sim.arena.obstacles.length = 0;
   foes.forEach((u, i) => {
-    Object.assign(u, { def: i ? def : { ...def, kind: 'boss', scale }, x: sim.player.x + (i ? (i % 4) - 1.5 : 1), z: sim.player.z - (i ? 6 + Math.floor(i / 4) : 6 + off), state: 'windup', timer: 999, hp, maxHp: hp });
+    Object.assign(u, { def: i ? def : { ...def, kind: 'boss', scale }, x: sim.player.x + (i ? (i % 4) - 1.5 : 1), z: sim.player.z - (i ? 6 + Math.floor(i / 4) : 6 + off), state: 'windup', timer: 999, hp, maxHp: hp, element: undefined });
     u.y = sim.arena.heightAt(u.x, u.z);
   });
   const input = makeInput();
@@ -41,8 +42,10 @@ describe('Krampus', () => {
     const { foes, seen } = thrown(5);
     expect(seen.length).toBeGreaterThan(300);
     expect(seen.every((f) => f.first)).toBe(true);
-    const worth = SPELLS.whiteout.potency * 1.75 * stats.power;
+    const worth = SPELLS.whiteout.potency * 1.75 * GRUDGE * stats.power;
     expect(HP - foes[0].hp).toBeGreaterThan(worth * 0.7);
+    // (It's the boss he's come for: the others get what they always did.)
+    for (const u of foes.slice(1)) expect(HP - u.hp).toBeLessThan((HP - foes[0].hp) * 0.8);
   });
 
   it('the rest of them are frozen till the last blow, and it goes through every one', () => {

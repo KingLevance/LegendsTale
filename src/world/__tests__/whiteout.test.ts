@@ -7,7 +7,7 @@ import { cutDef } from '../cutaway';
 import { makeInput } from '../input';
 import { propsOf } from '../ready';
 import { makeBattleSim, step } from '../sim';
-import { freshSnow, LIES, melt, MELTS, SNOW_REACH, SNOW_TIERS, snowComes, snowCount, snowTier } from '../snowfield';
+import { GRUDGE, freshSnow, LIES, melt, MELTS, SNOW_REACH, SNOW_TIERS, snowComes, snowCount, snowTier } from '../snowfield';
 import { LINES, LONG, Score, shineAt, YETI } from '../snowway';
 
 const { readFileSync } = jest.requireActual<{ readFileSync(path: string, as: string): string }>('fs');
@@ -93,8 +93,8 @@ describe('Whiteout', () => {
       const { least, most, note, long } = thrown(1, size, dist);
       expect(note).toContain('Krampus');
       expect(long).toBeCloseTo(4.4 + LONG.krampus, 0);
-      expect(least).toBeGreaterThan(SPELLS.whiteout.potency * 1.75 * 0.7);
-      expect(most).toBeLessThan(SPELLS.whiteout.potency * 1.75 * 1.6);
+      expect(least).toBeGreaterThan(SPELLS.whiteout.potency * 1.75 * GRUDGE * 0.7);
+      expect(most).toBeLessThan(SPELLS.whiteout.potency * 1.75 * GRUDGE * 1.6);
     }
   });
 

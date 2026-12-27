@@ -28,6 +28,8 @@ export const SNOW_TIERS: readonly SnowTier[] = [
   // (Not for any number of them: see `snowComes`.)
   { kind: 'krampus', name: 'Krampus', from: Infinity, power: 1.75, blast: SNOW_REACH },
 ];
+/** ...and to whoever he's come for, he's worth this much again: there's nothing in the book hits a boss harder. */
+export const GRUDGE = 1.55;
 
 /** How many a foe counts for: the great for several, so that a fight with one of them alone isn't always the snowman's. */
 export const SNOW_WORTH: Partial<Record<UnitKind, number>> = { brute: 2, boss: 4 };

@@ -653,6 +653,9 @@ export interface Cut {
   hits: number;
   dealt: number;
   total: boolean;
+  /** What it's worth against a boss, over what it is against anybody else (`full` has it in); and it can take that bit
+   *  more of the great ones at a time than another could (see RIDDEN). */
+  grudge?: number;
   /** Its blast has gone through everyone else in reach (see the sim's aftershock). */
   swept?: boolean;
   /** Where it has blown its widest crater (or tried to): the heart of its blast. */
