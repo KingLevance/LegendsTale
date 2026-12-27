@@ -285,7 +285,7 @@ float lsIce = 0.0, lsShade = 0.0;
   if (uLies.w > 0.0 && near > 0.0) {
     vec2 g = floor(p * 15.0);
     float grain = hash(g);
-    c += near * step(0.986, grain) * step(0.6, fract(grain * 511.0 + dot(normalize(vViewPosition), vec3(9.0, 7.0, 5.0))))) * 0.36 * (1.0 - sheet);
+    c += near * step(0.986, grain) * step(0.6, fract(grain * 511.0 + dot(normalize(vViewPosition), vec3(9.0, 7.0, 5.0)))) * 0.36 * (1.0 - sheet);
   }
   diffuseColor.rgb = c;
 }`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
