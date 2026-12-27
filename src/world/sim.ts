@@ -314,6 +314,8 @@ export interface Player {
   lives: number;
   /** Seconds of the red flash after being hit. */
   flash: number;
+  /** Whoever (or wherever) the last of them came from, where there's knowing: for how he's rocked by it. */
+  struckBy?: { x: number; z: number } | null;
   /** Grimoire pages and sword swings come in chains: the step you're on, and how long before it starts over. */
   combo: number;
   comboTime: number;
@@ -749,7 +751,7 @@ export interface Sim {
   /** Who in the city has something to say to you (see `waiting` in engine/quests.ts), by station and school. */
   marks?: Record<string, 'step' | 'offer'>;
   /** Up in the tower, while they're talking: who, who's looked at, and where the order is. */
-  council?: { n: number; who: string; view: View; order?: 'chair' | 'hand' | 'door' } | null;
+  council?: { n: number; who: string; view: View; order?: 'chair' | 'hand' | 'door' | 'write' } | null;
   /** The city seen from the air, going slowly round over it, and you not in it (what came after is told over this). */
   aloft?: boolean;
   /** Perrin's gone from the fountain. */
@@ -2796,6 +2798,8 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   if (p.scales) weighTaken(p.scales, Math.min(left, p.hp), stats.maxHp);
   p.hp -= left;
   p.flash = 0.25;
+  const whence = from ?? by;
+  p.struckBy = whence ? { x: whence.x, z: whence.z } : null;
   if (p.hp > 0) return;
   const b = sim.battle;
   if (b?.exam) {
@@ -3693,8 +3697,8 @@ const GUARD_MOST = 8;
 const HEAVY_MANA = 6;
 const RECOVER = 0.42;
 const DASH_WINDOW = 0.55;
-const PLUNGE_HANG = 0.14;
-const PLUNGE_SPEED = 42;
+export const PLUNGE_HANG = 0.14;
+export const PLUNGE_SPEED = 42;
 const PLUNGE_REACH = 9;
 /** The weapons that fight close: they come down with you, and close on a foe with a heavy blow or out of a blink. How
     near each wants to be. (The rest loose theirs from where you are.) */

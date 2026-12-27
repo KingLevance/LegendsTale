@@ -141,7 +141,7 @@ export class Chamber {
   }
 
   update(dt: number, clock: number, particles: Particles, council: Sim['council'], camera: THREE.Camera, hand?: THREE.Object3D, facing = 0) {
-    const at = council?.order === 'door' ? undefined : council?.order;
+    const at = council?.order === 'chair' || council?.order === 'hand' ? council.order : undefined;
     if (at !== this.had) {
       if (at === 'chair') {
         this.since = 0;

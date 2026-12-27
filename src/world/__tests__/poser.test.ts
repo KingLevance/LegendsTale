@@ -76,6 +76,25 @@ describe('a figure put into a stance', () => {
     expect(turned.distanceTo(new THREE.Vector3(0, 0.2, 0.7))).toBeLessThan(1e-6);
   });
 
+  it('takes hold of a long thing with the other hand, wherever along it that’ll reach', () => {
+    const { root, all } = figure();
+    const at = (n: string) => new THREE.Vector3().setFromMatrixPosition(all[n].matrixWorld);
+    let last = -Infinity;
+    for (const grip of [-0.6, 0.2, 0.9]) {
+      const poser = new Poser(root, root);
+      poser.apply({ ...REST, r: [0.3, -0.4, 0.45], rt: [0.3, 0.9, 0.2], both: 1, grip });
+      root.updateWorldMatrix(true, true);
+      // (How far the left fist is off the line through the right one, in the way that points.)
+      const way = new THREE.Vector3(0, 1, 0).applyQuaternion(all.handslotr.getWorldQuaternion(new THREE.Quaternion()));
+      const off = at('handslotl').sub(at('handslotr'));
+      expect(off.clone().addScaledVector(way, -off.dot(way)).length()).toBeLessThan(4 * 0.05);
+      // (Further along when that's asked, as far as the arm goes.)
+      expect(off.dot(way)).toBeGreaterThan(last + 0.1);
+      last = off.dot(way);
+      poser.undo();
+    }
+  });
+
   // (A duelist stands side-on: put there from the way the feet are, it was out by the hip with the elbow the wrong way about.)
   it('has a hand behind the back behind it however the trunk is turned, and that elbow out to the side', () => {
     for (const hip of [0, 0.5, 0.9]) {

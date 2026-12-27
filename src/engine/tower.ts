@@ -5,7 +5,7 @@ import { following, heirWaiting, storyOf, type Clue, type Voice } from './story'
 import type { Hero } from './types';
 
 /** Who, or what, the picture's of. */
-export type View = 'venn' | 'study' | 'guest' | 'tansy' | 'up' | 'neighbor' | 'mine' | 'paper' | 'slip' | 'room' | 'selwyn' | 'chair' | 'vale' | 'krane' | 'loom' | 'rime' | 'you' | 'order';
+export type View = 'venn' | 'study' | 'guest' | 'tansy' | 'up' | 'neighbor' | 'mine' | 'paper' | 'slip' | 'knock' | 'room' | 'selwyn' | 'chair' | 'vale' | 'krane' | 'loom' | 'rime' | 'you' | 'order';
 export interface TowerLine {
   who: Voice | 'venn';
   text: string;

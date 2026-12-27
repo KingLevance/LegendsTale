@@ -16,6 +16,7 @@ interface Swing {
 }
 const SWINGS: Record<string, Swing> = {
   Walking_A: { back: [0.26, -0.86, -0.36], mid: [0.25, -0.95, 0.04], front: [0.15, -0.82, 0.44], twist: 0.09 },
+  Jogging: { back: [0.32, -0.62, -0.4], mid: [0.27, -0.78, 0.1], front: [0.2, -0.52, 0.54], twist: 0.13 },
   // (Elbows bent to a right angle, near enough: fists from the hip to the chest, and never up in front of the face.)
   Running_A: { back: [0.34, -0.5, -0.44], mid: [0.28, -0.7, 0.14], front: [0.2, -0.38, 0.62], twist: 0.14 },
 };
