@@ -87,6 +87,7 @@ import './spells3';
 import './spells4';
 import { PET_ELEMENT, type PetAge, type PetKind, PETS } from '../engine/pets';
 import './petacts';
+import { type Den, fussOver, makeDen, makePetroom, seat, stepDen } from './petroom';
 import { begin, lentBy, makeMate, type Mate, PET_HP, type PetKit, petSize, savedBy, stage, stepMate } from './pet';
 import { BLOOD, BLOODS, RED, rollBlood } from './blood';
 import './spells5';
@@ -768,6 +769,8 @@ export type SimEvent = { type: 'interact'; station: Station } | { type: 'finishe
 export interface Sim {
   /** The pet that's with you, if one is; and one that's waiting in the city to be made friends with (see pet.ts). */
   pet?: Mate | null;
+  /** The Pet Room: all the others, and what they're up to (see petroom.ts). */
+  den?: Den;
   meet?: Mate | null;
   /** Snow lying on the field (snowfield.ts). */
   snow?: Snow;
@@ -949,7 +952,7 @@ function spendSteeped(sim: Sim) {
 const PET_STATIONS = new Map<PetKind, Station>();
 const petStation = ({ kind }: Mate) => {
   let s = PET_STATIONS.get(kind);
-  if (!s) PET_STATIONS.set(kind, (s = { id: 'pet', name: PETS[kind].name, keeper: PETS[kind].name, x: 0, z: 0, rot: 0, color: '#fff' }));
+  if (!s) PET_STATIONS.set(kind, (s = { id: 'pet', name: PETS[kind].name, keeper: PETS[kind].name, x: 0, z: 0, rot: 0, color: '#fff', pet: kind }));
   return s;
 };
 
@@ -966,10 +969,11 @@ export function makeSchoolSim(stats: BattleStats, school: Element, seed = 1): Si
 export function makeTowerSim(stats: BattleStats, council: string[], seed = 1): Sim {
   return visit(makeTower(council), stats, seed);
 }
-/** In Lantern House: its hall, your own room, or Venn's. */
-export const makeLodgeSim = (stats: BattleStats, perrin: boolean, from?: 'room' | 'study', seed = 1): Sim => visit(makeLodge(perrin, from), stats, seed);
+/** In Lantern House: its hall, your own room, Venn's, or the pets'. */
+export const makeLodgeSim = (stats: BattleStats, perrin: boolean, from?: 'room' | 'study' | 'pets', seed = 1): Sim => visit(makeLodge(perrin, from), stats, seed);
 export const makeRoomSim = (stats: BattleStats, seed = 1): Sim => visit(makeRoom(), stats, seed);
 export const makeStudySim = (stats: BattleStats, seed = 1): Sim => visit(makeStudy(), stats, seed);
+export const makePetroomSim = (stats: BattleStats, seed = 1): Sim => visit(makePetroom(), stats, seed);
 function visit(arena: Arena, stats: BattleStats, seed: number): Sim {
   const gate: Gate | null = arena.portal ? { ...arena.portal, sky: false, power: 0, closing: false } : null;
   const sim: Sim = { arena, player: makePlayer(arena, stats, 0), units: [], projectiles: [], effects: [], pickups: [], battle: null, near: null, lock: null, gate, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed), nextId: 1, menace: 0, witness: null };
@@ -5698,14 +5702,32 @@ export function setWaiting(sim: Sim, kind: PetKind | null) {
   sim.meet = m;
   arena.stations.push({ id: 'meet', name: `Say hello to the ${PETS[kind].species}`, keeper: PETS[kind].species, x: at.x, z: at.z, rot: 0, color: hall.dye });
 }
-/** Make a fuss of it. */
-export function fuss(sim: Sim) {
+/** In the Pet Room: everybody that isn't with you (`others`) is there, and whoever's just been swapped has changed places. (Before
+    `bringPet`, which has nothing left to do if whoever's coming was in here.) */
+export function seatPets(sim: Sim, others: readonly { kind: PetKind; age: PetAge }[], mine: PetKind | null) {
+  if (sim.arena.lodge?.place !== 'pets') return;
+  const den = (sim.den ??= makeDen());
+  const { mine: given } = seat(den, others, sim.pet, mine, sim);
+  if (given || (sim.pet && sim.pet.kind !== mine)) sim.pet = given;
+}
+/** Whichever of them you're having a moment with. */
+export const attended = (sim: Sim): Mate | null => sim.den?.guests.find((g) => g.m.watched)?.m ?? sim.pet ?? null;
+/** Whichever you've gone up to, in there. */
+export const closeTo = (sim: Sim): Mate | null => {
+  const { den, pet } = sim;
+  if (!den) return null;
+  return den.guests.find((g) => g.m.kind === den.close || g.m.watched)?.m ?? (pet && den.close === pet.kind ? pet : null);
+};
+/** Make a fuss of it (or of one of those in the Pet Room). */
+export function fuss(sim: Sim, kind?: PetKind) {
+  const g = sim.den?.guests.find((o) => o.m.kind === kind);
+  if (g) return void (!g.m.moment && fussOver(g.m, sim));
   const m = sim.pet;
   if (m && !m.moment && !sim.battle && !m.hidden) begin(m, sim, true);
 }
 /** Given something to eat. */
-export function fedPet(sim: Sim) {
-  const m = sim.pet;
+export function fedPet(sim: Sim, kind: PetKind) {
+  const m = sim.pet?.kind === kind ? sim.pet : sim.den?.guests.find((g) => g.m.kind === kind)?.m;
   if (!m || m.hidden) return;
   m.moment = null;
   m.you = null;
@@ -5756,9 +5778,14 @@ function stepPets(sim: Sim, stats: BattleStats, dt: number) {
   };
   const b = sim.battle;
   if (sim.pet) {
+    // (Yours waits its turn, while you're seeing to another.)
+    if (sim.den && closeTo(sim) && closeTo(sim) !== sim.pet) sim.pet.still = Math.min(sim.pet.still, 1);
     stepMate(sim.pet, kit, you, dt, !!b && !b.result, b?.result === 'victory');
+  }
+  if (sim.den) stepDen(sim.den, kit, you, dt, sim.pet ?? null);
+  const m = attended(sim);
+  if (m) {
     // (You turn to it, to make a fuss of it.)
-    const m = sim.pet;
     if (m.you && !b && !m.moment?.[m.beat]?.round) {
       const by = Math.atan2(m.x - p.x, m.z - p.z) - p.yaw;
       if (m.you !== 'perch' && m.you !== 'hat') p.yaw += Math.atan2(Math.sin(by), Math.cos(by)) * (1 - Math.exp(-6 * dt));
@@ -7014,7 +7041,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
       if (u.screen && u.home) stepScreen(sim, u, dt);
     }
   }
-  if (sim.pet || sim.meet) stepPets(sim, stats, dt);
+  if (sim.pet || sim.meet || sim.den) stepPets(sim, stats, dt);
   // A lock lets go when its foe falls or gets too far away.
   if (sim.lock !== null && !lockedUnit(sim)) {
     // ...and when it falls, the lock passes straight on to the nearest foe beside it.
@@ -7072,6 +7099,14 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     for (const s of sim.arena.stations) {
       const d = Math.hypot(s.x - p.x, s.z - p.z);
       if (d < best) [best, sim.near] = [d, s];
+    }
+    // (In the Pet Room, whichever of them's right by you, before anybody at a counter.)
+    if (sim.den) {
+      let nearest = 2 * Math.min(1.6, best - 0.6);
+      for (const { m } of sim.den.guests) {
+        const d = Math.hypot(m.x - p.x, m.z - p.z) - petSize(m) * 0.4;
+        if (d < nearest && !m.moment) [nearest, sim.near] = [d, petStation(m)];
+      }
     }
     // (And with nobody else to see, there's who came with you.)
     const m = sim.pet;

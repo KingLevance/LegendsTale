@@ -20,7 +20,8 @@ import type { Ending } from '../engine/after';
 import { choosing, type Path, rivalFor, rookInTown, storyOf, towerWaiting, vennWaiting } from '../engine/story';
 import { seated } from '../engine/tower';
 import type { Fit } from '../engine/affinity';
-import { petsFed, petWith } from '../engine/pets';
+import { PET_KINDS, type PetKind, petWith } from '../engine/pets';
+import { petsIn } from '../engine/petroom';
 import type { Action, ContractDef, Element, GameState, Hero, Loadout, SpellId } from '../engine/types';
 import { DESK_Z, doorOf, HALL_R, NEIGHBOR, type Station, VENN_AT } from './arena';
 import { CHARGE_FULL } from './arms2';
@@ -39,13 +40,13 @@ import { type ClimbView, climbLabel, climbView } from './climb';
 import { huntLabel, huntTalk, huntView, hurryHunt, lastWords } from './hunt';
 import type { Marked } from './plate';
 import { dealWays } from './arrivals';
-import { bringPet, fedPet, fuss, setWaiting, aimTarget, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
+import { bringPet, closeTo, fedPet, fuss, setWaiting, aimTarget, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makePetroomSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, seatPets, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
 /** What's marked, on the way to your desk, or Perrin's door, or Mrs. Tansy: Lantern House itself, and then whatever's in it. */
 const indoorsAt = (who?: string): Record<string, 'step'> => (who === 'tansy' ? { lodge: 'step', tansy: 'step' } : who === 'desk' ? { lodge: 'step', mine: 'step', desk: 'step' } : who === 'door' ? { lodge: 'step', door: 'step' } : who === 'study' ? { lodge: 'step', study: 'step', host: 'step' } : {});
 
-export type Mode = { kind: 'hub'; from?: Element | 'tower' | 'lodge' } | { kind: 'lodge'; from?: 'room' | 'study' } | { kind: 'room' } | { kind: 'study' } | { kind: 'school'; school: Element } | { kind: 'tower' } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean; from?: number };
+export type Mode = { kind: 'hub'; from?: Element | 'tower' | 'lodge' } | { kind: 'lodge'; from?: 'room' | 'study' | 'pets' } | { kind: 'pets' } | { kind: 'room' } | { kind: 'study' } | { kind: 'school'; school: Element } | { kind: 'tower' } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean; from?: number };
 
 /** What the HUD shows, read a few times a second. */
 /** Whether the frame-rate readout is showing: tap the health panel in battle to bring it up or put it away. */
@@ -297,7 +298,7 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew(), !!storyOf(state.hero).ending) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from, !mode.other && hangsAt(state.hero, mode.contract));
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew(), !!storyOf(state.hero).ending) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'pets' ? makePetroomSim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from, !mode.other && hangsAt(state.hero, mode.contract));
     if (testing(state.hero)) this.sim.lots = 0;
     this.pets(state.hero);
     this.turnUp();
@@ -319,17 +320,26 @@ export class WorldRuntime {
     const met = sim.meet;
     if ((met?.kind ?? null) !== waits) setWaiting(sim, waits);
     // (Who comes into a fight comes for all of it.)
+    seatPets(sim, petsIn(hero), petWith(hero)?.kind ?? null);
     if (!sim.battle || !was) bringPet(sim, petWith(hero), this.stats);
     // (Made friends with: it's the one that was sitting there.)
     if (met && !sim.meet && sim.pet?.kind === met.kind) Object.assign(sim.pet, { x: met.x, z: met.z, y: met.y, yaw: met.yaw, hidden: false, still: 0.01, act: 'joy', acts: 1, actLeft: 1.2 });
-    const n = petsFed(hero);
-    if (n > this.fed && this.fed >= 0) fedPet(sim);
-    this.fed = n;
+    const ate = this.fed && PET_KINDS.find((k) => (hero.pets?.[k] ?? 0) > (this.fed![k] ?? 0));
+    if (ate) fedPet(sim, ate);
+    this.fed = hero.pets ?? {};
   }
-  private fed = -1;
-  /** Make a fuss of whoever's with you. */
-  fuss() {
-    fuss(this.sim);
+  private fed: NonNullable<Hero['pets']> | null = null;
+  /** Make a fuss of whoever's with you (or of that one, in the Pet Room). */
+  fuss(kind?: PetKind) {
+    fuss(this.sim, kind);
+  }
+  /** In the Pet Room, you've gone up to one of them; or you've done. */
+  goUp(kind: PetKind | null) {
+    const { den, player: p } = this.sim;
+    if (!den) return;
+    den.close = kind;
+    const m = closeTo(this.sim);
+    if (m) Object.assign(p, { yaw: Math.atan2(m.x - p.x, m.z - p.z), vx: 0, vz: 0 });
   }
 
   /** The spells carried, round the wheel. */
@@ -446,7 +456,7 @@ export class WorldRuntime {
       const a = (NEIGHBOR / 12) * Math.PI * 2;
       Object.assign(p, { x, z, yaw: a, vx: 0, vz: 0 });
     } else if (council && !this.sim.council && lodge === 'study') Object.assign(p, { x: -0.5, z: -0.9, yaw: Math.atan2(VENN_AT[0] + 0.5, VENN_AT[1] + 0.9), vx: 0, vz: 0 });
-    else if (council && !this.sim.council) Object.assign(p, { x: 0, z: lodge === 'room' ? DESK_Z + 1.25 : lodge ? 0.4 : 3.9, yaw: Math.PI, vx: 0, vz: 0 });
+    else if (council && !this.sim.council) Object.assign(p, { x: 0, z: lodge === 'room' ? DESK_Z + 1.25 : lodge === 'pets' ? -3.4 : lodge ? 0.4 : 3.9, yaw: Math.PI, vx: 0, vz: 0 });
     if (!council && this.sim.council) Object.assign(this.input, { camYaw: p.yaw + Math.PI, camPitch: 0.2 });
     this.sim.council = council;
   }
@@ -640,7 +650,9 @@ export class WorldRuntime {
       i.camPitch += i.lookPitch;
       i.lookYaw = i.lookPitch = 0;
       clampCamera(i);
-      return;
+      // (The pets don't stop for you to read something: you do.)
+      if (!this.sim.den) return;
+      i.special = false;
     }
     if (this.told) rookLeaves(this.sim);
     // (Somebody at the exam is talking to you: it all goes on, but for you.)

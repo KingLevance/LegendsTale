@@ -4,37 +4,40 @@
 import { catnap } from './animals';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DESK_Z, HALL_R, MINE, NEIGHBOR, ROOM_R, STUDY, STUDY_R, VENN_DESK } from './arena';
+import { DESK_Z, HALL_R, MINE, NEIGHBOR, PETROOM, ROOM_R, STUDY, STUDY_R, VENN_DESK } from './arena';
 import { paint } from './art';
 import { box, rod, tint } from './halls';
 import type { Glow } from './lighting';
 import type { Sim } from './sim';
 
-const TAU = Math.PI * 2;
-const WOOD = '#8a5636';
-const DARK = '#5c3626';
-const GOLD = '#e0ad4a';
+export const TAU = Math.PI * 2;
+export const WOOD = '#8a5636';
+export const DARK = '#5c3626';
+export const GOLD = '#e0ad4a';
 const WALL = '#b98a72';
-const CREAM = '#f3e4c6';
+export const CREAM = '#f3e4c6';
 /** From one floor to the next; how many are really there, and how many there are said to be (the rest are only lights). */
 const STOREY = 4.4;
 const FLOORS = 13;
 const ALL = 40;
 const TOP = FLOORS * STOREY;
 const DUSK = new THREE.Color('#2e2850');
-const DOORS = ['#3f7fa8', '#b0523f', '#4f8f5a', '#8a5aa8', '#c08a3a', '#4a6a9a', '#a84f72', '#6a8a4a'];
+export const DOORS = ['#3f7fa8', '#b0523f', '#4f8f5a', '#8a5aa8', '#c08a3a', '#4a6a9a', '#a84f72', '#6a8a4a'];
 
-type Geo = THREE.BufferGeometry;
+export type Geo = THREE.BufferGeometry;
 /** Something made facing you (its foot at nothing), stood against the wall, so far round and so far out. */
-const against = (g: Geo, a: number, out: number, y = 0) => g.rotateY(a + Math.PI).translate(Math.sin(a) * out, y, Math.cos(a) * out);
-const inside = (g: Geo, c: string, low = 1) => tint((g.index ? g.toNonIndexed() : g).scale(-1, 1, 1), c, low);
-const shade = (c: string, k: number) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
-const bead = (r: number, x: number, y: number, z: number, c: string, n = 8) => tint(new THREE.SphereGeometry(r, n, Math.max(3, n - 2)).translate(x, y, z), c);
+export const against = (g: Geo, a: number, out: number, y = 0) => g.rotateY(a + Math.PI).translate(Math.sin(a) * out, y, Math.cos(a) * out);
+export const inside = (g: Geo, c: string, low = 1) => tint((g.index ? g.toNonIndexed() : g).scale(-1, 1, 1), c, low);
+export const shade = (c: string, k: number) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+export const bead = (r: number, x: number, y: number, z: number, c: string, n = 8) => tint(new THREE.SphereGeometry(r, n, Math.max(3, n - 2)).translate(x, y, z), c);
 /** A lamp in a little cage. */
-const lamp = (lit: Geo[], glows: Geo[], x: number, y: number, z: number, k = 1) => {
+export const lamp = (lit: Geo[], glows: Geo[], x: number, y: number, z: number, k = 1) => {
   glows.push(bead(0.15 * k, x, y, z, '#ffd58a'));
   lit.push(rod(0.17 * k, 0.17 * k, 0.05 * k, x, y - 0.22 * k, z, GOLD, 6), rod(0.2 * k, 0.04 * k, 0.16 * k, x, y + 0.14 * k, z, GOLD, 6));
 };
+/** A paw print, stood up facing you: `r` across. */
+export const paw = (r: number, x: number, y: number, z: number, c: string, thick = 0.05, round = 12) =>
+  ([[0, -0.14, 0.52, 0.44], [-0.5, 0.36, 0.2, 0.27], [-0.18, 0.62, 0.2, 0.28], [0.18, 0.62, 0.2, 0.28], [0.5, 0.36, 0.2, 0.27]] as const).map(([px, py, w, h]) => tint(new THREE.CylinderGeometry(1, 1, thick, round).rotateX(Math.PI / 2).scale(w * r, h * r, 1).translate(x + px * r, y + py * r, z), c));
 /** An armchair, facing you. */
 const chair = (c: string) => [box(1.2, 0.5, 1.1, 0, 0.35, 0, c), box(1.2, 1.1, 0.3, 0, 0.95, -0.45, c), box(0.28, 0.85, 1.05, -0.62, 0.5, 0.02, shade(c, 0.85)), box(0.28, 0.85, 1.05, 0.62, 0.5, 0.02, shade(c, 0.85)), box(0.85, 0.16, 0.8, 0, 0.66, 0.1, CREAM)];
 
@@ -130,6 +133,19 @@ export class Lodge {
       lamp(l, g, x, 2.7, 0.4, 1.5);
       for (const o of l) lit.push(at(STUDY, o));
       for (const o of g) glows.push(at(STUDY, o));
+    }
+    // The Pet Room's: green, with a paw over it, a mat that's been slept on, and a flap for whatever size you happen to be.
+    const GREEN = '#3f8f74';
+    lit.push(at(PETROOM, box(2.7, 2.84, 0.2, 0, 1.42, 0.1, GREEN, 0.82)), at(PETROOM, box(3.4, 0.24, 0.44, 0, 2.94, 0.1, CREAM)), at(PETROOM, bead(0.1, 1.08, 1.75, 0.28, GOLD)));
+    for (const x of [-1.52, 1.52]) lit.push(at(PETROOM, box(0.3, 2.9, 0.38, x, 1.45, 0.1, CREAM)));
+    for (const [x, w, h] of [[-0.47, 1.35, 1.95], [0.5, 0.42, 0.55], [0.95, 0.26, 0.32]]) lit.push(at(PETROOM, box(w + 0.12, h + 0.08, 0.06, x, h / 2 + 0.08, 0.2, GOLD)), at(PETROOM, box(w, h, 0.06, x, h / 2 + 0.08, 0.23, shade(GREEN, 0.62))));
+    lit.push(at(PETROOM, tint(new THREE.CylinderGeometry(0.56, 0.56, 0.16, 24).rotateX(Math.PI / 2).translate(0, 3.52, 0.3), GREEN)), at(PETROOM, tint(new THREE.TorusGeometry(0.56, 0.06, 6, 24).translate(0, 3.52, 0.36), GOLD)), ...paw(0.42, 0, 3.46, 0.4, '#ffffff').map((g) => at(PETROOM, g)));
+    lit.push(at(PETROOM, box(2.4, 0.05, 1.2, 0, 0.05, 1.05, '#7a4f30')), at(PETROOM, box(2.1, 0.05, 0.9, 0, 0.06, 1.05, '#c9a070')));
+    {
+      const [g, l]: [Geo[], Geo[]] = [[], []];
+      for (const x of [-2.1, 2.1]) lamp(l, g, x, 2.7, 0.4, 1.3);
+      for (const o of l) lit.push(at(PETROOM, o));
+      for (const o of g) glows.push(at(PETROOM, o));
     }
     // The way out.
     lit.push(at(0, box(3.2, 3.7, 0.24, 0, 1.85, 0, '#7a4f30', 0.8)), at(0, box(0.1, 3.6, 0.3, 0, 1.8, 0.02, '#3a2216')), at(0, box(4, 0.35, 0.5, 0, 3.8, 0.05, GOLD)));

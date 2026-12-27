@@ -187,6 +187,20 @@ export function loadModel(name: ModelName): Promise<GLTF> {
   return p;
 }
 
+/** Done with, and not wanted again for a while: its picture and its points let go of. (Asked for again, it's read again.) */
+export function forgetModel(name: ModelName) {
+  const gltf = ready.get(name);
+  if (!gltf) return;
+  ready.delete(name);
+  loading.delete(name);
+  gltf.scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    m.geometry?.dispose();
+    const map = (m.material as THREE.MeshStandardMaterial | undefined)?.map;
+    map?.dispose();
+  });
+}
+
 /** The model if it has loaded (null if not, or if it failed: the game then draws its simple figure instead). */
 export function modelNow(name: ModelName): GLTF | null {
   return ready.get(name) ?? null;

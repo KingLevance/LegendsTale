@@ -1,4 +1,5 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
+import { lookedIn } from './petroom';
 import { feed, growsAt, petAge, PETS, plusSnacks, snackAt, snacksFrom } from './pets';
 import { formLine } from './affinity';
 import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, KINGS_SPELL, KINGS_SWORD, WHOLE } from './after';
@@ -470,6 +471,10 @@ function act(state: GameState, action: Action): GameState {
       return climbing(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), heard: true } } } : state;
     case 'housed':
       return hero.housed ? state : { ...state, hero: { ...hero, housed: true } };
+    case 'lookedIn': {
+      const next = lookedIn(hero);
+      return next === hero ? state : { ...state, hero: next };
+    }
     case 'hosted':
       return hero.hosted ? state : { ...state, hero: { ...hero, hosted: true } };
     case 'write':

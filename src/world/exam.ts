@@ -27,6 +27,7 @@ export const SPEAKER: Record<Speaker, { name: string; color: string }> = {
   raider: { name: 'A raider', color: '#ffb3a0' },
   vale: { name: 'Aurelia’s Adviser', color: '#ffd36a' },
   tansy: { name: 'Mrs. Tansy', color: '#ffc46a' },
+  tuck: { name: 'Mr. Tuck', color: '#8fd6b4' },
   krane: { name: 'Drakmoor’s Adviser', color: '#ff9a8a' },
   rime: { name: 'Speaker Rime', color: '#9fdcff' },
   king: { name: 'Emeric Lorne', color: '#ffc46a' },

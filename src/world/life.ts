@@ -28,6 +28,7 @@ const AIRS: Record<string, Air[]> = {
   'hall-tower': [{ n: 70, colors: ['#ffe9b0', '#ffffff'], size: 0.06, move: [0.08, -0.06, 0.05], wander: 0.6, glow: true, high: 8 }],
   'hall-lodge': [{ n: 90, colors: ['#ffd88a', '#fff3c8'], size: 0.09, move: [0.04, 0.28, 0.04], wander: 0.8, blink: 1.1, glow: true, high: 14 }],
   'hall-room': [{ n: 26, colors: ['#ffe9b0', '#ffffff'], size: 0.05, move: [0.05, -0.05, 0.04], wander: 0.5, glow: true, high: 4 }],
+  'hall-pets': [{ n: 44, colors: ['#ffe9b0', '#ffffff'], size: 0.05, move: [0.05, 0.04, 0.04], wander: 0.6, glow: true, high: 6 }],
   'hall-study': [{ n: 40, colors: ['#ffe9b0', '#ffffff'], size: 0.05, move: [0.05, -0.05, 0.04], wander: 0.5, glow: true, high: 7 }],
   'hall-fire': [{ n: 90, colors: ['#ffb14a', '#ff5a24'], size: 0.09, move: [0.1, 0.9, 0.05], wander: 0.9, blink: 2.2, glow: true, high: 9 }],
   'hall-frost': [{ n: 200, colors: ['#ffffff', '#d4ecff'], size: 0.09, move: [0.15, -0.6, 0.1], wander: 0.5, glow: false, high: 9 }],
