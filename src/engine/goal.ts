@@ -27,13 +27,13 @@ const STORY = '#b79cff';
 /** The story, and once that's over, the Stair, till they've been up it. (It used to just turn up on the board, and nobody said.) */
 type Main = Partial<NonNullable<ReturnType<typeof storyGoal>>> & { title: string; goal: string; stair?: boolean };
 const mainGoal = (hero: Hero): Main | null =>
-  storyGoal(hero) ?? (storyOf(hero).ending && !hero.stair ? { title: STAIRS.name, goal: `There’s something new on the Contract Board. Try ${STAIRS.name.replace(/^The/, 'the')}, at the top of the Contracts tab.`, stair: true } : null);
+  storyGoal(hero) ?? (storyOf(hero).ending && !hero.stair ? { title: STAIRS.name, goal: 'It’s new on the Contract Board, at the top of the Contracts tab.', stair: true } : null);
 /** And whoever hasn't got a pet, nor anything else to do, is told who to ask: at their own school first. */
 function petGoal(hero: Hero): Goal | null {
   if (!storyOf(hero).ending || Object.keys(hero.pets ?? {}).length) return null;
   const all = QUEST_LIST.filter((q) => q.pet && stepsDone(hero, q.id) === 0);
   const q = all.find((o) => giver(o) === hero.school) ?? all[0];
-  return q ? { title: 'Strange Animals', side: true, goal: 'All eight schools have seen a strange animal about. Ask any of the teachers, and you might end up with a pet.', color: ELEMENT_COLOR[giver(q)], who: asker(QUESTS[q.id]) } : null;
+  return q ? { title: 'Strange Animals', side: true, goal: 'Every school’s seen a strange animal about. Ask any of the teachers.', color: ELEMENT_COLOR[giver(q)], who: asker(QUESTS[q.id]) } : null;
 }
 
 /** Everything you could be following just now, always in the same order, and which of them you are: for going round them
