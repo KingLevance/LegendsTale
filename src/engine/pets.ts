@@ -1,7 +1,7 @@
 /* The magical pets: one to each element, and three ages to each. How they look is in world/petlook.ts, how they move in
    world/petway.ts, how they fight in world/pet.ts, and how you come by each in petquests.ts.
 
-   They only turn up once the story's over. One comes along with you at a time, round the city, into any ordinary
+   The first of them's there to be found as soon as you've been shown Lantern House, and the rest as you go up in rank. One comes along with you at a time, round the city, into any ordinary
    contract, and up the King's Stair. It can't be killed: hurt badly enough it's knocked out, and it's up again in a while. What's won on the
    King's Stair feeds them, and enough of that and one grows: bigger, stronger, and
    with something new it can do. */

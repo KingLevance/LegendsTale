@@ -15,7 +15,7 @@ import { sunderLabel } from './sunder';
 import { type Goal, trackedGoal } from '../engine/goal';
 import { lessonFor } from '../engine/forms';
 import { testing } from '../engine/testing';
-import { petWaiting, waiting } from '../engine/quests';
+import { hobAbout, petWaiting, waiting } from '../engine/quests';
 import { type Way, wayOf } from './guide';
 import type { Ending } from '../engine/after';
 import { choosing, type Path, rivalFor, rookInTown, storyOf, towerWaiting, vennWaiting } from '../engine/story';
@@ -299,7 +299,7 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew(), !!storyOf(state.hero).ending) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'pets' ? makePetroomSim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from, !mode.other && hangsAt(state.hero, mode.contract));
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew(), hobAbout(state.hero, rankOf(state.hero.renown))) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'pets' ? makePetroomSim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from, !mode.other && hangsAt(state.hero, mode.contract));
     if (testing(state.hero)) this.sim.lots = 0;
     this.pets(state.hero);
     this.turnUp();

@@ -5,7 +5,7 @@ import { boardTab, openContracts } from '../board';
 import { CONTRACT_BY_ID, HUNTS, OUTFITS, STAFFS } from '../content';
 import { battleStats, contractLock, newGame, rankOf, reduce } from '../game';
 import { following, trackedGoal } from '../goal';
-import { asker, giver, nextStep, petMeeting, petWaiting, QUEST_LIST, questDone, questFor, QUESTS, stepsDone, STORIED, underWay, waiting, wordWith } from '../quests';
+import { animalAbout, asker, giver, nextStep, petMeeting, petWaiting, QUEST_LIST, questDone, questFor, QUESTS, stepsDone, STORIED, underWay, waiting, wordWith } from '../quests';
 import { CLUES, storyOf, vennSays } from '../story';
 import type { GameState } from '../types';
 
@@ -15,6 +15,8 @@ const start = (renown = 5000): GameState => {
 };
 const winIt = (s: GameState, contract: string) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills: 0, loot: 0 } });
 
+/** (An animal's asked about before a weapon is: so with all of those found.) */
+const tamed = Object.fromEntries(QUEST_LIST.filter((q) => q.pet).map((q) => [q.id, q.steps.length]));
 /** It's all over; and every other one's been done. (Whoever's got two to ask about asks them in turn.) */
 const over = (s: GameState, but: string): GameState => ({
   ...s,
@@ -32,15 +34,17 @@ describe('quests', () => {
   it('walks each from being asked to the end, one step at a time, with somebody always marked', () => {
     for (const q of QUEST_LIST) {
       let s = start();
+      if (!q.pet) s = { ...s, hero: { ...s.hero, quests: tamed } };
       // (Some of them wait for the story, and some are only asked of somebody who's done another.)
       if (q.told) s = { ...s, hero: { ...s.hero, story: { ...storyOf(s.hero), revealed: true } } };
-      if (q.over) {
-        expect(QUEST_LIST.some((x) => x.over && wordWith(s.hero, 5, asker(x))?.quest.id === x.id)).toBe(false);
+      if (q.pet) {
+        // (Not before you've seen where one would live.)
+        expect(QUEST_LIST.some((x) => x.pet && wordWith(s.hero, 5, asker(x))?.quest.id === x.id)).toBe(false);
         s = over(s, q.id);
       }
       if (q.after) {
         expect(wordWith(s.hero, 5, asker(q))?.quest.id).not.toBe(q.id);
-        s = { ...s, hero: { ...s.hero, quests: { [q.after]: QUESTS[q.after].steps.length } } };
+        s = { ...s, hero: { ...s.hero, quests: { ...tamed, [q.after]: QUESTS[q.after].steps.length } } };
       }
       q.steps.forEach((step, i) => {
         expect(stepsDone(s.hero, q.id)).toBe(i);
@@ -83,7 +87,7 @@ describe('quests', () => {
     expect(tells.map((q) => q.id).sort()).toEqual(QUEST_LIST.filter((q) => q.told).map((q) => q.id).sort());
     for (const q of tells) {
       const { hero } = start();
-      const before = { ...hero, quests: q.after ? { [q.after]: QUESTS[q.after].steps.length } : {} };
+      const before = { ...hero, quests: { ...tamed, ...(q.after && { [q.after]: QUESTS[q.after].steps.length }) } };
       expect(wordWith(before, 5, giver(q))?.quest.id).not.toBe(q.id);
       expect(wordWith({ ...before, story: { ...storyOf(hero), revealed: true } }, 5, giver(q))?.quest.id).toBe(q.id);
       expect(underWay({ ...before, quests: { ...before.quests, [q.id]: 1 } }).map((x) => x.id)).toEqual([q.id]);
@@ -96,6 +100,11 @@ describe('quests', () => {
     expect(wordWith(s.hero, 0, 'wind')?.offer).toBe(true);
     expect(wordWith(s.hero, 0, 'shadow')).toBeNull();
     expect(wordWith({ ...s.hero, licensed: false }, 5, 'wind')).toBeNull();
+    // (What's hunted for an animal goes by the rank it's asked at.)
+    for (const q of QUEST_LIST.filter((x) => x.pet)) {
+      const hunted = q.steps.flatMap((x) => (x.kind === 'hunt' ? [CONTRACT_BY_ID[x.contract].tier] : []));
+      expect([q.id, new Set(hunted)]).toEqual([q.id, new Set([q.rank + 1])]);
+    }
   });
 
   it('gives the demon’s clothes with the Demon Sword, and is still worth it to somebody who has the sword', () => {
@@ -106,6 +115,34 @@ describe('quests', () => {
     expect(s.hero.staffs.filter((x) => x === 'demonblade')).toHaveLength(1);
     expect(s.hero.storied).toEqual(['demonblade']);
     expect(s.hero.outfits).toContain('hellkin');
+  });
+});
+
+describe('somebody new to the city', () => {
+  it('is shown where they live, then Mr. Tuck, then an animal to ask about, and then it’s the story', () => {
+    for (const school of ['fire', 'frost', 'storm'] as const) {
+      let s = newGame(3, 'Aria', school);
+      s = { ...s, hero: { ...s.hero, licensed: true, shaping: 3 } };
+      const at = () => trackedGoal(s.hero);
+      expect(at()?.who).not.toBe('tuck');
+      s = { ...s, hero: { ...s.hero, housed: true } };
+      expect([at()?.title, at()?.who, at()?.goal]).toEqual(['The Green Door', 'tuck', expect.stringMatching(/paw/)]);
+      s = reduce(s, { type: 'lookedIn' });
+      // (Their own school's comes first, once they're of the rank for it.)
+      const first = 'fire';
+      expect([at()?.title, at()?.who]).toEqual(['Strange Animals', first]);
+      expect(following(s.hero).ids).toEqual([]);
+      expect(wordWith(s.hero, 0, first)?.quest.id).toBe(`pet-${first}`);
+      expect(animalAbout({ ...s.hero, renown: 5000 }, 5)?.quest.id).toBe(`pet-${school}`);
+      // Whoever'd sooner get on with it isn't told again...
+      expect(trackedGoal({ ...s.hero, completed: { bog: 1 } })?.title).not.toBe('Strange Animals');
+      // ...and nor is whoever's been and asked.
+      s = reduce(s, { type: 'quest', id: `pet-${first}`, step: 0 });
+      expect(at()?.title).toBe(QUESTS[`pet-${first}`].name);
+    }
+  });
+  it('hears nothing about the King from anybody who’s lost an animal', () => {
+    for (const q of QUEST_LIST) if (q.pet) expect(JSON.stringify([q, ...q.steps.flatMap((x) => (x.kind === 'hunt' ? [CONTRACT_BY_ID[x.contract]] : []))])).not.toMatch(/King|Emeric|tithe/);
   });
 });
 

@@ -191,7 +191,7 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
   const active = underWay(hero);
   const followed = trackedGoal(hero)?.side ? (active[0]?.id ?? null) : null;
   const rank = rankOf(hero.renown);
-  const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0 && (!q.after || questDone(hero, q.after)) && (!q.over || !held(hero, q))).sort((a, b) => a.rank - b.rank);
+  const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0 && (!q.after || questDone(hero, q.after)) && (!q.pet || (rank >= q.rank && !held(hero, q)))).sort((a, b) => a.rank - b.rank);
   const done = QUEST_LIST.filter((q) => questDone(hero, q.id));
   return (
     <>
@@ -228,7 +228,7 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
           </View>
         );
       })}
-      {!active.length && <Text style={page.soft}>You haven’t got a side quest on just now. The weapons nobody sells all belong to somebody, and it’s usually one of the eight teachers who knows about it.</Text>}
+      {!active.length && <Text style={page.soft}>You haven’t got a side quest on just now. The weapons nobody sells, and the strange animals, are mostly known about by one of the eight teachers.</Text>}
       {open.map((q) => (
         <Text key={q.id} style={[page.soft, { paddingHorizontal: spacing.md }]}>
           {held(hero, q) ? (

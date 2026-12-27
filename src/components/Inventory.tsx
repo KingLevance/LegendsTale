@@ -200,9 +200,9 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
   const [did, setDid] = useState(false);
   const [put, setPut] = useState<0 | 1 | 2>(0);
   const pad = usePadKind();
-  // (There aren't any to be had till the story's over, and nothing's said of them till then.)
+  // (Nothing's said of them till you've met Mr. Tuck, or got one.)
   const tame = petsOf(hero);
-  const tabs = storyOf(hero).ending || tame.length ? TABS : TABS.filter((t) => t.id !== 'pets');
+  const tabs = hero.petroom || storyOf(hero).ending || tame.length ? TABS : TABS.filter((t) => t.id !== 'pets');
   const [petted, setPetted] = useState<PetKind>(hero.pet ?? tame[0] ?? 'emberbear');
   // Something that isn't theirs, that they've asked about.
   const [asked, setAsked] = useState<string | null>(null);

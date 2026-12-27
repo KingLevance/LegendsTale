@@ -317,13 +317,18 @@ export const ENDING: Record<Ending, EndingSaid> = {
 /** Everyone's magic is their own again, and nobody's selling wars. */
 export const free = (e: Ending | undefined) => !!e && e !== 'sit';
 
+/** Where the animals came from (see petquests.ts), which nobody could have told you till now. */
+const OVERFLOW = (ending: Ending): Clue => ({
+  title: 'Where the animals came from',
+  text: `${ending === 'sit' ? 'It’s all written down, in the papers that come with the chair.' : 'Venn found it in the old King’s papers.'} Three hundred years ago there were only a few mages, and Emeric could hold all the magic he took from them. But every year there were more mages, and they got stronger, till it was too much for one person. So he had the rest sent away, out under the city, and never asked what became of it. Some of it got lonely, and turned into animals.`,
+});
 /** The last page: what there is to do now. */
 const NOW = (ending: Ending): Clue => ({
   title: 'What’s new',
-  text: `${ending === 'sit' ? 'The chair comes with a tower in the clouds that nobody else knows about.' : 'Venn’s found out that the old King had a tower in the clouds.'} Somebody he was scared of is waiting on every step of it. It’s called the King’s Stair, and it’s on the Contract Board, in the Contracts tab. And all eight schools have seen a strange animal about. Ask the teachers, and you might end up with a pet.`,
+  text: `${ending === 'sit' ? 'The chair comes with a tower in the clouds that nobody else knows about.' : 'Venn’s found out that the old King had a tower in the clouds.'} Somebody he was scared of is waiting on every step of it. It’s called the King’s Stair, and it’s on the Contract Board, in the Contracts tab. And if there’s a strange animal you haven’t met yet, ask the teachers. You might end up with another pet.`,
 });
 /** What became of everyone, a page at a time; and then what's new. */
-export const epilogue = (ending: Ending, path: Path, pick?: string): Clue[] => [...became(ending, path, pick), NOW(ending)];
+export const epilogue = (ending: Ending, path: Path, pick?: string): Clue[] => [...became(ending, path, pick), OVERFLOW(ending), NOW(ending)];
 function became(ending: Ending, path: Path, pick?: string): Clue[] {
   const job = jobOf(path, pick);
   const advisers = 'Speaker Rime and Aurelia’s adviser are both in prison. Rime’s allowed visitors from the Clans, but nobody has come.';

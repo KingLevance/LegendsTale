@@ -41,8 +41,6 @@ export interface QuestDef {
   after?: QuestId;
   /** It tells what Selwyn does at Drakmoor Gate (that mages gave the nations those weapons, and meant them to fight), so nobody asks it of you till you've heard it from her. */
   told?: true;
-  /** Nobody asks it of you till the story's over. */
-  over?: true;
   steps: Step[];
 }
 
@@ -552,14 +550,14 @@ export const HUNTS: ContractDef[] = [
 // ---------------------------------------------------------------------------------------------------------------------
 // Where the mage has got to.
 
-type Asked = Pick<Hero, 'quests' | 'tracked' | 'story'>;
+type Asked = Pick<Hero, 'quests' | 'tracked' | 'story' | 'housed'>;
 export const stepsDone = (hero: Asked, id: QuestId) => hero.quests?.[id] ?? 0;
 export const questDone = (hero: Asked, id: QuestId) => stepsDone(hero, id) >= QUESTS[id].steps.length;
-/** What's next on it: undefined once it's done. (Before it's begun, that's being asked.) */
-/** Whether it has to wait for the story: see `told`. */
-export const held = (hero: Asked, q: QuestDef) => (!!q.told && !hero.story?.revealed) || (!!q.over && !hero.story?.ending);
+/** Whether it has to wait: for the story (see `told`), or, with the pets, till you've been shown where one would live. */
+export const held = (hero: Asked, q: QuestDef) => (!!q.told && !hero.story?.revealed) || (!!q.pet && !hero.housed && !hero.story);
 /** Whether they'd ask it of you yet. */
 export const ripe = (hero: Asked, rank: number, q: QuestDef) => rank >= q.rank && (!q.after || questDone(hero, q.after)) && !held(hero, q);
+/** What's next on it: undefined once it's done. (Before it's begun, that's being asked.) */
 export const nextStep = (hero: Asked, id: QuestId): Step | undefined => QUESTS[id].steps[stepsDone(hero, id)];
 /** Those under way: the one being followed first. */
 export const underWay = (hero: Asked): QuestDef[] => QUEST_LIST.filter((q) => stepsDone(hero, q.id) > 0 && !questDone(hero, q.id)).sort((a, b) => Number(b.id === hero.tracked) - Number(a.id === hero.tracked));
@@ -571,7 +569,9 @@ export function wordWith(hero: Hero, rank: number, who: Who): { quest: QuestDef;
     const step = nextStep(hero, quest.id);
     if (step?.kind === 'talk' && step.who === who) return { quest, step, offer: false };
   }
-  const quest = QUEST_LIST.find((q) => asker(q) === who && stepsDone(hero, q.id) === 0 && ripe(hero, rank, q));
+  // (An animal before a weapon: it's the animal that anybody's been sent to ask about.)
+  const offers = QUEST_LIST.filter((q) => asker(q) === who && stepsDone(hero, q.id) === 0 && ripe(hero, rank, q));
+  const quest = offers.find((q) => q.pet) ?? offers[0];
   if (quest) return { quest, step: quest.steps[0] as Step & { kind: 'talk' }, offer: true };
   return null;
 }
@@ -589,6 +589,17 @@ export function waiting(hero: Hero, rank: number): Partial<Record<Who | 'pet', '
   if (underWay(hero).some((q) => ['win', 'hunt'].includes(nextStep(hero, q.id)?.kind ?? ''))) out.venn ??= 'step';
   return out;
 }
+/** A strange animal somebody'd ask you about, if there's one: at your own school, first; and who'd ask, and where. */
+export function animalAbout(hero: Hero, rank: number): { quest: QuestDef; name: string; where: string } | null {
+  const all = QUEST_LIST.filter((q) => q.pet && stepsDone(hero, q.id) === 0 && ripe(hero, rank, q));
+  const quest = all.find((q) => giver(q) === hero.school) ?? all[0];
+  if (!quest) return null;
+  const { teacher, hall } = MAGIC[giver(quest)];
+  const at = hall.replace(/^The/, 'the');
+  return { quest, name: quest.by === 'hob' ? 'Hob Merriweather' : teacher, where: quest.by ? `outside ${at}` : `at ${at}` };
+}
+/** Whether Hob Merriweather's down off the roof yet: he's come to ask about something. */
+export const hobAbout = (hero: Hero, rank: number) => stepsDone(hero, 'pet-wind') > 0 || ripe(hero, rank, QUESTS['pet-wind']);
 /** The pet that's waiting somewhere in the city to be said hello to, if one is. */
 export function petWaiting(hero: Hero): (Step & { kind: 'meet' }) | null {
   for (const q of underWay(hero)) {
