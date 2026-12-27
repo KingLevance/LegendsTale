@@ -192,6 +192,15 @@ Each time round is how the King told it afterwards. The first is **As It Happene
 
 **The hundredth step** is you, the way he dreamed about you: black as the inside of a chimney, fire in the cracks, and all nine of his crowns broken and going round behind you. He never had a word for it. Beat that and the crowns come over to you, one at a time. It's the best shape there is and it's the one that was always yours (**What Scared the King**), and you can go by “Who Scared the King” if you like. Bim asks you to stand a bit further off. Past that there's nothing new up there, only more of it, for whoever wants it.
 
+## The pets (built)
+Only once it's all over, on either road. The King held on to a great deal of other people's magic, and when he died it was let go. Its owners have been dead for hundreds of years, so it's got nobody to go home to. Some of it got lonely, and turned into animals. (Nobody in the city knows it was the King's: all they say is that there's been loose magic about since he died.)
+
+Each school has one, with a quest of its own (`src/engine/petquests.ts`): a teacher's noticed something odd, somebody else has seen it, you go and see off whatever's after it, and it's waiting for you outside that school when you're back. **Crumpet** (Ember Bear, fire), **Button** (Rime Hare, frost), **Zip** (Storm Ray, storm), **Quill** (Star Owl, arcane), **Cobble** (Slate Pangolin, earth), **Soot** (Umber Cat, shadow), **Clover** (Dawn Fawn, light), and **Whim** (Wind Sprite, wind), who's the strongest of them by some way, has two hunts instead of one, and takes the most feeding.
+
+**Hob Merriweather** (he/him) asks about Whim. He taught wind before Wren did. He went up on the Weathercock's roof to mend it twenty-two years ago, stopped for a minute to listen, and has only now come down. He's outside the Weathercock once the story's over.
+
+They start as babies. They grow on snacks (Spark Biscuits, Moonberry Tarts, Starfire Cakes), which are won on the King's Stair, one a step. They get stronger, and learn something new, as a teen and again when they're grown (`src/engine/pets.ts`). One at a time comes with you: to ordinary contracts and hunts, not up the Stair, and not to the story's own battles. If one's knocked out it's up again after twenty seconds. In the city it follows you about, and if you stand still it wants something (`MOMENTS` in `src/world/pet.ts`).
+
 ## Ideas kept for later
 - Battlefields keep their scars.
 - Grudges can turn to trust, which decides who stands with you.

@@ -2498,7 +2498,8 @@ export class WorldScene {
     } else if (dt > 0) {
       for (const k of ['x', 'y', 'z'] as const) {
         // (Up and down, softer: the ground's every bump isn't the camera's business.)
-        const w = 2 / (k === 'y' && p.onGround ? 0.12 : 0.055);
+        // (Coming down out of the air for a great move, it's right behind you.)
+        const w = 2 / (sim.due ? 0.02 : k === 'y' && p.onGround ? 0.12 : 0.055);
         const e = Math.exp(-w * dt);
         const off = this.focus[k] - this.tmp[k];
         const j = (this.focusV[k] + w * off) * dt;
