@@ -2,6 +2,8 @@
    Then it finds for you, or against you, and its sword falls on whichever of you that is. (sim.ts puts in what's weighed;
    spells8.ts is the weighing, as seen, and the verdict.) */
 
+import { carried, DROP, held, holds } from './judgement';
+
 /** How long it weighs you, in seconds. */
 export const WEIGHING = 12;
 /** What makes one measure in each pan: so many times your power, done; and so much of your whole health, taken. (A third
@@ -71,17 +73,22 @@ export function verdict(s: Pick<Scales, 'done' | 'taken'>): Verdict | null {
   return { kind: 'against', worth: 0.15 + (WORST - 0.15) * Math.min(1, -by) };
 }
 
-/** Where the parts of the judge are, for one two units tall (as modelled: its feet at 0, facing +z): what the scales hang
-    from, how wide the beam is to either side, and how far under it the pans are; and its face. */
-export const JUDGE = { hang: { x: 0.49, y: 1.44, z: 0.36 }, half: 0.29, drop: 0.36, dip: 0.42, face: { x: 0, y: 1.68, z: 0.1 }, tall: 1.9 };
+/** The judge as it was made: its feet at 0, facing +z, and this tall; and its face. (See judgement.ts for how it moves.) */
+export const JUDGE = { tall: 1.9, face: { x: 0, y: 1.7, z: 0.17 } };
 /** A point on a judge standing at `at`, `tall` high, facing `yaw`. */
 export function onJudge(at: { x: number; y: number; z: number }, tall: number, yaw: number, x: number, y: number, z: number) {
   const k = tall / JUDGE.tall;
   return { x: at.x + (x * Math.cos(yaw) + z * Math.sin(yaw)) * k, y: at.y + y * k, z: at.z + (z * Math.cos(yaw) - x * Math.sin(yaw)) * k };
 }
-/** The middle of a pan (`side` 1: what you've done; -1: what's been done to you), the beam tipped by `tilt`. */
-export function panOf(at: { x: number; y: number; z: number }, tall: number, yaw: number, side: 1 | -1, tilt: number) {
-  const a = tilt * JUDGE.dip;
-  const { hang, half, drop } = JUDGE;
-  return onJudge(at, tall, yaw, hang.x + side * half * Math.cos(a), hang.y - 0.1 - side * half * Math.sin(a) - drop, hang.z);
+const now = held();
+const hand = [0, 0, 0];
+/** Its hand (`side` 1: the one that what you've done hangs from; -1: the other), as it holds itself `t` seconds into `what`, or
+ *  `down` under it: the middle of the pan that hangs there. */
+export function handOf(at: { x: number; y: number; z: number }, tall: number, yaw: number, side: 1 | -1, what: number, t: number, tilt: number, down = 0) {
+  holds(what, t, tilt, now);
+  const from = side > 0 ? now.h : now.s;
+  for (let i = 0; i < 3; i++) hand[i] = from[i];
+  carried(hand, now);
+  return onJudge(at, tall, yaw, hand[0], hand[1] - down, hand[2]);
 }
+export const panOf = (at: { x: number; y: number; z: number }, tall: number, yaw: number, side: 1 | -1, what: number, t: number, tilt: number) => handOf(at, tall, yaw, side, what, t, tilt, DROP);

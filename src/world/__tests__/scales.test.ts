@@ -3,8 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 import { battleStats } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
 import { makeInput } from '../input';
-import { holds, RISE, V } from '../judgement';
-import { lean, verdict, weigh, WEIGHING, weighDone, weighTaken, WORST } from '../scales';
+import { AGAINST, BONE, carried, DROP, FOR, held, holds, RISE, SHOULDER, wander } from '../judgement';
+import { lean, panOf, verdict, weigh, WEIGHING, weighDone, weighTaken, WORST } from '../scales';
 import { makeBattleSim, makeHubSim, type Sim, step, type Unit } from '../sim';
 
 const KNOWS: Loadout = { staff: 'wand', outfit: 'wizard', spells: ['scalesoftruth', 'spark', 'mend'] };
@@ -67,27 +67,71 @@ describe('Scales of Truth', () => {
     expect(sim.acts?.filter((a) => a.id === 'scalesoftruth').length).toBe(1);
   });
 
+  const at = (what: number, t: number, tilt = 0) => holds(what, t, tilt, held());
+  const LONG = [14, RISE.end, FOR.end, AGAINST.end];
+
   it('moves without a jolt, and comes and goes from how it stands at rest', () => {
-    const rest = holds(0, 0);
-    const ends = [holds(1, RISE.end), holds(2, 0), holds(2, V.gone)];
-    for (const e of ends) for (const k of ['s', 'h', 'back', 'lean'] as const) e[k].forEach((v, i) => expect(Math.abs(v - rest[k][i])).toBeLessThan(0.02));
-    for (const [what, long] of [[0, 14], [1, RISE.end], [2, V.gone]]) {
+    const rest = at(0, 0);
+    for (const e of [at(1, RISE.end), at(2, 0), at(3, 0)]) for (const k of ['s', 'h', 'back', 'lean', 'head', 'wing', 'hung'] as const) e[k].forEach((v, i) => expect(Math.abs(v - rest[k][i])).toBeLessThan(0.05));
+    LONG.forEach((long, what) => {
       for (let t = 0; t < long; t += 1 / 120) {
-        const [a, b] = [holds(what, t), holds(what, t + 1 / 120)];
-        for (const k of ['s', 'h', 'back', 'lean', 'head'] as const) a[k].forEach((v, i) => expect(Math.abs(b[k][i] - v)).toBeLessThan(0.08));
+        const [a, b] = [at(what, t, 0.6), at(what, t + 1 / 120, 0.6)];
+        for (const k of ['s', 'h', 'back', 'lean', 'head'] as const) a[k].forEach((v, i) => expect(Math.abs(b[k][i] - v)).toBeLessThan(0.1));
+      }
+    });
+    for (let t = 0; t < 12; t += 1 / 60) expect(Math.abs(wander(t + 1 / 60, 0).e - wander(t, 0).e)).toBeLessThan(0.05);
+  });
+
+  it('never has to reach further than its arms go, nor through itself', () => {
+    LONG.forEach((long, what) => {
+      for (let t = 0; t < long; t += 1 / 60) for (const tilt of [-1, 0, 1]) {
+        const now = at(what, t, tilt);
+        for (const [hand, side] of [[now.h, 1], [now.s, -1]] as const) {
+          expect(Math.hypot(hand[0] - side * SHOULDER.x, hand[1] - SHOULDER.y, hand[2] - SHOULDER.z)).toBeLessThan(BONE * 2 * 1.06);
+          // (Its breast is about so big; its hands are never in it.)
+          if (hand[1] < 1.45 && hand[1] > 1.1) expect(Math.hypot(hand[0] / 0.15, (hand[2] - 0.06) / 0.14)).toBeGreaterThan(1);
+        }
+      }
+    });
+  });
+
+  it('is its own scales: the heavier pan hangs lower, and clear of its robe', () => {
+    const origin = { x: 0, y: 0, z: 0 };
+    for (let t = 1.5; t < 12; t += 0.1) for (const tilt of [-1, -0.5, 0.5, 1]) {
+      const [done, taken] = ([1, -1] as const).map((side) => panOf(origin, 1.9, 0, side, 0, t, tilt));
+      expect(Math.sign(taken.y - done.y)).toBe(Math.sign(tilt));
+      // (All of it goes over that way, not only its hands.)
+      const head = carried([0, 1.75, 0], at(0, t, tilt));
+      expect(Math.sign(head[0])).toBe(Math.sign(tilt));
+      // (A pan's 0.17 across, and its robe and its breast no more than that from the middle of it, wherever that's leaning.)
+      for (const pan of [done, taken]) for (let y = 0.5; y < 1.8; y += 0.1) {
+        const [mx, my, mz] = y < 1.1 ? [0, y, 0.06] : carried([0, y, 0.06], at(0, t, tilt));
+        expect(Math.hypot(pan.x - mx, pan.y - my, pan.z - mz)).toBeGreaterThan(0.34);
+      }
+    }
+    expect(DROP).toBeLessThan(SHOULDER.y);
+    // (And it comes nearer, the worse it's going for you.)
+    expect(wander(3, -1).d).toBeGreaterThan(wander(3, 1).d + 1);
+  });
+
+  it('never draws its sword back through itself', () => {
+    for (let t = FOR.draw + 0.3; t < FOR.open; t += 1 / 120) {
+      const { blade, h } = at(2, t);
+      const long = Math.hypot(blade[0], blade[1], blade[2]);
+      for (let k = 0.05; k < 1; k += 0.05) {
+        const [x, y, z] = h.map((v, i) => v + (blade[i] / long) * k);
+        if (y > 0.95 && y < 1.8) expect(Math.hypot(x / 0.12, (z - 0.06) / 0.12)).toBeGreaterThan(1);
       }
     }
   });
 
-  it('never draws its sword back through itself', () => {
-    // (Its blade's always before it, or out to its sword side: never behind its shoulders, nor over to its scales'.)
-    for (let t = V.draw; t < V.hit; t += 1 / 120) {
-      const { blade, s } = holds(2, t);
-      expect(blade[2]).toBeGreaterThan(0);
-      expect(blade[0]).toBeLessThan(0.02);
-      expect(s[0]).toBeLessThan(-0.2);
-      expect(s[2]).toBeGreaterThan(0.1);
-    }
+  it('finds for you and against you in two quite different ways', () => {
+    // (For you, its wings are flung open and its sword goes over; against you they come round you, and it goes straight down.)
+    expect(at(2, FOR.aloft).blade[1]).toBeGreaterThan(0.9);
+    expect(at(3, AGAINST.aloft).blade[1]).toBeLessThan(-0.9);
+    expect(at(3, AGAINST.raise).wing[2]).toBeGreaterThan(at(2, FOR.aloft).wing[2] + 0.3);
+    expect(at(3, AGAINST.face).lean[0]).toBeGreaterThan(0.35);
+    for (const v of [RISE, FOR, AGAINST]) Object.values(v).reduce((was, t) => (expect(t).toBeGreaterThan(was), t), 0);
   });
 
   it('puts the harm each way in its own pan', () => {
