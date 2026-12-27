@@ -9,7 +9,7 @@ import type { Hero } from '../../engine/types';
 import { whoAt } from '../arena';
 import { wayOf } from '../guide';
 import { makeInput } from '../input';
-import { makeBattleSim, makeHubSim, makeSchoolSim, makeTowerSim, step as tick } from '../sim';
+import { makeBattleSim, makeHubSim, makeSchoolSim, makeTowerSim, setWaiting, step as tick } from '../sim';
 
 const base = newGame(3, 'Aria', 'fire').hero;
 const hero = (over: Partial<Hero>): Hero => ({ ...base, licensed: true, renown: 5000, ...over });
@@ -24,13 +24,15 @@ describe('the arrow', () => {
         const h = hero({ quests: { [q.id]: i }, tracked: q.id, completed: Object.fromEntries(CONTRACTS.map((c) => [c.id, 1])) });
         const goal = trackedGoal(h)!;
         expect([goal.title, goal.goal]).toEqual([q.name, nextStep(h, q.id)!.goal]);
-        expect(goal.board).toBe(step.kind === 'talk' ? undefined : CONTRACT_BY_ID[step.contract].name);
+        const who = step.kind === 'talk' ? step.who : step.kind === 'meet' ? 'pet' : 'venn';
+        expect(goal.board).toBe('contract' in step ? CONTRACT_BY_ID[step.contract].name : undefined);
         expect(waiting(h, rankOf(h.renown))[goal.who as 'venn']).toBe('step');
-        const city = makeHubSim(stats);
+        const city = makeHubSim(stats, false, undefined, 1, true);
+        if (step.kind === 'meet') setWaiting(city, step.pet);
         const way = wayOf(city, goal)!;
         const s = city.arena.stations.find((o) => o.x === way.x && o.z === way.z)!;
-        expect(whoAt(s)).toBe(step.kind === 'talk' ? step.who : 'venn');
-        expect(way.say).toBe(step.kind === 'talk' ? `Talk to ${s.keeper}` : `Take “${goal.board}” at the Contract Board`);
+        expect(whoAt(s)).toBe(who);
+        if (step.kind !== 'meet') expect(way.say).toBe(step.kind === 'talk' ? `Talk to ${s.keeper}` : `Take “${goal.board}” at the Contract Board`);
         // In a school: its teacher, if that's who it is; if not, the door.
         const hall = makeSchoolSim(stats, 'wind');
         const in_ = wayOf(hall, goal)!;

@@ -113,6 +113,35 @@ export const DEEDS = {
       [0.5, from({ rs: 0, r: [-0.6, -0.6, 0.36], rt: [-0.4, 0.8, 0.4], look: -0.1, twist: -0.06 })], [0.85, AS_THEY_WERE],
     ],
   },
+  // --- With a pet (see pet.ts) ---
+  // Down on a knee to it, a hand on its head, round and round behind its ears.
+  patLow: {
+    line: [
+      [0, AS_THEY_WERE], [0.5, down([0.1, -0.5, 0.72], { lean: 0.4, nod: 0.24 })], [0.8, down([0.2, -0.56, 0.7], { lean: 0.42, nod: 0.26, tip: 0.05 })],
+      [1.1, down([0.06, -0.58, 0.76], { lean: 0.42, nod: 0.26, tip: -0.03 })], [1.4, down([0.1, -0.5, 0.72], { lean: 0.4, nod: 0.24 })],
+    ],
+    round: [0.5, 1.4],
+  },
+  // The same, stood up, once it's as tall as that.
+  pat: {
+    line: [
+      [0, AS_THEY_WERE], [0.45, left([0.06, -0.14, 0.78], { lean: 0.1, nod: 0.12 })], [0.8, left([0.2, -0.2, 0.76], { lean: 0.12, nod: 0.14, tip: 0.05 })],
+      [1.15, left([-0.04, -0.22, 0.78], { lean: 0.12, nod: 0.14, tip: -0.04 })], [1.5, left([0.06, -0.14, 0.78], { lean: 0.1, nod: 0.12 })],
+    ],
+    round: [0.45, 1.5],
+  },
+  // Its forehead to theirs.
+  brow2: { line: [[0, AS_THEY_WERE], [0.7, left([0.24, -0.06, 0.7], { lean: 0.2, nod: 0.3 })], [2, left([0.24, -0.08, 0.7], { lean: 0.22, nod: 0.34 })], [3.2, left([0.24, -0.06, 0.7], { lean: 0.2, nod: 0.3 })]], round: [0.7, 3.2] },
+  // From the waist, and held.
+  bow: { line: [[0, AS_THEY_WERE], [0.8, left([-0.2, -0.34, 0.3], { lean: 0.72, nod: 0.3 })], [1.9, left([-0.2, -0.34, 0.3], { lean: 0.76, nod: 0.32 })], [2.8, AS_THEY_WERE]] },
+  // An arm out for it to come down on; and a hand held flat.
+  perch: { line: [[0, AS_THEY_WERE], [0.4, left([0.62, -0.02, 0.62], { nod: -0.02, look: 0.42, tip: -0.03 })]], round: [0.4, 0.4] },
+  palm: { line: [[0, AS_THEY_WERE], [0.45, left([0.14, -0.1, 0.72], { nod: 0.04, look: 0.1, lp: 0.2 })]], round: [0.45, 0.45] },
+  // Nearly had over; and that stung.
+  staggered: { line: [[0, AS_THEY_WERE], [0.16, left([0.6, -0.1, 0.3], { lean: -0.26, nod: 0.2, tip: 0.1 })], [0.5, left([0.5, -0.4, 0.3], { lean: 0.16, nod: 0.1, tip: -0.06 })], [1, AS_THEY_WERE]] },
+  zapped: { line: [[0, AS_THEY_WERE], [0.08, left([0.5, 0.2, 0.3], { lean: -0.2, nod: -0.2 })], [0.2, left([0.44, 0, 0.36], { lean: -0.1, nod: 0.06, tip: 0.06 })], [0.5, left([0.4, -0.1, 0.46], { nod: 0.26, tip: -0.05 })], [1.3, AS_THEY_WERE]] },
+  // Off, and held onto.
+  hat: { line: [[0, AS_THEY_WERE], [0.5, left([-0.02, 0.86, 0.12], { nod: 0.16, lean: -0.05 })], [1, left([0.04, 0.88, 0.1], { nod: 0.22, tip: 0.08 })], [1.5, left([-0.04, 0.86, 0.12], { nod: 0.14, tip: -0.06 })], [2.2, AS_THEY_WERE]] },
   // --- With nothing to do ---
   // Who's about?
   gaze: {
@@ -269,6 +298,7 @@ export function deedOf(sim: Sim): DeedId | null {
   }
   const b = sim.battle;
   const p = sim.player;
+  if (!b && sim.pet?.you && !p.travel) return sim.pet.you;
   if (!b || p.down > 0 || p.travel || sim.cut || !p.onGround) return null;
   const n = b.night;
   if (n?.page || (b.siege?.stage === 'reading' && !b.siege.read)) return 'read';

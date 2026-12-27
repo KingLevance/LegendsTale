@@ -21,7 +21,7 @@ import { rng } from '../engine/rng';
 import { against, borne, CONCORD, fit, type Fit, foeElement, inForm, WHEEL } from '../engine/affinity';
 import type { BattleReport, ContractDef, ContractResult, Element, HuntDef, Loadout, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind, WeaponKind } from '../engine/types';
 import { BED, Arena, crater, keepInHub, keptGround, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
-import { GROW } from './places';
+import { atHour, GROW, HALLS, PLAZA } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { command, Order, station } from './command';
 import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, SPEAKER, stageOf, stepExam, warn } from './exam';
@@ -85,6 +85,9 @@ import './spells';
 import './spells2';
 import './spells3';
 import './spells4';
+import { PET_ELEMENT, type PetAge, type PetKind, PETS } from '../engine/pets';
+import './petacts';
+import { begin, lentBy, makeMate, type Mate, PET_HP, type PetKit, petSize, savedBy, stage, stepMate } from './pet';
 import { BLOOD, BLOODS, RED, rollBlood } from './blood';
 import './spells5';
 import './spells6';
@@ -468,6 +471,8 @@ export interface Unit {
   /** Perrin Rook: what's on their mind (see rook.ts); and how far off the ground a leap of their own has them. */
   rook?: RookMind;
   leap?: number;
+  /** Your pet, which goes about as pet.ts has it. */
+  pet?: true;
   /** Called up by a spell to fight beside you: it isn't of the army, and doesn't come back. */
   sworn?: boolean;
   /** One of the Concord's own; and one with a seal to look after. */
@@ -746,6 +751,9 @@ export interface Battle {
 export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'stepWon'; step: number } | { type: 'watch'; x: number; z: number; now?: boolean } | { type: 'recalled' };
 
 export interface Sim {
+  /** The pet that's with you, if one is; and one that's waiting in the city to be made friends with (see pet.ts). */
+  pet?: Mate | null;
+  meet?: Mate | null;
   /** Snow lying on the field (snowfield.ts). */
   snow?: Snow;
   /** Who in the city has something to say to you (see `waiting` in engine/quests.ts), by station and school. */
@@ -896,10 +904,17 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
 /** On the field and on your feet: something the other side can see, aim at and hit. */
 const present = (p: Player) => p.down === 0 && !p.travel;
 
+const PET_STATIONS = new Map<PetKind, Station>();
+const petStation = ({ kind }: Mate) => {
+  let s = PET_STATIONS.get(kind);
+  if (!s) PET_STATIONS.set(kind, (s = { id: 'pet', name: PETS[kind].name, keeper: PETS[kind].name, x: 0, z: 0, rot: 0, color: '#fff' }));
+  return s;
+};
+
 /** Magacia: nobody to fight, four stations to visit. (`seed`: a new one each visit, or its luck runs the same way every time: the same blood drawn, in the same
     order, whenever you go to the yard.) */
-export function makeHubSim(stats: BattleStats, rook = false, from?: Element | 'tower' | 'lodge', seed = 1): Sim {
-  return visit(makeHub(rook, from), stats, seed);
+export function makeHubSim(stats: BattleStats, rook = false, from?: Element | 'tower' | 'lodge', seed = 1, hob = false): Sim {
+  return visit(makeHub(rook, from, hob), stats, seed);
 }
 /** Inside one of its schools. */
 export function makeSchoolSim(stats: BattleStats, school: Element, seed = 1): Sim {
@@ -2356,13 +2371,13 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
     }
     // (Some clothes drink.)
     const { worn, player: p } = sim;
-    if (worn?.leech && p.down <= 0) p.hp = Math.min(worn.maxHp, p.hp + Math.min(real * worn.leech, worn.maxHp * 0.02));
+    if (worn?.leech && p.down <= 0 && !petted) p.hp = Math.min(worn.maxHp, p.hp + Math.min(real * worn.leech, worn.maxHp * 0.02));
   }
   if (u.hp <= 0 && duelling(sim, u)) u.hp = 1; // (the fight the opening shot is about doesn't end before it's seen)
   if (fromPlayer && u.team === 1 && amount > 0 && !tick && !sim.cut) punchy(sim, u, Math.min(amount, u.hp + amount));
   // The harm you do fills your special move's meter (not the move's own, though).
-  if (fromPlayer && u.team === 1 && !faints) sim.menace += Math.min(amount, u.hp + amount) / u.maxHp;
-  if (fromPlayer && u.team === 1 && !sim.cut) {
+  if (fromPlayer && u.team === 1 && !faints && !petted) sim.menace += Math.min(amount, u.hp + amount) / u.maxHp;
+  if (fromPlayer && u.team === 1 && !sim.cut && !petted) {
     const more = Math.min(Math.min(amount, u.hp + amount) * surgeRate + (u.hp <= 0 ? SURGE_KILL : 0), sim.player.surgeRoom, 1 - sim.player.surge);
     sim.player.surge += more;
     sim.player.surgeRoom -= more;
@@ -2422,6 +2437,8 @@ function dishearten(sim: Sim, by: Unit) {
 
 /** Nobody's being struck: they're fainting (see `subdue`). It's no harm done, and the line isn't as afraid of it as of a blow. */
 let faints = false;
+/** It's your pet's doing: it counts as yours, but it's not to win you your special move, nor heal you, nor turn them on you. */
+let petted = false;
 /** One look at them (see subjugate.ts): what came of it. (`power`: yours.) */
 function subdue(sim: Sim, u: Unit, power: number): Fate | null {
   if (u.state === 'dead' || u.team !== 1 || u.post || u.statue || u.look === 'husk') return null;
@@ -2805,6 +2822,14 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   if (b?.exam) {
     b.report.falls++;
     examFell(b.exam, sim, stats);
+    return;
+  }
+  // (The deer won't hear of it.)
+  if (b && sim.pet && savedBy(sim.pet)) {
+    p.hp = Math.round(stats.maxHp * 0.45);
+    p.safe = Math.max(p.safe, 2.5);
+    startAct(sim, 'pet.save', 'light', { x: p.x, y: p.y, z: p.z, pow: 0 });
+    feed(b, `${PETS.dawnfawn.name} saved you!`);
     return;
   }
   p.hp = 0;
@@ -3641,9 +3666,10 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
     heavy = HEAVY_ACT.test(a.id);
     keeps = KEEPS.test(a.id);
     takes = TAKES.test(a.id);
+    petted = a.id.startsWith('pet.');
     runAct(sim, kit, sim.cues, sim.feel, a, actDef(a.id)!, dt);
   }
-  heavy = keeps = takes = false;
+  heavy = keeps = takes = petted = false;
   sim.acts = acts.filter((a) => a.c.t < a.c.dur);
 }
 
@@ -5083,7 +5109,7 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
     const saving = u.team === 0 && o.target === 'player' && !u.def.ranged === !o.def.ranged ? 1.5 + 6 * Math.max(0, tac.peril - 0.3) : 0;
     // (No use hitting what somebody else is standing in front of.)
     const shut = b.hunt?.who === o && b.hunt.guards.some((g) => g.state !== 'dead') ? -20 : 0;
-    consider(o, o.x, o.z, 1 - o.hp / o.maxHp, saving + shut + (o.torch ? 9 : o.sworn || o.strung ? 5 : o.def.kind === 'boss' || o.def.kind === 'brute' ? 1.5 : 0));
+    consider(o, o.x, o.z, 1 - o.hp / o.maxHp, saving + shut + (o.torch ? 9 : o.pet ? -2 : o.sworn || o.strung ? 5 : o.def.kind === 'boss' || o.def.kind === 'brute' ? 1.5 : 0));
   };
   if (sight <= 40) {
     // Only the squares of the field within sight.
@@ -5512,6 +5538,139 @@ function stillKept(u: Unit, dt: number): boolean {
   u.kept = Math.max(0, u.kept! - dt);
   return u.kept > 0;
 }
+/** What's been done to your pet: it's burning, or stunned, or down. (The rest of it's in pet.ts.) */
+function stepFelt(sim: Sim, u: Unit, dt: number) {
+  if (u.state === 'dead') return;
+  u.stun = Math.max(0, u.stun - dt);
+  u.down = Math.max(0, u.down - dt);
+  if (u.burn > 0) {
+    u.burn -= dt;
+    damageUnit(sim, u, u.burnDps * dt * 0.5, false, 'arcane', true);
+  }
+}
+/** Your pet comes along: nowhere to be seen yet, but on its way. */
+export function bringPet(sim: Sim, pet: { kind: PetKind; age: PetAge } | null, stats: BattleStats) {
+  const was = sim.pet;
+  if (!pet) {
+    sim.pet = null;
+    return;
+  }
+  if (was?.kind === pet.kind && was.age === pet.age) return;
+  const p = sim.player;
+  // (Not where there's an order to things, or somewhere it'd be seen: the exam, the story's own battles, the King's Stair.)
+  const b = sim.battle;
+  if (b && !petsGo(b)) return;
+  const m = makeMate(pet.kind, pet.age, was?.x ?? p.x, was?.z ?? p.z);
+  // (The same one, only bigger: it's where it was.)
+  if (was?.kind === pet.kind) Object.assign(m, { yaw: was.yaw, hidden: was.hidden, high: was.high });
+  if (b) {
+    const u = spawnUnit(sim, 0, 'soldier', p.x, p.z, 1);
+    const n = stage(m);
+    u.def = { ...u.def, name: PETS[pet.kind].name, scale: Math.max(0.45, petSize(m) * 0.6), ranged: false, speed: 6 };
+    u.maxHp = u.hp = Math.round(stats.maxHp * PET_HP[n]);
+    u.sworn = u.pet = true;
+    u.element = PET_ELEMENT[pet.kind];
+    m.body = u;
+    m.hp = u.hp;
+  }
+  sim.pet = m;
+}
+const petsGo = (b: Battle) => !(b.exam || b.siege || b.sunder || b.king || b.cause || b.stalk || b.night || b.climb);
+/** There's one in the city waiting to be said hello to. */
+export function setWaiting(sim: Sim, kind: PetKind | null) {
+  const { arena } = sim;
+  arena.stations = arena.stations.filter((s) => s.id !== 'meet');
+  if (!kind) {
+    sim.meet = null;
+    return;
+  }
+  const hall = HALLS.find((q) => q.school === PET_ELEMENT[kind])!;
+  const [hx, hz] = atHour(hall.at, PLAZA.door - 6.5, -3.4);
+  const at = freeSpot(arena, hx, hz, 0.8);
+  const m = makeMate(kind, 'baby', at.x, at.z);
+  Object.assign(m, { stays: true, hidden: false, y: arena.heightAt(at.x, at.z), yaw: Math.atan2(-at.x, -at.z) });
+  sim.meet = m;
+  arena.stations.push({ id: 'meet', name: `Say hello to the ${PETS[kind].species}`, keeper: PETS[kind].species, x: at.x, z: at.z, rot: 0, color: hall.dye });
+}
+/** Make a fuss of it. */
+export function fuss(sim: Sim) {
+  const m = sim.pet;
+  if (m && !m.moment && !sim.battle && !m.hidden) begin(m, sim, true);
+}
+/** Given something to eat. */
+export function fedPet(sim: Sim) {
+  const m = sim.pet;
+  if (!m || m.hidden) return;
+  m.moment = null;
+  m.you = null;
+  m.act = 'eat';
+  m.acts++;
+  m.actLeft = 1.8;
+  startAct(sim, 'pet.love', PET_ELEMENT[m.kind], { x: m.x, y: m.y + m.high, z: m.z, pow: 0, rad: petSize(m) });
+}
+function stepPets(sim: Sim, stats: BattleStats, dt: number) {
+  const p = sim.player;
+  const you = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, moving: Math.hypot(p.vx, p.vz) > 0.4 || !p.onGround || p.casting > 0, here: present(p) && !sim.council && !sim.aloft , hp: p.hp / stats.maxHp, pow: stats.power };
+  const kit: PetKit = {
+    move: (m, dx, dz, r) => void moveBody(sim.arena, m, dx, dz, r),
+    ground: (x, z) => sim.arena.heightAt(x, z),
+    spot: (x, z) => freeSpot(sim.arena, x, z, 0.6),
+    // (Nobody that's only standing there, or that somebody else is standing in front of.)
+    foes: (x, z, r) => {
+      const h = sim.battle?.hunt;
+      const shut = h?.who && h.guards.some((g) => g.state !== 'dead') ? h.who : null;
+      return sim.units
+        .filter((u) => u.team === 1 && u.state !== 'dead' && !u.post && !u.statue && !u.perch && u !== shut && u.rook?.role !== 'still' && u.look !== 'venn' && Math.hypot(u.x - x, u.z - z) < r)
+        .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+    },
+    yours: () => lockedUnit(sim) ?? null,
+    act: (id, element, o) => void startAct(sim, id, element, o),
+    lure(u, by) {
+      if (u.rook || u.def.kind === 'boss' || duelling(sim, u)) return;
+      u.target = by;
+      u.retarget = 4 + sim.random();
+    },
+    shield(share) {
+      p.shield = Math.max(p.shield, stats.maxHp * share);
+      p.shieldTime = Math.max(p.shieldTime, 8);
+    },
+    mana(share, cool) {
+      p.mana = Math.min(stats.maxMana, p.mana + stats.maxMana * share);
+      if (cool) p.spellCd.forEach((c, i) => (p.spellCd[i] = Math.max(0, c - cool)));
+    },
+    heal(share, r) {
+      if (p.hp <= 0) return;
+      const n = Math.min(stats.maxHp - p.hp, stats.maxHp * share);
+      p.hp += n;
+      if (r) for (const u of sim.units) if (u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < r) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * share);
+    },
+    sound: (id, x, z, vol) => void sim.cues.push({ type: 'sound', id, x, z, reach: 30, vol }),
+    random: () => sim.random(),
+    fell: () => sim.battle && feed(sim.battle, `${PETS[sim.pet!.kind].name} is knocked out for a bit.`),
+  };
+  const b = sim.battle;
+  if (sim.pet) {
+    stepMate(sim.pet, kit, you, dt, !!b && !b.result, b?.result === 'victory');
+    // (You turn to it, to make a fuss of it.)
+    const m = sim.pet;
+    if (m.you && !b && !m.moment?.[m.beat]?.round) {
+      const by = Math.atan2(m.x - p.x, m.z - p.z) - p.yaw;
+      if (m.you !== 'perch' && m.you !== 'hat') p.yaw += Math.atan2(Math.sin(by), Math.cos(by)) * (1 - Math.exp(-6 * dt));
+    }
+  }
+  if (sim.meet) stepMate(sim.meet, kit, you, dt, false, false);
+}
+/** With her about, you're quicker (see `lentBy`). */
+function lent(sim: Sim, own: BattleStats): BattleStats {
+  const m = sim.pet!;
+  const by = lentBy(m, sim.player);
+  if (!by) return own;
+  if (m.lent?.own === own && m.lent.key === by.hard) return m.lent.stats as BattleStats;
+  const stats = { ...own, speed: own.speed * by.fast, rate: own.rate / by.quick, power: own.power * by.hard };
+  m.lent = { own, key: by.hard, stats };
+  return stats;
+}
+
 function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<Unit | 'player', number>, tac: Tactics) {
   // (A roll that's caught by something after all is over.)
   if (u.roll && (u.state === 'dead' || u.down > 0 || u.stun > 0 || u.air > 0 || u.vy > 0 || (u.frozen ?? 0) > 0 || u.pester || u.shocked)) u.roll = 0;
@@ -5538,6 +5697,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   u.moving = false;
   if (u.rook && u.team === 1 && !sim.cut) findFeet(u, dt);
   if (fly(sim, u, dt)) return;
+  if (u.pet) return stepFelt(sim, u, dt);
   if (u.rook && u.rook.role !== 'ally') {
     if (u.burn > 0) {
       u.burn -= dt;
@@ -6631,6 +6791,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   sim.player.ball = sim.player.disc = null; // (a blow says where it is every step it has it)
   // (On the King's Stair there's what you've been given, too.)
   if (sim.battle?.climb) stats = boosted(sim.battle.climb, stats);
+  if (sim.pet) stats = lent(sim, stats);
   sim.worn = stats;
   flushPops(sim, dt);
   if (sim.cut) return stepCut(sim, input, stats, dt);
@@ -6744,6 +6905,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
       if (u.screen && u.home) stepScreen(sim, u, dt);
     }
   }
+  if (sim.pet || sim.meet) stepPets(sim, stats, dt);
   // A lock lets go when its foe falls or gets too far away.
   if (sim.lock !== null && !lockedUnit(sim)) {
     // ...and when it falls, the lock passes straight on to the nearest foe beside it.
@@ -6802,6 +6964,9 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
       const d = Math.hypot(s.x - p.x, s.z - p.z);
       if (d < best) [best, sim.near] = [d, s];
     }
+    // (And with nobody else to see, there's who came with you.)
+    const m = sim.pet;
+    if (!sim.near && m && !m.hidden && !m.moment && m.still > 0.7 && Math.hypot(m.x - p.x, m.z - p.z) < 4.5) sim.near = petStation(m);
     if (input.interact && sim.near && !p.travel) events.push({ type: 'interact', station: sim.near });
   }
   input.interact = false;

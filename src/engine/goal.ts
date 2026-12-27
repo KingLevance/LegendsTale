@@ -14,7 +14,7 @@ export interface Goal {
   goal: string;
   color: string;
   /** Whoever you'd see about it. (A contract's always the board, and so Venn.) */
-  who: Who | 'rook' | 'yard' | 'arbiter' | 'tansy' | 'desk' | 'door' | 'study' | 'bag';
+  who: Who | 'rook' | 'yard' | 'arbiter' | 'tansy' | 'desk' | 'door' | 'study' | 'bag' | 'pet';
   /** The contract it's done on, if it's one off the board. */
   board?: string;
   /** It's a side quest, and not the story. */
@@ -44,10 +44,10 @@ export function trackedGoal(hero: Hero): Goal | null {
   if (!q) return null;
   const step = nextStep(hero, q.id)!;
   // (It's on a contract that isn't open yet: what to do about that comes first, or they'd be sent to a shut door.)
-  const lock = step.kind === 'talk' ? null : contractLock(hero, CONTRACT_BY_ID[step.contract]);
-  if (step.kind !== 'talk' && lock) {
+  const lock = !('contract' in step) ? null : contractLock(hero, CONTRACT_BY_ID[step.contract]);
+  if ('contract' in step && lock) {
     const up = CONTRACTS.find((c) => !hero.completed[c.id] && !contractLock(hero, c));
     return { title: q.name, side: true, shut: true, goal: `${CONTRACT_BY_ID[step.contract].name} isn’t open yet. ${up ? `Win ${up.name}` : lock.replace(/ first$/, '')} first, in the Contracts tab.`, color: ELEMENT_COLOR[giver(q)], who: 'venn' };
   }
-  return { title: q.name, side: true, goal: step.goal, color: ELEMENT_COLOR[giver(q)], who: step.kind === 'talk' ? step.who : 'venn', board: step.kind === 'talk' ? undefined : CONTRACT_BY_ID[step.contract].name };
+  return { title: q.name, side: true, goal: step.goal, color: ELEMENT_COLOR[giver(q)], who: step.kind === 'talk' ? step.who : step.kind === 'meet' ? 'pet' : 'venn', board: !('contract' in step) ? undefined : CONTRACT_BY_ID[step.contract].name };
 }

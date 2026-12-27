@@ -55,7 +55,7 @@ describe('the Contract Board', () => {
             const h = hero({ completed, renown, shaping: 3, tracked: q.id, aside: true, quests: { ...(q.after && { [q.after]: 99 }), [q.id]: n } });
             const step = nextStep(h, q.id)!;
             const g = trackedGoal(h)!;
-            if (step.kind === 'talk' || !contractLock(h, CONTRACT_BY_ID[step.contract])) {
+            if (!('contract' in step) || !contractLock(h, CONTRACT_BY_ID[step.contract])) {
               expect(g.shut).toBeUndefined();
               continue;
             }

@@ -64,6 +64,9 @@ import { type Marked, Plates } from './plate';
 import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, EMERGE, Gate, INTRO_TIME, LIES, LOOK_UP, type Pickup, PLUNGE_HANG, PLUNGE_SPEED, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
 import { CASTS } from './casts';
 import { type CutName, CUTS, isCut } from './cuts';
+import type { Mate } from './pet';
+import { makePet, type PetView } from './petlook';
+import { ACTS } from './petway';
 import { deedOf, type DeedId, Doing, FIDGETS, glanceAt, LISTENS, over, regard } from './deeds';
 import { drawnUp, falling, type Fallen, type FallWay, LANDS, rising, RISES } from './falls';
 import { lunging } from './footwork';
@@ -279,13 +282,14 @@ const PEOPLE: Record<string, Person> = {
   shadow: { hair: 'mane', hairColor: '#1d1a20', skin: '#f8d8c4' },
   light: { hat: false, hair: 'curls', hairColor: '#3f2a20', skin: '#5f3722' },
   arcane: { hair: 'beard', hairColor: '#8a5be0', skin: '#c2855a', glasses: true },
+  hob: { headwear: 'straw', hair: 'beard', hairColor: '#f3f4f8', skin: '#dda36c' },
 };
 const HAIR_KINDS = ['curls', 'tied', 'loose', 'short', 'waves', 'high', 'goatee', 'buns', 'beard'] as const;
 const SEAT_HIGH = 0.14;
 /** Doors, and desks, with nobody standing at them. */
 /** What's taken off to lie down in. */
 const WORN = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak)$/;
-const UNKEPT = new Set(['school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed', 'study']);
+const UNKEPT = new Set(['meet', 'school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed', 'study']);
 /** Where each of them's seen from, and what's looked at: x, y, z, and x, y, z. */
 const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number]> = {
   room: [1.5, 3, 8.4, -0.1, 0.4, -6],
@@ -1892,6 +1896,7 @@ export class WorldScene {
     const cam = this.camera.position;
     const near: [number, number][] = [];
     for (const u of sim.units) {
+      if (u.pet) continue;
       const has = this.units.has(u.uid);
       if (u.state === 'dead' && !has) continue;
       // (Whoever has one already keeps it a little longer, so nobody flickers at the edge.)
@@ -2632,7 +2637,9 @@ export class WorldScene {
     crowd.begin();
     this.bars.n = this.bars.fills[0] = this.bars.fills[1] = 0;
     this.nines = sim.battle?.king ? namesLeft(sim.battle.king) : undefined;
+    this.drawPets(sim, cut ? dt * cut.scale : dt * pace, !!cut && (cut.alone || !!p.travel));
     for (const u of sim.units) {
+      if (u.pet) continue;
       seen.add(u.uid);
       const dead = u.state === 'dead';
       let v = this.units.get(u.uid);
@@ -3440,6 +3447,57 @@ export class WorldScene {
   private spoke = -1;
   private spokeN = -1;
   private leaf: THREE.Mesh | null = null;
+  /** Your pet; and whichever's waiting in the city to be. */
+  private pets = new Map<Mate, { view: PetView | null; acts: number; drawn: number }>();
+  private drawPets(sim: Sim, dt: number, hide: boolean) {
+    const here = [sim.pet, sim.meet];
+    for (const [m, v] of this.pets) {
+      if (here.includes(m)) continue;
+      // (Grown: the one it was stays till the one it is has loaded.)
+      if (m.kind === sim.pet?.kind && !this.pets.get(sim.pet)?.view) {
+        if (v.view) this.setPet(sim, sim.pet, v.view, v, dt, hide);
+        continue;
+      }
+      if (v.view) {
+        this.scene.remove(v.view.obj);
+        v.view.dispose();
+      }
+      this.pets.delete(m);
+    }
+    for (const m of here) {
+      if (!m) continue;
+      let v = this.pets.get(m);
+      if (!v) {
+        const fresh: { view: PetView | null; acts: number; drawn: number } = { view: null, acts: -1, drawn: 0 };
+        v = fresh;
+        this.pets.set(m, fresh);
+        void makePet(m.kind, m.age).then((view) => {
+          if (!view) return;
+          if (this.pets.get(m) !== fresh) return view.dispose();
+          fresh.view = view;
+          this.scene.add(view.obj);
+        });
+      }
+      if (v.view) this.setPet(sim, m, v.view, v, dt, hide);
+    }
+  }
+  private setPet(sim: Sim, m: Mate, view: PetView, v: { acts: number }, dt: number, hide: boolean) {
+    const s = view.obj.scale.x;
+    view.obj.visible = !m.hidden && !hide;
+    if (!view.obj.visible) return;
+    const air = m.body?.air ?? 0;
+    view.obj.position.set(m.x, m.y + m.high + air, m.z);
+    view.obj.rotation.y = m.yaw;
+    if (v.acts !== m.acts) {
+      v.acts = m.acts;
+      view.body.act(m.act);
+    } else if (m.act === null && view.body.moves.act && ACTS[view.body.moves.act] === Infinity) view.body.act(null);
+    const { body } = m;
+    // (Frozen, or knocked silly: it's as it was.)
+    view.update(body && ((body.frozen ?? 0) > 0 || body.stun > 0) ? 0 : dt, { speed: m.speed, turning: m.turning, aloft: Math.min(1, m.high / 0.5), look: m.look, nod: m.nod }, body ? Math.max(0, body.flash / 0.26) : 0);
+    this.crowd.blob(m.x, m.y, m.z, (view.kind === 'skyray' ? 0.8 : 0.9) * s * Math.max(0.35, 1 - (m.high + air) * 0.18), sim.arena.slopeAt?.(m.x, m.z, this.slope));
+  }
+
   private busyHands(sim: Sim, ch: Character, yaw: number, dt: number, free: boolean) {
     const p = sim.player;
     const d = this.doing;
@@ -3465,7 +3523,8 @@ export class WorldScene {
     this.spokeN = c ? c.n : -1;
     const says = this.spoke < 0 ? null : speaking(this.spoke, this.spokeN);
     this.spoke = says ? this.spoke + dt : -1;
-    const at = c && c.who !== 'you' ? this.keepers.find((k) => k.station === c.who)?.body.root.position : null;
+    // (Or watching what your pet's up to.)
+    const at = c ? (c.who !== 'you' ? this.keepers.find((k) => k.station === c.who)?.body.root.position : null) : !sim.battle && sim.pet?.watched && Math.hypot(p.vx, p.vz) < 0.4 ? sim.pet : null;
     this.turned2 += ((at ? glanceAt(p.x, p.z, yaw, at.x, at.z) : 0) - this.turned2) * (1 - Math.exp(-4 * dt));
     ch.aside = over(over(does, Math.abs(this.turned2) > 0.002 ? regard(this.turned2) : null), says);
     if (d.id === 'knock') for (const t of [0.52, 0.74, 0.96]) if (was < t && d.t >= t) this.sound('tap', p.x, p.z, 40, 1);
@@ -4603,6 +4662,8 @@ export class WorldScene {
   }
 
   dispose() {
+    for (const v of this.pets.values()) v.view?.dispose();
+    this.pets.clear();
     const mats = new Set<THREE.Material>();
     const geos = new Set<THREE.BufferGeometry>();
     this.scene.traverse((o) => {

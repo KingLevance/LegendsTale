@@ -2,7 +2,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID, HUNTS, OUTFITS, STAFFS } from '../content';
 import { battleStats, contractLock, newGame, rankOf, reduce } from '../game';
-import { giver, nextStep, QUEST_LIST, questDone, questFor, QUESTS, stepsDone, STORIED, underWay, waiting, wordWith } from '../quests';
+import { asker, giver, nextStep, petMeeting, petWaiting, QUEST_LIST, questDone, questFor, QUESTS, stepsDone, STORIED, underWay, waiting, wordWith } from '../quests';
 import { storyOf } from '../story';
 import type { GameState } from '../types';
 
@@ -12,11 +12,17 @@ const start = (renown = 5000): GameState => {
 };
 const winIt = (s: GameState, contract: string) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills: 0, loot: 0 } });
 
+/** It's all over; and every other one's been done. (Whoever's got two to ask about asks them in turn.) */
+const over = (s: GameState, but: string): GameState => ({
+  ...s,
+  hero: { ...s.hero, story: { ...storyOf(s.hero), revealed: true, ending: 'finish' }, quests: Object.fromEntries(QUEST_LIST.filter((q) => q.id !== but).map((q) => [q.id, q.steps.length])) },
+});
+
 describe('quests', () => {
   it('leads to every weapon and outfit that can’t be bought or found, and only to those', () => {
     const kept = [...Object.values(STAFFS), ...Object.values(OUTFITS)].filter((d) => d.from === 'quest').map((d) => d.id);
     for (const id of kept) expect(questFor(id)).toBeDefined();
-    for (const q of QUEST_LIST) expect(STAFFS[q.staff].from).toBe('quest');
+    for (const q of QUEST_LIST) if (q.staff) expect(STAFFS[q.staff].from).toBe('quest');
     for (const h of HUNTS) expect(QUEST_LIST.filter((q) => q.steps.some((s) => s.kind === 'hunt' && s.contract === h.id))).toHaveLength(1);
   });
 
@@ -25,8 +31,12 @@ describe('quests', () => {
       let s = start();
       // (Some of them wait for the story, and some are only asked of somebody who's done another.)
       if (q.told) s = { ...s, hero: { ...s.hero, story: { ...storyOf(s.hero), revealed: true } } };
+      if (q.over) {
+        expect(QUEST_LIST.some((x) => x.over && wordWith(s.hero, 5, asker(x))?.quest.id === x.id)).toBe(false);
+        s = over(s, q.id);
+      }
       if (q.after) {
-        expect(wordWith(s.hero, 5, giver(q))?.quest.id).not.toBe(q.id);
+        expect(wordWith(s.hero, 5, asker(q))?.quest.id).not.toBe(q.id);
         s = { ...s, hero: { ...s.hero, quests: { [q.after]: QUESTS[q.after].steps.length } } };
       }
       q.steps.forEach((step, i) => {
@@ -38,6 +48,10 @@ describe('quests', () => {
           expect(waiting(s.hero, rank)[step.who]).toBe(i === 0 ? 'offer' : 'step');
           s = reduce(s, { type: 'quest', id: q.id, step: i });
           expect(reduce(s, { type: 'quest', id: q.id, step: i })).toBe(s); // (a second tap)
+        } else if (step.kind === 'meet') {
+          expect([petMeeting(s.hero)?.quest.id, petWaiting(s.hero)?.pet, waiting(s.hero, rank).pet]).toEqual([q.id, step.pet, 'step']);
+          s = reduce(s, { type: 'quest', id: q.id, step: i });
+          expect([s.hero.pets?.[step.pet], s.hero.pet]).toEqual([0, step.pet]);
         } else {
           expect(waiting(s.hero, rank).venn).toBe('step');
           expect(contractLock(s.hero, CONTRACT_BY_ID[step.contract])).toBeNull();
@@ -51,6 +65,7 @@ describe('quests', () => {
       expect(questDone(s.hero, q.id)).toBe(true);
       expect(nextStep(s.hero, q.id)).toBeUndefined();
       expect(underWay(s.hero)).toEqual([]);
+      if (!q.staff) continue;
       expect(s.hero.staffs).toContain(q.staff);
       // (A hunt can be gone on again.)
       for (const step of q.steps) if (step.kind === 'hunt') expect(contractLock(s.hero, CONTRACT_BY_ID[step.contract])).toBeNull();
@@ -84,7 +99,7 @@ describe('quests', () => {
     let s = start();
     s = { ...s, hero: { ...s.hero, staffs: ['wand', 'demonblade'] } };
     const q = questFor('demonblade')!;
-    q.steps.forEach((step, i) => (s = step.kind === 'talk' ? reduce(s, { type: 'quest', id: q.id, step: i }) : winIt(s, step.contract)));
+    q.steps.forEach((step, i) => (s = 'contract' in step ? winIt(s, step.contract) : reduce(s, { type: 'quest', id: q.id, step: i })));
     expect(s.hero.staffs.filter((x) => x === 'demonblade')).toHaveLength(1);
     expect(s.hero.storied).toEqual(['demonblade']);
     expect(s.hero.outfits).toContain('hellkin');

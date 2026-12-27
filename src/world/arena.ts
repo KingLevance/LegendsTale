@@ -97,7 +97,7 @@ const COVER_HP: Partial<Record<ObstacleKind, number>> = { tree: 100, cactus: 55,
 /** (`school`: a school's door; `teacher`: whoever teaches in it; `tower`: the Concord's door; `arbiter`: Selwyn, up in it;
     `leave`: the way out again; `lodge`: Lantern House's door; and in it, whoever keeps it, your door, Perrin's, your
     desk, and your bed; and Venn's door, and Venn at home.) */
-export type StationId = 'staffs' | 'robes' | 'contracts' | 'rook' | 'school' | 'teacher' | 'tower' | 'arbiter' | 'leave' | 'lodge' | 'tansy' | 'mine' | 'neighbor' | 'desk' | 'bed' | 'study' | 'venn';
+export type StationId = 'staffs' | 'robes' | 'contracts' | 'rook' | 'school' | 'teacher' | 'tower' | 'arbiter' | 'leave' | 'lodge' | 'tansy' | 'mine' | 'neighbor' | 'desk' | 'bed' | 'study' | 'venn' | 'hob' | 'meet' | 'pet';
 
 export interface Station {
   id: StationId;
@@ -115,7 +115,7 @@ export interface Station {
 }
 
 /** Who you'd be talking to there, as the quests know them. */
-const SEEN: Partial<Record<StationId, 'orla' | 'bim' | 'venn' | 'arbiter' | 'lodge' | 'tansy' | 'mine' | 'door' | 'desk' | 'study' | 'host'>> = { staffs: 'orla', robes: 'bim', contracts: 'venn', tower: 'arbiter', arbiter: 'arbiter', lodge: 'lodge', tansy: 'tansy', mine: 'mine', neighbor: 'door', desk: 'desk', study: 'study', venn: 'host' };
+const SEEN: Partial<Record<StationId, 'orla' | 'bim' | 'venn' | 'arbiter' | 'lodge' | 'tansy' | 'mine' | 'door' | 'desk' | 'study' | 'host' | 'hob' | 'pet'>> = { staffs: 'orla', robes: 'bim', contracts: 'venn', tower: 'arbiter', arbiter: 'arbiter', lodge: 'lodge', tansy: 'tansy', mine: 'mine', neighbor: 'door', desk: 'desk', study: 'study', venn: 'host', hob: 'hob', meet: 'pet' };
 export const whoAt = (s: Pick<Station, 'id' | 'school'>) => s.school ?? SEEN[s.id] ?? null;
 
 export interface Arena {
@@ -230,7 +230,7 @@ const CORNERS: [number, number, number][] = [
 /** Magacia: the plaza, with the castle at its head, the guild's board and portal beside the way up to it, the eight schools and the two shops round it,
     and the training yard out through the arch. (`rook`: Perrin Rook's in town, by the fountain; `from`: you've just come
     out of that school.) */
-export function makeHub(rook = false, from?: Element | 'tower' | 'lodge'): Arena {
+export function makeHub(rook = false, from?: Element | 'tower' | 'lodge', hob = false): Arena {
   const land = makeBattlefield({ ...EXAM, id: 'magacia', name: 'Magacia' }, 7);
   const spot = (h: number, out: number) => {
     const [x, z] = atHour(h, out);
@@ -245,6 +245,11 @@ export function makeHub(rook = false, from?: Element | 'tower' | 'lodge'): Arena
   stations.push({ id: 'tower', name: 'The Concord’s Tower', keeper: '', ...spot(0, CASTLE.door), color: '#e0b13c' });
   stations.push({ id: 'lodge', name: 'Lantern House', keeper: '', ...spot(LODGE.at, LODGE.door), color: '#ffc46a' });
   if (rook) stations.push({ id: 'rook', name: 'Perrin Rook', keeper: 'Perrin', x: 7.4, z: 2.2, rot: 0, color: '#b79cff' });
+  if (hob) {
+    // (Down off the roof, and out in front of it.)
+    const [x, z] = atHour(HALLS.find((q) => q.school === 'wind')!.at, PLAZA.door - 5.5, 4.6);
+    stations.push({ id: 'hob', name: 'Hob Merriweather', keeper: 'Hob Merriweather', x, z, stand: [x, z], rot: 0, color: '#6f8f86' });
+  }
   // (Nothing in Magacia can be broken.)
   for (const o of land.obstacles) {
     delete o.hp;

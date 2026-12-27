@@ -1,6 +1,7 @@
 /* Every type the game rules use. The engine is plain TypeScript with no React Native imports, so it runs under Jest
    as-is and the real-time world (src/world) can report what happens to it as Actions. */
 import type { Ending } from './after';
+import type { PetKind, SnackId } from './pets';
 import type { Found } from './records';
 import type { Path, Story } from './story';
 
@@ -201,6 +202,9 @@ export type ContractKind =
 
 /** What a hunted thing can do besides fight (see world/hunt.ts). */
 export type HuntMove = 'marks' | 'ring' | 'lines' | 'grasp';
+/** The side quests: the eight teachers' own, three more of theirs, and the one that leads to each of the pets. */
+export type QuestId = Element | 'clans' | 'gate' | 'league' | `pet-${Element}`;
+
 /** What a contract's out to put down, when it's one of its own (see HUNTS in quests.ts). */
 export interface HuntDef {
   name: string;
@@ -285,8 +289,8 @@ export interface Hero {
   /** The weapons they've earned by finding out where they came from (they hit harder for it: see quests.ts). */
   storied?: StaffId[];
   /** How many steps of each quest are done, by whose it is; and the one being followed. */
-  quests?: Partial<Record<Element | 'clans' | 'gate' | 'league', number>>;
-  tracked?: Element | 'clans' | 'gate' | 'league';
+  quests?: Partial<Record<QuestId, number>>;
+  tracked?: QuestId;
   /** Whether that's been picked over the story (or the story over it), if you've said. */
   aside?: boolean;
   /** They'd sooner not have the arrow on the ground that shows the way. */
@@ -298,6 +302,11 @@ export interface Hero {
   shaping?: 1 | 2 | 3;
   /** Being shown how to change what they're carrying: 1 to be shown, 2 once they have been (see bag.ts). */
   bag?: Partial<Record<'staff' | 'spells' | 'outfit', 1 | 2>>;
+  /** The pets they've made friends with: how much each has been fed; and which of them comes along (see pets.ts). */
+  pets?: Partial<Record<PetKind, number>>;
+  pet?: PetKind | null;
+  /** What there is in their pockets to feed them. */
+  snacks?: Partial<Record<SnackId, number>>;
   /** The most steps of the King's Stair they've ever won (see climb.ts). */
   stair?: number;
   /** What they've had for it, by step: what it was, or 'gold' in place of it (see stairgifts.ts); and which of those
@@ -398,7 +407,7 @@ export interface Payout {
   /** A piece of gear found in the spoils, if any. */
   drop: string | null;
   /** The quests it moved on, and which step of each it was. */
-  quests?: { id: Element | 'clans' | 'gate' | 'league'; step: number }[];
+  quests?: { id: QuestId; step: number }[];
   /** Which it is, if it's a weapon or an outfit. */
   dropId?: StaffId | OutfitId;
   /** A spell learned from a scroll that turned up in the fighting. */
@@ -433,7 +442,7 @@ export interface Payout {
   newBest?: boolean;
   /** The King's Stair: the step started from, the last one won, whether you'd ever been to the top of it before, and the
       steps that had something on them for you. */
-  climb?: { from: number; to: number; best: number; topped?: boolean; gifts?: number[] };
+  climb?: { from: number; to: number; best: number; topped?: boolean; gifts?: number[]; snacks?: Partial<Record<SnackId, number>> };
 }
 
 export interface GameState {
@@ -457,6 +466,9 @@ export type Action =
   /** A step of the King's Stair won, while you're still up there; and whatever's owed you for steps won long since. */
   | { type: 'stepWon'; step: number }
   | { type: 'claimStair' }
+  /** Who's to come along (nobody: null); and something to eat, for one of them. */
+  | { type: 'pet'; id: PetKind | null }
+  | { type: 'feed'; id: PetKind; snack: SnackId }
   | { type: 'recalled' }
   /** What Mr. Sallow had under the counter. */
   | { type: 'rubbing' }
@@ -480,8 +492,8 @@ export type Action =
   | { type: 'equipOutfit'; id: OutfitId }
   | { type: 'useSet'; n: number }
   // (`step`: which one of the quest's it is, so a second tap can't take two.)
-  | { type: 'quest'; id: Element | 'clans' | 'gate' | 'league'; step: number }
-  | { type: 'track'; id: Element | 'clans' | 'gate' | 'league' | 'story' }
+  | { type: 'quest'; id: QuestId; step: number }
+  | { type: 'track'; id: QuestId | 'story' }
   /** The next bit of Bim's lesson: `pick` is the shape to start with. */
   | { type: 'lesson'; pick?: OutfitId }
   /** The arrow on the ground, put away or got out again. */
