@@ -485,12 +485,12 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
         </View>
       )}
       {hud.souls >= 0 && hub && !away && !unseen && (
-        <View pointerEvents="none" style={[styles.slices, { left: hub.x - 222, top: hub.y - (hud.slices ? 30 : 4) }]} accessibilityLabel={`${hud.souls} of 100 souls in the sword${hud.bled ? ', and the wings are taking your health' : ''}${hud.slices ? `, ${hud.slices} slices left` : ''}`}>
+        <View pointerEvents="none" style={[styles.slices, { width: 124, left: hub.x - 238, top: hub.y - (hud.slices ? 30 : 4) }]} accessibilityLabel={`${hud.souls} of 100 souls in the sword${hud.bled ? ', and the wings are taking your health' : ''}${hud.slices ? `, ${hud.slices} slices left` : ''}`}>
           {hud.slices > 0 && <Signed name="sword" size={20} style={styles.slicesCount}>{hud.slices}</Signed>}
           <View style={[styles.souls, hud.bled && styles.soulsOut]}>
             <View style={[styles.soulsIn, { width: `${hud.souls}%` }]} />
           </View>
-          <Text style={[styles.slicesLabel, hud.bled && { color: '#ff6a74' }]}>{hud.bled ? 'TAKING HEALTH' : 'SOULS'}</Text>
+          <Text style={[styles.slicesLabel, hud.bled && { color: '#ff9aa2' }]} numberOfLines={1}>{hud.bled ? 'TAKING HEALTH' : 'SOULS'}</Text>
         </View>
       )}
       {slide && !away && !unseen && <Trail from={buttons.find((b) => b.id === 'cast')} to={slide} />}

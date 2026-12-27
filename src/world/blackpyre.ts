@@ -53,8 +53,8 @@ function blackpyre() {
   bareHands();
   const AT = Math.min(from, -9.5);
   const MID = 13; // (where the sun hangs and the drop lands: well beyond where they stood)
-  const HIGH = g0 + 35; // (it's a sun: it's got to be looked up at)
-  const SUN = 8.6;
+  const HIGH = g0 + 51; // (it's a sun: it's got to be looked up at)
+  const SUN = 10.6;
   const lit = t < BP.out + 0.12;
   dark(lit ? 0.6 * sm(seg(0, 0.6)) + 0.37 * sm(seg(BP.touch + 0.3, BP.torn - 0.3)) * (1 - 0.3 * seg(BP.gone, BP.gone + 0.05)) : 0.85 * (1 - easeOut(seg(BP.out + 0.12, BP.end - 0.3))), NIGHT);
   if (t < BP.end - 0.06) apart();
@@ -122,7 +122,7 @@ function blackpyre() {
   // ---- Thrown: up, and up, till it's a spark; and what it meets there.
   const SX = PX(48);
   const SZ = PZ(48);
-  const SY = g0 + 37;
+  const SY = g0 + 43;
   const m = c.mem;
   if (on(BP.toss)) {
     m[0] = h.x;
@@ -227,7 +227,7 @@ function blackpyre() {
     s.h = 0.7 + 0.35 * come + 0.5 * shut;
     s.k = sm(seg(BP.near - 1.3, BP.near)) * (1 - 0.5 * shut);
     s.m = 0.2 + 1.2 * shut;
-    light(PX(MID - 4), HIGH - 14, PZ(MID - 4), 18 * come, 70, 0.08, PYRE);
+    light(PX(MID - 4), g0 + 21, PZ(MID - 4), 18 * come, 70, 0.08, PYRE);
     // (What's loose on the ground goes up to it.)
     if (tick(14)) {
       const a = rnd(Math.floor(t * 14), 5) * TAU;
@@ -304,14 +304,14 @@ function blackpyre() {
     // The pyre: as high as the sky was; a skirt of it about the foot; and the whole field alight, out from it.
     const out_ = 1 - easeIn(seg(BP.out, BP.out + 0.12));
     const tall = easeOut(seg(BP.hit, BP.hit + 0.55));
-    const a = prop(8, 'blackfire', PX(MID), g0 - 2, PZ(MID), (16.5 + 1.2 * Math.sin(t * 1.7)) * easeOut(seg(BP.hit, BP.hit + 0.25)) * out_, 1, PYRE);
-    a.h = lerp(8, 62, tall) * out_;
+    const a = prop(8, 'blackfire', PX(MID), g0 - 9, PZ(MID), (16.5 + 1.2 * Math.sin(t * 1.7)) * easeOut(seg(BP.hit, BP.hit + 0.25)) * out_, 1, PYRE);
+    a.h = lerp(14, 69, tall) * out_; // (from down in the hole it's made)
     a.k = 0;
     a.m = 31;
     for (let i = 0; i < 4; i++) {
       const side = i % 2 ? 1 : -1;
-      const f = prop(9 + i, 'blackfire', PX(MID - 3 + 2.4 * i, side * (9 + 1.6 * i)), g0 - 1, PZ(MID - 3 + 2.4 * i, side * (9 + 1.6 * i)), 6.5 * easeOut(seg(BP.hit + 0.08 * i, BP.hit + 0.4 + 0.08 * i)) * out_, 1, PYRE);
-      f.h = (20 + 8 * rnd(i, 4)) * easeOut(seg(BP.hit + 0.08 * i, BP.hit + 0.6 + 0.08 * i)) * out_;
+      const f = prop(9 + i, 'blackfire', PX(MID - 3 + 2.4 * i, side * (9 + 1.6 * i)), g0 - 6, PZ(MID - 3 + 2.4 * i, side * (9 + 1.6 * i)), 6.5 * easeOut(seg(BP.hit + 0.08 * i, BP.hit + 0.4 + 0.08 * i)) * out_, 1, PYRE);
+      f.h = (25 + 8 * rnd(i, 4)) * easeOut(seg(BP.hit + 0.08 * i, BP.hit + 0.6 + 0.08 * i)) * out_;
       f.k = 0;
       f.m = 40 + i;
     }
@@ -360,7 +360,7 @@ function blackpyre() {
     const k = sm(seg(BP.up + 0.35, BP.near));
     const q = sm(seg(BP.near, BP.fist));
     const e = eye(me - lerp(9.5, 11, k) + 1.2 * q, lerp(2.9, 2.2, k), 0.9, 0.5);
-    camAt(e.x, e.y, e.z, PX(MID), g0 + lerp(10, 15.5, k), PZ(MID), lerp(10, 17, k));
+    camAt(e.x, e.y, e.z, PX(MID), g0 + lerp(10, 21.5, k), PZ(MID), lerp(10, 18, k));
     key(4, '#c9a2ff', 11);
   } else if (t < BP.gone + 0.06) {
     // The hand against it, shut.
@@ -373,7 +373,7 @@ function blackpyre() {
     const k = sm(seg(BP.hit, BP.back));
     // (Down with it as it falls.)
     const e = eye(MID - 15 - 9 * k, 25 + 13 * k, 2.4 + 2.6 * k, 1.4);
-    camAt(e.x, e.y, e.z, PX(MID - 5 + k), t < BP.hit ? g0 + lerp(18, 7, fallen) : g0 + 7 + 7.5 * sm(seg(BP.hit, BP.hit + 0.8)), PZ(MID - 5 + k), lerp(14, 8, fallen));
+    camAt(e.x, e.y, e.z, PX(MID - 5 + k), t < BP.hit ? g0 + lerp(25, 7, fallen) : g0 + 7 + 7.5 * sm(seg(BP.hit, BP.hit + 0.8)), PZ(MID - 5 + k), lerp(14, 8, fallen));
   } else {
     // Their face over the flame again; and look what's behind them.
     const k = sm(seg(BP.back, BP.end));

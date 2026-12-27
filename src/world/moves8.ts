@@ -17,7 +17,14 @@ export function stage() {
   if (c.mem[0] === undefined) c.mem[0] = ground(c.ax, c.az);
   const g0 = c.mem[0];
   /** The lens somewhere, never less than `low` off the land there. */
-  const eye = (d: number, e: number, h: number, low = 0.7) => ({ x: PX(d, e), y: Math.max(ground(PX(d, e), PZ(d, e)) + low, g0 + h), z: PZ(d, e) });
+  // (`h` is over the ground where they are; but close up to the caster it's over the ground where *they're* standing, or on
+  // a slope it'd be looking down on their hat.)
+  const eye = (d: number, e: number, h: number, low = 0.7) => {
+    const [x, z] = [PX(d, e), PZ(d, e)];
+    const { x: px, z: pz } = st.p;
+    const by = Math.min(1, Math.max(0, (7.5 - Math.hypot(x - px, z - pz)) / 3));
+    return { x, y: Math.max(ground(x, z) + low, g0 + (by > 0 ? (ground(px, pz) - g0) * by : 0) + h), z };
+  };
   const own = (x: number, y: number, z: number) => {
     const yaw = st.p.yaw;
     const x1 = x * Math.cos(c.roll) - y * Math.sin(c.roll);

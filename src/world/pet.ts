@@ -262,6 +262,8 @@ function fights(m: Mate, b: Unit, kit: PetKit, you: You, dt: number) {
   // What it does for you, whoever it's after.
   const near = kit.foes(m.x, m.z, 14);
   const busy = near.length > 0;
+  // (Somebody worth a crowd counts as one: on the King's Stair there's nobody else.)
+  const many = near.reduce((k, u) => k + (u.def.kind === 'boss' ? 3 : 1), 0);
   if (m.kind === 'slatepangolin' && you.here) {
     const worse = n > 0 && you.hp < 0.35 && m.shelled <= 0;
     if (worse) m.shelled = 30;
@@ -290,7 +292,7 @@ function fights(m: Mate, b: Unit, kit: PetKit, you: You, dt: number) {
     kit.act('pet.growl', el, at(m, { rad: 11 }));
     for (const u of kit.foes(m.x, m.z, 11)) kit.lure(u, b);
   }
-  const knot = (x: number, z: number, r: number) => kit.foes(x, z, r).length;
+  const knot = (x: number, z: number, r: number) => kit.foes(x, z, r).reduce((k, u) => k + (u.def.kind === 'boss' ? 3 : 1), 0);
   // ...and the greatest of what it can do.
   if (m.great <= 0 && busy && !m.act) {
     const pow = you.pow;
@@ -302,7 +304,7 @@ function fights(m: Mate, b: Unit, kit: PetKit, you: You, dt: number) {
       m.great = 10;
       doing(m, 'strike');
       kit.act('pet.thump', el, at(m, { pow: pow * (n === 2 ? 0.9 : 0.25), rad: n === 2 ? 9 : 4.5, count: n === 2 ? 2.4 : 1.6 }));
-    } else if (m.kind === 'skyray' && n === 2 && near.length > 2) {
+    } else if (m.kind === 'skyray' && n === 2 && many > 2) {
       m.great = 12;
       doing(m, 'call');
       kit.act('pet.dive', el, at(near[0], { pow: pow * 0.95, targets: near.slice(0, 7) }));
@@ -317,7 +319,7 @@ function fights(m: Mate, b: Unit, kit: PetKit, you: You, dt: number) {
       m.yaw = Math.atan2(near[0].x - m.x, near[0].z - m.z);
       doing(m, 'roll');
       return;
-    } else if (m.kind === 'windsprite' && n === 2 && m.gale <= 0 && near.length > 2) {
+    } else if (m.kind === 'windsprite' && n === 2 && m.gale <= 0 && many > 2) {
       m.great = 24;
       m.gale = 8;
       // (Her whirlwind waits till they're down.)
@@ -326,7 +328,7 @@ function fights(m: Mate, b: Unit, kit: PetKit, you: You, dt: number) {
       kit.act('pet.gale', el, at(near[0], { pow: pow * 1.6, rad: 10 }));
     }
   }
-  if (m.kind === 'windsprite' && n > 0 && m.gift <= 0 && near.length > 2) {
+  if (m.kind === 'windsprite' && n > 0 && m.gift <= 0 && many > 2) {
     m.gift = 11;
     doing(m, 'call');
     const mark = kit.yours() ?? near[0];

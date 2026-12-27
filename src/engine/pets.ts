@@ -1,9 +1,9 @@
 /* The magical pets: one to each element, and three ages to each. How they look is in world/petlook.ts, how they move in
    world/petway.ts, how they fight in world/pet.ts, and how you come by each in petquests.ts.
 
-   They only turn up once the story's over. One comes along with you at a time, round the city and into any ordinary
-   contract. It can't be killed: hurt badly enough it's knocked out, and it's up again in a while. What's won on the
-   King's Stair feeds them (they don't go up it themselves), and enough of that and one grows: bigger, stronger, and
+   They only turn up once the story's over. One comes along with you at a time, round the city, into any ordinary
+   contract, and up the King's Stair. It can't be killed: hurt badly enough it's knocked out, and it's up again in a while. What's won on the
+   King's Stair feeds them, and enough of that and one grows: bigger, stronger, and
    with something new it can do. */
 import type { Element, Hero } from './types';
 
@@ -14,7 +14,7 @@ export type PetAge = (typeof PET_AGES)[number];
 export const PET_ELEMENT: Record<PetKind, Element> = { emberbear: 'fire', rimehare: 'frost', skyray: 'storm', starowl: 'arcane', slatepangolin: 'earth', windsprite: 'wind', umbercat: 'shadow', dawnfawn: 'light' };
 /** How big: tall (the ray: across), a mage being about 1.7. */
 export const PET_SIZE: Record<PetKind, readonly [number, number, number]> = {
-  emberbear: [0.6, 1.05, 1.7], rimehare: [0.6, 1.1, 1.7], skyray: [0.9, 1.7, 3.2], starowl: [0.5, 0.85, 1.35], slatepangolin: [0.5, 0.8, 1.25], windsprite: [0.55, 0.95, 1.7], umbercat: [0.5, 0.95, 1.4], dawnfawn: [0.7, 1.4, 2.2],
+  emberbear: [0.6, 1.05, 1.7], rimehare: [0.6, 1.1, 1.7], skyray: [0.9, 1.7, 3.2], starowl: [0.5, 0.85, 1.35], slatepangolin: [0.5, 0.8, 1.25], windsprite: [0.55, 0.95, 1.5], umbercat: [0.5, 0.95, 1.4], dawnfawn: [0.7, 1.4, 2.2],
 };
 
 export interface PetDef {

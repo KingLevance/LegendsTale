@@ -24,7 +24,7 @@ function snowkin(): Look {
       const i = Math.round(pr.m);
       if (i < 0) {
         // (Behind the loading screen: all of them, to have their paint and their bones ready.)
-        SNOW_TIERS.forEach((tier, j) => (made[j] ??= Kin.make(tier.kind)) && g.add(made[j]!.obj));
+        SNOW_TIERS.forEach((tier, j) => (i === -1 || tier.kind === 'snowwolf') && (made[j] ??= Kin.make(tier.kind)) && g.add(made[j]!.obj));
         for (const k of made) if (k) k.obj.visible = true;
         return;
       }
@@ -41,6 +41,7 @@ function snowkin(): Look {
       own.uGone.value = pr.k;
       own.uFloor.value = pr.k > 0 ? pr.y - 0.1 : -1e4;
       const manly = SNOW_TIERS[i].kind === 'snowman';
+      if (SNOW_TIERS[i].kind === 'snowwolf') kin.lights(pr.ty, pr.tx > 0.5 ? pr.a : 0);
       // (A head that's off, from its own feet and in its own heights.)
       const head = manly && (pr.tx !== pr.x || pr.tz !== pr.z) ? g.worldToLocal(v1.set(pr.tx, pr.ty, pr.tz)) : null;
       kin.pose(pr.h, manly ? 0 : pr.ny, t, head, manly ? pr.ny : 0);

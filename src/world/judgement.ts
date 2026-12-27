@@ -46,6 +46,8 @@ export interface Held {
   sent: number;
   /** Its back: bent forward, turned (its sword side forward), and over to its sword side. */
   back: number[];
+  /** Its weight, over on one hip or the other: its waist goes that way, and its shoulders come back over it. */
+  hip: number;
   /** All of it from the hips: pitched forward, over to its sword side, and turned. */
   lean: number[];
   /** Its head: nodded, turned (to its scales' side), and on one side. */
@@ -85,7 +87,7 @@ const FINDS: Score = {
   hung: curve([[0, 1], [1, 1]]),
 };
 
-const one = (s: Score, t: number, lag: number): Held => ({ s: s.s(t), h: s.h(t), blade: s.blade(t), sent: s.sent(t)[0], back: s.back(t), lean: s.lean(t), head: s.head(t), wing: s.wing(Math.max(0, t - lag)), hung: s.hung(t)[0] });
+const one = (s: Score, t: number, lag: number): Held => ({ s: s.s(t), h: s.h(t), blade: s.blade(t), sent: s.sent(t)[0], back: s.back(t), hip: 0, lean: s.lean(t), head: s.head(t), wing: s.wing(Math.max(0, t - lag)), hung: s.hung(t)[0] });
 /** How it holds itself: `what` 0 weighing you, 1 as it comes, 2 as it finds; `t` seconds into that. `tilt`: which way the beam
  *  leans. `lag`: for the ends of its wings, which come after the rest. */
 export function holds(what: number, t: number, tilt = 0, lag = 0): Held {
@@ -95,14 +97,19 @@ export function holds(what: number, t: number, tilt = 0, lag = 0): Held {
   const e = Math.min(1, t / 1.5);
   const beat = t * BEAT;
   const slow = Math.sin(t * 0.55) * e;
+  const hip = Math.sin(t * 0.83 + 0.4) * e;
+  // (Every so often it looks over at its scales, thinks about it, and looks back to you.)
+  const look = Math.sin(t * 0.72 - 1.2);
+  const glance = e * Math.min(1, Math.max(0, (look - 0.1) / 0.5)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, (look - 0.1) / 0.5)));
   return {
     s: [AT_REST.s[0] - 0.04 * slow, AT_REST.s[1] + 0.05 * e * Math.sin(t * 0.8 - 0.6), AT_REST.s[2] + 0.04 * slow],
     h: [AT_REST.h[0], AT_REST.h[1] + 0.03 * e * Math.sin(beat - 1.1), AT_REST.h[2]],
     blade: [0, -1, 0.2],
     sent: 0,
-    back: [0.03 * e * Math.sin(beat + 0.7), 0.09 * slow - 0.1 * tilt, -0.07 * tilt],
+    back: [0.04 * e + 0.12 * e * Math.sin(beat + 0.7) + 0.06 * glance, 0.28 * slow - 0.1 * tilt - 0.18 * glance, -0.09 * tilt + 0.05 * Math.sin(t * 0.61 + 2) * e],
+    hip: 0.17 * hip,
     lean: [0.05 * e * Math.sin(t * 0.7), 0.05 * Math.sin(t * 0.47) * e, 0],
-    head: [0.16 + 0.05 * Math.sin(t * 0.7) * e, 0.32 * tilt + 0.08 * slow, 0.07 * Math.sin(t * 0.43) * e],
+    head: [0.16 + 0.07 * Math.sin(beat - 0.5) * e + 0.14 * glance, 0.2 * tilt - 0.2 * slow + 0.62 * glance, 0.17 * Math.sin(t * 0.83 - 0.5) * e - 0.1 * glance],
     wing: [0.14 + e * (0.17 + 0.2 * Math.sin((t - lag * 2.4) * BEAT)), 0.1 * e * Math.sin((t - lag * 2.4) * BEAT - 1.3)],
     hung: 1,
   };

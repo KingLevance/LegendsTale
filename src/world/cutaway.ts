@@ -371,8 +371,12 @@ export type PropKind =
   | 'cleft'
   // (props24.ts.) What got up out of the snow, its feet at (x,y,z), `r` tall, faced (nx,nz): `m`, which of them (see SNOW_TIERS
   // in snowfield.ts); `h`, how far into its timetable (see snowway.ts); `ny`, how far it's gone on its feet, in its own
-  // heights; `k`: gone back to snow (0..1). The snowman's head, once it's off, at (tx,ty,tz), turned over by `ny`.
+  // heights; `k`: gone back to snow (0..1). The snowman's head, once it's off, at (tx,ty,tz), turned over by `ny`. The wolf:
+  // `ty`, how much of the northern lights is in it (0..1); `tx`, 1 if it's only the ghost of one, `a` of it there.
   | 'snowkin'
+  // (props29.ts.) The northern lights, hung `r` out all round (x,y,z): `h` of them come (0..1); `m`: come down to (tx,ty,tz)
+  // (0..1); `k`: how much they flare.
+  | 'northlight'
   // Snow heaped up on (x,y,z): `r` out (`ny` of that the way (nx,nz) lies), `h` tall, broken open by `k`; `m`: which one it is.
   | 'drift'
   // A ball of it, `r` from its middle to its edge, rolled by `m` (radians) the way (nx,nz) lies.

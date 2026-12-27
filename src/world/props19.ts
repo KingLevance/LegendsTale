@@ -120,9 +120,9 @@ void main() {
   vUv = vec2(uv.x * 2.0 - 1.0, uv.y);
   vAs = aAs;
   vec2 to = normalize(uCam.xz - aAt.xz + 1e-4);
-  float tall = aAs.y * (1.0 + 2.6 * uPull);
+  float tall = aAs.y * (1.0 + 1.5 * uPull);
   // (Rooted a little under the ground, so it's never seen to stand on it.)
-  vec3 w = aAt.xyz + vec3(to.y, 0.0, -to.x) * position.x * 2.0 * aAs.x * (1.0 - 0.5 * uPull);
+  vec3 w = aAt.xyz + vec3(to.y, 0.0, -to.x) * position.x * 2.0 * aAs.x * (1.0 - 0.25 * uPull);
   w.y += (position.y + 0.5) * tall - min(0.5, aAs.y * 0.08);
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }`,
@@ -131,43 +131,62 @@ varying vec2 vUv;
 varying vec4 vAs;
 uniform float uT, uA, uPull;
 uniform vec3 uC;
+#define TONGUES ${field ? 3 : 5}
+#define LICKS ${field ? 1 : 3}
 ${NOISE}
 void main() {
-  float y = vUv.y, x = vUv.x / (0.62 + 0.38 * smoothstep(0.0, 0.16, y));
-  // The bigger it is, the more tongues it has, and the slower they climb.
-  float many = 2.3 * sqrt(clamp(vAs.x / 1.1, 0.8, 9.0));
-  float tall = clamp(vAs.y / vAs.x * 0.36, 0.7, 4.0) * many;
-  float rise = uT * (1.9 + 1.5 * many) * (1.0 + 0.7 * uPull) / (1.0 + vAs.y * 0.035);
-  float s = vAs.z * 17.31;
-  float bend = (noise(vec2(s, y * 2.6 - uT * 1.7), 4096.0) - 0.5) * 0.75 * y;
-  // (Its tongues are long: they're drawn out more the higher they are, and each leans its own way.)
-  vec2 q = vec2((x + bend) * many * (1.0 + 0.55 * y) + s, pow(y, 0.8) * tall);
-  float n1 = noise(vec2(q.x, q.y * 0.8 - rise * 0.6), 4096.0);
-  q.x += (n1 - 0.5) * 1.5;
-  float n2 = noise(vec2(q.x * 2.3 + 5.0, q.y * 1.5 - rise * 1.2), 4096.0);
-  q.x += (n2 - 0.5) * 0.5;
-  float n3 = noise(vec2(q.x * 5.2 + 9.0, q.y * 2.7 - rise * 2.0), 4096.0);
-  float n = 0.44 * (1.0 - abs(2.0 * n1 - 1.0)) + 0.36 * (1.0 - abs(2.0 * n2 - 1.0)) + 0.2 * n3 - 0.52;
-  float body = 1.0 - pow(abs(x + bend * 0.6) * (1.05 + 0.75 * y), 1.5);
-  float f = body * 0.86 - 0.8 * pow(y, 0.72) + n * (0.35 + 1.75 * y) + 0.02;
-  f -= smoothstep(0.8, 1.0, y) + smoothstep(0.84, 1.0, abs(vUv.x));
-  f -= 1.0 - vAs.w;
-  if (f < -0.16) discard;
+  float y = vUv.y, x = vUv.x;
+  // (Its number, rounded off: it reaches here a hair different from one dot to the next, and hash makes that all the
+  // difference in the world.)
+  float s = floor(vAs.z * 32.0 + 0.5) / 32.0 * 17.31;
+  // Big ones move slower.
+  float T = uT * (1.0 + 0.7 * uPull) / (0.55 + 0.045 * vAs.y);
+  // A few tongues, each one clean line up to its point: full low down, leaning over, and never still. The middle one's tallest.
+  float f = -1.0;
+  for (int i = 0; i < TONGUES; i++) {
+    float n = float(i), h = hash(vec2(s + n * 3.7, n * 1.9 + 2.0));
+    float side = n < 0.5 ? 0.0 : (mod(n, 2.0) < 0.5 ? 1.0 : -1.0) * (0.24 + 0.15 * floor((n + 1.0) * 0.5));
+    float tall = (n < 0.5 ? 0.9 : 0.72 - 0.13 * floor((n + 1.0) * 0.5) + 0.12 * h) * (1.0 + 0.09 * sin(T * (2.1 + h) + n * 2.4 + s));
+    float wide = n < 0.5 ? 0.4 : 0.29 - 0.02 * n + 0.05 * h;
+    float v = y / tall;
+    float w1 = min(v, 1.2);
+    float lean = side * (0.7 + 0.3 * h) * (1.0 - 0.3 * y) + tall * w1 * (0.2 * sin(v * 5.2 - T * 3.4 + s + n * 1.7) + 0.09 * sin(v * 10.5 - T * 5.6 + n * 2.9 + s));
+    // (And its tip curls over, one way and then the other.)
+    lean += 0.2 * tall * w1 * w1 * w1 * sin(T * 1.7 + n * 2.3 + s);
+    float up1 = max(0.0, 1.0 - v);
+    float half1 = wide * 2.1 * pow(v + 0.1, 0.42) * pow(up1, 1.3) * (1.0 + 0.16 * sin(v * 8.0 - T * 5.0 + n * 2.0 + s));
+    float one = half1 - abs(x - lean) - max(0.0, v - 1.0) * 0.6;
+    // (Run together where they meet, as fire does.)
+    float k = clamp(0.5 + 0.5 * (one - f) / 0.11, 0.0, 1.0);
+    f = mix(f, one, k) + 0.11 * k * (1.0 - k) * step(0.5, n);
+  }
+  // Licks that have got loose of it, going up and out.
+  for (int i = 0; i < LICKS; i++) {
+    float n = float(i), at = fract(T * 0.42 + n * 0.37 + s * 0.13), h = hash(vec2(s + n * 5.1, floor(T * 0.42 + n * 0.37 + s * 0.13)));
+    vec2 o = vec2(x - (h - 0.5) * 0.9 - 0.12 * sin(at * 7.0 + h * 6.0), y - mix(0.42, 1.0, at));
+    o.x += o.y * 0.7 * sin(T * 2.0 + h * 9.0);
+    f = max(f, 0.075 * sin(3.14159 * min(1.0, at * 1.15)) * (0.6 + 0.6 * h) - length(vec2(o.x * (1.0 + 5.0 * max(0.0, o.y)), o.y * 0.5)));
+  }
+  f -= (1.0 - vAs.w) * 0.5;
+  float px = fwidth(f); // (Asked before anything's thrown away: after that there's no telling.)
+  if (f < -0.2) discard;
   if (f < 0.0) { // (the light it throws on the air)
-    float halo = exp(f * 22.0) * smoothstep(-0.16, -0.08, f) * smoothstep(0.0, 0.06, y) * (1.0 - smoothstep(0.75, 0.98, abs(vUv.x)));
-    gl_FragColor = vec4(uC * halo * 0.55 * uA, 0.0);
+    float halo = exp(f * 15.0) * smoothstep(-0.2, -0.1, f) * smoothstep(0.0, 0.08, y) * (1.0 - smoothstep(0.75, 0.98, abs(vUv.x))) * smoothstep(1.0, 0.9, y);
+    gl_FragColor = vec4(uC * halo * 0.6 * uA, 0.0);
     return;
   }
-  // Black at the heart of it; only the edges burn, and a few threads of light go up through it.
-  float rim = exp(-f * 9.0);
-  float line = exp(-f * 30.0);
-  float thread = 1.0 - smoothstep(0.0, 0.16, abs(n2 - 0.5) + 0.35 * abs(n3 - 0.5));
-  thread *= smoothstep(0.45, 0.75, n1) * smoothstep(0.02, 0.25, f);
-  vec3 col = vec3(0.016, 0.005, 0.032) + uC * (rim * 1.25 + thread * 1.1);
-  col = mix(col, mix(uC, vec3(1.0), 0.86), line);
-  col += uC * 0.4 * exp(-y * max(16.0, vAs.y * 2.2));
-  float al = uA * smoothstep(0.0, 0.03, f) * smoothstep(0.0, 0.04, y);
-  gl_FragColor = vec4(col * al, al * (1.0 - 0.35 * rim));
+  // Black at the heart of it, a glow coming in from the edges, broad soft folds of light going up through it; and one clean
+  // bright line round the lot.
+  float rim = exp(-f * 11.0);
+  float line = (1.0 - smoothstep(0.014 + px * 0.6, 0.034 + px * 1.8, f)) * min(1.0, 0.02 / px);
+  float fold = noise(vec2(x * 2.4 + s + 0.5 * sin(y * 5.0 - T * 2.0), y * 2.6 - T * 1.6), 4096.0);
+  vec3 col = vec3(0.016, 0.005, 0.032) + uC * (rim * 0.95 + 0.34 * smoothstep(0.42, 0.85, fold) * (1.0 - 0.6 * y));
+  col = mix(col, mix(uC, vec3(1.0), 0.72), line * 0.9);
+  col += uC * 0.35 * exp(-y * max(12.0, vAs.y * 1.8));
+  float al = uA * smoothstep(0.0, 0.012 + px, f) * smoothstep(0.0, 0.05, y);
+  // (Under the soft edge of it there's the same light as there is outside: no dark seam between the two.)
+  float under = uA * 0.6 * smoothstep(0.0, 0.08, y) * smoothstep(1.0, 0.9, y);
+  gl_FragColor = vec4(col * al + uC * under * (1.0 - al / max(uA, 0.001)), al * (1.0 - 0.3 * rim));
 }`,
   });
   const g = copies(new THREE.PlaneGeometry(1, 1), n);

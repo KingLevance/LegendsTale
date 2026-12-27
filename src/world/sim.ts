@@ -1326,7 +1326,7 @@ function climbKit(sim: Sim, b: Battle, own: BattleStats, stats: BattleStats, eve
     come: (n, x, z) => arriveStep(sim, b, n, x, z, own),
     clear: () => b.hunt?.who?.state === 'dead' && !b.hunt.line && !b.hunt.queue.length,
     gone() {
-      sim.units = [];
+      sim.units = sim.units.filter((u) => u.pet);
       sim.projectiles = [];
       sim.lock = null;
       b.hunt = undefined;
@@ -1336,6 +1336,10 @@ function climbKit(sim: Sim, b: Battle, own: BattleStats, stats: BattleStats, eve
     heal(share) {
       p.hp = Math.min(stats.maxHp, p.hp + stats.maxHp * share);
       p.mana = stats.maxMana;
+      // (And your pet's seen to: if it was knocked out, it's up again.)
+      const pet = sim.pet?.body;
+      if (pet && pet.state !== 'dead') pet.hp = pet.maxHp;
+      else if (pet) sim.pet!.out = 0;
     },
     life: () => void p.lives++,
     feed: (line) => feed(b, line),
@@ -5636,7 +5640,7 @@ export function bringPet(sim: Sim, pet: { kind: PetKind; age: PetAge } | null, s
   }
   if (was?.kind === pet.kind && was.age === pet.age) return;
   const p = sim.player;
-  // (Not where there's an order to things, or somewhere it'd be seen: the exam, the story's own battles, the King's Stair.)
+  // (Not where there's an order to things, or somewhere it'd be seen: the exam, the story's own battles.)
   const b = sim.battle;
   if (b && !petsGo(b)) return;
   const m = makeMate(pet.kind, pet.age, was?.x ?? p.x, was?.z ?? p.z);
@@ -5654,7 +5658,7 @@ export function bringPet(sim: Sim, pet: { kind: PetKind; age: PetAge } | null, s
   }
   sim.pet = m;
 }
-const petsGo = (b: Battle) => !(b.exam || b.siege || b.sunder || b.king || b.cause || b.stalk || b.night || b.climb);
+const petsGo = (b: Battle) => !(b.exam || b.siege || b.sunder || b.king || b.cause || b.stalk || b.night);
 /** There's one in the city waiting to be said hello to. */
 export function setWaiting(sim: Sim, kind: PetKind | null) {
   const { arena } = sim;

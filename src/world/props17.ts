@@ -8,7 +8,7 @@ import { CardSprite } from './fxkit';
 import { modelNow } from './models';
 import type { Look } from './props2';
 import { LAID } from './props7';
-import { follow, holds, loose } from './judgement';
+import { follow, holds, type Loose, loose } from './judgement';
 import { hangRobe, lightCloth } from './robe';
 import { JUDGE } from './scales';
 
@@ -277,6 +277,13 @@ void main() {
   const hangs = { S: { x: loose(), z: loose() }, H: { x: loose(), z: loose() } };
   const swing = { x: loose(), z: loose() };
   const facing = loose();
+  // Its chest comes after its waist, and its head after that: each three turns, as `holds` has them.
+  const late = { chest: [loose(), loose(), loose()], head: [loose(), loose(), loose()] };
+  const trail = (l: Loose[], to: number[], dt: number, anew: boolean, quick: number, damp: number) =>
+    l.map((one, i) => {
+      if (anew) [one.at, one.v] = [to[i], 0];
+      return follow(one, to[i], dt, quick, damp);
+    });
   const all = [hangs.S, hangs.H, swing].flatMap((l) => [l.x, l.z]);
   const was = { t: -99, k: -1, yaw: 0, at: new THREE.Vector3(), S: new THREE.Vector3(), H: new THREE.Vector3() };
   const go = new THREE.Vector3();
@@ -338,12 +345,16 @@ void main() {
         made.mat.opacity = a;
         // Its back: from the waist, and on up through its shoulders.
         const [bend, about, over] = now.back;
-        const waist = turn('waist', by('waist', [Y, about * 0.42], [X, bend * 0.45], [Z, over * 0.5]));
-        const chest = turn('chest', by('chest', [Y, about * 0.58], [X, bend * 0.55], [Z, over * 0.5]));
+        const [bend1, about1, over1] = trail(late.chest, now.back, dt, anew, 9, 0.42);
+        // (Carried along, its shoulders are left behind a little.)
+        const drag = [clamp(-go.z * 0.035, -0.16, 0.16), clamp(go.x * 0.035, -0.16, 0.16)];
+        const waist = turn('waist', by('waist', [Y, about * 0.42], [X, bend * 0.45], [Z, over * 0.5 + now.hip]));
+        const chest = turn('chest', by('chest', [Y, about1 * 0.58], [X, bend1 * 0.55 + drag[0]], [Z, over1 * 0.5 - now.hip * 1.7 + drag[1]]));
         const back = by('back').copy(waist).multiply(chest);
         // Its head keeps to what it's looking at, whatever its shoulders do.
-        const steady = by('steady').copy(lean.quaternion).multiply(back).invert().slerp(NONE, 0.35);
-        turn('head', by('head').copy(steady).multiply(by('look', [Y, now.head[1]], [X, now.head[0]], [Z, now.head[2]])));
+        const [nod, turned1, aside] = trail(late.head, now.head, dt, anew, 7.5, 0.5);
+        const steady = by('steady').copy(lean.quaternion).multiply(back).invert().slerp(NONE, 0.45);
+        turn('head', by('head').copy(steady).multiply(by('look', [Y, turned1], [X, nod], [Z, aside])));
         // Its wings, each joint of them a little after the last.
         for (let i = 0; i < 3; i++) {
           const [up, round] = i ? holds(what, pr.m, pr.nx, i * 0.05).wing : now.wing;

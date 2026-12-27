@@ -2,7 +2,7 @@
    something gets up out of it to suit (snowfield.ts says what, for how many). (See moves.ts and spellcuts.ts for how a cut
    reads; snowway.ts for how each creature moves; props24.ts for what's seen; snow.ts for the snow lying about.) */
 import {
-  act, apart, aside, bareHands, beats, camAt, chip, crater, crush, type CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, lines, on, pose, prop, punch, rnd, seg, seize, shake,
+  act, apart, aside, bareHands, beats, camAt, card, chip, crater, crush, type CutProp, type CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, on, pose, prop, propTo, punch, rnd, seg, seize, shake,
   showAll, slow, sm, sound, sparks, st, stand, streak, up,
 } from './cutaway';
 import { defineMove } from './moves';
@@ -75,7 +75,7 @@ interface Here {
   G(x: number, z: number): number;
   at(x: number, y: number, z: number, tx: number, ty: number, tz: number, fov?: number, roll?: number): void;
   /** The creature, at (x, z), turned `yaw` from straight away from the caster, `s` into its time. */
-  kin(x: number, y: number, z: number, yaw: number, s: number, gone: number, melted?: number): void;
+  kin(x: number, y: number, z: number, yaw: number, s: number, gone: number, melted?: number): CutProp;
   /** Someone caught, at (x, y, z): the great among them only ever on the ground. */
   put(v: CutVictim, x: number, y: number, z: number, spin?: number, scale?: number, flat?: boolean): void;
   /** Where one stood to begin with (having been driven back by the snow), no more than `r` from the middle. */
@@ -124,6 +124,7 @@ function whiteout() {
     kin(x, y, z, yaw, when, gone, melted = 0) {
       const w = prop(0, 'snowkin', X(x, z), y, Z(x, z), TALL[it.kind], 1, SNOW);
       [w.nx, w.nz, w.h, w.ny, w.k, w.m] = [Math.sin(c.yaw + yaw), Math.cos(c.yaw + yaw), when, gone, melted, tier];
+      return w;
     },
     put(v, x, y, z, spin = 0, scale = 1, flat = false) {
       if (v.big) return seize(v, X(x, z), G(x, z), Z(x, z));
@@ -469,6 +470,10 @@ const W = WOLF;
 const RUNS: [number, number, number, number][] = [[0, -6.2, 0, 11], [9.5, 5.5, -9.5, -5.5], [9, -5.2, -9, 5.2]];
 const SPRUNG: [number, number] = [-7.2, 7.4];
 const LANDED: [number, number] = [1.7, -5.8];
+/** The colours of what it calls down. */
+const NORTH = ['#2dffb4', '#3aa0ff', '#a455ff'];
+/** (x, z) taken `a` round the middle. */
+const about = (x: number, z: number, a: number): [number, number] => [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)];
 function snowwolf(h: Here, s: number) {
   const seg = since(s);
   const { c, dt, sim } = st;
@@ -522,11 +527,61 @@ function snowwolf(h: Here, s: number) {
     yaw = veer(to(-SPRUNG[0], -SPRUNG[1]), caster, seg(W.settle + 0.1, W.shake - 0.1));
   }
   const melted = seg(W.gone, W.over + 0.1);
+
+  // It gets dark; and at its cry the northern lights come out, and down into it.
+  const LEN = c.dur - OP.stir;
+  const night = sm(seg(0.2, W.howl)) * (1 - 0.35 * sm(seg(W.settle, W.look))) * (1 - sm(seg(LEN - 0.75, LEN - 0.05)));
+  dark(lerp(0.24, 0.8, night), night > 0.3 ? '#0a1636' : PALE);
+  const spirit = 0.32 * seg(W.burst, W.land) + 0.68 * seg(W.howl + 0.35, W.howl + 1);
+  const sky = sm(seg(W.howl + 0.02, W.howl + 0.7)) * (1 - sm(seg(LEN - 0.9, LEN - 0.1)));
+  if (sky > 0) {
+    const down = sm(seg(W.howl + 0.18, W.howl + 0.55)) * (1 - sm(seg(W.drop - 0.05, W.run + 0.1))) + sm(seg(W.strike - 0.06, W.strike + 0.1)) * (1 - sm(seg(W.settle, W.settle + 0.5)));
+    const struck = s > W.skid;
+    const n = propTo(32, 'northlight', fx, g - 1, fz, struck ? fx : X(0, -4.7), struck ? g : G(0, -4.7) + L * 1.02, struck ? fz : Z(0, -4.7), 46, 1, ICE);
+    [n.h, n.m, n.k] = [sky, down, Math.max(sm(seg(W.howl + 0.3, W.howl + 0.6)) * (1 - seg(W.drop, W.run)), seg(W.strike - 0.05, W.strike + 0.03) * (1 - sm(seg(W.settle, W.look))))];
+  }
   if (shown && s < W.over + 0.12) {
     const [ax, az] = [Math.sin(yaw) * 1.4, Math.cos(yaw) * 1.4];
-    h.kin(x, (G(x + ax, z + az) + G(x - ax, z - az)) / 2 + y - 0.05, z, yaw, s, gone, melted);
+    const w = h.kin(x, (G(x + ax, z + az) + G(x - ax, z - az)) / 2 + y - 0.05, z, yaw, s, gone, melted);
+    [w.tx, w.ty] = [0, spirit];
+    if (spirit > 0.5) light(X(x, z), G(x, z) + y + 2.6, Z(x, z), 2.4 * spirit, 14, 0.07, NORTH[Math.floor(s * 1.3) % 3]);
     // (Snow off its heels.)
     if (dt > 0 && s > W.land && s < W.settle && (runs >= 0 || (s > W.skid && s < W.crouch))) burst(X(x - ax, z - az), G(x, z) + 0.3, Z(x - ax, z - az), 7, 5, 0.24);
+  }
+
+  // It's not alone. Two more, that are nothing but light: they get up at its cry, run with it, and come in with it from the
+  // other points of the star.
+  const pack = (i: number, px: number, pz: number, py: number, way: number, when: number, a: number) => {
+    if (a <= 0.01) return;
+    const w = prop(30 + i, 'snowkin', X(px, pz), G(px, pz) + py - 0.05, Z(px, pz), L * 0.94, a, ICE);
+    [w.nx, w.nz, w.h, w.ny, w.k, w.m, w.tx, w.ty] = [Math.sin(c.yaw + way), Math.cos(c.yaw + way), when, gone + 0.35 * (i + 1), 0, 1, 1, 1];
+  };
+  for (const i of [0, 1]) {
+    const side = i ? -1 : 1;
+    if (s > W.howl + 0.45 && s < W.pass[0]) pack(i, x + side * 4.2, z - 2.6 - 0.8 * i, 0, yaw, s - 0.14 * (i + 1), 0.85 * sm(seg(W.howl + 0.45, W.howl + 0.85)));
+    else if (runs >= 0) {
+      const [dx, dz] = [Math.sin(yaw), Math.cos(yaw)];
+      const [aside1, back1] = [side * 2.9, 2.2 + 1.3 * i];
+      pack(i, x + dz * aside1 - dx * back1, z - dx * aside1 - dz * back1, 0, yaw, s, 0.9);
+    } else if (s > W.crouch - 0.1 && s < W.strike + 0.22) {
+      const a = (side * TAU) / 3;
+      const [px, pz] = about(x, z, a);
+      pack(i, px, pz, y, yaw + a, s, 0.95 * sm(seg(W.crouch - 0.1, W.crouch + 0.2)) * (1 - seg(W.strike + 0.04, W.strike + 0.22)));
+    }
+  }
+  // What they leave behind them hangs in the air, till it's all struck.
+  W.pass.forEach((b, j) => {
+    if (!on(OP.stir + b + W.through - 0.03)) return;
+    const r = RUNS[j];
+    for (let i = 0; i < 3; i++) {
+      const [ox, oz] = [((r[3] - r[1]) / 17) * (i - 1) * 1.5, (-(r[2] - r[0]) / 17) * (i - 1) * 1.5];
+      const up1 = 0.5 + 0.7 * i;
+      streak(X(r[0] + ox, r[1] + oz), G(r[0] + ox, r[1] + oz) + up1, Z(r[0] + ox, r[1] + oz), X(r[2] + ox, r[3] + oz), G(r[2] + ox, r[3] + oz) + up1, Z(r[2] + ox, r[3] + oz), i === 1 ? 0.42 : 0.24, W.strike - b, NORTH[(i + j) % 3]);
+    }
+  });
+  if (dt > 0 && spirit > 0.5 && shown && melted === 0) {
+    const n = Math.floor(s * 60);
+    sparks(X(x, z) + 2.6 * (rnd(n, 11) - 0.5), G(x, z) + y + 0.5 + 3.4 * rnd(n, 12), Z(x, z) + 2.6 * (rnd(n, 13) - 0.5), runs >= 0 ? 5 : 2, 0.9, { life: 1.1, size: 0.22, color: '#eafff8', fadeTo: NORTH[n % 3], gravity: -0.9, drag: 1.2, spread: 0.6 });
   }
 
   // Under the snow, round and round them: a ridge of it, and what that leaves behind.
@@ -626,12 +681,29 @@ function snowwolf(h: Here, s: number) {
     for (let i = -1; i <= 1; i++) streak(X(-3.6 + i * 0.9, 1.6 + i * 0.5), g + 5.2 + i * 0.5, Z(-3.6 + i * 0.9, 1.6 + i * 0.5), X(3 + i * 0.9, -1.8 + i * 0.5), g + 0.4 + i * 0.4, Z(3 + i * 0.9, -1.8 + i * 0.5), 0.55, 0.42, SNOW);
     last(h, 0, 0, 3.6, 0.6);
     sound('cast_ice', fx, fz, 180, 1);
+    // And all that light, let go at once.
+    NORTH.forEach((color, i) => {
+      card({ tile: 'column', x: X((i - 1) * 0.8, 0), y: g, z: Z((i - 1) * 0.8, 0), size: 5 - i, tall: 26 - 4 * i, life: 0.75 + 0.15 * i, delay: 0.03 * i, face: 'stand', hot: 0.7, color });
+      card({ tile: 'shock', x: fx, y: g + 0.15 + 0.05 * i, z: fz, size: 3, grow: 9 - 1.5 * i, life: 0.7 + 0.12 * i, delay: 0.05 * i, face: 'ground', hot: 0.6, color });
+      sparks(fx, g + 1.5, fz, 26, 11 - 2 * i, { life: 1.6, size: 0.34, color: '#f2fffb', fadeTo: color, gravity: -1.2, drag: 1.5 });
+    });
+    light(fx, g + 4, fz, 22, 40, 0.5, NORTH[0]);
   }
   if (on(OP.stir + W.settle)) sound('slam', fx, fz, 140, 0.6);
   if (s > W.shake && s < W.shake + 0.8 && dt > 0) burst(X(LANDED[0], LANDED[1]), g + 3, Z(LANDED[0], LANDED[1]), 9, 5, 0.22);
   if (on(OP.stir + W.shake)) sound('poof', fx, fz, 140, 0.8);
   if (on(OP.stir + W.leap)) sound('dive', c.px, c.pz, 140, 0.7);
   if (on(OP.stir + W.over - 0.1)) sound('cast_wind', c.px, c.pz, 140, 0.9);
+  // (It's light before it's gone, and that goes up.)
+  if (melted > 0 && melted < 1 && dt > 0) {
+    const n = Math.floor(s * 60);
+    sparks(X(x, z) + 2.6 * (rnd(n, 21) - 0.5), G(x, z) + y + L * 0.5, Z(x, z) + 2.6 * (rnd(n, 22) - 0.5), 8, 3, { life: 1.5, size: 0.3, color: '#f2fffb', fadeTo: NORTH[n % 3], gravity: -2.4, drag: 1.4, spread: 1.2 });
+  }
+  if (on(OP.stir + W.howl + 0.3)) {
+    shake(0.6);
+    sound('shimmer', fx, fz, 200, 1);
+    NORTH.forEach((color, i) => card({ tile: 'shock', x: X(0, -5.2), y: G(0, -5.2) + 0.15, z: Z(0, -5.2), size: 2, grow: 11, life: 0.9, delay: 0.14 * i, face: 'ground', hot: 0.5, color }));
+  }
   if (melted > 0 && melted < 1 && dt > 0) burst(X(x, z) + 2.4 * (rnd(Math.floor(s * 60), 2) - 0.5), G(x, z) + y + L * 0.5, Z(x, z) + 2.4 * (rnd(Math.floor(s * 60), 5) - 0.5), 14, 3.4, 0.26);
   pose(flow(s, [[0, DOWN], [W.burst - 0.3, DOWN], [W.burst + 0.2, WIDE], [W.drop, REST], [W.run - 0.1, REST], [W.run + 0.12, BLOWN], [W.skid, BLOWN], [W.settle, REST], [W.look - 0.1, REST], [W.look + 0.25, WAVED], [W.bow + 0.1, WAVED], [W.leap + 0.3, WIDE], [W.over + 0.2, BLOWN], [W.end - 0.15, REST]]));
 
@@ -667,7 +739,7 @@ function snowwolf(h: Here, s: number) {
     const k = sm(seg(W.skid, W.spring));
     // (By the land it's on: it may have come round down a bank.)
     const low = G(SPRUNG[0], SPRUNG[1]);
-    at(-3.6 - 0.6 * k, low + 1.2, 2.6 + 0.8 * k, -7.6, low + lerp(2.4, 2, k), 7.2, 8, 0.03);
+    at(-3.2 - 0.5 * k, low + 2.3, 1.8 + 0.7 * k, -7.6, low + lerp(2.4, 2, k), 7.2, 8, 0.03);
   } else if (s < W.settle + 0.35) {
     const k = seg(W.spring, W.strike);
     const o = easeOut(seg(W.strike, W.settle + 0.35));

@@ -17,14 +17,37 @@ const go = (sim: Sim, seconds: number, each?: () => void) => {
 };
 
 describe('a pet in a fight', () => {
-  it('goes along to ordinary ones, and not on the Stair or to an exam', () => {
+  it('goes along to ordinary ones, and up the Stair', () => {
     const sim = makeBattleSim('border', 3, stats);
     bringPet(sim, { kind: 'emberbear', age: 'teen' }, stats);
     expect(sim.units.filter((u) => u.pet)).toHaveLength(1);
     const stair = makeBattleSim('stair', 3, stats);
     bringPet(stair, { kind: 'emberbear', age: 'teen' }, stats);
-    expect(stair.units.filter((u) => u.pet)).toHaveLength(0);
+    expect(stair.units.filter((u) => u.pet)).toHaveLength(1);
   });
+  it('comes up the Stair with you from step to step, does its part there, and is mended on the way', () => {
+    for (const kind of PET_KINDS) {
+      const sim = makeBattleSim('stair', 3, stats);
+      bringPet(sim, { kind, age: 'adult' }, stats);
+      const u = sim.units.find((x) => x.pet)!;
+      const c = sim.battle!.climb!;
+      const acts = new Set<string>();
+      go(sim, 22, () => {
+        sim.player.hp = stats.maxHp * 0.6;
+        const who = sim.battle!.hunt?.who;
+        if (who) who.hp = Math.max(who.hp, who.maxHp * 0.5);
+        for (const a of sim.acts ?? []) if (a.id.startsWith('pet.')) acts.add(a.id);
+      });
+      expect([kind, c.stage, acts.size > 1]).toEqual([kind, 'fight', true]);
+      // (Knocked out, on the very blow it's won by.)
+      Object.assign(u, { hp: 0, state: 'dead' });
+      for (const x of sim.units) if (x.team === 1) Object.assign(x, { hp: 0, state: 'dead' });
+      go(sim, 14, () => {
+        if (c.stage === 'choose' && !c.picked) c.picked = 'might';
+      });
+      expect([kind, c.at, c.stage, sim.units.filter((x) => x.pet).length, u.state !== 'dead', u.hp > 0]).toEqual([kind, 2, 'fight', 1, true, true]);
+    }
+  }, 60000);
   it.each([...PET_KINDS])('%s, at every age, does its part', (kind) => {
     const told = PET_AGES.map((age) => {
       const sim = makeBattleSim('border', 5, stats);

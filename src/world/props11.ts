@@ -59,7 +59,7 @@ void main() {
   // The front of it, a line of fire; behind that the ground burnt black, and split, with the fire still down in the cracks.
   float front = exp(-in_ * 1.5) * (0.6 + 0.4 * lick);
   vec2 bent = q + 2.6 * (vec2(noise(q * 0.45, 4096.0), noise(q * 0.45 + 31.0, 4096.0)) - 0.5) + 0.7 * (vec2(noise(q * 1.7 + 5.0, 4096.0), noise(q * 1.7 + 43.0, 4096.0)) - 0.5);
-  float c = min(crack(bent * 0.34 + 3.0), 0.16 + 0.9 * crack(bent * 0.9 + 17.0));
+  float c = crack(bent * 0.34 + 3.0);
   float beat = 0.12 + 1.1 * smoothstep(0.3, 0.7, noise(q * 0.3 + vec2(uT * 0.3, -uT * 0.2), 4096.0));
   float split = (1.0 - smoothstep(0.0, 0.11, c)) * beat;
   float glow = (1.0 - smoothstep(0.0, 0.5, c)) * beat;
