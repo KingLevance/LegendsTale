@@ -410,7 +410,7 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
             </Plate>
           )}
           {hud.scroll && <ScrollCard id={hud.scroll} />}
-          {hud.rival ? <RivalTalk rival={hud.rival} lot={hud.lot} up={hud.clash !== null} onHurry={onHurry} /> : hud.feed.map((line, i) => (
+          {hud.rival ? <RivalTalk rival={hud.rival} lot={hud.lot} up={hud.clash !== null} onHurry={onHurry} /> : hud.feed.slice(0, hud.scales ? 1 : undefined).map((line, i) => ( // (The scales' own bar is where the second would be.)
             <Text key={`${i}${line}`} style={[styles.feed, { opacity: 1 - i * 0.3 }]} numberOfLines={1}>
               {line}
             </Text>

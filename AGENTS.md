@@ -457,3 +457,8 @@ that it no longer fits, update the script; don't just delete it.
   in sim.ts). It says NULLIFIED! (they can't be touched just now) or TOO FAR!, and keeps its meter, mana and cooldown. If
   you give somebody a moment when nothing can hurt them, see that `beyond` knows about it.
 - The testing switch fights at full strength (`BEST` in game.ts), unless `kept.own`.
+- Circles and rings on the ground (`face: 'ground'`, the `circle` prop, a pillar's foot) are bent over it as it lies (`lie.ts`):
+  give them a height just off it. Anything that outlasts one move (Scales of Truth) must ask for `ground(x, z)` each
+  frame, not keep the height it began at: craters come after it.
+- A press is never lost: a quick tap on a spell is a cast however far the thumb slid, the nearest button has it, and a great
+  move pressed up to 0.6 s early is kept (`early.great`). If something can't be done, the button says so.
