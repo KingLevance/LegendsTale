@@ -43,7 +43,7 @@ import { Contact, plainShade } from './contact';
 import { BUMPS, Grass, GROUNDS, GroundMap, groundPaint, waterPaint } from './terrain';
 import { CloudDeck, DECK_REACH, Mist } from './mist';
 import { type DashFrame, Dashes } from './dashes';
-import { modelNow } from './models';
+import { forgetModel, modelNow } from './models';
 import type { ModelName } from './models';
 import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, paletteOf, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
@@ -64,11 +64,12 @@ import type { Input } from './input';
 import type { Way } from './guide';
 import { Guide } from './guideview';
 import { type Marked, Plates } from './plate';
-import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, EMERGE, Gate, INTRO_TIME, LIES, LOOK_UP, type Pickup, PLUNGE_HANG, PLUNGE_SPEED, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
+import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, EMERGE, Gate, INTRO_TIME, LIES, LOOK_UP, closeTo, attended, type Pickup, PLUNGE_HANG, PLUNGE_SPEED, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
 import { CASTS } from './casts';
 import { type CutName, CUTS, isCut } from './cuts';
-import type { Mate } from './pet';
-import { makePet, type PetView } from './petlook';
+import { type Mate, petSize } from './pet';
+import { PetRoom } from './petden';
+import { makePet, petModel, type PetView } from './petlook';
 import { ACTS } from './petway';
 import { deedOf, type DeedId, Doing, FIDGETS, glanceAt, LISTENS, over, regard } from './deeds';
 import { drawnUp, falling, type Fallen, type FallWay, LANDS, rising, RISES } from './falls';
@@ -292,7 +293,9 @@ const SEAT_HIGH = 0.14;
 /** Doors, and desks, with nobody standing at them. */
 /** What's taken off to lie down in. */
 const WORN = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak)$/;
-const UNKEPT = new Set(['meet', 'school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed', 'study']);
+const UNKEPT = new Set(['meet', 'school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed', 'study', 'petroom']);
+/** Mr. Tuck, who's dressed as he always was, and has never been seen with a hair out of place. */
+export const TUCK_LOOK = { outfit: 'vampire' as const, weapon: 'none' as const, dye: '#2f7a62', hair: 'goatee' as const, hairColor: '#aeb4c0', skin: '#dda36c', cape: false, seed: 0.3 };
 /** Where each of them's seen from, and what's looked at: x, y, z, and x, y, z. */
 const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number]> = {
   room: [1.5, 3, 8.4, -0.1, 0.4, -6],
@@ -317,6 +320,9 @@ const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number
   venn: [0.7, 1.8, -1.2, 2.45, 0.78, -4.4],
   study: [3.4, 3.1, 7.4, -0.6, 1.5, -5],
   guest: [2.3, 1.85, -3.4, -0.4, 0.78, -0.8],
+  // (And in the Pet Room: Mr. Tuck behind his counter, and all of it.)
+  tuck: [1.5, 1.85, -5.6, -0.05, 0.85, -10.2],
+  den: [2.4, 4.2, 10.4, 0, 0.2, -4],
 };
 /** His own people, not all the same; and the children, with nothing in their hands. */
 const FRIENDS = [
@@ -900,10 +906,15 @@ export class WorldScene {
   private chamber: Chamber | null = null;
   /** ...or Lantern House. */
   private lodge: Lodge | null = null;
+  private den: PetRoom | null = null;
   private night: NightView | null = null;
   private feather: FeatherView | null = null;
   /** How far the picture's gone over to your bed. */
   private abed = 0;
+  private dear = 0;
+  private dearSide = 0;
+  private dearAt = new THREE.Vector3();
+  private dearOf = new THREE.Vector3();
   private homage = 0;
   private shotAt = new THREE.Vector3();
   private shotOf = new THREE.Vector3();
@@ -1165,7 +1176,8 @@ export class WorldScene {
     }
     if (arena.kind === 'hub') {
       if (arena.school) this.scene.add((this.hall = new Hall(arena.school)).group);
-      if (arena.lodge) this.scene.add((this.lodge = new Lodge(arena.lodge.place, look.robe ?? undefined)).group);
+      if (arena.lodge?.place === 'pets') this.scene.add((this.den = new PetRoom()).group);
+      else if (arena.lodge) this.scene.add((this.lodge = new Lodge(arena.lodge.place, look.robe ?? undefined)).group);
       else if (arena.tower) this.scene.add((this.chamber = new Chamber()).group);
       else {
         const props = buildHubProps(arena.obstacles, arena.heightAt);
@@ -1179,7 +1191,7 @@ export class WorldScene {
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {
         if (UNKEPT.has(s.id)) return;
-        const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : s.id === 'arbiter' ? ARBITER_LOOK : { dye: s.color, tip: s.school ? ELEMENT_COLOR[s.school] : '#ffe27a', seed: i * 0.37, ...PEOPLE[s.school ?? (s.id === 'venn' ? 'contracts' : s.id)] }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
+        const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : s.id === 'arbiter' ? ARBITER_LOOK : s.id === 'tuck' ? TUCK_LOOK : { dye: s.color, tip: s.school ? ELEMENT_COLOR[s.school] : '#ffe27a', seed: i * 0.37, ...PEOPLE[s.school ?? (s.id === 'venn' ? 'contracts' : s.id)] }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
         const [x, z] = s.stand ?? [s.x * 1.08, s.z * 1.08];
         body.root.position.set(x, arena.heightAt(x, z) + (s.id === 'teacher' ? 0.1 : 0), z);
         body.root.rotation.y = Math.atan2(-x, -z);
@@ -2582,6 +2594,29 @@ export class WorldScene {
       cam.position.set(cam.position.x + (-2.2 + sx - cam.position.x) * k, cam.position.y + (3 - cam.position.y) * k, cam.position.z + (1.7 + sz - cam.position.z) * k);
       cam.lookAt(look);
     }
+    // (Gone up to one of the pets: the two of you, from the side there's more room on, and the pet well up out of the way of
+    // what's written under it.)
+    const dear = sim.den && !sim.council ? closeTo(sim) : null;
+    if (dear) {
+      const [ox, oz] = [dear.x - p.x, dear.z - p.z];
+      const o = Math.hypot(ox, oz) || 1;
+      const size = petSize(dear);
+      const r = Math.hypot(dear.x, dear.z) || 1;
+      this.dearSide ||= (oz / o) * -dear.x + (-ox / o) * -dear.z >= 0 ? 1 : -1;
+      const [vx, vz] = [(oz / o) * this.dearSide * 0.85 - (ox / o) * 0.35 - (dear.x / r) * 0.3, (-ox / o) * this.dearSide * 0.85 - (oz / o) * 0.35 - (dear.z / r) * 0.3];
+      const v = Math.hypot(vx, vz) || 1;
+      const far = 2.5 + size * 1.35;
+      const mid = dear.y + dear.high + size * 0.45;
+      const ease = this.dear < 0.02 ? 1 : 1 - Math.exp(-3 * dt);
+      this.dearAt.lerp(this.tmp.set(dear.x + (vx / v) * far, mid + 0.75, dear.z + (vz / v) * far), ease);
+      this.dearOf.lerp(this.tmp.set(dear.x - ox * 0.2, mid - 0.28 - size * 0.12, dear.z - oz * 0.2), ease);
+    } else if (this.dear < 0.05) this.dearSide = 0;
+    this.dear += ((dear ? 1 : 0) - this.dear) * (1 - Math.exp(-(dear ? 4 : 5) * dt));
+    if (this.dear > 0.002) {
+      const look = cam.getWorldDirection(this.tmp).multiplyScalar(5).add(cam.position).lerp(this.dearOf, this.dear);
+      cam.position.lerp(this.dearAt, this.dear);
+      cam.lookAt(look);
+    }
     // (Selwyn, on one knee to the King: from the side, with the two of them in it, and whichever side you aren't.)
     const court = sim.battle?.king;
     const homage = !!court?.arbiter?.rook?.kneel && !!court.who;
@@ -2891,6 +2926,7 @@ export class WorldScene {
     for (let i = shown; i < this.shotProps.length; i++) this.shotProps[i].on = false;
     const cutGlows = this.stage.update(sim, cam, this.bolts, this.particles, dt, this.clock, this.shotProps);
     this.lodge?.update(dt, this.clock, sim.council);
+    this.den?.update(dt, this.clock, sim.den);
     this.hall?.update(dt, this.clock, this.particles, this.bolts);
     // (Lightning going through whoever it has hold of.)
     let live = 0;
@@ -3009,6 +3045,7 @@ export class WorldScene {
     if (this.hall) glows.push(this.hall.glow);
     if (this.chamber) glows.push(this.chamber.glow);
     if (this.lodge) glows.push(this.lodge.glow);
+    if (this.den) glows.push(this.den.glow);
     glows.push(...cutGlows);
     this.snowfall.update(sim.snow, dt);
     const night = this.stage.darkness();
@@ -3479,18 +3516,22 @@ export class WorldScene {
   private leaf: THREE.Mesh | null = null;
   /** Your pet; and whichever's waiting in the city to be. */
   private pets = new Map<Mate, { view: PetView | null; acts: number; drawn: number }>();
+  private mine: Mate | null = null;
   private drawPets(sim: Sim, dt: number, hide: boolean) {
-    const here = [sim.pet, sim.meet];
+    this.mine = sim.pet ?? null;
+    const here = [sim.pet, sim.meet, ...(sim.den?.guests.map((g) => g.m) ?? [])];
     for (const [m, v] of this.pets) {
       if (here.includes(m)) continue;
       // (Grown: the one it was stays till the one it is has loaded.)
-      if (m.kind === sim.pet?.kind && !this.pets.get(sim.pet)?.view) {
-        if (v.view) this.setPet(sim, sim.pet, v.view, v, dt, hide);
+      const now = here.find((o) => o?.kind === m.kind);
+      if (now && !this.pets.get(now)?.view) {
+        if (v.view) this.setPet(sim, now, v.view, v, dt, hide);
         continue;
       }
       if (v.view) {
         this.scene.remove(v.view.obj);
         v.view.dispose();
+        if (this.den) forgetModel(petModel(m.kind, m.age));
       }
       this.pets.delete(m);
     }
@@ -3501,14 +3542,24 @@ export class WorldScene {
         const fresh: { view: PetView | null; acts: number; drawn: number } = { view: null, acts: -1, drawn: 0 };
         v = fresh;
         this.pets.set(m, fresh);
-        void makePet(m.kind, m.age).then((view) => {
-          if (!view) return;
-          if (this.pets.get(m) !== fresh) return view.dispose();
-          fresh.view = view;
-          this.scene.add(view.obj);
-        });
+        void this.fetchPet(m, fresh);
       }
       if (v.view) this.setPet(sim, m, v.view, v, dt, hide);
+    }
+  }
+  private async fetchPet(m: Mate, fresh: { view: PetView | null; acts: number; drawn: number }) {
+    const view = await makePet(m.kind, m.age);
+    if (!view) return;
+    if (this.pets.get(m) !== fresh) return view.dispose();
+    fresh.view = view;
+    this.scene.add(view.obj);
+  }
+  /** Everybody who's in the Pet Room, there before the door's opened. */
+  async callPets(sim: Sim) {
+    for (const { m } of sim.den?.guests ?? []) {
+      const fresh = { view: null, acts: -1, drawn: 0 };
+      this.pets.set(m, fresh);
+      await this.fetchPet(m, fresh).catch(() => {});
     }
   }
   private setPet(sim: Sim, m: Mate, view: PetView, v: { acts: number }, dt: number, hide: boolean) {
@@ -3523,6 +3574,16 @@ export class WorldScene {
       view.body.act(m.act);
     } else if (m.act === null && view.body.moves.act && ACTS[view.body.moves.act] === Infinity) view.body.act(null);
     const { body } = m;
+    if (sim.den) {
+      // (A room full of them: those behind you can wait, and only yours has a shadow with a shape to it.)
+      const cam = this.camera;
+      const to = cam.getWorldDirection(this.tmp);
+      view.obj.visible = (m.x - cam.position.x) * to.x + (m.y + m.high - cam.position.y) * to.y + (m.z - cam.position.z) * to.z > -s;
+      // (Nor is anybody to stand with their nose against the glass, while you're with one of the others.)
+      if (this.dear > 0.4 && sim.den.close && m.kind !== sim.den.close && Math.hypot(m.x - cam.position.x, m.y + m.high - cam.position.y, m.z - cam.position.z) < 1.5 + petSize(m)) view.obj.visible = false;
+      view.obj.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && (o.castShadow = m === sim.pet)));
+      if (!view.obj.visible) return;
+    }
     // (Frozen, or knocked silly: it's as it was.)
     view.update(body && ((body.frozen ?? 0) > 0 || body.stun > 0) ? 0 : dt, { speed: m.speed, turning: m.turning, aloft: Math.min(1, m.high / 0.5), look: m.look, nod: m.nod }, body ? Math.max(0, body.flash / 0.26) : 0);
     this.crowd.blob(m.x, m.y, m.z, (view.kind === 'skyray' ? 0.8 : 0.9) * s * Math.max(0.35, 1 - (m.high + air) * 0.18), sim.arena.slopeAt?.(m.x, m.z, this.slope));
@@ -3554,7 +3615,7 @@ export class WorldScene {
     const says = this.spoke < 0 ? null : speaking(this.spoke, this.spokeN);
     this.spoke = says ? this.spoke + dt : -1;
     // (Or watching what your pet's up to.)
-    const at = c ? (c.who !== 'you' ? this.keepers.find((k) => k.station === c.who)?.body.root.position : null) : !sim.battle && sim.pet?.watched && Math.hypot(p.vx, p.vz) < 0.4 ? sim.pet : null;
+    const at = c ? (c.who !== 'you' ? this.keepers.find((k) => k.station === c.who)?.body.root.position : null) : !sim.battle && attended(sim)?.watched && Math.hypot(p.vx, p.vz) < 0.4 ? attended(sim) : null;
     this.turned2 += ((at ? glanceAt(p.x, p.z, yaw, at.x, at.z) : 0) - this.turned2) * (1 - Math.exp(-4 * dt));
     ch.aside = over(over(does, Math.abs(this.turned2) > 0.002 ? regard(this.turned2) : null), says);
     if (d.id === 'knock') for (const t of [0.52, 0.74, 0.96]) if (was < t && d.t >= t) this.sound('tap', p.x, p.z, 40, 1);
@@ -4694,6 +4755,8 @@ export class WorldScene {
 
   dispose() {
     for (const v of this.pets.values()) v.view?.dispose();
+    // (None of those left behind in the Pet Room is wanted anywhere else.)
+    if (this.den) for (const m of this.pets.keys()) if (m !== this.mine) forgetModel(petModel(m.kind, m.age));
     this.pets.clear();
     const mats = new Set<THREE.Material>();
     const geos = new Set<THREE.BufferGeometry>();

@@ -13,13 +13,13 @@ import { fonts, paper, type } from '../ui/theme';
 import { nameOf } from './Quests';
 
 /** What there is to feed them, in a row. */
-export function SnackRow({ snacks }: { snacks: Hero['snacks'] }) {
+export function SnackRow({ snacks, onPaper }: { snacks: Hero['snacks']; onPaper?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', gap: 10 }}>
       {SNACK_IDS.map((id) => (
         <View key={id} style={styles.snack} accessible accessibilityLabel={`${snacks?.[id] ?? 0} ${SNACKS[id].many}`}>
           <Icon name={id} size={24} />
-          <Text style={styles.count}>{snacks?.[id] ?? 0}</Text>
+          <Text style={[styles.count, onPaper && { color: paper.text }]}>{snacks?.[id] ?? 0}</Text>
         </View>
       ))}
     </View>
@@ -27,7 +27,7 @@ export function SnackRow({ snacks }: { snacks: Hero['snacks'] }) {
 }
 
 /** A button for each sort of snack: press one, and it's eaten. */
-const Snacks = ({ hero, kind, left, dispatch }: { hero: Hero; kind: PetKind; left: number; dispatch: (a: Action) => void }) =>
+export const Snacks = ({ hero, kind, left, dispatch }: { hero: Hero; kind: PetKind; left: number; dispatch: (a: Action) => void }) =>
   SNACK_IDS.map((id) => {
     const has = hero.snacks?.[id] ?? 0;
     return (
@@ -74,10 +74,10 @@ export function PetAbout({ hero, kind, dispatch }: { hero: Hero; kind: PetKind; 
         <View style={{ flex: 1 }}>
           <Text style={styles.pick}>{def.name}</Text>
           <Text style={page.soft}>{def.species} · {AGE_NAME[age]}</Text>
-          {here && <Text style={styles.withYou}>✓ With you</Text>}
+          {here ? <Text style={styles.withYou}>✓ With you</Text> : <Text style={styles.away}>In the Pet Room, at Lantern House</Text>}
         </View>
       </View>
-      <Button wide label={here ? 'Send home' : 'Bring along'} says={here ? `Send ${def.name} home` : `Bring ${def.name} along`} kind={here ? 'plain' : 'primary'} size={36} onPress={() => dispatch({ type: 'pet', id: here ? null : kind })} />
+      <Button wide label={here ? 'To the Pet Room' : 'Bring along'} says={here ? `Send ${def.name} to the Pet Room, at Lantern House` : `Bring ${def.name} along`} kind={here ? 'plain' : 'primary'} size={36} onPress={() => dispatch({ type: 'pet', id: here ? null : kind })} />
       {testing(hero) && (
         <View style={{ flexDirection: 'row', gap: 4 }} accessibilityRole="radiogroup">
           {PET_AGES.map((a) => <View key={a} style={{ flex: 1 }}><Button wide label={AGE_NAME[a]} says={`Testing: ${def.name} as ${a === 'baby' ? 'a baby' : a === 'teen' ? 'a teen' : 'a grown-up'}`} kind={a === age ? 'primary' : 'plain'} size={30} onPress={() => dispatch({ type: 'petAge', id: kind, age: a })} /></View>)}
@@ -123,9 +123,10 @@ function Pet({ hero, kind, dispatch, onFuss }: { hero: Hero; kind: PetKind; disp
           <View style={{ flex: 1 }}>
             <Text style={page.name}>{def.name}</Text>
             <Text style={page.soft}>{def.species}. {def.line}</Text>
+            {here ? <Text style={styles.withYou}>✓ With you</Text> : <Text style={styles.away}>In the Pet Room, at Lantern House</Text>}
           </View>
           {here && onFuss && <Button label="Pet" says={`Pet ${def.name}`} kind="primary" first onPress={onFuss} />}
-          <Button label={here ? 'Send home' : 'Bring along'} says={here ? `Send ${def.name} home` : `Bring ${def.name} along`} kind={here ? 'plain' : 'primary'} onPress={() => dispatch({ type: 'pet', id: here ? null : kind })} />
+          <Button label={here ? 'To the Pet Room' : 'Bring along'} says={here ? `Send ${def.name} to the Pet Room, at Lantern House` : `Bring ${def.name} along`} kind={here ? 'plain' : 'primary'} onPress={() => dispatch({ type: 'pet', id: here ? null : kind })} />
         </View>
         {def.does.map((d, i) => (
           <Text key={d} style={i <= n ? styles.does : styles.later}>{i <= n ? '◆' : '◇'} {i > n ? `${AGE_NAME[PET_AGES[i]]}: ` : ''}{d}</Text>
@@ -152,7 +153,7 @@ export function PetsPage({ hero, dispatch, onFuss }: { hero: Hero; dispatch: (a:
   return (
     <>
       {mine.map((k) => <Pet key={k} hero={hero} kind={k} dispatch={dispatch} onFuss={onFuss} />)}
-      <Text style={page.soft}>You win snacks for them on the King’s Stair: a Spark Biscuit for every step, a Moonberry Tart on every fifth, and a Starfire Cake on every tenth. The one that’s with you comes along to ordinary contracts, on hunts, and up the Stair too.</Text>
+      <Text style={page.soft}>You win snacks for them on the King’s Stair: a Spark Biscuit for every step, a Moonberry Tart on every fifth, and a Starfire Cake on every tenth. The one that’s with you comes along to ordinary contracts, on hunts, and up the Stair too. The others stay in the Pet Room at Lantern House, where you can go and see them.</Text>
       {rest.map((k) => {
         const hint = petHint(hero, k);
         return hint && (
@@ -174,6 +175,7 @@ const styles = StyleSheet.create({
   later: { ...type.body, fontSize: 13, lineHeight: 17, color: paper.soft },
   pick: { ...type.title, fontSize: 18, lineHeight: 22, color: paper.head },
   withYou: { ...type.name, color: paper.good, fontSize: 14 },
+  away: { ...type.small, color: paper.soft, fontSize: 13, lineHeight: 17 },
   owned: { ...type.small, flex: 1, textAlign: 'center', color: paper.soft, fontSize: 11.5, lineHeight: 14 },
   mystery: { fontFamily: fonts.title, fontSize: 54, lineHeight: 62, color: paper.soft, alignSelf: 'center' },
   grown: { ...type.body, fontFamily: fonts.heavy, color: paper.gold },

@@ -527,7 +527,7 @@ const Paid = ({ of, n, what, delay }: { of: 'coin' | 'fame' | 'gem'; n: number; 
 /** Who's come along with you, who else could, and something to eat. (`onFuss`: you're stood next to it.) */
 export function PetsPanel({ hero, dispatch, onClose, onFuss, tabs }: { hero: Hero; dispatch: (a: Action) => void; onClose: () => void; onFuss?: () => void; tabs?: React.ReactNode }) {
   return (
-    <Window title={tabs ? 'Notebook' : 'Pets'} icon="pets" subtitle="One of them can come with you at a time. They grow when you feed them." right={<SnackRow snacks={hero.snacks} />} tabs={tabs} page="pets" onClose={onClose}>
+    <Window title={tabs ? 'Notebook' : 'Pets'} icon="pets" subtitle="One can come with you at a time. The rest are in the Pet Room, at Lantern House." right={<SnackRow snacks={hero.snacks} />} tabs={tabs} page="pets" onClose={onClose}>
       <PetsPage hero={hero} dispatch={dispatch} onFuss={onFuss} />
     </Window>
   );

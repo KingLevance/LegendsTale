@@ -327,6 +327,8 @@ export interface Hero {
   housed?: boolean;
   /** ...and they've been in Venn's room there, and been surprised at it. */
   hosted?: boolean;
+  /** ...and in the Pet Room, where Mr. Tuck last saw each of their pets at this age (see petroom.ts). */
+  petroom?: Partial<Record<PetKind, PetAge>>;
   /** Playtesting with everything there is (see testing.ts): what they really have, and had on. */
   kept?: Pick<Hero, 'staffs' | 'outfits' | 'spells' | 'pets' | 'pet' | 'snacks' | 'loadout' | 'sets' | 'set'>;
   /** Contracts won since the spoils last had a weapon or an outfit in them. */
@@ -493,6 +495,8 @@ export type Action =
   /** (Shown round Lantern House; a warning for Perrin written, and put under the door: see lodge.ts.) */
   | { type: 'housed' }
   | { type: 'hosted' }
+  /** (Been round the Pet Room with Mr. Tuck.) */
+  | { type: 'lookedIn' }
   | { type: 'write' }
   | { type: 'slip' }
   | { type: 'heir' }

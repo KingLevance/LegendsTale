@@ -6,6 +6,7 @@ import { KING } from '../engine/after';
 import { EMBERS, RECORDS } from '../engine/records';
 import { isCause, LANTERN_ID } from '../engine/story';
 import { ELEMENTS, MAGIC } from '../engine/schools';
+import type { PetKind } from '../engine/pets';
 import type { Biome, ContractDef, Element } from '../engine/types';
 import { atHour, BOARD, CASTLE, Coat, GROW, grown, HALLS, lineDist, LODGE, PIECES, Place, placeFor, PLAZA } from './places';
 
@@ -96,8 +97,8 @@ const COVER_HP: Partial<Record<ObstacleKind, number>> = { tree: 100, cactus: 55,
 
 /** (`school`: a school's door; `teacher`: whoever teaches in it; `tower`: the Concord's door; `arbiter`: Selwyn, up in it;
     `leave`: the way out again; `lodge`: Lantern House's door; and in it, whoever keeps it, your door, Perrin's, your
-    desk, and your bed; and Venn's door, and Venn at home.) */
-export type StationId = 'staffs' | 'robes' | 'contracts' | 'rook' | 'school' | 'teacher' | 'tower' | 'arbiter' | 'leave' | 'lodge' | 'tansy' | 'mine' | 'neighbor' | 'desk' | 'bed' | 'study' | 'venn' | 'hob' | 'meet' | 'pet';
+    desk, and your bed; and Venn's door, and Venn at home; and the Pet Room's, and whoever keeps that.) */
+export type StationId = 'staffs' | 'robes' | 'contracts' | 'rook' | 'school' | 'teacher' | 'tower' | 'arbiter' | 'leave' | 'lodge' | 'tansy' | 'mine' | 'neighbor' | 'desk' | 'bed' | 'study' | 'venn' | 'hob' | 'meet' | 'pet' | 'petroom' | 'tuck';
 
 export interface Station {
   id: StationId;
@@ -112,6 +113,8 @@ export interface Station {
   school?: Element;
   /** Where its keeper stands, if it isn't there. */
   stand?: [number, number];
+  /** Which pet it is, if it's one of those. */
+  pet?: PetKind;
 }
 
 /** Who you'd be talking to there, as the quests know them. */
@@ -133,8 +136,8 @@ export interface Arena {
   school?: Element;
   /** Up in the Concord's tower: which of the four advisers are at the table. */
   tower?: string[];
-  /** In Lantern House: down in the hall, in your own room, or in Venn's; and whether Perrin's come out to say hello. */
-  lodge?: { place: 'hall' | 'room' | 'study'; perrin: boolean };
+  /** In Lantern House: down in the hall, in your own room, in Venn's, or with the pets; and whether Perrin's come out to say hello. */
+  lodge?: { place: 'hall' | 'room' | 'study' | 'pets'; perrin: boolean };
   heightAt(x: number, z: number): number;
   /** Battle: which way the ground runs there (its rise per unit along x and along z), into `out`. */
   slopeAt?(x: number, z: number, out: [number, number]): [number, number];
@@ -305,9 +308,10 @@ export function makeTower(council: string[]): Arena {
   return { kind: 'hub', biome: 'city', halfX: HALL_R, halfZ: HALL_R, round: true, walk: HALL_R, tower: council, contract: 'hall-tower', seed: 9, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 8.2 }, { x: 0, z: 8.2 }], points: [], stations };
 }
 
-/** Three of the doors round Lantern House's hall: Venn's, Perrin's, and yours. (Which twelfth of the wall, and so where, and the way it
+/** Four of the doors round Lantern House's hall: the Pet Room's, Venn's, Perrin's, and yours. (Which twelfth of the wall, and so where, and the way it
     faces.) */
 export const doorOf = (bay: number, out = HALL_R): [number, number] => [Math.sin((bay / 12) * Math.PI * 2) * out, Math.cos((bay / 12) * Math.PI * 2) * out];
+export const PETROOM = 3;
 export const STUDY = 6;
 export const NEIGHBOR = 7;
 export const MINE = 8;
@@ -320,22 +324,24 @@ export const STUDY_R = 11;
 export const VENN_DESK = -6.2;
 export const VENN_AT: [number, number] = [2.5, -4.4];
 const thing = (x: number, z: number, r: number, h: number): Obstacle => ({ kind: 'prop', x, z, r, h, rot: 0, s: 1 });
-/** Lantern House: the hall at the bottom of it. (`from`: you've just come out of your room, or Venn's.) */
-export function makeLodge(perrin: boolean, from?: 'room' | 'study'): Arena {
+/** Lantern House: the hall at the bottom of it. (`from`: you've just come out of your room, or Venn's, or the pets'.) */
+export function makeLodge(perrin: boolean, from?: 'room' | 'study' | 'pets'): Arena {
   const [mx, mz] = doorOf(MINE, 12.6);
   const [nx, nz] = doorOf(NEIGHBOR, 12.6);
   const [vx, vz] = doorOf(STUDY, 12.6);
+  const [px, pz] = doorOf(PETROOM, 12.6);
   const stations: Station[] = [
     { id: 'tansy', name: 'Mrs. Tansy', keeper: 'Mrs. Tansy', x: 3.6, z: -4.6, stand: [5.2, -9.4], rot: 0, color: '#8f4a5e' },
     { id: 'mine', name: 'Your Room', keeper: '', x: mx, z: mz, rot: 0, color: '#ffc46a' },
     { id: 'neighbor', name: 'Perrin’s Door', keeper: '', x: nx, z: nz, rot: 0, color: '#b79cff' },
     { id: 'study', name: 'Venn’s Room', keeper: '', x: vx, z: vz, rot: 0, color: '#e9c46a' },
+    { id: 'petroom', name: 'The Pet Room', keeper: '', x: px, z: pz, rot: 0, color: '#8fd6b4' },
     { id: 'leave', name: 'Magacia', keeper: '', x: 0, z: 13.4, rot: Math.PI, color: '#ffc46a' },
   ];
   const obstacles = [thing(3.2, -7.9, 0.9, 1.2), thing(4.6, -7.4, 0.9, 1.2), thing(6, -6.9, 0.9, 1.2), thing(5.2, -9.4, 0.5, 1.8)];
   // The armchairs, and the table by the fire.
   for (const [x, z] of [[8.6, 2.2], [8.6, 6.2], [10, 4.2], [-8.4, 4.6], [-9.4, 7]]) obstacles.push(thing(x, z, 0.9, 1));
-  const [x, z] = from ? doorOf(from === 'room' ? MINE : STUDY, 9.6) : [0, 8.2];
+  const [x, z] = from ? doorOf(from === 'room' ? MINE : from === 'pets' ? PETROOM : STUDY, 9.6) : [0, 8.2];
   return { kind: 'hub', biome: 'city', halfX: HALL_R, halfZ: HALL_R, round: true, walk: HALL_R, lodge: { place: 'hall', perrin }, contract: 'hall-lodge', seed: 10, heightAt: () => 0, obstacles, spawns: [{ x, z }, { x, z }], points: [], stations };
 }
 /** ...and your own room, up some of the stairs. */

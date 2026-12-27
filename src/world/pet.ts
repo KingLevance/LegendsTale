@@ -108,12 +108,13 @@ export interface You {
   pow: number;
 }
 
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const stage = (m: Pick<Mate, 'age'>) => PET_AGES.indexOf(m.age);
 export const petSize = (m: Pick<Mate, 'kind' | 'age'>) => PET_SIZE[m.kind][stage(m)];
 export const flies = (k: PetKind) => k === 'skyray' || k === 'windsprite' || k === 'starowl';
 const FLOATS: Partial<Record<PetKind, [number, number, number]>> = { skyray: [1, 1.5, 2.3], windsprite: [0.8, 0.8, 0.7], starowl: [1, 1.15, 1.3] };
-const cruise = (m: Mate) => FLOATS[m.kind]?.[stage(m)] ?? 0;
+/** How high it flies, if it does. */
+export const cruise = (m: Mate) => FLOATS[m.kind]?.[stage(m)] ?? 0;
 /** Its share of your health; and how long it's out for. */
 export const PET_HP = [0.6, 0.9, 1.3];
 export const OUT_FOR = 20;
@@ -136,7 +137,7 @@ export function doing(m: Mate, act: ActId | null) {
 }
 
 /** Off to somewhere: turned toward it, and as fast as there's need of. Says how far there is to go. */
-function go(m: Mate, kit: PetKit, x: number, z: number, stop: number, dt: number, top = 10.5) {
+export function go(m: Mate, kit: PetKit, x: number, z: number, stop: number, dt: number, top = 10.5) {
   const [dx, dz] = [x - m.x, z - m.z];
   const d = Math.hypot(dx, dz);
   const want = d > stop ? Math.min(top, 1.2 + (d - stop) * 2.6) : 0;
@@ -150,7 +151,7 @@ function go(m: Mate, kit: PetKit, x: number, z: number, stop: number, dt: number
   if (m.speed > 0) kit.move(m, Math.sin(m.yaw) * m.speed * dt, Math.cos(m.yaw) * m.speed * dt, Math.min(0.7, 0.3 + petSize(m) * 0.18));
   return d;
 }
-function face(m: Mate, yaw: number, dt: number, rate = 6) {
+export function face(m: Mate, yaw: number, dt: number, rate = 6) {
   const by = wrap(yaw - m.yaw) * (1 - Math.exp(-rate * dt));
   m.yaw += by;
   m.turning = dt > 0 ? by / dt : 0;
@@ -459,6 +460,13 @@ export function begin(m: Mate, kit: { random(): number }, asked = false) {
   m.t = 0;
   m.next = 16 + kit.random() * 14;
 }
+/** You've gone off in the middle of it. */
+export function leaveOff(m: Mate) {
+  m.moment = null;
+  m.you = null;
+  m.watched = false;
+  if (m.act && LASTS[m.act] === undefined) doing(m, null);
+}
 function idles(m: Mate, kit: PetKit, you: You, dt: number, won: boolean) {
   const away = Math.hypot(you.x - m.x, you.z - m.z);
   if (you.here && away > 18) {
@@ -471,12 +479,7 @@ function idles(m: Mate, kit: PetKit, you: You, dt: number, won: boolean) {
     doing(m, 'joy');
   }
   if (you.moving || !you.here) {
-    if (m.moment || m.still > 0) {
-      m.moment = null;
-      m.you = null;
-      m.watched = false;
-      if (m.act && LASTS[m.act] === undefined) doing(m, null);
-    }
+    if (m.moment || m.still > 0) leaveOff(m);
     m.still = 0;
   } else m.still += dt;
   if (m.moment) return plays(m, kit, you, dt);
@@ -498,7 +501,8 @@ function idles(m: Mate, kit: PetKit, you: You, dt: number, won: boolean) {
     m.moment = all[Math.floor(kit.random() * all.length)];
   }
 }
-function plays(m: Mate, kit: PetKit, you: You, dt: number) {
+/** The moment it's having with you, gone on with. */
+export function plays(m: Mate, kit: PetKit, you: You, dt: number) {
   const list = m.moment!;
   m.watched = true;
   if (m.beat < 0) start(m.from);

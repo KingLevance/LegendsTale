@@ -103,6 +103,10 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   light in each is found by the colours it's painted in, so it goes on working once they've bones. Their models carry
   three numbers a point (red: thin, green: wing, blue: sky seen) put there by `scripts/prep-pets.py`. Nobody's given one
   yet. In a test page, `__makePet(kind, age)` makes one.
+- The Pet Room (Lantern House): `src/world/petroom.ts` has where things are and what the pets that aren't with you do
+  (`sim.den`; no three in it, so it's tested), `src/world/petden.ts` draws it, `src/engine/petroom.ts` is Mr. Tuck's talk.
+  Their models are loaded for that room only, and let go of on the way out (`forgetModel`). The world doesn't stop in there
+  while a panel's up, as it does everywhere else.
 - Pyre Beast's times, its phoenix's path and how it holds itself are tables in `src/world/phoenixway.ts`; the phoenix is
   drawn in `phoenix.ts` (one model, bent in the vertex shader: the one ridden, the vast one and the little one), its
   other props are in `props25.ts` and the script in `pyrebeast.ts`. Upright, its wings go up and down with `sweep`.

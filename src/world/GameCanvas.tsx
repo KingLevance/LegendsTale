@@ -6,7 +6,7 @@ import { soundCost } from '../audio/sound';
 import { mark, marksBetween } from '../ui/marks';
 import { colors, type } from '../ui/theme';
 import { warmFxQuietly } from './fxkit';
-import { makePet } from './petlook';
+import { makePet, petModel } from './petlook';
 import { CHARACTER_MODELS, rosterModels, TOWN_MODELS, YARD_MODELS } from './characters';
 import { STAIR_MODELS } from './climb';
 import { modelNow, preloadModels, SUMMONED } from './models';
@@ -83,18 +83,20 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
       if (!opened.current) onReady?.();
       opened.current = true;
     };
-    const quiet = c ? 'Mustering the armies…' : runtime.sim.arena.tower ? 'Climbing the stairs…' : runtime.sim.arena.school ? 'Finding a seat…' : 'Waking the townsfolk…';
+    const quiet = c ? 'Mustering the armies…' : runtime.sim.arena.tower ? 'Climbing the stairs…' : runtime.sim.den ? 'Finding the pets…' : runtime.sim.arena.school ? 'Finding a seat…' : 'Waking the townsfolk…';
     onLoad?.(0.05, quiet);
     // (Only a fight waits for what the hero's spells call up, or the weapon's special move: each is most of a second to
     // unpack on a phone, and somebody carrying the greatest of them had to sit through five before they saw the title.)
     const summons = [...runtime.loadout.spells, specialFor(runtime.loadout)].flatMap((id) => (id && SUMMONED[id]) || []);
     const wanted = c ? [...CHARACTER_MODELS, ...rosterModels(c.employer, c.enemy, c.like ?? c.id), ...(c.hunt ? [c.hunt.model] : []), ...(runtime.sim.battle?.climb ? STAIR_MODELS : []), ...summons] : [...TOWN_MODELS, ...(!backdrop && runtime.sim.units.length ? YARD_MODELS : [])];
+    // (And in the Pet Room, whoever's in there, and who looks after them.)
+    if (runtime.sim.den) wanted.push('vampire', ...runtime.sim.den.guests.map((g) => petModel(g.m.kind, g.m.age)));
     const models = preloadModels(['places', ...wanted, ...heroModels(runtime.look ?? look)], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
     await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);
     // (The rest come in behind the game: what's about in the town first, then what's likeliest to be wanted next.)
     void models.then(warmFxQuietly).then(() => preloadModels(['mAnimals', ...YARD_MODELS, ...summons, ...CHARACTER_MODELS, 'paladin', ...Object.values(SUMMONED).flat()], undefined, true));
     if (!alive.current) return;
-    await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.arena.school || runtime.sim.arena.tower ? 'Lighting the candles…' : 'Raising Magacia…');
+    await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.den ? 'Making eight beds…' : runtime.sim.arena.school || runtime.sim.arena.tower ? 'Lighting the candles…' : 'Raising Magacia…');
     if (!alive.current) return;
     try {
       let { w, h } = size();
@@ -112,6 +114,8 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
       const wait = Platform.OS !== 'web' && typeof flushEXP === 'function' ? () => flushEXP.call(gl) : null;
       if (!backdrop) {
         await step(0.9, 'Readying your spells…');
+        if (!alive.current) return;
+        await ws.callPets(runtime.sim);
         if (!alive.current) return;
         ws.prewarm(renderer, !!runtime.sim.battle, runtime.sim, runtime.needs());
         wait?.();

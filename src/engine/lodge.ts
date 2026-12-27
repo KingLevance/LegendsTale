@@ -3,6 +3,7 @@
    you write on the way to keeping the Concord standing. (The place itself is in world/lodge.ts.) */
 import { free, jobOf } from './after';
 import type { Goal } from './goal';
+import { petsOf } from './pets';
 import { underWay } from './quests';
 import { letterFor, rookInTown, storyOf } from './story';
 import type { TowerLine } from './tower';
@@ -54,6 +55,8 @@ export function letter(hero: Hero): Letter | null {
 /** Mrs. Tansy, the rest of the time. */
 export function tansySays(hero: Hero): string {
   const { choice, ending } = storyOf(hero);
+  // (Till you've been and seen for yourself.)
+  if (!hero.petroom && petsOf(hero).length) return 'Have you been to the Pet Room, dear? It’s the green door with the paw over it. That’s where your pets go when they’re not out with you. Mr. Tuck makes a great fuss of them.';
   if (free(ending)) return 'Perrin’s home again! I can hear him practicing conversations through the wall. I’ve missed it.';
   if (choice) return 'Nobody’s seen Perrin in days, but every morning the bed’s been slept in. I haven’t told anybody.';
   const lines = [

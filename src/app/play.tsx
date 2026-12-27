@@ -9,6 +9,7 @@ import { BattleHud, ExamHud, HubHud, MyDraw, Weighed } from '../components/Hud';
 import { MoveBanner } from '../components/MoveBanner';
 import { AfterPanel, KingPanel, LicensePanel, NotebookPanel, PetsPanel, PapersPanel, PayoutPanel, RookPanel, SkipPanel, StairPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
 import { LodgePanel } from '../components/LodgePanel';
+import { GuestPanel, TuckPanel } from '../components/PetRoom';
 import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
 import { Inventory, Trial } from '../components/Inventory';
@@ -86,7 +87,7 @@ const visitDoor = (s: Station) => door.visit(s);
 const examMode = (): Mode => ({ kind: 'exam', seed: Math.floor(Math.random() * 1e6) });
 
 /** In Lantern House: who's talked to with the hall, or the room, for a picture. */
-const LODGE_PANEL = new Set<string>(['tansy', 'desk', 'neighbor', 'mine', 'study']);
+const LODGE_PANEL = new Set<string>(['tansy', 'desk', 'neighbor', 'mine', 'study', 'petroom']);
 
 function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
   const [panel, setPanel] = useState<Station | null>(null);
@@ -145,6 +146,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     setLeaving(false);
     // (The first time in at Lantern House, there's somebody waiting to show you round.)
     if (next.kind === 'lodge' && !state.hero.housed) setPanel(w.runtime.sim.arena.stations.find((s) => s.id === 'tansy')!);
+    // (Nor would Mr. Tuck let you past him the first time without a word.)
+    if (next.kind === 'pets' && !state.hero.petroom) setPanel(w.runtime.sim.arena.stations.find((s) => s.id === 'tuck')!);
     // (And Venn's got something to say to you, or you've never been in there before.)
     if (next.kind === 'study' && (!state.hero.hosted || vennWaiting(state.hero))) setPanel(w.runtime.sim.arena.stations.find((s) => s.id === 'venn')!);
     setWorld(w);
@@ -157,13 +160,17 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   /** Up to a station: through a school's door, one way or the other, or whatever window it has. */
   const visit = (s: Station) => {
     if (s.id === 'school') go({ kind: 'school', school: s.school! });
-    else if (s.id === 'leave') go(mode.kind === 'room' || mode.kind === 'study' ? { kind: 'lodge', from: mode.kind } : { kind: 'hub', from: mode.kind === 'lodge' ? 'lodge' : s.school ?? 'tower' });
+    else if (s.id === 'leave') go(mode.kind === 'room' || mode.kind === 'study' || mode.kind === 'pets' ? { kind: 'lodge', from: mode.kind } : { kind: 'hub', from: mode.kind === 'lodge' ? 'lodge' : s.school ?? 'tower' });
     else if (s.id === 'lodge') go({ kind: 'lodge' });
     else if (s.id === 'bed') runtime.lie();
     // (You're shown round before you're let loose in it.)
     else if (s.id === 'mine' && state.hero.housed) go({ kind: 'room' });
     else if (s.id === 'study' && state.hero.housed) go({ kind: 'study' });
-    else if (s.id === 'desk' && (!letterFor(state.hero) || storyOf(state.hero).wrote)) setNotes(true);
+    else if (s.id === 'petroom' && state.hero.housed) go({ kind: 'pets' });
+    else if (s.id === 'pet' && mode.kind === 'pets') {
+      runtime.goUp(s.pet!);
+      setPanel(s);
+    } else if (s.id === 'desk' && (!letterFor(state.hero) || storyOf(state.hero).wrote)) setNotes(true);
     else if (s.id === 'tower') {
       if (towerOpen(state.hero)) go({ kind: 'tower' });
     }
@@ -338,7 +345,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   // (And the same in the middle of a truce, with nobody fighting.)
   const spoken = hud.exam?.waits ? hud.exam : hud.rival?.waits ? hud.rival : null;
   const heeding = !!spoken;
-  const talking = !!panel && (panel.id === 'arbiter' || panel.id === 'venn' || LODGE_PANEL.has(panel.id));
+  const talking = !!panel && (panel.id === 'arbiter' || panel.id === 'venn' || panel.id === 'tuck' || (panel.id === 'pet' && mode.kind === 'pets') || LODGE_PANEL.has(panel.id));
   return (
     <View style={styles.root}>
       {/* A new world builds a fresh scene. (Each of these needs a key of its own: two alike and React can leave the old
@@ -367,7 +374,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
         </PadLayer>
       )}
       <PadLayer flat on={!hud.cut}>
-      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} hero={dressed.hero} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => (contract.id === STAIR ? runtime.comeDown() : go({ kind: 'hub' }))} onHurry={() => runtime.hurryExam()} onTaken={(share, sides) => runtime.take(share, sides)} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} hero={state.hero} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} onTaken={(share, sides) => runtime.take(share, sides)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && !telling && <HubHud away={paused} borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} dispatch={dispatch} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
+      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} hero={dressed.hero} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => (contract.id === STAIR ? runtime.comeDown() : go({ kind: 'hub' }))} onHurry={() => runtime.hurryExam()} onTaken={(share, sides) => runtime.take(share, sides)} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} hero={state.hero} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} onTaken={(share, sides) => runtime.take(share, sides)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && !telling && <HubHud away={paused} borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} dispatch={dispatch} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' || mode.kind === 'pets' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
       </PadLayer>
       <PadLayer>
       {wardrobe && (
@@ -383,12 +390,25 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
         />
       )}
       {notes && <NotebookPanel hero={state.hero} dispatch={dispatch} onAccept={mode.kind === 'hub' ? (c) => (setNotes(false), accept(c)) : undefined} onClose={() => setNotes(false)} />}
-      {panel?.id === 'pet' && <PetsPanel hero={state.hero} dispatch={dispatch} onFuss={() => (setPanel(null), runtime.fuss())} onClose={() => setPanel(null)} />}
+      {panel?.id === 'pet' && mode.kind === 'pets' && (
+        <GuestPanel
+          hero={state.hero}
+          kind={panel.pet!}
+          dispatch={dispatch}
+          onFuss={() => runtime.fuss(panel.pet)}
+          onClose={() => {
+            runtime.goUp(null);
+            setPanel(null);
+          }}
+        />
+      )}
+      {panel?.id === 'tuck' && <TuckPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
+      {panel?.id === 'pet' && mode.kind !== 'pets' && <PetsPanel hero={state.hero} dispatch={dispatch} onFuss={() => (setPanel(null), runtime.fuss())} onClose={() => setPanel(null)} />}
       {panel?.id === 'rook' && <RookPanel hero={state.hero} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel?.id === 'arbiter' && <TowerPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel?.id === 'venn' && <StudyPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel && LODGE_PANEL.has(panel.id) && <LodgePanel key={panel.id} at={panel.id as 'tansy'} hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
-      {panel && panel.id !== 'pet' && panel.id !== 'rook' && panel.id !== 'arbiter' && panel.id !== 'venn' && !LODGE_PANEL.has(panel.id) && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} onTry={(id) => (setTrial({ staff: id }), setPanel(null))} />}
+      {panel && panel.id !== 'pet' && panel.id !== 'rook' && panel.id !== 'arbiter' && panel.id !== 'venn' && panel.id !== 'tuck' && !LODGE_PANEL.has(panel.id) && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} onTry={(id) => (setTrial({ staff: id }), setPanel(null))} />}
       {leaving && !passed && <SkipPanel first={world.first} onStay={() => setLeaving(false)} onLeave={leaveExam} />}
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
       {hud.siege?.reading && !hud.over && <PapersPanel key={hud.siege.reading} which={hud.siege.reading} hero={state.hero} onDone={() => runtime.putAway()} />}

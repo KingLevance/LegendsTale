@@ -298,7 +298,8 @@ export function deedOf(sim: Sim): DeedId | null {
   }
   const b = sim.battle;
   const p = sim.player;
-  if (!b && sim.pet?.you && !p.travel) return sim.pet.you;
+  const m = sim.den?.guests.find((g) => g.m.you)?.m ?? sim.pet;
+  if (!b && m?.you && !p.travel) return m.you;
   if (!b || p.down > 0 || p.travel || sim.cut || !p.onGround) return null;
   const n = b.night;
   if (n?.page || (b.siege?.stage === 'reading' && !b.siege.read)) return 'read';
