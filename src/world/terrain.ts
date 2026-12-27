@@ -5,8 +5,10 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Arena } from './arena';
 import { paint, RIM_LIGHT } from './art';
-import { NOISE } from './noise';
+import type { Contact } from './contact';
+import { NOISE, NOISE_SLOPE } from './noise';
 import { fieldDepth, lineDist } from './places';
+import { glint, SHINE } from './shine';
 import { snowyGrass, snowyGround } from './snow';
 
 export interface GroundLook {
@@ -22,6 +24,8 @@ export interface GroundLook {
   grass: { much: number; tall: number; tip: string; root?: number; reeds?: boolean };
   /** Water: shallow, deep, and the line it leaves along its edge. */
   water: [string, string, string];
+  /** What the bare ground is, if it isn't turf: sand lies in ripples, and snow in drifts. */
+  lies?: 'sand' | 'snow';
 }
 export const GROUNDS: Record<string, GroundLook> = {
   border: { road: '#b89560', stone: '#a9a194', till: '#7a5636', furrows: true, sheet: '#4b4440', icy: false, grass: { much: 0.95, tall: 0.62, tip: '#c3e06a', reeds: true }, water: ['#6fc4c6', '#2179ad', '#e8fbff'] },
@@ -29,12 +33,12 @@ export const GROUNDS: Record<string, GroundLook> = {
   exam: { road: '#d9c39a', stone: '#d8cbb4', till: '#8a6a48', furrows: false, sheet: '#6a5f58', icy: false, grass: { much: 0.6, tall: 0.45, tip: '#d9d97a' }, water: ['#6fc4c6', '#2179ad', '#e8fbff'] },
   stair: { road: '#d8c7b4', stone: '#cabfc6', till: '#8a7a70', furrows: false, sheet: '#6a5f68', icy: false, grass: { much: 0, tall: 0.4, tip: '#d9d0c0' }, water: ['#d8c4dc', '#a897c8', '#ffffff'] },
   bog: { road: '#7f7458', stone: '#77796c', till: '#4f4a36', furrows: false, sheet: '#3f4636', icy: false, grass: { much: 0.85, tall: 0.72, tip: '#a9ad5c', reeds: true }, water: ['#6f8a5c', '#25403a', '#b9c98a'] },
-  dunes: { road: '#f3d9a6', stone: '#d8b084', till: '#c98f58', furrows: false, sheet: '#8a6a50', icy: false, grass: { much: 0.1, tall: 0.7, tip: '#d8cf86', reeds: true }, water: ['#6fd8c8', '#1a8f9c', '#ffffff'] },
+  dunes: { road: '#f3d9a6', stone: '#d8b084', till: '#c98f58', furrows: false, sheet: '#8a6a50', icy: false, grass: { much: 0.1, tall: 0.7, tip: '#d8cf86', reeds: true }, water: ['#6fd8c8', '#1a8f9c', '#ffffff'], lies: 'sand' },
   crypt: { road: '#8d8290', stone: '#9b94a4', till: '#5a5060', furrows: false, sheet: '#3f3a48', icy: false, grass: { much: 0.7, tall: 0.55, tip: '#b9b276' }, water: ['#7f8fa0', '#3a4a66', '#d8d0ec'] },
-  pass: { road: '#b9c4d6', stone: '#a4b0c2', till: '#94a4ba', furrows: false, sheet: '#9fd4ee', icy: true, grass: { much: 0.22, tall: 0.5, tip: '#d9e6dc' }, water: ['#a8dcee', '#3b7fae', '#ffffff'] },
+  pass: { road: '#b9c4d6', stone: '#a4b0c2', till: '#94a4ba', furrows: false, sheet: '#9fd4ee', icy: true, grass: { much: 0.22, tall: 0.5, tip: '#d9e6dc' }, water: ['#a8dcee', '#3b7fae', '#ffffff'], lies: 'snow' },
   mind: { road: '#b9aebb', stone: '#bdb5c6', till: '#8d8194', furrows: false, sheet: '#8a8494', icy: false, grass: { much: 0.6, tall: 0.55, tip: '#e2dcb8' }, water: ['#b9c4d6', '#7484a4', '#ffffff'] },
-  eskerfell: { road: '#a9b6cc', stone: '#97a5bb', till: '#8898b0', furrows: false, sheet: '#9fd4ee', icy: true, grass: { much: 0.16, tall: 0.5, tip: '#cddbe4' }, water: ['#a8dcee', '#3b7fae', '#ffffff'] },
-  nest: { road: '#a3b2c9', stone: '#8fa0b8', till: '#8898b0', furrows: false, sheet: '#8ccbe8', icy: true, grass: { much: 0.18, tall: 0.55, tip: '#cddbe4' }, water: ['#9ad4ec', '#34719e', '#ffffff'] },
+  eskerfell: { road: '#a9b6cc', stone: '#97a5bb', till: '#8898b0', furrows: false, sheet: '#9fd4ee', icy: true, grass: { much: 0.16, tall: 0.5, tip: '#cddbe4' }, water: ['#a8dcee', '#3b7fae', '#ffffff'], lies: 'snow' },
+  nest: { road: '#a3b2c9', stone: '#8fa0b8', till: '#8898b0', furrows: false, sheet: '#8ccbe8', icy: true, grass: { much: 0.18, tall: 0.55, tip: '#cddbe4' }, water: ['#9ad4ec', '#34719e', '#ffffff'], lies: 'snow' },
   elderhay: { road: '#a5946a', stone: '#a3a592', till: '#6d5236', furrows: false, sheet: '#4b4440', icy: false, grass: { much: 1, tall: 0.72, tip: '#b6dc68' }, water: ['#6fc4c6', '#2179ad', '#e8fbff'] },
   recordhouse: { road: '#b39a72', stone: '#a7a49c', till: '#6d5236', furrows: false, sheet: '#4b4440', icy: false, grass: { much: 0.95, tall: 0.6, tip: '#a9c96a' }, water: ['#6fa4b6', '#21507d', '#d8ebff'] },
   kingshill: { road: '#d6c49c', stone: '#cfc6b4', till: '#8a6a48', furrows: false, sheet: '#6a5f58', icy: false, grass: { much: 0.9, tall: 0.5, tip: '#d8d87c' }, water: ['#6fc4c6', '#2179ad', '#e8fbff'] },
@@ -141,49 +145,98 @@ export class GroundMap {
   }
 }
 
+/** How hard the ground's bumps catch the light, and how far off the finest and the broadest of them can still be made out (past
+    that they'd only shimmer). The first is let down to nothing when the phone's struggling (see `setQuality` in scene.ts). */
+export const BUMPS = { value: 1 };
+const NEAR = '1.0 - smoothstep(9.0, 26.0, off)';
+const FAR = '1.0 - smoothstep(22.0, 60.0, off)';
+/** What each kind of ground is like underfoot: its lumps, its grit, its ripples, its drifts. */
+const LIES: Record<NonNullable<GroundLook['lies']> | 'turf', [number, number, number, number]> = {
+  turf: [0.2, 0.034, 0, 0],
+  sand: [0.1, 0.02, 1, 0],
+  snow: [0.15, 0.016, 0, 1],
+};
+
+/** The colour the ground goes under something that hides all of the sky from it. */
+const UNDER = '0.3, 0.32, 0.42';
+
 const v2 = (a: Arena) => new THREE.Vector2(a.halfX, a.halfZ);
 
-/** The ground's paint: its own colours (at its corners), and over them what the map says lies there. (It needs a
-    `burn` for each corner: how far it's been blown bare.) */
-export function groundPaint(arena: Arena, map: GroundMap, look: GroundLook): THREE.MeshPhongMaterial {
+/** The ground's paint: its own colours (at its corners), over them what the map says lies there, and over it all the shade of
+    whatever stands on it. (It needs a `burn` for each corner: how far it's been blown bare.) All of it's bumpy: the noise that
+    colours it is its lie too, so what's pale stands up and catches the sun, and no more is asked of the phone for it than
+    the slope of what's been worked out already. */
+export function groundPaint(arena: Arena, map: GroundMap, look: GroundLook, contact: Contact, sunUp: number): THREE.MeshPhongMaterial {
+  // (The lower the sun, the more it makes of the same bump: they're all let down to look as they do under a sun halfway up.)
+  const low = Math.min(1, Math.tan((sunUp * Math.PI) / 180) / 0.84);
   const m = paint('#ffffff', { vertexColors: true, shininess: 10, specular: '#0a0a0a' });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uRim: RIM_LIGHT,
       uMap: { value: map.tex },
+      uFoot: { value: contact.tex },
       uHalf: { value: v2(arena) },
       uRoad: { value: new THREE.Color(look.road) },
       uStone: { value: new THREE.Color(look.stone) },
       uTill: { value: new THREE.Color(look.till) },
       uSheet: { value: new THREE.Color(look.sheet) },
-      uKind: { value: new THREE.Vector2(look.furrows ? 1 : 0, look.icy ? 1 : 0) },
+      uKind: { value: new THREE.Vector3(look.furrows ? 1 : 0, look.icy ? 1 : 0, low) },
+      uLies: { value: new THREE.Vector4(...LIES[look.lies ?? 'turf']) },
+      uBumps: BUMPS,
     });
     shader.vertexShader = 'attribute float burn;\nvarying float vBurn;\nvarying vec3 vAt;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBurn = burn;\nvAt = position;');
     shader.fragmentShader = `uniform vec3 uRim;
-uniform sampler2D uMap;
+uniform sampler2D uMap, uFoot;
 uniform vec2 uHalf;
 uniform vec3 uRoad, uStone, uTill, uSheet;
-uniform vec2 uKind;
+uniform vec3 uKind;
+uniform vec4 uLies;
+uniform float uBumps;
 varying float vBurn;
 varying vec3 vAt;
-${NOISE}
-` + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+${NOISE}${NOISE_SLOPE}
+` + shader.fragmentShader.replace('void main() {', `${SHINE}
+void main() {`).replace('#include <color_fragment>', `#include <color_fragment>
+// (Which way the bumps lean, how polished it is there, and how much of the sky what stands about it hides.)
+vec2 lsLean = vec2(0.0);
+float lsIce = 0.0, lsShade = 0.0;
 {
   vec2 p = vAt.xz + 300.0;
-  float n1 = noise(p * 0.32, 1e4), n2 = noise(p * 1.7, 1e4), n3 = noise(p * 6.0, 1e4);
+  float off = length(vViewPosition);
+  float near = ${NEAR}, far = ${FAR};
+  vec3 s1 = noiseSlope(p * 0.32, 1e4);
+  float n1 = s1.x;
+  vec3 s2 = noiseSlope(p * 1.7, 1e4), s3 = noiseSlope(p * 6.0, 1e4);
+  float n2 = s2.x, n3 = s3.x;
+  vec2 lumps = s2.yz * 1.7 * far, grit = s3.yz * 6.0 * near;
+  lsLean = lumps * uLies.x + grit * uLies.y + s1.yz * 0.3 * uLies.w;
   vec3 c = diffuseColor.rgb;
   // Broad patches, tufts and grit: no stretch of it all one colour.
   c *= 0.80 + 0.20 * n1 + 0.14 * n2 + 0.10 * n3;
   c = mix(c, c * vec3(1.13, 1.04, 0.78), smoothstep(0.45, 0.8, n1) * 0.7);
+  if (uLies.z > 0.0) {
+    // Ripples the wind has left, wandering, and dying out here and there.
+    vec2 way = vec2(5.2, 11.5);
+    float wave = dot(p, way) + 7.0 * n1 + 2.2 * n2;
+    float lie = uLies.z * near * smoothstep(0.25, 0.6, n1 * 0.6 + n2 * 0.4);
+    lsLean += (way + 2.2 * 1.7 * s2.yz) * cos(wave) * 0.034 * lie;
+    c *= 1.0 + 0.055 * sin(wave) * lie;
+  }
   float keep = 1.0 - smoothstep(0.1, 0.5, vBurn);
   vec2 uv = (vAt.xz + uHalf) / (2.0 * uHalf);
   vec2 rim = step(abs(vAt.xz), uHalf - 0.5);
-  vec4 k = texture2D(uMap, uv) * rim.x * rim.y * keep;
+  float inside = rim.x * rim.y;
+  vec4 k = texture2D(uMap, uv) * inside * keep;
+  // (More than the plain sum of it: a painter would lean on it, and the sun that's lighting the place takes some of it back.)
+  lsShade = 1.0 - texture2D(uFoot, uv).r * inside;
+  lsShade = 1.0 - lsShade * lsShade * lsShade;
   float ragged = (n2 - 0.5) * 0.26 + (n3 - 0.5) * 0.12;
   float till = smoothstep(0.44, 0.54, k.b + ragged * 0.6);
   if (till > 0.0) {
-    float row = uKind.x * (0.5 + 0.5 * sin(p.x * 5.2 + sin(p.y * 0.4) * 0.5));
+    float turn = p.x * 5.2 + sin(p.y * 0.4) * 0.5;
+    float row = uKind.x * (0.5 + 0.5 * sin(turn));
     c = mix(c, uTill * (0.72 + 0.4 * n2 + 0.5 * row * row), till);
+    lsLean = mix(lsLean, lumps * 0.16 + grit * 0.035 + vec2(uKind.x * cos(turn) * 0.75 * far, 0.0), till);
   }
   float sheet = smoothstep(0.44, uKind.y > 0.5 ? 0.5 : 0.62, k.a + ragged * 0.8);
   if (sheet > 0.0) {
@@ -191,17 +244,24 @@ ${NOISE}
     if (uKind.y > 0.5) {
       // Ice: clouded, crazed with white cracks, its edge a rim of snow.
       float a = abs(noise(p * 0.5 + 9.0 * n1, 1e4) - 0.5), b = abs(noise(p * 1.1 + 40.0, 1e4) - 0.5);
+      float white = 1.0 - smoothstep(0.0, 0.12, k.a - 0.5);
       s = uSheet * (0.72 + 0.34 * n1) + 0.5 * (1.0 - smoothstep(0.0, 0.02, a)) + 0.3 * (1.0 - smoothstep(0.0, 0.025, b));
-      s += 0.35 * (1.0 - smoothstep(0.0, 0.12, k.a - 0.5));
+      s += 0.35 * white;
+      lsIce = sheet * (1.0 - white);
     }
     c = mix(c, s, sheet);
+    // (Smooth, but for a slow swell in it.)
+    lsLean *= 1.0 - (uKind.y > 0.5 ? 0.86 : 0.3) * sheet;
   }
   float road = smoothstep(0.40, 0.56, k.r + ragged);
   if (road > 0.0) {
     // Trodden pale down the middle, with stones in it.
+    vec3 bed = noiseSlope(p * 2.6, 1e4);
+    float stones = smoothstep(0.78, 0.84, bed.x) * 0.6;
     vec3 r = uRoad * (0.74 + 0.22 * n2 + 0.2 * n3) * (0.86 + 0.22 * smoothstep(0.5, 0.95, k.r));
-    r = mix(r, uStone * 1.05, smoothstep(0.78, 0.84, noise(p * 2.6, 1e4)) * 0.6);
+    r = mix(r, uStone * 1.05, stones);
     c = mix(c, r, road * 0.92);
+    lsLean = mix(lsLean, lumps * 0.12 + grit * 0.025 + bed.yz * 2.6 * (0.035 + 0.2 * stones) * far, road);
   }
   float paved = smoothstep(0.46, 0.5, k.g + ragged * 0.8);
   if (paved > 0.0) {
@@ -209,16 +269,33 @@ ${NOISE}
     vec2 q = p * vec2(0.72, 1.0);
     float course = floor(q.y);
     q.x += 0.5 * mod(course, 2.0) + 0.23 * hash(vec2(course, 3.0));
-    vec2 f = abs(fract(q) - 0.5);
+    vec2 g = fract(q) - 0.5, f = abs(g);
     float id = hash(vec2(floor(q.x), course));
-    float slab = 1.0 - smoothstep(0.42, 0.47, max(f.x * 0.98, f.y) + (n3 - 0.5) * 0.05);
+    float edge = max(f.x * 0.98, f.y) + (n3 - 0.5) * 0.05;
+    float slab = 1.0 - smoothstep(0.42, 0.47, edge);
     vec3 s = mix(c * 0.62, uStone * (0.72 + 0.34 * id + 0.16 * n3), slab);
-    c = mix(c, s, paved * step(0.09, id));
+    float laid = paved * step(0.09, id);
+    c = mix(c, s, laid);
+    // Each settled its own way, and worn round at its edges.
+    vec2 fall = f.x * 0.98 > f.y ? vec2(-sign(g.x), 0.0) : vec2(0.0, -sign(g.y));
+    vec2 tip = (fract(id * vec2(37.0, 91.0)) - 0.5) * 0.17;
+    lsLean = mix(lsLean, (tip + fall * smoothstep(0.34, 0.45, edge) * 0.6) * far + grit * 0.02, laid);
+  }
+  // Snow has a grain here and there that catches the light.
+  if (uLies.w > 0.0 && near > 0.0) {
+    vec2 g = floor(p * 15.0);
+    float grain = hash(g);
+    c += near * step(0.982, grain) * step(0.6, fract(grain * 511.0 + dot(normalize(vViewPosition), vec3(9.0, 7.0, 5.0)))) * 0.5 * (1.0 - sheet);
   }
   diffuseColor.rgb = c;
-}`).replace('#include <opaque_fragment>', `{
+}`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+if (uBumps > 0.0) normal = normalize(normal - (viewMatrix * vec4(lsLean.x, 0.0, lsLean.y, 0.0)).xyz * uBumps * uKind.z);`)
+      .replace('#include <lights_phong_fragment>', `diffuseColor.rgb *= mix(vec3(1.0), vec3(${UNDER}), lsShade);
+#include <lights_phong_fragment>${glint('lsIce', 'vec3(0.5)', 90)}`)
+      .replace('#include <opaque_fragment>', `{
   float rimmed = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.5);
   outgoingLight += uRim * rimmed * 0.5;
+  if (lsIce > 0.0) outgoingLight = mix(outgoingLight, lsRound(normal, normalize(vViewPosition)) * (1.0 - 0.6 * lsShade), lsIce * (0.14 + 0.6 * rimmed));
 }
 #include <opaque_fragment>`);
     snowyGround(shader);
@@ -228,9 +305,10 @@ ${NOISE}
 }
 
 /** The sea, and whatever river or pool has let it in: pale and clear over a shallow bed, dark where it's deep, with a
-    line of froth washing along its edge. */
+    line of froth washing along its edge. The swell that shades it is what it's lit by too; it pales to the colour of the haze where
+    you look along it, and here and there a wave throws the sun back at you. */
 export function waterPaint(arena: Arena, map: GroundMap, look: GroundLook, clock: { value: number }): THREE.MeshPhongMaterial {
-  const m = new THREE.MeshPhongMaterial({ color: '#ffffff', specular: '#ffffff', shininess: 90, transparent: true, opacity: 0.9 });
+  const m = new THREE.MeshPhongMaterial({ color: '#ffffff', specular: '#8c8c8c', shininess: 140, transparent: true, opacity: 0.9 });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uHeights: { value: map.heights },
@@ -246,12 +324,19 @@ uniform vec2 uHalf;
 uniform vec3 uShoal, uDeep, uFroth;
 uniform float uClock;
 varying vec3 vAt;
-${NOISE}
+${NOISE}${NOISE_SLOPE}
 float lsRipple;
 ` + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+// (How the water leans; and how much of it's froth, which doesn't shine.)
+vec2 lsLean;
+float lsFroth;
 {
   vec2 p = vAt.xz + 3000.0;
-  float a = noise(p * 0.55 + vec2(uClock * 0.35, uClock * 0.16), 1e5), b = noise(p * 1.3 - vec2(uClock * 0.28, -uClock * 0.4), 1e5);
+  float off = length(vViewPosition);
+  vec3 sa = noiseSlope(p * 0.55 + vec2(uClock * 0.35, uClock * 0.16), 1e5), sb = noiseSlope(p * 1.3 - vec2(uClock * 0.28, -uClock * 0.4), 1e5);
+  vec3 sc = noiseSlope(p * 3.4 + vec2(-uClock * 0.9, uClock * 0.7), 1e5);
+  float a = sa.x, b = sb.x;
+  lsLean = sa.yz * 0.1 + sb.yz * 0.11 * (1.0 - smoothstep(30.0, 90.0, off)) + sc.yz * 0.08 * (1.0 - smoothstep(12.0, 45.0, off));
   lsRipple = a * 0.6 + b * 0.4;
   vec2 uv = (vAt.xz + uHalf) / (2.0 * uHalf);
   vec2 inside = step(abs(vAt.xz), uHalf - 1.0);
@@ -261,10 +346,19 @@ float lsRipple;
   c += uShoal * 0.55 * smoothstep(0.66, 0.76, lsRipple);
   float wash = bed + 0.07 * sin(uClock * 1.3 + a * 9.0);
   float froth = (1.0 - smoothstep(0.03, 0.11, wash)) + 0.6 * smoothstep(0.02, 0.0, abs(wash - 0.2 - 0.05 * b));
-  c = mix(c, uFroth, clamp(froth, 0.0, 1.0) * smoothstep(0.25, 0.6, b + 0.25));
+  lsFroth = clamp(froth, 0.0, 1.0) * smoothstep(0.25, 0.6, b + 0.25);
+  c = mix(c, uFroth, lsFroth);
   diffuseColor.rgb = c;
   diffuseColor.a = mix(0.62, 0.95, smoothstep(0.0, 0.5, bed));
-}`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4((noise(vAt.xz * 1.9 + uClock * 0.7 + 3000.0, 1e5) - 0.5) * 0.35, 0.0, (noise(vAt.zx * 2.3 - uClock * 0.6 + 3000.0, 1e5) - 0.5) * 0.35, 0.0)).xyz);');
+}`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - (viewMatrix * vec4(lsLean.x, 0.0, lsLean.y, 0.0)).xyz);')
+      .replace('#include <opaque_fragment>', `#ifdef USE_FOG
+{
+  float along = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
+  outgoingLight = mix(outgoingLight, fogColor, along * 0.34 * (1.0 - lsFroth));
+  diffuseColor.a = mix(diffuseColor.a, 1.0, along * 0.6);
+}
+#endif
+#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'legendstale-water';
   return m;

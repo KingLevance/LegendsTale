@@ -8,6 +8,7 @@ import { ELEMENTS } from '../engine/schools';
 import type { Biome, UnitKind } from '../engine/types';
 import { rng } from '../engine/rng';
 import { buildNoticeBoard } from './noticeboard';
+import { glint, METAL, SHINE } from './shine';
 import { snowy } from './snow';
 import { Arena, Obstacle, PORTAL_AT } from './arena';
 import { buildCastleDoor } from './castledoor';
@@ -19,7 +20,8 @@ import { CASTLE } from './places';
  */
 export function paint(color: THREE.ColorRepresentation, extra: THREE.MeshPhongMaterialParameters = {}): THREE.MeshPhongMaterial {
   const m = new THREE.MeshPhongMaterial({ color, shininess: 18, specular: '#141414', ...extra });
-  plastic(m);
+  // (Whatever's asked for as glossy as this is metal, or ice, or a jewel; unless it's all but made of light.)
+  plastic(m, false, m.shininess >= 90 && !(extra.emissive && m.emissiveIntensity > 0.5));
   return m;
 }
 
@@ -28,8 +30,9 @@ export const RIM_LIGHT = { value: new THREE.Color(0.18, 0.18, 0.18) };
 
 /** A faint rim of light where a surface turns away from you, tinted by the sky: it rounds things off. */
 /** (`people`: snow only dusts them; see snow.ts. And the colour can be taken out of them: `userData.fade`, 0 to 1; or, at -1,
-    what's a bold blue made red and what's a bold red made blue: a shield, on somebody who's changed sides.) */
-export function plastic(m: THREE.MeshPhongMaterial, people = false) {
+    what's a bold blue made red and what's a bold red made blue: a shield, on somebody who's changed sides. `metal`: all of
+    it's polished; on people, only what their picture has as steel or gold: see shine.ts.) */
+export function plastic(m: THREE.MeshPhongMaterial, people = false, metal = false) {
   const uFade = { value: 0 };
   if (people) m.userData.fade = uFade;
   m.onBeforeCompile = (shader) => {
@@ -55,9 +58,32 @@ export function plastic(m: THREE.MeshPhongMaterial, people = false) {
 }
 #include <opaque_fragment>`,
     );
+    if (people || metal) shiny(shader, people);
     snowy(shader, people);
   };
-  m.customProgramCacheKey = () => (people ? 'legendstale-plastic-people' : 'legendstale-plastic');
+  m.customProgramCacheKey = () => (people ? 'legendstale-plastic-people' : metal ? 'legendstale-plastic-metal' : 'legendstale-plastic');
+}
+
+/** Polish it (see shine.ts): all of it, or on `people` the steel and the gold. */
+function shiny(shader: { fragmentShader: string }, people: boolean) {
+  // (A figure's armour is told by its picture as it was before it was dyed; what's been folded into the figure, a sword or a shield, by
+  // the colour of its corners.)
+  const how = people
+    ? `
+  vec3 lsRaw = vec3(1.0);
+  #ifdef USE_MAP
+  lsRaw = sampledDiffuseColor.rgb;
+  #endif
+  #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+  lsRaw *= vColor.rgb;
+  #endif
+  float lsPolish = lsMetal(lsRaw);`
+    : 'float lsPolish = 1.0;';
+  shader.fragmentShader = shader.fragmentShader
+    .replace('void main() {', `${SHINE}\n${people ? METAL : ''}\nvoid main() {`)
+    .replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>${how}${glint('lsPolish', '0.06 + 0.34 * sqrt( material.diffuseColor )', 42)}`)
+    .replace('#include <opaque_fragment>', `if (lsPolish > 0.01) outgoingLight = mix(outgoingLight, outgoingLight * 0.62 + sqrt(material.diffuseColor) * lsRound(normalize(normal), normalize(vViewPosition)) * 0.62, lsPolish * 0.75);
+#include <opaque_fragment>`);
 }
 
 export function glow(color: THREE.ColorRepresentation, opacity = 1): THREE.MeshBasicMaterial {

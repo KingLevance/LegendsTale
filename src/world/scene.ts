@@ -37,7 +37,8 @@ import { jolt, quake, tremble } from '../ui/haptics';
 import { Backdrop } from './backdrop';
 import { Life } from './life';
 import { Scenery } from './scenery';
-import { Grass, GROUNDS, GroundMap, groundPaint, waterPaint } from './terrain';
+import { Contact, plainShade } from './contact';
+import { BUMPS, Grass, GROUNDS, GroundMap, groundPaint, waterPaint } from './terrain';
 import { CloudDeck, DECK_REACH, Mist } from './mist';
 import { type DashFrame, Dashes } from './dashes';
 import { modelNow } from './models';
@@ -579,15 +580,15 @@ const FULL_RANGE = 18;
 const STAMP_RANGE = 40;
 /** How much is drawn, from everything (0) down: stepped down by itself on a phone that can't keep up (see pace()).
     `full` whole figures and `stamps` frozen copies at most; the `near` nearest figures move every frame and the rest
-    every other one; the shadows are redrawn every `shadows` frames. */
+    every other one; the shadows are redrawn every `shadows` frames; and how hard the ground's `bumps` catch the light. */
 /** How strongly bright things glow, and how much darker the corners are (see post.ts). */
 const GLOW = 0.05;
 const VIGNETTE = 0.16;
 const QUALITY = [
-  { full: 10, stamps: 30, near: 4, shadows: 2 },
-  { full: 8, stamps: 16, near: 3, shadows: 2 },
-  { full: 6, stamps: 8, near: 3, shadows: 3 },
-  { full: 4, stamps: 4, near: 2, shadows: 4 },
+  { full: 10, stamps: 30, near: 4, shadows: 2, bumps: 1 },
+  { full: 8, stamps: 16, near: 3, shadows: 2, bumps: 1 },
+  { full: 6, stamps: 8, near: 3, shadows: 3, bumps: 0.6 },
+  { full: 4, stamps: 4, near: 2, shadows: 4, bumps: 0 },
 ];
 /** How thick the mist is (a share of its banks) at full detail; less as the detail steps down. */
 const MIST = 0.7;
@@ -987,6 +988,8 @@ export class WorldScene {
   /** What stands on the field, its grass, its horizon, and what lives there (see scenery.ts, terrain.ts, life.ts). */
   private scenery: Scenery | null = null;
   private map: GroundMap | null = null;
+  /** The shade on the ground round the foot of all that (see contact.ts). */
+  private contact: Contact | null = null;
   private grass: Grass | null = null;
   private life: Life | null = null;
   private backdrop: Backdrop | null = null;
@@ -1178,6 +1181,8 @@ export class WorldScene {
       for (const [o, c] of this.scenery.colors) cover.colors.set(o, c);
       cover.wrecks = this.scenery.wrecks;
       this.scene.add(this.scenery.group);
+      // (A banner's foot is as round as it's drawn: see buildBanner.)
+      this.contact?.stand([...this.scenery.feet, ...(sim.battle?.points ?? []).map((q) => ({ shade: plainShade(1.4, 1.4, 1, true), x: q.x, z: q.z, rot: 0, k: 1 }))]);
       const ground = GROUNDS[arena.contract ?? ''];
       if (ground && this.map && this.land) {
         const land = this.land;
@@ -1581,6 +1586,7 @@ export class WorldScene {
     const c = new THREE.Color();
     let geo: THREE.BufferGeometry;
     if (arena.school || arena.tower || arena.lodge) return new THREE.Group(); // (its floor is its own)
+    const look = arena.grid ? GROUNDS[arena.contract ?? ''] : undefined;
     if (!arena.grid) {
       // Somewhere with no ground of its own: rings of pale stone, with a darker rim where the houses stand.
       geo = new THREE.CircleGeometry(arena.halfX + 14, 64, 0, Math.PI * 2);
@@ -1610,9 +1616,8 @@ export class WorldScene {
       const reachOf = (o: Obstacle) => (o.kind === 'tree' ? 1.6 * o.s : o.r) + 1.8;
       for (let j = 0; j <= grid.rows; j++) {
         const z = grid.z0 + j * grid.cell;
-        // (What stands anywhere along this row: asked of everything on the field, at every step of it, it was a good
-        // part of the loading.)
-        const along = arena.obstacles.filter((o) => Math.abs(z - o.z) <= reachOf(o));
+        // (What stands anywhere along this row, where the ground has no better way of being shaded by it: see contact.ts.)
+        const along = look ? [] : arena.obstacles.filter((o) => Math.abs(z - o.z) <= reachOf(o));
         for (let i = 0; i <= grid.cols; i++) {
           const n = j * wide + i;
           const x = grid.x0 + i * grid.cell;
@@ -1641,8 +1646,7 @@ export class WorldScene {
           // Down by the water (the sea's, or a pool's), a beach.
           const wet = inside ? 0.62 : 1.6;
           if (y < wet) c.lerp(sand, Math.min(1, (wet - y) / (inside ? 0.6 : 1.2)));
-          // Soft shade pooled round the foot of cover (a crown's width for trees) and in hollows, so things sit on
-          // the ground rather than float over it.
+          // Soft shade in hollows, and pooled round the foot of cover (a crown's width for trees).
           let ao = 0.9 + 0.1 * Math.min(1, Math.max(0, (y + 1.5) / 3));
           for (const o of along) {
             const reach = reachOf(o);
@@ -1672,9 +1676,12 @@ export class WorldScene {
       this.land = { geo, base: colors.slice(), burn: new Float32Array(count), burnt: bank.clone().multiplyScalar(0.42), earth: pal.bank ?? BANK[biome] };
       geo.setAttribute('burn', new THREE.BufferAttribute(this.land.burn, 1));
     }
-    const look = arena.grid ? GROUNDS[arena.contract ?? ''] : undefined;
-    if (look) this.map = new GroundMap(arena);
-    const ground = new THREE.Mesh(geo, look ? groundPaint(arena, this.map!, look) : paint('#ffffff', { vertexColors: true }));
+    if (look) {
+      this.map = new GroundMap(arena);
+      this.contact = new Contact(arena.halfX, arena.halfZ);
+      BUMPS.value = QUALITY[this.quality].bumps; // (the last place may have been let down)
+    }
+    const ground = new THREE.Mesh(geo, look ? groundPaint(arena, this.map!, look, this.contact!, pal.sunAt[1]) : paint('#ffffff', { vertexColors: true }));
     ground.receiveShadow = true;
     const group = new THREE.Group();
     group.add(ground);
@@ -1694,7 +1701,7 @@ export class WorldScene {
     const g = arena.grid!;
     const i = Math.min(g.cols, Math.max(0, Math.round((x - g.x0) / g.cell)));
     const n = Math.min(g.rows, Math.max(0, Math.round((z - g.z0) / g.cell))) * (g.cols + 1) + i;
-    out.setRGB(land.base[n * 3], land.base[n * 3 + 1], land.base[n * 3 + 2]);
+    out.setRGB(land.base[n * 3], land.base[n * 3 + 1], land.base[n * 3 + 2]).multiplyScalar(0.36 + 0.64 * (1 - (this.contact?.at(x, z) ?? 0)) ** 3);
     return land.burn[n];
   }
 
@@ -1807,6 +1814,7 @@ export class WorldScene {
     if (d.mend) return; // (filling in: nothing new's been blown up)
     this.grass?.dig(d.x, d.z, reach);
     this.scenery?.dig(d.x, d.z, d.r);
+    this.contact?.dig(d.x, d.z, d.r);
     // What grew there, and the stones that lay there, are gone.
     for (const im of (this.dressing?.children ?? []) as THREE.InstancedMesh[]) {
       const M = im.instanceMatrix.array as Float32Array;
@@ -2823,6 +2831,10 @@ export class WorldScene {
       }
       dug.length = 0;
     }
+    // (Whatever's come down since: its shade goes from the ground, and from the grass. Looked over a few times a second: a blast that
+    // fells a whole street has it all shaded again at once, and sent to the graphics chip once.)
+    const bare = this.frameNo % 8 === 0 && this.contact?.update(sim.arena.obstacles);
+    if (bare) this.grass?.dig((bare.x0 + bare.x1) / 2, (bare.z0 + bare.z1) / 2, (bare.x1 - bare.x0 + bare.z1 - bare.z0) / 4);
     this.rings.update(dt, cut?.id === 'mindthestep' ? cut.t : null, sim.arena.kind === 'hub');
     this.rubble?.update(dt, this.clock, cut ? { x: cut.shot.x, z: cut.shot.z } : p, (a) => (this.shake = Math.max(this.shake, a)), this.camera.position, !!cut);
     this.scenery?.update(dt, cam.position.x, cam.position.z, p, 1 - this.quality * 0.1);
@@ -4293,6 +4305,7 @@ export class WorldScene {
     this.quality = Math.max(0, Math.min(QUALITY.length - 1, Math.round(level)));
     this.fullAge = 0;
     this.mist?.setDensity(this.misty * (1 - this.quality * 0.2));
+    BUMPS.value = QUALITY[this.quality].bumps;
   }
 
   /** Told how long each frame really took: when the phone can't keep up for a second or two, less is drawn (fewer
@@ -4375,6 +4388,7 @@ export class WorldScene {
     this.rubble?.dispose();
     this.scenery?.dispose();
     this.map?.dispose();
+    this.contact?.dispose();
     this.mist?.dispose();
     this.deck?.dispose();
     this.bolts.dispose();

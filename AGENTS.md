@@ -387,3 +387,14 @@ that it no longer fits, update the script; don't just delete it.
   Per place, the light is the `PALETTES` entry in art.ts (`clouds` is how deep the cloud shade is; `mist.near` is
   where the haze begins: close in, it flattens everything). If three is upgraded and its shader text no longer
   matches, `installLook` returns false and the game falls back to the old plain look: check that it still returns true.
+- Three things are done inside the materials to seat the world and give it a surface, with no pass and no extra draw:
+  - Shade at the foot (`src/world/contact.ts`): one picture of the field from above that the ground looks up once. It's
+    laid from `Scenery.feet` and follows what's broken, rebuilt, raised or dug up, so anything new that stands on the
+    ground must have a `Foot` there. The pieces' own shade is worked out beforehand into `p_places.glb` by
+    `scripts/shade-places.mjs`: run it after `pack-places.mjs` (a test fails if a piece has none). It keeps each corner's
+    openness in the alpha of its colour, and a nation's colour is an alpha under a half.
+  - Bumps (`groundPaint` in terrain.ts) are the slope of the noise that colours the ground already. A place's
+    `GroundLook.lies` says sand, snow or (by default) turf. They're weaker under a low sun, which exaggerates them, fade
+    out with distance, and stop at the lowest `QUALITY` (`bumps`).
+  - Shine (`src/world/shine.ts`) is for metal, ice and water only: a painter's sky and ground, not a reflection. `paint()`
+    with a shininess of 90 or more is taken for metal; on figures it's told by its colour (cool grey, or gold).

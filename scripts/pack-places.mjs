@@ -6,7 +6,8 @@
    - A corner in a nation's colour (the blue of the blue set) has an alpha of 0: the game paints those itself.
    The packs aren't kept in the repository (GeorgeQLe/assets-kaykit-3d-environments and -props): KAYKIT_ROOT is the
    folder that holds both.
-     node scripts/pack-places.mjs */
+     node scripts/pack-places.mjs
+   Then run shade-places.mjs, which puts the shade of each piece in. */
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, quantize, simplify, unpartition, weld } from '@gltf-transform/functions';

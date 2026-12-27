@@ -9,7 +9,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Arena, Obstacle } from './arena';
 import { Cover, CoverPart, plastic, RIM_LIGHT } from './art';
+import { type Foot, plainShade, readShade, roundFoot, type Shade } from './contact';
 import { modelNow } from './models';
+import { glint, SHINE } from './shine';
 import { snowy } from './snow';
 import type { Coat } from './places';
 
@@ -65,12 +67,18 @@ function material(clear: boolean): THREE.MeshPhongMaterial {
   plastic(m);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRim = RIM_LIGHT;
-    shader.vertexShader = 'attribute float aFade;\nvarying float vFade;\n' + shader.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>\n#ifdef USE_FOG\nvFogDepth *= ${clear ? CLEAR.toFixed(2) : '0.94'};\n#endif\nvFade = aFade;`);
-    shader.fragmentShader = `uniform vec3 uRim;\nvarying float vFade;\n${SCENERY_FADE}\n` + shader.fragmentShader
+    shader.vertexShader = 'attribute float aFade;\nattribute vec2 aFoot;\nvarying float vFade;\nvarying vec2 vFoot;\n' + shader.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>\n#ifdef USE_FOG\nvFogDepth *= ${clear ? CLEAR.toFixed(2) : '0.94'};\n#endif\nvFade = aFade;\nvFoot = aFoot;`);
+    // (`aFoot`: how far up it is off the ground it stands on, for it to go dark close to: the corners alone are too far apart to
+    // say so. And how polished it is.)
+    shader.fragmentShader = `uniform vec3 uRim;\nvarying float vFade;\nvarying vec2 vFoot;\n${SCENERY_FADE}\n` + shader.fragmentShader
+      .replace('void main() {', `${SHINE}\nvoid main() {`)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif ( vFade > lsDots( gl_FragCoord.xy ) ) discard;')
+      .replace('#include <lights_phong_fragment>', `diffuseColor.rgb *= 1.0 - vec3(0.58, 0.56, 0.48) * exp(-2.2 * max(vFoot.x, 0.0));
+#include <lights_phong_fragment>${glint('vFoot.y', '0.05 + 0.4 * sqrt( material.diffuseColor )', 46)}`)
       .replace('#include <opaque_fragment>', `{
   float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.5);
   outgoingLight += uRim * rim;
+  if (vFoot.y > 0.01) outgoingLight = mix(outgoingLight, outgoingLight * 0.62 + sqrt(material.diffuseColor) * lsRound(normalize(normal), normalize(vViewPosition)) * 0.62, vFoot.y * (0.45 + 0.55 * rim));
 }
 #include <opaque_fragment>`);
     snowy(shader);
@@ -185,6 +193,8 @@ export class Herd {
 const TMP = new THREE.Color();
 
 /** A model out of the file, painted for this map (and this army), or null if there's none of that name. */
+/** Pieces with iron in them; and how polished it is. (Gold's told by its colour, whatever it's on.) */
+const IRON = /^(cannon|shieldrack|rack|lantern|postlantern|torch|chest|keg|target|catapult)$/;
 function painted(name: string, k: number, p: Paint, team: THREE.Color): { geo: THREE.BufferGeometry; colors: string[] } | null {
   const raw = MADE[name]?.() ?? fromFile(name);
   if (!raw) return null;
@@ -193,6 +203,8 @@ function painted(name: string, k: number, p: Paint, team: THREE.Color): { geo: T
   const col = raw.getAttribute('color');
   const n = pos.count;
   const out = new Float32Array(n * 3);
+  const foot = new Float32Array(n * 2);
+  const iron = IRON.test(name);
   const stone = p.stone ? new THREE.Color(p.stone) : null;
   const snow = new THREE.Color(p.lay ?? SKY_SNOW);
   const wash = p.wash ? new THREE.Color(p.wash[0]) : null;
@@ -207,11 +219,15 @@ function painted(name: string, k: number, p: Paint, team: THREE.Color): { geo: T
     c.setRGB(col.getX(i), col.getY(i), col.getZ(i));
     const lum = 0.3 * c.r + 0.6 * c.g + 0.1 * c.b;
     const max = Math.max(c.r, c.g, c.b);
+    const golden = max > 0.4 && c.g > 0.36 * c.r && c.g < 0.8 * c.r && c.b < 0.2 * c.r;
+    // (How much of the sky is open to it: see scripts/shade-places.mjs. In a nation's colour it's kept under a half.)
+    const a = col.itemSize === 4 ? col.getW(i) : 1;
+    const open = a < 0.5 ? a / 0.45 : (a - 0.55) / 0.45;
     if (leaf) {
       // (Each tree's own colour is put on it as it's placed; in the snow it's put on here, under the white.)
       c.setScalar(Math.min(1.5, lum / (mean || 1)));
       if (p.snow) c.multiply(tree);
-    } else if (col.itemSize === 4 && col.getW(i) < 0.5) {
+    } else if (a < 0.5) {
       c.copy(team).multiplyScalar(0.35 + 1.15 * max);
     } else {
       const sat = max > 0 ? (max - Math.min(c.r, c.g, c.b)) / max : 0;
@@ -223,9 +239,15 @@ function painted(name: string, k: number, p: Paint, team: THREE.Color): { geo: T
       const s = Math.min(1, Math.max(0, (up - 0.42) / 0.3));
       c.lerp(snow, s * p.snow);
     }
-    // Darker toward its foot, as if the ground were close (it is).
-    const foot = Math.min(1, Math.max(0, (pos.getY(i) * k) / 1.6));
-    c.multiplyScalar(0.72 + 0.28 * foot * (2 - foot));
+    // Darker toward its foot, as if the ground were close (it is), and wherever less of the sky gets in: under its eaves, in
+    // its doorways, deep among its leaves.
+    const y = pos.getY(i) * k;
+    const low = Math.min(1, Math.max(0, y / 1.6));
+    c.multiplyScalar(0.82 + 0.18 * low * (2 - low));
+    const shut = 1 - Math.min(1, Math.max(0, open));
+    c.setRGB(c.r * (1 - 0.6 * shut), c.g * (1 - 0.58 * shut), c.b * (1 - 0.5 * shut));
+    foot[i * 2] = y;
+    foot[i * 2 + 1] = p === COATS.ice ? 0.9 : leaf ? 0 : golden ? 0.8 : iron && max - Math.min(c.r, c.g, c.b) < 0.3 * max ? 0.7 : 0;
     out.set([c.r, c.g, c.b], i * 3);
     sum.r += c.r / n;
     sum.g += c.g / n;
@@ -235,6 +257,7 @@ function painted(name: string, k: number, p: Paint, team: THREE.Color): { geo: T
   geo.setAttribute('position', pos);
   geo.setAttribute('normal', nor);
   geo.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  geo.setAttribute('aFoot', new THREE.BufferAttribute(foot, 2));
   if (raw.index) geo.setIndex(raw.index);
   if (leaf && !p.snow) sum.multiply(tree);
   return { geo, colors: ['#' + sum.getHexString(), '#' + sum.clone().multiplyScalar(0.7).getHexString()] };
@@ -286,6 +309,30 @@ function fromFile(name: string): THREE.BufferGeometry | null {
   if (src.index) geo.setIndex(src.index.clone());
   FILED.set(name, geo);
   return geo;
+}
+
+/** The shade a model lays on the ground about it: its own picture of it, if it came with one, or as a block of its size would (none, if
+    nothing of it comes near the ground). `k`: how many metres to one of its units. */
+const SHADES = new Map<string, Shade | null>();
+function shadeOf(name: string, k: number): Shade | null {
+  const key = MADE[name] ? `${name}:${k.toFixed(1)}` : name;
+  if (SHADES.has(key)) return SHADES.get(key)!;
+  const kept = MADE[name] ? undefined : (modelNow('places')?.scene.getObjectByName(name.replace('.', ''))?.userData.shade as Parameters<typeof readShade>[0] | undefined);
+  let s = kept ? readShade(kept) : null;
+  if (!kept) {
+    // (Of what's within a stride of the ground, the breadth; of all of it, the height.)
+    const pos = (MADE[name]?.() ?? fromFile(name))?.getAttribute('position');
+    let [x, z, y] = [0, 0, 0];
+    for (let i = 0; i < (pos?.count ?? 0); i++) {
+      y = Math.max(y, pos!.getY(i));
+      if (pos!.getY(i) * k > 0.5) continue;
+      x = Math.max(x, Math.abs(pos!.getX(i)));
+      z = Math.max(z, Math.abs(pos!.getZ(i)));
+    }
+    if (x > 0 && z > 0) s = plainShade(x, z, y);
+  }
+  SHADES.set(key, s);
+  return s;
 }
 
 /** A shape in one colour (and lighter or darker with height). */
@@ -478,6 +525,8 @@ export class Scenery implements Cover {
   readonly wrecks = new Map<Obstacle, CoverPart>();
   /** What of the field's cover this has no model for (it's drawn as it always was: see buildObstacles). */
   readonly left: Obstacle[] = [];
+  /** Where each thing meets the ground, and the shade it lays there (see contact.ts). */
+  readonly feet: Foot[] = [];
   private herds: Herd[] = [];
   private mats = [material(false), material(true)];
   private at = { x: 1e9, z: 1e9 };
@@ -525,6 +574,8 @@ export class Scenery implements Cover {
       }
       if (!name || !(MADE[name] ?? fromFile(name))) {
         this.left.push(o);
+        // (The notice board stands on two thin posts.)
+        if (o.kind !== 'board') this.feet.push(roundFoot(o));
         continue;
       }
       // It stands on the lowest ground under it, so that on a slope none of it hangs in the air.
@@ -541,12 +592,18 @@ export class Scenery implements Cover {
       ask(name, side, k, w('whole', stand(o.x, g - sink, o.z, o.rot, k)), o.color, o.coat);
       if (MADE[`${name}.leaf`] || fromFile(`${name}.leaf`)) ask(`${name}.leaf`, side, k, w('whole', stand(o.x, g - sink, o.z, o.rot, k)), undefined, o.coat);
       if (name === 'windmill') ask('sails', side, k, w('sails', stand(o.x, g - sink, o.z, o.rot, k).multiply(this.m.makeTranslation(0, 0.96, 0.385))));
+      const shade = shadeOf(name, k);
+      if (shade) this.feet.push({ shade, x: o.x, z: o.z, rot: o.rot, k, o });
       const wreck = WRECK[o.kind];
+      const ruin = wreck && !arena.walk && shadeOf(wreck[0], 1);
+      if (ruin) this.feet.push({ shade: ruin, x: o.x, z: o.z, rot: o.rot, k: (o.r / wreck[1]) * (o.kind === 'rampart' ? 1.5 : 1), o, wreck: true });
       if (wreck) ask(wreck[0], -1, o.r / wreck[1], w('wreck', stand(o.x, g - 0.1, o.z, o.rot, (o.r / wreck[1]) * (o.kind === 'rampart' ? 1.5 : 1), (o.r / wreck[1]) * (o.kind === 'rampart' ? 0.55 : 0.85))));
     }
     for (const d of arena.place?.decor ?? []) {
       const g = d.level ? 0 : arena.heightAt(d.x, d.z);
       if (!d.level && g < 0.02) continue;
+      const shade = (d.y ?? 0) < 0.6 && !d.level ? shadeOf(d.m, d.s) : null;
+      if (shade) this.feet.push({ shade, x: d.x, z: d.z, rot: d.rot, k: d.s });
       ask(d.m, d.side ?? -1, d.s, { m: stand(d.x, g + (d.y ?? 0), d.z, d.rot, d.s), part: 'decor', x: d.x, z: d.z, r: 1, h: 1 }, d.dye, d.coat);
     }
     const c = new THREE.Color();
@@ -564,7 +621,7 @@ export class Scenery implements Cover {
       if (arena.walk && !name.endsWith('.leaf') && (great || (tall < 1.3 && list.length < 8)) && list.every((w) => w.part !== 'sails')) {
         for (const w of list) {
           const g = (made.geo.index ? made.geo.toNonIndexed() : made.geo.clone()).applyMatrix4(w.m);
-          for (const at of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(at)) g.deleteAttribute(at);
+          for (const at of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'aFoot'].includes(at)) g.deleteAttribute(at);
           const C = g.getAttribute('color');
           const v = 0.9 + 0.2 * (Math.abs(Math.sin(w.x * 12.9898 + w.z * 78.233) * 43758.5453) % 1);
           for (let i = 0; i < C.count; i++) C.setXYZ(i, C.getX(i) * v, C.getY(i) * v, C.getZ(i) * v);
