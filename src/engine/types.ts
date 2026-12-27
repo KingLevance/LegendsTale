@@ -25,6 +25,8 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   | 'locustswarm'
   // Snow, and what gets up out of it (snowfield.ts, whiteout.ts).
   | 'whiteout'
+  // No wind at all, and then all of it (stillwind.ts).
+  | 'stillwind'
   // Emeric Lorne's own (spells6.ts).
   | 'blooddraw'
   // The King's: only ever won, on his Stair (longwaydown.ts, subjugate.ts).

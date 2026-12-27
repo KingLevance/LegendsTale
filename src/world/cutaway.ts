@@ -356,6 +356,12 @@ export type PropKind =
   // A thin dome of `color`, `r` across, that stops sound: rings spread in it where a voice meets it, and `k` (0..1) is how
   // much brighter than usual it is.
   | 'hush'
+  // (props27.ts.) Leaves on the air about (x,z), up from `y` to `ny` over it and `r` out, blown the way (nx,nz) lies by however
+  // much `k` has come to (leave it alone, and they hang where they are); `h` (0..1): swept up and away, wound round by `m`.
+  | 'adrift'
+  // A grey sky at the height `y`, `r` out from (x,z): cut across along (nx,nz), the line of it alight by `k` and drawn open
+  // by `h` (0..1); `m`: how much of the day's coming down through it, as far as the height `ty`.
+  | 'cleft'
   // (props24.ts.) What got up out of the snow, its feet at (x,y,z), `r` tall, faced (nx,nz): `m`, which of them (see SNOW_TIERS
   // in snowfield.ts); `h`, how far into its timetable (see snowway.ts); `ny`, how far it's gone on its feet, in its own
   // heights; `k`: gone back to snow (0..1). The snowman's head, once it's off, at (tx,ty,tz), turned over by `ny`.

@@ -67,6 +67,7 @@ import './moves10';
 import './moves7';
 import './tidewyrm';
 import './whiteout';
+import './stillwind';
 import { melt, type Snow } from './snowfield';
 import './spellcuts4';
 import './pyrebeast';
@@ -242,18 +243,20 @@ const ROOK_WAR_HP = 76;
     than that Perrin's a match for: better gear than the job needs makes it a shorter fight, if never a walk-over. */
 const PAR_POWER = [10, 27, 43, 51, 83];
 const KEEP_UP = 0.35;
+/** ...and once you've beaten him: by then he's had time to get ready for you. */
+const KEEP_UP_AGAIN = 0.8;
 /** How many times over your power is what a job of this tier calls for. */
 const past = (power: number, tier: number) => power / PAR_POWER[Math.min(tier, PAR_POWER.length) - 1];
-const matched = (power: number, tier: number) => {
+const matched = (power: number, tier: number, keep = KEEP_UP) => {
   const par = PAR_POWER[Math.min(tier, PAR_POWER.length) - 1];
-  return power <= par ? power : par * Math.pow(power / par, KEEP_UP);
+  return power <= par ? power : par * Math.pow(power / par, keep);
 };
 /** How much harder your blows land on them once they're the last one standing. */
 const ROOK_SPENT = 1.5;
 /** Arbiter Selwyn's. */
 const ARB_HP = 100;
 /** ...and the King's, over all three parts of it. */
-const KING_HP = 310;
+const KING_HP = 400;
 const ROOK_WAR_GROW = 0.14;
 /** ...and in the war you picked, over what he'd have on any other day. */
 const ROOK_LAST = 1.3;
@@ -1245,7 +1248,9 @@ function onTheirFeet(sim: Sim) {
 function arriveStep(sim: Sim, b: Battle, n: number, x: number, z: number, own: BattleStats) {
   const def = stepAt(n);
   const hard = hardAt(n, own);
-  b.hunt = { ...makeHunt({ ...b.contract, hunt: def }, { x, z }), wait: 2.6, harm: hard.harm, quick: hard.quick };
+  b.hunt = { ...makeHunt({ ...b.contract, hunt: def }, { x, z }), wait: 2.6, harm: hard.harm, quick: hard.quick, stair: n };
+  // (They get to know you better all the way up.)
+  sim.keen = Math.min(1, 0.2 + 0.04 * n);
   const up = (o: Pick<HuntDef, 'name' | 'element' | 'model' | 'as' | 'scale'>, x: number, z: number, share: number, you = false) => {
     const u = spawnUnit(sim, 1, 'boss', x, z, 1);
     // (Nothing's strong against you.)
@@ -1437,7 +1442,7 @@ function rivalKit(sim: Sim, b: Battle, stats: BattleStats): RivalKit {
     spawn(team, x, z) {
       const s = freeSpot(sim.arena, x, z, 0.6);
       // (In the war you picked, he's a match for whoever you are by then, on whatever field it is.)
-      const health = b.rival?.call.job ? stats.power * ROOK_LAST : matched(stats.power, contract.tier);
+      const health = b.rival?.call.job ? stats.power * ROOK_LAST : matched(stats.power, contract.tier, team === 1 && b.rival?.call.grown ? KEEP_UP_AGAIN : KEEP_UP);
       if (team === 1) return spawnRook(sim, 1, s.x, s.z, stats, health * ROOK_WAR_HP * (1 + ROOK_WAR_GROW * (b.rival?.call.grown ?? 0)));
       const scale = Math.pow(contract.difficulty, 0.96) * 1.05 * 1.3;
       const u = spawnRook(sim, 0, s.x, s.z, stats, UNITS.brute.hp * scale * ROOK_ALLY_HP);

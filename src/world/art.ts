@@ -10,6 +10,8 @@ import { rng } from '../engine/rng';
 import { buildNoticeBoard } from './noticeboard';
 import { snowy } from './snow';
 import { Arena, Obstacle, PORTAL_AT } from './arena';
+import { buildCastleDoor } from './castledoor';
+import { CASTLE } from './places';
 
 /**
  * The game's paint: smooth and glossy, like a polished plastic toy. A soft highlight from the sun and a faint sheen at
@@ -529,5 +531,9 @@ export function buildHubProps(obstacles: Obstacle[], heightAt: (x: number, z: nu
     } else continue;
     group.add(g);
   }
+  // (A proper door on the castle.)
+  const door = buildCastleDoor();
+  door.group.position.set(0, heightAt(0, -CASTLE.door), -CASTLE.face);
+  group.add(door.group);
   return { group, spin, portal };
 }

@@ -3,8 +3,9 @@
 
 /** A beat of nothing at all, between the two. */
 export const HUSH = 0.3;
-/** By move: when its blow lands (in its script's seconds), and how long its rise is. */
-export const VOICED: Record<string, { blow: number; rise: number }> = {
+/** By move: when its blow lands (in its script's seconds), and how long its rise is. (`still`: when everything goes quiet, to
+    stay so till the rise.) */
+export const VOICED: Record<string, { blow: number; rise: number; still?: number }> = {
   sunfall: { blow: 2.22, rise: 1.5 },
   blazetale: { blow: 5.77, rise: 2.6 },
   barrage: { blow: 5.77, rise: 1 },
@@ -56,6 +57,7 @@ export const VOICED: Record<string, { blow: number; rise: number }> = {
   genesis: { blow: 26.02, rise: 3.4 },
   'scales.for': { blow: 5.52, rise: 0.32 },
   'scales.against': { blow: 5.95, rise: 0.32 },
+  stillwind: { blow: 8.22, rise: 2.0, still: 1.2 },
   'whiteout.snowman': { blow: 11.73, rise: 1.6 },
   'whiteout.snowwolf': { blow: 11.83, rise: 2.2 },
   'whiteout.yeti': { blow: 12.93, rise: 2.2 },

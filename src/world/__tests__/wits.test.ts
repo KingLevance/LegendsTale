@@ -219,6 +219,20 @@ describe('later on', () => {
     expect(met(3)).toBe(1);
   });
 
+  it('his health keeps up with what you’ve bought once you’ve beaten him, and not before; and it’s nothing to do with anybody else', () => {
+    const health = (grown: number, gear: Partial<Hero>) => {
+      const hero = { ...base, ...gear, licensed: true } as Hero;
+      let hp = 0;
+      play('dunes', hero, 5, { ...rivalFor(hero, 'dunes', 5)!, grown }, (s) => (hp = s.battle!.rival!.rook?.maxHp ?? hp), 60);
+      return hp;
+    };
+    const more = [0, 1].map((grown) => health(grown, rich) / health(grown, GEAR[2]));
+    expect(more[0]).toBeLessThan(1.8);
+    expect(more[1]).toBeGreaterThan(2.5);
+    // (Never by as much as you hit harder: what you've bought is still worth having.)
+    expect(more[1]).toBeLessThan(battleStats({ ...base, ...rich } as Hero).power / battleStats({ ...base, ...GEAR[2] } as Hero).power);
+  });
+
   it('they’re not to be kept up in the air: once, and then not for a while', () => {
     const { sim: s, go } = war('dunes', 2);
     const u = s.units.find((o) => o.team === 1)!;

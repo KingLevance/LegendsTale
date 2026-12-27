@@ -356,6 +356,11 @@ export const HALLS: { at: number; school?: Element; m: string; s: number; dye: s
   { at: 3, m: 'barracks', s: 0.78, dye: '#d8433a' },
   { at: 9, m: 'market', s: 1.15, dye: '#3fae5a' },
 ];
+/** The Concord's castle, at the head of the plaza and on a level with it: how far out its middle is, the front of it, and
+    where you stand at its door. */
+export const CASTLE = { out: 58, face: 50, door: 47.2 };
+/** The Contract Board, to the left of the way up to the castle. */
+export const BOARD: P = [-10.6, -31.5];
 /** Lantern House, down between the crypt and the way to the yard: what hour it's at, and how far out it and its door are. */
 export const LODGE = { at: 5.5, out: 45.4, door: 40 };
 /** A spot by one of the twelve: so far out from the middle and so far to its right as you face it, metres. */
@@ -400,8 +405,9 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     };
     const roofs = ['#c9503f', '#3f6fbf', '#7a55b8', '#3f8f63', '#cf8a3a', '#b8527f', '#4a93a8'];
     // The town's terraces, higher toward the castle; and the plaza cut level in the midst of them.
-    for (let h = 0.55; h < 12; h += 0.7) if (Math.abs(h - 6) > 0.85) p.flat(...at(h, 65), 5, 4.6 + 1.5 * Math.cos((h / 12) * TAU));
-    p.flat(...at(0, 66), 10, 7.4).flat(0, 0, 31.5, 2.2).flat(0, 38, 5, 2.2).flat(0, PLAZA.yard / GROW, 15.5, 2.2);
+    for (let h = 0.55; h < 12; h += 0.7) if (Math.abs(h - 6) > 0.85 && Math.min(h, 12 - h) > 0.5) p.flat(...at(h, 65), 5, 4.6 + 1.5 * Math.cos((h / 12) * TAU));
+    // (And level with it, all the way back to the foot of the castle, and the hill behind that.)
+    p.flat(...at(0, 86), 9, 7.4).flat(...at(0, CASTLE.out), 9, 2.2).flat(0, 0, 31.5, 2.2).flat(0, 38, 5, 2.2).flat(0, PLAZA.yard / GROW, 15.5, 2.2);
     p.clear(0, 0, 36).clear(0, 50.7, 17.5);
     // Paving: the middle, the spokes, the walk round the front of the schools, and a step before each door.
     p.field('paved', 0, 0, 9.4, 9.4, 0, true);
@@ -448,14 +454,13 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     // The armourer's yard, and the tailor's.
     by(3, 'rack', 37.6, -5.6), by(3, 'rack', 38.4, 5.8), set(3, 'shieldrack', 38.8, 7.8, 0, 1.4), by(3, 'barrel', 37.4, 4), by(3, 'target', 40.4, -8.6);
     by(9, 'merchant', 39, -7.6, 0.2, 0.8), by(9, 'crates', 37.8, 5.4), by(9, 'barrel', 38.6, 7), set(9, 'streamers', 37.6, -4.6);
-    // The Concord's castle, over it all.
-    p.dyed('#e0b13c', 'gilt').put('castle', ...at(0, 69), 0, 0.8);
+    // The Concord's castle, over it all, and a straight road up to its door with their flags along it.
+    p.field('paved', ...at(0, 36), 3, 9.4).field('paved', ...at(0, CASTLE.door - 1), 6.6, 2.6);
+    p.dyed('#e0b13c', 'gilt').put('castle', ...at(0, CASTLE.out), 0, 0.85);
     p.of(0);
-    for (const k of [-1, 1]) by(0, 'columnflag', 41.5, 9 * k, 0, 0.85), p.dyed('#e0b13c').put('towerbase', ...at(0, 56, 17 * k), 0, 0.6), p.of(0);
-    // ...and the way up into it: a tower set in the bank beneath, its door on the level.
-    p.flat(...at(0, 49.5), 3.2, 2.2).dyed('#e0b13c', 'gilt').put('towerbase', ...at(0, 50.5), 0, 0.5);
-    p.of(0);
-    for (const k of [-1, 1]) set(0, 'torch', 45.4, 3 * k, 0, 1.3, 1);
+    for (const k of [-1, 1]) by(0, 'columnflag', 44.6, 7.4 * k, 0, 0.85), by(0, 'columnflag', 36.4, 7.4 * k, 0, 0.7), set(0, 'torch', CASTLE.door + 1, 3.2 * k, 0, 1.3, 1);
+    // The Contract Board's own bit of paving, beside the road.
+    p.field('paved', (BOARD[0] + 1.6) / GROW, (BOARD[1] + 2.6) / GROW, 5, 3.4);
     // The town: houses up the terraces, every roof its own colour.
     let n = 0;
     for (const [out, step, off] of [[58, 0.5, 0.25], [73, 0.42, 0.04]]) {
@@ -470,8 +475,11 @@ const PLANS: Record<string, (p: Plan, r: () => number) => void> = {
     // Lamps round the middle with flags strung between them, and round the edge of the lawns.
     p.of();
     for (let h = 0.5; h < 12; h++) {
-      p.put('postlantern', ...at(h, 15.2), -h / 12 + 0.25, 0.72).put('postlantern', ...at(h, 30.6), -h / 12 + 0.25, 0.72);
+      p.put('postlantern', ...at(h, 15.2), -h / 12 + 0.25, 0.72);
+      if (h < 11) p.put('postlantern', ...at(h, 30.6), -h / 12 + 0.25, 0.72);
       set(h + 0.5, 'bunting', 14.7, 0, 0, 1, 0);
+      // (The last of the lawns is where you come across to the board.)
+      if (h > 11) continue;
       // The lawns: a tree on each, a bench under it, and flowers.
       p.put(['tree1a', 'tree1b', 'tree7b'][Math.floor(h) % 3], ...at(h, 24.4), r(), 0.56 + r() * 0.12);
       set(h, 'bench', 21.4, 0, 0, 1.25), set(h, 'flowers', 27.6, 1.8, r()), set(h, 'flowers', 27.4, -2, r()), set(h, 'flowers', 18.6, 0, r(), 0.9);

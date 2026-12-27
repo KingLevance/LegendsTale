@@ -81,7 +81,7 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   that id, a `CAST` clip in `scene.ts`, and an icon (`scripts/make-icons.cjs`, registered in `src/ui/Icon.tsx`).
   `spells.test.ts` holds each one to roughly its listed worth, so a retune that doubles a spell fails there.
   A third book (Rend Reality, Genesis, Crescent Gale, Pyre Beast, Skyfall Spiral, Twin Thunderfangs, Hundredfold
-  Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs, Heavenbreak, Whiteout) follows; only Crescent Gale is an Act (`src/world/spells3.ts`). Add new spells after the
+  Palms, Tidewyrm, Black Pyre, Gravemoon, Skyfang Drake, Abyss Orbs, Heavenbreak, Whiteout, Stillwind) follows; only Crescent Gale is an Act (`src/world/spells3.ts`). Add new spells after the
   second book's thirty-two (the test slices the books by position). Blood Draw (`spells6.ts`) is eight in one, chosen
   by the roll in `castSpell`; `secret` in its row keeps it out of the teachers' lists and the spoils. The Long Way Down
   and Subjugate are `secret` too: they're won on the King's Stair (steps 40 and 90) and nowhere else.
@@ -89,7 +89,7 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   (`OUT`, `KNEELS`), and puts people out through `damageUnit` with `faints` set, so nothing is counted as a blow: no
   damage in the report, no menace, no surge, one reserve each. `cowed` on a unit is how long it's kept on a knee. Its sounds are
   mixed by `scripts/mix-look-voice.sh`.
-- Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts4.ts` to `spellcuts7.ts`, `tidewyrm.ts`, `whiteout.ts`, `pyrebeast.ts`, `moves7.ts`), registered with
+- Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts4.ts` to `spellcuts7.ts`, `tidewyrm.ts`, `whiteout.ts`, `stillwind.ts`, `pyrebeast.ts`, `moves7.ts`), registered with
   `defineMove` under the spell's id. `castSpell` looks for `cutDef(spell.id)` first and, finding one, plays it through
   `beginCut(..., spell = true)` like a special move (the banner says GREAT SPELL; the surge meter is untouched). A big
   spell belongs here: seen from the gameplay camera, behind the caster, it reads as small and cheap however much is
@@ -345,6 +345,15 @@ that it no longer fits, update the script; don't just delete it.
   `HATS` in content.ts) is the rigid hat mesh off another figure's head, or one of two made in characters.ts (crown,
   straw hat), set on the same `head` bone. Only outfits marked `hats` in `OUTFITS` take one (the others' headgear is
   their head). A model the hero needs that isn't loaded yet is fetched before the hero is rebuilt (`heroModels`).
+- Magacia's castle (the Concord's tower) stands level with the plaza at the end of a straight road from the fountain, and
+  you go in at its front: where it is, its face and where you stand are `CASTLE` in `places.ts`, and its door's built in
+  `castledoor.ts`. The Contract Board and portal are to the left of that road (`BOARD`): keep the road clear.
+- The King and the King's Stair are meant to be hard, and to be won by getting out of the way: neither gives much away
+  while they're on their feet (`SHUT` in `king.ts` and `hunt.ts`), and whoever isn't caught by any of what they've just
+  done gets an opening (`spent`, `open`), when a blow's worth about three of the others and a special move two to three (`WIDE`,
+  `RIDE`). To check a change there, play it twice with the bot: `play(..., careful = true)` and `goUp(..., careful = true)`
+  read what's written on the ground and keep their special for an opening; without it nobody dodges. The first should
+  come through with hardly a fall, the second should pay for it.
 - What there is to win on the King's Stair is the `LADDER` in `src/engine/stairgifts.ts`, one thing for each of a hundred
   steps: a form, a weapon or spell (the first on its list they haven't got; if they've got them all, or the form, it's gold,
   and every preview says so), a weapon to be kingforged, a small gain, help for the climb, a trail, a title or a purse; past

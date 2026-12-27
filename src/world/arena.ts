@@ -7,7 +7,7 @@ import { EMBERS, RECORDS } from '../engine/records';
 import { isCause, LANTERN_ID } from '../engine/story';
 import { ELEMENTS, MAGIC } from '../engine/schools';
 import type { Biome, ContractDef, Element } from '../engine/types';
-import { atHour, Coat, GROW, grown, HALLS, lineDist, LODGE, PIECES, Place, placeFor, PLAZA } from './places';
+import { atHour, BOARD, CASTLE, Coat, GROW, grown, HALLS, lineDist, LODGE, PIECES, Place, placeFor, PLAZA } from './places';
 
 /** (`crag`: a great standing rock, a battlefield's landmark; `tent`: one of an army's camp. Neither breaks.
     A battlefield's own pieces, which are drawn as their `model` (see places.ts): `building`, which goes down in a heap;
@@ -209,7 +209,7 @@ export function keepInHub(a: Arena, x: number, z: number, m: number): { x: numbe
 /** What stands in the square: the fountain, and the guild's board. */
 const squareOf = (): [Obstacle, Obstacle] => [
   { kind: 'fountain', x: 0, z: 0, r: 3.9, h: 1, rot: 0, s: 1 },
-  { kind: 'board', x: 0, z: -36, r: 3, h: 4, rot: 0, s: 1, color: '#e9c46a' },
+  { kind: 'board', x: BOARD[0], z: BOARD[1], r: 3, h: 4, rot: 0, s: 1, color: '#e9c46a' },
 ];
 
 /** The corners of the schools and the shops (each is one round of ground where it stands, and most of them are square),
@@ -218,6 +218,7 @@ const CORNERS: [number, number, number][] = [
   [19.3, -41.7, 4], [23.2, -43.4, 3.2], [26.2, -36.4, 4], // the forge
   [41.6, -3.2, 2.9], [41.6, 3.2, 2.9], [48.2, -3.2, 2.9], [48.2, 3.2, 2.9], // the armourer's
   [43.7, 24, 4.4], // the mine
+  ...[-1, 1].flatMap((k): [number, number, number][] => [[5.6 * k, 5.2 - CASTLE.out, 2.9], [5.9 * k, -CASTLE.out, 2.9]]), // the castle
   [18.9, 36.3, 2.6], [24.1, 34.2, 2.6], [27.2, 41.2, 2.9], [23.2, 44.3, 2.7], // the crypt
   [-26.9, 37.1, 2.9], [-20.8, 43.8, 2.7], [-27.7, 30.5, 1.1], [-12.7, 38.8, 1.1], // the hall of light, and its columns
   [-39.9, 18.3, 3.8], [-37, 25, 4], // the windmill
@@ -226,7 +227,7 @@ const CORNERS: [number, number, number][] = [
   ...([[2.9, 2.9], [2.9, -2.9], [-2.9, 2.9], [-2.9, -2.9], [-4.6, 0]] as const).map(([out, right]): [number, number, number] => [...atHour(LODGE.at, LODGE.out + out, right), 1.25]), // Lantern House, and its steps
 ];
 
-/** Magacia: the plaza, with the guild's board and portal under the castle, the eight schools and the two shops round it,
+/** Magacia: the plaza, with the castle at its head, the guild's board and portal beside the way up to it, the eight schools and the two shops round it,
     and the training yard out through the arch. (`rook`: Perrin Rook's in town, by the fountain; `from`: you've just come
     out of that school.) */
 export function makeHub(rook = false, from?: Element | 'tower' | 'lodge'): Arena {
@@ -236,12 +237,12 @@ export function makeHub(rook = false, from?: Element | 'tower' | 'lodge'): Arena
     return { x, z, rot: (-h / 12) * Math.PI * 2 };
   };
   const stations: Station[] = [
-    { id: 'contracts', name: 'Contract Board', keeper: 'Grandmaster Venn', ...spot(0, 31), color: '#e9c46a' },
+    { id: 'contracts', name: 'Contract Board', keeper: 'Grandmaster Venn', x: BOARD[0], z: BOARD[1] + 5, rot: 0, color: '#e9c46a' },
     { id: 'staffs', name: 'Orla’s Arcane Arms', keeper: 'Orla', ...spot(3, 32.6), color: '#d8433a' },
     { id: 'robes', name: 'The Changing Room', keeper: 'Shaper Bim', ...spot(9, 32.6), color: '#d13fa8' },
   ];
   for (const q of HALLS) if (q.school) stations.push({ id: 'school', name: MAGIC[q.school].hall, keeper: MAGIC[q.school].teacher, ...spot(q.at, PLAZA.door), color: q.dye, school: q.school });
-  stations.push({ id: 'tower', name: 'The Concord’s Tower', keeper: '', ...spot(0, TOWER_DOOR), color: '#e0b13c' });
+  stations.push({ id: 'tower', name: 'The Concord’s Tower', keeper: '', ...spot(0, CASTLE.door), color: '#e0b13c' });
   stations.push({ id: 'lodge', name: 'Lantern House', keeper: '', ...spot(LODGE.at, LODGE.door), color: '#ffc46a' });
   if (rook) stations.push({ id: 'rook', name: 'Perrin Rook', keeper: 'Perrin', x: 7.4, z: 2.2, rot: 0, color: '#b79cff' });
   // (Nothing in Magacia can be broken.)
@@ -259,12 +260,9 @@ export function makeHub(rook = false, from?: Element | 'tower' | 'lodge'): Arena
   const obstacles: Obstacle[] = [fountain, board, ...land.obstacles, ...corners];
   const portal = { x: board.x + PORTAL_AT.x, y: land.heightAt(board.x, board.z) + PORTAL_AT.y, z: board.z + PORTAL_AT.z, yaw: 0 };
   const door = HALLS.find((q) => q.school && q.school === from);
-  const [x, z] = door ? atHour(door.at, PLAZA.door - 2.5) : from === 'tower' ? atHour(0, TOWER_DOOR - 2.5) : from === 'lodge' ? atHour(LODGE.at, LODGE.door - 2.5) : [0, 7.8];
+  const [x, z] = door ? atHour(door.at, PLAZA.door - 2.5) : from === 'tower' ? atHour(0, CASTLE.door - 2.5) : from === 'lodge' ? atHour(LODGE.at, LODGE.door - 2.5) : [0, 7.8];
   return { ...land, kind: 'hub', round: true, walk: PLAZA.walk, obstacles, stations, portal, spawns: [{ x, z }, { x, z }], yard: { x: 0, z: PLAZA.yard, r: PLAZA.yardR } };
 }
-
-/** How far out the Concord's door is, behind the board. */
-const TOWER_DOOR = 44.6;
 
 /** How far across a school's hall is, from the middle to its walls. */
 export const HALL_R = 15;

@@ -111,6 +111,7 @@ export const VOICE_FILES: Record<string, { rise: number; hit: number }> = {
   genesis: { rise: require('../../assets/audio/voices/rise_genesis.m4a'), hit: require('../../assets/audio/voices/hit_genesis.m4a') },
   'scales.for': { rise: require('../../assets/audio/voices/rise_scales_for.m4a'), hit: require('../../assets/audio/voices/hit_scales_for.m4a') },
   'scales.against': { rise: require('../../assets/audio/voices/rise_scales_against.m4a'), hit: require('../../assets/audio/voices/hit_scales_against.m4a') },
+  stillwind: { rise: require('../../assets/audio/voices/rise_stillwind.m4a'), hit: require('../../assets/audio/voices/hit_stillwind.m4a') },
   'whiteout.snowman': { rise: require('../../assets/audio/voices/rise_whiteout_snowman.m4a'), hit: require('../../assets/audio/voices/hit_whiteout_snowman.m4a') },
   'whiteout.snowwolf': { rise: require('../../assets/audio/voices/rise_whiteout_snowwolf.m4a'), hit: require('../../assets/audio/voices/hit_whiteout_snowwolf.m4a') },
   'whiteout.yeti': { rise: require('../../assets/audio/voices/rise_whiteout_yeti.m4a'), hit: require('../../assets/audio/voices/hit_whiteout_yeti.m4a') },

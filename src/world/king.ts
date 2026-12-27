@@ -33,6 +33,10 @@
      kneel    beaten. (Uphold: and then he can go.) What happens to him, or to the seat, is up to you (`choose`)
      after    and what you did
 
+   It isn't to be won by standing there and hitting him. He gives very little away while he's on his feet (`SHUT`); get out
+   of the way of what he does, all of it, and he's left wide open for a moment, down on a knee with a light round him
+   (`spent`), and that's when it tells (`WIDE`). Whatever catches you, there's no opening after.
+
    Everything that hurts is written on the ground before it does. The sim runs it (`stepKing`). */
 import { ENDING, LORNE, type Ending } from '../engine/after';
 import { ELEMENT_COLOR } from '../engine/content';
@@ -105,10 +109,12 @@ export interface King {
   shadeHp: number;
   /** Seconds he's reeling: everything tells on him the more. */
   spent: number;
+  /** Whether anything's caught you since he began on this; and whether you've been told what that's worth. */
+  caught: boolean;
+  shown: boolean;
   /** Seconds till the next bolt of its own accord (once there's no more King). */
   stray: number;
-  ease: number;
-  ridden?: { key: number; dealt: number };
+  ridden?: { key: number; dealt: number; open?: boolean };
   seen: Partial<Record<Move, boolean>>;
   clash: Clash | null;
   tries: number;
@@ -175,7 +181,7 @@ export const KING_LIVES = 5;
 /** Where he goes from one part of it to the next, as shares of his health; and what's left at the end. */
 const FLOOR = { 1: 0.68, 2: 0.36, 3: 0.08 } as const;
 const DONE = 0.04;
-const RIDE = 0.12;
+const RIDE = { shut: 0.07, open: 0.16 };
 /** Shares of your health. */
 const HARM = { fire: 0.15, frost: 0.13, storm: 0.11, earth: 0.12, light: 0.14, wind: 0.17, shadow: 0.13, sword: 0.14, lunge: 0.13, blade: 0.09, crown: 0.2, wave: 0.13 };
 const T0 = { fire: 1, frost: 0.95, earth: 0.85, light: 1.05, wind: 1.7, shade: 0.95, pop: 0.7 };
@@ -201,6 +207,12 @@ const TAP = 0.058;
 const PUSH = 0.17;
 const LEAD = 1.1;
 const LOST = 0.4;
+/** What a blow of yours is worth while he's on his feet, and while he's open; and for how long you've got him, each part. */
+const SHUT = 0.5;
+const WIDE = 1.75;
+const OPEN = { 1: 1.8, 2: 1.5, 3: 1.3 } as const;
+/** How much harder he hits than what's in HARM: the same from first to last, however many times you fall. */
+const HEAVY = 1.45;
 const FROM = 24;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -224,7 +236,7 @@ const TOLD: Record<Exclude<Move, 'rest' | 'blood'>, string> = {
 export const dashless = (b: { king?: King | null; cause?: { hush: boolean } | null }) => !!b.cause?.hush || !!b.king && ['mind', 'kneel', 'rest', 'choose', 'after'].includes(b.king.stage);
 export const makeKing = (path: Path, at: { x: number; z: number; r: number; mid: { x: number; z: number } }, again: boolean, toll = 'forty', spots: { x: number; z: number }[] = [], recalled = false): King => ({
   path, stage: 'hello', t: 0, ...at, turned: true, phase: 1, who: null, rook: null, arbiter: null, move: 'rest', moveT: 0, step: 0, wait: 1, deck: [], side: 1, turnIn: 2,
-  discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, lot: null, mend: null, last: null, slash: null, done: 0, shades: [], shadeHp: 0, spent: 0, stray: 3, ease: 1, seen: {},
+  discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, lot: null, mend: null, last: null, slash: null, done: 0, shades: [], shadeHp: 0, spent: 0, caught: false, shown: false, stray: 3, seen: {},
   clash: null, tries: 0, tapped: false, held: false, tapAt: 0, helped: false, away: false, again, toll, ending: null, spots, mind: null, recalled, tomb: at,
   aides: [{ a: 2.2, way: 'round', wait: 1.4, n: 0, on: true }, { a: -2, way: 'round', wait: 2.2, n: 0, on: true }], swap: false, tried: {}, told: {}, flitIn: 2, guardIn: 5, casts: 0, front: true, parried: false, dash: null, crownsAt: 0,
 });
@@ -248,14 +260,14 @@ export const floorOfKing = (k: King, u: Unit) => (u === k.who ? u.maxHp * (k.sta
 /** A blow of yours on him: what gets through. (No one special move settles it.) */
 export function strikeKing(k: King, u: Unit, amount: number, cut?: number): number {
   if (u !== k.who) return amount;
-  if (k.spent > 0) amount *= 1.4;
+  amount *= k.spent > 0 ? WIDE : SHUT;
   if (k.move === 'guard' && k.front && cut === undefined) {
     k.parried = true;
     return amount * 0.12;
   }
   if (cut === undefined) return amount;
-  if (k.ridden?.key !== cut) k.ridden = { key: cut, dealt: 0 };
-  const through = Math.min(amount, Math.max(0, u.maxHp * RIDE - k.ridden.dealt));
+  if (k.ridden?.key !== cut) k.ridden = { key: cut, dealt: 0, open: k.spent > 0 };
+  const through = Math.min(amount, Math.max(0, u.maxHp * (k.ridden.open ? RIDE.open : RIDE.shut) - k.ridden.dealt));
   k.ridden.dealt += through;
   return through;
 }
@@ -268,7 +280,9 @@ export const kingFights = (k: King) => k.stage === 'duel' || k.stage === 'pour' 
 function calm(k: King, kit: KingKit) {
   for (const u of k.shades) kit.remove(u);
   Object.assign(k, { discs: [], walls: [], rings: [], sweep: null, pull: null, tether: null, lot: null, mend: null, last: null, slash: null, dash: null, shades: [], move: 'rest', moveT: 0, step: 0 });
+  k.spent = 0;
   if (k.who) Object.assign(k.who, { leap: 0, brace: 0 });
+  if (k.who?.rook) k.who.rook.kneel = false;
 }
 function still(k: King, kit: KingKit) {
   calm(k, kit);
@@ -351,7 +365,6 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
         still(k, kit);
         if (p.down > 0) {
           say(r, said.fell);
-          k.ease = Math.max(0.5, k.ease * 0.86);
           u.hp = Math.min(u.maxHp * (k.phase === 1 ? 1 : FLOOR[(k.phase - 1) as 1 | 2]), u.hp + u.maxHp * 0.05);
         }
       }
@@ -644,8 +657,9 @@ function hazards(k: King, sim: Sim, dt: number, kit: KingKit, here: boolean) {
   /** (He remembers what's worked.) */
   const hurt = (share: number, by?: Move) => {
     if (!here) return;
+    k.caught = true;
     if (by) k.told[by] = (k.told[by] ?? 0) + 1;
-    kit.hurt(share * k.ease, u);
+    kit.hurt(share * HEAVY, u);
   };
   for (const q of k.discs) if ((q.t -= dt) <= 0 && Math.hypot(p.x - q.x, p.z - q.z) < q.r + 0.15 && over < 2.8) hurt(q.harm, q.by);
   k.discs = k.discs.filter((q) => q.t > 0);
@@ -792,6 +806,7 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
   const d = Math.hypot(dx, dz) || 1e-3;
   k.moveT += dt;
   k.spent = Math.max(0, k.spent - dt);
+  u.rook!.kneel = k.spent > 0.3 && k.move === 'rest';
   const face = (rate = 8) => (u.yaw += wrap(Math.atan2(dx, dz) - u.yaw) * Math.min(1, rate * dt));
   const cast = (time: number, swing: number) => {
     Object.assign(u, { state: 'windup', timer: time, swing });
@@ -799,15 +814,24 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
   };
   const rest = (time: number) => {
     // (And straight in after it, while you're still busy with it.)
-    if (k.phase > 1 && (k.move === 'fire' || k.move === 'frost' || k.move === 'storm') && sim.random() < 0.55) return begin('lunge');
+    if ((k.move === 'fire' || k.move === 'frost' || k.move === 'storm' || k.move === 'earth') && sim.random() < 0.1 + 0.25 * k.phase) return begin('lunge', true);
+    // (You were out of the way of every bit of it: he's put all he had into that, and he's nowhere.)
+    const missed = !k.caught && !['guard', 'arcane', 'shadow', 'blood', 'rest'].includes(k.move);
+    if (missed) k.spent = Math.max(k.spent, OPEN[k.phase]);
+    if (k.spent > 1) {
+      kit.act('king.wide', 'light', u.x, u.z, { targets: [u] });
+      if (!k.shown) hint(r, 'You dodged it, and he’s wide open! Hit him with everything!', 3.5);
+      k.shown = true;
+    }
     k.move = 'rest';
-    k.wait = time * (k.phase === 3 ? 0.62 : k.phase === 2 ? 0.8 : 1);
+    k.wait = time * (k.phase === 3 ? 0.4 : k.phase === 2 ? 0.55 : 0.75);
   };
   const disc = (id: string, el: Element, x: number, z: number, wide: number, t: number, harm: number) => {
     k.discs.push({ x, z, r: wide, t, harm, by: k.move });
     kit.act(id, el, x, z, { rad: wide });
   };
-  const begin = (next: Move) => {
+  const begin = (next: Move, after = false) => {
+    if (!after) k.caught = false;
     Object.assign(k, { move: next, moveT: 0, step: 0, parried: false });
     k.tried[next] = (k.tried[next] ?? 0) + 1;
     if (k.seen[next]) return;
@@ -821,8 +845,8 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
   k.flitIn -= dt;
   k.guardIn -= dt;
   // (There's no more King, and it's getting away from him.)
-  if (k.phase === 3 && (k.stray -= dt) <= 0) {
-    k.stray = 2.6 + sim.random() * 1.4;
+  if (k.phase > 1 && k.move !== 'crowns' && k.spent <= 0 && (k.stray -= dt) <= 0) {
+    k.stray = (k.phase === 3 ? 2 : 3.6) + sim.random() * 1.4;
     disc('sunder.bolt', 'storm', p.x + p.vx * 0.5, p.z + p.vz * 0.5, BOLT_WIDE, TELL.bolt, HARM.storm);
   }
   if (k.move === 'rest') {
@@ -850,12 +874,12 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
     u.moving = true;
     // Something thrown at him from a way off: his guard's up for it, or he isn't there.
     if ((shot || p.charge > 0.35) && d > 5.5) {
-      if (k.guardIn <= 0 && sim.random() < 0.3) {
+      if (k.guardIn <= 0 && sim.random() < 0.4) {
         k.guardIn = 9 - phase;
         return begin('guard');
       }
       if (k.flitIn <= 0) {
-        k.flitIn = sim.random() < 0.55 ? 5 - phase : 1;
+        k.flitIn = sim.random() < 0.65 ? 5 - phase : 1;
         if (k.flitIn > 1) {
           const a = Math.atan2(u.x - p.x, u.z - p.z) + k.side * 0.5;
           const x = p.x + Math.sin(a) * (d - 1);
@@ -1022,7 +1046,7 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
     }
     // (After you between one swing and the next; and if you've got right away, down a line at you.)
     if (!k.slash && k.step > 1 && k.step <= phase) {
-      if (d > SLASH.far + 2.5) return begin('lunge');
+      if (d > SLASH.far + 2.5) return begin('lunge', true);
       if (d > 4.2) {
         face(12);
         u.moving = true;
@@ -1060,7 +1084,8 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
         if (ahead > -0.8 && ahead < go + 1.6 && Math.abs(dx * sz - dz * sx) < LUNGE.wide) {
           s.hit = true;
           k.told.lunge = (k.told.lunge ?? 0) + 1;
-          kit.hurt(HARM.lunge * k.ease, u);
+          k.caught = true;
+          kit.hurt(HARM.lunge * HEAVY, u);
         }
       }
       // (Not out through the edge of it.)
@@ -1388,6 +1413,7 @@ export function kingLabel(k: King): string {
 // What it looks like: whichever school it is, in its own colour; and warm on the ground first, so it's never taken for yours.
 
 const WARN = '#ff7a4a';
+const OPENED = '#ffe27a';
 export const CROWN = '#ffd98a';
 const who = () => st.c.victims[0]?.u;
 const king = () => st.sim.battle?.king;
@@ -1797,6 +1823,20 @@ defineAct('king.tithe', THREAD_LIFE + 0.2, () => {
   }
   // How far's far enough.
   prop(10, 'circle', u.x, ground(u.x, u.z) + 0.1, u.z, THREAD_FAR, 0.22, st.c.color);
+});
+/** He's open: a ring of gold on the ground round him, closing as his moment runs out, and the glint of it over his head. */
+defineAct('king.wide', 3.2, () => {
+  const u = who();
+  const k = king();
+  if (!u || !k || k.spent <= 0) return;
+  if (on(0)) {
+    sound('clang_big', u.x, u.z, 60, 0.7);
+    sparks(u.x, u.y + 1.6, u.z, 18, 7, { life: 0.6, size: 0.3, color: '#ffffff', fadeTo: OPENED, gravity: 8, drag: 1.2 });
+    card({ tile: 'glint', x: u.x, y: u.y + 2.6, z: u.z, size: 4, life: 0.35, hot: 1, color: OPENED });
+  }
+  const left = Math.min(1, k.spent / 1.9);
+  prop(0, 'circle', u.x, u.y + 0.12, u.z, 1.2 + 2.6 * left, 0.95, OPENED);
+  prop(1, 'circle', u.x, u.y + 0.15, u.z, 1.2, 0.6 + 0.3 * Math.sin(st.t * 16), '#ffffff');
 });
 defineAct('king.snap', 0.6, () => {
   const { ax: x, ay: y, az: z } = st.c;

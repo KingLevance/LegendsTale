@@ -465,7 +465,7 @@ export const CHOICE: Record<Path, Choice> = {
       'I take the letters I forge up to that door every week, and Selwyn takes them from me on the step. In all these years, they’ve never once let me inside.',
       'They’ve got a job for you. I don’t know what it is, but Selwyn wouldn’t look at me when I asked.',
     ],
-    given: { title: 'An invitation', text: 'Please come to the Concord’s tower. The door is at the foot of the castle, behind the Contract Board. Come alone, and don’t tell anybody. Signed, Arbiter Selwyn.' },
+    given: { title: 'An invitation', text: 'Please come to the Concord’s tower. It’s the castle at the top of the plaza, straight up the road from the fountain. Come alone, and don’t tell anybody. Signed, Arbiter Selwyn.' },
     venn2: [
       'Shut the door behind you, please. A letter came for you, and nobody signed it. It says you did good work, and that you’ll be sent for soon.',
       'I didn’t write it. But look at the handwriting. It’s very old-fashioned, and it’s the same as the orders from the empty chair! Selwyn brings those down to me to copy out, so I’d know it anywhere.',
@@ -700,7 +700,7 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
     return { title: 'Drakmoor Gate', goal: 'Meet Perrin at the Siege of Drakmoor Gate.', contract: GATE };
   }
   if (!s.choice) return { title: 'The Choice', goal: 'Perrin’s waiting by the fountain for your answer.' };
-  if (climbing(hero)) return { title: 'The Invitation', goal: 'Go up to the Concord’s tower. The door is at the foot of the castle, behind the Contract Board.' };
+  if (climbing(hero)) return { title: 'The Invitation', goal: 'Go up to the Concord’s tower. It’s the castle at the top of the plaza, straight up the road from the fountain.' };
   if (!s.heard) return { title: 'The Choice', goal: 'Venn wants to talk to you in private. Go to Venn’s room, in Lantern House.' };
   if (letterFor(hero)) return { title: 'A Warning', goal: s.wrote ? 'Slip the letter under Perrin’s door, in Lantern House.' : 'Write Perrin a warning, at the desk in your room in Lantern House.' };
   if (!s.caused) return { title: 'The Cause', goal: s.choice === 'overthrow' ? 'Go to Hollin tonight, and stop the Concord from burning it down.' : 'Perrin’s been warned. Go and burn down Hollin, in the Aurelian coat.', contract: CAUSE[s.choice] };
