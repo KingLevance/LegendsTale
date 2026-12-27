@@ -310,7 +310,7 @@ export function Tracker({ hero, dispatch, pet }: { hero: Hero; dispatch: (a: Act
         >
           <Plate inner={styles.slip}>
             <View style={styles.slipTop}>
-              <Text style={[styles.trackName, { flexShrink: 1 }]} numberOfLines={1}>
+              <Text style={[styles.trackName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                 {g.title}
               </Text>
               <Art of="next" w={10} h={8} style={open && { transform: [{ rotate: '180deg' }] }} />

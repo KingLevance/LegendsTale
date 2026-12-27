@@ -189,7 +189,7 @@ export function FishHud({ hero, fishing: f, onPress }: { hero: Hero; fishing: No
               <Text style={styles.gotLine}>{words.line}</Text>
               {up ? <Text style={styles.gotUp}>{up}</Text> : null}
             </View>
-            {last ? <Text style={styles.gotXp}>+{last.xp} XP</Text> : null}
+            {last ? <Text style={styles.gotXp} numberOfLines={1}>+{last.xp} XP</Text> : null}
           </Plate>
         </Enter>
       ) : f.miss ? (
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   gotName: { ...type.name, ...shade, fontSize: 17, lineHeight: 21, color: '#ffe9a8' },
   gotLine: { ...type.small, color: '#ffffff', fontSize: 13, lineHeight: 17 },
   gotUp: { ...type.small, fontFamily: fonts.heavy, color: '#9fe0ff', fontSize: 13, lineHeight: 17 },
-  gotXp: { ...type.name, ...shade, fontSize: 15, lineHeight: 19, color: '#9fe0ff' },
+  gotXp: { ...type.name, ...shade, flexShrink: 0, fontSize: 15, lineHeight: 19, color: '#9fe0ff' },
   press: { borderRadius: 17, borderWidth: 2, borderColor: INK, padding: 2.5 },
   pressIn: { flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 12.5, borderWidth: 1.5, borderColor: INK, paddingLeft: 7, paddingRight: 14, paddingVertical: 4, minHeight: 46 },
   pressText: { ...type.name, ...shade, fontSize: 17, lineHeight: 21, color: '#ffffff', textShadowRadius: 1 },

@@ -847,7 +847,11 @@ export class WorldRuntime {
     const named = (n: Pop) => (n.kind === 'dealt' || n.kind === 'kill') && this.marked.some(({ u }) => Math.hypot(u.x - n.x, u.z - n.z) < u.def.scale * 0.8);
     for (const n of list) {
       let at = project(n.x, n.y, n.z);
-      // (Why your move wasn't begun is said over you, if whoever it's about can't be seen.)
+      // (Why your move wasn't begun is said across the middle of whoever it's about, clear of their name; or over you, if they can't be seen.)
+      if (n.word === 'NULLIFIED!') {
+        const foot = this.sim.arena.heightAt(n.x, n.z);
+        at = project(n.x, foot + (n.y - foot) * 0.5, n.z);
+      }
       if (n.word === 'NULLIFIED!' && !(at && at.x > 0.12 && at.x < 0.88 && at.y > 0.16 && at.y < 0.9)) at = project(this.sim.player.x, this.sim.player.y + 2.6, this.sim.player.z);
       if (!at || at.x < -0.05 || at.x > 1.05 || at.y < -0.05 || at.y > 1.05) continue;
       out.push({ x: at.x, y: at.y, amount: n.amount, kind: n.kind, element: n.element, word: n.word, fit: n.fit, say: n.say, beside: named(n) });
