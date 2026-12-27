@@ -45,9 +45,9 @@ export interface Hunt {
   called: number;
   guards: Unit[];
   link: number;
-  ridden?: { key: number; dealt: number; open?: boolean };
   /** On the King's Stair (see climb.ts): how much worse than usual what they do is, and how much quicker. */
   harm?: number;
+  ward?: number;
   quick?: number;
   /** What they're saying. */
   line: string | null;
@@ -95,8 +95,6 @@ const WAVE_SPEED = 15;
 const WAVE_FAR = 24;
 /** Shares of your health. */
 const HARM = { marks: 0.11, ring: 0.13, lines: 0.13, grasp: 0.05 };
-/** The most of them any one special move can take. */
-const RIDE = 0.22;
 /** When they call their guards: at these shares of their health. */
 const CALLS = [0.7, 0.35];
 /** On the Stair, what a blow of yours is worth while they're on their feet, and while they're open: get clear of all of
@@ -104,9 +102,6 @@ const CALLS = [0.7, 0.35];
 const SHUT = 0.72;
 const WIDE = 1.75;
 const OPEN = 2;
-/** ...and the most of them one special move can take, begun in the one or the other: it's worth saving. */
-const RIDE_SHUT = 0.09;
-const RIDE_WIDE = 0.24;
 /** ...how likely they are to do two things at once, by the step; and what goes with what, so there's always a way out of
     both (the ring's jumped, and all the rest you get out from under). */
 const pairs = (n: number) => (n < 4 ? 0 : Math.min(0.85, 0.2 + 0.012 * n));
@@ -141,17 +136,12 @@ const guarded = (h: Hunt) => h.guards.some((g) => g.state !== 'dead');
 export const huntLabel = (h: Hunt, left: number) => (h.who ? `${left} left` : h.def.seek);
 
 /** A blow on them: what gets through. */
-export function strikeHunt(h: Hunt, u: Unit, amount: number, yours: boolean, cut?: number, more = 1): number {
+export function strikeHunt(h: Hunt, u: Unit, amount: number, yours: boolean): number {
   if (guarded(h)) return 0;
   // (It's your fight: the others help, and no more than that.)
   if (!yours) return amount * 0.3;
   if (h.stair && u === h.who) amount *= (h.open ?? 0) > 0 ? WIDE : SHUT;
-  if (cut === undefined) return amount;
-  if (h.ridden?.key !== cut) h.ridden = { key: cut, dealt: 0, open: (h.open ?? 0) > 0 };
-  const most = !h.stair || u !== h.who ? RIDE : h.ridden.open ? RIDE_WIDE : RIDE_SHUT;
-  const through = Math.min(amount, Math.max(0, u.maxHp * most * more - h.ridden.dealt));
-  h.ridden.dealt += through;
-  return through;
+  return amount;
 }
 
 /** What suits you, as you are now, of the things they do. */

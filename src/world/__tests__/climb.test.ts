@@ -264,7 +264,7 @@ describe('the King’s Stair', () => {
     expect(seen[1].both).toBeGreaterThan(0);
     // The same special move does more to somebody who's open.
     const who = { maxHp: 1000 } as Unit;
-    const at = (open: number) => strikeHunt({ stair: 9, who, guards: [], open } as unknown as Hunt, who, 9999, true, 1);
+    const at = (open: number) => strikeHunt({ stair: 9, who, guards: [], open } as unknown as Hunt, who, 9999, true);
     expect(at(1)).toBeGreaterThan(2 * at(0));
   });
 

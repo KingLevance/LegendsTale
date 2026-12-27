@@ -2,7 +2,7 @@
    tested. In Magacia (the hub) there is no battle, only walking and talking; on a contract, `battle` holds the fight.
    Each step returns events for the runtime to act on (a station talked to, a contract finished). */
 import { rolledFar, ROLL_FAR, ROLL_TIME } from './roll';
-import { bound, keenness, makeWits, spare, watch, type Wits } from './wits';
+import { bound, keenness, makeWits, watch, type Wits } from './wits';
 import { STAIR, stepAt, SUMMIT } from '../engine/climb';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, NATIONS, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
 import type { BattleStats } from '../engine/game';
@@ -242,23 +242,24 @@ const SURGE_KILL = 0.03;
     can be saved up toward the next blow, as a share of the meter. */
 const SURGE_SOONEST = 30;
 const SURGE_SAVED = 0.15;
+/** How strong the great ones of each tier are: their health's so many times this, and it's what somebody well turned out for
+    that tier of work hits for. It's theirs, whoever comes: it's got nothing to do with how strong you are, and there's no
+    most that one spell can take off anybody. So come back strong enough, and the first of them go down in one. */
+const BOSS_PAR = [13, 34, 56, 76, 120];
+const footing = (tier: number) => BOSS_PAR[Math.min(tier, BOSS_PAR.length) - 1];
+/** The health, and the ward, of somebody who's ready for each tier of work. What the great ones do to you is worked out as
+    a share of your health: but never of more than this, so whatever you've got over it is all to the good. */
+const PAR_HEALTH = [130, 190, 240, 300, 370];
+const PAR_WARD = [0, 2, 3, 5, 7];
+const sting = (you: BattleStats, tier: number, share: number) => {
+  const i = Math.min(tier, PAR_HEALTH.length) - 1;
+  return Math.min(you.maxHp, PAR_HEALTH[i]) * share + Math.min(you.ward, PAR_WARD[i]);
+};
 /** Perrin Rook's health in the exam: this many times your power. */
 const ROOK_HP = 60;
 /** ...against you on a front, and more each time you've beaten them; and beside you on a raid: this many times a
     champion's. */
 const ROOK_WAR_HP = 76;
-/** The power a mage with gear that fits each tier of contract has (see GEAR in the tests' bot), and how much of any more
-    than that Perrin's a match for: better gear than the job needs makes it a shorter fight, if never a walk-over. */
-const PAR_POWER = [10, 27, 43, 51, 83];
-const KEEP_UP = 0.35;
-/** ...and once you've beaten him: by then he's had time to get ready for you. */
-const KEEP_UP_AGAIN = 0.8;
-/** How many times over your power is what a job of this tier calls for. */
-const past = (power: number, tier: number) => power / PAR_POWER[Math.min(tier, PAR_POWER.length) - 1];
-const matched = (power: number, tier: number, keep = KEEP_UP) => {
-  const par = PAR_POWER[Math.min(tier, PAR_POWER.length) - 1];
-  return power <= par ? power : par * Math.pow(power / par, keep);
-};
 /** How much harder your blows land on them once they're the last one standing. */
 const ROOK_SPENT = 1.5;
 /** Arbiter Selwyn's. */
@@ -1317,7 +1318,7 @@ function onTheirFeet(sim: Sim) {
 function arriveStep(sim: Sim, b: Battle, n: number, x: number, z: number, own: BattleStats) {
   const def = stepAt(n);
   const hard = hardAt(n, own);
-  b.hunt = { ...makeHunt({ ...b.contract, hunt: def }, { x, z }), wait: 2.6, harm: hard.harm, quick: hard.quick, stair: n };
+  b.hunt = { ...makeHunt({ ...b.contract, hunt: def }, { x, z }), wait: 2.6, harm: hard.harm, ward: hard.ward, quick: hard.quick, stair: n };
   // (They get to know you better all the way up.)
   sim.keen = Math.min(1, 0.2 + 0.04 * n);
   const up = (o: Pick<HuntDef, 'name' | 'element' | 'model' | 'as' | 'scale'>, x: number, z: number, share: number, you = false) => {
@@ -1384,8 +1385,7 @@ function arrive(sim: Sim, h: Hunt, b: Battle, x: number, z: number) {
   const u = spawnUnit(sim, 1, 'boss', x, z, b.contract.difficulty);
   u.def = { ...u.def, name: def.name, scale: def.scale };
   u.element = def.element;
-  // (As much of a fight for a strong mage as for a new one.)
-  u.hp = u.maxHp = Math.round(Math.max(u.maxHp * 0.6, (sim.worn?.power ?? 10) * def.hp));
+  u.hp = u.maxHp = Math.round(Math.max(u.maxHp * 0.6, footing(b.contract.tier) * def.hp));
   u.summoned = true;
   u.yaw = Math.atan2(sim.player.x - u.x, sim.player.z - u.z);
   u.stun = 1.6;
@@ -1434,7 +1434,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   const sim: Sim = { arena, player: makePlayer(arena, stats, front ? 0 : 3), units: [], projectiles: [], effects: [], pickups: [], battle, near: null, lock: null, gate: null, cut: null, cues: [], feel: emptyFeel(), time: 0, random: rng(seed ^ 0x9e3779b9), nextId: 1, menace: 0, witness: null };
   if (SPECIALS_READY || contract.id === STAIR) sim.player.surge = 1;
   // (The first jobs stay as they are, whoever goes back to them; and the Stair goes by its own steps.)
-  if (contract.tier > 1 && contract.id !== STAIR) sim.keen = keenness(past(stats.power, contract.tier), contract.tier);
+  if (contract.tier > 1 && contract.id !== STAIR) sim.keen = keenness(contract.tier);
   // Your side is tougher on harder contracts too, but less so: the mage for hire should make the difference.
   // (On a front they're outnumbered, and picked troops for it: see VETERANS.)
   const allyScale = Math.pow(contract.difficulty, 0.96) * 1.05 * (front ? VETERANS : 1);
@@ -1514,8 +1514,8 @@ function rivalKit(sim: Sim, b: Battle, stats: BattleStats): RivalKit {
   return {
     spawn(team, x, z) {
       const s = freeSpot(sim.arena, x, z, 0.6);
-      // (In the war you picked, he's a match for whoever you are by then, on whatever field it is.)
-      const health = b.rival?.call.job ? stats.power * ROOK_LAST : matched(stats.power, contract.tier, team === 1 && b.rival?.call.grown ? KEEP_UP_AGAIN : KEEP_UP);
+      // (In the war you picked, he's as good as he's ever going to be, on whatever field it is.)
+      const health = b.rival?.call.job ? footing(5) * ROOK_LAST : footing(contract.tier);
       if (team === 1) return spawnRook(sim, 1, s.x, s.z, stats, health * ROOK_WAR_HP * (1 + ROOK_WAR_GROW * (b.rival?.call.grown ?? 0)));
       const scale = Math.pow(contract.difficulty, 0.96) * 1.05 * 1.3;
       const u = spawnRook(sim, 0, s.x, s.z, stats, UNITS.brute.hp * scale * ROOK_ALLY_HP);
@@ -1526,7 +1526,7 @@ function rivalKit(sim: Sim, b: Battle, stats: BattleStats): RivalKit {
       sim.units = sim.units.filter((o) => o !== u);
     },
     // (Never the first time: after that, sharper for every time you've beaten him, and wherever it is.)
-    keen: (grown) => (grown > 0 ? Math.min(1, 0.12 * grown + (sim.keen ?? spare(past(stats.power, contract.tier)))) : 0),
+    keen: (grown) => (grown > 0 ? Math.min(1, 0.12 * grown + (sim.keen ?? 0)) : 0),
     act: (id, x, z, u) => void startAct(sim, id, 'storm', { x, y: sim.arena.heightAt(x, z), z, pow: 0, targets: u ? [u] : undefined }),
     lock: (u) => setLock(sim, u.uid),
     put(u, x, z) {
@@ -1546,7 +1546,7 @@ function rivalKit(sim: Sim, b: Battle, stats: BattleStats): RivalKit {
 
 /** Arbiter Selwyn. */
 function spawnArbiter(sim: Sim, x: number, z: number, stats: BattleStats): Unit {
-  const u = spawnRook(sim, 1, x, z, stats, stats.power * ARB_HP);
+  const u = spawnRook(sim, 1, x, z, stats, footing(sim.battle!.contract.tier) * ARB_HP);
   u.def = { ...u.def, name: 'Arbiter Selwyn', scale: 1.06 };
   u.element = 'light';
   u.rook!.arb = makeArb();
@@ -1558,7 +1558,7 @@ function stepArbiter(sim: Sim, u: Unit, stats: BattleStats, dt: number) {
   const s = ringOf(sim) ?? { x: 0, z: 0, r: 60 };
   const shown = stepArb(sim, u, dt, {
     move: (who, dx, dz) => void moveBody(sim.arena, who, dx * (who.slow > 0 ? 0.6 : 1), dz * (who.slow > 0 ? 0.6 : 1), 0.45),
-    hurt: (share, by) => damagePlayer(sim, stats.maxHp * share + stats.ward, stats, by, by),
+    hurt: (share, by) => damagePlayer(sim, sting(stats, sim.battle!.contract.tier, share), stats, by, by),
     act: (id, element, o) => void startAct(sim, id, element, o),
     put: (who, x, z) => putDown(sim, who, x, z),
     hold(sec) {
@@ -1925,7 +1925,7 @@ function siegeKit(sim: Sim, b: Battle, stats: BattleStats): SiegeKit {
     act: (id, x, z, u) => void startAct(sim, id, id.startsWith('rook') ? 'storm' : 'light', { x, y: arena.heightAt(x, z), z, pow: 0, targets: u ? [u] : undefined }),
     lock: (u) => setLock(sim, u.uid),
     put: (u, x, z) => putDown(sim, u, x, z),
-    hurt: (share, by) => damagePlayer(sim, stats.maxHp * share + stats.ward, stats, by, by),
+    hurt: (share, by) => damagePlayer(sim, sting(stats, sim.battle!.contract.tier, share), stats, by, by),
     guards: (x, z, n) => void wardens(sim, x, z, n, 2.6, b.contract.difficulty),
     dismiss: () => sendOff(sim, p),
     bell: () => void sim.cues.push({ type: 'sound', id: 'bell', x: s0().x, z: s0().z - 20, reach: 200, vol: 1 }),
@@ -2113,7 +2113,7 @@ function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, even
   return {
     king(look, x, z) {
       const at = freeSpot(arena, x, z, 0.6);
-      const u = spawnRook(sim, 1, at.x, at.z, stats, look === 'shade' ? stats.power * 6 : stats.power * KING_HP);
+      const u = spawnRook(sim, 1, at.x, at.z, stats, footing(b.contract.tier) * (look === 'shade' ? 6 : KING_HP));
       const dark = look === 'husk' || look === 'blank' || (look === 'shade' && b.king!.mind);
       u.def = { ...u.def, name: SPEAKER[dark ? 'husk' : 'king'].name, scale: 1.4 };
       u.element = undefined; // (he's got all eight)
@@ -2159,7 +2159,7 @@ function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, even
     },
     walk: (u, dx, dz) => walkOn(sim, u, dx * (u.slow > 0 ? 0.6 : 1), dz * (u.slow > 0 ? 0.6 : 1), 0.45),
     drag: (dx, dz) => void moveBody(arena, p, dx, dz, PLAYER_RADIUS),
-    hurt: (share, by) => damagePlayer(sim, stats.maxHp * share + stats.ward, stats, by, by),
+    hurt: (share, by) => damagePlayer(sim, sting(stats, sim.battle!.contract.tier, share), stats, by, by),
     hold(sec) {
       if (!p.travel) p.bound = Math.max(p.bound ?? 0, sec);
     },
@@ -2184,7 +2184,7 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
     act: (id, x, z, u) => void startAct(sim, id, id.startsWith('rook') || id === 'sunder.bolt' ? 'storm' : id === 'sunder.clash' ? STAFFS[loadout.staff].element : 'light', { x, y: arena.heightAt(x, z), z, pow: 0, targets: u ? [u] : undefined }),
     rook(x, z, coat) {
       const at = freeSpot(arena, x, z, 0.6);
-      const u = spawnRook(sim, 1, at.x, at.z, stats, stats.power * ROOK_WAR_HP * 1.7);
+      const u = spawnRook(sim, 1, at.x, at.z, stats, footing(b.contract.tier) * ROOK_WAR_HP * 1.7);
       Object.assign(u.rook!, { grown: 3, coat });
       return u;
     },
@@ -2367,8 +2367,6 @@ function effect(sim: Sim, kind: EffectKind, element: Effect['element'], x: numbe
 }
 
 /** What a blow of yours is worth against somebody, for what it's made of, what they are and what you're wearing. */
-/** How much more of a great one than any other move can (see each one's RIDE), one that's come for them in particular takes. */
-const RIDDEN = 1.35;
 const worthOn = (sim: Sim, u: Unit, element: string) => against(element, u.element) * inForm(element, sim.worn?.form);
 
 /** (`tick`: a trickle, not a blow. `fitted`: what it's made of has been allowed for already.) */
@@ -2385,18 +2383,17 @@ function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, elem
   if (fromPlayer && u.team === 1 && !tick && !fitted) amount *= worthOn(sim, u, element);
   // (And in the middle of a war it's between the two of you.)
   if (u.rook && u.team === 1 && !fromPlayer) amount *= 0.12;
-  const ridden = sim.cut?.grudge ? RIDDEN : 1;
-  if (u.rook?.king && sim.battle?.king) amount = fromPlayer ? strikeKing(sim.battle.king, u, amount, sim.cut?.key, ridden) : 0;
-  else if (u.rook?.arb && fromPlayer && amount > 0) amount = strikeArb(u, amount, sim.cut?.key, ridden);
+  if (u.rook?.king && sim.battle?.king) amount = fromPlayer ? strikeKing(sim.battle.king, u, amount, sim.cut?.key) : 0;
+  else if (u.rook?.arb && fromPlayer && amount > 0) amount = strikeArb(u, amount);
   else if (u.rook && u.team === 1 && fromPlayer && amount > 0 && !tick) {
     if (sim.battle?.rival?.last) amount *= ROOK_SPENT;
-    const s = strikeRook(u, amount, heavy, sim.cut?.key, ridden);
+    const s = strikeRook(u, amount, heavy, !!sim.cut);
     if (s.broke) word(sim, u, 'GUARD BROKEN', 'storm');
     amount = s.through;
   }
   const h = sim.battle?.hunt;
   if (h && h.who === u && amount > 0) {
-    amount = strikeHunt(h, u, amount, fromPlayer, sim.cut?.key, ridden);
+    amount = strikeHunt(h, u, amount, fromPlayer);
     if (amount <= 0) {
       if (fromPlayer && !tick && sim.time > h.told + 0.8) {
         h.told = sim.time;
@@ -5865,7 +5862,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
     }
     const kit: RookKit = {
       move: (who, dx, dz) => void moveBody(sim.arena, who, dx * (who.slow > 0 ? 0.6 : 1), dz * (who.slow > 0 ? 0.6 : 1), 0.45),
-      hurt: (share, by) => damagePlayer(sim, stats.maxHp * share + stats.ward, stats, by, by),
+      hurt: (share, by) => damagePlayer(sim, sting(stats, sim.battle!.contract.tier, share), stats, by, by),
       act: (id, element, o) => void startAct(sim, id, element, o),
       foes: () => sim.units.filter((o) => o.team === 1 && o.state !== 'dead' && !o.home),
       harm(foe, share, by) {
@@ -6099,7 +6096,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   const h = b.hunt;
   if (h && h.who === u) {
     const busy = stepHunt(sim, h, u, dt, {
-      hurt: (share, by) => damagePlayer(sim, (b.climb?.worn?.own ?? stats).maxHp * share * (h.harm ?? 1) + stats.ward, stats, by, by),
+      hurt: (share, by) => damagePlayer(sim, b.climb ? (b.climb.worn?.own ?? stats).maxHp * share * (h.harm ?? 1) + Math.min(stats.ward, h.ward ?? 0) : sting(stats, b.contract.tier, share), stats, by, by),
       act: (id, o) => void startAct(sim, id, h.def.element, o),
       hold(sec) {
         if (p.safe <= 0 && !p.travel) p.bound = sec;

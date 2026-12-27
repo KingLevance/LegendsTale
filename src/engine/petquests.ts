@@ -199,7 +199,7 @@ export const PET_HUNTS: [id: string, name: string, description: string, on: Pick
     end: ['Nothing. I’ve opened nine thousand, and there was never anything in there.', 'The outsides were nice, though. I should’ve looked.'],
   }],
   ['gullet', 'The Big Breath In', 'There hasn’t been any wind in Frostmark Pass for a week. All of it went into the same person.', { like: 'pass', biome: 'snow', tier: 4, employer: 'frostmark' }, {
-    name: 'Gullet', element: 'wind', model: 'barbarian', as: 'champion', dye: '#7fd8b8', scale: 2.8, hp: 104, moves: ['grasp', 'ring', 'lines'], at: [-2, -50], seek: 'The wind’s all going the same way', sign: '#a8ffe0',
+    name: 'Gullet', element: 'wind', model: 'barbarian', as: 'champion', dye: '#7fd8b8', scale: 2.8, hp: 90, moves: ['grasp', 'ring', 'lines'], at: [-2, -50], seek: 'The wind’s all going the same way', sign: '#a8ffe0',
     hello: ['Mmf! Mmf mmf!', '...Don’t make me talk! It’ll all get out!'],
     half: ['Mmf! That tickles!'],
     end: ['HAAAAAAAAAAAH.', 'Oh, that’s so much better. I only wanted to see if I could.'],

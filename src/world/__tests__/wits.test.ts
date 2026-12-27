@@ -198,12 +198,9 @@ describe('later on', () => {
   const rich = { level: 22, renown: 4000, loadout: { staff: 'archstaff', outfit: 'regalia', spells: ['meteor', 'fireball', 'chainlightning'] } } as Partial<Hero>;
   const sim = (id: string, more: Partial<Hero>) => makeBattleSim(id, 5, battleStats({ ...base, ...more } as Hero));
 
-  it('they’re sharper the further on it is, and sharper still for whoever turns up better armed than they need to be', () => {
-    expect([1, 2, 3, 4, 5].map((t) => keenness(1, t))).toEqual([0, 0, 0.12, 0.5, 0.7]);
-    expect(keenness(4, 2)).toBeGreaterThan(0.9);
-    expect(keenness(0.5, 3)).toBe(0.12);
-    expect(sim('dunes', GEAR[2]).keen).toBeLessThan(0.05);
-    expect(sim('dunes', rich).keen).toBeGreaterThan(0.9);
+  it('they’re sharper the further on it is, and it’s nothing to do with how strong you are', () => {
+    expect([1, 2, 3, 4, 5].map(keenness)).toEqual([0, 0, 0.12, 0.5, 0.7]);
+    for (const id of ['dunes', 'pass', 'gate']) expect(sim(id, rich).keen).toBe(sim(id, GEAR[2]).keen);
     // (The first jobs stay as they were.)
     expect(sim('border', rich).keen).toBeUndefined();
   });
@@ -216,21 +213,27 @@ describe('later on', () => {
       return keen;
     };
     expect(met(0)).toBe(0);
-    expect(met(3)).toBe(1);
+    expect(met(3)).toBeGreaterThan(0.3);
   });
 
-  it('his health keeps up with what you’ve bought once you’ve beaten him, and not before; and it’s nothing to do with anybody else', () => {
-    const health = (grown: number, gear: Partial<Hero>) => {
+  it('nobody’s any tougher, or hits any harder, for your being stronger; and Perrin only for having been beaten', () => {
+    const met = (grown: number, gear: Partial<Hero>) => {
       const hero = { ...base, ...gear, licensed: true } as Hero;
       let hp = 0;
       play('dunes', hero, 5, { ...rivalFor(hero, 'dunes', 5)!, grown }, (s) => (hp = s.battle!.rival!.rook?.maxHp ?? hp), 60);
       return hp;
     };
-    const more = [0, 1].map((grown) => health(grown, rich) / health(grown, GEAR[2]));
-    expect(more[0]).toBeLessThan(1.8);
-    expect(more[1]).toBeGreaterThan(2.5);
-    // (Never by as much as you hit harder: what you've bought is still worth having.)
-    expect(more[1]).toBeLessThan(battleStats({ ...base, ...rich } as Hero).power / battleStats({ ...base, ...GEAR[2] } as Hero).power);
+    expect(met(1, rich)).toBe(met(1, GEAR[2]));
+    expect(met(2, rich)).toBeGreaterThan(met(1, rich));
+    // The hunted, and what one blow of theirs costs.
+    const hunted = (gear: Partial<Hero>) => {
+      const s = sim('pit', gear);
+      const most = { hp: 0 };
+      const { result } = play('pit', { ...base, ...gear } as Hero, 11, null, (o) => (most.hp = o.battle!.hunt?.who?.maxHp ?? most.hp), 400);
+      expect(result).toBe('victory');
+      return { hp: most.hp, keen: s.keen };
+    };
+    expect(hunted(rich)).toEqual(hunted(GEAR[2]));
   });
 
   it('they’re not to be kept up in the air: once, and then not for a while', () => {

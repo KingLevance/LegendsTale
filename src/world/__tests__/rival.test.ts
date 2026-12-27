@@ -73,16 +73,16 @@ describe('a war won before Perrin is beaten', () => {
     expect(r.seconds).toBeLessThan(16);
   });
 
-  it('is a shorter fight with better gear than the job needs, and never a walk-over', () => {
+  it('is as much shorter a fight as your gear’s better than the job needs', () => {
     const lasts = (hero: Hero) => {
       let hp = 0;
       play('border', hero, 11, rivalFor(base, 'border', 11), (sim) => void (hp ||= sim.battle!.rival!.rook?.maxHp ?? 0), 60);
       return hp / battleStats(hero).power;
     };
     const plain = lasts(base);
-    expect(plain).toBeCloseTo(76, 0);
-    expect(lasts(strong)).toBeLessThan(plain / 3);
-    expect(lasts(strong)).toBeGreaterThan(8);
+    expect(plain).toBeGreaterThan(76);
+    expect(plain).toBeLessThan(110);
+    expect(plain / lasts(strong)).toBeCloseTo(battleStats(strong).power / battleStats(base).power, 0);
   });
 
   it('is nobody’s short fight in the war you picked, whatever field you picked for it', () => {
@@ -93,7 +93,7 @@ describe('a war won before Perrin is beaten', () => {
       hp ||= v.rook?.maxHp ?? 0;
       if (v.stage === 'here') duel += 1 / 30;
     });
-    expect(hp / battleStats(strong).power).toBeGreaterThan(130);
+    expect(hp / battleStats(strong).power).toBeGreaterThan(110);
     expect(duel).toBeGreaterThan(20);
     expect(r.result).toBe('victory');
   });

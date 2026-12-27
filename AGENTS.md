@@ -424,3 +424,8 @@ that it no longer fits, update the script; don't just delete it.
     out with distance, and stop at the lowest `QUALITY` (`bumps`).
   - Shine (`src/world/shine.ts`) is for metal, ice and water only: a painter's sky and ground, not a reflection. `paint()`
     with a shininess of 90 or more is taken for metal; on figures it's told by its colour (cool grey, or gold).
+- Nothing in a fight is measured against the player. A boss's health is `BOSS_PAR` (sim.ts) for its tier times its own
+  number; what its blows cost is a share of `PAR_HEALTH`, never of more health than that; how sharp foes are is
+  `keenness(tier)`; and there's no most that one spell can take off anybody. The owner wants getting stronger to be felt:
+  a maxed special should wipe the early bosses. If a boss is too easy, give that boss more, don't make it follow the
+  player. (Perrin gets better each time he's beaten, and only by that.)

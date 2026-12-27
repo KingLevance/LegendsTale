@@ -114,7 +114,6 @@ export interface King {
   shown: boolean;
   /** Seconds till the next bolt of its own accord (once there's no more King). */
   stray: number;
-  ridden?: { key: number; dealt: number; open?: boolean };
   seen: Partial<Record<Move, boolean>>;
   clash: Clash | null;
   tries: number;
@@ -181,7 +180,6 @@ export const KING_LIVES = 5;
 /** Where he goes from one part of it to the next, as shares of his health; and what's left at the end. */
 const FLOOR = { 1: 0.68, 2: 0.36, 3: 0.08 } as const;
 const DONE = 0.04;
-const RIDE = { shut: 0.07, open: 0.16 };
 /** Shares of your health. */
 const HARM = { fire: 0.15, frost: 0.13, storm: 0.11, earth: 0.12, light: 0.14, wind: 0.17, shadow: 0.13, sword: 0.14, lunge: 0.13, blade: 0.09, crown: 0.2, wave: 0.13 };
 const T0 = { fire: 1, frost: 0.95, earth: 0.85, light: 1.05, wind: 1.7, shade: 0.95, pop: 0.7 };
@@ -258,18 +256,14 @@ function hint(r: Rival, text: string, time: number) {
 /** The least a blow can leave him with, just now. */
 export const floorOfKing = (k: King, u: Unit) => (u === k.who ? u.maxHp * (k.stage === 'duel' ? FLOOR[k.phase] : DONE) : 1);
 /** A blow of yours on him: what gets through. (No one special move settles it.) */
-export function strikeKing(k: King, u: Unit, amount: number, cut?: number, more = 1): number {
+export function strikeKing(k: King, u: Unit, amount: number, cut?: number): number {
   if (u !== k.who) return amount;
   amount *= k.spent > 0 ? WIDE : SHUT;
   if (k.move === 'guard' && k.front && cut === undefined) {
     k.parried = true;
     return amount * 0.12;
   }
-  if (cut === undefined) return amount;
-  if (k.ridden?.key !== cut) k.ridden = { key: cut, dealt: 0, open: k.spent > 0 };
-  const through = Math.min(amount, Math.max(0, u.maxHp * (k.ridden.open ? RIDE.open : RIDE.shut) * more - k.ridden.dealt));
-  k.ridden.dealt += through;
-  return through;
+  return amount;
 }
 /** Whether he can be hit; and whether there's somebody there to be shown on the bar. */
 /** He isn't at you, and nor's anything of his: there's time to read. */

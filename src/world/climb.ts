@@ -78,7 +78,8 @@ export function hardAt(n: number, own: BattleStats) {
   return {
     hp: Math.round(m.power * stepAt(n).hp * 1.2 * (1 + 0.25 * lap) * long * early * (n === SUMMIT ? 1.25 : last)),
     blow: (m.maxHp * 0.085 + m.ward) * (1 + 0.032 * past) * last,
-    harm: Math.min(3.2, Math.max(0.85, m.maxHp / own.maxHp)) * (1.75 + 0.03 * Math.min(20, n)) * (1 + 0.015 * past) * last,
+    harm: Math.min(3.2, m.maxHp / own.maxHp) * (1.75 + 0.03 * Math.min(20, n)) * (1 + 0.015 * past) * last,
+    ward: m.ward,
     quick: Math.max(0.62, 1 - 0.022 * (n - 1)) * (1 - 0.0048 * Math.min(90, past)),
   };
 }

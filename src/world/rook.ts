@@ -69,7 +69,6 @@ export interface RookMind {
   hurt: number;
   caught: number;
   /** What one special move has done to them: it can only do so much (they ride it). */
-  ridden?: { key: number; dealt: number };
   /** Lightning on its way down. */
   bolts: { x: number; z: number; t: number }[];
   /** Moves they've shown you (the first time, you're told what to do about it). */
@@ -148,8 +147,6 @@ const SWEEP_REACH = 4.7;
 /** Shares of your health. */
 const HARM = { lunge: 0.13, stab: 0.07, sweep: 0.12, bolt: 0.11, leap: 0.2, vanish: 0.13 };
 const STAGGER = 0.13;
-/** The most a single special move or great spell takes off them. */
-const RIDE = 0.28;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -174,16 +171,11 @@ function rest(m: RookMind, u: Unit, time: number) {
   m.wait = time * (m.phase === 2 ? 0.75 : 1) * (1 - 0.3 * (m.keen ?? 0));
 }
 
-/** A blow of yours on them: what gets through. (`heavy`: it goes through a guard, and breaks it. `cut`: which
-    special move it's part of, if one's playing.) */
-export function strikeRook(u: Unit, amount: number, heavy: boolean, cut?: number, more = 1): { through: number; broke: boolean } {
+/** A blow of yours on them: what gets through. (`heavy`: it goes through a guard, and breaks it. `cut`: it's part
+    of a special move, or a great spell.) */
+export function strikeRook(u: Unit, amount: number, heavy: boolean, cut = false): { through: number; broke: boolean } {
   const m = u.rook!;
-  if (cut !== undefined) {
-    if (m.ridden?.key !== cut) m.ridden = { key: cut, dealt: 0 };
-    const through = Math.min(amount, Math.max(0, u.maxHp * RIDE * more - m.ridden.dealt));
-    m.ridden.dealt += through;
-    return { through, broke: false };
-  }
+  if (cut) return { through: amount, broke: false };
   if (m.role === 'duel' && m.move === 'guard') {
     if (heavy) {
       rest(m, u, 0.2);

@@ -9,7 +9,10 @@ import { makeInput } from '../input';
 import { makeBattleSim, step } from '../sim';
 import { GEAR, play } from './botPlay';
 
-const hero = (tier: number) => ({ ...newGame(1, 'Bot', 'fire').hero, ...GEAR[Math.min(4, tier)], licensed: true }) as Hero;
+/** Somebody who's come ready. (The two at the top of it, the wind's, are harder than any job of their tier, and Hob says so:
+    they want a better weapon than the job would.) */
+const READY = { ...GEAR, 4: { level: 14, loadout: { ...GEAR[5].loadout!, staff: 'reaper' } } } as typeof GEAR;
+const hero = (tier: number) => ({ ...newGame(1, 'Bot', 'fire').hero, ...READY[Math.min(4, tier)], licensed: true }) as Hero;
 
 describe('the hunted', () => {
   it.each(HUNTS.map((h) => [h.id, h] as const))('%s: is somewhere, the arrow goes there, and it comes out when you do', (id, c) => {
@@ -64,7 +67,7 @@ describe('the hunted', () => {
     // (It was you that was asked: nobody comes with you, from first to last. And it can be done, with a life to spare.)
     expect(company).toBe(0);
     expect(r.falls).toBeLessThan(2);
-    // (The Old Temper's the hardest there is, and only for whoever's beaten the King; this hero hasn't what they'd have by then.)
+    // (The Old Temper's the hardest there is, but for the King.)
     expect(['S', 'A', 'B', 'C', ...(id === 'temper' ? ['D'] : [])]).toContain(r.grade);
     for (const line of [...c.hunt!.hello.slice(0, 1), c.hunt!.end[0]]) expect(said).toContain(line);
     expect(did.size).toBeGreaterThan(0);

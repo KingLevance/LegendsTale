@@ -42,7 +42,6 @@ export interface ArbMind {
   /** In the middle of it. */
   sealing: boolean;
   ease: number;
-  ridden?: { key: number; dealt: number };
   seen: Partial<Record<ArbMove, boolean>>;
   lore: Lore;
 }
@@ -69,21 +68,15 @@ export const LEFT_TELL = 0.75;
 export const LEFT_WIDE = 3.8;
 /** Shares of your health. */
 const HARM = { lance: 0.14, star: 0.12, bind: 0.05, left: 0.13 };
-const RIDE = 0.16;
 const CLOSE = 4.6;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** A blow of yours on her: what gets through. */
-export function strikeArb(u: Unit, amount: number, cut?: number, more = 1): number {
+export function strikeArb(u: Unit, amount: number): number {
   const m = u.rook!.arb!;
   if (m.spent > 0) amount *= 1.35;
-  if (cut === undefined) return amount;
-  // (No one special move settles it.)
-  if (m.ridden?.key !== cut) m.ridden = { key: cut, dealt: 0 };
-  const through = Math.min(amount, Math.max(0, u.maxHp * RIDE * more - m.ridden.dealt));
-  m.ridden.dealt += through;
-  return through;
+  return amount;
 }
 /** Whatever she had in hand, gone. */
 export function calmArb(u: Unit) {
