@@ -285,7 +285,7 @@ float lsIce = 0.0, lsShade = 0.0;
   if (uLies.w > 0.0 && near > 0.0) {
     vec2 g = floor(p * 15.0);
     float grain = hash(g);
-    c += near * step(0.982, grain) * step(0.6, fract(grain * 511.0 + dot(normalize(vViewPosition), vec3(9.0, 7.0, 5.0)))) * 0.5 * (1.0 - sheet);
+    c += near * step(0.986, grain) * step(0.6, fract(grain * 511.0 + dot(normalize(vViewPosition), vec3(9.0, 7.0, 5.0))))) * 0.36 * (1.0 - sheet);
   }
   diffuseColor.rgb = c;
 }`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
@@ -295,7 +295,8 @@ if (uBumps > 0.0) normal = normalize(normal - (viewMatrix * vec4(lsLean.x, 0.0, 
       .replace('#include <opaque_fragment>', `{
   float rimmed = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.5);
   outgoingLight += uRim * rimmed * 0.5;
-  if (lsIce > 0.0) outgoingLight = mix(outgoingLight, lsRound(normal, normalize(vViewPosition)) * (1.0 - 0.6 * lsShade), lsIce * (0.14 + 0.6 * rimmed));
+  // (In the ice's own blue, however low it's seen: it has to be told from the snow round it.)
+  if (lsIce > 0.0) outgoingLight = mix(outgoingLight, lsRound(normal, normalize(vViewPosition)) * uSheet * (1.0 - 0.6 * lsShade), lsIce * (0.16 + 0.44 * rimmed));
 }
 #include <opaque_fragment>`);
     snowyGround(shader);
