@@ -47,7 +47,7 @@ export function Gifts({ gives, had }: { gives: Gift; had?: boolean }) {
       )}
       {gives.pet && (
         <View style={styles.gift}>
-          <Icon name={`pet_${gives.pet}_baby`} size={76} />
+          <Icon name={`pet_${gives.pet}_baby`} size={104} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.giftName}>{PETS[gives.pet].name}, the {PETS[gives.pet].species}</Text>
             <Text style={styles.giftText}>{PETS[gives.pet].line}</Text>

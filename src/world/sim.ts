@@ -793,6 +793,8 @@ export interface Sim {
   /** A special move playing (the world all but held while it does), what it has for the scene to show, and the
       moment's feel (shake, flash...). */
   cut: Cut | null;
+  /** One that's been called for up in the air: you come down first, fast, and it begins where you land. */
+  due?: { args: [id: string, def: CutDef, element: Element, color: string, full: number, spell: boolean, blade: string]; camYaw: number; t: number } | null;
   cues: Cue[];
   feel: Feel;
   time: number;
@@ -3363,7 +3365,6 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
     if (!def || sim.battle?.sunder?.clash || sim.battle?.king?.clash) return true;
     s.come = true;
     beginCut(sim, 'scales.rise', def, 'light', ELEMENT_COLOR_OF.light, 0, camYaw, true, blade);
-    p.yaw = sim.cut!.yaw = Math.atan2(s.x - p.x, s.z - p.z);
     return true;
   }
   if (spell.id === 'grudgestar') p.grudge = raiseGrudge(sim.time, pow, p.x, p.y, p.z, p.yaw + Math.PI / 2);
@@ -6795,6 +6796,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   sim.worn = stats;
   flushPops(sim, dt);
   if (sim.cut) return stepCut(sim, input, stats, dt);
+  if (sim.due) return dropDown(sim, input, stats, dt);
   if (sim.snow && !melt(sim.snow, dt)) sim.snow = undefined;
   // The courier's papers: nothing moves till you've read them.
   const reading = sim.battle?.siege;
@@ -7005,6 +7007,14 @@ export function startCut(sim: Sim, stats: BattleStats, loadout: Loadout, camYaw:
     caught, and what it's worth against each. */
 function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: string, full: number, camYaw: number, spell: boolean, blade: string) {
   const p = sim.player;
+  // (They're all made for somebody stood on the ground. Those that bring you in see to it themselves.)
+  if (!isComing(id) && !p.travel && p.y - sim.arena.heightAt(p.x, p.z) > 0.9) {
+    sim.due = { args: [id, def, element, color, full, spell, blade], camYaw, t: 0 };
+    p.casting = p.charge = p.plunge = p.hover = p.lunge = p.swingHit = 0;
+    p.dash = null;
+    if (p.wings) p.wings.open = false;
+    return;
+  }
   const foes = sim.units.filter((u) => u.team === 1 && u.state !== 'dead');
   const dist = (u: Unit) => Math.hypot(u.x - p.x, u.z - p.z);
   let target = lockedUnit(sim) ?? aimTarget(sim, camYaw, 0.6);
@@ -7013,7 +7023,9 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
   const ahead = { x: p.x - Math.sin(camYaw) * 8, z: p.z - Math.cos(camYaw) * 8 };
   const ax = target ? target.x : ahead.x;
   const az = target ? target.z : ahead.z;
-  const yaw = Math.atan2(ax - p.x, az - p.z);
+  // (The scales are looked at, not whoever's nearest.)
+  const see = id === 'scales.rise' && p.scales ? p.scales : { x: ax, z: az };
+  const yaw = Math.atan2(see.x - p.x, see.z - p.z);
   const cx = def.around ? p.x : ax;
   const cz = def.around ? p.z : az;
   const caught = foes
@@ -7110,6 +7122,54 @@ function aftershock(sim: Sim, c: Cut, def: CutDef, stats: BattleStats) {
     u.kvz = ((u.z - z) / (d || 1)) * 8 * k;
     u.air = Math.max(u.air, 0.01);
   }
+}
+
+/** Everything but you (and those that are `held`), for this long. */
+function runOn(sim: Sim, stats: BattleStats, w: number, held: Set<Unit>) {
+  sim.time += w;
+  if (w > 0) {
+    const crowd = sim.battle && crowding(sim);
+    const tac = sim.battle && tactics(sim);
+    for (const u of sim.units.slice()) {
+      if (held.has(u)) continue;
+      if (crowd) stepUnit(sim, u, stats, w, crowd, tac!);
+      // (The training yard's dummies, thrown about by it.)
+      else if (u.home) stepDummy(sim, u, w);
+    }
+    stepProjectiles(sim, stats, w);
+  }
+  stepField(sim, stats, w);
+  for (const e of sim.effects) e.age += w;
+  sim.effects = sim.effects.filter((e) => e.age < e.life);
+}
+
+/** Down out of the air like a stone, with the world slowing round you, for a move that's begun from the ground. */
+function dropDown(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEvent[] {
+  const d = sim.due!;
+  const p = sim.player;
+  input.cast = input.heavy = input.jump = input.blink = input.special = false;
+  input.spells.fill(false);
+  input.moveX = input.moveY = 0;
+  d.t += dt;
+  p.vx *= Math.exp(-9 * dt);
+  p.vz *= Math.exp(-9 * dt);
+  moveBody(sim.arena, p, p.vx * dt, p.vz * dt, PLAYER_RADIUS);
+  p.vy = -(6 + 150 * d.t);
+  p.y += p.vy * dt;
+  p.safe = Math.max(p.safe, 0.3);
+  p.onGround = false;
+  runOn(sim, stats, dt * 0.12, new Set());
+  const ground = sim.arena.heightAt(p.x, p.z);
+  if (p.y > ground) return [];
+  const hard = Math.min(1, -p.vy / 50);
+  Object.assign(p, { y: ground, vx: 0, vy: 0, vz: 0, onGround: true, aired: false, wings: null });
+  sim.due = null;
+  sim.cues.push({ type: 'sound', id: 'hit_heavy', x: p.x, z: p.z, reach: 40, vol: 0.3 + 0.5 * hard });
+  sim.cues.push({ type: 'card', card: { tile: 'ring', x: p.x, y: ground + 0.12, z: p.z, size: 2 + 3 * hard, grow: 2, life: 0.35, color: d.args[3], hot: 0.6, face: 'ground' } });
+  sim.cues.push({ type: 'sparks', x: p.x, y: ground + 0.2, z: p.z, count: Math.round(8 + 14 * hard), speed: 4 + 5 * hard, emit: { life: 0.5, size: 0.5, color: '#d8c8a8', fadeTo: '#b8a888', drag: 4 }, ring: true });
+  const [id, def, element, color, full, spell, blade] = d.args;
+  beginCut(sim, id, def, element, color, full, d.camYaw, spell, blade);
+  return [];
 }
 
 /** A frame of a special move: the script runs on real time, the rest of the world at its pace (all but held). */
@@ -7221,7 +7281,6 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
   p.onGround = true;
   // Those it holds are where it says; everything else runs on, at its pace.
   const w = dt * c.scale;
-  sim.time += w;
   for (const v of c.victims) {
     if (!v.held) continue;
     v.u.x = v.x;
@@ -7230,24 +7289,7 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
     v.u.air = 0;
     v.u.vy = 0;
   }
-  const b = sim.battle;
-  if (b && w > 0) {
-    const held = new Set(c.victims.filter((v) => v.held).map((v) => v.u));
-    const crowd = crowding(sim);
-    const tac = tactics(sim);
-    for (const u of sim.units.slice()) {
-      if (held.has(u)) continue;
-      stepUnit(sim, u, stats, w, crowd, tac);
-    }
-    stepProjectiles(sim, stats, w);
-  } else if (w > 0) {
-    // (The training yard's dummies, thrown about by it.)
-    for (const u of sim.units) if (u.home && !c.victims.some((v) => v.held && v.u === u)) stepDummy(sim, u, w);
-    stepProjectiles(sim, stats, w);
-  }
-  stepField(sim, stats, w);
-  for (const e of sim.effects) e.age += w;
-  sim.effects = sim.effects.filter((e) => e.age < e.life);
+  runOn(sim, stats, w, new Set(c.victims.filter((v) => v.held).map((v) => v.u)));
   if (c.t < c.dur) return [];
   // Over: the world takes up where it was, and you're given a moment.
   sim.cut = null;

@@ -36,7 +36,7 @@ function Pet({ hero, kind, dispatch, onFuss }: { hero: Hero; kind: PetKind; disp
     <View style={[page.card, styles.pet, { borderLeftColor: ELEMENT_COLOR[PET_ELEMENT[kind]] }, here && { backgroundColor: paper.cardOn }]}>
       <View style={{ alignItems: 'center', gap: 4, width: 96 }}>
         <Icon name={`pet_${kind}_${age}`} size={92} />
-        <Text style={[page.soft, { textAlign: 'center' }]}>{AGE_NAME[age]} · {PET_ELEMENT[kind]}</Text>
+        <Text style={[page.soft, { textAlign: 'center' }]}>{AGE_NAME[age]} · {PET_ELEMENT[kind][0].toUpperCase() + PET_ELEMENT[kind].slice(1)}</Text>
       </View>
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -105,7 +105,7 @@ export function PetsPage({ hero, dispatch, onFuss }: { hero: Hero; dispatch: (a:
 const styles = StyleSheet.create({
   pet: { flexDirection: 'row', gap: 12, borderLeftWidth: 7, alignItems: 'center' },
   snack: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  count: { ...type.name, fontSize: 15, color: paper.head },
+  count: { ...type.name, fontSize: 15, color: '#fff3c4' },
   does: { ...type.body, fontSize: 13, lineHeight: 17, color: paper.text },
   later: { ...type.body, fontSize: 13, lineHeight: 17, color: paper.soft },
   grown: { ...type.body, fontFamily: fonts.heavy, color: paper.gold },

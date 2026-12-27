@@ -422,7 +422,7 @@ export const MOMENTS: Record<PetKind, (s: number, n: number) => Moment[]> = {
   ],
   // Down onto your arm. Her head goes all the way round.
   starowl: (s, n) => [
-    [{ for: 2, at: [0.62, -0.42], high: 1.32 - s * 0.05, you: 'perch', face: 'you' }, { for: 2.6, high: 1.32 - s * 0.05, act: 'sniff', you: 'perch' }, { for: 3.6, high: 1.32 - s * 0.05, act: 'petted', you: 'perch', glow: true }],
+    [{ for: 2, at: n === 2 ? [0.95, -0.85] : [0.62, -0.42], high: 1.32 - s * 0.05, you: 'perch', face: 'you' }, { for: 2.6, high: 1.32 - s * 0.05, act: 'sniff', you: 'perch' }, { for: 3.6, high: 1.32 - s * 0.05, act: 'petted', you: 'perch', glow: true }],
     ...(n ? [[{ for: 4.5, round: 2.4, high: 2.2, face: 'along' as const }, { for: 2.4, at: [1.3, 0.3] as [number, number], high: 0, act: 'shake' as const }]] : []),
   ],
   // Rolls into your foot, and gets a nudge back.
