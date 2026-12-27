@@ -185,6 +185,9 @@ VOICES = {
                       lambda: mix((rec(BIG, 0.5), 1), (rec(ROCKS, 0.7, 1.8), 0.6, 0.05), (rec(ROAR, 0.55), 0.45, 0.15), (wind(1.8, 5000, 220, 0.7) * fall(1.8, 3), 0.8), (sub(2.6, 90, 27, 2.8), 1), (rec(SHARDS, 0.5), 0.4, 0.25)), 2.8),
     'whiteout.mammoth': (3.0, lambda d: mix((up(chord(notes(-5, 0, 7, 12), d, (300, 5200), up=0.5), 1.3), 0.6), (last(rec('roar_01', 0.38), d), 0.6), (beats('slam_02', [0.1, 1.0, 1.9, 2.6], 0.4), 0.7), (up(wind(d, 400, 3800, 0.4)), 0.5)),
                          lambda: mix((rec(BIG, 0.38), 1), (rec(FAR, 0.45), 1), (rec(GLASS, 0.35), 0.7, 0.05), (rec(ROCKS, 0.55, 1.8), 0.6, 0.08), (sub(3.4, 72, 22, 2.3), 1), (wind(2.6, 4500, 160, 0.7) * fall(2.6, 2.4), 0.7), (choir(notes(-5, 0, 7, 12), 4) * fall(4, 2.6), 0.4)), 3.6),
+    # Krampus: bells, closer and closer together, and a growl under them; and they all go off at once.
+    'whiteout.krampus': (1.6, lambda d: mix((beats('bfh1_hit_02', run(7, d), 0.5), 0.6), (up(rec(GROWL, 0.42, 0, d)), 0.7), (up(wind(d, 300, 5200, 0.4), 1.6), 0.9), (up(glints(d, notes(38, 0, 1, 6, 7), 26, True)), 0.55)),
+                         lambda: mix((rec(BIG, 0.36), 1), (rec(FAR, 0.4), 0.9), (rec(ROAR, 0.42), 0.55, 0.05), (rec(GLASS, 0.4), 0.7, 0.03), (rec(ROCKS, 0.55, 1.8), 0.5, 0.08), (sub(3.6, 88, 22, 2.4), 1), (rec(TOLL, 0.5), 0.55), (glints(2.6, notes(38, 0, 1, 6, 7), 30), 0.5), (wind(2.4, 5000, 160, 0.7) * fall(2.4, 2.6), 0.8)), 3.4),
     # The wind.
     'tempest': (2.4, lambda d: mix((up(wind(d, 250, 3800, 0.4), 1.6), 1), (up(wind(d, 500, 1600, 0.12), 1.6), 0.5), (beats('swish-9', run(14, d), 0.6), 0.5)),
                 lambda: mix((wind(2.2, 3000, 160, 0.8) * fall(2.2, 3), 1), (rec('sfx100v2_air_01', 0.7), 0.6), (sub(1.8, 110, 34), 0.9), (rec(BANG, 0.7), 0.5), (chord(notes(19, *OPEN), 2.4, (5000, 300)) * fall(2.4, 3), 0.35)), 2.4),

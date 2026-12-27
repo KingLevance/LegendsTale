@@ -16,7 +16,7 @@ const BY_SPELL: Partial<Record<SpellId, Needs>> = {
   quicksand: { quicksand: 1, crag: 9 },
   subjugate: { blackbolt: 20, pall: 1, skyhole: 1 },
   tidewyrm: { sea: 1, nightsky: 1, wyrm: 1, surge: 3, waterball: 1, downpour: 1 },
-  whiteout: { snowkin: 3, northlight: 1, drift: 1, snowball: 1, snowstar: 1, snowburst: 4 },
+  whiteout: { snowkin: 3, northlight: 1, drift: 1, snowball: 1, snowstar: 1, snowburst: 4, sack: 1, snowarm: 5 },
   stillwind: { adrift: 2, cleft: 1, echo: 3 },
   pyrebeast: { phoenix: 1, firebird: 1, emberdusk: 1, cloudsea: 1, quills: 1, stoop: 1, firewall: 2, rift: 1, blackland: 1 },
   longwaydown: { kingtower: 1, kingsteps: 1, kingtop: 1, stairsky: 1, echostone: 3, root: 3, tome: 1 },

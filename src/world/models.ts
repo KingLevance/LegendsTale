@@ -56,6 +56,7 @@ export const MODEL_FILES = {
   mSnowman: require('../../assets/models/m_snowman.glb'),
   mSnowwolf: require('../../assets/models/m_snowwolf.glb'),
   mYeti: require('../../assets/models/m_yeti.glb'),
+  mKrampus: require('../../assets/models/m_krampus.glb'),
   mMammoth: require('../../assets/models/m_mammoth.glb'),
   mEchoes: require('../../assets/models/m_echoes.glb'),
   // Everything that's only there to be looked at, from horses to frogs (see animals.ts): the first in behind the game.
@@ -90,7 +91,7 @@ export const MODEL_FILES = {
 
 export type ModelName = keyof typeof MODEL_FILES;
 /** What a great spell calls up: loaded before a battle for whoever carries it, and for the rest once it's begun. */
-export const SUMMONED: Record<string, ModelName | ModelName[]> = { colossus: 'mColossus', stormdrake: 'mStormdrake', heavenpiercer: 'mSpiritarcher', pyrebeast: 'mPhoenix', tidewyrm: 'mWaterwyrm', scalesoftruth: 'mJudge', longwaydown: 'mEchoes', whiteout: ['mSnowman', 'mSnowwolf', 'mYeti', 'mMammoth'] };
+export const SUMMONED: Record<string, ModelName | ModelName[]> = { colossus: 'mColossus', stormdrake: 'mStormdrake', heavenpiercer: 'mSpiritarcher', pyrebeast: 'mPhoenix', tidewyrm: 'mWaterwyrm', scalesoftruth: 'mJudge', longwaydown: 'mEchoes', whiteout: ['mSnowman', 'mSnowwolf', 'mYeti', 'mMammoth', 'mKrampus'] };
 
 // GLTFLoader reads a GLB's JSON with TextDecoder, which not every JavaScript engine on a phone has.
 const g = globalThis as { TextDecoder?: unknown };

@@ -5,13 +5,16 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { modelNow, type ModelName } from './models';
 import { NOISE } from './noise';
+import { eyes, HIS } from './props31';
 import type { SnowKind } from './snowfield';
 import { DOWN, LINES, LOOSE, MAN, type Pose, Score, STRIDE, WOLF } from './snowway';
 
-const MODEL: Record<SnowKind, ModelName> = { snowman: 'mSnowman', snowwolf: 'mSnowwolf', yeti: 'mYeti', mammoth: 'mMammoth' };
+const MODEL: Record<SnowKind, ModelName> = { snowman: 'mSnowman', snowwolf: 'mSnowwolf', yeti: 'mYeti', mammoth: 'mMammoth', krampus: 'mKrampus' };
 /** About what each tips over (its height 1). */
-const MIDDLE: Record<SnowKind, number> = { snowman: 0.3, snowwolf: 0.42, yeti: 0.4, mammoth: 0.3 };
+const MIDDLE: Record<SnowKind, number> = { snowman: 0.3, snowwolf: 0.42, yeti: 0.4, mammoth: 0.3, krampus: 0.5 };
 const TAU = Math.PI * 2;
+/** Where Krampus's eyes are, at rest: his own measure. */
+const EYES = [new THREE.Vector3(0.0215, 0.8395, 0.1), new THREE.Vector3(-0.0215, 0.8395, 0.1)];
 
 interface Joint {
   bone: THREE.Bone;
@@ -78,7 +81,7 @@ export class Kin {
   /** Its feet at 0, facing +z, one unit tall. */
   readonly obj = new THREE.Group();
   readonly mat: THREE.MeshLambertMaterial;
-  readonly own = { uT: { value: 0 }, uGone: { value: 0 }, uFloor: { value: -1e4 }, uFlash: { value: 0 }, uLit: { value: 0.3 }, uFur: { value: 0 }, uFlow: { value: 0 }, uBreath: { value: 0 }, uSpirit: { value: 0 }, uGhost: { value: 0 }, uHackle: { value: 0 } };
+  readonly own = { uT: { value: 0 }, uGone: { value: 0 }, uFloor: { value: -1e4 }, uFlash: { value: 0 }, uLit: { value: 0.3 }, uFur: { value: 0 }, uFlow: { value: 0 }, uBreath: { value: 0 }, uSpirit: { value: 0 }, uGhost: { value: 0 }, uHackle: { value: 0 }, uEyes: { value: 0 } };
   private tip = new THREE.Group();
   private joints: Record<string, Joint> = {};
   private limbs: Record<string, Limb> = {};
@@ -92,6 +95,9 @@ export class Kin {
   readonly face = new THREE.Vector3();
   /** How much of a wind there is in its coat, besides that of its going. */
   private wind = 0;
+  /** (Krampus.) His coat: each side of it and the tails behind, on springs (in and out from him, and to the side; where it is, and how fast it's going). */
+  private coat = Array.from({ length: 3 }, () => [0, 0, 0, 0]);
+  private look: ReturnType<typeof eyes> | null = null;
 
   static make(kind: SnowKind): Kin | null {
     const gltf = modelNow(MODEL[kind]);
@@ -136,7 +142,7 @@ export class Kin {
   vec4 mvPosition = viewMatrix * kinAt;
   gl_Position = projectionMatrix * mvPosition;`,
       );
-      s.fragmentShader = `uniform float uT, uGone, uFlash, uLit, uSpirit, uGhost;
+      s.fragmentShader = `uniform float uT, uGone, uFlash, uLit, uSpirit, uGhost, uEyes;
 varying vec3 vKin;
 varying vec3 vRest;
 ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
@@ -174,6 +180,11 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.96, 1.0), smoothstep(0.0, 0.35, uGone) * 0.8);
     totalEmissiveRadiance += vec3(0.5, 0.65, 0.8) * exp(-g * 12.0);
   }
+  if (uEyes > 0.0) {
+    // (Krampus: the whites of his eyes, which are painted ice blue and are the only thing on his face that is.)
+    float eye1 = step(0.815, vRest.y) * step(vRest.y, 0.865) * step(0.06, vRest.z) * step(abs(vRest.x), 0.05) * smoothstep(0.08, 0.2, emissiveColor.b - emissiveColor.r) * smoothstep(0.3, 0.55, emissiveColor.b);
+    totalEmissiveRadiance += vec3(0.35, 1.1, 1.5) * eye1 * uEyes;
+  }
   totalEmissiveRadiance += vec3(uFlash);`,
       ).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  if (uGhost > 0.0) gl_FragColor = vec4(lights * diffuseColor.a * uGhost, 1.0);');
     };
@@ -206,10 +217,14 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
         d: new THREE.Quaternion(), p: at.clone(),
       };
     }
+    if (kind === 'krampus') {
+      this.look = eyes();
+      this.obj.add(this.look.obj);
+    }
     const sides = [['L', 1], ['R', -1]] as const;
     for (const [s, k] of sides) {
-      if (kind === 'snowman' || kind === 'yeti') this.limb('arm' + s, 'fore' + s, 'hand' + s, new THREE.Vector3(k * 0.7, -0.5, -0.8));
-      if (kind === 'yeti') this.limb('leg' + s, 'shin' + s, 'foot' + s, new THREE.Vector3(k * 0.25, 0, 1));
+      if (kind === 'snowman' || kind === 'yeti' || kind === 'krampus') this.limb('arm' + s, 'fore' + s, 'hand' + s, new THREE.Vector3(k * 0.7, -0.5, -0.8));
+      if (kind === 'yeti' || kind === 'krampus') this.limb('leg' + s, 'shin' + s, 'foot' + s, new THREE.Vector3(k * 0.25, 0, 1));
       if (kind === 'snowwolf' || kind === 'mammoth') {
         const wolf = kind === 'snowwolf';
         this.limb('fup' + s, 'flow' + s, 'fpaw' + s, new THREE.Vector3(0, 0, wolf ? -1 : 1));
@@ -321,7 +336,8 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     const tall = g('tall');
     const breath = Math.sin(clock * 2.1);
     const wide = 1 / Math.sqrt(1 + tall);
-    this.obj.scale.set(wide, 1 + tall, wide);
+    // (Between one place and another there's hardly any of him: drawn up into a line, and that's gone.)
+    this.obj.scale.set(wide * (1 - 0.95 * this.slip), (1 + tall) * (1 + 0.22 * this.slip), wide * (1 - 0.6 * this.slip));
     const phase = kind === 'snowman' ? 0 : gone / STRIDE[kind];
     const turn = phase * TAU;
     // The round of its going, in its trunk: a run folds and flings it, a walk rolls it from foot to foot.
@@ -330,7 +346,8 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     // (Crying out, all of it goes into it: it rocks, and its throat shakes.)
     const cry = wolf ? Math.min(1, Math.max(0, -o('head', 0) - 0.3) * 4) : 0;
     this.wind = cry;
-    const { bend, sink, rush } = wolf ? this.carry(clock) : this.was;
+    const him = kind === 'krampus';
+    const { bend, sink, rush } = wolf || him ? this.carry(clock) : this.was;
     this.tip.rotation.set(o('tip', 0) + gallop * 0.1 * Math.sin(turn + 0.6), o('tip', 1), o('tip', 2) + walk * 0.035 * Math.sin(turn) - bend * 0.3);
     // (A tip's about its middle; on its feet, a beast that rears does it about its hind ones.)
     const rear = kind === 'mammoth' ? Math.min(0, o('tip', 0)) : 0;
@@ -379,14 +396,16 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
       for (let i = 1; i <= 5; i++) this.turn('trunk' + i, (i === 1 ? tx * 0.75 : tx * 0.3) + (i > 2 ? curl : curl * 0.25) * 0.62 + 0.035 * Math.sin(clock * 1.3 - i * 0.7) + walk * 0.07 * Math.sin(turn * 2 - i * 0.6), ty * 0.3 + 0.05 * Math.sin(clock * 0.9 - i * 0.8) + walk * 0.05 * Math.sin(turn - i * 0.6), 0);
 
     // Arms: a hand where it's said, from the shoulder or on the ground.
-    if (kind === 'snowman' || kind === 'yeti')
+    if (kind === 'snowman' || kind === 'yeti' || him)
       for (const [side, k] of SIDES) {
         const lt = side === 'L';
         const l = this.limbs['arm' + side];
         const L = l.la + l.lb;
         const at = v3.copy(l.a.off).applyQuaternion(l.a.up!.d).add(l.a.up!.p);
         const n = lt ? 'l' : 'r';
-        const to = to1.set(k * o(n, 0), o(n, 1), o(n, 2)).multiplyScalar(L).applyQuaternion(l.a.up!.d).add(at);
+        // (Krampus's go with his legs, but for the one that's holding his sack.)
+        const swing = him ? run * (lt ? 1 : 1 - g('hold')) * -k * Math.sin(turn + 0.3) : 0;
+        const to = to1.set(k * o(n, 0), o(n, 1) + 0.12 * Math.abs(swing), o(n, 2) + 0.42 * swing).multiplyScalar(L).applyQuaternion(l.a.up!.d).add(at);
         const held = g(lt ? 'gl' : 'gr');
         if (held > 0) {
           const p = lt ? 'pl' : 'pr';
@@ -399,8 +418,9 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
       }
     if (kind === 'snowman') this.offHead(t, g('off'), head, spin);
     // Legs: feet where they stand, whatever's done over them.
-    if (kind === 'yeti')
-      for (const [side, k] of SIDES) this.foot('leg' + side, side === 'L' ? 'fl' : 'fr', k, t, run, fract(phase + (side === 'L' ? 0 : 0.5)), 0.1, 0.5, rear);
+    if (kind === 'yeti' || him)
+      for (const [side, k] of SIDES) this.foot('leg' + side, side === 'L' ? 'fl' : 'fr', k, t, run, fract(phase + (side === 'L' ? 0 : 0.5)), him ? 0.085 : 0.1, him ? 0.8 : 0.5, rear);
+    if (him) this.drape(t, turn, run, g('flare'), clock);
     if (wolf)
       for (const [side, k] of SIDES) {
         const lt = side === 'L';
@@ -440,6 +460,51 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     this.set(l.c, q1);
   }
 
+  /** His coat, after him: it hangs, it's flung out behind when he goes and up when he drops, and his knees push it. And where
+      his hands are, for what's in them; and his eyes. */
+  private drape(t: number, turn: number, run: number, flare: number, clock: number) {
+    const { was: w, score: s } = this;
+    const going = Math.max(-1, Math.min(1.4, w.pace * 0.55)) + w.rush * 0.8;
+    for (const [i, name] of (['coatL', 'coatR', 'tailcoat'] as const).entries()) {
+      const side = i === 0 ? 1 : i === 1 ? -1 : 0;
+      const C = this.coat[i];
+      const knee = i < 2 ? Math.max(0, s.of(i === 0 ? 'fl' : 'fr', 2, t) * 2.2 + s.of(i === 0 ? 'fl' : 'fr', 1, t) * 2.5 + run * 0.32 * side * Math.sin(turn + 0.3)) : 0;
+      const lift = Math.max(0, -w.sink) * 1.5 + flare * (0.55 + 0.12 * Math.sin(clock * 5 + i * 2)) + 0.04 * Math.sin(clock * 2.2 + i * 1.7);
+      // (+: back.)
+      const x = i < 2 ? 0.45 * going + 0.25 * lift - knee : 0.75 * going + 0.8 * lift;
+      const y = side * (0.55 * lift + 0.12 * Math.abs(going)) - w.bend * 0.9;
+      if (w.dt < 0) C.splice(0, 4, x, y, 0, 0);
+      const n = Math.ceil(Math.max(0, w.dt) / 0.012);
+      for (let j = 0; j < n; j++) {
+        const h = w.dt / n;
+        C[2] += ((x - C[0]) * 105 - C[2] * 8.5) * h;
+        C[3] += ((y - C[1]) * 95 - C[3] * 8) * h;
+        C[0] = Math.max(-0.95, Math.min(1.25, C[0] + C[2] * h));
+        C[1] = Math.max(-0.9, Math.min(0.9, C[1] + C[3] * h));
+      }
+      this.turn(name, C[0], 0, C[1]);
+    }
+    const J = this.joints;
+    this.obj.updateMatrixWorld(true);
+    const { l, r } = HIS;
+    this.tip.children[0].localToWorld(l.set(0.02, -0.05, 0.02).applyQuaternion(J.handL.d).add(J.handL.p));
+    this.tip.children[0].localToWorld(r.set(-0.02, -0.05, 0.02).applyQuaternion(J.handR.d).add(J.handR.p));
+    const { look } = this;
+    if (!look) return;
+    look.at.forEach((v, i) => this.tip.children[0].localToWorld(v.copy(EYES[i]).sub(J.head.at).applyQuaternion(J.head.d).add(J.head.p)));
+    look.own.uT.value = clock;
+    look.own.uA.value = this.own.uEyes.value;
+    look.obj.visible = this.own.uEyes.value > 0.01;
+  }
+  /** Krampus: how bright his eyes are, how big he is, and how much of him's gone between one place and another. */
+  him(glow: number, size: number, step: number) {
+    this.own.uEyes.value = glow * (1 - step);
+    this.own.uFlash.value = 0.9 * step;
+    if (this.look) this.look.own.uR.value = size;
+    this.slip = step;
+  }
+  private slip = 0;
+
   /** The snowman's head, off its neck: on the palm of its hand, and then (`at`) away on its own. */
   private offHead(t: number, off: number, at: THREE.Vector3 | null, spin: number) {
     const h = this.joints.head;
@@ -478,6 +543,8 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
 
   dispose() {
     this.mat.dispose();
+    this.look?.obj.geometry.dispose();
+    this.look?.obj.material.dispose();
   }
 }
 const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));

@@ -34,12 +34,12 @@ says what is kept and changed (textures baked to vertex colours); each map repai
 ## The great summons
 
 `m_colossus.glb`, `m_stormdrake.glb`, `m_waterwyrm.glb`, `m_spiritarcher.glb`, `m_phoenix.glb`, `m_judge.glb`, `m_snowman.glb`, `m_snowwolf.glb`,
-`m_yeti.glb` and `m_mammoth.glb` are original to this game: generated for it
+`m_yeti.glb`, `m_mammoth.glb` and `m_krampus.glb` are original to this game: generated for it
 with [Meshy AI](https://www.meshy.ai) from our own prompts and concept images (the archer and the colossus rigged there too), then cleaned
 in Blender: stray parts dropped, decimated, textures to 1024 JPEG, the archer's bow bound rigidly to its hand, and the
 drake and the wyrm given their spine coordinates (see `src/world/meshy.ts`). The judge was given its bones by
 `scripts/rig-judge.py`; the scales and the sword it holds are made in the game (`src/world/props17.ts`). The four that get
-up out of the snow were given their bones by `scripts/rig-snow.py` and packed by `scripts/pack-snow.mjs`.
+up out of the snow, and Krampus, were given their bones by `scripts/rig-snow.py` and packed by `scripts/pack-snow.mjs`.
 
 `m_echoes.glb` (the six stone figures in The Long Way Down) is nobody new: it's six of the characters credited above, as the
 game dresses them, cut down and with their pictures left off (`scripts/pack-echoes.mjs`).

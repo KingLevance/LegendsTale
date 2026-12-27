@@ -7,7 +7,7 @@ import { cutDef } from '../cutaway';
 import { makeInput } from '../input';
 import { propsOf } from '../ready';
 import { makeBattleSim, step } from '../sim';
-import { freshSnow, LIES, melt, MELTS, SNOW_REACH, SNOW_TIERS, snowCount, snowTier } from '../snowfield';
+import { freshSnow, LIES, melt, MELTS, SNOW_REACH, SNOW_TIERS, snowComes, snowCount, snowTier } from '../snowfield';
 import { LINES, LONG, Score } from '../snowway';
 
 const { readFileSync } = jest.requireActual<{ readFileSync(path: string, as: string): string }>('fs');
@@ -48,7 +48,8 @@ describe('Whiteout', () => {
   it('sends for something greater the more there are of them', () => {
     const kinds = [1, 2, 3, 5, 6, 9, 10, 40].map((n) => SNOW_TIERS[snowTier(n)].kind);
     expect(kinds).toEqual(['snowman', 'snowman', 'snowwolf', 'snowwolf', 'yeti', 'yeti', 'mammoth', 'mammoth']);
-    for (let i = 1; i < SNOW_TIERS.length; i++) {
+    // (Krampus is after them: he doesn't come for a number.)
+    for (let i = 1; i < SNOW_TIERS.length - 1; i++) {
       expect(SNOW_TIERS[i].from).toBeGreaterThan(SNOW_TIERS[i - 1].from);
       expect(SNOW_TIERS[i].power).toBeGreaterThan(SNOW_TIERS[i - 1].power);
       expect(SNOW_TIERS[i].blast).toBeGreaterThan(SNOW_TIERS[i - 1].blast);
@@ -57,11 +58,13 @@ describe('Whiteout', () => {
     expect(SNOW_REACH).toBeGreaterThanOrEqual(SPELLS.whiteout.radius);
   });
 
-  it('counts the great as several, so one alone brings more than the snowman', () => {
+  it('counts the great as several; and sends Krampus for a boss, however many are with him', () => {
     const foe = (kind: 'boss' | 'brute' | 'grunt', scale = 1) => ({ x: 0, z: 0, def: { kind, scale } }) as Parameters<typeof snowCount>[0][number];
     expect(snowCount([foe('brute')])).toBe(2);
-    expect(SNOW_TIERS[snowTier(snowCount([foe('boss', 1.6)]))].kind).toBe('snowwolf');
-    expect(SNOW_TIERS[snowTier(snowCount([foe('boss', 3.4)]))].kind).toBe('yeti');
+    const comes = (...of: Parameters<typeof snowComes>[0]) => SNOW_TIERS[snowComes(of)].kind;
+    expect(comes(foe('brute'), foe('grunt'))).toBe('snowwolf');
+    expect(comes(foe('boss', 1))).toBe('krampus');
+    expect(comes(...Array.from({ length: 30 }, () => foe('grunt')), foe('boss', 2.4))).toBe('krampus');
   });
 
   it('says how many there were and what came, and takes as long as that one needs', () => {
@@ -85,8 +88,14 @@ describe('Whiteout', () => {
     }
   });
 
-  it('hits a boss as hard, near or far', () => {
-    for (const [size, power] of [[1.6, 1.2], [3.4, 1.45]]) for (const dist of [3, 14]) expect(thrown(1, size, dist).least).toBeGreaterThan(SPELLS.whiteout.potency * power * 0.7);
+  it('hits a boss as hard, near or far, whatever his size', () => {
+    for (const [size, dist] of [[1, 3], [2.4, 14], [4, 9]]) {
+      const { least, most, note, long } = thrown(1, size, dist);
+      expect(note).toContain('Krampus');
+      expect(long).toBeCloseTo(4.4 + LONG.krampus, 0);
+      expect(least).toBeGreaterThan(SPELLS.whiteout.potency * 1.75 * 0.7);
+      expect(most).toBeLessThan(SPELLS.whiteout.potency * 1.75 * 1.6);
+    }
   });
 
   it('lies a while once the fight goes on, then melts away', () => {
@@ -121,7 +130,7 @@ describe('Whiteout', () => {
 
   // (A kind of thing in it and not in the list is a stall the first time it's drawn.)
   it('has all it’s made of ready beforehand', () => {
-    const asked = new Set([...readFileSync('src/world/whiteout.ts', 'utf8').matchAll(/\bprop(?:To)?\([^,]+(?:\([^)]*\)[^,]*)?, '(\w+)'/g)].map((m) => m[1]));
+    const asked = new Set([...['whiteout', 'krampus'].map((f) => readFileSync(`src/world/${f}.ts`, 'utf8')).join('\n').matchAll(/\bprop(?:To)?\([^,]+(?:\([^)]*\)[^,]*)?, '(\w+)'/g)].map((m) => m[1]));
     expect(Object.keys(Object.fromEntries(propsOf('wand', ['whiteout']))).sort()).toEqual([...asked].sort());
     expect(cutDef('whiteout')).toBeTruthy();
   });

@@ -380,6 +380,12 @@ export type PropKind =
   // (props30.ts.) A pit of sand on the ground at (x,z), up to `r` out, open by `h` (0..1), turned so far (`m`), gone to
   // stone by `k`; `ny`: how much of `color` there is down in it.
   | 'quicksand'
+  // (props31.ts.) Krampus's sack, its foot at (x,y,z), `r` tall; over his shoulder by `k` (0: stood on the ground); `m`: how much
+  // there is moving about in it.
+  | 'sack'
+  // Snow that's alive, an arm of it, from (x,y,z) to (tx,ty,tz), `r` thick, bowed by (nx,ny,nz): `h` of it there yet. `k`, over 0:
+  // wound that many times round (x,z) instead, `nx` out at the foot of it and `nz` at the top, `ny` high. `m`: which one it is.
+  | 'snowarm'
   // Snow heaped up on (x,y,z): `r` out (`ny` of that the way (nx,nz) lies), `h` tall, broken open by `k`; `m`: which one it is.
   | 'drift'
   // A ball of it, `r` from its middle to its edge, rolled by `m` (radians) the way (nx,nz) lies.
@@ -797,6 +803,8 @@ export interface CutDef {
   /** How far its blast reaches from its heart when the finisher lands: everyone in it is hit, not only those held in
       the move (1.5 times `area` if not given; the moves whose blast is drawn wider say so, see setBlast). */
   blast?: number;
+  /** It's a boss's, if there's one within this of whoever it's thrown at: see setBoss. */
+  boss?: number;
   /** A duel: only the one it's thrown at is caught, and nobody else feels any of it. */
   duel?: boolean;
 }

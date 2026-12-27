@@ -306,7 +306,7 @@ const CREDITS: { what: string; who: string; license?: string }[] = [
   { what: 'Battlefields', who: 'KayKit Medieval Hexagon Pack, Forest Nature Pack, Dungeon Remastered and Halloween Bits, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Animations', who: 'KayKit Character Animations, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Animals', who: 'The cats, horses, sheep, hares, frogs and birds of every map: made for this game with Meshy AI (meshy.ai) and finished in Blender', license: 'Original' },
-  { what: 'Great summons', who: 'The colossus, storm drake, water wyrm, archer of light, phoenix, winged judge, snowman, snow wolf, yeti and mammoth: made for this game with Meshy AI (meshy.ai) and finished in Blender', license: 'Original' },
+  { what: 'Great summons', who: 'The colossus, storm drake, water wyrm, archer of light, phoenix, winged judge, snowman, snow wolf, yeti, mammoth and Krampus: made for this game with Meshy AI (meshy.ai) and finished in Blender', license: 'Original' },
   { what: 'Icons', who: 'Glyphs from game-icons.net, by Lorc, Delapouite and the other contributors (set in the game\'s badges)', license: 'CC BY 3.0' },
   { what: 'Typefaces', who: 'Sansita by The Sansita Project Authors (Omnibus-Type) and Nunito by The Nunito Project Authors. Changed: cut down to the letters the game uses.', license: 'SIL Open Font License 1.1' },
   { what: 'Weapons', who: 'KayKit Fantasy Weapons Bits, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },

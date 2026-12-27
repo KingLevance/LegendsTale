@@ -3,7 +3,7 @@
 import type { UnitKind } from '../engine/types';
 
 /** What gets up out of the snow. */
-export type SnowKind = 'snowman' | 'snowwolf' | 'yeti' | 'mammoth';
+export type SnowKind = 'snowman' | 'snowwolf' | 'yeti' | 'mammoth' | 'krampus';
 
 export interface SnowTier {
   kind: SnowKind;
@@ -25,6 +25,8 @@ export const SNOW_TIERS: readonly SnowTier[] = [
   { kind: 'snowwolf', name: 'Snow Wolf', from: 3, power: 1.2, blast: 16 },
   { kind: 'yeti', name: 'Yeti', from: 6, power: 1.45, blast: 20 },
   { kind: 'mammoth', name: 'Old Winter', from: 10, power: 1.75, blast: SNOW_REACH },
+  // (Not for any number of them: see `snowComes`.)
+  { kind: 'krampus', name: 'Krampus', from: Infinity, power: 1.75, blast: SNOW_REACH },
 ];
 
 /** How many a foe counts for: the great for several, so that a fight with one of them alone isn't always the snowman's. */
@@ -32,7 +34,7 @@ export const SNOW_WORTH: Partial<Record<UnitKind, number>> = { brute: 2, boss: 4
 /** ...and the greatest of those (this size and up) for more again. */
 const VAST = { scale: 3, worth: 6 };
 
-type Foe = { x: number; z: number; def: { kind: UnitKind; scale: number } };
+type Foe = { x: number; z: number; def: { kind: UnitKind; scale: number }; rook?: { king?: string } };
 export const snowWorth = (u: Foe) => (u.def.kind === 'boss' && u.def.scale >= VAST.scale ? VAST.worth : (SNOW_WORTH[u.def.kind] ?? 1));
 export const snowCount = (foes: readonly Foe[]) => foes.reduce((n, u) => n + snowWorth(u), 0);
 /** Which of SNOW_TIERS comes for so many. */
@@ -41,6 +43,10 @@ export function snowTier(count: number): number {
   while (i + 1 < SNOW_TIERS.length && count >= SNOW_TIERS[i + 1].from) i++;
   return i;
 }
+
+/** One there'd be a bar across the screen for (the King's one, though he's no bigger than anybody). And who comes for these: if there's a boss among them, somebody comes for him. */
+export const lord = (u: Pick<Foe, 'def' | 'rook'>) => u.def.kind === 'boss' || !!u.rook?.king;
+export const snowComes = (foes: readonly Foe[]) => (foes.some(lord) ? SNOW_TIERS.length - 1 : snowTier(snowCount(foes)));
 
 /** Tracks kept in it, at most. */
 export const TRACKS = 10;

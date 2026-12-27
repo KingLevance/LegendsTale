@@ -1,0 +1,78 @@
+/* Krampus (see krampus.ts): who he comes for, and what becomes of them and of everybody else in the snow. */
+import { describe, expect, it } from '@jest/globals';
+import { SPELLS } from '../../engine/content';
+import { battleStats } from '../../engine/game';
+import type { Loadout } from '../../engine/types';
+import { bossAt, KRAMPUS as K, krampusAt } from '../krampusway';
+import { makeInput } from '../input';
+import { makeBattleSim, step } from '../sim';
+
+const loadout: Loadout = { staff: 'wand', outfit: 'wizard', spells: ['whiteout', 'frostnova', 'spark'] };
+const stats = battleStats({ level: 1, loadout });
+const HP = 1e6;
+
+/** Whiteout, thrown at a crowd right in front, with a boss `off` behind them. */
+function thrown(crowd: number, off = 12, scale = 2.4, hp = HP) {
+  const sim = makeBattleSim('border', 5, stats);
+  const { def } = sim.units.find((u) => u.team === 1 && u.def.kind !== 'brute' && u.def.kind !== 'boss')!;
+  const foes = sim.units.filter((u) => u.team === 1).slice(0, crowd + 1);
+  sim.units = foes;
+  sim.arena.obstacles.length = 0;
+  foes.forEach((u, i) => {
+    Object.assign(u, { def: i ? def : { ...def, kind: 'boss', scale }, x: sim.player.x + (i ? (i % 4) - 1.5 : 1), z: sim.player.z - (i ? 6 + Math.floor(i / 4) : 6 + off), state: 'windup', timer: 999, hp, maxHp: hp });
+    u.y = sim.arena.heightAt(u.x, u.z);
+  });
+  const input = makeInput();
+  sim.player.mana = 999;
+  input.spells[0] = true;
+  const seen: { s: number; frozen: number; boss: [number, number, number]; first: boolean }[] = [];
+  for (let i = 0; i < 30 * 40; i++) {
+    step(sim, input, stats, loadout, 1 / 30);
+    const c = sim.cut;
+    if (c) seen.push({ s: c.t - 4.4, frozen: c.victims.filter((v) => v.iced).length, boss: [foes[0].x, foes[0].y, foes[0].z], first: c.victims[0].u === foes[0] });
+    else if (seen.length) break;
+  }
+  return { sim, foes, seen };
+}
+
+describe('Krampus', () => {
+  it('comes for the boss, though it was thrown at somebody nearer', () => {
+    const { foes, seen } = thrown(5);
+    expect(seen.length).toBeGreaterThan(300);
+    expect(seen.every((f) => f.first)).toBe(true);
+    const worth = SPELLS.whiteout.potency * 1.75 * stats.power;
+    expect(HP - foes[0].hp).toBeGreaterThan(worth * 0.7);
+  });
+
+  it('the rest of them are frozen till the last blow, and it goes through every one', () => {
+    const { foes, seen } = thrown(16);
+    const during = seen.filter((f) => f.s > 0.5 && f.s < K.blow - 0.1);
+    expect(during.every((f) => f.frozen >= 1)).toBe(true);
+    expect(seen.filter((f) => f.s > K.blow + 0.1).every((f) => f.frozen === 0)).toBe(true);
+    const worth = SPELLS.whiteout.potency * 1.75 * stats.power;
+    for (const u of foes) expect(HP - u.hp).toBeGreaterThan(worth * 0.4);
+  });
+
+  it('nobody falls before it', () => {
+    const { foes, seen } = thrown(3, 8, 2.4, 40);
+    expect(foes.every((u) => u.state === 'dead')).toBe(true);
+    expect(seen[seen.length - 1].s).toBeGreaterThan(K.end - 0.2);
+  });
+
+  it('the boss goes where he’s hit to, and nowhere all at once', () => {
+    const { seen } = thrown(0);
+    for (let i = 1; i < seen.length; i++) {
+      if (seen[i].s < 0.1) continue;
+      expect(Math.hypot(seen[i].boss[0] - seen[i - 1].boss[0], seen[i].boss[2] - seen[i - 1].boss[2])).toBeLessThan(2);
+    }
+  });
+
+  it('he’s only ever in two places with nothing between while there’s nothing of him to see', () => {
+    for (let s = 0; s < K.end; s += 1 / 60) {
+      const [a, b] = [krampusAt(s), krampusAt(s + 1 / 60)];
+      if (Math.max(a.step, b.step) > 0.8) continue;
+      expect(Math.hypot(a.x - b.x, a.z - b.z, a.y - b.y)).toBeLessThan(1);
+      expect(bossAt(s).y).toBeGreaterThanOrEqual(0);
+    }
+  });
+});

@@ -205,6 +205,11 @@ export const setBlast = (id: string, r: number) => {
   const d = cutDef(id);
   if (d) d.blast = r;
 };
+/** A move that's for a boss: if there's one within `r` of whoever it's thrown at, it's thrown at them. */
+export const setBoss = (id: string, r: number) => {
+  const d = cutDef(id);
+  if (d) d.boss = r;
+};
 /** Make a move a duel: against one, and only that one. */
 export const setDuel = (id: string) => {
   const d = cutDef(id);

@@ -116,6 +116,7 @@ export const VOICE_FILES: Record<string, { rise: number; hit: number }> = {
   'whiteout.snowwolf': { rise: require('../../assets/audio/voices/rise_whiteout_snowwolf.m4a'), hit: require('../../assets/audio/voices/hit_whiteout_snowwolf.m4a') },
   'whiteout.yeti': { rise: require('../../assets/audio/voices/rise_whiteout_yeti.m4a'), hit: require('../../assets/audio/voices/hit_whiteout_yeti.m4a') },
   'whiteout.mammoth': { rise: require('../../assets/audio/voices/rise_whiteout_mammoth.m4a'), hit: require('../../assets/audio/voices/hit_whiteout_mammoth.m4a') },
+  'whiteout.krampus': { rise: require('../../assets/audio/voices/rise_whiteout_krampus.m4a'), hit: require('../../assets/audio/voices/hit_whiteout_krampus.m4a') },
 };
 
 export const MUSIC_FILES = {

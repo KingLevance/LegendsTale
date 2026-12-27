@@ -4,6 +4,7 @@
 
    A pose is a few numbers, and only what changes is said: each number goes its own way from one time it's said to the
    next, without stopping at the ones between (see Score), and the ends of things run a little behind the rest. */
+import { KRAMPUS, KRAMPUS_LINE } from './krampusway';
 import type { SnowKind } from './snowfield';
 
 /** Turned (radians): forward, to its left, over to its right. */
@@ -47,6 +48,9 @@ export interface Pose {
   run?: number;
   /** (The snowman.) Its head off its neck. */
   off?: number;
+  /** (Krampus.) His sack on his shoulder; and how far his coat stands out from him, of itself. */
+  hold?: number;
+  flare?: number;
 }
 export type Line = [number, Pose][];
 
@@ -113,10 +117,10 @@ export class Score {
 }
 
 /** How tall each stands (metres), to the top of whatever's on it. */
-export const TALL: Record<SnowKind, number> = { snowman: 5, snowwolf: 4.7, yeti: 8.4, mammoth: 17 };
+export const TALL: Record<SnowKind, number> = { snowman: 5, snowwolf: 4.7, yeti: 8.4, mammoth: 17, krampus: 5 };
 /** How far one goes in a whole round of its legs, in its own heights; and how much of that each foot's down for. */
-export const STRIDE = { snowwolf: 2.1, mammoth: 0.62, yeti: 0.6 };
-export const DOWN = { snowwolf: 0.3, mammoth: 0.68, yeti: 0.62 };
+export const STRIDE = { snowwolf: 2.1, mammoth: 0.62, yeti: 0.6, krampus: 0.62 };
+export const DOWN = { snowwolf: 0.3, mammoth: 0.68, yeti: 0.62, krampus: 0.6 };
 
 // ------------------------------------------------------------------------------------------------ one or two: the snowman
 
@@ -419,6 +423,6 @@ export const OLD_LINE: Line = [
   [O.end, { tail: [-0.4, 0, 0], head: [0.4, 0, 0], y: -0.06 }],
 ];
 
-export const LINES: Record<SnowKind, Line> = { snowman: MAN_LINE, snowwolf: WOLF_LINE, yeti: YETI_LINE, mammoth: OLD_LINE };
+export const LINES: Record<SnowKind, Line> = { snowman: MAN_LINE, snowwolf: WOLF_LINE, yeti: YETI_LINE, mammoth: OLD_LINE, krampus: KRAMPUS_LINE };
 /** How long each has, from when the snow stirs. */
-export const LONG: Record<SnowKind, number> = { snowman: M.end, snowwolf: W.end, yeti: Y.end, mammoth: O.end };
+export const LONG: Record<SnowKind, number> = { snowman: M.end, snowwolf: W.end, yeti: Y.end, mammoth: O.end, krampus: KRAMPUS.end };

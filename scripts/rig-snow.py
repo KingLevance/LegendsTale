@@ -1,7 +1,7 @@
 """The snow creatures of Whiteout: each given a small skeleton, for the game to move (src/world/snowkin.ts).
    In: a .blend of the Meshy model turned to face Blender's -Y, one unit tall, its feet at 0. The weights are worked out
    (bone heat) on a closed, even copy of it, which the model itself isn't, and handed over to it from there.
-     blender -b in.blend -P scripts/rig-snow.py -- snowman|snowwolf|yeti|mammoth out.glb [tris]"""
+     blender -b in.blend -P scripts/rig-snow.py -- snowman|snowwolf|yeti|mammoth|krampus out.glb [tris]"""
 import bpy, sys, math
 import numpy as np
 from mathutils import Vector, Matrix, Quaternion
@@ -32,6 +32,14 @@ SKEL = {
         'head': ('chest', (0, .72, .07), (0, .74, .24), True), 'jaw': ('head', (0, .68, .10), (0, .62, .25), False),
         **both('arm', 'chest', (.28, .68, -.03), (.41, .47, -.05)), **both('fore', 'arm_', (.41, .47, -.05), (.49, .23, -.02)), **both('hand', 'fore_', (.49, .23, -.02), (.50, .06, .02)),
         **both('leg', 'hips', (.13, .30, 0), (.16, .16, .03)), **both('shin', 'leg_', (.16, .16, .03), (.18, .05, -.02)), **both('foot', 'shin_', (.18, .05, -.02), (.19, .02, .12)),
+    },
+    # (His legs bend as a goat's do: what's called his foot is all of it from the hock down. His coat hangs on three bones of its own.)
+    'krampus': {
+        'hips': (None, (0, .47, 0), (0, .55, 0), True), 'spine': ('hips', (0, .55, 0), (0, .64, 0), True), 'chest': ('spine', (0, .64, 0), (0, .77, -.01), True),
+        'head': ('chest', (0, .785, .0), (0, .93, .03), True),
+        **both('arm', 'chest', (.155, .725, -.01), (.235, .615, -.005)), **both('fore', 'arm_', (.235, .615, -.005), (.295, .525, .03)), **both('hand', 'fore_', (.295, .525, .03), (.31, .44, .06)),
+        **both('leg', 'hips', (.075, .47, -.005), (.095, .27, .045)), **both('shin', 'leg_', (.095, .27, .045), (.10, .18, -.07)), **both('foot', 'shin_', (.10, .18, -.07), (.125, .03, .02)),
+        **both('coat', 'hips', (.09, .50, .02), (.19, .24, .03), False), 'tailcoat': ('hips', (0, .50, -.05), (0, .23, -.15), False),
     },
     'mammoth': {
         'hips': (None, (0, .52, -.22), (0, .56, -.02), True), 'spine': ('hips', (0, .56, -.02), (0, .58, .18), True), 'chest': ('spine', (0, .58, .18), (0, .62, .38), True),
@@ -164,6 +172,36 @@ else:
         M /= M.sum(1, keepdims=True)
         all_to('head', ss(.13, .17, z) * (y > .60) * (ax < .14))
         all_to('jaw', ss(.13, .19, z) * ss(.672, .655, y) * (y > .5) * (ax < .13))
+    if kind == 'krampus':
+        # What each point's painted says what it is: the red coat, the white of its collar, and what's him.
+        img = next(iter(bpy.data.images)); w, h = img.size; px = np.array(img.pixels[:]).reshape(h, w, 4); uv = me.data.uv_layers.active.data
+        C = np.zeros((len(me.data.vertices), 3)); cnt = np.zeros(len(C))
+        for l in me.data.loops:
+            u, v = uv[l.index].uv; C[l.vertex_index] += px[min(h - 1, max(0, int(v * h))), min(w - 1, max(0, int(u * w))), :3]; cnt[l.vertex_index] += 1
+        r, g, b = (C / np.maximum(cnt, 1)[:, None]).T
+        # (Smoothed over its neighbours, a seam or a shadow being one point among many.)
+        def spread(q):
+            q = q.astype(float); e = np.array([tuple(d.vertices) for d in me.data.edges])
+            for _ in range(2):
+                s = q.copy(); n = np.ones(len(q)); np.add.at(s, e[:, 0], q[e[:, 1]]); np.add.at(s, e[:, 1], q[e[:, 0]]); np.add.at(n, e[:, 0], 1); np.add.at(n, e[:, 1], 1); q = s / n
+            return q
+        red = (spread(r > 1.7 * g) > .5) & (ax < .24); white = (spread((np.minimum(r, np.minimum(g, b)) > .42)) > .5) & (y > .62) & (y < .86) & (ax < .16) & ~((ax < .065) & (z > .05) & (y > .755))  # (not his fangs, or his eyes)
+        arms = [I[n] for n in names if n[:3] in ('arm', 'for', 'han')]; legs = [I[n] for n in names if n[:3] in ('leg', 'shi', 'foo')]
+        for i in arms: M[:, i] *= ~(red | white) * (ax > .10)
+        for i in legs: M[:, i] *= ~red
+        for n in names:
+            if n[-1] in 'LR': M[:, I[n]] *= (x > -.01) if n[-1] == 'L' else (x < .01)
+        bare = M.sum(1) < .02; M[bare, I['chest']] = (y > .6)[bare]; M[bare, I['hips']] = (y <= .6)[bare]; M /= M.sum(1, keepdims=True)
+        all_to('chest', white * 1.0)
+        all_to('head', ((y > .79) & ~white & ~red & (ax < .2)) * ss(.78, .80, y))
+        all_to('head', (ax < .06) * (z > .03) * ~white * ~red * ss(.70, .745, y))
+        # His belt and bells ride on his hips; under it the coat hangs, a side to each side, and its tails behind.
+        all_to('hips', ((y > .485) & (y < .575) & (ax < .16)) * 1.0)
+        skirt = red * ss(.50, .36, y); behind = ss(.02, -.07, z) * ss(.115, .05, ax)
+        all_to('hips', red * (y < .5) * 1.0)
+        for n, k in (('tailcoat', behind), ('coatL', (1 - behind) * (x > 0)), ('coatR', (1 - behind) * (x <= 0))): W[n] = skirt * k
+        M *= (1 - skirt)[:, None]
+        for n in ('tailcoat', 'coatL', 'coatR'): M[:, I[n]] += W.pop(n)
     for n in names: W[n] = M[:, I[n]]
     bpy.data.objects.remove(px_, do_unlink=True)
 

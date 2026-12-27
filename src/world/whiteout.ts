@@ -5,9 +5,10 @@ import {
   act, apart, aside, bareHands, beats, camAt, card, chip, crater, crush, type CutProp, type CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, on, pose, prop, propTo, punch, rnd, seg, seize, shake,
   showAll, slow, sm, sound, sparks, st, stand, streak, up,
 } from './cutaway';
-import { defineMove } from './moves';
+import { defineMove, setBoss } from './moves';
 import { HUNG } from './moves8';
-import { freshSnow, SNOW_REACH, SNOW_TIERS, snowCount, snowTier, snowWorth, track } from './snowfield';
+import { audience, krampus, roomFor } from './krampus';
+import { freshSnow, SNOW_REACH, SNOW_TIERS, snowComes, snowCount, snowTier, snowWorth, track } from './snowfield';
 import { LONG, MAN, OLD, TALL, WOLF, YETI } from './snowway';
 import { type Beat, flow, REST as EASE, type Stance } from './stance';
 
@@ -64,7 +65,7 @@ const since = (s: number) => (a: number, b: number) => (s <= a ? 0 : s >= b ? 1 
 const veer = (a: number, b: number, k: number) => a + ((((b - a + Math.PI) % TAU) + TAU) % TAU - Math.PI) * sm(k);
 
 /** The place, for this frame: worked out once and used all through. */
-interface Here {
+export interface Here {
   fx: number;
   fz: number;
   gF: number;
@@ -93,16 +94,11 @@ function whiteout() {
   const [sx, cz] = [Math.sin(c.yaw), Math.cos(c.yaw)];
   const f0 = c.victims[0];
   const far = f0 ? Math.hypot(f0.hx - c.px, f0.hz - c.pz) : 0;
-  const D = Math.max(OFF, far);
-  /** (Those near enough to be in the way of what's coming are driven back through the snow.) */
-  const back = f0 ? D - far : 0;
-  const [fx, fz] = [c.px + sx * D, c.pz + cz * D];
-
   // Who's in it: counted once, and that settles what comes.
   if (!c.mem.length) {
     const foes = sim.units.filter((u) => u.team === 1 && u.state !== 'dead' && Math.hypot(u.x - c.ax, u.z - c.az) <= SNOW_REACH);
     const count = snowCount(foes);
-    const i = snowTier(count);
+    const i = snowComes(foes);
     c.mem.push(i, count);
     c.voice = `whiteout.${SNOW_TIERS[i].kind}`;
     c.dur = OP.stir + LONG[SNOW_TIERS[i].kind];
@@ -111,6 +107,11 @@ function whiteout() {
   }
   const [tier, count] = c.mem;
   const it = SNOW_TIERS[tier];
+  const boss = it.kind === 'krampus';
+  const D = Math.max(OFF, far, boss ? roomFor(f0) : 0);
+  /** (Those near enough to be in the way of what's coming are driven back through the snow.) */
+  const back = f0 ? D - far : 0;
+  const [fx, fz] = [c.px + sx * D, c.pz + cz * D];
   const s = t - OP.stir;
 
   const X = (x: number, z: number) => fx + cz * x + sx * z;
@@ -131,6 +132,7 @@ function whiteout() {
       hold(v, X(x, z), y, Z(x, z), flat, spin, scale);
     },
     home(v, i, r) {
+      if (boss && i) return audience(i, c.victims.length, f0);
       const [dx, dz] = [v.hx + sx * back - fx, v.hz + cz * back - fz];
       const [x, z] = [cz * dx - sx * dz, sx * dx + cz * dz];
       const d = Math.hypot(x, z);
@@ -170,7 +172,7 @@ function whiteout() {
   else {
     // (Only those it takes hold of, while it has them; all who are in the snow feel the end of it.)
     if (!c.total) apart();
-    [snowman, snowwolf, yeti, oldwinter][tier](h, s);
+    [snowman, snowwolf, yeti, oldwinter, () => krampus(h, s, (x, z, wide, hard) => last(h, x, z, wide, hard))][tier](h, s);
   }
   if (on(c.dur - 0.12)) act('Idle', 0.3, true);
 }
@@ -178,12 +180,15 @@ function whiteout() {
 // ---------------------------------------------------------------------------------------------------------------- the snow
 
 /** Where the star comes down, and what's under it gets up. */
-const BIRTH: [number, number][] = [[0, 3.6], [0, 9], [-8.5, 6], [0, 21]];
+const BIRTH: [number, number][] = [[0, 3.6], [0, 9], [-8.5, 6], [0, 21], [-13, -1]];
 const CASTER: Beat[] = [[0, REST], [OP.flake + 0.15, OFFERED], [OP.touch + 0.05, OFFERED], [OP.blow - 0.08, { ...OFFERED, lean: -0.08, nod: 0 }], [OP.blow + 0.08, BLOWN], [OP.lies - 0.5, BLOWN], [OP.count, WIDE], [OP.sum + 0.1, WIDE], [OP.fall + 0.12, DOWN], [OP.stir + 0.6, DOWN]];
 
 function opening({ fx, fz, gF, D, X, Z, G, at, put, home }: Here, tier: number, count: number, driven: number) {
   const { c, t, p, sim } = st;
   pose(flow(t, CASTER));
+  // (Krampus's, for a boss of any size.)
+  const boss = SNOW_TIERS[tier].kind === 'krampus';
+  const wide = boss ? roomFor(c.victims[0]) / 10.5 : 1;
   const g = p.y;
   const [sx, cz] = [Math.sin(c.yaw), Math.cos(c.yaw)];
   const [hx, hy, hz] = [c.px - cz * 0.1 + sx * 0.72, up(0.66) - 0.24, c.pz + sx * 0.1 + cz * 0.72];
@@ -217,15 +222,20 @@ function opening({ fx, fz, gF, D, X, Z, G, at, put, home }: Here, tier: number, 
 
   // Them: driven back, blinking, brushing it off.
   each((v, i) => {
-    const [x, z] = home(v, i, 1e3);
-    const w = driven * (1 - easeOut(seg(OP.blow + 0.1, OP.lies)));
-    put(v, x, G(x, z - w), z - w);
+    const come = easeOut(seg(OP.blow + 0.1, OP.lies));
+    let [x, z] = home(v, i, 1e3);
+    if (boss) {
+      // (Where they were, to where they're to be: it isn't only back.)
+      const [dx, dz] = [v.hx - fx, v.hz - fz];
+      [x, z] = [lerp(cz * dx - sx * dz, x, come), lerp(sx * dx + cz * dz, z, come)];
+    } else z -= driven * (1 - come);
+    put(v, x, G(x, z), z);
     v.stance = flow(t, [[0, WARY], [OP.blow + 0.05, WARY], [OP.blow + 0.35, REELED], [OP.lies - 0.2, { ...REELED, lean: 0.4 }], [OP.count + 0.1, COLD], [OP.sum - 0.3, COLD], [OP.sum, WARY]]);
     v.look = 0.5 * Math.sin(t * 2.3 + i * 1.9) * seg(OP.lies, OP.count);
   });
 
   // A light of ice over each, and up to make the star.
-  const [bx, bz] = BIRTH[tier];
+  const [bx, bz] = [BIRTH[tier][0] * wide, BIRTH[tier][1] * wide];
   const [starX, starY, starZ] = [0, gF + 11, 6];
   const foes = countOf(sim, c);
   const gap = Math.min(0.2, 0.8 / Math.max(1, foes.length));
@@ -250,14 +260,14 @@ function opening({ fx, fz, gF, D, X, Z, G, at, put, home }: Here, tier: number, 
   });
   if (t > OP.count + 0.35 && t < OP.stir) {
     // (A finer star for more of them: as many kinds as there are things that might come.)
-    const kinds = got > 0 || count === 0 ? snowTier(got) + 1 : 0;
+    const kinds = got > 0 || count === 0 ? (boss && t > OP.sum - 0.2 ? tier + 1 : snowTier(got) + 1) : 0;
     const drop = easeIn(seg(OP.fall, OP.stir - 0.08));
     const beat = Math.exp(-Math.max(0, t - last) * 9);
     const f = prop(5, 'snowstar', X(lerp(starX, bx, drop), lerp(starZ, bz, drop)), lerp(starY, G(bx, bz), drop), Z(lerp(starX, bx, drop), lerp(starZ, bz, drop)), (2 + 0.55 * kinds + 0.3 * beat) * (1 - 0.35 * drop), seg(OP.count + 0.35, OP.count + 0.6), SNOW);
     [f.h, f.k, f.m, f.ny] = [kinds, got, t * 0.35 + 5 * drop * drop, 0.5 * beat + seg(OP.sum, OP.fall) + drop];
   }
   if (on(OP.sum)) {
-    c.note = `${count} in the snow\n${SNOW_TIERS[tier].name}`;
+    c.note = `${boss ? 'A boss' : count} in the snow\n${SNOW_TIERS[tier].name}`;
     sound('shimmer', fx, fz, 160, 1);
     sound('gather', fx, fz, 160, 0.8);
   }
@@ -281,8 +291,8 @@ function opening({ fx, fz, gF, D, X, Z, G, at, put, home }: Here, tier: number, 
     // Down it comes.
     const k = seg(OP.fall, OP.stir);
     showAll();
-    const o = [9, 12, 13, 17][tier];
-    at(bx + 5, gF + 3, bz - o, lerp(starX, bx, k), lerp(starY, G(bx, bz) + 1.5, easeIn(k)), lerp(starZ, bz, k), 10);
+    const o = [9, 12, 13, 17, 9 * wide][tier];
+    at(bx + 5 * wide, gF + 3, bz - o, lerp(starX, bx, k), lerp(starY, G(bx, bz) + 1.5, easeIn(k)), lerp(starZ, bz, k), 10);
   }
 }
 /** Those it counts, the nearest first. (The same ones all the way through the count: nobody goes anywhere.) */
@@ -1137,3 +1147,4 @@ function oldwinter(h: Here, s: number) {
 }
 
 defineMove('whiteout', 'Whiteout', whiteout, OP.stir + LONG.snowman, 24, 12);
+setBoss('whiteout', SNOW_REACH);

@@ -62,13 +62,14 @@ export const VOICED: Record<string, { blow: number; rise: number; still?: number
   'whiteout.snowwolf': { blow: 11.83, rise: 2.2 },
   'whiteout.yeti': { blow: 12.93, rise: 2.2 },
   'whiteout.mammoth': { blow: 13.47, rise: 3 },
+  'whiteout.krampus': { blow: 19.92, rise: 1.6 },
 };
 /** When its rise starts. */
 export const riseAt = (id: string) => Math.max(0, VOICED[id].blow - HUSH - VOICED[id].rise);
 /** The moves a spell may turn into. */
 export const VOICES_OF: Record<string, string[]> = {
   blooddraw: ['blood.scythes', 'blood.tree', 'blood.undertow', 'blood.last'],
-  whiteout: ['whiteout.snowman', 'whiteout.snowwolf', 'whiteout.yeti', 'whiteout.mammoth'],
+  whiteout: ['whiteout.snowman', 'whiteout.snowwolf', 'whiteout.yeti', 'whiteout.mammoth', 'whiteout.krampus'],
   scalesoftruth: ['scales.for', 'scales.against'],
 };
 export const voicesOf = (moves: readonly (string | null | undefined)[]) => moves.flatMap((id) => (!id ? [] : (VOICES_OF[id] ?? (VOICED[id] ? [id] : []))));

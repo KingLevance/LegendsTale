@@ -68,7 +68,7 @@ import './moves7';
 import './tidewyrm';
 import './whiteout';
 import './stillwind';
-import { melt, type Snow } from './snowfield';
+import { lord, melt, type Snow } from './snowfield';
 import './spellcuts4';
 import './pyrebeast';
 import './longwaydown';
@@ -7129,6 +7129,9 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
   let target = lockedUnit(sim) ?? aimTarget(sim, camYaw, 0.6);
   if (target && dist(target) > def.reach) target = null;
   if (!target) target = foes.filter((u) => dist(u) <= def.reach).sort((a, b) => dist(a) - dist(b))[0] ?? null;
+  // (Some are for a boss, if there's one anywhere near whoever it's thrown at: it turns out it was thrown at them.)
+  const from = target;
+  if (def.boss && from && !lord(from)) target = foes.filter((u) => lord(u) && Math.hypot(u.x - from.x, u.z - from.z) <= def.boss!).sort((a, b) => dist(a) - dist(b))[0] ?? from;
   const ahead = { x: p.x - Math.sin(camYaw) * 8, z: p.z - Math.cos(camYaw) * 8 };
   const ax = target ? target.x : ahead.x;
   const az = target ? target.z : ahead.z;
