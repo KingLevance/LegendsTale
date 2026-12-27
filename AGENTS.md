@@ -99,6 +99,10 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   `snowway.ts` (timetables and poses), how its bones follow in `snowkin.ts`, its props in `props24.ts`, and the script
   in `whiteout.ts`. The snow lying about is `Sim.snow`, drawn by `snow.ts`: any new material that stands outdoors gets
   it by calling `snowy(shader)` in its `onBeforeCompile` (those made with `paint` and `plastic` have it already).
+- The magical pets: what there are is in `src/engine/pets.ts`, how they look in `src/world/petlook.ts` (`makePet`): the
+  light in each is found by the colours it's painted in, so it goes on working once they've bones. Their models carry
+  three numbers a point (red: thin, green: wing, blue: sky seen) put there by `scripts/prep-pets.py`. Nobody's given one
+  yet. In a test page, `__makePet(kind, age)` makes one.
 - Pyre Beast's times, its phoenix's path and how it holds itself are tables in `src/world/phoenixway.ts`; the phoenix is
   drawn in `phoenix.ts` (one model, bent in the vertex shader: the one ridden, the vast one and the little one), its
   other props are in `props25.ts` and the script in `pyrebeast.ts`. Upright, its wings go up and down with `sweep`.
@@ -224,6 +228,24 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   dead all the same, and have been paid for; `stillKept` in `sim.ts` only puts off their falling over. `KEEPS` says which
   blows do it, and `ActKit.breakKept` breaks them. A quest that isn't the first of the teacher who gives it has `from`
   and `after` in `quests.ts`: use `giver(q)`, not `q.id`, for whose it is.
+- How bodies move. The clips are only the bottom of it. Blows are lines of poses worked out in code (`cuts.ts` reads them; the
+  sword's and the ring's are there, every other weapon's in `swings.ts`, the staff's shots and every spell in `casts.ts`):
+  `hit` is when the blow's script does its harm, and may not be moved to suit the look. A pose is a `Stance` (`stance.ts`: x to
+  the figure's left, y up, z ahead; hands in arm's lengths from the shoulder, feet in leg's lengths), put on by `poser.ts`;
+  `both` and `grip` lay the left hand on what the right is holding. A new weapon wants its chain, `charge`, `heavy`, `air` and
+  `dash` in `swings.ts`; a new spell wants a line in `SPELLS` in `casts.ts`. Each begins where the last was left. The jog and
+  the walk backward are clips made in `gait.ts` as a model's got ready. `footwork.ts` is what the feet do between one way of
+  going and the next (pulling up, turning about, taking off, landing, the plain dash).
+  A soldier's blows, and how anybody's rocked by one, are in `foeblows.ts`: cut with `tell`, a blow is drawn right back early,
+  held, and let go at the last moment, to land on the same beat. Going down and getting up is `falls.ts` (the body tipped about
+  its feet, a stance on top). All of these are for whoever's within `WATCHED` metres (`scene.ts`); further off it's the clips.
+  What a body does outside a fight (slipping a note under a door, writing, reading, going through a box, creeping, trying on a
+  coat, fidgeting, listening) is a row in `deeds.ts`, laid over however they're standing through `aside`; `deedOf` says which is
+  yours just now, from what the game or the story's doing. If the words say somebody does something, give them one.
+  `poser.ts` works on a small copy of the bones and puts it to the figure once: turning real ones one by one is a third of a
+  phone's frame (and it sets their four numbers without telling three.js, which would work three angles out of them each time). To
+  compare what two builds cost, see to it that both fight the same battle: a spark more in the drawing takes a number out of the
+  same hat as the sim, and it goes another way.
 - Resonance (`resonanceOf` in `engine/game.ts`): each of the three carried spells that is of the weapon's own element
   is a level. `battleStats` multiplies the weapon's power by `RESONANCE_POWER[level]` (so everything cast is
   stronger), and the screens hand the level to the scene in `Look.resonance`: `resonate()` in `scene.ts` hangs a haze

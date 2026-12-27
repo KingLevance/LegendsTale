@@ -1,4 +1,4 @@
-/* Cuts with a sword (see cuts.ts): a blow that starts behind one shoulder and ends behind the other, with no jumps. */
+/* Every blow and cast that's made in code (see cuts.ts, swings.ts, casts.ts): no jumps, and a cut with a sword starts behind one shoulder and ends behind the other. */
 import { describe, expect, it } from '@jest/globals';
 import { HAIR, HAIR_COLORS, HAIRED, OUTFITS } from '../../engine/content';
 import { RISING } from '../../engine/story';
@@ -15,8 +15,10 @@ describe('a cut with a sword', () => {
     for (const n of names)
       for (let t = 0; t < end(n) + 0.2; t += 1 / 240) {
         const [a, b] = [cutAt(CUTS[n], t), cutAt(CUTS[n], t + 1 / 240)];
-        expect(Math.hypot(...a.rt)).toBeCloseTo(1, 5);
-        expect(apart(a.rt, b.rt)).toBeLessThan(0.5);
+        // (With nothing in the hand to point, or the clip's arms doing it, there's no way it points: all through it, or not at all.)
+        const points = CUTS[n].line.some(([, p]) => p.rt);
+        expect(Math.hypot(...a.rt)).toBeCloseTo(points ? 1 : 0, 5);
+        if (points) expect([n, apart(a.rt, b.rt) < 0.5]).toEqual([n, true]);
         expect(Math.hypot(a.r[0] - b.r[0], a.r[1] - b.r[1], a.r[2] - b.r[2])).toBeLessThan(0.2);
       }
   });

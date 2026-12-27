@@ -14,7 +14,7 @@ import { battleStats, contractLock, rankGift, rankOf, resonanceNote, spellLock, 
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { bimSays, lessonFor } from '../engine/forms';
 import { ENOUGH, FEATHER_NOTE, pellWaiting } from '../engine/feather';
-import { stepsDone, underWay, type Who, wordWith } from '../engine/quests';
+import { petMeeting, stepsDone, underWay, type Who, wordWith } from '../engine/quests';
 import { PellPanel } from './Feather';
 import { MAGIC } from '../engine/schools';
 import { type Adviser, AFTER_HER, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
@@ -35,6 +35,8 @@ import { FoeMarks } from './Elements';
 import { type Filter, Filters, passes } from './Filters';
 import { outfitDetail } from './Inventory';
 import { GiftStrip, gotHere, Ladder, LadderPages, nextGiftLine, pageFor, StepGift, Summit, WonGifts } from './Stair';
+import { PetsPage, SnackRow } from './Pets';
+import { petsOf, snackWords } from '../engine/pets';
 import { LessonTalk, MainQuest, QuestNews, QuestTalk, SideQuests } from './Quests';
 
 export const Btn = ({ label, onPress, kind = 'plain', disabled, size }: { label: string; onPress?: () => void; kind?: ButtonKind; disabled?: boolean; size?: number }) => <Button label={label} onPress={onPress} kind={kind} disabled={disabled} size={size} />;
@@ -125,7 +127,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const power = battleStats(hero).power;
   // Somebody with something to say about a quest: at once if you came to ask, or when you ask them what it is.
   const who = whoAt(station);
-  const word = who && who !== 'arbiter' ? wordWith(hero, rankOf(hero.renown), who as Who) : null;
+  const word = who === 'pet' ? petMeeting(hero) : who && who !== 'arbiter' ? wordWith(hero, rankOf(hero.renown), who as Who) : null;
   const [listening, setListening] = useState(false);
   const lesson = station.id === 'robes' && lessonFor(hero);
   const [later, setLater] = useState(false);
@@ -146,10 +148,17 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
       />
     );
   const asks = word?.offer && (
-    <Row icon="ask" name={`${station.keeper} has something to ask you`} detail={`${word.quest.name} · leads to the ${STAFFS[word.quest.staff].name}`} description="It’ll take a bit of asking around, and perhaps a fight.">
+    <Row icon="ask" name={`${station.keeper} has something to ask you`} detail={`${word.quest.name} · leads to ${word.quest.staff ? `the ${STAFFS[word.quest.staff].name}` : 'a new friend'}`} description="It’ll take a bit of asking around, and perhaps a fight.">
       <Btn label="Listen" kind="primary" onPress={() => setListening(true)} />
     </Row>
   );
+
+  if (station.id === 'hob')
+    return word ? (
+      <Speech who="Hob Merriweather" color={station.color} text="You’ve got a kind face. The wind thinks so too, and it doesn’t say that about everybody. Could I ask you for a favour?" onPress={() => setListening(true)} />
+    ) : (
+      <Speech who="Hob Merriweather" color={station.color} text={hero.pets?.windsprite !== undefined ? 'She’s happy with you. The wind told me. It talks to me again now, but it’s mostly about her.' : 'Come back when you’ve got a moment. I was up there for twenty-two years, so I’m not in a hurry.'} onPress={onClose} />
+    );
 
   if (station.id === 'staffs') {
     return (
@@ -515,14 +524,25 @@ const Paid = ({ of, n, what, delay }: { of: 'coin' | 'fame' | 'gem'; n: number; 
 );
 
 /** Your notebook: what doesn't add up, and what you've yet to find. */
+/** Who's come along with you, who else could, and something to eat. (`onFuss`: you're stood next to it.) */
+export function PetsPanel({ hero, dispatch, onClose, onFuss, tabs }: { hero: Hero; dispatch: (a: Action) => void; onClose: () => void; onFuss?: () => void; tabs?: React.ReactNode }) {
+  return (
+    <Window title={tabs ? 'Notebook' : 'Pets'} icon="pets" subtitle="One of them can come with you at a time. They grow when you feed them." right={<SnackRow snacks={hero.snacks} />} tabs={tabs} page="pets" onClose={onClose}>
+      <PetsPage hero={hero} dispatch={dispatch} onFuss={onFuss} />
+    </Window>
+  );
+}
+
 export function NotebookPanel({ hero, dispatch, onAccept, onClose }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void; onClose: () => void }) {
-  const [page, setPage] = useState<'main' | 'side' | 'clues'>(() => (trackedGoal(hero)?.side ? 'side' : 'main'));
+  const [page, setPage] = useState<'main' | 'side' | 'pets' | 'clues'>(() => (trackedGoal(hero)?.side ? 'side' : 'main'));
   const pages: { id: typeof page; label: string }[] = [
     { id: 'main', label: 'Main quest' },
     { id: 'side', label: sideLabel(hero) },
+    ...(petsOf(hero).length ? [{ id: 'pets' as const, label: 'Pets' }] : []),
     ...(hero.story?.clues.length ? [{ id: 'clues' as const, label: 'Things that don’t add up' }] : []),
   ];
   const tabs = <Tabs of={pages} on={page} onPick={setPage} />;
+  if (page === 'pets') return <PetsPanel hero={hero} dispatch={dispatch} tabs={tabs} onClose={onClose} />;
   const Page = page === 'side' ? SideQuests : MainQuest;
   if (page !== 'clues')
     return (
@@ -988,7 +1008,7 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
   const c = CONTRACT_BY_ID[payout.contract];
   const told = payout.settled ? CHOICE[payout.settled].settled : payout.caused ? CAUSED[payout.caused] : payout.followed ? HEIR.uphold.note : payout.helped ? (jobOf(story.choice, payout.helped)?.done ?? null) : payout.ended ? ENDING[payout.ended].told : payout.found ? FOUND[payout.found] : null;
   const calm = !!payout.followed || payout.found === 'searched';
-const news = !!(payout.clue || payout.revealed || payout.quests || payout.feather || payout.climb?.gifts || told);
+const news = !!(payout.clue || payout.revealed || payout.quests || payout.feather || payout.climb?.gifts || payout.climb?.snacks || told);
   const title = payout.climb ? (payout.climb.to >= payout.climb.from ? `STEP ${payout.climb.to}` : 'BACK DOWN') : payout.followed ? 'ESKERFELL' : calm ? 'NOBODY SAW YOU' : payout.victory ? 'VICTORY' : 'DEFEAT';
   const drop = payout.dropId;
   const form = !!drop && drop in OUTFITS;
@@ -1038,6 +1058,7 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
                       <Told over="PELL’S FEATHER">{payout.feather < ENOUGH ? 'It’s pointing at something a long way off. That’s one line. Hang it up in one more place.' : 'That’s two lines. Take the feather back to Scribe Pell, and see where they cross.'}</Told>
                     )}
                     {payout.climb?.gifts && <WonGifts hero={hero} gifts={payout.climb.gifts} />}
+                    {payout.climb?.snacks && <Told over="FOR YOUR PETS">{`${snackWords(payout.climb.snacks)}.${petsOf(hero).length ? '' : ' You haven’t got a pet yet. Ask the teachers: they’ve each seen something odd.'}`}</Told>}
                     {told ? (
                       <Told title={told.title} more={[payout.settled && `And ${num(SETTLED_GOLD)} gold. ${CHOICE[payout.settled].paid}`, payout.ended && `And ${num(ENDED_GOLD)} gold, the Sword of Nine Kings, and the scroll that was with it: you’ve learned Blood Draw. ${payout.ended === 'sit' ? 'Everybody’s magic is yours now' : 'Your magic’s all your own now'}: ${Math.round(WHOLE.power * 100)}% more power, and ${WHOLE.mana} more mana.`]}>
                         {told.text}

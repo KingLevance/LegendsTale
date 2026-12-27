@@ -32,6 +32,7 @@ import type { Arena, Crater, Obstacle } from './arena';
 import { warmFx } from './fxkit';
 import { endVoice, playSfx, playVoice, SfxId } from '../audio/sound';
 import { HUSH, riseAt, VOICED } from '../audio/voices';
+import { sunk } from './shade';
 import { FADING, GALE, GALE_CORE, ROLL } from './wings';
 import { jolt, quake, tremble } from '../ui/haptics';
 import { Backdrop } from './backdrop';
@@ -62,8 +63,15 @@ import type { Input } from './input';
 import type { Way } from './guide';
 import { Guide } from './guideview';
 import { type Marked, Plates } from './plate';
-import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, EMERGE, Gate, INTRO_TIME, LIES, LOOK_UP, type Pickup, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
-import { type CutName, isCut } from './cuts';
+import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, EMERGE, Gate, INTRO_TIME, LIES, LOOK_UP, type Pickup, PLUNGE_HANG, PLUNGE_SPEED, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
+import { CASTS } from './casts';
+import { type CutName, CUTS, isCut } from './cuts';
+import type { Mate } from './pet';
+import { makePet, type PetView } from './petlook';
+import { ACTS } from './petway';
+import { deedOf, type DeedId, Doing, FIDGETS, glanceAt, LISTENS, over, regard } from './deeds';
+import { drawnUp, falling, type Fallen, type FallWay, LANDS, rising, RISES } from './falls';
+import { lunging } from './footwork';
 import { TieView } from './tieview';
 import { Rubble } from './rubble';
 import type { CutProp, CutVictim, PropKind } from './cutaway';
@@ -276,13 +284,14 @@ const PEOPLE: Record<string, Person> = {
   shadow: { hair: 'mane', hairColor: '#1d1a20', skin: '#f8d8c4' },
   light: { hat: false, hair: 'curls', hairColor: '#3f2a20', skin: '#5f3722' },
   arcane: { hair: 'beard', hairColor: '#8a5be0', skin: '#c2855a', glasses: true },
+  hob: { headwear: 'straw', hair: 'beard', hairColor: '#f3f4f8', skin: '#dda36c' },
 };
 const HAIR_KINDS = ['curls', 'tied', 'loose', 'short', 'waves', 'high', 'goatee', 'buns', 'beard'] as const;
 const SEAT_HIGH = 0.14;
 /** Doors, and desks, with nobody standing at them. */
 /** What's taken off to lie down in. */
 const WORN = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak)$/;
-const UNKEPT = new Set(['school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed', 'study']);
+const UNKEPT = new Set(['meet', 'school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed', 'study']);
 /** Where each of them's seen from, and what's looked at: x, y, z, and x, y, z. */
 const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number]> = {
   room: [1.5, 3, 8.4, -0.1, 0.4, -6],
@@ -299,8 +308,10 @@ const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number
   up: [1.5, 0.9, 6.5, -1.5, 15, -9],
   neighbor: [-3.4, 1.8, -8.4, -6.7, 0.5, -12.7],
   mine: [-7.6, 2, -5.2, -13, 1.1, -7.7],
-  slip: [-5.2, 1.5, -9.3, -7, 0.45, -12.6],
-  paper: [2.3, 1.85, -6.3, -0.25, 0.75, -4.5],
+  // (Those two from his left: that's the hand that does it.)
+  slip: [-8.95, 1.3, -9.3, -6.85, 0.6, -11.9],
+  knock: [-9.1, 1.55, -9.3, -6.9, 0.7, -11.9],
+  paper: [-0.05, 1.8, -7.05, 0.05, 0.78, -4.5],
   // (And in Venn's room: Venn, the room, and you.)
   venn: [0.7, 1.8, -1.2, 2.45, 0.78, -4.4],
   study: [3.4, 3.1, 7.4, -0.6, 1.5, -5],
@@ -334,6 +345,22 @@ const ARBITER_BLOWS: Record<number, string> = { 0: '1H_Melee_Attack_Slice_Diagon
 const besideYou = (u: Unit) => !!u.rook && u.team === 0 && (u.rook.role === 'fight' || u.brace > 1);
 /** What the camera looks past, even in town: it thins out in front of you instead. */
 const THIN = new Set<Obstacle['kind']>(['tree', 'prop', 'pillar', 'fence', 'grave', 'part']);
+/** What the blows of whoever's near enough to be watched are, in place of those clips (see foeblows.ts): by `swing`. */
+const FOE_BLOWS: Partial<Record<UnitKind, CutName[][]>> = {
+  soldier: [['foe.chop', 'foe.slash'], ['foe.back'], ['foe.leap'], ['foe.bash']],
+  fiend: [['foe.slash', 'foe.chop'], ['foe.back'], ['foe.leap'], ['foe.chop']],
+  brute: [['axe0', 'heavy.axe'], ['heavy.axe'], ['heavy.scythe'], ['axe0']],
+  boss: [['heavy.hammer', 'hammer0'], ['axe0'], ['heavy.scythe'], ['heavy.hammer']],
+  mage: [['phoenix']],
+  spitter: [['phoenix']],
+};
+const ARBITER_CUTS: CutName[] = ['scythe0', 'scythe1', 'heavy.scythe', 'stormwrath', 'phoenix'];
+const ROOK_CUTS: CutName[] = ['spear0', 'spear1', 'heavy.scythe', 'stormwrath'];
+const KING_CUTS: CutName[] = ['sword0', 'sword1', 'sword2'];
+/** ...and how near that is. */
+const WATCHED = 18;
+/** How long a hop aside is (the sim's `dodge`). */
+const HOP = 0.3;
 const ROOK_BLOWS: Record<number, string> = { 0: '2H_Melee_Attack_Stab', 2: '2H_Melee_Attack_Spin', 3: 'Spellcast_Raise' };
 /** The opening shot's camera: how far behind the soldier it's seen through, and how far out to one side of him. */
 /** How far off the portal is seen from, when nobody of yours is there to look up at it. */
@@ -527,6 +554,8 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   downburst: { clip: 'Spellcast_Raise', time: 0.9 },
   eyeofstorm: { clip: 'Spellcast_Long', time: 1.4 },
   graspingdark: { clip: 'Spellcast_Long', time: 1.2 },
+  nestofnight: { clip: 'Spellcast_Raise', time: 0.9 },
+  shadowtravel: { clip: 'Spellcast_Shoot', time: 0.3 },
   nightpiercer: { clip: 'Throw', time: 0.7 },
   eclipse: { clip: 'Spellcast_Raise', time: 1.6 },
   riftrend: { clip: '1H_Melee_Attack_Slice_Diagonal', time: 0.5 },
@@ -627,6 +656,10 @@ interface UnitView {
   cheer: number;
   hits: number;
   floored: number;
+  /** Hopping aside, and held so. */
+  hop?: { ahead: number; left: number } | null;
+  /** Going down (or down) the way falls.ts has it: which way, and for how long now. Nothing: as the clips do it. */
+  fall?: { way: FallWay; t: number } | null;
   /** How far into swatting at locusts it is (0..1). */
   swat?: number;
   /** How far locked up he is, with lightning going through him (0..1). */
@@ -807,7 +840,7 @@ export class WorldScene {
   private shape: OutfitId = 'wizard';
   private morph = -1;
   private cocoon: Record<'shell' | 'ring', THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>> | null = null;
-  private heroState = { rooted: false, casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false, charge: 0, shut: false, lying: false, pose: '' };
+  private heroState = { rooted: false, casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, fell: 0, yaw: NaN, air: false, charge: 0, shut: false, lying: false, pose: '', faced: NaN };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
   private staffId: StaffId = 'wand';
@@ -859,7 +892,7 @@ export class WorldScene {
   private crests: { sign: THREE.Mesh; y: number; rot: number; ring: THREE.Mesh }[] = [];
   /** Those of them out of the way of a special move's shot. */
   private cleared = new Set<THREE.Object3D>();
-  private folk: { body: Body; walk?: { r: number; a: number; v: number }; wait: number; lag: number }[] = [];
+  private folk: { body: Body; walk?: { r: number; a: number; v: number }; wait: number; lag: number; pair?: number; turn?: number; said?: number; doing?: Doing }[] = [];
   private hall: Hall | null = null;
   /** ...or the Concord's room, up its tower. */
   private chamber: Chamber | null = null;
@@ -970,7 +1003,7 @@ export class WorldScene {
   private spin: THREE.Object3D[] = [];
   private saidN = -1;
   private saidFor = 0;
-  private keepers: { body: Body; station: string; cheer: number; examiner?: boolean; lag?: number; sits?: boolean; said?: number; point?: number; reads?: number }[] = [];
+  private keepers: { body: Body; station: string; cheer: number; examiner?: boolean; lag?: number; sits?: boolean; said?: number; point?: number; turn?: number; doing?: Doing; reads?: number }[] = [];
   /** How far through the exam they'd got when they last cheered. */
   private cheered = 0;
   private spearlight?: SpearLight;
@@ -1374,6 +1407,8 @@ export class WorldScene {
   setLook(look: Look) {
     const shape = look.appearance?.outfit ?? 'wizard';
     if (shape !== this.shape) this.morph = 0;
+    // (And a look down at it, once they're in it.)
+    if (shape !== this.shape) this.fresh = true;
     this.shape = shape;
     this.scene.remove(this.hero.root);
     if (this.book) this.scene.remove(this.book.group);
@@ -1497,14 +1532,14 @@ export class WorldScene {
   /** Who else is about: people walking round the plaza and stopping to talk, or a school's students. */
   private gatherFolk(arena: Arena) {
     if (arena.tower || (arena.lodge && arena.lodge.place !== 'hall')) return;
-    const add = (color: string, x: number, z: number, yaw: number, walk?: { r: number; a: number; v: number }) => {
+    const add = (color: string, x: number, z: number, yaw: number, walk?: { r: number; a: number; v: number }, pair?: number) => {
       const n = this.folk.length;
       const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color, hair: HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length], hairColor: HAIR_COLORS[(n * 5) % HAIR_COLORS.length].color }, () => wizardRig(this.geo, color, '#ffe27a'));
       body.root.position.set(x, arena.heightAt(x, z), z);
       body.root.rotation.y = yaw;
       // (Their hats and capes go without shadows of their own: it can't be told, and there are a good many of them.)
       body.root.traverse((o) => void (o.castShadow &&= !!(o as THREE.SkinnedMesh).isSkinnedMesh));
-      this.folk.push({ body, walk, wait: 0, lag: 0 });
+      this.folk.push({ body, walk, wait: 0, lag: 0, pair });
       this.scene.add(body.root);
     };
     if (arena.lodge) {
@@ -1524,9 +1559,20 @@ export class WorldScene {
     for (const [h, out] of [[1.5, 19.2], [6.62, 20], [9.5, 19.4]]) {
       const [x, z] = atHour(h, out);
       const [x2, z2] = atHour(h, out, 1.5);
-      add(dyes[Math.floor(h * 2) % dyes.length], x, z, Math.atan2(x2 - x, z2 - z));
-      add(dyes[Math.floor(h * 2 + 3) % dyes.length], x2, z2, Math.atan2(x - x2, z - z2));
+      add(dyes[Math.floor(h * 2) % dyes.length], x, z, Math.atan2(x2 - x, z2 - z), undefined, this.folk.length - 6);
+      add(dyes[Math.floor(h * 2 + 3) % dyes.length], x2, z2, Math.atan2(x - x2, z - z2), undefined, this.folk.length - 6);
     }
+  }
+
+  /** A little light over somebody's palm, while they've one there (`spark` in deeds.ts). */
+  private sparkle(doing: Doing, who: THREE.Object3D, dt: number, color: string | THREE.Color = '#ffd98a') {
+    if (dt <= 0 || !doing.has('glow') || !who.visible) return;
+    const hand = who.getObjectByName('handslotl');
+    if (!hand) return;
+    const { x, y, z } = hand.getWorldPosition(this.tmp);
+    const about = this.clock * 5;
+    this.particles.emit({ x: x + Math.sin(about) * 0.05, y: y + 0.2, z: z + Math.cos(about) * 0.05, vy: 0.35, spread: 0.12, life: 0.4, size: 0.2, grow: 0.3, color: '#ffffff', fadeTo: color, drag: 1 });
+    if (Math.random() < dt * 9) this.particles.emit({ x, y: y + 0.22, z, vy: 0.9, spread: 0.7, life: 0.6, size: 0.09, color, drag: 1.5 });
   }
 
   private stepFolk(sim: Sim, dt: number) {
@@ -1548,13 +1594,29 @@ export class WorldScene {
         at.set(Math.sin(w.a) * w.r, 0, Math.cos(w.a) * w.r);
         at.y = sim.arena.heightAt(at.x, at.z);
         f.body.root.rotation.y = w.a + (Math.PI / 2) * Math.sign(w.v);
-      } else if (ch && !ch.busy() && Math.random() < dt * 0.12) ch.gesture(i % 3 === 0 ? 'Cheer' : 'Interact', 1.4, { easy: true });
+      }
       if (!ch || far >= 48) continue;
       // (Those far off move a little less smoothly.)
       f.lag += dt;
       if ((far > 26 - this.quality * 8 && (this.frameNo + i) % 3) || (f.body.root.userData.unseen && (this.frameNo + i) % 12)) continue;
       ch.locomote(pace, false);
       ch.far = far > 14;
+      // (Two who've stopped to talk do it turn about; somebody on his own looks about him.)
+      const doing = (f.doing ??= new Doing());
+      if (f.pair !== undefined) {
+        const turn = Math.floor(this.clock / 3.4 + (f.pair >> 1) * 0.37);
+        const mine = (turn + f.pair) % 2 === 0;
+        if (turn !== f.turn) {
+          f.turn = turn;
+          f.said = mine ? 0 : undefined;
+          doing.start(mine ? null : LISTENS[(turn * 5 + f.pair) % LISTENS.length]);
+        }
+        if (f.said !== undefined) f.said += f.lag;
+      } else if (pace) doing.start(null);
+      else if (!doing.id && Math.random() < f.lag * (f.walk ? 0.8 : 0.16)) doing.start(f.walk ? 'gaze' : FIDGETS[Math.floor(Math.random() * FIDGETS.length)]);
+      const does = doing.update(f.lag);
+      ch.aside = over(does, f.said === undefined ? null : speaking(f.said, f.turn! + i));
+      this.sparkle(doing, f.body.root, f.lag);
       ch.update(f.lag);
       f.lag = 0;
     }
@@ -1845,6 +1907,7 @@ export class WorldScene {
     const cam = this.camera.position;
     const near: [number, number][] = [];
     for (const u of sim.units) {
+      if (u.pet) continue;
       const has = this.units.has(u.uid);
       if (u.state === 'dead' && !has) continue;
       // (Whoever has one already keeps it a little longer, so nobody flickers at the edge.)
@@ -1952,7 +2015,7 @@ export class WorldScene {
     // One somebody else has finished with, if there is one.
     v = this.spare.get(shelfOf(u))?.pop();
     if (v) {
-      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, blows: u.blows, brace: 0, dodge: 0, cheer: 0, floored: 0, knelt: 0, strikeAt: -9, fresh: true, coat: undefined });
+      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, blows: u.blows, brace: 0, dodge: 0, cheer: 0, floored: 0, fall: null, hop: null, knelt: 0, strikeAt: -9, fresh: true, coat: undefined });
       v.body.ch?.release();
       v.body.root.rotation.set(0, u.yaw, 0);
       this.scene.add(v.body.root);
@@ -2388,6 +2451,15 @@ export class WorldScene {
           else k.said ??= 0;
         }
         k.cheer = c ? c.n : -1;
+        // (And everybody else at the table looks at whoever it is.)
+        const at = k.body.root;
+        const who = c && c.who !== k.station ? (c.who === 'you' ? p : this.keepers.find((o) => o.station === c.who)?.body.root.position) : null;
+        k.turn = (k.turn ?? 0) + ((who ? glanceAt(at.position.x, at.position.z, at.rotation.y, who.x, who.z) : 0) - (k.turn ?? 0)) * (1 - Math.exp(-(3 + (i % 3)) * dt));
+        if (k.station !== 'arbiter') {
+          const says = k.said === undefined ? null : speaking(k.said, k.point ?? 0);
+          const sees = regard(k.turn);
+          k.body.ch.aside = Math.abs(k.turn) > 0.002 ? over(sees, says) : says;
+        }
         if (k.station === 'arbiter') {
           // (With the page in her other hand, she reads from it: out of whatever that hand was doing.)
           k.reads = Math.min(1, Math.max(0, (k.reads ?? 0) + (c?.order === 'hand' ? dt : -dt) / 0.5));
@@ -2408,11 +2480,18 @@ export class WorldScene {
         if (close && k.cheer < -4) {
           k.said ??= 0;
           k.cheer = SAID;
-        } else if (!k.body.ch.busy() && k.said === undefined && k.station !== 'rook' && Math.random() < dt * 0.06) k.body.ch.gesture(i % 2 ? 'Cheer' : 'Spellcasting', i % 2 ? 1.7 : 1.4, { easy: true });
+        }
+        // (With nobody to talk to, they do what anybody does. They used to cheer.)
+        const doing = (k.doing ??= new Doing());
+        if (k.said !== undefined) doing.start(null);
+        else if (!doing.id && Math.random() < dt * 0.09) doing.start(FIDGETS[Math.floor(Math.random() * (FIDGETS.length - (k.station === 'rook' ? 1 : 0)))]);
         // (Behind you, a keeper stirs only now and then: enough to be mid-way through something when you turn.)
         k.lag = (k.lag ?? 0) + dt;
         if (k.body.root.userData.unseen && (this.frameNo + i) % 12) continue;
         k.body.ch.locomote(0, false);
+        const does = doing.update(k.lag);
+        k.body.ch.aside = over(does, k.said === undefined ? null : speaking(k.said, k.point ?? 0));
+        this.sparkle(doing, k.body.root, k.lag);
         k.body.ch.update(k.lag);
         k.lag = 0;
       } else if (k.body.rig) k.body.rig.body.position.y = Math.sin(this.clock * 2 + i) * 0.04;
@@ -2430,7 +2509,8 @@ export class WorldScene {
     } else if (dt > 0) {
       for (const k of ['x', 'y', 'z'] as const) {
         // (Up and down, softer: the ground's every bump isn't the camera's business.)
-        const w = 2 / (k === 'y' && p.onGround ? 0.12 : 0.055);
+        // (Coming down out of the air for a great move, it's right behind you.)
+        const w = 2 / (sim.due ? 0.02 : k === 'y' && p.onGround ? 0.12 : 0.055);
         const e = Math.exp(-w * dt);
         const off = this.focus[k] - this.tmp[k];
         const j = (this.focusV[k] + w * off) * dt;
@@ -2569,7 +2649,9 @@ export class WorldScene {
     crowd.begin();
     this.bars.n = this.bars.fills[0] = this.bars.fills[1] = 0;
     this.nines = sim.battle?.king ? namesLeft(sim.battle.king) : undefined;
+    this.drawPets(sim, cut ? dt * cut.scale : dt * pace, !!cut && (cut.alone || !!p.travel));
     for (const u of sim.units) {
+      if (u.pet) continue;
       seen.add(u.uid);
       const dead = u.state === 'dead';
       let v = this.units.get(u.uid);
@@ -3024,12 +3106,14 @@ export class WorldScene {
     at.y = p.y;
     at.z = p.z;
     at.yaw = Number.isNaN(hs.yaw) ? p.yaw : hs.yaw;
-    at.dash = cut || tr || p.down > 0 || p.wings?.open ? null : p.dash;
+    at.dash = cut || tr || p.shade || p.down > 0 || p.wings?.open ? null : p.dash;
     at.root = h.root;
+    // (Down in your shadow, or on your way there.)
+    const under = tr ? 0 : sunk(p.shade, cut ? 0 : p.rising);
     const held = dashes.update(at, this.particles, this.light);
     const gone = cut || tr ? NOT_TAKEN : dashes.taken;
     const waiting = tr?.kind === 'drop' && tr.intro !== undefined && tr.intro < INTRO_TIME;
-    h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden && !sim.aloft && !gone.hidden;
+    h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden && !sim.aloft && !gone.hidden && under < 0.98;
     // (On your bed there's nothing in your hands, and your hat and cape are off.)
     const lying = !!p.bed;
     this.drawArms(sim, dt, !cut?.bare && !lying);
@@ -3037,7 +3121,7 @@ export class WorldScene {
       hs.lying = lying;
       this.undress(lying);
     }
-    h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0) + gone.lift, p.z);
+    h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0) + gone.lift - 2.4 * under, p.z);
     // (Turning takes a moment, not a frame, unless a script or a journey has you.)
     if (cut || tr || Number.isNaN(hs.yaw)) hs.yaw = p.yaw;
     else {
@@ -3097,6 +3181,16 @@ export class WorldScene {
     } else if (h.root.rotation.order !== 'XYZ') h.root.rotation.set(0, hs.yaw + (h.ch?.round ?? 0), 0, 'XYZ');
     if (tr?.kind !== 'drop') hs.slam = false;
     const down = p.down > 0;
+    // (Struck down: over he goes, and the beam has him before he's landed; or, where there's none to, flat on his back.)
+    hs.fell = down ? hs.fell + dt : 0;
+    const fell = !down || cut || !h.ch ? null : tr?.kind === 'up' ? drawnUp(tr.t) : tr ? null : falling('back', hs.fell);
+    if (fell) {
+      const y = h.root.rotation.y;
+      h.root.rotation.set(fell.tilt, y + fell.turn, 0, 'YXZ');
+      h.root.position.x += Math.sin(y) * fell.along;
+      h.root.position.y += fell.up;
+      h.root.position.z += Math.cos(y) * fell.along;
+    }
     const ch = h.ch;
     if (ch) {
       if (tr?.kind === 'drop' && !hs.slam && tr.t > 0.5 && height < -p.vy * 0.22) {
@@ -3104,13 +3198,9 @@ export class WorldScene {
         hs.slam = true;
         ch.whole('2H_Melee_Attack_Chop', 0.7);
       }
-      // Struck, then floating limp as the beam takes you.
-      const floating = tr?.kind === 'up' && tr.t > 0.32;
-      if (floating && !hs.floating) ch.whole('Jump_Idle', 3, true);
-      hs.floating = floating;
       if (down && !hs.down) {
-        if (tr?.kind === 'up') ch.whole('Hit_A', 0.35);
-        else ch.whole('Death_A', 0.8, true);
+        // (Standing, as far as the clips know: see falls.ts for the rest of it.)
+        ch.whole('Idle', 1, true);
         ch.jolt(-1.6);
       } else if (!down && hs.down) ch.release();
       else if (p.bed) {
@@ -3128,8 +3218,17 @@ export class WorldScene {
         }
         if (p.casts !== hs.casts) {
           const c = CAST[p.castWhat] ?? CAST.staff;
-          if (isCut(p.castWhat)) ch.cut(p.castWhat, undefined, ch.ring ? p.pace : 1);
-          else if (c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
+          // (A staff fires three ways, one after another. With a book open on his arm, or a cannon on his shoulder, spells are left to
+          // the clips, that keep that arm where it's wanted.)
+          const as = p.castWhat === 'staff' ? `staff${p.casts % 3}` : p.castWhat;
+          const cutIt = isCut(as) && !((this.book || this.weapon === 'cannon') && as in CASTS) ? CUTS[as] : null;
+          if (cutIt && isCut(as)) {
+            if (cutIt.over && c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
+            else if (cutIt.over) ch.gesture(c.clip, c.time, { from: c.from, then: c.then });
+            // (Weapon first out of the air: down on them at the moment they're down.)
+            const falls = p.plunge > 0 && !p.wings?.open ? PLUNGE_HANG + (height + 0.4) / PLUNGE_SPEED : undefined;
+            ch.cut(as, falls && Math.min(0.6, Math.max(0.12, falls)), ch.ring ? p.pace : 1);
+          } else if (c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
           else if (c.whole && !(p.onGround && p.speed > 1.2 && onTheRun(c.clip))) {
             ch.whole(c.clip, c.time, false, c.from);
             hs.rooted = p.onGround && !!onTheRun(c.clip);
@@ -3139,7 +3238,7 @@ export class WorldScene {
           if (c.kick !== undefined) ch.kick(c.kick);
           // The weight goes into it: a blow is drawn back and driven through, a shot kicks back, a spell is thrown
           // from the chest.
-          if (isCut(p.castWhat)) void 0; // (all in the cut)
+          if (cutIt) void 0; // (all in the cut)
           else if (c.clip.includes('Melee')) ch.push(c.time * 0.4, c.whole ? 1 : 0.7, twistOf(c.clip));
           else if (c.clip.includes('Ranged')) ch.jolt(-0.35);
           else ch.jolt(0.4);
@@ -3166,11 +3265,22 @@ export class WorldScene {
           const fwd = d.x * Math.sin(p.yaw) + d.z * Math.cos(p.yaw);
           const left = d.x * Math.cos(p.yaw) - d.z * Math.sin(p.yaw);
           // (Held in a shape of the form's own, it's laid over standing still: see `dash` in characters.ts.)
+          // (With none of its own, it's laid over the run, that he comes out of it into: see footwork.ts.)
           if (held) ch.whole('Idle', 0.3);
+          else if (p.dash) ch.stride();
           else ch.whole(Math.abs(fwd) >= Math.abs(left) ? (fwd < 0 ? 'Dodge_Backward' : 'Dodge_Forward') : left > 0 ? 'Dodge_Left' : 'Dodge_Right', 0.38);
         }
-        else if (p.flash > hs.flash + 0.05 && !ch.busy()) ch.gesture('Hit_A', 0.4);
-        if (p.flash > hs.flash + 0.05) ch.jolt(-0.9, Math.random() - 0.5);
+        else if (p.flash > hs.flash + 0.05 && !ch.busy() && this.book) ch.gesture('Hit_A', 0.4);
+        if (p.flash > hs.flash + 0.05) {
+          // (Rocked away from wherever it came from: a blow in the back throws him forward onto his toes.)
+          const by = p.struckBy;
+          const [bx, bz] = by ? [by.x - p.x, by.z - p.z] : [Math.sin(hs.yaw), Math.cos(hs.yaw)];
+          const far = Math.hypot(bx, bz) || 1;
+          const ahead = (bx * Math.sin(hs.yaw) + bz * Math.cos(hs.yaw)) / far;
+          const left = (bx * Math.cos(hs.yaw) - bz * Math.sin(hs.yaw)) / far;
+          if (!ch.busy() && !this.book) ch.cut(ahead > 0.6 ? 'hurt.ahead' : ahead < -0.6 ? 'hurt.behind' : left > 0 ? 'hurt.left' : 'hurt.right');
+          ch.jolt(-0.9 * ahead, 0.7 * left);
+        }
         // (Down out of the air: the weight drops into the knees and the spine.)
         if (p.onGround && hs.air) ch.jolt(0.7);
         hs.air = !p.onGround;
@@ -3190,13 +3300,23 @@ export class WorldScene {
           hs.rooted = false;
           ch.stride();
         }
-        ch.locomote(p.speed, !p.onGround, { dir });
+        // (By the ground they're really covering. `p.speed` falls short of it with the stick part-way over, and the legs strolled
+        // while the rest of them slid.)
+        ch.locomote(cut || tr || p.dash ? p.speed : v, !p.onGround, { dir });
         // A dash leaves light behind it.
         if (p.dash && dt > 0 && (!dashes.own || p.wings?.open)) for (let i = 0; i < 5; i++) this.particles.emit({ x: p.x - p.dash.x * i * 0.35 + (Math.random() - 0.5) * 0.5, y: p.y + 0.3 + Math.random() * 1.6, z: p.z - p.dash.z * i * 0.35 + (Math.random() - 0.5) * 0.5, vx: p.dash.x * 5, vz: p.dash.z * 5, spread: 0.3, life: 0.32, size: 0.32, color: '#ffffff', fadeTo: '#a46bff', drag: 5 });
       }
-      ch.stance = cut?.stance ?? null;
+      ch.stance = cut?.stance ?? fell?.stance ?? null;
       ch.gait = cut?.gait ?? null;
-      ch.dash = held;
+      ch.dash = held ?? (p.dash && !cut && !tr && !down && !dashes.own && !p.wings?.open ? lunging(p.dash.x * Math.sin(hs.yaw) + p.dash.z * Math.cos(hs.yaw), p.dash.x * Math.cos(hs.yaw) - p.dash.z * Math.sin(hs.yaw), p.dash.t / 0.24) : null);
+      const [sin, cos] = [Math.sin(hs.yaw), Math.cos(hs.yaw)];
+      if (cut || tr || down || lying || p.wings?.open || Number.isNaN(hs.faced)) ch.motion = null;
+      else {
+        const m = (ch.motion ??= { ahead: 0, left: 0, up: 0, ground: true, turning: 0 });
+        [m.ahead, m.left, m.up, m.ground] = [p.vx * sin + p.vz * cos, p.vx * cos - p.vz * sin, p.vy, p.onGround || p.plunge > 0];
+        if (dt > 0) m.turning = Math.atan2(Math.sin(hs.yaw - hs.faced), Math.cos(hs.yaw - hs.faced)) / dt;
+      }
+      hs.faced = hs.yaw;
       ch.wing = !cut && !p.travel && p.wings ? { open: p.wings.open && p.plunge === 0, beats: p.wings.beats, fast: p.wings.fast } : null;
       ch.ease = !cut && !p.travel && p.down === 0 && !lying;
       ch.gale = p.winged && !p.travel && p.down === 0 ? 0.12 + 0.88 * Math.min(1, p.winged / FADING) : 0;
@@ -3222,7 +3342,13 @@ export class WorldScene {
           if (Math.random() < 0.4) this.particles.emit({ x: f.spot.x, y: f.spot.y + 0.1, z: f.spot.z, vx: 0, vy: 2.5, vz: 0, spread: 1.6, life: 0.3, size: 0.12, color: '#ffffff', fadeTo: '#ff9a3c', gravity: 9, drag: 1 });
         }
       }
+      this.busyHands(sim, ch, hs.yaw, dt, !cut && !tr && !down && !lying && this.morph < 0);
       ch.update(dt);
+      if (ch.feet && ch.feet.dug > 0) {
+        this.dust(sim, ch.feet.dug, p.x + p.vx * 0.03, p.y, p.z + p.vz * 0.03, p.vx, p.vz);
+        ch.feet.dug = 0;
+      }
+      this.holdLeaf(hs.yaw);
       this.wingLight(ch, p, dt);
       if (cut) {
         // (For a script that puts something in their hand: where that is now.)
@@ -3329,6 +3455,131 @@ export class WorldScene {
     }
   }
 
+  /** What you're doing with yourself besides fighting: what the story has you at, or what you're saying or looking at; and, left
+      alone for a while with nobody about to be fought, whatever anybody does. (All of it in deeds.ts.) */
+  private doing = new Doing();
+  private asked: DeedId | null = null;
+  private still = 0;
+  private fresh = false;
+  private turned2 = 0;
+  private spoke = -1;
+  private spokeN = -1;
+  private leaf: THREE.Mesh | null = null;
+  /** Your pet; and whichever's waiting in the city to be. */
+  private pets = new Map<Mate, { view: PetView | null; acts: number; drawn: number }>();
+  private drawPets(sim: Sim, dt: number, hide: boolean) {
+    const here = [sim.pet, sim.meet];
+    for (const [m, v] of this.pets) {
+      if (here.includes(m)) continue;
+      // (Grown: the one it was stays till the one it is has loaded.)
+      if (m.kind === sim.pet?.kind && !this.pets.get(sim.pet)?.view) {
+        if (v.view) this.setPet(sim, sim.pet, v.view, v, dt, hide);
+        continue;
+      }
+      if (v.view) {
+        this.scene.remove(v.view.obj);
+        v.view.dispose();
+      }
+      this.pets.delete(m);
+    }
+    for (const m of here) {
+      if (!m) continue;
+      let v = this.pets.get(m);
+      if (!v) {
+        const fresh: { view: PetView | null; acts: number; drawn: number } = { view: null, acts: -1, drawn: 0 };
+        v = fresh;
+        this.pets.set(m, fresh);
+        void makePet(m.kind, m.age).then((view) => {
+          if (!view) return;
+          if (this.pets.get(m) !== fresh) return view.dispose();
+          fresh.view = view;
+          this.scene.add(view.obj);
+        });
+      }
+      if (v.view) this.setPet(sim, m, v.view, v, dt, hide);
+    }
+  }
+  private setPet(sim: Sim, m: Mate, view: PetView, v: { acts: number }, dt: number, hide: boolean) {
+    const s = view.obj.scale.x;
+    view.obj.visible = !m.hidden && !hide;
+    if (!view.obj.visible) return;
+    const air = m.body?.air ?? 0;
+    view.obj.position.set(m.x, m.y + m.high + air, m.z);
+    view.obj.rotation.y = m.yaw;
+    if (v.acts !== m.acts) {
+      v.acts = m.acts;
+      view.body.act(m.act);
+    } else if (m.act === null && view.body.moves.act && ACTS[view.body.moves.act] === Infinity) view.body.act(null);
+    const { body } = m;
+    // (Frozen, or knocked silly: it's as it was.)
+    view.update(body && ((body.frozen ?? 0) > 0 || body.stun > 0) ? 0 : dt, { speed: m.speed, turning: m.turning, aloft: Math.min(1, m.high / 0.5), look: m.look, nod: m.nod }, body ? Math.max(0, body.flash / 0.26) : 0);
+    this.crowd.blob(m.x, m.y, m.z, (view.kind === 'skyray' ? 0.8 : 0.9) * s * Math.max(0.35, 1 - (m.high + air) * 0.18), sim.arena.slopeAt?.(m.x, m.z, this.slope));
+  }
+
+  private busyHands(sim: Sim, ch: Character, yaw: number, dt: number, free: boolean) {
+    const p = sim.player;
+    const d = this.doing;
+    const c = sim.council;
+    const asked = free ? deedOf(sim) : null;
+    const was = d.t;
+    if (asked !== this.asked) d.start((this.asked = asked));
+    else if (asked) void 0;
+    else if (this.fresh && free && !sim.battle) {
+      this.fresh = false;
+      d.start('tryOn');
+    } else if (free && d.id === 'stow') this.still = 0;
+    else if (!free || sim.battle || c || Math.hypot(p.vx, p.vz) > 0.4 || !p.onGround || ch.busy()) {
+      this.still = 0;
+      d.start(null);
+    } else if ((this.still += dt) > 7 && !d.id) {
+      this.still = 2 - Math.random() * 3;
+      d.start(FIDGETS[Math.floor(Math.random() * FIDGETS.length)]);
+    }
+    const does = d.update(dt);
+    // (Talking, or looking at whoever is.)
+    if (c?.who === 'you' && c.n !== this.spokeN && !asked) this.spoke = 0;
+    this.spokeN = c ? c.n : -1;
+    const says = this.spoke < 0 ? null : speaking(this.spoke, this.spokeN);
+    this.spoke = says ? this.spoke + dt : -1;
+    // (Or watching what your pet's up to.)
+    const at = c ? (c.who !== 'you' ? this.keepers.find((k) => k.station === c.who)?.body.root.position : null) : !sim.battle && sim.pet?.watched && Math.hypot(p.vx, p.vz) < 0.4 ? sim.pet : null;
+    this.turned2 += ((at ? glanceAt(p.x, p.z, yaw, at.x, at.z) : 0) - this.turned2) * (1 - Math.exp(-4 * dt));
+    ch.aside = over(over(does, Math.abs(this.turned2) > 0.002 ? regard(this.turned2) : null), says);
+    if (d.id === 'knock') for (const t of [0.52, 0.74, 0.96]) if (was < t && d.t >= t) this.sound('tap', p.x, p.z, 40, 1);
+    this.sparkle(d, this.hero.root, dt, this.tipColor);
+    // What's in the hand, if it's a page.
+    const holds = d.has('leaf');
+    if (holds && !this.leaf) {
+      const g = new THREE.PlaneGeometry(0.34, 0.44, 1, 6);
+      this.leaf = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#f6ead0', side: THREE.DoubleSide }));
+      this.scene.add(this.leaf);
+    }
+    if (this.leaf) this.leaf.visible = holds;
+  }
+  /** (After the figure's been put as it's to be: it goes where the hand's got to.) */
+  private holdLeaf(yaw: number) {
+    if (!this.leaf?.visible) return;
+    const hand = this.hero.root.getObjectByName('handslotl');
+    if (!hand) return;
+    const { x, y, z } = hand.getWorldPosition(this.tmp);
+    // (Folded, for the note: and laid flat as it goes down.)
+    const note = this.doing.id === 'slip';
+    const flat = note ? Math.min(1, Math.max(0, (this.doing.t - 1) / 0.45)) : 0;
+    this.leaf.scale.setScalar(note ? 0.72 : 1);
+    this.leaf.position.set(x + Math.sin(yaw) * 0.08, y + 0.14 * (1 - flat), z + Math.cos(yaw) * 0.08);
+    this.leaf.rotation.set(-0.5 - (Math.PI / 2 - 0.5) * flat, yaw + Math.PI, 0, 'YXZ');
+  }
+
+  /** Kicked up from under a foot driven into the ground: `k` as hard as that gets, the way he was going. */
+  private dust(sim: Sim, k: number, x: number, y: number, z: number, vx: number, vz: number) {
+    if (y - sim.arena.heightAt(x, z) > 0.3) return;
+    const n = Math.round(2 + 5 * k);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random();
+      this.particles.emit({ x: x + Math.sin(a) * 0.22, y: y + 0.08, z: z + Math.cos(a) * 0.22, vx: vx * 0.22 + Math.sin(a) * (0.5 + 1.1 * k), vy: 0.3 + 0.5 * k, vz: vz * 0.22 + Math.cos(a) * (0.5 + 1.1 * k), spread: 0.25, life: 0.32 + 0.2 * k, size: 0.22 + 0.2 * k, grow: 1.7, color: '#c9b792', alpha: 0.3 + 0.18 * k, drag: 4, glow: false });
+    }
+  }
+
   /** How far over they are on the wing. False when they're upright (and off it). */
   private leanInto(p: Sim['player'], dt: number, cut: boolean): boolean {
     const w = this.wing;
@@ -3417,6 +3668,7 @@ export class WorldScene {
       else this.wanted = Math.max(0, this.wanted - dt);
       const was = this.out;
       this.out = scene ? 1 : this.wanted > 0 ? Math.min(1, this.out + dt / 0.13) : Math.max(0, this.out - dt / 0.34);
+      if (dt > 0 && shown && !scene && was === 1 && this.out < 1 && ch && !ch.busy() && !this.book) this.doing.start('stow');
       if (dt > 0 && shown && ((was === 0 && this.out > 0 && !scene) || (was === 1 && this.out < 1))) this.sound(was ? 'cast_whoosh' : 'portal_open', p.x, p.z, 14, was ? 0.35 : 0.5);
     }
     const k = this.out * this.out * (3 - 2 * this.out);
@@ -3720,8 +3972,18 @@ export class WorldScene {
       body.root.visible = !gone;
       if (ch && !gone) {
         if (v.state !== 'dead') {
-          ch.whole(u.uid % 2 ? 'Death_B' : 'Death_A', 0.8, true);
-          ch.jolt(-1.6, u.uid % 2 ? 0.5 : -0.5);
+          // (Near enough to be watched, he goes over the way he was hit; one already down only stays there.)
+          const watched = dist < WATCHED && !caught && u.air <= 0.3 && !v.floored;
+          if (watched) {
+            const toYou = (p.x - u.x) * Math.sin(v.yaw) + (p.z - u.z) * Math.cos(v.yaw);
+            v.fall = { way: u.uid % 3 === 0 ? 'crumple' : u.uid % 3 === 1 && toYou < dist * 0.5 ? 'spun' : toYou < -dist * 0.4 ? 'crumple' : 'back', t: 0 };
+            ch.whole('Idle', 1, true);
+          } else if (v.floored === 2 && v.fall) v.fall = { way: 'crumple', t: LANDS.crumple * 0.4 }; // (half-way up: down again)
+          else if (!v.fall) {
+            ch.whole(u.uid % 2 ? 'Death_B' : 'Death_A', 0.8, true);
+            ch.jolt(-1.6, u.uid % 2 ? 0.5 : -0.5);
+          }
+          v.floored = Math.min(1, v.floored);
         }
         // (Thrown by a special move, they fly before they lie.)
         body.root.position.set(u.x, u.y - Math.max(0, v.deadFor - 2.2) * 1.2 * u.def.scale, u.z);
@@ -3732,14 +3994,17 @@ export class WorldScene {
         if (caught && ch.stance) {
           body.root.rotation.x = 0;
           this.poseCaught(u, v, caught);
-        }
-        ch.update(dt);
+        } else if (v.fall) this.layDown(u, v, dt, dist);
+        // (Once he's down and lying there, there's nothing more of him to be worked out: he's only to be let sink.)
+        if (!caught && u.air <= 0 && v.deadFor > 1.4) body.root.userData.rest = true;
+        else ch.update(dt);
       }
       v.state = 'dead';
       return;
     }
     body.root.visible = true;
     body.root.position.set(u.x, u.y, u.z);
+    const was = Number.isNaN(v.yaw) ? u.yaw : v.yaw;
     // (Turning takes a moment, not a frame; caught up in a special move, it faces as the script says.)
     if (caught || cutting || v.fresh || Number.isNaN(v.yaw)) v.yaw = u.yaw;
     else v.yaw += Math.atan2(Math.sin(u.yaw - v.yaw), Math.cos(u.yaw - v.yaw)) * (1 - Math.exp(-13 * dt));
@@ -3767,6 +4032,7 @@ export class WorldScene {
       if (v.state === 'dead') {
         v.deadFor = 0;
         v.floored = 0;
+        v.fall = null;
         ch.release();
       }
       const kind = u.def.kind;
@@ -3779,19 +4045,32 @@ export class WorldScene {
         // (Hurt, and being seen to: laid out flat; or well enough to sit up for it.)
         if (u.down > WOUNDED / 2) ch.whole(u.sits ? 'Sit_Floor_Idle' : 'Death_A', u.sits ? 4 : 0.05, true);
         else if (u.air > 0.5 || v.state === '') ch.whole('Lie_Idle', 1, true);
-        else ch.whole('Lie_Down', 0.4, true);
+        else if (dist < WATCHED && !caught && !u.rook?.kneel) {
+          // (Standing, as far as the clips know: all the rest of it's in how he's set.)
+          ch.whole('Idle', 1, true);
+          v.fall = { way: 'back', t: 0 };
+        } else ch.whole('Lie_Down', 0.4, true);
         v.floored = 1;
-      } else if (v.floored === 1 && u.air <= 0 && u.down < 0.62) {
-        ch.whole('Lie_StandUp', Math.max(0.3, u.down), false);
+      } else if (v.floored === 1 && u.air <= 0 && u.down < RISES) {
+        // (Out of the air he lay as the clip has it, and it's the clip that has him up again.)
+        if (v.fall) ch.release();
+        else ch.whole('Lie_StandUp', Math.max(0.3, u.down), false);
         v.floored = 2;
-      } else if (v.floored === 2 && u.down <= 0) v.floored = 0;
+      } else if (v.floored === 2 && u.down <= 0) {
+        v.floored = 0;
+        v.fall = null;
+      }
+      // (Thrown about, or taken hold of, on the way down: that's the whole of it.)
+      if (v.fall && (caught || u.air > 0.5 || !v.floored)) v.fall = null;
+      if (v.fall) this.layDown(u, v, dt, dist);
       if (v.floored) {
         // (Nothing else shows while it's down.)
       } else if (u.state === 'windup' && (u.blows !== v.blows || v.state !== 'windup')) {
         const a = ATTACK[kind];
         // (From now to the blow landing: a quick one is quicker, a heavy one slower.)
         const windup = Math.max(0.2, Math.min(u.timer, 2));
-        let clip = VARIED[kind] ? SWINGS[(v.swings++ + u.uid) % SWINGS.length] : a.clip;
+        const turn = v.swings++ + u.uid;
+        let clip = VARIED[kind] ? SWINGS[turn % SWINGS.length] : a.clip;
         if (u.swing === 1) clip = SECOND[kind] ?? clip;
         else if (u.swing === 2) clip = HEAVY[kind] ?? clip;
         else if (u.swing === 3) clip = RIPOSTE[kind] ?? clip;
@@ -3799,23 +4078,33 @@ export class WorldScene {
         else if (u.rook) clip = ROOK_BLOWS[u.swing] ?? ROOK_BLOWS[0];
         // Feet planted (or the whole of him in it, for a heavy one), the body goes into the blow; stepping in, just the
         // arms. The blade meets its mark as the blow lands, and then carries on through at the clip's own pace.
-        if (u.rook?.king && u.swing < 3) ch.cut(`sword${u.swing}` as CutName, windup);
+        const mine = u.rook ? (u.rook.king ? KING_CUTS : u.rook.arb ? ARBITER_CUTS : ROOK_CUTS)[u.swing] : undefined;
+        const ours = u.rook || dist > WATCHED ? undefined : FOE_BLOWS[kind]?.[u.swing] ?? FOE_BLOWS[kind]?.[0];
+        const blow = mine ?? ours?.[turn % ours.length];
+        if (blow) ch.cut(blow, windup, 1, true);
         else ch.strike(clip, windup, HIT_AT[clip] ?? a.hit, a.whole || u.swing === 2 || !u.moving);
         v.strikeAt = u.def.ranged ? -9 : this.clock + windup;
         if (dt > 0) this.sound(u.def.ranged ? (kind === 'archer' ? 'bow' : 'cast_whoosh') : a.whole || u.swing === 2 ? 'swing_heavy' : 'swing', u.x, u.z, 18, 0.7);
       } else if (u.guard > v.guard + 0.05) {
         // Caught it: the blow lands on shield (or blade), and a clang of sparks where it met.
-        ch.whole('Block_Hit', 0.4);
+        if (dist < WATCHED) ch.cut('foe.caught');
+        else ch.whole('Block_Hit', 0.4);
         ch.jolt(-0.6);
         if (dt > 0 && dist < 40) this.clash(u, true);
       } else if (u.dodge > 0 && v.dodge <= 0) {
         // A hop out of the way: back, or to one side, as it's going.
         const fwd = u.dodgeX * Math.sin(u.yaw) + u.dodgeZ * Math.cos(u.yaw);
         const left = u.dodgeX * Math.cos(u.yaw) - u.dodgeZ * Math.sin(u.yaw);
-        ch.whole(Math.abs(fwd) >= Math.abs(left) ? (fwd < 0 ? 'Dodge_Backward' : 'Dodge_Forward') : left > 0 ? 'Dodge_Left' : 'Dodge_Right', 0.4);
+        // (A real one, near enough to be watched: off the ground, and stretched out along the way he's going.)
+        if (dist < WATCHED) {
+          v.hop = { ahead: fwd, left };
+          ch.stride();
+        } else ch.whole(Math.abs(fwd) >= Math.abs(left) ? (fwd < 0 ? 'Dodge_Backward' : 'Dodge_Forward') : left > 0 ? 'Dodge_Left' : 'Dodge_Right', 0.4);
       } else if (u.flash > v.flash + 0.05 && u.state !== 'windup') {
         // Struck: rocked back (not the same way every time).
-        ch.whole(v.hits++ % 2 ? 'Hit_B' : 'Hit_A', 0.35);
+        // (Whoever's a head taller than a man doubles up over it, or hardly notices.)
+        if (dist < WATCHED && (!u.rook || !ch.busy())) ch.cut(`foe.reel${v.hits++ % 3 as 0 | 1 | 2}`);
+        else ch.whole(v.hits++ % 2 ? 'Hit_B' : 'Hit_A', 0.35);
         // (Rocked by it, not only shown the clip of it: the spine takes the knock and settles.)
         ch.jolt(-1.1, v.hits % 2 ? 0.6 : -0.6);
         if (dt > 0 && dist < 40) this.clash(u, false);
@@ -3824,6 +4113,9 @@ export class WorldScene {
         ch.whole('Blocking', u.brace + 0.2, true);
       } else if (u.brace <= 0 && v.brace > 0 && u.guard <= 0) ch.release();
       else if (u.cheer > 0 && v.cheer <= 0 && !ch.busy()) ch.gesture('Cheer', 0.9);
+      if (v.hop && (u.dodge <= 0 || v.floored || caught)) v.hop = null;
+      ch.dash = v.hop ? lunging(v.hop.ahead, v.hop.left, 1 - u.dodge / HOP) : null;
+      if (v.hop) body.root.position.y += 0.34 * v.size * Math.sin(Math.PI * Math.min(1, u.dodge / HOP));
       // Its feet: forward as a rule; but squared up to a foe and stepping round him, or giving ground, it goes sideways
       // or backwards without turning its back.
       const speed = u.moving ? Math.hypot(u.vx, u.vz) : 0;
@@ -3837,6 +4129,15 @@ export class WorldScene {
       const foe = u.target;
       const engaged = !u.def.ranged && foe && (foe === 'player' ? dist < 9 : (foe.x - u.x) * (foe.x - u.x) + (foe.z - u.z) * (foe.z - u.z) < 64);
       ch.locomote(speed, false, { dir, idle: engaged && !u.rook ? ON_GUARD[kind] : undefined });
+      // (Those right by you have the use of their feet, too: they pull up, plant to turn, and step round. See footwork.ts.)
+      if (caught || cutting || v.floored || !this.nearest.has(u.uid)) ch.motion = null;
+      else {
+        const m = (ch.motion ??= { ahead: 0, left: 0, up: 0, ground: true, turning: 0 });
+        const [sin, cos] = speed > 0 ? [Math.sin(v.yaw), Math.cos(v.yaw)] : [0, 0];
+        [m.ahead, m.left] = [u.vx * sin + u.vz * cos, u.vx * cos - u.vz * sin];
+        [m.up, m.ground] = [u.vy, u.air < 0.05];
+        if (dt > 0) m.turning = Math.atan2(Math.sin(v.yaw - was), Math.cos(v.yaw - was)) / dt;
+      }
       // Only the nearest few are animated every frame: the rest of those close by every other one (half on each frame),
       // and on the frame between a figure is only moved along, posed as it was (see sweep). Further off, every third
       // frame; across the field, or behind you, every sixth.
@@ -3997,6 +4298,27 @@ export class WorldScene {
     // The dust off the ground, as his back meets it and as his feet do.
     for (const at of [0.32, 0.78])
       if (was < at && k >= at) for (let i = 0; i < 5; i++) this.particles.emit({ x: u.x + (Math.random() - 0.5) * 0.7, y: u.y + 0.15, z: u.z + (Math.random() - 0.5) * 0.7, spread: 1.4, life: 0.7, size: 0.55, grow: 1.8, color: '#cbbfa8', alpha: 0.35, gravity: -0.4, drag: 2.5, glow: false });
+  }
+
+  /** Knocked off his feet, or killed: tipped over about them as falls.ts says, and up again if he's to get up. */
+  private layDown(u: Unit, v: UnitView, dt: number, dist: number) {
+    const { root, ch } = v.body;
+    const f = v.fall!;
+    const was = f.t;
+    f.t += dt;
+    const at: Fallen = v.floored === 2 ? rising(1 - Math.max(0, u.down) / RISES) : falling(f.way, f.t);
+    const s = v.size;
+    root.rotation.set(at.tilt, v.yaw + at.turn, 0, 'YXZ');
+    root.position.y += at.up * s;
+    root.position.x += Math.sin(v.yaw + at.turn) * at.along * s;
+    root.position.z += Math.cos(v.yaw + at.turn) * at.along * s;
+    ch!.stance = at.stance;
+    const lands = LANDS[f.way];
+    if (dt > 0 && dist < 18 && was < lands && f.t >= lands) {
+      const way = f.way === 'back' ? -0.7 : 0.7;
+      const [sx, sz] = [u.x + Math.sin(v.yaw + at.turn) * way * s, u.z + Math.cos(v.yaw + at.turn) * way * s];
+      for (let i = 0; i < 6; i++) this.particles.emit({ x: sx + (Math.random() - 0.5) * 1.1, y: u.y + 0.12, z: sz + (Math.random() - 0.5) * 1.1, vy: 0.5, spread: 1.5, life: 0.6, size: 0.5, grow: 1.8, color: '#cbbfa8', alpha: 0.34, drag: 2.6, glow: false });
+    }
   }
 
   private poseCaught(u: Unit, v: UnitView, c: CutVictim) {
@@ -4359,6 +4681,8 @@ export class WorldScene {
   }
 
   dispose() {
+    for (const v of this.pets.values()) v.view?.dispose();
+    this.pets.clear();
     const mats = new Set<THREE.Material>();
     const geos = new Set<THREE.BufferGeometry>();
     this.scene.traverse((o) => {

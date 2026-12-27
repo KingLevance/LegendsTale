@@ -104,7 +104,10 @@ describe('Subjugate', () => {
     const p = sim.player;
     Object.assign(p, { y: sim.arena.heightAt(p.x, p.z) + 9, mana: 999, surge: 0, spellCd: [0, 0, 0] });
     run(0.1, true);
+    // (Down out of the air first: see dropDown in sim.ts.)
+    run(0.3);
     expect(sim.cut?.id).toBe('subjugate');
+    expect(sim.player.onGround).toBe(true);
     run(1);
     // (From close by, and not from down on the ground.)
     expect(sim.cut!.shot.d).toBeLessThan(4);

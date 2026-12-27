@@ -53,3 +53,8 @@ picture between them (`scripts/pack-animals.py`, `scripts/pack-snow.mjs`). They'
 ## Icons
 
 The glyphs on the game's icon badges (`assets/icons`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite and the other contributors listed at https://github.com/game-icons/icons, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Coloured and set in badges by `scripts/make-icons.cjs`; which glyph each icon uses is in `scripts/icon-glyphs.json`.
+
+The magical pets (`pet_<kind>_<age>.glb`: eight kinds, three ages each) were made for the game with
+[Meshy AI](https://www.meshy.ai) from our own prompts and concept images, then cut down in Blender, which also worked out
+where each is thin, how much sky each part of it sees and which parts are wings (`scripts/prep-pets.py`; run them all with
+`scripts/pack-pets.sh`). Everything about them that glows or moves is drawn by the game (`src/world/petlook.ts`).

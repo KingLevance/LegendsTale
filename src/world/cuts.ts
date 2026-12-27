@@ -3,17 +3,29 @@
    trunk after them, the hand after that, and the blade trails the hand till the last moment and then comes round past it.
    It goes right through whatever's there and out behind the other shoulder, which is where the next one starts from.
    (Laid over whatever the legs are doing, by the poser: see characters.ts.) */
-import { REST, type Stance } from './stance';
+import { type Cast, CASTS } from './casts';
+import { FOE_CUTS, type FoeCut } from './foeblows';
+import { blank, NUMS, type Stance, WAYS } from './stance';
+import { type Swing, SWINGS } from './swings';
 
-export type CutName = `${'sword' | 'ring'}${0 | 1 | 2}` | `${'charge' | 'heavy' | 'air' | 'dash'}.${'sword' | 'ring'}`;
+type Own = `${'sword' | 'ring'}${0 | 1 | 2}` | `${'charge' | 'heavy' | 'air' | 'dash'}.${'sword' | 'ring'}`;
+export type CutName = Own | Swing | Cast | FoeCut;
 export interface Cut {
   /** Each place the body goes through, and when; the blow lands at `hit`. */
   line: [at: number, pose: Partial<Stance>][];
   hit: number;
   /** When it begins to let go, and how long that takes. (None: it's held till something else happens.) */
   off?: number;
-  /** Turned right round as it goes: from when, and till when. */
-  round?: [number, number];
+  /** ...if not LETTING_GO: what's heavy is let down, not dropped. */
+  ease?: number;
+  /** Turned right round as it goes: from when, and till when (and -1: to its right). */
+  round?: [from: number, till: number, way?: number];
+  /** The arms are a clip's (the usual one for it: see CAST in scene.ts), and this is the rest of him. */
+  over?: boolean;
+  /** Held against something (its own push, a sky full of blades): from when he shakes with it, till he lets go. */
+  strain?: number;
+  /** Something long, driven forward through the hands: from when, all the way out by when, and drawn back from when till when. */
+  thrust?: [number, number, number, number];
 }
 
 // (x: to the left; y: up; z: ahead. The hands in arm's lengths from their shoulders; `rt`, the way the blade points.)
@@ -87,7 +99,7 @@ const TOSSED: Partial<Stance> = { drop: 0.02, hip: 0.1, twist: 0.2, lean: -0.24,
 const LOOKUP: Partial<Stance> = { drop: 0.1, lean: -0.2, nod: -0.25, r: [-0.4, 0.62, 0.42], rt: [-0.7, 0.35, 0.6], rk: [-0.4, 0.7, 0.5], l: [0.5, -0.35, 0.35], rf: [-0.34, 0, 0.28], lf: [0.34, 0, -0.32] };
 const SNATCHED: Partial<Stance> = { drop: 0.44, hip: -0.2, twist: -0.6, lean: 0.24, look: 0.6, r: [-0.72, -0.3, 0.16], rt: [-0.2, 0.45, 0.85], rk: [-0.9, -0.2, -0.1], l: [0.3, -0.1, 0.72], rf: [-0.38, 0, -0.38], lf: [0.36, 0, 0.42] };
 
-export const CUTS: Record<CutName, Cut> = {
+const OWN: Record<Own, Cut> = {
   sword0: { line: [[0, HIGH], [0.07, HIGH], [0.12, DOWN1], [0.155, DOWN2], [0.21, DOWN3], [0.32, DOWN4], [0.5, DOWN4]], hit: 0.14, off: 0.4 },
   sword1: { line: [[0, DOWN4], [0.07, DOWN4], [0.12, BACK1], [0.155, BACK2], [0.21, BACK3], [0.32, BACK4], [0.5, BACK4]], hit: 0.14, off: 0.4 },
   sword2: { line: [[0, SPUN0], [0.08, SPUN0], [0.16, SPUN1], [0.36, SPUN1], [0.43, SPUN2], [0.5, DOWN3], [0.6, SPUN3], [0.8, SPUN3]], hit: 0.22, off: 0.66, round: [0.05, 0.44] },
@@ -104,44 +116,74 @@ export const CUTS: Record<CutName, Cut> = {
   'air.ring': { line: [[0, OVERHEAD], [0.07, OVERHEAD], [0.12, HURLDOWN], [0.22, HANGS], [0.55, HANGS], [0.78, MEET3], [0.86, MEET3], [0.94, SNATCHED], [1.02, SNATCHED]], hit: 0.12, off: 1 },
   'dash.ring': { line: [[0, SCOOP], [0.03, SCOOP], [0.1, TOSSED], [0.2, TOSSED], [0.5, LOOKUP], [0.64, LOOKUP], [0.72, SNATCHED], [0.86, SNATCHED]], hit: 0.07, off: 0.86 },
 };
+/** Every blow made so: these, and the other weapons' (see swings.ts), and every spell (casts.ts). */
+export const CUTS: Record<CutName, Cut> = { ...OWN, ...SWINGS, ...CASTS, ...FOE_CUTS };
 export const isCut = (what: string): what is CutName => what in CUTS;
 /** How long it takes to let go of one. */
 export const LETTING_GO = 0.2;
 
-const NUMS = ['drop', 'hip', 'lean', 'twist', 'tip', 'nod', 'look', 'edge', 'hang'] as const;
-const WAYS = ['r', 'l', 'rf', 'lf', 'rt', 'rk'] as const;
+/** The places of each, whole, made once. */
+const whole = new Map<Cut, Stance[]>();
+function placesOf(c: Cut): Stance[] {
+  let w = whole.get(c);
+  if (!w) whole.set(c, (w = c.line.map(([, p]) => blank(p))));
+  return w;
+}
 /** Where a cut has the body at time `t`. (Straight on through each place without stopping at it: a blow that eases into
- *  and out of every pose on its way is no blow.) */
-export function cutAt(c: Cut, t: number): Stance {
+ *  and out of every pose on its way is no blow.) Written into `o`, if there's one to be written into: there may be a dozen
+ *  people striking at once, and it's every frame. */
+export function cutAt(c: Cut, t: number, o: Stance = blank()): Stance {
   const L = c.line;
+  const S = placesOf(c);
   let i = 0;
   while (i < L.length - 2 && t >= L[i + 1][0]) i++;
   const [t0, t1] = [L[i][0], L[i + 1][0]];
   const k = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
-  const at = (n: number) => ({ ...REST, ...L[Math.min(L.length - 1, Math.max(0, n))][1] });
-  const [p, a, b, q] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+  const [p, a, b, q] = [S[Math.max(0, i - 1)], S[i], S[i + 1], S[Math.min(L.length - 1, i + 2)]];
   const tp = L[Math.max(0, i - 1)][0];
   const tq = L[Math.min(L.length - 1, i + 2)][0];
   const run = t1 - t0;
   const [k2, k3] = [k * k, k * k * k];
   // (How fast it's going at either end: by the places before and after, and not at all where it rests.)
+  const [ka, kb] = [2 * k3 - 3 * k2 + 1, 3 * k2 - 2 * k3];
   const go = (w: number, x: number, y: number, z: number) => {
     const m0 = i === 0 || w === x ? 0 : ((y - w) / (t1 - tp)) * run;
     const m1 = tq === t1 || z === y ? 0 : ((z - x) / (tq - t0)) * run;
-    return (2 * k3 - 3 * k2 + 1) * x + (k3 - 2 * k2 + k) * m0 + (3 * k2 - 2 * k3) * y + (k3 - k2) * m1;
+    return ka * x + (k3 - 2 * k2 + k) * m0 + kb * y + (k3 - k2) * m1;
   };
-  const o = { ...a };
   for (const n of NUMS) o[n] = go(p[n], a[n], b[n], q[n]);
-  for (const w of WAYS) o[w] = [go(p[w][0], a[w][0], b[w][0], q[w][0]), go(p[w][1], a[w][1], b[w][1], q[w][1]), go(p[w][2], a[w][2], b[w][2], q[w][2])];
+  for (const w of WAYS) for (let j = 0; j < 3; j++) o[w][j] = go(p[w][j], a[w][j], b[w][j], q[w][j]);
   // (However he's bent, he keeps his eyes on them.)
   o.nod -= o.lean * 0.75;
-  const far = Math.hypot(...o.rt);
-  if (far > 1e-3) o.rt = [o.rt[0] / far, o.rt[1] / far, o.rt[2] / far];
+  for (const w of ['rt', 'lt'] as const) {
+    // (More than a quarter turn from one place to the next, it's taken round at an even rate: straight across from the one to the
+    // other, it'd go all of that way at once in the middle.)
+    const [la, lb] = [Math.hypot(...a[w]), Math.hypot(...b[w])];
+    const on = la > 1e-3 && lb > 1e-3 ? (a[w][0] * b[w][0] + a[w][1] * b[w][1] + a[w][2] * b[w][2]) / (la * lb) : 1;
+    if (on < 0.1 && on > -0.999) {
+      const turn = Math.acos(on);
+      const [x, y] = [Math.sin((1 - k) * turn) / la, Math.sin(k * turn) / lb];
+      for (let j = 0; j < 3; j++) o[w][j] = a[w][j] * x + b[w][j] * y;
+    }
+    const far = Math.hypot(...o[w]);
+    if (far > 1e-3) for (let j = 0; j < 3; j++) o[w][j] /= far;
+  }
+  // (Nor does one go through the floor on the way to it.)
+  for (const f of ['rf', 'lf'] as const) o[f][1] = Math.max(o[f][1], Math.min(a[f][1], b[f][1]));
+  // (A foot that's to be somewhere else is picked up and put there, not slid.)
+  if (o.hang < 0.5)
+    for (const f of ['rf', 'lf'] as const) {
+      const far = Math.hypot(b[f][0] - a[f][0], b[f][2] - a[f][2]);
+      if (far > 0.08) o[f][1] += Math.sin(Math.PI * k) * Math.min(0.24, far * 0.32);
+    }
   return o;
 }
+/** The last moment before it's let fly: from where it's drawn back to, till then. */
+export const cocked = (c: Cut): number => (c.line[0][1] === c.line[1][1] && c.line[1][0] < c.hit ? c.line[1][0] : 0);
 /** How far round it's turned (radians). */
 export function roundAt(c: Cut, t: number): number {
   if (!c.round || t >= c.round[1]) return 0;
+  const way = c.round[2] ?? 1;
   const k = Math.min(1, Math.max(0, (t - c.round[0]) / (c.round[1] - c.round[0])));
-  return Math.PI * 2 * (k * k * (1.6 - 0.6 * k));
+  return way * Math.PI * 2 * (k * k * (1.6 - 0.6 * k));
 }

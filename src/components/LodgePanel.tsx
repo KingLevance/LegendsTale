@@ -13,7 +13,7 @@ import { fonts, paper } from '../ui/theme';
 import { SPEAKER } from '../world/exam';
 import { Btn } from './Panels';
 
-type Seen = { n: number; who: string; view: TowerLine['view']; order?: TowerLine['order'] };
+type Seen = { n: number; who: string; view: TowerLine['view']; order?: TowerLine['order'] | 'write' };
 interface Props {
   at: 'tansy' | 'desk' | 'neighbor';
   hero: Hero;
@@ -32,14 +32,15 @@ export function LodgePanel({ at, hero, onView, dispatch, onDone }: Props) {
       ? (note?.think ?? []).map((text) => ({ who: 'you', view: 'paper', text }))
       : at === 'tansy'
         ? round ? tour(hero) : [{ who: 'tansy', view: 'tansy', text: tansySays(hero) }]
-        : [slipping ? { who: 'you', view: 'slip', order: 'door', text: note!.left } : { who: 'you', view: 'neighbor', text: knock(hero) }],
+        : [slipping ? { who: 'you', view: 'slip', order: 'door', text: note!.left } : { who: 'you', view: 'knock', text: knock(hero) }],
   );
   const [i, setI] = useState(0);
   const line: TowerLine | undefined = lines[i];
   const view = useEffectEvent(onView);
   useEffect(() => {
     const { who, view: seen, order } = lines[Math.min(i, lines.length - 1)] ?? { who: 'you', view: 'paper' };
-    view({ n: i, who, view: seen, order });
+    // (Thought about: now it's to be written. See `deedOf` in world/deeds.ts.)
+    view({ n: i, who, view: seen, order: i >= lines.length ? 'write' : order });
     if (order === 'door') playSfx('page');
   }, [i, lines]);
   useEffect(() => () => view(null), []);

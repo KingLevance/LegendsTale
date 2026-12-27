@@ -34,7 +34,7 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
     const s = to ?? (inside
       ? (inside === goal.who && at.find((q) => q.id === 'teacher' || q.id === 'arbiter')) || at.find((q) => q.id === 'leave')
       : (goal.who === 'rook' ? at.find((q) => q.id === 'rook') : at.find((q) => (housed ? q.id === 'lodge' : whoAt(q) === goal.who))) || at.find((q) => q.id === 'contracts'));
-    if (!s || sim.near) return null;
+    if (!s || (sim.near && sim.near.id !== 'pet')) return null;
     const say = s.id === 'leave' ? 'Out by the door' : s.id === 'tower' ? 'Go into the Concord’s tower' : s.id === 'lodge' ? 'Go into Lantern House' : s.id === 'mine' ? 'Go up to your room' : s.id === 'study' ? 'Go into Venn’s room' : s.id === 'desk' ? 'Write to Perrin, at your desk' : s.id === 'neighbor' ? 'Slip it under Perrin’s door' : goal.board ? `Take “${goal.board}” at the Contract Board` : goal.who === 'rook' ? 'Talk to Perrin' : `Talk to ${s.keeper}`;
     return { x: s.x, z: s.z, say, near: 4 };
   }

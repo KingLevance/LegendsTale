@@ -6,7 +6,8 @@ import { CONTRACT_BY_ID, ELEMENT_COLOR, OUTFITS, RANKS, STAFFS } from '../engine
 import { contractLock, rankOf } from '../engine/game';
 import { LESSON, lessonFor, lessonGoal, STARTERS } from '../engine/forms';
 import { following, trackedGoal } from '../engine/goal';
-import { giver, held, nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
+import { asker, giver, held, nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
+import { PETS, snackWords } from '../engine/pets';
 import { MAGIC } from '../engine/schools';
 import { storyGoal, storySoFar } from '../engine/story';
 import type { Action, ContractDef, Element, Hero, OutfitId } from '../engine/types';
@@ -17,7 +18,7 @@ import { fonts, INK, paper, radius, spacing, type } from '../ui/theme';
 import { FoeMarks } from './Elements';
 import { outfitDetail } from './Inventory';
 
-const NAME: Record<string, string> = { orla: 'Orla', bim: 'Shaper Bim', venn: 'Grandmaster Venn' };
+const NAME: Record<string, string> = { orla: 'Orla', bim: 'Shaper Bim', venn: 'Grandmaster Venn', hob: 'Hob Merriweather' };
 export const nameOf = (who: string) => NAME[who] ?? MAGIC[who as Element].teacher;
 
 /** What comes with a step: the weapon, the clothes, the gold. */
@@ -44,22 +45,33 @@ export function Gifts({ gives, had }: { gives: Gift; had?: boolean }) {
           </View>
         </View>
       )}
+      {gives.pet && (
+        <View style={styles.gift}>
+          <Icon name={`pet_${gives.pet}_baby`} size={104} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.giftName}>{PETS[gives.pet].name}, the {PETS[gives.pet].species}</Text>
+            <Text style={styles.giftText}>{PETS[gives.pet].line}</Text>
+            <Text style={styles.giftText}>In a fight: {PETS[gives.pet].does[0]}</Text>
+          </View>
+        </View>
+      )}
+      {gives.snacks && <Text style={styles.giftText}>And to feed {gives.pet ? PETS[gives.pet].name : 'it'}: {snackWords(gives.snacks)}.</Text>}
       {gives.gold ? <Text style={styles.giftText}>And {gives.gold} gold.</Text> : null}
     </View>
   );
 }
 
 /** Somebody telling you something, a line at a time; then what you've got out of it, and what's next. */
-export function QuestTalk({ hero, quest, step, offer, onDone, onClose }: { hero: Hero; quest: QuestDef; step: Step & { kind: 'talk' }; offer: boolean; onDone: () => void; onClose: () => void }) {
+export function QuestTalk({ hero, quest, step, offer, onDone, onClose }: { hero: Hero; quest: QuestDef; step: Step & { kind: 'talk' | 'meet' }; offer: boolean; onDone: () => void; onClose: () => void }) {
   const [i, setI] = useState(0);
-  const who = nameOf(step.who);
+  const who = step.kind === 'meet' ? PETS[step.pet].species : nameOf(step.who);
   const color = ELEMENT_COLOR[giver(quest)];
   if (i < step.lines.length)
     return <Speech who={who} color={color} text={step.lines[i]} more={`Tap to go on · ${i + 1} of ${step.lines.length}`} onPress={() => setI(i + 1)} />;
   const n = stepsDone(hero, quest.id);
   const next = quest.steps[n + 1];
   return (
-    <Handed over={next ? (offer ? 'A FAVOUR' : 'WHAT’S NEXT') : 'DONE'} title={quest.name}>
+    <Handed over={next ? (offer ? 'A FAVOUR' : 'WHAT’S NEXT') : step.kind === 'meet' ? 'A NEW FRIEND' : 'DONE'} title={quest.name}>
       {step.gives && <Gifts gives={step.gives} had={!!step.gives.staff && hero.staffs.includes(step.gives.staff)} />}
       {next && <Text style={styles.goal}>{next.goal}</Text>}
       <View style={{ flexDirection: 'row', gap: 12, justifyContent: 'center' }}>
@@ -167,7 +179,7 @@ export function MainQuest({ hero, dispatch, onAccept, onJobs }: { hero: Hero; di
           <Text style={styles.now}>◆ {main.goal}</Text>
         </View>
       ) : (
-        <Text style={page.soft}>You’ve seen the story through to the end. Its last fights are still up on the Contract Board, if you’d like another go at them.</Text>
+        <Text style={page.soft}>You’ve seen the story through to the end. Its last fights are still up on the Contract Board, if you’d like another go at them.{hero.stair ? '' : ' So is something new: the King’s Stair, at the top of the Contracts tab.'}</Text>
       )}
     </>
   );
@@ -178,7 +190,7 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
   const active = underWay(hero);
   const followed = trackedGoal(hero)?.side ? active[0].id : null;
   const rank = rankOf(hero.renown);
-  const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0 && (!q.after || questDone(hero, q.after))).sort((a, b) => a.rank - b.rank);
+  const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0 && (!q.after || questDone(hero, q.after)) && (!q.over || !held(hero, q))).sort((a, b) => a.rank - b.rank);
   const done = QUEST_LIST.filter((q) => questDone(hero, q.id));
   return (
     <>
@@ -190,21 +202,21 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={{ flex: 1 }}>
                 <Text style={page.name}>{q.name}</Text>
-                <Text style={page.soft}>For {MAGIC[giver(q)].teacher}{followed === q.id ? ' · Following' : ''}</Text>
+                <Text style={page.soft}>For {nameOf(asker(q))}{followed === q.id ? ' · Following' : ''}</Text>
               </View>
               {followed !== q.id && !lessonGoal(hero) && <FollowButton name={q.name} onPress={() => dispatch({ type: 'track', id: q.id })} />}
-              {step.kind !== 'talk' && onAccept && !contractLock(hero, CONTRACT_BY_ID[step.contract]) && (
+              {'contract' in step && onAccept && !contractLock(hero, CONTRACT_BY_ID[step.contract]) && (
                 <SetOut c={CONTRACT_BY_ID[step.contract]} onPress={() => onAccept(CONTRACT_BY_ID[step.contract])} />
               )}
             </View>
             <Text style={page.body}>{q.about}</Text>
             <Text style={styles.now}>◆ {step.goal}</Text>
-            {step.kind !== 'talk' && <Text style={page.soft}>{workOf(hero, CONTRACT_BY_ID[step.contract])}</Text>}
-            {step.kind !== 'talk' && <FoeMarks c={CONTRACT_BY_ID[step.contract]} />}
+            {'contract' in step && <Text style={page.soft}>{workOf(hero, CONTRACT_BY_ID[step.contract])}</Text>}
+            {'contract' in step && <FoeMarks c={CONTRACT_BY_ID[step.contract]} />}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Icon name={weaponIcon(STAFFS[q.staff])} size={26} />
+              <Icon name={q.staff ? weaponIcon(STAFFS[q.staff]) : 'pets'} size={26} />
               <Text style={[page.soft, { flex: 1 }]}>
-                At the end of it: <Text style={{ color: paper.head, fontFamily: fonts.heavy }}>{STAFFS[q.staff].name}</Text>, which nobody sells
+                At the end of it: <Text style={{ color: paper.head, fontFamily: fonts.heavy }}>{q.staff ? STAFFS[q.staff].name : 'a friend'}</Text>{q.staff ? ', which nobody sells' : ', to come along with you'}
               </Text>
             </View>
             {q.steps.slice(1, n).map((s) => (
@@ -223,7 +235,7 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
           ) : rank >= q.rank ? (
             <>
               <Text style={{ color: paper.link, fontFamily: fonts.title, fontSize: 15 }}>! </Text>
-              {MAGIC[giver(q)].teacher} has something to ask you, at {MAGIC[giver(q)].hall.replace(/^The/, 'the')}.
+              {nameOf(asker(q))} has something to ask you, {q.by ? 'outside' : 'at'} {MAGIC[giver(q)].hall.replace(/^The/, 'the')}.
             </>
           ) : (
             <>
@@ -234,7 +246,7 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
       ))}
       {done.map((q) => (
         <Text key={q.id} style={[styles.past, { paddingHorizontal: spacing.md }]}>
-          ✓ {q.name} · {STAFFS[q.staff].name}
+          ✓ {q.name} · {q.staff ? STAFFS[q.staff].name : PETS[q.pet!].name}
         </Text>
       ))}
     </>

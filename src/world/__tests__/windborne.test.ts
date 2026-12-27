@@ -90,4 +90,26 @@ describe('Windborne', () => {
     f.run(0.1);
     expect(f.p.winged).toBe(0);
   });
+
+  it('comes down first, in one go, for a move that’s begun from the ground', () => {
+    const f = borne();
+    f.run(1.5, { jumpHeld: true });
+    const high = f.up();
+    expect(high).toBeGreaterThan(5);
+    f.p.surge = 1;
+    f.run(1 / 60, { jumpHeld: false, special: true });
+    expect([f.sim.cut, !!f.sim.due]).toEqual([null, true]);
+    let last = f.p.y;
+    let most = 0;
+    let frames = 0;
+    while (!f.sim.cut && frames++ < 60) {
+      f.run(1 / 60);
+      most = Math.max(most, last - f.p.y);
+      last = f.p.y;
+    }
+    expect(frames).toBeLessThan(35);
+    // (Never further in a frame than it's falling.)
+    expect(most).toBeLessThan(high * 0.3);
+    expect([f.up() < 0.01, f.sim.cut!.py === f.p.y, f.p.onGround, f.p.surge]).toEqual([true, true, true, 0]);
+  });
 });

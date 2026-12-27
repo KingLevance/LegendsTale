@@ -60,6 +60,31 @@ export const MODEL_FILES = {
   mEchoes: require('../../assets/models/m_echoes.glb'),
   // Everything that's only there to be looked at, from horses to frogs (see animals.ts): the first in behind the game.
   mAnimals: require('../../assets/models/m_animals.glb'),
+  // The magical pets, by age (see petlook.ts): only the one you've got with you is ever loaded.
+  pet_emberbear_baby: require('../../assets/models/pet_emberbear_baby.glb'),
+  pet_emberbear_teen: require('../../assets/models/pet_emberbear_teen.glb'),
+  pet_emberbear_adult: require('../../assets/models/pet_emberbear_adult.glb'),
+  pet_rimehare_baby: require('../../assets/models/pet_rimehare_baby.glb'),
+  pet_rimehare_teen: require('../../assets/models/pet_rimehare_teen.glb'),
+  pet_rimehare_adult: require('../../assets/models/pet_rimehare_adult.glb'),
+  pet_skyray_baby: require('../../assets/models/pet_skyray_baby.glb'),
+  pet_skyray_teen: require('../../assets/models/pet_skyray_teen.glb'),
+  pet_skyray_adult: require('../../assets/models/pet_skyray_adult.glb'),
+  pet_starowl_baby: require('../../assets/models/pet_starowl_baby.glb'),
+  pet_starowl_teen: require('../../assets/models/pet_starowl_teen.glb'),
+  pet_starowl_adult: require('../../assets/models/pet_starowl_adult.glb'),
+  pet_slatepangolin_baby: require('../../assets/models/pet_slatepangolin_baby.glb'),
+  pet_slatepangolin_teen: require('../../assets/models/pet_slatepangolin_teen.glb'),
+  pet_slatepangolin_adult: require('../../assets/models/pet_slatepangolin_adult.glb'),
+  pet_windsprite_baby: require('../../assets/models/pet_windsprite_baby.glb'),
+  pet_windsprite_teen: require('../../assets/models/pet_windsprite_teen.glb'),
+  pet_windsprite_adult: require('../../assets/models/pet_windsprite_adult.glb'),
+  pet_umbercat_baby: require('../../assets/models/pet_umbercat_baby.glb'),
+  pet_umbercat_teen: require('../../assets/models/pet_umbercat_teen.glb'),
+  pet_umbercat_adult: require('../../assets/models/pet_umbercat_adult.glb'),
+  pet_dawnfawn_baby: require('../../assets/models/pet_dawnfawn_baby.glb'),
+  pet_dawnfawn_teen: require('../../assets/models/pet_dawnfawn_teen.glb'),
+  pet_dawnfawn_adult: require('../../assets/models/pet_dawnfawn_adult.glb'),
 } as const;
 /* eslint-enable @typescript-eslint/no-require-imports */
 

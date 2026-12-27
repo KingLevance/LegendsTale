@@ -14,13 +14,14 @@ import { sunderLabel } from './sunder';
 import { type Goal, trackedGoal } from '../engine/goal';
 import { lessonFor } from '../engine/forms';
 import { testing } from '../engine/testing';
-import { waiting } from '../engine/quests';
+import { petWaiting, waiting } from '../engine/quests';
 import { type Way, wayOf } from './guide';
 import type { Ending } from '../engine/after';
 import { choosing, type Path, rivalFor, rookInTown, storyOf, towerWaiting, vennWaiting } from '../engine/story';
 import { seated } from '../engine/tower';
 import type { Fit } from '../engine/affinity';
-import type { Action, ContractDef, Element, GameState, Loadout, SpellId } from '../engine/types';
+import { petsFed, petWith } from '../engine/pets';
+import type { Action, ContractDef, Element, GameState, Hero, Loadout, SpellId } from '../engine/types';
 import { DESK_Z, doorOf, HALL_R, NEIGHBOR, type Station, VENN_AT } from './arena';
 import { CHARGE_FULL } from './arms2';
 import { BLOODS, LOT, type Blood } from './blood';
@@ -32,12 +33,13 @@ import { examView, heeding, hurry, type ExamView } from './exam';
 import { awaits, hurryRival, rivalView, type RivalView } from './rival';
 import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
+import { steepedBy } from './shade';
 import { cutDef } from './cutaway';
 import { type ClimbView, climbLabel, climbView } from './climb';
 import { huntLabel, huntTalk, huntView, hurryHunt, lastWords } from './hunt';
 import type { Marked } from './plate';
 import { dealWays } from './arrivals';
-import { aimTarget, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
+import { bringPet, fedPet, fuss, setWaiting, aimTarget, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
 /** What's marked, on the way to your desk, or Perrin's door, or Mrs. Tansy: Lantern House itself, and then whatever's in it. */
@@ -78,6 +80,8 @@ export interface HudSnapshot {
   slices: number;
   /** Seconds left of Windborne (0: none). */
   winged: number;
+  /** What's stored for your next spell of shadow (0.4: four tenths more), down in your own or just up out of it. */
+  steeped: number;
   /** How much there is on Holdfast's ball (0: nothing). */
   iron: number;
   /** What the mirror has taken in and not given back (0: nothing). */
@@ -288,8 +292,9 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew()) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from, !mode.other && hangsAt(state.hero, mode.contract));
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew(), !!storyOf(state.hero).ending) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from, !mode.other && hangsAt(state.hero, mode.contract));
     if (testing(state.hero)) this.sim.lots = 0;
+    this.pets(state.hero);
     this.turnUp();
     // Out of a school's door, looking across the plaza.
     if (mode.kind === 'hub' && mode.from) {
@@ -299,6 +304,27 @@ export class WorldRuntime {
     }
     // You arrive by portal over a fight that's already started.
     if (mode.kind === 'battle') deploy(this.sim, this.stats, this.view, dealWays(), this.input);
+  }
+
+  /** Who's with you; and, in the city, who's waiting to be. */
+  private pets(hero: Hero) {
+    const { sim } = this;
+    const was = sim.pet;
+    const waits = sim.arena.kind === 'hub' && sim.arena.yard ? (petWaiting(hero)?.pet ?? null) : null;
+    const met = sim.meet;
+    if ((met?.kind ?? null) !== waits) setWaiting(sim, waits);
+    // (Who comes into a fight comes for all of it.)
+    if (!sim.battle || !was) bringPet(sim, petWith(hero), this.stats);
+    // (Made friends with: it's the one that was sitting there.)
+    if (met && !sim.meet && sim.pet?.kind === met.kind) Object.assign(sim.pet, { x: met.x, z: met.z, y: met.y, yaw: met.yaw, hidden: false, still: 0.01, act: 'joy', acts: 1, actLeft: 1.2 });
+    const n = petsFed(hero);
+    if (n > this.fed && this.fed >= 0) fedPet(sim);
+    this.fed = n;
+  }
+  private fed = -1;
+  /** Make a fuss of whoever's with you. */
+  fuss() {
+    fuss(this.sim);
   }
 
   /** The spells carried, round the wheel. */
@@ -360,6 +386,7 @@ export class WorldRuntime {
     const before = this.loadout;
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
+    if (!this.sim.battle) this.pets(state.hero);
     this.sim.marks = this.sim.battle ? undefined : { ...(lessonFor(state.hero) && { bim: lessonFor(state.hero) === 'first' ? 'offer' : 'step' }), ...waiting(state.hero, rankOf(state.hero.renown)), ...(choosing(state.hero) && { rook: 'step' }), ...(towerWaiting(state.hero) && { arbiter: 'step' }), ...(vennWaiting(state.hero) && indoorsAt('study')), ...indoorsAt(trackedGoal(state.hero)?.who) };
     this.told = !!storyOf(state.hero).choice;
     this.goal = trackedGoal(state.hero);
@@ -408,11 +435,11 @@ export class WorldRuntime {
     const p = this.sim.player;
     // (You're at the foot of the table for it, looking up it at the chair.)
     const lodge = this.sim.arena.lodge?.place;
-    if (council?.view === 'slip' || (council?.view === 'neighbor' && !this.sim.council)) {
-      // (Beside Perrin's door, and looking at it.)
-      const [x, z] = doorOf(NEIGHBOR, HALL_R - 1.3);
+    if (council?.view === 'slip' || council?.view === 'knock') {
+      // (At Perrin's door, near enough to knock on it.)
+      const [x, z] = doorOf(NEIGHBOR, HALL_R - (council.view === 'slip' ? 1.75 : 1.2));
       const a = (NEIGHBOR / 12) * Math.PI * 2;
-      Object.assign(p, { x: x + Math.cos(a) * 1.5, z: z - Math.sin(a) * 1.5, yaw: a, vx: 0, vz: 0 });
+      Object.assign(p, { x, z, yaw: a, vx: 0, vz: 0 });
     } else if (council && !this.sim.council && lodge === 'study') Object.assign(p, { x: -0.5, z: -0.9, yaw: Math.atan2(VENN_AT[0] + 0.5, VENN_AT[1] + 0.9), vx: 0, vz: 0 });
     else if (council && !this.sim.council) Object.assign(p, { x: 0, z: lodge === 'room' ? DESK_Z + 1.25 : lodge ? 0.4 : 3.9, yaw: Math.PI, vx: 0, vz: 0 });
     if (!council && this.sim.council) Object.assign(this.input, { camYaw: p.yaw + Math.PI, camPitch: 0.2 });
@@ -800,12 +827,13 @@ export class WorldRuntime {
       power: stats.power,
       slices: p.slices,
       winged: Math.ceil(p.winged ?? 0),
+      steeped: p.shade ? Math.max(0.001, steepedBy(p.shade.t)) : (p.steeped?.more ?? 0),
       iron: p.iron,
       stored: Math.round(p.stored),
       charged: p.charge >= CHARGE_FULL,
       shield: Math.ceil(p.shield),
       spellCd: cd,
-      spellReady: p.spellCd.map((c, i) => c === 0 && (p.mana >= this.spellMana[i] || (!!p.grudge && this.view.spells[i] === 'grudgestar'))) as [boolean, boolean, boolean],
+      spellReady: p.spellCd.map((c, i) => c === 0 && (p.mana >= this.spellMana[i] || (!!p.grudge && this.view.spells[i] === 'grudgestar') || (!!p.shade && this.view.spells[i] === 'shadowtravel'))) as [boolean, boolean, boolean],
       spells: this.view.spells,
       wheel: this.ring().length,
       peek: this.peek(),

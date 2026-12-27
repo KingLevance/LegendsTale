@@ -8,31 +8,41 @@
    (How people talk is in STORY.md. What the hunted do in a fight is in world/hunt.ts.) */
 import { pellWaiting } from './feather';
 import { MAGIC } from './schools';
-import type { ContractDef, Element, Hero, HuntDef, OutfitId, StaffId } from './types';
+import { plusSnacks, type PetKind, type SnackId } from './pets';
+import { PET_HUNTS, PET_QUESTS } from './petquests';
+import type { ContractDef, Element, Hero, HuntDef, OutfitId, QuestId, StaffId } from './types';
 
-/** Who can be talked to: a teacher, or somebody with a stall. */
-export type Who = Element | 'orla' | 'bim' | 'venn';
-export type QuestId = Element | 'clans' | 'gate' | 'league';
+/** Who can be talked to: a teacher, or somebody with a stall; or Hob Merriweather, once he's down off the roof. */
+export type Who = Element | 'orla' | 'bim' | 'venn' | 'hob';
+export type { QuestId };
 export interface Gift {
   staff?: StaffId;
   outfit?: OutfitId;
   gold?: number;
+  /** A friend, for good; and what to feed it. */
+  pet?: PetKind;
+  snacks?: Partial<Record<SnackId, number>>;
 }
-export type Step = { goal: string; gives?: Gift } & ({ kind: 'talk'; who: Who; lines: string[] } | { kind: 'win' | 'hunt'; contract: string });
+export type Step = { goal: string; gives?: Gift } & ({ kind: 'talk'; who: Who; lines: string[] } | { kind: 'meet'; pet: PetKind; lines: string[] } | { kind: 'win' | 'hunt'; contract: string });
 export interface QuestDef {
   id: QuestId;
   name: string;
   /** What it's about, for the board and the notebook. */
   about: string;
-  /** What it leads to. */
-  staff: StaffId;
+  /** What it leads to: a weapon, or a pet. */
+  staff?: StaffId;
+  pet?: PetKind;
   /** The rank it's offered at. */
   rank: number;
   /** Which teacher asks, when it isn't the one it's named after; and what they have to have had from you first. */
   from?: Element;
+  /** ...or whoever does, if it's none of them. */
+  by?: Who;
   after?: QuestId;
   /** It tells what Selwyn does at Drakmoor Gate (that mages gave the nations those weapons, and meant them to fight), so nobody asks it of you till you've heard it from her. */
   told?: true;
+  /** Nobody asks it of you till the story's over. */
+  over?: true;
   steps: Step[];
 }
 
@@ -443,12 +453,15 @@ export const QUESTS: Record<QuestId, QuestDef> = {
       ),
     ],
   },
+  ...PET_QUESTS,
 };
 export const QUEST_LIST = Object.values(QUESTS);
 /** Whose it is: the teacher who asks. */
 export const giver = (q: QuestDef): Element => q.from ?? (q.id as Element);
+/** Who you'd actually go and see. */
+export const asker = (q: QuestDef): Who => q.by ?? giver(q);
 /** The quest that leads to a weapon, or an outfit. */
-export const questFor = (id: string): QuestDef | undefined => QUEST_LIST.find((q) => q.staff === id || q.steps.some((s) => s.gives?.outfit === id));
+export const questFor = (id: string): QuestDef | undefined => QUEST_LIST.find((q) => (!!q.staff && q.staff === id) || q.steps.some((s) => s.gives?.outfit === id));
 /** What earning a weapon by its quest does for its power. */
 export const STORIED = 0.12;
 
@@ -533,6 +546,7 @@ export const HUNTS: ContractDef[] = [
     half: ['Don’t tell me what happens!'],
     end: ['Oh, thank goodness. Somebody’s shut it.'],
   }),
+  ...PET_HUNTS.map(([id, name, description, on, h]) => foe(id, name, description, on, h)),
 ];
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -543,7 +557,7 @@ export const stepsDone = (hero: Asked, id: QuestId) => hero.quests?.[id] ?? 0;
 export const questDone = (hero: Asked, id: QuestId) => stepsDone(hero, id) >= QUESTS[id].steps.length;
 /** What's next on it: undefined once it's done. (Before it's begun, that's being asked.) */
 /** Whether it has to wait for the story: see `told`. */
-export const held = (hero: Asked, q: QuestDef) => !!q.told && !hero.story?.revealed;
+export const held = (hero: Asked, q: QuestDef) => (!!q.told && !hero.story?.revealed) || (!!q.over && !hero.story?.ending);
 /** Whether they'd ask it of you yet. */
 export const ripe = (hero: Asked, rank: number, q: QuestDef) => rank >= q.rank && (!q.after || questDone(hero, q.after)) && !held(hero, q);
 export const nextStep = (hero: Asked, id: QuestId): Step | undefined => QUESTS[id].steps[stepsDone(hero, id)];
@@ -557,22 +571,36 @@ export function wordWith(hero: Hero, rank: number, who: Who): { quest: QuestDef;
     const step = nextStep(hero, quest.id);
     if (step?.kind === 'talk' && step.who === who) return { quest, step, offer: false };
   }
-  const quest = QUEST_LIST.find((q) => giver(q) === who && stepsDone(hero, q.id) === 0 && ripe(hero, rank, q));
+  const quest = QUEST_LIST.find((q) => asker(q) === who && stepsDone(hero, q.id) === 0 && ripe(hero, rank, q));
   if (quest) return { quest, step: quest.steps[0] as Step & { kind: 'talk' }, offer: true };
   return null;
 }
 /** Everyone with something to say: who to mark in the city, and whether you came to ask or they did. */
-export function waiting(hero: Hero, rank: number): Partial<Record<Who, 'step' | 'offer'>> {
-  const out: Partial<Record<Who, 'step' | 'offer'>> = {};
-  for (const who of [...(Object.keys(MAGIC) as Element[]), 'orla', 'bim', 'venn'] as Who[]) {
+export function waiting(hero: Hero, rank: number): Partial<Record<Who | 'pet', 'step' | 'offer'>> {
+  const out: Partial<Record<Who | 'pet', 'step' | 'offer'>> = {};
+  for (const who of [...(Object.keys(MAGIC) as Element[]), 'orla', 'bim', 'venn', 'hob'] as Who[]) {
     const w = wordWith(hero, rank, who);
     if (w) out[who] = w.offer ? 'offer' : 'step';
   }
   // (Scribe Pell's part of the story too.)
   if (pellWaiting(hero)) out.arcane = 'step';
+  if (petWaiting(hero)) out.pet = 'step';
   // (And the board, when a contract's what's next.)
-  if (underWay(hero).some((q) => nextStep(hero, q.id)?.kind !== 'talk')) out.venn ??= 'step';
+  if (underWay(hero).some((q) => ['win', 'hunt'].includes(nextStep(hero, q.id)?.kind ?? ''))) out.venn ??= 'step';
   return out;
+}
+/** The pet that's waiting somewhere in the city to be said hello to, if one is. */
+export function petWaiting(hero: Hero): (Step & { kind: 'meet' }) | null {
+  for (const q of underWay(hero)) {
+    const s = nextStep(hero, q.id);
+    if (s?.kind === 'meet') return s;
+  }
+  return null;
+}
+/** ...and what there is to be said about it. */
+export function petMeeting(hero: Hero): { quest: QuestDef; step: Step & { kind: 'meet' }; offer: false } | null {
+  const quest = underWay(hero).find((q) => nextStep(hero, q.id)?.kind === 'meet');
+  return quest ? { quest, step: petWaiting(hero)!, offer: false } : null;
 }
 /** Whether a hunt's open: it's what a quest has come to, or it's been done before. */
 export const huntOpen = (hero: Hero, id: string) => (hero.completed[id] ?? 0) > 0 || underWay(hero).some((q) => {
@@ -590,6 +618,12 @@ export function stepOn(hero: Hero, id: QuestId): Hero {
   const next: Hero = { ...hero, quests, tracked: done ? undefined : (hero.tracked ?? id) };
   if (done) next.tracked = underWay(next)[0]?.id;
   if (g?.gold) next.gold += g.gold;
+  if (g?.snacks) next.snacks = plusSnacks(next.snacks, g.snacks);
+  if (g?.pet) {
+    next.pets = { ...next.pets, [g.pet]: next.pets?.[g.pet] ?? 0 };
+    // (It comes along straight away.)
+    next.pet = g.pet;
+  }
   if (g?.outfit && !next.outfits.includes(g.outfit)) next.outfits = [...next.outfits, g.outfit];
   if (g?.staff) {
     if (!next.staffs.includes(g.staff)) next.staffs = [...next.staffs, g.staff];
@@ -602,7 +636,7 @@ export function questsWon(hero: Hero, contract: string): { hero: Hero; moved: { 
   const moved: { id: QuestId; step: number }[] = [];
   for (const q of underWay(hero)) {
     const s = nextStep(hero, q.id);
-    if (!s || s.kind === 'talk' || s.contract !== contract) continue;
+    if (!s || !('contract' in s) || s.contract !== contract) continue;
     moved.push({ id: q.id, step: stepsDone(hero, q.id) });
     hero = stepOn(hero, q.id);
   }

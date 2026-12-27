@@ -171,6 +171,8 @@ const ICONS = {
   dowser: ['frost', ''],
   quartermaster: ['wind', ''],
   windborne: ['wind', ''],
+  nestofnight: ['shadow', ''],
+  shadowtravel: ['shadow', ''],
   // --- What's on the King's Stair (stairgifts.ts), besides its forms, weapons and scrolls
   purse: ['arcane', ''],
   kingsmark: ['royal', ''],
@@ -180,6 +182,12 @@ const ICONS = {
   title: ['arcane', ''],
   dice: ['royal', ''],
   key: ['arcane', ''],
+  // --- The pets', and what they eat (engine/pets.ts)
+  treat: ['royal', ''],
+  pets: ['royal', ''],
+  biscuit: ['storm', ''],
+  tart: ['shadow', ''],
+  cake: ['fire', ''],
   // --- Shops
   contracts: ['arcane', `<path d="M24 14 H70 C78 14 82 20 82 26 H68 V78 C68 86 62 90 56 90 H22 C28 90 32 86 32 80 V24 C32 18 28 14 24 14 Z"/><path d="M40 34 h20 M40 46 h20 M40 58 h14" stroke="#e0a02c" stroke-width="5" stroke-linecap="round"/>`],
   robes: ['royal', `<path d="M36 10 L50 20 L64 10 L90 30 L78 46 L70 40 V90 H30 V40 L22 46 L10 30 Z"/><path d="M50 20 V90" stroke="#32b85a" stroke-width="4"/>`],
@@ -228,6 +236,9 @@ const svg = ([bg], id) => {
 
 (async () => {
   const out = process.argv[2] || path.join(__dirname, '..', 'assets', 'icons');
+  // (ONLY=a,b: just those.)
+  const only = process.env.ONLY?.split(',');
+  if (only) for (const id of Object.keys(ICONS)) if (!only.includes(id)) delete ICONS[id];
   const b = await chromium.launch();
   const p = await b.newPage({ deviceScaleFactor: 1 });
   await p.setContent(`<body style="margin:0;background:transparent">${Object.entries(ICONS).map(([id, v]) => svg(v, id)).join('')}</body>`);

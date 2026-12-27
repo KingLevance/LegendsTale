@@ -397,17 +397,17 @@ export class Lodge {
       this.lanterns.rotation.y = clock * 0.02;
     }
     this.glow.power += (this.power * (1 + 0.12 * Math.sin(clock * 9) * Math.sin(clock * 5.3)) - this.glow.power) * Math.min(1, dt * 8);
-    // The note: down on the mat, a moment, and then under.
+    // The note: out of his hand and down on the mat, and then under, as he pushes it (see `slip` in deeds.ts).
     if (council?.order !== 'door') {
       this.note.visible = false;
       this.slid = 0;
       return;
     }
     this.slid += dt;
-    const k = Math.min(1, Math.max(0, (this.slid - 0.7) / 0.9));
+    const k = Math.min(1, Math.max(0, (this.slid - 1.65) / 0.65));
     const a = (NEIGHBOR / 12) * TAU;
     const out = HALL_R - 0.95 + 1.35 * k * k * (3 - 2 * k);
-    this.note.visible = k < 1;
+    this.note.visible = this.slid > 1.58 && k < 1;
     this.note.position.set(Math.sin(a) * out, 0.09, Math.cos(a) * out);
     this.note.rotation.y = a + 0.12;
   }

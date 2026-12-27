@@ -1,4 +1,5 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
+import { feed, petAge, PETS, plusSnacks, snackAt, snacksFrom } from './pets';
 import { formLine } from './affinity';
 import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, KINGS_SPELL, KINGS_SWORD, WHOLE } from './after';
 import { lessonFor, STARTERS } from './forms';
@@ -335,7 +336,7 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
     }
   }
   const rankAfter = rankOf(hero.renown);
-  const payout: Payout = { contract: c.id, victory, gold, renown, xp, kills, drop, ...(dropId && { dropId }), tithe, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null, ...(climb && { climb: { ...climb, best: Math.max(best, climb.to), ...(topped && { topped }), ...(gifts.length && { gifts }) }, newBest: climb.to > best, report }) };
+  const payout: Payout = { contract: c.id, victory, gold, renown, xp, kills, drop, ...(dropId && { dropId }), tithe, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null, ...(climb && { climb: { ...climb, ...(climb.to >= climb.from && { snacks: snacksFrom(climb.from, climb.to) }), best: Math.max(best, climb.to), ...(topped && { topped }), ...(gifts.length && { gifts }) }, newBest: climb.to > best, report }) };
   // The grade: for how you fought with what you went in with.
   if (report && !climb) {
     const g = gradeOf(c, report, victory, battleStats(state.hero).maxHp);
@@ -366,7 +367,7 @@ function tell(hero: Hero, contract: string, victory: boolean, { rival, papers: r
   if (contract === LANTERN_ID && following(hero)) return victory ? { hero: { ...hero, story: { ...at, rime: true } }, note: { followed: true } } : { hero, note: {} };
   // (Won is done, whether or not you and Perrin settled anything.)
   if (at.pick === contract && !at.helped) return victory ? { hero: { ...hero, story: { ...at, helped: true, last: contract } }, note: { helped: contract } } : { hero, note: {} };
-  if (at.choice && contract === KING[at.choice] && !at.ending) return victory && ending ? { hero: { ...(hero.spells.includes(KINGS_SPELL) ? hero : learn(hero, KINGS_SPELL)), gold: hero.gold + ENDED_GOLD, staffs: [...new Set([...hero.staffs, KINGS_SWORD])], story: { ...at, ending } }, note: { ended: ending } } : { hero, note: {} };
+  if (at.choice && contract === KING[at.choice] && !at.ending) return victory && ending ? { hero: { ...(hero.spells.includes(KINGS_SPELL) ? hero : learn(hero, KINGS_SPELL)), aside: false, gold: hero.gold + ENDED_GOLD, staffs: [...new Set([...hero.staffs, KINGS_SWORD])], story: { ...at, ending } }, note: { ended: ending } } : { hero, note: {} };
   if (!rival || !RISING[contract]) return { hero, note: {} };
   const s = storyOf(hero);
   const fresh = !s.clues.includes(contract);
@@ -413,12 +414,23 @@ function act(state: GameState, action: Action): GameState {
     case 'stepWon':
     case 'claimStair': {
       // (What's owed for steps won before there was anything on them comes with the first of either.)
-      const next = claim(hero, Math.max(hero.stair ?? 0, action.type === 'stepWon' ? action.step : 0));
+      let next = claim(hero, Math.max(hero.stair ?? 0, action.type === 'stepWon' ? action.step : 0));
+      const fresh = (next.newGifts ?? []).slice(hero.newGifts?.length ?? 0);
+      // (And something for the pets, every time.)
+      if (action.type === 'stepWon') next = { ...next, snacks: plusSnacks(next.snacks, { [snackAt(action.step)]: 1 }) };
       if (next === hero) return state;
-      const fresh = next.newGifts!.slice(hero.newGifts?.length ?? 0);
       // (Taken at the board, they've been seen.)
       if (action.type === 'claimStair') delete next.newGifts;
       return withLog({ ...state, hero: next }, ...claimed(next, fresh));
+    }
+    case 'pet':
+      return action.id === null || hero.pets?.[action.id] !== undefined ? { ...state, hero: { ...hero, pet: action.id } } : state;
+    case 'feed': {
+      const next = feed(hero, action.id, action.snack);
+      if (next === hero) return state;
+      const [was, now] = [petAge(hero, action.id), petAge(next, action.id)];
+      const grew = `${PETS[action.id].name} has grown! ${now === 'teen' ? 'Not a baby any more.' : 'All the way.'}`;
+      return was === now ? { ...state, hero: next } : withLog({ ...state, hero: next }, grew);
     }
     case 'recalled':
       // (However it goes from here, you needn't be shown it all twice.)

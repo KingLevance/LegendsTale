@@ -317,8 +317,14 @@ export const ENDING: Record<Ending, EndingSaid> = {
 /** Everyone's magic is their own again, and nobody's selling wars. */
 export const free = (e: Ending | undefined) => !!e && e !== 'sit';
 
-/** What became of everyone, a page at a time. */
-export function epilogue(ending: Ending, path: Path, pick?: string): Clue[] {
+/** The last page: what there is to do now. */
+const NOW = (ending: Ending): Clue => ({
+  title: 'What’s new',
+  text: `${ending === 'sit' ? 'The chair comes with a tower in the clouds that nobody else knows about.' : 'Venn’s found out that the old King had a tower in the clouds.'} Somebody he was scared of is waiting on every step of it. It’s called the King’s Stair, and it’s on the Contract Board, in the Contracts tab. And all eight schools have seen a strange animal about. Ask the teachers, and you might end up with a pet.`,
+});
+/** What became of everyone, a page at a time; and then what's new. */
+export const epilogue = (ending: Ending, path: Path, pick?: string): Clue[] => [...became(ending, path, pick), NOW(ending)];
+function became(ending: Ending, path: Path, pick?: string): Clue[] {
   const job = jobOf(path, pick);
   const advisers = 'Speaker Rime and Aurelia’s adviser are both in prison. Rime’s allowed visitors from the Clans, but nobody has come.';
   const kraneLoom = 'Drakmoor’s adviser shows people around the crypt and tells every one of them what she did. The League’s adviser still does its books, with somebody watching him.';
@@ -376,6 +382,11 @@ export const PERRIN_AFTER: Record<Ending, string[]> = {
   spare: ['He’s in there peeling carrots right now. He asked me how I was. I said I was fine, and then I had to go and stand outside for a while.', 'I didn’t want you to let him live. But I think you did the right thing.', 'If you’re going out on a job, tell me, and I’ll ask Wren to do bedtime.'],
   sit: [],
   open: ['I’ve got an office now. There’s a big chair in it, and I won’t sit in it. I just hang my coat on it.', 'I’m still angry with you. I think I will be for years. But Drakmoor’s coming at four, so could you wear the crown?', 'If you’re going out on a job, tell me. I’d still like to come.'],
+};
+/** Venn, till you've been up the Stair. */
+export const VENN_STAIR: Record<'free' | 'sit', string> = {
+  free: 'The old King had a tower in the clouds, and I’ve just found out where. I’ve put it at the top of the Contracts.',
+  sit: 'There’s a new one at the top of the Contracts. The King’s Stair. I’m sure I’d remember if I’d put it there.',
 };
 /** Venn, the rest of the time. */
 export const VENN_AFTER_ALL: Record<'free' | 'sit', string[]> = {
