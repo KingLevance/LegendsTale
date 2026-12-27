@@ -19,6 +19,7 @@ import { Glow } from '../ui/Glow';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, stationIcon } from '../ui/icons';
 import { Amount, Art, Bar, Button, Enter, Outlined, Pill, Plate, Say } from '../ui/kit';
+import { FishHud } from './Dock';
 import { Tracker } from './Quests';
 import { colors, fonts, GOLD, grad, INK, shade, spacing, type } from '../ui/theme';
 import { BLOOD } from '../world/blood';
@@ -163,7 +164,9 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
       <View pointerEvents="box-none" style={[styles.bottomCenter, hud.near && !pet && hud.way && !borrowed ? { bottom: 26 } : null]}>
         {hud.yard && (borrowed || (!hud.way && !packing)) ? (
           <Hint>{`${borrowed ? `Trying out: ${borrowed} · ` : 'Training yard · '}special always ready · no spell cooldowns`}</Hint>
-        ) : away ? null : hud.near && !pet ? (
+        ) : away ? null : hud.fishing ? (
+          <FishHud hero={hero} fishing={hud.fishing} onPress={onTalk} />
+        ) : hud.near && !pet ? (
           <Enter key={hud.near.name}>
           <Pressable onPress={onTalk} style={[styles.talk, GOLD]} accessibilityRole="button" accessibilityLabel={`Visit ${hud.near.name}`}>
             <View style={[styles.talkIn, TALK]}>

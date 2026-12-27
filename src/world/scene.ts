@@ -20,6 +20,8 @@ import { ROLL_TIME, rolledOver, rolling } from './roll';
 import type { Tome } from './tome';
 import { ELEMENT_COLOR, ELEMENT_CORE, HAIR_COLORS, HAIRED, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, TrailId, UnitKind, WeaponKind } from '../engine/types';
+import { DockView } from './dock';
+import { DOCK, DOCK_YAW, dockAt } from './fishing';
 import { BED, CHAIR_Z, DESK_Z, doorOf, HALL_R, NEIGHBOR, SEA_LEVEL, SEATS, STUDY_R, VENN_AT, whoAt } from './arena';
 import { crest } from './crest';
 import { Chamber } from './chamber';
@@ -35,12 +37,12 @@ import { endVoice, playSfx, playVoice, SfxId } from '../audio/sound';
 import { HUSH, riseAt, VOICED } from '../audio/voices';
 import { sunk } from './shade';
 import { FADING, GALE, GALE_CORE, ROLL } from './wings';
-import { jolt, quake, tremble } from '../ui/haptics';
+import { jolt, nope, quake, thump, tick, tremble } from '../ui/haptics';
 import { Backdrop } from './backdrop';
 import { Life } from './life';
 import { Scenery } from './scenery';
 import { Contact, plainShade } from './contact';
-import { BUMPS, Grass, GROUNDS, GroundMap, groundPaint, waterPaint } from './terrain';
+import { BUMPS, Grass, GROUNDS, GroundMap, groundPaint, cloudPaint, waterPaint } from './terrain';
 import { CloudDeck, DECK_REACH, Mist } from './mist';
 import { type DashFrame, Dashes } from './dashes';
 import { forgetModel, modelNow } from './models';
@@ -72,7 +74,7 @@ import { PetRoom } from './petden';
 import { PETS_R, TUCK_AT } from './petroom';
 import { makePet, petModel, type PetView } from './petlook';
 import { ACTS } from './petway';
-import { deedOf, type DeedId, Doing, FIDGETS, glanceAt, LISTENS, over, regard } from './deeds';
+import { deedOf, type DeedId, Doing, FIDGETS, glanceAt, LISTENS, over, regard, withRod } from './deeds';
 import { drawnUp, falling, type Fallen, type FallWay, LANDS, rising, RISES } from './falls';
 import { lunging } from './footwork';
 import { TieView } from './tieview';
@@ -291,12 +293,34 @@ const PEOPLE: Record<string, Person> = {
 };
 const HAIR_KINDS = ['curls', 'tied', 'loose', 'short', 'waves', 'high', 'goatee', 'buns', 'beard'] as const;
 const SEAT_HIGH = 0.14;
+const REED_UP = 0.14;
+/** What each thing on the end of a line sounds like. */
+const FISHY: Record<string, [SfxId, number][]> = {
+  whoosh: [['cast_whoosh', 0.8]],
+  land: [['poof', 0.55]],
+  wake: [['shimmer', 0.35]],
+  bite: [['dive', 0.8], ['pickup', 1]],
+  hook: [['swing', 0.9], ['gather', 0.8]],
+  catch: [['pickup', 1]],
+  cake: [['pickup', 0.9], ['appear', 0.8]],
+  bottle: [['open', 0.9], ['appear', 0.9]],
+  coins: [['coin', 1]],
+  junk: [['tap', 1]],
+  miss: [['poof', 0.8]],
+};
 /** Doors, and desks, with nobody standing at them. */
 /** What's taken off to lie down in. */
 const WORN = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak)$/;
-const UNKEPT = new Set(['meet', 'school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed', 'study', 'petroom']);
+const UNKEPT = new Set(['meet', 'school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed', 'study', 'petroom', 'fish']);
 /** Mr. Tuck, who's dressed as he always was, and has never been seen with a hair out of place. */
 export const TUCK_LOOK = { outfit: 'vampire' as const, weapon: 'none' as const, dye: '#2f7a62', hair: 'goatee' as const, hairColor: '#aeb4c0', skin: '#dda36c', cape: false, seed: 0.3 };
+/** So far out along the dock, to the right of it, and up off its planks. */
+function onDock(along: number, side: number, up: number): [number, number, number] {
+  const [x, z] = dockAt(along, side);
+  return [x, DOCK.y + up, z];
+}
+/** Reed, of the Sky Dock: whatever was nearest the bed, and a hat that's been rained on (see dock.ts). */
+export const REED_LOOK = { outfit: 'ranger' as const, weapon: 'none' as const, dye: '#e0a24a', capeDye: '#e0a24a', cape: false, headwear: 'floppy' as const, hair: 'waves' as const, hairColor: '#7a5a48', skin: '#c2855a', seed: 0.62 };
 /** Where each of them's seen from, and what's looked at: x, y, z, and x, y, z. */
 const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number]> = {
   room: [1.5, 3, 8.4, -0.1, 0.4, -6],
@@ -324,6 +348,11 @@ const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number
   // (And in the Pet Room: Mr. Tuck behind his counter, and all of it.)
   tuck: [1.5, 1.85, TUCK_AT[1] + 4.8, -0.05, 0.85, TUCK_AT[1] + 0.2],
   den: [2.8, 4.6, PETS_R - 2.2, 0, 0.2, -4.8],
+  // (And out on the Sky Dock: Reed, nearer; you, past Reed's shoulder; and what there is to see from there.)
+  reed: [...onDock(53.7, -3.2, 1.75), ...onDock(49.2, -4.6, 0.95)],
+  reedclose: [...onDock(51.75, -6.2, 1.5), ...onDock(49.2, -4.75, 1.12)],
+  reedyou: [...onDock(52.5, -4.9, 1.5), ...onDock(50.1, -1.75, 0.95)],
+  dock: [...onDock(43.6, 4.4, 4.6), ...onDock(60, -3.5, -1.2)],
 };
 /** His own people, not all the same; and the children, with nothing in their hands. */
 const FRIENDS = [
@@ -1186,18 +1215,23 @@ export class WorldScene {
         this.hubPortal = props.portal;
         this.scene.add(props.group);
         this.raiseCrests(arena);
+        if (arena.dock) this.scene.add((this.dock = new DockView(arena.dock.floor)).group);
       }
       this.raiseMarks(arena);
       this.gatherFolk(arena);
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {
         if (UNKEPT.has(s.id)) return;
-        const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : s.id === 'arbiter' ? ARBITER_LOOK : s.id === 'tuck' ? TUCK_LOOK : { dye: s.color, tip: s.school ? ELEMENT_COLOR[s.school] : '#ffe27a', seed: i * 0.37, ...PEOPLE[s.school ?? (s.id === 'venn' ? 'contracts' : s.id)] }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
+        const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : s.id === 'arbiter' ? ARBITER_LOOK : s.id === 'tuck' ? TUCK_LOOK : s.id === 'reed' ? REED_LOOK : { dye: s.color, tip: s.school ? ELEMENT_COLOR[s.school] : '#ffe27a', seed: i * 0.37, ...PEOPLE[s.school ?? (s.id === 'venn' ? 'contracts' : s.id)] }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
         const [x, z] = s.stand ?? [s.x * 1.08, s.z * 1.08];
         body.root.position.set(x, arena.heightAt(x, z) + (s.id === 'teacher' ? 0.1 : 0), z);
         body.root.rotation.y = Math.atan2(-x, -z);
-        this.keepers.push({ body, station: s.id, cheer: 0 });
+        this.keepers.push({ body, station: s.id, cheer: 0, sits: s.id === 'reed' });
         this.scene.add(body.root);
+        if (s.id !== 'reed') return;
+        // (Up on the crate, looking out.)
+        body.root.position.y += REED_UP;
+        body.root.rotation.y = DOCK_YAW;
       });
     }
     for (const who of arena.tower ?? []) {
@@ -1764,7 +1798,7 @@ export class WorldScene {
     group.add(ground);
     if (arena.grid) {
       // The sea, out to the horizon.
-      const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), look ? waterPaint(arena, this.map!, look, this.seaClock) : new THREE.MeshPhongMaterial({ color: SEA[arena.biome as Biome], specular: '#ffffff', shininess: 120, transparent: true, opacity: 0.86 }));
+      const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), look ? (look.cloud ? cloudPaint : waterPaint)(arena, this.map!, look, this.seaClock) : new THREE.MeshPhongMaterial({ color: SEA[arena.biome as Biome], specular: '#ffffff', shininess: 120, transparent: true, opacity: 0.86 }));
       water.position.y = SEA_LEVEL;
       water.receiveShadow = true;
       this.water = water;
@@ -2484,6 +2518,7 @@ export class WorldScene {
         }
         // (She turns to the chair when it does what it does.)
         if (sim.arena.tower && !k.sits) k.body.root.rotation.y = c?.order === 'chair' ? Math.atan2(-2.7, -1.2) : Math.atan2(-2.7, 11);
+        if (k.station === 'reed') k.body.ch.aside = withRod(k.body.ch.aside);
         k.body.ch.locomote(0, false, k.sits ? { idle: 'Sit_Chair_Idle' } : undefined);
         k.body.ch.update(dt);
         continue;
@@ -2503,9 +2538,10 @@ export class WorldScene {
         // (Behind you, a keeper stirs only now and then: enough to be mid-way through something when you turn.)
         k.lag = (k.lag ?? 0) + dt;
         if (k.body.root.userData.unseen && (this.frameNo + i) % 12) continue;
-        k.body.ch.locomote(0, false);
+        k.body.ch.locomote(0, false, k.sits ? { idle: 'Sit_Chair_Idle' } : undefined);
         const does = doing.update(k.lag);
         k.body.ch.aside = over(does, k.said === undefined ? null : speaking(k.said, k.point ?? 0));
+        if (k.station === 'reed') k.body.ch.aside = withRod(k.body.ch.aside);
         this.sparkle(doing, k.body.root, k.lag);
         k.body.ch.update(k.lag);
         k.lag = 0;
@@ -2616,6 +2652,20 @@ export class WorldScene {
     if (this.dear > 0.002) {
       const look = cam.getWorldDirection(this.tmp).multiplyScalar(5).add(cam.position).lerp(this.dearOf, this.dear);
       cam.position.lerp(this.dearAt, this.dear);
+      cam.lookAt(look);
+    }
+    // (With your line out: from over your shoulder, and high enough up to see the float past you. Turn it yourself, and it's
+    // the ordinary view again, for a while.)
+    const line = sim.council ? null : sim.fish;
+    if (line) {
+      const [dx, dz] = [Math.sin(line.yaw), Math.cos(line.yaw)];
+      this.lineAt.set(p.x - dx * 4 - dz * 2.3, p.y + 3.7, p.z - dz * 4 + dx * 2.3);
+      this.lineOf.set(p.x + dx * 4 - dz * 0.75, p.y + 0.15, p.z + dz * 4 + dx * 0.75);
+    }
+    this.lined += ((line && input.lookAge > 4 ? 1 : 0) - this.lined) * (1 - Math.exp(-(line ? 3 : 5) * dt));
+    if (this.lined > 0.002) {
+      const look = cam.getWorldDirection(this.tmp).multiplyScalar(8).add(cam.position).lerp(this.lineOf, this.lined);
+      cam.position.lerp(this.lineAt, this.lined);
       cam.lookAt(look);
     }
     // (Selwyn, on one knee to the King: from the side, with the two of them in it, and whichever side you aren't.)
@@ -3391,6 +3441,7 @@ export class WorldScene {
         ch.feet.dug = 0;
       }
       this.holdLeaf(hs.yaw);
+      this.drawFishing(sim, hs.yaw, dt);
       this.wingLight(ch, p, dt);
       if (cut) {
         // (For a script that puts something in their hand: where that is now.)
@@ -3730,12 +3781,48 @@ export class WorldScene {
 
   /** What's in your hands: there, or (if they'd rather it wasn't on show) only while it's in use. A slit opens in the air at the
       hand, and the weapon's drawn out of it, in no time at all; and a couple of seconds after the last blow, back in it goes. */
+  /** What's on the end of a line: yours, and Reed's (see dock.ts). And how far the view's come round to it (0..1). */
+  private lined = 0;
+  private lineAt = new THREE.Vector3();
+  private lineOf = new THREE.Vector3();
+  private dock: DockView | null = null;
+  private hands = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
+  private handOf(root: THREE.Object3D, name: 'handslotr' | 'handslotl', out: THREE.Vector3): THREE.Vector3 | null {
+    const slot = root.getObjectByName(name);
+    return slot ? slot.getWorldPosition(out) : null;
+  }
+  private drawFishing(sim: Sim, yaw: number, dt: number) {
+    const dock = this.dock;
+    if (!dock) return;
+    const reed = this.keepers.find((k) => k.station === 'reed')?.body.root;
+    // (From across the plaza nobody'd see a line.)
+    const near = !!reed && !sim.aloft && Math.hypot(this.camera.position.x - reed.position.x, this.camera.position.z - reed.position.z) < 60;
+    const theirs = near ? this.handOf(reed, 'handslotr', this.hands[2]) : null;
+    dock.reed(theirs ?? this.hands[2], DOCK_YAW, !!theirs);
+    const f = sim.fish ?? null;
+    const out = this.angling && this.hero.root.visible;
+    const right = out ? this.handOf(this.hero.root, 'handslotr', this.hands[0]) : null;
+    const left = this.handOf(this.hero.root, 'handslotl', this.hands[1]);
+    dock.update(f, sim.tackle?.rod ?? null, right, left, yaw, dt, this.camera.position, this.particles, this.fishy);
+  }
+  private fishy = (what: Parameters<Parameters<DockView['update']>[8]>[0], x: number, z: number) => {
+    const s = FISHY[what];
+    for (const [id, vol] of s) this.sound(id, x, z, 40, vol);
+    if (what === 'bite') thump(true);
+    else if (what === 'catch' || what === 'coins' || what === 'land') tick();
+    else if (what === 'cake' || what === 'bottle') thump();
+    else if (what === 'miss') nope();
+  };
+  /** The rod's in your hand, and what you fight with isn't. */
+  private angling = false;
   private drawArms(sim: Sim, dt: number, shown: boolean) {
     const ch = this.hero.ch;
     const p = sim.player;
     const hs = this.heroState;
     const { cut } = sim;
-    if (this.stowed) {
+    this.angling = !!sim.tackle && !sim.council && !p.travel && (!!sim.fish || sim.near?.id === 'fish');
+    if (this.angling || (!this.stowed && this.out < 1)) this.out = this.angling ? Math.max(0, this.out - dt / 0.25) : Math.min(1, this.out + dt / 0.2);
+    else if (this.stowed) {
       const struck = p.casts !== hs.casts && !(p.castWhat in SPELLS);
       const scene = !!cut && !(cut.id in SPELLS);
       if (struck || scene || p.charge > 0 || p.disc || p.ball || p.slices > 0 || p.deflects !== hs.deflects) this.wanted = 2.4;
@@ -3746,7 +3833,7 @@ export class WorldScene {
       if (dt > 0 && shown && ((was === 0 && this.out > 0 && !scene) || (was === 1 && this.out < 1))) this.sound(was ? 'cast_whoosh' : 'portal_open', p.x, p.z, 14, was ? 0.35 : 0.5);
     }
     const k = this.out * this.out * (3 - 2 * this.out);
-    if (ch) ch.empty = this.stowed && this.out < 0.5;
+    if (ch) ch.empty = (this.stowed || this.angling) && this.out < 0.5;
     const arms = ch?.arms ?? [];
     for (const arm of arms) {
       const own = (arm.userData.own ??= arm.scale.x) as number;

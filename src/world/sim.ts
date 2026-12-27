@@ -21,6 +21,7 @@ import { rng } from '../engine/rng';
 import { against, borne, CONCORD, fit, type Fit, foeElement, inForm, WHEEL } from '../engine/affinity';
 import type { BattleReport, ContractDef, ContractResult, Element, HuntDef, Loadout, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind, WeaponKind } from '../engine/types';
 import { BED, Arena, crater, keepInHub, keptGround, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
+import { castFrom, type Fish, press, stepFish } from './fishing';
 import { atHour, GROW, HALLS, PLAZA } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
 import { command, Order, station } from './command';
@@ -85,6 +86,7 @@ import './spells';
 import './spells2';
 import './spells3';
 import './spells4';
+import type { RodId } from '../engine/fishing';
 import { PET_ELEMENT, type PetAge, type PetKind, PETS } from '../engine/pets';
 import './petacts';
 import { type Den, fussOver, makeDen, makePetroom, seat, stepDen } from './petroom';
@@ -765,7 +767,7 @@ export interface Battle {
 }
 
 
-export type SimEvent = { type: 'interact'; station: Station } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'stepWon'; step: number } | { type: 'watch'; x: number; z: number; now?: boolean } | { type: 'recalled' };
+export type SimEvent = { type: 'interact'; station: Station } | { type: 'hooked' } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'stepWon'; step: number } | { type: 'watch'; x: number; z: number; now?: boolean } | { type: 'recalled' };
 
 export interface Sim {
   /** The pet that's with you, if one is; and one that's waiting in the city to be made friends with (see pet.ts). */
@@ -775,6 +777,11 @@ export interface Sim {
   meet?: Mate | null;
   /** Snow lying on the field (snowfield.ts). */
   snow?: Snow;
+  /** What there is to fish with, off the end of the Sky Dock; and the cast that's out, if one is (see fishing.ts). */
+  tackle?: { rod: RodId; lure: number } | null;
+  fish?: Fish | null;
+  casts?: number;
+  pushing?: boolean;
   /** Who in the city has something to say to you (see `waiting` in engine/quests.ts), by station and school. */
   marks?: Record<string, 'step' | 'offer'>;
   /** Up in the tower, while they're talking: who, who's looked at, and where the order is. */
@@ -1002,6 +1009,34 @@ export function rookLeaves(sim: Sim) {
   sim.arena.stations = sim.arena.stations.filter((q) => q !== s);
   sim.rookGone = true;
   startAct(sim, 'rook.vanish', 'storm', { x: s.x * 1.08, y: sim.arena.heightAt(s.x * 1.08, s.z * 1.08), z: s.z * 1.08, pow: 0 });
+}
+
+/** At the end of the dock: the one button casts, and pulls, and brings the line in; and there's nothing else to do there with
+    what's in your hands. Set off anywhere, and the line comes in by itself. */
+function stepLine(sim: Sim, lure: number, input: Input, events: SimEvent[], dt: number) {
+  const p = sim.player;
+  const f = sim.fish;
+  if (!f && sim.near?.id !== 'fish') return;
+  const down = input.interact || input.cast || input.heavy;
+  const push = down && !sim.pushing;
+  sim.pushing = down;
+  input.interact = input.cast = input.heavy = input.special = false;
+  input.spells.fill(false);
+  if (f && (Math.hypot(input.moveX, input.moveY) > 0.35 || input.jump || input.blink || p.travel)) {
+    sim.fish = null;
+    return;
+  }
+  let what = f && push ? press(f) : null;
+  if (push && !f && p.onGround) what = 'cast';
+  if (what === 'in') sim.fish = null;
+  else if (what === 'cast') sim.fish = castFrom(p.x, p.z, f ? f.yaw : p.yaw, sim.random, (f?.n ?? sim.casts ?? 0) + 1);
+  else if (what === 'hook') events.push({ type: 'hooked' });
+  const now = sim.fish;
+  if (!now) return;
+  sim.casts = now.n;
+  // (Round to face it.)
+  p.yaw += Math.atan2(Math.sin(now.yaw - p.yaw), Math.cos(now.yaw - p.yaw)) * (1 - Math.exp(-14 * dt));
+  if (stepFish(now, dt, lure, sim.random) === 'over') sim.fish = null;
 }
 
 /** Standing in Magacia's training yard. */
@@ -5738,7 +5773,7 @@ export function fedPet(sim: Sim, kind: PetKind) {
 }
 function stepPets(sim: Sim, stats: BattleStats, dt: number) {
   const p = sim.player;
-  const you = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, moving: Math.hypot(p.vx, p.vz) > 0.4 || !p.onGround || p.casting > 0, here: present(p) && !sim.council && !sim.aloft , hp: p.hp / stats.maxHp, pow: stats.power };
+  const you = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, moving: Math.hypot(p.vx, p.vz) > 0.4 || !p.onGround || p.casting > 0, here: present(p) && !sim.council && !sim.aloft , hp: p.hp / stats.maxHp, pow: stats.power, eyes: sim.fish ? { x: sim.fish.x, z: sim.fish.z, joy: sim.fish.stage === 'pull' && !!sim.fish.got && sim.fish.got.kind !== 'junk' && sim.fish.t > 0.9 } : undefined };
   const kit: PetKit = {
     move: (m, dx, dz, r) => void moveBody(sim.arena, m, dx, dz, r),
     ground: (x, z) => sim.arena.heightAt(x, z),
@@ -6979,6 +7014,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     p.mana = stats.maxMana;
     p.hp = stats.maxHp;
   }
+  if (sim.tackle && sim.arena.dock) stepLine(sim, sim.tackle.lure, input, events, dt);
   events.push(...stepPlayer(sim, input, stats, loadout, dt));
   stepActs(sim, stats, dt);
   if (sim.ties?.length) stepTies(sim.ties, dt, sim.time, (u) => u.def.kind === 'boss' || !!duelling(sim, u), (u, dx, dz) => moveBody(sim.arena, u, dx, dz, 0.45 * u.def.scale));
@@ -7097,6 +7133,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     sim.near = null;
     let best = 5;
     for (const s of sim.arena.stations) {
+      if (s.id === 'fish' && !sim.tackle) continue;
       const d = Math.hypot(s.x - p.x, s.z - p.z);
       if (d < best) [best, sim.near] = [d, s];
     }

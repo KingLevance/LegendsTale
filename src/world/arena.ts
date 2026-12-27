@@ -8,6 +8,7 @@ import { isCause, LANTERN_ID } from '../engine/story';
 import { ELEMENTS, MAGIC } from '../engine/schools';
 import type { PetKind } from '../engine/pets';
 import type { Biome, ContractDef, Element } from '../engine/types';
+import { DOCK, DOCK_THINGS, dockAt, dockWhere, onPlanks, ontoDock, REED_AT, shoreline, SPOT } from './fishing';
 import { atHour, BOARD, CASTLE, Coat, GROW, grown, HALLS, lineDist, LODGE, PIECES, Place, placeFor, PLAZA } from './places';
 
 /** (`crag`: a great standing rock, a battlefield's landmark; `tent`: one of an army's camp. Neither breaks.
@@ -97,8 +98,9 @@ const COVER_HP: Partial<Record<ObstacleKind, number>> = { tree: 100, cactus: 55,
 
 /** (`school`: a school's door; `teacher`: whoever teaches in it; `tower`: the Concord's door; `arbiter`: Selwyn, up in it;
     `leave`: the way out again; `lodge`: Lantern House's door; and in it, whoever keeps it, your door, Perrin's, your
-    desk, and your bed; and Venn's door, and Venn at home; and the Pet Room's, and whoever keeps that.) */
-export type StationId = 'staffs' | 'robes' | 'contracts' | 'rook' | 'school' | 'teacher' | 'tower' | 'arbiter' | 'leave' | 'lodge' | 'tansy' | 'mine' | 'neighbor' | 'desk' | 'bed' | 'study' | 'venn' | 'hob' | 'meet' | 'pet' | 'petroom' | 'tuck';
+    desk, and your bed; and Venn's door, and Venn at home; and the Pet Room's, and whoever keeps that. `reed`: the Sky Dock's
+    keeper; `fish`: the end of it.) */
+export type StationId = 'staffs' | 'robes' | 'contracts' | 'rook' | 'school' | 'teacher' | 'tower' | 'arbiter' | 'leave' | 'lodge' | 'tansy' | 'mine' | 'neighbor' | 'desk' | 'bed' | 'study' | 'venn' | 'hob' | 'meet' | 'pet' | 'petroom' | 'tuck' | 'reed' | 'fish';
 
 export interface Station {
   id: StationId;
@@ -118,7 +120,7 @@ export interface Station {
 }
 
 /** Who you'd be talking to there, as the quests know them. */
-const SEEN: Partial<Record<StationId, 'orla' | 'bim' | 'venn' | 'arbiter' | 'lodge' | 'tansy' | 'mine' | 'door' | 'desk' | 'study' | 'host' | 'hob' | 'pet' | 'petroom' | 'tuck'>> = { staffs: 'orla', robes: 'bim', contracts: 'venn', tower: 'arbiter', arbiter: 'arbiter', lodge: 'lodge', tansy: 'tansy', mine: 'mine', neighbor: 'door', desk: 'desk', study: 'study', venn: 'host', hob: 'hob', meet: 'pet', petroom: 'petroom', tuck: 'tuck' };
+const SEEN: Partial<Record<StationId, 'orla' | 'bim' | 'venn' | 'arbiter' | 'lodge' | 'tansy' | 'mine' | 'door' | 'desk' | 'study' | 'host' | 'hob' | 'pet' | 'petroom' | 'tuck' | 'reed'>> = { reed: 'reed', staffs: 'orla', robes: 'bim', contracts: 'venn', tower: 'arbiter', arbiter: 'arbiter', lodge: 'lodge', tansy: 'tansy', mine: 'mine', neighbor: 'door', desk: 'desk', study: 'study', venn: 'host', hob: 'hob', meet: 'pet', petroom: 'petroom', tuck: 'tuck' };
 export const whoAt = (s: Pick<Station, 'id' | 'school'>) => s.school ?? SEEN[s.id] ?? null;
 
 export interface Arena {
@@ -167,6 +169,8 @@ export interface Arena {
   ring?: number;
   /** Magacia: the training yard (dummies to hit; in it, your special is always ready and spells cost nothing). */
   yard?: { x: number; z: number; r: number };
+  /** Magacia: the Sky Dock's there (see fishing.ts), and how the ground lies under it. */
+  dock?: { floor(x: number, z: number): number };
 }
 
 /** Where the portal stands beside the contract board, in the board's own frame (art.ts builds it there). */
@@ -175,7 +179,7 @@ export const PORTAL_AT = { x: 5.2, y: 2.1, z: 1.2 };
 /** Half the width of the way out to the yard: as far as its rails to either side. */
 const HUB_LANE = 6.6;
 
-/** Where something may stand in Magacia: in the plaza, down the lane, or in the yard (`m` in from their edges). */
+/** Where something may stand in Magacia: in the plaza, down the lane, in the yard, or out along the dock (`m` in from their edges). */
 export function keepInHub(a: Arena, x: number, z: number, m: number): { x: number; z: number } {
   const R = (a.walk ?? a.halfX) - m;
   const d = Math.hypot(x, z);
@@ -193,12 +197,15 @@ export function keepInHub(a: Arena, x: number, z: number, m: number): { x: numbe
   const side = -x * uz + z * ux;
   const W = HUB_LANE - 0.6;
   if (along >= 0 && along <= L && Math.abs(side) <= W) return { x, z };
-  // (Outside all three: the nearest point of any of them.)
+  const pier = { x, z };
+  const off = a.dock && x < 0 && z > 0 ? ontoDock(x, z, pier) : Infinity;
+  if (!off) return pier;
+  // (Outside all of them: the nearest point of any of them.)
   const al = Math.max(0, Math.min(L, along));
   const sd = Math.max(-W, Math.min(W, side));
   const cands = [out, { x: y.x + ((x - y.x) * yr) / dy, z: y.z + ((z - y.z) * yr) / dy }, { x: ux * al - uz * sd, z: uz * al + ux * sd }];
-  let best = out;
-  let bd = Infinity;
+  let best = off < Infinity ? pier : out;
+  let bd = off;
   for (const c of cands) {
     const e = Math.hypot(c.x - x, c.z - z);
     if (e < bd) {
@@ -253,6 +260,11 @@ export function makeHub(rook = false, from?: Element | 'tower' | 'lodge', hob = 
     const [x, z] = atHour(HALLS.find((q) => q.school === 'wind')!.at, PLAZA.door - 5.5, 4.6);
     stations.push({ id: 'hob', name: 'Hob Merriweather', keeper: 'Hob Merriweather', x, z, stand: [x, z], rot: 0, color: '#6f8f86' });
   }
+  // The Sky Dock: whoever keeps it, and the end of it, where you'd fish.
+  for (const [id, name, at] of [['reed', 'Reed', REED_AT], ['fish', 'The Sky Dock', SPOT]] as const) {
+    const [x, z] = dockAt(at.along, at.side);
+    stations.push({ id, name, keeper: 'Reed', x, z, stand: [x, z], rot: 0, color: '#8fd0ff' });
+  }
   // (Nothing in Magacia can be broken.)
   for (const o of land.obstacles) {
     delete o.hp;
@@ -266,10 +278,17 @@ export function makeHub(rook = false, from?: Element | 'tower' | 'lodge', hob = 
   for (const o of big) if (Math.hypot(o.x - hx, o.z - hz) < 2) o.r = 4;
   const corners = CORNERS.map(([x, z, r]): Obstacle => ({ kind: 'part', x, z, r, h: 5, rot: 0, s: 1, of: big.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b)) }));
   const obstacles: Obstacle[] = [fountain, board, ...land.obstacles, ...corners];
+  // (Reed's crate, and whatever's stacked on the end of the dock.)
+  for (const [along, side, r, h] of DOCK_THINGS) {
+    const [x, z] = dockAt(along, side);
+    obstacles.push({ kind: 'part', x, z, r, h, rot: 0, s: 1 });
+  }
+  const floor = land.heightAt;
+  const heightAt = (x: number, z: number) => (x < -20 && z > 60 && onPlanks(x, z) ? DOCK.y : floor(x, z));
   const portal = { x: board.x + PORTAL_AT.x, y: land.heightAt(board.x, board.z) + PORTAL_AT.y, z: board.z + PORTAL_AT.z, yaw: 0 };
   const door = HALLS.find((q) => q.school && q.school === from);
   const [x, z] = door ? atHour(door.at, PLAZA.door - 2.5) : from === 'tower' ? atHour(0, CASTLE.door - 2.5) : from === 'lodge' ? atHour(LODGE.at, LODGE.door - 2.5) : [0, 7.8];
-  return { ...land, kind: 'hub', round: true, walk: PLAZA.walk, obstacles, stations, portal, spawns: [{ x, z }, { x, z }], yard: { x: 0, z: PLAZA.yard, r: PLAZA.yardR } };
+  return { ...land, heightAt, dock: { floor }, kind: 'hub', round: true, walk: PLAZA.walk, obstacles, stations, portal, spawns: [{ x, z }, { x, z }], yard: { x: 0, z: PLAZA.yard, r: PLAZA.yardR } };
 }
 
 /** How far across a school's hall is, from the middle to its walls. */
@@ -834,6 +853,17 @@ export function makeBattlefield(contract: ContractDef, seed: number): Arena {
     const x = (r() - 0.5) * (halfX * 2 - 8);
     const z = (r() - 0.5) * (halfZ * 2 - 8);
     if (!built(x, z, 0.5) && free(x, z, 8.5)) cover(kinds[Math.floor(r() * kinds.length)], x, z);
+  }
+  // The bay under the Sky Dock is cut once everything else is where it is, so that nothing else has moved for it.
+  if (contract.id === 'magacia') {
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) hs[j * (cols + 1) + i] = shoreline(x0 + i * CELL, z0 + j * CELL, hs[j * (cols + 1) + i]);
+    const gone = (o: Obstacle) => {
+      const { along, side } = dockWhere(o.x, o.z);
+      return heightAt(o.x, o.z) < 0.4 || (along > 5 && along < DOCK.to && Math.abs(side) < DOCK.path + o.r + 0.5);
+    };
+    const left = obstacles.filter((o) => !gone(o.of ?? o));
+    obstacles.splice(0, obstacles.length, ...left);
+    place?.roads.push({ pts: [dockAt(1), dockAt(DOCK.from + 1)], w: 2 });
   }
   // (The fountain's in its place whichever way you've come to the square.)
   if (contract.id === KING.overthrow) obstacles.unshift(...squareOf());

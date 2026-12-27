@@ -189,13 +189,20 @@ const ICONS = {
   biscuit: ['storm', ''],
   tart: ['shadow', ''],
   cake: ['fire', ''],
+  // --- Sky fishing (engine/fishing.ts): the rods, the baits, and what isn't a snack
+  bottle: ['light', ''],
+  junk: ['steel', ''],
+  back: ['steel', ''],
+  crumbs: ['earth', ''],
+  pennies: ['arcane', ''],
+  jam: ['shadow', ''],
   // --- Shops
   contracts: ['arcane', `<path d="M24 14 H70 C78 14 82 20 82 26 H68 V78 C68 86 62 90 56 90 H22 C28 90 32 86 32 80 V24 C32 18 28 14 24 14 Z"/><path d="M40 34 h20 M40 46 h20 M40 58 h14" stroke="#e0a02c" stroke-width="5" stroke-linecap="round"/>`],
   robes: ['royal', `<path d="M36 10 L50 20 L64 10 L90 30 L78 46 L70 40 V90 H30 V40 L22 46 L10 30 Z"/><path d="M50 20 V90" stroke="#32b85a" stroke-width="4"/>`],
 };
 
 // The kinds of weapon there are of more than one element have a badge for each (see weaponIcon in ui/icons.ts).
-for (const [kind, of] of Object.entries({ staff: ['arcane', 'fire', 'storm', 'frost', 'earth'], grimoire: ['arcane', 'fire', 'storm', 'frost', 'shadow'], sword: ['arcane', 'shadow'], spear: ['storm', 'light'] }))
+for (const [kind, of] of Object.entries({ staff: ['arcane', 'fire', 'storm', 'frost', 'earth'], grimoire: ['arcane', 'fire', 'storm', 'frost', 'shadow'], sword: ['arcane', 'shadow'], spear: ['storm', 'light'], rod: ['earth', 'life', 'arcane', 'frost', 'storm'] }))
   for (const e of of) ICONS[`${kind}_${e}`] = [e, ''];
 
 /* The glyphs are game-icons.net's (CC BY 3.0: Lorc, Delapouite and the other contributors), picked per icon in

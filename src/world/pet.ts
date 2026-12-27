@@ -103,6 +103,8 @@ export interface You {
   moving: boolean;
   /** Up and about: not down, and not in the middle of a portal. */
   here: boolean;
+  /** Something you're both watching (a float, off the end of a dock); and it's just come good. */
+  eyes?: { x: number; z: number; joy: boolean };
   hp: number;
   /** What a blow of yours is worth. */
   pow: number;
@@ -487,6 +489,14 @@ function idles(m: Mate, kit: PetKit, you: You, dt: number, won: boolean) {
   const gone = go(m, kit, s.x, s.z, m.still > 0 ? 1.7 : 0.9, dt);
   if (m.speed > 0.4) {
     if (m.act && m.act !== 'joy') doing(m, null);
+    return;
+  }
+  if (gone < 4 && you.eyes && m.still > 0.5) {
+    const to = wrap(Math.atan2(you.eyes.x - m.x, you.eyes.z - m.z) - m.yaw);
+    if (Math.abs(to) > 0.5) m.yaw += Math.sign(to) * Math.min(Math.abs(to) - 0.4, 2.4 * dt);
+    m.look += (Math.max(-0.9, Math.min(0.9, to)) - m.look) * (1 - Math.exp(-5 * dt));
+    if (you.eyes.joy && m.act !== 'joy') doing(m, 'joy');
+    else if (!m.act && m.still > 1.4) doing(m, 'sit');
     return;
   }
   if (gone < 4 && you.here) {

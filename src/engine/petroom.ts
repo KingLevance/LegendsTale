@@ -104,6 +104,7 @@ function chat(hero: Hero): string[] {
   out.unshift(...heard);
   if (all.length === PET_KINDS.length) out.unshift('Every bed’s taken! I ran a hotel for forty years, and we were never once full.');
   if (free(ending)) out.push('So that’s where they came from. They’re made of magic that nobody had room for. Well, I’ve got room.');
+  if (!hero.fishing) out.unshift('We’re a little low on snacks. Somebody called Reed fishes them out of the clouds, at the Sky Dock. I’ve decided not to ask how.');
   if (free(ending)) out.push(`Perrin came by last night to read them a story, and did all the voices. I only stayed to find out how it ended.`);
   else if (ending) out.push('I’ve forgotten four things today, and I never forget anything. But the pets all remember me. That’s something.');
   return [...out, ...here.map((k) => GUEST[k].says[1])];

@@ -1,6 +1,7 @@
 /* Every type the game rules use. The engine is plain TypeScript with no React Native imports, so it runs under Jest
    as-is and the real-time world (src/world) can report what happens to it as Actions. */
 import type { Ending } from './after';
+import type { BaitId, Catch, RodId, Tackle } from './fishing';
 import type { PetAge, PetKind, SnackId } from './pets';
 import type { Found } from './records';
 import type { Path, Story } from './story';
@@ -329,6 +330,10 @@ export interface Hero {
   hosted?: boolean;
   /** ...and in the Pet Room, where Mr. Tuck last saw each of their pets at this age (see petroom.ts). */
   petroom?: Partial<Record<PetKind, PetAge>>;
+  /** Their rods and bait, once Reed's given them the first (see fishing.ts). */
+  fishing?: Tackle;
+  /** They'd sooner find the Sky Dock than whatever else they're following. */
+  todock?: boolean;
   /** Playtesting with everything there is (see testing.ts): what they really have, and had on. */
   kept?: Pick<Hero, 'staffs' | 'outfits' | 'spells' | 'pets' | 'pet' | 'snacks' | 'loadout' | 'sets' | 'set'>;
   /** Contracts won since the spoils last had a weapon or an outfit in them. */
@@ -482,6 +487,12 @@ export type Action =
   /** Playtesting: a pet at any age you like. */
   | { type: 'petAge'; id: PetKind; age: PetAge }
   | { type: 'recalled' }
+  /** Sky fishing: Reed's spare rod, what's come up, and what's bought and used (see fishing.ts). */
+  | { type: 'firstRod' }
+  | { type: 'caught'; what: Catch }
+  | { type: 'buyRod'; id: RodId }
+  | { type: 'buyBait'; id: BaitId }
+  | { type: 'tackle'; rod?: RodId; bait?: BaitId | null }
   /** What Mr. Sallow had under the counter. */
   | { type: 'rubbing' }
   /** Scribe Pell's told you about the feather, or what it's shown. */
@@ -507,7 +518,7 @@ export type Action =
   | { type: 'useSet'; n: number }
   // (`step`: which one of the quest's it is, so a second tap can't take two.)
   | { type: 'quest'; id: QuestId; step: number }
-  | { type: 'track'; id: QuestId | 'story' }
+  | { type: 'track'; id: QuestId | 'story' | 'dock' }
   /** The next bit of Bim's lesson: `pick` is the shape to start with. */
   | { type: 'lesson'; pick?: OutfitId }
   /** The arrow on the ground, put away or got out again. */

@@ -60,7 +60,7 @@ export function GuestPanel({ hero, kind, dispatch, onFuss, onClose }: { hero: He
               <>
                 <View style={{ flex: 1 }}>
                   <Bar of="gold" value={more.share} max={1} height={14} label={`${more.left} more to eat till ${more.next === 'teen' ? 'a teen' : 'fully grown'}`} />
-                  <Text style={styles.left}>{SNACK_IDS.some((id) => hero.snacks?.[id]) ? `Feed ${def.name} a snack:` : 'No snacks left. They’re won on the King’s Stair.'}</Text>
+                  <Text style={styles.left}>{SNACK_IDS.some((id) => hero.snacks?.[id]) ? `Feed ${def.name} a snack:` : 'No snacks left. Fish for some at the Sky Dock.'}</Text>
                 </View>
                 <Snacks hero={hero} kind={kind} left={more.left} dispatch={dispatch} />
               </>

@@ -2,6 +2,7 @@
    quest you're following. And who to go to about it, which is where the arrow points (see world/guide.ts). */
 import { bagGoal } from './bag';
 import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, STAIRS } from './content';
+import { dockGoal } from './fishing';
 import { lessonGoal } from './forms';
 import { contractLock, rankOf } from './game';
 import { houseGoal } from './lodge';
@@ -16,7 +17,7 @@ export interface Goal {
   goal: string;
   color: string;
   /** Whoever you'd see about it. (A contract's always the board, and so Venn.) */
-  who: Who | 'rook' | 'yard' | 'arbiter' | 'tansy' | 'desk' | 'door' | 'study' | 'bag' | 'pet' | 'tuck';
+  who: Who | 'rook' | 'yard' | 'arbiter' | 'tansy' | 'desk' | 'door' | 'study' | 'bag' | 'pet' | 'tuck' | 'reed';
   /** The contract it's done on, if it's one off the board. */
   board?: string;
   /** It's a side quest, and not the story. */
@@ -43,11 +44,12 @@ const firstPet = (hero: Hero): Goal | null => (newIn(hero) && !petsOf(hero).leng
 
 /** Everything you could be following just now, always in the same order, and which of them you are: for going round them
  *  one at a time. (None while there's a lesson to be got through: that comes first.) */
-export function following(hero: Hero): { ids: (QuestId | 'story')[]; at: number } {
+export function following(hero: Hero): { ids: (QuestId | 'story' | 'dock')[]; at: number } {
   const now = trackedGoal(hero);
   if (!now || houseGoal(hero) || bagGoal(hero) || lessonGoal(hero) || tuckGoal(hero) || firstPet(hero)) return { ids: [], at: 0 };
   const on = underWay(hero);
-  const ids = [...(mainGoal(hero) ? ['story' as const] : []), ...QUEST_LIST.filter((q) => on.includes(q)).map((q) => q.id)];
+  const ids = [...(mainGoal(hero) ? ['story' as const] : []), ...QUEST_LIST.filter((q) => on.includes(q)).map((q) => q.id), ...(dockGoal(hero) ? ['dock' as const] : [])];
+  if (now.who === 'reed') return { ids, at: ids.length - 1 };
   return { ids, at: Math.max(0, ids.indexOf(now.side && on[0] ? on[0].id : 'story')) };
 }
 
@@ -55,11 +57,13 @@ export function trackedGoal(hero: Hero): Goal | null {
   // (Somebody new to the city: where they live, what they've got, and an animal to look for. Then it's the story.)
   const lesson = houseGoal(hero) ?? bagGoal(hero) ?? lessonGoal(hero) ?? tuckGoal(hero) ?? firstPet(hero);
   if (lesson) return lesson;
+  // (The Sky Dock waits till there's nothing else to follow, or you've said you'd rather go there first.)
+  if (hero.todock && dockGoal(hero)) return dockGoal(hero);
   const main = mainGoal(hero);
   const q = underWay(hero)[0];
   // (The story, once it's got going, unless you've said you'd rather follow something else.)
   if (main && (!q || !(hero.aside ?? !(storyOf(hero).letters || storyOf(hero).revealed)))) return { title: main.title, goal: main.goal, color: STORY, who: main.pell ? 'arcane' : choosing(hero) || comparing(hero) ? 'rook' : towerWaiting(hero) ? 'arbiter' : vennWaiting(hero) ? 'study' : letterFor(hero) ? (storyOf(hero).wrote ? 'door' : 'desk') : 'venn', board: main.contract && CONTRACT_BY_ID[main.contract].name };
-  if (!q) return petGoal(hero);
+  if (!q) return dockGoal(hero) ?? petGoal(hero);
   const step = nextStep(hero, q.id)!;
   // (It's on a contract that isn't open yet: what to do about that comes first, or they'd be sent to a shut door.)
   const lock = !('contract' in step) ? null : contractLock(hero, CONTRACT_BY_ID[step.contract]);

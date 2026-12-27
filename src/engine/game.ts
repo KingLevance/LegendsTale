@@ -1,5 +1,6 @@
 /* The game rules as a pure reducer: reduce(state, action) returns a new state and never mutates the old one. */
 import { lookedIn } from './petroom';
+import { BAITS, buyBait, buyRod, catchWords, firstRod, landed, RODS, TIN, hookBait, holdRod } from './fishing';
 import { feed, growsAt, petAge, PETS, plusSnacks, snackAt, snacksFrom } from './pets';
 import { formLine } from './affinity';
 import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, KINGS_SPELL, KINGS_SWORD, WHOLE } from './after';
@@ -426,6 +427,27 @@ function act(state: GameState, action: Action): GameState {
     }
     case 'pet':
       return action.id === null || hero.pets?.[action.id] !== undefined ? { ...state, hero: { ...hero, pet: action.id } } : state;
+    case 'firstRod':
+      return hero.fishing ? state : withLog({ ...state, hero: firstRod(hero) }, 'Reed gave you a fishing rod.');
+    case 'caught': {
+      const c = action.what;
+      let next = landed(hero, c);
+      if (next === hero) return state;
+      if (c.kind === 'scroll' && !hero.spells.includes(c.spell)) next = learn(next, c.spell);
+      // (Only what's worth remembering: it'd be nothing but biscuits.)
+      const { name, line } = catchWords(c);
+      return c.kind === 'scroll' || (c.kind === 'snack' && c.snack === 'cake') || (c.kind === 'gold' && c.bottle) ? withLog({ ...state, hero: next }, `Fished up ${name[0].toLowerCase()}${name.slice(1)}. ${c.kind === 'scroll' ? line : ''}`.trim()) : { ...state, hero: next };
+    }
+    case 'buyRod':
+    case 'buyBait': {
+      const next = action.type === 'buyRod' ? buyRod(hero, action.id) : buyBait(hero, action.id);
+      return next === hero ? state : withLog({ ...state, hero: next }, `Bought ${action.type === 'buyRod' ? `the ${RODS[action.id].name}` : `${TIN} ${BAITS[action.id].name}`}.`);
+    }
+    case 'tackle': {
+      let next = action.rod ? holdRod(hero, action.rod) : hero;
+      if (action.bait !== undefined) next = hookBait(next, action.bait);
+      return next === hero ? state : { ...state, hero: next };
+    }
     case 'petAge':
       return testing(hero) ? { ...state, hero: { ...hero, pets: { ...hero.pets, [action.id]: action.age === 'baby' ? 0 : growsAt(action.id)[action.age === 'teen' ? 0 : 1] } } } : state;
     case 'feed': {
@@ -511,7 +533,8 @@ function act(state: GameState, action: Action): GameState {
       return hero.shaping === 2 ? withLog({ ...state, hero: { ...hero, shaping: 3 } }, 'Learned to hold one shape under the look of another.') : state;
     }
     case 'track':
-      return { ...state, hero: action.id === 'story' ? { ...hero, aside: false } : { ...hero, tracked: action.id, aside: true } };
+      if (action.id === 'dock') return { ...state, hero: { ...hero, todock: true } };
+      return { ...state, hero: { ...(action.id === 'story' ? { ...hero, aside: false } : { ...hero, tracked: action.id, aside: true }), todock: undefined } };
     case 'testing':
       return { ...state, hero: setTesting(hero, action.on) };
     case 'bag':

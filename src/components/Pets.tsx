@@ -100,7 +100,7 @@ export function PetAbout({ hero, kind, dispatch }: { hero: Hero; kind: PetKind; 
         <Text key={d} style={i <= n ? styles.does : styles.later}>{i <= n ? '◆' : '◇'} {i > n ? `${AGE_NAME[PET_AGES[i]]}: ` : ''}{d}</Text>
       ))}
       <Text style={page.soft}>{def.line}</Text>
-      <Text style={page.soft}>Snacks are won on the King’s Stair. Your pet comes with you to ordinary contracts, on hunts, and up the Stair.</Text>
+      <Text style={page.soft}>Fish for snacks at the Sky Dock, or win them on the King’s Stair. Your pet comes with you to ordinary contracts, on hunts, and up the Stair.</Text>
     </>
   );
 }
@@ -153,7 +153,7 @@ export function PetsPage({ hero, dispatch, onFuss }: { hero: Hero; dispatch: (a:
   return (
     <>
       {mine.map((k) => <Pet key={k} hero={hero} kind={k} dispatch={dispatch} onFuss={onFuss} />)}
-      <Text style={page.soft}>You win snacks for them on the King’s Stair: a Spark Biscuit for every step, a Moonberry Tart on every fifth, and a Starfire Cake on every tenth. The one that’s with you comes along to ordinary contracts, on hunts, and up the Stair too. The others stay in the Pet Room at Lantern House, where you can go and see them.</Text>
+      <Text style={page.soft}>They eat snacks. You can fish for those off the Sky Dock, at the edge of the city, or win them on the King’s Stair: a Spark Biscuit for every step, a Moonberry Tart on every fifth, and a Starfire Cake on every tenth. The one that’s with you comes along to ordinary contracts, on hunts, and up the Stair too. The others stay in the Pet Room at Lantern House, where you can go and see them.</Text>
       {rest.map((k) => {
         const hint = petHint(hero, k);
         return hint && (

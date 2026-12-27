@@ -7,6 +7,7 @@ import { contractLock, rankOf } from '../engine/game';
 import { LESSON, lessonFor, lessonGoal, STARTERS } from '../engine/forms';
 import { following, trackedGoal } from '../engine/goal';
 import { asker, giver, held, nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
+import { dockGoal } from '../engine/fishing';
 import { PET_ELEMENT, type PetKind, PETS, snackWords } from '../engine/pets';
 import { tuckGoal } from '../engine/petroom';
 import { MAGIC } from '../engine/schools';
@@ -193,8 +194,18 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
   const rank = rankOf(hero.renown);
   const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0 && (!q.after || questDone(hero, q.after)) && (!q.pet || (rank >= q.rank && !held(hero, q)))).sort((a, b) => a.rank - b.rank);
   const done = QUEST_LIST.filter((q) => questDone(hero, q.id));
+  const dock = dockGoal(hero);
   return (
     <>
+      {dock && (
+        <View style={[page.card, styles.on, { borderLeftColor: dock.color }, trackedGoal(hero)?.who === dock.who && { backgroundColor: paper.cardOn }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={[page.name, { flex: 1 }]}>{dock.title}</Text>
+            {trackedGoal(hero)?.who !== dock.who && !lessonGoal(hero) && !tuckGoal(hero) && <FollowButton name={dock.title} onPress={() => dispatch({ type: 'track', id: 'dock' })} />}
+          </View>
+          <Text style={styles.now}>◆ {dock.goal}</Text>
+        </View>
+      )}
       {active.map((q) => {
         const n = stepsDone(hero, q.id);
         const step = nextStep(hero, q.id)!;
