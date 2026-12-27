@@ -188,7 +188,7 @@ export function MainQuest({ hero, dispatch, onAccept, onJobs }: { hero: Hero; di
 /** The side quests: what each is about, what's next on it and what it's worth; and who else has something to ask. */
 export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void }) {
   const active = underWay(hero);
-  const followed = trackedGoal(hero)?.side ? active[0].id : null;
+  const followed = trackedGoal(hero)?.side ? (active[0]?.id ?? null) : null;
   const rank = rankOf(hero.renown);
   const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0 && (!q.after || questDone(hero, q.after)) && (!q.over || !held(hero, q))).sort((a, b) => a.rank - b.rank);
   const done = QUEST_LIST.filter((q) => questDone(hero, q.id));

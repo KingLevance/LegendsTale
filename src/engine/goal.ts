@@ -33,7 +33,8 @@ function petGoal(hero: Hero): Goal | null {
   if (!storyOf(hero).ending || Object.keys(hero.pets ?? {}).length) return null;
   const all = QUEST_LIST.filter((q) => q.pet && stepsDone(hero, q.id) === 0);
   const q = all.find((o) => giver(o) === hero.school) ?? all[0];
-  return q ? { title: 'Strange Animals', side: true, goal: 'Every school’s seen a strange animal about. Ask any of the teachers.', color: ELEMENT_COLOR[giver(q)], who: asker(QUESTS[q.id]) } : null;
+  // (Not a `side` one: that's only for a quest you've got, and there isn't one yet.)
+  return q ? { title: 'Strange Animals', goal: 'Every school’s seen a strange animal about. Ask any of the teachers.', color: ELEMENT_COLOR[giver(q)], who: asker(QUESTS[q.id]) } : null;
 }
 
 /** Everything you could be following just now, always in the same order, and which of them you are: for going round them
@@ -43,7 +44,7 @@ export function following(hero: Hero): { ids: (QuestId | 'story')[]; at: number 
   if (!now || houseGoal(hero) || bagGoal(hero) || lessonGoal(hero)) return { ids: [], at: 0 };
   const on = underWay(hero);
   const ids = [...(mainGoal(hero) ? ['story' as const] : []), ...QUEST_LIST.filter((q) => on.includes(q)).map((q) => q.id)];
-  return { ids, at: Math.max(0, ids.indexOf(now.side ? on[0].id : 'story')) };
+  return { ids, at: Math.max(0, ids.indexOf(now.side && on[0] ? on[0].id : 'story')) };
 }
 
 export function trackedGoal(hero: Hero): Goal | null {

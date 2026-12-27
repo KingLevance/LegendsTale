@@ -4,7 +4,7 @@ import { epilogue } from '../after';
 import { boardTab, openContracts } from '../board';
 import { CONTRACT_BY_ID, HUNTS, OUTFITS, STAFFS } from '../content';
 import { battleStats, contractLock, newGame, rankOf, reduce } from '../game';
-import { trackedGoal } from '../goal';
+import { following, trackedGoal } from '../goal';
 import { asker, giver, nextStep, petMeeting, petWaiting, QUEST_LIST, questDone, questFor, QUESTS, stepsDone, STORIED, underWay, waiting, wordWith } from '../quests';
 import { CLUES, storyOf, vennSays } from '../story';
 import type { GameState } from '../types';
@@ -119,10 +119,27 @@ describe('after the story', () => {
     expect(openContracts(done())[0].id).toBe('stair');
     expect(vennSays(done())).toContain('tower in the clouds');
     const next = trackedGoal(done({ stair: 1, quests: all }))!;
-    expect([next.title, next.who]).toEqual(['Strange Animals', 'fire']);
+    expect([next.title, next.who, next.side]).toEqual(['Strange Animals', 'fire', undefined]);
     expect(trackedGoal(done({ stair: 1, quests: all, pets: { emberbear: 0 } }))).toBeNull();
     // (And before it's over, not a word of either.)
     expect(trackedGoal(start().hero)?.title).not.toBe('The King’s Stair');
     for (const e of ['finish', 'spare', 'sit', 'open'] as const) expect(epilogue(e, e === 'open' ? 'uphold' : 'overthrow').at(-1)!.text).toMatch(/King’s Stair.*Contracts tab.*pet/);
+  });
+  it('has something to follow, or nothing, whatever’s been done and whatever hasn’t', () => {
+    // (Nothing on hand but the word about the pets used to bring the whole game down.)
+    for (const more of [{}, { stair: 1 }])
+      for (const pets of [undefined, { emberbear: 0 }])
+        for (const rest of [0, 99])
+          for (const q of QUEST_LIST)
+            for (let n = 0; n <= q.steps.length; n++) {
+              const quests = { ...Object.fromEntries(QUEST_LIST.map((o) => [o.id, Math.min(rest, o.steps.length)])), [q.id]: n };
+              for (const hero of [done({ ...more, pets, quests }), { ...start().hero, licensed: true, quests } as never]) {
+                const { ids, at } = following(hero);
+                const now = trackedGoal(hero);
+                expect(at === 0 || at < ids.length).toBe(true);
+                if (now?.side) expect(ids[at]).toBe(underWay(hero)[0].id);
+                expect(boardTab(hero)).toBeTruthy();
+              }
+            }
   });
 });
