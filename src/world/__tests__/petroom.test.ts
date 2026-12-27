@@ -11,7 +11,7 @@ import type { GameState, Hero } from '../../engine/types';
 import { wayOf } from '../guide';
 import { makeInput } from '../input';
 import { bedOf, COUNTER_Z, OPEN, PETS_R } from '../petroom';
-import { attended, bringPet, closeTo, fedPet, fuss, makeLodgeSim, makePetroomSim, seatPets, type Sim, step } from '../sim';
+import { attended, bringPet, closeTo, fedPet, fuss, makeHubSim, makeLodgeSim, makePetroomSim, makeRoomSim, seatPets, type Sim, step } from '../sim';
 
 const base = newGame(3, 'Aria', 'fire');
 const stats = battleStats(base.hero);
@@ -121,6 +121,15 @@ describe('the Pet Room', () => {
     const { x, z } = sim.den!.guests[0].m;
     put(sim, having({ emberbear: AT('emberbear', 'adult') }));
     expect(sim.den!.guests[0].m).toMatchObject({ x, z, age: 'adult' });
+  });
+  it('is somewhere you’re shown the way to, with your first pet, till you’ve met who keeps it', () => {
+    const story = { clues: [], met: 0, beaten: 0, choice: 'overthrow', ending: 'finish' } as unknown as Story;
+    const s = having({ emberbear: 0 }, 'emberbear', { story });
+    const goal = trackedGoal(s.hero);
+    expect(goal?.who).toBe('tuck');
+    const way = (sim: Sim) => sim.arena.stations.find((q) => q.x === wayOf(sim, goal)?.x && q.z === wayOf(sim, goal)?.z)?.id;
+    expect([makeHubSim(stats), makeLodgeSim(stats, false), makeRoomSim(stats), room(s)].map(way)).toEqual(['lodge', 'petroom', 'leave', 'tuck']);
+    expect(trackedGoal(reduce(s, { type: 'lookedIn' }).hero)?.who).not.toBe('tuck');
   });
   it('can be walked out of, and into off the hall', () => {
     const sim = room(having({}));

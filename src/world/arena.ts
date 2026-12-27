@@ -118,7 +118,7 @@ export interface Station {
 }
 
 /** Who you'd be talking to there, as the quests know them. */
-const SEEN: Partial<Record<StationId, 'orla' | 'bim' | 'venn' | 'arbiter' | 'lodge' | 'tansy' | 'mine' | 'door' | 'desk' | 'study' | 'host' | 'hob' | 'pet'>> = { staffs: 'orla', robes: 'bim', contracts: 'venn', tower: 'arbiter', arbiter: 'arbiter', lodge: 'lodge', tansy: 'tansy', mine: 'mine', neighbor: 'door', desk: 'desk', study: 'study', venn: 'host', hob: 'hob', meet: 'pet' };
+const SEEN: Partial<Record<StationId, 'orla' | 'bim' | 'venn' | 'arbiter' | 'lodge' | 'tansy' | 'mine' | 'door' | 'desk' | 'study' | 'host' | 'hob' | 'pet' | 'petroom' | 'tuck'>> = { staffs: 'orla', robes: 'bim', contracts: 'venn', tower: 'arbiter', arbiter: 'arbiter', lodge: 'lodge', tansy: 'tansy', mine: 'mine', neighbor: 'door', desk: 'desk', study: 'study', venn: 'host', hob: 'hob', meet: 'pet', petroom: 'petroom', tuck: 'tuck' };
 export const whoAt = (s: Pick<Station, 'id' | 'school'>) => s.school ?? SEEN[s.id] ?? null;
 
 export interface Arena {

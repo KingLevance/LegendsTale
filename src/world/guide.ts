@@ -25,8 +25,8 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
     const at = sim.arena.stations;
     // (Lantern House: up to your own door, and in to the desk; or to Perrin's; or Venn's, and in.)
     const { lodge } = sim.arena;
-    const housed = goal.who === 'tansy' || goal.who === 'desk' || goal.who === 'door' || goal.who === 'study';
-    const to = lodge && at.find((q) => q.id === (!housed ? 'leave' : lodge.place === 'room' ? (goal.who === 'desk' ? 'desk' : 'leave') : lodge.place === 'study' ? (goal.who === 'study' ? 'venn' : 'leave') : lodge.place === 'pets' ? 'leave' : goal.who === 'study' ? 'study' : goal.who === 'desk' ? 'mine' : goal.who === 'door' ? 'neighbor' : 'tansy'));
+    const housed = goal.who === 'tansy' || goal.who === 'desk' || goal.who === 'door' || goal.who === 'study' || goal.who === 'tuck';
+    const to = lodge && at.find((q) => q.id === (!housed ? 'leave' : lodge.place === 'room' ? (goal.who === 'desk' ? 'desk' : 'leave') : lodge.place === 'study' ? (goal.who === 'study' ? 'venn' : 'leave') : lodge.place === 'pets' ? (goal.who === 'tuck' ? 'tuck' : 'leave') : goal.who === 'tuck' ? 'petroom' : goal.who === 'study' ? 'study' : goal.who === 'desk' ? 'mine' : goal.who === 'door' ? 'neighbor' : 'tansy'));
     const inside = sim.arena.school ?? (sim.arena.tower && 'arbiter');
     const yard = sim.arena.yard;
     if (goal.who === 'yard' && yard) return { x: yard.x, z: yard.z, say: 'Hit a dummy in the training yard', near: yard.r };
@@ -36,7 +36,7 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
       : (goal.who === 'rook' ? at.find((q) => q.id === 'rook') : at.find((q) => (housed ? q.id === 'lodge' : whoAt(q) === goal.who))) || at.find((q) => q.id === 'contracts'));
     // (Your pet's always about, so it's no reason not to be shown the way. In the Pet Room, whichever it is you've gone up to it.)
     if (!s || (sim.near && (sim.near.id !== 'pet' || sim.den))) return null;
-    const say = s.id === 'leave' ? 'Out by the door' : s.id === 'tower' ? 'Go into the Concord’s tower' : s.id === 'lodge' ? 'Go into Lantern House' : s.id === 'mine' ? 'Go up to your room' : s.id === 'study' ? 'Go into Venn’s room' : s.id === 'desk' ? 'Write to Perrin, at your desk' : s.id === 'neighbor' ? 'Slip it under Perrin’s door' : goal.board ? `Take “${goal.board}” at the Contract Board` : goal.who === 'rook' ? 'Talk to Perrin' : `Talk to ${s.keeper}`;
+    const say = s.id === 'leave' ? 'Out by the door' : s.id === 'tower' ? 'Go into the Concord’s tower' : s.id === 'lodge' ? 'Go into Lantern House' : s.id === 'petroom' ? 'Go through the green door' : s.id === 'mine' ? 'Go up to your room' : s.id === 'study' ? 'Go into Venn’s room' : s.id === 'desk' ? 'Write to Perrin, at your desk' : s.id === 'neighbor' ? 'Slip it under Perrin’s door' : goal.board ? `Take “${goal.board}” at the Contract Board` : goal.who === 'rook' ? 'Talk to Perrin' : `Talk to ${s.keeper}`;
     return { x: s.x, z: s.z, say, near: 4 };
   }
   const b = sim.battle;

@@ -45,7 +45,7 @@ import { bringPet, closeTo, fedPet, fuss, setWaiting, aimTarget, dashesLeft, dep
 
 /** (`from`: just come out of that school.) */
 /** What's marked, on the way to your desk, or Perrin's door, or Mrs. Tansy: Lantern House itself, and then whatever's in it. */
-const indoorsAt = (who?: string): Record<string, 'step'> => (who === 'tansy' ? { lodge: 'step', tansy: 'step' } : who === 'desk' ? { lodge: 'step', mine: 'step', desk: 'step' } : who === 'door' ? { lodge: 'step', door: 'step' } : who === 'study' ? { lodge: 'step', study: 'step', host: 'step' } : {});
+const indoorsAt = (who?: string): Record<string, 'step'> => (who === 'tansy' ? { lodge: 'step', tansy: 'step' } : who === 'desk' ? { lodge: 'step', mine: 'step', desk: 'step' } : who === 'door' ? { lodge: 'step', door: 'step' } : who === 'study' ? { lodge: 'step', study: 'step', host: 'step' } : who === 'tuck' ? { lodge: 'step', petroom: 'step', tuck: 'step' } : {});
 
 export type Mode = { kind: 'hub'; from?: Element | 'tower' | 'lodge' } | { kind: 'lodge'; from?: 'room' | 'study' | 'pets' } | { kind: 'pets' } | { kind: 'room' } | { kind: 'study' } | { kind: 'school'; school: Element } | { kind: 'tower' } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean; from?: number };
 

@@ -120,7 +120,14 @@ describe('after the story', () => {
     expect(vennSays(done())).toContain('tower in the clouds');
     const next = trackedGoal(done({ stair: 1, quests: all }))!;
     expect([next.title, next.who, next.side]).toEqual(['Strange Animals', 'fire', undefined]);
-    expect(trackedGoal(done({ stair: 1, quests: all, pets: { emberbear: 0 } }))).toBeNull();
+    // (Then where it lives, before anything else; then the next of them, for as long as there's one to find.)
+    const bed = trackedGoal(done({ pets: { emberbear: 0 } }))!;
+    expect([bed.title, bed.who]).toEqual(['The Green Door', 'tuck']);
+    const met = { stair: 1, quests: { ...all, 'pet-fire': 4 }, pets: { emberbear: 0 }, petroom: { emberbear: 'baby' } };
+    const more = trackedGoal(done(met))!;
+    expect([more.title, more.who === 'fire', more.goal]).toEqual(['Strange Animals', false, expect.stringMatching(/another.*Ask [A-Z]/)]);
+    const none = Object.fromEntries(QUEST_LIST.map((q) => [q.id, q.steps.length]));
+    expect(trackedGoal(done({ ...met, quests: none }))).toBeNull();
     // (And before it's over, not a word of either.)
     expect(trackedGoal(start().hero)?.title).not.toBe('The King’s Stair');
     for (const e of ['finish', 'spare', 'sit', 'open'] as const) expect(epilogue(e, e === 'open' ? 'uphold' : 'overthrow').at(-1)!.text).toMatch(/King’s Stair.*Contracts tab.*pet/);

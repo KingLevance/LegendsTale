@@ -8,6 +8,7 @@ import { LESSON, lessonFor, lessonGoal, STARTERS } from '../engine/forms';
 import { following, trackedGoal } from '../engine/goal';
 import { asker, giver, held, nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
 import { PETS, snackWords } from '../engine/pets';
+import { tuckGoal } from '../engine/petroom';
 import { MAGIC } from '../engine/schools';
 import { storyGoal, storySoFar } from '../engine/story';
 import type { Action, ContractDef, Element, Hero, OutfitId } from '../engine/types';
@@ -149,11 +150,11 @@ function workOf(hero: Hero, c: ContractDef): string {
 /** The story, and what it wants of you now. */
 export function MainQuest({ hero, dispatch, onAccept, onJobs }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void; onJobs?: () => void }) {
   const main = storyGoal(hero);
-  const lesson = lessonGoal(hero);
+  const lesson = lessonGoal(hero) ?? tuckGoal(hero);
   return (
     <>
       {lesson && (
-        <View style={[page.card, styles.on, { borderLeftColor: SHAPE }]}>
+        <View style={[page.card, styles.on, { borderLeftColor: lesson.color }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={[page.name, { flex: 1 }]}>{lesson.title}</Text>
           </View>
@@ -204,7 +205,7 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
                 <Text style={page.name}>{q.name}</Text>
                 <Text style={page.soft}>For {nameOf(asker(q))}{followed === q.id ? ' · Following' : ''}</Text>
               </View>
-              {followed !== q.id && !lessonGoal(hero) && <FollowButton name={q.name} onPress={() => dispatch({ type: 'track', id: q.id })} />}
+              {followed !== q.id && !lessonGoal(hero) && !tuckGoal(hero) && <FollowButton name={q.name} onPress={() => dispatch({ type: 'track', id: q.id })} />}
               {'contract' in step && onAccept && !contractLock(hero, CONTRACT_BY_ID[step.contract]) && (
                 <SetOut c={CONTRACT_BY_ID[step.contract]} onPress={() => onAccept(CONTRACT_BY_ID[step.contract])} />
               )}

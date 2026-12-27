@@ -5,7 +5,10 @@ import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, STAIRS } from './content';
 import { lessonGoal } from './forms';
 import { contractLock } from './game';
 import { houseGoal } from './lodge';
+import { petsOf } from './pets';
+import { tuckGoal } from './petroom';
 import { asker, giver, nextStep, QUEST_LIST, QUESTS, stepsDone, type QuestId, underWay, type Who } from './quests';
+import { MAGIC } from './schools';
 import { choosing, comparing, letterFor, storyGoal, storyOf, towerWaiting, vennWaiting } from './story';
 import type { Hero } from './types';
 
@@ -14,7 +17,7 @@ export interface Goal {
   goal: string;
   color: string;
   /** Whoever you'd see about it. (A contract's always the board, and so Venn.) */
-  who: Who | 'rook' | 'yard' | 'arbiter' | 'tansy' | 'desk' | 'door' | 'study' | 'bag' | 'pet';
+  who: Who | 'rook' | 'yard' | 'arbiter' | 'tansy' | 'desk' | 'door' | 'study' | 'bag' | 'pet' | 'tuck';
   /** The contract it's done on, if it's one off the board. */
   board?: string;
   /** It's a side quest, and not the story. */
@@ -28,27 +31,27 @@ const STORY = '#b79cff';
 type Main = Partial<NonNullable<ReturnType<typeof storyGoal>>> & { title: string; goal: string; stair?: boolean };
 const mainGoal = (hero: Hero): Main | null =>
   storyGoal(hero) ?? (storyOf(hero).ending && !hero.stair ? { title: STAIRS.name, goal: 'It’s new on the Contract Board, at the top of the Contracts tab.', stair: true } : null);
-/** And whoever hasn't got a pet, nor anything else to do, is told who to ask: at their own school first. */
+/** And whoever's got nothing else to do, and pets still to find, is told who to ask: at their own school first. */
 function petGoal(hero: Hero): Goal | null {
-  if (!storyOf(hero).ending || Object.keys(hero.pets ?? {}).length) return null;
+  if (!storyOf(hero).ending) return null;
   const all = QUEST_LIST.filter((q) => q.pet && stepsDone(hero, q.id) === 0);
   const q = all.find((o) => giver(o) === hero.school) ?? all[0];
   // (Not a `side` one: that's only for a quest you've got, and there isn't one yet.)
-  return q ? { title: 'Strange Animals', goal: 'Every school’s seen a strange animal about. Ask any of the teachers.', color: ELEMENT_COLOR[giver(q)], who: asker(QUESTS[q.id]) } : null;
+  return q ? { title: 'Strange Animals', goal: petsOf(hero).length ? `There’s another strange animal about. Ask ${QUESTS[q.id].by === 'hob' ? 'Hob Merriweather' : MAGIC[giver(q)].teacher}.` : 'Every school’s seen a strange animal about. Ask any of the teachers.', color: ELEMENT_COLOR[giver(q)], who: asker(QUESTS[q.id]) } : null;
 }
 
 /** Everything you could be following just now, always in the same order, and which of them you are: for going round them
  *  one at a time. (None while there's a lesson to be got through: that comes first.) */
 export function following(hero: Hero): { ids: (QuestId | 'story')[]; at: number } {
   const now = trackedGoal(hero);
-  if (!now || houseGoal(hero) || bagGoal(hero) || lessonGoal(hero)) return { ids: [], at: 0 };
+  if (!now || houseGoal(hero) || bagGoal(hero) || lessonGoal(hero) || tuckGoal(hero)) return { ids: [], at: 0 };
   const on = underWay(hero);
   const ids = [...(mainGoal(hero) ? ['story' as const] : []), ...QUEST_LIST.filter((q) => on.includes(q)).map((q) => q.id)];
   return { ids, at: Math.max(0, ids.indexOf(now.side && on[0] ? on[0].id : 'story')) };
 }
 
 export function trackedGoal(hero: Hero): Goal | null {
-  const lesson = houseGoal(hero) ?? bagGoal(hero) ?? lessonGoal(hero);
+  const lesson = houseGoal(hero) ?? bagGoal(hero) ?? lessonGoal(hero) ?? tuckGoal(hero);
   if (lesson) return lesson;
   const main = mainGoal(hero);
   const q = underWay(hero)[0];

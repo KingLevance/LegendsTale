@@ -7,6 +7,7 @@ import { free } from './after';
 import { PET_AGES, PET_KINDS, petAge, type PetAge, type PetKind, PETS, petsOf } from './pets';
 import { storyOf } from './story';
 import { testing } from './testing';
+import type { Goal } from './goal';
 import type { TowerLine } from './tower';
 import type { Hero } from './types';
 
@@ -23,6 +24,11 @@ const GUEST: Record<PetKind, { they: string; them: string; eye: string; says: re
   umbercat: { ...HE, eye: 'the cat hair', says: ['Mr. Soot hasn’t noticed you. He’d like you to know that he hasn’t noticed you.', 'I counted three of Mr. Soot last night. This morning there was only one. I’ve decided not to worry about it.'] },
   dawnfawn: { ...SHE, eye: 'the pollen', says: ['There are flowers coming up through the floor where Miss Clover sleeps. I’ve started watering the carpet.', 'I cut my finger on a tin, and Miss Clover made it better. Then she ate the label.'] },
 };
+/** Your first pet's got a bed waiting that nobody's told you about: so that's what's next, till you've been and met him. */
+export const tuckGoal = (hero: Hero): Goal | null =>
+  petsOf(hero).length && !hero.petroom && storyOf(hero).ending && !testing(hero)
+    ? { title: 'The Green Door', goal: 'Mr. Tuck has a bed ready for your pet. Go through the green door in Lantern House.', color: '#8fd6b4', who: 'tuck' }
+    : null;
 /** As he has it: Mr. Crumpet, Miss Button. */
 export const guestName = (kind: PetKind) => `${GUEST[kind].they === 'he' ? 'Mr.' : 'Miss'} ${PETS[kind].name}`;
 const list = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0]);
