@@ -30,7 +30,7 @@ import { PadMark } from '../ui/PadMark';
 import type { SpellTag } from '../engine/rarity';
 import { FitMark, SpellCard, SpellNames } from './SpellTags';
 import { fonts } from '../ui/theme';
-import { type Btn, type ButtonId, layoutButtons, PEEK, RING, TURNS } from '../ui/buttons';
+import { type Btn, buttonAt, type ButtonId, layoutButtons, PEEK, RING, TURNS } from '../ui/buttons';
 import { useButtonLayout } from '../ui/layout';
 
 const STICK_RADIUS = 56;
@@ -68,7 +68,7 @@ type Press = { kind: 'button'; id: ButtonId; x: number; y: number; sliding?: boo
     wandered far enough that it's no tap). */
 /** (`fired`: held still, and its spell has gone off without waiting for the lift.) */
 /** (`read`: held still longer than a tap, and its card's up. It isn't cast.) */
-type Turn = { a: number; spun: boolean; moved: boolean; fired?: boolean; read?: boolean };
+type Turn = { a: number; at: number; spun: boolean; moved: boolean; fired?: boolean; read?: boolean };
 /** A spell that does more for being held (its button's badge is its id): on the wheel, it's off this soon (ms) if the
     thumb stays put, not at the lift. */
 const HELD_SPELLS = ['latticeward'];
@@ -79,6 +79,8 @@ type Touch = { kind: 'stick'; ox: number; oy: number; swipe: Swipe } | Press | L
 /** One notch of the wheel, in radians of thumb travel round the staff; and how far a tap may wander. */
 const NOTCH = 0.42;
 const WHEEL_SLOP = 16;
+/** However far a thumb slid, one down on a spell for less than this (ms) that didn't turn the wheel was pressing it. */
+const TAP_LONGEST = 260;
 /** The ring the spells sit on, from the staff's centre (a touch on it, between buttons, turns the wheel). */
 const RING_IN = 60;
 const RING_OUT = 150;
@@ -167,6 +169,17 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
     playSfx('tap', 0.9);
   };
 
+  /** Pressed, and there's nothing in it yet: it says so. (It's asked for all the same: if it's all but ready, it's kept.) */
+  const refused = (id: ButtonId) => {
+    setBurst((b) => ({ id, n: (b?.n ?? 0) + 1, ok: false }));
+    nope();
+  };
+  const tapSpell = (id: ButtonId) => {
+    const slot = Number(id.slice(5));
+    inputRef.current.spells[slot] = true;
+    if (spellIcons[slot] && !hud.spellReady[slot]) refused(id);
+  };
+
   // The wheel turns about the staff button.
   const hub = buttons.find((b) => b.id === 'cast');
   const wheel = hud.wheel > 3 && !!hub;
@@ -220,7 +233,7 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
     const i = inputRef.current;
     for (const t of e.nativeEvent.changedTouches) {
       const { pageX: x, pageY: y } = t;
-      const b = buttons.find((b) => Math.hypot(b.x - x, b.y - y) < b.r + 8);
+      const b = buttonAt(buttons, x, y);
       if (b) {
         const press: Press = { kind: 'button', id: b.id, x, y };
         touches.current.set(String(t.identifier), press);
@@ -229,7 +242,10 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
           i.blink = true;
           if (hud.blinkCd < 0.12) thump();
         }
-        else if (b.id === 'special') i.special = true;
+        else if (b.id === 'special') {
+          i.special = true;
+          if (hud.surge < 1) refused(b.id);
+        }
         else if (b.id === 'target') {
           if (onLock?.()) tick();
           else nope();
@@ -238,7 +254,7 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
         else if (b.id === 'heavy') void 0;
         // (With a wheel to turn, a spell waits for the lift: it might be the start of a swipe.)
         else if (b.id !== 'cast' && wheel) {
-          const turn: Turn = (press.turn = { a: angle(x, y), spun: false, moved: false });
+          const turn: Turn = (press.turn = { a: angle(x, y), at: when(t, e), spun: false, moved: false });
           const slot = Number(b.id.slice(5));
           const touch = String(t.identifier);
           if (HELD_SPELLS.includes(spellIcons[slot] ?? ''))
@@ -256,9 +272,9 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
               setReading(b.id);
             }, HOLD_READ);
         }
-        else if (b.id !== 'cast') i.spells[Number(b.id.slice(5))] = true;
+        else if (b.id !== 'cast') tapSpell(b.id);
       } else if (wheel && onRing(x, y)) {
-        touches.current.set(String(t.identifier), { kind: 'wheel', turn: { a: angle(x, y), spun: false, moved: false } });
+        touches.current.set(String(t.identifier), { kind: 'wheel', turn: { a: angle(x, y), at: 0, spun: false, moved: false } });
       } else if (!lookOnly && x < width * STICK_WIDE && y > height * STICK_TOP && ![...touches.current.values()].some((v) => v.kind === 'stick')) {
         touches.current.set(String(t.identifier), { kind: 'stick', ox: x, oy: y, swipe: beginSwipe(when(t, e), x, y) });
         base.setValue({ x, y });
@@ -362,8 +378,9 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
       if (s?.kind === 'button' && s.id === 'cast') setSlide(null);
       if (s?.kind === 'button' && s.id === 'jump') inputRef.current.jumpHeld = false;
       if (s?.kind === 'button' && s.turn?.read) setReading(null);
-      // A spell tapped (not swiped, nor held to be read) on the wheel goes off now.
-      if (lifted && s?.kind === 'button' && s.turn && !s.turn.moved && !s.turn.fired && !s.turn.read) inputRef.current.spells[Number(s.id.slice(5))] = true;
+      // A spell tapped (not swiped, nor held to be read) on the wheel goes off now. (In the middle of a fight a thumb slides
+      // as it comes down: it was still a tap if it was a quick one, and never went far enough to turn the wheel.)
+      if (lifted && s?.kind === 'button' && s.turn && !s.turn.fired && !s.turn.read && (!s.turn.moved || (!s.turn.spun && when(t, e) - s.turn.at < TAP_LONGEST))) tapSpell(s.id);
       if (s?.kind === 'stick') {
         const i = inputRef.current;
         i.moveX = 0;

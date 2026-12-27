@@ -8,6 +8,7 @@ import { NOISE } from './noise';
 import type { Cue, CutProp, PropOwner, Cut, Feel, PropKind } from './cutaway';
 import { emptyFeel, emptyProps } from './cutaway';
 import { CardSprite, FxCards } from './fxkit';
+import { groundIs } from './lie';
 import type { Glow, Lighting } from './lighting';
 import { lookFor } from './props2';
 import { terrain } from './props3';
@@ -440,6 +441,7 @@ export class CutStage {
     const glows: Glow[] = [];
     if (c) this.cut = c;
     terrain.at = (x, z) => sim.arena.heightAt(x, z);
+    groundIs(sim.arena, c ? c.key : null, sim.time);
     // Props: the special move's, every spell's, and the spells' missiles in flight (`extra`).
     for (const list of this.pool.values()) for (const look of list) look.obj.visible = false;
     this.used.clear();

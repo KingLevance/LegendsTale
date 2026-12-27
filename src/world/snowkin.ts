@@ -3,6 +3,7 @@
    to reach them, so that it goes over the ground and not along it. */
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { treadAt } from './krampusway';
 import { modelNow, type ModelName } from './models';
 import { NOISE } from './noise';
 import { eyes, HIS } from './props31';
@@ -437,7 +438,12 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     this.tip.position.set(0, MIDDLE[kind], hind);
     this.tip.children[0].position.z = -hind;
     const hips = J.hips;
-    const y = g('y') + gallop * 0.06 * Math.sin(turn * 1 + 2.2) + walk * 0.012 * gait * Math.sin(turn * 2) + (0.003 + 0.004 * easy) * breath;
+    // (His weight comes down with each hoof, quicker than he's got up again.)
+    const tread = him ? treadAt(t) : null;
+    // (Lowest just after it's down.)
+    const trod = turn * 2 - 0.94;
+    const plod = him ? -walk * 0.026 * Math.cos(trod - 0.35 * (1 - Math.cos(trod))) : walk * 0.012 * gait * Math.sin(turn * 2);
+    const y = g('y') + gallop * 0.06 * Math.sin(turn * 1 + 2.2) + plod + (0.003 + 0.004 * easy) * breath - (tread?.sink ?? 0);
     const [aside, ahead] = him ? this.spring('go', o('go', 0) + 0.011 * easy * roll + 0.016 * walk * Math.sin(turn), o('go', 1) - rush * 0.03, 0, 260, 17) : NOWHERE;
     hips.p.copy(hips.at);
     hips.p.add(v1.set(aside, y, ahead));
@@ -511,7 +517,7 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     if (kind === 'snowman') this.offHead(t, g('off'), head, spin);
     // Legs: feet where they stand, whatever's done over them.
     if (kind === 'yeti' || him)
-      for (const [side, k] of SIDES) this.foot('leg' + side, side === 'L' ? 'fl' : 'fr', k, t, run, fract(phase + (side === 'L' ? 0 : 0.5)), him ? 0.085 : 0.1, him ? 0.8 : 0.5, rear);
+      for (const [side, k] of SIDES) this.foot('leg' + side, side === 'L' ? 'fl' : 'fr', k, t, run, fract(phase + (side === 'L' ? 0 : 0.5)), him ? 0.085 : 0.1, him ? 0.8 : 0.5, rear, tread?.[side === 'L' ? 'l' : 'r']);
     if (him) this.drape(t, turn, run, g('flare'), clock);
     if (wolf)
       for (const [side, k] of SIDES) {
@@ -559,7 +565,7 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
   private last = { tip: 0, y: 0 };
 
   /** A foot: set down where it stands, or going round with the others by `run`. */
-  private foot(limb: string, step: 'fl' | 'fr' | 'bl' | 'br', side: number, t: number, run: number, u: number, high: number, flick: number, rear: number) {
+  private foot(limb: string, step: 'fl' | 'fr' | 'bl' | 'br', side: number, t: number, run: number, u: number, high: number, flick: number, rear: number, tread: [number, number] = NOWHERE) {
     const l = this.limbs[limb];
     const f = footfall(u, DOWN[this.kind as 'yeti'], fall);
     const stride = STRIDE[this.kind as 'yeti'];
@@ -568,8 +574,8 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     // (On its hind legs, its hind feet stay flat to the ground while all the rest of it goes over: undone here.)
     const to = to1.copy(l.c.at);
     to.x += side * s.of(step, 0, t);
-    to.y += s.of(step, 1, t) + run * f.up * high;
-    to.z += s.of(step, 2, t) + run * f.z * stride;
+    to.y += s.of(step, 1, t) + run * f.up * high + tread[0];
+    to.z += s.of(step, 2, t) + run * f.z * stride + tread[1];
     if (rear < 0) {
       const [c, n] = [Math.cos(-rear), Math.sin(-rear)];
       const [y, z] = [to.y - MIDDLE[this.kind], to.z + 0.2];
@@ -676,7 +682,7 @@ const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 const SIDES = [['L', 1], ['R', -1]] as const;
 const to1 = new THREE.Vector3();
 const pole1 = new THREE.Vector3();
-const NOWHERE = [0, 0];
+const NOWHERE: [number, number] = [0, 0];
 
 /** The wolf shaking the snow off its back: it starts at its nose, and gets to the rest of it `late`. */
 function shaking(t: number, late = 0): number {

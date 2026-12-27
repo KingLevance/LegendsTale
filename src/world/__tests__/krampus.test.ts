@@ -5,7 +5,7 @@ import { battleStats } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
 import { hisHeight } from '../krampus';
 import { GRUDGE } from '../snowfield';
-import { bossAt, F, KRAMPUS as K, krampusAt } from '../krampusway';
+import { bossAt, F, KRAMPUS as K, krampusAt, STOMPS, treadAt } from '../krampusway';
 import { makeInput } from '../input';
 import { makeBattleSim, step } from '../sim';
 
@@ -87,6 +87,24 @@ describe('Krampus', () => {
   });
 
   const along = (p: { x: number; z: number }) => p.x * F[0] + p.z * F[1];
+  it('on his feet, he goes nowhere but by a step: one hoof’s always down, and it stays where it is', () => {
+    const DT = 0.01;
+    for (const [from, to] of [[K.drop + 0.34, K.blow - 0.14], [K.clash + 0.01, K.miss - 0.02]]) {
+      let moved = 0;
+      for (let s = from; s < to; s += DT) {
+        const [a, b] = [krampusAt(s), krampusAt(s + DT)];
+        const [p, q] = [treadAt(s), treadAt(s + DT)];
+        // (He faces back along it, and a foot's ahead of him in his own heights.)
+        const slid = (foot: 'l' | 'r') => Math.abs(b.x * F[0] + b.z * F[1] - q[foot][1] * 5 - (a.x * F[0] + a.z * F[1] - p[foot][1] * 5));
+        const down = (['l', 'r'] as const).filter((f) => p[f][0] < 0.004 && q[f][0] < 0.004);
+        expect(Math.min(...down.map(slid), 9)).toBeLessThan(0.03);
+        moved += Math.hypot(b.x - a.x, b.z - a.z);
+      }
+      expect(moved).toBeGreaterThan(0.2);
+    }
+    expect(Math.max(...STOMPS.map(({ t }) => treadAt(t + 0.07).sink))).toBeGreaterThan(0.05);
+  });
+
   it('what he hits goes the way he’s hitting, and he keeps to his own side of it after', () => {
     expect(along(krampusAt(K.one - 0.1))).toBeLessThan(along(bossAt(K.one)));
     expect(along(bossAt(K.two))).toBeGreaterThan(along(bossAt(K.one)) + 5);

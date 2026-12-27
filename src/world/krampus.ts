@@ -5,7 +5,7 @@
 import {
   act, card, chip, crater, crush, type CutVictim, dark, each, easeIn, easeOut, flash, impact, key, lerp, light, lines, on, pose, prop, propTo, punch, rnd, seize, shake, showAll, sm, sound, sparks, st, streak, vanish,
 } from './cutaway';
-import { BAG, bossAt, EYE, F, KRAMPUS as K, krampusAt, N, SACK, SET_YAW } from './krampusway';
+import { BAG, bossAt, EYE, F, KRAMPUS as K, krampusAt, STOMPS, N, SACK, SET_YAW } from './krampusway';
 import { TALL } from './snowway';
 import { type Beat, flow, type Stance } from './stance';
 import type { Here } from './whiteout';
@@ -333,10 +333,6 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
     if (now(K.bounce + 0.05)) hear('rumble', 0.8);
     const lands = krampusAt(K.lands);
     up(17, K.lands, lands.x - N[0], lands.z - N[1], 3.6, 0.15);
-    if (now(K.lands)) {
-      hear('slam', 0.8);
-      shake(0.5);
-    }
 
     // At him.
     if (now(K.charge)) hear('charge', 1);
@@ -465,6 +461,18 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
       if (dt > 0) spray(B.x, 0.2, B.z, 6, 6, 0.24);
     }
 
+    // Every time he comes down on a hoof, the ground has it.
+    for (const { t, hard, x, z } of STOMPS) {
+      if (!now(t)) continue;
+      hear('slam', Math.min(1, 0.35 + 0.25 * hard));
+      shake(0.28 * hard);
+      spray(x, 0.15, z, Math.round(8 + 10 * hard), 2.5 + 1.6 * hard, 0.2);
+      if (hard < 2) continue;
+      hear('boom', 0.5);
+      crater(X(x * q, z * q), Z(x * q, z * q), 0.8 * q);
+      card({ x: X(x * q, z * q), y: g(x, z) + 0.2 * q, z: Z(x * q, z * q), tile: 'shock', size: 1.6 * q, grow: 4.5, life: 0.35, color: ICE, face: 'ground' });
+    }
+
     // Home.
     if (now(K.dash)) {
       hear('dive', 0.9);
@@ -475,11 +483,7 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
     if (now(K.dash)) shake(0.5);
     if (s > K.dash && s < K.bag && dt > 0) spray(M.x, M.y + 0.4, M.z, 3, 2, 0.18);
     up(27, K.bag, BAG[0], BAG[1], 3.4, 0.25);
-    if (now(K.bag)) {
-      hear('slam', 0.8);
-      hear('bell', 0.8);
-      shake(0.7);
-    }
+    if (now(K.bag)) hear('bell', 0.8);
     if (now(K.lift + 0.1)) {
       hear('swing_2', 0.7);
       hear('bell', 0.7);

@@ -58,6 +58,20 @@ export function layoutButtons(layout: ButtonLayout, width: number, height: numbe
   ];
 }
 
+/** How far outside a button a thumb can land and still have pressed it (the special move's is a longer reach, and there's
+    nothing past it): whichever it's nearest the rim of, if it's anywhere near two. */
+const REACH = 14;
+const REACH_SPECIAL = 24;
+export function buttonAt(buttons: Btn[], x: number, y: number): Btn | null {
+  let best: Btn | null = null;
+  let least = Infinity;
+  for (const b of buttons) {
+    const off = Math.hypot(b.x - x, b.y - y) - b.r;
+    if (off < (b.id === 'special' ? REACH_SPECIAL : REACH) && off < least) [best, least] = [b, off];
+  }
+  return best;
+}
+
 /** The next spell to come on to the wheel, waiting faintly at the end of the spells' part of the ring: at the top of it;
     or, that being taken, at the foot (and it's the spell from the other way that comes on there). */
 export const PEEK: Record<ButtonLayout, { deg: number; next: 0 | 1 }> = { standard: { deg: 128, next: 1 }, ring: { deg: -52, next: 0 } };

@@ -12,6 +12,7 @@ import { FX_ATLAS_JPEG, FX_BOOM, FX_HIT, FX_TILE } from './fxAtlas';
 import { FX2_ATLAS_JPEG, FX2_COLS, FX2_ROWS, FX2_TILE, FX_BLAST, FX_FIRE } from './fxAtlas2';
 import { FX3_ATLAS_JPEG, FX3_TILE } from './fxAtlas3';
 import { decodeJpeg, type Picture, unpack } from './jpeg';
+import { Drape, uneven } from './lie';
 import { PLATE_JPEG } from './plateAtlas';
 import { DRAW, DRAWN, isDrawn } from './sigil';
 
@@ -287,6 +288,10 @@ const blend = (smoke: boolean): THREE.ShaderMaterialParameters =>
 const bodyOf = (book?: Flipbook) => (book === 'fire' || book === 'blast' ? 0.85 : 0);
 /** How many cards showing one sheet can be drawn at once (more than that are not seen). */
 const BATCH = 200;
+/** How many cards can be bent over the ground at once. */
+const LAID = 16;
+/** (By how much, for as long as `polygonOffset` is on.) */
+const NEARER = { polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
 
 interface Batch {
   mesh: THREE.InstancedMesh;
@@ -356,6 +361,9 @@ export class FxCards {
   private zAxis = new THREE.Vector3(0, 0, 1);
   private flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   private up = new THREE.Vector3(0, 1, 0);
+  /** Cards on ground that isn't level, each bent over it (see lie.ts): so many at once, the rest laid flat. */
+  private laid: CardSprite[] = [];
+  private laidN = 0;
 
   /** `later`: none of its pictures made till one's shown (behind the title, where nobody's casting). */
   constructor(size = 140, later = false) {
@@ -364,6 +372,7 @@ export class FxCards {
     // Every sheet's batch made (and its picture decoded) now, while the world loads, rather than in the middle of a
     // spell. Smoke is only ever a tile.
     if (later) return;
+    for (let i = 0; i < 6; i++) this.sheet();
     for (const s of [...SHEETS, 'drawn'] as const) this.batch(s, false);
     this.batch('atlas', true);
     this.batch('atlas2', true);
@@ -377,6 +386,13 @@ export class FxCards {
       this.group.add(b.mesh);
     }
     return b;
+  }
+
+  private sheet(): CardSprite {
+    const s = new CardSprite(false, 4);
+    this.laid.push(s);
+    this.group.add(s.mesh);
+    return s;
   }
 
   /** How many cards are showing (for the readout). */
@@ -404,6 +420,7 @@ export class FxCards {
   update(dt: number, camera: THREE.Camera) {
     for (const b of this.batches.values()) b.n = 0;
     let live = 0;
+    this.laidN = 0;
     for (let i = 0; i < this.cards.length; i++) {
       const c = this.cards[i];
       if (!c) continue;
@@ -428,6 +445,12 @@ export class FxCards {
       let y = c.y + (c.vy ?? 0) * t;
       const z = c.z + (c.vz ?? 0) * t;
       const turn = (c.rot ?? 0) + (c.spin ?? 0) * t;
+      if (c.face === 'ground' && this.laidN < LAID && !c.book && !c.smoke && uneven(x, y, z, Math.max(w, h))) {
+        const s = this.laid[this.laidN] ?? this.sheet();
+        this.laidN++;
+        s.show(c.tile ?? 'light', x, y, z, size, c.color, (c.alpha ?? 1) * fade, camera, { hot: c.hot, body: c.body, face: 'ground', rot: turn, stretch: c.stretch, tall: c.tall, t });
+        continue;
+      }
       if (c.face === 'ground') this.q.copy(this.flat);
       else if (c.face === 'yaw') this.q.setFromAxisAngle(this.up, c.yaw ?? 0);
       else if (c.face === 'stand') {
@@ -459,6 +482,7 @@ export class FxCards {
       b.hot.array[n * 2 + 1] = c.body ?? bodyOf(c.book);
     }
     this.live = live;
+    for (let i = this.laidN; i < this.laid.length; i++) this.laid[i].hide();
     for (const b of this.batches.values()) {
       b.mesh.visible = b.n > 0;
       b.mesh.count = b.n;
@@ -502,6 +526,7 @@ export class FxCards {
 export class CardSprite {
   readonly mesh: THREE.Mesh;
   private mat: THREE.ShaderMaterial;
+  private drape: Drape | null = null;
   /** The one with no picture, made if it's ever shown something that's drawn. */
   private pen: THREE.ShaderMaterial | null = null;
   private rect = new THREE.Vector4();
@@ -526,6 +551,7 @@ export class CardSprite {
       transparent: true,
       depthWrite: false,
       ...blend(smoke),
+      ...NEARER,
       side: THREE.DoubleSide,
       fog: false,
     });
@@ -543,6 +569,7 @@ export class CardSprite {
       transparent: true,
       depthWrite: false,
       ...blend(false),
+      ...NEARER,
       side: THREE.DoubleSide,
       fog: false,
     }));
@@ -580,6 +607,10 @@ export class CardSprite {
     }
     m.position.set(x, y, z);
     m.scale.set(size * (o.stretch ?? 1), size * (o.tall ?? 1), 1);
+    const bent = o.face === 'ground' && uneven(x, y, z, Math.max(m.scale.x, m.scale.y));
+    m.geometry = bent ? (this.drape ??= new Drape()).over(x, y, z, m.scale.x, m.scale.y, o.rot ?? 0) : QUAD;
+    // (Drawn a hair nearer than it is, so a crease in the ground doesn't come through it.)
+    mat.polygonOffset = bent;
     const q = CardSprite.q;
     if (o.face === 'ground') q.copy(CardSprite.flat);
     else if (o.face === 'yaw') q.setFromAxisAngle(CardSprite.yAxis, o.yaw ?? 0);
@@ -594,5 +625,6 @@ export class CardSprite {
   dispose() {
     this.mat.dispose();
     this.pen?.dispose();
+    this.drape?.dispose();
   }
 }

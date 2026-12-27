@@ -49,6 +49,9 @@ export const KRAMPUS = {
   end: 19.35,
 };
 const K = KRAMPUS;
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const seg = (s: number, a: number, b: number) => (s <= a ? 0 : s >= b ? 1 : (s - a) / (b - a));
+const soft = (k: number) => k * k * (3 - 2 * k);
 /** How fast it goes by, from here on: brisk while he's only coming, or going; a little slower when there's a blow to be seen. */
 const PACE: [number, number][] = [[0, 1.3], [KRAMPUS.back, 1.15], [KRAMPUS.wind, 1.08], [KRAMPUS.rise, 1.3], [KRAMPUS.end, 1]];
 export const krampusPace = (s: number) => PACE.findLast(([from]) => s >= from)?.[1] ?? 1;
@@ -82,22 +85,67 @@ const THROWN = 3.5;
 /** Where he throws the last of them from. */
 const STOOD = 0.5;
 const HIS_ALONG: [number, number][] = [
-  [K.charge, 8], [K.clash - 0.02, 3.0], [K.clash + 0.2, 2.5], [K.miss - 0.15, 2.75], [K.miss + 0.05, 2.85], [K.miss + 0.07, 3.7], [K.again, 3.7], [K.drop - 0.14, 2.8], [K.drop, 1.5], [K.drop + 0.14, 1.45], [K.drop + 0.4, 2.6], [K.caught - 0.05, 2.3], [K.caught + 0.24, 3.1], [K.upper - 0.15, 3.0], [K.upper, 2.7], [K.lash, 2.6],
-  [K.root, 1.9], [K.held, 1.8], [K.wind + 0.3, 2.1], [K.blow - 0.13, 2.3], [K.blow, STOOD], [K.rise, STOOD],
+  [K.charge, 8], [K.clash - 0.02, 3.0], [K.clash + 0.2, 2.5], [K.miss - 0.46, 2.5], [K.miss - 0.18, 2.85], [K.miss + 0.05, 2.85], [K.miss + 0.07, 3.7], [K.again, 3.7], [K.drop - 0.14, 2.8], [K.drop, 1.5], [K.drop + 0.1, 1.45], [K.drop + 0.32, 2.6],
+  [K.caught - 0.3, 2.6], [K.caught - 0.06, 2.25], [K.caught, 2.25], [K.caught + 0.22, 3.1], [K.upper - 0.34, 3.1], [K.upper - 0.06, 2.6], [K.lash - 0.2, 2.6], [K.lash + 0.02, 2.25],
+  [K.root - 0.26, 2.25], [K.root + 0.02, 1.8], [K.wind, 1.8], [K.wind + 0.32, 2.3], [K.blow - 0.13, 2.3], [K.blow, STOOD], [K.rise, STOOD],
 ];
+/** On his feet, he's heavy: he goes nowhere but by a step, one foot and then the other, each picked up, put down and staying
+    there; and all of him comes down on it. (`at`, `to`: when; `d0`, `d1`: along the fight; `left`: which foot's first.) */
+const STEPS = HIS_ALONG.flatMap(([at, d0], i) => {
+  const [to, d1] = HIS_ALONG[i + 1] ?? [at, d0];
+  const afoot = (at > K.clash - 0.1 && to < K.miss) || (at > K.drop + 0.33 && to <= K.rise);
+  return afoot && Math.abs(d1 - d0) > 0.1 ? [{ at, to, d0, d1 }] : [];
+}).map((q, i) => ({ ...q, left: i % 2 === 0 }));
+/** (How much of a step each foot’s in the air for: the second’s not up till the first is down.) */
+const FIRST = 0.5;
+const SECOND = 0.5;
+/** Where a foot is in that: how much of the way, and how far through the air. */
+const treads = (k: number, first: boolean) => (first ? seg(k, 0, FIRST) : seg(k, SECOND, 1));
+/** All his weight, moved: slow to start, and stopped by the foot that comes down under it. */
+const heave = (k: number) => k * k * (2 - k);
+/** Every time a hoof of his comes down with him on it: when, how hard, and where (on the ground). Coming down out of the air's
+    the hardest. */
+export const STOMPS: { t: number; hard: number; x: number; z: number }[] = [
+  ...STEPS.flatMap(({ at, to, d1 }) => {
+    const [x, z] = [UP[0] + F[0] * d1, UP[1] + F[1] * d1];
+    return [{ t: mix(at, to, FIRST), hard: 0.6, x, z }, { t: to, hard: 1, x, z }];
+  }),
+  { t: K.lands, hard: 2.6, x: UP[0] + F[0] * 8, z: UP[1] + F[1] * 8 },
+  { t: K.drop + 0.32, hard: 2, x: UP[0] + F[0] * 2.6, z: UP[1] + F[1] * 2.6 },
+  { t: K.bag, hard: 2.2, x: BAG[0], z: BAG[1] },
+].sort((a, b) => a.t - b.t);
+/** What his feet and his weight do about it: each foot, up and ahead of where it'd be, and how far he sinks (his own heights). */
+export function treadAt(s: number): { l: [number, number]; r: [number, number]; sink: number } {
+  const out = { l: [0, 0] as [number, number], r: [0, 0] as [number, number], sink: 0 };
+  const step = STEPS.find((q) => s >= q.at && s < q.to);
+  if (step) {
+    const k = seg(s, step.at, step.to);
+    const d = along(HIS_ALONG, s);
+    for (const foot of ['l', 'r'] as const) {
+      const u = treads(k, step.left === (foot === 'l'));
+      // (He faces back along it: nearer the boss is ahead of him.)
+      out[foot] = [Math.min(0.09, 0.03 + 0.07 * Math.abs(step.d1 - step.d0)) * 4 * u * (1 - u), (d - mix(step.d0, step.d1, soft(u))) / 5];
+    }
+  }
+  for (const { t, hard } of STOMPS) {
+    if (s < t || s > t + 0.7) continue;
+    // (Down hard, and up out of it slowly.)
+    const k = (s - t) / 0.07;
+    out.sink += 0.022 * hard * k * Math.exp(1 - k);
+  }
+  return out;
+}
 /** On his way in through the air: hung there a moment, and then all of it at once. */
 const falls = (s: number, from: number, hit: number) => {
   const k = seg(s, from, hit);
   return 0.34 * k + 0.66 * k ** 5;
 };
-const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-const seg = (s: number, a: number, b: number) => (s <= a ? 0 : s >= b ? 1 : (s - a) / (b - a));
-const soft = (k: number) => k * k * (3 - 2 * k);
 function along(rows: [number, number][], s: number) {
   let i = 0;
   while (i < rows.length - 1 && s >= rows[i + 1][0]) i++;
   const [a, b] = [rows[i], rows[i + 1]];
-  return !b || s <= a[0] ? a[1] : mix(a[1], b[1], soft((s - a[0]) / (b[0] - a[0])));
+  const k = b ? (s - a[0]) / (b[0] - a[0]) : 0;
+  return !b || s <= a[0] ? a[1] : mix(a[1], b[1], rows === HIS_ALONG && a[0] > K.clash && a[0] < K.blow - 0.2 ? heave(k) : soft(k));
 }
 const on = (from: At, way: At, d: number): At => [from[0] + way[0] * d, from[1] + way[1] * d];
 const between = (a: At, b: At, k: number): At => [mix(a[0], b[0], k), mix(a[1], b[1], k)];
@@ -189,7 +237,7 @@ export function krampusAt(s: number): Spot & { gone: number; step: number } {
     const d = along(HIS_ALONG, s);
     const [x, z] = on(UP, F, d);
     // (The boss's blow goes through where he was, and he's coming down on him.)
-    const up = s < K.miss + 0.06 || s > K.drop + 0.4 ? 0 : s < K.drop ? mix(3.7, 0.8, falls(s, K.again, K.drop)) : mix(0.8, 0.45, seg(s, K.drop, K.drop + 0.14)) * (1 - seg(s, K.drop + 0.14, K.drop + 0.4) ** 2);
+    const up = s < K.miss + 0.06 || s > K.drop + 0.32 ? 0 : s < K.drop ? mix(3.7, 0.8, falls(s, K.again, K.drop)) : 0.8 * (1 - seg(s, K.drop + 0.05, K.drop + 0.32) ** 2);
     // (It's further than his legs go round for: he's all but flying.)
     return { x, z, y: up, yaw: away, gone: s < K.clash ? (8 - d) * 0.62 : 0, step: s < K.miss + 0.05 ? out(K.miss) : come(K.again) };
   }
@@ -248,8 +296,9 @@ export const KRAMPUS_LINE: Line = [
   [K.drop - 0.14, { tip: [0.32, 0, 0], hips: [-0.1, -0.2, 0], chest: [-0.05, -0.45, 0], spine: [0, -0.1, 0], head: [0.35, 0.5, 0], r: [0.15, 0.6, 0.2], er: [0.1, 0.6, 0.9], fl: [0, 0.34, 0.17], fr: [0.02, 0.29, -0.08] }],
   [K.drop, { tip: [0.36, 0, 0], hips: [0, 0.12, 0], chest: [0.2, 0.35, -0.14], spine: [0.12, 0.12, 0], head: [-0.05, -0.4, 0], r: [0.22, 0.3, 0.34], er: [0.15, -1.1, 0.9], l: [0.85, 0.0, -0.4], fl: [0, 0.32, 0.06], fr: [0.02, 0.32, -0.16], jaw: 0.3 }],
   [K.drop + 0.14, { tip: [0.42, 0, 0], chest: [0.28, 0.4, -0.14], r: [0.22, 0.28, 0.34], er: [0.15, -1.2, 0.85] }],
-  // Down again, light, one foot after the other; and a roll of his neck.
-  [K.drop + 0.42, { er: [0, 0, 0], tip: [0, 0, 0], hips: [0, 0, 0], y: -0.13, chest: [0.25, 0.15, 0], spine: [0.15, 0, 0], head: [-0.1, -0.1, 0], r: [0.5, -0.5, 0.3], l: [0.55, -0.45, 0.35], fl: [0.03, 0, 0.12], fr: [0.05, 0, -0.14], jaw: 0.05, flare: 0.3 }],
+  // Down off him, and it goes into his knees; and a roll of his neck.
+  [K.drop + 0.36, { er: [0, 0, 0], tip: [0, 0, 0], hips: [0, 0, 0], y: -0.17, chest: [0.38, 0.15, 0], spine: [0.22, 0, 0], head: [-0.1, -0.1, 0], r: [0.5, -0.5, 0.3], l: [0.55, -0.45, 0.35], fl: [0.03, 0, 0.12], fr: [0.05, 0, -0.14], jaw: 0.05, flare: 0.3 }],
+  [K.drop + 0.52, { y: -0.13 }],
   [K.caught - 0.16, { y: -0.04, chest: [0.0, -0.15, -0.08], spine: [0, 0, 0], head: [0.05, 0.1, -0.2], r: [0.5, -0.65, 0.2], l: [0.5, -0.6, 0.3], go: [-0.02, 0.03] }],
   // One he didn't see coming: right round after it, and back on his heel. And all it gets is a smile.
   [K.caught, { head: [-0.02, 0.2, -0.1], chest: [0.02, -0.1, 0], jaw: 0 }],

@@ -131,6 +131,8 @@ const BLINK_DISTANCE = 8.5;
 const BLINK_TIME = 0.24;
 /** Pressed a little too soon (still in the air, or not quite ready), a jump or a dash waits this long for its moment. */
 const EARLY = 0.22;
+/** And a great move, which is worth more to you than a dash: a press this long (seconds) before it's ready is kept. */
+const EARLY_GREAT = 0.6;
 /** How quickly you come up to speed, and pull up (a share a second). */
 const PICK_UP = 16;
 const PULL_UP = 20;
@@ -380,7 +382,8 @@ export interface Player {
   /** A dash under way: which way, and how long it's been going. */
   dash: { x: number; z: number; t: number } | null;
   /** Asked for a moment too soon: seconds left of remembering a dash, a jump; and whether to strike as the dash ends. */
-  early: { blink: number; jump: number; cast: boolean; x: number; z: number };
+  /** (`great`: the special, or a great spell, asked for a moment before it was ready.) */
+  early: { blink: number; jump: number; cast: boolean; x: number; z: number; great?: { id: SpellId | 'special'; left: number } };
   /** The way you were last steering, and how long ago. */
   steer: { x: number; z: number; age: number };
   /** Coming down out of the air on a foe, weapon first: seconds into it (0: not). And whether this jump's blow from the
@@ -4014,8 +4017,13 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   const quick = SPECIALS_READY || !!sim.battle?.climb;
   surgeRate = ((quick ? 4 : 1) * (1 + stats.surge)) / (stats.power * SURGE_DAMAGE);
   p.surgeRoom = quick ? 1 : Math.min(SURGE_SAVED, p.surgeRoom + (dt * (1 + stats.surge)) / SURGE_SOONEST);
-  if (input.special) {
+  // (One asked for a moment too soon is kept till it's ready, not thrown away: in the thick of it you'd not know it was.)
+  const { great } = p.early;
+  if (great && (great.left -= dt) <= 0) p.early.great = undefined;
+  if (input.special && p.surge < 1) p.early.great = { id: 'special', left: EARLY_GREAT };
+  if (input.special || (p.early.great?.id === 'special' && p.surge >= 1)) {
     input.special = false;
+    if (p.surge >= 1) p.early.great = undefined;
     if ((sim.battle ? !sim.battle.result : inYard(sim)) && p.surge >= 1 && startCut(sim, stats, loadout, input.camYaw)) return [];
   }
 
@@ -4264,9 +4272,11 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     p.casts++;
   };
   for (let i = 0; i < 3; i++) {
-    if (!input.spells[i]) continue;
-    input.spells[i] = false;
     const id = loadout.spells[i];
+    const ready = !!id && p.spellCd[i] === 0 && p.mana >= SPELLS[id].mana * (1 - stats.thrift);
+    if (!input.spells[i] && !(id && ready && p.early.great?.id === id)) continue;
+    input.spells[i] = false;
+    if (id && cutDef(id)) p.early.great = ready ? undefined : { id, left: EARLY_GREAT };
     if (id === 'grudgestar' && p.grudge) {
       letGrudgeGo(sim, loadout);
       continue;

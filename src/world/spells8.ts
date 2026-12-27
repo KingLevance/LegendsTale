@@ -261,7 +261,8 @@ defineAct('scalesoftruth', 3600, () => {
     const [v, r] = [rnd(n, 71) * TAU, 0.6 + 2 * rnd(n, 72)];
     card({ tile: 'glint', x: at.x + Math.sin(v) * r, y: at.y - 0.6 + 1.4 * rnd(n, 73), z: at.z + Math.cos(v) * r, size: 0.4 + 0.5 * rnd(n, 74), grow: 0.4, life: 1.2, vy: -1.5, spin: 2, hot: 1, color: n % 3 ? tint : PALE });
   }
-  prop(1, 'circle', at.x, m[M.y] + 0.15, at.z, 6 * rise, 0.8 * a, tint);
+  // (On the ground as it is now: there may be a crater there that there wasn't when it came.)
+  prop(1, 'circle', at.x, ground(at.x, at.z) + 0.15, at.z, 6 * rise, 0.8 * a, tint);
   light(at.x, at.y + TALL * 0.8, at.z, 5 * a, 28, 0.1, tilt < -0.06 ? '#ffb0a0' : PALE);
   if (m[M.gone]) {
     if (st.t - st.dt < m[M.gone]) sound('shimmer', p.x, p.z, 80, 0.7);
