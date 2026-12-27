@@ -121,7 +121,11 @@ export class Contact {
     if (raised < this.raised) {
       // (One of those that were called up isn't there at all now.)
       const here = new Set(obstacles);
-      for (const f of this.feet) if (f.o?.raised && !here.has(f.o)) (at = both(at, f)), this.stood.delete(f.o);
+      for (const f of this.feet) {
+        if (!f.o?.raised || here.has(f.o)) continue;
+        at = both(at, f);
+        this.stood.delete(f.o);
+      }
       this.feet = this.feet.filter((f) => !f.o?.raised || here.has(f.o));
     }
     this.raised = raised;
