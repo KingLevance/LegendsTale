@@ -4,7 +4,7 @@ import type { Loadout, SpellId, StaffId } from '../../engine/types';
 import type { Obstacle } from '../arena';
 import { cutDef } from '../cutaway';
 import { makeInput } from '../input';
-import { makeBattleSim, Sim, specialFor, step, Unit } from '../sim';
+import { makeBattleSim, Sim, specialFor, startCut, step, Unit } from '../sim';
 import { RR } from '../rend';
 
 const hero = newGame(1, 'Aria', 'fire').hero;
@@ -334,13 +334,58 @@ describe('special moves', () => {
     expect(sim.player.surge).toBeGreaterThan(0.5);
   });
 
-  it('still plays (at the empty ground ahead) with no one in reach', () => {
+  it('still plays (at the empty ground ahead) with no one in reach, where there’s no fight on', () => {
     const l = withStaff('stormcaller');
     const { sim } = crowd(1);
     sim.units = [];
-    step(sim, special(), stats, l, 1 / 30);
+    sim.battle = null;
+    expect(startCut(sim, stats, l, 0)).toBe(true);
     expect(sim.cut?.victims.length).toBe(0);
     for (let i = 0; i < 200 && sim.cut; i++) step(sim, makeInput(), stats, l, 1 / 30);
     expect(sim.cut).toBeNull();
+  });
+});
+
+describe('a move nobody would feel', () => {
+  const l = withStaff('emberrod');
+  /** The first of them's somebody in the story, in the middle of saying something: nothing touches them. */
+  const talking = (sim: Sim, u: Unit) => {
+    u.rook = { role: 'still' } as Unit['rook'];
+    sim.battle!.rival = {} as NonNullable<Sim['battle']>['rival'];
+  };
+  const words = (sim: Sim) => (sim.pops ?? []).map((q) => q.word).filter(Boolean);
+
+  it('isn’t begun, says so, and costs nothing', () => {
+    const { sim, foes } = crowd(1);
+    talking(sim, foes[0]);
+    expect(startCut(sim, stats, l, 0)).toBe(false);
+    expect([sim.cut ?? null, sim.player.surge, words(sim)]).toEqual([null, 1, ['NULLIFIED!']]);
+    // (And as soon as they can be touched, it's theirs.)
+    foes[0].rook!.role = 'duel';
+    expect(startCut(sim, stats, l, 0)).toBe(true);
+    expect(sim.cut!.victims.map((v) => v.u)).toEqual([foes[0]]);
+  });
+
+  it('goes for whoever it can hurt, if there’s anybody', () => {
+    const { sim, foes } = crowd(3);
+    talking(sim, foes[0]);
+    sim.lock = foes[0].uid;
+    expect(startCut(sim, stats, l, 0)).toBe(true);
+    expect(sim.cut!.victims.length).toBeGreaterThan(0);
+    expect(sim.cut!.victims.map((v) => v.u)).not.toContain(foes[0]);
+  });
+
+  it('keeps for when somebody’s near enough, and the great spells do too', () => {
+    const { sim, foes } = crowd(1);
+    foes[0].z -= 60;
+    expect(startCut(sim, stats, l, 0)).toBe(false);
+    expect([sim.player.surge, words(sim)]).toEqual([1, ['TOO FAR!']]);
+    const input = makeInput();
+    input.spells[0] = true;
+    sim.player.travel = null;
+    sim.player.mana = stats.maxMana;
+    step(sim, input, { ...stats, maxMana: 999 }, { ...l, spells: ['genesis', 'frostnova', 'spark'] }, 1 / 30);
+    expect([sim.cut ?? null, sim.player.spellCd[0]]).toEqual([null, 0]);
+    expect(sim.player.mana).toBeGreaterThanOrEqual(stats.maxMana);
   });
 });

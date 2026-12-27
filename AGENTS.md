@@ -450,4 +450,7 @@ that it no longer fits, update the script; don't just delete it.
   better gear or spells or maybe a pet and possibly a strategy", never "no matter what I have there's a cap". Make a boss
   hard with real health and with how they fight (see `pick` in king.ts, `strings` in hunt.ts). A guard you can see and get
   round, or more for hitting somebody who's open, is fine.
+- A cutscene never plays for nothing: in a fight, a special move or great spell that nobody would feel isn't begun (`wasted`
+  in sim.ts). It says NULLIFIED! (they can't be touched just now) or TOO FAR!, and keeps its meter, mana and cooldown. If
+  you give somebody a moment when nothing can hurt them, see that `beyond` knows about it.
 - The testing switch fights at full strength (`BEST` in game.ts), unless `kept.own`.

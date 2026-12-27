@@ -2404,6 +2404,12 @@ function effect(sim: Sim, kind: EffectKind, element: Effect['element'], x: numbe
 /** What a blow of yours is worth against somebody, for what it's made of, what they are and what you're wearing. */
 const worthOn = (sim: Sim, u: Unit, element: string) => against(element, u.element) * inForm(element, sim.worn?.form);
 
+/** The least health somebody in the story can be left with, just now. */
+const leastOf = (sim: Sim, u: Unit) => (sim.battle?.king ? floorOfKing(sim.battle.king, u) : sim.battle?.sunder ? floorOfRook(sim.battle.sunder, u) : u.rook?.arb && sim.battle?.siege ? floorOf(sim.battle.siege, u) : 1);
+/** Nothing you do can touch them at the moment: they're talking, or in the middle of turning into something worse, or as
+    beaten as they'll get till the story's moved on. */
+const beyond = (sim: Sim, u: Unit) => !!u.post || (!!u.rook && !!sim.battle?.rival && (u.rook.role === 'still' || u.hp <= leastOf(sim, u) + 0.5));
+
 /** (`tick`: a trickle, not a blow. `fitted`: what it's made of has been allowed for already.) */
 export function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolean, element: Effect['element'], tick = false, fitted = false) {
   if (u.state === 'dead' || u.post) return;
@@ -2445,7 +2451,7 @@ export function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolea
   u.hp -= amount;
   // (Whoever's keeping a post gives up before it comes to that.)
   if (u.keeper && sim.battle?.sunder?.stage === 'posts' && sim.battle.sunder.posts.some((q) => q.by[0] === u)) u.hp = Math.max(1, u.hp);
-  if (u.rook) u.hp = Math.max(sim.battle?.king ? floorOfKing(sim.battle.king, u) : sim.battle?.sunder ? floorOfRook(sim.battle.sunder, u) : u.rook.arb && sim.battle?.siege ? floorOf(sim.battle.siege, u) : 1, u.hp); // (nobody dies in the ring)
+  if (u.rook) u.hp = Math.max(leastOf(sim, u), u.hp); // (nobody dies in the ring)
   if (fromPlayer && u.team === 1 && amount > 0 && !faints) {
     if (!u.popAmt) {
       u.popAmt = 0;
@@ -3403,6 +3409,30 @@ function aimPoints(sim: Sim, camYaw: number, target: Unit | null, speed: number)
 /** Somewhere there's room to fly. */
 const skyOver = ({ arena }: Sim) => !arena.school && !arena.tower && !arena.lodge;
 
+/** Spells that do something for you, whoever's about. */
+const FOR_YOU = new Set<SpellDef['kind']>(['heal', 'ward', 'raise', 'gather', 'wings', 'shade']);
+/** The world isn't stopped for a move that nobody'd feel: it's not begun, it says so, and it costs nothing. (Anywhere but in a
+    fight they're only being looked at, and go ahead.) */
+function wasted(sim: Sim, id: string, def: CutDef, camYaw: number): boolean {
+  const p = sim.player;
+  if (!sim.battle || sim.battle.result) return false;
+  const [bx, bz] = def.around ? [p.x, p.z] : [p.x - Math.sin(camYaw) * 8, p.z - Math.cos(camYaw) * 8];
+  const wide = def.duel ? 0 : (def.blast ?? def.area * 1.5);
+  const near = sim.units.filter((u) => u.team === 1 && u.state !== 'dead' && (Math.hypot(u.x - p.x, u.z - p.z) <= def.reach || Math.hypot(u.x - bx, u.z - bz) <= wide + 0.45 * u.def.scale));
+  // (And a king doesn't faint.)
+  if (near.some((u) => !beyond(sim, u) && !(id === 'subjugate' && u.rook?.king))) return false;
+  const proof = near.sort((a, b) => Number(!!b.rook) - Number(!!a.rook))[0];
+  if (proof) {
+    word(sim, proof, 'NULLIFIED!', 'arcane');
+    const yaw = Math.atan2(p.x - proof.x, p.z - proof.z);
+    startAct(sim, 'lattice.foehit', 'arcane', { x: proof.x + Math.sin(yaw) * 1.1, y: proof.y + 1.15 * proof.def.scale, z: proof.z + Math.cos(yaw) * 1.1, yaw, pow: 0 });
+  } else if (sim.said?.w !== 'TOO FAR!' || sim.time - sim.said.at > 0.5) {
+    sim.said = { w: 'TOO FAR!', at: sim.time };
+    pop(sim, { x: p.x, y: p.y + 3, z: p.z, amount: 1, kind: 'word', element: 'arcane', word: 'TOO FAR!' });
+  }
+  return true;
+}
+
 function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats, blade: string): boolean {
   // Every spell is a script (spells.ts): this only says where it's aimed, at whom, and what it's worth.
   const p = sim.player;
@@ -3410,7 +3440,7 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
   // The great spells are cutaways of their own (spellcuts.ts): the world stops for them as for a special move.
   const show = cutDef(spell.id);
   if (show) {
-    if (sim.cut || !present(p)) return false;
+    if (sim.cut || !present(p) || (!FOR_YOU.has(spell.kind) && wasted(sim, spell.id, show, camYaw))) return false;
     beginCut(sim, spell.id, show, spell.element, ELEMENT_COLOR_OF[spell.element], pow, camYaw, true, blade);
     if (sim.battle) feed(sim.battle, `${show.name}!`);
     return true;
@@ -3451,6 +3481,7 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
     const near = sim.units.filter((u) => living(u) && u !== target && Math.hypot(u.x - target.x, u.z - target.z) < 12).sort((a, b) => Math.hypot(a.x - target.x, a.z - target.z) - Math.hypot(b.x - target.x, b.z - target.z));
     targets = [target, ...near.slice(0, 3)];
   }
+  const had = p.hp;
   if (spell.blood) p.hp = Math.max(Math.min(p.hp, 1), p.hp - stats.maxHp * spell.blood);
   // (Nobody's mind is on you any more.)
   if (spell.id === 'locustswarm' || spell.kind === 'shade') sim.menace = 0;
@@ -3476,6 +3507,11 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
     const def = cut && cutDef(cut);
     if (!def) return startAct(sim, spell.id, spell.element, { ...at, yaw, pow, count: BLOODS.indexOf(kind), targets, color: RED, core: '#ffd0d4' });
     // (The rare ones are worth stopping for.)
+    if (wasted(sim, cut, def, camYaw)) {
+      p.hp = had;
+      if (sim.lots) sim.lots--;
+      return false;
+    }
     beginCut(sim, cut, def, spell.element, RED, pow * def.worth, camYaw, true, blade);
     if (sim.battle) feed(sim.battle, `${BLOOD[kind].name}!`);
     return true;
@@ -6969,7 +7005,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   sim.worn = stats;
   flushPops(sim, dt);
   if (sim.cut) return stepCut(sim, input, stats, dt);
-  if (sim.due) return dropDown(sim, input, stats, dt);
+  if (sim.due) return dropDown(sim, input, stats, loadout, dt);
   if (sim.snow && !melt(sim.snow, dt)) sim.snow = undefined;
   // The courier's papers: nothing moves till you've read them.
   const reading = sim.battle?.siege;
@@ -7177,7 +7213,7 @@ export function startCut(sim: Sim, stats: BattleStats, loadout: Loadout, camYaw:
   const p = sim.player;
   const id = specialFor(loadout);
   const def = cutDef(id);
-  if (!def || !present(p) || sim.cut) return false;
+  if (!def || !present(p) || sim.cut || wasted(sim, id, def, camYaw)) return false;
   const w = STAFFS[loadout.staff];
   const color = ELEMENT_COLOR_OF[w.element];
   beginCut(sim, id, def, w.element, w.kind === 'sword' ? (w.color ?? color) : color, stats.power * def.worth * steep(p, w.element), camYaw, false, loadout.staff);
@@ -7201,10 +7237,11 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
     if (p.wings) p.wings.open = false;
     return;
   }
-  const foes = sim.units.filter((u) => u.team === 1 && u.state !== 'dead');
+  const foes = sim.units.filter((u) => u.team === 1 && u.state !== 'dead' && !beyond(sim, u));
   const dist = (u: Unit) => Math.hypot(u.x - p.x, u.z - p.z);
   let target = lockedUnit(sim) ?? aimTarget(sim, camYaw, 0.6);
-  if (target && dist(target) > def.reach) target = null;
+  // (Not at somebody nothing can touch, if there's anybody else.)
+  if (target && (dist(target) > def.reach || (beyond(sim, target) && foes.length))) target = null;
   if (!target) target = foes.filter((u) => dist(u) <= def.reach).sort((a, b) => dist(a) - dist(b))[0] ?? null;
   // (Some are for a boss, if there's one anywhere near whoever it's thrown at: it turns out it was thrown at them.)
   const from = target;
@@ -7333,7 +7370,7 @@ function runOn(sim: Sim, stats: BattleStats, w: number, held: Set<Unit>) {
 }
 
 /** Down out of the air like a stone, with the world slowing round you, for a move that's begun from the ground. */
-function dropDown(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEvent[] {
+function dropDown(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {
   const d = sim.due!;
   const p = sim.player;
   input.cast = input.heavy = input.jump = input.blink = input.special = false;
@@ -7357,6 +7394,16 @@ function dropDown(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEv
   sim.cues.push({ type: 'card', card: { tile: 'ring', x: p.x, y: ground + 0.12, z: p.z, size: 2 + 3 * hard, grow: 2, life: 0.35, color: d.args[3], hot: 0.6, face: 'ground' } });
   sim.cues.push({ type: 'sparks', x: p.x, y: ground + 0.2, z: p.z, count: Math.round(8 + 14 * hard), speed: 4 + 5 * hard, emit: { life: 0.5, size: 0.5, color: '#d8c8a8', fadeTo: '#b8a888', drag: 4 }, ring: true });
   const [id, def, element, color, full, spell, blade] = d.args;
+  // (They were there when you started down, and now they can't be touched: you get it back.)
+  const cast = spell ? SPELLS[(id.startsWith('blood.') ? 'blooddraw' : id) as SpellId] : null;
+  if (full > 0 && !(cast && FOR_YOU.has(cast.kind)) && wasted(sim, id, def, d.camYaw)) {
+    if (!spell) p.surge = 1;
+    else if (cast) {
+      p.mana = Math.min(stats.maxMana, p.mana + cast.mana * (1 - stats.thrift));
+      loadout.spells.forEach((s, i) => s === cast.id && (p.spellCd[i] = 0));
+    }
+    return [];
+  }
   beginCut(sim, id, def, element, color, full, d.camYaw, spell, blade);
   return [];
 }

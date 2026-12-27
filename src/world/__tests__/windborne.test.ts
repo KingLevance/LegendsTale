@@ -97,6 +97,10 @@ describe('Windborne', () => {
     const high = f.up();
     expect(high).toBeGreaterThan(5);
     f.p.surge = 1;
+    // (There being somebody down there to throw it at.)
+    const foe = makeBattleSim('border', 5, f.stats).units.find((u) => u.team === 1)!;
+    Object.assign(foe, { x: f.p.x, z: f.p.z - 6, state: 'windup', timer: 999 });
+    f.sim.units.push(foe);
     f.run(1 / 60, { jumpHeld: false, special: true });
     expect([f.sim.cut, !!f.sim.due]).toEqual([null, true]);
     let last = f.p.y;
