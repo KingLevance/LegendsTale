@@ -1,0 +1,265 @@
+/* The sums three.js does on a shape's corners (moving it, turning it, finding its size, smoothing it), done straight on the
+   numbers. Its own go through a call or five for each corner, which a browser's compiler sees through and a phone, running
+   JavaScript without one, doesn't: that was a good third of the time it took to build Magacia. These are the same sums in
+   the same order, so what comes out is the same to the last bit (see quick.test.ts); anything out of the ordinary (corners
+   kept as small whole numbers, or woven in with something else) goes to three's own. */
+import * as THREE from 'three';
+
+type Attr = THREE.BufferAttribute;
+/** Threes of plain numbers, or null. */
+const plain = (a: { array?: unknown; itemSize: number; normalized: boolean; count: number }): Float32Array | null => (a.array instanceof Float32Array && a.itemSize === 3 && !a.normalized && !(a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute ? a.array : null);
+
+const min = [0, 0, 0];
+const max = [0, 0, 0];
+/** The least and the most of them, along each axis (false if there's something in there that isn't a number). */
+function reach(p: Float32Array, n: number): boolean {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let z0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  let z1 = -Infinity;
+  let sum = 0;
+  for (let i = 0; i < n; i += 3) {
+    const x = p[i];
+    const y = p[i + 1];
+    const z = p[i + 2];
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+    sum += x + y + z;
+  }
+  min[0] = x0;
+  min[1] = y0;
+  min[2] = z0;
+  max[0] = x1;
+  max[1] = y1;
+  max[2] = z1;
+  return sum === sum;
+}
+
+const box = new THREE.Box3();
+const m4 = new THREE.Matrix4();
+const v3 = new THREE.Vector3();
+
+const A = THREE.BufferAttribute.prototype;
+const G = THREE.BufferGeometry.prototype;
+const B = THREE.Box3.prototype;
+const S = THREE.SkinnedMesh.prototype;
+/** Three's own. (For the test, and for whatever isn't plain.) */
+export const OWN = {
+  applyMatrix4: A.applyMatrix4,
+  applyNormalMatrix: A.applyNormalMatrix,
+  setFromBufferAttribute: B.setFromBufferAttribute,
+  computeBoundingSphere: G.computeBoundingSphere,
+  computeVertexNormals: G.computeVertexNormals,
+  normalizeNormals: G.normalizeNormals,
+  toNonIndexed: G.toNonIndexed,
+  skinnedSphere: S.computeBoundingSphere,
+};
+
+export const QUICK = {
+  applyMatrix4(this: Attr, m: THREE.Matrix4): Attr {
+    const p = plain(this);
+    if (!p) return OWN.applyMatrix4.call(this, m) as Attr;
+    const [a, b, c, d, e, f, g, h, i, j, k, l, q, r, s, t] = m.elements;
+    for (let o = 0, n = this.count * 3; o < n; o += 3) {
+      const x = p[o];
+      const y = p[o + 1];
+      const z = p[o + 2];
+      const w = 1 / (d * x + h * y + l * z + t);
+      p[o] = (a * x + e * y + i * z + q) * w;
+      p[o + 1] = (b * x + f * y + j * z + r) * w;
+      p[o + 2] = (c * x + g * y + k * z + s) * w;
+    }
+    return this;
+  },
+  applyNormalMatrix(this: Attr, m: THREE.Matrix3): Attr {
+    const p = plain(this);
+    if (!p) return OWN.applyNormalMatrix.call(this, m) as Attr;
+    const [a, b, c, d, e, f, g, h, i] = m.elements;
+    for (let o = 0, n = this.count * 3; o < n; o += 3) {
+      const x = p[o];
+      const y = p[o + 1];
+      const z = p[o + 2];
+      const X = a * x + d * y + g * z;
+      const Y = b * x + e * y + h * z;
+      const Z = c * x + f * y + i * z;
+      const w = 1 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1);
+      p[o] = X * w;
+      p[o + 1] = Y * w;
+      p[o + 2] = Z * w;
+    }
+    return this;
+  },
+  setFromBufferAttribute(this: THREE.Box3, a: Attr): THREE.Box3 {
+    const p = plain(a);
+    if (!p || !reach(p, a.count * 3)) return OWN.setFromBufferAttribute.call(this, a);
+    this.min.set(min[0], min[1], min[2]);
+    this.max.set(max[0], max[1], max[2]);
+    return this;
+  },
+  computeBoundingSphere(this: THREE.BufferGeometry) {
+    const a = this.attributes.position as Attr | undefined;
+    const p = a && !this.morphAttributes.position && plain(a);
+    if (!p || !reach(p, a.count * 3)) return OWN.computeBoundingSphere.call(this);
+    this.boundingSphere ??= new THREE.Sphere();
+    box.min.set(min[0], min[1], min[2]);
+    box.max.set(max[0], max[1], max[2]);
+    const { x, y, z } = box.getCenter(this.boundingSphere.center);
+    let far = 0;
+    for (let o = 0, n = a.count * 3; o < n; o += 3) {
+      const dx = x - p[o];
+      const dy = y - p[o + 1];
+      const dz = z - p[o + 2];
+      const d = dx * dx + dy * dy + dz * dz;
+      if (d > far) far = d;
+    }
+    this.boundingSphere.radius = Math.sqrt(far);
+  },
+  normalizeNormals(this: THREE.BufferGeometry) {
+    const a = this.attributes.normal as Attr;
+    const p = plain(a);
+    if (!p) return OWN.normalizeNormals.call(this);
+    for (let o = 0, n = a.count * 3; o < n; o += 3) {
+      const x = p[o];
+      const y = p[o + 1];
+      const z = p[o + 2];
+      const w = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+      p[o] = x * w;
+      p[o + 1] = y * w;
+      p[o + 2] = z * w;
+    }
+  },
+  computeVertexNormals(this: THREE.BufferGeometry) {
+    const a = this.attributes.position as Attr | undefined;
+    const p = a && plain(a);
+    let b = this.attributes.normal as Attr | undefined;
+    if (!p || (b && b.count === a.count && !plain(b))) return OWN.computeVertexNormals.call(this);
+    if (!b || b.count !== a.count) this.setAttribute('normal', (b = new THREE.BufferAttribute(new Float32Array(a.count * 3), 3)));
+    else (b.array as Float32Array).fill(0, 0, a.count * 3);
+    const n = b.array as Float32Array;
+    const { index } = this;
+    const idx = index && index.array;
+    // (Threes of corners, by their numbers or just as they come.)
+    for (let i = 0, count = index ? index.count : a.count; i < count; i += 3) {
+      const A3 = (idx ? idx[i] : i) * 3;
+      const B3 = (idx ? idx[i + 1] : i + 1) * 3;
+      const C3 = (idx ? idx[i + 2] : i + 2) * 3;
+      const bx = p[B3];
+      const by = p[B3 + 1];
+      const bz = p[B3 + 2];
+      const cx = p[C3] - bx;
+      const cy = p[C3 + 1] - by;
+      const cz = p[C3 + 2] - bz;
+      const ax = p[A3] - bx;
+      const ay = p[A3 + 1] - by;
+      const az = p[A3 + 2] - bz;
+      const x = cy * az - cz * ay;
+      const y = cz * ax - cx * az;
+      const z = cx * ay - cy * ax;
+      // (All three read before any's written, as three does it: a sliver of a triangle can have the same corner twice.)
+      const ux = n[A3] + x;
+      const uy = n[A3 + 1] + y;
+      const uz = n[A3 + 2] + z;
+      const vx = n[B3] + x;
+      const vy = n[B3 + 1] + y;
+      const vz = n[B3 + 2] + z;
+      const wx = n[C3] + x;
+      const wy = n[C3 + 1] + y;
+      const wz = n[C3 + 2] + z;
+      n[A3] = ux;
+      n[A3 + 1] = uy;
+      n[A3 + 2] = uz;
+      n[B3] = vx;
+      n[B3 + 1] = vy;
+      n[B3 + 2] = vz;
+      n[C3] = wx;
+      n[C3 + 1] = wy;
+      n[C3 + 2] = wz;
+    }
+    this.normalizeNormals();
+    b.needsUpdate = true;
+  },
+  toNonIndexed(this: THREE.BufferGeometry): THREE.BufferGeometry {
+    const { index, attributes } = this;
+    if (!index || Object.keys(this.morphAttributes).length || Object.values(attributes).some((a) => (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute)) return OWN.toNonIndexed.call(this);
+    const out = new THREE.BufferGeometry();
+    const idx = index.array;
+    const n = idx.length;
+    for (const name in attributes) {
+      const a = attributes[name] as Attr;
+      const from = a.array as Float32Array;
+      const size = a.itemSize;
+      const to = new (from.constructor as Float32ArrayConstructor)(n * size);
+      if (size === 3)
+        for (let i = 0, o = 0; i < n; i++, o += 3) {
+          const k = idx[i] * 3;
+          to[o] = from[k];
+          to[o + 1] = from[k + 1];
+          to[o + 2] = from[k + 2];
+        }
+      else if (size === 2)
+        for (let i = 0, o = 0; i < n; i++, o += 2) {
+          const k = idx[i] * 2;
+          to[o] = from[k];
+          to[o + 1] = from[k + 1];
+        }
+      else
+        for (let i = 0, o = 0; i < n; i++) {
+          const k = idx[i] * size;
+          for (let j = 0; j < size; j++) to[o++] = from[k + j];
+        }
+      out.setAttribute(name, new THREE.BufferAttribute(to, size, a.normalized));
+    }
+    for (const g of this.groups) out.addGroup(g.start, g.count, g.materialIndex);
+    return out;
+  },
+  /** How far round a figure with bones reaches, as it stands. (Three works out what every bone does afresh for every corner
+      of it: most of a tenth of a second for each great summons, on a phone.) */
+  skinnedSphere(this: THREE.SkinnedMesh) {
+    const { position, skinIndex, skinWeight } = this.geometry.attributes;
+    if (!position || !skinIndex || !skinWeight || this.geometry.morphAttributes.position) return OWN.skinnedSphere.call(this);
+    this.boundingSphere ??= new THREE.Sphere();
+    const ball = this.boundingSphere.makeEmpty();
+    const { bones, boneInverses } = this.skeleton;
+    // (Only the bones there's something hung on: worked out as they're come to.)
+    const sums: (number[] | undefined)[] = [];
+    const E = this.bindMatrix.elements;
+    for (let i = 0; i < position.count; i++) {
+      const px = position.getX(i);
+      const py = position.getY(i);
+      const pz = position.getZ(i);
+      const x = E[0] * px + E[4] * py + E[8] * pz + E[12];
+      const y = E[1] * px + E[5] * py + E[9] * pz + E[13];
+      const z = E[2] * px + E[6] * py + E[10] * pz + E[14];
+      const w = E[3] * px + E[7] * py + E[11] * pz + E[15];
+      v3.set(0, 0, 0);
+      for (let k = 0; k < 4; k++) {
+        const share = k === 0 ? skinWeight.getX(i) : k === 1 ? skinWeight.getY(i) : k === 2 ? skinWeight.getZ(i) : skinWeight.getW(i);
+        if (share === 0) continue;
+        const b = k === 0 ? skinIndex.getX(i) : k === 1 ? skinIndex.getY(i) : k === 2 ? skinIndex.getZ(i) : skinIndex.getW(i);
+        const e = (sums[b] ??= m4.multiplyMatrices(bones[b].matrixWorld, boneInverses[b]).toArray());
+        v3.x += (e[0] * x + e[4] * y + e[8] * z + e[12] * w) * share;
+        v3.y += (e[1] * x + e[5] * y + e[9] * z + e[13] * w) * share;
+        v3.z += (e[2] * x + e[6] * y + e[10] * z + e[14] * w) * share;
+      }
+      ball.expandByPoint(v3.applyMatrix4(this.bindMatrixInverse));
+    }
+  },
+};
+
+/** Have three use these from here on. */
+export function hurry() {
+  A.applyMatrix4 = QUICK.applyMatrix4 as typeof A.applyMatrix4;
+  A.applyNormalMatrix = QUICK.applyNormalMatrix as typeof A.applyNormalMatrix;
+  B.setFromBufferAttribute = QUICK.setFromBufferAttribute as typeof B.setFromBufferAttribute;
+  G.computeBoundingSphere = QUICK.computeBoundingSphere;
+  G.computeVertexNormals = QUICK.computeVertexNormals;
+  G.normalizeNormals = QUICK.normalizeNormals;
+  G.toNonIndexed = QUICK.toNonIndexed as typeof G.toNonIndexed;
+  S.computeBoundingSphere = QUICK.skinnedSphere;
+}

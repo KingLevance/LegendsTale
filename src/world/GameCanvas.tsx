@@ -11,10 +11,13 @@ import { CHARACTER_MODELS, rosterModels, TOWN_MODELS, YARD_MODELS } from './char
 import { STAIR_MODELS } from './climb';
 import { modelNow, preloadModels, SUMMONED } from './models';
 import { type Box, pixelsOf, shrunk, TURNING, upright } from './picture';
+import { hurry } from './quick';
 import { createRenderer } from './renderer';
 import { perfOn, type WorldRuntime } from './runtime';
 import { heroModels, Look, REED_LOOK, WorldScene } from './scene';
 import { specialFor } from './sim';
+
+hurry();
 
 const DRAW_SCALE = Platform.OS === 'web' ? 1 : shrunk(PixelRatio.get());
 
