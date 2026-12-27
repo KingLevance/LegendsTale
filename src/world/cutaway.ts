@@ -339,9 +339,10 @@ export type PropKind =
   | 'sickle'
   // The dark of nowhere, filling the picture behind (x,y,z), `color` at the top of it; `k`: streaks of light down it.
   | 'murk'
-  // (props17.ts.) The judge of Scales of Truth, its feet at (x,y,z), `r` tall, turned toward (tx,tz): its scales tipped by
-  // `nx` (-1: against you, to 1). `k`: what it's about (0 weighing you, 1 coming, 2 finding), and `m`: how many seconds
-  // into that (see judgement.ts). Its sword, of `color`: `nz` of it there yet, `ny` long; brought down on (tx,ty,tz).
+  // (props17.ts.) The judge of Scales of Truth, its feet (if it had any) at (x,y,z), `r` tall, turned toward (tx,tz), the ground
+  // under it at `h`. `k`: what it's about (0 weighing you, 1 coming, 2 finding for you, 3 against), and `m`: how many seconds
+  // into that (see judgement.ts). Weighing: leaning by `nx` (-1: against you, to 1), with `ny` in the pan of what you've done and
+  // `nz` in the other. Finding: its sword, of `color`: `nz` of it there yet, `ny` long; brought down on (tx,ty,tz).
   | 'judge'
   // (props18.ts.) `h` locusts, each `ny` long, `r` round (x,y,z); on their way there from (tx,ty,tz) by `k` (0..1), and
   // off and away by `m` (0..1). `nx`: which cloud of them it is.
