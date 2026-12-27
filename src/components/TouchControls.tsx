@@ -89,8 +89,8 @@ const SLIDE_START = 6;
 const SLIDE_REACH = 14;
 
 /** All that the controls show or go by of the battle's state. (Anything more they come to use has to be added here.) */
-type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'clash' | 'cut' | 'dashes' | 'exam' | 'iron' | 'lock' | 'slices' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'winged' | 'steeped' | 'wheel'>;
-const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, h.clash !== null, !!h.cut, h.dashes, h.exam?.teach, !!h.lock, h.slices, h.winged, h.steeped, h.iron, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
+type Shown = Pick<HudSnapshot, 'blinkCd' | 'charged' | 'clash' | 'cut' | 'dashes' | 'exam' | 'iron' | 'lock' | 'slices' | 'special' | 'spellCd' | 'spellReady' | 'stored' | 'surge' | 'travel' | 'winged' | 'steeped' | 'under' | 'wheel'>;
+const shown = (h: Shown) => JSON.stringify([h.blinkCd, h.charged, h.clash !== null, !!h.cut, h.dashes, h.exam?.teach, !!h.lock, h.slices, h.winged, h.steeped, h.under, h.iron, h.special, h.spellCd, h.spellReady, h.stored, h.surge, h.travel, h.wheel]);
 type Props = { input: Input; hud: Shown; spellIcons: (string | null)[]; tags?: (SpellTag | null)[]; peekIcons?: (string | null)[]; castIcon?: string; onTap?: (nx: number, ny: number) => void; onLock?: () => boolean; onFlick?: (side: 1 | -1) => boolean; lookOnly?: boolean; noFight?: boolean; noDash?: boolean };
 
 /** Drawn again only when something on them has changed, not each time a foe is hurt or a number ticks over elsewhere on the
@@ -460,9 +460,10 @@ function Controls({ input, hud, spellIcons, tags = [], peekIcons = [], castIcon 
       })}
       {/* The souls in the Demon Sword: how many swings are left that hurl a slice. Beside the staff, clear of the thumb. */}
       {hud.steeped > 0 && hub && !away && !unseen && (
-        <View pointerEvents="none" style={[styles.slices, { width: 120, left: hub.x - 256, top: hub.y - (hud.slices || hud.iron || hud.stored ? 72 : 16) }]} accessibilityLabel={`Shadow magic ${Math.round(hud.steeped * 100)}% stronger`}>
+        <View pointerEvents="none" style={[styles.slices, { width: 120, left: hub.x - 256, top: hub.y - (hud.slices || hud.iron || hud.stored ? 96 : 16) }]} accessibilityLabel={`Shadow magic ${Math.round(hud.steeped * 100)}% stronger${hud.under ? '. Press Shadow Travel again to come up' : ''}`}>
           <Text style={[styles.slicesCount, { color: hud.steeped >= 2 ? '#ff9cff' : '#cf8cff' }]}>+{Math.round(hud.steeped * 100)}%</Text>
           <Text style={styles.slicesLabel}>SHADOW MAGIC</Text>
+          {hud.under && <Text style={[styles.slicesLabel, styles.comeUp]}>{'PRESS AGAIN\nTO COME UP'}</Text>}
         </View>
       )}
       {hud.winged > 0 && hub && !away && !unseen && (
@@ -563,6 +564,7 @@ const styles = StyleSheet.create({
   slices: { position: 'absolute', width: 92, alignItems: 'center' },
   slicesCount: { color: '#ff5a68', fontFamily: fonts.title, fontSize: 28, fontVariant: ['tabular-nums'], textShadowColor: '#000', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, paddingHorizontal: 6 },
   slicesLabel: { color: '#fff8ea', fontFamily: fonts.heavy, fontSize: 9.5, letterSpacing: 1.2, textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  comeUp: { color: '#e2c2ff', textAlign: 'center', lineHeight: 12, marginTop: 2 },
   ring: { position: 'absolute', width: 196, height: 196, borderRadius: 98, borderWidth: 10, borderColor: 'rgba(255,255,255,0.1)' },
   peek: { position: 'absolute', width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(14,11,36,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', opacity: 0.55 },
   burst: { position: 'absolute', borderWidth: 4, backgroundColor: 'rgba(255,240,200,0.12)' },
