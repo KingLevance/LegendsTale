@@ -38,7 +38,10 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   | 'medic'
   | 'dowser'
   | 'quartermaster'
-  | 'windborne';
+  | 'windborne'
+  // Snakes out of the dark, and your own shadow to go about in (spells12.ts, shade.ts).
+  | 'nestofnight'
+  | 'shadowtravel';
 
 /** What the mage wears: how they look, and what it does for them (see outfits.ts). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin'
@@ -72,6 +75,7 @@ export type SpellKind =
   | 'chain' // strikes a target, then leaps to others close by
   | 'gather' // brings what's lying on the field to you
   | 'wings' // wings of your own, for a while
+  | 'shade' // down into your own shadow, for a while
   | 'heal' // mends the caster and nearby allies
   | 'ward'; // a shield that soaks up damage for a while
 
@@ -108,6 +112,8 @@ export interface SpellDef {
   gathers?: GatherDef;
   /** How long you can fly for (seconds). */
   flies?: number;
+  /** How long you can stay in your own shadow for (seconds). */
+  sinks?: number;
   /** What it costs you in health: a share of all you could have. (It never takes the last of it.) */
   blood?: number;
 }

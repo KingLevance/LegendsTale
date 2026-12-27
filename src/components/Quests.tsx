@@ -179,7 +179,7 @@ export function MainQuest({ hero, dispatch, onAccept, onJobs }: { hero: Hero; di
           <Text style={styles.now}>◆ {main.goal}</Text>
         </View>
       ) : (
-        <Text style={page.soft}>You’ve seen the story through to the end. Its last fights are still up on the Contract Board, if you’d like another go at them.</Text>
+        <Text style={page.soft}>You’ve seen the story through to the end. {hero.stair ? '' : 'The King’s Stair is on the Contract Board now, in the Contracts tab. '}Its last fights are still up on the Contract Board, if you’d like another go at them.</Text>
       )}
     </>
   );

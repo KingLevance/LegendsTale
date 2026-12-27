@@ -139,7 +139,7 @@ export const DEEDS = {
   palm: { line: [[0, AS_THEY_WERE], [0.45, left([0.14, -0.1, 0.72], { nod: 0.04, look: 0.1, lp: 0.2 })]], round: [0.45, 0.45] },
   // Nearly had over; and that stung.
   staggered: { line: [[0, AS_THEY_WERE], [0.16, left([0.6, -0.1, 0.3], { lean: -0.26, nod: 0.2, tip: 0.1 })], [0.5, left([0.5, -0.4, 0.3], { lean: 0.16, nod: 0.1, tip: -0.06 })], [1, AS_THEY_WERE]] },
-  zapped: { line: [[0, AS_THEY_WERE], [0.08, left([0.5, 0.2, 0.3], { lean: -0.2, nod: -0.2 })], [0.2, left([0.44, 0, 0.36], { lean: -0.1, nod: 0.06, tip: 0.06 })], [0.5, left([0.4, -0.1, 0.46], { nod: 0.26, tip: -0.05 })], [1.3, AS_THEY_WERE]] },
+  zapped: { line: [[0, AS_THEY_WERE], [0.13, left([0.5, 0.2, 0.3], { lean: -0.2, nod: -0.2 })], [0.26, left([0.44, 0, 0.36], { lean: -0.1, nod: 0.06, tip: 0.06 })], [0.5, left([0.4, -0.1, 0.46], { nod: 0.26, tip: -0.05 })], [1.3, AS_THEY_WERE]] },
   // Off, and held onto.
   hat: { line: [[0, AS_THEY_WERE], [0.5, left([-0.02, 0.86, 0.12], { nod: 0.16, lean: -0.05 })], [1, left([0.04, 0.88, 0.1], { nod: 0.22, tip: 0.08 })], [1.5, left([-0.04, 0.86, 0.12], { nod: 0.14, tip: -0.06 })], [2.2, AS_THEY_WERE]] },
   // --- With nothing to do ---

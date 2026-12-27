@@ -96,6 +96,8 @@ import './spells8';
 import './spells9';
 import './spells10';
 import './spells11';
+import './spells12';
+import { SHADE_AGAIN, SHADE_KEEPS, SHADE_MOST, SHADE_PACE, type Shade, type Steeped, steepedBy, SURFACES } from './shade';
 import { CAUGHT, caught, type Gather, MOTE, startGather, stepGathers } from './gather';
 import { SWARM_GREAT, whim } from './locusts';
 import { CRUISE, makeWings, ROLL, soar, wingButton, type Wings } from './wings';
@@ -380,6 +382,10 @@ export interface Player {
   /** Seconds left of Windborne's; and they're gone, and you're being let down gently. */
   winged?: number;
   settling?: boolean;
+  /** Down in your own shadow (see shade.ts); seconds left of coming up out of it; and what you've brought up with you. */
+  shade?: Shade | null;
+  rising?: number;
+  steeped?: Steeped | null;
   hover: number;
   /** The shield of hexagons, while it's up and for a moment after (see lattice.ts). */
   lattice?: Lattice | null;
@@ -905,6 +911,30 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
 
 /** On the field and on your feet: something the other side can see, aim at and hit. */
 const present = (p: Player) => p.down === 0 && !p.travel;
+/** Somebody they could go for: there, and not a shadow on the ground. (The great ones know where you are all the same.) */
+const seen = (p: Player, by?: Unit) => present(p) && (!p.shade || !!by && (by.def.kind === 'boss' || !!by.rook));
+/** What a spell of this kind of magic is worth to you now, for what you've brought up out of your shadow. */
+const steep = (p: Player, element: Element) => 1 + (element !== 'shadow' ? 0 : p.shade ? steepedBy(p.shade.t) : (p.steeped?.more ?? 0));
+/** Up you come. (It's not ready again till a while after.) */
+function surface(sim: Sim, loadout: Loadout, stats: BattleStats) {
+  const p = sim.player;
+  if (!p.shade) return;
+  const more = steepedBy(p.shade.t);
+  p.shade = null;
+  p.steeped = more > 0 ? { more, left: SHADE_KEEPS } : null;
+  p.rising = SURFACES;
+  p.safe = Math.max(p.safe, 0.5);
+  const slot = loadout.spells.indexOf('shadowtravel');
+  if (slot >= 0) p.spellCd[slot] = SPELLS.shadowtravel.cooldown * (1 - stats.ease);
+  startAct(sim, 'shadowtravel.up', 'shadow', { x: p.x, y: p.y, z: p.z, pow: more });
+}
+/** Spent, on something of shadow. */
+function spendSteeped(sim: Sim) {
+  const p = sim.player;
+  if (!p.steeped) return;
+  if (sim.battle) feed(sim.battle, `Out of the shadows: +${Math.round(p.steeped.more * 100)}%`);
+  p.steeped = null;
+}
 
 const PET_STATIONS = new Map<PetKind, Station>();
 const petStation = ({ kind }: Mate) => {
@@ -2787,7 +2817,7 @@ function screened(sim: Sim, u: Unit, amount: number, mine: boolean): number {
 /** A mage keeps its plate turned to you when you're near, or else to whoever it's fighting. */
 function stepScreen(sim: Sim, u: Unit, dt: number) {
   const p = sim.player;
-  const near = present(p) && Math.hypot(p.x - u.x, p.z - u.z) < 20;
+  const near = seen(p) && Math.hypot(p.x - u.x, p.z - u.z) < 20;
   const t = near ? p : u.target === 'player' || !u.target ? null : u.target;
   turnScreen(u.screen!, t ? Math.atan2(t.x - u.x, t.z - u.z) : u.yaw, dt);
 }
@@ -2795,7 +2825,7 @@ function stepScreen(sim: Sim, u: Unit, dt: number) {
 /** (`from`: where it came from, for what only guards the front. `by`: whose blow it was.) */
 function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: number; z: number }, by?: Unit) {
   const p = sim.player;
-  if (p.down > 0 || p.safe > 0 || p.travel || sim.battle?.result || sim.cut) return;
+  if (p.down > 0 || p.safe > 0 || p.shade || p.travel || sim.battle?.result || sim.cut) return;
   if (guarded(sim, amount, stats, from)) return;
   if (begrudged(sim, amount, stats, from)) return;
   amount = latticed(sim, amount, stats, from, by);
@@ -3309,7 +3339,7 @@ const skyOver = ({ arena }: Sim) => !arena.school && !arena.tower && !arena.lodg
 function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats, blade: string): boolean {
   // Every spell is a script (spells.ts): this only says where it's aimed, at whom, and what it's worth.
   const p = sim.player;
-  const pow = stats.power * spell.potency;
+  const pow = stats.power * spell.potency * steep(p, spell.element);
   // The great spells are cutaways of their own (spellcuts.ts): the world stops for them as for a special move.
   const show = cutDef(spell.id);
   if (show) {
@@ -3326,7 +3356,7 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
   let targets: Unit[] = target ? [target] : [];
   const yaw = target ? Math.atan2(target.x - p.x, target.z - p.z) : Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
   const living = (u: Unit) => u.team === 1 && u.state !== 'dead';
-  if (spell.kind === 'nova' || spell.kind === 'heal' || spell.kind === 'ward' || spell.kind === 'raise' || spell.kind === 'gather' || spell.kind === 'wings') at = { x: p.x, y: p.y, z: p.z };
+  if (spell.kind === 'nova' || spell.kind === 'heal' || spell.kind === 'ward' || spell.kind === 'raise' || spell.kind === 'gather' || spell.kind === 'wings' || spell.kind === 'shade') at = { x: p.x, y: p.y, z: p.z };
   else if (spell.kind === 'chain') {
     // Lightning needs something to strike (a wider look around than a missile gets), then leaps to whoever is nearest
     // the one it last struck.
@@ -3356,7 +3386,11 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
   }
   if (spell.blood) p.hp = Math.max(Math.min(p.hp, 1), p.hp - stats.maxHp * spell.blood);
   // (Nobody's mind is on you any more.)
-  if (spell.id === 'locustswarm') sim.menace = 0;
+  if (spell.id === 'locustswarm' || spell.kind === 'shade') sim.menace = 0;
+  if (spell.kind === 'shade') {
+    Object.assign(p, { shade: { t: 0, held: true }, steeped: null, rising: 0, wings: null, winged: 0, charge: 0, plunge: 0, hover: 0, lunge: 0, swingHit: 0, dash: null, lit: false });
+    return startAct(sim, spell.id, spell.element, { ...at, yaw, pow: 0 });
+  }
   if (spell.id === 'scalesoftruth') {
     const s = (p.scales = setScales(p.x, p.z, camYaw));
     s.y = sim.arena.heightAt(s.x, s.z);
@@ -3810,13 +3844,17 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   p.stormCd = Math.max(0, p.stormCd - dt);
   p.blinked += dt;
   p.hover = Math.max(0, p.hover - dt);
+  p.rising = Math.max(0, (p.rising ?? 0) - dt);
+  if (p.steeped && (p.steeped.left -= dt) <= 0) p.steeped = null;
   p.comboTime = Math.max(0, p.comboTime - dt);
   if (p.comboTime === 0) p.combo = 0;
   stepGate(sim, dt);
   if (p.travel || p.down > 0 || sim.cut) {
     p.charge = p.plunge = p.hover = p.vx = p.vz = 0;
     p.dash = p.wings = null;
+    p.shade = null;
     if (!sim.cut) p.winged = 0;
+    if (p.travel || p.down > 0) p.steeped = null;
   }
   if (p.travel) {
     p.lit = false;
@@ -3890,13 +3928,23 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     if (!(latticeUp(p.lattice) && p.lattice.held) && !p.grudge) p.mana = Math.min(stats.maxMana, p.mana + stats.manaRegen * dt);
   }
 
+  // Down in your shadow: any blow brings you up (and is struck); so does a jump, or the time running out.
+  const s = p.shade;
+  if (s) {
+    s.t += dt;
+    const blow = input.cast || input.heavy;
+    if (!blow) s.held = false;
+    if ((blow && !s.held) || (input.jump && s.t > SHADE_AGAIN) || s.t >= SHADE_MOST + 0.05) surface(sim, loadout, stats);
+    else input.cast = input.heavy = input.jump = p.early.cast = false;
+  }
+
   // The Demon Sword's wings, or the wind's: yours whenever you're off the ground out of doors. (Not with Perrin about: he'd
   // know you by them.)
   const had = p.winged ?? 0;
   p.winged = sim.battle?.cause?.hush ? 0 : Math.max(0, had - dt);
   if (p.onGround) p.settling = false;
   else if ((had > 0 && !p.winged && weapon.id !== 'demonblade') || (sim.battle?.cause?.hush && p.wings)) p.settling = true;
-  if (!(weapon.id === 'demonblade' || p.winged || p.settling) || p.onGround || !skyOver(sim)) p.wings = null;
+  if (!(weapon.id === 'demonblade' || p.winged || p.settling) || p.onGround || p.shade || !skyOver(sim)) p.wings = null;
   else p.wings ??= makeWings();
   const wings = p.wings;
   if (wings && p.settling) wings.open = false;
@@ -3985,7 +4033,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   const stride = 1 + (STRIDE - 1) * Math.min(1, Math.max(0, (near - 13) / 9));
   const flying = !!wings?.open && p.plunge === 0;
   const going = mag > 0.05;
-  const v = going ? stats.speed * mag * (p.casting > 0 || isShut(p.lattice) ? 0.7 : 1) * stride * (p.bound > 0 ? 0.12 : 1) : 0;
+  const v = going ? stats.speed * mag * (p.casting > 0 || isShut(p.lattice) ? 0.7 : 1) * stride * (p.bound > 0 ? 0.12 : 1) * (p.shade ? SHADE_PACE : 1) : 0;
   const dashing = p.blinked === 0;
   const take = dashing ? 0 : 1 - Math.exp(-(going ? PICK_UP : p.onGround ? PULL_UP : DRIFT) * dt);
   if (flying && !dashing) {
@@ -4043,7 +4091,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       if (d > 0.5) p.yaw = Math.atan2(dx, dz);
     }
   } else if (p.hover > 0) p.vy += (1.2 - p.vy) * Math.min(1, 12 * dt);
-  else if (!p.dash && !flying) p.vy -= GRAVITY * dt;
+  else if (!p.dash && !flying) p.vy -= GRAVITY * (p.shade ? 3 : 1) * dt;
   if (p.settling && p.plunge === 0) p.vy = Math.max(p.vy, -LET_DOWN);
   p.y += p.vy * dt;
   const roof = wings && !flying ? roofAt(arena, p.x, p.z) : null;
@@ -4095,6 +4143,10 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       letGrudgeGo(sim, loadout);
       continue;
     }
+    if (id === 'shadowtravel' && p.shade) {
+      if (p.shade.t > SHADE_AGAIN) surface(sim, loadout, stats);
+      continue;
+    }
     if (!id || p.spellCd[i] > 0) continue;
     const spell = SPELLS[id];
     const cost = spell.mana * (1 - stats.thrift);
@@ -4103,7 +4155,11 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     sim.used = spell.name;
     p.mana -= cost;
     // (The star's begins when it's gone.)
-    p.spellCd[i] = id === 'grudgestar' ? 0 : spell.cooldown * (1 - stats.ease);
+    if (spell.kind !== 'shade') {
+      surface(sim, loadout, stats);
+      if (spell.element === 'shadow') spendSteeped(sim);
+    }
+    p.spellCd[i] = id === 'grudgestar' || id === 'shadowtravel' ? 0 : spell.cooldown * (1 - stats.ease);
     face(spell.id);
     p.charge = 0;
   }
@@ -5124,7 +5180,7 @@ function chooseTarget(sim: Sim, u: Unit, stats: BattleStats, crowd: Map<Unit | '
       }
   } else for (const o of sim.units) weigh(o);
   // The hired mage is the one they most want dead.
-  if (u.team === 1 && present(p)) consider('player', p.x, p.z, 1 - p.hp / stats.maxHp, 3 + menace);
+  if (u.team === 1 && seen(p, u)) consider('player', p.x, p.z, 1 - p.hp / stats.maxHp, 3 + menace);
   return best;
 }
 
@@ -5825,7 +5881,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
     damageUnit(sim, u, u.burnDps * dt, true, 'arcane', true);
     if ((u.state as UnitState) === 'dead') return;
   }
-  const playerUp = present(p);
+  const playerUp = seen(p, u);
   const boss = u.def.kind === 'boss';
   const radius = 0.45 * u.def.scale;
   const done = () => (u.y = arena.heightAt(u.x, u.z));
@@ -6398,7 +6454,7 @@ function missileHits(sim: Sim, m: Projectile): [Unit | 'player' | 'world' | null
         if (cell) for (const u of cell) if (touches(u)) return [u, null];
       }
   } else for (const u of sim.units) if (touches(u)) return [u, null];
-  if (m.team === 1 && present(p)) {
+  if (m.team === 1 && present(p) && !p.shade) {
     if (isShut(p.lattice)) {
       // (The ball stops it at its skin, whoever inside it was meant for.)
       if (Math.hypot(p.x - m.x, p.y + BALL_UP - m.y, p.z - m.z) < BALL + m.size * 0.5) return ['player', null];
@@ -6996,7 +7052,9 @@ export function startCut(sim: Sim, stats: BattleStats, loadout: Loadout, camYaw:
   if (!def || !present(p) || sim.cut) return false;
   const w = STAFFS[loadout.staff];
   const color = ELEMENT_COLOR_OF[w.element];
-  beginCut(sim, id, def, w.element, w.kind === 'sword' ? (w.color ?? color) : color, stats.power * def.worth, camYaw, false, loadout.staff);
+  beginCut(sim, id, def, w.element, w.kind === 'sword' ? (w.color ?? color) : color, stats.power * def.worth * steep(p, w.element), camYaw, false, loadout.staff);
+  surface(sim, loadout, stats);
+  if (w.element === 'shadow') spendSteeped(sim);
   p.surge = 0;
   sim.used = def.name;
   if (sim.battle) feed(sim.battle, `${def.name}!`);

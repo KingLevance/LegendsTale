@@ -197,13 +197,13 @@ export const PET_HUNTS: [id: string, name: string, description: string, on: Pick
     end: ['Nothing. I’ve opened nine thousand, and there was never anything in there.', 'The outsides were nice, though. I should’ve looked.'],
   }],
   ['gullet', 'The Big Breath In', 'There hasn’t been any wind in Frostmark Pass for a week. All of it went into the same person.', { like: 'pass', biome: 'snow', tier: 4, employer: 'frostmark' }, {
-    name: 'Gullet', element: 'wind', model: 'barbarian', as: 'champion', dye: '#7fd8b8', scale: 2.8, hp: 112, moves: ['grasp', 'ring', 'grasp', 'lines'], at: [-2, -50], seek: 'The wind’s all going the same way', sign: '#a8ffe0',
+    name: 'Gullet', element: 'wind', model: 'barbarian', as: 'champion', dye: '#7fd8b8', scale: 2.8, hp: 104, moves: ['grasp', 'ring', 'lines'], at: [-2, -50], seek: 'The wind’s all going the same way', sign: '#a8ffe0',
     hello: ['Mmf! Mmf mmf!', '...Don’t make me talk! It’ll all get out!'],
     half: ['Mmf! That tickles!'],
     end: ['HAAAAAAAAAAAH.', 'Oh, that’s so much better. I only wanted to see if I could.'],
   }],
   ['temper', 'Three Hundred Years of Shouting', 'A storm’s been standing over the border for a week, and it hasn’t moved. If you listen, there are words in it.', { like: 'border', biome: 'plains', tier: 4, employer: 'verdane' }, {
-    name: 'The Old Temper', element: 'storm', model: 'necromancer', as: 'warlord', dye: '#8d93b8', scale: 2.9, hp: 170, moves: ['marks', 'ring', 'lines', 'grasp', 'marks', 'ring'], at: [-8, -48], seek: 'Walk into the middle of the storm', sign: '#c8d4ff',
+    name: 'The Old Temper', element: 'storm', model: 'necromancer', as: 'boneMage', dye: '#8d93b8', scale: 2.9, hp: 96, moves: ['marks', 'ring', 'lines'], at: [-8, -48], seek: 'Walk into the middle of the storm', sign: '#c8d4ff',
     guards: { name: 'Gust', say: 'EVERYBODY SHOUT!', tell: 'Nothing gets through the Old Temper while the gusts are still blowing!' },
     hello: ['THREE HUNDRED YEARS! AND NOBODY EVER LET ME SAY IT!', 'WHERE IS SHE? SHE KNOWS HOW TO SAY THINGS!'],
     half: ['I’M NOT FINISHED!', 'I’VE HARDLY STARTED!'],

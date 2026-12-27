@@ -356,6 +356,13 @@ export type PropKind =
   // A thin dome of `color`, `r` across, that stops sound: rings spread in it where a voice meets it, and `k` (0..1) is how
   // much brighter than usual it is.
   | 'hush'
+  // (props28.ts.) Black on the ground at (x,z), up to `r` out, open by `k` (0..1), its rim alight by `h`: a splash of it, `m` which
+  // way round; cracked outward in eight by `ty` (0..1); or, `ny` over nought, you in your shadow, that being how far open your
+  // eyes are, going the way (nx,nz) and drawn out behind by `tx`.
+  | 'ink'
+  // A snake up out of a hole at (x,y,z), `r` thick and `h` high at the bend, the back of its head at (tx,ty,tz), looking along
+  // (nx,ny,nz), its mouth open by `m` (radians); gone to pieces by `k` (0..1).
+  | 'nightsnake'
   // (props27.ts.) Leaves on the air about (x,z), up from `y` to `ny` over it and `r` out, blown the way (nx,nz) lies by however
   // much `k` has come to (leave it alone, and they hang where they are); `h` (0..1): swept up and away, wound round by `m`.
   | 'adrift'

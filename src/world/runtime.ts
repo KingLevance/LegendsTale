@@ -33,6 +33,7 @@ import { examView, heeding, hurry, type ExamView } from './exam';
 import { awaits, hurryRival, rivalView, type RivalView } from './rival';
 import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
+import { steepedBy } from './shade';
 import { cutDef } from './cutaway';
 import { type ClimbView, climbLabel, climbView } from './climb';
 import { huntLabel, huntTalk, huntView, hurryHunt, lastWords } from './hunt';
@@ -79,6 +80,8 @@ export interface HudSnapshot {
   slices: number;
   /** Seconds left of Windborne (0: none). */
   winged: number;
+  /** What's stored for your next spell of shadow (0.4: four tenths more), down in your own or just up out of it. */
+  steeped: number;
   /** How much there is on Holdfast's ball (0: nothing). */
   iron: number;
   /** What the mirror has taken in and not given back (0: nothing). */
@@ -824,12 +827,13 @@ export class WorldRuntime {
       power: stats.power,
       slices: p.slices,
       winged: Math.ceil(p.winged ?? 0),
+      steeped: p.shade ? Math.max(0.001, steepedBy(p.shade.t)) : (p.steeped?.more ?? 0),
       iron: p.iron,
       stored: Math.round(p.stored),
       charged: p.charge >= CHARGE_FULL,
       shield: Math.ceil(p.shield),
       spellCd: cd,
-      spellReady: p.spellCd.map((c, i) => c === 0 && (p.mana >= this.spellMana[i] || (!!p.grudge && this.view.spells[i] === 'grudgestar'))) as [boolean, boolean, boolean],
+      spellReady: p.spellCd.map((c, i) => c === 0 && (p.mana >= this.spellMana[i] || (!!p.grudge && this.view.spells[i] === 'grudgestar') || (!!p.shade && this.view.spells[i] === 'shadowtravel'))) as [boolean, boolean, boolean],
       spells: this.view.spells,
       wheel: this.ring().length,
       peek: this.peek(),

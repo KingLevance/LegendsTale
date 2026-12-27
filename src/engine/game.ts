@@ -367,7 +367,7 @@ function tell(hero: Hero, contract: string, victory: boolean, { rival, papers: r
   if (contract === LANTERN_ID && following(hero)) return victory ? { hero: { ...hero, story: { ...at, rime: true } }, note: { followed: true } } : { hero, note: {} };
   // (Won is done, whether or not you and Perrin settled anything.)
   if (at.pick === contract && !at.helped) return victory ? { hero: { ...hero, story: { ...at, helped: true, last: contract } }, note: { helped: contract } } : { hero, note: {} };
-  if (at.choice && contract === KING[at.choice] && !at.ending) return victory && ending ? { hero: { ...(hero.spells.includes(KINGS_SPELL) ? hero : learn(hero, KINGS_SPELL)), gold: hero.gold + ENDED_GOLD, staffs: [...new Set([...hero.staffs, KINGS_SWORD])], story: { ...at, ending } }, note: { ended: ending } } : { hero, note: {} };
+  if (at.choice && contract === KING[at.choice] && !at.ending) return victory && ending ? { hero: { ...(hero.spells.includes(KINGS_SPELL) ? hero : learn(hero, KINGS_SPELL)), aside: false, gold: hero.gold + ENDED_GOLD, staffs: [...new Set([...hero.staffs, KINGS_SWORD])], story: { ...at, ending } }, note: { ended: ending } } : { hero, note: {} };
   if (!rival || !RISING[contract]) return { hero, note: {} };
   const s = storyOf(hero);
   const fresh = !s.clues.includes(contract);

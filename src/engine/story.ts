@@ -4,7 +4,7 @@
 
    The contracts open one at a time (see contractLock in game.ts), but a save from before they did may have won them in any
    order, so nothing said on one leans on another. */
-import { ENDING, free, isKing, jobOf, KING, PERRIN_AFTER, PICKING, SUMMONS, VENN_AFTER_ALL, type Ending } from './after';
+import { ENDING, free, isKing, jobOf, KING, PERRIN_AFTER, PICKING, SUMMONS, VENN_AFTER_ALL, VENN_STAIR, type Ending } from './after';
 import { CONTRACTS, SPELLS } from './content';
 import { featherLeft, hangsAt, pellWaiting, type Feather } from './feather';
 import { HEIR } from './heir';
@@ -338,6 +338,7 @@ export const vennSays = (hero: Hero) => {
   if (vennWaiting(hero)) return VENN_AWAY;
   const n = Object.values(hero.completed).reduce((a, k) => a + k, 0);
   const { choice, revealed, ending } = storyOf(hero);
+  if (ending && !hero.stair) return VENN_STAIR[free(ending) ? 'free' : 'sit'];
   const list = ending ? VENN_AFTER_ALL[free(ending) ? 'free' : 'sit'] : choice ? CHOICE[choice].venn : revealed ? VENN_AFTER : VENN;
   return list[n % list.length];
 };

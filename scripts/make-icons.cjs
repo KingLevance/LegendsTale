@@ -171,6 +171,8 @@ const ICONS = {
   dowser: ['frost', ''],
   quartermaster: ['wind', ''],
   windborne: ['wind', ''],
+  nestofnight: ['shadow', ''],
+  shadowtravel: ['shadow', ''],
   // --- What's on the King's Stair (stairgifts.ts), besides its forms, weapons and scrolls
   purse: ['arcane', ''],
   kingsmark: ['royal', ''],

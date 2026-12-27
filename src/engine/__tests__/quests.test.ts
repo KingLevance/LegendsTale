@@ -1,9 +1,12 @@
 /* The weapons nobody sells: every one has a quest, and every quest can be got to the end of. */
 import { describe, expect, it } from '@jest/globals';
+import { epilogue } from '../after';
+import { boardTab, openContracts } from '../board';
 import { CONTRACT_BY_ID, HUNTS, OUTFITS, STAFFS } from '../content';
 import { battleStats, contractLock, newGame, rankOf, reduce } from '../game';
+import { trackedGoal } from '../goal';
 import { asker, giver, nextStep, petMeeting, petWaiting, QUEST_LIST, questDone, questFor, QUESTS, stepsDone, STORIED, underWay, waiting, wordWith } from '../quests';
-import { storyOf } from '../story';
+import { CLUES, storyOf, vennSays } from '../story';
 import type { GameState } from '../types';
 
 const start = (renown = 5000): GameState => {
@@ -103,5 +106,23 @@ describe('quests', () => {
     expect(s.hero.staffs.filter((x) => x === 'demonblade')).toHaveLength(1);
     expect(s.hero.storied).toEqual(['demonblade']);
     expect(s.hero.outfits).toContain('hellkin');
+  });
+});
+
+describe('after the story', () => {
+  const done = (more: object = {}) => ({ ...over(start(), 'none').hero, story: { clues: [...CLUES], met: 6, beaten: 6, revealed: true, choice: 'overthrow', heard: true, warned: true, caused: 'overthrow', settled: 'overthrow', founder: true, summoned: true, pick: 'escort', helped: 'escort', ending: 'finish' } as never, quests: {}, ...more });
+  it('says there’s a Stair till they’ve been up it, and then who to ask about a pet', () => {
+    const all = Object.fromEntries(QUEST_LIST.filter((q) => !q.pet).map((q) => [q.id, q.steps.length]));
+    const first = trackedGoal(done())!;
+    expect([first.title, first.who, first.side]).toEqual(['The King’s Stair', 'venn', undefined]);
+    expect(boardTab(done())).toBe('contracts');
+    expect(openContracts(done())[0].id).toBe('stair');
+    expect(vennSays(done())).toContain('tower in the clouds');
+    const next = trackedGoal(done({ stair: 1, quests: all }))!;
+    expect([next.title, next.who]).toEqual(['Strange Animals', 'fire']);
+    expect(trackedGoal(done({ stair: 1, quests: all, pets: { emberbear: 0 } }))).toBeNull();
+    // (And before it's over, not a word of either.)
+    expect(trackedGoal(start().hero)?.title).not.toBe('The King’s Stair');
+    for (const e of ['finish', 'spare', 'sit', 'open'] as const) expect(epilogue(e, e === 'open' ? 'uphold' : 'overthrow').at(-1)!.text).toMatch(/King’s Stair.*Contracts tab.*pet/);
   });
 });

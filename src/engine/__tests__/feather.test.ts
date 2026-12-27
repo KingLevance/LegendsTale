@@ -5,7 +5,7 @@ import { SPELLS } from '../content';
 import { newGame, reduce } from '../game';
 import { ENOUGH, featherLeft, hangsAt, MAP_WIDE, OWN, PALACE, PELL_SCROLLS, pellSays, pellWaiting, PLACES, pullFrom } from '../feather';
 import { trackedGoal } from '../goal';
-import { giver, QUEST_LIST, waiting } from '../quests';
+import { asker, QUEST_LIST, waiting } from '../quests';
 import { CLUES, plazaTalk, type Story, storyGoal, storyOf } from '../story';
 import type { GameState } from '../types';
 
@@ -75,9 +75,11 @@ describe('Pell’s feather', () => {
   });
 });
 
-it('has every quest asked by one teacher and finished with the same one', () => {
+it('has every quest asked by one teacher and finished with the same one, or with the pet they sent you after', () => {
   for (const q of QUEST_LIST) {
     const talks = q.steps.flatMap((s) => (s.kind === 'talk' ? [s.who] : []));
-    expect([q.id, talks[0], talks[talks.length - 1]]).toEqual([q.id, giver(q), giver(q)]);
+    const last = q.steps[q.steps.length - 1];
+    const end = last.kind === 'meet' ? last.pet : talks[talks.length - 1];
+    expect([q.id, talks[0], end]).toEqual([q.id, asker(q), q.pet ?? asker(q)]);
   }
 });

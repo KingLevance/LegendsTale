@@ -32,6 +32,7 @@ import type { Arena, Crater, Obstacle } from './arena';
 import { warmFx } from './fxkit';
 import { endVoice, playSfx, playVoice, SfxId } from '../audio/sound';
 import { HUSH, riseAt, VOICED } from '../audio/voices';
+import { sunk } from './shade';
 import { FADING, GALE, GALE_CORE, ROLL } from './wings';
 import { jolt, quake, tremble } from '../ui/haptics';
 import { Backdrop } from './backdrop';
@@ -552,6 +553,8 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   downburst: { clip: 'Spellcast_Raise', time: 0.9 },
   eyeofstorm: { clip: 'Spellcast_Long', time: 1.4 },
   graspingdark: { clip: 'Spellcast_Long', time: 1.2 },
+  nestofnight: { clip: 'Spellcast_Raise', time: 0.9 },
+  shadowtravel: { clip: 'Spellcast_Shoot', time: 0.3 },
   nightpiercer: { clip: 'Throw', time: 0.7 },
   eclipse: { clip: 'Spellcast_Raise', time: 1.6 },
   riftrend: { clip: '1H_Melee_Attack_Slice_Diagonal', time: 0.5 },
@@ -3091,12 +3094,14 @@ export class WorldScene {
     at.y = p.y;
     at.z = p.z;
     at.yaw = Number.isNaN(hs.yaw) ? p.yaw : hs.yaw;
-    at.dash = cut || tr || p.down > 0 || p.wings?.open ? null : p.dash;
+    at.dash = cut || tr || p.shade || p.down > 0 || p.wings?.open ? null : p.dash;
     at.root = h.root;
+    // (Down in your shadow, or on your way there.)
+    const under = tr ? 0 : sunk(p.shade, cut ? 0 : p.rising);
     const held = dashes.update(at, this.particles, this.light);
     const gone = cut || tr ? NOT_TAKEN : dashes.taken;
     const waiting = tr?.kind === 'drop' && tr.intro !== undefined && tr.intro < INTRO_TIME;
-    h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden && !sim.aloft && !gone.hidden;
+    h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden && !sim.aloft && !gone.hidden && under < 0.98;
     // (On your bed there's nothing in your hands, and your hat and cape are off.)
     const lying = !!p.bed;
     this.drawArms(sim, dt, !cut?.bare && !lying);
@@ -3104,7 +3109,7 @@ export class WorldScene {
       hs.lying = lying;
       this.undress(lying);
     }
-    h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0) + gone.lift, p.z);
+    h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0) + gone.lift - 2.4 * under, p.z);
     // (Turning takes a moment, not a frame, unless a script or a journey has you.)
     if (cut || tr || Number.isNaN(hs.yaw)) hs.yaw = p.yaw;
     else {
