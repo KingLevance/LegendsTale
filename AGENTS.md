@@ -327,6 +327,9 @@ that it no longer fits, update the script; don't just delete it.
   `HATS` in content.ts) is the rigid hat mesh off another figure's head, or one of two made in characters.ts (crown,
   straw hat), set on the same `head` bone. Only outfits marked `hats` in `OUTFITS` take one (the others' headgear is
   their head). A model the hero needs that isn't loaded yet is fetched before the hero is rebuilt (`heroModels`).
+- Magacia's castle (the Concord's tower) stands level with the plaza at the end of a straight road from the fountain, and
+  you go in at its front: where it is, its face and where you stand are `CASTLE` in `places.ts`, and its door's built in
+  `castledoor.ts`. The Contract Board and portal are to the left of that road (`BOARD`): keep the road clear.
 - The King and the King's Stair are meant to be hard, and to be won by getting out of the way: neither gives much away
   while they're on their feet (`SHUT` in `king.ts` and `hunt.ts`), and whoever isn't caught by any of what they've just
   done gets an opening (`spent`, `open`), when a blow's worth about three of the others and a special move two to three (`WIDE`,

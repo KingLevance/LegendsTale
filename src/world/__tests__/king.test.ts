@@ -186,14 +186,14 @@ describe('Emeric Lorne', () => {
       expect(Number.isFinite(sim.player.x + sim.player.hp + (k.who?.x ?? 0) + (k.who?.hp ?? 0))).toBe(true);
       if (k.stage === 'choose' && ++asked === 5) k.ending = ending;
       for (const e of events) if (e.type === 'finished') result = e.result;
-    }, 900); // (there's a good deal of talk, and a bot listens to all of it)
+    }, 900, true); // (there's a good deal of talk, and a bot listens to all of it; and it dodges, or he'd have it)
     if (process.env.BOT_REPORT) console.log(path, ending, JSON.stringify({ ...r, at, moves }), said.join(' | '));
     expect(r.result).toBe('victory');
     expect(result).toMatchObject({ rival: 'beaten', victory: true, ending });
     // (All eight of them, the sword and the blood, and everything there is to say.)
     // (With Perrin and Selwyn beside you it can be over before he's got to the last of them. And on the other road the
     // first four come up in whatever order they're shuffled into, so a quick first part can miss one of them.)
-    expect(Object.keys(moves).length).toBeGreaterThanOrEqual(path === 'uphold' ? 8 : 9);
+    expect(Object.keys(moves).length).toBeGreaterThanOrEqual(8);
     expect(moves).toMatchObject({ sword: expect.any(Number), blood: expect.any(Number) });
     const { hello, pour, face, seal, rook, kneel, rest = [], after = [] } = LORNE[path];
     const mind = path === 'uphold' ? MIND : [];

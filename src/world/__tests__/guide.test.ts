@@ -8,7 +8,8 @@ import { seated, TOWER, WAR } from '../../engine/tower';
 import type { Hero } from '../../engine/types';
 import { whoAt } from '../arena';
 import { wayOf } from '../guide';
-import { makeBattleSim, makeHubSim, makeSchoolSim, makeTowerSim } from '../sim';
+import { makeInput } from '../input';
+import { makeBattleSim, makeHubSim, makeSchoolSim, makeTowerSim, step as tick } from '../sim';
 
 const base = newGame(3, 'Aria', 'fire').hero;
 const hero = (over: Partial<Hero>): Hero => ({ ...base, licensed: true, renown: 5000, ...over });
@@ -74,5 +75,24 @@ describe('the arrow', () => {
     const off = reduce(s, { type: 'guide' });
     expect(off.hero.unguided).toBe(true);
     expect(reduce(off, { type: 'guide' }).hero.unguided).toBe(false);
+  });
+
+  it('has a clear road from the fountain straight up to the castle’s own door, and you don’t walk through the walls', () => {
+    const near: (string | undefined)[] = [];
+    for (const x of [-4, 0, 4, 7]) {
+      const sim = makeHubSim(stats);
+      const p = sim.player;
+      Object.assign(p, { x, z: x ? -18 : -6 });
+      const input = Object.assign(makeInput(), { moveY: 1 });
+      for (let t = 0; t < 14; t += 1 / 30) {
+        tick(sim, input, stats, base.loadout, 1 / 30);
+        if (x === 0) expect(Math.abs(p.x)).toBeLessThan(0.3);
+      }
+      // (Up against the front of it: near enough to touch, and not in it.)
+      if (Math.abs(x) < 5) expect(p.z).toBeLessThan(-46.5);
+      expect(p.z).toBeGreaterThan(-51.5);
+      near.push(sim.near?.id);
+    }
+    expect(near[1]).toBe('tower');
   });
 });
