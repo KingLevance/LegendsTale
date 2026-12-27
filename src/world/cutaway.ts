@@ -377,6 +377,9 @@ export type PropKind =
   // (props29.ts.) The northern lights, hung `r` out all round (x,y,z): `h` of them come (0..1); `m`: come down to (tx,ty,tz)
   // (0..1); `k`: how much they flare.
   | 'northlight'
+  // (props30.ts.) A pit of sand on the ground at (x,z), up to `r` out, open by `h` (0..1), turned so far (`m`), gone to
+  // stone by `k`; `ny`: how much of `color` there is down in it.
+  | 'quicksand'
   // Snow heaped up on (x,y,z): `r` out (`ny` of that the way (nx,nz) lies), `h` tall, broken open by `k`; `m`: which one it is.
   | 'drift'
   // A ball of it, `r` from its middle to its edge, rolled by `m` (radians) the way (nx,nz) lies.
@@ -691,6 +694,10 @@ export interface ActKit extends CutKit {
   stun(u: Unit, sec: number): void;
   /** Locusts on them, for this long (the great, not so long): they fight nobody, and swat. Says whether they mind. */
   pester(u: Unit, sec: number): boolean;
+  /** Down into the ground by `by` more (as a share of how tall they are; less than 0: let go of altogether), to `most` at the
+   *  deepest, the great only to `great`; and slowed. They're held there a moment, then get out by themselves. Says how deep
+   *  they are (0: it can't take them). */
+  mire(u: Unit, by: number, most: number, great: number): number;
   /** Drawn toward a point by this many steps; or thrown back from it. */
   pull(u: Unit, x: number, z: number, by: number): void;
   shove(u: Unit, x: number, z: number, by: number): void;

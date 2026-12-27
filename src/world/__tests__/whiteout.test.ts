@@ -121,7 +121,7 @@ describe('Whiteout', () => {
 
   // (A kind of thing in it and not in the list is a stall the first time it's drawn.)
   it('has all it’s made of ready beforehand', () => {
-    const asked = new Set([...readFileSync('src/world/whiteout.ts', 'utf8').matchAll(/\bprop\([^,]+(?:\([^)]*\)[^,]*)?, '(\w+)'/g)].map((m) => m[1]));
+    const asked = new Set([...readFileSync('src/world/whiteout.ts', 'utf8').matchAll(/\bprop(?:To)?\([^,]+(?:\([^)]*\)[^,]*)?, '(\w+)'/g)].map((m) => m[1]));
     expect(Object.keys(Object.fromEntries(propsOf('wand', ['whiteout']))).sort()).toEqual([...asked].sort());
     expect(cutDef('whiteout')).toBeTruthy();
   });

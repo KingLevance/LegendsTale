@@ -41,7 +41,9 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   | 'windborne'
   // Snakes out of the dark, and your own shadow to go about in (spells12.ts, shade.ts).
   | 'nestofnight'
-  | 'shadowtravel';
+  | 'shadowtravel'
+  // (spells13.ts.)
+  | 'quicksand';
 
 /** What the mage wears: how they look, and what it does for them (see outfits.ts). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin'

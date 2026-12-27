@@ -1,6 +1,7 @@
 /* Everything drawn. It reads the simulation each frame and never changes it: the ground and props are built once, the
    figures, missiles and effects are moved to match the sim. */
 import { GATE_UP, ironGate } from './holdfast';
+import { pitOut } from './spells13';
 import { oldStump } from './woodprops';
 import { namesLeft } from './king';
 import { nextFrame, once, place } from './bones';
@@ -547,6 +548,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   chronolock: { clip: 'Spellcast_Long', time: 1.2 },
   earthenfangs: { clip: 'Spellcast_Raise', time: 0.6 },
   titansthrow: { clip: 'Throw', time: 1 },
+  quicksand: { clip: 'Spellcast_Raise', time: 0.8 },
   worldshaker: { clip: 'Spellcast_Raise', time: 1.5 },
   bulwark: { clip: 'Spellcast_Raise', time: 0.7 },
   vacuumblades: { clip: 'Spellcast_Shoot', time: 0.6 },
@@ -2697,7 +2699,7 @@ export class WorldScene {
         if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), POSE.strike, rx, ry, rz, u.yaw, over, s * 0.8, coatOf(u))) crowd.pawn(coatOf(u), rx, ry, rz, u.yaw, over, s * 0.8);
         continue;
       }
-      const y = u.y + (u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) * 0.1 * s : 0);
+      const y = u.y - (u.sunk ?? 0) + (u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) * 0.1 * s : 0);
       crowd.blob(at.x, u.y, at.z, 1.25 * s, sim.arena.slopeAt?.(at.x, at.z, this.slope));
       if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), pose, at.x, y, at.z, u.yaw, 0, s, coatOf(u))) crowd.pawn(coatOf(u), at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
     }
@@ -2921,6 +2923,8 @@ export class WorldScene {
     this.rubble?.update(dt, this.clock, cut ? { x: cut.shot.x, z: cut.shot.z } : p, (a) => (this.shake = Math.max(this.shake, a)), this.camera.position, !!cut);
     this.scenery?.update(dt, cam.position.x, cam.position.z, p, 1 - this.quality * 0.1);
     this.grass?.update(this.clock, cam.position, p, this.frameNo < 3, !!cut);
+    const pit = this.grass && sim.acts?.find((a) => a.id === 'quicksand');
+    this.grass?.bare(pit ? pit.c.ax : 0, pit ? pit.c.az : 0, pit ? pitOut(pit.c.t, pit.c.rad || 9) : 0);
     if (this.grass) this.grass.mesh.visible = this.quality < 3;
     this.drawGates(sim, dt);
     this.particles.update(dt);
@@ -3994,7 +3998,7 @@ export class WorldScene {
           v.floored = Math.min(1, v.floored);
         }
         // (Thrown by a special move, they fly before they lie.)
-        body.root.position.set(u.x, u.y - Math.max(0, v.deadFor - 2.2) * 1.2 * u.def.scale, u.z);
+        body.root.position.set(u.x, u.y - (u.sunk ?? 0) - Math.max(0, v.deadFor - 2.2) * 1.2 * u.def.scale, u.z);
         body.root.rotation.x = u.air > 0 ? -Math.min(1.2, u.air * 0.25) : 0;
         body.root.scale.setScalar(v.size);
         // (Felled while a special move still holds them: they stay as it has them till it lets go.)
@@ -4011,7 +4015,7 @@ export class WorldScene {
       return;
     }
     body.root.visible = true;
-    body.root.position.set(u.x, u.y, u.z);
+    body.root.position.set(u.x, u.y - (u.sunk ?? 0), u.z);
     const was = Number.isNaN(v.yaw) ? u.yaw : v.yaw;
     // (Turning takes a moment, not a frame; caught up in a special move, it faces as the script says.)
     if (caught || cutting || v.fresh || Number.isNaN(v.yaw)) v.yaw = u.yaw;
@@ -4223,7 +4227,7 @@ export class WorldScene {
       else if (u.torch) m.emissive.set('#ff8a2a');
       else if (u.warden && !u.slow && !u.burn) m.emissive.set('#ffd36a');
       else if (u.shocked) m.emissive.set('#5fd0ff');
-      else if (u.slow > 0) m.emissive.set('#3aa8ff');
+      else if (u.slow > 0 && !u.sunk) m.emissive.set('#3aa8ff');
       else if (u.burn > 0) m.emissive.set('#ff5a10');
       else if (u.strung) m.emissive.set('#ff5d8f');
       else if (u.rook) m.emissive.set(u.rook.king === 'lorne' ? '#fff0c8' : u.rook.arb || u.rook.king ? '#ffb84a' : '#7a4cff');
@@ -4241,7 +4245,7 @@ export class WorldScene {
         this.particles.emit({ x: u.x + (Math.random() - 0.5) * 0.9 * u.def.scale, y: u.y + (0.5 + Math.random() * 1.4) * u.def.scale, z: u.z + (Math.random() - 0.5) * 0.9 * u.def.scale, life: 0.5, size: 0.17, color: '#d8f4ff', fadeTo: '#3a9ad8', gravity: 9 });
       if (u.shocked && Math.random() < dt * 12)
         this.particles.emit({ x: u.x + (Math.random() - 0.5) * u.def.scale, y: u.y + (0.3 + Math.random() * 1.5) * u.def.scale, z: u.z + (Math.random() - 0.5) * u.def.scale, vx: (Math.random() - 0.5) * 5, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5) * 5, life: 0.35, size: 0.16, color: '#ffffff', fadeTo: '#4fc8ff', gravity: 12 });
-      if (u.slow > 0 && Math.random() < dt * 6)
+      if (u.slow > 0 && !u.sunk && Math.random() < dt * 6)
         this.particles.emit({ x: u.x + (Math.random() - 0.5) * u.def.scale, y: u.y + Math.random() * 1.8 * u.def.scale, z: u.z + (Math.random() - 0.5) * u.def.scale, life: 0.7, size: 0.22, color: '#ffffff', fadeTo: '#6fd3ff', gravity: 1 });
     }
     // (Rook beside you, picked out from your soldiers: the storm comes off them.)
@@ -4253,7 +4257,7 @@ export class WorldScene {
       const b = this.bars;
       const size = u.def.kind === 'boss' ? 3 : u.rook ? 1.7 : 1.1;
       const f = Math.max(0.02, u.hp / u.maxHp);
-      const at = this.barP.set(u.x, u.y + u.def.scale * 2.25 + 0.3, u.z);
+      const at = this.barP.set(u.x, u.y - (u.sunk ?? 0) + u.def.scale * 2.25 + 0.3, u.z);
       b.back.setMatrixAt(b.n++, this.barM.compose(at, cam.quaternion, this.barS.set(size, size, size)));
       // (The fill: a touch nearer the eye than its back, and shrunk towards its left end.)
       this.tmp2.set((-(1 - f) / 2) * size, 0, 0.01 * size).applyQuaternion(cam.quaternion).add(at);

@@ -379,7 +379,7 @@ const GRASS_FAR = 27;
 export class Grass {
   readonly mesh: THREE.InstancedMesh;
   private tiles: { key: number; i: number; j: number }[] = [];
-  private uniforms = { uClock: { value: 0 }, uMe: { value: new THREE.Vector3() }, uFar: { value: GRASS_FAR }, uCut: { value: 0 } };
+  private uniforms = { uClock: { value: 0 }, uMe: { value: new THREE.Vector3() }, uFar: { value: GRASS_FAR }, uCut: { value: 0 }, uBare: { value: new THREE.Vector3() } };
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private v = new THREE.Vector3();
@@ -418,7 +418,7 @@ export class Grass {
       Object.assign(shader.uniforms, this.uniforms, { uTip: { value: this.tip } });
       shader.vertexShader = `attribute float aK;
 uniform float uClock, uFar, uCut;
-uniform vec3 uMe;
+uniform vec3 uMe, uBare; // (uBare: gone under for now, round (x, z), z of it out)
 varying float vK;
 ` + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 vK = aK;
@@ -426,6 +426,7 @@ vK = aK;
   vec3 at = instanceMatrix[3].xyz;
   // It sinks away at the edge of what's grown, so none of it is seen to come or go.
   transformed *= 1.0 - smoothstep(uFar * 0.72, uFar, distance(at.xz, cameraPosition.xz));
+  if (uBare.z > 0.0) transformed *= smoothstep(uBare.z - 0.5, uBare.z + 0.3, distance(at.xz, uBare.xy));
   // (Nor does it stand in the picture's way: least of all in a move's own shots, taken from down among it.)
   float away = distance(at.xz, cameraPosition.xz);
   transformed *= mix(smoothstep(0.8, 2.6, away), smoothstep(4.0, 9.0, away), uCut);
@@ -495,6 +496,10 @@ vK = aK;
   }
 
   /** (`all`: every square at once, before the picture's first shown; otherwise one a frame. `cut`: a move is playing.) */
+  /** Nothing growing within `r` of here, for as long as that's said (Quicksand). */
+  bare(x: number, z: number, r: number) {
+    this.uniforms.uBare.value.set(x, z, r);
+  }
   update(clock: number, eye: THREE.Vector3, me: { x: number; y: number; z: number }, all = false, cut = false) {
     this.uniforms.uCut.value = cut ? 1 : 0;
     this.uniforms.uClock.value = clock;

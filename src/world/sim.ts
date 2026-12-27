@@ -97,6 +97,7 @@ import './spells9';
 import './spells10';
 import './spells11';
 import './spells12';
+import './spells13';
 import { SHADE_AGAIN, SHADE_KEEPS, SHADE_MOST, SHADE_PACE, type Shade, type Steeped, steepedBy, SURFACES } from './shade';
 import { CAUGHT, caught, type Gather, MOTE, startGather, stepGathers } from './gather';
 import { SWARM_GREAT, whim } from './locusts';
@@ -518,6 +519,9 @@ export interface Unit {
   screened?: number;
   /** Seconds left of having locusts all over him (see locusts.ts): he's after nobody, and swats. */
   pester?: number;
+  /** How far down in the ground he is, in steps (it's only drawn: he's still where he is), and how long it's got hold of him. */
+  sunk?: number;
+  mired?: number;
   /** Seconds left of lightning going through him (see shocked.ts): he can't lift a finger. */
   shocked?: number;
   /** Seconds left of being kept on one knee by a look from you (see subjugate.ts). */
@@ -1015,8 +1019,16 @@ function flail(sim: Sim, u: Unit, dt: number) {
   u.yaw = way + 0.6 * Math.sin(sim.time * 3 + u.uid);
 }
 
+/** Let go of by the ground, he comes up out of it (at once, if he's been thrown). */
+function climbOut(u: Unit, dt: number) {
+  if (!u.sunk || u.state === 'dead') return;
+  if ((u.mired = Math.max(0, (u.mired ?? 0) - dt)) > 0 && u.air <= 0) return;
+  u.sunk = u.air > 0 ? 0 : Math.max(0, u.sunk - 2.2 * dt);
+}
+
 /** A training dummy: takes what it's given, goes flying, falls, gets up, walks back to its spot; never fights. */
 function stepDummy(sim: Sim, u: Unit, dt: number) {
+  climbOut(u, dt);
   u.flash = Math.max(0, u.flash - dt);
   u.slow = Math.max(0, u.slow - dt);
   if (u.frozen) u.frozen = Math.max(0, u.frozen - dt);
@@ -3552,6 +3564,17 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       u.pester = Math.max(u.pester ?? 0, great ? Math.min(sec, SWARM_GREAT) : sec);
       return true;
     },
+    mire(u, by, most, great) {
+      if (u.state === 'dead') return 0;
+      if (by < 0) return (u.mired = u.sunk = 0);
+      if (u.perch || u.air > 0 || u.kept) return 0;
+      const s = u.def.scale;
+      const big = !movable(u) || u.def.kind === 'brute' || !!u.rook;
+      u.sunk = Math.min((big ? great : most) * s, (u.sunk ?? 0) + by * s);
+      u.mired = 0.25;
+      u.slow = Math.max(u.slow, 0.3);
+      return u.sunk / s;
+    },
     pull(u, x, z, by) {
       if (u.state === 'dead' || !movable(u)) return;
       const dx = x - u.x;
@@ -5757,6 +5780,7 @@ function lent(sim: Sim, own: BattleStats): BattleStats {
 function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<Unit | 'player', number>, tac: Tactics) {
   // (A roll that's caught by something after all is over.)
   if (u.roll && (u.state === 'dead' || u.down > 0 || u.stun > 0 || u.air > 0 || u.vy > 0 || (u.frozen ?? 0) > 0 || u.pester || u.shocked)) u.roll = 0;
+  climbOut(u, dt);
   u.flash = Math.max(0, u.flash - dt);
   u.slow = Math.max(0, u.slow - dt);
   if (u.frozen) u.frozen = Math.max(0, u.frozen - dt);

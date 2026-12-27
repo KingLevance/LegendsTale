@@ -20,6 +20,7 @@ import { lookFor26 } from './props26';
 import { lookFor27 } from './props27';
 import { lookFor28 } from './props28';
 import { lookFor29 } from './props29';
+import { lookFor30 } from './props30';
 import { lookFor19 } from './props19';
 import { lookFor20 } from './props20';
 import { lookFor21 } from './props21';
@@ -111,6 +112,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'sea' || kind === 'nightsky' || kind === 'wyrm' || kind === 'surge' || kind === 'waterball' || kind === 'downpour') return lookFor23(kind);
   if (kind === 'snowkin' || kind === 'drift' || kind === 'snowball' || kind === 'snowstar' || kind === 'snowburst') return lookFor24(kind);
   if (kind === 'northlight') return lookFor29(kind);
+  if (kind === 'quicksand') return lookFor30(kind);
   if (kind === 'phoenix' || kind === 'firebird' || kind === 'emberdusk' || kind === 'cloudsea' || kind === 'quills' || kind === 'stoop' || kind === 'firewall') return lookFor25(kind);
   if (kind === 'kingtower' || kind === 'kingsteps' || kind === 'kingtop' || kind === 'stairsky' || kind === 'echostone') return lookForStair(kind);
   if (kind === 'stairecho') return lookForEcho(kind);
