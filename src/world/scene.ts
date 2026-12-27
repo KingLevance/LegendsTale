@@ -1999,7 +1999,7 @@ export class WorldScene {
     // One somebody else has finished with, if there is one.
     v = this.spare.get(shelfOf(u))?.pop();
     if (v) {
-      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, blows: u.blows, brace: 0, dodge: 0, cheer: 0, floored: 0, knelt: 0, strikeAt: -9, fresh: true, coat: undefined });
+      Object.assign(v, { state: '', flash: u.flash, deadFor: 0, pendingDt: 0, guard: u.guard, blows: u.blows, brace: 0, dodge: 0, cheer: 0, floored: 0, fall: null, hop: null, knelt: 0, strikeAt: -9, fresh: true, coat: undefined });
       v.body.ch?.release();
       v.body.root.rotation.set(0, u.yaw, 0);
       this.scene.add(v.body.root);
