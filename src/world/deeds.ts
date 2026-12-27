@@ -27,6 +27,8 @@ interface Deed {
   line: [number, Stance][];
   /** When it goes back to the beginning of the part that's gone round and round: it's for as long as they're doing it. */
   round?: [number, number];
+  /** Where it's come in at from doing something else, with what's in their hand in their hand already. */
+  from?: number;
   /** There's a page in their hand, from and till when; a light over their palm, likewise. */
   leaf?: [number, number];
   glow?: [number, number];
@@ -98,25 +100,26 @@ export const DEEDS = {
   creep: { line: [[0, AS_THEY_WERE], [0.3, left([0.34, -0.5, 0.46], { sink: 0.17, lean: 0.34, nod: -0.24, lp: 0.3 })]], round: [0.3, 0.3] },
   // ...and stood still: right down, and looking out from under his hat.
   crouch: { line: [[0, AS_THEY_WERE], [0.34, left([0.24, -0.66, 0.5], { walk: 0, drop: 0.46, lean: 0.66, nod: -0.5, rf: [-0.26, 0, -0.3], lf: [0.26, 0, 0.3], rb: 0.6 })]], round: [0.34, 0.34] },
-  // Bowed under a box that's on his back, a hand up to the rope of it.
   // Off the end of the Sky Dock (the rod itself's laid from his hand: see dock.ts). Out with it, over the shoulder and away; and
   // stood there; up on his toes, and all his weight back on it, with a hand out for whatever's coming; and that one got away.
   cast: {
     line: [
-      [0, ANGLING], [0.28, angler([-0.34, 0.42, -0.12], { lean: -0.12, twist: -0.3, look: 0.26, l: [0.3, -0.2, 0.55] })],
-      [0.42, angler([-0.16, 0.1, 0.8], { lean: 0.2, twist: 0.2, look: -0.1, l: [0.34, -0.7, 0.1] })], [0.7, angler([-0.18, -0.18, 0.7], { lean: 0.12, twist: 0.1 })], [0.95, ANGLING],
+      [0, AS_THEY_WERE], [0.3, ANGLING], [0.58, angler([-0.34, 0.42, -0.12], { lean: -0.12, twist: -0.3, look: 0.26, l: [0.3, -0.2, 0.55] })],
+      [0.72, angler([-0.16, 0.1, 0.8], { lean: 0.2, twist: 0.2, look: -0.1, l: [0.34, -0.7, 0.1] })], [1, angler([-0.18, -0.18, 0.7], { lean: 0.12, twist: 0.1 })], [1.25, ANGLING], [2.4, ANGLING], [2.8, AS_THEY_WERE],
     ],
+    from: 0.3,
   },
-  angle: { line: [[0, ANGLING], [1.6, angler([-0.2, -0.46, 0.55], { nod: 0.08, lean: 0.03 })], [3.2, ANGLING]], round: [0, 3.2] },
-  strain: { line: [[0, ANGLING], [0.12, angler([-0.14, -0.3, 0.78], { lean: 0.24, nod: 0.1 })], [0.3, angler([-0.16, -0.36, 0.76], { lean: 0.2, nod: 0.1 })]], round: [0.12, 0.3] },
+  angle: { line: [[0, AS_THEY_WERE], [0.35, ANGLING], [1.95, angler([-0.2, -0.46, 0.55], { nod: 0.08, lean: 0.03 })], [3.55, ANGLING]], round: [0.35, 3.55] },
+  strain: { line: [[0, AS_THEY_WERE], [0.3, ANGLING], [0.42, angler([-0.14, -0.3, 0.78], { lean: 0.24, nod: 0.1 })], [0.52, angler([-0.16, -0.36, 0.76], { lean: 0.2, nod: 0.1 })], [0.62, angler([-0.14, -0.3, 0.78], { lean: 0.24, nod: 0.1 })]], round: [0.42, 0.62] },
   heave: {
     line: [
-      [0, angler([-0.14, -0.3, 0.78], { lean: 0.24 })], [0.2, angler([-0.26, 0.24, 0.42], { lean: -0.24, nod: -0.16, l: [0.26, -0.3, 0.5] })], [0.5, angler([-0.3, 0.1, 0.4], { lean: -0.2, nod: -0.34, l: [0.3, 0.1, 0.6] })],
-      [0.95, angler([-0.3, -0.4, 0.4], { nod: -0.1, l: [0.2, 0.06, 0.66] })], [3, angler([-0.3, -0.42, 0.4], { nod: 0.02, l: [0.2, 0.04, 0.64] })],
+      [0, AS_THEY_WERE], [0.3, angler([-0.14, -0.3, 0.78], { lean: 0.24 })], [0.5, angler([-0.26, 0.24, 0.42], { lean: -0.24, nod: -0.16, l: [0.26, -0.3, 0.5] })], [0.8, angler([-0.3, 0.1, 0.4], { lean: -0.2, nod: -0.34, l: [0.3, 0.1, 0.6] })],
+      [1.25, angler([-0.3, -0.4, 0.4], { nod: -0.1, l: [0.2, 0.06, 0.66] })], [3, angler([-0.3, -0.42, 0.4], { nod: 0.02, l: [0.2, 0.04, 0.64] })], [3.5, AS_THEY_WERE],
     ],
-    round: [2.9, 3],
+    from: 0.3,
   },
-  missed: { line: [[0, angler([-0.2, 0.1, 0.5], { lean: -0.16 })], [0.3, angler([-0.24, -0.5, 0.5], { nod: 0.34, lean: 0.12, l: [0.36, -0.8, 0.2] })], [0.8, ANGLING]] },
+  missed: { line: [[0, AS_THEY_WERE], [0.3, angler([-0.2, 0.1, 0.5], { lean: -0.16 })], [0.6, angler([-0.24, -0.5, 0.5], { nod: 0.34, lean: 0.12, l: [0.36, -0.8, 0.2] })], [1.1, ANGLING], [1.6, ANGLING], [2, AS_THEY_WERE]], from: 0.3 },
+  // Bowed under a box that's on his back, a hand up to the rope of it.
   haul: { line: [[0, AS_THEY_WERE], [0.35, left([-0.06, -0.1, 0.3], { sink: 0.08, lean: 0.36, nod: -0.22 })]], round: [0.35, 0.35] },
   // Something new on: down at one side of it, then the other, arms out; a tug at the front; and that'll do.
   // (What's in the right hand stays where it is: swung about to look at a sleeve, a staff goes through the floor.)
@@ -261,7 +264,8 @@ export class Doing {
     this.left = this.k > 0.01 ? 1 : 0;
     this.id = id;
     // (From one thing that goes on and on to another: straight across, and not by way of standing up.)
-    this.t = !t && this.left && id && (DEEDS[id] as Deed).round ? (DEEDS[id] as Deed).round![0] : t;
+    const deed = id && (DEEDS[id] as Deed);
+    this.t = !t && this.left && deed ? (deed.from ?? deed.round?.[0] ?? 0) : t;
   }
   update(dt: number): { pose: Stance; k: number } | null {
     this.t += dt;
