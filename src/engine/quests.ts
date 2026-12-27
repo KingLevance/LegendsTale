@@ -507,7 +507,7 @@ export const HUNTS: ContractDef[] = [
     end: ['All right. You carry it, then.', 'We’ll come if you need us. We’re all still here.'],
   }),
   foe('chainhouse', 'The Weight on the Gate', 'Drakmoor’s great gate won’t open. The man who looks after the chain hasn’t let go of it for nineteen years.', { like: 'gate', biome: 'ruins', tier: 3, employer: 'drakmoor' }, {
-    name: 'Dunstan', element: 'earth', model: 'blackKnight', as: 'champion', dye: '#b9a58c', holds: 'holdfast', scale: 2.2, hp: 110, moves: ['ring', 'grasp', 'lines', 'ring'], at: [0, -7], seek: 'Go up the road to the great gate', sign: '#ff9a3c',
+    name: 'Dunstan', element: 'earth', model: 'blackKnight', as: 'champion', dye: '#b9a58c', holds: 'holdfast', scale: 2.2, hp: 99, moves: ['ring', 'grasp', 'lines', 'ring'], at: [0, -7], seek: 'Go up the road to the great gate', sign: '#ff9a3c',
     guards: { name: 'Old Gatekeeper', say: 'Gatekeepers! Take hold of the chain with me!', tell: 'Dunstan can’t be hurt while the old gatekeepers have hold of the chain!' },
     hello: ['The gate’s shut. Go home, please.', 'If I let go of this, it’ll take somebody else. So I’m not letting go.'],
     half: ['Don’t pull it! You don’t know what it does to people!'],

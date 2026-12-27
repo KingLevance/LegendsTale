@@ -7,8 +7,9 @@ import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
 import type { GameState, Hero } from '../../engine/types';
 import { boosted, hardAt, makeClimb, STAIR_R } from '../climb';
 import { wayOf } from '../guide';
+import { type Hunt, strikeHunt } from '../hunt';
 import { makeInput } from '../input';
-import { damageObstacle, makeBattleSim, type Sim, type SimEvent, step } from '../sim';
+import { damageObstacle, makeBattleSim, type Sim, type SimEvent, step, type Unit } from '../sim';
 import { climber, GEAR, goUp } from './botPlay';
 
 const hero = (level = 30) => ({ ...newGame(1, 'Bot', 'fire').hero, ...GEAR[4], level, licensed: true, story: { clues: [], met: 0, beaten: 0, revealed: true, settled: true, choice: 'overthrow', ending: 'overthrow' } }) as unknown as Hero;
@@ -220,6 +221,51 @@ describe('the King’s Stair', () => {
     const bare = goUp(100, 1, { ...climber(1), level: 60 });
     expect([bare.took.length, bare.result]).toEqual([0, 'defeat']);
   }, 300000);
+
+  it('has them wide open once you’ve dodged all of what they did, and doing two things at once further up', () => {
+    // (Stood right up against them, too, where there's always another ordinary blow on its way.)
+    const seen = [3, 60].map((from) => {
+      const h = climber(from);
+      const stats = battleStats(h);
+      const sim = makeBattleSim(STAIR, 5, stats, null, null, from);
+      const c = sim.battle!.climb!;
+      sim.player.travel = null;
+      const input = makeInput();
+      const n = { open: 0, shut: 0, both: 0, moves: 0, told: false };
+      let was = 'none';
+      for (let t = 0; t < 60; t += 1 / 30) {
+        if (c.stage === 'choose' && !c.picked) c.picked = c.offer[0];
+        const q = sim.battle!.hunt;
+        const p = sim.player;
+        p.hp = 1e6;
+        // (Up over all of it for the first half, and stood in it for the rest.)
+        if (q && t < 30) Object.assign(p, { y: sim.arena.heightAt(p.x, p.z) + 5, vy: 0 });
+        step(sim, input, stats, h.loadout, 1 / 30);
+        if (!q?.who) continue;
+        q.who.hp = q.who.maxHp;
+        if (q.move !== was && q.move !== 'none') n.moves++;
+        was = q.move;
+        if (q.also) n.both++;
+        n.told ||= /wide open/.test(q.hint ?? '');
+        if ((q.open ?? 0) > 0) n[t < 31 ? 'open' : 'shut']++;
+        // (Open, they're doing nothing whatever: neither one of these nor an ordinary blow.)
+        if ((q.open ?? 0) > 0.05) expect([q.move, q.who.state === 'windup']).toEqual(['none', false]);
+      }
+      return n;
+    });
+    for (const n of seen) {
+      expect(n.moves).toBeGreaterThan(6);
+      expect(n.told).toBe(true);
+      expect(n.open).toBeGreaterThan(60);
+      expect(n.shut).toBeLessThan(n.open);
+    }
+    expect(seen[0].both).toBe(0);
+    expect(seen[1].both).toBeGreaterThan(0);
+    // The same special move does more to somebody who's open.
+    const who = { maxHp: 1000 } as Unit;
+    const at = (open: number) => strikeHunt({ stair: 9, who, guards: [], open } as unknown as Hunt, who, 9999, true, 1);
+    expect(at(1)).toBeGreaterThan(2 * at(0));
+  });
 
   it('can be gone up by a strong mage, who’s kept inside the ring the whole way', () => {
     const h = hero(60);

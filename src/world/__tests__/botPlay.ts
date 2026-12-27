@@ -5,6 +5,7 @@ import { gradeOf, parDps } from '../../engine/grade';
 import type { RivalCall } from '../../engine/story';
 import type { Hero } from '../../engine/types';
 import { makeInput } from '../input';
+import { BURST_WIDE, GAP, LUNGE, SLASH, WALL_SPEED, WAVE_SPEED } from '../king';
 import { deploy, makeBattleSim, step, type Sim, type SimEvent, type Unit } from '../sim';
 import { readOn } from './readOn';
 
@@ -17,8 +18,86 @@ export const GEAR: Record<number, Partial<Hero>> = {
   5: { level: 16, loadout: { staff: 'archstaff', outfit: 'regalia', spells: ['meteor', 'fireball', 'chainlightning'] } },
 };
 
+/** Somebody who reads what's written on the ground: which way to go (in the world), and whether to jump or dash. They look
+    five times a second, think a second ahead along each way they could run, and take whichever gets them hit least; and
+    they only see what's there to be seen. (The other bot never gets out of the way of anything.) */
+export function wary(sim: Sim, foe: { x: number; z: number }, speed: number): { x: number; z: number; jump: boolean; blink: boolean } {
+  const p = sim.player;
+  const b = sim.battle!;
+  const k = b.king?.stage === 'duel' ? b.king : null;
+  const h = b.hunt;
+  const hits = (x: number, z: number, t: number, dt: number) => {
+    const now = (left: number) => left >= t - dt && left < t;
+    const off = (q: { x: number; z: number }) => Math.hypot(x - q.x, z - q.z);
+    const along = (q: { x: number; z: number }, yaw: number) => [(x - q.x) * Math.sin(yaw) + (z - q.z) * Math.cos(yaw), Math.abs((x - q.x) * Math.cos(yaw) - (z - q.z) * Math.sin(yaw))];
+    let n = 0;
+    if (k?.who) {
+      const u = k.who;
+      for (const q of k.discs) if (now(q.t) && off(q) < q.r + 0.4) n++;
+      for (const w of k.walls) {
+        const [at, side] = [(x - k.x) * Math.sin(w.yaw) + (z - k.z) * Math.cos(w.yaw), (x - k.x) * Math.cos(w.yaw) - (z - k.z) * Math.sin(w.yaw)];
+        const s = w.s + WALL_SPEED * Math.max(0, t - Math.max(0, w.wait));
+        if (Math.abs(side - w.gap) > GAP - 0.5) n += Math.abs(at - s) < 1.6 ? 1 : at > s ? 0.05 * Math.abs(side - w.gap) : 0;
+      }
+      if (k.slash && now(SLASH.tell - k.slash.t) && off(u) < SLASH.far + 0.4 && Math.abs(Math.atan2(Math.sin(Math.atan2(x - u.x, z - u.z) - k.slash.yaw), Math.cos(Math.atan2(x - u.x, z - u.z) - k.slash.yaw))) < SLASH.wide + 0.1) n++;
+      if (k.dash && now(LUNGE.tell - k.moveT + 0.1)) {
+        const [ahead, side] = along(u, k.dash.yaw);
+        if (ahead > -1 && ahead < k.dash.far + 2 && side < LUNGE.wide + 0.4) n++;
+      }
+      if (k.pull && off(u) < BURST_WIDE + 1) n += 0.12;
+      if (k.tether && off(u) < 15) n += 0.03;
+      n += Math.max(0, Math.hypot(x - k.x, z - k.z) - k.r + 1) * 0.05;
+    }
+    if (h) {
+      for (const m of h.marks) if (now(m.t) && off(m) < 3.2) n++;
+      for (const l of h.lines) {
+        const [ahead, side] = along(l, l.yaw);
+        if (now(l.t) && ahead > 0 && ahead < 26 && side < 1.5) n++;
+      }
+      if (h.grasp && now(1.2 - h.grasp.t) && off(h.grasp) < 3) n++;
+    }
+    for (const u of sim.units) if (u.team === 1 && u.state === 'windup' && u.def.kind === 'boss' && h?.move === 'none' && now(u.timer) && off(u) < 6.4) n++;
+    return n;
+  };
+  const rings = k ? k.rings : (h?.waves ?? []);
+  const jump = rings.some((w) => {
+    const far = Math.hypot(p.x - w.x, p.z - w.z);
+    return !w.hit && w.r > 0 && far > w.r && far - w.r < (k ? WAVE_SPEED : 15) * 0.22;
+  });
+  const s = k?.sweep;
+  const round = s && s.t > s.from - 0.1 && k?.who ? [0, Math.PI].slice(0, s.arms).some((a) => {
+    const to = Math.atan2(p.x - k.who!.x, p.z - k.who!.z) - s.yaw - a;
+    const left = (Math.atan2(Math.sin(to), Math.cos(to)) * Math.sign(s.rate)) / Math.abs(s.rate);
+    return left > 0 && left < 0.24;
+  }) : false;
+  const d = Math.hypot(foe.x - p.x, foe.z - p.z) || 1;
+  const goes = (v: number, for_: number) => {
+    let best = { x: 0, z: 0, n: 1e9 };
+    for (let i = 0; i <= 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const [x, z] = i === 16 ? [0, 0] : [Math.sin(a), Math.cos(a)];
+      let n = 0;
+      for (let t = 0.1; t <= 1.3; t += 0.1) n += hits(p.x + x * v * Math.min(t, for_), p.z + z * v * Math.min(t, for_), t, 0.1);
+      // (Otherwise: round them, nine metres off or so.)
+      const then = Math.hypot(foe.x - p.x - x * 4, foe.z - p.z - z * 4);
+      n += Math.abs(then - 9) * 0.012 - (((foe.z - p.z) * x - (foe.x - p.x) * z) / d) * 0.02;
+      if (n < best.n) best = { x, z, n };
+    }
+    return best;
+  };
+  const walk = goes(speed, 9);
+  const dash = walk.n > 0.8 ? goes(speed * 1.6, 0.5) : walk;
+  return { ...(dash.n < walk.n - 0.5 ? dash : walk), jump: jump || round, blink: dash.n < walk.n - 0.5 };
+}
+/** ...and into the buttons, the camera being on whoever it is. */
+function steer(sim: Sim, input: ReturnType<typeof makeInput>, foe: { x: number; z: number }, speed: number) {
+  const go = wary(sim, foe, speed);
+  const [s, c] = [Math.sin(input.camYaw), Math.cos(input.camYaw)];
+  Object.assign(input, { moveX: go.x * c - go.z * s, moveY: -(go.x * s + go.z * c), jump: input.jump || go.jump, blink: go.blink });
+}
+
 /** Stand off from the nearest foe, face it, hold fire, throw spells when ready, blink away when crowded. */
-export function play(contract: string, hero: Hero, seed: number, call: RivalCall | null = null, watch?: (sim: Sim, t: number, events: SimEvent[]) => void, most = 600) {
+export function play(contract: string, hero: Hero, seed: number, call: RivalCall | null = null, watch?: (sim: Sim, t: number, events: SimEvent[]) => void, most = 600, careful = false) {
   const stats = battleStats(hero);
   const sim = makeBattleSim(contract, seed, stats, call);
   deploy(sim, stats, hero.loadout); // dropped in by portal, as in the game
@@ -27,6 +106,7 @@ export function play(contract: string, hero: Hero, seed: number, call: RivalCall
   let falls = 0;
   let wasDown = false;
   const was = { x: 0, z: 0, t: 0, side: 0, tries: 0 };
+  let held = [0, 0];
   for (; t < most && !sim.battle!.result; t += 1 / 30) {
     const p = sim.player;
     // (It reads as fast as anybody, and goes on.)
@@ -66,7 +146,18 @@ export function play(contract: string, hero: Hero, seed: number, call: RivalCall
       Object.assign(input, { moveY: to ? 1 : 0, moveX: to ? Math.sin(t * 0.7) * 0.8 : 0, cast: mind.armed, blink: false });
       input.spells.fill(false);
     }
+    if (careful && !mind && p.down <= 0) {
+      const foe = sim.battle!.king?.stage === 'duel' ? sim.battle!.king.who! : near;
+      if (foe) input.camYaw = Math.atan2(p.x - foe.x, p.z - foe.z);
+      input.jump = false;
+      if (foe && Math.round(t * 30) % 6 === 0) steer(sim, input, foe, stats.speed);
+      else if (foe) Object.assign(input, { moveX: held[0], moveY: held[1], blink: false });
+      held = [input.moveX, input.moveY];
+      const k = sim.battle!.king;
+      if (p.surge >= 1 && foe && nd < 16 && (!k || k.spent > 0.2)) input.special = true;
+    }
     const events = step(sim, input, stats, hero.loadout, 1 / 30);
+    if (careful) input.special = false;
     watch?.(sim, t, events);
   }
   const b = sim.battle!;
@@ -86,7 +177,7 @@ export function climber(n: number, more: Partial<Hero> = {}): Hero {
 /** Up the Stair from `from`, for `steps` steps or till they've fallen for the last time: how long each took, and how much of
     their health it cost. They keep off, go round, dash when they can and jump the waves: about as well as a careful player
     who's half watching something else. */
-export function goUp(from: number, steps: number, hero: Hero, seed = 3) {
+export function goUp(from: number, steps: number, hero: Hero, seed = 3, careful = false) {
   const stats = battleStats(hero);
   const sim = makeBattleSim(STAIR, seed, stats, null, null, from);
   const c = sim.battle!.climb!;
@@ -98,6 +189,7 @@ export function goUp(from: number, steps: number, hero: Hero, seed = 3) {
   let hp = 0;
   let fought = 0;
   let began = -1;
+  let held = [0, 0];
   sim.player.travel = null;
   for (let t = 0; t < 1500 * steps && !sim.battle!.result && c.at < from + steps; t += 1 / 30) {
     const p = sim.player;
@@ -119,6 +211,15 @@ export function goUp(from: number, steps: number, hero: Hero, seed = 3) {
     const wave = sim.battle!.hunt?.waves.some((w) => !w.hit && w.r > 0 && Math.hypot(p.x - w.x, p.z - w.z) - w.r < 3.5 && Math.hypot(p.x - w.x, p.z - w.z) > w.r) ?? false;
     Object.assign(input, { moveX: Math.sin(t * 0.9) > 0 ? 0.8 : -0.8, moveY: nd > 14 ? 1 : nd < 8 ? -1 : 0, cast: !!near, jump: wave, blink: !!near && nd < 5 && Math.floor(t * 30) % 20 === 0, special: !!near && p.surge >= 1 });
     if (near) input.spells.fill(true);
+    if (careful && near) {
+      // (It's kept for when they're open.)
+      if ((sim.battle!.hunt?.open ?? 0) <= 0.2) input.special = false;
+      if (Math.round(t * 30) % 6 === 0) {
+        input.jump = false;
+        steer(sim, input, sim.battle!.hunt?.who ?? near, stats.speed);
+        held = [input.moveX, input.moveY];
+      } else Object.assign(input, { moveX: held[0], moveY: held[1], blink: false });
+    }
     step(sim, input, stats, hero.loadout, 1 / 30);
     input.special = input.blink = input.jump = false;
   }

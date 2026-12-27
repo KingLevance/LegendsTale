@@ -255,7 +255,7 @@ const ROOK_SPENT = 1.5;
 /** Arbiter Selwyn's. */
 const ARB_HP = 100;
 /** ...and the King's, over all three parts of it. */
-const KING_HP = 310;
+const KING_HP = 400;
 const ROOK_WAR_GROW = 0.14;
 /** ...and in the war you picked, over what he'd have on any other day. */
 const ROOK_LAST = 1.3;
@@ -1245,7 +1245,9 @@ function onTheirFeet(sim: Sim) {
 function arriveStep(sim: Sim, b: Battle, n: number, x: number, z: number, own: BattleStats) {
   const def = stepAt(n);
   const hard = hardAt(n, own);
-  b.hunt = { ...makeHunt({ ...b.contract, hunt: def }, { x, z }), wait: 2.6, harm: hard.harm, quick: hard.quick };
+  b.hunt = { ...makeHunt({ ...b.contract, hunt: def }, { x, z }), wait: 2.6, harm: hard.harm, quick: hard.quick, stair: n };
+  // (They get to know you better all the way up.)
+  sim.keen = Math.min(1, 0.2 + 0.04 * n);
   const up = (o: Pick<HuntDef, 'name' | 'element' | 'model' | 'as' | 'scale'>, x: number, z: number, share: number, you = false) => {
     const u = spawnUnit(sim, 1, 'boss', x, z, 1);
     // (Nothing's strong against you.)

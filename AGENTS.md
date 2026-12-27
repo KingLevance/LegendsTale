@@ -327,6 +327,12 @@ that it no longer fits, update the script; don't just delete it.
   `HATS` in content.ts) is the rigid hat mesh off another figure's head, or one of two made in characters.ts (crown,
   straw hat), set on the same `head` bone. Only outfits marked `hats` in `OUTFITS` take one (the others' headgear is
   their head). A model the hero needs that isn't loaded yet is fetched before the hero is rebuilt (`heroModels`).
+- The King and the King's Stair are meant to be hard, and to be won by getting out of the way: neither gives much away
+  while they're on their feet (`SHUT` in `king.ts` and `hunt.ts`), and whoever isn't caught by any of what they've just
+  done gets an opening (`spent`, `open`), when a blow's worth about three of the others and a special move two to three (`WIDE`,
+  `RIDE`). To check a change there, play it twice with the bot: `play(..., careful = true)` and `goUp(..., careful = true)`
+  read what's written on the ground and keep their special for an opening; without it nobody dodges. The first should
+  come through with hardly a fall, the second should pay for it.
 - What there is to win on the King's Stair is the `LADDER` in `src/engine/stairgifts.ts`, one thing for each of a hundred
   steps: a form, a weapon or spell (the first on its list they haven't got; if they've got them all, or the form, it's gold,
   and every preview says so), a weapon to be kingforged, a small gain, help for the climb, a trail, a title or a purse; past

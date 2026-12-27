@@ -62,7 +62,7 @@ export function meantFor(n: number): BattleStats {
   return battleStats({ level, renown: RANKS[Math.min(RANKS.length - 1, 5 + Math.floor(n / 4))].renown, loadout: { staff: 'archstaff', outfit: 'regalia', spells: [] } });
 }
 /** How tough whoever's on it is, in health; what one of their blows does; and how much worse, and quicker, than usual the
-    rest of what they do is, for a mage of this much health. The first ten are as they always were. Past them you're going
+    rest of what they do is, for a mage of this much health. Past the first ten you're going
     up with more and more to help you, so they're made to outlast that: `long` is set by how the bot gets on (see
     climb.test.ts), so that a step takes about half a minute at the twentieth, special moves and all, one and a half at the fiftieth, and
     three at the hundredth. No one blow ever takes more than two thirds of you. */
@@ -73,10 +73,12 @@ export function hardAt(n: number, own: BattleStats) {
   // (The last ten are up against somebody who's got nearly all there is, and has every weapon made over half way through.)
   const last = n === SUMMIT ? 1.2 : lap >= ROUNDS.length - 1 ? 1.1 : 1;
   const long = 1 + 1.9 * (1 - Math.exp(-past / 35));
+  // (Nobody comes here till the story's told, with everything they've won on them: the first steps are for them too.)
+  const early = 1 + 0.7 * Math.exp(-(n - 1) / 28);
   return {
-    hp: Math.round(m.power * stepAt(n).hp * 1.2 * (1 + 0.25 * lap) * long * (n === SUMMIT ? 1.25 : last)),
+    hp: Math.round(m.power * stepAt(n).hp * 1.2 * (1 + 0.25 * lap) * long * early * (n === SUMMIT ? 1.25 : last)),
     blow: (m.maxHp * 0.085 + m.ward) * (1 + 0.032 * past) * last,
-    harm: Math.min(3.2, Math.max(0.55, m.maxHp / own.maxHp)) * (1.35 + 0.05 * Math.min(20, n)) * (1 + 0.015 * past) * last,
+    harm: Math.min(3.2, Math.max(0.85, m.maxHp / own.maxHp)) * (1.75 + 0.03 * Math.min(20, n)) * (1 + 0.015 * past) * last,
     quick: Math.max(0.62, 1 - 0.022 * (n - 1)) * (1 - 0.0048 * Math.min(90, past)),
   };
 }

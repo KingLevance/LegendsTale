@@ -45,7 +45,7 @@ export interface Hunt {
   called: number;
   guards: Unit[];
   link: number;
-  ridden?: { key: number; dealt: number };
+  ridden?: { key: number; dealt: number; open?: boolean };
   /** On the King's Stair (see climb.ts): how much worse than usual what they do is, and how much quicker. */
   harm?: number;
   quick?: number;
@@ -61,6 +61,15 @@ export interface Hunt {
   hintLeft: number;
   /** When you were last told that they're guarded. */
   told: number;
+  /** Up the King's Stair: which step (they fight harder there, and leave themselves open: see `OPEN`); what else is coming
+      on top of what they're at, and when; whether anything's caught you since they began on it; how much longer they're
+      open for; and whether you've been told what that's worth. */
+  stair?: number;
+  also?: { move: HuntMove; at: number };
+  caught?: boolean;
+  open?: number;
+  ends?: boolean;
+  shown?: boolean;
   /** Down, and saying the last of it: the field waits for that. */
   over: boolean;
 }
@@ -90,6 +99,18 @@ const HARM = { marks: 0.11, ring: 0.13, lines: 0.13, grasp: 0.05 };
 const RIDE = 0.22;
 /** When they call their guards: at these shares of their health. */
 const CALLS = [0.7, 0.35];
+/** On the Stair, what a blow of yours is worth while they're on their feet, and while they're open: get clear of all of
+    what they've just done, and they are, for this long. */
+const SHUT = 0.72;
+const WIDE = 1.75;
+const OPEN = 2;
+/** ...and the most of them one special move can take, begun in the one or the other: it's worth saving. */
+const RIDE_SHUT = 0.09;
+const RIDE_WIDE = 0.24;
+/** ...how likely they are to do two things at once, by the step; and what goes with what, so there's always a way out of
+    both (the ring's jumped, and all the rest you get out from under). */
+const pairs = (n: number) => (n < 4 ? 0 : Math.min(0.85, 0.2 + 0.012 * n));
+const WITH: Record<HuntMove, HuntMove> = { marks: 'ring', ring: 'marks', lines: 'ring', grasp: 'lines' };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function say(h: Hunt, lines: string[]) {
@@ -106,6 +127,8 @@ export function hurryHunt(h: Hunt) {
 }
 /** What's being said, a line at a time, for as long as it takes to read. */
 export function talkHunt(h: Hunt, dt: number) {
+  // (Here, not in `stepHunt`: they're reeling while it lasts, and that waits till they aren't.)
+  h.open = Math.max(0, (h.open ?? 0) - dt);
   h.hintLeft = Math.max(0, h.hintLeft - dt);
   if ((h.lineLeft -= dt) > 0 || (lastWords(h) && h.line && !h.read)) return;
   h.read = false;
@@ -122,9 +145,11 @@ export function strikeHunt(h: Hunt, u: Unit, amount: number, yours: boolean, cut
   if (guarded(h)) return 0;
   // (It's your fight: the others help, and no more than that.)
   if (!yours) return amount * 0.3;
+  if (h.stair && u === h.who) amount *= (h.open ?? 0) > 0 ? WIDE : SHUT;
   if (cut === undefined) return amount;
-  if (h.ridden?.key !== cut) h.ridden = { key: cut, dealt: 0 };
-  const through = Math.min(amount, Math.max(0, u.maxHp * RIDE - h.ridden.dealt));
+  if (h.ridden?.key !== cut) h.ridden = { key: cut, dealt: 0, open: (h.open ?? 0) > 0 };
+  const most = !h.stair || u !== h.who ? RIDE : h.ridden.open ? RIDE_WIDE : RIDE_SHUT;
+  const through = Math.min(amount, Math.max(0, u.maxHp * most - h.ridden.dealt));
   h.ridden.dealt += through;
   return through;
 }
@@ -156,11 +181,28 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
   const keen = sim.keen ?? 0;
   const quick = (h.half ? 0.72 : 1) * (h.quick ?? 1);
 
+  const markAt = (i: number) => {
+    const a = sim.random() * Math.PI * 2;
+    const far = i % 2 === 0 ? 0 : 3 + sim.random() * 4;
+    // (On the Stair it's half of them where you're off to: running one way the whole time runs you into it.)
+    const at = i % 4 === 2 ? bound(sim, h.stair ? 1 : 0.7) : h.stair && i % 4 === 3 ? bound(sim, 0.8) : p;
+    const x = at.x + Math.sin(a) * far;
+    const z = at.z + Math.cos(a) * far;
+    h.marks.push({ x, z, t: TELL.marks });
+    kit.act('hunt.mark', { x, y: sim.arena.heightAt(x, z), z, pow: 0 });
+  };
+  const ARMS = 7;
+  const spokes = (first: number) => {
+    for (let i = 0; i < ARMS; i++) h.lines.push({ x: u.x, z: u.z, yaw: first + (i / ARMS) * Math.PI * 2, t: TELL.lines });
+    kit.act('hunt.lines', { x: u.x, y: u.y, z: u.z, yaw: first, pow: ARMS });
+  };
+
   // What's already written comes to pass, whatever they're doing now.
   const hurt = (share: number, by: HuntMove) => {
     const had = whole(p);
     kit.hurt(share, u);
     const got = whole(p) < had;
+    if (got) h.caught = true;
     if (got) h.lore.told[by] = (h.lore.told[by] ?? 0) + 1;
     return got;
   };
@@ -205,6 +247,17 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     }
   }
 
+  // Something else, on top of that.
+  if (h.also && h.move !== 'none' && h.t >= h.also.at) {
+    const { move } = h.also;
+    h.also = undefined;
+    if (move === 'ring') {
+      h.waves.push({ x: u.x, z: u.z, r: -WAVE_SPEED * TELL.ring + 1.5, hit: false });
+      kit.act('hunt.ring', { x: u.x, y: u.y, z: u.z, pow: 0 });
+    } else if (move === 'lines') spokes(Math.atan2(dx, dz));
+    else for (let i = 0; i < 4; i++) markAt(i);
+  }
+
   const share = u.hp / u.maxHp;
   if (!h.half && share <= 0.5 + 0.15 * keen) {
     h.half = true;
@@ -234,10 +287,24 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     Object.assign(u, { state: 'windup', timer: time + 0.05, swing: 0 });
     u.blows++;
   };
+  // (All of it's come down, and none of it on you: they've nothing left for a moment.)
+  if (h.ends && !h.marks.length && !h.lines.length && !h.grasp && !h.waves.some((w) => !w.hit && w.r < d + 1.5)) {
+    h.ends = false;
+    if (!h.caught && up) {
+      h.open = OPEN;
+      u.stun = Math.max(u.stun, OPEN);
+      kit.act('hunt.open', { x: u.x, y: u.y, z: u.z, pow: 0, targets: [u] });
+      if (!h.shown) Object.assign(h, { shown: true, hint: 'You dodged it, and they’re wide open! Hit them with everything!', hintLeft: 3.5 });
+      Object.assign(u, { state: 'move', timer: 0 });
+      return true;
+    }
+  }
   if (h.move === 'none') {
     // (Out of dashes, you're worth hurrying for.)
-    if (u.state === 'move') h.wait -= dt * (sim.wits?.winded ? 1.25 + 0.35 * keen : 1) * (1 + 0.8 * keen);
-    if (h.wait > 0 || d > 34 || !up || u.state !== 'move' || u.charge > 0) return false;
+    // (Between one ordinary blow and the next counts too, or whoever stands right in front of them never sees any of this.)
+    const ready = u.state === 'move' || u.state === 'recover';
+    if (ready) h.wait -= dt * (sim.wits?.winded ? 1.25 + 0.35 * keen : 1) * (1 + 0.8 * keen);
+    if (h.wait > 0 || h.ends || (h.open ?? 0) > 0 || d > 34 || !up || !ready || u.charge > 0) return false;
     h.move = h.next ?? (h.turn < h.def.moves.length || h.def.moves.length < 3 ? h.def.moves[h.turn % h.def.moves.length] : suited(sim, h, d, over));
     h.next = undefined;
     h.turn++;
@@ -245,6 +312,9 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     h.lore.tried[h.move] = (h.lore.tried[h.move] ?? 0) + 1;
     h.t = 0;
     h.step = 0;
+    h.caught = false;
+    // (In the middle of it: late enough that the two don't start as one, and never land as one.)
+    h.also = h.stair && sim.random() < pairs(h.stair) ? { move: WITH[h.move], at: 0.5 } : undefined;
     u.target = 'player';
   }
   // (Standing to it: the ordinary blow this would have been is never struck.)
@@ -252,8 +322,9 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
   u.vx = u.vz = 0;
   u.moving = false;
   const rest = () => {
-    Object.assign(h, { move: 'none', wait: (3.4 + sim.random() * 1.6) * quick });
+    Object.assign(h, { move: 'none', wait: (h.stair ? 2.1 + sim.random() * 1.1 : 3.4 + sim.random() * 1.6) * quick });
     Object.assign(u, { state: 'move', timer: 0 });
+    if (h.stair) h.ends = true;
   };
   const y = u.y;
   if (h.move === 'marks') {
@@ -261,15 +332,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     const gap = 0.24 * quick;
     if (h.step === 0) cast(n * gap + 0.35);
     if (h.step < n && h.t >= h.step * gap) {
-      const i = h.step++;
-      const lead = i % 4 === 2 ? 0.7 : 0;
-      const a = sim.random() * Math.PI * 2;
-      const far = i % 2 === 0 ? 0 : 3 + sim.random() * 4;
-      const at = lead ? bound(sim, lead) : p;
-      const x = at.x + Math.sin(a) * far;
-      const z = at.z + Math.cos(a) * far;
-      h.marks.push({ x, z, t: TELL.marks });
-      kit.act('hunt.mark', { x, y: sim.arena.heightAt(x, z), z, pow: 0 });
+      markAt(h.step++);
     }
     if (h.t >= n * gap + 0.35) rest();
   } else if (h.move === 'ring') {
@@ -284,12 +347,10 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     if (h.t >= TELL.ring + (n - 1) * 0.75 + 0.3) rest();
   } else if (h.move === 'lines') {
     const n = h.half ? 2 : 1;
-    const arms = 7;
     if (h.step < n && h.t >= h.step * 0.7) {
       if (h.step === 0) cast(TELL.lines);
-      const first = Math.atan2(dx, dz) + (h.step % 2 ? Math.PI / arms : 0);
-      for (let i = 0; i < arms; i++) h.lines.push({ x: u.x, z: u.z, yaw: first + (i / arms) * Math.PI * 2, t: TELL.lines });
-      kit.act('hunt.lines', { x: u.x, y, z: u.z, yaw: first, pow: arms });
+      const first = Math.atan2(dx, dz) + (h.step % 2 ? Math.PI / ARMS : 0);
+      spokes(first);
       h.step++;
     }
     if (h.t >= TELL.lines + (n - 1) * 0.7 + 0.25) rest();
@@ -330,6 +391,19 @@ function erupt(x: number, z: number, size: number, tall: number) {
   sparks(x, ground(x, z) + 0.4, z, 10, 9, { life: 0.6, size: 0.32, color: '#ffffff', fadeTo: st.c.color, gravity: 11, drag: 1.2 });
 }
 
+/** They're open: a ring of gold round their feet, closing as the moment runs out. */
+defineAct('hunt.open', OPEN, () => {
+  const u = st.c.victims[0]?.u;
+  if (!u || u.state === 'dead') return;
+  if (on(0)) {
+    sound('clang_big', u.x, u.z, 60, 0.7);
+    sparks(u.x, u.y + 1.6, u.z, 18, 7, { life: 0.6, size: 0.3, color: '#ffffff', fadeTo: '#ffe27a', gravity: 8, drag: 1.2 });
+  }
+  const wide = u.def.scale;
+  // (Off the ground: that's all holes by now, and it'd be down in one.)
+  prop(0, 'circle', u.x, u.y + 0.4 * wide, u.z, wide * (0.8 + 1.3 * (1 - st.t / OPEN)), 0.95, '#ffe27a');
+  prop(1, 'circle', u.x, u.y + 0.42 * wide, u.z, wide * 0.8, 0.6 + 0.3 * Math.sin(st.t * 16), '#ffffff');
+});
 defineAct('hunt.mark', TELL.marks + 0.6, () => {
   const { ax: x, ay: y, az: z } = st.c;
   const T = TELL.marks;

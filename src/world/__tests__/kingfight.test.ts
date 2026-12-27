@@ -67,12 +67,39 @@ describe('the King, and who’s with you', () => {
   it('turns what’s thrown at the front of his guard, and not a special move, nor what comes from behind', () => {
     const who = { maxHp: 1000 } as Unit;
     const k = { who, move: 'guard', front: true, spent: 0, parried: false } as unknown as King;
-    expect(strikeKing(k, who, 100)).toBeCloseTo(12);
+    expect(strikeKing(k, who, 100)).toBeCloseTo(6);
     expect(k.parried).toBe(true);
-    expect(strikeKing(k, who, 100, 7)).toBe(100);
+    expect(strikeKing(k, who, 100, 7)).toBe(50);
     k.front = false;
-    expect(strikeKing(k, who, 100)).toBe(100);
+    expect(strikeKing(k, who, 100)).toBe(50);
   });
+
+  it('is wide open when you’ve dodged all of what he did, and only then; and a special move’s worth keeping for it', () => {
+    const who = { maxHp: 1000 } as Unit;
+    const on = { who, move: 'rest', front: false, spent: 0 } as unknown as King;
+    const open = { ...on, spent: 1 } as King;
+    expect(strikeKing(open, who, 100)).toBeGreaterThan(3 * strikeKing(on, who, 100));
+    expect(strikeKing(open, who, 9999, 1)).toBeGreaterThan(2 * strikeKing(on, who, 9999, 1));
+    // Somebody nothing touches, and somebody who's always just been hit.
+    const opened = [false, true].map((caught) => {
+      let n = 0;
+      let was = 0;
+      let told = false;
+      play(KING.overthrow, { ...hero(), story: { ...hero().story, choice: 'overthrow' } } as Hero, 2, rivalFor({ ...hero(), story: { ...hero().story, choice: 'overthrow' } } as Hero, KING.overthrow, 2), (sim) => {
+        const k = sim.battle!.king!;
+        if (k.stage === 'clash') k.tapped = true;
+        if (k.stage === 'duel') {
+          k.caught = caught;
+          if (k.spent > was && !['shadow', 'arcane', 'blood', 'crowns'].includes(k.move)) n++;
+          told ||= /wide open/.test(sim.battle!.rival!.hint ?? '');
+        }
+        was = k.spent;
+      }, 150);
+      return [n, told] as const;
+    });
+    expect(opened[0][0]).toBeGreaterThan(opened[1][0] + 4);
+    expect(opened[0][1]).toBe(true);
+  }, 60000);
 
   it('has nobody running on the spot behind you while he’s talking, in the first of it', () => {
     const you = hero();
