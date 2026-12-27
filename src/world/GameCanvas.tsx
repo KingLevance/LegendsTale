@@ -6,6 +6,7 @@ import { soundCost } from '../audio/sound';
 import { mark, marksBetween } from '../ui/marks';
 import { colors, type } from '../ui/theme';
 import { warmFxQuietly } from './fxkit';
+import { makePet } from './petlook';
 import { CHARACTER_MODELS, rosterModels, TOWN_MODELS, YARD_MODELS } from './characters';
 import { STAIR_MODELS } from './climb';
 import { modelNow, preloadModels, SUMMONED } from './models';
@@ -129,6 +130,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
           hook.__runtime = runtime;
           hook.__scene = ws;
           (hook as { __renderer?: unknown }).__renderer = renderer;
+          (hook as { __makePet?: unknown }).__makePet = makePet;
         }
       }
       let first = true;

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { colossusBend } from './colossus';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { modelNow, ModelName } from './models';
+import { unpack } from './unpack';
 
 /** A model's one mesh, its geometry baked into place (a copy), and its texture. */
 export function solid(name: ModelName): { geo: THREE.BufferGeometry; map: THREE.Texture | null } | null {
@@ -18,7 +19,7 @@ export function solid(name: ModelName): { geo: THREE.BufferGeometry; map: THREE.
   });
   if (!src) return null;
   const m = src as THREE.Mesh;
-  const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+  const geo = unpack(m.geometry.clone()).applyMatrix4(m.matrixWorld);
   const map = (m.material as THREE.MeshStandardMaterial).map ?? null;
   return { geo, map };
 }

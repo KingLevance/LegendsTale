@@ -99,6 +99,10 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   `snowway.ts` (timetables and poses), how its bones follow in `snowkin.ts`, its props in `props24.ts`, and the script
   in `whiteout.ts`. The snow lying about is `Sim.snow`, drawn by `snow.ts`: any new material that stands outdoors gets
   it by calling `snowy(shader)` in its `onBeforeCompile` (those made with `paint` and `plastic` have it already).
+- The magical pets: what there are is in `src/engine/pets.ts`, how they look in `src/world/petlook.ts` (`makePet`): the
+  light in each is found by the colours it's painted in, so it goes on working once they've bones. Their models carry
+  three numbers a point (red: thin, green: wing, blue: sky seen) put there by `scripts/prep-pets.py`. Nobody's given one
+  yet. In a test page, `__makePet(kind, age)` makes one.
 - Pyre Beast's times, its phoenix's path and how it holds itself are tables in `src/world/phoenixway.ts`; the phoenix is
   drawn in `phoenix.ts` (one model, bent in the vertex shader: the one ridden, the vast one and the little one), its
   other props are in `props25.ts` and the script in `pyrebeast.ts`. Upright, its wings go up and down with `sweep`.
