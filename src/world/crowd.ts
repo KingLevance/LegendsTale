@@ -182,14 +182,19 @@ export function freeze(ch: Pick<Character, 'root'>, plain: THREE.Material, parts
     const e = new Float64Array(16);
     if (!bones) e.set(m.matrixWorld.elements);
     for (let o = 0, w = 0; o < pos.length; o += 3, w += 4) {
-      if (bones && si && sw) {
+      // (Corners come in runs that follow the same bones by the same shares: what carries them is worked out once a run.)
+      if (bones && si && sw && !(w && si[w] === si[w - 4] && sw[w] === sw[w - 4] && si[w + 1] === si[w - 3] && sw[w + 1] === sw[w - 3] && si[w + 2] === si[w - 2] && sw[w + 2] === sw[w - 2] && si[w + 3] === si[w - 1] && sw[w + 3] === sw[w - 1])) {
         // (A point follows up to four bones, each by its share.)
         e.fill(0);
         for (let k = w; k < w + 4; k++) {
           const share = sw[k];
           if (share === 0) continue;
           const at = si[k];
-          for (let j = 0; j < 15; j++) e[j] += share * bones[at + j];
+          for (let j = 0; j < 15; j += 4) {
+            e[j] += share * bones[at + j];
+            e[j + 1] += share * bones[at + j + 1];
+            e[j + 2] += share * bones[at + j + 2];
+          }
         }
       }
       const x = pos[o];
