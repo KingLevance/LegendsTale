@@ -32,17 +32,18 @@ const FEATHERS: Feather[] = [];
   const add = (n: number, f: (k: number, i: number) => Partial<Feather>) => {
     for (let i = 0; i < n; i++) FEATHERS.push({ bone: 0, at: 0, out: 0, long: 0.5, wide: 0.1, over: 0, kind: 0, quick: 11, up: 0, ...f(i / (n - 1), i) });
   };
-  // Nine in the hand, nine along the forearm, four close in.
-  add(9, (k, i) => ({ bone: 2, at: 0.06 + 0.94 * k, out: 0.46 + 0.54 * k, long: 0.8 + 0.2 * Math.sin(Math.PI * Math.min(1, 0.25 + 0.62 * k)) - 0.1 * k, wide: 0.125, over: -0.012 - 0.003 * i, quick: 8.5 - 1.5 * k }));
-  add(9, (k, i) => ({ bone: 1, at: 0.02 + 0.92 * k, out: 0.08 + 0.36 * k, long: 0.56 + 0.2 * k, wide: 0.13, over: -0.012 - 0.003 * i, quick: 10 }));
-  add(4, (k, i) => ({ bone: 0, at: 0.35 + 0.55 * k, out: 0.06 * k, long: 0.4 + 0.12 * k, wide: 0.13, over: -0.01 - 0.003 * i, quick: 11 }));
+  // Thirteen in the hand, eleven along the forearm, four close in: broad enough that each lies well over the next however far
+  // they're fanned, and every one a little longer than the last till near the tip, so the edge of it's one long curve.
+  add(13, (k, i) => ({ bone: 2, at: 0.04 + 0.96 * k, out: 0.46 + 0.54 * k, long: 0.86 + 0.12 * Math.sin(Math.PI * Math.min(1, 0.85 * k)) - 0.04 * k, wide: 0.19 - 0.035 * k, over: -0.012 - 0.0022 * i, quick: 8.8 - 1.8 * k }));
+  add(11, (k, i) => ({ bone: 1, at: 0.02 + 0.94 * k, out: 0.08 + 0.355 * k, long: 0.55 + 0.29 * k, wide: 0.17 + 0.02 * k, over: -0.012 - 0.0022 * i, quick: 10.5 - 1.6 * k }));
+  add(4, (k, i) => ({ bone: 0, at: 0.35 + 0.55 * k, out: 0.06 * k, long: 0.4 + 0.13 * k, wide: 0.16, over: -0.01 - 0.0022 * i, quick: 11 }));
   // Two rows over those, before and behind; and a gilt edge to it.
   for (const side of [1, -1]) {
-    add(9, (k, i) => ({ bone: 2, at: 0.9 * k, out: 0.46 + 0.5 * k, long: 0.4 - 0.07 * k, wide: 0.1, over: side * (0.012 + 0.0015 * i), kind: 1, quick: 14, up: 0.08 }));
-    add(10, (k, i) => ({ bone: 1, at: 0.04 + 0.9 * k, out: 0.08 + 0.36 * k, long: 0.3 + 0.06 * k, wide: 0.1, over: side * (0.012 + 0.0015 * i), kind: 1, quick: 15, up: 0.1 }));
-    add(5, (k, i) => ({ bone: 0, at: 0.15 + 0.8 * k, out: 0.06 * k, long: 0.26, wide: 0.1, over: side * (0.012 + 0.0015 * i), kind: 1, quick: 15, up: 0.12 }));
-    add(8, (k, i) => ({ bone: 2, at: 0.92 * k, out: 0.5 + 0.5 * k, long: 0.2 - 0.03 * k, wide: 0.075, over: side * (0.026 + 0.001 * i), kind: 1, quick: 18, up: 0.24 }));
-    add(9, (k, i) => ({ bone: 1, at: 0.05 + 0.9 * k, out: 0.1 + 0.4 * k, long: 0.17, wide: 0.075, over: side * (0.026 + 0.001 * i), kind: 1, quick: 18, up: 0.3 }));
+    add(9, (k, i) => ({ bone: 2, at: 0.9 * k, out: 0.46 + 0.5 * k, long: 0.42 - 0.07 * k, wide: 0.135, over: side * (0.012 + 0.0015 * i), kind: 1, quick: 14, up: 0.08 }));
+    add(10, (k, i) => ({ bone: 1, at: 0.04 + 0.9 * k, out: 0.08 + 0.36 * k, long: 0.3 + 0.11 * k, wide: 0.13, over: side * (0.012 + 0.0015 * i), kind: 1, quick: 15, up: 0.1 }));
+    add(5, (k, i) => ({ bone: 0, at: 0.15 + 0.8 * k, out: 0.06 * k, long: 0.26 + 0.03 * k, wide: 0.13, over: side * (0.012 + 0.0015 * i), kind: 1, quick: 15, up: 0.12 }));
+    add(8, (k, i) => ({ bone: 2, at: 0.92 * k, out: 0.5 + 0.5 * k, long: 0.2 - 0.03 * k, wide: 0.1, over: side * (0.026 + 0.001 * i), kind: 1, quick: 18, up: 0.24 }));
+    add(9, (k, i) => ({ bone: 1, at: 0.05 + 0.9 * k, out: 0.1 + 0.4 * k, long: 0.17 + 0.03 * k, wide: 0.1, over: side * (0.026 + 0.001 * i), kind: 1, quick: 18, up: 0.3 }));
   }
   add(8, (k) => ({ bone: 2, at: 0.06 + 0.92 * k, out: 0.55 + 0.45 * k, long: 0.15 - 0.03 * k, wide: 0.052, over: 0, kind: 2, quick: 20, up: 0.5 }));
   add(9, (k) => ({ bone: 1, at: 0.04 + 0.94 * k, out: 0.2 + 0.4 * k, long: 0.13, wide: 0.055, over: 0, kind: 2, quick: 20, up: 0.8 }));
@@ -50,26 +51,28 @@ const FEATHERS: Feather[] = [];
 }
 export const FEATHER_COUNT = FEATHERS.length * 2;
 
-/** A feather one long, its quill at 0: narrow there, broad past the middle, round at the end; hollowed a little. */
+/** A feather one long, its quill at 0: narrow there, broad past the middle, round at the end; hollowed a little. (Enough of
+ *  it that there's no corner to be seen in its edge, nor in the bend of it.) */
 function featherGeometry() {
-  const rows: [number, number][] = [[0, 0.16], [0.1, 0.44], [0.35, 0.86], [0.62, 1], [0.82, 0.92], [0.93, 0.62], [1, 0.06]];
+  const rows: [number, number][] = [[0, 0.16], [0.07, 0.4], [0.18, 0.66], [0.33, 0.86], [0.5, 0.97], [0.66, 1], [0.79, 0.94], [0.88, 0.8], [0.945, 0.59], [0.983, 0.34], [1, 0.04]];
+  const cols = [-1, -0.5, 0, 0.5, 1];
   const pos: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
   rows.forEach(([y, w], i) => {
-    for (const x of [-1, 0, 1]) {
-      pos.push(x * w * 0.5, y, x ? -0.09 * w : 0);
+    for (const x of cols) {
+      pos.push(x * w * 0.5, y, -0.09 * w * x * x);
       uv.push(x, y);
     }
-    if (i) for (const j of [0, 1]) {
-      const a = (i - 1) * 3 + j;
-      index.push(a, a + 1, a + 3, a + 3, a + 1, a + 4);
+    if (i) for (const j of [0, 1, 2, 3]) {
+      const a = (i - 1) * 5 + j;
+      index.push(a, a + 1, a + 5, a + 5, a + 1, a + 6);
     }
   });
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(rows.flatMap(() => [-0.35, 0, 0.94, 0, 0, 1, 0.35, 0, 0.94]), 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(rows.flatMap(() => cols.flatMap((x) => [0.35 * x, 0, Math.sqrt(1 - 0.1225 * x * x)])), 3));
   g.setIndex(index);
   return g;
 }
@@ -114,13 +117,15 @@ ${s.fragmentShader
   float y1 = vAt.y;
   float gilt = step(1.5, vWhat.x);
   float cover = step(0.5, vWhat.x) * (1.0 - gilt);
-  // Night, from its quill to the deep blue of its end; barbs across it; a split or two in the edge.
+  // Night, from its quill to the deep blue of its end; barbs across it, as fine as down, and gone before they'd shimmer; and gilt
+  // only at the end of it, so that it's one wing to look at, and not so many blades.
   vec3 night = mix(vec3(0.014, 0.018, 0.065), vec3(0.055, 0.1, 0.34), smoothstep(0.05, 0.95, y1));
   night = mix(night, vec3(0.022, 0.03, 0.11), cover * 0.7);
-  float barb = 0.5 + 0.5 * sin((y1 * 1.0 - x1 * 0.28) * 95.0 + vWhat.z * 30.0);
-  night *= 0.72 + 0.5 * barb;
-  float edge = smoothstep(0.82, 0.95, x1) * smoothstep(0.12, 0.5, y1) + smoothstep(0.955, 0.99, y1);
-  float shaft = (1.0 - smoothstep(0.03, 0.085, x1)) * (1.0 - smoothstep(0.75, 0.96, y1));
+  float lay = (y1 - x1 * 0.22) * 170.0 + vWhat.z * 30.0;
+  float barb = mix(0.5 + 0.5 * sin(lay), 0.5, smoothstep(0.7, 2.2, fwidth(lay)));
+  night *= (0.88 + 0.2 * barb) * (1.0 - 0.3 * smoothstep(0.55, 1.0, x1) * (1.0 - smoothstep(0.7, 0.95, y1)));
+  float edge = 0.62 * smoothstep(0.86, 1.02, y1 + x1 * x1 * 0.05) + 0.3 * smoothstep(0.86, 1.0, x1) * smoothstep(0.55, 0.9, y1);
+  float shaft = 0.45 * (1.0 - smoothstep(0.0, 0.07, x1)) * (1.0 - smoothstep(0.45, 0.9, y1));
   vec3 gold = vec3(0.86, 0.55, 0.13);
   float metal = clamp(max(gilt, edge * (1.0 - 0.7 * cover) * 0.9 + shaft * 0.4 * (1.0 - cover)), 0.0, 1.0);
   diffuseColor.rgb = mix(night, gold * (0.7 + 0.45 * barb * gilt), metal);`,
@@ -199,7 +204,7 @@ ${s.fragmentShader
           const f = FEATHERS[i];
           const n = side * FEATHERS.length + i;
           const fan = f.out ** 1.25;
-          const flutter = 0.018 * Math.sin(t * 4.2 + f.out * 7 + side) + 0.012 * Math.sin(t * 7.3 + i * 1.7);
+          const flutter = 0.02 * Math.sin(t * 4.2 - f.out * 6 + side) + 0.01 * Math.sin(t * 6.7 - f.out * 11);
           const angle = inner + (outer - inner) * fan + f.up + flutter;
           const turned = f.bone === 0 ? round[0] : f.bone === 1 ? round[0] + (round[1] - round[0]) * (0.4 + 0.6 * f.at) : round[1] + (round[2] - round[1]) * (0.4 + 0.6 * f.at);
           way(angle, turned, dir);
