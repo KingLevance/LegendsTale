@@ -3688,8 +3688,8 @@ const GUARD_MOST = 8;
 const HEAVY_MANA = 6;
 const RECOVER = 0.42;
 const DASH_WINDOW = 0.55;
-const PLUNGE_HANG = 0.14;
-const PLUNGE_SPEED = 42;
+export const PLUNGE_HANG = 0.14;
+export const PLUNGE_SPEED = 42;
 const PLUNGE_REACH = 9;
 /** The weapons that fight close: they come down with you, and close on a foe with a heavy blow or out of a blink. How
     near each wants to be. (The rest loose theirs from where you are.) */

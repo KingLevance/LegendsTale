@@ -224,6 +224,14 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   dead all the same, and have been paid for; `stillKept` in `sim.ts` only puts off their falling over. `KEEPS` says which
   blows do it, and `ActKit.breakKept` breaks them. A quest that isn't the first of the teacher who gives it has `from`
   and `after` in `quests.ts`: use `giver(q)`, not `q.id`, for whose it is.
+- How bodies move. The clips are only the bottom of it. Blows are lines of poses worked out in code (`cuts.ts` reads them; the
+  sword's and the ring's are there, every other weapon's in `swings.ts`, the staff's shots and every spell in `casts.ts`):
+  `hit` is when the blow's script does its harm, and may not be moved to suit the look. A pose is a `Stance` (`stance.ts`: x to
+  the figure's left, y up, z ahead; hands in arm's lengths from the shoulder, feet in leg's lengths), put on by `poser.ts`;
+  `both` and `grip` lay the left hand on what the right is holding. A new weapon wants its chain, `charge`, `heavy`, `air` and
+  `dash` in `swings.ts`; a new spell wants a line in `SPELLS` in `casts.ts`. Each begins where the last was left. The jog and
+  the walk backward are clips made in `gait.ts` as a model's got ready. `footwork.ts` is what the feet do between one way of
+  going and the next (pulling up, turning about, taking off, landing, the plain dash).
 - Resonance (`resonanceOf` in `engine/game.ts`): each of the three carried spells that is of the weapon's own element
   is a level. `battleStats` multiplies the weapon's power by `RESONANCE_POWER[level]` (so everything cast is
   stronger), and the screens hand the level to the scene in `Look.resonance`: `resonate()` in `scene.ts` hangs a haze

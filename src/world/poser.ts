@@ -23,6 +23,7 @@ const qp = new THREE.Quaternion();
 const TA = new THREE.Vector3();
 const TU = new THREE.Vector3();
 const TF = new THREE.Vector3();
+const [G1, G2, G3, G4, G5] = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
 const at = (o: THREE.Object3D, out: THREE.Vector3) => out.setFromMatrixPosition(o.matrixWorld);
 
 const lost = new THREE.Vector3();
@@ -55,6 +56,10 @@ interface Limb {
 }
 
 const NONE = new THREE.Quaternion();
+/** How long a foot is from the ankle to the ball of it (leg's lengths): what a raised heel lifts the ankle by. */
+const BALL = 0.2;
+/** How near its shoulder's full reach a second hand will go along what it's holding before it slides down it instead. */
+const REACH = 0.96;
 export class Poser {
   private bones: THREE.Object3D[] = [];
   private kept: { q: THREE.Quaternion; p: THREE.Vector3 }[] = [];
@@ -65,6 +70,8 @@ export class Poser {
   private head?: THREE.Object3D;
   private arms: (Limb & { slot: THREE.Object3D; side: number })[] = [];
   private legs: (Limb & { side: number })[] = [];
+  /** Where the right hand's grip is, and the way what's in it lies: for the left to take hold of as well. */
+  private haft = { at: new THREE.Vector3(), way: new THREE.Vector3(), on: false };
   private soles = [0, 1].map(() => ({ at: new THREE.Vector3(), q: new THREE.Quaternion() }));
 
   constructor(
@@ -147,7 +154,10 @@ export class Poser {
       const high = l.side < 0 ? s.rh : s.lh;
       if (high) sole.at.addScaledVector(U, high * s.walk * long);
       // On the floor, or hanging from the hip.
-      g.copy(O).addScaledVector(L, w[0] * long).addScaledVector(F, w[2] * long).addScaledVector(U, lift + w[1] * long);
+      // (Its heel up: over the ball of the foot, which stays where it was.)
+      const bent = (l.side < 0 ? s.rb : s.lb) * (1 - s.walk);
+      const [up, on] = bent > 0 ? [Math.sin(bent) * BALL, (1 - Math.cos(bent)) * BALL] : [0, 0];
+      g.copy(O).addScaledVector(L, w[0] * long).addScaledVector(F, (w[2] + on) * long).addScaledVector(U, lift + (w[1] + up) * long);
       if (s.hang > 0) g.lerp(this.from(at(l.top, a), w, long, e), s.hang);
       if (s.walk > 0) g.lerp(sole.at, s.walk);
       h.copy(F).addScaledVector(L, 0.35 * l.side * (1 - s.walk)).addScaledVector(U, 0.2);
@@ -158,6 +168,7 @@ export class Poser {
         l.end.quaternion.copy(qp.invert().multiply(qw));
         l.end.updateWorldMatrix(false, true);
       }
+      if (bent) turn(l.end, q.setFromAxisAngle(e.copy(L).applyAxisAngle(U, s.hip), bent));
     });
     if (s.back > 0) {
       const [r, l] = [this.arms[0], this.arms[1]];
@@ -166,6 +177,7 @@ export class Poser {
       TU.addScaledVector(TA, -TU.dot(TA)).normalize();
       TF.crossVectors(TA, TU);
     }
+    this.haft.on = false;
     for (const l of this.arms) {
       const w = l.side < 0 ? s.r : s.l;
       const open = l.side < 0 ? s.rp : s.lp;
@@ -205,6 +217,7 @@ export class Poser {
         }
       }
       this.bend(l, g, h);
+      if (l.side > 0 && s.both > 0.01 && this.haft.on) this.grasp(l, s.grip * arm, s.both * (1 - swing), arm, h);
       if (open > 0) {
         // The palm: fingers up, the heel of the hand driven out along the arm.
         at(l.end, a);
@@ -213,25 +226,54 @@ export class Poser {
         e.subVectors(b, a).normalize().lerp(h.copy(U).addScaledVector(F, 0.15).normalize(), open * 0.9).normalize().add(a);
         aim(l.end, a, b, p.copy(e));
       }
-      const held = l.side < 0 ? Math.min(1, Math.hypot(...s.rt)) : 0;
+      const [points, flatly] = l.side < 0 ? [s.rt, s.rk] : [s.lt, s.lk];
+      const held = (l.side > 0 ? 1 - s.both : 1) * Math.min(1, Math.hypot(points[0], points[1], points[2]));
       if (held > 0.01) {
         // (A staff lies along the fist, most else out past the thumb: whichever way it's hung there, its own y.)
         // (A sword is set in it at a slant: it's the blade itself that's to be pointed. The scenes made for the lighter ones
         // point them by the hand, and are left so.)
         lies(l.slot.getObjectByName('kinghilt') ?? (s.pump || s.edge > 0.5 ? l.slot.getObjectByName('hilt') : null) ?? l.slot.children[0] ?? l.slot, qw);
         e.set(0, 1, 0).applyQuaternion(qw);
-        this.from(h.set(0, 0, 0), s.rt, 1, g).normalize();
+        this.from(h.set(0, 0, 0), points, 1, g).normalize();
         turn(l.end, q.setFromUnitVectors(e, g).slerp(NONE, 1 - held));
         // (Rolled about that, so that the knuckles point as asked.)
-        const flat = Math.min(1, Math.hypot(...s.rk)) * held;
+        const flat = Math.min(1, Math.hypot(flatly[0], flatly[1], flatly[2])) * held;
         if (flat > 0.01) {
           h.set(1, 0, 0).applyQuaternion(lies(l.slot, qw));
           h.addScaledVector(g, -h.dot(g)).normalize();
-          this.from(b.set(0, 0, 0), s.rk, 1, e);
+          this.from(b.set(0, 0, 0), flatly, 1, e);
           e.addScaledVector(g, -e.dot(g));
           if (e.lengthSq() > 1e-4) turn(l.end, q.setFromAxisAngle(g, Math.atan2(c.crossVectors(h, e.normalize()).dot(g), h.dot(e)) * flat));
         }
       }
+      if (l.side < 0 && s.both > 0.01) {
+        lies(l.slot.children[0] ?? l.slot, qw);
+        this.haft.way.set(0, 1, 0).applyQuaternion(qw);
+        at(l.slot, this.haft.at);
+        this.haft.on = true;
+      }
+    }
+  }
+
+  /** The other hand on what the first is holding, `far` along it (or as near to that as it can reach: it slides, as a hand
+      does), its thumb the way the head is; `k` of the way there. `hint`: where that elbow goes. */
+  private grasp(l: Limb & { slot: THREE.Object3D }, far: number, k: number, arm: number, hint: THREE.Vector3) {
+    const { at: hold, way } = this.haft;
+    const out = G1.copy(hint);
+    const from = at(l.top, G2);
+    const near = G3.subVectors(from, hold).dot(way);
+    const off = Math.sqrt(Math.max(0, G3.lengthSq() - near * near));
+    const room = Math.sqrt(Math.max(0, (REACH * arm) ** 2 - off * off));
+    const spot = G4.copy(hold).addScaledVector(way, Math.min(near + room, Math.max(near - room, far)));
+    const was = at(l.end, G5);
+    for (let i = 0; i < 2; i++) {
+      // (The hand first turned to it, then the arm brought so that the grip of it, and not the wrist, is where it's to be.)
+      lies(l.slot, qw);
+      e.set(0, 1, 0).applyQuaternion(qw);
+      turn(l.end, q.setFromUnitVectors(e, way).slerp(NONE, 1 - k));
+      const to = G3.copy(spot).sub(at(l.slot, a)).add(at(l.end, b));
+      this.bend(l, to.lerp(was, i ? 0 : 1 - k), out);
+      if (k < 1 && i === 0) break;
     }
   }
 

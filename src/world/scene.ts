@@ -61,8 +61,10 @@ import type { Input } from './input';
 import type { Way } from './guide';
 import { Guide } from './guideview';
 import { type Marked, Plates } from './plate';
-import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, EMERGE, Gate, INTRO_TIME, LIES, LOOK_UP, type Pickup, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
-import { type CutName, isCut } from './cuts';
+import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, EMERGE, Gate, INTRO_TIME, LIES, LOOK_UP, type Pickup, PLUNGE_HANG, PLUNGE_SPEED, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
+import { CASTS } from './casts';
+import { type CutName, CUTS, isCut } from './cuts';
+import { lunging } from './footwork';
 import { TieView } from './tieview';
 import { Rubble } from './rubble';
 import type { CutProp, CutVictim, PropKind } from './cutaway';
@@ -805,7 +807,7 @@ export class WorldScene {
   private shape: OutfitId = 'wizard';
   private morph = -1;
   private cocoon: Record<'shell' | 'ring', THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>> | null = null;
-  private heroState = { rooted: false, casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false, charge: 0, shut: false, lying: false, pose: '' };
+  private heroState = { rooted: false, casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, floating: false, yaw: NaN, air: false, charge: 0, shut: false, lying: false, pose: '', faced: NaN };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
   private staffId: StaffId = 'wand';
@@ -3114,8 +3116,17 @@ export class WorldScene {
         }
         if (p.casts !== hs.casts) {
           const c = CAST[p.castWhat] ?? CAST.staff;
-          if (isCut(p.castWhat)) ch.cut(p.castWhat, undefined, ch.ring ? p.pace : 1);
-          else if (c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
+          // (A staff fires three ways, one after another. With a book open on his arm, or a cannon on his shoulder, spells are left to
+          // the clips, that keep that arm where it's wanted.)
+          const as = p.castWhat === 'staff' ? `staff${p.casts % 3}` : p.castWhat;
+          const cutIt = isCut(as) && !((this.book || this.weapon === 'cannon') && as in CASTS) ? CUTS[as] : null;
+          if (cutIt && isCut(as)) {
+            if (cutIt.over && c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
+            else if (cutIt.over) ch.gesture(c.clip, c.time, { from: c.from, then: c.then });
+            // (Weapon first out of the air: down on them at the moment they're down.)
+            const falls = p.plunge > 0 && !p.wings?.open ? PLUNGE_HANG + (height + 0.4) / PLUNGE_SPEED : undefined;
+            ch.cut(as, falls && Math.min(0.6, Math.max(0.12, falls)), ch.ring ? p.pace : 1);
+          } else if (c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
           else if (c.whole && !(p.onGround && p.speed > 1.2 && onTheRun(c.clip))) {
             ch.whole(c.clip, c.time, false, c.from);
             hs.rooted = p.onGround && !!onTheRun(c.clip);
@@ -3125,7 +3136,7 @@ export class WorldScene {
           if (c.kick !== undefined) ch.kick(c.kick);
           // The weight goes into it: a blow is drawn back and driven through, a shot kicks back, a spell is thrown
           // from the chest.
-          if (isCut(p.castWhat)) void 0; // (all in the cut)
+          if (cutIt) void 0; // (all in the cut)
           else if (c.clip.includes('Melee')) ch.push(c.time * 0.4, c.whole ? 1 : 0.7, twistOf(c.clip));
           else if (c.clip.includes('Ranged')) ch.jolt(-0.35);
           else ch.jolt(0.4);
@@ -3152,7 +3163,9 @@ export class WorldScene {
           const fwd = d.x * Math.sin(p.yaw) + d.z * Math.cos(p.yaw);
           const left = d.x * Math.cos(p.yaw) - d.z * Math.sin(p.yaw);
           // (Held in a shape of the form's own, it's laid over standing still: see `dash` in characters.ts.)
+          // (With none of its own, it's laid over the run, that he comes out of it into: see footwork.ts.)
           if (held) ch.whole('Idle', 0.3);
+          else if (p.dash) ch.stride();
           else ch.whole(Math.abs(fwd) >= Math.abs(left) ? (fwd < 0 ? 'Dodge_Backward' : 'Dodge_Forward') : left > 0 ? 'Dodge_Left' : 'Dodge_Right', 0.38);
         }
         else if (p.flash > hs.flash + 0.05 && !ch.busy()) ch.gesture('Hit_A', 0.4);
@@ -3176,13 +3189,23 @@ export class WorldScene {
           hs.rooted = false;
           ch.stride();
         }
-        ch.locomote(p.speed, !p.onGround, { dir });
+        // (By the ground they're really covering. `p.speed` falls short of it with the stick part-way over, and the legs strolled
+        // while the rest of them slid.)
+        ch.locomote(cut || tr || p.dash ? p.speed : v, !p.onGround, { dir });
         // A dash leaves light behind it.
         if (p.dash && dt > 0 && (!dashes.own || p.wings?.open)) for (let i = 0; i < 5; i++) this.particles.emit({ x: p.x - p.dash.x * i * 0.35 + (Math.random() - 0.5) * 0.5, y: p.y + 0.3 + Math.random() * 1.6, z: p.z - p.dash.z * i * 0.35 + (Math.random() - 0.5) * 0.5, vx: p.dash.x * 5, vz: p.dash.z * 5, spread: 0.3, life: 0.32, size: 0.32, color: '#ffffff', fadeTo: '#a46bff', drag: 5 });
       }
       ch.stance = cut?.stance ?? null;
       ch.gait = cut?.gait ?? null;
-      ch.dash = held;
+      ch.dash = held ?? (p.dash && !cut && !tr && !down && !dashes.own && !p.wings?.open ? lunging(p.dash.x * Math.sin(hs.yaw) + p.dash.z * Math.cos(hs.yaw), p.dash.x * Math.cos(hs.yaw) - p.dash.z * Math.sin(hs.yaw), p.dash.t / 0.24) : null);
+      const [sin, cos] = [Math.sin(hs.yaw), Math.cos(hs.yaw)];
+      if (cut || tr || down || lying || p.wings?.open || Number.isNaN(hs.faced)) ch.motion = null;
+      else {
+        const m = (ch.motion ??= { ahead: 0, left: 0, up: 0, ground: true, turning: 0 });
+        [m.ahead, m.left, m.up, m.ground] = [p.vx * sin + p.vz * cos, p.vx * cos - p.vz * sin, p.vy, p.onGround || p.plunge > 0];
+        if (dt > 0) m.turning = Math.atan2(Math.sin(hs.yaw - hs.faced), Math.cos(hs.yaw - hs.faced)) / dt;
+      }
+      hs.faced = hs.yaw;
       ch.wing = !cut && !p.travel && p.wings ? { open: p.wings.open && p.plunge === 0, beats: p.wings.beats, fast: p.wings.fast } : null;
       ch.ease = !cut && !p.travel && p.down === 0 && !lying;
       ch.gale = p.winged && !p.travel && p.down === 0 ? 0.12 + 0.88 * Math.min(1, p.winged / FADING) : 0;
@@ -3209,6 +3232,10 @@ export class WorldScene {
         }
       }
       ch.update(dt);
+      if (ch.feet && ch.feet.dug > 0) {
+        this.dust(sim, ch.feet.dug, p.x + p.vx * 0.03, p.y, p.z + p.vz * 0.03, p.vx, p.vz);
+        ch.feet.dug = 0;
+      }
       this.wingLight(ch, p, dt);
       if (cut) {
         // (For a script that puts something in their hand: where that is now.)
@@ -3312,6 +3339,16 @@ export class WorldScene {
       this.wardMat.uniforms.uColor.value.set(p.shield > 0 ? '#ffe27a' : '#c79bff');
       this.ward.scale.setScalar(1.55 + Math.sin(this.clock * 6) * 0.04);
       this.ward.scale.y *= 1.1;
+    }
+  }
+
+  /** Kicked up from under a foot driven into the ground: `k` as hard as that gets, the way he was going. */
+  private dust(sim: Sim, k: number, x: number, y: number, z: number, vx: number, vz: number) {
+    if (y - sim.arena.heightAt(x, z) > 0.3) return;
+    const n = Math.round(2 + 5 * k);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random();
+      this.particles.emit({ x: x + Math.sin(a) * 0.22, y: y + 0.08, z: z + Math.cos(a) * 0.22, vx: vx * 0.22 + Math.sin(a) * (0.5 + 1.1 * k), vy: 0.3 + 0.5 * k, vz: vz * 0.22 + Math.cos(a) * (0.5 + 1.1 * k), spread: 0.25, life: 0.32 + 0.2 * k, size: 0.22 + 0.2 * k, grow: 1.7, color: '#c9b792', alpha: 0.3 + 0.18 * k, drag: 4, glow: false });
     }
   }
 
