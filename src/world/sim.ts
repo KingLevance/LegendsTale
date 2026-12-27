@@ -311,6 +311,8 @@ export interface Player {
   lives: number;
   /** Seconds of the red flash after being hit. */
   flash: number;
+  /** Whoever (or wherever) the last of them came from, where there's knowing: for how he's rocked by it. */
+  struckBy?: { x: number; z: number } | null;
   /** Grimoire pages and sword swings come in chains: the step you're on, and how long before it starts over. */
   combo: number;
   comboTime: number;
@@ -2791,6 +2793,8 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   if (p.scales) weighTaken(p.scales, Math.min(left, p.hp), stats.maxHp);
   p.hp -= left;
   p.flash = 0.25;
+  const whence = from ?? by;
+  p.struckBy = whence ? { x: whence.x, z: whence.z } : null;
   if (p.hp > 0) return;
   const b = sim.battle;
   if (b?.exam) {

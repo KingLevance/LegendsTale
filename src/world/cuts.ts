@@ -4,11 +4,12 @@
    It goes right through whatever's there and out behind the other shoulder, which is where the next one starts from.
    (Laid over whatever the legs are doing, by the poser: see characters.ts.) */
 import { type Cast, CASTS } from './casts';
-import { NUMS, REST, type Stance, WAYS } from './stance';
+import { FOE_CUTS, type FoeCut } from './foeblows';
+import { blank, NUMS, REST, type Stance, WAYS } from './stance';
 import { type Swing, SWINGS } from './swings';
 
 type Own = `${'sword' | 'ring'}${0 | 1 | 2}` | `${'charge' | 'heavy' | 'air' | 'dash'}.${'sword' | 'ring'}`;
-export type CutName = Own | Swing | Cast;
+export type CutName = Own | Swing | Cast | FoeCut;
 export interface Cut {
   /** Each place the body goes through, and when; the blow lands at `hit`. */
   line: [at: number, pose: Partial<Stance>][];
@@ -116,34 +117,42 @@ const OWN: Record<Own, Cut> = {
   'dash.ring': { line: [[0, SCOOP], [0.03, SCOOP], [0.1, TOSSED], [0.2, TOSSED], [0.5, LOOKUP], [0.64, LOOKUP], [0.72, SNATCHED], [0.86, SNATCHED]], hit: 0.07, off: 0.86 },
 };
 /** Every blow made so: these, and the other weapons' (see swings.ts), and every spell (casts.ts). */
-export const CUTS: Record<CutName, Cut> = { ...OWN, ...SWINGS, ...CASTS };
+export const CUTS: Record<CutName, Cut> = { ...OWN, ...SWINGS, ...CASTS, ...FOE_CUTS };
 export const isCut = (what: string): what is CutName => what in CUTS;
 /** How long it takes to let go of one. */
 export const LETTING_GO = 0.2;
 
+/** The places of each, whole, made once. */
+const whole = new Map<Cut, Stance[]>();
+function placesOf(c: Cut): Stance[] {
+  let w = whole.get(c);
+  if (!w) whole.set(c, (w = c.line.map(([, p]) => blank(p))));
+  return w;
+}
 /** Where a cut has the body at time `t`. (Straight on through each place without stopping at it: a blow that eases into
- *  and out of every pose on its way is no blow.) */
-export function cutAt(c: Cut, t: number): Stance {
+ *  and out of every pose on its way is no blow.) Written into `o`, if there's one to be written into: there may be a dozen
+ *  people striking at once, and it's every frame. */
+export function cutAt(c: Cut, t: number, o: Stance = blank()): Stance {
   const L = c.line;
+  const S = placesOf(c);
   let i = 0;
   while (i < L.length - 2 && t >= L[i + 1][0]) i++;
   const [t0, t1] = [L[i][0], L[i + 1][0]];
   const k = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
-  const at = (n: number) => ({ ...REST, ...L[Math.min(L.length - 1, Math.max(0, n))][1] });
-  const [p, a, b, q] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+  const [p, a, b, q] = [S[Math.max(0, i - 1)], S[i], S[i + 1], S[Math.min(L.length - 1, i + 2)]];
   const tp = L[Math.max(0, i - 1)][0];
   const tq = L[Math.min(L.length - 1, i + 2)][0];
   const run = t1 - t0;
   const [k2, k3] = [k * k, k * k * k];
   // (How fast it's going at either end: by the places before and after, and not at all where it rests.)
+  const [ka, kb] = [2 * k3 - 3 * k2 + 1, 3 * k2 - 2 * k3];
   const go = (w: number, x: number, y: number, z: number) => {
     const m0 = i === 0 || w === x ? 0 : ((y - w) / (t1 - tp)) * run;
     const m1 = tq === t1 || z === y ? 0 : ((z - x) / (tq - t0)) * run;
-    return (2 * k3 - 3 * k2 + 1) * x + (k3 - 2 * k2 + k) * m0 + (3 * k2 - 2 * k3) * y + (k3 - k2) * m1;
+    return ka * x + (k3 - 2 * k2 + k) * m0 + kb * y + (k3 - k2) * m1;
   };
-  const o = { ...a };
   for (const n of NUMS) o[n] = go(p[n], a[n], b[n], q[n]);
-  for (const w of WAYS) o[w] = [go(p[w][0], a[w][0], b[w][0], q[w][0]), go(p[w][1], a[w][1], b[w][1], q[w][1]), go(p[w][2], a[w][2], b[w][2], q[w][2])];
+  for (const w of WAYS) for (let j = 0; j < 3; j++) o[w][j] = go(p[w][j], a[w][j], b[w][j], q[w][j]);
   // (However he's bent, he keeps his eyes on them.)
   o.nod -= o.lean * 0.75;
   for (const w of ['rt', 'lt'] as const) {
@@ -154,10 +163,10 @@ export function cutAt(c: Cut, t: number): Stance {
     if (on < 0.1 && on > -0.999) {
       const turn = Math.acos(on);
       const [x, y] = [Math.sin((1 - k) * turn) / la, Math.sin(k * turn) / lb];
-      o[w] = [a[w][0] * x + b[w][0] * y, a[w][1] * x + b[w][1] * y, a[w][2] * x + b[w][2] * y];
+      for (let j = 0; j < 3; j++) o[w][j] = a[w][j] * x + b[w][j] * y;
     }
     const far = Math.hypot(...o[w]);
-    if (far > 1e-3) o[w] = [o[w][0] / far, o[w][1] / far, o[w][2] / far];
+    if (far > 1e-3) for (let j = 0; j < 3; j++) o[w][j] /= far;
   }
   // (Nor does one go through the floor on the way to it.)
   for (const f of ['rf', 'lf'] as const) o[f][1] = Math.max(o[f][1], Math.min(a[f][1], b[f][1]));
@@ -169,6 +178,8 @@ export function cutAt(c: Cut, t: number): Stance {
     }
   return o;
 }
+/** The last moment before it's let fly: from where it's drawn back to, till then. */
+export const cocked = (c: Cut): number => (c.line[0][1] === c.line[1][1] && c.line[1][0] < c.hit ? c.line[1][0] : 0);
 /** How far round it's turned (radians). */
 export function roundAt(c: Cut, t: number): number {
   if (!c.round || t >= c.round[1]) return 0;

@@ -23,36 +23,73 @@ const qp = new THREE.Quaternion();
 const TA = new THREE.Vector3();
 const TU = new THREE.Vector3();
 const TF = new THREE.Vector3();
-const [G1, G2, G3, G4, G5] = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
-const at = (o: THREE.Object3D, out: THREE.Vector3) => out.setFromMatrixPosition(o.matrixWorld);
+const [G1, G2, G3, G4, G5, G6, S0, ELBOW] = [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector3());
+/** The one below, as it's worked on: a bone, the thing it hangs from, and where the world has it and which way it lies. Turn
+    one through three.js and all that hangs off it is worked out over again, hair, hat, coat and sword and all, for every one of
+    the thirty turns it takes to put somebody in a stance; and with a dozen of them near you that was a third of the frame on a
+    phone. So it's done on this, which is the bones a stance has to do with and nothing else, and put to the figure once. */
+class Joint {
+  at = new THREE.Vector3();
+  lies = new THREE.Quaternion();
+  size = new THREE.Vector3(1, 1, 1);
+  /** All that hang from it, however far down. */
+  under: Joint[] = [];
+  /** Turned, or shifted, since it was read: to be put back to the figure (and undone after). */
+  turned = false;
+  moved = false;
+  constructor(
+    public o: THREE.Object3D,
+    public on: Joint | null,
+  ) {}
+  read() {
+    const { o, on } = this;
+    this.turned = this.moved = false;
+    if (!on) {
+      // (Whatever size the figure is, or however it's squashed by a landing, that goes on over the top of all this.)
+      o.matrixWorld.decompose(this.at, this.lies, this.size);
+      return void this.size.set(1, 1, 1);
+    }
+    this.at.copy(o.position).multiply(on.size).applyQuaternion(on.lies).add(on.at);
+    this.lies.multiplyQuaternions(on.lies, o.quaternion);
+    this.size.multiplyVectors(on.size, o.scale);
+  }
+}
+const at = (o: Joint, out: THREE.Vector3) => out.copy(o.at);
 
-const lost = new THREE.Vector3();
-/** Which way a bone lies in the world. (Read off where it's already been worked out to be. Asked with
-    getWorldQuaternion, every bone above it is worked out over again first, and they never need it here: `turn` leaves
-    everything below it right. With nine kings in a stance at once that was a sixth of the frame.) */
-const lies = (o: THREE.Object3D, out: THREE.Quaternion) => {
-  o.matrixWorld.decompose(lost, out, lost);
-  return out;
+/** Which way a thing held in a hand (or the hand itself) lies in the world. */
+const held = (hand: Joint, thing: THREE.Object3D, out: THREE.Quaternion) => {
+  out.identity();
+  for (let o: THREE.Object3D | null = thing; o && o !== hand.o; o = o.parent) out.premultiply(o.quaternion);
+  return out.premultiply(hand.lies);
 };
 
 /** Turn a bone by `by` (a turn in the world) about its own joint. */
-function turn(bone: THREE.Object3D, by: THREE.Quaternion) {
-  lies(bone, qw).premultiply(by);
-  lies(bone.parent!, qp);
-  bone.quaternion.copy(qp.invert().multiply(qw));
-  bone.updateWorldMatrix(false, true);
+function turn(bone: Joint, by: THREE.Quaternion) {
+  bone.turned = true;
+  bone.lies.premultiply(by);
+  for (let i = 0; i < bone.under.length; i++) {
+    const u = bone.under[i];
+    u.lies.premultiply(by);
+    u.at.sub(bone.at).applyQuaternion(by).add(bone.at);
+  }
+}
+/** Shift one, and all that hangs from it. */
+function shift(bone: Joint, by: THREE.Vector3) {
+  bone.moved = true;
+  bone.at.add(by);
+  for (let i = 0; i < bone.under.length; i++) bone.under[i].at.add(by);
 }
 /** Turn a bone so that what lay toward `was` lies toward `want` (both from its joint at `from`). */
-function aim(bone: THREE.Object3D, from: THREE.Vector3, was: THREE.Vector3, want: THREE.Vector3) {
+function aim(bone: Joint, from: THREE.Vector3, was: THREE.Vector3, want: THREE.Vector3) {
   c.subVectors(was, from).normalize();
   d.subVectors(want, from).normalize();
   turn(bone, q.setFromUnitVectors(c, d));
 }
 
 interface Limb {
-  top: THREE.Object3D;
-  mid: THREE.Object3D;
-  end: THREE.Object3D;
+  top: Joint;
+  mid: Joint;
+  end: Joint;
 }
 
 const NONE = new THREE.Quaternion();
@@ -61,14 +98,16 @@ const BALL = 0.2;
 /** How near its shoulder's full reach a second hand will go along what it's holding before it slides down it instead. */
 const REACH = 0.96;
 export class Poser {
-  private bones: THREE.Object3D[] = [];
+  /** All of it, from the figure itself down, each after what it hangs from. */
+  private all: Joint[] = [];
+  private bones: Joint[] = [];
   private kept: { q: THREE.Quaternion; p: THREE.Vector3 }[] = [];
   private on = false;
-  private hips?: THREE.Object3D;
-  private spine?: THREE.Object3D;
-  private chest?: THREE.Object3D;
-  private head?: THREE.Object3D;
-  private arms: (Limb & { slot: THREE.Object3D; side: number })[] = [];
+  private hips?: Joint;
+  private spine?: Joint;
+  private chest?: Joint;
+  private head?: Joint;
+  private arms: (Limb & { slot: Joint; side: number })[] = [];
   private legs: (Limb & { side: number })[] = [];
   /** Where the right hand's grip is, and the way what's in it lies: for the left to take hold of as well. */
   private haft = { at: new THREE.Vector3(), way: new THREE.Vector3(), on: false };
@@ -78,7 +117,20 @@ export class Poser {
     private root: THREE.Object3D,
     body: THREE.Object3D,
   ) {
-    const f = (n: string) => body.getObjectByName(n) ?? undefined;
+    const known = new Map<THREE.Object3D, Joint>();
+    const joint = (o: THREE.Object3D): Joint => {
+      const has = known.get(o);
+      if (has) return has;
+      const it = new Joint(o, o === root || !o.parent ? null : joint(o.parent));
+      known.set(o, it);
+      this.all.push(it);
+      for (let on = it.on; on; on = on.on) on.under.push(it);
+      return it;
+    };
+    const f = (n: string) => {
+      const o = body.getObjectByName(n);
+      return o && joint(o);
+    };
     this.hips = f('hips');
     this.spine = f('spine');
     this.chest = f('chest');
@@ -97,21 +149,24 @@ export class Poser {
   undo() {
     if (!this.on) return;
     this.on = false;
-    this.bones.forEach((o, i) => {
-      o.quaternion.copy(this.kept[i].q);
-      o.position.copy(this.kept[i].p);
-    });
+    for (let i = 0; i < this.bones.length; i++) {
+      const { o, turned, moved } = this.bones[i];
+      if (turned) o.quaternion.copy(this.kept[i].q);
+      if (moved) o.position.copy(this.kept[i].p);
+    }
   }
 
-  apply(s: Stance) {
+  /** `follows`: whoever's next will be working out where everything on the figure is, so it needn't be done here. */
+  apply(s: Stance, follows = false) {
     if (!this.hips || !this.spine || this.legs.length < 2 || this.arms.length < 2) return;
-    this.bones.forEach((o, i) => {
-      this.kept[i].q.copy(o.quaternion);
-      this.kept[i].p.copy(o.position);
-    });
+    for (let i = 0; i < this.bones.length; i++) {
+      this.kept[i].q.copy(this.bones[i].o.quaternion);
+      this.kept[i].p.copy(this.bones[i].o.position);
+    }
     this.on = true;
     const root = this.root;
-    root.updateWorldMatrix(true, true);
+    root.updateWorldMatrix(true, false);
+    for (let i = 0; i < this.all.length; i++) this.all[i].read();
     const m = root.matrixWorld;
     L.setFromMatrixColumn(m, 0).normalize();
     U.setFromMatrixColumn(m, 1).normalize();
@@ -122,19 +177,11 @@ export class Poser {
     // (Where the soles are now, as the clip stands them: flat, and that far off the floor.)
     this.legs.forEach((l, i) => {
       at(l.end, this.soles[i].at);
-      lies(l.end, this.soles[i].q);
+      this.soles[i].q.copy(l.end.lies);
     });
     // The hips.
-    if (s.drop && s.walk < 1) {
-      at(this.hips, a).addScaledVector(U, -s.drop * (1 - s.walk) * long);
-      this.hips.position.copy(this.hips.parent!.worldToLocal(a));
-      this.hips.updateWorldMatrix(false, true);
-    }
-    if (s.sink && s.walk > 0) {
-      at(this.hips, a).addScaledVector(U, -s.sink * s.walk * long);
-      this.hips.position.copy(this.hips.parent!.worldToLocal(a));
-      this.hips.updateWorldMatrix(false, true);
-    }
+    if (s.drop && s.walk < 1) shift(this.hips, a.copy(U).multiplyScalar(-s.drop * (1 - s.walk) * long));
+    if (s.sink && s.walk > 0) shift(this.hips, a.copy(U).multiplyScalar(-s.sink * s.walk * long));
     if (s.hip) turn(this.hips, q.setFromAxisAngle(U, s.hip));
     // The trunk, half at the waist and half at the chest; the head.
     for (const bone of [this.spine, this.chest]) {
@@ -163,10 +210,8 @@ export class Poser {
       h.copy(F).addScaledVector(L, 0.35 * l.side * (1 - s.walk)).addScaledVector(U, 0.2);
       this.bend(l, g, h);
       if (s.hang < 1) {
-        lies(l.end, qw).slerp(sole.q, 1 - s.hang);
-        lies(l.end.parent!, qp);
-        l.end.quaternion.copy(qp.invert().multiply(qw));
-        l.end.updateWorldMatrix(false, true);
+        qw.copy(l.end.lies).slerp(sole.q, 1 - s.hang);
+        turn(l.end, qp.copy(l.end.lies).invert().premultiply(qw));
       }
       if (bent) turn(l.end, q.setFromAxisAngle(e.copy(L).applyAxisAngle(U, s.hip), bent));
     });
@@ -195,8 +240,8 @@ export class Poser {
       if (behind > 0) {
         // (Out behind on the run. Down to the side first and back from there, so the shoulder always rolls the same way
         // round, wherever the stride has the arm; and the elbow, back there, points up.)
-        const to = c.copy(g).clone();
-        this.from(at(l.top, a), [0.3 * l.side, -0.9, -0.1], arm, g);
+        const to = G6.copy(g);
+        g.copy(at(l.top, a)).addScaledVector(L, 0.3 * l.side * arm).addScaledVector(U, -0.9 * arm).addScaledVector(F, -0.1 * arm);
         this.bend(l, g, h.copy(F).multiplyScalar(-1).addScaledVector(L, 0.4 * l.side));
         g.copy(to);
         h.copy(F).multiplyScalar(-1).addScaledVector(L, 0.4 * l.side).lerp(d.copy(U).addScaledVector(L, 0.5 * l.side), behind);
@@ -227,19 +272,20 @@ export class Poser {
         aim(l.end, a, b, p.copy(e));
       }
       const [points, flatly] = l.side < 0 ? [s.rt, s.rk] : [s.lt, s.lk];
-      const held = (l.side > 0 ? 1 - s.both : 1) * Math.min(1, Math.hypot(points[0], points[1], points[2]));
-      if (held > 0.01) {
+      const pointed = (l.side > 0 ? 1 - s.both : 1) * Math.min(1, Math.hypot(points[0], points[1], points[2]));
+      if (pointed > 0.01) {
         // (A staff lies along the fist, most else out past the thumb: whichever way it's hung there, its own y.)
         // (A sword is set in it at a slant: it's the blade itself that's to be pointed. The scenes made for the lighter ones
         // point them by the hand, and are left so.)
-        lies(l.slot.getObjectByName('kinghilt') ?? (s.pump || s.edge > 0.5 ? l.slot.getObjectByName('hilt') : null) ?? l.slot.children[0] ?? l.slot, qw);
+        const slot = l.slot.o;
+        held(l.slot, this.hilt(slot, 'kinghilt') ?? (s.pump || s.edge > 0.5 ? this.hilt(slot, 'hilt') : null) ?? slot.children[0] ?? slot, qw);
         e.set(0, 1, 0).applyQuaternion(qw);
         this.from(h.set(0, 0, 0), points, 1, g).normalize();
-        turn(l.end, q.setFromUnitVectors(e, g).slerp(NONE, 1 - held));
+        turn(l.end, q.setFromUnitVectors(e, g).slerp(NONE, 1 - pointed));
         // (Rolled about that, so that the knuckles point as asked.)
-        const flat = Math.min(1, Math.hypot(flatly[0], flatly[1], flatly[2])) * held;
+        const flat = Math.min(1, Math.hypot(flatly[0], flatly[1], flatly[2])) * pointed;
         if (flat > 0.01) {
-          h.set(1, 0, 0).applyQuaternion(lies(l.slot, qw));
+          h.set(1, 0, 0).applyQuaternion(l.slot.lies);
           h.addScaledVector(g, -h.dot(g)).normalize();
           this.from(b.set(0, 0, 0), flatly, 1, e);
           e.addScaledVector(g, -e.dot(g));
@@ -247,17 +293,24 @@ export class Poser {
         }
       }
       if (l.side < 0 && s.both > 0.01) {
-        lies(l.slot.children[0] ?? l.slot, qw);
+        held(l.slot, l.slot.o.children[0] ?? l.slot.o, qw);
         this.haft.way.set(0, 1, 0).applyQuaternion(qw);
         at(l.slot, this.haft.at);
         this.haft.on = true;
       }
     }
+    // And all of it put to the figure.
+    for (let i = 0; i < this.bones.length; i++) {
+      const { o, on, turned, moved, lies, at: here } = this.bones[i];
+      if (turned) o.quaternion.copy(on ? qp.copy(on.lies).invert().multiply(lies) : lies);
+      if (moved && on) o.position.copy(a.copy(here).sub(on.at).applyQuaternion(qp.copy(on.lies).invert()).divide(on.size));
+    }
+    if (!follows) this.hips.o.updateWorldMatrix(true, true);
   }
 
   /** The other hand on what the first is holding, `far` along it (or as near to that as it can reach: it slides, as a hand
       does), its thumb the way the head is; `k` of the way there. `hint`: where that elbow goes. */
-  private grasp(l: Limb & { slot: THREE.Object3D }, far: number, k: number, arm: number, hint: THREE.Vector3) {
+  private grasp(l: Limb & { slot: Joint }, far: number, k: number, arm: number, hint: THREE.Vector3) {
     const { at: hold, way } = this.haft;
     const out = G1.copy(hint);
     const from = at(l.top, G2);
@@ -268,13 +321,25 @@ export class Poser {
     const was = at(l.end, G5);
     for (let i = 0; i < 2; i++) {
       // (The hand first turned to it, then the arm brought so that the grip of it, and not the wrist, is where it's to be.)
-      lies(l.slot, qw);
-      e.set(0, 1, 0).applyQuaternion(qw);
+      e.set(0, 1, 0).applyQuaternion(l.slot.lies);
       turn(l.end, q.setFromUnitVectors(e, way).slerp(NONE, 1 - k));
       const to = G3.copy(spot).sub(at(l.slot, a)).add(at(l.end, b));
       this.bend(l, to.lerp(was, i ? 0 : 1 - k), out);
       if (k < 1 && i === 0) break;
     }
+  }
+
+  /** A blade's own hilt, in this hand; and none, where there's none. (Kept: looking through all a hand holds for it, by name,
+      isn't for every frame. Another thing put into the hand, it's looked for again.) */
+  private hilts = new Map<string, { of: THREE.Object3D | undefined; n: number; it: THREE.Object3D | undefined }>();
+  private hilt(slot: THREE.Object3D, name: string) {
+    const key = slot.name === 'handslotl' ? name : `${name}r`;
+    const has = this.hilts.get(key);
+    const of = slot.children[0];
+    if (has && has.of === of && has.n === slot.children.length && (!has.it || has.it.parent)) return has.it;
+    const it = slot.getObjectByName(name);
+    this.hilts.set(key, { of, n: slot.children.length, it });
+    return it;
   }
 
   private from(o: THREE.Vector3, w: Three, len: number, out: THREE.Vector3) {
@@ -283,7 +348,7 @@ export class Poser {
 
   /** Bend a limb to bring its end to `to`, its joint toward `hint`. */
   private bend(l: Limb, to: THREE.Vector3, hint: THREE.Vector3) {
-    const s0 = at(l.top, a).clone();
+    const s0 = at(l.top, S0);
     const m0 = at(l.mid, b);
     const e0 = at(l.end, e);
     const l1 = s0.distanceTo(m0);
@@ -295,8 +360,9 @@ export class Poser {
     const dist = Math.min(l1 + l2 - 1e-3, Math.max(Math.abs(l1 - l2) + 1e-3, far));
     const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
     const out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
-    const elbow = p.copy(hint).addScaledVector(way, -hint.dot(way)).normalize().multiplyScalar(out).addScaledVector(way, along).add(s0).clone();
-    aim(l.top, s0, m0, elbow);
+    const elbow = p.copy(hint).addScaledVector(way, -hint.dot(way)).normalize().multiplyScalar(out).addScaledVector(way, along).add(s0);
+    ELBOW.copy(elbow);
+    aim(l.top, s0, m0, ELBOW);
     aim(l.mid, at(l.mid, a), at(l.end, b), to);
   }
 }

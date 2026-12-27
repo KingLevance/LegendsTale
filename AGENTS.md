@@ -232,6 +232,11 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   `dash` in `swings.ts`; a new spell wants a line in `SPELLS` in `casts.ts`. Each begins where the last was left. The jog and
   the walk backward are clips made in `gait.ts` as a model's got ready. `footwork.ts` is what the feet do between one way of
   going and the next (pulling up, turning about, taking off, landing, the plain dash).
+  A soldier's blows, and how anybody's rocked by one, are in `foeblows.ts`: cut with `tell`, a blow is drawn right back early,
+  held, and let go at the last moment, to land on the same beat. Going down and getting up is `falls.ts` (the body tipped about
+  its feet, a stance on top). All of these are for whoever's within `WATCHED` metres (`scene.ts`); further off it's the clips.
+  `poser.ts` works on a small copy of the bones and puts it to the figure once: turning real ones one by one is a third of a
+  phone's frame.
 - Resonance (`resonanceOf` in `engine/game.ts`): each of the three carried spells that is of the weapon's own element
   is a level. `battleStats` multiplies the weapon's power by `RESONANCE_POWER[level]` (so everything cast is
   stronger), and the screens hand the level to the scene in `Look.resonance`: `resonate()` in `scene.ts` hangs a haze
