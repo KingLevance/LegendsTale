@@ -83,13 +83,37 @@ describe('Krampus', () => {
     }
   });
 
+  const along = (p: { x: number; z: number }) => p.x * F[0] + p.z * F[1];
   it('what he hits goes the way he’s hitting, and he keeps to his own side of it after', () => {
-    const along = (p: { x: number; z: number }) => p.x * F[0] + p.z * F[1];
     expect(along(krampusAt(K.one - 0.1))).toBeLessThan(along(bossAt(K.one)));
     expect(along(bossAt(K.two))).toBeGreaterThan(along(bossAt(K.one)) + 5);
     expect(along(krampusAt(K.two - 0.1))).toBeGreaterThan(along(bossAt(K.two)));
     expect(along(bossAt(K.three))).toBeLessThan(along(bossAt(K.two)));
     for (let s = K.lands; s < K.blow - 0.1; s += 0.05) expect(along(krampusAt(s))).toBeGreaterThan(along(bossAt(s)) + 0.9);
+  });
+
+  it('what the snow does to the boss, the boss goes along with: off his feet, over on his back, and flat', () => {
+    const top = bossAt(K.lash - 0.05);
+    expect(top.y).toBeGreaterThan(3);
+    expect(top.spin).toBeLessThan(-1.5);
+    expect(bossAt(K.land).y).toBeLessThan(0.1);
+    expect(bossAt(K.land + 0.05).spin).toBeLessThan(-1.3);
+    expect(bossAt(K.held).spin).toBeCloseTo(0, 5);
+  });
+
+  it('hits from as far off as his arm is long, and not from inside of it', () => {
+    for (const t of [K.clash, K.blow]) expect(along(krampusAt(t)) - along(bossAt(t))).toBeGreaterThan(2.7);
+  });
+
+  it('goes home over the boss’s head, and not through him', () => {
+    let nearest = Infinity;
+    let y = 0;
+    for (let s = K.dash; s <= K.bag; s += 0.01) {
+      const [him, it] = [krampusAt(s), bossAt(s)];
+      const off = Math.abs(along(him) - along(it));
+      if (off < nearest) [nearest, y] = [off, him.y];
+    }
+    expect(y).toBeGreaterThan(3);
   });
 
   it('is the bigger of the two, but not by much', () => {

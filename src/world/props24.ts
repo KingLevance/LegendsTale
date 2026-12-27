@@ -47,7 +47,7 @@ function snowkin(): Look {
       if (SNOW_TIERS[i].kind === 'snowwolf') kin.lights(pr.ty, pr.tx > 0.5 ? pr.a : 0);
       if (SNOW_TIERS[i].kind === 'mammoth') kin.lights(1, pr.tx > 0.5 ? pr.a : 0);
       if (SNOW_TIERS[i].kind === 'krampus') {
-        kin.him(pr.ty, pr.r, pr.tx);
+        kin.him(pr.ty, pr.r, pr.tx, pr.tz);
         HIS.yaw = g.rotation.y;
       }
       // (A head that's off, from its own feet and in its own heights.)

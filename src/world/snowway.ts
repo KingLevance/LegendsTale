@@ -28,6 +28,8 @@ export interface Pose {
   /** Hands. (`gl`, `gr`: 1, held to a place on the ground it stands on, `pl`/`pr`, and not carried along by its chest.) */
   l?: Reach;
   r?: Reach;
+  /** (Krampus.) Where his right elbow's stuck out to, if it's what he's hitting with: out, up, ahead. */
+  er?: Reach;
   gl?: number;
   gr?: number;
   pl?: Reach;

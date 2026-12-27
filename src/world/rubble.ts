@@ -214,7 +214,7 @@ export class Rubble {
         if (k >= 1) this.rising.delete(st);
       }
     }
-    this.stepChunks(dt, wide ? eye : undefined);
+    this.stepChunks(dt, wide ? eye : undefined, near);
   }
 
   private breakApart(st: CoverState, clock: number, near: { x: number; z: number }, shake: (amount: number) => void) {
@@ -480,13 +480,21 @@ export class Rubble {
     this.chunkMesh.setMatrixAt(i, this.m);
   }
 
-  private stepChunks(dt: number, eye?: { x: number; y: number; z: number }) {
+  private stepChunks(dt: number, eye?: { x: number; y: number; z: number }, at?: { x: number; z: number }) {
     const h = this.arena.heightAt;
     let moved = false;
     for (let i = 0; i < this.chunks.length; i++) {
       const c = this.chunks[i];
       const d = eye ? Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z) - c.size : 9;
-      const shown = d >= 3.4 ? 1 : d <= 1.7 ? 0 : (d - 1.7) / 1.7;
+      let shown = d >= 3.4 ? 1 : d <= 1.7 ? 0 : (d - 1.7) / 1.7;
+      // (And one that's come to lie between it and what it's looking at, if there's enough of it to hide anybody.)
+      if (eye && at && c.still && c.size > 0.5) {
+        const [vx, vz] = [at.x - eye.x, at.z - eye.z];
+        const far = Math.hypot(vx, vz) || 1;
+        const along = ((c.x - eye.x) * vx + (c.z - eye.z) * vz) / far;
+        const off = Math.abs((c.x - eye.x) * vz - (c.z - eye.z) * vx) / far - c.size;
+        if (along > 0 && along < Math.min(9, far * 0.75)) shown = Math.min(shown, Math.max(0, Math.min(1, (off - 0.2) / 1.2)));
+      }
       if (c.still) {
         if (shown === c.shown) continue;
         c.shown = shown;

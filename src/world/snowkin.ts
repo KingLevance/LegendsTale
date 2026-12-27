@@ -492,12 +492,14 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
           to1.set(A[0], A[1], A[2]);
         }
         const to = to1.multiplyScalar(L).applyQuaternion(l.a.up!.d).add(at);
+        if (him && !lt) to.y += this.aim;
         const held = g(lt ? 'gl' : 'gr');
         if (held > 0) {
           const p = lt ? 'pl' : 'pr';
           to.lerp(v2.set(k * o(p, 0), o(p, 1) + 0.06, o(p, 2)), held);
         }
         const pole = pole1.copy(l.pole).applyQuaternion(l.a.up!.d);
+        if (him && !lt) pole.addScaledVector(v1.set(-o('er', 0), o('er', 1), o('er', 2)).applyQuaternion(l.a.up!.d), 4);
         this.reach('arm' + side, to, pole);
         const h = lt ? 'hl' : 'hr';
         this.turn('hand' + side, o(h, 0), o(h, 1), o(h, 2));
@@ -612,14 +614,17 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     look.own.uA.value = this.own.uEyes.value;
     look.obj.visible = this.own.uEyes.value > 0.01;
   }
-  /** Krampus: how bright his eyes are, how big he is, and how much of him's gone between one place and another. */
-  him(glow: number, size: number, step: number) {
+  /** Krampus: how bright his eyes are, how big he is, and how much of him's gone between one place and another; and how far up from where it's
+      thrown his right fist has to go, for what it's meant for (his own heights). */
+  him(glow: number, size: number, step: number, aim: number) {
+    this.aim = aim;
     this.own.uEyes.value = glow * (1 - step);
     this.own.uFlash.value = 0.9 * step;
     if (this.look) this.look.own.uR.value = size;
     this.slip = step;
   }
   private slip = 0;
+  private aim = 0;
 
   /** The snowman's head, off its neck: on the palm of its hand, and then (`at`) away on its own. */
   private offHead(t: number, off: number, at: THREE.Vector3 | null, spin: number) {
