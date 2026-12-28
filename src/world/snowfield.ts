@@ -69,6 +69,8 @@ export interface Snow {
   /** What's been trodden or dragged through it: from, to, how wide; the oldest gone over first. */
   tracks: [number, number, number, number, number][];
   next: number;
+  /** How much light there is under it (0..1), as if it had stars in it. */
+  lit?: number;
   /** Seconds since the fight went on. */
   age: number;
 }

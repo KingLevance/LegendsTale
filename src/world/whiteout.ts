@@ -110,6 +110,7 @@ function whiteout() {
       c.grudge = GRUDGE;
       c.lasts = OP.stir + KRAMPUS_LASTS;
     }
+    c.swell = SNOW_TIERS[i].power;
     each((v) => (v.full *= SNOW_TIERS[i].power * (lord(v.u) ? (c.grudge ?? 1) : 1)));
   }
   const [tier, count] = c.mem;

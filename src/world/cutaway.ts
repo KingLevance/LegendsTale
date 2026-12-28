@@ -196,8 +196,24 @@ export type PropKind =
   // (props34.ts.) A scythe as tall as a tower, black, `color` along its edge: its foot at (x,y,z), its head toward (tx,ty,tz), `r`
   // long, the blade going the way (nx,ny,nz) lies; standing in water at the height `h`; `k`: how its edge burns; `m`: how wet it is.
   | 'tollscythe'
+  // (props35.ts.) Lightning that's stopped, from (x,y,z) to its point at (tx,ty,tz), straying about `r` to either side; `k`: how it's
+  // lit; `m`: which one it is.
+  | 'stillbolt'
+  // The ring round a sun with something in front of it, about (x,y,z), `r` out, facing (nx,ny,nz): `h` its light, `m` of it drawn yet
+  // (0..1, from its foot up both sides), `k` the black in it; and at its foot a gem of light, as bright as `ty` is over `y`.
+  | 'corona'
+  // Flakes hung over a whole field from (x,y,z) up `h`, `r` out: lit by `m` (0..1), one after another out from (tx,tz), each a star; fallen
+  // by `k` metres; and `nx` seconds on their way back up, `ny` of the way (0..1) in to one place: (tx,ty,tz), then.
+  | 'starflakes'
+  // One star, made of all of those: its middle at (x,y,z), `r` from there to its points; `h` of it made (0..1); `k`: how hot; turned by `m`;
+  // its tail streaming off it toward (tx,ty,tz), if `nx`.
+  | 'greatstar'
+  // A giant heaped up out of the field, between its feet (x,y,z), `r` tall, facing (nx,nz): `h` into its timetable (giantway.ts), `k` of it
+  // got up (0..1), `m` of it gone back (0..1); the light of something burning at (tx,ty,tz) on it; `ny`, over 1: what's alight in it.
+  | 'fieldgiant'
   // (reaperprops.ts.) Who carries it: hooded, the middle of it on the ground at (x,y,z), facing (nx,nz), `r` tall, bent over by `ny`
-  // (0 upright), standing in water at the height `h`; `k`: what's in the hood lit; `m`: how wet it is.
+  // (0 upright), standing in water at the height `h`; `k`: what's in the hood lit; `m`: how wet it is;
+  // `tx`: how far open its jaw is; `ty`: 1 if it's not in that red place.
   | 'reaper'
   // One of its sleeves, from the shoulder at (x,y,z) by way of an elbow at (nx,ny,nz) to the wrist at (tx,ty,tz), for one `r` tall; `h`,
   // `k` and `m` as above.
@@ -694,6 +710,8 @@ export interface Cut {
   total: boolean;
   /** What it's worth against a boss, over what it is against anybody else (`full` has it in). */
   grudge?: number;
+  /** What it's worth over what's in its row in SPELLS, for how many are in it (`full` has it in). */
+  swell?: number;
   /** Its blast has gone through everyone else in reach (see the sim's aftershock). */
   swept?: boolean;
   /** Where it has blown its widest crater (or tried to): the heart of its blast. */

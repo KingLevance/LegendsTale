@@ -544,7 +544,9 @@ function dragon(lent: Lent): Look {
   glowMat.uniforms.uGrain.value = 0.35; // (its points are where they are in the world, so the grain is by the metre)
   return {
     obj: g,
-    pose(pr, t, camera) {
+    pose(pr, now, camera) {
+      // (`k`, if it's given: the clock it goes by.)
+      const t = pr.k || now;
       if (!drake && modelNow('mStormdrake')) {
         drake = makeDrake();
         if (drake) {

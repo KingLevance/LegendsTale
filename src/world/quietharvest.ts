@@ -157,11 +157,11 @@ function quietharvest() {
   if (there) {
     const [bx, by, bz] = [X(D), base, Z(D)];
     const body = prop(1, 'reaper', bx, by, bz, H, solid, SOUL);
-    Object.assign(body, { nx: -sx, nz: -cz, ny: bow, h: water, k: eyes, m: wet, ty: away ? 0 : 1 });
+    Object.assign(body, { nx: -sx, nz: -cz, ny: bow, h: water, k: eyes, m: wet, ty: away ? 0 : 1, tx: Math.max(0.25 * eyes, sm(seg(QH.lean + 0.3, QH.lean + 0.75)) * (1 - 0.6 * seg(QH.three, QH.three + 0.3)), away ? 0 : 1 - 0.7 * seg(QH.blow, QH.blow + 0.4)) });
     const [foot, head] = [along(-0.42), along(0.58)];
     const s = propTo(2, 'tollscythe', ...foot, ...head, L, solid, SOUL);
     [s.nx, s.ny, s.nz] = toward(edgeWay[0], edgeWay[1], edgeWay[2]);
-    Object.assign(s, { h: water, k: 0.35 * eyes + (swinging >= 0 ? 0.65 : 0), m: wet });
+    Object.assign(s, { h: water, k: 0.35 * eyes + (swinging >= 0 ? 0.65 : 0), m: wet * 0.35 });
     // Its arms: a hand high on the haft, and one low, whichever's nearer to which.
     [-1, 1].forEach((side, j) => {
       const grips = [along(0.2), along(-0.2)];
@@ -216,7 +216,7 @@ function quietharvest() {
   }
   if (on(QH.sea + 0.35)) sound('splash', X(D), Z(D), 200, 1);
   if (on(QH.eyes)) {
-    const [x, y, z] = at(0, 0.875, 0.16, true);
+    const [x, y, z] = at(0, 0.885, 0.16, true);
     card({ tile: 'flare', x, y, z, size: 9, grow: 1.5, life: 0.35, hot: 1, color: SOUL });
     sound('finisher', p.x, p.z, 150, 0.9);
     sound('cast_ice', p.x, p.z, 150, 0.6);
@@ -378,8 +378,8 @@ function quietharvest() {
   } else if (t < QH.wind + 0.08) {
     // It looks down.
     const k = seg(QH.eyes, QH.wind);
-    const [x, y, z] = at(0.11 - 0.05 * k, 0.74, 0.46 - 0.09 * k);
-    const f = at(0.01, 0.86, 0.05, true);
+    const [x, y, z] = at(0.15 - 0.07 * k, 0.76, 0.56 - 0.1 * k);
+    const f = at(0.01, 0.875, 0.05, true);
     camAt(x, y, z, f[0], f[1], f[2], 2, 0.06 - 0.04 * k);
   } else if (t < QH.one + 0.14) {
     // The two of them, the one like the other.
