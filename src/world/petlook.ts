@@ -2,7 +2,8 @@
    where its body's thinnest (scripts/prep-pets.py worked out where that is), has a light of its own running over it, thins
    away to nothing at its feet or its edges, and keeps some of its element about it in the air. All of it grows with them:
    a baby has a few motes to its name, and a grown one its own weather.
-     One body, one mesh of motes and at most one more thing apiece: it's a phone, and there's a battle on. */
+     One body, one mesh of motes and at most one more thing apiece: it's a phone, and there's a battle on. (The hare's other
+   thing is the ice she leaves behind her: see petfrost.ts.) */
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { PET_AGES, PET_SIZE, type PetAge, type PetKind } from '../engine/pets';
@@ -10,6 +11,7 @@ import { solid } from './meshy';
 import { loadModel, modelNow, type ModelName } from './models';
 import { NOISE } from './noise';
 import { PetBody, type PetTold } from './petbones';
+import { PetFrost } from './petfrost';
 
 export const petModel = (kind: PetKind, age: PetAge) => `pet_${kind}_${age}` as const satisfies ModelName;
 
@@ -314,11 +316,6 @@ interface Sign {
   look: string;
 }
 const SIGN: Partial<Record<PetKind, Sign>> = {
-  // Frost, creeping out from under it.
-  rimehare: {
-    up: 0.012, back: 0, r: 1.05, lies: [-Math.PI / 2, 0, 0], young: true,
-    look: 'float w = atan(p.y, p.x); float fern = abs(fract(w * 1.909859 + 0.18 * sin(l * 26.0)) - 0.5); float vein = smoothstep(0.1 * (1.0 - l), 0.0, fern) + 0.6 * smoothstep(0.05, 0.0, abs(fract(l * 7.0 - fern * 1.6) - 0.5)) * smoothstep(0.35, 0.1, fern); float reach = 0.78 + 0.08 * sin(uT * 0.8) + 0.16 * pNoise(vec2(w * 2.0 + 9.0, 3.0), 256.0); a = (vein * 0.75 + 0.2) * smoothstep(reach, reach - 0.4, l); col = mix(uGlow, uCore, vein * 0.6);',
-  },
   // Two courses round it, one crossing the other, with a world on each.
   starowl: {
     up: 0.62, back: 0, r: 0.95, lies: [-Math.PI / 2 + 0.35, 0.18, 0], young: true,
@@ -407,6 +404,8 @@ export interface PetView {
   kind: PetKind;
   age: PetAge;
   body: PetBody;
+  /** What it leaves on the ground: that's the ground's, not its own, and goes in the scene by itself. */
+  frost?: PetFrost;
   /** Every frame. `flash`: 0..1, struck, or called. */
   update(dt: number, told: PetTold, flash?: number): void;
   dispose(): void;
@@ -482,9 +481,10 @@ export async function makePet(kind: PetKind, age: PetAge): Promise<PetView | nul
   const its = i === 2 || (i === 1 && SIGN[kind]?.young) ? sign(kind, own) : null;
   obj.add(air);
   if (its) obj.add(its);
+  const frost = kind === 'rimehare' ? new PetFrost(PET_SIZE[kind][i], i) : undefined;
   obj.scale.setScalar(PET_SIZE[kind][i]);
   return {
-    obj, kind, age, body,
+    obj, kind, age, body, frost,
     update(dt, told, flash = 0) {
       own.uT.value += dt;
       own.uFlash.value = flash;
@@ -496,6 +496,7 @@ export async function makePet(kind: PetKind, age: PetAge): Promise<PetView | nul
         (m?.material as THREE.Material | undefined)?.dispose();
       }
       (flesh as THREE.SkinnedMesh).skeleton?.dispose();
+      frost?.dispose();
     },
   };
 }

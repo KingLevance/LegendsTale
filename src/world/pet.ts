@@ -236,6 +236,8 @@ const BLOWS: Record<PetKind, { every: [number, number, number]; reach: number; w
   dawnfawn: { every: [2.6, 2.4, 2.2], reach: 11, worth: [0.4, 0.55, 0.8] },
   windsprite: { every: [1.3, 1.15, 1], reach: 9, worth: [0.4, 0.38, 0.4] },
 };
+/** How far the hare's thump goes, at each age (she's not up to it as a baby). */
+export const THUMPS = [0, 4.5, 9] as const;
 
 function fights(m: Mate, b: Unit, kit: PetKit, you: You, dt: number) {
   const n = stage(m);
@@ -306,7 +308,7 @@ function fights(m: Mate, b: Unit, kit: PetKit, you: You, dt: number) {
     } else if (m.kind === 'rimehare' && n > 0 && knot(m.x, m.z, 4) > 1) {
       m.great = 10;
       doing(m, 'strike');
-      kit.act('pet.thump', el, at(m, { pow: pow * (n === 2 ? 0.9 : 0.25), rad: n === 2 ? 9 : 4.5, count: n === 2 ? 2.4 : 1.6 }));
+      kit.act('pet.thump', el, at(m, { pow: pow * (n === 2 ? 0.9 : 0.25), rad: THUMPS[n], count: n === 2 ? 2.4 : 1.6 }));
     } else if (m.kind === 'skyray' && n === 2 && many > 2) {
       m.great = 12;
       doing(m, 'call');
