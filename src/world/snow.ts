@@ -7,6 +7,8 @@ import { type Snow, TRACKS } from './snowfield';
 /** Its middle (x, z), how far out it's reached, how deep; and how far it heaps the ground up. */
 const uSnow = { value: new THREE.Vector4(0, 0, 0, 0) };
 const uSnowUp = { value: 0 };
+/** How much light there is under it, on the ground. */
+const uSnowLit = { value: 0 };
 /** Tracks: from (x, z) to (x, z); and each one's breadth. */
 const uTrack = { value: Array.from({ length: TRACKS }, () => new THREE.Vector4(0, 0, 0, 0)) };
 const uTrackWide = { value: new Array<number>(TRACKS).fill(0) };
@@ -60,11 +62,12 @@ if (uSnow.w > 0.001) {
 /** Let it lie on the ground: right over it, heaped, blown into ripples, trodden where it's been trodden. (The ground's
     corners are where they are in the world; its paint has `vAt`, and `noise`.) */
 export function snowyGround(shader: Shader) {
-  Object.assign(shader.uniforms, { uSnow, uSnowUp, uTrack, uTrackWide });
+  Object.assign(shader.uniforms, { uSnow, uSnowUp, uSnowLit, uTrack, uTrackWide });
   shader.vertexShader = `${DEEP}\nuniform float uSnowUp;\n` + shader.vertexShader.replace('#include <project_vertex>', 'transformed.y += uSnowUp * snowDeep(position.xz, 0.5);\n#include <project_vertex>');
   shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${DEEP}
 uniform vec4 uTrack[${TRACKS}];
 uniform float uTrackWide[${TRACKS}];
+uniform float uSnowLit;
 float snLay(vec2 p) { return noise(p * vec2(0.22, 0.34), 1e4) * 0.66 + noise(p * vec2(0.9, 1.5) + 31.0, 1e4) * 0.34; }
 void main() {`).replace(
     '#include <normal_fragment_maps>',
@@ -101,6 +104,26 @@ if (uSnow.w > 0.001) {
     c += near * step(0.985, hash(g)) * step(0.55, fract(hash(g + 9.0) * 5.0 + dot(normalize(vViewPosition), vec3(9.0, 7.0, 5.0)))) * 0.7;
     diffuseColor.rgb = mix(diffuseColor.rgb, c, lie);
     totalEmissiveRadiance += c * ${GLOW} * lie;
+    if (uSnowLit > 0.001) {
+      // Stars that have gone down into it: each a light with the snow over it, one here, one there, till it's all of them.
+      vec3 s = vec3(0.0);
+      for (int j = 0; j < 3; j++) {
+        // (Three lots of them, each turned its own way, and half their places empty: no rows.)
+        float turn = float(j) * 0.7 + 0.35;
+        vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p * (j == 0 ? 0.36 : j == 1 ? 0.55 : 1.05) + float(j) * 17.0;
+        vec2 i0 = floor(q);
+        vec2 e0 = q - i0 - 0.5;
+        vec2 f0 = e0 - 0.62 * (vec2(hash(i0 + 3.7), hash(i0.yx + 11.3)) - 0.5);
+        float own = hash(i0 + 23.1);
+        vec2 edge = 1.0 - smoothstep(0.3, 0.5, abs(e0));
+        float up = smoothstep(own * 0.8, own * 0.8 + 0.2, uSnowLit) * edge.x * edge.y * step(hash(i0.yx * 1.7 + 41.9), 0.55);
+        float d2 = dot(f0, f0);
+        vec3 tint = own < 0.4 ? vec3(1.0, 0.8, 0.45) : own < 0.75 ? vec3(0.5, 0.75, 1.0) : vec3(1.0, 0.6, 0.8);
+        s += tint * up * (exp(-d2 * 14.0) * 0.55 + exp(-d2 * 150.0) * 1.6) * (j == 0 ? 1.15 : j == 1 ? 0.9 : 0.5);
+      }
+      s += vec3(0.45, 0.62, 1.0) * 0.16 * uSnowLit * (0.5 + h0);
+      totalEmissiveRadiance += s * lie;
+    }
   }
 }`,
   );
@@ -186,6 +209,7 @@ void main() {
     const { own } = this;
     uSnow.value.set(s?.x ?? 0, s?.z ?? 0, s?.reach ?? 0, s?.deep ?? 0);
     uSnowUp.value = s ? HEAP * s.heap : 0;
+    uSnowLit.value = s?.lit ?? 0;
     this.mesh.visible = !!s && s.fall > 0.01;
     if (!s) return;
     for (let i = 0; i < TRACKS; i++) {

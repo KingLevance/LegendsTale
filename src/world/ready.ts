@@ -36,6 +36,10 @@ const BY_DUET: Record<string, Needs> = {
   titanfold: { rend: 1, titanhand: 8, wire: 9, gale: 2 },
   quietharvest: { rend: 1, tollscythe: 1, wake: 1, soul: 6, slash: 2 },
   stormcage: { wire: 34, cloud: 3, circle: 1, orb: 1 },
+  longsecond: { serpent: 2, stillbolt: 17, shackles: 8, island: 3, clock: 1, cloud: 1, dome: 1 },
+  starsnow: { starflakes: 1, snowstar: 2, snowburst: 2, wire: 30 },
+  blackhalo: { corona: 2, newstar: 1, cosmos: 1, murk: 1 },
+  moonpitch: { fieldgiant: 1, moon: 1, nova: 1, orb: 1 },
 };
 
 /** The props to have ready for a hero carrying these, and how many of each. */

@@ -26,9 +26,13 @@ export const DUETS: readonly Duet[] = [
   { first: 'hundredpalms', second: 'riftrend', cut: 'titanfold', name: 'Titanfold', asks: 2.3, till: 6.9, turns: 7.88, more: 1.5 },
   { first: 'riftrend', second: 'reaperstoll', cut: 'quietharvest', name: 'Quiet Harvest', asks: 3.5, till: 6.8, turns: 7.45, more: 1.5 },
   { first: 'thunderfang', second: 'judgment', cut: 'stormcage', name: 'Stormcage', asks: 2.2, till: 5.4, turns: 5.95, more: 1.5 },
+  { first: 'stormdrake', second: 'chronolock', cut: 'longsecond', name: 'The Long Second', asks: 8.6, till: 13.4, turns: 14.25, more: 1.5 },
+  { first: 'whiteout', second: 'starfall', cut: 'starsnow', name: 'Starsnow', asks: 0.35, till: 3.7, turns: 4.05, more: 1.5 },
+  { first: 'genesis', second: 'eclipse', cut: 'blackhalo', name: 'Black Halo', asks: 7.8, till: 12.4, turns: 13.3, more: 1.5 },
+  { first: 'gravemoon', second: 'titansthrow', cut: 'moonpitch', name: 'Moonpitch', asks: 4.3, till: 8.6, turns: 9.53, more: 1.5 },
 ];
 
-/** All those this one could turn into, with what's being carried (Tidewyrm has two). */
+/** All those this one could turn into, with what's being carried (Tidewyrm has two, and Gravemoon). */
 export const duetsOf = (first: string, spells: readonly (SpellId | null)[]) => DUETS.filter((d) => d.first === first && spells.includes(d.second));
 export const duetBy = (cut: string) => DUETS.find((d) => d.cut === cut) ?? null;
 /** The scenes any of these might turn into. */

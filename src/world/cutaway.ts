@@ -195,6 +195,18 @@ export type PropKind =
   // (props34.ts.) A scythe as tall as a tower, black, `color` along its edge: its foot at (x,y,z), its head toward (tx,ty,tz), `r`
   // long, the blade going the way (nx,ny,nz) lies; standing in water at the height `h`; `k`: how its edge burns; `m`: how wet it is.
   | 'tollscythe'
+  // (props35.ts.) Lightning that's stopped, from (x,y,z) to its point at (tx,ty,tz), straying about `r` to either side; `k`: how it's
+  // lit; `m`: which one it is.
+  | 'stillbolt'
+  // The ring round a sun with something in front of it, about (x,y,z), `r` out, facing (nx,ny,nz): `h` its light, `m` of it drawn yet
+  // (0..1, from its foot up both sides), `k` the black in it; and at its foot a gem of light, as bright as `ty` is over `y`.
+  | 'corona'
+  // Flakes hung over a whole field from (x,y,z) up `h`, `r` out: lit by `m` (0..1), one after another out from (tx,tz), each a star; fallen
+  // by `k` metres; and `nx` seconds on their way back up.
+  | 'starflakes'
+  // A giant heaped up out of the field, between its feet (x,y,z), `r` tall, facing (nx,nz): `h` into its timetable (giantway.ts), `k` of it
+  // got up (0..1), `m` of it gone back (0..1); the light of something burning at (tx,ty,tz) on it; `ny`, over 1: what's alight in it.
+  | 'fieldgiant'
   // Rain, `a` of it, down to `y`.
   | 'downpour'
   // A great barbed blade of crystal from its pommel at (x,y,z) to its point at (tx,ty,tz): `r` how broad for its
@@ -686,6 +698,8 @@ export interface Cut {
   total: boolean;
   /** What it's worth against a boss, over what it is against anybody else (`full` has it in). */
   grudge?: number;
+  /** What it's worth over what's in its row in SPELLS, for how many are in it (`full` has it in). */
+  swell?: number;
   /** Its blast has gone through everyone else in reach (see the sim's aftershock). */
   swept?: boolean;
   /** Where it has blown its widest crater (or tried to): the heart of its blast. */

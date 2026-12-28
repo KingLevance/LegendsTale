@@ -89,6 +89,10 @@ import './skyshear';
 import './titanfold';
 import './quietharvest';
 import './stormcage';
+import './longsecond';
+import './starsnow';
+import './blackhalo';
+import './moonpitch';
 import { type Duet, duetsOf } from './duets';
 import './heavenbreak';
 import './eclipse';
@@ -7589,8 +7593,9 @@ function askAfter(sim: Sim, c: Cut, input: Input) {
   }
   if (c.t < of.turns) return;
   const def = cutDef(of.cut)!;
-  Object.assign(c, { id: of.cut, name: def.name, key: sim.nextId++, t: 0, prev: 0, dur: def.dur, mem: [], duet: null });
-  for (const v of c.victims) v.full += d.pow * worthOn(sim, v.u, c.element);
+  Object.assign(c, { id: of.cut, name: def.name, key: sim.nextId++, t: 0, prev: 0, dur: def.dur, mem: [], duet: null, voice: undefined, blast: undefined, pace: undefined, lasts: undefined, note: undefined });
+  // (What's made the first of them worth more makes them both.)
+  for (const v of c.victims) v.full += d.pow * (c.swell ?? 1) * worthOn(sim, v.u, c.element);
   if (sim.battle) feed(sim.battle, `${def.name}!`);
 }
 

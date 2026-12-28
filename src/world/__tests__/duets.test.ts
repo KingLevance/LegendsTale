@@ -8,6 +8,7 @@ import { cutDef } from '../cutaway';
 import { DUETS } from '../duets';
 import { makeInput } from '../input';
 import { makeBattleSim, type Sim, step } from '../sim';
+import { GRUDGE } from '../snowfield';
 
 const stats = { ...battleStats(newGame(1, 'Aria', 'fire').hero), maxMana: 999 };
 const HP = 1e6;
@@ -68,7 +69,9 @@ describe.each(DUETS.map((d) => [d.name, d] as const))('%s', (_, d) => {
     expect(paid).toBeCloseTo(999 - (SPELLS[d.first].mana + SPELLS[d.second].mana) * (1 - stats.thrift), 0);
     expect(two.sim.player.spellCd[1]).toBeGreaterThan(5);
     const more = (SPELLS[d.second].potency * d.more) / SPELLS[d.first].potency;
-    two.hurt.forEach((h, i) => expect(h / alone.hurt[i]).toBeGreaterThan(1 + more * 0.75));
+    // (Krampus has a grudge against the great, and what he does to them for it isn't the other's to do.)
+    const share = (i: number) => (d.first === 'whiteout' && i === 1 ? more / GRUDGE : more);
+    two.hurt.forEach((h, i) => expect(h / alone.hurt[i]).toBeGreaterThan(1 + share(i) * 0.75));
     // (Whoever it was done to, the great as well, is left on the ground, and near by.)
     for (const u of two.foes) expect([Number.isFinite(u.y), Math.hypot(u.x - two.sim.player.x, u.z - two.sim.player.z) < 60]).toEqual([true, true]);
   });
@@ -85,18 +88,21 @@ describe.each(DUETS.map((d) => [d.name, d] as const))('%s', (_, d) => {
   });
 });
 
-it('Tidewyrm has two it can turn into: with both, you’re asked about both, and it’s whichever you say', () => {
-  const spells: SpellId[] = ['tidewyrm', 'stormdrake', 'whiteout'];
+it.each([
+  ['tidewyrm', 'stormdrake', 'thunderdeep', 'whiteout', 'wyrmglass'],
+  ['gravemoon', 'genesis', 'crownofmoons', 'titansthrow', 'moonpitch'],
+] as const)('%s has two it can turn into: with both, you’re asked about both, and it’s whichever you say', (first, a, one, b, two) => {
+  const spells: SpellId[] = [first, a, b];
   let open = 0;
-  play('tidewyrm', spells, { each: (s) => (open = Math.max(open, s.cut?.duet?.filter((d) => d.open).length ?? 0)) });
+  play(first, spells, { each: (s) => (open = Math.max(open, s.cut?.duet?.filter((d) => d.open).length ?? 0)) });
   expect(open).toBe(2);
-  for (const [press, other, cut] of [[1, 2, 'thunderdeep'], [2, 1, 'wyrmglass']] as const) {
-    const { seen, sim } = play('tidewyrm', spells, { press, at: 1 });
-    expect(seen).toEqual(['tidewyrm', cut]);
+  for (const [press, other, cut] of [[1, 2, one], [2, 1, two]] as const) {
+    const { seen, sim } = play(first, spells, { press, at: 1 });
+    expect(seen).toEqual([first, cut]);
     expect(sim.player.spellCd[other]).toBe(0);
   }
   // (One ready and one not: only the one that is.)
-  expect(play('tidewyrm', spells, { press: 1, at: 1, before: (s) => (s.player.spellCd[1] = 99) }).seen).toEqual(['tidewyrm']);
+  expect(play(first, spells, { press: 1, at: 1, before: (s) => (s.player.spellCd[1] = 99) }).seen).toEqual([first]);
 });
 
 it('nothing archived is any part of it', () => {
