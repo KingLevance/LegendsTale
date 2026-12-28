@@ -335,7 +335,10 @@ describe('the King’s Stair', () => {
         const p = sim.player;
         Object.assign(u, { hp: u.maxHp, stun: 0 });
         if (h.move === 'none' && h.turn > 0 && t > 1) break;
-        if (h.move === 'none') Object.assign(h, { next: move, wait: 0, leapIn: 99 }), Object.assign(u, { state: 'move', timer: 0 });
+        if (h.move === 'none') {
+          Object.assign(h, { next: move, wait: 0, leapIn: 99 });
+          Object.assign(u, { state: 'move', timer: 0 });
+        }
         h.also = undefined;
         Object.assign(p, { safe: 0, down: 0, shield: 0, bound: 0 });
         p.hp = own.maxHp;
