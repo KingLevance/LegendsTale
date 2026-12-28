@@ -150,6 +150,8 @@ export type PropKind =
   // at the height `ty`. `m` 0: all round, the sun swollen by `h` (0..1), a wave `r` out over the sea from (tx,tz). `m` 1: seen
   // through a tear in this one, its middle at (x,y,z), facing (nx,nz), `r` from there to either end, open by `h`, `tz` from
   // the middle to a lip when that's 1. `m` 2: it's the other world the tear's in, and this one that's seen through it.
+  // (`m` 0, with `ny` over 1: a line drawn across it, that much of the way (0..1), through the sun; `nx`: the two halves of it slid
+  // along that, radians; `nz`: and drawn apart.)
   | 'rend'
   // (props21.ts.) A giant's clawed hand on its arm: the elbow at (x,y,z), the wrist at (tx,ty,tz), the palm turned to
   // (nx,ny,nz), the hand `r` long, its fingers closed by `h` (0 flat, 1 a fist); `k` its heat; `m` below zero for the other
@@ -190,6 +192,9 @@ export type PropKind =
   // (props33.ts.) The sky as eight cuts leave it, the way (nx,nz) lies: `h` of them made (0..8), the pieces slid along them by `k`,
   // and `m` of them fallen (0..1), out of what's behind.
   | 'cutsky'
+  // (props34.ts.) A scythe as tall as a tower, black, `color` along its edge: its foot at (x,y,z), its head toward (tx,ty,tz), `r`
+  // long, the blade going the way (nx,ny,nz) lies; standing in water at the height `h`; `k`: how its edge burns; `m`: how wet it is.
+  | 'tollscythe'
   // Rain, `a` of it, down to `y`.
   | 'downpour'
   // A great barbed blade of crystal from its pommel at (x,y,z) to its point at (tx,ty,tz): `r` how broad for its

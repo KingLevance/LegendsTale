@@ -91,7 +91,7 @@ vec3 realm(vec3 d, vec3 eye) {
 }`;
 
 function rend(): Look {
-  const own = { uT: { value: 0 }, uA: { value: 1 }, uFed: { value: 0 }, uSea: { value: 0 }, uWave: { value: 0 }, uWaveAt: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3(0, 0, 1) }, uWay: { value: 0 } };
+  const own = { uT: { value: 0 }, uA: { value: 1 }, uFed: { value: 0 }, uDrawn: { value: 0 }, uSlip: { value: 0 }, uGap: { value: 0 }, uSea: { value: 0 }, uWave: { value: 0 }, uWaveAt: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3(0, 0, 1) }, uWay: { value: 0 } };
   const uniforms = { ...own, uO: RIFT.uO, uN: RIFT.uN, uL: RIFT.uL, uW: RIFT.uW, uOpen: RIFT.uOpen };
   const dome = new THREE.ShaderMaterial({
     ...LAID,
@@ -102,9 +102,33 @@ varying vec3 vD;
 void main() { vD = position; gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + position * 40.0, 1.0); gl_Position.z = gl_Position.w * 0.99995; }`,
     fragmentShader: `
 varying vec3 vD;
+uniform float uDrawn, uSlip, uGap;
 ${NOISE}
 ${REALM}
-void main() { gl_FragColor = vec4(realm(normalize(vD), cameraPosition), 1.0); }`,
+void main() {
+  vec3 d = normalize(vD);
+  if (uDrawn < 0.001) { gl_FragColor = vec4(realm(d, cameraPosition), 1.0); return; }
+  // Cut across, through the sun, not quite level; and each half gone its own way.
+  vec3 rt = vec3(-uFwd.z, 0.0, uFwd.x);
+  float el = asin(clamp(d.y, -1.0, 1.0));
+  float az = atan(dot(d, rt), dot(d, uFwd));
+  float off = el - ${SUN.high.toFixed(3)} - 0.16 * sin(az);
+  float side = off < 0.0 ? -1.0 : 1.0;
+  float gap = uGap * (1.0 + 0.5 * sin(az));
+  float d1 = abs(off) - gap;
+  float px = fwidth(off);
+  if (d1 < -px) discard;
+  el -= side * gap;
+  az += side * uSlip;
+  vec3 at = vec3(uFwd.x * cos(az) + rt.x * sin(az), 0.0, uFwd.z * cos(az) + rt.z * sin(az)) * cos(el);
+  at.y = sin(el);
+  vec3 c = realm(at, cameraPosition);
+  float there = smoothstep(0.0, 0.12, uDrawn * 3.0 - 1.5 - az + side * uSlip);
+  float edge = max(0.0, d1);
+  c = mix(c, vec3(1.0, 0.96, 0.92), there * exp(-pow(edge / max(px * 1.1, 0.0016 + 0.004 * smoothstep(0.0, 0.03, uGap)), 2.0)));
+  c += vec3(0.75, 0.88, 1.0) * there * exp(-edge * 46.0) * (0.25 + 0.4 * smoothstep(0.0, 0.05, uGap));
+  gl_FragColor = vec4(c, 1.0);
+}`,
   });
   const sheet = new THREE.ShaderMaterial({
     ...LAID,
@@ -193,6 +217,7 @@ void main() {
         own.uFed.value = pr.h;
         own.uWave.value = pr.r;
         own.uWaveAt.value.set(pr.tx, Math.max(0, 1 - pr.r / 40), pr.tz);
+        [own.uDrawn.value, own.uSlip.value, own.uGap.value] = [Math.max(0, pr.ny - 1), pr.nx, pr.nz];
         return;
       }
       own.uWave.value = 0;

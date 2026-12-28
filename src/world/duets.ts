@@ -23,6 +23,9 @@ export const DUETS: readonly Duet[] = [
   { first: 'pyrebeast', second: 'cyclone', cut: 'cinderspire', name: 'Cinderspire', asks: 4.9, till: 9.5, turns: 10.45, more: 1.5 },
   { first: 'gravemoon', second: 'genesis', cut: 'crownofmoons', name: 'Crown of Moons', asks: 4.3, till: 8.6, turns: 9.53, more: 1.5 },
   { first: 'stillwind', second: 'heavenbreak', cut: 'skyshear', name: 'Skyshear', asks: 1.6, till: 5.3, turns: 6, more: 1.5 },
+  { first: 'hundredpalms', second: 'riftrend', cut: 'titanfold', name: 'Titanfold', asks: 2.3, till: 6.9, turns: 7.88, more: 1.5 },
+  { first: 'riftrend', second: 'reaperstoll', cut: 'quietharvest', name: 'Quiet Harvest', asks: 3.5, till: 6.8, turns: 7.45, more: 1.5 },
+  { first: 'thunderfang', second: 'judgment', cut: 'stormcage', name: 'Stormcage', asks: 2.2, till: 5.4, turns: 5.95, more: 1.5 },
 ];
 
 /** All those this one could turn into, with what's being carried (Tidewyrm has two). */

@@ -187,6 +187,13 @@ VOICES = {
                      lambda: mix((rec(BIG, 0.34), 1), (rec(FAR, 0.38), 1), (rec(ROCKS, 0.55, 1.7), 0.6, 0.1), (sub(4, 78, 20, 2), 1), (choir(notes(-5, 0, 4, 7, 12, 16), 5) * fall(5, 2), 0.8), (bell(hz(26), 4.5), 0.45), (glints(3.4, notes(43, 0, 4, 7, 11), 30), 0.3, 0.2)), 4.2),
     'skyshear': (1.4, lambda d: mix((up(chord(notes(1, 0, 7, 14), d, (250, 7500), up=0.6)), 0.8), (beats('bfh1_glass_hit_01', run(10, d), 0.42), 0.5), (last(rec(DEEP, 0.6), d), 0.4)),
                  lambda: mix((rec(GLASS, 0.3), 1), (rec(BLADE, 0.4), 0.8), (wind(2.2, 7500, 260, 0.6) * fall(2.2, 2.2), 0.9), (rec(BIG, 0.44), 0.9), (sub(3.2, 105, 24, 2.4), 1), (rec(SHARDS, 0.42), 0.6, 0.3), (choir(notes(7, 0, 7, 12), 4) * fall(4, 2.4), 0.5, 0.1)), 3.6),
+    'titanfold': (0.9, lambda d: mix((up(wind(d, 4200, 260, 0.5), 1.5), 1), (up(chord(notes(-5, *DREAD), d, (140, 4200), up=0.5)), 0.6), (last(rec(DEEP, 0.55), d), 0.5)),
+                  lambda: mix((rec('slam_02', 0.34), 1), (rec(BIG, 0.42), 1), (rec(BANG, 0.36), 0.9), (wind(1.8, 3600, 130, 0.8) * fall(1.8, 2.4), 0.9), (sub(3.4, 92, 22, 2.2), 1), (rec(GONG, 0.32), 0.7), (rec(ROCKS, 0.6, 1.8), 0.5, 0.15), (choir(notes(-5, *DREAD), 4) * fall(4, 2.6), 0.4)), 3.8),
+    # (There's next to nothing before it: that's the point of it. A breath in.)
+    'quietharvest': (0.4, lambda d: mix((up(wind(d, 1800, 6500, 0.4), 1.6), 0.7), (up(rec(BLADE, 0.35, back=True)[-round(d * SR):], 1.4), 0.5)),
+                     lambda: mix((rec(BLADE, 0.3), 1), (rec(PLATE, 0.32), 0.7), (wind(2.4, 7800, 170, 0.7) * fall(2.4, 2.1), 1), (rec(BIG, 0.4), 0.9, 0.05), (sub(3.6, 98, 21, 2.2), 1), (rec(TOLL, 0.3), 0.9), (choir(notes(9, *MINOR), 5) * fall(5, 2.2), 0.7, 0.1)), 4.2),
+    'stormcage': (2.8, lambda d: mix((up(sparks(d, 110, 2600, -1), 1.3), 0.7), (up(hum(d, 55, 2.4), 1.6), 0.8), (up(chord(notes(3, 0, 7, 12), d, (200, 8500), up=1.4, trem=22), 1.6), 0.7)),
+                  lambda: mix((rec(THUNDER, 0.62, 0.8), 1), (crack(0.4, 1400), 1), (rec(BIG, 0.38), 1), (rec(SKY, 0.7, 22.3, 4), 0.9), (sub(3.6, 108, 22, 2.2), 1), (sparks(2.4, 60, 2400) * fall(2.4, 2), 0.5, 0.1), (rec(GONG, 0.4), 0.4)), 4),
     'heavenbreak': (2.4, lambda d: mix((beats('bfh1_glass_hit_01', run(12, d), 0.5), 0.5), (up(chord(notes(1, *DREAD), d, (200, 7000), up=0.8)), 0.8), (up(lay(rec('monster_19', 0.5), d)), 0.4)),
                     lambda: mix((rec(GLASS, 0.32), 1), (rec('bfh1_glass_breaking_04', 0.4), 0.7, 0.06), (rec(BIG, 0.5), 0.9), (sub(3, 110, 24, 2.6), 1), (rec(THUNDER, 0.6, 0.8), 0.6), (rec(SHARDS, 0.45), 0.6, 0.35)), 3.4),
     'riftrend': (2.6, lambda d: mix((up(chord(notes(-5, *DREAD), d, (200, 5500), up=0.7, trem=7)), 0.8), (last(rec('scream_01', 0.45), d), 0.35), (up(wind(d, 300, 5000, 0.35)), 0.5)),
