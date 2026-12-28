@@ -23,6 +23,7 @@ import type { ContractDef, HuntDef, HuntMove } from '../engine/types';
 import { type Rival, rivalView, type RivalView } from './rival';
 import { beats, card, defineAct, during, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st } from './cutaway';
 import type { Sim, Unit } from './sim';
+import { middle } from './climb';
 import { felt, floor, ringOut } from './spells';
 import { bound, type Lore, makeLore, weigh, whole } from './wits';
 
@@ -127,9 +128,10 @@ const OPEN = 2;
     both (the ring's jumped, and all the rest you get out from under). */
 const pairs = (n: number) => (n < 4 ? 0 : Math.min(0.85, 0.2 + 0.012 * n));
 const WITH: Record<HuntMove, HuntMove> = { marks: 'ring', ring: 'marks', lines: 'ring', grasp: 'lines', rush: 'marks', leap: 'marks', bars: 'ring', toll: 'marks' };
-/** ...how likely they are to go straight into another, with nothing in between (likelier, if you've no dashes left); and
+/** ...how likely they are to go straight into another, with nothing in between (likelier, if you've no dashes left, and in
+    the middle of the climb, where they'll do four in a row and not three); and
     how far off you can be, from the second time round, before they come and find you. */
-const strings = (n: number, winded: boolean) => (n < 11 ? 0 : Math.min(0.6, 0.1 + 0.003 * n + (winded ? 0.2 : 0)));
+const strings = (n: number, winded: boolean) => (n < 11 ? 0 : Math.min(0.7, 0.1 + 0.003 * n + 0.25 * middle(n) + (winded ? 0.2 : 0)));
 const TOO_FAR = 12;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -358,7 +360,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     if (!h.stair) return;
     // (Another, straight after it; and only when they've done with all of those is there anything for you.)
     h.strung = (h.strung ?? 0) + 1;
-    if (h.strung < 3 && sim.random() < strings(h.stair, !!sim.wits?.winded)) h.wait = 0.2;
+    if (h.strung < (middle(h.stair) > 0.3 ? 4 : 3) && sim.random() < strings(h.stair, !!sim.wits?.winded)) h.wait = 0.2;
     else Object.assign(h, { ends: true, strung: 0 });
   };
   const y = u.y;

@@ -65,6 +65,10 @@ export const wonSteps = (c: Climb) => c.at - (c.stage === 'choose' || c.stage ==
 /** What level whoever's on step `n` is: up to the hundredth over the first twenty, and on past anything you can be yourself,
     to twice that at the top. */
 export const stairLevel = (n: number) => (n <= 20 ? 20 + 4 * n : 100 + 1.25 * (n - 20));
+/** The long middle of it, from about the sixtieth step to the ninetieth: 0 below that and in the last ten, 1 from the sixty
+    second to the seventy sixth, and going off again after. What you've won by then would otherwise carry you up it with no
+    more trouble than the fortieth was. (See `strings` in hunt.ts too.) */
+export const middle = (n: number) => Math.max(0, Math.min(1, (n - 54) / 8, (91 - n) / 15));
 /** How tough whoever's on it is, in health; what one of their blows does; and how much worse, and quicker, than usual the
     rest of what they do is. All of it goes by their level, whoever's come up. Past the first ten you're going
     up with more and more to help you, so they're made to outlast that: `long` is set by how the bot gets on (see
@@ -79,12 +83,15 @@ export function hardAt(n: number) {
   const last = n === SUMMIT ? 1.2 : lap >= ROUNDS.length - 1 ? 1.1 : 1;
   // (And they're all in a form worth having by now: first one of the better ones, and then what's to be won here. See outfits.ts.)
   const worn = Math.min(1, (n - 1) / 40);
+  // (The middle comes down to just what the last ten start at, so it never drops.)
+  const mid = lap >= ROUNDS.length - 1 ? 0 : Math.min(1, Math.max(0, (n - 54) / 8));
+  const hits = 1 + 0.1 * mid + 0.06 * middle(n);
   const long = 1 + 2 * (1 - Math.exp(-past / 35));
   return {
     level,
-    hp: Math.round(par.attack * stepAt(n).hp * 1.75 * (1 + 0.1 * lap) * long * last * (1 + 0.08 * worn)),
-    blow: par.health * 0.12 * last * (1 + 0.42 * worn),
-    harm: (1.3 + 0.03 * Math.min(20, n)) * last * (1 + 0.42 * worn),
+    hp: Math.round(par.attack * stepAt(n).hp * 1.75 * (1 + 0.1 * lap) * long * last * (1 + 0.08 * worn) * (1 + 0.1 * mid)),
+    blow: par.health * 0.12 * last * hits * (1 + 0.42 * worn),
+    harm: (1.3 + 0.03 * Math.min(20, n)) * last * hits * (1 + 0.42 * worn),
     quick: Math.max(0.62, 1 - 0.022 * (n - 1)) * (1 - 0.0048 * Math.min(90, past)),
   };
 }
