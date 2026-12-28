@@ -11,17 +11,17 @@ const TAU = Math.PI * 2;
 const place = (i: number, r0 = 2.2, step = 1) => ({ a: i * 2.4, r: r0 + step * Math.sqrt(i) });
 
 /** The book held open on the left palm, read from; held shut against them; and what the other hand does. */
-const READING: Partial<Stance> = { drop: 0.08, lean: 0.05, l: [0.1, -0.3, 0.62], lp: 0.8, r: [-0.35, -0.75, 0.25], rf: [-0.34, 0, 0.15], lf: [0.34, 0, -0.15], nod: 0.28 };
+export const READING: Partial<Stance> = { drop: 0.08, lean: 0.05, l: [0.1, -0.3, 0.62], lp: 0.8, r: [-0.35, -0.75, 0.25], rf: [-0.34, 0, 0.15], lf: [0.34, 0, -0.15], nod: 0.28 };
 const POINTED: Partial<Stance> = { ...READING, drop: 0.2, twist: 0.3, r: [-0.1, 0.2, 0.95], nod: 0, rf: [-0.4, 0, 0.35], lf: [0.4, 0, -0.35] };
-const RAISED: Partial<Stance> = { ...READING, lean: -0.15, twist: -0.1, r: [-0.35, 0.92, 0.1], nod: -0.25 };
-const SHUTS: Partial<Stance> = { ...READING, r: [0.12, -0.18, 0.62], rp: 0.8, nod: 0.15 };
+export const RAISED: Partial<Stance> = { ...READING, lean: -0.15, twist: -0.1, r: [-0.35, 0.92, 0.1], nod: -0.25 };
+export const SHUTS: Partial<Stance> = { ...READING, r: [0.12, -0.18, 0.62], rp: 0.8, nod: 0.15 };
 /** The book thrown out ahead, open, to land where it will. */
 const DREW: Partial<Stance> = { drop: 0.4, lean: 0.1, twist: 0.8, r: [0.1, -0.2, 0.6], l: [0.75, -0.1, -0.2], rf: [-0.5, 0, 0.35], lf: [0.5, 0, -0.4] };
 const TOSSED: Partial<Stance> = { drop: 0.45, lean: 0.35, twist: -0.6, r: [-0.75, -0.1, -0.2], l: [0.1, -0.05, 0.95], rf: [-0.5, 0, 0.5], lf: [0.5, 0, -0.5], nod: -0.15 };
-const PANIC: Partial<Stance> = { drop: 0.3, lean: 0.1, twist: 0.3, r: [-0.45, 0.6, 0.3], l: [0.5, 0.35, 0.4], rf: [-0.4, 0, 0.35], lf: [0.4, 0, -0.35], nod: -0.2 };
+export const PANIC: Partial<Stance> = { drop: 0.3, lean: 0.1, twist: 0.3, r: [-0.45, 0.6, 0.3], l: [0.5, 0.35, 0.4], rf: [-0.4, 0, 0.35], lf: [0.4, 0, -0.35], nod: -0.2 };
 
 /** The book in the caster's hand: `m` whose (and how far a leaf of it has turned), open by `h`. */
-function inHand(slot: number, own: (x: number, y: number, z: number) => { x: number; y: number; z: number }, m: number, h: number, glow: number, color: string, a = 1, flat = 0) {
+export function inHand(slot: number, own: (x: number, y: number, z: number) => { x: number; y: number; z: number }, m: number, h: number, glow: number, color: string, a = 1, flat = 0) {
   const at = gripL();
   // (`flat`: shut and laid down across the palm, a cover up, instead of propped up to be read. Its covers shut toward
   // where its open pages would face: so that's to the side.)
@@ -41,14 +41,14 @@ function inHand(slot: number, own: (x: number, y: number, z: number) => { x: num
   return b;
 }
 /** Leaves turning on their own, one after another, `hz` a second. */
-const turning = (t: number, hz: number) => 0.02 + 0.95 * ((t * hz) % 1);
+export const turning = (t: number, hz: number) => 0.02 + 0.95 * ((t * hz) % 1);
 /** How high the open pages of a book `r` tall stand over its spine, `e` out from it (as props10.ts builds it). */
-const pageAt = (e: number, r: number) => {
+export const pageAt = (e: number, r: number) => {
   const x = Math.min(0.7, Math.abs(e) / r);
   return r * (0.075 * Math.pow(Math.sin(Math.min(1, (x / 0.7) * 1.25 + 0.06) * Math.PI * 0.72), 0.8) + 0.012);
 };
 /** The height a great book lies at, clear of the land under it (found once: the land may be broken later). */
-function level(slot: number, PX: (d: number, e?: number) => number, PZ: (d: number, e?: number) => number) {
+export function level(slot: number, PX: (d: number, e?: number) => number, PZ: (d: number, e?: number) => number) {
   const c = st.c;
   if (c.mem[slot] === undefined) {
     // (On a slope: a little into the high side, a little off the low.)
@@ -64,7 +64,7 @@ function level(slot: number, PX: (d: number, e?: number) => number, PZ: (d: numb
   return c.mem[slot];
 }
 /** The great book: flown out from the caster's hand to where it's wanted, growing; on its back there, open by `open`. */
-function greatBook(s: ReturnType<typeof stage>, y: number, out: number, open: number, m: number, glow: number, color: string, R: number, a = 1) {
+export function greatBook(s: ReturnType<typeof stage>, y: number, out: number, open: number, m: number, glow: number, color: string, R: number, a = 1) {
   const { PX, PZ, sx, cz, from } = s;
   const k = sm(out);
   const d = lerp(from + 1, 0, k);
@@ -81,7 +81,7 @@ function greatBook(s: ReturnType<typeof stage>, y: number, out: number, open: nu
   b.m = m;
   return b;
 }
-const quiet = (v: CutVictim) => (v.u.flash = Math.min(v.u.flash, 0.04));
+export const quiet = (v: CutVictim) => (v.u.flash = Math.min(v.u.flash, 0.04));
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The Worn Grimoire: Full Stop.
@@ -367,13 +367,13 @@ setBlast('fullstop', 14);
 // ---------------------------------------------------------------------------------------------------------------------
 // The Hearthfire Grimoire: Once Upon a Blaze.
 
-const FLAME = '#ff8a24';
-const WARM = '#ffe2a0';
-const DUSKY = '#1a0b10';
+export const FLAME = '#ff8a24';
+export const WARM = '#ffe2a0';
+export const DUSKY = '#1a0b10';
 
 const BLOWN: Partial<Stance> = { drop: 0.12, lean: 0.16, r: [0.2, 0.28, 0.42], rp: 1, l: [0.4, -0.8, 0.1], rf: [-0.3, 0, 0.2], lf: [0.32, 0, -0.2], nod: 0.1 };
-const WIDE: Partial<Stance> = { drop: 0.25, lean: -0.18, r: [-0.95, 0.1, 0.15], l: [0.95, 0.1, 0.15], rp: 0.5, lp: 0.5, rf: [-0.45, 0, 0.3], lf: [0.45, 0, -0.35], nod: -0.1 };
-const CLAPPED: Partial<Stance> = { drop: 0.45, lean: 0.25, r: [0.24, 0, 0.8], l: [-0.24, 0, 0.8], rp: 0.4, lp: 0.4, rf: [-0.45, 0, 0.45], lf: [0.45, 0, -0.45], nod: -0.1 };
+export const WIDE: Partial<Stance> = { drop: 0.25, lean: -0.18, r: [-0.95, 0.1, 0.15], l: [0.95, 0.1, 0.15], rp: 0.5, lp: 0.5, rf: [-0.45, 0, 0.3], lf: [0.45, 0, -0.35], nod: -0.1 };
+export const CLAPPED: Partial<Stance> = { drop: 0.45, lean: 0.25, r: [0.24, 0, 0.8], l: [-0.24, 0, 0.8], rp: 0.4, lp: 0.4, rf: [-0.45, 0, 0.45], lf: [0.45, 0, -0.45], nod: -0.1 };
 
 const BT = {
   throw: 0.65,

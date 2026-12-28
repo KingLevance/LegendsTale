@@ -976,7 +976,7 @@ export class WorldRuntime {
         const on = c?.duet?.filter((d) => d.open || d.taken);
         return c && on?.length ? on.map((d) => ({ key: `${c.key}${d.of.cut}`, icon: SPELL_ICON(d.of.second), name: SPELLS[d.of.second].name, slot: d.slot, seconds: Math.max(0, d.of.till - c.t), taken: d.taken })) : null;
       })(this.sim.cut),
-      cut: ((c) => (c ? { key: c.key, icon: c.spell && (duetBy(c.id) || c.id in SPELLS) ? SPELL_ICON(duetBy(c.id)?.second ?? (c.id as SpellId)) : weaponIcon(STAFFS[this.loadout.staff]), name: c.name, note: c.note, combo: !!duetBy(c.id), spell: !!c.spell, color: c.color, dur: c.lasts ?? c.dur / (c.pace ?? cutDef(c.id)?.speed ?? 1), hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
+      cut: ((c) => (c ? { key: c.key, icon: duetBy(c.id) || (c.spell && c.id in SPELLS) ? SPELL_ICON(duetBy(c.id)?.second ?? (c.id as SpellId)) : weaponIcon(STAFFS[this.loadout.staff]), name: c.name, note: c.note, combo: !!duetBy(c.id), spell: !!c.spell, color: c.color, dur: c.lasts ?? c.dur / (c.pace ?? cutDef(c.id)?.speed ?? 1), hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }
 }

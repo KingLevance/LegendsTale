@@ -194,6 +194,24 @@ VOICES = {
                      lambda: mix((rec(BLADE, 0.3), 1), (rec(PLATE, 0.32), 0.7), (wind(2.4, 7800, 170, 0.7) * fall(2.4, 2.1), 1), (rec(BIG, 0.4), 0.9, 0.05), (sub(3.6, 98, 21, 2.2), 1), (rec(TOLL, 0.3), 0.9), (choir(notes(9, *MINOR), 5) * fall(5, 2.2), 0.7, 0.1)), 4.2),
     'stormcage': (2.8, lambda d: mix((up(sparks(d, 110, 2600, -1), 1.3), 0.7), (up(hum(d, 55, 2.4), 1.6), 0.8), (up(chord(notes(3, 0, 7, 12), d, (200, 8500), up=1.4, trem=22), 1.6), 0.7)),
                   lambda: mix((rec(THUNDER, 0.62, 0.8), 1), (crack(0.4, 1400), 1), (rec(BIG, 0.38), 1), (rec(SKY, 0.7, 22.3, 4), 0.9), (sub(3.6, 108, 22, 2.2), 1), (sparks(2.4, 60, 2400) * fall(2.4, 2), 0.5, 0.1), (rec(GONG, 0.4), 0.4)), 4),
+    # (The ones a spell makes of a weapon's own move.) A page turned, and turned, and the book shut on it.
+    'happilynever': (2.4, lambda d: mix((up(lay(rec(FLAME, 0.4), d), 1.4), 0.8), (beats('book_03', run(6, d), 0.9), 0.6), (up(chord(notes(12, 0, 4, 7, 11), d, (260, 6500), up=0.5)), 0.6), (last(rec(ROAR, 0.5), d), 0.35)),
+                     lambda: mix((rec('book_04', 0.36), 1), (rec(BIG, 0.45), 0.9), (rec(FLARE, 0.4, 0.3), 0.7), (sub(2.6, 100, 27, 2.6), 1), (bell(hz(24), 4), 0.55), (bell(hz(31), 3.6), 0.4, 0.1), (choir(notes(12, *MAJOR), 4) * fall(4, 2.4), 0.6)), 3),
+    # A musical box, winding down; and then it's dropped.
+    'littlesnow': (2.8, lambda d: mix(*[(bell(hz(k), 0.9, 1.6) * fall(0.9, 3), 0.55, at) for k, at in zip((43, 47, 50, 48, 47, 43, 45, 38), (0, 0.2, 0.42, 0.68, 0.98, 1.32, 1.7, 2.14))], (up(wind(d, 900, 4200, 0.3)), 0.5), (up(glints(d, notes(43, 0, 4, 7), 14, True)), 0.3)),
+                   lambda: mix((rec(GLASS, 0.36), 1), (rec('bfh1_glass_breaking_04', 0.5), 0.7, 0.04), (rec(ICE, 0.7), 0.5), (rec(BIG, 0.5), 0.8), (wind(2.6, 6500, 220, 0.7) * fall(2.6, 2.3), 0.9), (sub(2.6, 100, 27, 2.6), 1), (rec(SHARDS, 0.5), 0.6, 0.25), (bell(hz(43), 3), 0.3, 0.4)), 3.2),
+    # A heart, and something with a great many teeth, breathing in.
+    'shadowplay': (1.9, lambda d: mix((beats('bfh1_hit_02', [0, 0.22, 0.75, 0.97, 1.4], 0.42, [0.6, 0.45, 0.8, 0.6, 1]), 0.9), (up(rec(GROWL, 0.36, 0, d)), 0.6), (up(chord(notes(-9, *DREAD), d, (90, 2600), up=0.5)), 0.8)),
+                   lambda: mix((rec(ROAR, 0.38), 0.7), (rec(BIG, 0.38), 1), (rec('book_03', 0.4), 0.8), (rec(TIMBER, 0.4), 0.5, 0.05), (sub(3.2, 88, 22, 2.3), 1), (rec(FLARE, 0.45, 0.3), 0.5, 0.05), (choir(notes(-9, *DREAD), 4) * fall(4, 2.4), 0.5)), 3.4),
+    # (They're gone, and it's quiet. Then there's one more, on its way down.)
+    'runninghills': (0.9, lambda d: mix((up(wind(d, 3800, 420, 0.35), 1.6), 1), (up(chord(notes(24, 0, 7), d, (3000, 500), up=-1.2), 1.4), 0.4)),
+                     lambda: mix((rec('slam_02', 0.32), 1), (rec(CRACKS, 0.42), 0.9), (rec(BIG, 0.4), 1), (rec(ROCKS, 0.55, 1.8), 0.7, 0.08), (rec(ROCKS, 0.8, 1.8), 0.4, 0.5), (sub(3.6, 80, 21, 2.2), 1), (rec(GONG, 0.36), 0.5), (rec('roar_01', 0.42), 0.3, 0.25)), 3.4),
+    # Round and round and round, till it's one note; and a snap.
+    'bottomless': (2.6, lambda d: mix((up(flutter(wind(d, 500, 5200, 0.4), 3, 34, 0.9), 1.3), 1), (up(flutter(chord(notes(9, 0, 7, 12), d, (250, 8500), up=1.3), 3, 34, 0.6), 1.4), 0.8), (up(hum(d, 55, 2.2), 1.6), 0.5)),
+                   lambda: mix((rec('switch_02', 0.8), 0.6), (rec(BIG, 0.36), 1), (rec(FAR, 0.42), 0.9, 0.03), (sub(3.8, 120, 20, 2), 1), (chord(notes(21, 0, 7, 12), 3.2, (8000, 140), up=-1.6) * fall(3.2, 2.4), 0.7), (rec(ROCKS, 0.7, 1.8), 0.4, 0.2), (bell(hz(21), 4), 0.4)), 3.8),
+    # One two three, one two three, onetwothree; and stop.
+    'stormwaltz': (3.0, lambda d: lay(mix((up(wind(d - 0.28, 260, 4600, 0.4), 1.4), 0.9), *[(chord(notes(19 + (0 if i % 3 else -12), *((4, 7, 12) if i % 3 else (0, 7, 12))), 0.34, (2600, 500)) * fall(0.34, 3), (0.55 if i % 3 else 0.9) * (0.5 + 0.03 * i), at) for i, at in enumerate(run(15, d - 0.4, 1.5))], (up(glints(d - 0.28, notes(43, 0, 4, 7, 11), 24, True)), 0.4)), d),
+                   lambda: mix((rec('book_04', 0.5), 0.6), (wind(2.8, 6200, 150, 0.8) * fall(2.8, 2.4), 1), (rec('sfx100v2_air_01', 0.5), 0.7), (rec(BIG, 0.44), 0.9), (sub(2.8, 115, 26, 2.6), 1), (chord(notes(7, 0, 4, 7, 12), 3.6, (7000, 260)) * fall(3.6, 2.4), 0.6), (bell(hz(31), 3.8), 0.45), (glints(2.6, notes(43, 0, 4, 7), 22), 0.4, 0.3)), 3.4),
     'heavenbreak': (2.4, lambda d: mix((beats('bfh1_glass_hit_01', run(12, d), 0.5), 0.5), (up(chord(notes(1, *DREAD), d, (200, 7000), up=0.8)), 0.8), (up(lay(rec('monster_19', 0.5), d)), 0.4)),
                     lambda: mix((rec(GLASS, 0.32), 1), (rec('bfh1_glass_breaking_04', 0.4), 0.7, 0.06), (rec(BIG, 0.5), 0.9), (sub(3, 110, 24, 2.6), 1), (rec(THUNDER, 0.6, 0.8), 0.6), (rec(SHARDS, 0.45), 0.6, 0.35)), 3.4),
     'riftrend': (2.6, lambda d: mix((up(chord(notes(-5, *DREAD), d, (200, 5500), up=0.7, trem=7)), 0.8), (last(rec('scream_01', 0.45), d), 0.35), (up(wind(d, 300, 5000, 0.35)), 0.5)),

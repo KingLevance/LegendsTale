@@ -1,18 +1,18 @@
 /* One great spell coming in on another (see duets.ts): when you're asked, what it costs, and what it does. */
 import { describe, expect, it } from '@jest/globals';
 import { VOICED } from '../../audio/voices';
-import { SPELLS } from '../../engine/content';
+import { SPELLS, STAFFS } from '../../engine/content';
 import { battleStats, newGame } from '../../engine/game';
-import type { SpellId } from '../../engine/types';
+import type { SpellId, StaffId } from '../../engine/types';
 import { cutDef } from '../cutaway';
-import { DUETS } from '../duets';
+import { ARM_DUETS, DUETS } from '../duets';
 import { makeInput } from '../input';
 import { makeBattleSim, type Sim, step } from '../sim';
 
 const stats = { ...battleStats(newGame(1, 'Aria', 'fire').hero), maxMana: 999 };
 const HP = 1e6;
 
-function play(first: SpellId, spells: (SpellId | null)[], o: { press?: number; at?: number; mana?: number; before?: (sim: Sim) => void; each?: (sim: Sim) => void } = {}) {
+function play(first: string, spells: (SpellId | null)[], o: { press?: number; at?: number; mana?: number; before?: (sim: Sim) => void; each?: (sim: Sim) => void; arm?: StaffId } = {}) {
   const sim = makeBattleSim('border', 5, stats);
   const foes = sim.units.filter((u) => u.team === 1).slice(0, 4);
   sim.units = foes;
@@ -23,14 +23,16 @@ function play(first: SpellId, spells: (SpellId | null)[], o: { press?: number; a
   });
   foes[1].def = { ...foes[1].def, kind: 'boss', scale: 2.4 };
   sim.player.mana = o.mana ?? 999;
+  if (o.arm) sim.player.surge = 1;
   o.before?.(sim);
-  const l = { staff: 'wand' as const, outfit: 'wizard' as const, spells: spells as SpellId[] };
+  const l = { staff: o.arm ?? ('wand' as StaffId), outfit: 'wizard' as const, spells: spells as SpellId[] };
   let asked = 0;
   let blow = 0;
   const seen: string[] = [];
   for (let f = 0; f < 30 * 40; f++) {
     const input = makeInput();
-    if (f < 3) input.spells[spells.indexOf(first)] = true;
+    if (f < 3 && o.arm) input.special = true;
+    else if (f < 3) input.spells[spells.indexOf(first as SpellId)] = true;
     const c = sim.cut;
     if (c?.duet?.some((d) => d.open)) asked += 1 / 30;
     if (c && o.press !== undefined && c.id === first && c.t >= (o.at ?? 0)) input.spells[o.press] = true;
@@ -83,6 +85,67 @@ describe.each(DUETS.map((d) => [d.name, d] as const))('%s', (_, d) => {
     expect(cutDef(d.cut)?.name).toBe(d.name);
     expect(Math.abs(play(d.first, both, { press: 1, at: 1 }).blow - VOICED[d.cut].blow)).toBeLessThan(0.1);
   });
+});
+
+describe.each(ARM_DUETS.map((d) => [d.name, d] as const))('%s', (_, d) => {
+  const both: SpellId[] = [d.second, 'frostnova', 'spark'];
+  const arm = d.arm;
+
+  it('is that weapon’s own special move, and a spell of the weapon’s school', () => {
+    expect(cutDef(d.first)).toBeTruthy();
+    expect(play(d.first, both, { arm }).seen).toEqual([d.first]);
+    expect(SPELLS[d.second].element).toBe(STAFFS[arm].element);
+    expect(SPELLS[d.second].archived).toBeUndefined();
+    // (And they say so.)
+    expect(SPELLS[d.second].description).toContain(STAFFS[arm].name);
+    expect(STAFFS[arm].description).toContain(SPELLS[d.second].name.replace("'", '’'));
+  });
+
+  it('you’re asked, for long enough to answer; but not without the spell, or with it cooling, or no mana for it', () => {
+    expect(play(d.first, both, { arm }).asked).toBeGreaterThan(3);
+    expect(play(d.first, ['firebolt', 'frostnova', 'spark'], { arm }).asked).toBe(0);
+    expect(play(d.first, both, { arm, before: (s) => (s.player.spellCd[0] = 9) }).asked).toBe(0);
+    const cost = SPELLS[d.second].mana * (1 - stats.thrift);
+    expect(play(d.first, both, { arm, before: (s) => (s.player.mana = cost - 1) }).asked).toBe(0);
+    expect(play(d.first, both, { arm, before: (s) => (s.player.mana = cost + 1) }).asked).toBeGreaterThan(3);
+  });
+
+  it('the spell’s own button, and no other, brings it in; it costs the spell, and the meter only once; and it’s worth more', () => {
+    expect(play(d.first, both, { arm, press: 2 }).seen).toEqual([d.first]);
+    const alone = play(d.first, both, { arm });
+    let paid = 0;
+    let surge = 1;
+    const two = play(d.first, both, {
+      arm,
+      press: 0,
+      at: d.asks,
+      each: (s) => {
+        if (!s.cut?.duet?.some((q) => q.taken) || paid) return;
+        [paid, surge] = [s.player.mana, s.player.surge];
+      },
+    });
+    expect(two.seen).toEqual([d.first, d.cut]);
+    expect(paid).toBeCloseTo(999 - SPELLS[d.second].mana * (1 - stats.thrift), 0);
+    expect(surge).toBeLessThan(0.05);
+    expect(two.sim.player.spellCd[0]).toBeGreaterThan(5);
+    two.hurt.forEach((h, i) => expect(h / alone.hurt[i]).toBeGreaterThan(1.2));
+    for (const u of two.foes) expect([Number.isFinite(u.y), Math.hypot(u.x - two.sim.player.x, u.z - two.sim.player.z) < 60]).toEqual([true, true]);
+    for (const u of two.foes) expect(u.y - two.sim.arena.heightAt(u.x, u.z)).toBeLessThan(6);
+    expect(cutDef(d.cut)?.name).toBe(d.name);
+    expect(Math.abs(two.blow - VOICED[d.cut].blow)).toBeLessThan(0.1);
+  });
+
+  it('with the spell round the wheel, any of the buttons does', () => {
+    const { seen, sim } = play(d.first, ['firebolt', 'frostnova', 'spark'], { arm, press: 2, at: d.asks, before: (s) => (s.aside = { [d.second]: 0 }) });
+    expect(seen).toEqual([d.first, d.cut]);
+    expect(sim.aside![d.second]).toBeGreaterThan(sim.time);
+  });
+});
+
+it('you’re asked just the same if it was called from the air', () => {
+  const up = (s: Sim) => Object.assign(s.player, { y: s.player.y + 6, onGround: false, vy: 0 });
+  expect(play('tidewyrm', ['tidewyrm', 'stormdrake', 'spark'], { before: up }).asked).toBeGreaterThan(3);
+  expect(play('tempest', ['eyeofstorm', 'spark', 'frostnova'], { arm: 'galefans', before: up }).asked).toBeGreaterThan(3);
 });
 
 it('Tidewyrm has two it can turn into: with both, you’re asked about both, and it’s whichever you say', () => {
