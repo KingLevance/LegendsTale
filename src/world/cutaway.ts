@@ -210,6 +210,12 @@ export type PropKind =
   // A giant heaped up out of the field, between its feet (x,y,z), `r` tall, facing (nx,nz): `h` into its timetable (giantway.ts), `k` of it
   // got up (0..1), `m` of it gone back (0..1); the light of something burning at (tx,ty,tz) on it; `ny`, over 1: what's alight in it.
   | 'fieldgiant'
+  // (reaperprops.ts.) Who carries it: hooded, the middle of it on the ground at (x,y,z), facing (nx,nz), `r` tall, bent over by `ny`
+  // (0 upright), standing in water at the height `h`; `k`: what's in the hood lit; `m`: how wet it is.
+  | 'reaper'
+  // One of its sleeves, from the shoulder at (x,y,z) by way of an elbow at (nx,ny,nz) to the wrist at (tx,ty,tz), for one `r` tall; `h`,
+  // `k` and `m` as above.
+  | 'reapersleeve'
   // Rain, `a` of it, down to `y`.
   | 'downpour'
   // A great barbed blade of crystal from its pommel at (x,y,z) to its point at (tx,ty,tz): `r` how broad for its
@@ -608,6 +614,7 @@ export type Cue =
   | { type: 'card'; card: Card }
   | { type: 'sparks'; x: number; y: number; z: number; count: number; speed: number; emit: Omit<Emit, 'x' | 'y' | 'z'>; ring?: boolean }
   | { type: 'light'; x: number; y: number; z: number; color: string; power: number; reach: number; life: number }
+  | { type: 'vein'; at: number; pts: number[]; closed: boolean; color: string; width: number; fade: number; seed: number; rough: number; end: number; forks: number }
   | { type: 'bolt'; x: number; y: number; z: number; x2: number; y2: number; z2: number; color: string; width: number; life: number }
   | { type: 'anim'; who: 'hero' | number; clip: string; dur: number; hold: boolean }
   | { type: 'scorch'; x: number; z: number; r: number }
@@ -1153,6 +1160,12 @@ export function light(x: number, y: number, z: number, power: number, reach: num
 }
 export function bolt(x: number, y: number, z: number, x2: number, y2: number, z2: number, width: number, life: number, color = C.core) {
   Q.push({ type: 'bolt', x, y, z, x2, y2, z2, color, width, life });
+}
+/** One unbroken channel of lightning by way of all of `pts` (x, y, z, x, y, z...), for this frame: say so every frame it's there. It keeps its
+ *  shape as long as `seed`'s the same. `closed`: round, and back to the first of them. `end`: how wide and bright it is by the last of it,
+ *  next to the first. */
+export function vein(pts: number[], width: number, color = C.core, o: { closed?: boolean; fade?: number; seed?: number; rough?: number; end?: number; forks?: number } = {}) {
+  Q.push({ type: 'vein', at: T, pts, color, width, closed: !!o.closed, fade: o.fade ?? 1, seed: o.seed ?? 1, rough: o.rough ?? 0.045, end: o.end ?? 1, forks: o.forks ?? 0.35 });
 }
 /** A clean straight line of light from one point to another (a blade's cut), thinning away over its life. */
 export function streak(x: number, y: number, z: number, x2: number, y2: number, z2: number, width: number, life: number, color = C.core) {

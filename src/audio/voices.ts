@@ -52,7 +52,7 @@ export const VOICED: Record<string, { blow: number; rise: number; still?: number
   crownofmoons: { blow: 8.42, rise: 1.2 },
   skyshear: { blow: 7.47, rise: 1.4, still: 0.1 },
   titanfold: { blow: 7.97, rise: 0.9 },
-  quietharvest: { blow: 10.17, rise: 0.4, still: 5 },
+  quietharvest: { blow: 8.02, rise: 0.4, still: 5.7 },
   stormcage: { blow: 6.92, rise: 2.8 },
   longsecond: { blow: 9.92, rise: 0.26, still: 0.4 },
   starsnow: { blow: 11.02, rise: 0.8 },

@@ -9,7 +9,8 @@ export interface Duet {
   /** The scene that takes over (see `defineMove`), and what it's called. */
   cut: string;
   name: string;
-  /** When you're asked, till when, and when the one turns into the other: by the first one's clock. */
+  /** When you're asked, till when, and when the one turns into the other: by the first one's clock. (As good as from the start of it, and right up
+   *  to the turn: with a scene like that going on, three seconds of it's gone before you've looked.) */
   asks: number;
   till: number;
   turns: number;
@@ -17,19 +18,19 @@ export interface Duet {
   more: number;
 }
 export const DUETS: readonly Duet[] = [
-  { first: 'blackpyre', second: 'nestofnight', cut: 'nightmother', name: 'Nightmother', asks: 2.6, till: 6.4, turns: 7.4, more: 1.5 },
-  { first: 'tidewyrm', second: 'stormdrake', cut: 'thunderdeep', name: 'Thunderdeep', asks: 3.2, till: 8, turns: 8.9, more: 1.5 },
-  { first: 'tidewyrm', second: 'whiteout', cut: 'wyrmglass', name: 'Wyrmglass', asks: 3.2, till: 8, turns: 8.9, more: 1.5 },
-  { first: 'pyrebeast', second: 'cyclone', cut: 'cinderspire', name: 'Cinderspire', asks: 4.9, till: 9.5, turns: 10.45, more: 1.5 },
-  { first: 'gravemoon', second: 'genesis', cut: 'crownofmoons', name: 'Crown of Moons', asks: 4.3, till: 8.6, turns: 9.53, more: 1.5 },
-  { first: 'stillwind', second: 'heavenbreak', cut: 'skyshear', name: 'Skyshear', asks: 1.6, till: 5.3, turns: 6, more: 1.5 },
-  { first: 'hundredpalms', second: 'riftrend', cut: 'titanfold', name: 'Titanfold', asks: 2.3, till: 6.9, turns: 7.88, more: 1.5 },
-  { first: 'riftrend', second: 'reaperstoll', cut: 'quietharvest', name: 'Quiet Harvest', asks: 3.5, till: 6.8, turns: 7.45, more: 1.5 },
-  { first: 'thunderfang', second: 'judgment', cut: 'stormcage', name: 'Stormcage', asks: 2.2, till: 5.4, turns: 5.95, more: 1.5 },
-  { first: 'stormdrake', second: 'chronolock', cut: 'longsecond', name: 'The Long Second', asks: 8.6, till: 13.4, turns: 14.25, more: 1.5 },
-  { first: 'whiteout', second: 'starfall', cut: 'starsnow', name: 'Starsnow', asks: 0.35, till: 3.7, turns: 4.05, more: 1.5 },
-  { first: 'genesis', second: 'eclipse', cut: 'blackhalo', name: 'Black Halo', asks: 7.8, till: 12.4, turns: 13.3, more: 1.5 },
-  { first: 'gravemoon', second: 'titansthrow', cut: 'moonpitch', name: 'Moonpitch', asks: 4.3, till: 8.6, turns: 9.53, more: 1.5 },
+  { first: 'blackpyre', second: 'nestofnight', cut: 'nightmother', name: 'Nightmother', asks: 0.6, till: 7.15, turns: 7.4, more: 1.5 },
+  { first: 'tidewyrm', second: 'stormdrake', cut: 'thunderdeep', name: 'Thunderdeep', asks: 0.6, till: 8.65, turns: 8.9, more: 1.5 },
+  { first: 'tidewyrm', second: 'whiteout', cut: 'wyrmglass', name: 'Wyrmglass', asks: 0.6, till: 8.65, turns: 8.9, more: 1.5 },
+  { first: 'pyrebeast', second: 'cyclone', cut: 'cinderspire', name: 'Cinderspire', asks: 0.6, till: 10.2, turns: 10.45, more: 1.5 },
+  { first: 'gravemoon', second: 'genesis', cut: 'crownofmoons', name: 'Crown of Moons', asks: 0.6, till: 9.28, turns: 9.53, more: 1.5 },
+  { first: 'stillwind', second: 'heavenbreak', cut: 'skyshear', name: 'Skyshear', asks: 0.6, till: 5.75, turns: 6, more: 1.5 },
+  { first: 'hundredpalms', second: 'riftrend', cut: 'titanfold', name: 'Titanfold', asks: 0.6, till: 7.63, turns: 7.88, more: 1.5 },
+  { first: 'riftrend', second: 'reaperstoll', cut: 'quietharvest', name: 'Quiet Harvest', asks: 0.6, till: 7.2, turns: 7.45, more: 1.5 },
+  { first: 'thunderfang', second: 'judgment', cut: 'stormcage', name: 'Stormcage', asks: 0.6, till: 5.7, turns: 5.95, more: 1.5 },
+  { first: 'stormdrake', second: 'chronolock', cut: 'longsecond', name: 'The Long Second', asks: 0.6, till: 14, turns: 14.25, more: 1.5 },
+  { first: 'whiteout', second: 'starfall', cut: 'starsnow', name: 'Starsnow', asks: 0.6, till: 3.8, turns: 4.05, more: 1.5 },
+  { first: 'genesis', second: 'eclipse', cut: 'blackhalo', name: 'Black Halo', asks: 0.6, till: 13.05, turns: 13.3, more: 1.5 },
+  { first: 'gravemoon', second: 'titansthrow', cut: 'moonpitch', name: 'Moonpitch', asks: 0.6, till: 9.28, turns: 9.53, more: 1.5 },
 ];
 
 /** All those this one could turn into, with what's being carried (Tidewyrm has two, and Gravemoon). */

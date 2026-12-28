@@ -252,6 +252,9 @@ export class CutStage {
   private shells: THREE.Mesh[] = [];
   private shellMat = new THREE.MeshPhongMaterial({ color: '#cff4ff', emissive: '#7fdcff', emissiveIntensity: 0.45, specular: '#ffffff', shininess: 100, flatShading: true, transparent: true, opacity: 0.5, depthWrite: false });
   /** Lightning the script asked for, each kept crackling for its life. */
+  /** (`vein`: only while the script says so.) */
+  private veins: Extract<Cue, { type: 'vein' }>[] = [];
+  private veinsAt = 0;
   private bolts: { x: number; y: number; z: number; x2: number; y2: number; z2: number; color: string; width: number; life: number; age: number; seed: number }[] = [];
   /** Straight cuts of light, each thinning away. */
   private streaks: { outer: THREE.Mesh; inner: THREE.Mesh; q: (Extract<Cue, { type: 'streak' }> & { age: number }) | null }[] = [];
@@ -335,6 +338,7 @@ export class CutStage {
   /** Take what the script asked for this frame: effects to start, and the feel of the moment. `anim` plays an
       animation on the caster or someone caught. */
   take(sim: Sim, dt: number, P: Particles, light: Lighting, hooks: Hooks) {
+    if (sim.cues.some((q) => q.type === 'vein')) this.veins.length = 0;
     for (const q of sim.cues) this.cue(q, P, light, hooks);
     sim.cues.length = 0;
     const f = this.feel;
@@ -377,6 +381,11 @@ export class CutStage {
         break;
       case 'light':
         light.flash(q.x, q.y, q.z, q.color, q.power * 9, q.reach, q.life);
+        break;
+      case 'vein':
+        if (q.at !== this.veinsAt) this.veins.length = 0;
+        this.veins.push(q);
+        this.veinsAt = q.at;
         break;
       case 'bolt':
         if (this.bolts.length > 40) this.bolts.shift();
@@ -493,6 +502,8 @@ export class CutStage {
       const p = sim.player;
       glows.push({ x: p.x + Math.sin(c.shot.yaw) * 1.6, y: p.y + c.lift + 2.4, z: p.z + Math.cos(c.shot.yaw) * 1.6, color: c.drained > 0.2 ? '#ffffff' : c.color, power: 10 * c.dark, reach: 8 });
     }
+    if (!c || Math.abs(c.t - this.veinsAt) > 0.06) this.veins.length = 0;
+    for (const v of this.veins) bolts.vein(v.pts, v.closed, v.color, v.width, v.seed * 7919, v.fade, v.rough, v.end, v.forks);
     // Lightning, crackling for its life (a new shape every few frames).
     for (const b of this.bolts) {
       b.age += dt;
@@ -617,7 +628,7 @@ export class CutStage {
 
   clear() {
     this.cards.clear();
-    this.bolts.length = 0;
+    this.bolts.length = this.veins.length = 0;
     this.cut = null;
     this.last = null;
     this.back = 1;

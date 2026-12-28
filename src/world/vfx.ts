@@ -301,7 +301,7 @@ export class Bolts {
   private pts: number[] = [];
   private tmp: number[] = [];
 
-  constructor(private size = 1400) {
+  constructor(private size = 8192) {
     const { geo } = this;
     geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
     geo.setIndex([0, 1, 2, 0, 2, 3]);
@@ -324,15 +324,34 @@ export class Bolts {
     this.used = 0;
   }
 
+  /** The same way, with its corners cut off (`times` over): it's crooked, but it's never a row of straight sticks. */
+  private rounded(p: readonly number[], closed: boolean, times: number) {
+    let from = p.slice();
+    for (let l = 0; l < times; l++) {
+      const out: number[] = [];
+      const n = from.length / 3 - 1;
+      if (!closed) out.push(from[0], from[1], from[2]);
+      for (let i = 0; i < n; i++) {
+        const o = i * 3;
+        // (The very ends of it stay where they are.)
+        for (const k of [0.25, 0.75]) if (closed || (i || k > 0.5) && (i < n - 1 || k < 0.5) || n === 1) for (let q = 0; q < 3; q++) out.push(from[o + q] + (from[o + 3 + q] - from[o + q]) * k);
+      }
+      if (closed) out.push(out[0], out[1], out[2]);
+      else out.push(from[n * 3], from[n * 3 + 1], from[n * 3 + 2]);
+      from = out;
+    }
+    return from;
+  }
+
   /** The whole of a channel, point by point: drawn out fine where it ends (`from` and `to`: how wide it is at either end of it, a share of `w`). */
-  private ribbon(p: number[], w: number, from: number, to: number, glow: THREE.Color, f: number, dim: number) {
+  private ribbon(p: number[], w: number, from: number, to: number, glow: THREE.Color, f: number, dim: number, closed = false) {
     const n = p.length / 3 - 1;
     const a = this.data.array as Float32Array;
     // (Up to its full width over the first of it, and down again over the last.)
-    const wide = (i: number) => w * (from + (to - from) * (i / n)) * (i === 0 ? 0.55 : i === n ? 0.3 : 1);
+    const wide = (i: number) => w * (from + (to - from) * (i / n)) * (closed ? 1 : i === 0 ? 0.55 : i === n ? 0.3 : 1);
     for (let i = 0; i < n && this.used < this.size; i++) {
       let o = this.used++ * ROW;
-      for (const k of [i > 0 ? i - 1 : 0, i, i + 1, i + 2 > n ? n : i + 2]) {
+      for (const k of [i > 0 ? i - 1 : closed ? n - 1 : 0, i, i + 1, i + 2 > n ? (closed ? 1 : n) : i + 2]) {
         a[o++] = p[k * 3];
         a[o++] = p[k * 3 + 1];
         a[o++] = p[k * 3 + 2];
@@ -390,10 +409,10 @@ export class Bolts {
     if (f <= 0.01) return;
     const len = Math.hypot(x2 - x, y2 - y, z2 - z);
     const w = Math.max(0.018, width * 0.45);
-    const levels = len > 6 ? 4 : len > 2 ? 3 : 2;
+    const levels = len > 24 ? 6 : len > 12 ? 5 : len > 6 ? 4 : len > 2 ? 3 : 2;
     const main = this.path(x, y, z, x2, y2, z2, levels, 0.16, rnd).slice();
     const count = main.length / 3;
-    this.ribbon(main, w * 0.5, 1, 1, glow, f, 0);
+    this.ribbon(this.rounded(main, false, 1), w * 0.5, 1, 1, glow, f, 0);
     // Forks: off a point on the main channel, out at an angle, a third to half as long, thinner and dimmer.
     if (len < 1.5) return;
     const forks = 1 + Math.floor((rnd() * 0.5 + 0.5) * 2.5);
@@ -404,7 +423,72 @@ export class Bolts {
       const dirx = (x2 - x) / len + rnd() * 0.9, diry = (y2 - y) / len + rnd() * 0.9, dirz = (z2 - z) / len + rnd() * 0.9;
       const dl = Math.hypot(dirx, diry, dirz) || 1;
       const br = this.path(ox, oy, oz, ox + (dirx / dl) * fl, oy + (diry / dl) * fl, oz + (dirz / dl) * fl, 3, 0.2, rnd);
-      this.ribbon(br, w * 0.5, 0.65, 0.2, glow, f * 0.75, 0.55);
+      this.ribbon(this.rounded(br, false, 1), w * 0.5, 0.65, 0.2, glow, f * 0.75, 0.55);
+    }
+  }
+
+  /** One unbroken channel of it by way of all of `p` (x, y, z, x, y, z...), round and back to the first of them if it's `closed`: it whips round
+   *  each as it comes to it, there's never a corner, and here and there it forks on the way it was going. `end`: how wide and how bright it is
+   *  by the last of it, a share of what it is at the first. `rough`: how crooked. */
+  vein(p: readonly number[], closed: boolean, color: string, width: number, seed: number, fade: number, rough: number, end: number, forks: number) {
+    const n = p.length / 3;
+    const f = Math.max(0, Math.min(1, fade));
+    if (n < 2 || f <= 0.01) return;
+    let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1;
+    const rnd = () => {
+      s = (s * 16807) % 2147483647;
+      return (s / 2147483647) * 2 - 1;
+    };
+    let glow = this.tints.get(color);
+    if (!glow) this.tints.set(color, (glow = new THREE.Color(color)));
+    const w = Math.max(0.018, width * 0.45) * 0.5;
+    const at = (i: number, k: number) => p[(closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))) * 3 + k];
+    const far = (i: number) => Math.hypot(at(i + 1, 0) - at(i, 0), at(i + 1, 1) - at(i, 1), at(i + 1, 2) - at(i, 2));
+    // How it's going as it passes each of them: never so fast that it swings out wide of the next.
+    const go = (i: number, out: number[]) => {
+      const [x, y, z] = [at(i + 1, 0) - at(i - 1, 0), at(i + 1, 1) - at(i - 1, 1), at(i + 1, 2) - at(i - 1, 2)];
+      const l = Math.hypot(x, y, z) || 1;
+      const k = Math.min(0.5, (1.1 * Math.min(far(i - 1) || far(i), far(i) || far(i - 1))) / l);
+      out[0] = x * k;
+      out[1] = y * k;
+      out[2] = z * k;
+    };
+    const legs = closed ? n : n - 1;
+    const line: number[] = [];
+    const branches: number[] = [];
+    const a = [0, 0, 0];
+    const b = [0, 0, 0];
+    for (let i = 0; i < legs; i++) {
+      go(i, a);
+      go(i + 1, b);
+      const long = far(i);
+      const many = 8;
+      const bend = long * rough;
+      for (let j = 0; j < many; j++) {
+        const k = j / many;
+        const [k2, k3] = [k * k, k * k * k];
+        const [h0, h1, h2, h3] = [2 * k3 - 3 * k2 + 1, k3 - 2 * k2 + k, 3 * k2 - 2 * k3, k3 - k2];
+        for (let q = 0; q < 3; q++) line.push(h0 * at(i, q) + h1 * a[q] + h2 * at(i + 1, q) + h3 * b[q] + (j ? rnd() * bend * (j % 3 ? 0.5 : 1) : rnd() * bend * 0.3));
+      }
+      if (i && rnd() * 0.5 + 0.5 < forks) branches.push(line.length - many * 3 + 3 * Math.floor((rnd() * 0.5 + 0.5) * 6), long * (0.3 + 0.25 * (rnd() * 0.5 + 0.5)));
+    }
+    if (closed) line.push(line[0], line[1], line[2]);
+    else line.push(at(n - 1, 0), at(n - 1, 1), at(n - 1, 2));
+    const all = line.length / 3 - 1;
+    this.ribbon(this.rounded(line, closed, 2), w, 1, end, glow, f, 1 - end, closed);
+    for (let i = 0; i < branches.length; i += 2) {
+      // (On the way it was going, and off to one side.)
+      const o = branches[i];
+      const l = branches[i + 1];
+      const [x, y, z] = [line[o], line[o + 1], line[o + 2]];
+      const q = Math.max(0, o - 6);
+      const [dx, dy, dz] = [x - line[q], y - line[q + 1], z - line[q + 2]];
+      const d = Math.hypot(dx, dy, dz) || 1;
+      const [ex, ey, ez] = [dx / d + rnd() * 0.75, dy / d + rnd() * 0.75, dz / d + rnd() * 0.75];
+      const e = Math.hypot(ex, ey, ez) || 1;
+      const lit = 1 - (1 - end) * (o / 3 / all);
+      const br = this.path(x, y, z, x + (ex / e) * l, y + (ey / e) * l, z + (ez / e) * l, 3, 0.18, rnd);
+      this.ribbon(this.rounded(br, false, 2), w * lit, 0.6, 0.15, glow, f * lit * 0.8, 0.7);
     }
   }
 

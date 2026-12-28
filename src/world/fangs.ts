@@ -1,6 +1,6 @@
 /* Twin Thunderfangs: both hands full of lightning, every stance of it given limb by limb (see stance.ts and palms.ts),
    for the one striking and the one struck. */
-import { act, actOn, apart, bareHands, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, grip, ground, hold, key, lerp, light, lines, on, pose, prop, propTo, punch, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, tap, tumble, up, vanish } from './cutaway';
+import { act, actOn, apart, bareHands, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, grip, ground, hold, key, lerp, light, lines, on, pose, prop, propTo, punch, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, tap, tumble, up, vanish, vein } from './cutaway';
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { type Beat, flow, glide, type Stance } from './stance';
 
@@ -76,19 +76,13 @@ const TURNS: [number, number, number, number][] = [
   [0.22, 0.15, 16, 4.3],
   [1.2, 1.3, 2.2, G0],
 ];
-/** What it leaves hanging: line by line, each end across, up, and off. */
-const WEB: [number, number, number, number, number, number, number][] = [
-  [-0.24, -0.02, 7, 0.08, -1.25, 6, 0.2],
-  [-0.24, -0.02, 7, 0.6, -1.2, 7, 0.2],
-  [0.02, -0.68, 9, 0.58, 0.42, 9, 0.18],
-  [0.58, 0.42, 9, 0.88, -1.2, 7, 0.26],
-  [0.02, -0.68, 9, 1.0, 0.0, 12, 0.13],
-  [1.0, 0.0, 12, 0.84, -1.1, 11, 0.12],
-  [0.2, -1.2, 9, 0.56, 0.0, 11, 0.16],
-  [0.56, 0.0, 11, 0.9, -1.2, 10, 0.16],
+/** What it leaves hanging, each of them one line of it that's wound about him: by way of all these places in the picture, and how far off. */
+const WEB: [number, number, number][][] = [
+  [[-0.5, -1.5, 6], [-0.12, -0.75, 8], [0.12, 0.35, 10], [0.6, 0.62, 11], [0.86, -0.1, 10], [0.45, -0.72, 9], [0.1, -0.2, 9.5], [0.42, 0.32, 12], [0.98, 0.4, 12], [1.5, 0.9, 10]],
+  [[1.4, -1.2, 8], [0.8, -0.62, 10], [0.22, -0.55, 12], [0.12, 0.05, 12], [0.5, 0.2, 9.4], [0.75, -0.35, 9.2], [0.35, -1.5, 8]],
 ];
 /** The same from far off, over the land: out to the right of where it comes down, and up. */
-const HANGING: [number, number][] = [[0, 0], [0.9, 5.2], [-6.3, 8], [3.6, 9.8], [-4, 11.6], [8.4, 14], [-12, 16.4]];
+const HANGING: [number, number][] = [[0.6, -1], [1.6, 4.4], [-5.2, 6.6], [-6.4, 9.4], [2.8, 9.2], [6.4, 11.6], [-1.5, 14.2], [-9, 13.4], [-12, 18], [2, 21]];
 
 /**
  * Twin Thunderfangs. A run, bent double, lightning trailing from both hands; they meet, and it all goes white. Dark: in
@@ -413,58 +407,66 @@ function thunderfang() {
   }
   // ---- 2.8: a comet of it, that strikes against nothing, and turns.
   if (t >= F0 && t < G0) {
-    for (let i = 1; i < TURNS.length; i++) {
-      const [u0, v0, d0, t0] = TURNS[i - 1];
-      const [u1, v1, d1, t1] = TURNS[i];
-      if (t < t0) break;
-      const old = seg(t1, t1 + 0.3);
-      if (old >= 1) continue;
-      const k = seg(t0, t1);
-      const x0 = VX(u0, d0);
-      const y0 = VY(v0, d0);
-      const z0 = VZ(u0, d0);
-      const hx = lerp(x0, VX(u1, d1), k);
-      const hy = lerp(y0, VY(v1, d1), k);
-      const hz = lerp(z0, VZ(u1, d1), k);
-      wire(i, x0, y0, z0, hx, hy, hz, 0.3, 1 - old, 0.25 * (1 - old), 0.5);
-      if (k < 1) {
-        const tail = Math.min(k, 0.55);
-        const h = propTo(20, 'wire', lerp(hx, x0, tail / Math.max(k, 0.01)), lerp(hy, y0, tail / Math.max(k, 0.01)), lerp(hz, z0, tail / Math.max(k, 0.01)), hx, hy, hz, 0.95, 1, VOLT);
-        h.h = 1;
-        h.k = 1;
-        h.m = 0.9;
-        h.nx = i;
-        if (tick(30)) {
-          card({ tile: 'flare', x: hx, y: hy, z: hz, size: 1.7, life: 0.06, color: VOLT_PALE, hot: 1, rot: rnd(n, 52) * TAU });
-          const b = 1.2 + rnd(n, 53);
-          bolt(hx, hy, hz, hx + (x0 - hx) * 0.3 + (rnd(n, 54) - 0.5) * b, hy + (y0 - hy) * 0.3 + (rnd(n, 55) - 0.5) * b, hz + (z0 - hz) * 0.3, 0.04, 0.1, VOLT_PALE);
-        }
+    /** Where it is, whenever: it whips round each of its turns, and there's never a corner. */
+    const at = (when: number): [number, number, number] => {
+      const w = Math.max(F0, Math.min(G0, when));
+      let i = 0;
+      while (i < TURNS.length - 2 && w >= TURNS[i + 1][3]) i++;
+      const [p, a, b, q] = [TURNS[Math.max(0, i - 1)], TURNS[i], TURNS[i + 1], TURNS[Math.min(TURNS.length - 1, i + 2)]];
+      const gap = b[3] - a[3];
+      const k = (w - a[3]) / gap;
+      const [k2, k3] = [k * k, k * k * k];
+      const way = (j: 0 | 1 | 2) => {
+        const m = ((b[j] - p[j]) / (b[3] - p[3] || 1)) * gap * 0.8;
+        const m2 = ((q[j] - a[j]) / (q[3] - a[3] || 1)) * gap * 0.8;
+        return (2 * k3 - 3 * k2 + 1) * a[j] + (k3 - 2 * k2 + k) * m + (3 * k2 - 2 * k3) * b[j] + (k3 - k2) * m2;
+      };
+      const [u, v, d] = [way(0), way(1), Math.max(1.6, way(2))];
+      return [VX(u, d), VY(v, d), VZ(u, d)];
+    };
+    /** The way it's just come, from where it is now and back `long` seconds. */
+    const back = (long: number, step: number) => {
+      const pts: number[] = [];
+      for (let w = t; w > Math.max(F0, t - long); w -= step) pts.push(...at(w));
+      if (t - long < F0) pts.push(...at(F0));
+      return pts;
+    };
+    const [hx, hy, hz] = at(t);
+    if (t > F0 + 0.03) {
+      vein(back(0.62, 0.05), 0.34, VOLT, { seed: Math.floor(t * 12), end: 0.12, rough: 0.09, forks: 0.4 });
+      vein(back(0.5, 0.045), 0.14, VOLT_PALE, { seed: 500 + Math.floor(t * 24), end: 0.1, rough: 0.26, forks: 0.15 });
+      vein(back(0.1, 0.02), 1.15, VOLT_PALE, { seed: Math.floor(t * 30), end: 0.1, rough: 0.05, forks: 0 });
+    }
+    if (tick(30)) {
+      card({ tile: 'flare', x: hx, y: hy, z: hz, size: 2.6, life: 0.06, color: VOLT_PALE, hot: 1, rot: rnd(n, 52) * TAU });
+      card({ tile: 'arcs', x: hx, y: hy, z: hz, size: 2.8, life: 0.08, color: VOLT, hot: 0.9, rot: rnd(n, 53) * TAU });
+    }
+    for (let i = 1; i < TURNS.length - 1; i++) {
+      if (!on(TURNS[i][3])) continue;
+      const [x0, y0, z0] = at(TURNS[i][3] - 0.05);
+      // (Splinters of light thrown on the way it was going.)
+      const lx = hx - x0;
+      const ly = hy - y0;
+      const lz = hz - z0;
+      const len = Math.hypot(lx, ly, lz) || 1;
+      for (let j = 0; j < 11; j++) {
+        const a = (j / 10 - 0.5) * 2.2 + (rnd(i * 11 + j, 56) - 0.5) * 0.25;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        // (Fanned in the plane of the picture.)
+        const along = (-(lx * qx + lz * qz) / len) * ca - (ly / len) * sa;
+        const rise = (-(lx * qx + lz * qz) / len) * sa + (ly / len) * ca;
+        const near = 0.25 + rnd(i * 11 + j, 57) * 0.3;
+        const far = near + 0.9 + rnd(i * 11 + j, 58) * 2.4;
+        streak(hx - qx * along * near, hy + rise * near, hz - qz * along * near, hx - qx * along * far, hy + rise * far, hz - qz * along * far, 0.055, 0.16, '#ffffff');
       }
-      if (i < TURNS.length - 1 && on(t1)) {
-        // (Splinters of light thrown on the way it was going.)
-        const lx = hx - x0;
-        const ly = hy - y0;
-        const lz = hz - z0;
-        const len = Math.hypot(lx, ly, lz) || 1;
-        for (let j = 0; j < 11; j++) {
-          const a = (j / 10 - 0.5) * 2.2 + (rnd(i * 11 + j, 56) - 0.5) * 0.25;
-          const ca = Math.cos(a);
-          const sa = Math.sin(a);
-          // (Fanned in the plane of the picture.)
-          const along = (-(lx * qx + lz * qz) / len) * ca - (ly / len) * sa;
-          const rise = (-(lx * qx + lz * qz) / len) * sa + (ly / len) * ca;
-          const near = 0.25 + rnd(i * 11 + j, 57) * 0.3;
-          const far = near + 0.9 + rnd(i * 11 + j, 58) * 2.4;
-          streak(hx - qx * along * near, hy + rise * near, hz - qz * along * near, hx - qx * along * far, hy + rise * far, hz - qz * along * far, 0.055, 0.16, '#ffffff');
-        }
-        card({ tile: 'spikes', x: hx, y: hy, z: hz, size: 2.2, grow: 1.7, life: 0.14, color: '#ffffff', hot: 1, rot: rnd(i, 59) * TAU });
-        card({ tile: 'flare', x: hx, y: hy, z: hz, size: 3, life: 0.1, color: VOLT_PALE, hot: 1 });
-        sparks(hx, hy, hz, 10, 9, { life: 0.35, size: 0.13, color: '#ffffff', fadeTo: VOLT, drag: 3 });
-        shake(0.35);
-        sound(i % 2 ? 'hit_spell' : 'hit', ox, oz, 110, 0.9);
-        if (i % 3 === 0) sound('cast_lightning', ox, oz, 110, 0.7);
-        if (f0) chip(f0, 0.015);
-      }
+      card({ tile: 'spikes', x: hx, y: hy, z: hz, size: 2.2, grow: 1.7, life: 0.14, color: '#ffffff', hot: 1, rot: rnd(i, 59) * TAU });
+      card({ tile: 'flare', x: hx, y: hy, z: hz, size: 3.4, life: 0.12, color: VOLT_PALE, hot: 1 });
+      sparks(hx, hy, hz, 10, 9, { life: 0.35, size: 0.13, color: '#ffffff', fadeTo: VOLT, drag: 3 });
+      shake(0.35);
+      sound(i % 2 ? 'hit_spell' : 'hit', ox, oz, 110, 0.9);
+      if (i % 3 === 0) sound('cast_lightning', ox, oz, 110, 0.7);
+      if (f0) chip(f0, 0.015);
     }
   }
   if (on(G0)) {
@@ -475,7 +477,16 @@ function thunderfang() {
   }
   // ---- 4.45: what it left, and him in the middle of it; and the other hand.
   if (t >= G0 && t < I0) {
-    WEB.forEach(([u, v, d, u2, v2, d2, r], i) => wire(i, VX(u, d), VY(v, d), VZ(u, d), VX(u2, d2), VY(v2, d2), VZ(u2, d2), r, 0.95, 0.2, 0.55));
+    WEB.forEach((way, i) => {
+      const pts = way.flatMap(([u, v, d], j) => {
+        const [a, b] = [u + 0.02 * Math.sin(t * 1.7 + j * 2.1 + i), v + 0.03 * Math.sin(t * 2.1 + j * 1.3)];
+        return [VX(a, d), VY(b, d), VZ(a, d)];
+      });
+      // (It holds its shape, near enough, and brightens and dims along with itself; and what runs on it jumps about.)
+      const lit = 0.75 + 0.25 * Math.sin(t * 31 + i * 2) * Math.sin(t * 13);
+      vein(pts, 0.26, VOLT, { seed: 20 + i + 10 * Math.floor(t * 5), rough: 0.08, forks: 0.6, fade: lit });
+      vein(pts, 0.1, VOLT_PALE, { seed: 90 + i + 10 * Math.floor(t * 18), rough: 0.2, forks: 0.25, fade: 0.9 });
+    });
     if (f0 && tick(15)) {
       const y = f0.y + 1.1 * size;
       for (let i = 0; i < 5; i++) {
@@ -509,12 +520,16 @@ function thunderfang() {
   if (t >= I0 && t < K0) {
     // (Nothing behind it but the dark, whatever stands there.)
     prop(27, 'murk', PX(9), g0 + 6, PZ(9), 1, 1, '#4a5068');
-    for (let i = 1; i < HANGING.length; i++) {
-      const [a, h] = HANGING[i - 1];
-      const [b, k] = HANGING[i];
-      // (Later the lines of it drift, and come apart.)
-      const lift = going * (i % 2 ? 0.8 : -0.5);
-      wire(i, PX(0, -a), g0 + h + lift, PZ(0, -a), PX(0, -b * (1 + going * 0.3)), g0 + k - lift, PZ(0, -b * (1 + going * 0.3)), i === 1 ? 0.3 : 0.55, i === 1 ? 1 - seg(J0, J0 + 0.2) : 1 - 0.75 * easeOut(going), 0.35 * (1 - going), 0.6);
+    // (Later it drifts, all of a piece, and goes out from the top of it down.)
+    const pts = HANGING.flatMap(([a, h], i) => {
+      const e = -a * (1 + going * 0.25) + 0.3 * Math.sin(t * 1.3 + i * 1.7) * going;
+      return [PX(0, e), g0 + h + going * 1.2 * Math.sin(i * 2.2), PZ(0, e)];
+    });
+    const fade = 1 - easeIn(seg(J0 - 0.1, J0 + 0.75));
+    if (fade > 0.02) {
+      const flick = t > J0 && rnd(n, 33) < 0.35 ? 0.35 : 1;
+      vein(pts, 0.75, VOLT, { seed: 40 + Math.floor(t * 7), rough: 0.1, forks: 0.75, fade: fade * flick, end: 0.55 * fade });
+      vein(pts, 0.3, VOLT_PALE, { seed: 140 + Math.floor(t * 20), rough: 0.22, forks: 0.3, fade: fade * flick, end: 0.5 * fade });
     }
   }
   const strike = t >= I1 && t < K0;
