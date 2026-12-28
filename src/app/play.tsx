@@ -5,7 +5,9 @@ import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { loadSoundSettings, playSfx, preloadSfx, readyVoices, setMusic } from '../audio/sound';
 import { voicesOf } from '../audio/voices';
+import { duetsIn } from '../world/duets';
 import { BattleHud, ExamHud, HubHud, MyDraw } from '../components/Hud';
+import { DuetPrompt } from '../components/Duet';
 import { MoveBanner } from '../components/MoveBanner';
 import { AfterPanel, KingPanel, LicensePanel, NotebookPanel, PetsPanel, PapersPanel, PayoutPanel, RookPanel, RunPanel, SkipPanel, StairPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
 import { LodgePanel } from '../components/LodgePanel';
@@ -260,7 +262,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const song = telling ? 'after' : hud.mood ? hud.mood : contract?.id === LANTERN_ID || hud.sneaking ? null : contract ? (isKing(contract.id) ? 'king' : contract.id === SUNDERING ? 'sundering' : bossFight || rivalry ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town';
   useEffect(() => setMusic(song), [song]);
   // (What you're carrying, ready to be heard: each great move has sounds of its own.)
-  const heard = voicesOf([specialFor(state.hero.loadout), ...state.hero.loadout.spells]).join();
+  const heard = voicesOf([specialFor(state.hero.loadout), ...state.hero.loadout.spells, ...duetsIn(state.hero.loadout.spells)]).join();
   useEffect(() => readyVoices(heard ? heard.split(',') : []), [heard]);
   const loot = hud.loot;
   useEffect(() => {
@@ -333,6 +335,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       noFight: hud.unarmed || contract?.id === LANTERN_ID,
       noDash: hud.noDash,
       quiet: hud.travel !== null || !!hud.cut,
+      asked: !!hud.duet && !hud.duet.taken,
       lock: () => void (runtime.toggleLock() && tick()),
       pass: (side) => {
         if (!runtime.switchLock(side)) return;
@@ -362,8 +365,9 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
       {!talking && !telling && !heeding && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud.fishing ? { ...hud, wheel: 0, special: '' } : hud} spellIcons={hud.fishing ? NO_SPELLS : spellIcons} tags={hud.fishing ? undefined : tags} peekIcons={peekIcons} castIcon={hud.fishing ? 'rod_earth' : weaponIcon(STAFFS[staff])} calls={hud.fishing?.does === 'pull'} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} noDash={hud.noDash} />}
-      {hud.cut?.name ? <MoveBanner key={hud.cut.key} icon={hud.cut.icon} name={hud.cut.name} note={hud.cut.note} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
+      {hud.cut?.name ? <MoveBanner key={hud.cut.key} icon={hud.cut.icon} name={hud.cut.name} note={hud.cut.note} combo={hud.cut.combo} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {hud.clash !== null && !hud.over ? <PushBack k={hud.clash} them={hud.rival?.name === SPEAKER.king.name ? 'EMERIC' : 'PERRIN'} icon={weaponIcon(STAFFS[staff])} onPush={() => runtime.pushBack()} /> : null}
+      {hud.duet && !hud.over ? <DuetPrompt key={hud.duet.key} duet={hud.duet} onTake={() => runtime.duet()} /> : null}
       {hud.cut && hud.drawn ? <MyDraw lot={hud.drawn} /> : null}
       {/* (Under the corner buttons, so the exam can still be left.) */}
       {heeding && !paused && !padHelp && !passed && !hud.cut && !hud.over && spoken?.who && (

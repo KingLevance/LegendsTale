@@ -264,6 +264,7 @@ varying float vKind, vAng;
 uniform float uT, uGone, uFloor, uSeed, uR;
 uniform vec3 uC;
 ${NOISE}
+#define IS(n) (abs(vKind - n) < 0.05)
 void main() {
   float edge = 0.0;
   if (uGone > 0.0) {
@@ -276,13 +277,13 @@ void main() {
   vec3 v = normalize(cameraPosition - vW);
   float facing = max(dot(n, v), 0.0);
   vec3 col;
-  if (vKind == 5.0) col = mix(uC, vec3(1.0), 0.55 + 0.35 * facing);
-  else if (vKind == 4.0 || vKind == 3.8) col = vec3(0.86, 0.8, 0.94) * (0.45 + 0.6 * max(dot(n, vec3(0.3, 0.8, 0.5)), 0.0));
-  else if (vKind == 6.0 || vKind == 3.5) col = uC * 0.55 + vec3(0.1, 0.0, 0.08);
+  if (IS(5.0)) col = mix(uC, vec3(1.0), 0.55 + 0.35 * facing);
+  else if (IS(4.0) || IS(3.8)) col = vec3(0.86, 0.8, 0.94) * (0.45 + 0.6 * max(dot(n, vec3(0.3, 0.8, 0.5)), 0.0));
+  else if (IS(6.0) || IS(3.5)) col = uC * 0.55 + vec3(0.1, 0.0, 0.08);
   else {
     vec3 base = vec3(0.05, 0.028, 0.085);
     float ridge = 0.0, scale = 1.0;
-    if (vKind == 0.0) {
+    if (IS(0.0)) {
       // Scales, in rows like tiles, each one's edge a line of light; broad plain plates underneath.
       float under = smoothstep(2.05, 2.35, abs(vAng));
       vec2 q = vec2(vAng * 2.55, vS.x * 58.0);
@@ -293,7 +294,7 @@ void main() {
       scale = mix(0.55 + 0.75 * smoothstep(0.0, 0.7, abs(d)), 0.7 + 0.5 * abs(fract(vS.x * 40.0) - 0.5), under);
       ridge = (1.0 - smoothstep(0.0, 0.16, abs(d))) * (1.0 - under);
       base = mix(base, vec3(0.13, 0.08, 0.18), under);
-    } else if (vKind == 1.0) base = vec3(0.09, 0.05, 0.14);
+    } else if (IS(1.0)) base = vec3(0.09, 0.05, 0.14);
     float sun = 0.4 + 0.75 * max(dot(n, normalize(vec3(0.35, 0.85, 0.4))), 0.0);
     float shine = pow(max(dot(n, normalize(v + vec3(0.35, 0.85, 0.4))), 0.0), 22.0);
     float rim = pow(1.0 - facing, 2.6);
@@ -327,7 +328,7 @@ void main() {
       u.uR.value = pr.r;
       u.uJaw.value = pr.m;
       u.uGone.value = pr.k;
-      u.uFloor.value = pr.y + 0.6;
+      u.uFloor.value = pr.y > pr.ty + 12 ? -1e3 : pr.y + 0.6; // (not one that's come down out of the sky)
       u.uSeed.value = (pr.x * 3.1 + pr.z * 1.7) % 40;
       u.uT.value = t;
       screen(u.uC, pr.color);

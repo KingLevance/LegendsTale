@@ -22,6 +22,7 @@ import { lookFor28 } from './props28';
 import { lookFor29 } from './props29';
 import { lookFor30 } from './props30';
 import { lookFor31 } from './props31';
+import { lookFor32 } from './props32';
 import { lookFor19 } from './props19';
 import { lookFor20 } from './props20';
 import { lookFor21 } from './props21';
@@ -105,6 +106,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'locusts') return lookFor18(kind);
   if (kind === 'blackbolt' || kind === 'pall' || kind === 'hush') return lookFor26(kind);
   if (kind === 'ink' || kind === 'nightsnake') return lookFor28(kind);
+  if (kind === 'greateye' || kind === 'manyeyes') return lookFor32(kind);
   if (kind === 'adrift' || kind === 'cleft') return lookFor27(kind);
   if (kind === 'skyfire' || kind === 'blackfire' || kind === 'wildfire' || kind === 'skyash') return lookFor19(kind);
   if (kind === 'glasssky' || kind === 'panes' || kind === 'flatmoon') return lookFor20(kind);

@@ -40,6 +40,7 @@ import { clampCamera, makeInput } from './input';
 import type { Look } from './scene';
 import { SHADE_AGAIN, steepedBy } from './shade';
 import { cutDef } from './cutaway';
+import { duetBy } from './duets';
 import { type ClimbView, climbLabel, climbView } from './climb';
 import { huntLabel, huntTalk, huntView, hurryHunt, lastWords } from './hunt';
 import type { Marked } from './plate';
@@ -182,7 +183,10 @@ export interface HudSnapshot {
   tint: string | null;
   /** The spell just read off a scroll, for as long as the news of it shows. */
   scroll: SpellId | null;
-  cut: { key: number; icon: string; name: string; note?: string; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
+  /** Another spell that could come in on the one that's playing: on its button (-1: it's round the wheel), for so many seconds more;
+   *  and whether you've said so (see duets.ts). */
+  duet: { key: number; icon: string; name: string; slot: number; seconds: number; taken: boolean } | null;
+  cut: { key: number; icon: string; name: string; note?: string; combo?: boolean; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
 }
 
 /** Where a point in the world lands on screen (0..1 across and down), or null if it's behind the camera. */
@@ -388,6 +392,8 @@ export class WorldRuntime {
   private turnUp() {
     const p = this.sim.player;
     const now = this.sim.time;
+    // (One that's off the buttons may have been used from there: see duets.ts.)
+    for (const [id, at] of Object.entries(this.sim.aside ?? {}) as [SpellId, number][]) this.readyAt.set(id, at);
     this.view.spells.forEach((id, i) => id && this.readyAt.set(id, now + p.spellCd[i]));
     const ring = this.ring();
     const n = ring.length;
@@ -399,6 +405,7 @@ export class WorldRuntime {
       this.spellCooldowns[i] = (id && SPELLS[id].cooldown * (1 - this.stats.ease)) || 1;
       this.spellMana[i] = id ? SPELLS[id].mana * (1 - this.stats.thrift) : Infinity;
     });
+    this.sim.aside = Object.fromEntries(ring.filter((id) => !up.includes(id)).map((id) => [id, this.readyAt.get(id) ?? 0]));
   }
 
   /** The spells either side of the three turned up (only with more than three on the wheel). */
@@ -638,6 +645,12 @@ export class WorldRuntime {
   pushBack() {
     const s = this.sim.battle?.sunder ?? this.sim.battle?.king;
     if (s?.stage === 'clash') s.tapped = true;
+  }
+
+  /** Yes: the other spell too (see Duet.tsx). */
+  duet() {
+    const d = this.sim.cut?.duet;
+    if (d?.open) this.input.spells[Math.max(0, d.slot)] = true;
   }
 
   hurryExam() {
@@ -958,7 +971,8 @@ export class WorldRuntime {
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,
       climb: b?.climb && !b.result ? climbView(b.climb) : null,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,
-      cut: ((c) => (c ? { key: c.key, icon: c.spell && c.id in SPELLS ? SPELL_ICON(c.id as SpellId) : weaponIcon(STAFFS[this.loadout.staff]), name: c.name, note: c.note, spell: !!c.spell, color: c.color, dur: c.lasts ?? c.dur / (c.pace ?? cutDef(c.id)?.speed ?? 1), hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
+      duet: ((c) => (c?.duet && (c.duet.open || c.duet.taken) ? { key: c.key, icon: SPELL_ICON(c.duet.of.second), name: SPELLS[c.duet.of.second].name, slot: c.duet.slot, seconds: Math.max(0, c.duet.of.till - c.t), taken: c.duet.taken } : null))(this.sim.cut),
+      cut: ((c) => (c ? { key: c.key, icon: c.spell && (duetBy(c.id) || c.id in SPELLS) ? SPELL_ICON(duetBy(c.id)?.second ?? (c.id as SpellId)) : weaponIcon(STAFFS[this.loadout.staff]), name: c.name, note: c.note, combo: !!duetBy(c.id), spell: !!c.spell, color: c.color, dur: c.lasts ?? c.dur / (c.pace ?? cutDef(c.id)?.speed ?? 1), hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }
 }

@@ -7,7 +7,7 @@ import { addRoll, addSpot, addTurn, go, goBack, goingOn, inWindow, nextTo, overW
 const pad = (over: Partial<Pad> = {}, ...down: number[]): Pad => ({ lx: 0, ly: 0, rx: 0, ry: 0, kind: 'ps', held: down.reduce((n, b) => n | (1 << b), 0), ...over });
 function world(over: Partial<World> = {}) {
   const said: string[] = [];
-  const w: World = { input: makeInput(), locked: false, clash: false, near: false, noFight: false, noDash: false, quiet: false, lock: () => said.push('lock'), pass: (side) => said.push(`pass ${side}`), talk: () => said.push('talk'), push: () => said.push('push'), hurry: () => said.push('hurry'), ...over };
+  const w: World = { input: makeInput(), locked: false, clash: false, near: false, noFight: false, noDash: false, quiet: false, asked: false, lock: () => said.push('lock'), pass: (side) => said.push(`pass ${side}`), talk: () => said.push('talk'), push: () => said.push('push'), hurry: () => said.push('hurry'), ...over };
   return { w, said, was: fresh() };
 }
 const DT = 1 / 60;

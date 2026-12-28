@@ -172,6 +172,9 @@ VOICES = {
                     lambda: mix((rec('bfh1_wood_falling_01', 0.5), 0.7), (rec('sfx100v2_wood_hit_01', 0.45), 0.9), (sub(1.8, 90, 32), 1), (chord(notes(12, 0, 3, 6, 9), 2.4, (6000, 200)) * fall(2.4, 3), 0.7), (rec('fw_03', 0.8), 0.4, 0.2)), 2.4),
     'blackpyre': (3.2, lambda d: mix((up(rec(CHOIR, 0.62, 52, d), 1.5), 0.8), (up(chord(notes(-9, *DREAD), d, (100, 3000), up=0.5)), 0.8), (up(lay(rec(FLAME, 0.35), d)), 0.5)),
                   lambda: mix((rec(BIG, 0.4), 1), (rec(FAR, 0.45), 1), (sub(3.6, 80, 21, 2.2), 1), (choir(notes(-9, *DREAD), 4.6) * fall(4.6, 2.2), 0.7), (rec(FLARE, 0.35, 0.3), 0.5, 0.1)), 3.8),
+    # (Something breathing, close to; and all of them at once.)
+    'nightmother': (1.9, lambda d: mix((up(lay(rec('monster_19', 0.3), d), 1.4), 0.8), (beats('bfh1_hit_02', [i * 0.38 for i in range(5)], 0.42, [0.5 + 0.12 * i for i in range(5)]), 0.9), (up(chord(notes(-14, *DREAD), d, (80, 2200), up=0.4)), 0.8)),
+                    lambda: mix((rec(BIG, 0.36), 1), (rec(FAR, 0.4), 1), (sub(4, 85, 19, 2), 1), (rec(ROAR, 0.3), 0.7, 0.05), (choir(notes(-14, *DREAD), 5) * fall(5, 2), 0.7), (rec(FLARE, 0.32, 0.3), 0.5, 0.1)), 4.2),
     'heavenbreak': (2.4, lambda d: mix((beats('bfh1_glass_hit_01', run(12, d), 0.5), 0.5), (up(chord(notes(1, *DREAD), d, (200, 7000), up=0.8)), 0.8), (up(lay(rec('monster_19', 0.5), d)), 0.4)),
                     lambda: mix((rec(GLASS, 0.32), 1), (rec('bfh1_glass_breaking_04', 0.4), 0.7, 0.06), (rec(BIG, 0.5), 0.9), (sub(3, 110, 24, 2.6), 1), (rec(THUNDER, 0.6, 0.8), 0.6), (rec(SHARDS, 0.45), 0.6, 0.35)), 3.4),
     'riftrend': (2.6, lambda d: mix((up(chord(notes(-5, *DREAD), d, (200, 5500), up=0.7, trem=7)), 0.8), (last(rec('scream_01', 0.45), d), 0.35), (up(wind(d, 300, 5000, 0.35)), 0.5)),

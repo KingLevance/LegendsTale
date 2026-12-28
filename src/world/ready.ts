@@ -2,6 +2,7 @@
    prewarm in scene.ts) and not in the middle of the move. Only for whoever carries it: the rest cost nothing. */
 import type { SpellId, StaffId } from '../engine/types';
 import type { PropKind } from './cutaway';
+import { duetsIn } from './duets';
 
 type Needs = Partial<Record<PropKind, number>>;
 /** The nine kings, each a whole figure with a sword of his own; ten steps of light, and an echo; a shadow, and its sunset; the Clans' dead. */
@@ -24,7 +25,13 @@ const BY_SPELL: Partial<Record<SpellId, Needs>> = {
   blooddraw: { bloodball: 1, splashcrown: 1, drops: 1, lily: 1, sickle: 1, blossom: 1, oak: 1, root: 1, foliage: 1, pool: 1 },
 };
 
+/** Two of them together (see duets.ts). */
+const BY_DUET: Record<string, Needs> = {
+  nightmother: { greateye: 1, manyeyes: 1, nightsnake: 9, ink: 9, blacksun: 1, skyfire: 1, skyash: 1, blackland: 1, wildfire: 1, blackfire: 9, murk: 1 },
+};
+
 /** The props to have ready for a hero carrying these, and how many of each. */
 export function propsOf(staff: StaffId, spells: SpellId[]): [PropKind, number][] {
-  return Object.entries(spells.reduce<Needs>((all, id) => ({ ...all, ...BY_SPELL[id] }), { ...BY_STAFF[staff] })) as [PropKind, number][];
+  const needs = spells.reduce<Needs>((all, id) => ({ ...all, ...BY_SPELL[id] }), { ...BY_STAFF[staff] });
+  return Object.entries(duetsIn(spells).reduce<Needs>((all, id) => ({ ...all, ...BY_DUET[id] }), needs)) as [PropKind, number][];
 }

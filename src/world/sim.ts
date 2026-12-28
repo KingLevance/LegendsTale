@@ -80,6 +80,8 @@ import './palms';
 import './spellcuts6';
 import './spellcuts7';
 import './blackpyre';
+import './nightmother';
+import { duetOf } from './duets';
 import './heavenbreak';
 import './eclipse';
 import './rend';
@@ -816,6 +818,8 @@ export interface Sim {
   lots?: number;
   /** Your power, while the scales are up (see scales.ts). */
   power?: number;
+  /** Your spells that are round the wheel just now and not on a button: when each is ready (by `time`). */
+  aside?: Partial<Record<SpellId, number>>;
   /** The name of the last spell or special move you used (shown small on the HUD, to tell them apart). */
   used?: string;
   arena: Arena;
@@ -4324,6 +4328,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       if (spell.element === 'shadow') spendSteeped(sim);
     }
     p.spellCd[i] = id === 'grudgestar' || id === 'shadowtravel' ? 0 : spell.cooldown * (1 - stats.ease);
+    if (sim.cut) sim.cut.duet = pairing(sim, sim.cut.id, loadout, stats);
     face(spell.id);
     p.charge = 0;
   }
@@ -7538,8 +7543,39 @@ function dropDown(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, 
 }
 
 /** A frame of a special move: the script runs on real time, the rest of the world at its pace (all but held). */
+/** The spell you're carrying that this one could turn into something else with (see duets.ts), on a button or round the wheel. */
+function pairing(sim: Sim, first: string, loadout: Loadout, stats: BattleStats): Cut['duet'] {
+  const of = duetOf(first, [...loadout.spells, ...(Object.keys(sim.aside ?? {}) as SpellId[])]);
+  if (!of || !cutDef(of.cut)) return null;
+  const s = SPELLS[of.second];
+  return { of, cost: s.mana * (1 - stats.thrift), cool: s.cooldown * (1 - stats.ease), pow: stats.power * s.potency * steep(sim.player, s.element) * of.more, slot: loadout.spells.indexOf(of.second), open: false, taken: false };
+}
+/** While there's still time to say so, and it's ready, and you can pay for it: its button (or, if it's not on one, any), and it's
+    coming. Then, when the time comes, the scene's its own. */
+function askAfter(sim: Sim, c: Cut, input: Input) {
+  const d = c.duet!;
+  const p = sim.player;
+  const { of } = d;
+  const ready = d.slot >= 0 ? p.spellCd[d.slot] === 0 : (sim.aside?.[of.second] ?? 0) <= sim.time;
+  d.open = !d.taken && c.t >= of.asks && c.t < of.till && ready && p.mana >= d.cost && c.victims.some((v) => v.u.state !== 'dead');
+  if (d.open && (d.slot >= 0 ? input.spells[d.slot] : input.spells.some(Boolean))) {
+    d.taken = true;
+    d.open = false;
+    p.mana -= d.cost;
+    if (d.slot >= 0) p.spellCd[d.slot] = d.cool;
+    else sim.aside![of.second] = sim.time + d.cool;
+    sim.used = of.name;
+  }
+  if (!d.taken || c.t < of.turns) return;
+  const def = cutDef(of.cut)!;
+  Object.assign(c, { id: of.cut, name: def.name, key: sim.nextId++, t: 0, prev: 0, dur: def.dur, mem: [], duet: null });
+  for (const v of c.victims) v.full += d.pow * worthOn(sim, v.u, c.element);
+  if (sim.battle) feed(sim.battle, `${def.name}!`);
+}
+
 function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEvent[] {
   const c = sim.cut!;
+  if (c.duet) askAfter(sim, c, input);
   const def = cutDef(c.id)!;
   const p = sim.player;
   input.cast = input.heavy = input.jump = input.blink = input.special = false;

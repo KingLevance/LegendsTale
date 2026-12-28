@@ -38,6 +38,8 @@ export interface World {
   noDash: boolean;
   /** A great move's playing, or you're on your way in or out: there's nothing to press. */
   quiet: boolean;
+  /** ...but for one spell, if you say so in time (see world/duets.ts). */
+  asked: boolean;
   lock(): void;
   /** The lock goes to the next foe over on that side of the one it's on. */
   pass(side: 1 | -1): void;
@@ -114,6 +116,10 @@ export function drive(pad: Pad, was: Was, w: World, dt: number) {
   SPELLS.forEach((b, n) => {
     if (up(b)) i.spellHeld[n] = false;
   });
+  if (w.asked)
+    SPELLS.forEach((b, n) => {
+      if (hit(b)) i.spells[n] = true;
+    });
   if (!w.quiet && !w.noFight) {
     // (Held on through a great move, it takes up again after.)
     if (down(B.r2)) i.cast = true;

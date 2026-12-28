@@ -102,6 +102,7 @@ export const VOICE_FILES: Record<string, { rise: number; hit: number }> = {
   ninefold: { rise: require('../../assets/audio/voices/rise_ninefold.m4a'), hit: require('../../assets/audio/voices/hit_ninefold.m4a') },
   harvest: { rise: require('../../assets/audio/voices/rise_harvest.m4a'), hit: require('../../assets/audio/voices/hit_harvest.m4a') },
   curtaincall: { rise: require('../../assets/audio/voices/rise_curtaincall.m4a'), hit: require('../../assets/audio/voices/hit_curtaincall.m4a') },
+  nightmother: { rise: require('../../assets/audio/voices/rise_nightmother.m4a'), hit: require('../../assets/audio/voices/hit_nightmother.m4a') },
   blackpyre: { rise: require('../../assets/audio/voices/rise_blackpyre.m4a'), hit: require('../../assets/audio/voices/hit_blackpyre.m4a') },
   heavenbreak: { rise: require('../../assets/audio/voices/rise_heavenbreak.m4a'), hit: require('../../assets/audio/voices/hit_heavenbreak.m4a') },
   riftrend: { rise: require('../../assets/audio/voices/rise_riftrend.m4a'), hit: require('../../assets/audio/voices/hit_riftrend.m4a') },

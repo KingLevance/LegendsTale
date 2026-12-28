@@ -10,6 +10,7 @@
    This file is the stage they play on and the words they're written in (`on`, `seg`, `beats`, `cam`, `card`, `chip`,
    `finish`, `hold`, `prop`...). The scripts themselves are in moves.ts. Nothing here touches three.js: what's to be
    seen goes out as cues (cards, sparks, lights, bolts, animations) that the scene picks up. */
+import type { Duet } from './duets';
 import type { Gather } from './gather';
 import type { Fate } from './subjugate';
 import type { Element, GatherDef } from '../engine/types';
@@ -364,6 +365,11 @@ export type PropKind =
   // A snake up out of a hole at (x,y,z), `r` thick and `h` high at the bend, the back of its head at (tx,ty,tz), looking along
   // (nx,ny,nz), its mouth open by `m` (radians); gone to pieces by `k` (0..1).
   | 'nightsnake'
+  // (props32.ts.) The black sun at (x,y,z), `r` from its middle to its edge, for the eye it is by `h` (0..1), its lids open by
+  // `k` (0..1), looking off to (nx,ny) (in its own measure; 0: at you).
+  | 'greateye'
+  // Eight pairs of eyes in the dark, all within `r` of (x,y,z): `h` of them open (0..8), all shut again by `k` (0..1).
+  | 'manyeyes'
   // (props27.ts.) Leaves on the air about (x,z), up from `y` to `ny` over it and `r` out, blown the way (nx,nz) lies by however
   // much `k` has come to (leave it alone, and they hang where they are); `h` (0..1): swept up and away, wound round by `m`.
   | 'adrift'
@@ -665,6 +671,9 @@ export interface Cut {
   swept?: boolean;
   /** Where it has blown its widest crater (or tried to): the heart of its blast. */
   pit?: { x: number; z: number; r: number };
+  /** Another spell that can come in on this one (see duets.ts): what it costs, how long till it's ready again, what it's worth, which
+   *  button it's on (-1: it's round the wheel); whether you're being asked just now, and whether you've said so. */
+  duet?: { of: Duet; cost: number; cool: number; pow: number; slot: number; open: boolean; taken: boolean } | null;
   /** Scratch for scripts. */
   mem: number[];
   /** A spell (see Act): what it's worth in damage, how wide it reaches, and how many it leaps to or looses. */

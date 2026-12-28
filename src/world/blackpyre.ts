@@ -122,15 +122,16 @@ function blackpyre() {
   const SY = g0 + 43;
   const m = c.mem;
   if (on(BP.toss)) {
-    m[0] = h.x;
-    m[1] = h.y;
-    m[2] = h.z;
+    // (The first of these is how high the ground is, for all of it: see `stage`.)
+    m[1] = h.x;
+    m[2] = h.y;
+    m[3] = h.z;
     sound('cast_whoosh', p.x, p.z, 80, 1);
     sound('cast_fire', p.x, p.z, 80, 1);
   }
   if (t >= BP.toss && t < BP.touch + 0.05) {
     const k = easeOut(seg(BP.toss, BP.touch)) * 0.6 + 0.4 * seg(BP.toss, BP.touch);
-    const at = (q: number): [number, number, number] => [lerp(m[0], SX, q), lerp(m[1], SY, q) + 9 * Math.sin(q * Math.PI), lerp(m[2], SZ, q)];
+    const at = (q: number): [number, number, number] => [lerp(m[1], SX, q), lerp(m[2], SY, q) + 9 * Math.sin(q * Math.PI), lerp(m[3], SZ, q)];
     const [x, y, z] = at(k);
     const [bx, by, bz] = at(Math.max(0, k - 0.16));
     const b = prop(1, 'blackfire', x, y - 0.4, z, lerp(0.26, 1.5, k), 1, PYRE);

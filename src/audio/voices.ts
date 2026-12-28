@@ -45,6 +45,7 @@ export const VOICED: Record<string, { blow: number; rise: number; still?: number
   harvest: { blow: 6.72, rise: 2.6 },
   curtaincall: { blow: 7.27, rise: 2.4 },
   blackpyre: { blow: 9.95, rise: 3.2 },
+  nightmother: { blow: 8.37, rise: 1.9, still: 5.92 },
   heavenbreak: { blow: 9.4, rise: 2.4 },
   riftrend: { blow: 11.75, rise: 2.6 },
   'blood.scythes': { blow: 5.52, rise: 2 },

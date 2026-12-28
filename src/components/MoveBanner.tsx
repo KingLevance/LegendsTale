@@ -12,7 +12,7 @@ import { colors, fonts, type } from '../ui/theme';
 const native = Platform.OS !== 'web';
 const commas = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-export function MoveBanner({ icon, name, note, spell, color, seconds, hits, dealt, total }: { icon: string; name: string; note?: string; spell?: boolean; color: string; seconds: number; hits: number; dealt: number; total: boolean }) {
+export function MoveBanner({ icon, name, note, combo, spell, color, seconds, hits, dealt, total }: { icon: string; name: string; note?: string; combo?: boolean; spell?: boolean; color: string; seconds: number; hits: number; dealt: number; total: boolean }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const bar = Math.round(height * 0.085);
@@ -20,7 +20,7 @@ export function MoveBanner({ icon, name, note, spell, color, seconds, hits, deal
   const [left, right] = [Math.max(side, insets.left + 8), Math.max(side, insets.right + 8)];
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Frame icon={icon} name={name} spell={spell} color={color} seconds={seconds} bar={bar} left={left} />
+      <Frame icon={icon} name={name} combo={combo} spell={spell} color={color} seconds={seconds} bar={bar} left={left} />
       {note ? <Note key={note} icon={icon} note={note} color={color} left={left} bottom={bar + 14} /> : null}
       {hits >= 2 || (total && dealt > 0) ? (
         <View style={[styles.count, { right, top: bar + height * 0.13 }]}>
@@ -50,7 +50,7 @@ const Card = ({ icon, over, name, color }: { icon: string; over: string; name: s
 
 /** The bars and the move's name: set going once, and left alone while the count beside them changes. (Re-rendered with
     every blow, they rebuilt their animations on the phone's screen thread each time, in the middle of running them.) */
-const Frame = memo(function Frame({ icon, name, spell, color, seconds, bar, left }: { icon: string; name: string; spell?: boolean; color: string; seconds: number; bar: number; left: number }) {
+const Frame = memo(function Frame({ icon, name, combo, spell, color, seconds, bar, left }: { icon: string; name: string; combo?: boolean; spell?: boolean; color: string; seconds: number; bar: number; left: number }) {
   const [bars] = useState(() => new Animated.Value(0));
   const [title] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -80,7 +80,7 @@ const Frame = memo(function Frame({ icon, name, spell, color, seconds, bar, left
       <Animated.View style={top} />
       <Animated.View style={bottom} />
       <Animated.View style={card}>
-        <Card icon={icon} over={spell ? 'Great spell' : 'Special move'} name={name} color={color} />
+        <Card icon={icon} over={combo ? 'Combo' : spell ? 'Great spell' : 'Special move'} name={name} color={color} />
       </Animated.View>
     </>
   );
