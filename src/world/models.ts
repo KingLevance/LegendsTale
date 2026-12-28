@@ -2,11 +2,12 @@
    the same on a phone as on the web: the file's bytes are read straight from the bundle, and its texture (a JPEG) is
    decoded here in JavaScript, because a phone's 3D view has no image decoder. Each model loads once and is shared. */
 import { Asset } from 'expo-asset';
-import { File } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import * as THREE from 'three';
 import { GLTF, GLTFLoader, GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 import { unpack, type Picture } from './jpeg';
+import { nameOf, PART, Pictures, type Shelf } from './shelf';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 export const MODEL_FILES = {
@@ -142,6 +143,54 @@ async function unpacked(jpeg: Uint8Array, name: string): Promise<Picture> {
   }
 }
 
+/** Where unpacked pictures are kept (see shelf.ts): with what the phone may clear away when it's short of room, never with
+    your save. (The number goes up if they ever come to be unpacked differently.) */
+function phoneShelf(): Shelf {
+  const on = new Directory(Paths.cache, 'pictures-1');
+  if (!on.exists) on.create({ intermediates: true, idempotent: true });
+  return {
+    list: () => on.list().flatMap((f) => (f instanceof File ? [{ name: f.name, size: f.size }] : [])),
+    read: (name) => new File(on, name).bytes(),
+    start(name) {
+      const part = new File(on, name + PART);
+      part.create({ overwrite: true });
+      const to = part.open(FileMode.WriteOnly);
+      return {
+        add: (piece) => to.writeBytes(piece),
+        done() {
+          to.close();
+          part.moveSync(new File(on, name), { overwrite: true });
+        },
+      };
+    },
+    remove: (name) => new File(on, name).delete(),
+    room: () => Paths.availableDiskSpace,
+  };
+}
+let pictures: Pictures | null | undefined;
+/** (None on the web: a browser's quick at unpacking, and it isn't ours to fill.) */
+function kept(): Pictures | null {
+  if (pictures !== undefined) return pictures;
+  try {
+    pictures = Platform.OS === 'web' ? null : new Pictures(phoneShelf(), () => new Promise<void>((go) => requestAnimationFrame(() => go())));
+  } catch {
+    pictures = null;
+  }
+  return pictures;
+}
+/** A model's picture: off the shelf if it's been unpacked before, and put there if it hasn't. */
+async function picture(jpeg: Uint8Array, model: string, which: number): Promise<Picture> {
+  const hash = model in MODEL_FILES ? Asset.fromModule(MODEL_FILES[model as ModelName]).hash : null;
+  const shelf = hash ? kept() : null;
+  if (!hash || !shelf) return unpacked(jpeg, model);
+  const key = nameOf(model, hash, which);
+  const had = await shelf.take(key);
+  if (had) return had;
+  const raw = await unpacked(jpeg, model);
+  void shelf.keep(key, raw);
+  return raw;
+}
+
 /** Decodes a model's JPEG texture into raw pixels the GPU takes as they are. */
 function jpegTextures(parser: GLTFParser) {
   return {
@@ -152,7 +201,7 @@ function jpegTextures(parser: GLTFParser) {
       const img = def.source !== undefined ? json.images[def.source] : undefined;
       if (!img || img.bufferView === undefined || img.mimeType !== 'image/jpeg') return null;
       return parser.getDependency('bufferView', img.bufferView).then(async (buf: ArrayBuffer) => {
-        const raw = await unpacked(new Uint8Array(buf), (parser.options as { path?: string }).path ?? '');
+        const raw = await picture(new Uint8Array(buf), (parser.options as { path?: string }).path ?? '', def.source!);
         const tex = new THREE.DataTexture(raw.data, raw.width, raw.height, THREE.RGBAFormat);
         tex.flipY = false; // glTF's texture coordinates start at the image's top row, as the decoded rows do
         tex.colorSpace = THREE.SRGBColorSpace;

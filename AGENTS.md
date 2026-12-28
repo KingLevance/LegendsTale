@@ -462,3 +462,9 @@ that it no longer fits, update the script; don't just delete it.
   frame, not keep the height it began at: craters come after it.
 - A press is never lost: a quick tap on a spell is a cast however far the thumb slid, the nearest button has it, and a great
   move pressed up to 0.6 s early is kept (`early.great`). If something can't be done, the button says so.
+- Loading: three's own sums on shapes are replaced by quicker ones that come out the same (`quick.ts`: check it whenever three's
+  upgraded). Magacia's streets, dock and boards, and soldiers' stamps, are built once and kept. On a phone, a model's
+  unpacked picture is put away in the cache folder (`shelf.ts`, `phoneShelf` in models.ts; the owner said yes to about 200 MB)
+  and read back after that: if `jpeg.ts` ever comes to unpack them differently, put the number in `pictures-1` up.
+- The pets' pictures in the menus are taken by `scripts/pet-portraits.cjs`: glow and smoke fade out before the edge, and
+  nothing goes in front of a face. They're kept in full colour.
