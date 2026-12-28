@@ -29,21 +29,29 @@ export function wire(): Look {
     blendDst: THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha: THREE.OneFactor,
     blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { uT: { value: 0 }, uA: { value: 1 }, uL: { value: 4 }, uHead: { value: 0 }, uFill: { value: 0 }, uAmp: { value: 0.3 }, uSeed: { value: 0 }, uOwn: { value: 0 }, uC: { value: new THREE.Color() } },
+    uniforms: { uT: { value: 0 }, uA: { value: 1 }, uL: { value: 4 }, uSlim: { value: 0.2 }, uHead: { value: 0 }, uFill: { value: 0 }, uAmp: { value: 0.3 }, uSeed: { value: 0 }, uOwn: { value: 0 }, uC: { value: new THREE.Color() } },
     vertexShader: VERT,
     fragmentShader: `
 varying vec2 vUv;
-uniform float uT, uA, uL, uHead, uFill, uAmp, uSeed, uOwn;
+uniform float uT, uA, uL, uSlim, uHead, uFill, uAmp, uSeed, uOwn;
 uniform vec3 uC;
 ${NOISE}
-float n1(float x, float row) { return noise(vec2(x, row + 0.5), 4096.0) - 0.5; }
+// How far off the line a strand is at x (-0.5..0.5), and how steeply it's going: straight from corner to corner for lightning, curved for a thread.
+vec2 zag(float x, float row) {
+  float i = floor(x), f = x - i, r = floor(row), g = row - r;
+  float a = mix(hash(vec2(mod(i, 4096.0), r)), hash(vec2(mod(i, 4096.0), r + 1.0)), g);
+  float b = mix(hash(vec2(mod(i + 1.0, 4096.0), r)), hash(vec2(mod(i + 1.0, 4096.0), r + 1.0)), g);
+  return vec2(mix(a, b, mix(f, f * f * (3.0 - 2.0 * f), uOwn)) - 0.5, (b - a) * mix(1.0, 6.0 * f * (1.0 - f), uOwn));
+}
 void main() {
   float x = vUv.x;
   float y = (vUv.y - 0.5) * 2.0;
   // (A comet: a thread at the tail, broad at the head, and the head rounded off.)
   float tip = clamp((x - 0.8) / 0.2, 0.0, 1.0);
   float wide = mix(1.0, mix(0.1, 1.0, pow(x, 1.5)) * sqrt(max(0.0, 1.0 - tip * tip * tip)), uHead);
-  y /= max(wide, 0.02);
+  wide = max(wide, 0.02);
+  y /= wide;
+  float px = max(length(vec2(dFdx(y), dFdy(y))), 0.0005); // (one of the screen's, across it)
   float s = x * uL + uSeed * 31.0;
   float jump = mix(floor(uT * 22.0) * 3.0, uT * 5.0, uOwn) + uSeed * 17.0; // (a thread sways; lightning jumps)
   // (Its strands come together at either end of it: so that one length of a path meets the next in a point.)
@@ -51,10 +59,19 @@ void main() {
   float core = 0.0, glow = 0.0;
   for (int i = 0; i < 3; i++) {
     float f = float(i);
-    float c = pin * (n1(s * (0.8 + f * 0.5), jump + f * 13.0) + 0.45 * n1(s * (3.5 + f), jump + f * 29.0)) * uAmp * (0.7 + f * 0.6);
-    float d = abs(y - c);
+    float slow = 0.8 + f * 0.5, fast = 2.6 + f * 0.7;
+    // (The small zigzags are left out where they'd be too small to see for what they are.)
+    float fine = 0.45 * smoothstep(3.0, 9.0, wide / (fast * uL * uSlim * px));
+    vec2 z = zag(s * slow, jump + f * 13.0 + 0.5) * vec2(1.0, slow) + fine * zag(s * fast, jump + f * 29.0 + 0.5) * vec2(1.0, fast);
+    z *= pin * uAmp * (0.7 + f * 0.6);
+    // (Never so far out that it's off the edge of what it's drawn on.)
+    float kept = 1.0 / (1.0 + 0.6 * abs(z.x));
+    float c = z.x * kept;
+    // Measured square to the strand, not straight across the lot, or it's thin to nothing wherever it's steep; and never less than the screen can show.
+    float steep = z.y * kept * kept * uL * uSlim * wide;
+    float d = abs(y - c) / sqrt(1.0 + steep * steep);
     float thin = 0.1 - f * 0.025;
-    core += (1.0 - smoothstep(thin * 0.4, thin, d)) * (1.0 - f * 0.22);
+    core += (1.0 - smoothstep(thin * 0.4, max(thin, thin * 0.4 + 1.5 * px), d)) * (1.0 - f * 0.22);
     glow += exp(-d * 5.5) * (0.6 - f * 0.12);
   }
   float torn = noise(vec2(s * 1.4 - uT * 16.0, y * 3.0 + 20.0), 4096.0);
@@ -88,10 +105,12 @@ void main() {
       basis.makeBasis(along.multiplyScalar(long), side.multiplyScalar(pr.r * 2), out).setPosition(from);
       mesh.matrix.copy(basis);
       mesh.matrixWorldNeedsUpdate = true;
+      mat.depthTest = !pr.ny; // (`ny`: over whatever's in front of it)
       const u = mat.uniforms;
       u.uT.value = t;
       u.uA.value = pr.a;
       u.uL.value = Math.min(40, long / Math.max(0.1, pr.r * 1.6));
+      u.uSlim.value = pr.r / long;
       u.uHead.value = pr.h;
       u.uFill.value = pr.k;
       u.uAmp.value = pr.m;

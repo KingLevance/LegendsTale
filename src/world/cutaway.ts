@@ -209,7 +209,7 @@ export type PropKind =
   // (current.ts.) Lightning running straight from (x,y,z) to (tx,ty,tz), `r` from its line to the edge of its glow.
   // `h`: 1 a comet with its head at the far end, 0 the same all along; `k`: how solid it is (0 fine strands, 1 a bolt);
   // `m`: how far the strands stray; `nx`: any number, to tell one from the next;
-  // `nz`: 1 a thread of its own colour that sways (blood), 0 white-hot and jumping.
+  // `nz`: 1 a thread of its own colour that sways (blood), 0 white-hot and jumping; `ny`: 1 over whatever's in front of it.
   | 'wire'
   // A fang of lightning, its root at (x,y,z) and its point at (tx,ty,tz), `r` thick at the root, bulging toward
   // (nx,ny,nz) by `h` (0 straight). `k`: 0 a blade, white-hot; 1 a great tooth, its own colour with veins of light.

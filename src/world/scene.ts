@@ -2924,6 +2924,11 @@ export class WorldScene {
       mesh.visible = !!s;
       halo.visible = !!s && s.element !== 'arrow';
       if (!s) return;
+      // (With the rest of the field out of the picture, so's whatever they'd loosed: it'd hang there, stopped, like a plank.)
+      if (sim.cut?.alone && !s.spell) {
+        mesh.visible = halo.visible = false;
+        return;
+      }
       const look = s.spell ? SHOT_LOOK[s.spell] ?? SHOT_LOOK[`staff.${s.element}`] : undefined;
       if (look && s.spell) {
         // A spell's missile: a falling star, a spear of ice, a ball of power (not the plain shot).

@@ -289,6 +289,7 @@ function thunderfang() {
     w.k = k;
     w.m = m;
     w.nx = slot;
+    w.ny = t >= I0 ? 1 : 0; // (Out over the land, a lamp post that's half faded out of the way would chop it up.)
     return w;
   };
   /** The other hand, as the right is (the two are held alike whenever this is asked). */
@@ -479,8 +480,10 @@ function thunderfang() {
       const y = f0.y + 1.1 * size;
       for (let i = 0; i < 5; i++) {
         const a = rnd(n + i, 60) * TAU;
-        const b = a + 1 + rnd(n + i, 61);
-        bolt(f0.x - qx * Math.cos(a) * 0.65, y + Math.sin(a) * 0.8, f0.z - qz * Math.cos(a) * 0.65, f0.x - qx * Math.cos(b) * 0.65, y + Math.sin(b) * 0.8, f0.z - qz * Math.cos(b) * 0.65, 0.02, 0.09, VOLT_PALE);
+        const b = a + 1.6 + rnd(n + i, 61);
+        // (On the side of him that's seen: through the middle of him, all that shows is the ends.)
+        const [x, z] = [lerp(f0.x + qx * 0.5 * size, VX(0, 0), 0.08), lerp(f0.z + qz * 0.5 * size, VZ(0, 0), 0.08)];
+        bolt(x - qx * Math.cos(a) * 0.75, y + Math.sin(a) * 0.95, z - qz * Math.cos(a) * 0.75, x - qx * Math.cos(b) * 0.75, y + Math.sin(b) * 0.95, z - qz * Math.cos(b) * 0.75, 0.035, 0.1, VOLT_PALE);
       }
       light(f0.x, y, f0.z, 1.6, 4, 0.1, VOLT);
     }
