@@ -89,9 +89,9 @@ const STATS: { label: string; of: (s: BattleStats) => number; show: (n: number) 
   { label: 'Health', of: (s) => s.maxHp, show: (n) => `${Math.round(n)}` },
   { label: 'Mana', of: (s) => s.maxMana, show: (n) => `${Math.round(n)}` },
   { label: 'Mana back', of: (s) => s.manaRegen, show: (n) => `${n.toFixed(1)}/s` },
-  { label: 'Power', of: (s) => s.power, show: (n) => n.toFixed(1) },
+  { label: 'Attack', of: (s) => s.power, show: (n) => `${Math.round(n)}` },
   { label: 'Attacks', of: (s) => 1 / s.rate, show: (n) => `${n.toFixed(1)}/s` },
-  { label: 'Ward', of: (s) => s.ward, show: (n) => `${Math.round(n)}` },
+  { label: 'Defense', of: (s) => s.defense, show: (n) => `${Math.round(n)}` },
   { label: 'Speed', of: (s) => s.speed, show: (n) => n.toFixed(1) },
   { label: 'Dashes', of: (s) => s.dashes, show: (n) => `${n}` },
   { label: 'Dash back in', of: (s) => s.dashBack, show: (n) => `${n.toFixed(1)}s` },
@@ -183,7 +183,7 @@ const TAB_OF: Record<BagPart, Tab> = { staff: 'weapon', spells: 'spells', outfit
 /** What a form does, in one line. */
 export function outfitDetail(o: OutfitDef): string {
   const pct = (n: number, what: string) => (n ? `${n > 0 ? '+' : '−'}${Math.abs(Math.round(n * 100))}% ${what}` : '');
-  return [o.element && `${o.element} form`, o.hp && `+${o.hp} health`, o.mana && `+${o.mana} mana`, o.regen && `+${o.regen} mana/s`, o.ward && `ward ${o.ward}`, pct(o.power, 'power'), pct(o.haste, 'attack speed'), pct(o.speed, 'speed'), o.leech && `drains ${Math.round(o.leech * 100)}%`, o.thorns && 'thorns'].filter(Boolean).join(' · ');
+  return [o.element && `${o.element} form`, pct(o.hp, 'health'), o.mana && `+${o.mana} mana`, o.regen && `+${o.regen} mana/s`, pct(o.defense, 'defense'), pct(o.power, 'attack'), pct(o.haste, 'attack speed'), pct(o.speed, 'speed'), o.leech && `drains ${Math.round(o.leech * 100)}%`, o.thorns && 'thorns'].filter(Boolean).join(' · ');
 }
 
 export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state: GameState; dispatch: (a: Action) => void; trial: Trial | null; onTrial: (t: Trial | null) => void; onClose: () => void }) {

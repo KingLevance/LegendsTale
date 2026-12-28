@@ -11,8 +11,8 @@
 import { type BoonId, dealt, lapOf, offerOf, owedAt, PICKS, ROUNDS, stepAt, STEPS, SUMMIT } from '../engine/climb';
 import type { Perks } from '../engine/stairgifts';
 import type { StairRun } from '../engine/types';
-import { battleStats, type BattleStats } from '../engine/game';
-import { RANKS } from '../engine/content';
+import type { BattleStats } from '../engine/game';
+import { parOf } from '../engine/levels';
 import { beats, card, defineAct, light, on, prop, seg, shake, sound, sparks, st } from './cutaway';
 import { floor, ringOut } from './spells';
 
@@ -62,31 +62,27 @@ export function resumed(run: StairRun, perks?: Perks): Climb {
 /** Steps won, this time up. */
 export const wonSteps = (c: Climb) => c.at - (c.stage === 'choose' || c.stage === 'rise' || c.stage === 'won' ? 0 : 1);
 
-/** The mage that step `n` was made for. (There's no level past the hundredth, so from there up it's what they'll have won
-    on the way that they're measured by: see `hardAt`.) */
-export function meantFor(n: number): BattleStats {
-  const level = 20 + 4 * n;
-  return battleStats({ level, renown: RANKS[Math.min(RANKS.length - 1, 5 + Math.floor(n / 4))].renown, loadout: { staff: 'archstaff', outfit: 'regalia', spells: [] } });
-}
+/** What level whoever's on step `n` is: up to the hundredth over the first twenty, and on past anything you can be yourself,
+    to twice that at the top. */
+export const stairLevel = (n: number) => (n <= 20 ? 20 + 4 * n : 100 + 1.25 * (n - 20));
 /** How tough whoever's on it is, in health; what one of their blows does; and how much worse, and quicker, than usual the
-    rest of what they do is, for a mage of this much health. Past the first ten you're going
+    rest of what they do is. All of it goes by their level, whoever's come up. Past the first ten you're going
     up with more and more to help you, so they're made to outlast that: `long` is set by how the bot gets on (see
     climb.test.ts), so that a step takes about half a minute at the twentieth, special moves and all, one and a half at the fiftieth, and
-    three at the hundredth. No one blow ever takes more than two thirds of you. */
-export function hardAt(n: number, own: BattleStats) {
-  const m = meantFor(n);
+    three at the hundredth. */
+export function hardAt(n: number) {
+  const level = stairLevel(n);
+  const par = parOf(level);
   const lap = lapOf(n);
   const past = Math.max(0, n - STEPS.length);
   // (The last ten are up against somebody who's got nearly all there is, and has every weapon made over half way through.)
   const last = n === SUMMIT ? 1.2 : lap >= ROUNDS.length - 1 ? 1.1 : 1;
-  const long = 1 + 3.4 * (1 - Math.exp(-past / 35));
-  // (Nobody comes here till the story's told, with everything they've won on them: the first steps are for them too.)
-  const early = 1 + 0.7 * Math.exp(-(n - 1) / 28);
+  const long = 1 + 2 * (1 - Math.exp(-past / 35));
   return {
-    hp: Math.round(m.power * stepAt(n).hp * 1.2 * (1 + 0.25 * lap) * long * early * (n === SUMMIT ? 1.25 : last)),
-    blow: (m.maxHp * 0.085 + m.ward) * (1 + 0.032 * past) * last,
-    harm: Math.min(3.2, m.maxHp / own.maxHp) * (1.75 + 0.03 * Math.min(20, n)) * (1 + 0.015 * past) * last,
-    ward: m.ward,
+    level,
+    hp: Math.round(par.attack * stepAt(n).hp * 1.75 * (1 + 0.1 * lap) * long * last),
+    blow: par.health * 0.12 * last,
+    harm: (1.3 + 0.03 * Math.min(20, n)) * last,
     quick: Math.max(0.62, 1 - 0.022 * (n - 1)) * (1 - 0.0048 * Math.min(90, past)),
   };
 }
@@ -99,6 +95,7 @@ export function boosted(c: Climb, own: BattleStats): BattleStats {
   const stats: BattleStats = {
     ...own,
     power: own.power * (1 + 0.12 * n('might')),
+    hit: own.hit * (1 + 0.12 * n('might')),
     maxHp: Math.round(own.maxHp * (1 + 0.15 * n('heart'))),
     manaRegen: own.manaRegen * (1 + 0.3 * n('spring')),
     leech: (own.leech ?? 0) + 0.02 * n('thirst'),

@@ -449,5 +449,5 @@ function ninekings() {
     key(7, '#fff2dc', 20);
   }
 }
-defineMove('ninekings', 'The Nine Kings', ninekings, TN.end, 20, 8, 32);
+defineMove('ninekings', 'The Nine Kings', ninekings, TN.end, 20, 8, 38);
 setBlast('ninekings', 17);

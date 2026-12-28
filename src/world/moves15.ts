@@ -280,7 +280,7 @@ function scythes() {
     key(9, '#ffe6dc', 13);
   }
 }
-defineMove('blood.scythes', 'Blood Draw', scythes, RS.end, 18, 9, 22);
+defineMove('blood.scythes', 'Blood Draw', scythes, RS.end, 18, 9, 28);
 setBlast('blood.scythes', 16);
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -522,7 +522,7 @@ function tree() {
     key(9, '#ffe6dc', 13);
   }
 }
-defineMove('blood.tree', 'Blood Draw', tree, TA.end, 18, 10, 26);
+defineMove('blood.tree', 'Blood Draw', tree, TA.end, 18, 10, 32);
 setBlast('blood.tree', 20);
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -756,7 +756,7 @@ function undertow() {
     key(4, '#ffe6dc', 12);
   }
 }
-defineMove('blood.undertow', 'Blood Draw', undertow, UT.end, 20, 11, 34);
+defineMove('blood.undertow', 'Blood Draw', undertow, UT.end, 20, 11, 42);
 setBlast('blood.undertow', 24);
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -995,5 +995,5 @@ function last() {
     key(9, '#ffe6dc', 13);
   }
 }
-defineMove('blood.last', 'Blood Draw', last, LD.end, 30, 16, 60);
+defineMove('blood.last', 'Blood Draw', last, LD.end, 30, 16, 75);
 setBlast('blood.last', 75);

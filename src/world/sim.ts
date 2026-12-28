@@ -1,6 +1,7 @@
 /* The real-time world: the mage, the armies, spells in flight. It knows nothing about three.js or React, so it can be
    tested. In Magacia (the hub) there is no battle, only walking and talking; on a contract, `battle` holds the fight.
    Each step returns events for the runtime to act on (a station talked to, a contract finished). */
+import { bite, parOf, through } from '../engine/levels';
 import { rolledFar, ROLL_FAR, ROLL_TIME } from './roll';
 import { bound, keenness, makeWits, watch, type Wits } from './wits';
 import { STAIR, stepAt, SUMMIT } from '../engine/climb';
@@ -28,7 +29,7 @@ import { command, Order, station } from './command';
 import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, SPEAKER, stageOf, stepExam, warn } from './exam';
 import { makeArb, stepArb, strikeArb } from './arbiter';
 import { calmKing, dashless, floorOfKing, type King, KING_LIVES, kingFights, type KingKit, makeKing, stepKing, strikeKing } from './king';
-import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, meantFor, resumed, STAIR_R, stepClimb, wonSteps } from './climb';
+import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, resumed, STAIR_R, stepClimb, wonSteps } from './climb';
 import { pullFrom } from '../engine/feather';
 import { type FeatherPost, makePost, stepPost } from './featherpost';
 import { LAIR_NEAR, makeHunt, say, shielders, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
@@ -264,25 +265,27 @@ export const BEAM_GATE = 12;
 const RETURN_HEIGHT = 22;
 /** How many dashes there are to be had just now. */
 export const dashesLeft = (cd: number, s: Pick<BattleStats, 'dashes' | 'dashBack'>) => s.dashes - Math.ceil(cd / s.dashBack - 1e-6);
+/** One held back and let go: the slow weapons make up less of the difference on these than they do blow for blow. */
+const heavyHit = (s: BattleStats, w: Pick<StaffDef, 'hit'>) => s.hit / Math.sqrt(w.hit);
 // The special move's meter fills by this many times your power in harm done (and a little more for each foe felled).
-const SURGE_DAMAGE = 60;
+const SURGE_DAMAGE = 80;
 const SURGE_KILL = 0.03;
 /** ...and never quicker than this, however many of them there are to hit at once: so many seconds from empty to full. What
     can be saved up toward the next blow, as a share of the meter. */
 const SURGE_SOONEST = 30;
 const SURGE_SAVED = 0.15;
-/** How strong the great ones of each tier are: their health's so many times this, and it's what somebody well turned out for
-    that tier of work hits for. It's theirs, whoever comes: it's got nothing to do with how strong you are, and there's no
-    most that one spell can take off anybody. So come back strong enough, and the first of them go down in one. */
-const BOSS_PAR = [13, 34, 56, 76, 120];
-const footing = (tier: number) => BOSS_PAR[Math.min(tier, BOSS_PAR.length) - 1];
-/** The health, and the ward, of somebody who's ready for each tier of work. What the great ones do to you is worked out as
-    a share of your health: but never of more than this, so whatever you've got over it is all to the good. */
-const PAR_HEALTH = [130, 190, 240, 300, 370];
-const PAR_WARD = [0, 2, 3, 5, 7];
-const sting = (you: BattleStats, tier: number, share: number) => {
-  const i = Math.min(tier, PAR_HEALTH.length) - 1;
-  return Math.min(you.maxHp, PAR_HEALTH[i]) * share + Math.min(you.ward, PAR_WARD[i]);
+/** The level everybody's at in this battle (see engine/levels.ts), whoever's come to it: come back strong enough, and the first
+    of the great ones go down in one. */
+const levelOf = (sim: Sim) => sim.battle?.hunt?.level ?? sim.battle?.contract.level ?? sim.worn?.level ?? 1;
+/** What a mage who's ready for it has got: the great ones' health is so many times their attack, and what the great ones do to
+    you is such a share of their health, before your defense comes into it. */
+const parHere = (sim: Sim) => parOf(levelOf(sim));
+/** What a blow that'd do this much to one of theirs does to you, for things that hit everybody. */
+const asHarm = (sim: Sim, damage: number, by?: Unit) => {
+  if (by) return (damage * by.harm) / by.damage;
+  const level = levelOf(sim);
+  const par = parOf(level);
+  return ((damage * par.health) / par.attack) * (UNITS.soldier.harm / UNITS.soldier.damage) * bite(level);
 };
 /** Perrin Rook's health in the exam: this many times your power. */
 const ROOK_HP = 60;
@@ -298,6 +301,7 @@ const KING_HP = 580;
 const ROOK_WAR_GROW = 0.14;
 /** ...and in the war you picked, over what he'd have on any other day. */
 const ROOK_LAST = 1.3;
+const ROOK_BEST = 15;
 const ROOK_ALLY_HP = 2.2;
 /** What a whole health bar's worth of one of their moves does to a foe, in blows of a champion. */
 const ROOK_ALLY_BLOW = 4.5;
@@ -504,6 +508,11 @@ export interface Unit {
   tied?: number;
   burn: number;
   burnDps: number;
+  /** Their level; what gets in the way of a blow at them; and what one of theirs does to you, before yours does (see
+      engine/levels.ts). (`damage`: what it does to anybody else.) */
+  level: number;
+  defense: number;
+  harm: number;
   flash: number;
   /** Seconds left frozen solid (drawn in ice; it does nothing till it thaws). */
   frozen?: number;
@@ -1234,10 +1243,12 @@ function freeSpot(arena: Arena, x: number, z: number, radius: number): { x: numb
   return { x, z };
 }
 
-function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, scale: number): Unit {
+/** (`tough`: so many times the health and the blow of any other of their level.) */
+function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, level = levelOf(sim), tough = 1): Unit {
   const def = UNITS[kind];
   ({ x, z } = freeSpot(sim.arena, x, z, 0.5 * def.scale));
-  const maxHp = Math.round(def.hp * scale);
+  const par = parOf(level);
+  const maxHp = Math.round(par.attack * def.hp * tough);
   const u: Unit = {
     uid: sim.nextId++,
     team,
@@ -1251,7 +1262,10 @@ function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, s
     vz: 0,
     hp: maxHp,
     maxHp,
-    damage: def.damage * scale,
+    level,
+    defense: par.defense * def.guard,
+    damage: par.attack * def.damage * tough,
+    harm: par.health * def.harm * bite(level) * tough,
     state: 'move',
     timer: 0,
     target: null,
@@ -1365,12 +1379,12 @@ function spawnWave(sim: Sim, b: Battle) {
     // Some of them were here all along: up out of the graves (or the water), not far from you.
     const bed = i % 5 > 2 ? beds[Math.floor(sim.random() * beds.length)] : undefined;
     if (bed) {
-      const u = spawnUnit(sim, 1, kind, bed.x + (sim.random() - 0.5) * 2, bed.z + (sim.random() - 0.5) * 2, c.difficulty * (1 + 0.08 * (b.wave - 1)));
+      const u = spawnUnit(sim, 1, kind, bed.x + (sim.random() - 0.5) * 2, bed.z + (sim.random() - 0.5) * 2, c.level, 1 + 0.08 * (b.wave - 1));
       u.down = 1.2 + sim.random() * 2.2;
       if (sim.time > 0) sim.cues.push({ type: 'sparks', x: u.x, y: u.y + 0.2, z: u.z, count: 12, speed: 5, emit: { life: 0.9, size: 0.4, color: '#6f5a44', gravity: 14, drag: 1, glow: false }, ring: false });
       continue;
     }
-    const u = spawnUnit(sim, 1, kind, s.x + (sim.random() - 0.5) * 60, s.z + sim.random() * 16 + 94, c.difficulty * (1 + 0.08 * (b.wave - 1)));
+    const u = spawnUnit(sim, 1, kind, s.x + (sim.random() - 0.5) * 60, s.z + sim.random() * 16 + 94, c.level, 1 + 0.08 * (b.wave - 1));
     // (Some of their mages have the trick of the lattice.)
     if (kind === 'spitter' && i % 6 === 5) u.screen = makeScreen(u.maxHp, u.yaw);
   }
@@ -1379,7 +1393,7 @@ function spawnWave(sim: Sim, b: Battle) {
       arrive(sim, b.hunt, b, b.hunt.lair.x, b.hunt.lair.z);
       return;
     }
-    const u = spawnUnit(sim, 1, 'boss', s.x, s.z + 88, c.difficulty);
+    const u = spawnUnit(sim, 1, 'boss', s.x, s.z + 88, c.level);
     // (In his own crypt, it's him.)
     const king = c.id === 'crypt';
     if (king) u.def = { ...u.def, name: 'Hollow King' };
@@ -1397,16 +1411,16 @@ function onTheirFeet(sim: Sim) {
   }
 }
 /** Whoever's on this step of the King's Stair is on it. */
-function arriveStep(sim: Sim, b: Battle, n: number, x: number, z: number, own: BattleStats) {
+function arriveStep(sim: Sim, b: Battle, n: number, x: number, z: number) {
   const def = stepAt(n);
-  const hard = hardAt(n, own);
-  b.hunt = { ...makeHunt({ ...b.contract, hunt: def }, { x, z }), wait: 2.6, harm: hard.harm, ward: hard.ward, quick: hard.quick, stair: n };
+  const hard = hardAt(n);
+  b.hunt = { ...makeHunt({ ...b.contract, hunt: def }, { x, z }), wait: 2.6, harm: hard.harm, quick: hard.quick, stair: n, level: hard.level };
   // (They get to know you better all the way up.)
   sim.keen = Math.min(1, 0.2 + 0.04 * n);
   const up = (o: Pick<HuntDef, 'name' | 'element' | 'model' | 'as' | 'scale'>, x: number, z: number, share: number, you = false) => {
-    const u = spawnUnit(sim, 1, 'boss', x, z, 1);
+    const u = spawnUnit(sim, 1, 'boss', x, z, hard.level);
     // (Nothing's strong against you.)
-    Object.assign(u, { element: you ? undefined : o.element, def: { ...u.def, name: o.name, scale: o.scale }, summoned: true, yaw: Math.atan2(sim.player.x - u.x, sim.player.z - u.z), stun: 1.6, damage: hard.blow * share });
+    Object.assign(u, { element: you ? undefined : o.element, def: { ...u.def, name: o.name, scale: o.scale }, summoned: true, yaw: Math.atan2(sim.player.x - u.x, sim.player.z - u.z), stun: 1.6, harm: hard.blow * share, damage: parOf(hard.level).attack * share });
     u.hp = u.maxHp = Math.round(hard.hp * share);
     if (you) Object.assign(u, { look: 'you', dread: n === SUMMIT });
     else u.figure = { model: o.model, as: o.as };
@@ -1422,7 +1436,7 @@ function arriveStep(sim: Sim, b: Battle, n: number, x: number, z: number, own: B
 function climbKit(sim: Sim, b: Battle, own: BattleStats, stats: BattleStats, events: SimEvent[]): ClimbKit {
   const p = sim.player;
   return {
-    come: (n, x, z) => arriveStep(sim, b, n, x, z, own),
+    come: (n, x, z) => arriveStep(sim, b, n, x, z),
     clear: () => b.hunt?.who?.state === 'dead' && !b.hunt.line && !b.hunt.queue.length,
     gone() {
       sim.units = sim.units.filter((u) => u.pet);
@@ -1464,13 +1478,15 @@ function rebuild(sim: Sim) {
   sim.mendAt = sim.time;
 }
 
+/** (What `HuntDef.hp` comes to, in blows.) */
+const HUNT_LONG = 1.15;
 /** What's being hunted turns up. */
 function arrive(sim: Sim, h: Hunt, b: Battle, x: number, z: number) {
   const { def } = h;
-  const u = spawnUnit(sim, 1, 'boss', x, z, b.contract.difficulty);
+  const u = spawnUnit(sim, 1, 'boss', x, z);
   u.def = { ...u.def, name: def.name, scale: def.scale };
   u.element = def.element;
-  u.hp = u.maxHp = Math.round(Math.max(u.maxHp * 0.6, footing(b.contract.tier) * def.hp));
+  u.hp = u.maxHp = Math.round(Math.max(u.maxHp * 0.6, parHere(sim).attack * def.hp * HUNT_LONG));
   u.summoned = true;
   u.yaw = Math.atan2(sim.player.x - u.x, sim.player.z - u.z);
   u.stun = 1.6;
@@ -1493,12 +1509,12 @@ function huntOver(sim: Sim, h: Hunt, u: Unit) {
 }
 
 /** The least hard any of the wars picked late in the story is. (The first contracts are easier than this for whoever's just starting.) */
-const LATE_JOB = 2.8;
+const LATE_JOB = 11;
 /** A battlefield with both sides mustered for the given contract. */
 export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null, scroll: SpellId | null = null, from = 1, feather = false, run?: StairRun): Sim {
   const posted = CONTRACT_BY_ID[contractId];
   // (Back on one near the end of the story, it isn't as gentle as it was for somebody new.)
-  const contract = call?.job ? { ...posted, difficulty: Math.max(posted.difficulty, LATE_JOB) } : posted;
+  const contract = call?.job ? { ...posted, level: Math.max(posted.level, LATE_JOB) } : posted;
   const arena = makeBattlefield(contract, seed);
   const front = contract.kind === 'front';
   const last = arena.points.length - 1;
@@ -1520,23 +1536,23 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   if (SPECIALS_READY || contract.id === STAIR) sim.player.surge = 1;
   // (The first jobs stay as they are, whoever goes back to them; and the Stair goes by its own steps.)
   if (contract.tier > 1 && contract.id !== STAIR) sim.keen = keenness(contract.tier);
-  // Your side is tougher on harder contracts too, but less so: the mage for hire should make the difference.
-  // (On a front they're outnumbered, and picked troops for it: see VETERANS.)
-  const allyScale = Math.pow(contract.difficulty, 0.96) * 1.05 * (front ? VETERANS : 1);
+  // Your side's of the same level as theirs, and there are fewer of them, so they're picked troops (see VETERANS): but the mage
+  // for hire should make the difference.
+  const steady = front ? VETERANS : 1.3;
   const [a, e] = arena.spawns;
   if (front) {
     // Drawn up in companies across the width of the field, each in a few short ranks (dealt out in turn, so every
     // company gets its share of archers and champions).
-    const muster = (team: Team, kinds: UnitKind[], z: number, dir: number, scale: number) =>
+    const muster = (team: Team, kinds: UnitKind[], z: number, dir: number, tough: number) =>
       kinds.forEach((k, i) => {
         const c = i % LANES.length;
         const j = Math.floor(i / LANES.length);
         const lane = LANES[c] + (team === 0 ? a.x : e.x);
-        const u = spawnUnit(sim, team, k, lane + ((j % COMPANY_FILE) - (COMPANY_FILE - 1) / 2) * 2.8, z + dir * Math.floor(j / COMPANY_FILE) * 2.8, scale);
+        const u = spawnUnit(sim, team, k, lane + ((j % COMPANY_FILE) - (COMPANY_FILE - 1) / 2) * 2.8, z + dir * Math.floor(j / COMPANY_FILE) * 2.8, contract.level, tough);
         u.lane = lane;
       });
-    muster(0, armyKinds(alliedArmy(contract)), MUSTER, 1, allyScale);
-    muster(1, armyKinds(armySize(contract.enemies), true), -MUSTER, -1, contract.difficulty);
+    muster(0, armyKinds(alliedArmy(contract)), MUSTER, 1, steady);
+    muster(1, armyKinds(armySize(contract.enemies), true), -MUSTER, -1, 1);
     feed(battle, 'Take the banners. Break their line!');
     garrison(sim);
   } else {
@@ -1547,7 +1563,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     Object.assign(sim.player, freeSpot(arena, 0, down, PLAYER_RADIUS));
     sim.player.y = arena.heightAt(sim.player.x, sim.player.z);
     const band = contract.allies * 2;
-    armyKinds(band).forEach((k, i) => spawnUnit(sim, 0, k, (i - (band - 1) / 2) * 3, down - 10, allyScale * 1.3));
+    armyKinds(band).forEach((k, i) => spawnUnit(sim, 0, k, (i - (band - 1) / 2) * 3, down - 10, contract.level, steady));
     spawnWave(sim, battle);
   }
   if (call) battle.rival = makeRival(call);
@@ -1589,11 +1605,13 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
 }
 
 /** Perrin Rook, on either side: named, and with a mind of their own. */
-function spawnRook(sim: Sim, team: Team, x: number, z: number, stats: BattleStats, hp: number): Unit {
-  const u = spawnUnit(sim, team, 'soldier', x, z, 1);
+/** (`blows`: his health, in those of a mage who's ready for him.) */
+function spawnRook(sim: Sim, team: Team, x: number, z: number, blows: number, level = levelOf(sim)): Unit {
+  const u = spawnUnit(sim, team, 'soldier', x, z, level);
+  const { attack } = parOf(level);
   u.def = { ...u.def, name: 'Perrin Rook', speed: 5.5, range: 3.4, rate: 0.9, scale: 1 };
-  u.maxHp = u.hp = Math.round(hp);
-  u.damage = stats.power * 1.5;
+  u.maxHp = u.hp = Math.round(attack * blows);
+  u.damage = attack * 1.5;
   u.element = 'storm';
   u.rook = makeMind(u.x, u.z);
   return u;
@@ -1606,11 +1624,10 @@ function rivalKit(sim: Sim, b: Battle, stats: BattleStats): RivalKit {
     spawn(team, x, z) {
       const s = freeSpot(sim.arena, x, z, 0.6);
       // (In the war you picked, he's as good as he's ever going to be, on whatever field it is.)
-      const health = b.rival?.call.job ? footing(5) * ROOK_LAST : footing(contract.tier);
-      if (team === 1) return spawnRook(sim, 1, s.x, s.z, stats, health * ROOK_WAR_HP * (1 + ROOK_WAR_GROW * (b.rival?.call.grown ?? 0)));
-      const scale = Math.pow(contract.difficulty, 0.96) * 1.05 * 1.3;
-      const u = spawnRook(sim, 0, s.x, s.z, stats, UNITS.brute.hp * scale * ROOK_ALLY_HP);
-      u.damage = UNITS.brute.damage * scale;
+      const job = !!b.rival?.call.job;
+      if (team === 1) return spawnRook(sim, 1, s.x, s.z, (job ? ROOK_LAST : 1) * ROOK_WAR_HP * (1 + ROOK_WAR_GROW * (b.rival?.call.grown ?? 0)), job ? Math.max(ROOK_BEST, contract.level) : contract.level);
+      const u = spawnRook(sim, 0, s.x, s.z, UNITS.brute.hp * 1.3 * ROOK_ALLY_HP);
+      u.damage = parHere(sim).attack * UNITS.brute.damage * 1.3;
       return u;
     },
     remove(u) {
@@ -1637,7 +1654,7 @@ function rivalKit(sim: Sim, b: Battle, stats: BattleStats): RivalKit {
 
 /** Arbiter Selwyn. */
 function spawnArbiter(sim: Sim, x: number, z: number, stats: BattleStats): Unit {
-  const u = spawnRook(sim, 1, x, z, stats, footing(sim.battle!.contract.tier) * ARB_HP);
+  const u = spawnRook(sim, 1, x, z, ARB_HP);
   u.def = { ...u.def, name: 'Arbiter Selwyn', scale: 1.06 };
   u.element = 'light';
   u.rook!.arb = makeArb();
@@ -1649,7 +1666,7 @@ function stepArbiter(sim: Sim, u: Unit, stats: BattleStats, dt: number) {
   const s = ringOf(sim) ?? { x: 0, z: 0, r: 60 };
   const shown = stepArb(sim, u, dt, {
     move: (who, dx, dz) => void moveBody(sim.arena, who, dx * (who.slow > 0 ? 0.6 : 1), dz * (who.slow > 0 ? 0.6 : 1), 0.45),
-    hurt: (share, by) => damagePlayer(sim, sting(stats, sim.battle!.contract.tier, share), stats, by, by),
+    hurt: (share, by) => damagePlayer(sim, parHere(sim).health * share, stats, by, by),
     act: (id, element, o) => void startAct(sim, id, element, o),
     put: (who, x, z) => putDown(sim, who, x, z),
     hold(sec) {
@@ -1735,12 +1752,12 @@ function fence(sim: Sim, s: { x: number; z: number; r: number }, dt: number) {
 }
 
 /** So many of the Concord's own, about a spot, and after you. */
-function wardens(sim: Sim, x: number, z: number, n: number, r: number, hard: number): Unit[] {
+function wardens(sim: Sim, x: number, z: number, n: number, r: number): Unit[] {
   const men: Unit[] = [];
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
     const kind: UnitKind = i % 5 === 4 ? 'brute' : i % 3 === 1 ? 'mage' : 'soldier';
-    const u = spawnUnit(sim, 1, kind, x + Math.sin(a) * r, z + Math.cos(a) * r, hard);
+    const u = spawnUnit(sim, 1, kind, x + Math.sin(a) * r, z + Math.cos(a) * r);
     Object.assign(u, { def: { ...u.def, name: kind === 'mage' ? 'Concord Mage' : 'Concord Guard' }, element: CONCORD, warden: true, target: 'player', lane: 0 });
     men.push(u);
   }
@@ -1862,7 +1879,7 @@ function startNight(sim: Sim, b: Battle, call: RivalCall | null) {
     b.night = makeEmbers(spots, homes);
   } else {
     const statues = spots.guards.map((q, i) => {
-      const u = spawnUnit(sim, 0, i % 4 === 3 ? 'brute' : 'soldier', q.x, q.z, b.contract.difficulty * 1.15);
+      const u = spawnUnit(sim, 0, i % 4 === 3 ? 'brute' : 'soldier', q.x, q.z, b.contract.level, 1.3);
       Object.assign(u, { def: { ...u.def, name: 'Stone Guard' }, warden: true, statue: true, stone: true, yaw: Math.atan2(-q.x, 0.001) });
       return u;
     });
@@ -1880,12 +1897,12 @@ function nightKit(sim: Sim, b: Battle, stats: BattleStats): NightKit {
     ...stalkKit(sim),
     rook(x, z) {
       const at = freeSpot(arena, x, z, 0.6);
-      const u = spawnRook(sim, 0, at.x, at.z, stats, stats.power * 50);
+      const u = spawnRook(sim, 0, at.x, at.z, 50);
       u.rook!.home = { x: u.x, z: u.z };
       return u;
     },
     warden: (x, z, i) => {
-      const [u] = wardens(sim, x, z, 1, 0, b.contract.difficulty);
+      const [u] = wardens(sim, x, z, 1, 0);
       return i % 3 === 0 ? u : Object.assign(u, { hp: u.maxHp * 0.8 });
     },
     someone(name, look, x, z) {
@@ -2016,8 +2033,8 @@ function siegeKit(sim: Sim, b: Battle, stats: BattleStats): SiegeKit {
     act: (id, x, z, u) => void startAct(sim, id, id.startsWith('rook') ? 'storm' : 'light', { x, y: arena.heightAt(x, z), z, pow: 0, targets: u ? [u] : undefined }),
     lock: (u) => setLock(sim, u.uid),
     put: (u, x, z) => putDown(sim, u, x, z),
-    hurt: (share, by) => damagePlayer(sim, sting(stats, sim.battle!.contract.tier, share), stats, by, by),
-    guards: (x, z, n) => void wardens(sim, x, z, n, 2.6, b.contract.difficulty),
+    hurt: (share, by) => damagePlayer(sim, parHere(sim).health * share, stats, by, by),
+    guards: (x, z, n) => void wardens(sim, x, z, n, 2.6),
     dismiss: () => sendOff(sim, p),
     bell: () => void sim.cues.push({ type: 'sound', id: 'bell', x: s0().x, z: s0().z - 20, reach: 200, vol: 1 }),
     topple(x, z, r) {
@@ -2045,7 +2062,7 @@ function startCause(sim: Sim, b: Battle, stats: BattleStats, call: RivalCall) {
   for (let i = 0; i < band; i++) {
     const a = (i / band) * Math.PI * 2;
     const at = freeSpot(arena, s.x + Math.sin(a) * 6, s.z + Math.cos(a) * 6, 0.6);
-    const u = spawnUnit(sim, 0, i % 3 === 2 ? 'archer' : 'soldier', at.x, at.z, b.contract.difficulty * 1.2);
+    const u = spawnUnit(sim, 0, i % 3 === 2 ? 'archer' : 'soldier', at.x, at.z, b.contract.level, 1.3);
     u.def = { ...u.def, name: up ? 'Raider' : 'Villager' };
   }
   Object.assign(sim.player, freeSpot(arena, s.x, s.z, PLAYER_RADIUS));
@@ -2074,7 +2091,7 @@ function causeKit(sim: Sim, b: Battle, stats: BattleStats): CauseKit {
         const z = Math.max(4 - arena.halfZ, Math.min(arena.halfZ - 4, s.z + Math.cos(a) * far));
         const at = freeSpot(arena, x, z, 0.6);
         const kind: UnitKind = big && i === n - 1 ? 'brute' : i % 4 === 3 ? (up ? 'archer' : 'mage') : 'soldier';
-        const u = spawnUnit(sim, 1, kind, at.x, at.z, b.contract.difficulty);
+        const u = spawnUnit(sim, 1, kind, at.x, at.z);
         u.def = { ...u.def, name: up ? (kind === 'brute' ? 'Hollin Smith' : 'Villager') : 'Raider' };
         men.push(u);
       }
@@ -2094,7 +2111,7 @@ function causeKit(sim: Sim, b: Battle, stats: BattleStats): CauseKit {
     },
     rook(x, z) {
       const at = freeSpot(arena, x, z, 0.6);
-      const u = spawnRook(sim, 0, at.x, at.z, stats, stats.power * 50);
+      const u = spawnRook(sim, 0, at.x, at.z, 50);
       u.rook!.home = { x: u.x, z: u.z };
       return u;
     },
@@ -2165,7 +2182,7 @@ function startSunder(sim: Sim, b: Battle, stats: BattleStats, call: RivalCall) {
     const kinds: UnitKind[] = up ? ['brute', 'archer', 'soldier'] : ['mage', 'brute', 'soldier'];
     q.by = kinds.map((k, i) => {
       const a = (i / 3) * Math.PI * 2 + 0.6;
-      const u = spawnUnit(sim, 1, k, q.x + Math.sin(a) * 3, q.z + Math.cos(a) * 3, contract.difficulty * (i ? 0.9 : up ? 1.5 : 3.2));
+      const u = spawnUnit(sim, 1, k, q.x + Math.sin(a) * 3, q.z + Math.cos(a) * 3, contract.level, i ? 0.9 : up ? 1.5 : 3.2);
       u.def = { ...u.def, name: i ? (up ? u.def.name : 'Royal Guard') : POSTS[call.path!][n].keeper };
       u.keeper = true;
       // (Aurelia's at your end of the field, the Clans at the other, and some of each in the middle.)
@@ -2204,7 +2221,7 @@ function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, even
   return {
     king(look, x, z) {
       const at = freeSpot(arena, x, z, 0.6);
-      const u = spawnRook(sim, 1, at.x, at.z, stats, footing(b.contract.tier) * (look === 'shade' ? 6 : KING_HP));
+      const u = spawnRook(sim, 1, at.x, at.z, look === 'shade' ? 6 : KING_HP);
       const dark = look === 'husk' || look === 'blank' || (look === 'shade' && b.king!.mind);
       u.def = { ...u.def, name: SPEAKER[dark ? 'husk' : 'king'].name, scale: 1.4 };
       u.element = undefined; // (he's got all eight)
@@ -2214,7 +2231,7 @@ function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, even
     },
     rook(x, z) {
       const at = freeSpot(arena, x, z, 0.6);
-      const u = spawnRook(sim, 0, at.x, at.z, stats, stats.power * 50);
+      const u = spawnRook(sim, 0, at.x, at.z, 50);
       u.rook!.home = { x: u.x, z: u.z };
       return u;
     },
@@ -2224,7 +2241,7 @@ function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, even
       return u;
     },
     folk(look, x, z, scale, who) {
-      const u = spawnUnit(sim, 0, look === 'soldier' ? 'soldier' : 'mage', x, z, b.contract.difficulty);
+      const u = spawnUnit(sim, 0, look === 'soldier' ? 'soldier' : 'mage', x, z);
       u.def = { ...u.def, name: look === 'soldier' ? 'Karrow Soldier' : 'Somebody he knew', scale: u.def.scale * scale };
       if (look === 'soldier') u.side = 1;
       else Object.assign(u, { look, screen: undefined, who: who ?? u.uid });
@@ -2250,7 +2267,7 @@ function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, even
     },
     walk: (u, dx, dz) => walkOn(sim, u, dx * (u.slow > 0 ? 0.6 : 1), dz * (u.slow > 0 ? 0.6 : 1), 0.45),
     drag: (dx, dz) => void moveBody(arena, p, dx, dz, PLAYER_RADIUS),
-    hurt: (share, by) => damagePlayer(sim, sting(stats, sim.battle!.contract.tier, share), stats, by, by),
+    hurt: (share, by) => damagePlayer(sim, parHere(sim).health * share, stats, by, by),
     hold(sec) {
       if (!p.travel) p.bound = Math.max(p.bound ?? 0, sec);
     },
@@ -2275,7 +2292,7 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
     act: (id, x, z, u) => void startAct(sim, id, id.startsWith('rook') || id === 'sunder.bolt' ? 'storm' : id === 'sunder.clash' ? STAFFS[loadout.staff].element : 'light', { x, y: arena.heightAt(x, z), z, pow: 0, targets: u ? [u] : undefined }),
     rook(x, z, coat) {
       const at = freeSpot(arena, x, z, 0.6);
-      const u = spawnRook(sim, 1, at.x, at.z, stats, footing(b.contract.tier) * ROOK_WAR_HP * 1.7);
+      const u = spawnRook(sim, 1, at.x, at.z, ROOK_WAR_HP * 1.7);
       Object.assign(u.rook!, { grown: 3, coat });
       return u;
     },
@@ -2292,7 +2309,7 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
     },
     adviser(name, x, z) {
       const at = freeSpot(arena, x, z, 0.6);
-      const u = spawnUnit(sim, 0, 'mage', at.x, at.z, b.contract.difficulty);
+      const u = spawnUnit(sim, 0, 'mage', at.x, at.z);
       Object.assign(u, { def: { ...u.def, name }, look: name === SPEAKER.rime.name ? 'rime' : undefined, warden: true, keeper: true, post: { x: at.x, z: at.z } });
       startAct(sim, 'arbiter.flit', 'light', { x: u.x, y: u.y, z: u.z, pow: 0 });
     },
@@ -2308,7 +2325,7 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + s.wave;
         const kind: UnitKind = i % 4 === 0 ? 'brute' : i % 2 ? 'mage' : 'soldier';
-        const u = spawnUnit(sim, 1, kind, s.x + Math.sin(a) * (s.r - 3), s.z + Math.cos(a) * (s.r - 3), b.contract.difficulty);
+        const u = spawnUnit(sim, 1, kind, s.x + Math.sin(a) * (s.r - 3), s.z + Math.cos(a) * (s.r - 3));
         u.def = { ...u.def, name: kind === 'mage' ? 'Concord Mage' : 'Concord Guard' };
         u.element = CONCORD;
         u.warden = true;
@@ -2354,7 +2371,7 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
 /** The License exam: you, the ring, and Perrin Rook. (Everyone's strength is set by yours, so it's as hard for a mage who
     comes back to it as for one just off the road.) */
 export function makeExamSim(seed: number, stats: BattleStats): Sim {
-  const contract = CONTRACT_BY_ID.exam;
+  const contract = { ...CONTRACT_BY_ID.exam, level: stats.level };
   const arena = makeBattlefield(contract, seed);
   arena.ring = EXAM_RING;
   const battle: Battle = { contract, tickets: [1, 1], points: [], wave: 1, waves: 1, waveTimer: 0, drain: 0, result: null, kills: 0, loot: 0, feed: [], report: { dealt: 0, best: 0, taken: 0, falls: 0, time: 0 } };
@@ -2362,7 +2379,8 @@ export function makeExamSim(seed: number, stats: BattleStats): Sim {
   const p = sim.player;
   Object.assign(p, EXAM_START, { yaw: Math.PI });
   p.y = arena.heightAt(p.x, p.z);
-  const u = spawnRook(sim, 0, ROOK_START.x, ROOK_START.z, stats, stats.power * ROOK_HP);
+  const u = spawnRook(sim, 0, ROOK_START.x, ROOK_START.z, ROOK_HP);
+  u.maxHp = u.hp = stats.power * ROOK_HP;
   u.element = undefined; // (there's enough to learn today)
   battle.exam = makeExam(u);
   return sim;
@@ -2374,11 +2392,11 @@ function examKit(sim: Sim, stats: BattleStats, loadout: Loadout): ExamKit {
   return {
     spells: loadout.spells.some((s) => !!s),
     spawn(kind, x, z, name, dummy) {
-      const u = spawnUnit(sim, 1, kind, x, z, 1);
+      const u = spawnUnit(sim, 1, kind, x, z, stats.level);
       const big = kind === 'brute';
       u.def = { ...u.def, name, speed: u.def.speed * (big ? 0.8 : 0.85) };
       u.maxHp = u.hp = Math.round(stats.power * (dummy ? 9 : big ? 20 : 5));
-      u.damage = stats.maxHp * (big ? 0.12 : 0.05) + stats.ward;
+      u.harm = stats.maxHp * (big ? 0.12 : 0.05);
       if (dummy) u.home = { x: u.x, z: u.z };
       return u;
     },
@@ -2457,8 +2475,9 @@ function effect(sim: Sim, kind: EffectKind, element: Effect['element'], x: numbe
   sim.effects.push({ id: sim.nextId++, kind, element, x, y, z, x2: to?.x ?? x, y2: to?.y ?? y, z2: to?.z ?? z, radius, age: 0, life });
 }
 
-/** What a blow of yours is worth against somebody, for what it's made of, what they are and what you're wearing. */
-const worthOn = (sim: Sim, u: Unit, element: string) => against(element, u.element) * inForm(element, sim.worn?.form);
+/** What a blow of yours is worth against somebody, for what gets through to them, what it's made of, what they are and what
+    you're wearing. */
+const worthOn = (sim: Sim, u: Unit, element: string) => through(sim.worn?.level ?? u.level, u.defense) * against(element, u.element) * inForm(element, sim.worn?.form);
 
 /** The least health somebody in the story can be left with, just now. */
 const leastOf = (sim: Sim, u: Unit) => (sim.battle?.king ? floorOfKing(sim.battle.king, u) : sim.battle?.sunder ? floorOfRook(sim.battle.sunder, u) : u.rook?.arb && sim.battle?.siege ? floorOf(sim.battle.siege, u) : 1);
@@ -2477,6 +2496,8 @@ export function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolea
   if (fromPlayer && u.team === 1 && !tick && amount > 0 && !sim.cut) amount = meet(sim, u, amount, element);
   // (Rook, with their spear down: talking, or on one knee. Nobody strikes them then.)
   if (u.rook && sim.battle?.rival && u.rook.role === 'still') return;
+  // (Your pet's as well covered as you are; and its health is measured the way yours is.)
+  if (u.pet && !fromPlayer && amount > 0) amount = asHarm(sim, amount) * through(levelOf(sim), sim.worn?.defense ?? u.defense);
   if (fromPlayer && u.team === 1 && !tick && !fitted) amount *= worthOn(sim, u, element);
   // (And in the middle of a war it's between the two of you.)
   if (u.rook && u.team === 1 && !fromPlayer) amount *= 0.12;
@@ -2683,7 +2704,7 @@ function meet(sim: Sim, u: Unit, amount: number, element: Effect['element']): nu
     u.frozen = 0;
     word(sim, u, 'SHATTER', 'frost');
     startAct(sim, 'meet.shatter', 'frost', { x: u.x, y: u.y, z: u.z, pow: amount * 0.35, rad: 4.5, targets: [u] });
-    return amount * 1.6 + u.maxHp * 0.1;
+    return amount * 2;
   }
   if ((u.wet ?? 0) > 0 && element === 'storm') {
     const near = sim.units
@@ -2790,7 +2811,7 @@ function begrudged(sim: Sim, amount: number, stats: BattleStats, from?: { x: num
   const p = sim.player;
   const g = p.grudge;
   if (!g) return false;
-  const took = Math.max(1, amount - stats.ward);
+  const took = Math.max(1, amount);
   g.held = Math.min(GRUDGE_FULL, g.held + took / stats.maxHp);
   pop(sim, { x: p.x, y: p.y + 2.3, z: p.z, amount: took, kind: 'soak', element: 'storm' });
   if (sim.time - g.rang > 0.08) {
@@ -2950,11 +2971,12 @@ function stepScreen(sim: Sim, u: Unit, dt: number) {
   turnScreen(u.screen!, t ? Math.atan2(t.x - u.x, t.z - u.z) : u.yaw, dt);
 }
 
-/** (`from`: where it came from, for what only guards the front. `by`: whose blow it was.) */
+/** `amount`: before your defense comes into it. (`from`: where it came from, for what only guards the front. `by`: whose blow it was.) */
 function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: number; z: number }, by?: Unit) {
   const p = sim.player;
   if (p.down > 0 || p.safe > 0 || p.shade || p.travel || sim.battle?.result || sim.cut) return;
   if (p.slip) return slipBy(sim, from ?? by, by);
+  amount *= through(by?.level ?? levelOf(sim), stats.defense);
   if (guarded(sim, amount, stats, from)) return;
   if (begrudged(sim, amount, stats, from)) return;
   amount = latticed(sim, amount, stats, from, by);
@@ -2963,7 +2985,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   // (And some bite whoever's close enough to hit you.)
   if (by && stats.thorns && !by.rook && Math.hypot(by.x - p.x, by.z - p.z) < 4.5) damageUnit(sim, by, amount * stats.thorns, true, 'earth');
   // (And whoever it is, there's what they're made of and what you're wearing: see engine/affinity.ts.)
-  let left = Math.max(1, amount - stats.ward) * borne(by?.element, stats.form);
+  let left = Math.max(1, amount) * borne(by?.element, stats.form);
   if (p.shield > 0) {
     const soaked = Math.min(p.shield, left);
     p.shield -= soaked;
@@ -3083,16 +3105,7 @@ function stepSlip(sim: Sim, stats: BattleStats, dt: number) {
 
 /** What one of the great ones' own magic hits for: `share` of all the health of somebody who's ready for them, whoever it is that's come. It's as
     strong as they are, and there's no most to it: come up short of that, or hurt already, and it's the end of you. */
-const foeWorth = (sim: Sim, share: number) => {
-  const b = sim.battle!;
-  const n = b.hunt?.stair;
-  if (b.climb && n) {
-    const m = meantFor(n);
-    return m.maxHp * share * (1 + 0.15 * Math.min(1, n / 60)) + m.ward;
-  }
-  const i = Math.min(b.contract.tier, PAR_HEALTH.length) - 1;
-  return PAR_HEALTH[i] * share + PAR_WARD[i];
-};
+const foeWorth = (sim: Sim, share: number) => parHere(sim).health * share;
 
 /** One of their smaller spells, begun: the same script as yours, from where they are. */
 function foeSpell(sim: Sim, by: Unit, el: Element, id: SpellId, x: number, z: number, wide: number, worth: number) {
@@ -3122,7 +3135,7 @@ function beginFoeCut(sim: Sim, by: Unit, el: Element, g: Great, stats: BattleSta
   const you = standIn(p, by, stats.maxHp);
   const yaw = Math.atan2(p.x - by.x, p.z - by.z);
   const look = { element: el, color: ELEMENT_COLOR_OF[el], core: CORE_OF[el], px: by.x, py: by.y, pz: by.z, yaw, ax: p.x, ay: p.y, az: p.z, dur: def.dur };
-  const full = Math.max(1, foeWorth(sim, g.worth) * (1 - (stats.guard ?? 0)) - stats.ward) * borne(by.element, stats.form);
+  const full = Math.max(1, foeWorth(sim, g.worth) * through(by.level, stats.defense) * (1 - (stats.guard ?? 0))) * borne(by.element, stats.form);
   const small = Math.min(1, FOE_TALL / by.def.scale);
   sim.cut = blankCut(sim.nextId++, {
     ...look, id: g.id, name: g.name, spell: true, pace: (def.speed ?? 1) * g.pace, ph: HERO_HEIGHT * by.def.scale * small, victims: [caughtIn(you, full, false)], swept: true,
@@ -3291,7 +3304,7 @@ function flushPops(sim: Sim, dt: number) {
     hard as the least. */
 const BLAST_MIN = 1.5;
 const TOSS_MOST = 2.5;
-function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, z: number, radius: number, damage: number, element: Effect['element'], stats: BattleStats, o: { show?: boolean; toss?: number; flat?: boolean; inner?: number } = {}): Unit[] {
+function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, z: number, radius: number, damage: number, element: Effect['element'], stats: BattleStats, o: { show?: boolean; toss?: number; flat?: boolean; inner?: number; by?: Unit } = {}): Unit[] {
   // (A spell's own script shows its blast: see spells.ts.)
   if (o.show !== false) effect(sim, 'burst', element, x, y, z, radius, 0.45);
   const toss = o.toss ?? (radius >= BLAST_MIN ? 1 : 0);
@@ -3318,7 +3331,7 @@ function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, 
     u.kvz = nz * (dead ? 9 : 5) * k;
     if (!dead && u.state === 'windup') u.state = 'move'; // (the blow it was about to strike is knocked out of it)
   }
-  if (team === 1 && Math.hypot(sim.player.x - x, sim.player.z - z) < radius) damagePlayer(sim, damage, stats, { x, z });
+  if (team === 1 && Math.hypot(sim.player.x - x, sim.player.z - z) < radius) damagePlayer(sim, asHarm(sim, damage, o.by), stats, { x, z }, o.by);
   for (const o2 of sim.arena.obstacles) {
     const d = Math.hypot(o2.x - x, o2.z - z);
     if (d < radius + o2.r && d >= inner) damageObstacle(sim, o2, damage * (1 - 0.4 * Math.min(1, d / radius)), x, z, fromPlayer, element);
@@ -3369,10 +3382,10 @@ export function damageObstacle(sim: Sim, o: Obstacle, amount: number, fromX: num
 
 /** How long something tall takes to come down (as rubble.ts shows it), and how hard it lands on whoever is there. */
 const FALLING = 0.9;
-const FALL_HARM: Partial<Record<Obstacle['kind'], number>> = { tree: 26, pillar: 55, keep: 110, cactus: 16 };
+const FALL_HARM: Partial<Record<Obstacle['kind'], number>> = { tree: 0.9, pillar: 1.9, keep: 3.8, cactus: 0.5 };
 /** A keg's blast: how wide, and how much harm. */
 const KEG_WIDE = 6.5;
-const KEG_HARM = 55;
+const KEG_HARM = 1.9;
 /** No more than this many things burning at once. */
 const BLAZE_MOST = 14;
 
@@ -3399,7 +3412,7 @@ function stepField(sim: Sim, stats: BattleStats, dt: number) {
   const b = sim.battle;
   if (!b) return;
   const { arena } = sim;
-  const hard = Math.pow(b.contract.difficulty, 0.9);
+  const hard = parHere(sim).attack;
   const falling = sim.doom;
   if (falling?.length) {
     sim.doom = [];
@@ -3418,7 +3431,7 @@ function stepField(sim: Sim, stats: BattleStats, dt: number) {
       const built = o.kind === 'building' || o.kind === 'keep';
       if (!o.broken) damageObstacle(sim, o, (o.maxHp ?? 100) * (built ? (b.night ? 0.013 : 0.03) : 0.07), o.x + Math.sin(o.x), o.z + Math.cos(o.z), false);
       // (At Hollin, people have the sense to keep back.)
-      if (!b.cause) for (const u of sim.units) if (u.state !== 'dead' && !u.perch && Math.abs(u.x - o.x) < o.r + 1.3 && Math.abs(u.z - o.z) < o.r + 1.3) damageUnit(sim, u, 5 * hard, false, 'fire', true);
+      if (!b.cause) for (const u of sim.units) if (u.state !== 'dead' && !u.perch && Math.abs(u.x - o.x) < o.r + 1.3 && Math.abs(u.z - o.z) < o.r + 1.3) damageUnit(sim, u, 0.17 * hard, false, 'fire', true);
       if (o.fire > 0 && sim.random() < 0.28) {
         const next = arena.obstacles.find((q) => q.burns && !q.broken && !q.fire && q !== o && Math.hypot(q.x - o.x, q.z - o.z) < q.r + o.r + (q.kind === 'tree' ? 3.4 : 2.2));
         if (next) ignite(sim, next);
@@ -3447,7 +3460,7 @@ function explode(sim: Sim, d: Doom, hard: number, stats: BattleStats) {
   const { o } = d;
   const y = sim.arena.heightAt(o.x, o.z);
   burst(sim, 0, d.mine, o.x, y + 1, o.z, KEG_WIDE, KEG_HARM * hard, 'fire', stats, { toss: 1.6 });
-  burst(sim, 1, false, o.x, y + 1, o.z, KEG_WIDE * 0.8, KEG_HARM * 0.55, 'fire', stats, { show: false });
+  burst(sim, 1, false, o.x, y + 1, o.z, KEG_WIDE * 0.8, KEG_HARM * 0.55 * hard, 'fire', stats, { show: false });
   dig(sim, o.x, o.z, 3.4);
   sim.cues.push({ type: 'sound', id: 'explosion', x: o.x, z: o.z, reach: 90, vol: 1 });
   sim.cues.push({ type: 'light', x: o.x, y: y + 2, z: o.z, color: '#ffb050', power: 40, reach: 22, life: 0.5 });
@@ -3468,14 +3481,14 @@ function comeDown(sim: Sim, d: Doom, hard: number, stats: BattleStats) {
     const along = (x - o.x) * dx + (z - o.z) * dz;
     return along > 0.4 && along < long + r && Math.abs((x - o.x) * dz - (z - o.z) * dx) < wide + r;
   };
-  const harm = (FALL_HARM[o.kind] ?? 20) * hard;
+  const harm = (FALL_HARM[o.kind] ?? 0.7) * hard;
   for (const u of sim.units) {
     if (u.state === 'dead' || u.air > 1.5 || u.perch || duelling(sim, u) || !under(u.x, u.z, 0.45 * u.def.scale)) continue;
     damageUnit(sim, u, harm, d.mine, 'arcane');
     if (floors(u) && (u.state as UnitState) !== 'dead') u.down = Math.max(u.down, DOWN_TIME);
   }
   const p = sim.player;
-  if (present(p) && p.onGround && under(p.x, p.z, PLAYER_RADIUS)) damagePlayer(sim, o.kind === 'keep' ? 30 : o.kind === 'pillar' ? 15 : 8, stats);
+  if (present(p) && p.onGround && under(p.x, p.z, PLAYER_RADIUS)) damagePlayer(sim, parHere(sim).health * (o.kind === 'keep' ? 0.2 : o.kind === 'pillar' ? 0.1 : 0.06), stats);
   const blow = o.kind === 'keep' ? 700 : o.kind === 'pillar' ? 250 : 45;
   for (const q of sim.arena.obstacles) if (q !== o && !q.broken && q.hp !== undefined && under(q.x, q.z, q.r)) damageObstacle(sim, q, blow, q.x - dx, q.z - dz, d.mine);
   if (o.kind === 'keep') dig(sim, o.x + dx * long * 0.75, o.z + dz * long * 0.75, 3.2);
@@ -3541,7 +3554,7 @@ function bombard(sim: Sim, e: Engine, hard: number) {
   const d = Math.hypot(x - o.x, z - o.z);
   const T = e.gun ? 0.5 + d / 60 : 1.5 + d / 40;
   const g = e.gun ? 10 : 15;
-  sim.projectiles.push({ id: sim.nextId++, team: e.team, fromPlayer: false, x: o.x, y: y0, z: o.z, vx: (x - o.x) / T, vy: (sim.arena.heightAt(x, z) - y0) / T + (g * T) / 2, vz: (z - o.z) / T, damage: (e.gun ? 16 : 22) * hard, radius: e.gun ? 2.6 : 3.6, element: 'arrow', size: e.gun ? 0.3 : 0.6, life: T + 2, fall: g, wreck: e.gun ? 130 : 240, owner: 0 });
+  sim.projectiles.push({ id: sim.nextId++, team: e.team, fromPlayer: false, x: o.x, y: y0, z: o.z, vx: (x - o.x) / T, vy: (sim.arena.heightAt(x, z) - y0) / T + (g * T) / 2, vz: (z - o.z) / T, damage: (e.gun ? 0.55 : 0.75) * hard, radius: e.gun ? 2.6 : 3.6, element: 'arrow', size: e.gun ? 0.3 : 0.6, life: T + 2, fall: g, wreck: e.gun ? 130 : 240, owner: 0 });
   sim.cues.push({ type: 'sound', id: e.gun ? 'explosion' : 'swing_heavy', x: o.x, z: o.z, reach: e.gun ? 60 : 30, vol: e.gun ? 0.5 : 0.5 });
   if (e.gun) sim.cues.push({ type: 'sparks', x: o.x + Math.sin(o.rot) * 1.6, y: y0 - 0.8, z: o.z + Math.cos(o.rot) * 1.6, count: 12, speed: 5, emit: { life: 1.2, size: 1.1, grow: 2, color: '#e8e2d8', alpha: 0.6, gravity: -0.5, drag: 2, glow: false }, ring: false });
 }
@@ -4088,7 +4101,7 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       regrid(sim.arena);
     },
     summon(x, z, name, size, hp, damage) {
-      const u = spawnUnit(sim, 0, 'soldier', x, z, 1);
+      const u = spawnUnit(sim, 0, 'soldier', x, z, stats.level);
       u.def = { ...u.def, name, scale: size, speed: 6, rate: 1, range: 1.8 * size };
       u.maxHp = u.hp = hp;
       u.damage = damage;
@@ -4591,7 +4604,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     if (!onRoof) p.y = ground;
     p.plunge = 0;
     p.aired = false;
-    strikeOut(sim, 'air', weapon, input.camYaw, stats.power, 1, 0);
+    strikeOut(sim, 'air', weapon, input.camYaw, stats.hit, 1, 0);
     Object.assign(wings, { fresh: true, held: 0, rush: Math.max(wings.rush, 0.5), beats: wings.beats + 1 });
     p.vy = STOOP_BOUNCE;
     p.vx = Math.sin(p.yaw) * stats.speed;
@@ -4605,7 +4618,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     p.wings = null;
     if (p.plunge > 0) {
       p.plunge = 0;
-      strikeOut(sim, 'air', weapon, input.camYaw, stats.power, 1, 0);
+      strikeOut(sim, 'air', weapon, input.camYaw, stats.hit, 1, 0);
     }
   }
 
@@ -4662,7 +4675,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       const k = Math.min(1, p.charge / CHARGE_FULL);
       p.charge = 0;
       if (armed(p, weapon)) {
-        const yaw = strikeOut(sim, 'heavy', weapon, input.camYaw, stats.power * (WEAK + (1 - WEAK) * k), k, 6);
+        const yaw = strikeOut(sim, 'heavy', weapon, input.camYaw, heavyHit(stats, weapon) * (WEAK + (1 - WEAK) * k), k, 6);
         face(`heavy.${weapon.kind}`);
         p.stored = 0;
         p.yaw = yaw;
@@ -4690,13 +4703,13 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
         face(`air.${weapon.kind}`);
       } else {
         p.hover = 0.45;
-        const yaw = strikeOut(sim, 'air', weapon, input.camYaw, stats.power, 1, 0);
+        const yaw = strikeOut(sim, 'air', weapon, input.camYaw, stats.hit, 1, 0);
         face(`air.${weapon.kind}`);
         p.yaw = yaw;
       }
     } else {
       p.blinked = 9;
-      const yaw = strikeOut(sim, 'dash', weapon, input.camYaw, stats.power, 1, 7);
+      const yaw = strikeOut(sim, 'dash', weapon, input.camYaw, stats.hit, 1, 7);
       face(`dash.${weapon.kind}`);
       p.yaw = yaw;
     }
@@ -4716,7 +4729,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       p.yaw = blow.yaw;
     } else {
       const { from, to } = aimPoints(sim, input.camYaw, aimTarget(sim, input.camYaw), 50);
-      shoot(sim, 0, true, from, to, 50, stats.power, 0, weapon.element, 0.2).spell = 'staff';
+      shoot(sim, 0, true, from, to, 50, stats.hit, 0, weapon.element, 0.2).spell = 'staff';
       p.staffCd = stats.rate;
       face('staff');
     }
@@ -4756,7 +4769,7 @@ function castPages(sim: Sim, camYaw: number, stats: BattleStats, element: Elemen
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       const c = { x: p.x, y: p.y + 1.2, z: p.z };
-      const m = page(sim, c, { x: c.x + Math.sin(a), y: c.y, z: c.z + Math.cos(a) }, stats.power * 1.2, element, null, i % 2 ? 16 : 13);
+      const m = page(sim, c, { x: c.x + Math.sin(a), y: c.y, z: c.z + Math.cos(a) }, stats.hit * 1.2, element, null, i % 2 ? 16 : 13);
       m.pierce = [];
       m.life = 0.55;
     }
@@ -4769,7 +4782,7 @@ function castPages(sim: Sim, camYaw: number, stats: BattleStats, element: Elemen
   p.comboTime = 1.2;
   const { to } = aimPoints(sim, camYaw, target, PAGE_SPEED);
   if (step < 2) {
-    page(sim, from, to, stats.power, element, target);
+    page(sim, from, to, stats.hit, element, target);
     p.staffCd = stats.rate;
     return 'page';
   }
@@ -4783,7 +4796,7 @@ function castPages(sim: Sim, camYaw: number, stats: BattleStats, element: Elemen
   for (let k = -1; k <= 1; k++) {
     const a = yaw + k * 0.32;
     const d = Math.hypot(to.x - from.x, to.z - from.z);
-    page(sim, from, { x: from.x + Math.sin(a) * d, y: to.y + 1, z: from.z + Math.cos(a) * d }, stats.power * 0.8, element, seeks[k + 1]);
+    page(sim, from, { x: from.x + Math.sin(a) * d, y: to.y + 1, z: from.z + Math.cos(a) * d }, stats.hit * 0.8, element, seeks[k + 1]);
   }
   p.staffCd = stats.rate * 1.4;
   return 'fan';
@@ -4869,8 +4882,8 @@ function armAttack(sim: Sim, weapon: StaffDef, camYaw: number, stats: BattleStat
       }
     }
   }
-  startAct(sim, `arm.${weapon.kind}${step}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow: stats.power * climbed(p.steps) * (weapon.kind === 'flail' ? weighed(p.iron) : 1), targets: target ? [target] : [] });
-  if (weapon.id === 'longshadow') startAct(sim, `shade.arm${step}`, 'shadow', { x: p.x, y: p.y, z: p.z, yaw, pow: stats.power });
+  startAct(sim, `arm.${weapon.kind}${step}`, weapon.element, { x: target ? target.x : p.x + Math.sin(yaw) * 8, y: p.y, z: target ? target.z : p.z + Math.cos(yaw) * 8, yaw, pow: stats.hit * climbed(p.steps) * (weapon.kind === 'flail' ? weighed(p.iron) : 1), targets: target ? [target] : [] });
+  if (weapon.id === 'longshadow') startAct(sim, `shade.arm${step}`, 'shadow', { x: p.x, y: p.y, z: p.z, yaw, pow: stats.hit });
   return { what: `${weapon.kind}${step}`, yaw };
 }
 
@@ -4887,7 +4900,7 @@ function landSwing(sim: Sim, stats: BattleStats, element: Element) {
     if (d > sw.reach + r) return false;
     return d < r + 0.6 || Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / (d || 1)))) <= sw.arc;
   };
-  const damage = stats.power * sw.damage;
+  const damage = stats.hit * sw.damage;
   let cut = 0;
   for (const u of sim.units) {
     if (u.team !== 1 || u.state === 'dead' || !inArc(u.x, u.z, u.def.scale * 0.5)) continue;
@@ -4929,7 +4942,7 @@ function hurlSlice(sim: Sim, stats: BattleStats, step: number) {
   const d = Math.max(4, u ? far : 22);
   const to = { x: p.x + sx * d, y: sim.arena.heightAt(p.x + sx * d, p.z + cz * d) + SLICE_HIGH, z: p.z + cz * d };
   const wide = step === 2;
-  const m = shoot(sim, 0, true, from, to, SLICE_SPEED, stats.power * SLICE_DAMAGE * (wide ? 1.4 : 1), 0, 'shadow', wide ? 3 : 1.6);
+  const m = shoot(sim, 0, true, from, to, SLICE_SPEED, stats.hit * SLICE_DAMAGE * (wide ? 1.4 : 1), 0, 'shadow', wide ? 3 : 1.6);
   m.spell = `soulslice.${'abc'[step]}`;
   m.pierce = [];
   m.cleave = true;
@@ -6364,7 +6377,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
         const k = (who.slow > 0 ? 0.6 : 1) * wades(sim, who);
         moveBody(sim.arena, who, dx * k, dz * k, 0.45);
       },
-      hurt: (share, by) => damagePlayer(sim, sting(stats, sim.battle!.contract.tier, share), stats, by, by),
+      hurt: (share, by) => damagePlayer(sim, parHere(sim).health * share, stats, by, by),
       act: (id, element, o) => void startAct(sim, id, element, o),
       foes: () => sim.units.filter((o) => o.team === 1 && o.state !== 'dead' && !o.home),
       harm(foe, share, by) {
@@ -6603,14 +6616,14 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   const h = b.hunt;
   if (h && h.who === u) {
     const busy = stepHunt(sim, h, u, dt, {
-      hurt: (share, by) => damagePlayer(sim, b.climb ? (b.climb.worn?.own ?? stats).maxHp * share * (h.harm ?? 1) + Math.min(stats.ward, h.ward ?? 0) : sting(stats, b.contract.tier, share), stats, by, by),
+      hurt: (share, by) => damagePlayer(sim, parHere(sim).health * share * (h.harm ?? 1), stats, by, by),
       act: (id, o) => void startAct(sim, id, h.def.element, o),
       hold(sec) {
         if (p.safe <= 0 && !p.travel) p.bound = sec;
       },
       guard(x, z, name) {
-        const g = spawnUnit(sim, 1, 'brute', x, z, b.contract.difficulty * 0.55);
-        if (b.climb) Object.assign(g, { hp: Math.round(h.who!.maxHp * 0.045), maxHp: Math.round(h.who!.maxHp * 0.045), damage: h.who!.damage * 0.5 });
+        const g = spawnUnit(sim, 1, 'brute', x, z, levelOf(sim), 0.55);
+        if (b.climb) Object.assign(g, { hp: Math.round(h.who!.maxHp * 0.045), maxHp: Math.round(h.who!.maxHp * 0.045), damage: h.who!.damage * 0.5, harm: h.who!.harm * 0.5 });
         setLock(sim, g.uid); // (they're who to fight now)
         g.def = { ...g.def, name };
         g.element = h.def.element;
@@ -6646,7 +6659,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
     u.summoned = true;
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + u.yaw;
-      spawnUnit(sim, 1, 'fiend', u.x + Math.sin(a) * 4, u.z + Math.cos(a) * 4, b.contract.difficulty);
+      spawnUnit(sim, 1, 'fiend', u.x + Math.sin(a) * 4, u.z + Math.cos(a) * 4);
     }
     effect(sim, 'nova', 'arcane', u.x, u.y + 0.3, u.z, 6, 0.6);
     feed(b, 'The Warlord calls up the dead!');
@@ -6729,9 +6742,9 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
           const to = { x: ax, y: (t === 'player' ? p.y : t.y) + 1.1, z: az };
           shoot(sim, u.team, false, from, to, 32, u.damage, 0, u.def.kind === 'spitter' ? 'spit' : u.def.kind === 'mage' ? 'arcane' : 'arrow', u.def.kind === 'mage' ? 0.26 : 0.16).owner = u.uid;
         } else if (boss) {
-          burst(sim, u.team, false, u.x, u.y + 0.3, u.z, 6, u.damage, 'fire', stats);
+          burst(sim, u.team, false, u.x, u.y + 0.3, u.z, 6, u.damage, 'fire', stats, { by: u });
         } else if (td < reach + 0.8 && u.fate !== 3 && (t === 'player' || (t.roll ?? 0) <= 0)) {
-          if (t === 'player') damagePlayer(sim, u.damage, stats, u, u);
+          if (t === 'player') damagePlayer(sim, u.harm, stats, u, u);
           else hold = strike(sim, u, t, td);
         } else u.chain = 0; // (cut air: out of reach by now, or slipped)
         // One blow into the next, while there's more to come and somebody still there to take it.
@@ -7138,7 +7151,8 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
     } else if (m.radius > 0) burst(sim, m.team, m.fromPlayer, m.x, my, m.z, m.radius, m.damage, m.element, stats, { show: !m.spell });
     else {
       if (m.element !== 'arrow' && !m.spell) effect(sim, 'burst', m.element, m.x, m.y, m.z, 0.9, 0.25);
-      if (hit === 'player') damagePlayer(sim, m.damage, stats, { x: m.x - m.vx, z: m.z - m.vz }, sim.units.find((u) => u.uid === m.owner));
+      const by = hit === 'player' ? sim.units.find((u) => u.uid === m.owner) : undefined;
+      if (hit === 'player') damagePlayer(sim, asHarm(sim, m.damage, by), stats, { x: m.x - m.vx, z: m.z - m.vz }, by);
       else if (hit !== 'world') {
         damageUnit(sim, hit, m.damage, m.fromPlayer, m.element);
         // A bolt of yours shoves whoever it hits back half a step.

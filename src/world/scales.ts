@@ -69,7 +69,7 @@ export interface Verdict {
 export function verdict(s: Pick<Scales, 'done' | 'taken'>): Verdict | null {
   if (s.done < NOTHING && s.taken < NOTHING) return null;
   const by = s.done - s.taken;
-  if (by > 0) return { kind: 'for', worth: 14 + 13 * Math.min(3, by) };
+  if (by > 0) return { kind: 'for', worth: 22 + 14 * Math.min(3, by) };
   return { kind: 'against', worth: 0.15 + (WORST - 0.15) * Math.min(1, -by) };
 }
 

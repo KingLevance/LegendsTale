@@ -98,7 +98,7 @@ export interface SpellDef {
   description: string;
   element: Element;
   kind: SpellKind;
-  /** Damage (or healing, or shield strength) as a multiple of the caster's power. */
+  /** Damage (or healing, or shield strength) as a multiple of the caster's attack. */
   potency: number;
   mana: number;
   cooldown: number;
@@ -132,8 +132,11 @@ export interface StaffDef {
   description: string;
   kind: WeaponKind;
   element: Element;
-  /** Base damage of everything you cast. */
+  /** What it adds to your attack, in hundredths of what your level gives you (30: nearly a third more). */
   power: number;
+  /** What one of its own blows is worth, so that quick ones and slow ones come to about the same in the end. (Spells go by
+      your attack alone, whatever's in your hand.) */
+  hit: number;
   /** Seconds between basic attacks (staff bolts, grimoire pages, sword swings). */
   rate: number;
   /** Grimoires: cover and trim. The sword: its blade. */
@@ -156,9 +159,8 @@ export interface OutfitDef {
   /** What it's made of, if it's anything in particular (see affinity.ts). */
   element?: Element;
   hp: number;
+  defense: number;
   mana: number;
-  /** Damage taken is reduced by this much, flat. */
-  ward: number;
   /** The rest are explained in outfits.ts. */
   regen: number;
   speed: number;
@@ -197,8 +199,13 @@ export interface NationDef {
 export interface UnitDef {
   kind: UnitKind;
   name: string;
+  /** How many blows of a mage who's ready for them they'll stand. */
   hp: number;
+  /** What one of theirs is worth: against each other, in the same measure; and against you, as a share of that mage's health. */
   damage: number;
+  harm: number;
+  /** How well they're covered, against others of their level. */
+  guard: number;
   speed: number;
   /** Attack reach: short for melee, long for those who shoot. */
   range: number;
@@ -268,8 +275,8 @@ export interface ContractDef {
   /** The contract whose country it's fought in, if it hasn't its own; and what's to be hunted there. */
   like?: string;
   hunt?: HuntDef;
-  /** Multiplies enemy health and damage. */
-  difficulty: number;
+  /** The level of everybody who's in it, and what you'd want to be yourself (see levels.ts). */
+  level: number;
   pay: number;
   renown: number;
   xp: number;

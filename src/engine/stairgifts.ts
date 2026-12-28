@@ -66,18 +66,13 @@ export const TITLES: Record<TitleId, { after: string; line: string }> = {
 /** A name, and what they go by. */
 export const titled = (hero: Pick<Hero, 'name' | 'appearance'>) => (hero.appearance?.title && TITLES[hero.appearance.title] ? `${hero.name} ${TITLES[hero.appearance.title].after}` : hero.name);
 
-/** How strong each weapon is once it's been kingforged, for the ones there's a step for. The higher the step the more it's
-    worth, so the first of them don't make the Stair's own weapons (20 and 60) look poor. The quick ones aren't given as much:
-    they've more blows to spend it on. */
+/** What each weapon adds once it's been kingforged (see StaffDef), for the ones there's a step for. The higher the step the
+    more it's worth, so the first of them don't make the Stair's own weapons (20 and 60) look poor. */
 export const FORGED: Partial<Record<StaffId, number>> = {
-  dawnbow: 30, titanfists: 22, skypiercer: 34, twinfangs: 23, galefans: 32, reaper: 40, spiritchains: 36, aethercannon: 45, wardrum: 41, sealtags: 42, dawnmirror: 39, heartstrings: 39,
+  dawnbow: 36, titanfists: 36, skypiercer: 40, twinfangs: 38, galefans: 40, reaper: 44, spiritchains: 44, aethercannon: 47, wardrum: 48, sealtags: 48, dawnmirror: 50, heartstrings: 50,
 };
 /** ...and once the King's Forge itself is won, and they're all as good as they get. */
-const FULL: Partial<Record<StaffId, number>> = {
-  dawnbow: 44, titanfists: 34, skypiercer: 45, twinfangs: 33, galefans: 43, reaper: 48, spiritchains: 44, aethercannon: 50, wardrum: 45, sealtags: 44, dawnmirror: 43, heartstrings: 43,
-};
-/** (Any other's as good as the best, or a tenth better than it was.) */
-export const forgedPower = (s: StaffDef, all = false) => (all ? undefined : FORGED[s.id]) ?? FULL[s.id] ?? Math.max(44, Math.round(s.power * 1.1));
+export const forgedPower = (s: StaffDef, all = false) => (all ? undefined : FORGED[s.id]) ?? Math.max(55, s.power + 6);
 export const isForged = (hero: Partial<Pick<Hero, 'forged'>>, id: StaffId) => !!hero.forged && (hero.forged.includes(id) || hero.forged.includes('all'));
 /** How strong it is in this mage's hands, before anything else is counted. */
 export const powerOf = (hero: Partial<Pick<Hero, 'forged'>>, id: StaffId) => (isForged(hero, id) ? forgedPower(STAFFS[id], hero.forged!.includes('all')) : STAFFS[id].power);
@@ -263,13 +258,13 @@ const and = (all: string[]) => all.join(' and ');
 export function giftWords(g: StairGift): { name: string; kind: string; line: string } {
   const row = rowAt(g.step)!;
   if (g.kind === 'form') return { name: OUTFITS[g.id as OutfitId].name, kind: 'Form', line: `${OUTFITS[g.id as OutfitId].good}.${'title' in row && row.title ? ` And you can go by “${TITLES[row.title].after}”.` : ''}` };
-  if (g.kind === 'staff') return { name: STAFFS[g.id as StaffId].name, kind: 'Weapon', line: `Power ${STAFFS[g.id as StaffId].power}. ${firstOf(STAFFS[g.id as StaffId].description)}` };
+  if (g.kind === 'staff') return { name: STAFFS[g.id as StaffId].name, kind: 'Weapon', line: `+${STAFFS[g.id as StaffId].power}% attack. ${firstOf(STAFFS[g.id as StaffId].description)}` };
   if (g.kind === 'scroll') return { name: SPELLS[g.id as SpellId].name, kind: 'Spell', line: firstOf(SPELLS[g.id as SpellId].description) };
   if (g.kind === 'forge') {
     const ids = forgedBy(g);
     if (!ids.length) return { name: 'The King’s Forge', kind: 'Kingforged', line: 'Every weapon you’ve got, or ever get, is made over in gold and as strong as it can be.' };
-    const up = and(ids.map((id) => `${ids.length > 1 ? `${STAFFS[id].name} ` : ''}${STAFFS[id].power} to ${FORGED[id]}`));
-    return { name: and(ids.map((id) => STAFFS[id].name)), kind: 'Kingforged', line: `Made over in gold, for good. Power ${up}.${g.fresh ? ` ${g.fresh.length < ids.length ? `You get the ${STAFFS[g.fresh[0]].name} too.` : `You haven’t got ${ids.length > 1 ? 'them, so they come' : 'one, so it comes'} with it.`}` : ''}` };
+    const up = and(ids.map((id) => `${ids.length > 1 ? `${STAFFS[id].name} ` : ''}+${STAFFS[id].power}% to +${FORGED[id]}%`));
+    return { name: and(ids.map((id) => STAFFS[id].name)), kind: 'Kingforged', line: `Made over in gold, for good. Attack ${up}.${g.fresh ? ` ${g.fresh.length < ids.length ? `You get the ${STAFFS[g.fresh[0]].name} too.` : `You haven’t got ${ids.length > 1 ? 'them, so they come' : 'one, so it comes'} with it.`}` : ''}` };
   }
   if ('gain' in row) return { name: GAINS[row.gain].name + ROMAN[nth(g.step)], kind: 'For good', line: GAINS[row.gain].does(`${Math.round(row.by * 100)}%`) };
   if ('perk' in row) return { name: PERKS_UP[row.perk].name + ROMAN[nth(g.step)], kind: 'On the Stair', line: (nth(g.step) > 1 && PERKS_UP[row.perk].more) || PERKS_UP[row.perk].means };

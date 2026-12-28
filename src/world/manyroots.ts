@@ -501,7 +501,7 @@ function manyroots() {
 /** What colour the light on it is, so far into the night. */
 const NIGHTS = ['#ffffff', '#e4e8f8', '#c8d2f0', '#aabbe6', '#8ea4da', '#7690cf'];
 const mixed = (k: number) => NIGHTS[Math.min(NIGHTS.length - 1, Math.round(k * (NIGHTS.length - 1)))];
-defineMove('manyroots', 'Many Roots, One Tree', manyroots, MR.end, 20, 8, 30);
+defineMove('manyroots', 'Many Roots, One Tree', manyroots, MR.end, 20, 8, 34);
 setBlast('manyroots', 17);
 
 /* What's left: ferns and young trees all along where it lay, for a while. (Between the middle of it, `ax`, and the foot of it.) */

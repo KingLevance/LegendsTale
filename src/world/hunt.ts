@@ -55,7 +55,6 @@ export interface Hunt {
   link: number;
   /** On the King's Stair (see climb.ts): how much worse than usual what they do is, and how much quicker. */
   harm?: number;
-  ward?: number;
   quick?: number;
   /** What they're saying. */
   line: string | null;
@@ -72,6 +71,8 @@ export interface Hunt {
   /** Up the King's Stair: which step (they fight harder there, and leave themselves open: see `OPEN`); what else is coming
       on top of what they're at, and when; whether anything's caught you since they began on it; how much longer they're
       open for; and whether you've been told what that's worth. */
+  /** The level of whoever's here, where that goes by the step and not the contract. */
+  level?: number;
   stair?: number;
   also?: { move: HuntMove; at: number };
   caught?: boolean;

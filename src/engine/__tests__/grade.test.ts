@@ -3,7 +3,7 @@ import { CONTRACT_BY_ID } from '../content';
 import { betterGrade, gradeOf, parDps } from '../grade';
 import { newGame, reduce } from '../game';
 
-const front = { kind: 'front', difficulty: 1 } as const;
+const front = { kind: 'front', level: 5 } as const;
 const fought = (dps: number, o: Partial<{ taken: number; falls: number }> = {}) => ({ dealt: dps * 300, best: 50, taken: 0, falls: 0, time: 300, ...o });
 
 describe('the grade a contract ends with', () => {
@@ -31,7 +31,7 @@ describe('the grade a contract ends with', () => {
   });
 
   it('asks more of you on a harder contract', () => {
-    expect(parDps({ kind: 'front', difficulty: 3 })).toBeGreaterThan(parDps(front) * 3);
+    expect(parDps({ kind: 'front', level: 15 })).toBeGreaterThan(parDps(front) * 3);
   });
 
   it('keeps the best of two grades', () => {

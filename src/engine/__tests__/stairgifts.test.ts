@@ -218,7 +218,7 @@ describe('what’s on the King’s Stair', () => {
   });
 
   it('has a form for everything that’s better at it than the ones that were for it, and one that’s better than all of them', () => {
-    const stats = ['hp', 'mana', 'ward', 'regen', 'speed', 'haste', 'power', 'leech', 'thorns'] as const;
+    const stats = ['hp', 'mana', 'defense', 'regen', 'speed', 'haste', 'power', 'leech', 'thorns'] as const;
     const of = (o: OutfitDef) => stats.map((k) => (o[k] as number | undefined) ?? 0);
     const last = OUTFITS.kingsfear;
     const stair = Object.values(OUTFITS).filter((o) => o.from === 'stair' && o !== last);

@@ -24,7 +24,7 @@ const petals = (x: number, y: number, z: number, n: number, speed: number, life 
  * and a shaft of light from the sky takes them up; the reaper goes after them, turning in the air, then drops back and
  * sends a storm of cuts up into the sky until they break. A walk away, and a last look with a pillar of red behind.
  *
- * It's a duel: fought against one, felt by one, and worth three times what the others are to each they catch. The great
+ * It's a duel: fought against one, felt by one, and worth twice what the others are to each they catch. The great
  * go up into the sky with the rest, and come down harder.
  */
 function harvest() {
@@ -384,7 +384,7 @@ function harvest() {
     key(4.5, '#ffe0e6');
   }
 }
-defineMove('harvest', 'Crimson Requiem', harvest, 9.55, 16, 10, 72);
+defineMove('harvest', 'Crimson Requiem', harvest, 9.55, 16, 10, 40);
 setBlast('harvest', 5);
 setDuel('harvest');
 

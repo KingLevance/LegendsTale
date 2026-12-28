@@ -474,7 +474,7 @@ export const asker = (q: QuestDef): Who => q.by ?? giver(q);
 /** The quest that leads to a weapon, or an outfit. */
 export const questFor = (id: string): QuestDef | undefined => QUEST_LIST.find((q) => (!!q.staff && q.staff === id) || q.steps.some((s) => s.gives?.outfit === id));
 /** What earning a weapon by its quest does for its power. */
-export const STORIED = 0.12;
+export const STORIED = 0.08;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The hunted. Each is a contract of its own: something out there to put down, on a field that's like one you know. You go
@@ -482,7 +482,7 @@ export const STORIED = 0.12;
 
 const foe = (id: string, name: string, description: string, on: Pick<ContractDef, 'like' | 'biome' | 'tier' | 'employer'>, h: HuntDef): ContractDef => ({
   id, name, description, kind: 'raid', ...on, rank: 0, allies: 0, enemies: 2 + on.tier, reserves: 2,
-  difficulty: [0, 1, 1.4, 2.3, 3.4][on.tier], pay: [0, 120, 260, 520, 900][on.tier], renown: [0, 60, 130, 260, 420][on.tier], xp: [0, 90, 180, 360, 600][on.tier], hunt: h,
+  level: [0, 3, 5, 8, 12][on.tier], pay: [0, 120, 260, 520, 900][on.tier], renown: [0, 60, 130, 260, 420][on.tier], xp: [0, 90, 180, 360, 600][on.tier], hunt: h,
 });
 export const HUNTS: ContractDef[] = [
   foe('pit', 'The Red Pit', 'Grusk has been champion here for six years, and he can’t take his gloves off. He’s expecting somebody.', { like: 'dunes', biome: 'desert', tier: 1, employer: 'drakmoor' }, {

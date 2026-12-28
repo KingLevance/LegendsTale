@@ -244,7 +244,7 @@ describe('game rules', () => {
     expect(battleStats(s.hero)).toMatchObject({ leech: OUTFITS.vampire.leech, maxHp: before.maxHp + OUTFITS.vampire.hp });
     expect(battleStats(s.hero).power).toBeGreaterThan(before.power);
     expect(seenAs(s.hero).outfit).toBe('vampire');
-    const sums = Object.values(OUTFITS).map((o) => JSON.stringify([o.hp, o.mana, o.ward, o.regen, o.speed, o.haste, o.power, o.leech, o.thorns]));
+    const sums = Object.values(OUTFITS).map((o) => JSON.stringify([o.hp, o.mana, o.defense, o.regen, o.speed, o.haste, o.power, o.leech, o.thorns]));
     expect(new Set(sums).size).toBe(sums.length);
   });
 

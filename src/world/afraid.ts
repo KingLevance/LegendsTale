@@ -287,5 +287,5 @@ function afraid() {
     key(1.2, '#fff0d8', 7);
   }
 }
-defineMove('afraidofthedark', 'Afraid of the Dark', afraid, AD.end, 20, 8, 33);
+defineMove('afraidofthedark', 'Afraid of the Dark', afraid, AD.end, 20, 8, 36);
 setBlast('afraidofthedark', 17);

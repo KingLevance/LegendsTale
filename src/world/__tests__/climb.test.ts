@@ -5,6 +5,7 @@ import { STAIRS } from '../../engine/content';
 import { openContracts } from '../../engine/board';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
 import type { GameState, Hero } from '../../engine/types';
+import { parOf, through } from '../../engine/levels';
 import { boosted, hardAt, makeClimb, STAIR_R, wonSteps } from '../climb';
 import { wayOf } from '../guide';
 import { type Hunt, strikeHunt } from '../hunt';
@@ -172,11 +173,10 @@ describe('the King’s Stair', () => {
   });
 
   it('gets harder all the way up, and goes round again past the top', () => {
-    const own = battleStats(hero());
     for (let n = 2; n <= 140; n++) {
       // (But for what comes after the top, which is only the next one.)
-      if (n !== SUMMIT + 1) expect(hardAt(n, own).blow).toBeGreaterThan(hardAt(n - 1, own).blow);
-      if (n > STEPS.length && n !== SUMMIT + STEPS.length) expect(hardAt(n, own).hp).toBeGreaterThan(hardAt(n - STEPS.length, own).hp * (n > SUMMIT ? 1.1 : 1.2));
+      if (n !== SUMMIT + 1) expect(hardAt(n).blow).toBeGreaterThan(hardAt(n - 1).blow);
+      if (n > STEPS.length && n !== SUMMIT + STEPS.length) expect(hardAt(n).hp).toBeGreaterThan(hardAt(n - STEPS.length).hp * (n > SUMMIT ? 1.1 : 1.2));
     }
     // (Quicker, too, and never so quick there's nothing to be done about it; and no one blow's the end of you, if you've
     // got what you'd have won by then.)
@@ -184,9 +184,9 @@ describe('the King’s Stair', () => {
       const mage = battleStats(climber(n));
       const c = makeClimb(startFrom(n - 1), mage.climber);
       for (let i = 0; i < c.owed; i++) c.boons.push((['might', 'heart', 'haste'] as const)[i % 3]);
-      const { harm, blow, quick } = hardAt(n, mage);
-      const full = boosted(c, mage).maxHp;
-      expect([n, (0.13 * harm * mage.maxHp) / full < 0.75, blow / full < 0.4, quick > 0.3]).toEqual([n, true, true, true]);
+      const { harm, blow, quick, level } = hardAt(n);
+      const full = boosted(c, mage).maxHp / through(level, mage.defense);
+      expect([n, (0.13 * harm * parOf(level).health) / full < 0.75, blow / full < 0.4, quick > 0.3]).toEqual([n, true, true, true]);
     }
   });
 

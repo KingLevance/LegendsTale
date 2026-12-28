@@ -15,6 +15,7 @@ import { forgedBy, gainsOf, giftAt, giftGold, giftWords, MARK_POWER, marksOf, ow
 import { noticed, shown } from './bag';
 import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
+import { BASE, grow } from './levels';
 import { rng } from './rng';
 import type { StairRun, Loadout, TitleId, TrailId, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, Element, GameState, Hero, Payout, School } from './types';
 
@@ -71,10 +72,13 @@ export interface BattleStats {
   maxMana: number;
   /** Mana regained each second. */
   manaRegen: number;
-  /** Base damage of everything cast. */
+  level: number;
+  /** Your attack: what everything you cast is so many times of. */
   power: number;
-  /** Flat reduction of damage taken. */
-  ward: number;
+  /** The same for your weapon's own blows, which some weapons land a good deal oftener than others. */
+  hit: number;
+  /** What gets in the way of a blow (see levels.ts). */
+  defense: number;
   /** Seconds between staff bolts. */
   rate: number;
   speed: number;
@@ -98,9 +102,9 @@ export interface BattleStats {
 }
 
 /** Resonance: how well what you've got on matches. Every spell in your three slots that is of your weapon's own element sets
-    the weapon ringing, one level for each. A ringing weapon is stronger (this much of its power, by level), and it shows
+    the weapon ringing, one level for each. A ringing weapon is stronger (this much more of your attack, by level), and it shows
     (see the scene). The form you're in has an element too, and that's felt blow by blow (see affinity.ts). */
-export const RESONANCE_POWER = [1, 1.1, 1.22, 1.36];
+export const RESONANCE_POWER = [0, 0.08, 0.16, 0.25];
 export const RESONANCE_NAME = ['', 'Resonance I', 'Resonance II', 'Resonance III'];
 
 /** What to tell the player about it: where they stand, how to raise it, and what the form they're in does to it. */
@@ -110,9 +114,9 @@ export function resonanceNote(hero: Pick<Hero, 'loadout'>): string {
 function weaponNote(hero: Pick<Hero, 'loadout'>): string {
   const staff = STAFFS[hero.loadout.staff];
   const n = resonanceOf(hero);
-  if (!n) return `No resonance yet. Carry ${staff.element} spells to match your ${staff.name}: each one sets it ringing louder and hitting harder (+10%, +22%, +36% power).`;
-  const up = Math.round((RESONANCE_POWER[n] - 1) * 100);
-  return `✦ ${RESONANCE_NAME[n]}: ${n} of your spells ${n === 1 ? 'is' : 'are'} ${staff.element}, like your ${staff.name}. Its power is up ${up}%.${n < 3 ? ' Carry more to raise it.' : ''}`;
+  if (!n) return `No resonance yet. Carry ${staff.element} spells to match your ${staff.name}: each one sets it ringing louder and hitting harder (+8%, +16%, +25% attack).`;
+  const up = Math.round(RESONANCE_POWER[n] * 100);
+  return `✦ ${RESONANCE_NAME[n]}: ${n} of your spells ${n === 1 ? 'is' : 'are'} ${staff.element}, like your ${staff.name}. Your attack is up ${up}%.${n < 3 ? ' Carry more to raise it.' : ''}`;
 }
 
 export function resonanceOf(hero: Pick<Hero, 'loadout'>): number {
@@ -148,12 +152,17 @@ export function battleStats(who: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<
   const marks = worn.from === 'stair' || staff.from === 'stair' ? MARK_POWER * marksOf(hero) : 0;
   // (And whatever they've won there to keep: see GAINS.)
   const more = gainsOf(hero);
+  // (Every bit of it adds to the rest: see levels.ts.)
+  const g = grow(hero.level);
+  const power = Math.round(BASE.attack * g * (1 + powerOf(hero, staff.id) / 100 + RESONANCE_POWER[resonance] + worn.power + marks + more.might + whole.power + perk('power') + (hero.storied?.includes(staff.id) ? STORIED : 0)));
   return {
-    maxHp: Math.round((100 + 14 * n + worn.hp) * (1 + more.heart)),
-    maxMana: Math.round((100 + 6 * n + worn.mana + whole.mana) * (1 + more.mana)),
-    manaRegen: (6 + 0.4 * n + worn.regen) * (1 + more.spring),
-    power: Math.round(powerOf(hero, staff.id) * (1 + 0.07 * n) * RESONANCE_POWER[resonance] * (1 + worn.power) * (1 + marks) * (1 + more.might) * (1 + whole.power) * (1 + perk('power')) * (hero.storied?.includes(staff.id) ? 1 + STORIED : 1) * 10) / 10,
-    ward: worn.ward,
+    level: hero.level,
+    maxHp: Math.round(BASE.health * g * (1 + worn.hp + more.heart)),
+    maxMana: Math.round((100 + 2.5 * n + worn.mana + whole.mana) * (1 + more.mana)),
+    manaRegen: (6 + 0.15 * n + worn.regen) * (1 + more.spring),
+    power,
+    hit: power * staff.hit,
+    defense: Math.round(BASE.defense * g * (1 + worn.defense)),
     rate: staff.rate / ((1 + worn.haste) * (1 + more.quick)),
     speed: 7 * (1 + RANK_SPEED * Math.min(5, rank)) * (1 + worn.speed),
     dashes: DASHES[rank],

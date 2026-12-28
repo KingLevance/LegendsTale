@@ -398,5 +398,5 @@ function winterkeeps() {
     key(2.2, '#e8f4ff', 9);
   }
 }
-defineMove('winterkeeps', 'Winter Keeps Its Own', winterkeeps, WK.end, 20, 8, 30);
+defineMove('winterkeeps', 'Winter Keeps Its Own', winterkeeps, WK.end, 20, 8, 34);
 setBlast('winterkeeps', 17);

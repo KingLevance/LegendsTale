@@ -51,7 +51,7 @@ describe('act five', () => {
     expect(storyGoal(s.hero)!.contract).toBe(job.id);
     expect(rivalFor(s.hero, job.id, 1)).toMatchObject({ job: path, side: path === 'overthrow' ? 'ally' : 'foe' });
     // (Never as gentle as the first contracts are for somebody new.)
-    expect(makeBattleSim(job.id, 1, battleStats(s.hero), rivalFor(s.hero, job.id, 1)).battle!.contract.difficulty).toBeGreaterThanOrEqual(1.4);
+    expect(makeBattleSim(job.id, 1, battleStats(s.hero), rivalFor(s.hero, job.id, 1)).battle!.contract.level).toBeGreaterThanOrEqual(11);
     s = won(s, job.id, { rival: 'met' });
     expect(s.lastPayout).toMatchObject({ helped: job.id });
     // (The tombs first, and what they come to.)
